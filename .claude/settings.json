@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "agent": "orchestrator",
+  "permissions": {
+    "allow": [
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git branch *)",
+      "WebFetch(domain:ssd.jpl.nasa.gov)",
+      "WebFetch(domain:ssd-api.jpl.nasa.gov)",
+      "WebFetch(domain:naif.jpl.nasa.gov)",
+      "WebFetch(domain:nssdc.gsfc.nasa.gov)",
+      "WebFetch(domain:svs.gsfc.nasa.gov)",
+      "WebFetch(domain:astrogeology.usgs.gov)",
+      "WebFetch(domain:www.solarsystemscope.com)",
+      "WebFetch(domain:code.claude.com)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(gh pr merge *)"
+    ],
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)"
+    ]
+  }
+}
