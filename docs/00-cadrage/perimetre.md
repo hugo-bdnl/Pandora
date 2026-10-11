@@ -12,7 +12,7 @@ _Version : 2026-10-11. IDs d'exigences : [exigences.md](exigences.md). Décision
 | Petits corps | Astéroïdes et comètes en masses-tests | EF-03 |
 | Physique | N-corps Newton + correction 1PN (Soleil), IAS15, Web Worker, collision continue, déterminisme | ENF-05 à ENF-08, ENF-10, EF-24 |
 | Temps | Pause, 1 s/s à ≥ 1 an/s, saut à une date, retour arrière | EF-05 à EF-08 |
-| Rendu | Textures réelles, rendu relatif caméra, log depth, marqueurs, échelle réelle / agrandie | EF-09 à EF-13 |
+| Rendu | Textures réelles, rendu relatif caméra, log depth, marqueurs, échelle réelle / agrandie | EF-09 à EF-13 (navigation libre et vol vers un objet : EF-09b, EF-10b) |
 | Événements | Les 4 types, dans l'ordre ci-dessous, sur un système extensible | EF-14 à EF-30, ENF-09 |
 | Sauvegarde | Export / import JSON de scénario | EF-31, EF-32 |
 | UI | EN (défaut) + FR, écran crédits CC BY 4.0 | EF-33, EF-34 |

@@ -43,7 +43,9 @@ Scène de référence R1 : tous les corps de EF-02 + 10⁴ masses-tests (EF-03) 
 | ID | Rel. | Exigence | Critère vérifiable | Vérif. |
 |---|---|---|---|---|
 | EF-09 | R1 | Caméra en orbite autour d'un point + suivi d'un corps. | En suivi, la distance caméra–corps reste constante (±1 %) pendant 60 s simulées à 1 an/s. | T |
+| EF-09b | R1 | Navigation libre dans le système (demande owner D17) : rotation autour du point visé, déplacement latéral, zoom continu (molette, pincement, clavier) d'environ 2 rayons au-dessus de la surface d'un corps jusqu'à une vue d'ensemble englobant l'orbite de Pluton. Vitesse de zoom proportionnelle à la distance (zoom logarithmique). La caméra ne traverse jamais un corps. | E2E : de la surface de la Terre à la vue d'ensemble puis retour, à la molette, sans saut ni passage à l'intérieur d'un corps ; ENF-01 tenu pendant la manœuvre. | T, M |
 | EF-10 | R1 | Sélection d'un corps au clic. `[proposition PO]` : panneau affichant nom, masse, rayon, vitesse héliocentrique, distance au Soleil. | Clic sur un corps ou son marqueur → le corps est sélectionné et le panneau affiche ses valeurs avec unités. | T (E2E) |
+| EF-10b | R1 | Recherche et vol vers un objet (demande owner D17). Champ de recherche par nom (FR et EN, autocomplétion, insensible à la casse et aux accents). Valider lance un vol animé fluide : (1) si la caméra est proche d'un corps, dézoom jusqu'à une distance qui englobe le départ et la cible ; (2) traversée du système ; (3) zoom sur la cible, cadrée à environ un tiers de la hauteur d'écran ; puis suivi de la cible (EF-09). Durée croissante avec la distance, de façon logarithmique, bornée entre 2 et 6 s. Vitesse sans à-coup (courbe d'accélération continue). L'utilisateur peut interrompre le vol à tout moment. La trajectoire de la caméra contourne les corps. | E2E : taper « Saturne » (puis « Saturn ») depuis un zoom sur la Terre → Saturne centrée et suivie à la fin ; durée dans les bornes ; profil de vitesse échantillonné sans discontinuité ; une saisie de souris pendant le vol l'interrompt. | T, D |
 | EF-11 | R1 | Labels / marqueurs pour les objets trop petits à l'écran. | Tout corps de EF-02 dont le diamètre apparent < 2 px (seuil [proposition PO]) reste visible via un marqueur cliquable. | T (E2E) |
 | EF-12 | R1 | Bascule échelle réelle / agrandie, réelle par défaut. La bascule n'affecte que l'affichage. | Au chargement, échelle réelle ; la bascule ne modifie aucun état physique (positions bit-identiques avant/après). | T |
 | EF-13 | R1 | Rendu photoréaliste : textures réelles (Solar System Scope, CC BY 4.0). Liste R1 (décision owner D15) : atmosphère par diffusion (Terre), anneaux de Saturne, HDR + bloom. Ombres / éclipses : EF-04b (R1.1). | Chaque effet retenu est présent sur une capture de référence validée par l'owner ; test visuel Playwright (WebGL, mode headed) contre cette capture. | D, T |
@@ -163,7 +165,7 @@ Extensibilité du système d'événements : voir ENF-09.
 
 | Release | EF | ENF |
 |---|---|---|
-| R1 | 34 (EF-01 à EF-03, EF-05 à EF-34, EF-29b) | 20 (ENF-01 à ENF-20) |
+| R1 | 36 (EF-01 à EF-03, EF-05 à EF-34, EF-09b, EF-10b, EF-29b) | 20 (ENF-01 à ENF-20) |
 | R1.1 | 2 (EF-04, EF-04b) | — |
 | R2 | 5 (EF-35 à EF-39) | — |
 | R3+ | 2 (EF-40, EF-41) | — |

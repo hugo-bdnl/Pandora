@@ -18,6 +18,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D10 | 2026-10-11 | Contraintes | 0 € ; assets libres uniquement (licence vérifiée, `assets/LICENSES.md`) ; pas de deadline ; qualité avant délai ; jalons par release. Textures : Projet-POO / Solar System Scope, CC BY 4.0 → écran crédits obligatoire. | — |
 | D15 | 2026-10-11 | Effets visuels R1 | Textures réelles, atmosphère de la Terre, anneaux de Saturne, HDR + bloom en R1 ; ombres / éclipses en R1.1 | Option A recommandée, retenue. |
 | D16 | 2026-10-11 | ADR 0001 à 0006 | Acceptés tels que proposés | — |
+| D17 | 2026-10-11 | Navigation et vol vers un objet | Navigation libre (rotation, déplacement, zoom de la surface à la vue d'ensemble) et recherche par nom avec vol animé : dézoom, traversée, zoom sur la cible (EF-09b, EF-10b), en R1 | « taper le nom d'un objet, et on a un déplacement fluide et un zoom dessus. Si on est déjà sur un zoom, on a une animation de dézoom puis déplacement à travers le système + zoom » |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
