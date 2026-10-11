@@ -1,0 +1,20 @@
+{
+  "source": "docs/physics/constantes.md (GM: DE440 header via JPL SSD Astrodynamic Parameters, Park et al. 2021 doi:10.3847/1538-3881/abd414; radii: mean radius, constantes.md 'Rayons'). Transcribed by qa-engineer 2026-10-11 with the digits published in constantes.md; the production build script reads header.440 at full precision (difference < 1e-9 relative, immaterial at the TOL-01..06 level).",
+  "order": "same as tests/fixtures/horizons/*.json bodies[]",
+  "bodies": [
+    { "id": "sun", "name": "Sun", "gmM3PerS2": 1.32712440041279419e20, "radiusM": 695700000 },
+    { "id": "mercury", "name": "Mercury", "gmM3PerS2": 2.2031868551e13, "radiusM": 2439400 },
+    { "id": "venus", "name": "Venus", "gmM3PerS2": 3.24858592e14, "radiusM": 6051800 },
+    { "id": "earth", "name": "Earth", "gmM3PerS2": 3.98600435507e14, "radiusM": 6371008.4 },
+    { "id": "moon", "name": "Moon", "gmM3PerS2": 4.902800118e12, "radiusM": 1737400 },
+    { "id": "mars-system", "name": "Mars system", "gmM3PerS2": 4.2828375816e13, "radiusM": 3389500 },
+    { "id": "jupiter-system", "name": "Jupiter system", "gmM3PerS2": 1.267127641e17, "radiusM": 69911000 },
+    { "id": "saturn-system", "name": "Saturn system", "gmM3PerS2": 3.79405848418e16, "radiusM": 58232000 },
+    { "id": "uranus-system", "name": "Uranus system", "gmM3PerS2": 5.7945564e15, "radiusM": 25362000 },
+    { "id": "neptune-system", "name": "Neptune system", "gmM3PerS2": 6.83652710058e15, "radiusM": 24622000 },
+    { "id": "pluto-system", "name": "Pluto system", "gmM3PerS2": 9.755e11, "radiusM": 1188300 },
+    { "id": "ceres", "name": "Ceres", "gmM3PerS2": 6.26288886444e10, "radiusM": 469700 },
+    { "id": "pallas", "name": "Pallas", "gmM3PerS2": 1.36658781460e10, "radiusM": 256500 },
+    { "id": "vesta", "name": "Vesta", "gmM3PerS2": 1.72882328792e10, "radiusM": 261385 }
+  ]
+}

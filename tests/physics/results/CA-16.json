@@ -1,0 +1,19 @@
+{
+  "ca": "CA-16",
+  "check": "IAS15 steps per year and mean iterations",
+  "configuration": "scene r1 (official public/data/perf/scene-r1.json), mode B, 1 Julian year, eps default",
+  "measured": {
+    "stepsPerYear": 290.37557460410034,
+    "meanIterationsPerStep": 3.515463917525773,
+    "forceEvalCount": 7452,
+    "stepCount": 291
+  },
+  "threshold": "alert if steps/yr outside [229, 358] (REBOUND 286 +/- 25 %), non blocking",
+  "pass": true,
+  "extra": {
+    "alert": false
+  },
+  "commit": "a2b1cc48290c4df8a2962e1732dbc01ef2049055",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-11T23:47:47.608Z"
+}

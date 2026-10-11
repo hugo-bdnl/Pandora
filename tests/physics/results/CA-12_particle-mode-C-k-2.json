@@ -1,0 +1,16 @@
+{
+  "ca": "CA-12",
+  "check": "Reversibility e = 0.9, 10 periods there and back",
+  "configuration": "particle mode C k=2, a = 1 au, e = 0.9, from periapsis, pn off",
+  "measured": {
+    "drOverA": 6.91535201635634e-13,
+    "velocityReturnRelativeError": 3.6392602524255675e-12,
+    "forwardSteps": 18,
+    "backSteps": 18
+  },
+  "threshold": "TOL-18 = 1e-10",
+  "pass": true,
+  "commit": "a2b1cc48290c4df8a2962e1732dbc01ef2049055",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-11T23:45:04.818Z"
+}

@@ -1,0 +1,13 @@
+{
+  "ca": "CA-14",
+  "check": "Position vs Horizons at T0 + 365.25 d",
+  "configuration": "earth, Newton + 1PN, eps default, mode B, Horizons source DE441",
+  "measured": {
+    "errorKm": 0.18912887885563168
+  },
+  "threshold": "TOL-01 (+1 an) = 1 km",
+  "pass": true,
+  "commit": "a2b1cc48290c4df8a2962e1732dbc01ef2049055",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-11T23:44:46.140Z"
+}

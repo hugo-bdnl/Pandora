@@ -1,0 +1,23 @@
+{
+  "ca": "CA-11",
+  "check": "Kepler e = 0.9, t = 10.37 P and 1000 periods",
+  "configuration": "massive probe (IAS15), a = 1 au, e = 0.9, start apoapsis, pn off",
+  "measured": {
+    "atTenPointThirtySevenPeriods": {
+      "tIntS": 1147822521.587341,
+      "exactOverA": 1.174452304526085e-13,
+      "denseOverA": 1.1151951852037919e-13
+    },
+    "atThousandPeriods": {
+      "tIntS": 32378864653.861576,
+      "exactOverA": 7.779664732033872e-10,
+      "denseOverA": 7.771413514725947e-10
+    },
+    "stepCount": 97163
+  },
+  "threshold": "TOL-17 = 1e-8",
+  "pass": true,
+  "commit": "a2b1cc48290c4df8a2962e1732dbc01ef2049055",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-11T23:44:52.234Z"
+}

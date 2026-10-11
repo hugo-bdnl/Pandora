@@ -1,0 +1,80 @@
+{
+  "ca": "CA-21",
+  "check": "D4 separate propagation vs global IAS15",
+  "configuration": "option B vs A, 90 belt particles (88 kept) + 10 encounters, 100 yr",
+  "measured": {
+    "worstNoEncounterErrorM": 0.021430109674959154,
+    "keptParticles": 88,
+    "excludedParticles": 2,
+    "encounters": [
+      {
+        "target": "venus",
+        "periapsisM": 356323255.3440285,
+        "errorM": 0.0001245485513100777,
+        "thresholdM": 1356.3232553440284
+      },
+      {
+        "target": "earth",
+        "periapsisM": 412755487.3919501,
+        "errorM": 0.017985096524245757,
+        "thresholdM": 1412.75548739195
+      },
+      {
+        "target": "mars-system",
+        "periapsisM": 451625885.85201883,
+        "errorM": 7.677749749935251,
+        "thresholdM": 1451.6258858520189
+      },
+      {
+        "target": "earth",
+        "periapsisM": 483205402.0069862,
+        "errorM": 0.0009845245154115195,
+        "thresholdM": 1483.205402006986
+      },
+      {
+        "target": "venus",
+        "periapsisM": 669271683.4772953,
+        "errorM": 0.026808990009032856,
+        "thresholdM": 1669.2716834772953
+      },
+      {
+        "target": "mars-system",
+        "periapsisM": 319481369.14570194,
+        "errorM": 2.3358449268322636,
+        "thresholdM": 1319.481369145702
+      },
+      {
+        "target": "earth",
+        "periapsisM": 334693115.0040483,
+        "errorM": 0.002238317301469833,
+        "thresholdM": 1334.6931150040482
+      },
+      {
+        "target": "venus",
+        "periapsisM": 108088749.83611786,
+        "errorM": 0.021124118950036304,
+        "thresholdM": 1108.0887498361178
+      },
+      {
+        "target": "earth",
+        "periapsisM": 470671024.7834645,
+        "errorM": 0.011344222129403407,
+        "thresholdM": 1470.6710247834644
+      },
+      {
+        "target": "mars-system",
+        "periapsisM": 608753092.3136395,
+        "errorM": 0.30546503320857193,
+        "thresholdM": 1608.7530923136396
+      }
+    ],
+    "worstEncounterErrorOverThreshold": 0.005289069191149663,
+    "massiveStepsA": 28703,
+    "massiveStepsThisOption": 28630
+  },
+  "threshold": "TOL-35 = 1000 m at +100 yr; TOL-35b = 1e-6 x periapsis + 1 km at periapsis + 1 yr",
+  "pass": true,
+  "commit": "a2b1cc48290c4df8a2962e1732dbc01ef2049055",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-11T23:46:48.518Z"
+}

@@ -1,0 +1,26 @@
+{
+  "ca": "CA-20",
+  "check": "D3 massive trajectories independent of a close-encounter particle",
+  "configuration": "option A (particle inside the global IAS15), 14 bodies, 10 yr, year-end hashes",
+  "measured": {
+    "identicalAtEveryYearEnd": false,
+    "firstDifferentYear": 1,
+    "stepsWithout": 2869,
+    "stepsWith": 2878,
+    "encounter": {
+      "target": "earth",
+      "periapsisM": 376896135.50172514,
+      "periapsisAu": 0.002519395053807575,
+      "periapsisAfterT0Days": 10.450798553192662,
+      "relativeSpeedMPerS": 5000,
+      "seed": 20,
+      "draw": 0,
+      "verification": "independent RK4 reference, dt 300 s, 90 d, Newton, 14 bodies + particle"
+    }
+  },
+  "threshold": "bit-identical required for A to be retainable (expected: fails)",
+  "pass": false,
+  "commit": "a2b1cc48290c4df8a2962e1732dbc01ef2049055",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-11T23:44:50.217Z"
+}

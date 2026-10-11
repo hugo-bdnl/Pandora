@@ -1,0 +1,330 @@
+{
+  "formatVersion": 1,
+  "description": "Initial state of the 14 bodies of scene R1 (spec 001), barycentric ICRF, SI units.",
+  "epochJdTdb": 2461041.5,
+  "epochTdbS": 820497600,
+  "epochCalendarTdb": "2026-01-01 00:00:00 TDB",
+  "frame": "ICRF (REF_SYSTEM='ICRF', REF_PLANE='FRAME'), centre 500@0 (solar system barycentre), geometric states (VEC_CORR='NONE')",
+  "units": "m, m/s, m^3/s^2 (Horizons km and km/s multiplied by 1000; GM converted from au^3/day^2)",
+  "source": {
+    "service": "JPL Horizons API",
+    "apiVersion": "1.2",
+    "endpoint": "https://ssd.jpl.nasa.gov/api/horizons.api",
+    "queryParameters": {
+      "format": "json",
+      "OBJ_DATA": "'NO'",
+      "MAKE_EPHEM": "'YES'",
+      "EPHEM_TYPE": "'VECTORS'",
+      "CENTER": "'500@0'",
+      "REF_SYSTEM": "'ICRF'",
+      "REF_PLANE": "'FRAME'",
+      "VEC_TABLE": "'2'",
+      "VEC_CORR": "'NONE'",
+      "OUT_UNITS": "'KM-S'",
+      "TIME_TYPE": "'TDB'",
+      "CSV_FORMAT": "'YES'",
+      "COMMAND": "<per body, see bodies[].horizonsCommand>",
+      "TLIST": "'2461041.5'"
+    },
+    "queryUrlExample": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27VECTORS%27&CENTER=%27500%400%27&REF_SYSTEM=%27ICRF%27&REF_PLANE=%27FRAME%27&VEC_TABLE=%272%27&VEC_CORR=%27NONE%27&OUT_UNITS=%27KM-S%27&TIME_TYPE=%27TDB%27&CSV_FORMAT=%27YES%27&COMMAND=%2710%27&TLIST=%272461041.5%27",
+    "fetchedAt": "2026-10-11T18:16:34.932Z",
+    "gmSource": "https://ssd.jpl.nasa.gov/ftp/eph/planets/ascii/de440/header.440",
+    "gmNote": "GM read with all digits from header.440 (DE440), converted with au = 149597870700 m and day = 86400 s; Earth and Moon from GMB and EMRAT; checked against docs/physics/constantes.md."
+  },
+  "bodies": [
+    {
+      "id": "sun",
+      "name": "Sun",
+      "horizonsCommand": "10",
+      "horizonsTargetName": "Sun (10)",
+      "horizonsEphemeris": "DE441",
+      "gmM3PerS2": 132712440041279470000,
+      "gmSource": "DE440 header.440 GMS",
+      "radiusM": 695700000,
+      "radiusSource": "IAU 2015 B3 nominal solar radius [B3]",
+      "positionM": [
+        -458863967.4035421,
+        -767304103.760174,
+        -311195587.2581376
+      ],
+      "velocityMPerS": [
+        12.42505794360611,
+        0.3760600763841905,
+        -0.09339934521605676
+      ]
+    },
+    {
+      "id": "mercury",
+      "name": "Mercury",
+      "horizonsCommand": "199",
+      "horizonsTargetName": "Mercury (199)",
+      "horizonsEphemeris": "DE441",
+      "gmM3PerS2": 22031868551400.01,
+      "gmSource": "DE440 header.440 GM1",
+      "radiusM": 2439400,
+      "radiusSource": "[PHYS] Archinal et al. 2018",
+      "positionM": [
+        -32652520874.16521,
+        -56116990283.97373,
+        -26542575685.07895
+      ],
+      "velocityMPerS": [
+        33311.54717745245,
+        -16770.25919755248,
+        -12410.14805980544
+      ]
+    },
+    {
+      "id": "venus",
+      "name": "Venus",
+      "horizonsCommand": "299",
+      "horizonsTargetName": "Venus (299)",
+      "horizonsEphemeris": "DE441",
+      "gmM3PerS2": 324858592000000.1,
+      "gmSource": "DE440 header.440 GM2",
+      "radiusM": 6051800,
+      "radiusSource": "[PHYS] Archinal et al. 2018",
+      "positionM": [
+        12836983328.87579,
+        -98936397394.2134,
+        -45325679539.85732
+      ],
+      "velocityMPerS": [
+        34535.1814114598,
+        4583.191517447297,
+        -122.0738584301415
+      ]
+    },
+    {
+      "id": "earth",
+      "name": "Earth",
+      "horizonsCommand": "399",
+      "horizonsTargetName": "Earth (399)",
+      "horizonsEphemeris": "DE441",
+      "gmM3PerS2": 398600435507022.7,
+      "gmSource": "DE440 header.440 EARTH",
+      "radiusM": 6371008.4,
+      "radiusSource": "[PHYS] Archinal et al. 2018",
+      "positionM": [
+        -26531002415.56548,
+        132064399546.2592,
+        57268703374.95859
+      ],
+      "velocityMPerS": [
+        -29776.50610770464,
+        -4950.768712267514,
+        -2146.229769311948
+      ]
+    },
+    {
+      "id": "moon",
+      "name": "Moon",
+      "horizonsCommand": "301",
+      "horizonsTargetName": "Moon (301)",
+      "horizonsEphemeris": "DE441",
+      "gmM3PerS2": 4902800118457.551,
+      "gmSource": "DE440 header.440 MOON",
+      "radiusM": 1737400,
+      "radiusSource": "[SATS] JPL SSD planetary satellite physical parameters",
+      "positionM": [
+        -26386676688.07356,
+        132353983703.80411,
+        57428862297.960266
+      ],
+      "velocityMPerS": [
+        -30780.820245376857,
+        -4566.85410214987,
+        -1973.6948723635471
+      ]
+    },
+    {
+      "id": "mars",
+      "name": "Mars (system barycentre)",
+      "horizonsCommand": "4",
+      "horizonsTargetName": "Mars Barycenter (4)",
+      "horizonsEphemeris": "DE441",
+      "gmM3PerS2": 42828375815756.12,
+      "gmSource": "DE440 header.440 GM4",
+      "radiusM": 3389500,
+      "radiusSource": "[PHYS] Archinal et al. 2018",
+      "positionM": [
+        50491130494.85879,
+        -188911422599.8804,
+        -87982631510.7374
+      ],
+      "velocityMPerS": [
+        24459.57744529935,
+        7385.785741733776,
+        2728.0294551457982
+      ]
+    },
+    {
+      "id": "jupiter",
+      "name": "Jupiter (system barycentre)",
+      "horizonsCommand": "5",
+      "horizonsTargetName": "Jupiter Barycenter (5)",
+      "horizonsEphemeris": "DE441",
+      "gmM3PerS2": 126712764100000020,
+      "gmSource": "DE440 header.440 GM5",
+      "radiusM": 69911000,
+      "radiusSource": "[PHYS] 1 bar level",
+      "positionM": [
+        -253878110242.5539,
+        674701447217.1145,
+        295381743186.1722
+      ],
+      "velocityMPerS": [
+        -12507.074275253739,
+        -3455.519150458821,
+        -1176.640840634098
+      ]
+    },
+    {
+      "id": "saturn",
+      "name": "Saturn (system barycentre)",
+      "horizonsCommand": "6",
+      "horizonsTargetName": "Saturn Barycenter (6)",
+      "horizonsEphemeris": "DE441",
+      "gmM3PerS2": 37940584841800010,
+      "gmSource": "DE440 header.440 GM6",
+      "radiusM": 58232000,
+      "radiusSource": "[PHYS] 1 bar level",
+      "positionM": [
+        1421819459483.561,
+        57395363247.6392,
+        -37533241326.94945
+      ],
+      "velocityMPerS": [
+        -789.3858514988443,
+        8894.364444263187,
+        3707.798864420127
+      ]
+    },
+    {
+      "id": "uranus",
+      "name": "Uranus (system barycentre)",
+      "horizonsCommand": "7",
+      "horizonsTargetName": "Uranus Barycenter (7)",
+      "horizonsEphemeris": "DE441",
+      "gmM3PerS2": 5794556400000000,
+      "gmSource": "DE440 header.440 GM7",
+      "radiusM": 25362000,
+      "radiusSource": "[PHYS] 1 bar level",
+      "positionM": [
+        1477615666960.595,
+        2309002070334.9517,
+        990380599039.4086
+      ],
+      "velocityMPerS": [
+        -5920.2404696767535,
+        2841.075255508315,
+        1328.037525372471
+      ]
+    },
+    {
+      "id": "neptune",
+      "name": "Neptune (system barycentre)",
+      "horizonsCommand": "8",
+      "horizonsTargetName": "Neptune Barycenter (8)",
+      "horizonsEphemeris": "DE441",
+      "gmM3PerS2": 6836527100580402,
+      "gmSource": "DE440 header.440 GM8",
+      "radiusM": 24622000,
+      "radiusSource": "[PHYS] 1 bar level",
+      "positionM": [
+        4468346687444.384,
+        112058003994.7692,
+        -65380185142.77298
+      ],
+      "velocityMPerS": [
+        -129.203313587451,
+        5059.198246407341,
+        2073.973662257458
+      ]
+    },
+    {
+      "id": "pluto",
+      "name": "Pluto (system barycentre)",
+      "horizonsCommand": "9",
+      "horizonsTargetName": "Pluto Barycenter (9)",
+      "horizonsEphemeris": "DE441",
+      "gmM3PerS2": 975500000000.0002,
+      "gmSource": "DE440 header.440 GM9",
+      "radiusM": 1188300,
+      "radiusSource": "[PHYS] Pluto alone",
+      "positionM": [
+        2875996853415.114,
+        -3928582626743.9243,
+        -2092519860842.804
+      ],
+      "velocityMPerS": [
+        4711.971552387081,
+        2219.5510258872678,
+        -727.0469901669209
+      ]
+    },
+    {
+      "id": "ceres",
+      "name": "Ceres",
+      "horizonsCommand": "1;",
+      "horizonsTargetName": "1 Ceres (A801 AA)",
+      "horizonsEphemeris": "JPL#48",
+      "gmM3PerS2": 62628888644.40996,
+      "gmSource": "DE440 header.440 MA0001",
+      "radiusM": 469700,
+      "radiusSource": "[PHYS] Park et al. 2016",
+      "positionM": [
+        380713939984.228,
+        201517700640.0653,
+        17500717293.366848
+      ],
+      "velocityMPerS": [
+        -8413.799361369067,
+        12764.988199427578,
+        7736.297045664366
+      ]
+    },
+    {
+      "id": "pallas",
+      "name": "Pallas",
+      "horizonsCommand": "2;",
+      "horizonsTargetName": "2 Pallas (A802 FA)",
+      "horizonsEphemeris": "JPL#74",
+      "gmM3PerS2": 13665878145.967426,
+      "gmSource": "DE440 header.440 MA0002",
+      "radiusM": 256500,
+      "radiusSource": "[SBDB] diameter 513 km (Marsset et al. 2020)",
+      "positionM": [
+        433079066352.73645,
+        -237995508561.3747,
+        15597816022.9125
+      ],
+      "velocityMPerS": [
+        5297.674012839025,
+        13389.339833477101,
+        -3054.241689835899
+      ]
+    },
+    {
+      "id": "vesta",
+      "name": "Vesta",
+      "horizonsCommand": "4;",
+      "horizonsTargetName": "4 Vesta (A807 FA)",
+      "horizonsEphemeris": "JPL#36",
+      "gmM3PerS2": 17288232879.17152,
+      "gmSource": "DE440 header.440 MA0004",
+      "radiusM": 261385,
+      "radiusSource": "[SBDB] diameter 522.77 km (Park et al. 2025)",
+      "positionM": [
+        164208398888.11438,
+        -257658309848.76532,
+        -124318885197.4248
+      ],
+      "velocityMPerS": [
+        18387.424521735502,
+        9520.214708921549,
+        1387.985790264082
+      ]
+    }
+  ]
+}

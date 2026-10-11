@@ -104,6 +104,7 @@ Extensibilité du système d'événements : voir ENF-09.
 | EF-32 | R1 | Import d'un scénario JSON, validé par schéma versionné. | Fichier invalide, version inconnue ou > 5 Mo → refus avec message, état courant intact. | T |
 | EF-33 | R1 | Interface en anglais (défaut) et français, bascule à chaud. | 100 % des chaînes UI ont une clé dans les deux langues (contrôle automatique) ; langue par défaut = EN. | T |
 | EF-34 | R1 | Écran crédits listant tous les assets et leur licence (CC BY 4.0 : auteur, source, licence, lien). | Contenu égal à `assets/LICENSES.md` (contrôle automatique) ; accessible en ≤ 2 clics depuis l'écran principal. | T (E2E) |
+| EF-34b | R1 | Détection du rendu logiciel (remarque owner du 2026-10-11) : si le navigateur n'utilise pas le GPU (accélération matérielle désactivée, renderer WebGL de type SwiftShader / llvmpipe / Microsoft Basic Render), l'application l'affiche avec la marche à suivre pour l'activer (Chrome, Edge), FR/EN. | E2E : navigateur lancé sans GPU → message affiché ; avec GPU → aucun message. | T |
 
 ### Releases ultérieures
 
@@ -166,7 +167,7 @@ Extensibilité du système d'événements : voir ENF-09.
 
 | Release | EF | ENF |
 |---|---|---|
-| R1 | 36 (EF-01 à EF-03, EF-05 à EF-34, EF-09b, EF-10b, EF-29b) | 20 (ENF-01 à ENF-20) |
+| R1 | 37 (EF-01 à EF-03, EF-05 à EF-34, EF-09b, EF-10b, EF-29b, EF-34b) | 20 (ENF-01 à ENF-20) |
 | R1.1 | 2 (EF-04, EF-04b) | — |
 | R2 | 5 (EF-35 à EF-39) | — |
 | R3+ | 2 (EF-40, EF-41) | — |

@@ -1,0 +1,27 @@
+{
+  "ca": "CA-22",
+  "check": "D5 shard-count invariance",
+  "configuration": "scene r1 (official public/data/perf/scene-r1.json), mode C, 1 Julian year, k = 1 / 2 / 9",
+  "measured": [
+    {
+      "k": 1,
+      "hash": "8b69bd1232978123318722fc9572441aac34b3d329de452f8345364334186ffd",
+      "steps": 291
+    },
+    {
+      "k": 2,
+      "hash": "8b69bd1232978123318722fc9572441aac34b3d329de452f8345364334186ffd",
+      "steps": 291
+    },
+    {
+      "k": 9,
+      "hash": "8b69bd1232978123318722fc9572441aac34b3d329de452f8345364334186ffd",
+      "steps": 291
+    }
+  ],
+  "threshold": "bit-identical",
+  "pass": true,
+  "commit": "a2b1cc48290c4df8a2962e1732dbc01ef2049055",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-11T23:46:20.626Z"
+}

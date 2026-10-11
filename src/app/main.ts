@@ -1,3 +1,8 @@
-// PLACEHOLDER created by physics-dev (L0) so that `vite build` has an entry point.
-// Owned by render-dev: overwrite freely. Must not import src/sim-core (c4-composants.md).
-export {};
+// Prototype entry point (render-dev, lot L2). Disposable: spec 001 section 2.3.
+import { run } from "./bootstrap.ts";
+import { showMessage } from "./overlay.ts";
+
+run().catch((error: unknown) => {
+  console.error(error);
+  showMessage("Pandora could not start", [error instanceof Error ? error.message : String(error)]);
+});

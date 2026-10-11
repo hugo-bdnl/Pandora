@@ -1,0 +1,16 @@
+{
+  "ca": "CA-10",
+  "check": "Kepler circular, 1000 periods",
+  "configuration": "massive probe (IAS15), a = 1 au, e = 0, pn off",
+  "measured": {
+    "exactOverA": 1.1521898241021806e-11,
+    "denseOverA": 1.135228782322996e-11,
+    "literalDrOverA": 1.135228782322996e-11,
+    "stepCount": 35895
+  },
+  "threshold": "TOL-16 = 1e-10",
+  "pass": true,
+  "commit": "a2b1cc48290c4df8a2962e1732dbc01ef2049055",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-11T23:44:45.160Z"
+}

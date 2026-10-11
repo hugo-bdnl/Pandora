@@ -1,7 +1,53 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { SceneDescription } from "../../contracts/index.ts";
-import { DEFAULT_EPS, SCENE_FORMAT_VERSION } from "../../contracts/index.ts";
-import { NotImplementedError, resolveSimulationOptions, Simulation } from "./simulation.ts";
+import { DEFAULT_EPS, particleFloatOffset, SCENE_FORMAT_VERSION, stateFrameFloatCount } from "../../contracts/index.ts";
+import { JULIAN_YEAR_S } from "../constants/constants.ts";
+import { resolveSimulationOptions, SceneInvalidError, Simulation, SimulationCore } from "./simulation.ts";
+
+// Tolerances: docs/physics/tolerances.md. TOL-15: Newton only, 14 bodies, 10 years (provisional).
+const TOL_15_CONSERVATION_10Y = 1e-13;
+// CA-16: expected steps per year 286 +- 25 % (REBOUND reference, validation.md).
+const CA16_STEPS_PER_YEAR: readonly [number, number] = [229, 358];
+// TOL-35 (D4, particles B/C vs A, no close encounter) is 1 km at +100 years; the 1-year bound used here is
+// a 3 orders of magnitude tighter fraction of it, checked only for the order of magnitude of the interpolation error.
+const D4_ONE_YEAR_BOUND_M = 10;
+
+function loadScene(name: string): SceneDescription {
+  return JSON.parse(readFileSync(new URL(`../../../public/data/perf/scene-${name}.json`, import.meta.url), "utf8")) as SceneDescription;
+}
+
+const r1 = loadScene("r1");
+
+/** First `count` particles of the scene, optionally without particles at all and with other body subsets. */
+function withParticles(scene: SceneDescription, count: number): SceneDescription {
+  return {
+    ...scene,
+    particles: {
+      count,
+      positionM: scene.particles.positionM.slice(0, 3 * count),
+      velocityMPerS: scene.particles.velocityMPerS.slice(0, 3 * count),
+      gmM3PerS2: scene.particles.gmM3PerS2.slice(0, count),
+    },
+  };
+}
+
+function hash(frame: { massivePositionM: Float64Array; massiveVelocityMPerS: Float64Array; particlePositionM: Float64Array; particleVelocityMPerS: Float64Array; tTdbS: number }): string {
+  // FNV-1a over the raw bytes of every array and of t.
+  let h = 0xcbf29ce484222325n;
+  const mix = (a: Float64Array): void => {
+    for (const byte of new Uint8Array(a.buffer, a.byteOffset, a.byteLength)) {
+      h ^= BigInt(byte);
+      h = (h * 0x100000001b3n) & 0xffffffffffffffffn;
+    }
+  };
+  mix(Float64Array.of(frame.tTdbS));
+  mix(frame.massivePositionM);
+  mix(frame.massiveVelocityMPerS);
+  mix(frame.particlePositionM);
+  mix(frame.particleVelocityMPerS);
+  return h.toString(16);
+}
 
 describe("resolveSimulationOptions (boundary validation)", () => {
   it("applies defaults: eps 1e-9, 1PN on, k = 1", () => {
@@ -9,12 +55,7 @@ describe("resolveSimulationOptions (boundary validation)", () => {
   });
 
   it("keeps explicit values", () => {
-    expect(resolveSimulationOptions({ mode: "C", k: 9, eps: 1e-7, pn: false })).toEqual({
-      mode: "C",
-      k: 9,
-      eps: 1e-7,
-      pn: false,
-    });
+    expect(resolveSimulationOptions({ mode: "C", k: 9, eps: 1e-7, pn: false })).toEqual({ mode: "C", k: 9, eps: 1e-7, pn: false });
   });
 
   it("forces k to 1 unless mode C, but still rejects an invalid k", () => {
@@ -34,8 +75,8 @@ describe("resolveSimulationOptions (boundary validation)", () => {
   });
 });
 
-describe("Simulation.create (I2 stub until L2)", () => {
-  const scene: SceneDescription = {
+describe("Simulation.create (I2)", () => {
+  const empty: SceneDescription = {
     formatVersion: SCENE_FORMAT_VERSION,
     name: "empty",
     epochTdbS: 0,
@@ -45,8 +86,210 @@ describe("Simulation.create (I2 stub until L2)", () => {
     particles: { count: 0, positionM: [], velocityMPerS: [], gmM3PerS2: [] },
   };
 
-  it("validates options first, then reports the missing IAS15 explicitly", () => {
-    expect(() => Simulation.create(scene, { mode: "Z" as never })).toThrow(RangeError);
-    expect(() => Simulation.create(scene, { mode: "B" })).toThrow(NotImplementedError);
+  it("validates options first, then the scene (SceneInvalidError)", () => {
+    expect(() => Simulation.create(empty, { mode: "Z" as never })).toThrow(RangeError);
+    expect(() => Simulation.create({ ...empty, formatVersion: 2 as never }, { mode: "B" })).toThrow(SceneInvalidError);
+    expect(() => Simulation.create({ ...r1, primaryIndex: 99 }, { mode: "B" })).toThrow(SceneInvalidError);
+    expect(() => Simulation.create({ ...r1, particles: { ...r1.particles, count: 3 } }, { mode: "B" })).toThrow(SceneInvalidError);
+    const bad = { ...r1, bodies: [{ ...r1.bodies[0]!, gmM3PerS2: -1 }, ...r1.bodies.slice(1)] };
+    expect(() => Simulation.create(bad, { mode: "B" })).toThrow(SceneInvalidError);
+  });
+
+  it("exposes ids, counts and the epoch before any step", () => {
+    const sim = Simulation.create(withParticles(r1, 5), { mode: "B" });
+    expect(sim.bodyIds).toHaveLength(14);
+    expect(sim.bodyIds[0]).toBe("sun");
+    expect(sim.particleCount).toBe(5);
+    expect(sim.tTdbS).toBe(r1.epochTdbS);
+    expect(sim.stepCount).toBe(0);
+    const f = sim.frame();
+    expect(f.tTdbS).toBe(r1.epochTdbS);
+    expect(Array.from(f.massivePositionM.slice(0, 3))).toEqual([...r1.bodies[0]!.positionM]);
+    expect(Array.from(f.particlePositionM.slice(0, 3))).toEqual(r1.particles.positionM.slice(0, 3));
+  });
+
+  it("rejects non-finite advance targets", () => {
+    const sim = Simulation.create(withParticles(r1, 0), { mode: "B" });
+    expect(() => sim.advanceTo(Number.NaN)).toThrow(RangeError);
+    expect(() => sim.advanceTo(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+  });
+});
+
+describe("Simulation: 14 massive bodies from the Horizons T0 state (CA-13 / CA-16 flavour)", () => {
+  it("Newton only, 10 years: relative energy and angular-momentum drift <= TOL-15", () => {
+    const scene = withParticles(r1, 0);
+    const sim = Simulation.create(scene, { mode: "B", pn: false });
+    const gm = scene.bodies.map((b) => b.gmM3PerS2);
+    const invariants = (): { e: number; l: [number, number, number] } => {
+      const f = sim.frame();
+      let kinetic = 0;
+      let potential = 0;
+      const l: [number, number, number] = [0, 0, 0];
+      for (let i = 0; i < gm.length; i++) {
+        const [x, y, z] = [f.massivePositionM[3 * i]!, f.massivePositionM[3 * i + 1]!, f.massivePositionM[3 * i + 2]!];
+        const [vx, vy, vz] = [f.massiveVelocityMPerS[3 * i]!, f.massiveVelocityMPerS[3 * i + 1]!, f.massiveVelocityMPerS[3 * i + 2]!];
+        kinetic += 0.5 * gm[i]! * (vx * vx + vy * vy + vz * vz);
+        l[0] += gm[i]! * (y * vz - z * vy);
+        l[1] += gm[i]! * (z * vx - x * vz);
+        l[2] += gm[i]! * (x * vy - y * vx);
+        for (let j = i + 1; j < gm.length; j++) {
+          const d = Math.hypot(f.massivePositionM[3 * j]! - x, f.massivePositionM[3 * j + 1]! - y, f.massivePositionM[3 * j + 2]! - z);
+          potential -= (gm[i]! * gm[j]!) / d;
+        }
+      }
+      return { e: kinetic + potential, l };
+    };
+    const start = invariants();
+    let maxDe = 0;
+    let maxDl = 0;
+    const lNorm = Math.hypot(...start.l);
+    for (let k = 1; k <= 100; k++) {
+      sim.advanceTo(scene.epochTdbS + (k * 0.1 * JULIAN_YEAR_S));
+      const now = invariants();
+      maxDe = Math.max(maxDe, Math.abs(now.e / start.e - 1));
+      maxDl = Math.max(maxDl, Math.hypot(now.l[0] - start.l[0], now.l[1] - start.l[1], now.l[2] - start.l[2]) / lNorm);
+    }
+    expect(maxDe).toBeLessThanOrEqual(TOL_15_CONSERVATION_10Y);
+    expect(maxDl).toBeLessThanOrEqual(TOL_15_CONSERVATION_10Y);
+    expect(sim.stepCount / 10).toBeGreaterThan(CA16_STEPS_PER_YEAR[0]);
+    expect(sim.stepCount / 10).toBeLessThan(CA16_STEPS_PER_YEAR[1]);
+  });
+
+  it("with the 1PN term, one year still takes 229..358 steps (CA-16)", () => {
+    const sim = Simulation.create(withParticles(r1, 0), { mode: "B" });
+    sim.advanceTo(r1.epochTdbS + JULIAN_YEAR_S);
+    expect(sim.stepCount).toBeGreaterThan(CA16_STEPS_PER_YEAR[0]);
+    expect(sim.stepCount).toBeLessThan(CA16_STEPS_PER_YEAR[1]);
+    expect(sim.iterationCount / sim.stepCount).toBeGreaterThanOrEqual(2);
+    expect(sim.forceEvalCount).toBeGreaterThan(7 * sim.iterationCount);
+  });
+});
+
+describe("Simulation: determinism and slicing (CA-15 flavour, 300 particles)", () => {
+  const scene = withParticles(r1, 300);
+  const spanS = 0.25 * JULIAN_YEAR_S;
+
+  it("one call, 60 slices and 600 slices give bit-identical states and the same step count", () => {
+    const run = (slices: number): { h: string; steps: number } => {
+      const sim = Simulation.create(scene, { mode: "B" });
+      for (let s = 1; s <= slices; s++) sim.advanceTo(scene.epochTdbS + (spanS * s) / slices);
+      return { h: hash(sim.frame()), steps: sim.stepCount };
+    };
+    const a = run(1);
+    expect(run(60)).toEqual(a);
+    expect(run(600)).toEqual(a);
+  });
+
+  it("two identical runs are bit-identical in every mode", () => {
+    for (const mode of ["A", "B", "C"] as const) {
+      const run = (): string => {
+        const sim = Simulation.create(withParticles(r1, 40), { mode, k: 3 });
+        sim.advanceTo(scene.epochTdbS + 0.05 * JULIAN_YEAR_S);
+        return hash(sim.frame());
+      };
+      expect(run()).toBe(run());
+    }
+  });
+
+  it("mode C is bit-identical for k = 1, 2 and 9 (D5 / CA-22 flavour) and equal to mode B", () => {
+    const run = (mode: "B" | "C", k: number): string => {
+      const sim = Simulation.create(scene, { mode, k });
+      sim.advanceTo(scene.epochTdbS + spanS);
+      return hash(sim.frame());
+    };
+    const b = run("B", 1);
+    for (const k of [1, 2, 9]) expect(run("C", k)).toBe(b);
+  });
+});
+
+describe("Simulation: modes A and B agree (D4 flavour)", () => {
+  it("100 particles, 1 year, no close encounter: position difference between A and B is far below the TOL-35 scale", () => {
+    const scene = withParticles(r1, 100);
+    const a = Simulation.create(scene, { mode: "A" });
+    const b = Simulation.create(scene, { mode: "B" });
+    const t = scene.epochTdbS + JULIAN_YEAR_S;
+    a.advanceTo(t);
+    b.advanceTo(t);
+    // The two step sequences differ, so compare at the same instant through the dense output of the last step.
+    const tc = Math.min(a.tTdbS, b.tTdbS);
+    const da = a.frame(tc);
+    const db = b.frame(tc);
+    let maxMassive = 0;
+    for (let i = 0; i < da.massivePositionM.length; i++) maxMassive = Math.max(maxMassive, Math.abs(da.massivePositionM[i]! - db.massivePositionM[i]!));
+    let maxParticle = 0;
+    for (let i = 0; i < da.particlePositionM.length; i++) maxParticle = Math.max(maxParticle, Math.abs(da.particlePositionM[i]! - db.particlePositionM[i]!));
+    expect(maxMassive).toBeLessThan(D4_ONE_YEAR_BOUND_M);
+    expect(maxParticle).toBeLessThan(D4_ONE_YEAR_BOUND_M);
+  });
+});
+
+describe("Simulation: modes A and B agree through a tight encounter (D4 flavour, sub-stepping)", () => {
+  it("a particle bound to Jupiter at 3e8 m (~1000 particle steps in 30 days against 26 massive steps): A and B stay within 1 m", () => {
+    const jupiter = r1.bodies.find((b) => b.id === "jupiter")!;
+    const radius = 3e8;
+    const vOrbit = Math.sqrt(jupiter.gmM3PerS2 / radius);
+    const scene: SceneDescription = {
+      ...r1,
+      particles: {
+        count: 1,
+        positionM: [jupiter.positionM[0] + radius, jupiter.positionM[1], jupiter.positionM[2]],
+        velocityMPerS: [jupiter.velocityMPerS[0], jupiter.velocityMPerS[1] + vOrbit, jupiter.velocityMPerS[2]],
+        gmM3PerS2: [1],
+      },
+    };
+    const a = Simulation.create(scene, { mode: "A" });
+    const b = Simulation.create(scene, { mode: "B" });
+    const t = scene.epochTdbS + 30 * 86_400;
+    a.advanceTo(t);
+    b.advanceTo(t);
+    const tc = Math.min(a.tTdbS, b.tTdbS);
+    const fa = a.frame(tc);
+    const fb = b.frame(tc);
+    // Many more A massive steps than B ones: in A the particle drives the global step (EF-03 is not met by A).
+    expect(a.stepCount).toBeGreaterThan(10 * b.stepCount);
+    expect(Math.hypot(fa.particlePositionM[0]! - fb.particlePositionM[0]!, fa.particlePositionM[1]! - fb.particlePositionM[1]!, fa.particlePositionM[2]! - fb.particlePositionM[2]!)).toBeLessThan(1);
+    let massive = 0;
+    for (let i = 0; i < fa.massivePositionM.length; i++) massive = Math.max(massive, Math.abs(fa.massivePositionM[i]! - fb.massivePositionM[i]!));
+    expect(massive).toBeLessThan(1);
+  });
+});
+
+describe("Simulation: frame sampling", () => {
+  it("frameInto equals frame(t) packed in the StateFrame layout, inside the last step, in modes A and B", () => {
+    for (const mode of ["A", "B"] as const) {
+      const scene = withParticles(r1, 20);
+      const sim = Simulation.create(scene, { mode });
+      expect(() => sim.frameInto(scene.epochTdbS + 1, new Float64Array(stateFrameFloatCount(14, 20)))).toThrow(RangeError);
+      const out0 = new Float64Array(stateFrameFloatCount(14, 20));
+      sim.frameInto(scene.epochTdbS, out0);
+      expect(out0[particleFloatOffset(14, 0)]).toBe(scene.particles.positionM[0]);
+      sim.advanceTo(scene.epochTdbS + 30 * 86_400);
+      const core = sim as SimulationCore;
+      const tEnd = core.tTdbS;
+      const t = tEnd - 0.4 * 86_400;
+      const out = new Float64Array(stateFrameFloatCount(14, 20));
+      sim.frameInto(t, out);
+      const f = sim.frame(t);
+      for (let i = 0; i < 14; i++) {
+        for (let c = 0; c < 3; c++) {
+          expect(out[6 * i + c]).toBe(f.massivePositionM[3 * i + c]);
+          expect(out[6 * i + 3 + c]).toBe(f.massiveVelocityMPerS[3 * i + c]);
+        }
+      }
+      for (let k = 0; k < 20; k++) for (let c = 0; c < 3; c++) expect(out[particleFloatOffset(14, k) + c]).toBe(f.particlePositionM[3 * k + c]);
+      expect(() => sim.frameInto(tEnd + 1e5, out)).toThrow(RangeError);
+      expect(() => sim.frameInto(t, new Float64Array(10))).toThrow(RangeError);
+    }
+  });
+
+  // The dense time h = (t - t0) / dt is rounded: ulp(t) ~ 1.2e-7 s x 5e4 m/s (Mercury) ~ 6 mm. Bound: 2 cm.
+  const roundingBoundM = (_x: number): number => 2e-2;
+  it("frame(t) and frame() agree at the end of the last step to rounding", () => {
+    const sim = Simulation.create(withParticles(r1, 10), { mode: "B" });
+    sim.advanceTo(r1.epochTdbS + 20 * 86_400);
+    const end = sim.frame();
+    const dense = sim.frame(sim.tTdbS);
+    for (let i = 0; i < end.massivePositionM.length; i++) expect(Math.abs(end.massivePositionM[i]! - dense.massivePositionM[i]!)).toBeLessThan(roundingBoundM(end.massivePositionM[i]!));
+    for (let i = 0; i < end.particlePositionM.length; i++) expect(Math.abs(end.particlePositionM[i]! - dense.particlePositionM[i]!)).toBeLessThan(roundingBoundM(end.particlePositionM[i]!));
   });
 });

@@ -1,0 +1,18 @@
+{
+  "ca": "EXTRA (validation.md)",
+  "check": "Newtonian energy under 1PN, 100 yr",
+  "configuration": "14 bodies, T0 2026-01-01 TDB, pn on, 100 yr, sample every 0.1 yr, mode B",
+  "measured": {
+    "maxEnergy": 1.562887662111067e-9,
+    "maxAngularMomentum": 2.995566662607789e-10,
+    "maxMomentum": 1.1585329954453653e-16,
+    "maxBarycentreM": 0.000001534917852360449,
+    "samples": 1000,
+    "steps": 28630
+  },
+  "threshold": "TOL-14 = 1e-8",
+  "pass": true,
+  "commit": "a2b1cc48290c4df8a2962e1732dbc01ef2049055",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-11T23:44:58.448Z"
+}

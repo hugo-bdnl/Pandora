@@ -1,0 +1,23 @@
+{
+  "ca": "CA-11",
+  "check": "Kepler e = 0.9, t = 10.37 P and 1000 periods",
+  "configuration": "particle mode A, a = 1 au, e = 0.9, start periapsis, pn off",
+  "measured": {
+    "atTenPointThirtySevenPeriods": {
+      "tIntS": 1148546125.6225815,
+      "exactOverA": 2.9896689078555277e-13,
+      "denseOverA": 3.168580460353054e-13
+    },
+    "atThousandPeriods": {
+      "tIntS": 32378704865.29679,
+      "exactOverA": 5.128777268654084e-10,
+      "denseOverA": 5.147945986159661e-10
+    },
+    "stepCount": 97160
+  },
+  "threshold": "TOL-17 = 1e-8",
+  "pass": true,
+  "commit": "a2b1cc48290c4df8a2962e1732dbc01ef2049055",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-11T23:44:55.780Z"
+}
