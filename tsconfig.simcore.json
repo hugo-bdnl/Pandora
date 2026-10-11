@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": []
+  },
+  "include": ["src/sim-core", "src/contracts"],
+  "exclude": ["**/*.test.ts", "**/*.testkit.ts"]
+}

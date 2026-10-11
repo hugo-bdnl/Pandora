@@ -22,12 +22,12 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 
 - **SI en interne, float64** (ADR-0003) : m, s, kg, m s⁻¹, m s⁻², J, W, K.
 - **Paramètre gravitationnel GM (m³ s⁻²) = grandeur primaire de la dynamique.** La masse en kg n'est qu'une grandeur
-  d'affichage ou de saisie : `masseKg = gmM3S2 / G`. Raison : GM☉ est connu à ~10⁻¹¹ près (éphémérides) alors que
+  d'affichage ou de saisie : `masseKg = gmM3PerS2 / G`. Raison : GM☉ est connu à ~10⁻¹¹ près (éphémérides) alors que
   G n'est connu qu'à 2,2 × 10⁻⁵ près (CODATA 2022, voir [constantes.md](constantes.md#constantes-fondamentales)).
   Utiliser `G × M` dans la dynamique introduirait une erreur relative de 2 × 10⁻⁵ sur GM☉, soit une erreur
   de mouvement moyen de 10⁻⁵ : ~10⁴ km par an sur la position de la Terre. IAU 2015 Résolution B3 (point 5)
   recommande d'ailleurs d'exprimer les masses SI comme `(GM)/G` en citant la valeur de G utilisée.
-- Les noms et types portent l'unité : `positionM`, `velocityMS`, `gmM3S2`, `radiusM`, `epochTdbS`, `energyJ`.
+- Les noms et types portent l'unité : `positionM`, `velocityMPerS`, `gmM3PerS2`, `radiusM`, `epochTdbS`, `energyJ`.
 - Les angles internes sont en radians ; les degrés et secondes d'arc ne servent qu'à l'affichage et aux tests.
 
 ## Repère

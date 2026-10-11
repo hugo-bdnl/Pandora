@@ -1,6 +1,6 @@
 # Séquences
 
-_Version : 2026-10-11. Index : [README.md](README.md). Composants : [c4-composants.md](c4-composants.md)._
+_Version : 2026-10-11 (révision lot L1 de la spec 001). Index : [README.md](README.md). Composants : [c4-composants.md](c4-composants.md)._
 
 Noms de messages = ceux de `src/contracts/` (voir [c4-composants.md](c4-composants.md)). Les modèles physiques
 appelés (intégrateur, critère de contact, fusion, cratère, régime) sont définis dans [`docs/physics/`](../physics/).
@@ -106,6 +106,33 @@ Règles :
 - Un changement de liste de corps (apparition, suppression, fusion) incrémente `layoutVersion` et
   précède la première frame concernée d'un message `layout` ; le rendu reconstruit ses correspondances.
 - En pause, le Worker n'avance plus, aucune nouvelle frame : l'état ne change pas (EF-05).
+
+### 2.1 Grille d'échantillonnage des frames
+
+Les frames sont espacées en **temps simulé**, `Δ = warpSimSPerRealS / frameRateHz` (s TDB), et le Worker en
+produit `leadFrames` d'avance sur le temps présenté. Règle exacte (`sim-worker`) :
+
+1. **Grille fixe, indépendante de l'arrivée des `demand`** : `t_k = tGrilleTdbS + k·Δ`, k entier ≥ 0.
+   `tGrilleTdbS` = T0 au démarrage, puis l'instant de la dernière frame émise à chaque changement de
+   `warpSimSPerRealS` (message `setClock` ou `demand` portant un warp différent). Les frames déjà émises restent
+   valides ; l'`Interpolator` accepte un espacement non uniforme.
+2. **Cible de production** : émettre toutes les `t_k ≤ tPresentTdbS + leadFrames·Δ`, `tPresentTdbS` étant la
+   plus récente demande reçue ; ne rien produire au-delà (pas de calcul spéculatif).
+3. **Échantillonnage sans coupure** : l'intégrateur avance par pas adaptatifs jusqu'à ce que la fin du dernier
+   pas accepté atteigne `t_k`, puis `denseOutput(t_k)` ; plusieurs `t_k` peuvent tomber dans un même pas. Seuls
+   les événements coupent un pas (EF-14, ENF-08). Les masses-tests sont échantillonnées aux mêmes `t_k`.
+4. **Pause ou `warpSimSPerRealS = 0`** : aucune production (Δ nul interdit). Warp négatif : refusé au prototype.
+5. **Validation à la réception** de `init` : `frameRateHz` fini > 0, `leadFrames` entier ≥ 1 (au moins une frame
+   postérieure à `tPresent` est nécessaire à l'interpolation) ; sinon `error(options-invalid)`.
+6. Pool de tampons : au moins `leadFrames + 2` tampons (deux frames encadrantes + l'avance).
+
+Cohérence : conforme au principe « l'horloge de rendu ne coupe jamais un pas » et au budget `lead` = 2 frames
+([budget-performance.md § 2.3](budget-performance.md#23-transfert-et-physique)) ; le bornage de l'horloge
+(§ 2, règles) reste le filet si le Worker prend du retard. Limite connue : à 1 an/s, Δ ≈ 5,26·10⁵ s (≈ 6,1 j),
+soit ≈ 0,43 rad d'orbite de Mercure entre deux frames ; l'erreur d'interpolation (Hermite pour les corps
+massifs, linéaire pour les masses-tests) est **purement visuelle**, la physique n'en dépend pas. Ordre de
+grandeur à mesurer au prototype (**NON VÉRIFIÉ**) ; si visible, plafonner Δ en R1 (Worker produisant des frames
+plus serrées que la cadence d'affichage) sans changer le protocole.
 
 ## 3. Événement utilisateur puis annulation
 

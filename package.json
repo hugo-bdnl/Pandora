@@ -1,0 +1,34 @@
+{
+  "name": "pandora",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Interactive N-body solar system simulator (prototype R0: performance go/no-go).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.simcore.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "bench:kernel": "node tools/microbench/force-kernel-cli.ts",
+    "bench:kernel:worker": "node tools/microbench/force-kernel-cli.ts --worker"
+  },
+  "dependencies": {
+    "three": "0.186.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "24.13.6",
+    "@types/three": "0.186.0",
+    "@vitest/coverage-v8": "5.0.2",
+    "typescript": "6.0.3",
+    "vite": "8.3.1",
+    "vitest": "5.0.2"
+  }
+}

@@ -50,7 +50,7 @@ soit, en relativité générale : `Δa = μ☉/(c² r³) · [ (4 μ☉/r − v²
 $$\ddot{\mathbf r}_k = \sum_{j} \mu_j \frac{\mathbf r_j - \mathbf r_k}{|\mathbf r_j - \mathbf r_k|^3} + \Delta\ddot{\mathbf r}_k^{\,1PN}$$
 
 - Une masse-test subit la gravité des corps massifs et le terme 1PN du Soleil, sans réaction : elle n'apparaît jamais
-  dans l'accélération d'un corps massif. Elle porte une masse (`gmM3S2` > 0) utilisée **uniquement** pour les impacts.
+  dans l'accélération d'un corps massif. Elle porte une masse (`gmM3PerS2` > 0) utilisée **uniquement** pour les impacts.
 - Masses-tests entre elles : aucune interaction, aucune collision.
 - **EF-03 dépend de la stratégie de propagation** (ADR-0008, point ouvert P4) — correction du 2026-10-11 :
 

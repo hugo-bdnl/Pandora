@@ -8,3 +8,9 @@ coverage/
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+# Tooling
+*.tsbuildinfo
+.vite/
+playwright-report/
+test-results/
