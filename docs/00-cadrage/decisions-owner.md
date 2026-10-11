@@ -1,0 +1,37 @@
+# Décisions de l'owner — Pandora
+
+Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées : ne pas les rouvrir sans nouvelle demande de l'owner. Les citations entre « » sont les mots de l'owner.
+
+## Entretien de cadrage du 2026-10-11
+
+| # | Date | Sujet | Décision | Mots de l'owner / condition |
+|---|---|---|---|---|
+| D01 | 2026-10-11 | Plateforme | Web, Three.js | Inquiétude : « en C++ ce serait pas mieux ? ». Validé **sous condition** : première tâche de dev = prototype de performance go/no-go (≈ 300 corps massifs + 10⁴ particules + atmosphère à 60 fps 1080p sur GPU milieu de gamme, physique ≥ 1 an simulé/s). En cas d'échec : physique en C++/Rust → WASM, ou réexamen du natif. |
+| D02 | 2026-10-11 | Usage / diffusion | Projet personnel + vitrine publique (site public), code privé | REBOUND (GPL) non embarqué ; utilisé comme oracle de validation hors ligne. |
+| D03 | 2026-10-11 | Matériel cible | 60 fps 1080p sur GPU milieu de gamme (GTX 1660 / RTX 3050) ; 30 fps sur portable iGPU récent | — |
+| D04 | 2026-10-11 | Impacts R1 | Fusion (masse et quantité de mouvement conservées) + bilan d'énergie + lois d'échelle publiées (cratère : Collins et al. 2005 ; régimes : Leinhardt & Stewart 2012) ; débris indicatifs signalés comme estimation | « ce n'est pas le seul type d'évènement… changer la masse des objets stellaires, et tout ce qu'on peut imaginer d'autre » → système d'événements ouvert / extensible = exigence d'architecture (ENF-09). |
+| D05 | 2026-10-11 | Masse extrême / étoiles | Modèle stellaire poussé voulu. R1 : règles simples instantanées (rayon, luminosité, température / couleur par relations publiées ; rayon à densité constante ou au choix de l'utilisateur ; avertissement « hors domaine »). R2 : modèle poussé (évolution dans le temps, vent stellaire, effets sur les planètes, ex. température d'équilibre). | — |
+| D06 | 2026-10-11 | Corps R1 | Soleil, 8 planètes, Pluton, Cérès, Vesta, Pallas, Lune + astéroïdes / comètes en masses-tests. Autres lunes majeures (Galiléennes, Titan, Triton…) en R1.1. | — |
+| D07 | 2026-10-11 | Hors système solaire | R2 : objets interstellaires (ʻOumuamua, Borisov, objets inventés). R3+ : étoiles proches, exoplanètes. | — |
+| D08 | 2026-10-11 | Événements R1 | Les 4 en R1, dans l'ordre : (1) modifier les paramètres d'un corps, (2) supprimer un corps, (3) faire apparaître un corps, (4) impacts et conséquences | « je veux tous les implémenter, on met dans la R1 ce qu'on peut, ordre logique, si on peut tout mettre sans surcharger on le fait ». Ordre et inclusion des 4 : décision de l'orchestrateur dans ce cadre. |
+| D09 | 2026-10-11 | Langue de l'UI | FR + EN dès la R1 (i18n), anglais par défaut | — |
+| D10 | 2026-10-11 | Contraintes | 0 € ; assets libres uniquement (licence vérifiée, `assets/LICENSES.md`) ; pas de deadline ; qualité avant délai ; jalons par release. Textures : Projet-POO / Solar System Scope, CC BY 4.0 → écran crédits obligatoire. | — |
+| D15 | 2026-10-11 | Effets visuels R1 | Textures réelles, atmosphère de la Terre, anneaux de Saturne, HDR + bloom en R1 ; ombres / éclipses en R1.1 | Option A recommandée, retenue. |
+| D16 | 2026-10-11 | ADR 0001 à 0006 | Acceptés tels que proposés | — |
+
+## Décisions antérieures (reprises de `docs/STATUS.md`)
+
+| # | Date | Décision |
+|---|---|---|
+| D11 | 2026-10-11 | Sous-agents plutôt qu'agent teams pour l'instant ; réévaluer au démarrage du dev parallèle |
+| D12 | 2026-10-11 | Pas de mod de routage de modèle ; faire un mod « panneau de conso tokens par agent » au démarrage du dev |
+| D13 | 2026-10-11 | Dépôt GitHub `Pandora`, privé |
+| D14 | 2026-10-11 | Réutiliser d'abord les textures de `Projet-POO` (Solar System Scope, CC BY 4.0) |
+
+## Décisions d'équipe associées (mineures, pour traçabilité)
+
+Prises par l'orchestrateur le 2026-10-11, détaillées dans les ADR (`docs/adr/`) : éphémérides pré-calculées depuis JPL Horizons au build (hors ligne, temps TDB, ICRF barycentrique, SI float64) ; physique TypeScript en Web Worker derrière une interface `Integrator`, IAS15 par défaut, Newton + 1PN, détection de collision continue, déterminisme visé ; rendu relatif caméra + log depth ; export / import JSON en R1 ; TypeScript strict, Vite, Vitest, Playwright, hébergement statique.
+
+## Points mineurs
+
+Points mineurs Q1 à Q7 : voir « Points tranchés après l'entretien » dans [perimetre.md](perimetre.md).

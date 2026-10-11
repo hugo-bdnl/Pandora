@@ -1,0 +1,2 @@
+- [Cadrage decisions 2026-10-11](project_cadrage_decisions.md) — owner decisions D01–D14, releases, R1 events order, closed param list, open Q1–Q7
+- [Owner profile](user_owner_profile.md) — Hugo: French, options+recommendation only, perf worry, realism, honest estimates

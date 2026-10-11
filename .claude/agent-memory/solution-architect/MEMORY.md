@@ -1,0 +1,2 @@
+- [ADR cadrage 0001-0006](project_adr_cadrage.md) — framing ADRs (Proposé, 2026-10-11), perf go/no-go condition, determinism caveat
+- [Stack evidence 2026-10-11](reference_stack_evidence.md) — verified facts: Eyes=three.js "Pioneer", Horizons no CORS, REBOUND WASM, WebGPU support
