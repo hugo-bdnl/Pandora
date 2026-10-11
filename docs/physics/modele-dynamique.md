@@ -122,6 +122,13 @@ Astrophysics 7, doi:10.21105/astro.2401.02849, arXiv:2401.02849 (critère de pas
 - **Prédicteur–correcteur** : itérer jusqu'à `max_i|δb_6,i| / max_i|y''_i| < 10⁻¹⁶` (estimateur « global », éq. 8), ou
   arrêt si la suite oscille ; **12 itérations au maximum** (Rein & Spiegel 2015, §2.2). Au premier pas, `b = 0` ;
   ensuite, prédiction des `b` à partir du pas précédent avec correction `e_k`.
+- **Recalcul de b en fin de passe** : à la fin de chaque passe du correcteur, `b_j = Σ_k c_jk g_k` est recalculé à
+  partir des sept `g_k` de la passe. La mise à jour incrémentale `b += δg·c` conserve `b − C g` ; or l'estimation
+  initiale (`g = D b` en double, avec C·D ≠ I à 10⁻¹⁶ près, les coefficients étant arrondis) laisse un résidu
+  ~10⁻¹⁶ |b|, cohérent d'un pas à l'autre sur une orbite circulaire, d'où une dérive de phase quadratique. Mesuré le
+  2026-10-12 (Kepler e = 0, 1000 P, 5 orientations du plan) : 1,2 × 10⁻¹² à 1,25 × 10⁻¹¹ avec recalcul,
+  2,5 × 10⁻¹¹ à 1,1 × 10⁻¹⁰ sans. Le point fixe et l'estimateur de convergence (b₆ = g₇, car c₆₆ = 1) sont inchangés ;
+  coût négligeable (itérations moyennes inchangées à 0,3 % près). S'applique aussi à l'IAS15 mono-particule (B/C).
 - **Sommation compensée** (Kahan) pour toutes les mises à jour de position et de vitesse, en fin de pas et aux
   sous-pas (Rein & Spiegel 2015, §3.2) : indispensable pour que l'erreur d'arrondi suive la loi de Brouwer. Le projet
   l'étend **au temps** `t` (ajout de l'astrophysicist : `t` atteint ~3 × 10⁹ s, où le pas de 10⁵ s perd 5 chiffres).
@@ -143,6 +150,12 @@ $$dt_{\text{new}} = (7!\;\varepsilon)^{1/7}\, \min_p \tau_p, \qquad \varepsilon 
 
 - **Rejet** si `dt_new < 0,25 · dt` : le pas est refait avec `dt_new`. **Croissance bornée** : `dt_new ≤ dt / 0,25`
   (facteur de sécurité 0,25, Pham et al. 2024 note 4).
+- **Pas maximal** `dt_max` = 1 année julienne (option `dtMaxS`). Quand aucune particule n'a d'accélération non nulle
+  (corps massif seul, modes B/C), PRS23 ne fournit aucune échelle et le pas croîtrait ×4 par pas jusqu'au débordement.
+  Le plafond ne s'applique que si l'orbite la plus courte de la scène dépasse ~36 ans (~36 pas par orbite à
+  ε = 10⁻⁹, facteur `(7! ε)^{1/7}` = 0,175) ; sans effet sur R1 (pas ~1,3 j). Un plafond ne fait que réduire le pas :
+  il ne dégrade pas la précision. `dt_max` doit être identique à la reprise d'un snapshot (au 2026-10-12, il n'est
+  pas dans le payload du snapshot : réserve ouverte, à ajouter).
 - Pas initial : `dt_init = 0,01 j` (proposition) ; il est corrigé dès le premier pas.
 - Mesure du 2026-10-11 (REBOUND 5.2.2, mêmes réglages, 14 corps R1, 100 ans) : **~286 pas par an** (pas moyen
   ~1,3 j, imposé par la Lune) ; l'erreur d'intégration reste ~1 m sur 100 ans pour ε de 10⁻⁷ à 10⁻¹⁰ (148 à 398

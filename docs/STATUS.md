@@ -30,31 +30,19 @@ _Mis à jour : 2026-10-12_
 
 ## En cours (spec 001)
 
-- Fait : spec, L0–L1 (commit `a2b1cc4`). L2 livré sur disque, **non commité** (session perdue le
-  2026-10-11 après crash) : IAS15, masses-tests A/B/C, Worker, scènes, état T0, bridge, rendu, caméra,
-  PerfProbe, fixtures Horizons, tests de porte, harnais perf. Typecheck + build verts, 282/286 tests.
-- Écarts constatés à la reprise : CA-10 échoue (Kepler circulaire 1,03–1,2 × 10⁻¹⁰ en IAS15 / A / B,
-  7,3 × 10⁻¹⁰ en C, seuil TOL-16 = 10⁻¹⁰ ; REBOUND donne 3,4 × 10⁻¹²) ; smoke E2E CA-03 : aucune frame
-  reçue du vrai Worker (objet de L3).
-- L3 fait (render-dev, 2026-10-12) : vrai Worker branché (`sim=real` par défaut), CA-03 passe, capture
-  `tests/e2e/screenshots/l3-r1-modeB.png`. Alerte perf : r1/mode B à 0,13 an simulé/s au lieu de 1
-  (Worker massif occupé à 99 %, ~1342 évaluations de force/s) → profilage sim-core à faire après CA-10.
-- Revue L2 (reviewer) : noyau et porte physique sains ; harnais perf NON CONFORME (B1/B2 : CA-33 FAIL à
-  tort ; M1 : synthèse hors règle § 7 ; M2 : vsync non détecté ; M3 : latence/allocations ; M4 : commit
-  non tracé). Décision orchestrateur B1 : P2 tenu ⇔ 0 bornage + 0 perte sur trou en fenêtre et débit ≥
-  warp × (1 − 1e-9).
-- Constats de revue corrigés : harnais perf (qa, 50 tests, § 7 dans le code, runs invalides exclus,
-  porte physique liée au commit) ; sonde/bridge/URL (render-dev). Spec CA-33 reformulée (décision B1).
-- CA-10 corrigé (physics-dev) : résidu b/g périmé dans le correcteur IAS15 → `refreshB()` ; CA-10
-  3,4e-12 à 1,1e-11. Ajout `dtMaxS` (défaut 1 an). Vérifié : typecheck, build, 340/340, smoke E2E verts.
-- En cours : astrophysicist (revue physique du correctif IAS15) ; physics-dev (diagnostic débit Worker,
-  sans modification).
-- Puis : commit L2+L3+corrections de revue.
-- Note campagne : porte physique et runs doivent être refaits sur un commit propre (le harnais refuse
-  un arbre modifié) ; écran principal de l'owner : 165 Hz
-  (`--display-hz` du harnais, défaut 165).
-- À faire ensuite (physics-dev) : correctifs débit Worker + constats sim-worker/particules de la revue (M3 allocations shards C, m3 setWarp, m4 séquence, m5 fuite shards, m6 rejets).
-- Puis L4 porte physique, L5 campagne sur le PC de l'owner, L6 verdict.
+- Fait : L0–L1 (`a2b1cc4`) ; L2 + L3 + corrections de revue (**`4c09c1f`**, 2026-10-12) : IAS15
+  (correctif `refreshB()`, CA-10 = 1,15e-11 ; `dtMaxS` = 1 an), masses-tests A/B/C, Worker réel branché,
+  rendu, PerfProbe, porte physique, harnais perf conforme § 7. 340/340, typecheck, build, smoke CA-03 verts.
+  Revues reviewer et astrophysicist passées.
+- Décision orchestrateur : CA-33 (P2) tenu ⇔ 0 bornage + 0 perte sur trou en fenêtre et débit ≥
+  warp × (1 − 1e-9) (spec mise à jour). Écran owner : 165 Hz (`--display-hz`).
+- **Alerte perf** : r1/mode B à 0,13 an simulé/s au lieu de 1 (Worker massif à 99 %).
+- En cours : physics-dev (diagnostic débit Worker, sans modification) ; astrophysicist (docs/physics +
+  `tools/rebound-oracle/`).
+- À faire (physics-dev) : correctifs débit ; constats revue M3 (allocations shards C), m3 (setWarp),
+  m4 (séquence), m5 (fuite shards), m6 (rejets) ; réserves astrophysicist (dtMax dans le snapshot, test
+  unitaire dtMaxS, borne ulp du test frame(t)/frame()). TOL-17 : marge ~2× à surveiller.
+- Puis L4 porte physique sur commit propre, L5 campagne sur le PC de l'owner, L6 verdict.
 
 ## En attente
 
@@ -62,5 +50,5 @@ _Mis à jour : 2026-10-12_
 
 ## Prochaines étapes
 
-1. CA-10 + L3 + revue L2 → commit → L4 à L6 → verdict go/no-go présenté à l'owner.
+1. Débit Worker → L4 porte physique sur commit propre → L5 campagne → L6 verdict → verdict go/no-go présenté à l'owner.
 2. Au démarrage du dev R1 : mod de suivi de consommation de tokens par agent.

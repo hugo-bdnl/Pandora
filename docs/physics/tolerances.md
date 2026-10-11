@@ -23,6 +23,10 @@ mathématique ou précision de la publication).
 
 ## Conservation (ENF-07) et intégrateur
 
+Valeurs d'oracle : préciser les unités (SI ou G = 1) et la configuration ; l'erreur d'arrondi en dépend (jusqu'à un
+facteur 8 sur Kepler circulaire, mesuré le 2026-10-12). Mesures appariées Pandora / REBOUND :
+[validation.md](validation.md#kepler-à-deux-corps).
+
 | ID | Grandeur | Seuil | Statut | Mesuré (oracle) |
 |---|---|---|---|---|
 | TOL-10 | Énergie, Newton pur, 14 corps, 100 ans : `max |ΔE/E_0|` | 1 × 10⁻¹² | P | 3,7 × 10⁻¹⁵ |
@@ -31,8 +35,8 @@ mathématique ou précision de la publication).
 | TOL-13 | Barycentre, idem : `|R − R_0 − V_0 t|` | 1 m | P | 4 × 10⁻⁶ m |
 | TOL-14 | Énergie newtonienne avec 1PN, 100 ans : `max |ΔE/E_0|` (oscillation bornée) | 1 × 10⁻⁸ | P | 2,1 × 10⁻⁹ |
 | TOL-15 | CI, Newton pur, 10 ans : `max |ΔE/E_0|` et `max |ΔL|/|L_0|` | 1 × 10⁻¹³ | P | ~2 × 10⁻¹⁵ |
-| TOL-16 | Kepler e = 0, 1000 périodes : `|Δr|/a` | 1 × 10⁻¹⁰ | P | 3,4 × 10⁻¹² |
-| TOL-17 | Kepler e = 0,9, 1000 périodes ou temps intermédiaire : `|Δr|/a` | 1 × 10⁻⁸ | P | 2,6 × 10⁻¹⁰ |
+| TOL-16 | Kepler e = 0, 1000 périodes : `|Δr|/a` | 1 × 10⁻¹⁰ | P | 3,4 × 10⁻¹² (REBOUND, G = 1) ; Pandora SI 1,15 × 10⁻¹¹ (REBOUND SI apparié : 6,8 × 10⁻¹²) |
+| TOL-17 | Kepler e = 0,9, 1000 périodes ou temps intermédiaire : `|Δr|/a` | 1 × 10⁻⁸ | P | 2,6 × 10⁻¹⁰ (REBOUND, G = 1, configuration non consignée) ; Pandora SI 4,0 × 10⁻⁹ (REBOUND SI apparié : 5,8 × 10⁻⁹) ; marge ~2 × à surveiller |
 | TOL-18 | Réversibilité e = 0,9, 10 périodes aller-retour : `|Δr|/a` | 1 × 10⁻¹⁰ | P | 6,7 × 10⁻¹³ |
 | TOL-19 | Précession 1PN de Mercure : écart relatif au taux analytique | 1 × 10⁻³ | P | 4 × 10⁻⁶ |
 | TOL-35 | Test D4 d'ADR-0008 : propagation séparée (B/C) contre IAS15 global (A), masses-tests sans rencontre proche (< 0,01 au) : écart de position | 1 km à + 100 ans | P | Estimation : interpolation ~0,1 m par pas, non mesurée |

@@ -117,9 +117,25 @@ Mesuré le 2026-10-11 (REBOUND, Newton pur, 100 ans) : `ΔE/E` = 3,7 × 10⁻¹�
 | Réversibilité | e = 0,9, 10 périodes en avant puis retour à t = 0 | `|r − r_0| / a` | `TOL-18` |
 | Précession 1PN | Soleil + Mercure (états Horizons héliocentriques 2026-01-01), 1PN activé, 100 ans ; direction du vecteur de Laplace–Runge–Lenz échantillonnée 4001 fois, pente par moindres carrés | taux mesuré vs `6π μ☉ / (c² a (1−e²) P)` avec a, e osculateurs initiaux | `TOL-19` |
 
-Mesuré le 2026-10-11 (REBOUND IAS15) : circulaire 3,4 × 10⁻¹² ; e = 0,9 : 2,6 × 10⁻¹⁰ ; réversibilité 6,7 × 10⁻¹³ ;
-précession 42,9808 ″/siècle vs formule 42,9809 (écart 4 × 10⁻⁶ relatif). ~36 pas par orbite circulaire, ~97 pour
-e = 0,9.
+Mesures de l'oracle REBOUND 5.2.2 (IAS15, ε = 10⁻⁹). Le résultat dépend de l'arrondi, donc des unités et de
+l'orientation : toujours consigner la configuration.
+
+- 2026-10-11, **unités G = 1** (a = 1, M☉ = 1, plan et anomalie de départ non consignés) : circulaire 3,4 × 10⁻¹² ;
+  e = 0,9 : 2,6 × 10⁻¹⁰ ; réversibilité 6,7 × 10⁻¹³ ; précession 42,9808 ″/siècle vs formule 42,9809 (écart
+  4 × 10⁻⁶ relatif).
+- 2026-10-12, mesures appariées, mêmes conditions initiales que les tests (a = 1 au, GM☉ DE440, sonde de GM 1, plan
+  Rz(0,7) Rx(0,3) Rz(0,4), 1000 P, état exact à t_int ; Pandora au commit 4c09c1f ; scripts `tools/rebound-oracle/`) :
+
+| Cas | Pandora (SI) | REBOUND SI | REBOUND G = 1 | Plage sur 5 orientations (Pandora / REBOUND SI) |
+|---|---|---|---|---|
+| e = 0 | 1,15 × 10⁻¹¹ | 6,8 × 10⁻¹² | 5,5 × 10⁻¹¹ | 1,2 × 10⁻¹² à 1,25 × 10⁻¹¹ / 1,7 × 10⁻¹¹ à 6,4 × 10⁻¹¹ |
+| e = 0,9, départ au périastre | 4,0 × 10⁻⁹ | 5,8 × 10⁻⁹ | 4,3 × 10⁻⁹ | 0,9 × 10⁻⁹ à 5,2 × 10⁻⁹ / 1,6 × 10⁻⁹ à 6,3 × 10⁻⁹ |
+| e = 0,9, départ à l'apoastre | 7,8 × 10⁻¹⁰ | 8,1 × 10⁻¹⁰ | 8,0 × 10⁻¹⁰ | — |
+
+Nombre de pas identique à ± 1 (35 895 en circulaire ; 97 160 contre 97 161 pour e = 0,9 au périastre) : ~36 pas par
+orbite circulaire, ~97 pour e = 0,9. Les orientations testées sont (Ω, i, ω) = (0, 0, 0), (0,1, 0,2, 0,3),
+(1,1, 0,5, 2,0), (2,5, 1,2, 0,9), (4,0, 0,05, 5,5) rad. Marge de `TOL-17` sur e = 0,9 au périastre : ~2,5 × pour la
+configuration du test, ~1,6 × au pire de l'oracle : à surveiller.
 
 ## Collisions et impacts
 
