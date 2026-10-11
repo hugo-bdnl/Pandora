@@ -1,12 +1,12 @@
 ---
 name: project-adr-cadrage
-description: ADR 0001-0006 written 2026-10-11 from owner framing decisions, status Proposé (web/Three.js w/ perf go-no-go, TS Worker, SI/TDB/ICRF, Horizons build-time, events, tooling)
+description: ADR 0001-0006 ACCEPTED by owner 2026-10-11 (web/Three.js w/ perf go-no-go, TS Worker, SI/TDB/ICRF, Horizons build-time, events, tooling); key caveats
 metadata:
   type: project
 ---
 
-ADR-0001..0006 written 2026-10-11 in docs/adr/, status Proposé, recording owner decisions from the framing interview (decisions considered final by owner; acceptance pending).
+ADR-0001..0006 in docs/adr/ were accepted by the owner on 2026-10-11 (framing interview decisions).
 
-**Why:** owner made decisions in interview; ADRs record context/options. Owner worried web perf vs C++ — kept web under condition: first dev task = perf go/no-go prototype (~300 massive bodies + 1e4 particles + atmosphere, 60 fps 1080p GTX 1660/RTX 3050, >= 1 sim-year/s). Fallback: physics in C++/Rust->WASM behind `Integrator`, else native re-eval.
+**Why:** owner worried web perf vs C++ — kept web under condition: first dev task = perf go/no-go prototype (~300 massive bodies + 1e4 particles + atmosphere, 60 fps 1080p GTX 1660/RTX 3050, >= 1 sim-year/s). Fallback: physics in C++/Rust->WASM behind `Integrator`, else native re-eval by new ADR.
 
-**How to apply:** check README status before relying on them. REBOUND is GPL, code is private -> REBOUND only as offline oracle, never shipped. Determinism caveat raised: ECMA-262 Math.* transcendental functions are implementation-approximated -> replay guaranteed only on same JS engine. Physics model choices (IAS15, 1PN, collisions) belong to docs/physics/ (astrophysicist), not ADRs. Related: [[reference-stack-evidence]].
+**How to apply:** never contradict them without saying so; replace via new ADR, never rewrite. REBOUND is GPL, code is private -> REBOUND only as offline oracle, never shipped. Determinism: ECMA-262 Math.* transcendental functions are implementation-approximated -> replay guaranteed only on same machine + same browser (Q6). Hosting (GitHub Pages vs Cloudflare Pages) left open by ADR-0006. Physics model choices (IAS15, 1PN, collisions, particle scheme) belong to docs/physics/ (astrophysicist), not ADRs. Related: [[reference-stack-evidence]], [[project-architecture-views]].

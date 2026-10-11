@@ -10,3 +10,5 @@ Format : skill `writing-adr`. Un ADR accepté n'est jamais réécrit ; il est re
 | [0004](0004-donnees-initiales-horizons-build.md) | Données initiales pré-calculées au build depuis JPL Horizons | Accepté (2026-10-11) |
 | [0005](0005-systeme-evenements-extensible.md) | Système d'événements extensible : commandes typées, snapshots, rejeu | Accepté (2026-10-11) |
 | [0006](0006-outillage-build-tests-hebergement.md) | Outillage : TypeScript strict, Vite, Vitest, Playwright, hébergement statique, i18n | Accepté (2026-10-11) |
+| [0007](0007-transport-etat-arraybuffer-transferables.md) | Transport d'état Worker → rendu par `ArrayBuffer` transférables ; hébergement Cloudflare Pages | Accepté (2026-10-11) |
+| [0008](0008-propagation-masses-tests.md) | Stratégie de propagation des masses-tests, tranchée par la mesure du prototype | Accepté (2026-10-11) |

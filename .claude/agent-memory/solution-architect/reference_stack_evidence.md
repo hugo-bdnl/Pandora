@@ -16,3 +16,5 @@ Checked 2026-10-11 during stack framing (no ADR yet, nothing accepted by owner):
 - Headless WebGPU screenshots unreliable (black canvas); use headed + GPU or WebGL fallback for visual tests.
 
 Re-verify before citing in an ADR if months have passed. Related: [[stack-decision]] (pending owner).
+
+Hosting (checked 2026-10-11): GitHub Free = "GitHub Pages in public repositories" only (docs.github.com githubs-plans); Pages limits 1 GB site, 100 GB/month soft. Cloudflare Pages git integration: "Both private and public repositories are supported"; `_headers` up to 100 rules; free: 500 builds/month, 20,000 files, 25 MiB/file; bandwidth not stated in official limits page. PassMark G3D (2026-10-11): RX 6700 18866, GTX 1660 SUPER 12655, RTX 3050 8GB 12459, GTX 1660 11609.

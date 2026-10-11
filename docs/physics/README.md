@@ -1,0 +1,167 @@
+# Référence physique — Pandora
+
+_Version : 2026-10-11. Propriétaire : `astrophysicist`. Statut : **référence R1** (les valeurs marquées « provisoire » seront figées après le banc de précision)._
+
+Ce dossier est la **seule référence** pour `physics-dev` (implémentation) et `qa-engineer` (tests). Toute constante,
+formule ou tolérance utilisée dans le code ou les tests doit renvoyer à une section de ces fichiers. Une valeur
+absente ici ne doit pas être inventée : demander à `astrophysicist`.
+
+## Index
+
+| Fichier | Contenu |
+|---|---|
+| [README.md](README.md) | Unités, repères, échelles de temps, conventions, traçabilité EF/ENF, points ouverts |
+| [constantes.md](constantes.md) | Constantes fondamentales, paramètres des 14 corps R1 (GM, rayons, densités), sources et incertitudes |
+| [modele-dynamique.md](modele-dynamique.md) | Équations du mouvement, terme 1PN, réglages IAS15, détection de collision, application des événements, tir visé |
+| [impacts.md](impacts.md) | Fusion, bilan d'énergie, cratère (Collins et al. 2005), régimes (Leinhardt & Stewart 2012), débris, limite de Roche |
+| [etoiles.md](etoiles.md) | Relations masse–luminosité, masse–rayon, masse–température (Eker et al. 2018), couleur, domaines de validité |
+| [validation.md](validation.md) | Plage de T0, protocoles de test (Horizons, Kepler, conservation, collisions, déterminisme, REBOUND) |
+| [tolerances.md](tolerances.md) | **Toutes les tolérances numériques** (fichier cité par la skill `physics-validation`) |
+
+## Unités
+
+- **SI en interne, float64** (ADR-0003) : m, s, kg, m s⁻¹, m s⁻², J, W, K.
+- **Paramètre gravitationnel GM (m³ s⁻²) = grandeur primaire de la dynamique.** La masse en kg n'est qu'une grandeur
+  d'affichage ou de saisie : `masseKg = gmM3S2 / G`. Raison : GM☉ est connu à ~10⁻¹¹ près (éphémérides) alors que
+  G n'est connu qu'à 2,2 × 10⁻⁵ près (CODATA 2022, voir [constantes.md](constantes.md#constantes-fondamentales)).
+  Utiliser `G × M` dans la dynamique introduirait une erreur relative de 2 × 10⁻⁵ sur GM☉, soit une erreur
+  de mouvement moyen de 10⁻⁵ : ~10⁴ km par an sur la position de la Terre. IAU 2015 Résolution B3 (point 5)
+  recommande d'ailleurs d'exprimer les masses SI comme `(GM)/G` en citant la valeur de G utilisée.
+- Les noms et types portent l'unité : `positionM`, `velocityMS`, `gmM3S2`, `radiusM`, `epochTdbS`, `energyJ`.
+- Les angles internes sont en radians ; les degrés et secondes d'arc ne servent qu'à l'affichage et aux tests.
+
+## Repère
+
+- **Repère de la simulation : ICRF, origine au barycentre du système solaire (SSB)**, axes équatoriaux ICRF
+  (pas l'écliptique). C'est le repère des vecteurs Horizons demandés avec `CENTER='500@0'`, `REF_SYSTEM='ICRF'`,
+  `REF_PLANE='FRAME'` (paramètres exacts : [validation.md](validation.md#extraction-horizons)).
+- Le barycentre du **sous-système simulé** (14 corps) n'est pas exactement le SSB d'Horizons, qui inclut 343
+  astéroïdes et des objets transneptuniens (Park et al. 2021). Mesuré le 2026-10-11 : vitesse du barycentre des
+  14 corps ≈ 1,7 × 10⁻⁵ m s⁻¹ par rapport au SSB, soit **~53 km par siècle**. On **ne recentre pas** l'état
+  initial : EF-01 exige que l'état initial soit identique au JSON. Cette dérive est incluse dans les tolérances
+  de [tolerances.md](tolerances.md).
+- Repère relatif à un corps (saisie EF-22, affichage) : translation pure, `r = r_bary − r_corps(t)`,
+  `v = v_bary − v_corps(t)`, sans rotation. Aucun repère tournant ni écliptique n'est utilisé dans le noyau.
+
+## Échelles de temps
+
+- **Temps interne : TDB**, en secondes depuis J2000 TDB (JD 2451545,0 TDB = 2000-01-01T12:00:00 TDB),
+  variable `epochTdbS` (float64). Les éphémérides DE440/DE441 sont intégrées en TDB (Park et al. 2021).
+- **Conversion UTC → TDB (à la frontière UI uniquement, ADR-0003)** :
+
+| Étape | Formule | Source |
+|---|---|---|
+| UTC → TAI | `TAI = UTC + ΔAT`, ΔAT = TAI − UTC tiré d'une table de secondes intercalaires. Depuis le 2017-01-01 0 h UTC : **ΔAT = 37 s** « jusqu'à nouvel ordre » ; pas de seconde intercalaire fin décembre 2026. | IERS Bulletin C 72 (2026-07-06), https://datacenter.iers.org/data/latestVersion/bulletinC.txt (consulté 2026-10-11) |
+| TAI → TT | `TT = TAI + 32,184 s` (exact) | IERS Conventions 2010, TN 36, §10.1 p. 151, https://iers-conventions.obspm.fr/content/chapter10/tn36_c10.pdf |
+| TT → TDB | `TDB − TT = 0,001657 sin(628,3076 T + 6,2401) + 0,000022 sin(575,3385 T + 4,2970) + 0,000014 sin(1256,6152 T + 6,1969) + 0,000005 sin(606,9777 T + 4,0212) + 0,000005 sin(52,9691 T + 0,4444) + 0,000002 sin(21,3299 T + 5,5431) + 0,000010 T sin(628,3076 T + 4,2490)` (s ; arguments en rad), `T = (JD_TT − 2451545,0)/36525` | Kaplan 2005, USNO Circular 179, éq. 2.6 (arXiv:astro-ph/0602086). Erreur max ≈ 10 µs de 1600 à 2200 (même source). |
+
+- Vérification faite le 2026-10-11 : pour 2026-01-01 00:00 UTC, la formule donne TDB − UTC = 69,1839195 s ;
+  Horizons (quantité 30, `TDB-UT`) donne 69,183920 s. Écart 0,5 µs.
+- **TDB → UTC (affichage)** : inversion par 2 itérations de point fixe (l'écart TDB − TT < 2 ms rend l'itération
+  convergente au premier pas à mieux que 10⁻⁹ s).
+- **Table des secondes intercalaires** : embarquée (liste IERS des sauts depuis 1972) ; la plage T0 commence en
+  1976, après l'abandon de l'UTC « élastique » d'avant 1972. **Dates futures** : ΔAT = 37 s est extrapolé ; une
+  seconde intercalaire future est imprévisible (CGPM 2022, Résolution 4 : abandon des secondes intercalaires prévu
+  d'ici 2035 — **NON VÉRIFIÉ** dans le texte de la résolution). L'UI affiche l'UTC futur comme « UTC extrapolé ».
+- **Fonctions transcendantes** : la conversion UTC ↔ TDB utilise `Math.sin` ; elle est hors de la boucle
+  d'intégration, donc sans effet sur le déterminisme de la dynamique (ADR-0002).
+
+## Conventions
+
+| Sujet | Convention |
+|---|---|
+| Identité des corps | Identifiant stable (`bodyId`), jamais réutilisé ; l'ordre des boucles de force suit un index déterministe (voir [modele-dynamique.md](modele-dynamique.md#déterminisme)) |
+| Planètes à satellites non simulés | Mars, Jupiter, Saturne, Uranus, Neptune, Pluton = **barycentre du système** (Horizons 4, 5, 6, 7, 8, 9) avec **GM du système** (DE440). Voir [constantes.md](constantes.md#choix-barycentre-ou-corps) |
+| Rayon de collision | Rayon moyen volumétrique (sphère) ; le rayon équatorial ne sert qu'au rendu |
+| Vitesse héliocentrique (EF-10) | `|v_corps − v_Soleil|` (vitesses barycentriques au même instant TDB) |
+| Distance au Soleil (EF-10) | `|r_corps − r_Soleil|`, centre à centre |
+| Énergie TNT | 1 tonne de TNT = 4,184 × 10⁹ J (NIST SP 811, annexe B.8, « ton of TNT (energy equivalent) ») |
+| Masse affichée des planètes géantes | « masse du système » (planète + satellites), puisque GM système est utilisé |
+| « estimation » | Toute grandeur issue d'une loi d'échelle (cratère, régime, débris) est affichée comme estimation (EF-29) |
+
+## Traçabilité des exigences R1
+
+| Exigence | Section de référence |
+|---|---|
+| EF-01 état initial Horizons | [validation.md § Plage T0](validation.md#plage-de-t0), [validation.md § Extraction Horizons](validation.md#extraction-horizons), [constantes.md](constantes.md) |
+| EF-02 14 corps massifs | [constantes.md § Corps R1](constantes.md#paramètres-des-corps-r1) |
+| EF-03 masses-tests | [modele-dynamique.md § Masses-tests](modele-dynamique.md#masses-tests) |
+| EF-05 pause | [modele-dynamique.md § Déterminisme](modele-dynamique.md#déterminisme) (aucune coupe de pas liée à l'horloge) |
+| EF-06 vitesse du temps | [modele-dynamique.md § Déterminisme](modele-dynamique.md#déterminisme), [validation.md § Débit](validation.md#mesures-de-coût-pour-enf-05) |
+| EF-07 saut à une date | Ce fichier § Échelles de temps ; [validation.md § Plage T0](validation.md#plage-de-t0) |
+| EF-08 retour arrière | [modele-dynamique.md § Snapshots](modele-dynamique.md#snapshots-et-reprise) |
+| EF-10 panneau (vitesse, distance) | Ce fichier § Conventions |
+| EF-12 bascule d'échelle | Hors physique (rendu seul) ; [modele-dynamique.md § Déterminisme](modele-dynamique.md#déterminisme) |
+| EF-14 événement à t_e exact | [modele-dynamique.md § Événements](modele-dynamique.md#application-des-événements) |
+| EF-15 annulation | [modele-dynamique.md § Snapshots](modele-dynamique.md#snapshots-et-reprise) |
+| EF-16 paramètres modifiables | [modele-dynamique.md § Événements](modele-dynamique.md#application-des-événements), [modele-dynamique.md § Bornes](modele-dynamique.md#bornes-physiques-des-saisies) |
+| EF-17 rayon après changement de masse | [modele-dynamique.md § Rayon](modele-dynamique.md#rayon-après-changement-de-masse) |
+| EF-18, EF-19 étoiles | [etoiles.md](etoiles.md) |
+| EF-20 suppression | [modele-dynamique.md § Événements](modele-dynamique.md#application-des-événements) |
+| EF-21 apparition, seuil masse-test | [modele-dynamique.md § Seuil](modele-dynamique.md#seuil-masse-test--corps-massif-ef-21) |
+| EF-22 trajectoire libre | Ce fichier § Repère |
+| EF-23 trajectoire visée | [modele-dynamique.md § Tir visé](modele-dynamique.md#tir-visé-ef-23) |
+| EF-24 collision continue | [modele-dynamique.md § Collisions](modele-dynamique.md#détection-de-collision-continue-ef-24) |
+| EF-25 fusion | [impacts.md § Fusion](impacts.md#fusion-parfaite-ef-25) |
+| EF-26 énergie | [impacts.md § Énergie](impacts.md#bilan-dénergie-ef-26) |
+| EF-27 cratère | [impacts.md § Cratère](impacts.md#cratère-ef-27) |
+| EF-28 régime | [impacts.md § Régime](impacts.md#régime-de-collision-ef-28) |
+| EF-29 débris | [impacts.md § Débris](impacts.md#débris-indicatifs-ef-29) |
+| EF-29b limite de Roche | [impacts.md § Roche](impacts.md#limite-de-roche-ef-29b) |
+| EF-30 démo météore → Lune | [impacts.md § Cas de référence](impacts.md#cas-de-référence-chiffrés), [validation.md § Collisions](validation.md#collisions-et-impacts) |
+| EF-31 export/import bit-identique | [modele-dynamique.md § Déterminisme](modele-dynamique.md#déterminisme) |
+| ENF-05 débit physique | [validation.md § Coût](validation.md#mesures-de-coût-pour-enf-05) |
+| ENF-06 précision vs Horizons | [validation.md § Banc Horizons](validation.md#banc-de-précision-contre-horizons-enf-06), [tolerances.md](tolerances.md) |
+| ENF-07 conservation | [validation.md § Conservation](validation.md#conservation-enf-07), [tolerances.md](tolerances.md) |
+| ENF-08 déterminisme | [validation.md § Déterminisme](validation.md#déterminisme-enf-08) |
+| ENF-10 interface `Integrator`, IAS15 | [modele-dynamique.md § IAS15](modele-dynamique.md#intégrateur-ias15) |
+| ENF-11 unités, repères, UTC → TDB | Ce fichier ; [validation.md § Temps](validation.md#conversion-utc--tdb-enf-11) |
+| ENF-12 sources des constantes | [constantes.md](constantes.md) (chaque valeur porte sa source) |
+| ENF-15 oracle REBOUND | [validation.md § REBOUND](validation.md#oracle-rebound-enf-15) |
+| ENF-19 import sûr (valeurs extrêmes) | [modele-dynamique.md § Bornes](modele-dynamique.md#bornes-physiques-des-saisies) |
+
+## Éléments NON VÉRIFIÉS
+
+| Élément | Où | Conséquence |
+|---|---|---|
+| Incertitudes publiées des GM planétaires DE440 (table de Park et al. 2021 non relue) | [constantes.md](constantes.md) | Colonne incertitude GM partiellement vide ; sans effet sur la dynamique |
+| Primaires sRGB et matrice XYZ → sRGB (IEC 61966-2-1, norme payante non relue) | [etoiles.md](etoiles.md#couleur) | Couleur d'affichage seulement |
+| Seuil de taille sous lequel un corps résiste aux marées par sa cohésion (Holsapple & Michel 2006) | [impacts.md](impacts.md#limite-de-roche-ef-29b) | Option de filtrage de l'avertissement Roche, non retenue par défaut |
+| Murray & Dermott 1999 (formules de Roche) lu via Hesselbrock & Minton 2019 seulement | [impacts.md](impacts.md#limite-de-roche-ef-29b) | Coefficients 1,442 et 2,456 vérifiés dans la source secondaire |
+| Texte de la Résolution 4 de la CGPM 2022 (secondes intercalaires) | Ce fichier | Affichage UTC futur seulement |
+| Seuil masse-hydrogène des étoiles (~0,08 M☉) | [etoiles.md](etoiles.md) | Message hors domaine seulement |
+| Valeur de T☉ utilisée par Eker et al. 2018 pour Stefan–Boltzmann | [etoiles.md](etoiles.md) | ≤ 0,1 % sur T |
+| Conditions d'utilisation du fichier CIE 1931 | [etoiles.md](etoiles.md#couleur) | À vérifier avant d'embarquer le fichier (ENF-14) |
+| Taille sous laquelle un impacteur pierreux se fragmente dans l'atmosphère terrestre (~100 m) | [impacts.md](impacts.md#cratère-ef-27) | Texte d'avertissement seulement |
+| Housen & Holsapple 2011 (masse éjectée en cratérisation), cité via L&S 2012 | [impacts.md](impacts.md#débris-indicatifs-ef-29) | Non utilisé en R1 |
+| Classement de `Math.sqrt` dans ECMA-262 | [modele-dynamique.md](modele-dynamique.md#déterminisme) | Aucune sur un même moteur |
+| Unité de `GMSDOT` dans l'en-tête DE440 | [constantes.md](constantes.md) | Grandeur ignorée en R1 |
+
+## Écarts et précisions vis-à-vis du cadrage
+
+Signalés à l'orchestrateur ; aucun document de cadrage n'a été modifié.
+
+| Exigence | Constat | Proposition |
+|---|---|---|
+| EF-01 « DE440 » | Horizons déclare aujourd'hui DE441 pour Soleil, planètes, Lune ; constantes identiques, planètes à < 1 m | Le JSON porte la source déclarée par Horizons ([validation.md](validation.md#extraction-horizons)) |
+| EF-03 | Bit-identique seulement avec la propagation séparée (ADR-0008 B/C) et sans impact ; faux avec un pas IAS15 global (option A) | Formulation proposée dans [modele-dynamique.md](modele-dynamique.md#masses-tests) |
+| EF-17 / EF-18 | Les deux règles de rayon s'appliquent à une étoile sans ordre de priorité | Relation stellaire par défaut pour les étoiles ([etoiles.md](etoiles.md#ancrage-sur-le-soleil)) |
+| EF-25 | « Erreur relative » sur une quantité de mouvement totale voisine de zéro | Normaliser par `Σ|m_i v_i|` (`TOL-21`) |
+| EF-28 + fusion décidée | Régime « hit-and-run / érosion » affiché alors que la dynamique fusionne | Libellé « régime estimé, non simulé » ([impacts.md](impacts.md)) |
+| EF-29b | L'avertissement Roche précède presque tout impact | P6 |
+| ENF-07 | Avec 1PN actif, l'énergie newtonienne n'est pas un invariant | Test strict 1PN désactivé + test d'oscillation bornée ([validation.md](validation.md#conservation-enf-07)) |
+| EF-02 « Pluton » | Le barycentre du système Pluton est à ~2 100 km de Pluton | P1 |
+| ADR-0002 / ENF-08 | Le déterminisme exige que l'horloge de rendu ne coupe jamais un pas, et que les snapshots contiennent l'état interne de l'intégrateur | Contrainte pour solution-architect ([modele-dynamique.md](modele-dynamique.md#déterminisme)) |
+
+## Points ouverts : tranchés par l'orchestrateur (2026-10-11)
+
+| # | Sujet | Décision |
+|---|---|---|
+| P1 | Pluton | (a) barycentre du système Pluton + GM système en R1 ; limite connue : Pluton affiché au barycentre (~2 100 km de sa vraie position), visible en zoom rapproché. Charon en R1.1 avec les lunes. |
+| P2 | Entrée atmosphérique | (a) ignorée en R1, mention « atmosphère non modélisée » dans le rapport d'impact. |
+| P3 | Relations stellaires pour le Soleil | (a) ancrées sur les valeurs nominales IAU (pas de saut à la première modification). |
+| P4 | Masses-tests et pas IAS15 | Tranché par le prototype de performance (voir ADR-0008 proposé). |
+| P5 | Volume de la grille T0 | Découpage par année, chargé à la demande ; détail dans `docs/architecture/`. |
+| P6 | Avertissement Roche | Fusionné dans le rapport d'impact (pas d'alerte séparée avant chaque impact). |
+
+Outillage : les scripts d'expérience vont dans `tools/physics-lab/` (autorisé ; à verser lors du prototype).

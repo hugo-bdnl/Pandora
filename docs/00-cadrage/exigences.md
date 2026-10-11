@@ -1,6 +1,6 @@
 # Exigences — Pandora
 
-_Version : 2026-10-11. Référence pour toutes les specs. Décisions sources : [decisions-owner.md](decisions-owner.md)._
+_Version : 2026-10-11 (alignée sur la référence physique `docs/physics/`). Référence pour toutes les specs. Décisions sources : [decisions-owner.md](decisions-owner.md)._
 
 ## Conventions
 
@@ -11,6 +11,7 @@ _Version : 2026-10-11. Référence pour toutes les specs. Décisions sources : [
 | Vérif. | **T** test automatisé (Vitest / Playwright) · **M** mesure instrumentée · **R** revue (code, doc ou données) · **D** démonstration jouée et enregistrée |
 | `[proposition PO]` | Ajout du product owner, non demandé explicitement par l'owner ; validé par l'orchestrateur le 2026-10-11 (révisable en spec) |
 | « à mesurer » / « à fixer » | Valeur non encore établie ; fixée par l'agent indiqué, consignée dans `docs/physics/` avant la recette |
+| `TOL-xx` | Tolérance numérique définie dans [docs/physics/tolerances.md](../physics/tolerances.md) ; seule valeur de référence pour les tests (statut P = provisoire jusqu'au banc, F = fixée) |
 
 Machines de référence : **GPU milieu de gamme** = GTX 1660 ou RTX 3050, écran 1920×1080 ; **iGPU** = portable récent à GPU intégré (Intel Iris Xe par défaut, ou l'iGPU d'un portable de l'owner ; Q2).
 Scène de référence R1 : tous les corps de EF-02 + 10⁴ masses-tests (EF-03) + atmosphère terrestre affichée.
@@ -23,10 +24,10 @@ Scène de référence R1 : tous les corps de EF-02 + 10⁴ masses-tests (EF-03) 
 
 | ID | Rel. | Exigence | Critère vérifiable | Vérif. |
 |---|---|---|---|---|
-| EF-01 | R1 | L'état initial est le système solaire réel à une date T0, à partir de vecteurs d'état JPL Horizons pré-calculés au build (JSON versionné, source citée), sans appel réseau à l'exécution. | Étant donné T0 disponible, quand la simulation démarre, alors position et vitesse de chaque corps sont identiques (écart 0, même float64) aux valeurs du JSON, et le JSON porte la source (Horizons, DE440, date d'extraction). Plage de T0 : grille journalière sur environ un siècle autour d'aujourd'hui, bornes exactes fixées par l'astrophysicist (Q1). | T |
-| EF-02 | R1 | Corps massifs simulés : Soleil, Mercure, Vénus, Terre, Mars, Jupiter, Saturne, Uranus, Neptune, Pluton, Cérès, Vesta, Pallas, Lune. | Les 14 corps sont présents, massifs (interagissent gravitationnellement), avec masse et rayon sourcés. | T, R |
-| EF-03 | R1 | Astéroïdes et comètes représentés comme masses-tests (subissent la gravité, n'en exercent pas). | Étant donné une masse-test, quand on change sa masse ou qu'on la supprime, alors la trajectoire des 14 corps massifs est bit-identique à celle sans la masse-test. | T |
-| EF-04 | R1.1 | Lunes majeures (Galiléennes, Titan, Triton, liste exacte à fixer en spec) + aplatissement J2 des planètes concernées. | À spécifier en R1.1 ; tolérance de précision par lune à fixer après banc d'essai (astrophysicist). | T, M |
+| EF-01 | R1 | L'état initial est le système solaire réel à une date T0, à partir de vecteurs d'état JPL Horizons pré-calculés au build (JSON versionné, source citée), sans appel réseau à l'exécution. | Étant donné T0 disponible, quand la simulation démarre, alors position et vitesse de chaque corps sont identiques aux valeurs du JSON (`TOL-31` : égalité float64), et le JSON porte, par corps, la source déclarée par Horizons (au 2026-10-11 : DE441 pour Soleil, planètes, Lune, constantes identiques à DE440 ; solutions `JPL#` pour Cérès, Pallas, Vesta) et la date d'extraction. Plage de T0 : **1976-01-01 à 2076-12-31 TDB**, grille journalière à 00:00 TDB, découpée par année et chargée à la demande ([validation.md § Plage de T0](../physics/validation.md#plage-de-t0)). | T |
+| EF-02 | R1 | Corps massifs simulés : Soleil, Mercure, Vénus, Terre, Mars, Jupiter, Saturne, Uranus, Neptune, Pluton, Cérès, Vesta, Pallas, Lune. Mars, Jupiter, Saturne, Uranus, Neptune et Pluton sont représentés par le **barycentre de leur système** avec le GM du système ([constantes.md](../physics/constantes.md#choix-barycentre-ou-corps)) ; la masse affichée est celle du système. Limite connue : Pluton est affiché au barycentre Pluton–Charon, à ~2 100 km de sa position réelle (visible en zoom rapproché) ; Charon arrive en R1.1 (EF-04). | Les 14 corps sont présents, massifs (interagissent gravitationnellement), avec GM et rayon sourcés ; les 6 corps ci-dessus utilisent les vecteurs Horizons du barycentre (ID 4 à 9). | T, R |
+| EF-03 | R1 | Astéroïdes et comètes représentés comme masses-tests (subissent la gravité, n'en exercent pas). | Étant donné une masse-test **qui ne percute aucun corps massif** pendant l'intervalle simulé, quand on l'ajoute, la supprime ou change sa masse (sous le seuil EF-21), alors les trajectoires des corps massifs sont bit-identiques à celles obtenues sans elle (propagation séparée, ADR-0008 options B/C) ; si l'option A d'ADR-0008 est retenue : écart ≤ TOL-36 ([modele-dynamique.md § Masses-tests](../physics/modele-dynamique.md#masses-tests)). Si elle percute un corps massif, la fusion EF-25 s'applique. | T |
+| EF-04 | R1.1 | Lunes majeures (Galiléennes, Titan, Triton, Charon, liste exacte à fixer en spec) + aplatissement J2 des planètes concernées. | À spécifier en R1.1 ; tolérance de précision par lune à fixer après banc d'essai (astrophysicist). | T, M |
 | EF-04b | R1.1 | Ombres et éclipses entre corps (décision owner D15). | Capture de référence d'une éclipse réelle (date issue des éphémérides) validée par l'owner ; budget ENF-01 tenu. | D, T, M |
 
 ### Temps
@@ -35,8 +36,8 @@ Scène de référence R1 : tous les corps de EF-02 + 10⁴ masses-tests (EF-03) 
 |---|---|---|---|---|
 | EF-05 | R1 | Pause / reprise. | En pause, l'état (positions, vitesses, temps TDB) ne change pas pendant 10 s réelles. | T |
 | EF-06 | R1 | Vitesse du temps réglable de 1 s/s à ≥ 1 an simulé/s, sens avant. | Aux bornes 1 s/s et 1 an/s, le temps simulé écoulé pendant 10 s réelles est à ±5 % de la consigne (tolérance [proposition PO]) sur machine de référence. | M, T |
-| EF-07 | R1 | Saut à une date choisie (saisie UTC, conversion en TDB). | Quand l'utilisateur saisit une date valide, alors le temps simulé affiché correspond à cette date ; une date hors plage autorisée est refusée avec un message. | T |
-| EF-08 | R1 | Retour arrière par snapshots. | Après retour à un snapshot S, l'état est bit-identique à l'état enregistré en S. Intervalle des snapshots : à fixer (solution-architect). | T |
+| EF-07 | R1 | Saut à une date choisie (saisie UTC, conversion en TDB). | Quand l'utilisateur saisit une date valide, alors le temps simulé affiché correspond à cette date ; une date hors plage autorisée (EF-01 : 1976-01-01 00:00 TDB ≤ t ≤ 2076-12-31 00:00 TDB) est refusée avec un message. | T |
+| EF-08 | R1 | Retour arrière par snapshots. | Après retour à un snapshot S, l'état est bit-identique à l'état enregistré en S. Politique des snapshots : `docs/architecture/budget-performance.md` § 4.1 (ancre, snapshots d'événement, 1 par seconde de calcul sur les 40 dernières s, puis 1 par 10 s ; plafond 100 Mo). | T |
 
 ### Caméra, affichage, rendu
 
@@ -64,9 +65,9 @@ Extensibilité du système d'événements : voir ENF-09.
 | ID | Rel. | Exigence | Critère vérifiable | Vérif. |
 |---|---|---|---|---|
 | EF-16 | R1 | **Liste fermée R1** des paramètres modifiables, pour tout corps (Soleil inclus) : masse, rayon, position (vecteur), vitesse (vecteur). Aucun autre paramètre en R1. | L'UI propose exactement ces 4 paramètres ; chacun accepte une valeur en unité SI affichée ; une valeur invalide (masse ≤ 0, rayon ≤ 0, non numérique) est refusée avec message. | T |
-| EF-17 | R1 | Après changement de masse, le rayon suit une règle au choix de l'utilisateur : densité constante ou rayon constant. Valeur par défaut : densité constante (Q4). | Densité constante : rayon ∝ masse^(1/3), vérifiable à 10⁻¹² relatif près ; rayon constant : rayon inchangé. | T |
-| EF-18 | R1 | Pour une étoile, changer la masse met à jour instantanément rayon, luminosité, température / couleur via des relations publiées (sources à citer par astrophysicist dans `docs/physics/`). | Pour 3 masses de test, les valeurs calculées égalent celles des relations publiées citées (écart à fixer par astrophysicist). | T, R |
-| EF-19 | R1 | Avertissement « hors domaine » quand une masse sort du domaine de validité de la relation utilisée. | Bornes de validité consignées par astrophysicist ; masse hors bornes → avertissement visible ≤ 1 s, simulation non bloquée. | T (E2E) |
+| EF-17 | R1 | Après changement de masse, le rayon suit une règle au choix de l'utilisateur : densité constante ou rayon constant (plus la relation stellaire pour une étoile, EF-18). Valeur par défaut : densité constante pour tout corps qui n'est pas une étoile (Q4) ; relation stellaire pour une étoile. | Densité constante : rayon ∝ masse^(1/3) à `TOL-27` ; rayon constant : rayon inchangé ; changement de masse d'une planète sans choix explicite → règle densité constante appliquée. | T |
+| EF-18 | R1 | Pour une étoile, changer la masse met à jour instantanément rayon, luminosité, température / couleur via les relations publiées de [etoiles.md](../physics/etoiles.md) (Eker et al. 2018). Règle de rayon par défaut d'une étoile ; densité ou rayon constant restent sélectionnables. Pour le Soleil, les relations sont **ancrées sur les valeurs nominales IAU** ([etoiles.md § Ancrage](../physics/etoiles.md#ancrage-sur-le-soleil)) : pas de saut à la première modification. | Pour 3 masses de test, les valeurs calculées égalent celles des formules d'etoiles.md à `TOL-28` ; Soleil : masse modifiée puis remise à sa valeur d'origine → L, R, T égaux aux valeurs nominales IAU (`TOL-28`). | T, R |
+| EF-19 | R1 | Avertissement « hors domaine » quand une masse sort du domaine de validité de la relation utilisée. | Domaine : 0,179 à 31 M☉ ([etoiles.md § Domaines](../physics/etoiles.md#domaines-de-validité-et-avertissements-ef-19)) ; masse hors bornes → avertissement visible ≤ 1 s, valeurs marquées « extrapolées », simulation non bloquée. | T (E2E) |
 
 ### Événement 2 — Supprimer un corps
 
@@ -78,8 +79,8 @@ Extensibilité du système d'événements : voir ENF-09.
 
 | ID | Rel. | Exigence | Critère vérifiable | Vérif. |
 |---|---|---|---|---|
-| EF-21 | R1 | Types : météore, astéroïde, planète, étoile, avec masse et rayon saisis (préréglages par type `[proposition PO]`). | Chaque type peut être créé ; un météore / astéroïde est masse-test ou massif selon un seuil à fixer (solution-architect + astrophysicist). | T |
-| EF-22 | R1 | Trajectoire libre : position et vitesse saisies (repère ICRF barycentrique, ou relatif à un corps). | Le corps créé a exactement l'état saisi (après changement de repère, écart ≤ 10⁻⁹ relatif). | T |
+| EF-21 | R1 | Types : météore, astéroïde, planète, étoile, avec masse et rayon saisis (préréglages par type `[proposition PO]`). | Chaque type peut être créé ; un météore / astéroïde est masse-test ou massif selon le seuil de 10¹⁶ kg (masse-test en dessous, massif au-dessus ; confirmé par l'astrophysicist). | T |
+| EF-22 | R1 | Trajectoire libre : position et vitesse saisies (repère ICRF barycentrique, ou relatif à un corps). | Le corps créé a exactement l'état saisi (après changement de repère, écart ≤ `TOL-29`). | T |
 | EF-23 | R1 | Trajectoire visée : l'utilisateur choisit un corps cible ; le système calcule l'état initial menant à l'impact. Paramètres d'entrée exacts à fixer en spec. | Pour 20 tirs visés de test (cibles : Lune, Terre, Mars, Jupiter), 100 % produisent une collision avec la cible. | T |
 
 ### Événement 4 — Impacts et conséquences
@@ -87,12 +88,12 @@ Extensibilité du système d'événements : voir ENF-09.
 | ID | Rel. | Exigence | Critère vérifiable | Vérif. |
 |---|---|---|---|---|
 | EF-24 | R1 | Détection de collision continue (entre les pas), indépendante de la vitesse du temps. | Météore à 20 km/s (paramètre de test) visant la Lune, vitesse du temps 1 an/s : collision détectée dans 100 % de 100 tirs. | T |
-| EF-25 | R1 | Collision = fusion parfaite : masse et quantité de mouvement conservées. | Erreur relative sur masse totale et quantité de mouvement totale avant/après ≤ 10⁻¹² (tolérance numérique proposée, à confirmer par astrophysicist). | T |
-| EF-26 | R1 | Bilan d'énergie de l'impact affiché (énergie cinétique dissipée, en J et en équivalent TNT `[proposition PO]`). | Valeur affichée = ½ μ v_rel² (μ masse réduite) à 10⁻⁹ relatif ; facteur TNT sourcé. | T |
-| EF-27 | R1 | Taille de cratère par loi d'échelle publiée (Collins, Melosh & Marcus 2005 — source non relue, à vérifier par astrophysicist). | Pour les cas de test de la publication, diamètre calculé égal à la valeur publiée (écart à fixer). | T, R |
-| EF-28 | R1 | Régime de collision (ex. accrétion, érosion) selon Leinhardt & Stewart 2012 (source non relue, à vérifier). | Pour les cas de test de la publication, régime calculé identique. | T, R |
+| EF-25 | R1 | Collision = fusion parfaite : masse et quantité de mouvement conservées. | `|ΔM|/M_total` et `|ΔP| / Σ|m_i v_i|` avant/après (normalisation par la somme des normes, la quantité de mouvement totale étant voisine de zéro au barycentre) ≤ `TOL-21`. | T |
+| EF-26 | R1 | Bilan d'énergie de l'impact affiché (énergie cinétique dissipée, en J et en équivalent TNT `[proposition PO]`). | Valeur affichée = ½ μ v_rel² (μ masse réduite) à `TOL-22` ; facteur TNT sourcé (NIST SP 811). | T |
+| EF-27 | R1 | Taille de cratère par loi d'échelle publiée (Collins, Melosh & Marcus 2005, vérifiée, [impacts.md § Cratère](../physics/impacts.md#cratère-ef-27)). **Entrée atmosphérique non modélisée en R1** : diamètre et vitesse du projectile pris au contact ; mention « atmosphère non modélisée » affichée dans le rapport d'impact pour Terre, Vénus, Mars. | Cas de la Table 6 de la publication : diamètre calculé à `TOL-25` ; impact sur Terre, Vénus ou Mars → mention « atmosphère non modélisée » (FR) / équivalent EN présente dans le rapport. | T, R |
+| EF-28 | R1 | Régime de collision (ex. accrétion, érosion) selon Leinhardt & Stewart 2012 (vérifiée, [impacts.md § Régime](../physics/impacts.md#régime-de-collision-ef-28)). La dynamique fusionne toujours (EF-25) : le régime est affiché avec le libellé « régime estimé, non simulé ». | Cas de la publication : `TOL-32`, `TOL-33`, `TOL-34` ; cas de référence A, B, C, C' d'impacts.md : régime identique (`TOL-26`) ; tout affichage de régime porte le libellé « régime estimé, non simulé » (FR) / équivalent EN. | T, R |
 | EF-29 | R1 | Débris indicatifs, affichés explicitement comme « estimation ». | Tout affichage de débris porte la mention « estimation » (FR) / « estimate » (EN). | T (E2E) |
-| EF-29b | R1 | Avertissement « rupture par marée non simulée » quand un corps franchit la limite de Roche d'un autre (Q7). | Cas de test : passage sous la limite de Roche (formule et source fixées par l'astrophysicist) → avertissement affiché ; au-dessus → aucun. | T |
+| EF-29b | R1 | Avertissement « rupture par marée non simulée » quand un corps franchit la limite de Roche fluide d'un autre (Q7), règle de [impacts.md § Roche](../physics/impacts.md#limite-de-roche-ef-29b). Si un impact suit dans la même rencontre, l'avertissement est **intégré au rapport d'impact** ; pas d'alerte séparée avant l'impact. | Passage sous `a_fluide` sans impact → avertissement affiché une fois par entrée dans la zone ; au-dessus → aucun ; impact précédé d'un franchissement → aucune alerte avant le contact, mention présente dans le rapport d'impact. | T |
 | EF-30 | R1 | Démo scénarisée de bout en bout : météore sur la Lune (scénario JSON livré). | Le scénario se joue sans intervention : chargement → apparition → impact → bilan (énergie, cratère, régime) affiché ; enregistrement vidéo archivé. | D, T (E2E) |
 
 ### Sauvegarde, langue, crédits
@@ -100,7 +101,7 @@ Extensibilité du système d'événements : voir ENF-09.
 | ID | Rel. | Exigence | Critère vérifiable | Vérif. |
 |---|---|---|---|---|
 | EF-31 | R1 | Export d'un scénario en JSON (état initial, T0, événements, réglages). | Export → import → simulation sur la même durée : état final bit-identique à l'original (même navigateur, même machine). | T |
-| EF-32 | R1 | Import d'un scénario JSON, validé par schéma versionné. | Fichier invalide, version inconnue ou > taille max (à fixer) → refus avec message, état courant intact. | T |
+| EF-32 | R1 | Import d'un scénario JSON, validé par schéma versionné. | Fichier invalide, version inconnue ou > 5 Mo → refus avec message, état courant intact. | T |
 | EF-33 | R1 | Interface en anglais (défaut) et français, bascule à chaud. | 100 % des chaînes UI ont une clé dans les deux langues (contrôle automatique) ; langue par défaut = EN. | T |
 | EF-34 | R1 | Écran crédits listant tous les assets et leur licence (CC BY 4.0 : auteur, source, licence, lien). | Contenu égal à `assets/LICENSES.md` (contrôle automatique) ; accessible en ≤ 2 clics depuis l'écran principal. | T (E2E) |
 
@@ -136,10 +137,10 @@ Extensibilité du système d'événements : voir ENF-09.
 
 | ID | Rel. | Exigence | Critère vérifiable | Vérif. |
 |---|---|---|---|---|
-| ENF-06 | R1 | Précision vs JPL Horizons. | Écart de position de chaque corps de EF-02 aux vecteurs Horizons à T0+1, +10, +100 ans. **Tolérances à fixer après banc d'essai** (astrophysicist + qa-engineer). Cible indicative : < 1 000 km pour les planètes sur ±10 ans avec Newton + 1PN — à mesurer. | M, T |
-| ENF-07 | R1 | Dérive bornée de l'énergie totale et du moment cinétique total (système sans événement). | Dérive relative sur 100 ans simulés ≤ borne à fixer après banc d'essai ; vérifiée en CI sur un scénario court. | M, T |
+| ENF-06 | R1 | Précision vs JPL Horizons. | Écart de position de chaque corps de EF-02 aux vecteurs Horizons à T0+1, +10, +100 ans, protocole de [validation.md § Banc Horizons](../physics/validation.md#banc-de-précision-contre-horizons-enf-06) : ≤ `TOL-01` à `TOL-06` selon le corps (provisoires, figées après le banc de l'implémentation). | M, T |
+| ENF-07 | R1 | Dérive bornée de l'énergie totale et du moment cinétique total (système sans événement). | Protocole de [validation.md § Conservation](../physics/validation.md#conservation-enf-07), 100 ans : (a) **test strict, 1PN désactivé** : énergie `TOL-10`, moment cinétique `TOL-11`, quantité de mouvement `TOL-12`, barycentre `TOL-13` ; (b) **1PN activé** : oscillation bornée de l'énergie newtonienne, `TOL-14` (pas d'invariant exact avec 1PN). CI : scénario court 10 ans Newton pur, `TOL-15`. | M, T |
 | ENF-08 | R1 | Déterminisme : mêmes scénario + entrées → même résultat. | Deux exécutions sur la même machine et le même navigateur : état bit-identique après 10 ans simulés avec événements. Portée : même machine et même navigateur en R1 ; inter-navigateurs hors R1 (Q6). | T |
-| ENF-11 | R1 | Unités et repères : SI (m, s, kg) en float64, temps TDB, repère ICRF barycentrique ; conversion UTC → TDB correcte. | Revue des types ; conversion UTC → TDB comparée à Horizons sur 10 dates, tolérance à fixer (astrophysicist). | R, T |
+| ENF-11 | R1 | Unités et repères : SI (m, s, kg) en float64, temps TDB, repère ICRF barycentrique ; conversion UTC → TDB correcte. | Revue des types ; conversion UTC → TDB comparée à Horizons sur 10 dates ([validation.md § Temps](../physics/validation.md#conversion-utc--tdb-enf-11)), écart ≤ `TOL-30`. | R, T |
 | ENF-12 | R1 | Toute constante ou donnée initiale cite sa source (JPL, IAU, NASA, publication). | Contrôle automatique : chaque entrée des fichiers de données a un champ source non vide ; revue de `docs/physics/`. | T, R |
 | ENF-15 | R1 | Validation hors ligne contre REBOUND (oracle), jamais embarqué. | Rapport de comparaison REBOUND archivé par release ; aucune dépendance GPL dans le bundle (audit de licences). | R, T |
 

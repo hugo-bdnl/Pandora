@@ -1,2 +1,3 @@
-- [ADR cadrage 0001-0006](project_adr_cadrage.md) — framing ADRs (Proposé, 2026-10-11), perf go/no-go condition, determinism caveat
-- [Stack evidence 2026-10-11](reference_stack_evidence.md) — verified facts: Eyes=three.js "Pioneer", Horizons no CORS, REBOUND WASM, WebGPU support
+- [ADR cadrage 0001-0006](project_adr_cadrage.md) — framing ADRs ACCEPTED 2026-10-11, perf go/no-go condition, determinism caveat
+- [Architecture views 2026-10-11](project_architecture_views.md) — ADR-0007/0008 proposed, owner: RX 6700 ref machine F=1.65, partial go, snapshot policy
+- [Stack evidence 2026-10-11](reference_stack_evidence.md) — verified facts: Eyes=three.js "Pioneer", Horizons no CORS, WebGPU, hosting (GH Pages private=paid, Cloudflare free), GPU PassMark

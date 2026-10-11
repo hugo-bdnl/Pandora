@@ -4,34 +4,38 @@ _Mis à jour : 2026-10-11_
 
 ## Phase
 
-**2 — Conception.** Cadrage terminé (branche `docs/cadrage`).
+**2 — Conception** : documents terminés (branche `docs/conception`). Prochaine étape : prototype de
+performance go/no-go (ADR-0001), première tâche de développement.
 
 ## Fait
 
 - Phase 0 : équipe d'agents, skills, dépôt GitHub privé `Pandora`.
-- Cadrage : `docs/00-cadrage/` (vision, périmètre et feuille de route, exigences EF/ENF, risques,
-  décisions owner D01–D17).
-- ADR 0001 à 0006 acceptés : web + Three.js sous condition d'un prototype go/no-go, physique TypeScript
-  en Web Worker, SI float64 / TDB / ICRF + rendu relatif caméra, données Horizons pré-calculées,
-  système d'événements extensible, outillage (Vite, Vitest, Playwright, i18n FR/EN).
+- Cadrage (`docs/00-cadrage/`) : vision, périmètre, exigences EF/ENF alignées sur la physique, risques,
+  décisions owner D01–D20.
+- ADR 0001 à 0008 acceptés (dont 0007 : ArrayBuffer transférables + Cloudflare Pages ; 0008 : masses-tests
+  propagées séparément, option tranchée par le prototype).
+- Physique (`docs/physics/`) : constantes sourcées (DE440/DE441), Newton + 1PN, IAS15, impacts (Collins
+  2005, Leinhardt & Stewart 2012 relus), relations stellaires (Eker 2018), tolérances TOL-xx (provisoires
+  jusqu'au banc TypeScript), protocole de validation. Points P1–P6 tranchés.
+- Architecture (`docs/architecture/`) : C4 1–3, arborescence `src/` avec propriétaire par dossier,
+  séquences, budget de performance, protocole go/no-go, politique de snapshots.
 
 ## Décisions clés (détail : `docs/00-cadrage/decisions-owner.md`)
 
-- R1 : Soleil, 8 planètes, Pluton, Cérès, Vesta, Pallas, Lune + masses-tests ; 4 événements dans l'ordre
-  modifier → supprimer → faire apparaître → impacts (fusion + énergie + lois d'échelle).
-- Navigation R1 : rotation, déplacement, zoom surface → vue d'ensemble ; recherche par nom + vol animé (dézoom, traversée, zoom).
-- Visuel R1 : textures, atmosphère Terre, anneaux, HDR + bloom ; éclipses en R1.1 avec les lunes.
-- Étoiles : règles simples en R1, modèle stellaire poussé en R2. Interstellaires R2, exoplanètes R3+.
-- 60 fps 1080p GPU milieu de gamme ; 0 € ; pas de deadline ; vitrine publique, code privé.
+- R1 : Soleil, 8 planètes, Pluton (barycentre), Cérès, Vesta, Pallas, Lune + masses-tests ; événements
+  modifier → supprimer → faire apparaître → impacts ; navigation libre + recherche avec vol animé ;
+  textures, atmosphère, anneaux, HDR + bloom ; FR/EN.
+- Étoiles : règles simples en R1, modèle poussé en R2. Interstellaires R2, exoplanètes R3+.
+- Mesure sur le PC de l'owner (Ryzen 5 5500, RX 6700, marge GPU 1,65). Go partiel = go conditionnel,
+  WASM obligatoire avant R1.1. 0 €, pas de deadline, vitrine publique, code privé.
 
 ## En attente
 
-- Aucune.
+- Owner : go pour pousser et fusionner `docs/conception` dans `main`.
 
 ## Prochaines étapes
 
-1. `astrophysicist` : `docs/physics/` (intégrateur IAS15, 1PN, modèle d'impact, relations stellaires R1,
-   plage T0, protocole du banc de précision) ; vérifier Collins 2005 et Leinhardt & Stewart 2012.
-2. `solution-architect` : vues C4 et budget de performance dans `docs/architecture/`.
-3. Spec + réalisation du **prototype de performance go/no-go** (ADR-0001), première tâche de dev.
-4. Au démarrage du dev : mod de suivi de consommation de tokens par agent.
+1. Spec du prototype go/no-go (scène R1 + scène 300 corps, mesures P1–P5, D1–D5) puis réalisation
+   (physics-dev + render-dev, skill `feature-pipeline`) ; scripts du banc dans `tools/physics-lab/`.
+2. Verdict go/no-go présenté à l'owner avec les mesures.
+3. Au démarrage du dev : mod de suivi de consommation de tokens par agent.

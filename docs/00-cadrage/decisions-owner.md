@@ -19,6 +19,9 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D15 | 2026-10-11 | Effets visuels R1 | Textures réelles, atmosphère de la Terre, anneaux de Saturne, HDR + bloom en R1 ; ombres / éclipses en R1.1 | Option A recommandée, retenue. |
 | D16 | 2026-10-11 | ADR 0001 à 0006 | Acceptés tels que proposés | — |
 | D17 | 2026-10-11 | Navigation et vol vers un objet | Navigation libre (rotation, déplacement, zoom de la surface à la vue d'ensemble) et recherche par nom avec vol animé : dézoom, traversée, zoom sur la cible (EF-09b, EF-10b), en R1 | « taper le nom d'un objet, et on a un déplacement fluide et un zoom dessus. Si on est déjà sur un zoom, on a une animation de dézoom puis déplacement à travers le système + zoom » |
+| D18 | 2026-10-11 | Machine de mesure | PC de l'owner : Ryzen 5 5500, Radeon RX 6700, 16 Go, 1080p ; marge GPU F = 1,65 vs GTX 1660 (`docs/architecture/budget-performance.md`) | — |
+| D19 | 2026-10-11 | Go partiel du prototype | Si la scène R1 passe mais pas la scène 300 corps : go conditionnel, R1 en TypeScript, portage WASM obligatoire avant R1.1 | Option recommandée retenue. |
+| D20 | 2026-10-11 | ADR 0007 et 0008 | Acceptés : ArrayBuffer transférables + hébergement Cloudflare Pages ; masses-tests propagées séparément, option tranchée par le prototype | — |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
@@ -32,6 +35,8 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 ## Décisions d'équipe associées (mineures, pour traçabilité)
 
 Prises par l'orchestrateur le 2026-10-11, détaillées dans les ADR (`docs/adr/`) : éphémérides pré-calculées depuis JPL Horizons au build (hors ligne, temps TDB, ICRF barycentrique, SI float64) ; physique TypeScript en Web Worker derrière une interface `Integrator`, IAS15 par défaut, Newton + 1PN, détection de collision continue, déterminisme visé ; rendu relatif caméra + log depth ; export / import JSON en R1 ; TypeScript strict, Vite, Vitest, Playwright, hébergement statique.
+
+Alignement des exigences sur la référence physique `docs/physics/` (orchestrateur, 2026-10-11 ; points P1–P6 du README physique) : EF-01 source déclarée par Horizons (DE441, constantes = DE440), T0 1976-01-01 → 2076-12-31 TDB, grille par année à la demande ; EF-02 Mars, géantes et Pluton au barycentre de leur système (Pluton décalé de ~2 100 km), Charon en R1.1 (EF-04) ; EF-03 bit-identique hors impact de la masse-test ; EF-17/EF-18 relation stellaire par défaut pour les étoiles, ancrée IAU pour le Soleil ; EF-25 normalisation `Σ|m_i v_i|` ; EF-27 entrée atmosphérique non modélisée (mention affichée) ; EF-28 libellé « régime estimé, non simulé » ; EF-29b avertissement Roche intégré au rapport d'impact ; ENF-07 test strict 1PN désactivé + oscillation bornée 1PN activé ; tolérances provisoires remplacées par les `TOL-xx` de `docs/physics/tolerances.md`.
 
 ## Points mineurs
 

@@ -1,0 +1,171 @@
+# Validation — protocoles
+
+_Version : 2026-10-11. Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
+décrit les configurations et la façon de mesurer. Format de rapport : une ligne par contrôle — contrôle, configuration,
+valeur mesurée, tolérance (`TOL-xx`), PASS/FAIL (skill `physics-validation`)._
+
+## Plage de T0
+
+| Élément | Valeur | Justification |
+|---|---|---|
+| Première date | **1976-01-01 00:00:00 TDB** (JD 2442778,5 TDB) | Après 1972 (UTC à secondes intercalaires, table ΔAT simple) ; ~50 ans avant aujourd'hui (2026-10-11) |
+| Dernière date | **2076-12-31 00:00:00 TDB** (JD 2479668,5 TDB) | ~50 ans après aujourd'hui ; T0 + 100 ans = 2176 reste dans DE440 |
+| Pas de la grille | 1 jour, à 00:00 TDB | Q1 (perimetre.md) |
+| Nombre de dates | 36 891 | Calcul du 2026-10-11 |
+| Validité de l'éphéméride | DE440 : 1549-12-21 à 2650-01-25 (en-tête `header.440`, GROUP 1010) ; DE441 : −13200 à +17191 ; planètes DE440/DE441 en accord à < 1 m sur la plage de DE440 (https://ssd.jpl.nasa.gov/planets/eph_export.html) | Toute la grille et tous les points de comparaison (jusqu'en 2176) sont dans la plage |
+
+- Volume (point ouvert P5) : 36 891 × 14 corps × 6 float64 ≈ 24,8 Mo en binaire (≈ 245 ko par année), environ
+  2,5 fois plus en JSON texte (estimation). Recommandation : un fichier par année, chargé à la demande ; seule l'année
+  de T0 par défaut est chargée au démarrage (ENF-03).
+- Saut à une date (EF-07) : date valide si `1976-01-01 00:00 TDB ≤ t ≤ 2076-12-31 00:00 TDB` ; voir
+  [modele-dynamique.md](modele-dynamique.md#snapshots-et-reprise).
+
+## Extraction Horizons
+
+Requête par corps (API https://ssd.jpl.nasa.gov/api/horizons.api, testée le 2026-10-11) :
+
+| Paramètre | Valeur |
+|---|---|
+| `COMMAND` | `'10'`, `'199'`, `'299'`, `'399'`, `'301'`, `'4'`, `'5'`, `'6'`, `'7'`, `'8'`, `'9'`, `'1;'` (Cérès), `'2;'` (Pallas), `'4;'` (Vesta) |
+| `EPHEM_TYPE` | `'VECTORS'` |
+| `CENTER` | `'500@0'` (barycentre du système solaire) |
+| `REF_SYSTEM` / `REF_PLANE` | `'ICRF'` / `'FRAME'` (axes ICRF, pas l'écliptique) |
+| `VEC_TABLE` | `'2'` (position + vitesse) |
+| `VEC_CORR` | `'NONE'` (états géométriques, sans temps de lumière ni aberration) |
+| `OUT_UNITS` | `'KM-S'` (convertir en m et m s⁻¹ par × 1000, une seule multiplication, exacte à l'arrondi près) |
+| `TIME_TYPE` | `'TDB'` |
+| `CSV_FORMAT` | `'YES'` ; époques par `TLIST` en JD TDB, ou `START_TIME`/`STOP_TIME`/`STEP_SIZE='1 d'` |
+
+À stocker dans chaque fichier (ADR-0004, EF-01) : URL et paramètres de la requête, date d'extraction, **source déclarée
+par Horizons pour chaque corps** (le 2026-10-11 : `DE441` pour le Soleil, les planètes et la Lune ; `JPL#48` Cérès,
+`JPL#74` Pallas, `JPL#36` Vesta), époque TDB, repère, unités. Les fixtures de test vont dans `tests/fixtures/horizons/`
+avec ces paramètres en en-tête ; elles ne sont **jamais** régénérées à partir du simulateur.
+
+**Écart avec le cadrage** : EF-01 mentionne « DE440 » ; Horizons sert aujourd'hui DE441. Les constantes (GM, au, c)
+des deux éphémérides sont identiques et les planètes concordent à < 1 m sur la plage ; le champ source du JSON doit
+porter ce qu'Horizons déclare (DE441), les GM restent ceux de l'en-tête (identiques).
+
+## Banc de précision contre Horizons (ENF-06)
+
+| Élément | Valeur |
+|---|---|
+| Modèle | Newton + 1PN du Soleil, 14 corps R1, IAS15 ε = 10⁻⁹ (critère PRS23) |
+| Époques T0 | 1976-01-01, 2026-01-01, 2076-01-01 00:00 TDB |
+| Comparaisons | T0 + 1, + 10, + 100 années juliennes (365,25 j) |
+| Mesure | `|r_sim − r_Horizons|` par corps, barycentrique, en km |
+| Référence | Vecteurs Horizons aux mêmes époques (mêmes paramètres que l'extraction) |
+| Seuils | `TOL-01` à `TOL-06` (provisoires) |
+| CI | T0 = 2026-01-01, + 1 an seulement (coût) ; le banc complet tourne avant chaque release |
+
+### Résultats du banc préliminaire (2026-10-11)
+
+Obtenus avec l'oracle REBOUND 5.2.2 (IAS15, ε = 10⁻⁹, PRS23), GM de DE440, terme 1PN ci-dessus ajouté en Python, états
+Horizons du 2026-10-11. Écart de position max sur les deux T0 testés (1976-01-01 et 2026-01-01), en km :
+
+| Corps | + 1 an | + 10 ans | + 100 ans | Newton seul, + 10 ans (pour comparaison, T0 2026) |
+|---|---|---|---|---|
+| Soleil | 0,04 | 0,73 | 24 | 0,76 |
+| Mercure | 0,18 | 1,6 | 27 | 1 830 |
+| Vénus | 0,05 | 0,84 | 25 | 872 |
+| Terre | 0,23 | 2,6 | 42 | 607 |
+| Lune | 19 | 173 | 1 640 | 763 |
+| Mars (B) | 0,15 | 1,8 | 22 | 374 |
+| Jupiter (B) | 0,12 | 11 | 105 | 48 |
+| Saturne (B) | 0,01 | 1,5 | 31 | 14 |
+| Uranus (B) | 0,03 | 3,0 | 117 | 4,3 |
+| Neptune (B) | 0,07 | 7,4 | 877 | 7,8 |
+| Pluton (B) | 0,13 | 14 | 942 | 14 |
+| Cérès | 0,70 | 13 | 2 000 | 118 |
+| Pallas | 0,03 | 2,2 | 1 440 | 56 |
+| Vesta | 0,08 | 18 | 227 | 239 |
+
+Lecture :
+
+- La correction 1PN réduit l'écart des planètes telluriques d'un facteur ~10² à 10³. La cible indicative d'ENF-06
+  (< 1000 km pour les planètes sur ± 10 ans) est atteinte avec une large marge (max 14 km).
+- L'erreur d'intégration (variation de ε de 10⁻⁷ à 10⁻¹¹) est ~1 m sur 100 ans : les écarts ci-dessus sont des
+  **erreurs de modèle**. Causes identifiées : Lune — pas de J2 terrestre ni de marées (DE440 les modélise) ;
+  Neptune, Pluton, Cérès, Pallas — astéroïdes et objets transneptuniens absents ; Soleil — dérive du barycentre des
+  14 corps (~53 km/siècle, [README](README.md#repère)).
+- L'implémentation TypeScript doit reproduire REBOUND à `TOL-20` près ; les seuils `TOL-01` à `TOL-06` en découlent
+  (valeurs mesurées × ~3, arrondies).
+
+## Conservation (ENF-07)
+
+| Configuration | Mesure | Seuil |
+|---|---|---|
+| 14 corps R1, **1PN désactivé** (Newton pur), T0 = 2026-01-01, 100 ans, échantillon tous les 0,1 an | `max_t |E(t) − E_0| / |E_0|`, E = énergie newtonienne totale | `TOL-10` |
+| Idem | `max_t |L(t) − L_0| / |L_0|`, L = moment cinétique total (vecteur) | `TOL-11` |
+| Idem | `|P(t) − P_0| / Σ_i |μ_i v_i|` (quantité de mouvement, poids GM) | `TOL-12` |
+| Idem | écart du barycentre au mouvement uniforme `|R(t) − R_0 − V_0 t|` | `TOL-13` |
+| 14 corps, **1PN activé**, 100 ans | `max_t |E(t) − E_0| / |E_0|` : la correction 1PN fait osciller l'énergie newtonienne (elle ne dérive pas de façon séculaire) | `TOL-14` |
+| CI (scénario court) | Newton pur, 10 ans | `TOL-15` |
+
+Précision pour ENF-07 : le terme 1PN choisi (Sun-only avec réaction) ne dérive pas d'un lagrangien ; il n'y a donc pas
+d'invariant exact quand il est actif. Le test strict se fait 1PN désactivé ; avec 1PN, on vérifie une oscillation bornée.
+
+Mesuré le 2026-10-11 (REBOUND, Newton pur, 100 ans) : `ΔE/E` = 3,7 × 10⁻¹⁵, `ΔL/L` = 2 × 10⁻¹⁶,
+`|ΔP|/Σ|μv|` = 2,9 × 10⁻¹⁷, barycentre 4 × 10⁻⁶ m ; avec 1PN : `|ΔE/E|` ≤ 2,1 × 10⁻⁹ aux points échantillonnés.
+
+## Kepler à deux corps
+
+| Cas | Configuration | Mesure | Seuil |
+|---|---|---|---|
+| Circulaire | Soleil (GM DE440) fixe à l'origine en début, masse-test, a = 1 au, e = 0 ; 1000 périodes `P = 2π √(a³/μ☉)` | `|r(NP) − r(0)|` relatif au Soleil, divisé par a | `TOL-16` |
+| Excentrique | idem, e = 0,9 ; 1000 périodes | idem | `TOL-17` |
+| Temps intermédiaire | e = 0,9, t = 10,37 P : position analytique par l'équation de Kepler `E − e sin E = M` (Newton, arrêt à |ΔE| < 10⁻¹⁵) | `|r_sim − r_kep| / a` | `TOL-17` |
+| Réversibilité | e = 0,9, 10 périodes en avant puis retour à t = 0 | `|r − r_0| / a` | `TOL-18` |
+| Précession 1PN | Soleil + Mercure (états Horizons héliocentriques 2026-01-01), 1PN activé, 100 ans ; direction du vecteur de Laplace–Runge–Lenz échantillonnée 4001 fois, pente par moindres carrés | taux mesuré vs `6π μ☉ / (c² a (1−e²) P)` avec a, e osculateurs initiaux | `TOL-19` |
+
+Mesuré le 2026-10-11 (REBOUND IAS15) : circulaire 3,4 × 10⁻¹² ; e = 0,9 : 2,6 × 10⁻¹⁰ ; réversibilité 6,7 × 10⁻¹³ ;
+précession 42,9808 ″/siècle vs formule 42,9809 (écart 4 × 10⁻⁶ relatif). ~36 pas par orbite circulaire, ~97 pour
+e = 0,9.
+
+## Collisions et impacts
+
+| Exigence | Protocole | Seuil |
+|---|---|---|
+| EF-24 | 100 tirs générés par le tir visé (EF-23) : météore R = 10 m, ρ = 3000 kg m⁻³, `v_imp` = 20 km s⁻¹ relatif à la Lune, `b_vis` uniforme sur [0 ; 0,9], direction uniforme sur la sphère, création 10 jours avant l'impact, graine enregistrée. Exécuté deux fois : avancement par pas libres, et avancement par tranches d'1 an simulé (vitesse 1 an/s) | 100 % détectés ; `t_c` identiques bit à bit entre les deux exécutions |
+| EF-23 | 20 tirs visés (cibles Lune, Terre, Mars, Jupiter ; 5 chacune), même générateur | 100 % de collisions avec la cible ; `|t_c − t_i|` ≤ `TOL-24` |
+| EF-25 | Pour chaque fusion : comparer masse, quantité de mouvement, barycentre avant/après | `TOL-21` |
+| EF-26 | `Q_diss` affiché vs `½ μ_red V_i²` recalculé indépendamment (somme compensée) | `TOL-22` |
+| Bilan N-corps | Fusion massif–massif : `|E_après − E_avant + Q_diss − G m_t m_p/(R_t+R_p)| / Q_diss` | `TOL-23` |
+| EF-27 | Cas Collins et al. 2005 Table 6 ([impacts.md](impacts.md#cratère-ef-27)) | `TOL-25` |
+| EF-28 | Cas L&S 2012 Table 1 ([impacts.md](impacts.md#régime-de-collision-ef-28)) | `TOL-32`, `TOL-33`, `TOL-34` |
+| EF-27/28/29 | Cas de référence A, B, C, C' ([impacts.md](impacts.md#cas-de-référence-chiffrés)) | `TOL-26` ; régime identique |
+| EF-29b | Masse-test R = 1 km, ρ = 3000 kg m⁻³, survol de la Terre au péricentre 0,9 × `a_fluide` (`a_fluide` = 19 166 km pour ρ_s = 3000, ρ_Terre = 5513) → avertissement ; au péricentre 1,1 × `a_fluide` → aucun | Exact |
+| EF-14 | Événement planifié à `t_e` arbitraire (non aligné sur un pas) : l'état passé à la fonction d'événement a `t == t_e` (égalité float64) | Exact |
+
+## Déterminisme (ENF-08)
+
+| Test | Protocole | Critère |
+|---|---|---|
+| Rejeu | Scénario de 10 ans avec 4 événements (modification de masse, apparition d'un météore massif, impact, suppression), deux exécutions dans le même navigateur | Hachage des `Float64Array` d'état (positions, vitesses, GM, rayons, t) identique à chaque année |
+| Indépendance au rendu | Même scénario, avancé en tranches de 1/60 s réelle à 1 s/s puis à 1 an/s, puis sans rendu | États identiques bit à bit aux mêmes instants de journal |
+| Snapshot | Restaurer un snapshot au milieu, rejouer jusqu'à la fin | État final identique bit à bit à l'exécution continue |
+| Export / import (EF-31) | Exporter, réimporter, rejouer | Identique bit à bit |
+
+## Conversion UTC → TDB (ENF-11)
+
+10 dates UTC entre 1976 et 2026 (dont 1976-01-01, 1990-07-01, 2016-12-31 23:59:59, 2017-01-01 00:00:00, 2026-01-01).
+Référence : Horizons, `EPHEM_TYPE='OBSERVER'`, `QUANTITIES='30'` (colonne `TDB-UT`), `TIME_TYPE='UT'`,
+`TIME_DIGITS='FRACSEC'` (requête testée le 2026-10-11 : 69,183920 s au 2026-01-01). Seuil `TOL-30`. Les dates futures
+ne sont pas testées (secondes intercalaires inconnues).
+
+## Oracle REBOUND (ENF-15)
+
+- Scripts **locaux uniquement** (REBOUND est GPL ; jamais dans le dépôt publié ni dans le bundle). Version consignée dans
+  le rapport (2026-10-11 : REBOUND 5.2.2, `pip install rebound`, réglages par défaut IAS15 : ε = 10⁻⁹, PRS23).
+- Configurations : (a) 14 corps Newton ; (b) 14 corps Newton + 1PN (même formule, ajoutée par `additional_forces`) ;
+  (c) Kepler e = 0,9. Mêmes états initiaux, mêmes GM que le simulateur.
+- Mesure : écart de position simulateur – REBOUND à + 1 an et + 100 ans. Seuil `TOL-20`.
+- Rapport archivé par release dans `docs/specs/` (qa-engineer).
+
+## Mesures de coût pour ENF-05
+
+Données d'entrée pour le prototype (pas des tolérances) : nombre de pas IAS15 par année simulée et nombre moyen
+d'itérations du prédicteur–correcteur, à consigner pour la scène de référence. Repère mesuré le 2026-10-11 avec REBOUND
+sur les 14 corps seuls : ~286 pas par an (ε = 10⁻⁹), 148 (ε = 10⁻⁷), 398 (ε = 10⁻¹⁰) ; 8 évaluations de force par
+itération, ~2 itérations par pas d'après Rein & Spiegel 2015 §2.2. Avec 10⁴ masses-tests partageant le pas, ordre de
+grandeur : 10⁴ × 14 paires × ~16 évaluations × ~290 pas ≈ 6 × 10⁸ interactions par année simulée, hors rencontres
+proches (estimation ; voir point ouvert P4).

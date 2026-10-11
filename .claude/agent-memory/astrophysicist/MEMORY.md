@@ -1,1 +1,2 @@
-- [Ephemeris sources](reference_ephemeris_sources.md) — verified DE440/441 spans, sizes, perturber set, IAS15 ref
+- [Ephemeris sources](reference_ephemeris_sources.md) — verified DE440/441 spans & constants, Horizons=DE441, IAS15/PRS23 refs
+- [Physics reference R1](project_physics_reference_r1.md) — docs/physics written 2026-10-11: bench numbers, verified papers, P1-P6, tooling gotchas

@@ -1,0 +1,288 @@
+# Modèle dynamique
+
+_Version : 2026-10-11. Décisions d'entrée (non rediscutées) : Newton N-corps + correction 1PN du Soleil, IAS15 par défaut
+derrière l'interface `Integrator` (ADR-0002, ENF-10), détection de collision continue, événements appliqués entre deux
+pas (ADR-0005), SI float64, TDB, ICRF barycentrique (ADR-0003)._
+
+## Équations du mouvement
+
+Notation : corps massifs `j = 0…N−1` (index 0 = Soleil tant qu'il existe), masses-tests `k`. `μ_j = GM_j` (m³ s⁻²).
+`r_ij = r_j − r_i`.
+
+### Terme newtonien (corps massifs)
+
+$$\ddot{\mathbf r}_i^{\,N} = \sum_{j \ne i} \mu_j \frac{\mathbf r_j - \mathbf r_i}{|\mathbf r_j - \mathbf r_i|^3}$$
+
+- Somme directe O(N²), **sans adoucissement** (pas de softening : les rencontres serrées finissent en collision).
+- Accumulation par paires `i < j` : on calcule `d = r_j − r_i`, `s = 1/|d|³`, puis `a_i += μ_j s d`, `a_j −= μ_i s d`.
+  L'ordre des paires est fixé par l'index (déterminisme).
+
+### Correction post-newtonienne (1PN) du Soleil
+
+Terme de Schwarzschild (champ du Soleil, coordonnées harmoniques), appliqué à chaque corps `i ≠ 0`, massif ou masse-test,
+avec `r = r_i − r_0`, `v = v_i − v_0` (position et vitesse **héliocentriques**), `r = |r|` :
+
+$$\Delta\ddot{\mathbf r}_i = \frac{\mu_\odot}{c^2 r^3}\left[\left(2(\beta+\gamma)\frac{\mu_\odot}{r} - \gamma\, v^2\right)\mathbf r + 2(1+\gamma)(\mathbf r\cdot\mathbf v)\,\mathbf v\right], \qquad \beta=\gamma=1$$
+
+soit, en relativité générale : `Δa = μ☉/(c² r³) · [ (4 μ☉/r − v²) r + 4 (r·v) v ]`.
+
+- **Source** : IERS Conventions 2010 (Petit & Luzum, IERS TN 36), éq. 10.12, première ligne (terme de Schwarzschild),
+  p. 155, https://iers-conventions.obspm.fr/content/chapter10/tn36_c10.pdf — vérifiée le 2026-10-11 ; le terme y est
+  écrit pour un satellite terrestre, la forme est celle de tout corps test dans le champ d'une masse centrale.
+- **Réaction sur le Soleil** (choix du projet) : `a_0 −= Σ_i (μ_i/μ☉) Δa_i` sur les **corps massifs** seulement. Ce choix
+  conserve exactement la quantité de mouvement newtonienne totale `Σ μ_i v_i` (le barycentre ne dérive pas). Effet sur
+  le Soleil ~ (m_Jupiter/M☉) × |Δa| ≈ 10⁻³ |Δa|, négligeable.
+- **Ce que le terme ignore** : termes 1PN planète–planète et effets du mouvement du Soleil (équations EIH complètes de
+  DE440), Lense–Thirring, de Sitter. Mesuré le 2026-10-11 : avec ce seul terme, l'écart aux éphémérides reste de
+  l'ordre du kilomètre à 10 ans pour les planètes telluriques ([validation.md](validation.md#résultats-du-banc-préliminaire-2026-10-11)).
+- **Contrôle analytique** : précession du périhélie par orbite `Δϖ = 6π μ☉ / (c² a (1 − e²))` (Will 2014, Living Rev.
+  Relativ. 17:4, éq. 64 avec β = γ = 1, terme de masse réduite négligé), 42,98 ″/siècle pour Mercure (même source, éq. 65).
+  Reproduit à 4 × 10⁻⁶ près le 2026-10-11 (REBOUND IAS15 + ce terme, Soleil–Mercure, 100 ans).
+- **Domaine de validité** : champ faible et vitesses lentes, `μ☉/(c² r) ≪ 1` et `v²/c² ≪ 1` (erreur relative du
+  terme omis d'ordre (v/c)⁴). Avertissement « hors domaine 1PN » si `max(μ☉/(c² r), v²/c²) > 10⁻³` pour un corps
+  (seuil proposé par l'astrophysicist, pas tiré d'une publication). Cas réel le plus fort : Mercure, ~2,5 × 10⁻⁸.
+- **Corps qui porte le terme** : le corps « étoile primaire » (le Soleil, id stable). S'il est supprimé (EF-20), le terme
+  est désactivé. S'il fusionne, le corps résultant reste la primaire. Une seconde étoile créée (EF-21) ne reçoit pas de
+  terme 1PN (limite R1, documentée dans l'UI).
+
+### Masses-tests
+
+$$\ddot{\mathbf r}_k = \sum_{j} \mu_j \frac{\mathbf r_j - \mathbf r_k}{|\mathbf r_j - \mathbf r_k|^3} + \Delta\ddot{\mathbf r}_k^{\,1PN}$$
+
+- Une masse-test subit la gravité des corps massifs et le terme 1PN du Soleil, sans réaction : elle n'apparaît jamais
+  dans l'accélération d'un corps massif. Elle porte une masse (`gmM3S2` > 0) utilisée **uniquement** pour les impacts.
+- Masses-tests entre elles : aucune interaction, aucune collision.
+- **EF-03 dépend de la stratégie de propagation** (ADR-0008, point ouvert P4) — correction du 2026-10-11 :
+
+| Stratégie (ADR-0008) | EF-03 bit-identique ? | Pourquoi |
+|---|---|---|
+| A. Masses-tests dans l'IAS15 global | **Non** | Trois quantités globales dépendent des masses-tests : le `min_p τ_p` du critère PRS23, l'estimateur de convergence `max_i |δb_6,i| / max_i |y''_i|`, et le limiteur de rencontre. Ajouter, retirer ou changer une masse-test change la suite des pas, donc les trajectoires massives au niveau de l'arrondi. Pour rétablir l'identité, il faudrait exclure les masses-tests de ces trois contrôles : leur précision ne serait plus contrôlée et la garantie de détection d'EF-24 serait perdue. **Non recommandé.** |
+| B / C. Propagation à part, sur la sortie dense de chaque pas massif accepté | **Oui, par construction**, tant que la masse-test ne percute aucun corps massif | Les corps massifs sont intégrés sans aucune donnée des masses-tests ; le pas massif ne dépend que des corps massifs. Un impact fusionne la masse-test dans le corps percuté (EF-25) et modifie donc sa trajectoire, ce qui est voulu |
+
+- **Formulation recommandée pour EF-03** : « Étant donné une masse-test qui ne percute aucun corps massif pendant
+  l'intervalle simulé, quand on l'ajoute, la supprime ou change sa masse, alors les trajectoires des corps massifs sont
+  bit-identiques à celles obtenues sans elle (propagation séparée des masses-tests, ADR-0008 B/C). » Si l'option A
+  était retenue, EF-03 devrait devenir : « … écart de position des corps massifs ≤ `TOL-36` », et ne serait plus un test
+  d'identité bit à bit.
+
+#### Validité de la propagation séparée (ADR-0008 B/C) : exigences et réserves
+
+1. **Schéma de la masse-test** : IAS15 mono-particule (mêmes ε, PRS23, itération et sommation compensée), avec son
+   propre pas. Les positions et vitesses des corps massifs (vitesse du Soleil comprise, pour le terme 1PN) sont lues à un
+   instant quelconque du pas massif par la sortie dense (Rein & Spiegel 2015, éq. 6–7). Le dernier sous-pas de chaque
+   masse-test se termine exactement à la fin du pas massif (`stepTo`).
+2. **Précision de l'interpolation** : la sortie dense hérite de l'erreur locale du pas massif, de l'ordre de
+   `ε · |a| · dt²`, soit ~0,07 m pour la Terre avec `dt` ≈ 1,3 j (estimation de l'astrophysicist, à mesurer par le
+   test D4). C'est négligeable devant les rayons et les tolérances Horizons. Mais B ne reproduit pas A bit à bit : une
+   rencontre proche amplifie les écarts. Le test D4 compare donc à tolérance (`TOL-35`), pas à l'identité.
+3. **Rencontres proches** : le limiteur de pas et le test dans le pas d'EF-24 s'appliquent au **sous-pas de la
+   masse-test**, avec les positions massives interpolées. Le pas massif n'est pas réduit, et la sortie dense reste
+   valable puisque la trajectoire massive est lisse sur le pas. Le seul domaine non couvert est une masse-test très proche
+   de deux corps massifs en rencontre mutuelle serrée ; la trajectoire massive y est alors contrôlée par IAS15.
+4. **Impact masse-test → corps massif** :
+   - le contact est détecté sur le polynôme ;
+   - le pas massif est rejeté puis refait avec `stepTo(t_c)` ;
+   - **toutes** les masses-tests de l'intervalle sont repropagées sur ce nouveau polynôme, qui diffère de l'ancien à
+     l'arrondi près ;
+   - le contact est **redétecté** : `t_c` peut bouger légèrement, et un contact rasant peut disparaître ou apparaître ;
+   - on itère jusqu'à stabilité, en retenant le contact le plus précoce, départagé par `(t_c, bodyId)`.
+
+   Le procédé reste déterministe. Il est coûteux s'il y a beaucoup d'impacts, mais ceux-ci sont rares.
+5. Les masses-tests n'interagissent qu'avec des corps massifs ; aucune donnée ne remonte vers l'intégrateur massif
+   hors des impacts.
+
+## Intégrateur IAS15
+
+**Référence d'implémentation** : Rein & Spiegel 2015, MNRAS 446:1424, arXiv:1409.4779 (schéma, itération, contrôle du
+pas, sommation compensée) ; Everhart 1985 (coefficients de Gauss–Radau) ; Pham, Rein & Spiegel 2024, Open Journal of
+Astrophysics 7, doi:10.21105/astro.2401.02849, arXiv:2401.02849 (critère de pas). **Implémentation « en salle blanche »** :
+écrire le code à partir des articles ; ne pas traduire le code de REBOUND (GPL, ADR-0002), qui ne sert que d'oracle.
+
+### Schéma
+
+- Développement de l'accélération sur le pas : `y''(h) = a_0 + b_0 h + b_1 h² + … + b_6 h⁷`, `h ∈ [0, 1]`, `t = t_0 + h·dt`.
+  Positions et vitesses par intégration analytique de ce polynôme (Rein & Spiegel 2015, éq. 6–7).
+- 8 évaluations de force aux nœuds de Gauss–Radau (ordre 15). Nœuds `h_n` (racines de `P₇(x) + P₈(x)` sur [−1, 1],
+  ramenées par `h = (x + 1)/2`), recalculés indépendamment le 2026-10-11 en précision 40 chiffres (mpmath) ;
+  accord avec les 4 chiffres de Rein & Spiegel 2015 (note 4) :
+
+| n | h_n |
+|---|---|
+| 0 | 0 |
+| 1 | 0,056 262 560 536 922 146 465 652 191 032 |
+| 2 | 0,180 240 691 736 892 364 987 579 942 809 |
+| 3 | 0,352 624 717 113 169 637 373 907 770 171 |
+| 4 | 0,547 153 626 330 555 383 001 448 557 652 |
+| 5 | 0,734 210 177 215 410 531 523 210 608 307 |
+| 6 | 0,885 320 946 839 095 768 090 359 762 932 |
+| 7 | 0,977 520 613 561 287 501 891 174 500 429 |
+
+  Les autres coefficients (conversion g ↔ b, intégration) se déduisent de ces nœuds par l'algèbre de Rein & Spiegel
+  2015 §2 et Everhart 1985 ; physics-dev les calcule (script de génération versionné) et ne les recopie pas d'un code tiers.
+- **Prédicteur–correcteur** : itérer jusqu'à `max_i|δb_6,i| / max_i|y''_i| < 10⁻¹⁶` (estimateur « global », éq. 8), ou
+  arrêt si la suite oscille ; **12 itérations au maximum** (Rein & Spiegel 2015, §2.2). Au premier pas, `b = 0` ;
+  ensuite, prédiction des `b` à partir du pas précédent avec correction `e_k`.
+- **Sommation compensée** (Kahan) pour toutes les mises à jour de position et de vitesse, en fin de pas et aux
+  sous-pas (Rein & Spiegel 2015, §3.2) : indispensable pour que l'erreur d'arrondi suive la loi de Brouwer. Le projet
+  l'étend **au temps** `t` (ajout de l'astrophysicist : `t` atteint ~3 × 10⁹ s, où le pas de 10⁵ s perd 5 chiffres).
+
+### Contrôle du pas (critère PRS23, défaut)
+
+Après un pas `dt` accepté, pour chaque particule `p` (corps massif ou masse-test) dont l'accélération initiale est finie
+et non nulle, on évalue en fin de pas les dérivées du polynôme (dérivation directe de `y''(h)` ci-dessus, en h = 1) :
+
+- `y⁽²⁾ = a_0 + b_0 + b_1 + b_2 + b_3 + b_4 + b_5 + b_6`
+- `y⁽³⁾·dt = b_0 + 2b_1 + 3b_2 + 4b_3 + 5b_4 + 6b_5 + 7b_6`
+- `y⁽⁴⁾·dt² = 2b_1 + 6b_2 + 12b_3 + 20b_4 + 30b_5 + 42b_6`
+
+puis `τ_p² = 2|y⁽²⁾|² / (|y⁽³⁾|² + |y⁽²⁾||y⁽⁴⁾|)` (normes euclidiennes par particule ; Pham et al. 2024, éq. 15–16) et
+
+$$dt_{\text{new}} = (7!\;\varepsilon)^{1/7}\, \min_p \tau_p, \qquad \varepsilon = 10^{-9}$$
+
+(Pham et al. 2024, éq. 17 ; ε par défaut = 10⁻⁹, Rein & Spiegel 2015 §3.6 et Pham et al. 2024 §5).
+
+- **Rejet** si `dt_new < 0,25 · dt` : le pas est refait avec `dt_new`. **Croissance bornée** : `dt_new ≤ dt / 0,25`
+  (facteur de sécurité 0,25, Pham et al. 2024 note 4).
+- Pas initial : `dt_init = 0,01 j` (proposition) ; il est corrigé dès le premier pas.
+- Mesure du 2026-10-11 (REBOUND 5.2.2, mêmes réglages, 14 corps R1, 100 ans) : **~286 pas par an** (pas moyen
+  ~1,3 j, imposé par la Lune) ; l'erreur d'intégration reste ~1 m sur 100 ans pour ε de 10⁻⁷ à 10⁻¹⁰ (148 à 398
+  pas/an). L'erreur dominante est donc l'erreur de modèle, pas l'intégrateur. Relâcher ε à 10⁻⁷ est une option de
+  performance mesurée, à décider après le prototype (ENF-05) ; la valeur par défaut reste 10⁻⁹.
+
+### Interface `Integrator` (exigences physiques)
+
+- `step()` avance d'un pas adaptatif ; `stepTo(tTdbS)` avance exactement jusqu'à `t` en raccourcissant le dernier pas.
+- `stepTo` n'est appelé **que** pour un instant d'événement ou de contact (jamais pour l'horloge de rendu, voir Déterminisme).
+- L'état interne restaurable comprend : `t` et son résidu de sommation compensée, positions, vitesses et leurs résidus,
+  `dt` du prochain pas, coefficients `b`, `e` (et `br`, `er` si utilisés), compteur de pas, indicateur « premier pas ».
+- Un second intégrateur de test (ex. leapfrog d'ordre 2 à pas fixe) doit passer les tests de Kepler avec ses propres
+  tolérances (ENF-10).
+
+## Détection de collision continue (EF-24)
+
+Paires testées : massif–massif et masse-test–massif. Avec ADR-0008 B/C, les étapes 1 à 3 s'appliquent aux paires
+masse-test–massif **dans le sous-pas de la masse-test** (positions massives interpolées), jamais au pas massif. Contact quand `|r_i(t) − r_j(t)| ≤ R_i + R_j` (sphères, rayons
+moyens). Trois éléments, tous obligatoires :
+
+1. **Limiteur de pas de rencontre** (avant chaque pas). Pour chaque paire en approche (`d·v < 0`, avec `d = r_j − r_i`,
+   `v = v_j − v_i`) :
+   - paramètre d'impact linéaire `b_lin = |d × v| / |v|`, temps d'approche `t_ca = −(d·v)/|v|²` ;
+   - rayon de capture gravitationnelle `R_cap = (R_i + R_j) √(1 + v_esc,ij² / |v|²)`, avec
+     `v_esc,ij² = 2(μ_i + μ_j)/(R_i + R_j)` (focalisation gravitationnelle à deux corps : conservation de l'énergie et du
+     moment cinétique entre l'infini et le contact rasant) ;
+   - si `b_lin < 2 R_cap`, imposer `dt ≤ max( 0,5 (|d| − R_i − R_j)/|v| , dt_min )` avec `dt_min = 1 ms`.
+   Effet : un impacteur rapide ne franchit jamais plus de la moitié de l'espace restant en un pas ; le nombre de pas
+   ajoutés croît comme log₂(|d| / R) par rencontre.
+2. **Test intra-pas** (après chaque pas accepté). Pour chaque paire candidate (même critère `b_lin < 2 R_cap` évalué en
+   début de pas, ou distance minimale aux extrémités < 2 (R_i + R_j)), évaluer la distance sur le pas avec la **sortie
+   dense IAS15** (positions par le polynôme du pas, Rein & Spiegel 2015 éq. 6), échantillonnée en 16 points uniformes en h
+   puis raffinée (section dorée) autour du minimum. Contact si `d_min ≤ R_i + R_j`.
+3. **Localisation et coupe**. Premier instant de contact `t_c` par bissection sur `f(h) = |r_ij(h)| − (R_i + R_j)` entre
+   le dernier échantillon sans contact et le premier avec contact, jusqu'à `|Δt| ≤ 10⁻⁶ s` ou `|f| ≤ 10⁻⁹ (R_i + R_j)`.
+   Puis **rejeter le pas** et réintégrer depuis son début avec `stepTo(t_c)` : l'état au contact est une vraie sortie de
+   l'intégrateur (même règle que EF-14). L'événement « impact » (ADR-0005) est alors appliqué à `t_c`.
+
+- Plusieurs contacts dans le même pas : traiter le plus précoce, puis reprendre (les autres sont re-détectés).
+- La détection ne dépend ni de la vitesse du temps ni du rendu, puisque la suite des pas n'en dépend pas.
+- Ce que la détection ignore : formes non sphériques, rotation, atmosphère (le contact est au rayon moyen solide ou au
+  niveau 1 bar pour les planètes géantes, à la photosphère pour le Soleil).
+
+## Application des événements
+
+Règles communes (EF-14, ADR-0005) :
+
+1. Intégrer avec des pas normaux tant que `t + dt < t_e` ; puis `stepTo(t_e)`.
+2. Appliquer la fonction de l'événement à l'état au temps exact `t_e` (nouvel état, sans mutation).
+3. **Réinitialiser l'intégrateur** : la dérivée de l'accélération est discontinue, les `b`/`e` prédits sont faux. Remettre
+   `b = e = 0`, marquer « premier pas » (itération jusqu'à convergence, 12 au plus), conserver le `dt` courant comme essai.
+4. Ordre de plusieurs événements au même `t_e` : ordre du journal (stable), appliqués successivement avant le pas suivant.
+
+| Événement | Effet physique |
+|---|---|
+| Modifier la masse (EF-16) | `μ ← G × m_saisie` ; position et vitesse inchangées. La quantité de mouvement totale change (injection de masse non physique, voulue) : le barycentre se met à dériver ; aucun recentrage. Rayon : voir ci-dessous. Étoile : [etoiles.md](etoiles.md) |
+| Modifier le rayon | `R ← R_saisi` ; la masse ne change pas ; détection de contact immédiate si deux sphères se recouvrent (impact à `t_e`) |
+| Modifier position / vitesse | Remplacement du vecteur (repère ICRF barycentrique ou relatif à un corps, conversion par translation, [README](README.md#repère)). Recouvrement → impact immédiat |
+| Supprimer (EF-20) | Retrait du corps ; aucun autre état modifié (pas de recentrage) ; si c'est le Soleil, le terme 1PN est désactivé |
+| Faire apparaître (EF-21, EF-22) | Ajout avec l'état saisi ; masse-test ou massif selon le seuil ci-dessous |
+| Impact (simulation) | Fusion et bilan : [impacts.md](impacts.md) |
+
+### Rayon après changement de masse
+
+| Règle | Formule | Domaine |
+|---|---|---|
+| Densité constante (défaut, EF-17) | `R_new = R_old (m_new / m_old)^{1/3}` | Corps rocheux ou glacés de taille modérée ; ignore la compression (pour les planètes géantes, R varie peu avec la masse : la règle surestime alors R) |
+| Rayon constant | `R_new = R_old` | Choix utilisateur |
+| Relation stellaire (corps de type étoile) | [etoiles.md](etoiles.md) | Proposition : pour une étoile, la relation stellaire est la règle par défaut ; densité ou rayon constant restent sélectionnables (EF-17 et EF-18 ne disent pas laquelle prime) |
+
+### Seuil masse-test / corps massif (EF-21)
+
+Proposition (à valider avec solution-architect pour le coût O(N²)) : les types « planète » et « étoile » sont toujours
+massifs ; « météore » et « astéroïde » sont massifs si `m ≥ 10¹⁶ kg`, masses-tests sinon.
+
+Justification : l'impulsion transmise lors d'un survol est `Δv ≈ 2 G m / (b v)` (approximation impulsionnelle). Pour
+`m = 10¹⁶ kg`, `b = 10 R_Terre`, `v = 20 km s⁻¹` : `Δv ≈ 1,0 × 10⁻⁶ m s⁻¹`, soit ~3 km de déplacement de la Terre en
+100 ans, sous les tolérances de position à 100 ans ([tolerances.md](tolerances.md)). En cas d'impact, la quantité de
+mouvement de la masse-test est de toute façon transférée (fusion).
+
+Seuil **confirmé** le 2026-10-11, après ADR-0008. Il ne dépend que de l'effet gravitationnel négligé, pas de la
+stratégie de propagation. Avec B/C, un corps créé au-dessus du seuil rejoint l'IAS15 massif : sa rencontre proche
+réduit alors le pas massif, ce qui est voulu puisqu'il est massif. Un météore de 10¹⁶ kg mesure environ 1,9 km de
+rayon à 3000 kg m⁻³ (calcul). La démo EF-30 (1,3 × 10⁷ kg) est donc une masse-test.
+
+### Bornes physiques des saisies
+
+Validation à la frontière (EF-16, ENF-19) ; refus avec message si violé :
+
+| Grandeur | Refus si | Avertissement (non bloquant) si |
+|---|---|---|
+| Masse | non finie, ≤ 0, > 10³³ kg (≈ 500 M☉, au-delà de toute relation utilisée) | hors domaine stellaire ([etoiles.md](etoiles.md#domaines-de-validité-et-avertissements-ef-19)) |
+| Rayon | non fini, ≤ 0, > 10¹² m | rayon inférieur au rayon de Schwarzschild `2μ/c²` |
+| Position | non finie, `|r| > 10¹⁵ m` (~6 700 au) | — |
+| Vitesse | non finie, `|v| ≥ 0,1 c` | `v²/c² > 10⁻³` (hors domaine 1PN) |
+
+Ces bornes sont des propositions de l'astrophysicist (protection du float64 et domaine des modèles), non des valeurs publiées.
+
+## Tir visé (EF-23)
+
+Méthode : intégration **à rebours** depuis le contact, dans une simulation bac à sable (copie de l'état, même modèle de
+forces, même intégrateur), sans toucher l'état principal.
+
+1. Entrées (à fixer en spec) : cible `T`, instant d'impact `t_i` (> instant de création `t_s`), vitesse relative au contact
+   `v_imp` (≥ `v_esc` de la cible), direction d'arrivée `û`, paramètre d'impact visé `b_vis ∈ [0 ; 0,9]` (en unités de
+   `R_T + R_p`).
+2. Intégrer le système jusqu'à `t_i` (bac à sable) pour obtenir `r_T(t_i)`, `v_T(t_i)`.
+3. Placer le projectile au contact : `r_p = r_T + (R_T + R_p)(−√(1 − b_vis²) û + b_vis ê)` avec `ê ⟂ û` unitaire,
+   et `v_p = v_T + v_imp û`. Écarter de `10⁻³ (R_T + R_p)` vers l'extérieur pour partir sans recouvrement.
+4. Intégrer à rebours jusqu'à `t_s` ; l'état obtenu est l'état initial du projectile.
+5. En marche avant, le projectile revient au point de contact à l'erreur d'intégration près (mètres, voir
+   [validation.md](validation.md#kepler-à-deux-corps)), très inférieure à `R_T` : avec `b_vis ≤ 0,9`, l'impact est certain.
+
+Limite : IAS15 adaptatif n'est pas exactement réversible ; la marge `1 − b_vis ≥ 0,1` couvre l'écart.
+
+## Déterminisme
+
+Conditions nécessaires au rejeu bit-identique sur une même machine et un même navigateur (ENF-08, EF-31) :
+
+- **La suite des pas ne dépend que de l'état et du journal d'événements**, jamais de l'horloge réelle, de la vitesse du
+  temps, de la pause ou du rendu. Le rendu lit l'état du dernier pas ou une interpolation (sortie dense) **sans couper
+  le pas**. `stepTo` n'est appelé qu'aux instants d'événement ou de contact.
+- Ordre de sommation fixe (boucles par index croissant, paires `i < j`), pas de réduction parallèle, pas d'itération sur
+  un ensemble non ordonné.
+- Aucune source aléatoire ni horloge dans le noyau. Les tirages aléatoires des scénarios de test utilisent un générateur
+  à graine enregistrée dans le scénario.
+- Fonctions transcendantes : la boucle d'intégration n'utilise que `+ − × ÷` et `Math.sqrt` (IEEE 754 exige un
+  arrondi correct pour la racine carrée ; ECMA-262 classe toutefois `Math.sqrt` parmi les fonctions à approximation
+  laissée à l'implémentation — **NON VÉRIFIÉ**, sans conséquence pour le déterminisme sur un même moteur). `Math.cbrt`,
+  `Math.pow`, `Math.log10` ne sont utilisés qu'aux événements (rayon, étoiles), jamais dans la boucle de force.
+- Les instants d'événement sont stockés en `epochTdbS` float64 dans le journal ; la conversion UTC → TDB d'une saisie
+  est faite une seule fois, à la création de l'événement.
+
+## Snapshots et reprise
+
+- Un snapshot contient **l'état complet de l'intégrateur** (liste de la section Interface), pas seulement positions et
+  vitesses : sans les `b`, `e`, `dt` et résidus de sommation compensée, la reprise suivrait une autre suite de pas et
+  EF-08 / EF-15 (bit-identique) échoueraient.
+- Snapshots pris en fin de pas accepté. Restaurer puis rejouer le même journal redonne exactement la même suite de pas.
+- Saut de date (EF-07) : réinitialisation depuis l'état Horizons de la grille au jour TDB ≤ date demandée, puis
+  intégration jusqu'à l'instant exact (< 1 jour ; erreur d'intégration ~10⁻⁶ m, négligeable). Le saut démarre un
+  nouveau scénario (nouvel état initial).

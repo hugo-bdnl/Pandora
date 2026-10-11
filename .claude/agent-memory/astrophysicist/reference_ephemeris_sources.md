@@ -1,19 +1,23 @@
 ---
 name: reference-ephemeris-sources
-description: Verified facts (2026-10-11) on DE440/DE441 spans, kernel sizes, perturber set, and IAS15 reference
+description: Verified facts (2026-10-11) on DE440/DE441 spans and constants, Horizons serving DE441, kernel sizes, perturber set, IAS15 refs
 metadata:
   type: reference
 ---
 
 Verified 2026-10-11:
-- DE440 span 1549-12-31 to 2650-01-25; DE441 -13200 to +17191 (https://ssd.jpl.nasa.gov/planets/eph_export.html).
-  DE441 planets agree with DE440 to < 1 m over DE440 span; Moon differs ~10 m along-track at 100 yr, grows quadratically.
-- NAIF kernel sizes: de440.bsp 114 MB, de440s.bsp 31 MB, de441 2 x 1.5 GB
-  (https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/).
-- DE440 model (Park et al. 2021, AJ 161:105, doi:10.3847/1538-3881/abd414): Sun, 8 planetary barycentres, Moon,
-  Pluto barycentre, 343 asteroids (~90% belt mass), 30 KBOs + 36-point KBO ring; PPN beta=gamma=1; solar J2;
-  Earth/Moon figure and tides. Integrated in TDB, ICRF3-tied.
-- IAS15: Rein & Spiegel 2015, MNRAS 446, 1424 (arXiv:1409.4779): error follows Brouwer's law over 1e9 orbits.
+- DE440 span per header.440 GROUP 1010: 1549-12-21 to 2650-01-25 (eph_export page said 1549-12-31; trust header).
+  DE441 -13200 to +17191. DE441 planets agree with DE440 to < 1 m over DE440 span; Moon ~10 m at 100 yr.
+- Headers: https://ssd.jpl.nasa.gov/ftp/eph/planets/ascii/de440/header.440 (and de441/header.441). GROUP 1040 names,
+  1041 values (au^3/day^2). GM, AU, CLIGHT, EMRAT, MA0001/2/4 are IDENTICAL in DE440 and DE441.
+- Horizons API now reports "source: DE441" for Sun/planets/Moon; small bodies JPL#48 (Ceres), #74 (Pallas), #36 (Vesta).
+  Horizons object-page GM (e.g. Sun 132712440041.93938) differs from DE440 header (…041.279419): use header GMs.
+- Horizons observer QUANTITIES='30' gives TDB-UT (µs digits) — usable as UTC->TDB reference.
+- NAIF kernel sizes: de440.bsp 114 MB, de440s.bsp 31 MB, de441 2 x 1.5 GB.
+- DE440 model (Park et al. 2021, AJ 161:105): Sun, 8 planetary barycentres, Moon, Pluto barycentre, 343 asteroids,
+  30 KBOs + ring; PPN beta=gamma=1; solar J2; Earth/Moon figure and tides. TDB, ICRF3-tied.
+- IAS15: Rein & Spiegel 2015 (arXiv:1409.4779); PRS23 step criterion Pham, Rein & Spiegel 2024 (arXiv:2401.02849),
+  REBOUND default since 2024-01, eps=1e-9, safety 0.25.
+- Mercury 1PN 42.98"/cy: Will 2014 Living Rev. Relativ. 17:4 eq. 64-65; reproduced numerically to 4e-6.
 
-Still NOT VERIFIED in-session: Mercury 1PN ~43"/century figure (compute from formula + IAU GM instead).
-See [[physics-scope-r1]] once decided.
+See [[physics-reference-r1]] for the benchmark numbers and tooling notes.
