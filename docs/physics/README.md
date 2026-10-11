@@ -164,4 +164,4 @@ Signalés à l'orchestrateur ; aucun document de cadrage n'a été modifié.
 | P5 | Volume de la grille T0 | Découpage par année, chargé à la demande ; détail dans `docs/architecture/`. |
 | P6 | Avertissement Roche | Fusionné dans le rapport d'impact (pas d'alerte séparée avant chaque impact). |
 
-Outillage : les scripts d'expérience vont dans `tools/physics-lab/` (autorisé ; à verser lors du prototype).
+Outillage : les scripts d'expérience vont dans `tools/rebound-oracle/` (arborescence c4).

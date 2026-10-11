@@ -12,4 +12,6 @@ Key points: web/Three.js conditional on a perf go/no-go prototype as first dev t
 **Why:** owner wants "tout ce qu'on peut imaginer" — scope control relies on closed per-release lists and an extensible event system (ENF-09).
 **How to apply:** new parameter/event requests go to backlog for a later release, never into current one; don't reopen D01–D17. Q1–Q7 decided by orchestrator (perimetre.md). Physics points P1–P6 decided 2026-10-11 (docs/physics/README.md): Pluto = system barycentre in R1 (~2 100 km offset), Charon R1.1; no atmospheric entry R1; stellar relation default for stars, Sun anchored on IAU nominal; Roche warning folded into impact report; T0 1976–2076 TDB.
 
+Spec 001 (prototype go/no-go, 2026-10-11): CA IDs grouped by tens (0x scaffold, 1x physics gate, 2x ADR-0008 D1–D5, 3x–4x perf, 5x report); physics gate failure => verdict "non concluant" (no perf result valid on a wrong integrator); T0 of the spike = 2026-01-01 00:00 TDB. Reuse this structure for later specs.
+
 Rule: acceptance criteria cite `TOL-xx` from `docs/physics/tolerances.md`, never a raw tolerance number.

@@ -36,6 +36,6 @@ performance go/no-go (ADR-0001), première tâche de développement.
 ## Prochaines étapes
 
 1. Spec du prototype go/no-go (scène R1 + scène 300 corps, mesures P1–P5, D1–D5) puis réalisation
-   (physics-dev + render-dev, skill `feature-pipeline`) ; scripts du banc dans `tools/physics-lab/`.
+   (physics-dev + render-dev, skill `feature-pipeline`) ; scripts oracle dans `tools/rebound-oracle/`.
 2. Verdict go/no-go présenté à l'owner avec les mesures.
 3. Au démarrage du dev : mod de suivi de consommation de tokens par agent.
