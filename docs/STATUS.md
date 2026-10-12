@@ -40,15 +40,18 @@ _Mis à jour : 2026-10-12_
   (~1,6 j) au lieu de leur pas naturel (30–55 j) → 0,10 an/s (r1 B), 0,43 (C k=5). WASM seul ne suffit pas.
 - **Décision owner D21** : découpler le pas des masses-tests (amendement ADR-0008) avant la campagne ;
   optimiser jusqu'à l'objectif avec marge, pas au-delà.
-- En cours : astrophysicist (schéma numérique + pistes de réduction des perturbateurs, `docs/physics/`) ;
-  solution-architect (amendement ADR-0008, `docs/adr/`, `docs/architecture/`).
+- ADR-0009 accepté (solution-architect) : masses-tests en pas par blocs dyadiques, massif en avance
+  (anneau de polynômes), validation par bloc, générations, B ≡ C(k=1). Confirmé par l'orchestrateur :
+  mode A abandonné comme candidat (référence D4 seulement) ; `bench` hors objectif d'optimisation (D19).
+- En cours : astrophysicist (schéma numérique + pistes de réduction des perturbateurs, `docs/physics/`).
 - Ensuite : spec 001 mise à jour (orchestrateur) → physics-dev implémente (+ constats revue M3, m3–m6,
   réserves dtMax snapshot / test dtMaxS / borne ulp) → revues → mesure du débit.
 - Puis L4 porte physique sur commit propre, L5 campagne sur le PC de l'owner, L6 verdict.
 
 ## En attente
 
-- Aucune décision owner (D21 tranchée le 2026-10-12).
+- Aucune décision owner bloquante. Pour le lot événements de R1 (pas le prototype) : instant d'un
+  événement immédiat (ADR-0009 recommande instant affiché + 2 frames, gel ≤ 0,3 s).
 
 ## Prochaines étapes
 
