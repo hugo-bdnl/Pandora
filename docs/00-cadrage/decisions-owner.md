@@ -22,6 +22,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D18 | 2026-10-11 | Machine de mesure | PC de l'owner : Ryzen 5 5500, Radeon RX 6700, 16 Go, 1080p ; marge GPU F = 1,65 vs GTX 1660 (`docs/architecture/budget-performance.md`) | — |
 | D19 | 2026-10-11 | Go partiel du prototype | Si la scène R1 passe mais pas la scène 300 corps : go conditionnel, R1 en TypeScript, portage WASM obligatoire avant R1.1 | Option recommandée retenue. |
 | D20 | 2026-10-11 | ADR 0007 et 0008 | Acceptés : ArrayBuffer transférables + hébergement Cloudflare Pages ; masses-tests propagées séparément, option tranchée par le prototype | — |
+| D21 | 2026-10-12 | Débit des masses-tests (prototype) | Option A : découpler le pas des masses-tests du pas massif (amendement d'ADR-0008), avant la campagne de mesure. Cause mesurée : 10⁴ particules alignées sur le pas massif de ~1,6 j font 20 à 30 × trop de sous-pas (0,10 an/s mesuré en r1 mode B) | « va pour le A en essayant de trouver s'il est possible de l'optimiser encore plus […] on optimise autant que possible pour l'objectif mais pas de trop » : s'arrêter dès que l'objectif (CA-23/CA-33 avec marge) est atteint. |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

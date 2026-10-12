@@ -36,19 +36,21 @@ _Mis à jour : 2026-10-12_
   Revues reviewer et astrophysicist passées.
 - Décision orchestrateur : CA-33 (P2) tenu ⇔ 0 bornage + 0 perte sur trou en fenêtre et débit ≥
   warp × (1 − 1e-9) (spec mise à jour). Écran owner : 165 Hz (`--display-hz`).
-- **Alerte perf** : r1/mode B à 0,13 an simulé/s au lieu de 1 (Worker massif à 99 %).
-- En cours : physics-dev (diagnostic débit Worker, sans modification) ; astrophysicist (docs/physics +
-  `tools/rebound-oracle/`).
-- À faire (physics-dev) : correctifs débit ; constats revue M3 (allocations shards C), m3 (setWarp),
-  m4 (séquence), m5 (fuite shards), m6 (rejets) ; réserves astrophysicist (dtMax dans le snapshot, test
-  unitaire dtMaxS, borne ulp du test frame(t)/frame()). TOL-17 : marge ~2× à surveiller.
+- Diagnostic débit (physics-dev) : 99 % du temps dans les masses-tests, alignées sur le pas massif
+  (~1,6 j) au lieu de leur pas naturel (30–55 j) → 0,10 an/s (r1 B), 0,43 (C k=5). WASM seul ne suffit pas.
+- **Décision owner D21** : découpler le pas des masses-tests (amendement ADR-0008) avant la campagne ;
+  optimiser jusqu'à l'objectif avec marge, pas au-delà.
+- En cours : astrophysicist (schéma numérique + pistes de réduction des perturbateurs, `docs/physics/`) ;
+  solution-architect (amendement ADR-0008, `docs/adr/`, `docs/architecture/`).
+- Ensuite : spec 001 mise à jour (orchestrateur) → physics-dev implémente (+ constats revue M3, m3–m6,
+  réserves dtMax snapshot / test dtMaxS / borne ulp) → revues → mesure du débit.
 - Puis L4 porte physique sur commit propre, L5 campagne sur le PC de l'owner, L6 verdict.
 
 ## En attente
 
-- Aucune décision owner.
+- Aucune décision owner (D21 tranchée le 2026-10-12).
 
 ## Prochaines étapes
 
-1. Débit Worker → L4 porte physique sur commit propre → L5 campagne → L6 verdict → verdict go/no-go présenté à l'owner.
+1. Pas découplés (D21) → L4 porte physique sur commit propre → L5 campagne → L6 verdict → verdict go/no-go présenté à l'owner.
 2. Au démarrage du dev R1 : mod de suivi de consommation de tokens par agent.
