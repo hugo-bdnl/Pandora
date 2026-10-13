@@ -28,6 +28,22 @@ export interface WorkerStats {
   readonly forceEvalsPerS: number;
   /** Cumulative count of ArrayBuffer allocations by the Worker since start (ADR-0007: 0 after warm-up). */
   readonly bufferAllocCount: number;
+  /**
+   * Mean accepted test-particle sub-steps per simulated Julian year and per test particle over the window (modes B and C;
+   * CA-17 alert outside [10, 16] on `r1`). Informative: never changes a result (ADR-0009 rule 9). Optional for older producers.
+   */
+  readonly particleSubstepsPerSimYear?: number;
+  /** Mean single-particle force evaluations per accepted sub-step over the window (CA-17 alert above 30). */
+  readonly particleForceEvalsPerSubstep?: number;
+  /** Polynomials held in the massive ring of the simulation Worker at the end of the window. */
+  readonly ringLength?: number;
+  /** t_M - t_V at the end of the window, s: how far the massive integrator is ahead of the validated time. */
+  readonly validatedLagS?: number;
+  /**
+   * Cumulative count since start of frames that were due but whose particle block was not validated yet (a frame waited
+   * for a block, modes B and C; ADR-0009 rule 4). Informative: 0 after start-up at constant warp.
+   */
+  readonly framesDelayedByBlocks?: number;
   /** Send time, ms: `performance.timeOrigin + performance.now()` in the Worker. */
   readonly sentAtMs: number;
 }

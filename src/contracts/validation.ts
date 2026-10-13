@@ -186,6 +186,10 @@ function validateStats(v: Rec): ValidationResult<StatsMessage> {
   for (const key of numeric) {
     if (!(isFiniteNumber(s[key]) && (s[key] as number) >= 0)) return fail(`stats.${key} must be finite and >= 0`);
   }
+  const optional = ["particleSubstepsPerSimYear", "particleForceEvalsPerSubstep", "ringLength", "validatedLagS", "framesDelayedByBlocks"] as const;
+  for (const key of optional) {
+    if (s[key] !== undefined && !(isFiniteNumber(s[key]) && (s[key] as number) >= 0)) return fail(`stats.${key} must be finite and >= 0 when present`);
+  }
   if (!Array.isArray(s["busyRatio"])) return fail("stats.busyRatio must be an array");
   const busy: WorkerBusy[] = [];
   for (const raw of s["busyRatio"] as unknown[]) {
@@ -201,6 +205,11 @@ function validateStats(v: Rec): ValidationResult<StatsMessage> {
     forceEvalsPerS: s["forceEvalsPerS"] as number,
     bufferAllocCount: s["bufferAllocCount"] as number,
     sentAtMs: s["sentAtMs"] as number,
+    ...(s["particleSubstepsPerSimYear"] !== undefined ? { particleSubstepsPerSimYear: s["particleSubstepsPerSimYear"] as number } : {}),
+    ...(s["particleForceEvalsPerSubstep"] !== undefined ? { particleForceEvalsPerSubstep: s["particleForceEvalsPerSubstep"] as number } : {}),
+    ...(s["ringLength"] !== undefined ? { ringLength: s["ringLength"] as number } : {}),
+    ...(s["validatedLagS"] !== undefined ? { validatedLagS: s["validatedLagS"] as number } : {}),
+    ...(s["framesDelayedByBlocks"] !== undefined ? { framesDelayedByBlocks: s["framesDelayedByBlocks"] as number } : {}),
   };
   return ok({ type: "stats", stats });
 }

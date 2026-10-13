@@ -69,6 +69,12 @@ describe("helpers/tolerances.ts matches docs/physics/tolerances.md", () => {
     expect(tol.tol35bM(1e9)).toBe(1e-6 * 1e9 + 1000);
   });
 
+  it("TOL-37 is 1 m (dense output of a test particle vs Kepler, CA-18)", () => {
+    // | TOL-37 | grandeur | seuil | statut | mesure |
+    expect(row("TOL-37")[2]).toBe("1 m");
+    expect(tol.TOL_37_DENSE_OUTPUT_M).toBe(1);
+  });
+
   it("every body of the Horizons fixture has a TOL id", () => {
     for (const id of Object.keys(tol.TOL_ID_OF_BODY)) expect(tol.TOL_HORIZONS_PLUS_1Y_KM[tol.TOL_ID_OF_BODY[id]!]).toBeGreaterThan(0);
     expect(Object.keys(tol.TOL_ID_OF_BODY)).toHaveLength(14);

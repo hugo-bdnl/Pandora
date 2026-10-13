@@ -1,0 +1,76 @@
+{
+  "ca": "CA-21",
+  "check": "Convergence of the A reference on the encounter class (A eps 1e-9 vs eps 1e-11)",
+  "configuration": "10 encounters, periapsis + 1 yr, scene r1 (official public/data/perf/scene-r1.json)",
+  "measured": {
+    "epsA": 1e-9,
+    "epsReference": 1e-11,
+    "encounters": [
+      {
+        "target": "mars",
+        "periapsisM": 974229176.8471041,
+        "errorM": 0.0023546541396412333,
+        "thresholdM": 1974.229176847104
+      },
+      {
+        "target": "mars",
+        "periapsisM": 907024964.7886891,
+        "errorM": 0.0004570000955771465,
+        "thresholdM": 1907.024964788689
+      },
+      {
+        "target": "mars",
+        "periapsisM": 841380661.9943922,
+        "errorM": 0.000644683837890625,
+        "thresholdM": 1841.380661994392
+      },
+      {
+        "target": "mars",
+        "periapsisM": 566429707.8927698,
+        "errorM": 0.0485375436391396,
+        "thresholdM": 1566.4297078927698
+      },
+      {
+        "target": "ceres",
+        "periapsisM": 372400578.8752909,
+        "errorM": 0.0009406149296522486,
+        "thresholdM": 1372.4005788752909
+      },
+      {
+        "target": "ceres",
+        "periapsisM": 656049514.5081203,
+        "errorM": 0.001493335831257244,
+        "thresholdM": 1656.0495145081204
+      },
+      {
+        "target": "pallas",
+        "periapsisM": 473452990.0038054,
+        "errorM": 0.0011803637454720285,
+        "thresholdM": 1473.4529900038053
+      },
+      {
+        "target": "pallas",
+        "periapsisM": 878230030.0550798,
+        "errorM": 0.0009302309600603684,
+        "thresholdM": 1878.2300300550796
+      },
+      {
+        "target": "vesta",
+        "periapsisM": 149657817.4506081,
+        "errorM": 612.6337382074197,
+        "thresholdM": 1149.657817450608
+      },
+      {
+        "target": "vesta",
+        "periapsisM": 607661152.3141114,
+        "errorM": 0.0008334218725713927,
+        "thresholdM": 1607.6611523141114
+      }
+    ]
+  },
+  "threshold": "informative (justifies the eps = 1e-11 reference of the encounter class)",
+  "pass": null,
+  "commit": "561197061d3ed06934be94f6d570dd3165466486",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-13T17:37:54.282Z"
+}

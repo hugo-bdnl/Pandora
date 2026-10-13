@@ -71,7 +71,7 @@ describe("Ias15Integrator: Kepler two-body (validation.md, Kepler a deux corps)"
     expect(relPositionError(it, keplerPosition(0.9, 10.37 * PERIOD_S))).toBeLessThanOrEqual(TOL_17_KEPLER_ECCENTRIC);
     it.stepTo(1000 * PERIOD_S);
     expect(relPositionError(it, [A * 0.1, 0])).toBeLessThanOrEqual(TOL_17_KEPLER_ECCENTRIC);
-  });
+  }, 60_000); // 6 s alone, more under the load of the full suite (the default 5 s timed out once)
 
   it("e = 0.9, 10 periods forward then back (velocity reversal): |r - r_0| / a <= TOL-18", () => {
     const it = new Ias15Integrator({ eps: 1e-9, pn: false });
@@ -210,5 +210,78 @@ describe("Ias15Integrator: determinism and bookkeeping", () => {
 
   it("the orbital period of 1 au around the DE440 Sun is a Julian year to 1e-4 (units sanity)", () => {
     expect(Math.abs(PERIOD_S / JULIAN_YEAR_S - 1)).toBeLessThan(1e-4);
+  });
+});
+
+describe("Ias15Integrator: dtMaxS cap and resume state (D21 review reserves 1 and 2)", () => {
+  const CAP_S = 2 * 86_400;
+
+  it("never takes a step longer than dtMaxS, although the natural step of this orbit is about 10 d", () => {
+    const it = new Ias15Integrator({ eps: 1e-9, pn: false, dtMaxS: CAP_S });
+    it.reset(kepler(0));
+    let longest = 0;
+    for (let i = 0; i < 80; i++) longest = Math.max(longest, it.step().dtS);
+    expect(longest).toBeLessThanOrEqual(CAP_S);
+    expect(it.state().dtNextS).toBeLessThanOrEqual(CAP_S);
+    // The cap is binding (not just never reached): the step settles exactly on it.
+    expect(it.state().dtNextS).toBe(CAP_S);
+    // Control: without the cap the same orbit takes much longer steps.
+    const free = new Ias15Integrator({ eps: 1e-9, pn: false });
+    free.reset(kepler(0));
+    let freeLongest = 0;
+    for (let i = 0; i < 80; i++) freeLongest = Math.max(freeLongest, free.step().dtS);
+    expect(freeLongest).toBeGreaterThan(4 * CAP_S);
+  });
+
+  it("dtMaxS is part of the snapshot: restoring into an integrator configured differently keeps the cap", () => {
+    const a = new Ias15Integrator({ eps: 1e-9, pn: false, dtMaxS: CAP_S });
+    a.reset(kepler(0.1));
+    for (let i = 0; i < 12; i++) a.step();
+    const snapshot = a.snapshot();
+    const b = new Ias15Integrator({ eps: 1e-9, pn: false });
+    b.restore(snapshot);
+    for (let i = 0; i < 40; i++) {
+      const ra = a.step();
+      const rb = b.step();
+      expect(Object.is(rb.dtS, ra.dtS)).toBe(true);
+      expect(rb.dtS).toBeLessThanOrEqual(CAP_S);
+    }
+    const sa = a.state();
+    const sb = b.state();
+    for (let i = 0; i < sa.positionM.length; i++) expect(Object.is(sb.positionM[i], sa.positionM[i])).toBe(true);
+  });
+
+  it("rejects a snapshot of an older version instead of silently using another cap", () => {
+    const a = new Ias15Integrator({ eps: 1e-9, pn: false });
+    a.reset(kepler(0));
+    a.step();
+    const snap = a.snapshot();
+    expect(() => new Ias15Integrator().restore({ ...snap, version: snap.version - 1 })).toThrow(TypeError);
+  });
+});
+
+describe("Ias15Integrator.stepToward: one accepted step per call", () => {
+  it("repeated calls reach the target exactly and reproduce stepTo bit for bit", () => {
+    const target = 23.7 * 86_400;
+    const a = new Ias15Integrator({ eps: 1e-9, pn: false });
+    a.reset(kepler(0.3));
+    for (let i = 0; i < 6; i++) a.step();
+    const b = new Ias15Integrator({ eps: 1e-9, pn: false });
+    b.restore(a.snapshot());
+    const tFrom = a.timeTdbS;
+    a.stepTo(tFrom + target);
+    let calls = 0;
+    while (b.timeTdbS < tFrom + target) {
+      const stepsBefore = b.acceptedStepCount;
+      b.stepToward(tFrom + target);
+      expect(b.acceptedStepCount - stepsBefore).toBe(1);
+      calls++;
+    }
+    expect(b.timeTdbS).toBe(tFrom + target);
+    expect(calls).toBeGreaterThanOrEqual(1);
+    const sa = a.state();
+    const sb = b.state();
+    for (let i = 0; i < sa.positionM.length; i++) expect(Object.is(sb.positionM[i], sa.positionM[i])).toBe(true);
+    for (let i = 0; i < sa.velocityMPerS.length; i++) expect(Object.is(sb.velocityMPerS[i], sa.velocityMPerS[i])).toBe(true);
   });
 });

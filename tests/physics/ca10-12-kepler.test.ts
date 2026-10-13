@@ -3,6 +3,12 @@
  * (`Simulation.create`) for the three test-particle options (A, B, C) and for a massive negligible-mass probe
  * (IAS15 massive path). Thresholds: TOL-16, TOL-17, TOL-18 (docs/physics/tolerances.md).
  *
+ * D21 (spec 001 section 11.2): in modes B and C the probe MUST go through the decoupled test-particle path (blocks of
+ * natural steps, negative steps for CA-12); checked with the particle counters: sub-steps > 0, force evaluations > 0 and
+ * at least duration / dt_max (32 d, masses-tests-pas-decouples.md 2.4) sub-steps, since no sub-step can exceed dt_max.
+ * The massive probe variant must NOT use it (0 particle sub-steps). Mode A has no propagator (0 and 0).
+ * LIMIT: the I2 API only advances forward, so the "there and back" leg of CA-12 is run, as before, forward in time from
+ * the velocity-reversed state; true negative steps of the particle path are not reachable through `Simulation` (open question).
  * Reference: tests/physics/helpers/kepler.ts (textbook Kepler equation, |dE| < 1e-15), independent of the simulator.
  * Two comparisons per check:
  *   (exact)  `frame()` = exact integration state at the actual time t_int >= target (steps are never shortened)
@@ -60,6 +66,21 @@ function make(v: Variant, scene: SceneDescription): Simulation {
   return Simulation.create(scene, { mode: v.mode, ...(v.k !== undefined ? { k: v.k } : {}), pn: false });
 }
 
+/** Decoupled schema maximum sub-step, 32 d (masses-tests-pas-decouples.md 2.4). */
+const DT_MAX_S = 32 * 86400;
+
+/** The probe went through the path its variant is supposed to use (see the header). */
+function expectProbePath(sim: Simulation, v: Variant, durationS: number): void {
+  const c = { substeps: sim.particleStepCount, forceEvals: sim.particleForceEvalCount };
+  if (v.kind === "particle" && v.mode !== "A") {
+    expect(c.substeps, `${v.label}: decoupled particle sub-steps`).toBeGreaterThanOrEqual(Math.floor(durationS / DT_MAX_S));
+    expect(c.forceEvals, `${v.label}: particle force evaluations`).toBeGreaterThan(0);
+  } else {
+    expect(c.substeps, `${v.label}: no particle sub-step expected`).toBe(0);
+    expect(c.forceEvals, `${v.label}: no particle force evaluation expected`).toBe(0);
+  }
+}
+
 function orbitOf(mu: number, e: number, m0: number): KeplerOrbit {
   return { mu, a: A_M, e, meanAnomalyAtEpochRad: m0, rotation: KEPLER_ROTATION };
 }
@@ -85,6 +106,7 @@ describe.each(VARIANTS)("Kepler through I2: $label", (v) => {
     const period = orbitalPeriodS(mu, A_M);
     const target = scene.epochTdbS + 1000 * period;
     sim.advanceTo(target);
+    expectProbePath(sim, v, target - scene.epochTdbS);
     const err = errors(sim, v, orbitOf(mu, 0, meanAnomalyAtEpochRad), scene.epochTdbS, target);
     // Literal wording of CA-10: r(NP) vs r(0), from the dense output at the exact time NP x P.
     const rEnd = probeRelative(sim.frame(target), v.kind);
@@ -117,6 +139,7 @@ describe.each(VARIANTS)("Kepler through I2: $label", (v) => {
       const mid = errors(sim, v, orbit, scene.epochTdbS, tMid);
       const tEnd = scene.epochTdbS + 1000 * period;
       sim.advanceTo(tEnd);
+      expectProbePath(sim, v, tEnd - scene.epochTdbS);
       const end = errors(sim, v, orbit, scene.epochTdbS, tEnd);
       const worst = Math.max(mid.exactOverA, mid.denseOverA, end.exactOverA, end.denseOverA);
       recordMeasurement(`CA-11_${v.label.replace(/\W+/g, "-")}_${startAt}`, {
@@ -140,6 +163,7 @@ describe.each(VARIANTS)("Kepler through I2: $label", (v) => {
     const tTarget = scene.epochTdbS + 10 * period;
     const forward = make(v, scene);
     forward.advanceTo(tTarget);
+    expectProbePath(forward, v, tTarget - scene.epochTdbS);
     // Turning state = EXACT state at the actual integration time (no dense output); the return leg lasts exactly as long.
     const turn = forward.frame();
     const tTurn = forward.tTdbS;
@@ -166,6 +190,7 @@ describe.each(VARIANTS)("Kepler through I2: $label", (v) => {
     const back = make(v, reversed);
     const tBack = tTurn + duration;
     back.advanceTo(tBack);
+    expectProbePath(back, v, tBack - tTurn);
     const home = back.frame(tBack);
     const r0 = keplerState(orbitOf(mu, 0.9, meanAnomalyAtEpochRad), 0).position;
     const rHome = probeRelative(home, v.kind);

@@ -99,3 +99,30 @@ export const R1_BODIES: readonly R1BodyDefinition[] = [
   { id: "pallas", name: "Pallas", horizonsCommand: "2;", gmSource: "MA0002", gmReferenceM3PerS2: 1.36658781460e10, gmReferenceDigits: 12, radiusM: 256_500, radiusSource: "[SBDB] diameter 513 km (Marsset et al. 2020)" },
   { id: "vesta", name: "Vesta", horizonsCommand: "4;", gmSource: "MA0004", gmReferenceM3PerS2: 1.72882328792e10, gmReferenceDigits: 12, radiusM: 261_385, radiusSource: "[SBDB] diameter 522.77 km (Park et al. 2025)" },
 ];
+
+// ---------------------------------------------------------------------------------------------
+// Test-particle block scheme (D21, ADR-0009). Authority: docs/physics/masses-tests-pas-decouples.md.
+// These are numerical-scheme parameters measured by the astrophysicist, not physical constants.
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * `dt_max` = length H of a block (window) = step of level 0, s: 32 d = 2 764 800 s = 675 x 2^12 s, so every
+ * k dt_max / 2^l is exact in float64 (schema 2.3). Imposed by the forcing of Mercury (period 88 d, ratio 2.75;
+ * schema 2.4, measured 5.3 m at +100 yr against the 1 km of TOL-35).
+ */
+export const PARTICLE_DT_MAX_S = 32 * DAY_S;
+
+/** Deepest dyadic level: dt_31 = dt_max / 2^31 = 1.29 ms >= dt_min = 1 ms of EF-24 (schema 2.3). */
+export const PARTICLE_LEVEL_MAX = 31;
+
+/** A step shorter than this is skipped to the next grid point, s (schema 2.3: 1 microsecond). */
+export const PARTICLE_MIN_STEP_S = 1e-6;
+
+/** Safety factor eta of the encounter limiter dt <= eta (|d| - R) / |v_rel| (schema 2.5). */
+export const ENCOUNTER_ETA = 0.5;
+
+/** Hill-radius multiple of the candidate shell margin m_j = 3 R_H,j + 0.01 au (schema 2.5; Hill formula: classical, source not re-read). */
+export const ENCOUNTER_HILL_MULTIPLE = 3;
+
+/** Additive part of the candidate shell margin, m: 0.01 au (schema 2.5). */
+export const ENCOUNTER_MARGIN_M = 0.01 * AU_M;

@@ -3,16 +3,16 @@
   "check": "Conservation 100 yr, Newton only",
   "configuration": "14 bodies, T0 2026-01-01 TDB, pn off, 100 yr, sample every 0.1 yr, mode B",
   "measured": {
-    "maxEnergy": 6.497965859990232e-16,
-    "maxAngularMomentum": 2.8433221036843386e-16,
-    "maxMomentum": 1.152117225353387e-16,
-    "maxBarycentreM": 8.724883193769049e-7,
+    "maxEnergy": 9.746948789985347e-16,
+    "maxAngularMomentum": 2.88125419305339e-16,
+    "maxMomentum": 1.3879500865732208e-16,
+    "maxBarycentreM": 9.356680897592147e-7,
     "samples": 1000,
-    "steps": 28630
+    "steps": 28643
   },
   "threshold": "TOL-10 1e-12, TOL-11 1e-12, TOL-12 1e-14, TOL-13 1 m",
   "pass": true,
-  "commit": "a2b1cc48290c4df8a2962e1732dbc01ef2049055",
+  "commit": "6e1b9dcb841896b555c032a5f28845b968027b1e",
   "dirtyWorkingTree": true,
-  "recordedAt": "2026-10-11T23:44:52.306Z"
+  "recordedAt": "2026-10-13T17:27:34.858Z"
 }

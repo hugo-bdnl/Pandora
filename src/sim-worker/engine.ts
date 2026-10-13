@@ -1,26 +1,32 @@
 /**
  * Simulation Worker engine: implements the I1 protocol (`contracts/messages.ts`) on top of `sim-core`.
  * Host independent (see `host.ts`); entry files wire it to a Web Worker or to Node `worker_threads`.
- * The engine contains no physics: it steps the massive `Ias15Integrator`, hands each accepted step to
- * the particle propagator of the chosen ADR-0008 strategy, samples frames on the fixed grid of
- * sequences.md 2.1 and posts them in a pool of transferable buffers (ADR-0007).
+ * The engine contains no physics: it steps the massive `Ias15Integrator`, hands the polynomials to the particle
+ * shards of the chosen ADR-0009 strategy, samples frames on the fixed grid of sequences.md 2.1 and posts them
+ * in a pool of transferable buffers (ADR-0007).
  *
  * Modes (SimulationOptions.mode):
- * - A: the particles are inside the integrator (reference);
- * - B: one local `TestParticlePropagator` shard in this thread;
- * - C: `k` particle-shard Workers; each accepted massive step is posted to all of them (pipelined, at
- *   most `MAX_STEPS_IN_FLIGHT` unreported steps); a frame is sent to the main thread only when every
- *   shard has delivered its particle positions for it, in frame order (ADR-0008: nothing leaves before
- *   the report of all the particles). There are no collisions in the prototype, so a report never
- *   rejects a massive step.
+ * - A: the particles are inside the integrator (reference of the D4 tests; massive and particle steps coupled);
+ * - B and C (D21, ADR-0009): the massive integrator runs ahead in a `MassiveTrack` (ring of polynomials); the
+ *   particles are propagated BLOCK by block (dt_max = 32 d, dyadic sub-steps) by `k` shards: C posts the new
+ *   polynomials (`ring-push`) and `block-run` to `k` shard Workers and waits for their `block-report`; B runs the
+ *   same orchestration with ONE shard in this thread through a loopback channel (B == C(k = 1)). A frame t_k
+ *   is produced only when t_k <= t_V, the end of the last validated block (ADR-0009 rule 4); the massive part
+ *   comes from the ring, the particle part from the shards' dense output of that block (sampled before the next
+ *   block starts).
  *
  * Production rule (rule 2 of sequences.md 2.1): frames t_k <= tPresent + leadFrames * delta, nothing
- * beyond, and the massive integrator is stepped only when the next frame instant is not yet covered by
- * the last accepted step. Frame instants inside the last step are served from the dense output without
- * cutting a step (ENF-08). `paused` (setClock) is sticky until `setClock { paused: false }`.
+ * beyond. Particle blocks run AHEAD (ADR-0009 rule 4): the target of the validated time t_V is the end of the block
+ * that contains tPresent + leadFrames * delta, plus one block; `block-run(m + 1)` is posted as soon as block m is
+ * validated (after the frames of m that are due have been requested), so that the massive integrator, the shards and
+ * the frame sampling work in parallel and a frame never waits for a block at constant warp. The dense-output records
+ * of the blocks are kept by the shards (`SHARD_RECORD_SETS`) until `block-retire`. Limit: when the frame spacing exceeds
+ * about two blocks (more than ~10 years/s at 60 Hz) a forced block start may overwrite a record set that a later warp
+ * decrease would need; sampling it then fails with an explicit `shard-error` (-> `internal-error`), never silently. Nothing is started while paused.
+ * `paused` (setClock) is sticky until `setClock { paused: false }`.
  *
  * Steady state allocates no ArrayBuffer for frames (pool; `bufferAllocCount` counts the exceptions).
- * Mode C posts the packed polynomial of each step to the shards (a structured clone per shard, small).
+ * Generations: the prototype stays in generation 0 (no rollback, no events); the field is on every message.
  */
 import {
   DEFAULT_FRAME_RATE_HZ,
@@ -39,31 +45,34 @@ import type {
   SetClockMessage,
   DemandMessage,
 } from "../contracts/index.ts";
+import { PARTICLE_DT_MAX_S } from "../sim-core/constants/constants.ts";
 import { validateSceneDescription } from "../sim-core/ephemeris/scene-validation.ts";
 import { Ias15Integrator } from "../sim-core/integrators/ias15.ts";
-import { TestParticlePropagator, partitionParticles } from "../sim-core/particles/test-particle-propagator.ts";
+import { partitionParticles } from "../sim-core/particles/test-particle-propagator.ts";
+import { MassiveTrack } from "../sim-core/simulation/massive-track.ts";
 import { resolveSimulationOptions } from "../sim-core/simulation/simulation.ts";
 import type { ResolvedSimulationOptions } from "../sim-core/simulation/simulation.ts";
 import { packStateFrame } from "../sim-core/simulation/pack-state-frame.ts";
 import { FrameGrid } from "./frame-grid.ts";
 import { FramePool } from "./frame-pool.ts";
 import type { ShardChannel, WorkerHost } from "./host.ts";
-import { packedPolynomialLength, packPolynomial } from "./shard-protocol.ts";
+import { LoopbackShardChannel } from "./loopback-shard.ts";
+import { SHARD_RECORD_SETS } from "./shard-protocol.ts";
 import type { FromShardMessage } from "./shard-protocol.ts";
 import { StatsTracker } from "./stats-tracker.ts";
 
 /** Computation time after which the production loop yields to the event loop (to read `demand` / `release`). */
 const SLICE_MS = 6;
-/** Massive steps posted to the shards and not yet reported by all of them (mode C pipelining). */
-const MAX_STEPS_IN_FLIGHT = 4;
 const STATS_PERIOD_MS = 1000;
+/** Generation of the prototype (no rollback, no event: spec 001 section 11). */
+const GENERATION = 0;
 
 interface FrameInProgress {
   readonly tTdbS: number;
   readonly sequence: number;
   readonly buffer: ArrayBuffer;
   readonly view: Float64Array;
-  /** Shard answers still missing (mode C); 0 = ready to send. */
+  /** Shard answers still missing (modes B and C); 0 = ready to send. */
   awaiting: number;
 }
 
@@ -85,23 +94,37 @@ interface Run {
   readonly integratedParticles: number;
   readonly leadFrames: number;
   readonly integrator: Ias15Integrator;
+  /** Massive side of modes B and C (null in mode A). */
+  readonly track: MassiveTrack | null;
   readonly pool: FramePool;
   readonly grid: FrameGrid;
   readonly stats: StatsTracker;
   readonly posScratch: Float64Array;
   readonly velScratch: Float64Array;
-  readonly propagator: TestParticlePropagator | null;
   readonly shards: ShardLink[];
-  readonly packed: Float64Array;
   readonly queue: FrameInProgress[];
   readonly samplePending: Map<number, FrameInProgress>;
-  readonly stepPending: Map<number, number>;
   readonly waiters: Array<() => void>;
   sequence: number;
-  stepId: number;
-  inFlightSteps: number;
   lastEmittedTdbS: number;
   cancelStats: (() => void) | null;
+  /** Index of the next block to start (modes B and C). */
+  blockIndex: number;
+  /** End of the last validated block, s TDB: frames with t_k <= this can be produced (t_V). */
+  validatedTdbS: number;
+  /** Blocks before this index are retired: no frame of them can be requested any more (their records and massive polynomials are freed). */
+  retiredBlocks: number;
+  /** Frames that were due while their block was not validated (a frame waited for a block); diagnostics. */
+  blockWaits: number;
+  /** Instant of the last frame counted in `blockWaits`. */
+  lastWaitTk: number;
+  /** Mode B: time of the first (synchronous) slice of a block inside the current loop iteration; counted by its `block-report`, not by the loop. */
+  inlineShardMs: number;
+  /** Shard reports still awaited for the block in flight (0 = none). */
+  blockReportsPending: number;
+  /** Sub-steps reported so far for the block in flight. */
+  blockSubsteps: number;
+  cancelled: boolean;
 }
 
 export class SimWorkerEngine {
@@ -142,6 +165,16 @@ export class SimWorkerEngine {
         this.onRelease(message);
         break;
     }
+  }
+
+  /** Frames that had to wait for a particle block since the last `init` (0 at constant warp once the first blocks are ahead). Diagnostics. */
+  get framesDelayedByBlocks(): number {
+    return this.run?.blockWaits ?? 0;
+  }
+
+  /** End of the last validated particle block, s TDB (t_V of ADR-0009; modes B and C), or null before `init`. Diagnostics. */
+  get validatedTimeTdbS(): number | null {
+    return this.run?.validatedTdbS ?? null;
   }
 
   /** Stops timers and shard Workers. The engine must not be used afterwards. */
@@ -211,7 +244,7 @@ export class SimWorkerEngine {
     const leadFrames = message.leadFrames ?? DEFAULT_LEAD_FRAMES;
 
     const run = this.buildRun(scene, options, frameRateHz, leadFrames);
-    if (options.mode === "C") await this.startShards(run, generation);
+    if (options.mode !== "A") await this.startShards(run, generation);
     if (generation !== this.generation) {
       this.disposeRun(run);
       return;
@@ -245,11 +278,9 @@ export class SimWorkerEngine {
       pos.set(b.positionM, 3 * i);
       vel.set(b.velocityMPerS, 3 * i);
     });
-    const particlePos = Float64Array.from(scene.particles.positionM);
-    const particleVel = Float64Array.from(scene.particles.velocityMPerS);
     if (integratedParticles > 0) {
-      pos.set(particlePos, 3 * n);
-      vel.set(particleVel, 3 * n);
+      pos.set(scene.particles.positionM, 3 * n);
+      vel.set(scene.particles.velocityMPerS, 3 * n);
     }
     const integrator = new Ias15Integrator({ eps: options.eps, pn: options.pn });
     integrator.reset({
@@ -260,19 +291,6 @@ export class SimWorkerEngine {
       primaryIndex: scene.primaryIndex,
       testParticleCount: integratedParticles,
     });
-
-    let propagator: TestParticlePropagator | null = null;
-    if (options.mode === "B") {
-      propagator = new TestParticlePropagator({
-        massiveCount: n,
-        gmM3PerS2: gm,
-        primaryIndex: scene.primaryIndex,
-        eps: options.eps,
-        pn: options.pn,
-        shardCount: 1,
-      });
-      propagator.load(particlePos, particleVel);
-    }
     const shardCount = options.mode === "C" ? options.k : 0;
     const frameBytes = stateFrameByteLength(n, p);
     return {
@@ -284,42 +302,53 @@ export class SimWorkerEngine {
       integratedParticles,
       leadFrames,
       integrator,
+      track: options.mode === "A" ? null : new MassiveTrack(integrator, false),
       pool: new FramePool(frameBytes, minimumFramePoolSize(leadFrames)),
       grid: new FrameGrid(scene.epochTdbS, frameRateHz),
       stats: new StatsTracker(this.host.nowMs(), shardCount, p),
       posScratch: new Float64Array(3 * (n + integratedParticles)),
       velScratch: new Float64Array(3 * (n + integratedParticles)),
-      propagator,
       shards: [],
-      packed: new Float64Array(packedPolynomialLength(n)),
       queue: [],
       samplePending: new Map(),
-      stepPending: new Map(),
       waiters: [],
       sequence: 0,
-      stepId: 0,
-      inFlightSteps: 0,
       lastEmittedTdbS: scene.epochTdbS,
       cancelStats: null,
+      blockIndex: 0,
+      retiredBlocks: 0,
+      inlineShardMs: 0,
+      blockWaits: 0,
+      lastWaitTk: Number.NaN,
+      validatedTdbS: scene.epochTdbS,
+      blockReportsPending: 0,
+      blockSubsteps: 0,
+      cancelled: false,
     };
   }
 
-  /** Spawns the shard Workers, hands each its particles and waits until all are ready. */
+  /** Creates the shards (Workers in mode C, one loopback shard in mode B), hands each its particles and waits until all are ready. */
   private async startShards(run: Run, generation: number): Promise<void> {
-    const boundaries = partitionParticles(run.particleCount, run.options.k);
+    const shardCount = run.options.mode === "C" ? run.options.k : 1;
+    const boundaries = partitionParticles(run.particleCount, shardCount);
     const gm = Float64Array.from(run.scene.bodies.map((b) => b.gmM3PerS2));
+    const radius = Float64Array.from(run.scene.bodies.map((b) => b.radiusM));
     const ready: Array<Promise<void>> = [];
-    for (let s = 0; s < run.options.k; s++) {
+    for (let s = 0; s < shardCount; s++) {
       const first = boundaries[s]!;
       const last = boundaries[s + 1]!;
-      const channel = this.host.spawnShard(s);
+      const channel = run.options.mode === "C" ? this.host.spawnShard(s) : new LoopbackShardChannel(() => this.host.nowMs(), () => this.host.yieldToEventLoop());
       run.shards.push({ channel, firstParticle: first, particleCount: last - first });
       ready.push(
         new Promise<void>((resolve, reject) => {
           channel.onError((error) => reject(error));
           channel.onMessage((message) => {
             if (message.type === "shard-ready") resolve();
-            else if (generation === this.generation) this.onShardMessage(run, message);
+            else if (message.type === "shard-error") {
+              // Before the handshake this rejects `ready`; after it the promise is settled, so the error must also reach the engine.
+              reject(new Error(message.message));
+              if (generation === this.generation) this.onShardMessage(run, message);
+            } else if (generation === this.generation) this.onShardMessage(run, message);
           });
         }),
       );
@@ -328,9 +357,13 @@ export class SimWorkerEngine {
         shardIndex: s,
         massiveCount: run.massiveCount,
         gmM3PerS2: gm.slice(),
+        radiusM: radius.slice(),
         primaryIndex: run.scene.primaryIndex,
+        primaryPositionM: run.scene.primaryIndex >= 0 ? Float64Array.from(run.scene.bodies[run.scene.primaryIndex]!.positionM) : new Float64Array(3),
         eps: run.options.eps,
         pn: run.options.pn,
+        gridOriginTdbS: run.scene.epochTdbS,
+        dtMaxS: PARTICLE_DT_MAX_S,
         positionM: Float64Array.from(run.scene.particles.positionM.slice(3 * first, 3 * last)),
         velocityMPerS: Float64Array.from(run.scene.particles.velocityMPerS.slice(3 * first, 3 * last)),
       });
@@ -370,20 +403,36 @@ export class SimWorkerEngine {
       for (;;) {
         if (this.run !== run || this.failed || this.paused) return;
         const tk = run.grid.nextTimeTdbS();
-        if (tk === null || tk > run.grid.targetTdbS(this.tPresentTdbS, run.leadFrames)) return;
+        if (tk === null) return;
+        const target = run.grid.targetTdbS(this.tPresentTdbS, run.leadFrames);
         const start = this.host.nowMs();
-        if (run.integrator.timeTdbS < tk) {
-          if (run.inFlightSteps >= MAX_STEPS_IN_FLIGHT) {
-            await new Promise<void>((resolve) => run.waiters.push(resolve));
-            sliceStart = this.host.nowMs();
-            continue;
+        if (run.track === null) {
+          if (tk > target) return;
+          if (run.integrator.timeTdbS < tk) this.massiveStepGlobal(run);
+          else this.emitFrame(run, tk);
+        } else if (tk <= target) {
+          if (tk <= run.validatedTdbS) {
+            this.emitFrame(run, tk);
+            this.retireBlocks(run);
+          } else {
+            // A due frame is not validated yet: the block is late (counted; zero at constant warp once ahead).
+            if (tk !== run.lastWaitTk) {
+              run.lastWaitTk = tk;
+              run.blockWaits++;
+            }
+            if (run.blockReportsPending > 0) {
+              await new Promise<void>((resolve) => run.waiters.push(resolve));
+              sliceStart = this.host.nowMs();
+              continue;
+            }
+            this.startBlock(run);
           }
-          this.massiveStep(run);
-        } else {
-          this.emitFrame(run, tk);
+        } else if (!this.startAheadBlock(run, target)) {
+          return;
         }
         const now = this.host.nowMs();
-        run.stats.addMassiveBusy(now - start);
+        run.stats.addMassiveBusy(Math.max(0, now - start - run.inlineShardMs));
+        run.inlineShardMs = 0;
         if (now - sliceStart > SLICE_MS) {
           await this.host.yieldToEventLoop();
           sliceStart = this.host.nowMs();
@@ -396,43 +445,100 @@ export class SimWorkerEngine {
     }
   }
 
-  /** One accepted massive step, handed to the particle strategy. */
-  private massiveStep(run: Run): void {
+  /**
+   * Block anticipation (ADR-0009 rule 4): starts block m when t_V is below the end of the block that contains `target`
+   * plus one block, nothing is in flight and the shards have a free record set. Returns false when there is nothing to do.
+   */
+  private startAheadBlock(run: Run, target: number): boolean {
+    if (!Number.isFinite(target) || run.blockReportsPending > 0) return false;
+    const targetBlock = Math.max(0, Math.floor((target - run.scene.epochTdbS) / PARTICLE_DT_MAX_S));
+    const m = run.blockIndex;
+    if (m >= targetBlock + 2) return false;
+    this.retireBlocks(run);
+    if (m - run.retiredBlocks >= SHARD_RECORD_SETS) return false;
+    this.startBlock(run);
+    return true;
+  }
+
+  /** Retires the validated blocks whose frames are all behind us (every future frame is after `lastEmittedTdbS`): shards free their records. */
+  private retireBlocks(run: Run): void {
+    while (run.retiredBlocks < run.blockIndex - (run.blockReportsPending > 0 ? 1 : 0)) {
+      const j = run.retiredBlocks;
+      if (run.scene.epochTdbS + (j + 1) * PARTICLE_DT_MAX_S > run.lastEmittedTdbS) break;
+      for (const link of run.shards) link.channel.post({ type: "block-retire", generation: GENERATION, blockIndex: j });
+      run.retiredBlocks = j + 1;
+    }
+  }
+
+  /** Mode A: one accepted step of the global integrator (particles inside it). */
+  private massiveStepGlobal(run: Run): void {
     const integrator = run.integrator;
     const t0 = integrator.timeTdbS;
     const evals0 = integrator.forceEvalCount;
     const iterations0 = integrator.iterationCount;
     integrator.step();
     run.stats.recordMassiveStep(integrator.iterationCount - iterations0, integrator.forceEvalCount - evals0, integrator.timeTdbS - t0);
-    if (run.propagator !== null) {
-      const before = run.propagator.forceEvalCount;
-      run.propagator.advanceMassiveStep(integrator.livePolynomial());
-      run.stats.recordParticleEvals(run.propagator.forceEvalCount - before);
-    } else if (run.options.mode === "C") {
-      packPolynomial(integrator.livePolynomial(), run.packed);
-      const stepId = run.stepId++;
-      run.stepPending.set(stepId, run.shards.length);
-      run.inFlightSteps++;
-      // Structured clone at each `post`: the packing buffer is free again as soon as they return.
-      for (const link of run.shards) link.channel.post({ type: "shard-step", stepId, packedPolynomial: run.packed });
-    }
   }
 
-  /** Samples frame instant `tk` (covered by the last accepted step) into a pool buffer and queues it. */
+  /**
+   * Starts the next block (modes B and C): the massive integrator runs ahead until it covers the block end, the new
+   * polynomials go to every shard (`ring-push`), then `block-run`. The frames of validated blocks that are due have
+   * been requested before this point (messages to a shard are processed in order); the ring keeps the blocks that
+   * are not retired yet.
+   */
+  private startBlock(run: Run): void {
+    const track = run.track!;
+    const m = run.blockIndex;
+    const blockEndTdbS = run.scene.epochTdbS + (m + 1) * PARTICLE_DT_MAX_S;
+    track.ring.dropBefore(run.scene.epochTdbS + run.retiredBlocks * PARTICLE_DT_MAX_S);
+    const integrator = run.integrator;
+    const t0 = integrator.timeTdbS;
+    const evals0 = integrator.forceEvalCount;
+    const iterations0 = integrator.iterationCount;
+    const steps0 = integrator.acceptedStepCount;
+    const pushed: Float64Array[] = [];
+    track.advanceToCover(blockEndTdbS, (entry) => pushed.push(entry.packed));
+    run.stats.recordMassiveSteps(
+      integrator.acceptedStepCount - steps0,
+      integrator.iterationCount - iterations0,
+      integrator.forceEvalCount - evals0,
+      integrator.timeTdbS - t0,
+    );
+    run.blockReportsPending = run.shards.length;
+    run.blockSubsteps = 0;
+    run.blockIndex = m + 1;
+    const postStart = this.host.nowMs();
+    for (const link of run.shards) {
+      if (pushed.length > 0) link.channel.post({ type: "ring-push", generation: GENERATION, polynomials: pushed });
+      link.channel.post({ type: "block-run", generation: GENERATION, blockIndex: m });
+    }
+    if (run.options.mode === "B") run.inlineShardMs += this.host.nowMs() - postStart;
+  }
+
+  /** Samples frame instant `tk` into a pool buffer and queues it. Mode A: dense output of the last step; B and C: t_k <= t_V. */
   private emitFrame(run: Run, tk: number): void {
     const buffer = run.pool.acquire();
     const view = new Float64Array(buffer);
     const n = run.massiveCount;
-    run.integrator.denseOutputInto(tk, run.posScratch, run.velScratch);
-    packStateFrame(run.posScratch, run.velScratch, n, run.integratedParticles, view);
     const frame: FrameInProgress = { tTdbS: tk, sequence: run.sequence, buffer, view, awaiting: 0 };
-    const particleOffset = FLOATS_PER_MASSIVE_BODY * n;
-    if (run.propagator !== null) {
-      run.propagator.sampleInto(tk, view, particleOffset);
-    } else if (run.options.mode === "C" && run.particleCount > 0) {
-      frame.awaiting = run.shards.length;
-      run.samplePending.set(frame.sequence, frame);
-      for (const link of run.shards) link.channel.post({ type: "shard-sample", requestId: frame.sequence, tTdbS: tk });
+    if (run.track === null) {
+      run.integrator.denseOutputInto(tk, run.posScratch, run.velScratch);
+      packStateFrame(run.posScratch, run.velScratch, n, run.integratedParticles, view);
+    } else {
+      if (tk === run.track.timeTdbS) {
+        const s = run.integrator.state();
+        packStateFrame(s.positionM, s.velocityMPerS, n, 0, view);
+      } else {
+        run.track.stateAtInto(tk, run.posScratch, run.velScratch);
+        packStateFrame(run.posScratch, run.velScratch, n, 0, view);
+      }
+      if (run.particleCount > 0) {
+        frame.awaiting = run.shards.length;
+        run.samplePending.set(frame.sequence, frame);
+        for (const link of run.shards) {
+          link.channel.post({ type: "shard-sample", generation: GENERATION, requestId: frame.sequence, tTdbS: tk });
+        }
+      }
     }
     run.stats.recordEmittedSimSeconds(tk - run.lastEmittedTdbS);
     run.grid.advance();
@@ -461,27 +567,31 @@ export class SimWorkerEngine {
     );
   }
 
-  // ------------------------------------------------------------------ shard answers (mode C)
+  // ------------------------------------------------------------------ shard answers (modes B and C)
 
   private onShardMessage(run: Run, message: FromShardMessage): void {
     if (this.run !== run) return;
     switch (message.type) {
-      case "shard-report": {
-        run.stats.addShardBusy(message.shardIndex, message.computeMs);
+      case "block-report": {
+        if (message.generation !== GENERATION) return; // stale generation: ignored (ADR-0009 rule 8)
+        // Mode B computes in this thread (sliced, outside the timed iterations of the production loop): massive Worker busy time.
+        if (run.options.mode === "C") run.stats.addShardBusy(message.shardIndex, message.computeMs);
+        else run.stats.addMassiveBusy(message.computeMs);
         run.stats.recordParticleEvals(message.particleEvals);
-        const remaining = (run.stepPending.get(message.stepId) ?? 1) - 1;
-        if (remaining <= 0) {
-          run.stepPending.delete(message.stepId);
-          run.inFlightSteps--;
+        run.blockSubsteps += message.particleSteps;
+        run.blockReportsPending--;
+        if (run.blockReportsPending <= 0) {
+          run.blockReportsPending = 0;
+          run.validatedTdbS = run.scene.epochTdbS + (message.blockIndex + 1) * PARTICLE_DT_MAX_S;
+          run.stats.recordParticleBlock(run.blockSubsteps, PARTICLE_DT_MAX_S);
           for (const wake of run.waiters.splice(0)) wake();
           this.kick();
-        } else {
-          run.stepPending.set(message.stepId, remaining);
         }
         break;
       }
       case "shard-samples": {
-        run.stats.addShardBusy(message.shardIndex, message.computeMs);
+        if (message.generation !== GENERATION) return;
+        if (run.options.mode === "C") run.stats.addShardBusy(message.shardIndex, message.computeMs);
         const frame = run.samplePending.get(message.requestId);
         if (frame === undefined) return;
         const link = run.shards[message.shardIndex]!;
@@ -503,7 +613,12 @@ export class SimWorkerEngine {
 
   private postStats(run: Run): void {
     if (this.run !== run) return;
-    const stats = run.stats.closeWindow(this.host.nowMs(), this.host.timeOriginMs(), run.pool.allocationCount);
+    const extras = {
+      ringLength: run.track?.ring.length ?? 0,
+      validatedLagS: run.track === null ? 0 : run.integrator.timeTdbS - run.validatedTdbS,
+      framesDelayedByBlocks: run.track === null ? 0 : run.blockWaits,
+    };
+    const stats = run.stats.closeWindow(this.host.nowMs(), this.host.timeOriginMs(), run.pool.allocationCount, extras);
     this.host.postToMain({ type: "stats", stats });
   }
 
@@ -525,6 +640,7 @@ export class SimWorkerEngine {
   }
 
   private disposeRun(run: Run): void {
+    run.cancelled = true;
     run.cancelStats?.();
     run.cancelStats = null;
     for (const link of run.shards) link.channel.terminate();

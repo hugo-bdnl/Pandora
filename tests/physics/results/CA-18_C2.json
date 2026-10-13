@@ -1,0 +1,15 @@
+{
+  "ca": "CA-18",
+  "check": "Dense output vs Kepler, last orbit after 100 yr",
+  "configuration": "option C k=2, Sun fixed, a = 2.5 au, e = 0.2, eps = 1e-9, pn off, 4000 instants of the last orbit",
+  "measured": {
+    "maxErrorM": 0.03374090243208134,
+    "worstFractionOfLastOrbit": 0.6929232308077019,
+    "particleSubsteps": 1547
+  },
+  "threshold": "TOL-37 = 1 m",
+  "pass": true,
+  "commit": "6e1b9dcb841896b555c032a5f28845b968027b1e",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-13T17:27:22.004Z"
+}

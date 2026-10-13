@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FrameMessage, FromWorkerMessage, ReadyMessage, SceneDescription, SimulationOptions, StatsMessage } from "../contracts/index.ts";
 import { minimumFramePoolSize, stateFrameByteLength, validateFromWorkerMessage } from "../contracts/index.ts";
+import { PARTICLE_DT_MAX_S } from "../sim-core/constants/constants.ts";
 import { Simulation } from "../sim-core/simulation/simulation.ts";
 import { SimWorkerEngine } from "./engine.ts";
 import type { ShardChannel, WorkerHost } from "./host.ts";
@@ -300,6 +301,13 @@ describe("SimWorkerEngine: buffer pool and statistics (ADR-0007, I1 stats)", () 
     expect(stats.stats.forceEvalsPerS).toBeGreaterThan(0);
     expect(stats.stats.busyRatio).toHaveLength(1);
     expect(stats.stats.busyRatio[0]!.role).toBe("massive");
+    // D21 statistics (ADR-0009): informative, present and plausible in mode B.
+    expect(stats.stats.particleSubstepsPerSimYear).toBeGreaterThan(5);
+    expect(stats.stats.particleSubstepsPerSimYear).toBeLessThan(40);
+    expect(stats.stats.particleForceEvalsPerSubstep).toBeGreaterThan(8);
+    expect(stats.stats.particleForceEvalsPerSubstep).toBeLessThanOrEqual(30);
+    expect(stats.stats.ringLength).toBeGreaterThan(0);
+    expect(stats.stats.validatedLagS).toBeGreaterThanOrEqual(0);
     const allocBefore = stats.stats.bufferAllocCount;
     // Continue 20 more frames with release: the allocation counter must not move.
     for (let step = 41; step <= 60; step++) {
@@ -378,5 +386,223 @@ describe("SimWorkerEngine: errors are reported, never thrown (I1 error codes)", 
     await until(() => host.frames().length >= 2, "frame after restart");
     expect(host.frames()[1]!.layoutVersion).toBe(1);
     expect(host.frames()[1]!.sequence).toBe(0);
+  });
+});
+
+/**
+ * Host whose shards answer `block-run` with a controlled latency in TICKS (one tick = one frame period of the
+ * emulated main thread): the compute is instantaneous, the `block-report` is held back until `latencyTicks` ticks
+ * have elapsed. Deterministic: no wall-clock dependence.
+ */
+class LatencyHost extends TestHost {
+  tick = 0;
+  private readonly held: Array<{ dueTick: number; deliver: () => void }> = [];
+
+  private readonly latencyTicks: number;
+
+  constructor(scene: unknown, latencyTicks: number) {
+    super(scene);
+    this.latencyTicks = latencyTicks;
+  }
+
+  override spawnShard(): ShardChannel {
+    const link: { runtime: ShardRuntime; handler: ((m: FromShardMessage) => void) | null; terminated: boolean } = {
+      runtime: null as unknown as ShardRuntime,
+      handler: null,
+      terminated: false,
+    };
+    link.runtime = new ShardRuntime(
+      (message, transfer) => {
+        const clone = structuredClone(message, transfer === undefined ? undefined : { transfer });
+        const deliver = (): void => {
+          if (!link.terminated) link.handler?.(clone);
+        };
+        if (clone.type === "block-report") this.held.push({ dueTick: this.tick + this.latencyTicks, deliver });
+        else setImmediate(deliver);
+      },
+      () => performance.now(),
+    );
+    this.shardLinks.push(link);
+    return {
+      post: (message: ToShardMessage) => {
+        const clone = structuredClone(message);
+        setImmediate(() => {
+          if (!link.terminated) link.runtime.handle(clone);
+        });
+      },
+      onMessage: (handler) => {
+        link.handler = handler;
+      },
+      onError: () => undefined,
+      terminate: () => {
+        link.terminated = true;
+      },
+    };
+  }
+
+  /** Delivers the reports that are due at the current tick. */
+  releaseDue(): void {
+    for (let i = 0; i < this.held.length; ) {
+      if (this.held[i]!.dueTick <= this.tick) this.held.splice(i, 1)[0]!.deliver();
+      else i++;
+    }
+  }
+}
+
+/** Lets the engine and the shards process everything that is pending (several macrotasks without new output). */
+async function settle(host: TestHost): Promise<void> {
+  let stable = 0;
+  let last = -1;
+  while (stable < 6) {
+    await setImmediatePromise();
+    const n = host.out.length;
+    stable = n === last ? stable + 1 : 0;
+    last = n;
+  }
+}
+
+describe("SimWorkerEngine: block anticipation (ADR-0009 rule 4, R-M2)", () => {
+  const frameRateHz = 10;
+  const deltaS = 0.5 * DAY_S;
+  const warp = deltaS * frameRateHz;
+
+  async function drive(latencyTicks: number, ticks: number, mode: "B" | "C"): Promise<{ host: LatencyHost; engine: SimWorkerEngine; waitsAfterStartup: number }> {
+    const scene = subsetScene(30);
+    const host = new LatencyHost(scene, latencyTicks);
+    const engine = makeEngine(host);
+    init(engine, mode === "C" ? { mode, k: 2 } : { mode }, { frameRateHz, leadFrames: 2 });
+    await until(() => host.frames().length >= 1, "first frame");
+    let waitsAfterStartup = -1;
+    for (let step = 1; step <= ticks; step++) {
+      host.tick = step;
+      host.releaseDue();
+      engine.handleMessage({ type: "demand", tPresentTdbS: scene.epochTdbS + step * deltaS, warpSimSPerRealS: warp });
+      await settle(host);
+      // Frames are consumed as soon as they are presented: release their buffers (steady-state pool).
+      if (step === 3) waitsAfterStartup = engine.framesDelayedByBlocks;
+    }
+    return { host, engine, waitsAfterStartup };
+  }
+
+  it("at constant warp no due frame waits for a block once the first one is validated (shards 20 ticks late, a block lasts 64 ticks)", async () => {
+    const { host, engine, waitsAfterStartup } = await drive(20, 150, "C");
+    // 150 frames of 0.5 d = 75 d: the second and third blocks were crossed.
+    expect(host.frames().length).toBeGreaterThan(150);
+    expect(waitsAfterStartup).toBeLessThanOrEqual(1);
+    expect(engine.framesDelayedByBlocks).toBe(waitsAfterStartup);
+  }, 60_000);
+
+  it("the counter does count: shards slower than a block (100 ticks for 64) make frames wait", async () => {
+    const { engine } = await drive(100, 150, "C");
+    expect(engine.framesDelayedByBlocks).toBeGreaterThan(1);
+  }, 60_000);
+
+  it("mode B (loopback shard) never delays a frame either", async () => {
+    const { engine, waitsAfterStartup } = await drive(0, 150, "B");
+    expect(waitsAfterStartup).toBeLessThanOrEqual(1);
+    expect(engine.framesDelayedByBlocks).toBe(waitsAfterStartup);
+  }, 60_000);
+
+  it("anticipation: with the present at the epoch and 2 frames of lead, blocks 0 and 1 are started (t_V >= end of the block containing the target + one block)", async () => {
+    const scene = subsetScene(10);
+    const host = new LatencyHost(scene, 0);
+    const engine = makeEngine(host);
+    init(engine, { mode: "C", k: 1 }, { frameRateHz, leadFrames: 2 });
+    await until(() => host.frames().length >= 1, "first frame");
+    host.tick = 1;
+    engine.handleMessage({ type: "demand", tPresentTdbS: scene.epochTdbS, warpSimSPerRealS: warp });
+    for (let i = 0; i < 4; i++) {
+      await settle(host);
+      host.releaseDue();
+    }
+    await settle(host);
+    // Frames 1 and 2 are due (block 0), and the anticipation block is validated too: t_V = end of block 1 = 64 d.
+    expect(engine.validatedTimeTdbS).toBe(scene.epochTdbS + 2 * PARTICLE_DT_MAX_S);
+    host.statsCallbacks[0]!();
+    const lag = (host.ofType("stats").at(-1) as StatsMessage).stats.validatedLagS;
+    expect(lag).toBeGreaterThanOrEqual(0);
+    expect(lag).toBeLessThan(5 * DAY_S);
+    // Paused: nothing more is started.
+    engine.handleMessage({ type: "setClock", warpSimSPerRealS: warp, paused: true });
+    engine.handleMessage({ type: "demand", tPresentTdbS: scene.epochTdbS + 200 * DAY_S, warpSimSPerRealS: warp });
+    const before = host.out.length;
+    for (let i = 0; i < 10; i++) await setImmediatePromise();
+    expect(host.out.length).toBe(before);
+  }, 60_000);
+});
+
+describe("SimWorkerEngine: frames do not depend on the warp (production cadence, D5)", () => {
+  it("two warps give bit-identical frames at their common instants (modes B and C)", async () => {
+    const scene = subsetScene(40);
+    const run = async (mode: "B" | "C", deltaDays: number): Promise<Map<number, Float64Array>> => {
+      const host = new TestHost(scene);
+      const engine = makeEngine(host);
+      init(engine, mode === "C" ? { mode, k: 3 } : { mode }, { frameRateHz: 10, leadFrames: 2 });
+      await until(() => host.frames().length >= 1, "first frame");
+      const warp = deltaDays * DAY_S * 10;
+      // The main thread walks through 100 days (three blocks) in 10 steps.
+      for (let step = 1; step <= 10; step++) {
+        engine.handleMessage({ type: "demand", tPresentTdbS: scene.epochTdbS + step * 10 * DAY_S, warpSimSPerRealS: warp });
+        await settle(host);
+      }
+      const byTime = new Map<number, Float64Array>();
+      for (const f of host.frames()) byTime.set(f.tTdbS, new Float64Array(f.buffer));
+      return byTime;
+    };
+    const reference = await run("B", 2);
+    for (const [mode, deltaDays] of [["B", 5], ["C", 4], ["C", 10]] as const) {
+      const other = await run(mode, deltaDays);
+      let common = 0;
+      for (const [t, frame] of other) {
+        const ref = reference.get(t);
+        if (ref === undefined) continue;
+        common++;
+        for (let j = 0; j < frame.length; j++) expect(Object.is(frame[j], ref[j]), `${mode} delta ${deltaDays} d, t=${t}, float ${j}`).toBe(true);
+      }
+      expect(common).toBeGreaterThan(8);
+    }
+  }, 120_000);
+});
+
+describe("SimWorkerEngine: a shard failing after the handshake is reported (MA1)", () => {
+  it("shard-error after shard-ready becomes an internal-error message and stops the run", async () => {
+    class FailingHost extends TestHost {
+      override spawnShard(): ShardChannel {
+        let handler: ((m: FromShardMessage) => void) | null = null;
+        return {
+          post: (message: ToShardMessage) => {
+            if (message.type === "shard-init") setImmediate(() => handler?.({ type: "shard-ready", shardIndex: 0 }));
+            if (message.type === "block-run") setImmediate(() => handler?.({ type: "shard-error", shardIndex: 0, message: "boom" }));
+          },
+          onMessage: (h) => {
+            handler = h;
+          },
+          onError: () => undefined,
+          terminate: () => undefined,
+        };
+      }
+    }
+    const host = new FailingHost(subsetScene(5));
+    const engine = makeEngine(host);
+    init(engine, { mode: "C", k: 1 }, { frameRateHz: 10, leadFrames: 2 });
+    await until(() => host.frames().length >= 1, "first frame");
+    engine.handleMessage({ type: "demand", tPresentTdbS: FULL_R1.epochTdbS + DAY_S, warpSimSPerRealS: 10 * DAY_S });
+    await until(() => host.ofType("error").length > 0, "error message");
+    const err = host.ofType("error")[0]!;
+    expect(err.code).toBe("internal-error");
+    expect(err.message).toContain("boom");
+  });
+
+  it("stats carry the cumulative count of frames delayed by a block (A12), valid for the main-thread validator", async () => {
+    const host = new TestHost(subsetScene(5));
+    const engine = makeEngine(host);
+    init(engine, { mode: "B" }, { frameRateHz: 10, leadFrames: 2 });
+    await until(() => host.frames().length >= 1, "first frame");
+    engine.handleMessage({ type: "demand", tPresentTdbS: FULL_R1.epochTdbS + 5 * DAY_S, warpSimSPerRealS: 10 * DAY_S });
+    await until(() => host.frames().length >= 6, "frames");
+    host.statsCallbacks[0]!();
+    const m = host.ofType("stats").at(-1)!;
+    expect(validateFromWorkerMessage(m).ok).toBe(true);
+    expect(m.stats.framesDelayedByBlocks).toBe(engine.framesDelayedByBlocks);
   });
 });

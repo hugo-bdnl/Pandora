@@ -1,0 +1,33 @@
+{
+  "ca": "CA-15",
+  "check": "Slicing independence (bit-exact hash, massive steps, particle sub-steps)",
+  "configuration": "scene r1 (official public/data/perf/scene-r1.json), option C k=2, 1 Julian year, slices 1 / 60 / 3600",
+  "measured": {
+    "one": {
+      "hash": "0905cd71e6a9ee85a327f4323a5c4eacb6a2cd4552eb41b8cf5cc687c34129dc",
+      "steps": 304,
+      "tIntS": 852055200,
+      "particleSubsteps": 140471,
+      "particleForceEvals": 3573131
+    },
+    "sixty": {
+      "hash": "0905cd71e6a9ee85a327f4323a5c4eacb6a2cd4552eb41b8cf5cc687c34129dc",
+      "steps": 304,
+      "tIntS": 852055200,
+      "particleSubsteps": 140471,
+      "particleForceEvals": 3573131
+    },
+    "many": {
+      "hash": "0905cd71e6a9ee85a327f4323a5c4eacb6a2cd4552eb41b8cf5cc687c34129dc",
+      "steps": 304,
+      "tIntS": 852055200,
+      "particleSubsteps": 140471,
+      "particleForceEvals": 3573131
+    }
+  },
+  "threshold": "bit-identical (hash, massive step count, particle sub-step count, particle force evaluations)",
+  "pass": true,
+  "commit": "561197061d3ed06934be94f6d570dd3165466486",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-13T17:28:08.213Z"
+}

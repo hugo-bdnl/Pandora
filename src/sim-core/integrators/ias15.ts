@@ -61,7 +61,8 @@ export interface Ias15Config {
 }
 
 const KIND = "ias15";
-const VERSION = 1;
+/** Payload version 2: adds `dtMax` (the step cap is part of the resume state, D21 review reserve). */
+const VERSION = 2;
 
 /** Trial first step: 0.01 d (modele-dynamique.md, proposition). */
 const DEFAULT_DT_TRIAL_S = 0.01 * DAY_S;
@@ -214,10 +215,36 @@ export class Ias15Integrator implements Integrator {
     const stepsBefore = this.stepCount;
     let iterations = 0;
     let rejections = 0;
+    while (tTdbS - this.tHi + this.tLo > 0) {
+      const r = this.stepToward(tTdbS);
+      iterations += r.iterations;
+      rejections += r.rejections;
+    }
+    const single = this.stepCount - stepsBefore === 1;
+    return {
+      tStartTdbS: tStart,
+      tEndTdbS: this.tHi,
+      dtS: single ? this.poly.dtS : this.tHi - tStart,
+      iterations,
+      rejections,
+    };
+  }
+
+  /**
+   * Exactly ONE accepted step towards `tTdbS` (after the current time): the natural step if it is short
+   * enough, the step ending exactly at `tTdbS` if the natural one would reach or pass it, or half of the
+   * remaining span if the natural step would leave a tiny last one (same rule as `stepTo`, which loops on
+   * this method). Lets a caller collect the polynomial (`livePolynomial`) of every step of a cut.
+   */
+  stepToward(tTdbS: number): StepResult {
+    this.requireInit();
+    // Compensated time: the exact current time is tHi - tLo.
+    const remaining = tTdbS - this.tHi + this.tLo;
+    if (!(remaining > 0)) throw new RangeError(`stepToward target ${tTdbS} must be after current time ${this.tHi}`);
+    const tStart = this.tHi;
+    let iterations = 0;
+    let rejections = 0;
     for (;;) {
-      // Compensated time: the exact current time is tHi - tLo.
-      const remaining = tTdbS - this.tHi + this.tLo;
-      if (!(remaining > 0)) break;
       let dt = this.dtNext;
       let exactTarget = Number.NaN;
       if (dt >= remaining) {
@@ -229,21 +256,13 @@ export class Ias15Integrator implements Integrator {
       }
       const accepted = this.attempt(dt, exactTarget);
       iterations += this.lastIterations;
-      if (!accepted) {
-        rejections++;
-        this.rejectionCount++;
-        if (rejections > MAX_REJECTIONS_PER_STEP) throw new Error("IAS15: step rejected too many times");
-        this.dtNext = this.proposedDt;
-      }
+      if (accepted) break;
+      rejections++;
+      this.rejectionCount++;
+      if (rejections > MAX_REJECTIONS_PER_STEP) throw new Error("IAS15: step rejected too many times");
+      this.dtNext = this.proposedDt;
     }
-    const single = this.stepCount - stepsBefore === 1;
-    return {
-      tStartTdbS: tStart,
-      tEndTdbS: this.tHi,
-      dtS: single ? this.poly.dtS : this.tHi - tStart,
-      iterations,
-      rejections,
-    };
+    return { tStartTdbS: tStart, tEndTdbS: this.tHi, dtS: this.poly.dtS, iterations, rejections };
   }
 
   state(): IntegratorState {
@@ -265,6 +284,7 @@ export class Ias15Integrator implements Integrator {
     this.requireInit();
     const payload: Record<string, SnapshotValue> = {
       eps: this.eps,
+      dtMax: this.dtMax,
       pn: this.pn,
       massiveCount: this.massiveCount,
       testParticleCount: this.testParticleCount,
@@ -320,12 +340,15 @@ export class Ias15Integrator implements Integrator {
     const p = num("testParticleCount");
     const all = 3 * (n + p);
     const eps = num("eps");
+    const dtMax = num("dtMax");
+    if (!(Number.isFinite(dtMax) && dtMax > 0)) throw new TypeError("snapshot has invalid dtMax");
     if (!(Number.isFinite(eps) && eps > 0) || !Number.isInteger(n) || !Number.isInteger(p) || n < 0 || p < 0) {
       throw new TypeError("snapshot has invalid configuration");
     }
     const hasPoly = flag("hasPoly");
     this.allocate(n, p);
     this.eps = eps;
+    this.dtMax = dtMax;
     this.prsFactor = Math.pow(FACTORIAL_7 * eps, 1 / 7);
     this.pn = flag("pn");
     this.primaryIndex = num("primaryIndex");

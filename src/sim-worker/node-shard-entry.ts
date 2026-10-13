@@ -8,5 +8,6 @@ const port = parentPort;
 const runtime = new ShardRuntime(
   (message, transfer) => port.postMessage(message, transfer ?? []),
   () => performance.now(),
+  () => new Promise<void>((resolve) => setImmediate(resolve)),
 );
 port.on("message", (message: ToShardMessage) => runtime.handle(message));

@@ -1,27 +1,33 @@
 {
   "ca": "CA-22",
   "check": "D5 shard-count invariance",
-  "configuration": "scene r1 (official public/data/perf/scene-r1.json), mode C, 1 Julian year, k = 1 / 2 / 9",
+  "configuration": "scene r1 (official public/data/perf/scene-r1.json), mode C, 1 Julian year, k = 1 / 2 / 9 (default max on this machine: 9)",
   "measured": [
     {
-      "k": 1,
-      "hash": "8b69bd1232978123318722fc9572441aac34b3d329de452f8345364334186ffd",
-      "steps": 291
+      "label": "C k=1",
+      "hash": "0905cd71e6a9ee85a327f4323a5c4eacb6a2cd4552eb41b8cf5cc687c34129dc",
+      "steps": 304,
+      "particleSubsteps": 140471,
+      "particleForceEvals": 3573131
     },
     {
-      "k": 2,
-      "hash": "8b69bd1232978123318722fc9572441aac34b3d329de452f8345364334186ffd",
-      "steps": 291
+      "label": "C k=2",
+      "hash": "0905cd71e6a9ee85a327f4323a5c4eacb6a2cd4552eb41b8cf5cc687c34129dc",
+      "steps": 304,
+      "particleSubsteps": 140471,
+      "particleForceEvals": 3573131
     },
     {
-      "k": 9,
-      "hash": "8b69bd1232978123318722fc9572441aac34b3d329de452f8345364334186ffd",
-      "steps": 291
+      "label": "C k=9",
+      "hash": "0905cd71e6a9ee85a327f4323a5c4eacb6a2cd4552eb41b8cf5cc687c34129dc",
+      "steps": 304,
+      "particleSubsteps": 140471,
+      "particleForceEvals": 3573131
     }
   ],
-  "threshold": "bit-identical",
+  "threshold": "bit-identical (hash, step counts, particle sub-step counts)",
   "pass": true,
-  "commit": "a2b1cc48290c4df8a2962e1732dbc01ef2049055",
+  "commit": "561197061d3ed06934be94f6d570dd3165466486",
   "dirtyWorkingTree": true,
-  "recordedAt": "2026-10-11T23:46:20.626Z"
+  "recordedAt": "2026-10-13T17:27:38.793Z"
 }

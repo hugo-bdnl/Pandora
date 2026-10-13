@@ -1,56 +1,87 @@
 /**
  * Internal protocol between the simulation Worker (massive bodies) and the particle-shard Workers of
- * mode C (ADR-0008). Not part of `contracts` (I1): it never crosses to the main thread.
+ * modes B and C (ADR-0009 rule 8). Not part of `contracts` (I1): it never crosses to the main thread.
  *
- * Per accepted massive step the simulation Worker posts `shard-step` with the step polynomial packed in
- * one Float64Array, then, for every frame instant inside that step (or later, while it is still the last
- * step), `shard-sample`. Shards answer `shard-report` for a step (statistics; the "report" after which
- * the step counts as validated, ADR-0008) and `shard-samples` for a sample request. Messages of one
- * direction are processed in order, so a sample request always refers to the last step posted before it.
+ * Per block of dt_max (32 d) the simulation Worker posts `ring-push` with the polynomials of the massive steps
+ * produced since the previous block (the ring of every shard is fed from this alone), then `block-run`. The
+ * shard propagates its particles through the block and answers `block-report`. For every frame instant inside
+ * a validated block the Worker posts `shard-sample` and the shard answers `shard-samples`. The shard keeps the
+ * dense-output records of the last `SHARD_RECORD_SETS` blocks (the blocks being sampled and the one in flight, ADR-0009
+ * rule 4: `block-run(m + 1)` starts as soon as `m` is validated); the Worker frees a block with `block-retire` once no
+ * frame of it can be requested any more. Messages of one direction are processed
+ * in order. Every message carries the generation; a message of another generation is ignored (the engine of the
+ * prototype stays in generation 0: rollbacks and events are outside the prototype, spec 001 section 11).
+ *
+ * Mode B uses exactly the same messages with one shard in the same thread (`LoopbackShardChannel`): B == C(k = 1).
  */
-import type { MassiveStepPolynomial } from "../contracts/index.ts";
+export { packedPolynomialLength, packPolynomial, unpackPolynomial } from "../sim-core/particles/polynomial-ring.ts";
 
 export interface ShardInitMessage {
   readonly type: "shard-init";
   readonly shardIndex: number;
   readonly massiveCount: number;
   readonly gmM3PerS2: Float64Array;
+  readonly radiusM: Float64Array;
   readonly primaryIndex: number;
+  /** Position of the primary at the grid origin (3 floats), for the heliocentric distance of the first trial step. */
+  readonly primaryPositionM: Float64Array;
   readonly eps: number;
   readonly pn: boolean;
+  /** Origin t_g of the block grid (the epoch) and block length, s. */
+  readonly gridOriginTdbS: number;
+  readonly dtMaxS: number;
   /** Initial states of the particles owned by this shard. */
   readonly positionM: Float64Array;
   readonly velocityMPerS: Float64Array;
 }
 
-export interface ShardStepMessage {
-  readonly type: "shard-step";
-  readonly stepId: number;
-  /** `packPolynomial` layout. */
-  readonly packedPolynomial: Float64Array;
+export interface RingPushMessage {
+  readonly type: "ring-push";
+  readonly generation: number;
+  /** Packed polynomials (`packPolynomial` layout), in time order, contiguous with the ring. */
+  readonly polynomials: readonly Float64Array[];
+}
+
+export interface BlockRunMessage {
+  readonly type: "block-run";
+  readonly generation: number;
+  /** Block [t_g + m dt_max, t_g + (m + 1) dt_max). */
+  readonly blockIndex: number;
+}
+
+export interface BlockRetireMessage {
+  readonly type: "block-retire";
+  readonly generation: number;
+  /** Frees the dense-output records of every block up to and including this one. */
+  readonly blockIndex: number;
 }
 
 export interface ShardSampleMessage {
   readonly type: "shard-sample";
+  readonly generation: number;
   /** Echoed in the answer (the frame sequence number). */
   readonly requestId: number;
   readonly tTdbS: number;
 }
 
-export type ToShardMessage = ShardInitMessage | ShardStepMessage | ShardSampleMessage;
+export type ToShardMessage = ShardInitMessage | RingPushMessage | BlockRunMessage | BlockRetireMessage | ShardSampleMessage;
+
+/** Blocks whose dense-output records a shard keeps: two being sampled plus the block in flight. */
+export const SHARD_RECORD_SETS = 3;
 
 export interface ShardReadyMessage {
   readonly type: "shard-ready";
   readonly shardIndex: number;
 }
 
-export interface ShardReportMessage {
-  readonly type: "shard-report";
+export interface BlockReportMessage {
+  readonly type: "block-report";
+  readonly generation: number;
+  readonly blockIndex: number;
   readonly shardIndex: number;
-  readonly stepId: number;
-  /** Wall-clock time spent in the step, ms. */
+  /** Wall-clock time spent in the block, ms. */
   readonly computeMs: number;
-  /** Single-particle force evaluations / accepted sub-steps / corrector iterations during this step. */
+  /** Single-particle force evaluations / accepted sub-steps / corrector iterations during this block. */
   readonly particleEvals: number;
   readonly particleSteps: number;
   readonly iterations: number;
@@ -58,6 +89,7 @@ export interface ShardReportMessage {
 
 export interface ShardSamplesMessage {
   readonly type: "shard-samples";
+  readonly generation: number;
   readonly shardIndex: number;
   readonly requestId: number;
   readonly computeMs: number;
@@ -71,41 +103,4 @@ export interface ShardErrorMessage {
   readonly message: string;
 }
 
-export type FromShardMessage = ShardReadyMessage | ShardReportMessage | ShardSamplesMessage | ShardErrorMessage;
-
-/** Floats of a packed polynomial for `bodyCount` bodies: t0, dt, bodyCount, then x0, v0, a0 (3n each) and b (21n). */
-export function packedPolynomialLength(bodyCount: number): number {
-  return 3 + 30 * bodyCount;
-}
-
-/** Packs a polynomial into `out` (length >= `packedPolynomialLength`) and returns it. */
-export function packPolynomial(poly: MassiveStepPolynomial, out: Float64Array): Float64Array {
-  const n3 = 3 * poly.bodyCount;
-  if (out.length < packedPolynomialLength(poly.bodyCount)) throw new RangeError("packing buffer too short");
-  out[0] = poly.t0TdbS;
-  out[1] = poly.dtS;
-  out[2] = poly.bodyCount;
-  out.set(poly.positionM.subarray(0, n3), 3);
-  out.set(poly.velocityMPerS.subarray(0, n3), 3 + n3);
-  out.set(poly.accelerationMPerS2.subarray(0, n3), 3 + 2 * n3);
-  out.set(poly.b.subarray(0, 7 * n3), 3 + 3 * n3);
-  return out;
-}
-
-/** Views a packed polynomial as a `MassiveStepPolynomial` (no copy). Throws RangeError on an inconsistent buffer. */
-export function unpackPolynomial(packed: Float64Array): MassiveStepPolynomial {
-  const bodyCount = packed[2];
-  if (bodyCount === undefined || !Number.isInteger(bodyCount) || bodyCount < 0 || packed.length < packedPolynomialLength(bodyCount)) {
-    throw new RangeError("packed polynomial is inconsistent");
-  }
-  const n3 = 3 * bodyCount;
-  return {
-    t0TdbS: packed[0]!,
-    dtS: packed[1]!,
-    bodyCount,
-    positionM: packed.subarray(3, 3 + n3),
-    velocityMPerS: packed.subarray(3 + n3, 3 + 2 * n3),
-    accelerationMPerS2: packed.subarray(3 + 2 * n3, 3 + 3 * n3),
-    b: packed.subarray(3 + 3 * n3, 3 + 10 * n3),
-  };
-}
+export type FromShardMessage = ShardReadyMessage | BlockReportMessage | ShardSamplesMessage | ShardErrorMessage;

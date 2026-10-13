@@ -1,0 +1,37 @@
+{
+  "ca": "CA-17",
+  "check": "Particle sub-steps per year per particle and force evaluations per sub-step",
+  "configuration": "scene r1 (official public/data/perf/scene-r1.json), mode B, 1 Julian year (literal) and year 2 (differential), eps default, pn on",
+  "measured": [
+    {
+      "label": "r1 (all 10^4 particles)",
+      "particles": 10000,
+      "substepsPerYearPerParticle": 13.361206445312499,
+      "substepsPerYearPerParticleDifferential": 12.586805539772728,
+      "forceEvalsPerSubstep": 25.43678766435777
+    },
+    {
+      "label": "main belt sample (particles 0..199)",
+      "particles": 200,
+      "substepsPerYearPerParticle": 13.91564453125,
+      "substepsPerYearPerParticleDifferential": 13.0691015625,
+      "forceEvalsPerSubstep": 27.083732057416267
+    },
+    {
+      "label": "Kuiper sample (particles 8000..8049)",
+      "particles": 50,
+      "substepsPerYearPerParticle": 11.4140625,
+      "substepsPerYearPerParticleDifferential": 11.4140625,
+      "forceEvalsPerSubstep": 17.391666666666666
+    }
+  ],
+  "threshold": "alert if sub-steps/yr/particle outside [10 ; 16] or evaluations/sub-step > 30; informative, non blocking",
+  "pass": true,
+  "extra": {
+    "alert": false,
+    "alerts": []
+  },
+  "commit": "561197061d3ed06934be94f6d570dd3165466486",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-13T17:27:33.828Z"
+}

@@ -1,9 +1,8 @@
 /**
  * CA-20 / D3 (ADR-0008, spec 001 5.3): 14 bodies, 10 years, with and without ONE test particle in a close
  * encounter (periapsis < 0.01 au of a massive body, no impact). The 14 massive trajectories compared at every
- * year end must be bit-identical, for each option. B and C must pass. A is only retainable if it passes
- * (expected: failure, modele-dynamique.md); its row records the outcome and does not fail the run, because the
- * verdict rule (spec 7) uses it as an eligibility flag rather than as a gate.
+ * year end must be bit-identical, for options B and C (D21: A is no longer measured, spec 001 section 11.2; its
+ * obsolete result file was removed).
  * The encounter is verified by an independent RK4 reference (helpers/encounter.ts): conditions are recorded.
  * Comparison key: hash of (t, positions, velocities) of the 14 bodies at t_int after advanceTo(T0 + k yr).
  */
@@ -79,22 +78,5 @@ describe("CA-20 / D3: massive trajectories independent of a close-encounter test
     });
     expect(withP.steps, "massive step count").toBe(without.steps);
     withP.hashes.forEach((h, i) => expect(h, `year ${i + 1}`).toBe(without.hashes[i]));
-  }, TIMEOUT_MS);
-
-  it("option A: outcome recorded (eligibility flag for the verdict rule; expected NOT bit-identical)", () => {
-    const without = yearEndHashes("A", undefined, false);
-    const withP = yearEndHashes("A", undefined, true);
-    const firstDifferentYear = withP.hashes.findIndex((h, i) => h !== without.hashes[i]) + 1;
-    const identical = firstDifferentYear === 0;
-    recordMeasurement("CA-20_A", {
-      ca: "CA-20",
-      check: "D3 massive trajectories independent of a close-encounter particle",
-      configuration: "option A (particle inside the global IAS15), 14 bodies, 10 yr, year-end hashes",
-      measured: { identicalAtEveryYearEnd: identical, firstDifferentYear: identical ? null : firstDifferentYear, stepsWithout: without.steps, stepsWith: withP.steps, encounter: describeConditions(encounter()) },
-      threshold: "bit-identical required for A to be retainable (expected: fails)",
-      pass: identical,
-    });
-    expect(without.hashes).toHaveLength(YEARS);
-    expect(withP.hashes).toHaveLength(YEARS);
   }, TIMEOUT_MS);
 });

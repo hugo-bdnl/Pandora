@@ -1,0 +1,14 @@
+{
+  "ca": "CA-19",
+  "check": "Independence of P2 from P1 (add / modify / remove), P1 a belt particle",
+  "configuration": "option C k=2, 14 bodies, 3 belt P2 (seed 19), P1 belt seeds 1919 / 1920, 1 yr",
+  "measured": {
+    "withVsWithout": true,
+    "withVsModified": true
+  },
+  "threshold": "bit-identical",
+  "pass": true,
+  "commit": "6e1b9dcb841896b555c032a5f28845b968027b1e",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-13T17:27:24.692Z"
+}

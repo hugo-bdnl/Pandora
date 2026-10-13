@@ -51,9 +51,12 @@ _Mis à jour : 2026-10-13_
   271/271 unitaires ; porte physique 89/89 déclarée (CA-21 B : 5,79 m sans rencontre). Mesure Node `r1` : 12,9
   sous-pas/an/masse-test, 25,4 éval/sous-pas, **mode B ~1,0 s/an (≈ 100 % d'occupation, CA-23 probablement en
   échec), mode C k = 2 ~0,48 s/an par shard**. Arbitrages A8–A10 consignés (spec § 11).
-- En cours (parallèle, lecture seule sur le code) : **reviewer** (diff vs spec § 11 / ADR-0009) et **astrophysicist**
-  (validité ; ré-ancrage de t_g par `hardSync`, pas initial 0,05/n, prédicteur massif, effet 297 vs 224 ns).
-- Ensuite : corrections éventuelles → commit → L4.
+- Revues faites : astrophysicist (valide pour la campagne ; référence A de CA-21 non convergée sur rencontres ;
+  docs commit `6e1b9dc`) ; reviewer (pas de bloquant ; majeurs : tables de nœuds périmées sur > 1 bloc, pas de bloc
+  d'anticipation dans le moteur → bornages faussant CA-23/33, invariance de cadence non testée).
+- En cours (parallèle) : **physics-dev** corrige `src/` (+ `massiveTimeTdbS`, script déplacé vers
+  `tools/rebound-oracle/`) ; **qa-engineer** corrige `tests/physics/` (référence ε = 1e-11, normalisation CA-16/17).
+- Ensuite : vérification → commit → L4 (porte physique sur commit propre, résultats régénérés).
 - Puis L4 porte physique sur commit propre, L5 campagne sur le PC de l'owner, L6 verdict.
 
 ## En attente

@@ -4,15 +4,15 @@
   "configuration": "14 bodies, T0 2026-01-01 TDB (Horizons), pn off, 10 yr, sample every 0.1 yr, mode B, eps default",
   "measured": {
     "maxEnergy": 6.497965859990232e-16,
-    "maxAngularMomentum": 2.8423428296399034e-16,
-    "maxMomentum": 1.0108632947587353e-16,
-    "maxBarycentreM": 1.8906104857260885e-7,
+    "maxAngularMomentum": 2.88125419305339e-16,
+    "maxMomentum": 1.0484659321223233e-16,
+    "maxBarycentreM": 2.501246730776596e-7,
     "samples": 100,
-    "steps": 2869
+    "steps": 2889
   },
   "threshold": "TOL-15 = 1e-13",
   "pass": true,
-  "commit": "a2b1cc48290c4df8a2962e1732dbc01ef2049055",
+  "commit": "6e1b9dcb841896b555c032a5f28845b968027b1e",
   "dirtyWorkingTree": true,
-  "recordedAt": "2026-10-11T23:44:44.707Z"
+  "recordedAt": "2026-10-13T17:27:22.773Z"
 }

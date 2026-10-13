@@ -1,0 +1,26 @@
+{
+  "ca": "CA-22",
+  "check": "B equals C(k = 1)",
+  "configuration": "scene r1 (official public/data/perf/scene-r1.json), 1 Julian year",
+  "measured": [
+    {
+      "label": "B",
+      "hash": "0905cd71e6a9ee85a327f4323a5c4eacb6a2cd4552eb41b8cf5cc687c34129dc",
+      "steps": 304,
+      "particleSubsteps": 140471,
+      "particleForceEvals": 3573131
+    },
+    {
+      "label": "C k=1",
+      "hash": "0905cd71e6a9ee85a327f4323a5c4eacb6a2cd4552eb41b8cf5cc687c34129dc",
+      "steps": 304,
+      "particleSubsteps": 140471,
+      "particleForceEvals": 3573131
+    }
+  ],
+  "threshold": "bit-identical (hash, step counts, particle sub-step counts)",
+  "pass": true,
+  "commit": "561197061d3ed06934be94f6d570dd3165466486",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-13T17:27:48.289Z"
+}

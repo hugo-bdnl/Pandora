@@ -184,6 +184,8 @@ export interface EncounterRequest {
   readonly targetId: string;
   readonly desiredPeriapsisAu: number;
   readonly relativeSpeedMPerS: number;
+  /** Initial distance to the target, au. Default: max(0.03 au, 5 b). Must allow the approach within the 90 d of the reference run. */
+  readonly startDistanceAu?: number;
 }
 
 /**
@@ -207,7 +209,7 @@ export function makeVerifiedEncounter(bodies: readonly SceneBody[], req: Encount
       relativeSpeedMPerS: req.relativeSpeedMPerS,
       directionUnit,
       offsetUnit,
-      startDistanceM: Math.max(0.03 * AU_M, 5 * b),
+      startDistanceM: req.startDistanceAu !== undefined ? req.startDistanceAu * AU_M : Math.max(0.03 * AU_M, 5 * b),
     };
     const particle = buildEncounterParticle(bodies, spec);
     const analysis = analyseEncounterWithReference(bodies, particle);

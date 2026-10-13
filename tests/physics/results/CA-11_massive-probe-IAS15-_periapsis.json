@@ -4,20 +4,20 @@
   "configuration": "massive probe (IAS15), a = 1 au, e = 0.9, start periapsis, pn off",
   "measured": {
     "atTenPointThirtySevenPeriods": {
-      "tIntS": 1148546125.6215904,
-      "exactOverA": 3.512717520629076e-13,
+      "tIntS": 1147756092.6804574,
+      "exactOverA": 3.884235976333459e-13,
       "denseOverA": 3.884235976333459e-13
     },
     "atThousandPeriods": {
-      "tIntS": 32378704865.301193,
-      "exactOverA": 4.0151394401116676e-9,
+      "tIntS": 32378693615.473225,
+      "exactOverA": 4.017615303206015e-9,
       "denseOverA": 4.017615303206015e-9
     },
-    "stepCount": 97160
+    "stepCount": 97194
   },
   "threshold": "TOL-17 = 1e-8",
   "pass": true,
-  "commit": "a2b1cc48290c4df8a2962e1732dbc01ef2049055",
+  "commit": "6e1b9dcb841896b555c032a5f28845b968027b1e",
   "dirtyWorkingTree": true,
-  "recordedAt": "2026-10-11T23:44:49.378Z"
+  "recordedAt": "2026-10-13T17:27:30.555Z"
 }

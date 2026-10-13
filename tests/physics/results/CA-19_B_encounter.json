@@ -1,0 +1,16 @@
+{
+  "ca": "CA-19",
+  "check": "Independence of P2 from P1 (add / modify / remove), P1 in a close encounter",
+  "configuration": "option B, 14 bodies, 3 belt P2 (seed 19), P1 = Earth encounter (periapsis 376896135.50172514 m), P1' = Mars encounter (periapsis 567332903.0172873 m), 1 yr, checkpoints 0.25/0.5/0.75/1 yr",
+  "measured": {
+    "withVsWithout": true,
+    "withVsModified": true,
+    "withVsAppendedLast": true,
+    "massiveIdentical": true
+  },
+  "threshold": "bit-identical",
+  "pass": true,
+  "commit": "6e1b9dcb841896b555c032a5f28845b968027b1e",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-13T17:27:23.079Z"
+}

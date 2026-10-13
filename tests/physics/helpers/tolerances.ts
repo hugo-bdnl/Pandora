@@ -59,3 +59,9 @@ export function tol35bM(periapsisDistanceM: number): number {
 
 /** CA-16 alert band (spec 001 5.2, arbitration Q2: non-blocking), steps per Julian year. */
 export const CA16_STEPS_PER_YEAR_BAND = { min: 229, max: 358 } as const;
+
+/**
+ * TOL-37: dense output of a test particle (decoupled scheme, D21) against analytic Kepler: Sun fixed,
+ * a = 2.5 au, e = 0.2, eps = 1e-9, 100 yr; max |r_dense - r_kepler| over 4000 instants of the last orbit, metres (CA-18).
+ */
+export const TOL_37_DENSE_OUTPUT_M = 1;

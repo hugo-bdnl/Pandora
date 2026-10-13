@@ -1,3 +1,4 @@
 - [Ephemeris sources](reference_ephemeris_sources.md) — verified DE440/441 spans & constants, Horizons=DE441, IAS15/PRS23 refs
 - [Physics reference R1](project_physics_reference_r1.md) — docs/physics written 2026-10-11: bench numbers, verified papers, P1-P6, tooling gotchas
 - [IAS15 Kepler review](project_ias15_kepler_review.md) — 2026-10-12 refreshB/dtMaxS accepted; paired REBOUND vs Pandora CA-10/11 numbers and spreads
+- [D21 implementation review](project_d21_implementation_review.md) — 2026-10-13: re-anchor OK, CA-21 encounter ref A(1e-9) flawed, 295 ns/eval, C k=2

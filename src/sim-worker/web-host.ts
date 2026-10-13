@@ -14,12 +14,9 @@ export interface WorkerScopeLike {
 export function createWebWorkerHost(scope: WorkerScopeLike): WorkerHost {
   // MessageChannel yields without the 4 ms clamp of nested setTimeout calls.
   const channel = new MessageChannel();
-  let pendingYield: (() => void) | null = null;
-  channel.port1.onmessage = () => {
-    const resolve = pendingYield;
-    pendingYield = null;
-    resolve?.();
-  };
+  // FIFO of resolvers, one per posted message: the production loop and the loopback shard of mode B yield concurrently.
+  const pendingYields: Array<() => void> = [];
+  channel.port1.onmessage = () => pendingYields.shift()?.();
   return {
     postToMain(message: FromWorkerMessage, transfer?: ArrayBuffer[]): void {
       scope.postMessage(message, transfer ?? []);
@@ -28,7 +25,7 @@ export function createWebWorkerHost(scope: WorkerScopeLike): WorkerHost {
     timeOriginMs: () => performance.timeOrigin,
     yieldToEventLoop(): Promise<void> {
       return new Promise<void>((resolve) => {
-        pendingYield = resolve;
+        pendingYields.push(resolve);
         channel.port2.postMessage(0);
       });
     },

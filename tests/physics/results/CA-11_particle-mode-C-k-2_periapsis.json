@@ -4,20 +4,20 @@
   "configuration": "particle mode C k=2, a = 1 au, e = 0.9, start periapsis, pn off",
   "measured": {
     "atTenPointThirtySevenPeriods": {
-      "tIntS": 1154947680,
-      "exactOverA": 3.722135810092334e-13,
-      "denseOverA": 3.7968253403114015e-13
+      "tIntS": 1147756092.6804574,
+      "exactOverA": 3.646115197428912e-13,
+      "denseOverA": 3.646115197428912e-13
     },
     "atThousandPeriods": {
-      "tIntS": 32396971680,
-      "exactOverA": 1.4095429550140377e-11,
-      "denseOverA": 2.314519280988517e-10
+      "tIntS": 32378693615.473225,
+      "exactOverA": 2.0686297971150674e-10,
+      "denseOverA": 2.0686297971150674e-10
     },
     "stepCount": 1008
   },
   "threshold": "TOL-17 = 1e-8",
   "pass": true,
-  "commit": "a2b1cc48290c4df8a2962e1732dbc01ef2049055",
+  "commit": "6e1b9dcb841896b555c032a5f28845b968027b1e",
   "dirtyWorkingTree": true,
-  "recordedAt": "2026-10-11T23:45:03.387Z"
+  "recordedAt": "2026-10-13T17:27:57.621Z"
 }

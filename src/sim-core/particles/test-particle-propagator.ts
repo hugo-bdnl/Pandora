@@ -1,16 +1,22 @@
 /**
- * `TestParticlePropagator`: option B (one shard) and option C (k shards) of ADR-0008 in one process.
- * Splits the particles into `k` contiguous shards (`ParticleShard`) and runs them one after the other;
- * the simulation Worker of mode C instead puts each shard in its own Worker (same `ParticleShard`
- * class, same partition), so both give bit-identical results: every particle is propagated alone.
+ * `TestParticlePropagator`: options B (one shard) and C (k shards) of ADR-0008/0009 in one process. Splits the
+ * particles into `k` contiguous shards (`ParticleShard`) and runs them one after the other; the simulation
+ * Worker puts each shard in its own Worker (same `ParticleShard` class, same partition), so both give
+ * bit-identical results: every particle is propagated alone and the node tables of a shard are a pure function
+ * of the ring and of the grid (ADR-0009 rule 9).
  */
 import type { MassiveStepPolynomial } from "../../contracts/index.ts";
 import { ParticleShard } from "./particle-shard.ts";
-import type { ParticleShardConfig } from "./particle-shard.ts";
+import type { ParticleShardConfig, ParticleShardState } from "./particle-shard.ts";
 
 export interface TestParticlePropagatorConfig extends ParticleShardConfig {
   /** Number of shards, integer >= 1. */
   readonly shardCount: number;
+}
+
+/** Resume state of a propagator: one state per shard. */
+export interface PropagatorState {
+  readonly shards: readonly ParticleShardState[];
 }
 
 /**
@@ -47,6 +53,23 @@ export class TestParticlePropagator {
     return this.boundaries[s]!;
   }
 
+  get validatedTimeTdbS(): number {
+    return this.shards[0]!.validatedTimeTdbS;
+  }
+
+  get gridOriginTdbS(): number {
+    return this.shards[0]!.gridOriginTdbS;
+  }
+
+  get dtMaxS(): number {
+    return this.shards[0]!.dtMaxS;
+  }
+
+  /** Polynomials in the ring of the first shard (every shard holds the same). */
+  get ringLength(): number {
+    return this.shards[0]!.ring.length;
+  }
+
   load(positionM: Float64Array, velocityMPerS: Float64Array): void {
     if (positionM.length % 3 !== 0 || velocityMPerS.length !== positionM.length) {
       throw new RangeError("positionM and velocityMPerS must have the same length, a multiple of 3");
@@ -59,16 +82,51 @@ export class TestParticlePropagator {
     }
   }
 
-  advanceMassiveStep(poly: MassiveStepPolynomial): void {
-    for (let s = 0; s < this.shardCount; s++) {
-      const shard = this.shards[s]!;
-      if (shard.particleCount > 0) shard.advanceMassiveStep(poly);
-    }
+  /** Gives every shard its own copy of the polynomial (a shard of mode C receives it in a message). */
+  pushPolynomial(poly: MassiveStepPolynomial): void {
+    for (const shard of this.shards) shard.pushPolynomial(poly);
+  }
+
+  clearRing(): void {
+    for (const shard of this.shards) shard.clearRing();
+  }
+
+  truncateRingFrom(t0TdbS: number): void {
+    for (const shard of this.shards) shard.truncateRingFrom(t0TdbS);
+  }
+
+  runBlock(blockIndex: number): void {
+    for (const shard of this.shards) shard.runBlock(blockIndex);
+  }
+
+  propagateTo(tEndTdbS: number): void {
+    for (const shard of this.shards) shard.propagateTo(tEndTdbS);
+  }
+
+  retireRecordsThrough(blockIndex: number): void {
+    for (const shard of this.shards) shard.retireRecordsThrough(blockIndex);
+  }
+
+  resetPredictors(): void {
+    for (const shard of this.shards) shard.resetPredictors();
+  }
+
+  reanchor(newOriginTdbS: number): void {
+    for (const shard of this.shards) shard.reanchor(newOriginTdbS);
+  }
+
+  captureState(): PropagatorState {
+    return { shards: this.shards.map((s) => s.captureState()) };
+  }
+
+  restoreState(state: PropagatorState): void {
+    if (state.shards.length !== this.shardCount) throw new RangeError("state shard count differs");
+    this.shards.forEach((s, i) => s.restoreState(state.shards[i]!));
   }
 
   sampleInto(tTdbS: number, out: Float64Array, offsetFloats: number, velocityOut?: Float64Array): void {
     for (let s = 0; s < this.shardCount; s++) {
-      this.shards[s]!.sampleInto(tTdbS, out, offsetFloats + 3 * this.boundaries[s]!, velocityOut);
+      this.shards[s]!.sampleInto(tTdbS, out, offsetFloats + 3 * this.boundaries[s]!, velocityOut === undefined ? undefined : velocityOut);
     }
   }
 
@@ -92,5 +150,9 @@ export class TestParticlePropagator {
   /** Single-particle force evaluations, summed over shards. */
   get forceEvalCount(): number {
     return this.shards.reduce((acc, sh) => acc + sh.forceEvalCount, 0);
+  }
+
+  get maxSubstepS(): number {
+    return this.shards.reduce((acc, sh) => Math.max(acc, sh.maxSubstepS), 0);
   }
 }

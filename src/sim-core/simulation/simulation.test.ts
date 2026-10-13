@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { SceneDescription } from "../../contracts/index.ts";
 import { DEFAULT_EPS, particleFloatOffset, SCENE_FORMAT_VERSION, stateFrameFloatCount } from "../../contracts/index.ts";
-import { JULIAN_YEAR_S } from "../constants/constants.ts";
+import { JULIAN_YEAR_S, PARTICLE_DT_MAX_S } from "../constants/constants.ts";
 import { resolveSimulationOptions, SceneInvalidError, Simulation, SimulationCore } from "./simulation.ts";
 
 // Tolerances: docs/physics/tolerances.md. TOL-15: Newton only, 14 bodies, 10 years (provisional).
@@ -210,10 +210,13 @@ describe("Simulation: modes A and B agree (D4 flavour)", () => {
     const t = scene.epochTdbS + JULIAN_YEAR_S;
     a.advanceTo(t);
     b.advanceTo(t);
-    // The two step sequences differ, so compare at the same instant through the dense output of the last step.
-    const tc = Math.min(a.tTdbS, b.tTdbS);
-    const da = a.frame(tc);
-    const db = b.frame(tc);
+    // The two step sequences differ: compare at the same instant, reached by a hard synchronisation of both.
+    a.hardSync(t, { resetPredictor: false });
+    b.hardSync(t, { resetPredictor: false });
+    expect(a.tTdbS).toBe(t);
+    expect(b.tTdbS).toBe(t);
+    const da = a.frame();
+    const db = b.frame();
     let maxMassive = 0;
     for (let i = 0; i < da.massivePositionM.length; i++) maxMassive = Math.max(maxMassive, Math.abs(da.massivePositionM[i]! - db.massivePositionM[i]!));
     let maxParticle = 0;
@@ -242,15 +245,169 @@ describe("Simulation: modes A and B agree through a tight encounter (D4 flavour,
     const t = scene.epochTdbS + 30 * 86_400;
     a.advanceTo(t);
     b.advanceTo(t);
-    const tc = Math.min(a.tTdbS, b.tTdbS);
-    const fa = a.frame(tc);
-    const fb = b.frame(tc);
     // Many more A massive steps than B ones: in A the particle drives the global step (EF-03 is not met by A).
     expect(a.stepCount).toBeGreaterThan(10 * b.stepCount);
+    a.hardSync(t, { resetPredictor: false });
+    b.hardSync(t, { resetPredictor: false });
+    const fa = a.frame();
+    const fb = b.frame();
     expect(Math.hypot(fa.particlePositionM[0]! - fb.particlePositionM[0]!, fa.particlePositionM[1]! - fb.particlePositionM[1]!, fa.particlePositionM[2]! - fb.particlePositionM[2]!)).toBeLessThan(1);
     let massive = 0;
     for (let i = 0; i < fa.massivePositionM.length; i++) massive = Math.max(massive, Math.abs(fa.massivePositionM[i]! - fb.massivePositionM[i]!));
     expect(massive).toBeLessThan(1);
+  });
+});
+
+describe("Simulation: blocks (D21, ADR-0009)", () => {
+  const scene100 = withParticles(r1, 100);
+
+  it("r1, 1 year: 10-16 particle sub-steps per year and per particle, at most 30 force evaluations per sub-step, none above dt_max (CA-17)", () => {
+    const sim = Simulation.create(scene100, { mode: "B" });
+    sim.advanceTo(scene100.epochTdbS + JULIAN_YEAR_S);
+    const years = ((sim as SimulationCore).validatedTimeTdbS - scene100.epochTdbS) / JULIAN_YEAR_S;
+    const perYearPerParticle = sim.particleStepCount / 100 / years;
+    expect(perYearPerParticle).toBeGreaterThan(10);
+    expect(perYearPerParticle).toBeLessThan(16);
+    expect(sim.particleForceEvalCount / sim.particleStepCount).toBeLessThanOrEqual(30);
+    expect((sim as SimulationCore).particleMaxSubstepS).toBeLessThanOrEqual(PARTICLE_DT_MAX_S);
+  });
+
+  it("the massive integrator runs ahead of the validated time by less than a block plus a step; the ring stays small", () => {
+    const sim = Simulation.create(scene100, { mode: "B" }) as SimulationCore;
+    sim.advanceTo(scene100.epochTdbS + 0.5 * JULIAN_YEAR_S);
+    expect(sim.tTdbS).toBe(scene100.epochTdbS + 0.5 * JULIAN_YEAR_S);
+    expect(sim.validatedTimeTdbS - scene100.epochTdbS).toBe(Math.ceil((0.5 * JULIAN_YEAR_S) / PARTICLE_DT_MAX_S) * PARTICLE_DT_MAX_S);
+    expect(sim.validatedLagS).toBeGreaterThanOrEqual(0);
+    expect(sim.validatedLagS).toBeLessThan(5 * 86_400);
+    expect(sim.ringLength).toBeGreaterThan(0);
+    expect(sim.ringLength).toBeLessThan(80);
+  });
+
+  it("slicing independence of the particle sub-steps: the same count in 1 / 60 / 3600 slices, modes B and C (CA-15)", () => {
+    const span = 0.2 * JULIAN_YEAR_S;
+    const run = (mode: "B" | "C", slices: number): { h: string; sub: number; evals: number } => {
+      const sim = Simulation.create(scene100, { mode, k: 2 });
+      for (let s = 1; s <= slices; s++) sim.advanceTo(scene100.epochTdbS + (span * s) / slices);
+      return { h: hash(sim.frame()), sub: sim.particleStepCount, evals: sim.particleForceEvalCount };
+    };
+    const ref = run("B", 1);
+    expect(run("B", 60)).toEqual(ref);
+    expect(run("B", 3600)).toEqual(ref);
+    expect(run("C", 3600)).toEqual(ref);
+  });
+
+  it("a hard synchronisation lands exactly on its instant, in every mode, and the run continues", () => {
+    for (const mode of ["A", "B", "C"] as const) {
+      const sim = Simulation.create(withParticles(r1, 30), { mode, k: 2 });
+      const tS = r1.epochTdbS + 70.3 * 86_400;
+      sim.advanceTo(r1.epochTdbS + 65 * 86_400);
+      sim.hardSync(tS, { resetPredictor: true });
+      expect(sim.tTdbS).toBe(tS);
+      expect(sim.frame().tTdbS).toBe(tS);
+      sim.advanceTo(tS + 100 * 86_400);
+      expect(sim.tTdbS).toBeGreaterThanOrEqual(tS + 100 * 86_400);
+      if (mode !== "A") expect((sim as SimulationCore).validatedTimeTdbS - tS).toBe(Math.ceil((100 * 86_400) / PARTICLE_DT_MAX_S) * PARTICLE_DT_MAX_S);
+    }
+  });
+
+  it("the result of a hard synchronisation does not depend on how far the simulation had already advanced (B, C)", () => {
+    const tS = r1.epochTdbS + 70.3 * 86_400;
+    const run = (mode: "B" | "C", before: number | null): string => {
+      const sim = Simulation.create(withParticles(r1, 40), { mode, k: 3 });
+      if (before !== null) sim.advanceTo(r1.epochTdbS + before * 86_400);
+      sim.hardSync(tS, { resetPredictor: true });
+      sim.advanceTo(tS + 90 * 86_400);
+      return hash(sim.frame());
+    };
+    const direct = run("B", null);
+    expect(run("B", 65)).toBe(direct);
+    expect(run("B", 69.9)).toBe(direct);
+    expect(run("B", 10)).toBe(direct);
+    expect(run("C", 65)).toBe(direct);
+  });
+
+  it("a hard synchronisation inside the massive step that spans a block start does not depend on the slicing of advanceTo (R-m1)", () => {
+    // The cut replaces the massive step that contains tS, which starts before the block boundary B (a step of days spans it).
+    // Advancing to tS first makes the block [B, B + H) the last one; advancing only to B leaves [B - H, B): the particles must
+    // restart from a state computed with unchanged polynomials in both cases.
+    const boundary = r1.epochTdbS + 3 * PARTICLE_DT_MAX_S;
+    const tS = boundary + 1;
+    // Particles in orbit around the Earth (4e7 to 1.6e8 m): sensitive to the Earth's polynomial at the 1e-10 level.
+    const earth = r1.bodies.findIndex((b) => b.id === "earth");
+    const around = (count: number): SceneDescription => {
+      const positionM = new Float64Array(3 * count);
+      const velocityMPerS = new Float64Array(3 * count);
+      const e = r1.bodies[earth]!;
+      for (let i = 0; i < count; i++) {
+        const d = (1 + i) * 4e7;
+        const speed = Math.sqrt(3.986004418e14 / d);
+        positionM.set([e.positionM[0]! + d, e.positionM[1]!, e.positionM[2]!], 3 * i);
+        velocityMPerS.set([e.velocityMPerS[0]!, e.velocityMPerS[1]! + speed, e.velocityMPerS[2]!], 3 * i);
+      }
+      return { ...r1, particles: { count, positionM: Array.from(positionM), velocityMPerS: Array.from(velocityMPerS), gmM3PerS2: new Array<number>(count).fill(0) } };
+    };
+    const run = (mode: "B" | "C", before: number): string => {
+      const sim = Simulation.create(around(8), { mode, k: 2 });
+      sim.advanceTo(before);
+      sim.hardSync(tS, { resetPredictor: true });
+      sim.advanceTo(tS + 90 * 86_400);
+      return hash(sim.frame());
+    };
+    const direct = run("B", tS);
+    expect(run("B", boundary)).toBe(direct);
+    expect(run("B", boundary - 5 * 86_400)).toBe(direct);
+    expect(run("B", boundary + 20 * 86_400)).toBe(direct);
+    expect(run("C", boundary)).toBe(direct);
+  });
+
+  it("exposes massiveTimeTdbS and validatedTimeTdbS on the interface: A has one time, B and C have the massive integrator ahead of t_V", () => {
+    const a: Simulation = Simulation.create(withParticles(r1, 3), { mode: "A" });
+    a.advanceTo(r1.epochTdbS + 10 * 86_400);
+    expect(a.massiveTimeTdbS).toBe(a.validatedTimeTdbS);
+    expect(a.massiveTimeTdbS).toBeGreaterThanOrEqual(r1.epochTdbS + 10 * 86_400);
+    const b: Simulation = Simulation.create(withParticles(r1, 3), { mode: "B" });
+    expect(b.massiveTimeTdbS).toBe(r1.epochTdbS);
+    expect(b.validatedTimeTdbS).toBe(r1.epochTdbS);
+    b.advanceTo(r1.epochTdbS + 10 * 86_400);
+    expect(b.validatedTimeTdbS).toBe(r1.epochTdbS + PARTICLE_DT_MAX_S);
+    expect(b.massiveTimeTdbS).toBeGreaterThanOrEqual(b.validatedTimeTdbS);
+  });
+
+  it("resetPredictor resets the massive predictor too (as in A): bodies and particles agree with the unreset run to the integration accuracy", () => {
+    const tS = r1.epochTdbS + 100 * 86_400;
+    const run = (reset: boolean): ReturnType<Simulation["frame"]> => {
+      const sim = Simulation.create(withParticles(r1, 50), { mode: "B" });
+      sim.advanceTo(tS - 3 * 86_400);
+      sim.hardSync(tS, { resetPredictor: reset });
+      sim.advanceTo(tS + 200 * 86_400);
+      return sim.frame();
+    };
+    const keep = run(false);
+    const reset = run(true);
+    expect(hash(keep)).not.toBe(hash(reset)); // the massive integrator restarts from "first step": not bit-identical
+    const maxDiff = (a: Float64Array, b: Float64Array): number => a.reduce((m, v, i) => Math.max(m, Math.abs(v - b[i]!)), 0);
+    expect(maxDiff(keep.massivePositionM, reset.massivePositionM)).toBeLessThan(1e3);
+    expect(maxDiff(keep.particlePositionM, reset.particlePositionM)).toBeLessThan(1e3);
+  });
+
+  it("refuses a synchronisation before the start of the last block, and a malformed call", () => {
+    const sim = Simulation.create(withParticles(r1, 5), { mode: "B" });
+    sim.advanceTo(r1.epochTdbS + 100 * 86_400);
+    expect(() => sim.hardSync(r1.epochTdbS + 10 * 86_400, { resetPredictor: false })).toThrow(RangeError);
+    expect(() => sim.hardSync(Number.NaN, { resetPredictor: false })).toThrow(RangeError);
+    expect(() => sim.hardSync(r1.epochTdbS + 120 * 86_400, {} as never)).toThrow(TypeError);
+  });
+
+  it("hard synchronisation at the epoch is accepted and leaves the state; frame(t) is valid for particles right after advanceTo(t)", () => {
+    const sim = Simulation.create(withParticles(r1, 5), { mode: "B" });
+    const before = hash(sim.frame());
+    sim.hardSync(r1.epochTdbS, { resetPredictor: true });
+    expect(hash(sim.frame())).toBe(before);
+    const t = r1.epochTdbS + 50 * 86_400;
+    sim.advanceTo(t);
+    const f = sim.frame(t);
+    expect(f.tTdbS).toBe(t);
+    expect(f.particlePositionM.every(Number.isFinite)).toBe(true);
   });
 });
 
@@ -277,7 +434,7 @@ describe("Simulation: frame sampling", () => {
         }
       }
       for (let k = 0; k < 20; k++) for (let c = 0; c < 3; c++) expect(out[particleFloatOffset(14, k) + c]).toBe(f.particlePositionM[3 * k + c]);
-      expect(() => sim.frameInto(tEnd + 1e5, out)).toThrow(RangeError);
+      expect(() => sim.frameInto(core.validatedTimeTdbS + 1e5, out)).toThrow(RangeError);
       expect(() => sim.frameInto(t, new Float64Array(10))).toThrow(RangeError);
     }
   });

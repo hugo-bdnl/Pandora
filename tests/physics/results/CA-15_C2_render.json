@@ -1,0 +1,26 @@
+{
+  "ca": "CA-15",
+  "check": "Dense-output sampling does not cut sub-steps",
+  "configuration": "scene r1 (official public/data/perf/scene-r1.json), option C k=2, 1 Julian year, 60 slices, frame(t) at each slice end",
+  "measured": {
+    "plain": {
+      "hash": "0905cd71e6a9ee85a327f4323a5c4eacb6a2cd4552eb41b8cf5cc687c34129dc",
+      "steps": 304,
+      "tIntS": 852055200,
+      "particleSubsteps": 140471,
+      "particleForceEvals": 3573131
+    },
+    "rendered": {
+      "hash": "0905cd71e6a9ee85a327f4323a5c4eacb6a2cd4552eb41b8cf5cc687c34129dc",
+      "steps": 304,
+      "tIntS": 852055200,
+      "particleSubsteps": 140471,
+      "particleForceEvals": 3573131
+    }
+  },
+  "threshold": "bit-identical (hash and all counters)",
+  "pass": true,
+  "commit": "561197061d3ed06934be94f6d570dd3165466486",
+  "dirtyWorkingTree": true,
+  "recordedAt": "2026-10-13T17:28:15.879Z"
+}
