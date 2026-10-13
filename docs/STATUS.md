@@ -59,10 +59,14 @@ _Mis à jour : 2026-10-13_
   `framesDelayedByBlocks` = 0 (artefact probable : rAF non plafonné 800–3 300 Hz, `lead` = 2 frames ≈ 1 ms) ;
   B `r1` run 1 = 1,0 an/s, 0 bornage. P1, CA-34/37/41/42 PASS largement (GPU 0,86 ms). `bench` C : 0,25 an/s à 68 %
   d'occupation, non expliqué. Données brutes locales `tests/perf/results/2026-10-13_aea5077/` (289 Mo, hors git).
-- En cours (parallèle, diagnostic sans correction) : **render-dev** (cause des bornages), **physics-dev** (débit
-  `bench` C, tâches longues B) ; **qa-engineer** corrige le harnais (summarize, règle de commit équivalent, A exclu,
-  ε dans l'étiquette, conditions § 5 consignées, données brutes hors git).
-- Ensuite : décision sur les correctifs → campagne de reprise en conditions conformes → L6 verdict à l'owner.
+- Diagnostics faits : bornages = marge de production d'une seule frame (16,7 ms) + contention k = 9 sur 6 cœurs +
+  compteur gonflé par rAF non plafonné ; `bench` C lent car massif et shards alternent (contraire à ADR-0009
+  règle 1) ; tâches longues = liaison de programmes three.js au premier dessin dans la cible HDR. Harnais corrigé
+  (`717d7a0`). Arbitrages A13–A18 (spec § 11, `31c6b2a`) : `lead` = 4, pré-intégration massive, préchauffage du
+  rendu, compteur d'événements de bornage, C k = 9 + info k = 6, conditions § 5 respectées.
+- En cours (parallèle) : **physics-dev** (A13, A14 dans `src/sim-*`, `src/contracts`) ; **render-dev** (A15, A16
+  dans `src/render`, `bridge`, `app`).
+- Ensuite : revue → commit → campagne de reprise (owner : fermer Discord, Wallpaper Engine, SteelSeries, Edge) en conditions conformes → L6 verdict à l'owner.
 
 ## En attente
 
