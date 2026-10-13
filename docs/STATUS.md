@@ -47,16 +47,11 @@ _Mis à jour : 2026-10-13_
   `2698744`) : `dt_max` = 32 j, blocs dyadiques, limiteur de rencontre généralisé obligatoire, TOL-37 ; projection
   ~0,73 s/an en mode B (CA-23 sans marge ; marge via mode C k = 2). Spec 001 amendée § 11 (arbitrages A1–A7 :
   H = 32 j, limiteur dans le périmètre, `bench` inchangé, pistes d1/d3 seulement si CA-23 échoue, `hardSync` de test).
-- Fait (non commité) : implémentation ADR-0009 (physics-dev) + porte physique adaptée (qa). Vérifié : typecheck,
-  271/271 unitaires ; porte physique 89/89 déclarée (CA-21 B : 5,79 m sans rencontre). Mesure Node `r1` : 12,9
-  sous-pas/an/masse-test, 25,4 éval/sous-pas, **mode B ~1,0 s/an (≈ 100 % d'occupation, CA-23 probablement en
-  échec), mode C k = 2 ~0,48 s/an par shard**. Arbitrages A8–A10 consignés (spec § 11).
-- Revues faites : astrophysicist (valide pour la campagne ; référence A de CA-21 non convergée sur rencontres ;
-  docs commit `6e1b9dc`) ; reviewer (pas de bloquant ; majeurs : tables de nœuds périmées sur > 1 bloc, pas de bloc
-  d'anticipation dans le moteur → bornages faussant CA-23/33, invariance de cadence non testée).
-- En cours (parallèle) : **physics-dev** corrige `src/` (+ `massiveTimeTdbS`, script déplacé vers
-  `tools/rebound-oracle/`) ; **qa-engineer** corrige `tests/physics/` (référence ε = 1e-11, normalisation CA-16/17).
-- Ensuite : vérification → commit → L4 (porte physique sur commit propre, résultats régénérés).
+- **Fait : D21 implémenté, commit `558b305`** (après 2 passes reviewer + revue astrophysicist ; arbitrages A1–A12
+  en spec § 11). Porte physique 13/13 fichiers, 290/290 unitaires. CA-21 : 5,78 m sans rencontre, rencontres à
+  0,24 % de TOL-35b (référence A à ε = 1e-11). Mesures Node `r1` : 12,6 sous-pas/an/masse-test ; **C k = 2 :
+  0,998 an/s, 0 bornage ; B : 0,80 an/s (limite d'un fil, échec attendu de CA-23 en B)**.
+- En cours : **L4** (qa-engineer) : porte physique sur commit propre, résultats régénérés.
 - Puis L4 porte physique sur commit propre, L5 campagne sur le PC de l'owner, L6 verdict.
 
 ## En attente
