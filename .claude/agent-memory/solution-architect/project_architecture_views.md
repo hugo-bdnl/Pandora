@@ -5,7 +5,7 @@ metadata:
   type: project
 ---
 
-Architecture views (C4 L1-L3, sequences, perf budget) in docs/architecture/; ADR-0007 and ADR-0008 written 2026-10-11, status Proposé.
+Architecture views (C4 L1-L3, sequences, perf budget) in docs/architecture/; ADR-0007 and ADR-0008 written 2026-10-11, accepted by owner (D20); ADR-0008 B/C rules replaced by ADR-0009.
 
 Owner decisions ACCEPTED 2026-10-11 (via orchestrator):
 - Reference measurement machine = owner PC: Ryzen 5 5500, Radeon RX 6700, 16 GB, 1080p. CPU budgets as is; GPU-time thresholds divided by F=1.65 (PassMark G3D: RX 6700 18866 vs GTX 1660 11609; transfer to WebGL NOT VERIFIED). AMD => no nvidia-smi, use Windows "GPU Process Memory" counter. No iGPU => P5 informative.

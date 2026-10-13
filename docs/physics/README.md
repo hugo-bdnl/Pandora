@@ -13,6 +13,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | [README.md](README.md) | Unités, repères, échelles de temps, conventions, traçabilité EF/ENF, points ouverts |
 | [constantes.md](constantes.md) | Constantes fondamentales, paramètres des 14 corps R1 (GM, rayons, densités), sources et incertitudes |
 | [modele-dynamique.md](modele-dynamique.md) | Équations du mouvement, terme 1PN, réglages IAS15, détection de collision, application des événements, tir visé |
+| [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md) | Masses-tests à pas découplés (D21) : blocs dyadiques, `dt_max`, limiteur de rencontre, points de synchronisation, pistes de réduction du coût |
 | [impacts.md](impacts.md) | Fusion, bilan d'énergie, cratère (Collins et al. 2005), régimes (Leinhardt & Stewart 2012), débris, limite de Roche |
 | [etoiles.md](etoiles.md) | Relations masse–luminosité, masse–rayon, masse–température (Eker et al. 2018), couleur, domaines de validité |
 | [validation.md](validation.md) | Plage de T0, protocoles de test (Horizons, Kepler, conservation, collisions, déterminisme, REBOUND) |
@@ -85,7 +86,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 |---|---|
 | EF-01 état initial Horizons | [validation.md § Plage T0](validation.md#plage-de-t0), [validation.md § Extraction Horizons](validation.md#extraction-horizons), [constantes.md](constantes.md) |
 | EF-02 14 corps massifs | [constantes.md § Corps R1](constantes.md#paramètres-des-corps-r1) |
-| EF-03 masses-tests | [modele-dynamique.md § Masses-tests](modele-dynamique.md#masses-tests) |
+| EF-03 masses-tests | [modele-dynamique.md § Masses-tests](modele-dynamique.md#masses-tests), [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md) |
 | EF-05 pause | [modele-dynamique.md § Déterminisme](modele-dynamique.md#déterminisme) (aucune coupe de pas liée à l'horloge) |
 | EF-06 vitesse du temps | [modele-dynamique.md § Déterminisme](modele-dynamique.md#déterminisme), [validation.md § Débit](validation.md#mesures-de-coût-pour-enf-05) |
 | EF-07 saut à une date | Ce fichier § Échelles de temps ; [validation.md § Plage T0](validation.md#plage-de-t0) |
@@ -160,7 +161,7 @@ Signalés à l'orchestrateur ; aucun document de cadrage n'a été modifié.
 | P1 | Pluton | (a) barycentre du système Pluton + GM système en R1 ; limite connue : Pluton affiché au barycentre (~2 100 km de sa vraie position), visible en zoom rapproché. Charon en R1.1 avec les lunes. |
 | P2 | Entrée atmosphérique | (a) ignorée en R1, mention « atmosphère non modélisée » dans le rapport d'impact. |
 | P3 | Relations stellaires pour le Soleil | (a) ancrées sur les valeurs nominales IAU (pas de saut à la première modification). |
-| P4 | Masses-tests et pas IAS15 | Tranché par le prototype de performance (voir ADR-0008 proposé). |
+| P4 | Masses-tests et pas IAS15 | Tranché par le prototype de performance (voir ADR-0008 proposé). Complété le 2026-10-12 (D21) : pas découplés, [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md). |
 | P5 | Volume de la grille T0 | Découpage par année, chargé à la demande ; détail dans `docs/architecture/`. |
 | P6 | Avertissement Roche | Fusionné dans le rapport d'impact (pas d'alerte séparée avant chaque impact). |
 

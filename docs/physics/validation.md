@@ -132,6 +132,9 @@ l'orientation : toujours consigner la configuration.
 | e = 0,9, départ au périastre | 4,0 × 10⁻⁹ | 5,8 × 10⁻⁹ | 4,3 × 10⁻⁹ | 0,9 × 10⁻⁹ à 5,2 × 10⁻⁹ / 1,6 × 10⁻⁹ à 6,3 × 10⁻⁹ |
 | e = 0,9, départ à l'apoastre | 7,8 × 10⁻¹⁰ | 8,1 × 10⁻¹⁰ | 8,0 × 10⁻¹⁰ | — |
 
+En modes B/C, la sonde de ces tests est une masse-test : avec les pas découplés, CA-10 à CA-12 passent par le chemin
+masse-test à pas naturels. Mesures de ce chemin et adaptation du test D4 : [masses-tests-pas-decouples.md § 7](masses-tests-pas-decouples.md#7-tolérances-et-validation-du-schéma-découplé).
+
 Nombre de pas identique à ± 1 (35 895 en circulaire ; 97 160 contre 97 161 pour e = 0,9 au périastre) : ~36 pas par
 orbite circulaire, ~97 pour e = 0,9. Les orientations testées sont (Ω, i, ω) = (0, 0, 0), (0,1, 0,2, 0,3),
 (1,1, 0,5, 2,0), (2,5, 1,2, 0,9), (4,0, 0,05, 5,5) rad. Marge de `TOL-17` sur e = 0,9 au périastre : ~2,5 × pour la
@@ -185,3 +188,7 @@ sur les 14 corps seuls : ~286 pas par an (ε = 10⁻⁹), 148 (ε = 10⁻⁷), 3
 itération, ~2 itérations par pas d'après Rein & Spiegel 2015 §2.2. Avec 10⁴ masses-tests partageant le pas, ordre de
 grandeur : 10⁴ × 14 paires × ~16 évaluations × ~290 pas ≈ 6 × 10⁸ interactions par année simulée, hors rencontres
 proches (estimation ; voir point ouvert P4).
+
+Mise à jour du 2026-10-12 (D21, pas découplés) : ~12,7 sous-pas par an et par masse-test sur `r1`, ~25 évaluations
+par sous-pas, projection ~0,73 s de calcul par an simulé en mode B ; détail et pistes de réduction :
+[masses-tests-pas-decouples.md § 4](masses-tests-pas-decouples.md#4-réponse-à-la-question-de-lowner-et-pistes-de-réduction).

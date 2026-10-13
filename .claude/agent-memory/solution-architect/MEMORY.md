@@ -1,3 +1,4 @@
 - [ADR cadrage 0001-0006](project_adr_cadrage.md) — framing ADRs ACCEPTED 2026-10-11, perf go/no-go condition, determinism caveat
-- [Architecture views 2026-10-11](project_architecture_views.md) — ADR-0007/0008 proposed, owner: RX 6700 ref machine F=1.65, partial go, snapshot policy
+- [Architecture views 2026-10-11](project_architecture_views.md) — ADR-0007/0008 (accepted D20), owner: RX 6700 ref machine F=1.65, partial go, snapshot policy
 - [Stack evidence 2026-10-11](reference_stack_evidence.md) — verified facts: Eyes=three.js "Pioneer", Horizons no CORS, WebGPU, hosting (GH Pages private=paid, Cloudflare free), GPU PassMark
+- [ADR-0009 decoupled particles](project_adr0009_decoupled_particles.md) — accepted 2026-10-12 (D21): dyadic blocks, ring, mode A dropped, bench massive-bound

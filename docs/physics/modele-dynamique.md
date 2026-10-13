@@ -69,14 +69,17 @@ $$\ddot{\mathbf r}_k = \sum_{j} \mu_j \frac{\mathbf r_j - \mathbf r_k}{|\mathbf 
 
 1. **Schéma de la masse-test** : IAS15 mono-particule (mêmes ε, PRS23, itération et sommation compensée), avec son
    propre pas. Les positions et vitesses des corps massifs (vitesse du Soleil comprise, pour le terme 1PN) sont lues à un
-   instant quelconque du pas massif par la sortie dense (Rein & Spiegel 2015, éq. 6–7). Le dernier sous-pas de chaque
-   masse-test se termine exactement à la fin du pas massif (`stepTo`).
+   instant quelconque du pas massif par la sortie dense (Rein & Spiegel 2015, éq. 6–7). **Remplacé le 2026-10-12
+   (D21)** : les sous-pas ne sont plus alignés sur les fins de pas massifs ; pas par blocs dyadiques, lecture du
+   polynôme massif qui contient chaque nœud, `dt_max` = 32 j, limiteur de rencontre généralisé et points de
+   synchronisation : [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md).
 2. **Précision de l'interpolation** : la sortie dense hérite de l'erreur locale du pas massif, de l'ordre de
    `ε · |a| · dt²`, soit ~0,07 m pour la Terre avec `dt` ≈ 1,3 j (estimation de l'astrophysicist, à mesurer par le
    test D4). C'est négligeable devant les rayons et les tolérances Horizons. Mais B ne reproduit pas A bit à bit : une
    rencontre proche amplifie les écarts. Le test D4 compare donc à tolérance (`TOL-35`), pas à l'identité.
 3. **Rencontres proches** : le limiteur de pas et le test dans le pas d'EF-24 s'appliquent au **sous-pas de la
-   masse-test**, avec les positions massives interpolées. Le pas massif n'est pas réduit, et la sortie dense reste
+   masse-test**, avec les positions massives interpolées ; avec les pas découplés, le limiteur est étendu à tous les
+   corps candidats ([masses-tests-pas-decouples.md § 2.5](masses-tests-pas-decouples.md#25-rencontres-proches--limiteur-de-rencontre-généralisé-obligatoire)). Le pas massif n'est pas réduit, et la sortie dense reste
    valable puisque la trajectoire massive est lisse sur le pas. Le seul domaine non couvert est une masse-test très proche
    de deux corps massifs en rencontre mutuelle serrée ; la trajectoire massive y est alors contrôlée par IAS15.
 4. **Impact masse-test → corps massif** :
@@ -174,7 +177,7 @@ $$dt_{\text{new}} = (7!\;\varepsilon)^{1/7}\, \min_p \tau_p, \qquad \varepsilon 
 ## Détection de collision continue (EF-24)
 
 Paires testées : massif–massif et masse-test–massif. Avec ADR-0008 B/C, les étapes 1 à 3 s'appliquent aux paires
-masse-test–massif **dans le sous-pas de la masse-test** (positions massives interpolées), jamais au pas massif. Contact quand `|r_i(t) − r_j(t)| ≤ R_i + R_j` (sphères, rayons
+masse-test–massif **dans le sous-pas de la masse-test** (positions massives interpolées), jamais au pas massif ; pour les masses-tests, le limiteur de l'étape 1 est remplacé par le limiteur généralisé de [masses-tests-pas-decouples.md § 2.5](masses-tests-pas-decouples.md#25-rencontres-proches--limiteur-de-rencontre-généralisé-obligatoire), qui le contient. Contact quand `|r_i(t) − r_j(t)| ≤ R_i + R_j` (sphères, rayons
 moyens). Trois éléments, tous obligatoires :
 
 1. **Limiteur de pas de rencontre** (avant chaque pas). Pour chaque paire en approche (`d·v < 0`, avec `d = r_j − r_i`,
