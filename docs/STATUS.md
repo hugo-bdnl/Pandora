@@ -64,9 +64,9 @@ _Mis à jour : 2026-10-13_
   règle 1) ; tâches longues = liaison de programmes three.js au premier dessin dans la cible HDR. Harnais corrigé
   (`717d7a0`). Arbitrages A13–A18 (spec § 11, `31c6b2a`) : `lead` = 4, pré-intégration massive, préchauffage du
   rendu, compteur d'événements de bornage, C k = 9 + info k = 6, conditions § 5 respectées.
-- En cours (parallèle) : **physics-dev** (A13, A14 dans `src/sim-*`, `src/contracts`) ; **render-dev** (A15, A16
-  dans `src/render`, `bridge`, `app`).
-- Ensuite : revue → commit → campagne de reprise (owner : fermer Discord, Wallpaper Engine, SteelSeries, Edge) en conditions conformes → L6 verdict à l'owner.
+- **Fait : correctifs A13–A16 commités (`b54376e`)** après revue (M1 mode B corrigé). Porte physique 90/90 sur
+  `b54376e`. Mesures Node : `bench` C +36 à +52 % (0,36–0,38 an/s, massif saturé) ; `r1` B 1,25 an/s.
+- Prochain : **campagne 2** `node tests/perf/run-campaign.ts campaign --k 9 --info-k 6 --info-scene both` (owner : fermer Discord, Wallpaper Engine, SteelSeries, Edge) en conditions conformes → L6 verdict à l'owner.
 
 ## En attente
 
