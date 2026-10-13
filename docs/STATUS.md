@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-10-12_
+_Mis à jour : 2026-10-13_
 
 ## Phase
 
@@ -43,9 +43,15 @@ _Mis à jour : 2026-10-12_
 - ADR-0009 accepté (solution-architect) : masses-tests en pas par blocs dyadiques, massif en avance
   (anneau de polynômes), validation par bloc, générations, B ≡ C(k=1). Confirmé par l'orchestrateur :
   mode A abandonné comme candidat (référence D4 seulement) ; `bench` hors objectif d'optimisation (D19).
-- En cours : astrophysicist (schéma numérique + pistes de réduction des perturbateurs, `docs/physics/`).
-- Ensuite : spec 001 mise à jour (orchestrateur) → physics-dev implémente (+ constats revue M3, m3–m6,
-  réserves dtMax snapshot / test dtMaxS / borne ulp) → revues → mesure du débit.
+- Fait (2026-10-13) : schéma physique des pas découplés (`docs/physics/masses-tests-pas-decouples.md`, commit
+  `2698744`) : `dt_max` = 32 j, blocs dyadiques, limiteur de rencontre généralisé obligatoire, TOL-37 ; projection
+  ~0,73 s/an en mode B (CA-23 sans marge ; marge via mode C k = 2). Spec 001 amendée § 11 (arbitrages A1–A7 :
+  H = 32 j, limiteur dans le périmètre, `bench` inchangé, pistes d1/d3 seulement si CA-23 échoue, `hardSync` de test).
+- En cours (parallèle, fichiers disjoints) : **physics-dev** implémente ADR-0009 dans `src/` (+ réserves dtMax dans
+  l'état de reprise, test dtMaxS, borne de temps ≤ 1 µs ; mesure rapide B / C k = 2) ; **qa-engineer** adapte la
+  porte physique dans `tests/physics/` (CA-15, 17–22, TOL-37). Les constats de revue m3–m6 de la session précédente
+  n'ont pas été consignés : la revue du nouveau diff les couvrira.
+- Ensuite : intégration + revues (reviewer, astrophysicist) → commit.
 - Puis L4 porte physique sur commit propre, L5 campagne sur le PC de l'owner, L6 verdict.
 
 ## En attente
