@@ -1,6 +1,6 @@
 # Spec 001 — Prototype de performance go/no-go (R0)
 
-_Version : 2026-10-11. Statut : prête pour réalisation. Auteur : product-owner._
+_Version : 2026-10-11, amendée le 2026-10-13 (§ 11, D21 / ADR-0009). Statut : prête pour réalisation. Auteur : product-owner ; § 11 : orchestrateur._
 _Sources : ADR-0001, 0002, 0003, 0006, 0007, 0008 ; [budget-performance.md](../architecture/budget-performance.md)
 (§ 6 = protocole) ; [c4-composants.md](../architecture/c4-composants.md) ; [modele-dynamique.md](../physics/modele-dynamique.md) ;
 [tolerances.md](../physics/tolerances.md) ; [validation.md](../physics/validation.md) ; [perimetre.md](../00-cadrage/perimetre.md) ;
@@ -240,6 +240,45 @@ Le choix entre replis reste une décision owner (escalade par l'orchestrateur).
 | Q3 | (b) compte Cloudflare reporté avant la mise en ligne R1 ; CA-43 marqué « non mesuré » dans le rapport, sans effet sur le verdict sauf repli WASM multithread. |
 | Q4 | (a) coût des collisions mesuré au lot « impacts » de R1 (risque consigné). |
 | C1 | Les scripts d'expérience de l'astrophysicist vont dans `tools/rebound-oracle/` (arborescence c4) ; `tools/physics-lab/` abandonné. |
+
+---
+
+## 11. Amendement D21 — masses-tests à pas découplés (orchestrateur, 2026-10-13)
+
+Sources : décision owner D21, [ADR-0009](../adr/0009-masses-tests-pas-decouples-blocs.md),
+[masses-tests-pas-decouples.md](../physics/masses-tests-pas-decouples.md) (« schéma physique »). Le § 11 prévaut sur
+les sections précédentes en cas de conflit.
+
+### 11.1 Arbitrages
+
+| # | Constat | Décision |
+|---|---|---|
+| A1 | ADR-0009 suppose H ≈ 64 j ; le schéma physique mesure 1,3 km à + 100 ans à 64 j (rejeté) | **H = `dt_max` = 32 j** (schéma physique § 2.4). Les latences d'ADR-0009 règle 6 sont divisées par ~2 |
+| A2 | § 2.2 exclut le limiteur de rencontre EF-24 ; le schéma physique le rend **obligatoire** (sans lui : 91 km à + 100 ans) | Le **limiteur de rencontre généralisé** (schéma § 2.5) entre dans le périmètre, au sous-pas des masses-tests. Restent hors périmètre : test intra-pas, localisation du contact, impacts, rejet de bloc sur contact (ADR-0009 règle 5) |
+| A3 | Options mesurées | **B et C seulement** ; A = référence de test de CA-21 uniquement (ADR-0009) |
+| A4 | Scène `bench` (schéma § 5, options i/ii/iii) | **(i) inchangée** : `bench` reste le test de charge de 300 corps actifs, hors objectif d'optimisation (D19, ADR-0009 règle 10) |
+| A5 | Pistes de réduction (schéma § 4) | Ordre : découplage (B puis C, k réglé) ; **seulement si CA-23 échoue au pire des 3 runs** : d1, puis d3, chacune sous `TOL-35`. Pistes a, a', b, c1, c2, d2 : rejetées |
+| A6 | Synchronisation dure exigée par CA-21 (schéma § 7) alors que les événements sont hors périmètre | API Node de test seulement (I2) : `Simulation.hardSync(tTdbS, {resetPredictor})`, qui coupe tous les sous-pas et le pas massif à `tTdbS`. Pas de message I1 |
+| A7 | Snapshot ≈ 4,2 Mo pour 10⁴ masses-tests contre 1,2 Mo budgétés | Hors prototype (snapshots hors périmètre) ; à arbitrer par solution-architect au lot snapshots de R1 |
+
+### 11.2 Critères modifiés ou ajoutés
+
+| ID | Changement |
+|---|---|
+| CA-10 à CA-12 | En B/C, la sonde passe par le chemin masse-test découplé (pas naturels en blocs, pas négatifs pour CA-12) ; seuils inchangés |
+| CA-15 | Étendu : nombre de sous-pas des masses-tests identique en 1 / 60 / 3 600 tranches, modes B et C |
+| CA-17 (nouveau, informatif) | Scène `r1`, 1 an : sous-pas par an et par masse-test hors de [10 ; 16] ou évaluations par sous-pas > 30 → revue astrophysicist avant les mesures |
+| CA-18 (nouveau) | Sortie dense d'une masse-test contre Kepler (schéma § 7) ≤ `TOL-37` |
+| CA-19 (nouveau) | Indépendance : ajouter, modifier ou supprimer la masse-test P₁ (API de test) ne change pas la trajectoire de P₂ ; bit à bit |
+| CA-20 | Exigé pour B et C ; plus mesuré pour A |
+| CA-21 | Composition imposée des 100 masses-tests et synchronisation dure à T0 + 3,3 ans (schéma § 7) |
+| CA-22 | k = 1, 2, max **et** B ≡ C(k = 1) ; invariance à la cadence de production (warp, taille de l'anneau) |
+| CA-23 / CA-24 | Mesurés pour B et C (12 runs) |
+
+### 11.3 Statistiques ajoutées à `stats` (I1)
+
+`particleSubstepsPerSimYear`, `particleForceEvalsPerSubstep`, `ringLength`, `validatedLagS` (t_M − t_V). Informatives ;
+ne changent jamais le résultat (ADR-0009 règle 9).
 
 ---
 
