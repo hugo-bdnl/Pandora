@@ -263,6 +263,8 @@ les sections précédentes en cas de conflit.
 | A8 | CA-21 : aucune masse-test de `r1` ne croise Mars (q ≥ 1,685 au) ; Terre et Vénus ont un pas naturel < 16 j | Les 10 croiseuses de Mars sont générées par le test (graine consignée, q ∈ [1,30 ; 1,65]) ; les rencontres utilisent Mars, Cérès, Pallas, Vesta (Terre couverte par CA-19 et CA-20) |
 | A9 | CA-12 : I2 n'avance qu'en temps croissant | Pas négatifs du chemin masse-test prouvés par un test unitaire colocalisé dans `src/` (physics-dev), même seuil `TOL-18` |
 | A10 | Résultats de `tests/physics/results/` produits sur un arbre modifié | Régénérés sur un commit propre en L4, avant la campagne |
+| A11 | Mode B plafonne à ~1,05 an/s sur un fil (0,84 an/s en temps réel, mesure Node du 2026-10-13) | B reste défini comme un seul Worker (massif + masses-tests en processus) et est mesuré tel quel ; pas de redéfinition. Le verdict § 7 retient C si B échoue |
+| A12 | Attribution des bornages d'horloge en campagne | `stats` (I1) expose `framesDelayedByBlocks` (frames dues ayant attendu un bloc), informatif |
 
 ### 11.2 Critères modifiés ou ajoutés
 
