@@ -53,8 +53,16 @@ _Mis à jour : 2026-10-13_
   0,998 an/s, 0 bornage ; B : 0,80 an/s (limite d'un fil, échec attendu de CA-23 en B)**.
 - **Fait : L4 porte physique PASS 90/90 sur commit propre `6be20eb`** (résultats commit `905c102`, rapport de
   validation rempli ; aucune alerte CA-16/CA-17).
-- Prochain : **L5 campagne** sur le PC de l'owner (B et C seulement, 12 runs + CA-35/CA-40), PC inoccupé requis.
-- Puis L6 verdict.
+- **L5 campagne 1 (2026-10-13, `aea5077`) : non concluante** (décision orchestrateur). Lecture littérale § 7 :
+  no-go (B et C échouent CA-23/CA-33). Mais : conditions § 5 non conformes (Discord, Wallpaper Engine… actifs,
+  plan d'alimentation non relevé) ; C k = 9 sur `r1` : 36–51 bornages à 22 % d'occupation et
+  `framesDelayedByBlocks` = 0 (artefact probable : rAF non plafonné 800–3 300 Hz, `lead` = 2 frames ≈ 1 ms) ;
+  B `r1` run 1 = 1,0 an/s, 0 bornage. P1, CA-34/37/41/42 PASS largement (GPU 0,86 ms). `bench` C : 0,25 an/s à 68 %
+  d'occupation, non expliqué. Données brutes locales `tests/perf/results/2026-10-13_aea5077/` (289 Mo, hors git).
+- En cours (parallèle, diagnostic sans correction) : **render-dev** (cause des bornages), **physics-dev** (débit
+  `bench` C, tâches longues B) ; **qa-engineer** corrige le harnais (summarize, règle de commit équivalent, A exclu,
+  ε dans l'étiquette, conditions § 5 consignées, données brutes hors git).
+- Ensuite : décision sur les correctifs → campagne de reprise en conditions conformes → L6 verdict à l'owner.
 
 ## En attente
 
