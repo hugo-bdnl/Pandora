@@ -7,7 +7,7 @@
   },
   "threshold": "TOL-01 (+1 an) = 1 km",
   "pass": true,
-  "commit": "6e1b9dcb841896b555c032a5f28845b968027b1e",
-  "dirtyWorkingTree": true,
-  "recordedAt": "2026-10-13T17:27:21.784Z"
+  "commit": "6be20eb7474753f9d5445c8bc0c0036fa8b5e926",
+  "dirtyWorkingTree": false,
+  "recordedAt": "2026-10-13T17:39:10.334Z"
 }

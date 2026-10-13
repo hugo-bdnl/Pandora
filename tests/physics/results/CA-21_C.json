@@ -964,7 +964,7 @@
   },
   "threshold": "TOL-35 = 1000 m at +100 yr; TOL-35b = 1e-6 x periapsis + 1 km at periapsis + 1 yr against A(eps = 1e-11)",
   "pass": true,
-  "commit": "561197061d3ed06934be94f6d570dd3165466486",
-  "dirtyWorkingTree": true,
-  "recordedAt": "2026-10-13T17:37:54.287Z"
+  "commit": "6be20eb7474753f9d5445c8bc0c0036fa8b5e926",
+  "dirtyWorkingTree": false,
+  "recordedAt": "2026-10-13T17:42:28.882Z"
 }
