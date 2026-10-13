@@ -1,7 +1,9 @@
 # Masses-tests à pas découplés (D21, amendement physique d'ADR-0008)
 
-_Version : 2026-10-12. Propriétaire : `astrophysicist`. Statut : **référence pour l'implémentation** ; les valeurs
-mesurées viennent d'expériences de ce jour (§ 6), à confirmer par la porte physique du prototype (CA-21, CA-23)._
+_Version : 2026-10-12, révisée le 2026-10-13 après revue de l'implémentation (origine de la grille § 2.3, pas d'essai
+initial, réinitialisations § 3, coût mesuré § 4, référence de CA-21 § 7, E5 § 6). Propriétaire : `astrophysicist`.
+Statut : **référence pour l'implémentation** ; les valeurs mesurées viennent des expériences du § 6 et de la porte
+physique du prototype (CA-17, CA-18, CA-21, arbre non commité du 2026-10-13)._
 
 Ce fichier **remplace** la règle « sous-pas des masses-tests alignés sur les fins de pas massifs » de
 [modele-dynamique.md § Validité de la propagation séparée](modele-dynamique.md#validité-de-la-propagation-séparée-adr-0008-bc--exigences-et-réserves)
@@ -67,15 +69,16 @@ masses-tests d'un même niveau partagent les mêmes instants de nœuds, donc **u
 
 | Élément | Règle |
 |---|---|
-| Origine de la grille `t_g` | Époque du scénario (T0 ou saut de date EF-07). Inchangée par les événements |
+| Origine de la grille `t_g` | Époque du scénario (T0 ou saut de date EF-07), puis **ré-ancrée (`t_g = t_s`) à chaque synchronisation dure de toute la population** (§ 3 : événement massif, impact, événement sans effet sur les forces), comme ADR-0009 règle 6. **Jamais** ré-ancrée par un événement sur une seule masse-test (D5), une frame, un snapshot ou une lecture. `t_g` fait partie de l'état de reprise. (Révision du 2026-10-13 : la version du 2026-10-12 disait « inchangée par les événements » ; les deux sont déterministes et de même précision, le ré-ancrage évite la remontée de niveau après une coupe et garde les temps relatifs petits.) |
 | Niveaux | `dt_ℓ = dt_max / 2^ℓ`, ℓ = 0 … ℓ_max ; points de grille `t_g + k dt_ℓ` (k entier). Avec `dt_max` = 32 j = 2 764 800 s = 675 × 2¹² s, `k dt_ℓ` est exact en float64 |
 | `dt_max` | **32 j** en R1 (§ 2.4) |
 | ℓ_max | 31 (`dt_31` = 1,29 ms ≥ `dt_min` = 1 ms d'EF-24). En dessous, on prend `dt_31` : le test intra-pas d'EF-24 couvre le franchissement |
 | Pas visé | `dt_vis = min(dt_PRS23, dt_renc, dt_max)` : `dt_PRS23` suggéré par le pas précédent (Pham et al. 2024 éq. 17, facteur de croissance ≤ 4) ; `dt_renc` = limiteur de rencontre (§ 2.5) |
 | Choix du niveau | Plus petit ℓ tel que `dt_ℓ ≤ dt_vis` |
 | Fin du pas | Prochain point de la grille du niveau ℓ strictement après t : `t_fin = t_g + (⌊(t − t_g)/dt_ℓ⌋ + 1) dt_ℓ` ; si `t_fin − t` < 1 µs, prendre le point suivant. Si t n'est pas aligné sur ce niveau, le pas est plus court que `dt_ℓ` : c'est la règle « montée seulement aux points de synchronisation » |
+| Pas d'essai initial (chargement, apparition d'une masse-test) | `dt_essai = 0,05 / n_local`, `n_local = √(μ☉ / r³)` (au lieu des 0,01 j fixes de modele-dynamique.md, qui restent la règle des corps massifs) ; `r` **héliocentrique** (distance à la primaire), pas barycentrique. Pour toute orbite liée au Soleil, le pas naturel au point courant est ≥ 0,124 / n_local (circulaire : 0,175 / n), donc l'essai est au moins 2,5 fois plus court ; PRS23 rejette s'il est trop long ; près d'un autre corps, le limiteur (§ 2.5) le borne |
 | Rejet | Inchangé (PRS23) : si `dt_new < 0,25 dt`, refaire le pas depuis t avec le niveau issu de `dt_new` |
-| Coupe à une synchronisation dure `t_s` (§ 3) | Si `t_fin > t_s` : `t_fin = t_s`. Le plafond de croissance ×4 du pas suivant s'applique à la longueur **prévue** (avant coupe), pas au pas coupé : une coupe ne doit pas faire repartir la particule de pas minuscules. Le réalignement sur la grille est automatique ensuite |
+| Coupe à une synchronisation dure `t_s` (§ 3) | Si `t_fin > t_s` : `t_fin = t_s`. Le plafond de croissance ×4 du pas suivant s'applique à la longueur **prévue** (avant coupe), pas au pas coupé : une coupe ne doit pas faire repartir la particule de pas minuscules. Avec le ré-ancrage (ligne « Origine »), la particule repart alignée. Recommandé (non bloquant) : pour un départ non aligné sans ré-ancrage (apparition d'une masse-test à `t_e`), appliquer aussi le plafond à `dt_ℓ` plutôt qu'au pas raccourci d'alignement, sinon jusqu'à ~11 sous-pas de remontée (1 s → 32 j) pour cette particule |
 | Temps négatif (CA-12, tir visé EF-23) | Mêmes règles avec `dt < 0` et la grille prolongée vers le passé |
 
 Pourquoi des blocs plutôt que des pas libres (mesuré, § 6, E3) : les pas libres font 9 % de sous-pas en moins à
@@ -159,9 +162,9 @@ plus ancien des temps courants des masses-tests ; aucun état au-delà de `T_v` 
 | Instant | Type | Exigence physique |
 |---|---|---|
 | Multiples de `dt_max` sur la grille (`t_g + k × 32 j`) : **frontières de fenêtre** | État commun naturel, sans coupe | Toutes les masses-tests y arrivent par construction (niveau 0). Point recommandé pour les snapshots et pour l'état de repli d'une collision |
-| Événement utilisateur qui modifie le champ massif (masse, position ou vitesse d'un corps massif, suppression, apparition d'un corps massif) ; impact massif–massif ; impact masse-test–massif | Synchronisation dure à `t_e` exact | Tous les sous-pas coupés à `t_e` ; état à `t_e` = vraie sortie d'intégrateur (EF-14) ; **réinitialisation du prédicteur de toutes les masses-tests** (b = e = 0, « premier pas »), comme la règle 3 des événements massifs : les dérivées de la force sont discontinues |
-| Événement qui ne modifie aucune force (rayon d'un corps massif, événement sur une autre masse-test) | Synchronisation dure à `t_e`, sans réinitialisation du prédicteur | Coupe à `t_e` (la détection de contact utilise le nouveau rayon à partir de `t_e`) |
-| Événement sur une masse-test (apparition, suppression, modification) | Seule cette masse-test | Les autres masses-tests ne sont ni coupées ni modifiées (indépendance, D5) ; la nouvelle masse-test part de `t_e` avec b = 0 et se réaligne seule sur la grille |
+| Événement utilisateur qui modifie le champ massif (masse, position ou vitesse d'un corps massif, suppression, apparition d'un corps massif) ; impact massif–massif ; impact masse-test–massif | Synchronisation dure à `t_e` exact | Tous les sous-pas coupés à `t_e` ; état à `t_e` = vraie sortie d'intégrateur (EF-14) ; **réinitialisation du prédicteur de l'intégrateur massif** (règle 3 de [modele-dynamique.md § Application des événements](modele-dynamique.md#application-des-événements)) **et de toutes les masses-tests** (b = e = 0, « premier pas ») : les dérivées de la force sont discontinues pour les deux ; grille ré-ancrée en `t_e` |
+| Événement massif qui ne modifie aucune force (rayon d'un corps massif) | Synchronisation dure à `t_e`, sans réinitialisation des prédicteurs | Coupe à `t_e` (la détection de contact utilise le nouveau rayon à partir de `t_e`) ; grille ré-ancrée en `t_e` |
+| Événement sur une masse-test (apparition, suppression, modification) | Seule cette masse-test | Les autres masses-tests ne sont ni coupées ni modifiées (indépendance, D5) ; **pas de ré-ancrage** ; la nouvelle masse-test part de `t_e` avec b = 0 et le pas d'essai du § 2.3, et se réaligne seule sur la grille |
 | Saut de date (EF-07) | Nouveau scénario | Nouvelle origine `t_g` |
 | Snapshots | Pris à un état commun (frontière de fenêtre ou synchronisation dure) | Pour que restaurer puis rejouer soit identique bit à bit (EF-08, EF-15), l'état restauré doit contenir, par masse-test : x, v et leurs résidus compensés, b et e du prédicteur (21 + 21 valeurs), `dt` suggéré, `dt` précédent, indicateur « premier pas » (≈ 52 float64, soit ≈ 4,2 Mo pour 10⁴ ; le budget actuel suppose 1,2 Mo : **à arbitrer par l'architecture**, déjà prévu par ADR-0008, conséquence « état interne entre pas ») |
 | Frames de rendu | Aucune coupe | Position par la sortie dense du sous-pas qui contient `t_frame` (masse-test) et du pas massif qui le contient. Précision : `TOL-37`. Une frame n'est montrée que si `t_frame ≤ T_v` : **l'avance du Worker (`lead`) doit couvrir au moins une fenêtre** (32 j de temps simulé, soit 88 ms réelles à 1 an/s), plus le temps de calcul d'une fenêtre (contrainte pour l'architecture) |
@@ -186,9 +189,17 @@ Projection du débit en mode B (un Worker, scène `r1`) : `coût/an ≈ N_pas/an
 masse-test mesuré en E3), 25,3 évaluations/pas (E3). Incertitude : le coût par évaluation (224 ns) a été mesuré dans le
 régime aligné (15 évaluations/pas) ; ± 30 % à confirmer par CA-23.
 
+**Mesure de l'implémentation (2026-10-13, `tools/perf-scene/measure-blocks.ts`, 2 ans, Node, indicatif, pas la
+campagne)** : 13,1 sous-pas/an/masse-test (rampe de départ incluse ; 12,6 en régime établi), 25,4 évaluations/sous-pas,
+**~295 ns par évaluation tout compris** (deux runs : 0,97 et 1,04 s/an), soit **~1,0 s de calcul par an simulé en
+mode B** au lieu de 0,73 s ; mode C k = 2 : ~0,48 s par shard (mesure physics-dev). Les comptages (sous-pas,
+évaluations) sont ceux du schéma ; l'écart vient du coût par évaluation, qui inclut les frais par sous-pas (limiteur,
+PRS23, prédicteur, table), **sans effet physique**. Conséquence : le mode B seul ne tient plus CA-23 (≤ 80 %) ; C k = 2
+le tient avec ~30 points de marge.
+
 | Piste | Gain estimé | Erreur physique induite (mesurée) | Tolérance | Recommandation |
 |---|---|---|---|---|
-| **Découplage** (D21) : blocs dyadiques, `dt_max` 32 j, limiteur de rencontre | Sous-pas ÷ 22 (286 → 12,8 /an) ; évaluations/pas 15 → 25 ; coût ÷ 13 : **~0,73 s par an simulé** (occupation ~73 %) | Écart max 5,3 m à + 100 ans contre le schéma aligné (médiane 0,3 m) | `TOL-35` (1 km) | **Retenir** (décidé). Passe CA-23 (≤ 80 %) **sans marge** |
+| **Découplage** (D21) : blocs dyadiques, `dt_max` 32 j, limiteur de rencontre | Sous-pas ÷ 22 (286 → 12,8 /an) ; évaluations/pas 15 → 25 ; projeté ~0,73 s par an simulé, **mesuré ~1,0 s** (2026-10-13) | Écart max 5,3 m à + 100 ans contre le schéma aligné (médiane 0,3 m) ; 5,79 m contre A (CA-21) | `TOL-35` (1 km) | **Retenir** (décidé). Mode B seul : échec probable de CA-23 (~100 %) ; C k = 2 : ~48 % |
 | `dt_max` = 64 j au lieu de 32 | −12 % de sous-pas | 1,3 km à + 100 ans (Mercure) | `TOL-35` | **Rejeter** |
 | Pas libres (non dyadiques) | −9 % de sous-pas | Identique | — | **Rejeter** : table massive non partagée, coût par pas plus que doublé (§ 2.3) |
 | (a) Masses-tests insensibles à Cérès, Pallas, Vesta | −3/14 du terme de Newton (~6 % d'une évaluation) | Ceinture : médiane 0,2 / 39 / 2 200 km, 99ᵉ centile 10 / 940 / 35 000 km, max 81 / 11 000 / 143 000 km à + 1 / 10 / 100 ans (rencontres) | `TOL-05` au 99ᵉ centile | **Rejeter** |
@@ -201,10 +212,13 @@ régime aligné (15 évaluations/pas) ; ± 30 % à confirmer par CA-23.
 | (d3) Palier `dt_max` = 128 j au-delà de 20 au | −8 % des évaluations (Kuiper : 11,6 → 3,0 sous-pas/an) | Kuiper : max 4,6 m à + 100 ans (256 j : 31 m ; 512 j : 2,7 km) | `TOL-35` | **Seulement si l'objectif n'est pas atteint** |
 | (d4) Mode C, k Workers de masses-tests | Coût par Worker ÷ k (k = 2 : ~37 %) | Aucune (identité bit à bit, D5) | CA-22 | **Recommandé pour la marge** (sans coût physique ; décision d'architecture) |
 
-**Synthèse pour la marge** (« optimiser jusqu'à l'objectif avec marge, pas au-delà ») : le découplage seul tient
-CA-23 en mode B à ~73 % d'occupation, sans marge. Ordre recommandé pour obtenir la marge : (1) mode C, k = 2
-(sans coût physique) ; (2) seulement si le mode B seul est exigé : d1 (~56 %), puis d3 (~51 %). Les pistes a, a', b
-et d2 sont rejetées. Le niveau de marge exigé relève de l'orchestrateur ou de l'owner.
+**Synthèse pour la marge** (« optimiser jusqu'à l'objectif avec marge, pas au-delà ») : projeté à ~73 %, le mode B
+seul est mesuré à ~100 % d'occupation (2026-10-13) ; C k = 2 à ~48 %. Ordre recommandé, inchangé : (1) mode C, k = 2
+(sans coût physique) ; (2) d1 puis d3 **seulement si C échoue aussi** à CA-23 (pire des 3 runs). Ne pas appliquer d1/d3
+pour « sauver » B : avec le coût mesuré, B + d1 ≈ 76 % et B + d1 + d3 ≈ 70 %, à l'intérieur de la dispersion entre runs
+(~7 % mesurés), donc sans marge, au prix de la marge de `TOL-16` (1,2). Les pistes a, a', b et d2 restent rejetées.
+Avant d1, toute réduction des frais par sous-pas (sans effet physique, résultats bit à bit inchangés) est préférable.
+Le niveau de marge exigé relève de l'orchestrateur ou de l'owner.
 
 ## 5. Scène `bench` (300 corps) : effet physique des corps synthétiques
 
@@ -248,6 +262,7 @@ Scripts locaux non versionnés (consigne de la tâche : écriture limitée à `d
 | E2 | Chemin masse-test sur Kepler | `ParticleShard` de Pandora (aee03e9), Soleil fixe, un seul « pas massif » de 100 ans (pas naturels) ; copie locale instrumentée pour les seuils du correcteur. Kepler e = 0,2, a = 2,5 au, 100 ans, ε = 10⁻⁹ : erreur finale 0,09 m, sortie dense max 0,12 m sur la dernière orbite ; 3,5 itérations par pas en moyenne (25,8 évaluations) |
 | E3 | Découplé contre aligné | Trajectoire massive `r1` par `Ias15Integrator` de Pandora (Newton + 1PN, 100 ans) ; masses-tests 0–199 (ceinture) et 8000–8049 (Kuiper) de `r1` ; schéma aligné = `ParticleShard` du dépôt ; schéma découplé = copie locale (nœuds lus dans le polynôme englobant, blocs ou pas libres, limiteur) ; coupes à + 1 et + 10 ans incluses ; écarts de position à + 1 / 10 / 100 ans |
 | E4 | Variantes de modèle de force | REBOUND 5.2.2 (IAS15, ε = 10⁻⁹, SI, G = 6,6743 × 10⁻¹¹), 14 corps (Newton + 1PN avec réaction sur le Soleil, `additional_forces`), masses-tests de `r1` : 2000 ceinture + 500 Kuiper ; `bench` : 300 corps, 500 + 100 masses-tests. Plancher d'intégration (ε 10⁻¹⁰ contre 10⁻⁹) : ceinture médiane 0,6 m, max 0,19 km à + 100 ans (une rencontre) |
+| E5 (2026-10-13) | Attribution des écarts de rencontre de CA-21 | `tools/physics-lab/ca21-encounter-attribution.ts` : rencontres de CA-21 (même plan, graines 1003, 1004, 1008, 1009), chacune **seule** dans `r1`, Pandora ; écart à périastre + 1 an contre A(ε = 10⁻¹¹). Vesta, périastre 0,0010 au, 3,4 km/s : **A(10⁻⁹) 3 481 m**, B(10⁻⁹) 0,72 m, B(10⁻¹¹) 0,72 m (`TOL-35b` : 1 150 m). Cérès, Vesta à 0,004 au, Mars : tous < 0,06 m. Cause : en A, PRS23 est relatif à l'accélération totale (solaire) et le limiteur EF-24 n'agit que si `b_lin < 2 R_cap` (~530 km pour Vesta) ; le pas global (~1,3 j) dépasse la durée de la rencontre (`d/v` ≈ 0,5 j). B, avec le limiteur généralisé, est le plus exact des deux |
 
 ## 7. Tolérances et validation du schéma découplé
 
@@ -256,7 +271,7 @@ pour que `tests/physics/tolerances-sync.test.ts` suive). Mise à jour de la seul
 
 | Test | Adaptation au schéma découplé | Seuil |
 |---|---|---|
-| CA-21 (D4) : B (et C) contre A, 100 ans | B = schéma découplé (§ 2). Composition imposée des 100 masses-tests : 90 sans rencontre (< 0,01 au), tirées de `r1` (ceinture et Kuiper), dont ≥ 10 croisant l'orbite de Mars (q < 1,67 au) ; 10 en rencontre (périastre < 0,01 au), dont ≥ 3 avec Mars ou la Terre et ≥ 3 avec Cérès, Pallas ou Vesta, chacune avec un pas naturel ≥ 16 j avant l'approche (le limiteur doit agir). Le run inclut une synchronisation dure avec réinitialisation du prédicteur à un instant non aligné (p. ex. modification de la masse de Jupiter à sa propre valeur à T0 + 3,3 ans) | `TOL-35` sans rencontre ; `TOL-35b` avec rencontre (inchangés) |
+| CA-21 (D4) : B (et C) contre A, 100 ans | B = schéma découplé (§ 2). Composition imposée des 100 masses-tests : 90 sans rencontre (< 0,01 au), tirées de `r1` (ceinture et Kuiper), dont ≥ 10 croisant l'orbite de Mars (q < 1,67 au) ; 10 en rencontre (périastre < 0,01 au), dont ≥ 3 avec Mars ou la Terre et ≥ 3 avec Cérès, Pallas ou Vesta, chacune avec un pas naturel ≥ 16 j avant l'approche (le limiteur doit agir). Le run inclut une synchronisation dure avec réinitialisation du prédicteur à un instant non aligné (p. ex. modification de la masse de Jupiter à sa propre valeur à T0 + 3,3 ans) | `TOL-35` sans rencontre ; `TOL-35b` avec rencontre (inchangés). **Référence de la classe « rencontre » à corriger** (E5) : A à ε = 10⁻⁹ n'est pas convergé pour le survol d'un petit corps (3,5 km mesurés, au-delà de `TOL-35b`) ; utiliser A à ε = 10⁻¹¹ jusqu'à périastre + 1 an (≤ 1,2 an, coût faible). En B/C, la synchronisation dure avec réinitialisation doit réinitialiser aussi l'intégrateur massif (§ 3), comme en A |
 | CA-10, CA-11, CA-12 en modes B/C | La sonde est une masse-test : chemin découplé, pas naturels en blocs. Mesuré sur le chemin masse-test (E2, pas libres, 5 orientations, 1000 P) : e = 0 : 6,8 × 10⁻¹² à 5,0 × 10⁻¹¹ ; e = 0,9 : 1,9 × 10⁻¹⁰ à 1,16 × 10⁻⁹. CA-12 exige des pas négatifs sur le chemin masse-test (§ 2.3) | `TOL-16`, `TOL-17`, `TOL-18` (inchangés) |
 | Sortie dense (rendu) | Nouveau | `TOL-37` |
 | CA-15 (découpage de l'avance) | Inchangé ; il vérifie aussi que le rendu ne coupe aucun sous-pas de masse-test | Égalité bit à bit |

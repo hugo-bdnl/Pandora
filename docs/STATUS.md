@@ -47,11 +47,13 @@ _Mis à jour : 2026-10-13_
   `2698744`) : `dt_max` = 32 j, blocs dyadiques, limiteur de rencontre généralisé obligatoire, TOL-37 ; projection
   ~0,73 s/an en mode B (CA-23 sans marge ; marge via mode C k = 2). Spec 001 amendée § 11 (arbitrages A1–A7 :
   H = 32 j, limiteur dans le périmètre, `bench` inchangé, pistes d1/d3 seulement si CA-23 échoue, `hardSync` de test).
-- En cours (parallèle, fichiers disjoints) : **physics-dev** implémente ADR-0009 dans `src/` (+ réserves dtMax dans
-  l'état de reprise, test dtMaxS, borne de temps ≤ 1 µs ; mesure rapide B / C k = 2) ; **qa-engineer** adapte la
-  porte physique dans `tests/physics/` (CA-15, 17–22, TOL-37). Les constats de revue m3–m6 de la session précédente
-  n'ont pas été consignés : la revue du nouveau diff les couvrira.
-- Ensuite : intégration + revues (reviewer, astrophysicist) → commit.
+- Fait (non commité) : implémentation ADR-0009 (physics-dev) + porte physique adaptée (qa). Vérifié : typecheck,
+  271/271 unitaires ; porte physique 89/89 déclarée (CA-21 B : 5,79 m sans rencontre). Mesure Node `r1` : 12,9
+  sous-pas/an/masse-test, 25,4 éval/sous-pas, **mode B ~1,0 s/an (≈ 100 % d'occupation, CA-23 probablement en
+  échec), mode C k = 2 ~0,48 s/an par shard**. Arbitrages A8–A10 consignés (spec § 11).
+- En cours (parallèle, lecture seule sur le code) : **reviewer** (diff vs spec § 11 / ADR-0009) et **astrophysicist**
+  (validité ; ré-ancrage de t_g par `hardSync`, pas initial 0,05/n, prédicteur massif, effet 297 vs 224 ns).
+- Ensuite : corrections éventuelles → commit → L4.
 - Puis L4 porte physique sur commit propre, L5 campagne sur le PC de l'owner, L6 verdict.
 
 ## En attente
