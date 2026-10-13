@@ -51,8 +51,10 @@ _Mis à jour : 2026-10-13_
   en spec § 11). Porte physique 13/13 fichiers, 290/290 unitaires. CA-21 : 5,78 m sans rencontre, rencontres à
   0,24 % de TOL-35b (référence A à ε = 1e-11). Mesures Node `r1` : 12,6 sous-pas/an/masse-test ; **C k = 2 :
   0,998 an/s, 0 bornage ; B : 0,80 an/s (limite d'un fil, échec attendu de CA-23 en B)**.
-- En cours : **L4** (qa-engineer) : porte physique sur commit propre, résultats régénérés.
-- Puis L4 porte physique sur commit propre, L5 campagne sur le PC de l'owner, L6 verdict.
+- **Fait : L4 porte physique PASS 90/90 sur commit propre `6be20eb`** (résultats commit `905c102`, rapport de
+  validation rempli ; aucune alerte CA-16/CA-17).
+- Prochain : **L5 campagne** sur le PC de l'owner (B et C seulement, 12 runs + CA-35/CA-40), PC inoccupé requis.
+- Puis L6 verdict.
 
 ## En attente
 
