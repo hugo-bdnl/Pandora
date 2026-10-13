@@ -23,6 +23,14 @@
  * of the blocks are kept by the shards (`SHARD_RECORD_SETS`) until `block-retire`. Limit: when the frame spacing exceeds
  * about two blocks (more than ~10 years/s at 60 Hz) a forced block start may overwrite a record set that a later warp
  * decrease would need; sampling it then fails with an explicit `shard-error` (-> `internal-error`), never silently. Nothing is started while paused.
+ *
+ * Pre-integration (A14, mode C only: in B the shard shares the thread): while block m is in flight the massive integrator, otherwise idle, already integrates block m + 1
+ * (one natural step per iteration of the production loop, which yields to the event loop every `SLICE_MS`, so the
+ * `shard-sample` answers are not delayed), so that `ring-push(m + 1)` + `block-run(m + 1)` leave at the validation of m without
+ * massive work on the critical path. Only the integration moves in time: the polynomials are still posted to the shards at
+ * the start of their block, in the same messages and order, and the step sequence depends only on the state (ADR-0009 rules
+ * 1 and 9). The ring therefore holds one more block (about 7 MB at n = 300); the Worker has no hard synchronisation (no
+ * generation change in the prototype), the one of `Simulation` / `MassiveTrack.cutAt` discards polynomials after the cut.
  * `paused` (setClock) is sticky until `setClock { paused: false }`.
  *
  * Steady state allocates no ArrayBuffer for frames (pool; `bufferAllocCount` counts the exceptions).
@@ -110,6 +118,8 @@ interface Run {
   cancelStats: (() => void) | null;
   /** Index of the next block to start (modes B and C). */
   blockIndex: number;
+  /** Polynomials integrated ahead (pre-integration) that the shards have not received yet; sent with the next `block-run`. */
+  readonly aheadPushes: Float64Array[];
   /** End of the last validated block, s TDB: frames with t_k <= this can be produced (t_V). */
   validatedTdbS: number;
   /** Blocks before this index are retired: no frame of them can be requested any more (their records and massive polynomials are freed). */
@@ -170,6 +180,11 @@ export class SimWorkerEngine {
   /** Frames that had to wait for a particle block since the last `init` (0 at constant warp once the first blocks are ahead). Diagnostics. */
   get framesDelayedByBlocks(): number {
     return this.run?.blockWaits ?? 0;
+  }
+
+  /** Time reached by the massive integrator, s TDB (ahead of the validated time; modes B and C), or null before `init`. Diagnostics. */
+  get massiveTimeTdbS(): number | null {
+    return this.run?.integrator.timeTdbS ?? null;
   }
 
   /** End of the last validated particle block, s TDB (t_V of ADR-0009; modes B and C), or null before `init`. Diagnostics. */
@@ -316,6 +331,7 @@ export class SimWorkerEngine {
       lastEmittedTdbS: scene.epochTdbS,
       cancelStats: null,
       blockIndex: 0,
+      aheadPushes: [],
       retiredBlocks: 0,
       inlineShardMs: 0,
       blockWaits: 0,
@@ -399,6 +415,7 @@ export class SimWorkerEngine {
   private async produceLoop(run: Run): Promise<void> {
     this.producing = true;
     let sliceStart = this.host.nowMs();
+    let yieldAfterStep = false;
     try {
       for (;;) {
         if (this.run !== run || this.failed || this.paused) return;
@@ -421,19 +438,26 @@ export class SimWorkerEngine {
               run.blockWaits++;
             }
             if (run.blockReportsPending > 0) {
-              await new Promise<void>((resolve) => run.waiters.push(resolve));
-              sliceStart = this.host.nowMs();
-              continue;
+              // The block in flight is late: use the wait to integrate the next one (pre-integration) instead of idling.
+              if (!this.preIntegrateStep(run, target)) {
+                await new Promise<void>((resolve) => run.waiters.push(resolve));
+                sliceStart = this.host.nowMs();
+                continue;
+              }
+              // A frame is waiting for the block in flight: its report must not wait behind another massive step.
+              yieldAfterStep = true;
+            } else {
+              this.startBlock(run);
             }
-            this.startBlock(run);
           }
-        } else if (!this.startAheadBlock(run, target)) {
+        } else if (!this.startAheadBlock(run, target) && !this.preIntegrateStep(run, target)) {
           return;
         }
         const now = this.host.nowMs();
         run.stats.addMassiveBusy(Math.max(0, now - start - run.inlineShardMs));
         run.inlineShardMs = 0;
-        if (now - sliceStart > SLICE_MS) {
+        if (yieldAfterStep || now - sliceStart > SLICE_MS) {
+          yieldAfterStep = false;
           await this.host.yieldToEventLoop();
           sliceStart = this.host.nowMs();
         }
@@ -457,6 +481,27 @@ export class SimWorkerEngine {
     this.retireBlocks(run);
     if (m - run.retiredBlocks >= SHARD_RECORD_SETS) return false;
     this.startBlock(run);
+    return true;
+  }
+
+  /**
+   * Pre-integration (A14): while a block is in flight, takes ONE natural massive step towards the end of the next block to
+   * start, if the production rule will start it. Returns false when there is nothing to do (nothing in flight, block not needed
+   * yet, already covered). The polynomials wait in `aheadPushes` for their `ring-push`. In place of idling: the shards work.
+   */
+  private preIntegrateStep(run: Run, target: number): boolean {
+    // Mode B: the shard computes in this very thread, so integrating ahead would only take its time slices (no parallelism).
+    if (run.track === null || run.options.mode !== "C" || !Number.isFinite(target) || run.blockReportsPending <= 0) return false;
+    const targetBlock = Math.max(0, Math.floor((target - run.scene.epochTdbS) / PARTICLE_DT_MAX_S));
+    const next = run.blockIndex;
+    if (next >= targetBlock + 2) return false;
+    const integrator = run.integrator;
+    if (integrator.timeTdbS >= run.scene.epochTdbS + (next + 1) * PARTICLE_DT_MAX_S) return false;
+    const t0 = integrator.timeTdbS;
+    const evals0 = integrator.forceEvalCount;
+    const iterations0 = integrator.iterationCount;
+    run.track.stepOnce((entry) => run.aheadPushes.push(entry.packed));
+    run.stats.recordMassiveSteps(1, integrator.iterationCount - iterations0, integrator.forceEvalCount - evals0, integrator.timeTdbS - t0);
     return true;
   }
 
@@ -496,7 +541,8 @@ export class SimWorkerEngine {
     const evals0 = integrator.forceEvalCount;
     const iterations0 = integrator.iterationCount;
     const steps0 = integrator.acceptedStepCount;
-    const pushed: Float64Array[] = [];
+    // Starts with what the pre-integration already produced (same polynomials, same order as without it).
+    const pushed = run.aheadPushes.splice(0);
     track.advanceToCover(blockEndTdbS, (entry) => pushed.push(entry.packed));
     run.stats.recordMassiveSteps(
       integrator.acceptedStepCount - steps0,

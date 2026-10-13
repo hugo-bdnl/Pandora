@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FromWorkerMessage, FrameMessage, ReadyMessage } from "../../contracts/index.ts";
-import { stateFrameByteLength } from "../../contracts/index.ts";
+import { DEFAULT_LEAD_FRAMES, minimumFramePoolSize, stateFrameByteLength } from "../../contracts/index.ts";
 import { AU_M } from "./kepler.ts";
 import { FakeSimCore } from "./fake-sim-core.ts";
 import { createFakeScene, sampleFakeScene, SECONDS_PER_JULIAN_YEAR } from "./fake-scene.ts";
@@ -118,7 +118,7 @@ describe("FakeSimCore protocol", () => {
     h.core.handle({ type: "init", sceneUrl: "fake:r1", options: { mode: "B" } });
     const t0 = h.frames()[0].tTdbS;
     h.core.handle({ type: "demand", tPresentTdbS: t0 + 1e12, warpSimSPerRealS: WARP_1YR_PER_S });
-    expect(h.frames().length).toBeLessThanOrEqual(8); // lead 2 + 2 + margin 4
+    expect(h.frames().length).toBeLessThanOrEqual(minimumFramePoolSize(DEFAULT_LEAD_FRAMES) + 4); // pool (lead + 2) + margin 4
   });
 });
 

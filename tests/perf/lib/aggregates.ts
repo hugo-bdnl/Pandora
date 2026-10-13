@@ -26,7 +26,7 @@ export function isRunRecord(x: unknown): x is RunRecord {
 const COLUMNS = [
   "folder", "file", "scene", "option", "k", "eps", "run", "kind", "commit", "dirty", "startedAt", "counted", "exclusion",
   "frameMedianMs", "inferredFrameMedianMs", "vsyncLocked", "frameP99Ms", "inferredFrameP99Ms", "gpuMedianMs", "cpuTotalMedianMs", "missedFrameShare",
-  "simYearsPerS", "workerSimYearsPerS", "clockClamps", "clockGapLosses", "busyRatioMax", "longTaskMaxMs", "longTaskCount", "onmessageMaxMs", "latencyP99Ms",
+  "simYearsPerS", "workerSimYearsPerS", "clockClamps", "clockClampEvents", "clockGapLosses", "busyRatioMax", "longTaskMaxMs", "longTaskCount", "onmessageMaxMs", "latencyP99Ms",
   "stepsPerSimYear", "meanIterationsPerStep", "bufferAllocCountDelta", "vramPeakBytes", "vramDeltaBytes", "heapMainMaxBytes", "heapSimWorkerMaxBytes", "heapParticleWorkerMaxBytes",
 ] as const;
 
@@ -41,7 +41,7 @@ export function renderAggregates(items: readonly LocatedRecord[]): string {
     const cells: (string | number | boolean | null)[] = [
       folder, runName(r), r.scene, r.option, r.k, r.query["eps"] ?? "", r.run, r.kind, r.commit, r.dirtyWorkingTree, r.startedAt, why.length === 0, why.join(" | "),
       m.frameMedianMs, m.inferredFrameMedianMs, m.vsyncLocked, m.frameP99Ms, m.inferredFrameP99Ms, m.gpuMedianMs, m.cpuTotalMedianMs, m.missedFrameShare,
-      m.simYearsPerS, m.workerSimYearsPerS, m.clockClamps, m.clockGapLosses, m.busyRatioMax, m.longTaskMaxMs, m.longTaskCount, m.onmessageMaxMs, m.latencyP99Ms,
+      m.simYearsPerS, m.workerSimYearsPerS, m.clockClamps, m.clockClampEvents ?? null, m.clockGapLosses, m.busyRatioMax, m.longTaskMaxMs, m.longTaskCount, m.onmessageMaxMs, m.latencyP99Ms,
       m.stepsPerSimYear, m.meanIterationsPerStep, m.bufferAllocCountDelta, r.vram.peakBytes, r.vram.deltaBytes, r.heaps.mainMaxBytes, w.sim, w.particles,
       ...cas.flatMap((ca) => {
         const row = r.rows.find((x) => x.ca === ca);

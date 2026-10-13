@@ -50,4 +50,23 @@ describe("PresentationClock", () => {
     c.tick(20_000, 1e9);
     expect(c.gapLossCount).toBe(2);
   });
+  it("groups clamped ticks less than 50 ms apart into one event (clockClampEvents, A16)", () => {
+    const c = new PresentationClock(0, 1);
+    c.start(0);
+    c.tick(16, 0); // clamp 1 (event 1)
+    c.tick(32, 0); // 16 ms later: same event
+    c.tick(70, 0); // 38 ms later: same event
+    expect(c.clampCount).toBe(3);
+    expect(c.clampEventCount).toBe(1);
+    c.tick(120, 0); // 50 ms after the last clamp: new event
+    c.tick(136, 0);
+    expect(c.clampCount).toBe(5);
+    expect(c.clampEventCount).toBe(2);
+    c.tick(5_000, 1e9); // free tick: no clamp
+    c.tick(5_016, 1e9);
+    expect(c.clampEventCount).toBe(2);
+    c.tick(10_000, 0);
+    expect(c.clampCount).toBe(6);
+    expect(c.clampEventCount).toBe(3);
+  });
 });

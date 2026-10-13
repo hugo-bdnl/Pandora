@@ -57,6 +57,11 @@ export class HdrPipeline {
     r.render(scene, camera);
   }
 
+  /** Binds the HDR target so that `compileAsync` builds the programs of the real (linear) output. */
+  bindTarget(): void {
+    this.renderer.setRenderTarget(this.target);
+  }
+
   renderPost(): void {
     const r = this.renderer;
     this.bloom.render(r, this.target, this.target, 0, false);

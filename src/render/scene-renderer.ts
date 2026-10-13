@@ -7,7 +7,7 @@
  *  - HDR half-float target with 4x MSAA, bloom, ACES tone mapping (budget-performance.md 1);
  *  - optional GPU timer queries per section (EXT_disjoint_timer_query_webgl2).
  */
-import { PerspectiveCamera, Vector2, WebGLRenderer } from "three";
+import { type Object3D, PerspectiveCamera, Vector2, WebGLRenderer } from "three";
 import type { BodyDescriptor } from "../contracts/index.ts";
 import type { InterpolatedState } from "../bridge/interpolator.ts";
 import { CAMERA_VFOV_DEG, type CameraPose } from "../navigation/camera-pose.ts";
@@ -44,6 +44,10 @@ export interface RendererInfo {
   readonly texturedBodies: number;
   readonly syntheticBodies: number;
   readonly particles: number;
+  /** Duration of the start-up shader warm-up (A15), ms. */
+  readonly warmupMs: number;
+  /** Programs alive right after the warm-up; the count must not grow afterwards. */
+  readonly programsAfterWarmup: number;
 }
 
 export interface SceneFrameStats {
@@ -66,6 +70,8 @@ export class PandoraRenderer {
   private readonly options: RendererOptions;
   private readonly bodyCount: number;
   private readonly particleCount: number;
+  private warmupMs = 0;
+  private programsAfterWarmup = 0;
   readonly sceneStats: SceneFrameStats = { drawCalls: 0, triangles: 0, programs: 0, geometries: 0, textures: 0 };
 
   private constructor(options: RendererOptions, bodies: readonly BodyDescriptor[], particleCount: number, textures: TextureSet) {
@@ -112,9 +118,41 @@ export class PandoraRenderer {
     const visuals = bodies.map((b) => visualForBodyId(b.id)).filter((v): v is NonNullable<typeof v> => v !== null);
     const textures = await loadTextures(requiredTextures(visuals.length > 0 ? visuals : BODY_VISUALS), maxAnisotropy);
     const r = new PandoraRenderer(options, bodies, particleCount, textures);
-    await r.renderer.compileAsync(r.objects.scene, r.camera);
     for (const t of textures.values()) r.renderer.initTexture(t);
+    await r.warmUp();
     return r;
+  }
+
+  /**
+   * A15: links every program the frame loop will need before the first counted frame. Programs are
+   * compiled against the HDR target (linear output), then the whole scene is drawn once with frustum
+   * culling off and the post chain is run once. Frustum flags are restored, the canvas is cleared to
+   * black afterwards (the dummy image is erased) and no simulation state is touched.
+   */
+  private async warmUp(): Promise<void> {
+    const t0 = performance.now();
+    const { scene } = this.objects;
+    this.pipeline.bindTarget();
+    await this.renderer.compileAsync(scene, this.camera);
+    const culled: { object: Object3D; frustumCulled: boolean }[] = [];
+    scene.traverse((o) => {
+      culled.push({ object: o, frustumCulled: o.frustumCulled });
+      o.frustumCulled = false;
+    });
+    try {
+      this.pipeline.renderScene(scene, this.camera);
+      this.pipeline.renderPost();
+    } finally {
+      for (const { object, frustumCulled } of culled) object.frustumCulled = frustumCulled;
+    }
+    // renderPost drew the dummy image to the canvas: clear it so no stray frame stays visible.
+    this.renderer.setRenderTarget(null);
+    this.renderer.setClearColor(0x000000, 1);
+    this.renderer.clear(true, true, false);
+    this.renderer.getContext().finish();
+    this.renderer.info.reset();
+    this.warmupMs = performance.now() - t0;
+    this.programsAfterWarmup = this.renderer.info.programs?.length ?? 0;
   }
 
   /** Writes the camera-relative state of the scene. CPU section `render.update`. */
@@ -201,6 +239,8 @@ export class PandoraRenderer {
       texturedBodies: this.objects.visibleBodyCount,
       syntheticBodies: this.objects.syntheticCount,
       particles: this.particleCount,
+      warmupMs: this.warmupMs,
+      programsAfterWarmup: this.programsAfterWarmup,
     };
   }
 

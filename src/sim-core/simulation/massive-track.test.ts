@@ -64,6 +64,37 @@ describe("MassiveTrack", () => {
     expect(Math.abs(ahead.ring.endTdbS - tCut)).toBeLessThan(1e-3);
   });
 
+  it("stepOnce (pre-integration, one step at a time) gives the entries of advanceToCover and a cut in the middle of the pre-integrated span is unchanged (A14)", () => {
+    const blockEnd = 1e9 + 32 * 86_400;
+    const preEnd = 1e9 + 64 * 86_400;
+    const reference = new MassiveTrack(integrator(), true);
+    const stepwise = new MassiveTrack(integrator(), true);
+    // Reference written out here (no use of the track's own stepping): step, then copy into the ring.
+    while (reference.integrator.timeTdbS < preEnd) {
+      const resume = reference.integrator.snapshot();
+      reference.integrator.step();
+      reference.ring.push(reference.integrator.livePolynomial(), resume);
+    }
+    let taken = 0;
+    while (stepwise.timeTdbS < preEnd) {
+      stepwise.stepOnce(() => {
+        taken++;
+      });
+    }
+    expect(taken).toBe(reference.ring.length);
+    sameEntries(reference, stepwise);
+    const tCut = blockEnd + 5.7 * 86_400;
+    const noPre = new MassiveTrack(integrator(), true);
+    noPre.advanceToCover(blockEnd, () => {});
+    for (const track of [reference, stepwise, noPre]) track.cutAt(tCut, () => {}, () => {});
+    sameEntries(reference, noPre);
+    sameEntries(stepwise, noPre);
+    const sa = stepwise.integrator.state();
+    const sb = noPre.integrator.state();
+    for (let i = 0; i < sa.positionM.length; i++) expect(Object.is(sa.positionM[i], sb.positionM[i])).toBe(true);
+    for (let i = 0; i < sa.velocityMPerS.length; i++) expect(Object.is(sa.velocityMPerS[i], sb.velocityMPerS[i])).toBe(true);
+  }, 60_000);
+
   it("cutAt on a step boundary and the continuation afterwards are deterministic", () => {
     const a = new MassiveTrack(integrator(), true);
     a.advanceToCover(1e9 + 30 * 86_400, () => {});

@@ -8,8 +8,11 @@ export type ParticleMode = "A" | "B" | "C";
 /** Default IAS15 tolerance epsilon (modele-dynamique.md, Pham et al. 2024). Dimensionless. */
 export const DEFAULT_EPS = 1e-9;
 
-/** Default number of frames of simulated time the Worker stays ahead of the demand (budget-performance.md). */
-export const DEFAULT_LEAD_FRAMES = 2;
+/**
+ * Default number of frames of simulated time the Worker stays ahead of the demand (budget-performance.md; 4 since
+ * arbitration A13 of spec 001, after the diagnostic of campaign 1). The frame-buffer pool follows: `minimumFramePoolSize`.
+ */
+export const DEFAULT_LEAD_FRAMES = 4;
 
 /** Default frame cadence used to size `lead`, Hz. */
 export const DEFAULT_FRAME_RATE_HZ = 60;

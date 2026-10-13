@@ -5,7 +5,7 @@
  *   ?scene=r1|bench  &mode=A|B|C  &k=<int in [1, hardwareConcurrency]>  &path=full|a|b|c  &logdepth=1|0
  *   &perf=1  &warp=<years per second, > 0>  &eps=<IAS15 epsilon in [1e-16, 1e-3]>
  * Extra (not in I4): &sim=fake|real selects the Worker (default `real`; `fake` is the Keplerian stand-in of lot L2);
- * &lead=<int >= 1> sets the Worker lead in frames (default 2, DEFAULT_LEAD_FRAMES) for clamp experiments.
+ * &lead=<int >= 1> sets the Worker lead in frames (default DEFAULT_LEAD_FRAMES) for clamp experiments.
  */
 import type { ParticleMode } from "../contracts/index.ts";
 import { DEFAULT_EPS, DEFAULT_LEAD_FRAMES } from "../contracts/index.ts";

@@ -36,12 +36,19 @@ export class MassiveTrack {
    * and handed to `onPush` (the Worker forwards it to the shards). The step sequence depends only on the state.
    */
   advanceToCover(tCoverTdbS: number, onPush: (entry: RingEntry) => void): void {
+    while (this.integrator.timeTdbS < tCoverTdbS) this.stepOnce(onPush);
+  }
+
+  /**
+   * One natural step, copied into the ring and handed to `onPush`. Lets the Worker integrate ahead in slices
+   * (pre-integration of the next block while the shards work, A14): the step sequence is the one of `advanceToCover`,
+   * whatever the slicing, since each step depends only on the state.
+   */
+  stepOnce(onPush: (entry: RingEntry) => void): void {
     const it = this.integrator;
-    while (it.timeTdbS < tCoverTdbS) {
-      const resume = this.keepResume ? it.snapshot() : null;
-      it.step();
-      onPush(this.ring.push(it.livePolynomial(), resume));
-    }
+    const resume = this.keepResume ? it.snapshot() : null;
+    it.step();
+    onPush(this.ring.push(it.livePolynomial(), resume));
   }
 
   /**

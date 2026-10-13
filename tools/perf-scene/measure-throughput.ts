@@ -2,14 +2,15 @@
  * Quick headless throughput measurement of the simulation Worker under Node `worker_threads`
  * (indicative, NOT the official campaign of spec 001 section 6, which runs in Chrome via tests/perf):
  *
- *   node tools/perf-scene/measure-throughput.ts [--scene=r1|bench] [--mode=A|B|C] [--k=3] [--seconds=20] [--warmup=4] [--warpYearsPerS=1] [--eps=1e-9]
+ *   node tools/perf-scene/measure-throughput.ts [--scene=r1|bench] [--mode=A|B|C] [--k=3] [--seconds=20] [--warmup=4] [--warpYearsPerS=1] [--eps=1e-9] [--lead=4]
  *
  * A main-thread emulation consumes each frame immediately (release + new demand with the frame time as
  * presented time), so the Worker is never starved by the clock: the reported simulated years per
- * second is its capacity at the chosen frame cadence (60 Hz of simulated time at `warpYearsPerS`, lead 2).
+ * second is its capacity at the chosen frame cadence (60 Hz of simulated time at `warpYearsPerS`, lead `--lead`, default `DEFAULT_LEAD_FRAMES`).
  * Statistics are the `stats` messages of the Worker (I1) averaged over the measurement window.
  */
 import { availableParallelism } from "node:os";
+import { DEFAULT_LEAD_FRAMES } from "../../src/contracts/index.ts";
 import { JULIAN_YEAR_S } from "../../src/sim-core/constants/constants.ts";
 import type { FrameMessage, FromWorkerMessage, ParticleMode, ReadyMessage, WorkerStats } from "../../src/contracts/index.ts";
 import { startNodeSimWorker } from "../../src/sim-worker/node-client.ts";
@@ -26,6 +27,7 @@ const seconds = Number(arg("seconds", "20"));
 const warmupS = Number(arg("warmup", "4"));
 const warp = Number(arg("warpYearsPerS", "1")) * JULIAN_YEAR_S;
 const eps = Number(arg("eps", "1e-9"));
+const lead = Number(arg("lead", String(DEFAULT_LEAD_FRAMES)));
 if (!["r1", "bench"].includes(scene) || !["A", "B", "C"].includes(mode)) throw new RangeError("bad --scene or --mode");
 
 const worker = startNodeSimWorker();
@@ -70,7 +72,7 @@ function onFrame(frame: FrameMessage): void {
   worker.post({ type: "demand", tPresentTdbS: frame.tTdbS, warpSimSPerRealS: warp });
 }
 
-worker.post({ type: "init", sceneUrl: `/data/perf/scene-${scene}.json`, options: { mode, k, eps }, frameRateHz: 60, leadFrames: 2 });
+worker.post({ type: "init", sceneUrl: `/data/perf/scene-${scene}.json`, options: { mode, k, eps }, frameRateHz: 60, leadFrames: lead });
 
 const deadline = performance.now() + (warmupS + seconds) * 1000 + 60_000;
 while (performance.now() - wallStart < (warmupS + seconds) * 1000 || ready === null) {

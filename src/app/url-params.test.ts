@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_LEAD_FRAMES } from "../contracts/index.ts";
 import { parseAppParams } from "./url-params.ts";
 
 const ok = (search: string, cores = 12) => {
@@ -24,7 +25,7 @@ describe("parseAppParams (I4)", () => {
       warpYearsPerS: 1,
       eps: 1e-9,
       sim: "real",
-      leadFrames: 2,
+      leadFrames: DEFAULT_LEAD_FRAMES,
     });
     expect(ok("", 2).k).toBe(1);
     expect(ok("", 1).k).toBe(1);

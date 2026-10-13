@@ -56,7 +56,7 @@ export interface FrameProbe {
   beginFrame(rafTimestampMs: number): number;
   endSection(section: CpuSection, startMs: number): void;
   /** `clockClamps` is the cumulative bridge counter, `pathTimeS` the camera path time (NaN when not started). */
-  endFrame(simTimeTdbS: number, clockClamps: number, pathTimeS: number, clockGapLosses?: number): void;
+  endFrame(simTimeTdbS: number, clockClamps: number, pathTimeS: number, clockGapLosses?: number, clockClampEvents?: number): void;
   onMessage(type: string, handlerMs: number, latencyMs: number | null): void;
   onWorkerStats(stats: WorkerStats): void;
   onGpuResult(frameIndex: number, totalMs: number, sectionMs: Float64Array): void;
@@ -154,6 +154,7 @@ export class PerfProbe implements FrameProbe {
   private readonly simTimeTdbS: Float64Array;
   private readonly clockClamps: Float64Array;
   private readonly clockGapLosses: Float64Array;
+  private readonly clockClampEvents: Float64Array;
   private readonly pathTimeS: Float64Array;
   private readonly phase: Uint8Array;
 
@@ -196,6 +197,7 @@ export class PerfProbe implements FrameProbe {
     this.simTimeTdbS = new Float64Array(n);
     this.clockClamps = new Float64Array(n);
     this.clockGapLosses = new Float64Array(n);
+    this.clockClampEvents = new Float64Array(n);
     this.pathTimeS = new Float64Array(n).fill(Number.NaN);
     this.phase = new Uint8Array(n);
     const m = options.capacityMessages ?? 400_000;
@@ -252,12 +254,13 @@ export class PerfProbe implements FrameProbe {
     this.sections[CPU_SECTIONS.indexOf(section)][i] += this.clock() - startMs;
   }
 
-  endFrame(simTimeTdbS: number, clockClamps: number, pathTimeS: number, clockGapLosses = 0): void {
+  endFrame(simTimeTdbS: number, clockClamps: number, pathTimeS: number, clockGapLosses = 0, clockClampEvents = 0): void {
     const i = this.currentIndex;
     if (i < 0) return;
     this.clockClamps[i] = clockClamps;
     this.pathTimeS[i] = pathTimeS;
     this.clockGapLosses[i] = clockGapLosses;
+    this.clockClampEvents[i] = clockClampEvents;
     let total = 0;
     for (const s of this.sections) total += s[i];
     this.cpuTotalMs[i] = total;
@@ -309,6 +312,7 @@ export class PerfProbe implements FrameProbe {
       latencyMs: col(this.latencyMs),
       simTimeTdbS: col(this.simTimeTdbS),
       clockClamps: col(this.clockClamps),
+      clockClampEvents: col(this.clockClampEvents),
       pathTimeS: col(this.pathTimeS),
       phase: Array.from(this.phase.subarray(0, n)),
     };

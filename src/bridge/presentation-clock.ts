@@ -9,11 +9,16 @@
 /** A real-time gap longer than this (hidden tab, debugger) is not integrated into simulated time. */
 const MAX_REAL_STEP_S = 0.25;
 
+/** Clamped ticks separated by less than this real time belong to the same clamp event (informative, A16). */
+export const CLAMP_EVENT_GAP_MS = 50;
+
 export class PresentationClock {
   private tPresentTdbS: number;
   private lastNowMs = Number.NaN;
   private warpSimSPerRealS: number;
   private clamps = 0;
+  private clampEvents = 0;
+  private lastClampNowMs = Number.NaN;
   private gapLosses = 0;
   private paused = false;
 
@@ -29,6 +34,14 @@ export class PresentationClock {
   /** Number of ticks where presented time was held back by a late Worker. */
   get clampCount(): number {
     return this.clamps;
+  }
+
+  /**
+   * Informative: groups of clamped ticks, two clamped ticks less than `CLAMP_EVENT_GAP_MS` of real time
+   * apart counting as one event. The CA-33 threshold stays on `clampCount` (ticks).
+   */
+  get clampEventCount(): number {
+    return this.clampEvents;
   }
 
   /** Ticks where a real-time gap above 250 ms was dropped from simulated time (time lost, not caught up). */
@@ -73,6 +86,8 @@ export class PresentationClock {
       // Never move backwards if a purge made the newest frame older than the presented time.
       this.tPresentTdbS = Math.max(this.tPresentTdbS, latestFrameTdbS);
       this.clamps++;
+      if (Number.isNaN(this.lastClampNowMs) || nowMs - this.lastClampNowMs >= CLAMP_EVENT_GAP_MS) this.clampEvents++;
+      this.lastClampNowMs = nowMs;
     } else {
       this.tPresentTdbS = proposed;
     }

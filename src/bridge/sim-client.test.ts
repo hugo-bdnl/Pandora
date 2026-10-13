@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_LEAD_FRAMES } from "../contracts/index.ts";
 import type { WorkerPort } from "./worker-port.ts";
 import { SimClient, type BridgeClocks } from "./sim-client.ts";
 import { createInMemoryFakeWorker } from "./fake/in-memory-port.ts";
@@ -127,7 +128,9 @@ describe("SimClient with the fake Worker", () => {
     client.update(0);
     for (let ms = 100; ms <= 500; ms += 100) client.update(ms);
     expect(client.counters.clockClamps).toBeGreaterThan(0);
-    expect(client.presentedTimeTdbS).toBeLessThanOrEqual(createFakeScene("r1").t0TdbS + (2 * WARP) / 60 + 1e-6);
+    expect(client.counters.clockClampEvents).toBeGreaterThan(0);
+    expect(client.counters.clockClampEvents).toBeLessThanOrEqual(client.counters.clockClamps);
+    expect(client.presentedTimeTdbS).toBeLessThanOrEqual(createFakeScene("r1").t0TdbS + (DEFAULT_LEAD_FRAMES * WARP) / 60 + 1e-6);
   });
 
   it("rejects start() when the Worker answers with an error", async () => {

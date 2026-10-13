@@ -59,13 +59,16 @@ describe("PerfProbe", () => {
       const phase = raf < 1000 ? 0 : raf < 3000 ? 1 : 2;
       probe.onMessage("frame", 0.1, phase === 1 ? 2 : 500); // outliers outside the window
       const losses = f < 50 ? 4 : f < 150 ? 5 : f < 250 ? 6 : f < 300 ? 7 : 9; // 4 in warm-up, +1 and +1 in window, +2 after
-      probe.endFrame(0, 0, 0, losses);
+      probe.endFrame(0, 0, 0, losses, losses * 2);
     }
     const s = probe.report().summary;
     expect(s.latencyMsInWindow).toEqual({ count: 200, p50: 2, p99: 2, max: 2 });
     expect(probe.report().messages.latencyMs.max).toBe(500); // run-wide aggregate still includes warm-up and tail
     expect(s.clockGapLossesInWindow).toBe(2);
     expect(s.clockClampsInWindow).toBe(0);
+    const events = probe.report().frames.columns["clockClampEvents"];
+    expect(events[0]).toBe(8); // per-frame cumulative column (A16)
+    expect(events[399]).toBe(18);
   });
 
   it("reports an empty latency window as zeros with count 0", () => {

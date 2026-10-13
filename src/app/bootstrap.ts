@@ -137,7 +137,7 @@ export async function run(): Promise<void> {
       if (rendered === 3) document.body.dataset.pandora = "ready";
     }
     renderer.pollGpu(onGpu);
-    frameProbe.endFrame(state?.tTdbS ?? Number.NaN, client.counters.clockClamps, pathTimeS, client.counters.clockGapLosses);
+    frameProbe.endFrame(state?.tTdbS ?? Number.NaN, client.counters.clockClamps, pathTimeS, client.counters.clockGapLosses, client.counters.clockClampEvents);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);

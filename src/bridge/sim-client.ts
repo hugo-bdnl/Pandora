@@ -62,6 +62,8 @@ export interface BridgeCounters {
   framesRejected: number;
   invalidMessages: number;
   clockClamps: number;
+  /** Informative: groups of clamped ticks less than 50 ms apart (A16). CA-33 stays on `clockClamps`. */
+  clockClampEvents: number;
   clockGapLosses: number;
   starvedUpdates: number;
 }
@@ -89,6 +91,7 @@ export class SimClient {
     framesRejected: 0,
     invalidMessages: 0,
     clockClamps: 0,
+    clockClampEvents: 0,
     clockGapLosses: 0,
     starvedUpdates: 0,
   };
@@ -150,6 +153,7 @@ export class SimClient {
 
     const tPresent = clock.tick(nowMs, this.buffer.latestTimeTdbS);
     this.counters.clockClamps = clock.clampCount;
+    this.counters.clockClampEvents = clock.clampEventCount;
     this.counters.clockGapLosses = clock.gapLossCount;
     this.port.postMessage({ type: "demand", tPresentTdbS: tPresent, warpSimSPerRealS: clock.isPaused ? 0 : clock.warp });
 

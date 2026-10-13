@@ -131,3 +131,35 @@ describe("run conditions parsing", () => {
     expect(parseTopProcesses("[]")).toEqual([]);
   });
 });
+
+describe("clockClampEvents (informative, A16)", () => {
+  const frames = (events: (number | null)[] | undefined) => ({
+    schema: "pandora-perf/1",
+    frames: { count: 6, columns: { tMs: [0, 1, 2, 3, 4, 5], phase: [0, 0, 1, 1, 1, 2], clockClamps: [2, 2, 5, 9, 9, 9], ...(events === undefined ? {} : { clockClampEvents: events }) } },
+  });
+  it("is the column difference over the measurement window, like clockClamps", () => {
+    const m = analyzeRun(frames([1, 1, 2, 3, 3, 3]));
+    expect(m.clockClamps).toBe(7);
+    expect(m.clockClampEvents).toBe(2); // 3 (last frame of phase 1) - 1 (frame before the window)
+  });
+  it("is absent (null) without the column, without error, and does not change the threshold or `missing`", () => {
+    const old = analyzeRun(frames(undefined));
+    expect(old.clockClampEvents).toBeNull();
+    expect(old.clockClamps).toBe(7);
+    expect(old.missing.join(" ")).not.toMatch(/clampEvents/i);
+    expect(analyzeRun(frames([1, 1, 2, 3, 3, 3])).missing).toEqual(old.missing);
+  });
+  it("is written to aggregates.csv and tolerates old records that lack the field", () => {
+    const withIt = analyzeRun(frames([1, 1, 2, 3, 3, 3]));
+    const { clockClampEvents: _drop, ...legacy } = withIt;
+    const rec = (metrics: RunRecord["metrics"]): RunRecord => {
+      const base = { schema: 1 as const, kind: "perf" as const, scene: "bench" as const, option: "B" as const, k: null, run: 1, url: "u", query: {}, commit: "c", dirtyWorkingTree: false, startedAt: "t", chromeVersion: "x", chromeFlags: [], gpu: { unmaskedRenderer: "RX 6700", unmaskedVendor: null, featureStatus: {}, devices: [], valid: true, reason: "ok" }, probeDone: true, perturbedByScreenshots: false, probeExport: null, ownLongTasks: [], consoleErrors: [], vram: { gpuPid: 1, baselineMaxBytes: 1, peakBytes: 2, deltaBytes: 1, csvFile: null, note: "" }, heaps: { mainMaxBytes: 5, workers: [] }, metrics };
+      return { ...base, rows: [], file: "f.json" };
+    };
+    const lines = renderAggregates([{ record: rec(withIt), folder: "" }, { record: rec(legacy as RunRecord["metrics"]), folder: "" }]).trimEnd().split("\n");
+    const col = lines[0]!.split(",").indexOf("clockClampEvents");
+    expect(col).toBeGreaterThan(-1);
+    expect(lines[1]!.split(",")[col]).toBe("2");
+    expect(lines[2]!.split(",")[col]).toBe("");
+  });
+});

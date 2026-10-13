@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_LEAD_FRAMES,
   isFromWorkerMessage,
   isToWorkerMessage,
   minimumFramePoolSize,
@@ -14,7 +15,7 @@ const goodInit = {
   sceneUrl: "/data/perf/scene-r1.json",
   options: { mode: "C", k: 3, eps: 1e-9, pn: true },
   frameRateHz: 60,
-  leadFrames: 2,
+  leadFrames: DEFAULT_LEAD_FRAMES,
 };
 
 function bad(value: unknown): string {
@@ -147,5 +148,6 @@ describe("minimumFramePoolSize", () => {
   it("is leadFrames + 2 (sequences.md 2.1 rule 6)", () => {
     expect(minimumFramePoolSize(2)).toBe(4);
     expect(minimumFramePoolSize(1)).toBe(3);
+    expect(minimumFramePoolSize(DEFAULT_LEAD_FRAMES)).toBe(DEFAULT_LEAD_FRAMES + 2);
   });
 });

@@ -101,8 +101,8 @@ export function renderInvalidRuns(records: readonly RunRecord[]): string {
 export function renderPerfRows(allRecords: readonly RunRecord[]): string {
   const records = allRecords.filter(isCounted);
   const header = [
-    "| Scène | Option | Run | Frame méd. (ms) | p99 (ms) | GPU méd. (ms) | Ans sim./s | Bornages | Occupation max Worker | Tâche longue max (ms) | onmessage max (ms) | Latence p99 (ms) | VRAM pic (Go) | Tas principal / Worker (Mo) | JSON |",
-    "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    "| Scène | Option | Run | Frame méd. (ms) | p99 (ms) | GPU méd. (ms) | Ans sim./s | Bornages | Événements de bornage (info) | Occupation max Worker | Tâche longue max (ms) | onmessage max (ms) | Latence p99 (ms) | VRAM pic (Go) | Tas principal / Worker (Mo) | JSON |",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
   ];
   const lines = records
     .filter((r) => r.kind === "perf")
@@ -111,7 +111,7 @@ export function renderPerfRows(allRecords: readonly RunRecord[]): string {
       const w = workerHeapMaxima(r.heaps.workers);
       const mb = (b: number | null): string => (b === null ? "n/a" : (b / 1e6).toFixed(0));
       const frame = m.vsyncLocked ? m.inferredFrameMedianMs : (m.frameMedianMs ?? m.inferredFrameMedianMs);
-      return `| ${r.scene} | ${r.option}${r.k !== null ? ` (k=${r.k})` : ""} | ${r.run} | ${f(frame)}${m.vsyncLocked ? " (inféré, vsync)" : ""} | ${f(m.frameP99Ms)} | ${f(m.gpuMedianMs)} | ${f(m.simYearsPerS, 9)} | ${m.clockClamps ?? "n/a"} | ${m.busyRatioMax === null ? "n/a" : `${(m.busyRatioMax * 100).toFixed(0)} %`} | ${f(m.longTaskMaxMs)} | ${f(m.onmessageMaxMs)} | ${m.latencyP99Ms === null ? "non mesurée" : f(m.latencyP99Ms)} | ${r.vram.peakBytes === null ? "n/a" : (r.vram.peakBytes / 1e9).toFixed(3)} | ${mb(r.heaps.mainMaxBytes)} / ${mb(w.sim)} | ${runName(r)} |`;
+      return `| ${r.scene} | ${r.option}${r.k !== null ? ` (k=${r.k})` : ""} | ${r.run} | ${f(frame)}${m.vsyncLocked ? " (inféré, vsync)" : ""} | ${f(m.frameP99Ms)} | ${f(m.gpuMedianMs)} | ${f(m.simYearsPerS, 9)} | ${m.clockClamps ?? "n/a"} | ${m.clockClampEvents ?? "n/a"} | ${m.busyRatioMax === null ? "n/a" : `${(m.busyRatioMax * 100).toFixed(0)} %`} | ${f(m.longTaskMaxMs)} | ${f(m.onmessageMaxMs)} | ${m.latencyP99Ms === null ? "non mesurée" : f(m.latencyP99Ms)} | ${r.vram.peakBytes === null ? "n/a" : (r.vram.peakBytes / 1e9).toFixed(3)} | ${mb(r.heaps.mainMaxBytes)} / ${mb(w.sim)} | ${runName(r)} |`;
     });
   return [...header, ...lines].join("\n");
 }

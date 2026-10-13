@@ -44,6 +44,8 @@ export interface PerfReportLike {
     readonly presentedSimYearsPerS?: number | null;
     /** Clock clamps inside phase 1 (probe summary). */
     readonly clockClampsInWindow?: number | null | undefined;
+    /** Informative (A16): clamp events (ticks closer than 50 ms count once) inside phase 1. Absent in older exports. */
+    readonly clockClampEventsInWindow?: number | null | undefined;
     /** Presentation-clock gaps > 250 ms whose simulated time was dropped, inside phase 1 (count of losses). */
     readonly clockGapLossesInWindow?: number | null;
     /** Worker -> main latency of the messages received in phase 1 only. */
@@ -106,6 +108,8 @@ export interface RunMetrics {
   readonly longTaskCount: number;
   /** Clock clamps INSIDE the measurement window (phase 1), never the cumulative counter. */
   readonly clockClamps: number | null;
+  /** Informative only (A16, never a threshold): clamp events inside the window, from the cumulative `clockClampEvents` column or summary. Absent/null in older records. */
+  readonly clockClampEvents?: number | null;
   /** Presentation-clock gaps > 250 ms with lost simulated time, inside the window. */
   readonly clockGapLosses: number | null;
   /** Requested warp, simulated years per real second (P2 target: presented rate >= warp x (1 - 1e-9)). */
@@ -222,6 +226,8 @@ export function analyzeRun(report: PerfReportLike, ownLongTasks: readonly LongTa
 
   const clamps = countInWindow("clockClamps", report.summary?.clockClampsInWindow, cols, inWindow);
   if (clamps === null) missing.push("clock clamps in the window (summary.clockClampsInWindow or clockClamps column)");
+  // Informative: same windowing as clockClamps; a missing column is not an error and not listed in `missing`.
+  const clampEvents = countInWindow("clockClampEvents", report.summary?.clockClampEventsInWindow, cols, inWindow);
   const gapLosses = countInWindow("clockGapLosses", report.summary?.clockGapLossesInWindow, cols, inWindow);
   if (gapLosses === null) missing.push("clock gap losses in the window (summary.clockGapLossesInWindow: old export?)");
   const lat = report.summary?.latencyMsInWindow;
@@ -262,6 +268,7 @@ export function analyzeRun(report: PerfReportLike, ownLongTasks: readonly LongTa
     longTaskMaxMs: inWindow.length > 0 ? (tasks.length > 0 ? max(tasks.map((t) => t.durationMs)) : 0) : null,
     longTaskCount: tasks.length,
     clockClamps: clamps,
+    clockClampEvents: clampEvents,
     simYearsPerS: typeof presented === "number" ? presented : null,
     workerSimYearsPerS: mean(finiteNumbers(stats.map((s) => s.stats.simYearsPerS))),
     busyRatioMaxByWorker: busyByWorker,

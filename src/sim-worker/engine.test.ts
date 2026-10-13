@@ -531,6 +531,96 @@ describe("SimWorkerEngine: block anticipation (ADR-0009 rule 4, R-M2)", () => {
   }, 60_000);
 });
 
+describe("SimWorkerEngine: pre-integration of the next massive block (A14)", () => {
+  const frameRateHz = 10;
+  const deltaS = 0.5 * DAY_S;
+  const warp = deltaS * frameRateHz;
+
+  it("at the validation of block m the massive integrator already covers block m + 1, and does not run further than that", async () => {
+    const scene = subsetScene(20);
+    const host = new LatencyHost(scene, 1_000_000); // block reports are held until the test releases them
+    const engine = makeEngine(host);
+    init(engine, { mode: "C", k: 2 }, { frameRateHz, leadFrames: 2 });
+    await until(() => host.frames().length >= 1, "first frame");
+    expect(engine.massiveTimeTdbS).toBe(scene.epochTdbS);
+    engine.handleMessage({ type: "demand", tPresentTdbS: scene.epochTdbS, warpSimSPerRealS: warp });
+    await settle(host);
+    // The pre-integration yields after each step when a frame is waiting: one macrotask per step, wait for it.
+    await until(() => engine.massiveTimeTdbS! >= scene.epochTdbS + 2 * PARTICLE_DT_MAX_S, "block 1 integrated ahead");
+    await settle(host);
+    // Block 0 is in flight (its report is held): the validated time has not moved, block 1 is already integrated.
+    expect(engine.validatedTimeTdbS).toBe(scene.epochTdbS);
+    expect(engine.massiveTimeTdbS).toBeGreaterThanOrEqual(scene.epochTdbS + 2 * PARTICLE_DT_MAX_S);
+    const massiveAtValidation = engine.massiveTimeTdbS;
+    // Not beyond what the production rule needs (blocks 0 and 1 for a target in block 0): one step past the end of block 1 at most.
+    expect(massiveAtValidation).toBeLessThan(scene.epochTdbS + 3 * PARTICLE_DT_MAX_S);
+    host.tick = 2_000_000;
+    host.releaseDue();
+    await settle(host);
+    // Block 0 validated, block 1 started without any massive work (it was ready), block 2 not needed yet.
+    expect(engine.validatedTimeTdbS).toBeGreaterThanOrEqual(scene.epochTdbS + PARTICLE_DT_MAX_S);
+    expect(engine.massiveTimeTdbS).toBe(massiveAtValidation);
+  }, 60_000);
+
+  it("mode B: the shard shares the thread, so the massive integrator does not run ahead while a block is in flight", async () => {
+    const scene = subsetScene(2000);
+    const host = new TestHost(scene);
+    const engine = makeEngine(host);
+    init(engine, { mode: "B" }, { frameRateHz, leadFrames: 2 });
+    await until(() => host.frames().length >= 1, "first frame");
+    engine.handleMessage({ type: "demand", tPresentTdbS: scene.epochTdbS, warpSimSPerRealS: warp });
+    let checked = 0;
+    // Block 0 is in flight until validated: the massive time stays at the end of block 0 (+ one step), never at block 1.
+    while (engine.validatedTimeTdbS === scene.epochTdbS && checked < 1000) {
+      const t = engine.massiveTimeTdbS!;
+      if (t > scene.epochTdbS) expect(t).toBeLessThan(scene.epochTdbS + 1.5 * PARTICLE_DT_MAX_S);
+      await setImmediatePromise();
+      checked++;
+    }
+    expect(engine.validatedTimeTdbS).toBeGreaterThan(scene.epochTdbS);
+  }, 60_000);
+
+  it("paused: nothing is integrated ahead", async () => {
+    const scene = subsetScene(10);
+    const host = new LatencyHost(scene, 1_000_000);
+    const engine = makeEngine(host);
+    init(engine, { mode: "C", k: 1 }, { frameRateHz, leadFrames: 2 });
+    await until(() => host.frames().length >= 1, "first frame");
+    engine.handleMessage({ type: "setClock", warpSimSPerRealS: warp, paused: true });
+    engine.handleMessage({ type: "demand", tPresentTdbS: scene.epochTdbS, warpSimSPerRealS: warp });
+    await settle(host);
+    expect(engine.massiveTimeTdbS).toBe(scene.epochTdbS);
+  }, 60_000);
+
+  it("changes no result: frames are bit-identical to the Simulation (no pre-integration) in modes B and C, at several warps", async () => {
+    const scene = subsetScene(40);
+    const out = new Float64Array(stateFrameByteLength(14, 40) / 8);
+    let compared = 0;
+    for (const [mode, deltaDays] of [["B", 3], ["C", 0.7], ["C", 6], ["C", 12]] as const) {
+      const host = new TestHost(scene);
+      const engine = makeEngine(host);
+      init(engine, mode === "C" ? { mode, k: 3 } : { mode }, { frameRateHz: 10, leadFrames: 4 });
+      await until(() => host.frames().length >= 1, "first frame");
+      const warpHere = deltaDays * DAY_S * 10;
+      for (let step = 1; step <= 8; step++) {
+        engine.handleMessage({ type: "demand", tPresentTdbS: scene.epochTdbS + step * 12 * DAY_S, warpSimSPerRealS: warpHere });
+        await settle(host);
+      }
+      const frames = host.frames();
+      expect(frames.length).toBeGreaterThan(8);
+      const reference = Simulation.create(scene, { mode: "C", k: 3 });
+      for (const f of frames.slice(1)) {
+        reference.advanceTo(f.tTdbS);
+        reference.frameInto(f.tTdbS, out);
+        const got = new Float64Array(f.buffer);
+        for (let j = 0; j < got.length; j++) expect(Object.is(got[j], out[j]), `${mode} delta ${deltaDays} d, t=${f.tTdbS}, float ${j}`).toBe(true);
+        compared++;
+      }
+    }
+    expect(compared).toBeGreaterThan(40);
+  }, 180_000);
+});
+
 describe("SimWorkerEngine: frames do not depend on the warp (production cadence, D5)", () => {
   it("two warps give bit-identical frames at their common instants (modes B and C)", async () => {
     const scene = subsetScene(40);
