@@ -66,7 +66,12 @@ _Mis à jour : 2026-10-13_
   rendu, compteur d'événements de bornage, C k = 9 + info k = 6, conditions § 5 respectées.
 - **Fait : correctifs A13–A16 commités (`b54376e`)** après revue (M1 mode B corrigé). Porte physique 90/90 sur
   `b54376e`. Mesures Node : `bench` C +36 à +52 % (0,36–0,38 an/s, massif saturé) ; `r1` B 1,25 an/s.
-- Prochain : **campagne 2** `node tests/perf/run-campaign.ts campaign --k 9 --info-k 6 --info-scene both` (owner : fermer Discord, Wallpaper Engine, SteelSeries, Edge) en conditions conformes → L6 verdict à l'owner.
+- Prochain : **campagne 2** `node tests/perf/run-campaign.ts campaign --k 9 --info-k 6 --info-scene both`
+  (~45 min, 18 runs, qa-engineer). **Reportée par l'owner (2026-10-14, fin de session).** Prérequis owner au
+  lancement : fermer Discord, Wallpaper Engine, SteelSeries GG, Edge ; mode d'alimentation « Performances » ;
+  PC inoccupé ; aucun autre agent en parallèle. Avant : `npm run build` puis `npm run preview` (port 4173), et
+  arrêter ce serveur après la campagne. Puis L6 : verdict à l'owner (decision-request), mise à jour d'ADR-0009
+  (`leadFrames` = 4, pré-intégration) par solution-architect. (owner : fermer Discord, Wallpaper Engine, SteelSeries, Edge) en conditions conformes → L6 verdict à l'owner.
 
 ## En attente
 
