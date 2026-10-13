@@ -265,6 +265,12 @@ les sections précédentes en cas de conflit.
 | A10 | Résultats de `tests/physics/results/` produits sur un arbre modifié | Régénérés sur un commit propre en L4, avant la campagne |
 | A11 | Mode B plafonne à ~1,05 an/s sur un fil (0,84 an/s en temps réel, mesure Node du 2026-10-13) | B reste défini comme un seul Worker (massif + masses-tests en processus) et est mesuré tel quel ; pas de redéfinition. Le verdict § 7 retient C si B échoue |
 | A12 | Attribution des bornages d'horloge en campagne | `stats` (I1) expose `framesDelayedByBlocks` (frames dues ayant attendu un bloc), informatif |
+| A13 | Campagne 1 (2026-10-13) : marge de production utile = (lead − 1)·Δ = 16,7 ms ; un retard de Worker de quelques ms au-delà borne l'horloge (diagnostic render-dev) | **`lead` = 4 frames** par défaut (marge utile 50 ms ; mesuré 0 événement sur 4 runs en C k = 9 sans vsync). Coût : latence d'effet ≈ 67 ms au lieu de 33 ms, sous le budget événement (≤ 0,5 s, ADR-0009 règle 6). ADR-0009 (« `leadFrames` = 2 ») à mettre à jour en L6 |
+| A14 | Le Worker massif attend la validation d'un bloc avant d'intégrer le suivant (sérialisation, contraire à ADR-0009 règle 1) | **Pré-intégration** du bloc m + 1 pendant le calcul des shards (conformité ADR, déterminisme inchangé) |
+| A15 | Blocage du fil principal (76–232 ms) au premier dessin d'un programme three.js dans la cible HDR (CA-36) | **Préchauffage du rendu** au démarrage : cible HDR, dessin à blanc de tous les objets hors frustum compris, passage post-traitement complet |
+| A16 | `clockClamps` compte des ticks rAF (× 10 à 30 sans vsync) | Seuil CA-33 inchangé (0) ; ajout d'un compteur informatif d'**événements** de bornage (ticks bornés séparés de < 50 ms) |
+| A17 | k = 9 (12 fils logiques − 3) : contention sur 6 cœurs physiques (p99,9 du retard de production 15,7 ms contre 6,9 ms à k = 2) ; avec pré-intégration, k = 6 bat k = 9 sur `bench` | Campagne 2 : C mesuré à **k = 9** (protocole inchangé, § 6.2) ; runs d'information k = 6 sur `r1` et `bench`. Le réglage de k pour R1 sera fixé au verdict |
+| A18 | Conditions § 5 | Campagne 2 : applications tierces fermées par l'owner, aucun agent en parallèle, plan d'alimentation et processus consignés par le harnais |
 
 ### 11.2 Critères modifiés ou ajoutés
 
