@@ -86,3 +86,51 @@ export function diffWithReference(host: HostInfo, browser: BrowserInfo): string[
   if (browser.devicePixelRatio !== 1) diffs.push(`devicePixelRatio: ${browser.devicePixelRatio} (required 1)`);
   return diffs;
 }
+
+/** CA-30 / section 5 conditions at the start of a run: active power plan and the busiest processes (no admin rights). */
+export interface RunConditions {
+  /** `powercfg /getactivescheme` output, or null when unavailable (see `unavailable`). */
+  readonly powerPlan: string | null;
+  /** Busiest processes right now (instant CPU %, all cores summed, so it can exceed 100), or null when unavailable. */
+  readonly topProcesses: readonly { readonly name: string; readonly cpuPercent: number }[] | null;
+  /** Explicit reasons for anything that could not be read. */
+  readonly unavailable: readonly string[];
+}
+
+const PROCESS_SCRIPT = [
+  "$p = @(Get-CimInstance Win32_PerfFormattedData_PerfProc_Process |",
+  "Where-Object { $_.Name -ne '_Total' -and $_.Name -ne 'Idle' } | Sort-Object PercentProcessorTime -Descending |",
+  "Select-Object -First 10 @{n='name';e={$_.Name}}, @{n='cpuPercent';e={[double]$_.PercentProcessorTime}});",
+  "ConvertTo-Json -InputObject $p -Compress",
+].join(" ");
+
+/** Pure parser of the PowerShell JSON (unit-tested). Tolerates a single object instead of an array. */
+export function parseTopProcesses(stdout: string): { name: string; cpuPercent: number }[] {
+  const parsed: unknown = JSON.parse(stdout);
+  const list = Array.isArray(parsed) ? parsed : [parsed];
+  return list.flatMap((x) => {
+    const e = x as { name?: unknown; cpuPercent?: unknown };
+    return typeof e.name === "string" && typeof e.cpuPercent === "number" ? [{ name: e.name, cpuPercent: e.cpuPercent }] : [];
+  });
+}
+
+/** Windows only. Each failure is recorded in `unavailable` instead of being swallowed. Fixed commands, no user input. */
+export async function readRunConditions(): Promise<RunConditions> {
+  const unavailable: string[] = [];
+  let powerPlan: string | null = null;
+  let topProcesses: { name: string; cpuPercent: number }[] | null = null;
+  try {
+    const { stdout } = await execFileAsync("powercfg", ["/getactivescheme"], { windowsHide: true });
+    powerPlan = stdout.trim() || null;
+    if (powerPlan === null) unavailable.push("powercfg /getactivescheme returned nothing");
+  } catch (e) {
+    unavailable.push(`power plan unavailable: ${(e as Error).message}`);
+  }
+  try {
+    const { stdout } = await execFileAsync("powershell", ["-NoProfile", "-NonInteractive", "-Command", PROCESS_SCRIPT], { windowsHide: true });
+    topProcesses = parseTopProcesses(stdout);
+  } catch (e) {
+    unavailable.push(`process list unavailable: ${(e as Error).message}`);
+  }
+  return { powerPlan, topProcesses, unavailable };
+}

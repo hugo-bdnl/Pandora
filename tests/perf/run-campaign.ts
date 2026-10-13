@@ -6,9 +6,13 @@
  *   node tests/perf/run-campaign.ts run --scene bench --mode B --run 1 [--k 9] [--path full] [--logdepth 1]
  *                                    [--capped]  (CA-35: no uncapped flags, vsync on)
  *                                    [--screenshots] (3 segment captures; perturbs the run, marked as such)
- *   node tests/perf/run-campaign.ts campaign                        protocol step 4: {r1,bench} x {A,B,C} x 3 runs, path=full
+ *   node tests/perf/run-campaign.ts campaign [--k 9] [--info-k 2 [--info-scene r1|bench|both]]
+ *                                    protocol step 4: {r1,bench} x {B,C} x 3 runs, path=full (option A dropped: spec 001
+ *                                    section 11, A3). C runs with k = --k (default 9, budget 6.2). --info-k adds 3 runs of
+ *                                    information (C with that k, default scene r1) in <out>/info-k<k>/, never in the verdict.
+ *                                    --list prints the planned runs and exits without launching a browser.
  *   node tests/perf/run-campaign.ts logdepth --scene bench --mode B   protocol step 6: path=b, logdepth 0 then 1, 3 + 3
- *   node tests/perf/run-campaign.ts summarize <results dir>         Annex A tables from the raw JSON
+ *   node tests/perf/run-campaign.ts summarize <results dir>         Annex A tables from the raw JSON -> summary.md + aggregates.csv
  * Common: --base http://localhost:4173 (production build served statically; `npm run preview`) | http://localhost:5173
  *         (dev server, DRY RUN ONLY), --out <dir>, --dry-run (stops 30 s after load, writes to results/_dryrun),
  *         --sim fake|real (extra URL parameter of render-dev; real needs lot L3), --allow-missing-probe (continue when window.__pandoraPerf is absent; only for dry runs).
@@ -21,9 +25,8 @@
  * and counts all of them, the worst applies) (+ _vram.csv, + screenshots). The analysis is replayable offline
  * (lib/probe-analysis.ts) on these files.
  */
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { cpus } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
@@ -33,10 +36,14 @@ import { BrowserCdp } from "./lib/cdp-browser.ts";
 import { analyzeRun } from "./lib/probe-analysis.ts";
 import type { PerfReportLike } from "./lib/probe-analysis.ts";
 import { checkRenderer, rendererProbe } from "./lib/gpu-validity.ts";
+import { DEFAULT_C_K, optionLabel, planCampaign, validateK } from "./lib/campaign-plan.ts";
+import { isRunRecord, renderAggregates } from "./lib/aggregates.ts";
+import type { LocatedRecord } from "./lib/aggregates.ts";
 import { renderAuxiliary, renderInvalidRuns, renderPerfRows, renderSynthesis, rowsFor } from "./lib/run-record.ts";
 import type { PhysicsResult, RunRecord } from "./lib/run-record.ts";
 import { MEASURED_PATHS, readRepoState } from "../physics/helpers/record.ts";
-import { browserInfoProbe, diffWithReference, readHostInfo } from "./lib/system-info.ts";
+import { browserInfoProbe, diffWithReference, readHostInfo, readRunConditions } from "./lib/system-info.ts";
+import type { RunConditions } from "./lib/system-info.ts";
 import { MEASURE_S, VRAM_SAMPLE_PERIOD_S, WARMUP_S } from "./lib/thresholds.ts";
 import { VramSampler, vramDeltaBytes } from "./lib/vram-sampler.ts";
 
@@ -46,6 +53,7 @@ const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const RESULTS_ROOT = fileURLToPath(new URL("results/", import.meta.url));
 const DEBUG_PORT = 9333;
 const BASELINE_S = 5;
+
 
 const LONG_TASK_INIT_SCRIPT = `
   window.__qaLongTasks = [];
@@ -86,7 +94,7 @@ async function git(args: string[]): Promise<string> {
 
 export function buildUrl(o: Pick<RunOptions, "scene" | "mode" | "k" | "path" | "logdepth" | "eps" | "warp" | "sim" | "base">): { url: string; query: Record<string, string> } {
   const query: Record<string, string> = { scene: o.scene, mode: o.mode, path: o.path, logdepth: o.logdepth, perf: "1", warp: o.warp };
-  if (o.mode === "C") query["k"] = String(o.k ?? Math.max(1, cpus().length - 3));
+  if (o.mode === "C") query["k"] = String(o.k ?? DEFAULT_C_K);
   if (o.eps !== null) query["eps"] = o.eps;
   if (o.sim !== null) query["sim"] = o.sim;
   return { url: `${o.base}/?${new URLSearchParams(query).toString()}`, query };
@@ -124,6 +132,9 @@ async function runOnce(o: RunOptions): Promise<RunRecord> {
     const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
     await context.addInitScript(LONG_TASK_INIT_SCRIPT);
     const page = await context.newPage();
+    // CA-30 / section 5: power plan and busiest processes at the start of the run (no admin rights needed).
+    const conditions = await readRunConditions();
+    if (conditions.unavailable.length > 0) console.error(`conditions: ${conditions.unavailable.join(" ; ")}`);
     const consoleErrors: string[] = [];
     page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
     page.on("pageerror", (e) => consoleErrors.push(`pageerror: ${e.message}`));
@@ -154,7 +165,7 @@ async function runOnce(o: RunOptions): Promise<RunRecord> {
 
     if (!validity.valid) {
       console.error(`INVALID RUN (not counted): ${validity.reason}`);
-      return await writeInvalid(o, url, query, flags, gpu, browser.version());
+      return await writeInvalid(o, url, query, flags, gpu, browser.version(), conditions);
     }
     const navigatedAt = sampler?.now() ?? 0;
     await page.goto(url, { waitUntil: "commit" });
@@ -239,7 +250,7 @@ async function runOnce(o: RunOptions): Promise<RunRecord> {
       heaps,
       metrics,
     };
-    const record: RunRecord = { ...partial, rows: rowsFor(metrics, partial) };
+    const record: RunRecord = { ...partial, conditions, rows: rowsFor(metrics, partial) };
     writeFileSync(join(o.outDir, `${o.label}_${o.stamp}.json`), `${JSON.stringify(record)}\n`);
     return record;
   } finally {
@@ -250,7 +261,7 @@ async function runOnce(o: RunOptions): Promise<RunRecord> {
 }
 
 /** Raw record of a run rejected because the browser did not use the reference GPU (never counted). */
-async function writeInvalid(o: RunOptions, url: string, query: Record<string, string>, flags: string[], gpu: RunRecord["gpu"], chromeVersion: string): Promise<RunRecord> {
+async function writeInvalid(o: RunOptions, url: string, query: Record<string, string>, flags: string[], gpu: RunRecord["gpu"], chromeVersion: string, conditions: RunConditions): Promise<RunRecord> {
   const metrics = analyzeRun({});
   const state = readRepoState();
   const record: RunRecord = {
@@ -258,7 +269,7 @@ async function writeInvalid(o: RunOptions, url: string, query: Record<string, st
     commit: await git(["rev-parse", "--short", "HEAD"]), dirtyWorkingTree: state.dirtyWorkingTree, startedAt: new Date().toISOString(), chromeVersion, chromeFlags: flags, gpu,
     probeDone: false, perturbedByScreenshots: false, probeExport: null, ownLongTasks: [], consoleErrors: [],
     vram: { gpuPid: null, baselineMaxBytes: null, peakBytes: null, deltaBytes: null, csvFile: null, note: "run invalid: no hardware GPU" },
-    heaps: { mainMaxBytes: null, workers: [] }, metrics, rows: [],
+    heaps: { mainMaxBytes: null, workers: [] }, metrics, rows: [], conditions,
   };
   writeFileSync(join(o.outDir, `${o.label}_${o.stamp}.INVALID.json`), `${JSON.stringify(record)}\n`);
   return record;
@@ -292,19 +303,51 @@ function readPhysicsResults(): PhysicsResult[] | undefined {
     });
 }
 
-function summarize(dir: string): void {
-  const records = readdirSync(dir)
-    .filter((f) => f.endsWith(".json") && f !== "config.json" && f !== "summary.json")
-    .map((f) => ({ ...(JSON.parse(readFileSync(join(dir, f), "utf8")) as RunRecord), file: f }));
-  const ctx = { physics: readPhysicsResults(), hasConfig: existsSync(join(dir, "config.json")) };
-  const text = `${renderInvalidRuns(records)}\n\n${renderPerfRows(records)}\n\n${renderSynthesis(records, ctx)}\n\n${renderAuxiliary(records)}\n`;
-  writeFileSync(join(dir, "summary.md"), text);
-  console.log(text);
+/** Files changed between two commits, or null when git cannot tell. Commits are validated (hex only) before use. */
+function diffFiles(fromCommit: string, toCommit: string): string[] | null {
+  const hex = /^[0-9a-f]{4,40}$/i;
+  if (!hex.test(fromCommit) || !hex.test(toCommit)) return null;
+  try {
+    const out = execFileSync("git", ["diff", "--name-only", fromCommit, toCommit, "--"], { cwd: REPO_ROOT, encoding: "utf8" });
+    return out.split(/\r?\n/).filter((l) => l.length > 0);
+  } catch {
+    return null;
+  }
 }
 
-function optionLabel(o: RunOptions): string {
-  const variant = `${o.mode}${o.mode === "C" ? `k${o.k ?? Math.max(1, cpus().length - 3)}` : ""}${o.capped ? "-capped" : ""}${o.path !== "full" ? `-path-${o.path}-logdepth${o.logdepth}` : ""}`;
-  return `${o.scene}_${variant}_run${o.run}`;
+/** Harness run records of one directory (not recursive). microbench.json, config.json... are not runs and are skipped. */
+function loadRecords(dir: string): RunRecord[] {
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".json") && f !== "summary.json")
+    .flatMap((f) => {
+      const parsed: unknown = JSON.parse(readFileSync(join(dir, f), "utf8"));
+      return isRunRecord(parsed) ? [{ ...parsed, file: f }] : [];
+    });
+}
+
+function summarize(dir: string): void {
+  const records = loadRecords(dir);
+  // Sub-directories (info-k2, info-eps...) hold information runs: in the aggregates, never in the verdict.
+  const infoFolders = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+  const located: LocatedRecord[] = [
+    ...records.map((record) => ({ record, folder: "" })),
+    ...infoFolders.flatMap((folder) => loadRecords(join(dir, folder)).map((record) => ({ record, folder }))),
+  ];
+  const ctx = { physics: readPhysicsResults(), hasConfig: existsSync(join(dir, "config.json")), diffFiles };
+  const info = infoFolders.length > 0 ? `
+
+Runs d'information (hors verdict, voir aggregates.csv) : ${infoFolders.map((f) => `${f} (${located.filter((l) => l.folder === f).length})`).join(", ")}` : "";
+  const text = `${renderInvalidRuns(records)}
+
+${renderPerfRows(records)}
+
+${renderSynthesis(records, ctx)}
+
+${renderAuxiliary(records)}${info}
+`;
+  writeFileSync(join(dir, "summary.md"), text);
+  writeFileSync(join(dir, "aggregates.csv"), renderAggregates(located));
+  console.log(text);
 }
 
 function parseDisplayHz(raw: string): number {
@@ -320,6 +363,9 @@ async function main(): Promise<void> {
       scene: { type: "string", default: "bench" },
       mode: { type: "string", default: "B" },
       k: { type: "string" },
+      "info-k": { type: "string" },
+      "info-scene": { type: "string", default: "r1" },
+      list: { type: "boolean", default: false },
       run: { type: "string", default: "1" },
       path: { type: "string", default: "full" },
       logdepth: { type: "string", default: "1" },
@@ -337,6 +383,16 @@ async function main(): Promise<void> {
     },
   });
   const command = positionals[0] ?? "help";
+  const plan = planCampaign({
+    k: values.k === undefined ? undefined : validateK(Number(values.k)),
+    infoK: values["info-k"] === undefined ? null : validateK(Number(values["info-k"]), "--info-k"),
+    infoScene: values["info-scene"] as "r1" | "bench" | "both",
+  });
+  if (command === "campaign" && values.list === true) {
+    for (const p of plan) console.log(`${p.subdir === "" ? "." : p.subdir}/ ${p.scene} ${p.mode}${p.k === null ? "" : ` k=${p.k}`} run ${p.run}`);
+    console.log(`${plan.length} runs, about ${Math.round((plan.length * 150) / 60)} min`);
+    return;
+  }
   const dryRun = values["dry-run"] === true;
   const commit = await git(["rev-parse", "--short", "HEAD"]);
   const date = new Date().toISOString().slice(0, 10);
@@ -365,6 +421,7 @@ async function main(): Promise<void> {
   const exec = async (patch: Partial<RunOptions> & Pick<RunOptions, "scene" | "mode" | "run">): Promise<void> => {
     const o: RunOptions = { ...base, ...patch, label: "", stamp: new Date().toISOString().replace(/[-:.]/g, "") };
     const withLabel: RunOptions = { ...o, label: optionLabel(o) };
+    mkdirSync(withLabel.outDir, { recursive: true });
     const rec = await runOnce(withLabel);
     console.log(`${withLabel.label}: ${rec.rows.map((r) => `${r.ca} ${r.verdict}`).join(", ")}`);
     await sleep(3000);
@@ -378,7 +435,7 @@ async function main(): Promise<void> {
       await exec({ scene, mode, run: Number(values.run) });
       break;
     case "campaign":
-      for (const s of ["r1", "bench"] as const) for (const m of ["A", "B", "C"] as const) for (let r = 1; r <= 3; r++) await exec({ scene: s, mode: m, run: r, path: "full", capped: false });
+      for (const p of plan) await exec({ scene: p.scene, mode: p.mode, k: p.k, run: p.run, path: "full", capped: false, outDir: p.subdir === "" ? outDir : join(outDir, p.subdir) });
       summarize(outDir);
       break;
     case "logdepth":

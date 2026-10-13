@@ -1,0 +1,74 @@
+{
+  "ca": "CA-30",
+  "host": {
+    "cpu": [
+      {
+        "Name": "AMD Ryzen 5 5500                               ",
+        "NumberOfLogicalProcessors": 12
+      }
+    ],
+    "gpu": [
+      {
+        "Name": "AMD Radeon RX 6700",
+        "DriverVersion": "32.0.21045.5002"
+      }
+    ],
+    "ramBytes": 17042100224,
+    "os": {
+      "Caption": "Microsoft Windows 11 Professionnel",
+      "Version": "10.0.26300",
+      "BuildNumber": "26300"
+    },
+    "nodeVersion": "v25.6.1"
+  },
+  "browser": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36",
+    "hardwareConcurrency": 12,
+    "deviceMemoryGiB": null,
+    "devicePixelRatio": 1,
+    "screen": "1920x1080",
+    "crossOriginIsolated": false,
+    "webgl2": true,
+    "unmaskedVendor": "Google Inc. (AMD)",
+    "unmaskedRenderer": "ANGLE (AMD, AMD Radeon RX 6700 (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "extensions": [
+      "EXT_clip_control",
+      "EXT_color_buffer_float",
+      "EXT_color_buffer_half_float",
+      "EXT_conservative_depth",
+      "EXT_depth_clamp",
+      "EXT_disjoint_timer_query_webgl2",
+      "EXT_float_blend",
+      "EXT_polygon_offset_clamp",
+      "EXT_render_snorm",
+      "EXT_texture_compression_bptc",
+      "EXT_texture_compression_rgtc",
+      "EXT_texture_filter_anisotropic",
+      "EXT_texture_mirror_clamp_to_edge",
+      "EXT_texture_norm16",
+      "KHR_parallel_shader_compile",
+      "NV_shader_noperspective_interpolation",
+      "OES_draw_buffers_indexed",
+      "OES_sample_variables",
+      "OES_shader_multisample_interpolation",
+      "OES_texture_float_linear",
+      "OVR_multiview2",
+      "WEBGL_blend_func_extended",
+      "WEBGL_clip_cull_distance",
+      "WEBGL_compressed_texture_s3tc",
+      "WEBGL_compressed_texture_s3tc_srgb",
+      "WEBGL_debug_renderer_info",
+      "WEBGL_debug_shaders",
+      "WEBGL_lose_context",
+      "WEBGL_multi_draw",
+      "WEBGL_polygon_mode",
+      "WEBGL_provoking_vertex",
+      "WEBGL_stencil_texturing"
+    ],
+    "timerQueryWebgl2": true
+  },
+  "chromeVersion": "155.0.8059.40",
+  "diffsWithReference2026_10_11": [],
+  "base": "http://localhost:4173",
+  "surveyedAt": "2026-10-13T21:10:39.381Z"
+}

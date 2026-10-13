@@ -34,6 +34,8 @@ export interface RunRecord {
   readonly heaps: { readonly mainMaxBytes: number | null; readonly workers: readonly { url: string; maxUsedBytes: number }[] };
   readonly metrics: RunMetrics;
   readonly rows: readonly CaRow[];
+  /** Power plan and busiest processes at the start of the run (CA-30, section 5); absent in records before 2026-10-14. */
+  readonly conditions?: { readonly powerPlan: string | null; readonly topProcesses: readonly { name: string; cpuPercent: number }[] | null; readonly unavailable: readonly string[] };
   /** File name of the raw JSON, filled by `summarize` when loading (not written by the harness). */
   readonly file?: string;
 }
@@ -144,10 +146,51 @@ export const ELIGIBILITY_IDS: Readonly<Record<"A" | "B" | "C", readonly string[]
 
 const sameCommit = (a: string, b: string): boolean => a.length > 0 && b.length > 0 && (a.startsWith(b) || b.startsWith(a));
 
-/** Blocking problems of the physics gate (any of them makes the verdict "non concluant"). */
-export function gateProblems(physics: readonly PhysicsResult[] | undefined, campaignCommits: readonly string[]): string[] {
-  if (physics === undefined) return ["porte physique non fournie : résultats tests/physics/results absents"];
+/**
+ * Prefixes whose modification cannot change measured behaviour: a physics gate taken at an earlier commit stays valid
+ * when `git diff <gate commit> <campaign commit>` touches only these paths (orchestrator rule, 2026-10-14).
+ */
+export const NON_CODE_PREFIXES: readonly string[] = ["docs/", "tests/physics/results/", "tests/perf/", ".claude/"];
+
+export const isNonCodePath = (file: string): boolean => NON_CODE_PREFIXES.some((p) => file.replaceAll("\\", "/").startsWith(p));
+
+/** Files changed between two commits (`git diff --name-only`), or null when git cannot tell (unknown commit...). */
+export type DiffFiles = (fromCommit: string, toCommit: string) => readonly string[] | null;
+
+export interface GateAnalysis {
+  readonly problems: readonly string[];
+  /** Informative lines: gate commits accepted through the non-code diff rule, with the compared files. */
+  readonly notes: readonly string[];
+}
+
+/** Blocking problems of the physics gate (any of them makes the verdict "non concluant") and acceptance notes. */
+export function analyzeGate(physics: readonly PhysicsResult[] | undefined, campaignCommits: readonly string[], diff?: DiffFiles): GateAnalysis {
+  if (physics === undefined) return { problems: ["porte physique non fournie : résultats tests/physics/results absents"], notes: [] };
   const problems: string[] = [];
+  const notes: string[] = [];
+  const decided = new Set<string>();
+  /** Commit mismatch: accepted only when the diff touches no code; reported once per (gate commit, campaign commit). */
+  const checkMismatch = (id: string, gateCommit: string, campaignCommit: string): void => {
+    const key = `${gateCommit}|${campaignCommit}`;
+    const short = gateCommit.slice(0, 9);
+    if (diff === undefined) {
+      problems.push(`porte physique : ${id} sur le commit ${short} ≠ campagne ${campaignCommit}`);
+      return;
+    }
+    if (decided.has(key)) return;
+    decided.add(key);
+    const files = diff(gateCommit, campaignCommit);
+    if (files === null) {
+      problems.push(`porte physique : commit ${short} ≠ campagne ${campaignCommit} et git diff indisponible (commit inconnu ?)`);
+      return;
+    }
+    const code = files.filter((f) => !isNonCodePath(f));
+    if (code.length > 0) {
+      problems.push(`porte physique : commit ${short} ≠ campagne ${campaignCommit} et le diff touche du code (${code.length} fichier(s) : ${code.slice(0, 10).join(", ")}${code.length > 10 ? ", ..." : ""})`);
+      return;
+    }
+    notes.push(`porte physique ${short} acceptée pour la campagne ${campaignCommit} : git diff ne touche que ${NON_CODE_PREFIXES.join(", ")}. Fichiers comparés (${files.length}) : ${files.length === 0 ? "aucun" : files.join(", ")}`);
+  };
   for (const ca of GATE_CAS) {
     const own = physics.filter((p) => p.ca === ca);
     if (own.length === 0) problems.push(`porte physique : aucun résultat pour ${ca}`);
@@ -155,13 +198,17 @@ export function gateProblems(physics: readonly PhysicsResult[] | undefined, camp
       if (p.pass !== true) problems.push(`porte physique : ${p.id} en échec (pass = ${String(p.pass)})`);
     }
   }
-  const gateRows = physics.filter((p) => GATE_CAS.includes(p.ca));
-  for (const p of gateRows) {
+  for (const p of physics.filter((x) => GATE_CAS.includes(x.ca))) {
     if (p.commit === undefined) problems.push(`porte physique : ${p.id} sans commit (ancien format : relancer \`npx vitest run tests/physics\`)`);
     else if (p.dirtyWorkingTree !== false) problems.push(`porte physique : ${p.id} mesuré sur un arbre modifié`);
-    else if (campaignCommits.length > 0 && !campaignCommits.every((c) => sameCommit(p.commit!, c))) problems.push(`porte physique : ${p.id} sur le commit ${p.commit!.slice(0, 9)} ≠ campagne ${campaignCommits.join(",")}`);
+    else for (const c of campaignCommits) if (!sameCommit(p.commit, c)) checkMismatch(p.id, p.commit, c);
   }
-  return problems;
+  return { problems, notes };
+}
+
+/** Blocking problems only (see `analyzeGate`). Without `diff`, a gate commit different from the campaign blocks. */
+export function gateProblems(physics: readonly PhysicsResult[] | undefined, campaignCommits: readonly string[], diff?: DiffFiles): string[] {
+  return [...analyzeGate(physics, campaignCommits, diff).problems];
 }
 
 /** Counted perf-like records must all come from one commit (mixing commits invalidates the campaign). */
@@ -222,6 +269,8 @@ export type GoVerdict = "Go" | "Go conditionnel" | "No-go physique" | "No-go ren
 export interface Synthesis {
   readonly blockers: readonly string[];
   readonly warnings: readonly string[];
+  /** Informative notes (gate accepted through the non-code diff rule, with the compared files). */
+  readonly notes: readonly string[];
   readonly groups: readonly { readonly group: Group; readonly rows: readonly GroupCa[] }[];
   readonly retained: "A" | "B" | "C" | null;
   readonly verdict: GoVerdict;
@@ -233,6 +282,8 @@ export interface SynthesisContext {
   readonly physics?: readonly PhysicsResult[] | undefined;
   /** CA-30 `config.json` present in the results directory. */
   readonly hasConfig?: boolean | undefined;
+  /** `git diff --name-only` between two commits: enables the "gate at an earlier, code-identical commit" rule. */
+  readonly diffFiles?: DiffFiles | undefined;
 }
 
 /** Applies spec 001 section 7: gate, option retention (ADR-0008), verdict table. */
@@ -241,7 +292,8 @@ export function synthesize(records: readonly RunRecord[], ctx: SynthesisContext 
   const warnings: string[] = [];
   const counted = records.filter(isCounted);
   blockers.push(...commitProblems(counted));
-  blockers.push(...gateProblems(ctx.physics, [...new Set(counted.map((r) => r.commit))]));
+  const gate = analyzeGate(ctx.physics, [...new Set(counted.map((r) => r.commit))], ctx.diffFiles);
+  blockers.push(...gate.problems);
   if (ctx.hasConfig !== true) blockers.push("CA-30 : config.json absent (sans relevé de configuration, pas de verdict)");
 
   const groups = groupRuns(records).map((group) => ({ group, rows: groupCaRows(group) }));
@@ -281,7 +333,7 @@ export function synthesize(records: readonly RunRecord[], ctx: SynthesisContext 
     reason = `${reason} ; verdict calculé écarté : ${verdict}`;
     verdict = "Non concluant";
   }
-  return { blockers, warnings, groups, retained, verdict, reason };
+  return { blockers, warnings, notes: gate.notes, groups, retained, verdict, reason };
 }
 
 /** CA-32 only blocks on `bench`; r1 values are informative. */
@@ -292,6 +344,7 @@ export function renderSynthesis(records: readonly RunRecord[], ctx: SynthesisCon
   const lines: string[] = [];
   if (s.blockers.length > 0) lines.push("**BLOQUANT**", ...s.blockers.map((b) => `- ${b}`), "");
   if (s.warnings.length > 0) lines.push("Avertissements", ...s.warnings.map((w) => `- ${w}`), "");
+  if (s.notes.length > 0) lines.push("Notes", ...s.notes.map((n) => `- ${n}`), "");
   lines.push("| Scène | Option | CA | Critère | Seuil | Mesuré (par run) | PASS/FAIL/non mesuré (pire des runs) | JSON |", "|---|---|---|---|---|---|---|---|");
   for (const { group, rows } of s.groups) {
     for (const r of rows) lines.push(`| ${group.scene} | ${group.option} | ${r.ca} | ${r.criterion} | ${r.threshold} | ${r.measured.join(" ; ")} | ${r.verdict}${blockingNote(group.scene, r.ca)} | ${r.files.join(", ")} |`);

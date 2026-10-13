@@ -1,0 +1,213 @@
+{
+  "ca": "CA-31",
+  "node": "v25.6.1",
+  "platform": "win32/x64",
+  "chromeVersion": "155.0.8059.40",
+  "runsPerCase": 5,
+  "hypothesisPerCoreInteractionsPerS": [
+    100000000,
+    300000000
+  ],
+  "measuredAt": "2026-10-13T21:11:07.998Z",
+  "nodeMain": [
+    {
+      "label": "massive N=14 (Newton+1PN)",
+      "interactionsPerEval": 91,
+      "runs": 5,
+      "interactionsPerSRuns": [
+        126307047.89765066,
+        128718286.66666663,
+        131741781.59155177,
+        108865812.26837544,
+        111811854.25086103
+      ],
+      "medianInteractionsPerS": 126307047.89765066
+    },
+    {
+      "label": "massive N=300 (Newton+1PN)",
+      "interactionsPerEval": 44850,
+      "runs": 5,
+      "interactionsPerSRuns": [
+        185904381.8647817,
+        187262514.84099996,
+        187604364.9113919,
+        185158535.0493773,
+        187136822.1513326
+      ],
+      "medianInteractionsPerS": 187136822.1513326
+    },
+    {
+      "label": "particles 1e4 x 14 (Newton+1PN)",
+      "interactionsPerEval": 140000,
+      "runs": 5,
+      "interactionsPerSRuns": [
+        211191272.62555513,
+        211565538.38370046,
+        213761575.00965494,
+        213577492.95597324,
+        213717019.6008372
+      ],
+      "medianInteractionsPerS": 213577492.95597324
+    },
+    {
+      "label": "particles 1e4 x 300 (Newton+1PN)",
+      "interactionsPerEval": 3000000,
+      "runs": 5,
+      "interactionsPerSRuns": [
+        273442573.64150304,
+        262246167.5636456,
+        257994095.90434334,
+        273386773.9384297,
+        273351543.7528436
+      ],
+      "medianInteractionsPerS": 273351543.7528436
+    },
+    {
+      "label": "particles 1e4 x 300 (Newton only)",
+      "interactionsPerEval": 3000000,
+      "runs": 5,
+      "interactionsPerSRuns": [
+        275233325.7753388,
+        275789068.64061576,
+        276408258.9471545,
+        274883231.89378554,
+        275844494.6364672
+      ],
+      "medianInteractionsPerS": 275789068.64061576
+    }
+  ],
+  "nodeWorker": [
+    {
+      "label": "massive N=14 (Newton+1PN)",
+      "interactionsPerEval": 91,
+      "runs": 5,
+      "interactionsPerSRuns": [
+        133855923.57346065,
+        132771900.5614329,
+        131278592.0547414,
+        110156493.02034752,
+        110879786.08014247
+      ],
+      "medianInteractionsPerS": 131278592.0547414
+    },
+    {
+      "label": "massive N=300 (Newton+1PN)",
+      "interactionsPerEval": 44850,
+      "runs": 5,
+      "interactionsPerSRuns": [
+        195180703.62100363,
+        195950345.85540038,
+        192851400.10719773,
+        194787072.49174765,
+        195855638.3524081
+      ],
+      "medianInteractionsPerS": 195180703.62100363
+    },
+    {
+      "label": "particles 1e4 x 14 (Newton+1PN)",
+      "interactionsPerEval": 140000,
+      "runs": 5,
+      "interactionsPerSRuns": [
+        213445821.81135362,
+        213798770.97314036,
+        213829433.59158626,
+        213603320.1124915,
+        207506609.90156218
+      ],
+      "medianInteractionsPerS": 213603320.1124915
+    },
+    {
+      "label": "particles 1e4 x 300 (Newton+1PN)",
+      "interactionsPerEval": 3000000,
+      "runs": 5,
+      "interactionsPerSRuns": [
+        271231361.3198886,
+        267012662.33381045,
+        271607860.33147866,
+        272468427.72093725,
+        269777433.6172662
+      ],
+      "medianInteractionsPerS": 271231361.3198886
+    },
+    {
+      "label": "particles 1e4 x 300 (Newton only)",
+      "interactionsPerEval": 3000000,
+      "runs": 5,
+      "interactionsPerSRuns": [
+        265480634.6625938,
+        274563280.9527612,
+        239455956.06781402,
+        244696289.490719,
+        267413046.19114482
+      ],
+      "medianInteractionsPerS": 265480634.6625938
+    }
+  ],
+  "chromeWorker": [
+    {
+      "label": "massive N=14 (Newton+1PN)",
+      "interactionsPerEval": 91,
+      "runs": 5,
+      "interactionsPerSRuns": [
+        109271890,
+        113028673.33333334,
+        106647146.66666667,
+        95074676.66666667,
+        93975396.66666667
+      ],
+      "medianInteractionsPerS": 106647146.66666667
+    },
+    {
+      "label": "massive N=300 (Newton+1PN)",
+      "interactionsPerEval": 44850,
+      "runs": 5,
+      "interactionsPerSRuns": [
+        159516500,
+        166188603.79790857,
+        167832555.81389508,
+        161256747.74994904,
+        157669943.3553475
+      ],
+      "medianInteractionsPerS": 161256747.74994904
+    },
+    {
+      "label": "particles 1e4 x 14 (Newton+1PN)",
+      "interactionsPerEval": 140000,
+      "runs": 5,
+      "interactionsPerSRuns": [
+        190209790.21167788,
+        203865378.20625198,
+        194936708.86366233,
+        205800000,
+        201999333.5544785
+      ],
+      "medianInteractionsPerS": 201999333.5544785
+    },
+    {
+      "label": "particles 1e4 x 300 (Newton+1PN)",
+      "interactionsPerEval": 3000000,
+      "runs": 5,
+      "interactionsPerSRuns": [
+        259567387.68718803,
+        249584026.62229618,
+        246305418.71921182,
+        243348475.01975292,
+        262645914.39815623
+      ],
+      "medianInteractionsPerS": 249584026.62229618
+    },
+    {
+      "label": "particles 1e4 x 300 (Newton only)",
+      "interactionsPerEval": 3000000,
+      "runs": 5,
+      "interactionsPerSRuns": [
+        265052356.01964998,
+        263586072.24466497,
+        246062992.12839016,
+        249667110.51435375,
+        246872942.72789904
+      ],
+      "medianInteractionsPerS": 249667110.51435375
+    }
+  ]
+}
