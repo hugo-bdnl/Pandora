@@ -260,6 +260,9 @@ les sections précédentes en cas de conflit.
 | A5 | Pistes de réduction (schéma § 4) | Ordre : découplage (B puis C, k réglé) ; **seulement si CA-23 échoue au pire des 3 runs** : d1, puis d3, chacune sous `TOL-35`. Pistes a, a', b, c1, c2, d2 : rejetées |
 | A6 | Synchronisation dure exigée par CA-21 (schéma § 7) alors que les événements sont hors périmètre | API Node de test seulement (I2) : `Simulation.hardSync(tTdbS, {resetPredictor})`, qui coupe tous les sous-pas et le pas massif à `tTdbS`. Pas de message I1 |
 | A7 | Snapshot ≈ 4,2 Mo pour 10⁴ masses-tests contre 1,2 Mo budgétés | Hors prototype (snapshots hors périmètre) ; à arbitrer par solution-architect au lot snapshots de R1 |
+| A8 | CA-21 : aucune masse-test de `r1` ne croise Mars (q ≥ 1,685 au) ; Terre et Vénus ont un pas naturel < 16 j | Les 10 croiseuses de Mars sont générées par le test (graine consignée, q ∈ [1,30 ; 1,65]) ; les rencontres utilisent Mars, Cérès, Pallas, Vesta (Terre couverte par CA-19 et CA-20) |
+| A9 | CA-12 : I2 n'avance qu'en temps croissant | Pas négatifs du chemin masse-test prouvés par un test unitaire colocalisé dans `src/` (physics-dev), même seuil `TOL-18` |
+| A10 | Résultats de `tests/physics/results/` produits sur un arbre modifié | Régénérés sur un commit propre en L4, avant la campagne |
 
 ### 11.2 Critères modifiés ou ajoutés
 
