@@ -22,7 +22,8 @@ Chaîne : Rust 1.99.0 (`rust-toolchain.toml`), edition 2024, cargo-nextest 0.9.1
 | ash | 0.38.0+1.3.281 (version de wgpu-hal) | Trappe Vulkan (GT) |
 | winit | 0.30.13 | Fenêtre |
 | egui / egui-wgpu / egui-winit | 0.36.2 | UI de mesure |
-| glam | 0.34.1 | Maths |
+| glam | 0.34.1 | Maths (coords, app, render uniquement ; interdit dans sim, procgen : voir clippy.toml) |
+| log | 0.4.x | Messages de validation wgpu-hal |
 | rayon | 1.12.0 | Parallélisme (noyau `per-target`) |
 | libm | 0.2.16 | `sim::det_math` (D3) |
 | sha2 | 0.10.9 | Hachages (D7, procgen) |

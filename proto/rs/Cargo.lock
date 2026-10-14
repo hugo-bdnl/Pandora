@@ -1907,6 +1907,7 @@ dependencies = [
  "egui-winit",
  "glam",
  "image",
+ "log",
  "pandora-coords",
  "pandora-procgen",
  "pandora-render",
@@ -1942,6 +1943,7 @@ dependencies = [
  "egui-wgpu",
  "glam",
  "image",
+ "log",
  "naga",
  "pandora-coords",
  "pandora-procgen",
@@ -1954,7 +1956,6 @@ dependencies = [
 name = "pandora-sim"
 version = "0.0.0"
 dependencies = [
- "glam",
  "libm",
  "rayon",
  "serde",

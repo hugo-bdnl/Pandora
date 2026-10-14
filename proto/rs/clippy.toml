@@ -1,4 +1,6 @@
 # Spec 002 D3 : fonctions transcendantes uniquement via `sim::det_math` (crate libm) ; FMA explicite interdit.
+# Choix glam (majeur 1) : `sim` et `procgen` n'ont PAS de dépendance à glam (travail en [f64; 3]), car glam
+# appelle la std (CRT MSVC, FMA3 choisi à l'exécution) via des méthodes que clippy ne voit pas. Ne pas l'ajouter.
 # Les crates de rendu (coords, app, render) lèvent cette interdiction par `#![allow(clippy::disallowed_methods)]`
 # car ils ne participent pas au chemin déterministe (sim, procgen, sim-cli).
 disallowed-methods = [
@@ -29,4 +31,31 @@ disallowed-methods = [
     { path = "f64::cbrt", reason = "D3 : utiliser sim::det_math" },
     { path = "f64::hypot", reason = "D3 : utiliser sim::det_math" },
     { path = "f64::mul_add", reason = "D1 : FMA explicite interdit" },
+    { path = "f32::powf", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::powi", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::exp", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::exp2", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::exp_m1", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::ln", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::ln_1p", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::log", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::log2", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::log10", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::sin", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::cos", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::tan", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::sin_cos", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::asin", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::acos", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::atan", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::atan2", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::sinh", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::cosh", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::tanh", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::asinh", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::acosh", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::atanh", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::cbrt", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::hypot", reason = "D3 : utiliser sim::det_math" },
+    { path = "f32::mul_add", reason = "D1 : FMA explicite interdit" },
 ]
