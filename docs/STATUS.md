@@ -46,7 +46,8 @@ _Mis à jour : 2026-10-15_
 4. Fait : spec 002 (`docs/specs/002-prototype-departage-natif.md`) : lots S0–S2 communs, L0/P1–P3/G1–G5 par
    variante (-rs, -cpp), Q1–Q4 mesure et rapport ; CA éliminatoires CA-01 à CA-40. Orchestrateur : plafond
    3 semaines calendaires, code jetable sur branche `feat/proto-departage`, non fusionné dans `main`.
-   Prochain : lancer S0 (qa-engineer), puis S1, S2, L0-rs, L0-cpp en parallèle. Owner : ~2 h 30 au total
+   S0 fait (`def5a17`, 18/18). En cours (branche `feat/proto-departage`) : S1 (qa-engineer), S2 (render-dev),
+   L0-rs et L0-cpp (render-dev, une instance par variante). Puis P1/G1 par variante. Owner : ~2 h 30 au total
    (campagne Q3 ~1 h 30 PC indisponible, revue visuelle 30 min, décision 15 min) ; PC sollicité ~2 semaines.
 5. Puis : choix final du langage (owner) et ADR de plateforme.
 6. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
