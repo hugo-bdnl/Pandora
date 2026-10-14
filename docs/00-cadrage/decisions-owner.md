@@ -23,6 +23,10 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D19 | 2026-10-11 | Go partiel du prototype | Si la scène R1 passe mais pas la scène 300 corps : go conditionnel, R1 en TypeScript, portage WASM obligatoire avant R1.1 | Option recommandée retenue. |
 | D20 | 2026-10-11 | ADR 0007 et 0008 | Acceptés : ArrayBuffer transférables + hébergement Cloudflare Pages ; masses-tests propagées séparément, option tranchée par le prototype | — |
 | D21 | 2026-10-12 | Débit des masses-tests (prototype) | Option A : découpler le pas des masses-tests du pas massif (amendement d'ADR-0008), avant la campagne de mesure. Cause mesurée : 10⁴ particules alignées sur le pas massif de ~1,6 j font 20 à 30 × trop de sous-pas (0,10 an/s mesuré en r1 mode B) | « va pour le A en essayant de trouver s'il est possible de l'optimiser encore plus […] on optimise autant que possible pour l'objectif mais pas de trop » : s'arrêter dès que l'objectif (CA-23/CA-33 avec marge) est atteint. |
+| D22 | 2026-10-15 | Pivot univers | Pivot complet : Pandora devient un simulateur d'univers natif (objectifs U-01 à U-11, [brief-v2-univers.md](brief-v2-univers.md)). Web abandonné ; doc physique et conception des événements conservées ; prototype web et campagne 2 arrêtés. Remplace D01, D02 (vitrine publique), D03 (cible matérielle) ; D19 caduque. | « Si ça doit rebattre les cartes de notre projet entier, alors tant pis » |
+| D23 | 2026-10-15 | Famille technique | Moteur maison natif. Le solution-architect compare Rust + wgpu et C++ / Vulkan (étude + prototype) avant l'ADR | Option recommandée retenue |
+| D24 | 2026-10-15 | Ordre de construction | Physique et événements d'abord : (1) système solaire natif + événements, (2) création de planètes et d'étoiles, (3) galaxie procédurale et exploration, (4) surfaces et environnements, (5) vie et civilisations. Architecture prévue pour l'univers dès l'étape 1 | Option recommandée retenue |
+| D25 | 2026-10-15 | « Spawn » (U-07) | Désigne l'emplacement d'apparition d'un objet créé (système, orbite, position), pas le point de départ de l'utilisateur | — |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
