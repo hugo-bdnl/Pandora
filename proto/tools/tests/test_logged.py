@@ -58,16 +58,66 @@ class AnalyzeTests(unittest.TestCase):
 
 class EnvTests(unittest.TestCase):
     def test_rs_sets_cargo_target_dir(self):
-        root = Path("/r")
-        env = logged.build_env("rs", "physics-dev", root, base={})
+        br = Path("/b")
+        env = logged.build_env("rs", "physics-dev", br, base={})
         self.assertEqual(env["PANDORA_AGENT"], "physics-dev")
-        self.assertEqual(Path(env["CARGO_TARGET_DIR"]),
-                         root / "proto" / "rs" / "target" / "physics-dev")
+        self.assertEqual(env["PANDORA_BUILD_ROOT"], "/b")
+        self.assertEqual(env["CARGO_TARGET_DIR"], "/b/rs/physics-dev")
 
     def test_cpp_has_no_cargo_dir(self):
-        env = logged.build_env("cpp", "a", Path("/r"), base={})
+        env = logged.build_env("cpp", "a", Path("/b"), base={})
         self.assertNotIn("CARGO_TARGET_DIR", env)
         self.assertEqual(env["PANDORA_AGENT"], "a")
+        self.assertEqual(env["PANDORA_BUILD_ROOT"], "/b")
+
+
+class BuildRootTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name) / "repo"
+        (self.root / "proto").mkdir(parents=True)
+        self.cfg = self.root / "proto" / "local.json"
+
+    def log_exists(self):
+        return (self.root / "proto" / "results").exists()
+
+    def test_absent_uses_default_and_creates_it(self):
+        br = logged.resolve_build_root(self.root)
+        self.assertEqual(br, self.root / "proto" / "build-root")
+        self.assertTrue(br.is_dir())
+
+    def test_present_uses_configured_and_creates_it(self):
+        target = Path(self._tmp.name) / "elsewhere" / "b"
+        self.cfg.write_text(json.dumps({"build_root": target.as_posix()}), encoding="utf-8")
+        self.assertEqual(logged.resolve_build_root(self.root), target)
+        self.assertTrue(target.is_dir())
+
+    def test_missing_key_falls_back_to_default(self):
+        self.cfg.write_text("{}", encoding="utf-8")
+        self.assertEqual(logged.resolve_build_root(self.root), self.root / "proto" / "build-root")
+
+    def test_invalid_configs_exit_2_nothing_logged(self):
+        for content in ("{not json", '{"build_root": "relative/dir"}',
+                        '{"build_root": 5}', '{"build_root": ""}', "[]x"):
+            with self.subTest(content=content):
+                self.cfg.write_text(content, encoding="utf-8")
+                code = run(self.root, cmd=[PY, "-c", "raise SystemExit(0)"])
+                self.assertEqual(code, 2)
+                self.assertFalse(self.log_exists())
+
+    def test_env_exported_to_child_rs_and_cpp(self):
+        target = Path(self._tmp.name) / "bld"
+        self.cfg.write_text(json.dumps({"build_root": str(target)}), encoding="utf-8")
+        exp = target.as_posix()
+        src = ("import os, sys; e = os.environ; "
+               "sys.exit(0 if e['PANDORA_BUILD_ROOT'] == sys.argv[1] and e['PANDORA_AGENT'] == 'ag1' "
+               "and e.get('CARGO_TARGET_DIR') == (sys.argv[1] + '/rs/ag1' if sys.argv[2] == 'rs' else e.get('CARGO_TARGET_DIR')) "
+               "else 3)")
+        self.assertEqual(run(self.root, agent="ag1", variant="rs", cmd=[PY, "-c", src, exp, "rs"]), 0)
+        # cpp : CARGO_TARGET_DIR n'est pas fixé par logged.py
+        chk = "import os, sys; sys.exit(0 if os.environ['PANDORA_BUILD_ROOT'] == sys.argv[1] else 3)"
+        self.assertEqual(run(self.root, agent="ag1", variant="cpp", cmd=[PY, "-c", chk, exp]), 0)
 
 
 class MainTests(unittest.TestCase):
@@ -120,13 +170,6 @@ class MainTests(unittest.TestCase):
         run(self.root, lot="T1", variant="cpp", cmd=[PY, "-c", "pass"])
         self.assertEqual(len(self.records()), 2)
         self.assertEqual(len(self.records("cpp-T1.jsonl")), 1)
-
-    def test_env_passed_to_child(self):
-        code_src = ("import os, sys; "
-                    "ok = os.environ['PANDORA_AGENT'] == 'ag1' and "
-                    "os.environ['CARGO_TARGET_DIR'].replace(chr(92), '/').endswith('proto/rs/target/ag1'); "
-                    "sys.exit(0 if ok else 3)")
-        self.assertEqual(run(self.root, agent="ag1", cmd=[PY, "-c", code_src]), 0)
 
     def test_cwd_defaults_to_variant_dir(self):
         vdir = self.root / "proto" / "rs"

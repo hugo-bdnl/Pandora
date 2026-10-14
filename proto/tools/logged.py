@@ -9,6 +9,10 @@ Lance la commande (sortie fusionnée stdout+stderr, relayée en direct), puis aj
 ligne JSON à proto/results/agent-log/<variante>-<lot>.jsonl. Le code de sortie de la
 commande est propagé. Bibliothèque standard uniquement.
 
+Racine de build hors dépôt : "build_root" de proto/local.json (non versionné), sinon
+proto/build-root. Exportée en PANDORA_BUILD_ROOT ; pour rs, CARGO_TARGET_DIR=<racine>/rs/<agent>.
+local.json invalide : erreur, code 2, rien n'est lancé ni journalisé.
+
 Répertoire d'exécution : proto/<variante>/ s'il existe (spec § 3.3), sinon le répertoire
 courant ; --cwd force un répertoire.
 """
@@ -29,6 +33,7 @@ VARIANTS = ("rs", "cpp")
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")  # sûr pour un nom de fichier
 MAX_FIRST_ERROR = 300
 EXIT_NOT_FOUND = 127
+EXIT_CONFIG = 2
 
 ERROR_RES = [re.compile(p) for p in (
     r"^\s*error\[E\d+\]",                      # rustc
@@ -75,11 +80,46 @@ def repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
-def build_env(variant: str, agent: str, root: Path, base: dict | None = None) -> dict:
+class ConfigError(Exception):
+    """proto/local.json invalide."""
+
+
+def resolve_build_root(root: Path) -> Path:
+    """Racine de build : proto/local.json (`build_root`) ou <dépôt>/proto/build-root.
+
+    Valide le fichier (JSON, chaîne, chemin absolu) et crée le dossier.
+    """
+    cfg = root / "proto" / "local.json"
+    if not cfg.is_file():
+        build_root = root / "proto" / "build-root"
+    else:
+        try:
+            data = json.loads(cfg.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ConfigError(f"{cfg}: JSON illisible ou invalide ({exc})") from exc
+        value = data.get("build_root") if isinstance(data, dict) else None
+        if value is None:
+            build_root = root / "proto" / "build-root"
+        elif not isinstance(value, str) or not value.strip():
+            raise ConfigError(f"{cfg}: build_root doit être une chaîne non vide")
+        else:
+            build_root = Path(value)
+            if not build_root.is_absolute():
+                raise ConfigError(f"{cfg}: build_root doit être un chemin absolu (reçu {value!r})")
+    try:
+        build_root.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise ConfigError(f"impossible de créer la racine de build {build_root}: {exc}") from exc
+    return build_root
+
+
+def build_env(variant: str, agent: str, build_root: Path, base: dict | None = None) -> dict:
     env = dict(os.environ if base is None else base)
+    brs = build_root.as_posix()
     env["PANDORA_AGENT"] = agent
+    env["PANDORA_BUILD_ROOT"] = brs
     if variant == "rs":
-        env["CARGO_TARGET_DIR"] = str(root / "proto" / "rs" / "target" / agent)
+        env["CARGO_TARGET_DIR"] = f"{brs}/rs/{agent}"
     return env
 
 
@@ -134,12 +174,17 @@ def run_command(cmd: list[str], cwd: Path | None, env: dict) -> tuple[int, str]:
 def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     ns = parse_args(sys.argv[1:] if argv is None else argv)
     root = root or repo_root()
+    try:
+        build_root = resolve_build_root(root)
+    except ConfigError as exc:
+        sys.stderr.write(f"error: {exc}\n")
+        return EXIT_CONFIG
     if ns.cwd:
         cwd = Path(ns.cwd)
     else:
         vdir = root / "proto" / ns.variant
         cwd = vdir if vdir.is_dir() else None
-    env = build_env(ns.variant, ns.agent, root)
+    env = build_env(ns.variant, ns.agent, build_root)
 
     start = datetime.now().astimezone()
     t0 = time.perf_counter()
