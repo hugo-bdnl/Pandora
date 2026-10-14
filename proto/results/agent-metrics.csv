@@ -1,3 +1,3 @@
 Lot,Variante,Agent,Modèle,Appels,Builds,Builds en échec,Erreurs compil.,Itér. 1er vert,Défauts bloquants,Défauts majeurs,Défauts mineurs,Plantages / ASan,Jetons,Appels d'outils,Durée (min),Dépassement,Interventions
-L0,rs,render-dev,opus,1,14,4,7,4,,,,,96786,23,9.9,non,aucune
-L0,cpp,render-dev,opus,1,15,8,320,5,,,,,151762,94,29.2,non,"aucune ; notes : 2 échecs journalisés à tort en code 0 (bug x.cmd, lignes 1 et 4), 1 appel hors journal (clang-format -i), itér. 1er vert incertaine"
+L0,rs,render-dev,opus,1,14,4,7,4,0,2,4,,96786,23,9.9,non,aucune
+L0,cpp,render-dev,opus,1,15,8,320,5,0,2,4,,151762,94,29.2,non,"aucune ; notes : 2 échecs journalisés à tort en code 0 (bug x.cmd, lignes 1 et 4), 1 appel hors journal (clang-format -i), itér. 1er vert incertaine"

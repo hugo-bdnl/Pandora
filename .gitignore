@@ -30,3 +30,4 @@ proto/cpp/vcpkg_installed/
 proto/results/**/raw/
 __pycache__/
 proto/shared/assets/textures/*.png
+proto/local.json

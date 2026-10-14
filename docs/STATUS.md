@@ -47,7 +47,11 @@ _Mis à jour : 2026-10-15_
    variante (-rs, -cpp), Q1–Q4 mesure et rapport ; CA éliminatoires CA-01 à CA-40. Orchestrateur : plafond
    3 semaines calendaires, code jetable sur branche `feat/proto-departage`, non fusionné dans `main`.
    Faits : S0 (`def5a17`), S2 (`153f51b`, HYG mag ≤ 9,5, PNG régénérables non versionnés), S1 (`4f86b12`, check
-   scènes PASS, MANIFEST vérifié ; débit TS bruité → re-mesure en Q3). En cours : L0-rs, L0-cpp. Puis P1/G1.
+   scènes PASS, MANIFEST vérifié ; débit TS bruité → re-mesure en Q3). L0-rs (`b1184ad`) et L0-cpp (`687136d`)
+   faits, revus (chacun 0 bloquant / 2 majeurs / 4 mineurs, métriques dans `proto/results/agent-metrics.csv`).
+   Disque C: plein → sorties de build sur `D:/pandora-build` via `proto/local.json` (non versionné) et
+   `logged.py` (PANDORA_BUILD_ROOT). En cours : adaptation logged.py, puis correction L0 (appel 2/3 max) des
+   deux variantes dans le même message, puis P1/G1.
    À mettre dans les briefs P2 : échantillonnage par sortie dense du pas naturel (pas de `step_to`), sinon CA-11
    faussé. Avant toute publication : trancher le ShareAlike de HYG (CC BY-SA 4.0). Owner : ~2 h 30 au total
    (campagne Q3 ~1 h 30 PC indisponible, revue visuelle 30 min, décision 15 min) ; PC sollicité ~2 semaines.
