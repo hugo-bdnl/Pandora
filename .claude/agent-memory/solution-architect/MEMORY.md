@@ -2,4 +2,4 @@
 - [Architecture views 2026-10-11](project_architecture_views.md) — ADR-0007/0008 (accepted D20), owner: RX 6700 ref machine F=1.65, partial go, snapshot policy
 - [Stack evidence 2026-10-11](reference_stack_evidence.md) — verified facts: Eyes=three.js "Pioneer", Horizons no CORS, WebGPU, hosting (GH Pages private=paid, Cloudflare free), GPU PassMark
 - [ADR-0009 decoupled particles](project_adr0009_decoupled_particles.md) — accepted 2026-10-12 (D21): dyadic blocks, ring, mode A dropped, bench massive-bound
-- [Native platform study 2026-10-15](project_native_platform_study.md) — Rust+wgpu recommended vs C++, dual prototype, owner PC GPU/toolchain facts, D26/D27
+- [Native platform study + spec 002](project_native_platform_study.md) — D28 dual proto, spec 002 choices, decision grid (IA/IT/IP), owner PC tooling

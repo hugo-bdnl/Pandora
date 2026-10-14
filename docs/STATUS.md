@@ -43,9 +43,13 @@ _Mis à jour : 2026-10-15_
 3. Fait : D28 (prototype Rust + wgpu et C++ 20 + Vulkan en parallèle), D29 (outillage). Installés et vérifiés le
    2026-10-15 : Vulkan SDK 1.4.363.0, RenderDoc 1.46, Tracy 0.14.1, cargo-nextest 0.9.148, vcpkg et clang-cl
    (VS Build Tools 2026), Rust 1.99.
-4. En cours : spec 002 du prototype de départage (solution-architect), puis exécution des deux variantes,
-   puis choix final du langage (owner) et ADR de plateforme.
-5. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
+4. Fait : spec 002 (`docs/specs/002-prototype-departage-natif.md`) : lots S0–S2 communs, L0/P1–P3/G1–G5 par
+   variante (-rs, -cpp), Q1–Q4 mesure et rapport ; CA éliminatoires CA-01 à CA-40. Orchestrateur : plafond
+   3 semaines calendaires, code jetable sur branche `feat/proto-departage`, non fusionné dans `main`.
+   Prochain : lancer S0 (qa-engineer), puis S1, S2, L0-rs, L0-cpp en parallèle. Owner : ~2 h 30 au total
+   (campagne Q3 ~1 h 30 PC indisponible, revue visuelle 30 min, décision 15 min) ; PC sollicité ~2 semaines.
+5. Puis : choix final du langage (owner) et ADR de plateforme.
+6. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
 ## En attente
 
