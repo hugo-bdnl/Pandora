@@ -49,12 +49,10 @@ _Mis à jour : 2026-10-15_
    Faits : S0 (`def5a17`), S2 (`153f51b`, HYG mag ≤ 9,5, PNG régénérables non versionnés), S1 (`4f86b12`, check
    scènes PASS, MANIFEST vérifié ; débit TS bruité → re-mesure en Q3). L0-rs (`b1184ad`) et L0-cpp (`687136d`)
    faits, revus (chacun 0 bloquant / 2 majeurs / 4 mineurs, métriques dans `proto/results/agent-metrics.csv`).
-   Disque C: plein → sorties de build sur `D:/pandora-build` via `proto/local.json` (non versionné) et
-   `logged.py` (PANDORA_BUILD_ROOT). En cours : adaptation logged.py, puis correction L0 (appel 2/3 max) des
-   deux variantes dans le même message, puis P1/G1.
-   À mettre dans les briefs P2 : échantillonnage par sortie dense du pas naturel (pas de `step_to`), sinon CA-11
-   faussé. Avant toute publication : trancher le ShareAlike de HYG (CC BY-SA 4.0). Owner : ~2 h 30 au total
-   (campagne Q3 ~1 h 30 PC indisponible, revue visuelle 30 min, décision 15 min) ; PC sollicité ~2 semaines.
+   Corrections L0 faites (`250c6dc` rs, `f688f3a` cpp), vérifiées. Sorties de build sur `D:/pandora-build`
+   (`proto/local.json` non versionné, `logged.py` exporte PANDORA_BUILD_ROOT) ; C: n'a que ~5 Go libres.
+   En cours : P1-rs, P1-cpp (physics-dev), G1-rs, G1-cpp (render-dev principal de chaque variante, même
+   instance que L0), Q1 (qa-engineer). Ensuite : revue de chaque lot, puis P2 / G2. Brief P2 : sortie dense.
 5. Puis : choix final du langage (owner) et ADR de plateforme.
 6. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
