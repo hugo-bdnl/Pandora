@@ -34,9 +34,13 @@ _Mis à jour : 2026-10-15_
 
 1. Fait : recadrage v2 par product-owner (`3086741`) : étapes E1 (E1.1, E1.2) à E5, statut de chaque EF/ENF,
    risques R17–R26. Q-A, Q-B tranchées (D26, D27) ; Q-C (budget disque) avant spec E3, Q-D (niveau de vie) avant E5.
-2. En cours, solution-architect : étude Rust vs C++ (critères, prototype : coordonnées à l'échelle de l'univers,
-   une planète, un champ d'étoiles, intégrateur porté), puis ADR de plateforme remplaçant ADR-0001/0002/0006/0007.
-3. Owner : choix final du langage sur la base de l'étude (decision-request).
+2. Fait : étude de plateforme (`52990ba`, `docs/architecture/etude-plateforme-native.md`) : Rust + wgpu 85/100,
+   Rust + ash 84, C++ + Vulkan 76 ; recommandation Rust + wgpu (accès Vulkan direct au besoin), à confirmer
+   par prototype de départage (~2 semaines, critères § 5.3). Tranché par l'orchestrateur : pondération A
+   (agents 20 %), couche Rust = wgpu + accès Vulkan direct, déterminisme exigé même binaire / même machine
+   (règles gardant toute machine x86-64 possible). Le futur ADR remplacera partiellement ADR-0003 (reverse-Z,
+   coordonnées hiérarchiques i64 + f64).
+3. Owner : format du prototype (Rust et C++ en parallèle recommandé) + accord pour installer les outils (liste § outillage de l'étude). Puis prototype, puis choix final du langage et ADR.
 4. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
 ## En attente
