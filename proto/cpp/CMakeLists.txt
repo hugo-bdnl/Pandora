@@ -54,6 +54,9 @@ add_subdirectory(coords)
 add_subdirectory(render)
 add_subdirectory(app)
 
+# D1/D2, CA-05 : refuse /arch:*, /fp:fast|contract, /Qpar dans les options de toute cible du projet.
+pandora_check_target_flags()
+
 # Verification de formatage (lint) : clang-format --dry-run --Werror sur tout le code du projet.
 find_program(CLANG_FORMAT_EXE clang-format)
 if(CLANG_FORMAT_EXE)

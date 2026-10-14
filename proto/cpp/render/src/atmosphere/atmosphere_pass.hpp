@@ -16,6 +16,8 @@ public:
     AtmospherePass& operator=(const AtmospherePass&) = delete;
 
     void record_lut(FrameContext& frame);
+    void prepare(FrameContext& frame);             // avant l'enregistrement (mises a jour CPU/GPU)
+    void on_resize(const RenderContext& context);  // swapchain / cibles recreees
     void record(FrameContext& frame);
 
 private:

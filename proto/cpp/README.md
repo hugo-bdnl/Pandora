@@ -15,7 +15,9 @@ Code jetable. Racine gelee apres le lot L0 (modification = demande a l'orchestra
 Toute commande est lancee via `python proto/tools/logged.py --variant cpp --lot <lot> --agent <agent> --kind <k> -- cmd /c .\x.cmd workflow dev`
 (sous Git Bash : `export MSYS_NO_PATHCONV=1` et `'.\x.cmd'` ; ni CreateProcess ni cmd ne cherchent `x.cmd` dans le repertoire courant). `x.cmd` charge `vcvars64.bat`, fixe `VCPKG_ROOT` (vcpkg de VS),
 `VULKAN_SDK` (1.4.363.0) et `PANDORA_AGENT` (defaut `local`) ; le repertoire de build est
-`build/<PANDORA_AGENT>-<preset>/`.
+`$PANDORA_BUILD_ROOT/cpp/<PANDORA_AGENT>/<preset>/` (defaut `D:/pandora-build`, exporte par `logged.py`), avec
+`vcpkg_installed`, `vcpkg_buildtrees` et `vcpkg_packages` propres a chaque agent dans le meme dossier : rien de volumineux
+sous `proto/cpp/`, et deux configures d'agents differents ne partagent aucun repertoire.
 
 ## Arborescence et proprietaires (spec 3.1)
 
@@ -56,3 +58,19 @@ Vulkan-Hpp (`vulkan_raii.hpp`), `vulkan-1.lib` et `glslc` viennent du SDK 1.4.36
 
 Hors vcpkg : Vulkan SDK 1.4.363.0 (Vulkan-Hpp `vulkan.hpp`, `vulkan-1.lib`, `glslc`), MSVC 14.50.35717, CMake 4.1.2,
 clang-tidy / clang-format LLVM 20.1.8.
+
+## Ajouts de la correction L0 (revue)
+
+- **Garde D1/D2 sur les bibliotheques** : `pandora_sim` et `pandora_procgen` contiennent `fp_probe()` (`src/fp_probe.cpp`, avec
+  `#error` sur `__AVX__`/`__AVX2__`/`__FMA__`), appelee par les tests de garde. De plus `pandora_add_module` refuse au configure
+  (`cmake_language(DEFER)`) toute cible du projet dont `COMPILE_OPTIONS`, `INTERFACE_COMPILE_OPTIONS` ou `COMPILE_FLAGS` contient
+  `/arch:`, `/fp:fast`, `/fp:contract` ou `/Qpar`.
+- **Code tiers** : `sim/det_math/third_party/` (libm musl, etc.), licence copiee sur place ; sources `.c`/`.cpp` decouvertes,
+  exclues de clang-tidy et clang-format, `/W3 /WX-` via `set_source_files_properties` dans `sim/CMakeLists.txt`.
+- **Interface des passes** (`render/src/<pass>/<pass>_pass.hpp`) : ctor, `prepare(FrameContext&)`, `on_resize(const RenderContext&)`,
+  `record(FrameContext&)` (+ `record_lut` pour l'atmosphere) : G3/G4 ne modifient jamais les fichiers de G1.
+- **Ecart vulkan-loader** : `imgui[vulkan-binding]` tire `vulkan-loader` 1.4.357 ; la DLL `vulkan-1.dll` copiee app-local est
+  supprimee apres chaque lien (`_pandora_use_system_vulkan_loader`) : le loader systeme (pilote GPU) est utilise, pas celui du
+  SDK 1.4.363 ni celui du port. Les en-tetes (Vulkan-Hpp) sont ceux du SDK 1.4.363.0.
+- **Ports** : verifies suffisants pour P1-P3 (picosha2, nlohmann-json, tbb) et G1-G5 (glfw3, imgui, vk-bootstrap, VMA, stb dont
+  `stb_image_write.h` pour les captures, glm).

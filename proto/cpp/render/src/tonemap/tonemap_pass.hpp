@@ -15,6 +15,8 @@ public:
     TonemapPass(const TonemapPass&) = delete;
     TonemapPass& operator=(const TonemapPass&) = delete;
 
+    void prepare(FrameContext& frame);             // avant l'enregistrement (mises a jour CPU/GPU)
+    void on_resize(const RenderContext& context);  // swapchain / cibles recreees
     void record(FrameContext& frame);
 
 private:

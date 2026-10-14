@@ -14,6 +14,8 @@ public:
     StarsPass(const StarsPass&) = delete;
     StarsPass& operator=(const StarsPass&) = delete;
 
+    void prepare(FrameContext& frame);             // avant l'enregistrement (mises a jour CPU/GPU)
+    void on_resize(const RenderContext& context);  // swapchain / cibles recreees
     void record(FrameContext& frame);
 
 private:

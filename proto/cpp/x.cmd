@@ -7,6 +7,7 @@ set "VS_ROOT=C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools"
 if not defined VCPKG_ROOT set "VCPKG_ROOT=%VS_ROOT%\VC\vcpkg"
 if not defined VULKAN_SDK set "VULKAN_SDK=C:\VulkanSDK\1.4.363.0"
 if not defined PANDORA_AGENT set "PANDORA_AGENT=local"
+if not defined PANDORA_BUILD_ROOT set "PANDORA_BUILD_ROOT=D:/pandora-build"
 set "VCPKG_DISABLE_METRICS=1"
 rem UTF-8 : sans cela, le prefixe localise de /showIncludes (cl en francais) n'est pas reconnu par Ninja.
 chcp 65001 >nul
