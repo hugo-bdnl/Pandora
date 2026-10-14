@@ -1,0 +1,16 @@
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-exception-escape,
+  cppcoreguidelines-slicing,
+  cppcoreguidelines-virtual-class-destructor,
+  misc-definitions-in-headers,
+  misc-unused-using-decls,
+  modernize-use-override,
+  modernize-use-nullptr,
+  performance-*,
+  readability-container-size-empty,
+  readability-redundant-*
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*[/\]proto[/\]cpp[/\](sim|procgen|sim-cli|coords|render|app)[/\].*'

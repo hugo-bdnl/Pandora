@@ -128,6 +128,7 @@ seconde instance (§ 5.2).
 | `crates/coords/`, `crates/app/`, `crates/render/` sauf les sous-dossiers ci-dessous | render-dev principal rs | Coordonnées hiérarchiques, caméra, fenêtre, graphe de frame, UI, scénarios |
 | `crates/render/src/{planet,atmosphere,tonemap}/`, `crates/render/shaders/{planet,atmosphere,tonemap}/` | render-dev principal rs (G3) | |
 | `crates/render/src/{stars,galaxy}/`, `crates/render/shaders/{stars,galaxy}/` | render-dev G4 rs | |
+| `crates/app/src/scenario/stars.rs` (rs) ; `app/src/scenario/stars.*` (cpp, créé par G4) | render-dev G4 x | Amendement orchestrateur 2026-10-15 : scénario `stars` réattribué à G4 |
 | `crates/render/src/hal_trap.rs` | render-dev principal rs (GT) | Seul fichier autorisé à contenir `unsafe` |
 | **Variante cpp** `proto/cpp/` | | |
 | `CMakeLists.txt`, `CMakePresets.json`, `vcpkg.json`, `vcpkg-configuration.json`, `cmake/`, `.clang-format`, `.clang-tidy`, `x.cmd`, `README.md` | render-dev principal cpp (L0), **gelés** ensuite | Idem rs |

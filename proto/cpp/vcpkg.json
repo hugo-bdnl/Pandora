@@ -1,0 +1,21 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "pandora-proto-cpp",
+  "version-string": "0.0.0",
+  "description": "Prototype de depart rust vs c++ (spec 002), variante cpp. Code jetable.",
+  "dependencies": [
+    "catch2",
+    "glfw3",
+    "glm",
+    "nlohmann-json",
+    "picosha2",
+    "stb",
+    "tbb",
+    "vk-bootstrap",
+    "vulkan-memory-allocator",
+    {
+      "name": "imgui",
+      "features": ["glfw-binding", "vulkan-binding"]
+    }
+  ]
+}
