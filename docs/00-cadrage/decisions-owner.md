@@ -29,6 +29,8 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D25 | 2026-10-15 | « Spawn » (U-07) | Désigne l'emplacement d'apparition d'un objet créé (système, orbite, position), pas le point de départ de l'utilisateur | — |
 | D26 | 2026-10-15 | Fluidité (Q-B) | 60 fps en qualité par défaut sur la machine de référence à toutes les étapes ; réglage « ultra » autorisé à descendre jusqu'à 30 fps minimum | Option recommandée retenue |
 | D27 | 2026-10-15 | Création hors lois connues (Q-A) | Autorisée, simulée par extrapolation et marquée « hors domaine de validité » ; un « mode libre » (constantes modifiables, marqué « non physique ») sera réévalué après E2 | Option recommandée retenue |
+| D28 | 2026-10-15 | Prototype de départage | Rust + wgpu et C++ 20 + Vulkan en parallèle, même périmètre et critères (`docs/architecture/etude-plateforme-native.md` § 5) ; choix final du langage sur mesures | Option recommandée retenue |
+| D29 | 2026-10-15 | Outillage | Installation autorisée : Vulkan SDK, RenderDoc, Tracy, cargo-nextest, composants vcpkg et Clang de Visual Studio | — |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

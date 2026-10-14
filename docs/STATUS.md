@@ -40,8 +40,12 @@ _Mis à jour : 2026-10-15_
    (agents 20 %), couche Rust = wgpu + accès Vulkan direct, déterminisme exigé même binaire / même machine
    (règles gardant toute machine x86-64 possible). Le futur ADR remplacera partiellement ADR-0003 (reverse-Z,
    coordonnées hiérarchiques i64 + f64).
-3. Owner : format du prototype (Rust et C++ en parallèle recommandé) + accord pour installer les outils (liste § outillage de l'étude). Puis prototype, puis choix final du langage et ADR.
-4. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
+3. Fait : D28 (prototype Rust + wgpu et C++ 20 + Vulkan en parallèle), D29 (outillage). Installés et vérifiés le
+   2026-10-15 : Vulkan SDK 1.4.363.0, RenderDoc 1.46, Tracy 0.14.1, cargo-nextest 0.9.148, vcpkg et clang-cl
+   (VS Build Tools 2026), Rust 1.99.
+4. En cours : spec 002 du prototype de départage (solution-architect), puis exécution des deux variantes,
+   puis choix final du langage (owner) et ADR de plateforme.
+5. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
 ## En attente
 
