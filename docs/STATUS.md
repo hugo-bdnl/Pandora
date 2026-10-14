@@ -20,6 +20,7 @@ _Mis à jour : 2026-10-15_
   pensée pour l'univers dès l'étape 1 (coordonnées hiérarchiques, simulation multi-niveaux, procédural
   déterministe, réel vs généré distingué).
 - D25 : « spawn » = emplacement d'apparition d'un objet créé.
+- D26 : 60 fps en qualité par défaut, « ultra » ≥ 30 fps. D27 : création hors lois autorisée, marquée « hors domaine ».
 - Inchangé : 0 €, assets libres, code privé, pas de deadline, qualité avant délai (D10). Machine de
   référence : PC de l'owner (D18).
 
@@ -31,9 +32,9 @@ _Mis à jour : 2026-10-15_
 
 ## Prochaines étapes
 
-1. product-owner : recadrage v2 (vision, périmètre, feuille de route en 5 étapes, exigences de l'étape 1,
-   statut des anciennes exigences EF/ENF).
-2. solution-architect : étude Rust vs C++ (critères, prototype : coordonnées à l'échelle de l'univers,
+1. Fait : recadrage v2 par product-owner (`3086741`) : étapes E1 (E1.1, E1.2) à E5, statut de chaque EF/ENF,
+   risques R17–R26. Q-A, Q-B tranchées (D26, D27) ; Q-C (budget disque) avant spec E3, Q-D (niveau de vie) avant E5.
+2. En cours, solution-architect : étude Rust vs C++ (critères, prototype : coordonnées à l'échelle de l'univers,
    une planète, un champ d'étoiles, intégrateur porté), puis ADR de plateforme remplaçant ADR-0001/0002/0006/0007.
 3. Owner : choix final du langage sur la base de l'étude (decision-request).
 4. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).

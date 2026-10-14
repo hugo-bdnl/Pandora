@@ -27,6 +27,8 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D23 | 2026-10-15 | Famille technique | Moteur maison natif. Le solution-architect compare Rust + wgpu et C++ / Vulkan (étude + prototype) avant l'ADR | Option recommandée retenue |
 | D24 | 2026-10-15 | Ordre de construction | Physique et événements d'abord : (1) système solaire natif + événements, (2) création de planètes et d'étoiles, (3) galaxie procédurale et exploration, (4) surfaces et environnements, (5) vie et civilisations. Architecture prévue pour l'univers dès l'étape 1 | Option recommandée retenue |
 | D25 | 2026-10-15 | « Spawn » (U-07) | Désigne l'emplacement d'apparition d'un objet créé (système, orbite, position), pas le point de départ de l'utilisateur | — |
+| D26 | 2026-10-15 | Fluidité (Q-B) | 60 fps en qualité par défaut sur la machine de référence à toutes les étapes ; réglage « ultra » autorisé à descendre jusqu'à 30 fps minimum | Option recommandée retenue |
+| D27 | 2026-10-15 | Création hors lois connues (Q-A) | Autorisée, simulée par extrapolation et marquée « hors domaine de validité » ; un « mode libre » (constantes modifiables, marqué « non physique ») sera réévalué après E2 | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
