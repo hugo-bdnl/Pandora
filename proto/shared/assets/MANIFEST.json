@@ -1,0 +1,62 @@
+{
+  "formatVersion": 1,
+  "generatedBy": "S2 (spec 002)",
+  "files": [
+    {
+      "file": "textures/earth_day_4k.png",
+      "sha256": "b2e96b19bd5f0aaa459c4a95298e94abada64351cb3adff02078f345d5e05f86",
+      "bytes": 4408311,
+      "origin": "assets/textures/earth_day_4k.webp (git, sha256 43d03677998f3aabacf207148d72a4260e4a8b60326a34f414bac9cab4c08c66); upstream Solar System Scope via owner's library, see assets/LICENSES.md",
+      "date": "2026-10-15",
+      "transformation": "WebP decoded with Pillow 12.2.0 (mode RGB), re-encoded as 8-bit PNG (lossless, optimize=True); same resolution 4096x2048; pixel-for-pixel equality verified"
+    },
+    {
+      "file": "textures/earth_night_4k.png",
+      "sha256": "265ba7fb7c8f3dd4cf636b0768e05fe232378d73b3ee7d39d75d1ba666ddf684",
+      "bytes": 2582458,
+      "origin": "assets/textures/earth_night_4k.webp (git, sha256 5101bba3eec6ffeed3ef5397a883098a56b63616513f5121e6af2c7d268201e5); upstream Solar System Scope via owner's library, see assets/LICENSES.md",
+      "date": "2026-10-15",
+      "transformation": "WebP decoded with Pillow 12.2.0 (mode RGB), re-encoded as 8-bit PNG (lossless, optimize=True); same resolution 4096x2048; pixel-for-pixel equality verified"
+    },
+    {
+      "file": "textures/earth_normal_2k.png",
+      "sha256": "896a8b9a98ef2efbffe0504d5cd49f11ef79a06cf61ee40e9e36e2cfd14becf8",
+      "bytes": 1238249,
+      "origin": "assets/textures/earth_normal_2k.webp (git, sha256 b2c13eea5de03205054468bf0eaf7fcb05b26858826390bf80306a4b0459c11f); upstream Solar System Scope via owner's library, see assets/LICENSES.md",
+      "date": "2026-10-15",
+      "transformation": "WebP decoded with Pillow 12.2.0 (mode RGB), re-encoded as 8-bit PNG (lossless, optimize=True); same resolution 2048x1024; pixel-for-pixel equality verified"
+    },
+    {
+      "file": "textures/earth_specular_2k.png",
+      "sha256": "68f3805a556323646731a95a6b99d3f9031c3368a359a9850ce85d6c2f96009a",
+      "bytes": 658900,
+      "origin": "assets/textures/earth_specular_2k.webp (git, sha256 2beb22c4732a7f1b62550e38f6c74fa119797761da9797235eb4bff3653fb922); upstream Solar System Scope via owner's library, see assets/LICENSES.md",
+      "date": "2026-10-15",
+      "transformation": "WebP decoded with Pillow 12.2.0 (mode RGB), re-encoded as 8-bit PNG (lossless, optimize=True); same resolution 2048x1024; pixel-for-pixel equality verified"
+    },
+    {
+      "file": "textures/moon_4k.png",
+      "sha256": "82133a3430a12883a5b3842c4eaf292404d29df38d9c1b42f6272219bae2067b",
+      "bytes": 15731326,
+      "origin": "assets/textures/moon_4k.webp (git, sha256 1189c534a2ca5bd9585b00bb0d55152cb1f52cc03af8836a6d97a74e6239099a); upstream Solar System Scope via owner's library, see assets/LICENSES.md",
+      "date": "2026-10-15",
+      "transformation": "WebP decoded with Pillow 12.2.0 (mode RGB), re-encoded as 8-bit PNG (lossless, optimize=True); same resolution 4096x2048; pixel-for-pixel equality verified"
+    },
+    {
+      "file": "textures/sun_2k.png",
+      "sha256": "b63f953ba0118b18d5ab77f745d0aa101740f5726fa9de2f1978085229b2a5ef",
+      "bytes": 2462226,
+      "origin": "assets/textures/sun_2k.webp (git, sha256 1c33592c85ef8fdaaf4d1312a3128ab21204b5d56a38cee823f10686495c0603); upstream Solar System Scope via owner's library, see assets/LICENSES.md",
+      "date": "2026-10-15",
+      "transformation": "WebP decoded with Pillow 12.2.0 (mode RGB), re-encoded as 8-bit PNG (lossless, optimize=True); same resolution 2048x1024; pixel-for-pixel equality verified"
+    },
+    {
+      "file": "catalog/hyg-subset.csv",
+      "sha256": "45853ed5256a49f699f9765f25ac38615b31471482956fc054954d619363c8c2",
+      "bytes": 4604929,
+      "origin": "HYG Database v4.4, https://codeberg.org/astronexus/hyg/src/commit/53e3df311869e813ace5f1ad2ec4ce909f13256c/data/hyg/CURRENT/hyg_v44.csv.gz (Codeberg astronexus/hyg commit 53e3df311869e813ace5f1ad2ec4ce909f13256c, file sha256 00b349893b9a53106dd488d8371e8d2fa586043e500bb3cdb8bff3931682197d = Git LFS oid)",
+      "date": "2026-10-15",
+      "transformation": "columns id,x,y,z,mag,ci,proper kept (x,y,z renamed x_pc,y_pc,z_pc, values copied as text); rows removed: Sol (id 0), dist>=100000 pc (missing/dubious parallax), mag>9.5; ci left empty when unknown; 91793 rows"
+    }
+  ]
+}

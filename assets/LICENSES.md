@@ -47,3 +47,44 @@ JPL planetary physical parameters (mean radii, sidereal rotation periods), https
 NASA NSSDC planetary fact sheet (obliquity to orbit), https://nssdc.gsfc.nasa.gov/planetary/factsheet/ ;
 JPL approximate positions Table 1 (Standish), https://ssd.jpl.nasa.gov/planets/approx_pos.html
 (all retrieved 2026-10-11). Public NASA/JPL data.
+
+## Prototype de départage Rust vs C++ (spec 002, lot S2): `proto/shared/assets/`
+
+Checked 2026-10-15. Read-only for the variants. SHA-256, origin and transformation per file: `proto/shared/assets/MANIFEST.json`.
+
+### HYG star database v4.4 (`catalog/hyg-subset.csv`)
+
+- **Origin**: HYG Database v4.4 (A. Nagy / astronexus), https://codeberg.org/astronexus/hyg , file
+  `data/hyg/CURRENT/hyg_v44.csv.gz` at commit `53e3df311869e813ace5f1ad2ec4ce909f13256c` (2026-07-12). File is stored
+  with Git LFS; downloaded SHA-256 `00b349893b9a53106dd488d8371e8d2fa586043e500bb3cdb8bff3931682197d` equals the LFS oid.
+  The GitHub mirror (astronexus/HYG-Database) is archived and no longer updated.
+- **Licence**: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0),
+  http://creativecommons.org/licenses/by-sa/4.0/ . Stated in the repository `README.md` and `data/hyg/CURRENT/LICENSE`
+  at that commit. HYG v3.x was CC BY-SA 2.5; v4.x is 4.0.
+- **Obligations**: attribution (HYG Database, astronexus, v4.4, URL above; underlying data Hipparcos, Yale Bright Star,
+  Gliese-Jahreiss as compiled by HYG) and indication of changes. **ShareAlike**: adapted material, here the subset file
+  and any derivative of it, must be redistributed under CC BY-SA 4.0 (or compatible). The ShareAlike scope for code or
+  renders that merely use the data is a legal question **not settled here**: to decide before any public release (R1).
+- **Modifications**: columns reduced to `id, x_pc, y_pc, z_pc, mag, ci, proper`; rows removed: Sol (id 0), stars with
+  `dist >= 100000` pc (missing or dubious parallax, 10 224 rows), stars with `mag > 9.5`. 91 793 rows kept. Values copied
+  as text, none recomputed.
+- **Not verified**: per-star accuracy; the upstream catalogues' own terms were not checked beyond HYG's statement.
+
+| File | Content | Licence |
+|---|---|---|
+| `proto/shared/assets/catalog/hyg-subset.csv` | HYG v4.4 subset, mag <= 9.5, equatorial J2000 Cartesian (parsec) | CC BY-SA 4.0 (HYG) |
+
+### Derived PNG textures (`textures/*.png`)
+
+Lossless 8-bit PNG conversions of the WebP files listed in the "Textures (prototype R0, spec 001)" section above
+(same origin, attribution and CC BY 4.0 licence: Solar System Scope). Only the container changed; same resolution,
+pixel-for-pixel identical after decoding (checked at generation).
+
+| File | Derived from | Size (px) | Licence |
+|---|---|---|---|
+| `proto/shared/assets/textures/earth_day_4k.png` | `textures/earth_day_4k.webp` | 4096x2048 | CC BY 4.0 (Solar System Scope) |
+| `proto/shared/assets/textures/earth_night_4k.png` | `textures/earth_night_4k.webp` | 4096x2048 | CC BY 4.0 (Solar System Scope) |
+| `proto/shared/assets/textures/earth_normal_2k.png` | `textures/earth_normal_2k.webp` | 2048x1024 | CC BY 4.0 (Solar System Scope) |
+| `proto/shared/assets/textures/earth_specular_2k.png` | `textures/earth_specular_2k.webp` | 2048x1024 | CC BY 4.0 (Solar System Scope) |
+| `proto/shared/assets/textures/moon_4k.png` | `textures/moon_4k.webp` | 4096x2048 | CC BY 4.0 (Solar System Scope) |
+| `proto/shared/assets/textures/sun_2k.png` | `textures/sun_2k.webp` | 2048x1024 | CC BY 4.0 (Solar System Scope) |
