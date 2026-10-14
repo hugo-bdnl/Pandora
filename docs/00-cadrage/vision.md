@@ -1,50 +1,71 @@
-# Vision — Pandora
+# Vision : Pandora
 
-_Version : 2026-10-11. Sources : [brief.md](brief.md), [decisions-owner.md](decisions-owner.md)._
+_Version : 2026-10-15 (pivot univers). Sources : [brief-v2-univers.md](brief-v2-univers.md) (objectifs U-01 à U-11, contraintes C-01 à C-05), [brief.md](brief.md), [decisions-owner.md](decisions-owner.md) (D22 à D25). Remplace la vision « simulateur web du système solaire » du 2026-10-11._
 
 ## En une phrase
 
-Un simulateur web du **vrai** système solaire, au rendu photoréaliste type NASA Eyes, où l'on **modifie la physique et déclenche des événements** (changer une masse, supprimer un corps, faire apparaître un météore, provoquer un impact) pour **voir les conséquences réelles**, calculées par une physique N-corps validée.
+Un simulateur d'univers **natif**, photoréaliste, partant du **vrai** ciel (système solaire, étoiles et galaxies cataloguées) et générant le reste de façon procédurale, où l'on **déclenche des événements, crée planètes et étoiles là où on le veut, explore à n'importe quelle échelle** et **observe les conséquences réelles**, de l'orbite jusqu'à la surface, puis jusqu'à la vie et aux civilisations.
 
 ## Problème
 
-Les visualiseurs de référence (NASA Eyes on the Solar System) montrent le système solaire tel qu'il est, avec un rendu de grande qualité, mais ne permettent pas d'agir sur la physique. Les simulateurs « bac à sable » permettent d'agir mais ne partent pas des positions réelles, ou n'ont ni le rendu ni la rigueur physique (sources, tolérances chiffrées).
-
-## Ce qui différencie Pandora de NASA Eyes
-
-| Axe | NASA Eyes | Pandora |
+| Outil | Ce qu'il fait bien | Ce qui manque à l'owner |
 |---|---|---|
-| État initial | Positions réelles (éphémérides) | Positions réelles : vecteurs d'état JPL Horizons (DE440, Park et al. 2021) |
-| Rendu | Photoréaliste (Three.js, log depth, Float64) | Même ambition, même famille technique (Three.js) |
-| Physique | Trajectoires lues dans les éphémérides | **Intégration N-corps en direct** (IAS15, Newton + 1PN), donc modifiable |
-| Interaction | Navigation, temps, missions | **Modifier** paramètres, **supprimer** / **faire apparaître** des corps, **impacts** avec conséquences |
-| Rigueur | Données NASA | Chaque constante sourcée, précision mesurée contre Horizons, conservation bornée |
-| Partage | Liens | Export / import JSON de scénario (R1), lien partageable plus tard |
+| NASA Eyes on the Solar System | Données réelles, rendu de grande qualité | Aucune action sur la physique ; système solaire seulement |
+| SpaceEngine | Univers entier réel + procédural, photoréaliste, surfaces visitables | Planètes sur orbites képlériennes analytiques ([spaceengine.org, mise à jour « Ships »](https://spaceengine.org/?p=4922)) : pas de N-corps, pas d'événements à conséquences physiques, pas de simulation de la vie |
+| Universe Sandbox | Gravité N-corps, collisions, climat simple, matériaux ([page Steam](https://store.steampowered.com/app/230290/Universe_Sandbox/)) | Pas d'univers procédural explorable ; surfaces non visitables (non mentionnées par l'éditeur) |
 
-## Utilisateurs cibles
+Aucun outil ne réunit les trois : l'univers explorable de SpaceEngine, la physique agissante d'Universe Sandbox et la rigueur sourcée de NASA Eyes.
 
-| Persona | Qui | Ce qu'il veut | Ce qui le fait partir |
-|---|---|---|---|
-| **Hugo (owner)** | Créateur, utilisateur principal, exigeant sur le réalisme | Expérimenter librement (« tout ce qu'on peut imaginer »), physique réelle, visuel ultra réaliste et propre | Approximation non signalée, rendu « jeu vidéo », lenteur |
-| **Visiteur public** | Curieux arrivant sur le site vitrine, sans formation en mécanique céleste, PC ou portable récent | Comprendre en < 1 min, lancer un scénario spectaculaire (ex. météore sur la Lune), voir le résultat | Chargement long, saccades, interface opaque, langue (FR ou EN) |
+## Différenciation
+
+| Axe | NASA Eyes | SpaceEngine | Universe Sandbox | **Pandora** |
+|---|---|---|---|---|
+| État initial | Éphémérides réelles | Catalogues réels + procédural | Scénarios prédéfinis | Éphémérides JPL Horizons, catalogues réels, procédural déterministe ailleurs |
+| Dynamique | Lue dans les éphémérides | Orbites analytiques (Kepler) | N-corps | N-corps validé (IAS15, Newton + 1PN) là où l'on regarde, niveaux de fidélité affichés ailleurs |
+| Événements | Non | Non | Oui | Oui, système ouvert, conséquences chiffrées et sourcées |
+| Création | Non | Éditeur d'objets | Oui | Planètes, étoiles, systèmes, emplacement d'apparition choisi (D25) |
+| Échelle | Système solaire | Surface → univers | Système → galaxie | Surface → univers (progressif, étapes 1 à 4) |
+| Vie, civilisations | Non | Non simulées | Non | Étape 5, étiquetée « modèle spéculatif » |
+| Honnêteté | Données NASA | Réel / procédural distingués | Variable | Chaque valeur porte sa provenance : réel (source), dérivé, généré (graine), créé, modifié, estimé, spéculatif |
+
+Les colonnes concurrentes décrivent l'état connu au 2026-10-15, d'après les sources citées ; ce n'est pas une analyse exhaustive.
+
+## Utilisateur cible
+
+Le grand public n'est plus une cible (C-01, D22). Un seul utilisateur : l'owner, sur sa machine (D18). Les « personas » sont ses quatre modes d'usage.
+
+| Mode | Ce qu'il fait | Ce qui le satisfait | Ce qui le fait partir | Étapes |
+|---|---|---|---|---|
+| **Expérimentateur** | Modifie, supprime, fait apparaître, provoque des impacts | Conséquences visibles et chiffrées, physique réelle | Approximation non signalée, effet exagéré | 1 → 5 |
+| **Créateur** | Crée planètes, étoiles, systèmes, choisit où ils apparaissent | Liberté (« créer ce qu'on veut ») sans perdre la cohérence physique | Paramètre bridé sans explication | 2 → 5 |
+| **Explorateur** | Voyage de la surface à l'univers, découvre des lieux jamais vus | Continuité visuelle à toute échelle, lieux procéduraux crédibles et stables | Écran de chargement, tremblements, lieu différent à chaque visite | 3 → 4 |
+| **Observateur du vivant** | Peuple une planète, regarde la vie et les civilisations évoluer | Évolution plausible, réactive aux événements | Résultat arbitraire présenté comme science | 5 |
 
 ## Principes produit
 
-1. **Vrai d'abord** : l'état initial est le système solaire réel ; toute valeur physique cite sa source.
-2. **Honnête** : ce qui est estimé (débris, hors domaine d'un modèle) est affiché comme tel.
-3. **Conséquences visibles** : un événement produit un résultat observable (trajectoire, cratère, bilan d'énergie), même quand l'effet orbital est infime (un météore réaliste décale une planète de < 1 m : le dire plutôt que l'exagérer).
-4. **Extensible** : les événements sont un système ouvert ; en ajouter un ne doit pas réécrire le noyau.
-5. **Qualité avant délai** : pas de deadline, jalons par release.
+1. **Vrai d'abord** (U-11) : le point de départ est l'univers réel là où il est connu ; toute valeur physique cite sa source.
+2. **Honnête** : réel, dérivé, généré, créé, modifié, estimé et spéculatif sont distingués à l'écran. Le niveau de fidélité de la simulation d'une région est affiché.
+3. **Conséquences visibles** : un événement produit un résultat observable et chiffré, même infime (le dire plutôt que l'exagérer).
+4. **Pensé pour l'univers dès l'étape 1** (D24) : coordonnées multi-échelles, simulation multi-niveaux, procédural déterministe, provenance, événements et objets extensibles. Aucune étape ne doit imposer une refonte du noyau.
+5. **Une étape = un produit utilisable** : chaque étape se termine sur un jalon mesuré, avec preuves.
+6. **Qualité avant délai** : pas de deadline, performance mesurée sur la machine de l'owner.
 
-## Critères de succès de la R1
+## Critères de succès par étape
 
-| # | Critère | Mesure |
-|---|---|---|
-| S1 | Précision physique chiffrée | Écart aux vecteurs Horizons à T0+1/10/100 ans ; tolérances fixées après banc d'essai (cible indicative < 1 000 km pour les planètes sur ±10 ans, à mesurer) — voir ENF-06 |
-| S2 | Démo scénarisée de bout en bout | Scénario « météore sur la Lune » joué sans intervention, du chargement au bilan d'impact — voir EF-30 |
-| S3 | Performance | 60 fps 1080p sur machine de référence — voir ENF-01 |
-| S4 | Conservation | Dérive de l'énergie et du moment cinétique bornée — voir ENF-07 |
+Détail des jalons : [perimetre.md § Feuille de route](perimetre.md#feuille-de-route).
+
+| # | Étape | Critère | Mesure |
+|---|---|---|---|
+| S1.1 | 1 | Précision physique conservée après portage natif | ENF-06 et ENF-07 tenus (`TOL-01` à `TOL-15`) |
+| S1.2 | 1 | Démo de bout en bout | Scénario « météore sur la Lune » joué sans intervention (EF-30) |
+| S1.3 | 1 | Fluidité sur la machine de l'owner | ENF-01 et ENF-05 : 60 fps médian à 1080p et ≥ 1 an simulé/s simultanément |
+| S1.4 | 1 | Architecture prête pour l'univers | ENF-21 à ENF-25 prouvés par tests synthétiques (objet à 10²⁶ m, système fictif hors du système solaire, générateur procédural de test) |
+| S2.1 | 2 | Création d'une étoile et d'une planète, apparition au lieu choisi | Étoile et planète créées, paramètres de la liste fermée de l'étape 2, orbite choisie ; conséquences dynamiques et thermiques calculées et sourcées |
+| S3.1 | 3 | Exploration continue | Vol de l'orbite terrestre jusqu'à une autre galaxie sans écran de chargement ni tremblement |
+| S3.2 | 3 | Univers stable | Un lieu procédural revisité est identique bit à bit |
+| S4.1 | 4 | Surfaces visitables | Descente continue de l'orbite à 2 m du sol, sur un corps réel et sur une planète créée |
+| S5.1 | 5 | Vie réactive et honnête | Biosphère peuplée, évolution déterministe par graine, modifiée de façon traçable par un événement ; 100 % des résultats étiquetés « modèle spéculatif » |
 
 ## Contraintes
 
-0 €, assets libres à licence vérifiée (`assets/LICENSES.md`), code privé, site public statique, pas de deadline. Détail : [perimetre.md](perimetre.md), [exigences.md](exigences.md).
+0 € ; assets et données libres, licence vérifiée (`assets/LICENSES.md`) ; code privé ; pas de deadline (C-05, D10). Application native (D22) ; langage en cours d'étude par le solution-architect (D23), non tranché ici. Machine de référence : Ryzen 5 5500, Radeon RX 6700, 16 Go, 1080p (D18). Exigences de performance élevées acceptées (C-02).

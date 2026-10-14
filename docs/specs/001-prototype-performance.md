@@ -1,5 +1,7 @@
 # Spec 001 — Prototype de performance go/no-go (R0)
 
+> **Caduque (2026-10-15, décision owner D22)** : pivot vers un simulateur natif ; ce prototype web est arrêté. Conservé comme référence historique.
+
 _Version : 2026-10-11, amendée le 2026-10-13 (§ 11, D21 / ADR-0009). Statut : prête pour réalisation. Auteur : product-owner ; § 11 : orchestrateur._
 _Sources : ADR-0001, 0002, 0003, 0006, 0007, 0008 ; [budget-performance.md](../architecture/budget-performance.md)
 (§ 6 = protocole) ; [c4-composants.md](../architecture/c4-composants.md) ; [modele-dynamique.md](../physics/modele-dynamique.md) ;
