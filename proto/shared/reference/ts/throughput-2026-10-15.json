@@ -1,0 +1,164 @@
+{
+  "schema": "pandora-ts-throughput/1",
+  "measuredOn": "2026-10-14",
+  "method": {
+    "description": "Ias15Integrator du TS appelé directement (hors Worker), massifs seuls, 1PN actif, eps 1e-9, noyau force-kernel.ts, 1 fil, step() jusqu'à t >= t0 + années ; chronomètre autour de la boucle seule",
+    "spanYearsNominal": 10,
+    "repetitions": 5,
+    "statistic": "médiane des répétitions du débit (années simulées atteintes / s)",
+    "warmup": "1 exécution r1 de 1 an et 1 exécution bench de 0,1 an, non retenues",
+    "order": "r1 et bench alternés à chaque répétition",
+    "note": "S1, machine de développement de l'owner, lots S2/L0 d'autres agents possiblement actifs en parallèle (voir conditionsBefore/After) ; à re-mesurer au lot Q3 machine au repos"
+  },
+  "tsCommit": "ab5f12b734546d9bd8ca6e3ecc0b8a59491c36e8",
+  "conditionsBefore": {
+    "capturedAt": "2026-10-14T23:07:55.694Z",
+    "node": "v25.6.1",
+    "platform": "win32 10.0.26300",
+    "cpuModel": "AMD Ryzen 5 5500                               ",
+    "logicalCores": 12,
+    "totalMemGiB": 15.9,
+    "freeMemGiB": 5.7,
+    "cpuLoadPercentNow": "53",
+    "powerScheme": "GUID du mode de gestion de l'alimentation�: 381b4222-f694-41f0-9685-ff5bb260df2e  (Utilisation normale)",
+    "topProcessesByCpuTime": [
+      "Code cpu=422s",
+      "SteelSeriesEngine cpu=170s",
+      "SteelSeriesPrism cpu=129s",
+      "claude cpu=120s",
+      "OneDrive.Sync.Service cpu=96s",
+      "Code cpu=59s",
+      "claude cpu=56s",
+      "Code cpu=52s"
+    ]
+  },
+  "conditionsAfter": {
+    "capturedAt": "2026-10-14T23:10:40.215Z",
+    "node": "v25.6.1",
+    "platform": "win32 10.0.26300",
+    "cpuModel": "AMD Ryzen 5 5500                               ",
+    "logicalCores": 12,
+    "totalMemGiB": 15.9,
+    "freeMemGiB": 5.7,
+    "cpuLoadPercentNow": "48",
+    "powerScheme": "GUID du mode de gestion de l'alimentation�: 381b4222-f694-41f0-9685-ff5bb260df2e  (Utilisation normale)",
+    "topProcessesByCpuTime": [
+      "Code cpu=442s",
+      "SteelSeriesEngine cpu=174s",
+      "node cpu=140s",
+      "SteelSeriesPrism cpu=133s",
+      "claude cpu=122s",
+      "OneDrive.Sync.Service cpu=111s",
+      "claude cpu=75s",
+      "Code cpu=64s"
+    ]
+  },
+  "warmup": {
+    "r1": {
+      "yearsSimulated": 1.0021504060620492,
+      "wallS": 0.03377999999999975,
+      "steps": 291,
+      "meanIterations": 3.515463917525773
+    },
+    "bench": {
+      "yearsSimulated": 0.10360847198244229,
+      "wallS": 0.2266559000000002,
+      "steps": 31,
+      "meanIterations": 3.5483870967741935
+    }
+  },
+  "summary": {
+    "r1": {
+      "bodies": 14,
+      "yearsPerS_median": 32.83266870291782,
+      "yearsPerS_min": 28.95633944452142,
+      "yearsPerS_max": 63.41870844793827,
+      "spreadPercent": 105,
+      "stepsPerYear": 286.85375044291374,
+      "meanIterations": 3.526315789473684,
+      "repetitions": [
+        {
+          "yearsPerS": 56.189338243624334,
+          "yearsSimulated": 10.001612304423938,
+          "wallS": 0.17799839999999995,
+          "steps": 2869,
+          "meanIterations": 3.526315789473684
+        },
+        {
+          "yearsPerS": 63.41870844793827,
+          "yearsSimulated": 10.001612304423938,
+          "wallS": 0.15770759999999792,
+          "steps": 2869,
+          "meanIterations": 3.526315789473684
+        },
+        {
+          "yearsPerS": 28.95633944452142,
+          "yearsSimulated": 10.001612304423938,
+          "wallS": 0.34540320000000063,
+          "steps": 2869,
+          "meanIterations": 3.526315789473684
+        },
+        {
+          "yearsPerS": 32.83266870291782,
+          "yearsSimulated": 10.001612304423938,
+          "wallS": 0.3046238000000012,
+          "steps": 2869,
+          "meanIterations": 3.526315789473684
+        },
+        {
+          "yearsPerS": 31.416164102967727,
+          "yearsSimulated": 10.001612304423938,
+          "wallS": 0.3183588000000018,
+          "steps": 2869,
+          "meanIterations": 3.526315789473684
+        }
+      ]
+    },
+    "bench": {
+      "bodies": 300,
+      "yearsPerS_median": 0.2874570965691639,
+      "yearsPerS_min": 0.27968728882505106,
+      "yearsPerS_max": 0.4317543755649819,
+      "spreadPercent": 52.9,
+      "stepsPerYear": 286.8537505084845,
+      "meanIterations": 3.5287556639944233,
+      "repetitions": [
+        {
+          "yearsPerS": 0.4317543755649819,
+          "yearsSimulated": 10.00161230213771,
+          "wallS": 23.1650514,
+          "steps": 2869,
+          "meanIterations": 3.5287556639944233
+        },
+        {
+          "yearsPerS": 0.3254314048812383,
+          "yearsSimulated": 10.00161230213771,
+          "wallS": 30.733396199999998,
+          "steps": 2869,
+          "meanIterations": 3.5287556639944233
+        },
+        {
+          "yearsPerS": 0.2820408722149974,
+          "yearsSimulated": 10.00161230213771,
+          "wallS": 35.4615706,
+          "steps": 2869,
+          "meanIterations": 3.5287556639944233
+        },
+        {
+          "yearsPerS": 0.27968728882505106,
+          "yearsSimulated": 10.00161230213771,
+          "wallS": 35.759981599999996,
+          "steps": 2869,
+          "meanIterations": 3.5287556639944233
+        },
+        {
+          "yearsPerS": 0.2874570965691639,
+          "yearsSimulated": 10.00161230213771,
+          "wallS": 34.79340890000001,
+          "steps": 2869,
+          "meanIterations": 3.5287556639944233
+        }
+      ]
+    }
+  }
+}

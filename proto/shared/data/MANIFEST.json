@@ -1,0 +1,108 @@
+{
+  "schema": "pandora-shared-manifest/1",
+  "root": "proto/shared",
+  "generatedBy": "proto/tools/ts-ref/make_manifest.py",
+  "files": {
+    "data/scenes/r1-massive.json": {
+      "sha256": "0304688a466df75a00ce5cd63d8a099843677df5ca645a903f011e50e82999c0",
+      "bytes": 5497,
+      "date": "2026-10-15",
+      "transformation": "retrait du champ de premier niveau `particles` (proto/tools/ts-ref/strip_particles.py, coupe d'octets, rien d'autre modifié) ; contrôle : proto/tools/ts-ref/check_scenes.py",
+      "origin": {
+        "branch": "feat/perf-prototype",
+        "path": "public/data/perf/scene-r1.json",
+        "commit": "ab5f12b734546d9bd8ca6e3ecc0b8a59491c36e8",
+        "lastChangeCommit": "4c09c1f2f5a95dab7a1c5b49c0b6e3798a2cfb9f",
+        "originSha256": "adac35d8f06af219a4866b081c8117e9e5e0e133b9b378068080cc2f00279144"
+      }
+    },
+    "data/scenes/bench-massive.json": {
+      "sha256": "6bb33f2207a28c05db4146ecc18b3ccec9d28dcb50f8a46d9d6175fb5493d577",
+      "bytes": 77461,
+      "date": "2026-10-15",
+      "transformation": "retrait du champ de premier niveau `particles` (proto/tools/ts-ref/strip_particles.py, coupe d'octets, rien d'autre modifié) ; contrôle : proto/tools/ts-ref/check_scenes.py",
+      "origin": {
+        "branch": "feat/perf-prototype",
+        "path": "public/data/perf/scene-bench.json",
+        "commit": "ab5f12b734546d9bd8ca6e3ecc0b8a59491c36e8",
+        "lastChangeCommit": "4c09c1f2f5a95dab7a1c5b49c0b6e3798a2cfb9f",
+        "originSha256": "96472447e36eb7615f1f8690b055597290d37e633d672a6e38c19c72e4a1ee0a"
+      }
+    },
+    "data/fixtures/horizons/t0-2026-01-01.json": {
+      "sha256": "1b844b0e59dd721913f9ab3006fe1b3c7967138b596cd5b88a0aec437a71b4f6",
+      "bytes": 6564,
+      "date": "2026-10-15",
+      "transformation": "copie binaire du blob git (git show <commit>:<chemin>), fins de ligne LF préservées, aucune modification",
+      "origin": {
+        "branch": "feat/perf-prototype",
+        "path": "tests/fixtures/horizons/t0-2026-01-01.json",
+        "commit": "ab5f12b734546d9bd8ca6e3ecc0b8a59491c36e8",
+        "lastChangeCommit": "4c09c1f2f5a95dab7a1c5b49c0b6e3798a2cfb9f",
+        "originSha256": "1b844b0e59dd721913f9ab3006fe1b3c7967138b596cd5b88a0aec437a71b4f6"
+      }
+    },
+    "data/fixtures/horizons/t0-plus-365.25d.json": {
+      "sha256": "b49c1e6b3b22f17c1e5ccf22a8310d7fc9d04f9955f9aa6504d6baaaeff20c98",
+      "bytes": 6580,
+      "date": "2026-10-15",
+      "transformation": "copie binaire du blob git (git show <commit>:<chemin>), fins de ligne LF préservées, aucune modification",
+      "origin": {
+        "branch": "feat/perf-prototype",
+        "path": "tests/fixtures/horizons/t0-plus-365.25d.json",
+        "commit": "ab5f12b734546d9bd8ca6e3ecc0b8a59491c36e8",
+        "lastChangeCommit": "4c09c1f2f5a95dab7a1c5b49c0b6e3798a2cfb9f",
+        "originSha256": "b49c1e6b3b22f17c1e5ccf22a8310d7fc9d04f9955f9aa6504d6baaaeff20c98"
+      }
+    },
+    "data/body-parameters.json": {
+      "sha256": "fdb01180792be28db2a93664fc92c0d85ca50ba8437360850938f5fd5713c8a1",
+      "bytes": 1841,
+      "date": "2026-10-15",
+      "transformation": "copie binaire du blob git (git show <commit>:<chemin>), fins de ligne LF préservées, aucune modification",
+      "origin": {
+        "branch": "feat/perf-prototype",
+        "path": "tests/fixtures/body-parameters.json",
+        "commit": "ab5f12b734546d9bd8ca6e3ecc0b8a59491c36e8",
+        "lastChangeCommit": "4c09c1f2f5a95dab7a1c5b49c0b6e3798a2cfb9f",
+        "originSha256": "fdb01180792be28db2a93664fc92c0d85ca50ba8437360850938f5fd5713c8a1"
+      }
+    },
+    "reference/ts/r1-100y.json": {
+      "sha256": "2e1686cba8307c5cbf4d5f6d90ae78588021a64ade1b8e5ac579c61a9e8e9d97",
+      "bytes": 244683,
+      "date": "2026-10-15",
+      "transformation": "calculé : node proto/tools/ts-ref/gen-reference.ts --ts-root=<worktree feat/perf-prototype> --scene=proto/shared/data/scenes/r1-massive.json --years=100 --eps=1e-9 --pn=on",
+      "origin": {
+        "branch": "feat/perf-prototype",
+        "path": null,
+        "commit": "ab5f12b734546d9bd8ca6e3ecc0b8a59491c36e8",
+        "note": "produit au lot S1 à partir du code TS de ce commit"
+      }
+    },
+    "reference/ts/bench-10y.json": {
+      "sha256": "4455dd8344c3ad65e1647c6d16c1ec841d310c604f28b66e204737d2bc1d9545",
+      "bytes": 610828,
+      "date": "2026-10-15",
+      "transformation": "calculé : node proto/tools/ts-ref/gen-reference.ts --ts-root=<worktree feat/perf-prototype> --scene=proto/shared/data/scenes/bench-massive.json --years=10 --eps=1e-9 --pn=on",
+      "origin": {
+        "branch": "feat/perf-prototype",
+        "path": null,
+        "commit": "ab5f12b734546d9bd8ca6e3ecc0b8a59491c36e8",
+        "note": "produit au lot S1 à partir du code TS de ce commit"
+      }
+    },
+    "reference/ts/throughput-2026-10-15.json": {
+      "sha256": "d847faf85a6ae06b56e89b1ad494f71f58d1d1179d0ab75b436c3a1fd8e962d1",
+      "bytes": 5434,
+      "date": "2026-10-15",
+      "transformation": "mesuré : node proto/tools/ts-ref/measure-throughput.ts --ts-root=<worktree feat/perf-prototype> --scene-dir=proto/shared/data/scenes (10 ans, 5 répétitions, médiane) ; non régénérable à l'identique (durées)",
+      "origin": {
+        "branch": "feat/perf-prototype",
+        "path": null,
+        "commit": "ab5f12b734546d9bd8ca6e3ecc0b8a59491c36e8",
+        "note": "produit au lot S1 à partir du code TS de ce commit"
+      }
+    }
+  }
+}
