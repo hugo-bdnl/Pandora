@@ -22,3 +22,10 @@ tests/perf/results/**/*.csv
 !tests/perf/results/**/config.json
 !tests/perf/results/**/microbench.json
 !tests/perf/results/**/aggregates.csv
+
+# Prototype de départage (spec 002)
+proto/rs/target/
+proto/cpp/build/
+proto/cpp/vcpkg_installed/
+proto/results/**/raw/
+__pycache__/
