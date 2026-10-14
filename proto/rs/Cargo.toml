@@ -1,0 +1,63 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/sim",
+    "crates/procgen",
+    "crates/sim-cli",
+    "crates/coords",
+    "crates/app",
+    "crates/render",
+]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "LicenseRef-Pandora-Proto"
+publish = false
+
+# Versions figées au lot L0 de la spec 002 (voir README.md). Cargo.lock est gelé ; toujours `--locked`.
+[workspace.dependencies]
+# Mathématiques, déterminisme, hachage
+glam = "0.34"
+libm = "0.2"
+sha2 = "0.10"
+rayon = "1.12"
+# Sérialisation, CLI, images
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+bytemuck = { version = "1", features = ["derive"] }
+pollster = "0.4"
+# Graphique, fenêtre, UI
+wgpu = "30.0"
+winit = "0.30"
+egui = "0.36"
+egui-wgpu = "0.36"
+egui-winit = "0.36"
+# Trappe Vulkan (GT) : version alignée sur wgpu-hal (voir Cargo.lock)
+ash = "0.38"
+# Validation des shaders WGSL (test)
+naga = { version = "30", features = ["wgsl-in"] }
+
+# Crates internes
+pandora-sim = { path = "crates/sim" }
+pandora-procgen = { path = "crates/procgen" }
+pandora-coords = { path = "crates/coords" }
+pandora-render = { path = "crates/render" }
+
+# Les tests numériques (IAS15 sur 100 ans) exigent du code optimisé : suite complète <= 5 min (spec § 3.3).
+# opt-level n'altère pas la sémantique flottante (pas de fast-math, pas de FMA en Rust).
+[profile.dev]
+opt-level = 2
+debug = "line-tables-only"
+
+[profile.test]
+opt-level = 3
+debug = "line-tables-only"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

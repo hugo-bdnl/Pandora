@@ -1,0 +1,47 @@
+//! Tous les shaders WGSL de `shaders/` sont analysés et validés par naga (spec § 3.2).
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+fn validate(source: &str) -> Result<(), String> {
+    let module = naga::front::wgsl::parse_str(source).map_err(|e| e.emit_to_string(source))?;
+    naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::all(),
+    )
+    .validate(&module)
+    .map(|_| ())
+    .map_err(|e| format!("{e:?}"))
+}
+
+fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
+    for entry in fs::read_dir(dir).expect("dossier de shaders lisible") {
+        let path = entry.expect("entrée lisible").path();
+        if path.is_dir() {
+            collect(&path, out);
+        } else if path.extension().is_some_and(|e| e == "wgsl") {
+            out.push(path);
+        }
+    }
+}
+
+#[test]
+fn validator_accepts_a_valid_shader_and_rejects_an_invalid_one() {
+    let ok = "@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> { return vec4<f32>(f32(i), 0.0, 0.0, 1.0); }";
+    assert!(validate(ok).is_ok());
+    assert!(validate("fn broken( {").is_err());
+}
+
+#[test]
+fn every_wgsl_file_is_valid() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("shaders");
+    let mut files = Vec::new();
+    collect(&dir, &mut files);
+    files.sort();
+    for file in files {
+        let source = fs::read_to_string(&file).expect("shader lisible");
+        if let Err(message) = validate(&source) {
+            panic!("shader invalide {}: {message}", file.display());
+        }
+    }
+}
