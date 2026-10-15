@@ -31,6 +31,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D27 | 2026-10-15 | Création hors lois connues (Q-A) | Autorisée, simulée par extrapolation et marquée « hors domaine de validité » ; un « mode libre » (constantes modifiables, marqué « non physique ») sera réévalué après E2 | Option recommandée retenue |
 | D28 | 2026-10-15 | Prototype de départage | Rust + wgpu et C++ 20 + Vulkan en parallèle, même périmètre et critères (`docs/architecture/etude-plateforme-native.md` § 5) ; choix final du langage sur mesures | Option recommandée retenue |
 | D29 | 2026-10-15 | Outillage | Installation autorisée : Vulkan SDK, RenderDoc, Tracy, cargo-nextest, composants vcpkg et Clang de Visual Studio | — |
+| D30 | 2026-10-16 | Optimisation et réutilisation | Objectif : code ultra optimisé, consommation CPU et GPU minimale sans perte de qualité, fluide et puissant en calcul. La réutilisation des meilleures bibliothèques existantes, supportées et optimisées, est un levier assumé (sous réserve des licences D10 et du déterminisme). Catalogue confié au solution-architect (`docs/architecture/catalogue-reutilisation.md`) ; pas de changement de pile pendant le prototype. | « le but est de rendre le code ultra optimisé, de réduire au maximum la conso cpu et gpu sans perdre de qualité […] si utiliser des libs existantes est le levier, alors on doit trouver les meilleures, supportées et optimisées » |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
