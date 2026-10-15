@@ -1,6 +1,8 @@
 #include "options.hpp"
 
 #include <algorithm>
+#include <charconv>
+#include <cmath>
 
 namespace pandora::sim_cli {
 
@@ -31,6 +33,20 @@ std::optional<std::string_view> Options::get(std::string_view name) const {
         return std::nullopt;
     }
     return std::string_view(it->second);
+}
+
+std::optional<double> parse_f64_strict(std::string_view text) {
+    if (text.empty()) {
+        return std::nullopt;
+    }
+    double value = 0.0;
+    const char* const first = text.data();
+    const char* const last = first + text.size();
+    const auto [ptr, ec] = std::from_chars(first, last, value);
+    if (ec != std::errc{} || ptr != last || !std::isfinite(value)) {
+        return std::nullopt;
+    }
+    return value;
 }
 
 }  // namespace pandora::sim_cli

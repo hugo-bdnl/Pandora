@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "pandora/sim/state.hpp"
+
 namespace pandora::sim {
 
 struct SceneBody {
@@ -27,5 +29,8 @@ struct Scene {
 
 // Charge une scene JSON. Erreur de lecture ou de schema : leve std::runtime_error.
 Scene load_scene(const std::string& path);
+
+// Etat initial (t = epoch, positions, vitesses et GM dans l'ordre de la scene).
+State scene_initial_state(const Scene& scene);
 
 }  // namespace pandora::sim

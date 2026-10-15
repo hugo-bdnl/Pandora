@@ -29,6 +29,19 @@ struct ProcgenParams {
     std::string out_path;
 };
 
+// Forme canonique de l'ordre, reconstruite depuis VisitOrder (ex. "shuffle:042" -> "shuffle:42").
+std::string canonical_order_text(const procgen::VisitOrder& order) {
+    switch (order.kind) {
+        case procgen::VisitOrder::Kind::Forward:
+            return "forward";
+        case procgen::VisitOrder::Kind::Reverse:
+            return "reverse";
+        case procgen::VisitOrder::Kind::Shuffle:
+            break;
+    }
+    return "shuffle:" + std::to_string(order.shuffle_seed);
+}
+
 // Lit un entier decimal non signe obligatoire dans [min ; max] ; message d'erreur sinon.
 std::optional<std::string> read_u64(const Options& opts, std::string_view name, std::uint64_t min,
                                     std::uint64_t max, std::uint64_t& out) {
@@ -75,7 +88,7 @@ std::optional<std::string> parse_params(std::span<const std::string_view> args,
         return "valeur invalide pour '--order' : '" + std::string(*order) +
                "' (forward, reverse ou shuffle:<u64> attendu)";
     }
-    params.order_text = std::string(*order);
+    params.order_text = canonical_order_text(*parsed_order);
     params.order = *parsed_order;
 
     const auto out = opts.get("--out");
@@ -85,7 +98,12 @@ std::optional<std::string> parse_params(std::span<const std::string_view> args,
     params.out_path = std::string(*out);
 
     try {
-        (void)procgen::checked_object_count(params.regions, params.per_region);
+        const std::uint64_t count =
+            procgen::checked_object_count(params.regions, params.per_region);
+        if (count > procgen::kMaxObjectCount) {
+            return "trop d'objets : regions * per-region = " + std::to_string(count) + " > borne " +
+                   std::to_string(procgen::kMaxObjectCount);
+        }
     } catch (const std::length_error& e) {
         return e.what();
     }

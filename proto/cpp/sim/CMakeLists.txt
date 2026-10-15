@@ -12,3 +12,10 @@ if(PANDORA_DET_MATH_THIRD_PARTY)
   set_source_files_properties(${PANDORA_DET_MATH_THIRD_PARTY} PROPERTIES
     SKIP_LINTING ON COMPILE_OPTIONS "/W3;/WX-")
 endif()
+
+# Tests : donnees partagees de la spec (proto/shared, lecture seule) et en-tetes prives de la bibliotheque.
+if(TARGET sim_tests)
+  get_filename_component(PANDORA_SHARED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../shared" ABSOLUTE)
+  target_compile_definitions(sim_tests PRIVATE PANDORA_SHARED_DIR="${PANDORA_SHARED_DIR}")
+  target_include_directories(sim_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+endif()

@@ -24,6 +24,10 @@ std::optional<VisitOrder> parse_visit_order(std::string_view text);
 // Entier decimal non signe strict (chiffres seulement, pas de signe ni d'espace, <= 2^64 - 1).
 std::optional<std::uint64_t> parse_u64_decimal(std::string_view text);
 
+// Borne du nombre d'objets d'un appel de generate_galaxy (usage CLI) : 2^26 = 67 108 864 objets,
+// soit ~4,3 Go d'objets (64 o) + ~0,5 Go de sequence de visite ; au-dela, refus (code 2 cote CLI).
+inline constexpr std::uint64_t kMaxObjectCount = std::uint64_t{1} << 26;
+
 // regions * per_region ; std::length_error si le produit deborde d'un u64.
 std::uint64_t checked_object_count(std::uint64_t regions, std::uint64_t per_region);
 

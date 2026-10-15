@@ -120,6 +120,17 @@ TEST_CASE("sim-cli procgen: arguments invalides, code 2", "[sim-cli][procgen]") 
         a[6] = "2";
         REQUIRE(run(a) == kExitInvalidArguments);
     }
+    SECTION("nombre d'objets au-dela de la borne documentee (2^26)") {
+        auto a = with(4, "4611686018427387904");
+        a[6] = "1";
+        REQUIRE(run(a) == kExitInvalidArguments);
+        auto b = with(4, "1000000000");
+        b[6] = "1";
+        REQUIRE(run(b) == kExitInvalidArguments);
+        auto c = with(4, "67108865");
+        c[6] = "1";
+        REQUIRE(run(c) == kExitInvalidArguments);
+    }
     SECTION("ordre invalide") {
         REQUIRE(run(with(10, "sideways")) == kExitInvalidArguments);
         REQUIRE(run(with(10, "shuffle:")) == kExitInvalidArguments);
@@ -159,4 +170,13 @@ TEST_CASE("sim-cli procgen: erreur d'execution (sortie non inscriptible), code 1
     const fs::path missing_dir = fs::temp_directory_path() / "pandora-simcli-absent-dir" / "x.json";
     REQUIRE_FALSE(fs::exists(missing_dir.parent_path()));
     REQUIRE(run(procgen_args("forward", "1", missing_dir)) == kExitRuntimeError);
+}
+
+TEST_CASE("sim-cli procgen: le champ order est ecrit sous forme canonique", "[sim-cli][procgen]") {
+    const fs::path out = temp_out("canon");
+    REQUIRE(run(procgen_args("shuffle:042", "1", out)) == kExitOk);
+    const nlohmann::json doc = read_json(out);
+    fs::remove(out);
+    REQUIRE(doc.at("order") == "shuffle:42");
+    REQUIRE(doc.at("paramsSha256") == kHashSeed42_10x1000_v1);
 }

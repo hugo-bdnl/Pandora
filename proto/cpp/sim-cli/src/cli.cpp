@@ -3,6 +3,7 @@
 #include <iostream>
 
 #include "procgen_command.hpp"
+#include "run_command.hpp"
 
 namespace pandora::sim_cli {
 
@@ -17,8 +18,7 @@ int run_cli(std::span<const std::string_view> args) {
         return run_procgen_command(rest);
     }
     if (command == "run") {
-        std::cerr << "pandora-sim run : non implemente (lot P2)\n";
-        return kExitRuntimeError;
+        return run_run_command(rest);
     }
     std::cerr << "pandora-sim : sous-commande inconnue '" << command
               << "' (run ou procgen attendu)\n";

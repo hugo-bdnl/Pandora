@@ -24,4 +24,8 @@ private:
     std::map<std::string, std::string, std::less<>> values_;
 };
 
+// Flottant decimal strict (std::from_chars : pas de signe +, pas d'espace, pas de reste), fini ;
+// sinon nullopt.
+std::optional<double> parse_f64_strict(std::string_view text);
+
 }  // namespace pandora::sim_cli
