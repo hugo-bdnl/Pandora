@@ -53,7 +53,9 @@ _Mis à jour : 2026-10-15_
    (`proto/local.json` non versionné, `logged.py` exporte PANDORA_BUILD_ROOT) ; C: n'a que ~5 Go libres.
    P1 faits (`4f91bea` rs, `6464c3d` cpp), revus (rs 0/0/1, cpp 0/0/2) ; CA-17 vérifié par l'orchestrateur
    (4 cas, hachages identiques). Interruption quota API le 2026-10-15 (5 agents, les deux variantes), reprise.
-   En cours : P2-rs, P2-cpp (même physics-dev, mineurs P1 inclus, sortie dense imposée), G1-rs, G1-cpp, Q1.
+   G1 faits (`c133841` rs, `1e5d35c` cpp), revus ; sévérités harmonisées (rs 0/3/2, cpp 0/3/4). Q1 fait
+   (`fcb85fd`, 107 tests) ; spec § 4.4 (formats, `validation.layerActive`). En cours : P2-rs, P2-cpp ; correction
+   G1 + G2 (même message, rs et cpp) ; alignement du harnais sur § 4.4 (qa).
 5. Puis : choix final du langage (owner) et ADR de plateforme.
 6. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
