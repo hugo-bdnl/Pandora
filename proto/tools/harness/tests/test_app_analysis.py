@@ -1,0 +1,238 @@
+"""Lancement de l'application factice, analyse de frames/centroid/zfight/stars/captures, compteurs mémoire."""
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from harness import analysis, apprun, contracts, memcounters, png
+from harness.errors import ContractViolation, HarnessError
+from harness.results import ALERT, FAIL, INFO, PASS
+
+from .helpers import CATALOG, FAKE_APP, SHARED, fake_env, set_env
+
+FAST = 0.05  # échelle de durée: 60 s -> 3 s de frames synthétiques
+
+
+def run_scn(testcase, scn, mode="ok", scale=FAST, validation="off", **kw):
+    old = fake_env(mode)
+    testcase.addCleanup(set_env, **old)
+    tmp = tempfile.TemporaryDirectory()
+    testcase.addCleanup(tmp.cleanup)
+    d = Path(tmp.name)
+    args = apprun.build_args(scn, d, duration_s=60 * scale, warmup_s=10 * scale, validation=validation)
+    return d, apprun.launch(FAKE_APP, args, timeout_s=60, **kw)
+
+
+class LaunchTests(unittest.TestCase):
+    def test_markers_and_outputs_conform(self):
+        d, r = run_scn(self, "path", validation="on")
+        self.assertTrue(all(c.status == PASS for c in apprun.check_markers(r)))
+        rj, _ = apprun.load_app_outputs(d, "rs")
+        self.assertEqual(apprun.check_validation_counts(rj).status, PASS)
+        self.assertGreaterEqual(r.startup_s, 0.05)
+        self.assertLess(r.startup_s, 5)
+
+    def test_startup_stop_after_first_frame(self):
+        old = fake_env("ok", PANDORA_FAKE_STARTUP="0.3")
+        self.addCleanup(set_env, **old)
+        with tempfile.TemporaryDirectory() as t:
+            r = apprun.launch(FAKE_APP, apprun.build_args("path", t, duration_s=60, warmup_s=10), timeout_s=30,
+                              stop_after_first_frame=True)
+        self.assertTrue(0.3 <= r.startup_s < 3)
+        self.assertTrue(r.killed_after_first_frame and not r.crashed)
+        self.assertEqual(apprun.check_startup([r.startup_s] * 5)[0].status, PASS)
+        self.assertEqual(apprun.check_startup([6.0, 7.0, 4.0])[0].status, FAIL)
+
+    def test_crash_detected(self):
+        _, r = run_scn(self, "path", "crash")
+        self.assertTrue(r.crashed)
+        self.assertEqual(r.exit_code, 3)
+        self.assertEqual([c.status for c in apprun.check_markers(r)], [FAIL, FAIL])
+
+    def test_missing_done_marker(self):
+        _, r = run_scn(self, "path", "nomarker")
+        self.assertEqual(apprun.check_markers(r)[0].status, FAIL)
+
+    def test_validation_errors_fail_ca25(self):
+        d, _ = run_scn(self, "path", "valerr", validation="on")
+        rj, _ = apprun.load_app_outputs(d)
+        c = apprun.check_validation_counts(rj, "x")
+        self.assertEqual(c.status, FAIL)
+        self.assertIn("2 erreur", c.measured)
+
+    def test_non_conformant_frames_csv(self):
+        d, _ = run_scn(self, "path", "badcsv")
+        with self.assertRaisesRegex(ContractViolation, "cpu_submit_ms"):
+            apprun.load_app_outputs(d)
+
+    def test_memory_sampling_with_injected_sampler(self):
+        def sampler(pid, name):
+            return {"vram": 1.0 * 2 ** 30, "ram": 0.5 * 2 ** 30}
+
+        old = fake_env("ok", PANDORA_FAKE_STARTUP="0.6")
+        self.addCleanup(set_env, **old)
+        with tempfile.TemporaryDirectory() as t:
+            r = apprun.launch(FAKE_APP, apprun.build_args("path", t, duration_s=1, warmup_s=1), timeout_s=30,
+                              sample_memory=True, sampler=sampler, sample_period_s=0.1)
+        self.assertGreaterEqual(len(r.memory), 2)
+        self.assertTrue(all(c.status == PASS for c in apprun.check_memory(r.memory)))
+        over = apprun.check_memory([{"vram": 5 * 2 ** 30, "ram": 1.0}])
+        self.assertEqual(over[1].status, FAIL)
+        self.assertEqual(apprun.check_memory([{"vram": float("nan"), "ram": 1.0}])[1].status, FAIL)
+
+    def test_launch_missing_exe(self):
+        with self.assertRaises(HarnessError):
+            apprun.launch(["definitely-not-an-exe-xyz"], [], timeout_s=5)
+
+
+class FrameAnalysisTests(unittest.TestCase):
+    def frames(self, mode="ok", scn="path"):
+        d, _ = run_scn(self, scn, mode, scale=0.25)  # 15 s + 2,5 s de chauffe
+        return contracts.load_frames(d / "frames.csv")
+
+    def test_warmup_detection_and_stats(self):
+        fr = self.frames()
+        win, dropped = analysis.select_window(fr, 15.0, 2.5)
+        self.assertTrue(dropped)
+        self.assertLess(len(win["t_wall_s"]), len(fr["t_wall_s"]))
+        self.assertAlmostEqual(win["t_wall_s"][-1] - win["t_wall_s"][0], 15.0, delta=0.05)
+        st = analysis.frame_stats(win)
+        self.assertAlmostEqual(st["fpsMedian"], 144.0, delta=0.5)
+        self.assertLess(st["frameMsP99"], 7.1)
+        self.assertEqual([c.status for c in analysis.check_path_run(st)], [PASS, PASS, PASS, INFO])
+        self.assertEqual(analysis.check_path_altitude(st).status, PASS)
+
+    def test_no_warmup_in_file_is_kept(self):
+        fr = self.frames()
+        win, dropped = analysis.select_window(fr, 17.5, 2.5)
+        self.assertFalse(dropped)
+        self.assertEqual(win, fr)
+        _, dropped2 = analysis.select_window(fr, 17.5, 2.5, warmup_in_file=True)
+        self.assertTrue(dropped2)
+
+    def test_slow_run_fails_ca20(self):
+        c = analysis.check_path_run(analysis.frame_stats(self.frames("slow")))
+        self.assertEqual([x.status for x in c[:3]], [FAIL, FAIL, PASS])  # 33 fps ; p99 30 ms ; 0 bornage
+
+    def test_clamp_fails_ca20(self):
+        st = analysis.frame_stats(self.frames("clamp"))
+        self.assertEqual(st["clampCount"], 1)
+        self.assertEqual(analysis.check_path_run(st)[2].status, FAIL)
+
+    def test_gpu_alert_over_9ms(self):
+        st = analysis.frame_stats(self.frames())
+        st["gpuTotalMsMedian"] = 9.5
+        self.assertEqual(analysis.check_path_run(st)[3].status, ALERT)
+
+    def test_drawcalls_reports_submit_time(self):
+        c = analysis.check_drawcalls(analysis.frame_stats(self.frames(scn="drawcalls")))
+        self.assertEqual(c.status, INFO)
+        self.assertIn("1.200", c.measured)
+
+    def test_p99_nearest_rank_is_not_interpolated(self):
+        fr = {"t_wall_s": [0.0], "cpu_frame_ms": [1.0], "cpu_submit_ms": [1.0], "gpu_total_ms": [1.0], "sim_clamped": [0.0],
+              "cam_altitude_m": [2.0]}
+        t = 0.0
+        for i in range(200):
+            t += 0.030 if i == 0 else 0.010  # un seul intervalle de 30 ms sur 200: p99 = rang 198 -> 10 ms
+            fr["t_wall_s"].append(t)
+            for k in ("cpu_frame_ms", "cpu_submit_ms", "gpu_total_ms", "sim_clamped", "cam_altitude_m"):
+                fr[k].append(fr[k][0])
+        self.assertAlmostEqual(analysis.frame_stats(fr)["frameMsP99"], 10.0, places=6)
+
+
+class ScenarioFileTests(unittest.TestCase):
+    def test_jitter_ok_and_fail(self):
+        d, _ = run_scn(self, "jitter", scale=0.05)
+        self.assertEqual(analysis.check_jitter(d / "centroid.csv").status, PASS)
+        d2, _ = run_scn(self, "jitter", "jitter", scale=0.05)
+        self.assertEqual(analysis.check_jitter(d2 / "centroid.csv").status, FAIL)
+
+    def test_jitter_empty_mask(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "c.csv"
+            p.write_text("frame,cx_px,cy_px\n0,960,540\n1,nan,nan\n", encoding="utf-8")
+            c = analysis.check_jitter(p)
+        self.assertEqual(c.status, FAIL)
+        self.assertIn("masque vide", c.detail)
+
+    def test_zfight_ok_and_fail(self):
+        d, _ = run_scn(self, "zfight", scale=0.1)
+        self.assertEqual([c.status for c in analysis.check_zfight(d / "zfight.csv")], [PASS, PASS])
+        d2, _ = run_scn(self, "zfight", "zfight", scale=0.1)
+        self.assertEqual([c.status for c in analysis.check_zfight(d2 / "zfight.csv")], [PASS, FAIL])
+
+    def test_zfight_missing_phase_is_failure(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "z.csv"
+            p.write_text("frame,phase,blue_px\n0,origin,0\n1,origin,0\n", encoding="utf-8")
+            cs = analysis.check_zfight(p)
+        self.assertEqual([c.status for c in cs], [PASS, FAIL])
+
+    def test_stars_ok_and_offset(self):
+        d, _ = run_scn(self, "stars", scale=0.05)
+        self.assertEqual([c.status for c in analysis.check_stars(d / "stars.csv", CATALOG)], [PASS, INFO])
+        d2, _ = run_scn(self, "stars", "starsoff", scale=0.05)
+        self.assertEqual(analysis.check_stars(d2 / "stars.csv", CATALOG)[1].status, ALERT)
+
+    def test_brightest_stars_exclude_sun_and_sorted(self):
+        st = analysis.brightest_stars(CATALOG)
+        self.assertEqual(len(st), 20)
+        self.assertEqual(st[0]["id"], "32263")  # Sirius
+        self.assertEqual([s["mag"] for s in st], sorted(s["mag"] for s in st))
+        self.assertTrue(all(s["mag"] > -20 for s in st))
+
+    def test_star_direction_is_unit_and_px_angle(self):
+        v = analysis.star_direction([1.0, 2.0, 2.0])
+        self.assertAlmostEqual(sum(x * x for x in v), 1.0)
+        # f = 540 / tan(30 deg) = 935,3 px ; un pixel au centre = atan(1/f) = 0,0613 degré
+        self.assertAlmostEqual(np.degrees(analysis.px_angle_rad(1080)), 0.0613, delta=0.0005)
+
+    def test_shots_ok_and_defects(self):
+        d, _ = run_scn(self, "shots", scale=0.05)
+        self.assertTrue(all(c.status == PASS for c in analysis.check_shots(d)))
+        d2, _ = run_scn(self, "shots", "badshots", scale=0.05)
+        st = [c.status for c in analysis.check_shots(d2)]
+        self.assertEqual(st, [PASS, PASS, FAIL, FAIL, PASS, PASS])  # 3 uniforme, 4 absente
+
+
+class PngAndCountersTests(unittest.TestCase):
+    def test_png_roundtrip(self):
+        img = np.random.default_rng(1).integers(0, 255, (8, 9, 3), dtype=np.uint8)
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "a.png"
+            png.write_rgb(p, img)
+            np.testing.assert_array_equal(png.read(p), img)
+            p.write_bytes(b"not a png")
+            with self.assertRaises(ContractViolation):
+                png.read(p)
+
+    def test_png_real_asset_with_filters(self):
+        info = png.stats(SHARED / "assets" / "textures" / "sun_2k.png")
+        self.assertGreater(info["width"], 100)
+        self.assertGreater(info["stddev"], 0)
+
+    def test_typeperf_parser(self):
+        text = ('"(PDH-CSV 4.0)","\\\\H\\GPU Process Memory(pid_12_luid_0_phys_0)\\Dedicated Usage",'
+                '"\\\\H\\GPU Process Memory(pid_12_luid_0_phys_1)\\Dedicated Usage","\\\\H\\Process(pandora-proto)\\Private Bytes"\n'
+                '"10/15/2026 12:00:01.000","1000","500","3000"\n'
+                '"10/15/2026 12:00:02.000"," ","700","4000"\n'
+                'Exiting, please wait...\nThe command completed successfully.\n')
+        rows = memcounters.parse_typeperf_csv(text)
+        self.assertEqual(rows, [{"vram": 1500.0, "ram": 3000.0}, {"vram": 700.0, "ram": 4000.0}])
+        self.assertEqual(memcounters.peaks(rows).ram_bytes, 4000.0)
+        with self.assertRaises(HarnessError):
+            memcounters.parse_typeperf_csv("garbage")
+        self.assertEqual(memcounters.vram_counter(7), r"\GPU Process Memory(pid_7*)\Dedicated Usage")
+
+    def test_private_bytes_of_own_process(self):
+        if sys.platform != "win32":
+            self.skipTest("Windows seulement")
+        self.assertGreater(memcounters.private_bytes_ctypes(os.getpid()), 1_000_000)
+
+
+if __name__ == "__main__":
+    unittest.main()

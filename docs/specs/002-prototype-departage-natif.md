@@ -225,6 +225,20 @@ Sur la sortie standard : `PANDORA_FIRST_FRAME` (première frame présentée avec
 démarrée), puis `PANDORA_DONE`. Le harnais calcule toutes les statistiques à partir de `frames.csv` (le résumé de
 l'application n'est pas une preuve).
 
+### 4.4 Formats précisés (amendement orchestrateur 2026-10-16, après Q1)
+
+- `run.json` de `pandora-proto` : mêmes noms que la sortie de `pandora-sim run` : `schema: "pandora-run/1"`, `variant`,
+  `build` (`debug`|`release`), `gitCommit`, `adapter`, `driver`, `presentMode`, `resolution: [largeur, hauteur]`,
+  `validation: {requested, errors, warnings, firstMessages[]}`, `warmupS`, `durationS`, `scenario` ; champs
+  supplémentaires autorisés.
+- `centroid.csv` : `frame,cx_px,cy_px` ; `zfight.csv` : `frame,phase,blue_px` avec `phase` ∈ {`origin`, `far`} ;
+  `stars.csv` : `star_id,x_px,y_px` (+ `aim_x,aim_y,aim_z` facultatifs) ; captures : `shot-<1..6>.png` (suffixe libre
+  après le numéro : `shot-1-sol.png`).
+- `frames.csv` contient aussi les frames de chauffe ; `t_wall_s` relatif à la première frame ; le harnais retire `warmupS`.
+- CA-15 volet `runner` : vérifié par les tests du lot P3 (sortie de la commande unique de test relevée en Q2), pas par la CLI.
+- Procgen : le décalage produit par § 2.3 est dans [0 ; 2⁴⁰) ; la normalisation F3 (|décalage| ≤ 2³⁹) s'applique à la
+  conversion en `UniversePos` côté rendu (G4), pas au hachage.
+
 ## 5. Lots, propriétaires, dépendances
 
 ### 5.1 Liste (suffixe `-rs` / `-cpp` pour les lots de variante)
