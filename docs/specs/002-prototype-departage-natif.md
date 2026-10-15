@@ -229,7 +229,7 @@ l'application n'est pas une preuve).
 
 - `run.json` de `pandora-proto` : mêmes noms que la sortie de `pandora-sim run` : `schema: "pandora-run/1"`, `variant`,
   `build` (`debug`|`release`), `gitCommit`, `adapter`, `driver`, `presentMode`, `resolution: [largeur, hauteur]`,
-  `validation: {requested, errors, warnings, firstMessages[]}`, `warmupS`, `durationS`, `scenario` ; champs
+  `validation: {requested, layerActive, errors, warnings, firstMessages[]}` (`layerActive` : la couche `VK_LAYER_KHRONOS_validation` est réellement chargée ; si `requested` et non `layerActive`, CA-25 échoue), `warmupS`, `durationS`, `scenario` ; champs
   supplémentaires autorisés.
 - `centroid.csv` : `frame,cx_px,cy_px` ; `zfight.csv` : `frame,phase,blue_px` avec `phase` ∈ {`origin`, `far`} ;
   `stars.csv` : `star_id,x_px,y_px` (+ `aim_x,aim_y,aim_z` facultatifs) ; captures : `shot-<1..6>.png` (suffixe libre

@@ -3,3 +3,5 @@ L0,rs,render-dev,sonnet,2,27,8,13,4,0,2,4,,204631,30,13.9,non,aucune
 L0,cpp,render-dev,sonnet,2,23,9,320,5,0,2,4,,322386,103,36.5,non,"aucune ; notes : 2 échecs journalisés à tort en code 0 (bug x.cmd, lignes 1 et 4), 1 appel hors journal (clang-format -i), itér. 1er vert incertaine"
 P1,rs,physics-dev,sonnet,1,6,2,1,,0,0,1,,77706,31,1.5,non,interruption quota API (les deux variantes) ; jetons/durée = appel de reprise seulement
 P1,cpp,physics-dev,sonnet,1,15,7,7,,0,0,2,,96173,13,5.0,non,interruption quota API (les deux variantes) ; jetons/durée = appel de reprise seulement
+G1,rs,render-dev,sonnet,1,14,6,16,,0,1,4,,222333,39,14.1,non,"interruption quota API ; jetons/durée = appel de reprise seulement ; a modifié stars/galaxy mod.rs (hors périmètre, stub create nécessaire)"
+G1,cpp,render-dev,sonnet,1,19,11,41,,,,,,280939,49,21.5,non,interruption quota API ; jetons/durée = appel de reprise seulement
