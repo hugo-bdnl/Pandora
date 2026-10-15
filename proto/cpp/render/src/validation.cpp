@@ -1,0 +1,51 @@
+#include "pandora/render/validation.hpp"
+
+#include <stdexcept>
+
+#include "device.hpp"
+
+namespace pandora::render {
+
+void ValidationCounters::record(Severity severity, const std::string& text) {
+    if (severity == Severity::Error) {
+        ++errors_;
+    } else {
+        ++warnings_;
+    }
+    const std::lock_guard<std::mutex> lock(mutex_);
+    if (messages_.size() < kMaxStoredMessages) {
+        messages_.push_back((severity == Severity::Error ? "ERROR " : "WARNING ") + text);
+    }
+}
+
+std::vector<std::string> ValidationCounters::first_messages() const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    return messages_;
+}
+
+ValidationProbeResult run_validation_probe() {
+    ValidationCounters counters;
+    detail::VulkanDevice vulkan(nullptr, true, counters);
+    ValidationProbeResult result;
+
+    // Appel valide : un tampon de 256 octets.
+    {
+        const vk::BufferCreateInfo valid({}, 256, vk::BufferUsageFlagBits::eUniformBuffer);
+        const vk::raii::Buffer buffer(vulkan.device, valid);
+    }
+    result.errors_after_valid_call = counters.errors();
+
+    // Appel volontairement invalide : taille nulle (VUID-VkBufferCreateInfo-size-00912).
+    try {
+        const vk::BufferCreateInfo invalid({}, 0, vk::BufferUsageFlagBits::eUniformBuffer);
+        const vk::raii::Buffer buffer(vulkan.device, invalid);
+    } catch (const vk::SystemError&) {
+        result.invalid_call_rejected_by_driver =
+            true;  // seul le message de validation nous interesse
+    }
+    result.errors_after_invalid_call = counters.errors();
+    result.messages = counters.first_messages();
+    return result;
+}
+
+}  // namespace pandora::render
