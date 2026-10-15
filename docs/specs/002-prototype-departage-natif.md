@@ -81,7 +81,7 @@ Arithmétique entière non signée 64 bits modulo 2⁶⁴ (Rust `wrapping_*`, C+
 - `mix(z)` = finaliseur SplitMix64 : `z ^= z >> 30; z *= 0xBF58476D1CE4E5B9; z ^= z >> 27; z *= 0x94D049BB133111EB; z ^= z >> 31`.
 - Clé d'objet : `k = mix(mix(mix(mix(seed) ^ region) ^ index) ^ version)`.
 - Uniforme n° j : `u_j = (mix(k + (j + 1) × 0x9E3779B97F4A7C15) >> 11) × 2⁻⁵³` (f64 dans [0 ; 1)).
-- Centre de région : `c_r = ((2u_0 − 1) × 5 × 10²⁰, (2u_1 − 1) × 5 × 10²⁰, (2u_2 − 1) × 2,5 × 10¹⁹)` m, avec la clé `mix(mix(mix(seed) ^ region) ^ version)` ;
+- Centre de région : `c_r = ((2u_0 − 1) × 5 × 10²⁰, (2u_1 − 1) × 5 × 10²⁰, (2u_2 − 1) × 2,5 × 10¹⁹)` m, avec la clé `mix(mix(mix(seed) ^ region) ^ version)` ; (précision orchestrateur 2026-10-16 : `5 × 10²⁰` et `2,5 × 10¹⁹` sont des constantes f64 uniques, une seule multiplication ; mélange `shuffle` = Fisher-Yates descendant, `j = next() % (i+1)`, flux SplitMix64 `état += γ` puis `mix(état)`, état initial = graine) ;
   objet : `c_r + (2u_0 − 1, 2u_1 − 1, 2u_2 − 1) × 10¹⁸` m par axe, puis conversion en (cellule, décalage) :
   `cellule = floor(x / 2⁴⁰)`, `décalage = x − cellule × 2⁴⁰` (exact). Luminosité relative `u_3`, couleur `u_4`.
 - API : `generate(seed: u64, region: u64, index: u64, version: u32) -> GalaxyObject { cell: [i64; 3], offset_m: [f64; 3], luminosity_rel: f64, color_u: f64 }` (même signature en C++).
