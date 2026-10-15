@@ -73,6 +73,21 @@ pub struct ProcgenArgs {
     pub out: PathBuf,
 }
 
+/// Nombre maximal d'objets d'une exécution `procgen` (2^26 : 64 octets par objet, ~4 Gio) ; au-delà, refus.
+pub const PROCGEN_MAX_COUNT: u64 = 1 << 26;
+
+impl ProcgenArgs {
+    /// Contrôle inter-arguments (refus explicite, code 2) : `regions × per_region` borné.
+    pub fn validate(&self) -> Result<(), String> {
+        match self.regions.checked_mul(self.per_region) {
+            Some(n) if n <= PROCGEN_MAX_COUNT => Ok(()),
+            _ => Err(format!(
+                "regions × per-region dépasse {PROCGEN_MAX_COUNT} objets"
+            )),
+        }
+    }
+}
+
 /// Flottant fini strictement positif (refus par clap, code de sortie 2).
 fn positive_finite(text: &str) -> Result<f64, String> {
     let value: f64 = text
