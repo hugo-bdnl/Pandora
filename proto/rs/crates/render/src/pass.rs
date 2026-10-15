@@ -11,12 +11,42 @@
 //! `swapchain` = gris très sombre. Les passes **chargent** (`LoadOp::Load`) ces cibles, sauf `tonemap` qui écrit
 //! `swapchain`. Les timestamps GPU sont écrits par le graphe autour de chaque `record` : une passe ne s'en occupe pas.
 //!
+//! Les fabriques retournent un `Result` (asset manquant, shader invalide...) : l'application échoue proprement
+//! (code 1). Les passes qui partagent des ressources (LUT d'atmosphère lues par `planets`) sont construites
+//! ENSEMBLE par une fabrique unique (`G3Passes`), sans état global.
+//!
 //! Le rendu lit l'état de simulation, il ne le modifie jamais.
 
 use glam::{DQuat, Mat4, Vec3};
 use pandora_coords::UniversePos;
 
+use std::fmt;
+
 use crate::device::GpuContext;
+use crate::geometry::TestObject;
+
+/// Erreur de construction ou d'exécution d'une passe.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PassError(pub String);
+
+impl fmt::Display for PassError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "passe : {}", self.0)
+    }
+}
+
+impl std::error::Error for PassError {}
+
+/// Résultat des fabriques de passes.
+pub type PassResult<T> = Result<T, PassError>;
+
+/// Passes du lot G3, construites ensemble pour partager leurs ressources (LUT, textures).
+pub struct G3Passes {
+    pub atmosphere_lut: Box<dyn RenderPass>,
+    pub planets: Box<dyn RenderPass>,
+    pub atmosphere: Box<dyn RenderPass>,
+    pub tonemap: Box<dyn RenderPass>,
+}
 
 /// Formats des cibles du graphe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,12 +127,19 @@ pub struct FrameInputs<'a> {
     pub t_tdb_s: f64,
     pub camera: CameraInput,
     pub bodies: &'a [BodyInput<'a>],
+    /// Objets de test (cubes, quads) des scénarios, dessinés par le graphe dans la cible HDR.
+    pub objects: &'a [TestObject],
 }
 
 /// Une passe du graphe de frame.
 pub trait RenderPass {
     /// Nom de l'emplacement (voir `frame_graph::PASS_NAMES`).
     fn name(&self) -> &'static str;
+
+    /// Vrai pour une passe vide : le graphe peut alors substituer un comportement de secours (`tonemap`).
+    fn is_placeholder(&self) -> bool {
+        false
+    }
 
     /// Création ou changement de taille des ressources dépendant de la résolution.
     fn resize(&mut self, _gpu: &GpuContext, _size: [u32; 2], _formats: &TargetFormats) {}
@@ -135,6 +172,10 @@ impl NoopPass {
 impl RenderPass for NoopPass {
     fn name(&self) -> &'static str {
         self.name
+    }
+
+    fn is_placeholder(&self) -> bool {
+        true
     }
 
     fn record(

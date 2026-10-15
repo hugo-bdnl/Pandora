@@ -1,20 +1,19 @@
-//! Fenêtre winit, boucle d'événements et boucle de frame mesurée (F1, F2, § 4.3).
+//! Fenêtre winit, boucle d'événements et boucle de frame mesurée (F1, F2, § 4.3, § 4.4).
 //!
-//! G1 : fenêtre vide mesurée. La durée totale d'un run est `warmup + duration` ; toutes les frames sont écrites
-//! dans `frames.csv` (le harnais exclut la chauffe d'après `t_wall_s` et `warmupS` de `run.json`).
+//! La durée totale d'un run est `warmup + duration` ; toutes les frames sont écrites dans `frames.csv` (le harnais
+//! retire la chauffe d'après `t_wall_s` et `warmupS` de `run.json`). Un run qui n'aboutit pas dans
+//! `warmup + duration + STARTUP_GRACE_S` secondes murales échoue (code 1).
 
 use std::collections::{HashMap, VecDeque};
 use std::io::Write as _;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use glam::{Mat4, Vec3};
-use pandora_coords::UniversePos;
 use pandora_render::device::{Acquired, GpuContext, PresentMode as RenderPresentMode, Swapchain};
 use pandora_render::frame_graph::{FrameGraph, PASS_NAMES};
-use pandora_render::pass::{BodyInput, CameraInput, FrameInputs};
+use pandora_render::pass::{BodyInput, FrameInputs};
 use pandora_render::timestamps::GpuSample;
-use pandora_render::{device, validation};
+use pandora_render::{device, hal_trap, validation};
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
 use winit::event::WindowEvent;
@@ -23,12 +22,15 @@ use winit::window::{Window, WindowId};
 
 use crate::cli::{Options, PresentMode, Toggle};
 use crate::metrics::{self, FrameRow};
+use crate::scenario::{self, Scenario, ScenarioContext};
 use crate::sim_clock::{SimClock, clock_for_scene};
 use crate::ui::{EguiLayer, UiStats};
 
 /// Zone client imposée (F1).
 pub const CLIENT_SIZE: [u32; 2] = [1920, 1080];
 const FPS_WINDOW: usize = 120;
+/// Marge murale (s) ajoutée à `warmup + duration` avant d'abandonner un run bloqué.
+pub const STARTUP_GRACE_S: f64 = 30.0;
 
 /// Ouvre la fenêtre, exécute le run et écrit les sorties. Retourne une erreur lisible en cas d'échec.
 pub fn run(options: Options) -> Result<(), String> {
@@ -37,11 +39,23 @@ pub fn run(options: Options) -> Result<(), String> {
     let validation_on = options.validation == Toggle::On;
     validation::install();
     let instance = device::create_instance(validation_on);
+    let layer_active = validation_on && hal_trap::validation_layer_loaded(&instance);
+    if validation_on && !layer_active {
+        return Err(
+            "validation demandée mais la couche VK_LAYER_KHRONOS_validation n'est pas chargée \
+             (installer le SDK Vulkan ou relancer avec --validation off)"
+                .to_string(),
+        );
+    }
+    let deadline = Instant::now()
+        + Duration::from_secs_f64(options.warmup_s + options.duration_s + STARTUP_GRACE_S);
     let event_loop = EventLoop::new().map_err(|e| format!("boucle d'événements : {e}"))?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut app = App {
         options,
         clock,
+        layer_active,
+        deadline,
         instance: Some(instance),
         running: None,
         error: None,
@@ -72,6 +86,8 @@ fn validate_options(options: &Options) -> Result<(), String> {
 struct App {
     options: Options,
     clock: SimClock,
+    layer_active: bool,
+    deadline: Instant,
     instance: Option<wgpu::Instance>,
     running: Option<Running>,
     error: Option<String>,
@@ -83,6 +99,7 @@ struct Running {
     swapchain: Swapchain,
     graph: FrameGraph,
     ui: EguiLayer,
+    scenario: Box<dyn Scenario>,
     rows: Vec<FrameRow>,
     gpu_samples: HashMap<u64, GpuSample>,
     last_gpu: Option<GpuSample>,
@@ -91,6 +108,7 @@ struct Running {
     skipped: u64,
     last_cpu_frame_ms: f64,
     last_cpu_submit_ms: f64,
+    last_distance_m: f64,
 }
 
 impl ApplicationHandler for App {
@@ -112,9 +130,10 @@ impl ApplicationHandler for App {
             return;
         };
         running.ui.on_window_event(&running.window, &event);
+        running.scenario.on_window_event(&event);
         match event {
             WindowEvent::CloseRequested => {
-                self.fail(event_loop, "fenêtre fermée avant la fin du run".into())
+                self.fail(event_loop, "fenêtre fermée avant la fin du run".into());
             }
             WindowEvent::Resized(size) => running.resize([size.width, size.height]),
             WindowEvent::RedrawRequested => match self.redraw() {
@@ -126,7 +145,14 @@ impl ApplicationHandler for App {
         }
     }
 
-    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if Instant::now() > self.deadline {
+            self.fail(
+                event_loop,
+                "échéance murale dépassée : aucune frame menée à terme à temps".into(),
+            );
+            return;
+        }
         if let Some(running) = &self.running {
             running.window.request_redraw();
         }
@@ -162,14 +188,16 @@ impl App {
         };
         let swapchain = Swapchain::new(&gpu, surface, [inner.width, inner.height], present)
             .map_err(|e| e.to_string())?;
-        let graph = FrameGraph::new(&gpu, swapchain.size());
+        let graph = FrameGraph::new(&gpu, swapchain.size()).map_err(|e| e.to_string())?;
         let ui = EguiLayer::new(&window, &gpu.device, device::SWAPCHAIN_FORMAT);
+        let scenario = scenario::create(&self.options, &gpu, swapchain.size())?;
         Ok(Running {
             window,
             gpu,
             swapchain,
             graph,
             ui,
+            scenario,
             rows: Vec::new(),
             gpu_samples: HashMap::new(),
             last_gpu: None,
@@ -178,6 +206,7 @@ impl App {
             skipped: 0,
             last_cpu_frame_ms: 0.0,
             last_cpu_submit_ms: 0.0,
+            last_distance_m: 0.0,
         })
     }
 
@@ -186,6 +215,7 @@ impl App {
         let frame_start = Instant::now();
         let total_s = self.options.warmup_s + self.options.duration_s;
         let clock = self.clock;
+        let (warmup_s, duration_s) = (self.options.warmup_s, self.options.duration_s);
         let running = self.running.as_mut().ok_or("rendu sans fenêtre")?;
         if running
             .t_start
@@ -207,6 +237,16 @@ impl App {
         let frame_index = running.rows.len() as u64;
         let t_tdb_s = clock.t_tdb_s(wall_s);
 
+        let scenario_frame = running.scenario.update(&ScenarioContext {
+            gpu: &running.gpu,
+            size: running.swapchain.size(),
+            frame_index,
+            wall_s,
+            t_tdb_s,
+            warmup_s,
+            duration_s,
+        })?;
+        running.last_distance_m = scenario_frame.cam_distance_m;
         let stats = running.ui_stats(t_tdb_s);
         running
             .ui
@@ -215,8 +255,9 @@ impl App {
             frame_index,
             wall_time_s: wall_s,
             t_tdb_s,
-            camera: identity_camera(),
+            camera: scenario_frame.camera,
             bodies: &[] as &[BodyInput<'_>],
+            objects: &scenario_frame.objects,
         };
         let view = surface_texture
             .texture
@@ -247,7 +288,7 @@ impl App {
             gpu: None,
             sim_t_tdb_s: t_tdb_s,
             sim_clamped: false,
-            cam_altitude_m: 0.0,
+            cam_altitude_m: scenario_frame.cam_altitude_m,
         });
         if frame_index == 0 {
             println!("PANDORA_FIRST_FRAME");
@@ -256,28 +297,58 @@ impl App {
         Ok(false)
     }
 
+    /// Fin de run : résultats GPU, fichiers du scénario, destruction ordonnée des ressources GPU, PUIS instantané
+    /// de validation (les messages émis à la destruction comptent), `run.json` et `PANDORA_DONE`.
     fn finish(&mut self) -> Result<(), String> {
-        let running = self.running.as_mut().ok_or("fin de run sans fenêtre")?;
-        for sample in running.graph.drain_gpu_samples(&running.gpu) {
-            running.gpu_samples.insert(sample.frame, sample);
+        let Running {
+            window,
+            gpu,
+            swapchain,
+            mut graph,
+            ui,
+            mut scenario,
+            mut rows,
+            mut gpu_samples,
+            skipped,
+            ..
+        } = self.running.take().ok_or("fin de run sans fenêtre")?;
+        for sample in graph.drain_gpu_samples(&gpu) {
+            gpu_samples.insert(sample.frame, sample);
         }
-        for row in &mut running.rows {
-            row.gpu = running.gpu_samples.remove(&row.frame);
+        for row in &mut rows {
+            row.gpu = gpu_samples.remove(&row.frame);
         }
+        let scenario_result = std::fs::create_dir_all(&self.options.out_dir)
+            .map_err(|e| format!("création de {} : {e}", self.options.out_dir.display()))
+            .and_then(|()| scenario.finish(&self.options.out_dir));
+        let resolution = swapchain.size();
+        let info = gpu.info.clone();
+
+        // Destruction explicite, des ressources dérivées vers le device.
+        drop(scenario);
+        drop(ui);
+        drop(graph);
+        drop(swapchain);
+        let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+        drop(gpu);
+        drop(window);
+
         let snapshot = validation::snapshot();
-        let info = &running.gpu.info;
+        scenario_result?;
+        let scenario_name = format!("{:?}", self.options.scenario).to_lowercase();
         let run_json = serde_json::json!({
+            "schema": "pandora-run/1",
             "variant": "rs",
             "gitCommit": metrics::git_commit(),
             "build": if cfg!(debug_assertions) { "debug" } else { "release" },
-            "scenario": format!("{:?}", self.options.scenario).to_lowercase(),
+            "scenario": scenario_name,
             "scene": self.options.scene,
             "durationS": self.options.duration_s,
             "warmupS": self.options.warmup_s,
             "warpYearsPerS": self.options.warp_years_per_s,
             "epochTdbS": self.clock.epoch_tdb_s,
             "presentMode": match self.options.present { PresentMode::Immediate => "immediate", PresentMode::Fifo => "fifo" },
-            "resolution": running.swapchain.size(),
+            "resolution": resolution,
             "adapter": {
                 "name": info.name,
                 "vendor": info.vendor,
@@ -288,16 +359,17 @@ impl App {
             "driver": { "name": info.driver, "info": info.driver_info },
             "validation": {
                 "requested": self.options.validation == Toggle::On,
+                "layerActive": self.layer_active,
                 "errors": snapshot.errors,
                 "warnings": snapshot.warnings,
                 "firstMessages": snapshot.first_messages,
             },
             "passes": PASS_NAMES,
-            "frames": running.rows.len(),
-            "skippedFrames": running.skipped,
-            "framesWithGpuTimes": running.rows.iter().filter(|r| r.gpu.is_some()).count(),
+            "frames": rows.len(),
+            "skippedFrames": skipped,
+            "framesWithGpuTimes": rows.iter().filter(|r| r.gpu.is_some()).count(),
         });
-        metrics::write_outputs(&self.options.out_dir, &running.rows, &run_json)?;
+        metrics::write_outputs(&self.options.out_dir, &rows, &run_json)?;
         println!("PANDORA_DONE");
         let _ = std::io::stdout().flush();
         Ok(())
@@ -327,27 +399,12 @@ impl Running {
             gpu_total_ms: self.last_gpu.as_ref().map(|s| s.total_ms),
             gpu_pass_ms: self.last_gpu.as_ref().map(|s| s.pass_ms),
             sim_t_tdb_s: t_tdb_s,
-            cam_distance_m: 0.0,
+            cam_distance_m: self.last_distance_m,
             clamp_count: 0,
             validation_errors: snapshot.errors,
             validation_warnings: snapshot.warnings,
         }
     }
-}
-
-/// Caméra neutre de G1 (remplacée par la caméra relative de G2).
-fn identity_camera() -> CameraInput {
-    CameraInput::new(
-        UniversePos {
-            cell: [0; 3],
-            offset_m: [0.0; 3],
-        },
-        Mat4::IDENTITY,
-        Mat4::IDENTITY,
-        Vec3::NEG_Z,
-        std::f32::consts::FRAC_PI_3,
-        0.05,
-    )
 }
 
 #[cfg(test)]
@@ -364,10 +421,5 @@ mod tests {
         assert!(validate_options(&ok).is_ok());
         let bad = Options::parse_from(["pandora-proto", "--scenario", "path", "--duration-s", "0"]);
         assert!(validate_options(&bad).is_err());
-    }
-
-    #[test]
-    fn identity_camera_looks_down_minus_z() {
-        assert_eq!(identity_camera().forward, Vec3::NEG_Z);
     }
 }

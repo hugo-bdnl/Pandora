@@ -1,17 +1,25 @@
-//! Passe `planets` (lot G3). Seuls les fichiers de ce sous-dossier changent ; `lib.rs` est gelé.
+//! Passes du lot G3 : `atmosphere_lut`, `planets`, `atmosphere` et `tonemap`. Seuls les fichiers de `planet/`,
+//! `atmosphere/` et `tonemap/` changent ; `lib.rs` et le graphe sont gelés.
 //!
-//! Contrat (figé en G1) : `create` retourne une `RenderPass` (voir `crate::pass`). Remplacer le corps de `create`
-//! par la passe réelle ; les sous-modules se déclarent ici.
+//! Contrat (figé en G1) : `create_g3_passes` construit les quatre passes ENSEMBLE, ce qui permet de partager
+//! (`Arc`) les LUT d'atmosphère entre `atmosphere_lut`, `planets` et `atmosphere`, sans état global. Une erreur
+//! (asset manquant, shader invalide) est retournée, jamais une panique. Pour les assets, voir `crate::assets`.
+//! Tant que `tonemap` est une `NoopPass`, le graphe affiche la cible HDR par une copie de secours.
 
 use crate::device::GpuContext;
-use crate::pass::{NoopPass, RenderPass, TargetFormats};
+use crate::pass::{G3Passes, NoopPass, PassResult, TargetFormats};
 
 /// Nom de l'emplacement dans le graphe de frame.
 pub const PASS_NAME: &str = "planets";
 
-/// Construit la passe de l'emplacement `planets`.
-pub fn create(_gpu: &GpuContext, _formats: &TargetFormats) -> Box<dyn RenderPass> {
-    Box::new(NoopPass::new(PASS_NAME))
+/// Construit les passes G3.
+pub fn create_g3_passes(_gpu: &GpuContext, _formats: &TargetFormats) -> PassResult<G3Passes> {
+    Ok(G3Passes {
+        atmosphere_lut: Box::new(NoopPass::new(crate::atmosphere::LUT_PASS_NAME)),
+        planets: Box::new(NoopPass::new(PASS_NAME)),
+        atmosphere: Box::new(NoopPass::new(crate::atmosphere::PASS_NAME)),
+        tonemap: Box::new(NoopPass::new(crate::tonemap::PASS_NAME)),
+    })
 }
 
 #[cfg(test)]

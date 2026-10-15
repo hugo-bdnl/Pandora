@@ -24,6 +24,7 @@ pub struct GpuSample {
 
 struct Pending {
     frame: u64,
+    submission: wgpu::SubmissionIndex,
     ready: Arc<AtomicBool>,
 }
 
@@ -126,9 +127,15 @@ impl TimestampProfiler {
     pub fn begin_frame(&mut self, device: &wgpu::Device, frame: u64) -> (usize, Option<GpuSample>) {
         let slot = (frame % RING as u64) as usize;
         let mut old = None;
-        if self.pending[slot].is_some() {
+        if let Some(pending) = &self.pending[slot] {
+            // Attente de LA soumission de l'ancienne frame, pas de tout le device.
+            let _ = device.poll(wgpu::PollType::Wait {
+                submission_index: Some(pending.submission.clone()),
+                timeout: None,
+            });
             while !self.is_ready(slot) {
-                let _ = device.poll(wgpu::PollType::wait_indefinitely());
+                let _ = device.poll(wgpu::PollType::Poll);
+                std::thread::yield_now();
             }
             old = self.take(slot);
         }
@@ -142,7 +149,7 @@ impl TimestampProfiler {
     }
 
     /// À appeler après `queue.submit` : lance la relecture asynchrone.
-    pub fn after_submit(&mut self, slot: usize, frame: u64) {
+    pub fn after_submit(&mut self, slot: usize, frame: u64, submission: wgpu::SubmissionIndex) {
         let ready = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&ready);
         self.readback[slot]
@@ -152,16 +159,16 @@ impl TimestampProfiler {
                     flag.store(true, Ordering::Release);
                 }
             });
-        self.pending[slot] = Some(Pending { frame, ready });
+        self.pending[slot] = Some(Pending {
+            frame,
+            submission,
+            ready,
+        });
     }
 
-    /// Récupère les résultats disponibles ; `wait` attend toutes les frames en vol.
-    pub fn collect(&mut self, device: &wgpu::Device, wait: bool) -> Vec<GpuSample> {
-        let _ = device.poll(if wait {
-            wgpu::PollType::wait_indefinitely()
-        } else {
-            wgpu::PollType::Poll
-        });
+    /// Récupère les résultats disponibles sans attendre.
+    pub fn collect(&mut self, device: &wgpu::Device) -> Vec<GpuSample> {
+        let _ = device.poll(wgpu::PollType::Poll);
         (0..RING)
             .filter_map(|slot| {
                 if self.is_ready(slot) {
@@ -171,6 +178,23 @@ impl TimestampProfiler {
                 }
             })
             .collect()
+    }
+
+    /// Attend et retourne tous les résultats encore en vol (fin de run).
+    pub fn drain(&mut self, device: &wgpu::Device) -> Vec<GpuSample> {
+        for slot in 0..RING {
+            if let Some(pending) = &self.pending[slot] {
+                let _ = device.poll(wgpu::PollType::Wait {
+                    submission_index: Some(pending.submission.clone()),
+                    timeout: None,
+                });
+            }
+        }
+        while (0..RING).any(|slot| self.pending[slot].is_some() && !self.is_ready(slot)) {
+            let _ = device.poll(wgpu::PollType::Poll);
+            std::thread::yield_now();
+        }
+        self.collect(device)
     }
 
     fn is_ready(&self, slot: usize) -> bool {

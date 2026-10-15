@@ -5,10 +5,12 @@
 
 use std::time::Instant;
 
+use crate::blit::BlitPass;
 use crate::device::{DEPTH_FORMAT, GpuContext, HDR_FORMAT, RenderTargets, SWAPCHAIN_FORMAT};
-use crate::pass::{FrameInputs, FrameTargets, RenderPass, TargetFormats};
+use crate::geometry::GeometryRenderer;
+use crate::pass::{FrameInputs, FrameTargets, PassResult, RenderPass, TargetFormats};
 use crate::timestamps::{self, GpuSample, TimestampProfiler};
-use crate::{atmosphere, galaxy, planet, stars, tonemap};
+use crate::{galaxy, planet, stars};
 
 /// Ordre d'exécution des passes (spec § 3.1).
 pub const PASS_NAMES: [&str; 7] = [
@@ -22,6 +24,10 @@ pub const PASS_NAMES: [&str; 7] = [
 ];
 /// Indice de l'emplacement `ui`.
 pub const UI_SLOT: usize = PASS_NAMES.len() - 1;
+/// Indice de l'emplacement `planets` : la géométrie de test des scénarios est dessinée juste avant (même intervalle
+/// de timestamps, `gpu_planets_ms` l'inclut).
+const PLANETS_SLOT: usize = 1;
+const TONEMAP_SLOT: usize = 5;
 
 /// Couleur d'effacement de la swapchain avant le tonemapping.
 const SWAPCHAIN_CLEAR: wgpu::Color = wgpu::Color {
@@ -44,7 +50,8 @@ pub struct UiSlot<'a> {
 /// Résultat du rendu d'une frame.
 #[derive(Debug, Clone, Default)]
 pub struct FrameReport {
-    /// Temps CPU de préparation, d'enregistrement et de soumission (ms).
+    /// De l'enregistrement de la première commande de la frame au retour de `submit` (ms) ; construction des
+    /// widgets, attentes de relecture et décodage des timestamps exclus, enregistrement GPU de l'UI inclus.
     pub cpu_submit_ms: f64,
     /// Résultats GPU devenus disponibles (frames précédentes).
     pub gpu_samples: Vec<GpuSample>,
@@ -55,35 +62,41 @@ pub struct FrameGraph {
     targets: RenderTargets,
     profiler: TimestampProfiler,
     formats: TargetFormats,
+    geometry: GeometryRenderer,
+    blit: BlitPass,
 }
 
 impl FrameGraph {
-    pub fn new(gpu: &GpuContext, size: [u32; 2]) -> Self {
+    pub fn new(gpu: &GpuContext, size: [u32; 2]) -> PassResult<Self> {
         let formats = TargetFormats {
             hdr: HDR_FORMAT,
             depth: DEPTH_FORMAT,
             swapchain: SWAPCHAIN_FORMAT,
         };
-        let (atmosphere_lut, atmosphere_pass) = atmosphere::create_passes(gpu, &formats);
+        let g3 = planet::create_g3_passes(gpu, &formats)?;
         let mut passes: Vec<Box<dyn RenderPass>> = vec![
-            atmosphere_lut,
-            planet::create(gpu, &formats),
-            atmosphere_pass,
-            stars::create(gpu, &formats),
-            galaxy::create(gpu, &formats),
-            tonemap::create(gpu, &formats),
+            g3.atmosphere_lut,
+            g3.planets,
+            g3.atmosphere,
+            stars::create(gpu, &formats)?,
+            galaxy::create(gpu, &formats)?,
+            g3.tonemap,
         ];
         let targets = RenderTargets::new(&gpu.device, size);
         for pass in &mut passes {
             pass.resize(gpu, targets.size(), &formats);
         }
         let profiler = TimestampProfiler::new(&gpu.device, &gpu.queue);
-        Self {
+        let geometry = GeometryRenderer::new(gpu, HDR_FORMAT)?;
+        let blit = BlitPass::new(gpu, &formats);
+        Ok(Self {
             passes,
             targets,
             profiler,
             formats,
-        }
+            geometry,
+            blit,
+        })
     }
 
     /// Noms des passes dans l'ordre réel du graphe (hors `ui`).
@@ -106,11 +119,12 @@ impl FrameGraph {
         swapchain_view: &wgpu::TextureView,
         ui: &mut dyn FnMut(&mut UiSlot<'_>),
     ) -> FrameReport {
-        let started = Instant::now();
         let mut report = FrameReport::default();
         let (slot, old) = self.profiler.begin_frame(&gpu.device, frame.frame_index);
         report.gpu_samples.extend(old);
 
+        // Début du chronomètre de soumission : première commande de la frame.
+        let started = Instant::now();
         for pass in &mut self.passes {
             pass.prepare(gpu, frame);
         }
@@ -134,7 +148,15 @@ impl FrameGraph {
         for (index, pass) in self.passes.iter_mut().enumerate() {
             let (begin, end) = timestamps::pass_queries(index);
             encoder.write_timestamp(query_set, begin);
+            if index == PLANETS_SLOT && !frame.objects.is_empty() {
+                self.geometry.prepare(gpu, &frame.camera, frame.objects);
+                Self::draw_geometry(&self.geometry, &mut encoder, &frame_targets);
+            }
             pass.record(gpu, frame, &frame_targets, &mut encoder);
+            if index == TONEMAP_SLOT && pass.is_placeholder() {
+                self.blit
+                    .record(gpu, &self.targets.hdr_view, swapchain_view, &mut encoder);
+            }
             encoder.write_timestamp(query_set, end);
         }
         let mut extra_commands = Vec::new();
@@ -152,18 +174,50 @@ impl FrameGraph {
         self.profiler.resolve(&mut encoder, slot);
 
         extra_commands.push(encoder.finish());
-        gpu.queue.submit(extra_commands);
-        self.profiler.after_submit(slot, frame.frame_index);
+        let submission = gpu.queue.submit(extra_commands);
+        report.cpu_submit_ms = started.elapsed().as_secs_f64() * 1000.0;
+        self.profiler
+            .after_submit(slot, frame.frame_index, submission);
         report
             .gpu_samples
-            .extend(self.profiler.collect(&gpu.device, false));
-        report.cpu_submit_ms = started.elapsed().as_secs_f64() * 1000.0;
+            .extend(self.profiler.collect(&gpu.device));
         report
+    }
+
+    fn draw_geometry(
+        geometry: &GeometryRenderer,
+        encoder: &mut wgpu::CommandEncoder,
+        targets: &FrameTargets<'_>,
+    ) {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("geometry"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: targets.hdr_view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: targets.depth_view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        geometry.draw(&mut pass);
     }
 
     /// Attend et retourne tous les résultats GPU encore en vol.
     pub fn drain_gpu_samples(&mut self, gpu: &GpuContext) -> Vec<GpuSample> {
-        self.profiler.collect(&gpu.device, true)
+        self.profiler.drain(&gpu.device)
     }
 
     fn clear_targets(

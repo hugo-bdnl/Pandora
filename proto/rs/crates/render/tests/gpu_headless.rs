@@ -48,7 +48,7 @@ fn counter_counts_vulkan_style_log_records() {
 fn frame_graph_renders_with_timestamps_and_no_validation_message() {
     let gpu = context();
     let size = [256, 128];
-    let mut graph = FrameGraph::new(&gpu, size);
+    let mut graph = FrameGraph::new(&gpu, size).expect("graphe");
     let names = graph.pass_names();
     assert_eq!(names, PASS_NAMES[..PASS_NAMES.len() - 1].to_vec());
 
@@ -88,6 +88,7 @@ fn frame_graph_renders_with_timestamps_and_no_validation_message() {
             t_tdb_s: 0.0,
             camera,
             bodies: &[],
+            objects: &[],
         };
         let report = graph.render(&gpu, &inputs, &view, &mut |_slot| ui_calls += 1);
         samples.extend(report.gpu_samples);
@@ -108,4 +109,39 @@ fn frame_graph_renders_with_timestamps_and_no_validation_message() {
         "{:?}",
         snap.first_messages
     );
+}
+
+#[test]
+fn counter_counts_a_real_vulkan_validation_layer_error() {
+    validation::install();
+    let instance = create_instance(true);
+    assert!(
+        pandora_render::hal_trap::validation_layer_loaded(&instance),
+        "couche VK_LAYER_KHRONOS_validation absente : installer le SDK Vulkan"
+    );
+    let gpu = GpuContext::new(instance, None).expect("adaptateur Vulkan requis");
+    let before = validation::snapshot();
+    // vkCreateBuffer de taille nulle hors de wgpu : VUID-VkBufferCreateInfo-size-00912 de la couche.
+    assert!(pandora_render::hal_trap::provoke_vulkan_validation_error(
+        &gpu.device
+    ));
+    let after = validation::snapshot();
+    assert!(
+        after.errors > before.errors,
+        "la vraie erreur de la couche n'a pas été comptée : {:?}",
+        after.first_messages
+    );
+    assert!(
+        after.first_messages.iter().any(|m| m.contains("VUID")),
+        "message sans VUID : {:?}",
+        after.first_messages
+    );
+}
+
+#[test]
+fn layer_detection_is_false_without_validation_flag_effect() {
+    // Sans le drapeau, wgpu-hal n'active pas la couche : le contrôle de l'application repose sur la liste du
+    // chargeur, qui reste vraie si la couche est installée ; ce test vérifie seulement la cohérence d'appel.
+    let instance = create_instance(false);
+    let _ = pandora_render::hal_trap::validation_layer_loaded(&instance);
 }

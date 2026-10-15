@@ -5,11 +5,14 @@
 #![deny(unsafe_code)]
 #![allow(clippy::disallowed_methods)]
 
+pub mod assets;
 pub mod atmosphere;
+pub mod blit;
 pub mod depth;
 pub mod device;
 pub mod frame_graph;
 pub mod galaxy;
+pub mod geometry;
 #[allow(unsafe_code)]
 pub mod hal_trap;
 pub mod pass;
