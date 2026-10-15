@@ -1,5 +1,5 @@
-// Generateur procedural deterministe (spec 2.3, 4.1). API vide au lot L0 : implementee par le lot
-// P1.
+// Generateur procedural deterministe (spec 2.3, 4.1). Algorithme SplitMix64 impose, entiers u64 et
+// + - * / floor seulement (D3 : aucune transcendante).
 #pragma once
 
 #include <array>
