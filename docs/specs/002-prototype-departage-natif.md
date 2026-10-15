@@ -197,6 +197,7 @@ error` de MSVC, échecs de tests), première ligne d'erreur (≤ 300 caractères
 
 - `pandora-sim run --scene <fichier> --years <f64> [--eps 1e-9] [--pn on|off] [--kernel pairwise|per-target] [--threads <k>] [--sample-years <f64>] [--slices <n>] [--snapshot-at-years <f64>] --out <fichier>`
 - `pandora-sim procgen --seed <u64> --regions <n> --per-region <m> --version <u32> --order forward|reverse|shuffle:<u64> --out <fichier>`
+- Défauts de `run` (amendement orchestrateur 2026-10-16) : `--eps 1e-9`, `--pn on`, `--kernel pairwise`, `--threads 1` ; valeurs effectives recopiées dans la sortie ; une durée ou un pas d'échantillonnage nul après arrondi au temps TDB est refusé en code 2.
 - Arguments invalides : refus explicite, code 2 ; erreur d'exécution : code 1 ; aucune valeur par défaut silencieuse hors celles listées.
 - Sortie `run` (JSON, flottants en représentation aller-retour) : `schema: "pandora-state/1"`, `variant`, `build` (`debug`|`release`),
   `gitCommit`, `scene`, `eps`, `pn`, `kernel`, `threads`, `samples[] {tTdbS, stateSha256, bodies[] {id, positionM[3], velocityMPerS[3]}}`,
