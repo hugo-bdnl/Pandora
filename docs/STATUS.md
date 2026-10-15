@@ -51,8 +51,9 @@ _Mis à jour : 2026-10-15_
    faits, revus (chacun 0 bloquant / 2 majeurs / 4 mineurs, métriques dans `proto/results/agent-metrics.csv`).
    Corrections L0 faites (`250c6dc` rs, `f688f3a` cpp), vérifiées. Sorties de build sur `D:/pandora-build`
    (`proto/local.json` non versionné, `logged.py` exporte PANDORA_BUILD_ROOT) ; C: n'a que ~5 Go libres.
-   En cours : P1-rs, P1-cpp (physics-dev), G1-rs, G1-cpp (render-dev principal de chaque variante, même
-   instance que L0), Q1 (qa-engineer). Ensuite : revue de chaque lot, puis P2 / G2. Brief P2 : sortie dense.
+   P1 faits (`4f91bea` rs, `6464c3d` cpp), revus (rs 0/0/1, cpp 0/0/2) ; CA-17 vérifié par l'orchestrateur
+   (4 cas, hachages identiques). Interruption quota API le 2026-10-15 (5 agents, les deux variantes), reprise.
+   En cours : P2-rs, P2-cpp (même physics-dev, mineurs P1 inclus, sortie dense imposée), G1-rs, G1-cpp, Q1.
 5. Puis : choix final du langage (owner) et ADR de plateforme.
 6. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
