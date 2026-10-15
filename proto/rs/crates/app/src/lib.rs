@@ -7,5 +7,6 @@ pub mod camera;
 pub mod cli;
 pub mod metrics;
 pub mod scenario;
+pub mod sim_clock;
 pub mod ui;
 pub mod window;

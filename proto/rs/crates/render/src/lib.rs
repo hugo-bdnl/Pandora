@@ -12,6 +12,7 @@ pub mod frame_graph;
 pub mod galaxy;
 #[allow(unsafe_code)]
 pub mod hal_trap;
+pub mod pass;
 pub mod planet;
 pub mod stars;
 pub mod timestamps;

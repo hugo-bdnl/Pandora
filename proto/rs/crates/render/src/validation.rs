@@ -1,8 +1,108 @@
-//! Compteur d'erreurs et d'avertissements de validation (couches Vulkan + validation wgpu), `run.json`. À remplir en G1.
+//! Compteur de messages de validation (F1, CA-25) : couches Vulkan via `log::Log` (wgpu-hal n'émet ses messages
+//! de validation que par `log`) et validation wgpu via le gestionnaire d'erreurs non capturées du device.
+//!
+//! Le logger est global ; installer **avant** la création de l'instance (le niveau maximal de `log` décide des
+//! sévérités demandées à la couche Vulkan).
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+static ERRORS: AtomicU64 = AtomicU64::new(0);
+static WARNINGS: AtomicU64 = AtomicU64::new(0);
+static MESSAGES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+static LOGGER: ValidationLogger = ValidationLogger;
+const MAX_KEPT_MESSAGES: usize = 32;
+
+/// Photographie des compteurs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValidationSnapshot {
+    pub errors: u64,
+    pub warnings: u64,
+    /// Premiers messages (au plus 32), pour diagnostic.
+    pub first_messages: Vec<String>,
+}
+
+struct ValidationLogger;
+
+fn counted_target(target: &str) -> bool {
+    target.starts_with("wgpu") || target.starts_with("naga")
+}
+
+fn count(is_error: bool, message: String) {
+    let counter = if is_error { &ERRORS } else { &WARNINGS };
+    counter.fetch_add(1, Ordering::Relaxed);
+    eprintln!(
+        "[validation {}] {message}",
+        if is_error { "ERREUR" } else { "avertissement" }
+    );
+    if let Ok(mut kept) = MESSAGES.lock()
+        && kept.len() < MAX_KEPT_MESSAGES
+    {
+        kept.push(message);
+    }
+}
+
+impl log::Log for ValidationLogger {
+    fn enabled(&self, metadata: &log::Metadata<'_>) -> bool {
+        metadata.level() <= log::Level::Warn && counted_target(metadata.target())
+    }
+
+    fn log(&self, record: &log::Record<'_>) {
+        if !self.enabled(record.metadata()) {
+            return;
+        }
+        let body = record.args().to_string();
+        // Les lignes de contexte d'un message Vulkan (files, tampons, objets) commencent par une tabulation.
+        if body.starts_with('\t') {
+            return;
+        }
+        count(
+            record.level() == log::Level::Error,
+            format!("{}: {body}", record.target()),
+        );
+    }
+
+    fn flush(&self) {}
+}
+
+/// Installe le logger global (idempotent) et fixe le niveau maximal à `Warn`.
+pub fn install() {
+    // Un autre logger déjà installé n'est pas fatal ici : les compteurs resteraient à zéro, ce que les
+    // tests de preuve détectent.
+    let _ = log::set_logger(&LOGGER);
+    log::set_max_level(log::LevelFilter::Warn);
+}
+
+/// Compte une erreur wgpu non capturée (validation, mémoire, interne).
+pub fn record_wgpu_error(error: &wgpu::Error) {
+    count(true, format!("wgpu: {error}"));
+}
+
+/// Gestionnaire à passer à `Device::on_uncaptured_error`.
+pub fn uncaptured_error_handler() -> Arc<dyn wgpu::UncapturedErrorHandler> {
+    Arc::new(|error: wgpu::Error| record_wgpu_error(&error))
+}
+
+/// Valeurs courantes des compteurs.
+pub fn snapshot() -> ValidationSnapshot {
+    ValidationSnapshot {
+        errors: ERRORS.load(Ordering::Relaxed),
+        warnings: WARNINGS.load(Ordering::Relaxed),
+        first_messages: MESSAGES.lock().map(|m| m.clone()).unwrap_or_default(),
+    }
+}
 
 #[cfg(test)]
 mod tests {
-    /// Test vide : le module est déclaré et compile (squelette L0).
+    use super::*;
+
     #[test]
     fn module_is_declared() {}
+
+    #[test]
+    fn only_wgpu_and_naga_targets_are_counted() {
+        assert!(counted_target("wgpu_hal::vulkan::instance"));
+        assert!(counted_target("naga::valid"));
+        assert!(!counted_target("winit::platform"));
+    }
 }
