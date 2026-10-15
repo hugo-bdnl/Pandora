@@ -53,9 +53,13 @@ _Mis à jour : 2026-10-15_
    (`proto/local.json` non versionné, `logged.py` exporte PANDORA_BUILD_ROOT) ; C: n'a que ~5 Go libres.
    P1 faits (`4f91bea` rs, `6464c3d` cpp), revus (rs 0/0/1, cpp 0/0/2) ; CA-17 vérifié par l'orchestrateur
    (4 cas, hachages identiques). Interruption quota API le 2026-10-15 (5 agents, les deux variantes), reprise.
-   G1 faits (`c133841` rs, `1e5d35c` cpp), revus ; sévérités harmonisées (rs 0/3/2, cpp 0/3/4). Q1 fait
-   (`fcb85fd`, 107 tests) ; spec § 4.4 (formats, `validation.layerActive`). En cours : P2-rs, P2-cpp ; correction
-   G1 + G2 (même message, rs et cpp) ; alignement du harnais sur § 4.4 (qa).
+   G1 (`c133841` rs, `1e5d35c` cpp) et P2 (`da1ca24` rs, `f31a3e9` cpp) faits, revus. P2 : les deux variantes
+   reproduisent bit à bit la référence TS (vérifié par l'orchestrateur) ; physique jugée valide par l'astrophysicist
+   (TOL-19 précisé dans validation.md). Correction G1 + G2 faites (`12cea66` rs, `c016e6c` cpp) : CA-22 vert,
+   CA-23 0 px, CA-24 0 px dans les deux. Défauts harmonisés entre variantes dans `agent-metrics.csv`.
+   Q1 + alignement § 4.4 faits (`39ff47e`). Deux interruptions de quota API (5 agents), reprises.
+   En cours : revues G2 (rs, cpp) ; correction P2 + P3 (rs, cpp, même message). Ensuite G3 (rs, cpp).
+   Proposé à l'owner, sans réponse : catalogue de réutilisation (solution-architect, doc seul).
 5. Puis : choix final du langage (owner) et ADR de plateforme.
 6. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
