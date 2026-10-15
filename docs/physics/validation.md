@@ -115,7 +115,9 @@ Mesuré le 2026-10-11 (REBOUND, Newton pur, 100 ans) : `ΔE/E` = 3,7 × 10⁻¹�
 | Excentrique | idem, e = 0,9 ; 1000 périodes | idem | `TOL-17` |
 | Temps intermédiaire | e = 0,9, t = 10,37 P : position analytique par l'équation de Kepler `E − e sin E = M` (Newton, arrêt à |ΔE| < 10⁻¹⁵) | `|r_sim − r_kep| / a` | `TOL-17` |
 | Réversibilité | e = 0,9, 10 périodes en avant puis retour à t = 0 | `|r − r_0| / a` | `TOL-18` |
-| Précession 1PN | Soleil + Mercure (états Horizons héliocentriques 2026-01-01), 1PN activé, 100 ans ; direction du vecteur de Laplace–Runge–Lenz échantillonnée 4001 fois, pente par moindres carrés | taux mesuré vs `6π μ☉ / (c² a (1−e²) P)` avec a, e osculateurs initiaux | `TOL-19` |
+| Précession 1PN | Soleil + Mercure seuls (états Horizons barycentriques du 2026-01-01 ; vecteurs relatifs Mercure − Soleil), 1PN activé, ε = 10⁻⁹, 100 années juliennes ; vecteur de Laplace–Runge–Lenz `(v × h)/μ☉ − r/|r|` (μ☉ = GM du Soleil de la scène), projeté sur la base (direction du périhélie initial, ĥ₀ × cette direction) ; 4001 échantillons à `t_k = k · 100 a / 4000` par sortie dense ; angle déroulé ; pente par moindres carrés ordinaires | taux mesuré vs `6π μ☉ / (c² a (1−e²) P)`, a (vis-viva) et e osculateurs initiaux avec le même μ☉, `P = 2π √(a³/μ☉)` | `TOL-19` |
+
+Note TOL-19 (astrophysicist, 2026-10-16) : la pente par moindres carrés simple capte une partie des termes périodiques de l'angle ; plancher de méthode ~10⁻⁵ (+8,4 × 10⁻⁶ avec μ☉, −2,1 × 10⁻⁶ avec μ☉ + μ_Mercure, ≈ 2 × 10⁻⁶ avec harmoniques de l'anomalie vraie ; DOP853 indépendant). Ne pas resserrer TOL-19 sous 10⁻⁴. Une erreur d'une unité sur un coefficient du terme 1PN change le taux d'au moins 17 %. Mesure des portages natifs Rust/C++ : 6,475 × 10⁻⁶.
 
 Mesures de l'oracle REBOUND 5.2.2 (IAS15, ε = 10⁻⁹). Le résultat dépend de l'arrondi, donc des unités et de
 l'orientation : toujours consigner la configuration.
