@@ -19,6 +19,11 @@ public:
 
     void record(Severity severity, const std::string& text);
 
+    // Si vrai, le callback renvoie VK_TRUE pour les erreurs : la couche abandonne l'appel fautif
+    // (il n'atteint pas le pilote). Utilise par la sonde de validation.
+    void set_abort_on_error(bool abort) { abort_on_error_.store(abort); }
+    [[nodiscard]] bool abort_on_error() const { return abort_on_error_.load(); }
+
     [[nodiscard]] std::uint64_t errors() const { return errors_.load(); }
     [[nodiscard]] std::uint64_t warnings() const { return warnings_.load(); }
     // Les premiers messages (au plus kMaxStoredMessages), pour run.json.
@@ -29,17 +34,18 @@ public:
 private:
     std::atomic<std::uint64_t> errors_{0};
     std::atomic<std::uint64_t> warnings_{0};
+    std::atomic<bool> abort_on_error_{false};
     mutable std::mutex mutex_;
     std::vector<std::string> messages_;
 };
 
 // Sonde (test) : cree un device Vulkan sans fenetre, avec les couches de validation, fait un appel
-// valide puis un appel volontairement invalide (VkBufferCreateInfo::size == 0) et renvoie les
-// compteurs.
+// valide puis un appel volontairement invalide (VkBufferCreateInfo::size == 0) abandonne par la
+// couche (callback VK_TRUE : il n'atteint jamais le pilote), et renvoie les compteurs.
 struct ValidationProbeResult {
     std::uint64_t errors_after_valid_call = 0;
     std::uint64_t errors_after_invalid_call = 0;
-    bool invalid_call_rejected_by_driver = false;
+    bool invalid_call_aborted_by_layer = false;
     std::vector<std::string> messages;
 };
 ValidationProbeResult run_validation_probe();

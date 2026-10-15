@@ -51,6 +51,7 @@ public:
     vk::raii::Device device{nullptr};
     vk::raii::Queue queue{nullptr};
     std::uint32_t queue_family = 0;
+    bool validation_layer_active = false;  // VK_LAYER_KHRONOS_validation reellement chargee
     std::unique_ptr<Allocator> allocator;
     DeviceInfo info;
 };

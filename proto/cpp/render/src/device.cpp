@@ -39,14 +39,16 @@ VKAPI_ATTR VkBool32 VKAPI_CALL debug_callback(VkDebugUtilsMessageSeverityFlagBit
     } else if ((severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT) != 0) {
         counters->record(ValidationCounters::Severity::Warning, text);
     }
-    return VK_FALSE;  // ne jamais interrompre l'appel qui a declenche le message
+    const bool is_error = (severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) != 0;
+    // VK_TRUE abandonne l'appel fautif : reserve a la sonde de validation.
+    return (is_error && counters->abort_on_error()) ? VK_TRUE : VK_FALSE;
 }
 
 vkb::Instance build_instance(GLFWwindow* window, bool validation, ValidationCounters& counters) {
     vkb::InstanceBuilder builder;
     builder.set_app_name("pandora-proto").require_api_version(1, 3, 0);
     if (validation) {
-        builder.enable_validation_layers(true)
+        builder.request_validation_layers(true)
             .set_debug_callback(&debug_callback)
             .set_debug_callback_user_data_pointer(&counters)
             .set_debug_messenger_severity(VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT |
@@ -80,6 +82,11 @@ Allocator::~Allocator() {
 }
 
 VulkanDevice::VulkanDevice(GLFWwindow* window, bool validation, ValidationCounters& counters) {
+    // Couche installee ? Sinon on continue sans : run.json aura requested=true et layerActive=false
+    // (CA-25 echoue).
+    const auto system_info = vkb::SystemInfo::get_system_info();
+    validation_layer_active =
+        validation && system_info.has_value() && system_info->validation_layers_available;
     vkb::Instance vkb_instance = build_instance(window, validation, counters);
     instance = vk::raii::Instance(context, vkb_instance.instance);
     if (vkb_instance.debug_messenger != VK_NULL_HANDLE) {

@@ -10,6 +10,7 @@ TEST_CASE("validation: le compteur compte les erreurs de validation", "[render][
     const auto result = pandora::render::run_validation_probe();
     REQUIRE(result.errors_after_valid_call == 0);
     REQUIRE(result.errors_after_invalid_call >= 1);
+    CHECK(result.invalid_call_aborted_by_layer);  // VK_TRUE : l'appel n'atteint pas le pilote
     REQUIRE_FALSE(result.messages.empty());
     const bool has_vuid =
         std::any_of(result.messages.begin(), result.messages.end(),

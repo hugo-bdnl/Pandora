@@ -26,14 +26,16 @@ struct FrameSlot {
     std::uint64_t frame_number = 0;
 };
 
-constexpr std::uint64_t kForever = std::numeric_limits<std::uint64_t>::max();
+// Delai fini (ns) des attentes de fence et d'acquisition : au-dela la frame est sautee, jamais de
+// blocage infini.
+constexpr std::uint64_t kWaitTimeoutNs = 2'000'000'000;
 
 }  // namespace
 
 struct Renderer::Impl {
     Window& window;
     RendererConfig config;
-    ValidationCounters counters;
+    ValidationCounters& counters;
     detail::VulkanDevice vulkan;
     RenderContext context;
     detail::Swapchain swapchain;
@@ -44,12 +46,16 @@ struct Renderer::Impl {
     std::unique_ptr<FrameGraph> graph;
     AdapterInfo adapter;
     std::vector<GpuFrameTimes> completed;
+    std::vector<CapturedFrame> captures;
     GpuFrameTimes last_gpu;
     std::uint32_t slot_index = 0;
     std::uint64_t frames = 0;
 
-    Impl(Window& win, const RendererConfig& cfg)
-        : window(win), config(cfg), vulkan(win.handle(), cfg.validation, counters) {
+    Impl(Window& win, const RendererConfig& cfg, ValidationCounters& validation_counters)
+        : window(win),
+          config(cfg),
+          counters(validation_counters),
+          vulkan(win.handle(), cfg.validation, validation_counters) {
         std::uint32_t width = 0;
         std::uint32_t height = 0;
         window.framebuffer_size(width, height);
@@ -133,6 +139,8 @@ struct Renderer::Impl {
         adapter.instance_version = info.instance_version;
         adapter.timestamp_period_ns = info.timestamp_period_ns;
         adapter.present_mode = swapchain.present_mode_name;
+        adapter.validation_requested = config.validation;
+        adapter.validation_layer_active = vulkan.validation_layer_active;
         adapter.swapchain_width = swapchain.extent.width;
         adapter.swapchain_height = swapchain.extent.height;
         adapter.swapchain_images = static_cast<std::uint32_t>(swapchain.images.size());
@@ -181,18 +189,39 @@ struct Renderer::Impl {
     }
 };
 
-Renderer::Renderer(Window& window, const RendererConfig& config)
-    : impl_(std::make_unique<Impl>(window, config)) {}
+Renderer::Renderer(Window& window, const RendererConfig& config, ValidationCounters& counters)
+    : impl_(std::make_unique<Impl>(window, config, counters)) {}
 
-Renderer::~Renderer() = default;
+Renderer::~Renderer() {
+    shutdown();
+}
+
+void Renderer::shutdown() {
+    if (!impl_) {
+        return;
+    }
+    final_adapter_ = impl_->adapter;
+    final_frames_ = impl_->frames;
+    impl_.reset();  // passes, ImGui, swapchain, VMA, device, instance : messages comptes dans
+                    // `counters`
+}
 
 FrameResult Renderer::render_frame(const FrameInputs& inputs) {
     Impl& s = *impl_;
     FrameSlot& slot = s.slots[s.slot_index];
-    if (s.vulkan.device.waitForFences(*slot.fence, VK_TRUE, kForever) != vk::Result::eSuccess) {
+    const vk::Result fence_result =
+        s.vulkan.device.waitForFences(*slot.fence, VK_TRUE, kWaitTimeoutNs);
+    if (fence_result == vk::Result::eTimeout) {
+        return {};  // frame sautee
+    }
+    if (fence_result != vk::Result::eSuccess) {
         throw std::runtime_error("attente de fence echouee");
     }
     s.harvest(slot);
+    CapturedFrame captured;
+    if (s.graph->harvest_capture(s.slot_index, captured)) {
+        s.captures.push_back(std::move(captured));
+    }
 
     std::uint32_t width = 0;
     std::uint32_t height = 0;
@@ -209,14 +238,15 @@ FrameResult Renderer::render_frame(const FrameInputs& inputs) {
     std::uint32_t image_index = 0;
     try {
         const auto [acquire_result, index] =
-            s.swapchain.handle.acquireNextImage(kForever, *slot.image_available, nullptr);
+            s.swapchain.handle.acquireNextImage(kWaitTimeoutNs, *slot.image_available, nullptr);
+        if (acquire_result == vk::Result::eTimeout || acquire_result == vk::Result::eNotReady) {
+            return {};  // frame sautee
+        }
         image_index = index;
     } catch (const vk::OutOfDateKHRError&) {
         s.recreate();
         return {};
     }
-
-    const auto submit_start = std::chrono::steady_clock::now();
 
     UiPanelData panel;
     panel.stats = inputs.ui;
@@ -224,6 +254,10 @@ FrameResult Renderer::render_frame(const FrameInputs& inputs) {
     panel.validation_errors = s.counters.errors();
     panel.validation_warnings = s.counters.warnings();
     s.graph->build_ui(panel);
+
+    // cpu_submit_ms : de l'enregistrement de la premiere commande au retour de submit (widgets
+    // exclus).
+    const auto submit_start = std::chrono::steady_clock::now();
 
     FrameContext frame;
     frame.cmd = *slot.cmd;
@@ -239,6 +273,10 @@ FrameResult Renderer::render_frame(const FrameInputs& inputs) {
     frame.swapchain_view = *s.swapchain.views[image_index];
     frame.t_tdb_s = inputs.t_tdb_s;
     frame.camera = inputs.camera;
+    frame.bodies = inputs.bodies;
+    frame.sun_direction = inputs.sun_direction;
+    frame.debug_instances = inputs.debug_instances;
+    frame.capture_requested = inputs.capture;
 
     slot.cmd.reset();
     slot.cmd.begin(vk::CommandBufferBeginInfo(vk::CommandBufferUsageFlagBits::eOneTimeSubmit));
@@ -282,16 +320,21 @@ void Renderer::finish() {
     impl_->vulkan.device.waitIdle();
     // Recuperer dans l'ordre des frames : l'emplacement suivant est le plus ancien.
     for (std::uint32_t i = 0; i < kFramesInFlight; ++i) {
-        impl_->harvest(impl_->slots[(impl_->slot_index + i) % kFramesInFlight]);
+        const std::uint32_t index = (impl_->slot_index + i) % kFramesInFlight;
+        impl_->harvest(impl_->slots[index]);
+        CapturedFrame captured;
+        if (impl_->graph->harvest_capture(index, captured)) {
+            impl_->captures.push_back(std::move(captured));
+        }
     }
 }
 
-const AdapterInfo& Renderer::adapter() const {
-    return impl_->adapter;
+std::vector<CapturedFrame> Renderer::take_captures() {
+    return std::exchange(impl_->captures, {});
 }
 
-const ValidationCounters& Renderer::validation() const {
-    return impl_->counters;
+const AdapterInfo& Renderer::adapter() const {
+    return impl_ ? impl_->adapter : final_adapter_;
 }
 
 const RenderContext& Renderer::context() const {
@@ -299,7 +342,7 @@ const RenderContext& Renderer::context() const {
 }
 
 std::uint64_t Renderer::frames_rendered() const {
-    return impl_->frames;
+    return impl_ ? impl_->frames : final_frames_;
 }
 
 }  // namespace pandora::render

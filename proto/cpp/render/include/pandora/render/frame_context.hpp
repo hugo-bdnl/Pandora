@@ -13,6 +13,9 @@
 //   COLOR_ATTACHMENT_OPTIMAL
 //      (deja effacee en noir) ; la passe ouvre son rendu (loadOp = LOAD) et ecrit l'image LDR. Le
 //      format de la swapchain est UNORM : l'encodage sRGB est a faire dans le shader.
+//      Le graphe y ajoute, apres votre passe, la surimpression de geometrie de test
+//      (debug_geometry.hpp) et la capture RGBA8 mesuree ; leur cout est compte dans l'emplacement
+//      tonemap.
 //   5. ui : Dear ImGui, gere par le graphe.
 // Entre deux emplacements le graphe insere une barriere memoire globale (ecritures ->
 // lectures/ecritures). Les attachements HDR/profondeur sont uniques (pas par frame en vol) et une
@@ -25,10 +28,15 @@
 
 #include <cstdint>
 #include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
+#include <memory>
+#include <span>
 #include <string>
 #include <vulkan/vulkan.hpp>
 
 #include "pandora/coords/universe_pos.hpp"
+#include "pandora/render/debug_geometry.hpp"
+#include "pandora/render/shared_resources.hpp"
 
 namespace pandora::render {
 
@@ -65,6 +73,9 @@ struct RenderContext {
     vk::Extent2D extent;  // taille des cibles (swapchain, HDR, profondeur)
     std::uint32_t frames_in_flight = kFramesInFlight;
     std::string shader_dir;  // dossier des .spv (<sous-dossier>/<nom>.<stage>.spv)
+    // Ressources partagees entre passes (voir shared_resources.hpp : ordre de construction
+    // garanti).
+    std::shared_ptr<SharedResources> shared = std::make_shared<SharedResources>();
     std::string shared_dir;  // proto/shared (assets, donnees) en lecture seule
 };
 
@@ -74,6 +85,20 @@ struct CameraData {
     glm::mat4 view{1.0F};
     glm::mat4 proj{1.0F};
     glm::mat4 view_proj{1.0F};
+};
+
+// Nature d'un corps, pour que les passes choisissent leur rendu sans connaitre la scene.
+enum class BodyKind : std::uint8_t { Sun, Earth, Moon, Other };
+
+// Etat d'un corps a l'instant presente (fourni par l'application via BodySource ; le rendu ne le
+// modifie pas).
+struct BodyState {
+    std::uint32_t index = 0;  // indice dans la scene (ordre de r1-massive.json)
+    BodyKind kind = BodyKind::Other;
+    double radius_m = 0.0;
+    coords::UniversePos position;                // barycentrique ICRF, hierarchique
+    glm::dquat orientation{1.0, 0.0, 0.0, 0.0};  // corps -> ICRF (identite si inconnue)
+    glm::vec3 camera_relative_m{0.0F};           // position - camera, deja en f32
 };
 
 // Etat d'une frame en cours d'enregistrement.
@@ -91,6 +116,12 @@ struct FrameContext {
     vk::ImageView swapchain_view;  // B8G8R8A8_UNORM
     double t_tdb_s = 0.0;          // temps TDB presente
     CameraData camera;
+    // Etat des corps de la scene et direction du Soleil (unitaire, ICRF, vue depuis la camera).
+    std::span<const BodyState> bodies;
+    glm::vec3 sun_direction{1.0F, 0.0F, 0.0F};
+    // Geometrie de test (jitter / zfight / free) et demande de capture RGBA8 de cette frame.
+    std::span<const DebugInstance> debug_instances;
+    bool capture_requested = false;
 };
 
 }  // namespace pandora::render

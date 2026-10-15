@@ -58,11 +58,12 @@ void clear_swapchain(FrameContext& frame) {
 
 FrameGraph::FrameGraph(GLFWwindow* window, const RenderContext& context,
                        std::uint32_t swapchain_image_count)
-    : planet_(context),
-      atmosphere_(context),
+    : atmosphere_(context),
+      planet_(context),
+      tonemap_(context),
       stars_(context),
       galaxy_(context),
-      tonemap_(context),
+      debug_(context),
       ui_(window, context, swapchain_image_count) {}
 
 void FrameGraph::on_resize(const RenderContext& context) {
@@ -71,6 +72,11 @@ void FrameGraph::on_resize(const RenderContext& context) {
     stars_.on_resize(context);
     galaxy_.on_resize(context);
     tonemap_.on_resize(context);
+    debug_.on_resize(context);
+}
+
+bool FrameGraph::harvest_capture(std::uint32_t frame_index, CapturedFrame& out) {
+    return debug_.harvest(frame_index, out);
 }
 
 void FrameGraph::build_ui(const UiPanelData& data) {
@@ -100,13 +106,18 @@ void FrameGraph::record(FrameContext& frame, vk::QueryPool timestamps) {
                       vk::AccessFlagBits2::eDepthStencilAttachmentWrite);
     stamp(0);
 
+    // Toutes les passes preparent avant le premier enregistrement (les ressources partagees sont
+    // alors toutes publiees, voir shared_resources.hpp), puis chaque emplacement enregistre.
     atmosphere_.prepare(frame);
+    planet_.prepare(frame);
+    tonemap_.prepare(frame);
+    stars_.prepare(frame);
+    galaxy_.prepare(frame);
     atmosphere_.record_lut(frame);
     stamp(1);
     slot_barrier(cmd);
 
     clear_hdr_and_depth(frame);
-    planet_.prepare(frame);
     planet_.record(frame);
     stamp(2);
     slot_barrier(cmd);
@@ -115,12 +126,10 @@ void FrameGraph::record(FrameContext& frame, vk::QueryPool timestamps) {
     stamp(3);
     slot_barrier(cmd);
 
-    stars_.prepare(frame);
     stars_.record(frame);
     stamp(4);
     slot_barrier(cmd);
 
-    galaxy_.prepare(frame);
     galaxy_.record(frame);
     stamp(5);
 
@@ -136,8 +145,11 @@ void FrameGraph::record(FrameContext& frame, vk::QueryPool timestamps) {
         vk::AccessFlagBits2::eColorAttachmentRead | vk::AccessFlagBits2::eColorAttachmentWrite);
     clear_swapchain(frame);
     slot_barrier(cmd);
-    tonemap_.prepare(frame);
     tonemap_.record(frame);
+    // Surimpression de la geometrie de test et capture mesuree (comptees dans l'emplacement
+    // tonemap).
+    debug_.record_overlay(frame);
+    debug_.record_capture(frame);
     stamp(6);
     slot_barrier(cmd);
 

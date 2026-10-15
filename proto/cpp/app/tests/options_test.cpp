@@ -44,6 +44,12 @@ TEST_CASE("options: refus explicites", "[app][cli]") {
     CHECK_FALSE(parse({"--scenario", "path", "--present", "fifo", "--validation", "on", "--out-dir",
                        "o", "--bogus", "1"})
                     .options.has_value());
+    CHECK_FALSE(parse({"--scenario", "path", "--present", "fifo", "--validation", "on", "--out-dir",
+                       "o", "--duration-s", "0"})
+                    .options.has_value());  // 0 reserve a free
+    CHECK(parse({"--scenario", "free", "--present", "fifo", "--validation", "on", "--out-dir", "o",
+                 "--duration-s", "0"})
+              .options.has_value());
     CHECK_FALSE(parse({"--scenario", "path", "--present", "fifo", "--validation", "maybe",
                        "--out-dir", "o"})
                     .options.has_value());

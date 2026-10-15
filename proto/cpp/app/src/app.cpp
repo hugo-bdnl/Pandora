@@ -1,18 +1,25 @@
 #include "pandora/app/app.hpp"
 
+#include <GLFW/glfw3.h>
+
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "git_commit.hpp"
+#include "pandora/app/body_source.hpp"
 #include "pandora/app/frame_log.hpp"
 #include "pandora/app/options.hpp"
+#include "pandora/app/scenario.hpp"
+#include "pandora/render/camera.hpp"
 #include "pandora/render/renderer.hpp"
 
 namespace pandora::app {
@@ -23,6 +30,7 @@ constexpr std::uint32_t kWindowWidth = 1920;
 constexpr std::uint32_t kWindowHeight = 1080;
 constexpr double kJulianYearS = 365.25 * 86400.0;
 constexpr double kFpsWindowS = 0.5;
+constexpr double kNoFrameGuardS = 60.0;  // aucune frame rendue apres total + garde : abandon
 
 using Clock = std::chrono::steady_clock;
 
@@ -34,6 +42,8 @@ const char* build_profile() {
 #endif
 }
 
+// Commit : PANDORA_GIT_COMMIT (harnais) l'emporte ; sinon la valeur generee a chaque build (-dirty
+// si modifie).
 std::string git_commit() {
     char* env = nullptr;
     std::size_t length = 0;
@@ -44,57 +54,52 @@ std::string git_commit() {
             return value;
         }
     }
-    return PANDORA_GIT_COMMIT;  // fixe au configure CMake
+    return PANDORA_GIT_COMMIT;
 }
 
-// Epoque T0 (s TDB depuis J2000) lue dans la scene partagee en lecture seule.
-double load_scene_epoch_tdb_s(const std::string& scene) {
-    const std::filesystem::path path =
-        std::filesystem::path(PANDORA_SHARED_DIR) / "data" / "scenes" / (scene + "-massive.json");
-    std::ifstream in(path);
-    if (!in) {
-        throw std::runtime_error("scene introuvable : " + path.string());
-    }
-    const nlohmann::json json = nlohmann::json::parse(in);
-    return json.at("epochTdbS").get<double>();
-}
-
-nlohmann::json make_run_json(const Options& options, const render::Renderer& renderer,
-                             std::size_t frames, double wall_s, double epoch_tdb_s) {
-    const render::AdapterInfo& adapter = renderer.adapter();
-    const render::ValidationCounters& validation = renderer.validation();
+nlohmann::json make_run_json(const Options& options, const render::AdapterInfo& adapter,
+                             const render::ValidationCounters& validation,
+                             const ScenarioDriver& driver, std::size_t frames, double wall_s,
+                             double epoch_tdb_s) {
     nlohmann::json json;
-    json["schema"] = "pandora-proto-run/1";
+    json["schema"] = "pandora-run/1";
     json["variant"] = "cpp";
+    json["build"] = build_profile();
     json["gitCommit"] = git_commit();
-    json["profile"] = build_profile();
-    json["scenario"] = std::string(to_string(options.scenario));
-    json["scenarioImplemented"] = false;  // G1 : fenetre vide mesuree ; scenarios aux lots G2 a G5
-    json["scene"] = options.scene;
-    json["epochTdbS"] = epoch_tdb_s;
-    json["warpYearsPerS"] = options.warp_years_per_s;
-    json["durationS"] = options.duration_s;
-    json["warmupS"] = options.warmup_s;
-    json["wallS"] = wall_s;
-    json["frames"] = frames;
+    json["adapter"] = adapter.name;
+    json["driver"] =
+        adapter.driver_name + " " + adapter.driver_info + " (" + adapter.driver_version + ")";
     json["presentMode"] = adapter.present_mode;
-    json["resolution"] = {{"width", adapter.swapchain_width}, {"height", adapter.swapchain_height}};
-    json["swapchainImages"] = adapter.swapchain_images;
-    json["adapter"] = {{"name", adapter.name},
-                       {"driverName", adapter.driver_name},
-                       {"driverInfo", adapter.driver_info},
-                       {"driverVersion", adapter.driver_version},
-                       {"vulkanDeviceVersion", adapter.api_version},
-                       {"vulkanInstanceVersion", adapter.instance_version},
-                       {"timestampPeriodNs", adapter.timestamp_period_ns}};
-    json["validation"] = {{"enabled", options.validation},
+    json["resolution"] = {adapter.swapchain_width, adapter.swapchain_height};
+    json["validation"] = {{"requested", adapter.validation_requested},
+                          {"layerActive", adapter.validation_layer_active},
                           {"errors", validation.errors()},
                           {"warnings", validation.warnings()},
                           {"firstMessages", validation.first_messages()}};
+    json["warmupS"] = options.warmup_s;
+    json["durationS"] = options.duration_s;
+    json["scenario"] = std::string(to_string(options.scenario));
+    // Champs supplementaires (autorises par la spec 4.4).
+    json["scenarioImplemented"] = driver.implemented();
+    json["scenarioReport"] = driver.report();
+    json["scene"] = options.scene;
+    json["epochTdbS"] = epoch_tdb_s;
+    json["warpYearsPerS"] = options.warp_years_per_s;
+    json["frames"] = frames;
+    json["wallS"] = wall_s;
+    json["adapterDetails"] = {{"driverName", adapter.driver_name},
+                              {"driverInfo", adapter.driver_info},
+                              {"driverVersion", adapter.driver_version},
+                              {"vulkanDeviceVersion", adapter.api_version},
+                              {"vulkanInstanceVersion", adapter.instance_version},
+                              {"timestampPeriodNs", adapter.timestamp_period_ns},
+                              {"swapchainImages", adapter.swapchain_images}};
     json["columns"] = {
-        {"t_wall_s", "debut de frame, depuis le debut de la boucle de rendu"},
+        {"t_wall_s", "debut de frame, relatif a la premiere frame rendue"},
         {"cpu_frame_ms", "intervalle entre les debuts de deux frames consecutives"},
-        {"cpu_submit_ms", "enregistrement + soumission, apres l'acquisition de l'image"}};
+        {"cpu_submit_ms",
+         "de l'enregistrement de la premiere commande au retour de submit (widgets UI exclus, "
+         "enregistrement GPU de l'UI inclus)"}};
     return json;
 }
 
@@ -108,55 +113,152 @@ void apply_gpu_times(render::Renderer& renderer, std::vector<FrameRow>& rows) {
     }
 }
 
+InputState read_input(const render::Window& window, double& last_x, double& last_y) {
+    InputState in;
+    in.forward = window.key_down(GLFW_KEY_W);
+    in.back = window.key_down(GLFW_KEY_S);
+    in.left = window.key_down(GLFW_KEY_A);
+    in.right = window.key_down(GLFW_KEY_D);
+    in.up = window.key_down(GLFW_KEY_E);
+    in.down = window.key_down(GLFW_KEY_Q);
+    in.fast = window.key_down(GLFW_KEY_LEFT_SHIFT);
+    in.look = window.mouse_down(GLFW_MOUSE_BUTTON_RIGHT);
+    double x = 0.0;
+    double y = 0.0;
+    window.cursor_pos(x, y);
+    in.look_dx = x - last_x;
+    in.look_dy = y - last_y;
+    last_x = x;
+    last_y = y;
+    return in;
+}
+
+// Corps, direction du Soleil et geometrie de test de la frame (positions universelles -> relatif
+// camera).
+void fill_inputs(render::FrameInputs& inputs, const coords::UniversePos& camera,
+                 std::span<const BodyInfo> infos, std::span<const glm::dvec3> positions,
+                 const std::vector<WorldInstance>& world) {
+    inputs.bodies.clear();
+    for (std::size_t i = 0; i < infos.size(); ++i) {
+        render::BodyState body;
+        body.index = static_cast<std::uint32_t>(i);
+        body.kind = infos[i].kind;
+        body.radius_m = infos[i].radius_m;
+        body.position = coords::from_meters(positions[i]);
+        body.camera_relative_m = body.position.to_camera_relative_f32(camera);
+        inputs.bodies.push_back(body);
+        if (body.kind == render::BodyKind::Sun) {
+            const glm::dvec3 to_sun = coords::sub(body.position, camera);
+            if (glm::length(to_sun) > 0.0) {
+                inputs.sun_direction = glm::vec3(glm::normalize(to_sun));
+            }
+        }
+    }
+    inputs.debug_instances = to_debug_instances(camera, world);
+}
+
+double distance_to_earth_m(const coords::UniversePos& camera,
+                           const std::vector<render::BodyState>& bodies) {
+    for (const render::BodyState& body : bodies) {
+        if (body.kind == render::BodyKind::Earth) {
+            return glm::length(coords::sub(camera, body.position));
+        }
+    }
+    return 0.0;
+}
+
 int run(const Options& options) {
     const std::filesystem::path out_dir(options.out_dir);
     std::filesystem::create_directories(out_dir);
-    const double epoch_tdb_s = load_scene_epoch_tdb_s(options.scene);
+    FixedBodySource source(std::string(PANDORA_SHARED_DIR) + "/data/scenes/" + options.scene +
+                           "-massive.json");
+    auto driver = make_scenario_driver(options);
+    if (!driver->implemented()) {
+        std::cerr << "pandora-proto : scenario '" << to_string(options.scenario)
+                  << "' non implemente (lots G4/G5) : fenetre vide mesuree\n";
+    }
 
     render::Window window(kWindowWidth, kWindowHeight, "Pandora proto (cpp)");
-    render::Renderer renderer(
-        window, render::RendererConfig{options.present, options.validation, PANDORA_SHADER_DIR,
-                                       PANDORA_SHARED_DIR});
+    // Les compteurs survivent au Renderer : les messages emis pendant sa destruction sont comptes.
+    render::ValidationCounters validation;
+    render::Renderer renderer(window,
+                              render::RendererConfig{options.present, options.validation,
+                                                     PANDORA_SHADER_DIR, PANDORA_SHARED_DIR},
+                              validation);
+    const double aspect = static_cast<double>(renderer.context().extent.width) /
+                          static_cast<double>(renderer.context().extent.height);
 
     std::vector<FrameRow> rows;
+    std::vector<glm::dvec3> positions(source.bodies().size());
+    render::FrameInputs inputs;
+    ScenarioFrame scenario_frame;
     const double total_s = options.duration_s > 0.0 ? options.warmup_s + options.duration_s : 0.0;
-    const auto start = Clock::now();
-    auto previous_start = start;
-    auto fps_window_start = start;
+    const auto loop_start = Clock::now();
+    std::optional<Clock::time_point> first_frame;
+    auto previous_start = loop_start;
+    auto fps_window_start = loop_start;
     std::uint64_t fps_window_frames = 0;
     double fps = 0.0;
-    bool first_frame_announced = false;
+    double cursor_x = 0.0;
+    double cursor_y = 0.0;
+    window.cursor_pos(cursor_x, cursor_y);
 
     while (!window.should_close()) {
         window.poll_events();
         const auto frame_start = Clock::now();
-        const double elapsed_s = std::chrono::duration<double>(frame_start - start).count();
-        if (total_s > 0.0 && elapsed_s >= total_s) {
+        const double t_s =
+            first_frame ? std::chrono::duration<double>(frame_start - *first_frame).count() : 0.0;
+        if (total_s > 0.0 && t_s >= total_s) {
             break;
         }
-        const double sim_t = epoch_tdb_s + elapsed_s * options.warp_years_per_s * kJulianYearS;
+        if (!first_frame && std::chrono::duration<double>(frame_start - loop_start).count() >
+                                total_s + kNoFrameGuardS) {
+            throw std::runtime_error("aucune frame rendue (fenetre reduite ?)");
+        }
+        const double dt_s = std::chrono::duration<double>(frame_start - previous_start).count();
+        const double t_tdb = source.epoch_tdb_s() + t_s * options.warp_years_per_s * kJulianYearS;
+        source.positions_at(t_tdb, positions);
 
-        render::FrameInputs inputs;
-        inputs.t_tdb_s = sim_t;
+        ScenarioContext context;
+        context.t_s = t_s;
+        context.dt_s = first_frame ? dt_s : 0.0;
+        context.frame = rows.size();
+        context.total_s = total_s;
+        context.input = read_input(window, cursor_x, cursor_y);
+        context.scene = SceneView{source.bodies(), positions};
+        scenario_frame.instances.clear();
+        scenario_frame.capture = false;
+        driver->update(context, scenario_frame);
+
+        inputs.t_tdb_s = t_tdb;
+        inputs.camera = render::make_camera_data(scenario_frame.camera, aspect);
+        inputs.capture = scenario_frame.capture;
+        fill_inputs(inputs, scenario_frame.camera.position, source.bodies(), positions,
+                    scenario_frame.instances);
         inputs.ui.fps = fps;
-        inputs.ui.cpu_frame_ms =
-            rows.empty()
-                ? 0.0
-                : std::chrono::duration<double, std::milli>(frame_start - previous_start).count();
-        inputs.ui.sim_t_tdb_s = sim_t;
+        inputs.ui.cpu_frame_ms = rows.empty() ? 0.0 : dt_s * 1000.0;
+        inputs.ui.sim_t_tdb_s = t_tdb;
+        inputs.ui.camera_distance_m =
+            distance_to_earth_m(scenario_frame.camera.position, inputs.bodies);
 
         const render::FrameResult result = renderer.render_frame(inputs);
         if (!result.rendered) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));  // fenetre reduite
+            std::this_thread::sleep_for(
+                std::chrono::milliseconds(10));  // fenetre reduite ou delai depasse
             continue;
+        }
+        if (!first_frame) {
+            first_frame = frame_start;
+            std::cout << "PANDORA_FIRST_FRAME\n" << std::flush;
         }
 
         FrameRow row;
         row.frame = rows.size();
-        row.t_wall_s = elapsed_s;
+        row.t_wall_s = t_s;
         row.cpu_frame_ms = inputs.ui.cpu_frame_ms;
         row.cpu_submit_ms = result.cpu_submit_ms;
-        row.sim_t_tdb_s = sim_t;
+        row.sim_t_tdb_s = t_tdb;
+        row.cam_altitude_m = scenario_frame.altitude_m;
         rows.push_back(row);
         previous_start = frame_start;
 
@@ -169,28 +271,36 @@ int run(const Options& options) {
             fps_window_start = frame_start;
         }
         apply_gpu_times(renderer, rows);
-
-        if (!first_frame_announced) {
-            first_frame_announced = true;
-            std::cout << "PANDORA_FIRST_FRAME\n" << std::flush;
+        for (const render::CapturedFrame& capture : renderer.take_captures()) {
+            driver->on_capture(capture);
         }
     }
 
     renderer.finish();
     apply_gpu_times(renderer, rows);
-    const double wall_s = std::chrono::duration<double>(Clock::now() - start).count();
+    for (const render::CapturedFrame& capture : renderer.take_captures()) {
+        driver->on_capture(capture);
+    }
+    const double wall_s =
+        first_frame ? std::chrono::duration<double>(Clock::now() - *first_frame).count() : 0.0;
+    const double epoch_tdb_s = source.epoch_tdb_s();
 
+    // Destruction complete du moteur AVANT d'ecrire run.json : les messages de validation emis
+    // pendant la destruction (passes, ImGui, swapchain, VMA, device, instance) sont ainsi comptes.
+    renderer.shutdown();
+
+    driver->finish(out_dir);
     write_frames_csv(out_dir / "frames.csv", rows);
-    const nlohmann::json report =
-        make_run_json(options, renderer, rows.size(), wall_s, epoch_tdb_s);
+    const nlohmann::json report = make_run_json(options, renderer.adapter(), validation, *driver,
+                                                rows.size(), wall_s, epoch_tdb_s);
     std::ofstream out(out_dir / "run.json", std::ios::binary | std::ios::trunc);
     out << report.dump(2) << '\n';
     out.flush();
     if (!out) {
         throw std::runtime_error("ecriture de run.json impossible");
     }
-    if (renderer.validation().errors() > 0) {
-        std::cerr << "pandora-proto : " << renderer.validation().errors()
+    if (validation.errors() > 0) {
+        std::cerr << "pandora-proto : " << validation.errors()
                   << " erreur(s) de validation Vulkan (voir run.json)\n";
     }
     std::cout << "PANDORA_DONE\n" << std::flush;

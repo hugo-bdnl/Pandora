@@ -19,6 +19,10 @@ public:
     [[nodiscard]] bool should_close() const;
     // Taille de la zone client en pixels (0 x 0 si la fenetre est reduite).
     void framebuffer_size(std::uint32_t& width, std::uint32_t& height) const;
+    // Entrees pour le scenario `free` (codes GLFW_KEY_* / GLFW_MOUSE_BUTTON_*).
+    [[nodiscard]] bool key_down(int glfw_key) const;
+    [[nodiscard]] bool mouse_down(int glfw_button) const;
+    void cursor_pos(double& x, double& y) const;
     [[nodiscard]] GLFWwindow* handle() const { return window_; }
 
 private:

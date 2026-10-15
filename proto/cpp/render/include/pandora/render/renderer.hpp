@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "pandora/render/debug_geometry.hpp"
 #include "pandora/render/frame_context.hpp"
 #include "pandora/render/validation.hpp"
 #include "pandora/render/window.hpp"
@@ -33,10 +34,16 @@ struct UiStats {
     std::uint64_t clamp_count = 0;
 };
 
+// Entrees d'une frame ; les vecteurs sont lus pendant render_frame seulement (l'appelant les
+// reutilise).
 struct FrameInputs {
     UiStats ui;
     double t_tdb_s = 0.0;
     CameraData camera;
+    std::vector<BodyState> bodies;
+    glm::vec3 sun_direction{1.0F, 0.0F, 0.0F};
+    std::vector<DebugInstance> debug_instances;
+    bool capture = false;  // capturer cette frame en RGBA8 (relue plus tard, voir take_captures)
 };
 
 // Temps GPU d'une frame terminee (requetes de timestamp).
@@ -47,8 +54,12 @@ struct GpuFrameTimes {
 };
 
 struct FrameResult {
-    bool rendered = false;       // false : frame sautee (swapchain recreee)
-    double cpu_submit_ms = 0.0;  // enregistrement + soumission (apres l'acquisition de l'image)
+    bool rendered =
+        false;  // false : frame sautee (swapchain recreee, fenetre reduite, delai depasse)
+    // De l'enregistrement de la premiere commande de la frame au retour de submit ; construction
+    // des widgets UI exclue, enregistrement GPU de l'UI inclus (definition commune aux deux
+    // variantes).
+    double cpu_submit_ms = 0.0;
 };
 
 struct AdapterInfo {
@@ -59,6 +70,8 @@ struct AdapterInfo {
     std::string api_version;       // version Vulkan du device
     std::string instance_version;  // version Vulkan de l'instance
     std::string present_mode;
+    bool validation_requested = false;
+    bool validation_layer_active = false;  // VK_LAYER_KHRONOS_validation reellement chargee
     std::uint32_t swapchain_width = 0;
     std::uint32_t swapchain_height = 0;
     std::uint32_t swapchain_images = 0;
@@ -67,7 +80,9 @@ struct AdapterInfo {
 
 class Renderer {
 public:
-    Renderer(Window& window, const RendererConfig& config);
+    // `counters` doit survivre au Renderer : les messages emis pendant la destruction y sont
+    // comptes.
+    Renderer(Window& window, const RendererConfig& config, ValidationCounters& counters);
     ~Renderer();
     Renderer(const Renderer&) = delete;
     Renderer& operator=(const Renderer&) = delete;
@@ -75,17 +90,24 @@ public:
     FrameResult render_frame(const FrameInputs& inputs);
     // Temps GPU des frames terminees depuis le dernier appel.
     std::vector<GpuFrameTimes> take_gpu_times();
-    // Attend la fin de tout le travail GPU et rend disponibles les derniers temps GPU.
+    // Captures RGBA8 des frames terminees (FrameInputs::capture) depuis le dernier appel.
+    std::vector<CapturedFrame> take_captures();
+    // Attend la fin de tout le travail GPU et rend disponibles les derniers temps GPU et captures.
     void finish();
+    // Detruit toutes les ressources GPU (passes, ImGui, swapchain, VMA, device, instance). A
+    // appeler avant d'ecrire run.json : les messages de validation emis a la destruction sont alors
+    // comptes.
+    void shutdown();
 
-    [[nodiscard]] const AdapterInfo& adapter() const;
-    [[nodiscard]] const ValidationCounters& validation() const;
+    [[nodiscard]] const AdapterInfo& adapter() const;  // valide aussi apres shutdown()
     [[nodiscard]] const RenderContext& context() const;
     [[nodiscard]] std::uint64_t frames_rendered() const;
 
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
+    AdapterInfo final_adapter_;
+    std::uint64_t final_frames_ = 0;
 };
 
 }  // namespace pandora::render

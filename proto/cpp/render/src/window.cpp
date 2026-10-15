@@ -49,6 +49,18 @@ bool Window::should_close() const {
     return glfwWindowShouldClose(window_) == GLFW_TRUE;
 }
 
+bool Window::key_down(int glfw_key) const {
+    return glfwGetKey(window_, glfw_key) == GLFW_PRESS;
+}
+
+bool Window::mouse_down(int glfw_button) const {
+    return glfwGetMouseButton(window_, glfw_button) == GLFW_PRESS;
+}
+
+void Window::cursor_pos(double& x, double& y) const {
+    glfwGetCursorPos(window_, &x, &y);
+}
+
 void Window::framebuffer_size(std::uint32_t& width, std::uint32_t& height) const {
     int w = 0;
     int h = 0;

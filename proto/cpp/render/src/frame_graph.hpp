@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "atmosphere/atmosphere_pass.hpp"
+#include "debug_renderer.hpp"
 #include "galaxy/galaxy_pass.hpp"
 #include "pandora/render/frame_context.hpp"
 #include "planet/planet_pass.hpp"
@@ -29,12 +30,19 @@ public:
     // Enregistre toute la frame dans frame.cmd (deja en etat d'enregistrement).
     void record(FrameContext& frame, vk::QueryPool timestamps);
 
+    // Capture RGBA8 en attente pour cet emplacement (fence signalee) ; false si aucune.
+    bool harvest_capture(std::uint32_t frame_index, CapturedFrame& out);
+
 private:
-    planet::PlanetPass planet_;
+    // L'ORDRE DE DECLARATION EST L'ORDRE DE CONSTRUCTION des passes (contrat de
+    // shared_resources.hpp) : atmosphere, planets, tonemap, stars, galaxy. La destruction suit
+    // l'ordre inverse.
     atmosphere::AtmospherePass atmosphere_;
+    planet::PlanetPass planet_;
+    tonemap::TonemapPass tonemap_;
     stars::StarsPass stars_;
     galaxy::GalaxyPass galaxy_;
-    tonemap::TonemapPass tonemap_;
+    DebugRenderer debug_;
     UiPass ui_;
 };
 

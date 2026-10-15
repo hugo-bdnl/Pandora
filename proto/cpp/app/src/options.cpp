@@ -133,6 +133,8 @@ ParseResult parse_options(std::span<const std::string_view> args) {
         result.error = "--validation est obligatoire";
     } else if (!has_out_dir) {
         result.error = "--out-dir est obligatoire";
+    } else if (options.duration_s == 0.0 && options.scenario != Scenario::Free) {
+        result.error = "--duration-s 0 (sans fin) n'est accepte que pour --scenario free";
     } else {
         result.options = options;
     }
