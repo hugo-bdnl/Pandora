@@ -59,11 +59,20 @@ fn ca16_hash_is_order_independent_repeatable_and_version_sensitive() {
 #[test]
 fn invalid_arguments_exit_with_code_2() {
     let base = ["--seed", "1", "--version", "0", "--out", "x.json"];
-    let cases: [&[&str]; 5] = [
+    let cases: [&[&str]; 6] = [
         &["--regions", "0", "--per-region", "1", "--order", "forward"],
         &["--regions", "1", "--per-region", "1", "--order", "sideways"],
         &["--regions", "1", "--per-region", "1", "--order", "shuffle:"],
         &["--regions", "-1", "--per-region", "1", "--order", "forward"],
+        // Juste au-dessus du plafond (2^24 objets).
+        &[
+            "--regions",
+            "16777217",
+            "--per-region",
+            "1",
+            "--order",
+            "forward",
+        ],
         // Produit hors limite.
         &[
             "--regions",

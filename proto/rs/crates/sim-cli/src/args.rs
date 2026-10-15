@@ -73,8 +73,28 @@ pub struct ProcgenArgs {
     pub out: PathBuf,
 }
 
-/// Nombre maximal d'objets d'une exécution `procgen` (2^26 : 64 octets par objet, ~4 Gio) ; au-delà, refus.
-pub const PROCGEN_MAX_COUNT: u64 = 1 << 26;
+/// Nombre maximal d'objets d'une exécution `procgen` (2^24 : 64 octets par objet, ~1 Gio + permutation 128 Mio) ; au-delà, refus (code 2).
+pub const PROCGEN_MAX_COUNT: u64 = 1 << 24;
+
+/// Nombre maximal d'échantillons d'une exécution `run` (borne la mémoire de la sortie) ; au-delà, refus (code 2).
+pub const RUN_MAX_SAMPLES: f64 = 1_000_000.0;
+
+impl RunArgs {
+    /// Contrôles inter-arguments (refus explicite, code 2).
+    pub fn validate(&self) -> Result<(), String> {
+        if let Some(s) = self.snapshot_at_years
+            && s >= self.years
+        {
+            return Err("--snapshot-at-years doit être strictement inférieur à --years".into());
+        }
+        if let Some(step) = self.sample_years
+            && self.years / step > RUN_MAX_SAMPLES
+        {
+            return Err(format!("plus de {RUN_MAX_SAMPLES} échantillons demandés"));
+        }
+        Ok(())
+    }
+}
 
 impl ProcgenArgs {
     /// Contrôle inter-arguments (refus explicite, code 2) : `regions × per_region` borné.

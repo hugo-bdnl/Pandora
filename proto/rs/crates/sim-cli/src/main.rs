@@ -14,7 +14,14 @@ fn main() -> ExitCode {
     // clap termine le processus avec le code 2 sur arguments invalides (spec § 4.2).
     let cli = args::Cli::parse();
     let result = match cli.command {
-        args::Command::Run(a) => run_cmd::execute(&a),
+        args::Command::Run(a) => {
+            if let Err(message) = a.validate() {
+                args::Cli::command()
+                    .error(ErrorKind::ValueValidation, message)
+                    .exit();
+            }
+            run_cmd::execute(&a)
+        }
         args::Command::Procgen(a) => {
             if let Err(message) = a.validate() {
                 args::Cli::command()

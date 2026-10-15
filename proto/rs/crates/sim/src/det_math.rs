@@ -26,6 +26,11 @@ pub fn cos(x: f64) -> f64 {
     libm::cos(x)
 }
 
+/// Arc tangente à deux arguments `atan2(y, x)` (radians).
+pub fn atan2(y: f64, x: f64) -> f64 {
+    libm::atan2(y, x)
+}
+
 /// Racine cubique.
 pub fn cbrt(x: f64) -> f64 {
     libm::cbrt(x)
@@ -44,5 +49,6 @@ mod tests {
         assert_eq!(super::ln(1.0), 0.0);
         assert_eq!(super::sin(0.0), 0.0);
         assert_eq!(super::cos(0.0), 1.0);
+        assert_eq!(super::atan2(0.0, 1.0), 0.0);
     }
 }
