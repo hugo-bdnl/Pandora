@@ -41,6 +41,7 @@ def run_gates(variant: str, root: Path, run=buildmeasure.run_timed) -> list[Chec
         ok = r.returncode == 0 and r.seconds <= TEST_LIMIT_S
         out.append(Check("CA-01", "commande unique de test", verdict(ok), f"code {r.returncode}, {r.seconds:.1f} s",
                          f"code 0, <= {TEST_LIMIT_S:g} s", detail="" if ok else r.tail[-200:]))
+        out.append(physics_checks.check_runner_tests(r.output))
     bad = []
     for cmd in g["CA-02"]:
         r = run(cmd, root)
@@ -96,6 +97,7 @@ def app_checks(variant: str, exe: list[str], profile: str, out_root: Path, share
         except ContractViolation as exc:
             out.append(Check("§4.3", f"sorties {scn} [{tag}]", FAIL, "", "run.json + frames.csv conformes", detail=str(exc)))
             continue
+        out.append(apprun.check_run_params(rj, scn, dur * duration_scale, warm * duration_scale))
         if validation == "on" and scn in ("path", "jitter", "zfight", "shots"):
             out.append(apprun.check_validation_counts(rj, f"{tag} {scn}"))
         if scn == "jitter":
@@ -128,7 +130,9 @@ def run_q2(variant: str, root: Path, shared: Path, sim_exe: list[str], sim_debug
            compile_commands: str | None = None, r1_years: float = 100.0, bench_years: float = 10.0,
            duration_scale: float = 1.0) -> list[Check]:
     checks: list[Check] = []
-    if not skip_gates:
+    if skip_gates:
+        checks.append(physics_checks.check_runner_tests(""))
+    else:
         checks += run_gates(variant, root)
     checks += static_checks(variant, root, compile_commands)
     cli = SimCli(tuple(sim_exe), variant)

@@ -40,10 +40,15 @@ rapport de validation) ; les sorties brutes vont sous `raw/` (ignoré par git).
 | `agents`, `indices` | `agent-metrics.csv`, CA-40, IA / IT / IP, grille, élimination, verdict |
 | `q2`, `q3`, `q4`, `cli` | étapes |
 
-## Formats non fixés par la spec (retenus par le harnais)
+## Formats (spec § 4 et § 4.4)
 
+- `run.json` de l'application : `schema "pandora-run/1", variant, build, gitCommit, adapter, driver, presentMode,
+  resolution [w, h], validation {requested, layerActive, errors, warnings, firstMessages[]}, warmupS, durationS,
+  scenario` (champs supplémentaires tolérés). Si `validation.requested` et non `layerActive` : FAIL CA-25.
 - `centroid.csv` : `frame,cx_px,cy_px` ; `zfight.csv` : `frame,phase,blue_px` (`phase` = `origin` | `far`) ;
   `stars.csv` : `star_id,x_px,y_px` (+ `aim_x,aim_y,aim_z` facultatifs) ; captures : `shot-<1..6>*.png`.
-- `run.json` de l'application : `variant, commit, profile (debug|release), adapter, driver, presentMode,
-  resolution {width,height}, validationErrors, validationWarnings`.
-- `frames.csv` : passes `gpu_<passe>_ms` parmi `atmosphere_lut, planets, atmosphere, stars, galaxy, tonemap, ui`.
+- `frames.csv` contient les frames de chauffe (`t_wall_s` relatif à la première) : le harnais retire `warmupS` de `run.json`.
+  Passes `gpu_<passe>_ms` parmi `atmosphere_lut, planets, atmosphere, stars, galaxy, tonemap, ui`.
+- CA-15 volet runner : relevé du résultat des tests dont le nom contient `runner` dans la sortie de la commande unique de
+  test (nextest, libtest, CTest, Catch2) ; aucun trouvé (ou `--skip-gates`) : SKIP « à vérifier manuellement ».
+- Q2 lance les builds debug avec `--validation on`, les builds release avec `--validation off`.

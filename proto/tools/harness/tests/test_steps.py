@@ -74,7 +74,7 @@ class Q2Tests(unittest.TestCase):
             return Timed(1.0, 0 if cmd[1] != "fmt" else 1, "fmt diff")
 
         checks = q2.run_gates("rs", self.root, run=fake)
-        self.assertEqual([c.status for c in checks], [PASS, FAIL])
+        self.assertEqual([c.status for c in checks], [PASS, "SKIP", FAIL])
         self.assertEqual(seen[0], ["cargo", "nextest", "run", "--workspace", "--locked"])
         self.assertEqual(seen[2], ["cargo", "fmt", "--check"])
         slow = q2.run_gates("rs", self.root, run=lambda c, w, e=None: Timed(301.0, 0, ""))

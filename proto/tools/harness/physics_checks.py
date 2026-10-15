@@ -1,12 +1,13 @@
 """P-runs : séquences de `pandora-sim` qui vérifient CA-11 à CA-17 (le harnais n'écrit pas les tests TOL-10 à 19 des variantes)."""
 from __future__ import annotations
 
+import re
 import tempfile
 from pathlib import Path
 
 from . import compare, procgen_oracle
 from .errors import ContractViolation, HarnessError
-from .results import ALERT, FAIL, INFO, PASS, Check, verdict
+from .results import ALERT, FAIL, INFO, PASS, SKIP, Check, verdict
 from .simcli import SimCli
 from .stats import median
 from .statehash import load_json
@@ -139,9 +140,35 @@ def check_ca15(cli: SimCli, r1_path: str | Path, bench_path: str | Path, *, r1_y
                      verdict(snap["final"]["stateSha256"] == ref["final"]["stateSha256"]),
                      "identique" if snap["final"]["stateSha256"] == ref["final"]["stateSha256"] else "hachages différents",
                      "identique", "ENF-08"))
-    out.append(Check("CA-15", "runner piloté par l'horloge contre `run` jusqu'au même pas", "SKIP", "", "identique",
-                     "", "non vérifiable par le harnais: aucun contrat n'expose l'état du runner (défaut de spec, voir retour Q1)"))
     return out
+
+
+_PASS_RE = re.compile(r"\bPASS \[|\bPassed\b|\.\.\. ok\b|\bOK \(")
+_FAIL_RE = re.compile(r"\bFAIL(?:ED)? ?\[|\*\*\*Failed|\bFailed\b|\.\.\. FAILED|\bFAILED:")
+
+
+def check_runner_tests(test_output: str) -> Check:
+    """CA-15 volet runner (§ 4.4): résultat des tests dont le nom contient `runner`, relevé dans la sortie de la commande de test.
+
+    Reconnaît nextest (`PASS [..] ... runner ...`), libtest, CTest et Catch2. Aucun test trouvé -> SKIP explicite.
+    """
+    ok = bad = 0
+    names = []
+    for ln in test_output.splitlines():
+        if "runner" not in ln.lower():
+            continue
+        if _FAIL_RE.search(ln):
+            bad += 1
+            names.append(ln.strip()[:120])
+        elif _PASS_RE.search(ln):
+            ok += 1
+    if bad:
+        return Check("CA-15", "tests *runner* (P3: runner piloté par l'horloge)", FAIL, f"{bad} en échec, {ok} réussi(s)",
+                     "tous verts", "ENF-08", "; ".join(names[:3]))
+    if ok:
+        return Check("CA-15", "tests *runner* (P3: runner piloté par l'horloge)", PASS, f"{ok} réussi(s)", "tous verts", "ENF-08")
+    return Check("CA-15", "tests *runner* (P3: runner piloté par l'horloge)", SKIP, "aucun test *runner* dans la sortie", "tous verts",
+                 "ENF-08", "à vérifier manuellement")
 
 
 def check_debug_vs_release(cli_debug: SimCli, cli_release: SimCli, r1_path: str | Path, years: float = 10.0) -> Check:

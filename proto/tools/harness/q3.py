@@ -137,7 +137,10 @@ def run_q3(*, shared: Path, out_dir: Path, roots: dict[str, Path], sims: dict[st
                                  validation="off")
         r = apprun.launch(apps[v], args, timeout_s=(70 * duration_scale) + 120, sample_memory=memory, sampler=sampler)
         rj, frames = apprun.load_app_outputs(d, v)
-        win, _ = analysis.select_window(frames, 60 * duration_scale, 10 * duration_scale)
+        rp = apprun.check_run_params(rj, scenario, 60 * duration_scale, 10 * duration_scale)
+        if rp.status == "FAIL":
+            raise HarnessError(rp.detail)
+        win, _ = analysis.select_window(frames, rj["durationS"], rj["warmupS"])
         return r, rj, analysis.frame_stats(win)
 
     if "path" in only:

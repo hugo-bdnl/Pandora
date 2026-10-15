@@ -175,8 +175,21 @@ def load_app_outputs(out_dir: str | Path, expect_variant: str | None = None) -> 
     return run, contracts.load_frames(d / "frames.csv")
 
 
+def check_run_params(rj: dict, scenario: str, duration_s: float, warmup_s: float) -> Check:
+    """run.json doit refléter les paramètres demandés (le harnais retire warmupS de frames.csv)."""
+    ok = rj["scenario"] == scenario and abs(rj["durationS"] - duration_s) < 1e-6 and abs(rj["warmupS"] - warmup_s) < 1e-6
+    return Check("§4.4", "run.json reflète scénario, durée et chauffe demandés", verdict(ok),
+                 f"{rj['scenario']}, {rj['durationS']} s + {rj['warmupS']} s", f"{scenario}, {duration_s:g} s + {warmup_s:g} s")
+
+
 def check_validation_counts(run_json: dict, label: str = "") -> Check:
-    """CA-25: 0 message d'erreur de validation ; avertissements consignés."""
-    e, w = run_json["validationErrors"], run_json["validationWarnings"]
-    return Check("CA-25", "messages de validation de sévérité erreur" + (f" [{label}]" if label else ""), verdict(e == 0),
-                 f"{e} erreur(s), {w} avertissement(s)", "0 erreur", detail=f"profil {run_json['profile']}")
+    """CA-25: si la validation est demandée, la couche doit être réellement active (validation.layerActive) ; 0 erreur."""
+    v = run_json["validation"]
+    tag = " [" + label + "]" if label else ""
+    if v["requested"] and not v["layerActive"]:
+        return Check("CA-25", "couche de validation active" + tag, FAIL, "requested=true, layerActive=false",
+                     "layerActive=true si requested", detail="la couche n'est pas chargée: 0 erreur n'aurait aucun sens")
+    return Check("CA-25", "messages de validation de sévérité erreur" + tag, verdict(v["errors"] == 0),
+                 f"{v['errors']} erreur(s), {v['warnings']} avertissement(s)", "0 erreur",
+                 detail=f"build {run_json['build']}, validation {'active' if v['layerActive'] else 'non demandée'}"
+                 + (f"; {v['firstMessages'][:2]}" if v["errors"] else ""))

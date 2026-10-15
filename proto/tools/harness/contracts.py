@@ -1,7 +1,6 @@
 """Validation des formats du § 4 (sortie `run`, `procgen`, run.json, frames.csv) et lecteurs CSV.
 
-Les formats que la spec ne fixe pas (centroid.csv, zfight.csv, stars.csv, clés de run.json de l'application,
-noms des captures) sont définis ici ; voir le retour du lot Q1 (ambiguïtés).
+Formats: spec § 4 et § 4.4.
 """
 from __future__ import annotations
 
@@ -19,9 +18,11 @@ VARIANTS = ("rs", "cpp")
 PASSES = ("atmosphere_lut", "planets", "atmosphere", "stars", "galaxy", "tonemap", "ui")
 FRAMES_REQUIRED = ["frame", "t_wall_s", "cpu_frame_ms", "cpu_submit_ms", "gpu_total_ms",
                    "sim_t_tdb_s", "sim_clamped", "cam_altitude_m"]
-# Clés de run.json de l'application (la spec cite le contenu, pas les noms : noms retenus ici)
-APP_RUN_KEYS = ["variant", "commit", "profile", "adapter", "driver", "presentMode", "resolution",
-                "validationErrors", "validationWarnings"]
+# run.json de l'application: spec § 4.4
+APP_SCHEMA = "pandora-run/1"
+APP_RUN_KEYS = ["variant", "build", "gitCommit", "adapter", "driver", "presentMode", "resolution", "validation",
+                "warmupS", "durationS", "scenario"]
+VALIDATION_KEYS = ["requested", "layerActive", "errors", "warnings", "firstMessages"]
 MARK_FIRST, MARK_DONE = "PANDORA_FIRST_FRAME", "PANDORA_DONE"
 SHOT_RE = re.compile(r"^shot-?([1-6])\b.*\.png$", re.I)
 
@@ -135,16 +136,27 @@ def load_frames(path: str | Path) -> dict[str, list[float]]:
 
 
 def validate_app_run_json(d: dict) -> dict:
+    """run.json de pandora-proto (§ 4.4). Champs supplémentaires tolérés."""
     _need(isinstance(d, dict), "run.json: objet attendu")
+    _need(d.get("schema") == APP_SCHEMA, f"run.json: schema != {APP_SCHEMA}")
     missing = [k for k in APP_RUN_KEYS if k not in d]
     _need(not missing, f"run.json: clés manquantes {missing}")
     _need(d["variant"] in VARIANTS, "run.json: variant invalide")
-    _need(d["profile"] in ("debug", "release"), "run.json: profile doit être debug|release")
+    _need(d["build"] in ("debug", "release"), "run.json: build doit être debug|release")
     _need(d["presentMode"] in ("immediate", "fifo"), "run.json: presentMode invalide")
     res = d["resolution"]
-    _need(isinstance(res, dict) and isinstance(res.get("width"), int) and isinstance(res.get("height"), int),
-          "run.json: resolution doit être {width, height}")
-    for k in ("validationErrors", "validationWarnings"):
-        _need(isinstance(d[k], int) and not isinstance(d[k], bool) and d[k] >= 0,
-              f"run.json: {k} doit être un entier >= 0")
+    _need(isinstance(res, list) and len(res) == 2 and all(isinstance(x, int) and x > 0 for x in res),
+          "run.json: resolution doit être [largeur, hauteur]")
+    v = d["validation"]
+    _need(isinstance(v, dict), "run.json: validation doit être un objet")
+    vmiss = [k for k in VALIDATION_KEYS if k not in v]
+    _need(not vmiss, f"run.json: validation.{vmiss} manquant")
+    for k in ("requested", "layerActive"):
+        _need(isinstance(v[k], bool), f"run.json: validation.{k} doit être booléen")
+    for k in ("errors", "warnings"):
+        _need(isinstance(v[k], int) and not isinstance(v[k], bool) and v[k] >= 0, f"run.json: validation.{k} doit être un entier >= 0")
+    _need(isinstance(v["firstMessages"], list), "run.json: validation.firstMessages doit être une liste")
+    for k in ("warmupS", "durationS"):
+        _need(isinstance(d[k], (int, float)) and not isinstance(d[k], bool) and d[k] >= 0, f"run.json: {k} invalide")
+    _need(isinstance(d["scenario"], str), "run.json: scenario invalide")
     return d

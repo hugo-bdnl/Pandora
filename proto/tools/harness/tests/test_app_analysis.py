@@ -63,6 +63,27 @@ class LaunchTests(unittest.TestCase):
         self.assertEqual(c.status, FAIL)
         self.assertIn("2 erreur", c.measured)
 
+    def test_requested_but_layer_inactive_fails_ca25(self):
+        d, _ = run_scn(self, "path", "nolayer", validation="on")
+        rj, _ = apprun.load_app_outputs(d)
+        c = apprun.check_validation_counts(rj)
+        self.assertEqual(c.status, FAIL)
+        self.assertIn("layerActive=false", c.measured)
+        d2, _ = run_scn(self, "path", validation="off")  # non demandée: 0 erreur suffit
+        self.assertEqual(apprun.check_validation_counts(apprun.load_app_outputs(d2)[0]).status, PASS)
+
+    def test_run_json_contract(self):
+        d, _ = run_scn(self, "path", validation="on")
+        rj, _ = apprun.load_app_outputs(d)
+        self.assertEqual(apprun.check_run_params(rj, "path", 3.0, 0.5).status, PASS)
+        self.assertEqual(apprun.check_run_params(rj, "jitter", 3.0, 0.5).status, FAIL)
+        for key, bad in (("schema", "pandora-run/0"), ("resolution", {"width": 1}), ("build", "dev"), ("validation", {"requested": True})):
+            with self.assertRaises(ContractViolation, msg=key):
+                contracts.validate_app_run_json({**rj, key: bad})
+        old_style = {k: v for k, v in rj.items() if k not in ("gitCommit", "build")}
+        with self.assertRaisesRegex(ContractViolation, "gitCommit"):
+            contracts.validate_app_run_json(old_style)
+
     def test_non_conformant_frames_csv(self):
         d, _ = run_scn(self, "path", "badcsv")
         with self.assertRaisesRegex(ContractViolation, "cpu_submit_ms"):
@@ -105,13 +126,13 @@ class FrameAnalysisTests(unittest.TestCase):
         self.assertEqual([c.status for c in analysis.check_path_run(st)], [PASS, PASS, PASS, INFO])
         self.assertEqual(analysis.check_path_altitude(st).status, PASS)
 
-    def test_no_warmup_in_file_is_kept(self):
+    def test_warmup_is_always_removed_by_default_and_detection_is_optional(self):
         fr = self.frames()
-        win, dropped = analysis.select_window(fr, 17.5, 2.5)
-        self.assertFalse(dropped)
+        _, dropped = analysis.select_window(fr, 15.0, 2.5)
+        self.assertTrue(dropped)
+        win, dropped2 = analysis.select_window(fr, 17.5, 2.5, warmup_in_file=None)  # ancien fichier sans chauffe
+        self.assertFalse(dropped2)
         self.assertEqual(win, fr)
-        _, dropped2 = analysis.select_window(fr, 17.5, 2.5, warmup_in_file=True)
-        self.assertTrue(dropped2)
 
     def test_slow_run_fails_ca20(self):
         c = analysis.check_path_run(analysis.frame_stats(self.frames("slow")))

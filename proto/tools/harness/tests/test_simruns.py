@@ -32,6 +32,26 @@ class SimRunBase(unittest.TestCase):
         set_env(**self._old)
 
 
+NEXTEST = """    Starting 3 tests across 2 binaries
+        PASS [   0.012s] sim runner::tests::runner_matches_run
+        PASS [   0.020s] sim other::tests::foo
+"""
+
+
+class RunnerTests(unittest.TestCase):
+    def test_runner_results_from_test_output(self):
+        self.assertEqual(physics_checks.check_runner_tests(NEXTEST).status, PASS)
+        bad = NEXTEST + "        FAIL [   0.5s] sim runner::tests::runner_clock_driven\n"
+        c = physics_checks.check_runner_tests(bad)
+        self.assertEqual(c.status, FAIL)
+        self.assertIn("runner_clock_driven", c.detail)
+        ctest = "1/3 Test #1: sim_runner_clock ...........   Passed    0.1 sec\n"
+        self.assertEqual(physics_checks.check_runner_tests(ctest).status, PASS)
+        none = physics_checks.check_runner_tests("PASS [ 0.1s] sim foo\n")
+        self.assertEqual(none.status, SKIP)
+        self.assertIn("manuellement", none.detail)
+
+
 class ConformantTests(SimRunBase):
     def test_ca11_ca12_and_horizons_pass(self):
         checks = physics_checks.check_ca11_ca12(self.cli, R1, self.scene, self.ts)
@@ -45,8 +65,7 @@ class ConformantTests(SimRunBase):
 
     def test_ca15_all_but_runner_pass(self):
         checks = physics_checks.check_ca15(self.cli, R1, BENCH, r1_years=3, bench_years=2, slice_years=4)
-        self.assertEqual([c.status for c in checks], [PASS, PASS, PASS, PASS, SKIP])
-        self.assertIn("défaut de spec", checks[-1].detail)
+        self.assertEqual([c.status for c in checks], [PASS, PASS, PASS, PASS])
 
     def test_ca16_matches_oracle(self):
         checks = physics_checks.check_ca16(self.cli, regions=2, per_region=50)

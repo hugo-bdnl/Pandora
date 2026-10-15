@@ -25,8 +25,11 @@ FOV_DEG = 60.0
 
 
 def select_window(frames: dict[str, list[float]], duration_s: float, warmup_s: float,
-                  warmup_in_file: bool | None = None) -> tuple[dict[str, list[float]], bool]:
-    """Exclut les 10 s de chauffe si frames.csv les contient. Détection (si None): durée couverte > duration + warmup/2."""
+                  warmup_in_file: bool | None = True) -> tuple[dict[str, list[float]], bool]:
+    """Retire `warmupS` du début (§ 4.4: frames.csv contient les frames de chauffe, t_wall_s relatif à la première).
+
+    warmup_in_file=None active la détection (durée couverte > duration + warmup/2) pour d'anciens fichiers.
+    """
     t = frames["t_wall_s"]
     span = t[-1] - t[0]
     if warmup_in_file is None:

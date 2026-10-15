@@ -1,6 +1,6 @@
 """`pandora-proto` factice conforme à la spec § 4.3 (tests du harnais). Temps simulé: les frames sont synthétiques, pas de sleep.
 
-Modes (PANDORA_FAKE_MODE): ok | slow | clamp | jitter | zfight | crash | nomarker | badcsv | valerr | starsoff | badshots
+Modes (PANDORA_FAKE_MODE): ok | slow | clamp | jitter | zfight | crash | nomarker | badcsv | valerr | nolayer | starsoff | badshots
 Env: PANDORA_FAKE_STARTUP (s avant FIRST_FRAME, défaut 0.2), PANDORA_FAKE_CATALOG (hyg-subset.csv), PANDORA_FAKE_VARIANT.
 """
 from __future__ import annotations
@@ -59,10 +59,12 @@ def main() -> int:
     if MODE == "badcsv":
         rows[0] = rows[0].replace("cpu_submit_ms,", "")
     (out / "frames.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
-    run = {"variant": VARIANT, "commit": "deadbeef", "profile": "debug" if ns.validation == "on" else "release",
-           "adapter": "AMD Radeon RX 6700 (fake)", "driver": "0.0", "presentMode": ns.present,
-           "resolution": {"width": 1920, "height": 1080}, "validationErrors": 2 if MODE == "valerr" else 0,
-           "validationWarnings": 1}
+    on = ns.validation == "on"
+    run = {"schema": "pandora-run/1", "variant": VARIANT, "build": "debug" if on else "release", "gitCommit": "deadbeef",
+           "adapter": "AMD Radeon RX 6700 (fake)", "driver": "0.0", "presentMode": ns.present, "resolution": [1920, 1080],
+           "validation": {"requested": on, "layerActive": on and MODE != "nolayer", "errors": 2 if MODE == "valerr" else 0,
+                          "warnings": 1, "firstMessages": ["fake error"] if MODE == "valerr" else []},
+           "warmupS": ns.warmup_s, "durationS": ns.duration_s, "scenario": ns.scenario, "extra": "toléré"}
     (out / "run.json").write_text(json.dumps(run), encoding="utf-8")
     nframes = int(ns.duration_s / dt)
     if ns.scenario == "jitter":

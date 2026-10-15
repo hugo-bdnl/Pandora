@@ -24,6 +24,7 @@ class Timed:
     seconds: float
     returncode: int
     tail: str
+    output: str = ""
 
 
 def run_timed(cmd: Sequence[str], cwd: str | Path, env: dict[str, str] | None = None, timeout_s: float = 3600.0) -> Timed:
@@ -34,7 +35,7 @@ def run_timed(cmd: Sequence[str], cwd: str | Path, env: dict[str, str] | None = 
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise HarnessError(f"commande impossible ou trop longue: {list(cmd)} ({exc})") from exc
     dt = time.perf_counter() - t0
-    return Timed(dt, cp.returncode, (cp.stdout + cp.stderr)[-400:])
+    return Timed(dt, cp.returncode, (cp.stdout + cp.stderr)[-400:], cp.stdout + cp.stderr)
 
 
 def repeat_median(n: int, step: Callable[[int], Timed], rest_s: float = 0.0) -> dict:

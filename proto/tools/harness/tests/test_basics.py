@@ -72,6 +72,10 @@ class ProcgenOracleTests(unittest.TestCase):
         x = cell[0] * 2.0 ** 40 + off[0]
         self.assertTrue(abs(x) < 1e21)
 
+    def test_golden_hash_agreed_by_both_variants(self):
+        h = procgen_oracle.params_sha256(42, 10, 1000, 1)
+        self.assertTrue(h.startswith("85c7d43e") and h.endswith("fa27"), h)
+
     def test_hash_depends_on_version_and_is_stable(self):
         a = procgen_oracle.params_sha256(42, 2, 5, 1)
         self.assertEqual(a, procgen_oracle.params_sha256(42, 2, 5, 1))
