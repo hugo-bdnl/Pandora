@@ -55,6 +55,15 @@ fn fixture_state(rel: &str) -> (f64, BodyVectors) {
 }
 
 #[test]
+fn sun_gm_constant_equals_the_de440_conversion_stored_in_the_scenes() {
+    let scene = r1_scene();
+    assert_eq!(
+        scene.bodies[0].gm_m3_per_s2.to_bits(),
+        pandora_sim::constants::GM_SUN_M3_PER_S2.to_bits()
+    );
+}
+
+#[test]
 fn scene_starts_from_the_horizons_t0_states() {
     let scene = r1_scene();
     let (t0, bodies) = fixture_state("data/fixtures/horizons/t0-2026-01-01.json");

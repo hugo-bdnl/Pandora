@@ -79,9 +79,15 @@ pub const PROCGEN_MAX_COUNT: u64 = 1 << 24;
 /// Nombre maximal d'échantillons d'une exécution `run` (borne la mémoire de la sortie) ; au-delà, refus (code 2).
 pub const RUN_MAX_SAMPLES: f64 = 1_000_000.0;
 
+/// Durée maximale d'une exécution `run`, années juliennes (au-delà, l'éphéméride et le temps f64 n'ont plus de sens).
+pub const RUN_MAX_YEARS: f64 = 1_000_000.0;
+
 impl RunArgs {
     /// Contrôles inter-arguments (refus explicite, code 2).
     pub fn validate(&self) -> Result<(), String> {
+        if self.years > RUN_MAX_YEARS {
+            return Err(format!("--years dépasse {RUN_MAX_YEARS} ans"));
+        }
         if let Some(s) = self.snapshot_at_years
             && s >= self.years
         {

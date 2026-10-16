@@ -6,7 +6,7 @@
 //!
 //! Valeurs par défaut (écho dans la sortie, donc non silencieuses) : `--pn on`, `--kernel pairwise`,
 //! `--threads 1` (la référence TS est 1PN, `pairwise`, 1 fil). `--sample-years` absent : aucun échantillon
-//! intermédiaire (`samples` vide), seul `final` est écrit. `--threads` > 1 : refusé (parallélisme au lot P3).
+//! intermédiaire (`samples` vide), seul `final` est écrit. `--threads` > 1 exige `--kernel per-target` (sinon refus, code 2) ; l'état est bit-identique pour tout nombre de fils.
 
 use std::io::BufWriter;
 use std::time::Instant;
@@ -21,14 +21,29 @@ use crate::args::{KernelArg, OnOff, RunArgs};
 
 const GIT_COMMIT: &str = env!("PANDORA_GIT_COMMIT");
 
-/// Écrit la sortie `pandora-state/1` dans `--out`. Toute erreur d'exécution donne le code 1.
-pub fn execute(args: &RunArgs) -> Result<(), String> {
-    let scene = load_scene(&args.scene).map_err(|e| e.to_string())?;
+/// Échec de `run` : arguments inacceptables (code 2) ou erreur d'exécution (code 1).
+#[derive(Debug)]
+pub enum RunError {
+    /// Arguments invalides, refusés explicitement (par exemple une durée nulle après arrondi au temps TDB).
+    Usage(String),
+    /// Erreur d'exécution (E/S, scène invalide, échec numérique).
+    Runtime(String),
+}
+
+impl From<String> for RunError {
+    fn from(message: String) -> Self {
+        Self::Runtime(message)
+    }
+}
+
+/// Écrit la sortie `pandora-state/1` dans `--out`.
+pub fn execute(args: &RunArgs) -> Result<(), RunError> {
+    let scene = load_scene(&args.scene).map_err(|e| RunError::Runtime(e.to_string()))?;
     let report = build_report(args, &scene)?;
     let file = std::fs::File::create(&args.out)
-        .map_err(|e| format!("création de `{}` : {e}", args.out.display()))?;
+        .map_err(|e| RunError::Runtime(format!("création de `{}` : {e}", args.out.display())))?;
     serde_json::to_writer(BufWriter::new(file), &report)
-        .map_err(|e| format!("écriture de `{}` : {e}", args.out.display()))
+        .map_err(|e| RunError::Runtime(format!("écriture de `{}` : {e}", args.out.display())))
 }
 
 fn state_value(state: &State, steps_so_far: u64) -> Value {
@@ -65,31 +80,44 @@ fn boundaries(args: &RunArgs, t0: f64, t_end: f64) -> Vec<(f64, Boundary)> {
     out
 }
 
-/// Instants d'échantillonnage `t0 + (k * sample_years) * année julienne`, k >= 1, au plus `t_end`.
+/// Tolérance relative sur le rapport durée / pas d'échantillonnage (absorbe l'arrondi de la division).
+const RATIO_TOLERANCE: f64 = 1e-9;
+
+/// Instants d'échantillonnage `t0 + (k * sample_years) * année julienne`, k = 1..=k_max avec
+/// `k_max = floor(years / sample_years)` à l'arrondi près : le dernier échantillon tombe exactement sur `t_end`
+/// quand `years` est un multiple du pas à l'arrondi près, et aucun échantillon ne dépasse `t_end`.
 fn sample_times(args: &RunArgs, t0: f64, t_end: f64) -> Vec<f64> {
     let Some(step) = args.sample_years else {
         return Vec::new();
     };
-    (1..)
-        .map(|k| t0 + (f64::from(k) * step) * JULIAN_YEAR_S)
-        .take_while(|t| *t <= t_end)
+    let k_max = ((args.years / step) * (1.0 + RATIO_TOLERANCE)).floor() as u64;
+    let on_the_end = (k_max as f64 * step - args.years).abs() <= RATIO_TOLERANCE * args.years;
+    (1..=k_max)
+        .map(|k| {
+            if on_the_end && k == k_max {
+                t_end
+            } else {
+                (t0 + (k as f64 * step) * JULIAN_YEAR_S).min(t_end)
+            }
+        })
         .collect()
 }
 
 fn config_of(args: &RunArgs) -> Result<Ias15Config, String> {
     let threads = args.threads.unwrap_or(1);
-    if threads != 1 {
+    let kernel = match args.kernel {
+        Some(KernelArg::PerTarget) => ForceKernel::PerTarget,
+        _ => ForceKernel::Pairwise,
+    };
+    if threads > 1 && kernel != ForceKernel::PerTarget {
         return Err(format!(
-            "--threads {threads} : parallélisme indisponible dans ce lot (P3), utiliser 1"
+            "--threads {threads} exige --kernel per-target (le noyau pairwise est séquentiel)"
         ));
     }
     Ok(Ias15Config {
         eps: args.eps,
         pn: !matches!(args.pn, Some(OnOff::Off)),
-        kernel: match args.kernel {
-            Some(KernelArg::PerTarget) => ForceKernel::PerTarget,
-            _ => ForceKernel::Pairwise,
-        },
+        kernel,
         threads,
     })
 }
@@ -99,12 +127,26 @@ fn sim_err(e: SimError) -> String {
 }
 
 /// Intègre et construit le rapport JSON.
-fn build_report(args: &RunArgs, scene: &Scene) -> Result<Value, String> {
-    let config = config_of(args)?;
+fn build_report(args: &RunArgs, scene: &Scene) -> Result<Value, RunError> {
+    let config = config_of(args).map_err(RunError::Usage)?;
     let mut it = Ias15::new(config).map_err(sim_err)?;
     it.reset(&scene.initial_state()).map_err(sim_err)?;
     let t0 = scene.epoch_tdb_s;
     let t_end = t0 + args.years * JULIAN_YEAR_S;
+    // Durée ou pas d'échantillonnage nuls une fois arrondis au temps TDB : refus explicite (code 2).
+    if t_end <= t0 {
+        return Err(RunError::Usage(format!(
+            "--years {} est nul après arrondi au temps TDB",
+            args.years
+        )));
+    }
+    if let Some(step) = args.sample_years
+        && t0 + step * JULIAN_YEAR_S <= t0
+    {
+        return Err(RunError::Usage(format!(
+            "--sample-years {step} est nul après arrondi au temps TDB"
+        )));
+    }
     let n = scene.bodies.len();
     let samples_at = sample_times(args, t0, t_end);
     let mut bounds = boundaries(args, t0, t_end).into_iter().peekable();
@@ -274,13 +316,70 @@ mod tests {
     }
 
     #[test]
-    fn pn_off_changes_the_result_and_threads_above_one_are_refused() {
+    fn per_target_threads_give_the_same_result_for_any_thread_count() {
+        let reference = final_sha(&args(2.0));
+        for threads in [1, 2, 3, 6] {
+            let mut a = args(2.0);
+            a.kernel = Some(KernelArg::PerTarget);
+            a.threads = Some(threads);
+            assert_eq!(final_sha(&a), reference, "{threads} fil(s)");
+            let r = build_report(&a, &scene()).expect("rapport");
+            assert_eq!(r["threads"], threads);
+        }
+    }
+
+    #[test]
+    fn pn_off_changes_the_result_and_pairwise_refuses_several_threads() {
         let mut off = args(2.0);
         off.pn = Some(OnOff::Off);
         assert_ne!(final_sha(&off), final_sha(&args(2.0)));
         let mut many = args(1.0);
         many.threads = Some(4);
-        assert!(build_report(&many, &scene()).is_err());
+        assert!(matches!(
+            build_report(&many, &scene()),
+            Err(RunError::Usage(_))
+        ));
+    }
+
+    #[test]
+    fn durations_that_vanish_after_tdb_rounding_are_usage_errors() {
+        // Époque réaliste (2026) : à ~8e8 s, l'ulp du temps TDB vaut ~1e-7 s.
+        let scene = parse_scene(&SCENE.replace("\"epochTdbS\":0", "\"epochTdbS\":820497600"))
+            .expect("scène de test");
+        let tiny_years = build_report(&args(1e-15), &scene);
+        assert!(
+            matches!(tiny_years, Err(RunError::Usage(_))),
+            "{tiny_years:?}"
+        );
+        let mut tiny_step = args(1.0);
+        tiny_step.sample_years = Some(1e-15);
+        assert!(matches!(
+            build_report(&tiny_step, &scene),
+            Err(RunError::Usage(_))
+        ));
+    }
+
+    #[test]
+    fn last_sample_lands_on_the_end_despite_rounding() {
+        let t_end = 0.3 * JULIAN_YEAR_S;
+        let mut a = args(0.3);
+        a.sample_years = Some(0.1);
+        let times = sample_times(&a, 0.0, t_end);
+        assert_eq!(times.len(), 3);
+        assert_eq!(*times.last().expect("dernier"), t_end);
+        assert!(times.iter().all(|t| *t <= t_end));
+        let mut b = args(100.0);
+        b.sample_years = Some(1.0);
+        assert_eq!(sample_times(&b, 0.0, 100.0 * JULIAN_YEAR_S).len(), 100);
+        // Pas qui ne divise pas la durée : pas d'échantillon au-delà, et le final reste hors de `samples`.
+        let mut c = args(1.0);
+        c.sample_years = Some(0.3);
+        let times = sample_times(&c, 0.0, JULIAN_YEAR_S);
+        assert_eq!(times.len(), 3);
+        assert!(times.iter().all(|t| *t < JULIAN_YEAR_S));
+        let r = build_report(&a, &scene()).expect("rapport");
+        assert_eq!(r["samples"].as_array().expect("samples").len(), 4);
+        assert_eq!(r["samples"][3]["stateSha256"], r["final"]["stateSha256"]);
     }
 
     #[test]

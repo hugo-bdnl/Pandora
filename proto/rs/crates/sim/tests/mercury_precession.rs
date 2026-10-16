@@ -38,9 +38,22 @@ fn lrl(r: [f64; 3], v: [f64; 3], mu: f64) -> [f64; 3] {
     [0, 1, 2].map(|c| vh[c] / mu - r[c] / rn)
 }
 
-#[test]
-fn tol_19_mercury_perihelion_precession() {
-    let scene = r1_scene();
+struct Measured {
+    slope_rad_per_s: f64,
+    analytic_rad_per_s: f64,
+    a_m: f64,
+    e: f64,
+    steps: u64,
+}
+
+/// Mesure le taux de précession après une translation galiléenne `boost_m_per_s` appliquée aux deux corps.
+fn measure(boost_m_per_s: [f64; 3]) -> Measured {
+    let mut scene = r1_scene();
+    for b in &mut scene.bodies {
+        for (v, u) in b.velocity_m_per_s.iter_mut().zip(boost_m_per_s) {
+            *v += u;
+        }
+    }
     let sun = &scene.bodies[0];
     let mercury = &scene.bodies[1];
     assert_eq!((sun.id.as_str(), mercury.id.as_str()), ("sun", "mercury"));
@@ -118,17 +131,50 @@ fn tol_19_mercury_perihelion_precession() {
     }
     let slope =
         (n * sta.value() - st.value() * sa.value()) / (n * stt.value() - st.value() * st.value());
-    let relative = (slope / analytic_rad_per_s - 1.0).abs();
-    let arcsec_per_century =
-        |rad_per_s: f64| rad_per_s * 100.0 * JULIAN_YEAR_S * 206_264.806_247_096_36;
+    Measured {
+        slope_rad_per_s: slope,
+        analytic_rad_per_s,
+        a_m: a,
+        e,
+        steps: it.accepted_step_count().expect("pas"),
+    }
+}
+
+fn arcsec_per_century(rad_per_s: f64) -> f64 {
+    rad_per_s * 100.0 * JULIAN_YEAR_S * 206_264.806_247_096_36
+}
+
+#[test]
+fn tol_19_mercury_perihelion_precession() {
+    let m = measure([0.0; 3]);
+    let relative = (m.slope_rad_per_s / m.analytic_rad_per_s - 1.0).abs();
     println!(
-        "TOL-19 Mercure : a = {a:.6e} m, e = {e:.6}, mesuré {:.4} \"/siècle, analytique {:.4} \"/siècle, écart relatif {relative:.3e} (seuil {TOL_19_PRECESSION_RELATIVE:e}) ; {} pas",
-        arcsec_per_century(slope),
-        arcsec_per_century(analytic_rad_per_s),
-        it.accepted_step_count().expect("pas")
+        "TOL-19 Mercure : a = {:.6e} m, e = {:.6}, mesuré {:.4} \"/siècle, analytique {:.4} \"/siècle, écart relatif {relative:.3e} (seuil {TOL_19_PRECESSION_RELATIVE:e}) ; {} pas",
+        m.a_m,
+        m.e,
+        arcsec_per_century(m.slope_rad_per_s),
+        arcsec_per_century(m.analytic_rad_per_s),
+        m.steps
     );
     assert!(
         relative <= TOL_19_PRECESSION_RELATIVE,
         "TOL-19 : {relative:e}"
     );
+}
+
+/// Invariance galiléenne : une translation de ~30 km/s sur les deux corps ne change pas le taux (à 1e-6 près).
+/// Détecte une vitesse barycentrique prise à la place de la vitesse héliocentrique dans le terme 1PN.
+#[test]
+fn tol_19_precession_rate_is_invariant_under_a_galilean_boost() {
+    let reference = measure([0.0; 3]);
+    let boosted = measure([21_000.0, -15_000.0, 14_000.0]); // |u| ~ 29,7 km/s
+    let difference = (boosted.slope_rad_per_s / reference.slope_rad_per_s - 1.0).abs();
+    let relative = (boosted.slope_rad_per_s / boosted.analytic_rad_per_s - 1.0).abs();
+    println!(
+        "TOL-19 avec translation galiléenne ~30 km/s : taux {:.4} \"/siècle contre {:.4} sans ; écart relatif entre les deux {difference:.3e} (seuil 1e-6) ; écart à l'analytique {relative:.3e} (TOL-19 {TOL_19_PRECESSION_RELATIVE:e})",
+        arcsec_per_century(boosted.slope_rad_per_s),
+        arcsec_per_century(reference.slope_rad_per_s),
+    );
+    assert!(difference <= 1e-6, "invariance galiléenne : {difference:e}");
+    assert!(relative <= TOL_19_PRECESSION_RELATIVE);
 }

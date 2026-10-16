@@ -13,8 +13,6 @@
 // éléments ne s'applique pas ici, et la forme indicée garde l'ordre de sommation identique au TS.
 #![allow(clippy::needless_range_loop)]
 
-use std::ops::Range;
-
 use crate::constants::{PN_COEFF_MU_OVER_R, PN_COEFF_RDOTV, PN_COEFF_V2, SPEED_OF_LIGHT_M_PER_S};
 
 /// Noyau de force.
@@ -120,36 +118,74 @@ pub fn newton_pairwise_with(sc: &mut ForceScratch, pos: &[f64], gm: &[f64], out:
     }
 }
 
-/// Accélérations newtoniennes des corps cibles `targets`, calculées cible par cible :
-/// `a_i = sum_{j != i, j croissant} mu_j (r_j - r_i) / |r_j - r_i|^3`. Écrit `out[3 i .. 3 i + 3]` pour chaque
-/// cible (les autres entrées de `out` ne sont pas touchées).
+/// Accélérations newtoniennes des corps cibles `start .. start + out.len() / 3`, cible par cible :
+/// `a_i = sum_{j != i, j croissant} mu_j (r_j - r_i) / |r_j - r_i|^3`, écrites dans `out` (3 composantes par cible).
 ///
 /// L'ordre de sommation par corps (sources 0..i-1 puis i+1..n-1, croissant) et chaque terme (au signe exact près,
 /// car `r2` est symétrique) sont ceux de [`newton_pairwise`] : le résultat est identique bit à bit. Chaque cible
-/// ne dépend que de ses propres sommes : c'est la forme parallélisable (partition des corps cibles, D4).
-pub fn newton_per_target_range(pos: &[f64], gm: &[f64], targets: Range<usize>, out: &mut [f64]) {
+/// ne dépend que de ses propres sommes : le calcul se partitionne par cibles sans changer un bit, quel que soit
+/// le nombre de fils (D4). Comme pour le noyau par paires, `s_j = 1 / (r2_j sqrt(r2_j))` est calculé dans une
+/// boucle élémentaire vectorisable (SSE2), puis les sommes restent séquentielles en j croissant.
+fn per_target_chunk(cols: [&[f64]; 3], gm: &[f64], start: usize, out: &mut [f64]) {
+    let [xs, ys, zs] = cols;
     let n = gm.len();
-    for i in targets {
-        let i3 = 3 * i;
-        let (xi, yi, zi) = (pos[i3], pos[i3 + 1], pos[i3 + 2]);
-        let (mut ax, mut ay, mut az) = (0.0, 0.0, 0.0);
-        for j in 0..n {
-            if j == i {
-                continue;
-            }
-            let j3 = 3 * j;
-            let dx = pos[j3] - xi;
-            let dy = pos[j3 + 1] - yi;
-            let dz = pos[j3 + 2] - zi;
+    let mut s = vec![0.0; n];
+    let (targets, _) = out.as_chunks_mut::<3>();
+    for (local, acc) in targets.iter_mut().enumerate() {
+        let i = start + local;
+        let (xi, yi, zi) = (xs[i], ys[i], zs[i]);
+        for (((sj, &x), &y), &z) in s.iter_mut().zip(xs).zip(ys).zip(zs) {
+            let (dx, dy, dz) = (x - xi, y - yi, z - zi);
             let r2 = dx * dx + dy * dy + dz * dz;
-            let f = gm[j] * (1.0 / (r2 * r2.sqrt()));
-            ax += f * dx;
-            ay += f * dy;
-            az += f * dz;
+            *sj = 1.0 / (r2 * r2.sqrt());
         }
-        out[i3] = ax;
-        out[i3 + 1] = ay;
-        out[i3 + 2] = az;
+        let (mut ax, mut ay, mut az) = (0.0, 0.0, 0.0);
+        for j in (0..i).chain(i + 1..n) {
+            let f = gm[j] * s[j];
+            ax += f * (xs[j] - xi);
+            ay += f * (ys[j] - yi);
+            az += f * (zs[j] - zi);
+        }
+        acc[0] = ax;
+        acc[1] = ay;
+        acc[2] = az;
+    }
+}
+
+/// Noyau par corps cible (voir [`per_target_chunk`]), séquentiel si `pool` est `None`, sinon réparti par blocs
+/// contigus de corps cibles sur les fils du pool. Le résultat est identique bit à bit pour tout nombre de fils.
+pub fn newton_per_target_with(
+    sc: &mut ForceScratch,
+    pool: Option<&rayon::ThreadPool>,
+    pos: &[f64],
+    gm: &[f64],
+    out: &mut [f64],
+) {
+    let n = gm.len();
+    for i in 0..n {
+        sc.xs[i] = pos[3 * i];
+        sc.ys[i] = pos[3 * i + 1];
+        sc.zs[i] = pos[3 * i + 2];
+    }
+    let cols = [&sc.xs[..n], &sc.ys[..n], &sc.zs[..n]];
+    match pool {
+        None => per_target_chunk(cols, gm, 0, &mut out[..3 * n]),
+        Some(pool) => {
+            // Le fil appelant participe au calcul (premier bloc) ; les autres blocs partent sur les fils du pool,
+            // qui compte `threads - 1` fils. Évite un aller-retour bloquant du fil appelant à chaque évaluation.
+            let blocks = pool.current_num_threads() + 1;
+            let bodies_per_block = n.div_ceil(blocks).max(1);
+            let mut chunks = out[..3 * n].chunks_mut(3 * bodies_per_block).enumerate();
+            let first = chunks.next();
+            pool.in_place_scope(|scope| {
+                for (c, chunk) in chunks {
+                    scope.spawn(move |_| per_target_chunk(cols, gm, c * bodies_per_block, chunk));
+                }
+                if let Some((c, chunk)) = first {
+                    per_target_chunk(cols, gm, c * bodies_per_block, chunk);
+                }
+            });
+        }
     }
 }
 
@@ -220,6 +256,7 @@ pub struct ForceModel {
 pub fn accelerations(
     scratch: &mut ForceScratch,
     model: ForceModel,
+    pool: Option<&rayon::ThreadPool>,
     gm: &[f64],
     pos: &[f64],
     vel: &[f64],
@@ -232,7 +269,7 @@ pub fn accelerations(
     } = model;
     match kernel {
         ForceKernel::Pairwise => newton_pairwise_with(scratch, pos, gm, out),
-        ForceKernel::PerTarget => newton_per_target_range(pos, gm, 0..gm.len(), out),
+        ForceKernel::PerTarget => newton_per_target_with(scratch, pool, pos, gm, out),
     }
     if pn {
         add_solar_post_newtonian(pos, vel, gm, primary, out);
@@ -265,7 +302,7 @@ mod tests {
         let (pos, gm) = three_bodies();
         let (mut a, mut b) = ([0.0; 9], [0.0; 9]);
         newton_pairwise(&pos, &gm, &mut a);
-        newton_per_target_range(&pos, &gm, 0..3, &mut b);
+        newton_per_target_with(&mut ForceScratch::new(3), None, &pos, &gm, &mut b);
         for (x, y) in a.iter().zip(&b) {
             assert_eq!(x.to_bits(), y.to_bits());
         }

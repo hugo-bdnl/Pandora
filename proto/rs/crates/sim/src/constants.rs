@@ -16,11 +16,13 @@ pub const DAY_S: f64 = 86_400.0;
 /// Année julienne (365,25 j), s. Exacte. JPL SSD, Astrodynamic Parameters.
 pub const JULIAN_YEAR_S: f64 = 365.25 * DAY_S;
 
-/// GM du Soleil, m^3/s^2 : 1,327 124 400 412 794 19e20.
+/// GM du Soleil, m^3/s^2 : 1,327 124 400 412 794 7e20.
 /// Source : en-tête DE440 (GMS), Park et al. 2021, AJ 161:105, doi:10.3847/1538-3881/abd414 ; converti par
-/// GM_SI = GM_en-tête x (AU_km x 1000)^3 / 86400^2 (constantes.md). Ce n'est PAS la valeur de l'en-tête
+/// GM_SI = GM_en-tête x (AU_km x 1000)^3 / 86400^2 (constantes.md). Valeur alignée sur celle des scènes
+/// partagées (`proto/shared/data/scenes/*.json`, lecture de l'en-tête avec tous les chiffres) : l'arrondi de la
+/// conversion diffère de 2 ulp de la valeur littérale de `constants.ts`. Ce n'est PAS la valeur de l'en-tête
 /// Horizons de l'objet 10 (132 712 440 041,939 38 km^3/s^2).
-pub const GM_SUN_M3_PER_S2: f64 = 1.327_124_400_412_794_2e20;
+pub const GM_SUN_M3_PER_S2: f64 = 1.327_124_400_412_794_7e20;
 
 /// Paramètres PPN beta et gamma. Relativité générale (BETA, GAMMA de DE440, constantes.md).
 pub const PPN_BETA: f64 = 1.0;

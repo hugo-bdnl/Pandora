@@ -6,6 +6,7 @@ pub mod compensated_sum;
 pub mod constants;
 pub mod det_math;
 pub mod forces;
+pub mod fp_env;
 pub mod ias15;
 mod ias15_core;
 pub mod runner;

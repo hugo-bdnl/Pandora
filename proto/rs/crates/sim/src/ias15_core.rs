@@ -8,6 +8,8 @@ use crate::compensated_sum::{kahan_add, two_product_error};
 use crate::constants::{DAY_S, JULIAN_YEAR_S};
 use crate::det_math;
 use crate::forces::{ForceKernel, ForceModel, ForceScratch, accelerations};
+use std::sync::Arc;
+
 use crate::ias15::Ias15Config;
 use crate::scene::SimError;
 use crate::step_polynomial::StepPolynomial;
@@ -54,6 +56,8 @@ pub(crate) struct Core {
     pub(crate) vn: Vec<f64>,
     pub(crate) acc_n: Vec<f64>,
     pub(crate) scratch: ForceScratch,
+    /// Pool de fils du noyau `per-target` (partagé avec l'`Ias15` propriétaire ; absent : calcul séquentiel).
+    pub(crate) pool: Option<Arc<rayon::ThreadPool>>,
     pub(crate) t_hi: f64,
     pub(crate) t_lo: f64,
     pub(crate) step_count: u64,
@@ -71,7 +75,12 @@ pub(crate) struct Core {
 }
 
 impl Core {
-    pub(crate) fn new(config: &Ias15Config, primary: usize, len: usize) -> Self {
+    pub(crate) fn new(
+        config: &Ias15Config,
+        primary: usize,
+        len: usize,
+        pool: Option<Arc<rayon::ThreadPool>>,
+    ) -> Self {
         Self {
             eps: config.eps,
             pn: config.pn,
@@ -93,6 +102,7 @@ impl Core {
             vn: vec![0.0; len],
             acc_n: vec![0.0; len],
             scratch: ForceScratch::new(len / 3),
+            pool,
             t_hi: 0.0,
             t_lo: 0.0,
             step_count: 0,
@@ -130,6 +140,7 @@ impl Core {
             accelerations(
                 &mut self.scratch,
                 model,
+                self.pool.as_deref(),
                 &self.gm,
                 &self.pos,
                 &self.vel,
@@ -199,6 +210,7 @@ impl Core {
             self.t_lo = s - self.t_hi - y;
             self.t_hi = s;
         }
+        self.poly.t1_tdb_s = self.t_hi;
 
         // Valider l'état du prédicteur pour le pas suivant.
         if self.predicted {
@@ -320,6 +332,7 @@ impl Core {
             accelerations(
                 &mut self.scratch,
                 model,
+                self.pool.as_deref(),
                 &self.gm,
                 &self.xn,
                 &self.vn,

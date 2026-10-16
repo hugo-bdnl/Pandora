@@ -13,6 +13,9 @@ pub struct StepPolynomial {
     pub t0_tdb_s: f64,
     /// Durée du pas, s.
     pub dt_s: f64,
+    /// Fin réelle du pas, s TDB : l'instant où commence le pas suivant (temps compensé, ou cible exacte de
+    /// `step_to`). Peut différer de `t0 + dt` d'un arrondi ; le polynôme couvre `[t0, t1]`.
+    pub t1_tdb_s: f64,
     /// Positions au début du pas, m.
     pub position_m: Vec<f64>,
     /// Vitesses au début du pas, m/s.
@@ -29,6 +32,7 @@ impl StepPolynomial {
         Self {
             t0_tdb_s: 0.0,
             dt_s: 1.0,
+            t1_tdb_s: 1.0,
             position_m: vec![0.0; len],
             velocity_m_per_s: vec![0.0; len],
             acceleration_m_per_s2: vec![0.0; len],
@@ -49,7 +53,8 @@ impl StepPolynomial {
     /// Écrit position (m) et vitesse (m/s) à `t_tdb_s` dans les sorties plates (`3 n` composantes).
     ///
     /// # Errors
-    /// `t_tdb_s` hors de `[t0, t0 + dt]` ou sorties trop courtes.
+    /// `t_tdb_s` hors de `[t0, t1]` ou sorties trop courtes. Entre `t0 + dt` et `t1` (écart d'un arrondi), le
+    /// polynôme est évalué à sa borne haute `h = 1`.
     pub fn evaluate_into(
         &self,
         t_tdb_s: f64,
@@ -57,17 +62,17 @@ impl StepPolynomial {
         velocity_out_m_per_s: &mut [f64],
     ) -> Result<(), SimError> {
         let m = self.len();
-        if !(t_tdb_s >= self.t0_tdb_s && t_tdb_s <= self.t0_tdb_s + self.dt_s) {
+        if !(t_tdb_s >= self.t0_tdb_s && t_tdb_s <= self.t1_tdb_s) {
             return Err(SimError::Invalid(format!(
                 "t={t_tdb_s} hors du pas [{}, {}]",
-                self.t0_tdb_s,
-                self.t0_tdb_s + self.dt_s
+                self.t0_tdb_s, self.t1_tdb_s
             )));
         }
         if position_out_m.len() < m || velocity_out_m_per_s.len() < m {
             return Err(SimError::Invalid("tableaux de sortie trop courts".into()));
         }
-        let h = (t_tdb_s - self.t0_tdb_s) / self.dt_s;
+        // Au-delà de t0 + dt (écart d'un arrondi) : borne haute du polynôme.
+        let h = ((t_tdb_s.min(self.t0_tdb_s + self.dt_s) - self.t0_tdb_s) / self.dt_s).min(1.0);
         let dth = self.dt_s * h;
         let b = &self.b;
         for i in 0..m {
@@ -101,6 +106,7 @@ mod tests {
     fn constant_acceleration_is_exact() {
         let mut p = StepPolynomial::zeroed(3);
         p.dt_s = 10.0;
+        p.t1_tdb_s = 10.0;
         p.position_m = vec![1.0, 0.0, 0.0];
         p.velocity_m_per_s = vec![2.0, 0.0, 0.0];
         p.acceleration_m_per_s2 = vec![0.5, 0.0, 0.0];
@@ -108,6 +114,27 @@ mod tests {
         p.evaluate_into(4.0, &mut x, &mut v).expect("dans le pas");
         // x = 1 + 2*4 + 0.5*0.5*16 = 13 ; v = 2 + 0.5*4 = 4.
         assert_eq!((x[0], v[0]), (13.0, 4.0));
+    }
+
+    #[test]
+    fn instant_between_t0_plus_dt_and_t1_is_served_at_the_upper_bound() {
+        // t0 + dt = 1e9 + 0.5 arrondi à 1e9 + 0.5 ; la fin réelle t1 est un ulp plus loin.
+        let mut p = StepPolynomial::zeroed(3);
+        p.t0_tdb_s = 1.0e9;
+        p.dt_s = 0.5;
+        p.t1_tdb_s = 1.0e9 + 0.5 + 1e-7;
+        p.velocity_m_per_s = vec![2.0, 0.0, 0.0];
+        let (mut x_end, mut v) = ([0.0; 3], [0.0; 3]);
+        p.evaluate_into(1.0e9 + 0.5, &mut x_end, &mut v)
+            .expect("fin du pas");
+        let mut x_gap = [0.0; 3];
+        p.evaluate_into(p.t1_tdb_s, &mut x_gap, &mut v)
+            .expect("entre t0 + dt et t1");
+        assert_eq!(x_gap[0].to_bits(), x_end[0].to_bits());
+        assert!(
+            p.evaluate_into(p.t1_tdb_s + 1e-3, &mut x_gap, &mut v)
+                .is_err()
+        );
     }
 
     #[test]

@@ -25,6 +25,9 @@
 
 use crate::constants::DEFAULT_EPS;
 pub use crate::forces::ForceKernel;
+use std::sync::Arc;
+
+use crate::fp_env;
 use crate::ias15_core::Core;
 use crate::scene::{BodyState, SimError, State};
 use crate::step_polynomial::StepPolynomial;
@@ -38,7 +41,7 @@ pub struct Ias15Config {
     pub pn: bool,
     /// Noyau de force.
     pub kernel: ForceKernel,
-    /// Nombre de fils (réservé au noyau `per-target` parallèle de P3 ; sans effet en P2).
+    /// Nombre de fils du noyau `per-target` (1 = séquentiel ; > 1 exige `per-target`). Le résultat est identique bit à bit pour tout nombre de fils.
     pub threads: usize,
 }
 
@@ -87,6 +90,7 @@ pub struct Ias15 {
     config: Ias15Config,
     meta: Vec<BodyMeta>,
     core: Option<Core>,
+    pool: Option<Arc<rayon::ThreadPool>>,
 }
 
 fn check_config(config: &Ias15Config) -> Result<(), SimError> {
@@ -99,6 +103,35 @@ fn check_config(config: &Ias15Config) -> Result<(), SimError> {
     Ok(())
 }
 
+/// Pool de fils du noyau `per-target` quand `threads > 1` (D6 vérifié sur chaque fil du pool).
+fn build_pool(config: &Ias15Config) -> Result<Option<Arc<rayon::ThreadPool>>, SimError> {
+    if config.threads == 0 {
+        return Err(SimError::Invalid("threads doit être >= 1".into()));
+    }
+    if config.threads == 1 {
+        return Ok(None);
+    }
+    if config.kernel != ForceKernel::PerTarget {
+        return Err(SimError::Invalid(
+            "threads > 1 exige le noyau per-target (le noyau pairwise est séquentiel)".into(),
+        ));
+    }
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(config.threads - 1) // le fil appelant fait le k-ième bloc
+        .thread_name(|i| format!("pandora-force-{i}"))
+        .build()
+        .map_err(|e| {
+            SimError::Integration(format!(
+                "création du pool de {} fils : {e}",
+                config.threads - 1
+            ))
+        })?;
+    pool.broadcast(|_| fp_env::check())
+        .into_iter()
+        .collect::<Result<Vec<()>, SimError>>()?;
+    Ok(Some(Arc::new(pool)))
+}
+
 impl Ias15 {
     /// Crée un intégrateur (non initialisé : appeler `reset` ou `restore`).
     ///
@@ -106,10 +139,12 @@ impl Ias15 {
     /// `eps` non fini ou <= 0.
     pub fn new(config: Ias15Config) -> Result<Self, SimError> {
         check_config(&config)?;
+        let pool = build_pool(&config)?;
         Ok(Self {
             config,
             meta: Vec::new(),
             core: None,
+            pool,
         })
     }
 
@@ -142,7 +177,7 @@ impl Ias15 {
             return Err(SimError::Invalid("t_tdb_s non fini".into()));
         }
         let len = 3 * n;
-        let mut core = Core::new(&self.config, initial.primary_index, len);
+        let mut core = Core::new(&self.config, initial.primary_index, len, self.pool.clone());
         for (i, b) in initial.bodies.iter().enumerate() {
             let finite = b
                 .position_m
@@ -389,7 +424,9 @@ impl Ias15 {
     /// Restaure un snapshot : la suite de pas est alors bit-identique à celle de l'exécution continue.
     /// La configuration (eps, 1PN, noyau) est celle du snapshot.
     pub fn restore(&mut self, snapshot: &Snapshot) {
-        self.core = Some(snapshot.core.clone());
+        let mut core = snapshot.core.clone();
+        core.pool = self.pool.clone();
+        self.core = Some(core);
         self.meta = snapshot.meta.clone();
     }
 
@@ -403,6 +440,20 @@ impl Ias15 {
             return Err(SimError::Invalid("aucun pas accepté".into()));
         }
         Ok(core.poly.clone())
+    }
+
+    /// Copie le polynôme du dernier pas accepté dans `dst`, en réutilisant ses tampons (pas d'allocation une fois
+    /// `dst` dimensionné) : c'est la voie du `runner`, qui publie chaque pas accepté.
+    ///
+    /// # Errors
+    /// Aucun pas accepté.
+    pub fn copy_step_polynomial_into(&self, dst: &mut StepPolynomial) -> Result<(), SimError> {
+        let core = self.core()?;
+        if !core.has_poly {
+            return Err(SimError::Invalid("aucun pas accepté".into()));
+        }
+        dst.clone_from(&core.poly);
+        Ok(())
     }
 
     /// Sortie dense au temps `t` dans le DERNIER pas accepté : positions et vitesses par corps.
@@ -425,17 +476,9 @@ impl Ias15 {
                 "les sorties doivent contenir {n} corps"
             )));
         }
-        let t0 = core.poly.t0_tdb_s;
-        if !(t_tdb_s >= t0 && t_tdb_s <= core.t_hi) {
-            return Err(SimError::Invalid(format!(
-                "t={t_tdb_s} hors du dernier pas [{t0}, {}]",
-                core.t_hi
-            )));
-        }
-        // L'instant d'arrivée accepté peut dépasser t0 + dt d'un arrondi (temps compensé) : borner au polynôme.
-        let t = t_tdb_s.min(t0 + core.poly.dt_s);
+        // Le polynôme couvre [t0, t1] (t1 = fin réelle du pas) : un instant entre t0 + dt et t1 est servi.
         core.poly
-            .evaluate_into(t, pos.as_flattened_mut(), vel.as_flattened_mut())
+            .evaluate_into(t_tdb_s, pos.as_flattened_mut(), vel.as_flattened_mut())
     }
 }
 

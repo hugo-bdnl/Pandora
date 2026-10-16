@@ -113,10 +113,39 @@ fn slices_and_snapshot_options_keep_the_final_hash_of_the_continuous_run() {
 }
 
 #[test]
+fn per_target_with_several_threads_reproduces_the_pairwise_hash() {
+    let dir = scratch_dir("ca14");
+    let base = run_json(&["--years", "5"], &dir.join("a.json"));
+    for threads in ["1", "2", "3", "6"] {
+        let out = run_json(
+            &[
+                "--years",
+                "5",
+                "--kernel",
+                "per-target",
+                "--threads",
+                threads,
+            ],
+            &dir.join(format!("t{threads}.json")),
+        );
+        assert_eq!(
+            out["final"]["stateSha256"], base["final"]["stateSha256"],
+            "{threads} fil(s)"
+        );
+        assert_eq!(out["kernel"], "per-target");
+        assert_eq!(
+            out["threads"].as_u64().map(|t| t.to_string()).as_deref(),
+            Some(threads)
+        );
+    }
+    std::fs::remove_dir_all(&dir).expect("nettoyage");
+}
+
+#[test]
 fn invalid_arguments_exit_with_code_2() {
     let scene = shared("data/scenes/r1-massive.json");
     let scene = scene.to_str().expect("utf-8");
-    let cases: [&[&str]; 8] = [
+    let cases: [&[&str]; 11] = [
         &["--scene", scene, "--years", "0", "--out", "x.json"],
         &["--scene", scene, "--years", "-1", "--out", "x.json"],
         &["--scene", scene, "--years", "nan", "--out", "x.json"],
@@ -149,6 +178,20 @@ fn invalid_arguments_exit_with_code_2() {
             "--out",
             "x.json",
         ],
+        // Plusieurs fils avec le noyau pairwise (séquentiel).
+        &[
+            "--scene",
+            scene,
+            "--years",
+            "1",
+            "--threads",
+            "4",
+            "--out",
+            "x.json",
+        ],
+        // Durée nulle après arrondi au temps TDB ; durée au-delà du plafond documenté (1e6 ans).
+        &["--scene", scene, "--years", "1e-15", "--out", "x.json"],
+        &["--scene", scene, "--years", "2e6", "--out", "x.json"],
     ];
     for case in cases {
         assert_eq!(run(case).status.code(), Some(2), "{case:?}");
@@ -186,21 +229,6 @@ fn runtime_errors_exit_with_code_1() {
     ]);
     assert_eq!(invalid.status.code(), Some(1), "scène invalide");
     let scene = shared("data/scenes/r1-massive.json");
-    let threads = run(&[
-        "--scene",
-        scene.to_str().expect("utf-8"),
-        "--years",
-        "1",
-        "--threads",
-        "4",
-        "--out",
-        out,
-    ]);
-    assert_eq!(
-        threads.status.code(),
-        Some(1),
-        "parallélisme indisponible en P2"
-    );
     let unwritable = dir.join("absent").join("o.json");
     let io = run(&[
         "--scene",
