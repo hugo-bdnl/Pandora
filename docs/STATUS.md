@@ -58,8 +58,9 @@ _Mis à jour : 2026-10-15_
    (TOL-19 précisé dans validation.md). Correction G1 + G2 faites (`12cea66` rs, `c016e6c` cpp) : CA-22 vert,
    CA-23 0 px, CA-24 0 px dans les deux. Défauts harmonisés entre variantes dans `agent-metrics.csv`.
    Q1 + alignement § 4.4 faits (`39ff47e`). Deux interruptions de quota API (5 agents), reprises.
-   En cours : revues G2 (rs, cpp) ; correction P2 + P3 (rs, cpp, même message). Ensuite G3 (rs, cpp).
-   Proposé à l'owner, sans réponse : catalogue de réutilisation (solution-architect, doc seul).
+   Revues G2 faites (rs 0/2/9, cpp 0/0/8) ; spec § 4.5 (jitter/zfight probants). Décisions owner D30/D30b
+   (optimisation, qualité non négociable). En cours : correction P2 + P3 (rs, cpp) ; correction G2 + G3 (rs, cpp) ;
+   catalogue de réutilisation (solution-architect). Ensuite : revues P3/G3, puis G4, G5.
 5. Puis : choix final du langage (owner) et ADR de plateforme.
 6. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
