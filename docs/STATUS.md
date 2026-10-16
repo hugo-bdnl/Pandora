@@ -60,7 +60,9 @@ _Mis à jour : 2026-10-15_
    Q1 + alignement § 4.4 faits (`39ff47e`). Deux interruptions de quota API (5 agents), reprises.
    Revues G2 faites (rs 0/2/9, cpp 0/0/8) ; spec § 4.5 (jitter/zfight probants). Décisions owner D30/D30b
    (optimisation, qualité non négociable). En cours : correction P2 + P3 (rs, cpp) ; correction G2 + G3 (rs, cpp) ;
-   catalogue de réutilisation (solution-architect). Ensuite : revues P3/G3, puis G4, G5.
+   Catalogue de réutilisation fait (`704eaac`) ; décisions owner D31–D34 (Gaia DR3, binaires fermés en option,
+   FFI isolée si Rust, compression textures sous seuil mesuré). P3-rs fait (`b1c4b78`, 1 et 6 fils bit-identiques),
+   revue en cours. En cours : P3-cpp, G2-fix + G3 (rs, cpp). Ensuite : revues, G4, G5.
 5. Puis : choix final du langage (owner) et ADR de plateforme.
 6. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
