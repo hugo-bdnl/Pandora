@@ -240,6 +240,19 @@ l'application n'est pas une preuve).
 - Procgen : le décalage produit par § 2.3 est dans [0 ; 2⁴⁰) ; la normalisation F3 (|décalage| ≤ 2³⁹) s'applique à la
   conversion en `UniversePos` côté rendu (G4), pas au hachage.
 
+### 4.5 Scénarios de mesure rendus probants (amendement orchestrateur 2026-10-16, après revue G2)
+
+- `jitter` : le cube et la caméra sont exprimés relativement à une référence qui change à chaque frame (position de la
+  Terre fournie par `BodySource` + 10²⁶ m sur un axe fixe), et leur pose est recalculée à chaque frame par
+  `UniversePos::add` / `sub` ; `centroid.csv` devient `frame,cx_px,cy_px,mask_px` ; masque vide = FAIL.
+- `zfight` : `zfight.csv` devient `frame,phase,blue_px,red_px,footprint_px` ; couverture rouge `red_px/footprint_px`
+  ≥ 0,99 exigée ; bascule `origin` → `far` à `warmup_s + duration_s / 2` ; « vus sous 30° » = incidence rasante,
+  30° d'élévation au-dessus du plan des quadrilatères (60° de la normale).
+- Tests CA-22 : inclure un couple d'objets à 10 km situés de part et d'autre d'une frontière de cellule, à 0, 10²¹ et
+  10²⁶ m.
+- `UniversePos` : décalage non fini ou dépassement de la plage i64 des cellules → erreur explicite (pas de comportement
+  indéfini) ; `free` borne sa vitesse.
+
 ## 5. Lots, propriétaires, dépendances
 
 ### 5.1 Liste (suffixe `-rs` / `-cpp` pour les lots de variante)
