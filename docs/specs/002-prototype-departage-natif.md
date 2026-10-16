@@ -253,6 +253,13 @@ l'application n'est pas une preuve).
 - `UniversePos` : décalage non fini ou dépassement de la plage i64 des cellules → erreur explicite (pas de comportement
   indéfini) ; `free` borne sa vitesse.
 
+### 4.6 Précisions CA-14 et `--threads` (amendement orchestrateur 2026-10-16, après revue P3-rs)
+
+- Accélération CA-14 = débit `--kernel per-target --threads 6` / débit `--kernel per-target --threads 1`, scène `bench`,
+  release, médiane de 5 répétitions, machine au repos (Q3). Les mesures faites pendant le développement sont indicatives.
+- `--threads` borné à [1, 256] ; hors bornes : code 2.
+- D6 (FTZ/DAZ) est vérifié sur tout fil qui intègre, y compris le fil principal de `pandora-sim run`.
+
 ## 5. Lots, propriétaires, dépendances
 
 ### 5.1 Liste (suffixe `-rs` / `-cpp` pour les lots de variante)
