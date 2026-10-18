@@ -60,9 +60,16 @@ _Mis à jour : 2026-10-15_
    Q1 + alignement § 4.4 faits (`39ff47e`). Deux interruptions de quota API (5 agents), reprises.
    Revues G2 faites (rs 0/2/9, cpp 0/0/8) ; spec § 4.5 (jitter/zfight probants). Décisions owner D30/D30b
    (optimisation, qualité non négociable). En cours : correction P2 + P3 (rs, cpp) ; correction G2 + G3 (rs, cpp) ;
-   Catalogue de réutilisation fait (`704eaac`) ; décisions owner D31–D34 (Gaia DR3, binaires fermés en option,
-   FFI isolée si Rust, compression textures sous seuil mesuré). P3-rs fait (`b1c4b78`, 1 et 6 fils bit-identiques),
-   revue en cours. En cours : P3-cpp, G2-fix + G3 (rs, cpp). Ensuite : revues, G4, G5.
+   Catalogue de réutilisation fait (`704eaac`) ; décisions owner D31–D34. P3-rs fait (`b1c4b78`), revu : 0 bloquant,
+   1 majeur (accélération 6 fils < 3 × mesurée sur machine chargée), 4 mineurs ; spec § 4.6 (référence CA-14,
+   `--threads` ≤ 256, D6 sur tout fil). Défauts P3-rs non encore saisis dans `agent-metrics.csv` (attendre P3-cpp).
+   **Pause 2026-10-18 (demande owner : nouveau terminal, plugins, /doctor).** Agents arrêtés. Travail partiel non
+   vérifié sauvegardé sur la branche `wip/proto-departage-2026-10-18` (`0ed7dea`) : correction P2 + P3-cpp,
+   correction G2 + G3-rs, correction G2 + G3-cpp. Reprise : `git merge --squash` ou cherry-pick de ce commit sur
+   `feat/proto-departage` (non commité tel quel), puis nouveaux agents physics-dev / render-dev avec les briefs P3-cpp
+   et G2-fix + G3 (rs, cpp) : spec 002 § 4.4 à § 4.6, défauts listés dans le dernier rapport de chaque revue
+   (P2-cpp, G2-rs, G2-cpp, P3-rs). Les agents doivent relire l'état partiel avant de continuer. Interruptions de
+   quota API répétées : 5 agents en parallèle épuisent la limite ; envisager 2 à 3.
 5. Puis : choix final du langage (owner) et ADR de plateforme.
 6. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
