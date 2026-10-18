@@ -33,7 +33,7 @@ namespace {
 constexpr double kDefaultEps = 1e-9;  // seule valeur par defaut listee par la spec (4.2)
 constexpr std::uint64_t kMaxSamples = 1'000'000;   // borne documentee du nombre d'echantillons
 constexpr std::uint64_t kMaxSlices = 100'000'000;  // borne documentee du nombre de tranches
-constexpr std::uint64_t kMaxThreads = 1024;
+constexpr std::uint64_t kMaxThreads = 256;         // spec 4.6 : --threads dans [1, 256]
 
 struct RunParams {
     std::string scene_path;

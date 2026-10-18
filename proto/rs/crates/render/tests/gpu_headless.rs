@@ -140,8 +140,26 @@ fn counter_counts_a_real_vulkan_validation_layer_error() {
 
 #[test]
 fn layer_detection_is_false_without_validation_flag_effect() {
-    // Sans le drapeau, wgpu-hal n'active pas la couche : le contrôle de l'application repose sur la liste du
-    // chargeur, qui reste vraie si la couche est installée ; ce test vérifie seulement la cohérence d'appel.
+    // Sans le drapeau, wgpu-hal n'active pas la couche : la même erreur Vulkan brute n'est alors PAS signalée.
+    // Le compteur d'une exécution `--validation off` reste donc à zéro, et la liste du chargeur (qui dit seulement
+    // « installée ») n'est pas confondue avec « chargée ».
+    validation::install();
+    let installed = pandora_render::hal_trap::validation_layer_loaded(&create_instance(true));
     let instance = create_instance(false);
-    let _ = pandora_render::hal_trap::validation_layer_loaded(&instance);
+    let gpu = GpuContext::new(instance, None).expect("adaptateur Vulkan requis");
+    let before = validation::snapshot();
+    assert!(pandora_render::hal_trap::provoke_vulkan_validation_error(
+        &gpu.device
+    ));
+    let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+    let after = validation::snapshot();
+    assert!(
+        installed,
+        "couche installée attendue sur la machine de mesure"
+    );
+    assert_eq!(
+        (after.errors, after.warnings),
+        (before.errors, before.warnings),
+        "la couche a signalé une erreur alors que la validation n'était pas demandée"
+    );
 }

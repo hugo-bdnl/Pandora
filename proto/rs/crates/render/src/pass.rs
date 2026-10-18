@@ -40,6 +40,18 @@ impl std::error::Error for PassError {}
 /// Résultat des fabriques de passes.
 pub type PassResult<T> = Result<T, PassError>;
 
+/// Exécute `build` dans une portée d'erreurs de validation wgpu : un shader invalide, un pipeline incompatible ou
+/// un layout erroné deviennent un `PassError` retourné (et NON un message non capturé qui fausserait le compteur ni
+/// une panique). À utiliser dans toutes les fabriques de passes.
+pub fn with_validation_scope<T>(device: &wgpu::Device, build: impl FnOnce() -> T) -> PassResult<T> {
+    let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let value = build();
+    match pollster::block_on(scope.pop()) {
+        None => Ok(value),
+        Some(error) => Err(PassError(format!("validation : {error}"))),
+    }
+}
+
 /// Passes du lot G3, construites ensemble pour partager leurs ressources (LUT, textures).
 pub struct G3Passes {
     pub atmosphere_lut: Box<dyn RenderPass>,
@@ -61,6 +73,8 @@ pub struct TargetFormats {
 
 /// Vues des cibles pour la frame en cours.
 pub struct FrameTargets<'a> {
+    /// Texture HDR (usages `COPY_SRC` et `TEXTURE_BINDING` : copie pour la composition de l'atmosphère).
+    pub hdr_texture: &'a wgpu::Texture,
     pub hdr_view: &'a wgpu::TextureView,
     pub depth_view: &'a wgpu::TextureView,
     pub swapchain_view: &'a wgpu::TextureView,

@@ -8,7 +8,7 @@ use std::time::Instant;
 use crate::blit::BlitPass;
 use crate::device::{DEPTH_FORMAT, GpuContext, HDR_FORMAT, RenderTargets, SWAPCHAIN_FORMAT};
 use crate::geometry::GeometryRenderer;
-use crate::pass::{FrameInputs, FrameTargets, PassResult, RenderPass, TargetFormats};
+use crate::pass::{FrameInputs, FrameTargets, PassError, PassResult, RenderPass, TargetFormats};
 use crate::timestamps::{self, GpuSample, TimestampProfiler};
 use crate::{galaxy, planet, stars};
 
@@ -57,6 +57,92 @@ pub struct FrameReport {
     pub gpu_samples: Vec<GpuSample>,
 }
 
+/// Relecture CPU d'une image de la swapchain (captures PNG des scénarios). Hors du chemin mesuré : créée et lue
+/// seulement pour les frames capturées.
+pub struct ScreenCapture {
+    buffer: wgpu::Buffer,
+    size: [u32; 2],
+    padded_row_bytes: u32,
+}
+
+impl ScreenCapture {
+    pub fn new(device: &wgpu::Device, size: [u32; 2]) -> Self {
+        let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let padded_row_bytes = (size[0] * 4).div_ceil(align) * align;
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("screen_capture"),
+            size: u64::from(padded_row_bytes) * u64::from(size[1]),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        Self {
+            buffer,
+            size,
+            padded_row_bytes,
+        }
+    }
+
+    pub fn size(&self) -> [u32; 2] {
+        self.size
+    }
+
+    fn record(&self, encoder: &mut wgpu::CommandEncoder, texture: &wgpu::Texture) {
+        encoder.copy_texture_to_buffer(
+            texture.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &self.buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(self.padded_row_bytes),
+                    rows_per_image: Some(self.size[1]),
+                },
+            },
+            wgpu::Extent3d {
+                width: self.size[0],
+                height: self.size[1],
+                depth_or_array_layers: 1,
+            },
+        );
+    }
+
+    /// Attend la fin du GPU (au plus `GPU_WAIT_TIMEOUT`) et retourne l'image en RGBA8 (la swapchain est BGRA8).
+    pub fn read_rgba(&self, gpu: &GpuContext) -> PassResult<Vec<u8>> {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        self.buffer
+            .slice(..)
+            .map_async(wgpu::MapMode::Read, move |result| {
+                let _ = sender.send(result);
+            });
+        gpu.device
+            .poll(wgpu::PollType::Wait {
+                submission_index: None,
+                timeout: Some(crate::device::GPU_WAIT_TIMEOUT),
+            })
+            .map_err(|e| PassError(format!("attente GPU (capture) : {e}")))?;
+        receiver
+            .recv()
+            .map_err(|e| PassError(format!("relecture : {e}")))?
+            .map_err(|e| PassError(format!("mappage : {e}")))?;
+        let row = self.size[0] as usize * 4;
+        let mut pixels = Vec::with_capacity(row * self.size[1] as usize);
+        {
+            let mapped = self
+                .buffer
+                .slice(..)
+                .get_mapped_range()
+                .map_err(|e| PassError(format!("plage mappée : {e}")))?;
+            for y in 0..self.size[1] as usize {
+                let start = y * self.padded_row_bytes as usize;
+                for px in mapped[start..start + row].chunks_exact(4) {
+                    pixels.extend_from_slice(&[px[2], px[1], px[0], 255]);
+                }
+            }
+        }
+        self.buffer.unmap();
+        Ok(pixels)
+    }
+}
+
 pub struct FrameGraph {
     passes: Vec<Box<dyn RenderPass>>,
     targets: RenderTargets,
@@ -88,7 +174,7 @@ impl FrameGraph {
         }
         let profiler = TimestampProfiler::new(&gpu.device, &gpu.queue);
         let geometry = GeometryRenderer::new(gpu, HDR_FORMAT)?;
-        let blit = BlitPass::new(gpu, &formats);
+        let blit = BlitPass::new(gpu, &formats)?;
         Ok(Self {
             passes,
             targets,
@@ -119,6 +205,19 @@ impl FrameGraph {
         swapchain_view: &wgpu::TextureView,
         ui: &mut dyn FnMut(&mut UiSlot<'_>),
     ) -> FrameReport {
+        self.render_with_capture(gpu, frame, swapchain_view, None, ui)
+    }
+
+    /// Comme `render`, avec copie facultative de l'image tonemappée (avant l'UI) vers un tampon de relecture :
+    /// `capture` = (texture de la swapchain, tampon). La texture doit avoir l'usage `COPY_SRC`.
+    pub fn render_with_capture(
+        &mut self,
+        gpu: &GpuContext,
+        frame: &FrameInputs<'_>,
+        swapchain_view: &wgpu::TextureView,
+        capture: Option<(&wgpu::Texture, &ScreenCapture)>,
+        ui: &mut dyn FnMut(&mut UiSlot<'_>),
+    ) -> FrameReport {
         let mut report = FrameReport::default();
         let (slot, old) = self.profiler.begin_frame(&gpu.device, frame.frame_index);
         report.gpu_samples.extend(old);
@@ -139,6 +238,7 @@ impl FrameGraph {
 
         let size = self.targets.size();
         let frame_targets = FrameTargets {
+            hdr_texture: &self.targets.hdr,
             hdr_view: &self.targets.hdr_view,
             depth_view: &self.targets.depth_view,
             swapchain_view,
@@ -158,6 +258,9 @@ impl FrameGraph {
                     .record(gpu, &self.targets.hdr_view, swapchain_view, &mut encoder);
             }
             encoder.write_timestamp(query_set, end);
+        }
+        if let Some((texture, screen)) = capture {
+            screen.record(&mut encoder, texture);
         }
         let mut extra_commands = Vec::new();
         let (begin, end) = timestamps::pass_queries(UI_SLOT);

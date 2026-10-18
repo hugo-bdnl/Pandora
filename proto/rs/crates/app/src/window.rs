@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use pandora_render::device::{Acquired, GpuContext, PresentMode as RenderPresentMode, Swapchain};
-use pandora_render::frame_graph::{FrameGraph, PASS_NAMES};
+use pandora_render::frame_graph::{FrameGraph, PASS_NAMES, ScreenCapture};
 use pandora_render::pass::{BodyInput, FrameInputs};
 use pandora_render::timestamps::GpuSample;
 use pandora_render::{device, hal_trap, validation};
@@ -49,6 +49,7 @@ pub fn run(options: Options) -> Result<(), String> {
     }
     let deadline = Instant::now()
         + Duration::from_secs_f64(options.warmup_s + options.duration_s + STARTUP_GRACE_S);
+    spawn_watchdog(deadline);
     let event_loop = EventLoop::new().map_err(|e| format!("boucle d'événements : {e}"))?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut app = App {
@@ -64,6 +65,47 @@ pub fn run(options: Options) -> Result<(), String> {
         .run_app(&mut app)
         .map_err(|e| format!("boucle d'événements : {e}"))?;
     app.error.map_or(Ok(()), Err)
+}
+
+/// Chien de garde : si le run n'est pas terminé à l'échéance murale (blocage GPU ou pilote dans `redraw`, que la
+/// boucle d'événements ne peut pas voir), le processus sort en code 1. Le fil est détaché : à la fin normale du
+/// processus il meurt avec lui.
+fn spawn_watchdog(deadline: Instant) {
+    let spawned = std::thread::Builder::new()
+        .name("watchdog".into())
+        .spawn(move || {
+            loop {
+                let now = Instant::now();
+                if now >= deadline {
+                    eprintln!(
+                        "erreur : échéance murale dépassée (blocage détecté par le chien de garde)"
+                    );
+                    std::process::exit(1);
+                }
+                std::thread::sleep((deadline - now).min(Duration::from_millis(500)));
+            }
+        });
+    if let Err(e) = spawned {
+        eprintln!("avertissement : chien de garde non démarré : {e}");
+    }
+}
+
+/// Relit l'image capturée (attente GPU bornée) et l'écrit en PNG dans `out_dir`.
+fn save_capture(
+    gpu: &GpuContext,
+    screen: &ScreenCapture,
+    out_dir: &std::path::Path,
+    name: &str,
+) -> Result<(), String> {
+    let pixels = screen.read_rgba(gpu).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(out_dir)
+        .map_err(|e| format!("création de {} : {e}", out_dir.display()))?;
+    let path = out_dir.join(name);
+    let [w, h] = screen.size();
+    image::save_buffer(&path, &pixels, w, h, image::ExtendedColorType::Rgba8)
+        .map_err(|e| format!("écriture de {} : {e}", path.display()))?;
+    println!("PANDORA_CAPTURE {}", path.display());
+    Ok(())
 }
 
 fn validate_options(options: &Options) -> Result<(), String> {
@@ -94,6 +136,7 @@ struct App {
 }
 
 struct Running {
+    capture: Option<ScreenCapture>,
     window: Arc<Window>,
     gpu: GpuContext,
     swapchain: Swapchain,
@@ -192,6 +235,7 @@ impl App {
         let ui = EguiLayer::new(&window, &gpu.device, device::SWAPCHAIN_FORMAT);
         let scenario = scenario::create(&self.options, &gpu, swapchain.size())?;
         Ok(Running {
+            capture: None,
             window,
             gpu,
             swapchain,
@@ -235,7 +279,10 @@ impl App {
         let t_start = *running.t_start.get_or_insert(frame_start);
         let wall_s = frame_start.duration_since(t_start).as_secs_f64();
         let frame_index = running.rows.len() as u64;
-        let t_tdb_s = clock.t_tdb_s(wall_s);
+        let t_tdb_s = running
+            .scenario
+            .fixed_time_tdb_s()
+            .unwrap_or_else(|| clock.t_tdb_s(wall_s));
 
         let scenario_frame = running.scenario.update(&ScenarioContext {
             gpu: &running.gpu,
@@ -251,21 +298,49 @@ impl App {
         running
             .ui
             .prepare(&running.window, running.swapchain.size(), &stats);
+        let body_inputs: Vec<BodyInput<'_>> = scenario_frame
+            .bodies
+            .iter()
+            .map(|b| BodyInput {
+                id: &b.id,
+                position: b.position,
+                radius_m: b.radius_m,
+                orientation: b.orientation,
+            })
+            .collect();
         let inputs = FrameInputs {
             frame_index,
             wall_time_s: wall_s,
             t_tdb_s,
             camera: scenario_frame.camera,
-            bodies: &[] as &[BodyInput<'_>],
+            bodies: &body_inputs,
             objects: &scenario_frame.objects,
         };
         let view = surface_texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
         let ui = &mut running.ui;
-        let report = running
-            .graph
-            .render(&running.gpu, &inputs, &view, &mut |slot| ui.record(slot));
+        let capture_name = scenario_frame.capture.as_deref();
+        if capture_name.is_some() && !running.swapchain.supports_capture() {
+            return Err("capture demandée mais la surface n'accepte pas COPY_SRC".to_string());
+        }
+        let size = running.swapchain.size();
+        if capture_name.is_some() && running.capture.as_ref().is_none_or(|c| c.size() != size) {
+            running.capture = Some(ScreenCapture::new(&running.gpu.device, size));
+        }
+        let capture = capture_name
+            .and(running.capture.as_ref())
+            .map(|c| (&surface_texture.texture, c));
+        let report = running.graph.render_with_capture(
+            &running.gpu,
+            &inputs,
+            &view,
+            capture,
+            &mut |slot| ui.record(slot),
+        );
+        if let (Some(name), Some(screen)) = (capture_name, running.capture.as_ref()) {
+            save_capture(&running.gpu, screen, &self.options.out_dir, name)?;
+        }
         running.window.pre_present_notify();
         running.gpu.queue.present(surface_texture);
         let cpu_frame_ms = frame_start.elapsed().as_secs_f64() * 1000.0;
@@ -293,6 +368,10 @@ impl App {
         if frame_index == 0 {
             println!("PANDORA_FIRST_FRAME");
             let _ = std::io::stdout().flush();
+        }
+        if scenario_frame.done {
+            self.finish()?;
+            return Ok(true);
         }
         Ok(false)
     }

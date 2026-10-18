@@ -15,12 +15,20 @@ fn validate(source: &str) -> Result<(), String> {
     .map_err(|e| format!("{e:?}"))
 }
 
+/// Les fichiers `*.part.wgsl` sont des fragments assemblés par le code (préambule généré + fonctions communes) :
+/// ils sont validés après assemblage par les tests unitaires de `atmosphere::shaders`.
+fn is_part(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.ends_with(".part.wgsl"))
+}
+
 fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(dir).expect("dossier de shaders lisible") {
         let path = entry.expect("entrée lisible").path();
         if path.is_dir() {
             collect(&path, out);
-        } else if path.extension().is_some_and(|e| e == "wgsl") {
+        } else if path.extension().is_some_and(|e| e == "wgsl") && !is_part(&path) {
             out.push(path);
         }
     }

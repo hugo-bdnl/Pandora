@@ -154,6 +154,8 @@ TEST_CASE("sim-cli run: arguments invalides, code 2", "[sim-cli][run]") {
                  {"--threads", "0"},
                  {"--threads", "2"},  // pairwise est mono-fil
                  {"--threads", "-1"},
+                 {"--threads", "257", "--kernel", "per-target"},
+                 {"--threads", "1000", "--kernel", "per-target"},
                  {"--sample-years", "0"},
                  {"--sample-years", "1e-12"},  // trop d'echantillons
                  {"--slices", "0"},

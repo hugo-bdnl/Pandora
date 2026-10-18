@@ -14,6 +14,9 @@ pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 /// Format de la swapchain : non sRGB, le tonemapping encode lui-même.
 pub const SWAPCHAIN_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8Unorm;
 
+/// Délai maximal d'une attente GPU (soumission, relecture) avant de la déclarer bloquée.
+pub const GPU_WAIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// Erreur d'initialisation GPU.
 #[derive(Debug)]
 pub struct GpuError(pub String);
@@ -149,6 +152,11 @@ impl Swapchain {
             .get_default_config(&gpu.adapter, size[0].max(1), size[1].max(1))
             .ok_or_else(|| GpuError("surface incompatible avec l'adaptateur".to_string()))?;
         config.usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
+        // Captures PNG des scénarios (copie vers un tampon) : demandée seulement si la surface la propose.
+        if caps.usages.contains(wgpu::TextureUsages::COPY_SRC) {
+            config.usage |= wgpu::TextureUsages::COPY_SRC;
+        }
+
         config.format = SWAPCHAIN_FORMAT;
         config.present_mode = wanted;
         config.desired_maximum_frame_latency = 2;
@@ -158,6 +166,11 @@ impl Swapchain {
 
     pub fn size(&self) -> [u32; 2] {
         [self.config.width, self.config.height]
+    }
+
+    /// Vrai si les images de la swapchain peuvent être copiées (captures PNG).
+    pub fn supports_capture(&self) -> bool {
+        self.config.usage.contains(wgpu::TextureUsages::COPY_SRC)
     }
 
     pub fn resize(&mut self, gpu: &GpuContext, size: [u32; 2]) {
@@ -195,7 +208,7 @@ impl Swapchain {
 /// Cibles HDR et profondeur, recréées au changement de taille.
 pub struct RenderTargets {
     size: [u32; 2],
-    _hdr: wgpu::Texture,
+    pub hdr: wgpu::Texture,
     pub hdr_view: wgpu::TextureView,
     _depth: wgpu::Texture,
     pub depth_view: wgpu::TextureView,
@@ -222,13 +235,17 @@ impl RenderTargets {
             })
         };
         let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
-        let hdr = make("hdr", HDR_FORMAT, usage);
+        let hdr = make(
+            "hdr",
+            HDR_FORMAT,
+            usage | wgpu::TextureUsages::COPY_SRC,
+        );
         let depth = make("depth", DEPTH_FORMAT, usage);
         let hdr_view = hdr.create_view(&wgpu::TextureViewDescriptor::default());
         let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
         Self {
             size,
-            _hdr: hdr,
+            hdr,
             hdr_view,
             _depth: depth,
             depth_view,
