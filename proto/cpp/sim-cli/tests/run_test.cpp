@@ -1,6 +1,9 @@
 // Tests de `pandora-sim run` (spec 002, 4.2) : arguments, codes de sortie, format de sortie, accord
 // avec la reference TS (hachages D7 et nombre de pas), tranches (--slices) et instantane
 // (--snapshot-at-years), CA-15.
+#include <oneapi/tbb/info.h>
+
+#include <algorithm>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
@@ -125,6 +128,7 @@ TEST_CASE("sim-cli run: options eps et pn", "[sim-cli][run]") {
 
 TEST_CASE("sim-cli run: arguments invalides, code 2", "[sim-cli][run]") {
     const fs::path out = temp_out("bad");
+    fs::remove(out);
     const auto good = run_args(out);
 
     const auto with_extra = [&](std::vector<std::string> extra) {
@@ -154,6 +158,8 @@ TEST_CASE("sim-cli run: arguments invalides, code 2", "[sim-cli][run]") {
                  {"--threads", "0"},
                  {"--threads", "2"},  // pairwise est mono-fil
                  {"--threads", "-1"},
+                 {"--threads", "257", "--kernel", "per-target"},
+                 {"--threads", "1000", "--kernel", "per-target"},
                  {"--sample-years", "0"},
                  {"--sample-years", "1e-12"},  // trop d'echantillons
                  {"--slices", "0"},
@@ -181,14 +187,110 @@ TEST_CASE("sim-cli run: arguments invalides, code 2", "[sim-cli][run]") {
 
 TEST_CASE("sim-cli run: erreurs d'execution, code 1", "[sim-cli][run]") {
     const fs::path out = temp_out("rt");
+    fs::remove(out);  // pas de reste d'une execution precedente
     auto missing_scene = run_args(out);
     missing_scene[2] = (fs::temp_directory_path() / "pandora-absent-scene.json").string();
     REQUIRE(run(missing_scene) == kExitRuntimeError);
 
-    REQUIRE(run(run_args(out, {"--kernel", "per-target", "--threads", "2"})) ==
-            kExitRuntimeError);  // P3
-
     const fs::path unwritable = fs::temp_directory_path() / "pandora-absent-dir" / "x.json";
     REQUIRE(run(run_args(unwritable)) == kExitRuntimeError);
     REQUIRE_FALSE(fs::exists(out));
+}
+
+namespace {
+
+std::vector<std::string> args_with_years(const fs::path& out, const std::string& years,
+                                         std::vector<std::string> extra = {}) {
+    auto a = run_args(out, std::move(extra));
+    a[4] = years;
+    return a;
+}
+
+}  // namespace
+
+TEST_CASE("sim-cli run: duree ou pas nuls apres arrondi au temps TDB, code 2", "[sim-cli][run]") {
+    const fs::path out = temp_out("zero");
+    fs::remove(out);
+    REQUIRE(run(args_with_years(out, "1e-20")) == kExitInvalidArguments);
+    REQUIRE(run(args_with_years(out, "3e-9", {"--sample-years", "3e-15"})) ==
+            kExitInvalidArguments);
+    REQUIRE(run(args_with_years(out, "1", {"--sample-years", "1e-20"})) == kExitInvalidArguments);
+    REQUIRE(run(args_with_years(out, "1", {"--snapshot-at-years", "1e-20"})) ==
+            kExitInvalidArguments);
+    REQUIRE_FALSE(fs::exists(out));
+}
+
+TEST_CASE("sim-cli run: duree au-dela de la borne documentee (1e6 ans), code 2", "[sim-cli][run]") {
+    const fs::path out = temp_out("big");
+    fs::remove(out);
+    for (const char* years : {"1000001", "1e7", "1e300", "inf"}) {
+        INFO(years);
+        REQUIRE(run(args_with_years(out, years)) == kExitInvalidArguments);
+    }
+    REQUIRE_FALSE(fs::exists(out));
+}
+
+TEST_CASE("sim-cli run: aucun echantillon apres l'etat final", "[sim-cli][run]") {
+    // 2 * 0.5000000000004 > 1 an : le deuxieme echantillon depasserait la fin.
+    const fs::path out = temp_out("past");
+    REQUIRE(run(args_with_years(out, "1", {"--sample-years", "0.5000000000004"})) == kExitOk);
+    const nlohmann::json doc = read_json(out);
+    fs::remove(out);
+    REQUIRE(doc.at("samples").size() == 1);
+    const double t_final = doc.at("final").at("tTdbS").get<double>();
+    for (const auto& s : doc.at("samples")) {
+        REQUIRE(s.at("tTdbS").get<double>() <= t_final);
+    }
+    // Un pas qui tombe exactement sur la fin reste admis.
+    REQUIRE(run(args_with_years(out, "1", {"--sample-years", "0.5"})) == kExitOk);
+    const nlohmann::json exact = read_json(out);
+    fs::remove(out);
+    REQUIRE(exact.at("samples").size() == 2);
+    REQUIRE(exact.at("samples").at(1).at("tTdbS") == exact.at("final").at("tTdbS"));
+}
+
+TEST_CASE("sim-cli run: gitCommit est un commit court, avec -dirty si l'arbre est modifie",
+          "[sim-cli][run]") {
+    const std::string commit = run_ok("commit").at("gitCommit").get<std::string>();
+    const bool well_formed =
+        commit == "unknown" ||
+        (commit.size() >= 12 && commit.find_first_not_of("0123456789abcdef") == 12 &&
+         (commit.size() == 12 || commit.substr(12) == "-dirty"));
+    INFO(commit);
+    REQUIRE(well_formed);
+}
+
+TEST_CASE("sim-cli run: CA-14, noyau per-target selon le nombre de fils", "[sim-cli][run][ca14]") {
+    const fs::path bench = shared("data/scenes/bench-massive.json");
+    const auto run_bench = [&](const char* tag, std::vector<std::string> extra) {
+        const fs::path out = temp_out(tag);
+        std::vector<std::string> a = {"run", "--scene", bench.string(), "--years",
+                                      "0.3", "--out",   out.string()};
+        a.insert(a.end(), extra.begin(), extra.end());
+        REQUIRE(run(a) == kExitOk);
+        nlohmann::json doc = read_json(out);
+        fs::remove(out);
+        return doc;
+    };
+    const auto base = run_bench("pw", {});
+    REQUIRE(base.at("kernel") == "pairwise");
+    REQUIRE(base.at("effectiveThreads") == 1);
+    for (const char* threads : {"1", "2", "3", "6"}) {
+        const auto doc = run_bench("pt", {"--kernel", "per-target", "--threads", threads});
+        INFO(threads);
+        REQUIRE(doc.at("kernel") == "per-target");
+        REQUIRE(doc.at("threads") == std::stoi(threads));
+        REQUIRE(doc.at("effectiveThreads") ==
+                std::min(std::stoi(threads), tbb::info::default_concurrency()));
+        REQUIRE(doc.at("final").at("stateSha256") == base.at("final").at("stateSha256"));
+        REQUIRE(doc.at("stepCount") == base.at("stepCount"));
+    }
+}
+
+TEST_CASE("sim-cli run: r1 per-target reste serie (effectiveThreads = 1)", "[sim-cli][run][ca14]") {
+    const nlohmann::json pw = run_ok("r1pw");
+    const nlohmann::json pt = run_ok("r1pt", {"--kernel", "per-target", "--threads", "4"});
+    REQUIRE(pt.at("threads") == 4);
+    REQUIRE(pt.at("effectiveThreads") == 1);
+    REQUIRE(pt.at("final").at("stateSha256") == pw.at("final").at("stateSha256"));
 }

@@ -31,7 +31,8 @@ glm::dvec3 barycentre_m(const State& s);         // somme mu r / somme mu
 glm::dvec3 barycentre_velocity(const State& s);
 
 // Orbite de Kepler a deux corps : Soleil (corps 0, GM de DE440) et sonde de GM 1 (corps 1). Plan
-// oriente par R = Rz(0,7) Rx(0,3) Rz(0,4) (validation.md). Depart au periastre.
+// oriente par R = Rz(0,7) Rx(0,3) Rz(0,4) (validation.md). Depart au periastre a l'epoque t0 (T0 =
+// 2026-01-01 des mesures appariees : exerce la sommation compensee du temps a t ~ 8e8 s).
 struct KeplerSetup {
     double a_m;
     double e;
@@ -39,9 +40,9 @@ struct KeplerSetup {
     double period_s;
     State initial;
 };
-KeplerSetup make_kepler(double a_m, double e);
-// Position relative sonde - Soleil au temps t depuis le depart (equation de Kepler, Newton |dE| <
-// 1e-15).
+KeplerSetup make_kepler(double a_m, double e, double t0_tdb_s);
+// Position relative sonde - Soleil a la duree t_s apres le depart (equation de Kepler, Newton |dE|
+// < 1e-15).
 glm::dvec3 kepler_relative_position(const KeplerSetup& k, double t_s);
 
 }  // namespace pandora::sim::testing

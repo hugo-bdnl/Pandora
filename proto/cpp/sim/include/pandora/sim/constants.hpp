@@ -19,11 +19,13 @@ inline constexpr double kDayS = 86400.0;
 // Annee julienne (365,25 j), s. Exacte. JPL SSD, Astrodynamic Parameters.
 inline constexpr double kJulianYearS = 365.25 * kDayS;
 
-// GM du Soleil, m^3/s^2 : 1,327 124 400 412 794 19e20. Source : en-tete DE440 (GMS), Park et al.
-// 2021, AJ 161:105, doi:10.3847/1538-3881/abd414, converti par GM_SI = GM_en-tete x (AU_km x
-// 1000)^3 / 86400^2 (constantes.md). Ce n'est PAS la valeur de l'en-tete Horizons de l'objet 10
-// (132 712 440 041,939 38 km^3/s^2).
-inline constexpr double kGmSunM3PerS2 = 1.32712440041279419e20;
+// GM du Soleil, m^3/s^2 : 1,327 124 400 412 794 7e20 (double le plus proche de la conversion de
+// l'en-tete DE440 portee par les scenes r1 et bench, egal a leur champ gmM3PerS2 ; le TS de
+// reference ecrit 1,327 124 400 412 794 19e20, 3 ulp plus bas que cette valeur). Source : en-tete
+// DE440 (GMS), Park et al. 2021, AJ 161:105, doi:10.3847/1538-3881/abd414, converti par GM_SI =
+// GM_en-tete x (AU_km x 1000)^3 / 86400^2 (constantes.md). Ce n'est PAS la valeur de l'en-tete
+// Horizons de l'objet 10 (132 712 440 041,939 38 km^3/s^2).
+inline constexpr double kGmSunM3PerS2 = 1.3271244004127947e20;
 
 // Parametres PPN beta, gamma : relativite generale ; BETA, GAMMA de DE440 (constantes.md).
 inline constexpr double kPpnBeta = 1.0;

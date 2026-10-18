@@ -1,7 +1,11 @@
 // Comportement de l'integrateur : determinisme, snapshot / restore bit a bit (CA-15, partie
 // snapshot), echantillonnage sans coupure de pas, step_to, erreurs d'usage.
+#include <oneapi/tbb/info.h>
+
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -152,4 +156,111 @@ TEST_CASE("Ias15: erreurs d'usage explicites", "[sim][ias15]") {
     REQUIRE_NOTHROW(integ.dense_output_into(integ.time_tdb_s(), p, v));
     REQUIRE_THROWS_AS(sim::Ias15(tst::config_for(scene, true)).restore(sim::Ias15Snapshot{}),
                       std::invalid_argument);
+}
+
+TEST_CASE("Ias15: reset refuse les valeurs non finies et les GM non positifs", "[sim][ias15]") {
+    const sim::Scene scene = r1();
+    sim::Ias15 integ(tst::config_for(scene, true));
+    const double nan = std::nan("");
+    const double inf = std::numeric_limits<double>::infinity();
+
+    sim::State s = sim::scene_initial_state(scene);
+    s.position_m[3].y = nan;
+    REQUIRE_THROWS_AS(integ.reset(s), std::invalid_argument);
+    s = sim::scene_initial_state(scene);
+    s.velocity_m_per_s[5].z = inf;
+    REQUIRE_THROWS_AS(integ.reset(s), std::invalid_argument);
+    s = sim::scene_initial_state(scene);
+    s.gm_m3_per_s2[2] = nan;
+    REQUIRE_THROWS_AS(integ.reset(s), std::invalid_argument);
+    s = sim::scene_initial_state(scene);
+    s.gm_m3_per_s2[2] = 0.0;
+    REQUIRE_THROWS_AS(integ.reset(s), std::invalid_argument);
+    s = sim::scene_initial_state(scene);
+    s.t_tdb_s = inf;
+    REQUIRE_THROWS_AS(integ.reset(s), std::invalid_argument);
+    REQUIRE_NOTHROW(integ.reset(sim::scene_initial_state(scene)));
+}
+
+namespace {
+
+sim::Ias15Config per_target_config(const sim::Scene& scene, int threads, bool pn = true) {
+    sim::Ias15Config c = tst::config_for(scene, pn);
+    c.kernel = sim::Kernel::PerTarget;
+    c.threads = threads;
+    return c;
+}
+
+}  // namespace
+
+TEST_CASE("CA-14: per-target sur bench, 1, 2, 3 et 6 fils donnent le meme etat bit a bit",
+          "[sim][ca14]") {
+    const sim::Scene scene = sim::load_scene(tst::shared_path("data/scenes/bench-massive.json"));
+    const double target = at_year(scene, 0.5);
+
+    sim::Ias15 pairwise(tst::config_for(scene, true));
+    pairwise.reset(sim::scene_initial_state(scene));
+    const std::string want = sim::state_hash(sim::advance_to_natural_sample(pairwise, target));
+
+    for (const int threads : {1, 2, 3, 6}) {
+        sim::Ias15 integ(per_target_config(scene, threads));
+        integ.reset(sim::scene_initial_state(scene));
+        const sim::State s = sim::advance_to_natural_sample(integ, target);
+        INFO("fils = " << threads);
+        REQUIRE(integ.effective_threads() ==
+                std::min(threads, oneapi::tbb::info::default_concurrency()));
+        REQUIRE(sim::state_hash(s) ==
+                want);  // identique a pairwise : meme ordre de sommation par cible
+        REQUIRE(integ.step_count() == pairwise.step_count());
+        REQUIRE(integ.iteration_count() == pairwise.iteration_count());
+    }
+}
+
+TEST_CASE("CA-14: per-target sans 1PN et avec step_to donnent aussi le meme etat selon les fils",
+          "[sim][ca14]") {
+    const sim::Scene scene = sim::load_scene(tst::shared_path("data/scenes/bench-massive.json"));
+    const double target = at_year(scene, 0.1);
+    std::string want;
+    for (const int threads : {1, 4}) {
+        sim::Ias15 integ(per_target_config(scene, threads, false));
+        integ.reset(sim::scene_initial_state(scene));
+        integ.step_to(target);
+        const std::string h = sim::state_hash(integ.state());
+        if (want.empty()) {
+            want = h;
+        }
+        REQUIRE(h == want);
+        REQUIRE(integ.time_tdb_s() == target);
+    }
+}
+
+TEST_CASE("per-target: r1 (14 corps) reste serie et donne le meme etat que pairwise",
+          "[sim][ca14]") {
+    const sim::Scene scene = r1();
+    sim::Ias15 a(tst::config_for(scene, true));
+    sim::Ias15 b(per_target_config(scene, 6));
+    a.reset(sim::scene_initial_state(scene));
+    b.reset(sim::scene_initial_state(scene));
+    REQUIRE(b.effective_threads() == 1);
+    REQUIRE(a.effective_threads() == 1);
+    const double t = at_year(scene, 2.0);
+    REQUIRE(sim::state_hash(sim::advance_to_natural_sample(a, t)) ==
+            sim::state_hash(sim::advance_to_natural_sample(b, t)));
+}
+
+TEST_CASE("Ias15: threads invalide et snapshot/restore avec le noyau parallele", "[sim][ca14]") {
+    const sim::Scene scene = sim::load_scene(tst::shared_path("data/scenes/bench-massive.json"));
+    sim::Ias15Config bad = per_target_config(scene, 0);
+    REQUIRE_THROWS_AS(sim::Ias15(bad), std::invalid_argument);
+
+    sim::Ias15 donor(per_target_config(scene, 3));
+    donor.reset(sim::scene_initial_state(scene));
+    (void)sim::advance_to_natural_sample(donor, at_year(scene, 0.1));
+    const sim::Ias15Snapshot snap = donor.snapshot();
+    const sim::State ref = sim::advance_to_natural_sample(donor, at_year(scene, 0.2));
+
+    sim::Ias15 fresh(per_target_config(scene, 2));  // autre nombre de fils : meme resultat
+    fresh.restore(snap);
+    REQUIRE(sim::state_hash(sim::advance_to_natural_sample(fresh, at_year(scene, 0.2))) ==
+            sim::state_hash(ref));
 }

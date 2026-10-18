@@ -12,6 +12,7 @@
 #include <span>
 
 #include "pandora/sim/state.hpp"
+#include "pandora/sim/step_polynomial.hpp"
 
 namespace pandora::sim {
 
@@ -62,6 +63,12 @@ public:
     void restore(const Ias15Snapshot& snapshot);
     // Compteurs depuis reset() : pas acceptes, iterations du correcteur sommees sur les pas
     // acceptes, tentatives rejetees, evaluations de force.
+    // Copie le polynome du dernier pas accepte dans `out` (tampons reutilises). A appeler juste
+    // apres step() : la tentative suivante ecrase les tableaux de travail.
+    void copy_last_polynomial(StepPolynomial& out) const;
+    // Fils effectivement utilises par le noyau (1 pour `pairwise`, ou si le nombre de corps est
+    // inferieur a kParallelMinBodies = 128).
+    [[nodiscard]] int effective_threads() const;
     [[nodiscard]] double time_tdb_s() const;  // temps courant sans copier l'etat
     [[nodiscard]] std::uint64_t step_count() const;
     [[nodiscard]] std::uint64_t iteration_count() const;

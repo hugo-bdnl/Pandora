@@ -16,15 +16,13 @@
 #include "options.hpp"
 #include "pandora/procgen/galaxy.hpp"
 #include "pandora/sim/constants.hpp"
+#include "pandora/sim/fp_environment.hpp"
 #include "pandora/sim/ias15.hpp"
 #include "pandora/sim/sampling.hpp"
 #include "pandora/sim/scene.hpp"
 #include "pandora/sim/state.hpp"
 #include "pandora/sim_cli/cli.hpp"
-
-#ifndef PANDORA_GIT_COMMIT
-#define PANDORA_GIT_COMMIT "unknown"
-#endif
+#include "pandora_git_commit.hpp"
 
 namespace pandora::sim_cli {
 
@@ -33,7 +31,8 @@ namespace {
 constexpr double kDefaultEps = 1e-9;  // seule valeur par defaut listee par la spec (4.2)
 constexpr std::uint64_t kMaxSamples = 1'000'000;   // borne documentee du nombre d'echantillons
 constexpr std::uint64_t kMaxSlices = 100'000'000;  // borne documentee du nombre de tranches
-constexpr std::uint64_t kMaxThreads = 1024;
+constexpr std::uint64_t kMaxThreads = 256;         // spec 4.6 : --threads dans [1, 256]
+constexpr double kMaxYears = 1e6;                  // borne documentee de --years (annees juliennes)
 
 struct RunParams {
     std::string scene_path;
@@ -120,6 +119,10 @@ std::optional<std::string> parse_params(std::span<const std::string_view> args, 
     std::optional<double> years;
     if (auto err = positive_f64(opts, "--years", true, years))
         return err;
+    if (*years > kMaxYears) {
+        return "'--years' doit etre <= " + std::to_string(static_cast<long long>(kMaxYears)) +
+               " (borne documentee)";
+    }
     params.years = *years;
     std::optional<double> eps;
     if (auto err = positive_f64(opts, "--eps", false, eps))
@@ -169,29 +172,48 @@ struct Event {
 };
 
 // Evenements tries par temps ; a temps egal : tranche, instantane, echantillon, final (ordre de
-// l'enum).
-std::vector<Event> build_events(const RunParams& p, double epoch_tdb_s) {
+// l'enum). Refus (message d'erreur, evenements vides) si une duree, un pas d'echantillonnage ou
+// l'instant de l'instantane est nul apres arrondi au temps TDB, ou si deux echantillons se
+// confondent. Les echantillons sont bornes par t <= t_final (en temps TDB).
+std::vector<Event> build_events(const RunParams& p, double epoch_tdb_s, std::string& error) {
     std::vector<Event> events;
     const double span_s = p.years * sim::kJulianYearS;
+    const double t_final = epoch_tdb_s + span_s;
+    if (!(t_final > epoch_tdb_s)) {
+        error = "duree nulle apres arrondi au temps TDB ('--years' trop petit pour l'epoque)";
+        return {};
+    }
     for (std::uint64_t j = 1; j < p.slices; ++j) {
         events.push_back(
             {epoch_tdb_s + span_s * (static_cast<double>(j) / static_cast<double>(p.slices)),
              EventKind::Slice, 0.0});
     }
     if (p.snapshot_at_years) {
-        events.push_back(
-            {epoch_tdb_s + *p.snapshot_at_years * sim::kJulianYearS, EventKind::Snapshot, 0.0});
+        const double t_snap = epoch_tdb_s + *p.snapshot_at_years * sim::kJulianYearS;
+        if (!(t_snap > epoch_tdb_s) || !(t_snap < t_final)) {
+            error = "instant d'instantane nul ou confondu avec la fin apres arrondi au temps TDB";
+            return {};
+        }
+        events.push_back({t_snap, EventKind::Snapshot, 0.0});
     }
     if (p.sample_years) {
-        for (std::uint64_t k = 1;; ++k) {
+        double previous = epoch_tdb_s;
+        for (std::uint64_t k = 1; k <= kMaxSamples + 1; ++k) {
             const double y = static_cast<double>(k) * *p.sample_years;
-            if (y > p.years * (1.0 + 1e-12)) {
+            const double t = epoch_tdb_s + y * sim::kJulianYearS;
+            if (t > t_final) {
                 break;
             }
-            events.push_back({epoch_tdb_s + y * sim::kJulianYearS, EventKind::Sample, y});
+            if (!(t > previous)) {
+                error =
+                    "pas d'echantillonnage nul apres arrondi au temps TDB (echantillons confondus)";
+                return {};
+            }
+            previous = t;
+            events.push_back({t, EventKind::Sample, y});
         }
     }
-    events.push_back({epoch_tdb_s + p.years * sim::kJulianYearS, EventKind::Final, p.years});
+    events.push_back({t_final, EventKind::Final, p.years});
     std::stable_sort(events.begin(), events.end(), [](const Event& a, const Event& b) {
         return a.t_tdb_s != b.t_tdb_s ? a.t_tdb_s < b.t_tdb_s : a.kind < b.kind;
     });
@@ -227,12 +249,14 @@ std::string kernel_name(sim::Kernel k) {
 }
 
 int execute(const RunParams& params) {
-    if (params.kernel == sim::Kernel::PerTarget) {
-        std::cerr
-            << "pandora-sim run : le noyau 'per-target' n'est pas encore implemente (lot P3)\n";
-        return kExitRuntimeError;
-    }
+    sim::require_clean_fp_environment("fil d'integration");  // D6
     const sim::Scene scene = sim::load_scene(params.scene_path);
+    std::string events_error;
+    const std::vector<Event> events = build_events(params, scene.epoch_tdb_s, events_error);
+    if (!events_error.empty()) {
+        std::cerr << "pandora-sim run : " << events_error << "\n";
+        return kExitInvalidArguments;
+    }
     sim::Ias15Config config{};
     config.eps = params.eps;
     config.pn = params.pn;
@@ -242,7 +266,6 @@ int execute(const RunParams& params) {
     auto integrator = std::make_unique<sim::Ias15>(config);
     integrator->reset(sim::scene_initial_state(scene));
 
-    const std::vector<Event> events = build_events(params, scene.epoch_tdb_s);
     nlohmann::json samples = nlohmann::json::array();
     nlohmann::json final_state;
     std::optional<nlohmann::json> snapshot_info;
@@ -312,6 +335,7 @@ int execute(const RunParams& params) {
     doc["pn"] = params.pn ? "on" : "off";
     doc["kernel"] = kernel_name(params.kernel);
     doc["threads"] = params.threads;
+    doc["effectiveThreads"] = integrator->effective_threads();
     doc["slices"] = params.slices;
     doc["samples"] = std::move(samples);
     doc["final"] = std::move(final_state);

@@ -132,7 +132,7 @@ Mat3 orbit_plane() {
 
 }  // namespace
 
-KeplerSetup make_kepler(double a_m, double e) {
+KeplerSetup make_kepler(double a_m, double e, double t0_tdb_s) {
     constexpr double kProbeGm = 1.0;
     KeplerSetup k{};
     k.a_m = a_m;
@@ -142,7 +142,7 @@ KeplerSetup make_kepler(double a_m, double e) {
     const double rp = a_m * (1.0 - e);
     const double vp = std::sqrt(k.mu_m3_per_s2 * (1.0 + e) / (a_m * (1.0 - e)));
     const Mat3 rot = orbit_plane();
-    k.initial = State{0.0,
+    k.initial = State{t0_tdb_s,
                       {glm::dvec3(0.0), rotate_vec(rot, glm::dvec3(rp, 0.0, 0.0))},
                       {glm::dvec3(0.0), rotate_vec(rot, glm::dvec3(0.0, vp, 0.0))},
                       {kGmSunM3PerS2, kProbeGm}};
