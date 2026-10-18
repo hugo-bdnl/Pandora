@@ -73,6 +73,16 @@ _Mis à jour : 2026-10-15_
 5. Puis : choix final du langage (owner) et ADR de plateforme.
 6. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
+## Outillage Claude Code (2026-10-18)
+
+- Plugins projet installés (`.claude/settings.json`) : rust-analyzer-lsp, clangd-lsp, context7.
+  clangd-lsp inopérant tant que `clangd.exe` (VS Build Tools, `VC/Tools/Llvm/x64/bin`) n'est pas dans le PATH
+  et qu'aucun `compile_commands.json` n'est généré (`CMAKE_EXPORT_COMPILE_COMMANDS`).
+- Plugins tiers en test, installés au niveau projet : caveman, find-skills, ponytail, claude-mem (audités,
+  `Bash(claude plugin *)` autorisé dans `settings.local.json`). Effet à vérifier en nouvelle session. Points de vigilance : caveman et ponytail injectent leur style dans
+  chaque sous-agent ; claude-mem lance un service local (port 37777), consomme du quota (Haiku) et a une
+  télémétrie anonyme active par défaut.
+
 ## En attente
 
 - Aucune décision owner bloquante.
