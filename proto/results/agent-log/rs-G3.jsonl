@@ -1,0 +1,1 @@
+{"ts_start": "2026-10-18T16:17:12+02:00", "duration_s": 67.041, "exit_code": 101, "kind": "build", "variant": "rs", "lot": "G3", "agent": "render-dev", "command": "cargo build --locked -p pandora-app --release", "errors": 1, "warnings": 0, "first_error": "error: linking with `link.exe` failed: exit code: 0xc0000142"}
