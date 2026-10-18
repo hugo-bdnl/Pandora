@@ -4,4 +4,4 @@
 
 pub mod universe_pos;
 
-pub use universe_pos::{CELL_SIZE_M, UniversePos};
+pub use universe_pos::{CELL_SIZE_M, PositionError, UniversePos};

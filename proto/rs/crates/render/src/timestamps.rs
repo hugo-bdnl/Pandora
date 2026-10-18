@@ -4,6 +4,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::device::GPU_WAIT_TIMEOUT;
 use crate::frame_graph::PASS_NAMES;
 
 /// Nombre d'emplacements de passe (dont `ui`).
@@ -114,7 +115,10 @@ impl TimestampProfiler {
             self.readback[slot]
                 .slice(..)
                 .map_async(wgpu::MapMode::Read, |_| {});
-            let _ = device.poll(wgpu::PollType::wait_indefinitely());
+            let _ = device.poll(wgpu::PollType::Wait {
+                submission_index: None,
+                timeout: Some(GPU_WAIT_TIMEOUT),
+            });
             self.readback[slot].unmap();
         }
     }
@@ -131,13 +135,20 @@ impl TimestampProfiler {
             // Attente de LA soumission de l'ancienne frame, pas de tout le device.
             let _ = device.poll(wgpu::PollType::Wait {
                 submission_index: Some(pending.submission.clone()),
-                timeout: None,
+                timeout: Some(GPU_WAIT_TIMEOUT),
             });
-            while !self.is_ready(slot) {
+            let started = std::time::Instant::now();
+            while !self.is_ready(slot) && started.elapsed() < GPU_WAIT_TIMEOUT {
                 let _ = device.poll(wgpu::PollType::Poll);
                 std::thread::yield_now();
             }
-            old = self.take(slot);
+            old = if self.is_ready(slot) {
+                self.take(slot)
+            } else {
+                // Résultat perdu (GPU bloqué) : on abandonne cette mesure, le chien de garde de l'application tranche.
+                self.pending[slot] = None;
+                None
+            };
         }
         (slot, old)
     }
@@ -186,11 +197,14 @@ impl TimestampProfiler {
             if let Some(pending) = &self.pending[slot] {
                 let _ = device.poll(wgpu::PollType::Wait {
                     submission_index: Some(pending.submission.clone()),
-                    timeout: None,
+                    timeout: Some(GPU_WAIT_TIMEOUT),
                 });
             }
         }
-        while (0..RING).any(|slot| self.pending[slot].is_some() && !self.is_ready(slot)) {
+        let started = std::time::Instant::now();
+        while (0..RING).any(|slot| self.pending[slot].is_some() && !self.is_ready(slot))
+            && started.elapsed() < GPU_WAIT_TIMEOUT
+        {
             let _ = device.poll(wgpu::PollType::Poll);
             std::thread::yield_now();
         }

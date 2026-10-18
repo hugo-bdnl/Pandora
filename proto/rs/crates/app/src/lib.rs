@@ -6,6 +6,7 @@ pub mod body_source;
 pub mod camera;
 pub mod cli;
 pub mod metrics;
+pub mod orientation;
 pub mod scenario;
 pub mod sim_clock;
 pub mod ui;

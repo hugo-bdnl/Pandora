@@ -4,12 +4,14 @@
 //! Le logger est global ; installer **avant** la création de l'instance (le niveau maximal de `log` décide des
 //! sévérités demandées à la couche Vulkan).
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 static ERRORS: AtomicU64 = AtomicU64::new(0);
 static WARNINGS: AtomicU64 = AtomicU64::new(0);
 static MESSAGES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// Vrai pendant la sonde de démarrage : ses messages sont comptés puis retirés, et affichés comme tels.
+static PROBING: AtomicBool = AtomicBool::new(false);
 static LOGGER: ValidationLogger = ValidationLogger;
 const MAX_KEPT_MESSAGES: usize = 32;
 
@@ -31,10 +33,14 @@ fn counted_target(target: &str) -> bool {
 fn count(is_error: bool, message: String) {
     let counter = if is_error { &ERRORS } else { &WARNINGS };
     counter.fetch_add(1, Ordering::Relaxed);
-    eprintln!(
-        "[validation {}] {message}",
-        if is_error { "ERREUR" } else { "avertissement" }
-    );
+    let label = if PROBING.load(Ordering::Relaxed) {
+        "sonde (attendue, retirée du décompte)"
+    } else if is_error {
+        "ERREUR"
+    } else {
+        "avertissement"
+    };
+    eprintln!("[validation {label}] {message}");
     if let Ok(mut kept) = MESSAGES.lock()
         && kept.len() < MAX_KEPT_MESSAGES
     {
@@ -81,6 +87,31 @@ pub fn record_wgpu_error(error: &wgpu::Error) {
 /// Gestionnaire à passer à `Device::on_uncaptured_error`.
 pub fn uncaptured_error_handler() -> Arc<dyn wgpu::UncapturedErrorHandler> {
     Arc::new(|error: wgpu::Error| record_wgpu_error(&error))
+}
+
+/// Sonde de démarrage : exécute `provoke` (qui doit déclencher une VRAIE erreur de la couche de validation) et
+/// vérifie qu'elle a été reçue par le compteur. Si oui, retire la sonde du décompte (erreurs, avertissements et
+/// messages conservés) et retourne `true` ; sinon `false` : la chaîne de comptage ne voit pas les erreurs de la couche.
+/// À appeler au démarrage, avant tout autre travail GPU : les compteurs sont globaux.
+pub fn probe_received(provoke: impl FnOnce() -> bool) -> bool {
+    let before = snapshot();
+    PROBING.store(true, Ordering::Relaxed);
+    let provoked = provoke();
+    PROBING.store(false, Ordering::Relaxed);
+    let after = snapshot();
+    let errors = after.errors.saturating_sub(before.errors);
+    if !provoked || errors == 0 {
+        return false;
+    }
+    ERRORS.fetch_sub(errors, Ordering::Relaxed);
+    WARNINGS.fetch_sub(
+        after.warnings.saturating_sub(before.warnings),
+        Ordering::Relaxed,
+    );
+    if let Ok(mut kept) = MESSAGES.lock() {
+        kept.truncate(before.first_messages.len());
+    }
+    true
 }
 
 /// Valeurs courantes des compteurs.

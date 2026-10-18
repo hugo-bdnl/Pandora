@@ -10,7 +10,7 @@ use pandora_coords::UniversePos;
 
 use crate::depth::{CLEAR_DEPTH, DEPTH_COMPARE};
 use crate::device::{DEPTH_FORMAT, GpuContext};
-use crate::pass::{CameraInput, PassError, PassResult};
+use crate::pass::{CameraInput, PassError, PassResult, with_validation_scope};
 
 const SHADER: &str = include_str!("../shaders/geometry/geometry.wgsl");
 const INSTANCE_BYTES: u64 = 96;
@@ -133,6 +133,10 @@ pub struct GeometryRenderer {
 
 impl GeometryRenderer {
     pub fn new(gpu: &GpuContext, color_format: wgpu::TextureFormat) -> PassResult<Self> {
+        with_validation_scope(&gpu.device, || Self::build(gpu, color_format))?
+    }
+
+    fn build(gpu: &GpuContext, color_format: wgpu::TextureFormat) -> PassResult<Self> {
         let device = &gpu.device;
         let stride = align_up(
             INSTANCE_BYTES,
@@ -512,7 +516,7 @@ impl OffscreenTarget {
         gpu.device
             .poll(wgpu::PollType::Wait {
                 submission_index: Some(submission),
-                timeout: None,
+                timeout: Some(crate::device::GPU_WAIT_TIMEOUT),
             })
             .map_err(|e| PassError(format!("attente GPU : {e}")))?;
         receiver

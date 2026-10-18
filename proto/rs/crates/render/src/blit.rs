@@ -2,7 +2,7 @@
 //! `tonemap` de G3 est un `NoopPass` : les scénarios de G2 restent visibles à l'écran.
 
 use crate::device::GpuContext;
-use crate::pass::TargetFormats;
+use crate::pass::{PassResult, TargetFormats, with_validation_scope};
 
 const SHADER: &str = include_str!("../shaders/blit/blit.wgsl");
 
@@ -12,7 +12,11 @@ pub struct BlitPass {
 }
 
 impl BlitPass {
-    pub fn new(gpu: &GpuContext, formats: &TargetFormats) -> Self {
+    pub fn new(gpu: &GpuContext, formats: &TargetFormats) -> PassResult<Self> {
+        with_validation_scope(&gpu.device, || Self::build(gpu, formats))
+    }
+
+    fn build(gpu: &GpuContext, formats: &TargetFormats) -> Self {
         let device = &gpu.device;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("blit"),

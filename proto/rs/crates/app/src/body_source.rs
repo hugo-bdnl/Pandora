@@ -1,5 +1,5 @@
-//! Interface `BodySource { positions_at(t, out) }` (spec § 4.1) : faux source (positions figées de la scène) jusqu'à
-//! G5, puis adaptateur `sim::runner`.
+//! Interface `BodySource { positions_at(t, out) }` (spec § 4.1) : source provisoire à mouvement rectiligne uniforme
+//! jusqu'à G5, puis adaptateur `sim::runner`.
 
 use std::path::Path;
 
@@ -10,18 +10,22 @@ pub trait BodySource {
     fn positions_at(&mut self, t_tdb_s: f64, out: &mut [[f64; 3]]);
 }
 
-/// Un corps de la scène figée.
+/// Un corps de la scène.
 #[derive(Debug, Clone, PartialEq)]
-pub struct FrozenBody {
+pub struct LinearBody {
     pub id: String,
     pub radius_m: f64,
     pub position_m: [f64; 3],
+    pub velocity_m_per_s: [f64; 3],
 }
 
-/// Faux source : positions de la scène à T0, indépendantes du temps (jusqu'à G5).
+/// Source provisoire (jusqu'à G5) : chaque corps part de sa position à T0 et suit un mouvement rectiligne uniforme
+/// à sa vitesse initiale. Ce n'est PAS de la physique : les positions changent à chaque instant présenté, ce qui
+/// exerce le rendu relatif caméra comme le fera `sim::runner` (§ 4.5), sans en reproduire les trajectoires.
 #[derive(Debug, Clone, Default)]
-pub struct FrozenSource {
-    bodies: Vec<FrozenBody>,
+pub struct LinearSource {
+    epoch_tdb_s: f64,
+    bodies: Vec<LinearBody>,
 }
 
 fn vec3(value: &serde_json::Value, what: &str) -> Result<[f64; 3], String> {
@@ -39,13 +43,18 @@ fn vec3(value: &serde_json::Value, what: &str) -> Result<[f64; 3], String> {
     Ok(out)
 }
 
-impl FrozenSource {
-    /// Lit `bodies[] {id, radiusM, positionM}` d'un fichier de scène.
+impl LinearSource {
+    /// Lit `epochTdbS` et `bodies[] {id, radiusM, positionM, velocityMPerS}` d'un fichier de scène.
     pub fn from_scene_file(path: &Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(path)
             .map_err(|e| format!("lecture de {} : {e}", path.display()))?;
         let json: serde_json::Value =
             serde_json::from_str(&text).map_err(|e| format!("JSON de {} : {e}", path.display()))?;
+        let epoch_tdb_s = json
+            .get("epochTdbS")
+            .and_then(serde_json::Value::as_f64)
+            .filter(|v| v.is_finite())
+            .ok_or_else(|| format!("`epochTdbS` absent de {}", path.display()))?;
         let list = json
             .get("bodies")
             .and_then(serde_json::Value::as_array)
@@ -67,13 +76,22 @@ impl FrozenSource {
                     .ok_or_else(|| format!("{id} : `positionM` absent"))?,
                 &id,
             )?;
-            bodies.push(FrozenBody {
+            let velocity_m_per_s = vec3(
+                body.get("velocityMPerS")
+                    .ok_or_else(|| format!("{id} : `velocityMPerS` absent"))?,
+                &id,
+            )?;
+            bodies.push(LinearBody {
                 id,
                 radius_m,
                 position_m,
+                velocity_m_per_s,
             });
         }
-        Ok(Self { bodies })
+        Ok(Self {
+            epoch_tdb_s,
+            bodies,
+        })
     }
 
     /// Charge la scène nommée (`r1`) en la cherchant depuis le répertoire courant puis l'exécutable.
@@ -95,19 +113,38 @@ impl FrozenSource {
         Err(last)
     }
 
-    pub fn bodies(&self) -> &[FrozenBody] {
+    pub fn bodies(&self) -> &[LinearBody] {
         &self.bodies
     }
 
-    pub fn body(&self, id: &str) -> Option<&FrozenBody> {
+    pub fn body(&self, id: &str) -> Option<&LinearBody> {
         self.bodies.iter().find(|b| b.id == id)
+    }
+
+    pub fn index_of(&self, id: &str) -> Option<usize> {
+        self.bodies.iter().position(|b| b.id == id)
+    }
+
+    pub fn epoch_tdb_s(&self) -> f64 {
+        self.epoch_tdb_s
+    }
+
+    /// Position d'un corps à `t_tdb_s`.
+    pub fn position_of(&self, index: usize, t_tdb_s: f64) -> [f64; 3] {
+        let body = &self.bodies[index];
+        let dt = t_tdb_s - self.epoch_tdb_s;
+        let mut out = body.position_m;
+        for (axis, value) in out.iter_mut().enumerate() {
+            *value += body.velocity_m_per_s[axis] * dt;
+        }
+        out
     }
 }
 
-impl BodySource for FrozenSource {
-    fn positions_at(&mut self, _t_tdb_s: f64, out: &mut [[f64; 3]]) {
-        for (slot, body) in out.iter_mut().zip(&self.bodies) {
-            *slot = body.position_m;
+impl BodySource for LinearSource {
+    fn positions_at(&mut self, t_tdb_s: f64, out: &mut [[f64; 3]]) {
+        for (index, slot) in out.iter_mut().enumerate().take(self.bodies.len()) {
+            *slot = self.position_of(index, t_tdb_s);
         }
     }
 }
@@ -121,19 +158,28 @@ mod tests {
 
     #[test]
     fn r1_scene_has_the_earth() {
-        let source = FrozenSource::load("r1").expect("scène r1");
+        let source = LinearSource::load("r1").expect("scène r1");
         assert_eq!(source.bodies().len(), 14);
         let earth = source.body("earth").expect("terre");
         assert!((earth.radius_m - 6_371_008.4).abs() < 1.0);
     }
 
     #[test]
-    fn positions_are_time_independent() {
-        let mut source = FrozenSource::load("r1").expect("scène r1");
+    fn positions_start_at_t0_and_move_linearly() {
+        let mut source = LinearSource::load("r1").expect("scène r1");
+        let t0 = source.epoch_tdb_s();
         let mut a = vec![[0.0; 3]; 14];
         let mut b = vec![[0.0; 3]; 14];
-        source.positions_at(0.0, &mut a);
-        source.positions_at(1.0e9, &mut b);
-        assert_eq!(a, b);
+        source.positions_at(t0, &mut a);
+        source.positions_at(t0 + 1000.0, &mut b);
+        let earth = source.index_of("earth").expect("terre");
+        assert_eq!(a[earth], source.bodies()[earth].position_m);
+        let v = source.bodies()[earth].velocity_m_per_s;
+        for axis in 0..3 {
+            assert!((b[earth][axis] - a[earth][axis] - v[axis] * 1000.0).abs() < 1.0e-3);
+        }
+        // La Terre se déplace d'environ 30 km/s.
+        let speed = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        assert!(speed > 2.5e4 && speed < 3.5e4);
     }
 }
