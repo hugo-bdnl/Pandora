@@ -1,6 +1,6 @@
 # Constantes et paramètres des corps
 
-_Version : 2026-10-11. Toutes les sources ont été consultées le 2026-10-11 sauf mention contraire._
+_Version : 2026-10-18 (GM☉). Toutes les sources ont été consultées le 2026-10-11 sauf mention contraire._
 
 Règles : (1) la dynamique utilise **GM**, jamais `G × M` ([README](README.md#unités)) ; (2) les GM viennent de l'en-tête
 de l'éphéméride (DE440), pas des pages « physical properties » d'Horizons, qui peuvent différer (ex. Horizons affiche
@@ -59,7 +59,7 @@ Conversion de l'en-tête : `GM_SI = GM_header × (AU_km × 1000)³ / 86400²`. T
 
 | Corps | ID Horizons | Nom en-tête | GM (m³ s⁻²) | Incertitude GM |
 |---|---|---|---|---|
-| Soleil | 10 | GMS | 1,327 124 400 412 794 19 × 10²⁰ | NON VÉRIFIÉE (table de [DE440] non relue) |
+| Soleil | 10 | GMS | 1,327 124 400 412 794 7 × 10²⁰ (valeur vérifiée, voir note GM☉) | NON VÉRIFIÉE (table d'incertitudes de [DE440] non relue ; [ASTRO] n'en donne pas) |
 | Mercure | 199 | GM1 | 2,203 186 855 1 × 10¹³ | NON VÉRIFIÉE |
 | Vénus | 299 | GM2 | 3,248 585 920 × 10¹⁴ | NON VÉRIFIÉE |
 | Terre | 399 | GMB, EMRAT | 3,986 004 355 07 × 10¹⁴ | NON VÉRIFIÉE |
@@ -73,6 +73,24 @@ Conversion de l'en-tête : `GM_SI = GM_header × (AU_km × 1000)³ / 86400²`. T
 | Cérès | `1;` | MA0001 | 6,262 888 864 44 × 10¹⁰ | [SBDB] : 62,6284 ± 0,0009 km³ s⁻² (Park et al. 2016) |
 | Pallas | `2;` | MA0002 | 1,366 587 814 60 × 10¹⁰ | [SBDB] : 13,63 ± 0,18 km³ s⁻² (Vernazza et al. 2021) |
 | Vesta | `4;` | MA0004 | 1,728 823 287 92 × 10¹⁰ | [SBDB] : 17,288 284 4 ± 0,000 003 km³ s⁻² (Park et al. 2025) |
+
+**Note GM☉ (vérifiée le 2026-10-18).** `header.440` (GROUP 1041) donne `GMS = 0.295912208284119561D-03` au³ j⁻²
+et `AU = 0.149597870699999988D+09` km (double de 149 597 870 700 m). La conversion en float64,
+`(GMS × (AU_M × AU_M × AU_M)) / (86400 × 86400)`, donne **1,3271244004127947 × 10²⁰ m³ s⁻²** : c'est la valeur des
+scènes (`gmM3PerS2` de `proto/shared/data/scenes/*.json`, `public/data/perf/horizons-t0.json`, champ
+`gmSource: "DE440 header.440 GMS"`) et des prototypes natifs (`proto/cpp/sim/include/pandora/sim/constants.hpp`,
+`proto/rs/crates/sim/src/constants.rs`). Écarts, tous ≤ 3 ulp (1 ulp = 16 384 m³ s⁻² ≈ 1,2 × 10⁻¹⁶ relatif),
+donc sans effet physique :
+
+- conversion exacte (décimale) du double de l'en-tête : 1,327 124 400 412 794 479 × 10²⁰, double le plus proche
+  1,3271244004127946 × 10²⁰, soit 1 ulp sous la valeur retenue (arrondi de la conversion float64) ;
+- valeur SI publiée par [ASTRO] (citant [DE440]) : 1,327 124 400 412 794 19 × 10²⁰, double 1,3271244004127942 × 10²⁰,
+  soit **3 ulp sous** la valeur retenue. C'est la valeur de `src/sim-core/constants/constants.ts` (prototype TS)
+  et de `proto/shared/data/body-parameters.json`. L'aller-retour [ASTRO] → au³ j⁻² ne redonne pas exactement le
+  double de l'en-tête (écart ~2 × 10⁻¹⁶ relatif) : les deux publications JPL sont arrondies indépendamment.
+
+Historique : avant le 2026-10-18, cette table donnait la valeur [ASTRO] (…412 794 19 × 10²⁰), marquée non vérifiée.
+Un test qui compare GM☉ bit à bit entre TS et natif doit donc prendre la même source, pas l'une ou l'autre.
 
 Pour les petits corps, on garde les GM de DE440 (cohérence avec l'éphéméride de référence) même si [SBDB] cite des
 valeurs plus récentes ; les écarts (≤ 0,3 % pour Pallas) sont inférieurs aux incertitudes publiées.

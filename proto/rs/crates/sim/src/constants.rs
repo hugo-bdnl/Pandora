@@ -20,7 +20,7 @@ pub const JULIAN_YEAR_S: f64 = 365.25 * DAY_S;
 /// Source : en-tête DE440 (GMS), Park et al. 2021, AJ 161:105, doi:10.3847/1538-3881/abd414 ; converti par
 /// GM_SI = GM_en-tête x (AU_km x 1000)^3 / 86400^2 (constantes.md). Valeur alignée sur celle des scènes
 /// partagées (`proto/shared/data/scenes/*.json`, lecture de l'en-tête avec tous les chiffres) : l'arrondi de la
-/// conversion diffère de 2 ulp de la valeur littérale de `constants.ts`. Ce n'est PAS la valeur de l'en-tête
+/// conversion est 3 ulp au-dessus de la valeur littérale de `constants.ts`. Ce n'est PAS la valeur de l'en-tête
 /// Horizons de l'objet 10 (132 712 440 041,939 38 km^3/s^2).
 pub const GM_SUN_M3_PER_S2: f64 = 1.327_124_400_412_794_7e20;
 
