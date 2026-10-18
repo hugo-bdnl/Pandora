@@ -155,10 +155,20 @@ impl Ias15 {
                 eps: c.eps,
                 pn: c.pn,
                 kernel: c.kernel,
-                threads: self.config.threads,
+                threads: self.effective_threads(),
             },
-            None => self.config,
+            None => Ias15Config {
+                threads: self.effective_threads(),
+                ..self.config
+            },
         }
+    }
+
+    /// Fils réellement utilisés par le noyau de forces : taille du pool + le fil appelant (1 sans pool).
+    pub fn effective_threads(&self) -> usize {
+        self.pool
+            .as_ref()
+            .map_or(1, |p| p.current_num_threads() + 1)
     }
 
     /// Réinitialise l'intégrateur à l'état `initial`.
@@ -517,6 +527,41 @@ mod tests {
             ..Ias15Config::default()
         })
         .expect("config valide")
+    }
+
+    #[test]
+    fn a_step_producing_nan_is_refused_and_leaves_the_state_untouched() {
+        // Sonde posée sur le Soleil : r = 0, accélération 0/0 = NaN. Ni un pas ni un état NaN ne sont acceptés.
+        let mut state = pair(0.0);
+        state.bodies[1].position_m = [0.0; 3];
+        let mut it = integrator(false);
+        it.reset(&state).expect("état initial fini");
+        assert!(it.step().is_err());
+        assert_eq!(it.accepted_step_count().expect("compteur"), 0);
+        assert!(
+            it.state().expect("état").bodies[1]
+                .position_m
+                .iter()
+                .all(|v| v.is_finite())
+        );
+    }
+
+    #[test]
+    fn effective_threads_is_the_pool_size_actually_obtained() {
+        for (kernel, asked) in [
+            (ForceKernel::Pairwise, 1),
+            (ForceKernel::PerTarget, 1),
+            (ForceKernel::PerTarget, 3),
+        ] {
+            let it = Ias15::new(Ias15Config {
+                kernel,
+                threads: asked,
+                ..Ias15Config::default()
+            })
+            .expect("config valide");
+            assert_eq!(it.effective_threads(), asked);
+            assert_eq!(it.config().threads, asked);
+        }
     }
 
     #[test]

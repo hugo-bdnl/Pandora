@@ -211,7 +211,7 @@ fn build_report(args: &RunArgs, scene: &Scene) -> Result<Value, RunError> {
         "eps": config.eps,
         "pn": if config.pn { "on" } else { "off" },
         "kernel": match config.kernel { ForceKernel::Pairwise => "pairwise", ForceKernel::PerTarget => "per-target" },
-        "threads": config.threads,
+        "threads": it.effective_threads(),
         "years": args.years,
         "samples": samples,
         "final": final_state,

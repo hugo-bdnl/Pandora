@@ -131,16 +131,29 @@ fn runner_production_is_paced_by_the_warp_and_reports_a_busy_ratio() {
 
 #[test]
 fn runner_clock_driven_state_equals_run_until_the_same_step() {
-    // CA-15 : runner piloté par l'horloge (1 an/s) puis comparé à une intégration libre jusqu'au même pas.
+    // CA-15 à la lettre : runner piloté par l'horloge à 1 an/s PENDANT 10 s, puis comparé à une intégration libre
+    // en pas naturels (celle de `run`) jusqu'au même nombre de pas : hachage d'état identique bit à bit.
     let scene = r1_scene();
+    let started_at = Instant::now();
     let handle = runner::start(scene.clone(), Ias15Config::default(), 1.0).expect("démarrage");
-    std::thread::sleep(Duration::from_millis(1200));
+    std::thread::sleep(Duration::from_secs(10) - started_at.elapsed());
+    let stats = handle.stats();
     let end = handle.stop().expect("arrêt");
+    assert!(started_at.elapsed() >= Duration::from_secs(10));
+    assert!(
+        end.steps >= stats.steps && end.steps > 1000,
+        "{} pas",
+        end.steps
+    );
+    // Le fil ne dépasse jamais l'horloge de plus que l'avance (+ un pas) : environ 10 ans, pas davantage.
+    let years = (end.state.t_tdb_s - scene.epoch_tdb_s) / pandora_sim::constants::JULIAN_YEAR_S;
+    assert!(years > 5.0 && years < 10.0 + LEAD_S + 0.1, "{years} ans");
     let free = reference_after(&scene, Ias15Config::default(), end.steps);
-    assert!(end.steps > 100, "{} pas", end.steps);
     assert_eq!(
         state_hash(&end.state),
-        state_hash(&free.state().expect("état"))
+        state_hash(&free.state().expect("état")),
+        "{} pas",
+        end.steps
     );
 }
 

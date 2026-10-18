@@ -356,11 +356,12 @@ impl Core {
                 }
                 if n == 7 {
                     let adg = dg.abs();
-                    if adg > max_db6 {
+                    // `!(<=)` : un NaN se propage (sinon `>` l'ignorerait et un pas NaN serait accepté).
+                    if !(adg <= max_db6) {
                         max_db6 = adg;
                     }
                     let aa = self.acc_n[i].abs();
-                    if aa > max_acc {
+                    if !(aa <= max_acc) {
                         max_acc = aa;
                     }
                 }

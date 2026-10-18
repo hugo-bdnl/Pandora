@@ -61,6 +61,8 @@ pub struct RunnerFinal {
     pub state: State,
     /// Pas acceptés.
     pub steps: u64,
+    /// Fils réellement utilisés par le noyau de forces (pas seulement demandés).
+    pub threads: usize,
 }
 
 struct Ring {
@@ -88,6 +90,7 @@ pub struct Handle {
     shared: Arc<Shared>,
     join: Option<JoinHandle<Result<RunnerFinal, SimError>>>,
     bodies: usize,
+    threads: usize,
 }
 
 impl std::fmt::Debug for Handle {
@@ -109,9 +112,9 @@ fn lock(ring: &Mutex<Ring>) -> MutexGuard<'_, Ring> {
 /// # Errors
 /// Cadence invalide, configuration ou scène invalide, D6 violé sur le fil physique.
 pub fn start(scene: Scene, config: Ias15Config, warp_years_per_s: f64) -> Result<Handle, SimError> {
-    if !(warp_years_per_s.is_finite() && warp_years_per_s > 0.0) {
+    if !(warp_years_per_s.is_finite() && warp_years_per_s >= 0.0) {
         return Err(SimError::Invalid(format!(
-            "warp_years_per_s doit être fini et > 0, reçu {warp_years_per_s}"
+            "warp_years_per_s doit être fini et >= 0 (0 = temps figé), reçu {warp_years_per_s}"
         )));
     }
     let bodies = scene.bodies.len();
@@ -133,7 +136,7 @@ pub fn start(scene: Scene, config: Ias15Config, warp_years_per_s: f64) -> Result
         busy_ns: AtomicU64::new(0),
         started: Instant::now(),
     });
-    let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Result<(), SimError>>();
+    let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Result<usize, SimError>>();
     let thread_shared = Arc::clone(&shared);
     let join = std::thread::Builder::new()
         .name("pandora-physics".into())
@@ -148,10 +151,11 @@ pub fn start(scene: Scene, config: Ias15Config, warp_years_per_s: f64) -> Result
         })
         .map_err(|e| SimError::Integration(format!("création du fil physique : {e}")))?;
     match ready_rx.recv() {
-        Ok(Ok(())) => Ok(Handle {
+        Ok(Ok(threads)) => Ok(Handle {
             shared,
             join: Some(join),
             bodies,
+            threads,
         }),
         Ok(Err(e)) => {
             let _ = join.join();
@@ -165,7 +169,7 @@ pub fn start(scene: Scene, config: Ias15Config, warp_years_per_s: f64) -> Result
 
 fn physics_thread(
     shared: &Shared,
-    ready: &Sender<Result<(), SimError>>,
+    ready: &Sender<Result<usize, SimError>>,
     initial: &State,
     config: Ias15Config,
     warp_years_per_s: f64,
@@ -178,7 +182,7 @@ fn physics_thread(
     });
     let mut it = match setup {
         Ok(it) => {
-            let _ = ready.send(Ok(()));
+            let _ = ready.send(Ok(it.effective_threads()));
             it
         }
         Err(e) => {
@@ -191,7 +195,9 @@ fn physics_thread(
     while !shared.stop.load(Ordering::Acquire) {
         let elapsed = shared.started.elapsed().as_secs_f64();
         let target = initial.t_tdb_s + warp_s_per_s * (elapsed + LEAD_S);
-        if it.time_tdb_s()? >= target {
+        // Premier pas sans condition : même si la cible arrondie vaut l'époque (warp minuscule ou nul), l'état
+        // « prêt » (un polynôme publié) est atteint. shortcut: le warp 0 produit ce seul pas puis attend.
+        if it.accepted_step_count()? > 0 && it.time_tdb_s()? >= target {
             std::thread::park_timeout(IDLE_PARK);
             continue;
         }
@@ -223,6 +229,7 @@ fn physics_thread(
     Ok(RunnerFinal {
         state: it.state()?,
         steps: it.accepted_step_count()?,
+        threads: it.effective_threads(),
     })
 }
 
@@ -285,6 +292,16 @@ impl Handle {
         }
     }
 
+    /// Fils réellement obtenus par le noyau de forces.
+    pub fn threads(&self) -> usize {
+        self.threads
+    }
+
+    /// Vrai si le fil physique s'est terminé de lui-même (échec d'intégration) ; `stop` rend alors l'erreur.
+    pub fn is_finished(&self) -> bool {
+        self.join.as_ref().is_some_and(JoinHandle::is_finished)
+    }
+
     /// Statistiques instantanées.
     pub fn stats(&self) -> RunnerStats {
         let elapsed = self.shared.started.elapsed().as_secs_f64();
@@ -343,7 +360,7 @@ mod tests {
 
     #[test]
     fn runner_rejects_an_invalid_pace_and_a_wrong_output_size() {
-        for warp in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+        for warp in [-1.0, f64::NAN, f64::INFINITY] {
             assert!(start(scene(), Ias15Config::default(), warp).is_err());
         }
         let handle = start(scene(), Ias15Config::default(), 1.0).expect("démarrage");
@@ -360,5 +377,70 @@ mod tests {
         let far = handle.sample_into(1.0e12, &mut p).expect("futur");
         assert!(far.clamped);
         assert!(handle.stats().clamp_count >= 1);
+    }
+
+    fn wait_steps(handle: &Handle, n: u64) {
+        let t = Instant::now();
+        while handle.stats().steps < n {
+            assert!(
+                t.elapsed() < Duration::from_secs(20),
+                "{:?}",
+                handle.stats()
+            );
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    #[test]
+    fn runner_frozen_time_is_accepted_and_makes_exactly_one_first_step() {
+        let handle = start(scene(), Ias15Config::default(), 0.0).expect("warp 0 accepté");
+        wait_steps(&handle, 1);
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(handle.stats().steps, 1);
+        assert_eq!(handle.stop().expect("arrêt").steps, 1);
+    }
+
+    #[test]
+    fn runner_tiny_warp_still_makes_the_first_step_unconditionally() {
+        // 1e-30 an/s : la cible arrondie vaut l'époque ; sans premier pas inconditionnel rien n'est jamais produit.
+        let handle = start(scene(), Ias15Config::default(), 1e-30).expect("démarrage");
+        wait_steps(&handle, 1);
+        assert!(handle.stats().t_sim > 1000.0);
+        handle.stop().expect("arrêt");
+    }
+
+    #[test]
+    fn runner_refuses_a_nan_step_and_publishes_nothing() {
+        let text = SCENE.replace("[1.495978707e11,0,0]", "[0,0,0]");
+        let handle = start(
+            parse_scene(&text).expect("scène"),
+            Ias15Config::default(),
+            1.0,
+        )
+        .expect("démarrage");
+        let t = Instant::now();
+        while !handle.is_finished() {
+            assert!(t.elapsed() < Duration::from_secs(20));
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(handle.stats().steps, 0);
+        let mut p = [[0.0; 3]; 2];
+        handle.sample_into(1000.0, &mut p).expect("époque");
+        assert!(p.iter().flatten().all(|v| v.is_finite()));
+        assert!(handle.stop().is_err());
+    }
+
+    #[test]
+    fn runner_reports_the_threads_actually_obtained() {
+        for asked in [1, 3] {
+            let config = Ias15Config {
+                kernel: crate::ias15::ForceKernel::PerTarget,
+                threads: asked,
+                ..Ias15Config::default()
+            };
+            let handle = start(scene(), config, 1.0).expect("démarrage");
+            assert_eq!(handle.threads(), asked);
+            assert_eq!(handle.stop().expect("arrêt").threads, asked);
+        }
     }
 }
