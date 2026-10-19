@@ -91,6 +91,25 @@ fn ray_sphere_far(pos: vec3<f32>, dir: vec3<f32>, radius: f32) -> f32 {
     return -b + sqrt(disc);
 }
 
+// Direction de même azimut que `dir`, au-dessus de l'horizon vu de `pos` de `above_horizon_rad` (rad) :
+// limite des rayons qui ne touchent plus le sol (valable aussi hors de l'atmosphère). Retourne `dir` si le rayon est
+// vertical (azimut indéfini). Sert à lire le ciel derrière un pixel de bord de la planète.
+fn grazing_direction(pos: vec3<f32>, dir: vec3<f32>, above_horizon_rad: f32) -> vec3<f32> {
+    let r = length(pos);
+    let up = pos / r;
+    let horizontal = dir - up * dot(dir, up);
+    let len = length(horizontal);
+    if (len < 1.0e-4) {
+        return dir;
+    }
+    let ratio = min(BOTTOM_KM / r, 1.0);
+    let mu_horizon = -sqrt(max(1.0 - ratio * ratio, 0.0));
+    let sin_horizon = sqrt(max(1.0 - mu_horizon * mu_horizon, 0.0));
+    // Cosinus de l'angle zénithal : horizon + `above_horizon_rad`, pour que le rayon ne touche pas le sol.
+    let mu = mu_horizon + above_horizon_rad * sin_horizon;
+    return normalize(up * mu + horizontal / len * sqrt(max(1.0 - mu * mu, 0.0)));
+}
+
 // ---------------------------------------------------------------- LUT de transmittance (256 x 64)
 
 fn transmittance_params_to_uv(r: f32, mu: f32) -> vec2<f32> {

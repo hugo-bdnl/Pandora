@@ -1,21 +1,36 @@
 //! Paramètres de l'atmosphère terrestre pour la méthode de Hillaire 2020.
 //!
-//! Source : S. Hillaire, « A Scalable and Production Ready Sky and Atmosphere Rendering Technique », EGSR 2020
-//! (Computer Graphics Forum 39(4)) et son code de référence (licence MIT)
-//! <https://github.com/sebh/UnrealEngineSkyAtmosphere>, valeurs par défaut « Earth » :
-//! - Rayleigh : diffusion (5,802 ; 13,558 ; 33,1)·10⁻³ /km, hauteur d'échelle 8 km ;
-//! - Mie : diffusion 3,996·10⁻³ /km, absorption 0,444·10⁻³ /km (extinction 4,44·10⁻³ /km), hauteur d'échelle 1,2 km,
-//!   asymétrie g = 0,8 (fonction de phase de Cornette-Shanks) ;
-//! - ozone : absorption (0,650 ; 1,881 ; 0,085)·10⁻³ /km, profil en tente : 0 à 10 km, 1 à 25 km, 0 à 40 km
-//!   (densité = h/15 − 2/3 sous 25 km, 8/3 − h/15 au-dessus) ;
-//! - épaisseur de l'atmosphère 100 km.
+//! Sources : S. Hillaire, « A Scalable and Production Ready Sky and Atmosphere Rendering Technique », EGSR 2020
+//! (Computer Graphics Forum 39(4)), et son code de référence (licence MIT) `sebh/UnrealEngineSkyAtmosphere`, commit
+//! 183ead5 (2022-09-11), noté « H » ci-dessous ; implémentation de Bruneton `ebruneton/precomputed_atmospheric_scattering`,
+//! commit 34f14e7 (2025-10-05), notée « B ». Fichiers lus le 2026-10-18. Chaque valeur cite fichier:ligne.
 //!
-//! ÉCARTS ASSUMÉS par rapport au code de référence : le rayon du sol vaut le rayon de la Terre de la scène
-//! (6 371,0084 km, IAU/JPL) et non 6 360 km (les profils de densité sont définis par rapport au sol, donc inchangés) ;
-//! l'albédo du sol (rebond du sol dans la diffusion multiple) vaut 0,1, valeur de l'implémentation de référence de
-//! Bruneton (`kGroundAlbedo = 0.1`, github.com/ebruneton/precomputed_atmospheric_scattering, atmosphere/demo/demo.cc,
-//! lue le 2026-10-18). L'albédo de Bond planétaire (0,294) ne convient pas : il inclut les nuages, absents ici. Je n'ai
-//! pas pu lire la valeur par défaut du code de Hillaire (fichier non accessible).
+//! | Paramètre | Valeur utilisée | Référence |
+//! |---|---|---|
+//! | Rayleigh, diffusion (/km) | 5,802 ; 13,558 ; 33,1 (·10⁻³) | H `Application/SkyAtmosphereCommon.cpp:35` |
+//! | Rayleigh, hauteur d'échelle | 8 km | H `SkyAtmosphereCommon.cpp:19` et `:34` ; B `atmosphere/demo/demo.cc:229` (8000 m) |
+//! | Mie, diffusion (/km) | 3,996·10⁻³ | H `SkyAtmosphereCommon.cpp:40` |
+//! | Mie, extinction (/km) | 4,44·10⁻³ (absorption 0,444·10⁻³) | H `SkyAtmosphereCommon.cpp:41` |
+//! | Mie, hauteur d'échelle | 1,2 km | H `SkyAtmosphereCommon.cpp:20` et `:39` ; B `demo.cc:230` (1200 m) |
+//! | Mie, asymétrie g | 0,8 (Cornette-Shanks) | H `SkyAtmosphereCommon.cpp:42` ; B `demo.cc:234` (`kMiePhaseFunctionG`) |
+//! | Ozone, absorption (/km) | 0,650 ; 1,881 ; 0,085 (·10⁻³) | H `SkyAtmosphereCommon.cpp:47` |
+//! | Ozone, profil en tente | 0 à 10 km, 1 à 25 km, 0 à 40 km : h/15 − 2/3 sous 25 km, 8/3 − h/15 au-dessus | H `SkyAtmosphereCommon.cpp:45-46` |
+//! | Épaisseur de l'atmosphère | 100 km | H `SkyAtmosphereCommon.cpp:17-18` (6360 et 6460 km) |
+//! | Albédo du sol | 0,1 | B `demo.cc:235` (`kGroundAlbedo = 0.1`) |
+//! | Tranches de perspective aérienne | 32 tranches de 4 km | H `Resources/RenderSkyRayMarching.hlsl:270-271` (`AP_SLICE_COUNT`, `AP_KM_PER_SLICE`) ; volume 32 x 32 : `Application/RenderSky.cpp:334` |
+//! | LUT sky-view | 192 x 108 | H `Application/Game.cpp:439-440` |
+//! | LUT de diffusion multiple | 32 x 32 | H `Application/Game.h:133` |
+//! | LUT de transmittance | 256 x 64 | H `Application/SkyAtmosphereCommon.h:27-28` |
+//!
+//! ÉCARTS ASSUMÉS par rapport au code de référence :
+//! - le rayon du sol vaut le rayon de la Terre de la scène (6 371,0084 km, IAU/JPL) et non 6 360 km (H `:17`) ; les
+//!   profils de densité sont définis par rapport au sol, donc inchangés ;
+//! - albédo du sol : H met 0 par défaut (`SkyAtmosphereCommon.cpp:30`, réglable dans l'interface, `Game.cpp:860`) ; on
+//!   reprend 0,1 de B (`demo.cc:235`), valeur terrestre moyenne usuelle de la méthode de Bruneton. L'albédo de Bond
+//!   planétaire (0,294) ne convient pas : il inclut les nuages, absents ici ;
+//! - les tranches de perspective aérienne sont réparties linéairement en distance (H les répartit en racine carrée de la
+//!   distance, `RenderSkyRayMarching.hlsl:363`), et chaque tranche est intégrée sur toute sa longueur depuis la caméra
+//!   avec des pas centrés ((i + 0,5) / n) ; H décale l'échantillon à 0,3 / n (`SampleSegmentT`, `:112`).
 
 /// Paramètres physiques (unités : km et km⁻¹).
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -29,6 +29,35 @@ pub const UI_SLOT: usize = PASS_NAMES.len() - 1;
 const PLANETS_SLOT: usize = 1;
 const TONEMAP_SLOT: usize = 5;
 
+/// États (HDR, profondeur) dans lesquels la première commande de chaque emplacement utilise les cibles partagées.
+/// `None` : l'emplacement n'a pas de besoin propre (LUT en calcul, passes vides, UI sur la swapchain).
+type EntryState = Option<(wgpu::TextureUses, Option<wgpu::TextureUses>)>;
+const ENTRY_STATES: [EntryState; PASS_NAMES.len()] = [
+    None,
+    Some((
+        wgpu::TextureUses::COLOR_TARGET,
+        Some(wgpu::TextureUses::DEPTH_STENCIL_WRITE),
+    )),
+    // `atmosphere` commence par copier la cible HDR, puis lit la profondeur comme texture.
+    Some((
+        wgpu::TextureUses::COPY_SRC,
+        Some(wgpu::TextureUses::RESOURCE),
+    )),
+    None,
+    None,
+    Some((wgpu::TextureUses::RESOURCE, None)),
+    None,
+];
+
+/// État d'entrée de la prochaine passe non vide après `slot` : la barrière correspondante est émise AVANT l'horodatage
+/// de fin de `slot` (wgpu ne l'émet sinon qu'à la première commande de la passe suivante, donc après cet horodatage, et
+/// son coût serait imputé à la passe suivante).
+fn next_entry_state(passes: &[Box<dyn RenderPass>], slot: usize) -> EntryState {
+    (slot + 1..PASS_NAMES.len())
+        .find(|&next| passes.get(next).is_none_or(|p| !p.is_placeholder()))
+        .and_then(|next| ENTRY_STATES[next])
+}
+
 /// Couleur d'effacement de la swapchain avant le tonemapping.
 const SWAPCHAIN_CLEAR: wgpu::Color = wgpu::Color {
     r: 0.02,
@@ -245,6 +274,9 @@ impl FrameGraph {
             size,
             formats: self.formats,
         };
+        let next_states: Vec<EntryState> = (0..self.passes.len())
+            .map(|index| next_entry_state(&self.passes, index))
+            .collect();
         for (index, pass) in self.passes.iter_mut().enumerate() {
             let (begin, end) = timestamps::pass_queries(index);
             encoder.write_timestamp(query_set, begin);
@@ -256,6 +288,18 @@ impl FrameGraph {
             if index == TONEMAP_SLOT && pass.is_placeholder() {
                 self.blit
                     .record(gpu, &self.targets.hdr_view, swapchain_view, &mut encoder);
+            }
+            if let Some((hdr, depth)) = next_states[index] {
+                let transition = |texture, state| wgpu::TextureTransition {
+                    texture,
+                    selector: None,
+                    state,
+                };
+                let depth_transition = depth.map(|state| transition(&self.targets.depth, state));
+                encoder.transition_resources(
+                    std::iter::empty(),
+                    std::iter::once(transition(&self.targets.hdr, hdr)).chain(depth_transition),
+                );
             }
             encoder.write_timestamp(query_set, end);
         }
@@ -337,7 +381,7 @@ impl FrameGraph {
                     load: wgpu::LoadOp::Clear(if std::ptr::eq(view, swapchain_view) {
                         SWAPCHAIN_CLEAR
                     } else {
-                        wgpu::Color::BLACK
+                        wgpu::Color::TRANSPARENT
                     }),
                     store: wgpu::StoreOp::Store,
                 },

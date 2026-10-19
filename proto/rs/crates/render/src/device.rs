@@ -210,7 +210,7 @@ pub struct RenderTargets {
     size: [u32; 2],
     pub hdr: wgpu::Texture,
     pub hdr_view: wgpu::TextureView,
-    _depth: wgpu::Texture,
+    pub depth: wgpu::Texture,
     pub depth_view: wgpu::TextureView,
 }
 
@@ -243,7 +243,7 @@ impl RenderTargets {
             size,
             hdr,
             hdr_view,
-            _depth: depth,
+            depth,
             depth_view,
         }
     }

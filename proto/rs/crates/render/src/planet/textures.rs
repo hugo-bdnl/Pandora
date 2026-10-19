@@ -318,6 +318,57 @@ mod tests {
         assert_eq!(mip_levels(1, 1), 1);
     }
 
+    /// Luminance moyenne (pondérée par la surface) de `sun_2k.png` pour les points de la sphère dont le cosinus d'angle
+    /// au point sous-observateur (longitude 0, latitude 0) est dans `[lo, hi)`.
+    fn sun_mean_in_mu_band(image: &DecodedImage, lo: f64, hi: f64) -> f64 {
+        let table: Vec<f64> = (0..=255u8).map(srgb_to_linear).collect();
+        let (mut sum, mut weight_sum) = (0.0, 0.0);
+        for y in 0..image.height {
+            let lat = (0.5 - (f64::from(y) + 0.5) / f64::from(image.height)) * std::f64::consts::PI;
+            for x in 0..image.width {
+                let lon = ((f64::from(x) + 0.5) / f64::from(image.width) - 0.5)
+                    * 2.0
+                    * std::f64::consts::PI;
+                let mu = lat.cos() * lon.cos();
+                if mu >= lo && mu < hi {
+                    let i = ((y * image.width + x) * 4) as usize;
+                    let l = 0.2126 * table[usize::from(image.rgba[i])]
+                        + 0.7152 * table[usize::from(image.rgba[i + 1])]
+                        + 0.0722 * table[usize::from(image.rgba[i + 2])];
+                    sum += lat.cos() * l;
+                    weight_sum += lat.cos();
+                }
+            }
+        }
+        sum / weight_sum
+    }
+
+    #[test]
+    fn sun_texture_has_no_baked_limb_darkening() {
+        // Un assombrissement centre-bord déjà présent donnerait, vu du méridien central, une luminance décroissant avec
+        // mu = cos(angle au centre) : avec u = 0,6, le rapport centre (mu > 0,9) sur bord (0,1 < mu < 0,3) vaudrait
+        // (1 - u + u 0,95) / (1 - u + u 0,2) = 1,87. Mesuré : 1,06, non monotone (voir les bandes intermédiaires).
+        let dir = crate::assets::shared_assets_dir()
+            .expect("assets")
+            .join("textures");
+        let image = decode_png(&dir.join("sun_2k.png")).expect("sun_2k.png");
+        let centre = sun_mean_in_mu_band(&image, 0.9, 1.01);
+        let edge = sun_mean_in_mu_band(&image, 0.1, 0.3);
+        let ratio = centre / edge;
+        assert!(
+            ratio < 1.25,
+            "rapport centre/bord {ratio} : assombrissement déjà présent ?"
+        );
+        let bands: Vec<f64> = [(0.7, 0.9), (0.5, 0.7), (0.3, 0.5)]
+            .iter()
+            .map(|&(lo, hi)| sun_mean_in_mu_band(&image, lo, hi))
+            .collect();
+        assert!(
+            !(centre > bands[0] && bands[0] > bands[1] && bands[1] > bands[2] && bands[2] > edge),
+            "luminance monotone décroissante vers le bord : {centre} {bands:?} {edge}"
+        );
+    }
+
     #[test]
     fn mean_luminance_of_uniform_images() {
         let image = DecodedImage {

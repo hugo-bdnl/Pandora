@@ -11,7 +11,7 @@
 struct BodyData {
     // xyz : direction unitaire caméra -> centre (monde) ; w : distance D (m).
     center_dist: vec4<f32>,
-    // x : h = 1 - (R/D)^2 ; y : demi-angle du cône tangent alpha (rad) ; z : type ; w : facteur de flux (sous-pixel).
+    // x : h = 1 - (R/D)^2 ; y : demi-angle du cône tangent alpha (rad) ; z : type ; w : facteur de flux (rapport des aires d'un disque gonflé, biais de couverture de bord).
     sphere: vec4<f32>,
     // xyz : direction unitaire corps -> Soleil (monde) ; w : éclairement solaire E (unités de la scène).
     sun_dir_e: vec4<f32>,
@@ -19,8 +19,13 @@ struct BodyData {
     rot0: vec4<f32>,
     rot1: vec4<f32>,
     rot2: vec4<f32>,
-    // x : albédo (ou luminance moyenne du Soleil) ; y : normalisation de texture ; z : angle d'un pixel (rad).
+    // x : albédo (ou luminance moyenne du Soleil) ; y : normalisation de texture ; z : angle d'un pixel (rad) ;
+    // w : fraction nocturne du disque vu (poids moyen des lumières de villes en éclairement moyen).
     albedo_misc: vec4<f32>,
+    // x : 1 si le disque est gonflé (rayon réel sous 0,75 px) ; y : cosinus d'incidence moyen sur le disque (loi de phase
+    // de Lambert, calculé sur le CPU) ; z : 1 si cet éclairement moyen remplace l'éclairement par pixel (rayon réel sous
+    // 1,5 px). Au-delà, chaque pixel est éclairé localement (terminateur visible) et le flux est renormalisé par le CPU
+    // (`reserved.w`, appliqué au seul éclairement direct de Lambert).
     reserved: vec4<f32>,
 };
 
@@ -45,9 +50,12 @@ const KIND_SUN: u32 = 3u;
 // Océan : F0 de l'eau (n = 1,33), rugosité GGX tirée de Cox & Munk (1954), vent de 6 m/s (non géré par la scène).
 const OCEAN_F0: f32 = 0.02;
 const OCEAN_ALPHA: f32 = 0.18;
-// Gain ARTISTIQUE (non physique) des lumières nocturnes : la luminance réelle des villes est ~10^-4 de celle du jour.
+// Réglage d'AFFICHAGE, NON PHYSIQUE (décision de l'orchestrateur, identique dans les deux variantes) : gain 0,2 sur la
+// texture des lumières nocturnes, pour qu'elles restent visibles ; la luminance réelle des villes est ~10^-4 de celle
+// du jour. Aucune autre grandeur de la scène n'en dépend.
 const NIGHT_LIGHT_GAIN: f32 = 0.2;
-// Assombrissement centre-bord linéaire du Soleil (Allen, Astrophysical Quantities ; u = 0,6 autour de 550 nm).
+// Assombrissement centre-bord linéaire du Soleil (Allen, Astrophysical Quantities ; u = 0,6 autour de 550 nm). La texture
+// sun_2k.png n'en contient PAS déjà (test `sun_texture_has_no_baked_limb_darkening`), il n'est donc appliqué qu'une fois.
 const SUN_LIMB_U: f32 = 0.6;
 // Luminance maximale écrite (le format RGBA16F sature à 65 504).
 const MAX_RADIANCE: f32 = 6.0e4;
@@ -142,7 +150,12 @@ fn fs_main(in: VsOut) -> FsOut {
     let sun_l = vec3<f32>(dot(b.rot0.xyz, sun_w), dot(b.rot1.xyz, sun_w), dot(b.rot2.xyz, sun_w));
     let e_sun = b.sun_dir_e.w;
     let albedo = b.albedo_misc.x;
-    let mu_s = dot(n, sun_w);
+    // Disque de moins de 1,5 px : l'éclairement par pixel est remplacé par sa moyenne sur le disque (loi de phase, flux
+    // indépendant de l'échantillonnage). Sinon, éclairement local.
+    let avg = b.reserved.z;
+    let mu_s = mix(dot(n, sun_w), b.reserved.y, avg);
+    // Terme de Lambert : on mélange les cosinus DÉJÀ bornés à 0 (mélanger avant de borner annulerait la face éclairée).
+    let mu_lit = mix(max(dot(n, sun_w), 0.0), max(b.reserved.y, 0.0), avg);
     var radiance = vec3<f32>(0.0);
 
     if (kind == KIND_EARTH) {
@@ -164,27 +177,29 @@ fn fs_main(in: VsOut) -> FsOut {
 
         let sun_t = lookup_transmittance(transmittance_lut, lut_samp, BOTTOM_KM, mu_s);
         let sun_visible = smoothstep(-SUN_ANGULAR_RADIUS, SUN_ANGULAR_RADIUS, mu_s);
-        let cos_s = max(dot(n_s, sun_l), 0.0);
+        let cos_s = mix(max(dot(n_s, sun_l), 0.0), max(b.reserved.y, 0.0), avg);
         let direct = e_sun * sun_t * sun_visible;
-        let diffuse = day * (direct * cos_s + e_sun * lookup_irradiance(mu_s)) / PI;
-        let specular = direct * ocean * ggx_specular(n_s, sun_l, view_l);
+        let diffuse = day * (direct * cos_s * b.reserved.w + e_sun * lookup_irradiance(mu_s)) / PI;
+        // Le reflet spéculaire dépend de la phase pixel par pixel : absent des disques gonflés (sub-pixel).
+        let specular = (1.0 - avg) * direct * ocean * ggx_specular(n_s, sun_l, view_l);
         // Réflexion du ciel sur l'océan : Fresnel (Schlick) fois la luminance moyenne du ciel (E_ciel / pi), non
         // directionnelle (approximation signalée).
         let n_v = max(dot(n_s, view_l), 0.0);
         let fresnel_sky = OCEAN_F0 + (1.0 - OCEAN_F0) * pow(1.0 - n_v, 5.0);
         let sky_reflection = ocean * fresnel_sky * e_sun * lookup_irradiance(mu_s) / PI;
-        let night_weight = 1.0 - smoothstep(-0.10, 0.05, mu_s);
+        let night_weight = mix(1.0 - smoothstep(-0.10, 0.05, mu_s), b.albedo_misc.w, avg);
         radiance = diffuse + specular + sky_reflection + night * NIGHT_LIGHT_GAIN * night_weight;
     } else if (kind == KIND_MOON) {
         let tex = textureSampleGrad(moon_tex, tex_samp, tex_uv, grad_x, grad_y).rgb * b.albedo_misc.y;
-        radiance = tex * e_sun * max(mu_s, 0.0) / PI;
+        radiance = tex * e_sun * mu_lit * b.reserved.w / PI;
     } else if (kind == KIND_SUN) {
         let tex = textureSampleGrad(sun_tex, tex_samp, tex_uv, grad_x, grad_y).rgb * b.albedo_misc.y;
-        let mu = max(dot(n, -d), 0.0);
+        // Disque gonflé : moyenne du cosinus sur le disque (2/3), donc facteur d'assombrissement moyen égal à 1.
+        let mu = mix(max(dot(n, -d), 0.0), b.reserved.y, avg);
         let limb = (1.0 - SUN_LIMB_U + SUN_LIMB_U * mu) / (1.0 - SUN_LIMB_U / 3.0);
         radiance = tex * (albedo * limb);
     } else {
-        radiance = vec3<f32>(albedo * e_sun * max(mu_s, 0.0) / PI);
+        radiance = vec3<f32>(albedo * e_sun * mu_lit * b.reserved.w / PI);
     }
     radiance = min(radiance * b.sphere.w, vec3<f32>(MAX_RADIANCE));
 

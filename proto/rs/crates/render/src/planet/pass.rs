@@ -29,9 +29,10 @@ pub struct PlanetsPass {
     textures: BodyTextures,
     norms: TextureNorms,
     pipeline: wgpu::RenderPipeline,
+    inflated_pipeline: wgpu::RenderPipeline,
     bind_group: wgpu::BindGroup,
     bodies_buffer: wgpu::Buffer,
-    count: u32,
+    inflated: Vec<bool>,
     size: [u32; 2],
     warned: HashSet<String>,
 }
@@ -75,45 +76,74 @@ impl PlanetsPass {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
+        // Corps résolus : alpha prémultiplié (la couverture de bord masque le fond), profondeur écrite.
         let premultiplied = wgpu::BlendComponent {
             src_factor: wgpu::BlendFactor::One,
             dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
             operation: wgpu::BlendOperation::Add,
         };
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("planets"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_main"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &[],
+        // Disques gonflés (sub-pixel) : flux ADDITIF, alpha inchangé, sans écriture de profondeur. Un mélange alpha ou
+        // une écriture de profondeur ferait perdre au disque qu'il recouvre (Soleil derrière la Terre) son flux : le
+        // corps réel couvre une fraction infime du pixel, il ne l'occulte pas.
+        let additive_color = wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::One,
+            dst_factor: wgpu::BlendFactor::One,
+            operation: wgpu::BlendOperation::Add,
+        };
+        let keep_alpha = wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::Zero,
+            dst_factor: wgpu::BlendFactor::One,
+            operation: wgpu::BlendOperation::Add,
+        };
+        let make_pipeline = |label: &str, blend: wgpu::BlendState, depth_write: bool| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs_main"),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    buffers: &[],
+                },
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: formats.depth,
+                    depth_write_enabled: Some(depth_write),
+                    depth_compare: Some(DEPTH_COMPARE),
+                    stencil: wgpu::StencilState::default(),
+                    bias: wgpu::DepthBiasState::default(),
+                }),
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some("fs_main"),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: formats.hdr,
+                        blend: Some(blend),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let pipeline = make_pipeline(
+            "planets",
+            wgpu::BlendState {
+                color: premultiplied,
+                alpha: premultiplied,
             },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: formats.depth,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(DEPTH_COMPARE),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_main"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: formats.hdr,
-                    blend: Some(wgpu::BlendState {
-                        color: premultiplied,
-                        alpha: premultiplied,
-                    }),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+            true,
+        );
+        let inflated_pipeline = make_pipeline(
+            "planets_inflated",
+            wgpu::BlendState {
+                color: additive_color,
+                alpha: keep_alpha,
+            },
+            false,
+        );
         let bodies_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("planet_bodies"),
             size: (MAX_BODIES * std::mem::size_of::<BodyData>()) as u64,
@@ -163,9 +193,10 @@ impl PlanetsPass {
             textures,
             norms,
             pipeline,
+            inflated_pipeline,
             bind_group,
             bodies_buffer,
-            count: 0,
+            inflated: Vec::new(),
             size: [1, 1],
             warned: HashSet::new(),
         }
@@ -193,7 +224,7 @@ impl RenderPass for PlanetsPass {
                 log::warn!("corps `{id}` sans aspect défini : non dessiné");
             }
         }
-        self.count = data.len() as u32;
+        self.inflated = data.iter().map(BodyData::is_inflated).collect();
         if !data.is_empty() {
             gpu.queue
                 .write_buffer(&self.bodies_buffer, 0, bytemuck::cast_slice(&data));
@@ -208,7 +239,7 @@ impl RenderPass for PlanetsPass {
         targets: &FrameTargets<'_>,
         encoder: &mut wgpu::CommandEncoder,
     ) {
-        if self.count == 0 {
+        if self.inflated.is_empty() {
             return;
         }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -234,9 +265,13 @@ impl RenderPass for PlanetsPass {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &self.bind_group, &[]);
-        for index in 0..self.count {
+        for (index, &inflated) in (0u32..).zip(&self.inflated) {
+            pass.set_pipeline(if inflated {
+                &self.inflated_pipeline
+            } else {
+                &self.pipeline
+            });
             pass.draw(0..3, index..index + 1);
         }
     }

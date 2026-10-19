@@ -6,6 +6,12 @@
 // - caméra dans l'atmosphère, géométrie à moins de 128 km : perspective aérienne (froxels) ;
 // - sinon (espace, limbe, géométrie lointaine) : intégration par pas le long du rayon, deux segments coupés au point
 //   de plus grande proximité du centre (là où la densité est maximale), pas plus fins vers ce point.
+//
+// Pixel de bord d'une planète (alpha HDR = couverture entre 0 et 1) : la part `1 - couverture` du pixel voit le ciel, pas
+// le sol ; sa luminance est lue le long du rayon rasant l'horizon et mélangée à celle du chemin vers le sol.
+//
+// Perspective aérienne et horizon : un pixel hors sol dont l'empreinte bilinéaire contient des froxels dont le rayon
+// touche le sol (froxels arrêtés au sol, donc très différents) est intégré directement par `march_path`.
 
 @group(0) @binding(0) var<uniform> frame: FrameUniform;
 @group(0) @binding(1) var transmittance_lut: texture_2d<f32>;
@@ -24,6 +30,7 @@ const MAX_STEPS: i32 = 32;
 const STEP_KM: f32 = 16.0;
 const AERIAL_RANGE_KM: f32 = 128.0;
 const FAR_KM: f32 = 1.0e30;
+const AP_XY: f32 = 32.0;
 
 @vertex
 fn vs_main(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> {
@@ -51,10 +58,42 @@ fn march_path(cam: vec3<f32>, dir: vec3<f32>, t0: f32, t1: f32, sun: vec3<f32>, 
     return integrate_sky(cam, dir, t0, t1, sun, sun_e, steps_for(t1 - t0), refine, transmittance_lut, multiscat_lut, samp);
 }
 
+// Luminance du ciel vu depuis l'intérieur de l'atmosphère (LUT sky-view), direction `dir` ne touchant pas le sol.
+fn inside_sky_luminance(cam: vec3<f32>, dir: vec3<f32>, sun: vec3<f32>) -> vec3<f32> {
+    let r_cam = length(cam);
+    let up = cam / r_cam;
+    let mu = clamp(dot(dir, up), -1.0, 1.0);
+    let dir_h = dir - up * mu;
+    let sun_h = sun - up * dot(sun, up);
+    var light_view = 1.0;
+    let len_d = length(dir_h);
+    let len_s = length(sun_h);
+    if (len_d > 1.0e-5 && len_s > 1.0e-5) {
+        light_view = dot(dir_h, sun_h) / (len_d * len_s);
+    }
+    return lookup_skyview(skyview_lut, samp, r_cam, mu, light_view);
+}
+
+// Vrai si l'un des quatre froxels de l'empreinte bilinéaire de `uv` a un rayon qui touche le sol.
+fn footprint_touches_ground(uv: vec2<f32>, cam: vec3<f32>) -> bool {
+    let base = floor(uv * AP_XY - vec2<f32>(0.5));
+    for (var j = 0; j < 2; j = j + 1) {
+        for (var i = 0; i < 2; i = i + 1) {
+            let centre = clamp((base + vec2<f32>(f32(i), f32(j)) + vec2<f32>(0.5)) / AP_XY, vec2<f32>(0.5) / AP_XY, vec2<f32>(1.0) - vec2<f32>(0.5) / AP_XY);
+            if (ray_sphere_nearest(cam, view_ray(centre, frame), BOTTOM_KM) > 0.0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 @fragment
 fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let px = vec2<i32>(frag.xy);
-    let scene = textureLoad(scene_tex, px, 0).rgb;
+    let scene_rgba = textureLoad(scene_tex, px, 0);
+    let scene = scene_rgba.rgb;
+    let cover = scene_rgba.a;
     if (frame.misc.x < 0.5) {
         return vec4<f32>(scene, 1.0);
     }
@@ -100,19 +139,10 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let blocked = hits_ground || t_scene < t_top_far;
     if (inside && !blocked) {
         // Ciel : sky-view + transmittance jusqu'au sommet de l'atmosphère.
-        let up = cam / r_cam;
-        let mu = clamp(dot(dir, up), -1.0, 1.0);
-        let dir_h = dir - up * mu;
-        let sun_h = sun - up * dot(sun, up);
-        var light_view = 1.0;
-        let len_d = length(dir_h);
-        let len_s = length(sun_h);
-        if (len_d > 1.0e-5 && len_s > 1.0e-5) {
-            light_view = dot(dir_h, sun_h) / (len_d * len_s);
-        }
-        l = lookup_skyview(skyview_lut, samp, r_cam, mu, light_view);
+        let mu = clamp(dot(dir, cam / r_cam), -1.0, 1.0);
+        l = inside_sky_luminance(cam, dir, sun);
         t = lookup_transmittance(transmittance_lut, samp, r_cam, mu);
-    } else if (inside && t1 <= AERIAL_RANGE_KM) {
+    } else if (inside && t1 <= AERIAL_RANGE_KM && (hits_ground || !footprint_touches_ground(uv, cam))) {
         // Perspective aérienne. Le froxel k contient la valeur à la distance (k + 1) * 4 km.
         let slices = AP_SLICES;
         let w_first = 0.5 / slices;
@@ -126,6 +156,31 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         let m = march_path(cam, dir, t0, t1, sun, sun_e);
         l = m.luminance;
         t = m.transmittance;
+    }
+    // Pixel de bord de la planète qui porte l'atmosphère (la profondeur écrite est celle du sol ou de la tangente
+    // d'horizon ; le limbe d'une Lune ou d'un autre corps, bien plus loin, n'est pas concerné) : la part de ciel
+    // (1 - couverture) lit le ciel le long du rayon rasant l'horizon, à un demi-pixel au-dessus.
+    // Distance de la tangente d'horizon, forme stable (r - R)(r + R) : r^2 - R^2 perd tous ses chiffres à 2 m d'altitude.
+    var t_planet = sqrt(max((r_cam - BOTTOM_KM) * (r_cam + BOTTOM_KM), 0.0));
+    if (hits_ground) {
+        t_planet = t_ground;
+    }
+    // Tolérance de 30 % : à 2 m d'altitude, la position f32 de la caméra (km, résolution 0,5 m) fait varier la distance
+    // d'horizon de ~12 % ; la Lune ou tout autre corps est des millions de fois plus loin.
+    let is_planet_edge = abs(t_scene - t_planet) <= 0.3 * t_planet + 0.05;
+    if (depth > 0.0 && is_planet_edge && cover > 0.001 && cover < 0.999) {
+        let pixel_angle = 2.0 * frame.proj.y / frame.proj.w;
+        let grazing = grazing_direction(cam, dir, 0.5 * pixel_angle);
+        var l_sky = vec3<f32>(0.0);
+        if (inside) {
+            l_sky = inside_sky_luminance(cam, grazing, sun);
+        } else {
+            let t_in = ray_sphere_nearest(cam, grazing, TOP_KM);
+            if (t_in >= 0.0) {
+                l_sky = march_path(cam, grazing, t_in, ray_sphere_far(cam, grazing, TOP_KM), sun, sun_e).luminance;
+            }
+        }
+        l = cover * l + (1.0 - cover) * l_sky;
     }
     return vec4<f32>(scene * t + l, 1.0);
 }
