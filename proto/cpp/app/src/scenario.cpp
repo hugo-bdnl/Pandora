@@ -5,6 +5,7 @@
 #include <limits>
 #include <nlohmann/json.hpp>
 #include <numbers>
+#include <stdexcept>
 
 #include "scenario_impl.hpp"
 
@@ -114,12 +115,20 @@ public:
         const glm::dvec3 up = glm::cross(right, forward);
 
         const double altitude = nearest_surface_distance(context.scene);
-        const double speed = std::max(altitude, 1.0) * 0.8 * (in.fast ? 10.0 : 1.0);
+        // Vitesse plafonnee (kMaxSpeedMps) : evite tout depassement des cellules i64 apres un long
+        // vol.
+        const double speed =
+            std::min(std::max(altitude, 1.0) * 0.8 * (in.fast ? 10.0 : 1.0), kMaxSpeedMps);
         glm::dvec3 move(0.0);
         move += forward * (static_cast<double>(in.forward) - static_cast<double>(in.back));
         move += right * (static_cast<double>(in.right) - static_cast<double>(in.left));
         move += up * (static_cast<double>(in.up) - static_cast<double>(in.down));
+        const coords::UniversePos previous = position_;
         position_ = position_.add(move * speed * context.dt_s);
+        // Position plafonnee : au-dela de kMaxDistanceM de l'origine le deplacement est annule.
+        if (glm::length(coords::to_meters(position_)) > kMaxDistanceM) {
+            position_ = previous;
+        }
 
         out.camera = render::look_at_pose(position_, forward, world_up);
         out.altitude_m = nearest_surface_distance(context.scene);
@@ -142,6 +151,8 @@ public:
 
 private:
     static constexpr double kLookRadPerPixel = 0.0025;
+    static constexpr double kMaxSpeedMps = 1.0e24;
+    static constexpr double kMaxDistanceM = 1.0e27;
 
     // Distance du centre camera a la surface du corps le plus proche (m, minimum 0).
     double nearest_surface_distance(const SceneView& scene) const {
@@ -189,10 +200,12 @@ std::unique_ptr<ScenarioDriver> make_scenario_driver(const Options& options) {
         case Scenario::Jitter:
             return make_jitter_driver();
         case Scenario::Zfight:
-            return make_zfight_driver(options.warmup_s + options.duration_s);
-        case Scenario::Drawcalls:
+            return make_zfight_driver(options.warmup_s, options.duration_s);
         case Scenario::Shots:
+            return make_shots_driver();
         case Scenario::Stars:
+            return make_stars_driver(options);
+        case Scenario::Drawcalls:
             break;
     }
     return std::make_unique<PendingDriver>();

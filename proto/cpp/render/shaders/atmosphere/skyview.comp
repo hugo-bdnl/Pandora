@@ -1,0 +1,30 @@
+#version 460
+// LUT sky-view (192 x 108) : luminance du ciel depuis la camera, par direction (Hillaire 2020
+// sec. 5.3). Recalculee a chaque frame quand la camera est dans l'atmosphere.
+#define ATMOS_USE_LUTS
+#include "atmosphere/atmosphere_common.glsl"
+#include "atmosphere/atmosphere_frame.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 10, rgba16f) uniform writeonly image2D out_img;
+
+void main() {
+    const ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    if (px.x >= int(SKY_W) || px.y >= int(SKY_H)) {
+        return;
+    }
+    const float r = frame.up_r.w;
+    float a;
+    float phi;
+    skyViewParams((vec2(px) + 0.5) / vec2(SKY_W, SKY_H), r, a, phi);
+    // Repere local : verticale = +Y, Soleil dans le plan XY.
+    const float sunCos = clamp(dot(frame.up_r.xyz, frame.sun.xyz), -1.0, 1.0);
+    const vec3 sun = vec3(sqrt(max(1.0 - sunCos * sunCos, 0.0)), sunCos, 0.0);
+    const vec3 dir = vec3(sin(a) * cos(phi), cos(a), sin(a) * sin(phi));
+    const vec3 P = vec3(0.0, r, 0.0);
+    const float tGround = raySphereNearest(P, dir, BOTTOM_RADIUS);
+    const float tMax = tGround > 0.0 ? tGround : rayExitDistance(P, dir, TOP_RADIUS);
+    vec3 throughput;
+    const vec3 L = integrateSky(P, dir, sun, 0.0, tMax, 32, throughput);
+    imageStore(out_img, px, vec4(L, 1.0));
+}

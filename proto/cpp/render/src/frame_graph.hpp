@@ -17,8 +17,10 @@
 
 namespace pandora::render {
 
-// kPassSlotCount emplacements => kPassSlotCount + 1 timestamps.
-inline constexpr std::uint32_t kTimestampCount = kPassSlotCount + 1;
+// Timestamps : 0 = debut de frame, 1 = fin des `prepare` (ts[1]-ts[0] = prepare_ms, hors colonnes
+// par passe), puis un par emplacement : kPassSlotCount + 2 requetes. gpu_total_ms = dernier -
+// premier.
+inline constexpr std::uint32_t kTimestampCount = kPassSlotCount + 2;
 
 class FrameGraph {
 public:

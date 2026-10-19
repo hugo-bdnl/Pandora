@@ -17,6 +17,7 @@ namespace pandora::app {
 namespace {
 
 constexpr std::uint8_t kChannelOn = 128;
+constexpr double kCameraDistanceM = 2.0;  // camera - centre du cube (jitter)
 
 std::ofstream open_csv(const std::filesystem::path& path) {
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
@@ -27,16 +28,30 @@ std::ofstream open_csv(const std::filesystem::path& path) {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// jitter : cube de 1 m a 1e26 m de l'origine, camera fixe a 1 m de sa face ; masque relu a chaque
-// frame.
+// jitter : cube de 1 m a 1e26 m de l'origine, camera fixe a 2 m de son centre (spec 4.3) ; masque
+// relu a chaque frame.
 class JitterDriver final : public ScenarioDriver {
 public:
-    void update(const ScenarioContext& /*context*/, ScenarioFrame& out) override {
-        const coords::UniversePos cube_center = coords::from_meters({1.0e26, 0.0, 0.0});
-        // Camera a 1 m de la face avant du cube (centre a 1,5 m), regard le long de -Z.
-        out.camera = render::look_at_pose(cube_center.add({0.0, 0.0, 1.5}), {0.0, 0.0, -1.0},
-                                          {0.0, 1.0, 0.0});
-        out.altitude_m = 1.0;
+    void update(const ScenarioContext& context, ScenarioFrame& out) override {
+        // Spec 4.5 : cube et camera sont exprimes relativement a une reference qui change a chaque
+        // frame (la Terre fournie par BodySource) + 1e26 m sur un axe fixe ; leur pose est
+        // recalculee a chaque frame par UniversePos::add (puis sub cote rendu).
+        coords::UniversePos reference;
+        bool found = false;
+        for (std::size_t i = 0; i < context.scene.bodies.size(); ++i) {
+            if (context.scene.bodies[i].kind == render::BodyKind::Earth) {
+                reference = coords::from_meters(context.scene.positions[i]);
+                found = true;
+            }
+        }
+        if (!found) {
+            throw std::runtime_error("scenario jitter : la Terre est absente de la scene");
+        }
+        const coords::UniversePos cube_center = reference.add({1.0e26, 0.0, 0.0});
+        // Camera a 2 m du centre du cube (1,5 m de sa face avant), regard le long de -Z.
+        out.camera = render::look_at_pose(cube_center.add({0.0, 0.0, kCameraDistanceM}),
+                                          {0.0, 0.0, -1.0}, {0.0, 1.0, 0.0});
+        out.altitude_m = kCameraDistanceM;
         WorldInstance cube;
         cube.position = cube_center;
         cube.color = glm::vec4(1.0F);
@@ -71,9 +86,9 @@ public:
 
     void finish(const std::filesystem::path& out_dir) override {
         std::ofstream out = open_csv(out_dir / "centroid.csv");
-        out << "frame,cx_px,cy_px\n";
+        out << "frame,cx_px,cy_px,mask_px\n";
         for (const Row& r : rows_) {
-            out << std::format("{},{:.9f},{:.9f}\n", r.frame, r.cx, r.cy);
+            out << std::format("{},{:.9f},{:.9f},{}\n", r.frame, r.cx, r.cy, r.pixels);
         }
     }
 
@@ -85,7 +100,8 @@ public:
         return {{"capturedFrames", rows_.size()},
                 {"maskPixelsMin", rows_.empty() ? 0 : min_pixels},
                 {"cubeCentreM", 1.0e26},
-                {"cameraDistanceToFaceM", 1.0}};
+                {"cameraDistanceToCentreM", kCameraDistanceM},
+                {"cameraDistanceToFaceM", kCameraDistanceM - 0.5}};
     }
 
 private:
@@ -99,13 +115,14 @@ private:
 };
 
 // ---------------------------------------------------------------------------------------------------
-// zfight : deux quads paralleles distants de 1 m, vus a 10 m sous 30 degres. L'avant est rouge,
-// l'arriere bleu. On compte les pixels bleus dans l'empreinte du rouge (bord de 2 px exclu), a
-// l'origine puis a 1e26 m.
+// zfight : deux quads paralleles distants de 1 m, vus a 10 m sous 30 degres d'elevation (rasant).
+// L'avant est rouge, l'arriere bleu. On compte les pixels bleus dans l'empreinte du rouge (bord de
+// 2 px exclu), a l'origine puis a 1e26 m.
 constexpr double kQuadHalfM = 3.0;
 constexpr double kQuadGapM = 1.0;
 constexpr double kViewDistanceM = 10.0;
-constexpr double kViewAngleRad = 0.5235987755982988;  // 30 degres
+constexpr double kElevationRad =
+    0.5235987755982988;  // 30 degres au-dessus du plan des quads (60 de la normale)
 constexpr double kEdgeMarginPx = 2.0;
 constexpr std::uint64_t kPngFrame = 5;  // capture PNG de la 5e frame de chaque phase
 
@@ -113,11 +130,11 @@ enum class Phase : std::uint8_t { Origin, Far };
 
 class ZfightDriver final : public ScenarioDriver {
 public:
-    explicit ZfightDriver(double total_s) : total_s_(total_s) {}
+    ZfightDriver(double warmup_s, double duration_s) : switch_s_(warmup_s + duration_s * 0.5) {}
 
     void update(const ScenarioContext& context, ScenarioFrame& out) override {
-        const Phase phase =
-            (total_s_ > 0.0 && context.t_s >= total_s_ * 0.5) ? Phase::Far : Phase::Origin;
+        // Spec 4.5 : bascule origin -> far a warmup_s + duration_s / 2.
+        const Phase phase = context.t_s >= switch_s_ ? Phase::Far : Phase::Origin;
         if (phases_.size() <= context.frame) {
             phases_.resize(context.frame + 1, Phase::Origin);
         }
@@ -181,7 +198,7 @@ public:
                 }
             }
         }
-        rows_.push_back({image.frame, phase, blue});
+        rows_.push_back({image.frame, phase, blue, red, footprint});
         const double coverage =
             footprint > 0 ? static_cast<double>(red) / static_cast<double>(footprint) : 0.0;
         coverage_min_ = std::min(coverage_min_, coverage);
@@ -194,10 +211,11 @@ public:
 
     void finish(const std::filesystem::path& out_dir) override {
         std::ofstream out = open_csv(out_dir / "zfight.csv");
-        out << "frame,phase,blue_px\n";
+        out << "frame,phase,blue_px,red_px,footprint_px\n";
         for (const Row& r : rows_) {
-            out << std::format("{},{},{}\n", r.frame, r.phase == Phase::Origin ? "origin" : "far",
-                               r.blue);
+            out << std::format("{},{},{},{},{}\n", r.frame,
+                               r.phase == Phase::Origin ? "origin" : "far", r.blue, r.red,
+                               r.footprint);
         }
         if (!origin_png_.rgba.empty()) {
             render::write_png(out_dir / "zfight-origin.png", origin_png_);
@@ -219,7 +237,8 @@ public:
                 {"quadSizeM", 2.0 * kQuadHalfM},
                 {"gapM", kQuadGapM},
                 {"viewDistanceM", kViewDistanceM},
-                {"viewAngleDeg", 30.0},
+                {"elevationAboveQuadPlaneDeg", 30.0},
+                {"coverageRequired", 0.99},
                 {"edgeMarginPx", kEdgeMarginPx}};
     }
 
@@ -228,11 +247,13 @@ private:
         std::uint64_t frame = 0;
         Phase phase = Phase::Origin;
         std::uint64_t blue = 0;
+        std::uint64_t red = 0;
+        std::uint64_t footprint = 0;
     };
 
     // Position de la camera dans le repere du quad (m) : 10 m, 30 degres de la normale (+Z).
     static glm::dvec3 camera_local() {
-        return kViewDistanceM * glm::dvec3(std::sin(kViewAngleRad), 0.0, std::cos(kViewAngleRad));
+        return kViewDistanceM * glm::dvec3(std::cos(kElevationRad), 0.0, std::sin(kElevationRad));
     }
 
     // Projette en pixels (f64) les 4 coins du quad rouge, avec les memes conventions que la
@@ -284,7 +305,7 @@ private:
         return true;
     }
 
-    double total_s_;
+    double switch_s_;
     std::vector<Phase> phases_;
     std::vector<Row> rows_;
     double coverage_min_ = 1.0;
@@ -301,8 +322,8 @@ std::unique_ptr<ScenarioDriver> make_jitter_driver() {
     return std::make_unique<JitterDriver>();
 }
 
-std::unique_ptr<ScenarioDriver> make_zfight_driver(double total_s) {
-    return std::make_unique<ZfightDriver>(total_s);
+std::unique_ptr<ScenarioDriver> make_zfight_driver(double warmup_s, double duration_s) {
+    return std::make_unique<ZfightDriver>(warmup_s, duration_s);
 }
 
 }  // namespace pandora::app

@@ -1,0 +1,45 @@
+#version 460
+// Perspective aerienne : volume de froxels 32^3 aligne sur l'ecran (Hillaire 2020 sec. 5.4). Un fil
+// par colonne (x, y) parcourt les 32 tranches ; la tranche k stocke la diffusion cumulee et la
+// transmittance (par canal) jusqu'a la distance d_k = dmax * ((k + 1) / 32)^2.
+#define ATMOS_USE_LUTS
+#include "atmosphere/atmosphere_common.glsl"
+#include "atmosphere/atmosphere_frame.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 11, rgba16f) uniform writeonly image3D out_scatter;
+layout(set = 0, binding = 12, rgba16f) uniform writeonly image3D out_trans;
+
+void main() {
+    const ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    if (px.x >= int(AP_SIZE) || px.y >= int(AP_SIZE)) {
+        return;
+    }
+    const vec2 ndc = (vec2(px) + 0.5) / float(AP_SIZE) * 2.0 - 1.0;
+    vec3 dv;
+    const vec3 dir = pixelRay(ndc, dv);
+    const vec3 P = frame.up_r.xyz * frame.up_r.w;
+    const vec3 sun = frame.sun.xyz;
+    const float dmax = frame.proj.w;
+    const float tGround = raySphereNearest(P, dir, BOTTOM_RADIUS);
+    const float tTop = rayExitDistance(P, dir, TOP_RADIUS);
+    const float tLimit = tGround > 0.0 ? tGround : tTop;
+
+    vec3 L = vec3(0.0);
+    vec3 T = vec3(1.0);
+    float tPrev = 0.0;
+    for (int k = 0; k < int(AP_SIZE); ++k) {
+        const float s = float(k + 1) / float(AP_SIZE);
+        const float tK = min(dmax * s * s, tLimit);
+        if (tK > tPrev) {
+            vec3 segT;
+            // la diffusion de la tranche part de P + dir * tPrev : on integre depuis P avec t0 = tPrev
+            const vec3 seg = integrateSky(P, dir, sun, tPrev, tK, 4, segT);
+            L += T * seg;
+            T *= segT;
+            tPrev = tK;
+        }
+        imageStore(out_scatter, ivec3(px, k), vec4(L, 1.0));
+        imageStore(out_trans, ivec3(px, k), vec4(T, 1.0));
+    }
+}

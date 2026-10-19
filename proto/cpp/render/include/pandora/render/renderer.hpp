@@ -43,13 +43,15 @@ struct FrameInputs {
     std::vector<BodyState> bodies;
     glm::vec3 sun_direction{1.0F, 0.0F, 0.0F};
     std::vector<DebugInstance> debug_instances;
-    bool capture = false;  // capturer cette frame en RGBA8 (relue plus tard, voir take_captures)
+    bool screenshot = false;  // copie de l'image finale (sans UI), renvoyee par take_captures()
+    bool capture = false;     // capturer cette frame en RGBA8 (relue plus tard, voir take_captures)
 };
 
 // Temps GPU d'une frame terminee (requetes de timestamp).
 struct GpuFrameTimes {
     std::uint64_t frame = 0;
-    double total_ms = 0.0;
+    double total_ms = 0.0;    // debut de frame -> fin de frame, prepare compris
+    double prepare_ms = 0.0;  // commandes GPU des `prepare` (hors pass_ms)
     std::array<double, kPassSlotCount> pass_ms{};
 };
 

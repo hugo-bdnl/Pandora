@@ -2,6 +2,7 @@
 
 #include <GLFW/glfw3.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -18,6 +19,7 @@
 #include "pandora/app/body_source.hpp"
 #include "pandora/app/frame_log.hpp"
 #include "pandora/app/options.hpp"
+#include "pandora/app/orientation.hpp"
 #include "pandora/app/scenario.hpp"
 #include "pandora/render/camera.hpp"
 #include "pandora/render/renderer.hpp"
@@ -60,7 +62,7 @@ std::string git_commit() {
 nlohmann::json make_run_json(const Options& options, const render::AdapterInfo& adapter,
                              const render::ValidationCounters& validation,
                              const ScenarioDriver& driver, std::size_t frames, double wall_s,
-                             double epoch_tdb_s) {
+                             double epoch_tdb_s, std::vector<double> prepare_ms) {
     nlohmann::json json;
     json["schema"] = "pandora-run/1";
     json["variant"] = "cpp";
@@ -86,6 +88,8 @@ nlohmann::json make_run_json(const Options& options, const render::AdapterInfo& 
     json["epochTdbS"] = epoch_tdb_s;
     json["warpYearsPerS"] = options.warp_years_per_s;
     json["frames"] = frames;
+    std::sort(prepare_ms.begin(), prepare_ms.end());
+    json["gpuPrepareMsMedian"] = prepare_ms.empty() ? 0.0 : prepare_ms[prepare_ms.size() / 2];
     json["wallS"] = wall_s;
     json["adapterDetails"] = {{"driverName", adapter.driver_name},
                               {"driverInfo", adapter.driver_info},
@@ -103,12 +107,14 @@ nlohmann::json make_run_json(const Options& options, const render::AdapterInfo& 
     return json;
 }
 
-void apply_gpu_times(render::Renderer& renderer, std::vector<FrameRow>& rows) {
+void apply_gpu_times(render::Renderer& renderer, std::vector<FrameRow>& rows,
+                     std::vector<double>& prepare_ms) {
     for (const render::GpuFrameTimes& times : renderer.take_gpu_times()) {
         if (times.frame < rows.size()) {
             FrameRow& row = rows[times.frame];
             row.gpu_total_ms = times.total_ms;
             row.gpu_pass_ms = times.pass_ms;
+            prepare_ms.push_back(times.prepare_ms);
         }
     }
 }
@@ -135,7 +141,7 @@ InputState read_input(const render::Window& window, double& last_x, double& last
 
 // Corps, direction du Soleil et geometrie de test de la frame (positions universelles -> relatif
 // camera).
-void fill_inputs(render::FrameInputs& inputs, const coords::UniversePos& camera,
+void fill_inputs(render::FrameInputs& inputs, const coords::UniversePos& camera, double t_tdb_s,
                  std::span<const BodyInfo> infos, std::span<const glm::dvec3> positions,
                  const std::vector<WorldInstance>& world) {
     inputs.bodies.clear();
@@ -144,6 +150,8 @@ void fill_inputs(render::FrameInputs& inputs, const coords::UniversePos& camera,
         body.index = static_cast<std::uint32_t>(i);
         body.kind = infos[i].kind;
         body.radius_m = infos[i].radius_m;
+        body.albedo = infos[i].albedo;
+        body.orientation = body_orientation(infos[i].id, t_tdb_s);
         body.position = coords::from_meters(positions[i]);
         body.camera_relative_m = body.position.to_camera_relative_f32(camera);
         inputs.bodies.push_back(body);
@@ -170,8 +178,8 @@ double distance_to_earth_m(const coords::UniversePos& camera,
 int run(const Options& options) {
     const std::filesystem::path out_dir(options.out_dir);
     std::filesystem::create_directories(out_dir);
-    FixedBodySource source(std::string(PANDORA_SHARED_DIR) + "/data/scenes/" + options.scene +
-                           "-massive.json");
+    KinematicBodySource source(std::string(PANDORA_SHARED_DIR) + "/data/scenes/" + options.scene +
+                               "-massive.json");
     auto driver = make_scenario_driver(options);
     if (!driver->implemented()) {
         std::cerr << "pandora-proto : scenario '" << to_string(options.scenario)
@@ -185,10 +193,9 @@ int run(const Options& options) {
                               render::RendererConfig{options.present, options.validation,
                                                      PANDORA_SHADER_DIR, PANDORA_SHARED_DIR},
                               validation);
-    const double aspect = static_cast<double>(renderer.context().extent.width) /
-                          static_cast<double>(renderer.context().extent.height);
 
     std::vector<FrameRow> rows;
+    std::vector<double> prepare_ms;  // commandes GPU des `prepare`, hors colonnes par passe
     std::vector<glm::dvec3> positions(source.bodies().size());
     render::FrameInputs inputs;
     ScenarioFrame scenario_frame;
@@ -223,17 +230,24 @@ int run(const Options& options) {
         context.t_s = t_s;
         context.dt_s = first_frame ? dt_s : 0.0;
         context.frame = rows.size();
+        context.t_tdb_s = t_tdb;
         context.total_s = total_s;
         context.input = read_input(window, cursor_x, cursor_y);
         context.scene = SceneView{source.bodies(), positions};
         scenario_frame.instances.clear();
         scenario_frame.capture = false;
+        scenario_frame.screenshot = false;
         driver->update(context, scenario_frame);
 
         inputs.t_tdb_s = t_tdb;
+        // Aspect recalcule a chaque frame depuis l'extent courant (redimensionnement, recreation).
+        const render::RenderContext& render_context = renderer.context();
+        const double aspect = static_cast<double>(render_context.extent.width) /
+                              static_cast<double>(render_context.extent.height);
         inputs.camera = render::make_camera_data(scenario_frame.camera, aspect);
         inputs.capture = scenario_frame.capture;
-        fill_inputs(inputs, scenario_frame.camera.position, source.bodies(), positions,
+        inputs.screenshot = scenario_frame.screenshot;
+        fill_inputs(inputs, scenario_frame.camera.position, t_tdb, source.bodies(), positions,
                     scenario_frame.instances);
         inputs.ui.fps = fps;
         inputs.ui.cpu_frame_ms = rows.empty() ? 0.0 : dt_s * 1000.0;
@@ -270,14 +284,14 @@ int run(const Options& options) {
             fps_window_frames = 0;
             fps_window_start = frame_start;
         }
-        apply_gpu_times(renderer, rows);
+        apply_gpu_times(renderer, rows, prepare_ms);
         for (const render::CapturedFrame& capture : renderer.take_captures()) {
             driver->on_capture(capture);
         }
     }
 
     renderer.finish();
-    apply_gpu_times(renderer, rows);
+    apply_gpu_times(renderer, rows, prepare_ms);
     for (const render::CapturedFrame& capture : renderer.take_captures()) {
         driver->on_capture(capture);
     }
@@ -292,7 +306,7 @@ int run(const Options& options) {
     driver->finish(out_dir);
     write_frames_csv(out_dir / "frames.csv", rows);
     const nlohmann::json report = make_run_json(options, renderer.adapter(), validation, *driver,
-                                                rows.size(), wall_s, epoch_tdb_s);
+                                                rows.size(), wall_s, epoch_tdb_s, prepare_ms);
     std::ofstream out(out_dir / "run.json", std::ios::binary | std::ios::trunc);
     out << report.dump(2) << '\n';
     out.flush();

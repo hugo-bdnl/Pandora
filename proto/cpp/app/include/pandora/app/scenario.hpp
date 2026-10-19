@@ -52,6 +52,7 @@ struct ScenarioContext {
     double t_s = 0.0;   // secondes depuis la premiere frame
     double dt_s = 0.0;  // depuis la frame precedente
     std::uint64_t frame = 0;
+    double t_tdb_s = 0.0;  // temps TDB presente (secondes depuis J2000)
     double total_s = 0.0;  // warmup + duree (0 : illimite)
     InputState input;
     SceneView scene;
@@ -62,6 +63,7 @@ struct ScenarioFrame {
     double altitude_m = 0.0;
     std::vector<WorldInstance> instances;
     bool capture = false;
+    bool screenshot = false;  // image finale (sans UI) a relire, voir FrameInputs::screenshot
 };
 
 class ScenarioDriver {

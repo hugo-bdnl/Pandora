@@ -83,10 +83,12 @@ Allocator::~Allocator() {
 
 VulkanDevice::VulkanDevice(GLFWwindow* window, bool validation, ValidationCounters& counters) {
     // Couche installee ? Sinon on continue sans : run.json aura requested=true et layerActive=false
-    // (CA-25 echoue).
+    // (CA-25 echoue). "Installee" ne suffit pas : layerActive est etabli plus bas par une sonde (un
+    // appel invalide doit declencher un message de la couche).
     const auto system_info = vkb::SystemInfo::get_system_info();
-    validation_layer_active =
+    const bool layer_available =
         validation && system_info.has_value() && system_info->validation_layers_available;
+    validation_layer_active = false;
     vkb::Instance vkb_instance = build_instance(window, validation, counters);
     instance = vk::raii::Instance(context, vkb_instance.instance);
     if (vkb_instance.debug_messenger != VK_NULL_HANDLE) {
@@ -101,12 +103,17 @@ VulkanDevice::VulkanDevice(GLFWwindow* window, bool validation, ValidationCounte
         surface = vk::raii::SurfaceKHR(instance, raw_surface);
     }
 
+    VkPhysicalDeviceFeatures features10{};
+    features10.samplerAnisotropy = VK_TRUE;  // textures de surface (G3)
+    features10.dualSrcBlend = VK_TRUE;       // composition de l'atmosphere : L + T * fond (G3)
     VkPhysicalDeviceVulkan13Features features13{};
     features13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
     features13.dynamicRendering = VK_TRUE;
     features13.synchronization2 = VK_TRUE;
+    features13.shaderDemoteToHelperInvocation = VK_TRUE;  // `discard` des impostors (SPIR-V 1.6)
     vkb::PhysicalDeviceSelector selector(vkb_instance);
     selector.set_minimum_version(1, 3)
+        .set_required_features(features10)
         .set_required_features_13(features13)
         .add_required_extension("VK_KHR_dynamic_rendering");  // exige par le backend Dear ImGui
     if (window != nullptr) {
@@ -122,6 +129,18 @@ VulkanDevice::VulkanDevice(GLFWwindow* window, bool validation, ValidationCounte
     physical = vk::raii::PhysicalDevice(instance, vkb_physical.physical_device);
     device = vk::raii::Device(physical, vkb_device.device);
     queue = vk::raii::Queue(device, queue_family, 0);
+
+    if (layer_available) {
+        counters.begin_probe();
+        bool aborted = false;
+        try {
+            const vk::BufferCreateInfo invalid({}, 0, vk::BufferUsageFlagBits::eUniformBuffer);
+            const vk::raii::Buffer probe_buffer(device, invalid);
+        } catch (const vk::ValidationFailedError&) {
+            aborted = true;  // attendu : la couche a abandonne l'appel (callback VK_TRUE)
+        }
+        validation_layer_active = counters.end_probe() > 0 && aborted;
+    }
 
     if (window != nullptr && !physical.getSurfaceSupportKHR(queue_family, *surface)) {
         throw std::runtime_error("la file graphique ne supporte pas la presentation");

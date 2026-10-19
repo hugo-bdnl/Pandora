@@ -5,6 +5,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace pandora::render {
@@ -123,6 +124,12 @@ private:
     void* mapped_ = nullptr;
 };
 
+void swap_red_blue(std::vector<std::uint8_t>& pixels) {
+    for (std::size_t i = 0; i + 3 < pixels.size(); i += 4) {
+        std::swap(pixels[i], pixels[i + 2]);
+    }
+}
+
 }  // namespace
 
 struct DebugRenderer::Impl {
@@ -142,6 +149,8 @@ struct DebugRenderer::Impl {
     std::vector<std::unique_ptr<HostBuffer>> host_buffers;
     std::vector<std::uint64_t> pending_frame;  // numero de frame en attente par emplacement
     std::vector<bool> pending;
+    std::vector<bool> pending_bgra;  // la copie vient de la swapchain (B8G8R8A8) : permuter R et B
+    std::vector<CapturedFrame> orphaned;  // captures sauvees avant une recreation des cibles
 
     explicit Impl(const RenderContext& ctx)
         : device(ctx.device),
@@ -161,6 +170,7 @@ struct DebugRenderer::Impl {
         capture_pipeline = make_pipeline(kCaptureFormat, ctx.depth_format);
         pending_frame.assign(ctx.frames_in_flight, 0);
         pending.assign(ctx.frames_in_flight, false);
+        pending_bgra.assign(ctx.frames_in_flight, false);
         create_capture_targets(ctx);
     }
 
@@ -238,8 +248,27 @@ DebugRenderer::DebugRenderer(const RenderContext& context)
 DebugRenderer::~DebugRenderer() = default;
 
 void DebugRenderer::on_resize(const RenderContext& context) {
-    impl_->create_capture_targets(context);
-    impl_->pending.assign(context.frames_in_flight, false);
+    Impl& s = *impl_;
+    if (context.extent.width == s.extent.width && context.extent.height == s.extent.height) {
+        return;
+    }
+    // Le device est au repos (Renderer::recreate) : on sauve les captures en attente avant de
+    // detruire les tampons, elles seront rendues par harvest().
+    for (std::uint32_t i = 0; i < s.pending.size(); ++i) {
+        if (s.pending[i]) {
+            CapturedFrame saved;
+            saved.frame = s.pending_frame[i];
+            saved.width = s.extent.width;
+            saved.height = s.extent.height;
+            s.host_buffers[i]->read(saved.rgba);
+            if (s.pending_bgra[i]) {
+                swap_red_blue(saved.rgba);  // copie de swapchain (B8G8R8A8)
+            }
+            s.orphaned.push_back(std::move(saved));
+            s.pending[i] = false;
+        }
+    }
+    s.create_capture_targets(context);
 }
 
 void DebugRenderer::record_overlay(FrameContext& frame) {
@@ -304,11 +333,47 @@ void DebugRenderer::record_capture(FrameContext& frame) {
         VK_QUEUE_FAMILY_IGNORED, s.host_buffers[frame.frame_index]->buffer(), 0, VK_WHOLE_SIZE);
     cmd.pipelineBarrier2(vk::DependencyInfo({}, {}, to_host));
     s.pending[frame.frame_index] = true;
+    s.pending_bgra[frame.frame_index] = false;
+    s.pending_frame[frame.frame_index] = frame.frame_number;
+}
+
+void DebugRenderer::record_screenshot(FrameContext& frame) {
+    if (!frame.screenshot_requested || frame.capture_requested) {
+        return;  // une seule copie par frame (le tampon hote de l'emplacement est partage)
+    }
+    Impl& s = *impl_;
+    const vk::CommandBuffer cmd = frame.cmd;
+    barrier(cmd, frame.swapchain_image, kColorRange, vk::ImageLayout::eColorAttachmentOptimal,
+            vk::ImageLayout::eTransferSrcOptimal,
+            vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+            vk::AccessFlagBits2::eColorAttachmentWrite, vk::PipelineStageFlagBits2::eCopy,
+            vk::AccessFlagBits2::eTransferRead);
+    const vk::BufferImageCopy region(
+        0, 0, 0, vk::ImageSubresourceLayers(vk::ImageAspectFlagBits::eColor, 0, 0, 1), {0, 0, 0},
+        vk::Extent3D(frame.extent, 1));
+    cmd.copyImageToBuffer(frame.swapchain_image, vk::ImageLayout::eTransferSrcOptimal,
+                          s.host_buffers[frame.frame_index]->buffer(), region);
+    barrier(cmd, frame.swapchain_image, kColorRange, vk::ImageLayout::eTransferSrcOptimal,
+            vk::ImageLayout::eColorAttachmentOptimal, vk::PipelineStageFlagBits2::eCopy,
+            vk::AccessFlagBits2::eTransferRead, vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+            vk::AccessFlagBits2::eColorAttachmentRead | vk::AccessFlagBits2::eColorAttachmentWrite);
+    const vk::BufferMemoryBarrier2 to_host(
+        vk::PipelineStageFlagBits2::eCopy, vk::AccessFlagBits2::eTransferWrite,
+        vk::PipelineStageFlagBits2::eHost, vk::AccessFlagBits2::eHostRead, VK_QUEUE_FAMILY_IGNORED,
+        VK_QUEUE_FAMILY_IGNORED, s.host_buffers[frame.frame_index]->buffer(), 0, VK_WHOLE_SIZE);
+    cmd.pipelineBarrier2(vk::DependencyInfo({}, {}, to_host));
+    s.pending[frame.frame_index] = true;
+    s.pending_bgra[frame.frame_index] = true;
     s.pending_frame[frame.frame_index] = frame.frame_number;
 }
 
 bool DebugRenderer::harvest(std::uint32_t frame_index, CapturedFrame& out) {
     Impl& s = *impl_;
+    if (!s.orphaned.empty()) {
+        out = std::move(s.orphaned.front());
+        s.orphaned.erase(s.orphaned.begin());
+        return true;
+    }
     if (frame_index >= s.pending.size() || !s.pending[frame_index]) {
         return false;
     }
@@ -317,6 +382,9 @@ bool DebugRenderer::harvest(std::uint32_t frame_index, CapturedFrame& out) {
     out.width = s.extent.width;
     out.height = s.extent.height;
     s.host_buffers[frame_index]->read(out.rgba);
+    if (s.pending_bgra[frame_index]) {
+        swap_red_blue(out.rgba);
+    }
     return true;
 }
 

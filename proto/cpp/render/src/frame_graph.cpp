@@ -113,25 +113,26 @@ void FrameGraph::record(FrameContext& frame, vk::QueryPool timestamps) {
     tonemap_.prepare(frame);
     stars_.prepare(frame);
     galaxy_.prepare(frame);
+    stamp(1);  // fin des prepare : leurs commandes GPU ne sont imputees a aucun emplacement
     atmosphere_.record_lut(frame);
-    stamp(1);
     slot_barrier(cmd);
+    stamp(2);  // apres la barriere : l'attente de fin de passe est imputee a la passe
 
     clear_hdr_and_depth(frame);
     planet_.record(frame);
-    stamp(2);
     slot_barrier(cmd);
+    stamp(3);  // apres la barriere : l'attente de fin de passe est imputee a la passe
 
     atmosphere_.record(frame);
-    stamp(3);
     slot_barrier(cmd);
+    stamp(4);  // apres la barriere : l'attente de fin de passe est imputee a la passe
 
     stars_.record(frame);
-    stamp(4);
     slot_barrier(cmd);
+    stamp(5);  // apres la barriere : l'attente de fin de passe est imputee a la passe
 
     galaxy_.record(frame);
-    stamp(5);
+    stamp(6);
 
     // Vers le tonemap : HDR en lecture, swapchain en ecriture (effacee en noir).
     image_barrier(cmd, frame.hdr_image, kColorRange, vk::ImageLayout::eColorAttachmentOptimal,
@@ -150,7 +151,8 @@ void FrameGraph::record(FrameContext& frame, vk::QueryPool timestamps) {
     // tonemap).
     debug_.record_overlay(frame);
     debug_.record_capture(frame);
-    stamp(6);
+    debug_.record_screenshot(frame);
+    stamp(7);
     slot_barrier(cmd);
 
     ui_.record(frame);
@@ -158,7 +160,7 @@ void FrameGraph::record(FrameContext& frame, vk::QueryPool timestamps) {
         cmd, frame.swapchain_image, kColorRange, vk::ImageLayout::eColorAttachmentOptimal,
         vk::ImageLayout::ePresentSrcKHR, vk::PipelineStageFlagBits2::eColorAttachmentOutput,
         vk::AccessFlagBits2::eColorAttachmentWrite, vk::PipelineStageFlagBits2::eAllCommands, {});
-    stamp(7);
+    stamp(8);
 }
 
 }  // namespace pandora::render

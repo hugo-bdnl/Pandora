@@ -24,8 +24,12 @@ public:
     // Si frame.capture_requested : dessine dans l'image de capture (couleurs unies) et la copie
     // dans un tampon hote propre a frame.frame_index.
     void record_capture(FrameContext& frame);
+    // Si frame.screenshot_requested : copie la swapchain (apres tonemap et surimpression, avant
+    // l'UI) dans le tampon hote de l'emplacement ; recuperee par harvest() en RGBA8.
+    void record_screenshot(FrameContext& frame);
     // A appeler quand la fence de l'emplacement `frame_index` est signalee : recupere la capture en
-    // attente.
+    // attente ; renvoie aussi, une par appel, les captures sauvees lors d'un redimensionnement
+    // (appeler en boucle jusqu'a false).
     bool harvest(std::uint32_t frame_index, CapturedFrame& out);
 
 private:

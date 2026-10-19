@@ -180,9 +180,10 @@ struct Renderer::Impl {
         const double to_ms = adapter.timestamp_period_ns * 1.0e-6;
         GpuFrameTimes times;
         times.frame = slot.frame_number;
-        times.total_ms = static_cast<double>(ticks[kPassSlotCount] - ticks[0]) * to_ms;
+        times.total_ms = static_cast<double>(ticks[kTimestampCount - 1] - ticks[0]) * to_ms;
+        times.prepare_ms = static_cast<double>(ticks[1] - ticks[0]) * to_ms;
         for (std::uint32_t i = 0; i < kPassSlotCount; ++i) {
-            times.pass_ms[i] = static_cast<double>(ticks[i + 1] - ticks[i]) * to_ms;
+            times.pass_ms[i] = static_cast<double>(ticks[i + 2] - ticks[i + 1]) * to_ms;
         }
         last_gpu = times;
         completed.push_back(times);
@@ -219,8 +220,9 @@ FrameResult Renderer::render_frame(const FrameInputs& inputs) {
     }
     s.harvest(slot);
     CapturedFrame captured;
-    if (s.graph->harvest_capture(s.slot_index, captured)) {
+    while (s.graph->harvest_capture(s.slot_index, captured)) {
         s.captures.push_back(std::move(captured));
+        captured = CapturedFrame{};
     }
 
     std::uint32_t width = 0;
@@ -277,6 +279,7 @@ FrameResult Renderer::render_frame(const FrameInputs& inputs) {
     frame.sun_direction = inputs.sun_direction;
     frame.debug_instances = inputs.debug_instances;
     frame.capture_requested = inputs.capture;
+    frame.screenshot_requested = inputs.screenshot;
 
     slot.cmd.reset();
     slot.cmd.begin(vk::CommandBufferBeginInfo(vk::CommandBufferUsageFlagBits::eOneTimeSubmit));
@@ -323,8 +326,9 @@ void Renderer::finish() {
         const std::uint32_t index = (impl_->slot_index + i) % kFramesInFlight;
         impl_->harvest(impl_->slots[index]);
         CapturedFrame captured;
-        if (impl_->graph->harvest_capture(index, captured)) {
+        while (impl_->graph->harvest_capture(index, captured)) {
             impl_->captures.push_back(std::move(captured));
+            captured = CapturedFrame{};
         }
     }
 }

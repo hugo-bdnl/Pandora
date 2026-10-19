@@ -8,7 +8,12 @@
 namespace pandora::app {
 
 std::unique_ptr<ScenarioDriver> make_jitter_driver();
-// total_s : duree totale du run (chauffe comprise) ; la phase `far` commence a la moitie.
-std::unique_ptr<ScenarioDriver> make_zfight_driver(double total_s);
+// La phase `far` commence a warmup_s + duration_s / 2 (spec 4.5).
+std::unique_ptr<ScenarioDriver> make_zfight_driver(double warmup_s, double duration_s);
+
+// Lot G3 (captures 1 a 3 ; 4 a 6 aux lots G4/G5) : scenario_shots.cpp.
+std::unique_ptr<ScenarioDriver> make_shots_driver();
+// Lot G4 : scenario_stars.cpp (fichier de G4, remplace le placeholder).
+std::unique_ptr<ScenarioDriver> make_stars_driver(const Options& options);
 
 }  // namespace pandora::app

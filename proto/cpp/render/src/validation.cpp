@@ -7,6 +7,10 @@
 namespace pandora::render {
 
 void ValidationCounters::record(Severity severity, const std::string& text) {
+    if (probing_.load()) {
+        ++probe_hits_;  // sonde de couche : ni erreur ni avertissement de l'application
+        return;
+    }
     if (severity == Severity::Error) {
         ++errors_;
     } else {
@@ -43,8 +47,8 @@ ValidationProbeResult run_validation_probe() {
     try {
         const vk::BufferCreateInfo invalid({}, 0, vk::BufferUsageFlagBits::eUniformBuffer);
         const vk::raii::Buffer buffer(vulkan.device, invalid);
-    } catch (const vk::SystemError&) {
-        result.invalid_call_aborted_by_layer = true;
+    } catch (const vk::ValidationFailedError&) {
+        result.invalid_call_aborted_by_layer = true;  // eErrorValidationFailedEXT, et rien d'autre
     }
     counters.set_abort_on_error(false);
     result.errors_after_invalid_call = counters.errors();

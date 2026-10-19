@@ -16,6 +16,7 @@ struct BodyInfo {
     std::string id;
     double radius_m = 0.0;
     render::BodyKind kind = render::BodyKind::Other;
+    float albedo = 0.3F;  // Lambert, corps sans texture (voir body_source.cpp pour les sources)
 };
 
 class BodySource {
@@ -27,11 +28,14 @@ public:
     [[nodiscard]] virtual std::span<const BodyInfo> bodies() const = 0;
 };
 
-// Faux source : positions figees de la scene a T0 (proto/shared/data/scenes/<scene>-massive.json).
-class FixedBodySource final : public BodySource {
+// Faux source cinematique (non physique, en attendant G5) : x(t) = x0 + v (t - T0), extrapolation
+// lineaire des etats initiaux de la scene (proto/shared/data/scenes/<scene>-massive.json). Les
+// positions changent a chaque frame, comme avec le runner physique : les ancrages (Terre) bougent
+// reellement.
+class KinematicBodySource final : public BodySource {
 public:
     // Leve std::runtime_error si le fichier est absent ou invalide.
-    explicit FixedBodySource(const std::string& scene_path);
+    explicit KinematicBodySource(const std::string& scene_path);
 
     void positions_at(double t_tdb_s, std::span<glm::dvec3> out) override;
     [[nodiscard]] std::span<const BodyInfo> bodies() const override { return infos_; }
@@ -40,6 +44,7 @@ public:
 private:
     std::vector<BodyInfo> infos_;
     std::vector<glm::dvec3> positions_;
+    std::vector<glm::dvec3> velocities_;
     double epoch_tdb_s_ = 0.0;
 };
 

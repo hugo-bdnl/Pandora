@@ -1,9 +1,9 @@
 # Genere git_commit.hpp a chaque build (cmake -P) ; le fichier n'est reecrit que si le contenu change,
-# donc rien n'est recompile inutilement. "-dirty" : fichiers suivis de proto/cpp modifies par rapport a HEAD.
+# donc rien n'est recompile inutilement. "-dirty" : fichiers de proto/cpp ou proto/shared modifies ou non suivis.
 # Le harnais peut aussi imposer la valeur a l'execution via la variable d'environnement PANDORA_GIT_COMMIT.
 execute_process(COMMAND git rev-parse HEAD WORKING_DIRECTORY "${SOURCE_DIR}"
   OUTPUT_VARIABLE commit OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-execute_process(COMMAND git status --porcelain --untracked-files=no -- proto/cpp
+execute_process(COMMAND git status --porcelain -- :/proto/cpp :/proto/shared
   WORKING_DIRECTORY "${SOURCE_DIR}" OUTPUT_VARIABLE dirty OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 if(NOT commit)
   set(commit "unknown")

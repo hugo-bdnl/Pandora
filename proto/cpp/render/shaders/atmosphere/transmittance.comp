@@ -1,0 +1,28 @@
+#version 460
+// LUT de transmittance (256 x 64) : exp(-profondeur optique) du point (r, mu) au sommet.
+#include "atmosphere/atmosphere_common.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 8, rgba16f) uniform writeonly image2D out_img;
+
+void main() {
+    const ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    if (px.x >= int(TRANS_W) || px.y >= int(TRANS_H)) {
+        return;
+    }
+    float r;
+    float mu;
+    transmittanceParams((vec2(px) + 0.5) / vec2(TRANS_W, TRANS_H), r, mu);
+    const vec3 P = vec3(0.0, r, 0.0);
+    const vec3 dir = vec3(sqrt(max(1.0 - mu * mu, 0.0)), mu, 0.0);
+    const float tMax = rayExitDistance(P, dir, TOP_RADIUS);
+    const int steps = 64;
+    vec3 opticalDepth = vec3(0.0);
+    const float dt = tMax / float(steps);  // segments egaux, echantillon au milieu
+    for (int i = 0; i < steps; ++i) {
+        const float t = dt * (float(i) + 0.5);
+        const vec3 pos = P + dir * t;
+        opticalDepth += sampleMedium(length(pos) - BOTTOM_RADIUS).extinction * dt;
+    }
+    imageStore(out_img, px, vec4(exp(-opticalDepth), 1.0));
+}

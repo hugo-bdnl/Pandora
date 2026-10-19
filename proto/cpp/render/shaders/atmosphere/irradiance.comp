@@ -1,0 +1,36 @@
+#version 460
+// LUT d'eclairement du ciel sur un sol horizontal au niveau de la mer, en fonction du cosinus
+// zenithal du Soleil : E_ciel(mu_s) = integrale de L_ciel cos(theta) dw sur l'hemisphere (E_soleil =
+// 1). Statique. Sert a l'eclairage ambiant du sol de la Terre (planet.frag).
+#define ATMOS_USE_LUTS
+#include "atmosphere/atmosphere_common.glsl"
+
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 13, rgba16f) uniform writeonly image2D out_img;
+
+void main() {
+    const int px = int(gl_GlobalInvocationID.x);
+    if (px >= int(IRR_W)) {
+        return;
+    }
+    const float x = (float(px) + 0.5) / float(IRR_W);
+    const float mu = mix(IRR_MU_MIN, IRR_MU_MAX, x);
+    const vec3 sun = vec3(sqrt(max(1.0 - mu * mu, 0.0)), mu, 0.0);
+    const vec3 P = vec3(0.0, BOTTOM_RADIUS + 0.0005, 0.0);
+    const int nTheta = 32;
+    const int nPhi = 32;
+    vec3 E = vec3(0.0);
+    for (int i = 0; i < nTheta; ++i) {
+        const float cosT = (float(i) + 0.5) / float(nTheta);  // dw = dcos dphi
+        const float sinT = sqrt(1.0 - cosT * cosT);
+        for (int j = 0; j < nPhi; ++j) {
+            const float ph = 2.0 * PI * (float(j) + 0.5) / float(nPhi);
+            const vec3 dir = vec3(sinT * cos(ph), cosT, sinT * sin(ph));
+            vec3 T;
+            const float tMax = rayExitDistance(P, dir, TOP_RADIUS);
+            E += integrateSky(P, dir, sun, 0.0, tMax, 24, T) * cosT;
+        }
+    }
+    E *= (1.0 / float(nTheta)) * (2.0 * PI / float(nPhi));
+    imageStore(out_img, ivec2(px, 0), vec4(E, 1.0));
+}

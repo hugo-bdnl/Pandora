@@ -99,6 +99,9 @@ struct BodyState {
     coords::UniversePos position;                // barycentrique ICRF, hierarchique
     glm::dquat orientation{1.0, 0.0, 0.0, 0.0};  // corps -> ICRF (identite si inconnue)
     glm::vec3 camera_relative_m{0.0F};           // position - camera, deja en f32
+    // Albedo de Lambert des corps sans texture (Bond ou geometrique, source : lot G3) ; ignore
+    // pour le Soleil, la Terre (texture) et la Lune (texture normalisee).
+    float albedo = 0.3F;
 };
 
 // Etat d'une frame en cours d'enregistrement.
@@ -122,6 +125,9 @@ struct FrameContext {
     // Geometrie de test (jitter / zfight / free) et demande de capture RGBA8 de cette frame.
     std::span<const DebugInstance> debug_instances;
     bool capture_requested = false;
+    // Copie de l'image finale (apres tonemap et surimpression, avant l'UI) pour les captures
+    // `shots` ; rendue par take_captures() comme les autres captures.
+    bool screenshot_requested = false;
 };
 
 }  // namespace pandora::render

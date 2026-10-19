@@ -24,6 +24,20 @@ public:
     void set_abort_on_error(bool abort) { abort_on_error_.store(abort); }
     [[nodiscard]] bool abort_on_error() const { return abort_on_error_.load(); }
 
+    // Sonde de couche (device.cpp) : pendant une sonde, les messages ne sont pas comptes comme
+    // erreurs mais comme "touches" ; une touche prouve que la couche est reellement chargee et
+    // active.
+    void begin_probe() {
+        probe_hits_.store(0);
+        probing_.store(true);
+        abort_on_error_.store(true);
+    }
+    std::uint64_t end_probe() {
+        probing_.store(false);
+        abort_on_error_.store(false);
+        return probe_hits_.load();
+    }
+
     [[nodiscard]] std::uint64_t errors() const { return errors_.load(); }
     [[nodiscard]] std::uint64_t warnings() const { return warnings_.load(); }
     // Les premiers messages (au plus kMaxStoredMessages), pour run.json.
@@ -35,6 +49,8 @@ private:
     std::atomic<std::uint64_t> errors_{0};
     std::atomic<std::uint64_t> warnings_{0};
     std::atomic<bool> abort_on_error_{false};
+    std::atomic<bool> probing_{false};
+    std::atomic<std::uint64_t> probe_hits_{0};
     mutable std::mutex mutex_;
     std::vector<std::string> messages_;
 };
