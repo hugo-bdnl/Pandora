@@ -39,7 +39,7 @@
     "clangd-lsp@claude-plugins-official": true,
     "context7@claude-plugins-official": true,
     "find-skills@easier-life-skills": true,
-    "caveman@caveman": true,
+    "caveman@caveman": false,
     "ponytail@ponytail": true,
     "claude-mem@thedotmack": false
   },
