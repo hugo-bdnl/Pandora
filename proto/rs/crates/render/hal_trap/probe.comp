@@ -1,0 +1,10 @@
+// F12 : noyau compute de la trappe Vulkan. Recompiler : glslc --target-env=vulkan1.1 -O probe.comp -o probe.spv
+#version 450
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 0, std430) buffer Out { uint v[]; };
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i < v.length()) {
+        v[i] = i * 2654435761u + 12345u;
+    }
+}
