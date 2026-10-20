@@ -50,7 +50,7 @@ soit, en relativité générale : `Δa = μ☉/(c² r³) · [ (4 μ☉/r − v²
 $$\ddot{\mathbf r}_k = \sum_{j} \mu_j \frac{\mathbf r_j - \mathbf r_k}{|\mathbf r_j - \mathbf r_k|^3} + \Delta\ddot{\mathbf r}_k^{\,1PN}$$
 
 - Une masse-test subit la gravité des corps massifs et le terme 1PN du Soleil, sans réaction : elle n'apparaît jamais
-  dans l'accélération d'un corps massif. Elle porte une masse (`gmM3S2` > 0) utilisée **uniquement** pour les impacts.
+  dans l'accélération d'un corps massif. Elle porte une masse (`gmM3PerS2` > 0) utilisée **uniquement** pour les impacts.
 - Masses-tests entre elles : aucune interaction, aucune collision.
 - **EF-03 dépend de la stratégie de propagation** (ADR-0008, point ouvert P4) — correction du 2026-10-11 :
 
@@ -69,14 +69,17 @@ $$\ddot{\mathbf r}_k = \sum_{j} \mu_j \frac{\mathbf r_j - \mathbf r_k}{|\mathbf 
 
 1. **Schéma de la masse-test** : IAS15 mono-particule (mêmes ε, PRS23, itération et sommation compensée), avec son
    propre pas. Les positions et vitesses des corps massifs (vitesse du Soleil comprise, pour le terme 1PN) sont lues à un
-   instant quelconque du pas massif par la sortie dense (Rein & Spiegel 2015, éq. 6–7). Le dernier sous-pas de chaque
-   masse-test se termine exactement à la fin du pas massif (`stepTo`).
+   instant quelconque du pas massif par la sortie dense (Rein & Spiegel 2015, éq. 6–7). **Remplacé le 2026-10-12
+   (D21)** : les sous-pas ne sont plus alignés sur les fins de pas massifs ; pas par blocs dyadiques, lecture du
+   polynôme massif qui contient chaque nœud, `dt_max` = 32 j, limiteur de rencontre généralisé et points de
+   synchronisation : [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md).
 2. **Précision de l'interpolation** : la sortie dense hérite de l'erreur locale du pas massif, de l'ordre de
    `ε · |a| · dt²`, soit ~0,07 m pour la Terre avec `dt` ≈ 1,3 j (estimation de l'astrophysicist, à mesurer par le
    test D4). C'est négligeable devant les rayons et les tolérances Horizons. Mais B ne reproduit pas A bit à bit : une
    rencontre proche amplifie les écarts. Le test D4 compare donc à tolérance (`TOL-35`), pas à l'identité.
 3. **Rencontres proches** : le limiteur de pas et le test dans le pas d'EF-24 s'appliquent au **sous-pas de la
-   masse-test**, avec les positions massives interpolées. Le pas massif n'est pas réduit, et la sortie dense reste
+   masse-test**, avec les positions massives interpolées ; avec les pas découplés, le limiteur est étendu à tous les
+   corps candidats ([masses-tests-pas-decouples.md § 2.5](masses-tests-pas-decouples.md#25-rencontres-proches--limiteur-de-rencontre-généralisé-obligatoire)). Le pas massif n'est pas réduit, et la sortie dense reste
    valable puisque la trajectoire massive est lisse sur le pas. Le seul domaine non couvert est une masse-test très proche
    de deux corps massifs en rencontre mutuelle serrée ; la trajectoire massive y est alors contrôlée par IAS15.
 4. **Impact masse-test → corps massif** :
@@ -122,6 +125,13 @@ Astrophysics 7, doi:10.21105/astro.2401.02849, arXiv:2401.02849 (critère de pas
 - **Prédicteur–correcteur** : itérer jusqu'à `max_i|δb_6,i| / max_i|y''_i| < 10⁻¹⁶` (estimateur « global », éq. 8), ou
   arrêt si la suite oscille ; **12 itérations au maximum** (Rein & Spiegel 2015, §2.2). Au premier pas, `b = 0` ;
   ensuite, prédiction des `b` à partir du pas précédent avec correction `e_k`.
+- **Recalcul de b en fin de passe** : à la fin de chaque passe du correcteur, `b_j = Σ_k c_jk g_k` est recalculé à
+  partir des sept `g_k` de la passe. La mise à jour incrémentale `b += δg·c` conserve `b − C g` ; or l'estimation
+  initiale (`g = D b` en double, avec C·D ≠ I à 10⁻¹⁶ près, les coefficients étant arrondis) laisse un résidu
+  ~10⁻¹⁶ |b|, cohérent d'un pas à l'autre sur une orbite circulaire, d'où une dérive de phase quadratique. Mesuré le
+  2026-10-12 (Kepler e = 0, 1000 P, 5 orientations du plan) : 1,2 × 10⁻¹² à 1,25 × 10⁻¹¹ avec recalcul,
+  2,5 × 10⁻¹¹ à 1,1 × 10⁻¹⁰ sans. Le point fixe et l'estimateur de convergence (b₆ = g₇, car c₆₆ = 1) sont inchangés ;
+  coût négligeable (itérations moyennes inchangées à 0,3 % près). S'applique aussi à l'IAS15 mono-particule (B/C).
 - **Sommation compensée** (Kahan) pour toutes les mises à jour de position et de vitesse, en fin de pas et aux
   sous-pas (Rein & Spiegel 2015, §3.2) : indispensable pour que l'erreur d'arrondi suive la loi de Brouwer. Le projet
   l'étend **au temps** `t` (ajout de l'astrophysicist : `t` atteint ~3 × 10⁹ s, où le pas de 10⁵ s perd 5 chiffres).
@@ -143,6 +153,12 @@ $$dt_{\text{new}} = (7!\;\varepsilon)^{1/7}\, \min_p \tau_p, \qquad \varepsilon 
 
 - **Rejet** si `dt_new < 0,25 · dt` : le pas est refait avec `dt_new`. **Croissance bornée** : `dt_new ≤ dt / 0,25`
   (facteur de sécurité 0,25, Pham et al. 2024 note 4).
+- **Pas maximal** `dt_max` = 1 année julienne (option `dtMaxS`). Quand aucune particule n'a d'accélération non nulle
+  (corps massif seul, modes B/C), PRS23 ne fournit aucune échelle et le pas croîtrait ×4 par pas jusqu'au débordement.
+  Le plafond ne s'applique que si l'orbite la plus courte de la scène dépasse ~36 ans (~36 pas par orbite à
+  ε = 10⁻⁹, facteur `(7! ε)^{1/7}` = 0,175) ; sans effet sur R1 (pas ~1,3 j). Un plafond ne fait que réduire le pas :
+  il ne dégrade pas la précision. `dt_max` doit être identique à la reprise d'un snapshot (au 2026-10-12, il n'est
+  pas dans le payload du snapshot : réserve ouverte, à ajouter).
 - Pas initial : `dt_init = 0,01 j` (proposition) ; il est corrigé dès le premier pas.
 - Mesure du 2026-10-11 (REBOUND 5.2.2, mêmes réglages, 14 corps R1, 100 ans) : **~286 pas par an** (pas moyen
   ~1,3 j, imposé par la Lune) ; l'erreur d'intégration reste ~1 m sur 100 ans pour ε de 10⁻⁷ à 10⁻¹⁰ (148 à 398
@@ -161,7 +177,7 @@ $$dt_{\text{new}} = (7!\;\varepsilon)^{1/7}\, \min_p \tau_p, \qquad \varepsilon 
 ## Détection de collision continue (EF-24)
 
 Paires testées : massif–massif et masse-test–massif. Avec ADR-0008 B/C, les étapes 1 à 3 s'appliquent aux paires
-masse-test–massif **dans le sous-pas de la masse-test** (positions massives interpolées), jamais au pas massif. Contact quand `|r_i(t) − r_j(t)| ≤ R_i + R_j` (sphères, rayons
+masse-test–massif **dans le sous-pas de la masse-test** (positions massives interpolées), jamais au pas massif ; pour les masses-tests, le limiteur de l'étape 1 est remplacé par le limiteur généralisé de [masses-tests-pas-decouples.md § 2.5](masses-tests-pas-decouples.md#25-rencontres-proches--limiteur-de-rencontre-généralisé-obligatoire), qui le contient. Contact quand `|r_i(t) − r_j(t)| ≤ R_i + R_j` (sphères, rayons
 moyens). Trois éléments, tous obligatoires :
 
 1. **Limiteur de pas de rencontre** (avant chaque pas). Pour chaque paire en approche (`d·v < 0`, avec `d = r_j − r_i`,

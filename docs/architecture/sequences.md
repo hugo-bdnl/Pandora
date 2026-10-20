@@ -1,6 +1,6 @@
 # Séquences
 
-_Version : 2026-10-11. Index : [README.md](README.md). Composants : [c4-composants.md](c4-composants.md)._
+_Version : 2026-10-11 (révision lot L1 de la spec 001). Index : [README.md](README.md). Composants : [c4-composants.md](c4-composants.md)._
 
 Noms de messages = ceux de `src/contracts/` (voir [c4-composants.md](c4-composants.md)). Les modèles physiques
 appelés (intégrateur, critère de contact, fusion, cratère, régime) sont définis dans [`docs/physics/`](../physics/).
@@ -107,11 +107,83 @@ Règles :
   précède la première frame concernée d'un message `layout` ; le rendu reconstruit ses correspondances.
 - En pause, le Worker n'avance plus, aucune nouvelle frame : l'état ne change pas (EF-05).
 
+### 2.1 Grille d'échantillonnage des frames
+
+Les frames sont espacées en **temps simulé**, `Δ = warpSimSPerRealS / frameRateHz` (s TDB), et le Worker en
+produit `leadFrames` d'avance sur le temps présenté. Règle exacte (`sim-worker`) :
+
+1. **Grille fixe, indépendante de l'arrivée des `demand`** : `t_k = tGrilleTdbS + k·Δ`, k entier ≥ 0.
+   `tGrilleTdbS` = T0 au démarrage, puis l'instant de la dernière frame émise à chaque changement de
+   `warpSimSPerRealS` (message `setClock` ou `demand` portant un warp différent). Les frames déjà émises restent
+   valides ; l'`Interpolator` accepte un espacement non uniforme.
+2. **Cible de production** : émettre toutes les `t_k ≤ tPresentTdbS + leadFrames·Δ`, `tPresentTdbS` étant la
+   plus récente demande reçue ; ne rien produire au-delà (pas de calcul spéculatif).
+3. **Échantillonnage sans coupure** : l'intégrateur avance par pas adaptatifs jusqu'à ce que la fin du dernier
+   pas accepté atteigne `t_k`, puis `denseOutput(t_k)` ; plusieurs `t_k` peuvent tomber dans un même pas. Seuls
+   les événements coupent un pas (EF-14, ENF-08). Les masses-tests sont échantillonnées aux mêmes `t_k`, dans un
+   bloc **validé** (ADR-0009 : une frame ne part que si `t_k ≤ t_V`) ; le calcul des masses-tests précède le
+   présent d'un à deux blocs (§ 2.2), la règle 2 ne vaut que pour les frames.
+4. **Pause ou `warpSimSPerRealS = 0`** : aucune production (Δ nul interdit). Warp négatif : refusé au prototype.
+5. **Validation à la réception** de `init` : `frameRateHz` fini > 0, `leadFrames` entier ≥ 1 (au moins une frame
+   postérieure à `tPresent` est nécessaire à l'interpolation) ; sinon `error(options-invalid)`.
+6. Pool de tampons : au moins `leadFrames + 2` tampons (deux frames encadrantes + l'avance).
+
+Cohérence : conforme au principe « l'horloge de rendu ne coupe jamais un pas » et au budget `lead` = 2 frames
+([budget-performance.md § 2.3](budget-performance.md#23-transfert-et-physique)) ; le bornage de l'horloge
+(§ 2, règles) reste le filet si le Worker prend du retard. Limite connue : à 1 an/s, Δ ≈ 5,26·10⁵ s (≈ 6,1 j),
+soit ≈ 0,43 rad d'orbite de Mercure entre deux frames ; l'erreur d'interpolation (Hermite pour les corps
+massifs, linéaire pour les masses-tests) est **purement visuelle**, la physique n'en dépend pas. Ordre de
+grandeur à mesurer au prototype (**NON VÉRIFIÉ**) ; si visible, plafonner Δ en R1 (Worker produisant des frames
+plus serrées que la cadence d'affichage) sans changer le protocole.
+
+### 2.2 Blocs de masses-tests, mode C (ADR-0009)
+
+Règles et vocabulaire (anneau, bloc, ancre, génération, t_M, t_V) : [ADR-0009](../adr/0009-masses-tests-pas-decouples-blocs.md).
+Mode B : même déroulé dans le Worker de simulation, un seul shard, appels directs au lieu de messages.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant W as sim-worker
+    participant I as Ias15Integrator
+    participant S as Shards 1..k
+    participant C as bridge
+
+    loop Tant que t_M < fin du bloc le plus lointain demandé
+        W->>I: step (jamais coupé par un bloc ou une frame)
+        I-->>W: polynôme P_j
+        W->>S: ring-push(génération, j, P_j)
+    end
+    W->>S: block-run(génération, m, début, fin) dès que t_M ≥ fin
+    S->>S: table des nœuds par niveau, pas dyadiques, contacts du bloc
+    S-->>W: block-report(génération, m, contacts, stats)
+    alt k rapports, aucun contact
+        W->>W: t_V = fin du bloc m
+        W->>S: block-validated(m) - libère état de début et polynômes ≤ t_V
+    else contact le plus précoce (t_c, bodyId massif, bodyId masse-test)
+        W->>I: reprise de l'état du bloc, ré-intégration, stepTo(t_c)
+        W->>S: rollback(génération + 1, m, t_c) puis ring-push du nouveau polynôme
+        Note over W,S: re-propagation sur [début, t_c], re-détection jusqu'à stabilité, impact appliqué en t_c, ancre = t_c
+    end
+    loop Frames t_k ≤ min(t_V, t_present + leadFrames·Δ)
+        W->>S: shard-sample(t_k)
+        S-->>W: shard-samples (sortie dense des sous-pas du bloc validé)
+        W-->>C: frame(t_k) - massifs par sortie dense de l'anneau
+    end
+    W->>S: block-retire(m) après la dernière frame du bloc m
+```
+
+Les réponses d'une génération périmée sont ignorées ; aucune décision ne dépend de l'ordre d'arrivée des rapports.
+
 ## 3. Événement utilisateur puis annulation
 
-Exemple : modifier la masse d'un corps (EF-16, EF-17). Un événement immédiat est horodaté à l'instant
-d'intégration courant du Worker à la réception (environ 2 frames après l'instant affiché, imperceptible) ;
+Exemple : modifier la masse d'un corps (EF-16, EF-17). Un événement immédiat est horodaté à l'instant de la
+première frame non encore envoyée au thread principal (environ 2 frames après l'instant affiché, imperceptible) ;
 cet instant exact est inscrit au journal, ce qui rend le rejeu déterministe (ADR-0005, ENF-08).
+Avec les masses-tests en avance (ADR-0009, règle 6), « intègre jusqu'à tE » signifie : invalider la fenêtre
+calculée au-delà de tE (génération + 1), reprendre le massif à l'état de reprise du bloc contenant tE, restaurer
+les masses-tests au début de ce bloc et les re-propager jusqu'à tE exactement ; l'horloge reste bornée en tE
+pendant ce calcul (≤ 2 blocs, budget ≤ 0,5 s à 1 an/s). Les frames déjà envoyées restent valides.
 
 ```mermaid
 sequenceDiagram
@@ -215,7 +287,9 @@ sequenceDiagram
 
 Critère de contact, fusion et lois d'échelle : `docs/physics/` (EF-25 à EF-29). Les masses-tests qui
 touchent un corps massif suivent le même chemin, avec un modèle d'impact de masse-test défini par
-l'astrophysicist.
+l'astrophysicist. Leur contact est détecté dans le sous-pas de la masse-test, rapporté par bloc, et résolu après
+les k rapports du bloc (contact le plus précoce, rejet et re-propagation : ADR-0009 règle 5, § 2.2) ; un contact
+massif–massif détecté en avance reste provisoire jusqu'à la validation de son bloc.
 
 ## 5. Recherche puis vol animé
 

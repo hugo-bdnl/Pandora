@@ -82,6 +82,8 @@ est divisée par F = 1,65 (§ 1.1) : total GPU **≤ 8,5 ms**, par exemple atmos
 | Débit physique, Worker de simulation | ≥ 1,0 an simulé / s avec taux d'occupation ≤ 80 % d'un cœur | Statistiques du Worker : temps simulé avancé / temps réel ; temps actif / temps réel |
 | Workers de masses-tests | taux d'occupation ≤ 80 % chacun | idem |
 | Avance du Worker sur le temps présenté (`lead`) | 2 frames de temps simulé | Configuration ; nombre de bornages de l'horloge = 0 pendant la mesure |
+| Avance des masses-tests validées (ADR-0009) | t_V − t_present entre H et 2H (≈ 0,18 à 0,35 an pour H ≈ 64 j) ; jamais < leadFrames·Δ | Statistique `validatedLeadSimS` du Worker |
+| Latence d'un événement immédiat (re-propagation ≤ 2 blocs) `[proposition architecte]` | ≤ 0,5 s à 1 an/s | Mesure au lot « événements » de R1 (hors prototype) |
 
 ### 2.4 Résultat attendu (frame complète)
 
@@ -109,6 +111,18 @@ et par cœur.
 | 10⁴ masses-tests à part, ~1 évaluation par jour, 14 perturbateurs (options B/C) | 1,4 × 10⁵ | ≈ 5 × 10⁷ | Marge |
 | idem avec 300 perturbateurs | 3 × 10⁶ | ≈ 1 × 10⁹ | k Workers de masses-tests |
 
+### 3.1 Mesures du 2026-10-12 (physics-dev, commit aee03e9) et découplage
+
+| Configuration | Débit mesuré | Cause |
+|---|---|---|
+| `r1`, massif seul | 14,9 an/s | — |
+| `bench`, massif seul | 0,445 an/s | 300 corps : P2 de `bench` est plafonné par le massif, indépendamment des masses-tests |
+| `r1`, mode B (sous-pas alignés sur les pas massifs, ADR-0008) | 0,10 an/s | 99 % du temps dans les masses-tests : sous-pas de ~1,6 j au lieu de 30 à 55 j |
+| `r1`, mode C k = 5 | 0,43 an/s | idem, passage à l'échelle jusqu'à 6 cœurs physiques |
+
+Réponse : [ADR-0009](../adr/0009-masses-tests-pas-decouples-blocs.md) (pas découplés par blocs dyadiques) ; gain attendu
+× 20 à 30 sur les sous-pas, **NON VÉRIFIÉ** avant re-mesure. Optimisation arrêtée dès que CA-23 passe sur `r1` (D21).
+
 Conséquences d'architecture : (1) stratégie des masses-tests tranchée par les mesures D1–D5 d'ADR-0008
 (attendu : propagation à part, k Workers si besoin ; schéma fixé par l'astrophysicist) ; (2) le prototype
 commence par un micro-banc du noyau de force pour calibrer ces hypothèses avant de construire le reste.
@@ -126,11 +140,15 @@ commence par un micro-banc du noyau de force pour calibrer ces hypothèses avant
 | Tas JS, Worker de simulation (snapshots compris) | ≤ 300 Mo | DevTools, cible Worker ; Gestionnaire des tâches de Chrome |
 | dont snapshots (EF-08, EF-15) | ≤ 100 Mo | `SnapshotStore` publie son occupation en octets |
 | Tas JS, chaque Worker de masses-tests | ≤ 50 Mo | idem |
+| dont copie de l'anneau de polynômes (ADR-0009, ~2 blocs) | ≤ 1 Mo (`r1`) ; ≤ 10 Mo (`bench`) | Statistiques `ringEntries`, `ringBytes` |
+| dont enregistrements de sortie dense des blocs non retirés (visuel) | ≤ 10 Mo, bornés par masse-test | Comptabilité interne du shard |
+| Anneau + états de reprise, Worker de simulation | ≤ 2 Mo (`r1`) ; ≤ 40 Mo (`bench`) | idem |
 
 ### 4.1 Politique de snapshots (EF-08 « intervalle à fixer par solution-architect », EF-15)
 
 **Contenu obligatoire** (contrainte de l'astrophysicist, [modele-dynamique.md § Snapshots](../physics/modele-dynamique.md#snapshots-et-reprise)) :
-un snapshot est pris en **fin de pas massif accepté** et contient l'**état interne complet de l'intégrateur**
+un snapshot est pris en un **point de synchronisation validé** (borne de bloc ou instant d'événement, ADR-0009 règle 7 ;
+le massif y est représenté par son état de reprise au début du pas qui contient cet instant) et contient l'**état interne complet de l'intégrateur**
 (`t` et son résidu compensé, positions, vitesses et leurs résidus, `dt` du prochain pas, coefficients `b`,
 `e` — et `br`, `er` s'ils sont utilisés —, compteur de pas, indicateur « premier pas »), l'état du
 propagateur de masses-tests à ce même instant (y compris son état interne s'il en a un, ADR-0008), la file
@@ -152,7 +170,7 @@ rayon = 14 float64 = 112 o) ≈ 1,1 Mo + 14 corps × ~100 float64 ≈ 11 Ko + jo
 |---|---|---|---|---|
 | Ancre | T0 ou dernier saut de date | 1 | 1,2 Mo | Jamais (remplacée au saut suivant) |
 | Événement | Avant chaque événement appliqué (utilisateur ou impact), lié à `eventId` | 10 derniers | 12 Mo | Le plus ancien ; l'annulation d'un événement plus ancien repart du snapshot antérieur le plus proche |
-| Récent | Première fin de pas après chaque **1 s de temps de calcul d'intégration** cumulé (pas « 1 s réelle » : en pause ou à faible vitesse, aucun snapshot inutile) | 40 | 48 Mo | Le plus ancien passe en « Historique » s'il est à ≥ 10 s de calcul du dernier historique, sinon il est supprimé |
+| Récent | Premier point de synchronisation validé après chaque **1 s de temps de calcul d'intégration** cumulé (pas « 1 s réelle » : en pause ou à faible vitesse, aucun snapshot inutile) | 40 | 48 Mo | Le plus ancien passe en « Historique » s'il est à ≥ 10 s de calcul du dernier historique, sinon il est supprimé |
 | Historique | Promotion depuis « Récent » | 30 | 36 Mo | Une fois plein : un sur deux supprimé dans la moitié la plus ancienne (densité décroissante avec l'âge) |
 | **Total** | | **81** | **≈ 97 Mo ≤ 100 Mo** | Plafond dur 100 Mo : si dépassé (scène plus grosse), on réduit d'abord « Historique », puis « Récent » |
 

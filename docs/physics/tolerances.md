@@ -1,6 +1,6 @@
 # Tolérances numériques
 
-_Version : 2026-10-11. Fichier de référence cité par la skill `physics-validation` : un test cite l'identifiant `TOL-xx`,
+_Version : 2026-10-11, mise à jour 2026-10-12 (TOL-35 mesuré, TOL-37 ajouté) et 2026-10-13 (colonne « Mesuré » de TOL-35, TOL-35b, TOL-37 ; aucun seuil modifié). Fichier de référence cité par la skill `physics-validation` : un test cite l'identifiant `TOL-xx`,
 jamais une valeur en dur sans référence. Protocoles : [validation.md](validation.md)._
 
 Statut : **« provisoire, à confirmer par banc »** pour toute ligne marquée P. Les valeurs P sont dérivées de mesures
@@ -23,6 +23,10 @@ mathématique ou précision de la publication).
 
 ## Conservation (ENF-07) et intégrateur
 
+Valeurs d'oracle : préciser les unités (SI ou G = 1) et la configuration ; l'erreur d'arrondi en dépend (jusqu'à un
+facteur 8 sur Kepler circulaire, mesuré le 2026-10-12). Mesures appariées Pandora / REBOUND :
+[validation.md](validation.md#kepler-à-deux-corps).
+
 | ID | Grandeur | Seuil | Statut | Mesuré (oracle) |
 |---|---|---|---|---|
 | TOL-10 | Énergie, Newton pur, 14 corps, 100 ans : `max |ΔE/E_0|` | 1 × 10⁻¹² | P | 3,7 × 10⁻¹⁵ |
@@ -31,12 +35,13 @@ mathématique ou précision de la publication).
 | TOL-13 | Barycentre, idem : `|R − R_0 − V_0 t|` | 1 m | P | 4 × 10⁻⁶ m |
 | TOL-14 | Énergie newtonienne avec 1PN, 100 ans : `max |ΔE/E_0|` (oscillation bornée) | 1 × 10⁻⁸ | P | 2,1 × 10⁻⁹ |
 | TOL-15 | CI, Newton pur, 10 ans : `max |ΔE/E_0|` et `max |ΔL|/|L_0|` | 1 × 10⁻¹³ | P | ~2 × 10⁻¹⁵ |
-| TOL-16 | Kepler e = 0, 1000 périodes : `|Δr|/a` | 1 × 10⁻¹⁰ | P | 3,4 × 10⁻¹² |
-| TOL-17 | Kepler e = 0,9, 1000 périodes ou temps intermédiaire : `|Δr|/a` | 1 × 10⁻⁸ | P | 2,6 × 10⁻¹⁰ |
+| TOL-16 | Kepler e = 0, 1000 périodes : `|Δr|/a` | 1 × 10⁻¹⁰ | P | 3,4 × 10⁻¹² (REBOUND, G = 1) ; Pandora SI 1,15 × 10⁻¹¹ (REBOUND SI apparié : 6,8 × 10⁻¹²) |
+| TOL-17 | Kepler e = 0,9, 1000 périodes ou temps intermédiaire : `|Δr|/a` | 1 × 10⁻⁸ | P | 2,6 × 10⁻¹⁰ (REBOUND, G = 1, configuration non consignée) ; Pandora SI 4,0 × 10⁻⁹ (REBOUND SI apparié : 5,8 × 10⁻⁹) ; marge ~2 × à surveiller |
 | TOL-18 | Réversibilité e = 0,9, 10 périodes aller-retour : `|Δr|/a` | 1 × 10⁻¹⁰ | P | 6,7 × 10⁻¹³ |
 | TOL-19 | Précession 1PN de Mercure : écart relatif au taux analytique | 1 × 10⁻³ | P | 4 × 10⁻⁶ |
-| TOL-35 | Test D4 d'ADR-0008 : propagation séparée (B/C) contre IAS15 global (A), masses-tests sans rencontre proche (< 0,01 au) : écart de position | 1 km à + 100 ans | P | Estimation : interpolation ~0,1 m par pas, non mesurée |
-| TOL-35b | Idem, masses-tests avec rencontre proche : écart de position 1 an après le périastre (au-delà, la divergence est chaotique et sans sens) | 1 × 10⁻⁶ × distance de périastre + 1 km | P | Non mesuré |
+| TOL-35 | Test D4 d'ADR-0008 : propagation séparée (B/C) contre IAS15 global (A), masses-tests sans rencontre proche (< 0,01 au) : écart de position | 1 km à + 100 ans | P | Schéma découplé (D21, [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md)) contre schéma aligné, 250 masses-tests de `r1`, 2026-10-12 : max 5,3 m (`dt_max` = 32 j) ; 1,3 km à `dt_max` = 64 j (rejeté). B (et C k = 3) contre A, CA-21, porte L4 sur commit `6be20eb` (2026-10-13) : max 5,78 m sur 90 masses-tests |
+| TOL-35b | Idem, masses-tests avec rencontre proche : écart de position 1 an après le périastre (au-delà, la divergence est chaotique et sans sens) | 1 × 10⁻⁶ × distance de périastre + 1 km | P | CA-21, porte L4 sur commit `6be20eb` (2026-10-13), référence A à ε = 10⁻¹¹ : pire rapport B/seuil 0,0024. Pour mémoire, A(ε = 10⁻⁹) contre A(ε = 10⁻¹¹) : rapport 0,53 (Vesta, 3,5 km ; `CA-21_A-reference-convergence.json`, [masses-tests-pas-decouples.md § 6, E5](masses-tests-pas-decouples.md#6-expériences-2026-10-12)) |
+| TOL-37 | Sortie dense d'une masse-test (schéma découplé, [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md#3-points-de-synchronisation)) contre Kepler analytique : Soleil fixe, a = 2,5 au, e = 0,2, ε = 10⁻⁹, 100 ans ; max de `|r_dense − r_kep|` sur 4000 instants de la dernière orbite | 1 m | P | 0,12 m (chemin masse-test, pas naturels, 2026-10-12) ; 0,034 m (CA-18, schéma par blocs, B et C k = 2, 2026-10-13) |
 | TOL-36 | EF-03 si l'option A était retenue : écart de position des corps massifs avec ou sans une masse-test, 10 ans | 1 m | P | Non mesuré ; non applicable avec B/C (identité bit à bit) |
 | TOL-20 | Simulateur vs REBOUND (mêmes réglages) : écart de position max | 1 m à + 1 an ; 1 km à + 100 ans | P | Variation interne de l'oracle avec ε : ~1 m à 100 ans |
 

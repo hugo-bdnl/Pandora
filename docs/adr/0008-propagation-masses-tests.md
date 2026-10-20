@@ -1,6 +1,7 @@
 # ADR-0008 : Stratégie de propagation des masses-tests, tranchée par la mesure du prototype
 
-- Statut : Accepté (2026-10-11)
+- Statut : Accepté (2026-10-11) ; § « Règles d'architecture valables pour B et C » remplacé par ADR-0009 (2026-10-12) ;
+  Worker et shards relus en fils natifs par ADR-0010 (2026-10-20), fond inchangé
 - Décideurs : owner (Hugo), solution-architect, astrophysicist, orchestrateur
 
 ## Contexte

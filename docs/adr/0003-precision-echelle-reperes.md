@@ -1,6 +1,7 @@
 # ADR-0003 : Précision, échelle et repères — SI float64, TDB, ICRF barycentrique ; rendu relatif à la caméra
 
-- Statut : Accepté (2026-10-11)
+- Statut : Accepté (2026-10-11) ; remplacé en partie par ADR-0010 (2026-10-20) : log depth remplacé par reverse-Z à
+  plan lointain infini, rendu relatif caméra par cellule `i64³` + décalage `f64³` ; SI, float64, TDB, ICRF conservés
 - Décideurs : owner (Hugo), orchestrateur, solution-architect, astrophysicien (consulté)
 
 ## Contexte

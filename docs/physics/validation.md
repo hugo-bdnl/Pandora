@@ -115,11 +115,32 @@ Mesuré le 2026-10-11 (REBOUND, Newton pur, 100 ans) : `ΔE/E` = 3,7 × 10⁻¹�
 | Excentrique | idem, e = 0,9 ; 1000 périodes | idem | `TOL-17` |
 | Temps intermédiaire | e = 0,9, t = 10,37 P : position analytique par l'équation de Kepler `E − e sin E = M` (Newton, arrêt à |ΔE| < 10⁻¹⁵) | `|r_sim − r_kep| / a` | `TOL-17` |
 | Réversibilité | e = 0,9, 10 périodes en avant puis retour à t = 0 | `|r − r_0| / a` | `TOL-18` |
-| Précession 1PN | Soleil + Mercure (états Horizons héliocentriques 2026-01-01), 1PN activé, 100 ans ; direction du vecteur de Laplace–Runge–Lenz échantillonnée 4001 fois, pente par moindres carrés | taux mesuré vs `6π μ☉ / (c² a (1−e²) P)` avec a, e osculateurs initiaux | `TOL-19` |
+| Précession 1PN | Soleil + Mercure seuls (états Horizons barycentriques du 2026-01-01 ; vecteurs relatifs Mercure − Soleil), 1PN activé, ε = 10⁻⁹, 100 années juliennes ; vecteur de Laplace–Runge–Lenz `(v × h)/μ☉ − r/|r|` (μ☉ = GM du Soleil de la scène), projeté sur la base (direction du périhélie initial, ĥ₀ × cette direction) ; 4001 échantillons à `t_k = k · 100 a / 4000` par sortie dense ; angle déroulé ; pente par moindres carrés ordinaires | taux mesuré vs `6π μ☉ / (c² a (1−e²) P)`, a (vis-viva) et e osculateurs initiaux avec le même μ☉, `P = 2π √(a³/μ☉)` | `TOL-19` |
 
-Mesuré le 2026-10-11 (REBOUND IAS15) : circulaire 3,4 × 10⁻¹² ; e = 0,9 : 2,6 × 10⁻¹⁰ ; réversibilité 6,7 × 10⁻¹³ ;
-précession 42,9808 ″/siècle vs formule 42,9809 (écart 4 × 10⁻⁶ relatif). ~36 pas par orbite circulaire, ~97 pour
-e = 0,9.
+Note TOL-19 (astrophysicist, 2026-10-16) : la pente par moindres carrés simple capte une partie des termes périodiques de l'angle ; plancher de méthode ~10⁻⁵ (+8,4 × 10⁻⁶ avec μ☉, −2,1 × 10⁻⁶ avec μ☉ + μ_Mercure, ≈ 2 × 10⁻⁶ avec harmoniques de l'anomalie vraie ; DOP853 indépendant). Ne pas resserrer TOL-19 sous 10⁻⁴. Une erreur d'une unité sur un coefficient du terme 1PN change le taux d'au moins 17 %. Mesure des portages natifs Rust/C++ : 6,475 × 10⁻⁶.
+
+Mesures de l'oracle REBOUND 5.2.2 (IAS15, ε = 10⁻⁹). Le résultat dépend de l'arrondi, donc des unités et de
+l'orientation : toujours consigner la configuration.
+
+- 2026-10-11, **unités G = 1** (a = 1, M☉ = 1, plan et anomalie de départ non consignés) : circulaire 3,4 × 10⁻¹² ;
+  e = 0,9 : 2,6 × 10⁻¹⁰ ; réversibilité 6,7 × 10⁻¹³ ; précession 42,9808 ″/siècle vs formule 42,9809 (écart
+  4 × 10⁻⁶ relatif).
+- 2026-10-12, mesures appariées, mêmes conditions initiales que les tests (a = 1 au, GM☉ DE440, sonde de GM 1, plan
+  Rz(0,7) Rx(0,3) Rz(0,4), 1000 P, état exact à t_int ; Pandora au commit 4c09c1f ; scripts `tools/rebound-oracle/`) :
+
+| Cas | Pandora (SI) | REBOUND SI | REBOUND G = 1 | Plage sur 5 orientations (Pandora / REBOUND SI) |
+|---|---|---|---|---|
+| e = 0 | 1,15 × 10⁻¹¹ | 6,8 × 10⁻¹² | 5,5 × 10⁻¹¹ | 1,2 × 10⁻¹² à 1,25 × 10⁻¹¹ / 1,7 × 10⁻¹¹ à 6,4 × 10⁻¹¹ |
+| e = 0,9, départ au périastre | 4,0 × 10⁻⁹ | 5,8 × 10⁻⁹ | 4,3 × 10⁻⁹ | 0,9 × 10⁻⁹ à 5,2 × 10⁻⁹ / 1,6 × 10⁻⁹ à 6,3 × 10⁻⁹ |
+| e = 0,9, départ à l'apoastre | 7,8 × 10⁻¹⁰ | 8,1 × 10⁻¹⁰ | 8,0 × 10⁻¹⁰ | — |
+
+En modes B/C, la sonde de ces tests est une masse-test : avec les pas découplés, CA-10 à CA-12 passent par le chemin
+masse-test à pas naturels. Mesures de ce chemin et adaptation du test D4 : [masses-tests-pas-decouples.md § 7](masses-tests-pas-decouples.md#7-tolérances-et-validation-du-schéma-découplé).
+
+Nombre de pas identique à ± 1 (35 895 en circulaire ; 97 160 contre 97 161 pour e = 0,9 au périastre) : ~36 pas par
+orbite circulaire, ~97 pour e = 0,9. Les orientations testées sont (Ω, i, ω) = (0, 0, 0), (0,1, 0,2, 0,3),
+(1,1, 0,5, 2,0), (2,5, 1,2, 0,9), (4,0, 0,05, 5,5) rad. Marge de `TOL-17` sur e = 0,9 au périastre : ~2,5 × pour la
+configuration du test, ~1,6 × au pire de l'oracle : à surveiller.
 
 ## Collisions et impacts
 
@@ -169,3 +190,7 @@ sur les 14 corps seuls : ~286 pas par an (ε = 10⁻⁹), 148 (ε = 10⁻⁷), 3
 itération, ~2 itérations par pas d'après Rein & Spiegel 2015 §2.2. Avec 10⁴ masses-tests partageant le pas, ordre de
 grandeur : 10⁴ × 14 paires × ~16 évaluations × ~290 pas ≈ 6 × 10⁸ interactions par année simulée, hors rencontres
 proches (estimation ; voir point ouvert P4).
+
+Mise à jour du 2026-10-12 (D21, pas découplés) : ~12,7 sous-pas par an et par masse-test sur `r1`, ~25 évaluations
+par sous-pas, projection ~0,73 s de calcul par an simulé en mode B ; détail et pistes de réduction :
+[masses-tests-pas-decouples.md § 4](masses-tests-pas-decouples.md#4-réponse-à-la-question-de-lowner-et-pistes-de-réduction).

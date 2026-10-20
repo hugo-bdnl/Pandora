@@ -1,15 +1,15 @@
 ---
 name: project-cadrage-decisions
-description: Owner decisions from 2026-10-11 framing interview (platform, R1 bodies, 4 events order, releases R1/R1.1/R2/R3+, perf targets, i18n) and where they are recorded
+description: Pandora framing state after the 2026-10-15 universe pivot (D22-D25), stages E1-E5, requirement ID rules, open owner questions Q-A..Q-D; plus still-valid 2026-10-11 decisions
 metadata:
   type: project
 ---
 
-Framing closed 2026-10-11. Owner decisions D01–D14 are logged in `docs/00-cadrage/decisions-owner.md`; requirements EF-01..EF-42 / ENF-01..ENF-20 in `docs/00-cadrage/exigences.md`.
+2026-10-15 pivot (D22-D25): Pandora = native universe simulator (SpaceEngine-like) + events/consequences, creation of planets/stars, environments, life/civilisations. Web abandoned (D01/D02/D03 replaced, D19 void). Language Rust vs C++ studied by solution-architect (D23) — never decide it in PO docs. Releases R1/R1.1/R2/R3+ replaced by stages E1..E5 (E1.1 = native R1 parity + transverse arch reqs; E1.2 = moons/J2/eclipses ex-R1.1; E2 creation + ex-R2 stellar/interstellar; E3 galaxy + ex-R3+ nearby stars/exoplanets; E4 surfaces; E5 life). Single user = owner (public no longer a target); personas = his usage modes.
 
-Key points: web/Three.js conditional on a perf go/no-go prototype as first dev task (fallback physics C++/Rust→WASM, then native); R1 = 4 events in order modify → remove → spawn → impacts; closed parameter list R1 = mass, radius, position, velocity; stellar model simple in R1, advanced in R2; moons R1.1; interstellar R2; stars/exoplanets R3+; UI EN default + FR; 0 €, CC BY 4.0 credits screen.
+ID rules (Q14): conserved/adapted reqs keep their ID, void ones stay listed as "Caduque", never reuse; next free IDs EF-45, ENF-27. Transverse arch reqs due in E1: ENF-21 coords 10^27 m, ENF-22 fidelity levels, ENF-23 deterministic procedural, ENF-24 provenance, ENF-25 extensible object model, ENF-09 adapted; EF-44 shows provenance in UI.
 
-**Why:** owner wants "tout ce qu'on peut imaginer" — scope control relies on closed per-release lists and an extensible event system (ENF-09).
-**How to apply:** new parameter/event requests go to backlog for a later release, never into current one; don't reopen D01–D17. Q1–Q7 decided by orchestrator (perimetre.md). Physics points P1–P6 decided 2026-10-11 (docs/physics/README.md): Pluto = system barycentre in R1 (~2 100 km offset), Charon R1.1; no atmospheric entry R1; stellar relation default for stars, Sun anchored on IAU nominal; Roche warning folded into impact report; T0 1976–2076 TDB.
+Open owner questions logged in perimetre.md: Q-A freedom vs physics (rec. B: allow + "hors domaine"), Q-B fps target heavy stages (rec. C: 60 default / 30 ultra), Q-C disk budget (rec. ≤50 Go), Q-D life simulation level (rec. aggregated, before E5).
 
-Rule: acceptance criteria cite `TOL-xx` from `docs/physics/tolerances.md`, never a raw tolerance number.
+**Why:** owner wants "ultra complet" with no deadline; scope control relies on closed per-stage lists and stage gates (risk R17).
+**How to apply:** new requests go to the backlog of the right stage; nothing of stage N+1 before gate N except transverse reqs. Still valid from 2026-10-11: D04-D18 (4 events order modify→remove→spawn→impacts, EF-16 closed list mass/radius/position/velocity, D15 visual list, D17 search+flight, D18 reference PC), physics points P1-P6, Q1/Q3/Q4/Q7. Criteria cite `TOL-xx` from docs/physics/tolerances.md, never raw numbers. Spec CA numbering by tens (from spec 001).

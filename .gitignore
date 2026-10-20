@@ -8,3 +8,26 @@ coverage/
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+# Tooling
+*.tsbuildinfo
+.vite/
+playwright-report/
+test-results/
+
+# Performance campaigns: raw per-frame data stays local (about 289 MB per campaign); summary.md, config.json,
+# microbench.json and aggregates.csv remain versioned.
+tests/perf/results/**/*.json
+tests/perf/results/**/*.csv
+!tests/perf/results/**/config.json
+!tests/perf/results/**/microbench.json
+!tests/perf/results/**/aggregates.csv
+
+# Prototype de départage (spec 002)
+proto/rs/target/
+proto/cpp/build/
+proto/cpp/vcpkg_installed/
+proto/results/**/raw/
+__pycache__/
+proto/shared/assets/textures/*.png
+proto/local.json

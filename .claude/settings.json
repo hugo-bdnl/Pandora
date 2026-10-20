@@ -1,6 +1,5 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "agent": "orchestrator",
   "permissions": {
     "allow": [
       "Bash(git status)",
@@ -16,13 +15,61 @@
       "WebFetch(domain:www.solarsystemscope.com)",
       "WebFetch(domain:code.claude.com)"
     ],
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Agent(planner)",
+      "Agent(architect)",
+      "Agent(code-reviewer)",
+      "Agent(tdd-guide)",
+      "Agent(build-error-resolver)",
+      "Agent(refactor-cleaner)",
+      "Agent(doc-updater)",
+      "Agent(caveman:cavecrew-builder)",
+      "Agent(caveman:cavecrew-investigator)",
+      "Agent(caveman:cavecrew-reviewer)"
+    ],
     "ask": [
       "Bash(git push *)",
       "Bash(gh pr merge *)"
-    ],
-    "deny": [
-      "Read(.env)",
-      "Read(.env.*)"
     ]
-  }
+  },
+  "enabledPlugins": {
+    "rust-analyzer-lsp@claude-plugins-official": true,
+    "clangd-lsp@claude-plugins-official": true,
+    "context7@claude-plugins-official": true,
+    "find-skills@easier-life-skills": true,
+    "caveman@caveman": false,
+    "ponytail@ponytail": true,
+    "claude-mem@thedotmack": false
+  },
+  "skillOverrides": {
+    "cavecrew": "off",
+    "caveman-review": "off",
+    "caveman-explore": "off",
+    "caveman-init": "off",
+    "caveman-setup": "off",
+    "caveman-discover": "off",
+    "caveman-evidence-review": "off",
+    "caveman-manage": "off",
+    "caveman-optimize": "off",
+    "caveman-learn": "off",
+    "investigate-first": "off",
+    "lean-build": "off",
+    "migration": "off",
+    "safe-refactor": "off",
+    "surgical-patch": "off",
+    "verify-and-stop": "off",
+    "caveman-compress": "user-invocable-only",
+    "caveman-help": "user-invocable-only",
+    "caveman-stats": "user-invocable-only",
+    "ponytail-review": "off",
+    "ponytail-audit": "user-invocable-only",
+    "ponytail-debt": "user-invocable-only",
+    "ponytail-gain": "user-invocable-only",
+    "ponytail-help": "user-invocable-only",
+    "find-skills": "user-invocable-only",
+    "simplify": "user-invocable-only"
+  },
+  "agent": "orchestrator"
 }

@@ -40,7 +40,7 @@ physiques sont dans [`docs/physics/`](../physics/) (astrophysicist) ; ces vues n
 | # | Sujet | Recommandation | ADR proposé |
 |---|---|---|---|
 | A1 | Transport d'état Worker → rendu ; hébergeur | `ArrayBuffer` transférables en anneau ; `SharedArrayBuffer` seulement si M1 échoue (p99 > 2 ms) ou WASM multithread ; **Cloudflare Pages** (dépôt privé : GitHub Pages exigerait un plan payant) | [ADR-0007](../adr/0007-transport-etat-arraybuffer-transferables.md) (Proposé) |
-| A2 | Stratégie des masses-tests (P4) | La plus simple des options A / B / C qui passe D1–D5 ; attendu : propagation à part, k Workers si besoin | [ADR-0008](../adr/0008-propagation-masses-tests.md) (Proposé) |
+| A2 | Stratégie des masses-tests (P4) | B ou C (A = référence de test seulement), tranchée par D1–D5 ; pas des masses-tests découplé du pas massif (blocs dyadiques, anneau de polynômes) | [ADR-0008](../adr/0008-propagation-masses-tests.md), [ADR-0009](../adr/0009-masses-tests-pas-decouples-blocs.md) (Acceptés) |
 | A3 | Politique de snapshots (EF-08, EF-15) | Ancre + 10 « événement » + 40 « récent » (1 par seconde de calcul) + 30 « historique » (1 par 10 s, éclairci), ≈ 1,2 Mo chacun, ≤ 100 Mo ; retour arrière ≤ 1 s sur les 40 dernières secondes de calcul | Non (budget-performance.md § 4.1) |
 | A4 | Éphémérides par année (P5, tranché) | Année de T0 au démarrage (≈ 0,3 Mo compressé, ≈ 0,12 s), T0 ± 1 préchargées, autres à la demande | Non (détail d'ADR-0004) |
 | A6 | Machine de mesure et go partiel | **Tranché par l'owner (2026-10-11)** : PC de l'owner (Ryzen 5 5500, RX 6700), marge GPU F = 1,65 ; go partiel = TypeScript en R1, WASM obligatoire avant R1.1 | Non (budget-performance.md § 1, § 6.4) |

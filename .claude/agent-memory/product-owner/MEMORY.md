@@ -1,2 +1,3 @@
-- [Cadrage decisions 2026-10-11](project_cadrage_decisions.md) — owner decisions D01–D14, releases, R1 events order, closed param list, open Q1–Q7
-- [Owner profile](user_owner_profile.md) — Hugo: French, options+recommendation only, perf worry, realism, honest estimates
+- [Cadrage decisions (pivot 2026-10-15)](project_cadrage_decisions.md) — universe pivot D22-D25, stages E1-E5, ID rules, open Q-A..Q-D, valid 2026-10-11 decisions
+- [Spec 003 E1.1](project_spec003_e11.md) — PO thresholds E1/CPU, D35 visual treatment, owner questions OD-1..OD-5 (2026-10-20)
+- [Owner profile](user_owner_profile.md) — Hugo: French, options+recommendation only, max ambition, perf accepted, realism, honest labels

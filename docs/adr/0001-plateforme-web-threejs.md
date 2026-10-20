@@ -1,6 +1,6 @@
 # ADR-0001 : Plateforme web et moteur de rendu Three.js, sous condition d'un prototype de performance
 
-- Statut : Accepté (2026-10-11)
+- Statut : Accepté (2026-10-11) ; remplacé par ADR-0010 (2026-10-20, décisions owner D22 et D36)
 - Décideurs : owner (Hugo), orchestrateur, solution-architect
 
 ## Contexte
