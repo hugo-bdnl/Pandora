@@ -97,7 +97,11 @@ _Mis à jour : 2026-10-20_
    écran) malgré `immediate` ; binaires de campagne « -dirty » (commentaire `ias15`, confirmation sur binaires propres
    cohérente à 6 %) ; chien de garde rs 1/16 (ALERT ouverte). Plan d'alimentation passé en « Haute performance »
    pendant la campagne puis rétabli (vérifié : « Utilisation normale »).
-   **Q4 en cours** (qa-engineer) : rapport final et indices § 9, puis décision owner rs/cpp.
+   **Q4 faite** (`27f4d98`, `proto/results/q4-rapport-final.md`) : égalité indicative rs 80 / cpp 84 ; CA-40 FAIL
+   (relevé agents incomplet). Écart à la règle d'équité 3 consigné (orchestrateur a corrigé cpp dans `41985d9`).
+   **Décision owner D36 : Rust + wgpu.** ADR-0010 en cours (solution-architect), puis spec E1.1 (product-owner) avec
+   tâches d'entrée : rendu planètes par corps, build incrémental ≤ 15 s, chien de garde, `drawcalls` à 165 fps.
+   Clôture du prototype : supprimer `stash@{0}` ; fusion ou push de la branche seulement sur go de l'owner.
 5. Puis : choix final du langage (owner) et ADR de plateforme.
 6. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
