@@ -1,5 +1,5 @@
 //! Scénario `shots` (spec § 4.3) : physique en pause à T0 (époque de la scène), captures PNG dans `--out-dir`.
-//! Lot G3 : captures 1 à 3 ; les captures 4 à 6 (étoiles, galaxie) relèvent de G4 / G5.
+//! Lot G3 : captures 1 à 3 ; captures 4 à 6 (étoiles, galaxie) : poses dans `stars::far_shot_poses` (lot G4).
 //!
 //! 1. `shot-1-sol.png` : 2 m au-dessus du sol, au point de la Terre où le Soleil est à 20° au-dessus de l'horizon
 //!    (le plus au nord de l'arc de grand cercle, c'est-à-dire sur le méridien du point subsolaire), regard vers
@@ -158,8 +158,10 @@ impl ShotsScenario {
             pole,
             earth_radius_m,
         };
+        let mut poses = shot_poses(&geometry);
+        poses.extend(super::stars::far_shot_poses(&geometry));
         Ok(Self {
-            poses: shot_poses(&geometry),
+            poses,
             source,
             earth_radius_m,
         })
