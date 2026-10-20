@@ -62,7 +62,8 @@ std::string git_commit() {
 nlohmann::json make_run_json(const Options& options, const render::AdapterInfo& adapter,
                              const render::ValidationCounters& validation,
                              const ScenarioDriver& driver, std::size_t frames, double wall_s,
-                             double epoch_tdb_s, std::vector<double> prepare_ms) {
+                             double epoch_tdb_s, const SourceStats& physics,
+                             std::vector<double> prepare_ms) {
     nlohmann::json json;
     json["schema"] = "pandora-run/1";
     json["variant"] = "cpp";
@@ -88,6 +89,9 @@ nlohmann::json make_run_json(const Options& options, const render::AdapterInfo& 
     json["epochTdbS"] = epoch_tdb_s;
     json["warpYearsPerS"] = options.warp_years_per_s;
     json["frames"] = frames;
+    json["physics"] = {{"clampCount", physics.clamp_count},
+                       {"steps", physics.steps},
+                       {"busyRatio", physics.busy_ratio}};
     std::sort(prepare_ms.begin(), prepare_ms.end());
     json["gpuPrepareMsMedian"] = prepare_ms.empty() ? 0.0 : prepare_ms[prepare_ms.size() / 2];
     json["wallS"] = wall_s;
@@ -102,8 +106,9 @@ nlohmann::json make_run_json(const Options& options, const render::AdapterInfo& 
         {"t_wall_s", "debut de frame, relatif a la premiere frame rendue"},
         {"cpu_frame_ms", "intervalle entre les debuts de deux frames consecutives"},
         {"cpu_submit_ms",
-         "de l'enregistrement de la premiere commande au retour de submit (widgets UI exclus, "
-         "enregistrement GPU de l'UI inclus)"}};
+         "de la preparation des instances de test (conversion relative camera) au retour de "
+         "submit : push constants et enregistrement GPU de l'UI inclus, widgets UI et "
+         "presentation exclus"}};
     return json;
 }
 
@@ -112,6 +117,11 @@ void apply_gpu_times(render::Renderer& renderer, std::vector<FrameRow>& rows,
     for (const render::GpuFrameTimes& times : renderer.take_gpu_times()) {
         if (times.frame < rows.size()) {
             FrameRow& row = rows[times.frame];
+            if (row.frame != times.frame) {  // alignement frames.csv : ligne k = frame k
+                throw std::logic_error("frames.csv : temps GPU de la frame " +
+                                       std::to_string(times.frame) + " sur la ligne " +
+                                       std::to_string(row.frame));
+            }
             row.gpu_total_ms = times.total_ms;
             row.gpu_pass_ms = times.pass_ms;
             prepare_ms.push_back(times.prepare_ms);
@@ -140,10 +150,11 @@ InputState read_input(const render::Window& window, double& last_x, double& last
 }
 
 // Corps, direction du Soleil et geometrie de test de la frame (positions universelles -> relatif
-// camera).
-void fill_inputs(render::FrameInputs& inputs, const coords::UniversePos& camera, double t_tdb_s,
-                 std::span<const BodyInfo> infos, std::span<const glm::dvec3> positions,
-                 const std::vector<WorldInstance>& world) {
+// camera). Renvoie la duree (ms) de la preparation des instances de test (conversion relative
+// camera), comptee dans cpu_submit_ms (spec 4.3, drawcalls).
+double fill_inputs(render::FrameInputs& inputs, const coords::UniversePos& camera, double t_tdb_s,
+                   std::span<const BodyInfo> infos, std::span<const glm::dvec3> positions,
+                   const std::vector<WorldInstance>& world) {
     inputs.bodies.clear();
     for (std::size_t i = 0; i < infos.size(); ++i) {
         render::BodyState body;
@@ -162,7 +173,9 @@ void fill_inputs(render::FrameInputs& inputs, const coords::UniversePos& camera,
             }
         }
     }
+    const auto prepare_start = Clock::now();
     inputs.debug_instances = to_debug_instances(camera, world);
+    return std::chrono::duration<double, std::milli>(Clock::now() - prepare_start).count();
 }
 
 double distance_to_earth_m(const coords::UniversePos& camera,
@@ -178,8 +191,9 @@ double distance_to_earth_m(const coords::UniversePos& camera,
 int run(const Options& options) {
     const std::filesystem::path out_dir(options.out_dir);
     std::filesystem::create_directories(out_dir);
-    KinematicBodySource source(std::string(PANDORA_SHARED_DIR) + "/data/scenes/" + options.scene +
-                               "-massive.json");
+    RunnerBodySource source(
+        std::string(PANDORA_SHARED_DIR) + "/data/scenes/" + options.scene + "-massive.json",
+        options.warp_years_per_s);
     auto driver = make_scenario_driver(options);
     if (!driver->implemented()) {
         std::cerr << "pandora-proto : scenario '" << to_string(options.scenario)
@@ -194,6 +208,11 @@ int run(const Options& options) {
                                                      PANDORA_SHADER_DIR, PANDORA_SHARED_DIR},
                               validation);
 
+    // drawcalls : scene sans corps ni fil physique (spec 4.3, definition commune de CA-28).
+    const bool with_bodies = options.scenario != Scenario::Drawcalls;
+    if (with_bodies) {
+        source.start_physics();  // apres le chargement des ressources : l'horloge demarre ici
+    }
     std::vector<FrameRow> rows;
     std::vector<double> prepare_ms;  // commandes GPU des `prepare`, hors colonnes par passe
     std::vector<glm::dvec3> positions(source.bodies().size());
@@ -224,7 +243,9 @@ int run(const Options& options) {
         }
         const double dt_s = std::chrono::duration<double>(frame_start - previous_start).count();
         const double t_tdb = source.epoch_tdb_s() + t_s * options.warp_years_per_s * kJulianYearS;
-        source.positions_at(t_tdb, positions);
+        const bool clamped = with_bodies && source.positions_at(t_tdb, positions);
+        const std::span<const BodyInfo> body_infos =
+            with_bodies ? source.bodies() : std::span<const BodyInfo>{};
 
         ScenarioContext context;
         context.t_s = t_s;
@@ -233,7 +254,7 @@ int run(const Options& options) {
         context.t_tdb_s = t_tdb;
         context.total_s = total_s;
         context.input = read_input(window, cursor_x, cursor_y);
-        context.scene = SceneView{source.bodies(), positions};
+        context.scene = SceneView{body_infos, positions};
         scenario_frame.instances.clear();
         scenario_frame.capture = false;
         scenario_frame.screenshot = false;
@@ -247,11 +268,13 @@ int run(const Options& options) {
         inputs.camera = render::make_camera_data(scenario_frame.camera, aspect);
         inputs.capture = scenario_frame.capture;
         inputs.screenshot = scenario_frame.screenshot;
-        fill_inputs(inputs, scenario_frame.camera.position, t_tdb, source.bodies(), positions,
-                    scenario_frame.instances);
+        const double prepare_instances_ms =
+            fill_inputs(inputs, scenario_frame.camera.position, t_tdb, body_infos, positions,
+                        scenario_frame.instances);
         inputs.ui.fps = fps;
         inputs.ui.cpu_frame_ms = rows.empty() ? 0.0 : dt_s * 1000.0;
         inputs.ui.sim_t_tdb_s = t_tdb;
+        inputs.ui.clamp_count = source.stats().clamp_count;
         inputs.ui.camera_distance_m =
             distance_to_earth_m(scenario_frame.camera.position, inputs.bodies);
 
@@ -270,8 +293,9 @@ int run(const Options& options) {
         row.frame = rows.size();
         row.t_wall_s = t_s;
         row.cpu_frame_ms = inputs.ui.cpu_frame_ms;
-        row.cpu_submit_ms = result.cpu_submit_ms;
+        row.cpu_submit_ms = result.cpu_submit_ms + prepare_instances_ms;
         row.sim_t_tdb_s = t_tdb;
+        row.sim_clamped = clamped;
         row.cam_altitude_m = scenario_frame.altitude_m;
         rows.push_back(row);
         previous_start = frame_start;
@@ -298,6 +322,7 @@ int run(const Options& options) {
     const double wall_s =
         first_frame ? std::chrono::duration<double>(Clock::now() - *first_frame).count() : 0.0;
     const double epoch_tdb_s = source.epoch_tdb_s();
+    const SourceStats physics = source.stats();
 
     // Destruction complete du moteur AVANT d'ecrire run.json : les messages de validation emis
     // pendant la destruction (passes, ImGui, swapchain, VMA, device, instance) sont ainsi comptes.
@@ -305,8 +330,9 @@ int run(const Options& options) {
 
     driver->finish(out_dir);
     write_frames_csv(out_dir / "frames.csv", rows);
-    const nlohmann::json report = make_run_json(options, renderer.adapter(), validation, *driver,
-                                                rows.size(), wall_s, epoch_tdb_s, prepare_ms);
+    const nlohmann::json report =
+        make_run_json(options, renderer.adapter(), validation, *driver, rows.size(), wall_s,
+                      epoch_tdb_s, physics, prepare_ms);
     std::ofstream out(out_dir / "run.json", std::ios::binary | std::ios::trunc);
     out << report.dump(2) << '\n';
     out.flush();

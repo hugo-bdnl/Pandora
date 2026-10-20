@@ -1,7 +1,6 @@
 #include "pandora/app/body_source.hpp"
 
-#include <fstream>
-#include <nlohmann/json.hpp>
+#include <cmath>
 #include <stdexcept>
 
 namespace pandora::app {
@@ -74,44 +73,48 @@ float albedo_of(const std::string& id) {
 
 }  // namespace
 
-KinematicBodySource::KinematicBodySource(const std::string& scene_path) {
-    std::ifstream in(scene_path);
-    if (!in) {
-        throw std::runtime_error("scene introuvable : " + scene_path);
+RunnerBodySource::RunnerBodySource(const std::string& scene_path, double warp_years_per_s)
+    : scene_(sim::load_scene(scene_path)), warp_years_per_s_(warp_years_per_s) {
+    if (!(std::isfinite(warp_years_per_s) && warp_years_per_s >= 0.0)) {
+        throw std::invalid_argument("warp_years_per_s doit etre fini et >= 0");
     }
-    const nlohmann::json json = nlohmann::json::parse(in);
-    epoch_tdb_s_ = json.at("epochTdbS").get<double>();
-    for (const nlohmann::json& body : json.at("bodies")) {
-        BodyInfo info;
-        info.id = body.at("id").get<std::string>();
-        info.radius_m = body.at("radiusM").get<double>();
-        info.kind = kind_of(info.id);
-        info.albedo = albedo_of(info.id);
-        const auto& p = body.at("positionM");
-        if (p.size() != 3) {
-            throw std::runtime_error("positionM invalide pour " + info.id);
-        }
-        infos_.push_back(info);
-        positions_.emplace_back(p[0].get<double>(), p[1].get<double>(), p[2].get<double>());
-        const auto& v = body.at("velocityMPerS");
-        if (v.size() != 3) {
-            throw std::runtime_error("velocityMPerS invalide pour " + info.id);
-        }
-        velocities_.emplace_back(v[0].get<double>(), v[1].get<double>(), v[2].get<double>());
-    }
-    if (infos_.empty()) {
+    if (scene_.bodies.empty()) {
         throw std::runtime_error("scene sans corps : " + scene_path);
+    }
+    for (const sim::SceneBody& body : scene_.bodies) {
+        BodyInfo info;
+        info.id = body.id;
+        info.radius_m = body.radius_m;
+        info.kind = kind_of(body.id);
+        info.albedo = albedo_of(body.id);
+        infos_.push_back(info);
     }
 }
 
-void KinematicBodySource::positions_at(double t_tdb_s, std::span<glm::dvec3> out) {
-    if (out.size() < positions_.size()) {
-        throw std::runtime_error("tampon de positions trop petit");
+void RunnerBodySource::start_physics() {
+    sim::Ias15Config config{};
+    config.eps = 1e-9;
+    config.pn = true;
+    config.kernel = sim::Kernel::Pairwise;
+    config.threads = 1;
+    config.primary_index = scene_.primary_index;
+    runner_ = std::make_unique<sim::runner::Handle>(
+        sim::runner::start(scene_, config, warp_years_per_s_));
+}
+
+bool RunnerBodySource::positions_at(double t_tdb_s, std::span<glm::dvec3> out) {
+    if (!runner_) {
+        throw std::logic_error("RunnerBodySource : physique non demarree");
     }
-    const double dt = t_tdb_s - epoch_tdb_s_;
-    for (std::size_t i = 0; i < positions_.size(); ++i) {
-        out[i] = positions_[i] + velocities_[i] * dt;
+    return runner_->sample_into(t_tdb_s, out).clamped;
+}
+
+SourceStats RunnerBodySource::stats() const {
+    if (!runner_) {
+        return {};
     }
+    const sim::runner::Stats s = runner_->stats();
+    return {s.clamp_count, s.steps, s.busy_ratio};
 }
 
 }  // namespace pandora::app

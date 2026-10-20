@@ -174,21 +174,6 @@ private:
     std::vector<WorldInstance> ladder_;
 };
 
-// Scenarios des lots G4/G5 : fenetre vide mesuree, camera ancree a la Terre.
-class PendingDriver final : public ScenarioDriver {
-public:
-    void update(const ScenarioContext& context, ScenarioFrame& out) override {
-        std::size_t earth = 0;
-        const BodyInfo* info = find_kind(context.scene, render::BodyKind::Earth, earth);
-        if (info != nullptr) {
-            out.camera = path_camera_pose(0.0, coords::from_meters(context.scene.positions[earth]),
-                                          info->radius_m);
-            out.altitude_m = path_altitude_m(0.0);
-        }
-    }
-    [[nodiscard]] bool implemented() const override { return false; }
-};
-
 }  // namespace
 
 std::unique_ptr<ScenarioDriver> make_scenario_driver(const Options& options) {
@@ -206,9 +191,9 @@ std::unique_ptr<ScenarioDriver> make_scenario_driver(const Options& options) {
         case Scenario::Stars:
             return make_stars_driver(options);
         case Scenario::Drawcalls:
-            break;
+            return make_drawcalls_driver();
     }
-    return std::make_unique<PendingDriver>();
+    throw std::invalid_argument("scenario inconnu");
 }
 
 }  // namespace pandora::app

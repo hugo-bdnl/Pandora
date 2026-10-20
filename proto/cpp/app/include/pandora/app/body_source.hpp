@@ -1,13 +1,16 @@
-// Source de positions des corps pour le rendu (spec 4.1). Faux adaptateur (positions figees de r1)
-// jusqu'a G5, puis adaptateur sim::runner. Le rendu lit l'etat, ne le modifie jamais.
+// Source de positions des corps pour le rendu (spec 4.1). Adaptateur sim::runner (lot G5). Le
+// rendu lit l'etat, ne le modifie jamais.
 #pragma once
 
+#include <cstdint>
 #include <glm/glm.hpp>
+#include <memory>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "pandora/render/frame_context.hpp"
+#include "pandora/sim/runner.hpp"
 
 namespace pandora::app {
 
@@ -19,33 +22,48 @@ struct BodyInfo {
     float albedo = 0.3F;  // Lambert, corps sans texture (voir body_source.cpp pour les sources)
 };
 
+// Compteurs du runner (run.json, panneau F2).
+struct SourceStats {
+    std::uint64_t clamp_count = 0;
+    std::uint64_t steps = 0;
+    double busy_ratio = 0.0;
+};
+
 class BodySource {
 public:
     virtual ~BodySource() = default;
 
     // Positions barycentriques (m, repere ICRF) des corps de la scene, dans l'ordre de la scene.
-    virtual void positions_at(double t_tdb_s, std::span<glm::dvec3> out) = 0;
+    // Renvoie true si l'instant demande a ete borne a la fenetre des polynomes publies.
+    virtual bool positions_at(double t_tdb_s, std::span<glm::dvec3> out) = 0;
     [[nodiscard]] virtual std::span<const BodyInfo> bodies() const = 0;
+    [[nodiscard]] virtual double epoch_tdb_s() const = 0;
+    [[nodiscard]] virtual SourceStats stats() const = 0;
 };
 
-// Faux source cinematique (non physique, en attendant G5) : x(t) = x0 + v (t - T0), extrapolation
-// lineaire des etats initiaux de la scene (proto/shared/data/scenes/<scene>-massive.json). Les
-// positions changent a chaque frame, comme avec le runner physique : les ancrages (Terre) bougent
-// reellement.
-class KinematicBodySource final : public BodySource {
+// Adaptateur sim::runner : physique r1 reelle (IAS15, 1PN, eps 1e-9, pairwise, 1 fil, comme les
+// valeurs par defaut de pandora-sim). Le fil physique demarre a start_physics() (horloge a la
+// vitesse warp_years_per_s), apres le chargement des ressources de rendu.
+class RunnerBodySource final : public BodySource {
 public:
-    // Leve std::runtime_error si le fichier est absent ou invalide.
-    explicit KinematicBodySource(const std::string& scene_path);
+    // Leve std::runtime_error si la scene est absente ou invalide, std::invalid_argument si le warp
+    // n'est pas fini et >= 0.
+    RunnerBodySource(const std::string& scene_path, double warp_years_per_s);
 
-    void positions_at(double t_tdb_s, std::span<glm::dvec3> out) override;
+    // Demarre le fil physique ; leve std::runtime_error s'il echoue (D6, etat invalide).
+    void start_physics();
+
+    // Leve std::logic_error avant start_physics(), std::runtime_error si le fil physique a echoue.
+    bool positions_at(double t_tdb_s, std::span<glm::dvec3> out) override;
     [[nodiscard]] std::span<const BodyInfo> bodies() const override { return infos_; }
-    [[nodiscard]] double epoch_tdb_s() const { return epoch_tdb_s_; }
+    [[nodiscard]] double epoch_tdb_s() const override { return scene_.epoch_tdb_s; }
+    [[nodiscard]] SourceStats stats() const override;
 
 private:
+    sim::Scene scene_;
     std::vector<BodyInfo> infos_;
-    std::vector<glm::dvec3> positions_;
-    std::vector<glm::dvec3> velocities_;
-    double epoch_tdb_s_ = 0.0;
+    double warp_years_per_s_;
+    std::unique_ptr<sim::runner::Handle> runner_;
 };
 
 }  // namespace pandora::app

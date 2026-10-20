@@ -23,7 +23,9 @@ struct Options {
     double warmup_s = 10.0;  // defaut liste par la spec
     render::PresentMode present = render::PresentMode::Immediate;
     bool validation = false;
-    double warp_years_per_s = 0.0;  // 0 : temps simule fige (valeur enregistree dans run.json)
+    // 0 : temps simule fige. Defaut absent de la ligne de commande : 1 pour path, jitter et free
+    // (spec 4.3), 0 pour les autres. Valeur effective enregistree dans run.json.
+    double warp_years_per_s = 0.0;
     std::string out_dir;
 };
 

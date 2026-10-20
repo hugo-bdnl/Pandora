@@ -54,6 +54,7 @@ ParseResult parse_options(std::span<const std::string_view> args) {
     bool has_present = false;
     bool has_validation = false;
     bool has_out_dir = false;
+    bool has_warp = false;
 
     for (std::size_t i = 0; i < args.size(); i += 2) {
         const std::string_view name = args[i];
@@ -95,6 +96,7 @@ ParseResult parse_options(std::span<const std::string_view> args) {
                 result.error = "--warp-years-per-s invalide : " + std::string(value);
                 return result;
             }
+            has_warp = true;
         } else if (name == "--present") {
             if (value == "immediate") {
                 options.present = render::PresentMode::Immediate;
@@ -136,6 +138,11 @@ ParseResult parse_options(std::span<const std::string_view> args) {
     } else if (options.duration_s == 0.0 && options.scenario != Scenario::Free) {
         result.error = "--duration-s 0 (sans fin) n'est accepte que pour --scenario free";
     } else {
+        if (!has_warp &&
+            (options.scenario == Scenario::Path || options.scenario == Scenario::Jitter ||
+             options.scenario == Scenario::Free)) {
+            options.warp_years_per_s = 1.0;  // spec 4.3 : physique r1 a 1 an/s
+        }
         result.options = options;
     }
     return result;
