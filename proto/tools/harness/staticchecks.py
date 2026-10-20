@@ -97,6 +97,8 @@ def _scan(files, rx, strip, allow: str | None = ALLOW_MARK):
                 hits.append(f"{rel.as_posix()}:{i + 1}: {m.group(0).strip()}")
     return hits
 
+FMA_GUARD_PREFIX = "fma_guard"
+
 
 def check_rs_d3(rs_root: str | Path) -> list[Check]:
     root = Path(rs_root)
@@ -114,6 +116,7 @@ def check_rs_d3(rs_root: str | Path) -> list[Check]:
         d = root / "crates" / crate
         if d.is_dir():
             files += [(p, p.relative_to(root)) for p, _ in loc._iter_files(d, set()) if p.suffix == ".rs"]
+    files = [f for f in files if not f[0].name.startswith(FMA_GUARD_PREFIX)]  # le test « garde FMA » (D1) appelle mul_add exprès
     hits = _scan(files, RS_CALL_RE, loc.strip_rust_noise)
     c2 = Check("CA-05", "D3 (rs): aucun appel transcendant / FMA en forme de méthode dans sim et procgen",
                verdict(not hits and bool(files)), f"{len(hits)} appel(s)" if files else "aucun fichier crates/sim|procgen", "0",
@@ -190,6 +193,7 @@ def check_cpp_d3(cpp_root: str | Path) -> Check:
             files += [(p, p.relative_to(root)) for p, rel in loc._iter_files(d, set())
                       if p.suffix.lower() in (".cpp", ".cc", ".cxx", ".h", ".hpp", ".hxx", ".inl")
                       and "det_math" not in p.relative_to(root).parts]
+    files = [f for f in files if not f[0].name.startswith(FMA_GUARD_PREFIX)]  # idem rs
     hits = _scan(files, CPP_CALL_RE, strip_cpp_noise) + _scan(files, CPP_FMA_INTRINSIC_RE, strip_cpp_noise)
     return Check("CA-05", "D3 (cpp): aucune transcendante ni fma hors sim/det_math/ (sim/, procgen/)",
                  verdict(not hits and bool(files)), f"{len(hits)} appel(s)" if files else "aucun fichier sim|procgen", "0", "D3",

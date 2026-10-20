@@ -20,6 +20,7 @@ PC_M = 648000.0 / math.pi * 149597870700.0  # parsec IAU 2015 B2, en m
 FPS_MIN, P99_MAX_MS = 60.0, 25.0
 GPU_TARGET_MS, GPU_ALERT_MS = 6.0, 9.0
 JITTER_MAX_PX = 0.5
+ZFIGHT_COVER_MIN = 0.99
 STARS_MAX_PX = 1.0
 FOV_DEG = 60.0
 
@@ -98,8 +99,10 @@ def check_jitter(path: str | Path) -> Check:
     for c in ("frame", "cx_px", "cy_px"):
         if c not in header:
             return Check("CA-23", "tremblement", FAIL, "", "", detail=f"centroid.csv: colonne {c} manquante")
-    xs, ys = [], []
+    xs, ys, masks = [], [], []
     for i, r in enumerate(rows):
+        if "mask_px" in header:
+            masks.append(num(r, "mask_px", f"centroid.csv ligne {i + 2}"))
         x, y = num(r, "cx_px", f"centroid.csv ligne {i + 2}"), num(r, "cy_px", f"centroid.csv ligne {i + 2}")
         if not (math.isfinite(x) and math.isfinite(y)):
             return Check("CA-23", "tremblement", FAIL, "", f"<= {JITTER_MAX_PX} px",
@@ -108,10 +111,13 @@ def check_jitter(path: str | Path) -> Check:
         ys.append(y)
     if len(xs) < 2:
         return Check("CA-23", "tremblement", FAIL, "", "", detail="moins de 2 frames")
+    if "mask_px" not in header or min(masks) <= 0:  # § 4.5 : masque vide = FAIL ; sans mask_px le centroïde ne prouve rien
+        return Check("CA-23", "masque du cube non vide", FAIL, f"min {min(masks):g} px" if masks else "colonne mask_px absente",
+                     "mask_px > 0 à chaque frame (§ 4.5)", "ENF-21")
     mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
     dev = max(math.hypot(x - mx, y - my) for x, y in zip(xs, ys))
     return Check("CA-23", "écart max du centroïde à sa moyenne", verdict(dev <= JITTER_MAX_PX), f"{dev:.4f} px",
-                 f"<= {JITTER_MAX_PX} px", "ENF-21", f"{len(xs)} frames, moyenne ({mx:.3f}, {my:.3f})")
+                 f"<= {JITTER_MAX_PX} px", "ENF-21", f"{len(xs)} frames, masque {min(masks):g} à {max(masks):g} px, moyenne ({mx:.3f}, {my:.3f})")
 
 
 def check_zfight(path: str | Path) -> list[Check]:
@@ -120,7 +126,12 @@ def check_zfight(path: str | Path) -> list[Check]:
         if c not in header:
             return [Check("CA-24", "z-fighting", FAIL, "", "", detail=f"zfight.csv: colonne {c} manquante")]
     per: dict[str, list[float]] = {}
+    cover: list[float] = []
+    has_cov = "red_px" in header and "footprint_px" in header
     for i, r in enumerate(rows):
+        if has_cov:
+            fp = num(r, "footprint_px", f"zfight.csv ligne {i + 2}")
+            cover.append(num(r, "red_px", f"zfight.csv ligne {i + 2}") / fp if fp > 0 else 0.0)
         ph = r["phase"].strip()
         if ph not in ("origin", "far"):
             return [Check("CA-24", "z-fighting", FAIL, "", "", detail=f"ligne {i + 2}: phase {ph!r} (origin|far attendu)")]
@@ -133,6 +144,9 @@ def check_zfight(path: str | Path) -> list[Check]:
             continue
         out.append(Check("CA-24", f"pixels bleus, phase {ph}", verdict(max(v) == 0 and min(v) >= 0),
                          f"max {max(v):g} sur {len(v)} frames", "0 sur toutes les frames", "ENF-21"))
+    # § 4.5 : sans couverture rouge >= 0,99, « 0 pixel bleu » peut être vide de sens
+    out.append(Check("CA-24", "couverture rouge de l'empreinte (red_px / footprint_px)", verdict(has_cov and min(cover) >= ZFIGHT_COVER_MIN),
+                     f"min {min(cover):.4f}" if has_cov else "colonnes red_px / footprint_px absentes", f">= {ZFIGHT_COVER_MIN} (§ 4.5)", "ENF-21"))
     return out
 
 

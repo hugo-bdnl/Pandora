@@ -85,7 +85,7 @@ def cpp_plan(cpp_root: str | Path, build_dir: str | Path, agent: str = "qa") -> 
     """Build propre = cible `clean` du générateur (objets des cibles du projet ; vcpkg_installed conservé)."""
     return BuildPlan(str(cpp_root), [["cmake", "--build", str(build_dir), "--target", "clean"]],
                      ["cmake", "--build", str(build_dir)], [["cmake", "--build", str(build_dir), "--target", "clean"]],
-                     ["cmd", "/c", "x.cmd", "workflow", "dev"], {"PANDORA_AGENT": agent})
+                     ["cmd", "/c", r".\x.cmd", "workflow", "dev"], {"PANDORA_AGENT": agent})
 
 
 def measure_clean_build(plan: BuildPlan, reps: int, rest_s: float = 0.0, run: Callable = run_timed) -> dict:

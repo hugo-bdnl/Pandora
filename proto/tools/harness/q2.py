@@ -26,11 +26,21 @@ def gate_commands(variant: str, root: Path, build_dir: str | None) -> dict[str, 
                 "CA-02": [["cargo", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"],
                           ["cargo", "fmt", "--check"]]}
     files = [str(p) for p in sorted(root.rglob("*")) if p.suffix in (".cpp", ".h", ".hpp", ".cc", ".cxx")
-             and not any(part in ("build", "vcpkg_installed", ".git") for part in p.relative_to(root).parts)]
-    lint = [["cmd", "/c", "x.cmd", "workflow", "dev"]]
-    if files:
-        lint.append(["clang-format", "--dry-run", "--Werror", *files])
-    return {"CA-01": [["cmd", "/c", "x.cmd", "workflow", "dev"]], "CA-02": lint}
+             and not any(part in ("build", "vcpkg_installed", ".git", "third_party") for part in p.relative_to(root).parts)]
+    # `.\x.cmd` : cmd /c ne cherche pas x.cmd dans le répertoire courant sur cette machine ; clang-format n'est pas dans le PATH
+    # (x.cmd l'ajoute) ; cmd /c limite la ligne à 8191 caractères : fichiers répartis en lots.
+    x = ["cmd", "/c", r".\x.cmd"]
+    lint = [x + ["cmake", "--build", "--preset", "dev"]]  # /W4 /WX /permissive- : le preset dev est le build de lint (§ 3.3)
+    batch, size = [], 0
+    for f in files:
+        if batch and size + len(f) + 3 > 6000:
+            lint.append(x + ["clang-format", "--dry-run", "--Werror", *batch])
+            batch, size = [], 0
+        batch.append(f)
+        size += len(f) + 3
+    if batch:
+        lint.append(x + ["clang-format", "--dry-run", "--Werror", *batch])
+    return {"CA-01": [x + ["workflow", "dev"]], "CA-02": lint}
 
 
 def run_gates(variant: str, root: Path, run=buildmeasure.run_timed) -> list[Check]:

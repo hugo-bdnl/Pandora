@@ -205,7 +205,12 @@ def check_warp_default(rj: dict, frames: dict[str, list[float]], scenario: str, 
     """Le harnais ne passe pas --warp-years-per-s : le temps simulé doit avancer au défaut du scénario (pente de
     sim_t_tdb_s sur la fenêtre mesurée), et run.json.warpYearsPerS, s'il existe, doit l'annoncer."""
     want = WARP_DEFAULT_YEARS_PER_S.get(scenario, 0.0)
-    win, _ = analysis.select_window(frames, rj["durationS"], warmup_s)
+    try:
+        win, _ = analysis.select_window(frames, rj["durationS"], warmup_s)
+    except ContractViolation:
+        if scenario not in ("shots", "stars"):
+            raise
+        win = frames  # ces scénarios s'arrêtent sur leur contenu (< chauffe) : tout le fichier, physique en pause
     dt = win["t_wall_s"][-1] - win["t_wall_s"][0]
     got = (win["sim_t_tdb_s"][-1] - win["sim_t_tdb_s"][0]) / dt / JULIAN_YEAR_S
     ok = abs(got - want) <= (WARP_TOL * want if want else 1e-6)

@@ -1,0 +1,6 @@
+'vswhere.exe' n’est pas reconnu en tant que commande interne
+ou externe, un programme exécutable ou un fichier de commandes.
+
+real	1m36.439s
+user	0m0.000s
+sys	0m0.030s

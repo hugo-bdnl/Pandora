@@ -79,11 +79,11 @@ def main() -> int:
     nframes = int(ns.duration_s / dt)
     if ns.scenario == "jitter":
         amp = 2.0 if MODE == "jitter" else 0.05
-        c = ["frame,cx_px,cy_px"] + [f"{i},{960 + rnd.uniform(-amp, amp):.4f},{540 + rnd.uniform(-amp, amp):.4f}" for i in range(nframes)]
+        c = ["frame,cx_px,cy_px,mask_px"] + [f"{i},{960 + rnd.uniform(-amp, amp):.4f},{540 + rnd.uniform(-amp, amp):.4f},380000" for i in range(nframes)]
         (out / "centroid.csv").write_text("\n".join(c) + "\n", encoding="utf-8")
     elif ns.scenario == "zfight":
-        z = ["frame,phase,blue_px"] + [f"{i},{'origin' if i < nframes // 2 else 'far'},"
-                                       f"{3 if (MODE == 'zfight' and i > nframes // 2) else 0}" for i in range(nframes)]
+        z = ["frame,phase,blue_px,red_px,footprint_px"] + [f"{i},{'origin' if i < nframes // 2 else 'far'},"
+                                       f"{3 if (MODE == 'zfight' and i > nframes // 2) else 0},177000,177000" for i in range(nframes)]
         (out / "zfight.csv").write_text("\n".join(z) + "\n", encoding="utf-8")
     elif ns.scenario == "stars":
         cat = os.environ["PANDORA_FAKE_CATALOG"]

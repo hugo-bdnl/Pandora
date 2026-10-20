@@ -182,16 +182,29 @@ class ScenarioFileTests(unittest.TestCase):
 
     def test_zfight_ok_and_fail(self):
         d, _ = run_scn(self, "zfight", scale=0.1)
-        self.assertEqual([c.status for c in analysis.check_zfight(d / "zfight.csv")], [PASS, PASS])
+        self.assertEqual([c.status for c in analysis.check_zfight(d / "zfight.csv")], [PASS, PASS, PASS])
         d2, _ = run_scn(self, "zfight", "zfight", scale=0.1)
-        self.assertEqual([c.status for c in analysis.check_zfight(d2 / "zfight.csv")], [PASS, FAIL])
+        self.assertEqual([c.status for c in analysis.check_zfight(d2 / "zfight.csv")], [PASS, FAIL, PASS])
 
     def test_zfight_missing_phase_is_failure(self):
         with tempfile.TemporaryDirectory() as t:
             p = Path(t) / "z.csv"
             p.write_text("frame,phase,blue_px\n0,origin,0\n1,origin,0\n", encoding="utf-8")
             cs = analysis.check_zfight(p)
-        self.assertEqual([c.status for c in cs], [PASS, FAIL])
+        self.assertEqual([c.status for c in cs], [PASS, FAIL, FAIL])  # phase far absente ; colonnes de couverture absentes
+
+    def test_zfight_low_red_coverage_fails(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "z.csv"
+            p.write_text("frame,phase,blue_px,red_px,footprint_px\n0,origin,0,10,1000\n1,far,0,1000,1000\n", encoding="utf-8")
+            cs = analysis.check_zfight(p)
+        self.assertEqual([c.status for c in cs], [PASS, PASS, FAIL])
+
+    def test_jitter_without_mask_column_fails(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "c.csv"
+            p.write_text("frame,cx_px,cy_px\n0,960,540\n1,960,540\n", encoding="utf-8")
+            self.assertEqual(analysis.check_jitter(p).status, FAIL)
 
     def test_stars_ok_and_offset(self):
         d, _ = run_scn(self, "stars", scale=0.05)

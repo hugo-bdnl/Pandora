@@ -177,7 +177,7 @@ class BuildMeasureTests(unittest.TestCase):
         self.assertEqual(rs.test, ["cargo", "nextest", "run", "--workspace", "--locked"])
         cpp = buildmeasure.cpp_plan("proto/cpp", "proto/cpp/build/qa-release")
         self.assertIn("--target", cpp.clean_project[0])
-        self.assertEqual(cpp.test[-3:], ["x.cmd", "workflow", "dev"])
+        self.assertEqual(cpp.test[-3:], [r".\x.cmd", "workflow", "dev"])
 
     def test_timed_median_and_failure(self):
         t = buildmeasure.run_timed([sys.executable, "-c", "import time; time.sleep(0.2)"], ".")
@@ -238,3 +238,22 @@ class BuildMeasureTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CppGateCommandsTests(unittest.TestCase):
+    def test_cmd_lines_are_short_and_use_dot_backslash(self):
+        import tempfile
+        from pathlib import Path
+        from harness import q2
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for i in range(400):
+                (root / f"module_with_a_long_name_{i:04d}.cpp").write_text("int x;\n")
+            (root / "third_party").mkdir()
+            (root / "third_party" / "skip.cpp").write_text("int y;\n")
+            g = q2.gate_commands("cpp", root, None)
+        cmds = g["CA-01"] + g["CA-02"]
+        self.assertTrue(all(c[:3] == ["cmd", "/c", r".\x.cmd"] for c in cmds))
+        self.assertTrue(all(len(" ".join(c)) < 8000 for c in cmds))
+        self.assertGreater(len(g["CA-02"]), 2)
+        self.assertFalse(any("third_party" in a for c in cmds for a in c))

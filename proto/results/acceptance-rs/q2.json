@@ -1,0 +1,1451 @@
+{
+  "checks": [
+    {
+      "ca": "CA-01",
+      "name": "commande unique de test",
+      "status": "PASS",
+      "measured": "code 0, 25.6 s",
+      "threshold": "code 0, <= 300 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-15",
+      "name": "tests *runner* (P3: runner piloté par l'horloge)",
+      "status": "PASS",
+      "measured": "15 réussi(s)",
+      "threshold": "tous verts",
+      "tol": "ENF-08",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-02",
+      "name": "lint",
+      "status": "PASS",
+      "measured": "0 commande(s) en échec",
+      "threshold": "0 avertissement",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-05",
+      "name": "D1 (rs): pas de target-cpu / target-feature / fast-math",
+      "status": "PASS",
+      "measured": "0 occurrence(s)",
+      "threshold": "0",
+      "tol": "D1",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-05",
+      "name": "D2 (rs): cible x86-64 de base, ni native ni AVX",
+      "status": "PASS",
+      "measured": "0 occurrence(s)",
+      "threshold": "0",
+      "tol": "D2",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-05",
+      "name": "D3 (rs): clippy.toml interdit f64::{powf, powi, exp, ln, sin, cos, cbrt, mul_add}",
+      "status": "PASS",
+      "measured": "complet",
+      "threshold": "8 méthodes",
+      "tol": "D3",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-05",
+      "name": "D3 (rs): aucun appel transcendant / FMA en forme de méthode dans sim et procgen",
+      "status": "PASS",
+      "measured": "0 appel(s)",
+      "threshold": "0",
+      "tol": "D3",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "rs: #![forbid(unsafe_code)] dans tous les crates sauf render",
+      "status": "PASS",
+      "measured": "0 manquant(s)",
+      "threshold": "0 manquant",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "rs: `unsafe` seulement dans hal_trap.rs",
+      "status": "PASS",
+      "measured": "14 ligne(s), 0 fichier(s) hors hal_trap.rs",
+      "threshold": "0 hors hal_trap.rs",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.2",
+      "name": "CLI: option inconnue",
+      "status": "PASS",
+      "measured": "code 2",
+      "threshold": "code 2",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.2",
+      "name": "CLI: --kernel invalide",
+      "status": "PASS",
+      "measured": "code 2",
+      "threshold": "code 2",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.2",
+      "name": "CLI: --pn invalide",
+      "status": "PASS",
+      "measured": "code 2",
+      "threshold": "code 2",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.2",
+      "name": "CLI: --years non numérique",
+      "status": "PASS",
+      "measured": "code 2",
+      "threshold": "code 2",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.2",
+      "name": "CLI: --years négatif",
+      "status": "PASS",
+      "measured": "code 2",
+      "threshold": "code 2",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.2",
+      "name": "CLI: --out absent",
+      "status": "PASS",
+      "measured": "code 2",
+      "threshold": "code 2",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.2",
+      "name": "CLI: sous-commande inconnue",
+      "status": "PASS",
+      "measured": "code 2",
+      "threshold": "code 2",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.2",
+      "name": "CLI: scène inexistante (erreur d'exécution)",
+      "status": "PASS",
+      "measured": "code 1",
+      "threshold": "code 1",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.2",
+      "name": "CLI: procgen --order invalide",
+      "status": "PASS",
+      "measured": "code 2",
+      "threshold": "code 2",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "D7",
+      "name": "stateSha256 = SHA-256 recalculé (D7)",
+      "status": "PASS",
+      "measured": "tous cohérents",
+      "threshold": "égalité",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-11",
+      "name": "écart position max vs TS +1 an",
+      "status": "PASS",
+      "measured": "0 m (sun)",
+      "threshold": "<= 1 m",
+      "tol": "TOL-20",
+      "detail": "",
+      "data": {
+        "perBody": {
+          "sun": 0.0,
+          "mercury": 0.0,
+          "venus": 0.0,
+          "earth": 0.0,
+          "moon": 0.0,
+          "mars": 0.0,
+          "jupiter": 0.0,
+          "saturn": 0.0,
+          "uranus": 0.0,
+          "neptune": 0.0,
+          "pluto": 0.0,
+          "ceres": 0.0,
+          "pallas": 0.0,
+          "vesta": 0.0
+        }
+      }
+    },
+    {
+      "ca": "CA-11",
+      "name": "écart position max vs TS +100 ans",
+      "status": "PASS",
+      "measured": "0 m (sun)",
+      "threshold": "<= 1000 m",
+      "tol": "TOL-20",
+      "detail": "",
+      "data": {
+        "perBody": {
+          "sun": 0.0,
+          "mercury": 0.0,
+          "venus": 0.0,
+          "earth": 0.0,
+          "moon": 0.0,
+          "mars": 0.0,
+          "jupiter": 0.0,
+          "saturn": 0.0,
+          "uranus": 0.0,
+          "neptune": 0.0,
+          "pluto": 0.0,
+          "ceres": 0.0,
+          "pallas": 0.0,
+          "vesta": 0.0
+        }
+      }
+    },
+    {
+      "ca": "CA-11",
+      "name": "écart max sur toute la courbe annuelle (informatif)",
+      "status": "INFO",
+      "measured": "0 m (an 0)",
+      "threshold": "",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-12",
+      "name": "pas par an",
+      "status": "INFO",
+      "measured": "286.3 (TS 286.3, +0.00%)",
+      "threshold": "+-5%",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-12",
+      "name": "itérations moyennes",
+      "status": "INFO",
+      "measured": "3.53011 (TS 3.53011, +0.00%)",
+      "threshold": "+-5%",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-10",
+      "name": "Horizons 1y mercury, venus, earth, mars",
+      "status": "PASS",
+      "measured": "0.189152 km (earth)",
+      "threshold": "<= 1 km",
+      "tol": "TOL-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-10",
+      "name": "Horizons 1y jupiter, saturn, uranus",
+      "status": "PASS",
+      "measured": "0.121917 km (jupiter)",
+      "threshold": "<= 1 km",
+      "tol": "TOL-02",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-10",
+      "name": "Horizons 1y neptune, pluto",
+      "status": "PASS",
+      "measured": "0.126455 km (pluto)",
+      "threshold": "<= 1 km",
+      "tol": "TOL-03",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-10",
+      "name": "Horizons 1y moon",
+      "status": "PASS",
+      "measured": "13.4207 km (moon)",
+      "threshold": "<= 60 km",
+      "tol": "TOL-04",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-10",
+      "name": "Horizons 1y ceres, pallas, vesta",
+      "status": "PASS",
+      "measured": "0.201439 km (ceres)",
+      "threshold": "<= 3 km",
+      "tol": "TOL-05",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-10",
+      "name": "Horizons 1y sun",
+      "status": "PASS",
+      "measured": "0.0411075 km (sun)",
+      "threshold": "<= 1 km",
+      "tol": "TOL-06",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-15",
+      "name": "deux exécutions identiques à chaque année (r1, 100 ans)",
+      "status": "PASS",
+      "measured": "101 échantillons identiques",
+      "threshold": "identique",
+      "tol": "ENF-08",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-15",
+      "name": "deux exécutions identiques à chaque année (bench, 10 ans)",
+      "status": "PASS",
+      "measured": "11 échantillons identiques",
+      "threshold": "identique",
+      "tol": "ENF-08",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-15",
+      "name": "--slices 3600 contre 1 appel (r1, 10 ans)",
+      "status": "PASS",
+      "measured": "identique",
+      "threshold": "identique",
+      "tol": "ENF-08",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-15",
+      "name": "restauration d'un snapshot à mi-parcours: état final identique",
+      "status": "PASS",
+      "measured": "identique",
+      "threshold": "identique",
+      "tol": "ENF-08",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-16",
+      "name": "paramsSha256 identique forward / reverse / shuffle:42",
+      "status": "PASS",
+      "measured": "1 hachage(s) distinct(s)",
+      "threshold": "1",
+      "tol": "ENF-23",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-16",
+      "name": "deux lancements identiques",
+      "status": "PASS",
+      "measured": "",
+      "threshold": "identique",
+      "tol": "ENF-23",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-16",
+      "name": "version + 1: hachage différent",
+      "status": "PASS",
+      "measured": "",
+      "threshold": "différent",
+      "tol": "ENF-23",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-16",
+      "name": "concordance avec l'oracle du harnais (§ 2.3)",
+      "status": "PASS",
+      "measured": "",
+      "threshold": "égalité",
+      "tol": "",
+      "detail": "informatif sur la lecture de la spec si rs = cpp != oracle",
+      "data": {}
+    },
+    {
+      "ca": "CA-15",
+      "name": "debug contre release (r1, 10 ans), consigné",
+      "status": "INFO",
+      "measured": "identique",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout [debug path]",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0) [debug path]",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "tes: If the pNext chain does not include a VkBufferUsageFlags2CreateInfo structure, usage must not be 0 (https://docs.vulkan.org/spec/latest/chapters/resources.html#VUID-VkBufferCreateInfo-None-09500)",
+      "data": {}
+    },
+    {
+      "ca": "§4.4",
+      "name": "run.json reflète scénario, durée et chauffe demandés",
+      "status": "PASS",
+      "measured": "path, 60.0 s + 10.0 s",
+      "threshold": "path, 60 s + 10 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "warp par défaut du scénario path",
+      "status": "PASS",
+      "measured": "1 an/s (annoncé 1.0)",
+      "threshold": "1 an/s +/- 2%",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "run.json.physics [path]",
+      "status": "PASS",
+      "measured": "clampCount 0, steps 20110, busyRatio 0.01759154953485084",
+      "threshold": "entiers >= 0, busyRatio dans [0 ; 1], steps > 0 si physique à 1 an/s, 0 pour drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "sim_clamped cohérent avec physics.clampCount [path]",
+      "status": "PASS",
+      "measured": "0 frame(s) bornée(s), clampCount 0",
+      "threshold": "frames bornées => clampCount >= 1",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-25",
+      "name": "messages de validation de sévérité erreur [debug path]",
+      "status": "PASS",
+      "measured": "0 erreur(s), 0 avertissement(s)",
+      "threshold": "0 erreur",
+      "tol": "",
+      "detail": "build debug, validation active",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout [debug jitter]",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0) [debug jitter]",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "tes: If the pNext chain does not include a VkBufferUsageFlags2CreateInfo structure, usage must not be 0 (https://docs.vulkan.org/spec/latest/chapters/resources.html#VUID-VkBufferCreateInfo-None-09500)",
+      "data": {}
+    },
+    {
+      "ca": "§4.4",
+      "name": "run.json reflète scénario, durée et chauffe demandés",
+      "status": "PASS",
+      "measured": "jitter, 60.0 s + 10.0 s",
+      "threshold": "jitter, 60 s + 10 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "warp par défaut du scénario jitter",
+      "status": "PASS",
+      "measured": "1 an/s (annoncé 1.0)",
+      "threshold": "1 an/s +/- 2%",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "run.json.physics [jitter]",
+      "status": "PASS",
+      "measured": "clampCount 0, steps 20106, busyRatio 0.01719406213427255",
+      "threshold": "entiers >= 0, busyRatio dans [0 ; 1], steps > 0 si physique à 1 an/s, 0 pour drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "sim_clamped cohérent avec physics.clampCount [jitter]",
+      "status": "PASS",
+      "measured": "0 frame(s) bornée(s), clampCount 0",
+      "threshold": "frames bornées => clampCount >= 1",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-25",
+      "name": "messages de validation de sévérité erreur [debug jitter]",
+      "status": "PASS",
+      "measured": "0 erreur(s), 0 avertissement(s)",
+      "threshold": "0 erreur",
+      "tol": "",
+      "detail": "build debug, validation active",
+      "data": {}
+    },
+    {
+      "ca": "CA-23",
+      "name": "écart max du centroïde à sa moyenne",
+      "status": "PASS",
+      "measured": "0.0000 px",
+      "threshold": "<= 0.5 px",
+      "tol": "ENF-21",
+      "detail": "8265 frames, masque 380953 à 380953 px, moyenne (936.423, 545.597)",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout [debug zfight]",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0) [debug zfight]",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "tes: If the pNext chain does not include a VkBufferUsageFlags2CreateInfo structure, usage must not be 0 (https://docs.vulkan.org/spec/latest/chapters/resources.html#VUID-VkBufferCreateInfo-None-09500)",
+      "data": {}
+    },
+    {
+      "ca": "§4.4",
+      "name": "run.json reflète scénario, durée et chauffe demandés",
+      "status": "PASS",
+      "measured": "zfight, 20.0 s + 5.0 s",
+      "threshold": "zfight, 20 s + 5 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "warp par défaut du scénario zfight",
+      "status": "PASS",
+      "measured": "0 an/s (annoncé 0.0)",
+      "threshold": "0 an/s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "run.json.physics [zfight]",
+      "status": "PASS",
+      "measured": "clampCount 0, steps 0, busyRatio 0.0",
+      "threshold": "entiers >= 0, busyRatio dans [0 ; 1], steps > 0 si physique à 1 an/s, 0 pour drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "sim_clamped cohérent avec physics.clampCount [zfight]",
+      "status": "PASS",
+      "measured": "0 frame(s) bornée(s), clampCount 0",
+      "threshold": "frames bornées => clampCount >= 1",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-25",
+      "name": "messages de validation de sévérité erreur [debug zfight]",
+      "status": "PASS",
+      "measured": "0 erreur(s), 0 avertissement(s)",
+      "threshold": "0 erreur",
+      "tol": "",
+      "detail": "build debug, validation active",
+      "data": {}
+    },
+    {
+      "ca": "CA-24",
+      "name": "pixels bleus, phase origin",
+      "status": "PASS",
+      "measured": "max 0 sur 1342 frames",
+      "threshold": "0 sur toutes les frames",
+      "tol": "ENF-21",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-24",
+      "name": "pixels bleus, phase far",
+      "status": "PASS",
+      "measured": "max 0 sur 900 frames",
+      "threshold": "0 sur toutes les frames",
+      "tol": "ENF-21",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-24",
+      "name": "couverture rouge de l'empreinte (red_px / footprint_px)",
+      "status": "PASS",
+      "measured": "min 1.0000",
+      "threshold": ">= 0.99 (§ 4.5)",
+      "tol": "ENF-21",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout [debug drawcalls]",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0) [debug drawcalls]",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "tes: If the pNext chain does not include a VkBufferUsageFlags2CreateInfo structure, usage must not be 0 (https://docs.vulkan.org/spec/latest/chapters/resources.html#VUID-VkBufferCreateInfo-None-09500)",
+      "data": {}
+    },
+    {
+      "ca": "§4.4",
+      "name": "run.json reflète scénario, durée et chauffe demandés",
+      "status": "PASS",
+      "measured": "drawcalls, 60.0 s + 10.0 s",
+      "threshold": "drawcalls, 60 s + 10 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "warp par défaut du scénario drawcalls",
+      "status": "PASS",
+      "measured": "0 an/s (annoncé 0.0)",
+      "threshold": "0 an/s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "run.json.physics [drawcalls]",
+      "status": "PASS",
+      "measured": "clampCount 0, steps 0, busyRatio 0.0",
+      "threshold": "entiers >= 0, busyRatio dans [0 ; 1], steps > 0 si physique à 1 an/s, 0 pour drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "sim_clamped cohérent avec physics.clampCount [drawcalls]",
+      "status": "PASS",
+      "measured": "0 frame(s) bornée(s), clampCount 0",
+      "threshold": "frames bornées => clampCount >= 1",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-28",
+      "name": "cpu_submit_ms plausible [drawcalls]",
+      "status": "PASS",
+      "measured": "médiane 43.958 ms, 0 frame(s) submit > frame",
+      "threshold": "médiane > 0 et cpu_submit_ms <= cpu_frame_ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout [debug shots]",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0) [debug shots]",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "tes: If the pNext chain does not include a VkBufferUsageFlags2CreateInfo structure, usage must not be 0 (https://docs.vulkan.org/spec/latest/chapters/resources.html#VUID-VkBufferCreateInfo-None-09500)",
+      "data": {}
+    },
+    {
+      "ca": "§4.4",
+      "name": "run.json reflète scénario, durée et chauffe demandés",
+      "status": "PASS",
+      "measured": "shots, 10.0 s + 5.0 s",
+      "threshold": "shots, 10 s + 5 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "warp par défaut du scénario shots",
+      "status": "PASS",
+      "measured": "0 an/s (annoncé 0.0)",
+      "threshold": "0 an/s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "run.json.physics [shots]",
+      "status": "PASS",
+      "measured": "clampCount 0, steps 1, busyRatio 0.00011213242351685065",
+      "threshold": "entiers >= 0, busyRatio dans [0 ; 1], steps > 0 si physique à 1 an/s, 0 pour drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "sim_clamped cohérent avec physics.clampCount [shots]",
+      "status": "PASS",
+      "measured": "0 frame(s) bornée(s), clampCount 0",
+      "threshold": "frames bornées => clampCount >= 1",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-25",
+      "name": "messages de validation de sévérité erreur [debug shots]",
+      "status": "PASS",
+      "measured": "0 erreur(s), 0 avertissement(s)",
+      "threshold": "0 erreur",
+      "tol": "",
+      "detail": "build debug, validation active",
+      "data": {}
+    },
+    {
+      "ca": "CA-26",
+      "name": "capture 1 (contrôle automatique)",
+      "status": "PASS",
+      "measured": "1920x1080, moyenne 113.1, écart-type 54.1",
+      "threshold": "1920x1080, image non uniforme",
+      "tol": "",
+      "detail": "revue visuelle owner requise (D)",
+      "data": {}
+    },
+    {
+      "ca": "CA-26",
+      "name": "capture 2 (contrôle automatique)",
+      "status": "PASS",
+      "measured": "1920x1080, moyenne 31.1, écart-type 48.1",
+      "threshold": "1920x1080, image non uniforme",
+      "tol": "",
+      "detail": "revue visuelle owner requise (D)",
+      "data": {}
+    },
+    {
+      "ca": "CA-26",
+      "name": "capture 3 (contrôle automatique)",
+      "status": "PASS",
+      "measured": "1920x1080, moyenne 1.0, écart-type 8.8",
+      "threshold": "1920x1080, image non uniforme",
+      "tol": "",
+      "detail": "revue visuelle owner requise (D)",
+      "data": {}
+    },
+    {
+      "ca": "CA-26",
+      "name": "capture 4 (contrôle automatique)",
+      "status": "PASS",
+      "measured": "1920x1080, moyenne 0.8, écart-type 8.1",
+      "threshold": "1920x1080, image non uniforme",
+      "tol": "",
+      "detail": "revue visuelle owner requise (D)",
+      "data": {}
+    },
+    {
+      "ca": "CA-26",
+      "name": "capture 5 (contrôle automatique)",
+      "status": "PASS",
+      "measured": "1920x1080, moyenne 0.7, écart-type 8.9",
+      "threshold": "1920x1080, image non uniforme",
+      "tol": "",
+      "detail": "revue visuelle owner requise (D)",
+      "data": {}
+    },
+    {
+      "ca": "CA-26",
+      "name": "capture 6 (contrôle automatique)",
+      "status": "PASS",
+      "measured": "1920x1080, moyenne 0.1, écart-type 1.3",
+      "threshold": "1920x1080, image non uniforme",
+      "tol": "",
+      "detail": "revue visuelle owner requise (D)",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout [debug stars]",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0) [debug stars]",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "tes: If the pNext chain does not include a VkBufferUsageFlags2CreateInfo structure, usage must not be 0 (https://docs.vulkan.org/spec/latest/chapters/resources.html#VUID-VkBufferCreateInfo-None-09500)",
+      "data": {}
+    },
+    {
+      "ca": "§4.4",
+      "name": "run.json reflète scénario, durée et chauffe demandés",
+      "status": "PASS",
+      "measured": "stars, 10.0 s + 5.0 s",
+      "threshold": "stars, 10 s + 5 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "warp par défaut du scénario stars",
+      "status": "PASS",
+      "measured": "0 an/s (annoncé 0.0)",
+      "threshold": "0 an/s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "run.json.physics [stars]",
+      "status": "PASS",
+      "measured": "clampCount 0, steps 1, busyRatio 3.0308438652345064e-05",
+      "threshold": "entiers >= 0, busyRatio dans [0 ; 1], steps > 0 si physique à 1 an/s, 0 pour drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "sim_clamped cohérent avec physics.clampCount [stars]",
+      "status": "PASS",
+      "measured": "0 frame(s) bornée(s), clampCount 0",
+      "threshold": "frames bornées => clampCount >= 1",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-27",
+      "name": "20 étoiles les plus brillantes visées (ids et ordre)",
+      "status": "PASS",
+      "measured": "20 lignes",
+      "threshold": "20 ids de mag croissante, Soleil exclu",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-27",
+      "name": "écart position projetée / direction catalogue",
+      "status": "INFO",
+      "measured": "0.117 px (visée: 0.003 px équivalents)",
+      "threshold": "<= 1.0 px",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout [release path]",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0) [release path]",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.4",
+      "name": "run.json reflète scénario, durée et chauffe demandés",
+      "status": "PASS",
+      "measured": "path, 60.0 s + 10.0 s",
+      "threshold": "path, 60 s + 10 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "warp par défaut du scénario path",
+      "status": "PASS",
+      "measured": "1 an/s (annoncé 1.0)",
+      "threshold": "1 an/s +/- 2%",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "run.json.physics [path]",
+      "status": "PASS",
+      "measured": "clampCount 0, steps 20110, busyRatio 0.012419106343646716",
+      "threshold": "entiers >= 0, busyRatio dans [0 ; 1], steps > 0 si physique à 1 an/s, 0 pour drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "sim_clamped cohérent avec physics.clampCount [path]",
+      "status": "PASS",
+      "measured": "0 frame(s) bornée(s), clampCount 0",
+      "threshold": "frames bornées => clampCount >= 1",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout [release jitter]",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0) [release jitter]",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.4",
+      "name": "run.json reflète scénario, durée et chauffe demandés",
+      "status": "PASS",
+      "measured": "jitter, 60.0 s + 10.0 s",
+      "threshold": "jitter, 60 s + 10 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "warp par défaut du scénario jitter",
+      "status": "PASS",
+      "measured": "1 an/s (annoncé 1.0)",
+      "threshold": "1 an/s +/- 2%",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "run.json.physics [jitter]",
+      "status": "PASS",
+      "measured": "clampCount 0, steps 20111, busyRatio 0.012848837428201776",
+      "threshold": "entiers >= 0, busyRatio dans [0 ; 1], steps > 0 si physique à 1 an/s, 0 pour drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "sim_clamped cohérent avec physics.clampCount [jitter]",
+      "status": "PASS",
+      "measured": "0 frame(s) bornée(s), clampCount 0",
+      "threshold": "frames bornées => clampCount >= 1",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-23",
+      "name": "écart max du centroïde à sa moyenne",
+      "status": "PASS",
+      "measured": "0.0000 px",
+      "threshold": "<= 0.5 px",
+      "tol": "ENF-21",
+      "detail": "10176 frames, masque 380953 à 380953 px, moyenne (936.423, 545.597)",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout [release zfight]",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0) [release zfight]",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.4",
+      "name": "run.json reflète scénario, durée et chauffe demandés",
+      "status": "PASS",
+      "measured": "zfight, 20.0 s + 5.0 s",
+      "threshold": "zfight, 20 s + 5 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "warp par défaut du scénario zfight",
+      "status": "PASS",
+      "measured": "0 an/s (annoncé 0.0)",
+      "threshold": "0 an/s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "run.json.physics [zfight]",
+      "status": "PASS",
+      "measured": "clampCount 0, steps 0, busyRatio 0.0",
+      "threshold": "entiers >= 0, busyRatio dans [0 ; 1], steps > 0 si physique à 1 an/s, 0 pour drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "sim_clamped cohérent avec physics.clampCount [zfight]",
+      "status": "PASS",
+      "measured": "0 frame(s) bornée(s), clampCount 0",
+      "threshold": "frames bornées => clampCount >= 1",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-24",
+      "name": "pixels bleus, phase origin",
+      "status": "PASS",
+      "measured": "max 0 sur 2157 frames",
+      "threshold": "0 sur toutes les frames",
+      "tol": "ENF-21",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-24",
+      "name": "pixels bleus, phase far",
+      "status": "PASS",
+      "measured": "max 0 sur 1460 frames",
+      "threshold": "0 sur toutes les frames",
+      "tol": "ENF-21",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-24",
+      "name": "couverture rouge de l'empreinte (red_px / footprint_px)",
+      "status": "PASS",
+      "measured": "min 1.0000",
+      "threshold": ">= 0.99 (§ 4.5)",
+      "tol": "ENF-21",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout [release drawcalls]",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0) [release drawcalls]",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.4",
+      "name": "run.json reflète scénario, durée et chauffe demandés",
+      "status": "PASS",
+      "measured": "drawcalls, 60.0 s + 10.0 s",
+      "threshold": "drawcalls, 60 s + 10 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "warp par défaut du scénario drawcalls",
+      "status": "PASS",
+      "measured": "0 an/s (annoncé 0.0)",
+      "threshold": "0 an/s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "run.json.physics [drawcalls]",
+      "status": "PASS",
+      "measured": "clampCount 0, steps 0, busyRatio 0.0",
+      "threshold": "entiers >= 0, busyRatio dans [0 ; 1], steps > 0 si physique à 1 an/s, 0 pour drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "sim_clamped cohérent avec physics.clampCount [drawcalls]",
+      "status": "PASS",
+      "measured": "0 frame(s) bornée(s), clampCount 0",
+      "threshold": "frames bornées => clampCount >= 1",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-28",
+      "name": "cpu_submit_ms plausible [drawcalls]",
+      "status": "PASS",
+      "measured": "médiane 3.405 ms, 0 frame(s) submit > frame",
+      "threshold": "médiane > 0 et cpu_submit_ms <= cpu_frame_ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout [release shots]",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0) [release shots]",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.4",
+      "name": "run.json reflète scénario, durée et chauffe demandés",
+      "status": "PASS",
+      "measured": "shots, 10.0 s + 5.0 s",
+      "threshold": "shots, 10 s + 5 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "warp par défaut du scénario shots",
+      "status": "PASS",
+      "measured": "0 an/s (annoncé 0.0)",
+      "threshold": "0 an/s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "run.json.physics [shots]",
+      "status": "PASS",
+      "measured": "clampCount 0, steps 1, busyRatio 0.00017039814432795336",
+      "threshold": "entiers >= 0, busyRatio dans [0 ; 1], steps > 0 si physique à 1 an/s, 0 pour drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "sim_clamped cohérent avec physics.clampCount [shots]",
+      "status": "PASS",
+      "measured": "0 frame(s) bornée(s), clampCount 0",
+      "threshold": "frames bornées => clampCount >= 1",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-26",
+      "name": "capture 1 (contrôle automatique)",
+      "status": "PASS",
+      "measured": "1920x1080, moyenne 113.1, écart-type 54.1",
+      "threshold": "1920x1080, image non uniforme",
+      "tol": "",
+      "detail": "revue visuelle owner requise (D)",
+      "data": {}
+    },
+    {
+      "ca": "CA-26",
+      "name": "capture 2 (contrôle automatique)",
+      "status": "PASS",
+      "measured": "1920x1080, moyenne 31.1, écart-type 48.1",
+      "threshold": "1920x1080, image non uniforme",
+      "tol": "",
+      "detail": "revue visuelle owner requise (D)",
+      "data": {}
+    },
+    {
+      "ca": "CA-26",
+      "name": "capture 3 (contrôle automatique)",
+      "status": "PASS",
+      "measured": "1920x1080, moyenne 1.0, écart-type 8.8",
+      "threshold": "1920x1080, image non uniforme",
+      "tol": "",
+      "detail": "revue visuelle owner requise (D)",
+      "data": {}
+    },
+    {
+      "ca": "CA-26",
+      "name": "capture 4 (contrôle automatique)",
+      "status": "PASS",
+      "measured": "1920x1080, moyenne 0.8, écart-type 8.1",
+      "threshold": "1920x1080, image non uniforme",
+      "tol": "",
+      "detail": "revue visuelle owner requise (D)",
+      "data": {}
+    },
+    {
+      "ca": "CA-26",
+      "name": "capture 5 (contrôle automatique)",
+      "status": "PASS",
+      "measured": "1920x1080, moyenne 0.7, écart-type 8.9",
+      "threshold": "1920x1080, image non uniforme",
+      "tol": "",
+      "detail": "revue visuelle owner requise (D)",
+      "data": {}
+    },
+    {
+      "ca": "CA-26",
+      "name": "capture 6 (contrôle automatique)",
+      "status": "PASS",
+      "measured": "1920x1080, moyenne 0.1, écart-type 1.3",
+      "threshold": "1920x1080, image non uniforme",
+      "tol": "",
+      "detail": "revue visuelle owner requise (D)",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout [release stars]",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0) [release stars]",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.4",
+      "name": "run.json reflète scénario, durée et chauffe demandés",
+      "status": "PASS",
+      "measured": "stars, 10.0 s + 5.0 s",
+      "threshold": "stars, 10 s + 5 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "warp par défaut du scénario stars",
+      "status": "PASS",
+      "measured": "0 an/s (annoncé 0.0)",
+      "threshold": "0 an/s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "run.json.physics [stars]",
+      "status": "PASS",
+      "measured": "clampCount 0, steps 1, busyRatio 7.285091086563695e-05",
+      "threshold": "entiers >= 0, busyRatio dans [0 ; 1], steps > 0 si physique à 1 an/s, 0 pour drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "sim_clamped cohérent avec physics.clampCount [stars]",
+      "status": "PASS",
+      "measured": "0 frame(s) bornée(s), clampCount 0",
+      "threshold": "frames bornées => clampCount >= 1",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-27",
+      "name": "20 étoiles les plus brillantes visées (ids et ordre)",
+      "status": "PASS",
+      "measured": "20 lignes",
+      "threshold": "20 ids de mag croissante, Soleil exclu",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-27",
+      "name": "écart position projetée / direction catalogue",
+      "status": "INFO",
+      "measured": "0.117 px (visée: 0.003 px équivalents)",
+      "threshold": "<= 1.0 px",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "variant": "rs",
+  "date": "2026-10-20"
+}
