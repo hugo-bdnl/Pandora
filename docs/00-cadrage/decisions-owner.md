@@ -37,6 +37,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D32 | 2026-10-16 | Binaires fermés gratuits (O2) | XeSS, futur FSR 4 : acceptés comme options désactivables hors du cœur, seulement si un banc montre zéro dégradation (D30b) | Option recommandée retenue |
 | D33 | 2026-10-16 | FFI dans un moteur Rust (O3) | Si Rust est retenu : bibliothèques C/C++ autorisées dans des crates d'enveloppe isolés | Option recommandée retenue |
 | D34 | 2026-10-16 | Compression des textures (O4) | BC7/BC5/BC6H uniquement sous seuil perceptuel mesuré au banc ; données quantitatives (relief, etc.) toujours sans perte | Option recommandée retenue |
+| D35 | 2026-10-20 | CA-26 du prototype | Validé pour rs et cpp. Défauts communs (Soleil réduit à un point en shot 4, galaxie factice en losange, shot 6, textures basse résolution) consignés en Q4 comme limites du prototype ; ils ne départagent pas les variantes. Le produit final vise un rendu fidèle à l'univers connu (Voie lactée réelle, Soleil réaliste). | « je valide, réserves en q4 […] les defauts communs dans q4 et ne départagent pas rs et cpp » |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

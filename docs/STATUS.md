@@ -89,7 +89,7 @@ _Mis à jour : 2026-10-20_
    **Owner, CA-26 (éliminatoire, D)** : captures `proto/results/q2-captures-owner/{rs,cpp}/`. Points : Soleil = point
    en shot 4, galaxie factice en losange (shot 5), shot 6 point compact, cadrages des shots 2–3 différents entre
    variantes (rs : océan, sans continent visible ; cpp : textures floues), gain étoiles +14,3 mag non appliqué au Soleil.
-   **Prochaine étape** : verdict CA-26 de l'owner, puis Q3 (PC au repos, jeu fermé, aucun agent), puis Q4.
+   **CA-26 validé par l'owner (D35)**, réserves en Q4. **Q3 en cours** (qa-engineer, PC au repos), puis Q4.
 5. Puis : choix final du langage (owner) et ADR de plateforme.
 6. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
