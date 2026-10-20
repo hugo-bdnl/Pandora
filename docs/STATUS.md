@@ -99,7 +99,7 @@ _Mis à jour : 2026-10-20_
    pendant la campagne puis rétabli (vérifié : « Utilisation normale »).
    **Q4 faite** (`27f4d98`, `proto/results/q4-rapport-final.md`) : égalité indicative rs 80 / cpp 84 ; CA-40 FAIL
    (relevé agents incomplet). Écart à la règle d'équité 3 consigné (orchestrateur a corrigé cpp dans `41985d9`).
-   **Décision owner D36 : Rust + wgpu.** ADR-0010 en cours (solution-architect), puis spec E1.1 (product-owner) avec
+   **Décision owner D36 : Rust + wgpu.** ADR-0010 commité (`9ca1498`) ; spec E1.1 en cours (product-owner, `docs/specs/003-*`) avec
    tâches d'entrée : rendu planètes par corps, build incrémental ≤ 15 s, chien de garde, `drawcalls` à 165 fps.
    Clôture du prototype : supprimer `stash@{0}` ; fusion ou push de la branche seulement sur go de l'owner.
 5. Puis : choix final du langage (owner) et ADR de plateforme.
