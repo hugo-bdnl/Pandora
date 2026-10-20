@@ -15,7 +15,7 @@ use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::keyboard::{KeyCode, PhysicalKey};
 
 use super::{Scenario, ScenarioContext, ScenarioFrame, solar_bodies};
-use crate::body_source::LinearSource;
+use crate::body_source::SceneBodies;
 use crate::camera::Camera;
 use crate::cli::Options;
 
@@ -28,7 +28,7 @@ pub const MAX_SPEED_M_PER_S: f64 = 1.0e25;
 pub const MAX_DISTANCE_M: f64 = 1.0e26;
 
 pub struct FreeScenario {
-    source: LinearSource,
+    scene: SceneBodies,
     earth_index: usize,
     earth_radius_m: f64,
     /// Position relative au centre de la Terre (m) : elle suit la Terre, quelle que soit son déplacement.
@@ -48,7 +48,7 @@ pub fn create(
     _gpu: &GpuContext,
     _size: [u32; 2],
 ) -> Result<Box<dyn Scenario>, String> {
-    Ok(Box::new(FreeScenario::new(LinearSource::load(
+    Ok(Box::new(FreeScenario::new(SceneBodies::load(
         &options.scene,
     )?)?))
 }
@@ -65,14 +65,14 @@ pub fn step_relative(relative: DVec3, wish: DVec3, speed_m_per_s: f64, dt_s: f64
 }
 
 impl FreeScenario {
-    pub fn new(source: LinearSource) -> Result<Self, String> {
-        let earth_index = source
+    pub fn new(scene: SceneBodies) -> Result<Self, String> {
+        let earth_index = scene
             .index_of("earth")
             .ok_or("corps `earth` absent de la scène")?;
-        let earth_radius_m = source.bodies()[earth_index].radius_m;
+        let earth_radius_m = scene.bodies()[earth_index].radius_m;
         let up = DVec3::new(0.8, 0.5, 0.33).normalize();
         Ok(Self {
-            source,
+            scene,
             earth_index,
             earth_radius_m,
             relative: up * (earth_radius_m + START_ALTITUDE_M),
@@ -123,10 +123,12 @@ impl Scenario for FreeScenario {
             + up * (self.key(KeyCode::KeyE) - self.key(KeyCode::KeyQ));
         self.relative = step_relative(self.relative, wish, speed, dt);
 
-        let earth = UniversePos::try_from_meters(DVec3::from_array(
-            self.source.position_of(self.earth_index, ctx.t_tdb_s),
-        ))
-        .map_err(|e| format!("terre : {e}"))?;
+        let earth_m = ctx
+            .positions_m
+            .get(self.earth_index)
+            .ok_or("position de la Terre absente")?;
+        let earth = UniversePos::try_from_meters(DVec3::from_array(*earth_m))
+            .map_err(|e| format!("terre : {e}"))?;
         let position = earth
             .try_add(self.relative)
             .map_err(|e| format!("caméra : {e}"))?;
@@ -154,7 +156,7 @@ impl Scenario for FreeScenario {
                 landmark(5.0e5, 1.0e6, [0.3, 0.8, 0.4])?,
             ],
         );
-        frame.bodies = solar_bodies(&self.source, ctx.t_tdb_s)?;
+        frame.bodies = solar_bodies(&self.scene, ctx.positions_m, ctx.t_tdb_s)?;
         frame.cam_altitude_m = self.altitude_m();
         frame.cam_distance_m = self.relative.length();
         Ok(frame)
@@ -209,7 +211,7 @@ mod tests {
 
     #[test]
     fn starts_above_the_surface() {
-        let s = FreeScenario::new(LinearSource::load("r1").expect("scène r1")).expect("terre");
+        let s = FreeScenario::new(SceneBodies::load("r1").expect("scène r1")).expect("terre");
         assert!((s.altitude_m() - START_ALTITUDE_M).abs() < 1.0e-3);
     }
 

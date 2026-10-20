@@ -20,10 +20,11 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
+use crate::body_source::{BodySource, NoBodies, RunnerSource, load_scene_named};
 use crate::cli::{Options, PresentMode, Toggle};
 use crate::metrics::{self, FrameRow};
 use crate::scenario::{self, Scenario, ScenarioContext};
-use crate::sim_clock::{SimClock, clock_for_scene};
+use crate::sim_clock::SimClock;
 use crate::ui::{EguiLayer, UiStats};
 
 /// Zone client imposée (F1).
@@ -35,7 +36,20 @@ pub const STARTUP_GRACE_S: f64 = 30.0;
 /// Ouvre la fenêtre, exécute le run et écrit les sorties. Retourne une erreur lisible en cas d'échec.
 pub fn run(options: Options) -> Result<(), String> {
     validate_options(&options)?;
-    let clock = clock_for_scene(&options.scene, options.warp_years_per_s)?;
+    let scene = load_scene_named(&options.scene)?;
+    let clock = SimClock {
+        epoch_tdb_s: scene.epoch_tdb_s,
+        warp_years_per_s: scenario::warp_years_per_s(&options),
+    };
+    // Source de corps (physique réelle, `sim::runner`) : démarrée juste avant la première frame.
+    let source: Box<dyn BodySource> = if scenario::needs_physics(options.scenario) {
+        Box::new(RunnerSource::new(
+            scene,
+            scenario::warp_years_per_s(&options),
+        ))
+    } else {
+        Box::new(NoBodies)
+    };
     let validation_on = options.validation == Toggle::On;
     validation::install();
     let instance = device::create_instance(validation_on);
@@ -55,6 +69,7 @@ pub fn run(options: Options) -> Result<(), String> {
     let mut app = App {
         options,
         clock,
+        source: Some(source),
         layer_active,
         deadline,
         instance: Some(instance),
@@ -116,11 +131,10 @@ fn validate_options(options: &Options) -> Result<(), String> {
     if !(options.warmup_s.is_finite() && options.warmup_s >= 0.0) {
         return Err(format!("--warmup-s invalide : {}", options.warmup_s));
     }
-    if !options.warp_years_per_s.is_finite() {
-        return Err(format!(
-            "--warp-years-per-s invalide : {}",
-            options.warp_years_per_s
-        ));
+    if let Some(warp) = options.warp_years_per_s
+        && !(warp.is_finite() && warp >= 0.0)
+    {
+        return Err(format!("--warp-years-per-s invalide : {warp}"));
     }
     Ok(())
 }
@@ -128,6 +142,8 @@ fn validate_options(options: &Options) -> Result<(), String> {
 struct App {
     options: Options,
     clock: SimClock,
+    /// Source de corps, remise à `Running` à l'ouverture de la fenêtre.
+    source: Option<Box<dyn BodySource>>,
     layer_active: bool,
     deadline: Instant,
     instance: Option<wgpu::Instance>,
@@ -143,6 +159,9 @@ struct Running {
     graph: FrameGraph,
     ui: EguiLayer,
     scenario: Box<dyn Scenario>,
+    source: Box<dyn BodySource>,
+    /// Positions des corps à l'instant présenté (réutilisées d'une frame à l'autre).
+    positions: Vec<[f64; 3]>,
     rows: Vec<FrameRow>,
     gpu_samples: HashMap<u64, GpuSample>,
     last_gpu: Option<GpuSample>,
@@ -247,6 +266,7 @@ impl App {
         let graph = FrameGraph::new(&gpu, swapchain.size()).map_err(|e| e.to_string())?;
         let ui = EguiLayer::new(&window, &gpu.device, device::SWAPCHAIN_FORMAT);
         let scenario = scenario::create(&self.options, &gpu, swapchain.size())?;
+        let source = self.source.take().ok_or("source de corps déjà consommée")?;
         Ok(Running {
             capture: None,
             window,
@@ -255,6 +275,8 @@ impl App {
             graph,
             ui,
             scenario,
+            positions: vec![[0.0; 3]; source.body_count()],
+            source,
             rows: Vec::new(),
             gpu_samples: HashMap::new(),
             last_gpu: None,
@@ -289,13 +311,21 @@ impl App {
             running.skipped += 1;
             return Ok(false);
         };
-        let t_start = *running.t_start.get_or_insert(frame_start);
+        if running.t_start.is_none() {
+            // Physique démarrée (un premier pas produit) avant la première frame ; l'horloge murale de présentation
+            // part de cet instant, donc le fil physique (en avance de `LEAD_S`) ne peut pas être rattrapé.
+            running.source.start()?;
+        }
+        let t_start = *running.t_start.get_or_insert(Instant::now());
         let wall_s = frame_start.duration_since(t_start).as_secs_f64();
         let frame_index = running.rows.len() as u64;
         let t_tdb_s = running
             .scenario
             .fixed_time_tdb_s()
             .unwrap_or_else(|| clock.t_tdb_s(wall_s));
+        let clamped = running
+            .source
+            .positions_at(t_tdb_s, &mut running.positions)?;
 
         let scenario_frame = running.scenario.update(&ScenarioContext {
             gpu: &running.gpu,
@@ -303,6 +333,8 @@ impl App {
             frame_index,
             wall_s,
             t_tdb_s,
+            positions_m: &running.positions,
+            clamped,
             warmup_s,
             duration_s,
         })?;
@@ -374,7 +406,7 @@ impl App {
             cpu_submit_ms: report.cpu_submit_ms,
             gpu: None,
             sim_t_tdb_s: t_tdb_s,
-            sim_clamped: false,
+            sim_clamped: clamped,
             cam_altitude_m: scenario_frame.cam_altitude_m,
         });
         if frame_index == 0 {
@@ -398,6 +430,7 @@ impl App {
             mut graph,
             ui,
             mut scenario,
+            mut source,
             mut rows,
             mut gpu_samples,
             skipped,
@@ -409,6 +442,7 @@ impl App {
         for row in &mut rows {
             row.gpu = gpu_samples.remove(&row.frame);
         }
+        let runner = source.stop();
         let scenario_result = std::fs::create_dir_all(&self.options.out_dir)
             .map_err(|e| format!("création de {} : {e}", self.options.out_dir.display()))
             .and_then(|()| scenario.finish(&self.options.out_dir));
@@ -426,6 +460,11 @@ impl App {
 
         let snapshot = validation::snapshot();
         scenario_result?;
+        // Sans physique (zfight, drawcalls) : champs présents, à zéro.
+        let runner = runner?.map_or_else(
+            || serde_json::json!({ "clampCount": 0, "steps": 0, "busyRatio": 0.0 }),
+            |summary| summary.to_json(),
+        );
         let scenario_name = format!("{:?}", self.options.scenario).to_lowercase();
         let run_json = serde_json::json!({
             "schema": "pandora-run/1",
@@ -436,7 +475,7 @@ impl App {
             "scene": self.options.scene,
             "durationS": self.options.duration_s,
             "warmupS": self.options.warmup_s,
-            "warpYearsPerS": self.options.warp_years_per_s,
+            "warpYearsPerS": scenario::warp_years_per_s(&self.options),
             "epochTdbS": self.clock.epoch_tdb_s,
             "presentMode": match self.options.present { PresentMode::Immediate => "immediate", PresentMode::Fifo => "fifo" },
             "resolution": resolution,
@@ -455,6 +494,7 @@ impl App {
                 "warnings": snapshot.warnings,
                 "firstMessages": snapshot.first_messages,
             },
+            "physics": runner,
             "passes": PASS_NAMES,
             "frames": rows.len(),
             "skippedFrames": skipped,
@@ -491,7 +531,7 @@ impl Running {
             gpu_pass_ms: self.last_gpu.as_ref().map(|s| s.pass_ms),
             sim_t_tdb_s: t_tdb_s,
             cam_distance_m: self.last_distance_m,
-            clamp_count: 0,
+            clamp_count: self.source.stats().map_or(0, |s| s.clamp_count),
             validation_errors: snapshot.errors,
             validation_warnings: snapshot.warnings,
         }
@@ -512,5 +552,12 @@ mod tests {
         assert!(validate_options(&ok).is_ok());
         let bad = Options::parse_from(["pandora-proto", "--scenario", "path", "--duration-s", "0"]);
         assert!(validate_options(&bad).is_err());
+        let reversed = Options::parse_from([
+            "pandora-proto",
+            "--scenario",
+            "path",
+            "--warp-years-per-s=-1",
+        ]);
+        assert!(validate_options(&reversed).is_err());
     }
 }

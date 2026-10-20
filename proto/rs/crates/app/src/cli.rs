@@ -42,8 +42,9 @@ pub struct Options {
     pub present: PresentMode,
     #[arg(long, value_enum, default_value = "off")]
     pub validation: Toggle,
-    #[arg(long, default_value_t = 1.0)]
-    pub warp_years_per_s: f64,
+    /// Absent : défaut du scénario (1 an/s pour path, jitter, free ; 0 sinon), voir `scenario::warp_years_per_s`.
+    #[arg(long)]
+    pub warp_years_per_s: Option<f64>,
     #[arg(long, default_value = "pandora-out")]
     pub out_dir: PathBuf,
 }

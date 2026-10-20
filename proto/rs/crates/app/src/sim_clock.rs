@@ -1,5 +1,5 @@
 //! Horloge de simulation de G1 : temps TDB présenté = époque de la scène + warp × temps mural.
-//! Remplacée par l'adaptateur `sim::runner` en G5 (le rendu lit l'état, il ne le modifie jamais).
+//! Le temps présenté sert à échantillonner `sim::runner` (G5) : le rendu lit l'état, il ne le modifie jamais.
 
 use std::path::{Path, PathBuf};
 
@@ -37,43 +37,6 @@ pub fn find_scene_file(start: &Path, scene: &str) -> Result<PathBuf, String> {
         .ok_or_else(|| format!("scène `{name}` introuvable depuis {}", start.display()))
 }
 
-/// Lit `epochTdbS` d'un fichier de scène.
-pub fn read_epoch_tdb_s(path: &Path) -> Result<f64, String> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|e| format!("lecture de {} : {e}", path.display()))?;
-    let value: serde_json::Value =
-        serde_json::from_str(&text).map_err(|e| format!("JSON de {} : {e}", path.display()))?;
-    value
-        .get("epochTdbS")
-        .and_then(serde_json::Value::as_f64)
-        .filter(|v| v.is_finite())
-        .ok_or_else(|| format!("`epochTdbS` absent ou invalide dans {}", path.display()))
-}
-
-/// Horloge pour la scène nommée, en cherchant depuis le répertoire courant puis celui de l'exécutable.
-pub fn clock_for_scene(scene: &str, warp_years_per_s: f64) -> Result<SimClock, String> {
-    let mut starts = Vec::new();
-    if let Ok(cwd) = std::env::current_dir() {
-        starts.push(cwd);
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        starts.push(exe);
-    }
-    let mut last_error = String::from("aucun point de départ de recherche");
-    for start in starts {
-        match find_scene_file(&start, scene) {
-            Ok(path) => {
-                return Ok(SimClock {
-                    epoch_tdb_s: read_epoch_tdb_s(&path)?,
-                    warp_years_per_s,
-                });
-            }
-            Err(e) => last_error = e,
-        }
-    }
-    Err(last_error)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -95,11 +58,5 @@ mod tests {
         assert!(scene_file_name("r1").is_ok());
         assert!(scene_file_name("../x").is_err());
         assert!(scene_file_name("").is_err());
-    }
-
-    #[test]
-    fn r1_epoch_is_read_from_the_shared_scene() {
-        let clock = clock_for_scene("r1", 1.0).expect("scène r1 partagée");
-        assert!(clock.epoch_tdb_s.is_finite());
     }
 }

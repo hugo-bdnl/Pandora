@@ -79,8 +79,9 @@ pub struct UiSlot<'a> {
 /// Résultat du rendu d'une frame.
 #[derive(Debug, Clone, Default)]
 pub struct FrameReport {
-    /// De l'enregistrement de la première commande de la frame au retour de `submit` (ms) ; construction des
-    /// widgets, attentes de relecture et décodage des timestamps exclus, enregistrement GPU de l'UI inclus.
+    /// De la préparation des passes et des instances (début de `render_with_capture`, après `begin_frame`) au retour
+    /// de `queue.submit` (ms) ; enregistrement GPU de l'UI inclus (sa construction et sa tessellation, faites avant,
+    /// sont exclues), attentes de relecture et décodage des timestamps exclus.
     pub cpu_submit_ms: f64,
     /// Résultats GPU devenus disponibles (frames précédentes).
     pub gpu_samples: Vec<GpuSample>,
@@ -248,7 +249,7 @@ impl FrameGraph {
         ui: &mut dyn FnMut(&mut UiSlot<'_>),
     ) -> FrameReport {
         let mut report = FrameReport::default();
-        let (slot, old) = self.profiler.begin_frame(&gpu.device, frame.frame_index);
+        let (slot, old) = self.profiler.begin_frame(frame.frame_index);
         report.gpu_samples.extend(old);
 
         // Début du chronomètre de soumission : première commande de la frame.
@@ -261,7 +262,8 @@ impl FrameGraph {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame"),
             });
-        let query_set = self.profiler.query_set();
+        self.profiler.encode_deferred_resolve(&mut encoder);
+        let query_set = self.profiler.query_set(slot);
         encoder.write_timestamp(query_set, timestamps::frame_begin());
         Self::clear_targets(&mut encoder, &self.targets, swapchain_view);
 
@@ -318,16 +320,13 @@ impl FrameGraph {
         });
         encoder.write_timestamp(query_set, end);
         encoder.write_timestamp(query_set, timestamps::frame_end());
-        self.profiler.resolve(&mut encoder, slot);
 
         extra_commands.push(encoder.finish());
         let submission = gpu.queue.submit(extra_commands);
         report.cpu_submit_ms = started.elapsed().as_secs_f64() * 1000.0;
         self.profiler
             .after_submit(slot, frame.frame_index, submission);
-        report
-            .gpu_samples
-            .extend(self.profiler.collect(&gpu.device));
+        report.gpu_samples.extend(self.profiler.collect());
         report
     }
 
@@ -363,8 +362,8 @@ impl FrameGraph {
     }
 
     /// Attend et retourne tous les résultats GPU encore en vol.
-    pub fn drain_gpu_samples(&mut self, gpu: &GpuContext) -> Vec<GpuSample> {
-        self.profiler.drain(&gpu.device)
+    pub fn drain_gpu_samples(&mut self, _gpu: &GpuContext) -> Vec<GpuSample> {
+        self.profiler.drain()
     }
 
     fn clear_targets(

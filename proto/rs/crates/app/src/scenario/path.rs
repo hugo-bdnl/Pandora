@@ -8,7 +8,7 @@ use pandora_render::device::GpuContext;
 use pandora_render::geometry::{MeshKind, TestObject};
 
 use super::{Scenario, ScenarioContext, ScenarioFrame, solar_bodies};
-use crate::body_source::LinearSource;
+use crate::body_source::SceneBodies;
 use crate::camera::Camera;
 use crate::cli::Options;
 
@@ -19,7 +19,7 @@ pub const MIN_ALTITUDE_M: f64 = 2.0;
 pub const ALTITUDE_RATIO: f64 = 5.0e25;
 
 pub struct PathScenario {
-    source: LinearSource,
+    scene: SceneBodies,
     earth_index: usize,
     earth_radius_m: f64,
     /// Direction fixe ICRF (unitaire) du centre de la Terre vers la caméra.
@@ -42,31 +42,32 @@ pub fn create(
     _gpu: &GpuContext,
     _size: [u32; 2],
 ) -> Result<Box<dyn Scenario>, String> {
-    Ok(Box::new(PathScenario::new(LinearSource::load(
+    Ok(Box::new(PathScenario::new(SceneBodies::load(
         &options.scene,
     )?)?))
 }
 
 impl PathScenario {
-    pub fn new(source: LinearSource) -> Result<Self, String> {
-        let earth_index = source
+    pub fn new(scene: SceneBodies) -> Result<Self, String> {
+        let earth_index = scene
             .index_of("earth")
             .ok_or("corps `earth` absent de la scène")?;
-        let earth_radius_m = source.bodies()[earth_index].radius_m;
+        let earth_radius_m = scene.bodies()[earth_index].radius_m;
         Ok(Self {
-            source,
+            scene,
             earth_index,
             earth_radius_m,
             direction: DVec3::new(0.8, 0.5, 0.33).normalize(),
         })
     }
 
-    /// Position de la Terre à `t_tdb_s`.
-    pub fn earth_at(&self, t_tdb_s: f64) -> Result<UniversePos, String> {
-        UniversePos::try_from_meters(DVec3::from_array(
-            self.source.position_of(self.earth_index, t_tdb_s),
-        ))
-        .map_err(|e| format!("terre : {e}"))
+    /// Position de la Terre parmi les positions courantes fournies par la source.
+    pub fn earth_at(&self, positions_m: &[[f64; 3]]) -> Result<UniversePos, String> {
+        let position = positions_m
+            .get(self.earth_index)
+            .ok_or("position de la Terre absente")?;
+        UniversePos::try_from_meters(DVec3::from_array(*position))
+            .map_err(|e| format!("terre : {e}"))
     }
 
     /// Position de la caméra : recalculée depuis la Terre courante et `t`, sans état.
@@ -108,13 +109,13 @@ impl PathScenario {
 impl Scenario for PathScenario {
     fn update(&mut self, ctx: &ScenarioContext<'_>) -> Result<ScenarioFrame, String> {
         let t = ctx.measure_t_s();
-        let earth = self.earth_at(ctx.t_tdb_s)?;
+        let earth = self.earth_at(ctx.positions_m)?;
         let position = self.camera_position(earth, t)?;
         let camera = Camera::new(position, -self.direction, DVec3::Z, ctx.aspect());
         // Altitude réelle de la pose (pas la formule) : distance à la Terre moins son rayon.
         let distance = UniversePos::sub(position, earth).length();
         let mut frame = ScenarioFrame::new(camera.input(), self.landmarks(earth)?);
-        frame.bodies = solar_bodies(&self.source, ctx.t_tdb_s)?;
+        frame.bodies = solar_bodies(&self.scene, ctx.positions_m, ctx.t_tdb_s)?;
         frame.cam_altitude_m = distance - self.earth_radius_m;
         frame.cam_distance_m = distance;
         Ok(frame)
@@ -127,14 +128,21 @@ mod tests {
     use crate::sim_clock::JULIAN_YEAR_S;
 
     fn scenario() -> PathScenario {
-        PathScenario::new(LinearSource::load("r1").expect("scène r1")).expect("terre")
+        PathScenario::new(SceneBodies::load("r1").expect("scène r1")).expect("terre")
+    }
+
+    /// Positions cinématiques (tests de géométrie seulement) : la Terre traverse plusieurs cellules.
+    fn kinematic(s: &PathScenario, t_tdb: f64) -> Vec<[f64; 3]> {
+        (0..s.scene.bodies().len())
+            .map(|i| s.scene.kinematic_position_for_tests(i, t_tdb))
+            .collect()
     }
 
     /// Pose relative à la Terre courante à la frame `i` (60 fps, 1 an simulé par seconde).
     fn relative_pose(s: &PathScenario, i: u32) -> DVec3 {
         let t = f64::from(i) / 60.0;
-        let t_tdb = s.source.epoch_tdb_s() + t * JULIAN_YEAR_S;
-        let earth = s.earth_at(t_tdb).expect("terre");
+        let t_tdb = s.scene.epoch_tdb_s() + t * JULIAN_YEAR_S;
+        let earth = s.earth_at(&kinematic(s, t_tdb)).expect("terre");
         let cam = s.camera_position(earth, t).expect("caméra");
         UniversePos::sub(cam, earth)
     }
@@ -176,9 +184,11 @@ mod tests {
     #[test]
     fn earth_really_moves_between_frames() {
         let s = scenario();
-        let e0 = s.earth_at(s.source.epoch_tdb_s()).expect("terre");
+        let e0 = s
+            .earth_at(&kinematic(&s, s.scene.epoch_tdb_s()))
+            .expect("terre");
         let e1 = s
-            .earth_at(s.source.epoch_tdb_s() + JULIAN_YEAR_S)
+            .earth_at(&kinematic(&s, s.scene.epoch_tdb_s() + JULIAN_YEAR_S))
             .expect("terre");
         assert!(UniversePos::sub(e1, e0).length() > 1.0e11);
         assert_ne!(e0.cell, e1.cell);
@@ -187,7 +197,9 @@ mod tests {
     #[test]
     fn camera_looks_at_the_earth_centre() {
         let s = scenario();
-        let earth = s.earth_at(s.source.epoch_tdb_s()).expect("terre");
+        let earth = s
+            .earth_at(&kinematic(&s, s.scene.epoch_tdb_s()))
+            .expect("terre");
         let position = s.camera_position(earth, 12.3).expect("caméra");
         let camera = Camera::new(position, -s.direction, DVec3::Z, 1.5);
         let to_earth = UniversePos::sub(earth, position).normalize();

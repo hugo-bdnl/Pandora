@@ -19,7 +19,7 @@ use pandora_render::geometry::{
 };
 
 use super::{Scenario, ScenarioContext, ScenarioFrame};
-use crate::body_source::LinearSource;
+use crate::body_source::SceneBodies;
 use crate::camera::look_at;
 use crate::cli::Options;
 
@@ -38,7 +38,6 @@ pub struct CentroidRow {
 }
 
 pub struct JitterScenario {
-    source: LinearSource,
     earth_index: usize,
     renderer: GeometryRenderer,
     target: OffscreenTarget,
@@ -52,7 +51,7 @@ pub fn create(
     size: [u32; 2],
 ) -> Result<Box<dyn Scenario>, String> {
     Ok(Box::new(JitterScenario::new(
-        LinearSource::load(&options.scene)?,
+        &SceneBodies::load(&options.scene)?,
         gpu,
         size,
     )?))
@@ -93,12 +92,11 @@ pub fn mask_measure(rgba: &[u8], width: u32, height: u32) -> Result<(f64, f64, u
 }
 
 impl JitterScenario {
-    pub fn new(source: LinearSource, gpu: &GpuContext, size: [u32; 2]) -> Result<Self, String> {
-        let earth_index = source
+    pub fn new(scene: &SceneBodies, gpu: &GpuContext, size: [u32; 2]) -> Result<Self, String> {
+        let earth_index = scene
             .index_of("earth")
             .ok_or("corps `earth` absent de la scène")?;
         Ok(Self {
-            source,
             earth_index,
             renderer: GeometryRenderer::new(gpu, OFFSCREEN_FORMAT).map_err(|e| e.to_string())?,
             target: OffscreenTarget::new(&gpu.device, size),
@@ -125,10 +123,12 @@ impl Scenario for JitterScenario {
             self.target = OffscreenTarget::new(&ctx.gpu.device, ctx.size);
         }
         // Référence qui change à chaque frame : la Terre à l'instant présenté.
-        let reference = UniversePos::try_from_meters(DVec3::from_array(
-            self.source.position_of(self.earth_index, ctx.t_tdb_s),
-        ))
-        .map_err(|e| format!("terre : {e}"))?;
+        let earth_m = ctx
+            .positions_m
+            .get(self.earth_index)
+            .ok_or("position de la Terre absente")?;
+        let reference = UniversePos::try_from_meters(DVec3::from_array(*earth_m))
+            .map_err(|e| format!("terre : {e}"))?;
         let cube = cube_position(reference)?;
         let direction = DVec3::new(0.7, 0.35, 0.62).normalize();
         let eye = cube
@@ -199,10 +199,12 @@ mod tests {
 
     #[test]
     fn the_cube_lies_at_1e26_m_from_a_moving_reference() {
-        let source = LinearSource::load("r1").expect("scène r1");
+        let source = SceneBodies::load("r1").expect("scène r1");
         let earth = source.index_of("earth").expect("terre");
         let at = |t: f64| {
-            let r = UniversePos::from_meters(DVec3::from_array(source.position_of(earth, t)));
+            let r = UniversePos::from_meters(DVec3::from_array(
+                source.kinematic_position_for_tests(earth, t),
+            ));
             (r, cube_position(r).expect("cube"))
         };
         let (r0, c0) = at(source.epoch_tdb_s());

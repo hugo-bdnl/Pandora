@@ -15,7 +15,7 @@ use pandora_coords::UniversePos;
 use pandora_render::device::GpuContext;
 
 use super::{Scenario, ScenarioContext, ScenarioFrame, solar_bodies};
-use crate::body_source::LinearSource;
+use crate::body_source::SceneBodies;
 use crate::camera::Camera;
 use crate::cli::Options;
 use crate::orientation::body_orientation;
@@ -121,7 +121,7 @@ pub fn schedule(frame_index: u64, shots: usize) -> Step {
 }
 
 pub struct ShotsScenario {
-    source: LinearSource,
+    source: SceneBodies,
     earth_radius_m: f64,
     poses: Vec<ShotPose>,
 }
@@ -132,19 +132,19 @@ pub fn create(
     _gpu: &GpuContext,
     _size: [u32; 2],
 ) -> Result<Box<dyn Scenario>, String> {
-    Ok(Box::new(ShotsScenario::new(LinearSource::load(
+    Ok(Box::new(ShotsScenario::new(SceneBodies::load(
         &options.scene,
     )?)?))
 }
 
 impl ShotsScenario {
-    pub fn new(source: LinearSource) -> Result<Self, String> {
+    pub fn new(source: SceneBodies) -> Result<Self, String> {
         let t = source.epoch_tdb_s();
         let position = |id: &str| -> Result<DVec3, String> {
             let index = source
                 .index_of(id)
                 .ok_or_else(|| format!("corps `{id}` absent de la scène"))?;
-            Ok(DVec3::from_array(source.position_of(index, t)))
+            Ok(DVec3::from_array(source.initial_position_m(index)))
         };
         let earth_radius_m = source
             .body("earth")
@@ -185,10 +185,14 @@ impl Scenario for ShotsScenario {
             .map_err(|e| format!("capture {} : {e}", pose.file))?;
         let camera = Camera::new(position, pose.forward, pose.up, ctx.aspect());
         let earth_index = self.source.index_of("earth").ok_or("`earth` absente")?;
-        let earth_centre = DVec3::from_array(self.source.position_of(earth_index, t));
+        let earth_m = ctx
+            .positions_m
+            .get(earth_index)
+            .ok_or("position de la Terre absente")?;
+        let earth_centre = DVec3::from_array(*earth_m);
         let distance = (pose.position - earth_centre).length();
         let mut frame = ScenarioFrame::new(camera.input(), Vec::new());
-        frame.bodies = solar_bodies(&self.source, t)?;
+        frame.bodies = solar_bodies(&self.source, ctx.positions_m, t)?;
         frame.cam_distance_m = distance;
         frame.cam_altitude_m = distance - self.earth_radius_m;
         if step.capture {
@@ -208,13 +212,17 @@ mod tests {
     use super::*;
 
     fn scenario() -> ShotsScenario {
-        ShotsScenario::new(LinearSource::load("r1").expect("scène r1")).expect("scénario")
+        ShotsScenario::new(SceneBodies::load("r1").expect("scène r1")).expect("scénario")
     }
 
     fn geometry(s: &ShotsScenario) -> ShotGeometry {
         let t = s.source.epoch_tdb_s();
-        let p =
-            |id: &str| DVec3::from_array(s.source.position_of(s.source.index_of(id).expect(id), t));
+        let p = |id: &str| {
+            DVec3::from_array(
+                s.source
+                    .initial_position_m(s.source.index_of(id).expect(id)),
+            )
+        };
         ShotGeometry {
             earth: p("earth"),
             sun: p("sun"),

@@ -21,8 +21,7 @@ use pandora_render::geometry::TestObject;
 use pandora_render::pass::CameraInput;
 use winit::event::WindowEvent;
 
-use crate::body_source::LinearSource;
-use crate::camera::Camera;
+use crate::body_source::SceneBodies;
 use crate::cli::{Options, ScenarioKind};
 use crate::orientation::body_orientation;
 
@@ -35,6 +34,11 @@ pub struct ScenarioContext<'a> {
     /// Temps mural depuis la première frame (s).
     pub wall_s: f64,
     pub t_tdb_s: f64,
+    /// Positions courantes des corps de la scène (m, barycentrique) à `t_tdb_s`, fournies par la `BodySource` ; vide
+    /// pour les scénarios sans corps.
+    pub positions_m: &'a [[f64; 3]],
+    /// Vrai si la source a borné l'instant demandé (colonne `sim_clamped`).
+    pub clamped: bool,
     pub warmup_s: f64,
     pub duration_s: f64,
 }
@@ -108,16 +112,26 @@ pub trait Scenario {
     }
 }
 
-/// Corps de la scène à `t_tdb_s`, avec leur orientation IAU.
-pub fn solar_bodies(source: &LinearSource, t_tdb_s: f64) -> Result<Vec<ScenarioBody>, String> {
-    source
+/// Corps de la scène aux positions courantes `positions_m`, avec leur orientation IAU à `t_tdb_s`.
+pub fn solar_bodies(
+    scene: &SceneBodies,
+    positions_m: &[[f64; 3]],
+    t_tdb_s: f64,
+) -> Result<Vec<ScenarioBody>, String> {
+    if positions_m.len() != scene.bodies().len() {
+        return Err(format!(
+            "{} positions pour {} corps",
+            positions_m.len(),
+            scene.bodies().len()
+        ));
+    }
+    scene
         .bodies()
         .iter()
-        .enumerate()
-        .map(|(index, body)| {
-            let position =
-                UniversePos::try_from_meters(DVec3::from_array(source.position_of(index, t_tdb_s)))
-                    .map_err(|e| format!("{} : {e}", body.id))?;
+        .zip(positions_m)
+        .map(|(body, position_m)| {
+            let position = UniversePos::try_from_meters(DVec3::from_array(*position_m))
+                .map_err(|e| format!("{} : {e}", body.id))?;
             Ok(ScenarioBody {
                 id: body.id.clone(),
                 position,
@@ -128,14 +142,18 @@ pub fn solar_bodies(source: &LinearSource, t_tdb_s: f64) -> Result<Vec<ScenarioB
         .collect()
 }
 
-/// Scénario vide (fenêtre mesurée) : base des scénarios non encore remplis (`drawcalls`, `stars`).
-pub(crate) struct Empty;
+/// Vrai si le scénario a besoin des corps de la scène (donc de la physique) ; `zfight` et `drawcalls` n'en ont pas.
+pub fn needs_physics(kind: ScenarioKind) -> bool {
+    !matches!(kind, ScenarioKind::Zfight | ScenarioKind::Drawcalls)
+}
 
-impl Scenario for Empty {
-    fn update(&mut self, ctx: &ScenarioContext<'_>) -> Result<ScenarioFrame, String> {
-        let camera = Camera::new(UniversePos::ORIGIN, DVec3::NEG_Z, DVec3::Y, ctx.aspect());
-        Ok(ScenarioFrame::new(camera.input(), Vec::new()))
-    }
+/// Cadence de la physique en années par seconde : `--warp-years-per-s` explicite l'emporte toujours ; sinon 1 an/s
+/// pour `path`, `jitter` et `free` (spec § 4.3), 0 (physique figée à T0) pour `shots`, `stars`, `drawcalls`, `zfight`.
+pub fn warp_years_per_s(options: &Options) -> f64 {
+    options.warp_years_per_s.unwrap_or(match options.scenario {
+        ScenarioKind::Path | ScenarioKind::Jitter | ScenarioKind::Free => 1.0,
+        _ => 0.0,
+    })
 }
 
 /// Construit le scénario demandé par les options.
@@ -157,6 +175,50 @@ pub fn create(
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use clap::Parser;
+
     #[test]
     fn module_is_declared() {}
+
+    fn options(scenario: &str, warp: Option<&str>) -> Options {
+        let mut args = vec!["pandora-proto", "--scenario", scenario];
+        if let Some(w) = warp {
+            args.extend(["--warp-years-per-s", w]);
+        }
+        Options::parse_from(args)
+    }
+
+    #[test]
+    fn only_zfight_and_drawcalls_run_without_physics() {
+        for (name, expected) in [
+            ("path", true),
+            ("free", true),
+            ("jitter", true),
+            ("shots", true),
+            ("stars", true),
+            ("zfight", false),
+            ("drawcalls", false),
+        ] {
+            assert_eq!(
+                needs_physics(options(name, None).scenario),
+                expected,
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn default_warp_comes_from_the_scenario_and_an_explicit_value_wins() {
+        for name in ["path", "jitter", "free"] {
+            assert_eq!(warp_years_per_s(&options(name, None)), 1.0, "{name}");
+        }
+        for name in ["shots", "stars", "drawcalls", "zfight"] {
+            assert_eq!(warp_years_per_s(&options(name, None)), 0.0, "{name}");
+        }
+        for name in ["path", "shots", "zfight"] {
+            assert_eq!(warp_years_per_s(&options(name, Some("2.5"))), 2.5, "{name}");
+            assert_eq!(warp_years_per_s(&options(name, Some("0"))), 0.0, "{name}");
+        }
+    }
 }

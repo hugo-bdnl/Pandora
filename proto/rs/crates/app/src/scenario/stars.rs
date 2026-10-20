@@ -20,7 +20,7 @@ use pandora_render::stars::catalog::{self, CatalogStar};
 
 use super::shots::{ShotGeometry, ShotPose, schedule};
 use super::{Scenario, ScenarioContext, ScenarioFrame, solar_bodies};
-use crate::body_source::LinearSource;
+use crate::body_source::SceneBodies;
 use crate::camera::Camera;
 use crate::cli::Options;
 
@@ -145,7 +145,7 @@ fn capture_name(k: usize, id: u32) -> String {
 }
 
 pub struct StarsScenario {
-    source: LinearSource,
+    source: SceneBodies,
     targets: Vec<StarTarget>,
     size: [u32; 2],
 }
@@ -156,21 +156,16 @@ pub fn create(
     _gpu: &GpuContext,
     size: [u32; 2],
 ) -> Result<Box<dyn Scenario>, String> {
-    let source = LinearSource::load(&options.scene)?;
+    let source = SceneBodies::load(&options.scene)?;
     let stars = catalog::load(&catalog::default_path()?)?;
     Ok(Box::new(StarsScenario::new(source, &stars, size)?))
 }
 
 impl StarsScenario {
-    pub fn new(
-        source: LinearSource,
-        stars: &[CatalogStar],
-        size: [u32; 2],
-    ) -> Result<Self, String> {
-        let t = source.epoch_tdb_s();
+    pub fn new(source: SceneBodies, stars: &[CatalogStar], size: [u32; 2]) -> Result<Self, String> {
         let earth = source.index_of("earth").ok_or("corps `earth` absent")?;
         let position =
-            UniversePos::try_from_meters(DVec3::from_array(source.position_of(earth, t)))
+            UniversePos::try_from_meters(DVec3::from_array(source.initial_position_m(earth)))
                 .map_err(|e| format!("position de la Terre : {e}"))?;
         let aspect = size[0] as f32 / size[1].max(1) as f32;
         Ok(Self {
@@ -194,7 +189,7 @@ impl Scenario for StarsScenario {
         let step = schedule(ctx.frame_index, self.targets.len());
         let target = &self.targets[step.shot];
         let mut frame = ScenarioFrame::new(target.camera.input(), Vec::new());
-        frame.bodies = solar_bodies(&self.source, self.source.epoch_tdb_s())?;
+        frame.bodies = solar_bodies(&self.source, ctx.positions_m, self.source.epoch_tdb_s())?;
         if step.capture {
             frame.capture = Some(capture_name(step.shot, target.star.id));
         }
