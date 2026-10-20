@@ -39,12 +39,20 @@ _Mis à jour : 2026-10-20_
 - Décisions owner du 2026-10-20 : D35 (CA-26), D36 (Rust + wgpu, ADR-0010), D37 (dossier portable), D38 (exposition
   automatique physique), D39 (Terre à 400 km), D40 (clôture du prototype).
 
+## En cours
+
+- A0 (solution-architect) : arborescence, contrat d'API, ADR 0011+ (ENF-22/24/25, EF-08, EF-31, i18n, P-4), avis P-1.
+- A1 (astrophysicist) : position galactique et magnitude absolue du Soleil, Gaia DR3 + complément, 10⁴ masses-tests
+  et politique d'époques (K5), licence Blue Marble 21 600 px.
+
+## Fait (E1.1)
+
+- EF-09b et CA-70 alignés sur D39 ; spec 003 acceptée (`ee5dd85`).
+
 ## Prochaines étapes
 
-1. product-owner : aligner EF-09b sur D39 dans `exigences.md` et passer la spec 003 en « acceptée ».
-2. Lots d'entrée de la spec 003 : A0 (solution-architect : arborescence, API, ADR manquants ; points ouverts P-1
-   ANISE vs ADR-0004, P-2 outil de couverture Rust hors D29), A1 (astrophysicist : sources Gaia, Soleil, masses-tests,
-   politique d'époques K5, licence Blue Marble 21 600 px), puis L0, Q0, R0 et T-E1 à T-E4.
+1. Vérifier A0 / A1, décisions owner éventuelles, commit des documents.
+2. L0, Q0, R0, puis T-E1 à T-E4.
 3. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
 ## Points ouverts hérités du prototype
