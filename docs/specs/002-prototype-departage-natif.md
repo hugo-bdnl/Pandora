@@ -215,7 +215,7 @@ Options : `--scenario path|free|jitter|zfight|drawcalls|shots|stars`, `--scene r
 | `free` | Navigation souris / clavier (démonstration, non mesurée) |
 | `jitter` | Cube de 1 m placé à 10²⁶ m de l'origine, caméra fixe à 2 m du centre du cube (amendé 2026-10-18 : à 1 m, sous 60° de champ, le masque touche le bord) ; physique `r1` à 1 an/s pendant 60 s ; lecture GPU du masque du cube à chaque frame, centroïde écrit dans `centroid.csv` |
 | `zfight` | Deux quadrilatères parallèles distants de 1 m vus à 10 m sous 30°, l'avant rouge, l'arrière bleu, d'abord à l'origine puis à 10²⁶ m ; nombre de pixels bleus dans l'empreinte du rouge (bord de 2 px exclu) écrit par frame dans `zfight.csv` |
-| `drawcalls` | 10⁴ cubes dessinés par 10⁴ appels de dessin individuels ; temps CPU de soumission par frame |
+| `drawcalls` | 10⁴ cubes dessinés par 10⁴ appels de dessin individuels ; temps CPU de soumission par frame. Amendement orchestrateur 2026-10-20 (définition commune CA-28) : scène sans corps ni fil physique ; `cpu_submit_ms` mesuré du début de la préparation des instances (conversion relative caméra, écriture des uniformes / push constants) jusqu'au retour de la soumission à la file (`queue submit`), présentation exclue ; construction de l'UI exclue de la fenêtre dans les deux variantes |
 | `shots` | Physique en pause à T0 ; 6 captures PNG : (1) sol, 2 m, point où le Soleil est à 20° au-dessus de l'horizon, regard vers l'azimut du Soleil, tangage +5° ; (2) 400 km, limbe ; (3) 10⁸ m, Terre + terminateur + Lune ; (4) 10¹³ m, Soleil + étoiles ; (5) 10²¹ m, galaxie ; (6) 10²⁶ m |
 | `stars` | Depuis le centre de la Terre, champ 60°, visée successive des 20 étoiles les plus brillantes du sous-ensemble : position projetée (px) écrite dans `stars.csv` |
 

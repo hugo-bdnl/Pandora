@@ -70,8 +70,17 @@ _Mis à jour : 2026-10-19_
    `cam_altitude_m` (défaut G1 ; absent en cpp) → à corriger en G5-rs. Q1 ne lit pas `stars-offaxis.csv` (cpp).
    `agent-metrics.csv` : lignes P3-cpp, G3-rs, G3-cpp manquantes (à reconstituer depuis `agent-log/` avant Q4) ;
    G4 ajouté (colonnes builds à extraire des journaux).
-   **Prochaine étape** : G5-rs et G5-cpp (intégration `BodySource` → `sim::runner`, scénarios `drawcalls` et
-   `shots`, marqueur final), puis GT-rs, Q2–Q4.
+   **G5 commité** : rs `475e50d` (286 tests ; décalage `frames.csv` corrigé, 2 frames en vol comme cpp), cpp
+   `41b9d3a` (132 tests). Revues Opus vertes après corrections. Conventions communes : warp par défaut par scénario
+   (`path`, `jitter`, `free` à 1 an/s, autres à 0), `run.json.physics`, définition CA-28 (amendement spec § 4.3 du
+   2026-10-20). Mesures perf G5 non fiables (owner en jeu sur la machine) : tout chiffre de perf vient de Q3.
+   Pour Q4 : écart `path` cpp ≫ rs dû à des choix G3 (passe planètes rs ~1 ms à toutes altitudes contre scissor
+   par corps en cpp ; CPU par frame rs plus élevé). Mineur : test rs `a_dead_physics_thread_reports_its_real_error`
+   peut sortir sans vérifier (démarrage en échec).
+   **Avant Q2** : `q2.py` n'inclut pas `drawcalls` (qa-engineer) ; lignes `agent-metrics.csv` P3-cpp, G3-rs,
+   G3-cpp à reconstituer, colonnes builds G4/G5 à extraire des journaux.
+   **Prochaine étape** : GT-rs (trappe `as_hal`, CA-29), puis Q2-rs et Q2-cpp (lancent l'application : PC de
+   l'owner libre), puis Q3 (PC au repos, jeu fermé), Q4.
    **Pour l'owner (CA-26)** : gain étoiles +14,3 mag non appliqué au Soleil (rapport Soleil/étoiles non physique en
    shot 4) ; Soleil = point de 2 px sans halo à 10¹³ m.
    Ensuite : corrections de revue, commit, puis G5, GT-rs, Q2–Q4.
