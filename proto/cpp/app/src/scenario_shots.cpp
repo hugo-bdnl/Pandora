@@ -1,6 +1,6 @@
 // Scenario `shots` (spec 4.3) : physique en pause a T0, captures PNG de l'image finale (apres
-// tonemap, sans UI). Lot G3 : captures 1 a 3 (sol, limbe, Terre + terminateur + Lune) ; 4 a 6
-// aux lots G4/G5.
+// tonemap, sans UI). Lot G3 : captures 1 a 3 (sol, limbe, Terre + terminateur + Lune) ; lot G4 :
+// captures 4 a 6 (Soleil + etoiles, galaxie, 1e26 m), poses dans scenario/stars.cpp.
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -15,6 +15,7 @@
 
 #include "pandora/app/orientation.hpp"
 #include "pandora/render/image_io.hpp"
+#include "scenario/stars.hpp"
 #include "scenario_impl.hpp"
 
 namespace pandora::app {
@@ -44,6 +45,7 @@ struct SceneGeometry {
     coords::UniversePos earth;
     double earth_radius_m = 0.0;
     glm::dvec3 sun_dir;  // Terre -> Soleil
+    glm::dvec3 sun_m;    // Terre -> Soleil (m)
     glm::dvec3 pole;     // axe de rotation de la Terre (ICRF)
     glm::dquat earth_q;  // repere de la Terre -> ICRF
     glm::dvec3 moon_m;   // Terre -> Lune
@@ -76,7 +78,8 @@ SceneGeometry read_scene(const ScenarioContext& context) {
         throw std::runtime_error("scenario shots : Soleil, Terre et Lune requis dans la scene");
     }
     g.earth = coords::from_meters(*earth);
-    g.sun_dir = glm::normalize(*sun - *earth);
+    g.sun_m = *sun - *earth;
+    g.sun_dir = glm::normalize(g.sun_m);
     g.moon_m = *moon - *earth;
     g.earth_q = body_orientation("earth", context.t_tdb_s);
     g.pole = g.earth_q * glm::dvec3(0.0, 0.0, 1.0);
@@ -173,6 +176,20 @@ ShotPose moon_shot(const SceneGeometry& g) {
     return shot;
 }
 
+// Prises 4 a 6 (lot G4) : Soleil + etoiles (1e13 m), galaxie (1e21 m), 1e26 m.
+ShotPose deep_sky_pose(int number, const SceneGeometry& g) {
+    const stars_scenario::DeepSkyShot deep =
+        stars_scenario::deep_sky_shot(number, g.earth, g.sun_m);
+    ShotPose shot;
+    shot.camera = deep.camera;
+    shot.altitude_m = deep.altitude_m;
+    shot.details = nlohmann::json::object();
+    for (const auto& [key, value] : deep.details) {
+        shot.details[key] = value;
+    }
+    return shot;
+}
+
 struct ShotDef {
     int number;
     const char* name;
@@ -182,7 +199,12 @@ struct ShotDef {
 class ShotsDriver final : public ScenarioDriver {
 public:
     ShotsDriver()
-        : shots_{{1, "sol", ground_shot}, {2, "limbe", limb_shot}, {3, "terre-lune", moon_shot}} {}
+        : shots_{{1, "sol", ground_shot},
+                 {2, "limbe", limb_shot},
+                 {3, "terre-lune", moon_shot},
+                 {4, "soleil-etoiles", [](const SceneGeometry& g) { return deep_sky_pose(4, g); }},
+                 {5, "galaxie", [](const SceneGeometry& g) { return deep_sky_pose(5, g); }},
+                 {6, "1e26m", [](const SceneGeometry& g) { return deep_sky_pose(6, g); }}} {}
 
     void update(const ScenarioContext& context, ScenarioFrame& out) override {
         const SceneGeometry g = read_scene(context);
@@ -232,7 +254,7 @@ public:
             }
             shots.push_back(entry);
         }
-        return {{"shots", shots}, {"pendingShots", {4, 5, 6}}, {"framesPerShot", kFramesPerShot}};
+        return {{"shots", shots}, {"framesPerShot", kFramesPerShot}};
     }
 
 private:
