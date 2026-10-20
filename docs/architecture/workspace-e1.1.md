@@ -1,0 +1,204 @@
+# Workspace Rust d'E1.1 : arborescence, propriétaires, dépendances, dossier portable
+
+_Version : 2026-10-20, révision 2 (revue adverse M1 à M11, m1 à m9). Auteur : solution-architect (lot A0, spec 003). Statut : proposition, à relire par l'orchestrateur._
+_Applique : [ADR-0010](../adr/0010-plateforme-native-rust-wgpu.md) (règles 1 à 7), ADR-0004, ADR-0005, ADR-0009,
+[ADR-0011 à ADR-0018](../adr/README.md) (Proposés) ; [spec 003](../specs/003-e1.1-systeme-solaire-natif.md) § 4, § 6 ; D37._
+_Contrat d'API par crate : [contrat-api-e1.1.md](contrat-api-e1.1.md)._
+
+## 1. Principes
+
+1. **Cœur sans GPU** (règle 1) : `coords`, `sim`, `procgen`, `model`, `events`, `content`, `data`, `scenario`, `world`,
+   `navigation`, `i18n` ne dépendent ni de `wgpu`, ni de `winit`, ni d'`egui`. Contrôle automatique en L0 :
+   `cargo tree -p <crate> -e normal` ne contient aucun de ces trois noms (test du harnais).
+2. **Le rendu ne voit pas la physique** : `render` dépend de `coords` seul parmi nos crates. Effet sur E2 (CA-12) : une
+   modification de l'intégrateur recompile `sim`, `content`, `world`, `sim-cli`, `app`, `lab`, jamais `render`, `ui`,
+   `navigation`, `i18n`, `data`, `model` (aucun de ces crates ne dépend de `sim` ni de `world`).
+3. **Noyau / contenu** (ENF-09, ENF-25) : le *mécanisme* (registres, ordonnanceur, journal, snapshots, régions) est
+   dans `model`, `events`, `world` ; le *contenu* (catégories d'objets, types d'événements, lois d'impact) est dans
+   `content`. Ajouter une catégorie ou un événement = un fichier dans `content` + une ligne dans
+   `content::builtin()` : 0 ligne de noyau (preuve par diff, CA-40, CA-54).
+4. **Un crate, un propriétaire par tâche** (règle 7) : tableau § 3. L0 crée **tous** les crates, modules et fichiers
+   listés, avec les signatures du contrat et des corps `unimplemented!()`, plus un test vide par module.
+5. **Fichiers racine** : `Cargo.toml` (workspace), `Cargo.lock`, `rust-toolchain.toml`, `clippy.toml`, `deny.toml`,
+   `rustfmt.toml`, `.cargo/config.toml` ; propriétaires au § 3. Toutes les dépendances connues d'E1.1 sont déclarées
+   en L0 (§ 4) ; une dépendance nouvelle passe par l'orchestrateur (catalogue D30, ADR si majeure). Toujours `--locked`.
+6. **Build livré sans profilage** : `tracy-client` est une dépendance optionnelle derrière la fonctionnalité
+   `profiling` de `pandora-app` et `pandora-render` ; aucun `Cargo.toml` ne l'active (seulement `--features profiling`
+   en ligne de commande), pour que l'unification des fonctionnalités ne l'introduise jamais dans le build livré
+   (ADR-0017).
+
+## 2. Arborescence
+
+```text
+Pandora/                                   (dépôt)
+├─ Cargo.toml  Cargo.lock  rust-toolchain.toml  clippy.toml  deny.toml  rustfmt.toml
+├─ .cargo/config.toml                      (aucun rustflags : D1/D2 de la spec 002)
+├─ crates/
+│  ├─ coords/      pandora-coords      lib   UniversePos (cellule i64³ 2⁴⁰ m + décalage f64³)
+│  ├─ sim/         pandora-sim         lib   IAS15, forces, det_math, fp_env, hachage, masses-tests (ADR-0009), Kepler
+│  ├─ procgen/     pandora-procgen     lib   générateur déterministe (ENF-23), test seulement en E1.1
+│  ├─ model/       pandora-model       lib   objets, catégories, grandeurs, provenance, régions, fidélité (ADR-0011 à 0013)
+│  ├─ events/      pandora-events      lib   registre, ordonnanceur, journal, changements primitifs (ADR-0005)
+│  ├─ content/     pandora-content     lib   catégories et événements livrés, lois d'impact, builtin()
+│  ├─ data/        pandora-data        lib   localisation des données, chargement validé (ADR-0004)
+│  ├─ scenario/    pandora-scenario    lib   format de scénario, import / export (ADR-0014)
+│  ├─ world/       pandora-world       lib   façade World, régions, temps, snapshots (ADR-0015), fil de simulation
+│  ├─ sim-cli/     pandora-sim-cli     bin `pandora-sim`  (run, bench, procgen, hash)
+│  ├─ render/      pandora-render      lib   wgpu ; un sous-dossier par passe ; hal_trap.rs (seul `unsafe`)
+│  ├─ navigation/  pandora-navigation  lib   caméra produit : orbite, suivi, libre, vol, sélection (CPU)
+│  ├─ i18n/        pandora-i18n        lib   Fluent, locales/en, locales/fr (ADR-0016)
+│  ├─ ui/          pandora-ui          lib   panneaux egui, commandes UI
+│  ├─ win-dialog/  pandora-win-dialog  lib   MessageBoxW (EF-34b) ; enveloppe FFI D33, seul `unsafe` hors trappe
+│  ├─ app/         pandora-app         lib + bin `pandora`      (produit)
+│  └─ lab/         pandora-lab         bin `pandora-lab`        scénarios de mesure (ADR-0017)
+├─ data/                                   données physiques versionnées (source de vérité, lecture seule à l'exécution)
+│  ├─ sources.json                         table des sources (ENF-12, ADR-0012) ; rédacteur unique : orchestrateur
+│  ├─ bodies/bodies.json                   14 corps EF-02 : GM, rayon, catégorie, source
+│  ├─ ephemeris/<année>.json               grille journalière Horizons 1976 à 2076 (ADR-0004, ADR-0018)
+│  ├─ testmasses/                          10⁴ masses-tests, format et époques fixés par A1 / P2 (K5)
+│  ├─ stars/                               sous-ensemble Gaia DR3 + complément, un SourceId par étoile (R3)
+│  └─ scenarios/demo-meteor-moon.pandora.json   démo EF-30 (U4)
+├─ assets/
+│  ├─ LICENSES.md                          lu à l'exécution par l'écran de crédits (EF-34)
+│  └─ textures/                            KTX2 / BC (D34)
+├─ tools/                                  Python 3.12 (D29)
+│  ├─ harness/                             harnais de mesure porté de proto/tools (Q0)
+│  ├─ data/                                extraction Horizons au build (ADR-0004), génération des fichiers data/ (P2)
+│  └─ package/                             construction du dossier portable (§ 5)
+└─ docs/
+```
+
+Fichiers et modules par crate (L0 les crée tous) :
+
+| Crate | Fichiers `src/` (hors `lib.rs`) | Origine (spec 003 § 4) |
+|---|---|---|
+| `coords` | `universe_pos.rs`, `camera.rs` (`CameraView`) | Porté + nouveau (R0) |
+| `sim` | `coefficients.rs`, `compensated_sum.rs`, `constants.rs`, `det_math.rs`, `fp_env.rs`, `forces.rs`, `ias15.rs`, `ias15_core.rs`, `integrator.rs` (trait ENF-10), `state.rs` (ex-`scene.rs`, sans lecture de fichier), `state_hash.rs`, `step_polynomial.rs`, `runner.rs`, `kepler.rs`, `collision.rs`, `testmass/{mod,ring,blocks,propagator}.rs` | Porté + P3, P6, P7 |
+| `procgen` | `generator.rs`, `hash.rs`, `order.rs` | Porté |
+| `model` | `ids.rs` (dont `Selection`, `MessageKey`, `FileDigest`), `quantity.rs`, `provenance.rs`, `object.rs`, `store.rs`, `category.rs`, `region.rs`, `source.rs`, `state_vector.rs` (dont `SelectedState`) | Nouveau (P7) |
+| `events` | `envelope.rs`, `change.rs`, `registry.rs`, `scheduler.rs`, `log.rs`, `report.rs` | Réécrit d'après la référence TS (P5) |
+| `content` | `categories/{star,planet,dwarf_planet,moon,asteroid,test_mass,spawned}.rs`, `events/{modify,remove,spawn,impact,set_fidelity}.rs`, `impact/{energy,crater,regime,roche}.rs`, `stellar.rs` (EF-18), `builtin.rs` | Nouveau (P5, P6, P7) |
+| `data` | `root.rs`, `sources.rs`, `bodies.rs`, `ephemeris.rs`, `testmasses.rs`, `initial.rs`, `stars.rs` (R3) | Nouveau (P2, R3) |
+| `scenario` | `format.rs`, `parse.rs`, `write.rs`, `migrate.rs`, `validate.rs` | Nouveau (P8) |
+| `world` | `world.rs`, `region/{mod,nbody,analytic,frozen}.rs`, `time.rs`, `snapshots.rs`, `frame_state.rs`, `host.rs` | Nouveau (P3, P4, P7) |
+| `sim-cli` | `main.rs`, `args.rs`, `run_cmd.rs`, `bench_cmd.rs`, `procgen_cmd.rs` | Porté (P1) |
+| `render` | `device.rs`, `validation.rs`, `timestamps.rs`, `depth.rs`, `frame_graph.rs`, `pass.rs`, `submit.rs` (enregistrement, soumission, présentation), `profiling.rs` (zones Tracy), `blit.rs`, `assets.rs`, `frame.rs` (types d'entrée), `planet/`, `rings/`, `points/` (masses-tests), `markers/`, `atmosphere/`, `tonemap/` (exposition, bloom), `stars/`, `hal_trap.rs` ; `shaders/<passe>/` | Porté / réécrit (R0 à R3) |
+| `navigation` | `rig.rs`, `orbit.rs`, `free.rs`, `fly_to.rs`, `pick.rs`, `limits.rs` (D39) | Réécrit (U1) |
+| `i18n` | `catalog.rs`, `keys.rs` ; `locales/en/main.ftl`, `locales/fr/main.ftl` | Nouveau (U2) |
+| `ui` | `ui.rs`, `command.rs`, `panels/{inspector,time,events,search,credits,impact_report,view}.rs` (`view` : modes de caméra et d'échelle), `format.rs` (nombres, unités, badges) | Réécrit (U2 à U4) |
+| `win-dialog` | `lib.rs` seul | Nouveau (R0) |
+| `app` | `main.rs`, `lib.rs`, `cli.rs`, `shell.rs` (démarrage, fenêtre, boucle), `paths.rs` (§ 5), `bridge.rs` (FrameState → RenderFrame), `dispatch.rs` (UiCommand → host, caméra, échelle), `metrics.rs`, `orientation.rs` (IAU), `driver.rs` (trait ADR-0017), `phase_log.rs` (CA-13) | Porté / réécrit (R0, T-E3, T-E4, R1) |
+| `lab` | `main.rs`, `scenarios/{path,jitter,zfight,drawcalls,stars}.rs` ; `fixtures/scene-r1.json` | Porté à l'identique (R0) |
+
+## 3. Propriétaires
+
+Un seul agent écrit dans un fichier pendant une tâche, et deux lots parallèles n'écrivent jamais dans le même fichier
+(règle 7 d'ADR-0010, spec 003 § 6.2). La colonne « Lots » liste, dans l'ordre, les seuls lots autorisés à écrire ;
+un fichier non attribué à un lot reste au lot de création (L0 ou R0). Après le dernier lot listé, toute modification
+est une demande à l'orchestrateur, qui l'attribue à un lot.
+
+| Crate / dossier | Propriétaire | Lots (ordre) et fichiers | Lecture seule pour |
+|---|---|---|---|
+| fichiers racine | render-dev | L0 (tout) ; T-E2 : `[profile.*]` de `Cargo.toml` et éditeur de liens dans `.cargo/config.toml` (sans option de génération flottante) | tous |
+| `coords` | render-dev | R0 | P7, R*, U1 |
+| `sim` | physics-dev | P1 ; P3 (`testmass/`) ; P6 (`collision.rs`) ; P7 (`kepler.rs`) | `lab` |
+| `procgen` | physics-dev | P1, P7 | — |
+| `model` | physics-dev | P7 | U* |
+| `events` | physics-dev | P5 | U3 |
+| `content` | physics-dev | P7 (`categories/`, `events/set_fidelity.rs`) ; P5 (`events/{modify,remove}.rs`) ; P6 (`events/{spawn,impact}.rs`, `impact/`, `stellar.rs`) ; `builtin.rs`, `categories/mod.rs`, `events/mod.rs` : P7 puis P5 puis P6 (chaîne séquentielle), une ligne d'enregistrement ajoutée par catégorie ou par type | — |
+| `data` (sauf `stars.rs`) + `tools/data/` + `data/{bodies,ephemeris,testmasses}/` | physics-dev | P2 | — |
+| `data/src/stars.rs` + `data/stars/` + `tools/data/stars/` (script de génération) | render-dev | R3 | — |
+| `data/sources.json`, `assets/LICENSES.md` | orchestrateur, **rédacteur unique** : premier contenu de `sources.json` écrit avant le démarrage de P2 depuis les sources d'A1 ; ensuite les lots proposent leurs entrées dans leur retour ; W1 met en forme `LICENSES.md` | — | tous |
+| `scenario` | physics-dev | P8 | — |
+| `world` | physics-dev | P7 (`world.rs`, `region/{mod,analytic,frozen}.rs`, `frame_state.rs`) ; P3 (`region/nbody.rs`) ; P4 (`time.rs`, `snapshots.rs`, `host.rs`) ; P5, P6, P8 (`world.rs`) | — |
+| `sim-cli` | physics-dev | P1 (+ sous-commandes des lots P suivants) | — |
+| `render` | render-dev | R0 (tout, dont `submit.rs` et `profiling.rs` : zones Tracy « notre code » / « wgpu » / « pilote » posées vides autour de l'enregistrement, de la soumission et de la présentation) ; T-E1 (`planet/`, `frame_graph.rs` : remplit les zones depuis ses fichiers, sans éditer `submit.rs`) ; T-E4 (`device.rs`) ; R1 (`planet/`, `rings/`, `points/`, `markers/`, `frame.rs`) ; R2 (`atmosphere/`, `tonemap/`) ; R3 (`stars/`) | — |
+| `win-dialog` | render-dev | R0 | — |
+| `app` | render-dev | L0, R0 (tout) ; T-E3 (`phase_log.rs`) ; T-E4 (`metrics.rs`) ; R1 (`bridge.rs`) | Q0 |
+| `lab` | render-dev | L0, R0 | Q0 |
+| `navigation` | ui-dev | U1 | — |
+| `i18n`, `ui` | ui-dev | U2, U3, U4 | — |
+| `data/scenarios/` | ui-dev | U4 | — |
+| `assets/textures/` | render-dev | R1, R2 | — |
+| `tools/harness/`, `tools/package/` | qa-engineer | Q0 (+ `package` avant Q2) | — |
+
+Règles de couture entre chaînes parallèles (chaîne R et chaîne U se recoupent après R1) :
+
+- `app` est câblé **entièrement** en R0 sur les stubs du contrat : `render::probe_adapter` puis `win_dialog::show`,
+  `world::host::spawn`, `navigation::CameraRig::update`, `ui::Ui::frame`, `phase_log` et `metrics` (appels posés en
+  R0, corps remplis en T-E3 et T-E4), et `dispatch.rs` traite **toutes** les variantes de `ui::UiCommand` définies
+  en L0. Les lots U ne modifient pas `app` ; une variante nouvelle de `UiCommand` est une
+  demande à l'orchestrateur.
+- Les lots P publient vers le rendu par `world::FrameState` uniquement (contrat figé en L0) ; `bridge.rs` (R1) le
+  traduit en `render::RenderFrame`.
+
+## 4. Dépendances autorisées
+
+Internes (ligne → peut dépendre de) ; toute arête absente est interdite (vérifiée par `cargo tree` en L0) :
+
+| Crate | Crates internes autorisés | Externes (déclarés en L0) |
+|---|---|---|
+| `coords` | — | `glam` (fonctionnalité `serde`), `serde` |
+| `sim` | — | `libm`, `rayon`, `sha2` |
+| `procgen` | — | `sha2` |
+| `model` | `coords` | `serde` (fonctionnalité `rc`, pour `Arc<…>`) |
+| `events` | `model` | `serde`, `serde_json` |
+| `content` | `model`, `events`, `sim` (pour `det_math`, `kepler`) | `serde`, `serde_json` |
+| `data` | `model`, `coords` | `serde`, `serde_json`, `sha2` |
+| `scenario` | `model`, `events`, `coords` (`ViewState.camera` est un `UniversePos` ; `FileDigest` est dans `model`) | `serde`, `serde_json`, `sha2` |
+| `world` | `sim`, `model`, `events`, `data`, `scenario`, `coords` ; `procgen`, `content` en dev-dependencies (tests ENF-22, ENF-23) | `glam`, `rayon`, `sha2`, `serde_json` |
+| `sim-cli` | `sim`, `procgen`, `world`, `content`, `data`, `scenario` | `clap`, `serde_json`, `sha2` |
+| `render` | `coords` | `wgpu`, `winit` (type de fenêtre), `glam`, `bytemuck`, `ash` (trappe), `ktx2`, `pollster`, `log`, `egui`, `egui-wgpu` ; optionnel : `tracy-client` (`profiling`) ; dev : `naga` |
+| `win-dialog` | — | `windows-sys` 0.52 (fonctionnalités `Win32_Foundation`, `Win32_UI_WindowsAndMessaging`) |
+| `navigation` | `coords`, `model` | `glam` |
+| `i18n` | — | `fluent-bundle`, `unic-langid` |
+| `ui` | `model`, `events`, `data`, `navigation`, `i18n` | `egui`, `serde_json` |
+| `app` | tous sauf `sim-cli`, `lab`, `procgen` | `winit`, `egui-winit`, `clap`, `log`, `serde_json` ; optionnel : `tracy-client` (`profiling`) |
+| `lab` | `app` (ré-exporte `FrameState`, `ObjectSample`, `ObjectId`, `CategoryId`, `RenderHint`), `render`, `coords`, `sim` (`runner`, `State`) | `clap`, `serde_json`, `glam` |
+
+Externes nouveaux par rapport au prototype, à vérifier par L0 (version, licence avec `cargo deny`) : `fluent-bundle`,
+`unic-langid` (ADR-0016), `ktx2` (Apache-2.0 selon le catalogue, D34), `tracy-client` (0.19.0 du 2026-08-25,
+MIT / Apache-2.0 selon crates.io, consulté le 2026-10-20). `windows-sys` 0.52.0 est déjà dans l'arbre du prototype
+(dépendance de `winit` 0.30.13, qui active `Win32_UI_WindowsAndMessaging` en 0.30.12 ; même liste en 0.30.13 **NON
+VÉRIFIÉ**) : pas de crate nouveau. Le décodage zstd éventuel des KTX2 est choisi par R1 (demande à l'orchestrateur).
+
+`#![forbid(unsafe_code)]` dans tous les crates sauf : `render` (`#![deny(unsafe_code)]`, `#[allow]` sur le seul module
+`hal_trap`) et `win-dialog` (enveloppe FFI au sens de D33, un appel `MessageBoxW`). Cette seconde exception étend la
+liste de la règle 5 d'ADR-0010 : elle exige la validation du `reviewer` en R0 (CA-03).
+
+## 5. Dossier portable (D37) et emplacements à l'exécution
+
+```text
+Pandora-<version>/                 (zip ; lancé par double clic sur pandora.exe)
+├─ pandora.exe                     (seul binaire livré ; ni pandora-lab ni pandora-sim)
+├─ data/                           copie de data/ du dépôt, lecture seule
+├─ assets/                         copie d'assets/ (textures, LICENSES.md)
+└─ user/                           créé au premier lancement
+   ├─ scenarios/                   sauvegardes EF-31 (*.pandora.json)
+   └─ logs/                        journal de phase (CA-13), sorties --metrics par défaut
+```
+
+Résolution de la racine (`app::paths`, testée) :
+
+1. `--root <dir>` si fourni ;
+2. sinon le dossier de l'exécutable s'il contient `data/sources.json` (forme portable) ;
+3. sinon ses ancêtres, 4 niveaux au plus (forme `cargo run` : `target/<profil>/` → racine du dépôt) ;
+4. sinon : boîte de dialogue FR/EN `win_dialog::show` « données introuvables » (l'exécutable n'a pas de console) et sortie propre (code non nul).
+
+`user/` est créé à côté de l'exécutable ; s'il n'est pas inscriptible, repli sur `%LOCALAPPDATA%\Pandora\user`
+avec un message. Aucune écriture dans `data/` ni `assets/`. Écriture des fichiers utilisateur atomique (fichier
+temporaire puis renommage).
+
+Construction : `tools/package/make_portable.py` (qa-engineer) compile `pandora` en release `--locked` **sans**
+`--features profiling` (et vérifie par `cargo tree -e features -p pandora-app` l'absence de `tracy-client`), copie
+`data/` et `assets/`, vérifie que chaque fichier copié a une entrée dans `assets/LICENSES.md` (CA-04), produit le zip.
+ENF-03 et ENF-18 (CA-81, CA-86) se mesurent sur ce dossier.
+
+## 6. Points ouverts
+
+| # | Point | Proposition | Qui |
+|---|---|---|---|
+| W-1 | Lot propriétaire de `tools/package/` absent de la spec 003 (nécessaire à CA-81, CA-86) | Rattacher à Q0 ou ajouter un lot Q1 de 0,5 j avant Q2 | orchestrateur, product-owner |
+| W-2 | Gros assets dans git (Terre ≥ 21 600 px en BC7 ≈ 311 Mo, D39) | Ne pas versionner les KTX2 générés : script `tools/` + empreintes SHA-256 versionnés, originaux téléchargés une fois ; à trancher en R1 | render-dev, orchestrateur |
+| W-3 | `assets/LICENSES.md` et `data/sources.json` alimentés par plusieurs lots parallèles (P2, R1, R3, A1) | Tranché (m9) : rédacteur unique = orchestrateur au commit de chaque lot ; W1 met en forme `LICENSES.md` | orchestrateur |
+| W-4 | CA-12 et le second binaire `pandora-lab` | Mesurer `cargo build -p pandora-app --bin pandora` ; `lab` hors de la mesure | qa-engineer (Q0), render-dev (T-E2) |

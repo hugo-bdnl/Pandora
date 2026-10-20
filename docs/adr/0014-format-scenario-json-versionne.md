@@ -1,0 +1,71 @@
+# ADR-0014 : Format de scénario — JSON versionné, types serde stricts, validation à la frontière
+
+- Statut : Proposé (précise ADR-0005, ne le contredit pas ; révision 2 après revue adverse : M4, M10, m1 à m3)
+- Décideurs : owner (Hugo), solution-architect ; à relire : physics-dev, qa-engineer
+
+## Contexte
+EF-31 : export d'un scénario (état initial, T0, événements, réglages, objets créés, graine et version des
+générateurs), format versionné ; export → import → même durée : état final bit-identique (même machine, même
+binaire). EF-32 : fichier invalide, version inconnue ou > 5 Mo refusé, état courant intact. ENF-19 : aucun code
+exécuté, aucun blocage ; fuzz ≥ 10 min (CA-72). ENF-23 : version de générateur différente → avertissement, jamais
+de substitution silencieuse. ADR-0005 a fixé : JSON, journal versionné, « état initial + journal ». `serde_json` est
+déjà dans la pile (option `float_roundtrip`).
+
+## Options considérées
+| Option | Pour | Contre | Sources |
+|---|---|---|---|
+| **A. JSON, types Rust `serde` (`deny_unknown_fields`) + validation sémantique explicite** | Conforme à ADR-0005 ; un seul jeu de types = le schéma ; lisible et comparable par diff ; f64 relus exactement avec `float_roundtrip` | Pas de schéma JSON publié pour des outils tiers (non demandé) | https://docs.rs/serde_json (feature `float_roundtrip`) |
+| B. JSON + JSON Schema (`jsonschema`) puis `serde` | Schéma publiable | Deux sources de vérité à garder égales ; dépendance de plus | https://json-schema.org |
+| C. Binaire (`postcard`) | Compact, rapide | Illisible ; contredit ADR-0005 (JSON) ; inutile sous 5 Mo | https://docs.rs/postcard |
+| D. RON | Lisible, proche de Rust | Contredit ADR-0005 ; moins d'outils | https://docs.rs/ron |
+
+## Décision
+**Option A.** Fichier `*.pandora.json`, rangé dans `user/scenarios/` (dossier portable, D37).
+
+1. Contenu (`scenario::Scenario`, contrat d'API) : `format` = `"pandora-scenario"`, `version`, version et
+   identifiant de build de l'application, `t0_tdb_s`, empreintes SHA-256 des fichiers de données utilisés
+   (`bodies.json`, année d'éphémérides de T0, masses-tests), graine de l'univers et versions des générateurs,
+   réglages (1PN, vitesse, pause), régions et niveaux, journal d'événements (`EventEnvelope` : id, séquence,
+   `epoch_tdb_s`, type, version de schéma, charge utile), vue (optionnelle). **Ni l'état initial ni les objets
+   créés ne sont recopiés** : l'état est reconstruit depuis `data/` à T0, les objets créés par rejeu de leurs
+   événements d'apparition (une seule source de vérité, pas de contrôle de cohérence à écrire).
+2. Import, dans cet ordre, sur le fil de simulation (jamais celui du rendu) :
+   - taille : EF-32 « 5 Mo » = `MAX_BYTES` = 5 × 10⁶ octets ; lecture par `take(MAX_BYTES + 1)`, plus de `MAX_BYTES`
+     octets lus → refus (tests aux bornes `MAX_BYTES` accepté, `MAX_BYTES + 1` refusé) ;
+   - analyse `serde_json` (profondeur bornée par défaut à 128) ; `format` et `version` (supérieure à la courante
+     → refus ; inférieure → migrations `vN → vN+1` successives) ;
+   - chaque nombre fini ; `t0_tdb_s` et chaque `epoch_tdb_s` dans [`T0_MIN_TDB_S`, `T0_MAX_TDB_S`] (EF-01, EF-07) ;
+   - unicité des `EventId`, des `seq` et des `ObjectId` apparaissant dans les charges utiles d'apparition ; aucun
+     `ObjectId` créé inférieur à `FIRST_RUNTIME_OBJECT_ID` (pas de collision avec les identifiants de `data`) —
+     contrôle fait par `EventType::validate` du type d'apparition, appelé par l'import, comme celui des `MessageKey`
+     des charges utiles ; `parse` refuse aussi directement `bytes.len() > MAX_BYTES` ;
+   - catégories et types d'événements connus du registre, charge utile validée par le type
+     (`EventType::validate`, migration de schéma par type) ; toute `MessageKey` lue appartient à
+     `i18n::keys::ALL` ;
+   - construction d'un **nouveau** `World` complet, puis
+   échange : en cas d'erreur à une étape quelconque, l'état courant n'est pas touché.
+3. Avertissements non bloquants affichés : empreinte de données différente, version de générateur différente
+   (ENF-23), autre build (la bit-identité n'est garantie que pour le même binaire, ENF-08).
+4. Export : f64 écrits en représentation la plus courte relue exactement (`ryu` via `serde_json`) ; NaN ou
+   infini → refus d'export ; écriture dans un fichier temporaire puis renommage (pas de fichier tronqué).
+5. Démo EF-30 livrée au même format : `data/scenarios/demo-meteor-moon.pandora.json`.
+
+## Preuves, par lot
+- **P8** : export → import → même durée, hachage D7 final égal (EF-31) ; fuzz de `scenario::parse` ≥ 10 min (CA-72) ;
+  bornes `MAX_BYTES` accepté, `MAX_BYTES + 1` refusé, par `read_file` et par `parse` ; cas de refus du point 2,
+  état courant intact ; CA-54 (catégorie factice sauvegardée, rechargée).
+- **P5** : rejeu du journal depuis l'ancre (annulation EF-15) : même hachage que l'exécution directe ; c'est le
+  mécanisme qu'utilise l'import.
+- **P6** : scénario de démo EF-30 (apparition puis impact) rejoué deux fois, hachage identique (CA-23, volet
+  événements).
+
+## Conséquences
+- Plus facile : test EF-31 (export, import, hachage D7 final égal) ; fuzz direct de `scenario::parse` (CA-72) ; le
+  corpus de fuzz contient les cas ci-dessus (identifiants en double ou en collision avec `data`, époques hors plage,
+  taille `MAX_BYTES` ± 1, clé inconnue).
+- Preuve d'ENF-25 « sauvegardée, rechargée » (CA-54) : en P8, objet d'une catégorie factice créé par événement,
+  exporté, réimporté, présent après rejeu.
+- Plus difficile : toute évolution de format exige une fonction de migration et son test.
+- Risque : un scénario n'est rejouable qu'avec les mêmes données ; l'empreinte rend l'écart visible, pas
+  impossible. Si l'owner veut des scénarios autonomes (partage avec d'autres versions de données), il faudra
+  inclure l'état initial (taille à mesurer contre 5 Mo).

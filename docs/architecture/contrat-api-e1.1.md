@@ -1,0 +1,526 @@
+# Contrat d'API par crate — E1.1
+
+_Version : 2026-10-20, révision 2 (corrections de la revue adverse M1 à M11, m1 à m9). Auteur : solution-architect
+(lot A0, spec 003). Arborescence, propriétaires et dépendances : [workspace-e1.1.md](workspace-e1.1.md)._
+
+Règles :
+
+- L0 recopie ces signatures dans les fichiers indiqués, corps `unimplemented!()`, docstrings d'une ligne. Les
+  lots remplissent les corps ; **changer une signature publique** = demande à l'orchestrateur (elle peut toucher un
+  autre propriétaire). Ajouter des éléments **privés** ou des modules internes est libre.
+- Unités dans les noms (ADR-0003 conservé) : `_m`, `_m_per_s`, `_kg`, `_m3_per_s2`, `_tdb_s`, `_s`, `_rad`, `_w`, `_k`.
+  Temps simulé : secondes TDB depuis J2000 TDB, `f64`.
+- Erreurs : un type `…Error` par crate (`enum`, `Display`, `std::error::Error`), jamais de `panic!` sur une entrée
+  externe. **Chaque type d'erreur fournit `fn message_key(&self) -> &'static str` et `fn message_args(&self) ->
+  Vec<(String, String)>`** (aucune dépendance vers `model` ajoutée pour cela) ; `world` et `app` construisent le
+  `MessageKey` des `HostNotice` à partir de ces deux fonctions ; l'UI traduit (EF-33) ; `Display` sert au journal seulement. Données externes (fichiers,
+  scénarios) validées à la frontière (`data`, `scenario`).
+- Immuabilité : `ObjectStore` et les événements sont des valeurs immuables partagées par `Arc` ; une modification
+  produit une nouvelle valeur (ADR-0005 « état → nouvel état »). Les tableaux chauds de l'intégrateur restent mutables
+  en place (performance), encapsulés dans `sim`.
+- Sérialisation : types sauvegardés (`model`, `events`, `scenario`, `coords::UniversePos`) dérivent
+  `serde::{Serialize, Deserialize}` ; `serde` avec la fonctionnalité `rc` (pour `Arc<…>`), `glam` avec `serde`.
+- Les types marqués « porté » reprennent l'API du prototype (`proto-departage-final:proto/rs/crates/…`) ; seules les
+  différences sont écrites ici.
+
+## `pandora-coords` (porté, R0)
+
+```rust
+pub const CELL_SIZE_M: f64 = 1_099_511_627_776.0; // 2^40 m
+pub struct UniversePos { pub cell: [i64; 3], pub offset_m: glam::DVec3 } // Copy, PartialEq, Debug, Serialize, Deserialize
+pub enum PositionError { NonFinite, CellOverflow }
+impl UniversePos {
+    pub const ORIGIN: Self;
+    pub fn try_from_meters(m: DVec3) -> Result<Self, PositionError>;
+    pub fn try_add(self, delta_m: DVec3) -> Result<Self, PositionError>;
+    pub fn delta_m(from: Self, to: Self) -> DVec3;            // ex-`sub` : soustraction entière puis f64
+    pub fn to_camera_relative_f32(self, camera: Self) -> glam::Vec3;
+}
+// camera.rs (nouveau, R0) : type partagé par navigation (producteur) et render (consommateur)
+pub struct CameraView { pub position: UniversePos, pub orientation: glam::DQuat, pub fov_y_rad: f64, pub exposure_bias_ev: f64 }
+```
+
+## `pandora-sim` (porté + P3, P6, P7)
+
+```rust
+// state.rs — ex-scene.rs sans lecture de fichier (la lecture passe dans `data` ; `lab` lit sa fixture lui-même)
+pub struct BodyState { pub position_m: [f64; 3], pub velocity_m_per_s: [f64; 3], pub gm_m3_per_s2: f64, pub radius_m: f64 }
+pub struct State { pub t_tdb_s: f64, pub bodies: Vec<BodyState> }
+pub enum SimError { /* porté */ }
+
+// integrator.rs — interface commune ENF-10 / CA-28
+pub trait Integrator: Send {
+    type Snapshot: Clone + Send + 'static;                    // état interne complet (b, e, dt, dt_max, résidus, compteurs)
+    fn reset(&mut self, initial: &State, forces: ForceModel) -> Result<(), SimError>;
+    fn step_toward(&mut self, t_tdb_s: f64) -> Result<StepResult, SimError>; // ne dépasse jamais t (EF-14)
+    fn time_tdb_s(&self) -> f64;
+    fn state(&self) -> State;
+    fn step_polynomial(&self) -> &StepPolynomial;             // sortie dense du dernier pas (ADR-0009)
+    fn snapshot(&self) -> Self::Snapshot;                     // état de reprise au DÉBUT du pas courant (ADR-0009 règle 7)
+    fn restore(&mut self, s: &Self::Snapshot);
+}
+pub struct Ias15 { /* porté */ }   impl Integrator for Ias15 { type Snapshot = Ias15Snapshot; /* … */ }
+pub struct ForceModel { pub kernel: ForceKernel, pub solar_1pn: bool } // porté
+
+// testmass/ — ADR-0009 (P3)
+pub struct TestMassSet { /* x, v, résidus, état de prédicteur par particule ; SoA */ }
+pub struct TestMassPropagator { /* anneau, blocs dyadiques, t_g */ }
+impl TestMassPropagator {
+    pub fn new(set: TestMassSet, config: TestMassConfig) -> Result<Self, SimError>;
+    pub fn push_polynomial(&mut self, p: &StepPolynomial);
+    pub fn advance_validated_to(&mut self, t_tdb_s: f64) -> Result<(), SimError>;
+    pub fn sample_into(&self, t_tdb_s: f64, out_position_m: &mut [[f64; 3]]) -> Result<(), SimError>;
+    pub fn snapshot(&self) -> TestMassSnapshot;               // ≈ 52 f64 par particule + t_g (masses-tests-pas-decouples.md)
+    pub fn restore(&mut self, s: &TestMassSnapshot);
+}
+
+// collision.rs (P6), kepler.rs (P7)
+pub struct Contact { pub t_tdb_s: f64, pub a: usize, pub b: usize }      // indices locaux à la région
+pub fn earliest_contact(/* polynômes du pas, rayons */) -> Option<Contact>;
+pub struct ConicElements { /* a_m, e, i_rad, Ω, ω, M0, epoch_tdb_s, mu_m3_per_s2 */ }
+pub fn elements_from_state(r_m: [f64; 3], v_m_per_s: [f64; 3], mu_m3_per_s2: f64, t_tdb_s: f64) -> Result<ConicElements, SimError>;
+pub fn state_from_elements(el: &ConicElements, t_tdb_s: f64) -> Result<([f64; 3], [f64; 3]), SimError>;
+
+pub fn state_hash(state: &State) -> [u8; 32];                 // porté (D7)
+pub mod det_math; pub mod fp_env; pub mod runner;             // portés ; `runner` sert aussi à `lab` (scénarios path, jitter)
+```
+
+## `pandora-procgen` (porté)
+
+API du prototype inchangée (`generate`, `generate_table`, `params_hash`, `VisitOrder`), plus :
+
+```rust
+pub const GENERATOR_ID: &str = "procgen-test"; pub const GENERATOR_VERSION: u32; // enregistrés dans les scénarios
+```
+
+## `pandora-model` (P7) — ADR-0011, ADR-0012, ADR-0013
+
+```rust
+// ids.rs
+pub struct ObjectId(pub u64);  pub struct RegionId(pub u32);  pub struct EventId(pub u64);  pub struct SourceId(pub u32);
+pub struct StarId(pub u32);                                   // indice dans data::StarCatalog
+pub enum Selection { Object(ObjectId), Star(StarId) }
+pub struct CategoryId(pub String);    // ex. "planet" ; sérialisé tel quel
+pub struct PropertyKey(pub String);   // ex. "mass", "radius", "gm"
+pub struct ModelId(pub String);       // modèle de calcul, ex. "ias15-nbody", "radius-constant-density"
+pub struct MessageKey(pub std::borrow::Cow<'static, str>); // clé i18n ; une clé lue d'un fichier est validée contre i18n::keys::ALL (scenario)
+pub struct FileDigest { pub path: String, pub sha256: [u8; 32] } // empreinte d'un fichier de data/ (data, scenario)
+
+// quantity.rs
+#[non_exhaustive] pub enum Unit { Kg, M, MPerS, M3PerS2, S, K, W, Dimensionless }
+pub struct Quantity { pub value_si: f64, pub unit: Unit, pub provenance: Provenance }
+pub struct QuantityRef { pub object: ObjectId, pub key: PropertyKey }
+
+// provenance.rs — ADR-0012
+pub enum Original {                                           // valeur d'avant la modification, avec sa provenance
+    Quantity(Quantity),
+    State { state: StateVector, epoch_tdb_s: f64, provenance: Box<Provenance> },
+}
+pub enum Provenance {
+    Real { source: SourceId },
+    Derived { model: ModelId, inputs: Vec<QuantityRef> },
+    Generated { generator: String, version: u32, seed: u64 },
+    Created { event: EventId },
+    Modified { event: EventId, original: std::sync::Arc<Original> },
+    Estimated { model: ModelId },
+    Speculative { model: ModelId, reason: MessageKey },
+}
+pub enum BadgeKind { Real, Derived, Generated, Created, Modified, Estimated, Speculative }
+impl Provenance { pub fn badge(&self) -> BadgeKind; pub fn origin(&self) -> Option<&Original>; } // origin : première valeur de la chaîne
+
+// source.rs
+pub struct Source { pub id: SourceId, pub citation: String, pub url: String, pub retrieved_utc: String, pub licence: String }
+pub struct SourceTable { /* BTreeMap<SourceId, Source> */ }
+impl SourceTable { pub fn get(&self, id: SourceId) -> Option<&Source>; pub fn iter(&self) -> impl Iterator<Item = &Source>; }
+
+// state_vector.rs
+pub struct StateVector { pub position_m: [f64; 3], pub velocity_m_per_s: [f64; 3] }
+pub struct SelectedState {                                    // EF-10 : panneau de l'objet sélectionné (produit par world)
+    pub position: pandora_coords::UniversePos, pub heliocentric: StateVector, pub distance_to_sun_m: f64,
+    pub provenance: Provenance,                               // = object.state_provenance (état à l'ancre)
+    pub model: ModelId,                                       // modèle de propagation de la région (badge « dérivé »)
+}
+
+// object.rs
+pub enum DynamicsRole { Massive, TestMass, Static }
+#[non_exhaustive] pub enum RenderHint { Sphere { texture: Option<String> }, Point, Marker }
+pub struct Object {
+    pub id: ObjectId, pub category: CategoryId, pub name: String, pub horizons_id: Option<String>, pub region: RegionId,
+    pub provenance: Provenance,
+    pub state_provenance: Provenance,  // provenance de l'état à l'ancre : Real (éphémérides), Created (apparition),
+                                       // Modified { original: Original::State à t_e } après Change::SetState
+    pub properties: std::collections::BTreeMap<PropertyKey, Quantity>,
+}
+
+// category.rs — ADR-0011
+pub struct PropertySpec { pub key: PropertyKey, pub unit: Unit, pub required: bool, pub editable: bool, pub min_si: f64, pub max_si: f64 }
+pub trait Category: Send + Sync {
+    fn id(&self) -> CategoryId;
+    fn label(&self) -> MessageKey;
+    fn properties(&self) -> &[PropertySpec];
+    fn dynamics_role(&self) -> DynamicsRole;
+    fn render_hint(&self, object: &Object) -> RenderHint;
+    fn validate(&self, object: &Object) -> Result<(), ModelError>;   // défaut : contrôle des PropertySpec
+}
+pub struct CategoryRegistry { /* BTreeMap<CategoryId, Arc<dyn Category>> */ }
+impl CategoryRegistry {
+    pub fn new() -> Self;
+    pub fn register(self, c: std::sync::Arc<dyn Category>) -> Result<Self, ModelError>; // doublon → erreur
+    pub fn get(&self, id: &CategoryId) -> Option<&dyn Category>;
+}
+
+// store.rs — immuable, partage structurel
+pub struct ObjectStore { /* Arc<BTreeMap<ObjectId, Arc<Object>>>, next_id */ }
+impl ObjectStore {
+    pub fn empty() -> Self;
+    pub fn get(&self, id: ObjectId) -> Option<&Object>;
+    pub fn iter(&self) -> impl Iterator<Item = &Object>;     // ordre croissant d'ObjectId (déterminisme)
+    pub fn with_object(&self, o: Object, reg: &CategoryRegistry) -> Result<Self, ModelError>; // id déjà présent → erreur
+    pub fn without(&self, id: ObjectId) -> Result<Self, ModelError>;
+    pub fn with_property(&self, id: ObjectId, key: PropertyKey, q: Quantity, reg: &CategoryRegistry) -> Result<Self, ModelError>;
+    pub fn with_state_provenance(&self, id: ObjectId, p: Provenance) -> Result<Self, ModelError>;
+    pub fn next_id(&self) -> ObjectId;
+}
+
+// region.rs — ADR-0013
+pub enum Fidelity { NBody, Analytic, Frozen }
+pub struct Region { pub id: RegionId, pub name: String, pub origin: pandora_coords::UniversePos, pub fidelity: Fidelity, pub primary: Option<ObjectId> }
+
+pub enum ModelError { UnknownCategory(CategoryId), DuplicateCategory(CategoryId), DuplicateObject(ObjectId), UnknownObject(ObjectId), MissingProperty(PropertyKey), OutOfRange { key: PropertyKey, value_si: f64 }, NonFinite(PropertyKey), UnitMismatch(PropertyKey) }
+```
+
+## `pandora-events` (P5) — ADR-0005
+
+```rust
+pub struct EventKind(pub String);                                   // ex. "modify-body"
+pub enum EventOrigin { User, Simulation }
+pub struct EventEnvelope {                                          // forme sérialisée (journal, scénario)
+    pub id: EventId, pub seq: u64, pub epoch_tdb_s: f64, pub kind: EventKind,
+    pub schema_version: u32, pub origin: EventOrigin, pub payload: serde_json::Value,
+}
+// change.rs — primitives fermées appliquées par le noyau ; tout type d'événement s'y ramène (ENF-09)
+pub enum Change {
+    AddObject { object: Object, state: Option<StateVector> },
+    RemoveObject { id: ObjectId },
+    SetProperty { id: ObjectId, key: PropertyKey, quantity: Quantity },
+    SetState { id: ObjectId, state: StateVector },  // le noyau écrit aussi state_provenance = Modified { event, Original::State à t_e }
+    SetFidelity { region: RegionId, level: Fidelity },
+}
+pub struct EventContext<'a> { pub t_tdb_s: f64, pub event: EventId, pub objects: &'a ObjectStore, pub states: &'a dyn StateLookup, pub categories: &'a CategoryRegistry, pub first_runtime_object_id: u64, pub known_message_keys: &'a [&'a str] }
+pub trait StateLookup { fn state(&self, id: ObjectId) -> Option<StateVector>; }
+pub struct EventOutcome { pub changes: Vec<Change>, pub report: Option<Report> }
+pub struct Report { pub title: MessageKey, pub items: Vec<(MessageKey, Quantity)>, pub warnings: Vec<MessageKey> } // rapport d'impact, EF-19
+
+pub trait EventType: Send + Sync {
+    fn kind(&self) -> EventKind;
+    fn schema_version(&self) -> u32;
+    fn validate(&self, payload: &serde_json::Value, ctx: &EventContext<'_>) -> Result<(), EventError>; // à l'import : ObjectId créés ≥ FIRST_RUNTIME_OBJECT_ID, MessageKey connues
+    fn apply(&self, payload: &serde_json::Value, ctx: &EventContext<'_>) -> Result<EventOutcome, EventError>; // pur
+    fn migrate(&self, from_version: u32, payload: serde_json::Value) -> Result<serde_json::Value, EventError>;
+}
+pub struct EventRegistry { /* BTreeMap<EventKind, Arc<dyn EventType>> */ }
+impl EventRegistry { pub fn new() -> Self; pub fn register(self, t: Arc<dyn EventType>) -> Result<Self, EventError>; pub fn get(&self, k: &EventKind) -> Option<&dyn EventType>; }
+
+pub struct Registries { pub categories: CategoryRegistry, pub events: EventRegistry }
+
+pub struct EventLog { /* Arc<Vec<EventEnvelope>> trié par (epoch_tdb_s, seq) */ }
+impl EventLog { pub fn empty() -> Self; pub fn with(&self, e: EventEnvelope) -> Result<Self, EventError>; /* id ou seq en double → erreur */ pub fn without(&self, id: EventId) -> Self; pub fn iter(&self) -> impl Iterator<Item = &EventEnvelope>; pub fn due_in(&self, from_tdb_s: f64, to_tdb_s: f64) -> impl Iterator<Item = &EventEnvelope>; }
+pub enum EventError { UnknownKind(EventKind), UnsupportedVersion { kind: EventKind, version: u32 }, InvalidPayload(String), DuplicateId(EventId), Model(ModelError) }
+```
+
+## `pandora-content` (P5, P6, P7)
+
+```rust
+pub fn builtin() -> Result<Registries, EventError>;    // seul endroit où l'on enregistre : 1 ligne par catégorie / type
+pub mod categories;  // Star, Planet, DwarfPlanet, Moon, Asteroid, TestMass, Spawned : impl Category
+pub mod events;      // ModifyBody, RemoveBody, SpawnBody, Impact, SetFidelity : impl EventType
+pub mod impact;      // énergie (EF-26), cratère (EF-27), régime (EF-28), Roche (EF-29b) : fonctions pures, TOL-xx en tests
+pub mod stellar;     // relations d'etoiles.md (EF-18, EF-19)
+```
+
+## `pandora-data` (P2 ; `stars.rs` en R3) — ADR-0004
+
+```rust
+pub struct DataRoot { /* dossier contenant data/ et assets/ */ }
+pub fn locate_root(explicit: Option<&std::path::Path>, exe_dir: &std::path::Path) -> Result<DataRoot, DataError>; // règle § 5 de workspace-e1.1.md
+pub struct DataSet { pub sources: SourceTable, pub bodies: Vec<BodyRecord>, pub stars: StarCatalog, pub digests: Vec<FileDigest> }
+pub struct BodyRecord { pub name: String, pub category: CategoryId, pub horizons_id: String, pub gm_m3_per_s2: Quantity, pub radius_m: Quantity }
+pub fn load(root: &DataRoot) -> Result<DataSet, DataError>;                         // validé, sources non vides (ENF-12)
+pub const T0_MIN_TDB_S: f64; pub const T0_MAX_TDB_S: f64;                           // EF-01 / EF-07, depuis validation.md
+pub const FIRST_RUNTIME_OBJECT_ID: u64;                                             // ids < : réservés à data (corps, masses-tests)
+pub fn initial_conditions(root: &DataRoot, ds: &DataSet, t0_tdb_s: f64) -> Result<InitialConditions, DataError>; // charge l'année à la demande ; hors plage → erreur
+pub struct InitialConditions { pub t0_tdb_s: f64, pub grid_epoch_tdb_s: f64, pub objects: Vec<(Object, StateVector)>, pub digests: Vec<FileDigest> }
+
+// stars.rs (R3) — EF-43, EF-44 : table statique, pas d'objets du magasin (10⁵ étoiles ≈ 10² Mo en `Object`, aucun événement sur elles en E1.1)
+pub struct StarRecord { pub id: StarId, pub name: Option<String>, pub gaia_dr3_id: Option<u64>, pub direction_icrf: [f64; 3], pub distance_m: Option<f64>, pub g_mag: f64, pub bp_rp: Option<f64>, pub source: SourceId }
+// source = catalogue d'origine (Gaia DR3, ou complément des étoiles brillantes) : un SourceId partagé par toutes ses
+// étoiles ; fichier data/stars/ généré par le script tools/data/stars/ (R3).
+pub struct StarCatalog { /* Vec<StarRecord> trié par StarId */ }
+impl StarCatalog { pub fn get(&self, id: StarId) -> Option<&StarRecord>; pub fn iter(&self) -> impl Iterator<Item = &StarRecord>; pub fn len(&self) -> usize; }
+
+pub enum DataError { RootNotFound, Io { path: String, message: String }, Schema { path: String, message: String }, OutOfRange { t_tdb_s: f64 }, MissingSource { path: String } }
+```
+
+## `pandora-scenario` (P8) — ADR-0014
+
+```rust
+pub const FORMAT_ID: &str = "pandora-scenario";  pub const CURRENT_VERSION: u32 = 1;
+pub const MAX_BYTES: u64 = 5_000_000;                          // EF-32 « 5 Mo » = 5 × 10⁶ octets
+pub struct Scenario {
+    pub format: String, pub version: u32, pub app_version: String, pub build_id: String,
+    pub t0_tdb_s: f64, pub data_digests: Vec<FileDigest>, pub universe_seed: u64, pub generators: Vec<(String, u32)>,
+    pub settings: Settings, pub regions: Vec<Region>,
+    pub events: Vec<EventEnvelope>, pub view: Option<ViewState>,   // objets créés : reconstruits par rejeu des événements d'apparition
+}
+pub struct Settings { pub solar_1pn: bool, pub warp_s_per_s: f64, pub paused: bool }
+pub struct ViewState { pub target: Option<Selection>, pub camera: pandora_coords::UniversePos, pub orientation_xyzw: [f64; 4] }
+pub enum ImportWarning { DataDigestMismatch { path: String }, GeneratorVersion { generator: String, saved: u32, current: u32 }, OtherBuild { saved: String } }
+pub struct ImportLimits<'a> { pub t_min_tdb_s: f64, pub t_max_tdb_s: f64, pub first_runtime_object_id: u64, pub known_message_keys: &'a [&'a str] }
+pub fn read_file(path: &std::path::Path, reg: &Registries, lim: &ImportLimits<'_>) -> Result<(Scenario, Vec<ImportWarning>), ImportError>; // lit au plus MAX_BYTES + 1 octets (`take`)
+pub fn parse(bytes: &[u8], reg: &Registries, lim: &ImportLimits<'_>) -> Result<(Scenario, Vec<ImportWarning>), ImportError>; // bytes.len() > MAX_BYTES → TooLarge
+// Les ObjectId créés et les MessageKey contenus dans les charges utiles sont contrôlés par EventType::validate
+// (contexte : ImportLimits), appelé par parse pour chaque événement ; parse contrôle le reste (en-tête, époques, unicité).
+pub fn write_file(path: &std::path::Path, s: &Scenario) -> Result<(), ExportError>; // temporaire + renommage
+pub enum ImportError { TooLarge, Io(String), Syntax(String), UnknownFormat, UnsupportedVersion(u32), Invalid(String), DuplicateId(String), IdCollision(u64), EpochOutOfRange(f64), UnknownMessageKey(String), Event(EventError), Model(ModelError) }
+pub enum ExportError { Io(String), NonFinite(String) }
+```
+
+## `pandora-world` (P3, P4, P5, P7)
+
+```rust
+pub struct WorldConfig { pub snapshot_policy: SnapshotPolicy, pub threads: usize }
+pub struct World { /* store, régions + propagateurs, journal, snapshots, registres */ }
+impl World {
+    pub fn new(reg: Arc<Registries>, init: InitialConditions, solar_system_origin: UniversePos, cfg: WorldConfig) -> Result<Self, WorldError>;
+    pub fn from_scenario(reg: Arc<Registries>, root: &DataRoot, ds: &DataSet, s: &Scenario, cfg: WorldConfig) -> Result<Self, WorldError>; // EF-31
+    pub fn to_scenario(&self) -> Scenario;
+    pub fn time_tdb_s(&self) -> f64;
+    pub fn advance_to(&mut self, t_tdb_s: f64) -> Result<AdvanceReport, WorldError>;     // applique les événements dus à leur instant exact
+    pub fn submit(&mut self, kind: EventKind, epoch_tdb_s: f64, payload: serde_json::Value) -> Result<EventId, WorldError>;
+    pub fn cancel(&mut self, id: EventId) -> Result<(), WorldError>;                      // EF-15
+    pub fn rewind_to(&mut self, t_tdb_s: f64) -> Result<(), WorldError>;                  // EF-08
+    pub fn jump_to(&mut self, root: &DataRoot, ds: &DataSet, t_tdb_s: f64) -> Result<(), WorldError>; // EF-07, nouvelle ancre
+    pub fn objects(&self) -> &ObjectStore;
+    pub fn regions(&self) -> &[Region];
+    pub fn state_of(&self, id: ObjectId) -> Option<SelectedState>;
+    pub fn publish(&self, t_tdb_s: f64, out: &mut FrameState) -> Result<(), WorldError>;  // échantillonne les polynômes, ne coupe aucun pas
+    pub fn state_hash(&self) -> [u8; 32];
+    pub fn snapshot_stats(&self) -> SnapshotStats;
+}
+pub struct AdvanceReport { pub applied: Vec<EventId>, pub reports: Vec<(EventId, Report)>, pub contacts: Vec<EventId> }
+
+// region/ — ADR-0013
+pub trait RegionPropagator: Send {
+    fn fidelity(&self) -> Fidelity;
+    fn model(&self) -> ModelId;                              // pour Provenance::Derived des états
+    fn time_tdb_s(&self) -> f64;
+    fn advance_to(&mut self, t_tdb_s: f64) -> Result<Vec<Contact>, WorldError>;
+    fn state(&self, local: usize, t_tdb_s: f64) -> Result<StateVector, WorldError>; // repère local de la région
+    fn apply(&mut self, change: &Change, local: Option<usize>) -> Result<(), WorldError>;
+    fn snapshot(&self) -> Box<dyn PropagatorSnapshot>;
+    fn restore(&mut self, s: &dyn PropagatorSnapshot) -> Result<(), WorldError>;
+    fn hash_into(&self, h: &mut sha2::Sha256);
+}
+pub trait PropagatorSnapshot: Send + Sync { fn bytes(&self) -> usize; fn as_any(&self) -> &dyn std::any::Any; }
+/// N-corps : massif `I` + masses-tests. Snapshot en un point de synchronisation t_S : massif = état de reprise au
+/// début du pas qui contient t_S (ADR-0009 règle 7) ; masses-tests = état commun à t_S.
+pub struct NBodyRegion<I: Integrator> { /* massif I + TestMassPropagator */ }
+pub struct AnalyticRegion { /* ConicElements par objet autour du primaire */ }
+pub struct FrozenRegion { /* états figés */ }
+
+// time.rs (P4) — ENF-11, EF-07
+pub struct UtcDateTime { pub year: i32, pub month: u8, pub day: u8, pub hour: u8, pub minute: u8, pub second: f64 }
+pub fn utc_to_tdb_s(utc: &UtcDateTime) -> Result<f64, TimeError>;   // TOL-30 ; table des secondes intercalaires sourcée
+pub fn tdb_s_to_utc(t_tdb_s: f64) -> Result<UtcDateTime, TimeError>;
+pub struct SimClock { /* warp, pause, sens avant */ }
+impl SimClock { pub fn target_tdb_s(&self, wall_now_s: f64) -> f64; pub fn set_warp(&self, s_per_s: f64) -> Result<Self, TimeError>; pub fn paused(&self, p: bool) -> Self; }
+
+// snapshots.rs (P4) — ADR-0015
+pub enum SnapshotClass { Anchor, Event, Recent, History }
+pub struct SnapshotPolicy { pub event_slots: usize, pub recent_slots: usize, pub history_slots: usize, pub recent_period_compute_s: f64, pub history_period_compute_s: f64, pub hard_cap_bytes: usize }
+impl Default for SnapshotPolicy { /* 10, 40, 30, 1 s, 10 s, 512 Mio = 536 870 912 o */ }
+pub struct SnapshotStats { pub bytes: usize, pub count_by_class: [usize; 4], pub last_replay_wall_s: f64 }
+
+// frame_state.rs — seule sortie vers app / rendu ; constructible hors de World (lab, ADR-0017)
+pub struct ObjectSample { pub id: ObjectId, pub position: UniversePos, pub radius_m: f64, pub orientation: glam::DQuat, pub category: CategoryId, pub horizons_id: Option<String>, pub hint: RenderHint }
+pub struct FrameState { pub t_tdb_s: f64, pub objects: Vec<ObjectSample>, pub test_mass_positions: Vec<UniversePos>, pub fidelity_by_region: Vec<(RegionId, Fidelity)> }
+
+// host.rs (P4) — fil de simulation (ENF-20), jamais bloqué par la présentation
+pub enum HostCommand { SetWarp(f64), Pause(bool), Submit { kind: EventKind, epoch_tdb_s: f64, payload: serde_json::Value }, Cancel(EventId), Rewind(f64), Jump(f64), Export(std::path::PathBuf), Import(std::path::PathBuf), Shutdown }
+pub enum HostNotice {
+    EventApplied(EventId), Report(EventId, Report), Imported(Vec<ImportWarning>), Exported(std::path::PathBuf), Progress { replay_fraction: f64 },
+    Rejected { key: MessageKey, args: Vec<(String, String)> },  // MessageKey(Cow::Borrowed(err.message_key())), err.message_args()
+    Fatal { key: MessageKey, args: Vec<(String, String)> },
+}
+pub struct HostHandle { /* canaux + double tampon FrameState */ }
+pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandle, WorldError>;
+impl HostHandle {
+    pub fn send(&self, c: HostCommand) -> Result<(), WorldError>;
+    pub fn latest_into(&self, t_present_tdb_s: f64, out: &mut FrameState) -> bool;
+    pub fn notices(&self) -> Vec<HostNotice>;
+    pub fn objects(&self) -> ObjectStore;                   // copie Arc, pour l'UI
+    pub fn regions(&self) -> Vec<Region>;
+    pub fn state_of(&self, id: ObjectId) -> Option<SelectedState>; // dernier état publié
+    pub fn snapshot_stats(&self) -> SnapshotStats;          // run.json, CA-30
+    pub fn stop(self) -> Result<(), WorldError>;
+}
+pub enum WorldError { Sim(SimError), Event(EventError), Model(ModelError), Data(DataError), Import(ImportError), Time(TimeError), OutOfRange(f64), Channel }
+```
+
+## `pandora-sim-cli` (P1)
+
+Binaire `pandora-sim` : sous-commandes `run` (scène, durée, hachage), `bench` (CA-23 : 1/2/3/6 fils), `procgen`
+(CA-52), `hash` ; sortie JSON sur stdout ; code non nul sur erreur. Arguments du prototype conservés quand ils existent.
+
+## `pandora-render` (R0 à R3)
+
+```rust
+pub enum RenderError { NoCompatibleAdapter { reason: String }, DriverTooOld { found: String, required: String }, Surface(String), Device(String) }
+pub enum PresentModeRequest { Immediate, Mailbox, Fifo }
+pub struct RendererConfig { pub present_mode: PresentModeRequest, pub validation: bool, pub force_no_adapter: bool }
+pub struct AdapterInfo { pub name: String, pub driver: String, pub backend: String }
+/// EF-34b : appelé AVANT toute fenêtre et tout Renderer ; aucun crash si aucun adaptateur Vulkan (ou forcé par l'option de test)
+pub fn probe_adapter(cfg: &RendererConfig) -> Result<AdapterInfo, RenderError>;
+pub struct Renderer { /* device, graphe de frame, passes */ }
+impl Renderer {
+    pub fn new(window: std::sync::Arc<winit::window::Window>, cfg: RendererConfig, assets: &std::path::Path) -> Result<Self, RenderError>;
+    pub fn resize(&mut self, width_px: u32, height_px: u32);
+    pub fn set_stars(&mut self, stars: &[StarDraw]);         // une fois au chargement (R3)
+    pub fn render(&mut self, frame: &RenderFrame, ui: Option<&UiPaint>) -> Result<FrameTimings, RenderError>;
+    pub fn present_mode_obtained(&self) -> PresentModeRequest; // CA-14
+}
+pub use pandora_coords::CameraView;
+pub struct BodyDraw { pub key: u64, pub position: UniversePos, pub radius_m: f64, pub orientation: glam::DQuat, pub material: MaterialKey }
+pub struct MaterialKey(pub String);                         // texture, anneaux, atmosphère : table d'assets
+pub struct MarkerDraw { pub position: UniversePos, pub label_px: Option<[f32; 2]>, pub selected: bool }
+pub struct StarDraw { pub direction_icrf: [f32; 3], pub g_mag: f32, pub bp_rp: f32 }
+pub struct RenderFrame<'a> {
+    pub camera: CameraView, pub sun: UniversePos, pub bodies: &'a [BodyDraw], pub points: &'a [UniversePos], pub markers: &'a [MarkerDraw],
+    pub radius_scale: f64,                                  // EF-12 : 1,0 = échelle réelle ; > 1 = mode agrandi (rayons affichés seulement)
+}
+pub struct UiPaint { /* primitives egui tessellées + textures delta */ }
+pub struct FrameTimings { pub gpu_pass_ms: Vec<(&'static str, f64)>, pub cpu_record_ms: f64, pub cpu_submit_ms: f64 }
+```
+
+## `pandora-win-dialog` (R0) — enveloppe FFI Win32 (D33, règle 5 d'ADR-0010)
+
+```rust
+// Seul contenu : MessageBoxW (windows-sys 0.52, déjà dans l'arbre via winit). `unsafe` permis dans ce crate seulement.
+pub enum DialogKind { Error, Warning }
+pub fn show(kind: DialogKind, title: &str, body: &str);     // bloquant, sans fenêtre parente ; aucune erreur remontée
+```
+
+## `pandora-navigation` (U1)
+
+```rust
+pub struct NavTarget { pub id: ObjectId, pub position: UniversePos, pub radius_m: f64, pub min_altitude_m: f64 }
+pub struct StarTarget { pub id: StarId, pub direction_icrf: glam::DVec3 }
+pub struct KeyState { pub forward: bool, pub back: bool, pub left: bool, pub right: bool, pub up: bool, pub down: bool, pub fast: bool, pub roll_left: bool, pub roll_right: bool }
+pub struct NavInput { pub drag_px: [f32; 2], pub pan_px: [f32; 2], pub scroll: f32, pub keys: KeyState, pub click_px: Option<[f32; 2]>, pub viewport_px: [u32; 2] }
+pub enum CameraModeRequest { Orbit, Follow, Free }
+pub enum CameraMode { Orbit { target: ObjectId }, Follow { target: ObjectId }, Free, FlyTo { target: ObjectId } }
+pub struct CameraRig { /* position UniversePos, orientation DQuat, mode, animation */ }
+impl CameraRig {
+    pub fn new(initial: CameraView) -> Self;
+    pub fn update(&self, input: &NavInput, targets: &[NavTarget], stars: &[StarTarget], dt_s: f64) -> (Self, NavOutput); // nouvel état
+    pub fn fly_to(&self, target: ObjectId) -> Self;
+    pub fn with_mode(&self, mode: CameraModeRequest) -> Self;
+    pub fn view(&self) -> CameraView;
+}
+pub struct NavOutput { pub picked: Option<Selection>, pub arrived: Option<ObjectId> }
+pub fn min_altitude_m(horizons_id: Option<&str>, radius_m: f64) -> f64; // D39 : "399" (Terre) → 400 km ; autres → 0,1 rayon
+pub const MAX_DISTANCE_FROM_SUN_M: f64;                                 // 10⁵ au (EF-09b), au depuis constantes.md
+```
+
+## `pandora-i18n` (U2) — ADR-0016
+
+```rust
+pub enum Lang { En, Fr }                                     // défaut En (D09)
+pub struct Catalog { /* deux FluentBundle, langue courante */ }
+impl Catalog {
+    pub fn new(lang: Lang) -> Result<Self, I18nError>;       // ressources intégrées par include_str!
+    pub fn with_lang(&self, lang: Lang) -> Self;             // bascule à chaud (EF-33)
+    pub fn lang(&self) -> Lang;
+    pub fn tr(&self, key: &str, args: &[(&str, Arg<'_>)]) -> String; // clé absente → "⟦key⟧" + journal, jamais de panique
+}
+pub enum Arg<'a> { Str(&'a str), Int(i64) }                  // nombres réels formatés par ui::format, pas par Fluent
+pub mod keys;                                                // `pub const X: &str` par clé + `pub const ALL: &[&str]`
+pub fn missing_keys(lang: Lang) -> Vec<&'static str>;        // test de parité EF-33
+pub enum I18nError { Parse { lang: Lang, message: String } }
+```
+
+`i18n` prend des clés `&str` (`&key.0` pour un `MessageKey`) et reste sans dépendance interne (alternative refusée :
+`model` → `i18n`, qui ferait compiler Fluent dans le noyau). `app` passe `i18n::keys::ALL` à `scenario` pour valider
+les clés lues d'un fichier.
+
+## `pandora-ui` (U2 à U4)
+
+```rust
+pub enum ScaleMode { Real, Enlarged }                        // EF-12
+pub struct StarView<'a> { pub record: &'a StarRecord }       // étoile sélectionnée : source via record.source (EF-44)
+pub struct HostNoticeView { pub key: MessageKey, pub args: Vec<(String, String)>, pub severity: NoticeSeverity, pub report: Option<Report> }
+pub enum NoticeSeverity { Info, Warning, Error }
+pub struct UiView<'a> {
+    pub objects: &'a ObjectStore, pub regions: &'a [Region], pub sources: &'a SourceTable, pub categories: &'a CategoryRegistry,
+    pub t_tdb_s: f64, pub warp_s_per_s: f64, pub paused: bool, pub scale_mode: ScaleMode, pub camera_mode: CameraModeRequest,
+    pub selected: Option<Selection>, pub selected_state: Option<&'a SelectedState>, pub selected_star: Option<StarView<'a>>,
+    pub notices: &'a [HostNoticeView], pub credits_markdown: &'a str,
+}
+pub enum UiCommand {
+    SetWarp(f64), Pause(bool), JumpUtc(String), Rewind(f64),
+    Submit { kind: String, epoch_tdb_s: f64, payload: serde_json::Value }, Cancel(EventId),
+    Select(Option<Selection>), FlyTo(ObjectId), SetCameraMode(CameraModeRequest), SetScaleMode(ScaleMode),
+    SetLang(Lang), SetExposureBias(f64), Save(String), Load(String), Quit,
+}
+pub struct Ui { /* Catalog, état des panneaux */ }
+impl Ui {
+    pub fn new(catalog: Catalog) -> Self;
+    pub fn frame(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand>;
+}
+pub mod format; // format_quantity(q, unit, lang) -> String ; badge(Provenance) -> MessageKey (EF-44)
+```
+
+`ui` dépend de `model` (`SelectedState`, provenance), `events` (`Report`), `data` (`StarRecord`), `navigation`
+(`CameraModeRequest`) et `i18n`, jamais de `world` ni de `sim` (une modification de l'intégrateur ne recompile pas
+l'UI) ; `HostNoticeView` est construit par `app` depuis `HostNotice`.
+
+## `pandora-app` (R0, T-E3, T-E4, R1) et `pandora-lab` (R0) — ADR-0017
+
+```rust
+// app/src/lib.rs
+pub struct AppConfig { pub root: Option<PathBuf>, pub metrics_dir: Option<PathBuf>, pub present_mode: PresentModeRequest, pub force_no_adapter: bool, pub validation: bool }
+/// Implémenté par lab seulement. Avec un Driver, `run` ne charge pas `data/`, ne crée ni World ni host :
+/// l'état affiché vient de `Driver::frame_state` (mesures T-E1 à T-E4 possibles après R0, sans P2 ni P4).
+pub trait Driver {
+    fn fixed_time_tdb_s(&self) -> Option<f64>;
+    fn frame_state(&mut self, ctx: &DriverContext) -> Result<FrameState, String>; // corps synthétiques ou issus de sim::runner
+    fn update(&mut self, ctx: &DriverContext) -> Result<DriverFrame, String>;     // caméra et objets de test imposés
+    fn finish(&mut self, out_dir: &Path) -> Result<(), String>;
+}
+pub struct DriverContext { pub frame_index: u64, pub wall_s: f64, pub viewport_px: [u32; 2] }
+pub struct DriverFrame { pub camera: CameraView, pub extra_bodies: Vec<BodyDraw>, pub done: bool }
+pub fn run(cfg: AppConfig, driver: Option<Box<dyn Driver>>) -> std::process::ExitCode;
+pub use pandora_world::{FrameState, ObjectSample};          // pour lab, qui ne dépend pas de world
+pub use pandora_model::{CategoryId, ObjectId, RenderHint};
+```
+
+Ordre de démarrage (`shell.rs`, R0). L'exécutable n'a pas de console (`windows_subsystem = "windows"`) : toute erreur
+de démarrage passe par `win_dialog::show(Error, …)` avec le texte traduit, puis sortie code ≠ 0.
+
+1. `Catalog` (intégré, ne lit aucun fichier) ;
+2. `paths` : racine introuvable → boîte de dialogue « données introuvables » ;
+3. `render::probe_adapter` : échec → boîte de dialogue « pilote ou GPU incompatible », marche à suivre (EF-34b, CA-66) ;
+4. fenêtre → `Renderer::new` ;
+5. **sans `Driver`** : données → `World` → `host::spawn` → boucle (`latest_into` à chaque frame) ;
+   **avec `Driver`** (lab) : ni données, ni `World`, ni host ; boucle sur `Driver::frame_state` et `Driver::update`,
+   puis `Driver::finish` (ADR-0017).
+
+- `pandora` (produit) : `pandora.exe [--root DIR] [--metrics DIR] [--present-mode immediate|mailbox|fifo]
+  [--force-no-adapter] [--validation]` ; sans option : produit normal. `--metrics` écrit `frames.csv` et `run.json`
+  (format porté, + mode de présentation demandé / obtenu, CA-14, + `SnapshotStats`) ; `--force-no-adapter` sert au
+  test d'EF-34b.
+- Fonctionnalité Cargo `profiling` de `pandora-app` (et `pandora-render`) : active `tracy-client` (zones nommées,
+  CA-11). Absente par défaut et du dossier portable (ADR-0017).
+- `pandora-lab` : `pandora-lab --scenario path|jitter|zfight|drawcalls|stars --out DIR [options du prototype]` ;
+  appelle `pandora_app::run` avec un `Driver` ; définitions de la spec 002 § 4.3 à 4.5 à l'identique ; `path` et
+  `jitter` font tourner `sim::runner` sur la fixture `crates/lab/fixtures/scene-r1.json` (portée du prototype).
