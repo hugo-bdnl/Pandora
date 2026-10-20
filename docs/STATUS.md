@@ -77,10 +77,12 @@ _Mis à jour : 2026-10-19_
    Pour Q4 : écart `path` cpp ≫ rs dû à des choix G3 (passe planètes rs ~1 ms à toutes altitudes contre scissor
    par corps en cpp ; CPU par frame rs plus élevé). Mineur : test rs `a_dead_physics_thread_reports_its_real_error`
    peut sortir sans vérifier (démarrage en échec).
-   **Avant Q2** : `q2.py` n'inclut pas `drawcalls` (qa-engineer) ; lignes `agent-metrics.csv` P3-cpp, G3-rs,
-   G3-cpp à reconstituer, colonnes builds G4/G5 à extraire des journaux.
-   **Prochaine étape** : GT-rs (trappe `as_hal`, CA-29), puis Q2-rs et Q2-cpp (lancent l'application : PC de
-   l'owner libre), puis Q3 (PC au repos, jeu fermé), Q4.
+   **GT-rs commité** `32ba0c4` : CA-29 vert (meshShader et sparseBinding = vulkaninfo, dispatch ash relu par wgpu,
+   validation 0) ; limites : true/false non discriminé (RX 6700, deux à true), dispatch sur device wgpu privé.
+   **Harnais Q2 prêt** `ac35a45` (123 tests) ; `agent-metrics.csv` complété (trous restants à trancher en Q4 :
+   jetons et durée G3 et P3-cpp, plantages/ASan partout, itér. 1er vert P1–G2).
+   **Prochaine étape** : Q2-rs et Q2-cpp (lancent l'application en plein écran : PC de l'owner libre), puis Q3 (PC
+   au repos, jeu fermé, aucun agent), puis Q4.
    **Pour l'owner (CA-26)** : gain étoiles +14,3 mag non appliqué au Soleil (rapport Soleil/étoiles non physique en
    shot 4) ; Soleil = point de 2 px sans halo à 10¹³ m.
    Ensuite : corrections de revue, commit, puis G5, GT-rs, Q2–Q4.
