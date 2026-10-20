@@ -1,6 +1,7 @@
 # ADR-0006 : Outillage — TypeScript strict, Vite, Vitest, Playwright, hébergement statique, i18n FR/EN
 
-- Statut : Accepté (2026-10-11)
+- Statut : Accepté (2026-10-11) ; remplacé en partie par ADR-0010 (2026-10-20) : outillage web et hébergement
+  remplacés ; i18n FR/EN, écran de crédits et tests visuels sur la machine de référence conservés
 - Décideurs : owner (Hugo), orchestrateur, solution-architect
 
 ## Contexte

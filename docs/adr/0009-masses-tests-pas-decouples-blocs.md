@@ -2,6 +2,7 @@
 
 - Statut : Accepté (2026-10-12, décision owner D21). Remplace le paragraphe « Règles d'architecture valables
   pour B et C » d'ADR-0008 ; le reste d'ADR-0008 (options, mesures D1–D5) reste en vigueur, modifié par § Impact.
+  Worker et shards relus en fils natifs par ADR-0010 (2026-10-20), fond inchangé.
 - Décideurs : owner (Hugo), solution-architect, physics-dev (diagnostic mesuré), astrophysicist (schéma numérique)
 
 ## Contexte

@@ -1,6 +1,7 @@
 # ADR-0002 : Runtime physique en TypeScript dans un Web Worker, derrière une interface `Integrator`
 
-- Statut : Accepté (2026-10-11)
+- Statut : Accepté (2026-10-11) ; remplacé en partie par ADR-0010 (2026-10-20) : TypeScript et Web Worker
+  remplacés par Rust et un fil natif ; cœur sans GPU, interface d'intégrateur et REBOUND oracle hors ligne conservés
 - Décideurs : owner (Hugo), orchestrateur, solution-architect
 
 ## Contexte

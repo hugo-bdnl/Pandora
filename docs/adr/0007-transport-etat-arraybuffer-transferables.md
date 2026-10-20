@@ -1,6 +1,6 @@
 # ADR-0007 : Transport d'état Worker → rendu par `ArrayBuffer` transférables ; hébergement Cloudflare Pages
 
-- Statut : Accepté (2026-10-11)
+- Statut : Accepté (2026-10-11) ; remplacé par ADR-0010 (2026-10-20) : ni navigateur ni hébergement
 - Décideurs : owner (Hugo), solution-architect, orchestrateur
 
 ## Contexte
