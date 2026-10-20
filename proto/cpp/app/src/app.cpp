@@ -104,7 +104,7 @@ nlohmann::json make_run_json(const Options& options, const render::AdapterInfo& 
                               {"swapchainImages", adapter.swapchain_images}};
     json["columns"] = {
         {"t_wall_s", "debut de frame, relatif a la premiere frame rendue"},
-        {"cpu_frame_ms", "intervalle entre les debuts de deux frames consecutives"},
+        {"cpu_frame_ms", "duree de la frame : debut de frame -> retour de present"},
         {"cpu_submit_ms",
          "de la preparation des instances de test (conversion relative camera) au retour de "
          "submit : push constants et enregistrement GPU de l'UI inclus, widgets UI et "
@@ -292,7 +292,9 @@ int run(const Options& options) {
         FrameRow row;
         row.frame = rows.size();
         row.t_wall_s = t_s;
-        row.cpu_frame_ms = inputs.ui.cpu_frame_ms;
+        // Meme definition que rs : debut de cette frame -> retour de present (render_frame).
+        row.cpu_frame_ms =
+            std::chrono::duration<double, std::milli>(Clock::now() - frame_start).count();
         row.cpu_submit_ms = result.cpu_submit_ms + prepare_instances_ms;
         row.sim_t_tdb_s = t_tdb;
         row.sim_clamped = clamped;

@@ -2,7 +2,7 @@
 //
 // Definitions des colonnes :
 //   t_wall_s      secondes depuis le debut de la boucle de rendu, au debut de la frame
-//   cpu_frame_ms  intervalle entre les debuts de cette frame et de la precedente (0 pour la 1re)
+//   cpu_frame_ms  duree de la frame : debut de frame -> retour de present (definition rs)
 //   cpu_submit_ms enregistrement + soumission, apres l'acquisition de l'image
 //   gpu_*_ms      timestamps GPU par emplacement (kPassSlotNames) ; gpu_total_ms = premier a
 //   dernier sim_*, cam_*  temps TDB simule, drapeau de bornage d'horloge, altitude camera (m)

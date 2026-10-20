@@ -254,7 +254,8 @@ TEST_CASE("sim-cli run: gitCommit est un commit court, avec -dirty si l'arbre es
     const std::string commit = run_ok("commit").at("gitCommit").get<std::string>();
     const bool well_formed =
         commit == "unknown" ||
-        (commit.size() >= 12 && commit.find_first_not_of("0123456789abcdef") == 12 &&
+        (commit.size() >= 12 &&
+         commit.substr(0, 12).find_first_not_of("0123456789abcdef") == std::string::npos &&
          (commit.size() == 12 || commit.substr(12) == "-dirty"));
     INFO(commit);
     REQUIRE(well_formed);
