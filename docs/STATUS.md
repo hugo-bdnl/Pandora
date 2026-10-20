@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-10-19_
+_Mis à jour : 2026-10-20_
 
 ## Phase
 
@@ -81,11 +81,15 @@ _Mis à jour : 2026-10-19_
    validation 0) ; limites : true/false non discriminé (RX 6700, deux à true), dispatch sur device wgpu privé.
    **Harnais Q2 prêt** `ac35a45` (123 tests) ; `agent-metrics.csv` complété (trous restants à trancher en Q4 :
    jetons et durée G3 et P3-cpp, plantages/ASan partout, itér. 1er vert P1–G2).
-   **Prochaine étape** : Q2-rs et Q2-cpp (lancent l'application en plein écran : PC de l'owner libre), puis Q3 (PC
-   au repos, jeu fermé, aucun agent), puis Q4.
-   **Pour l'owner (CA-26)** : gain étoiles +14,3 mag non appliqué au Soleil (rapport Soleil/étoiles non physique en
-   shot 4) ; Soleil = point de 2 px sans halo à 10¹³ m.
-   Ensuite : corrections de revue, commit, puis G5, GT-rs, Q2–Q4.
+   **Q2 faite** (`267ae1b`, tableaux `proto/results/acceptance-{rs,cpp}/q2.md`) : aucun FAIL de code après
+   corrections cpp `41985d9` (test gitCommit faux sur arbre propre ; `cpu_frame_ms` cpp aligné sur rs, CA-28 :
+   0 dépassement sur 9289 frames). À revérifier au début de Q3 par le harnais. ALERT rs : 1 arrêt sur 6 de
+   `drawcalls` release par le chien de garde (échéance murale, cause inconnue, sans stderr) : à surveiller en Q3.
+   Limites : CA-23 et CA-29 non discriminants (pas de contrôle négatif). Harnais corrigé (126 tests).
+   **Owner, CA-26 (éliminatoire, D)** : captures `proto/results/q2-captures-owner/{rs,cpp}/`. Points : Soleil = point
+   en shot 4, galaxie factice en losange (shot 5), shot 6 point compact, cadrages des shots 2–3 différents entre
+   variantes (rs : océan, sans continent visible ; cpp : textures floues), gain étoiles +14,3 mag non appliqué au Soleil.
+   **Prochaine étape** : verdict CA-26 de l'owner, puis Q3 (PC au repos, jeu fermé, aucun agent), puis Q4.
 5. Puis : choix final du langage (owner) et ADR de plateforme.
 6. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
