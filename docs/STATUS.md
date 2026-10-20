@@ -61,7 +61,20 @@ _Mis à jour : 2026-10-19_
      Q3 publie des médianes GPU par décade d'altitude ; Soleil cpp recoloré blanc chaud (texture orange).
    - Risque G4 : exposition fixe 1,0, étoiles et galaxie invisibles si G4 ne fixe pas son échelle.
    - À montrer à l'owner aux captures finales : Lune de `shot-3` petite et sombre (physiquement juste).
-   **Prochaine étape** : G4 (étoiles, galaxie) rs puis cpp, puis G5, puis Q2–Q4.
+   **G4 commité** : rs `c49ad2c` (CA-27 harnais PASS 0,117 px, 279 tests), cpp `d2da417` (PASS 0,129 px, 125 tests).
+   Revues complètes (Opus) puis ciblées (Sonnet) vertes. Règle commune : LOD galaxie ≈ 4 sprites/px² par région,
+   galaxie lointaine sans bord franc. Mineurs consignés : rs saut de luminosité au passage au sprite unique
+   (flux de l'objet 0) ; cpp rayon calculé sur le pic moyen, `plan_lod` sans test, étoiles non atténuées à travers
+   le limbe vu d'orbite, include relatif `app` → `render/src`.
+   **À traiter avant Q3** : rs seulement : colonnes `gpu_*_ms` de `frames.csv` décalées d'~4 frames vs
+   `cam_altitude_m` (défaut G1 ; absent en cpp) → à corriger en G5-rs. Q1 ne lit pas `stars-offaxis.csv` (cpp).
+   `agent-metrics.csv` : lignes P3-cpp, G3-rs, G3-cpp manquantes (à reconstituer depuis `agent-log/` avant Q4) ;
+   G4 ajouté (colonnes builds à extraire des journaux).
+   **Prochaine étape** : G5-rs et G5-cpp (intégration `BodySource` → `sim::runner`, scénarios `drawcalls` et
+   `shots`, marqueur final), puis GT-rs, Q2–Q4.
+   **Pour l'owner (CA-26)** : gain étoiles +14,3 mag non appliqué au Soleil (rapport Soleil/étoiles non physique en
+   shot 4) ; Soleil = point de 2 px sans halo à 10¹³ m.
+   Ensuite : corrections de revue, commit, puis G5, GT-rs, Q2–Q4.
 5. Puis : choix final du langage (owner) et ADR de plateforme.
 6. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
