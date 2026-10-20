@@ -1,0 +1,109 @@
+{
+  "checks": [
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-28",
+      "name": "cpu_submit_ms plausible [drawcalls passe 1]",
+      "status": "PASS",
+      "measured": "médiane 3.423 ms, 0 frame(s) submit > frame",
+      "threshold": "médiane > 0 et cpu_submit_ms <= cpu_frame_ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-28",
+      "name": "cpu_submit_ms plausible [drawcalls passe 2]",
+      "status": "PASS",
+      "measured": "médiane 3.383 ms, 0 frame(s) submit > frame",
+      "threshold": "médiane > 0 et cpu_submit_ms <= cpu_frame_ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-28",
+      "name": "cpu_submit_ms plausible [drawcalls passe 3]",
+      "status": "PASS",
+      "measured": "médiane 3.423 ms, 0 frame(s) submit > frame",
+      "threshold": "médiane > 0 et cpu_submit_ms <= cpu_frame_ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-28",
+      "name": "temps CPU de soumission médian (drawcalls, 3 passes)",
+      "status": "INFO",
+      "measured": "3.423 ms",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "passes: 3.423, 3.383, 3.423",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "variant": "rs",
+  "perf": {
+    "submitMedianMs": 3.423
+  }
+}

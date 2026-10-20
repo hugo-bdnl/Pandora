@@ -168,6 +168,11 @@ class LocAndDepsTests(unittest.TestCase):
             (Path(t) / "a.exe").write_bytes(b"x" * 10)
             (Path(t) / "b.dll").write_bytes(b"x" * 5)
             self.assertEqual(loc.binary_sizes(t)["totalBytes"], 15)
+            (Path(t) / "app").mkdir()
+            (Path(t) / "app" / "pandora-proto.exe").write_bytes(b"x" * 100)
+            (Path(t) / "app" / "coords-tests.exe").write_bytes(b"x" * 1000)
+            self.assertEqual(loc.binary_sizes(t)["totalBytes"], 15)
+            self.assertEqual(loc.binary_sizes(t, recursive=True)["totalBytes"], 115)
 
 
 class BuildMeasureTests(unittest.TestCase):
@@ -177,6 +182,7 @@ class BuildMeasureTests(unittest.TestCase):
         self.assertEqual(rs.test, ["cargo", "nextest", "run", "--workspace", "--locked"])
         cpp = buildmeasure.cpp_plan("proto/cpp", "proto/cpp/build/qa-release")
         self.assertIn("--target", cpp.clean_project[0])
+        self.assertEqual(cpp.build[:4], ["cmd", "/c", r".\x.cmd", "cmake"])
         self.assertEqual(cpp.test[-3:], [r".\x.cmd", "workflow", "dev"])
 
     def test_timed_median_and_failure(self):

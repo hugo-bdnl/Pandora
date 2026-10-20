@@ -1,0 +1,164 @@
+{
+  "schema": "pandora-ts-throughput/1",
+  "measuredOn": "2026-10-20",
+  "method": {
+    "description": "Ias15Integrator du TS appelé directement (hors Worker), massifs seuls, 1PN actif, eps 1e-9, noyau force-kernel.ts, 1 fil, step() jusqu'à t >= t0 + années ; chronomètre autour de la boucle seule",
+    "spanYearsNominal": 10,
+    "repetitions": 5,
+    "statistic": "médiane des répétitions du débit (années simulées atteintes / s)",
+    "warmup": "1 exécution r1 de 1 an et 1 exécution bench de 0,1 an, non retenues",
+    "order": "r1 et bench alternés à chaque répétition",
+    "note": "Q3 machine au repos"
+  },
+  "tsCommit": "ab5f12b734546d9bd8ca6e3ecc0b8a59491c36e8",
+  "conditionsBefore": {
+    "capturedAt": "2026-10-20T17:42:29.364Z",
+    "node": "v25.6.1",
+    "platform": "win32 10.0.26300",
+    "cpuModel": "AMD Ryzen 5 5500                               ",
+    "logicalCores": 12,
+    "totalMemGiB": 15.9,
+    "freeMemGiB": 7.7,
+    "cpuLoadPercentNow": "2",
+    "powerScheme": "GUID du mode de gestion de l’alimentation : 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (Haute performance)",
+    "topProcessesByCpuTime": [
+      "SteelSeriesEngine cpu=10774s",
+      "SteelSeriesPrism cpu=7679s",
+      "Code cpu=2802s",
+      "claude cpu=2325s",
+      "SteelSeriesGGEZ cpu=2234s",
+      "RadeonSoftware cpu=1900s",
+      "SteelSeriesSonar cpu=1767s",
+      "SteelSeriesGG cpu=1685s"
+    ]
+  },
+  "conditionsAfter": {
+    "capturedAt": "2026-10-20T17:44:05.489Z",
+    "node": "v25.6.1",
+    "platform": "win32 10.0.26300",
+    "cpuModel": "AMD Ryzen 5 5500                               ",
+    "logicalCores": 12,
+    "totalMemGiB": 15.9,
+    "freeMemGiB": 7.7,
+    "cpuLoadPercentNow": "0",
+    "powerScheme": "GUID du mode de gestion de l’alimentation : 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (Haute performance)",
+    "topProcessesByCpuTime": [
+      "SteelSeriesEngine cpu=10776s",
+      "SteelSeriesPrism cpu=7680s",
+      "Code cpu=2806s",
+      "claude cpu=2326s",
+      "SteelSeriesGGEZ cpu=2234s",
+      "RadeonSoftware cpu=1900s",
+      "SteelSeriesSonar cpu=1767s",
+      "SteelSeriesGG cpu=1685s"
+    ]
+  },
+  "warmup": {
+    "r1": {
+      "yearsSimulated": 1.0021504060620492,
+      "wallS": 0.030484500000000025,
+      "steps": 291,
+      "meanIterations": 3.515463917525773
+    },
+    "bench": {
+      "yearsSimulated": 0.10360847198244229,
+      "wallS": 0.22908420000000024,
+      "steps": 31,
+      "meanIterations": 3.5483870967741935
+    }
+  },
+  "summary": {
+    "r1": {
+      "bodies": 14,
+      "yearsPerS_median": 60.791057766655,
+      "yearsPerS_min": 59.48235088943868,
+      "yearsPerS_max": 63.89896075143077,
+      "spreadPercent": 7.3,
+      "stepsPerYear": 286.85375044291374,
+      "meanIterations": 3.526315789473684,
+      "repetitions": [
+        {
+          "yearsPerS": 59.48235088943868,
+          "yearsSimulated": 10.001612304423938,
+          "wallS": 0.16814419999999972,
+          "steps": 2869,
+          "meanIterations": 3.526315789473684
+        },
+        {
+          "yearsPerS": 59.557371325746836,
+          "yearsSimulated": 10.001612304423938,
+          "wallS": 0.1679324000000015,
+          "steps": 2869,
+          "meanIterations": 3.526315789473684
+        },
+        {
+          "yearsPerS": 63.66467558480312,
+          "yearsSimulated": 10.001612304423938,
+          "wallS": 0.15709829999999783,
+          "steps": 2869,
+          "meanIterations": 3.526315789473684
+        },
+        {
+          "yearsPerS": 63.89896075143077,
+          "yearsSimulated": 10.001612304423938,
+          "wallS": 0.15652230000000417,
+          "steps": 2869,
+          "meanIterations": 3.526315789473684
+        },
+        {
+          "yearsPerS": 60.791057766655,
+          "yearsSimulated": 10.001612304423938,
+          "wallS": 0.1645243999999948,
+          "steps": 2869,
+          "meanIterations": 3.526315789473684
+        }
+      ]
+    },
+    "bench": {
+      "bodies": 300,
+      "yearsPerS_median": 0.538222845419916,
+      "yearsPerS_min": 0.5314094754608077,
+      "yearsPerS_max": 0.5439442317173095,
+      "spreadPercent": 2.3,
+      "stepsPerYear": 286.8537505084845,
+      "meanIterations": 3.5287556639944233,
+      "repetitions": [
+        {
+          "yearsPerS": 0.5314094754608077,
+          "yearsSimulated": 10.00161230213771,
+          "wallS": 18.8209145,
+          "steps": 2869,
+          "meanIterations": 3.5287556639944233
+        },
+        {
+          "yearsPerS": 0.538222845419916,
+          "yearsSimulated": 10.00161230213771,
+          "wallS": 18.5826603,
+          "steps": 2869,
+          "meanIterations": 3.5287556639944233
+        },
+        {
+          "yearsPerS": 0.5345491515692924,
+          "yearsSimulated": 10.00161230213771,
+          "wallS": 18.7103698,
+          "steps": 2869,
+          "meanIterations": 3.5287556639944233
+        },
+        {
+          "yearsPerS": 0.5439442317173095,
+          "yearsSimulated": 10.00161230213771,
+          "wallS": 18.387201700000006,
+          "steps": 2869,
+          "meanIterations": 3.5287556639944233
+        },
+        {
+          "yearsPerS": 0.5411042088479687,
+          "yearsSimulated": 10.00161230213771,
+          "wallS": 18.483708199999995,
+          "steps": 2869,
+          "meanIterations": 3.5287556639944233
+        }
+      ]
+    }
+  }
+}

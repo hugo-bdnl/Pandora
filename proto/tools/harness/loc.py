@@ -138,9 +138,12 @@ def count_ports_vcpkg(vcpkg_installed: str | Path) -> dict:
     return {"ports": len(names), "withoutHelperPorts": len(names) - len(helpers), "names": names, "helperPorts": helpers}
 
 
-def binary_sizes(directory: str | Path, patterns: tuple[str, ...] = ("*.exe", "*.dll")) -> dict:
+def binary_sizes(directory: str | Path, patterns: tuple[str, ...] = ("*.exe", "*.dll"), recursive: bool = False) -> dict:
+    """Taille des exécutables et DLL ; `recursive` (cpp: un dossier par cible) ignore CMakeFiles et les exécutables de tests."""
     sizes = {}
     for pat in patterns:
-        for p in Path(directory).glob(pat):
+        for p in (Path(directory).rglob(pat) if recursive else Path(directory).glob(pat)):
+            if recursive and ("CMakeFiles" in p.parts or "test" in p.name.lower()):
+                continue
             sizes[p.name] = p.stat().st_size
     return {"files": sizes, "totalBytes": sum(sizes.values())}

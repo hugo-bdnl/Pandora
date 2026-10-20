@@ -1,0 +1,87 @@
+{
+  "date": "2026-10-20",
+  "config": {
+    "cpu": "AMD Ryzen 5 5500                               ",
+    "gpu": {
+      "Name": "AMD Radeon RX 6700",
+      "DriverVersion": "32.0.21045.5002",
+      "CurrentHorizontalResolution": 1920,
+      "CurrentVerticalResolution": 1080,
+      "CurrentRefreshRate": 165
+    },
+    "ramGiB": 15.9,
+    "os": {
+      "Caption": "Microsoft Windows 11 Professionnel",
+      "Version": "10.0.26300"
+    },
+    "power": "GUID du mode de gestion de l'alimentationÿ: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (Haute performance)"
+  },
+  "perf": {
+    "rs": {
+      "cleanBuildS": 31.933440799999516,
+      "incrementalS": 31.238511400006246,
+      "testSuiteS": 30.15549200004898,
+      "fullBuildS": 91.98091049998766,
+      "footprint": {
+        "loc": {
+          "byLanguage": {
+            "build": 256,
+            "rust": 16570,
+            "shader": 1056
+          },
+          "byClass": {
+            "product": 14583,
+            "tests": 3043,
+            "thirdParty": 0
+          },
+          "files": 113,
+          "codeTotal": 17626
+        },
+        "binaries": {
+          "files": {
+            "pandora-proto.exe": 14126080,
+            "pandora-sim.exe": 1122304
+          },
+          "totalBytes": 15248384
+        },
+        "unsafe": {
+          "total": 14,
+          "perFile": {
+            "crates/render/src/hal_trap.rs": 14
+          }
+        }
+      }
+    },
+    "cpp": {
+      "cleanBuildS": 66.10391309997067,
+      "incrementalS": 4.409909499983769,
+      "testSuiteS": 122.44577990000835,
+      "fullBuildS": 66.2778731000144,
+      "footprint": {
+        "loc": {
+          "byLanguage": {
+            "build": 485,
+            "cpp": 13482,
+            "shader": 975
+          },
+          "byClass": {
+            "product": 10771,
+            "tests": 3686,
+            "thirdParty": 0
+          },
+          "files": 177,
+          "codeTotal": 14457
+        },
+        "binaries": {
+          "files": {
+            "pandora-proto.exe": 1591296,
+            "pandora-sim.exe": 285696,
+            "glfw3.dll": 233472,
+            "tbb12.dll": 344576
+          },
+          "totalBytes": 2455040
+        }
+      }
+    }
+  }
+}

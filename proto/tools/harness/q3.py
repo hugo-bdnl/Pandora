@@ -13,11 +13,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 from . import analysis, apprun, buildmeasure, loc, physics_checks
-from .errors import HarnessError
+from .errors import ContractViolation, HarnessError
 from .report import write_results
 from .results import ALERT, FAIL, INFO, Check, verdict
 from .simcli import SimCli
-from .stats import median
+from .stats import median, stdev
 from .statehash import load_json
 
 STEPS = ("builds", "ts", "ca13", "ca14", "path", "startup", "drawcalls")
@@ -35,6 +35,13 @@ def alternate(reps: int, fn: Callable[[str, int], object], rest_s: float = 0.0, 
             first = False
             out[v].append(fn(v, i))
     return out
+
+
+def _after_rest(rest_s: float, wait: bool, fn: Callable, *args):
+    """30 s de repos entre deux exécutions, y compris à l'intérieur d'une répétition (§ 7.1)."""
+    if wait and rest_s:
+        time.sleep(rest_s)
+    return fn(*args)
 
 
 def machine_config() -> dict:
@@ -100,7 +107,8 @@ def run_q3(*, shared: Path, out_dir: Path, roots: dict[str, Path], sims: dict[st
                                    f"{perf[v]['cleanBuildS']:.1f} s / {perf[v]['fullBuildS']:.1f} s / {perf[v]['testSuiteS']:.1f} s", "consigné",
                                    data={"cleanRunsS": clean[v]}))
             code = loc.count_loc(roots[v])
-            footprint = {"loc": code, "binaries": loc.binary_sizes(roots[v] / ("target/release" if v == "rs" else "build"))}
+            bin_dir = Path((target_dirs or {}).get("rs", roots["rs"] / "target")) / "release" if v == "rs" else                 Path((build_dirs or {}).get("cpp", roots["cpp"] / "build"))
+            footprint = {"loc": code, "binaries": loc.binary_sizes(bin_dir, recursive=(v == "cpp"))}
             if v == "rs":
                 footprint["unsafe"] = loc.count_unsafe_rs(roots[v])
             perf[v]["footprint"] = footprint
@@ -115,49 +123,77 @@ def run_q3(*, shared: Path, out_dir: Path, roots: dict[str, Path], sims: dict[st
         camp["tsThroughput"] = str(ts_file)
 
     if "ca13" in only:
-        sp = alternate(reps, lambda v, i: {n: physics_checks.ca13_sample(clis[v], pth) for n, pth in (("r1", r1), ("bench", bench))},
-                       rest_s)
+        sp = alternate(reps, lambda v, i: {n: _after_rest(rest_s, n != "r1", physics_checks.ca13_sample, clis[v], pth)
+                                           for n, pth in (("r1", r1), ("bench", bench))}, rest_s)
         for v in VARIANTS:
             speeds = {n: [x[n] for x in sp[v]] for n in ("r1", "bench")}
             checks[v] += physics_checks.evaluate_ca13(speeds, ts_file)
             perf[v]["yearsPerS_r1"], perf[v]["yearsPerS_bench"] = median(speeds["r1"]), median(speeds["bench"])
     if "ca14" in only:
         cfg = (1, 2, 3, 6)
-        sp = alternate(reps, lambda v, i: {k: physics_checks.ca14_sample(clis[v], bench, k) for k in cfg}, rest_s)
+        sp = alternate(reps, lambda v, i: {k: _after_rest(rest_s, k != cfg[0], physics_checks.ca14_sample, clis[v], bench, k)
+                                           for k in cfg}, rest_s)
         for v in VARIANTS:
             hashes = {k: {x[k][0] for x in sp[v]} for k in cfg}
             speed = {k: [x[k][1] for x in sp[v]] for k in cfg}
             checks[v] += physics_checks.evaluate_ca14(hashes, speed)
+            for k in cfg:
+                checks[v].append(Check("CA-14", f"débit bench per-target {k} fil(s), {len(speed[k])} répétitions", INFO,
+                                       f"médiane {median(speed[k]):.4g} an/s, écart-type {stdev(speed[k]):.3g}", "consigné",
+                                       detail=", ".join(f"{x:.4g}" for x in speed[k]),
+                                       data={"yearsPerS": speed[k], "sha": sorted(hashes[k])}))
+            perf[v]["ca14"] = {str(k): {"yearsPerS": speed[k], "median": median(speed[k]), "stdev": stdev(speed[k])} for k in cfg}
             perf[v]["yearsPerS_bench_6t"] = median(speed[6])
 
     def app_pass(v: str, scenario: str, tag: str, memory: bool, i: int):
+        """Une exécution ; stdout et stderr conservés. Un plantage ou une sortie illisible ne stoppe pas la campagne."""
         d = out_dir / "raw" / f"{v}-{scenario}-{i}"
         d.mkdir(parents=True, exist_ok=True)
         args = apprun.build_args(scenario, d, duration_s=60 * duration_scale, warmup_s=10 * duration_scale, present="immediate",
                                  validation="off")
         r = apprun.launch(apps[v], args, timeout_s=(70 * duration_scale) + 120, sample_memory=memory, sampler=sampler)
-        rj, frames = apprun.load_app_outputs(d, v)
-        rp = apprun.check_run_params(rj, scenario, 60 * duration_scale, 10 * duration_scale)
-        if rp.status == "FAIL":
-            raise HarnessError(rp.detail)
-        win, _ = analysis.select_window(frames, rj["durationS"], rj["warmupS"])
-        return r, rj, analysis.frame_stats(win)
+        (d / "stdout.txt").write_text("\n".join(r.stdout), encoding="utf-8")
+        (d / "stderr.txt").write_text(r.stderr, encoding="utf-8")
+        try:
+            rj, frames = apprun.load_app_outputs(d, v)
+            rp = apprun.check_run_params(rj, scenario, 60 * duration_scale, 10 * duration_scale)
+            if rp.status == "FAIL":
+                raise HarnessError(rp.detail)
+            win, _ = analysis.select_window(frames, rj["durationS"], rj["warmupS"])
+            return r, rj, analysis.frame_stats(win), win
+        except (HarnessError, ContractViolation) as exc:
+            return r, None, None, str(exc)
+
+    def failed_pass(v: str, scenario: str, i: int, r, why: str) -> list[Check]:
+        return [Check("CA-03", f"exécution {scenario} {i + 1} inexploitable", FAIL, f"code {r.exit_code}", "exécution complète",
+                      detail=f"{why}; stderr: {r.stderr.strip()[-300:]}; sortie: raw/{v}-{scenario}-{i}")]
 
     if "path" in only:
         res = alternate(path_passes, lambda v, i: app_pass(v, "path", "path", True, i), rest_s)
         for v in VARIANTS:
             gpu = []
             mem: list[dict] = []
-            for i, (r, rj, st) in enumerate(res[v]):
+            decades: list[dict] = []
+            for i, (r, rj, st, win) in enumerate(res[v]):
                 checks[v] += apprun.check_markers(r)
+                mem += r.memory
+                if st is None:
+                    checks[v] += failed_pass(v, "path", i, r, win)
+                    continue
                 checks[v] += analysis.check_path_run(st, f"passe {i + 1}")
                 checks[v].append(analysis.check_path_altitude(st))
                 gpu.append(st["gpuTotalMsMedian"])
-                mem += r.memory
-            checks[v] += apprun.check_memory(mem)
-            perf[v]["gpuMedianMs"] = median(gpu)
-            checks[v].append(Check("CA-21", f"temps GPU médian ({path_passes} passes)", INFO if median(gpu) <= analysis.GPU_ALERT_MS else ALERT,
-                                   f"{median(gpu):.2f} ms", f"cible <= {analysis.GPU_TARGET_MS:g} ms, alerte > {analysis.GPU_ALERT_MS:g}"))
+                decades.append(analysis.gpu_by_decade(win))
+            if mem:
+                checks[v] += apprun.check_memory(mem)
+            if gpu:
+                perf[v]["gpuMedianMs"] = median(gpu)
+                checks[v].append(Check("CA-21", f"temps GPU médian ({len(gpu)} passes)", INFO if median(gpu) <= analysis.GPU_ALERT_MS else ALERT,
+                                       f"{median(gpu):.2f} ms", f"cible <= {analysis.GPU_TARGET_MS:g} ms, alerte > {analysis.GPU_ALERT_MS:g}"))
+                perf[v]["gpuByDecade"] = {
+                    str(d): {k: (sum(p[d][k] for p in decades if d in p) if k == "frames" else median([p[d][k] for p in decades if d in p]))
+                             for k in next(p[d] for p in decades if d in p)}
+                    for d in sorted({d for p in decades for d in p})}
     if "startup" in only:
         def start(v: str, i: int) -> float:
             d = out_dir / "raw" / f"{v}-startup-{i}"
@@ -173,10 +209,18 @@ def run_q3(*, shared: Path, out_dir: Path, roots: dict[str, Path], sims: dict[st
     if "drawcalls" in only:
         res = alternate(path_passes, lambda v, i: app_pass(v, "drawcalls", "drawcalls", False, i), rest_s)
         for v in VARIANTS:
-            subs = [st["cpuSubmitMsMedian"] for _, _, st in res[v]]
-            perf[v]["submitMedianMs"] = median(subs)
-            checks[v].append(Check("CA-28", f"temps CPU de soumission médian (drawcalls, {path_passes} passes)", INFO,
-                                   f"{median(subs):.3f} ms", "consigné"))
+            subs = []
+            for i, (r, rj, st, win) in enumerate(res[v]):
+                checks[v] += apprun.check_markers(r)
+                if st is None:
+                    checks[v] += failed_pass(v, "drawcalls", i, r, win)
+                    continue
+                checks[v].append(apprun.check_submit_definition(win, f"drawcalls passe {i + 1}"))
+                subs.append(st["cpuSubmitMsMedian"])
+            if subs:
+                perf[v]["submitMedianMs"] = median(subs)
+                checks[v].append(Check("CA-28", f"temps CPU de soumission médian (drawcalls, {len(subs)} passes)", INFO,
+                                       f"{median(subs):.3f} ms", "consigné", detail="passes: " + ", ".join(f"{x:.3f}" for x in subs)))
     for v in VARIANTS:
         write_results(out_dir, f"q3-{v}", checks[v], {"variant": v, "perf": perf[v]})
     camp["perf"] = perf

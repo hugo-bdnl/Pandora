@@ -1,0 +1,83 @@
+{
+  "checks": [
+    {
+      "ca": "CA-41",
+      "name": "build incrémental (médiane)",
+      "status": "INFO",
+      "measured": "4.4 s",
+      "threshold": "cible indicative <= 15 s",
+      "tol": "",
+      "detail": "",
+      "data": {
+        "runsS": [
+          11.884109999984503,
+          4.405003699997906,
+          4.547795800026506,
+          4.409909499983769,
+          4.380380399990827
+        ]
+      }
+    },
+    {
+      "ca": "CA-41",
+      "name": "build propre du projet / complet / suite de tests",
+      "status": "INFO",
+      "measured": "66.1 s / 66.3 s / 122.4 s",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {
+        "cleanRunsS": [
+          65.90889819996664,
+          66.10391309997067,
+          66.21370140003273,
+          66.08093359996565,
+          66.55380359996343
+        ]
+      }
+    },
+    {
+      "ca": "CA-32",
+      "name": "empreinte (lignes de code, binaires)",
+      "status": "INFO",
+      "measured": "14457 lignes de code, 2.3 Mo",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "variant": "cpp",
+  "perf": {
+    "cleanBuildS": 66.10391309997067,
+    "incrementalS": 4.409909499983769,
+    "testSuiteS": 122.44577990000835,
+    "fullBuildS": 66.2778731000144,
+    "footprint": {
+      "loc": {
+        "byLanguage": {
+          "build": 485,
+          "cpp": 13482,
+          "shader": 975
+        },
+        "byClass": {
+          "product": 10771,
+          "tests": 3686,
+          "thirdParty": 0
+        },
+        "files": 177,
+        "codeTotal": 14457
+      },
+      "binaries": {
+        "files": {
+          "pandora-proto.exe": 1591296,
+          "pandora-sim.exe": 285696,
+          "glfw3.dll": 233472,
+          "tbb12.dll": 344576
+        },
+        "totalBytes": 2455040
+      }
+    }
+  }
+}

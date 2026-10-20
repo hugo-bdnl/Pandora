@@ -36,3 +36,9 @@ def geometric_mean(xs: Sequence[float]) -> float:
     if any(not (x > 0.0) or math.isinf(x) or math.isnan(x) for x in xs):
         raise HarnessError(f"geometric_mean: valeurs strictement positives et finies requises ({list(xs)})")
     return math.exp(sum(math.log(x) for x in xs) / len(xs))
+
+
+def stdev(xs: Sequence[float]) -> float:
+    """Écart-type d'échantillon (n-1) ; 0 pour une seule valeur."""
+    _nonempty(xs, "stdev")
+    return float(statistics.stdev(xs)) if len(xs) > 1 else 0.0

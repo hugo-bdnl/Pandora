@@ -1,0 +1,87 @@
+{
+  "checks": [
+    {
+      "ca": "CA-41",
+      "name": "build incrémental (médiane)",
+      "status": "ALERT",
+      "measured": "31.2 s",
+      "threshold": "cible indicative <= 15 s",
+      "tol": "",
+      "detail": "",
+      "data": {
+        "runsS": [
+          31.329960100003518,
+          31.24262410000665,
+          31.09717249998357,
+          31.192706500005443,
+          31.238511400006246
+        ]
+      }
+    },
+    {
+      "ca": "CA-41",
+      "name": "build propre du projet / complet / suite de tests",
+      "status": "INFO",
+      "measured": "31.9 s / 92.0 s / 30.2 s",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {
+        "cleanRunsS": [
+          31.834165000007488,
+          31.983346999972127,
+          31.933440799999516,
+          32.0161959999823,
+          31.916121600021143
+        ]
+      }
+    },
+    {
+      "ca": "CA-32",
+      "name": "empreinte (lignes de code, binaires)",
+      "status": "INFO",
+      "measured": "17626 lignes de code, 14.5 Mo",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "variant": "rs",
+  "perf": {
+    "cleanBuildS": 31.933440799999516,
+    "incrementalS": 31.238511400006246,
+    "testSuiteS": 30.15549200004898,
+    "fullBuildS": 91.98091049998766,
+    "footprint": {
+      "loc": {
+        "byLanguage": {
+          "build": 256,
+          "rust": 16570,
+          "shader": 1056
+        },
+        "byClass": {
+          "product": 14583,
+          "tests": 3043,
+          "thirdParty": 0
+        },
+        "files": 113,
+        "codeTotal": 17626
+      },
+      "binaries": {
+        "files": {
+          "pandora-proto.exe": 14126080,
+          "pandora-sim.exe": 1122304
+        },
+        "totalBytes": 15248384
+      },
+      "unsafe": {
+        "total": 14,
+        "perFile": {
+          "crates/render/src/hal_trap.rs": 14
+        }
+      }
+    }
+  }
+}

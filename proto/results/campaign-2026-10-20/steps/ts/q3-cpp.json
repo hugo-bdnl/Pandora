@@ -1,0 +1,60 @@
+{
+  "checks": [
+    {
+      "ca": "CA-13",
+      "name": "référence TS re-mesurée le même jour",
+      "status": "INFO",
+      "measured": "throughput-2026-10-20.json",
+      "threshold": "même jour",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-13",
+      "name": "débit mono-fil r1 (médiane de 5)",
+      "status": "PASS",
+      "measured": "102.8 an/s = 1.69 x TS (60.79 an/s)",
+      "threshold": ">= 1.5 x TS",
+      "tol": "",
+      "detail": "",
+      "data": {
+        "yearsPerS": [
+          103.25735657036886,
+          102.93318401159439,
+          102.44893944857883,
+          98.54197296796598,
+          102.83632878419692
+        ],
+        "tsYearsPerS": 60.791057766655,
+        "ratio": 1.6916357859560804
+      }
+    },
+    {
+      "ca": "CA-13",
+      "name": "débit mono-fil bench (médiane de 5)",
+      "status": "PASS",
+      "measured": "0.9313 an/s = 1.73 x TS (0.5382 an/s)",
+      "threshold": ">= 1.5 x TS",
+      "tol": "",
+      "detail": "",
+      "data": {
+        "yearsPerS": [
+          0.932868741067607,
+          0.9210835254475621,
+          0.9338510703278012,
+          0.9301832887102706,
+          0.9313260388711461
+        ],
+        "tsYearsPerS": 0.538222845419916,
+        "ratio": 1.7303725525521587
+      }
+    }
+  ],
+  "failed": false,
+  "variant": "cpp",
+  "perf": {
+    "yearsPerS_r1": 102.83632878419692,
+    "yearsPerS_bench": 0.9313260388711461
+  }
+}

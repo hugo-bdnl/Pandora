@@ -262,6 +262,24 @@ class PngAndCountersTests(unittest.TestCase):
             memcounters.parse_typeperf_csv("garbage")
         self.assertEqual(memcounters.vram_counter(7), r"\GPU Process Memory(pid_7*)\Dedicated Usage")
 
+    def test_peaks_ignore_nan_vram_whatever_the_order(self):
+        nan = float("nan")
+        for rows in ([{"vram": nan, "ram": 1.0}, {"vram": 5.0, "ram": 2.0}], [{"vram": 5.0, "ram": 2.0}, {"vram": nan, "ram": 1.0}]):
+            self.assertEqual(memcounters.peaks(rows).vram_bytes, 5.0)
+        self.assertNotEqual(memcounters.peaks([{"vram": nan, "ram": 1.0}]).vram_bytes, memcounters.peaks([{"vram": nan, "ram": 1.0}]).vram_bytes)
+
+    def test_default_sampler_uses_gpu_counter_only_and_ctypes_ram(self):
+        calls = []
+        old = memcounters.typeperf_once
+        memcounters.typeperf_once = lambda c, timeout_s=10.0: calls.append(c) or {"vram": 42.0, "ram": 0.0}
+        self.addCleanup(setattr, memcounters, "typeperf_once", old)
+        if sys.platform != "win32":
+            self.skipTest("Windows seulement")
+        s = memcounters.default_sampler(os.getpid(), "python")
+        self.assertEqual(calls, [[memcounters.vram_counter(os.getpid())]])
+        self.assertEqual(s["vram"], 42.0)
+        self.assertGreater(s["ram"], 1_000_000)
+
     def test_private_bytes_of_own_process(self):
         if sys.platform != "win32":
             self.skipTest("Windows seulement")
@@ -356,3 +374,15 @@ class ConventionTests(unittest.TestCase):
         self.assertAlmostEqual(y, 540.0, places=6)
         z = analysis._project([math.cos(t), 0.0, math.sin(t)], [1.0, 0.0, 0.0], 1920, 1080)  # au-dessus : y image plus petit
         self.assertLess(z[1], 540.0)
+
+
+class DecadeTests(unittest.TestCase):
+    def test_gpu_by_decade_and_stdev(self):
+        from harness import analysis, stats
+        fr = {"cam_altitude_m": [2.0, 5.0, 50.0, 1e26, 0.0], "gpu_total_ms": [1.0, 3.0, 7.0, 9.0, 99.0], "gpu_planets_ms": [1.0] * 5}
+        d = analysis.gpu_by_decade(fr)
+        self.assertEqual(sorted(d), [0, 1, 26])
+        self.assertEqual(d[0], {"frames": 2, "planets": 1.0, "total": 2.0})
+        self.assertEqual(d[26]["total"], 9.0)
+        self.assertAlmostEqual(stats.stdev([1.0, 3.0]), 2 ** 0.5)
+        self.assertEqual(stats.stdev([4.0]), 0.0)

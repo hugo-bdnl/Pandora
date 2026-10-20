@@ -134,6 +134,25 @@ class CampaignTests(unittest.TestCase):
         ts = [c for c in res["checks"]["rs"] if c.name.startswith("référence TS")][0]
         self.assertEqual(ts.status, "ALERT")  # pas de mesure TS du jour: signalé
 
+    def test_stdout_stderr_kept_decades_and_stdev(self):
+        res = self.campaign(("ca14", "path", "drawcalls"))
+        for v in ("rs", "cpp"):
+            for scn in ("path", "drawcalls"):
+                self.assertTrue((self.d / "camp" / "raw" / f"{v}-{scn}-0" / "stdout.txt").exists())
+                self.assertTrue((self.d / "camp" / "raw" / f"{v}-{scn}-0" / "stderr.txt").exists())
+            dec = res["perf"][v]["gpuByDecade"]
+            self.assertIn("0", dec)
+            self.assertIn("total", dec["0"])
+            self.assertEqual(set(res["perf"][v]["ca14"]), {"1", "2", "3", "6"})
+            self.assertEqual(len(res["perf"][v]["ca14"]["6"]["yearsPerS"]), 2)
+
+    def test_crashed_run_is_recorded_not_fatal(self):
+        old = fake_env("crash", "rs")
+        self.addCleanup(set_env, **old)
+        res = self.campaign(("drawcalls",))
+        names = [(c.ca, c.status) for c in res["checks"]["rs"]]
+        self.assertIn(("CA-03", FAIL), names)
+
     def test_slow_variant_fails_perf_gates(self):
         old = fake_env("slow", "rs")
         self.addCleanup(set_env, **old)

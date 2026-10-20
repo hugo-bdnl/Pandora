@@ -107,15 +107,20 @@ class MemoryPeaks:
 def peaks(samples: list[dict[str, float]]) -> MemoryPeaks:
     if not samples:
         raise HarnessError("aucun échantillon mémoire")
-    return MemoryPeaks(max(s["vram"] for s in samples), max(s["ram"] for s in samples), len(samples))
+    vr = [s["vram"] for s in samples if s["vram"] == s["vram"]]  # NaN = échantillon sans compteur GPU : ignoré (max() y est sensible à l'ordre)
+    return MemoryPeaks(max(vr) if vr else float("nan"), max(s["ram"] for s in samples), len(samples))
 
 
 Sampler = Callable[[int, str], dict[str, float]]
 
 
 def default_sampler(pid: int, process_name: str) -> dict[str, float]:
-    """Échantillon {vram, ram}: VRAM par typeperf (si indisponible: NaN et compteur signalé), RAM par typeperf sinon ctypes."""
+    """Échantillon {vram, ram}. VRAM: typeperf (compteur GPU, nom anglais invariant ; NaN si absent). RAM: PrivateUsage par
+    ctypes = la valeur du compteur Private Bytes (le nom de ce compteur est localisé sous Windows non anglophone:
+    « \Processus(..)\Octets privés », donc typeperf avec le chemin anglais échoue)."""
+    ram = private_bytes_ctypes(pid)
     try:
-        return typeperf_once([vram_counter(pid), ram_counter(process_name)])
+        vram = typeperf_once([vram_counter(pid)])["vram"]
     except (HarnessError, OSError, subprocess.TimeoutExpired):
-        return {"vram": float("nan"), "ram": private_bytes_ctypes(pid)}
+        vram = float("nan")
+    return {"vram": vram, "ram": ram}

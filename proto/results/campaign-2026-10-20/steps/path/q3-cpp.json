@@ -1,0 +1,537 @@
+{
+  "checks": [
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-20",
+      "name": "fps médian [passe 1]",
+      "status": "PASS",
+      "measured": "3246.8",
+      "threshold": ">= 60",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-20",
+      "name": "p99 du temps de frame [passe 1]",
+      "status": "PASS",
+      "measured": "1.49 ms",
+      "threshold": "<= 25 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-20",
+      "name": "bornages d'horloge sur la fenêtre [passe 1]",
+      "status": "PASS",
+      "measured": "0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-21",
+      "name": "temps GPU médian [passe 1]",
+      "status": "INFO",
+      "measured": "0.15 ms",
+      "threshold": "<= 6 ms (alerte > 9)",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-20",
+      "name": "profil d'altitude du scénario path",
+      "status": "PASS",
+      "measured": "min 2 m, max 1e+26 m",
+      "threshold": "min <= 10 m, max ~ 1e26 m",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-20",
+      "name": "fps médian [passe 2]",
+      "status": "PASS",
+      "measured": "3105.6",
+      "threshold": ">= 60",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-20",
+      "name": "p99 du temps de frame [passe 2]",
+      "status": "PASS",
+      "measured": "1.55 ms",
+      "threshold": "<= 25 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-20",
+      "name": "bornages d'horloge sur la fenêtre [passe 2]",
+      "status": "PASS",
+      "measured": "0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-21",
+      "name": "temps GPU médian [passe 2]",
+      "status": "INFO",
+      "measured": "0.16 ms",
+      "threshold": "<= 6 ms (alerte > 9)",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-20",
+      "name": "profil d'altitude du scénario path",
+      "status": "PASS",
+      "measured": "min 2 m, max 1e+26 m",
+      "threshold": "min <= 10 m, max ~ 1e26 m",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "§4.3",
+      "name": "marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "FIRST_FRAME puis DONE, une fois chacun",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "pas de plantage (code de sortie 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-20",
+      "name": "fps médian [passe 3]",
+      "status": "PASS",
+      "measured": "3105.6",
+      "threshold": ">= 60",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-20",
+      "name": "p99 du temps de frame [passe 3]",
+      "status": "PASS",
+      "measured": "1.56 ms",
+      "threshold": "<= 25 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-20",
+      "name": "bornages d'horloge sur la fenêtre [passe 3]",
+      "status": "PASS",
+      "measured": "0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-21",
+      "name": "temps GPU médian [passe 3]",
+      "status": "INFO",
+      "measured": "0.16 ms",
+      "threshold": "<= 6 ms (alerte > 9)",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-20",
+      "name": "profil d'altitude du scénario path",
+      "status": "PASS",
+      "measured": "min 2 m, max 1e+26 m",
+      "threshold": "min <= 10 m, max ~ 1e26 m",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-30",
+      "name": "pic RAM (Private Bytes)",
+      "status": "PASS",
+      "measured": "479 Mo",
+      "threshold": "<= 4 Go",
+      "tol": "ENF-04",
+      "detail": "86 échantillons",
+      "data": {}
+    },
+    {
+      "ca": "CA-30",
+      "name": "pic VRAM (Dedicated Usage)",
+      "status": "PASS",
+      "measured": "329 Mo",
+      "threshold": "<= 4 Go",
+      "tol": "ENF-04",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-21",
+      "name": "temps GPU médian (3 passes)",
+      "status": "INFO",
+      "measured": "0.16 ms",
+      "threshold": "cible <= 6 ms, alerte > 9",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "variant": "cpp",
+  "perf": {
+    "gpuMedianMs": 0.16404,
+    "gpuByDecade": {
+      "0": {
+        "frames": 30372,
+        "atmosphere_lut": 0.02428,
+        "atmosphere": 0.0796,
+        "galaxy": 8e-05,
+        "planets": 0.22552,
+        "stars": 0.03708,
+        "tonemap": 0.06244,
+        "total": 0.4434,
+        "ui": 0.01256
+      },
+      "1": {
+        "frames": 17351,
+        "atmosphere_lut": 0.02492,
+        "atmosphere": 0.07788,
+        "galaxy": 8e-05,
+        "planets": 0.22464,
+        "stars": 0.03716,
+        "tonemap": 0.06236,
+        "total": 0.44244,
+        "ui": 0.01256
+      },
+      "2": {
+        "frames": 12798,
+        "atmosphere_lut": 0.02632,
+        "atmosphere": 0.07808,
+        "galaxy": 8e-05,
+        "planets": 0.2246,
+        "stars": 0.03708,
+        "tonemap": 0.0632,
+        "total": 0.44464,
+        "ui": 0.01256
+      },
+      "3": {
+        "frames": 10789,
+        "atmosphere_lut": 0.02832,
+        "atmosphere": 0.0782,
+        "galaxy": 8e-05,
+        "planets": 0.22456,
+        "stars": 0.03612,
+        "tonemap": 0.06488,
+        "total": 0.44736,
+        "ui": 0.01256
+      },
+      "4": {
+        "frames": 9453,
+        "atmosphere_lut": 0.03656,
+        "atmosphere": 0.07792,
+        "galaxy": 8e-05,
+        "planets": 0.22828,
+        "stars": 0.03712,
+        "tonemap": 0.06326000000000001,
+        "total": 0.458,
+        "ui": 0.01252
+      },
+      "5": {
+        "frames": 2308,
+        "atmosphere_lut": 0.00224,
+        "atmosphere": 1.92949,
+        "galaxy": 0.00012,
+        "planets": 0.19058,
+        "stars": 0.037919999999999995,
+        "tonemap": 0.06924,
+        "total": 2.27014,
+        "ui": 0.01376
+      },
+      "6": {
+        "frames": 2987,
+        "atmosphere_lut": 0.00224,
+        "atmosphere": 1.26474,
+        "galaxy": 0.00012,
+        "planets": 0.14592,
+        "stars": 0.03724,
+        "tonemap": 0.06984,
+        "total": 1.56,
+        "ui": 0.0136
+      },
+      "7": {
+        "frames": 12040,
+        "atmosphere_lut": 0.00208,
+        "atmosphere": 0.06308,
+        "galaxy": 8e-05,
+        "planets": 0.02532,
+        "stars": 0.03864,
+        "tonemap": 0.06096,
+        "total": 0.20252,
+        "ui": 0.01252
+      },
+      "8": {
+        "frames": 14829,
+        "atmosphere_lut": 0.00212,
+        "atmosphere": 0.01708,
+        "galaxy": 0.00012,
+        "planets": 0.01364,
+        "stars": 0.03632,
+        "tonemap": 0.06744,
+        "total": 0.15304,
+        "ui": 0.01284
+      },
+      "9": {
+        "frames": 14359,
+        "atmosphere_lut": 0.00232,
+        "atmosphere": 0.01804,
+        "galaxy": 0.00012,
+        "planets": 0.01184,
+        "stars": 0.04316,
+        "tonemap": 0.07188,
+        "total": 0.16144,
+        "ui": 0.0136
+      },
+      "10": {
+        "frames": 13476,
+        "atmosphere_lut": 0.0026,
+        "atmosphere": 0.00172,
+        "galaxy": 0.00012,
+        "planets": 0.01484,
+        "stars": 0.04876,
+        "tonemap": 0.07905999999999999,
+        "total": 0.166,
+        "ui": 0.01472
+      },
+      "11": {
+        "frames": 13770,
+        "atmosphere_lut": 0.00256,
+        "atmosphere": 0.00128,
+        "galaxy": 0.00012,
+        "planets": 0.0144,
+        "stars": 0.04416,
+        "tonemap": 0.07988,
+        "total": 0.15904,
+        "ui": 0.01436
+      },
+      "12": {
+        "frames": 13599,
+        "atmosphere_lut": 0.00252,
+        "atmosphere": 0.00112,
+        "galaxy": 0.00012,
+        "planets": 0.01544,
+        "stars": 0.0432,
+        "tonemap": 0.08096,
+        "total": 0.15872,
+        "ui": 0.01428
+      },
+      "13": {
+        "frames": 13440,
+        "atmosphere_lut": 0.00256,
+        "atmosphere": 0.00172,
+        "galaxy": 0.00012,
+        "planets": 0.01596,
+        "stars": 0.04788,
+        "tonemap": 0.07616,
+        "total": 0.15976,
+        "ui": 0.01428
+      },
+      "14": {
+        "frames": 13601,
+        "atmosphere_lut": 0.00248,
+        "atmosphere": 0.00168,
+        "galaxy": 0.00012,
+        "planets": 0.0152,
+        "stars": 0.04752,
+        "tonemap": 0.07524,
+        "total": 0.15752,
+        "ui": 0.01436
+      },
+      "15": {
+        "frames": 13727,
+        "atmosphere_lut": 0.00256,
+        "atmosphere": 0.00176,
+        "galaxy": 0.00012,
+        "planets": 0.014,
+        "stars": 0.04956,
+        "tonemap": 0.07832,
+        "total": 0.16256,
+        "ui": 0.01472
+      },
+      "16": {
+        "frames": 13948,
+        "atmosphere_lut": 0.0026,
+        "atmosphere": 0.00172,
+        "galaxy": 0.00012,
+        "planets": 0.01376,
+        "stars": 0.0488,
+        "tonemap": 0.07756,
+        "total": 0.15976,
+        "ui": 0.01456
+      },
+      "17": {
+        "frames": 14077,
+        "atmosphere_lut": 0.0026,
+        "atmosphere": 0.00176,
+        "galaxy": 0.00012,
+        "planets": 0.01396,
+        "stars": 0.04948,
+        "tonemap": 0.07848,
+        "total": 0.162,
+        "ui": 0.01468
+      },
+      "18": {
+        "frames": 14757,
+        "atmosphere_lut": 0.00248,
+        "atmosphere": 0.00168,
+        "galaxy": 0.00012,
+        "planets": 0.01348,
+        "stars": 0.05076,
+        "tonemap": 0.07504,
+        "total": 0.15868,
+        "ui": 0.01436
+      },
+      "19": {
+        "frames": 15890,
+        "atmosphere_lut": 0.0024,
+        "atmosphere": 0.00164,
+        "galaxy": 0.00012,
+        "planets": 0.01304,
+        "stars": 0.04972,
+        "tonemap": 0.07194,
+        "total": 0.1544,
+        "ui": 0.01408
+      },
+      "20": {
+        "frames": 16337,
+        "atmosphere_lut": 0.00212,
+        "atmosphere": 0.00152,
+        "galaxy": 0.03396,
+        "planets": 0.01108,
+        "stars": 0.037059999999999996,
+        "tonemap": 0.06288,
+        "total": 0.16924,
+        "ui": 0.01292
+      },
+      "21": {
+        "frames": 18166,
+        "atmosphere_lut": 0.00248,
+        "atmosphere": 0.00168,
+        "galaxy": 0.00912,
+        "planets": 0.0128,
+        "stars": 0.04396,
+        "tonemap": 0.07224,
+        "total": 0.15736,
+        "ui": 0.014
+      },
+      "22": {
+        "frames": 20312,
+        "atmosphere_lut": 0.00244,
+        "atmosphere": 0.00168,
+        "galaxy": 0.01168,
+        "planets": 0.01264,
+        "stars": 0.04342,
+        "tonemap": 0.07088,
+        "total": 0.15564,
+        "ui": 0.01392
+      },
+      "23": {
+        "frames": 23636,
+        "atmosphere_lut": 0.00236,
+        "atmosphere": 0.00164,
+        "galaxy": 0.01504,
+        "planets": 0.01212,
+        "stars": 0.04148,
+        "tonemap": 0.06836,
+        "total": 0.15564,
+        "ui": 0.01368
+      },
+      "24": {
+        "frames": 30294,
+        "atmosphere_lut": 0.00232,
+        "atmosphere": 0.0016,
+        "galaxy": 0.0148,
+        "planets": 0.01208,
+        "stars": 0.04156,
+        "tonemap": 0.06808,
+        "total": 0.15504,
+        "ui": 0.01364
+      },
+      "25": {
+        "frames": 69982,
+        "atmosphere_lut": 0.00236,
+        "atmosphere": 0.00164,
+        "galaxy": 0.01488,
+        "planets": 0.0122,
+        "stars": 0.04176,
+        "tonemap": 0.0684,
+        "total": 0.15568,
+        "ui": 0.01376
+      }
+    }
+  }
+}

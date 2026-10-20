@@ -65,6 +65,16 @@ def frame_stats(frames: dict[str, list[float]]) -> dict:
     }
 
 
+def gpu_by_decade(frames: dict[str, list[float]]) -> dict[int, dict]:
+    """Médianes GPU (par passe) par décade d'altitude de la caméra : décade d = [10^d ; 10^(d+1)[ m, d = floor(log10 h)."""
+    groups: dict[int, list[int]] = {}
+    for i, h in enumerate(frames["cam_altitude_m"]):
+        if h > 0 and math.isfinite(h):
+            groups.setdefault(math.floor(math.log10(h)), []).append(i)
+    cols = sorted(c for c in frames if c.startswith("gpu_") and c.endswith("_ms"))
+    return {d: {"frames": len(ix), **{c[4:-3]: median([frames[c][i] for i in ix]) for c in cols}} for d, ix in sorted(groups.items())}
+
+
 def check_path_run(stats: dict, label: str = "") -> list[Check]:
     """CA-20 pour un passage `path` ; CA-21 (temps GPU médian, consigné, alerte > 9 ms)."""
     tag = f" [{label}]" if label else ""

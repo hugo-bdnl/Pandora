@@ -1,0 +1,27 @@
+{
+  "date": "2026-10-20",
+  "config": {
+    "cpu": "AMD Ryzen 5 5500                               ",
+    "gpu": {
+      "Name": "AMD Radeon RX 6700",
+      "DriverVersion": "32.0.21045.5002",
+      "CurrentHorizontalResolution": 1920,
+      "CurrentVerticalResolution": 1080,
+      "CurrentRefreshRate": 165
+    },
+    "ramGiB": 15.9,
+    "os": {
+      "Caption": "Microsoft Windows 11 Professionnel",
+      "Version": "10.0.26300"
+    },
+    "power": "GUID du mode de gestion de l'alimentationÿ: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (Haute performance)"
+  },
+  "perf": {
+    "rs": {
+      "submitMedianMs": 3.4648
+    },
+    "cpp": {
+      "submitMedianMs": 1.3802
+    }
+  }
+}

@@ -1,0 +1,603 @@
+{
+  "date": "2026-10-20",
+  "config": {
+    "cpu": "AMD Ryzen 5 5500                               ",
+    "gpu": {
+      "Name": "AMD Radeon RX 6700",
+      "DriverVersion": "32.0.21045.5002",
+      "CurrentHorizontalResolution": 1920,
+      "CurrentVerticalResolution": 1080,
+      "CurrentRefreshRate": 165
+    },
+    "ramGiB": 15.9,
+    "os": {
+      "Caption": "Microsoft Windows 11 Professionnel",
+      "Version": "10.0.26300"
+    },
+    "power": "GUID du mode de gestion de l'alimentationÿ: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (Haute performance)"
+  },
+  "perf": {
+    "rs": {
+      "gpuMedianMs": 0.99623,
+      "gpuByDecade": {
+        "0": {
+          "frames": 3119,
+          "atmosphere_lut": 0.09772,
+          "atmosphere": 0.12248,
+          "galaxy": 0.00192,
+          "planets": 0.72008,
+          "stars": 0.04368,
+          "tonemap": 0.05628,
+          "total": 1.1194,
+          "ui": 0.01696
+        },
+        "1": {
+          "frames": 1760,
+          "atmosphere_lut": 0.09808,
+          "atmosphere": 0.12494,
+          "galaxy": 0.00192,
+          "planets": 0.75146,
+          "stars": 0.04376,
+          "tonemap": 0.05684,
+          "total": 1.163725,
+          "ui": 0.01708
+        },
+        "2": {
+          "frames": 1261,
+          "atmosphere_lut": 0.098,
+          "atmosphere": 0.12408,
+          "galaxy": 0.00192,
+          "planets": 0.7284,
+          "stars": 0.04388,
+          "tonemap": 0.05656,
+          "total": 1.15164,
+          "ui": 0.01696
+        },
+        "3": {
+          "frames": 993,
+          "atmosphere_lut": 0.09864,
+          "atmosphere": 0.1366,
+          "galaxy": 0.00192,
+          "planets": 0.83259,
+          "stars": 0.04456,
+          "tonemap": 0.05692,
+          "total": 1.30644,
+          "ui": 0.01728
+        },
+        "4": {
+          "frames": 1004,
+          "atmosphere_lut": 0.09708,
+          "atmosphere": 0.12288,
+          "galaxy": 0.00192,
+          "planets": 0.7126600000000001,
+          "stars": 0.04456,
+          "tonemap": 0.0564,
+          "total": 1.13742,
+          "ui": 0.01696
+        },
+        "5": {
+          "frames": 775,
+          "atmosphere_lut": 0.04536,
+          "atmosphere": 0.61268,
+          "galaxy": 0.00192,
+          "planets": 0.73972,
+          "stars": 0.04496,
+          "tonemap": 0.05592,
+          "total": 1.53006,
+          "ui": 0.01704
+        },
+        "6": {
+          "frames": 611,
+          "atmosphere_lut": 0.04552,
+          "atmosphere": 0.99141,
+          "galaxy": 0.00192,
+          "planets": 0.77028,
+          "stars": 0.04628,
+          "tonemap": 0.05668,
+          "total": 1.97076,
+          "ui": 0.01732
+        },
+        "7": {
+          "frames": 787,
+          "atmosphere_lut": 0.0452,
+          "atmosphere": 0.34432,
+          "galaxy": 0.00192,
+          "planets": 0.64212,
+          "stars": 0.04728,
+          "tonemap": 0.05552,
+          "total": 1.28008,
+          "ui": 0.017
+        },
+        "8": {
+          "frames": 734,
+          "atmosphere_lut": 0.04594,
+          "atmosphere": 0.16648000000000002,
+          "galaxy": 0.00204,
+          "planets": 0.7634799999999999,
+          "stars": 0.04954,
+          "tonemap": 0.058679999999999996,
+          "total": 1.25617,
+          "ui": 0.01772
+        },
+        "9": {
+          "frames": 923,
+          "atmosphere_lut": 0.0024,
+          "atmosphere": 0.00136,
+          "galaxy": 0.002,
+          "planets": 0.70108,
+          "stars": 0.05064,
+          "tonemap": 0.0574,
+          "total": 0.92312,
+          "ui": 0.01744
+        },
+        "10": {
+          "frames": 946,
+          "atmosphere_lut": 0.00236,
+          "atmosphere": 0.00128,
+          "galaxy": 0.002,
+          "planets": 0.6825,
+          "stars": 0.0506,
+          "tonemap": 0.05796,
+          "total": 0.86534,
+          "ui": 0.0172
+        },
+        "11": {
+          "frames": 763,
+          "atmosphere_lut": 0.0024,
+          "atmosphere": 0.0014,
+          "galaxy": 0.00228,
+          "planets": 0.74828,
+          "stars": 0.0656,
+          "tonemap": 0.06284,
+          "total": 1.05582,
+          "ui": 0.01836
+        },
+        "12": {
+          "frames": 899,
+          "atmosphere_lut": 0.0024,
+          "atmosphere": 0.00136,
+          "galaxy": 0.0022,
+          "planets": 0.70232,
+          "stars": 0.05304,
+          "tonemap": 0.06184,
+          "total": 0.89388,
+          "ui": 0.01776
+        },
+        "13": {
+          "frames": 933,
+          "atmosphere_lut": 0.0024,
+          "atmosphere": 0.00128,
+          "galaxy": 0.00228,
+          "planets": 0.66556,
+          "stars": 0.05308,
+          "tonemap": 0.06244,
+          "total": 0.86,
+          "ui": 0.01724
+        },
+        "14": {
+          "frames": 849,
+          "atmosphere_lut": 0.0024,
+          "atmosphere": 0.0014,
+          "galaxy": 0.00228,
+          "planets": 0.7208,
+          "stars": 0.05528,
+          "tonemap": 0.0624,
+          "total": 0.91828,
+          "ui": 0.0182
+        },
+        "15": {
+          "frames": 949,
+          "atmosphere_lut": 0.00236,
+          "atmosphere": 0.00128,
+          "galaxy": 0.00228,
+          "planets": 0.64448,
+          "stars": 0.0528,
+          "tonemap": 0.06188,
+          "total": 0.83072,
+          "ui": 0.01704
+        },
+        "16": {
+          "frames": 986,
+          "atmosphere_lut": 0.00236,
+          "atmosphere": 0.00124,
+          "galaxy": 0.00228,
+          "planets": 0.6093200000000001,
+          "stars": 0.0524,
+          "tonemap": 0.06236,
+          "total": 0.79478,
+          "ui": 0.01676
+        },
+        "17": {
+          "frames": 979,
+          "atmosphere_lut": 0.0024,
+          "atmosphere": 0.00124,
+          "galaxy": 0.002,
+          "planets": 0.64304,
+          "stars": 0.05324,
+          "tonemap": 0.05636,
+          "total": 0.82692,
+          "ui": 0.01704
+        },
+        "18": {
+          "frames": 903,
+          "atmosphere_lut": 0.00244,
+          "atmosphere": 0.00136,
+          "galaxy": 0.00204,
+          "planets": 0.75206,
+          "stars": 0.06936,
+          "tonemap": 0.05956,
+          "total": 1.06128,
+          "ui": 0.01816
+        },
+        "19": {
+          "frames": 1105,
+          "atmosphere_lut": 0.0024,
+          "atmosphere": 0.002,
+          "galaxy": 0.00136,
+          "planets": 0.65504,
+          "stars": 0.00128,
+          "tonemap": 0.05264,
+          "total": 0.77768,
+          "ui": 0.01704
+        },
+        "20": {
+          "frames": 1076,
+          "atmosphere_lut": 0.00236,
+          "atmosphere": 0.00124,
+          "galaxy": 0.14638,
+          "planets": 0.62892,
+          "stars": 0.00124,
+          "tonemap": 0.05252,
+          "total": 0.92274,
+          "ui": 0.0168
+        },
+        "21": {
+          "frames": 1245,
+          "atmosphere_lut": 0.00236,
+          "atmosphere": 0.00124,
+          "galaxy": 0.06512,
+          "planets": 0.61772,
+          "stars": 0.00124,
+          "tonemap": 0.051,
+          "total": 0.80332,
+          "ui": 0.01664
+        },
+        "22": {
+          "frames": 1335,
+          "atmosphere_lut": 0.00236,
+          "atmosphere": 0.00124,
+          "galaxy": 0.13592,
+          "planets": 0.61072,
+          "stars": 0.00124,
+          "tonemap": 0.05092,
+          "total": 0.86616,
+          "ui": 0.0166
+        },
+        "23": {
+          "frames": 1539,
+          "atmosphere_lut": 0.00236,
+          "atmosphere": 0.00124,
+          "galaxy": 0.15168,
+          "planets": 0.6264,
+          "stars": 0.00124,
+          "tonemap": 0.05076,
+          "total": 0.87616,
+          "ui": 0.01672
+        },
+        "24": {
+          "frames": 2052,
+          "atmosphere_lut": 0.00236,
+          "atmosphere": 0.00128,
+          "galaxy": 0.01196,
+          "planets": 0.6593,
+          "stars": 0.00128,
+          "tonemap": 0.05344,
+          "total": 0.79138,
+          "ui": 0.0172
+        },
+        "25": {
+          "frames": 4816,
+          "atmosphere_lut": 0.00236,
+          "atmosphere": 0.00132,
+          "galaxy": 0.01204,
+          "planets": 0.66826,
+          "stars": 0.00132,
+          "tonemap": 0.05336,
+          "total": 0.8026,
+          "ui": 0.01732
+        }
+      }
+    },
+    "cpp": {
+      "gpuMedianMs": 0.16092,
+      "gpuByDecade": {
+        "0": {
+          "frames": 10123,
+          "atmosphere_lut": 0.0244,
+          "atmosphere": 0.07968,
+          "galaxy": 8e-05,
+          "planets": 0.22576,
+          "stars": 0.03708,
+          "tonemap": 0.06248,
+          "total": 0.44372,
+          "ui": 0.0126
+        },
+        "1": {
+          "frames": 5773,
+          "atmosphere_lut": 0.02496,
+          "atmosphere": 0.07792,
+          "galaxy": 8e-05,
+          "planets": 0.2248,
+          "stars": 0.03716,
+          "tonemap": 0.06236,
+          "total": 0.4426,
+          "ui": 0.0126
+        },
+        "2": {
+          "frames": 4268,
+          "atmosphere_lut": 0.02656,
+          "atmosphere": 0.07812,
+          "galaxy": 8e-05,
+          "planets": 0.22504,
+          "stars": 0.03708,
+          "tonemap": 0.0632,
+          "total": 0.44504,
+          "ui": 0.0126
+        },
+        "3": {
+          "frames": 3594,
+          "atmosphere_lut": 0.02856,
+          "atmosphere": 0.07824,
+          "galaxy": 8e-05,
+          "planets": 0.22484,
+          "stars": 0.03612,
+          "tonemap": 0.06506,
+          "total": 0.44802,
+          "ui": 0.0126
+        },
+        "4": {
+          "frames": 3146,
+          "atmosphere_lut": 0.03664,
+          "atmosphere": 0.07796,
+          "galaxy": 8e-05,
+          "planets": 0.22828,
+          "stars": 0.03712,
+          "tonemap": 0.0634,
+          "total": 0.45816,
+          "ui": 0.0126
+        },
+        "5": {
+          "frames": 770,
+          "atmosphere_lut": 0.00224,
+          "atmosphere": 1.9237799999999998,
+          "galaxy": 0.00012,
+          "planets": 0.19096,
+          "stars": 0.03962,
+          "tonemap": 0.06916,
+          "total": 2.26173,
+          "ui": 0.01388
+        },
+        "6": {
+          "frames": 996,
+          "atmosphere_lut": 0.00224,
+          "atmosphere": 1.258435,
+          "galaxy": 0.00012,
+          "planets": 0.14644,
+          "stars": 0.03736,
+          "tonemap": 0.06984,
+          "total": 1.562,
+          "ui": 0.01376
+        },
+        "7": {
+          "frames": 4008,
+          "atmosphere_lut": 0.00208,
+          "atmosphere": 0.06316,
+          "galaxy": 8e-05,
+          "planets": 0.02494,
+          "stars": 0.038720000000000004,
+          "tonemap": 0.06098,
+          "total": 0.20276,
+          "ui": 0.01264
+        },
+        "8": {
+          "frames": 4778,
+          "atmosphere_lut": 0.0022,
+          "atmosphere": 0.01776,
+          "galaxy": 0.00012,
+          "planets": 0.01408,
+          "stars": 0.03776,
+          "tonemap": 0.06828,
+          "total": 0.15604,
+          "ui": 0.01312
+        },
+        "9": {
+          "frames": 4652,
+          "atmosphere_lut": 0.00236,
+          "atmosphere": 0.01824,
+          "galaxy": 0.00012,
+          "planets": 0.01212,
+          "stars": 0.04352,
+          "tonemap": 0.07284,
+          "total": 0.16296,
+          "ui": 0.0138
+        },
+        "10": {
+          "frames": 4473,
+          "atmosphere_lut": 0.00256,
+          "atmosphere": 0.00176,
+          "galaxy": 0.00012,
+          "planets": 0.01436,
+          "stars": 0.04824,
+          "tonemap": 0.07708,
+          "total": 0.16208,
+          "ui": 0.0146
+        },
+        "11": {
+          "frames": 4888,
+          "atmosphere_lut": 0.00236,
+          "atmosphere": 0.00128,
+          "galaxy": 0.00012,
+          "planets": 0.0132,
+          "stars": 0.04016,
+          "tonemap": 0.07242000000000001,
+          "total": 0.1444,
+          "ui": 0.01372
+        },
+        "12": {
+          "frames": 4686,
+          "atmosphere_lut": 0.00232,
+          "atmosphere": 0.00108,
+          "galaxy": 0.00012,
+          "planets": 0.01396,
+          "stars": 0.03816,
+          "tonemap": 0.0754,
+          "total": 0.14626,
+          "ui": 0.01372
+        },
+        "13": {
+          "frames": 4365,
+          "atmosphere_lut": 0.0026,
+          "atmosphere": 0.00176,
+          "galaxy": 0.00012,
+          "planets": 0.01664,
+          "stars": 0.04968,
+          "tonemap": 0.07888,
+          "total": 0.16544,
+          "ui": 0.01476
+        },
+        "14": {
+          "frames": 4363,
+          "atmosphere_lut": 0.0026,
+          "atmosphere": 0.00176,
+          "galaxy": 0.00012,
+          "planets": 0.01596,
+          "stars": 0.04952,
+          "tonemap": 0.07872,
+          "total": 0.16376,
+          "ui": 0.0148
+        },
+        "15": {
+          "frames": 4375,
+          "atmosphere_lut": 0.00276,
+          "atmosphere": 0.0018,
+          "galaxy": 0.00016,
+          "planets": 0.01444,
+          "stars": 0.05112,
+          "tonemap": 0.08148,
+          "total": 0.16752,
+          "ui": 0.01508
+        },
+        "16": {
+          "frames": 4681,
+          "atmosphere_lut": 0.00256,
+          "atmosphere": 0.00172,
+          "galaxy": 0.00012,
+          "planets": 0.01372,
+          "stars": 0.04896,
+          "tonemap": 0.07772,
+          "total": 0.16016,
+          "ui": 0.0146
+        },
+        "17": {
+          "frames": 4972,
+          "atmosphere_lut": 0.00244,
+          "atmosphere": 0.00168,
+          "galaxy": 0.00012,
+          "planets": 0.01324,
+          "stars": 0.04752,
+          "tonemap": 0.07278000000000001,
+          "total": 0.15314,
+          "ui": 0.0142
+        },
+        "18": {
+          "frames": 5156,
+          "atmosphere_lut": 0.00232,
+          "atmosphere": 0.0016,
+          "galaxy": 0.00012,
+          "planets": 0.01252,
+          "stars": 0.0476,
+          "tonemap": 0.06872,
+          "total": 0.14708,
+          "ui": 0.01388
+        },
+        "19": {
+          "frames": 5353,
+          "atmosphere_lut": 0.00236,
+          "atmosphere": 0.00164,
+          "galaxy": 0.00012,
+          "planets": 0.01308,
+          "stars": 0.04936,
+          "tonemap": 0.07028,
+          "total": 0.15156,
+          "ui": 0.01412
+        },
+        "20": {
+          "frames": 5461,
+          "atmosphere_lut": 0.00208,
+          "atmosphere": 0.00152,
+          "galaxy": 0.03176,
+          "planets": 0.01084,
+          "stars": 0.03604,
+          "tonemap": 0.06232,
+          "total": 0.16932,
+          "ui": 0.01292
+        },
+        "21": {
+          "frames": 6053,
+          "atmosphere_lut": 0.00244,
+          "atmosphere": 0.00168,
+          "galaxy": 0.00936,
+          "planets": 0.01284,
+          "stars": 0.04388,
+          "tonemap": 0.07248,
+          "total": 0.15912,
+          "ui": 0.01416
+        },
+        "22": {
+          "frames": 6789,
+          "atmosphere_lut": 0.00236,
+          "atmosphere": 0.00164,
+          "galaxy": 0.01112,
+          "planets": 0.0124,
+          "stars": 0.04248,
+          "tonemap": 0.06928,
+          "total": 0.15368,
+          "ui": 0.01396
+        },
+        "23": {
+          "frames": 7932,
+          "atmosphere_lut": 0.00228,
+          "atmosphere": 0.0016,
+          "galaxy": 0.01432,
+          "planets": 0.0118,
+          "stars": 0.04024,
+          "tonemap": 0.06624,
+          "total": 0.15104,
+          "ui": 0.01352
+        },
+        "24": {
+          "frames": 10079,
+          "atmosphere_lut": 0.00228,
+          "atmosphere": 0.0016,
+          "galaxy": 0.01416,
+          "planets": 0.0118,
+          "stars": 0.03992,
+          "tonemap": 0.06584,
+          "total": 0.15012,
+          "ui": 0.01356
+        },
+        "25": {
+          "frames": 23610,
+          "atmosphere_lut": 0.00228,
+          "atmosphere": 0.0016,
+          "galaxy": 0.01432,
+          "planets": 0.01184,
+          "stars": 0.04044,
+          "tonemap": 0.06624,
+          "total": 0.1512,
+          "ui": 0.01356
+        }
+      }
+    }
+  }
+}

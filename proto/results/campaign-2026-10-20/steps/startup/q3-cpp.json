@@ -1,0 +1,25 @@
+{
+  "checks": [
+    {
+      "ca": "CA-31",
+      "name": "démarrage jusqu'à PANDORA_FIRST_FRAME (médiane de 5)",
+      "status": "PASS",
+      "measured": "1.15 s",
+      "threshold": "<= 5 s",
+      "tol": "ENF-03",
+      "detail": "",
+      "data": {
+        "durationsS": [
+          1.195075399999041,
+          1.130588700005319,
+          1.1512512000044808,
+          1.1500510000041686,
+          1.1557805999764241
+        ]
+      }
+    }
+  ],
+  "failed": false,
+  "variant": "cpp",
+  "perf": {}
+}
