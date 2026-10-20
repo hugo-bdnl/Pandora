@@ -89,7 +89,15 @@ _Mis à jour : 2026-10-20_
    **Owner, CA-26 (éliminatoire, D)** : captures `proto/results/q2-captures-owner/{rs,cpp}/`. Points : Soleil = point
    en shot 4, galaxie factice en losange (shot 5), shot 6 point compact, cadrages des shots 2–3 différents entre
    variantes (rs : océan, sans continent visible ; cpp : textures floues), gain étoiles +14,3 mag non appliqué au Soleil.
-   **CA-26 validé par l'owner (D35)**, réserves en Q4. **Q3 en cours** (qa-engineer, PC au repos), puis Q4.
+   **CA-26 validé par l'owner (D35)**, réserves en Q4.
+   **Q3 faite** (`46ca237`, `proto/results/campaign-2026-10-20/q3.md`) : aucun FAIL. CA-14 rs 3,91 / cpp 3,57 (hachage
+   unique, identique rs/cpp) ; CA-13 `bench` 1,57× / 1,73× (TS du jour 0,538 an/s ; `r1` TS 60,8 an/s, 4× la réf. du
+   12/10 mesurée sous charge) ; `path` 588 / 3106 fps ; `cpu_submit_ms` 3,42 / 1,39 ms ; démarrage 0,67 / 1,15 s ;
+   build incrémental 31,2 / 4,4 s (ALERT rs > 15 s). À expliquer en Q4 : `drawcalls` rs plafonné à 165 fps (fréquence
+   écran) malgré `immediate` ; binaires de campagne « -dirty » (commentaire `ias15`, confirmation sur binaires propres
+   cohérente à 6 %) ; chien de garde rs 1/16 (ALERT ouverte). Plan d'alimentation passé en « Haute performance »
+   pendant la campagne puis rétabli (vérifié : « Utilisation normale »).
+   **Q4 en cours** (qa-engineer) : rapport final et indices § 9, puis décision owner rs/cpp.
 5. Puis : choix final du langage (owner) et ADR de plateforme.
 6. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
 
