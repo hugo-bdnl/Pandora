@@ -73,7 +73,7 @@ def sim_checks(cli: SimCli, shared: Path, cli_debug: SimCli | None, r1_years: fl
 
 
 SCENARIOS = {  # scénario -> (durée s, chauffe s)
-    "path": (60, 10), "jitter": (60, 10), "zfight": (20, 5), "shots": (10, 5), "stars": (10, 5),
+    "path": (60, 10), "jitter": (60, 10), "zfight": (20, 5), "drawcalls": (60, 10), "shots": (10, 5), "stars": (10, 5),
 }
 
 
@@ -98,6 +98,10 @@ def app_checks(variant: str, exe: list[str], profile: str, out_root: Path, share
             out.append(Check("§4.3", f"sorties {scn} [{tag}]", FAIL, "", "run.json + frames.csv conformes", detail=str(exc)))
             continue
         out.append(apprun.check_run_params(rj, scn, dur * duration_scale, warm * duration_scale))
+        out += _guard_list(lambda: [apprun.check_warp_default(rj, frames, scn, warm * duration_scale)]
+                           + apprun.check_physics_json(rj, frames, scn), "§4.3", scn)
+        if scn == "drawcalls":
+            out.append(apprun.check_submit_definition(frames, scn))
         if validation == "on" and scn in ("path", "jitter", "zfight", "shots"):
             out.append(apprun.check_validation_counts(rj, f"{tag} {scn}"))
         if scn == "jitter":
@@ -108,6 +112,8 @@ def app_checks(variant: str, exe: list[str], profile: str, out_root: Path, share
             out += analysis.check_shots(d)
         elif scn == "stars":
             out += _guard_list(lambda: analysis.check_stars(d / "stars.csv", shared / "assets" / "catalog" / "hyg-subset.csv"), "CA-27", scn)
+            if (d / "stars-offaxis.csv").exists():  # fourni par cpp seulement ; la spec ne l'exige pas
+                out += _guard_list(lambda: analysis.check_stars_offaxis(d / "stars-offaxis.csv", shared / "assets" / "catalog" / "hyg-subset.csv"), "CA-27", scn)
     return out
 
 

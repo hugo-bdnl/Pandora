@@ -8,9 +8,10 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import contracts, memcounters
+from . import analysis, contracts, memcounters
 from .errors import ContractViolation, HarnessError
 from .results import FAIL, INFO, PASS, Check, verdict
+from .stats import median
 
 STARTUP_MAX_S = 5.0
 RAM_MAX_BYTES = 4 * 2 ** 30
@@ -193,3 +194,55 @@ def check_validation_counts(run_json: dict, label: str = "") -> Check:
                  f"{v['errors']} erreur(s), {v['warnings']} avertissement(s)", "0 erreur",
                  detail=f"build {run_json['build']}, validation {'active' if v['layerActive'] else 'non demandée'}"
                  + (f"; {v['firstMessages'][:2]}" if v["errors"] else ""))
+
+
+WARP_DEFAULT_YEARS_PER_S = {"path": 1.0, "jitter": 1.0, "free": 1.0}  # autres scénarios : 0 (convention commune, § 4.3)
+JULIAN_YEAR_S = 31557600.0
+WARP_TOL = 0.02
+
+
+def check_warp_default(rj: dict, frames: dict[str, list[float]], scenario: str, warmup_s: float) -> Check:
+    """Le harnais ne passe pas --warp-years-per-s : le temps simulé doit avancer au défaut du scénario (pente de
+    sim_t_tdb_s sur la fenêtre mesurée), et run.json.warpYearsPerS, s'il existe, doit l'annoncer."""
+    want = WARP_DEFAULT_YEARS_PER_S.get(scenario, 0.0)
+    win, _ = analysis.select_window(frames, rj["durationS"], warmup_s)
+    dt = win["t_wall_s"][-1] - win["t_wall_s"][0]
+    got = (win["sim_t_tdb_s"][-1] - win["sim_t_tdb_s"][0]) / dt / JULIAN_YEAR_S
+    ok = abs(got - want) <= (WARP_TOL * want if want else 1e-6)
+    announced = rj.get("warpYearsPerS")
+    if announced is not None and not (isinstance(announced, (int, float)) and abs(announced - want) < 1e-9):
+        ok = False
+    return Check("§4.3", f"warp par défaut du scénario {scenario}", verdict(ok), f"{got:.6g} an/s (annoncé {announced})",
+                 f"{want:g} an/s" + (f" +/- {WARP_TOL:.0%}" if want else ""))
+
+
+def check_physics_json(rj: dict, frames: dict[str, list[float]], scenario: str) -> list[Check]:
+    """run.json.physics {clampCount, steps, busyRatio} et colonne sim_clamped (conventions communes G5)."""
+    ph = rj.get("physics")
+    if not isinstance(ph, dict) or any(k not in ph for k in ("clampCount", "steps", "busyRatio")):
+        return [Check("§4.3", "run.json.physics", FAIL, str(ph), "{clampCount, steps, busyRatio}")]
+    cc, st, br = ph["clampCount"], ph["steps"], ph["busyRatio"]
+    ints = all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in (cc, st))
+    br_ok = isinstance(br, (int, float)) and not isinstance(br, bool) and 0.0 <= br <= 1.0
+    ran = scenario in ("path", "jitter", "free")
+    ok = ints and br_ok and (st > 0 if ran else True) and (st == 0 if scenario == "drawcalls" else True)
+    out = [Check("§4.3", f"run.json.physics [{scenario}]", verdict(ok), f"clampCount {cc}, steps {st}, busyRatio {br}",
+                 "entiers >= 0, busyRatio dans [0 ; 1], steps > 0 si physique à 1 an/s, 0 pour drawcalls")]
+    flagged = int(sum(frames["sim_clamped"]))
+    if ints:
+        # sim_clamped et le compteur du runner mesurent le même bornage : une frame bornée implique un compteur non nul
+        out.append(Check("§4.3", f"sim_clamped cohérent avec physics.clampCount [{scenario}]",
+                         verdict(flagged == 0 or cc >= 1),
+                         f"{flagged} frame(s) bornée(s), clampCount {cc}", "frames bornées => clampCount >= 1"))
+    return out
+
+
+def check_submit_definition(frames: dict[str, list[float]], scenario: str) -> Check:
+    """CA-28 amendé : cpu_submit_ms (préparation des instances -> retour de la soumission, présentation et UI exclues) est une
+    sous-durée de la frame CPU ; nul partout = non mesuré. La borne ne prouve pas la définition, elle écarte les mesures absurdes."""
+    sub, fr = frames["cpu_submit_ms"], frames["cpu_frame_ms"]
+    over = sum(1 for a, b in zip(sub, fr) if a > b + 1e-6)
+    m = median(sub)
+    ok = over == 0 and m > 0.0
+    return Check("CA-28", f"cpu_submit_ms plausible [{scenario}]", verdict(ok), f"médiane {m:.3f} ms, {over} frame(s) submit > frame",
+                 "médiane > 0 et cpu_submit_ms <= cpu_frame_ms")

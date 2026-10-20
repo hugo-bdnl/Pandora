@@ -186,6 +186,62 @@ def check_stars(path: str | Path, catalog_csv: str | Path, *, width: int = 1920,
     return out
 
 
+OFFAXIS_MIN_DEG = 5.0  # en deçà, la visée ne sort pas du centre : le fichier n'exerce pas la projection hors centre
+
+
+def _project(d: list[float], aim: list[float], width: int, height: int) -> tuple[float, float] | None:
+    """Projection sténopé indépendante de l'application : haut de caméra au plus près de +Z ICRF (convention de la variante cpp)."""
+    f = [v / math.sqrt(sum(x * x for x in aim)) for v in aim]
+    r = [f[1], -f[0], 0.0]  # f x (0,0,1)
+    nr = math.sqrt(sum(x * x for x in r))
+    if nr < 1e-9:
+        return None
+    r = [x / nr for x in r]
+    u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]]  # r x f
+    df = sum(a * b for a, b in zip(d, f))
+    if df <= 0:
+        return None
+    focal = 1.0 / math.tan(math.radians(FOV_DEG) / 2.0)
+    nx = focal / (width / height) * sum(a * b for a, b in zip(d, r)) / df
+    ny = -focal * sum(a * b for a, b in zip(d, u)) / df
+    return (nx + 1.0) * 0.5 * width, (ny + 1.0) * 0.5 * height
+
+
+def check_stars_offaxis(path: str | Path, catalog_csv: str | Path, *, width: int = 1920, height: int = 1080) -> list[Check]:
+    """Optionnel (variante cpp) : stars-offaxis.csv, visée décalée de 6 à 24 degrés ; position attendue recalculée ici
+    depuis le catalogue et la visée enregistrée (pas depuis expected_x_px, qui vient de l'application)."""
+    header, rows = read_csv(path)
+    miss = [c for c in ("star_id", "x_px", "y_px", "aim_x", "aim_y", "aim_z") if c not in header]
+    if miss:
+        return [Check("CA-27", "projection hors centre", FAIL, "", "", detail=f"stars-offaxis.csv: colonnes manquantes {miss}")]
+    want = brightest_stars(catalog_csv)
+    got = [r["star_id"].strip() for r in rows]
+    ids_ok = got == [w["id"] for w in want]
+    out = [Check("CA-27", "hors centre : 20 étoiles les plus brillantes (ids et ordre)", verdict(ids_ok), f"{len(got)} lignes",
+                 "20 ids de mag croissante, Soleil exclu")]
+    if not ids_ok:
+        return out
+    worst, off_min, off_max, bad = 0.0, 1e9, 0.0, []
+    for r, w in zip(rows, want):
+        x, y = num(r, "x_px", "stars-offaxis.csv"), num(r, "y_px", "stars-offaxis.csv")
+        aim = [num(r, k, "stars-offaxis.csv") for k in ("aim_x", "aim_y", "aim_z")]
+        d = star_direction(w["pc"])
+        na = math.sqrt(sum(v * v for v in aim))
+        off = math.degrees(math.acos(max(-1.0, min(1.0, sum(a / na * b for a, b in zip(aim, d))))))
+        off_min, off_max = min(off_min, off), max(off_max, off)
+        exp = _project(d, aim, width, height)
+        if exp is None or not (math.isfinite(x) and math.isfinite(y)):
+            bad.append(w["id"])
+            continue
+        worst = max(worst, math.hypot(x - exp[0], y - exp[1]))
+    ok = not bad and worst <= STARS_MAX_PX
+    out.append(Check("CA-27", "hors centre : écart position projetée / projection recalculée", INFO if ok else ALERT,
+                     f"{worst:.3f} px" + (f", étoiles non mesurées/hors champ {bad}" if bad else ""), f"<= {STARS_MAX_PX} px"))
+    out.append(Check("CA-27", "hors centre : décalage de visée", verdict(off_min >= OFFAXIS_MIN_DEG),
+                     f"{off_min:.1f} à {off_max:.1f} deg", f">= {OFFAXIS_MIN_DEG:g} deg (sinon la projection hors centre n'est pas exercée)"))
+    return out
+
+
 def check_shots(out_dir: str | Path, width: int = 1920, height: int = 1080) -> list[Check]:
     """Contrôle automatique des 6 captures (présence, taille, non uniformité). Le jugement CA-26 reste à l'owner (D)."""
     from . import png

@@ -55,6 +55,24 @@ class Q2Tests(unittest.TestCase):
         self.assertTrue((self.out / "q2.json").exists() and (self.out / "q2.md").exists())
         self.assertEqual([c.ca for c in read_checks(self.out / "q2.json")], [c.ca for c in checks])
 
+    def test_q2_covers_drawcalls_and_conventions(self):
+        self.assertEqual(q2.SCENARIOS["drawcalls"], (60, 10))
+        checks = self.run_q2()
+        names = [c.name for c in checks]
+        self.assertTrue(any("drawcalls" in n and c.ca == "CA-28" for n, c in zip(names, checks)))
+        self.assertTrue(any(n.startswith("warp par défaut du scénario drawcalls") for n in names))
+        self.assertTrue(any(n.startswith("run.json.physics [path]") for n in names))
+        self.assertFalse(any("hors centre" in n for n in names))  # rs : stars-offaxis.csv absent, non exigé
+        for argv in self.out.glob("raw/*/argv.txt"):
+            self.assertNotIn("--warp-years-per-s", argv.read_text(encoding="utf-8"))
+
+    def test_q2_checks_offaxis_when_present(self):
+        old = fake_env("ok", "rs", PANDORA_FAKE_OFFAXIS="1")  # le fake produit le fichier hors centre à la demande
+        self.addCleanup(set_env, **old)
+        checks = self.run_q2()
+        self.assertEqual([c.status for c in checks if "hors centre" in c.name][:2], [PASS, "INFO"])
+        self.assertEqual([c for c in checks if c.status == FAIL], [])
+
     def test_nonconformant_variant_fails_the_right_criteria(self):
         write(self.root, ".cargo/config.toml", '[build]\nrustflags=["-C","target-cpu=native"]\n')
         old = fake_env("jitter")

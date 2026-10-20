@@ -257,3 +257,89 @@ class PngAndCountersTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConventionTests(unittest.TestCase):
+    """Conventions communes G5 : warp par défaut, run.json.physics, sim_clamped, cpu_submit_ms (CA-28 amendé), stars-offaxis."""
+
+    def outputs(self, scn, mode="ok", **extra):
+        old = fake_env(mode, **extra)
+        self.addCleanup(set_env, **old)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        d = Path(tmp.name)
+        apprun.launch(FAKE_APP, apprun.build_args(scn, d, duration_s=3.0, warmup_s=0.5), timeout_s=60)
+        rj, frames = apprun.load_app_outputs(d, "rs")
+        return d, rj, frames
+
+    def test_harness_never_passes_warp_flag(self):
+        d, _, _ = self.outputs("path")
+        self.assertNotIn("--warp-years-per-s", (d / "argv.txt").read_text(encoding="utf-8"))
+
+    def test_warp_defaults_per_scenario(self):
+        for scn in ("path", "jitter", "free", "zfight", "drawcalls", "shots", "stars"):
+            _, rj, fr = self.outputs(scn)
+            self.assertEqual(apprun.check_warp_default(rj, fr, scn, 0.5).status, PASS, scn)
+
+    def test_wrong_warp_fails(self):
+        _, rj, fr = self.outputs("drawcalls", "badwarp")  # le fake avance à 1 an/s au lieu de 0
+        self.assertEqual(apprun.check_warp_default(rj, fr, "drawcalls", 0.5).status, FAIL)
+        _, rj, fr = self.outputs("path")
+        self.assertEqual(apprun.check_warp_default(rj, fr, "shots", 0.5).status, FAIL)  # path n'est pas figé
+
+    def test_physics_block(self):
+        _, rj, fr = self.outputs("path")
+        self.assertEqual([c.status for c in apprun.check_physics_json(rj, fr, "path")], [PASS, PASS])
+        _, rj, fr = self.outputs("drawcalls")
+        self.assertEqual(apprun.check_physics_json(rj, fr, "drawcalls")[0].status, PASS)
+        _, rj, fr = self.outputs("path", "nophysics")
+        self.assertEqual(apprun.check_physics_json(rj, fr, "path")[0].status, FAIL)
+
+    def test_physics_values_are_validated(self):
+        _, rj, fr = self.outputs("path")
+        for bad in ({"clampCount": 0, "steps": 0, "busyRatio": 0.4}, {"clampCount": 0, "steps": 5, "busyRatio": 1.5},
+                    {"clampCount": -1, "steps": 5, "busyRatio": 0.1}, {"clampCount": 0, "steps": 5}):
+            self.assertEqual(apprun.check_physics_json({**rj, "physics": bad}, fr, "path")[0].status, FAIL, bad)
+
+    def test_sim_clamped_without_counter_fails(self):
+        _, rj, fr = self.outputs("path", "clamp")
+        self.assertEqual(sum(fr["sim_clamped"]), 1)
+        self.assertEqual(apprun.check_physics_json(rj, fr, "path")[1].status, PASS)
+        rj2 = {**rj, "physics": {**rj["physics"], "clampCount": 0}}
+        self.assertEqual(apprun.check_physics_json(rj2, fr, "path")[1].status, FAIL)
+
+    def test_submit_definition(self):
+        _, _, fr = self.outputs("drawcalls")
+        self.assertEqual(apprun.check_submit_definition(fr, "drawcalls").status, PASS)
+        self.assertEqual(apprun.check_submit_definition({**fr, "cpu_submit_ms": [9.9] * len(fr["cpu_frame_ms"])}, "drawcalls").status, FAIL)
+        self.assertEqual(apprun.check_submit_definition({**fr, "cpu_submit_ms": [0.0] * len(fr["cpu_frame_ms"])}, "drawcalls").status, FAIL)
+
+    def test_stars_offaxis_ok_and_biased(self):
+        d, _, _ = self.outputs("stars", PANDORA_FAKE_OFFAXIS="1")
+        self.assertEqual([c.status for c in analysis.check_stars_offaxis(d / "stars-offaxis.csv", CATALOG)], [PASS, INFO, PASS])
+        d2, _, _ = self.outputs("stars", PANDORA_FAKE_OFFAXIS="bad")
+        self.assertEqual(analysis.check_stars_offaxis(d2 / "stars-offaxis.csv", CATALOG)[1].status, ALERT)
+
+    def test_stars_offaxis_on_axis_file_is_flagged_and_missing_columns_fail(self):
+        d, _, _ = self.outputs("stars", PANDORA_FAKE_OFFAXIS="1")
+        p = d / "stars-offaxis.csv"
+        self.assertEqual(analysis.check_stars_offaxis(d / "stars.csv", CATALOG)[0].status, FAIL)  # pas d'aim_*
+        lines = p.read_text(encoding="utf-8").splitlines()
+        rows = [lines[0]]
+        for ln in lines[1:]:  # visée remplacée par la direction de l'étoile : décalage 0
+            sid = ln.split(",")[0]
+            st = next(s for s in analysis.brightest_stars(CATALOG) if s["id"] == sid)
+            dd = analysis.star_direction(st["pc"])
+            rows.append(f"{sid},960,540,{dd[0]:.9f},{dd[1]:.9f},{dd[2]:.9f}")
+        p.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        self.assertEqual(analysis.check_stars_offaxis(p, CATALOG)[2].status, FAIL)
+
+    def test_reference_projection_hand_computed(self):
+        import math
+        t = math.radians(10.0)
+        x, y = analysis._project([math.cos(t), math.sin(t), 0.0], [1.0, 0.0, 0.0], 1920, 1080)  # visée +X, haut +Z, +Y à gauche
+        self.assertAlmostEqual(x, (1 - (1 / math.tan(math.radians(30))) / (16 / 9) * math.tan(t)) / 2 * 1920, places=6)
+        self.assertAlmostEqual(x, 795.08, delta=0.01)
+        self.assertAlmostEqual(y, 540.0, places=6)
+        z = analysis._project([math.cos(t), 0.0, math.sin(t)], [1.0, 0.0, 0.0], 1920, 1080)  # au-dessus : y image plus petit
+        self.assertLess(z[1], 540.0)
