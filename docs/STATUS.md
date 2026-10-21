@@ -4,7 +4,7 @@ _Mis à jour : 2026-10-21_
 
 ## Phase
 
-**E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` depuis `main`. A0, A1, L0 faits ; Q0 et R0 en cours.
+**E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` depuis `main`. A0, A1, L0, Q0 faits ; R0 livré, revue à faire.
 
 ## Cap
 
@@ -41,8 +41,15 @@ _Mis à jour : 2026-10-21_
 
 ## En cours
 
-- Q0 (qa-engineer) : harnais sous `tools/`, mesure de build CA-12, `tools/package/` (W-1).
-- R0 (render-dev) : socle de rendu, `coords`, `win-dialog`, `pandora-lab` en mode `Driver`, CA-66, CA-67.
+- R0 (render-dev) : **livré, non commité, revue à faire**. Preuves de l'agent : nextest 285/285, clippy (+ `-F`),
+  fmt, deny à 0 ; CA-66 (dialogue injectée), CA-67 (jitter 0 px, contrôle négatif f32, zfight 0 px bleu),
+  CA-50 volet coords. Capture et mesures `path` restées dans le scratchpad de l'ancienne session (à refaire
+  si besoin). Écarts au contrat (additions) et 2 lignes hors périmètre dans `i18n` (`keys/mod.rs`,
+  `catalog.rs`) à juger en revue. Raccourci `lab/src/bodies.rs` (orbites circulaires) à remplacer par
+  `sim::runner` en P1. fps instable d'un run à l'autre (70 contre 270), cause inconnue.
+- Déplacement du projet de `C:\Users\Hugo\Documents\Projects\` vers D: (disque C: saturé), avec l'owner.
+  Ensuite : nouvelle session Claude Code dans le nouveau chemin, rebuild complet, corriger
+  `.vscode/settings.json` (chemin `cmake.sourceDirectory` en dur, non versionné).
 
 ## Fait (E1.1)
 
@@ -50,12 +57,13 @@ _Mis à jour : 2026-10-21_
 - A0 : arborescence (16 crates + `win-dialog`), contrat d'API, ADR-0011 à 0018 (`a77b1f9`), acceptés (D41).
 - A1 : Soleil (R0 GRAVITY 2021, M_V 4,81), étoiles Gaia DR3 G ≤ 10 + Hipparcos (bande V, J2016,0), 10⁴
   masses-tests, TOL-38 à TOL-40, `dt_max` dans l'état de reprise (`fa4da8b`).
+- Q0 : harnais `tools/` et dossier portable, 86 tests (`9529451`).
 - L0 : squelette 17 crates, tests de graphe, règles D1–D7, garde FMA (`ac4f38e`).
 - Décisions owner du 2026-10-21 : D41 (ADR 0011–0018), D42 (T0 1976–2076), D43 (époques masses-tests, ≈ 86 Mo).
 
 ## Prochaines étapes
 
-1. Vérifier et revoir Q0 et R0 ; puis P1, T-E2 (CA-01 : marge ≈ 80 s sur 5 min, levier opt-level des dépendances), T-E1 (après P1), T-E3, T-E4.
+1. Revue de R0 (reviewer, Opus), corrections, commit ; puis P1, T-E2 (CA-01 : marge ≈ 80 s sur 5 min, levier opt-level des dépendances), T-E1 (après P1), T-E3, T-E4.
    Mettre à jour `workspace-e1.1.md` (écarts L0 : `error.rs`, i18n un `.ftl` par producteur, sous-commandes `sim-cli`, `DeviceState`).
 2. Avant P2 : l'orchestrateur écrit `data/sources.json` (sources du retour A1 : gaia-dr3, hipparcos-1997,
    jpl-horizons, jpl-sbdb, nasa-bmng).
@@ -75,8 +83,7 @@ _Mis à jour : 2026-10-21_
 
 - P1 : placer l'ancre `// qa-touch` dans une fonction réellement appelée de `crates/sim/src/ias15.rs`
   (mesure CA-12 « instruction modifiée », harnais Q0).
-- R0 : `gitCommit` (suffixe `-dirty`) embarqué dans le binaire et `run.json` ; formats `tools/README.md`.
-- Disque C: saturé (≈ 2 Go libres le 2026-10-21) : builds release bloqués tant que l'owner n'a pas libéré de place.
+- Harnais Q0 : accepter `mailbox` comme mode de présentation (R0 le permet).
 
 ## Points ouverts physique (A1)
 
