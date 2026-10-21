@@ -45,10 +45,11 @@ _Mis à jour : 2026-10-21_
 - R0 commité après revue complète (Opus) et revue ciblée des corrections (Sonnet), nextest 294/294. `win-dialog`
   (2ᵉ `unsafe`, D33) validé ; lignes `i18n` acceptées (à signaler à ui-dev). Contrat et workspace en rév. 3
   (points ouverts W-5, W-6). Mesures dans `measurements/r0/` (résumés versionnés, brut local).
-- À refaire : 3 runs `ca67` depuis un arbre propre (seul FAIL : « -dirty »).
+- CA-67 clos : 3 runs debug `--validation` sur `de740cd` (arbre propre), harnais `ca67` tout PASS ; jitter 0,0000 px,
+  zfight 0 px bleu (origine et 10²⁶ m), 0 erreur / 0 avertissement de validation.
 - Suivi P4 : l'hôte doit refuser `Jump`/`Rewind` hors plage et `Rewind(t)` = « aller à t » (hypothèse de `product.rs`).
 - fps : 4 runs identiques (RX 6700, 1920×1080, 0 frame sautée) : path 166 fps immediate / 138 fifo, jitter 87,
-  zfight 68 (relecture GPU synchrone). Variation 70–270 non reproduite ; fréquence écran à confirmer (144 Hz ?).
+  zfight 68 (relecture GPU synchrone). Variation confirmée sur jitter (6154 puis 11297 frames en 60 s, même config) ; fréquence écran à confirmer (144 Hz ?).
 - À suivre : `RenderError::DriverTooOld` jamais produit (W-5) : version de pilote minimum à fixer par l'orchestrateur
   avant R1, sur proposition de render-dev.
 
@@ -64,7 +65,7 @@ _Mis à jour : 2026-10-21_
 
 ## Prochaines étapes
 
-1. Runs `ca67` sur arbre propre ; puis P1, T-E2 (CA-01 : marge ≈ 80 s sur 5 min, levier opt-level des dépendances), T-E1 (après P1), T-E3, T-E4.
+1. P1, T-E2 (CA-01 : marge ≈ 80 s sur 5 min, levier opt-level des dépendances), T-E1 (après P1), T-E3, T-E4.
    Mettre à jour `workspace-e1.1.md` (écarts L0 : `error.rs`, i18n un `.ftl` par producteur, sous-commandes `sim-cli`, `DeviceState`).
 2. Avant P2 : l'orchestrateur écrit `data/sources.json` (sources du retour A1 : gaia-dr3, hipparcos-1997,
    jpl-horizons, jpl-sbdb, nasa-bmng).

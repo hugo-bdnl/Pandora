@@ -12,9 +12,9 @@
     "name": "AMD proprietary driver"
   },
   "durationS": 60.0,
-  "frames": 4743,
-  "framesWithGpuTimes": 4743,
-  "gitCommit": "4b5ae35650c6462c5034d3905368f29e5834ae63-dirty",
+  "frames": 8096,
+  "framesWithGpuTimes": 8096,
+  "gitCommit": "de740cd3eca55d8f2ab6cbcf2e3ad733004a7f26",
   "lastPhase": "finish",
   "passes": [
     "atmosphere_lut",
