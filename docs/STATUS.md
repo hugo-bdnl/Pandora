@@ -1,10 +1,10 @@
 # Statut du projet
 
-_Mis à jour : 2026-10-20_
+_Mis à jour : 2026-10-21_
 
 ## Phase
 
-**E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` depuis `main`. Démarrage.
+**E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` depuis `main`. Lots A0 et A1 faits ; L0 en cours.
 
 ## Cap
 
@@ -41,19 +41,38 @@ _Mis à jour : 2026-10-20_
 
 ## En cours
 
-- A0 (solution-architect) : arborescence, contrat d'API, ADR 0011+ (ENF-22/24/25, EF-08, EF-31, i18n, P-4), avis P-1.
-- A1 (astrophysicist) : position galactique et magnitude absolue du Soleil, Gaia DR3 + complément, 10⁴ masses-tests
-  et politique d'époques (K5), licence Blue Marble 21 600 px.
+- L0 (render-dev) : squelette du workspace selon `docs/architecture/workspace-e1.1.md` et `contrat-api-e1.1.md`.
 
 ## Fait (E1.1)
 
 - EF-09b et CA-70 alignés sur D39 ; spec 003 acceptée (`ee5dd85`).
+- A0 : arborescence (16 crates + `win-dialog`), contrat d'API, ADR-0011 à 0018 (`a77b1f9`), acceptés (D41).
+- A1 : Soleil (R0 GRAVITY 2021, M_V 4,81), étoiles Gaia DR3 G ≤ 10 + Hipparcos (bande V, J2016,0), 10⁴
+  masses-tests, TOL-38 à TOL-40, `dt_max` dans l'état de reprise (`fa4da8b`).
+- Décisions owner du 2026-10-21 : D41 (ADR 0011–0018), D42 (T0 1976–2076), D43 (époques masses-tests, ≈ 86 Mo).
 
 ## Prochaines étapes
 
-1. Vérifier A0 / A1, décisions owner éventuelles, commit des documents.
-2. L0, Q0, R0, puis T-E1 à T-E4.
-3. Au démarrage du dev : mod de suivi de consommation de tokens par agent (D12).
+1. Vérifier et revoir L0 ; puis Q0 (avec `tools/package/`, W-1) et R0 ; puis T-E1 (dépend aussi de P1) à T-E4.
+2. Avant P2 : l'orchestrateur écrit `data/sources.json` (sources du retour A1 : gaia-dr3, hipparcos-1997,
+   jpl-horizons, jpl-sbdb, nasa-bmng).
+3. Mod de suivi de consommation de tokens par agent (D12).
+
+## Règles d'équipe tranchées par l'orchestrateur (E1.1)
+
+- Seul rédacteur de `assets/LICENSES.md` et `data/sources.json` : l'orchestrateur.
+- CA-12 mesure `cargo build -p pandora-app --bin pandora` (sans `lab`).
+- Texture Terre (≈ 311 Mo KTX2) : versionnement à trancher en R1. Blue Marble NG utilisable (média NASA, crédit
+  « NASA Earth Observatory » + Stöckli et al. 2005 ; statut hors États-Unis non vérifié) ; tuiles 500 m pour la
+  netteté à 400 km. À consigner dans `assets/LICENSES.md` à l'ajout.
+- CA-63 : G ≤ 10 gardé ; clôture conditionnée à la mesure ENF-01 en R3 (levier G ≤ 9).
+- `win-dialog` : 2ᵉ exception `unsafe` (D33), à valider par le reviewer en R0.
+
+## Points ouverts physique (A1)
+
+- O-1 réglé (Bennu exclu, sources non JPL# exclues). O-2 syntaxe `CAP` comètes (P2), O-3 diamètre–H–albédo et
+  densité des impacteurs non sourcés, O-4 limites API Horizons, O-5 rencontres Jupiter > 0,05 au (fermeture au build).
+- Scripts de mesure A1 restés hors dépôt : à reprendre dans `tools/physics-lab/` si besoin.
 
 ## Points ouverts hérités du prototype
 

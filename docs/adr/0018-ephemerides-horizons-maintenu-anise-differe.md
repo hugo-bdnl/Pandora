@@ -1,6 +1,6 @@
 # ADR-0018 : Éphémérides en E1.1 — ADR-0004 maintenu (Horizons au build), ANISE + noyaux DE440 différés
 
-- Statut : Proposé (répond au point P-1 de la spec 003 ; ne remplace pas ADR-0004)
+- Statut : Accepté (2026-10-21, décision owner D41 ; répond au point P-1 de la spec 003 ; ne remplace pas ADR-0004)
 - Décideurs : owner (Hugo), solution-architect ; à relire : astrophysicist
 
 ## Contexte

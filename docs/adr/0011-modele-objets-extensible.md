@@ -1,6 +1,6 @@
 # ADR-0011 : Modèle d'objets extensible — catégories enregistrées, grandeurs typées, magasin immuable
 
-- Statut : Proposé (révision 2 après revue adverse : M7, M10)
+- Statut : Accepté (2026-10-21, décision owner D41 ; révision 2 après revue adverse : M7, M10)
 - Décideurs : owner (Hugo), solution-architect ; à relire : physics-dev, ui-dev
 
 ## Contexte

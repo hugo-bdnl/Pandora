@@ -43,6 +43,9 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D38 | 2026-10-20 | Exposition et étoiles (OD-2) | Exposition automatique physique (appareil photo) sur la luminance de la scène + réglage manuel ± EV ; une seule chaîne photométrique Soleil, planètes, étoiles ; aucun gain propre aux étoiles | Option recommandée retenue |
 | D39 | 2026-10-20 | Altitude minimale de la caméra (OD-3) | Terre jusqu'à 400 km (texture ≥ 21 600 px, licence à vérifier), autres corps jusqu'à 0,1 rayon ; surfaces fines reportées à E4 ; modifie le critère d'EF-09b | Option recommandée retenue |
 | D40 | 2026-10-20 | Clôture du prototype (OD-5) | Documents, ADR, assets et résultats résumés fusionnés dans `main` ; code `proto/` conservé sur `feat/proto-departage` étiquetée `proto-departage-final` ; `stash@{0}` supprimé ; push autorisé ; E1.1 part de `main` | Option recommandée retenue |
+| D41 | 2026-10-21 | ADR du lot A0 (spec 003) | ADR-0011 à ADR-0018 acceptés tels quels, après deux revues adverses | Option recommandée retenue |
+| D42 | 2026-10-21 | Plage de T0 en E1.1 (ADR-0018) | 1976–2076 conservée (EF-01 inchangée) : JPL Horizons au build (ADR-0004), ANISE + DE440s différés | Option recommandée retenue |
+| D43 | 2026-10-21 | Époques des masses-tests (risque K5) | Une époque par an (2 juillet) pour les astéroïdes, tous les 32 j pour les comètes, plus fenêtres journalières autour des rencontres < 0,05 au ; ≈ 86 Mo ; coût de propagation au démarrage à mesurer en P3 contre ENF-03 (repli : époques mensuelles) ; `docs/physics/masses-tests-donnees.md` | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

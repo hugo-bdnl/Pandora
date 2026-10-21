@@ -1,6 +1,6 @@
 # ADR-0017 : Scénarios de mesure dans un binaire séparé `pandora-lab` ; profilage Tracy hors du build livré
 
-- Statut : Proposé (répond au point P-4 de la spec 003 ; révision 2 après revue adverse, M1 et M9)
+- Statut : Accepté (2026-10-21, décision owner D41 ; répond au point P-4 de la spec 003 ; révision 2 après revue adverse, M1 et M9)
 - Décideurs : owner (Hugo), solution-architect ; à relire : render-dev, qa-engineer
 
 ## Contexte

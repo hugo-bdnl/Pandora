@@ -1,6 +1,6 @@
 # ADR-0015 : Politique de snapshots du moteur natif — cache borné à 512 Mio au-dessus d'ancre + journal
 
-- Statut : Proposé (révision 2 après revue adverse : m5, m6)
+- Statut : Accepté (2026-10-21, décision owner D41 ; révision 2 après revue adverse : m5, m6)
 - Décideurs : owner (Hugo), solution-architect ; à relire : physics-dev, astrophysicist
 
 ## Contexte

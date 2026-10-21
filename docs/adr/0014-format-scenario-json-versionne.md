@@ -1,6 +1,6 @@
 # ADR-0014 : Format de scénario — JSON versionné, types serde stricts, validation à la frontière
 
-- Statut : Proposé (précise ADR-0005, ne le contredit pas ; révision 2 après revue adverse : M4, M10, m1 à m3)
+- Statut : Accepté (2026-10-21, décision owner D41 ; précise ADR-0005, ne le contredit pas ; révision 2 après revue adverse : M4, M10, m1 à m3)
 - Décideurs : owner (Hugo), solution-architect ; à relire : physics-dev, qa-engineer
 
 ## Contexte

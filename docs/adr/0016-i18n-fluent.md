@@ -1,6 +1,6 @@
 # ADR-0016 : Internationalisation — Project Fluent (`fluent-bundle`), ressources intégrées au binaire
 
-- Statut : Proposé (applique la partie conservée d'ADR-0006 : FR/EN, anglais par défaut)
+- Statut : Accepté (2026-10-21, décision owner D41 ; applique la partie conservée d'ADR-0006 : FR/EN, anglais par défaut)
 - Décideurs : owner (Hugo), solution-architect ; à relire : ui-dev
 
 ## Contexte

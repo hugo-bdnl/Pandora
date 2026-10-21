@@ -14,11 +14,11 @@ Format : skill `writing-adr`. Un ADR accepté n'est jamais réécrit ; il est re
 | [0008](0008-propagation-masses-tests.md) | Stratégie de propagation des masses-tests, tranchée par la mesure du prototype | Accepté (2026-10-11) ; règles B/C remplacées par ADR-0009 ; fils natifs (ADR-0010) |
 | [0009](0009-masses-tests-pas-decouples-blocs.md) | Masses-tests à pas découplé : anneau de polynômes, blocs dyadiques, validation par bloc | Accepté (2026-10-12) ; fils natifs (ADR-0010) |
 | [0010](0010-plateforme-native-rust-wgpu.md) | Plateforme du moteur natif : Rust + wgpu, accès Vulkan direct par `as_hal` au besoin | Accepté (2026-10-20) |
-| [0011](0011-modele-objets-extensible.md) | Modèle d'objets extensible : catégories enregistrées, grandeurs typées, magasin immuable (ENF-25) | Proposé |
-| [0012](0012-provenance-par-grandeur.md) | Provenance portée par chaque grandeur et chaque objet, sources dans une table (ENF-24) | Proposé |
-| [0013](0013-regions-niveaux-fidelite.md) | Niveaux de fidélité : régions indépendantes, un propagateur par région (ENF-22) | Proposé |
-| [0014](0014-format-scenario-json-versionne.md) | Format de scénario : JSON versionné, types serde stricts, validation à la frontière (EF-31, EF-32) | Proposé |
-| [0015](0015-politique-snapshots-natif.md) | Politique de snapshots du moteur natif : cache borné à 512 Mio (EF-08, ENF-04) | Proposé |
-| [0016](0016-i18n-fluent.md) | Internationalisation : Project Fluent (`fluent-bundle`), ressources intégrées (EF-33) | Proposé |
-| [0017](0017-scenarios-mesure-binaire-lab.md) | Scénarios de mesure dans un binaire séparé `pandora-lab` (P-4) ; profilage Tracy hors du build livré | Proposé |
-| [0018](0018-ephemerides-horizons-maintenu-anise-differe.md) | Éphémérides en E1.1 : ADR-0004 maintenu, ANISE + DE440 différés (P-1) | Proposé |
+| [0011](0011-modele-objets-extensible.md) | Modèle d'objets extensible : catégories enregistrées, grandeurs typées, magasin immuable (ENF-25) | Accepté |
+| [0012](0012-provenance-par-grandeur.md) | Provenance portée par chaque grandeur et chaque objet, sources dans une table (ENF-24) | Accepté |
+| [0013](0013-regions-niveaux-fidelite.md) | Niveaux de fidélité : régions indépendantes, un propagateur par région (ENF-22) | Accepté |
+| [0014](0014-format-scenario-json-versionne.md) | Format de scénario : JSON versionné, types serde stricts, validation à la frontière (EF-31, EF-32) | Accepté |
+| [0015](0015-politique-snapshots-natif.md) | Politique de snapshots du moteur natif : cache borné à 512 Mio (EF-08, ENF-04) | Accepté |
+| [0016](0016-i18n-fluent.md) | Internationalisation : Project Fluent (`fluent-bundle`), ressources intégrées (EF-33) | Accepté |
+| [0017](0017-scenarios-mesure-binaire-lab.md) | Scénarios de mesure dans un binaire séparé `pandora-lab` (P-4) ; profilage Tracy hors du build livré | Accepté |
+| [0018](0018-ephemerides-horizons-maintenu-anise-differe.md) | Éphémérides en E1.1 : ADR-0004 maintenu, ANISE + DE440 différés (P-1) | Accepté |

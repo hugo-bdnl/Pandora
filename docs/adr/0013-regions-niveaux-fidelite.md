@@ -1,6 +1,6 @@
 # ADR-0013 : Niveaux de fidélité — régions indépendantes, un propagateur par région
 
-- Statut : Proposé (révision 2 après revue adverse : M10)
+- Statut : Accepté (2026-10-21, décision owner D41 ; révision 2 après revue adverse : M10)
 - Décideurs : owner (Hugo), solution-architect ; à relire : astrophysicist, physics-dev
 
 ## Contexte

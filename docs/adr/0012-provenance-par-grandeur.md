@@ -1,6 +1,6 @@
 # ADR-0012 : Provenance portée par chaque grandeur et chaque objet, sources dans une table
 
-- Statut : Proposé (révision 2 après revue adverse : M4, M5, M10)
+- Statut : Accepté (2026-10-21, décision owner D41 ; révision 2 après revue adverse : M4, M5, M10)
 - Décideurs : owner (Hugo), solution-architect ; à relire : astrophysicist, physics-dev, ui-dev
 
 ## Contexte
