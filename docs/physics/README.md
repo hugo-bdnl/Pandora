@@ -11,11 +11,13 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | Fichier | Contenu |
 |---|---|
 | [README.md](README.md) | Unités, repères, échelles de temps, conventions, traçabilité EF/ENF, points ouverts |
-| [constantes.md](constantes.md) | Constantes fondamentales, paramètres des 14 corps R1 (GM, rayons, densités), sources et incertitudes |
+| [constantes.md](constantes.md) | Constantes fondamentales, paramètres des 14 corps R1 (GM, rayons, densités), position galactique et magnitudes du Soleil (ENF-21, CA-62), sources et incertitudes |
 | [modele-dynamique.md](modele-dynamique.md) | Équations du mouvement, terme 1PN, réglages IAS15, détection de collision, application des événements, tir visé |
 | [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md) | Masses-tests à pas découplés (D21) : blocs dyadiques, `dt_max`, limiteur de rencontre, points de synchronisation, pistes de réduction du coût |
 | [impacts.md](impacts.md) | Fusion, bilan d'énergie, cratère (Collins et al. 2005), régimes (Leinhardt & Stewart 2012), débris, limite de Roche |
 | [etoiles.md](etoiles.md) | Relations masse–luminosité, masse–rayon, masse–température (Eker et al. 2018), couleur, domaines de validité |
+| [catalogue-etoiles.md](catalogue-etoiles.md) | Fond de ciel E1.1 (EF-43, CA-63) : Gaia DR3 G ≤ 10 + complément Hipparcos (K6), licences, bande V commune, propagation des positions, distances |
+| [masses-tests-donnees.md](masses-tests-donnees.md) | Liste des 10⁴ masses-tests réelles (P-3), comètes et forces non gravitationnelles, politique d'époques (K5) avec fenêtres de rencontre, contrôles au build, `TOL-38` à `TOL-40` |
 | [validation.md](validation.md) | Plage de T0, protocoles de test (Horizons, Kepler, conservation, collisions, déterminisme, REBOUND) |
 | [tolerances.md](tolerances.md) | **Toutes les tolérances numériques** (fichier cité par la skill `physics-validation`) |
 
@@ -120,6 +122,10 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | ENF-12 sources des constantes | [constantes.md](constantes.md) (chaque valeur porte sa source) |
 | ENF-15 oracle REBOUND | [validation.md § REBOUND](validation.md#oracle-rebound-enf-15) |
 | ENF-19 import sûr (valeurs extrêmes) | [modele-dynamique.md § Bornes](modele-dynamique.md#bornes-physiques-des-saisies) |
+| EF-03 masses-tests réelles (E1.1, P-3, K5) | [masses-tests-donnees.md](masses-tests-donnees.md) |
+| EF-43 fond de ciel (CA-63, K6) | [catalogue-etoiles.md](catalogue-etoiles.md) |
+| ENF-21 position galactique (CA-50) | [constantes.md § Soleil dans la Galaxie](constantes.md#soleil-dans-la-galaxie-enf-21-ca-50) |
+| CA-62 photométrie du Soleil | [constantes.md § Magnitudes du Soleil](constantes.md#magnitudes-du-soleil-ca-62), [catalogue-etoiles.md § 4 bis](catalogue-etoiles.md#4-bis-bande-photométrique-commune) |
 
 ## Éléments NON VÉRIFIÉS
 
@@ -137,6 +143,14 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | Housen & Holsapple 2011 (masse éjectée en cratérisation), cité via L&S 2012 | [impacts.md](impacts.md#débris-indicatifs-ef-29) | Non utilisé en R1 |
 | Classement de `Math.sqrt` dans ECMA-262 | [modele-dynamique.md](modele-dynamique.md#déterminisme) | Aucune sur un même moteur |
 | Unité de `GMSDOT` dans l'en-tête DE440 | [constantes.md](constantes.md) | Grandeur ignorée en R1 |
+| Écart des bandes passantes Gaia DR2 / DR3 pour M_G☉ = 4,67 | [constantes.md](constantes.md#magnitudes-du-soleil-ca-62) | Contrôle seulement (la bande de référence est V) |
+| Volume et page de [GRAV22] (A&A 657:L12) | [constantes.md](constantes.md) | Aucune (valeur retenue : [GRAV21]) |
+| Licence de la nouvelle réduction Hipparcos et des distances de Bailer-Jones et al. 2021 | [catalogue-etoiles.md](catalogue-etoiles.md) | Non utilisées |
+| Correspondance HIP – nom propre des 20 étoiles | [catalogue-etoiles.md](catalogue-etoiles.md#4-complément-pour-les-étoiles-trop-brillantes-pour-gaia-k6) | Lecture humaine ; les tests portent sur les numéros HIP |
+| Bandes passantes Gaia DR3 (couleur → T) | [catalogue-etoiles.md](catalogue-etoiles.md#6-couleur) | Couleur d'affichage |
+| Sens exact de `CAP` (Horizons, comètes), limites de l'API Horizons | [masses-tests-donnees.md](masses-tests-donnees.md#6-points-ouverts) | À tester en P2 |
+| Relation diamètre–H–albédo et valeurs par défaut | [masses-tests-donnees.md](masses-tests-donnees.md#22-masse-dune-masse-test-impacts-seulement-ef-25) | Masse d'impact estimée seulement |
+| Statut des données JPL hors États-Unis | [masses-tests-donnees.md](masses-tests-donnees.md#1-sources) | Comme pour les éphémérides |
 
 ## Écarts et précisions vis-à-vis du cadrage
 

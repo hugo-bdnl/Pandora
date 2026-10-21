@@ -50,7 +50,7 @@ pub enum SimError { /* porté */ }
 
 // integrator.rs — interface commune ENF-10 / CA-28
 pub trait Integrator: Send {
-    type Snapshot: Clone + Send + 'static;                    // état interne complet (b, e, dt, dt_max, résidus, compteurs)
+    type Snapshot: Clone + Send + 'static;                    // état interne complet (t, x, v et résidus, b, e, dt, compteurs, premier pas)
     fn reset(&mut self, initial: &State, forces: ForceModel) -> Result<(), SimError>;
     fn step_toward(&mut self, t_tdb_s: f64) -> Result<StepResult, SimError>; // ne dépasse jamais t (EF-14)
     fn time_tdb_s(&self) -> f64;
@@ -61,6 +61,13 @@ pub trait Integrator: Send {
 }
 pub struct Ias15 { /* porté */ }   impl Integrator for Ias15 { type Snapshot = Ias15Snapshot; /* … */ }
 pub struct ForceModel { pub kernel: ForceKernel, pub solar_1pn: bool } // porté
+/// Paramètres de pas EN VIGUEUR (modele-dynamique.md § Snapshots et reprise) : champs obligatoires, sans `Option` ni
+/// `Default` utilisé à la restauration ; un snapshot sans eux ne peut pas exister (refus par le type).
+pub struct StepParams {
+    pub dt_max_massive_s: f64, pub dt_max_test_mass_s: f64, pub epsilon: f64, pub safety_factor: f64,
+    pub corrector_threshold: f64, pub corrector_max_iterations: u32, pub level_max: u32, pub limiter_eta: f64,
+    pub grid_origin_tdb_s: f64,                               // t_g
+}
 
 // testmass/ — ADR-0009 (P3)
 pub struct TestMassSet { /* x, v, résidus, état de prédicteur par particule ; SoA */ }
@@ -251,10 +258,24 @@ pub const FIRST_RUNTIME_OBJECT_ID: u64;                                         
 pub fn initial_conditions(root: &DataRoot, ds: &DataSet, t0_tdb_s: f64) -> Result<InitialConditions, DataError>; // charge l'année à la demande ; hors plage → erreur
 pub struct InitialConditions { pub t0_tdb_s: f64, pub grid_epoch_tdb_s: f64, pub objects: Vec<(Object, StateVector)>, pub digests: Vec<FileDigest> }
 
-// stars.rs (R3) — EF-43, EF-44 : table statique, pas d'objets du magasin (10⁵ étoiles ≈ 10² Mo en `Object`, aucun événement sur elles en E1.1)
-pub struct StarRecord { pub id: StarId, pub name: Option<String>, pub gaia_dr3_id: Option<u64>, pub direction_icrf: [f64; 3], pub distance_m: Option<f64>, pub g_mag: f64, pub bp_rp: Option<f64>, pub source: SourceId }
-// source = catalogue d'origine (Gaia DR3, ou complément des étoiles brillantes) : un SourceId partagé par toutes ses
-// étoiles ; fichier data/stars/ généré par le script tools/data/stars/ (R3).
+// stars.rs (R3) — EF-43, EF-44 : table statique, pas d'objets du magasin (≈ 5 × 10⁵ étoiles : 482 106 Gaia G ≤ 10 + ≈ 1,7 × 10⁴ Hipparcos ; en `Object` ≈ 4 × 10² Mo, aucun événement sur elles en E1.1)
+// Photométrie et astrométrie : docs/physics/catalogue-etoiles.md (§ 4 bis bande V, § 5 propagation, § 6 couleur, § 8).
+pub enum StarColor { BpRp(f32), BV(f32) }                    // indice de couleur avec sa bande (Gaia : BP − RP ; Hipparcos : B − V)
+pub struct StarRecord {
+    pub id: StarId, pub name: Option<String>, pub gaia_dr3_id: Option<u64>, pub hip_id: Option<u32>,
+    pub ra_rad: f64, pub dec_rad: f64,                       // ICRS, à l'époque de référence commune STAR_EPOCH_TDB_S (J2016,0)
+    pub pm_ra_cosdec_rad_per_s: f64, pub pm_dec_rad_per_s: f64, // mouvement propre (0 si absent)
+    pub distance_m: Option<f64>,
+    pub v_mag: f32,                                          // V de Johnson, calculée au build (§ 4 bis) : seule magnitude de la chaîne photométrique
+    pub g_mag: Option<f32>,                                  // conservée pour traçabilité ; None pour le complément Hipparcos
+    pub color: Option<StarColor>,
+    pub source: SourceId,                                    // « gaia-dr3 » ou « hipparcos-1997 » : un SourceId par catalogue, partagé
+}
+pub const STAR_EPOCH_TDB_S: f64;                             // J2016,0 ; le script R3 ramène les positions Hipparcos (J1991,25) à cette époque
+impl StarRecord { pub fn direction_icrf_at(&self, t_tdb_s: f64) -> [f64; 3]; } // propagation linéaire à T0 (§ 5), à l'exécution car T0 change (EF-07)
+// Taille : ≈ 136 o par StarRecord (somme des champs alignée, NON VÉRIFIÉ : `size_of` à consigner en R3) → ≈ 68 Mo pour 5 × 10⁵.
+// Fichier data/stars/ généré par le script tools/data/stars/ (R3) ; `load` refuse une étoile sans v_mag finie ou avec
+// une source autre que les deux SourceId d'étoiles.
 pub struct StarCatalog { /* Vec<StarRecord> trié par StarId */ }
 impl StarCatalog { pub fn get(&self, id: StarId) -> Option<&StarRecord>; pub fn iter(&self) -> impl Iterator<Item = &StarRecord>; pub fn len(&self) -> usize; }
 
@@ -324,7 +345,8 @@ pub trait RegionPropagator: Send {
 pub trait PropagatorSnapshot: Send + Sync { fn bytes(&self) -> usize; fn as_any(&self) -> &dyn std::any::Any; }
 /// N-corps : massif `I` + masses-tests. Snapshot en un point de synchronisation t_S : massif = état de reprise au
 /// début du pas qui contient t_S (ADR-0009 règle 7) ; masses-tests = état commun à t_S.
-pub struct NBodyRegion<I: Integrator> { /* massif I + TestMassPropagator */ }
+pub struct NBodyRegion<I: Integrator> { /* massif I + TestMassPropagator + StepParams */ }
+pub struct NBodySnapshot<I: Integrator> { pub massive: I::Snapshot, pub test_masses: TestMassSnapshot, pub params: StepParams } // les trois obligatoires
 pub struct AnalyticRegion { /* ConicElements par objet autour du primaire */ }
 pub struct FrozenRegion { /* états figés */ }
 
@@ -385,7 +407,7 @@ pub struct Renderer { /* device, graphe de frame, passes */ }
 impl Renderer {
     pub fn new(window: std::sync::Arc<winit::window::Window>, cfg: RendererConfig, assets: &std::path::Path) -> Result<Self, RenderError>;
     pub fn resize(&mut self, width_px: u32, height_px: u32);
-    pub fn set_stars(&mut self, stars: &[StarDraw]);         // une fois au chargement (R3)
+    pub fn set_stars(&mut self, stars: &[StarDraw]);         // au chargement et après chaque saut de date EF-07 (R3)
     pub fn render(&mut self, frame: &RenderFrame, ui: Option<&UiPaint>) -> Result<FrameTimings, RenderError>;
     pub fn present_mode_obtained(&self) -> PresentModeRequest; // CA-14
 }
@@ -393,7 +415,7 @@ pub use pandora_coords::CameraView;
 pub struct BodyDraw { pub key: u64, pub position: UniversePos, pub radius_m: f64, pub orientation: glam::DQuat, pub material: MaterialKey }
 pub struct MaterialKey(pub String);                         // texture, anneaux, atmosphère : table d'assets
 pub struct MarkerDraw { pub position: UniversePos, pub label_px: Option<[f32; 2]>, pub selected: bool }
-pub struct StarDraw { pub direction_icrf: [f32; 3], pub g_mag: f32, pub bp_rp: f32 }
+pub struct StarDraw { pub direction_icrf: [f32; 3], pub v_mag: f32, pub color_temperature_k: f32 } // directions propagées à T0 par app (StarRecord::direction_icrf_at) ; température de couleur calculée par app depuis StarColor (§ 6)
 pub struct RenderFrame<'a> {
     pub camera: CameraView, pub sun: UniversePos, pub bodies: &'a [BodyDraw], pub points: &'a [UniversePos], pub markers: &'a [MarkerDraw],
     pub radius_scale: f64,                                  // EF-12 : 1,0 = échelle réelle ; > 1 = mode agrandi (rayons affichés seulement)
@@ -414,7 +436,7 @@ pub fn show(kind: DialogKind, title: &str, body: &str);     // bloquant, sans fe
 
 ```rust
 pub struct NavTarget { pub id: ObjectId, pub position: UniversePos, pub radius_m: f64, pub min_altitude_m: f64 }
-pub struct StarTarget { pub id: StarId, pub direction_icrf: glam::DVec3 }
+pub struct StarTarget { pub id: StarId, pub direction_icrf: glam::DVec3 } // direction propagée à T0
 pub struct KeyState { pub forward: bool, pub back: bool, pub left: bool, pub right: bool, pub up: bool, pub down: bool, pub fast: bool, pub roll_left: bool, pub roll_right: bool }
 pub struct NavInput { pub drag_px: [f32; 2], pub pan_px: [f32; 2], pub scroll: f32, pub keys: KeyState, pub click_px: Option<[f32; 2]>, pub viewport_px: [u32; 2] }
 pub enum CameraModeRequest { Orbit, Follow, Free }

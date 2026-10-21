@@ -35,9 +35,9 @@ pas payer l'extensibilité.
 5. Mécanisme dans `pandora-model` (noyau) ; catégories livrées dans `pandora-content` ; enregistrement unique
    dans `content::builtin()`. La sauvegarde écrit `category` par son identifiant texte ; à l'import, une catégorie
    inconnue du registre est refusée avec message (ADR-0014).
-6. **Étoiles du ciel (EF-43) hors du magasin** : table statique `data::StarCatalog` (un `SourceId` par étoile),
-   sélectionnable par `Selection::Star` et affichée avec sa source (EF-44). Raison : environ 10⁵ étoiles en `Object`
-   coûteraient de l'ordre de 10² Mo de RAM pour des objets qu'aucun événement ne touche en E1.1. Si une étape rend
+6. **Étoiles du ciel (EF-43) hors du magasin** : table statique `data::StarCatalog` (chaque étoile pointe vers le `SourceId` de son catalogue),
+   sélectionnable par `Selection::Star` et affichée avec sa source (EF-44). Raison : environ 5 × 10⁵ étoiles en `Object`
+   coûteraient de l'ordre de 4 × 10² Mo de RAM pour des objets qu'aucun événement ne touche en E1.1. Si une étape rend
    les étoiles modifiables (E2), elles deviennent une catégorie par un nouvel ADR.
 
 ## Preuves, par lot

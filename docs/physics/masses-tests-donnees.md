@@ -1,0 +1,226 @@
+# Masses-tests réelles : liste, sources, politique d'époques (EF-03, P-3, K5)
+
+_Version : 2026-10-20 (lot A1 de la spec 003), corrigée le 2026-10-21 après revue adverse (rencontres proches, exclusion des
+sources non JPL#, fermeture au build, grille des comètes). Propriétaire : `astrophysicist`. Utilisateur : P2 (physics-dev, données
+initiales des masses-tests). Le schéma d'intégration des masses-tests est celui de
+[masses-tests-pas-decouples.md](masses-tests-pas-decouples.md) ; ce fichier ne traite que des **données**._
+
+## 1. Sources
+
+| Réf. | Source | Usage | Vérifié |
+|---|---|---|---|
+| [SBQ] | JPL SBDB Query API, https://ssd-api.jpl.nasa.gov/sbdb_query.api (champs `full_name`, `pdes`, `prefix`, `H`, `condition_code`, filtres `sb-kind`, `sb-ns`, `sb-group`, `sb-class`) | Sélection de la liste (§ 2) | Requêtes du 2026-10-20 (`signature.version` 1.0) |
+| [SBDB] | JPL SBDB API, https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=… | Paramètres non gravitationnels (`orbit.model_pars` : A1, A2, A3, AMRAT…), données physiques (GM, diamètre) | 2026-10-20 |
+| [HZ] | JPL Horizons API, https://ssd.jpl.nasa.gov/api/horizons.api, mêmes paramètres que les corps massifs ([validation.md § Extraction Horizons](validation.md#extraction-horizons)) ; `COMMAND='<numéro>;'` pour un astéroïde numéroté, `COMMAND='DES=<désignation>;CAP;'` pour une comète | Vecteurs d'état aux époques de référence (§ 3) | 2026-10-20 : en-têtes « source: JPL#… », « Small perturbers: Yes {source: SB441-N16} » |
+
+Licence : données du JPL SSD (gouvernement des États-Unis), sans condition d'usage affichée sur les pages des API
+consultées ; à citer comme source (« JPL Small-Body Database, JPL Horizons »). Statut juridique hors États-Unis
+**NON VÉRIFIÉ** (même réserve que pour les éphémérides des corps massifs).
+
+## 2. Liste des 10⁴ masses-tests (P-3)
+
+Principe : des objets **réels, numérotés** (orbites bien déterminées sur plusieurs oppositions), répartis par
+populations pour que la scène montre toutes les structures du système solaire (géocroiseurs, ceinture principale,
+Troyens, Centaures, objets transneptuniens, comètes), les plus gros (H le plus petit) d'abord dans chaque population.
+
+| Population | Critère [SBQ] (`sb-kind=a`, `sb-ns=n` sauf comètes) | Effectif disponible (2026-10-20) | Retenu | Seuil H observé |
+|---|---|---|---|---|
+| Géocroiseurs potentiellement dangereux (PHA) | `sb-group=pha` | 976 | **976 (tous)** | — |
+| Autres géocroiseurs | `sb-group=neo`, `pha = N`, tri H croissant | 2 898 | **1 024** | H ≤ 18,29 |
+| Aréocroiseurs | `sb-class=MCA`, tri H | 9 196 | **300** | H ≤ 14,76 |
+| Ceinture principale | `sb-class=IMB,MBA,OMB`, tri H, **hors 1 Cérès, 2 Pallas, 4 Vesta** (corps massifs EF-02) | 870 924 | **5 337** | H ≤ 12,88 |
+| Troyens de Jupiter | `sb-class=TJN`, tri H | 10 633 | **500** | H ≤ 11,94 |
+| Centaures | `sb-class=CEN` | 214 | **214 (tous)** | — |
+| Objets transneptuniens | `sb-class=TNO`, **hors 134340 Pluton** (barycentre massif EF-02) | 1 049 | **1 048 (tous)** | — |
+| Comètes périodiques numérotées | `sb-kind=c`, `sb-ns=n`, `prefix = P` (les 9 comètes `D/`, disparues, sont exclues) | 610 (601 P + 9 D) | **601 (toutes)** | — |
+| **Total** | | | **10 000** | |
+
+Règles :
+
+- Ordre de tri déterministe : H croissant, puis numéro croissant à H égal. Les seuils H ci-dessus sont ceux observés le
+  2026-10-20 ; la base évolue (nouvelles numérotations) : **la liste est figée au build** avec la date de requête et
+  `signature.version` de [SBQ], puis versionnée avec les données.
+- Les PHA incluent les objets d'intérêt pour les scénarios d'impact (p. ex. 99942 Apophis, 65803 Didymos, vérifiés
+  présents dans [SBQ] le 2026-10-20). **101955 Bennu est exclu** (source Horizons non JPL#, § 3.4) et remplacé par le
+  PHA suivant dans l'ordre de tri ; le nombre de PHA retenus reste 976. Un objet non numéroté (désignation provisoire) n'entre pas dans la
+  liste ; s'il est souhaité, il s'ajoute à la main en remplacement du dernier objet de la ceinture principale.
+- Les planètes naines transneptuniennes (Éris, Hauméa, Makémaké…) sont des masses-tests : leur attraction est ignorée,
+  comme pour les ~340 astéroïdes de DE440 absents du modèle ; l'effet est déjà dans `TOL-03` à `TOL-05`.
+- Contrôle de qualité au build : `condition_code` ≤ 5 pour les astéroïdes (orbites numérotées, en pratique 0 à 2 dans
+  les échantillons consultés) ; tout objet exclu par les contrôles du § 3.4 (source non JPL#, fermeture en échec) est
+  remplacé par le suivant de sa population, et le remplacement est consigné. Les populations « toutes » (PHA, Centaures,
+  transneptuniens, comètes) n'ont pas de suivant : un objet exclu y est remplacé par le suivant de la ceinture
+  principale, pour garder le total de 10 000.
+- Composition : proposition de l'astrophysicist (critère « structures visibles, objets les plus gros ») ; elle peut
+  être changée sans effet sur la physique, tant que le total reste 10⁴ (scène de référence E1).
+
+### 2.1 Comètes : forces non gravitationnelles (P-3)
+
+- Les orbites JPL des comètes actives incluent des accélérations non gravitationnelles (dégazage), paramètres A1, A2,
+  A3 de [SBDB] (p. ex. 67P : A1 = 1,043 × 10⁻⁹, A2 = −6,734 × 10⁻¹¹, A3 = 2,96 × 10⁻¹⁰ au j⁻² ; 46P : A1 = 4,097 × 10⁻⁹ ;
+  1P/Halley : A1 = 4,887 × 10⁻¹⁰, consultés le 2026-10-20). **Pandora ne les modélise pas** (modèle : Newton + 1PN,
+  [modele-dynamique.md](modele-dynamique.md#masses-tests)).
+- Ordre de grandeur de l'écart ainsi créé : `Δr ≈ ½ |A| g(r) Δt²`. Vérifié sur 67P au périhélie de 1976 : borne
+  ~1 600 km en 182 j (formule de `TOL-39`), mesuré 1 390 km (§ 3.3). Une comète active diverge donc de plusieurs milliers de km par passage au
+  périhélie ; loin du Soleil (g(r) → 0) l'écart reste au niveau des astéroïdes (mesuré : 0,001 à 0,08 km en 6 mois pour
+  1P, 9P, 19P, 29P, 46P, 103P hors périhélie).
+- Quelques astéroïdes ont aussi des paramètres non gravitationnels (effet Yarkovsky A2, pression de radiation AMRAT) :
+  99942 Apophis (A1 = 5 × 10⁻¹³, A2 = −2,902 × 10⁻¹⁴), 4179 Toutatis, 3200 Phaethon, 1566 Icarus (et 101955 Bennu,
+  exclu).
+- **Mention affichée** (EF-44, panneau de l'objet) pour tout objet dont [SBDB] donne A1, A2, A3 ou AMRAT non nuls :
+  « Forces non gravitationnelles (dégazage, effet Yarkovsky, pression de radiation) non modélisées : trajectoire
+  approchée, écart croissant avec le temps. » La présence de ces paramètres est stockée par objet au build.
+- Comètes : avec `CAP`, Horizons choisit une solution d'orbite liée à une apparition (sens exact : apparition la plus
+  proche de la date courante, **NON VÉRIFIÉ** dans la documentation Horizons ; en 2026 pour 67P, solution `K284/1`
+  d'époque 2015). Loin de cette apparition, la « vérité » Horizons est elle-même approchée (point ouvert O-2, § 6).
+
+### 2.2 Masse d'une masse-test (impacts seulement, EF-25)
+
+La masse ne sert qu'à la fusion d'un impact ([modele-dynamique.md](modele-dynamique.md#masses-tests)). Ordre de
+priorité : (1) GM de [SBDB] s'il est publié ; (2) diamètre et densité de [SBDB] s'ils sont publiés ; (3) sinon masse
+« estimée » à partir de H, d'un albédo et d'une densité par défaut. Le cas (3) concerne la grande majorité des objets ;
+la relation diamètre–H–albédo et les valeurs par défaut (albédo, densité) **ne sont pas encore sourcées ici (NON
+VÉRIFIÉ)** : point ouvert O-3. Toute masse du cas (3) est affichée comme estimation (règle « estimation » du
+[README](README.md#conventions)).
+
+## 3. Politique d'époques (K5)
+
+### 3.1 Problème
+
+Une grille journalière comme celle des corps massifs coûterait 36 891 dates × 10⁴ objets × 6 float64 = **17,7 Go**
+(spec 003, K5). On stocke donc des états à quelques époques de référence et on calcule l'état à T0 par propagation avec
+le modèle de Pandora (provenance « dérivé »).
+
+### 3.2 Règle recommandée
+
+| Élément | Règle |
+|---|---|
+| Époques des astéroïdes | **Une par an, le 2 juillet à 00:00 TDB** (milieu d'année), de 1976 à 2076 : 101 époques `E_Y`. Toute date T0 de l'année Y (EF-01 : 1976-01-01 à 2076-12-31) est à `|T0 − E_Y| ≤ 183 j` de l'époque de son année |
+| Époques des comètes | **Tous les 32 j** (= `dt_max` des masses-tests), origine fixée : `t_k = 1976-01-17 00:00 TDB + 32 k j` (JD 2442794,5 + 32 k), k = 0 … 1152 (dernière : 2076-12-21). La première est à 16 j du début de plage, la dernière à 10 j de la fin : `|T0 − t_k| ≤ 16 j` partout |
+| **Fenêtres de rencontre** (tous les objets) | Pour chaque rencontre de l'objet à moins de **0,05 au** d'une planète, de la Lune ou d'un astéroïde, listée par l'API de rencontres proches du JPL (`cad.api`, `body=ALL`, `neo=false`, 1976-01-01 à 2077-01-01) : états Horizons **journaliers** de `⌊t_ca⌋ − 1 j` à `⌈t_ca⌉ + 1 j` (00:00 TDB). Rencontres à moins de 2 j l'une de l'autre : une seule fenêtre (p. ex. Apophis, Terre le 2029-04-13 puis Lune le 2029-04-14) |
+| Choix de l'époque de départ | Si T0 est un jour d'une fenêtre : état Horizons de ce jour, **sans propagation**. Sinon : l'époque stockée la plus proche de T0 **située du même côté que T0 de toute fenêtre** (aucune propagation ne traverse une rencontre) ; les bords de fenêtre sont des époques stockées. L'écart reste ≤ 183 j (astéroïdes) ou ≤ 16 j (comètes) |
+| Fichiers annuels | Le fichier de l'année Y contient tout ce qu'une date T0 de Y peut demander : `E_Y` ; pour les comètes, les époques `t_k` de Y **plus l'époque précédant le 1er janvier et celle suivant le 31 décembre** (époques de bord) ; les fenêtres qui touchent Y ; `E_{Y−1}` ou `E_{Y+1}` pour un objet dont une fenêtre de Y impose de partir de l'année voisine |
+| Contenu | Vecteurs Horizons [HZ] (barycentriques, ICRF, géométriques, TDB, km et km s⁻¹ convertis en SI), source déclarée par objet (« JPL#… ») et date d'extraction, comme pour les corps massifs (EF-01) |
+| Propagation à T0 | Au démarrage ou au saut de date : intégrer les corps massifs depuis leur état Horizons à l'époque de départ (c'est un jour de leur grille journalière) et les masses-tests depuis cette époque, avec le schéma de production ([masses-tests-pas-decouples.md](masses-tests-pas-decouples.md)), en avant ou en arrière jusqu'à T0. Puis démarrer la scène avec l'état Horizons des corps massifs à T0 (EF-01, `TOL-31`) et l'état dérivé des masses-tests. Les masses-tests de départs différents sont propagées par groupes d'époque de départ |
+| Provenance | « Horizons (époque E, source JPL#…) » si T0 = E ; sinon « dérivé de Horizons (époque E) par propagation Pandora sur T0 − E ». État dérivé déterministe (même build, même machine : bit à bit, ENF-08) |
+| Volume (option B) | Astéroïdes : 9 399 × 101 × 48 o = 45,6 Mo ; comètes : 601 × 1 153 × 48 o = 33,3 Mo, plus les époques de bord dupliquées (≤ 2 par comète et par fichier : ≤ 5,8 Mo) ; fenêtres : ≤ 3 737 rencontres × ~4 états × 48 o ≤ 0,7 Mo, et `E_{Y±1}` dupliquées ≤ 0,4 Mo. **Total ≤ 86 Mo** (contre 17,7 Go) |
+
+Comptage des rencontres (requête `cad.api` du 2026-10-21, version 1.5) : **3 737 rencontres à moins de 0,05 au pour
+1 433 astéroïdes numérotés** de 1976 à 2077 (Terre 1 294, Vénus 905, Mercure 790, Mars 676, Lune 57, Vesta 5, Hygiea 3,
+Cérès 2, Eunomia 2, Jupiter 2, Thisbe 1) ; 30 rencontres pour 24 comètes P numérotées. C'est une borne haute : seule
+une partie de ces objets est dans la liste du § 2 (le build compte les siennes). `cad.api` ne liste pas toutes les
+paires astéroïde–astéroïde : le contrôle de fermeture du § 3.4 couvre les rencontres qu'elle omet.
+
+### 3.3 Mesure de l'erreur de la propagation (2026-10-20 et 2026-10-21)
+
+Configuration : REBOUND 5.2.2, IAS15 ε = 10⁻⁹, SI, Newton des 14 corps EF-02 (GM de [constantes.md](constantes.md#gm-dynamique--source-de440--astro))
++ 1PN du Soleil avec réaction sur le Soleil (formule de [modele-dynamique.md](modele-dynamique.md#correction-post-newtonienne-1pn-du-soleil)),
+masses-tests sans masse. État initial Horizons à l'époque E (corps massifs et masses-tests), propagation vers
+E − 182 j et E + 183 j (pire cas du § 3.2), ± 45 j, ± 16 j, et + 365 j / + 32 j (fermeture, § 3.4) ; écart de position
+à l'état Horizons de la date d'arrivée. Échantillon : 31 objets (7 géocroiseurs, 8 de la ceinture principale,
+2 Troyens, 2 Centaures, 4 transneptuniens, 8 comètes). Époques E : 1976-07-02, 2026-07-02, 2076-07-02. Scripts de
+session (non versionnés, consigne d'écriture limitée à `docs/physics/` ; à verser dans `tools/physics-lab/`).
+
+Écart maximal `|Δr|` (km) sur les trois époques et les deux sens :
+
+| Classe | Objets | Δt ≤ 183 j | Δt ≤ 46 j | Δt ≤ 16 j | Fermeture 365 j | Fermeture 32 j |
+|---|---|---|---|---|---|---|
+| Astéroïdes sans paramètre non gravitationnel | 433, 65803, 1036, 3, 10, 15, 52, 87, 511, 704, 588, 624, 2060, 10199, 50000, 90377, 136108, 136199 | **0,213** (10 Hygiea, 2026) | 0,007 | 0,0007 | **0,71** (Hygiea, 2026) | — |
+| Astéroïdes avec A1/A2 (Yarkovsky) | 99942 Apophis, 4179 Toutatis, 3200 Phaethon, 1566 Icarus | **1,91** (Apophis, 1976) | 0,10 | 0,010 | 1,68 (Apophis) | — |
+| 101955 Bennu (Horizons : SPK de mission `ORX_merged_DE424`, **exclu**, § 3.4) | — | 1,73 (1976), **776 (2026)**, 2,24 (2076) | 44 (2026) | 5,0 (2026) | — | — |
+| Comètes loin du périhélie | 1P, 9P, 29P, 46P, 103P | 0,077 (9P) | 0,005 | 0,001 | — | 0,003 |
+| Comètes au voisinage du périhélie | 67P (1976), 2P (2076), 19P (2076), 2P (2026) | **1 390** (67P, 1976) ; 626 (19P) ; 460 (2P) | 86 (2P) | **8,97** (67P) | — | **37,0** (2P, 2076) ; 34,3 (67P, 1976) |
+| Corps massifs, pour mémoire | Lune (pire) ; planètes ≤ 0,16 ; Soleil ≤ 0,011 | 12,2 | 3,3 | 1,3 | 17,9 | — |
+
+**Rencontre proche : 99942 Apophis, survol de la Terre du 2029-04-13 à 0,000 254 au** (`cad.api`), mesuré le
+2026-10-21 avec la même configuration :
+
+| Propagation | Traverse la rencontre ? | `|Δr|` |
+|---|---|---|
+| `E_2029` (2029-07-02) → 2029-01-01 (− 182 j) | Oui | **794 km** |
+| `E_2028` (2028-07-02) → `E_2029` (+ 365 j, fermeture) | Oui | **910 km** |
+| 2029-04-21 → 2029-01-01 (− 111 j) | Oui | 539 km |
+| Bord de fenêtre 2029-04-12 → 2029-01-01 (− 101 j) | Non | 0,44 km |
+| Bord de fenêtre 2029-04-16 → `E_2029` (+ 77 j) | Non | 0,30 km |
+| Bord de fenêtre → jour voisin dans la fenêtre (± 1 j) | Non | 0,25 m |
+| 2029-04-05 → 2029-01-01 (− 95 j) ; 2029-04-21 → `E_2029` (+ 71 j) | Non | 0,37 km ; 0,25 km |
+
+Lecture :
+
+- L'erreur des astéroïdes sans force non gravitationnelle vient des perturbateurs absents (Hygiea, 87 Sylvia, 52 Europa
+  font partie des 16 perturbateurs SB441-N16 d'Horizons, ou en subissent le plus) ; elle croît comme ~Δt³ (0,0007 → 0,007
+  → 0,21 km). **Marge de `TOL-38` (1 km) : 4,7.** Fermeture sur 365 j : 0,71 km, **marge de `TOL-40` (3 km) : 4,2.**
+- Une rencontre proche traversée amplifie l'écart d'un facteur ~2 000 (Apophis : 794 km au lieu de 0,44 km). Sans les
+  fenêtres, `TOL-38` et `TOL-39` ne sont pas garanties pour les 976 PHA ; avec elles, Apophis 2029 revient à 0,44 km,
+  dans la classe Yarkovsky.
+- Comètes : l'erreur est dominée par le dégazage non modélisé au périhélie. La borne `½ |A| g(r_min) Δt²` de `TOL-39`
+  vaut 1 600 km pour 67P sur 182 j (mesuré 1 390 km) et 49 km sur 32 j (mesuré 34 km) : l'ordre de grandeur est juste,
+  la marge 3 couvre le reste.
+- Bennu : la trajectoire servie par Horizons en 2026 n'est pas cohérente avec DE441 sur l'intervalle (1,7 km en 1976,
+  2,2 km en 2076 par le même calcul) ; c'est un défaut de la donnée, d'où la règle d'exclusion du § 3.4.
+
+### 3.4 Contrôles au build (obligatoires)
+
+1. **Source** : tout objet dont Horizons ne déclare pas une source « JPL#… » est **exclu** et remplacé par le suivant
+   de sa population (§ 2), remplacement consigné. Vérifié le 2026-10-21 sur les cibles de mission : seul **101955 Bennu**
+   est concerné (`ORX_merged_DE424`) ; il est remplacé par le PHA suivant dans l'ordre du § 2. Sources JPL# relevées :
+   65803 Didymos JPL#240, 25143 Itokawa JPL#237, 162173 Ryugu JPL#270, 433 Eros JPL#659, 152830 Dinkinesh JPL#23,
+   486958 Arrokoth JPL#3, 52246 Donaldjohanson JPL#22, 2867 Steins JPL#97, 21 Lutetia JPL#146, 951 Gaspra JPL#162,
+   243 Ida JPL#191, 253 Mathilde JPL#250, 5535 Annefrank JPL#150, 9969 Braille JPL#87, 4179 Toutatis JPL#726,
+   99942 Apophis JPL#220, 3200 Phaethon JPL#1023 ; comètes 1P JPL#75, 9P JPL#K284/2, 19P JPL#K283/1, 21P JPL#K253/4,
+   26P JPL#K234/25, 46P JPL#K243/4, 67P JPL#K284/1, 81P JPL#K222/37, 103P JPL#K233/5 (requêtes Horizons à l'époque
+   2026-07-02 ; la source peut changer avec la date, d'où le contrôle à chaque extraction).
+2. **Fermeture** (sans requête Horizons supplémentaire) : pour **chaque** objet et **chaque** paire d'époques stockées
+   consécutives qui ne sont pas séparées par une fenêtre de rencontre (astéroïdes : `E_Y → E_{Y+1}` ou bord de fenêtre ;
+   comètes : `t_k → t_{k+1}`), propager l'état de la première époque jusqu'à la seconde et comparer à l'état stocké.
+   Seuils : `TOL-40` (sans paramètre non gravitationnel), `TOL-39` avec `Δt` = longueur de l'intervalle (avec). Une
+   fermeture qui échoue signale une rencontre non listée ou une donnée incohérente : l'intervalle est **coupé en deux**
+   par une époque Horizons supplémentaire (au plus 4 coupes, soit ≥ ~23 j) ; si l'échec persiste, l'objet est remplacé
+   (sans paramètre non gravitationnel) ou signalé (avec). Coût : ~10⁴ objets × 100 ans propagés, soit l'équivalent de
+   100 années simulées de la scène de référence (minutes, pas d'appel réseau).
+3. Contrôle de cohérence des fenêtres : un jour de fenêtre doit être retrouvé par propagation d'un jour depuis le jour
+   voisin à mieux que `TOL-40` (mesuré 0,25 m pour Apophis 2029).
+
+### 3.5 Options (décision owner : compromis réalisme / volume)
+
+Toutes les options B à D incluent les fenêtres de rencontre et les contrôles du § 3.4 (sans eux, l'erreur près d'une
+rencontre traversée atteint ~800 km, mesuré sur Apophis 2029). Volumes calculés à 48 o par état.
+
+| Option | Volume | Erreur maximale à T0 (mesurée, § 3.3) | Coût de propagation au démarrage | Recommandation |
+|---|---|---|---|---|
+| A. Grille journalière pour tous | 17,7 Go | 0 (Horizons) | Nul | Rejeter (K5) |
+| **B. Annuelle (astéroïdes) + 32 j (comètes) + fenêtres** | **≤ 86 Mo** | Astéroïdes sans force non gravitationnelle 0,21 km ; Yarkovsky 1,9 km ; Apophis 2029 0,44 km ; comètes 9,0 km | 10⁴ masses-tests sur ≤ 183 j (comètes ≤ 16 j) ; ordre de grandeur ≤ 0,5 s d'après le prototype TS (~1 s par an simulé en mode B), **à mesurer en P3** contre ENF-03 (≤ 5 s) | **Recommandée** |
+| C. Annuelle pour tous + fenêtres | ≤ 50 Mo (48,5 + 1,1) | Comètes jusqu'à 1 390 km (67P, périhélie de 1976) ; astéroïdes comme B | Comme B, comètes ≤ 183 j | Si ~36 Mo comptent plus que l'exactitude des comètes au périhélie |
+| D. Mensuelle (30,4 j) pour tous + fenêtres | ~592 Mo (582 + bords 9,7 + fenêtres) | Astéroïdes ≤ 0,01 km (Apophis, ≤ 16 j) ; comètes 9,0 km | ≤ 16 j, ~12 fois moins qu'en B | Seulement si le démarrage mesuré en B dépasse ENF-03 |
+
+Ce que la règle ignore : l'état dérivé hérite de l'erreur de modèle de Pandora (perturbateurs absents : Horizons
+utilise 16 astéroïdes perturbateurs SB441-N16, Pandora 3 ; forces non gravitationnelles ; aplatissement des planètes)
+sur au plus 183 j (astéroïdes) ou 16 j (comètes). Au-delà de T0, la simulation diverge de la réalité au même rythme que
+toute simulation Pandora (`TOL-05` pour les petits corps) ; en particulier, la simulation elle-même traverse les
+rencontres proches avec l'erreur de modèle mesurée ci-dessus (Apophis 2029 : ~800 km après le survol).
+
+## 4. Tolérances
+
+`TOL-38` et `TOL-39` sont définis dans [tolerances.md](tolerances.md#corps-étoiles-repères-temps).
+
+## 5. Exigences et tests
+
+| Test | Contrôle | Seuil |
+|---|---|---|
+| CA-25 (volet masses-tests) | Liste figée : 10 000 objets, composition du § 2, date de requête et version [SBQ] consignées ; source Horizons et date d'extraction par objet | Égalité |
+| Source des états | § 3.4 point 1 : aucune source autre que « JPL#… » dans les données ; 101955 Bennu absent | Égalité |
+| Fermeture | § 3.4 point 2 : tous les objets, toutes les paires d'époques consécutives hors fenêtre | `TOL-40`, `TOL-39` |
+| Fenêtres de rencontre | Chaque rencontre `cad.api` < 0,05 au d'un objet de la liste a sa fenêtre ; Apophis : T0 = 2029-01-01, état dérivé depuis le bord 2029-04-12 et non depuis `E_2029` | Présence ; `TOL-39` |
+| Exactitude des états dérivés (échantillon) | Comme § 3.3 : ≥ 30 objets dont Apophis 2029, 3 époques, contre Horizons | `TOL-38`, `TOL-39` |
+| Déterminisme de l'état dérivé | Deux chargements de la même date T0 : états des masses-tests identiques | Bit à bit (ENF-08) |
+| Mention non gravitationnelle | Panneau d'une comète (p. ex. 1P) et d'Apophis : mention du § 2.1 présente ; absente pour 433 Eros | Revue |
+
+## 6. Points ouverts
+
+| # | Sujet | Proposition |
+|---|---|---|
+| O-1 | ~~Bennu, sources non JPL#~~ | **Tranché le 2026-10-21** : exclusion au build et remplacement (§ 3.4 point 1). Pour mémoire, `DES=2101955;`, `2101955` et `Bennu;` renvoient tous `ORX_merged_DE424` |
+| O-5 | Rencontres plus lointaines que 0,05 au avec Jupiter (sphère de Hill ~0,35 au ; 672 passages à moins de 1 au pour 359 comètes numérotées et 425 pour 261 astéroïdes numérotés, `cad.api`, 1976–2077) | Non mesuré. Les comètes ont des époques tous les 32 j ; pour les astéroïdes, la fermeture (§ 3.4) détecte un écart et coupe l'intervalle. Mesure sur un Hilda ou un Troyen proche de Jupiter à faire en P2 |
+| O-2 | Comètes loin de l'apparition de leur solution `CAP` | Tester en P2 la sélection d'une solution par apparition (syntaxe Horizons `CAP<année`, **NON VÉRIFIÉE**) |
+| O-3 | Masse estimée (relation diamètre–H–albédo, albédo et densité par défaut) | À sourcer par l'astrophysicist avant P2 (sans effet sur les trajectoires) |
+| O-4 | Limites de l'API Horizons (nombre d'époques par requête, débit) pour ~10⁴ requêtes | À mesurer en P2 ; aucune limite publiée lue (**NON VÉRIFIÉ**) |

@@ -1,6 +1,7 @@
 # Constantes et paramètres des corps
 
-_Version : 2026-10-18 (GM☉). Toutes les sources ont été consultées le 2026-10-11 sauf mention contraire._
+_Version : 2026-10-20 (lot A1 de la spec 003 : Soleil dans la Galaxie, magnitudes du Soleil). Toutes les sources ont été
+consultées le 2026-10-11 sauf mention contraire._
 
 Règles : (1) la dynamique utilise **GM**, jamais `G × M` ([README](README.md#unités)) ; (2) les GM viennent de l'en-tête
 de l'éphéméride (DE440), pas des pages « physical properties » d'Horizons, qui peuvent différer (ex. Horizons affiche
@@ -21,6 +22,15 @@ vérifie l'accord avec la table ci-dessous à 10⁻¹² relatif près.
 | [B3] | IAU 2015 Résolution B3, Mamajek et al., arXiv:1510.07674 | Valeurs nominales exactes |
 | [CODATA] | NIST, CODATA 2022 recommended values | https://physics.nist.gov/cgi-bin/cuu/Value?bg (sigma, h, k) |
 | [NIST811] | NIST SP 811, annexe B.8 | https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8 |
+| [GRAV21] | GRAVITY Collaboration (Abuter, R., et al.) 2021, « Improved GRAVITY astrometric accuracy from modeling of optical aberrations », A&A 647:A59, doi:10.1051/0004-6361/202040208 | arXiv:2101.12098, éq. 38 et Table 3 relues le 2026-10-20 |
+| [GRAV19] | GRAVITY Collaboration 2019, « A geometric distance measurement to the Galactic Center black hole with 0.3% uncertainty », A&A 625:L10, doi:10.1051/0004-6361/201935656 | Résumé arXiv:1904.05721 relu le 2026-10-20 |
+| [GRAV22] | GRAVITY Collaboration 2022, « Mass distribution in the Galactic Centre based on interferometric astrometry of multiple stellar orbits », A&A 657:L12, doi:10.1051/0004-6361/202142465 | arXiv:2112.07478 § 4 relu le 2026-10-20 (volume et page d'après une source secondaire, non relus dans la revue) |
+| [RB04] | Reid, M. J., Brunthaler, A. 2004, « The Proper Motion of Sgr A*. II. The Mass of Sgr A* », ApJ 616:872, doi:10.1086/424960 | arXiv:astro-ph/0408107, note de la Table 1 relue le 2026-10-20 |
+| [BB19] | Bennett, M., Bovy, J. 2019, « Vertical waves in the solar neighbourhood in Gaia DR2 », MNRAS 482:1417, doi:10.1093/mnras/sty2813 | Résumé arXiv:1809.03507 relu le 2026-10-20 |
+| [HIPGAL] | ESA 1997, *The Hipparcos and Tycho Catalogues*, ESA SP-1200, vol. 1 § 1.5.3 (repère galactique), repris par la documentation Gaia DR3 § 4.1.7, éq. 4.62 | https://gea.esac.esa.int/archive/documentation/GDR3/Data_processing/chap_cu3ast/sec_cu3ast_intro/ssec_cu3ast_intro_tansforms.html (consulté le 2026-10-20) |
+| [B2] | IAU 2015 Résolution B2 (zéros des magnitudes bolométriques), Mamajek et al., arXiv:1510.06262 | Texte relu le 2026-10-20 (note 4 : parsec) |
+| [W18] | Willmer, C. N. A. 2018, « The Absolute Magnitude of the Sun in Several Filters », ApJS 236:47, doi:10.3847/1538-4365/aabfdf | arXiv:1804.07788, Table 3 relue le 2026-10-20 |
+| [CV18] | Casagrande, L., VandenBerg, D. A. 2018, « On the use of Gaia magnitudes and new tables of bolometric corrections », MNRAS 479:L102, doi:10.1093/mnrasl/sly104 | arXiv:1806.01953, § 3 relu le 2026-10-20 |
 
 ## Constantes fondamentales
 
@@ -120,6 +130,84 @@ Densité, gravité de surface `g = GM/R²` et vitesse de libération `v_esc = �
 
 Densité de surface pour les lois de cratère : voir [impacts.md](impacts.md#paramètres-dentrée) (Terre : 2750 kg m⁻³ ;
 Pluton : 1853 kg m⁻³ de [PHYS], Pluton seul ; autres : densité dérivée ci-dessus).
+
+## Soleil dans la Galaxie (ENF-21, CA-50)
+
+Valeurs à utiliser pour placer le système solaire dans le repère multi-échelles (ENF-21). L'origine et les axes du
+repère d'univers relèvent de l'architecture (A0) ; on donne ici la grandeur physique et une construction recommandée
+qui n'exige aucun modèle du disque.
+
+| Grandeur | Valeur retenue | Incertitude | Source | Remarque |
+|---|---|---|---|---|
+| Distance Soleil – Sgr A* (`R0`) | **8 275 pc = 2,553 398 × 10²⁰ m** | ± 9 pc (stat.) ± 33 pc (syst.), soit 0,4 % | [GRAV21] éq. 38 | Mesure géométrique (orbite de S2, astrométrie VLTI). [GRAV19] : 8 178 ± 13 ± 22 pc, corrigé en 8 275 ± 13 ± 31 pc par [GRAV21] (Table 3, aberrations optiques) ; [GRAV22] : 8 277 ± 9 pc (stat.), cohérent à 2 pc |
+| Direction de Sgr A* (ICRS, J2000) | α = 17 h 45 min 40,0409 s, δ = −29° 00′ 28,118″ | ~1 mas | [RB04], note de la Table 1 | Mouvement propre apparent 6,379 ± 0,024 mas/an ([RB04], reflet du mouvement du Soleil) : 0,6″ en 100 ans, négligeable |
+| Hauteur du Soleil au-dessus du **plan moyen physique** du disque (`z☉`) | **20,8 pc** | ± 0,3 pc | [BB19] | Plan moyen de la densité stellaire locale (Gaia DR2) |
+| Hauteur du Soleil au-dessus du **plan galactique IAU** | 0 par définition | — | [HIPGAL] | Le plan IAU passe par le Soleil ; Sgr A* y est à b = −0,046° (calcul ci-dessous) |
+| Parsec | (648 000/π) au exactement = 3,085 677 581 × 10¹⁶ m | exact | [B2] note 4 | Avec l'au exacte (IAU 2012 B2) |
+
+Construction recommandée (calcul du 2026-10-20 ; script de session non versionné, l'écriture de cette tâche étant
+limitée à `docs/physics/` ; à verser dans `tools/physics-lab/`) :
+
+- Vecteur unitaire de Sgr A* en ICRS : `û = (−0,054 657 18 ; −0,872 843 98 ; −0,484 928 84)`.
+- **Position du barycentre du système solaire dans un repère centré sur Sgr A*, axes ICRS** :
+  `r_SSB = −R0 û = (1,395 615 × 10¹⁹ ; 2,228 718 × 10²⁰ ; 1,238 216 × 10²⁰) m`, `|r_SSB| = 2,553 398 × 10²⁰ m`.
+  L'écart Soleil–SSB (≤ ~0,01 au) vaut ~10⁻⁹ `R0`, très en dessous de l'incertitude de `R0` : Soleil et SSB sont
+  confondus à cette échelle.
+- Garder les **axes ICRS** dans le repère d'univers évite toute rotation des étoiles (catalogues en ICRS) et des
+  éphémérides (ICRF). La position galactique ne sert alors qu'à une translation.
+- Passage aux coordonnées galactiques (affichage, E3) : `r_gal = A′_G r_ICRS`, matrice de [HIPGAL] éq. 4.62 (pôle nord
+  galactique α = 192,859 48°, δ = +27,128 25°, l_Ω = 32,931 92° ; ces trois angles sont les grandeurs de définition, la
+  matrice est donnée à 16 décimales) :
+
+```
+A′_G = [ −0.0548755604162154  −0.8734370902348850  −0.4838350155487132
+         +0.4941094278755837  −0.4448296299600112  +0.7469822444972189
+         −0.8676661490190047  −0.1980763734312015  +0.4559837761750669 ]
+```
+
+  Contrôles faits : le pôle nord galactique est envoyé sur (0, 0, 1) à 2 × 10⁻¹⁶ près ; orthogonalité à 2,2 × 10⁻¹⁶ ;
+  Sgr A* en (l, b) = (359,944 25° ; −0,046 16°), soit 6,7 pc sous le plan IAU à la distance `R0`.
+- Modèle de disque (E3, pas E1.1) : le plan moyen physique passe 20,8 pc sous le Soleil ([BB19]) ; s'il doit aussi
+  contenir Sgr A*, il est incliné de atan((20,8 − 6,67) / 8 275) = 0,098° sur le plan IAU (correction du 2026-10-21 ;
+  la version précédente indiquait 0,19° par erreur).
+
+Domaine et limites : `R0` porte 0,4 % d'incertitude (~33 pc ≈ 10¹⁸ m), sans effet en E1.1 (zoom limité à 10⁵ au,
+EF-09b). Le Soleil est fixe dans ce repère : sa vitesse galactique (~240 km/s d'après [RB04]) le déplace de ~0,025 pc
+par siècle, hors de toute échelle visible en E1.1. Sgr A* est assimilé au centre dynamique de la Galaxie.
+
+## Magnitudes du Soleil (CA-62)
+
+| Bande | Magnitude absolue M☉ | Apparente à 1 au | Source | Usage |
+|---|---|---|---|---|
+| **Johnson V (système Vega)** | **4,81** | −26,76 | [W18] Table 3 ; incertitude ~0,02 mag, 3–4 % avec l'étalonnage de Vega (résumé de [W18]) | **Bande de référence recommandée** de la chaîne photométrique et de CA-62 (raison : [catalogue-etoiles.md](catalogue-etoiles.md#4-bis-bande-photométrique-commune)) |
+| Hipparcos Hp (Vega) | 4,93 | −26,64 | [W18] Table 3 (« Bessell Murphy Hp ») | Contrôle |
+| Gaia G (Vega, bandes passantes DR2) | 4,67 | −26,90 | [CV18] § 3 | Contrôle ; les bandes passantes EDR3/DR3 diffèrent un peu de celles de DR2 (écart non chiffré ici, **NON VÉRIFIÉ**) |
+| Bolométrique | 4,74 | −26,832 | [B2] (valeur correspondant à L☉ᴺ) | Hors CA-62 |
+
+Contrôle de cohérence : la relation G − V de Gaia DR3 ([catalogue-etoiles.md § 4 bis](catalogue-etoiles.md#4-bis-bande-photométrique-commune)) donne
+pour la couleur solaire BP − RP = 0,82 ([CV18]) G − V = −0,153, contre M_G − M_V = 4,67 − 4,81 = −0,14 : accord à
+0,013 mag, dans la dispersion de la relation (0,030 mag).
+
+Calcul de CA-62 (b) : `m☉ = M☉,V + 5 log₁₀(d / 10 pc)`, `d` = distance caméra–Soleil. `m_Sirius` est lue dans
+`stars.csv` (même bande V) **et corrigée de la distance caméra–Sirius** : `m_Sirius(cam) = V_cat + 5 log₁₀(d_cam / d_cat)`,
+`d_cat = 1/ϖ`. Sans cette correction le critère est faux à 10⁵ au : Sirius est à 1/ϖ = 2,637 pc = 543 900 au
+(ϖ = 379,21 mas, V = −1,44, Hipparcos 1997, `I/239/hip_main`), donc une caméra à 10⁵ au du Soleil la voit jusqu'à
+0,44 mag plus brillante ou 0,37 mag plus faible selon la direction.
+
+| Distance caméra–Soleil | m☉ (V) | Rapport de flux Soleil / Sirius |
+|---|---|---|
+| 1 au | −26,762 | 1,345 × 10¹⁰ |
+| 10³ au | −11,762 | 1,345 × 10⁴ |
+| 10⁵ au, caméra perpendiculaire à la direction de Sirius | −1,762 | 1,391 (Sirius à −1,404) |
+| 10⁵ au, caméra du côté opposé à Sirius | −1,762 | 1,886 |
+| 10⁵ au, caméra déplacée **vers** Sirius | −1,762 | 0,896 : Sirius est plus brillante que le Soleil, mais à ≥ 134,7° de lui dans le ciel de la caméra (voir ci-dessous) |
+
+CA-62 (c) suppose le Soleil dans le champ ; il est vrai pour toute position de la caméra à 10⁵ au. Justification
+(calcul du 2026-10-21, revue adverse du lot A1) : Sirius ne dépasse le Soleil que si l'angle, vu du Soleil, entre la
+direction de la caméra et celle de Sirius est inférieur à 37,8° ; la séparation Soleil–Sirius vue de la caméra vaut alors au moins 134,7°, donc
+les deux ne sont jamais dans un même champ de 60°. Parmi les 20 étoiles les plus brillantes, seule Sirius peut dépasser
+le Soleil à 10⁵ au (α Cen A, V = −0,01 à 1,34 pc, atteint −0,98 au mieux). La correction de distance de Sirius reste
+obligatoire pour (b).
 
 ## Choix barycentre ou corps
 

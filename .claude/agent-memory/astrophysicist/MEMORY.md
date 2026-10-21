@@ -3,3 +3,4 @@
 - [IAS15 Kepler review](project_ias15_kepler_review.md) — 2026-10-12 refreshB/dtMaxS accepted; paired REBOUND vs Pandora CA-10/11 numbers and spreads
 - [D21 implementation review](project_d21_implementation_review.md) — 2026-10-13: re-anchor OK, CA-21 encounter ref A(1e-9) flawed, 295 ns/eval, C k=2
 - [Native ports review](project_native_ports_review.md) — 2026-10-16 rs/cpp IAS15+1PN: valid, TOL-19 LSQ floor ~1e-5, C++ Kepler at t=0
+- [A1 sources E1.1](project_a1_sources_e11.md) — 2026-10-20 Gaia/Hipparcos counts, R0, M_V sun, K5 epochs + encounter windows, CA-62(c) not flawed (lesson), Blue Marble

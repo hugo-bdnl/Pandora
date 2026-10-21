@@ -157,8 +157,8 @@ $$dt_{\text{new}} = (7!\;\varepsilon)^{1/7}\, \min_p \tau_p, \qquad \varepsilon 
   (corps massif seul, modes B/C), PRS23 ne fournit aucune échelle et le pas croîtrait ×4 par pas jusqu'au débordement.
   Le plafond ne s'applique que si l'orbite la plus courte de la scène dépasse ~36 ans (~36 pas par orbite à
   ε = 10⁻⁹, facteur `(7! ε)^{1/7}` = 0,175) ; sans effet sur R1 (pas ~1,3 j). Un plafond ne fait que réduire le pas :
-  il ne dégrade pas la précision. `dt_max` doit être identique à la reprise d'un snapshot (au 2026-10-12, il n'est
-  pas dans le payload du snapshot : réserve ouverte, à ajouter).
+  il ne dégrade pas la précision. `dt_max` doit être identique à la reprise d'un snapshot : il fait partie de l'état
+  de reprise (§ Snapshots et reprise, ajout du 2026-10-20 ; réserve du 2026-10-12 levée côté physique).
 - Pas initial : `dt_init = 0,01 j` (proposition) ; il est corrigé dès le premier pas.
 - Mesure du 2026-10-11 (REBOUND 5.2.2, mêmes réglages, 14 corps R1, 100 ans) : **~286 pas par an** (pas moyen
   ~1,3 j, imposé par la Lune) ; l'erreur d'intégration reste ~1 m sur 100 ans pour ε de 10⁻⁷ à 10⁻¹⁰ (148 à 398
@@ -299,6 +299,26 @@ Conditions nécessaires au rejeu bit-identique sur une même machine et un même
   vitesses : sans les `b`, `e`, `dt` et résidus de sommation compensée, la reprise suivrait une autre suite de pas et
   EF-08 / EF-15 (bit-identique) échoueraient.
 - Snapshots pris en fin de pas accepté. Restaurer puis rejouer le même journal redonne exactement la même suite de pas.
+- **Paramètres de pas dans l'état de reprise** (ajout du 2026-10-20, pour ADR-0015) : le snapshot porte aussi les
+  valeurs **en vigueur** des paramètres qui bornent ou fixent la suite des pas, et non leur valeur par défaut, car la
+  règle générale de [masses-tests-pas-decouples.md § 2.4](masses-tests-pas-decouples.md#24-pas-maximal--imposé-par-le-forçage-de-mercure)
+  recalcule `dt_max` des masses-tests après tout événement qui modifie les corps massifs :
+
+| Élément | Portée | Pourquoi |
+|---|---|---|
+| `dt_max` de l'intégrateur massif (`dtMaxS`, 1 année julienne par défaut) | Scène | Plafonne `dt_new` (§ Contrôle du pas) ; une autre valeur change la suite des pas dès qu'il mord |
+| `dt_max` des masses-tests (32 j en E1.1) | Scène | Fixe les niveaux `dt_ℓ = dt_max / 2^ℓ` et la grille des blocs ; une autre valeur change tous les sous-pas |
+| `ε`, facteur de sécurité 0,25, seuil et nombre max d'itérations du correcteur, `ℓ_max`, η du limiteur | Scène | Mêmes raisons ; constants en E1.1, enregistrés pour qu'un changement futur de défaut ne casse pas un ancien snapshot |
+| Origine de grille `t_g` | Scène | Déjà exigé ([masses-tests-pas-decouples.md § 2.3](masses-tests-pas-decouples.md#23-pas-par-blocs-dyadiques--block-time-steps-)) |
+
+  Contrôle : restaurer un snapshot dans un noyau dont le `dt_max` par défaut diffère (p. ex. 16 j) puis rejouer 1 an doit
+  donner un état bit-identique à la référence (EF-08) ; un snapshot sans ces champs est refusé, pas complété par défaut.
+  **Repli après refus** (ajout du 2026-10-21) : reprendre au snapshot complet antérieur le plus récent, sinon à l'ancre
+  du scénario (état initial T0 ou saut de date EF-07) en rejouant le journal d'événements ; jamais à partir de valeurs
+  par défaut. Les deux chemins redonnent le même état bit à bit (même état de départ, même journal, ENF-08), seul le
+  temps de calcul diffère. Recommandation pour le type de snapshot (ADR-0015) : ces paramètres sont des **champs
+  obligatoires** (pas d'`Option`, pas de `#[serde(default)]`), pour que l'absence soit une erreur de désérialisation et
+  non une valeur silencieusement remplacée.
 - Saut de date (EF-07) : réinitialisation depuis l'état Horizons de la grille au jour TDB ≤ date demandée, puis
   intégration jusqu'à l'instant exact (< 1 jour ; erreur d'intégration ~10⁻⁶ m, négligeable). Le saut démarre un
   nouveau scénario (nouvel état initial).

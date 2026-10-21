@@ -9,8 +9,9 @@ natif dans le budget ENF-04 (RAM du processus ≤ 4 Go, scène de référence, 6
 ADR-0005 : rejeu « état initial + journal ». Politique web précédente ([budget-performance.md § 4.1](../architecture/budget-performance.md)) :
 ancre + 10 événement + 40 récent + 30 historique, ≈ 1,2 Mo chacun, ≤ 100 Mo. Ce chiffre de 1,2 Mo est faux pour le
 schéma retenu : l'état de reprise d'une masse-test à pas découplé est ≈ 52 f64 (x, v, résidus, b, e, dt, indicateurs),
-soit ≈ 4,2 Mo pour 10⁴ ([masses-tests-pas-decouples.md](../physics/masses-tests-pas-decouples.md) § Snapshots) ; `dt_max`
-doit aussi y figurer ([modele-dynamique.md](../physics/modele-dynamique.md), réserve ouverte). Prototype rs : RAM 751 Mo
+soit ≈ 4,2 Mo pour 10⁴ ([masses-tests-pas-decouples.md](../physics/masses-tests-pas-decouples.md) § Snapshots) ; les
+paramètres de pas en vigueur doivent aussi y figurer ([modele-dynamique.md](../physics/modele-dynamique.md) § Snapshots
+et reprise, réserve levée le 2026-10-20). Prototype rs : RAM 751 Mo
 (Q4). D30b : la réactivité (durée du retour arrière) est une qualité.
 
 ## Options considérées
@@ -25,13 +26,15 @@ doit aussi y figurer ([modele-dynamique.md](../physics/modele-dynamique.md), ré
 
 Pic RAM estimé (majorant, **NON VÉRIFIÉ** avant mesure P4 / Q3) : prototype rs 751 Mo (Q4, avec galaxie factice)
 + plafond des snapshots 537 Mo + texture de la Terre gardée en RAM après envoi (≤ 311 Mo en BC7 avec mips, D39 ; 0 si
-la copie est libérée après envoi au GPU) + catalogue d'étoiles (ordre de 10 Mo pour 10⁵ étoiles à ≈ 64 o, nombre fixé
-en A1) ≈ 1,61 Go, sous 4 × 10⁹ o.
+la copie est libérée après envoi au GPU) + catalogue d'étoiles (≈ 5 × 10⁵ étoiles : 482 106 Gaia G ≤ 10 + ≈ 1,7 × 10⁴
+Hipparcos, A1 ; ≈ 136 o par `StarRecord` → ≈ 68 Mo) ≈ 1,67 Go, sous 4 × 10⁹ o.
 
 1. **Contenu** (prise seulement en un point de synchronisation validé t_S, ADR-0009 règle 7) : par région, snapshot
    du propagateur — massif : **état de reprise au début du pas qui contient t_S** (le pas massif n'est jamais coupé
-   par un snapshot), soit `t` et résidu, x, v et résidus, `dt`, `dt_max`, `b`, `e`, compteurs, indicateur premier
-   pas ; masses-tests : état commun à t_S, état de reprise complet, `t_g` ; magasin d'objets (`Arc`, partagé tant qu'aucun événement
+   par un snapshot), soit `t` et résidu, x, v et résidus, `dt`, `b`, `e`, compteurs, indicateur premier pas ; masses-tests :
+   état commun à t_S, état de reprise complet ; **paramètres de pas en vigueur** (`StepParams`, champs obligatoires) :
+   `dt_max` massif, `dt_max` des masses-tests, ε, facteur de sécurité, seuil et nombre max d'itérations du
+   correcteur, `ℓ_max`, η du limiteur, origine de grille `t_g` (modele-dynamique.md § Snapshots et reprise) ; magasin d'objets (`Arc`, partagé tant qu'aucun événement
    ne l'a changé, ADR-0011) ; journal et file d'événements ; compteurs d'identifiants. L'anneau de polynômes n'est
    pas sauvegardé (reconstruit). Test : restaurer S puis avancer N pas = avancer N pas sans restauration, hachage
    D7 égal.
