@@ -1,11 +1,20 @@
-//! `Renderer` : enregistrement, soumission, présentation (lot R0 seul ; T-E1 remplit les zones de `profiling.rs`).
-#![expect(unused_variables, dead_code)]
+//! `Renderer` : enregistrement, soumission, présentation (lot R0 seul ; T-E1 remplit les zones de `profiling.rs`
+//! depuis ses fichiers, sans éditer ce fichier).
 
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Instant;
 
-use crate::device::{DeviceState, PresentModeRequest, RenderError, RendererConfig};
+use crate::device::{
+    Acquired, DeviceState, GpuContext, PresentModeRequest, RenderError, RendererConfig,
+    SWAPCHAIN_FORMAT, Swapchain, create_instance,
+};
 use crate::frame::{RenderFrame, StarDraw};
+use crate::frame_graph::{FrameGraph, ScreenCapture, UiSlot};
+use crate::pass::{CameraInput, FrameInputs};
+use crate::profiling::{Zone, zone};
+use crate::timestamps::GpuSample;
+use crate::{AdapterInfo, hal_trap, validation};
 
 /// Primitives egui tessellées + textures delta.
 pub struct UiPaint {
@@ -16,50 +25,333 @@ pub struct UiPaint {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrameTimings {
+    /// Durées GPU par passe de la dernière frame dont les timestamps sont revenus (en retard de quelques frames).
     pub gpu_pass_ms: Vec<(&'static str, f64)>,
+    /// Préparation des passes et enregistrement des commandes, UI comprise (ms).
     pub cpu_record_ms: f64,
+    /// Appel à `queue.submit` (ms). `cpu_record_ms + cpu_submit_ms` est le `cpu_submit_ms` de la spec 002 (CA-28).
     pub cpu_submit_ms: f64,
+}
+
+/// Image de la swapchain relue (avant l'UI), RGBA8 en lignes contiguës.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Capture {
+    pub size: [u32; 2],
+    pub rgba: Vec<u8>,
 }
 
 /// Device, graphe de frame, passes.
 pub struct Renderer {
     device: DeviceState,
+    window: Arc<winit::window::Window>,
+    graph: FrameGraph,
+    egui: egui_wgpu::Renderer,
+    screen: Option<ScreenCapture>,
+    capture_requested: bool,
+    capture_ready: bool,
+    validation_layer_active: bool,
+    frame_index: u64,
+    skipped_frames: u64,
+    last_wait_ms: f64,
+    gpu_samples: Vec<GpuSample>,
+    latest_gpu: Option<GpuSample>,
 }
 
 impl Renderer {
+    /// `assets` : racine des textures (lue à partir de R1 ; inutilisée en R0).
     pub fn new(
         window: Arc<winit::window::Window>,
         cfg: RendererConfig,
-        assets: &Path,
+        _assets: &Path,
     ) -> Result<Self, RenderError> {
-        unimplemented!("lot R0")
+        if cfg.validation {
+            validation::install();
+        }
+        let instance = create_instance(cfg.validation);
+        if cfg.validation && !hal_trap::validation_layer_loaded(&instance) {
+            return Err(RenderError::Device(
+                "validation demandée mais la couche VK_LAYER_KHRONOS_validation n'est pas chargée \
+                 (installer le SDK Vulkan ou relancer sans --validation)"
+                    .to_owned(),
+            ));
+        }
+        let surface = instance
+            .create_surface(Arc::clone(&window))
+            .map_err(|e| RenderError::Surface(format!("création de la surface : {e}")))?;
+        let gpu = GpuContext::new(instance, Some(&surface))?;
+        if cfg.validation {
+            // La couche est « active » seulement si une vraie erreur de sa part atteint le compteur (CA-67).
+            let received = validation::probe_received(|| {
+                hal_trap::provoke_vulkan_validation_error(&gpu.device)
+            });
+            if !received {
+                return Err(RenderError::Device(
+                    "la sonde de validation n'a pas été reçue : la couche ne signale pas ses erreurs"
+                        .to_owned(),
+                ));
+            }
+        }
+        let inner = window.inner_size();
+        let swapchain =
+            Swapchain::new(&gpu, surface, [inner.width, inner.height], cfg.present_mode)?;
+        let graph = FrameGraph::new(&gpu, swapchain.size())?;
+        let egui = egui_wgpu::Renderer::new(
+            &gpu.device,
+            SWAPCHAIN_FORMAT,
+            egui_wgpu::RendererOptions::default(),
+        );
+        Ok(Self {
+            device: DeviceState { gpu, swapchain },
+            window,
+            graph,
+            egui,
+            screen: None,
+            capture_requested: false,
+            capture_ready: false,
+            validation_layer_active: cfg.validation,
+            frame_index: 0,
+            skipped_frames: 0,
+            last_wait_ms: 0.0,
+            gpu_samples: Vec::new(),
+            latest_gpu: None,
+        })
     }
 
     pub fn resize(&mut self, width_px: u32, height_px: u32) {
-        unimplemented!("lot R0")
+        if width_px == 0 || height_px == 0 {
+            return;
+        }
+        self.device
+            .swapchain
+            .resize(&self.device.gpu, [width_px, height_px]);
+        self.graph
+            .resize(&self.device.gpu, self.device.swapchain.size());
     }
 
     /// Au chargement et après chaque saut de date EF-07 (R3).
-    pub fn set_stars(&mut self, stars: &[StarDraw]) {
+    pub fn set_stars(&mut self, _stars: &[StarDraw]) {
         unimplemented!("lot R3")
     }
 
+    /// Rend une frame et la présente. Une frame sans image de swapchain (fenêtre masquée, surface reconfigurée) est
+    /// sautée : `skipped_frames` augmente et les durées retournées sont nulles.
     pub fn render(
         &mut self,
         frame: &RenderFrame<'_>,
         ui: Option<&UiPaint>,
     ) -> Result<FrameTimings, RenderError> {
-        unimplemented!("lot R0")
+        let acquire_started = Instant::now();
+        let acquired = self.device.swapchain.acquire(&self.device.gpu)?;
+        let acquire_ms = acquire_started.elapsed().as_secs_f64() * 1000.0;
+        let Acquired::Frame(surface_texture) = acquired else {
+            self.skipped_frames += 1;
+            self.last_wait_ms = acquire_ms;
+            return Ok(FrameTimings {
+                gpu_pass_ms: self.latest_pass_ms(),
+                cpu_record_ms: 0.0,
+                cpu_submit_ms: 0.0,
+            });
+        };
+        let size = self.device.swapchain.size();
+        let view = surface_texture
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let aspect = size[0] as f32 / size[1].max(1) as f32;
+        let inputs = FrameInputs {
+            frame_index: self.frame_index,
+            wall_time_s: 0.0,
+            camera: CameraInput::from_view(&frame.camera, aspect),
+            frame,
+        };
+        let capture = self.prepare_capture(size)?;
+
+        let recorded = {
+            let _zone = zone(Zone::Ours);
+            let Self {
+                device,
+                graph,
+                egui,
+                screen,
+                ..
+            } = self;
+            let target = if capture {
+                screen.as_ref().map(|s| (&surface_texture.texture, s))
+            } else {
+                None
+            };
+            graph.record(&device.gpu, &inputs, &view, target, &mut |slot| {
+                if let Some(paint) = ui {
+                    record_ui(egui, slot, paint);
+                }
+            })
+        };
+        let report = {
+            let _zone = zone(Zone::Wgpu);
+            self.graph.submit(&self.device.gpu, recorded)
+        };
+        let present_started = Instant::now();
+        {
+            let _zone = zone(Zone::Driver);
+            self.window.pre_present_notify();
+            self.device.gpu.queue.present(surface_texture);
+        }
+        self.last_wait_ms =
+            acquire_ms + report.wait_ms + present_started.elapsed().as_secs_f64() * 1000.0;
+        self.frame_index += 1;
+        if capture {
+            self.capture_requested = false;
+            self.capture_ready = true;
+        }
+        for sample in report.gpu_samples {
+            self.latest_gpu = Some(sample.clone());
+            self.gpu_samples.push(sample);
+        }
+        Ok(FrameTimings {
+            gpu_pass_ms: self.latest_pass_ms(),
+            cpu_record_ms: report.cpu_record_ms,
+            cpu_submit_ms: report.cpu_queue_ms,
+        })
+    }
+
+    /// Attentes de synchronisation de la dernière frame : acquisition, résultats GPU des timestamps, présentation
+    /// (ms). Exclues du CPU actif (spec 003 § 5.2).
+    pub fn last_cpu_wait_ms(&self) -> f64 {
+        self.last_wait_ms
     }
 
     /// CA-14.
     pub fn present_mode_obtained(&self) -> PresentModeRequest {
-        unimplemented!("lot R0")
+        self.device.swapchain.present_mode()
+    }
+
+    /// Raison du repli du mode de présentation, s'il y en a un (CA-14).
+    pub fn present_fallback_reason(&self) -> Option<&str> {
+        self.device.swapchain.fallback_reason()
+    }
+
+    /// Adaptateur retenu (`run.json`).
+    pub fn adapter_info(&self) -> AdapterInfo {
+        self.device.gpu.adapter_info()
+    }
+
+    /// Vrai si la couche de validation a été demandée et prouvée active (sonde reçue).
+    pub fn validation_layer_active(&self) -> bool {
+        self.validation_layer_active
+    }
+
+    /// Taille de la swapchain (px).
+    pub fn size_px(&self) -> [u32; 2] {
+        self.device.swapchain.size()
+    }
+
+    /// Frames présentées jusqu'ici.
+    pub fn frames_rendered(&self) -> u64 {
+        self.frame_index
+    }
+
+    /// Frames sautées faute d'image de swapchain.
+    pub fn frames_skipped(&self) -> u64 {
+        self.skipped_frames
+    }
+
+    /// Résultats GPU devenus disponibles depuis le dernier appel, chacun tagué par son numéro de frame
+    /// (`frames_rendered` au moment de son rendu).
+    pub fn take_gpu_samples(&mut self) -> Vec<GpuSample> {
+        std::mem::take(&mut self.gpu_samples)
+    }
+
+    /// Fin de run : attend et retourne tous les résultats GPU encore en vol.
+    pub fn drain_gpu_samples(&mut self) -> Vec<GpuSample> {
+        let mut samples = std::mem::take(&mut self.gpu_samples);
+        samples.extend(self.graph.drain_gpu_samples(&self.device.gpu));
+        samples
+    }
+
+    /// Demande la copie de l'image de la prochaine frame (avant l'UI) ; `take_capture` la relit.
+    pub fn request_capture(&mut self) {
+        self.capture_requested = true;
+    }
+
+    /// Relit l'image demandée par `request_capture` et déjà rendue (attente GPU bornée). `None` si aucune.
+    pub fn take_capture(&mut self) -> Result<Option<Capture>, RenderError> {
+        if !self.capture_ready {
+            return Ok(None);
+        }
+        let Some(screen) = self.screen.as_ref() else {
+            return Ok(None);
+        };
+        self.capture_ready = false;
+        let rgba = screen.read_rgba(&self.device.gpu)?;
+        Ok(Some(Capture {
+            size: screen.size(),
+            rgba,
+        }))
+    }
+
+    /// Prépare la relecture si elle est demandée ; vrai si la frame courante doit être copiée.
+    fn prepare_capture(&mut self, size: [u32; 2]) -> Result<bool, RenderError> {
+        if !self.capture_requested {
+            return Ok(false);
+        }
+        if !self.device.swapchain.supports_capture() {
+            return Err(RenderError::Surface(
+                "capture demandée mais la surface n'accepte pas COPY_SRC".to_owned(),
+            ));
+        }
+        if self.screen.as_ref().is_none_or(|s| s.size() != size) {
+            self.screen = Some(ScreenCapture::new(&self.device.gpu.device, size));
+        }
+        Ok(true)
+    }
+
+    fn latest_pass_ms(&self) -> Vec<(&'static str, f64)> {
+        self.latest_gpu.as_ref().map_or_else(Vec::new, |sample| {
+            crate::frame_graph::PASS_NAMES
+                .iter()
+                .copied()
+                .zip(sample.pass_ms)
+                .collect()
+        })
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn module_placeholder() {}
+/// Enregistre le rendu egui sur la swapchain (emplacement `ui` du graphe).
+fn record_ui(egui: &mut egui_wgpu::Renderer, slot: &mut UiSlot<'_>, paint: &UiPaint) {
+    let (device, queue) = (&slot.gpu.device, &slot.gpu.queue);
+    for (id, deltas) in &paint.textures_delta.set {
+        for delta in deltas {
+            egui.update_texture(device, queue, *id, delta);
+        }
+    }
+    let screen = egui_wgpu::ScreenDescriptor {
+        size_in_pixels: slot.size,
+        pixels_per_point: paint.pixels_per_point,
+    };
+    let extra = egui.update_buffers(device, queue, slot.encoder, &paint.primitives, &screen);
+    slot.extra_commands.extend(extra);
+    {
+        let mut pass = slot
+            .encoder
+            .begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("egui"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: slot.target,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            })
+            .forget_lifetime();
+        egui.render(&mut pass, &paint.primitives, &screen);
+    }
+    for id in &paint.textures_delta.free {
+        egui.free_texture(id);
+    }
 }

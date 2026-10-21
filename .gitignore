@@ -34,3 +34,9 @@ proto/local.json
 
 # E1.1 (spec 003 L0)
 /target/
+
+# Mesures E1.1 (measurements/) : données brutes par frame et captures en local ; run.json, centroid.csv, zfight.csv versionnés.
+measurements/**/frames.csv
+measurements/**/*.png
+measurements/**/*.stdout.txt
+measurements/**/*.stderr.txt

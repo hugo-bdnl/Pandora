@@ -1,12 +1,6 @@
 //! Rendu wgpu : un sous-dossier par passe ; `hal_trap.rs` est le seul fichier contenant `unsafe` (ADR-0010 règle 5).
 #![deny(unsafe_code)]
 #![allow(clippy::disallowed_methods)] // hors chemin déterministe (clippy.toml)
-#![allow(
-    dead_code,
-    unused_variables,
-    unreachable_code,
-    clippy::diverging_sub_expression
-)] // squelette L0 : corps `unimplemented!()`, à retirer par le lot propriétaire
 
 pub mod assets;
 pub mod atmosphere;
@@ -15,6 +9,7 @@ pub mod depth;
 pub mod device;
 pub mod frame;
 pub mod frame_graph;
+pub mod geometry;
 #[allow(unsafe_code)]
 pub mod hal_trap;
 pub mod markers;
@@ -32,7 +27,7 @@ pub mod validation;
 pub use device::{AdapterInfo, PresentModeRequest, RenderError, RendererConfig, probe_adapter};
 pub use frame::{BodyDraw, MarkerDraw, MaterialKey, RenderFrame, StarDraw};
 pub use pandora_coords::CameraView;
-pub use submit::{FrameTimings, Renderer, UiPaint};
+pub use submit::{Capture, FrameTimings, Renderer, UiPaint};
 
 #[cfg(test)]
 mod tests {

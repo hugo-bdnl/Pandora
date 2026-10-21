@@ -1,7 +1,712 @@
-//! Démarrage (catalogue, chemins, sonde d'adaptateur, fenêtre, boucle) (lot R0).
+//! Démarrage, fenêtre et boucle de frame (lot R0), ordre de `contrat-api-e1.1.md` § app.
+//! Ordre de démarrage : textes intégrés (aucun fichier lu) ; racine des données ; `render::probe_adapter` ; fenêtre
+//! puis `Renderer::new` ; sans `Driver` : données, `World`, hôte (`product.rs`) ; avec `Driver` : ni données, ni
+//! `World`, ni hôte, la boucle lit `Driver::frame_state` et `Driver::update`.
+//!
+//! L'exécutable n'a pas de console : toute erreur de démarrage passe par la boîte de dialogue (injectable : les tests
+//! n'ouvrent jamais de vraie boîte modale). Un run avec `Driver` (`pandora-lab`, console) écrit ses erreurs sur
+//! `stderr` plutôt que de bloquer sur une boîte modale.
+
+use std::collections::HashMap;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use pandora_coords::CameraView;
+use pandora_render::timestamps::GpuSample;
+use pandora_render::{
+    BodyDraw, PresentModeRequest, RenderError, RenderFrame, Renderer, RendererConfig, UiPaint,
+    probe_adapter, validation,
+};
+use pandora_win_dialog::DialogKind;
+use winit::application::ApplicationHandler;
+use winit::dpi::PhysicalSize;
+use winit::event::WindowEvent;
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::window::{Window, WindowId};
+
+use crate::bridge::{Bridged, bridge};
+use crate::driver::{Driver, DriverContext};
+use crate::messages;
+use crate::metrics::{self, FrameRow};
+use crate::{AppConfig, paths, phase_log, product};
+
+/// Zone client imposée aux runs de mesure (1920 x 1080).
+pub const MEASURE_CLIENT_SIZE: [u32; 2] = [1920, 1080];
+/// Marge murale (s) ajoutée à `warmup + duration` avant d'abandonner un run de mesure bloqué.
+pub const STARTUP_GRACE_S: f64 = 30.0;
+
+/// Boîte de dialogue injectable.
+pub type Dialog<'a> = &'a dyn Fn(DialogKind, &str, &str);
+
+/// Ce qu'une source fournit pour une frame.
+pub struct SourceFrame {
+    pub camera: CameraView,
+    pub bridged: Bridged,
+    pub extra_bodies: Vec<BodyDraw>,
+    pub radius_scale: f64,
+    pub t_tdb_s: f64,
+    pub cam_altitude_m: f64,
+    pub clamped: bool,
+    pub capture: Option<String>,
+    pub ui: Option<UiPaint>,
+    pub done: bool,
+}
+
+/// Origine de l'état affiché : `Driver` (mesures) ou produit (hôte de simulation).
+pub trait FrameSource {
+    fn next(&mut self, ctx: &DriverContext, window: &Window) -> Result<SourceFrame, String>;
+    fn on_window_event(&mut self, _window: &Window, _event: &WindowEvent) {}
+    fn finish(&mut self, out_dir: Option<&Path>) -> Result<(), String>;
+    /// Vrai quand l'utilisateur a demandé à quitter (commande `Quit`).
+    fn quit_requested(&self) -> bool {
+        false
+    }
+}
+
+struct DriverSource {
+    driver: Box<dyn Driver>,
+}
+
+impl FrameSource for DriverSource {
+    fn next(&mut self, ctx: &DriverContext, _window: &Window) -> Result<SourceFrame, String> {
+        let state = self.driver.frame_state(ctx)?;
+        let frame = self.driver.update(ctx)?;
+        Ok(SourceFrame {
+            camera: frame.camera,
+            bridged: bridge(&state),
+            extra_bodies: frame.extra_bodies,
+            radius_scale: 1.0,
+            t_tdb_s: self.driver.fixed_time_tdb_s().unwrap_or(state.t_tdb_s),
+            cam_altitude_m: frame.cam_altitude_m,
+            clamped: frame.clamped,
+            capture: frame.capture,
+            ui: None,
+            done: frame.done,
+        })
+    }
+
+    fn finish(&mut self, out_dir: Option<&Path>) -> Result<(), String> {
+        match out_dir {
+            Some(dir) => self.driver.finish(dir),
+            None => Err("un run de mesure exige --metrics (dossier de sortie)".to_owned()),
+        }
+    }
+}
+
+/// Point d'entrée : voir `lib.rs`.
+pub fn run_with(
+    cfg: AppConfig,
+    driver: Option<Box<dyn Driver>>,
+    dialog: Dialog<'_>,
+    exe_dir: &Path,
+) -> i32 {
+    phase_log::enter("startup");
+    pandora_render::profiling::start();
+    let measuring = driver.is_some();
+    let fail = |text: String| -> i32 {
+        if measuring {
+            eprintln!("erreur : {text}");
+        } else {
+            dialog(DialogKind::Error, messages::TITLE, &text);
+        }
+        1
+    };
+    // 2. racine des données (produit seulement : un `Driver` n'en lit pas).
+    let root = if measuring {
+        cfg.root.clone()
+    } else {
+        match paths::resolve_root(cfg.root.as_deref(), exe_dir) {
+            Some(root) => Some(root),
+            None => {
+                let searched = cfg.root.as_deref().unwrap_or(exe_dir);
+                return fail(messages::data_not_found(&searched.display().to_string()));
+            }
+        }
+    };
+    // 3. adaptateur, AVANT toute fenêtre (EF-34b, CA-66).
+    let renderer_cfg = RendererConfig {
+        present_mode: cfg.present_mode,
+        validation: cfg.validation,
+        force_no_adapter: cfg.force_no_adapter,
+    };
+    if let Err(e) = probe_adapter(&renderer_cfg) {
+        return fail(messages::render_error(&e));
+    }
+    // 4. et 5. fenêtre, rendu, source de frames.
+    let event_loop = match EventLoop::new() {
+        Ok(l) => l,
+        Err(e) => {
+            return fail(messages::startup_failure(&format!(
+                "boucle d'événements : {e}"
+            )));
+        }
+    };
+    event_loop.set_control_flow(ControlFlow::Poll);
+    let (scenario, warmup_s, duration_s) = driver.as_ref().map_or((None, 0.0, 0.0), |d| {
+        let info = d.info();
+        (Some(info.scenario), info.warmup_s, info.duration_s)
+    });
+    let deadline = measuring
+        .then(|| Instant::now() + Duration::from_secs_f64(warmup_s + duration_s + STARTUP_GRACE_S));
+    if let Some(deadline) = deadline {
+        spawn_watchdog(deadline);
+    }
+    let mut app = App {
+        cfg: renderer_cfg,
+        metrics_dir: cfg.metrics_dir,
+        root,
+        exe_dir: exe_dir.to_path_buf(),
+        driver,
+        scenario,
+        warmup_s,
+        duration_s,
+        deadline,
+        running: None,
+        outcome: None,
+    };
+    if let Err(e) = event_loop.run_app(&mut app) {
+        return fail(messages::startup_failure(&format!(
+            "boucle d'événements : {e}"
+        )));
+    }
+    match app.outcome {
+        Some(Err(text)) => fail(text),
+        _ => 0,
+    }
+}
+
+/// Chien de garde des runs de mesure : un blocage GPU ou pilote dans `redraw` n'est pas visible de la boucle
+/// d'événements ; à l'échéance murale le processus sort en code 1 (T-E3 ajoutera la cause).
+fn spawn_watchdog(deadline: Instant) {
+    let spawned = std::thread::Builder::new()
+        .name("watchdog".into())
+        .spawn(move || {
+            loop {
+                let now = Instant::now();
+                if now >= deadline {
+                    eprintln!(
+                        "erreur : échéance murale dépassée (blocage détecté par le chien de garde ; dernière phase : {})",
+                        phase_log::last()
+                    );
+                    std::process::exit(1);
+                }
+                std::thread::sleep((deadline - now).min(Duration::from_millis(500)));
+            }
+        });
+    if let Err(e) = spawned {
+        eprintln!("avertissement : chien de garde non démarré : {e}");
+    }
+}
+
+struct App {
+    cfg: RendererConfig,
+    metrics_dir: Option<PathBuf>,
+    root: Option<PathBuf>,
+    exe_dir: PathBuf,
+    driver: Option<Box<dyn Driver>>,
+    scenario: Option<String>,
+    warmup_s: f64,
+    duration_s: f64,
+    deadline: Option<Instant>,
+    running: Option<Running>,
+    /// `Some(Err(texte))` : échec à afficher ; `Some(Ok(()))` : fin normale.
+    outcome: Option<Result<(), String>>,
+}
+
+struct Running {
+    window: Arc<Window>,
+    renderer: Renderer,
+    source: Box<dyn FrameSource>,
+    rows: Vec<FrameRow>,
+    gpu_samples: HashMap<u64, GpuSample>,
+    t_start: Option<Instant>,
+    /// Capture demandée par une frame qui a été sautée (fenêtre masquée) : reportée à la frame suivante.
+    pending_capture: Option<String>,
+}
+
+impl ApplicationHandler for App {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.running.is_some() {
+            return;
+        }
+        match self.init(event_loop) {
+            Ok(running) => {
+                running.window.request_redraw();
+                self.running = Some(running);
+            }
+            Err(text) => self.stop(event_loop, Err(text)),
+        }
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        let Some(running) = self.running.as_mut() else {
+            return;
+        };
+        running.source.on_window_event(&running.window, &event);
+        match event {
+            WindowEvent::CloseRequested if self.driver.is_some() => self.stop(
+                event_loop,
+                Err("fenêtre fermée avant la fin du run".to_owned()),
+            ),
+            WindowEvent::CloseRequested => self.end_run(event_loop),
+            WindowEvent::Resized(size) => running.renderer.resize(size.width, size.height),
+            WindowEvent::RedrawRequested => match self.redraw() {
+                Ok(true) => self.end_run(event_loop),
+                Ok(false) => {}
+                Err(text) => self.stop(event_loop, Err(text)),
+            },
+            _ => {}
+        }
+    }
+
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if self.deadline.is_some_and(|d| Instant::now() > d) {
+            self.stop(
+                event_loop,
+                Err("échéance murale dépassée : aucune frame menée à terme à temps".to_owned()),
+            );
+            return;
+        }
+        if let Some(running) = &self.running {
+            running.window.request_redraw();
+        }
+    }
+}
+
+impl App {
+    fn stop(&mut self, event_loop: &ActiveEventLoop, outcome: Result<(), String>) {
+        self.outcome = Some(outcome);
+        event_loop.exit();
+    }
+
+    /// Fin normale : écrit les sorties, puis quitte.
+    fn end_run(&mut self, event_loop: &ActiveEventLoop) {
+        let result = self.finish();
+        self.stop(event_loop, result);
+    }
+
+    fn init(&mut self, event_loop: &ActiveEventLoop) -> Result<Running, String> {
+        let measuring = self.driver.is_some();
+        let mut attributes = Window::default_attributes().with_title("Pandora");
+        attributes = if measuring {
+            attributes
+                .with_inner_size(PhysicalSize::new(
+                    MEASURE_CLIENT_SIZE[0],
+                    MEASURE_CLIENT_SIZE[1],
+                ))
+                .with_resizable(false)
+        } else {
+            attributes.with_inner_size(PhysicalSize::new(1600, 900))
+        };
+        let window =
+            Arc::new(event_loop.create_window(attributes).map_err(|e| {
+                messages::startup_failure(&format!("création de la fenêtre : {e}"))
+            })?);
+        let assets = self
+            .root
+            .as_deref()
+            .map_or_else(PathBuf::new, |r| r.join("assets"));
+        let renderer = Renderer::new(Arc::clone(&window), self.cfg, &assets)
+            .map_err(|e: RenderError| messages::render_error(&e))?;
+        let source: Box<dyn FrameSource> = match self.driver.take() {
+            Some(driver) => Box::new(DriverSource { driver }),
+            None => {
+                let root = self.root.clone().ok_or("racine des données absente")?;
+                Box::new(
+                    product::ProductSource::new(&window, &renderer, root, &self.exe_dir)
+                        .map_err(|e| messages::startup_failure(&e))?,
+                )
+            }
+        };
+        Ok(Running {
+            window,
+            renderer,
+            source,
+            rows: Vec::new(),
+            gpu_samples: HashMap::new(),
+            t_start: None,
+            pending_capture: None,
+        })
+    }
+
+    /// Une frame. `Ok(true)` quand le run est terminé.
+    fn redraw(&mut self) -> Result<bool, String> {
+        phase_log::enter("frame");
+        let frame_start = Instant::now();
+        let total_s = self.warmup_s + self.duration_s;
+        let measuring = self.scenario.is_some();
+        let out_dir = self.metrics_dir.clone();
+        let running = self.running.as_mut().ok_or("rendu sans fenêtre")?;
+        let t_start = *running.t_start.get_or_insert(frame_start);
+        let wall_s = frame_start.duration_since(t_start).as_secs_f64();
+        if running.source.quit_requested() || (measuring && wall_s >= total_s) {
+            return Ok(true);
+        }
+        let size = running.renderer.size_px();
+        let frame_index = running.renderer.frames_rendered();
+        let skipped_before = running.renderer.frames_skipped();
+        let sf = running.source.next(
+            &DriverContext {
+                frame_index,
+                wall_s,
+                viewport_px: size,
+            },
+            &running.window,
+        )?;
+        let mut bodies = sf.bridged.bodies;
+        bodies.extend(sf.extra_bodies);
+        let render_frame = RenderFrame {
+            camera: sf.camera,
+            sun: sf.bridged.sun,
+            bodies: &bodies,
+            points: &sf.bridged.points,
+            markers: &[],
+            radius_scale: sf.radius_scale,
+        };
+        let capture = sf
+            .capture
+            .clone()
+            .or_else(|| running.pending_capture.take());
+        if capture.is_some() {
+            running.renderer.request_capture();
+        }
+        let timings = running
+            .renderer
+            .render(&render_frame, sf.ui.as_ref())
+            .map_err(|e| e.to_string())?;
+        if running.renderer.frames_skipped() != skipped_before {
+            running.pending_capture = capture;
+            return Ok(false);
+        }
+        if let Some(name) = &capture {
+            save_capture(&mut running.renderer, out_dir.as_deref(), name)?;
+        }
+        let cpu_frame_ms = frame_start.elapsed().as_secs_f64() * 1000.0;
+        for sample in running.renderer.take_gpu_samples() {
+            running.gpu_samples.insert(sample.frame, sample);
+        }
+        running.rows.push(FrameRow {
+            frame: frame_index,
+            t_wall_s: wall_s,
+            cpu_frame_ms,
+            cpu_wait_ms: running.renderer.last_cpu_wait_ms().min(cpu_frame_ms),
+            cpu_submit_ms: timings.cpu_record_ms + timings.cpu_submit_ms,
+            gpu: None,
+            sim_t_tdb_s: sf.t_tdb_s,
+            sim_clamped: sf.clamped,
+            cam_altitude_m: sf.cam_altitude_m,
+        });
+        if frame_index == 0 {
+            println!("PANDORA_FIRST_FRAME");
+            let _ = std::io::stdout().flush();
+        }
+        Ok(sf.done)
+    }
+
+    /// Fin de run : résultats GPU, fichiers de la source, destruction ordonnée des ressources GPU, PUIS instantané de
+    /// validation (les messages émis à la destruction comptent), `run.json` et `PANDORA_DONE`.
+    fn finish(&mut self) -> Result<(), String> {
+        phase_log::enter("finish");
+        let Running {
+            window,
+            mut renderer,
+            mut source,
+            mut rows,
+            mut gpu_samples,
+            ..
+        } = self.running.take().ok_or("fin de run sans fenêtre")?;
+        for sample in renderer.drain_gpu_samples() {
+            gpu_samples.insert(sample.frame, sample);
+        }
+        for row in &mut rows {
+            row.gpu = gpu_samples.remove(&row.frame);
+        }
+        let out_dir = self.metrics_dir.clone();
+        let source_result = match &out_dir {
+            Some(dir) => std::fs::create_dir_all(dir)
+                .map_err(|e| format!("création de {} : {e}", dir.display()))
+                .and_then(|()| source.finish(Some(dir))),
+            None => source.finish(None),
+        };
+        let adapter = renderer.adapter_info();
+        let requested = self.cfg.present_mode;
+        let obtained = renderer.present_mode_obtained();
+        let fallback = renderer.present_fallback_reason().map(str::to_owned);
+        let layer_active = renderer.validation_layer_active();
+        let skipped = renderer.frames_skipped();
+        let resolution = renderer.size_px();
+
+        // Destruction explicite, des ressources dérivées vers le device.
+        drop(source);
+        drop(renderer);
+        drop(window);
+        let snapshot = validation::snapshot();
+        source_result?;
+        if let Some(dir) = out_dir {
+            let run_json = run_json(&RunMeta {
+                scenario: self.scenario.clone(),
+                warmup_s: self.warmup_s,
+                duration_s: self.duration_s,
+                requested,
+                obtained,
+                fallback,
+                resolution,
+                validation_requested: self.cfg.validation,
+                layer_active,
+                snapshot: &snapshot,
+                adapter: &adapter,
+                rows: &rows,
+                skipped,
+            });
+            metrics::write_outputs(&dir, &rows, &run_json)?;
+        }
+        println!("PANDORA_DONE");
+        let _ = std::io::stdout().flush();
+        Ok(())
+    }
+}
+
+fn save_capture(renderer: &mut Renderer, out_dir: Option<&Path>, name: &str) -> Result<(), String> {
+    let dir = out_dir.ok_or("capture demandée sans dossier de sortie (--metrics)")?;
+    let capture = renderer
+        .take_capture()
+        .map_err(|e| e.to_string())?
+        .ok_or("capture demandée mais aucune image relue")?;
+    std::fs::create_dir_all(dir).map_err(|e| format!("création de {} : {e}", dir.display()))?;
+    let path = dir.join(name);
+    crate::png::write_rgba(&path, capture.size[0], capture.size[1], &capture.rgba)?;
+    println!("PANDORA_CAPTURE {}", path.display());
+    Ok(())
+}
+
+/// Données de `run.json` (schéma `pandora-run/2`, lu par `tools/harness`).
+pub struct RunMeta<'a> {
+    pub scenario: Option<String>,
+    pub warmup_s: f64,
+    pub duration_s: f64,
+    pub requested: PresentModeRequest,
+    pub obtained: PresentModeRequest,
+    pub fallback: Option<String>,
+    pub resolution: [u32; 2],
+    pub validation_requested: bool,
+    pub layer_active: bool,
+    pub snapshot: &'a validation::ValidationSnapshot,
+    pub adapter: &'a pandora_render::AdapterInfo,
+    pub rows: &'a [FrameRow],
+    pub skipped: u64,
+}
+
+/// Construit `run.json`.
+pub fn run_json(m: &RunMeta<'_>) -> serde_json::Value {
+    let mut json = serde_json::json!({
+        "schema": metrics::RUN_SCHEMA,
+        "build": if cfg!(debug_assertions) { "debug" } else { "release" },
+        "profiling": cfg!(feature = "profiling"),
+        "gitCommit": metrics::GIT_COMMIT,
+        "adapter": {
+            "name": m.adapter.name,
+            "vendor": m.adapter.vendor_id,
+            "device": m.adapter.device_id,
+            "deviceType": m.adapter.device_type,
+            "backend": m.adapter.backend,
+        },
+        "driver": { "name": m.adapter.driver, "info": m.adapter.driver_info },
+        "presentModeRequested": m.requested.as_str(),
+        "presentModeObtained": m.obtained.as_str(),
+        "resolution": m.resolution,
+        "warmupS": m.warmup_s,
+        "durationS": m.duration_s,
+        "scenario": m.scenario,
+        "validation": {
+            "requested": m.validation_requested,
+            "layerActive": m.layer_active,
+            "errors": m.snapshot.errors,
+            "warnings": m.snapshot.warnings,
+            "firstMessages": m.snapshot.first_messages,
+        },
+        "passes": pandora_render::frame_graph::PASS_NAMES,
+        "frames": m.rows.len(),
+        "skippedFrames": m.skipped,
+        "framesWithGpuTimes": m.rows.iter().filter(|r| r.gpu.is_some()).count(),
+        "lastPhase": phase_log::last(),
+    });
+    if m.requested != m.obtained {
+        json["presentFallbackReason"] = serde_json::Value::from(
+            m.fallback
+                .clone()
+                .unwrap_or_else(|| "mode de présentation différent du mode demandé".to_owned()),
+        );
+    }
+    json
+}
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    fn config(force_no_adapter: bool, root: Option<PathBuf>) -> AppConfig {
+        AppConfig {
+            root,
+            metrics_dir: None,
+            present_mode: PresentModeRequest::Fifo,
+            force_no_adapter,
+            validation: false,
+        }
+    }
+
+    fn make_root(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("pandora-shell-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("data")).expect("data/");
+        std::fs::write(dir.join(paths::ROOT_MARKER), "{}").expect("marqueur");
+        dir
+    }
+
+    /// CA-66 : aucun adaptateur compatible (forcé par `--force-no-adapter`) -> boîte de dialogue d'erreur FR et EN
+    /// avec la marche à suivre, code de sortie non nul, et AUCUNE fenêtre ni `Renderer` créés (la boucle
+    /// d'événements n'est jamais atteinte : sinon ce test ouvrirait une fenêtre). La boîte est injectée : pas de
+    /// vraie boîte modale.
     #[test]
-    fn module_placeholder() {}
+    fn ca66_no_compatible_adapter_shows_the_dialog_and_exits_cleanly() {
+        let root = make_root("ca66");
+        let shown = RefCell::new(Vec::new());
+        let dialog = |kind: DialogKind, title: &str, body: &str| {
+            shown
+                .borrow_mut()
+                .push((kind, title.to_owned(), body.to_owned()));
+        };
+        let code = run_with(config(true, Some(root.clone())), None, &dialog, &root);
+        assert_ne!(code, 0);
+        let shown = shown.into_inner();
+        assert_eq!(shown.len(), 1, "une seule boîte attendue : {shown:?}");
+        let (kind, title, body) = &shown[0];
+        assert_eq!(*kind, DialogKind::Error);
+        assert_eq!(title, messages::TITLE);
+        assert!(body.contains("No compatible graphics adapter"), "{body}");
+        assert!(
+            body.contains("Aucun adaptateur graphique compatible"),
+            "{body}"
+        );
+        assert!(
+            body.contains("--force-no-adapter"),
+            "raison absente : {body}"
+        );
+        assert!(
+            body.contains("driver") && body.contains("pilote"),
+            "marche à suivre absente : {body}"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// Données introuvables : boîte de dialogue FR / EN, code non nul, avant la sonde de l'adaptateur.
+    #[test]
+    fn missing_data_shows_the_dialog_before_probing_the_adapter() {
+        let empty =
+            std::env::temp_dir().join(format!("pandora-shell-empty-{}", std::process::id()));
+        std::fs::create_dir_all(&empty).expect("dossier vide");
+        let shown = RefCell::new(Vec::new());
+        let dialog = |_: DialogKind, _: &str, body: &str| shown.borrow_mut().push(body.to_owned());
+        let code = run_with(config(true, Some(empty.clone())), None, &dialog, &empty);
+        assert_ne!(code, 0);
+        let shown = shown.into_inner();
+        assert_eq!(shown.len(), 1);
+        assert!(shown[0].contains("Data folder not found") && shown[0].contains("introuvable"));
+        assert!(
+            !shown[0].contains("graphics adapter"),
+            "la sonde ne devait pas avoir lieu"
+        );
+        let _ = std::fs::remove_dir_all(empty);
+    }
+
+    /// Avec un `Driver`, l'absence d'adaptateur n'ouvre pas de boîte modale (console) : `stderr` et code non nul.
+    #[test]
+    fn a_driver_run_never_opens_a_modal_dialog() {
+        struct Never;
+        impl Driver for Never {
+            fn info(&self) -> crate::driver::DriverInfo {
+                crate::driver::DriverInfo {
+                    scenario: "t".into(),
+                    warmup_s: 0.0,
+                    duration_s: 1.0,
+                }
+            }
+            fn fixed_time_tdb_s(&self) -> Option<f64> {
+                None
+            }
+            fn frame_state(
+                &mut self,
+                _: &DriverContext,
+            ) -> Result<pandora_world::FrameState, String> {
+                Err("non appelé".into())
+            }
+            fn update(&mut self, _: &DriverContext) -> Result<crate::driver::DriverFrame, String> {
+                Err("non appelé".into())
+            }
+            fn finish(&mut self, _: &Path) -> Result<(), String> {
+                Ok(())
+            }
+        }
+        let dialog = |_: DialogKind, _: &str, _: &str| panic!("boîte modale interdite");
+        let code = run_with(
+            config(true, None),
+            Some(Box::new(Never)),
+            &dialog,
+            Path::new("."),
+        );
+        assert_ne!(code, 0);
+    }
+
+    #[test]
+    fn run_json_reports_the_present_mode_fallback_only_when_it_differs() {
+        let adapter = pandora_render::AdapterInfo {
+            name: "gpu".into(),
+            driver: "d".into(),
+            backend: "Vulkan".into(),
+            vendor_id: 1,
+            device_id: 2,
+            device_type: "DiscreteGpu".into(),
+            driver_info: "i".into(),
+        };
+        let snapshot = validation::ValidationSnapshot {
+            errors: 0,
+            warnings: 0,
+            first_messages: vec![],
+        };
+        let meta = |obtained| RunMeta {
+            scenario: Some("path".into()),
+            warmup_s: 1.0,
+            duration_s: 2.0,
+            requested: PresentModeRequest::Immediate,
+            obtained,
+            fallback: Some("raison".into()),
+            resolution: [1920, 1080],
+            validation_requested: false,
+            layer_active: false,
+            snapshot: &snapshot,
+            adapter: &adapter,
+            rows: &[],
+            skipped: 0,
+        };
+        let same = run_json(&meta(PresentModeRequest::Immediate));
+        assert!(same.get("presentFallbackReason").is_none());
+        assert_eq!(same["schema"], "pandora-run/2");
+        assert_eq!(same["scenario"], "path");
+        let differs = run_json(&meta(PresentModeRequest::Fifo));
+        assert_eq!(differs["presentFallbackReason"], "raison");
+        for key in [
+            "build",
+            "profiling",
+            "gitCommit",
+            "adapter",
+            "driver",
+            "resolution",
+            "warmupS",
+            "durationS",
+            "validation",
+        ] {
+            assert!(same.get(key).is_some(), "{key}");
+        }
+    }
 }

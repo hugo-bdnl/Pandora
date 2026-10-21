@@ -1,6 +1,6 @@
 # Workspace Rust d'E1.1 : arborescence, propriétaires, dépendances, dossier portable
 
-_Version : 2026-10-20, révision 2 (revue adverse M1 à M11, m1 à m9). Auteur : solution-architect (lot A0, spec 003). Statut : proposition, à relire par l'orchestrateur._
+_Version : 2026-10-21, révision 3 (écarts de L0 et de R0 consignés au § 2 bis ; révision 2 : revue adverse M1 à M11, m1 à m9). Auteur : solution-architect (lot A0, spec 003). Statut : proposition, à relire par l'orchestrateur._
 _Applique : [ADR-0010](../adr/0010-plateforme-native-rust-wgpu.md) (règles 1 à 7), ADR-0004, ADR-0005, ADR-0009,
 [ADR-0011 à ADR-0018](../adr/README.md) (Proposés) ; [spec 003](../specs/003-e1.1-systeme-solaire-natif.md) § 4, § 6 ; D37._
 _Contrat d'API par crate : [contrat-api-e1.1.md](contrat-api-e1.1.md)._
@@ -89,6 +89,37 @@ Fichiers et modules par crate (L0 les crée tous) :
 | `win-dialog` | `lib.rs` seul | Nouveau (R0) |
 | `app` | `main.rs`, `lib.rs`, `cli.rs`, `shell.rs` (démarrage, fenêtre, boucle), `paths.rs` (§ 5), `bridge.rs` (FrameState → RenderFrame), `dispatch.rs` (UiCommand → host, caméra, échelle), `metrics.rs`, `orientation.rs` (IAU), `driver.rs` (trait ADR-0017), `phase_log.rs` (CA-13) | Porté / réécrit (R0, T-E3, T-E4, R1) |
 | `lab` | `main.rs`, `scenarios/{path,jitter,zfight,drawcalls,stars}.rs` ; `fixtures/scene-r1.json` | Porté à l'identique (R0) |
+
+## 2 bis. Écarts de L0 et de R0 par rapport au tableau ci-dessus (constatés dans le code le 2026-10-21)
+
+Aucun ne change une dépendance ni un propriétaire ; le tableau du § 2 reste la liste d'intention, ce paragraphe la
+réalité.
+
+- **`error.rs`** : seuls `model`, `events`, `data`, `scenario` et `world` ont un `src/error.rs`. Ailleurs l'erreur du
+  crate vit dans le fichier du domaine : `coords::PositionError` dans `universe_pos.rs`, `sim::SimError` dans
+  `state.rs`, `world::TimeError` dans `time.rs` (en plus de `world/src/error.rs`), `render::RenderError` dans
+  `device.rs`. Tous exposent `message_key()` ; `message_args()` est vérifié pour `RenderError` (test dans `device.rs`).
+- **i18n : un fichier `.ftl` par producteur** (et non `main.ftl` seul). `crates/i18n/locales/{en,fr}/` contient
+  `main.ftl`, `errors-{coords,render,sim,model,events,data,scenario,world}.ftl` et `impact.ftl`, tous inclus par
+  `include_str!` dans `catalog.rs`. Les clés suivent : `keys.rs` est devenu un dossier `src/keys/` avec `mod.rs` (qui
+  concatène les `ALL` en constante : `keys::ALL`) et un module par producteur (`coords, data, events, impact, model,
+  render, scenario, sim, ui, world`). Exemple : `errors-render.ftl` porte `render-no-adapter`, `render-driver-too-old`,
+  `render-surface`, `render-device`, déclarées dans `keys/render.rs` (`NO_ADAPTER`, `DRIVER_TOO_OLD`, `SURFACE`,
+  `DEVICE`, `ALL`). Règle : un producteur ajoute sa clé dans son module `keys/<producteur>.rs` et son `.ftl`, sans
+  éditer ceux des autres (un seul propriétaire par fichier). `app/src/messages.rs` inclut directement
+  `errors-render.ftl` (en et fr) pour les boîtes de dialogue de démarrage, avant que `Catalog` existe.
+- **Sous-commandes de `sim-cli`** : `Command` (clap, `args.rs`) en déclare neuf, chacune dans `src/<nom>_cmd.rs` avec
+  `Args` et `run(args) -> ExitCode` : `run`, `bench`, `procgen`, `hash`, `testmass`, `time`, `events`, `impact`,
+  `scenario`. Le tableau du § 2 n'en listait que quatre (`run`, `bench`, `procgen`, `hash`) et trois fichiers.
+  Les cinq autres sont les « sous-commandes des lots P suivants » du § 3 (propriétaire inchangé : physics-dev).
+- **`DeviceState`** : `render::device::DeviceState { pub gpu: GpuContext, pub swapchain: Swapchain }` regroupe
+  l'instance, l'adaptateur, le device, la file, la surface et le mode de présentation obtenu. Aucun tableau ne le
+  citait ; il est dans `device.rs` (R0, puis T-E4). `Renderer` le possède et `submit.rs` l'utilise.
+- **Autres fichiers présents en R0, absents du § 2** : `app` : `build.rs` (commit courant embarqué, `PANDORA_GIT_COMMIT`),
+  `messages.rs`, `png.rs`, `product.rs` ; `lab` : `bodies.rs` (scène `r1`, écart provisoire documenté dans le contrat) ;
+  `render` : `geometry.rs`, dossier `hal_trap/` (`probe.comp`, `probe.spv`), dossier `tests/` (`gpu_headless.rs`,
+  `hal_trap_ca29.rs`, `shaders_valid.rs`, `timestamps_alignment.rs`), `shaders/blit/` et `shaders/geometry/`. Ils
+  appartiennent au propriétaire du crate (render-dev, lot R0).
 
 ## 3. Propriétaires
 
@@ -202,3 +233,5 @@ ENF-03 et ENF-18 (CA-81, CA-86) se mesurent sur ce dossier.
 | W-2 | Gros assets dans git (Terre ≥ 21 600 px en BC7 ≈ 311 Mo, D39) | Ne pas versionner les KTX2 générés : script `tools/` + empreintes SHA-256 versionnés, originaux téléchargés une fois ; à trancher en R1 | render-dev, orchestrateur |
 | W-3 | `assets/LICENSES.md` et `data/sources.json` alimentés par plusieurs lots parallèles (P2, R1, R3, A1) | Tranché (m9) : rédacteur unique = orchestrateur au commit de chaque lot ; W1 met en forme `LICENSES.md` | orchestrateur |
 | W-4 | CA-12 et le second binaire `pandora-lab` | Mesurer `cargo build -p pandora-app --bin pandora` ; `lab` hors de la mesure | qa-engineer (Q0), render-dev (T-E2) |
+| W-5 | EF-34b : `RenderError::DriverTooOld` n'est jamais produit (`device.rs` : déclaré, clé `render-driver-too-old`, testé en isolation seulement), faute de version minimale de pilote Vulkan fixée. Une boîte de dialogue « pilote trop ancien » est donc inatteignable ; seul « adaptateur incompatible » l'est. | Fixer le minimum (par fabricant, depuis `AdapterInfo::{vendor_id, driver, driver_info}`) à partir de la machine de référence et des fonctionnalités exigées (timestamps), puis produire l'erreur dans `probe_adapter` ; sinon retirer la variante. À consigner avant CA-66 (non-régression EF-34b). | orchestrateur (valeur), render-dev (code) |
+| W-6 | Écart provisoire de `lab` : `bodies.rs` fait tourner `path` et `jitter` sur des orbites circulaires autour du Soleil (Lune comprise), sans `sim::runner` ni bornage réel ([contrat-api-e1.1.md](contrat-api-e1.1.md), § `pandora-app` et `pandora-lab`) | Remplacer par `sim::runner` en P1, dans `bodies.rs` seul ; d'ici là toute mesure `path` est « non comparable à CA-20 » | render-dev (P1 livré), qa-engineer (étiquetage) |

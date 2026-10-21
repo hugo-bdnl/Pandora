@@ -4,7 +4,7 @@ _Mis à jour : 2026-10-21_
 
 ## Phase
 
-**E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` depuis `main`. A0, A1, L0, Q0 faits ; R0 livré, revue à faire.
+**E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` depuis `main`. A0, A1, L0, Q0 faits ; R0 commité.
 
 ## Cap
 
@@ -41,15 +41,16 @@ _Mis à jour : 2026-10-21_
 
 ## En cours
 
-- R0 (render-dev) : **livré, non commité, revue à faire**. Preuves de l'agent : nextest 285/285, clippy (+ `-F`),
-  fmt, deny à 0 ; CA-66 (dialogue injectée), CA-67 (jitter 0 px, contrôle négatif f32, zfight 0 px bleu),
-  CA-50 volet coords. Capture et mesures `path` restées dans le scratchpad de l'ancienne session (à refaire
-  si besoin). Écarts au contrat (additions) et 2 lignes hors périmètre dans `i18n` (`keys/mod.rs`,
-  `catalog.rs`) à juger en revue. Raccourci `lab/src/bodies.rs` (orbites circulaires) à remplacer par
-  `sim::runner` en P1. fps instable d'un run à l'autre (70 contre 270), cause inconnue.
-- Déplacement du projet de `C:\Users\Hugo\Documents\Projects\` vers D: (disque C: saturé), avec l'owner.
-  Ensuite : nouvelle session Claude Code dans le nouveau chemin, rebuild complet, corriger
-  `.vscode/settings.json` (chemin `cmake.sourceDirectory` en dur, non versionné).
+- Projet déplacé sur `D:\Projects\Pandora` (fait, rebuild et tests OK, `.vscode/settings.json` corrigé).
+- R0 commité après revue complète (Opus) et revue ciblée des corrections (Sonnet), nextest 294/294. `win-dialog`
+  (2ᵉ `unsafe`, D33) validé ; lignes `i18n` acceptées (à signaler à ui-dev). Contrat et workspace en rév. 3
+  (points ouverts W-5, W-6). Mesures dans `measurements/r0/` (résumés versionnés, brut local).
+- À refaire : 3 runs `ca67` depuis un arbre propre (seul FAIL : « -dirty »).
+- Suivi P4 : l'hôte doit refuser `Jump`/`Rewind` hors plage et `Rewind(t)` = « aller à t » (hypothèse de `product.rs`).
+- fps : 4 runs identiques (RX 6700, 1920×1080, 0 frame sautée) : path 166 fps immediate / 138 fifo, jitter 87,
+  zfight 68 (relecture GPU synchrone). Variation 70–270 non reproduite ; fréquence écran à confirmer (144 Hz ?).
+- À suivre : `RenderError::DriverTooOld` jamais produit (W-5) : version de pilote minimum à fixer par l'orchestrateur
+  avant R1, sur proposition de render-dev.
 
 ## Fait (E1.1)
 
@@ -63,7 +64,7 @@ _Mis à jour : 2026-10-21_
 
 ## Prochaines étapes
 
-1. Revue de R0 (reviewer, Opus), corrections, commit ; puis P1, T-E2 (CA-01 : marge ≈ 80 s sur 5 min, levier opt-level des dépendances), T-E1 (après P1), T-E3, T-E4.
+1. Runs `ca67` sur arbre propre ; puis P1, T-E2 (CA-01 : marge ≈ 80 s sur 5 min, levier opt-level des dépendances), T-E1 (après P1), T-E3, T-E4.
    Mettre à jour `workspace-e1.1.md` (écarts L0 : `error.rs`, i18n un `.ftl` par producteur, sous-commandes `sim-cli`, `DeviceState`).
 2. Avant P2 : l'orchestrateur écrit `data/sources.json` (sources du retour A1 : gaia-dr3, hipparcos-1997,
    jpl-horizons, jpl-sbdb, nasa-bmng).
@@ -77,10 +78,10 @@ _Mis à jour : 2026-10-21_
   « NASA Earth Observatory » + Stöckli et al. 2005 ; statut hors États-Unis non vérifié) ; tuiles 500 m pour la
   netteté à 400 km. À consigner dans `assets/LICENSES.md` à l'ajout.
 - CA-63 : G ≤ 10 gardé ; clôture conditionnée à la mesure ENF-01 en R3 (levier G ≤ 9).
-- `win-dialog` : 2ᵉ exception `unsafe` (D33), à valider par le reviewer en R0.
 
 ## Consignes à transmettre aux lots suivants
 
+- P1 : remplacer `lab/src/bodies.rs` (orbites circulaires, W-6) par `sim::runner`.
 - P1 : placer l'ancre `// qa-touch` dans une fonction réellement appelée de `crates/sim/src/ias15.rs`
   (mesure CA-12 « instruction modifiée », harnais Q0).
 - Harnais Q0 : accepter `mailbox` comme mode de présentation (R0 le permet).

@@ -1,7 +1,7 @@
 # Contrat d'API par crate — E1.1
 
-_Version : 2026-10-20, révision 2 (corrections de la revue adverse M1 à M11, m1 à m9). Auteur : solution-architect
-(lot A0, spec 003). Arborescence, propriétaires et dépendances : [workspace-e1.1.md](workspace-e1.1.md)._
+_Version : 2026-10-21, révision 3 (ajouts de R0 consignés : `coords`, `render`, `app::Driver`, écart provisoire de `lab` ;
+révision 2 : corrections de la revue adverse M1 à M11, m1 à m9). Auteur : solution-architect (lot A0, spec 003). Arborescence, propriétaires et dépendances : [workspace-e1.1.md](workspace-e1.1.md)._
 
 Règles :
 
@@ -37,8 +37,23 @@ impl UniversePos {
     pub fn to_camera_relative_f32(self, camera: Self) -> glam::Vec3;
 }
 // camera.rs (nouveau, R0) : type partagé par navigation (producteur) et render (consommateur)
-pub struct CameraView { pub position: UniversePos, pub orientation: glam::DQuat, pub fov_y_rad: f64, pub exposure_bias_ev: f64 }
+pub struct CameraView { pub position: UniversePos, pub orientation: glam::DQuat, pub fov_y_rad: f64, pub exposure_bias_ev: f64 } // Copy, PartialEq, Debug
 ```
+
+Ajouts de R0 (revue : compatibles avec les lots suivants), `crates/coords/src/camera.rs` et `lib.rs` :
+
+```rust
+pub const DEFAULT_FOV_Y_RAD: f64 = std::f64::consts::FRAC_PI_3;   // 60°
+impl CameraView {
+    /// Regarde vers `forward` (non nul, repère monde) ; `up_hint` remplacé s'il est parallèle à `forward` ; biais d'exposition nul.
+    pub fn looking_along(position: UniversePos, forward: DVec3, up_hint: DVec3, fov_y_rad: f64) -> Self;
+    pub fn forward(&self) -> DVec3;  pub fn up(&self) -> DVec3;  pub fn right(&self) -> DVec3; // unitaires, repère monde
+}
+pub use camera::{CameraView, DEFAULT_FOV_Y_RAD};
+pub use glam;                                                      // ré-export : `pandora_coords::glam::{DQuat, DVec3}`
+```
+
+Convention de `orientation` : repère caméra vers repère monde (ICRF) ; la caméra regarde vers -Z, son haut est +Y, sa droite +X.
 
 ## `pandora-sim` (porté + P3, P6, P7)
 
@@ -400,7 +415,11 @@ Binaire `pandora-sim` : sous-commandes `run` (scène, durée, hachage), `bench` 
 pub enum RenderError { NoCompatibleAdapter { reason: String }, DriverTooOld { found: String, required: String }, Surface(String), Device(String) }
 pub enum PresentModeRequest { Immediate, Mailbox, Fifo }
 pub struct RendererConfig { pub present_mode: PresentModeRequest, pub validation: bool, pub force_no_adapter: bool }
-pub struct AdapterInfo { pub name: String, pub driver: String, pub backend: String }
+/// Ajout de R0 : les 4 derniers champs alimentent `run.json` (aucun consommateur du contrat n'est touché).
+pub struct AdapterInfo {                                    // Debug, Clone, PartialEq, Eq
+    pub name: String, pub driver: String, pub backend: String,
+    pub vendor_id: u32, pub device_id: u32, pub device_type: String, pub driver_info: String,
+}
 /// EF-34b : appelé AVANT toute fenêtre et tout Renderer ; aucun crash si aucun adaptateur Vulkan (ou forcé par l'option de test)
 pub fn probe_adapter(cfg: &RendererConfig) -> Result<AdapterInfo, RenderError>;
 pub struct Renderer { /* device, graphe de frame, passes */ }
@@ -410,7 +429,21 @@ impl Renderer {
     pub fn set_stars(&mut self, stars: &[StarDraw]);         // au chargement et après chaque saut de date EF-07 (R3)
     pub fn render(&mut self, frame: &RenderFrame, ui: Option<&UiPaint>) -> Result<FrameTimings, RenderError>;
     pub fn present_mode_obtained(&self) -> PresentModeRequest; // CA-14
+    // Ajouts de R0 (`submit.rs`), publics, lus par `app` pour `run.json`, `frames.csv` et les captures :
+    pub fn last_cpu_wait_ms(&self) -> f64;                     // attentes de synchronisation de la dernière frame (hors CPU actif, spec 003 § 5.2)
+    pub fn present_fallback_reason(&self) -> Option<&str>;     // raison du repli du mode de présentation (CA-14)
+    pub fn adapter_info(&self) -> AdapterInfo;
+    pub fn validation_layer_active(&self) -> bool;             // couche demandée ET sonde reçue
+    pub fn size_px(&self) -> [u32; 2];
+    pub fn frames_rendered(&self) -> u64;
+    pub fn frames_skipped(&self) -> u64;                       // frames sans image de swapchain
+    pub fn take_gpu_samples(&mut self) -> Vec<GpuSample>;      // résultats GPU devenus disponibles (`timestamps::GpuSample { frame, total_ms, pass_ms }`)
+    pub fn drain_gpu_samples(&mut self) -> Vec<GpuSample>;     // fin de run : attend les résultats en vol
+    pub fn request_capture(&mut self);                         // copie la prochaine frame, avant l'UI
+    pub fn take_capture(&mut self) -> Result<Option<Capture>, RenderError>;
 }
+/// Image de la swapchain relue (avant l'UI) : RGBA8, lignes contiguës. Ajout de R0, ré-exporté à la racine de `render`.
+pub struct Capture { pub size: [u32; 2], pub rgba: Vec<u8> }   // Debug, Clone, PartialEq, Eq
 pub use pandora_coords::CameraView;
 pub struct BodyDraw { pub key: u64, pub position: UniversePos, pub radius_m: f64, pub orientation: glam::DQuat, pub material: MaterialKey }
 pub struct MaterialKey(pub String);                         // texture, anneaux, atmosphère : table d'assets
@@ -423,6 +456,43 @@ pub struct RenderFrame<'a> {
 pub struct UiPaint { /* primitives egui tessellées + textures delta */ }
 pub struct FrameTimings { pub gpu_pass_ms: Vec<(&'static str, f64)>, pub cpu_record_ms: f64, pub cpu_submit_ms: f64 }
 ```
+
+**Module public `render::geometry`** (ajout de R0, `geometry.rs`, porté du prototype ; fichier de R0 que T-E1 et R1
+remplacent côté passe `planets`, pas côté mesures). Sert `lab` (`jitter`, `zfight`) et l'emplacement `planets` de R0 :
+
+```rust
+pub type Clear = wgpu::Color;
+pub const OFFSCREEN_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+pub enum MeshKind { Cube, Quad, Sphere }                          // Copy, PartialEq, Eq
+pub struct Style { pub mesh: MeshKind, pub color: [f32; 3], pub flat: bool }
+pub fn test_material(mesh: MeshKind, rgb: [u8; 3], flat: bool) -> MaterialKey;
+pub fn parse_material(key: &MaterialKey) -> Style;
+pub struct GeometryRenderer { /* … */ }
+impl GeometryRenderer {
+    pub fn new(gpu: &GpuContext, color_format: wgpu::TextureFormat) -> PassResult<Self>;
+    pub fn prepare(&mut self, gpu: &GpuContext, camera: &CameraInput, sun: UniversePos, bodies: &[BodyDraw], radius_scale: f64);
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>);
+}
+pub struct BodiesPass { /* … */ }                                 // impl RenderPass, nom "planets" ; new(gpu, &TargetFormats)
+pub struct OffscreenTarget { /* … */ }                            // RGBA8 + profondeur reverse-Z, relecture CPU
+impl OffscreenTarget {
+    pub fn new(device: &wgpu::Device, size: [u32; 2]) -> Self;
+    pub fn size(&self) -> [u32; 2];
+    pub fn render_and_read(&self, gpu: &GpuContext, renderer: &mut GeometryRenderer, camera: &CameraInput, bodies: &[BodyDraw], clear: wgpu::Color) -> Result<Vec<u8>, PassError>;
+}
+```
+
+**Convention des clés de maillage de test** : `MaterialKey("test:<mesh>:rrggbb[:flat]")`, `<mesh>` = `cube` (arête
+`2 × radius_m`), `quad` (carré de côté `2 × radius_m` dans le plan local XY, normale +Z) ou `sphere` (rayon `radius_m`) ;
+`rrggbb` = 6 chiffres hexadécimaux ; `flat` = couleur unie sans ombrage lambertien. Toute autre clé (préfixe autre que
+`test`, maillage inconnu, couleur invalide) donne une sphère grise `[0.6, 0.6, 0.6]` ombrée. Les clés de texture
+réelles (R1) ne commencent pas par `test:`. `RenderHint::Sphere { texture: Some(clé) }` transporte cette clé de `lab`
+à `render` via `MaterialKey`.
+
+**Écart EF-34b (point ouvert, voir [workspace-e1.1.md](workspace-e1.1.md) § 6, W-5)** : `RenderError::DriverTooOld
+{ found, required }` est déclaré, a sa clé i18n (`render-driver-too-old`) et ses arguments (`found`, `required`),
+mais aucun code ne le produit : le pilote Vulkan minimum n'est pas fixé. Seuls `NoCompatibleAdapter`, `Surface` et
+`Device` sont produits en R0.
 
 ## `pandora-win-dialog` (R0) — enveloppe FFI Win32 (D33, règle 5 d'ADR-0010)
 
@@ -514,16 +584,27 @@ pub struct AppConfig { pub root: Option<PathBuf>, pub metrics_dir: Option<PathBu
 /// Implémenté par lab seulement. Avec un Driver, `run` ne charge pas `data/`, ne crée ni World ni host :
 /// l'état affiché vient de `Driver::frame_state` (mesures T-E1 à T-E4 possibles après R0, sans P2 ni P4).
 pub trait Driver {
+    fn info(&self) -> DriverInfo;                                                 // OBLIGATOIRE (ajout de R0, pas de défaut) : identité du run
     fn fixed_time_tdb_s(&self) -> Option<f64>;
     fn frame_state(&mut self, ctx: &DriverContext) -> Result<FrameState, String>; // corps synthétiques ou issus de sim::runner
     fn update(&mut self, ctx: &DriverContext) -> Result<DriverFrame, String>;     // caméra et objets de test imposés
     fn finish(&mut self, out_dir: &Path) -> Result<(), String>;
 }
-pub struct DriverContext { pub frame_index: u64, pub wall_s: f64, pub viewport_px: [u32; 2] }
-pub struct DriverFrame { pub camera: CameraView, pub extra_bodies: Vec<BodyDraw>, pub done: bool }
+pub struct DriverContext { pub frame_index: u64, pub wall_s: f64, pub viewport_px: [u32; 2] } // Copy, PartialEq
+pub struct DriverFrame {                                    // Clone, PartialEq
+    pub camera: CameraView, pub extra_bodies: Vec<BodyDraw>, pub done: bool,
+    pub cam_altitude_m: f64,                                // ajout de R0 : altitude caméra / surface de référence, colonne `cam_altitude_m`
+    pub clamped: bool,                                      // ajout de R0 : la source d'état a borné l'instant demandé, colonne `sim_clamped`
+    pub capture: Option<String>,                            // ajout de R0 : nom du PNG (dans le dossier de sortie) pour cette frame, avant l'UI
+}
+/// Ajout de R0 : identité du run, écrite dans `run.json` (`AppConfig` ne porte pas ces champs) ; `duration_s` borne aussi le chien de garde.
+pub struct DriverInfo { pub scenario: String, pub warmup_s: f64, pub duration_s: f64 } // Clone, PartialEq
 pub fn run(cfg: AppConfig, driver: Option<Box<dyn Driver>>) -> std::process::ExitCode;
 pub use pandora_world::{FrameState, ObjectSample};          // pour lab, qui ne dépend pas de world
 pub use pandora_model::{CategoryId, ObjectId, RenderHint};
+pub use pandora_render::PresentModeRequest;                 // ajout de R0 ; `driver::{Driver, DriverContext, DriverFrame, DriverInfo}` ré-exportés à la racine
+// Modules publics de R0 (hors contrat de lots suivants) : bridge, cli, dispatch, driver, messages (textes bilingues de démarrage), metrics,
+// orientation, paths, phase_log, png, product (état de démarrage sans Driver), shell.
 ```
 
 Ordre de démarrage (`shell.rs`, R0). L'exécutable n'a pas de console (`windows_subsystem = "windows"`) : toute erreur
@@ -546,3 +627,12 @@ de démarrage passe par `win_dialog::show(Error, …)` avec le texte traduit, pu
 - `pandora-lab` : `pandora-lab --scenario path|jitter|zfight|drawcalls|stars --out DIR [options du prototype]` ;
   appelle `pandora_app::run` avec un `Driver` ; définitions de la spec 002 § 4.3 à 4.5 à l'identique ; `path` et
   `jitter` font tourner `sim::runner` sur la fixture `crates/lab/fixtures/scene-r1.json` (portée du prototype).
+- **Écart provisoire jusqu'à P1 (R0)** : `sim::runner` n'existe pas avant P1. `crates/lab/src/bodies.rs` (`Scene::r1`,
+  fixture embarquée) fait donc décrire à chaque corps un **cercle autour du corps primaire (le Soleil, immobile)**, dans
+  le plan de son état initial, à la vitesse angulaire `|r × v| / |r|²` (position : `Scene::position_m`). La Lune y
+  orbite autour du Soleil, pas de la Terre. Il n'y a ni intégration N-corps, ni bornage réel : `DriverFrame::clamped` ne
+  traduit pas le bornage d'un `runner`. Le contrat demande « physique r1 à 1 an/s » : ce n'est **pas** respecté en R0.
+  C'est un raccourci jusqu'à P1, à remplacer dans ce seul fichier par `sim::runner::start` + `sample_into`.
+  **Jusqu'à P1, toute mesure `path` (et `jitter`) est « non comparable à CA-20 »** et le rapport de mesure doit le
+  dire (aucun champ de `run.json` ne porte cette mention aujourd'hui). Les positions traversent bien plusieurs cellules de `UniversePos`, ce qui suffit à
+  exercer la précision de rendu.

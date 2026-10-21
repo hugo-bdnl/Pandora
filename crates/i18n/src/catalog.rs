@@ -7,6 +7,7 @@ use std::fmt;
 const RESOURCES_EN: &[&str] = &[
     include_str!("../locales/en/main.ftl"),
     include_str!("../locales/en/errors-coords.ftl"),
+    include_str!("../locales/en/errors-render.ftl"),
     include_str!("../locales/en/errors-sim.ftl"),
     include_str!("../locales/en/errors-model.ftl"),
     include_str!("../locales/en/errors-events.ftl"),
@@ -18,6 +19,7 @@ const RESOURCES_EN: &[&str] = &[
 const RESOURCES_FR: &[&str] = &[
     include_str!("../locales/fr/main.ftl"),
     include_str!("../locales/fr/errors-coords.ftl"),
+    include_str!("../locales/fr/errors-render.ftl"),
     include_str!("../locales/fr/errors-sim.ftl"),
     include_str!("../locales/fr/errors-model.ftl"),
     include_str!("../locales/fr/errors-events.ftl"),
