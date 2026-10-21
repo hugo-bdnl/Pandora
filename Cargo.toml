@@ -1,0 +1,97 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/coords",
+    "crates/sim",
+    "crates/procgen",
+    "crates/model",
+    "crates/events",
+    "crates/content",
+    "crates/data",
+    "crates/scenario",
+    "crates/world",
+    "crates/sim-cli",
+    "crates/render",
+    "crates/navigation",
+    "crates/i18n",
+    "crates/ui",
+    "crates/win-dialog",
+    "crates/app",
+    "crates/lab",
+]
+# Le prototype `proto/rs` garde son propre workspace (lecture seule, pas de fusion).
+exclude = ["proto"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "LicenseRef-Pandora"
+publish = false
+
+# Versions figées au lot L0 de la spec 003 ; `Cargo.lock` est versionné ; toujours `--locked`.
+# Une dépendance nouvelle passe par l'orchestrateur (catalogue D30, ADR si majeure).
+[workspace.dependencies]
+# Mathématiques, déterminisme, hachage
+glam = { version = "0.34", features = ["serde", "libm"] }
+libm = "0.2"
+sha2 = "0.10"
+rayon = "1.12"
+# Sérialisation, CLI, journal
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+clap = { version = "4", features = ["derive"] }
+log = "0.4"
+# Graphique, fenêtre, UI
+wgpu = "30.0"
+winit = "0.30"
+egui = "0.36"
+egui-wgpu = "0.36"
+egui-winit = "0.36"
+bytemuck = { version = "1", features = ["derive"] }
+pollster = "0.4"
+ktx2 = "0.5"
+# Trappe Vulkan : version alignée sur wgpu-hal (voir Cargo.lock)
+ash = "0.38"
+# Validation des shaders WGSL (test)
+naga = { version = "30", features = ["wgsl-in"] }
+# Profilage (ADR-0017) : optionnel, jamais activé par un Cargo.toml (seulement `--features profiling`)
+tracy-client = "0.19"
+# i18n (ADR-0016)
+fluent-bundle = "0.16"
+unic-langid = "0.9"
+# FFI Win32 (D33) : déjà dans l'arbre via winit 0.30
+windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+# Crates internes
+pandora-coords = { path = "crates/coords" }
+pandora-sim = { path = "crates/sim" }
+pandora-procgen = { path = "crates/procgen" }
+pandora-model = { path = "crates/model" }
+pandora-events = { path = "crates/events" }
+pandora-content = { path = "crates/content" }
+pandora-data = { path = "crates/data" }
+pandora-scenario = { path = "crates/scenario" }
+pandora-world = { path = "crates/world" }
+pandora-render = { path = "crates/render" }
+pandora-navigation = { path = "crates/navigation" }
+pandora-i18n = { path = "crates/i18n" }
+pandora-ui = { path = "crates/ui" }
+pandora-win-dialog = { path = "crates/win-dialog" }
+pandora-app = { path = "crates/app" }
+
+# Les tests numériques (IAS15 sur 100 ans) exigent du code optimisé : suite complète <= 5 min (CA-01).
+# opt-level n'altère pas la sémantique flottante (pas de fast-math, pas de FMA en Rust).
+# T-E2 peut ajuster `[profile.*]` (sans option de génération flottante).
+[profile.dev]
+opt-level = 2
+debug = "line-tables-only"
+
+[profile.test]
+opt-level = 3
+debug = "line-tables-only"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

@@ -31,3 +31,6 @@ proto/results/**/raw/
 __pycache__/
 proto/shared/assets/textures/*.png
 proto/local.json
+
+# E1.1 (spec 003 L0)
+/target/

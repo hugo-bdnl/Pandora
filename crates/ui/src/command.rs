@@ -1,0 +1,42 @@
+//! Commandes émises par l'UI, traitées entièrement par `app::dispatch` (lot U2). Variante nouvelle : demande à
+//! l'orchestrateur.
+
+use pandora_i18n::Lang;
+use pandora_model::{EventId, ObjectId, Selection};
+use pandora_navigation::CameraModeRequest;
+
+/// EF-12.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScaleMode {
+    Real,
+    Enlarged,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum UiCommand {
+    SetWarp(f64),
+    Pause(bool),
+    JumpUtc(String),
+    Rewind(f64),
+    Submit {
+        kind: String,
+        epoch_tdb_s: f64,
+        payload: serde_json::Value,
+    },
+    Cancel(EventId),
+    Select(Option<Selection>),
+    FlyTo(ObjectId),
+    SetCameraMode(CameraModeRequest),
+    SetScaleMode(ScaleMode),
+    SetLang(Lang),
+    SetExposureBias(f64),
+    Save(String),
+    Load(String),
+    Quit,
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn module_placeholder() {}
+}

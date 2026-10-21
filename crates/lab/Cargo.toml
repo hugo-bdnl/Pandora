@@ -1,0 +1,20 @@
+[package]
+name = "pandora-lab"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "pandora-lab"
+path = "src/main.rs"
+
+[dependencies]
+pandora-app.workspace = true
+pandora-render.workspace = true
+pandora-coords.workspace = true
+pandora-sim.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+glam.workspace = true

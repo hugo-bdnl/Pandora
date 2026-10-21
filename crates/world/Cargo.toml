@@ -1,0 +1,23 @@
+[package]
+name = "pandora-world"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pandora-sim.workspace = true
+pandora-model.workspace = true
+pandora-events.workspace = true
+pandora-data.workspace = true
+pandora-scenario.workspace = true
+pandora-coords.workspace = true
+glam.workspace = true
+rayon.workspace = true
+sha2.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+pandora-procgen.workspace = true
+pandora-content.workspace = true

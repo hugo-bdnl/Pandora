@@ -1,0 +1,14 @@
+[package]
+name = "pandora-data"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pandora-model.workspace = true
+pandora-coords.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
