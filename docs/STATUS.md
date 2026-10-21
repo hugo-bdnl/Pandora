@@ -4,7 +4,7 @@ _Mis à jour : 2026-10-21_
 
 ## Phase
 
-**E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` depuis `main`. Lots A0 et A1 faits ; L0 en cours.
+**E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` depuis `main`. A0, A1, L0 faits ; Q0 et R0 en cours.
 
 ## Cap
 
@@ -41,7 +41,8 @@ _Mis à jour : 2026-10-21_
 
 ## En cours
 
-- L0 (render-dev) : squelette du workspace selon `docs/architecture/workspace-e1.1.md` et `contrat-api-e1.1.md`.
+- Q0 (qa-engineer) : harnais sous `tools/`, mesure de build CA-12, `tools/package/` (W-1).
+- R0 (render-dev) : socle de rendu, `coords`, `win-dialog`, `pandora-lab` en mode `Driver`, CA-66, CA-67.
 
 ## Fait (E1.1)
 
@@ -49,11 +50,13 @@ _Mis à jour : 2026-10-21_
 - A0 : arborescence (16 crates + `win-dialog`), contrat d'API, ADR-0011 à 0018 (`a77b1f9`), acceptés (D41).
 - A1 : Soleil (R0 GRAVITY 2021, M_V 4,81), étoiles Gaia DR3 G ≤ 10 + Hipparcos (bande V, J2016,0), 10⁴
   masses-tests, TOL-38 à TOL-40, `dt_max` dans l'état de reprise (`fa4da8b`).
+- L0 : squelette 17 crates, tests de graphe, règles D1–D7, garde FMA (`ac4f38e`).
 - Décisions owner du 2026-10-21 : D41 (ADR 0011–0018), D42 (T0 1976–2076), D43 (époques masses-tests, ≈ 86 Mo).
 
 ## Prochaines étapes
 
-1. Vérifier et revoir L0 ; puis Q0 (avec `tools/package/`, W-1) et R0 ; puis T-E1 (dépend aussi de P1) à T-E4.
+1. Vérifier et revoir Q0 et R0 ; puis P1, T-E2 (CA-01 : marge ≈ 80 s sur 5 min, levier opt-level des dépendances), T-E1 (après P1), T-E3, T-E4.
+   Mettre à jour `workspace-e1.1.md` (écarts L0 : `error.rs`, i18n un `.ftl` par producteur, sous-commandes `sim-cli`, `DeviceState`).
 2. Avant P2 : l'orchestrateur écrit `data/sources.json` (sources du retour A1 : gaia-dr3, hipparcos-1997,
    jpl-horizons, jpl-sbdb, nasa-bmng).
 3. Mod de suivi de consommation de tokens par agent (D12).
