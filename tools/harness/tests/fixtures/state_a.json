@@ -1,0 +1,32 @@
+{
+  "tTdbS": 790000000.0,
+  "bodies": [
+    {
+      "id": "sun",
+      "positionM": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "velocityMPerS": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "earth",
+      "positionM": [
+        149597870000.0,
+        0.0,
+        0.0
+      ],
+      "velocityMPerS": [
+        0.0,
+        29780.0,
+        0.0
+      ]
+    }
+  ],
+  "stateSha256": "bc34bd56cdcf489ce255efb3f965b2c46f834329dd863e5db8f44c1b1d044077"
+}

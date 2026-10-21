@@ -1,0 +1,29 @@
+{
+  "schema": "pandora-run/2",
+  "build": "release",
+  "profiling": false,
+  "gitCommit": "ac4f38e0000000000000000000000000000000aa",
+  "adapter": "FIXTURE GPU (Vulkan)",
+  "driver": "fixture 1.0",
+  "presentModeRequested": "immediate",
+  "presentModeObtained": "immediate",
+  "resolution": [
+    1920,
+    1080
+  ],
+  "validation": {
+    "requested": false,
+    "layerActive": false,
+    "errors": 0,
+    "warnings": 0,
+    "firstMessages": []
+  },
+  "warmupS": 0.5,
+  "durationS": 2.5,
+  "scenario": "path",
+  "physics": {
+    "clampCount": 0,
+    "steps": 1234,
+    "busyRatio": 0.12
+  }
+}

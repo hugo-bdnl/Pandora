@@ -71,6 +71,13 @@ _Mis à jour : 2026-10-21_
 - CA-63 : G ≤ 10 gardé ; clôture conditionnée à la mesure ENF-01 en R3 (levier G ≤ 9).
 - `win-dialog` : 2ᵉ exception `unsafe` (D33), à valider par le reviewer en R0.
 
+## Consignes à transmettre aux lots suivants
+
+- P1 : placer l'ancre `// qa-touch` dans une fonction réellement appelée de `crates/sim/src/ias15.rs`
+  (mesure CA-12 « instruction modifiée », harnais Q0).
+- R0 : `gitCommit` (suffixe `-dirty`) embarqué dans le binaire et `run.json` ; formats `tools/README.md`.
+- Disque C: saturé (≈ 2 Go libres le 2026-10-21) : builds release bloqués tant que l'owner n'a pas libéré de place.
+
 ## Points ouverts physique (A1)
 
 - O-1 réglé (Bennu exclu, sources non JPL# exclues). O-2 syntaxe `CAP` comètes (P2), O-3 diamètre–H–albédo et
