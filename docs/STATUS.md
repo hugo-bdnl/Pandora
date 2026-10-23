@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-10-21_
+_Mis à jour : 2026-10-23_
 
 ## Phase
 
@@ -41,6 +41,8 @@ _Mis à jour : 2026-10-21_
 
 ## En cours
 
+- **P1 commité** (revue complète Opus + passe ciblée Sonnet + revue physique astrophysicist acceptées) : nextest 418/418, CA-20 et CA-28 tenus, hachage D7 identique 1/2/3/6 fils. **Reste ouvert CA-23 accélération 6/1 ≥ 3** (2,4 à 3,1 mesuré sur machine chargée) : mesure au repos par qa (`ca23_speedup`, bench 10 ans, médiane de 5) ; si < 3 → décision owner (seuil ou optimisation `per-target`). Règles du primaire 1PN (corps 0) consignées dans `docs/physics/modele-dynamique.md` pour P3, P6, P7, EF-20, EF-31. Après T-E3 : exemption D5 de `sim-cli/src/bench_cmd.rs` dans `lab/tests/static_rules.rs` ; T-E1 adapte `bodies.rs` à `runner::start` + `set_target_tdb_s` + `sample_into`. Mineurs reportés : égalité stricte scène/fixture T0 et appariement par identifiant dans `horizons.rs`.
+- **T-E3** (render-dev) en cours (compile dans `target-te3`).
 - Projet déplacé sur `D:\Projects\Pandora` (fait, rebuild et tests OK, `.vscode/settings.json` corrigé).
 - R0 commité après revue complète (Opus) et revue ciblée des corrections (Sonnet), nextest 294/294. `win-dialog`
   (2ᵉ `unsafe`, D33) validé ; lignes `i18n` acceptées (à signaler à ui-dev). Contrat et workspace en rév. 3
@@ -65,7 +67,7 @@ _Mis à jour : 2026-10-21_
 
 ## Prochaines étapes
 
-1. P1, T-E2 (CA-01 : marge ≈ 80 s sur 5 min, levier opt-level des dépendances), T-E1 (après P1), T-E3, T-E4.
+1. T-E2 (CA-01 : marge ≈ 80 s sur 5 min, levier opt-level des dépendances), T-E1, P7, T-E3, T-E4.
    Mettre à jour `workspace-e1.1.md` (écarts L0 : `error.rs`, i18n un `.ftl` par producteur, sous-commandes `sim-cli`, `DeviceState`).
 2. Avant P2 : l'orchestrateur écrit `data/sources.json` (sources du retour A1 : gaia-dr3, hipparcos-1997,
    jpl-horizons, jpl-sbdb, nasa-bmng).
@@ -82,7 +84,7 @@ _Mis à jour : 2026-10-21_
 
 ## Consignes à transmettre aux lots suivants
 
-- P1 : remplacer `lab/src/bodies.rs` (orbites circulaires, W-6) par `sim::runner`.
+- T-E1 (render-dev, après P1) : remplacer `lab/src/bodies.rs` (orbites circulaires, W-6) par `sim::runner` (tranché par l'orchestrateur, conforme à W-6).
 - P1 : placer l'ancre `// qa-touch` dans une fonction réellement appelée de `crates/sim/src/ias15.rs`
   (mesure CA-12 « instruction modifiée », harnais Q0).
 - Harnais Q0 : accepter `mailbox` comme mode de présentation (R0 le permet).

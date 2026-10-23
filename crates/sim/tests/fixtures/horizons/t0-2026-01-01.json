@@ -1,0 +1,259 @@
+{
+  "header": {
+    "description": "JPL Horizons geometric state vectors, reference data for spec 001 (CA-14). Never regenerate from the simulator.",
+    "apiUrl": "https://ssd.jpl.nasa.gov/api/horizons.api",
+    "queryParameters": {
+      "format": "json",
+      "EPHEM_TYPE": "VECTORS",
+      "CENTER": "500@0",
+      "REF_SYSTEM": "ICRF",
+      "REF_PLANE": "FRAME",
+      "VEC_TABLE": "2",
+      "VEC_CORR": "NONE",
+      "OUT_UNITS": "KM-S",
+      "TIME_TYPE": "TDB",
+      "CSV_FORMAT": "YES",
+      "OBJ_DATA": "NO",
+      "COMMAND": "<per body, see bodies[].horizonsCommand>",
+      "TLIST": "2461041.5 2461406.75"
+    },
+    "target": "14 R1 bodies (docs/physics/constantes.md): Mars..Pluto as system barycentres (IDs 4-9)",
+    "centre": "500@0 (solar system barycentre)",
+    "frame": "ICRF axes (REF_SYSTEM=ICRF, REF_PLANE=FRAME)",
+    "timeScale": "TDB",
+    "epochLabel": "t0",
+    "epochJdTdb": 2461041.5,
+    "epochCalendarTdb": "2026-01-01T00:00:00 TDB",
+    "tdbSecondsSinceJ2000": 820497600,
+    "step": "discrete time list (TLIST)",
+    "units": "position km, velocity km/s (as published; convert to m, m/s with one multiplication by 1000)",
+    "aberration": "none (VEC_CORR=NONE)",
+    "fetchedAt": "2026-10-11T17:53:06.971Z"
+  },
+  "bodies": [
+    {
+      "id": "sun",
+      "horizonsCommand": "10",
+      "horizonsTargetName": "Sun (10)",
+      "horizonsSource": "DE441",
+      "positionKm": [
+        -458863.9674035421,
+        -767304.103760174,
+        -311195.5872581376
+      ],
+      "velocityKmPerS": [
+        0.01242505794360611,
+        0.0003760600763841905,
+        -0.00009339934521605677
+      ]
+    },
+    {
+      "id": "mercury",
+      "horizonsCommand": "199",
+      "horizonsTargetName": "Mercury (199)",
+      "horizonsSource": "DE441",
+      "positionKm": [
+        -32652520.87416521,
+        -56116990.28397373,
+        -26542575.68507895
+      ],
+      "velocityKmPerS": [
+        33.31154717745245,
+        -16.77025919755248,
+        -12.41014805980544
+      ]
+    },
+    {
+      "id": "venus",
+      "horizonsCommand": "299",
+      "horizonsTargetName": "Venus (299)",
+      "horizonsSource": "DE441",
+      "positionKm": [
+        12836983.32887579,
+        -98936397.3942134,
+        -45325679.53985732
+      ],
+      "velocityKmPerS": [
+        34.5351814114598,
+        4.583191517447297,
+        -0.1220738584301415
+      ]
+    },
+    {
+      "id": "earth",
+      "horizonsCommand": "399",
+      "horizonsTargetName": "Earth (399)",
+      "horizonsSource": "DE441",
+      "positionKm": [
+        -26531002.41556548,
+        132064399.5462592,
+        57268703.37495859
+      ],
+      "velocityKmPerS": [
+        -29.77650610770464,
+        -4.950768712267514,
+        -2.146229769311948
+      ]
+    },
+    {
+      "id": "moon",
+      "horizonsCommand": "301",
+      "horizonsTargetName": "Moon (301)",
+      "horizonsSource": "DE441",
+      "positionKm": [
+        -26386676.68807356,
+        132353983.7038041,
+        57428862.29796027
+      ],
+      "velocityKmPerS": [
+        -30.78082024537686,
+        -4.56685410214987,
+        -1.973694872363547
+      ]
+    },
+    {
+      "id": "mars-system",
+      "horizonsCommand": "4",
+      "horizonsTargetName": "Mars Barycenter (4)",
+      "horizonsSource": "DE441",
+      "positionKm": [
+        50491130.49485879,
+        -188911422.5998804,
+        -87982631.51073739
+      ],
+      "velocityKmPerS": [
+        24.45957744529935,
+        7.385785741733776,
+        2.728029455145798
+      ]
+    },
+    {
+      "id": "jupiter-system",
+      "horizonsCommand": "5",
+      "horizonsTargetName": "Jupiter Barycenter (5)",
+      "horizonsSource": "DE441",
+      "positionKm": [
+        -253878110.2425539,
+        674701447.2171144,
+        295381743.1861722
+      ],
+      "velocityKmPerS": [
+        -12.50707427525374,
+        -3.455519150458821,
+        -1.176640840634098
+      ]
+    },
+    {
+      "id": "saturn-system",
+      "horizonsCommand": "6",
+      "horizonsTargetName": "Saturn Barycenter (6)",
+      "horizonsSource": "DE441",
+      "positionKm": [
+        1421819459.483561,
+        57395363.2476392,
+        -37533241.32694945
+      ],
+      "velocityKmPerS": [
+        -0.7893858514988443,
+        8.894364444263188,
+        3.707798864420127
+      ]
+    },
+    {
+      "id": "uranus-system",
+      "horizonsCommand": "7",
+      "horizonsTargetName": "Uranus Barycenter (7)",
+      "horizonsSource": "DE441",
+      "positionKm": [
+        1477615666.960595,
+        2309002070.334952,
+        990380599.0394086
+      ],
+      "velocityKmPerS": [
+        -5.920240469676753,
+        2.841075255508315,
+        1.328037525372471
+      ]
+    },
+    {
+      "id": "neptune-system",
+      "horizonsCommand": "8",
+      "horizonsTargetName": "Neptune Barycenter (8)",
+      "horizonsSource": "DE441",
+      "positionKm": [
+        4468346687.444384,
+        112058003.9947692,
+        -65380185.14277298
+      ],
+      "velocityKmPerS": [
+        -0.129203313587451,
+        5.059198246407341,
+        2.073973662257458
+      ]
+    },
+    {
+      "id": "pluto-system",
+      "horizonsCommand": "9",
+      "horizonsTargetName": "Pluto Barycenter (9)",
+      "horizonsSource": "DE441",
+      "positionKm": [
+        2875996853.415114,
+        -3928582626.743924,
+        -2092519860.842804
+      ],
+      "velocityKmPerS": [
+        4.711971552387081,
+        2.219551025887268,
+        -0.7270469901669209
+      ]
+    },
+    {
+      "id": "ceres",
+      "horizonsCommand": "1;",
+      "horizonsTargetName": "1 Ceres (A801 AA)",
+      "horizonsSource": "JPL#48",
+      "positionKm": [
+        380713939.984228,
+        201517700.6400653,
+        17500717.29336685
+      ],
+      "velocityKmPerS": [
+        -8.413799361369067,
+        12.76498819942758,
+        7.736297045664366
+      ]
+    },
+    {
+      "id": "pallas",
+      "horizonsCommand": "2;",
+      "horizonsTargetName": "2 Pallas (A802 FA)",
+      "horizonsSource": "JPL#74",
+      "positionKm": [
+        433079066.3527365,
+        -237995508.5613747,
+        15597816.0229125
+      ],
+      "velocityKmPerS": [
+        5.297674012839025,
+        13.3893398334771,
+        -3.054241689835899
+      ]
+    },
+    {
+      "id": "vesta",
+      "horizonsCommand": "4;",
+      "horizonsTargetName": "4 Vesta (A807 FA)",
+      "horizonsSource": "JPL#36",
+      "positionKm": [
+        164208398.8881144,
+        -257658309.8487653,
+        -124318885.1974248
+      ],
+      "velocityKmPerS": [
+        18.3874245217355,
+        9.520214708921548,
+        1.387985790264082
+      ]
+    }
+  ]
+}

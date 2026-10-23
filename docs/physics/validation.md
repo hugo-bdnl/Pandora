@@ -1,6 +1,6 @@
 # Validation — protocoles
 
-_Version : 2026-10-11. Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
+_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
 décrit les configurations et la façon de mesurer. Format de rapport : une ligne par contrôle — contrôle, configuration,
 valeur mesurée, tolérance (`TOL-xx`), PASS/FAIL (skill `physics-validation`)._
 
@@ -118,6 +118,30 @@ Mesuré le 2026-10-11 (REBOUND, Newton pur, 100 ans) : `ΔE/E` = 3,7 × 10⁻¹�
 | Précession 1PN | Soleil + Mercure seuls (états Horizons barycentriques du 2026-01-01 ; vecteurs relatifs Mercure − Soleil), 1PN activé, ε = 10⁻⁹, 100 années juliennes ; vecteur de Laplace–Runge–Lenz `(v × h)/μ☉ − r/|r|` (μ☉ = GM du Soleil de la scène), projeté sur la base (direction du périhélie initial, ĥ₀ × cette direction) ; 4001 échantillons à `t_k = k · 100 a / 4000` par sortie dense ; angle déroulé ; pente par moindres carrés ordinaires | taux mesuré vs `6π μ☉ / (c² a (1−e²) P)`, a (vis-viva) et e osculateurs initiaux avec le même μ☉, `P = 2π √(a³/μ☉)` | `TOL-19` |
 
 Note TOL-19 (astrophysicist, 2026-10-16) : la pente par moindres carrés simple capte une partie des termes périodiques de l'angle ; plancher de méthode ~10⁻⁵ (+8,4 × 10⁻⁶ avec μ☉, −2,1 × 10⁻⁶ avec μ☉ + μ_Mercure, ≈ 2 × 10⁻⁶ avec harmoniques de l'anomalie vraie ; DOP853 indépendant). Ne pas resserrer TOL-19 sous 10⁻⁴. Une erreur d'une unité sur un coefficient du terme 1PN change le taux d'au moins 17 %. Mesure des portages natifs Rust/C++ : 6,475 × 10⁻⁶.
+
+Note TOL-16/17 (astrophysicist, 2026-10-23, revue du lot P1, `crates/sim` non commité, état exact à `t_int`, 1000 P) :
+avec départ au périastre, l'écart est dominé par l'arrondi. Expérience : GM☉ décalé de −3, −1, 0, +1, +3 ulp (tout le
+reste identique), 6 orientations (celle du test et les 5 ci-dessus), 30 intégrations par cas :
+
+| Cas | Configuration du test (5 décalages) | 30 intégrations |
+|---|---|---|
+| e = 0 (`TOL-16`) | 3,0 × 10⁻¹² à 2,2 × 10⁻¹¹ | 2,5 × 10⁻¹³ à 3,2 × 10⁻¹¹ |
+| e = 0,9, périastre (`TOL-17`) | 3,9 à 5,8 × 10⁻⁹ | 3,8 × 10⁻¹⁰ à 6,2 × 10⁻⁹ |
+| e = 0,9, apoastre (`TOL-17`) | 7,2 à 7,9 × 10⁻¹⁰ | 6,6 à 8,2 × 10⁻¹⁰ (stable : composante systématique) |
+
+Un décalage de 1 ulp de GM☉ change donc la mesure du test d'un facteur jusqu'à 7 (e = 0) et 1,5 (e = 0,9) : ce sont
+des tirages de l'arrondi, pas des propriétés du code. Les anciennes valeurs (1,135 × 10⁻¹¹ et 4,0 × 10⁻⁹) sont
+retrouvées à −3 ulp, l'écart de GM☉ entre les prototypes (note GM☉ de [constantes.md](constantes.md)). Le point
+d'arrivée au périastre amplifie l'erreur de phase d'un facteur `√((1+e)/(1−e))` ≈ 4,4. Un défaut réel (coefficient
+ou nœud faux, terme oublié) donne ≥ 10⁻⁶. Marge de `TOL-17` au pire des 30 intégrations : 1,6. Règle : seuil inchangé ;
+si une modification qui ne change que l'ordre ou l'arrondi des opérations fait dépasser `TOL-17` (périastre) sans
+dépasser 2 × 10⁻⁸, alors que l'apoastre reste à ~8 × 10⁻¹⁰ et 10,37 P à ~10⁻¹³, refaire cette expérience et la mesure
+appariée REBOUND SI avant toute conclusion ; l'astrophysicist propose alors la révision du seuil.
+
+Note TOL-20 (2026-10-23) : `crates/sim/tests/ts_reference.rs` réutilise les seuils de `TOL-20` contre la référence TS
+du prototype (même algorithme), pas contre REBOUND : c'est un test de fidélité du portage, pas un oracle indépendant.
+Mesuré au lot P1 : écart nul (identité bit à bit, 101/101 hachages D7) ; toute divergence non nulle est donc un
+changement d'arithmétique à expliquer, même sous le seuil.
 
 Mesures de l'oracle REBOUND 5.2.2 (IAS15, ε = 10⁻⁹). Le résultat dépend de l'arrondi, donc des unités et de
 l'orientation : toujours consigner la configuration.

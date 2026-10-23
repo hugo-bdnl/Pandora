@@ -1,6 +1,6 @@
 # Modèle dynamique
 
-_Version : 2026-10-11. Décisions d'entrée (non rediscutées) : Newton N-corps + correction 1PN du Soleil, IAS15 par défaut
+_Version : 2026-10-11, complété le 2026-10-23 (indice du primaire dans `sim`, lot P1). Décisions d'entrée (non rediscutées) : Newton N-corps + correction 1PN du Soleil, IAS15 par défaut
 derrière l'interface `Integrator` (ADR-0002, ENF-10), détection de collision continue, événements appliqués entre deux
 pas (ADR-0005), SI float64, TDB, ICRF barycentrique (ADR-0003)._
 
@@ -44,6 +44,25 @@ soit, en relativité générale : `Δa = μ☉/(c² r³) · [ (4 μ☉/r − v²
 - **Corps qui porte le terme** : le corps « étoile primaire » (le Soleil, id stable). S'il est supprimé (EF-20), le terme
   est désactivé. S'il fusionne, le corps résultant reste la primaire. Une seconde étoile créée (EF-21) ne reçoit pas de
   terme 1PN (limite R1, documentée dans l'UI).
+- **Indice du primaire dans `sim` (règle du 2026-10-23, lot P1, astrophysicist)** : `sim` lit le primaire à l'indice 0
+  (`PRIMARY_BODY_INDEX`) ; l'état ne porte pas d'identifiant. Physiquement équivalent à la règle « id stable » ci-dessus
+  tant que les règles suivantes sont tenues par les appelants :
+  1. `world` (P7) place l'étoile primaire (id stable) à l'indice 0 à **chaque** `reset` ; jamais de primaire déduit
+     de « le plus massif », jamais de réordonnancement silencieux. Un fichier de scène avec `primaryIndex ≠ 0` est
+     refusé (comportement de `sim-cli`, à garder).
+  2. Suppression du primaire (EF-20) : `world` passe `solar_1pn = false` **avant** le `reset`. Le garde de `sim`
+     (`PrimaryWithoutMass`, refus si 1PN actif et `!(GM_0 > 0)`) ne le détecte pas : le corps suivant (Mercure) prendrait
+     l'indice 0 avec un GM > 0 et porterait à tort le terme, en coordonnées « mercuriocentriques ».
+  3. Fusion avec le primaire (P6) : le corps résultant reste à l'indice 0. Une seconde étoile (EF-21) va à un indice > 0.
+  4. Masses-tests (P3) : jamais dans l'état massif passé au noyau de force. Leur terme 1PN utilise `r`, `v` relatifs à
+     l'état du corps 0 lu sur la même sortie dense que la gravité newtonienne ; aucune réaction sur le primaire (le code
+     de réaction somme `μ_i/μ_0` sur **tous** les corps de l'état : une masse-test de GM > 0 qui y serait placée
+     fausserait la conservation de `Σ μ_i v_i`). Une masse-test n'est jamais à l'indice 0.
+  5. Tout état importé (snapshot exporté, EF-31) repasse par la même validation que `reset`.
+  6. Domaine : refus seulement si `!(GM_0 > 0)` (déjà en place). Avertissement (non bloquant, seuil proposé par
+     l'astrophysicist, pas tiré d'une publication) si `max_i μ_i / μ_0 > 10⁻²` : les termes EIH omis, d'ordre
+     `μ_i/(c² r)`, ne sont plus petits devant le terme gardé ; l'erreur absolue reste d'ordre `v²/c²` de l'accélération
+     newtonienne. S'ajoute à l'avertissement `max(μ☉/(c² r), v²/c²) > 10⁻³` ci-dessus.
 
 ### Masses-tests
 
