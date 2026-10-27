@@ -283,6 +283,51 @@ const NON_DETERMINISTIC_TOKENS: &[&str] = &[
 /// D4 : dans un fichier qui utilise `par_*` (rayon), une réduction `sum` / `reduce` a un ordre variable.
 const PARALLEL_REDUCTIONS: &[&str] = &["sum", "reduce"];
 
+/// Horloges : seules levées par l'exemption de `bench`.
+const CLOCK_TOKENS: &[&str] = &["Instant", "SystemTime"];
+/// Fichier qui chronomètre lui-même chaque configuration (CA-23, `wallS` et accélération) : mesure de performance d'un
+/// outil CLI, hors du calcul des états (les hachages D7 n'en dépendent pas). L'exemption ne lève QUE l'horloge : tables de
+/// hachage, `thread_rng` et la règle `par_` (D4) restent appliquées à ce fichier.
+const CLOCK_EXEMPT: &str = "crates/sim-cli/src/bench_cmd.rs";
+
+/// Jetons interdits dans le fichier `rel_path` d'un crate déterministe.
+fn tokens_forbidden_in(rel_path: &str) -> Vec<&'static str> {
+    NON_DETERMINISTIC_TOKENS
+        .iter()
+        .copied()
+        .filter(|t| rel_path != CLOCK_EXEMPT || !CLOCK_TOKENS.contains(t))
+        .collect()
+}
+
+#[test]
+fn the_bench_exemption_lifts_the_clock_only() {
+    let bench = tokens_forbidden_in(CLOCK_EXEMPT);
+    for kept in ["HashMap", "HashSet", "RandomState", "thread_rng"] {
+        assert!(
+            bench.contains(&kept),
+            "{kept} doit rester interdit dans bench_cmd.rs"
+        );
+    }
+    for lifted in CLOCK_TOKENS {
+        assert!(
+            !bench.contains(lifted),
+            "{lifted} est exempté pour bench_cmd.rs"
+        );
+    }
+    assert_eq!(
+        tokens_forbidden_in("crates/sim/src/lib.rs").len(),
+        NON_DETERMINISTIC_TOKENS.len()
+    );
+    // Un fichier synthétique qui utilise une table de hachage est refusé même sous l'exemption.
+    let synthetic = "let m: HashMap<u8, u8> = HashMap::new();
+let t = Instant::now();";
+    let hits: Vec<_> = bench
+        .iter()
+        .filter(|t| code_lines(synthetic).any(|l| has_token(l, t)))
+        .collect();
+    assert_eq!(hits, [&"HashMap"]);
+}
+
 #[test]
 fn d4_d5_no_hash_table_clock_or_parallel_reduction_in_deterministic_crates() {
     for krate in DETERMINISTIC {
@@ -293,7 +338,7 @@ fn d4_d5_no_hash_table_clock_or_parallel_reduction_in_deterministic_crates() {
                 continue;
             }
             let text = read(&file);
-            for token in NON_DETERMINISTIC_TOKENS {
+            for token in tokens_forbidden_in(&r) {
                 assert!(
                     !code_lines(&text).any(|l| has_token(l, token)),
                     "{r} : `{token}` interdit sur le chemin déterministe (D5)"

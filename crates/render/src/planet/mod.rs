@@ -1,7 +1,477 @@
-//! Passe planètes : rendu découpé par corps (E1), textures KTX2 / BC (D34) (lot T-E1, R1). Dossier du lot ; shaders dans `shaders/planet/`.
+//! Passe planètes : rendu découpé par corps (E1), textures KTX2 / BC (D34) (lot T-E1, R1). Dossier du lot ; shaders
+//! dans `shaders/planet/`.
+//!
+//! Découpage par corps (E1, spec 003 § 5.1). Le prototype dessinait chaque corps dans un cube englobant de côté
+//! `2,04 × rayon` (faces avant ET arrière, test de profondeur désactivé par `frag_depth`) : le coût ne dépendait pas de
+//! la taille réelle du corps à l'écran. Ici :
+//! 1. l'empreinte écran de chaque corps (`footprint`) est calculée en f64 sur le CPU : rectangle de pixels qui
+//!    contient exactement les pixels dont le centre est dans la silhouette ;
+//! 2. un corps sans pixel couvert (hors champ, derrière la caméra, plus petit qu'un pixel) n'enregistre RIEN ;
+//! 3. un corps visible est dessiné par UN quadrilatère aligné sur son rectangle, sous un ciseau égal à ce rectangle
+//!    (un appel de dessin et un `set_scissor_rect` par corps) : au plus un fragment par pixel couvert, aucun
+//!    surdessin des faces arrière ;
+//! 4. si aucun corps n'est visible, la passe de rendu n'est pas ouverte : coût GPU nul hors champ.
+//!
+//! Les cubes et quadrilatères de test (`test:cube`, `test:quad`) gardent le rendu de `geometry.rs`, après le même
+//! test d'empreinte (sphère englobante). Rien ici ne modifie l'état de simulation : la passe ne lit que
+//! `RenderFrame`.
+
+mod footprint;
+#[cfg(test)]
+mod gpu_tests;
+
+pub use footprint::{PixelRect, sphere_footprint};
+
+use bytemuck::{Pod, Zeroable};
+use glam::{DVec3, Vec3};
+use pandora_coords::UniversePos;
+
+use crate::depth::DEPTH_COMPARE;
+use crate::device::{DEPTH_FORMAT, GpuContext};
+use crate::frame::BodyDraw;
+use crate::geometry::{GeometryRenderer, MeshKind, parse_material};
+use crate::pass::{
+    FrameInputs, FrameTargets, PassResult, RenderPass, TargetFormats, with_validation_scope,
+};
+use crate::profiling::{Zone, zone};
+
+const SHADER: &str = include_str!("../../shaders/planet/sphere.wgsl");
+/// Éclairage par défaut des corps confondus avec le Soleil (même valeur que `geometry.rs`).
+const DEFAULT_LIGHT: Vec3 = Vec3::new(0.37, 0.74, 0.56);
+/// Rayon de la sphère englobante d'un cube de demi-arête `r` (demi-diagonale `r √3`).
+const CUBE_BOUND_FACTOR: f64 = 1.732_050_807_568_877_2;
+/// Au-delà de ce nombre de corps dans une frame, les cubes et quadrilatères sont tous dessinés sans test
+/// d'empreinte : le test coûte du CPU (~60 ns par corps) et la scène `drawcalls` (10⁴ cubes visibles, CA-14 / CA-28)
+/// mesure justement le coût de soumission brut. Les sphères sont toujours testées.
+const MESH_CULL_MAX_BODIES: usize = 256;
+/// Capacité initiale du tampon d'instances.
+const INITIAL_CAPACITY: usize = 32;
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct CameraUniform {
+    tan_half: [f32; 2],
+    near: f32,
+    pad: f32,
+}
+
+/// Données par corps lues comme attributs d'instance (64 octets).
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct SphereInstance {
+    /// Centre (repère vue, m) et rayon (m).
+    center_radius: [f32; 4],
+    /// Couleur, puis 1 = ombrage lambertien / 0 = couleur unie.
+    color_shade: [f32; 4],
+    /// Direction de la lumière (repère vue).
+    light: [f32; 4],
+    /// Rectangle NDC : coin min, coin max.
+    rect: [f32; 4],
+}
+
+const INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array![
+    0 => Float32x4,
+    1 => Float32x4,
+    2 => Float32x4,
+    3 => Float32x4,
+];
+
+/// Un corps dessiné : son rectangle de ciseau (l'instance a le même indice).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SphereDraw {
+    scissor: PixelRect,
+}
+
+/// `true` si la clé a la forme d'un cube ou d'un quadrilatère de test : préfixe EXACT `test:cube:` ou `test:quad:`
+/// (comparaison d'octets, quelques ns : elle tourne sur 10⁴ corps dans `drawcalls`). Le détail est ensuite confirmé par
+/// `parse_material` quand la frame est petite ; une clé mal formée est alors rendue comme une sphère.
+fn has_mesh_prefix(key: &str) -> bool {
+    key.starts_with("test:cube:") || key.starts_with("test:quad:")
+}
+
+/// Passe `planets`.
+pub struct PlanetsPass {
+    pipeline: wgpu::RenderPipeline,
+    camera_buffer: wgpu::Buffer,
+    camera_bind_group: wgpu::BindGroup,
+    instance_buffer: wgpu::Buffer,
+    capacity: usize,
+    size_px: [u32; 2],
+    meshes: GeometryRenderer,
+    /// Corps à dessiner cette frame (remplis par `prepare`, lus par `record`).
+    draws: Vec<SphereDraw>,
+    instances: Vec<SphereInstance>,
+    /// Indices des cubes / quadrilatères retenus, et leur copie quand tous les corps ne sont pas retenus.
+    kept_meshes: Vec<usize>,
+    mesh_scratch: Vec<BodyDraw>,
+    mesh_count: usize,
+    /// Passes de rendu ouvertes depuis la creation (preuve que rien n'est ouvert quand rien n'est visible).
+    passes_opened: u64,
+}
+
+impl PlanetsPass {
+    pub fn new(gpu: &GpuContext, formats: &TargetFormats) -> PassResult<Self> {
+        let meshes = GeometryRenderer::new(gpu, formats.hdr)?;
+        with_validation_scope(&gpu.device, || Self::build(gpu, formats, meshes))
+    }
+
+    fn build(gpu: &GpuContext, formats: &TargetFormats, meshes: GeometryRenderer) -> Self {
+        let device = &gpu.device;
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("planets-camera"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: wgpu::BufferSize::new(
+                        std::mem::size_of::<CameraUniform>() as u64
+                    ),
+                },
+                count: None,
+            }],
+        });
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("planets-sphere"),
+            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+        });
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("planets"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("planets-sphere"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<SphereInstance>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &INSTANCE_ATTRIBUTES,
+                })],
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleStrip,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(DEPTH_COMPARE),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: formats.hdr,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let camera_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("planets-camera"),
+            size: std::mem::size_of::<CameraUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let camera_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("planets-camera"),
+            layout: &layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: camera_buffer.as_entire_binding(),
+            }],
+        });
+        Self {
+            pipeline,
+            camera_buffer,
+            camera_bind_group,
+            instance_buffer: Self::make_instance_buffer(device, INITIAL_CAPACITY),
+            capacity: INITIAL_CAPACITY,
+            size_px: [1, 1],
+            meshes,
+            draws: Vec::new(),
+            instances: Vec::new(),
+            kept_meshes: Vec::new(),
+            mesh_scratch: Vec::new(),
+            mesh_count: 0,
+            passes_opened: 0,
+        }
+    }
+
+    fn make_instance_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
+        device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("planets-instances"),
+            size: (capacity * std::mem::size_of::<SphereInstance>()) as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
+    }
+
+    /// Corps retenus cette frame (sphères, cubes et quadrilatères), après le test d'empreinte.
+    pub fn visible_count(&self) -> usize {
+        self.draws.len() + self.mesh_count
+    }
+
+    /// Passes de rendu ouvertes depuis la creation de la passe.
+    pub fn render_passes_opened(&self) -> u64 {
+        self.passes_opened
+    }
+
+    /// Rectangles de ciseau des sphères retenues cette frame.
+    pub fn sphere_scissors(&self) -> Vec<PixelRect> {
+        self.draws.iter().map(|d| d.scissor).collect()
+    }
+
+    /// Classe les corps : sphères (instances), cubes et quadrilatères (indices retenus).
+    fn collect_visible(&mut self, frame: &FrameInputs<'_>) {
+        let f = frame.frame;
+        let camera = &f.camera;
+        let to_view = camera.orientation.conjugate();
+        let tan_y = (camera.fov_y_rad * 0.5).tan();
+        let tan_half = [
+            tan_y * f64::from(self.size_px[0]) / f64::from(self.size_px[1].max(1)),
+            tan_y,
+        ];
+        self.draws.clear();
+        self.instances.clear();
+        self.kept_meshes.clear();
+        let cull_meshes = f.bodies.len() <= MESH_CULL_MAX_BODIES;
+        for (index, body) in f.bodies.iter().enumerate() {
+            // Au-delà de `MESH_CULL_MAX_BODIES` : le préfixe seul décide (pas d'analyse de clé par corps).
+            let style = has_mesh_prefix(&body.material.0)
+                .then(|| cull_meshes.then(|| parse_material(&body.material)))
+                .flatten();
+            let is_mesh = match style {
+                Some(style) => style.mesh != MeshKind::Sphere,
+                None => has_mesh_prefix(&body.material.0),
+            };
+            if is_mesh {
+                if !cull_meshes {
+                    self.kept_meshes.push(index);
+                    continue;
+                }
+                let center = to_view * UniversePos::delta_m(camera.position, body.position);
+                let bound = body.radius_m * CUBE_BOUND_FACTOR;
+                if sphere_footprint(center, bound, tan_half, self.size_px).is_some() {
+                    self.kept_meshes.push(index);
+                }
+                continue;
+            }
+            let center = to_view * UniversePos::delta_m(camera.position, body.position);
+            let radius_m = body.radius_m * f.radius_scale;
+            let Some(scissor) = sphere_footprint(center, radius_m, tan_half, self.size_px) else {
+                continue;
+            };
+            let style = style.unwrap_or_else(|| parse_material(&body.material));
+            let to_sun = UniversePos::delta_m(body.position, f.sun);
+            let light_world = if to_sun.length_squared() > 0.0 {
+                to_sun.normalize()
+            } else {
+                DVec3::from(DEFAULT_LIGHT).normalize()
+            };
+            let light = (to_view * light_world).as_vec3();
+            self.instances.push(SphereInstance {
+                center_radius: [
+                    center.x as f32,
+                    center.y as f32,
+                    center.z as f32,
+                    radius_m as f32,
+                ],
+                color_shade: [
+                    style.color[0],
+                    style.color[1],
+                    style.color[2],
+                    f32::from(u8::from(!style.flat)),
+                ],
+                light: [light.x, light.y, light.z, 0.0],
+                rect: scissor.ndc(self.size_px),
+            });
+            self.draws.push(SphereDraw { scissor });
+        }
+    }
+
+    /// Prépare `GeometryRenderer` pour les cubes et quadrilatères retenus. Quand tous les corps de la frame le sont
+    /// (scénario `drawcalls`), la tranche d'origine est passée telle quelle, sans copie.
+    fn prepare_meshes(&mut self, gpu: &GpuContext, frame: &FrameInputs<'_>) {
+        let f = frame.frame;
+        self.mesh_count = self.kept_meshes.len();
+        if self.kept_meshes.len() == f.bodies.len() {
+            self.meshes
+                .prepare(gpu, &frame.camera, f.sun, f.bodies, f.radius_scale);
+            return;
+        }
+        self.mesh_scratch.truncate(self.kept_meshes.len());
+        for (slot, &index) in self.kept_meshes.iter().enumerate() {
+            let source = &f.bodies[index];
+            if let Some(copy) = self.mesh_scratch.get_mut(slot) {
+                copy.key = source.key;
+                copy.position = source.position;
+                copy.radius_m = source.radius_m;
+                copy.orientation = source.orientation;
+                copy.material.0.clone_from(&source.material.0);
+            } else {
+                self.mesh_scratch.push(source.clone());
+            }
+        }
+        self.meshes.prepare(
+            gpu,
+            &frame.camera,
+            f.sun,
+            &self.mesh_scratch,
+            f.radius_scale,
+        );
+    }
+
+    fn upload_spheres(&mut self, gpu: &GpuContext, frame: &FrameInputs<'_>) {
+        let _wgpu = zone(Zone::Wgpu);
+        if self.instances.len() > self.capacity {
+            self.capacity = self.instances.len().next_power_of_two();
+            self.instance_buffer = Self::make_instance_buffer(&gpu.device, self.capacity);
+        }
+        let tan_y = (frame.camera.fov_y_rad * 0.5).tan();
+        let uniform = CameraUniform {
+            tan_half: [
+                tan_y * self.size_px[0] as f32 / self.size_px[1].max(1) as f32,
+                tan_y,
+            ],
+            near: frame.camera.near_m,
+            pad: 0.0,
+        };
+        gpu.queue
+            .write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&uniform));
+        if !self.instances.is_empty() {
+            gpu.queue.write_buffer(
+                &self.instance_buffer,
+                0,
+                bytemuck::cast_slice(&self.instances),
+            );
+        }
+    }
+}
+
+impl RenderPass for PlanetsPass {
+    fn name(&self) -> &'static str {
+        "planets"
+    }
+
+    fn resize(&mut self, _gpu: &GpuContext, size: [u32; 2], _formats: &TargetFormats) {
+        self.size_px = size;
+    }
+
+    fn prepare(&mut self, gpu: &GpuContext, frame: &FrameInputs<'_>) {
+        {
+            let _ours = zone(Zone::Ours);
+            self.collect_visible(frame);
+        }
+        {
+            // `GeometryRenderer::prepare` est du code Pandora (copies, matrices) ; son `write_buffer` n'est pas séparable.
+            let _ours = zone(Zone::Ours);
+            self.prepare_meshes(gpu, frame);
+        }
+        self.upload_spheres(gpu, frame);
+    }
+
+    fn record(
+        &mut self,
+        _gpu: &GpuContext,
+        _frame: &FrameInputs<'_>,
+        targets: &FrameTargets<'_>,
+        encoder: &mut wgpu::CommandEncoder,
+    ) {
+        if self.visible_count() == 0 {
+            return; // aucun corps ne couvre un centre de pixel : pas de passe, coût GPU nul
+        }
+        self.passes_opened += 1;
+        let _wgpu = zone(Zone::Wgpu);
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("planets"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: targets.hdr_view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: targets.depth_view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        // Cubes et quadrilatères d'abord (ils n'utilisent pas le ciseau) ; les sphères ensuite, chacune sous son
+        // ciseau, qui reste actif jusqu'à la fin de la passe.
+        if self.mesh_count > 0 {
+            self.meshes.draw(&mut pass);
+        }
+        if self.draws.is_empty() {
+            return;
+        }
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.camera_bind_group, &[]);
+        pass.set_vertex_buffer(0, self.instance_buffer.slice(..));
+        for (index, draw) in self.draws.iter().enumerate() {
+            let r = draw.scissor;
+            pass.set_scissor_rect(r.x, r.y, r.width, r.height);
+            pass.draw(0..4, index as u32..index as u32 + 1);
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
-    fn module_placeholder() {}
+    fn mesh_keys_are_recognised_by_prefix_only() {
+        assert!(has_mesh_prefix("test:cube:e65933"));
+        assert!(has_mesh_prefix("test:quad:ffffff:flat"));
+        assert!(!has_mesh_prefix("test:cube"));
+        assert!(!has_mesh_prefix("test:cubes:e65933"));
+        assert!(!has_mesh_prefix("test:sphere:3c6ebe"));
+        assert!(!has_mesh_prefix("earth"));
+        assert!(!has_mesh_prefix("test:"));
+        // Prefixe exact mais cle mal formee (couleur absente) : parse_material en fait une sphere, que la voie
+        // sphere dessine ; la voie maillage ne la recoit pas.
+        let key = crate::frame::MaterialKey("test:cube:zz".to_owned());
+        assert!(has_mesh_prefix(&key.0));
+        assert_eq!(parse_material(&key).mesh, MeshKind::Sphere);
+    }
+
+    #[test]
+    fn sphere_instance_is_64_bytes() {
+        assert_eq!(std::mem::size_of::<SphereInstance>(), 64);
+        assert_eq!(std::mem::size_of::<CameraUniform>(), 16);
+    }
+
+    #[test]
+    fn the_sphere_shader_is_valid_wgsl() {
+        let module = naga::front::wgsl::parse_str(SHADER).expect("WGSL valide");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("module valide");
+    }
 }

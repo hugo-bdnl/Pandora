@@ -261,18 +261,26 @@ impl Renderer {
                 cpu_submit_ms: 0.0,
             });
         };
+        // Attente des timestamps : hors de toute zone (exclue de l'actif, § 5.2).
+        let begun = self.graph.begin_frame(self.frame_index);
         let size = self.device.swapchain.size();
-        let view = surface_texture
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
-        let aspect = size[0] as f32 / size[1].max(1) as f32;
-        let inputs = FrameInputs {
-            frame_index: self.frame_index,
-            wall_time_s: 0.0,
-            camera: CameraInput::from_view(&frame.camera, aspect),
-            frame,
+        let view = {
+            let _zone = zone(Zone::Wgpu);
+            surface_texture
+                .texture
+                .create_view(&wgpu::TextureViewDescriptor::default())
         };
-        let capture = self.prepare_capture(size)?;
+        let (inputs, capture) = {
+            let _zone = zone(Zone::Ours);
+            let aspect = size[0] as f32 / size[1].max(1) as f32;
+            let inputs = FrameInputs {
+                frame_index: self.frame_index,
+                wall_time_s: 0.0,
+                camera: CameraInput::from_view(&frame.camera, aspect),
+                frame,
+            };
+            (inputs, self.prepare_capture(size)?)
+        };
 
         let recorded = {
             let _zone = zone(Zone::Ours);
@@ -288,7 +296,7 @@ impl Renderer {
             } else {
                 None
             };
-            graph.record(&device.gpu, &inputs, &view, target, &mut |slot| {
+            graph.record_begun(&device.gpu, &inputs, &view, target, begun, &mut |slot| {
                 if let Some(paint) = ui {
                     record_ui(egui, slot, paint);
                 }
@@ -447,6 +455,8 @@ impl Drop for Renderer {
 
 /// Enregistre le rendu egui sur la swapchain (emplacement `ui` du graphe).
 fn record_ui(egui: &mut egui_wgpu::Renderer, slot: &mut UiSlot<'_>, paint: &UiPaint) {
+    // Tout le corps est de l'egui-wgpu (mise à jour de textures et de tampons, passe) : appels wgpu.
+    let _wgpu = zone(Zone::Wgpu);
     let (device, queue) = (&slot.gpu.device, &slot.gpu.queue);
     for (id, deltas) in &paint.textures_delta.set {
         for delta in deltas {

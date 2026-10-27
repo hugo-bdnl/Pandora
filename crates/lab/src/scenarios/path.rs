@@ -10,6 +10,7 @@ use pandora_coords::glam::{DQuat, DVec3};
 use pandora_coords::{CameraView, DEFAULT_FOV_Y_RAD, UniversePos};
 use pandora_render::BodyDraw;
 use pandora_render::geometry::{MeshKind, test_material};
+use pandora_render::profiling::{Zone, zone};
 
 use super::measure_t_s;
 use crate::Options;
@@ -119,10 +120,13 @@ impl Driver for PathDriver {
     }
 
     fn frame_state(&mut self, ctx: &DriverContext) -> Result<FrameState, String> {
+        // Zone « notre code » (CA-11) : échantillonnage du runner et construction du `FrameState`.
+        let _zone = zone(Zone::Ours);
         self.scene.frame_state(self.t_tdb_s(ctx.wall_s))
     }
 
     fn update(&mut self, ctx: &DriverContext) -> Result<DriverFrame, String> {
+        let _zone = zone(Zone::Ours);
         let t = measure_t_s(ctx.wall_s, self.warmup_s);
         let earth = self.earth_at(self.t_tdb_s(ctx.wall_s))?;
         let position = self.camera_position(earth, t)?;
@@ -142,7 +146,7 @@ impl Driver for PathDriver {
             extra_bodies: self.landmarks(earth)?,
             done: false,
             cam_altitude_m: distance_m - self.earth_radius_m,
-            clamped: false,
+            clamped: self.scene.take_clamped(),
             capture,
         })
     }

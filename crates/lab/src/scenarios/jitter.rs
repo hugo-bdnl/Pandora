@@ -29,6 +29,7 @@ use pandora_render::geometry::{
     Clear, GeometryRenderer, MeshKind, OFFSCREEN_FORMAT, OffscreenTarget, test_material,
 };
 use pandora_render::pass::CameraInput;
+use pandora_render::profiling::{Zone, zone};
 use pandora_render::validation;
 
 use crate::Options;
@@ -288,6 +289,8 @@ impl Driver for JitterDriver {
     }
 
     fn frame_state(&mut self, ctx: &DriverContext) -> Result<FrameState, String> {
+        // Zone « notre code » (CA-11) : échantillonnage du runner et construction du `FrameState`.
+        let _zone = zone(Zone::Ours);
         self.scene.frame_state(self.t_tdb_s(ctx.wall_s))
     }
 
@@ -307,7 +310,7 @@ impl Driver for JitterDriver {
             extra_bodies: vec![cube],
             done: false,
             cam_altitude_m: CAMERA_DISTANCE_M,
-            clamped: false,
+            clamped: self.scene.take_clamped(),
             capture: None,
         })
     }

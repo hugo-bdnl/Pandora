@@ -627,12 +627,7 @@ de démarrage passe par `win_dialog::show(Error, …)` avec le texte traduit, pu
 - `pandora-lab` : `pandora-lab --scenario path|jitter|zfight|drawcalls|stars --out DIR [options du prototype]` ;
   appelle `pandora_app::run` avec un `Driver` ; définitions de la spec 002 § 4.3 à 4.5 à l'identique ; `path` et
   `jitter` font tourner `sim::runner` sur la fixture `crates/lab/fixtures/scene-r1.json` (portée du prototype).
-- **Écart provisoire jusqu'à P1 (R0)** : `sim::runner` n'existe pas avant P1. `crates/lab/src/bodies.rs` (`Scene::r1`,
-  fixture embarquée) fait donc décrire à chaque corps un **cercle autour du corps primaire (le Soleil, immobile)**, dans
-  le plan de son état initial, à la vitesse angulaire `|r × v| / |r|²` (position : `Scene::position_m`). La Lune y
-  orbite autour du Soleil, pas de la Terre. Il n'y a ni intégration N-corps, ni bornage réel : `DriverFrame::clamped` ne
-  traduit pas le bornage d'un `runner`. Le contrat demande « physique r1 à 1 an/s » : ce n'est **pas** respecté en R0.
-  C'est un raccourci jusqu'à P1, à remplacer dans ce seul fichier par `sim::runner::start` + `sample_into`.
-  **Jusqu'à P1, toute mesure `path` (et `jitter`) est « non comparable à CA-20 »** et le rapport de mesure doit le
-  dire (aucun champ de `run.json` ne porte cette mention aujourd'hui). Les positions traversent bien plusieurs cellules de `UniversePos`, ce qui suffit à
-  exercer la précision de rendu.
+- **Écart provisoire de R0, résolu en T-E1 (W-6)** : `crates/lab/src/bodies.rs` utilise `sim::runner::start` (IAS15, 1PN)
+  + `set_target_tdb_s` + `sample_into` ; un saut en avant attend au plus 10 s que le fil physique produise l'instant
+  demandé ; `DriverFrame::clamped` reporte le bornage réel (`Scene::take_clamped`). Les mesures `path` et `jitter`
+  antérieures à T-E1 (orbites circulaires de R0) restent « non comparables à CA-20 ».
