@@ -60,7 +60,7 @@ def _parser() -> argparse.ArgumentParser:
     z.add_argument("out_dir", type=Path)
     z.add_argument("--criteria", required=True, help=",".join(CRITERIA))
     z.add_argument("--base-b-ms", type=float, help="base B du temps CPU actif (§ 5.2)")
-    z.add_argument("--refresh-hz", type=float, help="fréquence de l'écran (CA-14)")
+    z.add_argument("--refresh-hz", type=float, help="fréquence de l'écran (CA-14), prioritaire sur displayRefreshHz de run.json")
     z.add_argument("--profiling", action="store_true", help="le build mesuré est le build profiling")
     c = sub.add_parser("compare")
     c.add_argument("a", type=Path)
@@ -96,7 +96,10 @@ def _analyze(ns: argparse.Namespace) -> list[Check]:
     if "ca80" in crit:
         out += analysis.check_fps(st, "CA-80", run)
     if "ca14" in crit:
-        out += analysis.check_presentation(run, st, ns.refresh_hz)
+        hz, src = ns.refresh_hz, "--refresh-hz"
+        if hz is None:
+            hz, src = run.get("displayRefreshHz"), "run.json (displayRefreshHz)"
+        out += analysis.check_presentation(run, st, hz, src)
     return out
 
 

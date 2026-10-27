@@ -19,6 +19,12 @@ pub const RUN_SCHEMA: &str = "pandora-run/2";
 /// Commit du build (suffixe `-dirty` si l'arbre était modifié), embarqué par `build.rs`.
 pub const GIT_COMMIT: &str = env!("PANDORA_GIT_COMMIT");
 
+/// Fréquence de l'écran en Hz depuis la valeur de winit (`MonitorHandle::refresh_rate_millihertz`) ; `None` si le
+/// système ne la fournit pas (ou la donne nulle) : jamais une valeur supposée.
+pub fn refresh_hz_from_millihertz(millihertz: Option<u32>) -> Option<f64> {
+    millihertz.filter(|&m| m > 0).map(|m| f64::from(m) / 1000.0)
+}
+
 /// Une ligne de `frames.csv`.
 #[derive(Debug, Clone)]
 pub struct FrameRow {
@@ -155,6 +161,14 @@ mod tests {
             ..r
         };
         assert_eq!(waiting.cpu_active_ms(), 0.0);
+    }
+
+    #[test]
+    fn refresh_rate_converts_millihertz_and_rejects_unknown() {
+        assert_eq!(refresh_hz_from_millihertz(Some(144_000)), Some(144.0));
+        assert_eq!(refresh_hz_from_millihertz(Some(59_940)), Some(59.94));
+        assert_eq!(refresh_hz_from_millihertz(Some(0)), None);
+        assert_eq!(refresh_hz_from_millihertz(None), None);
     }
 
     #[test]

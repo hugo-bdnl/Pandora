@@ -19,7 +19,7 @@ Fixtures : `tools/harness/tests/fixtures/` (`frames_ok.csv`, `run_ok.json`, `sta
 | `startup --exe EXE [--reps 5] [-- ARGS]` | CA-81 | lancement jusqu'à `PANDORA_FIRST_FRAME` (stdout), médiane <= 5 s |
 | `memory --exe EXE [--timeout-s 90] [-- ARGS]` | CA-82 | pics RAM (Private Bytes, ctypes) et VRAM (`typeperf` Dedicated Usage) <= 4 Go ; échantillon 1 s |
 | `runs --exe EXE --n 50 --out DIR [-- ARGS]` | CA-13 | n exécutions, `--metrics DIR/run-NNN` ajouté ; stdout, stderr, run.json, frames.csv conservés par exécution ; marqueurs et code de sortie contrôlés |
-| `analyze OUT_DIR --criteria ca10,ca11,ca14,ca80,ca84,ca85 [--base-b-ms B] [--refresh-hz HZ] [--profiling]` | CA-10, 11, 14, 80, 84, 85, 67 | statistiques de `frames.csv` sur la fenêtre mesurée, tableau par décade, CPU actif, fps/p99, présentation ; contrôle du build (« -dirty », profilage) et de la validation |
+| `analyze OUT_DIR --criteria ca10,ca11,ca14,ca80,ca84,ca85 [--base-b-ms B] [--refresh-hz HZ] [--profiling]` | CA-10, 11, 14, 80, 84, 85, 67 | statistiques de `frames.csv` sur la fenêtre mesurée, tableau par décade, CPU actif, fps/p99, présentation (CA-14 : fréquence de l'écran = `--refresh-hz`, sinon `displayRefreshHz` de run.json ; provenance affichée ; ni l'un ni l'autre : FAIL « non prouvé ») ; contrôle du build (« -dirty », profilage) et de la validation |
 | `compare A.json B.json --limit-m X --ca CA-.. --tol TOL-..` | P1, P2 | écart de position max par corps entre deux états ; la limite vient de `docs/physics/tolerances.md` (jamais codée ici) |
 
 Option globale `--out-campaign DIR` (avant la commande) : écrit `DIR/steps/<commande>/{measure.json,measure.md,campaign.json}`.

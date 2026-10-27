@@ -357,6 +357,10 @@ impl App {
         phase_log::enter("renderer");
         let renderer = Renderer::new(Arc::clone(&window), self.cfg, &assets)
             .map_err(|e: RenderError| messages::render_error(&e))?;
+        // CA-14 : le repli est journalisé dès la création de la swapchain, pas seulement en fin de run.
+        if let Some(reason) = renderer.present_fallback_reason() {
+            eprintln!("PANDORA_PRESENT_FALLBACK {reason}");
+        }
         phase_log::enter("source");
         let source: Box<dyn FrameSource> = match self.driver.take() {
             Some(driver) => Box::new(DriverSource { driver }),
@@ -480,6 +484,11 @@ impl App {
                 .and_then(|()| source.finish(Some(dir))),
             None => source.finish(None),
         };
+        let display_refresh_hz = metrics::refresh_hz_from_millihertz(
+            window
+                .current_monitor()
+                .and_then(|m| m.refresh_rate_millihertz()),
+        );
         let adapter = renderer.adapter_info();
         let requested = self.cfg.present_mode;
         let obtained = renderer.present_mode_obtained();
@@ -507,6 +516,7 @@ impl App {
                 obtained,
                 fallback,
                 resolution,
+                display_refresh_hz,
                 validation_requested: self.cfg.validation,
                 layer_active,
                 snapshot: &snapshot,
@@ -545,6 +555,8 @@ pub struct RunMeta<'a> {
     pub obtained: PresentModeRequest,
     pub fallback: Option<String>,
     pub resolution: [u32; 2],
+    /// Fréquence de l'écran de la fenêtre (Hz), `None` si le système ne la donne pas.
+    pub display_refresh_hz: Option<f64>,
     pub validation_requested: bool,
     pub layer_active: bool,
     pub snapshot: &'a validation::ValidationSnapshot,
@@ -571,6 +583,7 @@ pub fn run_json(m: &RunMeta<'_>) -> serde_json::Value {
         "presentModeRequested": m.requested.as_str(),
         "presentModeObtained": m.obtained.as_str(),
         "resolution": m.resolution,
+        "displayRefreshHz": m.display_refresh_hz,
         "warmupS": m.warmup_s,
         "durationS": m.duration_s,
         "scenario": m.scenario,
@@ -737,6 +750,7 @@ mod tests {
             obtained,
             fallback: Some("raison".into()),
             resolution: [1920, 1080],
+            display_refresh_hz: Some(144.0),
             validation_requested: false,
             layer_active: false,
             snapshot: &snapshot,
@@ -748,6 +762,14 @@ mod tests {
         assert!(same.get("presentFallbackReason").is_none());
         assert_eq!(same["schema"], "pandora-run/2");
         assert_eq!(same["scenario"], "path");
+        assert_eq!(same["displayRefreshHz"], 144.0);
+        let unknown = run_json(&RunMeta {
+            display_refresh_hz: None,
+            ..meta(PresentModeRequest::Immediate)
+        });
+        assert!(unknown["displayRefreshHz"].is_null());
+        assert_eq!(same["presentModeRequested"], "immediate");
+        assert_eq!(same["presentModeObtained"], "immediate");
         let differs = run_json(&meta(PresentModeRequest::Fifo));
         assert_eq!(differs["presentFallbackReason"], "raison");
         for key in [

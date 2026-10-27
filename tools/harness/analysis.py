@@ -127,19 +127,21 @@ def check_fps(stats: dict, ca: str = "CA-80", run: dict | None = None, min_windo
     ]
 
 
-def check_presentation(run: dict, stats: dict, refresh_hz: float | None = None) -> list[Check]:
+def check_presentation(run: dict, stats: dict, refresh_hz: float | None = None, refresh_source: str = "--refresh-hz") -> list[Check]:
     """CA-14 : mode demandé et obtenu dans run.json (repli journalisé, validé par contracts) ; en `immediate`,
-    fps médian > 1,1 x fréquence de l'écran (refresh_hz fourni par l'appelant, jamais déduit)."""
+    fps médian > 1,1 x fréquence de l'écran (refresh_hz fourni par l'appelant, jamais déduit ;
+    refresh_source en indique la provenance : option ou run.json)."""
     req, got = run["presentModeRequested"], run["presentModeObtained"]
     out = [Check("CA-14", "mode de présentation demandé / obtenu", INFO, f"{req} / {got}", "journalisés",
                  detail=run.get("presentFallbackReason", ""))]
     if got == "immediate" and not (refresh_hz and refresh_hz > 0):
-        out.append(Check("CA-14", "fps médian en immediate", FAIL, "fréquence de l'écran absente", "--refresh-hz > 0",
+        out.append(Check("CA-14", "fps médian en immediate", FAIL, "fréquence de l'écran absente", "--refresh-hz > 0 ou displayRefreshHz de run.json",
                          detail="non prouvé : la comparaison à 1,1 x fréquence est impossible"))
     elif got == "immediate":
         lim = IMMEDIATE_FACTOR * refresh_hz
         out.append(Check("CA-14", "fps médian en immediate", verdict(stats["fpsMedian"] > lim), f"{stats['fpsMedian']:.1f}",
-                         f"> {IMMEDIATE_FACTOR:g} x {refresh_hz:g} Hz = {lim:.1f}"))
+                         f"> {IMMEDIATE_FACTOR:g} x {refresh_hz:g} Hz = {lim:.1f}",
+                         detail=f"fréquence de l'écran : {refresh_hz:g} Hz (source : {refresh_source})"))
     return out
 
 

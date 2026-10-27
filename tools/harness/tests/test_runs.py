@@ -260,6 +260,36 @@ class CampaignAndCliTest(unittest.TestCase):
         self.assertEqual(cli.main(["analyze", str(d), "--criteria", "ca14", "--refresh-hz", "60"]), 0)
         self.assertEqual(cli.main(["analyze", str(d), "--criteria", "ca14"]), 1)         # fréquence absente : non prouvé
 
+    def _ca14_fps_check(self, argv_extra, **run_fields):
+        d = out_dir(run_edit=lambda r: r.update(scenario="drawcalls", **run_fields))
+        self.addCleanup(rm, d)
+        ns = cli._parser().parse_args(["analyze", str(d), "--criteria", "ca14", *argv_extra])
+        return [c for c in cli._analyze(ns) if c.ca == "CA-14" and c.name == "fps médian en immediate"][0]
+
+    def test_ca14_refresh_hz_option_only(self):
+        c = self._ca14_fps_check(["--refresh-hz", "60"])
+        self.assertEqual(c.status, PASS)
+        self.assertIn("--refresh-hz", c.detail)
+        self.assertIn("60", c.detail)
+
+    def test_ca14_refresh_hz_from_run_json_only(self):
+        c = self._ca14_fps_check([], displayRefreshHz=60.0)
+        self.assertEqual(c.status, PASS)
+        self.assertIn("run.json", c.detail)
+        self.assertIn("60", c.detail)
+
+    def test_ca14_option_takes_precedence_over_run_json(self):
+        c = self._ca14_fps_check(["--refresh-hz", "60"], displayRefreshHz=1000.0)   # 1000 Hz ferait échouer
+        self.assertEqual(c.status, PASS)
+        self.assertIn("--refresh-hz", c.detail)
+        self.assertNotIn("run.json", c.detail)
+
+    def test_ca14_neither_source_or_null_is_not_evaluable(self):
+        for fields in ({}, {"displayRefreshHz": None}):
+            c = self._ca14_fps_check([], **fields)
+            self.assertEqual(c.status, FAIL)
+            self.assertIn("absente", c.measured)
+
     def test_ca84_applies_to_path_only(self):   # m6
         d = out_dir(run_edit=lambda r: r.update(scenario="drawcalls"))
         self.addCleanup(rm, d)

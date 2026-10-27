@@ -1,0 +1,1 @@
+run-diag-DIRTY-zones.json : run.json du binaire de DIAGNOSTIC (zones Tracy temporaires dans submit.rs, voir diag-zones.diff). Non livre ; gitCommit trompeur.

@@ -248,6 +248,22 @@ impl GpuContext {
     }
 }
 
+/// Mode demandé s'il figure parmi les modes proposés par la surface, sinon `Fifo` (obligatoire en Vulkan) avec la
+/// raison du repli (CA-14). Fonction pure : testable avec une liste de modes simulée.
+pub fn choose_present_mode(
+    requested: PresentModeRequest,
+    available: &[wgpu::PresentMode],
+) -> (PresentModeRequest, Option<String>) {
+    if available.contains(&requested.to_wgpu()) {
+        return (requested, None);
+    }
+    let reason = format!(
+        "mode {} non proposé par la surface ({available:?}) : repli sur fifo",
+        requested.as_str()
+    );
+    (PresentModeRequest::Fifo, Some(reason))
+}
+
 /// Surface configurée et sa configuration courante.
 pub struct Swapchain {
     surface: wgpu::Surface<'static>,
@@ -280,16 +296,7 @@ impl Swapchain {
                 "format {SWAPCHAIN_FORMAT:?} absent de la surface"
             )));
         }
-        let (obtained, fallback_reason) = if caps.present_modes.contains(&present_mode.to_wgpu()) {
-            (present_mode, None)
-        } else {
-            let reason = format!(
-                "mode {} non proposé par la surface ({:?}) : repli sur fifo",
-                present_mode.as_str(),
-                caps.present_modes
-            );
-            (PresentModeRequest::Fifo, Some(reason))
-        };
+        let (obtained, fallback_reason) = choose_present_mode(present_mode, &caps.present_modes);
         let mut config = surface
             .get_default_config(&gpu.adapter, size[0].max(1), size[1].max(1))
             .ok_or_else(|| {
@@ -437,6 +444,38 @@ mod tests {
             validation: false,
             force_no_adapter,
         }
+    }
+
+    #[test]
+    fn requested_present_mode_is_kept_when_offered() {
+        let offered = [wgpu::PresentMode::Fifo, wgpu::PresentMode::Immediate];
+        assert_eq!(
+            choose_present_mode(PresentModeRequest::Immediate, &offered),
+            (PresentModeRequest::Immediate, None)
+        );
+        assert_eq!(
+            choose_present_mode(PresentModeRequest::Fifo, &offered),
+            (PresentModeRequest::Fifo, None)
+        );
+    }
+
+    /// CA-14 : mode indisponible -> repli sur fifo, raison journalisée (nomme le mode demandé et les modes offerts).
+    #[test]
+    fn unavailable_present_mode_falls_back_to_fifo_with_a_reason() {
+        let offered = [wgpu::PresentMode::Fifo, wgpu::PresentMode::Mailbox];
+        let (obtained, reason) = choose_present_mode(PresentModeRequest::Immediate, &offered);
+        assert_eq!(obtained, PresentModeRequest::Fifo);
+        let reason = reason.expect("raison du repli");
+        assert!(
+            reason.contains("immediate") && reason.contains("Mailbox"),
+            "{reason}"
+        );
+        let (obtained, reason) =
+            choose_present_mode(PresentModeRequest::Mailbox, &[wgpu::PresentMode::Fifo]);
+        assert_eq!(
+            (obtained, reason.is_some()),
+            (PresentModeRequest::Fifo, true)
+        );
     }
 
     #[test]
