@@ -49,6 +49,7 @@ _Mis à jour : 2026-10-27_
   (points ouverts W-5, W-6). Mesures dans `measurements/r0/` (résumés versionnés, brut local).
 - CA-67 clos : 3 runs debug `--validation` sur `de740cd` (arbre propre), harnais `ca67` tout PASS ; jitter 0,0000 px,
   zfight 0 px bleu (origine et 10²⁶ m), 0 erreur / 0 avertissement de validation.
+- Test instable sous charge : `sim::runner runner_final_state_is_bit_identical_to_a_free_integrator_after_the_same_steps` (`wait_until`, délai 20 s) a échoué pendant une compilation parallèle ; seul : 0,1 s. Délai à revoir.
 - Suivi P4 : l'hôte doit refuser `Jump`/`Rewind` hors plage et `Rewind(t)` = « aller à t » (hypothèse de `product.rs`).
 - fps : 4 runs identiques (RX 6700, 1920×1080, 0 frame sautée) : path 166 fps immediate / 138 fifo, jitter 87,
   zfight 68 (relecture GPU synchrone). Variation confirmée sur jitter (6154 puis 11297 frames en 60 s, même config) ; fréquence écran à confirmer (144 Hz ?).
@@ -69,7 +70,8 @@ _Mis à jour : 2026-10-27_
 
 ## Prochaines étapes
 
-1. T-E1, P7, T-E4.
+1. En cours (2026-10-27) : **T-E1** livré (indicatif : passe planètes 0,036-0,040 ms à 10⁷ m, ≤ 0,006 ms ≥ 10¹² m ; CPU médiane ≈ 0,3 ms ; Tracy 104 % attribué ; W-6 résolu ; nextest 506/506), revue complète Opus en cours (relancée) ; puis mesure officielle CA-10/CA-11 au repos sur arbre commité (protocole `measurements/t-e1/notes.md`, Tracy 0.14.1 installé). Tranché par l'orchestrateur : CA-10 couvre les décades [10⁷ ; 10²⁶[ (10²⁶ m = borne haute) ; CA-11 accepte « pilote » = `present` seul (`vkQueueSubmit` inséparable de wgpu sans échantillonnage admin) ; `clamped` réel à brancher dans `path.rs`/`jitter.rs` (render-dev, avec les corrections de revue) ; marge 10⁷ ≈ 20 % : levier `LoadOp::Clear` dans la passe planètes à décider avant R1 ; **P7 commité** (CA-50 à CA-54 volet noyau ; revue complète Opus, revue physique astrophysicist et passe ciblée Sonnet acceptées ; TOL-41 relative et TOL-42 dans `tolerances.md` ; Kepler encadré par bissection ; GM d'orbite = GM primaire + GM objet ; MRU au barycentre fixé à la construction ; 216/216 sur model/world/sim/procgen/i18n). Avant E3 : propagation f, g en variables universelles. Puis T-E4.
+   Suivis P7 : P3 remplace `solar_nbody_region` (convention « local = rang dans `RegionBuild.bodies` ») et `app/product.rs` doit passer `model::galactic::solar_system_origin()` au lieu de `UniversePos::ORIGIN` (origine = Sgr A*, ADR-0013) ; P2 : primaire en tête de `InitialConditions.objects` (clé explicite à trancher) ; ui-dev : clés i18n P7 dans `keys/{model,world}.rs` ; `message_key` Event/Data/Import/Time encore `unimplemented!()` ; `data/sources.json` : gravity-2021-r0, reid-brunthaler-2004. U2 : message `world-out-of-range` trompeur pour un retour en arrière. Écart ADR-0011 : catégorie factice CA-54 testée dans `world` (ADR : `content`).
    Mettre à jour `workspace-e1.1.md` (écarts L0 : `error.rs`, i18n un `.ftl` par producteur, sous-commandes `sim-cli`, `DeviceState`).
 2. Avant P2 : l'orchestrateur écrit `data/sources.json` (sources du retour A1 : gaia-dr3, hipparcos-1997,
    jpl-horizons, jpl-sbdb, nasa-bmng).

@@ -1,10 +1,4 @@
-//! Table des sources (ENF-12, ADR-0012), lot P7.
-#![expect(
-    unused_variables,
-    dead_code,
-    unreachable_code,
-    clippy::diverging_sub_expression
-)]
+//! Table des sources (ENF-12, ADR-0012), lot P7. Le contenu vient de `data/sources.json` (chargé et validé par `data`).
 
 use std::collections::BTreeMap;
 
@@ -27,18 +21,32 @@ pub struct SourceTable {
 }
 
 impl SourceTable {
+    /// Construit la table ; un identifiant en double est refusé (il est rendu en erreur).
+    pub fn from_sources(sources: impl IntoIterator<Item = Source>) -> Result<Self, SourceId> {
+        let mut table = BTreeMap::new();
+        for source in sources {
+            let id = source.id;
+            if table.insert(id, source).is_some() {
+                return Err(id);
+            }
+        }
+        Ok(Self { sources: table })
+    }
+
     pub fn get(&self, id: SourceId) -> Option<&Source> {
-        unimplemented!("lot P7")
+        self.sources.get(&id)
     }
 
+    /// Ordre croissant de `SourceId`.
     pub fn iter(&self) -> impl Iterator<Item = &Source> {
-        let it: std::iter::Empty<&Source> = unimplemented!("lot P7");
-        it
+        self.sources.values()
     }
-}
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn module_placeholder() {}
+    pub fn len(&self) -> usize {
+        self.sources.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.sources.is_empty()
+    }
 }

@@ -1,5 +1,7 @@
 //! Identifiants, `Selection`, `MessageKey`, `FileDigest` (lot P7).
 
+use std::borrow::Cow;
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -38,7 +40,41 @@ pub struct ModelId(pub String);
 
 /// Clé i18n ; une clé lue d'un fichier est validée contre `i18n::keys::ALL` (scenario).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct MessageKey(pub std::borrow::Cow<'static, str>);
+pub struct MessageKey(pub Cow<'static, str>);
+
+impl CategoryId {
+    /// Identifiant de catégorie depuis un texte.
+    pub fn new(id: &str) -> Self {
+        Self(id.to_owned())
+    }
+}
+
+impl PropertyKey {
+    /// Clé de grandeur depuis un texte.
+    pub fn new(key: &str) -> Self {
+        Self(key.to_owned())
+    }
+}
+
+impl MessageKey {
+    /// Clé constante du code (pas d'allocation).
+    pub const fn from_static(key: &'static str) -> Self {
+        Self(Cow::Borrowed(key))
+    }
+}
+
+/// Clés usuelles des grandeurs (ADR-0011 : constantes de `model`, pour éviter les fautes de frappe). Les catégories
+/// peuvent en déclarer d'autres ; ces trois-là sont lues par `world` (rayon publié, GM du primaire).
+pub mod keys {
+    /// Masse (`Unit::Kg`).
+    pub const MASS: &str = "mass";
+    /// Rayon moyen (`Unit::M`).
+    pub const RADIUS: &str = "radius";
+    /// Paramètre gravitationnel GM (`Unit::M3PerS2`).
+    pub const GM: &str = "gm";
+    /// Clé réservée désignant l'état dynamique d'un objet dans les rapports de provenance (`state_provenance`).
+    pub const STATE: &str = "state";
+}
 
 /// Empreinte d'un fichier de `data/` (data, scenario).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,6 +85,12 @@ pub struct FileDigest {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
-    fn module_placeholder() {}
+    fn constructors_wrap_their_text() {
+        assert_eq!(CategoryId::new("x").0, "x");
+        assert_eq!(PropertyKey::new(keys::GM).0, "gm");
+        assert_eq!(MessageKey::from_static("k").0, "k");
+    }
 }

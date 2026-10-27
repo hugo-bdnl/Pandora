@@ -1,57 +1,432 @@
-//! Région analytique : `ConicElements` par objet autour du primaire (lot P7).
-#![expect(unused_variables)]
+//! Région analytique : `ConicElements` par objet autour du primaire (lot P7, ADR-0013, ENF-22).
+//!
+//! Règles (`docs/physics/modele-dynamique.md`, section régions analytiques) :
+//! - chaque orbiteur décrit une **conique relative au primaire** de GM `GM_primaire + GM_objet` (mouvement relatif
+//!   exact du problème à deux corps) ; aucune interaction mutuelle, aucune force entre régions (ADR-0013 option A) ;
+//! - le primaire se déplace en ligne droite à la vitesse du **barycentre de la région** `Σ GMᵢ vᵢ / Σ GMᵢ` (calculée à
+//!   la construction), pas à sa vitesse instantanée, qui contient son mouvement de reflet : ce reflet est ignoré
+//!   (limite documentée) ;
+//! - orbites liées seulement (`sim::kepler`) : un état hyperbolique est refusé, jamais converti en silence.
+//!
+//! Indices locaux : ceux du monde (un indice par objet de la région, dans l'ordre fourni). `AddObject` ajoute en fin ;
+//! `RemoveObject` décale les suivants comme `Vec::remove`. Tout changement (`SetState`, `SetProperty` de GM,
+//! `AddObject`, `RemoveObject`) **ré-ancre** la région à son instant courant, tout ou rien : l'état absolu de chaque
+//! objet est conservé, les éléments sont recalculés (saut <= TOL-41), erreur explicite et aucune modification si une
+//! orbite devient non liée.
+
+use std::any::Any;
 
 use pandora_events::Change;
-use pandora_model::{Fidelity, ModelId, StateVector};
-use pandora_sim::Contact;
+use pandora_model::{Fidelity, ModelId, StateVector, keys};
+use pandora_sim::{ConicElements, Contact, elements_from_state, state_from_elements};
 
-use super::{PropagatorSnapshot, RegionPropagator};
+use super::{
+    PropagatorSnapshot, RegionPropagator, check_advance, check_finite_state, hash_f64, hash_state,
+    hash_u64, invalid,
+};
 use crate::error::WorldError;
 
+/// Identifiant de modèle publié dans `SelectedState::model` (badge « dérivé »).
+pub const MODEL_ID: &str = "kepler-conic";
+
+#[derive(Debug, Clone, PartialEq)]
+enum Slot {
+    /// Primaire : mouvement rectiligne uniforme depuis `epoch_tdb_s`, à la vitesse `state.velocity_m_per_s` (celle du
+    /// barycentre de la région).
+    Primary {
+        state: StateVector,
+        epoch_tdb_s: f64,
+    },
+    Orbiter(ConicElements),
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct AnalyticRegion {
-    _private: (),
+    time_tdb_s: f64,
+    primary: usize,
+    /// GM de chaque objet local (m³/s²) ; celui du primaire est strictement positif.
+    gm_m3_per_s2: Vec<f64>,
+    slots: Vec<Slot>,
+}
+
+fn sim_error(e: pandora_sim::SimError) -> WorldError {
+    WorldError::Sim(e)
+}
+
+fn subtract(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+/// GM d'un objet : refus d'une valeur non finie ou négative.
+fn checked_gm(value: f64) -> Result<f64, WorldError> {
+    if value.is_finite() && value >= 0.0 {
+        Ok(value)
+    } else {
+        Err(invalid("région analytique : GM négatif ou non fini"))
+    }
+}
+
+/// Nouveaux emplacements à partir des états absolus à l'instant `t` : primaire à `abs[primary]` avec la vitesse
+/// `drift_velocity`, orbiteurs en éléments relatifs de GM `GM_primaire + GM_objet`.
+fn anchor(
+    t_tdb_s: f64,
+    primary: usize,
+    gm: &[f64],
+    abs: &[StateVector],
+    drift_velocity: [f64; 3],
+) -> Result<Vec<Slot>, WorldError> {
+    let gm_primary = gm[primary];
+    if !(gm_primary.is_finite() && gm_primary > 0.0) {
+        return Err(invalid(
+            "région analytique : GM du primaire non strictement positif",
+        ));
+    }
+    let primary_position = abs[primary].position_m;
+    let mut slots = Vec::with_capacity(abs.len());
+    for (i, s) in abs.iter().enumerate() {
+        slots.push(if i == primary {
+            Slot::Primary {
+                state: StateVector {
+                    position_m: primary_position,
+                    velocity_m_per_s: drift_velocity,
+                },
+                epoch_tdb_s: t_tdb_s,
+            }
+        } else {
+            Slot::Orbiter(
+                elements_from_state(
+                    subtract(s.position_m, primary_position),
+                    subtract(s.velocity_m_per_s, abs[primary].velocity_m_per_s),
+                    gm_primary + gm[i],
+                    t_tdb_s,
+                )
+                .map_err(sim_error)?,
+            )
+        });
+    }
+    Ok(slots)
+}
+
+impl AnalyticRegion {
+    /// Région dont les orbiteurs sont sans masse : équivaut à `with_masses` avec un GM nul pour chacun.
+    pub fn new(
+        t0_tdb_s: f64,
+        primary_local: usize,
+        mu_primary_m3_per_s2: f64,
+        states: Vec<StateVector>,
+    ) -> Result<Self, WorldError> {
+        let mut gm = vec![0.0; states.len()];
+        if let Some(slot) = gm.get_mut(primary_local) {
+            *slot = mu_primary_m3_per_s2;
+        }
+        Self::with_masses(t0_tdb_s, primary_local, gm, states)
+    }
+
+    /// Région à l'instant `t0_tdb_s`. `gm_m3_per_s2[i]` et `states[i]` décrivent l'objet local `i` ; `primary_local`
+    /// est le primaire (GM > 0). Chaque autre objet devient une orbite osculatrice de GM `GM_primaire + GM_objet` ;
+    /// la vitesse du mouvement rectiligne du primaire est celle du barycentre `Σ GMᵢ vᵢ / Σ GMᵢ`. Erreur : entrée non
+    /// finie, GM négatif, GM du primaire non strictement positif, primaire hors liste, tailles différentes, objet
+    /// confondu avec le primaire, orbite non liée.
+    pub fn with_masses(
+        t0_tdb_s: f64,
+        primary_local: usize,
+        gm_m3_per_s2: Vec<f64>,
+        states: Vec<StateVector>,
+    ) -> Result<Self, WorldError> {
+        if !t0_tdb_s.is_finite() {
+            return Err(WorldError::OutOfRange(t0_tdb_s));
+        }
+        if gm_m3_per_s2.len() != states.len() {
+            return Err(invalid("région analytique : un GM par objet est requis"));
+        }
+        if primary_local >= states.len() {
+            return Err(invalid(
+                "région analytique : primaire absent de la liste d'objets",
+            ));
+        }
+        states.iter().try_for_each(check_finite_state)?;
+        gm_m3_per_s2
+            .iter()
+            .try_for_each(|g| checked_gm(*g).map(drop))?;
+        if gm_m3_per_s2[primary_local] <= 0.0 {
+            return Err(invalid(
+                "région analytique : GM du primaire non strictement positif",
+            ));
+        }
+        let total: f64 = gm_m3_per_s2.iter().sum();
+        let mut momentum = [0.0; 3];
+        for (g, s) in gm_m3_per_s2.iter().zip(&states) {
+            for (p, v) in momentum.iter_mut().zip(s.velocity_m_per_s) {
+                *p += g * v;
+            }
+        }
+        let drift = momentum.map(|p| p / total);
+        let slots = anchor(t0_tdb_s, primary_local, &gm_m3_per_s2, &states, drift)?;
+        Ok(Self {
+            time_tdb_s: t0_tdb_s,
+            primary: primary_local,
+            gm_m3_per_s2,
+            slots,
+        })
+    }
+
+    fn primary_state_at(&self, t_tdb_s: f64) -> StateVector {
+        match &self.slots[self.primary] {
+            Slot::Primary { state, epoch_tdb_s } => {
+                let dt = t_tdb_s - epoch_tdb_s;
+                StateVector {
+                    position_m: [0, 1, 2]
+                        .map(|k| state.position_m[k] + state.velocity_m_per_s[k] * dt),
+                    velocity_m_per_s: state.velocity_m_per_s,
+                }
+            }
+            // L'invariant « `slots[primary]` est `Primary` » est tenu par tous les constructeurs et `apply`.
+            Slot::Orbiter(_) => StateVector {
+                position_m: [0.0; 3],
+                velocity_m_per_s: [0.0; 3],
+            },
+        }
+    }
+
+    fn slot(&self, local: usize) -> Result<&Slot, WorldError> {
+        self.slots
+            .get(local)
+            .ok_or_else(|| invalid(format!("région analytique : indice local {local} absent")))
+    }
+
+    fn require_local(&self, local: Option<usize>) -> Result<usize, WorldError> {
+        let i = local.ok_or_else(|| invalid("région analytique : indice local requis"))?;
+        self.slot(i)?;
+        Ok(i)
+    }
+
+    /// États absolus de tous les objets à l'instant courant de la région.
+    fn absolute_states(&self) -> Result<Vec<StateVector>, WorldError> {
+        (0..self.slots.len())
+            .map(|k| self.state(k, self.time_tdb_s))
+            .collect()
+    }
+
+    /// Ré-ancre la région à l'instant courant (tout ou rien) : rien n'est modifié si une orbite devient non liée.
+    fn reanchor(
+        &mut self,
+        abs: Vec<StateVector>,
+        gm: Vec<f64>,
+        primary: usize,
+        drift_velocity: [f64; 3],
+    ) -> Result<(), WorldError> {
+        let slots = anchor(self.time_tdb_s, primary, &gm, &abs, drift_velocity)?;
+        (self.slots, self.gm_m3_per_s2, self.primary) = (slots, gm, primary);
+        Ok(())
+    }
+
+    fn drift_velocity(&self) -> [f64; 3] {
+        self.primary_state_at(self.time_tdb_s).velocity_m_per_s
+    }
+}
+
+#[derive(Debug, Clone)]
+struct AnalyticSnapshot(AnalyticRegion);
+
+impl PropagatorSnapshot for AnalyticSnapshot {
+    fn bytes(&self) -> usize {
+        std::mem::size_of::<AnalyticRegion>()
+            + self.0.slots.len() * (std::mem::size_of::<Slot>() + std::mem::size_of::<f64>())
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
 }
 
 impl RegionPropagator for AnalyticRegion {
     fn fidelity(&self) -> Fidelity {
-        unimplemented!("lot P7")
+        Fidelity::Analytic
     }
 
     fn model(&self) -> ModelId {
-        unimplemented!("lot P7")
+        ModelId(MODEL_ID.to_owned())
     }
 
     fn time_tdb_s(&self) -> f64 {
-        unimplemented!("lot P7")
+        self.time_tdb_s
     }
 
     fn advance_to(&mut self, t_tdb_s: f64) -> Result<Vec<Contact>, WorldError> {
-        unimplemented!("lot P7")
+        check_advance(self.time_tdb_s, t_tdb_s)?;
+        self.time_tdb_s = t_tdb_s;
+        Ok(Vec::new())
     }
 
     fn state(&self, local: usize, t_tdb_s: f64) -> Result<StateVector, WorldError> {
-        unimplemented!("lot P7")
+        if !t_tdb_s.is_finite() {
+            return Err(WorldError::OutOfRange(t_tdb_s));
+        }
+        let primary = self.primary_state_at(t_tdb_s);
+        match self.slot(local)? {
+            Slot::Primary { .. } => Ok(primary),
+            Slot::Orbiter(el) => {
+                let (r, v) = state_from_elements(el, t_tdb_s).map_err(sim_error)?;
+                Ok(StateVector {
+                    position_m: add(primary.position_m, r),
+                    velocity_m_per_s: add(primary.velocity_m_per_s, v),
+                })
+            }
+        }
     }
 
+    /// `SetState` : l'état donné (repère de la région) est repris à l'instant courant, saut nul ; pour le primaire,
+    /// sa vitesse devient celle du mouvement rectiligne de la région et les orbiteurs gardent leur état absolu.
+    /// `SetProperty` sur le GM d'un objet : nouveau GM, orbites recalculées à état continu. `AddObject` avec état :
+    /// nouvel objet en fin de liste (GM = propriété `gm`, 0 si absente). `RemoveObject` : refusé pour le primaire,
+    /// sinon décalage des indices. Les autres propriétés et `SetFidelity` n'ont pas d'effet (le monde gère le niveau).
     fn apply(&mut self, change: &Change, local: Option<usize>) -> Result<(), WorldError> {
-        unimplemented!("lot P7")
+        let mut abs = self.absolute_states()?;
+        let mut gm = self.gm_m3_per_s2.clone();
+        let mut primary = self.primary;
+        let mut drift = self.drift_velocity();
+        match change {
+            Change::SetState { state, .. } => {
+                check_finite_state(state)?;
+                let i = self.require_local(local)?;
+                abs[i] = *state;
+                if i == primary {
+                    drift = state.velocity_m_per_s;
+                }
+            }
+            Change::AddObject {
+                object,
+                state: Some(state),
+            } => {
+                check_finite_state(state)?;
+                let value = object
+                    .properties
+                    .get(&pandora_model::PropertyKey::new(keys::GM))
+                    .map_or(0.0, |q| q.value_si);
+                gm.push(checked_gm(value)?);
+                abs.push(*state);
+            }
+            Change::AddObject { state: None, .. } => {
+                return Err(invalid(
+                    "région analytique : un objet ajouté doit porter un état",
+                ));
+            }
+            Change::RemoveObject { .. } => {
+                let i = self.require_local(local)?;
+                if i == primary {
+                    return Err(invalid(
+                        "région analytique : retrait du primaire non pris en charge",
+                    ));
+                }
+                abs.remove(i);
+                gm.remove(i);
+                if i < primary {
+                    primary -= 1;
+                }
+            }
+            Change::SetProperty { key, quantity, .. } => {
+                if key.0 != keys::GM {
+                    return Ok(());
+                }
+                let i = self.require_local(local)?;
+                gm[i] = checked_gm(quantity.value_si)?;
+            }
+            Change::SetFidelity { .. } => return Ok(()),
+        }
+        self.reanchor(abs, gm, primary, drift)
+    }
+
+    fn primary_local(&self) -> Option<usize> {
+        Some(self.primary)
     }
 
     fn snapshot(&self) -> Box<dyn PropagatorSnapshot> {
-        unimplemented!("lot P7")
+        Box::new(AnalyticSnapshot(self.clone()))
     }
 
     fn restore(&mut self, s: &dyn PropagatorSnapshot) -> Result<(), WorldError> {
-        unimplemented!("lot P7")
+        let snapshot = s
+            .as_any()
+            .downcast_ref::<AnalyticSnapshot>()
+            .ok_or_else(|| invalid("snapshot d'un autre propagateur que la région analytique"))?;
+        *self = snapshot.0.clone();
+        Ok(())
     }
 
     fn hash_into(&self, h: &mut sha2::Sha256) {
-        unimplemented!("lot P7")
+        sha2::Digest::update(h, b"pandora-analytic/2");
+        hash_f64(h, self.time_tdb_s);
+        hash_u64(h, self.primary as u64);
+        hash_u64(h, self.slots.len() as u64);
+        for g in &self.gm_m3_per_s2 {
+            hash_f64(h, *g);
+        }
+        for slot in &self.slots {
+            match slot {
+                Slot::Primary { state, epoch_tdb_s } => {
+                    sha2::Digest::update(h, [0_u8]);
+                    hash_state(h, state);
+                    hash_f64(h, *epoch_tdb_s);
+                }
+                Slot::Orbiter(el) => {
+                    sha2::Digest::update(h, [1_u8]);
+                    for v in [
+                        el.a_m,
+                        el.e,
+                        el.i_rad,
+                        el.raan_rad,
+                        el.arg_periapsis_rad,
+                        el.mean_anomaly_at_epoch_rad,
+                        el.epoch_tdb_s,
+                        el.mu_m3_per_s2,
+                    ] {
+                        hash_f64(h, v);
+                    }
+                }
+            }
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    fn st(position_m: [f64; 3], velocity_m_per_s: [f64; 3]) -> StateVector {
+        StateVector {
+            position_m,
+            velocity_m_per_s,
+        }
+    }
+
     #[test]
-    fn module_placeholder() {}
+    fn primary_moves_in_a_straight_line_and_orbiters_follow() {
+        let mu = 1.2e20_f64;
+        let r = 1.0e11_f64;
+        let vc = (mu / r).sqrt();
+        let region = AnalyticRegion::new(
+            0.0,
+            0,
+            mu,
+            vec![
+                st([5.0, 0.0, 0.0], [1.0, 0.0, 0.0]),
+                st([5.0 + r, 0.0, 0.0], [1.0, vc, 0.0]),
+            ],
+        )
+        .unwrap();
+        let p = region.state(0, 100.0).unwrap();
+        assert_eq!(p.position_m, [105.0, 0.0, 0.0]);
+        // L'orbiteur reste à la distance r du primaire.
+        let o = region.state(1, 100.0).unwrap();
+        let (dx, dy) = (
+            o.position_m[0] - p.position_m[0],
+            o.position_m[1] - p.position_m[1],
+        );
+        let d = (dx * dx + dy * dy).sqrt();
+        assert!((d - r).abs() / r < 1.0e-10);
+    }
 }

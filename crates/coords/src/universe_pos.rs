@@ -78,7 +78,7 @@ fn split_axis(value: f64) -> Result<(i64, f64), PositionError> {
 }
 
 impl UniversePos {
-    /// Origine de l'univers (barycentre du système solaire).
+    /// Origine de l'univers : Sgr A*, axes ICRS (ADR-0013, `docs/physics/constantes.md`) ; le système solaire est à ≈ 2,55e20 m.
     pub const ORIGIN: Self = Self {
         cell: [0; 3],
         offset_m: DVec3::ZERO,

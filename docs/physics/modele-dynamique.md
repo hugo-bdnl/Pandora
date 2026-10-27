@@ -294,6 +294,62 @@ forces, même intégrateur), sans toucher l'état principal.
 
 Limite : IAS15 adaptatif n'est pas exactement réversible ; la marge `1 − b_vis ≥ 0,1` couvre l'écart.
 
+## Régions analytiques et figées (ENF-22, ADR-0013, lot P7)
+
+Règles posées par le lot P7 (physics-dev, 2026-10-27) pour les niveaux de fidélité autres que N-corps ; relues et
+complétées par l'astrophysicist le 2026-10-27 (TOL-41, TOL-42, limites et règles pour P5 ci-dessous ; aucune valeur
+numérique de source externe).
+
+- **Niveau analytique** (`world::AnalyticRegion`, `sim::kepler`) : le primaire de la région est en mouvement rectiligne
+  uniforme à la vitesse du barycentre de la région (règle (2) ci-dessous) ; chaque autre objet décrit une **conique
+  képlérienne relative au primaire**, de GM `GM_primaire + GM_objet` (règle (1) ci-dessous, implémentée en P7).
+  Aucune interaction mutuelle entre orbiteurs, **ni terme 1PN ni perturbation
+  planétaire** (pas de précession) : une conique pure, valable pour un système fictif ou lointain, pas pour le système
+  solaire réel (qui reste en N-corps). **Orbites liées seulement** (`0 <= e < 1`) : un état hyperbolique, parabolique
+  ou rectiligne est refusé avec une erreur explicite, jamais converti en silence.
+- **Passage N-corps (ou figé) vers analytique** : les éléments osculateurs sont calculés depuis l'état de l'objet moins
+  celui du primaire, à l'instant du changement (ADR-0013 §3). Saut de position : **TOL-41**
+  (`|Δr| ≤ 4,4 × 10⁻¹⁵ a (1 + 0,05/(1 − e))`, arrondi f64, pas une erreur de méthode) ; le saut ≤ 1 m d'ADR-0013 §3
+  n'est donc garanti que pour `a (1 + 0,05/(1 − e)) ≤ 2,2 × 10¹⁴ m` (a ≤ 1 400 au à e = 0, ≤ 245 au à e = 0,99, ≤ 29 au
+  jusqu'à e = 0,999) ; au-delà il croît comme `a/(1 − e)` (189 m mesurés à a = 30 au, e = 0,999 999). Le critère
+  d'ENF-22 (analytique → N-corps) n'est pas concerné : recopie, saut nul. Propagation ensuite : **TOL-42**
+  (dérive de phase `8π ε N`, 5,6 × 10⁻¹⁰ a à 10⁵ périodes). Correctif structurel si le 1 m doit tenir pour tout `e`
+  (comètes à longue période en analytique, E3) : propager depuis l'état d'ancrage par les fonctions `f`, `g` de
+  Lagrange en variables universelles (saut nul par construction à `t = t_ancre`, orbites non liées incluses) ;
+  à décider avant E3, aucun besoin en E1.1 (seul le système fictif de CA-51 est en analytique).
+- **Remplacement de l'état du primaire** (EF-16 sur sa position ou sa vitesse) : tout ou rien. L'état absolu courant de chaque
+  orbiteur est conservé, le primaire est remplacé, les éléments relatifs sont recalculés autour de lui ; si une orbite
+  devient non liée, erreur explicite et aucune modification. Les planètes ne suivent pas le saut du primaire. La vitesse
+  donnée au primaire devient la dérive du système (pas de retour au barycentre) : pour une édition de position seule,
+  l'appelant (P5) passe la vitesse courante rendue par `state()` (reflet exclu).
+- **Changement de GM du primaire** (EF-16 sur sa masse) : chaque orbite repart de son état à l'instant de l'événement
+  avec le nouveau GM (état continu, orbite différente ensuite).
+- **Limites du niveau analytique** (à afficher « non modélisé » dès qu'une région réelle passe en analytique) :
+  aucune détection de contact (un objet dont le périastre est sous le rayon du primaire le traverse sans impact ;
+  deux orbiteurs se croisent sans collision) ; aucune trajectoire non liée (un EF-16 qui porte un objet au-delà de la
+  vitesse de libération, ou une perte de masse du primaire qui libère une orbite, est **refusé** alors que la
+  physique donnerait une fuite : passer d'abord la région en N-corps) ; aucune interaction entre régions
+  (ADR-0013 option A) ; ni 1PN ni aplatissement ni marée.
+- **Règles des orbiteurs massifs (implémentées en P7, préalables à `set-fidelity` vers analytique en P5)** :
+  (1) GM de chaque orbite = `GM_primaire + GM_objet` (mouvement relatif exact du problème à deux corps ; avec
+  `GM_primaire` seul, une Jupiter héliocentrique a `δμ/μ = 9,5 × 10⁻⁴`, d'où un moyen mouvement faux de ~2 δμ/μ,
+  soit ~1,2 × 10⁻² rad, ~9 × 10⁹ m de retard par orbite) ; un `SetProperty` de GM sur un orbiteur recalcule alors son
+  orbite (état continu) ; (2) vitesse du mouvement rectiligne du primaire = vitesse du barycentre de la région
+  `Σ GMᵢ vᵢ / Σ GMᵢ`, fixée à la construction (un `AddObject` massif ou un GM d'orbiteur modifié ne la recalculent pas), pas la vitesse instantanée du primaire, qui contient son mouvement de reflet (Soleil : ~12 m/s
+  dû à Jupiter, soit une dérive fictive de 0,26 au par siècle de tout le système). Le mouvement de reflet du
+  primaire (≤ ~0,01 au pour le Soleil) est alors ignoré, limite à documenter. Sans ces deux règles, la région
+  analytique reste réservée aux objets de masse négligeable devant le primaire (système fictif de CA-51 :
+  GM_planète/GM_étoile = 2,5 × 10⁻⁶).
+- **Niveau figé** (`world::FrozenRegion`) : chaque objet garde l'état qu'il avait à la construction ; le temps n'a aucun
+  effet. Le vecteur d'état (vitesse comprise) est conservé tel quel pour qu'un retour vers un niveau dynamique reparte
+  de l'état exact (saut nul) ; la vitesse affichée d'un objet figé n'est donc pas un mouvement.
+- **Passage vers N-corps** : l'état est recopié bit à bit depuis `ancien.state(i, t)` (saut nul) ; le constructeur du
+  propagateur N-corps est le lot P3. Le primaire de la région N-corps est placé à l'indice 0 de `RegionBuild::bodies`
+  (règle 1 du primaire ci-dessus) ; un primaire sans GM > 0 est refusé (`SimError::PrimaryWithoutMass`).
+- **Repère d'univers** : centré sur Sgr A\*, axes ICRS (construction recommandée de [constantes.md](constantes.md#soleil-dans-la-galaxie-enf-21-ca-50)) ;
+  l'origine de la région du système solaire est la position galactique du Soleil
+  (`model::galactic::solar_system_origin`). La position locale d'un objet reste un `f64` dans le repère de sa région.
+
 ## Déterminisme
 
 Conditions nécessaires au rejeu bit-identique sur une même machine et un même navigateur (ENF-08, EF-31) :
