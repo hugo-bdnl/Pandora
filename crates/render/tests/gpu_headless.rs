@@ -147,6 +147,82 @@ fn frame_graph_renders_with_timestamps_and_no_validation_message() {
     );
 }
 
+/// D46 : une frame dont la scène est enregistrée puis abandonnée (acquisition en Outdated / Timeout) ne fuit pas, ne bloque
+/// pas, ne laisse aucune mesure fausse et n'empêche pas les frames suivantes (même numéro de frame, même emplacement).
+#[test]
+fn an_abandoned_scene_leaves_no_sample_and_the_next_frames_still_measure() {
+    let gpu = context();
+    let size = [256, 128];
+    let mut graph = FrameGraph::new(&gpu, size).expect("graphe");
+    let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("offscreen"),
+        size: wgpu::Extent3d {
+            width: size[0],
+            height: size[1],
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: SWAPCHAIN_FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+    let camera = camera_at_origin_looking_down_minus_z();
+    let bodies = [body(
+        DVec3::new(0.0, 0.0, -10.0),
+        2.0,
+        test_material(MeshKind::Sphere, [255, 128, 0], false),
+    )];
+    let render_frame = RenderFrame {
+        camera,
+        sun: UniversePos::ORIGIN,
+        bodies: &bodies,
+        points: &[],
+        markers: &[],
+        radius_scale: 1.0,
+    };
+    let camera_input = CameraInput::from_view(&camera, 2.0);
+    let mut samples = Vec::new();
+    let mut frame_index = 0u64;
+    let mut presented = Vec::new();
+    for attempt in 0..16u32 {
+        let inputs = FrameInputs {
+            frame_index,
+            wall_time_s: 0.0,
+            camera: camera_input,
+            frame: &render_frame,
+        };
+        let begun = graph.begin_frame(frame_index);
+        let scene = graph.record_scene(&gpu, &inputs, begun);
+        if attempt % 3 == 1 {
+            // Acquisition sautée : la frame est abandonnée, son numéro sera réutilisé.
+            samples.extend(graph.abandon_scene(scene));
+            continue;
+        }
+        let recorded = graph.record_final(&gpu, &inputs, &view, None, scene, &mut |_slot| {});
+        samples.extend(graph.submit(&gpu, recorded).gpu_samples);
+        presented.push(frame_index);
+        frame_index += 1;
+    }
+    samples.extend(graph.drain_gpu_samples(&gpu));
+    samples.sort_by_key(|s| s.frame);
+    let got: Vec<u64> = samples.iter().map(|s| s.frame).collect();
+    assert_eq!(
+        got, presented,
+        "une mesure par frame présentée, aucune pour les abandonnées"
+    );
+    assert!(samples.iter().all(|s| s.total_ms > 0.0), "{samples:?}");
+    let snap = validation::snapshot();
+    assert_eq!(
+        (snap.errors, snap.warnings),
+        (0, 0),
+        "{:?}",
+        snap.first_messages
+    );
+}
+
 #[test]
 fn counter_counts_a_real_vulkan_validation_layer_error() {
     validation::install();

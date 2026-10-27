@@ -11,7 +11,7 @@ use crate::device::{
     SWAPCHAIN_FORMAT, Swapchain, create_instance,
 };
 use crate::frame::{RenderFrame, StarDraw};
-use crate::frame_graph::{FrameGraph, ScreenCapture, UiSlot};
+use crate::frame_graph::{FrameGraph, SceneFrame, ScreenCapture, UiSlot};
 use crate::pass::{CameraInput, FrameInputs};
 use crate::profiling::{Zone, zone};
 use crate::timestamps::GpuSample;
@@ -246,30 +246,13 @@ impl Renderer {
         frame: &RenderFrame<'_>,
         ui: Option<&UiPaint>,
     ) -> Result<FrameTimings, RenderError> {
-        let acquire_started = Instant::now();
-        stage::enter(Stage::Acquire);
-        let acquired = self.device.swapchain.acquire(&self.device.gpu);
-        stage::enter(Stage::Idle);
-        let acquired = acquired?;
-        let acquire_ms = acquire_started.elapsed().as_secs_f64() * 1000.0;
-        let Acquired::Frame(surface_texture) = acquired else {
-            self.skipped_frames += 1;
-            self.last_wait_ms = acquire_ms;
-            return Ok(FrameTimings {
-                gpu_pass_ms: self.latest_pass_ms(),
-                cpu_record_ms: 0.0,
-                cpu_submit_ms: 0.0,
-            });
-        };
+        // Acquisition tardive (D46) : la scène (cibles HDR et profondeur) est enregistrée AVANT l'acquisition de la
+        // swapchain, dont l'attente se recouvre ainsi avec du travail CPU utile ; `tonemap` et l'UI sont enregistrés
+        // après, puis tout est soumis en une fois (soumettre la scène avant l'acquisition est plus lent, voir
+        // `frame_graph.rs`).
         // Attente des timestamps : hors de toute zone (exclue de l'actif, § 5.2).
         let begun = self.graph.begin_frame(self.frame_index);
         let size = self.device.swapchain.size();
-        let view = {
-            let _zone = zone(Zone::Wgpu);
-            surface_texture
-                .texture
-                .create_view(&wgpu::TextureViewDescriptor::default())
-        };
         let (inputs, capture) = {
             let _zone = zone(Zone::Ours);
             let aspect = size[0] as f32 / size[1].max(1) as f32;
@@ -281,7 +264,43 @@ impl Renderer {
             };
             (inputs, self.prepare_capture(size)?)
         };
+        let scene = {
+            let _zone = zone(Zone::Ours);
+            self.graph.record_scene(&self.device.gpu, &inputs, begun)
+        };
 
+        // Attente de l'image de la swapchain : hors de toute zone, comptée en attente (`last_wait_ms`).
+        let acquire_started = Instant::now();
+        stage::enter(Stage::Acquire);
+        let acquired = self.device.swapchain.acquire(&self.device.gpu);
+        stage::enter(Stage::Idle);
+        let acquire_ms = acquire_started.elapsed().as_secs_f64() * 1000.0;
+        let surface_texture = match acquired {
+            Ok(Acquired::Frame(surface_texture)) => surface_texture,
+            // Surface perdue ou invalide : la scène enregistrée, non soumise, est détruite.
+            Err(error) => {
+                self.keep_gpu_samples(scene);
+                return Err(error);
+            }
+            // Outdated / Timeout / Occluded : frame sautée, la scène enregistrée est détruite sans être soumise.
+            Ok(Acquired::Skip) => {
+                self.skipped_frames += 1;
+                self.last_wait_ms = acquire_ms + scene.wait_ms();
+                self.keep_gpu_samples(scene);
+                return Ok(FrameTimings {
+                    gpu_pass_ms: self.latest_pass_ms(),
+                    cpu_record_ms: 0.0,
+                    cpu_submit_ms: 0.0,
+                });
+            }
+        };
+        stage::enter(Stage::Record);
+        let view = {
+            let _zone = zone(Zone::Wgpu);
+            surface_texture
+                .texture
+                .create_view(&wgpu::TextureViewDescriptor::default())
+        };
         let recorded = {
             let _zone = zone(Zone::Ours);
             let Self {
@@ -296,7 +315,7 @@ impl Renderer {
             } else {
                 None
             };
-            graph.record_begun(&device.gpu, &inputs, &view, target, begun, &mut |slot| {
+            graph.record_final(&device.gpu, &inputs, &view, target, scene, &mut |slot| {
                 if let Some(paint) = ui {
                     record_ui(egui, slot, paint);
                 }
@@ -427,6 +446,14 @@ impl Renderer {
             self.screen = Some(ScreenCapture::new(&self.device.gpu.device, size));
         }
         Ok(true)
+    }
+
+    /// Abandonne la frame dont la scène est enregistrée, sans perdre les résultats GPU déjà obtenus.
+    fn keep_gpu_samples(&mut self, scene: SceneFrame) {
+        for sample in self.graph.abandon_scene(scene) {
+            self.latest_gpu = Some(sample.clone());
+            self.gpu_samples.push(sample);
+        }
     }
 
     fn latest_pass_ms(&self) -> Vec<(&'static str, f64)> {

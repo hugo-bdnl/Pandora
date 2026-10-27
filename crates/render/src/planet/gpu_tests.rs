@@ -151,7 +151,7 @@ fn render_scaled(
         hdr_texture: &color,
         hdr_view: &color_view,
         depth_view: &depth_view,
-        swapchain_view: &color_view,
+        swapchain_view: Some(&color_view),
         size: SIZE,
         formats: formats(),
     };

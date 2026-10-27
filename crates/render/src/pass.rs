@@ -73,7 +73,9 @@ pub struct FrameTargets<'a> {
     pub hdr_texture: &'a wgpu::Texture,
     pub hdr_view: &'a wgpu::TextureView,
     pub depth_view: &'a wgpu::TextureView,
-    pub swapchain_view: &'a wgpu::TextureView,
+    /// Image de la swapchain. `None` pour les passes avant `tonemap` (acquisition tardive, D46) : elles n'écrivent que
+    /// la cible HDR et la profondeur.
+    pub swapchain_view: Option<&'a wgpu::TextureView>,
     /// Taille en pixels (largeur, hauteur) de toutes les cibles.
     pub size: [u32; 2],
     pub formats: TargetFormats,

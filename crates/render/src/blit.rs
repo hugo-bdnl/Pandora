@@ -68,11 +68,14 @@ impl BlitPass {
         Self { pipeline, layout }
     }
 
+    /// Copie plein écran : chaque pixel de la cible est réécrit, donc elle est effacée à `clear` au chargement (pas de
+    /// passe d'effacement séparée, coût CPU en moins).
     pub fn record(
         &self,
         gpu: &GpuContext,
         hdr_view: &wgpu::TextureView,
         swapchain_view: &wgpu::TextureView,
+        clear: wgpu::Color,
         encoder: &mut wgpu::CommandEncoder,
     ) {
         let bind_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -90,7 +93,7 @@ impl BlitPass {
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Load,
+                    load: wgpu::LoadOp::Clear(clear),
                     store: wgpu::StoreOp::Store,
                 },
             })],

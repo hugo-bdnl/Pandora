@@ -1,0 +1,4 @@
+dc-base  frames=3217 wall/frame=5.840ms acquire: mean=0.619 med=0.688 p90=0.874 p99=0.968 max=1.1 >1ms=0%  present mean=0.127 max=0.42
+dc-after frames=3619 wall/frame=5.188ms acquire: mean=0.226 med=0.217 p90=0.257 p99=0.423 max=0.6 >1ms=0%  present mean=0.119 max=0.31
+path-base frames=19039 wall/frame=0.951ms acquire: mean=0.646 med=0.609 p90=0.805 p99=0.978 max=1.3 >1ms=1%  present mean=0.090 max=0.34
+path-after frames=22967 wall/frame=0.801ms acquire: mean=0.479 med=0.478 p90=0.540 p99=0.657 max=1.0 >1ms=0%  present mean=0.089 max=0.22
