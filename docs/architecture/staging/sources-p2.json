@@ -1,0 +1,58 @@
+[
+  {
+    "id": 1,
+    "key": "jpl-horizons",
+    "citation": "JPL Solar System Dynamics, Horizons System (API), éphémérides DE440/DE441 : Park, R. S., Folkner, W. M., Williams, J. G., Boggs, D. H. 2021, « The JPL Planetary and Lunar Ephemerides DE440 and DE441 », AJ 161:105, doi:10.3847/1538-3881/abd414",
+    "url": "https://ssd.jpl.nasa.gov/api/horizons.api",
+    "retrieved_utc": "2026-10-20",
+    "licence": "Données du JPL SSD (gouvernement des États-Unis), sans condition d'usage affichée sur les pages des API (docs/physics/masses-tests-donnees.md)"
+  },
+  {
+    "id": 2,
+    "key": "jpl-sbdb",
+    "citation": "JPL Small-Body Database API (sbdb.api, phys-par=1) et SBDB Query API (sbdb_query.api)",
+    "url": "https://ssd-api.jpl.nasa.gov/sbdb.api",
+    "retrieved_utc": "2026-10-20",
+    "licence": "Données du JPL SSD (gouvernement des États-Unis), sans condition d'usage affichée sur les pages des API (docs/physics/masses-tests-donnees.md)"
+  },
+  {
+    "id": 3,
+    "key": "gaia-dr3",
+    "citation": "Gaia Collaboration, Vallenari, A., et al. 2023, « Gaia Data Release 3. Summary of the content and survey properties », A&A, doi:10.1051/0004-6361/202243940 ; Gaia Collaboration 2016, « The Gaia mission », A&A, doi:10.1051/0004-6361/201629272 ; table gaiadr3.gaia_source",
+    "url": "https://gea.esac.esa.int/archive/",
+    "retrieved_utc": "2026-10-20",
+    "licence": "CC BY-NC 3.0 IGO (https://www.cosmos.esa.int/web/gaia-users/license) ; crédit : phrase de remerciement de la documentation Gaia DR3 (docs/physics/catalogue-etoiles.md § 2.5)"
+  },
+  {
+    "id": 4,
+    "key": "hipparcos-1997",
+    "citation": "ESA 1997, The Hipparcos and Tycho Catalogues, ESA SP-1200 ; table I/239/hip_main (CDS VizieR)",
+    "url": "https://tapvizier.cds.unistra.fr/TAPVizieR/tap",
+    "retrieved_utc": "2026-10-20",
+    "licence": "CC BY-NC 3.0 IGO (https://www.cosmos.esa.int/web/hipparcos/catalogues) ; crédit : « Credit: ESA »"
+  },
+  {
+    "id": 5,
+    "key": "gravity-2021-r0",
+    "citation": "GRAVITY Collaboration (Abuter, R., et al.) 2021, « Improved GRAVITY astrometric accuracy from modeling of optical aberrations », A&A 647:A59, doi:10.1051/0004-6361/202040208 (R0 = 8 275 pc, éq. 38, Table 3)",
+    "url": "https://arxiv.org/abs/2101.12098",
+    "retrieved_utc": "2026-10-20",
+    "licence": "Valeur numérique citée d'une publication scientifique (fait, non soumis à licence) ; crédit par citation"
+  },
+  {
+    "id": 6,
+    "key": "reid-brunthaler-2004",
+    "citation": "Reid, M. J., Brunthaler, A. 2004, « The Proper Motion of Sgr A*. II. The Mass of Sgr A* », ApJ 616:872, doi:10.1086/424960 (direction de Sgr A*, note de la Table 1)",
+    "url": "https://arxiv.org/abs/astro-ph/0408107",
+    "retrieved_utc": "2026-10-20",
+    "licence": "Valeur numérique citée d'une publication scientifique (fait, non soumis à licence) ; crédit par citation"
+  },
+  {
+    "id": 7,
+    "key": "iau-2015-b2",
+    "citation": "IAU 2015 Résolution B2, Mamajek, E. E., et al., arXiv:1510.06262 (note 4 : parsec = 648 000/π au) ; unité astronomique exacte : IAU 2012 Résolution B2",
+    "url": "https://arxiv.org/abs/1510.06262",
+    "retrieved_utc": "2026-10-20",
+    "licence": "Résolution de l'UAI (définition normative) ; crédit par citation"
+  }
+]
