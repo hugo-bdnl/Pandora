@@ -186,3 +186,41 @@ de CA-11 est sans profilage, ADR-0017 point 6).
 
 - `tracy_share.py` : une frame sautée reporte ses zones sur la suivante ; la part par frame est plafonnée à 100 % et le nombre de frames plafonnées est affiché (0 sur la capture indicative).
 - `bodies.rs` : `earth_at` recalcule `epoch + (t - epoch)`, parfois différent de `t` au bit près : second `sample_into` sans effet physique (≈ 3 mm). Un `t` resté borné au-delà du produit peut faire attendre 10 s par lecture, mutex tenu : acceptable pour un outil de mesure.
+
+## CA-10 décade 10^7 : analyse du coût et essais (2026-10-27, machine au repos, INDICATIF, aucun changement livré)
+
+Contexte : mesure officielle 10^7 = 0,0556-0,0558 ms (FAIL, seuil 0,05). Essais faits avec des variantes TEMPORAIRES du code
+(toutes retirées, arbre revenu à HEAD 660e21e), `path` 70 s, médiane par décade de `gpu_planets_ms`. Les sessions diffèrent de ~5 %
+(base 10^7 : 0,0511 à 0,0531 ici, contre 0,0557 le jour de la mesure officielle) : comparer à l'intérieur d'une même ligne de tableau
+seulement. Les colonnes sont 10^7 / 10^8 (ms).
+
+Ce que mesure `gpu_planets_ms` (spec § 5.1, `frame_graph.rs`) : écart entre deux `write_timestamp` d'encodeur
+(`BOTTOM_OF_PIPE`) posés avant et après `pass.record` de l'emplacement. Avec une passe non ouverte, l'intervalle vaut 0,0065 ms
+(deux horodatages consécutifs, décades >= 10^12).
+
+| Variante | 10^7 | 10^8 | Lecture |
+|---|---|---|---|
+| base (HEAD) | 0,0511-0,0531 | 0,0357-0,0360 | |
+| passe ouverte, AUCUN dessin | 0,0269 | 0,0268 | coût fixe d'une passe ouverte = 0,0204 ms au-dessus de 0,0065 |
+| idem, sans attachement de profondeur / store `Discard` profondeur / store `Discard` HDR | 0,0268 / 0,0269 / 0,0268 | idem | le coût fixe ne dépend ni des attachements ni des opérations |
+| 2 passes vides l'une après l'autre / 4 passes | 0,0378 / 0,0586 | 0,0377 / 0,0586 | chaque passe supplémentaire coûte 0,0105 ; la première en coûte 0,0204 |
+| dessin de corps minuscules (10^9) | | 0,0342-0,0350 | un dessin minimal ajoute ~0,0075 (latence du pipeline graphique) |
+| fragment trivial (couleur et profondeur constantes, sans calcul) | 0,0526 | 0,0347 | = base : le calcul du shader n'est PAS le coût par pixel |
+| sans `frag_depth` (profondeur fausse, pour mesure seulement) | 0,0489 | 0,0354 | l'export de profondeur coûte ~0,004 |
+| format HDR RGBA8 au lieu de RGBA16F (pour mesure seulement) | 0,0502 | 0,0360 | la bande passante couleur coûte ~0,0025 |
+| effacement HDR + profondeur dans la passe planètes (`LoadOp::Clear`), passe d'effacement réduite à la swapchain | 0,0637 | 0,0516 | PIRE : +0,008 à 0,013 |
+| idem, effacement de la swapchain reporté après les planètes (aucune passe avant) | 0,0647 | 0,0538 | PIRE : +0,012 à 0,018 |
+| effacement déplacé dans l'intervalle de l'emplacement 0 | 0,0523 | 0,0358 | = base : le coût fixe n'est pas une dépendance avec la passe d'effacement |
+
+Conclusions :
+1. Décomposition à 10^7 (base ~0,052) : 0,0065 horodatages + 0,0140 coût fixe de passe + 0,0075 latence d'un dessin + ~0,018 travail
+   par pixel (~0,5 M pixels de la Terre, ~0,63 M avec les coins du rectangle). Le travail par pixel est limité par le rastériseur et
+   l'export de profondeur, pas par l'ALU ni par la bande passante couleur (fragment trivial identique, RGBA8 : -0,0025).
+2. Le levier « fusionner l'effacement dans la passe planètes » (piste de T-E1) AGGRAVE la mesure : l'effacement entre dans
+   l'intervalle chronométré (+0,008 à +0,018 ms) et ne retire aucun coût fixe (la passe vide coûte 0,0204 que l'effacement la précède
+   ou non). Il réduirait peut-être le temps GPU total de la frame, mais pas `gpu_planets_ms`. Non retenu.
+3. Les leviers restants sont de 0,002 à 0,004 ms chacun (rectangle -> polygone serré, profondeur par fragment impossible à retirer
+   sans fausser l'ordre des corps) : 0,045 n'est pas atteignable à 10^7 m dans les fichiers du lot sans changer le contenu rendu ou
+   la mesure. Le coût fixe (~0,02 ms pour une passe ouverte) est celui du pilote AMD, indépendant de ce que la passe fait.
+4. La spec le prévoit déjà (§ 5.1 précision 1 et 2) : sous 10^7 m le coût dépend de la Terre, et à la clôture d'E1.1 le seuil
+   passe aux décades >= 10^8 (CA-85), où toutes les mesures passent (0,0368 max).
