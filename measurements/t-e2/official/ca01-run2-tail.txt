@@ -1,0 +1,12 @@
+        PASS [   0.025s] (410/419) pandora-world time::tests::module_placeholder
+        PASS [   0.027s] (411/419) pandora-world world::tests::module_placeholder
+        PASS [   0.804s] (412/419) pandora-sim-cli::run_cli slices_and_snapshot_options_keep_the_final_hash_of_the_continuous_run
+        PASS [   1.775s] (413/419) pandora-sim::parallel_kernel state_is_bit_identical_for_1_2_3_6_threads_on_r1_10_years
+        PASS [   1.135s] (414/419) pandora-sim-cli::run_cli per_target_with_several_threads_reproduces_the_pairwise_hash
+        PASS [   1.660s] (415/419) pandora-sim::ts_reference r1_100y_matches_the_ts_reference_within_tol_20
+        PASS [   1.494s] (416/419) pandora-sim-cli::run_cli r1_100y_output_reproduces_the_ts_reference_hashes_and_step_counts
+        PASS [   6.094s] (417/419) pandora-sim::runner runner_clock_driven_state_equals_a_free_run_for_the_same_number_of_steps
+        PASS [   7.163s] (418/419) pandora-sim::parallel_kernel state_is_bit_identical_for_1_2_3_6_threads_on_bench
+        PASS [  12.594s] (419/419) pandora-sim::ts_reference bench_10y_matches_the_ts_reference
+────────────
+     Summary [  16.102s] 419 tests run: 419 passed, 1 skipped

@@ -115,7 +115,7 @@ Sampler = Callable[[int, str], dict[str, float]]
 
 
 def default_sampler(pid: int, process_name: str) -> dict[str, float]:
-    """Échantillon {vram, ram}. VRAM: typeperf (compteur GPU, nom anglais invariant ; NaN si absent). RAM: PrivateUsage par
+    r"""Échantillon {vram, ram}. VRAM: typeperf (compteur GPU, nom anglais invariant ; NaN si absent). RAM: PrivateUsage par
     ctypes = la valeur du compteur Private Bytes (le nom de ce compteur est localisé sous Windows non anglophone:
     « \Processus(..)\Octets privés », donc typeperf avec le chemin anglais échoue)."""
     ram = private_bytes_ctypes(pid)

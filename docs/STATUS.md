@@ -57,6 +57,8 @@ _Mis à jour : 2026-10-27_
 
 ## Fait (E1.1)
 
+- T-E2 et CA-12 / CA-01 PASS (2026-10-27, au repos, clone neuf `52cdec1`) : rebuild incrémental médianes 2,8 s (commentaire) / 3,0 s (instruction) sur 3 séries, seuil 15 s ; nextest à froid 140 s ×3 (seuil 300 s), clippy et fmt propres ; aucun réglage de profil (`rust-lld` en réserve, ≈ −0,3 s). `measurements/t-e2/`.
+
 - EF-09b et CA-70 alignés sur D39 ; spec 003 acceptée (`ee5dd85`).
 - A0 : arborescence (16 crates + `win-dialog`), contrat d'API, ADR-0011 à 0018 (`a77b1f9`), acceptés (D41).
 - A1 : Soleil (R0 GRAVITY 2021, M_V 4,81), étoiles Gaia DR3 G ≤ 10 + Hipparcos (bande V, J2016,0), 10⁴
@@ -67,7 +69,7 @@ _Mis à jour : 2026-10-27_
 
 ## Prochaines étapes
 
-1. T-E2 (CA-01 : marge ≈ 80 s sur 5 min, levier opt-level des dépendances), T-E1, P7, T-E4.
+1. T-E1, P7, T-E4.
    Mettre à jour `workspace-e1.1.md` (écarts L0 : `error.rs`, i18n un `.ftl` par producteur, sous-commandes `sim-cli`, `DeviceState`).
 2. Avant P2 : l'orchestrateur écrit `data/sources.json` (sources du retour A1 : gaia-dr3, hipparcos-1997,
    jpl-horizons, jpl-sbdb, nasa-bmng).
