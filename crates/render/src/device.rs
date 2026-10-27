@@ -371,9 +371,12 @@ impl Swapchain {
 }
 
 /// Instance, adaptateur, device, file, surface et mode de présentation obtenu (lots R0, T-E4).
+///
+/// Ordre des champs = ordre de destruction (T-E3) : la surface (swapchain) est détruite AVANT le device et l'instance
+/// dont elle dépend, comme le faisait la fin de run explicite du prototype.
 pub struct DeviceState {
-    pub gpu: GpuContext,
     pub swapchain: Swapchain,
+    pub gpu: GpuContext,
 }
 
 /// Cibles HDR et profondeur, recréées au changement de taille.

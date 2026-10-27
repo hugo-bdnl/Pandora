@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-10-23_
+_Mis à jour : 2026-10-27_
 
 ## Phase
 
@@ -42,7 +42,7 @@ _Mis à jour : 2026-10-23_
 ## En cours
 
 - **P1 commité** (revue complète Opus + passe ciblée Sonnet + revue physique astrophysicist acceptées) : nextest 418/418, CA-20 et CA-28 tenus, hachage D7 identique 1/2/3/6 fils. **Reste ouvert CA-23 accélération 6/1 ≥ 3** (2,4 à 3,1 mesuré sur machine chargée) : mesure au repos par qa (`ca23_speedup`, bench 10 ans, médiane de 5) ; si < 3 → décision owner (seuil ou optimisation `per-target`). Règles du primaire 1PN (corps 0) consignées dans `docs/physics/modele-dynamique.md` pour P3, P6, P7, EF-20, EF-31. Après T-E3 : exemption D5 de `sim-cli/src/bench_cmd.rs` dans `lab/tests/static_rules.rs` ; T-E1 adapte `bodies.rs` à `runner::start` + `set_target_tdb_s` + `sample_into`. Mineurs reportés : égalité stricte scène/fixture T0 et appariement par identifiant dans `horizons.rs`.
-- **T-E3** (render-dev) en cours (compile dans `target-te3`).
+- **T-E3 commité** (CA-13 clos par D44) : rapport `measurements/t-e3/rapport-ca13.md`, 50/50 runs sans arrêt, chien de garde en `abort` direct, `phase.log` par run ; revue complète Opus + passe ciblée Sonnet acceptées ; nextest 419/419. Reportés (mineurs) : `wait_indefinitely` encore dans `render/tests/gpu_headless.rs`, dossiers `tests/` hors de la règle statique, constante `WATCHDOG_EXIT_CODE_WINDOWS` non vérifiée par un test, test `gpu_samples_describe_their_own_frame` instable 1 fois sur 6 (suite R0). `target-te3/` (3,5 Go) supprimable.
 - Projet déplacé sur `D:\Projects\Pandora` (fait, rebuild et tests OK, `.vscode/settings.json` corrigé).
 - R0 commité après revue complète (Opus) et revue ciblée des corrections (Sonnet), nextest 294/294. `win-dialog`
   (2ᵉ `unsafe`, D33) validé ; lignes `i18n` acceptées (à signaler à ui-dev). Contrat et workspace en rév. 3
@@ -67,7 +67,7 @@ _Mis à jour : 2026-10-23_
 
 ## Prochaines étapes
 
-1. T-E2 (CA-01 : marge ≈ 80 s sur 5 min, levier opt-level des dépendances), T-E1, P7, T-E3, T-E4.
+1. T-E2 (CA-01 : marge ≈ 80 s sur 5 min, levier opt-level des dépendances), T-E1, P7, T-E4. Mesure CA-23 au repos (qa).
    Mettre à jour `workspace-e1.1.md` (écarts L0 : `error.rs`, i18n un `.ftl` par producteur, sous-commandes `sim-cli`, `DeviceState`).
 2. Avant P2 : l'orchestrateur écrit `data/sources.json` (sources du retour A1 : gaia-dr3, hipparcos-1997,
    jpl-horizons, jpl-sbdb, nasa-bmng).
@@ -115,6 +115,8 @@ _Mis à jour : 2026-10-23_
 - 2 agents en parallèle au maximum.
 - reviewer : `model: sonnet` pour les revues ciblées (passes de correction) ; Opus pour la revue complète d'un lot.
 - Nouvelle session (`/clear`) seulement quand aucun agent n'a de travail en cours : lot commité, STATUS à jour.
+
+- Décision owner du 2026-10-27 : D44, CA-13 clos sur 0 arrêt / 50 (cause E3 non reproduite, 0 / 99 au total), phase.log et chien de garde en surveillance ; pas de nouvelle série après commit.
 
 ## En attente
 

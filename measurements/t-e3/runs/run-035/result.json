@@ -1,0 +1,12 @@
+{
+  "exitCode": 0,
+  "timedOut": false,
+  "wallS": 70.53,
+  "firstFrame": 1,
+  "done": 1,
+  "runJson": true,
+  "lastPhaseRunJson": "finish.write_outputs",
+  "frames": 12634,
+  "stderrTail": "",
+  "stopped": false
+}

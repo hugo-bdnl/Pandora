@@ -5,6 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
+use self::stage::Stage;
 use crate::device::{
     Acquired, DeviceState, GpuContext, PresentModeRequest, RenderError, RendererConfig,
     SWAPCHAIN_FORMAT, Swapchain, create_instance,
@@ -15,6 +16,108 @@ use crate::pass::{CameraInput, FrameInputs};
 use crate::profiling::{Zone, zone};
 use crate::timestamps::GpuSample;
 use crate::{AdapterInfo, hal_trap, validation};
+
+/// Étape courante du rendu, lisible depuis un autre fil (CA-13, T-E3) : un arrêt silencieux (blocage GPU ou pilote
+/// dans `Renderer::render`) se diagnostique si le chien de garde de l'application sait dans quel appel le fil de
+/// rendu se trouvait. Écrit par le fil de rendu seulement, lu par le chien de garde ; un seul `AtomicU8`, aucun verrou,
+/// aucun effet sur l'état de simulation (le rendu lit la simulation, jamais l'inverse).
+pub mod stage {
+    use std::sync::atomic::{AtomicU8, Ordering};
+
+    /// Étapes d'une frame, dans l'ordre où `Renderer::render` les traverse.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[repr(u8)]
+    pub enum Stage {
+        /// Hors de `Renderer::render` (état initial et fin d'une frame).
+        Idle = 0,
+        /// `Surface::get_current_texture` (attente d'une image de la swapchain).
+        Acquire,
+        /// Attente des résultats GPU de l'ancienne frame de l'emplacement (timestamps).
+        TimestampWait,
+        /// Préparation des passes et enregistrement des commandes.
+        Record,
+        /// `Queue::submit`.
+        Submit,
+        /// Relecture non bloquante des timestamps.
+        Collect,
+        /// `Queue::present`.
+        Present,
+        /// Relecture d'une capture (attente GPU bornée).
+        Capture,
+        /// Fin de run : attente des résultats GPU encore en vol.
+        Drain,
+        /// Destruction du `Renderer` : attente des soumissions en vol.
+        Shutdown,
+    }
+
+    impl Stage {
+        pub const fn name(self) -> &'static str {
+            match self {
+                Self::Idle => "idle",
+                Self::Acquire => "acquire",
+                Self::TimestampWait => "timestamp_wait",
+                Self::Record => "record",
+                Self::Submit => "submit",
+                Self::Collect => "collect",
+                Self::Present => "present",
+                Self::Capture => "capture",
+                Self::Drain => "drain",
+                Self::Shutdown => "shutdown",
+            }
+        }
+
+        const ALL: [Self; 10] = [
+            Self::Idle,
+            Self::Acquire,
+            Self::TimestampWait,
+            Self::Record,
+            Self::Submit,
+            Self::Collect,
+            Self::Present,
+            Self::Capture,
+            Self::Drain,
+            Self::Shutdown,
+        ];
+    }
+
+    static CURRENT: AtomicU8 = AtomicU8::new(Stage::Idle as u8);
+
+    /// Annonce l'étape en cours.
+    pub fn enter(stage: Stage) {
+        CURRENT.store(stage as u8, Ordering::Relaxed);
+    }
+
+    /// Dernière étape annoncée.
+    pub fn current() -> Stage {
+        let raw = CURRENT.load(Ordering::Relaxed);
+        Stage::ALL
+            .get(usize::from(raw))
+            .copied()
+            .unwrap_or(Stage::Idle)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn every_stage_round_trips_through_the_atomic() {
+            for stage in Stage::ALL {
+                enter(stage);
+                assert_eq!(current(), stage);
+            }
+            enter(Stage::Idle);
+        }
+
+        #[test]
+        fn names_are_distinct() {
+            let mut names: Vec<_> = Stage::ALL.iter().map(|s| s.name()).collect();
+            names.sort_unstable();
+            names.dedup();
+            assert_eq!(names.len(), Stage::ALL.len());
+        }
+    }
+}
 
 /// Primitives egui tessellées + textures delta.
 pub struct UiPaint {
@@ -41,12 +144,15 @@ pub struct Capture {
 }
 
 /// Device, graphe de frame, passes.
+///
+/// Ordre des champs = ordre de destruction (T-E3) : ressources dérivées (capture, egui, graphe), puis swapchain et
+/// device, puis la fenêtre dont dépend la surface. `Drop` attend d'abord, de façon bornée, les soumissions en vol.
 pub struct Renderer {
+    screen: Option<ScreenCapture>,
+    egui: egui_wgpu::Renderer,
+    graph: FrameGraph,
     device: DeviceState,
     window: Arc<winit::window::Window>,
-    graph: FrameGraph,
-    egui: egui_wgpu::Renderer,
-    screen: Option<ScreenCapture>,
     capture_requested: bool,
     capture_ready: bool,
     validation_layer_active: bool,
@@ -141,7 +247,10 @@ impl Renderer {
         ui: Option<&UiPaint>,
     ) -> Result<FrameTimings, RenderError> {
         let acquire_started = Instant::now();
-        let acquired = self.device.swapchain.acquire(&self.device.gpu)?;
+        stage::enter(Stage::Acquire);
+        let acquired = self.device.swapchain.acquire(&self.device.gpu);
+        stage::enter(Stage::Idle);
+        let acquired = acquired?;
         let acquire_ms = acquire_started.elapsed().as_secs_f64() * 1000.0;
         let Acquired::Frame(surface_texture) = acquired else {
             self.skipped_frames += 1;
@@ -185,6 +294,7 @@ impl Renderer {
                 }
             })
         };
+        stage::enter(Stage::Submit);
         let report = {
             let _zone = zone(Zone::Wgpu);
             self.graph.submit(&self.device.gpu, recorded)
@@ -192,8 +302,10 @@ impl Renderer {
         let present_started = Instant::now();
         {
             let _zone = zone(Zone::Driver);
+            stage::enter(Stage::Present);
             self.window.pre_present_notify();
             self.device.gpu.queue.present(surface_texture);
+            stage::enter(Stage::Idle);
         }
         self.last_wait_ms =
             acquire_ms + report.wait_ms + present_started.elapsed().as_secs_f64() * 1000.0;
@@ -263,7 +375,9 @@ impl Renderer {
     /// Fin de run : attend et retourne tous les résultats GPU encore en vol.
     pub fn drain_gpu_samples(&mut self) -> Vec<GpuSample> {
         let mut samples = std::mem::take(&mut self.gpu_samples);
+        stage::enter(Stage::Drain);
         samples.extend(self.graph.drain_gpu_samples(&self.device.gpu));
+        stage::enter(Stage::Idle);
         samples
     }
 
@@ -281,7 +395,10 @@ impl Renderer {
             return Ok(None);
         };
         self.capture_ready = false;
-        let rgba = screen.read_rgba(&self.device.gpu)?;
+        stage::enter(Stage::Capture);
+        let rgba = screen.read_rgba(&self.device.gpu);
+        stage::enter(Stage::Idle);
+        let rgba = rgba?;
         Ok(Some(Capture {
             size: screen.size(),
             rgba,
@@ -312,6 +429,19 @@ impl Renderer {
                 .zip(sample.pass_ms)
                 .collect()
         })
+    }
+}
+
+impl Drop for Renderer {
+    /// Attente bornée de la fin des soumissions en vol avant de détruire les ressources (le prototype attendait sans
+    /// borne ; une attente bornée garde la fin de run sous le contrôle du chien de garde de l'application).
+    fn drop(&mut self) {
+        stage::enter(Stage::Shutdown);
+        let _ = self.device.gpu.device.poll(wgpu::PollType::Wait {
+            submission_index: None,
+            timeout: Some(crate::device::GPU_WAIT_TIMEOUT),
+        });
+        stage::enter(Stage::Idle);
     }
 }
 

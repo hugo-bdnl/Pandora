@@ -40,3 +40,12 @@ measurements/**/frames.csv
 measurements/**/*.png
 measurements/**/*.stdout.txt
 measurements/**/*.stderr.txt
+
+# Répertoires cible cargo secondaires (ex. target-te3 de T-E3, CARGO_TARGET_DIR séparé)
+/target-*/
+
+# CA-13 : journaux des 50 runs T-E3 conservés (stdout.txt, stderr.txt, run.json, phase.log ≈ 450 Ko)
+!measurements/t-e3/runs/*/phase.log
+
+# Réglages éditeur locaux
+.vscode/

@@ -102,9 +102,27 @@ pub fn run_with(
     dialog: Dialog<'_>,
     exe_dir: &Path,
 ) -> i32 {
-    phase_log::enter("startup");
     pandora_render::profiling::start();
     let measuring = driver.is_some();
+    // T-E3 : journal de phase et chien de garde AVANT toute initialisation GPU : un blocage du chargeur Vulkan ou du
+    // pilote pendant la sonde de l'adaptateur doit lui aussi laisser une trace (le prototype démarrait le chien de
+    // garde après `create_instance`).
+    if let Some(dir) = &cfg.metrics_dir
+        && let Err(e) = phase_log::open_journal(dir)
+    {
+        eprintln!("avertissement : journal de phase indisponible : {e}");
+    }
+    phase_log::enter("startup");
+    let (scenario, warmup_s, duration_s) = driver.as_ref().map_or((None, 0.0, 0.0), |d| {
+        let info = d.info();
+        (Some(info.scenario), info.warmup_s, info.duration_s)
+    });
+    // Pas de chien de garde sans adaptateur (sonde forcée à l'échec, tests) : le processus rend la main tout de suite.
+    let deadline = (measuring && !cfg.force_no_adapter)
+        .then(|| Instant::now() + Duration::from_secs_f64(warmup_s + duration_s + STARTUP_GRACE_S));
+    if let Some(deadline) = deadline {
+        spawn_watchdog(deadline);
+    }
     let fail = |text: String| -> i32 {
         if measuring {
             eprintln!("erreur : {text}");
@@ -131,9 +149,11 @@ pub fn run_with(
         validation: cfg.validation,
         force_no_adapter: cfg.force_no_adapter,
     };
+    phase_log::enter("adapter");
     if let Err(e) = probe_adapter(&renderer_cfg) {
         return fail(messages::render_error(&e));
     }
+    phase_log::enter("event_loop");
     // 4. et 5. fenêtre, rendu, source de frames.
     let event_loop = match EventLoop::new() {
         Ok(l) => l,
@@ -144,15 +164,6 @@ pub fn run_with(
         }
     };
     event_loop.set_control_flow(ControlFlow::Poll);
-    let (scenario, warmup_s, duration_s) = driver.as_ref().map_or((None, 0.0, 0.0), |d| {
-        let info = d.info();
-        (Some(info.scenario), info.warmup_s, info.duration_s)
-    });
-    let deadline = measuring
-        .then(|| Instant::now() + Duration::from_secs_f64(warmup_s + duration_s + STARTUP_GRACE_S));
-    if let Some(deadline) = deadline {
-        spawn_watchdog(deadline);
-    }
     let mut app = App {
         cfg: renderer_cfg,
         metrics_dir: cfg.metrics_dir,
@@ -171,33 +182,67 @@ pub fn run_with(
             "boucle d'événements : {e}"
         )));
     }
+    phase_log::enter("exit");
     match app.outcome {
         Some(Err(text)) => fail(text),
         _ => 0,
     }
 }
 
+/// Période du battement du chien de garde dans le journal de phase.
+const HEARTBEAT_PERIOD: Duration = Duration::from_secs(1);
+
 /// Chien de garde des runs de mesure : un blocage GPU ou pilote dans `redraw` n'est pas visible de la boucle
-/// d'événements ; à l'échéance murale le processus sort en code 1 (T-E3 ajoutera la cause).
+/// d'événements ; à l'échéance murale le processus journalise la dernière phase, écrit sur `stderr` et abandonne le processus (`abort`, code non nul différent de 1).
+/// Il bat aussi le journal de phase chaque seconde (CA-13) : un processus tué de l'extérieur laisse ainsi la dernière
+/// phase et le dernier numéro de frame atteints.
 fn spawn_watchdog(deadline: Instant) {
     let spawned = std::thread::Builder::new()
         .name("watchdog".into())
         .spawn(move || {
+            let mut next_beat = Instant::now() + HEARTBEAT_PERIOD;
             loop {
                 let now = Instant::now();
                 if now >= deadline {
-                    eprintln!(
-                        "erreur : échéance murale dépassée (blocage détecté par le chien de garde ; dernière phase : {})",
-                        phase_log::last()
-                    );
-                    std::process::exit(1);
+                    expire();
                 }
-                std::thread::sleep((deadline - now).min(Duration::from_millis(500)));
+                if now >= next_beat {
+                    phase_log::heartbeat();
+                    next_beat = now + HEARTBEAT_PERIOD;
+                }
+                let next = deadline.min(next_beat);
+                std::thread::sleep(
+                    next.saturating_duration_since(now)
+                        .clamp(Duration::from_millis(10), Duration::from_millis(500)),
+                );
             }
         });
     if let Err(e) = spawned {
-        eprintln!("avertissement : chien de garde non démarré : {e}");
+        let _ = writeln!(
+            std::io::stderr(),
+            "avertissement : chien de garde non démarré : {e}"
+        );
     }
+}
+
+/// Code de sortie du processus à l'échéance du chien de garde : `abort` sous Windows = échec rapide
+/// `STATUS_STACK_BUFFER_OVERRUN`, 0xC0000409 (3221226505 non signé). Le harnais le lit comme un arrêt (code != 0).
+pub const WATCHDOG_EXIT_CODE_WINDOWS: u32 = 0xC000_0409;
+
+/// Échéance dépassée : `stderr` d'abord, puis journal (`try_lock`), puis `abort`. `writeln!` et non `eprintln!` :
+/// celui-ci panique si `stderr` est fermé, ce qui tuerait le fil du chien de garde sans sortie du processus.
+/// Pas de `process::exit` : sous Windows il appelle `ExitProcess`, qui arrête les autres fils puis exécute les
+/// `DLL_PROCESS_DETACH` ; un pilote bloqué au détachement laisse le processus suspendu (le symptôme E3) et aucun fil de
+/// secours ne survit pour l'achever. `abort` termine le processus sans détachement des DLL.
+fn expire() -> ! {
+    let snap = phase_log::watchdog_snapshot();
+    let _ = writeln!(
+        std::io::stderr(),
+        "erreur : échéance murale dépassée (blocage détecté par le chien de garde ; dernière phase : {})",
+        snap.fields()
+    );
+    phase_log::journal_watchdog(&snap);
+    std::process::abort()
 }
 
 struct App {
@@ -300,6 +345,7 @@ impl App {
         } else {
             attributes.with_inner_size(PhysicalSize::new(1600, 900))
         };
+        phase_log::enter("window");
         let window =
             Arc::new(event_loop.create_window(attributes).map_err(|e| {
                 messages::startup_failure(&format!("création de la fenêtre : {e}"))
@@ -308,8 +354,10 @@ impl App {
             .root
             .as_deref()
             .map_or_else(PathBuf::new, |r| r.join("assets"));
+        phase_log::enter("renderer");
         let renderer = Renderer::new(Arc::clone(&window), self.cfg, &assets)
             .map_err(|e: RenderError| messages::render_error(&e))?;
+        phase_log::enter("source");
         let source: Box<dyn FrameSource> = match self.driver.take() {
             Some(driver) => Box::new(DriverSource { driver }),
             None => {
@@ -333,7 +381,6 @@ impl App {
 
     /// Une frame. `Ok(true)` quand le run est terminé.
     fn redraw(&mut self) -> Result<bool, String> {
-        phase_log::enter("frame");
         let frame_start = Instant::now();
         let total_s = self.warmup_s + self.duration_s;
         let measuring = self.scenario.is_some();
@@ -346,6 +393,7 @@ impl App {
         }
         let size = running.renderer.size_px();
         let frame_index = running.renderer.frames_rendered();
+        phase_log::frame(frame_index);
         let skipped_before = running.renderer.frames_skipped();
         let sf = running.source.next(
             &DriverContext {
@@ -408,7 +456,7 @@ impl App {
     /// Fin de run : résultats GPU, fichiers de la source, destruction ordonnée des ressources GPU, PUIS instantané de
     /// validation (les messages émis à la destruction comptent), `run.json` et `PANDORA_DONE`.
     fn finish(&mut self) -> Result<(), String> {
-        phase_log::enter("finish");
+        phase_log::enter("finish.begin");
         let Running {
             window,
             mut renderer,
@@ -417,6 +465,7 @@ impl App {
             mut gpu_samples,
             ..
         } = self.running.take().ok_or("fin de run sans fenêtre")?;
+        phase_log::enter("finish.drain_gpu");
         for sample in renderer.drain_gpu_samples() {
             gpu_samples.insert(sample.frame, sample);
         }
@@ -424,6 +473,7 @@ impl App {
             row.gpu = gpu_samples.remove(&row.frame);
         }
         let out_dir = self.metrics_dir.clone();
+        phase_log::enter("finish.source");
         let source_result = match &out_dir {
             Some(dir) => std::fs::create_dir_all(dir)
                 .map_err(|e| format!("création de {} : {e}", dir.display()))
@@ -439,9 +489,13 @@ impl App {
         let resolution = renderer.size_px();
 
         // Destruction explicite, des ressources dérivées vers le device.
+        phase_log::enter("finish.drop_source");
         drop(source);
+        phase_log::enter("finish.drop_renderer");
         drop(renderer);
+        phase_log::enter("finish.drop_window");
         drop(window);
+        phase_log::enter("finish.write_outputs");
         let snapshot = validation::snapshot();
         source_result?;
         if let Some(dir) = out_dir {
@@ -464,6 +518,7 @@ impl App {
         }
         println!("PANDORA_DONE");
         let _ = std::io::stdout().flush();
+        phase_log::enter("finish.done");
         Ok(())
     }
 }

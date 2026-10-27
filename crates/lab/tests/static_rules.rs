@@ -356,3 +356,43 @@ fn skeleton_attribute_only_in_files_with_stubs() {
         }
     }
 }
+
+/// T-E3 (CA-13) : aucune attente GPU sans borne dans `render`, `app` et `lab`. Le prototype attendait la fin du device sans
+/// délai à la fin du run (`wait_indefinitely`) : un pilote bloqué y suspendait le processus jusqu'au chien de garde.
+/// Toute attente de `Device::poll` doit porter un délai (`GPU_WAIT_TIMEOUT`), de sorte qu'un blocage soit rendu à
+/// l'appelant puis diagnostiqué par le journal de phase.
+#[test]
+fn t_e3_gpu_waits_are_bounded() {
+    for krate in ["render", "app", "lab"] {
+        for path in sources_of(krate) {
+            let text = read(&path);
+            for (n, line) in code_lines(&text).enumerate() {
+                // Un alias ou un import de `PollType::Wait` contournerait la vérification ci-dessous.
+                assert!(
+                    !(line.contains("PollType as")
+                        || (line.trim_start().starts_with("use ") && line.contains("PollType::"))),
+                    "{}:{} : alias ou import de `PollType` interdit (attente GPU non vérifiable)",
+                    rel(&path),
+                    n + 1
+                );
+                assert!(
+                    !has_token(line, "wait_indefinitely"),
+                    "{}:{} : attente GPU sans borne (wait_indefinitely)",
+                    rel(&path),
+                    n + 1
+                );
+            }
+            // Un `PollType::Wait { ... }` doit contenir `timeout: Some(...)` avant son accolade fermante.
+            let code: String = code_lines(&text).collect::<Vec<_>>().join("\n");
+            for (at, _) in code.match_indices("PollType::Wait") {
+                let rest = &code[at..];
+                let block = &rest[..rest.find('}').unwrap_or(rest.len())];
+                assert!(
+                    block.contains("timeout: Some("),
+                    "{} : `PollType::Wait` sans délai : {block}",
+                    rel(&path)
+                );
+            }
+        }
+    }
+}

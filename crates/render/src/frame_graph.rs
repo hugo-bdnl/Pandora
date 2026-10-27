@@ -13,6 +13,7 @@ use crate::geometry::BodiesPass;
 use crate::pass::{
     FrameInputs, FrameTargets, NoopPass, PassError, PassResult, RenderPass, TargetFormats,
 };
+use crate::submit::stage::{self, Stage};
 use crate::timestamps::{self, GpuSample, TimestampProfiler};
 
 /// Ordre d'exécution des passes.
@@ -255,7 +256,9 @@ impl FrameGraph {
         ui: &mut dyn FnMut(&mut UiSlot<'_>),
     ) -> RecordedFrame {
         let wait_started = Instant::now();
+        stage::enter(Stage::TimestampWait);
         let (slot, gpu_samples) = self.profiler.begin_frame(frame.frame_index);
+        stage::enter(Stage::Record);
         let wait_ms = wait_started.elapsed().as_secs_f64() * 1000.0;
 
         // Début du chronomètre d'enregistrement : première commande de la frame.
@@ -350,6 +353,7 @@ impl FrameGraph {
         let submission = gpu.queue.submit(commands);
         let cpu_queue_ms = queue_started.elapsed().as_secs_f64() * 1000.0;
         let cpu_submit_ms = started.elapsed().as_secs_f64() * 1000.0;
+        stage::enter(Stage::Collect);
         self.profiler.after_submit(slot, frame_index, submission);
         gpu_samples.extend(self.profiler.collect());
         FrameReport {
