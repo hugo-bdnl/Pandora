@@ -1,7 +1,7 @@
 """Point d'entrée du harnais, depuis la racine du dépôt :
 
     python tools/harness/cli.py build   [--root .] [--reps 5] [--integrator crates/sim/src/ias15.rs]   CA-12
-    python tools/harness/cli.py startup --exe EXE [--reps 5] [-- ARGS...]                              CA-81
+    python tools/harness/cli.py startup --exe EXE [--reps 5] [--run-json RUN.json] [-- ARGS...]       CA-81
     python tools/harness/cli.py memory  --exe EXE [--timeout-s 90] [-- ARGS...]                        CA-82
     python tools/harness/cli.py runs    --exe EXE --n 50 --out DIR [-- ARGS...]                        CA-13
     python tools/harness/cli.py analyze OUT_DIR --criteria ca10,ca11,ca80,... [options]               CA-10/11/14/67/80/84/85
@@ -13,6 +13,7 @@ FAIL, 2 usage invalide ou erreur du harnais.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -52,6 +53,8 @@ def _parser() -> argparse.ArgumentParser:
         s.add_argument("--timeout-s", type=float, default=120.0)
         if name == "startup":
             s.add_argument("--reps", type=int, default=5)
+            s.add_argument("--run-json", type=Path, help="run.json d'un run complet du même exécutable et des mêmes données "
+                           "(testMassSet, ENF-03) ; absent = FAIL non prouvé")
         if name == "runs":
             s.add_argument("--n", type=int, default=apprun.CA13_MIN_RUNS)
             s.add_argument("--scenario", default="drawcalls", help="scénario attendu dans run.json")
@@ -95,12 +98,24 @@ def _analyze(ns: argparse.Namespace) -> list[Check]:
         out += analysis.check_cpu_active(st, "CA-84", analysis.CPU_ACTIVE_REF_MEDIAN_MS, None, ns.base_b_ms)
     if "ca80" in crit:
         out += analysis.check_fps(st, "CA-80", run)
+        out.append(analysis.check_test_mass_set(run, "CA-80", "ENF-01"))
     if "ca14" in crit:
         hz, src = ns.refresh_hz, "--refresh-hz"
         if hz is None:
             hz, src = run.get("displayRefreshHz"), "run.json (displayRefreshHz)"
         out += analysis.check_presentation(run, st, hz, src)
     return out
+
+
+def _startup_mass_set(path: Path | None) -> Check:
+    """ENF-03 : le démarrage est tué à la première frame (pas de run.json) ; le jeu vient d'un run.json fourni."""
+    if path is None:
+        return analysis.check_test_mass_set(None, "CA-81", "ENF-03")
+    try:
+        run = contracts.validate_run_json(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError, contracts.ContractViolation) as exc:
+        raise HarnessError(f"--run-json {path} illisible ou invalide : {exc}") from exc
+    return analysis.check_test_mass_set(run, "CA-81", "ENF-03")
 
 
 def _run(ns: argparse.Namespace, app_args: list[str]) -> tuple[list[Check], dict]:
@@ -113,7 +128,7 @@ def _run(ns: argparse.Namespace, app_args: list[str]) -> tuple[list[Check], dict
             if r.startup_s is None:
                 raise HarnessError("PANDORA_FIRST_FRAME jamais reçu : " + r.stderr.strip()[-200:])
             durs.append(r.startup_s)
-        return [apprun.check_startup(durs)], {"startupMedianS": median(durs)}
+        return [apprun.check_startup(durs), _startup_mass_set(ns.run_json)], {"startupMedianS": median(durs)}
     if ns.step == "memory":
         r = apprun.launch(ns.exe, app_args, timeout_s=ns.timeout_s, sample_memory=True)
         return apprun.check_memory(r.memory, wall_s=r.wall_s) + apprun.check_markers(r, "CA-82"), {}

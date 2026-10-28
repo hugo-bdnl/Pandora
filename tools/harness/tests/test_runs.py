@@ -350,7 +350,15 @@ class CampaignAndCliTest(unittest.TestCase):
         self.assertTrue((d / "steps" / "compare" / "measure.md").exists())
 
     def test_cli_startup_with_fake_app(self):
-        self.assertEqual(cli.main(["startup", "--exe", *FAKE_APP, "--reps", "2", "--timeout-s", "20"]), 0)
+        # ENF-03 / ADR-0019 : sans run.json portant testMassSet = Full, le jeu n'est pas prouvé (voir test_test_mass_set.py)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(["startup", "--exe", *FAKE_APP, "--reps", "2", "--timeout-s", "20"]), 1)
+            rj = FIX / "run_ok.json"
+            d = Path(tempfile.mkdtemp(prefix="harness-test-"))
+            self.addCleanup(rm, d)
+            (d / "run.json").write_text(json.dumps({**json.loads(rj.read_text(encoding="utf-8")), "testMassSet": "Full"}), encoding="utf-8")
+            self.assertEqual(cli.main(["startup", "--exe", *FAKE_APP, "--reps", "2", "--timeout-s", "20",
+                                       "--run-json", str(d / "run.json")]), 0)
 
 
 if __name__ == "__main__":

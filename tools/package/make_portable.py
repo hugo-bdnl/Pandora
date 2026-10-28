@@ -6,7 +6,12 @@
   1. `cargo tree -e features -p pandora-app --locked` (fonctionnalités par défaut) : `tracy-client` doit être absent
      (ADR-0017 points 5 et 6). Contrôle positif : avec `--features profiling` il doit apparaître, sinon la détection est sans valeur.
   2. `cargo build -p pandora-app --bin pandora --release --locked` (jamais `--features profiling`).
+  2b. (avant le build) `data/` complet : sources.json, bodies/, ephemeris/ présents, et `data/testmasses/full/` conforme au
+     manifeste versionné `tools/data/manifests/testmasses-full.json` (objets, années, SHA-256 de l'index et de chaque `.bin`,
+     via `data.tmdataset.verify_against_manifest`) ; absent ou différent : ÉCHEC, jamais de repli sur l'échantillon (ADR-0019 point 5).
   3. Copie de pandora.exe, data/, assets/ dans <out>/Pandora-<version>/ ; `user/` n'est PAS créé (premier lancement).
+     Sous data/testmasses/ seul `full/` est copié (ni l'échantillon, ni full.tmp/, ni full.old/) ; le `full/` copié est
+     revérifié contre le manifeste.
   4. Chaque fichier copié sous assets/ (hors LICENSES.md) a une entrée dans assets/LICENSES.md (CA-04).
   5. Contenu final : exactement pandora.exe, data/, assets/ ; aucun pandora-lab ni pandora-sim.
   6. Zip <out>/Pandora-<version>.zip (sauf --no-zip) ; empreinte SHA-256 de l'exécutable affichée.
@@ -23,10 +28,18 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+if __package__ in (None, ""):  # exécution directe : tools/ dans le chemin pour `data.tmdataset`
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from data import tmdataset  # noqa: E402
+
 EXE = "pandora.exe" if os.name == "nt" else "pandora"
 ALLOWED_TOP = {EXE, "data", "assets"}
 FORBIDDEN_NAMES = ("pandora-lab", "pandora-sim", "sim-cli")
 TREE_CMD = ["cargo", "tree", "-e", "features", "-p", "pandora-app", "--locked"]
+REQUIRED_DATA = ("sources.json", "bodies", "ephemeris")   # ADR-0004 : données initiales des 14 corps, éphémérides
+TESTMASSES = ("data", "testmasses")
+FULL_NAME = "full"
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$")
 
 
@@ -94,9 +107,38 @@ def verify_layout(folder: Path) -> None:
         raise PackageError(f"binaires de mesure dans le dossier portable: {bad}")
 
 
+def verify_full_set(full: Path, manifest: Path) -> None:
+    """`full/` présent et identique au manifeste versionné (empreintes) ; tout écart est une PackageError."""
+    if not (full / "index.json").is_file():
+        raise PackageError(f"jeu complet de masses-tests absent : {full / 'index.json'} (générer avec tools/data/, ADR-0019 ; "
+                           "l'échantillon ne se livre pas)")
+    try:
+        tmdataset.verify_against_manifest(full, manifest)
+    except tmdataset.DatasetError as exc:
+        raise PackageError(f"jeu complet de masses-tests non conforme au manifeste {manifest.name} : {exc}") from exc
+
+
+def check_data_content(data: Path) -> None:
+    missing = [n for n in REQUIRED_DATA if not (data / n).exists()]
+    if missing:
+        raise PackageError(f"data/ incomplet, éléments absents : {missing}")
+
+
+def _ignore_sample(root_data: Path) -> Callable[[str, list[str]], list[str]]:
+    """Sous data/testmasses : tout sauf `full/` (échantillon, full.tmp, full.old, ...) reste dans le dépôt."""
+    tm = (root_data / TESTMASSES[1]).resolve()
+
+    def ignore(directory: str, names: list[str]) -> list[str]:
+        return [n for n in names if n != FULL_NAME] if Path(directory).resolve() == tm else []
+    return ignore
+
+
 def make_portable(root: Path, out: Path, version: str, *, allow_missing_data: bool = False, zip_it: bool = True,
-                  run: Callable[[list[str], Path], str] | None = None) -> Path:
+                  run: Callable[[list[str], Path], str] | None = None,
+                  verify_full: Callable[[Path, Path], None] | None = None) -> Path:
     run = run or _run
+    verify_full = verify_full or verify_full_set
+    manifest = root / tmdataset.MANIFEST_PATH
     if not SEMVER_RE.fullmatch(version):
         raise PackageError(f"version invalide {version!r} (attendu X.Y.Z ou X.Y.Z-suffixe)")
     data, assets = root / "data", root / "assets"
@@ -110,6 +152,9 @@ def make_portable(root: Path, out: Path, version: str, *, allow_missing_data: bo
     for d in (assets, data):
         if d.is_dir():
             check_no_links(d)
+    if data.is_dir():   # sans --allow-missing-data absent, ceci est toujours vrai ; avec, le squelette n'est pas distribuable
+        check_data_content(data)
+        verify_full(data / TESTMASSES[1] / FULL_NAME, manifest)
     miss = missing_licenses(assets)
     if miss:
         raise PackageError(f"assets sans ligne de licence dans LICENSES.md (CA-04): {miss}")
@@ -127,7 +172,11 @@ def make_portable(root: Path, out: Path, version: str, *, allow_missing_data: bo
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     shutil.copy2(built, folder / EXE)
-    shutil.copytree(data, folder / "data") if data.is_dir() else (folder / "data").mkdir()
+    if data.is_dir():
+        shutil.copytree(data, folder / "data", ignore=_ignore_sample(data))
+        verify_full(folder / "data" / TESTMASSES[1] / FULL_NAME, manifest)   # ce qui est livré, pas seulement la source
+    else:
+        (folder / "data").mkdir()
     shutil.copytree(assets, folder / "assets")
     verify_layout(folder)
     if zip_it and not skeleton:   # un squelette (sans data/) n'est jamais distribuable

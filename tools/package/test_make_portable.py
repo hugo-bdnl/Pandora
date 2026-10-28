@@ -4,6 +4,8 @@ import unittest
 from pathlib import Path
 
 from package import make_portable as mp
+from data import tmdataset
+from data.tests.test_tmdataset import LIST_INFO, SOURCE_IDS, dataset
 from harness.tests.helpers import rm
 
 
@@ -22,7 +24,7 @@ def fake_run_factory(root: Path, tree_default="pandora-app\n└── clap\n", t
     return run, calls
 
 
-class PortableTest(unittest.TestCase):
+class PackageCase(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="harness-test-"))
         self.out = Path(tempfile.mkdtemp(prefix="harness-test-"))
@@ -34,10 +36,16 @@ class PortableTest(unittest.TestCase):
             "| File | Content | Licence |\n|---|---|---|\n| `textures/a.webp` | tex | CC BY 4.0 |\n", encoding="utf-8")
         (self.root / "data").mkdir()
         (self.root / "data" / "sources.json").write_text("{}", encoding="utf-8")
+        (self.root / "data" / "bodies").mkdir()
+        (self.root / "data" / "ephemeris").mkdir()
+        self.verified = []
+        self.noverify = lambda full, manifest: self.verified.append((full, manifest))   # jeu complet : tests dédiés plus bas
 
+
+class PortableTest(PackageCase):
     def test_builds_expected_layout_and_zip(self):
         run, calls = fake_run_factory(self.root)
-        folder = mp.make_portable(self.root, self.out, "9.9.9", run=run)
+        folder = mp.make_portable(self.root, self.out, "9.9.9", run=run, verify_full=self.noverify)
         self.assertEqual({p.name for p in folder.iterdir()}, {mp.EXE, "data", "assets"})
         self.assertTrue((self.out / "Pandora-9.9.9.zip").is_file())
         build = [c for c in calls if c[1] == "build"][0]
@@ -49,42 +57,42 @@ class PortableTest(unittest.TestCase):
     def test_tracy_in_delivered_tree_fails(self):
         run, _ = fake_run_factory(self.root, tree_default="pandora-app\n└── tracy-client v0.19.0\n")
         with self.assertRaisesRegex(mp.PackageError, "tracy-client présent"):
-            mp.make_portable(self.root, self.out, "1.0.0", run=run)
+            mp.make_portable(self.root, self.out, "1.0.0", run=run, verify_full=self.noverify)
 
     def test_positive_control_failure_is_detected(self):
         run, _ = fake_run_factory(self.root, tree_prof="pandora-app\n")
         with self.assertRaisesRegex(mp.PackageError, "contrôle positif"):
-            mp.make_portable(self.root, self.out, "1.0.0", run=run)
+            mp.make_portable(self.root, self.out, "1.0.0", run=run, verify_full=self.noverify)
 
     def test_tracy_string_in_exe_fails(self):   # m10
         run, _ = fake_run_factory(self.root, exe=b"abc Tracy_client def")
         with self.assertRaisesRegex(mp.PackageError, "tracy"):
-            mp.make_portable(self.root, self.out, "1.0.0", run=run)
+            mp.make_portable(self.root, self.out, "1.0.0", run=run, verify_full=self.noverify)
 
     def test_unlisted_asset_fails(self):
         (self.root / "assets" / "textures" / "b.webp").write_bytes(b"y")
         run, _ = fake_run_factory(self.root)
         with self.assertRaisesRegex(mp.PackageError, "b.webp"):
-            mp.make_portable(self.root, self.out, "1.0.0", run=run)
+            mp.make_portable(self.root, self.out, "1.0.0", run=run, verify_full=self.noverify)
 
     def test_empty_licence_column_fails(self):   # m8
         (self.root / "assets" / "LICENSES.md").write_text("| `textures/a.webp` | tex |  |\n", encoding="utf-8")
         run, _ = fake_run_factory(self.root)
         with self.assertRaisesRegex(mp.PackageError, "a.webp"):
-            mp.make_portable(self.root, self.out, "1.0.0", run=run)
+            mp.make_portable(self.root, self.out, "1.0.0", run=run, verify_full=self.noverify)
 
     def test_path_only_mentioned_in_prose_is_not_a_licence(self):   # m8
         (self.root / "assets" / "LICENSES.md").write_text("voir `textures/a.webp` plus bas\n", encoding="utf-8")
         run, _ = fake_run_factory(self.root)
         with self.assertRaises(mp.PackageError):
-            mp.make_portable(self.root, self.out, "1.0.0", run=run)
+            mp.make_portable(self.root, self.out, "1.0.0", run=run, verify_full=self.noverify)
 
     def test_missing_data_gives_skeleton_without_zip(self):   # M9
         rm(self.root / "data")
         run, _ = fake_run_factory(self.root)
         with self.assertRaisesRegex(mp.PackageError, "data"):
-            mp.make_portable(self.root, self.out, "1.0.0", run=run)
-        folder = mp.make_portable(self.root, self.out, "1.0.0", allow_missing_data=True, run=run)
+            mp.make_portable(self.root, self.out, "1.0.0", run=run, verify_full=self.noverify)
+        folder = mp.make_portable(self.root, self.out, "1.0.0", allow_missing_data=True, run=run, verify_full=self.noverify)
         self.assertTrue(folder.name.endswith("-squelette"))
         self.assertTrue((folder / "data").is_dir())
         self.assertEqual(list(self.out.glob("*.zip")), [])
@@ -111,14 +119,14 @@ class PortableTest(unittest.TestCase):
         victim.mkdir()
         for v in ("1/../../..", "..", "1.0", "1.0.0/x", ""):
             with self.assertRaisesRegex(mp.PackageError, "version invalide"):
-                mp.make_portable(self.root, self.out, v, run=run)
+                mp.make_portable(self.root, self.out, v, run=run, verify_full=self.noverify)
         self.assertTrue(victim.exists())
 
     def test_out_under_assets_or_data_rejected(self):   # M8
         run, _ = fake_run_factory(self.root)
         for sub in ("assets", "data"):
             with self.assertRaisesRegex(mp.PackageError, "refusé"):
-                mp.make_portable(self.root, self.root / sub / "out", "1.0.0", run=run)
+                mp.make_portable(self.root, self.root / sub / "out", "1.0.0", run=run, verify_full=self.noverify)
 
     def test_symlink_in_assets_rejected(self):   # m9
         try:
@@ -127,14 +135,138 @@ class PortableTest(unittest.TestCase):
             self.skipTest("création de lien symbolique impossible sur ce poste")
         run, _ = fake_run_factory(self.root)
         with self.assertRaisesRegex(mp.PackageError, "liens symboliques"):
-            mp.make_portable(self.root, self.out, "1.0.0", run=run)
+            mp.make_portable(self.root, self.out, "1.0.0", run=run, verify_full=self.noverify)
+
+    def test_verify_full_is_called_on_source_and_on_the_copy_with_the_versioned_manifest(self):
+        run, _ = fake_run_factory(self.root)
+        folder = mp.make_portable(self.root, self.out, "1.0.0", zip_it=False, run=run, verify_full=self.noverify)
+        manifest = self.root / tmdataset.MANIFEST_PATH
+        self.assertEqual(self.verified, [(self.root / "data" / "testmasses" / "full", manifest),
+                                         (folder / "data" / "testmasses" / "full", manifest)])
+
+    def test_missing_required_data_entries_fail(self):
+        run, _ = fake_run_factory(self.root)
+        for name in mp.REQUIRED_DATA:
+            victim = self.root / "data" / name
+            saved = victim.read_bytes() if victim.is_file() else None
+            rm(victim) if victim.is_dir() else victim.unlink()
+            with self.assertRaisesRegex(mp.PackageError, name):
+                mp.make_portable(self.root, self.out, "1.0.0", run=run, verify_full=self.noverify)
+            victim.write_bytes(saved) if saved is not None else victim.mkdir()
+
+    def test_copy_has_full_but_not_the_sample_and_keeps_core_data(self):
+        tm = self.root / "data" / "testmasses"
+        (tm / "full").mkdir(parents=True)
+        (tm / "full" / "index.json").write_text("{}", encoding="utf-8")
+        for stray in ("index.json", "2000.bin", "exclusions.txt"):
+            (tm / stray).write_bytes(b"sample")
+        for tmpdir in ("full.tmp", "full.old"):
+            (tm / tmpdir).mkdir()
+            (tm / tmpdir / "x").write_bytes(b"x")
+        run, _ = fake_run_factory(self.root)
+        folder = mp.make_portable(self.root, self.out, "1.0.0", zip_it=False, run=run, verify_full=self.noverify)
+        self.assertEqual(sorted(p.name for p in (folder / "data" / "testmasses").iterdir()), ["full"])
+        self.assertTrue((folder / "data" / "testmasses" / "full" / "index.json").is_file())
+        for name in mp.REQUIRED_DATA:
+            self.assertTrue((folder / "data" / name).exists(), name)
 
     def test_lab_binary_in_folder_is_rejected(self):
         run, _ = fake_run_factory(self.root)
-        folder = mp.make_portable(self.root, self.out, "1.0.0", zip_it=False, run=run)
+        folder = mp.make_portable(self.root, self.out, "1.0.0", zip_it=False, run=run, verify_full=self.noverify)
         (folder / "assets" / "pandora-lab.exe").write_bytes(b"")
         with self.assertRaisesRegex(mp.PackageError, "mesure"):
             mp.verify_layout(folder)
+
+
+class FullSetGateTest(PackageCase):
+    """ADR-0019 point 5 : vérification réelle (tmdataset.verify_against_manifest), sans simulation du contrôle."""
+
+    def setUp(self):
+        super().setUp()
+        self.run_fn, self.calls = fake_run_factory(self.root)
+        self.full = self.root / "data" / "testmasses" / "full"
+
+    def _generate_full(self):
+        tmdataset.write_full(dataset(), self.root, LIST_INFO, SOURCE_IDS)
+
+    def _build(self):
+        return mp.make_portable(self.root, self.out, "1.0.0", zip_it=False, run=self.run_fn)
+
+    def test_full_absent_fails_before_any_build_and_names_the_cause(self):
+        with self.assertRaisesRegex(mp.PackageError, "jeu complet.*absent"):
+            self._build()
+        self.assertEqual(self.calls, [])
+        self.assertEqual(list(self.out.iterdir()), [])
+
+    def test_sample_alone_is_not_a_fallback(self):
+        tm = self.root / "data" / "testmasses"
+        tmdataset.write_dataset(dataset(), tm, LIST_INFO, SOURCE_IDS, "sample")
+        with self.assertRaisesRegex(mp.PackageError, "absent"):
+            self._build()
+
+    def test_full_without_versioned_manifest_fails(self):
+        self._generate_full()
+        (self.root / tmdataset.MANIFEST_PATH).unlink()
+        with self.assertRaisesRegex(mp.PackageError, "manifeste"):
+            self._build()
+
+    def test_full_from_another_generation_differs_from_manifest(self):
+        self._generate_full()
+        manifest = self.root / tmdataset.MANIFEST_PATH
+        kept = manifest.read_text(encoding="utf-8")
+        rm(self.full)
+        tmdataset.write_full(dataset(("433", "99942", "1P", "4179")), self.root, LIST_INFO, SOURCE_IDS)   # autre jeu, valide
+        manifest.write_text(kept, encoding="utf-8")   # le manifeste versionné décrit l'ancienne génération
+        with self.assertRaisesRegex(mp.PackageError, "diffère du manifeste"):
+            self._build()
+        self.assertEqual(self.calls, [])
+
+    def test_manifest_with_wrong_object_count_year_or_sha_fails(self):
+        import json
+        self._generate_full()
+        manifest = self.root / tmdataset.MANIFEST_PATH
+        good = json.loads(manifest.read_text(encoding="utf-8"))
+        edits = {"objects": lambda m: m.update(objects=10000), "years": lambda m: m.update(years=100),
+                 "index_sha256": lambda m: m.update(index_sha256="0" * 64),
+                 "files": lambda m: m["files"].update({"2000": "0" * 64})}
+        for key, edit in edits.items():
+            m = json.loads(json.dumps(good))
+            edit(m)
+            manifest.write_text(json.dumps(m), encoding="utf-8")
+            with self.assertRaisesRegex(mp.PackageError, "manifeste", msg=key):
+                self._build()
+        self.assertEqual(self.calls, [])
+
+    def test_tampered_bin_fails(self):
+        self._generate_full()
+        (self.full / "2000.bin").write_bytes(b"x")
+        with self.assertRaisesRegex(mp.PackageError, "2000.bin|manifeste"):
+            self._build()
+
+    def test_missing_bin_fails(self):
+        self._generate_full()
+        (self.full / "2000.bin").unlink()
+        with self.assertRaises(mp.PackageError):
+            self._build()
+
+    def test_conforming_full_builds_and_the_copy_is_identical(self):
+        self._generate_full()
+        (self.root / "data" / "testmasses" / "index.json").write_text("sample", encoding="utf-8")   # échantillon : exclu
+        folder = self._build()
+        copied = folder / "data" / "testmasses"
+        self.assertEqual([p.name for p in copied.iterdir()], ["full"])
+        tmdataset.verify_against_manifest(copied / "full", self.root / tmdataset.MANIFEST_PATH)
+        self.assertEqual({p.name: p.read_bytes() for p in copied.joinpath("full").iterdir()},
+                         {p.name: p.read_bytes() for p in self.full.iterdir()})
+
+    def test_cli_exit_code_is_1_when_full_is_missing(self):
+        import contextlib
+        import io
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            rc = mp.main(["--root", str(self.root), "--out", str(self.out), "--version", "1.0.0", "--no-zip"])
+        self.assertEqual(rc, 1)
+        self.assertIn("jeu complet", err.getvalue())
 
 
 if __name__ == "__main__":

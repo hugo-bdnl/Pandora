@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 
 from .errors import ContractViolation
-from .results import ALERT, FAIL, INFO, SKIP, Check, verdict
+from .results import ALERT, FAIL, INFO, PASS, SKIP, Check, verdict
 from .stats import median, percentile_nearest_rank
 
 PLANETS_MAX_MS = 0.05           # CA-10 / CA-85
@@ -152,6 +152,27 @@ def check_run_clean(run: dict, expect_profiling: bool = False) -> list[Check]:
         Check("ADR-0017", "build avec/sans fonctionnalité profiling", verdict(run["profiling"] == expect_profiling),
               f"profiling={run['profiling']}", f"profiling={expect_profiling}"),
     ]
+
+
+TEST_MASS_SET_KEY = "testMassSet"   # run.json (optionnel pour le contrat) : "Full" | "Sample" (ADR-0019 point 4)
+
+
+def check_test_mass_set(run: dict | None, ca: str, enf: str = "") -> Check:
+    """Mesure officielle (ENF-01, ENF-03, CA-26) : le jeu de masses-tests utilisé est consigné et doit être `Full`.
+    `Sample` = FAIL ; champ absent (ou run.json non fourni) = FAIL « non prouvé » ; valeur inconnue = FAIL."""
+    value = None if run is None else run.get(TEST_MASS_SET_KEY)
+    where = f"{TEST_MASS_SET_KEY} de run.json"
+    if run is None:
+        return Check(ca, "jeu de masses-tests", FAIL, "run.json non fourni", "Full", enf, "non prouvé : aucun run.json")
+    if value is None:
+        return Check(ca, "jeu de masses-tests", FAIL, f"{where} absent", "Full", enf,
+                     "non prouvé : l'application ne consigne pas le jeu chargé")
+    if value == "Full":
+        return Check(ca, "jeu de masses-tests", PASS, "Full", "Full", enf)
+    if value == "Sample":
+        return Check(ca, "jeu de masses-tests", FAIL, "Sample", "Full", enf,
+                     "mesure officielle refusée : repli sur l'échantillon (ADR-0019 point 4)")
+    return Check(ca, "jeu de masses-tests", FAIL, repr(value), "Full", enf, "valeur inconnue (attendu Full ou Sample)")
 
 
 def check_run_kind(run: dict, ca: str, build: str | None, scenarios: tuple | None) -> list[Check]:

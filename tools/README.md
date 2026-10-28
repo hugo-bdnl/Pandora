@@ -16,10 +16,10 @@ Fixtures : `tools/harness/tests/fixtures/` (`frames_ok.csv`, `run_ok.json`, `sta
 | Commande | CA | Rôle |
 |---|---|---|
 | `build [--root .] [--reps 5] [--integrator crates/sim/src/ias15.rs] [--target-dir D]` | CA-12 | `cargo build -p pandora-app --bin pandora --locked` (dev, sans `lab`) : amorce, médiane de 5 pour (a) un commentaire et (b) une instruction ajoutés au fichier de l'intégrateur, reconstruction sur fichier restauré, arbre git propre, binaire sans « -dirty » |
-| `startup --exe EXE [--reps 5] [-- ARGS]` | CA-81 | lancement jusqu'à `PANDORA_FIRST_FRAME` (stdout), médiane <= 5 s |
+| `startup --exe EXE [--reps 5] [--run-json RUN.json] [-- ARGS]` | CA-81 | lancement jusqu'à `PANDORA_FIRST_FRAME` (stdout), médiane <= 5 s ; ENF-03 : `testMassSet` du `--run-json` doit être `Full` (absent : FAIL « non prouvé ») |
 | `memory --exe EXE [--timeout-s 90] [-- ARGS]` | CA-82 | pics RAM (Private Bytes, ctypes) et VRAM (`typeperf` Dedicated Usage) <= 4 Go ; échantillon 1 s |
 | `runs --exe EXE --n 50 --out DIR [-- ARGS]` | CA-13 | n exécutions, `--metrics DIR/run-NNN` ajouté ; stdout, stderr, run.json, frames.csv conservés par exécution ; marqueurs et code de sortie contrôlés |
-| `analyze OUT_DIR --criteria ca10,ca11,ca14,ca80,ca84,ca85 [--base-b-ms B] [--refresh-hz HZ] [--profiling]` | CA-10, 11, 14, 80, 84, 85, 67 | statistiques de `frames.csv` sur la fenêtre mesurée, tableau par décade, CPU actif, fps/p99, présentation (CA-14 : fréquence de l'écran = `--refresh-hz`, sinon `displayRefreshHz` de run.json ; provenance affichée ; ni l'un ni l'autre : FAIL « non prouvé ») ; contrôle du build (« -dirty », profilage) et de la validation |
+| `analyze OUT_DIR --criteria ca10,ca11,ca14,ca80,ca84,ca85 [--base-b-ms B] [--refresh-hz HZ] [--profiling]` | CA-10, 11, 14, 80, 84, 85, 67 | statistiques de `frames.csv` sur la fenêtre mesurée, tableau par décade, CPU actif, fps/p99, présentation (CA-14 : fréquence de l'écran = `--refresh-hz`, sinon `displayRefreshHz` de run.json ; provenance affichée ; ni l'un ni l'autre : FAIL « non prouvé ») ; contrôle du build (« -dirty », profilage) et de la validation ; `ca80` (ENF-01) exige `testMassSet` = `Full` dans run.json (ADR-0019) |
 | `compare A.json B.json --limit-m X --ca CA-.. --tol TOL-..` | P1, P2 | écart de position max par corps entre deux états ; la limite vient de `docs/physics/tolerances.md` (jamais codée ici) |
 
 Option globale `--out-campaign DIR` (avant la commande) : écrit `DIR/steps/<commande>/{measure.json,measure.md,campaign.json}`.
@@ -36,7 +36,11 @@ python tools/package/make_portable.py --version X.Y.Z --out <dossier> [--root .]
 Vérifie l'absence de `tracy-client` (`cargo tree -e features -p pandora-app --locked`, avec contrôle positif
 `--features profiling`), compile en release `--locked` sans profilage, copie `pandora.exe`, `data/`, `assets/`, vérifie que
 chaque fichier de `assets/` a une entrée `` `chemin` `` dans `assets/LICENSES.md` (CA-04), contrôle le contenu (aucun
-`pandora-lab`/`pandora-sim`), produit le zip. `user/` est créé par l'application au premier lancement, pas ici.
+`pandora-lab`/`pandora-sim`), produit le zip. ADR-0019 : **échoue** (avant le build) si `data/sources.json`, `data/bodies/`
+`data/ephemeris/` manquent ou si `data/testmasses/full/` est absent ou diffère du manifeste versionné
+`tools/data/manifests/testmasses-full.json` (objets, années, SHA-256 de l'index et de chaque `.bin`, via
+`data.tmdataset.verify_against_manifest`) ; jamais de repli sur l'échantillon. Sous `data/testmasses/` seul `full/` est copié
+(pas l'échantillon) et la copie est revérifiée. `user/` est créé par l'application au premier lancement, pas ici.
 
 ## Formats lus par le harnais (à écrire par `app::metrics` et `lab`)
 
@@ -60,7 +64,8 @@ chaque fichier de `assets/` a une entrée `` `chemin` `` dans `assets/LICENSES.m
 `-dirty` si l'arbre l'était), `adapter`, `driver`, `presentModeRequested`, `presentModeObtained` (chaînes ; si différents,
 `presentFallbackReason` non vide obligatoire, CA-14), `resolution` [w, h], `validation` {`requested`, `layerActive`
 (bool), `errors`, `warnings` (entiers), `firstMessages` (liste)}, `warmupS`, `durationS` (s), `scenario` (chaîne, ou
-`null` pour le produit). Champs supplémentaires tolérés (`physics`, `snapshotStats`, `lastPhase`...).
+`null` pour le produit), `testMassSet` (`"Full"` | `"Sample"`, jeu de masses-tests chargé, ADR-0019 point 4 ; optionnel pour
+le contrat, mais absent ou `Sample` = FAIL pour les mesures officielles ENF-01/ENF-03). Champs supplémentaires tolérés (`physics`, `snapshotStats`, `lastPhase`...).
 
 Marqueurs stdout : `PANDORA_FIRST_FRAME` (première frame interactive) puis `PANDORA_DONE`, une fois chacun, sur leur propre
 ligne ; code de sortie 0.
