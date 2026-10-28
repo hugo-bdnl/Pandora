@@ -54,5 +54,45 @@
     "url": "https://arxiv.org/abs/1510.06262",
     "retrieved_utc": "2026-10-20",
     "licence": "Résolution de l'UAI (définition normative) ; crédit par citation"
+  },
+  {
+    "id": 8,
+    "key": "de440-header",
+    "citation": "Park, R. S., Folkner, W. M., Williams, J. G., Boggs, D. H. 2021, « The JPL Planetary and Lunar Ephemerides DE440 and DE441 », AJ 161:105, doi:10.3847/1538-3881/abd414 ; en-tête header.440, GROUP 1040/1041 (GM)",
+    "url": "https://ssd.jpl.nasa.gov/ftp/eph/planets/ascii/de440/header.440",
+    "retrieved_utc": "2026-10-27",
+    "licence": "Données du JPL SSD (gouvernement des États-Unis), sans condition d'usage affichée (docs/physics/masses-tests-donnees.md)"
+  },
+  {
+    "id": 9,
+    "key": "jpl-planetary-phys-par",
+    "citation": "JPL SSD, « Planetary Physical Parameters » (rayons : Archinal, B. A., et al. 2018, CMDA 130:22)",
+    "url": "https://ssd.jpl.nasa.gov/planets/phys_par.html",
+    "retrieved_utc": "2026-10-27",
+    "licence": "Données du JPL SSD (gouvernement des États-Unis), sans condition d'usage affichée (docs/physics/masses-tests-donnees.md)"
+  },
+  {
+    "id": 10,
+    "key": "jpl-satellite-phys-par",
+    "citation": "JPL SSD, « Planetary Satellite Physical Parameters »",
+    "url": "https://ssd.jpl.nasa.gov/sats/phys_par/",
+    "retrieved_utc": "2026-10-27",
+    "licence": "Données du JPL SSD (gouvernement des États-Unis), sans condition d'usage affichée (docs/physics/masses-tests-donnees.md)"
+  },
+  {
+    "id": 11,
+    "key": "iau-2015-b3",
+    "citation": "IAU 2015 Résolution B3 (valeurs nominales solaires et planétaires), Mamajek, E. E., et al., arXiv:1510.07674",
+    "url": "https://arxiv.org/abs/1510.07674",
+    "retrieved_utc": "2026-10-27",
+    "licence": "Résolution de l'UAI (définition normative) ; crédit par citation"
+  },
+  {
+    "id": 12,
+    "key": "jpl-cad",
+    "citation": "JPL SSD, Close Approach Data API v1.5 (fenêtres de rencontre des masses-tests)",
+    "url": "https://ssd-api.jpl.nasa.gov/cad.api",
+    "retrieved_utc": "2026-10-28",
+    "licence": "Données du JPL SSD (gouvernement des États-Unis), sans condition d'usage affichée (docs/physics/masses-tests-donnees.md)"
   }
 ]

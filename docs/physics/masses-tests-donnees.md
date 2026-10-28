@@ -199,6 +199,37 @@ sur au plus 183 j (astéroïdes) ou 16 j (comètes). Au-delà de T0, la simulati
 toute simulation Pandora (`TOL-05` pour les petits corps) ; en particulier, la simulation elle-même traverse les
 rencontres proches avec l'erreur de modèle mesurée ci-dessus (Apophis 2029 : ~800 km après le survol).
 
+### 3.6 Chemin d'intégration Horizons (mesuré le 2026-10-28)
+
+Mécanisme et mesures : [validation.md § Extraction Horizons](validation.md#extraction-horizons) (paragraphe
+« Mécanisme »). Horizons intègre un petit corps depuis l'époque de sa solution `E_sol` jusqu'à la **première** date de la
+requête, puis en avant. Une requête qui commence avant `E_sol` ajoute un aller-retour, et une rencontre traversée en avant
+après cet aller-retour l'amplifie (Apophis : 222 km le 2029-07-02, 50 046 km en 2076 dans les données P2, contre
+Horizons direct). L'état stocké doit être celui de la requête directe à `±` quelques dizaines de mètres.
+
+**Règle d'extraction** (lire `E_sol` dans l'en-tête Horizons, ligne `EPOCH=`) :
+
+1. **Jambe avant** : toutes les dates `≥ E_sol` (grille, jours de fenêtre) dans des requêtes dont la première date est
+   `≥ E_sol` ; résultat identique au bit près à la requête directe.
+2. **Jambe arrière** : les dates `< E_sol` découpées en **segments qui ne contiennent aucune rencontre** (bornes : les
+   fenêtres) ; une requête par segment et une par fenêtre, chacune commençant à sa première date. Le chemin
+   `E_sol → début du segment` est la trajectoire directe ; l'aller-retour restant ne traverse aucune rencontre (biais
+   attendu ≤ ~0,5 km, mesuré 0,52 km sur 45 ans pour Apophis 2028 et 0,09 km pour Didymos ; jours de fenêtre 40–60 m).
+3. Coût : ~2 à 4 requêtes par objet au lieu de ~1,2 (à remesurer par l'outillage).
+4. Le contrôle de fermeture (§ 3.4 point 2) détecte une violation : sur Apophis P2, `bord de fenêtre 2029-04-16 → E_2029`
+   s'écarte de ~222 km de l'état stocké. Un objet sans paramètre non gravitationnel remplacé pour cette cause serait une
+   perte injustifiée : la règle 1–2 doit précéder la fermeture.
+
+**Drapeau non gravitationnel** : la source du drapeau est l'**en-tête Horizons** de la solution utilisée (bloc
+« Asteroid non-gravitational force model » : `AMRAT`, `A1`, `A2`, `A3` ; bloc des comètes), déjà reçu à chaque requête :
+drapeau vrai si l'un est non nul. [SBQ] ne connaît pas `AMRAT` (« invalid field specified: 'AMRAT' », 2026-10-28) ; un
+objet à `AMRAT` seul serait étiqueté sans force non gravitationnelle (`TOL-38`/`TOL-40` au lieu de `TOL-39`, mention
+EF-44 absente). Ordre de grandeur : pression de radiation `a = AMRAT × 1361 W m⁻² / c × (1 au / r)²`, soit
+`4,5 × 10⁻¹⁰ m s⁻²` pour `AMRAT = 10⁻⁴ m² kg⁻¹` à 1 au, `½ a Δt²` = 56 km à 183 j (coefficient de réflexion de la
+convention Horizons **NON VÉRIFIÉ**). Ces objets sont de petits NEA (H élevé) peu probables dans une liste triée par H
+croissant ; la fermeture les détecterait. `TOL-39` ne couvre pas encore `AMRAT` (à étendre si un tel objet entre dans la
+liste).
+
 ## 4. Tolérances
 
 `TOL-38` et `TOL-39` sont définis dans [tolerances.md](tolerances.md#corps-étoiles-repères-temps).
@@ -221,6 +252,6 @@ rencontres proches avec l'erreur de modèle mesurée ci-dessus (Apophis 2029 : ~
 |---|---|---|
 | O-1 | ~~Bennu, sources non JPL#~~ | **Tranché le 2026-10-21** : exclusion au build et remplacement (§ 3.4 point 1). Pour mémoire, `DES=2101955;`, `2101955` et `Bennu;` renvoient tous `ORX_merged_DE424` |
 | O-5 | Rencontres plus lointaines que 0,05 au avec Jupiter (sphère de Hill ~0,35 au ; 672 passages à moins de 1 au pour 359 comètes numérotées et 425 pour 261 astéroïdes numérotés, `cad.api`, 1976–2077) | Non mesuré. Les comètes ont des époques tous les 32 j ; pour les astéroïdes, la fermeture (§ 3.4) détecte un écart et coupe l'intervalle. Mesure sur un Hilda ou un Troyen proche de Jupiter à faire en P2 |
-| O-2 | Comètes loin de l'apparition de leur solution `CAP` | Tester en P2 la sélection d'une solution par apparition (syntaxe Horizons `CAP<année`, **NON VÉRIFIÉE**) |
+| O-2 | ~~Comètes loin de l'apparition de leur solution `CAP`~~ | **Fermé le 2026-10-28 (lot P2)** : `CAP;` renvoie la même solution pour toute date demandée (67P : `JPL#K284/1` à 1976 et à 2026, 1P : `JPL#75`) ; la solution est celle de l'apparition retenue par Horizons à la date de la requête, pas à la date de l'éphéméride. `CAP<AAAA;` est accepté (documenté par le manuel Horizons : « return last apparition before given integer year », vérifié par l'astrophysicist le 2026-10-28) mais rend la source `DASTCOM`, exclue par le § 3.4 point 1 (67P 1976 : 18 000 km d'écart entre `CAP;` et `CAP<1980;`). **Règle : `DES=<désignation>;CAP;`, une seule solution par comète pour toutes les époques, source « JPL#K… » consignée par objet**. Limite (astrophysicist) : `TOL-39` borne la propagation Pandora contre l'état stocké, **pas** l'écart entre l'état stocké et la comète réelle ; loin de l'apparition de la solution, l'état stocké extrapole un modèle non gravitationnel ajusté sur une autre apparition et peut s'écarter de la réalité de ~10⁴ km (ordre de grandeur donné par l'écart `CAP;` / `CAP<1980;` sur 67P en 1976, borne de l'incertitude et non mesure de l'erreur). Le panneau d'une comète porte la mention EF-44 ; la date de la solution est consignée |
 | O-3 | Masse estimée (relation diamètre–H–albédo, albédo et densité par défaut) | À sourcer par l'astrophysicist avant P2 (sans effet sur les trajectoires) |
-| O-4 | Limites de l'API Horizons (nombre d'époques par requête, débit) pour ~10⁴ requêtes | À mesurer en P2 ; aucune limite publiée lue (**NON VÉRIFIÉ**) |
+| O-4 | Limites de l'API Horizons | **Mesuré le 2026-10-28 (lot P2)** sur ~250 requêtes séquentielles à 1 s d'intervalle (aucune réponse 429 ni 5xx) : une requête `START/STOP/STEP` de 36 891 lignes dure ~7 s ; `TLIST` est **tronqué sans erreur à 80 époques** (101 demandées, 80 renvoyées, malgré les 10 000 annoncés par la documentation) et une URL de 11,8 ko est refusée (HTTP 414). **Règles** : `TLIST` ≤ 80 époques avec vérification des lignes reçues ; grille régulière par `STEP_SIZE` (`1 y` donne exactement les 2 juillet, `32 d` la grille des comètes) ; requêtes séquentielles ≤ 1/s. Coût estimé de la liste complète : ~11 500 requêtes, 3,5 à 6 h |

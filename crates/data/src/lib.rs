@@ -1,13 +1,12 @@
 //! Localisation des données, chargement validé (ADR-0004), conditions initiales, catalogue d'étoiles. Sans GPU.
+//!
+//! Lot P2 : `root`, `sources`, `bodies`, `ephemeris`, `initial`, `testmasses`, `error`, `calendar`. Le catalogue
+//! d'étoiles (`stars`) est celui du lot R3. Aucun accès réseau : les fichiers de `data/` sont produits au build par
+//! `tools/data/` (ADR-0004).
 #![forbid(unsafe_code)]
-#![allow(
-    dead_code,
-    unused_variables,
-    unreachable_code,
-    clippy::diverging_sub_expression
-)] // squelette L0 : corps `unimplemented!()`, à retirer par le lot propriétaire
 
 pub mod bodies;
+pub mod calendar;
 pub mod ephemeris;
 pub mod error;
 pub mod initial;
@@ -23,9 +22,3 @@ pub use initial::{
 };
 pub use root::{DataRoot, DataSet, load, locate_root};
 pub use stars::{STAR_EPOCH_TDB_S, StarCatalog, StarColor, StarRecord};
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn module_placeholder() {}
-}

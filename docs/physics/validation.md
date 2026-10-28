@@ -41,6 +41,36 @@ par Horizons pour chaque corps** (le 2026-10-11 : `DE441` pour le Soleil, les pl
 `JPL#74` Pallas, `JPL#36` Vesta), époque TDB, repère, unités. Les fixtures de test vont dans `tests/fixtures/horizons/`
 avec ces paramètres en en-tête ; elles ne sont **jamais** régénérées à partir du simulateur.
 
+**Étendue de la requête (mesuré le 2026-10-28, lot P2)** : pour les petits corps (`JPL#…` : Cérès, Pallas, Vesta, masses-tests),
+Horizons calcule l'état à partir de la requête : deux requêtes d'étendues différentes diffèrent de 45 à 295 m (Cérès,
+Pallas, Vesta, 2026 et 2076) ; les corps DE441 sont identiques au bit près. Règle : **une seule requête par corps pour toute
+la plage** (`START_TIME=JD 2442778.5`, `STOP_TIME=JD 2479668.5`, `STEP_SIZE='1 d'`), jamais de raccords entre périodes.
+
+**Mécanisme (astrophysicist, 2026-10-28)** : le manuel Horizons (https://ssd.jpl.nasa.gov/horizons/manual.html) indique que
+l'intégrateur d'un petit corps « starts at the epoch of the osculating elements », intègre jusqu'au **début** de la table
+demandée, puis peut repartir dans l'autre sens pour produire la table. Les dates sont triées en ordre croissant (un `TLIST`
+décroissant est réordonné) et un `START_TIME` postérieur à `STOP_TIME` est refusé. Le chemin d'intégration d'une date `t`
+vaut donc `|E_sol − t_début| + (t − t_début)` (`E_sol` : époque de la solution, en en-tête : Vesta 2020-01-01, Apophis
+2021-01-01, 2P 2024-06-01, 1P 1968-01-20). Une requête qui commence à 1976 fait un aller-retour `E_sol → 1976 → t` :
+l'écart avec la requête directe `E_sol → t` est l'erreur d'intégration de cet aller-retour, pas une différence de modèle.
+Mesures (requêtes directes d'une date contre les données P2) : Vesta 121 m (2029), 295 m (2076) ; 15 Eunomia 192 m (2076) ;
+65803 Didymos 90 m (2026), 218 m (2076) ; 2P 1,95 km (2076) ; 1P 0 m (époque antérieure à 1976, chemin monotone). Toute
+requête dont la première date est postérieure à `E_sol` donne **au bit près** l'état de la requête directe (Apophis :
+`TLIST` 2028 + 2029 contre 2029 seul, identiques).
+
+Conséquences :
+
+- **Cérès, Pallas, Vesta (corps massifs)** : la règle d'une requête unique est **acceptée**. Elle donne une grille
+  cohérente (une seule trajectoire intégrée), au prix d'un biais ≤ 0,3 km contre une requête directe, soit 10 % de
+  `TOL-05` à + 1 an (3 km) et < 1 % au-delà ; aucune rencontre proche n'amplifie ce biais pour ces trois corps. **Le banc
+  ENF-06 prend ses références Horizons avec la même recette** (requête unique commençant le 1976-01-01) ou ajoute 0,3 km
+  au seuil `TOL-05` de la colonne + 1 an ; sinon un écart de référence de 0,3 km est attribué à tort à l'intégrateur.
+- **Masses-tests** : la règle d'une requête unique **ne suffit pas** : une rencontre proche traversée **en avant après
+  l'aller-retour** amplifie le biais. Apophis (grille annuelle P2 commençant en 1976) : 0,52 km le 2028-07-02, puis
+  222 km le 2029-07-02, 2 972 km le 2030-07-02, 50 046 km le 2076-07-02 contre Horizons direct ; les jours de fenêtre
+  (autre requête, `TLIST` commençant en 1990) sont à 40–60 m du direct, donc incohérents de ~222 km avec `E_2029`. Règle
+  d'extraction : [masses-tests-donnees.md § 3.6](masses-tests-donnees.md#36-chemin-dintégration-horizons-mesuré-le-2026-10-28).
+
 **Écart avec le cadrage** : EF-01 mentionne « DE440 » ; Horizons sert aujourd'hui DE441. Les constantes (GM, au, c)
 des deux éphémérides sont identiques et les planètes concordent à < 1 m sur la plage ; le champ source du JSON doit
 porter ce qu'Horizons déclare (DE441), les GM restent ceux de l'en-tête (identiques).
