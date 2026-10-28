@@ -49,3 +49,8 @@ measurements/**/*.stderr.txt
 
 # Réglages éditeur locaux
 .vscode/
+
+# ADR-0019 : jeu complet des masses-tests et réponses Horizons brutes, générés hors git
+/data/testmasses/full/
+/data/testmasses/full.tmp/
+/.cache/

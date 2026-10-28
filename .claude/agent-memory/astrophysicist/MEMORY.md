@@ -6,3 +6,4 @@
 - [A1 sources E1.1](project_a1_sources_e11.md) — 2026-10-20 Gaia/Hipparcos counts, R0, M_V sun, K5 epochs + encounter windows, CA-62(c) not flawed (lesson), Blue Marble
 - [P1 sim port review](project_p1_sim_port_review.md) — 2026-10-23 P1 accepted; primary index-0 rules, TOL-17 ulp lottery (margin 1.6), GM/coeffs verified
 - [P7 fidelity review](project_p7_fidelity_review.md) — 2026-10-27 TOL-41/42, kepler round-trip a/(1-e), P5 rules mu=GMp+GMi + barycentric MRU
+- [P2 data review](project_p2_data_review.md) — 2026-10-28 Horizons small-body path (E_sol -> first date), Apophis 50 000 km, AMRAT/SBQ, f64 storage

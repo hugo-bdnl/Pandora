@@ -55,7 +55,8 @@ Pandora/                                   (dépôt)
 │  ├─ sources.json                         table des sources (ENF-12, ADR-0012) ; rédacteur unique : orchestrateur
 │  ├─ bodies/bodies.json                   14 corps EF-02 : GM, rayon, catégorie, source
 │  ├─ ephemeris/<année>.json               grille journalière Horizons 1976 à 2076 (ADR-0004, ADR-0018)
-│  ├─ testmasses/                          10⁴ masses-tests, format et époques fixés par A1 / P2 (K5)
+│  ├─ testmasses/                          10⁴ masses-tests, format et époques fixés par A1 / P2 (K5) ; index JSON + <année>.bin :
+│  │                                       échantillon versionné, jeu complet dans full/ ignoré par git (ADR-0019)
 │  ├─ stars/                               sous-ensemble Gaia DR3 + complément, un SourceId par étoile (R3)
 │  └─ scenarios/demo-meteor-moon.pandora.json   démo EF-30 (U4)
 ├─ assets/

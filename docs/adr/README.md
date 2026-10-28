@@ -7,7 +7,7 @@ Format : skill `writing-adr`. Un ADR accepté n'est jamais réécrit ; il est re
 | [0001](0001-plateforme-web-threejs.md) | Plateforme web et Three.js, sous condition d'un prototype de performance | Remplacé par ADR-0010 (2026-10-20) |
 | [0002](0002-runtime-physique-worker-typescript.md) | Runtime physique TypeScript en Web Worker, interface `Integrator`, REBOUND oracle hors ligne | Accepté (2026-10-11) ; remplacé en partie par ADR-0010 |
 | [0003](0003-precision-echelle-reperes.md) | Précision et échelle : SI float64, TDB, ICRF barycentrique, rendu relatif caméra, log depth | Accepté (2026-10-11) ; remplacé en partie par ADR-0010 (reverse-Z, cellule i64 + f64) |
-| [0004](0004-donnees-initiales-horizons-build.md) | Données initiales pré-calculées au build depuis JPL Horizons | Accepté (2026-10-11) |
+| [0004](0004-donnees-initiales-horizons-build.md) | Données initiales pré-calculées au build depuis JPL Horizons | Accepté (2026-10-11) ; remplacé en partie par ADR-0019 (états des masses-tests) |
 | [0005](0005-systeme-evenements-extensible.md) | Système d'événements extensible : commandes typées, snapshots, rejeu | Accepté (2026-10-11) |
 | [0006](0006-outillage-build-tests-hebergement.md) | Outillage : TypeScript strict, Vite, Vitest, Playwright, hébergement statique, i18n | Accepté (2026-10-11) ; remplacé en partie par ADR-0010 (i18n, crédits conservés) |
 | [0007](0007-transport-etat-arraybuffer-transferables.md) | Transport d'état Worker → rendu par `ArrayBuffer` transférables ; hébergement Cloudflare Pages | Remplacé par ADR-0010 (2026-10-20) |
@@ -22,3 +22,4 @@ Format : skill `writing-adr`. Un ADR accepté n'est jamais réécrit ; il est re
 | [0016](0016-i18n-fluent.md) | Internationalisation : Project Fluent (`fluent-bundle`), ressources intégrées (EF-33) | Accepté |
 | [0017](0017-scenarios-mesure-binaire-lab.md) | Scénarios de mesure dans un binaire séparé `pandora-lab` (P-4) ; profilage Tracy hors du build livré | Accepté |
 | [0018](0018-ephemerides-horizons-maintenu-anise-differe.md) | Éphémérides en E1.1 : ADR-0004 maintenu, ANISE + DE440 différés (P-1) | Accepté |
+| [0019](0019-masses-tests-binaire-f64-hors-git.md) | États des masses-tests en binaire f64, générés hors git (cache local), échantillon versionné (D47) | Accepté (2026-10-28) |

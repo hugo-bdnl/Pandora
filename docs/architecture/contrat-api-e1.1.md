@@ -262,6 +262,9 @@ pub mod stellar;     // relations d'etoiles.md (EF-18, EF-19)
 
 ## `pandora-data` (P2 ; `stars.rs` en R3) — ADR-0004
 
+Masses-tests : format binaire, jeu complet hors git, repli sur l'échantillon et jeu chargé exposé (`Full` | `Sample`) :
+[ADR-0019](../adr/0019-masses-tests-binaire-f64-hors-git.md).
+
 ```rust
 pub struct DataRoot { /* dossier contenant data/ et assets/ */ }
 pub fn locate_root(explicit: Option<&std::path::Path>, exe_dir: &std::path::Path) -> Result<DataRoot, DataError>; // règle § 5 de workspace-e1.1.md
