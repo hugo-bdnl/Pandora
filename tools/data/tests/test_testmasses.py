@@ -126,8 +126,105 @@ class RecipeTests(unittest.TestCase):
         fetched = testmasses.fetch_object(horizons.Client(min_interval_s=0.0, transport=server), candidate, encounters)
         self.assertEqual(fetched.e_sol_jd, self.E_SOL)
         self.assertTrue(fetched.candidate.nongravitational)
-        self.assertEqual(fetched.requests, 4)  # sonde, jambe avant, segment arriere, fenetre
+        self.assertEqual(fetched.requests, 3)  # jambe avant, segment arriere, fenetre (la fenetre porte l'en-tete : pas de sonde)
         self.assertEqual(len(fetched.epochs), 101 + 5 - 0)
+
+    def test_a_window_straddling_e_sol_is_split_at_e_sol(self) -> None:
+        window = (2459213.5, 2459217.5)  # E_sol (2459215.5) est le 3e des 5 jours
+        requests = testmasses.plan_requests(testmasses.asteroid_epoch_jds(), "1 y", self.E_SOL, [window])
+        days = [r for r in requests if r.kind == "list" and window[0] <= r.jds[0] <= window[1]]
+        self.assertEqual([r.jds for r in days], [(2459213.5, 2459214.5), (2459215.5, 2459216.5, 2459217.5)])
+        self.assertTrue(all(day >= self.E_SOL for day in days[1].jds))  # jambe directe : aucun aller-retour
+
+    def test_a_window_entirely_after_e_sol_or_before_it_is_one_request_from_its_first_day(self) -> None:
+        after = testmasses.plan_requests(testmasses.asteroid_epoch_jds(), "1 y", self.E_SOL, [(2462238.5, 2462242.5)])
+        self.assertIn((2462238.5, 2462239.5, 2462240.5, 2462241.5, 2462242.5), [r.jds for r in after])
+        before = testmasses.plan_requests(testmasses.asteroid_epoch_jds(), "1 y", self.E_SOL, [(2447994.5, 2447998.5)])
+        self.assertIn((2447994.5, 2447995.5, 2447996.5, 2447997.5, 2447998.5), [r.jds for r in before])
+
+    def test_e_sol_before_1976_makes_one_forward_request_and_one_per_window(self) -> None:
+        grid = testmasses.asteroid_epoch_jds()
+        e_sol = 2439875.5  # 1968, comme 1P
+        requests = testmasses.plan_requests(grid, "1 y", e_sol, self.WINDOWS)
+        self.assertEqual(len(requests), 1 + len(self.WINDOWS))
+        self.assertEqual((requests[0].kind, requests[0].jds), ("step", tuple(grid)))
+        self.assertEqual([r.jds[0] for r in requests[1:]], [w[0] for w in self.WINDOWS])
+
+    def test_e_sol_after_2076_has_no_forward_leg_and_cuts_the_backward_leg_at_windows(self) -> None:
+        grid = testmasses.asteroid_epoch_jds()
+        e_sol = 2480000.5
+        self.assertEqual(testmasses.plan_requests(grid, "1 y", e_sol, [])[0].jds, tuple(grid))
+        self.assertEqual(len(testmasses.plan_requests(grid, "1 y", e_sol, [])), 1)
+        requests = testmasses.plan_requests(grid, "1 y", e_sol, self.WINDOWS)
+        self.assertTrue(all(r.jds[-1] < e_sol for r in requests))
+        steps = [r for r in requests if r.jds[0] in grid]
+        self.assertEqual(sum(len(r.jds) for r in steps), len(grid) - len([d for d in grid if self._in_window(d)]))
+        for r in steps:
+            for w0, w1 in self.WINDOWS:
+                self.assertFalse(any(a < w1 and b > w0 for a, b in zip(r.jds, r.jds[1:])))
+
+    def _in_window(self, jd: float) -> bool:
+        return any(a <= jd <= b for a, b in self.WINDOWS)
+
+    def test_a_comet_with_windows_requests_every_date_with_the_32_day_step(self) -> None:
+        grid = testmasses.comet_epoch_jds()
+        e_sol = 2460462.5  # Encke
+        windows = [(2455000.5, 2455003.5), (2470000.5, 2470002.5)]
+        requests = testmasses.plan_requests(grid, "32 d", e_sol, windows)
+        forward = requests[0]
+        self.assertEqual((forward.kind, forward.step), ("step", "32 d"))
+        self.assertGreaterEqual(forward.jds[0], e_sol)
+        self.assertEqual(forward.jds, tuple(d for d in grid if d >= e_sol))
+        requested = {d for r in requests for d in r.jds}
+        outside = [d for d in grid if not any(a <= d <= b for a, b in windows)]
+        self.assertTrue(set(outside) <= requested)
+        for r in requests:
+            for w0, w1 in windows:
+                self.assertFalse(r.kind == "step" and r.jds[0] < e_sol and any(a < w1 and b > w0 for a, b in zip(r.jds, r.jds[1:])))
+        self.assertEqual(len([r for r in requests if r.kind == "list" and r.jds[0] in (w[0] for w in windows)]), 2)
+
+    def test_adjacent_windows_leave_the_date_between_them_as_a_request_of_its_own(self) -> None:
+        grid = testmasses.asteroid_epoch_jds()
+        d = testmasses.jd_july_2(1990)
+        windows = [(d - 3.0, d - 1.0), (d + 1.0, d + 3.0)]
+        requests = testmasses.plan_requests(grid, "1 y", 2480000.5, windows)
+        self.assertIn((d,), [r.jds for r in requests])
+        before = [r for r in requests if r.jds[-1] == testmasses.jd_july_2(1989)]
+        after = [r for r in requests if r.jds[0] == testmasses.jd_july_2(1991)]
+        self.assertEqual((len(before), len(after)), (1, 1))
+        # deux fenêtres collées (aucun jour entre elles) : deux requêtes de jours, aucune date de grille perdue
+        touching = testmasses.plan_requests(grid, "1 y", 2480000.5, [(d - 3.0, d - 1.0), (d, d + 2.0)])
+        self.assertTrue({e for r in touching for e in r.jds} >= {x for x in grid if not (d - 3.0 <= x <= d + 2.0)})
+
+    def test_no_probe_when_the_first_useful_request_carries_the_header(self) -> None:
+        server = SmartServer("JPL#220", self.E_SOL, NONGRAV)
+        candidate = Candidate("99942", "Apophis", "pha", "asteroid", 19.1, False, None)
+        encounters = [2462240.407091969, 2462241.105770423]
+        fetched = testmasses.fetch_object(horizons.Client(min_interval_s=0.0, transport=server), candidate, encounters)
+        self.assertEqual(len(server.requests), 3)  # jambe avant, segment arrière, fenêtre ; plus de sonde
+        self.assertEqual(server.requests[0][1], tuple(2462238.5 + k for k in range(5)))  # 1re requête = la fenêtre
+        self.assertEqual((fetched.requests, fetched.e_sol_jd, fetched.candidate.nongravitational), (3, self.E_SOL, True))
+        plain = SmartServer("JPL#220", self.E_SOL)
+        again = testmasses.fetch_object(
+            horizons.Client(min_interval_s=0.0, transport=plain), Candidate("433", "Eros", "neo", "asteroid", 10.0, False, None), []
+        )
+        self.assertEqual((len(plain.requests), again.requests), (3, 3))  # sans fenêtre : la sonde reste (E_sol inconnu)
+        self.assertEqual(plain.requests[0][1], (testmasses.asteroid_epoch_jds()[-1],))
+
+    def test_the_straddling_window_rows_come_from_the_direct_legs(self) -> None:
+        server = SmartServer("JPL#220", self.E_SOL)
+        candidate = Candidate("1", "n", "pha", "asteroid", 10.0, False, None)
+        fetched = testmasses.fetch_object(
+            horizons.Client(min_interval_s=0.0, transport=server), candidate, [2459215.1]
+        )
+        window = fetched.windows[0]
+        self.assertTrue(window[0] < self.E_SOL <= window[1])
+        starts = [r[1][0] for r in server.requests if r[1][0] >= window[0] and r[1][-1] <= window[1]]
+        # la requête de tête (fenêtre entière, lue avant de connaître E_sol) est perdue : une requête de plus, rare ; les
+        # deux requêtes retenues commencent à w0 et à E_sol
+        self.assertEqual(sorted(set(starts)), [window[0], self.E_SOL])
+        self.assertEqual(starts.count(window[0]), 2)
+        self.assertEqual(fetched.requests, len(server.requests))
 
     def test_nongravitational_flag_from_the_header_block(self) -> None:
         self.assertFalse(horizons.nongravitational("EPOCH= 1\n"))

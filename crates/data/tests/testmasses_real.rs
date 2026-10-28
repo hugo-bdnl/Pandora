@@ -1,24 +1,39 @@
 //! CA-25 (lot P2), volet masses-tests : format, source par objet, date d'extraction, règle d'époque de départ
 //! (masses-tests-donnees.md § 3.2 et § 5), sur les données réelles de `data/testmasses/`.
 //!
-//! `data/testmasses/` contient l'échantillon généré par `tools/data/cli.py testmasses --per-population 2 --include
-//! 99942,101955,433,65803` ; la liste complète de 10 000 objets se génère avec la même commande sans option.
+//! **Ces tests lisent explicitement l'échantillon** (`TestMassSet::Sample`, ADR-0019), jamais `data/testmasses/full/`,
+//! qu'il soit présent ou non : le résultat ne dépend pas de la machine. `data/testmasses/` contient l'échantillon généré
+//! par `tools/data/cli.py testmasses --sample` (2 objets par population + 99942, 101955, 433, 65803) ; le jeu complet de
+//! 10 000 objets se génère par `tools/data/cli.py testmasses` (nuit).
 
 use std::path::{Path, PathBuf};
 
 use pandora_data::testmasses::{
-    FIRST_TESTMASS_OBJECT_ID, TestMassKind, load_index, load_year, start_epoch,
+    FIRST_TESTMASS_OBJECT_ID, TestMassIndex, TestMassKind, TestMassSet, load_index_of, load_year,
+    start_epoch,
 };
 use pandora_data::{DataRoot, DataSet, FIRST_RUNTIME_OBJECT_ID, load, locate_root};
 use pandora_model::Provenance;
 
 const DAY_S: f64 = 86_400.0;
+/// Garde de non-régression de la chaîne d'extraction (pas une tolérance physique : `tolerances.md` ne fixe rien ici). Un
+/// biais de 50 m en position à 1 au correspond à 50 m x (v / r = 30 km/s / 1,5e11 m = 2e-7 s^-1) = 1e-5 m/s ; borne à
+/// 2e-5 m/s, pour un maximum mesuré de 7e-6 m/s (Apophis, jambe arrière, biais d'aller-retour de 31 m).
+const MAX_VELOCITY_GAP_M_PER_S: f64 = 2.0e-5;
 
 fn real() -> (DataRoot, DataSet) {
     let dir: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let root = locate_root(Some(&dir), Path::new(".")).expect("racine");
     let ds = load(&root).expect("chargement");
     (root, ds)
+}
+
+fn sample_index(root: &DataRoot, ds: &DataSet) -> TestMassIndex {
+    let index =
+        load_index_of(root, &ds.sources, TestMassSet::Sample).expect("index de l'échantillon");
+    assert_eq!(index.set, TestMassSet::Sample);
+    assert!(index.fallback.is_none());
+    index
 }
 
 /// 00:00 TDB du jour civil `year-month-day` (calendrier de `pandora_data::calendar`).
@@ -30,8 +45,15 @@ fn tdb_s(year: i32, month: u32, day: u32) -> f64 {
 #[test]
 fn the_list_is_frozen_with_its_query_date_and_every_object_has_a_jpl_source_and_extraction_date() {
     let (root, ds) = real();
-    let index = load_index(&root, &ds.sources).unwrap();
+    let index = sample_index(&root, &ds);
     assert!(index.entries.len() >= 16);
+    assert_eq!(index.recipe_version, 1);
+    assert_eq!(index.horizons_api_version, "1.2");
+    assert_eq!(
+        index.files.len(),
+        101,
+        "une empreinte par année 1976 à 2076"
+    );
     assert_eq!(index.queried_utc.len(), 10);
     assert_eq!(index.sbq_signature_version, "1.0");
     for e in &index.entries {
@@ -52,7 +74,7 @@ fn the_list_is_frozen_with_its_query_date_and_every_object_has_a_jpl_source_and_
 #[test]
 fn population_kinds_and_non_gravitational_flags_follow_sbdb() {
     let (root, ds) = real();
-    let index = load_index(&root, &ds.sources).unwrap();
+    let index = sample_index(&root, &ds);
     let find = |d: &str| index.entries.iter().find(|e| e.designation == d).unwrap();
     assert_eq!(find("1P").kind, TestMassKind::Comet);
     assert_eq!(find("99942").kind, TestMassKind::Asteroid);
@@ -68,7 +90,7 @@ fn population_kinds_and_non_gravitational_flags_follow_sbdb() {
 #[test]
 fn a_year_file_holds_the_year_epoch_for_asteroids_and_the_32_day_grid_for_comets() {
     let (root, ds) = real();
-    let index = load_index(&root, &ds.sources).unwrap();
+    let index = sample_index(&root, &ds);
     let year = load_year(&root, 2026, &index).unwrap();
     let id_of = |d: &str| {
         index
@@ -102,7 +124,7 @@ fn a_year_file_holds_the_year_epoch_for_asteroids_and_the_32_day_grid_for_comets
 fn apophis_2029_starts_from_the_window_edge_not_from_the_year_epoch() {
     // masses-tests-donnees.md § 5 : « Apophis : T0 = 2029-01-01, état dérivé depuis le bord 2029-04-12 et non depuis E_2029 ».
     let (root, ds) = real();
-    let index = load_index(&root, &ds.sources).unwrap();
+    let index = sample_index(&root, &ds);
     let apophis = index
         .entries
         .iter()
@@ -142,7 +164,7 @@ fn apophis_2029_starts_from_the_window_edge_not_from_the_year_epoch() {
 #[test]
 fn every_stored_epoch_of_an_object_with_a_window_day_is_listed_and_loading_is_deterministic() {
     let (root, ds) = real();
-    let index = load_index(&root, &ds.sources).unwrap();
+    let index = sample_index(&root, &ds);
     let a = load_year(&root, 2029, &index).unwrap();
     let b = load_year(&root, 2029, &index).unwrap();
     assert_eq!(a.objects, b.objects);
@@ -167,12 +189,12 @@ fn every_stored_epoch_of_an_object_with_a_window_day_is_listed_and_loading_is_de
 }
 
 #[test]
-fn a_year_without_a_file_is_an_io_error_and_no_other_year_is_read() {
+fn a_year_outside_the_index_files_is_refused_and_no_other_year_is_read() {
     let (root, ds) = real();
-    let index = load_index(&root, &ds.sources).unwrap();
+    let index = sample_index(&root, &ds);
     assert!(matches!(
         load_year(&root, 1900, &index),
-        Err(pandora_data::DataError::Io { .. })
+        Err(pandora_data::DataError::Schema { .. })
     ));
 }
 
@@ -182,13 +204,14 @@ fn a_year_without_a_file_is_an_io_error_and_no_other_year_is_read() {
 #[test]
 fn stored_states_match_direct_horizons_requests_to_a_few_tens_of_metres() {
     let (root, ds) = real();
-    let index = load_index(&root, &ds.sources).unwrap();
+    let index = sample_index(&root, &ds);
     let text = std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/horizons-testmasses-direct.csv"),
     )
     .unwrap();
     let mut checked = 0;
     let mut worst_m: f64 = 0.0;
+    let mut worst_v: f64 = 0.0;
     for line in text.lines().filter(|l| !l.starts_with('#')) {
         let f: Vec<&str> = line.split(',').collect();
         let designation = f[0].trim_end_matches(';');
@@ -217,8 +240,25 @@ fn stored_states_match_direct_horizons_requests_to_a_few_tens_of_metres() {
             .sqrt();
         worst_m = worst_m.max(d);
         assert!(d <= 50.0, "{designation} JD {} : {d} m", f[1]);
+        let direct_v: Vec<f64> = f[5..8]
+            .iter()
+            .map(|s| s.parse::<f64>().unwrap() * 1000.0)
+            .collect();
+        let dv = (0..3)
+            .map(|i| {
+                let dx = stored.state.velocity_m_per_s[i] - direct_v[i];
+                dx * dx
+            })
+            .sum::<f64>()
+            .sqrt();
+        worst_v = worst_v.max(dv);
+        assert!(
+            dv <= MAX_VELOCITY_GAP_M_PER_S,
+            "{designation} JD {} : {dv} m/s",
+            f[1]
+        );
         checked += 1;
     }
     assert_eq!(checked, 19);
-    eprintln!("écart maximal à la requête directe : {worst_m:.1} m");
+    eprintln!("écart maximal à la requête directe : {worst_m:.1} m, {worst_v:.2e} m/s");
 }

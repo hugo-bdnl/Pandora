@@ -73,6 +73,35 @@ class ClientTests(unittest.TestCase):
             self.assertEqual(len(good.table(url).rows), 2)
             self.assertEqual(len(list(Path(tmp).glob("*.json"))), 1)
 
+    def test_a_corrupted_cache_entry_is_redone_instead_of_raising(self) -> None:
+        url = horizons.url_for_range("10", 2442778.5, 2442779.5)
+        entries = {
+            "json illisible": "{ pas du json",
+            "fichier vide": "",
+            "octets invalides": b"\xff\xfe\x00",
+            "cle response absente": json.dumps({"fetched_utc": "2026-01-01", "url": url}),
+            "cle fetched_utc absente": json.dumps({"response": {"result": "x"}}),
+            "racine non objet": json.dumps([1, 2]),
+            "reponse invalide": json.dumps({"fetched_utc": "2026-01-01", "response": {"result": "Multiple matches"}}),
+        }
+        for what, content in entries.items():
+            with self.subTest(what), tempfile.TemporaryDirectory() as tmp:
+                server = FakeServer()
+                client = horizons.Client(Path(tmp), 0.0, transport=server)
+                path = client._cache_path(url)
+                assert path is not None
+                path.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
+                self.assertEqual(len(client.table(url).rows), 2)
+                self.assertEqual(len(server.requests), 1, "refait une fois")
+                replay = horizons.Client(Path(tmp), 0.0, transport=lambda u: 1 / 0)
+                self.assertEqual(len(replay.table(url).rows), 2)  # l'entrée refaite est valide
+
+    def test_the_api_version_of_the_answer_is_exposed(self) -> None:
+        url = horizons.url_for_range("10", 2442778.5, 2442779.5)
+        self.assertEqual(horizons.Client(min_interval_s=0.0, transport=FakeServer()).table(url).api_version, "1.2")
+        bare = horizons.Client(min_interval_s=0.0, transport=lambda u: json.dumps({"result": fake_result("10", 2442778.5, 2442778.5)}))
+        self.assertEqual(bare.table(url).api_version, "")
+
     def test_transient_errors_are_retried_then_reported(self) -> None:
         calls = [0]
 

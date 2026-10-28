@@ -12,6 +12,13 @@ pub enum DataError {
     Schema { path: String, message: String },
     /// Date hors de la plage de T0 (D42 : 1976-01-01 à 2076-12-31 TDB) ou non finie.
     OutOfRange { t_tdb_s: f64 },
+    /// L'empreinte SHA-256 du fichier diffère de celle de l'index (ADR-0019 : pas de mélange entre générations ni entre
+    /// échantillon et jeu complet). `path` est relatif à la racine, empreintes en hexadécimal.
+    DigestMismatch {
+        path: String,
+        expected: String,
+        actual: String,
+    },
     /// Le fichier ne cite aucune source, ou une source absente de `data/sources.json` (ENF-12).
     MissingSource { path: String },
 }
@@ -33,10 +40,11 @@ impl DataError {
             Self::Schema { .. } => "data-schema",
             Self::OutOfRange { .. } => "data-out-of-range",
             Self::MissingSource { .. } => "data-missing-source",
+            Self::DigestMismatch { .. } => "data-digest-mismatch",
         }
     }
 
-    /// Arguments du message : `path`, `message`, `t_tdb_s`.
+    /// Arguments du message : `path`, `message`, `t_tdb_s`, `expected`, `actual`.
     pub fn message_args(&self) -> Vec<(String, String)> {
         let pair = |k: &str, v: &str| (k.to_owned(), v.to_owned());
         match self {
@@ -46,6 +54,15 @@ impl DataError {
             }
             Self::OutOfRange { t_tdb_s } => vec![pair("t_tdb_s", &t_tdb_s.to_string())],
             Self::MissingSource { path } => vec![pair("path", path)],
+            Self::DigestMismatch {
+                path,
+                expected,
+                actual,
+            } => vec![
+                pair("path", path),
+                pair("expected", expected),
+                pair("actual", actual),
+            ],
         }
     }
 
@@ -72,12 +89,17 @@ mod tests {
             DataError::schema("b", "oups"),
             DataError::OutOfRange { t_tdb_s: 1.5 },
             DataError::MissingSource { path: "c".into() },
+            DataError::DigestMismatch {
+                path: "d".into(),
+                expected: "e".into(),
+                actual: "f".into(),
+            },
         ];
         let keys: Vec<_> = all.iter().map(DataError::message_key).collect();
         let mut sorted = keys.clone();
         sorted.sort_unstable();
         sorted.dedup();
-        assert_eq!(sorted.len(), 5);
+        assert_eq!(sorted.len(), 6);
         assert!(keys.iter().all(|k| k.starts_with("data-")));
         assert!(all[0].message_args().is_empty());
         assert_eq!(
@@ -91,5 +113,6 @@ mod tests {
             all[3].message_args(),
             vec![("t_tdb_s".to_owned(), "1.5".to_owned())]
         );
+        assert_eq!(all[5].message_args().len(), 3);
     }
 }

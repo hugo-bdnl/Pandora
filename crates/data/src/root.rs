@@ -13,6 +13,10 @@ use crate::stars::StarCatalog;
 
 /// Fichier dont la présence désigne une racine de données (même marqueur que `app::paths::ROOT_MARKER`).
 pub const ROOT_MARKER: &str = "data/sources.json";
+/// Plafond de taille d'un fichier de `data/` lu en mémoire. Les plus gros fichiers légitimes : `index.json` du jeu complet
+/// (10 000 objets, ≈ 5 Mo) et un `.bin` annuel (≈ 1,2 Mo en moyenne, 3 Mo au plus avec fenêtres et bords) ; 32 Mio laissent
+/// une marge de plus d'un ordre de grandeur sans permettre une allocation arbitraire.
+pub const MAX_FILE_BYTES: u64 = 32 << 20;
 /// Nombre maximal d'ancêtres examinés au-dessus du dossier de l'exécutable.
 pub const MAX_ANCESTORS: usize = 4;
 
@@ -49,17 +53,51 @@ impl DataRoot {
     }
 
     /// Lit un fichier de `data/` (chemin relatif à la racine, séparateur `/`) et calcule son empreinte SHA-256.
+    /// Refuse (`Io`) un fichier de plus de `MAX_FILE_BYTES` : la taille est lue avant le fichier.
     pub(crate) fn read(&self, rel: &str) -> Result<(Vec<u8>, FileDigest), DataError> {
-        let bytes = std::fs::read(self.dir.join(rel)).map_err(|e| DataError::Io {
+        self.read_limited(rel, MAX_FILE_BYTES)
+    }
+
+    pub(crate) fn read_limited(
+        &self,
+        rel: &str,
+        max_bytes: u64,
+    ) -> Result<(Vec<u8>, FileDigest), DataError> {
+        let io = |message: String| DataError::Io {
             path: rel.to_owned(),
-            message: e.to_string(),
-        })?;
+            message,
+        };
+        let path = self.dir.join(rel);
+        let len = std::fs::metadata(&path)
+            .map_err(|e| io(e.to_string()))?
+            .len();
+        if len > max_bytes {
+            return Err(io(format!(
+                "{len} octets, plus que le plafond de {max_bytes} octets (fichier de données anormal)"
+            )));
+        }
+        let bytes = std::fs::read(&path).map_err(|e| io(e.to_string()))?;
         let sha256: [u8; 32] = Sha256::digest(&bytes).into();
         let digest = FileDigest {
             path: rel.to_owned(),
             sha256,
         };
         Ok((bytes, digest))
+    }
+}
+
+impl DataRoot {
+    /// `Ok(true)` si le chemin existe, `Ok(false)` s'il est absent ; toute autre erreur d'accès (droits…) est une `Io`
+    /// (ADR-0019 point 4 : seule l'absence déclenche le repli sur l'échantillon).
+    pub(crate) fn exists(&self, rel: &str) -> Result<bool, DataError> {
+        match std::fs::metadata(self.dir.join(rel)) {
+            Ok(_) => Ok(true),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+            Err(e) => Err(DataError::Io {
+                path: rel.to_owned(),
+                message: e.to_string(),
+            }),
+        }
     }
 }
 
@@ -95,13 +133,19 @@ pub(crate) mod test_support {
 
     /// Racine temporaire contenant les fichiers donnés (chemin relatif, texte) ; `data/sources.json` est le marqueur.
     pub fn root_with(name: &str, files: &[(&str, &str)]) -> DataRoot {
+        let bytes: Vec<(&str, &[u8])> = files.iter().map(|(r, t)| (*r, t.as_bytes())).collect();
+        root_with_bytes(name, &bytes)
+    }
+
+    /// Comme `root_with`, pour des fichiers binaires.
+    pub fn root_with_bytes(name: &str, files: &[(&str, &[u8])]) -> DataRoot {
         let dir = std::env::temp_dir().join(format!("pandora-data-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("data")).expect("dossier temporaire");
-        for (rel, text) in files {
+        for (rel, content) in files {
             let path = dir.join(rel);
             std::fs::create_dir_all(path.parent().expect("parent")).expect("sous-dossier");
-            std::fs::write(path, text).expect("fichier");
+            std::fs::write(path, content).expect("fichier");
         }
         DataRoot { dir }
     }
@@ -135,6 +179,31 @@ mod tests {
         assert_eq!(locate_root(None, root.dir()).unwrap(), root);
         assert_eq!(locate_root(None, &deep4).unwrap(), root);
         assert_eq!(locate_root(None, &deep5), Err(DataError::RootNotFound));
+    }
+
+    #[test]
+    fn exists_tells_absent_from_present_without_reading() {
+        let root = root_with("loc-d", &[(ROOT_MARKER, "[]")]);
+        assert_eq!(root.exists(ROOT_MARKER), Ok(true));
+        assert_eq!(root.exists("data/absent.json"), Ok(false));
+        assert_eq!(root.exists("data"), Ok(true));
+    }
+
+    #[test]
+    fn a_file_above_the_ceiling_is_refused_before_being_read() {
+        let root = root_with(
+            "loc-e",
+            &[(ROOT_MARKER, "[]"), ("data/big.bin", "0123456789")],
+        );
+        assert!(root.read_limited("data/big.bin", 10).is_ok());
+        match root.read_limited("data/big.bin", 9) {
+            Err(DataError::Io { path, message }) => {
+                assert_eq!(path, "data/big.bin");
+                assert!(message.contains("plafond"), "{message}");
+            }
+            other => panic!("{other:?}"),
+        }
+        const { assert!(MAX_FILE_BYTES >= 8 << 20 && MAX_FILE_BYTES <= 64 << 20) };
     }
 
     #[test]

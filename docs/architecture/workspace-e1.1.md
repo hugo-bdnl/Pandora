@@ -79,7 +79,7 @@ Fichiers et modules par crate (L0 les crée tous) :
 | `model` | `ids.rs` (dont `Selection`, `MessageKey`, `FileDigest`), `quantity.rs`, `provenance.rs`, `object.rs`, `store.rs`, `category.rs`, `region.rs`, `source.rs`, `state_vector.rs` (dont `SelectedState`) | Nouveau (P7) |
 | `events` | `envelope.rs`, `change.rs`, `registry.rs`, `scheduler.rs`, `log.rs`, `report.rs` | Réécrit d'après la référence TS (P5) |
 | `content` | `categories/{star,planet,dwarf_planet,moon,asteroid,test_mass,spawned}.rs`, `events/{modify,remove,spawn,impact,set_fidelity}.rs`, `impact/{energy,crater,regime,roche}.rs`, `stellar.rs` (EF-18), `builtin.rs` | Nouveau (P5, P6, P7) |
-| `data` | `root.rs`, `sources.rs`, `bodies.rs`, `ephemeris.rs`, `testmasses.rs`, `initial.rs`, `stars.rs` (R3) | Nouveau (P2, R3) |
+| `data` | `root.rs`, `sources.rs`, `bodies.rs`, `ephemeris.rs`, `testmasses.rs` (+ `testmasses/binary.rs`, ADR-0019), `initial.rs`, `calendar.rs`, `stars.rs` (R3) | Nouveau (P2, R3) |
 | `scenario` | `format.rs`, `parse.rs`, `write.rs`, `migrate.rs`, `validate.rs` | Nouveau (P8) |
 | `world` | `world.rs`, `region/{mod,nbody,analytic,frozen}.rs`, `time.rs`, `snapshots.rs`, `frame_state.rs`, `host.rs` | Nouveau (P3, P4, P7) |
 | `sim-cli` | `main.rs`, `args.rs`, `run_cmd.rs`, `bench_cmd.rs`, `procgen_cmd.rs` | Porté (P1) |

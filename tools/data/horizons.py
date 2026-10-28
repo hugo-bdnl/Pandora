@@ -68,6 +68,7 @@ class Table:
     url: str
     fetched_utc: str
     result: str = ""  # texte complet de la réponse (en-tête de la solution : EPOCH=, forces non gravitationnelles)
+    api_version: str = ""  # `signature.version` de l'API Horizons (ADR-0019 : consigné dans l'index)
 
 
 def jd_to_tdb_s(jd_tdb: float) -> float:
@@ -169,17 +170,18 @@ class Client:
         """Réponse JSON de l'API et date UTC de la requête (celle du cache en cas de rejeu).
 
         `check` valide la réponse (il lève `HorizonsError`) : une réponse invalide n'entre jamais dans le cache, et une
-        entrée de cache invalide est refaite.
+        entrée de cache illisible (JSON ou UTF-8 invalide, clé absente) ou invalide est refaite, jamais fatale.
         """
         path = self._cache_path(url)
         if path is not None and path.is_file():
-            cached = json.loads(path.read_text(encoding="utf-8"))
             try:
+                cached = json.loads(path.read_text(encoding="utf-8"))
+                response, fetched = cached["response"], cached["fetched_utc"]
                 if check is not None:
-                    check(cached["response"])
-                return cached["response"], cached["fetched_utc"]
-            except HorizonsError:
-                pass
+                    check(response)
+                return response, fetched
+            except (OSError, ValueError, KeyError, TypeError, HorizonsError):
+                pass  # entrée illisible, incomplète ou invalide (écriture interrompue, disque) : refaite ci-dessous
         delay = 2.0
         for attempt in range(self.retries + 1):
             self._throttle()
@@ -214,7 +216,9 @@ class Client:
 
         response, fetched = self.get_json(url, check)
         target, source, rows = parse_result(response["result"])
-        return Table(target, source, rows, url, fetched, response["result"])
+        signature = response.get("signature")
+        version = str(signature.get("version", "")) if isinstance(signature, dict) else ""
+        return Table(target, source, rows, url, fetched, response["result"], version)
 
 
 _EPOCH = re.compile(r"EPOCH=\s*([0-9.]+)")

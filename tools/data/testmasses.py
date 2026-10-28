@@ -10,17 +10,15 @@ Non fait ici (voir tools/data/README.md) : la fermeture par propagation (§ 3.4 
 
 from __future__ import annotations
 
-import json
 import math
 import urllib.parse
 from dataclasses import dataclass, field
 from datetime import date
-from pathlib import Path
 from typing import Callable, Optional
 
 from .ephemeris import _J2000_ORDINAL, jd_of_jan_1
 from .horizons import (
-    TLIST_MAX, Client, HorizonsError, jd_to_tdb_s, nongravitational, solution_epoch_jd, url_for_list, url_for_range,
+    TLIST_MAX, Client, HorizonsError, Table, jd_to_tdb_s, nongravitational, solution_epoch_jd, url_for_list, url_for_range,
 )
 
 SBQ_URL = "https://ssd-api.jpl.nasa.gov/sbdb_query.api"
@@ -32,10 +30,6 @@ COMET_STEP_D = 32
 COMET_COUNT = 1153  # k = 0..1152, dernière : 2076-12-21
 ENCOUNTER_AU = 0.05
 MAX_CONDITION_CODE = 5
-INDEX_FORMAT = "pandora-testmasses-index"
-YEAR_FORMAT = "pandora-testmasses-year"
-VERSION = 1
-NEWLINE = chr(10)
 SBQ_FIELDS = "pdes,full_name,H,condition_code,prefix,GM"
 
 
@@ -88,7 +82,8 @@ class Fetched:
     epochs: list[tuple[float, list[float]]] = field(default_factory=list)  # (JD, état SI)
     windows: list[tuple[float, float]] = field(default_factory=list)  # en JD
     e_sol_jd: float = 0.0  # époque de la solution d'orbite (en-tête Horizons)
-    requests: int = 0  # requêtes Horizons de l'objet, sonde comprise
+    requests: int = 0  # requêtes Horizons de l'objet (une sonde d'une date si aucune fenêtre ne porte l'en-tête)
+    api_version: str = ""  # `signature.version` de l'API Horizons
 
 
 def _num(value: Optional[str]) -> Optional[float]:
@@ -191,6 +186,18 @@ def _window_between(a: float, b: float, windows: list[tuple[float, float]]) -> b
     return any(w0 < b and w1 > a for w0, w1 in windows)
 
 
+def _window_days(w0: float, w1: float) -> list[float]:
+    return [w0 + k for k in range(int(round(w1 - w0)) + 1)]
+
+
+def _window_requests(w0: float, w1: float, e_sol_jd: float) -> list[Request]:
+    """Jours d'une fenêtre, en requêtes de 80 dates au plus. Une fenêtre à cheval sur `E_sol` est coupée en
+    [w0, dernier jour < E_sol] (requête commençant à w0) et [premier jour >= E_sol, w1] (jambe directe, sans aller-retour)."""
+    days = _window_days(w0, w1)
+    parts = [[d for d in days if d < e_sol_jd], [d for d in days if d >= e_sol_jd]]
+    return [Request("list", tuple(p[i : i + TLIST_MAX])) for p in parts for i in range(0, len(p), TLIST_MAX)]
+
+
 def plan_requests(
     grid: list[float], step: str, e_sol_jd: float, windows: list[tuple[float, float]]
 ) -> list[Request]:
@@ -199,25 +206,26 @@ def plan_requests(
     - Jambe avant : toutes les dates de la grille `>= E_sol`, une requête dont la première date est `>= E_sol`.
     - Jambe arrière : les dates de la grille `< E_sol` hors fenêtres, en segments sans rencontre entre deux dates
       consécutives (une requête par segment).
-    - Une requête (ou plusieurs de 80 jours au plus) par fenêtre, commençant à sa première date.
+    - Fenêtres : voir `_window_requests` (coupées à `E_sol` si elles le chevauchent).
     """
     out: list[Request] = []
     forward = [d for d in grid if d >= e_sol_jd]
     if forward:
         out.append(_grid_request(forward, step))
     runs: list[list[float]] = []
-    previous = None
-    for d in (d for d in grid if d < e_sol_jd and not _in_any(d, windows)):
-        contiguous = previous is not None and grid.index(previous) + 1 == grid.index(d)
-        if contiguous and not _window_between(previous, d, windows):
+    previous = None  # (position dans la grille, date) de la dernière date retenue
+    for position, d in enumerate(grid):
+        if d >= e_sol_jd or _in_any(d, windows):
+            continue
+        contiguous = previous is not None and previous[0] + 1 == position
+        if contiguous and not _window_between(previous[1], d, windows):
             runs[-1].append(d)
         else:
             runs.append([d])
-        previous = d
+        previous = (position, d)
     out += [_grid_request(run, step) for run in runs]
     for w0, w1 in windows:
-        days = [w0 + k for k in range(int(round(w1 - w0)) + 1)]
-        out += [Request("list", tuple(days[i : i + TLIST_MAX])) for i in range(0, len(days), TLIST_MAX)]
+        out += _window_requests(w0, w1, e_sol_jd)
     return out
 
 
@@ -228,38 +236,62 @@ def _grid_request(dates: list[float], step: str) -> Request:
 
 
 def fetch_object(client: Client, candidate: Candidate, encounters_jd: list[float]) -> Fetched:
-    """États Horizons de l'objet selon la recette du § 3.6 : une requête de sonde pour lire `E_sol` et le drapeau non
-    gravitationnel dans l'en-tête, puis `plan_requests`."""
+    """États Horizons de l'objet selon la recette du § 3.6.
+
+    `E_sol` et le drapeau non gravitationnel se lisent dans l'en-tête de la PREMIÈRE réponse. Avec une fenêtre de
+    rencontre, la première requête est la première requête de fenêtre (utile et indépendante de `E_sol` : elle commence
+    toujours à son premier jour) : aucune requête de sonde. Sans fenêtre, aucune requête du plan n'est indépendante de
+    `E_sol` (la jambe avant commence à la première date `>= E_sol`) : une requête d'une seule date (la dernière de la grille,
+    gardée comme ligne de données) lit l'en-tête. Prédire `E_sol` n'est pas possible : l'époque de SBDB (2461200.5 le
+    2026-10-28 pour 99942, 433, 15, 911) n'est pas celle de la solution qu'utilise Horizons (2459215.5, 2453311.5,
+    2457933.5, 2458516.5).
+    """
     windows = encounter_windows(encounters_jd)
     if candidate.kind == "asteroid":
         grid, step = asteroid_epoch_jds(), "1 y"
     else:
         grid, step = comet_epoch_jds(), f"{COMET_STEP_D} d"
-    probe = client.table(url_for_list(candidate.command, [grid[-1]]))
-    tables = [probe]
-    e_sol = solution_epoch_jd(probe.result)
+    done: dict[str, Table] = {}
+
+    def get(request: Request) -> Table:
+        url = request.url(candidate.command)
+        if url not in done:
+            table = client.table(url)
+            if [r.jd_tdb for r in table.rows] != list(request.jds):
+                raise HorizonsError(
+                    f"{candidate.designation} : {len(table.rows)} lignes reçues pour {len(request.jds)} dates demandées"
+                )
+            done[url] = table
+        return done[url]
+
+    # La première requête de la première fenêtre commence à son premier jour quel que soit E_sol. Elle n'est perdue que si la
+    # fenêtre chevauche E_sol (le plan la coupe alors en deux requêtes) : une requête de plus, rare.
+    if windows:
+        header = get(Request("list", tuple(_window_days(*windows[0])[:TLIST_MAX])))
+    else:
+        header = get(Request("list", (grid[-1],)))
+    e_sol = solution_epoch_jd(header.result)
     rows: dict[float, list[float]] = {}
     for request in plan_requests(grid, step, e_sol, windows):
-        table = client.table(request.url(candidate.command))
-        if [r.jd_tdb for r in table.rows] != list(request.jds):
-            raise HorizonsError(
-                f"{candidate.designation} : {len(table.rows)} lignes reçues pour {len(request.jds)} dates demandées"
-            )
-        tables.append(table)
-        for row in table.rows:
+        for row in get(request).rows:
             rows.setdefault(row.jd_tdb, row.state_si)
+    tables = list(done.values())
     sources = {t.source for t in tables}
     if len(sources) != 1:
         raise HorizonsError(f"{candidate.designation} : sources différentes {sorted(sources)}")
     source = sources.pop()
     if not source.startswith("JPL#"):
         raise HorizonsError(f"{candidate.designation} : source Horizons « {source} » autre que JPL# (§ 3.4 point 1)")
+    versions = {t.api_version for t in tables}
+    if len(versions) != 1:
+        raise HorizonsError(f"{candidate.designation} : versions de l'API Horizons différentes {sorted(versions)}")
     missing = [d for d in grid if d not in rows]
     if missing:
         raise HorizonsError(f"{candidate.designation} : dates de grille sans état : {missing[:3]}")
-    candidate.nongravitational = nongravitational(probe.result)
+    candidate.nongravitational = nongravitational(header.result)
     return Fetched(
-        candidate, source, max(t.fetched_utc for t in tables), sorted(rows.items()), windows, e_sol, len(tables)
+        candidate, source, max(t.fetched_utc for t in tables), sorted(rows.items()), windows, e_sol, len(tables),
+        versions.pop(),
     )
 
 
@@ -282,71 +314,21 @@ def year_epochs(fetched: Fetched, year: int) -> list[tuple[float, list[float]]]:
     return inside
 
 
-def index_document(fetched: list[Fetched], list_info: dict, source_ids: dict) -> dict:
-    objects = []
-    for k, f in enumerate(fetched):
-        c = f.candidate
-        gm = None
-        if c.gm_km3_s2 is not None:
-            gm = {"value": c.gm_km3_s2 * 1.0e9, "source": source_ids["sbdb"],
-                  "origin": "SBDB sbdb_query.api, champ GM (km^3/s^2) x 1e9"}
-        objects.append({
-            "id": FIRST_TESTMASS_ID + k, "designation": c.designation, "name": c.name, "population": c.population,
-            "kind": c.kind, "h_mag": c.h_mag, "horizons_command": c.command, "horizons_source": f.source,
-            "extracted_utc": f.extracted_utc, "source": source_ids["horizons"], "nongravitational": c.nongravitational,
-            "windows": [[jd_to_tdb_s(a), jd_to_tdb_s(b)] for a, b in f.windows], "gm_m3_per_s2": gm,
-        })
-    return {
-        "format": INDEX_FORMAT, "version": VERSION,
-        "list": {**list_info, "source": source_ids["sbdb"], "total": len(objects)},
-        "extraction": {"extracted_utc": max((f.extracted_utc for f in fetched), default="1970-01-01"),
-                       "source": source_ids["horizons"]},
-        "epochs": {
-            "asteroid_rule": "une epoque par an, le 2 juillet a 00:00 TDB, de 1976 a 2076 (masses-tests-donnees.md 3.2)",
-            "comet_origin_tdb_s": jd_to_tdb_s(COMET_FIRST_JD), "comet_step_s": COMET_STEP_D * 86400.0,
-        },
-        "objects": objects,
-    }
-
-
-def write_lines(path: Path, head: dict, key: str, items: list[dict]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    lines = ["{"] + [f"  {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}," for k, v in head.items()]
-    lines.append(f'  "{key}": [')
-    lines.append(",\n".join("    " + json.dumps(i, ensure_ascii=False) for i in items))
-    lines += ["  ]", "}"]
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    tmp.replace(path)
-
-
-def write_dataset(fetched: list[Fetched], out_dir: Path, list_info: dict, source_ids: dict) -> int:
-    document = index_document(fetched, list_info, source_ids)
-    head = {k: v for k, v in document.items() if k != "objects"}
-    write_lines(out_dir / "index.json", head, "objects", document["objects"])
-    written = 0
-    for year in range(FIRST_YEAR, LAST_YEAR + 1):
-        objects = []
-        for k, f in enumerate(fetched):
-            epochs = year_epochs(f, year)
-            if epochs:
-                objects.append({"id": FIRST_TESTMASS_ID + k,
-                                "epochs": [[jd_to_tdb_s(jd), *state] for jd, state in epochs]})
-        write_lines(out_dir / f"{year}.json", {"format": YEAR_FORMAT, "version": VERSION, "year": year}, "objects",
-                    objects)
-        written += 1
-    return written
+@dataclass
+class Selection:
+    fetched: list[Fetched]
+    list_info: dict  # `queried_utc` et `sbq_signature_version` de la liste figée
+    exclusions: list[str]
 
 
 def build(
     client: Client,
-    out_dir: Path,
-    source_ids: dict,
     per_population: Optional[int] = None,
     include: tuple[str, ...] = (),
     log: Callable[[str], None] = print,
-) -> list[Fetched]:
-    """Sélection (§ 2), extraction (§ 3.2), remplacement des objets exclus (§ 3.4 point 1), écriture.
+) -> Selection:
+    """Sélection (§ 2), extraction (§ 3.2), remplacement des objets exclus (§ 3.4 point 1). L'écriture (`.bin` et index,
+    ADR-0019) est celle de `tmdataset`.
 
     Un objet dont la source Horizons n'est pas « JPL#… » est exclu et remplacé par le suivant de sa population ; si la
     population est épuisée (populations « toutes »), le manque passe à la ceinture principale (`overflow_to`).
@@ -400,8 +382,4 @@ def build(
             except HorizonsError as error:
                 exclusions.append(f"{designation} (include) : {error}")
                 log(f"EXCLU {exclusions[-1]}")
-    list_info = {"queried_utc": queried_utc, "sbq_signature_version": "1.0"}
-    write_dataset(fetched, out_dir, list_info, source_ids)
-    if exclusions:
-        (out_dir / "exclusions.txt").write_text(NEWLINE.join(exclusions) + NEWLINE, encoding="utf-8")
-    return fetched
+    return Selection(fetched, {"queried_utc": queried_utc, "sbq_signature_version": "1.0"}, exclusions)
