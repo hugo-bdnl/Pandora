@@ -278,3 +278,95 @@ pour que `tests/physics/tolerances-sync.test.ts` suive). Mise à jour de la seul
 | CA-22 (D5) | Les tables de positions massives partagées ne doivent dépendre que du niveau, de l'instant de départ et des polynômes, jamais de l'ensemble des masses-tests du fragment | Égalité bit à bit |
 | Indépendance (nouveau, proposé à qa) | Faire apparaître, modifier ou supprimer la masse-test P₁ à `t_e` : la trajectoire de P₂ est inchangée | Égalité bit à bit |
 | Alerte de comptage (nouveau, proposé, comme CA-16) | Scène `r1`, 1 an : sous-pas par an et par masse-test hors de [10 ; 16], ou évaluations par pas > 30 → revue astrophysicist avant les mesures | Informatif |
+
+## 8. Mise en œuvre native (lot P3, 2026-10-28)
+
+Règles ajoutées par l'implémentation Rust (`sim::testmass`, `world::NBodyRegion`) ; elles précisent le § 3 sans changer
+le schéma. Propriétaire de la relecture : `astrophysicist`.
+
+1. **Validation par blocs entiers.** Valider un instant `t` propage toutes les masses-tests jusqu'à la fin du bloc qui
+   le contient (une frontière est sa propre fin) ; le massif est produit, par pas naturels jamais coupés, jusqu'à
+   couvrir cette fin. L'état interne (sous-pas, `t_M`, anneau) est donc fonction du seul plus grand `t` demandé : ni la
+   cadence des demandes, ni le nombre de fragments, ni la taille de l'anneau ne comptent (testé : 1, 2, 3, 7 fragments,
+   anneau purgé ou non, avance du massif de 0 à 9 pas, tranches de 11 j, bit à bit). La région alterne production du
+   massif et validation d'un bloc à la fois, avec élagage de l'anneau et des états de reprise entre deux blocs : la
+   mémoire est bornée par la fenêtre retenue (pic de l'anneau constant de 0,5 à 6 ans, testé), pas par la longueur de
+   l'avance ; les bits sont ceux d'une production en un seul tenant (mêmes pas naturels, mêmes blocs).
+2. **Ancre.** Les états de la construction sont à l'ancre (nœud Horizons `grid_epoch`) ; le massif est intégré jusqu'à
+   `T0` (dernier pas coupé exactement à `T0`), les masses-tests le sont sur les polynômes de ce massif avec une coupe à
+   `T0`, puis la grille est ré-ancrée : `t_g = T0` (§ 2.3, ligne « Origine »).
+3. **Snapshot.** Pris à l'état commun qui commence le bloc contenant l'instant courant (§ 3, « frontière de fenêtre ») ;
+   la région garde un instantané de l'intégrateur massif avant chaque pas de la fenêtre retenue (trois blocs), et
+   `restore` rejoue le massif puis les blocs jusqu'à l'instant du snapshot. Le snapshot contient aussi la
+   correspondance indice local -> objet (un retrait suivi d'un ajout, à nombre égal, ne la laisse pas intacte) et les
+   événements sur masses-tests du bloc (règle 4 : états d'injection `(t_e, x, v)`, retraits), rejoués après la
+   propagation du bloc ; restaurer à n'importe quel instant du bloc redonne les mêmes bits qu'avant, événements compris.
+4. **Événement sur une masse-test sans coupe** (§ 3, dernière ligne du tableau d'événements) : la nouvelle masse-test part
+   de `t_e` avec `b = 0` et le pas d'essai du § 2.3, puis rejoint seule l'état commun ; aucune autre masse-test n'est
+   touchée (bit à bit, testé). L'événement est gardé avec le bloc courant : une masse-test ne dépend que de son état à
+   `t_e` et de l'anneau, donc le rejeu de l'événement APRÈS la propagation du bloc rend les mêmes bits que son
+   application en cours de bloc (c'est ce qui permet le snapshot et la synchronisation dure `hard_sync` juste après un
+   événement). Changer une propriété d'une masse-test et ajouter un objet dont la catégorie n'a pas le rôle de
+   masse-test sont refusés jusqu'aux lots P5 et P6.
+5. **Une masse-test sur la surface d'un corps massif** (limite du limiteur nulle) est une erreur de simulation explicite
+   jusqu'au lot P6 (impacts) : sans elle, le niveau le plus profond (1,29 ms) ferait ~2 x 10^9 sous-pas par bloc.
+6. **Limiteur, précision.** `e = sqrt(1 + 2 E h^2 / mu^2)` est connue à ~sqrt(epsilon machine) = 10^-8 près pour une orbite
+   circulaire (amplification de l'arrondi) ; sans effet sur les marges de coquille (l'ordre de l'au).
+
+Mesures du lot (scène `r1`, 1PN, ε = 10^-9, machine de développement à 12 fils logiques, indicatif, pas la campagne Q3) : 12,4 à 13,2 sous-pas par an et par masse-test,
+26,0 à 27,7 évaluations par sous-pas, 262 à 274 ns par évaluation ; 10^4 masses-tests : 0,85 s par an simulé avec un
+fragment, 0,60 / 0,40 / 0,31 s avec 2 / 4 / 6 ; massif seul 13 ms par an (304 pas, 44 µs par pas, anneau compris).
+
+### 8.1 Revue de l'astrophysicist (2026-10-29)
+
+Relecture du code (`sim::testmass` : `blocks`, `ring`, `encounter`, `particle`, `propagator` ; `sim::forces`,
+`sim::constants` ; `world::region::{nbody, testmass_start}`) et des tests `p3_*`, tous relancés en release (résultats
+reproduits à l'identique). **Les six règles ci-dessus et la règle de rétropropagation de
+[masses-tests-donnees.md](masses-tests-donnees.md) (ligne « Propagation à T0 ») sont physiquement correctes.**
+
+| Règle | Verdict | Précision |
+|---|---|---|
+| 1. Blocs entiers | Correcte | Le massif n'est coupé que par T0 ou une synchronisation dure : EF-03 et ADR-0009 règle 9 tiennent par construction |
+| 2. Ancre | Correcte | Pas de réinitialisation des prédicteurs à T0 : la force y est continue (seule la coupe est exigée) |
+| 3. Snapshot | Correcte | Rejouer un événement de masse-test après la propagation du bloc est exact : la masse-test ne dépend que de `(t_e, x, v)` et de l'anneau |
+| 4. Événement sans coupe | Correcte | C'est le § 3. **Écart de rédaction** : ADR-0009 règle 6 (« toutes les masses-tests terminent un pas en t_e ») ne vaut que pour un événement qui touche le champ massif ; appliquée à un événement de masse-test, elle romprait l'indépendance du § 7. À préciser dans l'ADR (solution-architect) |
+| 5. Surface = erreur | Correcte jusqu'à P6 | 2 × 10⁹ sous-pas par bloc confirmé (32 j / 1,29 ms). Le limiteur exclut le primaire : une masse-test qui entre dans le Soleil n'est pas signalée ; à couvrir en P6 (EF-24 inclut le primaire) |
+| 6. Précision du limiteur | Correcte | Erreur sur `q`, `Q` ~10⁻⁸ a, soit ≤ 1,5 km à 1 au, contre une marge ≥ 0,01 au = 1,5 × 10⁶ km |
+| Rétropropagation (données) | Correcte | Cas « époque antérieure à l'ancre » : à l'ancre, le massif de la propagation diffère de celui de la scène par l'erreur de propagation massive du § 3.3 de masses-tests-donnees.md (planètes ≤ 0,16 km, Lune ≤ 12,2 km sur 183 j). Hors fenêtre de rencontre (> 0,05 au), l'effet de marée sur une masse-test est ≤ ~10⁻¹³ m s⁻² (Lune, 12 km, 0,05 au) : négligeable devant `TOL-38`/`TOL-40`. Cas symétrique pour la rétropropagation |
+
+Force et constantes : le 1PN d'une masse-test est la même fonction que celui des corps massifs (IERS TN36 éq. 10.12,
+β = γ = 1, `r` et `v` relatifs au primaire lus dans le polynôme, sans réaction : la masse-test n'a pas de masse) ;
+cohérent avec [modele-dynamique.md](modele-dynamique.md). Les constantes ajoutées sont des paramètres du schéma qui
+renvoient à ce fichier (§ 2.3 à 2.5) ou au cœur IAS15 ; seul `3 R_H` reste **NON VÉRIFIÉ** en source primaire (formule
+`R_H = a (μ_j / 3μ☉)^{1/3}` concordante dans plusieurs articles qui citent Murray & Dermott 1999 ; c'est un choix de marge,
+pas une constante physique).
+
+Mesures reproduites (release, 2026-10-29) : `TOL-16` 1,69 × 10⁻¹¹ ; `TOL-17` 2,61 × 10⁻¹⁰ ; `TOL-18` 1,09 × 10⁻¹³ ;
+`TOL-37` 0,088 m ; `TOL-35` 1,10 m à + 100 ans (40 masses-tests), 1,01 m à + 20 ans avec synchronisation dure ;
+`TOL-35b` ≤ 0,027 m (7 rencontres) ; `TOL-40` 0,80 km (3122, arrière, 365 j) ; comptage 13,16 sous-pas par an et par
+masse-test, 27,7 évaluations par sous-pas (alerte du § 7 non déclenchée).
+
+Réserves (non bloquantes pour le code, à lever avant de déclarer CA-26 prouvé) :
+
+1. **`TOL-35b` : le cas que le limiteur doit résoudre n'est pas exercé.** Les 7 masses-tests partent à 0,05 au du corps
+   (17 à 29 j avant le périastre), avec le pas d'essai (~3 à 5 j) : aucune n'est au pas naturel ≥ 16 j avant l'approche,
+   condition du § 7 (« le limiteur doit agir »). Le repliement d'une rencontre dans un sous-pas de 32 j, cause des 91 km
+   mesurés sans limiteur (§ 2.5), n'est donc pas testé. Correction : obtenir l'état de départ en rétropropageant l'état
+   d'approche d'au moins 3 blocs (96 j) par le chemin masse-test (pas négatifs, CA-12 ; le générateur n'a pas à être
+   indépendant, seule la référence A(ε = 10⁻¹¹) l'est), vérifier que le pas avant l'approche est ≥ 16 j (statistique
+   `max_substep_s`),    et ajouter le cas critique d'E5 (Vesta, périastre ≈ 0,0010 au, 3,4 km/s).
+   **Levée (P3, 2026-10-29).** `p3_testmass_scheme` : départ remonté de 128 j (4 blocs) par `propagate_back_to` depuis
+   l'état d'approche à 0,05 au, huit rencontres dont le cas critique ; le pas naturel est lu comme le plus long sous-pas
+   (`max_substep_s`) de la croisière `[T0, T0 + 96 j]`, soit jusqu'à 32 j avant l'état d'approche, et vaut 16 j (32 j
+   pour Cérès et Pallas) pour les huit (les graines de Mars et de la Terre ont été choisies pour cela : un départ
+   rétropropagé donne 4 à 8 j pour la moitié des graines, la dynamique héliocentrique de Mars et de la Terre limitant le
+   pas). Écart B − A(ε = 10⁻¹¹) à périapse + 1 an : 0,001 à 0,436 m (Vesta, 0,00111 au) pour des seuils de 1,17 à 1,74 km.
+   Le « pas naturel » est le plus long sous-pas sur [T0, T0 + 96 j] et vaut exactement 16 j pour 6 cas sur 8 (32 j pour
+   Cérès et Pallas) ; les graines de Mars et de la Terre ont été retenues parmi un balayage de 40 (six graines écartées,
+   mesurées : 0,003 à 0,75 m, [tolerances.md](tolerances.md), TOL-35b). Le contrôle de mutation ne prouve le limiteur
+   indispensable que pour le cas critique Vesta E5, pas pour les sept autres.
+   Contrôle de mutation permanent (`without_the_encounter_limiter_the_critical_case_exceeds_the_tolerance`) : avec
+   `limiter_eta` démesuré, le cas Vesta donne 1 070 929 m (plus petit sous-pas 4 j) > seuil.
+2. **`TOL-39` non vérifiable** (levée le 2026-10-29 : l'index porte désormais A1, A2, A3, AMRAT, DT, ALN, NK, NM, NN, R0 ;
+   `stored_epochs_close_forward_and_backward` asserte la borne, voir [tolerances.md](tolerances.md)) : voir [masses-tests-donnees.md](masses-tests-donnees.md) (ligne « Propagation à T0 ») et
+   [tolerances.md](tolerances.md).

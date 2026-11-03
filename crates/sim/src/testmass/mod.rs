@@ -1,13 +1,19 @@
-//! Masses-tests en pas découplés (ADR-0009), dossier du lot P3.
+//! Masses-tests en pas découplés (ADR-0009), lot P3.
+//!
+//! - [`blocks`] : grille dyadique des sous-pas (§ 2.3) ;
+//! - [`ring`] : anneau des polynômes des pas massifs (§ 2.2) ;
+//! - [`encounter`] : limiteur de rencontre généralisé (§ 2.5) ;
+//! - [`particle`] : IAS15 mono-particule sur la grille, tables de nœuds partagées, sortie dense ;
+//! - [`propagator`] : blocs, fragments, synchronisations, snapshots.
+//!
+//! Document de référence : `docs/physics/masses-tests-pas-decouples.md`.
 
 pub mod blocks;
+pub mod encounter;
+pub mod particle;
 pub mod propagator;
 pub mod ring;
 
+pub use particle::{ParticleState, ShardStats};
 pub use propagator::{TestMassConfig, TestMassPropagator, TestMassSet, TestMassSnapshot};
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn module_placeholder() {}
-}
+pub use ring::PolynomialRing;

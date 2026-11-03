@@ -3,6 +3,7 @@
 pub mod analytic;
 pub mod frozen;
 pub mod nbody;
+pub mod testmass_start;
 
 use pandora_events::Change;
 use pandora_model::{Fidelity, ModelId, StateVector};

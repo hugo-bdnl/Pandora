@@ -1,7 +1,374 @@
-//! Marqueurs et étiquettes (lot R1). Dossier du lot ; shaders dans `shaders/markers/`.
+//! Marqueurs des objets trop petits à l'écran (lot R1, EF-11). Dossier du lot ; shaders dans `shaders/markers/`.
+//!
+//! Deux parties :
+//! 1. des fonctions pures, en f64 (`project_to_px`, `apparent_diameter_px`, `needs_marker`, `pick_marker`) : `app`
+//!    décide quels objets reçoivent un marqueur (diamètre apparent < 2 px, critère d'EF-11) et retrouve le marqueur
+//!    sous un clic (EF-10 : « clic sur un corps ou son marqueur ») ;
+//! 2. `MarkersRenderer` : dessine les `MarkerDraw` reçus (glyphe de taille fixe, par-dessus la scène, sans test de
+//!    profondeur). Le texte des étiquettes (`MarkerDraw::label_px`) est peint par l'UI (egui), pas ici.
+//!
+//! Limite : les marqueurs sont dessinés dans la cible HDR, avant le tonemapping ; leur luminosité dépend de
+//! l'exposition tant que la chaîne photométrique de R2 n'existe pas. À déplacer après le tonemapping (emplacement `ui`)
+//! quand R2 livrera `tonemap`.
+
+pub mod overlay;
+
+use bytemuck::{Pod, Zeroable};
+use pandora_coords::{CameraView, UniversePos};
+
+use crate::device::{DEPTH_FORMAT, GpuContext};
+use crate::frame::MarkerDraw;
+use crate::pass::{FrameInputs, PassResult, TargetFormats, with_validation_scope};
+use crate::planet::view::{ViewBinding, ViewUniform};
+
+const SHADER: &str = include_str!("../../shaders/markers/markers.wgsl");
+const INITIAL_CAPACITY: usize = 32;
+/// EF-11 : un corps de diamètre apparent inférieur à ce seuil (pixels) reçoit un marqueur.
+pub const MARKER_THRESHOLD_PX: f64 = 2.0;
+/// Demi-côté du glyphe d'un marqueur (pixels).
+pub const MARKER_HALF_PX: f32 = 8.0;
+/// Demi-côté du glyphe du marqueur sélectionné (pixels).
+pub const SELECTED_HALF_PX: f32 = 11.0;
+
+/// Pixel (origine en haut à gauche, comme les événements de souris) où se projette `position`, `None` si le point est
+/// derrière la caméra. Pas de borne sur l'écran : un point hors champ donne des coordonnées hors de la cible.
+pub fn project_to_px(
+    camera: &CameraView,
+    position: UniversePos,
+    size_px: [u32; 2],
+) -> Option<[f32; 2]> {
+    let v = camera.orientation.conjugate() * UniversePos::delta_m(camera.position, position);
+    if v.z >= 0.0 {
+        return None;
+    }
+    let tan_y = (camera.fov_y_rad * 0.5).tan();
+    let tan_x = tan_y * f64::from(size_px[0]) / f64::from(size_px[1].max(1));
+    let ndc_x = v.x / (-v.z * tan_x);
+    let ndc_y = v.y / (-v.z * tan_y);
+    Some([
+        ((ndc_x * 0.5 + 0.5) * f64::from(size_px[0])) as f32,
+        ((0.5 - ndc_y * 0.5) * f64::from(size_px[1])) as f32,
+    ])
+}
+
+/// Diamètre apparent (pixels) d'une sphère de rayon `radius_m` centrée en `position`, au centre de l'image : le cône
+/// tangent a un demi-angle de sinus `R / d`, projeté par un sténopé (`tan(α) / tan(fov / 2)` fois la demi-hauteur).
+/// Infini si la caméra est dans la sphère.
+pub fn apparent_diameter_px(
+    camera: &CameraView,
+    position: UniversePos,
+    radius_m: f64,
+    height_px: u32,
+) -> f64 {
+    let distance = UniversePos::delta_m(camera.position, position).length();
+    if distance <= radius_m {
+        return f64::INFINITY;
+    }
+    let tan_alpha = radius_m / (distance * distance - radius_m * radius_m).sqrt();
+    f64::from(height_px) * tan_alpha / (camera.fov_y_rad * 0.5).tan()
+}
+
+/// EF-11 : vrai si le corps (rayon affiché `radius_m`, échelle d'affichage comprise) est devant la caméra et de
+/// diamètre apparent strictement inférieur à `MARKER_THRESHOLD_PX`.
+pub fn needs_marker(
+    camera: &CameraView,
+    position: UniversePos,
+    radius_m: f64,
+    height_px: u32,
+) -> bool {
+    let in_front =
+        (camera.orientation.conjugate() * UniversePos::delta_m(camera.position, position)).z < 0.0;
+    in_front && apparent_diameter_px(camera, position, radius_m, height_px) < MARKER_THRESHOLD_PX
+}
+
+/// Indice du marqueur le plus proche de `click_px` à moins de `radius_px` pixels (le sélectionné a un glyphe plus
+/// grand : on prend `radius_px` = demi-côté du glyphe en général), `None` sinon. En cas d'égalité, le premier.
+pub fn pick_marker(
+    markers: &[MarkerDraw],
+    camera: &CameraView,
+    size_px: [u32; 2],
+    click_px: [f32; 2],
+    radius_px: f32,
+) -> Option<usize> {
+    markers
+        .iter()
+        .enumerate()
+        .filter_map(|(i, m)| {
+            let p = project_to_px(camera, m.position, size_px)?;
+            let d = ((p[0] - click_px[0]).powi(2) + (p[1] - click_px[1]).powi(2)).sqrt();
+            (d <= radius_px).then_some((i, d))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(i, _)| i)
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct MarkerInstance {
+    /// xy : centre NDC ; z : demi-côté (pixels) ; w : 1 = sélectionné.
+    centre_size_selected: [f32; 4],
+}
+
+const ATTRIBUTES: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Float32x4];
+
+pub struct MarkersRenderer {
+    pipeline: wgpu::RenderPipeline,
+    view: ViewBinding,
+    buffer: wgpu::Buffer,
+    capacity: usize,
+    instances: Vec<MarkerInstance>,
+}
+
+impl MarkersRenderer {
+    pub fn new(gpu: &GpuContext, formats: &TargetFormats) -> PassResult<Self> {
+        with_validation_scope(&gpu.device, || Self::build(gpu, formats))
+    }
+
+    fn build(gpu: &GpuContext, formats: &TargetFormats) -> Self {
+        let device = &gpu.device;
+        let view = ViewBinding::new(device, "markers-view");
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("markers"),
+            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+        });
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("markers"),
+            bind_group_layouts: &[Some(&view.layout)],
+            immediate_size: 0,
+        });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("markers"),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<MarkerInstance>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &ATTRIBUTES,
+                })],
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleStrip,
+                cull_mode: None,
+                ..Default::default()
+            },
+            // La passe a une pièce jointe de profondeur : le marqueur l'ignore (toujours visible, pas d'écriture).
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::Always),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: formats.hdr,
+                    blend: Some(wgpu::BlendState {
+                        color: wgpu::BlendComponent {
+                            src_factor: wgpu::BlendFactor::One,
+                            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                            operation: wgpu::BlendOperation::Add,
+                        },
+                        alpha: wgpu::BlendComponent::OVER,
+                    }),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        Self {
+            pipeline,
+            view,
+            buffer: Self::make_buffer(device, INITIAL_CAPACITY),
+            capacity: INITIAL_CAPACITY,
+            instances: Vec::new(),
+        }
+    }
+
+    fn make_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
+        device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("markers-instances"),
+            size: (capacity * std::mem::size_of::<MarkerInstance>()) as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
+    }
+
+    /// Marqueurs retenus cette frame (devant la caméra et dans la cible, marge du glyphe comprise).
+    pub fn visible_count(&self) -> usize {
+        self.instances.len()
+    }
+
+    pub fn prepare(&mut self, gpu: &GpuContext, frame: &FrameInputs<'_>, size_px: [u32; 2]) {
+        let f = frame.frame;
+        self.instances.clear();
+        for marker in f.markers {
+            let Some(p) = project_to_px(&f.camera, marker.position, size_px) else {
+                continue;
+            };
+            let half = if marker.selected {
+                SELECTED_HALF_PX
+            } else {
+                MARKER_HALF_PX
+            };
+            let (w, h) = (size_px[0] as f32, size_px[1] as f32);
+            if p[0] < -half || p[0] > w + half || p[1] < -half || p[1] > h + half {
+                continue;
+            }
+            self.instances.push(MarkerInstance {
+                centre_size_selected: [
+                    p[0] / w * 2.0 - 1.0,
+                    1.0 - p[1] / h * 2.0,
+                    half,
+                    f32::from(u8::from(marker.selected)),
+                ],
+            });
+        }
+        if self.instances.len() > self.capacity {
+            self.capacity = self.instances.len().next_power_of_two();
+            self.buffer = Self::make_buffer(&gpu.device, self.capacity);
+        }
+        self.view
+            .write(&gpu.queue, &ViewUniform::new(&frame.camera, size_px));
+        if !self.instances.is_empty() {
+            gpu.queue
+                .write_buffer(&self.buffer, 0, bytemuck::cast_slice(&self.instances));
+        }
+    }
+
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        if self.instances.is_empty() {
+            return;
+        }
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.view.bind_group, &[]);
+        pass.set_vertex_buffer(0, self.buffer.slice(..));
+        pass.draw(0..4, 0..self.instances.len() as u32);
+    }
+}
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use glam::DVec3;
+
+    fn pos(x: f64, y: f64, z: f64) -> UniversePos {
+        UniversePos::try_from_meters(DVec3::new(x, y, z)).expect("finie")
+    }
+
+    /// Caméra à l'origine regardant vers -X, haut +Z, champ vertical de 60 degrés.
+    fn camera() -> CameraView {
+        CameraView::looking_along(
+            UniversePos::ORIGIN,
+            DVec3::NEG_X,
+            DVec3::Z,
+            std::f64::consts::FRAC_PI_3,
+        )
+    }
+
     #[test]
-    fn module_placeholder() {}
+    fn the_boresight_projects_to_the_image_centre() {
+        let p = project_to_px(&camera(), pos(-1.0e9, 0.0, 0.0), [1920, 1080]).expect("devant");
+        assert!(
+            (p[0] - 960.0).abs() < 1.0e-3 && (p[1] - 540.0).abs() < 1.0e-3,
+            "{p:?}"
+        );
+        assert!(project_to_px(&camera(), pos(1.0e9, 0.0, 0.0), [1920, 1080]).is_none());
+    }
+
+    #[test]
+    fn projection_follows_screen_axes() {
+        // Au-dessus (haut +Z) : y plus petit ; à droite de la visée (-X, haut +Z) : droite = -Y... on vérifie le signe.
+        let cam = camera();
+        let up = project_to_px(&cam, pos(-1.0e9, 0.0, 1.0e8), [1920, 1080]).expect("devant");
+        assert!(up[1] < 540.0 && (up[0] - 960.0).abs() < 1.0e-3);
+        let right = cam.right();
+        let right_pt = pos(-1.0e9 + right.x * 1.0e8, right.y * 1.0e8, right.z * 1.0e8);
+        let r = project_to_px(&cam, right_pt, [1920, 1080]).expect("devant");
+        assert!(r[0] > 960.0 && (r[1] - 540.0).abs() < 1.0e-3);
+        // Un point à tan(fov/2) au-dessus de la visée est au bord haut de l'image.
+        let edge = project_to_px(
+            &cam,
+            pos(-1.0, 0.0, (30.0_f64).to_radians().tan()),
+            [1920, 1080],
+        )
+        .expect("devant");
+        assert!(edge[1].abs() < 1.0e-2, "{edge:?}");
+    }
+
+    #[test]
+    fn apparent_diameter_matches_the_pinhole_formula() {
+        let cam = camera();
+        // R / d = 1e-3, fov 60 deg, 1080 px : 1080 * 1e-3 / tan(30 deg) = 1,8706 px (à R << d près).
+        let d = apparent_diameter_px(&cam, pos(-1.0e9, 0.0, 0.0), 1.0e6, 1080);
+        let expected =
+            1080.0 * (1.0e6 / (1.0e18_f64 - 1.0e12).sqrt()) / (30.0_f64).to_radians().tan();
+        assert!((d - expected).abs() < 1.0e-9, "{d} {expected}");
+        assert!(apparent_diameter_px(&cam, pos(-1.0e3, 0.0, 0.0), 1.0e6, 1080).is_infinite());
+    }
+
+    #[test]
+    fn ef11_the_marker_threshold_is_two_pixels() {
+        let cam = camera();
+        // Distance où le diamètre vaut exactement 2 px : tan(alpha) = 2 tan(30 deg) / 1080.
+        let tan_alpha = 2.0 * (30.0_f64).to_radians().tan() / 1080.0;
+        let r = 1.0e6;
+        let d_exact = r * (1.0 + 1.0 / (tan_alpha * tan_alpha)).sqrt();
+        assert!(needs_marker(&cam, pos(-d_exact * 1.001, 0.0, 0.0), r, 1080));
+        assert!(!needs_marker(
+            &cam,
+            pos(-d_exact * 0.999, 0.0, 0.0),
+            r,
+            1080
+        ));
+        // Derrière la caméra : pas de marqueur.
+        assert!(!needs_marker(&cam, pos(d_exact * 2.0, 0.0, 0.0), r, 1080));
+    }
+
+    #[test]
+    fn picking_takes_the_nearest_marker_within_the_radius() {
+        let cam = camera();
+        let at = |dz: f64| MarkerDraw {
+            position: pos(-1.0e9, 0.0, dz),
+            label_px: None,
+            selected: false,
+        };
+        // 1e8 m a 1e9 m : tan = 0,1 -> 0,1 / tan(30 deg) * 540 = 93,5 px au-dessus du centre.
+        let markers = [at(0.0), at(1.0e8)];
+        assert_eq!(
+            pick_marker(&markers, &cam, [1920, 1080], [960.0, 540.0], 8.0),
+            Some(0)
+        );
+        assert_eq!(
+            pick_marker(&markers, &cam, [1920, 1080], [960.0, 450.0], 8.0),
+            Some(1)
+        );
+        assert_eq!(
+            pick_marker(&markers, &cam, [1920, 1080], [100.0, 100.0], 8.0),
+            None
+        );
+    }
+
+    #[test]
+    fn instance_is_16_bytes() {
+        assert_eq!(std::mem::size_of::<MarkerInstance>(), 16);
+    }
+
+    #[test]
+    fn the_markers_shader_is_valid_wgsl() {
+        let module = naga::front::wgsl::parse_str(SHADER).expect("WGSL valide");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("module valide");
+    }
 }

@@ -7,13 +7,14 @@
 //! deux tampons partent dans UNE soumission. Soumettre la scène avant l'acquisition a été mesuré (T-E4b) et est plus
 //! lent (-8 % de fps : l'acquisition attend alors ~1 ms de plus) ; seul l'enregistrement recouvre l'attente.
 //!
-//! Ordre : `atmosphere_lut`, `planets`, `atmosphere`, `stars`, `tonemap`, `ui` (la galaxie factice du prototype est
+//! Ordre : `atmosphere_lut`, `planets`, `atmosphere`, `stars`, `overlay`, `tonemap`, `ui` (la galaxie factice du prototype est
 //! abandonnée, D35).
 
 use std::time::Instant;
 
 use crate::blit::BlitPass;
 use crate::device::{DEPTH_FORMAT, GpuContext, HDR_FORMAT, RenderTargets, SWAPCHAIN_FORMAT};
+use crate::markers::overlay::OverlayPass;
 use crate::pass::{
     FrameInputs, FrameTargets, NoopPass, PassError, PassResult, RenderPass, TargetFormats,
 };
@@ -23,17 +24,18 @@ use crate::submit::stage::{self, Stage};
 use crate::timestamps::{self, GpuSample, TimestampProfiler};
 
 /// Ordre d'exécution des passes.
-pub const PASS_NAMES: [&str; 6] = [
+pub const PASS_NAMES: [&str; 7] = [
     "atmosphere_lut",
     "planets",
     "atmosphere",
     "stars",
+    "overlay",
     "tonemap",
     "ui",
 ];
 /// Indice de l'emplacement `ui`.
 pub const UI_SLOT: usize = PASS_NAMES.len() - 1;
-const TONEMAP_SLOT: usize = 4;
+const TONEMAP_SLOT: usize = 5;
 
 /// États (HDR, profondeur) dans lesquels la première commande de chaque emplacement utilise les cibles partagées.
 /// `None` : l'emplacement n'a pas de besoin propre (LUT en calcul, passes vides, UI sur la swapchain).
@@ -50,6 +52,11 @@ const ENTRY_STATES: [EntryState; PASS_NAMES.len()] = [
         Some(wgpu::TextureUses::RESOURCE),
     )),
     None,
+    // `overlay` : points et marqueurs, HDR en cible ; la profondeur n'est que lue (test des points contre les planètes).
+    Some((
+        wgpu::TextureUses::COLOR_TARGET,
+        Some(wgpu::TextureUses::DEPTH_STENCIL_READ),
+    )),
     Some((wgpu::TextureUses::RESOURCE, None)),
     None,
 ];
@@ -59,7 +66,7 @@ const ENTRY_STATES: [EntryState; PASS_NAMES.len()] = [
 /// son coût serait imputé à la passe suivante).
 fn next_entry_state(passes: &[Box<dyn RenderPass>], slot: usize) -> EntryState {
     (slot + 1..PASS_NAMES.len())
-        .find(|&next| passes.get(next).is_none_or(|p| !p.is_placeholder()))
+        .find(|&next| passes.get(next).is_none_or(|p| p.will_record()))
         .and_then(|next| ENTRY_STATES[next])
 }
 
@@ -240,6 +247,16 @@ pub struct FrameGraph {
 
 impl FrameGraph {
     pub fn new(gpu: &GpuContext, size: [u32; 2]) -> PassResult<Self> {
+        Self::with_assets(gpu, size, None)
+    }
+
+    /// Comme `new`, et charge les textures `<assets>/textures/*.ktx2` dans la passe `planets` (lot R1). Un dossier
+    /// absent ou un fichier refusé n'est pas une erreur : les corps concernés gardent leur aspect uni.
+    pub fn with_assets(
+        gpu: &GpuContext,
+        size: [u32; 2],
+        assets: Option<&std::path::Path>,
+    ) -> PassResult<Self> {
         let formats = TargetFormats {
             hdr: HDR_FORMAT,
             depth: DEPTH_FORMAT,
@@ -248,12 +265,17 @@ impl FrameGraph {
         // Emplacements encore vides : `atmosphere_lut` et `atmosphere` (R2), `stars` (R3), `tonemap` (R2, remplacé
         // par la copie de secours `blit`). `planets` : passe découpée par corps de T-E1 (`planet/`), R1 y ajoute les
         // textures.
+        let mut planets = PlanetsPass::new(gpu, &formats)?;
+        if let Some(assets) = assets {
+            planets.load_textures(gpu, &assets.join("textures"));
+        }
         let mut passes: Vec<Box<dyn RenderPass>> = vec![
             Box::new(NoopPass::new(PASS_NAMES[0])),
-            Box::new(PlanetsPass::new(gpu, &formats)?),
+            Box::new(planets),
             Box::new(NoopPass::new(PASS_NAMES[2])),
             Box::new(NoopPass::new(PASS_NAMES[3])),
-            Box::new(NoopPass::new(PASS_NAMES[4])),
+            Box::new(OverlayPass::new(gpu, &formats)?),
+            Box::new(NoopPass::new(PASS_NAMES[5])),
         ];
         let targets = RenderTargets::new(&gpu.device, size);
         for pass in &mut passes {
@@ -584,12 +606,61 @@ mod tests {
     #[test]
     fn ui_is_the_last_slot() {
         assert_eq!(PASS_NAMES[UI_SLOT], "ui");
-        assert_eq!(PASS_NAMES.len(), 6);
+        assert_eq!(PASS_NAMES.len(), 7);
         assert_eq!(PASS_NAMES[TONEMAP_SLOT], "tonemap");
     }
 
     #[test]
     fn no_galaxy_slot() {
         assert!(!PASS_NAMES.contains(&"galaxy"));
+    }
+
+    /// Passe factice qui enregistre (ou non) des commandes.
+    struct Stub(bool);
+    impl RenderPass for Stub {
+        fn name(&self) -> &'static str {
+            "stub"
+        }
+        fn will_record(&self) -> bool {
+            self.0
+        }
+        fn record(
+            &mut self,
+            _: &GpuContext,
+            _: &FrameInputs<'_>,
+            _: &FrameTargets<'_>,
+            _: &mut wgpu::CommandEncoder,
+        ) {
+        }
+    }
+
+    fn passes(overlay_records: bool) -> Vec<Box<dyn RenderPass>> {
+        PASS_NAMES
+            .iter()
+            .map(|&name| -> Box<dyn RenderPass> {
+                match name {
+                    "planets" | "overlay" => Box::new(Stub(name == "planets" || overlay_records)),
+                    "tonemap" => Box::new(Stub(true)),
+                    _ => Box::new(NoopPass::new(name)),
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_barrier_before_overlay_is_emitted_at_the_end_of_the_previous_recording_pass() {
+        let passes = passes(true);
+        // `planets` (1) : les emplacements vides jusqu'à `overlay` (4) sont sautés, la barrière d'entrée d'`overlay`
+        // (cible couleur, profondeur en lecture) part avant l'horodatage de fin de `planets`.
+        assert_eq!(next_entry_state(&passes, 1), ENTRY_STATES[4]);
+        assert!(ENTRY_STATES[4].is_some());
+        // `overlay` -> `tonemap` : la cible HDR devient ressource.
+        assert_eq!(next_entry_state(&passes, 4), ENTRY_STATES[5]);
+    }
+
+    #[test]
+    fn an_overlay_with_nothing_to_draw_gets_no_barrier() {
+        let passes = passes(false);
+        assert_eq!(next_entry_state(&passes, 1), ENTRY_STATES[5]);
     }
 }

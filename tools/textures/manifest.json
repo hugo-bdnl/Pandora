@@ -1,0 +1,388 @@
+{
+  "schema": "pandora-textures/1",
+  "comment": "Manifeste des textures (D48, D49) : sources, licences, crédits et paramètres de génération. Les originaux vont dans .cache/textures/orig/, les KTX2 générés dans assets/textures/ (hors git). `sha256` : empreinte de l'original, renseignée par `build_textures.py download --record` puis vérifiée à chaque exécution.",
+  "encoder": {
+    "name": "bc7_mode6.py (BC7 mode 6, numpy, code du dépôt)",
+    "file": "tools/textures/bc7_mode6.py"
+  },
+  "textures": [
+    {
+      "key": "earth",
+      "role": "albedo",
+      "source": {
+        "name": "NASA Blue Marble: Next Generation, janvier 2004, carte de base sans relief",
+        "url": "https://eoimages.gsfc.nasa.gov/images/imagerecords/73000/73938/world.200401.3x21600x10800.jpg",
+        "page": "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/",
+        "file": "bmng_200401_21600x10800.jpg",
+        "bytes": 23716627,
+        "sha256": "c2f2c80a352518cfea23d462dad6f6e778375ddd74bbec5786bcfc85cc49c61d",
+        "licence": "Politique NASA : généralement pas soumis au copyright aux États-Unis (https://www.nasa.gov/nasa-brand-center/images-and-media/). Statut hors États-Unis NON vérifié.",
+        "credit": "NASA Earth Observatory (Reto Stöckli)"
+      },
+      "process": {
+        "tiles": 2,
+        "size": [
+          21600,
+          10800
+        ]
+      },
+      "notes": "Deux hémisphères 10 800 x 10 800 (limite de 16 384 px du GPU de référence) : couche 0 = longitudes -180..0, couche 1 = 0..180."
+    },
+    {
+      "key": "earth_night",
+      "role": "night",
+      "source": {
+        "name": "NASA Black Marble 2016, 3 km",
+        "url": "https://eoimages.gsfc.nasa.gov/images/imagerecords/144000/144898/BlackMarble_2016_3km.jpg",
+        "page": "https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps",
+        "file": "blackmarble_2016_3km.jpg",
+        "bytes": 8106233,
+        "sha256": "230aac448ae68c358be433dd518888cccb3a85ccf66f7b44326441c324ad6725",
+        "licence": "Politique NASA (voir earth). La page ne donne ni licence ni crédit.",
+        "credit": "NASA Earth Observatory (page sans crédit explicite)"
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          13500,
+          6750
+        ]
+      },
+      "notes": "Pas encore échantillonnée par le shader (cartes de nuit : R2)."
+    },
+    {
+      "key": "moon",
+      "role": "albedo",
+      "source": {
+        "name": "NASA SVS CGI Moon Kit n° 4720, carte couleur LROC (version 2019, pôles comblés), 8K",
+        "url": "https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_poles_8k.tif",
+        "page": "https://svs.gsfc.nasa.gov/4720",
+        "file": "lroc_color_poles_8k.tif",
+        "bytes": 50641970,
+        "sha256": "4af8b0cd4d50c30851359d98e7e72040240dd8d03256b58b345b5b76e9edb4ef",
+        "licence": "Pas de licence formelle ; renvoi aux lignes directrices de reproduction NASA. Couleurs « optimisées pour l'esthétique, pas la science ».",
+        "credit": "NASA's Scientific Visualization Studio ; Ernie Wright (USRA), Noah Petro (NASA/GSFC)"
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          8192,
+          4096
+        ]
+      }
+    },
+    {
+      "key": "pluto",
+      "role": "albedo",
+      "source": {
+        "name": "USGS Astropedia, Pluto New Horizons LORRI-MVIC global mosaic 300 m",
+        "url": "https://planetarymaps.usgs.gov/mosaic/Pluto_NewHorizons_Global_Mosaic_300m_Jul2017_8bit.tif",
+        "page": "https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_mosaic_300m",
+        "file": "Pluto_NewHorizons_Global_Mosaic_300m_Jul2017_8bit.tif",
+        "bytes": 309806463,
+        "sha256": "592b7fb0f88cafa0bedf9f33bb71e983952a250ee8577edf2abfe814b473356b",
+        "licence": "USGS Astropedia : Access constraints None ; Use constraint « Please cite authors ».",
+        "credit": "NASA / Johns Hopkins APL / Southwest Research Institute / Lunar and Planetary Institute (New Horizons Team) ; publié par USGS Astrogeology Science Center"
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          8192,
+          4096
+        ],
+        "grayscale_tint": [
+          1.0,
+          0.9,
+          0.78
+        ],
+        "fill_zero_with_mean": true
+      },
+      "notes": "Mosaïque monochrome, noire au sud de ~30°S (non éclairé au survol) : comblée par la valeur moyenne. TEINTE ET ALBÉDO NON SOURCÉS : teinte constante provisoire, à valider par l'astrophysicist ; aucune calibration d'albédo."
+    },
+    {
+      "key": "ceres",
+      "role": "albedo",
+      "source": {
+        "name": "USGS Astrogeology, Ceres Dawn FC global mosaic 20 ppd (≈ 410 m/px), DLR, Oct 2015",
+        "url": "https://planetarymaps.usgs.gov/mosaic/Ceres_Dawn_FC_DLR_global_20ppd_Oct2015.tif",
+        "page": "https://astrogeology.usgs.gov/search/map/ceres_dawn_fc_global_mosaic_140m",
+        "file": "Ceres_Dawn_FC_DLR_global_20ppd_Oct2015.tif",
+        "bytes": 27280830,
+        "sha256": "920f65e7d0718c9f8d5e86783f35e0b466096251a8c1f2d01a7748a6d534c154",
+        "licence": "USGS Astropedia : Access constraints None ; Use constraint « Please cite authors ».",
+        "credit": "NASA/JPL-Caltech/UCLA/MPS/DLR/IDA ; publié par USGS Astrogeology Science Center",
+        "note": "Le GeoTIFF 59 ppd (Feb 2016) n'existe pas sur planetarymaps (seulement en .cub ISIS, vérifié le 2026-11-03). 7 200 x 3 600 px : au-dessus du seuil CA-61 (4 096 px)."
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          8192,
+          4096
+        ],
+        "grayscale_tint": [
+          1.0,
+          0.97,
+          0.93
+        ]
+      },
+      "notes": "Teinte constante provisoire (NON SOURCÉE), aucune calibration d'albédo."
+    },
+    {
+      "key": "vesta",
+      "role": "albedo",
+      "source": {
+        "name": "USGS Astropedia, Vesta Dawn FC HAMO global mosaic 60 m",
+        "url": "https://planetarymaps.usgs.gov/mosaic/Vesta_Dawn_FC_HAMO_Mosaic_Global_74ppd.tif",
+        "page": "https://astrogeology.usgs.gov/search/map/vesta_dawn_fc_hamo_global_mosaic_60m",
+        "file": "Vesta_Dawn_FC_HAMO_Mosaic_Global_74ppd.tif",
+        "bytes": 356659263,
+        "sha256": "e7a5dab2924ed590947230e70b11fd42e61e6582f94c01180ddb64b3a9f86ff4",
+        "licence": "USGS Astropedia : Access constraints None ; Use constraints « Please cite authors ».",
+        "credit": "NASA/JPL-Caltech/UCLA/MPS/DLR/IDA ; publié par USGS Astrogeology Science Center"
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          8192,
+          4096
+        ],
+        "grayscale_tint": [
+          1.0,
+          0.96,
+          0.88
+        ]
+      },
+      "notes": "Teinte constante provisoire (NON SOURCÉE), aucune calibration d'albédo."
+    },
+    {
+      "key": "sun",
+      "role": "albedo",
+      "source": {
+        "name": "Solar System Scope, Sun 8K (CC BY 4.0)",
+        "url": "https://www.solarsystemscope.com/textures/download/8k_sun.jpg",
+        "page": "https://www.solarsystemscope.com/textures/",
+        "file": "8k_sun.jpg",
+        "sha256": null,
+        "licence": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) : « You may use, adapt, and share these textures for any purpose, even commercially »",
+        "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
+        "manual": "Le téléchargement direct est refusé par le site (contrôle anti-robot) : télécharger dans un navigateur depuis la page puis déposer dans .cache/textures/orig/."
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          8192,
+          4096
+        ]
+      },
+      "stopgap": {
+        "file": "sun_2k.webp",
+        "note": "2 048 px : sous CA-61 tant que l'original 8K n'est pas fourni.",
+        "sha256": "1c33592c85ef8fdaaf4d1312a3128ab21204b5d56a38cee823f10686495c0603"
+      }
+    },
+    {
+      "key": "mercury",
+      "role": "albedo",
+      "source": {
+        "name": "Solar System Scope, Mercury 8K (CC BY 4.0)",
+        "url": "https://www.solarsystemscope.com/textures/download/8k_mercury.jpg",
+        "page": "https://www.solarsystemscope.com/textures/",
+        "file": "8k_mercury.jpg",
+        "sha256": null,
+        "licence": "CC BY 4.0",
+        "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
+        "manual": "Voir sun."
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          8192,
+          4096
+        ]
+      },
+      "stopgap": {
+        "file": "mercury_2k.webp",
+        "note": "2 048 px : sous CA-61.",
+        "sha256": "f45aaeaea9250268acbc426b53b648bde451f1c14799ecc7caca2c0e6f6fcf36"
+      }
+    },
+    {
+      "key": "venus",
+      "role": "albedo",
+      "source": {
+        "name": "Solar System Scope, Venus atmosphere 4K (CC BY 4.0)",
+        "url": "https://www.solarsystemscope.com/textures/download/4k_venus_atmosphere.jpg",
+        "page": "https://www.solarsystemscope.com/textures/",
+        "file": "4k_venus_atmosphere.jpg",
+        "sha256": null,
+        "licence": "CC BY 4.0",
+        "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
+        "manual": "Voir sun."
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          4096,
+          2048
+        ]
+      },
+      "notes": "Pas de solution d'attente : la carte de surface locale (venus_surface_2k.webp) n'est pas ce que l'on voit de Vénus (nuages opaques)."
+    },
+    {
+      "key": "mars",
+      "role": "albedo",
+      "source": {
+        "name": "Solar System Scope, Mars 8K (CC BY 4.0)",
+        "url": "https://www.solarsystemscope.com/textures/download/8k_mars.jpg",
+        "page": "https://www.solarsystemscope.com/textures/",
+        "file": "8k_mars.jpg",
+        "sha256": null,
+        "licence": "CC BY 4.0",
+        "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
+        "manual": "Voir sun."
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          8192,
+          4096
+        ]
+      },
+      "stopgap": {
+        "file": "mars_4k.webp",
+        "note": "4 096 px : conforme à CA-61.",
+        "sha256": "b26db10e9064b6c8421bf33c386c72106ed7114d474ddbe16220db881ca6eebc"
+      }
+    },
+    {
+      "key": "jupiter",
+      "role": "albedo",
+      "source": {
+        "name": "Solar System Scope, Jupiter 8K (CC BY 4.0)",
+        "url": "https://www.solarsystemscope.com/textures/download/8k_jupiter.jpg",
+        "page": "https://www.solarsystemscope.com/textures/",
+        "file": "8k_jupiter.jpg",
+        "sha256": null,
+        "licence": "CC BY 4.0",
+        "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
+        "manual": "Voir sun."
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          8192,
+          4096
+        ]
+      },
+      "stopgap": {
+        "file": "jupiter_4k.webp",
+        "note": "4 096 px : conforme à CA-61.",
+        "sha256": "8d653e7384b8d62cdbb7b2218a2a2f5a53ea3415697593c1de3f9f2aef33174b"
+      }
+    },
+    {
+      "key": "saturn",
+      "role": "albedo",
+      "source": {
+        "name": "Solar System Scope, Saturn 8K (CC BY 4.0)",
+        "url": "https://www.solarsystemscope.com/textures/download/8k_saturn.jpg",
+        "page": "https://www.solarsystemscope.com/textures/",
+        "file": "8k_saturn.jpg",
+        "sha256": null,
+        "licence": "CC BY 4.0",
+        "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
+        "manual": "Voir sun."
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          8192,
+          4096
+        ]
+      },
+      "stopgap": {
+        "file": "saturn_4k.webp",
+        "note": "4 096 px : conforme à CA-61.",
+        "sha256": "afa81e46167c97bde44893ec0e389a6f99e2c8696f4dc61e88de8662a7038f3e"
+      }
+    },
+    {
+      "key": "saturn_rings",
+      "role": "rings",
+      "source": {
+        "name": "Solar System Scope, Saturn ring 8K avec alpha (CC BY 4.0)",
+        "url": "https://www.solarsystemscope.com/textures/download/8k_saturn_ring_alpha.png",
+        "page": "https://www.solarsystemscope.com/textures/",
+        "file": "8k_saturn_ring_alpha.png",
+        "sha256": null,
+        "licence": "CC BY 4.0",
+        "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
+        "manual": "Voir sun."
+      },
+      "process": {
+        "tiles": 1,
+        "size": null
+      },
+      "stopgap": {
+        "file": "saturn_ring_alpha_4k.webp",
+        "note": "4 092 x 250.",
+        "sha256": "aecf8a76e4a0489a6b34b02389dc6b1a7c350fdceec2aedc2f0f9f2de79f34b9"
+      },
+      "ring_extent_m": {
+        "stopgap": {
+          "inner_m": 72633000.0,
+          "outer_m": 140886000.0,
+          "fit": "ajustement linéaire de 4 bords nets du profil d'alpha (copie 4 092 px) sur les rayons NSSDC B 91 975-117 507 km et A 122 340-136 780 km, résidus 27 à 1 003 km"
+        },
+        "original": null
+      },
+      "notes": "L'étendue radiale de chaque bande est CONSIGNÉE dans ring_extent_m et doit égaler SATURN_RINGS (crates/render/src/rings/mod.rs) : build_textures.py refuse sinon. L'original 8K devra être ajusté à nouveau (original: null = refus de le générer tant que non fait)."
+    },
+    {
+      "key": "uranus",
+      "role": "albedo",
+      "source": {
+        "name": "Solar System Scope, Uranus 2K (CC BY 4.0)",
+        "url": "https://www.solarsystemscope.com/textures/download/2k_uranus.jpg",
+        "page": "https://www.solarsystemscope.com/textures/",
+        "file": "2k_uranus.jpg",
+        "sha256": null,
+        "licence": "CC BY 4.0",
+        "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
+        "manual": "Voir sun."
+      },
+      "process": {
+        "tiles": 1,
+        "size": null
+      },
+      "stopgap": {
+        "file": "uranus_2k.webp",
+        "note": "Exception CA-61 actée (D48) : aucune source libre >= 4 096 px.",
+        "sha256": "abf8822a20cf31edb8c93436481afef804a1728c93bbb46f239d5dcdaf89f224"
+      }
+    },
+    {
+      "key": "neptune",
+      "role": "albedo",
+      "source": {
+        "name": "Solar System Scope, Neptune 2K (CC BY 4.0)",
+        "url": "https://www.solarsystemscope.com/textures/download/2k_neptune.jpg",
+        "page": "https://www.solarsystemscope.com/textures/",
+        "file": "2k_neptune.jpg",
+        "sha256": null,
+        "licence": "CC BY 4.0",
+        "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
+        "manual": "Voir sun."
+      },
+      "process": {
+        "tiles": 1,
+        "size": null
+      },
+      "stopgap": {
+        "file": "neptune_2k.webp",
+        "note": "Exception CA-61 actée (D48).",
+        "sha256": "7c3fe56ba11ea095d6cd5b823f7d701964373ba2ca8a0404c0efd2d4cf71763e"
+      }
+    }
+  ]
+}

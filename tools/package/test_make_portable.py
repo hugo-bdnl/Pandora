@@ -5,7 +5,7 @@ from pathlib import Path
 
 from package import make_portable as mp
 from data import tmdataset
-from data.tests.test_tmdataset import LIST_INFO, SOURCE_IDS, dataset
+from data.tests.test_tmdataset import LIST_INFO, SOURCE_IDS, dataset, without_reference_requirement
 from harness.tests.helpers import rm
 
 
@@ -183,6 +183,7 @@ class FullSetGateTest(PackageCase):
 
     def setUp(self):
         super().setUp()
+        without_reference_requirement(self)
         self.run_fn, self.calls = fake_run_factory(self.root)
         self.full = self.root / "data" / "testmasses" / "full"
 

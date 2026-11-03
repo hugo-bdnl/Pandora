@@ -1,3 +1,4 @@
+import http.client
 import json
 import tempfile
 import unittest
@@ -120,6 +121,22 @@ class ClientTests(unittest.TestCase):
 
         with self.assertRaises(horizons.HorizonsError):
             horizons.Client(min_interval_s=0.0, transport=broken, sleep=lambda s: None).table("u")
+
+
+    def test_a_dropped_connection_is_retried(self) -> None:
+        calls = [0]
+
+        def dropping(url: str) -> str:
+            calls[0] += 1
+            if calls[0] == 1:
+                raise http.client.RemoteDisconnected("Remote end closed connection without response")
+            if calls[0] == 2:
+                raise ConnectionResetError("reset")
+            return json.dumps({"result": fake_result("10", 2442778.5, 2442778.5)})
+
+        client = horizons.Client(min_interval_s=0.0, transport=dropping, sleep=lambda s: None)
+        self.assertEqual(len(client.table("u").rows), 1)
+        self.assertEqual(calls[0], 3)
 
 
 if __name__ == "__main__":

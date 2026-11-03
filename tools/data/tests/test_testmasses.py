@@ -226,6 +226,48 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(starts.count(window[0]), 2)
         self.assertEqual(fetched.requests, len(server.requests))
 
+    def test_nongravitational_model_reads_the_coefficients_and_the_g_constants_of_an_asteroid(self) -> None:
+        header = (
+            "Asteroid non-gravitational force model (AMRAT= m^2/kg;A1,A2,A3=au/d^2;R0=au):\n"
+            "   AMRAT=  0.\n   A1= 0.                  A2= 5.481450443767E-14  A3= 0.\n"
+            " Non-standard or simulated/proxy model:\n"
+            "   ALN=  1.            NK=  0.       NM=  2.       NN=  5.093    R0=  1.\n\n"
+            "ASTEROID comments: \n1: soln ref.= JPL#76\n"
+        )
+        self.assertEqual(
+            horizons.nongravitational_model(header),
+            {
+                "amrat_m2_per_kg": 0.0, "a1_au_per_d2": 0.0, "a2_au_per_d2": 5.481450443767e-14, "a3_au_per_d2": 0.0,
+                "dt_d": None, "model": {"aln": 1.0, "nk": 0.0, "nm": 2.0, "nn": 5.093, "r0_au": 1.0},
+            },
+        )
+        self.assertTrue(horizons.nongravitational(header))
+
+    def test_nongravitational_model_reads_a_comet_with_dt(self) -> None:
+        header = (
+            "Comet non-gravitational force model (AMRAT=m^2/kg;A1-A3=au/d^2;DT=days;R0=au):\n"
+            "   AMRAT=  0.                                      DT=  0.\n"
+            "   A1= 4.013138711452E-9   A2= 3.122973255813E-10  A3= 0.\n Standard model:\n"
+            "   ALN=  .1112620426   NK=  4.6142   NM=  2.15     NN=  5.093    R0=  2.808\n\n"
+            "COMET comments \n1: soln ref.= JPL#K233/28, data arc: 2009-09-10 to 2024-04-12\n"
+        )
+        got = horizons.nongravitational_model(header)
+        self.assertEqual((got["a1_au_per_d2"], got["a2_au_per_d2"], got["dt_d"]), (4.013138711452e-9, 3.122973255813e-10, 0.0))
+        self.assertEqual(got["model"], {"aln": 0.1112620426, "nk": 4.6142, "nm": 2.15, "nn": 5.093, "r0_au": 2.808})
+
+    def test_nongravitational_model_is_none_without_the_block_and_has_no_model_without_its_constants(self) -> None:
+        self.assertIsNone(horizons.nongravitational_model("EPOCH= 1\n"))
+        got = horizons.nongravitational_model("x non-gravitational force model\n AMRAT= 1.0E-4\n A1= 0.\n")
+        self.assertEqual((got["amrat_m2_per_kg"], got["a2_au_per_d2"], got["model"]), (1.0e-4, 0.0, None))
+
+    def test_fetch_object_keeps_the_parameters_of_the_header(self) -> None:
+        server = SmartServer("JPL#220", self.E_SOL, NONGRAV)
+        candidate = Candidate("99942", "Apophis", "pha", "asteroid", 19.1, False, None)
+        fetched = testmasses.fetch_object(
+            horizons.Client(min_interval_s=0.0, transport=server), candidate, [2462240.407091969, 2462241.105770423]
+        )
+        self.assertEqual((fetched.candidate.nongrav["a1_au_per_d2"], fetched.candidate.nongrav["a2_au_per_d2"]), (4.9e-13, -2.9e-14))
+
     def test_nongravitational_flag_from_the_header_block(self) -> None:
         self.assertFalse(horizons.nongravitational("EPOCH= 1\n"))
         self.assertTrue(horizons.nongravitational("x non-gravitational force model\n AMRAT= 1.0E-4\n A1= 0.\n"))

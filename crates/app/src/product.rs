@@ -7,20 +7,23 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use egui_winit::egui;
-use pandora_coords::{CameraView, DEFAULT_FOV_Y_RAD, UniversePos, glam::DVec3};
+use pandora_coords::{CameraView, DEFAULT_FOV_Y_RAD, glam::DVec3};
+use pandora_data::testmasses::{SampleFallback, TestMassSet};
 use pandora_data::{DataSet, T0_MAX_TDB_S, T0_MIN_TDB_S, initial_conditions};
 use pandora_events::Registries;
 use pandora_i18n::{Catalog, Lang};
+use pandora_model::MessageKey;
+use pandora_model::galactic::solar_system_origin;
 use pandora_navigation::{KeyState, NavInput, NavTarget, min_altitude_m};
 use pandora_render::{Renderer, UiPaint};
-use pandora_ui::{HostNoticeView, NoticeSeverity, ScaleMode, Ui, UiView};
+use pandora_ui::{HostNoticeView, NoticeSeverity, Ui, UiView};
 use pandora_world::{
     FrameState, HostCommand, HostHandle, HostNotice, SnapshotPolicy, World, WorldConfig, spawn,
 };
 use winit::event::WindowEvent;
 use winit::window::Window;
 
-use crate::bridge::bridge;
+use crate::bridge::{bridge, radius_scale};
 use crate::dispatch::{CameraAction, DispatchState, dispatch};
 use crate::driver::DriverContext;
 use crate::paths;
@@ -46,6 +49,8 @@ pub struct ProductSource {
     credits: String,
     t_present_tdb_s: f64,
     last_frame: Option<Instant>,
+    /// Jeu de masses-tests réellement chargé (ADR-0019 point 4), consigné dans `run.json`.
+    test_mass_set: TestMassSet,
 }
 
 impl ProductSource {
@@ -67,17 +72,33 @@ impl ProductSource {
         let data = Arc::new(pandora_data::load(&data_root).map_err(|e| e.to_string())?);
         let init =
             initial_conditions(&data_root, &data, DEFAULT_T0_TDB_S).map_err(|e| e.to_string())?;
+        // ADR-0019 point 4 : jeu complet s'il existe, sinon l'échantillon AVEC avertissement, que l'on journalise et
+        // affiche (bandeau) : le harnais refuse un `Sample` pour les mesures officielles (`run.json`, `testMassSet`).
+        let test_mass_index = pandora_data::testmasses::load_index(&data_root, &data.sources)
+            .map_err(|e| e.to_string())?;
+        let mut notices = Vec::new();
+        if let Some(fallback) = &test_mass_index.fallback {
+            log::warn!(
+                "masses-tests : jeu complet absent ({}), repli sur l'échantillon",
+                fallback.missing_path
+            );
+            notices.push(sample_fallback_notice(fallback));
+        }
+        let test_mass_set = test_mass_index.set;
         let registries = Arc::new(pandora_content::builtin().map_err(|e| e.to_string())?);
         let threads = std::thread::available_parallelism().map_or(1, usize::from);
         let config = WorldConfig {
             snapshot_policy: SnapshotPolicy::default(),
             threads,
         };
-        let world = World::new(Arc::clone(&registries), init, UniversePos::ORIGIN, config)
+        let world = World::new(Arc::clone(&registries), init, solar_system_origin(), config)
             .map_err(|e| format!("{e:?}"))?;
         let host = spawn(world, data_root, Arc::clone(&data)).map_err(|e| format!("{e:?}"))?;
         let initial = CameraView::looking_along(
-            UniversePos::try_from_meters(DVec3::new(INITIAL_CAMERA_DISTANCE_M, 0.0, 0.0))
+            // Les positions sont exprimées dans l'univers (origine : Sgr A*, ADR-0013) : la caméra initiale est
+            // posée relativement à l'origine du système solaire.
+            solar_system_origin()
+                .try_add(DVec3::new(INITIAL_CAMERA_DISTANCE_M, 0.0, 0.0))
                 .map_err(|e| e.to_string())?,
             DVec3::NEG_X,
             DVec3::Z,
@@ -105,10 +126,11 @@ impl ProductSource {
             egui_state,
             state: DispatchState::default(),
             user_dir,
-            notices: Vec::new(),
+            notices,
             credits,
             t_present_tdb_s: DEFAULT_T0_TDB_S,
             last_frame: None,
+            test_mass_set,
         })
     }
 
@@ -140,6 +162,17 @@ impl ProductSource {
         }
         let excess = self.notices.len().saturating_sub(MAX_NOTICES);
         self.notices.drain(..excess);
+    }
+}
+
+/// Bandeau d'avertissement du repli sur l'échantillon de masses-tests (ADR-0019 point 4) : clé et argument fournis par
+/// `pandora-data`, traduits par l'UI.
+fn sample_fallback_notice(fallback: &SampleFallback) -> HostNoticeView {
+    HostNoticeView {
+        key: MessageKey(std::borrow::Cow::Borrowed(fallback.message_key())),
+        args: fallback.message_args(),
+        severity: NoticeSeverity::Warning,
+        report: None,
     }
 }
 
@@ -287,11 +320,7 @@ impl FrameSource for ProductSource {
         self.state = next_state;
         let mut view = self.rig.view();
         view.exposure_bias_ev = self.state.exposure_bias_ev;
-        let radius_scale = if self.state.scale_mode == ScaleMode::Enlarged {
-            ENLARGED_RADIUS_SCALE
-        } else {
-            1.0
-        };
+        let radius_scale = radius_scale(self.state.scale_mode);
         if !published {
             log::debug!("aucun état publié par l'hôte à t = {t_frame_tdb_s} s");
         }
@@ -300,6 +329,10 @@ impl FrameSource for ProductSource {
             bridged: bridge(&frame_state),
             extra_bodies: Vec::new(),
             radius_scale,
+            selected: match self.state.selected {
+                Some(pandora_model::Selection::Object(id)) => Some(id),
+                _ => None,
+            },
             t_tdb_s: t_frame_tdb_s,
             cam_altitude_m: 0.0,
             clamped,
@@ -323,14 +356,32 @@ impl FrameSource for ProductSource {
     fn quit_requested(&self) -> bool {
         self.state.quit
     }
-}
 
-/// Facteur des rayons affichés en mode agrandi (EF-12) : provisoire jusqu'à R1.
-const ENLARGED_RADIUS_SCALE: f64 = 50.0;
+    fn test_mass_set(&self) -> Option<TestMassSet> {
+        Some(self.test_mass_set)
+    }
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_sample_fallback_becomes_a_warning_banner_with_the_missing_path() {
+        let notice = sample_fallback_notice(&SampleFallback {
+            missing_path: "data/testmasses/full/index.json".to_owned(),
+        });
+        assert_eq!(notice.key.0, "data-testmasses-sample-fallback");
+        assert_eq!(notice.severity, NoticeSeverity::Warning);
+        assert_eq!(
+            notice.args,
+            vec![(
+                "path".to_owned(),
+                "data/testmasses/full/index.json".to_owned()
+            )]
+        );
+        assert!(notice.report.is_none());
+    }
 
     #[test]
     fn the_present_clock_advances_with_the_warp_unless_paused() {

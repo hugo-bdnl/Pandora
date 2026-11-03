@@ -47,7 +47,7 @@ fn the_list_is_frozen_with_its_query_date_and_every_object_has_a_jpl_source_and_
     let (root, ds) = real();
     let index = sample_index(&root, &ds);
     assert!(index.entries.len() >= 16);
-    assert_eq!(index.recipe_version, 1);
+    assert_eq!(index.recipe_version, 2);
     assert_eq!(index.horizons_api_version, "1.2");
     assert_eq!(
         index.files.len(),
@@ -79,10 +79,33 @@ fn population_kinds_and_non_gravitational_flags_follow_sbdb() {
     assert_eq!(find("1P").kind, TestMassKind::Comet);
     assert_eq!(find("99942").kind, TestMassKind::Asteroid);
     assert!(
-        find("99942").nongravitational,
+        find("99942").nongravitational(),
         "Apophis : A1/A2 non nuls dans SBDB (masses-tests-donnees.md § 2.1)"
     );
-    assert!(!find("433").nongravitational, "Eros : aucune mention");
+    assert!(!find("433").nongravitational(), "Eros : aucune mention");
+    assert!(find("433").non_gravitational.is_none());
+    // Valeurs d'Horizons (en-têtes du cache), unités au/j^2 : Apophis A1 = 5,0e-13, A2 = -2,9e-14 (valeurs d Horizons) ; modèle (1 au / r)^2.
+    let apophis = find("99942")
+        .non_gravitational
+        .expect("paramètres d'Apophis");
+    assert!(
+        (apophis.a1_au_per_d2 - 4.999_999_873_689e-13).abs() < 1.0e-24
+            && (apophis.a2_au_per_d2 + 2.901_766_720_242e-14).abs() < 1.0e-24
+    );
+    let law = apophis.law.expect("g(r) d'Apophis");
+    assert_eq!((law.aln, law.nm, law.r0_au), (1.0, 2.0, 1.0));
+    // Comètes : modèle standard de Marsden (ALN = 0,1112620426, NM = 2,15, NN = 5,093, R0 = 2,808 au, NK = 4,6142).
+    for designation in ["1P", "2P"] {
+        let law = find(designation)
+            .non_gravitational
+            .and_then(|n| n.law)
+            .expect("g(r)");
+        assert_eq!(
+            (law.aln, law.nk, law.nm, law.nn, law.r0_au),
+            (0.1112620426, 4.6142, 2.15, 5.093, 2.808),
+            "{designation}"
+        );
+    }
     assert_eq!(find("99942").horizons_source, "JPL#220");
     assert_eq!(find("1P").horizons_source, "JPL#75");
 }

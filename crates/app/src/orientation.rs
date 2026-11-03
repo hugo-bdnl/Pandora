@@ -33,7 +33,8 @@ const fn el(ra: f64, dec: f64, w0: f64, rate: f64) -> RotationElements {
 }
 
 /// Éléments de rotation d'un corps (clés = identifiants de la scène) ; `None` pour les petits corps sans éléments
-/// dans le TS (Cérès, Pallas, Vesta), traités en sphères d'albédo uni.
+/// dans le rapport WGCCRE 2015 retenu ici (Pallas), traités en sphères d'albédo uni. Cérès et Vesta ont leurs éléments
+/// (pck00011, Archinal et al. 2018).
 pub fn rotation_elements(id: &str) -> Option<RotationElements> {
     Some(match id {
         "sun" => el(286.13, 63.87, 84.176, 14.1844),
@@ -47,6 +48,11 @@ pub fn rotation_elements(id: &str) -> Option<RotationElements> {
         "uranus" => el(257.311, -15.175, 203.81, -501.1600928),
         "neptune" => el(299.36, 43.46, 249.978, 541.1397757),
         "pluto" => el(132.993, -6.163, 302.695, 56.3625225),
+        // Archinal et al. 2018 (rapport WGCCRE 2015), tel que dans NAIF `pck00011.tpc` : BODY2000001_POLE_RA 291.418,
+        // _POLE_DEC 66.764, _PM 170.650 + 952.1532 d (Cérès) ; BODY2000004_POLE_RA 309.031, _POLE_DEC 42.235,
+        // _PM 285.39 + 1617.3329428 d (Vesta). Récupération du 2026-11-03.
+        "ceres" => el(291.418, 66.764, 170.650, 952.1532),
+        "vesta" => el(309.031, 42.235, 285.39, 1617.3329428),
         _ => return None,
     })
 }
@@ -101,8 +107,41 @@ mod tests {
     }
 
     #[test]
-    fn small_bodies_have_no_elements() {
-        assert!(rotation_elements("ceres").is_none());
-        assert_eq!(body_orientation("ceres", 0.0), DQuat::IDENTITY);
+    fn ceres_and_vesta_follow_the_iau_2015_elements() {
+        // Valeurs de NAIF pck00011.tpc (Archinal et al. 2018) : pôle, W0 et vitesse.
+        let ceres = rotation_elements("ceres").expect("cérès");
+        assert_eq!(
+            (
+                ceres.pole_ra_deg,
+                ceres.pole_dec_deg,
+                ceres.w0_deg,
+                ceres.w_rate_deg_per_day
+            ),
+            (291.418, 66.764, 170.650, 952.1532)
+        );
+        let vesta = rotation_elements("vesta").expect("vesta");
+        assert_eq!(
+            (
+                vesta.pole_ra_deg,
+                vesta.pole_dec_deg,
+                vesta.w0_deg,
+                vesta.w_rate_deg_per_day
+            ),
+            (309.031, 42.235, 285.39, 1617.3329428)
+        );
+        for (el, id) in [(ceres, "ceres"), (vesta, "vesta")] {
+            let pole = sphere_to_icrf(&el, 3.0e8) * DVec3::Y;
+            assert!((pole - pole_direction(&el)).length() < 1.0e-12, "{id}");
+            assert_ne!(body_orientation(id, 0.0), DQuat::IDENTITY, "{id}");
+        }
+        // Période de rotation : Cérès 9,074 h, Vesta 5,342 h.
+        assert!((360.0_f64 / 952.1532 * 24.0 - 9.074).abs() < 1.0e-3);
+        assert!((360.0_f64 / 1617.3329428 * 24.0 - 5.342).abs() < 1.0e-3);
+    }
+
+    #[test]
+    fn bodies_without_elements_stay_unrotated() {
+        assert!(rotation_elements("pallas").is_none());
+        assert_eq!(body_orientation("pallas", 0.0), DQuat::IDENTITY);
     }
 }

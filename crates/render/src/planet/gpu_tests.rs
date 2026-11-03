@@ -15,15 +15,15 @@ use crate::geometry::{BodiesPass, MeshKind, test_material};
 use crate::pass::{CameraInput, FrameInputs, FrameTargets, RenderPass, TargetFormats};
 use crate::validation;
 
-const SIZE: [u32; 2] = [320, 180];
+pub(super) const SIZE: [u32; 2] = [320, 180];
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
-fn context() -> GpuContext {
+pub(super) fn context() -> GpuContext {
     validation::install();
     GpuContext::new(create_instance(true), None).expect("adaptateur Vulkan requis")
 }
 
-fn formats() -> TargetFormats {
+pub(super) fn formats() -> TargetFormats {
     TargetFormats {
         hdr: FORMAT,
         depth: DEPTH_FORMAT,
@@ -75,18 +75,48 @@ fn render_scaled(
         markers: &[],
         radius_scale,
     };
+    render_frame(gpu, pass, &frame)
+}
+
+/// Rend une frame complète (corps, points, marqueurs) avec `pass` dans une cible RGBA8 et relit l'image.
+pub(super) fn render_frame(
+    gpu: &GpuContext,
+    pass: &mut dyn RenderPass,
+    frame: &RenderFrame<'_>,
+) -> Vec<u8> {
+    render_frame_sized(gpu, pass, frame, SIZE)
+}
+
+/// Comme `render_frame`, pour une cible de taille `size` (captures d'illustration).
+pub(super) fn render_frame_sized(
+    gpu: &GpuContext,
+    pass: &mut dyn RenderPass,
+    frame: &RenderFrame<'_>,
+    size: [u32; 2],
+) -> Vec<u8> {
+    render_passes(gpu, &mut [pass], frame, size)
+}
+
+/// Rend `frame` avec plusieurs passes dans l'ordre (comme le graphe : `prepare` de toutes, puis `record` de chacune
+/// sur les mêmes cibles) et relit l'image.
+pub(super) fn render_passes(
+    gpu: &GpuContext,
+    passes: &mut [&mut dyn RenderPass],
+    frame: &RenderFrame<'_>,
+    size: [u32; 2],
+) -> Vec<u8> {
     let inputs = FrameInputs {
         frame_index: 0,
         wall_time_s: 0.0,
-        camera: CameraInput::from_view(&camera, SIZE[0] as f32 / SIZE[1] as f32),
-        frame: &frame,
+        camera: CameraInput::from_view(&frame.camera, size[0] as f32 / size[1] as f32),
+        frame,
     };
     let make = |label: &str, format, usage| {
         gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some(label),
             size: wgpu::Extent3d {
-                width: SIZE[0],
-                height: SIZE[1],
+                width: size[0],
+                height: size[1],
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
@@ -111,12 +141,14 @@ fn render_scaled(
     let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
     let readback = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("test-readback"),
-        size: u64::from(SIZE[0] * 4 * SIZE[1]),
+        size: u64::from(size[0] * 4 * size[1]),
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
-    pass.resize(gpu, SIZE, &formats());
-    pass.prepare(gpu, &inputs);
+    for pass in passes.iter_mut() {
+        pass.resize(gpu, size, &formats());
+        pass.prepare(gpu, &inputs);
+    }
     let mut encoder = gpu
         .device
         .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -152,23 +184,25 @@ fn render_scaled(
         hdr_view: &color_view,
         depth_view: &depth_view,
         swapchain_view: Some(&color_view),
-        size: SIZE,
+        size,
         formats: formats(),
     };
-    pass.record(gpu, &inputs, &targets, &mut encoder);
+    for pass in passes.iter_mut() {
+        pass.record(gpu, &inputs, &targets, &mut encoder);
+    }
     encoder.copy_texture_to_buffer(
         color.as_image_copy(),
         wgpu::TexelCopyBufferInfo {
             buffer: &readback,
             layout: wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(SIZE[0] * 4),
-                rows_per_image: Some(SIZE[1]),
+                bytes_per_row: Some(size[0] * 4),
+                rows_per_image: Some(size[1]),
             },
         },
         wgpu::Extent3d {
-            width: SIZE[0],
-            height: SIZE[1],
+            width: size[0],
+            height: size[1],
             depth_or_array_layers: 1,
         },
     );

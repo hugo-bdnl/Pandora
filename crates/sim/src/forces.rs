@@ -220,6 +220,12 @@ fn solar_post_newtonian(r: [f64; 3], v: [f64; 3], gm_primary: f64) -> [f64; 3] {
     ]
 }
 
+/// Terme 1PN solaire sur une masse-test (sans masse : aucune réaction sur le primaire) : `r` et `v` relatifs au
+/// primaire (de GM `gm_primary`). Même formule que pour les corps massifs ([`add_solar_post_newtonian`]).
+pub fn solar_post_newtonian_on_test_mass(r: [f64; 3], v: [f64; 3], gm_primary: f64) -> [f64; 3] {
+    solar_post_newtonian(r, v, gm_primary)
+}
+
 /// Ajoute le terme 1PN solaire à chaque corps sauf le primaire, et la réaction sur le primaire :
 /// `a_primary -= sum_i (mu_i / mu_primary) da_i` (conserve `sum mu_i v_i` ; modele-dynamique.md).
 /// `acc` est accumulé.

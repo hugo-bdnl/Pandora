@@ -88,3 +88,38 @@ pixel-for-pixel identical after decoding (checked at generation).
 | `proto/shared/assets/textures/earth_specular_2k.png` | `textures/earth_specular_2k.webp` | 2048x1024 | CC BY 4.0 (Solar System Scope) |
 | `proto/shared/assets/textures/moon_4k.png` | `textures/moon_4k.webp` | 4096x2048 | CC BY 4.0 (Solar System Scope) |
 | `proto/shared/assets/textures/sun_2k.png` | `textures/sun_2k.webp` | 2048x1024 | CC BY 4.0 (Solar System Scope) |
+
+## Textures du produit natif (lot R1, décisions D48 et D49)
+
+Fichiers `assets/textures/*.ktx2` **générés hors git** par `tools/textures/build_textures.py` (manifeste
+`tools/textures/manifest.json` : URL, empreinte et transformation de chaque source). Vérifié le 2026-10-29 par render-dev,
+consigné par l'orchestrateur. Transformation commune : redimensionnement, encodage BC7 sRGB avec mips (encodeur du projet).
+
+| Fichier | Source (lien) et transformation | Crédit exigé | Licence |
+|---|---|---|---|
+| `textures/earth.ktx2` | NASA Blue Marble NG, janvier 2004, https://eoimages.gsfc.nasa.gov/images/imagerecords/73000/73938/world.200401.3x21600x10800.jpg ; 2 tuiles de 10 800 px | NASA Earth Observatory | Média NASA, pas de copyright aux États-Unis (https://www.nasa.gov/nasa-brand-center/images-and-media/) ; statut hors États-Unis non vérifié |
+| `textures/earth_night.ktx2` | NASA Black Marble 2016 3 km, https://eoimages.gsfc.nasa.gov/images/imagerecords/144000/144898/BlackMarble_2016_3km.jpg ; étiré à 13 500 × 6 752, non utilisé avant R2 | NASA Earth Observatory | Média NASA, pas de copyright aux États-Unis (https://www.nasa.gov/nasa-brand-center/images-and-media/) ; statut hors États-Unis non vérifié |
+| `textures/moon.ktx2` | NASA SVS CGI Moon Kit n° 4720, `lroc_color_poles_8k.tif`, https://svs.gsfc.nasa.gov/4720 ; couleurs « optimisées pour l'esthétique » | NASA's Scientific Visualization Studio ; Ernie Wright (USRA), Noah Petro (NASA/GSFC) | Lignes directrices NASA (pas de licence formelle), https://www.nasa.gov/nasa-brand-center/images-and-media/ |
+| `textures/pluto.ktx2` | New Horizons LORRI-MVIC 300 m, https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_mosaic_300m ; 8 192 × 4 096, teinte provisoire, sud comblé | NASA/JHUAPL/SwRI/LPI (New Horizons Team) ; USGS Astrogeology Science Center | USGS Astropedia, « Access constraints: None ; Use constraint: Please cite authors » |
+| `textures/vesta.ktx2` | Vesta Dawn FC HAMO 60 m, https://astrogeology.usgs.gov/search/map/vesta_dawn_fc_hamo_global_mosaic_60m ; 8 192 × 4 096, teinte provisoire | NASA/JPL-Caltech/UCLA/MPS/DLR/IDA ; USGS Astrogeology Science Center | USGS Astropedia, « Access constraints: None ; Use constraint: Please cite authors » |
+| `textures/ceres.ktx2` | Ceres Dawn FC 140 m, https://astrogeology.usgs.gov/search/map/ceres_dawn_fc_global_mosaic_140m (à venir, téléchargement manuel) | NASA/JPL-Caltech/UCLA/MPS/DLR/IDA ; USGS Astrogeology Science Center | USGS Astropedia, « Access constraints: None ; Use constraint: Please cite authors » |
+| `textures/sun.ktx2` | Solar System Scope, https://www.solarsystemscope.com/textures/ ; actuellement depuis la WebP de la bibliothèque de l'owner (§ Textures R0), original 8K à fournir | Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded. | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) |
+| `textures/mercury.ktx2` | Solar System Scope, https://www.solarsystemscope.com/textures/ ; actuellement depuis la WebP de la bibliothèque de l'owner (§ Textures R0), original 8K à fournir | Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded. | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) |
+| `textures/venus.ktx2` | Solar System Scope, https://www.solarsystemscope.com/textures/ ; actuellement depuis la WebP de la bibliothèque de l'owner (§ Textures R0), original 8K à fournir | Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded. | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) |
+| `textures/mars.ktx2` | Solar System Scope, https://www.solarsystemscope.com/textures/ ; actuellement depuis la WebP de la bibliothèque de l'owner (§ Textures R0), original 8K à fournir | Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded. | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) |
+| `textures/jupiter.ktx2` | Solar System Scope, https://www.solarsystemscope.com/textures/ ; actuellement depuis la WebP de la bibliothèque de l'owner (§ Textures R0), original 8K à fournir | Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded. | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) |
+| `textures/saturn.ktx2` | Solar System Scope, https://www.solarsystemscope.com/textures/ ; actuellement depuis la WebP de la bibliothèque de l'owner (§ Textures R0), original 8K à fournir | Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded. | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) |
+| `textures/saturn_rings.ktx2` | Solar System Scope, https://www.solarsystemscope.com/textures/ ; actuellement depuis la WebP de la bibliothèque de l'owner (§ Textures R0), original 8K à fournir | Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded. | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) |
+| `textures/uranus.ktx2` | Solar System Scope, https://www.solarsystemscope.com/textures/ ; actuellement depuis la WebP de la bibliothèque de l'owner (§ Textures R0), original 8K à fournir | Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded. | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) |
+| `textures/neptune.ktx2` | Solar System Scope, https://www.solarsystemscope.com/textures/ ; actuellement depuis la WebP de la bibliothèque de l'owner (§ Textures R0), original 8K à fournir | Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded. | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) |
+
+Exceptions à CA-61 (≥ 4 096 px) : Uranus et Neptune (2K, aucune source libre plus fine) ; Pallas (sphère unie, aucune
+cartographie globale libre) ; Vénus non texturée tant que `4k_venus_atmosphere.jpg` n'est pas fourni. Teintes et albédos
+de Pluton, Cérès et Vesta : provisoires, à sourcer par l'astrophysicien.
+
+**Écran de crédits (EF-34)**, lignes distinctes :
+- « Planet and star textures: Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded. »
+- « Earth imagery: NASA Earth Observatory (Blue Marble: Next Generation, Black Marble). »
+- « Moon: NASA's Scientific Visualization Studio (CGI Moon Kit; Ernie Wright, Noah Petro). »
+- « Pluto, Ceres, Vesta: USGS Astrogeology Science Center; NASA/JHUAPL/SwRI/LPI (Pluto), NASA/JPL-Caltech/UCLA/MPS/DLR/IDA (Ceres, Vesta). »
+- « This application is not endorsed by NASA. »

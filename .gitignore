@@ -55,3 +55,10 @@ measurements/**/*.stderr.txt
 /data/testmasses/full.tmp/
 /data/testmasses/full.old/
 /.cache/
+
+# D49 : textures générées hors git (tools/textures/build_textures.py)
+/assets/textures/*.ktx2
+/assets/textures/*.part
+
+# Captures R1 (brut local)
+/measurements/r1/shots/

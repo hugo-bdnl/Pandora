@@ -20,9 +20,10 @@ from .testmasses import (
 )
 
 INDEX_FORMAT = "pandora-testmasses-index"
-INDEX_VERSION = 2  # 2 : ajoute set, recipe_version, horizons_api_version, solution_epoch_jd_tdb, files (ADR-0019)
+INDEX_VERSION = 3  # 2 : ajoute set, recipe_version, horizons_api_version, solution_epoch_jd_tdb, files (ADR-0019) ;
+# 3 : `nongravitational` devient `null` ou les paramètres de l'en-tête Horizons (A1, A2, A3, AMRAT, DT, ALN, NK, NM, NN, R0)
 MANIFEST_FORMAT = "pandora-testmasses-manifest"
-RECIPE_VERSION = 1  # recette en jambes avant/arrière de masses-tests-donnees.md § 3.6
+RECIPE_VERSION = 2  # recette en jambes avant/arrière de masses-tests-donnees.md § 3.6 ; 2 : paramètres non gravitationnels extraits
 SETS = ("full", "sample")
 SAMPLE_DIR = Path("data") / "testmasses"
 FULL_DIR = SAMPLE_DIR / "full"
@@ -49,7 +50,7 @@ def index_document(fetched: list[Fetched], list_info: dict, source_ids: dict, se
         objects.append({
             "id": FIRST_TESTMASS_ID + k, "designation": c.designation, "name": c.name, "population": c.population,
             "kind": c.kind, "h_mag": c.h_mag, "horizons_command": c.command, "horizons_source": f.source,
-            "extracted_utc": f.extracted_utc, "source": source_ids["horizons"], "nongravitational": c.nongravitational,
+            "extracted_utc": f.extracted_utc, "source": source_ids["horizons"], "nongravitational": c.nongrav,
             "solution_epoch_jd_tdb": f.e_sol_jd,
             "windows": [[jd_to_tdb_s(a), jd_to_tdb_s(b)] for a, b in f.windows], "gm_m3_per_s2": gm,
         })
@@ -166,6 +167,41 @@ def check_index_rules(index: dict, where: str) -> None:
         if o["id"] <= previous:
             fail("ids non strictement croissants")
         previous = o["id"]
+    for designation in REFERENCE_DESIGNATIONS:
+        found = [o for o in objects if o["designation"] == designation]
+        if not found:
+            fail(f"objet de référence {designation} absent du jeu (exigé pour TOL-39)")
+        if found[0]["nongravitational"] is None:
+            fail(f"objet de référence {designation} sans paramètres non gravitationnels (A) (exigé pour TOL-39)")
+
+
+# Comme `REFERENCE_DESIGNATIONS` de testmasses.rs : Halley, Encke, Apophis, avec leurs paramètres A. Les tests de format
+# vident ce tuple pour utiliser de petits jeux ; ne jamais le modifier en production.
+REFERENCE_DESIGNATIONS: tuple[str, ...] = ("1P", "2P", "99942")
+
+_NONGRAV_FIELDS = ("amrat_m2_per_kg", "a1_au_per_d2", "a2_au_per_d2", "a3_au_per_d2")
+_MODEL_FIELDS = ("aln", "nk", "nm", "nn", "r0_au")
+
+
+def check_nongravitational(value: object, name: str, fail) -> None:
+    """`null` (pas de modèle dans l'en-tête) ou les coefficients Horizons, tous finis ; si le modèle de g(r) est
+    présent, R0 > 0 (division) et les cinq constantes finies."""
+    if value is None:
+        return
+    if not isinstance(value, dict) or set(value) != {*_NONGRAV_FIELDS, "dt_d", "model"}:
+        fail(f"objet {name} : paramètres non gravitationnels de schéma inattendu")
+    if not all(_finite(value[k]) for k in _NONGRAV_FIELDS):
+        fail(f"objet {name} : coefficient non gravitationnel non fini")
+    if value["dt_d"] is not None and not _finite(value["dt_d"]):
+        fail(f"objet {name} : DT non fini")
+    model = value["model"]
+    if model is not None:
+        if not isinstance(model, dict) or set(model) != set(_MODEL_FIELDS) or not all(_finite(model[k]) for k in _MODEL_FIELDS):
+            fail(f"objet {name} : modèle g(r) de schéma inattendu ou non fini")
+        if not model["r0_au"] > 0:
+            fail(f"objet {name} : R0 doit être > 0")
+        if min(model["nk"], model["nm"], model["nn"]) < 0:
+            fail(f"objet {name} : NK, NM et NN doivent être >= 0 (borne de TOL-39)")
 
 
 def _check_entry(o: dict, fail) -> None:
@@ -185,8 +221,9 @@ def _check_entry(o: dict, fail) -> None:
             fail(f"objet {name} : H non finie")
         if not _finite(o["solution_epoch_jd_tdb"]):
             fail(f"objet {name} : E_sol non finie")
-        if not isinstance(o["source"], int) or not isinstance(o["nongravitational"], bool):
-            fail(f"objet {name} : source ou drapeau invalide")
+        if not isinstance(o["source"], int):
+            fail(f"objet {name} : source invalide")
+        check_nongravitational(o["nongravitational"], name, fail)
         for w in o["windows"]:
             if len(w) != 2 or not (_finite(w[0]) and _finite(w[1]) and w[0] <= w[1]):
                 fail(f"objet {name} : fenêtre de rencontre invalide")

@@ -3,13 +3,26 @@ import io
 import json
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from .. import cli, horizons, testmasses, tmdataset, tmformat
 from ..testmasses import Candidate, Fetched
 
 SOURCE_IDS = {"horizons": 1, "sbdb": 2}
+NONGRAV_PARAMS = {
+    "amrat_m2_per_kg": 0.0, "a1_au_per_d2": 4.0e-9, "a2_au_per_d2": 3.0e-10, "a3_au_per_d2": 0.0, "dt_d": 0.0,
+    "model": {"aln": 0.1112620426, "nk": 4.6142, "nm": 2.15, "nn": 5.093, "r0_au": 2.808},
+}
 LIST_INFO = {"queried_utc": "2026-10-20", "sbq_signature_version": "1.0"}
+
+
+def without_reference_requirement(test: unittest.TestCase) -> None:
+    """Petits jeux de test sans 1P, 2P et Apophis avec paramètres A : l'exigence a ses propres tests (ReferenceObjectsTests).
+    Le patch est retiré à la fin de chaque test (addCleanup) ; réutilisé par tools/package/test_make_portable.py."""
+    patcher = mock.patch.object(tmdataset, "REFERENCE_DESIGNATIONS", ())
+    patcher.start()
+    test.addCleanup(patcher.stop)
 
 
 def make_fetched(designation: str, kind: str, windows: list[tuple[float, float]], seed: float) -> Fetched:
@@ -34,6 +47,9 @@ def tree_bytes(directory: Path) -> dict[str, bytes]:
 
 
 class WriteDatasetTests(unittest.TestCase):
+    def setUp(self) -> None:
+        without_reference_requirement(self)
+
     def test_index_and_year_files_follow_adr_0019(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
@@ -44,7 +60,7 @@ class WriteDatasetTests(unittest.TestCase):
                 ("sample", tmdataset.RECIPE_VERSION, "1.2"),
             )
             self.assertEqual(index["format"], "pandora-testmasses-index")
-            self.assertEqual(index["version"], 2)
+            self.assertEqual(index["version"], 3)
             self.assertEqual(sorted(index["files"]), [str(y) for y in range(1976, 2077)])
             self.assertEqual(index["objects"][1]["solution_epoch_jd_tdb"], 2459215.5)
             self.assertEqual([o["id"] for o in index["objects"]], [1 << 20, (1 << 20) + 1, (1 << 20) + 2])
@@ -56,6 +72,16 @@ class WriteDatasetTests(unittest.TestCase):
             self.assertEqual(apophis_2029.source, SOURCE_IDS["horizons"])
             self.assertEqual(len(apophis_2029.states), 5 + 1 + 2)  # fenêtre, E_2029, E_2028 et E_2030 imposées
             self.assertEqual(apophis_2029.states[0][0], horizons.jd_to_tdb_s(testmasses.jd_july_2(2028)))
+
+    def test_the_index_carries_the_non_gravitational_parameters_of_the_header(self) -> None:
+        fetched = dataset()
+        fetched[2].candidate.nongrav = NONGRAV_PARAMS
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            tmdataset.write_dataset(fetched, out, LIST_INFO, SOURCE_IDS, "sample")
+            index = json.loads((out / "index.json").read_text(encoding="utf-8"))
+            self.assertEqual([o["nongravitational"] for o in index["objects"]], [None, None, NONGRAV_PARAMS])
+            tmdataset.verify_dataset(out, "sample")
 
     def test_same_input_gives_the_same_bytes(self) -> None:
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
@@ -70,6 +96,7 @@ class WriteDatasetTests(unittest.TestCase):
 
 class VerifyTests(unittest.TestCase):
     def setUp(self) -> None:
+        without_reference_requirement(self)
         self._tmp = tempfile.TemporaryDirectory()
         self.out = Path(self._tmp.name)
         tmdataset.write_dataset(dataset(), self.out, LIST_INFO, SOURCE_IDS, "sample")
@@ -115,6 +142,9 @@ class VerifyTests(unittest.TestCase):
 class IndexRulesParityTests(unittest.TestCase):
     """`verify` rejoue les règles du chargeur Rust (testmasses.rs) : éviter « 14 h d'extraction, verify OK, Rust refuse »."""
 
+    def setUp(self) -> None:
+        without_reference_requirement(self)
+
     def _mutations(self):
         def top(key, value):
             return lambda i: i.__setitem__(key, value)
@@ -145,6 +175,15 @@ class IndexRulesParityTests(unittest.TestCase):
             "id hors plage": obj("id", 5),
             "E_sol absent": lambda i: i["objects"][0].pop("solution_epoch_jd_tdb"),
             "fenêtre inversée": obj("windows", [[2.0, 1.0]]),
+            "paramètres non gravitationnels incomplets": obj("nongravitational", {"a1_au_per_d2": 0.0}),
+            "A2 non fini": obj("nongravitational", {**NONGRAV_PARAMS, "a2_au_per_d2": float("nan")}),
+            "R0 nul": obj("nongravitational", {**NONGRAV_PARAMS, "model": {**NONGRAV_PARAMS["model"], "r0_au": 0.0}}),
+            **{
+                f"{key.upper()} négatif": obj(
+                    "nongravitational", {**NONGRAV_PARAMS, "model": {**NONGRAV_PARAMS["model"], key: -1.0}}
+                )
+                for key in ("nk", "nm", "nn")
+            },
             "GM invalide": obj("gm_m3_per_s2", {"value": -1.0, "source": 2, "origin": "x"}),
             "année +2029": file_key("2029", "+2029"),
             "année 02029": file_key("2029", "02029"),
@@ -165,7 +204,38 @@ class IndexRulesParityTests(unittest.TestCase):
                     tmdataset.verify_dataset(out, "sample")
 
 
+class ReferenceObjectsTests(unittest.TestCase):
+    """1P, 2P et Apophis sont exigés avec leurs paramètres A (TOL-39), comme dans le chargeur Rust."""
+
+    def _write(self, designations: tuple[str, ...], with_params: bool, out: Path) -> None:
+        fetched = dataset(designations)
+        if with_params:
+            for f in fetched:
+                f.candidate.nongrav = NONGRAV_PARAMS
+        tmdataset.write_dataset(fetched, out, LIST_INFO, SOURCE_IDS, "sample")
+
+    def test_a_complete_set_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write(("1P", "2P", "99942"), True, Path(tmp))
+            self.assertEqual(tmdataset.verify_dataset(Path(tmp), "sample")["objects"], 3)
+
+    def test_a_missing_object_or_missing_a_parameters_is_refused(self) -> None:
+        for designations, with_params, needle in [
+            (("1P", "99942"), True, "2P absent"),
+            (("2P", "99942"), True, "1P absent"),
+            (("1P", "2P"), True, "99942 absent"),
+            (("1P", "2P", "99942"), False, "sans paramètres"),
+        ]:
+            with self.subTest(needle), tempfile.TemporaryDirectory() as tmp:
+                self._write(designations, with_params, Path(tmp))
+                with self.assertRaisesRegex(tmdataset.DatasetError, needle):
+                    tmdataset.verify_dataset(Path(tmp), "sample")
+
+
 class PromoteTests(unittest.TestCase):
+    def setUp(self) -> None:
+        without_reference_requirement(self)
+
     def test_a_failure_between_the_two_renames_restores_the_previous_full_set(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

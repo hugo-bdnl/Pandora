@@ -14,6 +14,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use pandora_coords::CameraView;
+use pandora_data::testmasses::TestMassSet;
 use pandora_render::timestamps::GpuSample;
 use pandora_render::{
     BodyDraw, PresentModeRequest, RenderError, RenderFrame, Renderer, RendererConfig, UiPaint,
@@ -46,6 +47,8 @@ pub struct SourceFrame {
     pub bridged: Bridged,
     pub extra_bodies: Vec<BodyDraw>,
     pub radius_scale: f64,
+    /// Objet sélectionné (marqueur agrandi, EF-11) ; `None` hors produit.
+    pub selected: Option<pandora_model::ObjectId>,
     pub t_tdb_s: f64,
     pub cam_altitude_m: f64,
     pub clamped: bool,
@@ -63,6 +66,10 @@ pub trait FrameSource {
     fn quit_requested(&self) -> bool {
         false
     }
+    /// Jeu de masses-tests réellement chargé (ADR-0019 point 4) ; `None` pour une source sans masses-tests (lab).
+    fn test_mass_set(&self) -> Option<TestMassSet> {
+        None
+    }
 }
 
 struct DriverSource {
@@ -78,6 +85,7 @@ impl FrameSource for DriverSource {
             bridged: bridge(&state),
             extra_bodies: frame.extra_bodies,
             radius_scale: 1.0,
+            selected: None,
             t_tdb_s: self.driver.fixed_time_tdb_s().unwrap_or(state.t_tdb_s),
             cam_altitude_m: frame.cam_altitude_m,
             clamped: frame.clamped,
@@ -409,12 +417,20 @@ impl App {
         )?;
         let mut bodies = sf.bridged.bodies;
         bodies.extend(sf.extra_bodies);
+        // EF-11 : marqueurs des objets de moins de 2 px ; calculés ici car ils dépendent de la caméra et de la taille.
+        let markers = crate::bridge::markers(
+            &sf.camera,
+            size,
+            sf.radius_scale,
+            &sf.bridged.marker_sources,
+            sf.selected,
+        );
         let render_frame = RenderFrame {
             camera: sf.camera,
             sun: sf.bridged.sun,
             bodies: &bodies,
             points: &sf.bridged.points,
-            markers: &[],
+            markers: &markers,
             radius_scale: sf.radius_scale,
         };
         let capture = sf
@@ -496,6 +512,7 @@ impl App {
         let layer_active = renderer.validation_layer_active();
         let skipped = renderer.frames_skipped();
         let resolution = renderer.size_px();
+        let test_mass_set = source.test_mass_set();
 
         // Destruction explicite, des ressources dérivées vers le device.
         phase_log::enter("finish.drop_source");
@@ -523,6 +540,7 @@ impl App {
                 adapter: &adapter,
                 rows: &rows,
                 skipped,
+                test_mass_set,
             });
             metrics::write_outputs(&dir, &rows, &run_json)?;
         }
@@ -563,6 +581,16 @@ pub struct RunMeta<'a> {
     pub adapter: &'a pandora_render::AdapterInfo,
     pub rows: &'a [FrameRow],
     pub skipped: u64,
+    /// Jeu de masses-tests chargé : exigé `Full` par le harnais pour ENF-01 / ENF-03.
+    pub test_mass_set: Option<TestMassSet>,
+}
+
+/// Valeur de `testMassSet` dans `run.json` (`tools/README.md`) : `"Full"` ou `"Sample"`.
+pub fn test_mass_set_name(set: TestMassSet) -> &'static str {
+    match set {
+        TestMassSet::Full => "Full",
+        TestMassSet::Sample => "Sample",
+    }
 }
 
 /// Construit `run.json`.
@@ -600,6 +628,9 @@ pub fn run_json(m: &RunMeta<'_>) -> serde_json::Value {
         "framesWithGpuTimes": m.rows.iter().filter(|r| r.gpu.is_some()).count(),
         "lastPhase": phase_log::last(),
     });
+    if let Some(set) = m.test_mass_set {
+        json["testMassSet"] = serde_json::Value::from(test_mass_set_name(set));
+    }
     if m.requested != m.obtained {
         json["presentFallbackReason"] = serde_json::Value::from(
             m.fallback
@@ -757,12 +788,27 @@ mod tests {
             adapter: &adapter,
             rows: &[],
             skipped: 0,
+            test_mass_set: Some(TestMassSet::Full),
         };
         let same = run_json(&meta(PresentModeRequest::Immediate));
+        assert_eq!(same["testMassSet"], "Full", "jeu chargé, ADR-0019 point 4");
         assert!(same.get("presentFallbackReason").is_none());
         assert_eq!(same["schema"], "pandora-run/2");
         assert_eq!(same["scenario"], "path");
         assert_eq!(same["displayRefreshHz"], 144.0);
+        let sample = run_json(&RunMeta {
+            test_mass_set: Some(TestMassSet::Sample),
+            ..meta(PresentModeRequest::Immediate)
+        });
+        assert_eq!(sample["testMassSet"], "Sample");
+        let driver_run = run_json(&RunMeta {
+            test_mass_set: None,
+            ..meta(PresentModeRequest::Immediate)
+        });
+        assert!(
+            driver_run.get("testMassSet").is_none(),
+            "lab : pas de masses-tests"
+        );
         let unknown = run_json(&RunMeta {
             display_refresh_hz: None,
             ..meta(PresentModeRequest::Immediate)

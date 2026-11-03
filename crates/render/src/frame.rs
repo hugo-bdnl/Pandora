@@ -31,6 +31,21 @@ pub struct StarDraw {
     pub color_temperature_k: f32,
 }
 
+/// Facteur des rayons affichés en mode « agrandi » (EF-12) : affichage seulement, aucun état de simulation touché.
+///
+/// Choix de R1, borné par le couple le plus serré du système : à ×20, la somme des rayons affichés de la Terre
+/// (127 420 km) et de la Lune (34 740 km), 162 160 km, reste sous la distance Terre-Lune (384 400 km) ; à ×50 elle la
+/// dépasserait (405 400 km) et la Lune pénétrerait la Terre agrandie. Le Soleil à ×20 (0,093 au) reste sous l'orbite de
+/// Mercure (0,31 au). C'est un paramètre d'affichage : une décision de produit peut le changer sans toucher au rendu.
+pub const ENLARGED_RADIUS_SCALE: f64 = 20.0;
+
+/// Rayon affiché d'un corps (EF-12) : `real_m * scale`, borné à 0,99 fois la distance caméra-centre pour que la caméra
+/// ne se retrouve jamais DANS la sphère agrandie (tous les fragments seraient rejetés et le corps disparaîtrait), sans
+/// jamais descendre sous le rayon réel.
+pub fn displayed_radius_m(real_m: f64, scale: f64, camera_distance_m: f64) -> f64 {
+    (real_m * scale).min(0.99 * camera_distance_m).max(real_m)
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct RenderFrame<'a> {
     pub camera: CameraView,
@@ -44,6 +59,31 @@ pub struct RenderFrame<'a> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    // Rayons moyens (JPL) : Terre 6 371,0 km, Lune 1 737,4 km ; distance moyenne 384 400 km (NSSDC).
+    const EARTH_PLUS_MOON_KM: f64 = 6_371.0 + 1_737.4;
+    const EARTH_MOON_DISTANCE_KM: f64 = 384_400.0;
+
     #[test]
-    fn module_placeholder() {}
+    fn the_displayed_radius_never_swallows_the_camera() {
+        // Terre à 400 km d'altitude, x20 : bornée à 0,99 fois la distance, au-dessus du rayon réel.
+        let distance = 6_371_000.0 + 400_000.0;
+        let r = displayed_radius_m(6_371_000.0, 20.0, distance);
+        assert!((r - 0.99 * distance).abs() < 1e-6);
+        assert!(r > 6_371_000.0 && r < distance);
+        // Loin : échelle pleine. Dans la sphère réelle : rayon réel. Échelle réelle : inchangé.
+        assert_eq!(displayed_radius_m(1.0e6, 20.0, 1.0e9), 2.0e7);
+        assert_eq!(displayed_radius_m(1.0e6, 20.0, 5.0e5), 1.0e6);
+        assert_eq!(displayed_radius_m(1.0e6, 1.0, 1.0e9), 1.0e6);
+    }
+
+    #[test]
+    fn the_enlarged_scale_keeps_the_earth_and_the_moon_apart() {
+        // Vérifié à la compilation : ×20 sépare les deux corps, ×50 les ferait se recouvrir.
+        const { assert!(EARTH_PLUS_MOON_KM * ENLARGED_RADIUS_SCALE < EARTH_MOON_DISTANCE_KM) };
+        const { assert!(EARTH_PLUS_MOON_KM * 50.0 > EARTH_MOON_DISTANCE_KM) };
+        // EF-12 : « réelle par défaut » ; l'agrandi est strictement supérieur à 1.
+        const { assert!(ENLARGED_RADIUS_SCALE > 1.0) };
+    }
 }

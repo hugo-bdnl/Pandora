@@ -16,16 +16,19 @@ use pandora_coords::glam::{DQuat, DVec3};
 use pandora_data::{DataRoot, DataSet, FIRST_RUNTIME_OBJECT_ID, InitialConditions};
 use pandora_events::{EventKind, Registries, Report};
 use pandora_model::{
-    CategoryRegistry, DynamicsRole, EventId, Fidelity, ModelError, ObjectId, ObjectStore, Region,
-    RegionId, SelectedState, StateVector, keys,
+    CategoryId, CategoryRegistry, DynamicsRole, EventId, Fidelity, ModelError, ObjectId,
+    ObjectStore, Region, RegionId, SelectedState, StateVector, keys,
 };
 use pandora_scenario::Scenario;
 use sha2::{Digest, Sha256};
 
 use crate::error::WorldError;
 use crate::frame_state::{FrameState, ObjectSample};
-use crate::region::{RegionPropagator, check_advance, invalid};
+use crate::region::nbody::default_step_params;
+use crate::region::{NBodyRegion, RegionPropagator, check_advance, invalid};
 use crate::snapshots::{SnapshotPolicy, SnapshotStats};
+use pandora_sim::constants::DEFAULT_EPS;
+use pandora_sim::{ForceKernel, ForceModel, Ias15, Ias15Config};
 
 /// Région du système solaire (ADR-0013 §1).
 pub const SOLAR_SYSTEM_REGION: RegionId = RegionId(0);
@@ -67,6 +70,8 @@ pub struct RegionBuild {
     pub bodies: Vec<RegionBody>,
     /// Le terme 1PN du primaire est actif tant qu'il existe (modele-dynamique.md).
     pub solar_1pn: bool,
+    /// Catégories à rôle de masse-test du registre : celles d'un objet qu'un `AddObject` peut ajouter à la région.
+    pub test_mass_categories: Vec<CategoryId>,
 }
 
 struct Engine {
@@ -107,12 +112,13 @@ impl World {
         solar_system_origin: UniversePos,
         cfg: WorldConfig,
     ) -> Result<Self, WorldError> {
+        let shards = cfg.threads;
         let mut world = Self::new_with_factory(
             reg.categories.clone(),
             init,
             solar_system_origin,
             cfg,
-            solar_nbody_region,
+            move |build| solar_nbody_region(build, shards),
         )?;
         world.registries = Some(reg);
         Ok(world)
@@ -194,6 +200,11 @@ impl World {
             primary,
             solar_1pn: primary.is_some(),
             bodies,
+            test_mass_categories: categories
+                .iter()
+                .filter(|c| c.dynamics_role() == DynamicsRole::TestMass)
+                .map(|c| c.id())
+                .collect(),
         };
         let propagator = build(&region_build)?;
         let slot = RegionSlot {
@@ -538,10 +549,21 @@ impl World {
     }
 }
 
-/// Branchement du propagateur N-corps du système solaire : `NBodyRegion` est livré par le lot P3, qui remplace ce
-/// corps (un constructeur à partir de `RegionBuild`).
-fn solar_nbody_region(build: &RegionBuild) -> Result<Box<dyn RegionPropagator>, WorldError> {
-    unimplemented!("lot P3 : NBodyRegion depuis RegionBuild")
+/// Branchement du propagateur N-corps du système solaire : `NBodyRegion<Ias15>` construit depuis `RegionBuild`
+/// (corps massifs intégrés de l'ancre à T0, masses-tests propagées sur leurs polynômes, grille ancrée en T0).
+/// `shards` est le nombre de fils des masses-tests (`WorldConfig::threads`) : le résultat n'en dépend pas.
+pub fn solar_nbody_region(
+    build: &RegionBuild,
+    shards: usize,
+) -> Result<Box<dyn RegionPropagator>, WorldError> {
+    let integrator = Ias15::new(Ias15Config::default()).map_err(WorldError::Sim)?;
+    let forces = ForceModel {
+        kernel: ForceKernel::Pairwise,
+        solar_1pn: build.solar_1pn,
+    };
+    let params = default_step_params(build.grid_epoch_tdb_s, DEFAULT_EPS);
+    let region = NBodyRegion::new(build, integrator, forces, params, shards)?;
+    Ok(Box::new(region))
 }
 
 #[cfg(test)]

@@ -5,12 +5,13 @@
 //! de 10 000 objets `data/testmasses/full/` (`TestMassSet::Full`), ignoré par git. Chaque jeu = `index.json` + un
 //! `<année>.bin` par année, générés par `tools/data/cli.py testmasses`.
 //!
-//! - `index.json` : `{ format, version = 2, set, recipe_version, horizons_api_version, list, extraction, epochs, files,
+//! - `index.json` : `{ format, version = 3, set, recipe_version, horizons_api_version, list, extraction, epochs, files,
 //!   objects }`. `list` fige la liste (`queried_utc`, `sbq_signature_version`, `source`, `total`). `files` : année ->
 //!   SHA-256 du `.bin` (refus d'un fichier d'une autre génération). `objects` : un objet par masse-test avec `id`,
 //!   `designation`, `name`, `population`, `kind` (`asteroid` ou `comet`), `h_mag`, `horizons_command`, `horizons_source`
-//!   (« JPL#… » exigé), `extracted_utc`, `source` (`SourceId`), `nongravitational` (A1, A2, A3 ou AMRAT non nuls dans
-//!   l'en-tête Horizons : mention EF-44), `solution_epoch_jd_tdb` (`E_sol`, JD TDB), `windows` (fenêtres de rencontre
+//!   (« JPL#… » exigé), `extracted_utc`, `source` (`SourceId`), `nongravitational` (`null` sans modèle de forces non
+//!   gravitationnelles dans l'en-tête Horizons, sinon `NonGravitational` : AMRAT, A1, A2, A3, DT et les constantes
+//!   ALN, NK, NM, NN, R0 de g(r), unités d'Horizons dans les noms ; mention EF-44 et seuil `TOL-39`), `solution_epoch_jd_tdb` (`E_sol`, JD TDB), `windows` (fenêtres de rencontre
 //!   `[début, fin]` en s TDB, états journaliers) et `gm_m3_per_s2` (`{ value, source, origin }` ou `null` : jamais estimé
 //!   ici, point ouvert O-3).
 //! - `<année>.bin` : voir `binary` (états Horizons en m et m/s, ICRF barycentrique, TDB, 00:00 TDB strictement
@@ -42,7 +43,7 @@ pub const FULL_INDEX_PATH: &str = "data/testmasses/full/index.json";
 /// `FIRST_RUNTIME_OBJECT_ID`.
 pub const FIRST_TESTMASS_OBJECT_ID: u64 = 1 << 20;
 const INDEX_FORMAT: &str = "pandora-testmasses-index";
-const INDEX_VERSION: u32 = 2;
+const INDEX_VERSION: u32 = 3;
 /// Clé i18n (`i18n::keys::data::TESTMASSES_SAMPLE_FALLBACK`) de l'avertissement de repli.
 pub const SAMPLE_FALLBACK_MESSAGE_KEY: &str = "data-testmasses-sample-fallback";
 
@@ -108,6 +109,51 @@ pub enum TestMassKind {
     Comet,
 }
 
+/// Constantes de la fonction de Marsden `g(r) = ALN (r/R0)^-NM (1 + (r/R0)^NN)^-NK` (en-tête Horizons, comètes et
+/// modèles « non standard » des astéroïdes). La borne de `TOL-39` `ALN (r/R0)^-NM` (le facteur `(1 + (r/R0)^NN)^-NK`,
+/// <= 1 pour NK >= 0, est omis) se calcule chez l'appelant avec `sim::det_math` (D3 : ce crate n'en dépend pas).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GravityLaw {
+    pub aln: f64,
+    pub nk: f64,
+    pub nm: f64,
+    pub nn: f64,
+    /// Distance de référence, au (> 0).
+    pub r0_au: f64,
+}
+
+/// Paramètres non gravitationnels de l'en-tête Horizons de l'objet (valeurs d'Horizons, unités dans les noms).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NonGravitational {
+    /// Rapport aire sur masse (pression de radiation), m^2/kg.
+    pub amrat_m2_per_kg: f64,
+    pub a1_au_per_d2: f64,
+    pub a2_au_per_d2: f64,
+    pub a3_au_per_d2: f64,
+    /// Délai de la fonction de force (comètes), jours.
+    pub dt_d: Option<f64>,
+    /// Constantes de `g(r)`, si l'en-tête les donne.
+    pub law: Option<GravityLaw>,
+}
+
+impl NonGravitational {
+    /// `|A| = (A1^2 + A2^2 + A3^2)^(1/2)`, au/j^2 (`TOL-39`).
+    pub fn acceleration_scale_au_per_d2(&self) -> f64 {
+        (self.a1_au_per_d2 * self.a1_au_per_d2
+            + self.a2_au_per_d2 * self.a2_au_per_d2
+            + self.a3_au_per_d2 * self.a3_au_per_d2)
+            .sqrt()
+    }
+
+    /// Vrai si AMRAT, A1, A2 ou A3 est non nul (mention EF-44 « forces non gravitationnelles non modélisées »).
+    pub fn is_active(&self) -> bool {
+        self.amrat_m2_per_kg != 0.0
+            || self.a1_au_per_d2 != 0.0
+            || self.a2_au_per_d2 != 0.0
+            || self.a3_au_per_d2 != 0.0
+    }
+}
+
 /// Une masse-test de la liste figée.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TestMassEntry {
@@ -122,14 +168,21 @@ pub struct TestMassEntry {
     pub horizons_source: String,
     pub extracted_utc: String,
     pub source: SourceId,
-    /// Forces non gravitationnelles non modélisées (mention EF-44).
-    pub nongravitational: bool,
+    /// Paramètres non gravitationnels de l'en-tête Horizons (`None` : pas de modèle dans l'en-tête).
+    pub non_gravitational: Option<NonGravitational>,
     /// Époque `E_sol` de la solution d'orbite utilisée par Horizons (JD TDB, § 3.6).
     pub solution_epoch_jd_tdb: f64,
     /// Fenêtres de rencontre `(début, fin)` en s TDB, bornes incluses.
     pub windows: Vec<(f64, f64)>,
     /// GM publié par SBDB, sinon `None` (la masse estimée relève de l'impact, O-3).
     pub gm_m3_per_s2: Option<Quantity>,
+}
+
+impl TestMassEntry {
+    /// Forces non gravitationnelles non modélisées (mention EF-44) : au moins un de AMRAT, A1, A2, A3 est non nul.
+    pub fn nongravitational(&self) -> bool {
+        self.non_gravitational.is_some_and(|n| n.is_active())
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -202,10 +255,74 @@ struct RawEntry {
     horizons_source: String,
     extracted_utc: String,
     source: u32,
-    nongravitational: bool,
+    nongravitational: Option<RawNonGravitational>,
     solution_epoch_jd_tdb: f64,
     windows: Vec<[f64; 2]>,
     gm_m3_per_s2: Option<RawGm>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawNonGravitational {
+    amrat_m2_per_kg: f64,
+    a1_au_per_d2: f64,
+    a2_au_per_d2: f64,
+    a3_au_per_d2: f64,
+    dt_d: Option<f64>,
+    model: Option<RawGravityLaw>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawGravityLaw {
+    aln: f64,
+    nk: f64,
+    nm: f64,
+    nn: f64,
+    r0_au: f64,
+}
+
+fn non_gravitational_from(raw: RawNonGravitational) -> Option<NonGravitational> {
+    let finite = [
+        raw.amrat_m2_per_kg,
+        raw.a1_au_per_d2,
+        raw.a2_au_per_d2,
+        raw.a3_au_per_d2,
+    ]
+    .iter()
+    .all(|v| v.is_finite())
+        && raw.dt_d.is_none_or(f64::is_finite);
+    let law = match raw.model {
+        None => None,
+        Some(m) => {
+            let ok = [m.aln, m.nk, m.nm, m.nn, m.r0_au]
+                .iter()
+                .all(|v| v.is_finite())
+                && m.r0_au > 0.0
+                // g décroissante et facteur (1 + (r/R0)^NN)^-NK <= 1 : hypothèses de la borne de TOL-39.
+                && m.nk >= 0.0
+                && m.nm >= 0.0
+                && m.nn >= 0.0;
+            if !ok {
+                return None;
+            }
+            Some(GravityLaw {
+                aln: m.aln,
+                nk: m.nk,
+                nm: m.nm,
+                nn: m.nn,
+                r0_au: m.r0_au,
+            })
+        }
+    };
+    finite.then_some(NonGravitational {
+        amrat_m2_per_kg: raw.amrat_m2_per_kg,
+        a1_au_per_d2: raw.a1_au_per_d2,
+        a2_au_per_d2: raw.a2_au_per_d2,
+        a3_au_per_d2: raw.a3_au_per_d2,
+        dt_d: raw.dt_d,
+        law,
+    })
 }
 
 #[derive(Deserialize)]
@@ -261,6 +378,12 @@ fn entry_from(
     if !raw.solution_epoch_jd_tdb.is_finite() {
         return Err(bad("époque de la solution E_sol non finie"));
     }
+    let non_gravitational = match raw.nongravitational {
+        None => None,
+        Some(n) => Some(non_gravitational_from(n).ok_or_else(|| {
+            bad("paramètres non gravitationnels non finis (ou R0 <= 0, NK, NM ou NN < 0 pour g(r))")
+        })?),
+    };
     let source = SourceId(raw.source);
     if sources.get(source).is_none() {
         return Err(missing());
@@ -300,7 +423,7 @@ fn entry_from(
         horizons_source: raw.horizons_source,
         extracted_utc: raw.extracted_utc,
         source,
-        nongravitational: raw.nongravitational,
+        non_gravitational,
         solution_epoch_jd_tdb: raw.solution_epoch_jd_tdb,
         windows,
         gm_m3_per_s2,
@@ -375,12 +498,50 @@ pub fn load_index_of(
     sources: &SourceTable,
     set: TestMassSet,
 ) -> Result<TestMassIndex, DataError> {
+    let index = parse_index(root, sources, set)?;
+    require_reference_objects(&index)?;
+    Ok(index)
+}
+
+/// Objets que tout jeu doit contenir avec leurs paramètres A (écarts de référence de `TOL-39` : Halley, Encke et
+/// Apophis ; masses-tests-donnees.md). Un jeu sans eux est refusé au chargement, jamais corrigé en silence.
+pub const REFERENCE_DESIGNATIONS: [&str; 3] = ["1P", "2P", "99942"];
+
+/// Refuse un jeu où un des [`REFERENCE_DESIGNATIONS`] manque ou n'a pas ses paramètres non gravitationnels.
+fn require_reference_objects(index: &TestMassIndex) -> Result<(), DataError> {
+    for designation in REFERENCE_DESIGNATIONS {
+        let entry = index.entries.iter().find(|e| e.designation == designation);
+        let problem = match entry {
+            None => "absent du jeu",
+            Some(e) if e.non_gravitational.is_none() => "sans paramètres non gravitationnels (A)",
+            Some(_) => continue,
+        };
+        return Err(DataError::schema(
+            index.set.index_path(),
+            format!("objet de référence {designation} {problem} (exigé pour TOL-39)"),
+        ));
+    }
+    Ok(())
+}
+
+/// Lecture et validation de l'index, sans l'exigence des objets de référence (les tests de schéma s'en passent).
+fn parse_index(
+    root: &DataRoot,
+    sources: &SourceTable,
+    set: TestMassSet,
+) -> Result<TestMassIndex, DataError> {
     let path = set.index_path();
     let (bytes, digest) = root.read(path)?;
     let raw: RawIndex = parse_json(path, &bytes)?;
     let schema = |m: &str| DataError::schema(path, m);
-    if raw.format != INDEX_FORMAT || raw.version != INDEX_VERSION {
-        return Err(schema("format ou version inattendus"));
+    if raw.format != INDEX_FORMAT {
+        return Err(schema("format inattendu"));
+    }
+    if raw.version != INDEX_VERSION {
+        return Err(schema(&format!(
+            "version d'index {} lue, {INDEX_VERSION} attendue : régénérer avec `python tools/data/cli.py testmasses --offline` (depuis le cache, sans requête)",
+            raw.version
+        )));
     }
     if raw.set != set.as_str() {
         return Err(schema(&format!(
@@ -440,10 +601,20 @@ pub fn load_index_of(
 /// ne jamais lancer un produit livré ou une mesure officielle sur l'échantillon sans le dire.
 #[must_use = "vérifier `fallback` du résultat : journaliser et afficher le repli sur l'échantillon"]
 pub fn load_index(root: &DataRoot, sources: &SourceTable) -> Result<TestMassIndex, DataError> {
+    select_index(root, sources, load_index_of)
+}
+
+type IndexLoader = fn(&DataRoot, &SourceTable, TestMassSet) -> Result<TestMassIndex, DataError>;
+
+fn select_index(
+    root: &DataRoot,
+    sources: &SourceTable,
+    load: IndexLoader,
+) -> Result<TestMassIndex, DataError> {
     if root.exists(FULL_INDEX_PATH)? {
-        return load_index_of(root, sources, TestMassSet::Full);
+        return load(root, sources, TestMassSet::Full);
     }
-    let mut index = load_index_of(root, sources, TestMassSet::Sample)?;
+    let mut index = load(root, sources, TestMassSet::Sample)?;
     index.fallback = Some(SampleFallback {
         missing_path: FULL_INDEX_PATH.to_owned(),
     });
@@ -594,7 +765,7 @@ mod tests {
         format!(
             r#"{{"id":{id},"designation":"{id}","name":"n","population":"pha","kind":"asteroid","h_mag":19.7,
             "horizons_command":"{id};","horizons_source":"JPL#220","extracted_utc":"2026-10-28","source":1,
-            "nongravitational":false,"solution_epoch_jd_tdb":2459215.5,"windows":[],"gm_m3_per_s2":null{extra}}}"#
+            "nongravitational":null,"solution_epoch_jd_tdb":2459215.5,"windows":[],"gm_m3_per_s2":null{extra}}}"#
         )
     }
 
@@ -615,7 +786,7 @@ mod tests {
             .map(|(y, h)| format!(r#""{y}":"{h}""#))
             .collect();
         format!(
-            r#"{{"format":"pandora-testmasses-index","version":2,"set":"{set}","recipe_version":1,
+            r#"{{"format":"pandora-testmasses-index","version":3,"set":"{set}","recipe_version":1,
             "horizons_api_version":"1.2",
             "list":{{"queried_utc":"2026-10-20","sbq_signature_version":"1.0","source":2,"total":{total}}},
             "extraction":{{"extracted_utc":"2026-10-28","source":1}},
@@ -637,7 +808,7 @@ mod tests {
     fn load_index_text(name: &str, text: &str) -> Result<TestMassIndex, DataError> {
         let root = root_with(name, &[(SOURCES_PATH, SOURCES2), (SAMPLE_INDEX_PATH, text)]);
         let (sources, _) = load_sources(&root).unwrap();
-        load_index_of(&root, &sources, TestMassSet::Sample)
+        parse_index(&root, &sources, TestMassSet::Sample)
     }
 
     #[test]
@@ -657,6 +828,93 @@ mod tests {
         assert_eq!(index.horizons_api_version, "1.2");
         assert_eq!(index.entries[0].solution_epoch_jd_tdb, 2_459_215.5);
         assert!(index.fallback.is_none());
+    }
+
+    const COMET_PARAMS: &str = r#""nongravitational":{"amrat_m2_per_kg":0.0,"a1_au_per_d2":4.0e-9,
+        "a2_au_per_d2":3.0e-10,"a3_au_per_d2":0.0,"dt_d":0.0,
+        "model":{"aln":0.1112620426,"nk":4.6142,"nm":2.15,"nn":5.093,"r0_au":2.808}}"#;
+
+    #[test]
+    fn non_gravitational_parameters_are_read_with_their_g_law() {
+        let a = FIRST_TESTMASS_OBJECT_ID;
+        let with = obj(a, "").replace(r#""nongravitational":null"#, COMET_PARAMS);
+        let index =
+            load_index_text("tm-index-nongrav", &index_text(&[with, obj(a + 1, "")], 2)).unwrap();
+        let n = index.entries[0].non_gravitational.expect("paramètres");
+        assert_eq!(
+            (n.a1_au_per_d2, n.a2_au_per_d2, n.dt_d),
+            (4.0e-9, 3.0e-10, Some(0.0))
+        );
+        assert!(index.entries[0].nongravitational());
+        let law = n.law.expect("g(r)");
+        assert_eq!((law.aln, law.nm, law.r0_au), (0.1112620426, 2.15, 2.808));
+        // |A| = (A1^2 + A2^2 + A3^2)^(1/2).
+        assert!(
+            (n.acceleration_scale_au_per_d2() - 4.0e-9 * (1.0 + 0.5625e-2_f64).sqrt()).abs()
+                < 1e-18
+        );
+        assert!(index.entries[1].non_gravitational.is_none());
+        assert!(!index.entries[1].nongravitational());
+    }
+
+    #[test]
+    fn invalid_non_gravitational_parameters_are_refused() {
+        let a = FIRST_TESTMASS_OBJECT_ID;
+        let with =
+            |text: &str| index_text(&[obj(a, "").replace(r#""nongravitational":null"#, text)], 1);
+        for (text, what) in [
+            (
+                COMET_PARAMS.replace("\"r0_au\":2.808", "\"r0_au\":0.0"),
+                "R0 nul",
+            ),
+            (COMET_PARAMS.replace("4.0e-9", "1e999"), "A1 non fini"),
+            (
+                COMET_PARAMS.replace("\"nn\":5.093,", ""),
+                "constante de g(r) absente",
+            ),
+            (
+                COMET_PARAMS.replace("\"a3_au_per_d2\":0.0,", "\"a3\":0.0,"),
+                "champ inconnu",
+            ),
+            (
+                COMET_PARAMS.replace("\"nk\":4.6142", "\"nk\":-1.0"),
+                "NK < 0",
+            ),
+            (
+                COMET_PARAMS.replace("\"nm\":2.15", "\"nm\":-2.15"),
+                "NM < 0",
+            ),
+            (
+                COMET_PARAMS.replace("\"nn\":5.093", "\"nn\":-5.093"),
+                "NN < 0",
+            ),
+        ] {
+            assert!(
+                load_index_text("tm-index-nongrav-bad", &with(&text)).is_err(),
+                "{what}"
+            );
+        }
+        // Sans le modèle de g(r) l'objet reste valide (TOL-39 n'est alors pas vérifiable).
+        let no_model = r#""nongravitational":{"amrat_m2_per_kg":0.0,"a1_au_per_d2":4.0e-9,
+            "a2_au_per_d2":3.0e-10,"a3_au_per_d2":0.0,"dt_d":null,"model":null}"#;
+        let index = load_index_text("tm-index-nongrav-nomodel", &with(no_model)).unwrap();
+        assert!(index.entries[0].non_gravitational.unwrap().law.is_none());
+    }
+
+    #[test]
+    fn an_old_index_version_is_refused_with_the_regeneration_command() {
+        let a = FIRST_TESTMASS_OBJECT_ID;
+        let text = index_text(&[obj(a, "")], 1).replace("\"version\":3", "\"version\":2");
+        let message = format!(
+            "{:?}",
+            load_index_text("tm-old-version", &text).unwrap_err()
+        );
+        for needle in [
+            "version d'index 2 lue, 3 attendue",
+            "python tools/data/cli.py testmasses --offline",
+        ] {
+            assert!(message.contains(needle), "{needle} absent de {message}");
+        }
     }
 
     #[test]
@@ -683,7 +941,7 @@ mod tests {
             ),
             (
                 index_text(std::slice::from_ref(&good), 1)
-                    .replace("\"version\":2", "\"version\":1"),
+                    .replace("\"version\":3", "\"version\":2"),
                 "ancienne version",
             ),
             (
@@ -794,7 +1052,7 @@ mod tests {
 
     fn one_year(name: &str, bin: Vec<u8>, objects: &[String]) -> Result<TestMassYear, DataError> {
         let (root, sources) = root_of(name, TestMassSet::Sample, objects, &[(2029, bin)]);
-        let index = load_index_of(&root, &sources, TestMassSet::Sample)?;
+        let index = parse_index(&root, &sources, TestMassSet::Sample)?;
         load_year(&root, 2029, &index)
     }
 
@@ -890,7 +1148,7 @@ mod tests {
         );
         let path = root.dir().join(TestMassSet::Sample.year_path(2029));
         std::fs::write(path, &other).unwrap();
-        let index = load_index_of(&root, &sources, TestMassSet::Sample).unwrap();
+        let index = parse_index(&root, &sources, TestMassSet::Sample).unwrap();
         match load_year(&root, 2029, &index) {
             Err(DataError::DigestMismatch {
                 path,
@@ -915,7 +1173,7 @@ mod tests {
             &[obj(a, "")],
             &[(2029, bin)],
         );
-        let index = load_index_of(&root, &sources, TestMassSet::Sample).unwrap();
+        let index = parse_index(&root, &sources, TestMassSet::Sample).unwrap();
         assert!(matches!(
             load_year(&root, 1900, &index),
             Err(DataError::Schema { .. })
@@ -977,7 +1235,7 @@ mod tests {
     #[test]
     fn without_a_full_set_the_sample_is_loaded_with_a_warning() {
         let (root, sources) = full_and_sample_root("tm-fb-none", None);
-        let index = load_index(&root, &sources).unwrap();
+        let index = select_index(&root, &sources, parse_index).unwrap();
         assert_eq!(index.set, TestMassSet::Sample);
         let fallback = index.fallback.clone().expect("avertissement");
         assert_eq!(fallback.missing_path, "data/testmasses/full/index.json");
@@ -992,7 +1250,7 @@ mod tests {
         let (root, sources) = full_and_sample_root("tm-fb-empty-dir", None);
         std::fs::create_dir_all(root.dir().join("data/testmasses/full")).unwrap();
         std::fs::write(root.dir().join("data/testmasses/full/2029.bin"), b"partiel").unwrap();
-        let index = load_index(&root, &sources).unwrap();
+        let index = select_index(&root, &sources, parse_index).unwrap();
         assert_eq!(index.set, TestMassSet::Sample);
         assert!(index.fallback.is_some());
     }
@@ -1000,7 +1258,7 @@ mod tests {
     #[test]
     fn a_present_full_set_is_preferred_and_the_sample_is_not_mixed_in() {
         let (root, sources) = full_and_sample_root("tm-fb-full", Some(("full", true)));
-        let index = load_index(&root, &sources).unwrap();
+        let index = select_index(&root, &sources, parse_index).unwrap();
         assert_eq!(
             (index.set, index.fallback.is_none()),
             (TestMassSet::Full, true)
@@ -1014,7 +1272,7 @@ mod tests {
     #[test]
     fn explicit_sample_loading_ignores_a_full_set_even_if_present_and_even_if_invalid() {
         let (root, sources) = full_and_sample_root("tm-fb-explicit", Some(("full", false)));
-        let index = load_index_of(&root, &sources, TestMassSet::Sample).unwrap();
+        let index = parse_index(&root, &sources, TestMassSet::Sample).unwrap();
         assert_eq!((index.set, index.entries.len()), (TestMassSet::Sample, 1));
         assert!(index.fallback.is_none());
     }
@@ -1026,7 +1284,7 @@ mod tests {
             ("tm-fb-bad-set", ("sample", true)),
         ] {
             let (root, sources) = full_and_sample_root(name, Some(full));
-            let r = load_index(&root, &sources);
+            let r = select_index(&root, &sources, parse_index);
             assert!(matches!(r, Err(DataError::Schema { .. })), "{name} : {r:?}");
         }
         // jeu complet dont un `.bin` est altéré : l'index se charge, l'année échoue par empreinte, sans repli
@@ -1036,12 +1294,72 @@ mod tests {
             b"altere",
         )
         .unwrap();
-        let index = load_index(&root, &sources).unwrap();
+        let index = select_index(&root, &sources, parse_index).unwrap();
         assert_eq!(index.set, TestMassSet::Full);
         assert!(matches!(
             load_year(&root, 2029, &index),
             Err(DataError::DigestMismatch { .. })
         ));
+    }
+
+    /// Index synthétique des trois objets de référence ; `mutate` transforme (désignation, texte de l'objet).
+    fn reference_index(mutate: impl Fn(&str, String) -> Option<String>) -> String {
+        let a = FIRST_TESTMASS_OBJECT_ID;
+        let objects: Vec<String> = REFERENCE_DESIGNATIONS
+            .iter()
+            .zip(a..)
+            .filter_map(|(d, id)| {
+                let with_params = obj(id, "")
+                    .replace(
+                        &format!("\"designation\":\"{id}\""),
+                        &format!("\"designation\":\"{d}\""),
+                    )
+                    .replace(r#""nongravitational":null"#, COMET_PARAMS);
+                mutate(d, with_params)
+            })
+            .collect();
+        index_text(&objects, objects.len())
+    }
+
+    #[test]
+    fn the_reference_objects_are_required_with_their_a_parameters() {
+        let ok = reference_index(|_, o| Some(o));
+        let root_of_text = |name: &str, text: &str| {
+            let root = root_with(name, &[(SOURCES_PATH, SOURCES2), (SAMPLE_INDEX_PATH, text)]);
+            let (sources, _) = load_sources(&root).unwrap();
+            load_index_of(&root, &sources, TestMassSet::Sample)
+        };
+        assert!(root_of_text("tm-ref-ok", &ok).is_ok());
+        for d in REFERENCE_DESIGNATIONS {
+            let absent = reference_index(|k, o| (k != d).then_some(o));
+            let r = root_of_text(&format!("tm-ref-absent-{d}"), &absent);
+            let message = format!("{r:?}");
+            assert!(
+                matches!(r, Err(DataError::Schema { .. })),
+                "{d} absent : {message}"
+            );
+            assert!(
+                message.contains(d) && message.contains("absent"),
+                "{message}"
+            );
+            let bare = reference_index(|k, o| {
+                Some(if k == d {
+                    o.replace(COMET_PARAMS, r#""nongravitational":null"#)
+                } else {
+                    o
+                })
+            });
+            let r = root_of_text(&format!("tm-ref-bare-{d}"), &bare);
+            let message = format!("{r:?}");
+            assert!(
+                matches!(r, Err(DataError::Schema { .. })),
+                "{d} sans A : {message}"
+            );
+            assert!(
+                message.contains(d) && message.contains("paramètres"),
+                "{message}"
+            );
+        }
     }
 
     fn entry(windows: Vec<(f64, f64)>) -> TestMassEntry {

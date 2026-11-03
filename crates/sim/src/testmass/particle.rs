@@ -1,0 +1,700 @@
+//! Pas d'une masse-test seule : IAS15 mono-particule en pas par blocs dyadiques (lot P3 ; ADR-0009 ;
+//! masses-tests-pas-decouples.md § 2).
+//!
+//! - Chaque particule est intégrée seule par l'IAS15 mono-particule (mêmes `eps`, critère PRS23, prédicteur-correcteur,
+//!   12 itérations, sommation compensée que les corps massifs ; Rein & Spiegel 2015, Pham et al. 2024), dans le repère
+//!   barycentrique des corps massifs (§ 2.1).
+//! - Les corps massifs sont lus dans l'anneau de polynômes : à chaque nœud de Gauss-Radau d'un sous-pas, le polynôme
+//!   qui contient le nœud (§ 2.2). Un sous-pas peut couvrir plusieurs pas massifs ; il n'est jamais coupé à leurs
+//!   frontières.
+//! - Les sous-pas sont des pas par blocs dyadiques `dt_l = dt_max / 2^l` sur une grille ancrée en `t_g` (§ 2.3). Le
+//!   niveau est le plus petit tel que `dt_l <= min(PRS23, limiteur de rencontre, dt_max)` ; le pas finit sur le
+//!   prochain point de grille de ce niveau. Les positions massives aux nœuds forment une table par (niveau, début),
+//!   partagée par les particules d'un même fragment (aux niveaux peu profonds) : fonction pure de l'anneau et de la
+//!   grille, jamais de l'ensemble des particules.
+//!
+//! Mutation sur place (règle 5) : dans `propagate_particle` / `try_step`, l'état de la particule et les tampons du
+//! fragment sont modifiés sur place (boucle chaude) ; la seule allocation en régime établi est la croissance du
+//! tampon de sortie dense.
+// Indices = arithmétique de pas dans des tableaux entrelacés ; `!(x > y)` volontairement sensible au NaN.
+#![allow(clippy::needless_range_loop, clippy::neg_cmp_op_on_partial_ord)]
+
+use crate::coefficients::{B_TO_G, G_TO_B, H, H_INV, R_INV};
+use crate::compensated_sum::{kahan_add, two_product_error};
+use crate::constants::{DAY_S, TEST_MASS_TRIAL_STEP_OVER_INVERSE_MEAN_MOTION};
+use crate::forces::solar_post_newtonian_on_test_mass;
+use crate::state::SimError;
+
+use super::blocks::{Direction, choose_level, level_step_s, step_end_rel_s};
+use super::encounter::{osculating_shell, shells_overlap, step_limit_s};
+use super::ring::{PolynomialRing, eval_body, eval_body_position};
+
+/// Nombre de `f64` d'un enregistrement de sous-pas : `t0, dt, x0 (3), v0 (3), a0 (3), b (21)`.
+pub const RECORD_STRIDE: usize = 32;
+/// Pas pour lequel un rejet répété est une panne numérique (une boucle sans fin indique un NaN ou une force cassée).
+const MAX_REJECTIONS_PER_STEP: u32 = 200;
+/// Rapport de pas au-delà duquel la prédiction de b est abandonnée.
+const MAX_PREDICTION_RATIO: f64 = 20.0;
+/// Pas d'essai quand il n'y a pas de primaire : 0,01 j (modele-dynamique.md, règle des corps massifs).
+const DEFAULT_TRIAL_STEP_S: f64 = 0.01 * DAY_S;
+const FINITE_ERROR: &str = "valeur non finie dans le pas d'une masse-test (masse-test sur un corps massif ou état invalide)";
+
+/// État de reprise complet d'une masse-test : environ 57 `f64`. Tout ce qui passe d'un pas au suivant : position,
+/// vitesse et leurs résidus compensés, `b` et `e` du prédicteur (21 + 21), pas suggéré, pas précédent, drapeau
+/// « premier pas » (masses-tests-pas-decouples.md § 3).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ParticleState {
+    pub x: [f64; 3],
+    pub v: [f64; 3],
+    pub cs_x: [f64; 3],
+    pub cs_v: [f64; 3],
+    /// `b_prev[3 k + c]` : coefficient `b_k`, composante `c`, du dernier pas accepté.
+    pub b_prev: [f64; 21],
+    /// Correction `b - e` du dernier pas (partie « erreur » du prédicteur).
+    pub be_prev: [f64; 21],
+    /// Prochain pas suggéré par PRS23 (déjà borné) ; 0 = « pas encore choisi » (pas d'essai à calculer).
+    pub dt_suggested_s: f64,
+    pub dt_prev_s: f64,
+    pub first_step: bool,
+}
+
+impl ParticleState {
+    /// Particule à l'état `(x, v)`, « premier pas », pas d'essai à choisir.
+    pub fn new(x: [f64; 3], v: [f64; 3]) -> Self {
+        Self {
+            x,
+            v,
+            cs_x: [0.0; 3],
+            cs_v: [0.0; 3],
+            b_prev: [0.0; 21],
+            be_prev: [0.0; 21],
+            dt_suggested_s: 0.0,
+            dt_prev_s: 0.0,
+            first_step: true,
+        }
+    }
+
+    /// Réinitialisation du prédicteur (b = e = 0, « premier pas ») : les dérivées de la force sont discontinues
+    /// (§ 3). L'état et le pas suggéré sont inchangés.
+    pub fn reset_predictor(&mut self) {
+        self.b_prev = [0.0; 21];
+        self.be_prev = [0.0; 21];
+        self.dt_prev_s = 0.0;
+        self.first_step = true;
+    }
+}
+
+/// Positions massives aux 8 nœuds d'un sous-pas (et vitesse du primaire pour le 1PN), lecture seule pour le code des
+/// particules.
+#[derive(Debug, Clone)]
+pub struct NodeTable {
+    /// `pos[24 * ... ]` : nœud `n`, corps `j`, composante `c` à `(n * bodies + j) * 3 + c`.
+    pos: Vec<f64>,
+    primary_vel: [[f64; 3]; 8],
+}
+
+impl NodeTable {
+    fn new(bodies: usize) -> Self {
+        Self {
+            pos: vec![0.0; 8 * 3 * bodies],
+            primary_vel: [[0.0; 3]; 8],
+        }
+    }
+}
+
+/// Compteurs d'un fragment (diagnostic, mesures de coût).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShardStats {
+    /// Sous-pas acceptés.
+    pub steps: u64,
+    /// Itérations du correcteur cumulées sur les sous-pas acceptés.
+    pub iterations: u64,
+    /// Évaluations de force d'une particule (tous les corps massifs).
+    pub force_evals: u64,
+    pub rejections: u64,
+    /// Tables de nœuds construites (partagées et privées).
+    pub table_builds: u64,
+    /// Plus long sous-pas accepté, s.
+    pub max_substep_s: f64,
+    /// Plus court sous-pas accepté, s (infini tant qu'aucun n'est accepté) : le limiteur de rencontre agit quand il
+    /// est très inférieur au pas naturel.
+    pub min_substep_s: f64,
+}
+
+impl Default for ShardStats {
+    fn default() -> Self {
+        Self {
+            steps: 0,
+            iterations: 0,
+            force_evals: 0,
+            rejections: 0,
+            table_builds: 0,
+            max_substep_s: 0.0,
+            min_substep_s: f64::INFINITY,
+        }
+    }
+}
+
+impl ShardStats {
+    /// Cumule `other` (somme d'entiers : l'ordre n'importe pas).
+    pub fn merge(&mut self, other: &ShardStats) {
+        self.steps += other.steps;
+        self.iterations += other.iterations;
+        self.force_evals += other.force_evals;
+        self.rejections += other.rejections;
+        self.table_builds += other.table_builds;
+        self.max_substep_s = self.max_substep_s.max(other.max_substep_s);
+        self.min_substep_s = self.min_substep_s.min(other.min_substep_s);
+    }
+}
+
+/// Tampons de travail d'un fragment : cache des tables partagées et table privée.
+#[derive(Debug, Clone)]
+pub struct ShardScratch {
+    tables: Vec<NodeTable>,
+    /// Époque de validité de chaque table partagée (invalidée quand l'anneau change).
+    stamp: Vec<u64>,
+    /// Bloc pour lequel la table a été construite.
+    block: Vec<i64>,
+    private: NodeTable,
+}
+
+impl ShardScratch {
+    /// Tampons pour `bodies` corps massifs et des tables partagées jusqu'au niveau `shared_level_max`.
+    pub fn new(bodies: usize, shared_level_max: u32) -> Self {
+        let slots = 2_usize << shared_level_max;
+        Self {
+            tables: vec![NodeTable::new(bodies); slots],
+            stamp: vec![u64::MAX; slots],
+            block: vec![0; slots],
+            private: NodeTable::new(bodies),
+        }
+    }
+}
+
+/// Ce que lit le pas d'une particule : l'anneau, les masses, les paramètres numériques. Partagé en lecture seule par
+/// tous les fragments.
+#[derive(Debug)]
+pub struct StepContext<'a> {
+    pub ring: &'a PolynomialRing,
+    pub gm_m3_per_s2: &'a [f64],
+    pub radius_m: &'a [f64],
+    pub primary: Option<usize>,
+    pub solar_1pn: bool,
+    pub grid_origin_tdb_s: f64,
+    pub dt_max_s: f64,
+    pub level_max: u32,
+    pub limiter_eta: f64,
+    /// `(7! eps)^(1/7)`.
+    pub prs_factor: f64,
+    pub safety_factor: f64,
+    pub corrector_threshold: f64,
+    pub corrector_max_iterations: u32,
+    pub shared_level_max: u32,
+    /// Changé à chaque modification de l'anneau ou début de propagation : invalide le cache des tables.
+    pub epoch: u64,
+}
+
+/// Remplit `table` avec l'état massif aux 8 nœuds du sous-pas `[t_start, t_start + dt]` (temps relatifs à `t_g`).
+/// Chaque nœud lit le polynôme qui contient son instant (§ 2.2).
+fn fill_table(
+    ctx: &StepContext,
+    table: &mut NodeTable,
+    t_start_rel_s: f64,
+    dt_s: f64,
+    stats: &mut ShardStats,
+) -> Result<(), SimError> {
+    stats.table_builds += 1;
+    let bodies = ctx.gm_m3_per_s2.len();
+    for n in 0..8 {
+        let t_node = if n == 0 {
+            t_start_rel_s
+        } else {
+            t_start_rel_s + H[n] * dt_s
+        };
+        let index = ctx.ring.index_at_rel(t_node, ctx.grid_origin_tdb_s)?;
+        let entry = ctx
+            .ring
+            .entry(index)
+            .ok_or_else(|| SimError::Invalid("anneau : entrée absente".into()))?;
+        let h = PolynomialRing::h_in(entry, t_node, ctx.grid_origin_tdb_s);
+        for j in 0..bodies {
+            let p = eval_body_position(&entry.poly, h, j);
+            let base = (n * bodies + j) * 3;
+            table.pos[base..base + 3].copy_from_slice(&p);
+        }
+        if let (true, Some(primary)) = (ctx.solar_1pn, ctx.primary) {
+            table.primary_vel[n] = eval_body(&entry.poly, h, primary).1;
+        }
+    }
+    Ok(())
+}
+
+/// Accélération (Newton des corps massifs, plus 1PN du primaire) d'une particule au nœud `n` de `table`.
+fn force(
+    ctx: &StepContext,
+    table: &NodeTable,
+    n: usize,
+    x: [f64; 3],
+    v: [f64; 3],
+    stats: &mut ShardStats,
+) -> [f64; 3] {
+    stats.force_evals += 1;
+    let bodies = ctx.gm_m3_per_s2.len();
+    let base = n * bodies * 3;
+    let (mut ax, mut ay, mut az) = (0.0, 0.0, 0.0);
+    for j in 0..bodies {
+        let p = &table.pos[base + 3 * j..base + 3 * j + 3];
+        let (dx, dy, dz) = (p[0] - x[0], p[1] - x[1], p[2] - x[2]);
+        let r2 = dx * dx + dy * dy + dz * dz;
+        let s = 1.0 / (r2 * r2.sqrt());
+        let f = ctx.gm_m3_per_s2[j] * s;
+        ax += f * dx;
+        ay += f * dy;
+        az += f * dz;
+    }
+    let mut a = [ax, ay, az];
+    if let (true, Some(primary)) = (ctx.solar_1pn, ctx.primary) {
+        let pp = &table.pos[base + 3 * primary..base + 3 * primary + 3];
+        let pv = table.primary_vel[n];
+        let da = solar_post_newtonian_on_test_mass(
+            [x[0] - pp[0], x[1] - pp[1], x[2] - pp[2]],
+            [v[0] - pv[0], v[1] - pv[1], v[2] - pv[2]],
+            ctx.gm_m3_per_s2[primary],
+        );
+        for c in 0..3 {
+            a[c] += da[c];
+        }
+    }
+    a
+}
+
+/// Pas d'essai initial : `0,05 / n_local`, `n_local = sqrt(mu / r^3)`, `r` HÉLIOCENTRIQUE (§ 2.3). 0,01 j sans primaire.
+fn trial_step_s(ctx: &StepContext, p: &ParticleState, t_rel_s: f64) -> Result<f64, SimError> {
+    let Some(primary) = ctx.primary else {
+        return Ok(DEFAULT_TRIAL_STEP_S.min(ctx.dt_max_s));
+    };
+    let index = ctx.ring.index_at_rel(t_rel_s, ctx.grid_origin_tdb_s)?;
+    let entry = ctx
+        .ring
+        .entry(index)
+        .ok_or_else(|| SimError::Invalid("anneau : entrée absente".into()))?;
+    let h = PolynomialRing::h_in(entry, t_rel_s, ctx.grid_origin_tdb_s);
+    let o = eval_body_position(&entry.poly, h, primary);
+    let (dx, dy, dz) = (p.x[0] - o[0], p.x[1] - o[1], p.x[2] - o[2]);
+    let r = (dx * dx + dy * dy + dz * dz).sqrt();
+    let mu = ctx.gm_m3_per_s2[primary];
+    if !(r > 0.0 && mu > 0.0) {
+        return Ok(DEFAULT_TRIAL_STEP_S.min(ctx.dt_max_s));
+    }
+    let dt = TEST_MASS_TRIAL_STEP_OVER_INVERSE_MEAN_MOTION * (r * r * r / mu).sqrt();
+    Ok(if dt > 0.0 && dt.is_finite() {
+        dt.min(ctx.dt_max_s)
+    } else {
+        DEFAULT_TRIAL_STEP_S.min(ctx.dt_max_s)
+    })
+}
+
+/// Limiteur de rencontre généralisé (§ 2.5) au début d'un sous-pas : le plus petit `eta (|d_j| - R_j) / |v_rel,j|`
+/// sur les corps candidats, infini s'il n'y en a pas.
+///
+/// # Errors
+/// Particule à la surface ou dans un corps massif (limite nulle) : les impacts relèvent du lot P6.
+fn encounter_limit_s(
+    ctx: &StepContext,
+    p: &ParticleState,
+    index: usize,
+    t_rel_s: f64,
+) -> Result<f64, SimError> {
+    let Some(primary) = ctx.primary else {
+        return Ok(f64::INFINITY);
+    };
+    let ring_index = ctx.ring.index_at_rel(t_rel_s, ctx.grid_origin_tdb_s)?;
+    let entry = ctx
+        .ring
+        .entry(ring_index)
+        .ok_or_else(|| SimError::Invalid("anneau : entrée absente".into()))?;
+    let h = PolynomialRing::h_in(entry, t_rel_s, ctx.grid_origin_tdb_s);
+    let (pp, pv) = eval_body(&entry.poly, h, primary);
+    let (q_p, big_q_p) = osculating_shell(
+        ctx.gm_m3_per_s2[primary],
+        [p.x[0] - pp[0], p.x[1] - pp[1], p.x[2] - pp[2]],
+        [p.v[0] - pv[0], p.v[1] - pv[1], p.v[2] - pv[2]],
+    );
+    let mut limit = f64::INFINITY;
+    for (j, shell) in entry.shells.iter().enumerate() {
+        if !shells_overlap(q_p, big_q_p, shell[0], shell[1], shell[2]) {
+            continue;
+        }
+        let (bp, bv) = eval_body(&entry.poly, h, j);
+        let (dx, dy, dz) = (p.x[0] - bp[0], p.x[1] - bp[1], p.x[2] - bp[2]);
+        let d = (dx * dx + dy * dy + dz * dz).sqrt();
+        let (wx, wy, wz) = (p.v[0] - bv[0], p.v[1] - bv[1], p.v[2] - bv[2]);
+        let w = (wx * wx + wy * wy + wz * wz).sqrt();
+        let l = step_limit_s(d, ctx.radius_m[j], w, ctx.limiter_eta);
+        if l == 0.0 {
+            return Err(SimError::Integration(format!(
+                "masse-test {index} sur la surface du corps massif {j} à t = {} s TDB (impact : lot P6)",
+                ctx.grid_origin_tdb_s + t_rel_s
+            )));
+        }
+        limit = limit.min(l);
+    }
+    Ok(limit)
+}
+
+/// Un sous-pas accepté : enregistrement pour la sortie dense visuelle (jamais réinjecté dans la physique).
+fn push_record(
+    records: &mut Vec<f64>,
+    t0_rel_s: f64,
+    dt_s: f64,
+    p: &ParticleState,
+    a0: [f64; 3],
+    b: &[f64; 21],
+) {
+    records.push(t0_rel_s);
+    records.push(dt_s);
+    records.extend_from_slice(&p.x);
+    records.extend_from_slice(&p.v);
+    records.extend_from_slice(&a0);
+    records.extend_from_slice(b);
+}
+
+/// Sortie dense (Rein & Spiegel 2015 éq. 6-7) de l'enregistrement `rec` au temps adimensionnel `h` :
+/// position et vitesse.
+pub fn eval_record(rec: &[f64], h: f64) -> ([f64; 3], [f64; 3]) {
+    let dt = rec[1];
+    let dth = dt * h;
+    let (mut x, mut v) = ([0.0; 3], [0.0; 3]);
+    for c in 0..3 {
+        let (x0, v0, a) = (rec[2 + c], rec[5 + c], rec[8 + c]);
+        let bb = &rec[11..32];
+        let (b0, b1, b2, b3) = (bb[c], bb[3 + c], bb[6 + c], bb[9 + c]);
+        let (b4, b5, b6) = (bb[12 + c], bb[15 + c], bb[18 + c]);
+        let xs = a / 2.0
+            + h * (b0 / 6.0
+                + h * (b1 / 12.0
+                    + h * (b2 / 20.0
+                        + h * (b3 / 30.0 + h * (b4 / 42.0 + h * (b5 / 56.0 + h * (b6 / 72.0)))))));
+        let vs = a + h
+            * (b0 / 2.0
+                + h * (b1 / 3.0
+                    + h * (b2 / 4.0
+                        + h * (b3 / 5.0 + h * (b4 / 6.0 + h * (b5 / 7.0 + h * (b6 / 8.0)))))));
+        x[c] = x0 + dth * (v0 + dth * xs);
+        v[c] = v0 + dth * vs;
+    }
+    (x, v)
+}
+
+/// Résultat d'un essai de pas : `Rejected(dt_proposé)` ou `Accepted`.
+enum Attempt {
+    Rejected(f64),
+    Accepted,
+}
+
+/// Un essai de pas de longueur signée `dt` depuis `t_rel_s`. `dt_plan` est la longueur PRÉVUE (>= |dt|) qui borne
+/// la croissance du pas suivant : une coupe ne doit pas faire repartir la particule de pas minuscules (§ 2.3).
+/// Contrôle de pas (PRS23, rejet, plafond de croissance, plafond `dt_max`) sur les modules : `dt` est négatif en
+/// sens `Backward`.
+#[allow(clippy::too_many_arguments)]
+fn try_step(
+    ctx: &StepContext,
+    table: &NodeTable,
+    p: &mut ParticleState,
+    dt: f64,
+    dt_plan: f64,
+    t_rel_s: f64,
+    records: Option<&mut Vec<f64>>,
+    stats: &mut ShardStats,
+) -> Result<Attempt, SimError> {
+    let a0 = force(ctx, table, 0, p.x, p.v, stats);
+    let mut b = [0.0_f64; 21];
+    let mut e = [0.0_f64; 21];
+    let mut g = [0.0_f64; 21];
+
+    // Estimation initiale de b : ré-expansion du polynôme précédent plus la correction précédente.
+    let q = if p.first_step {
+        f64::INFINITY
+    } else {
+        dt / p.dt_prev_s
+    };
+    let predicted = !(p.first_step || !(q > 0.0 && q <= MAX_PREDICTION_RATIO));
+    if predicted {
+        let q2 = q * q;
+        let q3 = q2 * q;
+        let q4 = q2 * q2;
+        let q5 = q4 * q;
+        let q6 = q3 * q3;
+        let q7 = q6 * q;
+        for c in 0..3 {
+            let bp = &p.b_prev;
+            let (p0, p1, p2, p3) = (bp[c], bp[3 + c], bp[6 + c], bp[9 + c]);
+            let (p4, p5, p6) = (bp[12 + c], bp[15 + c], bp[18 + c]);
+            e[c] = q * (p6 * 7.0 + p5 * 6.0 + p4 * 5.0 + p3 * 4.0 + p2 * 3.0 + p1 * 2.0 + p0);
+            e[3 + c] = q2 * (p6 * 21.0 + p5 * 15.0 + p4 * 10.0 + p3 * 6.0 + p2 * 3.0 + p1);
+            e[6 + c] = q3 * (p6 * 35.0 + p5 * 20.0 + p4 * 10.0 + p3 * 4.0 + p2);
+            e[9 + c] = q4 * (p6 * 35.0 + p5 * 15.0 + p4 * 5.0 + p3);
+            e[12 + c] = q5 * (p6 * 21.0 + p5 * 6.0 + p4);
+            e[15 + c] = q6 * (p6 * 7.0 + p5);
+            e[18 + c] = q7 * p6;
+        }
+        for k in 0..21 {
+            b[k] = e[k] + p.be_prev[k];
+        }
+        for k in 0..7 {
+            for c in 0..3 {
+                let mut s = 0.0;
+                for j in k..7 {
+                    s += B_TO_G[k * 7 + j] * b[3 * j + c];
+                }
+                g[3 * k + c] = s;
+            }
+        }
+    }
+
+    let mut previous_error = f64::INFINITY;
+    let mut iterations = 0_u64;
+    for iter in 1..=ctx.corrector_max_iterations {
+        let error = iterate(ctx, table, p, dt, a0, &mut b, &mut g, stats);
+        iterations = u64::from(iter);
+        if !error.is_finite() {
+            return Err(SimError::Integration(FINITE_ERROR.into()));
+        }
+        if iter >= 2 && error < ctx.corrector_threshold {
+            break;
+        }
+        if iter >= 3 && error >= previous_error {
+            break;
+        }
+        previous_error = error;
+    }
+
+    // PRS23 sur cette particule seule.
+    let (mut s2, mut s3, mut s4) = (0.0, 0.0, 0.0);
+    let inv_dt = 1.0 / dt;
+    let inv_dt2 = inv_dt * inv_dt;
+    for c in 0..3 {
+        let (b0, b1, b2, b3) = (b[c], b[3 + c], b[6 + c], b[9 + c]);
+        let (b4, b5, b6) = (b[12 + c], b[15 + c], b[18 + c]);
+        let y2 = a0[c] + (b0 + b1 + b2 + b3 + b4 + b5 + b6);
+        let y3 = (b0 + 2.0 * b1 + 3.0 * b2 + 4.0 * b3 + 5.0 * b4 + 6.0 * b5 + 7.0 * b6) * inv_dt;
+        let y4 = (2.0 * b1 + 6.0 * b2 + 12.0 * b3 + 20.0 * b4 + 30.0 * b5 + 42.0 * b6) * inv_dt2;
+        s2 += y2 * y2;
+        s3 += y3 * y3;
+        s4 += y4 * y4;
+    }
+    let dt_mag = dt.abs();
+    let growth_cap = dt_plan.abs() / ctx.safety_factor;
+    let dt_new = if s2 > 0.0 && s2.is_finite() {
+        let tau2 = (2.0 * s2) / (s3 + s2.sqrt() * s4.sqrt());
+        let d = (ctx.prs_factor * tau2.sqrt())
+            .min(growth_cap)
+            .min(ctx.dt_max_s);
+        if !(d > 0.0) {
+            return Err(SimError::Integration(FINITE_ERROR.into()));
+        }
+        d
+    } else {
+        growth_cap.min(ctx.dt_max_s)
+    };
+    // Le rejet est jugé sur le pas réellement fait ; la croissance est bornée sur le pas prévu.
+    if dt_new < ctx.safety_factor * dt_mag {
+        return Ok(Attempt::Rejected(dt_new));
+    }
+
+    // Accepter : enregistrer le sous-pas (avant que l'état ne bouge), puis avancer en sommation compensée.
+    let v0 = p.v;
+    if let Some(records) = records {
+        push_record(records, t_rel_s, dt, p, a0, &b);
+    }
+    for c in 0..3 {
+        let a = a0[c];
+        let (b0, b1, b2, b3) = (b[c], b[3 + c], b[6 + c], b[9 + c]);
+        let (b4, b5, b6) = (b[12 + c], b[15 + c], b[18 + c]);
+        let v_series = a
+            + (b0 / 2.0
+                + (b1 / 3.0 + (b2 / 4.0 + (b3 / 5.0 + (b4 / 6.0 + (b5 / 7.0 + b6 / 8.0))))));
+        let x_series = a / 2.0
+            + (b0 / 6.0
+                + (b1 / 12.0 + (b2 / 20.0 + (b3 / 30.0 + (b4 / 42.0 + (b5 / 56.0 + b6 / 72.0))))));
+        let dtv = dt * v0[c];
+        kahan_add(&mut p.x[c], &mut p.cs_x[c], dtv);
+        kahan_add(&mut p.x[c], &mut p.cs_x[c], dt * (dt * x_series));
+        let correction = two_product_error(dt, v0[c], dtv) - dt * p.cs_v[c];
+        kahan_add(&mut p.x[c], &mut p.cs_x[c], correction);
+        kahan_add(&mut p.v[c], &mut p.cs_v[c], dt * v_series);
+    }
+    for k in 0..21 {
+        p.be_prev[k] = if predicted { b[k] - e[k] } else { 0.0 };
+        p.b_prev[k] = b[k];
+    }
+    p.dt_prev_s = dt;
+    p.first_step = false;
+    p.dt_suggested_s = dt_new;
+    stats.steps += 1;
+    stats.iterations += iterations;
+    stats.max_substep_s = stats.max_substep_s.max(dt_mag);
+    stats.min_substep_s = stats.min_substep_s.min(dt_mag);
+    Ok(Attempt::Accepted)
+}
+
+/// Une passe prédicteur-correcteur sur les 7 nœuds ; renvoie `max|db_6| / max|a|` de cette particule.
+#[allow(clippy::too_many_arguments)]
+fn iterate(
+    ctx: &StepContext,
+    table: &NodeTable,
+    p: &ParticleState,
+    dt: f64,
+    a0: [f64; 3],
+    b: &mut [f64; 21],
+    g: &mut [f64; 21],
+    stats: &mut ShardStats,
+) -> f64 {
+    let mut max_db6 = 0.0_f64;
+    let mut max_acc = 0.0_f64;
+    for n in 1..=7 {
+        let h = H[n];
+        let dth = dt * h;
+        let (mut xn, mut vn) = ([0.0; 3], [0.0; 3]);
+        for c in 0..3 {
+            let a = a0[c];
+            let (b0, b1, b2, b3) = (b[c], b[3 + c], b[6 + c], b[9 + c]);
+            let (b4, b5, b6) = (b[12 + c], b[15 + c], b[18 + c]);
+            let v_series = a + h
+                * (b0 / 2.0
+                    + h * (b1 / 3.0
+                        + h * (b2 / 4.0
+                            + h * (b3 / 5.0 + h * (b4 / 6.0 + h * (b5 / 7.0 + h * (b6 / 8.0)))))));
+            let x_series = a / 2.0
+                + h * (b0 / 6.0
+                    + h * (b1 / 12.0
+                        + h * (b2 / 20.0
+                            + h * (b3 / 30.0
+                                + h * (b4 / 42.0 + h * (b5 / 56.0 + h * (b6 / 72.0)))))));
+            vn[c] = p.v[c] + dth * v_series;
+            xn[c] = p.x[c] + dth * (p.v[c] + dth * x_series);
+        }
+        let acc = force(ctx, table, n, xn, vn, stats);
+        let h_inv = H_INV[n];
+        for c in 0..3 {
+            let mut t = (acc[c] - a0[c]) * h_inv;
+            for m in 1..n {
+                t = (t - g[3 * (m - 1) + c]) * R_INV[8 * n + m];
+            }
+            let dg = t - g[3 * (n - 1) + c];
+            g[3 * (n - 1) + c] = t;
+            for j in 0..n {
+                b[3 * j + c] += dg * G_TO_B[j * 7 + (n - 1)];
+            }
+            if n == 7 {
+                let adg = dg.abs();
+                if !(adg <= max_db6) {
+                    max_db6 = adg;
+                }
+                let aa = acc[c].abs();
+                if !(aa <= max_acc) {
+                    max_acc = aa;
+                }
+            }
+        }
+    }
+    // Recalcul de b = c g depuis les différences divisées de la passe (même raisonnement que `Core::refresh_b`).
+    for c in 0..3 {
+        for j in 0..7 {
+            let mut sum = 0.0;
+            for k in j..7 {
+                sum += G_TO_B[j * 7 + k] * g[3 * k + c];
+            }
+            b[3 * j + c] = sum;
+        }
+    }
+    if max_acc > 0.0 {
+        max_db6 / max_acc
+    } else {
+        max_db6
+    }
+}
+
+/// Indice et validité de la table partagée d'un pas complet du niveau `level` partant du point de grille `t_rel_s`.
+fn shared_slot(ctx: &StepContext, level: u32, t_rel_s: f64, dt_level_s: f64) -> (usize, i64) {
+    let block = (t_rel_s / ctx.dt_max_s).floor();
+    let k = ((t_rel_s - block * ctx.dt_max_s) / dt_level_s).round();
+    ((1_usize << level) + k as usize, block as i64)
+}
+
+/// Propage la particule `p` (d'indice `index`) de `t_start_rel_s` à `t_end_rel_s` (temps relatifs à `t_g`) avec
+/// autant de sous-pas que son propre critère l'exige, dans le sens `dir`. `records` reçoit la sortie dense visuelle
+/// (absente en sens `Backward`).
+///
+/// # Errors
+/// Anneau ne couvrant pas un nœud, valeur non finie, trop de rejets, particule sur un corps massif.
+#[allow(clippy::too_many_arguments)]
+pub fn propagate_particle(
+    ctx: &StepContext,
+    scratch: &mut ShardScratch,
+    p: &mut ParticleState,
+    index: usize,
+    t_start_rel_s: f64,
+    t_end_rel_s: f64,
+    dir: Direction,
+    mut records: Option<&mut Vec<f64>>,
+    stats: &mut ShardStats,
+) -> Result<(), SimError> {
+    let mut t = t_start_rel_s;
+    let mut rejections = 0_u32;
+    if p.dt_suggested_s == 0.0 {
+        p.dt_suggested_s = trial_step_s(ctx, p, t)?;
+    }
+    let running = |t: f64| match dir {
+        Direction::Forward => t < t_end_rel_s,
+        Direction::Backward => t > t_end_rel_s,
+    };
+    while running(t) {
+        let dt_renc = encounter_limit_s(ctx, p, index, t)?;
+        let dt_vis = p.dt_suggested_s.min(dt_renc).min(ctx.dt_max_s);
+        let level = choose_level(ctx.dt_max_s, dt_vis, ctx.level_max);
+        let dt_level = level_step_s(ctx.dt_max_s, level);
+        let t_natural = step_end_rel_s(t, dt_level, dir);
+        let t_fin = match dir {
+            Direction::Forward => t_natural.min(t_end_rel_s),
+            Direction::Backward => t_natural.max(t_end_rel_s),
+        };
+        let dt = t_fin - t;
+        let dt_plan = t_natural - t;
+        let shared = dir == Direction::Forward
+            && level <= ctx.shared_level_max
+            && t_fin == t_natural
+            && dt_plan == dt_level;
+        let table: &NodeTable = if shared {
+            let (slot, block) = shared_slot(ctx, level, t, dt_level);
+            if scratch.stamp[slot] != ctx.epoch || scratch.block[slot] != block {
+                fill_table(ctx, &mut scratch.tables[slot], t, dt_level, stats)?;
+                scratch.stamp[slot] = ctx.epoch;
+                scratch.block[slot] = block;
+            }
+            &scratch.tables[slot]
+        } else {
+            fill_table(ctx, &mut scratch.private, t, dt, stats)?;
+            &scratch.private
+        };
+        match try_step(ctx, table, p, dt, dt_plan, t, records.as_deref_mut(), stats)? {
+            Attempt::Accepted => {
+                t = t_fin;
+                // La borne limite les rejets CONSÉCUTIFS d'un même sous-pas, pas leur total sur le bloc.
+                rejections = 0;
+            }
+            Attempt::Rejected(proposed) => {
+                rejections += 1;
+                stats.rejections += 1;
+                if rejections > MAX_REJECTIONS_PER_STEP {
+                    return Err(SimError::Integration(
+                        "sous-pas de masse-test rejeté trop de fois".into(),
+                    ));
+                }
+                p.dt_suggested_s = proposed;
+            }
+        }
+    }
+    Ok(())
+}

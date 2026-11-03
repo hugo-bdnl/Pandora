@@ -134,6 +134,12 @@ pub trait RenderPass {
         false
     }
 
+    /// Vrai si la passe écrira des commandes dans la frame en cours (valable après `prepare`). Une passe qui n'a rien à
+    /// dessiner renvoie faux : le graphe n'émet alors pas la barrière d'entrée qui ne servirait qu'à elle.
+    fn will_record(&self) -> bool {
+        !self.is_placeholder()
+    }
+
     /// Création ou changement de taille des ressources dépendant de la résolution.
     fn resize(&mut self, _gpu: &GpuContext, _size: [u32; 2], _formats: &TargetFormats) {}
 

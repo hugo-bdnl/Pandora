@@ -17,9 +17,11 @@ pub const SWAPCHAIN_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8Unor
 /// Délai maximal d'une attente GPU (soumission, relecture) avant de la déclarer bloquée.
 pub const GPU_WAIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// Fonctionnalités GPU exigées : timestamps par passe (mesures CA-10, CA-11, CA-85).
-const REQUIRED_FEATURES: wgpu::Features =
-    wgpu::Features::TIMESTAMP_QUERY.union(wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS);
+/// Fonctionnalités GPU exigées : timestamps par passe (mesures CA-10, CA-11, CA-85) et textures compressées BC
+/// (BC7 / BC5 / BC4 : toutes les textures livrées, D34 et D49 ; présentes sur tout GPU de bureau Vulkan).
+const REQUIRED_FEATURES: wgpu::Features = wgpu::Features::TIMESTAMP_QUERY
+    .union(wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS)
+    .union(wgpu::Features::TEXTURE_COMPRESSION_BC);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RenderError {
@@ -180,12 +182,10 @@ fn request_adapter(
     .map_err(|e| RenderError::NoCompatibleAdapter {
         reason: format!("aucun adaptateur Vulkan : {e}"),
     })?;
-    if !adapter.features().contains(REQUIRED_FEATURES) {
+    let missing = REQUIRED_FEATURES - adapter.features();
+    if !missing.is_empty() {
         return Err(RenderError::NoCompatibleAdapter {
-            reason: format!(
-                "{} : timestamps GPU (TIMESTAMP_QUERY + INSIDE_ENCODERS) non pris en charge",
-                adapter.get_info().name
-            ),
+            reason: missing_features_reason(&adapter.get_info().name, missing),
         });
     }
     Ok(adapter)
@@ -532,5 +532,45 @@ mod tests {
             assert_eq!(error.message_args(), expected);
             assert!(!error.to_string().is_empty());
         }
+    }
+}
+
+/// Message d'un adaptateur refusé : nomme chaque fonctionnalité manquante (timestamps pour les mesures, BC pour les
+/// textures), pour que la boîte de dialogue « GPU incompatible » dise quoi faire.
+fn missing_features_reason(adapter_name: &str, missing: wgpu::Features) -> String {
+    let mut parts = Vec::new();
+    if missing.intersects(
+        wgpu::Features::TIMESTAMP_QUERY | wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS,
+    ) {
+        parts.push("timestamps GPU (TIMESTAMP_QUERY + INSIDE_ENCODERS)");
+    }
+    if missing.contains(wgpu::Features::TEXTURE_COMPRESSION_BC) {
+        parts.push("textures compressées BC (TEXTURE_COMPRESSION_BC)");
+    }
+    format!("{adapter_name} : {} non pris en charge", parts.join(" et "))
+}
+
+#[cfg(test)]
+mod feature_tests {
+    use super::*;
+
+    #[test]
+    fn bc_textures_are_required() {
+        assert!(REQUIRED_FEATURES.contains(wgpu::Features::TEXTURE_COMPRESSION_BC));
+    }
+
+    #[test]
+    fn the_refusal_names_every_missing_feature() {
+        let reason = missing_features_reason(
+            "GPU de test",
+            wgpu::Features::TEXTURE_COMPRESSION_BC | wgpu::Features::TIMESTAMP_QUERY,
+        );
+        assert!(
+            reason.contains("GPU de test")
+                && reason.contains("BC")
+                && reason.contains("timestamps")
+        );
+        let only_bc = missing_features_reason("X", wgpu::Features::TEXTURE_COMPRESSION_BC);
+        assert!(only_bc.contains("BC") && !only_bc.contains("timestamps"));
     }
 }

@@ -20,7 +20,7 @@ python -m unittest discover -s tools -t tools           # tests (sans réseau)
   faite (reprise après interruption, régénération reproductible). Une entrée de cache illisible ou invalide est refaite.
   Supprimer le dossier pour réextraire.
 - Masses-tests (ADR-0019) : `<année>.bin` binaire f64 little-endian (format : en-tête de `tools/data/tmformat.py` et de
-  `crates/data/src/testmasses/binary.rs`) + `index.json` (version 2 : `set`, `recipe_version`, `horizons_api_version`,
+  `crates/data/src/testmasses/binary.rs`) + `index.json` (version 3 : `nongravitational` = `null` ou les paramètres de l'en-tête Horizons A1, A2, A3, AMRAT, DT, ALN, NK, NM, NN, R0 ; version 2 : `set`, `recipe_version`, `horizons_api_version`,
   `solution_epoch_jd_tdb`, `files` = SHA-256 des `.bin`). Le jeu complet est écrit dans `full.tmp/`, vérifié (empreintes, en-têtes,
   ids), puis renommé en `full/` ; `tools/data/manifests/testmasses-full.json` reçoit les empreintes. Même cache -> mêmes octets.
   Mémoire : l'extraction complète garde tous les états en mémoire (≈ 1 Go).

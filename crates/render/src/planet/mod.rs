@@ -15,16 +15,31 @@
 //! Les cubes et quadrilatères de test (`test:cube`, `test:quad`) gardent le rendu de `geometry.rs`, après le même
 //! test d'empreinte (sphère englobante). Rien ici ne modifie l'état de simulation : la passe ne lit que
 //! `RenderFrame`.
+//!
+//! Lot R1 : chaque sphère est texturée (albédo équirectangulaire du repère IAU du corps, `library`, `texture`), puis la
+//! même passe de rendu dessine, dans cet ordre, les anneaux (`rings`). Les masses-tests en points (`points`) et les
+//! marqueurs EF-11 (`markers`) sont dessinés par `markers::overlay::OverlayPass`, emplacement `overlay` du graphe : leur
+//! coût n'entre pas dans celui de `planets` (CA-10). Voir
+//! planètes dans les mesures CA-10 (voir le rapport du lot).
 
 mod footprint;
 #[cfg(test)]
 mod gpu_tests;
+pub mod library;
+#[cfg(test)]
+mod r1_gpu_tests;
+pub mod texture;
+pub mod view;
 
 pub use footprint::{PixelRect, sphere_footprint};
 
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec3};
 use pandora_coords::UniversePos;
+
+use self::library::MaterialLibrary;
+use self::view::{ViewBinding, ViewUniform};
+use crate::rings::RingsRenderer;
 
 use crate::depth::DEPTH_COMPARE;
 use crate::device::{DEPTH_FORMAT, GpuContext};
@@ -47,15 +62,7 @@ const MESH_CULL_MAX_BODIES: usize = 256;
 /// Capacité initiale du tampon d'instances.
 const INITIAL_CAPACITY: usize = 32;
 
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct CameraUniform {
-    tan_half: [f32; 2],
-    near: f32,
-    pad: f32,
-}
-
-/// Données par corps lues comme attributs d'instance (64 octets).
+/// Données par corps lues comme attributs d'instance (80 octets).
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct SphereInstance {
@@ -67,19 +74,24 @@ struct SphereInstance {
     light: [f32; 4],
     /// Rectangle NDC : coin min, coin max.
     rect: [f32; 4],
+    /// Quaternion (x, y, z, w) : repère « sphère » du corps -> repère vue.
+    orientation: [f32; 4],
 }
 
-const INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array![
+const INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![
     0 => Float32x4,
     1 => Float32x4,
     2 => Float32x4,
     3 => Float32x4,
+    4 => Float32x4,
 ];
 
-/// Un corps dessiné : son rectangle de ciseau (l'instance a le même indice).
+/// Un corps dessiné : son rectangle de ciseau et sa texture (l'instance a le même indice).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct SphereDraw {
     scissor: PixelRect,
+    /// Indice de la texture d'albédo dans `MaterialLibrary` ; `None` : texture blanche.
+    texture: Option<usize>,
 }
 
 /// `true` si la clé a la forme d'un cube ou d'un quadrilatère de test : préfixe EXACT `test:cube:` ou `test:quad:`
@@ -92,8 +104,9 @@ fn has_mesh_prefix(key: &str) -> bool {
 /// Passe `planets`.
 pub struct PlanetsPass {
     pipeline: wgpu::RenderPipeline,
-    camera_buffer: wgpu::Buffer,
-    camera_bind_group: wgpu::BindGroup,
+    view: ViewBinding,
+    library: MaterialLibrary,
+    rings: RingsRenderer,
     instance_buffer: wgpu::Buffer,
     capacity: usize,
     size_px: [u32; 2],
@@ -112,33 +125,29 @@ pub struct PlanetsPass {
 impl PlanetsPass {
     pub fn new(gpu: &GpuContext, formats: &TargetFormats) -> PassResult<Self> {
         let meshes = GeometryRenderer::new(gpu, formats.hdr)?;
-        with_validation_scope(&gpu.device, || Self::build(gpu, formats, meshes))
+        let library = MaterialLibrary::new(gpu);
+        let rings = RingsRenderer::new(gpu, formats, &library.layout)?;
+        with_validation_scope(&gpu.device, || {
+            Self::build(gpu, formats, meshes, library, rings)
+        })
     }
 
-    fn build(gpu: &GpuContext, formats: &TargetFormats, meshes: GeometryRenderer) -> Self {
+    fn build(
+        gpu: &GpuContext,
+        formats: &TargetFormats,
+        meshes: GeometryRenderer,
+        library: MaterialLibrary,
+        rings: RingsRenderer,
+    ) -> Self {
         let device = &gpu.device;
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("planets-camera"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: wgpu::BufferSize::new(
-                        std::mem::size_of::<CameraUniform>() as u64
-                    ),
-                },
-                count: None,
-            }],
-        });
+        let view = ViewBinding::new(device, "planets-view");
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("planets-sphere"),
             source: wgpu::ShaderSource::Wgsl(SHADER.into()),
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("planets"),
-            bind_group_layouts: &[Some(&layout)],
+            bind_group_layouts: &[Some(&view.layout), Some(&library.layout)],
             immediate_size: 0,
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -180,24 +189,11 @@ impl PlanetsPass {
             multiview_mask: None,
             cache: None,
         });
-        let camera_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("planets-camera"),
-            size: std::mem::size_of::<CameraUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let camera_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("planets-camera"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: camera_buffer.as_entire_binding(),
-            }],
-        });
         Self {
             pipeline,
-            camera_buffer,
-            camera_bind_group,
+            view,
+            library,
+            rings,
             instance_buffer: Self::make_instance_buffer(device, INITIAL_CAPACITY),
             capacity: INITIAL_CAPACITY,
             size_px: [1, 1],
@@ -209,6 +205,48 @@ impl PlanetsPass {
             mesh_count: 0,
             passes_opened: 0,
         }
+    }
+
+    /// Table des matériaux (textures d'albédo et anneaux).
+    pub fn materials(&self) -> &MaterialLibrary {
+        &self.library
+    }
+
+    /// Charge les textures `<dir>/<clé>.ktx2` (voir `MaterialLibrary::load_dir`) ; journalise le bilan.
+    pub fn load_textures(
+        &mut self,
+        gpu: &GpuContext,
+        dir: &std::path::Path,
+    ) -> library::LoadReport {
+        let report = self.library.load_dir(gpu, dir);
+        log::info!(
+            "textures : {} chargée(s), {} refusée(s), {:.1} Mo de VRAM",
+            report.loaded.len(),
+            report.failed.len(),
+            self.library.total_bytes() as f64 / 1.0e6
+        );
+        report
+    }
+
+    /// Enregistre l'albédo de `key` depuis une image déjà décodée (textures de substitution des tests).
+    pub fn register_texture(
+        &mut self,
+        gpu: &GpuContext,
+        key: &str,
+        image: &texture::TextureImage,
+    ) -> Result<(), texture::TextureError> {
+        self.library.add_body(gpu, key, image)
+    }
+
+    /// Enregistre les anneaux de `key` (bande radiale RGBA, alpha compris).
+    pub fn register_rings(
+        &mut self,
+        gpu: &GpuContext,
+        key: &str,
+        spec: crate::rings::RingSpec,
+        image: &texture::TextureImage,
+    ) -> Result<(), texture::TextureError> {
+        self.library.add_rings(gpu, key, spec, image)
     }
 
     fn make_instance_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
@@ -223,6 +261,12 @@ impl PlanetsPass {
     /// Corps retenus cette frame (sphères, cubes et quadrilatères), après le test d'empreinte.
     pub fn visible_count(&self) -> usize {
         self.draws.len() + self.mesh_count
+    }
+
+    /// Éléments dessinés en plus des corps : disques d'anneaux (les points et les marqueurs ont leur propre
+    /// emplacement, `overlay`).
+    pub fn overlay_count(&self) -> usize {
+        self.rings.visible_count()
     }
 
     /// Passes de rendu ouvertes depuis la creation de la passe.
@@ -271,11 +315,24 @@ impl PlanetsPass {
                 continue;
             }
             let center = to_view * UniversePos::delta_m(camera.position, body.position);
-            let radius_m = body.radius_m * f.radius_scale;
+            let radius_m =
+                crate::frame::displayed_radius_m(body.radius_m, f.radius_scale, center.length());
             let Some(scissor) = sphere_footprint(center, radius_m, tan_half, self.size_px) else {
                 continue;
             };
             let style = style.unwrap_or_else(|| parse_material(&body.material));
+            // Texture d'albédo : les clés de test n'en ont jamais (pas de recherche par chaîne pour elles). Texturé :
+            // teinte blanche, ombrage lambertien ; sinon la couleur de la clé.
+            let texture = if body.material.0.starts_with("test:") {
+                None
+            } else {
+                self.library.slot(&body.material.0)
+            };
+            let (color, shade) = if texture.is_some() {
+                ([1.0, 1.0, 1.0], 1.0)
+            } else {
+                (style.color, f32::from(u8::from(!style.flat)))
+            };
             let to_sun = UniversePos::delta_m(body.position, f.sun);
             let light_world = if to_sun.length_squared() > 0.0 {
                 to_sun.normalize()
@@ -283,6 +340,7 @@ impl PlanetsPass {
                 DVec3::from(DEFAULT_LIGHT).normalize()
             };
             let light = (to_view * light_world).as_vec3();
+            let orientation = (to_view * body.orientation).normalize();
             self.instances.push(SphereInstance {
                 center_radius: [
                     center.x as f32,
@@ -290,16 +348,22 @@ impl PlanetsPass {
                     center.z as f32,
                     radius_m as f32,
                 ],
-                color_shade: [
-                    style.color[0],
-                    style.color[1],
-                    style.color[2],
-                    f32::from(u8::from(!style.flat)),
+                color_shade: [color[0], color[1], color[2], shade],
+                light: [
+                    light.x,
+                    light.y,
+                    light.z,
+                    self.library.tiles(texture) as f32,
                 ],
-                light: [light.x, light.y, light.z, 0.0],
                 rect: scissor.ndc(self.size_px),
+                orientation: [
+                    orientation.x as f32,
+                    orientation.y as f32,
+                    orientation.z as f32,
+                    orientation.w as f32,
+                ],
             });
-            self.draws.push(SphereDraw { scissor });
+            self.draws.push(SphereDraw { scissor, texture });
         }
     }
 
@@ -341,17 +405,8 @@ impl PlanetsPass {
             self.capacity = self.instances.len().next_power_of_two();
             self.instance_buffer = Self::make_instance_buffer(&gpu.device, self.capacity);
         }
-        let tan_y = (frame.camera.fov_y_rad * 0.5).tan();
-        let uniform = CameraUniform {
-            tan_half: [
-                tan_y * self.size_px[0] as f32 / self.size_px[1].max(1) as f32,
-                tan_y,
-            ],
-            near: frame.camera.near_m,
-            pad: 0.0,
-        };
-        gpu.queue
-            .write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&uniform));
+        self.view
+            .write(&gpu.queue, &ViewUniform::new(&frame.camera, self.size_px));
         if !self.instances.is_empty() {
             gpu.queue.write_buffer(
                 &self.instance_buffer,
@@ -382,6 +437,12 @@ impl RenderPass for PlanetsPass {
             self.prepare_meshes(gpu, frame);
         }
         self.upload_spheres(gpu, frame);
+        {
+            // Anneaux : code Pandora (projection, tampons) ; leurs écritures de tampon sont
+            // comptées dans « notre code » comme celles de `GeometryRenderer`.
+            let _ours = zone(Zone::Ours);
+            self.rings.prepare(gpu, frame, &self.library, self.size_px);
+        }
     }
 
     fn record(
@@ -391,8 +452,8 @@ impl RenderPass for PlanetsPass {
         targets: &FrameTargets<'_>,
         encoder: &mut wgpu::CommandEncoder,
     ) {
-        if self.visible_count() == 0 {
-            return; // aucun corps ne couvre un centre de pixel : pas de passe, coût GPU nul
+        if self.visible_count() == 0 && self.overlay_count() == 0 {
+            return; // rien à dessiner (aucun centre de pixel couvert, aucun anneau, point ni marqueur) : coût GPU nul
         }
         self.passes_opened += 1;
         let _wgpu = zone(Zone::Wgpu);
@@ -424,17 +485,21 @@ impl RenderPass for PlanetsPass {
         if self.mesh_count > 0 {
             self.meshes.draw(&mut pass);
         }
-        if self.draws.is_empty() {
-            return;
+        if !self.draws.is_empty() {
+            pass.set_pipeline(&self.pipeline);
+            pass.set_bind_group(0, &self.view.bind_group, &[]);
+            pass.set_vertex_buffer(0, self.instance_buffer.slice(..));
+            for (index, draw) in self.draws.iter().enumerate() {
+                let r = draw.scissor;
+                pass.set_scissor_rect(r.x, r.y, r.width, r.height);
+                pass.set_bind_group(1, self.library.bind_group(draw.texture), &[]);
+                pass.draw(0..4, index as u32..index as u32 + 1);
+            }
         }
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &self.camera_bind_group, &[]);
-        pass.set_vertex_buffer(0, self.instance_buffer.slice(..));
-        for (index, draw) in self.draws.iter().enumerate() {
-            let r = draw.scissor;
-            pass.set_scissor_rect(r.x, r.y, r.width, r.height);
-            pass.draw(0..4, index as u32..index as u32 + 1);
-        }
+        // Recouvrements : le ciseau est rendu à la cible entière (les sphères l'ont réduit à leur rectangle).
+        pass.set_scissor_rect(0, 0, self.size_px[0], self.size_px[1]);
+        self.rings.draw(&mut pass, &self.library);
+        pass.set_scissor_rect(0, 0, self.size_px[0], self.size_px[1]);
     }
 }
 
@@ -459,9 +524,65 @@ mod tests {
     }
 
     #[test]
-    fn sphere_instance_is_64_bytes() {
-        assert_eq!(std::mem::size_of::<SphereInstance>(), 64);
-        assert_eq!(std::mem::size_of::<CameraUniform>(), 16);
+    fn sphere_instance_is_80_bytes() {
+        assert_eq!(std::mem::size_of::<SphereInstance>(), 80);
+    }
+
+    /// Miroir CPU de l'intersection du shader (mêmes opérations en f32) : normale de surface au point vu.
+    fn shader_normal_f32(centre: Vec3, radius: f32, ray: Vec3) -> Option<Vec3> {
+        let along = centre.dot(ray);
+        let perp = centre - along * ray;
+        let h2 = radius * radius - perp.dot(perp);
+        if h2 < 0.0 || along <= 0.0 {
+            return None;
+        }
+        let t = along - h2.sqrt();
+        (t > 0.0).then(|| ((ray * t) - centre).normalize())
+    }
+
+    /// Notes de T-E1 (point 8 de la revue) : l'erreur f32 de la normale près de la surface doit rester très inférieure
+    /// à un texel de la texture de la Terre (21 600 px, OD-3). Altitudes de D39 (400 km) à la limite de netteté (2 000 km).
+    #[test]
+    fn the_f32_surface_normal_stays_far_below_one_earth_texel_near_the_surface() {
+        let radius_m = 6_371_000.0_f64;
+        let texel_rad = std::f64::consts::TAU / 21_600.0;
+        for altitude_m in [4.0e5, 1.0e6, 2.0e6] {
+            let distance = radius_m + altitude_m;
+            let limb = (radius_m / distance).asin();
+            let mut worst = 0.0_f64;
+            // Balayage de la silhouette : angle de visée de 0 à 99,9 % de l'angle du limbe, plusieurs azimuts.
+            for step in 0..200 {
+                let angle = limb * 0.999 * f64::from(step) / 199.0;
+                for az in 0..8 {
+                    let phi = f64::from(az) * std::f64::consts::FRAC_PI_4;
+                    let ray64 = DVec3::new(
+                        angle.sin() * phi.cos(),
+                        angle.sin() * phi.sin(),
+                        -angle.cos(),
+                    );
+                    // Référence f64.
+                    let centre64 = DVec3::new(0.0, 0.0, -distance);
+                    let along = centre64.dot(ray64);
+                    let perp = centre64 - along * ray64;
+                    let t = along - (radius_m * radius_m - perp.length_squared()).sqrt();
+                    let exact = (ray64 * t - centre64).normalize();
+                    let ray32 = ray64.as_vec3().normalize();
+                    let n32 = shader_normal_f32(centre64.as_vec3(), radius_m as f32, ray32)
+                        .expect("le rayon touche la sphère");
+                    let error = f64::from(n32.as_dvec3().angle_between(exact) as f32);
+                    worst = worst.max(error);
+                }
+            }
+            // Au limbe (rayon rasant) la normale est mal conditionnée par nature : on borne à 99,9 % de l'angle.
+            assert!(
+                worst < texel_rad,
+                "altitude {altitude_m} m : erreur {worst:.3e} rad >= 1 texel ({texel_rad:.3e} rad)"
+            );
+            eprintln!(
+                "altitude {altitude_m:.0} m : pire erreur {worst:.3e} rad = {:.3} texel",
+                worst / texel_rad
+            );
+        }
     }
 
     #[test]

@@ -1,8 +1,8 @@
 //! Physique N-corps IAS15 (ADR-0009, ADR-0010) : intégrateur, forces, masses-tests, Kepler, hachage d'état.
 //!
 //! Lot P1 : noyau porté du prototype (`coefficients`, `compensated_sum`, `constants`, `det_math`, `forces`, `fp_env`,
-//! `ias15`, `ias15_core`, `integrator`, `runner`, `state`, `state_hash`, `step_polynomial`). `collision` (P6),
-//! `kepler` (P7) et `testmass/` (P3) restent des squelettes de L0.
+//! `ias15`, `ias15_core`, `integrator`, `runner`, `state`, `state_hash`, `step_polynomial`). Lot P3 : `testmass/`
+//! (masses-tests en pas découplés). `collision` (P6) reste un squelette de L0.
 #![forbid(unsafe_code)]
 
 pub mod coefficients;
@@ -30,4 +30,6 @@ pub use kepler::{ConicElements, elements_from_state, state_from_elements};
 pub use state::{BodyState, SimError, State};
 pub use state_hash::{state_hash, to_hex};
 pub use step_polynomial::StepPolynomial;
-pub use testmass::{TestMassConfig, TestMassPropagator, TestMassSet, TestMassSnapshot};
+pub use testmass::{
+    PolynomialRing, ShardStats, TestMassConfig, TestMassPropagator, TestMassSet, TestMassSnapshot,
+};

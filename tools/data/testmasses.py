@@ -18,7 +18,8 @@ from typing import Callable, Optional
 
 from .ephemeris import _J2000_ORDINAL, jd_of_jan_1
 from .horizons import (
-    TLIST_MAX, Client, HorizonsError, Table, jd_to_tdb_s, nongravitational, solution_epoch_jd, url_for_list, url_for_range,
+    TLIST_MAX, Client, HorizonsError, Table, jd_to_tdb_s, nongravitational, nongravitational_model, solution_epoch_jd,
+    url_for_list, url_for_range,
 )
 
 SBQ_URL = "https://ssd-api.jpl.nasa.gov/sbdb_query.api"
@@ -68,6 +69,7 @@ class Candidate:
     h_mag: Optional[float]
     nongravitational: bool
     gm_km3_s2: Optional[float]
+    nongrav: Optional[dict] = None  # paramètres non gravitationnels de l'en-tête (`nongravitational_model`)
 
     @property
     def command(self) -> str:
@@ -289,6 +291,7 @@ def fetch_object(client: Client, candidate: Candidate, encounters_jd: list[float
     if missing:
         raise HorizonsError(f"{candidate.designation} : dates de grille sans état : {missing[:3]}")
     candidate.nongravitational = nongravitational(header.result)
+    candidate.nongrav = nongravitational_model(header.result)
     return Fetched(
         candidate, source, max(t.fetched_utc for t in tables), sorted(rows.items()), windows, e_sol, len(tables),
         versions.pop(),

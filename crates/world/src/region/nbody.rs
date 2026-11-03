@@ -1,68 +1,589 @@
-//! Région N-corps : massif `I` + masses-tests (lot P3).
-#![expect(unused_variables)]
+//! Région N-corps : massif `I` + masses-tests (lot P3 ; ADR-0009, ADR-0013 ; modele-dynamique.md règles du primaire).
+//!
+//! Le côté massif est un intégrateur `I` (corps 0 = étoile primaire, 1PN solaire) qui avance par pas NATURELS, jamais
+//! coupés par la cible, les blocs ou les images : la trajectoire massive est donc la même avec ou sans masse-test et
+//! quelle que soit la cadence des demandes (EF-03, ENF-08). Chaque pas accepté est copié dans l'anneau du
+//! `TestMassPropagator`, qui avance les masses-tests par blocs de 32 j (ADR-0009). Pour valider un instant `t`, le
+//! massif est produit jusqu'à la fin du bloc qui le contient (`TestMassPropagator::coverage_needed_tdb_s`).
+//!
+//! Convention des indices locaux : rang dans `RegionBuild::bodies` (le primaire est à l'indice 0). Les corps massifs
+//! forment l'état de l'intégrateur dans l'ordre de `bodies` (le primaire d'abord), les masses-tests le jeu du
+//! propagateur dans l'ordre de `bodies`. Une masse-test n'est jamais dans l'état massif.
+//!
+//! Construction : les états de `RegionBuild` sont à `grid_epoch_tdb_s` ; le massif est intégré jusqu'à `t0_tdb_s`
+//! (dernier pas coupé à `t0`, EF-14), les masses-tests le sont sur les polynômes de ce même massif avec une coupe à
+//! `t0`, puis la grille est ré-ancrée en `t0` (`T_a = T0`, ADR-0009 règle 2).
+//!
+//! État de reprise (ADR-0009 règle 7) : pris à l'état commun qui commence le bloc contenant l'instant courant ;
+//! l'état massif est celui du début du pas qui le contient (un instantané de l'intégrateur est gardé avant chaque pas
+//! de la fenêtre retenue). Restaurer puis rejouer reproduit les mêmes bits.
+//!
+//! Événements (lot P5, partiel ici) : sur une masse-test, `apply` ajoute, retire ou remplace un état SANS couper les
+//! autres masses-tests (indépendance, D5). Un événement qui modifie le champ massif est une synchronisation dure
+//! ([`NBodyRegion::hard_sync`]) ; `apply` le refuse tant que le lot P5 n'a pas défini ses changements.
+//!
+//! Hors de ce lot : détection et conséquences des contacts (lot P6). Une masse-test sur la surface d'un corps massif
+//! rend une erreur de simulation explicite.
 
-use std::marker::PhantomData;
+use std::any::Any;
+use std::collections::VecDeque;
 
 use pandora_events::Change;
-use pandora_model::{Fidelity, ModelId, StateVector};
-use pandora_sim::{Contact, Integrator, StepParams, TestMassSnapshot};
+use pandora_model::{CategoryId, DynamicsRole, Fidelity, ModelId, PropertyKey, StateVector, keys};
+use pandora_sim::constants::{
+    CORRECTOR_MAX_ITERATIONS, CORRECTOR_THRESHOLD, ENCOUNTER_ETA, JULIAN_YEAR_S,
+    STEP_SAFETY_FACTOR, TEST_MASS_DT_MAX_S, TEST_MASS_LEVEL_MAX,
+};
+use pandora_sim::integrator::step_natural;
+use pandora_sim::{
+    BodyState, Contact, ForceModel, Integrator, SimError, State, StepParams, TestMassConfig,
+    TestMassPropagator, TestMassSet, TestMassSnapshot,
+};
 
-use super::{PropagatorSnapshot, RegionPropagator};
+use super::{
+    PropagatorSnapshot, RegionPropagator, check_advance, check_finite_state, hash_f64, hash_state,
+    hash_u64, invalid,
+};
 use crate::error::WorldError;
+use crate::world::RegionBuild;
+
+/// Identifiant de modèle publié dans `SelectedState::model` (badge « dérivé » des états calculés).
+pub const MODEL_ID: &str = "ias15-nbody";
+
+/// Paramètres de pas de production (masses-tests-pas-decouples.md § 2) pour une origine de grille donnée.
+/// `dt_max_massive_s` est le plafond réel de l'IAS15 massif (une année julienne, jamais contraignant).
+pub fn default_step_params(grid_origin_tdb_s: f64, epsilon: f64) -> StepParams {
+    StepParams {
+        dt_max_massive_s: JULIAN_YEAR_S,
+        dt_max_test_mass_s: TEST_MASS_DT_MAX_S,
+        epsilon,
+        safety_factor: STEP_SAFETY_FACTOR,
+        corrector_threshold: CORRECTOR_THRESHOLD,
+        corrector_max_iterations: CORRECTOR_MAX_ITERATIONS,
+        level_max: TEST_MASS_LEVEL_MAX,
+        limiter_eta: ENCOUNTER_ETA,
+        grid_origin_tdb_s,
+    }
+}
+
+/// Ce que désigne un indice local.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Local {
+    /// Indice dans l'état de l'intégrateur massif.
+    Massive(usize),
+    /// Indice dans le jeu du propagateur de masses-tests.
+    TestMass(usize),
+}
 
 /// Massif `I` + `TestMassPropagator` + `StepParams`.
 pub struct NBodyRegion<I: Integrator> {
-    _integrator: PhantomData<I>,
+    massive: I,
+    forces: ForceModel,
+    time_tdb_s: f64,
+    locals: Vec<Local>,
+    /// Copie des constantes des corps massifs (modèle de l'état de l'intégrateur lors d'une resynchronisation).
+    massive_template: Vec<BodyState>,
+    /// Catégories à rôle de masse-test : seules admises par `AddObject` (lots P5 et P6 pour les autres).
+    test_mass_categories: Vec<CategoryId>,
+    propagator: TestMassPropagator,
+    /// Instantané de l'intégrateur avant chaque pas dont le polynôme est dans l'anneau : `(début du pas, état)`.
+    resume: VecDeque<(f64, I::Snapshot)>,
 }
 
 /// Snapshot en un point de synchronisation `t_S` : massif = état de reprise au début du pas qui contient `t_S`
 /// (ADR-0009 règle 7) ; masses-tests = état commun à `t_S`. Les trois champs sont obligatoires.
+///
+/// `time_tdb_s` (ajout au contrat) est l'instant de la région à la prise du snapshot : `restore` y revient en
+/// rejouant le massif et les blocs depuis `t_S`. `locals` (ajout au contrat) est la correspondance indice local ->
+/// corps massif / masse-test à cet instant : `restore` la rétablit (ajouts et retraits de masses-tests compris).
 pub struct NBodySnapshot<I: Integrator> {
     pub massive: I::Snapshot,
     pub test_masses: TestMassSnapshot,
     pub params: StepParams,
+    pub time_tdb_s: f64,
+    locals: Vec<Local>,
 }
 
-impl<I: Integrator> RegionPropagator for NBodyRegion<I> {
+impl<I: Integrator + 'static> PropagatorSnapshot for NBodySnapshot<I>
+where
+    I::Snapshot: Sync,
+{
+    /// Borne basse : les états de masses-tests et les paramètres, plus la taille en pile de l'état massif (le tas de
+    /// l'intégrateur n'est pas visible à travers le trait).
+    fn bytes(&self) -> usize {
+        self.test_masses.bytes()
+            + std::mem::size_of::<StepParams>()
+            + std::mem::size_of::<I::Snapshot>()
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+fn sim(e: SimError) -> WorldError {
+    WorldError::Sim(e)
+}
+
+impl<I: Integrator> NBodyRegion<I> {
+    /// Construit la région : `integrator` est réinitialisé sur les corps massifs de `build` (à `grid_epoch_tdb_s`),
+    /// intégré jusqu'à `t0_tdb_s`, les masses-tests sont propagées sur les polynômes de cette intégration, la grille
+    /// est ré-ancrée en `t0_tdb_s`. `shards` fragments de masses-tests (le résultat n'en dépend pas).
+    ///
+    /// # Errors
+    /// Corps statique, primaire absent de l'indice 0, instants incohérents, état invalide, échec de l'intégration.
+    pub fn new(
+        build: &RegionBuild,
+        mut integrator: I,
+        forces: ForceModel,
+        params: StepParams,
+        shards: usize,
+    ) -> Result<Self, WorldError> {
+        let (t0, t_grid) = (build.t0_tdb_s, build.grid_epoch_tdb_s);
+        if !(t0.is_finite() && t_grid.is_finite() && t_grid <= t0) {
+            return Err(invalid(
+                "région N-corps : l'ancre doit être finie et ne pas suivre T0",
+            ));
+        }
+        let (mut locals, mut massive, mut positions, mut velocities) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for body in &build.bodies {
+            match body.role {
+                DynamicsRole::Massive => {
+                    locals.push(Local::Massive(massive.len()));
+                    massive.push(BodyState {
+                        position_m: body.state.position_m,
+                        velocity_m_per_s: body.state.velocity_m_per_s,
+                        gm_m3_per_s2: body.gm_m3_per_s2,
+                        radius_m: body.radius_m,
+                    });
+                }
+                DynamicsRole::TestMass => {
+                    check_finite_state(&body.state)?;
+                    locals.push(Local::TestMass(positions.len()));
+                    positions.push(body.state.position_m);
+                    velocities.push(body.state.velocity_m_per_s);
+                }
+                DynamicsRole::Static => {
+                    return Err(invalid(format!(
+                        "région N-corps : l'objet {} est statique (sans dynamique propre)",
+                        body.id.0
+                    )));
+                }
+            }
+        }
+        let primary = match build.primary {
+            Some(id) => {
+                if build.bodies.first().map(|b| b.id) != Some(id) {
+                    return Err(invalid(
+                        "région N-corps : le primaire doit être à l'indice local 0",
+                    ));
+                }
+                Some(0)
+            }
+            None => None,
+        };
+        if massive.is_empty() {
+            return Err(invalid("région N-corps : aucun corps massif"));
+        }
+        let template = massive.clone();
+        let initial = State {
+            t_tdb_s: t_grid,
+            bodies: massive,
+        };
+        integrator.reset(&initial, forces).map_err(sim)?;
+        let mut config = TestMassConfig::new(
+            initial.bodies.iter().map(|b| b.gm_m3_per_s2).collect(),
+            initial.bodies.iter().map(|b| b.radius_m).collect(),
+            primary,
+            forces.solar_1pn,
+            StepParams {
+                grid_origin_tdb_s: t_grid,
+                ..params
+            },
+        );
+        config.shards = shards.max(1);
+        let set = TestMassSet::from_states(&positions, &velocities).map_err(sim)?;
+        let mut propagator = TestMassPropagator::new(set, config).map_err(sim)?;
+        // De l'ancre à T0 : pas naturels, le dernier coupé à T0 exactement (EF-14).
+        let has_test_masses = !propagator.is_empty();
+        while integrator.time_tdb_s() < t0 {
+            integrator.step_toward(t0).map_err(sim)?;
+            if has_test_masses {
+                propagator
+                    .push_polynomial(integrator.step_polynomial())
+                    .map_err(sim)?;
+            }
+        }
+        if t0 > t_grid {
+            propagator.propagate_exact_to(t0).map_err(sim)?;
+        }
+        propagator.reanchor(t0).map_err(sim)?;
+        propagator.truncate_ring_from(f64::NEG_INFINITY);
+        let mut resume = VecDeque::new();
+        resume.push_back((integrator.time_tdb_s(), integrator.snapshot()));
+        Ok(Self {
+            massive: integrator,
+            forces,
+            time_tdb_s: t0,
+            locals,
+            massive_template: template,
+            test_mass_categories: build.test_mass_categories.clone(),
+            propagator,
+            resume,
+        })
+    }
+
+    /// Paramètres de pas en vigueur (origine de grille comprise).
+    pub fn params(&self) -> &StepParams {
+        &self.propagator.config().params
+    }
+
+    /// Nombre de masses-tests.
+    pub fn test_mass_count(&self) -> usize {
+        self.propagator.len()
+    }
+
+    /// Le propagateur de masses-tests (compteurs, anneau) : lecture seule.
+    pub fn propagator(&self) -> &TestMassPropagator {
+        &self.propagator
+    }
+
+    /// L'intégrateur massif : lecture seule.
+    pub fn massive(&self) -> &I {
+        &self.massive
+    }
+
+    /// Produit le massif jusqu'à couvrir la validation de `t`, puis valide les masses-tests par blocs entiers.
+    ///
+    /// Production et validation alternent bloc par bloc (puis élagage) : la mémoire (anneau, états de reprise) reste
+    /// bornée par la fenêtre retenue quelle que soit la longueur de l'avance. Les pas massifs sont naturels et les
+    /// blocs ceux de la grille : les bits sont ceux d'une production en un seul tenant.
+    fn advance_inner(&mut self, t_tdb_s: f64) -> Result<(), WorldError> {
+        loop {
+            let step_to = t_tdb_s.min(self.propagator.next_block_end_tdb_s());
+            let need = if self.propagator.is_empty() {
+                step_to
+            } else {
+                self.propagator.coverage_needed_tdb_s(step_to)
+            };
+            while self.massive.time_tdb_s() < need {
+                self.produce_step()?;
+            }
+            self.propagator.advance_validated_to(step_to).map_err(sim)?;
+            self.prune();
+            if step_to >= t_tdb_s {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Un pas massif naturel, copié dans l'anneau, avec l'état de reprise de son début.
+    fn produce_step(&mut self) -> Result<(), WorldError> {
+        let before = (self.massive.time_tdb_s(), self.massive.snapshot());
+        step_natural(&mut self.massive).map_err(sim)?;
+        self.propagator
+            .push_polynomial(self.massive.step_polynomial())
+            .map_err(sim)?;
+        self.resume.push_back(before);
+        Ok(())
+    }
+
+    /// Libère ce que plus aucun échantillon ni snapshot ne peut demander (ne change aucun résultat).
+    fn prune(&mut self) {
+        let keep_from = self.propagator.oldest_retained_tdb_s();
+        self.propagator.drop_ring_before(keep_from);
+        while self.resume.len() > 1 && self.resume[1].0 <= keep_from {
+            self.resume.pop_front();
+        }
+    }
+
+    fn massive_state(&self, index: usize, t_tdb_s: f64) -> Result<StateVector, WorldError> {
+        if t_tdb_s == self.massive.time_tdb_s() {
+            let b = &self.massive.state().bodies[index];
+            return Ok(StateVector {
+                position_m: b.position_m,
+                velocity_m_per_s: b.velocity_m_per_s,
+            });
+        }
+        let (position_m, velocity_m_per_s) = self
+            .propagator
+            .ring()
+            .body_state_at(t_tdb_s, index)
+            .map_err(|_| WorldError::OutOfRange(t_tdb_s))?;
+        Ok(StateVector {
+            position_m,
+            velocity_m_per_s,
+        })
+    }
+
+    /// Synchronisation dure à `t_e` exact (ADR-0009 règle 6 ; événement massif, impact) : le massif est repris du pas
+    /// qui contient `t_e` puis coupé à `t_e` (EF-14), les masses-tests repartent de l'état commun qui précède et sont
+    /// propagées jusqu'à `t_e` avec une coupe exacte. Avec `reset_predictors` (le champ de force devient
+    /// discontinu), le prédicteur du massif et celui de toutes les masses-tests sont réinitialisés. La grille est
+    /// ré-ancrée en `t_e`. Aucun événement n'est appliqué ici : l'appelant modifie ensuite l'état ou les
+    /// paramètres du massif s'il y a lieu.
+    ///
+    /// # Errors
+    /// `t_e` antérieur à l'instant courant ou à ce que la fenêtre retenue permet de reprendre, échec numérique.
+    pub fn hard_sync(&mut self, t_e_tdb_s: f64, reset_predictors: bool) -> Result<(), WorldError> {
+        check_advance(self.time_tdb_s, t_e_tdb_s)?;
+        // Masses-tests : retour à l'état commun qui commence le bloc de t_e, l'anneau est conservé.
+        let tm_snapshot = self.propagator.snapshot_at(t_e_tdb_s).map_err(sim)?;
+        // Massif : reprise du pas qui contient t_e si l'intégrateur est déjà au-delà.
+        if self.massive.time_tdb_s() > t_e_tdb_s {
+            let index = self
+                .resume
+                .iter()
+                .rposition(|(t, _)| *t <= t_e_tdb_s)
+                .ok_or(WorldError::OutOfRange(t_e_tdb_s))?;
+            let (t_start, snapshot) = {
+                let entry = &self.resume[index];
+                (entry.0, entry.1.clone())
+            };
+            self.resume.truncate(index);
+            self.massive.restore(&snapshot);
+            self.propagator.truncate_ring_from(t_start);
+        }
+        self.propagator.rewind_to(&tm_snapshot);
+        while self.massive.time_tdb_s() < t_e_tdb_s {
+            let before = (self.massive.time_tdb_s(), self.massive.snapshot());
+            self.massive.step_toward(t_e_tdb_s).map_err(sim)?;
+            self.propagator
+                .push_polynomial(self.massive.step_polynomial())
+                .map_err(sim)?;
+            self.resume.push_back(before);
+        }
+        self.propagator.propagate_exact_to(t_e_tdb_s).map_err(sim)?;
+        if reset_predictors {
+            let state = self.massive.state();
+            self.massive.reset(&state, self.forces).map_err(sim)?;
+            self.propagator.reset_predictors();
+        }
+        self.propagator.reanchor(t_e_tdb_s).map_err(sim)?;
+        self.propagator.truncate_ring_from(f64::NEG_INFINITY);
+        self.resume.clear();
+        self.resume
+            .push_back((self.massive.time_tdb_s(), self.massive.snapshot()));
+        self.time_tdb_s = t_e_tdb_s;
+        Ok(())
+    }
+}
+
+impl<I: Integrator + 'static> RegionPropagator for NBodyRegion<I>
+where
+    I::Snapshot: Sync,
+{
     fn fidelity(&self) -> Fidelity {
-        unimplemented!("lot P3")
+        Fidelity::NBody
     }
 
     fn model(&self) -> ModelId {
-        unimplemented!("lot P3")
+        ModelId(MODEL_ID.to_owned())
     }
 
     fn time_tdb_s(&self) -> f64 {
-        unimplemented!("lot P3")
+        self.time_tdb_s
     }
 
+    /// Avance jusqu'à `t_tdb_s` : le massif par pas naturels jusqu'à la fin du bloc qui le contient, les
+    /// masses-tests par blocs entiers. Aucun contact n'est rendu (lot P6).
     fn advance_to(&mut self, t_tdb_s: f64) -> Result<Vec<Contact>, WorldError> {
-        unimplemented!("lot P3")
+        check_advance(self.time_tdb_s, t_tdb_s)?;
+        self.advance_inner(t_tdb_s)?;
+        self.time_tdb_s = t_tdb_s;
+        Ok(Vec::new())
     }
 
     fn state(&self, local: usize, t_tdb_s: f64) -> Result<StateVector, WorldError> {
-        unimplemented!("lot P3")
+        if !t_tdb_s.is_finite() {
+            return Err(WorldError::OutOfRange(t_tdb_s));
+        }
+        match self.locals.get(local) {
+            Some(Local::Massive(i)) => self.massive_state(*i, t_tdb_s),
+            Some(Local::TestMass(j)) => {
+                let (position_m, velocity_m_per_s) =
+                    self.propagator
+                        .sample_particle(t_tdb_s, *j)
+                        .map_err(|_| WorldError::OutOfRange(t_tdb_s))?;
+                Ok(StateVector {
+                    position_m,
+                    velocity_m_per_s,
+                })
+            }
+            None => Err(invalid(format!(
+                "région N-corps : indice local {local} absent"
+            ))),
+        }
     }
 
     fn apply(&mut self, change: &Change, local: Option<usize>) -> Result<(), WorldError> {
-        unimplemented!("lot P3")
+        let massive_unsupported = || {
+            invalid("région N-corps : changement d'un corps massif = synchronisation dure (lot P5)")
+        };
+        let test_mass = |local: Option<usize>, this: &Self| -> Result<(usize, usize), WorldError> {
+            let i = local.ok_or_else(|| invalid("région N-corps : indice local requis"))?;
+            match this.locals.get(i) {
+                Some(Local::TestMass(j)) => Ok((i, *j)),
+                Some(Local::Massive(_)) => Err(massive_unsupported()),
+                None => Err(invalid(format!("région N-corps : indice local {i} absent"))),
+            }
+        };
+        match change {
+            Change::AddObject {
+                object,
+                state: Some(state),
+            } => {
+                let gm = object
+                    .properties
+                    .get(&PropertyKey::new(keys::GM))
+                    .map_or(0.0, |q| q.value_si);
+                if gm > 0.0 {
+                    return Err(invalid(
+                        "région N-corps : un objet de GM > 0 est un corps massif (lots P5 et P6)",
+                    ));
+                }
+                if !self.test_mass_categories.contains(&object.category) {
+                    return Err(invalid(format!(
+                        "région N-corps : la catégorie {} n'a pas le rôle de masse-test (lots P5 et P6)",
+                        object.category.0
+                    )));
+                }
+                check_finite_state(state)?;
+                let j = self
+                    .propagator
+                    .add_particle(self.time_tdb_s, state.position_m, state.velocity_m_per_s)
+                    .map_err(sim)?;
+                self.locals.push(Local::TestMass(j));
+            }
+            Change::AddObject { state: None, .. } => {
+                return Err(invalid(
+                    "région N-corps : un objet ajouté doit porter un état",
+                ));
+            }
+            Change::RemoveObject { .. } => {
+                let (i, j) = test_mass(local, self)?;
+                self.propagator.remove_particle(j).map_err(sim)?;
+                self.locals.remove(i);
+                for l in &mut self.locals {
+                    if let Local::TestMass(k) = l
+                        && *k > j
+                    {
+                        *k -= 1;
+                    }
+                }
+            }
+            Change::SetState { state, .. } => {
+                check_finite_state(state)?;
+                let (_, j) = test_mass(local, self)?;
+                self.propagator
+                    .set_particle_state(
+                        j,
+                        self.time_tdb_s,
+                        state.position_m,
+                        state.velocity_m_per_s,
+                    )
+                    .map_err(sim)?;
+            }
+            // Le sens d'une propriété d'une masse-test (masse pour un impact, EF-25 ; rayon, matériau) relève des lots
+            // P5 et P6 : refusée plutôt qu'acceptée sans effet.
+            Change::SetProperty { .. } => {
+                test_mass(local, self)?;
+                return Err(invalid(
+                    "région N-corps : changer une propriété d'une masse-test n'est pas supporté avant les lots P5 et P6",
+                ));
+            }
+            Change::SetFidelity { .. } => {}
+        }
+        Ok(())
     }
 
+    /// Snapshot au point de synchronisation qui commence le bloc contenant l'instant courant ; au temps validé si
+    /// des masses-tests ont changé depuis (l'état de début de bloc ne les contient plus).
     fn snapshot(&self) -> Box<dyn PropagatorSnapshot> {
-        unimplemented!("lot P3")
+        let (test_masses, time_tdb_s) = match self.propagator.snapshot_at(self.time_tdb_s) {
+            Ok(s) => (s, self.time_tdb_s),
+            Err(_) => {
+                let s = self.propagator.snapshot();
+                let t = s.time_tdb_s();
+                (s, t)
+            }
+        };
+        let t_s = test_masses.time_tdb_s();
+        let massive = match self.resume.iter().rev().find(|(t, _)| *t <= t_s) {
+            Some((_, s)) if t_s < self.massive.time_tdb_s() => s.clone(),
+            _ => self.massive.snapshot(),
+        };
+        Box::new(NBodySnapshot::<I> {
+            massive,
+            test_masses,
+            params: self.propagator.config().params.clone(),
+            time_tdb_s,
+            locals: self.locals.clone(),
+        })
     }
 
     fn restore(&mut self, s: &dyn PropagatorSnapshot) -> Result<(), WorldError> {
-        unimplemented!("lot P3")
+        let snapshot = s
+            .as_any()
+            .downcast_ref::<NBodySnapshot<I>>()
+            .ok_or_else(|| invalid("snapshot d'un autre propagateur que la région N-corps"))?;
+        self.check_snapshot(snapshot)?;
+        self.massive.restore(&snapshot.massive);
+        self.propagator.restore(&snapshot.test_masses);
+        self.locals.clone_from(&snapshot.locals);
+        self.resume.clear();
+        self.time_tdb_s = snapshot.test_masses.time_tdb_s();
+        self.advance_inner(snapshot.time_tdb_s)?;
+        self.time_tdb_s = snapshot.time_tdb_s;
+        Ok(())
     }
 
     fn hash_into(&self, h: &mut sha2::Sha256) {
-        unimplemented!("lot P3")
+        sha2::Digest::update(h, b"pandora-nbody/1");
+        hash_f64(h, self.time_tdb_s);
+        hash_u64(h, self.locals.len() as u64);
+        for local in 0..self.locals.len() {
+            match self.state(local, self.time_tdb_s) {
+                Ok(s) => hash_state(h, &s),
+                Err(_) => hash_u64(h, u64::MAX),
+            }
+        }
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn module_placeholder() {}
+impl<I: Integrator> NBodyRegion<I> {
+    /// Cohérence du snapshot avec cette région : mêmes paramètres de pas (ceux que `restore` ne rétablit pas lui-même
+    /// doivent être ceux du snapshot, sinon le rejeu ne redonnerait pas les mêmes bits) et correspondance des
+    /// indices locaux compatible avec le nombre de masses-tests du snapshot, événements du bloc rejoués.
+    fn check_snapshot(&self, snapshot: &NBodySnapshot<I>) -> Result<(), WorldError> {
+        let (mine, theirs) = (self.params(), &snapshot.params);
+        let same = mine.dt_max_massive_s == theirs.dt_max_massive_s
+            && mine.safety_factor == theirs.safety_factor
+            && mine.corrector_threshold == theirs.corrector_threshold
+            && mine.corrector_max_iterations == theirs.corrector_max_iterations
+            && mine.level_max == theirs.level_max
+            && mine.limiter_eta == theirs.limiter_eta;
+        if !same {
+            return Err(invalid(
+                "snapshot : paramètres de pas différents de ceux de la région",
+            ));
+        }
+        let test_masses = snapshot
+            .locals
+            .iter()
+            .filter(|l| matches!(l, Local::TestMass(_)))
+            .count();
+        if test_masses != snapshot.test_masses.final_len() {
+            return Err(invalid(
+                "snapshot : correspondance des indices locaux incohérente avec les masses-tests",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Constantes des corps massifs (GM, rayons), dans l'ordre de l'état de l'intégrateur.
+    pub fn massive_bodies(&self) -> &[BodyState] {
+        &self.massive_template
+    }
 }

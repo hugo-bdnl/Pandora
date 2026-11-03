@@ -8,6 +8,7 @@ au plus une par `min_interval_s` (point ouvert O-4 : le JPL ne publie aucune lim
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import re
 import time
@@ -193,7 +194,7 @@ class Client:
                 transient = error.code in (429, 500, 502, 503, 504)
                 if not transient or attempt == self.retries:
                     raise HorizonsError(f"HTTP {error.code} pour {url[:160]}") from error
-            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+            except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError, json.JSONDecodeError) as error:
                 if attempt == self.retries:
                     raise HorizonsError(f"échec réseau pour {url[:160]} : {error}") from error
             self._sleep(delay)
@@ -234,6 +235,37 @@ def solution_epoch_jd(result: str) -> float:
     if match is None:
         raise HorizonsError("ligne EPOCH= absente de l'en-tête de la solution")
     return float(match.group(1))
+
+
+_NONGRAV_END_ALL = re.compile(r"comments|\*{20}")
+_NONGRAV_KEY = re.compile(
+    r"\b(AMRAT|A1|A2|A3|DT|ALN|NK|NM|NN|R0)=\s*([-+]?(?:[0-9]+[.]?[0-9]*|[.][0-9]+)(?:[Ee][-+]?[0-9]+)?)"
+)
+_MODEL_KEYS = ("ALN", "NK", "NM", "NN", "R0")
+
+
+def nongravitational_model(result: str) -> Optional[dict]:
+    """Paramètres non gravitationnels de l'en-tête (bloc « non-gravitational force model »), valeurs d'Horizons telles
+    quelles, unités dans les noms : `AMRAT` m^2/kg, `A1`-`A3` au/j^2, `DT` j (comètes), et pour la fonction g(r) de
+    Marsden `g(r) = ALN (r/R0)^-NM (1 + (r/R0)^NN)^-NK` : `ALN`, `NK`, `NM`, `NN`, `R0` (au). `None` si l'en-tête n'a pas
+    ce bloc ; `model` vaut `None` si une des cinq constantes manque. Un coefficient absent du bloc vaut 0."""
+    start = _NONGRAV_START.search(result)
+    if start is None:
+        return None
+    tail = result[start.end() :]
+    end = _NONGRAV_END_ALL.search(tail)
+    block = tail[: end.start()] if end else tail
+    found: dict[str, float] = {}
+    for key, value in _NONGRAV_KEY.findall(block):
+        found.setdefault(key, float(value))
+    model = None
+    if all(k in found for k in _MODEL_KEYS):
+        model = {"aln": found["ALN"], "nk": found["NK"], "nm": found["NM"], "nn": found["NN"], "r0_au": found["R0"]}
+    return {
+        "amrat_m2_per_kg": found.get("AMRAT", 0.0), "a1_au_per_d2": found.get("A1", 0.0),
+        "a2_au_per_d2": found.get("A2", 0.0), "a3_au_per_d2": found.get("A3", 0.0),
+        "dt_d": found.get("DT"), "model": model,
+    }
 
 
 def nongravitational(result: str) -> bool:

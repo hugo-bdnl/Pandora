@@ -132,7 +132,7 @@ mod tests {
         assert_eq!(
             csv_header(),
             "frame,t_wall_s,cpu_frame_ms,cpu_active_ms,cpu_wait_ms,cpu_submit_ms,gpu_total_ms,\
-             gpu_atmosphere_lut_ms,gpu_planets_ms,gpu_atmosphere_ms,gpu_stars_ms,gpu_tonemap_ms,gpu_ui_ms,\
+             gpu_atmosphere_lut_ms,gpu_planets_ms,gpu_atmosphere_ms,gpu_stars_ms,gpu_overlay_ms,gpu_tonemap_ms,gpu_ui_ms,\
              sim_t_tdb_s,sim_clamped,cam_altitude_m"
         );
     }

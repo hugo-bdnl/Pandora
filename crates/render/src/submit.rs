@@ -164,11 +164,11 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    /// `assets` : racine des textures (lue à partir de R1 ; inutilisée en R0).
+    /// `assets` : racine des assets ; les textures sont lues dans `assets/textures/*.ktx2` (R1).
     pub fn new(
         window: Arc<winit::window::Window>,
         cfg: RendererConfig,
-        _assets: &Path,
+        assets: &Path,
     ) -> Result<Self, RenderError> {
         if cfg.validation {
             validation::install();
@@ -200,7 +200,7 @@ impl Renderer {
         let inner = window.inner_size();
         let swapchain =
             Swapchain::new(&gpu, surface, [inner.width, inner.height], cfg.present_mode)?;
-        let graph = FrameGraph::new(&gpu, swapchain.size())?;
+        let graph = FrameGraph::with_assets(&gpu, swapchain.size(), Some(assets))?;
         let egui = egui_wgpu::Renderer::new(
             &gpu.device,
             SWAPCHAIN_FORMAT,

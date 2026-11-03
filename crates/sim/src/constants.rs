@@ -37,6 +37,43 @@ pub const PN_COEFF_V2: f64 = PPN_GAMMA;
 /// C = 2(1 + gamma) = 4 (voir [`PN_COEFF_MU_OVER_R`]).
 pub const PN_COEFF_RDOTV: f64 = 2.0 * (1.0 + PPN_GAMMA);
 
+/// Pas maximal des masses-tests (longueur d'un bloc), s : 32 j = 675 x 2^12 s, de sorte que `k dt_max / 2^l` est exact
+/// en f64. Imposé par le forçage de Mercure (période 88 j, `dt_max` = P_Mercure / 2,75) ;
+/// masses-tests-pas-decouples.md § 2.4, règle R1 ; écart mesuré 5,3 m à + 100 ans contre `TOL-35` (1 km).
+pub const TEST_MASS_DT_MAX_S: f64 = 32.0 * DAY_S;
+
+/// Niveau dyadique maximal : `dt_31` = 1,29 ms >= `dt_min` = 1 ms d'EF-24 (masses-tests-pas-decouples.md § 2.3).
+pub const TEST_MASS_LEVEL_MAX: u32 = 31;
+
+/// Pas minimal d'un sous-pas de masse-test, s : une fin de pas plus proche que 1 microseconde passe au point de grille
+/// suivant (masses-tests-pas-decouples.md § 2.3, « Fin du pas » ; erreur sur un temps de nœud <= 1 us, § 2.2).
+pub const TEST_MASS_MIN_STEP_S: f64 = 1.0e-6;
+
+/// Pas d'essai initial d'une masse-test, en fraction de 1 / n_local, `n_local = sqrt(mu_primaire / r^3)` avec `r`
+/// héliocentrique (masses-tests-pas-decouples.md § 2.3, « Pas d'essai initial » : 0,05 / n_local).
+pub const TEST_MASS_TRIAL_STEP_OVER_INVERSE_MEAN_MOTION: f64 = 0.05;
+
+/// Limiteur de rencontre : coefficient `eta` de `dt <= eta (|d| - R) / |v_rel|`
+/// (masses-tests-pas-decouples.md § 2.5, règle 2 ; `eta` = 0,5).
+pub const ENCOUNTER_ETA: f64 = 0.5;
+
+/// Limiteur de rencontre : multiple du rayon de Hill dans la marge de coquille `m_j = 3 R_H,j + 0,01 au`
+/// (masses-tests-pas-decouples.md § 2.5, règle 1 ; formule classique, source primaire **NON VÉRIFIÉE**).
+pub const ENCOUNTER_HILL_MULTIPLE: f64 = 3.0;
+
+/// Limiteur de rencontre : partie fixe de la marge de coquille, m : 0,01 au (masses-tests-pas-decouples.md § 2.5).
+pub const ENCOUNTER_MARGIN_M: f64 = 0.01 * AU_M;
+
+/// Facteur de sécurité du contrôle de pas (rejet sous ce rapport, croissance bornée par son inverse), identique à
+/// celui des corps massifs (PRS23, Pham et al. 2024 ; modele-dynamique.md).
+pub const STEP_SAFETY_FACTOR: f64 = 0.25;
+
+/// Seuil de convergence du correcteur `max|db_6| / max|a|` (Rein & Spiegel 2015, éq. 8).
+pub const CORRECTOR_THRESHOLD: f64 = 1e-16;
+
+/// Itérations maximales du correcteur (Rein & Spiegel 2015 § 2.2).
+pub const CORRECTOR_MAX_ITERATIONS: u32 = 12;
+
 /// Tolérance du critère de pas par défaut (dimensionless). Rein & Spiegel 2015, Pham et al. 2024 (PRS23) § 5 ;
 /// modele-dynamique.md.
 pub const DEFAULT_EPS: f64 = 1e-9;
