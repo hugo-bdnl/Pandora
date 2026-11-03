@@ -9,7 +9,7 @@ use pandora_i18n::Lang;
 use pandora_model::{ObjectId, Selection};
 use pandora_navigation::CameraModeRequest;
 use pandora_ui::{ScaleMode, UiCommand};
-use pandora_world::{HostCommand, UtcDateTime, utc_to_tdb_s};
+use pandora_world::{HostCommand, SimClock, UtcDateTime, utc_to_tdb_s};
 
 /// Réglages pilotés par l'UI, lus à chaque frame.
 #[derive(Debug, Clone, PartialEq)]
@@ -113,8 +113,12 @@ pub fn dispatch(state: &DispatchState, command: UiCommand, user_dir: &Path) -> D
     let mut host = Vec::new();
     let mut camera = None;
     match command {
+        // EF-06 : l'ordre part toujours (l'hôte refuse un facteur hors de 1 s/s ; borne haute avec la notice
+        // `time-invalid-warp`), mais l'état affiché ne prend que les facteurs valides.
         UiCommand::SetWarp(w) if w.is_finite() => {
-            next.warp_s_per_s = w;
+            if SimClock::new(0.0, 0.0).set_warp(0.0, w).is_ok() {
+                next.warp_s_per_s = w;
+            }
             host.push(HostCommand::SetWarp(w));
         }
         UiCommand::SetWarp(w) => log::warn!("SetWarp ignoré : {w} n'est pas fini"),
@@ -195,6 +199,17 @@ mod tests {
         let d = run(&s, UiCommand::Quit);
         assert!(d.state.quit);
         assert_eq!(d.host, vec![HostCommand::Shutdown]);
+    }
+
+    #[test]
+    fn a_warp_outside_the_bounds_reaches_the_host_but_not_the_displayed_state() {
+        // EF-06 : l'hôte refuse (notice `time-invalid-warp`), l'état affiché garde le facteur précédent.
+        let s = DispatchState::default();
+        for w in [0.0, -1.0, 0.5, 1.0e12] {
+            let d = run(&s, UiCommand::SetWarp(w));
+            assert_eq!(d.state, s, "{w}");
+            assert_eq!(d.host, vec![HostCommand::SetWarp(w)], "{w}");
+        }
     }
 
     #[test]

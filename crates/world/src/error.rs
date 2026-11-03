@@ -19,6 +19,19 @@ pub enum WorldError {
     Import(ImportError),
     Time(TimeError),
     OutOfRange(f64),
+    /// Retour arrière avant l'ancre (T0 ou dernier saut de date, EF-07 / EF-08) : aucun snapshot n'existe avant elle.
+    RewindBeforeAnchor {
+        t_tdb_s: f64,
+        anchor_tdb_s: f64,
+    },
+    /// `Rewind(t)` vers le futur (t postérieur à l'instant courant) : le futur passe par l'horloge ou par un saut.
+    RewindToFuture {
+        t_tdb_s: f64,
+        time_tdb_s: f64,
+    },
+    /// Saut de date refusé : le monde contient des masses-tests, que la reconstruction ne sait pas recréer
+    /// (constructeur de production à part).
+    JumpWithTestMasses,
     Channel,
 }
 
@@ -32,7 +45,8 @@ impl std::error::Error for WorldError {}
 
 impl WorldError {
     /// Clé i18n du message : celle de l'erreur enveloppée pour `Sim`, `Event`, `Model`, `Data`, `Import` et `Time`
-    /// (chaque crate fournit la sienne) ; `world-out-of-range` et `world-channel` pour les deux variantes propres.
+    /// (chaque crate fournit la sienne) ; `world-out-of-range`, `world-rewind-before-anchor` et `world-channel` pour
+    /// les variantes propres.
     pub fn message_key(&self) -> &'static str {
         match self {
             Self::Sim(e) => e.message_key(),
@@ -42,11 +56,15 @@ impl WorldError {
             Self::Import(e) => e.message_key(),
             Self::Time(e) => e.message_key(),
             Self::OutOfRange(_) => "world-out-of-range",
+            Self::RewindBeforeAnchor { .. } => "world-rewind-before-anchor",
+            Self::RewindToFuture { .. } => "world-rewind-to-future",
+            Self::JumpWithTestMasses => "world-jump-with-test-masses",
             Self::Channel => "world-channel",
         }
     }
 
-    /// Arguments du message : ceux de l'erreur enveloppée, ou `t_tdb_s` pour `OutOfRange`.
+    /// Arguments du message : ceux de l'erreur enveloppée, `t_tdb_s` pour `OutOfRange`, `t_tdb_s` et `anchor_tdb_s`
+    /// pour `RewindBeforeAnchor`.
     pub fn message_args(&self) -> Vec<(String, String)> {
         match self {
             Self::Sim(e) => e.message_args(),
@@ -56,6 +74,21 @@ impl WorldError {
             Self::Import(e) => e.message_args(),
             Self::Time(e) => e.message_args(),
             Self::OutOfRange(t) => vec![("t_tdb_s".to_string(), format!("{t:e}"))],
+            Self::RewindBeforeAnchor {
+                t_tdb_s,
+                anchor_tdb_s,
+            } => vec![
+                ("t_tdb_s".to_string(), format!("{t_tdb_s:e}")),
+                ("anchor_tdb_s".to_string(), format!("{anchor_tdb_s:e}")),
+            ],
+            Self::RewindToFuture {
+                t_tdb_s,
+                time_tdb_s,
+            } => vec![
+                ("t_tdb_s".to_string(), format!("{t_tdb_s:e}")),
+                ("time_tdb_s".to_string(), format!("{time_tdb_s:e}")),
+            ],
+            Self::JumpWithTestMasses => Vec::new(),
             Self::Channel => Vec::new(),
         }
     }

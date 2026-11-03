@@ -108,12 +108,13 @@ impl<I: Integrator + 'static> PropagatorSnapshot for NBodySnapshot<I>
 where
     I::Snapshot: Sync,
 {
-    /// Borne basse : les états de masses-tests et les paramètres, plus la taille en pile de l'état massif (le tas de
-    /// l'intégrateur n'est pas visible à travers le trait).
+    /// Octets occupés, tas compris : états de reprise des masses-tests, paramètres de pas, snapshot de
+    /// l'intégrateur massif (`Integrator::snapshot_bytes`) et correspondance des indices locaux (mesure d'ADR-0015).
     fn bytes(&self) -> usize {
-        self.test_masses.bytes()
-            + std::mem::size_of::<StepParams>()
-            + std::mem::size_of::<I::Snapshot>()
+        std::mem::size_of::<Self>()
+            + self.test_masses.bytes()
+            + I::snapshot_bytes(&self.massive)
+            + self.locals.capacity() * std::mem::size_of::<Local>()
     }
 
     fn as_any(&self) -> &dyn Any {
@@ -521,6 +522,14 @@ where
             time_tdb_s,
             locals: self.locals.clone(),
         })
+    }
+
+    fn can_restore(&self, s: &dyn PropagatorSnapshot) -> Result<(), WorldError> {
+        let snapshot = s
+            .as_any()
+            .downcast_ref::<NBodySnapshot<I>>()
+            .ok_or_else(|| invalid("snapshot d'un autre propagateur que la région N-corps"))?;
+        self.check_snapshot(snapshot)
     }
 
     fn restore(&mut self, s: &dyn PropagatorSnapshot) -> Result<(), WorldError> {

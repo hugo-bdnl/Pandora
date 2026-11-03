@@ -5,7 +5,8 @@
 //! avance toutes les régions jusqu'au même instant, dans l'ordre de `RegionId` ; aucune région ne lit l'état d'une
 //! autre (aucune force entre régions en E1.1), d'où l'indépendance bit à bit d'ENF-22.
 //!
-//! Les méthodes des lots suivants (événements P5, temps et snapshots P4, scénarios P8) restent `unimplemented!()`.
+//! Les méthodes des lots suivants (événements P5, scénarios P8) restent `unimplemented!()`. Le temps et les snapshots
+//! (lot P4 : retour arrière, saut de date, cadence des snapshots) sont dans `time_travel.rs`.
 #![expect(unused_variables)]
 
 use std::collections::BTreeMap;
@@ -26,7 +27,7 @@ use crate::error::WorldError;
 use crate::frame_state::{FrameState, ObjectSample};
 use crate::region::nbody::default_step_params;
 use crate::region::{NBodyRegion, RegionPropagator, check_advance, invalid};
-use crate::snapshots::{SnapshotPolicy, SnapshotStats};
+use crate::snapshots::{SnapshotPolicy, SnapshotRing, WorldSnapshot};
 use pandora_sim::constants::DEFAULT_EPS;
 use pandora_sim::{ForceKernel, ForceModel, Ias15, Ias15Config};
 
@@ -74,24 +75,26 @@ pub struct RegionBuild {
     pub test_mass_categories: Vec<CategoryId>,
 }
 
-struct Engine {
-    propagator: Box<dyn RegionPropagator>,
-    locals: Vec<ObjectId>,
+pub(crate) struct Engine {
+    pub(crate) propagator: Box<dyn RegionPropagator>,
+    pub(crate) locals: Vec<ObjectId>,
 }
 
 /// Magasin, régions + propagateurs, journal, snapshots, registres.
 pub struct World {
-    categories: CategoryRegistry,
+    pub(crate) categories: CategoryRegistry,
     /// Registres complets (types d'événements) : utilisés par le lot P5.
-    registries: Option<Arc<Registries>>,
-    store: ObjectStore,
+    pub(crate) registries: Option<Arc<Registries>>,
+    pub(crate) store: ObjectStore,
     /// Parallèle à `engines`, dans l'ordre strictement croissant des `RegionId`.
-    regions: Vec<Region>,
-    engines: Vec<Engine>,
+    pub(crate) regions: Vec<Region>,
+    pub(crate) engines: Vec<Engine>,
     /// Objet -> (rang de la région, indice local).
     index: BTreeMap<ObjectId, (usize, usize)>,
-    time_tdb_s: f64,
-    cfg: WorldConfig,
+    pub(crate) time_tdb_s: f64,
+    pub(crate) cfg: WorldConfig,
+    /// Snapshots (ADR-0015) : l'ancre est l'état de construction.
+    pub(crate) snapshots: SnapshotRing,
 }
 
 #[derive(Debug, Clone)]
@@ -314,6 +317,12 @@ impl World {
                 orphan.id.0
             )));
         }
+        let anchor = WorldSnapshot::new(
+            t0_tdb_s,
+            store.clone(),
+            engines.iter().map(|e| e.propagator.snapshot()).collect(),
+        );
+        let snapshots = SnapshotRing::new(cfg.snapshot_policy, anchor);
         Ok(Self {
             categories,
             registries: None,
@@ -323,6 +332,7 @@ impl World {
             index,
             time_tdb_s: t0_tdb_s,
             cfg,
+            snapshots,
         })
     }
 
@@ -346,7 +356,7 @@ impl World {
     }
 
     /// Avance toutes les régions jusqu'à `t_tdb_s`, dans l'ordre de `RegionId`. Erreur si `t_tdb_s` n'est pas fini
-    /// ou précède l'instant courant (le retour en arrière passe par `rewind_to`, lot P4).
+    /// ou précède l'instant courant (le retour en arrière passe par `rewind_to`, `time_travel.rs`).
     ///
     /// Lot P7 : ni événement appliqué (lot P5) ni contact converti en événement (lot P6) ; le rapport est vide. Si un
     /// propagateur échoue, les régions déjà avancées restent à `t_tdb_s` : l'appelant restaure un snapshot (P4).
@@ -375,21 +385,6 @@ impl World {
     /// EF-15.
     pub fn cancel(&mut self, id: EventId) -> Result<(), WorldError> {
         unimplemented!("lot P5")
-    }
-
-    /// EF-08.
-    pub fn rewind_to(&mut self, t_tdb_s: f64) -> Result<(), WorldError> {
-        unimplemented!("lot P4")
-    }
-
-    /// EF-07, nouvelle ancre.
-    pub fn jump_to(
-        &mut self,
-        root: &DataRoot,
-        ds: &DataSet,
-        t_tdb_s: f64,
-    ) -> Result<(), WorldError> {
-        unimplemented!("lot P4")
     }
 
     pub fn objects(&self) -> &ObjectStore {
@@ -423,7 +418,15 @@ impl World {
     /// région (par rapport à l'origine de la région s'il n'en a pas), distance à ce primaire, provenance de l'état à
     /// l'ancre et modèle de la région. `None` si l'objet est inconnu ou si son état n'est pas calculable.
     pub fn state_of(&self, id: ObjectId) -> Option<SelectedState> {
-        let t = self.time_tdb_s;
+        self.state_at(id, self.time_tdb_s)
+    }
+
+    /// Comme [`Self::state_of`] à l'instant `t_tdb_s`, lu dans les polynômes retenus (même chemin que `publish`) : le
+    /// panneau d'objet et l'image montrent le même instant, celui de la date affichée, même quand le monde est en
+    /// avance. `None` si l'instant n'est pas encore produit ou n'est plus retenu (l'appelant se replie alors sur
+    /// l'instant courant et le signale).
+    pub fn state_at(&self, id: ObjectId, t_tdb_s: f64) -> Option<SelectedState> {
+        let t = t_tdb_s;
         let (rank, state) = self.local_state(id, t).ok()?;
         let object = self.store.get(id)?;
         let reference = match self.regions[rank].primary {
@@ -542,10 +545,6 @@ impl World {
             }
         }
         h.finalize().into()
-    }
-
-    pub fn snapshot_stats(&self) -> SnapshotStats {
-        unimplemented!("lot P4")
     }
 }
 

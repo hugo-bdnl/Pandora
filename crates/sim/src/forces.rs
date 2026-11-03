@@ -54,6 +54,16 @@ pub struct ForceScratch {
 }
 
 impl ForceScratch {
+    /// Nombre de `f64` réservés par les tampons (mesure de mémoire d'un snapshot).
+    pub fn capacity_f64(&self) -> usize {
+        [
+            &self.xs, &self.ys, &self.zs, &self.ox, &self.oy, &self.oz, &self.s,
+        ]
+        .iter()
+        .map(|v| v.capacity())
+        .sum()
+    }
+
     /// Tampons pour `n` corps.
     pub fn new(n: usize) -> Self {
         let v = || vec![0.0; n];

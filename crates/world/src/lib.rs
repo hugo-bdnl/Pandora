@@ -13,6 +13,7 @@ pub mod host;
 pub mod region;
 pub mod snapshots;
 pub mod time;
+mod time_travel;
 pub mod world;
 
 pub use error::WorldError;

@@ -27,6 +27,13 @@ pub trait RegionPropagator: Send {
     fn apply(&mut self, change: &Change, local: Option<usize>) -> Result<(), WorldError>;
     fn snapshot(&self) -> Box<dyn PropagatorSnapshot>;
     fn restore(&mut self, s: &dyn PropagatorSnapshot) -> Result<(), WorldError>;
+    /// Vérifie, sans rien modifier, que `restore(s)` serait accepté (type du snapshot, cohérence avec la région).
+    /// `World::rewind_to` l'appelle sur toutes les régions avant de restaurer la première : un refus ne change rien.
+    /// Par défaut, accepte (le propagateur détecte alors son refus dans `restore`).
+    fn can_restore(&self, s: &dyn PropagatorSnapshot) -> Result<(), WorldError> {
+        let _ = s;
+        Ok(())
+    }
     fn hash_into(&self, h: &mut sha2::Sha256);
     /// Indice local du primaire pour un propagateur qui en a un en propre (région analytique) ; `None` sinon.
     /// Sert à `World::from_parts` pour vérifier la cohérence avec `Region::primary`.

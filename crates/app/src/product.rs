@@ -9,7 +9,7 @@ use std::time::Instant;
 use egui_winit::egui;
 use pandora_coords::{CameraView, DEFAULT_FOV_Y_RAD, glam::DVec3};
 use pandora_data::testmasses::{SampleFallback, TestMassSet};
-use pandora_data::{DataSet, T0_MAX_TDB_S, T0_MIN_TDB_S, initial_conditions};
+use pandora_data::{DataSet, initial_conditions};
 use pandora_events::Registries;
 use pandora_i18n::{Catalog, Lang};
 use pandora_model::MessageKey;
@@ -18,7 +18,7 @@ use pandora_navigation::{KeyState, NavInput, NavTarget, min_altitude_m};
 use pandora_render::{Renderer, UiPaint};
 use pandora_ui::{HostNoticeView, NoticeSeverity, Ui, UiView};
 use pandora_world::{
-    FrameState, HostCommand, HostHandle, HostNotice, SnapshotPolicy, World, WorldConfig, spawn,
+    FrameState, HostHandle, HostNotice, SnapshotPolicy, World, WorldConfig, spawn,
 };
 use winit::event::WindowEvent;
 use winit::window::Window;
@@ -176,34 +176,6 @@ fn sample_fallback_notice(fallback: &SampleFallback) -> HostNoticeView {
     }
 }
 
-/// Borne `t` à la plage de temps de l'hôte (T0 de 1976 à 2076, D42) ; le booléen est vrai si `t` a été borné.
-fn clamp_present(t_tdb_s: f64) -> (f64, bool) {
-    let clamped = t_tdb_s.clamp(T0_MIN_TDB_S, T0_MAX_TDB_S);
-    (clamped, clamped != t_tdb_s)
-}
-
-/// Avance l'horloge de présentation de `warp_s_per_s * dt_s` (sauf en pause) et la borne à la plage de l'hôte.
-fn advance_present(t_tdb_s: f64, paused: bool, warp_s_per_s: f64, dt_s: f64) -> (f64, bool) {
-    let next = if paused {
-        t_tdb_s
-    } else {
-        t_tdb_s + warp_s_per_s * dt_s
-    };
-    clamp_present(next)
-}
-
-/// Nouvel instant de présentation imposé par un ordre à l'hôte : `Jump(t)` et `Rewind(t)` dans la plage (EF-07). Hors
-/// plage, ou non fini, l'hôte refuse l'ordre (notice `Rejected`) : l'horloge de présentation ne bouge pas.
-fn present_after(order: &HostCommand) -> Option<f64> {
-    match order {
-        HostCommand::Jump(t) | HostCommand::Rewind(t) if t.is_finite() => {
-            let (bounded, clamped) = clamp_present(*t);
-            (!clamped).then_some(bounded)
-        }
-        _ => None,
-    }
-}
-
 fn nav_targets(state: &FrameState) -> Vec<NavTarget> {
     state
         .objects
@@ -224,23 +196,22 @@ impl FrameSource for ProductSource {
             .last_frame
             .replace(now)
             .map_or(0.0, |t| now.duration_since(t).as_secs_f64());
-        let (t_present, clamped) = advance_present(
-            self.t_present_tdb_s,
-            self.state.paused,
-            self.state.warp_s_per_s,
-            dt_s,
-        );
-        self.t_present_tdb_s = t_present;
-        // Instant présenté à l'hôte et au rendu de CETTE frame : les sauts de la frame ne jouent qu'à la suivante.
-        let t_frame_tdb_s = self.t_present_tdb_s;
+        // Une seule autorité pour le temps : l'horloge de l'hôte (EF-05 à EF-08), lue à chaque image ; les ordres de
+        // cette frame ne jouent qu'à la suivante.
+        let host = self.host.take().ok_or("hôte de simulation arrêté")?;
+        let (t_present, clamped) = host.present_tdb_s();
+        let t_frame_tdb_s = t_present;
         let mut frame_state = FrameState {
             t_tdb_s: t_frame_tdb_s,
             objects: Vec::new(),
             test_mass_positions: Vec::new(),
             fidelity_by_region: Vec::new(),
         };
-        let host = self.host.take().ok_or("hôte de simulation arrêté")?;
         let published = host.latest_into(t_frame_tdb_s, &mut frame_state);
+        // Date réellement publiée : si l'instant voulu n'est pas disponible (hôte en retard, retour arrière en cours),
+        // l'image porte l'instant publié et c'est celui que l'on affiche, pas la date voulue.
+        let shown_tdb_s = frame_state.t_tdb_s;
+        self.t_present_tdb_s = shown_tdb_s;
         self.collect_notices(&host);
         self.host = Some(host);
         let host = self.host()?;
@@ -264,7 +235,9 @@ impl FrameSource for ProductSource {
         let objects = host.objects();
         let regions = host.regions();
         let selected_state = match next_state.selected {
-            Some(pandora_model::Selection::Object(id)) => host.state_of(id),
+            Some(pandora_model::Selection::Object(id)) => {
+                host.state_of(id, shown_tdb_s).map(|(state, _)| state)
+            }
             _ => None,
         };
         let raw = self.egui_state.take_egui_input(window);
@@ -300,10 +273,7 @@ impl FrameSource for ProductSource {
         for command in commands {
             let done = dispatch(&next_state, command, &self.user_dir);
             for order in done.host {
-                // EF-07 : saut ou retour accepté par l'hôte => l'horloge de présentation repart de cet instant.
-                if let Some(t) = present_after(&order) {
-                    self.t_present_tdb_s = t;
-                }
+                // L'hôte est l'autorité : il applique ou refuse l'ordre, la présentation relit son horloge.
                 self.host()?.send(order).map_err(|e| format!("{e:?}"))?;
             }
             match done.camera {
@@ -322,7 +292,9 @@ impl FrameSource for ProductSource {
         view.exposure_bias_ev = self.state.exposure_bias_ev;
         let radius_scale = radius_scale(self.state.scale_mode);
         if !published {
-            log::debug!("aucun état publié par l'hôte à t = {t_frame_tdb_s} s");
+            log::debug!(
+                "état voulu à t = {t_frame_tdb_s} s indisponible, publié à t = {shown_tdb_s} s"
+            );
         }
         Ok(SourceFrame {
             camera: view,
@@ -333,7 +305,7 @@ impl FrameSource for ProductSource {
                 Some(pandora_model::Selection::Object(id)) => Some(id),
                 _ => None,
             },
-            t_tdb_s: t_frame_tdb_s,
+            t_tdb_s: shown_tdb_s,
             cam_altitude_m: 0.0,
             clamped,
             capture: None,
@@ -381,64 +353,5 @@ mod tests {
             )]
         );
         assert!(notice.report.is_none());
-    }
-
-    #[test]
-    fn the_present_clock_advances_with_the_warp_unless_paused() {
-        assert_eq!(
-            advance_present(DEFAULT_T0_TDB_S, false, 86_400.0, 0.5),
-            (DEFAULT_T0_TDB_S + 43_200.0, false)
-        );
-        assert_eq!(
-            advance_present(DEFAULT_T0_TDB_S, true, 86_400.0, 0.5),
-            (DEFAULT_T0_TDB_S, false)
-        );
-    }
-
-    #[test]
-    fn the_present_clock_is_bounded_by_the_host_range_and_reports_it() {
-        assert_eq!(
-            advance_present(T0_MAX_TDB_S - 1.0, false, 10.0, 1.0),
-            (T0_MAX_TDB_S, true)
-        );
-        assert_eq!(
-            advance_present(T0_MIN_TDB_S + 1.0, false, -10.0, 1.0),
-            (T0_MIN_TDB_S, true)
-        );
-        // Exactement sur la borne : pas de bornage signalé.
-        assert_eq!(
-            advance_present(T0_MAX_TDB_S - 1.0, false, 1.0, 1.0),
-            (T0_MAX_TDB_S, false)
-        );
-    }
-
-    #[test]
-    fn jump_and_rewind_reset_the_present_clock() {
-        assert_eq!(present_after(&HostCommand::Jump(1.0e8)), Some(1.0e8));
-        assert_eq!(present_after(&HostCommand::Rewind(-5.0e7)), Some(-5.0e7));
-        assert_eq!(
-            present_after(&HostCommand::Jump(T0_MIN_TDB_S)),
-            Some(T0_MIN_TDB_S)
-        );
-    }
-
-    #[test]
-    fn out_of_range_or_non_finite_orders_leave_the_clock_alone() {
-        for t in [
-            T0_MAX_TDB_S + 1.0,
-            T0_MIN_TDB_S - 1.0,
-            f64::NAN,
-            f64::INFINITY,
-        ] {
-            assert_eq!(present_after(&HostCommand::Jump(t)), None, "{t}");
-            assert_eq!(present_after(&HostCommand::Rewind(t)), None, "{t}");
-        }
-        assert_eq!(present_after(&HostCommand::SetWarp(2.0)), None);
-        assert_eq!(present_after(&HostCommand::Pause(true)), None);
-    }
-
-    #[test]
-    fn the_default_start_date_is_inside_the_host_range() {
-        assert_eq!(clamp_present(DEFAULT_T0_TDB_S), (DEFAULT_T0_TDB_S, false));
     }
 }

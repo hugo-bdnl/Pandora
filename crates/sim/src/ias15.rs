@@ -77,6 +77,15 @@ pub struct Ias15Snapshot {
     radii_m: Vec<f64>,
 }
 
+impl Ias15Snapshot {
+    /// Octets occupés, tas compris (capacités des tampons de l'état, du polynôme du pas et des rayons).
+    pub fn bytes(&self) -> usize {
+        std::mem::size_of::<Self>()
+            + self.core.heap_bytes()
+            + self.radii_m.capacity() * std::mem::size_of::<f64>()
+    }
+}
+
 /// Intégrateur IAS15.
 #[derive(Debug)]
 pub struct Ias15 {
@@ -434,6 +443,10 @@ impl Integrator for Ias15 {
         self.core = core;
         self.radii_m = s.radii_m.clone();
     }
+
+    fn snapshot_bytes(s: &Ias15Snapshot) -> usize {
+        s.bytes()
+    }
 }
 
 #[cfg(test)]
@@ -644,6 +657,23 @@ mod tests {
         assert_eq!(bits(&a.state()), bits(&b.state()));
         assert_eq!(a.accepted_step_count(), b.accepted_step_count());
         assert_eq!(a.iteration_count(), b.iteration_count());
+    }
+
+    #[test]
+    fn snapshot_bytes_counts_the_heap_buffers_not_only_the_stack_size() {
+        let mut a = integrator(true, &pair(0.3));
+        for _ in 0..5 {
+            a.step().expect("pas");
+        }
+        let bytes = <Ias15 as Integrator>::snapshot_bytes(&a.snapshot());
+        // 2 corps : au moins le polynôme du pas (7 jeux de 3 n pour b, plus 3 vecteurs de 3 n) en plus de la pile.
+        let polynomial = (7 * 6 + 3 * 6) * std::mem::size_of::<f64>();
+        assert!(
+            bytes >= std::mem::size_of::<Ias15Snapshot>() + polynomial,
+            "{bytes}"
+        );
+        // Borne haute grossière : quelques dizaines de tampons de 3 n valeurs, pas des Mio.
+        assert!(bytes < 64 * 1024, "{bytes}");
     }
 
     #[test]

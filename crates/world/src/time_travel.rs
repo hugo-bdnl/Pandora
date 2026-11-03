@@ -1,0 +1,193 @@
+//! Temps du monde (lot P4) : retour arrière par snapshots (EF-08), saut de date (EF-07), cadence des snapshots
+//! (ADR-0015). Méthodes de [`World`] ; le fichier est séparé de `world.rs` pour rester lisible.
+//!
+//! Limite connue pour le lot P5 (événements) : un snapshot du monde porte le magasin d'objets et un snapshot par
+//! propagateur (dont la correspondance indice local -> objet de la région N-corps, traitée en P3). `Engine::locals`,
+//! l'index objet -> région et `World::regions` ne changent pas tant qu'aucun événement n'ajoute ou ne retire d'objet ;
+//! le lot P5 devra les inclure dans [`WorldSnapshot`] dès que `apply` les modifie.
+
+use pandora_data::{DataRoot, DataSet, initial_conditions};
+
+use crate::error::WorldError;
+use crate::region::invalid;
+use crate::snapshots::{SnapshotClass, SnapshotStats, WorldSnapshot};
+use crate::time::check_range_tdb_s;
+use crate::world::{SOLAR_SYSTEM_REGION, World, solar_nbody_region};
+use pandora_model::{DynamicsRole, Fidelity};
+
+impl World {
+    /// Capture l'état courant : magasin (`Arc` partagé) et un snapshot par propagateur.
+    fn capture(&self) -> WorldSnapshot {
+        WorldSnapshot::new(
+            self.time_tdb_s,
+            self.store.clone(),
+            self.engines
+                .iter()
+                .map(|e| e.propagator.snapshot())
+                .collect(),
+        )
+    }
+
+    /// Classe « événement » (ADR-0015) : snapshot à prendre juste avant chaque événement appliqué (le lot P5 l'appelle
+    /// avant `apply`) ; les 10 derniers sont gardés.
+    pub fn snapshot_event_boundary(&mut self) {
+        let snapshot = self.capture();
+        self.snapshots.record_event(snapshot);
+    }
+
+    /// Compte `compute_s` secondes de temps de calcul d'intégration (mesurées par l'appelant, l'hôte) et prend le
+    /// snapshot « récent », éventuellement promu « historique », que la cadence de la politique demande (ADR-0015
+    /// point 2). Une durée non finie ou négative est ignorée. Ne change pas l'état physique.
+    pub fn account_compute(&mut self, compute_s: f64) {
+        if !(compute_s.is_finite() && compute_s > 0.0) {
+            return;
+        }
+        let due = self.snapshots.due(compute_s);
+        if due.recent {
+            let snapshot = self.capture();
+            self.snapshots.record_cadence(snapshot, due.history);
+        }
+    }
+
+    /// Enregistre la durée murale de la dernière ré-intégration d'un retour arrière (mesurée par l'hôte, `run.json`).
+    pub fn record_replay_wall_s(&mut self, wall_s: f64) {
+        if wall_s.is_finite() && wall_s >= 0.0 {
+            self.snapshots.set_last_replay_wall_s(wall_s);
+        }
+    }
+
+    /// Instant de l'ancre : T0 ou dernier saut de date. On ne revient jamais avant.
+    pub fn anchor_tdb_s(&self) -> f64 {
+        self.snapshots.anchor_tdb_s()
+    }
+
+    /// Mesure des snapshots (octets, nombre par classe, dernière ré-intégration), CA-30, `run.json`.
+    pub fn snapshot_stats(&self) -> SnapshotStats {
+        self.snapshots.stats()
+    }
+
+    /// Classe et instant (s TDB) de chaque place de snapshot (diagnostic et tests).
+    pub fn snapshot_times_tdb_s(&self) -> Vec<(SnapshotClass, f64)> {
+        self.snapshots.times_tdb_s()
+    }
+
+    /// Valide un retour arrière sans rien changer : `t_tdb_s` fini et dans la plage (EF-07), pas avant l'ancre, pas
+    /// dans le futur du monde. L'hôte l'appelle avant d'annoncer une ré-intégration.
+    ///
+    /// # Errors
+    /// `OutOfRange` ; `RewindBeforeAnchor` (clé distincte : ce n'est pas un problème de plage) ; `RewindToFuture`
+    /// (le futur passe par l'horloge de simulation ou par un saut, jamais par une avance synchrone ici).
+    pub fn check_rewind(&self, t_tdb_s: f64) -> Result<(), WorldError> {
+        check_range_tdb_s(t_tdb_s)?;
+        let anchor_tdb_s = self.anchor_tdb_s();
+        if t_tdb_s < anchor_tdb_s {
+            return Err(WorldError::RewindBeforeAnchor {
+                t_tdb_s,
+                anchor_tdb_s,
+            });
+        }
+        if t_tdb_s > self.time_tdb_s {
+            return Err(WorldError::RewindToFuture {
+                t_tdb_s,
+                time_tdb_s: self.time_tdb_s,
+            });
+        }
+        Ok(())
+    }
+
+    /// EF-08 : retour à `t_tdb_s` (entre l'ancre et l'instant courant) par snapshot. Prend le plus récent des snapshots
+    /// d'instant <= `t_tdb_s`, le restaure, puis ré-intègre jusqu'à `t_tdb_s` ; l'état obtenu est bit-identique à celui
+    /// qu'avait le monde à cet instant (hachage D7). Si un snapshot est refusé par un propagateur, repli sur le
+    /// précédent puis sur l'ancre (modele-dynamique.md § Snapshots et reprise) : un cache évincé ralentit le retour,
+    /// il ne le casse pas. Les snapshots postérieurs à `t_tdb_s` sont oubliés (la ligne du temps repart de là).
+    /// `t_tdb_s` égal à l'instant courant ne fait rien. Aller vers le futur n'est pas un retour : refusé.
+    ///
+    /// # Errors
+    /// Celles de [`Self::check_rewind`] (rien n'a changé) ; erreur d'un propagateur sinon (la restauration d'un
+    /// snapshot est toute ou rien : voir `restore_snapshot`).
+    pub fn rewind_to(&mut self, t_tdb_s: f64) -> Result<(), WorldError> {
+        self.check_rewind(t_tdb_s)?;
+        if t_tdb_s == self.time_tdb_s {
+            return Ok(());
+        }
+        let mut last_refusal = None;
+        for snapshot in self.snapshots.candidates_before(t_tdb_s) {
+            match self.restore_snapshot(&snapshot) {
+                Ok(()) => {
+                    self.snapshots.truncate_after(t_tdb_s);
+                    return self.advance_to(t_tdb_s).map(|_| ());
+                }
+                Err(e) => last_refusal = Some(e),
+            }
+        }
+        // L'ancre existe toujours et t_tdb_s >= ancre : on n'arrive ici que si tous les snapshots ont été refusés.
+        Err(last_refusal.unwrap_or(WorldError::RewindBeforeAnchor {
+            t_tdb_s,
+            anchor_tdb_s: self.anchor_tdb_s(),
+        }))
+    }
+
+    /// Restaure toutes les régions, ou aucune : le type et la cohérence du snapshot de chaque région sont vérifiés
+    /// (`can_restore`) avant de restaurer la première.
+    fn restore_snapshot(&mut self, snapshot: &WorldSnapshot) -> Result<(), WorldError> {
+        if snapshot.propagators.len() != self.engines.len() {
+            return Err(invalid("snapshot du monde : nombre de régions différent"));
+        }
+        for (engine, saved) in self.engines.iter().zip(&snapshot.propagators) {
+            engine.propagator.can_restore(saved.as_ref())?;
+        }
+        for (engine, saved) in self.engines.iter_mut().zip(&snapshot.propagators) {
+            engine.propagator.restore(saved.as_ref())?;
+        }
+        self.store = snapshot.store.clone();
+        self.time_tdb_s = snapshot.t_tdb_s;
+        Ok(())
+    }
+
+    /// EF-07 : saut à `t_tdb_s` (déjà converti de l'UTC saisi). Le saut démarre un nouveau scénario : conditions
+    /// initiales de la grille Horizons au jour <= `t_tdb_s`, intégrées jusqu'à l'instant exact (modele-dynamique.md),
+    /// comme `World::new` ; nouvelle ancre, snapshots précédents oubliés. Seul le monde du système solaire (une région
+    /// N-corps de `World::new`) peut sauter ; les masses-tests ne sont pas recréées par la reconstruction : un monde qui
+    /// en contient est refusé (`JumpWithTestMasses`) tant que le constructeur de production n'existe pas.
+    ///
+    /// # Errors
+    /// `OutOfRange` hors de 1976-01-01 00:00 TDB ; 2076-12-31 00:00 TDB (bornes incluses) ou non fini ; erreur de
+    /// données ou de construction. Un refus laisse le monde inchangé.
+    pub fn jump_to(
+        &mut self,
+        root: &DataRoot,
+        ds: &DataSet,
+        t_tdb_s: f64,
+    ) -> Result<(), WorldError> {
+        check_range_tdb_s(t_tdb_s)?;
+        let solar_only = matches!(
+            self.regions.as_slice(),
+            [r] if r.id == SOLAR_SYSTEM_REGION && r.fidelity == Fidelity::NBody
+        );
+        if !solar_only {
+            return Err(invalid(
+                "saut de date : seul le monde du système solaire à une région N-corps peut sauter",
+            ));
+        }
+        let has_test_masses = self.store.iter().any(|o| {
+            self.categories
+                .get(&o.category)
+                .is_some_and(|c| c.dynamics_role() == DynamicsRole::TestMass)
+        });
+        if has_test_masses {
+            return Err(WorldError::JumpWithTestMasses);
+        }
+        let init = initial_conditions(root, ds, t_tdb_s).map_err(WorldError::Data)?;
+        let shards = self.cfg.threads;
+        let mut fresh = World::new_with_factory(
+            self.categories.clone(),
+            init,
+            self.regions[0].origin,
+            self.cfg.clone(),
+            |build| solar_nbody_region(build, shards),
+        )?;
+        fresh.registries = self.registries.clone();
+        *self = fresh;
+        Ok(())
+    }
+}

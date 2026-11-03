@@ -222,10 +222,44 @@ configuration du test, ~1,6 × au pire de l'oracle : à surveiller.
 
 ## Conversion UTC → TDB (ENF-11)
 
-10 dates UTC entre 1976 et 2026 (dont 1976-01-01, 1990-07-01, 2016-12-31 23:59:59, 2017-01-01 00:00:00, 2026-01-01).
+10 dates UTC entre 1976 et 2026, dont les deux côtés de deux secondes intercalaires et une fraction de seconde
+(`crates/world/tests/fixtures/horizons_utc_tdb.txt`, test `ca29_utc_to_tdb_matches_horizons_on_ten_dates`) :
+1976-01-01 00:00:00, 1981-06-30 23:59:59, 1981-07-01 00:00:01, 1990-07-01 00:00:00, 1999-01-01 00:00:00,
+2000-01-01 12:00:00, 2012-06-30 23:59:59,5, 2016-12-31 23:59:59, 2017-01-01 00:00:01, 2026-01-01 00:00:00.
 Référence : Horizons, `EPHEM_TYPE='OBSERVER'`, `QUANTITIES='30'` (colonne `TDB-UT`), `TIME_TYPE='UT'`,
-`TIME_DIGITS='FRACSEC'` (requête testée le 2026-10-11 : 69,183920 s au 2026-01-01). Seuil `TOL-30`. Les dates futures
-ne sont pas testées (secondes intercalaires inconnues).
+`TIME_DIGITS='FRACSEC'`, `TLIST_TYPE=CAL`, dates entre apostrophes dans `TLIST` (requête du 2026-11-03). Seuil `TOL-30`.
+Les dates futures ne sont pas testées (secondes intercalaires inconnues).
+
+**Particularité d'Horizons** (constatée le 2026-11-03, cause précisée par l'astrophysicist le même jour) : à l'instant
+exact `00:00:00.000` d'un jour de saut, la valeur rendue **dépend de la liste `TLIST`**, pas seulement de l'instant.
+Requête d'une seule date, ou pas fixe `START_TIME`/`STOP_TIME`/`STEP_SIZE` traversant le saut : le NOUVEAU ΔAT
+(conforme à l'IERS ; 1976-01-01 47,183902 s, 1981-07-01 52,184077 s, 1999-01-01 64,183888 s, 2017-01-01 69,183955 s).
+Même instant précédé dans la liste par un instant de la veille (par exemple `1981-06-30 23:59:59` ou
+`1981-06-30 12:00`), ou répété deux fois : l'ANCIEN ΔAT (51,184077 s). C'est un artefact de la requête par liste
+d'Horizons, pas une convention. La définition IERS (nouveau ΔAT dès 00:00:00 UTC) est celle du code ; les dates de la
+fixture qui suivent un instant de la veille sont donc décalées de + 1 s (1981-07-01, 2017-01-01). Les deux lignes
+restées à l'instant exact (1976-01-01, 1999-01-01) ont la valeur IERS et se reproduisent avec la liste de la fixture
+dans son ordre ou en requête unitaire ; ne pas les re-télécharger dans une liste où elles suivent un instant de la veille.
+Mesure du lot P4 : pire écart sur les 10 dates 4,1 × 10⁻⁶ s (1999-01-01), reproduit par l'astrophysicist. **Contrôle
+dense** (astrophysicist, 2026-11-03, `tools/physics-lab/p4_kaplan_vs_horizons.py`, même chaîne que `time.rs`) : 3 699
+dates à 12:00 UTC tous les 10 jours de 1976-01-01 à 2076-12-30 contre Horizons (pas fixe) : pire écart **8,5 µs**
+(2023-02-13), 5,4 à 8,5 µs par décennie ; marge 2,4 sur `TOL-30`. Horizons arrondit à 1 µs et ignore lui-même les termes
+périodiques de TDB − TT inférieurs à 1 µs (en-tête de la quantité 30) ; l'écart est donc dominé par la troncature de la
+série de Kaplan (annoncée ≈ 10 µs). Au-delà de 2027-06-28 (expiration de `Leap_Second.dat`, Bulletin C 72), Pandora et
+Horizons extrapolent tous deux ΔAT = 37 s : l'accord avec Horizons reste dans `TOL-30`, mais l'écart à l'UTC réel sera de
+N s si N secondes intercalaires sont introduites (voir `TOL-30`).
+
+## Snapshots du monde (EF-08, CA-30, ADR-0015)
+
+Test `ca30_snapshot_memory_fits_the_budget_with_ten_thousand_test_masses` (`crates/world/tests/p4_time.rs`) : 14 corps
+massifs réels et 10 000 masses-tests synthétiques (orbites circulaires de 1,5 à 4 au), politique par défaut saturée
+(1 ancre + 10 événements + 40 récents + 30 historiques). Octets comptés tas compris (`PropagatorSnapshot::bytes`,
+`Integrator::snapshot_bytes`), snapshots partagés comptés une fois. Mesure du 2026-11-03 : 364 831 544 o (347,9 Mio) pour 81 places, dont 77 snapshots distincts (4 des 30 historiques
+sont des récents promus, partagés), soit **≈ 4,74 Mo par snapshot distinct** (≈ 56 `f64` par masse-test, en accord avec
+les ≈ 52 `f64` de l'ADR-0015 plus le massif et les indices locaux) ; 68 % du plafond de 512 Mio et 9,1 % de
+4 × 10⁹ o (ENF-04). Avec un plafond bas,
+l'historique puis le récent cèdent, l'ancre et les 10 événements restent, et un retour arrière retombe sur un snapshot
+antérieur avec un état bit-identique à une avance directe.
 
 ## Oracle REBOUND (ENF-15)
 

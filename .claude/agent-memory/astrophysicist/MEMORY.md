@@ -7,4 +7,5 @@
 - [P1 sim port review](project_p1_sim_port_review.md) — 2026-10-23 P1 accepted; primary index-0 rules, TOL-17 ulp lottery (margin 1.6), GM/coeffs verified
 - [P7 fidelity review](project_p7_fidelity_review.md) — 2026-10-27 TOL-41/42, kepler round-trip a/(1-e), P5 rules mu=GMp+GMi + barycentric MRU
 - [P2 data review](project_p2_data_review.md) — 2026-10-28 Horizons small-body path (E_sol -> first date), Apophis 50 000 km, AMRAT/SBQ, f64 storage
+- [P4 time review](project_p4_time_review.md) — 2026-11-03/04 P4 accepted; Kaplan/ΔAT verified, dense 8.5 us, Horizons TLIST leap artefact, TDB range UTC limits
 - [P3 test-mass review](project_p3_testmass_review.md) — 2026-10-29 P3 valid; TOL numbers reproduced, TOL-35b start gap, TOL-39 needs NG params in index

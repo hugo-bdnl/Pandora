@@ -1,22 +1,64 @@
 //! Fil de simulation (ENF-20), jamais bloqué par la présentation (lot P4).
-#![expect(unused_variables)]
+//!
+//! Le monde vit derrière un `Mutex` partagé entre le fil de simulation et le fil de présentation. Le fil de simulation
+//! avance par tranches bornées en temps simulé (`SLICE_MAX_S`), en relâchant le verrou entre deux tranches, pour rester
+//! en avance de `LEAD_S` secondes murales sur l'horloge de simulation ([`SimClock`]) ; le fil de présentation
+//! échantillonne les polynômes avec `try_lock` : s'il trouve le verrou pris (retour arrière en cours), il reçoit la
+//! dernière image publiée par le fil de simulation et n'attend jamais.
+//!
+//! L'horloge de simulation ([`SimClock`]) a UNE autorité : l'hôte. Il la publie à chaque changement et la présentation
+//! la lit à chaque image ([`HostHandle::present_tdb_s`]) au lieu de rejouer les ordres : un ordre refusé, en retard ou
+//! précédé d'un retour arrière long ne peut pas faire diverger les deux.
+//!
+//! Ce fichier est le seul du noyau à lire l'heure murale (`Instant`) : exemption D5 explicite de
+//! `crates/lab/tests/static_rules.rs`. L'heure murale ne sert qu'à la cadence de production et à la mesure du temps de
+//! calcul (cadence des snapshots, ADR-0015) ; l'état produit n'en dépend pas, les pas étant naturels et jamais coupés
+//! par la cible (ADR-0009).
 
+use std::borrow::Cow;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
+use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use pandora_data::{DataRoot, DataSet};
 use pandora_events::{EventKind, Report};
 use pandora_model::{EventId, MessageKey, ObjectId, ObjectStore, Region, SelectedState};
 use pandora_scenario::ImportWarning;
+use pandora_sim::runner::LEAD_S;
 
 use crate::error::WorldError;
 use crate::frame_state::FrameState;
 use crate::snapshots::SnapshotStats;
+use crate::time::{RANGE_MAX_TDB_S, SimClock, check_range_tdb_s};
 use crate::world::World;
+
+/// Plus grande tranche d'avance sous un même verrou : le bloc de masses-tests de 32 jours (ADR-0009), pour que le fil
+/// de présentation ne soit jamais retenu plus que le calcul d'un bloc.
+const SLICE_MAX_S: f64 = 32.0 * 86_400.0;
+/// Sommeil du fil de simulation quand il est en avance suffisante (réveillé par un ordre).
+const IDLE: Duration = Duration::from_millis(1);
+/// Temps maximal que la présentation laisse au fil de simulation pour lâcher le verrou (un quart d'image à 60 Hz).
+const PRESENTER_PATIENCE: Duration = Duration::from_millis(4);
+/// Pause du fil de simulation quand la présentation l'attend.
+const YIELD_TO_PRESENTER: Duration = Duration::from_micros(200);
+/// Période minimale de rafraîchissement de l'image de secours pendant la production.
+const CACHE_REFRESH: Duration = Duration::from_millis(50);
+/// Avance maximale du monde sur la date présentée : le bloc de masses-tests de 32 jours. Les polynômes retenus
+/// couvrent au moins 64 jours derrière l'instant du monde (3 blocs gardés, `TestMassConfig::retained_spans`, dont le
+/// plus récent peut dépasser l'instant du monde d'un bloc au plus) : une avance de 32 jours reste strictement dans la
+/// fenêtre, même à 5 ans/s où `facteur × LEAD_S` la dépasserait largement.
+const MAX_LEAD_S: f64 = 32.0 * 86_400.0;
+/// Nombre maximal de notices en attente de lecture.
+const MAX_PENDING_NOTICES: usize = 256;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum HostCommand {
+    /// EF-06 : facteur en secondes simulées par seconde réelle, de 1 s/s à `WARP_MAX_S_PER_S`, sens avant.
     SetWarp(f64),
+    /// EF-05.
     Pause(bool),
     Submit {
         kind: EventKind,
@@ -24,7 +66,10 @@ pub enum HostCommand {
         payload: serde_json::Value,
     },
     Cancel(EventId),
+    /// EF-08 : retour à `t` par snapshot, `t` entre l'ancre et l'instant courant du monde. Aller vers le futur est
+    /// refusé (`world-rewind-to-future`) : le futur passe par l'horloge ou par `Jump`.
     Rewind(f64),
+    /// EF-07 : saut à une date TDB de la plage, nouvelle ancre.
     Jump(f64),
     Export(PathBuf),
     Import(PathBuf),
@@ -51,54 +96,452 @@ pub enum HostNotice {
     },
 }
 
-/// Canaux + double tampon `FrameState`.
+/// Dernière sortie publiée par le fil de simulation, servie quand le monde est occupé.
+struct Cache {
+    frame: FrameState,
+    objects: ObjectStore,
+    regions: Vec<Region>,
+    stats: SnapshotStats,
+}
+
+struct Shared {
+    world: Mutex<World>,
+    cache: Mutex<Cache>,
+    notices: Mutex<Vec<HostNotice>>,
+    /// Dernier instant demandé par la présentation (`latest_into`), bits d'un `f64`.
+    present_bits: AtomicU64,
+    /// Instant de l'ancre (T0 ou dernier saut), bits d'un `f64` : le retour arrière ne va pas avant.
+    earliest_bits: AtomicU64,
+    stop: AtomicBool,
+    /// Horloge de simulation publiée par l'hôte (autorité unique), lue par la présentation.
+    clock: Mutex<SimClock>,
+    /// Origine de l'heure murale de l'horloge.
+    started: Instant,
+    /// La présentation attend le monde : le fil de simulation lui laisse la main après sa tranche.
+    presenter_waiting: AtomicBool,
+}
+
+/// Canaux + verrou partagé avec le fil de simulation.
 pub struct HostHandle {
-    _private: (),
+    commands: Sender<HostCommand>,
+    shared: Arc<Shared>,
+    join: Option<JoinHandle<()>>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    // Un fil mort pendant qu'il tenait le verrou laisse un monde cohérent (chaque opération est atomique vis-à-vis des
+    // erreurs : restauration ou avance complète) ; on poursuit.
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn try_lock<T>(m: &Mutex<T>) -> Option<MutexGuard<'_, T>> {
+    match m.try_lock() {
+        Ok(g) => Some(g),
+        Err(TryLockError::Poisoned(p)) => Some(p.into_inner()),
+        Err(TryLockError::WouldBlock) => None,
+    }
+}
+
+/// Échantillonne `world` à `t_present_tdb_s` dans `out`. Rend vrai si l'image est à cet instant exact ; sinon (instant
+/// pas encore produit, déjà élagué, non fini) l'image est celle de l'instant courant du monde.
+fn sample(world: &World, t_present_tdb_s: f64, out: &mut FrameState) -> bool {
+    if t_present_tdb_s.is_finite()
+        && t_present_tdb_s <= world.time_tdb_s()
+        && world.publish(t_present_tdb_s, out).is_ok()
+    {
+        return true;
+    }
+    let _ = world.publish(world.time_tdb_s(), out);
+    false
 }
 
 pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandle, WorldError> {
-    unimplemented!("lot P4")
+    let t0 = world.time_tdb_s();
+    let mut frame = FrameState {
+        t_tdb_s: t0,
+        objects: Vec::new(),
+        test_mass_positions: Vec::new(),
+        fidelity_by_region: Vec::new(),
+    };
+    world.publish(t0, &mut frame)?;
+    let cache = Cache {
+        frame,
+        objects: world.objects().clone(),
+        regions: world.regions().to_vec(),
+        stats: world.snapshot_stats(),
+    };
+    let shared = Arc::new(Shared {
+        earliest_bits: AtomicU64::new(world.anchor_tdb_s().to_bits()),
+        present_bits: AtomicU64::new(t0.to_bits()),
+        world: Mutex::new(world),
+        cache: Mutex::new(cache),
+        notices: Mutex::new(Vec::new()),
+        stop: AtomicBool::new(false),
+        clock: Mutex::new(SimClock::new(t0, 0.0)),
+        started: Instant::now(),
+        presenter_waiting: AtomicBool::new(false),
+    });
+    let (commands, receiver) = mpsc::channel();
+    let worker = Worker {
+        shared: Arc::clone(&shared),
+        root,
+        ds,
+        clock: SimClock::new(t0, 0.0),
+        halted: false,
+        last_refresh: Instant::now(),
+    };
+    let join = std::thread::Builder::new()
+        .name("pandora-host".into())
+        .spawn(move || worker.run(&receiver))
+        .map_err(|_| WorldError::Channel)?;
+    Ok(HostHandle {
+        commands,
+        shared,
+        join: Some(join),
+    })
 }
 
 impl HostHandle {
+    /// Envoie un ordre au fil de simulation (traité dans l'ordre d'envoi). Les refus reviennent par `notices`.
     pub fn send(&self, c: HostCommand) -> Result<(), WorldError> {
-        unimplemented!("lot P4")
+        self.commands.send(c).map_err(|_| WorldError::Channel)
     }
 
+    /// Remplit `out` avec l'état du monde à `t_present_tdb_s` (tampon réutilisé d'une image à l'autre), sans jamais
+    /// attendre le fil de simulation. Vrai si l'image est à cet instant exact ; faux si l'instant n'est pas encore
+    /// produit, plus disponible, ou si le monde est occupé (retour arrière) : l'image est alors la dernière publiée ou
+    /// celle de l'instant produit le plus récent.
     pub fn latest_into(&self, t_present_tdb_s: f64, out: &mut FrameState) -> bool {
-        unimplemented!("lot P4")
+        self.shared
+            .present_bits
+            .store(t_present_tdb_s.to_bits(), Ordering::Release);
+        if let Some(world) = try_lock(&self.shared.world) {
+            return sample(&world, t_present_tdb_s, out);
+        }
+        // Le fil de simulation tient le verrou entre deux tranches (à 5 ans/s il produit sans relâche) : on le prévient
+        // et on lui laisse au plus PRESENTER_PATIENCE pour finir sa tranche, sans jamais attendre davantage.
+        self.shared.presenter_waiting.store(true, Ordering::Release);
+        let begun = Instant::now();
+        let mut locked = None;
+        while locked.is_none() && begun.elapsed() < PRESENTER_PATIENCE {
+            std::thread::yield_now();
+            locked = try_lock(&self.shared.world);
+        }
+        self.shared
+            .presenter_waiting
+            .store(false, Ordering::Release);
+        if let Some(world) = locked {
+            return sample(&world, t_present_tdb_s, out);
+        }
+        out.clone_from(&lock(&self.shared.cache).frame);
+        false
     }
 
     pub fn notices(&self) -> Vec<HostNotice> {
-        unimplemented!("lot P4")
+        std::mem::take(&mut *lock(&self.shared.notices))
     }
 
     /// Copie `Arc`, pour l'UI.
     pub fn objects(&self) -> ObjectStore {
-        unimplemented!("lot P4")
+        match try_lock(&self.shared.world) {
+            Some(world) => world.objects().clone(),
+            None => lock(&self.shared.cache).objects.clone(),
+        }
     }
 
     pub fn regions(&self) -> Vec<Region> {
-        unimplemented!("lot P4")
+        match try_lock(&self.shared.world) {
+            Some(world) => world.regions().to_vec(),
+            None => lock(&self.shared.cache).regions.clone(),
+        }
     }
 
-    /// Dernier état publié.
-    pub fn state_of(&self, id: ObjectId) -> Option<SelectedState> {
-        unimplemented!("lot P4")
+    /// Instant de présentation voulu maintenant, lu dans l'horloge de l'hôte (EF-05 à EF-08), borné à la plage ; le
+    /// booléen est vrai si l'instant a été borné.
+    pub fn present_tdb_s(&self) -> (f64, bool) {
+        let wall_s = self.shared.started.elapsed().as_secs_f64();
+        lock(&self.shared.clock).bounded_target_tdb_s(wall_s)
+    }
+
+    /// Horloge de l'hôte (facteur de temps et pause en vigueur).
+    pub fn clock(&self) -> SimClock {
+        *lock(&self.shared.clock)
+    }
+
+    /// État de l'objet pour le panneau (EF-10) à la date présentée `t_present_tdb_s`, lu dans les mêmes polynômes que
+    /// l'image. Le booléen est vrai si c'est bien cet instant ; faux si l'instant n'est plus disponible (repli sur
+    /// l'instant courant du monde). `None` si le monde est occupé ou l'objet inconnu.
+    pub fn state_of(&self, id: ObjectId, t_present_tdb_s: f64) -> Option<(SelectedState, bool)> {
+        let world = try_lock(&self.shared.world)?;
+        match world.state_at(id, t_present_tdb_s) {
+            Some(state) => Some((state, true)),
+            None => world.state_of(id).map(|state| (state, false)),
+        }
     }
 
     /// `run.json`, CA-30.
     pub fn snapshot_stats(&self) -> SnapshotStats {
-        unimplemented!("lot P4")
+        match try_lock(&self.shared.world) {
+            Some(world) => world.snapshot_stats(),
+            None => lock(&self.shared.cache).stats,
+        }
     }
 
-    pub fn stop(self) -> Result<(), WorldError> {
-        unimplemented!("lot P4")
+    /// Instant de l'ancre : le plus ancien instant où `Rewind` peut aller (T0 ou dernier saut accepté).
+    pub fn earliest_tdb_s(&self) -> f64 {
+        f64::from_bits(self.shared.earliest_bits.load(Ordering::Acquire))
+    }
+
+    /// Instant courant du monde (diagnostic, tests) ; attend le verrou.
+    pub fn time_tdb_s(&self) -> f64 {
+        lock(&self.shared.world).time_tdb_s()
+    }
+
+    /// Hachage D7 de l'état du monde (diagnostic, tests) ; attend le verrou.
+    pub fn state_hash(&self) -> [u8; 32] {
+        lock(&self.shared.world).state_hash()
+    }
+
+    pub fn stop(mut self) -> Result<(), WorldError> {
+        self.shutdown()
+    }
+
+    fn shutdown(&mut self) -> Result<(), WorldError> {
+        self.shared.stop.store(true, Ordering::Release);
+        let _ = self.commands.send(HostCommand::Shutdown);
+        match self.join.take() {
+            Some(join) => join.join().map_err(|_| WorldError::Channel),
+            None => Ok(()),
+        }
+    }
+}
+
+impl Drop for HostHandle {
+    fn drop(&mut self) {
+        let _ = self.shutdown();
+    }
+}
+
+enum Flow {
+    Continue,
+    Stop,
+}
+
+/// État du fil de simulation.
+struct Worker {
+    shared: Arc<Shared>,
+    root: DataRoot,
+    ds: Arc<DataSet>,
+    clock: SimClock,
+    /// Une avance a échoué : la production s'arrête jusqu'à un saut ou un retour accepté.
+    halted: bool,
+    last_refresh: Instant,
+}
+
+fn notice_key(e: &WorldError) -> (MessageKey, Vec<(String, String)>) {
+    (MessageKey(Cow::Borrowed(e.message_key())), e.message_args())
+}
+
+impl Worker {
+    fn wall_s(&self) -> f64 {
+        self.shared.started.elapsed().as_secs_f64()
+    }
+
+    /// Remplace l'horloge et la publie pour la présentation.
+    fn set_clock(&mut self, clock: SimClock) {
+        self.clock = clock;
+        *lock(&self.shared.clock) = clock;
+    }
+
+    fn push(&self, notice: HostNotice) {
+        let mut pending = lock(&self.shared.notices);
+        pending.push(notice);
+        let excess = pending.len().saturating_sub(MAX_PENDING_NOTICES);
+        pending.drain(..excess);
+    }
+
+    fn reject(&self, e: &WorldError) {
+        let (key, args) = notice_key(e);
+        self.push(HostNotice::Rejected { key, args });
+    }
+
+    fn run(mut self, receiver: &Receiver<HostCommand>) {
+        // D6 : l'environnement flottant de CE fil doit être celui du contrat (FTZ / DAZ à 0).
+        if let Err(e) = pandora_sim::fp_env::check() {
+            let (key, args) = notice_key(&WorldError::Sim(e));
+            self.push(HostNotice::Fatal { key, args });
+            return;
+        }
+        loop {
+            loop {
+                match receiver.try_recv() {
+                    Ok(command) => {
+                        if matches!(self.handle(command), Flow::Stop) {
+                            return;
+                        }
+                    }
+                    Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Disconnected) => return,
+                }
+            }
+            if self.shared.stop.load(Ordering::Acquire) {
+                return;
+            }
+            if self.produce() {
+                if self.shared.presenter_waiting.load(Ordering::Acquire) {
+                    std::thread::sleep(YIELD_TO_PRESENTER);
+                }
+                continue;
+            }
+            match receiver.recv_timeout(IDLE) {
+                Ok(command) => {
+                    if matches!(self.handle(command), Flow::Stop) {
+                        return;
+                    }
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+        }
+    }
+
+    /// Une tranche de production si le monde est en retard sur l'horloge de simulation plus l'avance voulue. Rend vrai
+    /// si une tranche a été calculée.
+    fn produce(&mut self) -> bool {
+        if self.halted {
+            return false;
+        }
+        let (wanted_tdb_s, _) = self.clock.bounded_target_tdb_s(self.wall_s());
+        let lead_tdb_s = if self.clock.is_paused() {
+            0.0
+        } else {
+            (self.clock.warp_s_per_s() * LEAD_S).min(MAX_LEAD_S)
+        };
+        let target_tdb_s = (wanted_tdb_s + lead_tdb_s).min(RANGE_MAX_TDB_S);
+        let shared = Arc::clone(&self.shared);
+        let mut world = lock(&shared.world);
+        if world.time_tdb_s() >= target_tdb_s {
+            return false;
+        }
+        let slice_end_tdb_s = target_tdb_s.min(world.time_tdb_s() + SLICE_MAX_S);
+        let begun = Instant::now();
+        match world.advance_to(slice_end_tdb_s) {
+            Ok(_) => world.account_compute(begun.elapsed().as_secs_f64()),
+            Err(e) => {
+                self.halted = true;
+                let (key, args) = notice_key(&e);
+                self.push(HostNotice::Fatal { key, args });
+            }
+        }
+        if self.last_refresh.elapsed() >= CACHE_REFRESH {
+            self.refresh(&world);
+        }
+        true
+    }
+
+    /// Publie l'image de secours à l'instant demandé par la présentation.
+    fn refresh(&mut self, world: &World) {
+        self.last_refresh = Instant::now();
+        let t_present = f64::from_bits(self.shared.present_bits.load(Ordering::Acquire));
+        let mut cache = lock(&self.shared.cache);
+        sample(world, t_present, &mut cache.frame);
+        cache.objects = world.objects().clone();
+        cache.regions = world.regions().to_vec();
+        cache.stats = world.snapshot_stats();
+    }
+
+    fn handle(&mut self, command: HostCommand) -> Flow {
+        let wall_s = self.wall_s();
+        match command {
+            HostCommand::Shutdown => return Flow::Stop,
+            HostCommand::SetWarp(w) => match self.clock.set_warp(wall_s, w) {
+                Ok(clock) => self.set_clock(clock),
+                Err(e) => self.reject(&WorldError::Time(e)),
+            },
+            HostCommand::Pause(paused) => self.set_clock(self.clock.paused(wall_s, paused)),
+            HostCommand::Jump(t_tdb_s) => self.jump(t_tdb_s),
+            HostCommand::Rewind(t_tdb_s) => self.rewind(t_tdb_s),
+            HostCommand::Submit { .. } => self.unavailable("submit"),
+            HostCommand::Cancel(_) => self.unavailable("cancel"),
+            HostCommand::Export(_) => self.unavailable("export"),
+            HostCommand::Import(_) => self.unavailable("import"),
+        }
+        Flow::Continue
+    }
+
+    /// Événements (lot P5) et scénarios (lot P8) : pas encore branchés ; refus explicite, jamais de panique.
+    fn unavailable(&self, command: &str) {
+        self.push(HostNotice::Rejected {
+            key: MessageKey::from_static("world-command-unavailable"),
+            args: vec![("command".to_owned(), command.to_owned())],
+        });
+    }
+
+    /// EF-07. L'horloge repart de `t` à l'heure murale de la FIN du traitement : la durée du saut n'est pas rattrapée.
+    fn jump(&mut self, t_tdb_s: f64) {
+        let shared = Arc::clone(&self.shared);
+        let mut world = lock(&shared.world);
+        let result = check_range_tdb_s(t_tdb_s)
+            .and_then(|t| world.jump_to(&self.root, &self.ds, t).map(|()| t));
+        match result {
+            Ok(t) => {
+                let wall_s = self.wall_s();
+                self.set_clock(self.clock.jumped_to(wall_s, t));
+                self.halted = false;
+                shared
+                    .earliest_bits
+                    .store(world.anchor_tdb_s().to_bits(), Ordering::Release);
+                self.refresh(&world);
+            }
+            Err(e) => self.reject(&e),
+        }
+    }
+
+    /// EF-08. Validé avant toute annonce : un refus n'émet pas de progression. Une ré-intégration annoncée est
+    /// toujours close (`replay_fraction` 1,0), réussie ou non. L'horloge repart de `t` à l'heure murale de la fin.
+    fn rewind(&mut self, t_tdb_s: f64) {
+        let shared = Arc::clone(&self.shared);
+        let mut world = lock(&shared.world);
+        if let Err(e) = world.check_rewind(t_tdb_s) {
+            self.reject(&e);
+            return;
+        }
+        self.push(HostNotice::Progress {
+            replay_fraction: 0.0,
+        });
+        let begun = Instant::now();
+        let result = world.rewind_to(t_tdb_s);
+        let replay_s = begun.elapsed().as_secs_f64();
+        match result {
+            Ok(()) => {
+                world.record_replay_wall_s(replay_s);
+                let wall_s = self.wall_s();
+                self.set_clock(self.clock.jumped_to(wall_s, t_tdb_s));
+                self.halted = false;
+                self.refresh(&world);
+            }
+            Err(e) => self.reject(&e),
+        }
+        self.push(HostNotice::Progress {
+            replay_fraction: 1.0,
+        });
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
-    fn module_placeholder() {}
+    fn the_slice_is_the_test_mass_block_and_the_lead_is_the_runner_lead() {
+        assert_eq!(SLICE_MAX_S, 32.0 * 86_400.0);
+        assert_eq!(LEAD_S, 0.25);
+    }
+
+    #[test]
+    fn rejections_carry_the_error_key_and_arguments() {
+        let (key, args) = notice_key(&WorldError::OutOfRange(1.5));
+        assert_eq!(key.0, "world-out-of-range");
+        assert_eq!(args[0].0, "t_tdb_s");
+    }
 }

@@ -348,6 +348,13 @@ impl RegionPropagator for AnalyticRegion {
         Box::new(AnalyticSnapshot(self.clone()))
     }
 
+    fn can_restore(&self, s: &dyn PropagatorSnapshot) -> Result<(), WorldError> {
+        s.as_any()
+            .downcast_ref::<AnalyticSnapshot>()
+            .map(|_| ())
+            .ok_or_else(|| invalid("snapshot d'un autre propagateur que la région analytique"))
+    }
+
     fn restore(&mut self, s: &dyn PropagatorSnapshot) -> Result<(), WorldError> {
         let snapshot = s
             .as_any()

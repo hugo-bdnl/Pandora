@@ -121,6 +121,13 @@ impl RegionPropagator for FrozenRegion {
         Box::new(FrozenSnapshot(self.clone()))
     }
 
+    fn can_restore(&self, s: &dyn PropagatorSnapshot) -> Result<(), WorldError> {
+        s.as_any()
+            .downcast_ref::<FrozenSnapshot>()
+            .map(|_| ())
+            .ok_or_else(|| invalid("snapshot d'un autre propagateur que la région figée"))
+    }
+
     fn restore(&mut self, s: &dyn PropagatorSnapshot) -> Result<(), WorldError> {
         let snapshot = s
             .as_any()

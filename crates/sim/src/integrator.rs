@@ -25,6 +25,12 @@ pub trait Integrator: Send {
     /// État de reprise au DÉBUT du pas courant (ADR-0009 règle 7).
     fn snapshot(&self) -> Self::Snapshot;
     fn restore(&mut self, s: &Self::Snapshot);
+    /// Octets occupés par un snapshot, tas compris (mesure de la politique ADR-0015 : le plafond de 512 Mio se
+    /// compare à cette valeur). Par défaut la taille en pile, valable pour un snapshot sans allocation ; un
+    /// intégrateur dont le snapshot possède des tampons doit surcharger.
+    fn snapshot_bytes(_s: &Self::Snapshot) -> usize {
+        std::mem::size_of::<Self::Snapshot>()
+    }
 }
 
 /// Un pas naturel (non coupé) de l'intégrateur.

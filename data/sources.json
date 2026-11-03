@@ -94,5 +94,45 @@
     "url": "https://ssd-api.jpl.nasa.gov/cad.api",
     "retrieved_utc": "2026-10-28",
     "licence": "Données du JPL SSD (gouvernement des États-Unis), sans condition d'usage affichée (docs/physics/masses-tests-donnees.md)"
+  },
+  {
+    "id": 13,
+    "key": "naif-lsk-naif0012",
+    "citation": "NAIF (JPL), noyau de secondes intercalaires naif0012.tls, DELTET/DELTA_AT (table ΔAT 1972-2017, 28 entrées)",
+    "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls",
+    "retrieved_utc": "2026-11-03",
+    "licence": "Données NAIF/JPL (gouvernement des États-Unis), sans condition d'usage affichée"
+  },
+  {
+    "id": 14,
+    "key": "iers-leap-second-dat",
+    "citation": "IERS Earth Orientation Centre, Leap_Second.dat, mis à jour par le Bulletin C 72",
+    "url": "https://hpiers.obspm.fr/iers/bul/bulc/Leap_Second.dat",
+    "retrieved_utc": "2026-11-03",
+    "licence": "Produit IERS, diffusion publique (citation de la source)"
+  },
+  {
+    "id": 15,
+    "key": "iers-conventions-2010-tn36",
+    "citation": "Petit, G., Luzum, B. (éd.) 2010, IERS Conventions (2010), IERS Technical Note 36, chap. 10 (TT = TAI + 32,184 s ; numéro de section non vérifié, docs/physics/README.md)",
+    "url": "https://iers-conventions.obspm.fr/content/chapter10/tn36_c10.pdf",
+    "retrieved_utc": "2026-11-03",
+    "licence": "Publication IERS, citation de la source"
+  },
+  {
+    "id": 16,
+    "key": "kaplan-2005-usno-c179",
+    "citation": "Kaplan, G. H. 2005, The IAU Resolutions on Astronomical Reference Systems, Time Scales, and Earth Rotation Models, USNO Circular 179, éq. 2.6 (série TDB − TT), arXiv:astro-ph/0602086",
+    "url": "https://arxiv.org/abs/astro-ph/0602086",
+    "retrieved_utc": "2026-11-03",
+    "licence": "Publication de l'US Naval Observatory (gouvernement des États-Unis), citation de la source"
+  },
+  {
+    "id": 17,
+    "key": "jpl-horizons-tdb-ut",
+    "citation": "JPL SSD, Horizons System (API), quantité 30 « TDB-UT » (référence de validation UTC → TDB, fixture crates/world/tests/fixtures/horizons_utc_tdb.txt et tools/physics-lab/p4_kaplan_vs_horizons.py)",
+    "url": "https://ssd.jpl.nasa.gov/api/horizons.api",
+    "retrieved_utc": "2026-11-03",
+    "licence": "Données du JPL SSD (gouvernement des États-Unis), sans condition d'usage affichée (docs/physics/masses-tests-donnees.md)"
   }
 ]

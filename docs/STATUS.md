@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-03_
+_Mis à jour : 2026-11-04_
 
 ## Phase
 
@@ -36,9 +36,13 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 
 ## En cours / prochaines étapes
 
-- **En cours (2026-11-03)** : **P4** (physics-dev : temps EF-05 à EF-08, CA-29, CA-30 ; possède aussi `app/product.rs`, `app/dispatch.rs`) et **R2** (render-dev : atmosphère Hillaire/B6, HDR, photométrie, exposition OD-2 A, bloom, captures CA-60, CA-62 ; anneaux sombres). Fin R1 commitée (`4d4903c`).
+- **P4 commité (2026-11-04)** : temps UTC→TDB, horloge, snapshots, I1 à I5 ; nextest 723/723 sans R2, 745/745 avec ; revue physique (TOL-30 pire écart 8,50 µs / 3 699 dates) et passe Sonnet : 0 bloquant.
+- **R2 non validé (revue Opus 2026-11-04)** : B6 et CA-62 b corrects. Bloquant : D26 non prouvé, gel `render=acquire` > 50 s (frame 9306). Importants : exposition (moyenne géométrique tirée par les anneaux → Saturne blanche ; Reinhard par canal), ± EV non branché (`product.rs:292`), Soleil carré 8×8 px et CA-62 c accepte l'égalité, test CA-60 vide sans variable d'env., cadrages 1 (Soleil à 3,26° au lieu de 15°) et 2 (phase 50,7° au lieu de 90°), seuils B6 en dur (→ TOL-43/44), gain d'albédo des anneaux 4,3 non sourcé. Mineurs : Soleil dessiné deux fois à 2,0 px (f32/f64), `ZERO_MAGNITUDE_ILLUMINANCE_LUX` non vérifié, Soleil blanc (pas 5772 K), Saturne sans aplatissement (hérité R1), chemins `flat` hors chaîne photométrique. Décision orchestrateur : B6 garde la référence Monte-Carlo maison au lieu de Bruneton (plus stricte : vérité terrain de la diffusion multiple), sous réserve de confirmation astrophysicist. Corrections : render-dev (code) et astrophysicist (TOL-43/44, sources) en parallèle. Code R2 mis de côté dans `git stash` « r2-wip » pendant le commit P4, restauré ensuite.
+- **Produit non démarrable** : `content::builtin()` `unimplemented!` (P5/P6) ; les masses-tests ne sont PAS chargées dans le monde du produit (`ProductSource::new` n'utilise l'index que pour run.json ; constructeur seulement dans `world/tests/p3_nbody_region.rs`). **Lot à attribuer après P4 (physics-dev, avant P5)** : constructeur de production unique des masses-tests (`initial_conditions` + `derive_test_mass_states`, partagé par `ProductSource::new` et `jump_to`, avec Progress).
+- Pour U2 : notice utilisateur des dates refusées avant 1972 (`dispatch.rs`, reste dû de CA-30/EF-07) ; clés i18n P4 (`world-rewind-before-anchor`, `world-rewind-to-future`, `world-jump-with-test-masses`, `world-command-unavailable`, `time-invalid-date`, `time-before-leap-table`, `time-invalid-warp`) à enregistrer dans `i18n/src/keys/` et les `.ftl`.
+- Suivis P4 pour U2 : refuser (ou documenter) un `Rewind` vers ]date présentée ; instant du monde] (l'affichage avance alors jusqu'à 32 j) ; panneau d'objet vide une image quand le verrou du monde est pris (`host.state_of`, pas de repli sur le cache) ; `world-out-of-range` : afficher la borne UTC (2076-12-30 23:58:50,816 UTC). Dès que les masses-tests sont dans le monde du produit, tout `Jump` est refusé (I5) : le lot constructeur de production doit les rendre reconstructibles.
 
-1. **Extraction complète des masses-tests** : relancée le 2026-11-03 en processus détaché (PID 16852, journaux
+1. **Extraction complète des masses-tests** : interrompue le 2026-11-03 à 21:27, relancée le 2026-11-04 (PID 12352, journaux
    `.cache/testmasses-full.log` et `.err.log`) ; si interrompue, relancer :
    `python -u tools/data/cli.py testmasses > .cache/testmasses-full.log 2>&1` (reprend du cache). Ensuite
    `python tools/data/cli.py testmasses --offline` (index v3), `verify --rust`, commit de

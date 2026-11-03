@@ -74,6 +74,31 @@ pub(crate) struct Core {
 }
 
 impl Core {
+    /// Octets de tas des tampons `f64` de l'état (capacités) : positions, vitesses, résidus, coefficients, polynôme
+    /// du pas et tampons de travail des forces.
+    pub(crate) fn heap_bytes(&self) -> usize {
+        let vecs = [
+            &self.gm,
+            &self.pos,
+            &self.vel,
+            &self.cs_pos,
+            &self.cs_vel,
+            &self.b_prev,
+            &self.be_prev,
+            &self.e_work,
+            &self.g,
+            &self.xn,
+            &self.vn,
+            &self.acc_n,
+            &self.poly.position_m,
+            &self.poly.velocity_m_per_s,
+            &self.poly.acceleration_m_per_s2,
+            &self.poly.b,
+        ];
+        let floats: usize = vecs.iter().map(|v| v.capacity()).sum();
+        (floats + self.scratch.capacity_f64()) * std::mem::size_of::<f64>()
+    }
+
     pub(crate) fn new(
         eps: f64,
         model: ForceModel,
