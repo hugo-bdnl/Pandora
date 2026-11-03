@@ -124,8 +124,74 @@ class IntegrityTests(unittest.TestCase):
         wrong = dict(rings, ring_extent_m={"stopgap": {"inner_m": 1.0, "outer_m": 2.0}})
         with self.assertRaises(build_textures.IntegrityError):
             build_textures.check_ring_extent(wrong, "stopgap")
+        build_textures.check_ring_extent(rings, "original")  # original 8K recalé (même étendue, voir le manifeste)
         with self.assertRaises(build_textures.IntegrityError):
-            build_textures.check_ring_extent(rings, "original")  # étendue de l'original non consignée
+            build_textures.check_ring_extent(dict(rings, ring_extent_m={"stopgap": None, "original": None}), "original")
+
+    def test_record_registers_a_present_original_without_any_download(self):
+        if np is None:
+            self.skipTest("numpy absent")
+        import argparse
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as d:
+            orig = Path(d)
+            (orig / "x.bin").write_bytes(b"abc")
+            manifest = {"textures": [{"key": "x", "source": {"file": "x.bin", "sha256": None, "url": "https://e.invalid/x"}}]}
+            saved = []
+            args = argparse.Namespace(keys=None, record=True)
+            with mock.patch.object(build_textures, "ORIG", orig), mock.patch.object(
+                build_textures, "OUT", orig
+            ), mock.patch.object(build_textures, "save_manifest", saved.append), mock.patch.object(
+                build_textures.urllib.request, "urlopen", side_effect=AssertionError("réseau interdit")
+            ):
+                build_textures.cmd_download(manifest, args)
+            self.assertEqual(manifest["textures"][0]["source"]["sha256"], build_textures.sha256_of(orig / "x.bin"))
+            self.assertEqual(len(saved), 1)
+
+    def test_every_texture_declares_its_longitude_convention(self):
+        """Règle : chaque texture déclare la convention de longitude de sa source et le décalage appliqué ; le décalage
+        se déduit du bord gauche déclaré (rendu : u = 0 à -180 E, méridien 0 au centre, est vers la droite)."""
+        for t in build_textures.load_manifest()["textures"]:
+            conv = t.get("longitude")
+            self.assertIsInstance(conv, dict, t["key"])
+            self.assertIn(conv.get("kind"), ("fixed", "arbitrary", "radial"), t["key"])
+            self.assertTrue(conv.get("source"), f"{t['key']} : source de la convention absente")
+            self.assertIn("longitude_offset_deg", t["process"], t["key"])
+            offset = t["process"]["longitude_offset_deg"]
+            if conv["kind"] == "fixed":
+                self.assertIsNotNone(conv.get("left_edge_deg_east"), t["key"])
+                self.assertAlmostEqual((conv["left_edge_deg_east"] + 180.0) % 360.0, offset % 360.0, msg=t["key"])
+            else:
+                self.assertEqual(offset, 0.0, t["key"])
+
+    def test_ceres_and_pluto_are_rolled_by_half_a_turn(self):
+        by_key = {t["key"]: t for t in build_textures.load_manifest()["textures"]}
+        for key in ("ceres", "pluto"):
+            self.assertEqual(by_key[key]["process"]["longitude_offset_deg"], 180.0)  # étiquette PDS : CenterLongitude 180
+        self.assertEqual(by_key["vesta"]["process"]["longitude_offset_deg"], 0.0)  # CenterLongitude 0
+
+    def test_the_longitude_roll_moves_the_requested_column_to_the_left_edge(self):
+        if np is None:
+            self.skipTest("numpy absent")
+        from PIL import Image
+
+        row = np.arange(8, dtype=np.uint8)
+        img = Image.fromarray(np.tile(row, (2, 1)))  # colonne c porte la valeur c
+        rolled = np.asarray(build_textures.apply_longitude_offset(img, 180.0))
+        self.assertEqual(rolled[0].tolist(), [4, 5, 6, 7, 0, 1, 2, 3])
+        quarter = np.asarray(build_textures.apply_longitude_offset(img, 90.0))
+        self.assertEqual(quarter[0].tolist(), [2, 3, 4, 5, 6, 7, 0, 1])
+        self.assertIs(build_textures.apply_longitude_offset(img, 0.0), img)
+        with self.assertRaises(build_textures.IntegrityError):
+            build_textures.apply_longitude_offset(img, 10.0)  # 8 * 10 / 360 : pas un nombre entier de colonnes
+
+    def test_every_present_original_has_a_recorded_digest(self):
+        if np is None:
+            self.skipTest("numpy absent")
+        for t in build_textures.load_manifest()["textures"]:
+            if (build_textures.ORIG / t["source"]["file"]).exists():
+                self.assertTrue(t["source"].get("sha256"), t["key"])
 
     def test_every_present_stopgap_has_a_recorded_digest(self):
         if np is None:

@@ -1130,17 +1130,28 @@ fn illustration_shots_when_requested() {
         marker(DVec3::new(-2.0e8, 3.0e7, 2.0e8), false),
         marker(DVec3::new(5.5e8, -1.0e8, -4.0e8), true),
     ];
-    for (name, scale, from) in [
-        ("saturn_real", 1.0, DVec3::new(2.2e8, 0.6e8, 3.0e8)),
+    let sun_default = DVec3::new(1.4e12, 0.5e12, 0.2e12);
+    // Soleil du même côté du plan des anneaux que la caméra pour la vue agrandie (face éclairée).
+    let sun_ring_lit = DVec3::new(0.6e12, 1.2e12, 0.6e12);
+    for (name, scale, from, sun) in [
+        (
+            "saturn_real",
+            1.0,
+            DVec3::new(2.2e8, 0.6e8, 3.0e8),
+            sun_default,
+        ),
         (
             "saturn_enlarged",
             crate::frame::ENLARGED_RADIUS_SCALE,
-            DVec3::new(0.9e9, 0.25e9, 0.9e9),
+            // Anneaux agrandis (x20) : rayon extérieur 2,8e9 m ; à 5,5e9 m ils tiennent entiers dans le champ de 60 degrés,
+            // vus à ~29 degrés au-dessus du plan des anneaux (normale = +Y tourné de 26,7 degrés autour de Z).
+            DVec3::new(0.45e9, 2.67e9, 4.78e9),
+            sun_ring_lit,
         ),
     ] {
         let frame = RenderFrame {
             camera: camera(from, DVec3::ZERO),
-            sun: pos(DVec3::new(1.4e12, 0.5e12, 0.2e12)),
+            sun: pos(sun),
             bodies: &saturn,
             points: &belt,
             markers: &small,

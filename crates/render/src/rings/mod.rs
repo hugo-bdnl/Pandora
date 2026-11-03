@@ -12,7 +12,10 @@
 //! (https://nssdc.gsfc.nasa.gov/planetary/factsheet/satringfact.html, consultée le 2026-10-28) : B 91 975 à 117 507 km,
 //! A 122 340 à 136 780 km, rayon équatorial de Saturne 60 268 km. Résultat sur la copie WebP 4 092 px de la bibliothèque
 //! locale : u = 0 à 72 633 km, u = 1 à 140 886 km, résidus de 27, 911, 1 003 et 119 km (précision de détection d'un bord :
-//! ~0,01 en u, soit ~700 km). À refaire sur l'original 8K quand il sera fourni (script d'analyse : voir le rapport du lot).
+//! ~0,01 en u, soit ~700 km). L'original 8 192 x 500 px (fourni le 2026-11-03) a le même profil d'alpha en u que la copie
+//! (corrélation 0,99994, échelle/décalage optimaux 1,000 / 0,000) : la correspondance est inchangée. Contrôle indépendant
+//! sur 6 repères (début C, fin B, début A, Encke, Keeler, fin A) : 71 137 à 141 149 km, résidus <= 1 795 km, soit 1,5 à 2 %
+//! d'écart (la division de Cassini de la texture est plus large que la réalité) ; constante conservée.
 
 use bytemuck::{Pod, Zeroable};
 use glam::DVec3;

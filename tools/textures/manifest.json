@@ -24,9 +24,16 @@
         "size": [
           21600,
           10800
-        ]
+        ],
+        "longitude_offset_deg": 0.0
       },
-      "notes": "Deux hémisphères 10 800 x 10 800 (limite de 16 384 px du GPU de référence) : couche 0 = longitudes -180..0, couche 1 = 0..180."
+      "notes": "Deux hémisphères 10 800 x 10 800 (limite de 16 384 px du GPU de référence) : couche 0 = longitudes -180..0, couche 1 = 0..180.",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": -180.0,
+        "source": "Aucune doc NASA ne donne l'étendue (pages BMNG et Black Marble consultées le 2026-11-03 : seulement les dimensions en pixels). Constaté sur l'image : Afrique et Greenwich au centre, Amériques à gauche, Asie à droite.",
+        "verified_on_image": "Constaté sur l'image 2026-11-03 (continents)."
+      }
     },
     {
       "key": "earth_night",
@@ -46,9 +53,16 @@
         "size": [
           13500,
           6750
-        ]
+        ],
+        "longitude_offset_deg": 0.0
       },
-      "notes": "Pas encore échantillonnée par le shader (cartes de nuit : R2)."
+      "notes": "Pas encore échantillonnée par le shader (cartes de nuit : R2).",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": -180.0,
+        "source": "Aucune doc NASA ne donne l'étendue (page earth-at-night/maps). Constaté sur l'image : même disposition que Blue Marble.",
+        "verified_on_image": "Constaté sur l'image 2026-11-03 (continents)."
+      }
     },
     {
       "key": "moon",
@@ -68,7 +82,14 @@
         "size": [
           8192,
           4096
-        ]
+        ],
+        "longitude_offset_deg": 0.0
+      },
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": -180.0,
+        "source": "NASA SVS 4720 : « centered on 0° longitude » (consulté le 2026-11-03) ; est positif non précisé par la page. Constaté : Océan des Tempêtes à gauche du centre, Tycho au centre bas.",
+        "verified_on_image": "Constaté sur l'image 2026-11-03 (mers lunaires)."
       }
     },
     {
@@ -82,7 +103,8 @@
         "bytes": 309806463,
         "sha256": "592b7fb0f88cafa0bedf9f33bb71e983952a250ee8577edf2abfe814b473356b",
         "licence": "USGS Astropedia : Access constraints None ; Use constraint « Please cite authors ».",
-        "credit": "NASA / Johns Hopkins APL / Southwest Research Institute / Lunar and Planetary Institute (New Horizons Team) ; publié par USGS Astrogeology Science Center"
+        "credit": "NASA / Johns Hopkins APL / Southwest Research Institute / Lunar and Planetary Institute (New Horizons Team) ; publié par USGS Astrogeology Science Center",
+        "label": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Pluto_NewHorizons_Global_Mosaic_300m_Jul2017_8bit.lbl"
       },
       "process": {
         "tiles": 1,
@@ -95,9 +117,16 @@
           0.9,
           0.78
         ],
-        "fill_zero_with_mean": true
+        "fill_zero_with_mean": true,
+        "longitude_offset_deg": 180.0
       },
-      "notes": "Mosaïque monochrome, noire au sud de ~30°S (non éclairé au survol) : comblée par la valeur moyenne. TEINTE ET ALBÉDO NON SOURCÉS : teinte constante provisoire, à valider par l'astrophysicist ; aucune calibration d'albédo."
+      "notes": "Mosaïque monochrome, noire au sud de ~30°S (non éclairé au survol) : comblée par la valeur moyenne. TEINTE ET ALBÉDO NON SOURCÉS : teinte constante provisoire, à valider par l'astrophysicist ; aucune calibration d'albédo.",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": 0.0,
+        "source": "Étiquette PDS USGS https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Pluto_NewHorizons_Global_Mosaic_300m_Jul2017_8bit.lbl : CenterLongitude 180, Minimum 0, Maximum 360, LongitudeDirection PositiveEast. Constaté : Sputnik Planitia (178 E) au centre.",
+        "verified_on_image": "Constaté sur l'image 2026-11-03 (Sputnik Planitia au centre)."
+      }
     },
     {
       "key": "ceres",
@@ -105,27 +134,35 @@
       "source": {
         "name": "USGS Astrogeology, Ceres Dawn FC global mosaic 20 ppd (≈ 410 m/px), DLR, Oct 2015",
         "url": "https://planetarymaps.usgs.gov/mosaic/Ceres_Dawn_FC_DLR_global_20ppd_Oct2015.tif",
-        "page": "https://astrogeology.usgs.gov/search/map/ceres_dawn_fc_global_mosaic_140m",
+        "page": "https://astrogeology.usgs.gov/search/map/ceres_dawn_fc_global_mosaic_400m",
         "file": "Ceres_Dawn_FC_DLR_global_20ppd_Oct2015.tif",
         "bytes": 27280830,
         "sha256": "920f65e7d0718c9f8d5e86783f35e0b466096251a8c1f2d01a7748a6d534c154",
         "licence": "USGS Astropedia : Access constraints None ; Use constraint « Please cite authors ».",
-        "credit": "NASA/JPL-Caltech/UCLA/MPS/DLR/IDA ; publié par USGS Astrogeology Science Center",
-        "note": "Le GeoTIFF 59 ppd (Feb 2016) n'existe pas sur planetarymaps (seulement en .cub ISIS, vérifié le 2026-11-03). 7 200 x 3 600 px : au-dessus du seuil CA-61 (4 096 px)."
+        "credit": "Thomas Roatsch, German Aerospace Center (DLR), Dawn Team (producteur de la mosaïque) ; NASA/JPL-Caltech/UCLA/MPS/DLR/IDA ; publié par USGS Astrogeology Science Center (étiquette PDS3 : David P. Mayer, USGS, 2017-05-01)",
+        "note": "Le GeoTIFF 59 ppd (Feb 2016) n'existe pas sur planetarymaps (seulement en .cub ISIS, vérifié le 2026-11-03). Fichier lu : 7 383 x 3 691 px, 8 bits monochrome, GeoTIFF équirectangulaire (GCS_CERES, rayon 470 km), pas 400 m/px, origine x = -1 476 600 m soit -pi*R : origine géoréférencée = bord gauche. Convention de longitude : voir `longitude` (CenterLongitude 180, bord gauche = 0 E ; l'origine x = -pi*R n'est PAS le méridien 0 central, contrairement à Vesta). Au-dessus du seuil CA-61 (4 096 px).",
+        "label": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Ceres_Dawn_FC_DLR_global_20ppd_Oct2015.lbl"
       },
       "process": {
         "tiles": 1,
         "size": [
-          8192,
-          4096
+          7384,
+          3692
         ],
         "grayscale_tint": [
           1.0,
           0.97,
           0.93
-        ]
+        ],
+        "longitude_offset_deg": 180.0
       },
-      "notes": "Teinte constante provisoire (NON SOURCÉE), aucune calibration d'albédo."
+      "notes": "Teinte constante provisoire (NON SOURCÉE), aucune calibration d'albédo. Résolution native conservée (étirement de 1 px pour être multiple de 4).",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": 0.0,
+        "source": "Étiquettes PDS USGS https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Ceres_Dawn_FC_DLR_global_20ppd_Oct2015.lbl et _pds3.lbl : CenterLongitude 180, Minimum 0, Maximum 360, PositiveEast. Constaté : Occator (239,5 E) aux deux tiers.",
+        "verified_on_image": "Constaté sur l'image 2026-11-03 (Occator)."
+      }
     },
     {
       "key": "vesta",
@@ -138,7 +175,8 @@
         "bytes": 356659263,
         "sha256": "e7a5dab2924ed590947230e70b11fd42e61e6582f94c01180ddb64b3a9f86ff4",
         "licence": "USGS Astropedia : Access constraints None ; Use constraints « Please cite authors ».",
-        "credit": "NASA/JPL-Caltech/UCLA/MPS/DLR/IDA ; publié par USGS Astrogeology Science Center"
+        "credit": "NASA/JPL-Caltech/UCLA/MPS/DLR/IDA ; publié par USGS Astrogeology Science Center",
+        "label": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Vesta_Dawn_FC_HAMO_Mosaic_Global_74ppd.lbl"
       },
       "process": {
         "tiles": 1,
@@ -150,19 +188,25 @@
           1.0,
           0.96,
           0.88
-        ]
+        ],
+        "longitude_offset_deg": 0.0
       },
-      "notes": "Teinte constante provisoire (NON SOURCÉE), aucune calibration d'albédo."
+      "notes": "Teinte constante provisoire (NON SOURCÉE), aucune calibration d'albédo.",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": -180.0,
+        "source": "Étiquette PDS USGS https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Vesta_Dawn_FC_HAMO_Mosaic_Global_74ppd.lbl : CenterLongitude 0, Minimum -180, Maximum 180, PositiveEast."
+      }
     },
     {
       "key": "sun",
       "role": "albedo",
       "source": {
-        "name": "Solar System Scope, Sun 8K (CC BY 4.0)",
+        "name": "Solar System Scope, Sun « 8k » (fichier réellement 4 096 x 2 048 px) (CC BY 4.0)",
         "url": "https://www.solarsystemscope.com/textures/download/8k_sun.jpg",
         "page": "https://www.solarsystemscope.com/textures/",
         "file": "8k_sun.jpg",
-        "sha256": null,
+        "sha256": "f22b1cfb306ddce72a7e3b628668a0175b745038ce6268557cb2f7f1bdf98b9d",
         "licence": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) : « You may use, adapt, and share these textures for any purpose, even commercially »",
         "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
         "manual": "Le téléchargement direct est refusé par le site (contrôle anti-robot) : télécharger dans un navigateur depuis la page puis déposer dans .cache/textures/orig/."
@@ -170,14 +214,21 @@
       "process": {
         "tiles": 1,
         "size": [
-          8192,
-          4096
-        ]
+          4096,
+          2048
+        ],
+        "longitude_offset_deg": 0.0
       },
       "stopgap": {
         "file": "sun_2k.webp",
         "note": "2 048 px : sous CA-61 tant que l'original 8K n'est pas fourni.",
         "sha256": "1c33592c85ef8fdaaf4d1312a3128ab21204b5d56a38cee823f10686495c0603"
+      },
+      "notes": "Le fichier « 8k_* » fourni par Solar System Scope fait 4 096 x 2 048 px (vérifié) : pas d'agrandissement, résolution native conservée.",
+      "longitude": {
+        "kind": "arbitrary",
+        "left_edge_deg_east": null,
+        "source": "Sans objet : pas de repère de longitude fixe sur le corps (surface fluide ou nuageuse) ; la texture est posée telle que fournie par Solar System Scope (aucune doc de son méridien d'origine)."
       }
     },
     {
@@ -188,7 +239,7 @@
         "url": "https://www.solarsystemscope.com/textures/download/8k_mercury.jpg",
         "page": "https://www.solarsystemscope.com/textures/",
         "file": "8k_mercury.jpg",
-        "sha256": null,
+        "sha256": "5c8bd885ae3571c6ba2cd34b3446b9c6d767e314bf0ee8c1d5c147cadd388fc3",
         "licence": "CC BY 4.0",
         "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
         "manual": "Voir sun."
@@ -198,12 +249,19 @@
         "size": [
           8192,
           4096
-        ]
+        ],
+        "longitude_offset_deg": 0.0
       },
       "stopgap": {
         "file": "mercury_2k.webp",
         "note": "2 048 px : sous CA-61.",
         "sha256": "f45aaeaea9250268acbc426b53b648bde451f1c14799ecc7caca2c0e6f6fcf36"
+      },
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": -180.0,
+        "source": "Aucune doc SSS (page des textures sans projection ni méridien). Constaté sur l'image : le cratère Kuiper (32,8 O, 31,4 S) est à u = 0,41, donc centre = longitude 0.",
+        "verified_on_image": "Constaté sur l'image 2026-11-03 (Kuiper)."
       }
     },
     {
@@ -214,7 +272,7 @@
         "url": "https://www.solarsystemscope.com/textures/download/4k_venus_atmosphere.jpg",
         "page": "https://www.solarsystemscope.com/textures/",
         "file": "4k_venus_atmosphere.jpg",
-        "sha256": null,
+        "sha256": "a14aeba3c6ad7a56f989bb32008dec548077aeded420495b34df98f2dc14ba91",
         "licence": "CC BY 4.0",
         "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
         "manual": "Voir sun."
@@ -224,9 +282,15 @@
         "size": [
           4096,
           2048
-        ]
+        ],
+        "longitude_offset_deg": 0.0
       },
-      "notes": "Pas de solution d'attente : la carte de surface locale (venus_surface_2k.webp) n'est pas ce que l'on voit de Vénus (nuages opaques)."
+      "notes": "Pas de solution d'attente : la carte de surface locale (venus_surface_2k.webp) n'est pas ce que l'on voit de Vénus (nuages opaques).",
+      "longitude": {
+        "kind": "arbitrary",
+        "left_edge_deg_east": null,
+        "source": "Sans objet : pas de repère de longitude fixe sur le corps (surface fluide ou nuageuse) ; la texture est posée telle que fournie par Solar System Scope (aucune doc de son méridien d'origine)."
+      }
     },
     {
       "key": "mars",
@@ -236,7 +300,7 @@
         "url": "https://www.solarsystemscope.com/textures/download/8k_mars.jpg",
         "page": "https://www.solarsystemscope.com/textures/",
         "file": "8k_mars.jpg",
-        "sha256": null,
+        "sha256": "4cc52149924abc6ae507d63032f994e1d42a55cb82c09e002d1a567ff66c23ee",
         "licence": "CC BY 4.0",
         "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
         "manual": "Voir sun."
@@ -246,23 +310,30 @@
         "size": [
           8192,
           4096
-        ]
+        ],
+        "longitude_offset_deg": 0.0
       },
       "stopgap": {
         "file": "mars_4k.webp",
         "note": "4 096 px : conforme à CA-61.",
         "sha256": "b26db10e9064b6c8421bf33c386c72106ed7114d474ddbe16220db881ca6eebc"
+      },
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": -180.0,
+        "source": "Aucune doc SSS. Constaté sur l'image : Olympus Mons (134 O) à u = 0,12 et Syrtis Major (69 E) à u = 0,70, donc centre = longitude 0, est à droite.",
+        "verified_on_image": "Constaté sur l'image 2026-11-03 (Olympus Mons, Syrtis Major)."
       }
     },
     {
       "key": "jupiter",
       "role": "albedo",
       "source": {
-        "name": "Solar System Scope, Jupiter 8K (CC BY 4.0)",
+        "name": "Solar System Scope, Jupiter « 8k » (fichier réellement 4 096 x 2 048 px) (CC BY 4.0)",
         "url": "https://www.solarsystemscope.com/textures/download/8k_jupiter.jpg",
         "page": "https://www.solarsystemscope.com/textures/",
         "file": "8k_jupiter.jpg",
-        "sha256": null,
+        "sha256": "0bd844bf20822c4e3e80882b077859833c0dac44c7e4e1e0cd63d1b1b6d43085",
         "licence": "CC BY 4.0",
         "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
         "manual": "Voir sun."
@@ -270,25 +341,32 @@
       "process": {
         "tiles": 1,
         "size": [
-          8192,
-          4096
-        ]
+          4096,
+          2048
+        ],
+        "longitude_offset_deg": 0.0
       },
       "stopgap": {
         "file": "jupiter_4k.webp",
         "note": "4 096 px : conforme à CA-61.",
         "sha256": "8d653e7384b8d62cdbb7b2218a2a2f5a53ea3415697593c1de3f9f2aef33174b"
+      },
+      "notes": "Le fichier « 8k_* » fourni par Solar System Scope fait 4 096 x 2 048 px (vérifié) : pas d'agrandissement, résolution native conservée.",
+      "longitude": {
+        "kind": "arbitrary",
+        "left_edge_deg_east": null,
+        "source": "Sans objet : pas de repère de longitude fixe sur le corps (surface fluide ou nuageuse) ; la texture est posée telle que fournie par Solar System Scope (aucune doc de son méridien d'origine)."
       }
     },
     {
       "key": "saturn",
       "role": "albedo",
       "source": {
-        "name": "Solar System Scope, Saturn 8K (CC BY 4.0)",
+        "name": "Solar System Scope, Saturn « 8k » (fichier réellement 4 096 x 2 048 px) (CC BY 4.0)",
         "url": "https://www.solarsystemscope.com/textures/download/8k_saturn.jpg",
         "page": "https://www.solarsystemscope.com/textures/",
         "file": "8k_saturn.jpg",
-        "sha256": null,
+        "sha256": "0d39a4a490c87c3edabe00a3881a29bb3418364178c79c534fe0986e97e09853",
         "licence": "CC BY 4.0",
         "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
         "manual": "Voir sun."
@@ -296,14 +374,21 @@
       "process": {
         "tiles": 1,
         "size": [
-          8192,
-          4096
-        ]
+          4096,
+          2048
+        ],
+        "longitude_offset_deg": 0.0
       },
       "stopgap": {
         "file": "saturn_4k.webp",
         "note": "4 096 px : conforme à CA-61.",
         "sha256": "afa81e46167c97bde44893ec0e389a6f99e2c8696f4dc61e88de8662a7038f3e"
+      },
+      "notes": "Le fichier « 8k_* » fourni par Solar System Scope fait 4 096 x 2 048 px (vérifié) : pas d'agrandissement, résolution native conservée.",
+      "longitude": {
+        "kind": "arbitrary",
+        "left_edge_deg_east": null,
+        "source": "Sans objet : pas de repère de longitude fixe sur le corps (surface fluide ou nuageuse) ; la texture est posée telle que fournie par Solar System Scope (aucune doc de son méridien d'origine)."
       }
     },
     {
@@ -314,14 +399,15 @@
         "url": "https://www.solarsystemscope.com/textures/download/8k_saturn_ring_alpha.png",
         "page": "https://www.solarsystemscope.com/textures/",
         "file": "8k_saturn_ring_alpha.png",
-        "sha256": null,
+        "sha256": "f1f826933c9ff87d64ecf0518d6256b8ed990b003722794f67e96e3d2b876ae4",
         "licence": "CC BY 4.0",
         "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
         "manual": "Voir sun."
       },
       "process": {
         "tiles": 1,
-        "size": null
+        "size": null,
+        "longitude_offset_deg": 0.0
       },
       "stopgap": {
         "file": "saturn_ring_alpha_4k.webp",
@@ -334,9 +420,18 @@
           "outer_m": 140886000.0,
           "fit": "ajustement linéaire de 4 bords nets du profil d'alpha (copie 4 092 px) sur les rayons NSSDC B 91 975-117 507 km et A 122 340-136 780 km, résidus 27 à 1 003 km"
         },
-        "original": null
+        "original": {
+          "inner_m": 72633000.0,
+          "outer_m": 140886000.0,
+          "fit": "L'original 8 192 x 500 px a le MÊME profil d'alpha en u que la copie 4 092 px (corrélation 0,99994 ; recherche d'échelle/décalage en u : optimum exactement 1,000 / 0,000) : la correspondance u -> rayon ajustée sur NSSDC (table des anneaux, https://nssdc.gsfc.nasa.gov/planetary/factsheet/satringfact.html, consultée le 2026-11-03 : B 91 975-117 507 km, A 122 340-136 780 km, Encke 133 410, Keeler 136 487) reste valable. Contrôle sur l'original : ajustement linéaire de 6 repères (début C u=0,0537, fin B 0,6724, début A 0,7057, Encke 0,8957, Keeler 0,9364, fin A 0,9405) donne 71 137 a 141 149 km, résidus <= 1 795 km (le plus grand : la division de Cassini, élargie par l'artiste) ; écart de 1,5 a 2 % sur l'étendue, de l'ordre de la précision de la texture. Constante conservée."
+        }
       },
-      "notes": "L'étendue radiale de chaque bande est CONSIGNÉE dans ring_extent_m et doit égaler SATURN_RINGS (crates/render/src/rings/mod.rs) : build_textures.py refuse sinon. L'original 8K devra être ajusté à nouveau (original: null = refus de le générer tant que non fait)."
+      "notes": "L'étendue radiale de chaque bande est CONSIGNÉE dans ring_extent_m et doit égaler SATURN_RINGS (crates/render/src/rings/mod.rs) : build_textures.py refuse sinon. Étendue de l'original vérifiée le 2026-11-03 (voir ring_extent_m.original).",
+      "longitude": {
+        "kind": "radial",
+        "left_edge_deg_east": null,
+        "source": "Sans objet : bande radiale (u = rayon)."
+      }
     },
     {
       "key": "uranus",
@@ -346,19 +441,25 @@
         "url": "https://www.solarsystemscope.com/textures/download/2k_uranus.jpg",
         "page": "https://www.solarsystemscope.com/textures/",
         "file": "2k_uranus.jpg",
-        "sha256": null,
+        "sha256": "d15239d46f82d3ea13d2b260b5b29b2a382f42f2916dae0694d0387b1204a09d",
         "licence": "CC BY 4.0",
         "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
         "manual": "Voir sun."
       },
       "process": {
         "tiles": 1,
-        "size": null
+        "size": null,
+        "longitude_offset_deg": 0.0
       },
       "stopgap": {
         "file": "uranus_2k.webp",
         "note": "Exception CA-61 actée (D48) : aucune source libre >= 4 096 px.",
         "sha256": "abf8822a20cf31edb8c93436481afef804a1728c93bbb46f239d5dcdaf89f224"
+      },
+      "longitude": {
+        "kind": "arbitrary",
+        "left_edge_deg_east": null,
+        "source": "Sans objet : pas de repère de longitude fixe sur le corps (surface fluide ou nuageuse) ; la texture est posée telle que fournie par Solar System Scope (aucune doc de son méridien d'origine)."
       }
     },
     {
@@ -369,19 +470,25 @@
         "url": "https://www.solarsystemscope.com/textures/download/2k_neptune.jpg",
         "page": "https://www.solarsystemscope.com/textures/",
         "file": "2k_neptune.jpg",
-        "sha256": null,
+        "sha256": "cb42ea82709741d28b0af44d8b283cbc6dbd0c521a7f0e1e1e010ade00977df6",
         "licence": "CC BY 4.0",
         "credit": "Solar System Scope (solarsystemscope.com), CC BY 4.0. Resized and re-encoded.",
         "manual": "Voir sun."
       },
       "process": {
         "tiles": 1,
-        "size": null
+        "size": null,
+        "longitude_offset_deg": 0.0
       },
       "stopgap": {
         "file": "neptune_2k.webp",
         "note": "Exception CA-61 actée (D48).",
         "sha256": "7c3fe56ba11ea095d6cd5b823f7d701964373ba2ca8a0404c0efd2d4cf71763e"
+      },
+      "longitude": {
+        "kind": "arbitrary",
+        "left_edge_deg_east": null,
+        "source": "Sans objet : pas de repère de longitude fixe sur le corps (surface fluide ou nuageuse) ; la texture est posée telle que fournie par Solar System Scope (aucune doc de son méridien d'origine)."
       }
     }
   ]

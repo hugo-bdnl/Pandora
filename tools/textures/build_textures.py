@@ -198,6 +198,25 @@ def cmd_download(manifest, args):
         save_manifest(manifest)
 
 
+def roll_pixels(width, offset_deg):
+    """Décalage en colonnes (vers la gauche) d'un roulement de `offset_deg` degrés de longitude sur `width` colonnes ;
+    refuse un décalage qui ne tombe pas sur un nombre entier de colonnes (pas de rééchantillonnage)."""
+    exact = width * (offset_deg % 360.0) / 360.0
+    shift = round(exact)
+    if abs(exact - shift) > 1e-6:
+        raise IntegrityError(f"décalage de longitude {offset_deg} deg : {exact} colonnes sur {width}, non entier")
+    return shift % width
+
+
+def apply_longitude_offset(img, offset_deg):
+    """Roulement horizontal : la colonne qui portait la longitude `-180 + offset_deg` (est positif) passe au bord gauche,
+    ce qui est la convention du rendu (u = 0 à la longitude -180, méridien 0 au centre, est vers la droite)."""
+    from PIL import ImageChops
+
+    shift = roll_pixels(img.width, offset_deg)
+    return img if shift == 0 else ImageChops.offset(img, -shift, 0)
+
+
 def load_pixels(t):
     """Image traitée (Pillow) ; `(None, False)` si ni original ni solution d'attente. L'empreinte de la source utilisée
     est vérifiée ICI aussi (refus si différente ou non consignée)."""
@@ -226,13 +245,13 @@ def load_pixels(t):
         if size and list(grey.size) != size:
             grey = grey.resize(tuple(size), Image.LANCZOS)
         bands = [grey.point(lambda v, f=f: min(255, round(v * f))) for f in tint]
-        return Image.merge("RGB", bands), stopgap
+        return apply_longitude_offset(Image.merge("RGB", bands), proc.get("longitude_offset_deg", 0.0)), stopgap
     rgb = img.convert("RGB")
     size = proc.get("size")
     # Une solution d'attente n'est jamais agrandie : elle garde sa résolution réelle (visible dans le résumé).
     if size and not stopgap and list(rgb.size) != size:
         rgb = rgb.resize(tuple(size), Image.LANCZOS)
-    return rgb, stopgap
+    return apply_longitude_offset(rgb, proc.get("longitude_offset_deg", 0.0)), stopgap
 
 
 def bc7_dfd():
@@ -334,6 +353,7 @@ def cmd_build(manifest, args):
             "source": kind,
             "source_file": path.name,
             "source_sha256": sha256_of(path),
+            "longitude_offset_deg": t["process"].get("longitude_offset_deg", 0.0),
         }
         if t["role"] == "rings":
             info["textures"][key]["ring_extent_m"] = (t.get("ring_extent_m") or {}).get(

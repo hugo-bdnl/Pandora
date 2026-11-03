@@ -36,16 +36,21 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 
 ## En cours / prochaines étapes
 
-1. **Extraction complète des masses-tests** (accord owner : après le commit P3, fait). ≈ 5 690 / ≈ 10⁴ objets en
-   cache ; la 2ᵉ exécution a été arrêtée par Claude Code (mémoire), à lancer en processus détaché :
+- **En cours (2026-11-03)** : **P4** (physics-dev : temps EF-05 à EF-08, CA-29, CA-30) et **fin R1** (render-dev : textures depuis les originaux, anneaux 8K, capture Saturne, tableau CA-61). Lot rendu/UI suivant : R2 (ordre du tableau de la spec).
+
+1. **Extraction complète des masses-tests** : relancée le 2026-11-03 en processus détaché (PID 16852, journaux
+   `.cache/testmasses-full.log` et `.err.log`) ; si interrompue, relancer :
    `python -u tools/data/cli.py testmasses > .cache/testmasses-full.log 2>&1` (reprend du cache). Ensuite
    `python tools/data/cli.py testmasses --offline` (index v3), `verify --rust`, commit de
    `tools/data/manifests/testmasses-full.json`.
-2. **Textures** : originaux Solar System Scope déposés par l'owner (2026-11-03) ; Cérès basculée sur le GeoTIFF
-   USGS 20 ppd Oct 2015 (7 200 px ; le 59 ppd n'existe qu'en .cub), téléchargé et empreinte enregistrée. Reste :
-   `build_textures.py download --record` (empreintes des originaux SSS) puis `build`, réajustement des anneaux sur
-   l'original 8K, recadrage de la capture `saturn_enlarged` (caméra trop proche), puis CA-61 (seuil perceptuel D34
-   non mesuré). Pour astrophysicist : albédos et teintes de Pluton, Cérès, Vesta (provisoires).
+2. **Textures** : 14 KTX2 construits depuis les originaux (≈ 748 Mo, mips compris ; Soleil, Jupiter, Saturne en 4 096 px :
+   les « 8k_ » SSS font 4K ; Uranus, Neptune 2K = exceptions D48). Anneaux : étendue NSSDC 72 633–140 886 km conservée,
+   profil linéaire gardé (écart 1,5-2 %, Cassini élargie par l'artiste ; tranché orchestrateur). `LICENSES.md` à jour.
+   **En cours (render-dev)** : convention de longitude (étiquettes PDS : Cérès et Pluton 0-360°, méridien 0 au bord
+   gauche ; Vesta -180-180°) : paramètre de décalage par texture, reconstruction. Puis passe Sonnet et commit (après
+   P4 vert : le workspace ne compile pas pendant P4). Anneaux sombres (albédo SSS × alpha) : à traiter en R2.
+   **CA-61 reste ouvert** : banc B4 (métrique perceptuelle, ex. FLIP, licence non vérifiée, seuil à proposer à l'owner)
+   inexistant ; à présenter en décision owner avant la clôture d'E1.1 (Q2).
 3. Après textures : remesure CA-10 officielle au repos.
 4. Mod de suivi de consommation de tokens par agent (D12).
 
