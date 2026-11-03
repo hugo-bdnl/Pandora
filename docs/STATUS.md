@@ -36,21 +36,15 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 
 ## En cours / prochaines étapes
 
-- **En cours (2026-11-03)** : **P4** (physics-dev : temps EF-05 à EF-08, CA-29, CA-30) et **fin R1** (render-dev : textures depuis les originaux, anneaux 8K, capture Saturne, tableau CA-61). Lot rendu/UI suivant : R2 (ordre du tableau de la spec).
+- **En cours (2026-11-03)** : **P4** (physics-dev : temps EF-05 à EF-08, CA-29, CA-30 ; possède aussi `app/product.rs`, `app/dispatch.rs`) et **R2** (render-dev : atmosphère Hillaire/B6, HDR, photométrie, exposition OD-2 A, bloom, captures CA-60, CA-62 ; anneaux sombres). Fin R1 commitée (`4d4903c`).
 
 1. **Extraction complète des masses-tests** : relancée le 2026-11-03 en processus détaché (PID 16852, journaux
    `.cache/testmasses-full.log` et `.err.log`) ; si interrompue, relancer :
    `python -u tools/data/cli.py testmasses > .cache/testmasses-full.log 2>&1` (reprend du cache). Ensuite
    `python tools/data/cli.py testmasses --offline` (index v3), `verify --rust`, commit de
    `tools/data/manifests/testmasses-full.json`.
-2. **Textures** : 14 KTX2 construits depuis les originaux (≈ 748 Mo, mips compris ; Soleil, Jupiter, Saturne en 4 096 px :
-   les « 8k_ » SSS font 4K ; Uranus, Neptune 2K = exceptions D48). Anneaux : étendue NSSDC 72 633–140 886 km conservée,
-   profil linéaire gardé (écart 1,5-2 %, Cassini élargie par l'artiste ; tranché orchestrateur). `LICENSES.md` à jour.
-   **En cours (render-dev)** : convention de longitude (étiquettes PDS : Cérès et Pluton 0-360°, méridien 0 au bord
-   gauche ; Vesta -180-180°) : paramètre de décalage par texture, reconstruction. Puis passe Sonnet et commit (après
-   P4 vert : le workspace ne compile pas pendant P4). Anneaux sombres (albédo SSS × alpha) : à traiter en R2.
-   **CA-61 reste ouvert** : banc B4 (métrique perceptuelle, ex. FLIP, licence non vérifiée, seuil à proposer à l'owner)
-   inexistant ; à présenter en décision owner avant la clôture d'E1.1 (Q2).
+2. **CA-61 reste ouvert** : banc B4 (métrique perceptuelle, ex. FLIP, licence non vérifiée, seuil à proposer à l'owner)
+   inexistant ; décision owner avant Q2. Preuve visuelle Cérès / Pluton (vue dédiée) à ajouter aux captures.
 3. Après textures : remesure CA-10 officielle au repos.
 4. Mod de suivi de consommation de tokens par agent (D12).
 
