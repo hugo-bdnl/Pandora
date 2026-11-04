@@ -1,0 +1,416 @@
+# Modification et retrait d'un corps massif (lot P5b)
+
+_Version : 2026-11-04. Propriétaire : `astrophysicist`. Exigences : EF-16, EF-17, EF-20, CA-41, CA-42. Complète
+[modele-dynamique.md § Application des événements](modele-dynamique.md#application-des-événements) et
+[masses-tests-pas-decouples.md § 3](masses-tests-pas-decouples.md#3-points-de-synchronisation). Aucune valeur de ce
+fichier ne vient d'une publication nouvelle : les nombres sont des mesures du 2026-11-04 (§ 9), les constantes et
+tolérances renvoient à [constantes.md](constantes.md) et [tolerances.md](tolerances.md)._
+
+## 1. Règles
+
+1. **Tout changement d'un corps massif passe par un seul chemin** : coupe exacte à `t_e`, nouvel état massif,
+   intégrateur massif réinitialisé, masses-tests reconstruites à neuf sur le nouveau champ (§ 2).
+2. **Les états des corps restants sont recopiés bit à bit à `t_e`.** Aucun recentrage (§ 3).
+3. **Aucune redistribution.** Un retrait enlève la masse, l'impulsion, le moment cinétique et l'énergie du corps. Les
+   invariants sautent d'une quantité exactement calculable, puis les nouvelles valeurs sont conservées (§ 4).
+4. **Le primaire disparaît, ses dépendances aussi** : 1PN coupé avant la réinitialisation, `primary = None`, limiteur
+   de rencontre élargi à tous les corps. Aucun corps n'est promu primaire (§ 5).
+5. **Le champ des masses-tests change à `t_e` exactement** : coupe avec l'ancienne table, anneau vidé, puis nouvelle
+   table, avant le premier polynôme du nouveau massif. Aucune donnée des masses-tests ne remonte vers le massif (§ 6).
+6. `dt_max` des masses-tests est recalculé à chaque événement massif, sans dépasser 32 j (§ 6.3).
+
+## 2. Procédure à `t_e`
+
+| Étape | Action | Pourquoi |
+|---|---|---|
+| 0 | Valider la demande (§ 5.2) **avant** toute coupe | Un refus ne change rien (`state_hash` identique) |
+| 1 | `advance_to(t_e)`, puis `hard_sync(t_e, true)` | Le massif a dépassé `t_e` par pas naturels, puis il est repris du pas qui contient `t_e` (§ 8, E1) |
+| 2 | Lire `S = massive.state()` : `S.t_tdb_s == t_e` (EF-14), appliquer le changement sur une copie | Modification de GM, rayon, position, vitesse, ou retrait du corps de `bodies`, ordre des autres inchangé |
+| 3 | Si le primaire est retiré : `primary = None`, `solar_1pn = false` **avant** `reset` | Règle 2 du primaire ([modele-dynamique.md](modele-dynamique.md#correction-post-newtonienne-1pn-du-soleil)) : sinon Mercure passe à l'indice 0 et porte le terme 1PN |
+| 4 | `massive.reset(&S', forces)` | Seul moyen de changer GM ou le nombre de corps ; donne aussi le pas d'essai `dt_init` |
+| 5 | Reconstruire le propagateur : positions et vitesses des masses-tests à `t_e`, particules neuves (`ParticleState::new`), table GM et rayons tirée de `S'`, `primary`, `solar_1pn`, `dt_max` (§ 6.3), `t_g = t_e`, anneau vide de taille `S'.bodies.len()`, tampons des fragments redimensionnés | § 6, § 7 |
+| 6 | Remettre à jour `locals`, la table des constantes, `Engine::locals`, l'index du monde | Une seule source pour GM et rayons, § 8, E3 |
+| 7 | Publier le changement dans le magasin, avec provenance « modifié (événement n) » | EF-44, ENF-24 |
+
+Un retrait est donc, par construction, **une nouvelle simulation lancée depuis l'état à `t_e`** : c'est mot pour mot le
+critère d'EF-20, et le test d'acceptation est une égalité bit à bit (T1, § 10).
+
+Le même chemin sert à la masse, au rayon, à la position et à la vitesse. Pour le rayon seul, la force ne change pas et
+la réinitialisation n'est pas nécessaire (§ 7), mais elle reste permise : mesurée sans effet (`TOL-50`), elle évite un
+second chemin et une table de rayons à double source.
+
+## 3. Repère : pas de recentrage
+
+**Réponse : on garde le repère, on ne recentre jamais.** Le repère de simulation reste inertiel, axes ICRF, origine
+inchangée. Après un événement, cette origine n'est plus le barycentre du système simulé ; elle reste un point en
+mouvement uniforme, ce qui suffit.
+
+Justification physique : les équations de Newton sont invariantes par transformation de Galilée, et le terme 1PN n'utilise
+que `r` et `v` relatifs au primaire. Le test de boost galiléen du lot P1 le contrôle. Une vitesse du barycentre non nulle
+n'a aucun effet dynamique.
+
+Saut du barycentre après l'événement (mesuré, 14 corps, `t_e` = T0 + 137,3 j, T0 = 2026-01-01 00:00 TDB) :
+
+| Événement | `|R'|` | `|V'|` | Dérive du barycentre à + 100 ans |
+|---|---|---|---|
+| Aucun (rappel) | 1,16 × 10⁵ m | 1,68 × 10⁻⁵ m/s | ~53 km ([README](README.md#repère)) |
+| Retrait de la Lune | 1,11 × 10⁵ m | 1,04 × 10⁻³ m/s | 3 300 km |
+| Retrait de la Terre | 3,66 × 10⁵ m | 0,088 m/s | 2,8 × 10⁵ km |
+| Retrait de Jupiter, ou Jupiter × 2 | 7,5 × 10⁸ m | 12,3 m/s | 0,26 au |
+| Soleil × 0,75, Soleil × 1,5 | 2,9 × 10⁸ m | 3,97 m/s | 0,08 au |
+| Retrait du Soleil | 6,5 × 10¹¹ m (4,3 au) | 8,9 km/s | 188 au |
+
+Effets d'un recentrage s'il était fait :
+
+| Sujet | Sans recentrage (retenu) | Avec recentrage |
+|---|---|---|
+| Positions et vitesses affichées à `t_e` | Continues, bit à bit | Tous les corps sautent de `R'` et prennent `−V'` : 4,3 au et 8,9 km/s pour le Soleil retiré |
+| EF-20 | Tenu tel quel | Faux : la trajectoire des autres corps n'égale plus celle d'une simulation lancée depuis leur état au même instant |
+| Comparaison avec ou sans événement | Différence = effet de l'événement seul | Polluée par une translation et un boost |
+| Précision f64 | Mesuré sans perte : 7,9 × 10⁻³ m à |r| = 9,5 × 10¹³ m (§ 9, `TOL-52`) | Gain nul |
+
+**Éphémérides et Horizons.** L'état initial et les éphémérides de référence ne changent pas : ce sont des données, lues
+une fois à T0 ou à un saut (EF-07). Avant `t_e`, la trajectoire reste celle du scénario sans événement, et `TOL-01` à
+`TOL-06` s'y appliquent. Après `t_e`, comparer à Horizons n'a plus de sens : l'écart mesure l'effet de l'événement, pas une
+erreur. Ces tolérances ne sont évaluées que sur un journal sans événement. Après `t_e`, les références sont l'oracle
+REBOUND, les cas analytiques et les bilans (§ 10).
+
+Un utilisateur peut vouloir une vue centrée sur le barycentre : c'est une translation d'affichage (rendu relatif à la
+caméra, ADR-0010), sans effet sur l'état.
+
+## 4. Conservation
+
+### 4.1 Ce qui saute à `t_e`
+
+Notation en poids GM (la masse ne sert qu'à l'affichage) : `E = ½ Σ μ_i v_i² − Σ_{i<j} μ_i μ_j / r_ij`,
+`L = Σ μ_i r_i × v_i`, `P = Σ μ_i v_i`, `M = Σ μ_i`. Pour obtenir des joules, diviser par G ([constantes.md](constantes.md)).
+
+Avec `U_k = Σ_{j≠k} μ_j / r_kj`, sommes sur l'état d'avant :
+
+| Grandeur | Retrait du corps k | GM du corps k changé de `δμ` |
+|---|---|---|
+| Positions, vitesses des autres corps | Inchangées, bit à bit | Inchangées, bit à bit |
+| Position, vitesse de k | Disparaissent | Inchangées (bit à bit) |
+| `M` | `−μ_k` | `+δμ` |
+| `P` | `−μ_k v_k` | `+δμ v_k` |
+| `L` | `−μ_k r_k × v_k` | `+δμ r_k × v_k` |
+| `E` | `−½ μ_k v_k² + μ_k U_k` | `+½ δμ v_k² − δμ U_k` |
+
+Rien n'est redistribué : ni l'impulsion, ni l'énergie de liaison du corps ne passent aux autres. La masse retirée sort du
+système avec tout ce qu'elle portait. Ces sauts sont voulus et rapportés, jamais dissimulés.
+
+Un changement de GM garde la **vitesse** (règle existante) et non l'impulsion du corps. Garder l'impulsion donnerait
+`v' = v μ/μ'` : l'orbite d'une Terre doublée changerait fortement, contre l'intuition d'EF-16.
+
+L'accélération de chaque corps saute à `t_e`, et ses dérivées avec elle : c'est la raison d'être de la coupe.
+
+`E`, `L` et `P` dépendent du repère : le bilan se lit dans le repère de simulation, sans recentrage.
+
+### 4.2 Invariants testables
+
+| Instant | Invariant | Seuil |
+|---|---|---|
+| Avant `t_e` | Exécution avec événement et exécution sans événement coupée à `t_e` : mêmes bits ; `t == t_e` exact | Égalité |
+| À `t_e` | Positions et vitesses des corps restants et des masses-tests : mêmes bits avant et après l'application | Égalité |
+| À `t_e` | Bilan du tableau du § 4.1 | `TOL-49` |
+| Après `t_e`, Newton pur | `E'`, `L'`, `P'`, barycentre en mouvement uniforme depuis `R'`, `V'` | `TOL-10` à `TOL-13` sur les **nouvelles** valeurs |
+| Après `t_e`, 1PN actif | `P'` et barycentre comme ci-dessus ; énergie newtonienne bornée | `TOL-12`, `TOL-13`, `TOL-14` si μ☉ n'a pas changé |
+
+Domaine de ces seuils : aucun péricentre mutuel sous la somme des rayons, car la détection de contact relève du lot P6.
+**Hors domaine, Terre × 1000** : la Lune garde 1 km/s et plonge (e ≈ 0,999, calcul), `|ΔE'/E'|` = 2,1 × 10⁻¹⁰ en 23 ans,
+288 000 pas par an. Ce n'est pas un défaut, c'est un impact non encore géré.
+
+`TOL-14` ne s'étend pas à un changement de μ☉ : l'amplitude de l'oscillation suit l'excentricité (mesuré 1,3 × 10⁻⁸ à
+Soleil × 0,75, 4,7 × 10⁻⁸ à Soleil × 1,5, contre 1,4 à 2,6 × 10⁻⁹ pour les autres événements).
+
+Mesures sur 100 ans, échantillon tous les 0,1 an, Newton pur :
+
+| Événement | Bilan E / L / P (`TOL-49`) | Dérive `E'` | Dérive `L'` | Dérive `P'` | Barycentre |
+|---|---|---|---|---|---|
+| Retrait de Jupiter | 5,8 × 10⁻¹⁶ / 1,6 × 10⁻¹⁶ / 1,6 × 10⁻¹⁷ | 2,2 × 10⁻¹⁵ | 5,4 × 10⁻¹⁶ | 5,5 × 10⁻¹⁶ | 2,3 × 10⁻⁵ m |
+| Retrait de la Terre | 8,2 × 10⁻¹⁷ / 0 / 2,0 × 10⁻¹⁷ | 3,0 × 10⁻¹⁵ | 5,9 × 10⁻¹⁶ | 2,0 × 10⁻¹⁶ | 2,2 × 10⁻⁶ m |
+| Retrait de la Lune | 1,6 × 10⁻¹⁶ / 4,3 × 10⁻¹⁸ / 2,9 × 10⁻¹⁷ | 2,6 × 10⁻¹⁵ | 5,7 × 10⁻¹⁶ | 1,8 × 10⁻¹⁶ | 7,2 × 10⁻⁷ m |
+| Retrait du Soleil | 4,9 × 10⁻¹⁶ / 0 / 1,3 × 10⁻¹⁶ | 9,9 × 10⁻¹⁶ | 3,2 × 10⁻¹⁵ | 3,9 × 10⁻¹⁶ | 1,2 × 10⁻² m |
+| Jupiter × 2 | 4,6 × 10⁻¹⁶ / 1,7 × 10⁻¹⁶ / 6,2 × 10⁻¹⁸ | 3,9 × 10⁻¹⁵ | 5,4 × 10⁻¹⁶ | 4,0 × 10⁻¹⁶ | 1,9 × 10⁻⁵ m |
+| Soleil × 0,75 | 8,1 × 10⁻¹⁶ / 6,9 × 10⁻¹⁷ / 4,3 × 10⁻¹⁷ | 3,9 × 10⁻¹⁵ | 4,6 × 10⁻¹⁶ | 2,0 × 10⁻¹⁶ | 9,6 × 10⁻⁶ m |
+| Soleil × 1,5 | 2,2 × 10⁻¹⁶ / 0 / 3,0 × 10⁻¹⁷ | 7,6 × 10⁻¹⁴ | 5,0 × 10⁻¹⁶ | 2,7 × 10⁻¹⁶ | 5,9 × 10⁻⁶ m |
+
+Normalisations du bilan : `E` par `|E_avant| + |E_après|`, `L` par `max(|L_avant|, |L_après|)`, `P` par `Σ|μ_i v_i|`
+(comme `TOL-12`, `P` total étant voisin de zéro).
+
+## 5. Cas limites
+
+### 5.1 Tableau
+
+« Valide » : le modèle reste dans son domaine ; l'événement lui-même reste non physique (une masse ne disparaît pas), ce
+que la provenance « modifié » signale. « Hors domaine » : autorisé, simulé par extrapolation, marqué (D27).
+
+| Cas | Verdict | Effet modélisé | Limites |
+|---|---|---|---|
+| Retrait de Jupiter | Valide | Newton + 1PN, même primaire. Le Soleil garde sa vitesse de reflet, ~12 m/s | Retire le **système** jovien : le corps simulé est le barycentre avec GM du système ([constantes.md](constantes.md#choix-barycentre-ou-corps)). Vrai aussi pour Mars, Saturne, Uranus, Neptune, Pluton |
+| Retrait de la Terre | Valide | La Lune garde sa vitesse et part sur une orbite héliocentrique. Pas massif de ~1,3 j à ~2,3 j : 160 pas par an au lieu de 286, la Lune cessant d'imposer le pas | Aucun lien Terre–Lune n'existe dans la dynamique : rien à défaire |
+| Retrait de la Lune | Valide | Même gain de pas | — |
+| Retrait du Soleil | Valide pour la dynamique ; **sans primaire** (§ 5.3) | 1PN coupé, planètes et masses-tests presque en ligne droite, E > 0. La paire Terre–Lune reste liée. 483 pas massifs par an | Toutes les grandeurs héliocentriques n'ont plus de sens (§ 5.3) |
+| Retrait du dernier corps massif | **Refusé** | — | `NBodyRegion::new` refuse déjà une région sans corps massif ; sans champ, la région n'a pas d'objet dynamique |
+| Masse mise à zéro | **Refusée** (EF-16) | Message : utiliser le retrait | — |
+| Masse très petite, ≥ 1 kg | Valide | Corps quasi test **qui reste massif** : son rôle ne change pas (EF-21 ne vaut qu'à la création). Lune à 1 kg : 277 pas par an ; Soleil à 1 kg : 487 pas par an | Soleil de très petite masse : avertissement de la règle 6 du primaire, car `max μ_i/μ_0 > 10⁻²` ; le terme 1PN est alors faux mais négligeable, puisque proportionnel à μ☉ |
+| Masse sous 1 kg | **Refus proposé** (décision O-1) | `μ_i/μ_0` déborde : Soleil à GM = 10⁻³⁰⁰ m³ s⁻² donne un état non fini au premier pas (mesuré) | Borne numérique, pas physique |
+| Masse d'un corps × 2 | Valide | Trajectoires différentes, orbites conservées | — |
+| Soleil × 0,75 à × 2 | Valide | Orbites excentriques, `e' ≈ |μ/μ' − 1|` pour une orbite circulaire. TOL-53 tenu | `dt_max` réduit, jusqu'à 4 fois plus de sous-pas (§ 6.3) ; au-delà de quelques décennies le système est chaotique (§ 9, X6) |
+| Soleil ≤ × 0,5 | Valide | Fuites : 7 corps sur 13 non liés à × 0,5, 13 sur 13 à × 0,1. Une orbite circulaire est libérée dès `μ' ≤ μ/2` (bilan d'énergie à r et v constants) | — |
+| Soleil ≥ × 10 | **Hors domaine de `TOL-53`** (précision, pas modèle) | Simulé. Les planètes plongent : a' ≈ r/1,9, e' ≈ 0,9 | Écart sur les masses-tests non convergent (~20 km à + 20 ans) ; contacts avec le Soleil grossi non détectés avant P6 |
+| Masse ≤ 10³³ kg, tout corps | Valide ou **hors domaine** selon § 5.2 | Terre à 10³³ kg : 26 000 pas par an ; Soleil à 10³³ kg : 122 000 pas par an, soit ~3 s de calcul par an simulé | Un corps non stellaire géant n'a pas de terme 1PN : le terme ne suit que le primaire |
+| Masse > 10³³ kg, non finie | **Refusée** | Borne déjà en vigueur | — |
+
+### 5.2 Validation et marquage
+
+Refus, avant toute coupe et sans effet sur l'état :
+
+| Demande | Refus si |
+|---|---|
+| Masse | Non finie, ≤ 0, > 10³³ kg (existant) ; < 1 kg (proposition O-1) |
+| Rayon, position, vitesse | [Bornes existantes](modele-dynamique.md#bornes-physiques-des-saisies) |
+| Retrait | Dernier corps massif de la région |
+| Sphères qui se recouvrent après l'événement | **Jusqu'au lot P6 seulement** (décision O-2) : test à `t_e` entre corps massifs, et entre corps massif et masses-tests ; hausse de rayon comprise, dérivée de la masse (EF-17). Si le test exige l'état à `t_e`, il suit la coupe : restaurer le snapshot pris juste avant et rendre le refus. À partir de P6 : impact à `t_e`, plus de refus |
+
+Marquage « hors domaine » (D27), non bloquant. Les seuils 1 à 4 existent déjà ; le 5 ne fait que réutiliser la borne de
+[etoiles.md](etoiles.md#domaines-de-validité-et-avertissements-ef-19) :
+
+| # | Condition | Conséquence affichée |
+|---|---|---|
+| 1 | Étoile hors de 0,179 à 31 M☉ | EF-19 : relations stellaires extrapolées |
+| 2 | `max_i μ_i / μ_0 > 10⁻²` | Termes 1PN omis non petits (règle 6 du primaire) |
+| 3 | `max(μ☉/(c² r), v²/c²) > 10⁻³` | Hors domaine 1PN |
+| 4 | Rayon < `2μ/c²` | Avertissement rayon existant |
+| 5 | Corps non stellaire de masse > 0,179 M☉ | Rayon à densité constante sans fondement ; aucun modèle d'objet compact |
+
+### 5.3 Sans primaire
+
+Les données ne sont **pas** héliocentriques : Horizons est lu en barycentrique (`CENTER = '500@0'`,
+[validation.md](validation.md#extraction-horizons)), et les propagations de `testmass_start` sont finies avant `t_e`. Le
+retrait du Soleil n'invalide donc aucun état stocké. Ce qui dépend du primaire :
+
+| Dépendance | Comportement sans primaire |
+|---|---|
+| Terme 1PN (massifs et masses-tests) | Coupé (`solar_1pn = false`) |
+| Coquilles et limiteur de rencontre | **À changer** : tout corps de GM > 0 devient candidat. Le code actuel désactive le limiteur (§ 8, E2) |
+| Pas d'essai des masses-tests | `dt_essai` = 0,01 j (déjà en place, `DEFAULT_TRIAL_STEP_S`) |
+| `dt_max` | 32 j (§ 6.3) ; aucun reflet solaire à résoudre |
+| Vitesse et distance « héliocentriques » (EF-10) | **Sans objet.** `World::state_at` retombe aujourd'hui sur l'origine du repère et afficherait une fausse distance au Soleil (§ 8, E5) |
+| `TOL-38`, `TOL-39`, `TOL-40`, `TOL-48` | Sans objet après un événement massif : ces tolérances comparent à Horizons |
+| Forces non gravitationnelles | **Non modélisées** : aucune force, donc rien à couper. `A1`, `A2`, `A3` et `g(r)` ne servent qu'à la borne de `TOL-39` et à la mention EF-44. La mention reste affichée. Si ces forces entrent un jour dans le modèle : `g = 0` sans primaire (pas d'insolation), et leur valeur devra suivre la luminosité, pas la masse |
+| Impact avec le primaire (P6) | Inchangé pour les autres corps |
+
+**Masses-tests dont le primaire disparaît** : elles restent masses-tests, gardent état et vitesse, et subissent le champ
+restant. Aucun rattachement à un autre corps, conformément à la règle « jamais de primaire déduit du plus massif ». Le cas
+Terre retirée ne touche aucune masse-test : la Terre n'est le primaire de rien dans la dynamique.
+
+Rétablir le Soleil relève de l'annulation (EF-15). Une seconde étoile créée plus tard (EF-21) ne devient pas primaire.
+
+### 5.4 Ce que le modèle ignore
+
+- La disparition est instantanée dans tout le système : aucun retard de propagation, aucune onde gravitationnelle. La
+  relativité générale n'admet pas qu'une masse disparaisse ; il n'existe pas de cas réel à comparer.
+- Un changement de masse n'a ni cause ni éjecta : pas de perte de masse progressive ni de vent stellaire.
+- Le corps retiré ne laisse ni débris ni satellites : ceux des barycentres sont retirés avec lui.
+- Le contact n'est pas détecté avant le lot P6, entre corps massifs comme avec le primaire.
+- Après un saut (EF-07), le monde repart de Horizons et les modifications ne survivent pas (`World::jump_to`).
+
+## 6. Masses-tests
+
+### 6.1 Prise en compte à `t_e`
+
+| Garantie | Mécanisme |
+|---|---|
+| Ancien champ jusqu'à `t_e` inclus | `hard_sync` coupe tous les sous-pas à `t_e` sur les polynômes d'avant, avec l'ancienne table |
+| Nouveau champ dès `t_e` | Table remplacée **après** la coupe et **avant** le premier `push_polynomial` : `push_polynomial` calcule les coquilles avec la table courante |
+| Aucun polynôme ancien lu après `t_e` | Anneau vidé par `truncate_ring_from(-inf)`, grille ré-ancrée, sorties denses abandonnées |
+| Premier nœud exactement à `t_e` | `t_g = t_e`, donc temps relatif 0 |
+| GM du primaire cohérent | Le 1PN et `dt_essai` lisent `gm_m3_per_s2[primary]`, même table |
+
+Contrôle : `TOL-51`, sensible au retard. Pour `e₀ = 0,2`, retarder le changement d'**1 seconde** donne 5 à 9 × 10⁻⁶ en
+`|Δr|/a'` à 100,37 P' ; pour `e₀ = 0`, 1,8 × 10⁻⁷ à 1,4 × 10⁻⁶. Le seuil est 10⁻¹⁰. **Ne jamais comparer à un nombre entier
+de périodes** : à l'apoastre d'une orbite circulaire perturbée, le retard de phase et la rotation de l'orbite s'annulent
+au premier ordre, car la vitesse angulaire y reste `n₀` (mesuré : 4,8 × 10⁻¹³ à 100 P', soit aucune sensibilité).
+
+### 6.2 Cohérence et absence de rétroaction
+
+- **Une seule source** pour GM et rayons : `S'`. La table de `TestMassConfig` et `massive_template` en sont des copies
+  faites à la même étape ; contrôle après chaque événement et chaque `restore` : égalité bit à bit avec
+  `massive.state()` et avec le magasin.
+- **Ordre des indices** : celui de `S'.bodies`, le primaire en tête s'il existe.
+- **Absence de rétroaction** : les masses-tests ne sont jamais dans `S'`, et le nouveau massif est calculé à partir du
+  seul état massif. EF-03 tient donc à travers un événement : mêmes bits avec et sans masses-tests (T10). La table
+  `radius_m` ne décrit que les corps massifs.
+- GM d'une masse-test : hors du champ, il ne sert qu'aux impacts (lot P6). Le changer n'est pas un événement massif.
+- La frontière masse-test / massif ne se franchit pas ici : une masse-test portée au-dessus de 10¹⁶ kg relève de la
+  création d'un corps massif (lot P6) et reste refusée.
+
+### 6.3 `dt_max` après un événement
+
+La règle générale de [masses-tests-pas-decouples.md § 2.4](masses-tests-pas-decouples.md#24-pas-maximal--imposé-par-le-forçage-de-mercure)
+ne tient compte que de la période, or l'erreur est aussi proportionnelle à l'amplitude. **Vérifié ici** : à `dt_max` =
+32 j, 0,29 m à Mercure nominal, 28,6 m à × 100, 203 m à × 1000. **Règle révisée**, évaluée à `t_e` sur `S'`, primaire
+présent :
+
+$$dt_{\max} = \min\Big(32\ \text{j},\ \big\lfloor \min_j \tfrac{P_j}{2{,}7}\,\min\big(1, (10\ \text{km}/A_j)^{1/8,5}\big)\big\rfloor_{2^k\,\text{j}}\Big)$$
+
+avec, pour chaque corps `j` autre que le primaire **lié** au primaire (énergie osculatrice < 0) :
+`a_j` osculateur avec `μ = μ_p + μ_j`, `P_j = 2π √(a_j³/μ)`, `A_j = (μ_j/μ_p) a_j`, et seulement si `A_j > 1 km`.
+`⌊·⌋` : plus grande puissance de deux de jours inférieure ou égale. Sans primaire, `dt_max` = 32 j.
+
+- `2,7` remplace `2,75` : la valeur d'origine donnait 31,98 j à Mercure nominal, donc 16 j par arrondi, en contradiction
+  avec la règle R1. Le résultat nominal reste 32 j.
+- Exposant `1/8,5` : loi d'erreur mesurée `~dt^8,5` de § 2.4. `10 km` : amplitude nominale de Mercure, à laquelle le
+  facteur vaut 1. La forme est une proposition de l'astrophysicist, vérifiée par le tableau ci-dessous.
+- Plafond 32 j : `dt_max` n'augmente jamais au-delà, même si le retrait de Mercure le permettrait. Résultat plus sûr,
+  coût inchangé. Fonction pure de `S'` : déterministe, recalculée à chaque événement, et portée par le snapshot comme
+  aujourd'hui.
+- Avec `dt_max` = `2^k` j, `k` entier, les temps de grille restent exacts en f64. Garder `level_max` = 31 : un sous-pas de
+  niveau plus court que 1 ms est sans effet, et `check_snapshot` compare ce champ.
+
+Mesure : 40 masses-tests (20 ceinture, 8 Kuiper, 12 croiseuses de Mars), `dt_max` essayé contre référence `dt_max` = 1 j
+sur le même massif, + 20 ans, 1PN actif si le primaire existe.
+
+| Événement | `dt_max` règle | Écart max à la règle | Écart à 32 j | Sous-pas/an/masse-test à la règle |
+|---|---|---|---|---|
+| Témoin (aucun) | 32 j | 0,29 m | 0,29 m | 14,3 |
+| Retrait de Mercure | 32 j | 0,017 m | 0,017 m | 14,3 |
+| Retrait de Jupiter | 32 j | 0,28 m | 0,28 m | 14,3 |
+| Retrait du Soleil | 32 j | 0,0024 m | 0,0024 m | 12,2 |
+| Jupiter × 10 | 32 j | 0,29 m | 0,29 m | 14,3 |
+| Soleil × 0,75 | 32 j | 0,24 m | 0,24 m | 12,0 |
+| Mercure × 100 | 16 j | 0,025 m | 28,6 m | 23,8 |
+| Mercure × 1000 | 8 j | 0,0094 m | 203 m | 45,7 |
+| Soleil × 1,5 | 8 j | 0,018 m | 43,6 m | 48,4 |
+| Soleil × 2 | 8 j | 3,1 m | 3,3 km | 59,8 |
+| Soleil × 10 | 8 j | 17,9 km, sans convergence (2 j : 2,6 km) | 24 km | 252,7 |
+
+`TOL-53` vaut 40 m : `TOL-35` ramené de 100 à 20 ans en supposant une croissance en t². Marge 13 au pire de son domaine.
+
+## 7. Prédicteurs IAS15
+
+**Résultat inattendu de la mesure : le prédicteur ne joue pas sur la précision.** Il ne fournit que le point de départ du
+correcteur, qui itère jusqu'à convergence. Avec un GM changé sans aucune réinitialisation, l'écart à la conique reste au
+niveau du bruit :
+
+| Masse-test, conique, 100 P', 12 cas (`f` de 1 + 10⁻⁷ à 10, `e₀` = 0 et 0,2) | Pire `|Δr|/a'` | Rejets sur 3 P' | Itérations par pas |
+|---|---|---|---|
+| Sans réinitialisation | 1,9 × 10⁻¹² | 0 | 2,7 à 3,2 |
+| `reset_predictors` (`dt` suggéré conservé) | 1,9 × 10⁻¹² | 0 | 2,7 à 3,2 |
+| Particule neuve (`dt_essai` recalculé) | 1,8 × 10⁻¹² | 0 | 2,6 à 3,2 |
+
+Massif, 14 corps, Jupiter × 2, écart à une référence ε = 10⁻¹¹ : réinitialisé 5,7 × 10⁻³ m à + 1 an, 0,028 m à + 10 ans ;
+non réinitialisé 8,9 × 10⁻³ m et 0,23 m. Un seul cas, de l'ordre d'un tirage d'arrondi.
+
+Elle reste exigée, pour d'autres raisons que la précision :
+
+| Cas | `reset_predictors` | Raison |
+|---|---|---|
+| GM, côté massif | **Obligatoire** | `reset` est le seul moyen d'écrire GM dans l'intégrateur |
+| Retrait, côté massif | **Obligatoire** | Le nombre de corps change |
+| Position ou vitesse, côté massif | **Obligatoire** | `reset` est le seul moyen d'écrire l'état ; sans lui, le polynôme précédent décrit un autre état |
+| Toute modification du champ, côté masses-tests | **Particule neuve obligatoire** (plus fort que `reset_predictors`) | EF-20 : le `dt` suggéré conservé dépend du passé. La particule neuve rend l'état fonction de `(x, v, champ)` seul, d'où l'égalité bit à bit avec une simulation lancée à `t_e` |
+| Rayon seul | **Facultatif** | La force ne change pas. Retenu quand même, chemin unique (§ 2) |
+
+**Pas d'essai** : `Ias15::reset` repart de `dt_init` = 0,01 j, ce que requiert aussi EF-20. La phrase « conserver le `dt`
+courant comme essai » de la règle 3 de [modele-dynamique.md](modele-dynamique.md#application-des-événements) est remplacée
+en conséquence. Coût : quelques pas massifs, 1 à 2 sous-pas supplémentaires par masse-test en moyenne.
+
+**Perte de précision à la coupe.** Coupe et reconstruction **sans aucun changement physique** contre exécution continue,
+scène 14 corps + 40 masses-tests, 1PN, 5 valeurs de `t_e`, pire écart :
+
+| Horizon | Massifs | Masses-tests | Perturbation de contrôle : 1 ulp sur x de la Lune | `TOL-50` |
+|---|---|---|---|---|
+| + 1 an | 1,5 × 10⁻³ m | 0,010 m | — | 0,1 m |
+| + 10 ans | 0,22 m (Lune) | 0,50 m | 0,30 m (Lune) | 5 m |
+| + 100 ans | 10,9 m (Lune) | 5,1 m | 3,7 m (Lune) | 100 m |
+
+Cause : `reset` et `ParticleState::new` perdent les résidus de sommation compensée, soit ≤ ½ ulp sur x et v, et le pas
+coupé redémarre la suite des pas. L'effet a l'ordre de grandeur **d'une erreur d'un ulp sur un seul corps**, et il est
+négligeable devant toute tolérance (`TOL-04` : 5 000 km à + 100 ans). La croissance est quadratique en temps (phase).
+La coupe seule ne dégrade pas la précision de façon mesurable.
+
+## 8. Écarts du code actuel à corriger
+
+Commit `f98a7a7`.
+
+| # | Lieu | Constat | Conséquence | Correctif |
+|---|---|---|---|---|
+| E1 | `crates/world/src/region/nbody.rs:350`, `crates/sim/src/ias15.rs:374` | Si le massif n'a pas dépassé `t_e`, `hard_sync` avance par `step_toward(t_e)`, qui **coupe en deux** dès que `2 dt > reste` ; s'il l'a dépassé, il repart du pas naturel qui contient `t_e`. Deux suites de pas différentes selon l'avance de production | Bits dépendants de la cadence (ENF-08, EF-03) dès que le premier chemin est pris et que l'avant-dernier pas naturel laisse un reste dans `(dt, 2 dt)` | Toujours `advance_to(t_e)` d'abord (§ 2, étape 1), ou produire des pas naturels au-delà de `t_e` dans `hard_sync` avant de reprendre. Test T11 |
+| E2 | `crates/sim/src/testmass/particle.rs:303`, `crates/sim/src/testmass/encounter.rs` (`body_shells`) | Sans primaire, le limiteur rend l'infini | Limiteur obligatoire (§ 2.5) inactif après retrait du Soleil. Mesuré sur 2 ans, masses-tests hors rencontre visée : 14 m contre 2,4 × 10⁻⁴ m, à `dt_max` = 32 j | Sans primaire, tout corps de GM > 0 est candidat. Coût mesuré : 26,6 contre 26,1 sous-pas par an et par masse-test. La marge de coquille n'a plus de sens |
+| E3 | `crates/world/src/region/nbody.rs:535`, `crates/sim/src/testmass/propagator.rs:827` | `restore` remet le massif mais ni `forces`, ni `massive_template`, ni table GM et rayons, ni `primary`, ni `solar_1pn`, ni la taille de l'anneau et des tampons | Annuler (EF-15) un retrait ou un GM : masses-tests sur le mauvais champ, corps et indices incohérents | Le snapshot porte le champ complet : GM, rayons, primaire, `ForceModel`. `restore` reconstruit l'anneau et les tampons à la bonne taille. Champs obligatoires, jamais de défaut |
+| E4 | `crates/world/src/region/nbody.rs:551` | `hash_into` ne hache ni GM ni rayons, alors que [validation.md](validation.md#déterminisme-enf-08) les exige. Le magasin les couvre seulement au niveau de `state_hash` | Une table de propagateur désynchronisée du magasin passe inaperçue | Ajouter GM, rayons, primaire, `solar_1pn`, `dt_max` au hachage de la région |
+| E5 | `crates/world/src/world.rs:501`, `crates/model/src/state_vector.rs:19` | Sans primaire, référence = origine du repère ; `distance_to_sun_m` reste un `f64` fini | Fausse distance au Soleil affichée (EF-10) | `Option` ou état « sans objet » pour le panneau |
+| E6 | [masses-tests-pas-decouples.md § 2.4](masses-tests-pas-decouples.md#24-pas-maximal--imposé-par-le-forçage-de-mercure) | `P/2,75` donne 31,98 j | La règle générale donnerait 16 j au nominal | Corrigé dans ce lot documentaire (§ 6.3) |
+
+## 9. Expériences (2026-11-04)
+
+Sonde hors dépôt sur un export de `f98a7a7`, hors arbre de travail, `--release`, avec trois crochets de mesure dans la copie :
+écriture de GM sans réinitialisation, particule neuve, limiteur sans primaire. Scène : 14 corps Horizons, T0 = 2026-01-01
+00:00 TDB, ε = 10⁻⁹. Découpage de référence : `t_e` = T0 + 137,3 j.
+
+| Exp. | Objet | Résultat |
+|---|---|---|
+| X1 | Coupe neutre, 5 `t_e` (+ 3,21, 33, 137,3, 512,77, 1001,9 j) | § 7 |
+| X2 | Bilans et dérives, 1PN coupé, 100 ans | § 4.2 |
+| X3 | Coniques après changement de GM : `f` = 0,75, 1,5, 2, 10, `e₀` = 0 et 0,2, Soleil seul + masse-test, ou Soleil + corps de GM 10⁻³ μ☉ | Masse-test : ≤ 2,8 × 10⁻¹² à 100,37 P', ≤ 9,2 × 10⁻¹¹ à 1000,37 P'. Massif : ≤ 4,3 × 10⁻¹² et ≤ 6,6 × 10⁻¹⁰ |
+| X4 | Mouvement rectiligne après retrait du seul corps attracteur, corps seul | 1,5 × 10⁻⁵ m à + 1 an ; 7,9 × 10⁻³ m à + 100 ans, |r| = 9,5 × 10¹³ m ; 108 pas (plafond `dt_max` massif) |
+| X5 | Convergence en `dt_max` | § 6.3 |
+| X6 | **REBOUND 5.2.2**, IAS15 par défaut, G = 1, masses = GM, état de départ à `t_e` identique, 1PN coupé | Tableau ci-dessous |
+| X7 | Masses extrêmes, 1PN actif, 15 s de calcul au plus | § 5.1 |
+
+| Cas REBOUND contre Pandora, pire corps | + 1 an | + 10 ans | + 20 ans | + 50 ans | + 100 ans | `TOL-20` |
+|---|---|---|---|---|---|---|
+| Retrait de Jupiter | 6,3 × 10⁻³ m | 0,19 m | 0,12 m | 0,72 m | 2,2 à 4,5 m | PASS |
+| Retrait du Soleil | 1,8 × 10⁻³ m | 2,1 m | 14 m | 107 m | 187 à 305 m | PASS |
+| Jupiter × 2 | 6,0 × 10⁻³ m | 0,26 m | 0,64 m | 3,0 m | 7,2 à 10 m | PASS |
+| Soleil × 1,5 | 2,7 × 10⁻³ m | 144 m | 132 m | 7,5 × 10⁴ km | 1,9 × 10⁸ km | + 1 an seulement |
+
+Les fourchettes à + 100 ans viennent de deux lancements REBOUND avec des points d'arrêt différents. À Soleil × 1,5, le pire
+corps est la Lune : orbites croisées, régime chaotique. Au-delà de ~20 ans, deux intégrateurs corrects divergent ; ce
+n'est pas une erreur. `TOL-20` ne s'y applique qu'à + 1 an.
+
+**NON VÉRIFIÉ** : réglage explicite d'ε dans REBOUND 5.2.2 (l'API de cette version n'a pas été retrouvée) ; la valeur par
+défaut ε = 10⁻⁹ et le critère de pas PRS23 sont supposés.
+
+## 10. Tests d'acceptation
+
+Tolérances : [tolerances.md](tolerances.md), statut P. Sauf mention, scène réelle 14 corps + 18 masses-tests de
+l'échantillon, `t_e` non aligné sur un pas ni un bloc, 1PN actif si le primaire existe.
+
+| # | Exigence | Protocole | Critère |
+|---|---|---|---|
+| T1 | CA-42, EF-20 | Retraits de Jupiter, Terre, Lune, Soleil. Comparer à `NBodyRegion::new` construite à `t_e` depuis l'état à `t_e` sans le corps, à + 1 an, massifs et masses-tests. Refaire avec 1 et 4 fragments | **Égalité bit à bit** |
+| T2 | CA-42 | Après retrait : absent de `publish`, `state_of` rend `None`, plus sélectionnable | Exact |
+| T3 | EF-14 | Tronçon `[T0, t_e]` avec et sans événement ; `S.t_tdb_s == t_e` ; états des corps restants égaux avant et après application | Égalité bit à bit |
+| T4 | ENF-07 | Les 7 événements du tableau du § 4.2 : bilan à `t_e` | `TOL-49` |
+| T5 | ENF-07 | Mêmes cas, 1PN coupé, 100 ans, tous les 0,1 an : `E'`, `L'`, `P'`, barycentre | `TOL-10` à `TOL-13` |
+| T6 | EF-14 | Conique : `f` et `e₀` de X3, massif et masse-test, à `t_e + 100,37 P'` et `t_e + 1000,37 P'`. Mutation : retard de 1 s doit échouer | `TOL-51` |
+| T7 | EF-20 | Soleil + un corps, retrait du Soleil : mouvement rectiligne uniforme, + 1 et + 100 ans. Corps seul : aucune division par accélération nulle | `TOL-52` |
+| T8 | ENF-08 | Coupe neutre contre continu, 5 `t_e` de X1, 40 masses-tests | `TOL-50` |
+| T9 | ENF-15 | REBOUND : retrait de Jupiter, retrait du Soleil, Jupiter × 2, + 1 et + 100 ans ; Soleil × 1,5, + 1 an. Fixture avec paramètres en en-tête, jamais régénérée par le simulateur | `TOL-20` |
+| T10 | EF-03 | Massifs avec et sans masses-tests, à travers un retrait puis un GM | Égalité bit à bit |
+| T11 | ENF-08 | Même journal avec tranches d'avance différentes, 1, 2, 4, 7 fragments, dont un `t_e` à un reste `(dt, 2 dt)` du pas naturel précédent (écart E1) | `state_hash` identique |
+| T12 | EF-15, EF-08 | Annuler un retrait et un GM, du Soleil compris : état, GM, rayons, primaire, 1PN, `dt_max`, indices, puis rejeu. Snapshot pris avant, restauré après | Égalité bit à bit, hachage compris |
+| T13 | EF-20 | Sans primaire : 1PN réellement coupé sur massifs et masses-tests (mutation : le laisser actif fait échouer T1) ; limiteur actif sur une masse-test en rencontre (compteur de sous-pas) | Exact |
+| T14 | EF-16 | Masse 0, −1, NaN, 2 × 10³³ kg, retrait du dernier corps massif, recouvrement avant P6 | Refus, `state_hash` inchangé |
+| T15 | § 6.2 | Après chaque événement et chaque `restore` : tables du propagateur, gabarit, état massif, magasin | Égalité bit à bit |
+| T16 | § 6.3 | Table de la règle `dt_max` sur les 11 cas (unitaire) ; puis masses-tests à la règle contre `dt_max` = 1 j, + 20 ans, sur le même massif, hors Soleil × 10 | Valeurs exactes ; `TOL-53` |
+| T17 | ENF-07 | 1PN actif, retrait d'une planète, Jupiter × 2, 100 ans | `TOL-14`, `TOL-12`, `TOL-13` |
+| T18 | § 5.2 | Conditions 1 à 5 de marquage : marquées si vraies, non marquées sinon, simulation non bloquée | Exact |
+
+`TOL-16`, `TOL-17` et `TOL-18` ne sont pas concernées : elles portent sur l'intégrateur, sans événement.
+
+## 11. Décisions à prendre
+
+Ces points sont repris dans le rapport à l'orchestrateur. Le recentrage n'en fait pas partie : EF-20 et la physique le
+tranchent.
+
+| # | Sujet | Options | Recommandation |
+|---|---|---|---|
+| O-1 | Plancher de masse (EF-16 ne refuse que ≤ 0) | A. Refus sous 1 kg, borne simple, et le retrait couvre le besoin. B. Refus seulement si GM n'est pas normal : le Soleil à GM = 10⁻³⁰⁰ échoue quand même au premier pas. C. Passer la masse-test ou la réaction en régime protégé : code en plus pour un cas sans usage | **A** |
+| O-2 | Recouvrement créé par un événement, avant le lot P6 | A. Refus explicite, levé par P6. B. Accepter sans détection : un corps traverse une sphère, et une masse-test dans un corps donne l'erreur de simulation de la règle 5 de [masses-tests-pas-decouples.md § 8](masses-tests-pas-decouples.md#8-mise-en-œuvre-native-lot-p3-2026-10-28) | **A** |
+| O-3 | Coût après un Soleil lourd : réalisme contre performance | A. Appliquer la règle `dt_max` : `TOL-53` tenu jusqu'à × 2. Sous-pas par masse-test : × 3,4 à Soleil × 1,5, × 4,2 à × 2, × 18 à × 10 (pas massifs × 21 à × 10). B. Garder 32 j : coût des sous-pas ~× 3 à Soleil × 2 quand même, mais 3,3 km à + 20 ans, `TOL-53` non tenu. C. Retirer des masses-tests après l'événement : perte de contenu | **A**, avec avertissement « précision des masses-tests non garantie » au-delà de × 2 |
+| O-4 | Saut de date (EF-07) après un événement massif | A. Le saut repart de Horizons, les modifications sont perdues, avec avertissement et confirmation. B. Refus tant que le journal contient un événement. C. Intégrer depuis l'état modifié : jusqu'à 100 ans de calcul | **A** : code actuel plus notification |
+| O-5 | Rendu sans Soleil | A. Noir physique : pas de source, marqueurs seuls. B. Lumière d'appoint marquée non physique | **A** (physique d'abord) ; hors de ce lot |

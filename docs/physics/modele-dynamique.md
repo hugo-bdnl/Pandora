@@ -1,6 +1,6 @@
 # Modèle dynamique
 
-_Version : 2026-10-11, complété le 2026-10-23 (indice du primaire dans `sim`, lot P1). Décisions d'entrée (non rediscutées) : Newton N-corps + correction 1PN du Soleil, IAS15 par défaut
+_Version : 2026-10-11, complété le 2026-10-23 (indice du primaire dans `sim`, lot P1) et le 2026-11-04 (événements sur un corps massif, lot P5b). Décisions d'entrée (non rediscutées) : Newton N-corps + correction 1PN du Soleil, IAS15 par défaut
 derrière l'interface `Integrator` (ADR-0002, ENF-10), détection de collision continue, événements appliqués entre deux
 pas (ADR-0005), SI float64, TDB, ICRF barycentrique (ADR-0003)._
 
@@ -229,12 +229,15 @@ moyens). Trois éléments, tous obligatoires :
 
 ## Application des événements
 
-Règles communes (EF-14, ADR-0005) :
+Règles communes (EF-14, ADR-0005) ; pour un corps massif, procédure complète, cas limites et tests :
+[evenements-corps-massifs.md](evenements-corps-massifs.md).
 
 1. Intégrer avec des pas normaux tant que `t + dt < t_e` ; puis `stepTo(t_e)`.
 2. Appliquer la fonction de l'événement à l'état au temps exact `t_e` (nouvel état, sans mutation).
-3. **Réinitialiser l'intégrateur** : la dérivée de l'accélération est discontinue, les `b`/`e` prédits sont faux. Remettre
-   `b = e = 0`, marquer « premier pas » (itération jusqu'à convergence, 12 au plus), conserver le `dt` courant comme essai.
+3. **Réinitialiser l'intégrateur** : remettre `b = e = 0`, marquer « premier pas » (itération jusqu'à convergence, 12 au
+   plus), repartir du pas d'essai `dt_init` (révision du 2026-11-04 : EF-20 exige l'identité avec une simulation lancée à
+   `t_e`, le `dt` courant n'est donc plus conservé). Le prédicteur n'influe pas sur la précision, le correcteur converge
+   ([evenements-corps-massifs.md § 7](evenements-corps-massifs.md#7-prédicteurs-ias15)).
 4. Ordre de plusieurs événements au même `t_e` : ordre du journal (stable), appliqués successivement avant le pas suivant.
 
 | Événement | Effet physique |
@@ -242,7 +245,7 @@ Règles communes (EF-14, ADR-0005) :
 | Modifier la masse (EF-16) | `μ ← G × m_saisie` ; position et vitesse inchangées. La quantité de mouvement totale change (injection de masse non physique, voulue) : le barycentre se met à dériver ; aucun recentrage. Rayon : voir ci-dessous. Étoile : [etoiles.md](etoiles.md) |
 | Modifier le rayon | `R ← R_saisi` ; la masse ne change pas ; détection de contact immédiate si deux sphères se recouvrent (impact à `t_e`) |
 | Modifier position / vitesse | Remplacement du vecteur (repère ICRF barycentrique ou relatif à un corps, conversion par translation, [README](README.md#repère)). Recouvrement → impact immédiat |
-| Supprimer (EF-20) | Retrait du corps ; aucun autre état modifié (pas de recentrage) ; si c'est le Soleil, le terme 1PN est désactivé |
+| Supprimer (EF-20) | Retrait du corps ; aucun autre état modifié (pas de recentrage), sans redistribution d'impulsion ni d'énergie ; si c'est le Soleil, le terme 1PN est désactivé et la région n'a plus de primaire ([evenements-corps-massifs.md § 5.3](evenements-corps-massifs.md#53-sans-primaire)) |
 | Faire apparaître (EF-21, EF-22) | Ajout avec l'état saisi ; masse-test ou massif selon le seuil ci-dessous |
 | Impact (simulation) | Fusion et bilan : [impacts.md](impacts.md) |
 
@@ -275,7 +278,7 @@ Validation à la frontière (EF-16, ENF-19) ; refus avec message si violé :
 
 | Grandeur | Refus si | Avertissement (non bloquant) si |
 |---|---|---|
-| Masse | non finie, ≤ 0, > 10³³ kg (≈ 500 M☉, au-delà de toute relation utilisée) | hors domaine stellaire ([etoiles.md](etoiles.md#domaines-de-validité-et-avertissements-ef-19)) |
+| Masse | non finie, ≤ 0, > 10³³ kg (≈ 500 M☉, au-delà de toute relation utilisée) ; < 1 kg si la décision O-1 l'adopte ([evenements-corps-massifs.md § 11](evenements-corps-massifs.md#11-décisions-à-prendre)) | hors domaine stellaire ([etoiles.md](etoiles.md#domaines-de-validité-et-avertissements-ef-19)) ; marquage complet : [evenements-corps-massifs.md § 5.2](evenements-corps-massifs.md#52-validation-et-marquage) |
 | Rayon | non fini, ≤ 0, > 10¹² m | rayon inférieur au rayon de Schwarzschild `2μ/c²` |
 | Position | non finie, `|r| > 10¹⁵ m` (~6 700 au) | — |
 | Vitesse | non finie, `|v| ≥ 0,1 c` | `v²/c² > 10⁻³` (hors domaine 1PN) |

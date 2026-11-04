@@ -104,11 +104,12 @@ L'erreur croît comme ~`dt^8,5` (mesure entre 32, 44 et 64 j).
 
 - **Règle R1 : `dt_max` = 32 j** (≈ P_Mercure / 2,75), constant. Marge contre `TOL-35` (1 km à + 100 ans) : ~190.
 - Règle générale (pour R1.1 et les scènes futures ; à appliquer au chargement et après tout événement qui modifie les
-  corps massifs) : `dt_max` = plus grande puissance de deux de jours ≤ `P_min / 2,75`, où `P_min` est la plus courte
-  période héliocentrique des corps massifs dont l'amplitude de reflet solaire `(μ_j/μ☉) a_j` dépasse 1 km (Mercure :
-  9,6 km). Le seuil de 1 km est une proposition de l'astrophysicist, dérivée de la loi d'échelle mesurée (erreur
-  proportionnelle à l'amplitude). Une Lune ou un satellite n'entre pas dans `P_min` : son forçage est quadripolaire,
-  ~4 × 10⁻¹⁵ m s⁻² à 1 au de la Terre, et le limiteur de rencontre (§ 2.5) le résout quand la masse-test s'approche.
+  corps massifs) : **remplacée le 2026-11-04** par la forme à période et amplitude de
+  [evenements-corps-massifs.md § 6.3](evenements-corps-massifs.md#63-dt_max-après-un-événement), plafonnée à 32 j (`P/2,75` donnait 31,98 j à
+  Mercure nominal, et l'amplitude n'y était pas prise en compte). Corps retenus : amplitude de reflet solaire
+  `(μ_j/μ☉) a_j` > 1 km (Mercure : 9,6 km), seuil proposé par l'astrophysicist. Une Lune ou un satellite n'y entre pas par
+  sa période propre : son forçage est quadripolaire, ~4 × 10⁻¹⁵ m s⁻² à 1 au de la Terre, et le limiteur de rencontre
+  (§ 2.5) le résout quand la masse-test s'approche.
 - Option non retenue par défaut (piste d3, § 4) : palier `dt_max` = 128 j pour une masse-test à plus de 20 au du
   Soleil (Kuiper : écart max 4,6 m à + 100 ans, mesuré).
 
@@ -162,8 +163,8 @@ plus ancien des temps courants des masses-tests ; aucun état au-delà de `T_v` 
 | Instant | Type | Exigence physique |
 |---|---|---|
 | Multiples de `dt_max` sur la grille (`t_g + k × 32 j`) : **frontières de fenêtre** | État commun naturel, sans coupe | Toutes les masses-tests y arrivent par construction (niveau 0). Point recommandé pour les snapshots et pour l'état de repli d'une collision |
-| Événement utilisateur qui modifie le champ massif (masse, position ou vitesse d'un corps massif, suppression, apparition d'un corps massif) ; impact massif–massif ; impact masse-test–massif | Synchronisation dure à `t_e` exact | Tous les sous-pas coupés à `t_e` ; état à `t_e` = vraie sortie d'intégrateur (EF-14) ; **réinitialisation du prédicteur de l'intégrateur massif** (règle 3 de [modele-dynamique.md § Application des événements](modele-dynamique.md#application-des-événements)) **et de toutes les masses-tests** (b = e = 0, « premier pas ») : les dérivées de la force sont discontinues pour les deux ; grille ré-ancrée en `t_e` |
-| Événement massif qui ne modifie aucune force (rayon d'un corps massif) | Synchronisation dure à `t_e`, sans réinitialisation des prédicteurs | Coupe à `t_e` (la détection de contact utilise le nouveau rayon à partir de `t_e`) ; grille ré-ancrée en `t_e` |
+| Événement utilisateur qui modifie le champ massif (masse, position ou vitesse d'un corps massif, suppression, apparition d'un corps massif) ; impact massif–massif ; impact masse-test–massif | Synchronisation dure à `t_e` exact | Tous les sous-pas coupés à `t_e` ; état à `t_e` = vraie sortie d'intégrateur (EF-14) ; **réinitialisation de l'intégrateur massif** (règle 3 de [modele-dynamique.md § Application des événements](modele-dynamique.md#application-des-événements)) **et de toutes les masses-tests**, particules neuves pour un événement utilisateur (précision du 2026-11-04, [evenements-corps-massifs.md § 7](evenements-corps-massifs.md#7-prédicteurs-ias15)) ; grille ré-ancrée en `t_e` |
+| Événement massif qui ne modifie aucune force (rayon d'un corps massif) | Synchronisation dure à `t_e` ; réinitialisation non nécessaire, permise (retenue pour garder un seul chemin, [evenements-corps-massifs.md § 2](evenements-corps-massifs.md#2-procédure-à-t_e), mesurée sans effet, `TOL-50`) | Coupe à `t_e` (la détection de contact utilise le nouveau rayon à partir de `t_e`) ; grille ré-ancrée en `t_e` |
 | Événement sur une masse-test (apparition, suppression, modification) | Seule cette masse-test | Les autres masses-tests ne sont ni coupées ni modifiées (indépendance, D5) ; **pas de ré-ancrage** ; la nouvelle masse-test part de `t_e` avec b = 0 et le pas d'essai du § 2.3, et se réaligne seule sur la grille |
 | Saut de date (EF-07) | Nouveau scénario | Nouvelle origine `t_g` |
 | Snapshots | Pris à un état commun (frontière de fenêtre ou synchronisation dure) | Pour que restaurer puis rejouer soit identique bit à bit (EF-08, EF-15), l'état restauré doit contenir, par masse-test : x, v et leurs résidus compensés, b et e du prédicteur (21 + 21 valeurs), `dt` suggéré, `dt` précédent, indicateur « premier pas » (≈ 52 float64, soit ≈ 4,2 Mo pour 10⁴ ; le budget actuel suppose 1,2 Mo : **à arbitrer par l'architecture**, déjà prévu par ADR-0008, conséquence « état interne entre pas ») |

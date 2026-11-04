@@ -14,6 +14,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | [constantes.md](constantes.md) | Constantes fondamentales, paramètres des 14 corps R1 (GM, rayons, densités), position galactique et magnitudes du Soleil (ENF-21, CA-62), sources et incertitudes |
 | [modele-dynamique.md](modele-dynamique.md) | Équations du mouvement, terme 1PN, réglages IAS15, détection de collision, application des événements, tir visé |
 | [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md) | Masses-tests à pas découplés (D21) : blocs dyadiques, `dt_max`, limiteur de rencontre, points de synchronisation, pistes de réduction du coût |
+| [evenements-corps-massifs.md](evenements-corps-massifs.md) | Modification et retrait d'un corps massif (P5b) : procédure à `t_e`, repère sans recentrage, bilans, cas limites, Soleil retiré, `dt_max` après événement, prédicteurs, tests d'acceptation, `TOL-49` à `TOL-53` |
 | [impacts.md](impacts.md) | Fusion, bilan d'énergie, cratère (Collins et al. 2005), régimes (Leinhardt & Stewart 2012), débris, limite de Roche |
 | [etoiles.md](etoiles.md) | Relations masse–luminosité, masse–rayon, masse–température (Eker et al. 2018), couleur, domaines de validité |
 | [catalogue-etoiles.md](catalogue-etoiles.md) | Fond de ciel E1.1 (EF-43, CA-63) : Gaia DR3 G ≤ 10 + complément Hipparcos (K6), licences, bande V commune, propagation des positions, distances |
@@ -121,10 +122,10 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | EF-12 bascule d'échelle | Hors physique (rendu seul) ; [modele-dynamique.md § Déterminisme](modele-dynamique.md#déterminisme) |
 | EF-14 événement à t_e exact | [modele-dynamique.md § Événements](modele-dynamique.md#application-des-événements) |
 | EF-15 annulation | [modele-dynamique.md § Snapshots](modele-dynamique.md#snapshots-et-reprise) |
-| EF-16 paramètres modifiables | [modele-dynamique.md § Événements](modele-dynamique.md#application-des-événements), [modele-dynamique.md § Bornes](modele-dynamique.md#bornes-physiques-des-saisies) |
+| EF-16 paramètres modifiables | [modele-dynamique.md § Événements](modele-dynamique.md#application-des-événements), [modele-dynamique.md § Bornes](modele-dynamique.md#bornes-physiques-des-saisies), [evenements-corps-massifs.md](evenements-corps-massifs.md) |
 | EF-17 rayon après changement de masse | [modele-dynamique.md § Rayon](modele-dynamique.md#rayon-après-changement-de-masse) |
 | EF-18, EF-19 étoiles | [etoiles.md](etoiles.md) |
-| EF-20 suppression | [modele-dynamique.md § Événements](modele-dynamique.md#application-des-événements) |
+| EF-20 suppression (CA-42) | [evenements-corps-massifs.md](evenements-corps-massifs.md) |
 | EF-21 apparition, seuil masse-test | [modele-dynamique.md § Seuil](modele-dynamique.md#seuil-masse-test--corps-massif-ef-21) |
 | EF-22 trajectoire libre | Ce fichier § Repère |
 | EF-23 trajectoire visée | [modele-dynamique.md § Tir visé](modele-dynamique.md#tir-visé-ef-23) |
@@ -167,6 +168,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | Housen & Holsapple 2011 (masse éjectée en cratérisation), cité via L&S 2012 | [impacts.md](impacts.md#débris-indicatifs-ef-29) | Non utilisé en R1 |
 | Classement de `Math.sqrt` dans ECMA-262 | [modele-dynamique.md](modele-dynamique.md#déterminisme) | Aucune sur un même moteur |
 | Unité de `GMSDOT` dans l'en-tête DE440 | [constantes.md](constantes.md) | Grandeur ignorée en R1 |
+| Réglage explicite d'ε dans REBOUND 5.2.2 (valeur par défaut supposée) | [evenements-corps-massifs.md](evenements-corps-massifs.md#9-expériences-2026-11-04) | À lever avant de figer la fixture T9 |
 | Écart des bandes passantes Gaia DR2 / DR3 pour M_G☉ = 4,67 | [constantes.md](constantes.md#magnitudes-du-soleil-ca-62) | Contrôle seulement (la bande de référence est V) |
 | Volume et page de [GRAV22] (A&A 657:L12) | [constantes.md](constantes.md) | Aucune (valeur retenue : [GRAV21]) |
 | Licence de la nouvelle réduction Hipparcos et des distances de Bailer-Jones et al. 2021 | [catalogue-etoiles.md](catalogue-etoiles.md) | Non utilisées |

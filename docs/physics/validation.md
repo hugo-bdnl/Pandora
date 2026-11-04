@@ -225,6 +225,25 @@ configuration du test, ~1,6 × au pire de l'oracle : à surveiller.
 | EF-29b | Masse-test R = 1 km, ρ = 3000 kg m⁻³, survol de la Terre au péricentre 0,9 × `a_fluide` (`a_fluide` = 19 166 km pour ρ_s = 3000, ρ_Terre = 5513) → avertissement ; au péricentre 1,1 × `a_fluide` → aucun | Exact |
 | EF-14 | Événement planifié à `t_e` arbitraire (non aligné sur un pas) : l'état passé à la fonction d'événement a `t == t_e` (égalité float64) | Exact |
 
+## Événements sur un corps massif (EF-16, EF-20, CA-41, CA-42)
+
+Protocoles et critères complets : [evenements-corps-massifs.md § 10](evenements-corps-massifs.md#10-tests-dacceptation). Synthèse :
+
+| Contrôle | Protocole | Seuil |
+|---|---|---|
+| Identité EF-20 | Retrait contre `NBodyRegion::new` à `t_e` sans le corps, massifs et masses-tests | Égalité bit à bit |
+| Continuité | État des corps restants à `t_e`, avant et après application | Égalité bit à bit |
+| Bilan | `E`, `L`, `P` avant et après contre la formule | `TOL-49` |
+| Conservation après `t_e` | Nouvelles valeurs, 1PN coupé, 100 ans | `TOL-10` à `TOL-13` |
+| Coupe neutre | Coupe sans changement contre continu | `TOL-50` |
+| Conique après GM | `t_e + 100,37 P'`, `t_e + 1000,37 P'`, jamais un nombre entier de périodes | `TOL-51` |
+| Retrait de l'attracteur | Mouvement rectiligne uniforme | `TOL-52` |
+| Oracle | REBOUND après retrait de Jupiter, retrait du Soleil, Jupiter × 2 | `TOL-20` |
+| Masses-tests après événement | Règle `dt_max` contre 1 j | `TOL-53` |
+| Annulation | EF-15 sur retrait et GM, champ complet restauré | Égalité bit à bit |
+
+La comparaison à Horizons (`TOL-01` à `TOL-06`) ne s'applique qu'à un journal sans événement.
+
 ## Déterminisme (ENF-08)
 
 | Test | Protocole | Critère |
