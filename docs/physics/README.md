@@ -18,6 +18,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | [impacts.md](impacts.md) | Fusion, bilan d'énergie, cratère (Collins et al. 2005), régimes (Leinhardt & Stewart 2012), débris, limite de Roche |
 | [etoiles.md](etoiles.md) | Relations masse–luminosité, masse–rayon, masse–température (Eker et al. 2018), couleur, domaines de validité |
 | [catalogue-etoiles.md](catalogue-etoiles.md) | Fond de ciel E1.1 (EF-43, CA-63) : Gaia DR3 G ≤ 10 + complément Hipparcos (K6), licences, bande V commune, propagation des positions, distances |
+| [arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md) | Fermeture des masses-tests sur le jeu complet : cause (13 perturbateurs SB441-N16 absents), erreur réelle en production, options et recommandation pour CA-26 (décision owner en attente) |
 | [masses-tests-donnees.md](masses-tests-donnees.md) | Liste des 10⁴ masses-tests réelles (P-3), comètes et forces non gravitationnelles, politique d'époques (K5) avec fenêtres de rencontre, contrôles au build, `TOL-38` à `TOL-40`, `TOL-48` |
 | [rendu-photometrie.md](rendu-photometrie.md) | Rendu R2 : atmosphère (verdict sur la référence Monte-Carlo de B6, terme sol–ciel manquant), loi photométrique des anneaux de Saturne (Salo & French 2010), point zéro V en lux |
 | [validation.md](validation.md) | Plage de T0, protocoles de test (Horizons, Kepler, conservation, collisions, déterminisme, REBOUND) |
@@ -147,7 +148,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | ENF-12 sources des constantes | [constantes.md](constantes.md) (chaque valeur porte sa source) |
 | ENF-15 oracle REBOUND | [validation.md § REBOUND](validation.md#oracle-rebound-enf-15) |
 | ENF-19 import sûr (valeurs extrêmes) | [modele-dynamique.md § Bornes](modele-dynamique.md#bornes-physiques-des-saisies) |
-| EF-03 masses-tests réelles (E1.1, P-3, K5) | [masses-tests-donnees.md](masses-tests-donnees.md) |
+| EF-03 masses-tests réelles (E1.1, P-3, K5) | [masses-tests-donnees.md](masses-tests-donnees.md), [arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md) |
 | EF-43 fond de ciel (CA-63, K6) | [catalogue-etoiles.md](catalogue-etoiles.md) |
 | ENF-21 position galactique (CA-50) | [constantes.md § Soleil dans la Galaxie](constantes.md#soleil-dans-la-galaxie-enf-21-ca-50) |
 | CA-62 photométrie du Soleil | [constantes.md § Magnitudes du Soleil](constantes.md#magnitudes-du-soleil-ca-62), [catalogue-etoiles.md § 4 bis](catalogue-etoiles.md#4-bis-bande-photométrique-commune) |

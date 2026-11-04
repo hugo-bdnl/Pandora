@@ -1,7 +1,7 @@
 # Masses-tests réelles : liste, sources, politique d'époques (EF-03, P-3, K5)
 
 _Version : 2026-10-20 (lot A1 de la spec 003), corrigée le 2026-10-21 après revue adverse (rencontres proches, exclusion des
-sources non JPL#, fermeture au build, grille des comètes), puis le 2026-11-04 après revue physique du lot P4b (domaine intra-jour, ancre de grille, provenance, 2P `K273/26`). Propriétaire : `astrophysicist`. Utilisateur : P2 (physics-dev, données
+sources non JPL#, fermeture au build, grille des comètes), puis le 2026-11-04 après revue physique du lot P4b (domaine intra-jour, ancre de grille, provenance, 2P `K273/26`) et après l'arbitrage CA-26 ([arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md)). Propriétaire : `astrophysicist`. Utilisateur : P2 (physics-dev, données
 initiales des masses-tests). Le schéma d'intégration des masses-tests est celui de
 [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md) ; ce fichier ne traite que des **données**._
 
@@ -35,14 +35,16 @@ Troyens, Centaures, objets transneptuniens, comètes), les plus gros (H le plus 
 | Comètes périodiques numérotées | `sb-kind=c`, `sb-ns=n`, `prefix = P` (les 9 comètes `D/`, disparues, sont exclues) | 610 (601 P + 9 D) | **601 (toutes)** | — |
 | **Total** | | | **10 000** | |
 
+**Composition effective de `data/testmasses/full/`** (2026-11-04) : 975 PHA, 1 024 autres géocroiseurs, 300 aréocroiseurs, **5 356** objets de ceinture, 500 Troyens, 214 Centaures, 1 048 transneptuniens, **583** comètes. Le tableau ci-dessus décrit la sélection ; 19 objets ont ensuite été exclus (`full/exclusions.txt` : 101955 Bennu ; 18 comètes, 2 par la source, 16 sans tableau d'états) et remplacés par les suivants de la ceinture, selon la règle des populations « toutes » ci-dessous.
+
 Règles :
 
 - Ordre de tri déterministe : H croissant, puis numéro croissant à H égal. Les seuils H ci-dessus sont ceux observés le
   2026-10-20 ; la base évolue (nouvelles numérotations) : **la liste est figée au build** avec la date de requête et
   `signature.version` de [SBQ], puis versionnée avec les données.
 - Les PHA incluent les objets d'intérêt pour les scénarios d'impact (p. ex. 99942 Apophis, 65803 Didymos, vérifiés
-  présents dans [SBQ] le 2026-10-20). **101955 Bennu est exclu** (source Horizons non JPL#, § 3.4) et remplacé par le
-  PHA suivant dans l'ordre de tri ; le nombre de PHA retenus reste 976. Un objet non numéroté (désignation provisoire) n'entre pas dans la
+  présents dans [SBQ] le 2026-10-20). **101955 Bennu est exclu** (source Horizons non JPL#, § 3.4) et remplacé selon la règle des
+  populations « toutes » ci-dessous ; le nombre de PHA retenus est donc 975. Un objet non numéroté (désignation provisoire) n'entre pas dans la
   liste ; s'il est souhaité, il s'ajoute à la main en remplacement du dernier objet de la ceinture principale.
 - Les planètes naines transneptuniennes (Éris, Hauméa, Makémaké…) sont des masses-tests : leur attraction est ignorée,
   comme pour les ~340 astéroïdes de DE440 absents du modèle ; l'effet est déjà dans `TOL-03` à `TOL-05`.
@@ -187,7 +189,7 @@ Lecture :
    Seuils : `TOL-40` (sans paramètre non gravitationnel), `TOL-39` avec `Δt` = longueur de l'intervalle (avec). Une
    fermeture qui échoue signale une rencontre non listée ou une donnée incohérente : l'intervalle est **coupé en deux**
    par une époque Horizons supplémentaire (au plus 4 coupes, soit ≥ ~23 j) ; si l'échec persiste, l'objet est remplacé
-   (sans paramètre non gravitationnel) ou signalé (avec). Coût : ~10⁴ objets × 100 ans propagés, soit l'équivalent de
+   (sans paramètre non gravitationnel) ou signalé (avec). **Sur `full/` (2026-11-04) : 2 863 propagations dépassent sur 1 506 objets, à 97 % à cause des 13 perturbateurs SB441-N16 absents du modèle ; cette règle de remplacement ne doit pas s'appliquer à ces objets tant que l'owner n'a pas tranché, voir [arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md).** Coût : ~10⁴ objets × 100 ans propagés, soit l'équivalent de
    100 années simulées de la scène de référence (minutes, pas d'appel réseau).
 3. Contrôle de cohérence des fenêtres, **sens avant seulement** : pour chaque paire de jours consécutifs d'une fenêtre,
    l'état du second jour doit être retrouvé par propagation d'un jour vers l'avant depuis le premier, à mieux que le seuil
@@ -208,7 +210,7 @@ rencontre traversée atteint ~800 km, mesuré sur Apophis 2029). Volumes calcul�
 | Option | Volume | Erreur maximale à T0 (mesurée, § 3.3) | Coût de propagation au démarrage | Recommandation |
 |---|---|---|---|---|
 | A. Grille journalière pour tous | 17,7 Go | 0 (Horizons) | Nul | Rejeter (K5) |
-| **B. Annuelle (astéroïdes) + 32 j (comètes) + fenêtres** | **≤ 86 Mo** | Astéroïdes sans force non gravitationnelle 0,21 km ; Yarkovsky 1,9 km ; Apophis 2029 0,44 km (T0 dans un jour de fenêtre : 0,58 km, `TOL-48`, § 4) ; comètes 9,0 km | 10⁴ masses-tests sur ≤ 183 j (comètes ≤ 16 j) ; ordre de grandeur ≤ 0,5 s d'après le prototype TS (~1 s par an simulé en mode B), **à mesurer en P3** contre ENF-03 (≤ 5 s) | **Recommandée** |
+| **B. Annuelle (astéroïdes) + 32 j (comètes) + fenêtres** | **≤ 86 Mo** | Échantillon de 31 objets : astéroïdes sans force non gravitationnelle 0,21 km ; Yarkovsky 1,9 km ; Apophis 2029 0,44 km (T0 dans un jour de fenêtre : 0,58 km, `TOL-48`, § 4) ; comètes 9,0 km. **Jeu complet, mesuré le 2026-11-04 : astéroïdes médiane 0,017 km, p99,9 1,53 km, max 64,1 km ; comètes jusqu'à ~14 000 km (205P-B)**, [arbitrage-ca26-fermeture.md § 3.1](arbitrage-ca26-fermeture.md#31-écart-réel-en-production-sur-full) | 10⁴ masses-tests sur ≤ 183 j (comètes ≤ 16 j) ; ordre de grandeur ≤ 0,5 s d'après le prototype TS (~1 s par an simulé en mode B), **à mesurer en P3** contre ENF-03 (≤ 5 s) | **Recommandée** |
 | C. Annuelle pour tous + fenêtres | ≤ 50 Mo (48,5 + 1,1) | Comètes jusqu'à 1 390 km (67P, périhélie de 1976) ; astéroïdes comme B | Comme B, comètes ≤ 183 j | Si ~36 Mo comptent plus que l'exactitude des comètes au périhélie |
 | D. Mensuelle (30,4 j) pour tous + fenêtres | ~592 Mo (582 + bords 9,7 + fenêtres) | Astéroïdes ≤ 0,01 km (Apophis, ≤ 16 j) ; comètes 9,0 km | ≤ 16 j, ~12 fois moins qu'en B | Seulement si le démarrage mesuré en B dépasse ENF-03 |
 
@@ -233,7 +235,7 @@ Horizons direct). L'état stocké doit être celui de la requête directe à `±
 2. **Jambe arrière** : les dates `< E_sol` découpées en **segments qui ne contiennent aucune rencontre** (bornes : les
    fenêtres) ; une requête par segment et une par fenêtre, chacune commençant à sa première date. Le chemin
    `E_sol → début du segment` est la trajectoire directe ; l'aller-retour restant ne traverse aucune rencontre (biais
-   attendu ≤ ~0,5 km, mesuré 0,52 km sur 45 ans pour Apophis 2028 et 0,09 km pour Didymos ; jours de fenêtre 40–60 m).
+   attendu ≤ ~0,5 km, mesuré 0,52 km sur 45 ans pour Apophis 2028 et 0,09 km pour Didymos ; jours de fenêtre 40–60 m). **Sous-estimé : jusqu'à 8,8 km mesurés sur `full/` (244P), [arbitrage-ca26-fermeture.md § 2.3](arbitrage-ca26-fermeture.md#23-les-cas-restés-inexpliqués).**
 3. Coût (mesuré le 2026-10-28 avec `tools/data/`, [ADR-0019](../adr/0019-masses-tests-binaire-f64-hors-git.md)) : 3 requêtes par objet sans rencontre (une requête d'une date qui lit `E_sol` et le drapeau dans l'en-tête, jambe avant, jambe arrière), 2 pour une comète dont `E_sol` précède 1976, +1 par fenêtre ; un objet avec fenêtre n'a pas de requête de sonde (l'en-tête vient de sa première requête de fenêtre). Échantillon : 50 requêtes pour 16 des 18 objets, soit 3,1 par objet. Latence mesurée : 1,16 à 2,41 s par requête (moyenne 1,67 s sur 8 requêtes séquentielles de 1 à 653 dates), donc au-dessus de la cadence de 1 s : le débit est celui du serveur. Extraction des 10 000 objets : ≈ 31 000 requêtes (29 000 à 35 000, selon la part d'objets à rencontres), soit **≈ 14 h** (9 à 23 h avec 1,2 à 2,4 s par requête). Prédire `E_sol` pour supprimer aussi la sonde des autres objets est impossible : l'époque de l'orbite dans SBDB (2461200.5 le 2026-10-28 pour 99942, 433, 15 et 911) n'est pas celle de la solution qu'utilise Horizons (2459215.5, 2453311.5, 2457933.5, 2458516.5).
 4. Le contrôle de fermeture (§ 3.4 point 2) détecte une violation : sur Apophis P2, `bord de fenêtre 2029-04-16 → E_2029`
    s'écarte de ~222 km de l'état stocké. Un objet sans paramètre non gravitationnel remplacé pour cette cause serait une
@@ -271,7 +273,7 @@ liste).
 |---|---|---|
 | CA-25 (volet masses-tests) | Liste figée : 10 000 objets, composition du § 2, date de requête et version [SBQ] consignées ; source Horizons et date d'extraction par objet | Égalité |
 | Source des états | § 3.4 point 1 : aucune source autre que « JPL#… » dans les données ; 101955 Bennu absent | Égalité |
-| Fermeture | § 3.4 point 2 : tous les objets, toutes les paires d'époques consécutives hors fenêtre | `TOL-40`, `TOL-39` |
+| Fermeture | § 3.4 point 2 : tous les objets, toutes les paires d'époques consécutives hors fenêtre | `TOL-40`, `TOL-39` ; **en échec sur `full/`, à trancher : [arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md)** |
 | Fenêtres de rencontre | Chaque rencontre `cad.api` < 0,05 au d'un objet de la liste a sa fenêtre ; Apophis : T0 = 2029-01-01, état dérivé depuis le bord 2029-04-12 et non depuis `E_2029` | Présence ; `TOL-39` |
 | Cohérence des fenêtres | § 3.4 point 3 : toutes les paires de jours de fenêtre, sens avant | `TOL-48` |
 | Exactitude des états dérivés (découpage retenu le 2026-11-04) | Comme § 3.3, contre Horizons, 3 époques, dont Apophis 2029. **Deux niveaux** : les 18 objets de l'échantillon dans `nextest` (2P par fermeture contre l'état stocké, O-2) ; au moins 30 objets sur `full/` en test `--ignored`. La **fermeture § 3.4 sur tous les objets et toutes les paires** (ligne Fermeture) est obligatoire avant de déclarer CA-26 ; les deux niveaux ne la remplacent pas | `TOL-38`, `TOL-39` |
