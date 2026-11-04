@@ -1,13 +1,9 @@
 //! Façade `World` : régions, temps, snapshots (ADR-0013, ADR-0015), fil de simulation. Sans GPU.
 #![forbid(unsafe_code)]
-#![allow(
-    dead_code,
-    unused_variables,
-    unreachable_code,
-    clippy::diverging_sub_expression
-)] // squelette L0 : corps `unimplemented!()`, à retirer par le lot propriétaire
 
+mod classify;
 pub mod error;
+pub mod event_status;
 pub mod frame_state;
 pub mod host;
 pub mod region;
@@ -16,8 +12,11 @@ pub mod solar_build;
 pub mod time;
 mod time_travel;
 pub mod world;
+mod world_events;
 
+pub use classify::EventClass;
 pub use error::WorldError;
+pub use event_status::{EventStatus, JumpLoss, MASSIVE_UNSUPPORTED_KEY, ReplaySlice, SkipReason};
 pub use frame_state::{FrameState, ObjectSample};
 pub use host::{HostCommand, HostHandle, HostNotice, spawn};
 pub use region::{

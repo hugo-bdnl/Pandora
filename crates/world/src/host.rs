@@ -16,6 +16,7 @@
 //! par la cible (ADR-0009).
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
@@ -33,11 +34,11 @@ use crate::error::WorldError;
 use crate::frame_state::FrameState;
 use crate::snapshots::SnapshotStats;
 use crate::time::{RANGE_MAX_TDB_S, SimClock, check_range_tdb_s};
-use crate::world::World;
+use crate::world::{AdvanceReport, World};
 
 /// Plus grande tranche d'avance sous un même verrou : le bloc de masses-tests de 32 jours (ADR-0009), pour que le fil
 /// de présentation ne soit jamais retenu plus que le calcul d'un bloc.
-const SLICE_MAX_S: f64 = 32.0 * 86_400.0;
+pub(crate) const SLICE_MAX_S: f64 = 32.0 * 86_400.0;
 /// Sommeil du fil de simulation quand il est en avance suffisante (réveillé par un ordre).
 const IDLE: Duration = Duration::from_millis(1);
 /// Temps maximal que la présentation laisse au fil de simulation pour lâcher le verrou (un quart d'image à 60 Hz).
@@ -69,8 +70,13 @@ pub enum HostCommand {
     /// EF-08 : retour à `t` par snapshot, `t` entre l'ancre et l'instant courant du monde. Aller vers le futur est
     /// refusé (`world-rewind-to-future`) : le futur passe par l'horloge ou par `Jump`.
     Rewind(f64),
-    /// EF-07 : saut à une date TDB de la plage, nouvelle ancre.
+    /// EF-07 : saut à une date TDB de la plage, nouvelle ancre. Le saut repart des données Horizons : s'il perdrait des
+    /// événements ou des objets ajoutés à l'exécution, il est REJETÉ (`world-jump-drops-runtime-objects`, qui nomme ce
+    /// qui serait perdu), le monde inchangé. `JumpConfirmed` le confirme (D57).
     Jump(f64),
+    /// EF-07 avec confirmation explicite (D57) : comme `Jump`, mais le journal et les objets ajoutés sont abandonnés ;
+    /// une notice (`HostNotice::Notice`, même clé) nomme ce qui a été perdu.
+    JumpConfirmed(f64),
     Export(PathBuf),
     Import(PathBuf),
     Shutdown,
@@ -80,6 +86,18 @@ pub enum HostCommand {
 pub enum HostNotice {
     EventApplied(EventId),
     Report(EventId, Report),
+    /// Un événement du journal est devenu inapplicable (ADR-0021 règle 6) : il reste au journal, l'état est celui d'avant
+    /// lui. `key` et `args` : le motif (`SkipReason`).
+    EventSkipped {
+        event: EventId,
+        key: MessageKey,
+        args: Vec<(String, String)>,
+    },
+    /// Information sans refus (ex. ce qu'un saut confirmé a perdu).
+    Notice {
+        key: MessageKey,
+        args: Vec<(String, String)>,
+    },
     Imported(Vec<ImportWarning>),
     Exported(PathBuf),
     Progress {
@@ -108,6 +126,8 @@ struct Shared {
     world: Mutex<World>,
     cache: Mutex<Cache>,
     notices: Mutex<Vec<HostNotice>>,
+    /// Omissions déjà signalées (objet ou `None` pour l'échec total, clé de la cause) : une notice par couple.
+    reported: Mutex<BTreeSet<(Option<u64>, &'static str)>>,
     /// Dernier instant demandé par la présentation (`latest_into`), bits d'un `f64`.
     present_bits: AtomicU64,
     /// Instant de l'ancre (T0 ou dernier saut), bits d'un `f64` : le retour arrière ne va pas avant.
@@ -142,16 +162,77 @@ fn try_lock<T>(m: &Mutex<T>) -> Option<MutexGuard<'_, T>> {
     }
 }
 
-/// Échantillonne `world` à `t_present_tdb_s` dans `out`. Rend vrai si l'image est à cet instant exact ; sinon (instant
-/// pas encore produit, déjà élagué, non fini) l'image est celle de l'instant courant du monde.
-fn sample(world: &World, t_present_tdb_s: f64, out: &mut FrameState) -> bool {
-    if t_present_tdb_s.is_finite()
-        && t_present_tdb_s <= world.time_tdb_s()
-        && world.publish(t_present_tdb_s, out).is_ok()
-    {
-        return true;
+/// Clé de notice : un objet de l'image publiée est omis (instant illisible pour lui seul).
+pub const NOTICE_PUBLISH_OBJECT_OMITTED: &str = "world-publish-object-omitted";
+/// Clé de notice : l'image n'a pu être publiée pour aucun objet, même à l'instant du monde (image vide).
+pub const NOTICE_PUBLISH_FAILED: &str = "world-publish-failed";
+
+/// Pousse une notice en file (bornée à `MAX_PENDING_NOTICES`, les plus anciennes tombent).
+fn push_shared(shared: &Shared, notice: HostNotice) {
+    let mut pending = lock(&shared.notices);
+    pending.push(notice);
+    let excess = pending.len().saturating_sub(MAX_PENDING_NOTICES);
+    pending.drain(..excess);
+}
+
+/// Remonte une omission de `publish` : une notice par objet et par cause (pas à chaque image). `object` est `None` pour
+/// l'échec total du repli. Aucune erreur n'est avalée en silence (règle projet).
+///
+/// La consignation `log::warn!` / `log::error!` demandée n'est pas câblée : `pandora-world` ne dépend pas de `log`
+/// (`crates/world/Cargo.toml` et `Cargo.lock`, hors du périmètre de ce lot) ; la notice hôte est la trace.
+fn report_publish_error(shared: &Shared, object: Option<ObjectId>, e: &WorldError) {
+    let cause = e.message_key();
+    let first = lock(&shared.reported).insert((object.map(|o| o.0), cause));
+    if !first {
+        return;
     }
-    let _ = world.publish(world.time_tdb_s(), out);
+    let mut args = e.message_args();
+    args.insert(0, ("cause".to_owned(), cause.to_owned()));
+    let key = match object {
+        Some(o) => {
+            args.insert(0, ("object".to_owned(), o.0.to_string()));
+            NOTICE_PUBLISH_OBJECT_OMITTED
+        }
+        None => NOTICE_PUBLISH_FAILED,
+    };
+    push_shared(
+        shared,
+        HostNotice::Notice {
+            key: MessageKey::from_static(key),
+            args,
+        },
+    );
+}
+
+/// Échantillonne `world` à `t_present_tdb_s` dans `out`. Rend vrai si l'image est à cet instant exact ; sinon (instant
+/// pas encore produit, déjà élagué, non fini) l'image est celle de l'instant courant du monde. Les objets omis et
+/// l'échec total sont remontés en notice (`report_publish_error`).
+fn sample(shared: &Shared, world: &World, t_present_tdb_s: f64, out: &mut FrameState) -> bool {
+    if t_present_tdb_s.is_finite() && t_present_tdb_s <= world.time_tdb_s() {
+        match world.publish_reporting(t_present_tdb_s, out) {
+            Ok(omitted) => {
+                for (id, e) in &omitted {
+                    report_publish_error(shared, Some(*id), e);
+                }
+                return true;
+            }
+            Err(e) => report_publish_error(shared, None, &e),
+        }
+    }
+    // `publish_reporting` n'échoue en entier que si l'instant est illisible pour tous les objets. Même alors `out` est
+    // déjà remis à zéro (images vides) : on ne garde pas d'état ancien, mais l'échec est signalé.
+    match world.publish_reporting(world.time_tdb_s(), out) {
+        Ok(omitted) => {
+            for (id, e) in &omitted {
+                report_publish_error(shared, Some(*id), e);
+            }
+        }
+        Err(e) => {
+            out.objects.clear();
+            out.test_mass_positions.clear();
+            report_publish_error(shared, None, &e);
+        }
+    }
     false
 }
 
@@ -176,6 +257,7 @@ pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandl
         world: Mutex::new(world),
         cache: Mutex::new(cache),
         notices: Mutex::new(Vec::new()),
+        reported: Mutex::new(BTreeSet::new()),
         stop: AtomicBool::new(false),
         clock: Mutex::new(SimClock::new(t0, 0.0)),
         started: Instant::now(),
@@ -216,7 +298,7 @@ impl HostHandle {
             .present_bits
             .store(t_present_tdb_s.to_bits(), Ordering::Release);
         if let Some(world) = try_lock(&self.shared.world) {
-            return sample(&world, t_present_tdb_s, out);
+            return sample(&self.shared, &world, t_present_tdb_s, out);
         }
         // Le fil de simulation tient le verrou entre deux tranches (à 5 ans/s il produit sans relâche) : on le prévient
         // et on lui laisse au plus PRESENTER_PATIENCE pour finir sa tranche, sans jamais attendre davantage.
@@ -231,7 +313,7 @@ impl HostHandle {
             .presenter_waiting
             .store(false, Ordering::Release);
         if let Some(world) = locked {
-            return sample(&world, t_present_tdb_s, out);
+            return sample(&self.shared, &world, t_present_tdb_s, out);
         }
         out.clone_from(&lock(&self.shared.cache).frame);
         false
@@ -354,10 +436,7 @@ impl Worker {
     }
 
     fn push(&self, notice: HostNotice) {
-        let mut pending = lock(&self.shared.notices);
-        pending.push(notice);
-        let excess = pending.len().saturating_sub(MAX_PENDING_NOTICES);
-        pending.drain(..excess);
+        push_shared(&self.shared, notice);
     }
 
     fn reject(&self, e: &WorldError) {
@@ -426,7 +505,10 @@ impl Worker {
         let slice_end_tdb_s = target_tdb_s.min(world.time_tdb_s() + SLICE_MAX_S);
         let begun = Instant::now();
         match world.advance_to(slice_end_tdb_s) {
-            Ok(_) => world.account_compute(begun.elapsed().as_secs_f64()),
+            Ok(report) => {
+                world.account_compute(begun.elapsed().as_secs_f64());
+                self.announce(&report);
+            }
             Err(e) => {
                 self.halted = true;
                 let (key, args) = notice_key(&e);
@@ -439,12 +521,29 @@ impl Worker {
         true
     }
 
+    /// Signale les événements appliqués, leur rapport et ceux devenus inapplicables.
+    fn announce(&self, report: &AdvanceReport) {
+        for id in &report.applied {
+            self.push(HostNotice::EventApplied(*id));
+        }
+        for (id, r) in &report.reports {
+            self.push(HostNotice::Report(*id, r.clone()));
+        }
+        for (id, reason) in &report.skipped {
+            self.push(HostNotice::EventSkipped {
+                event: *id,
+                key: MessageKey::from_static(reason.key),
+                args: reason.args.clone(),
+            });
+        }
+    }
+
     /// Publie l'image de secours à l'instant demandé par la présentation.
     fn refresh(&mut self, world: &World) {
         self.last_refresh = Instant::now();
         let t_present = f64::from_bits(self.shared.present_bits.load(Ordering::Acquire));
         let mut cache = lock(&self.shared.cache);
-        sample(world, t_present, &mut cache.frame);
+        sample(&self.shared, world, t_present, &mut cache.frame);
         cache.objects = world.objects().clone();
         cache.regions = world.regions().to_vec();
         cache.stats = world.snapshot_stats();
@@ -459,7 +558,8 @@ impl Worker {
                 Err(e) => self.reject(&WorldError::Time(e)),
             },
             HostCommand::Pause(paused) => self.set_clock(self.clock.paused(wall_s, paused)),
-            HostCommand::Jump(t_tdb_s) => self.jump(t_tdb_s),
+            HostCommand::Jump(t_tdb_s) => self.jump(t_tdb_s, false),
+            HostCommand::JumpConfirmed(t_tdb_s) => self.jump(t_tdb_s, true),
             HostCommand::Rewind(t_tdb_s) => self.rewind(t_tdb_s),
             HostCommand::Submit { .. } => self.unavailable("submit"),
             HostCommand::Cancel(_) => self.unavailable("cancel"),
@@ -481,7 +581,11 @@ impl Worker {
     /// Si le monde recrée ses masses-tests (dérivation des états de départ, longue avec le jeu complet), la
     /// progression est annoncée comme pour un retour arrière : 0,0 après la validation de la plage, les fractions
     /// intermédiaires, puis 1,0 toujours (saut réussi ou non).
-    fn jump(&mut self, t_tdb_s: f64) {
+    ///
+    /// D57 : sans `confirmed`, un saut qui perdrait des événements ou des objets ajoutés est rejeté AVANT toute annonce
+    /// (notice `world-jump-drops-runtime-objects` nommant la perte), le monde inchangé. Confirmé, il repart des données
+    /// et une notice du même nom dit ce qui a été perdu.
+    fn jump(&mut self, t_tdb_s: f64, confirmed: bool) {
         let shared = Arc::clone(&self.shared);
         let mut world = lock(&shared.world);
         let t_tdb_s = match check_range_tdb_s(t_tdb_s) {
@@ -491,6 +595,11 @@ impl Worker {
                 return;
             }
         };
+        let loss = world.jump_loss();
+        if !confirmed && !loss.is_empty() {
+            self.reject(&WorldError::JumpDropsChanges(loss));
+            return;
+        }
         let announce = world.rebuilds_test_masses();
         if announce {
             self.push(HostNotice::Progress {
@@ -498,7 +607,7 @@ impl Worker {
             });
         }
         let result = world
-            .jump_to_with_progress(&self.root, &self.ds, t_tdb_s, &mut |fraction| {
+            .jump_to_confirmed_with_progress(&self.root, &self.ds, t_tdb_s, &mut |fraction| {
                 // 0 et 1 sont annoncés par l'hôte, autour de la reconstruction entière.
                 if announce && fraction > 0.0 && fraction < 1.0 {
                     self.push(HostNotice::Progress {
@@ -506,15 +615,19 @@ impl Worker {
                     });
                 }
             })
-            .map(|()| t_tdb_s);
+            .map(|dropped| (t_tdb_s, dropped));
         match result {
-            Ok(t) => {
+            Ok((t, dropped)) => {
                 let wall_s = self.wall_s();
                 self.set_clock(self.clock.jumped_to(wall_s, t));
                 self.halted = false;
                 shared
                     .earliest_bits
                     .store(world.anchor_tdb_s().to_bits(), Ordering::Release);
+                if !dropped.is_empty() {
+                    let (key, args) = notice_key(&WorldError::JumpDropsChanges(dropped));
+                    self.push(HostNotice::Notice { key, args });
+                }
                 self.refresh(&world);
             }
             Err(e) => self.reject(&e),

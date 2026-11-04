@@ -1,26 +1,48 @@
-//! Événement `RemoveBody` (lot P5).
-#![expect(unused_variables)]
+//! Événement `remove-body` (lot P5a) : retire une MASSE-TEST.
+//!
+//! Charge utile (version 1) : `{ "object": 4294967296 }`. Le type se limite aux masses-tests (ADR-0022) : un corps massif
+//! est refusé (`NotATestMass`), son retrait relève du lot P5b. `apply` est pur (ADR-0005).
 
-use pandora_events::{EventContext, EventError, EventKind, EventOutcome, EventType};
+use pandora_events::{Change, EventContext, EventError, EventKind, EventOutcome, EventType};
+use pandora_model::ObjectId;
+use serde::{Deserialize, Serialize};
+
+use super::modify::require_test_mass;
+
+/// `EventKind` du type.
+pub const KIND: &str = "remove-body";
+/// Version du schéma de la charge utile.
+pub const SCHEMA_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RemoveBody;
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Payload {
+    pub object: u64,
+}
+
+fn parse(payload: &serde_json::Value) -> Result<Payload, EventError> {
+    serde_json::from_value(payload.clone()).map_err(|e| EventError::InvalidPayload(e.to_string()))
+}
+
 impl EventType for RemoveBody {
     fn kind(&self) -> EventKind {
-        unimplemented!("lot P5")
+        EventKind(KIND.to_owned())
     }
 
     fn schema_version(&self) -> u32 {
-        unimplemented!("lot P5")
+        SCHEMA_VERSION
     }
 
+    /// Forme seulement : la cible peut n'exister qu'après un événement antérieur du journal (`apply` la contrôle).
     fn validate(
         &self,
         payload: &serde_json::Value,
-        ctx: &EventContext<'_>,
+        _ctx: &EventContext<'_>,
     ) -> Result<(), EventError> {
-        unimplemented!("lot P5")
+        parse(payload).map(|_| ())
     }
 
     fn apply(
@@ -28,7 +50,16 @@ impl EventType for RemoveBody {
         payload: &serde_json::Value,
         ctx: &EventContext<'_>,
     ) -> Result<EventOutcome, EventError> {
-        unimplemented!("lot P5")
+        let id = ObjectId(parse(payload)?.object);
+        require_test_mass(ctx, id)?;
+        Ok(EventOutcome {
+            changes: vec![Change::RemoveObject { id }],
+            report: None,
+        })
+    }
+
+    fn created_object_ids(&self, _payload: &serde_json::Value) -> Vec<u64> {
+        Vec::new()
     }
 
     fn migrate(
@@ -36,12 +67,13 @@ impl EventType for RemoveBody {
         from_version: u32,
         payload: serde_json::Value,
     ) -> Result<serde_json::Value, EventError> {
-        unimplemented!("lot P5")
+        if from_version == SCHEMA_VERSION {
+            Ok(payload)
+        } else {
+            Err(EventError::UnsupportedVersion {
+                kind: self.kind(),
+                version: from_version,
+            })
+        }
     }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn module_placeholder() {}
 }

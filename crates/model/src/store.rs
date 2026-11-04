@@ -139,6 +139,23 @@ impl ObjectStore {
         self.with_table(table, self.next_id)
     }
 
+    /// Identité de la table partagée : deux magasins qui partagent la même table (clones, snapshots) rendent la même
+    /// valeur. Sert à ne compter qu'une fois la mémoire d'une table partagée (ADR-0021 règle 3).
+    pub fn table_id(&self) -> usize {
+        Arc::as_ptr(&self.objects) as usize
+    }
+
+    /// Octets de la table elle-même (clé, pointeur et surcoût de nœud par objet). Les objets, partagés par `Arc` d'une
+    /// table à l'autre, ne sont pas comptés : un événement n'en copie que quelques-uns.
+    pub fn table_bytes(&self) -> usize {
+        const NODE_OVERHEAD_BYTES: usize = 16;
+        std::mem::size_of::<Self>()
+            + self.objects.len()
+                * (std::mem::size_of::<ObjectId>()
+                    + std::mem::size_of::<Arc<Object>>()
+                    + NODE_OVERHEAD_BYTES)
+    }
+
     /// Prochain id libre : jamais un id déjà vu, même supprimé.
     pub fn next_id(&self) -> ObjectId {
         ObjectId(self.next_id)

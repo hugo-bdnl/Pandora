@@ -18,9 +18,10 @@
 //! l'état massif est celui du début du pas qui le contient (un instantané de l'intégrateur est gardé avant chaque pas
 //! de la fenêtre retenue). Restaurer puis rejouer reproduit les mêmes bits.
 //!
-//! Événements (lot P5, partiel ici) : sur une masse-test, `apply` ajoute, retire ou remplace un état SANS couper les
-//! autres masses-tests (indépendance, D5). Un événement qui modifie le champ massif est une synchronisation dure
-//! ([`NBodyRegion::hard_sync`]) ; `apply` le refuse tant que le lot P5 n'a pas défini ses changements.
+//! Événements (lot P5a) : sur une masse-test, `apply` ajoute, retire ou remplace un état SANS couper les autres
+//! masses-tests (indépendance, D5), ou change une propriété (magasin seul, aucun effet sur le propagateur). Un
+//! événement qui modifie le champ massif est une synchronisation dure ([`NBodyRegion::hard_sync`]) ; `apply` le refuse
+//! tant que le lot P5b n'a pas défini ses changements.
 //!
 //! Hors de ce lot : détection et conséquences des contacts (lot P6). Une masse-test sur la surface d'un corps massif
 //! rend une erreur de simulation explicite.
@@ -389,6 +390,10 @@ where
 
     /// Avance jusqu'à `t_tdb_s` : le massif par pas naturels jusqu'à la fin du bloc qui le contient, les
     /// masses-tests par blocs entiers. Aucun contact n'est rendu (lot P6).
+    ///
+    /// NON atomique : en cas d'erreur, les blocs déjà validés restent acquis (massif et masses-tests avancés au-delà de
+    /// `time_tdb_s`, qui reste l'ancien instant). Les appelants ne supposent pas « tout ou rien » : l'hôte s'arrête
+    /// (`Fatal`) et `rebuild` / `submit_with_progress` / `cancel_with_progress` restaurent leur capture de secours.
     fn advance_to(&mut self, t_tdb_s: f64) -> Result<Vec<Contact>, WorldError> {
         check_advance(self.time_tdb_s, t_tdb_s)?;
         self.advance_inner(t_tdb_s)?;
@@ -451,6 +456,13 @@ where
                     )));
                 }
                 check_finite_state(state)?;
+                // Une région sans masse-test ne produit le massif que jusqu'à l'instant demandé, alors que son temps
+                // validé est la fin du bloc : l'anneau doit couvrir [t_e, temps validé] avant que la nouvelle
+                // particule ne rejoigne l'état commun. Pas naturels, comme toute production : mêmes bits.
+                let validated = self.propagator.validated_time_tdb_s();
+                while self.massive.time_tdb_s() < validated {
+                    self.produce_step()?;
+                }
                 let j = self
                     .propagator
                     .add_particle(self.time_tdb_s, state.position_m, state.velocity_m_per_s)
@@ -486,30 +498,26 @@ where
                     )
                     .map_err(sim)?;
             }
-            // Le sens d'une propriété d'une masse-test (masse pour un impact, EF-25 ; rayon, matériau) relève des lots
-            // P5 et P6 : refusée plutôt qu'acceptée sans effet.
+            // Propriété d'une masse-test (masse pour un impact, EF-25 ; rayon, matériau) : magasin seul. Elle sert aux
+            // contacts (lot P6), jamais aux forces : aucun passage masse-test -> massif en E1.1 (EF-03, ADR-0022
+            // point 1). Le propagateur ne change donc pas ; seule la cible est contrôlée (masse-test, pas un massif).
             Change::SetProperty { .. } => {
                 test_mass(local, self)?;
-                return Err(invalid(
-                    "région N-corps : changer une propriété d'une masse-test n'est pas supporté avant les lots P5 et P6",
-                ));
             }
             Change::SetFidelity { .. } => {}
         }
         Ok(())
     }
 
-    /// Snapshot au point de synchronisation qui commence le bloc contenant l'instant courant ; au temps validé si
-    /// des masses-tests ont changé depuis (l'état de début de bloc ne les contient plus).
+    /// Snapshot au point de synchronisation qui commence le bloc contenant l'instant courant ; si l'état de début de
+    /// bloc n'est plus reprenable (prédicteurs réinitialisés), celui du temps validé. L'instant du snapshot est TOUJOURS
+    /// l'instant de la région (donc du monde) : `restore` y revient, un repli sur le temps validé (en avance sur le
+    /// monde) ferait échouer `check_advance` au retour (ADR-0022, preuve 10).
     fn snapshot(&self) -> Box<dyn PropagatorSnapshot> {
-        let (test_masses, time_tdb_s) = match self.propagator.snapshot_at(self.time_tdb_s) {
-            Ok(s) => (s, self.time_tdb_s),
-            Err(_) => {
-                let s = self.propagator.snapshot();
-                let t = s.time_tdb_s();
-                (s, t)
-            }
-        };
+        let test_masses = self
+            .propagator
+            .snapshot_at(self.time_tdb_s)
+            .unwrap_or_else(|_| self.propagator.snapshot());
         let t_s = test_masses.time_tdb_s();
         let massive = match self.resume.iter().rev().find(|(t, _)| *t <= t_s) {
             Some((_, s)) if t_s < self.massive.time_tdb_s() => s.clone(),
@@ -519,7 +527,7 @@ where
             massive,
             test_masses,
             params: self.propagator.config().params.clone(),
-            time_tdb_s,
+            time_tdb_s: self.time_tdb_s,
             locals: self.locals.clone(),
         })
     }

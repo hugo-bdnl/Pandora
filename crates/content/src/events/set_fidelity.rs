@@ -31,6 +31,10 @@ impl EventType for SetFidelity {
         unimplemented!("lot P7")
     }
 
+    fn created_object_ids(&self, payload: &serde_json::Value) -> Vec<u64> {
+        Vec::new()
+    }
+
     fn migrate(
         &self,
         from_version: u32,

@@ -31,6 +31,10 @@ impl EventType for Impact {
         unimplemented!("lot P6")
     }
 
+    fn created_object_ids(&self, payload: &serde_json::Value) -> Vec<u64> {
+        unimplemented!("lot P6")
+    }
+
     fn migrate(
         &self,
         from_version: u32,

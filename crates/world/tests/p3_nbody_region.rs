@@ -914,9 +914,15 @@ fn events_the_region_cannot_honour_yet_are_refused() {
         key: PropertyKey::new("gm"),
         quantity: support::quantity(1.0, pandora_model::Unit::M3PerS2, support::SRC_EPHEMERIS),
     };
+    // Lot P5a : la propriété d'une masse-test ne regarde que le magasin (EF-03 : aucune gravité, ADR-0022) ; le
+    // propagateur l'accepte sans rien changer. Celle d'un corps massif reste refusée jusqu'au lot P5b.
+    region
+        .apply(&property, Some(FIRST_TEST_MASS))
+        .expect("propriété d'une masse-test : magasin seul");
+    assert_eq!(region_hash(region.as_ref()), before, "propagateur inchangé");
     assert!(
-        region.apply(&property, Some(FIRST_TEST_MASS)).is_err(),
-        "propriété d'une masse-test : refusée jusqu'aux lots P5 et P6"
+        region.apply(&property, Some(3)).is_err(),
+        "propriété d'un corps massif : refusée jusqu'au lot P5b"
     );
     // Un objet d'une catégorie sans rôle de masse-test n'entre pas comme masse-test.
     let planet = Change::AddObject {

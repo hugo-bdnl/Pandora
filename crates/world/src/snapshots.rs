@@ -12,7 +12,8 @@
 use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 
-use pandora_model::ObjectStore;
+use pandora_events::EventKey;
+use pandora_model::{ObjectId, ObjectStore, Region};
 
 use crate::region::PropagatorSnapshot;
 
@@ -60,36 +61,78 @@ pub struct SnapshotStats {
     pub last_replay_wall_s: f64,
 }
 
-/// Snapshot du monde à l'instant `t_tdb_s`.
+/// Snapshot du monde à l'instant `t_tdb_s` (ADR-0021 règle 3).
+///
+/// Porte, en plus des propagateurs et du magasin, le curseur du journal (`applied`), la correspondance indice local ->
+/// objet de chaque région (`locals`) et les régions : un événement qui ajoute ou retire un objet les change. `index`
+/// n'est pas sauvegardé, `World` le recalcule à la restauration. Le journal n'y est PAS : il appartient au monde et
+/// `Rewind` ne le touche pas.
 pub(crate) struct WorldSnapshot {
     pub(crate) t_tdb_s: f64,
+    /// Clé du dernier événement appliqué à cet instant (`None` : aucun).
+    pub(crate) applied: Option<EventKey>,
     pub(crate) store: ObjectStore,
+    /// Par région, dans l'ordre des `RegionId` : partagé par `Arc` avec le monde tant qu'aucun événement ne le change.
+    pub(crate) locals: Vec<Arc<Vec<ObjectId>>>,
+    pub(crate) regions: Arc<Vec<Region>>,
     /// Un snapshot de propagateur par région, dans l'ordre de `RegionId`.
     pub(crate) propagators: Vec<Box<dyn PropagatorSnapshot>>,
-    bytes: usize,
+    /// Octets propres (structure et propagateurs). Les parties partagées sont comptées par `shared_parts`.
+    own_bytes: usize,
 }
 
 impl WorldSnapshot {
     pub(crate) fn new(
         t_tdb_s: f64,
+        applied: Option<EventKey>,
         store: ObjectStore,
+        locals: Vec<Arc<Vec<ObjectId>>>,
+        regions: Arc<Vec<Region>>,
         propagators: Vec<Box<dyn PropagatorSnapshot>>,
     ) -> Self {
-        // Le magasin est partagé par `Arc` avec le monde vivant : non compté (un événement qui le change, lot P5,
-        // en fera une copie propre, à compter alors).
-        let bytes = std::mem::size_of::<Self>()
+        let own_bytes = std::mem::size_of::<Self>()
+            + locals.capacity() * std::mem::size_of::<Arc<Vec<ObjectId>>>()
             + propagators.capacity() * std::mem::size_of::<Box<dyn PropagatorSnapshot>>()
             + propagators.iter().map(|p| p.bytes()).sum::<usize>();
         Self {
             t_tdb_s,
+            applied,
             store,
+            locals,
+            regions,
             propagators,
-            bytes,
+            own_bytes,
         }
     }
 
+    /// Octets propres du snapshot, sans les parties partagées par `Arc` (voir [`Self::shared_parts`]).
     pub(crate) fn bytes(&self) -> usize {
-        self.bytes
+        self.own_bytes
+    }
+
+    /// Parties partagées `(identité, octets)` : magasin, `locals` de chaque région, régions. Deux snapshots qui
+    /// partagent une partie rendent la même identité : elle n'est comptée qu'une fois (ADR-0021 règle 3).
+    pub(crate) fn shared_parts(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
+        let store = std::iter::once((self.store.table_id(), self.store.table_bytes()));
+        let locals = self.locals.iter().map(|l| {
+            (
+                Arc::as_ptr(l) as usize,
+                std::mem::size_of::<Vec<ObjectId>>()
+                    + l.capacity() * std::mem::size_of::<ObjectId>(),
+            )
+        });
+        let regions = std::iter::once((
+            Arc::as_ptr(&self.regions) as usize,
+            std::mem::size_of::<Vec<Region>>()
+                + self.regions.capacity() * std::mem::size_of::<Region>(),
+        ));
+        store.chain(locals).chain(regions)
+    }
+
+    /// Ce snapshot précède la clé `k` (ADR-0021 règle 4) : pris à `k.epoch_tdb_s` au plus tard et avant que `k` soit
+    /// appliqué.
+    pub(crate) fn precedes(&self, k: EventKey) -> bool {
+        self.t_tdb_s <= k.epoch_tdb_s && self.applied.is_none_or(|a| a < k)
     }
 }
 
@@ -134,7 +177,18 @@ impl SnapshotRing {
 
     /// Classe « événement » : les `event_slots` derniers, avant chaque événement appliqué.
     pub(crate) fn record_event(&mut self, snapshot: WorldSnapshot) {
-        self.events.push_back(Arc::new(snapshot));
+        self.record_event_shared(Arc::new(snapshot));
+    }
+
+    /// Comme [`Self::record_event`] pour un snapshot que l'appelant garde (restauration si un événement échoue).
+    pub(crate) fn record_event_shared(&mut self, snapshot: Arc<WorldSnapshot>) {
+        // Un rejeu repasse par les mêmes frontières d'événement : pas de doublon (même instant, même curseur).
+        if self.events.iter().any(|s| {
+            s.t_tdb_s.to_bits() == snapshot.t_tdb_s.to_bits() && s.applied == snapshot.applied
+        }) {
+            return;
+        }
+        self.events.push_back(snapshot);
         while self.events.len() > self.policy.event_slots {
             self.events.pop_front();
         }
@@ -207,13 +261,23 @@ impl SnapshotRing {
             .chain(&self.history)
     }
 
-    /// Octets des snapshots distincts.
+    /// Octets des snapshots distincts, chaque partie partagée (magasin, `locals`, régions) comptée une seule fois.
     pub(crate) fn bytes(&self) -> usize {
         let mut seen = BTreeSet::new();
-        self.all()
-            .filter(|s| seen.insert(Arc::as_ptr(s) as usize))
-            .map(|s| s.bytes())
-            .sum()
+        let mut shared = BTreeSet::new();
+        let mut total = 0;
+        for s in self.all() {
+            if !seen.insert(Arc::as_ptr(s) as usize) {
+                continue;
+            }
+            total += s.bytes();
+            total += s
+                .shared_parts()
+                .filter(|(id, _)| shared.insert(*id))
+                .map(|(_, bytes)| bytes)
+                .sum::<usize>();
+        }
+        total
     }
 
     /// Snapshots d'instant <= `t_tdb_s`, du plus récent au plus ancien (l'ancre en dernier recours), sans doublon.
@@ -227,6 +291,31 @@ impl SnapshotRing {
         // Tri stable : à instant égal, l'ordre de classe (ancre, événement, récent, historique) est conservé.
         found.sort_by(|a, b| b.t_tdb_s.total_cmp(&a.t_tdb_s));
         found
+    }
+
+    /// Snapshots qui précèdent la clé `k` (ADR-0021 règle 4), du plus récent au plus ancien, l'ancre en dernier
+    /// recours ; à instant égal, celui dont le curseur est le plus avancé d'abord. Sans doublon.
+    pub(crate) fn candidates_preceding(&self, k: EventKey) -> Vec<Arc<WorldSnapshot>> {
+        let mut seen = BTreeSet::new();
+        let mut found: Vec<_> = self
+            .all()
+            .filter(|s| s.precedes(k) && seen.insert(Arc::as_ptr(s) as usize))
+            .cloned()
+            .collect();
+        found.sort_by(|a, b| {
+            b.t_tdb_s
+                .total_cmp(&a.t_tdb_s)
+                .then_with(|| b.applied.cmp(&a.applied))
+        });
+        found
+    }
+
+    /// Retire les snapshots qui ne précèdent pas `k` (ADR-0021 règle 4) : après un changement du journal en `k`, ils
+    /// contiendraient un état que le nouveau journal ne produit pas. L'ancre n'est jamais retirée.
+    pub(crate) fn invalidate_from(&mut self, k: EventKey) {
+        for queue in [&mut self.events, &mut self.recent, &mut self.history] {
+            queue.retain(|s| s.precedes(k));
+        }
     }
 
     /// Oublie les snapshots postérieurs à `t_tdb_s` (la ligne du temps repart de là) ; l'ancre reste.
@@ -246,6 +335,25 @@ impl SnapshotRing {
             count_by_class: [1, self.events.len(), self.recent.len(), self.history.len()],
             last_replay_wall_s: self.last_replay_wall_s,
         }
+    }
+
+    /// Classe, instant et curseur du journal de chaque place, pour les tests et le diagnostic.
+    pub(crate) fn cursors(&self) -> Vec<(SnapshotClass, f64, Option<EventKey>)> {
+        let tag = |class, queue: &VecDeque<Arc<WorldSnapshot>>| {
+            queue
+                .iter()
+                .map(move |s| (class, s.t_tdb_s, s.applied))
+                .collect::<Vec<_>>()
+        };
+        let mut out = vec![(
+            SnapshotClass::Anchor,
+            self.anchor.t_tdb_s,
+            self.anchor.applied,
+        )];
+        out.extend(tag(SnapshotClass::Event, &self.events));
+        out.extend(tag(SnapshotClass::Recent, &self.recent));
+        out.extend(tag(SnapshotClass::History, &self.history));
+        out
     }
 
     /// Classe et instant de chaque place, pour les tests et le diagnostic.
@@ -283,14 +391,18 @@ mod tests {
     fn snap(t_tdb_s: f64, payload_bytes: usize) -> WorldSnapshot {
         WorldSnapshot::new(
             t_tdb_s,
+            None,
             ObjectStore::empty(),
+            vec![Arc::new(Vec::new())],
+            Arc::new(Vec::new()),
             vec![Box::new(Dummy(payload_bytes))],
         )
     }
 
     /// Taille d'un snapshot de test, structure comprise.
     fn size(payload_bytes: usize) -> usize {
-        snap(0.0, payload_bytes).bytes()
+        let s = snap(0.0, payload_bytes);
+        s.bytes() + s.shared_parts().map(|(_, b)| b).sum::<usize>()
     }
 
     fn ring(policy: SnapshotPolicy) -> SnapshotRing {
@@ -480,5 +592,147 @@ mod tests {
                 history: false
             }
         );
+    }
+
+    fn snap_at(t: f64, applied: Option<EventKey>) -> WorldSnapshot {
+        let mut s = snap(t, 10);
+        s.applied = applied;
+        s
+    }
+
+    #[test]
+    fn a_snapshot_precedes_a_key_when_it_is_not_later_and_before_its_application() {
+        let k = EventKey::new(10.0, 5);
+        assert!(snap_at(9.0, None).precedes(k));
+        assert!(snap_at(10.0, Some(EventKey::new(10.0, 4))).precedes(k));
+        assert!(
+            !snap_at(10.0, Some(k)).precedes(k),
+            "l'événement est déjà appliqué"
+        );
+        assert!(!snap_at(10.5, None).precedes(k), "postérieur à l'époque");
+        assert!(
+            !snap_at(10.0, Some(EventKey::new(10.0, 6))).precedes(k),
+            "curseur au-delà de la clé"
+        );
+    }
+
+    #[test]
+    fn invalidate_from_drops_the_others_and_never_the_anchor() {
+        let mut r = ring(SnapshotPolicy::default());
+        r.record_event(snap_at(5.0, None));
+        r.record_event(snap_at(10.0, Some(EventKey::new(5.0, 1))));
+        r.record_event(snap_at(10.0, Some(EventKey::new(10.0, 7))));
+        r.record_cadence(snap_at(20.0, Some(EventKey::new(10.0, 7))), true);
+        r.invalidate_from(EventKey::new(10.0, 7));
+        let kept: Vec<_> = r.times_tdb_s();
+        assert_eq!(
+            kept,
+            vec![
+                (SnapshotClass::Anchor, 0.0),
+                (SnapshotClass::Event, 5.0),
+                (SnapshotClass::Event, 10.0)
+            ]
+        );
+        // Une clé antérieure à tout : seule l'ancre survit.
+        r.invalidate_from(EventKey::new(-1.0, 0));
+        assert_eq!(r.times_tdb_s(), vec![(SnapshotClass::Anchor, 0.0)]);
+    }
+
+    #[test]
+    fn candidates_preceding_prefers_the_most_advanced_cursor_at_equal_time() {
+        let mut r = ring(SnapshotPolicy::default());
+        r.record_event(snap_at(10.0, None));
+        r.record_event(snap_at(10.0, Some(EventKey::new(10.0, 1))));
+        r.record_event(snap_at(12.0, Some(EventKey::new(10.0, 2))));
+        let found = r.candidates_preceding(EventKey::new(10.0, 2));
+        let order: Vec<_> = found.iter().map(|s| (s.t_tdb_s, s.applied)).collect();
+        assert_eq!(
+            order,
+            vec![
+                (10.0, Some(EventKey::new(10.0, 1))),
+                (10.0, None),
+                (0.0, None)
+            ]
+        );
+    }
+
+    #[test]
+    fn shared_parts_are_counted_once_and_distinct_ones_each() {
+        let shared_locals = Arc::new(vec![ObjectId(1), ObjectId(2)]);
+        let shared_regions = Arc::new(Vec::new());
+        let store = ObjectStore::empty();
+        let make = |t: f64, store: ObjectStore, locals: &Arc<Vec<ObjectId>>| {
+            WorldSnapshot::new(
+                t,
+                None,
+                store,
+                vec![Arc::clone(locals)],
+                Arc::clone(&shared_regions),
+                vec![Box::new(Dummy(100)) as Box<dyn PropagatorSnapshot>],
+            )
+        };
+        let mut r = SnapshotRing::new(
+            SnapshotPolicy::default(),
+            make(0.0, store.clone(), &shared_locals),
+        );
+        let one = r.bytes();
+        r.record_event(make(1.0, store.clone(), &shared_locals));
+        let own = make(1.0, store.clone(), &shared_locals).bytes();
+        assert_eq!(r.bytes(), one + own, "seul le propre du second s'ajoute");
+        // Un magasin et des `locals` distincts s'ajoutent en plus.
+        let other_store = store
+            .with_min_next_id(5)
+            .with_object(
+                pandora_model::Object {
+                    id: ObjectId(9),
+                    category: pandora_model::CategoryId::new("c"),
+                    name: "x".into(),
+                    horizons_id: None,
+                    region: pandora_model::RegionId(0),
+                    provenance: pandora_model::Provenance::Created {
+                        event: pandora_model::EventId(0),
+                    },
+                    state_provenance: pandora_model::Provenance::Created {
+                        event: pandora_model::EventId(0),
+                    },
+                    properties: Default::default(),
+                },
+                &{
+                    struct C;
+                    impl pandora_model::Category for C {
+                        fn id(&self) -> pandora_model::CategoryId {
+                            pandora_model::CategoryId::new("c")
+                        }
+                        fn label(&self) -> pandora_model::MessageKey {
+                            pandora_model::MessageKey::from_static("c")
+                        }
+                        fn properties(&self) -> &[pandora_model::PropertySpec] {
+                            &[]
+                        }
+                        fn dynamics_role(&self) -> pandora_model::DynamicsRole {
+                            pandora_model::DynamicsRole::TestMass
+                        }
+                        fn render_hint(
+                            &self,
+                            _: &pandora_model::Object,
+                        ) -> pandora_model::RenderHint {
+                            pandora_model::RenderHint::Point
+                        }
+                    }
+                    pandora_model::CategoryRegistry::new()
+                        .register(Arc::new(C))
+                        .unwrap()
+                },
+            )
+            .unwrap();
+        let fresh_locals = Arc::new(vec![ObjectId(1), ObjectId(2), ObjectId(9)]);
+        let before = r.bytes();
+        let third = make(2.0, other_store.clone(), &fresh_locals);
+        let third_total = third.bytes()
+            + other_store.table_bytes()
+            + std::mem::size_of::<Vec<ObjectId>>()
+            + fresh_locals.capacity() * std::mem::size_of::<ObjectId>();
+        r.record_event(third);
+        assert_eq!(r.bytes(), before + third_total);
     }
 }

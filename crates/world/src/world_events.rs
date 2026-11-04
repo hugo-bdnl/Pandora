@@ -1,0 +1,648 @@
+//! Événements du monde (lot P5a, ADR-0021 et ADR-0022) : saisie, annulation, application à l'instant exact et
+//! reconstruction après un changement du passé. Méthodes de [`World`] ; le fichier est séparé de `world.rs`.
+//!
+//! Le journal est une entrée du monde, pas un état : l'état est une fonction pure de (ancre, journal), quel que soit le
+//! cache de snapshots. `rebuild` est l'unique primitive qui change le passé (`cancel`, `submit` rétroactif).
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use pandora_data::FIRST_RUNTIME_OBJECT_ID;
+use pandora_events::{
+    Change, EventContext, EventEnvelope, EventError, EventKey, EventKind, EventLog, EventOrigin,
+    StateLookup,
+};
+use pandora_model::{EventId, ObjectId, Original, Provenance, StateVector};
+
+use crate::classify::{EventClass, classify};
+use crate::error::WorldError;
+use crate::event_status::{EventStatus, ReplaySlice, SkipReason};
+use crate::host::SLICE_MAX_S;
+use crate::region::invalid;
+use crate::world::{AdvanceReport, World};
+
+/// États des objets à un instant, lus dans les polynômes et les sorties denses (repère local de la région).
+struct WorldStates<'a> {
+    world: &'a World,
+    t_tdb_s: f64,
+}
+
+impl StateLookup for WorldStates<'_> {
+    fn state(&self, id: ObjectId) -> Option<StateVector> {
+        self.world
+            .local_state(id, self.t_tdb_s)
+            .ok()
+            .map(|(_, state)| state)
+    }
+}
+
+/// Issue d'un événement atteint par le curseur.
+enum Processed {
+    Applied(Option<pandora_events::Report>),
+    Skipped(SkipReason),
+}
+
+/// Rappel de rejeu par défaut : aucune durée mesurée, jamais d'arrêt.
+fn no_progress(_fraction: f64) -> ReplaySlice {
+    ReplaySlice::default()
+}
+
+impl World {
+    /// Le journal du monde : passé et futur planifié, dans l'ordre des clés. `Rewind` ne le change pas.
+    pub fn event_log(&self) -> &EventLog {
+        &self.log
+    }
+
+    /// Clé du dernier événement traité (appliqué ou ignoré) ; `None` : aucun.
+    pub fn applied_cursor(&self) -> Option<EventKey> {
+        self.applied
+    }
+
+    /// Statut d'un événement du journal ; `None` s'il n'y est pas.
+    pub fn event_status(&self, id: EventId) -> Option<EventStatus> {
+        if !self.log.contains(id) {
+            return None;
+        }
+        Some(
+            self.statuses
+                .get(&id)
+                .cloned()
+                .unwrap_or(EventStatus::Pending),
+        )
+    }
+
+    /// Prochain identifiant libre pour un objet créé à l'exécution (monotone, jamais restauré).
+    pub fn next_runtime_object_id(&self) -> u64 {
+        self.next_runtime_object_id
+    }
+
+    /// Efface les statuts des événements retirés du journal ou de clé > curseur (ADR-0021 règle 6).
+    pub(crate) fn prune_statuses(&mut self) {
+        let (log, applied) = (&self.log, self.applied);
+        let processed = |id: &EventId| {
+            log.get(*id)
+                .is_some_and(|e| applied.is_some_and(|a| EventKey::from(e) <= a))
+        };
+        self.statuses.retain(|id, _| processed(id));
+        self.creations.retain(|_, event| processed(event));
+    }
+
+    // ------------------------------------------------------------------------------------------------ saisie
+
+    /// Saisit un événement de l'utilisateur à l'époque `epoch_tdb_s` (EF-14). `t_e` >= instant du monde : ajout au
+    /// journal seul, l'événement sera appliqué à son instant exact par `advance_to`. `t_e` antérieur : le passé change,
+    /// `rebuild` (snapshot qui précède, rejeu). `t_e` avant l'ancre : refus. Les `ObjectId` des objets créés sont
+    /// attribués ici et portés par la charge utile (ADR-0021 règle 7).
+    ///
+    /// # Errors
+    /// Pas de registres d'événements, type inconnu, charge utile invalide, époque non finie ou antérieure à l'ancre,
+    /// échec du rejeu (le monde et son journal reviennent à l'état d'avant).
+    pub fn submit(
+        &mut self,
+        kind: EventKind,
+        epoch_tdb_s: f64,
+        payload: serde_json::Value,
+    ) -> Result<EventId, WorldError> {
+        self.submit_with_progress(kind, epoch_tdb_s, payload, &mut no_progress)
+            .map(|(id, _)| id)
+    }
+
+    /// Comme [`Self::submit`] avec le rappel du rejeu (fraction en entrée ; durée de calcul et arrêt en sortie) et le
+    /// rapport du rejeu (événements ignorés compris).
+    ///
+    /// # Errors
+    /// Voir [`Self::submit`] ; `ReplayStopped` si le rappel a demandé l'arrêt.
+    pub fn submit_with_progress(
+        &mut self,
+        kind: EventKind,
+        epoch_tdb_s: f64,
+        payload: serde_json::Value,
+        progress: &mut dyn FnMut(f64) -> ReplaySlice,
+    ) -> Result<(EventId, AdvanceReport), WorldError> {
+        let registries = self
+            .registries
+            .clone()
+            .ok_or(WorldError::EventsUnavailable)?;
+        if !epoch_tdb_s.is_finite() {
+            return Err(WorldError::OutOfRange(epoch_tdb_s));
+        }
+        // `-0.0` désigne le même instant que `0.0` mais se trie avant lui (`total_cmp`) : on normalise.
+        let epoch_tdb_s = epoch_tdb_s + 0.0;
+        let anchor_tdb_s = self.anchor_tdb_s();
+        if epoch_tdb_s < anchor_tdb_s {
+            return Err(WorldError::EventBeforeAnchor {
+                epoch_tdb_s,
+                anchor_tdb_s,
+            });
+        }
+        let event_type = registries
+            .events
+            .get(&kind)
+            .ok_or_else(|| WorldError::Event(EventError::UnknownKind(kind.clone())))?;
+        let id = EventId(self.next_event_id);
+        let seq = self.next_seq;
+        let first_free = self.next_runtime_object_id.max(FIRST_RUNTIME_OBJECT_ID);
+        let (payload, next_free) = event_type
+            .assign_object_ids(payload, first_free)
+            .map_err(WorldError::Event)?;
+        {
+            let states = WorldStates {
+                world: self,
+                t_tdb_s: self.time_tdb_s,
+            };
+            let ctx = self.event_context(id, epoch_tdb_s, &states);
+            event_type
+                .validate(&payload, &ctx)
+                .map_err(WorldError::Event)?;
+        }
+        let envelope = EventEnvelope {
+            id,
+            seq,
+            epoch_tdb_s,
+            kind,
+            schema_version: event_type.schema_version(),
+            origin: EventOrigin::User,
+            payload,
+        };
+        let new_log = self.log.with(envelope.clone()).map_err(WorldError::Event)?;
+        // Les compteurs ne reculent jamais, même si le rejeu échoue ensuite (ADR-0021 règle 7).
+        self.next_event_id = id.0.saturating_add(1);
+        self.next_seq = seq.saturating_add(1);
+        self.next_runtime_object_id = self.next_runtime_object_id.max(next_free);
+        if epoch_tdb_s >= self.time_tdb_s {
+            self.log = new_log;
+            return Ok((id, AdvanceReport::default()));
+        }
+        let report = self.rebuild(EventKey::from(&envelope), new_log, progress)?;
+        Ok((id, report))
+    }
+
+    /// EF-15 : annule un événement de l'utilisateur. Un événement pas encore appliqué est seulement retiré du journal
+    /// (aucun rejeu) ; un événement appliqué ou ignoré passe par `rebuild`. Les événements suivants restent au journal :
+    /// ceux devenus impossibles sont ignorés et signalés dans le rapport (ADR-0021 règle 6). Toujours possible, jamais
+    /// refusé pour une raison de cache (le coût dépend de l'âge de l'événement).
+    ///
+    /// # Errors
+    /// `EventNotFound`, `EventNotCancellable` (événement de simulation, D54), échec du rejeu.
+    pub fn cancel(&mut self, id: EventId) -> Result<AdvanceReport, WorldError> {
+        self.cancel_with_progress(id, &mut no_progress)
+    }
+
+    /// Comme [`Self::cancel`] avec le rappel du rejeu (progression, durée de calcul, arrêt).
+    ///
+    /// # Errors
+    /// Voir [`Self::cancel`] ; `ReplayStopped` si le rappel a demandé l'arrêt (le monde revient à l'état d'avant).
+    pub fn cancel_with_progress(
+        &mut self,
+        id: EventId,
+        progress: &mut dyn FnMut(f64) -> ReplaySlice,
+    ) -> Result<AdvanceReport, WorldError> {
+        let envelope = self.log.get(id).ok_or(WorldError::EventNotFound(id))?;
+        if envelope.origin != EventOrigin::User {
+            return Err(WorldError::EventNotCancellable(id));
+        }
+        let key = EventKey::from(envelope);
+        let new_log = self.log.without(id);
+        if self.applied.is_none_or(|applied| key > applied) {
+            self.log = new_log;
+            self.statuses.remove(&id);
+            return Ok(AdvanceReport::default());
+        }
+        self.rebuild(key, new_log, progress)
+    }
+
+    // ----------------------------------------------------------------------------------------- reconstruction
+
+    /// Primitive unique qui change le passé (ADR-0021 règle 5), de cible l'instant courant du monde : capture de secours,
+    /// restauration du snapshot le plus récent qui précède `key` (l'ancre au pire), journal modifié, invalidation des
+    /// snapshots qui ne précèdent pas `key`, puis avance par tranches de `SLICE_MAX_S` au plus. Après chaque tranche,
+    /// `progress(fraction)` rend la durée de calcul mesurée (comptée par `account_compute`, sinon un `Cancel` long vide
+    /// le cache) et l'arrêt éventuel. Au moindre échec, retour à la capture de secours, à l'ancien journal et aux
+    /// anciens statuts : les snapshots retirés sont perdus (c'est un cache).
+    fn rebuild(
+        &mut self,
+        key: EventKey,
+        new_log: EventLog,
+        progress: &mut dyn FnMut(f64) -> ReplaySlice,
+    ) -> Result<AdvanceReport, WorldError> {
+        let target_tdb_s = self.time_tdb_s;
+        let backup = self.capture();
+        let old_log = self.log.clone();
+        let old_statuses = self.statuses.clone();
+        match self.rebuild_from_snapshot(key, new_log, target_tdb_s, progress) {
+            Ok(report) => Ok(report),
+            Err(e) => {
+                self.log = old_log;
+                let restored = self.restore_snapshot(&backup);
+                self.statuses = old_statuses;
+                // Les snapshots pris pendant le rejeu raté supposaient le journal modifié.
+                self.snapshots.invalidate_from(key);
+                restored?;
+                Err(e)
+            }
+        }
+    }
+
+    fn rebuild_from_snapshot(
+        &mut self,
+        key: EventKey,
+        new_log: EventLog,
+        target_tdb_s: f64,
+        progress: &mut dyn FnMut(f64) -> ReplaySlice,
+    ) -> Result<AdvanceReport, WorldError> {
+        let mut last_refusal = None;
+        let mut restored = false;
+        for candidate in self.snapshots.candidates_preceding(key) {
+            match self.restore_snapshot(&candidate) {
+                Ok(()) => {
+                    restored = true;
+                    break;
+                }
+                Err(e) => last_refusal = Some(e),
+            }
+        }
+        if !restored {
+            return Err(
+                last_refusal.unwrap_or_else(|| invalid("aucun snapshot ne précède l'événement"))
+            );
+        }
+        self.log = new_log;
+        self.prune_statuses();
+        self.snapshots.invalidate_from(key);
+        let from_tdb_s = self.time_tdb_s;
+        let mut report = AdvanceReport::default();
+        loop {
+            let slice_end = target_tdb_s.min(self.time_tdb_s + SLICE_MAX_S);
+            let slice_report = self.advance_to(slice_end)?;
+            report.applied.extend(slice_report.applied);
+            report.reports.extend(slice_report.reports);
+            report.contacts.extend(slice_report.contacts);
+            report.skipped.extend(slice_report.skipped);
+            let span = target_tdb_s - from_tdb_s;
+            let fraction = if span > 0.0 {
+                ((self.time_tdb_s - from_tdb_s) / span).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            let slice = progress(fraction);
+            self.account_compute(slice.compute_s);
+            if slice.stop {
+                return Err(WorldError::ReplayStopped);
+            }
+            if self.time_tdb_s >= target_tdb_s {
+                return Ok(report);
+            }
+        }
+    }
+
+    // ----------------------------------------------------------------------------------------- application
+
+    fn event_context<'a>(
+        &'a self,
+        event: EventId,
+        t_tdb_s: f64,
+        states: &'a dyn StateLookup,
+    ) -> EventContext<'a> {
+        EventContext {
+            t_tdb_s,
+            event,
+            objects: &self.store,
+            states,
+            categories: &self.categories,
+            first_runtime_object_id: FIRST_RUNTIME_OBJECT_ID,
+            known_message_keys: &[],
+        }
+    }
+
+    /// Applique `envelope` à son instant exact (ADR-0022 point 3) ; le monde est déjà à `t_e`. Le curseur passe, que
+    /// l'événement soit appliqué ou ignoré. Seule une erreur de restauration est fatale.
+    pub(crate) fn apply_event(
+        &mut self,
+        envelope: &EventEnvelope,
+        report: &mut AdvanceReport,
+    ) -> Result<(), WorldError> {
+        let processed = self.process_event(envelope)?;
+        self.applied = Some(EventKey::from(envelope));
+        match processed {
+            Processed::Applied(event_report) => {
+                self.statuses.insert(envelope.id, EventStatus::Applied);
+                report.applied.push(envelope.id);
+                if let Some(r) = event_report {
+                    report.reports.push((envelope.id, r));
+                }
+            }
+            Processed::Skipped(reason) => {
+                self.statuses
+                    .insert(envelope.id, EventStatus::Skipped(reason.clone()));
+                report.skipped.push((envelope.id, reason));
+            }
+        }
+        Ok(())
+    }
+
+    fn process_event(&mut self, envelope: &EventEnvelope) -> Result<Processed, WorldError> {
+        fn skip(e: &WorldError) -> Result<Processed, WorldError> {
+            Ok(Processed::Skipped(SkipReason::of(e)))
+        }
+        let Some(registries) = self.registries.clone() else {
+            return skip(&WorldError::EventsUnavailable);
+        };
+        let Some(event_type) = registries.events.get(&envelope.kind) else {
+            return skip(&WorldError::Event(EventError::UnknownKind(
+                envelope.kind.clone(),
+            )));
+        };
+        let t_e = envelope.epoch_tdb_s;
+        let mut payload = envelope.payload.clone();
+        if envelope.schema_version != event_type.schema_version() {
+            match event_type.migrate(envelope.schema_version, payload) {
+                Ok(migrated) => payload = migrated,
+                Err(e) => return skip(&WorldError::Event(e)),
+            }
+        }
+        // `apply` à blanc : fonction pure des états à `t_e` lus dans les polynômes (ADR-0005).
+        let outcome = {
+            let states = WorldStates {
+                world: self,
+                t_tdb_s: t_e,
+            };
+            let ctx = self.event_context(envelope.id, t_e, &states);
+            event_type.apply(&payload, &ctx)
+        };
+        let outcome = match outcome {
+            Ok(outcome) => outcome,
+            Err(e) => return skip(&WorldError::Event(e)),
+        };
+        let class = match classify(self, &outcome.changes) {
+            Ok(class) => class,
+            Err(e) => return skip(&e),
+        };
+        // Refus avant toute écriture : retrait du primaire d'une région, recouvrement d'un corps massif à `t_e`.
+        if let Err(e) = self
+            .check_primary_kept(&outcome.changes)
+            .and_then(|()| self.check_no_overlap(&outcome.changes, t_e))
+        {
+            return skip(&e);
+        }
+        match class {
+            EventClass::Massive => {
+                return Ok(Processed::Skipped(SkipReason::massive_unsupported(
+                    envelope.id.0,
+                )));
+            }
+            EventClass::None | EventClass::TestMass => {}
+        }
+        // Snapshot « événement » : curseur avant E, en un point de synchronisation (ADR-0022 point 3.3).
+        let before = Arc::new(self.capture());
+        self.snapshots.record_event_shared(Arc::clone(&before));
+        let mut mutated = false;
+        for change in &outcome.changes {
+            if let Err(e) = self.apply_change(change, envelope, t_e) {
+                if mutated {
+                    // Changement partiel : retour à l'état d'avant l'événement (ADR-0021 règle 6).
+                    self.restore_snapshot(&before)?;
+                }
+                return skip(&e);
+            }
+            mutated = true;
+        }
+        Ok(Processed::Applied(outcome.report))
+    }
+
+    /// Aucun changement ne retire le primaire d'une région.
+    pub(crate) fn check_primary_kept(&self, changes: &[Change]) -> Result<(), WorldError> {
+        for change in changes {
+            if let Change::RemoveObject { id } = change
+                && let Some(&(rank, _)) = self.index.get(id)
+                && self.regions[rank].primary == Some(*id)
+            {
+                return Err(WorldError::EventRemovesPrimary(*id));
+            }
+        }
+        Ok(())
+    }
+
+    /// Recouvrement à `t_e` (evenements-corps-massifs.md § 5.2, jusqu'au lot P6) : un état écrit par `SetState` ou
+    /// `AddObject` ne doit pas tomber dans la sphère (rayon de la grandeur `radius`) d'un corps massif de sa région,
+    /// primaire compris. Test fait AVANT toute écriture, sur les états massifs lus à `t_e` : le résultat ne dépend donc
+    /// pas de la position de `t_e` dans le bloc. Partagé avec le lot P5b (la hausse de rayon d'un événement massif s'y
+    /// ajoutera). Seules les régions N-corps sont testées.
+    ///
+    /// # Errors
+    /// `EventOverlap` (cible et corps), ou l'échec de lecture d'un état massif.
+    pub(crate) fn check_no_overlap(&self, changes: &[Change], t_e: f64) -> Result<(), WorldError> {
+        for change in changes {
+            let (target, region, state) = match change {
+                Change::SetState { id, state } => match self.index.get(id) {
+                    Some(&(rank, _)) => (*id, self.regions[rank].id, state),
+                    None => continue,
+                },
+                Change::AddObject {
+                    object,
+                    state: Some(state),
+                } => (object.id, object.region, state),
+                _ => continue,
+            };
+            let Some(rank) = self.regions.iter().position(|r| r.id == region) else {
+                continue;
+            };
+            if self.regions[rank].fidelity != pandora_model::Fidelity::NBody {
+                continue;
+            }
+            for body in self.engines[rank].locals.iter() {
+                let Some(object) = self.store.get(*body) else {
+                    continue;
+                };
+                let massive = self
+                    .categories
+                    .get(&object.category)
+                    .is_some_and(|c| c.dynamics_role() == pandora_model::DynamicsRole::Massive);
+                if !massive || *body == target {
+                    continue;
+                }
+                let radius_m = object
+                    .properties
+                    .get(&pandora_model::PropertyKey::new(
+                        pandora_model::keys::RADIUS,
+                    ))
+                    .map_or(0.0, |q| q.value_si);
+                let (_, at) = self.local_state(*body, t_e)?;
+                let d2: f64 = (0..3)
+                    .map(|k| {
+                        let d = state.position_m[k] - at.position_m[k];
+                        d * d
+                    })
+                    .sum();
+                if d2 <= radius_m * radius_m {
+                    return Err(WorldError::EventOverlap {
+                        object: target,
+                        body: *body,
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn locate(&self, id: ObjectId) -> Result<(usize, usize), WorldError> {
+        self.index.get(&id).copied().ok_or(WorldError::Model(
+            pandora_model::ModelError::UnknownObject(id),
+        ))
+    }
+
+    /// Un changement de masse-test (ou de région sans synchronisation) : propagateur, magasin, `locals`, `index`,
+    /// provenance. Le magasin est validé avant de toucher le propagateur, et n'est écrit qu'après lui.
+    fn apply_change(
+        &mut self,
+        change: &Change,
+        envelope: &EventEnvelope,
+        t_e: f64,
+    ) -> Result<(), WorldError> {
+        match change {
+            Change::AddObject { object, .. } => {
+                let rank = self
+                    .regions
+                    .iter()
+                    .position(|r| r.id == object.region)
+                    .ok_or_else(|| invalid(format!("région {} inconnue", object.region.0)))?;
+                let store = self.store.with_object(object.clone(), &self.categories)?;
+                self.engines[rank].propagator.apply(change, None)?;
+                let locals = Arc::make_mut(&mut self.engines[rank].locals);
+                locals.push(object.id);
+                self.index.insert(object.id, (rank, locals.len() - 1));
+                self.store = store;
+                // Un `AddObject` rejoué ou importé porte le compteur à max(valeur, id + 1) (ADR-0021 règle 7).
+                self.next_runtime_object_id = self
+                    .next_runtime_object_id
+                    .max(object.id.0.saturating_add(1));
+                self.creations.insert(object.id, envelope.id);
+            }
+            Change::RemoveObject { id } => {
+                let (rank, local) = self.locate(*id)?;
+                let store = self.store.without(*id)?;
+                self.engines[rank].propagator.apply(change, Some(local))?;
+                Arc::make_mut(&mut self.engines[rank].locals).remove(local);
+                self.store = store;
+                self.rebuild_index();
+            }
+            Change::SetState { id, .. } => {
+                let (rank, local) = self.locate(*id)?;
+                let (_, previous) = self.local_state(*id, t_e)?;
+                let object = self.store.get(*id).ok_or(WorldError::Model(
+                    pandora_model::ModelError::UnknownObject(*id),
+                ))?;
+                // ADR-0020 : la provenance d'origine (dont l'époque d'un état `Derived`) survit dans `Original::State`.
+                let provenance = Provenance::Modified {
+                    event: envelope.id,
+                    original: Arc::new(Original::State {
+                        state: previous,
+                        epoch_tdb_s: t_e,
+                        provenance: Box::new(object.state_provenance.clone()),
+                    }),
+                };
+                let store = self.store.with_state_provenance(*id, provenance)?;
+                self.engines[rank].propagator.apply(change, Some(local))?;
+                self.store = store;
+            }
+            Change::SetProperty { id, key, quantity } => {
+                let (rank, local) = self.locate(*id)?;
+                let store = self.store.with_property(
+                    *id,
+                    key.clone(),
+                    quantity.clone(),
+                    &self.categories,
+                )?;
+                self.engines[rank].propagator.apply(change, Some(local))?;
+                self.store = store;
+            }
+            Change::SetFidelity { .. } => {
+                return Err(invalid(
+                    "SetFidelity : synchronisation dure de la région (lot P5d)",
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+impl World {
+    /// Remplace le journal d'un monde neuf (importé : lot P8, ou référence d'un test d'annulation) : mêmes enveloppes,
+    /// ids et `seq` conservés (ADR-0021, preuves : jamais une seconde saisie). Les compteurs passent au-delà des
+    /// identifiants du journal. Le monde doit être à son ancre, sans événement traité.
+    ///
+    /// # Errors
+    /// Monde déjà avancé ou journal non vide ; événement antérieur à l'ancre.
+    pub fn with_event_log(mut self, log: EventLog) -> Result<Self, WorldError> {
+        if !self.log.is_empty() || self.applied.is_some() || self.time_tdb_s != self.anchor_tdb_s()
+        {
+            return Err(invalid(
+                "journal importé : le monde doit être à son ancre, sans événement",
+            ));
+        }
+        let anchor_tdb_s = self.anchor_tdb_s();
+        // Époques normalisées (`-0.0` -> `0.0`) : mêmes clés qu'à la saisie.
+        let mut normalised = EventLog::empty();
+        for e in log.iter() {
+            normalised = normalised.with(e.clone())?;
+        }
+        let log = normalised;
+        for e in log.iter() {
+            if e.epoch_tdb_s < anchor_tdb_s {
+                return Err(WorldError::EventBeforeAnchor {
+                    epoch_tdb_s: e.epoch_tdb_s,
+                    anchor_tdb_s,
+                });
+            }
+            self.next_event_id = self.next_event_id.max(e.id.0.saturating_add(1));
+            self.next_seq = self.next_seq.max(e.seq.saturating_add(1));
+        }
+        // Les identifiants que les événements créent (ADR-0021 règle 7) : ils ne doivent pas être réattribués à une
+        // saisie ultérieure, même si l'événement n'est pas encore appliqué.
+        if let Some(registries) = self.registries.clone() {
+            for e in log.iter() {
+                if let Some(event_type) = registries.events.get(&e.kind) {
+                    for id in event_type.created_object_ids(&e.payload) {
+                        self.next_runtime_object_id =
+                            self.next_runtime_object_id.max(id.saturating_add(1));
+                    }
+                }
+            }
+        }
+        self.log = log;
+        Ok(self)
+    }
+
+    /// État de l'objet dans le repère LOCAL de sa région à `t_tdb_s` (celui des `StateVector` des événements).
+    pub fn local_state_of(&self, id: ObjectId, t_tdb_s: f64) -> Option<StateVector> {
+        self.local_state(id, t_tdb_s).ok().map(|(_, s)| s)
+    }
+
+    /// Classe d'un ensemble de changements (ADR-0022 point 1), sans rien appliquer.
+    ///
+    /// # Errors
+    /// Cible ou catégorie inconnue.
+    pub fn classify_changes(&self, changes: &[Change]) -> Result<EventClass, WorldError> {
+        classify(self, changes)
+    }
+
+    /// Classe, instant et curseur de chaque place de snapshot (diagnostic et tests, ADR-0021 règle 4).
+    pub fn snapshot_cursors(&self) -> Vec<(crate::SnapshotClass, f64, Option<EventKey>)> {
+        self.snapshots.cursors()
+    }
+
+    /// Statuts de tous les événements du journal, dans l'ordre des identifiants.
+    pub fn event_statuses(&self) -> BTreeMap<EventId, EventStatus> {
+        self.log
+            .iter()
+            .map(|e| {
+                (
+                    e.id,
+                    self.statuses
+                        .get(&e.id)
+                        .cloned()
+                        .unwrap_or(EventStatus::Pending),
+                )
+            })
+            .collect()
+    }
+}

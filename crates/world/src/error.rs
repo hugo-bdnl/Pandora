@@ -4,10 +4,11 @@ use std::fmt;
 
 use pandora_data::DataError;
 use pandora_events::EventError;
-use pandora_model::ModelError;
+use pandora_model::{EventId, ModelError, ObjectId};
 use pandora_scenario::ImportError;
 use pandora_sim::SimError;
 
+use crate::event_status::JumpLoss;
 use crate::time::TimeError;
 
 #[derive(Debug)]
@@ -32,6 +33,30 @@ pub enum WorldError {
     /// Saut de date refusé (I5) : le monde contient des masses-tests qu'aucun index ne permet de recréer (monde non
     /// construit par `World::new_solar` avec un index de masses-tests).
     JumpWithTestMasses,
+    /// Saut de date sans confirmation alors qu'il perdrait des changements (D57) : événements du journal ou objets
+    /// ajoutés à l'exécution. Le monde est inchangé ; `JumpConfirmed` (hôte) ou `jump_to_confirmed` repart des données.
+    JumpDropsChanges(JumpLoss),
+    /// Événement inconnu du journal.
+    EventNotFound(EventId),
+    /// Seul un événement de l'utilisateur s'annule (D54) : on annule la cause d'un événement de simulation.
+    EventNotCancellable(EventId),
+    /// Événement antérieur à l'ancre : aucun snapshot ne le précède.
+    EventBeforeAnchor {
+        epoch_tdb_s: f64,
+        anchor_tdb_s: f64,
+    },
+    /// Un état écrit par l'événement recouvre un corps massif à `t_e` (distance <= rayon, primaire compris) :
+    /// l'événement est ignoré avant toute écriture (evenements-corps-massifs.md § 5.2, jusqu'au lot P6).
+    EventOverlap {
+        object: ObjectId,
+        body: ObjectId,
+    },
+    /// Retrait du primaire d'une région : refusé.
+    EventRemovesPrimary(ObjectId),
+    /// Le monde n'a pas de registres d'événements (`World::with_registries`).
+    EventsUnavailable,
+    /// Le rappel d'un rejeu a demandé l'arrêt : le monde est revenu à l'état d'avant l'opération.
+    ReplayStopped,
     Channel,
 }
 
@@ -42,6 +67,18 @@ impl fmt::Display for WorldError {
 }
 
 impl std::error::Error for WorldError {}
+
+impl From<ModelError> for WorldError {
+    fn from(e: ModelError) -> Self {
+        Self::Model(e)
+    }
+}
+
+impl From<EventError> for WorldError {
+    fn from(e: EventError) -> Self {
+        Self::Event(e)
+    }
+}
 
 impl WorldError {
     /// Clé i18n du message : celle de l'erreur enveloppée pour `Sim`, `Event`, `Model`, `Data`, `Import` et `Time`
@@ -59,6 +96,14 @@ impl WorldError {
             Self::RewindBeforeAnchor { .. } => "world-rewind-before-anchor",
             Self::RewindToFuture { .. } => "world-rewind-to-future",
             Self::JumpWithTestMasses => "world-jump-with-test-masses",
+            Self::JumpDropsChanges(_) => "world-jump-drops-runtime-objects",
+            Self::EventNotFound(_) => "world-event-not-found",
+            Self::EventNotCancellable(_) => "world-event-not-cancellable",
+            Self::EventBeforeAnchor { .. } => "world-event-before-anchor",
+            Self::EventOverlap { .. } => "world-event-overlap",
+            Self::EventRemovesPrimary(_) => "world-event-removes-primary",
+            Self::EventsUnavailable => "world-events-unavailable",
+            Self::ReplayStopped => "world-replay-stopped",
             Self::Channel => "world-channel",
         }
     }
@@ -88,8 +133,41 @@ impl WorldError {
                 ("t_tdb_s".to_string(), format!("{t_tdb_s:e}")),
                 ("time_tdb_s".to_string(), format!("{time_tdb_s:e}")),
             ],
-            Self::JumpWithTestMasses => Vec::new(),
-            Self::Channel => Vec::new(),
+            Self::JumpWithTestMasses
+            | Self::EventsUnavailable
+            | Self::ReplayStopped
+            | Self::Channel => Vec::new(),
+            Self::JumpDropsChanges(loss) => vec![
+                (
+                    "applied_events".to_string(),
+                    loss.applied_events.to_string(),
+                ),
+                (
+                    "pending_events".to_string(),
+                    loss.pending_events.to_string(),
+                ),
+                (
+                    "runtime_objects".to_string(),
+                    loss.runtime_objects.to_string(),
+                ),
+            ],
+            Self::EventOverlap { object, body } => vec![
+                ("object".to_string(), object.0.to_string()),
+                ("body".to_string(), body.0.to_string()),
+            ],
+            Self::EventRemovesPrimary(object) => {
+                vec![("object".to_string(), object.0.to_string())]
+            }
+            Self::EventNotFound(id) | Self::EventNotCancellable(id) => {
+                vec![("event".to_string(), id.0.to_string())]
+            }
+            Self::EventBeforeAnchor {
+                epoch_tdb_s,
+                anchor_tdb_s,
+            } => vec![
+                ("epoch_tdb_s".to_string(), format!("{epoch_tdb_s:e}")),
+                ("anchor_tdb_s".to_string(), format!("{anchor_tdb_s:e}")),
+            ],
         }
     }
 }
@@ -107,6 +185,44 @@ mod tests {
         );
         assert_eq!(WorldError::OutOfRange(1.0).message_args()[0].0, "t_tdb_s");
         assert_eq!(WorldError::Channel.message_key(), "world-channel");
+    }
+
+    #[test]
+    fn event_and_jump_errors_have_world_keys_and_named_arguments() {
+        let loss = JumpLoss {
+            applied_events: 2,
+            pending_events: 1,
+            runtime_objects: 3,
+        };
+        let e = WorldError::JumpDropsChanges(loss);
+        assert_eq!(e.message_key(), "world-jump-drops-runtime-objects");
+        assert_eq!(
+            e.message_args(),
+            vec![
+                ("applied_events".to_string(), "2".to_string()),
+                ("pending_events".to_string(), "1".to_string()),
+                ("runtime_objects".to_string(), "3".to_string()),
+            ]
+        );
+        let id = EventId(7);
+        for (e, key) in [
+            (WorldError::EventNotFound(id), "world-event-not-found"),
+            (
+                WorldError::EventNotCancellable(id),
+                "world-event-not-cancellable",
+            ),
+            (
+                WorldError::EventBeforeAnchor {
+                    epoch_tdb_s: 1.0,
+                    anchor_tdb_s: 2.0,
+                },
+                "world-event-before-anchor",
+            ),
+            (WorldError::EventsUnavailable, "world-events-unavailable"),
+            (WorldError::ReplayStopped, "world-replay-stopped"),
+        ] {
+            assert_eq!(e.message_key(), key);
+        }
     }
 
     #[test]

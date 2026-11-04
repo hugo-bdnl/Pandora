@@ -1,14 +1,18 @@
 //! Temps du monde (lot P4) : retour arrière par snapshots (EF-08), saut de date (EF-07), cadence des snapshots
 //! (ADR-0015). Méthodes de [`World`] ; le fichier est séparé de `world.rs` pour rester lisible.
 //!
-//! Limite connue pour le lot P5 (événements) : un snapshot du monde porte le magasin d'objets et un snapshot par
-//! propagateur (dont la correspondance indice local -> objet de la région N-corps, traitée en P3). `Engine::locals`,
-//! l'index objet -> région et `World::regions` ne changent pas tant qu'aucun événement n'ajoute ou ne retire d'objet ;
-//! le lot P5 devra les inclure dans [`WorldSnapshot`] dès que `apply` les modifie.
+//! Journal d'événements (lot P5a, ADR-0021) : un snapshot du monde porte, en plus du magasin et d'un snapshot par
+//! propagateur, le curseur du journal (`applied`), la correspondance indice local -> objet de chaque région (`locals`) et
+//! les régions ; `index` est recalculé à la restauration. Le journal lui-même appartient au monde : `rewind_to` ne le
+//! change pas, les événements se rejouent à la ré-avance. Seuls `cancel` et `submit` rétroactif (`world_events.rs`) et un
+//! saut confirmé le modifient.
 
-use pandora_data::{DataRoot, DataSet};
+use std::sync::Arc;
+
+use pandora_data::{DataRoot, DataSet, FIRST_RUNTIME_OBJECT_ID};
 
 use crate::error::WorldError;
+use crate::event_status::JumpLoss;
 use crate::region::invalid;
 use crate::snapshots::{SnapshotClass, SnapshotStats, WorldSnapshot};
 use crate::solar_build::SolarBuild;
@@ -17,11 +21,15 @@ use crate::world::{SOLAR_SYSTEM_REGION, World};
 use pandora_model::{DynamicsRole, Fidelity};
 
 impl World {
-    /// Capture l'état courant : magasin (`Arc` partagé) et un snapshot par propagateur.
-    fn capture(&self) -> WorldSnapshot {
+    /// Capture l'état courant : magasin, `locals` et régions (`Arc` partagés), curseur du journal et un snapshot par
+    /// propagateur.
+    pub(crate) fn capture(&self) -> WorldSnapshot {
         WorldSnapshot::new(
             self.time_tdb_s,
+            self.applied,
             self.store.clone(),
+            self.engines.iter().map(|e| Arc::clone(&e.locals)).collect(),
+            Arc::clone(&self.regions),
             self.engines
                 .iter()
                 .map(|e| e.propagator.snapshot())
@@ -29,8 +37,8 @@ impl World {
         )
     }
 
-    /// Classe « événement » (ADR-0015) : snapshot à prendre juste avant chaque événement appliqué (le lot P5 l'appelle
-    /// avant `apply`) ; les 10 derniers sont gardés.
+    /// Classe « événement » (ADR-0015) : snapshot pris juste avant chaque événement appliqué (`apply_event`, curseur
+    /// avant l'événement) ; les 10 derniers sont gardés.
     pub fn snapshot_event_boundary(&mut self) {
         let snapshot = self.capture();
         self.snapshots.record_event(snapshot);
@@ -103,6 +111,9 @@ impl World {
     /// il ne le casse pas. Les snapshots postérieurs à `t_tdb_s` sont oubliés (la ligne du temps repart de là).
     /// `t_tdb_s` égal à l'instant courant ne fait rien. Aller vers le futur n'est pas un retour : refusé.
     ///
+    /// Le journal n'est pas touché (ADR-0021, D53) : les événements d'époque <= `t_tdb_s` sont rejoués par la
+    /// ré-intégration (l'état à `t_e` exact est donc APRÈS l'événement), ceux d'après restent planifiés.
+    ///
     /// # Errors
     /// Celles de [`Self::check_rewind`] (rien n'a changé) ; erreur d'un propagateur sinon (la restauration d'un
     /// snapshot est toute ou rien : voir `restore_snapshot`).
@@ -129,9 +140,13 @@ impl World {
     }
 
     /// Restaure toutes les régions, ou aucune : le type et la cohérence du snapshot de chaque région sont vérifiés
-    /// (`can_restore`) avant de restaurer la première.
-    fn restore_snapshot(&mut self, snapshot: &WorldSnapshot) -> Result<(), WorldError> {
-        if snapshot.propagators.len() != self.engines.len() {
+    /// (`can_restore`) avant de restaurer la première. Rétablit aussi le magasin, les régions, `locals`, `index`
+    /// (recalculé) et le curseur du journal ; les statuts d'événements de clé > curseur sont effacés. Le journal et les
+    /// compteurs d'identifiants ne sont jamais restaurés (ADR-0021 règle 1 et 7).
+    pub(crate) fn restore_snapshot(&mut self, snapshot: &WorldSnapshot) -> Result<(), WorldError> {
+        if snapshot.propagators.len() != self.engines.len()
+            || snapshot.locals.len() != self.engines.len()
+        {
             return Err(invalid("snapshot du monde : nombre de régions différent"));
         }
         for (engine, saved) in self.engines.iter().zip(&snapshot.propagators) {
@@ -141,22 +156,47 @@ impl World {
             engine.propagator.restore(saved.as_ref())?;
         }
         self.store = snapshot.store.clone();
+        self.regions = Arc::clone(&snapshot.regions);
+        for (engine, locals) in self.engines.iter_mut().zip(&snapshot.locals) {
+            engine.locals = Arc::clone(locals);
+        }
+        self.rebuild_index();
         self.time_tdb_s = snapshot.t_tdb_s;
+        self.applied = snapshot.applied;
+        self.prune_statuses();
         Ok(())
     }
 
-    /// EF-07 : saut à `t_tdb_s` (déjà converti de l'UTC saisi). Le saut démarre un nouveau scénario : il passe par le
-    /// constructeur de production ([`World::new_solar_with_categories`], le même que le démarrage) : conditions
-    /// initiales de la grille Horizons au jour <= `t_tdb_s` intégrées jusqu'à l'instant exact (modele-dynamique.md),
-    /// et, si le monde a été construit avec un index de masses-tests, ces masses-tests dérivées à la date cible ;
-    /// nouvelle ancre, snapshots précédents oubliés. Seul le monde du système solaire (une région N-corps) peut
-    /// sauter. I5 : un monde qui contient des masses-tests qu'aucun index ne sait recréer est refusé
-    /// (`JumpWithTestMasses`). Les objets ajoutés depuis la construction (événements) ne survivent pas au saut,
-    /// comme les modifications des corps massifs : le saut est un nouveau scénario.
+    /// Ce qu'un saut de date perdrait (D57) : événements du journal (traités et planifiés) et objets ajoutés à
+    /// l'exécution. Vide : le saut n'a besoin d'aucune confirmation.
+    pub fn jump_loss(&self) -> JumpLoss {
+        let treated = self.statuses.len();
+        JumpLoss {
+            applied_events: treated,
+            pending_events: self.log.len().saturating_sub(treated),
+            runtime_objects: self
+                .store
+                .iter()
+                .filter(|o| o.id.0 >= FIRST_RUNTIME_OBJECT_ID)
+                .count(),
+        }
+    }
+
+    /// EF-07 : saut à `t_tdb_s` (déjà converti de l'UTC saisi), SANS confirmation. Le saut démarre un nouveau scénario :
+    /// il repart des données Horizons et perd donc le journal (ADR-0021 règle 1) et les objets ajoutés à l'exécution.
+    /// Si le monde en contient (`jump_loss` non vide), le saut est refusé (`JumpDropsChanges`, qui nomme la perte) et
+    /// le monde reste inchangé ; [`Self::jump_to_confirmed`] saute quand même (D57).
+    ///
+    /// Le saut passe par le constructeur de production ([`World::new_solar_with_categories`], le même que le
+    /// démarrage) : conditions initiales de la grille Horizons au jour <= `t_tdb_s` intégrées jusqu'à l'instant exact
+    /// (modele-dynamique.md), et, si le monde a été construit avec un index de masses-tests, ces masses-tests dérivées
+    /// à la date cible ; nouvelle ancre, snapshots précédents oubliés. Seul le monde du système solaire (une région
+    /// N-corps) peut sauter. I5 : un monde qui contient des masses-tests qu'aucun index ne sait recréer est refusé
+    /// (`JumpWithTestMasses`). Les compteurs d'événements ne reculent pas (un `EventId` n'est jamais réutilisé).
     ///
     /// # Errors
-    /// `OutOfRange` hors de 1976-01-01 00:00 TDB ; 2076-12-31 00:00 TDB (bornes incluses) ou non fini ; erreur de
-    /// données ou de construction. Un refus laisse le monde inchangé.
+    /// `OutOfRange` hors de 1976-01-01 00:00 TDB ; 2076-12-31 00:00 TDB (bornes incluses) ou non fini ;
+    /// `JumpDropsChanges` ; erreur de données ou de construction. Un refus laisse le monde inchangé.
     pub fn jump_to(
         &mut self,
         root: &DataRoot,
@@ -178,6 +218,49 @@ impl World {
         progress: &mut dyn FnMut(f64),
     ) -> Result<(), WorldError> {
         check_range_tdb_s(t_tdb_s)?;
+        let loss = self.jump_loss();
+        if !loss.is_empty() {
+            return Err(WorldError::JumpDropsChanges(loss));
+        }
+        self.jump_unchecked(root, ds, t_tdb_s, progress).map(|_| ())
+    }
+
+    /// Saut confirmé (D57) : comme [`Self::jump_to`] mais le journal et les objets ajoutés sont abandonnés. Rend ce qui
+    /// a été perdu, pour la notice.
+    ///
+    /// # Errors
+    /// Celles de [`Self::jump_to`] sauf `JumpDropsChanges`.
+    pub fn jump_to_confirmed(
+        &mut self,
+        root: &DataRoot,
+        ds: &DataSet,
+        t_tdb_s: f64,
+    ) -> Result<JumpLoss, WorldError> {
+        self.jump_to_confirmed_with_progress(root, ds, t_tdb_s, &mut |_| {})
+    }
+
+    /// Comme [`Self::jump_to_confirmed`], avec la progression de la reconstruction.
+    ///
+    /// # Errors
+    /// Voir [`Self::jump_to_confirmed`].
+    pub fn jump_to_confirmed_with_progress(
+        &mut self,
+        root: &DataRoot,
+        ds: &DataSet,
+        t_tdb_s: f64,
+        progress: &mut dyn FnMut(f64),
+    ) -> Result<JumpLoss, WorldError> {
+        check_range_tdb_s(t_tdb_s)?;
+        self.jump_unchecked(root, ds, t_tdb_s, progress)
+    }
+
+    fn jump_unchecked(
+        &mut self,
+        root: &DataRoot,
+        ds: &DataSet,
+        t_tdb_s: f64,
+        progress: &mut dyn FnMut(f64),
+    ) -> Result<JumpLoss, WorldError> {
         let solar_only = matches!(
             self.regions.as_slice(),
             [r] if r.id == SOLAR_SYSTEM_REGION && r.fidelity == Fidelity::NBody
@@ -195,6 +278,7 @@ impl World {
         if has_test_masses && self.test_mass_index.is_none() {
             return Err(WorldError::JumpWithTestMasses);
         }
+        let loss = self.jump_loss();
         let build = SolarBuild {
             root,
             ds,
@@ -205,7 +289,13 @@ impl World {
         let mut fresh =
             World::new_solar_with_categories(self.categories.clone(), &build, t_tdb_s, progress)?;
         fresh.registries = self.registries.clone();
+        // Les compteurs ne reculent jamais : un `EventId` ou un `ObjectId` d'avant le saut ne désigne rien après lui.
+        fresh.next_event_id = self.next_event_id;
+        fresh.next_seq = self.next_seq;
+        fresh.next_runtime_object_id = fresh
+            .next_runtime_object_id
+            .max(self.next_runtime_object_id);
         *self = fresh;
-        Ok(())
+        Ok(loss)
     }
 }

@@ -439,8 +439,10 @@ impl TestMassPropagator {
     /// précède ; le temps validé final est la fin du bloc qui contient `t_tdb_s` (une frontière est sa propre fin).
     ///
     /// # Errors
-    /// L'anneau ne couvre pas la fin d'un bloc, ou échec numérique. Après une erreur, l'état des masses-tests est
-    /// indéterminé : restaurer un snapshot.
+    /// L'anneau ne couvre pas la fin d'un bloc, ou échec numérique. NON atomique entre blocs : les blocs déjà validés
+    /// avant l'échec restent acquis (l'état commun est la fin du dernier bloc réussi) ; seul le bloc en échec est
+    /// restauré à son début (`propagate_span`). Ne pas supposer « tout ou rien » : pour revenir à l'état d'avant
+    /// l'appel, restaurer un snapshot.
     pub fn advance_validated_to(&mut self, t_tdb_s: f64) -> Result<(), SimError> {
         if !t_tdb_s.is_finite() {
             return Err(SimError::Invalid("cible non finie".into()));
@@ -755,19 +757,29 @@ impl TestMassPropagator {
     }
 
     /// Rejoue les événements d'un snapshot restauré, une fois propagué le bloc qui les contient.
+    ///
+    /// Un événement déjà accepté en direct ne peut pas être rejeté au rejeu : il part du même état commun, avec les
+    /// mêmes bits, sur le même anneau (ADR-0009 règle 6) ; l'indice, la finitude et la couverture de l'anneau ont
+    /// déjà été vérifiés, et `catch_up` est déterministe. Un échec ici ne se produit donc que sur un snapshot
+    /// incohérent ou une rupture de déterminisme. Par prudence, l'événement en échec et ceux qui le suivent sont
+    /// remis en file (`pending`, dans l'ordre) au lieu d'être perdus par `mem::take`.
     fn replay_pending(&mut self) -> Result<(), SimError> {
-        for event in std::mem::take(&mut self.pending) {
-            match &event {
-                Event::Add { t_rel_s, x, v } => {
-                    self.add_internal(*t_rel_s, *x, *v)?;
-                }
+        let mut queue = std::mem::take(&mut self.pending).into_iter();
+        while let Some(event) = queue.next() {
+            let applied = match &event {
+                Event::Add { t_rel_s, x, v } => self.add_internal(*t_rel_s, *x, *v).map(|_| ()),
                 Event::Set {
                     index,
                     t_rel_s,
                     x,
                     v,
-                } => self.set_internal(*index, *t_rel_s, *x, *v)?,
-                Event::Remove { index } => self.remove_internal(*index)?,
+                } => self.set_internal(*index, *t_rel_s, *x, *v),
+                Event::Remove { index } => self.remove_internal(*index),
+            };
+            if let Err(e) = applied {
+                self.pending.push(event);
+                self.pending.extend(queue);
+                return Err(e);
             }
             self.record(event);
         }
@@ -920,7 +932,9 @@ impl TestMassPropagator {
         let record = dir == Direction::Forward;
         let start_state = record.then(|| self.particles.clone());
         let mut records: Vec<Vec<f64>> = vec![Vec::new(); n];
-        let stats = {
+        // En arrière, `start_state` n'est pas gardé pour la sortie : une copie sert au retour en cas d'échec.
+        let backup = (!record).then(|| self.particles.clone());
+        let result = {
             let ctx = make_context(&self.config, &self.ring, self.prs_factor, self.epoch);
             run_shards(
                 &ctx,
@@ -932,7 +946,18 @@ impl TestMassPropagator {
                 end_rel_s,
                 dir,
                 record,
-            )?
+            )
+        };
+        let stats = match result {
+            Ok(stats) => stats,
+            Err(e) => {
+                // Une propagation en échec laisse les particules à des instants différents (celle qui a échoué, et les
+                // fragments déjà finis) : on revient à l'état commun de départ, que `t_common_rel_s` décrit toujours.
+                if let Some(saved) = start_state.as_ref().or(backup.as_ref()) {
+                    self.particles.clone_from(saved);
+                }
+                return Err(e);
+            }
         };
         self.stats.merge(&stats);
         self.t_common_rel_s = end_rel_s;

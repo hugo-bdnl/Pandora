@@ -316,9 +316,20 @@ fn encounter_limit_s(
         .ok_or_else(|| SimError::Invalid("anneau : entrée absente".into()))?;
     let h = PolynomialRing::h_in(entry, t_rel_s, ctx.grid_origin_tdb_s);
     let (pp, pv) = eval_body(&entry.poly, h, primary);
+    let rel_p = [p.x[0] - pp[0], p.x[1] - pp[1], p.x[2] - pp[2]];
+    // Le primaire n'est jamais candidat du limiteur (sa coquille est vide) : seul le test `d <= R` de la règle 5 lui
+    // est appliqué, SANS limite de pas. Sans lui, une chute radiale ou une traversée du Soleil passait silencieusement
+    // (ou arrêtait le monde sur une singularité).
+    let d_p = (rel_p[0] * rel_p[0] + rel_p[1] * rel_p[1] + rel_p[2] * rel_p[2]).sqrt();
+    if d_p <= ctx.radius_m[primary] {
+        return Err(SimError::Integration(format!(
+            "masse-test {index} dans le primaire (corps massif {primary}) à t = {} s TDB (impact : lot P6)",
+            ctx.grid_origin_tdb_s + t_rel_s
+        )));
+    }
     let (q_p, big_q_p) = osculating_shell(
         ctx.gm_m3_per_s2[primary],
-        [p.x[0] - pp[0], p.x[1] - pp[1], p.x[2] - pp[2]],
+        rel_p,
         [p.v[0] - pv[0], p.v[1] - pv[1], p.v[2] - pv[2]],
     );
     let mut limit = f64::INFINITY;
