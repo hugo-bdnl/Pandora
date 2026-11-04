@@ -1,7 +1,7 @@
 # Masses-tests réelles : liste, sources, politique d'époques (EF-03, P-3, K5)
 
 _Version : 2026-10-20 (lot A1 de la spec 003), corrigée le 2026-10-21 après revue adverse (rencontres proches, exclusion des
-sources non JPL#, fermeture au build, grille des comètes). Propriétaire : `astrophysicist`. Utilisateur : P2 (physics-dev, données
+sources non JPL#, fermeture au build, grille des comètes), puis le 2026-11-04 après revue physique du lot P4b (domaine intra-jour, ancre de grille, provenance, 2P `K273/26`). Propriétaire : `astrophysicist`. Utilisateur : P2 (physics-dev, données
 initiales des masses-tests). Le schéma d'intégration des masses-tests est celui de
 [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md) ; ce fichier ne traite que des **données**._
 
@@ -81,7 +81,8 @@ priorité : (1) GM de [SBDB] s'il est publié ; (2) diamètre et densité de [SB
 « estimée » à partir de H, d'un albédo et d'une densité par défaut. Le cas (3) concerne la grande majorité des objets ;
 la relation diamètre–H–albédo et les valeurs par défaut (albédo, densité) **ne sont pas encore sourcées ici (NON
 VÉRIFIÉ)** : point ouvert O-3. Toute masse du cas (3) est affichée comme estimation (règle « estimation » du
-[README](README.md#conventions)).
+[README](README.md#conventions)). État des données et conduite de P6 sans GM :
+[modele-dynamique.md § Masses-tests](modele-dynamique.md#masses-tests).
 
 ## 3. Politique d'époques (K5)
 
@@ -98,11 +99,11 @@ le modèle de Pandora (provenance « dérivé »).
 | Époques des astéroïdes | **Une par an, le 2 juillet à 00:00 TDB** (milieu d'année), de 1976 à 2076 : 101 époques `E_Y`. Toute date T0 de l'année Y (EF-01 : 1976-01-01 à 2076-12-31) est à `|T0 − E_Y| ≤ 183 j` de l'époque de son année |
 | Époques des comètes | **Tous les 32 j** (= `dt_max` des masses-tests), origine fixée : `t_k = 1976-01-17 00:00 TDB + 32 k j` (JD 2442794,5 + 32 k), k = 0 … 1152 (dernière : 2076-12-21). La première est à 16 j du début de plage, la dernière à 10 j de la fin : `|T0 − t_k| ≤ 16 j` partout |
 | **Fenêtres de rencontre** (tous les objets) | Pour chaque rencontre de l'objet à moins de **0,05 au** d'une planète, de la Lune ou d'un astéroïde, listée par l'API de rencontres proches du JPL (`cad.api`, `body=ALL`, `neo=false`, 1976-01-01 à 2077-01-01) : états Horizons **journaliers** de `⌊t_ca⌋ − 1 j` à `⌈t_ca⌉ + 1 j` (00:00 TDB). Rencontres à moins de 2 j l'une de l'autre : une seule fenêtre (p. ex. Apophis, Terre le 2029-04-13 puis Lune le 2029-04-14) |
-| Choix de l'époque de départ | Si T0 est un jour d'une fenêtre : état Horizons de ce jour, **sans propagation**. Sinon : l'époque stockée la plus proche de T0 **située du même côté que T0 de toute fenêtre** (aucune propagation ne traverse une rencontre) ; les bords de fenêtre sont des époques stockées. L'écart reste ≤ 183 j (astéroïdes) ou ≤ 16 j (comètes) |
+| Choix de l'époque de départ | Si T0 est un jour d'une fenêtre : état Horizons de ce jour, à 00:00 TDB (l'ancre de grille, dernier nœud ≤ T0), **sans propagation jusqu'à l'ancre** ; la région intègre ensuite de l'ancre à T0, moins d'un jour vers l'avant. Ce trajet peut traverser la rencontre : p. ex. Apophis, T0 = 2029-04-13 après le périgée (21:46, 0,000 254 au, `cad.api`), l'état part de 00:00 et passe le périgée. Cas exclu de `TOL-38` et `TOL-39`, couvert par `TOL-48`, domaine **intra-jour, sens avant** (§ 4 ; mesuré 0,58 km, § 3.3). Sinon : l'époque stockée la plus proche de T0 **située du même côté que T0 de toute fenêtre** (aucune propagation ne traverse une rencontre) ; les bords de fenêtre sont des époques stockées. L'écart reste ≤ 183 j (astéroïdes) ou ≤ 16 j (comètes) |
 | Fichiers annuels | Le fichier de l'année Y contient tout ce qu'une date T0 de Y peut demander : `E_Y` ; pour les comètes, les époques `t_k` de Y **plus l'époque précédant le 1er janvier et celle suivant le 31 décembre** (époques de bord) ; les fenêtres qui touchent Y ; `E_{Y−1}` ou `E_{Y+1}` pour un objet dont une fenêtre de Y impose de partir de l'année voisine |
 | Contenu | Vecteurs Horizons [HZ] (barycentriques, ICRF, géométriques, TDB, km et km s⁻¹ convertis en SI), source déclarée par objet (« JPL#… ») et date d'extraction, comme pour les corps massifs (EF-01) |
-| Propagation à T0 | Au démarrage ou au saut de date : intégrer les corps massifs depuis leur état Horizons à l'époque de départ (c'est un jour de leur grille journalière) et les masses-tests depuis cette époque, avec le schéma de production ([masses-tests-pas-decouples.md](masses-tests-pas-decouples.md)), en avant ou en arrière jusqu'à T0. Puis démarrer la scène avec l'état Horizons des corps massifs à T0 (EF-01, `TOL-31`) et l'état dérivé des masses-tests. Les masses-tests de départs différents sont propagées par groupes d'époque de départ. **Mise en œuvre (lot P3, `world::region::testmass_start`)** : les corps massifs sont intégrés vers l'avant depuis leur état Horizons au nœud le plus ancien de l'intervalle (l'IAS15 massif n'a pas de temps négatif) ; pour une époque de départ postérieure à la cible, les masses-tests sont rétropropagées sur les polynômes de ce massif (pas négatifs sur la grille prolongée vers le passé, CA-12) ; l'état dérivé est donné à l'ancre `grid_epoch` (nœud ≤ T0), puis la région l'intègre jusqu'à T0 avec le massif. Fermeture § 3.4 mesurée sur l'échantillon (3 années, 188 propagations avant et arrière) : sans force non gravitationnelle 0,80 km au pire (3122, arrière, 365 j) pour `TOL-40` = 3 km ; avec paramètres non gravitationnels `TOL-39` vérifié (index version 3, recette 2 : A1, A2, A3, AMRAT, DT, ALN, NK, NM, NN, R0 d'Horizons ; `r_min` sur la sortie dense) : Apophis 3,27 km pour 19,7 km, 1P 127,6 km pour 372,5 km, 2P 66,3 km pour 247,7 km. Pour une époque antérieure à l'ancre, le massif de la propagation diffère à l'ancre de celui de la scène par l'erreur de propagation massive du § 3.3 (planètes ≤ 0,16 km, Lune ≤ 12,2 km sur 183 j) : effet négligeable hors fenêtre (revue astrophysicist 2026-10-29, [masses-tests-pas-decouples.md § 8.1](masses-tests-pas-decouples.md#81-revue-de-lastrophysicist-2026-10-29)). **`TOL-39` n'est pas vérifiable en P3** : l'index ne garde que le booléen `nongravitational`. Pour la vérifier, l'extraction (`tools/data/`, lot de données, version de recette + 1) doit verser dans `index.json`, par objet à forces non gravitationnelles, les valeurs de l'en-tête Horizons déjà lues par `horizons.nongravitational` : `A1`, `A2`, `A3` (au j⁻²), `AMRAT`, `DT` s'il existe, et les constantes du modèle `ALN`, `NK`, `NM`, `R0` (comètes : défauts du § 3.3 si l'en-tête ne les donne pas) ; puis le test de fermeture remplace son « informatif » par l'assertion `TOL-39`, avec `r_min` pris sur la sortie dense de la propagation |
-| Provenance | « Horizons (époque E, source JPL#…) » si T0 = E ; sinon « dérivé de Horizons (époque E) par propagation Pandora sur T0 − E ». État dérivé déterministe (même build, même machine : bit à bit, ENF-08) |
+| Propagation à T0 | Au démarrage ou au saut de date : intégrer les corps massifs depuis leur état Horizons à l'époque de départ (c'est un jour de leur grille journalière) et les masses-tests depuis cette époque, avec le schéma de production ([masses-tests-pas-decouples.md](masses-tests-pas-decouples.md)), en avant ou en arrière jusqu'à T0. Puis démarrer la scène avec l'état Horizons des corps massifs à T0 (EF-01, `TOL-31`) et l'état dérivé des masses-tests. Les masses-tests de départs différents sont propagées par groupes d'époque de départ. **Mise en œuvre (lot P3, `world::region::testmass_start`)** : les corps massifs sont intégrés vers l'avant depuis leur état Horizons au nœud le plus ancien de l'intervalle (l'IAS15 massif n'a pas de temps négatif) ; pour une époque de départ postérieure à la cible, les masses-tests sont rétropropagées sur les polynômes de ce massif (pas négatifs sur la grille prolongée vers le passé, CA-12) ; l'état dérivé est donné à l'ancre `grid_epoch` (nœud ≤ T0), puis la région l'intègre jusqu'à T0 avec le massif. Fermeture § 3.4 mesurée sur l'échantillon (3 années, 188 propagations avant et arrière) : sans force non gravitationnelle 0,80 km au pire (3122, arrière, 365 j) pour `TOL-40` = 3 km ; avec paramètres non gravitationnels `TOL-39` vérifié (index version 3, recette 2 : A1, A2, A3, AMRAT, DT, ALN, NK, NM, NN, R0 d'Horizons ; `r_min` sur la sortie dense) : Apophis 3,27 km pour 19,7 km, 1P 127,6 km pour 372,5 km, 2P 66,3 km pour 247,7 km. Pour une époque antérieure à l'ancre, le massif de la propagation diffère à l'ancre de celui de la scène par l'erreur de propagation massive du § 3.3 (planètes ≤ 0,16 km, Lune ≤ 12,2 km sur 183 j) : effet négligeable hors fenêtre (revue astrophysicist 2026-10-29, [masses-tests-pas-decouples.md § 8.1](masses-tests-pas-decouples.md#81-revue-de-lastrophysicist-2026-10-29)). |
+| Provenance | Provenance de l'**état** (`state_provenance`, [ADR-0012](../adr/0012-provenance-par-grandeur.md)) : « Horizons (époque E, source JPL#…) » (`Real`) si l'ancre de grille = E ; sinon « dérivé de Horizons (époque E) par propagation Pandora sur ancre − E » (`Derived`). Le test porte sur l'ancre, pas sur T0 (`DerivedTestMass::exact`, `StartEpoch::is_exact`) : un `Real` peut donc accompagner un T0 hors nœud ; l'intégration de l'ancre à T0 est couverte par le badge de modèle (`SelectedState.model`, badge « dérivé », ADR-0012). L'**objet** du catalogue reste `Real` à tout instant (`provenance`, `solar_build.rs`) : seul son état peut être `Derived`. **Limite connue** : l'époque E n'est pas encore portée par `QuantityRef` (`DerivedTestMass::start_epoch_tdb_s` n'est pas consignée dans l'objet), décision en cours côté architecture ; le libellé ci-dessus n'est donc pas encore reconstituable depuis la seule provenance. État dérivé déterministe (même build, même machine : bit à bit, ENF-08) |
 | Volume (option B) | Astéroïdes : 9 399 × 101 × 48 o = 45,6 Mo ; comètes : 601 × 1 153 × 48 o = 33,3 Mo, plus les époques de bord dupliquées (≤ 2 par comète et par fichier : ≤ 5,8 Mo) ; fenêtres : ≤ 3 737 rencontres × ~4 états × 48 o ≤ 0,7 Mo, et `E_{Y±1}` dupliquées ≤ 0,4 Mo. **Total ≤ 86 Mo** (contre 17,7 Go) |
 
 Comptage des rencontres (requête `cad.api` du 2026-10-21, version 1.5) : **3 737 rencontres à moins de 0,05 au pour
@@ -142,8 +143,10 @@ session (non versionnés, consigne d'écriture limitée à `docs/physics/` ; à 
 | 2029-04-21 → 2029-01-01 (− 111 j) | Oui | 539 km |
 | Bord de fenêtre 2029-04-12 → 2029-01-01 (− 101 j) | Non | 0,44 km |
 | Bord de fenêtre 2029-04-16 → `E_2029` (+ 77 j) | Non | 0,30 km |
-| Bord de fenêtre → jour voisin dans la fenêtre (± 1 j) | Non | 0,25 m |
+| Bord de fenêtre → jour voisin dans la fenêtre (± 1 j) | Non | 0,25 m (04-12 → 04-13) ; 0,65 m (04-13 → 04-12) ; 0,38 m (04-15 → 04-16) ; 0,18 m (04-16 → 04-15) |
 | 2029-04-05 → 2029-01-01 (− 95 j) ; 2029-04-21 → `E_2029` (+ 71 j) | Non | 0,37 km ; 0,25 km |
+| Jours de fenêtre 04-13 → 04-14, 00:00 TDB (2026-11-04) | Oui, périgée Terre 04-13 21:46 | **avant 580 m** ; arrière 4 437 m |
+| Jours de fenêtre 04-14 → 04-15, 00:00 TDB (2026-11-04) | Oui, passage Lune 04-14 14:32 (0,000 642 au, `cad.api`) ; 2 h après le périgée au départ | avant 397 m ; arrière 26 m |
 
 Lecture :
 
@@ -152,7 +155,15 @@ Lecture :
   → 0,21 km). **Marge de `TOL-38` (1 km) : 4,7.** Fermeture sur 365 j : 0,71 km, **marge de `TOL-40` (3 km) : 4,2.**
 - Une rencontre proche traversée amplifie l'écart d'un facteur ~2 000 (Apophis : 794 km au lieu de 0,44 km). Sans les
   fenêtres, `TOL-38` et `TOL-39` ne sont pas garanties pour les 976 PHA ; avec elles, Apophis 2029 revient à 0,44 km,
-  dans la classe Yarkovsky.
+  dans la classe Yarkovsky, hors jours de fenêtre (lignes suivantes).
+- **Jour à jour dans les fenêtres** (2026-11-04, revue P4b, reproduit par l'astrophysicist : `propagate_test_masses` du
+  commit `615bbc8`, sonde Rust hors dépôt, entre états stockés de l'échantillon, 31 paires d'un jour : Apophis 13,
+  65803 Didymos 9, 3122 Florence 6, 2P 3). Hors des deux paires d'Apophis du tableau, astéroïdes ≤ 0,65 m (le « 0,25 m »
+  ne vaut que hors périgée). 2P, 2013-11-17 à 20 (Mercure à 0,025 au, `cad.api`) : 73 à 80 m dans les deux sens, cohérent
+  avec le dégazage non modélisé (`½ |A| g(r) Δt²` ≈ 80 m pour 1 j à r ≈ 0,34 au, données de `TOL-39`).
+- Asymétrie de la paire du périgée : l'écart naît près du périgée puis croît avec la durée parcourue ensuite, 21,8 h en
+  arrière contre 2,2 h en avant (écart de vitesse apparent 5,7 et 7,2 cm/s : 4 437 m / 21,8 h ; 580 m / 2,2 h). Cause
+  supposée : l'aplatissement terrestre, absent du modèle ; hypothèse **NON VÉRIFIÉE**, aucune mesure dédiée.
 - Comètes : l'erreur est dominée par le dégazage non modélisé au périhélie. La borne `½ |A| g(r_min) Δt²` de `TOL-39`
   vaut 1 600 km pour 67P sur 182 j (mesuré 1 390 km) et 49 km sur 32 j (mesuré 34 km) : l'ordre de grandeur est juste,
   la marge 3 couvre le reste.
@@ -178,8 +189,16 @@ Lecture :
    par une époque Horizons supplémentaire (au plus 4 coupes, soit ≥ ~23 j) ; si l'échec persiste, l'objet est remplacé
    (sans paramètre non gravitationnel) ou signalé (avec). Coût : ~10⁴ objets × 100 ans propagés, soit l'équivalent de
    100 années simulées de la scène de référence (minutes, pas d'appel réseau).
-3. Contrôle de cohérence des fenêtres : un jour de fenêtre doit être retrouvé par propagation d'un jour depuis le jour
-   voisin à mieux que `TOL-40` (mesuré 0,25 m pour Apophis 2029).
+3. Contrôle de cohérence des fenêtres, **sens avant seulement** : pour chaque paire de jours consécutifs d'une fenêtre,
+   l'état du second jour doit être retrouvé par propagation d'un jour vers l'avant depuis le premier, à mieux que le seuil
+   `TOL-48` (domaine intra-jour, § 4). Mesuré sur Apophis 2029 : 580 m (04-13 → 04-14, périgée), 397 m (04-14 → 04-15) ; autres
+   paires de la fenêtre ≤ 0,38 m en avant (§ 3.3 ; le « 0,25 m » antérieur ne vaut que hors périgée). **Choix** : le
+   contrôle est limité au sens avant et la paire du périgée reste contrôlée. Raisons : (a) le sens avant est le seul que
+   le produit emploie dans une fenêtre (de l'ancre 00:00 à T0, § 3.2 ; une propagation arrière ne part d'un bord que vers
+   l'extérieur) ; (b) exclure la paire retirerait le seul cas qui exerce ce domaine ; (c) le sens arrière (4 437 m, au-delà
+   des 3 km de `TOL-40`) mesure 21,8 h de dérive après le périgée, pas un défaut de la donnée. Tout jour d'une fenêtre
+   reste vérifié, comme départ ou comme arrivée d'une paire. Un échec est signalé : pas de coupe possible, la maille est
+   déjà le jour.
 
 ### 3.5 Options (décision owner : compromis réalisme / volume)
 
@@ -189,7 +208,7 @@ rencontre traversée atteint ~800 km, mesuré sur Apophis 2029). Volumes calcul�
 | Option | Volume | Erreur maximale à T0 (mesurée, § 3.3) | Coût de propagation au démarrage | Recommandation |
 |---|---|---|---|---|
 | A. Grille journalière pour tous | 17,7 Go | 0 (Horizons) | Nul | Rejeter (K5) |
-| **B. Annuelle (astéroïdes) + 32 j (comètes) + fenêtres** | **≤ 86 Mo** | Astéroïdes sans force non gravitationnelle 0,21 km ; Yarkovsky 1,9 km ; Apophis 2029 0,44 km ; comètes 9,0 km | 10⁴ masses-tests sur ≤ 183 j (comètes ≤ 16 j) ; ordre de grandeur ≤ 0,5 s d'après le prototype TS (~1 s par an simulé en mode B), **à mesurer en P3** contre ENF-03 (≤ 5 s) | **Recommandée** |
+| **B. Annuelle (astéroïdes) + 32 j (comètes) + fenêtres** | **≤ 86 Mo** | Astéroïdes sans force non gravitationnelle 0,21 km ; Yarkovsky 1,9 km ; Apophis 2029 0,44 km (T0 dans un jour de fenêtre : 0,58 km, `TOL-48`, § 4) ; comètes 9,0 km | 10⁴ masses-tests sur ≤ 183 j (comètes ≤ 16 j) ; ordre de grandeur ≤ 0,5 s d'après le prototype TS (~1 s par an simulé en mode B), **à mesurer en P3** contre ENF-03 (≤ 5 s) | **Recommandée** |
 | C. Annuelle pour tous + fenêtres | ≤ 50 Mo (48,5 + 1,1) | Comètes jusqu'à 1 390 km (67P, périhélie de 1976) ; astéroïdes comme B | Comme B, comètes ≤ 183 j | Si ~36 Mo comptent plus que l'exactitude des comètes au périhélie |
 | D. Mensuelle (30,4 j) pour tous + fenêtres | ~592 Mo (582 + bords 9,7 + fenêtres) | Astéroïdes ≤ 0,01 km (Apophis, ≤ 16 j) ; comètes 9,0 km | ≤ 16 j, ~12 fois moins qu'en B | Seulement si le démarrage mesuré en B dépasse ENF-03 |
 
@@ -232,7 +251,19 @@ liste).
 
 ## 4. Tolérances
 
-`TOL-38` et `TOL-39` sont définis dans [tolerances.md](tolerances.md#corps-étoiles-repères-temps).
+`TOL-38`, `TOL-39` et `TOL-48` sont définis dans [tolerances.md](tolerances.md#corps-étoiles-repères-temps). Le domaine de
+`TOL-38` et `TOL-39` exclut toute rencontre traversée ; le cas suivant relève de `TOL-48`.
+
+**`TOL-48` : domaine intra-jour, sens avant** (astrophysicist, 2026-11-04 ; protocole :
+[validation.md](validation.md#domaine-intra-jour-des-masses-tests)) :
+
+| Élément | Valeur |
+|---|---|
+| Objet du contrôle | Masse-test dont T0 tombe dans un jour de fenêtre : intégration de moins d'un jour depuis l'état Horizons de 00:00, vers l'avant, à travers la rencontre le cas échéant |
+| Grandeur | `|Δr|` entre l'état stocké du jour suivant et la propagation d'un jour vers l'avant depuis le jour de T0 |
+| Seuil `TOL-48` | **1 km** ; avec paramètres non gravitationnels, le terme de `TOL-39` s'ajoute (`1 km + 3 × ½ |A| g(r_min) Δt²`, `Δt` = 1 j) |
+| Mesuré | **0,58 km** au pire (Apophis, 04-13 → 04-14, 2026-11-04), marge 1,7 ; 31 paires de l'échantillon (§ 3.3) |
+| Hors domaine | Le sens arrière (4 437 m, aucun usage produit). L'instant T0 lui-même : seuls les nœuds de 00:00 sont stockés, l'écart à une heure intermédiaire n'est pas mesuré |
 
 ## 5. Exigences et tests
 
@@ -242,7 +273,8 @@ liste).
 | Source des états | § 3.4 point 1 : aucune source autre que « JPL#… » dans les données ; 101955 Bennu absent | Égalité |
 | Fermeture | § 3.4 point 2 : tous les objets, toutes les paires d'époques consécutives hors fenêtre | `TOL-40`, `TOL-39` |
 | Fenêtres de rencontre | Chaque rencontre `cad.api` < 0,05 au d'un objet de la liste a sa fenêtre ; Apophis : T0 = 2029-01-01, état dérivé depuis le bord 2029-04-12 et non depuis `E_2029` | Présence ; `TOL-39` |
-| Exactitude des états dérivés (échantillon) | Comme § 3.3 : ≥ 30 objets dont Apophis 2029, 3 époques, contre Horizons | `TOL-38`, `TOL-39` |
+| Cohérence des fenêtres | § 3.4 point 3 : toutes les paires de jours de fenêtre, sens avant | `TOL-48` |
+| Exactitude des états dérivés (découpage retenu le 2026-11-04) | Comme § 3.3, contre Horizons, 3 époques, dont Apophis 2029. **Deux niveaux** : les 18 objets de l'échantillon dans `nextest` (2P par fermeture contre l'état stocké, O-2) ; au moins 30 objets sur `full/` en test `--ignored`. La **fermeture § 3.4 sur tous les objets et toutes les paires** (ligne Fermeture) est obligatoire avant de déclarer CA-26 ; les deux niveaux ne la remplacent pas | `TOL-38`, `TOL-39` |
 | Déterminisme de l'état dérivé | Deux chargements de la même date T0 : états des masses-tests identiques | Bit à bit (ENF-08) |
 | Mention non gravitationnelle | Panneau d'une comète (p. ex. 1P) et d'Apophis : mention du § 2.1 présente ; absente pour 433 Eros | Revue |
 
@@ -252,6 +284,6 @@ liste).
 |---|---|---|
 | O-1 | ~~Bennu, sources non JPL#~~ | **Tranché le 2026-10-21** : exclusion au build et remplacement (§ 3.4 point 1). Pour mémoire, `DES=2101955;`, `2101955` et `Bennu;` renvoient tous `ORX_merged_DE424` |
 | O-5 | Rencontres plus lointaines que 0,05 au avec Jupiter (sphère de Hill ~0,35 au ; 672 passages à moins de 1 au pour 359 comètes numérotées et 425 pour 261 astéroïdes numérotés, `cad.api`, 1976–2077) | Non mesuré. Les comètes ont des époques tous les 32 j ; pour les astéroïdes, la fermeture (§ 3.4) détecte un écart et coupe l'intervalle. Mesure sur un Hilda ou un Troyen proche de Jupiter à faire en P2 |
-| O-2 | ~~Comètes loin de l'apparition de leur solution `CAP`~~ | **Fermé le 2026-10-28 (lot P2)** : `CAP;` renvoie la même solution pour toute date demandée (67P : `JPL#K284/1` à 1976 et à 2026, 1P : `JPL#75`) ; la solution est celle de l'apparition retenue par Horizons à la date de la requête, pas à la date de l'éphéméride. `CAP<AAAA;` est accepté (documenté par le manuel Horizons : « return last apparition before given integer year », vérifié par l'astrophysicist le 2026-10-28) mais rend la source `DASTCOM`, exclue par le § 3.4 point 1 (67P 1976 : 18 000 km d'écart entre `CAP;` et `CAP<1980;`). **Règle : `DES=<désignation>;CAP;`, une seule solution par comète pour toutes les époques, source « JPL#K… » consignée par objet**. Limite (astrophysicist) : `TOL-39` borne la propagation Pandora contre l'état stocké, **pas** l'écart entre l'état stocké et la comète réelle ; loin de l'apparition de la solution, l'état stocké extrapole un modèle non gravitationnel ajusté sur une autre apparition et peut s'écarter de la réalité de ~10⁴ km (ordre de grandeur donné par l'écart `CAP;` / `CAP<1980;` sur 67P en 1976, borne de l'incertitude et non mesure de l'erreur). Le panneau d'une comète porte la mention EF-44 ; la date de la solution est consignée |
+| O-2 | ~~Comètes loin de l'apparition de leur solution `CAP`~~ | **Fermé le 2026-10-28 (lot P2)** : `CAP;` renvoie la même solution pour toute date demandée (67P : `JPL#K284/1` à 1976 et à 2026, 1P : `JPL#75`) ; la solution est celle de l'apparition retenue par Horizons à la date de la requête, pas à la date de l'éphéméride. `CAP<AAAA;` est accepté (documenté par le manuel Horizons : « return last apparition before given integer year », vérifié par l'astrophysicist le 2026-10-28) mais rend la source `DASTCOM`, exclue par le § 3.4 point 1 (67P 1976 : 18 000 km d'écart entre `CAP;` et `CAP<1980;`). **Règle : `DES=<désignation>;CAP;`, une seule solution par comète pour toutes les époques, source « JPL#K… » consignée par objet**. Limite (astrophysicist) : `TOL-39` borne la propagation Pandora contre l'état stocké, **pas** l'écart entre l'état stocké et la comète réelle ; loin de l'apparition de la solution, l'état stocké extrapole un modèle non gravitationnel ajusté sur une autre apparition et peut s'écarter de la réalité de ~10⁴ km (ordre de grandeur donné par l'écart `CAP;` / `CAP<1980;` sur 67P en 1976, borne de l'incertitude et non mesure de l'erreur). **Mesure (2026-11-04)** : 2P, jeu stocké `JPL#K273/24` (extrait le 2026-10-28) contre Horizons `JPL#K273/26` (re-solution JPL du 2026-11-03, `soln_date` de [SBDB], `E_sol` JD 2460540,5) : 199 km le 2026-06-03, 21 732 km le 2076-12-21 ; sur les 1 153 nœuds de la grille 32 j : 22 km au mieux (2017-01-17), médiane 2 986 km, 71 678 km au pire (2073-04-17). Une re-solution déplace donc l'état de 2P de bien plus que la borne `TOL-39` (247,7 km, § 3.2) : **`TOL-39` ne borne pas la distance à la comète réelle**, et l'écart entre solutions n'est qu'un indicateur de cette distance, pas sa mesure. **Conduite retenue** : 2P est exclue de la fixture Horizons directe ; elle est contrôlée par fermeture contre l'état stocké, tant que le jeu reste en `K273/24`. Le panneau d'une comète porte la mention EF-44 ; la date de la solution est consignée |
 | O-3 | Masse estimée (relation diamètre–H–albédo, albédo et densité par défaut) | À sourcer par l'astrophysicist avant P2 (sans effet sur les trajectoires) |
 | O-4 | Limites de l'API Horizons | **Mesuré le 2026-10-28 (lot P2)** sur ~250 requêtes séquentielles à 1 s d'intervalle (aucune réponse 429 ni 5xx) : une requête `START/STOP/STEP` de 36 891 lignes dure ~7 s ; `TLIST` est **tronqué sans erreur à 80 époques** (101 demandées, 80 renvoyées, malgré les 10 000 annoncés par la documentation) et une URL de 11,8 ko est refusée (HTTP 414). **Règles** : `TLIST` ≤ 80 époques avec vérification des lignes reçues ; grille régulière par `STEP_SIZE` (`1 y` donne exactement les 2 juillet, `32 d` la grille des comètes) ; requêtes séquentielles ≤ 1/s. Coût estimé de la liste complète : ~11 500 requêtes, 3,5 à 6 h |

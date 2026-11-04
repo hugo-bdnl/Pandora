@@ -478,11 +478,35 @@ impl Worker {
     }
 
     /// EF-07. L'horloge repart de `t` à l'heure murale de la FIN du traitement : la durée du saut n'est pas rattrapée.
+    /// Si le monde recrée ses masses-tests (dérivation des états de départ, longue avec le jeu complet), la
+    /// progression est annoncée comme pour un retour arrière : 0,0 après la validation de la plage, les fractions
+    /// intermédiaires, puis 1,0 toujours (saut réussi ou non).
     fn jump(&mut self, t_tdb_s: f64) {
         let shared = Arc::clone(&self.shared);
         let mut world = lock(&shared.world);
-        let result = check_range_tdb_s(t_tdb_s)
-            .and_then(|t| world.jump_to(&self.root, &self.ds, t).map(|()| t));
+        let t_tdb_s = match check_range_tdb_s(t_tdb_s) {
+            Ok(t) => t,
+            Err(e) => {
+                self.reject(&e);
+                return;
+            }
+        };
+        let announce = world.rebuilds_test_masses();
+        if announce {
+            self.push(HostNotice::Progress {
+                replay_fraction: 0.0,
+            });
+        }
+        let result = world
+            .jump_to_with_progress(&self.root, &self.ds, t_tdb_s, &mut |fraction| {
+                // 0 et 1 sont annoncés par l'hôte, autour de la reconstruction entière.
+                if announce && fraction > 0.0 && fraction < 1.0 {
+                    self.push(HostNotice::Progress {
+                        replay_fraction: fraction,
+                    });
+                }
+            })
+            .map(|()| t_tdb_s);
         match result {
             Ok(t) => {
                 let wall_s = self.wall_s();
@@ -494,6 +518,11 @@ impl Worker {
                 self.refresh(&world);
             }
             Err(e) => self.reject(&e),
+        }
+        if announce {
+            self.push(HostNotice::Progress {
+                replay_fraction: 1.0,
+            });
         }
     }
 

@@ -17,7 +17,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | [impacts.md](impacts.md) | Fusion, bilan d'énergie, cratère (Collins et al. 2005), régimes (Leinhardt & Stewart 2012), débris, limite de Roche |
 | [etoiles.md](etoiles.md) | Relations masse–luminosité, masse–rayon, masse–température (Eker et al. 2018), couleur, domaines de validité |
 | [catalogue-etoiles.md](catalogue-etoiles.md) | Fond de ciel E1.1 (EF-43, CA-63) : Gaia DR3 G ≤ 10 + complément Hipparcos (K6), licences, bande V commune, propagation des positions, distances |
-| [masses-tests-donnees.md](masses-tests-donnees.md) | Liste des 10⁴ masses-tests réelles (P-3), comètes et forces non gravitationnelles, politique d'époques (K5) avec fenêtres de rencontre, contrôles au build, `TOL-38` à `TOL-40` |
+| [masses-tests-donnees.md](masses-tests-donnees.md) | Liste des 10⁴ masses-tests réelles (P-3), comètes et forces non gravitationnelles, politique d'époques (K5) avec fenêtres de rencontre, contrôles au build, `TOL-38` à `TOL-40`, `TOL-48` |
 | [rendu-photometrie.md](rendu-photometrie.md) | Rendu R2 : atmosphère (verdict sur la référence Monte-Carlo de B6, terme sol–ciel manquant), loi photométrique des anneaux de Saturne (Salo & French 2010), point zéro V en lux |
 | [validation.md](validation.md) | Plage de T0, protocoles de test (Horizons, Kepler, conservation, collisions, déterminisme, REBOUND) |
 | [tolerances.md](tolerances.md) | **Toutes les tolérances numériques** (fichier cité par la skill `physics-validation`) |

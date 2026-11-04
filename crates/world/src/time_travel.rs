@@ -6,13 +6,14 @@
 //! l'index objet -> région et `World::regions` ne changent pas tant qu'aucun événement n'ajoute ou ne retire d'objet ;
 //! le lot P5 devra les inclure dans [`WorldSnapshot`] dès que `apply` les modifie.
 
-use pandora_data::{DataRoot, DataSet, initial_conditions};
+use pandora_data::{DataRoot, DataSet};
 
 use crate::error::WorldError;
 use crate::region::invalid;
 use crate::snapshots::{SnapshotClass, SnapshotStats, WorldSnapshot};
+use crate::solar_build::SolarBuild;
 use crate::time::check_range_tdb_s;
-use crate::world::{SOLAR_SYSTEM_REGION, World, solar_nbody_region};
+use crate::world::{SOLAR_SYSTEM_REGION, World};
 use pandora_model::{DynamicsRole, Fidelity};
 
 impl World {
@@ -144,11 +145,14 @@ impl World {
         Ok(())
     }
 
-    /// EF-07 : saut à `t_tdb_s` (déjà converti de l'UTC saisi). Le saut démarre un nouveau scénario : conditions
-    /// initiales de la grille Horizons au jour <= `t_tdb_s`, intégrées jusqu'à l'instant exact (modele-dynamique.md),
-    /// comme `World::new` ; nouvelle ancre, snapshots précédents oubliés. Seul le monde du système solaire (une région
-    /// N-corps de `World::new`) peut sauter ; les masses-tests ne sont pas recréées par la reconstruction : un monde qui
-    /// en contient est refusé (`JumpWithTestMasses`) tant que le constructeur de production n'existe pas.
+    /// EF-07 : saut à `t_tdb_s` (déjà converti de l'UTC saisi). Le saut démarre un nouveau scénario : il passe par le
+    /// constructeur de production ([`World::new_solar_with_categories`], le même que le démarrage) : conditions
+    /// initiales de la grille Horizons au jour <= `t_tdb_s` intégrées jusqu'à l'instant exact (modele-dynamique.md),
+    /// et, si le monde a été construit avec un index de masses-tests, ces masses-tests dérivées à la date cible ;
+    /// nouvelle ancre, snapshots précédents oubliés. Seul le monde du système solaire (une région N-corps) peut
+    /// sauter. I5 : un monde qui contient des masses-tests qu'aucun index ne sait recréer est refusé
+    /// (`JumpWithTestMasses`). Les objets ajoutés depuis la construction (événements) ne survivent pas au saut,
+    /// comme les modifications des corps massifs : le saut est un nouveau scénario.
     ///
     /// # Errors
     /// `OutOfRange` hors de 1976-01-01 00:00 TDB ; 2076-12-31 00:00 TDB (bornes incluses) ou non fini ; erreur de
@@ -158,6 +162,20 @@ impl World {
         root: &DataRoot,
         ds: &DataSet,
         t_tdb_s: f64,
+    ) -> Result<(), WorldError> {
+        self.jump_to_with_progress(root, ds, t_tdb_s, &mut |_| {})
+    }
+
+    /// Comme [`Self::jump_to`], avec la progression de la reconstruction (voir `solar_initial_conditions`).
+    ///
+    /// # Errors
+    /// Voir [`Self::jump_to`].
+    pub fn jump_to_with_progress(
+        &mut self,
+        root: &DataRoot,
+        ds: &DataSet,
+        t_tdb_s: f64,
+        progress: &mut dyn FnMut(f64),
     ) -> Result<(), WorldError> {
         check_range_tdb_s(t_tdb_s)?;
         let solar_only = matches!(
@@ -174,18 +192,18 @@ impl World {
                 .get(&o.category)
                 .is_some_and(|c| c.dynamics_role() == DynamicsRole::TestMass)
         });
-        if has_test_masses {
+        if has_test_masses && self.test_mass_index.is_none() {
             return Err(WorldError::JumpWithTestMasses);
         }
-        let init = initial_conditions(root, ds, t_tdb_s).map_err(WorldError::Data)?;
-        let shards = self.cfg.threads;
-        let mut fresh = World::new_with_factory(
-            self.categories.clone(),
-            init,
-            self.regions[0].origin,
-            self.cfg.clone(),
-            |build| solar_nbody_region(build, shards),
-        )?;
+        let build = SolarBuild {
+            root,
+            ds,
+            test_masses: self.test_mass_index.clone(),
+            origin: self.regions[0].origin,
+            cfg: self.cfg.clone(),
+        };
+        let mut fresh =
+            World::new_solar_with_categories(self.categories.clone(), &build, t_tdb_s, progress)?;
         fresh.registries = self.registries.clone();
         *self = fresh;
         Ok(())

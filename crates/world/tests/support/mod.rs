@@ -255,3 +255,25 @@ impl RegionPropagator for DriftNBody {
         }
     }
 }
+
+/// Registre de catégories du monde du produit pour les tests : les catégories massives de `bodies.json` et la
+/// catégorie des masses-tests du constructeur de production (`TEST_MASS_CATEGORY`, lot P4b). Aucun import de `content`.
+pub fn product_registry() -> CategoryRegistry {
+    let massive = |id| {
+        Arc::new(TestCategory::new(
+            id,
+            DynamicsRole::Massive,
+            RenderHint::Sphere { texture: None },
+        )) as Arc<dyn Category>
+    };
+    let mut r = CategoryRegistry::new();
+    for id in ["star", "planet", "moon", "dwarf_planet", "asteroid"] {
+        r = r.register(massive(id)).unwrap();
+    }
+    r.register(Arc::new(TestCategory::new(
+        pandora_data::testmasses::TEST_MASS_CATEGORY,
+        DynamicsRole::TestMass,
+        RenderHint::Point,
+    )))
+    .unwrap()
+}

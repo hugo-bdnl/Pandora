@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use pandora_coords::UniversePos;
 use pandora_coords::glam::{DQuat, DVec3};
+use pandora_data::testmasses::TestMassIndex;
 use pandora_data::{DataRoot, DataSet, FIRST_RUNTIME_OBJECT_ID, InitialConditions};
 use pandora_events::{EventKind, Registries, Report};
 use pandora_model::{
@@ -28,6 +29,7 @@ use crate::frame_state::{FrameState, ObjectSample};
 use crate::region::nbody::default_step_params;
 use crate::region::{NBodyRegion, RegionPropagator, check_advance, invalid};
 use crate::snapshots::{SnapshotPolicy, SnapshotRing, WorldSnapshot};
+use crate::solar_build::{SolarBuild, solar_initial_conditions};
 use pandora_sim::constants::DEFAULT_EPS;
 use pandora_sim::{ForceKernel, ForceModel, Ias15, Ias15Config};
 
@@ -95,6 +97,9 @@ pub struct World {
     pub(crate) cfg: WorldConfig,
     /// Snapshots (ADR-0015) : l'ancre est l'état de construction.
     pub(crate) snapshots: SnapshotRing,
+    /// Index du jeu de masses-tests dont le monde a été construit (`World::new_solar`) : `jump_to` recrée les
+    /// masses-tests à la date cible depuis lui. `None` : monde construit sans index (pas de reconstruction possible).
+    pub(crate) test_mass_index: Option<Arc<TestMassIndex>>,
 }
 
 #[derive(Debug, Clone)]
@@ -125,6 +130,62 @@ impl World {
         )?;
         world.registries = Some(reg);
         Ok(world)
+    }
+
+    /// Constructeur de production (lot P4b) : le monde du système solaire à `t0_tdb_s` avec ses 14 corps massifs et les
+    /// masses-tests de `build.test_masses`, par le chemin unique de [`solar_initial_conditions`] (le même que
+    /// `jump_to`). `progress` : voir [`solar_initial_conditions`] ; rappelé avec 1 une fois le monde construit.
+    ///
+    /// # Errors
+    /// Celles de [`solar_initial_conditions`] et de [`Self::new_with_factory`] (catégorie `test_mass` absente du
+    /// registre : `UnknownCategory`).
+    pub fn new_solar(
+        reg: Arc<Registries>,
+        build: &SolarBuild<'_>,
+        t0_tdb_s: f64,
+        progress: &mut dyn FnMut(f64),
+    ) -> Result<Self, WorldError> {
+        let mut world =
+            Self::new_solar_with_categories(reg.categories.clone(), build, t0_tdb_s, progress)?;
+        world.registries = Some(reg);
+        Ok(world)
+    }
+
+    /// Comme [`Self::new_solar`] avec un registre de catégories seul (tests et outils sans registres d'événements).
+    ///
+    /// # Errors
+    /// Voir [`Self::new_solar`].
+    pub fn new_solar_with_categories(
+        categories: CategoryRegistry,
+        build: &SolarBuild<'_>,
+        t0_tdb_s: f64,
+        progress: &mut dyn FnMut(f64),
+    ) -> Result<Self, WorldError> {
+        let shards = build.cfg.threads;
+        let init = solar_initial_conditions(
+            build.root,
+            build.ds,
+            build.test_masses.as_deref(),
+            t0_tdb_s,
+            shards,
+            progress,
+        )?;
+        let mut world = Self::new_with_factory(
+            categories,
+            init,
+            build.origin,
+            build.cfg.clone(),
+            move |region| solar_nbody_region(region, shards),
+        )?;
+        world.test_mass_index = build.test_masses.clone();
+        progress(1.0);
+        Ok(world)
+    }
+
+    /// Vrai si `jump_to` recrée les masses-tests (le monde a été construit avec un index) : le saut est alors long
+    /// (dérivation des états de départ) et l'hôte annonce sa progression.
+    pub fn rebuilds_test_masses(&self) -> bool {
+        self.test_mass_index.is_some()
     }
 
     /// Construit le monde du système solaire (une région, niveau N-corps) : magasin validé par `categories`, primaire =
@@ -333,6 +394,7 @@ impl World {
             time_tdb_s: t0_tdb_s,
             cfg,
             snapshots,
+            test_mass_index: None,
         })
     }
 

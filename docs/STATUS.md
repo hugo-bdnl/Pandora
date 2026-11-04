@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-04 (fin de session)_
+_Mis à jour : 2026-11-04 (lot P4b)_
 
 ## Phase
 
@@ -40,21 +40,23 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 - **Hors git, à refaire localement** : textures (`tools/textures/README.md` : `download --record` puis `build` → `assets/textures/*.ktx2` ; sans elles les tests GPU texturés sont ignorés, et CA-60 exige les mêmes KTX2 pour un écart nul) ; jeu complet des masses-tests (`data/testmasses/full/`, ADR-0019, 6 à 21 h ; l'échantillon versionné suffit aux tests).
 - **L'extraction complète tourne sur le PC principal** (cache `.cache/horizons/` local). Ne pas la relancer de zéro ailleurs : la laisser finir sur le PC principal, ou copier `.cache/horizons/` avant de relancer.
 - Les références CA-60 ont été mesurées sur RX 6700 : sur un autre GPU ou pilote, un échec de `ca60_image_diff` n'est pas forcément une régression (re-référencer seulement après revue des images).
-- **Prochaine étape proposée** : lot constructeur de production des masses-tests (physics-dev, avant P5), voir ci-dessous.
+- **Prochaine étape proposée** : P5 (physics-dev), après décision solution-architect sur l'époque E des états dérivés.
 
 ## En cours / prochaines étapes
 
 - **P4 commité (2026-11-04)** : temps UTC→TDB, horloge, snapshots, I1 à I5 ; nextest 723/723 sans R2, 745/745 avec ; revue physique (TOL-30 pire écart 8,50 µs / 3 699 dates) et passe Sonnet : 0 bloquant.
 - **R2 commité (2026-11-04)**, 3 passes render-dev, revues Opus complète, Sonnet ciblée, astrophysicist ×2. Preuves : nextest 771/771, clippy ×2, fmt, tools OK ; perf limbe 400 km 1080p 406 fps (1 % bas 255), +0,9 % GPU pour D50 (`measurements/r2/perf/`) ; B6 TOL-43 à 45 ; anneaux TOL-46 (résidus C 2,9 %, A 1,3 %, B ≤ 22 %, 0,8 % à 4,5°) et TOL-47. Décision orchestrateur : `mean_luma` des anneaux pris sur la bande BC7 livrée (celle que le GPU échantillonne), pas sur la copie WebP (+3,3 % en C). `AcquireStall` non fatal (journalise et reconfigure après 20 s). Garde du sol non atténué : compteur + `log::error!` (non lu par le produit). Gel de r2-run1 : cause ouverte, à rejouer en produit. **Captures CA-60 validées par l'owner (D51)** ; test de différence d'image `crates/render/tests/ca60_image_diff.rs` livré : **CA-60 clos** (bruit mesuré nul sur 9 rendus par capture, RX 6700 ; seuils MAE ≤ 0,01, p99 ≤ 2 niveaux, ≤ 5e-6 des pixels à plus de 8 niveaux ; détecte ±0,3 EV, atmosphère ou bloom coupés, caméra décalée de 1 px, teinte des anneaux décalée de 1 à 2 %) ; références versionnées (exception `.gitignore`) ; marge entre pilotes ou GPU non mesurée : re-référencer si faux échecs. `HIGHLIGHT_DISPLAY = 1,0` (centile d'exposition) à valider avec les captures. Reportés R3 : pré-exposition adaptative (CA-62 c strict en 8 bits), Soleil ponctuel non atténué derrière le limbe, dépassement transitoire après saut d'EV, phase des anneaux > 6° (Dones 1993 à relire), liseré bleuté des anneaux, nuages et spéculaire océan, aplatissement de Saturne, Soleil à 5772 K.
-- **Produit non démarrable** : `content::builtin()` `unimplemented!` (P5/P6) ; les masses-tests ne sont PAS chargées dans le monde du produit (`ProductSource::new` n'utilise l'index que pour run.json ; constructeur seulement dans `world/tests/p3_nbody_region.rs`). **Lot à attribuer après P4 (physics-dev, avant P5)** : constructeur de production unique des masses-tests (`initial_conditions` + `derive_test_mass_states`, partagé par `ProductSource::new` et `jump_to`, avec Progress).
+- **P4b commité (2026-11-04)** : constructeur de production unique (`crates/world/src/solar_build.rs`), partagé par `ProductSource::new` et `jump_to` ; masses-tests dans le monde, `Jump` les reconstruit (refus I5 seulement sans index) et annonce la progression. Preuves : nextest 788/788 (9 ignorés), clippy ×2, fmt. Revues : Opus complète, astrophysicist, Sonnet ciblée : 0 bloquant. Exactitude contre Horizons (fixture figée, 17 objets, 91 cas, 27 dates) : TOL-38 pire 0,171 km / 1 km ; TOL-39 pire 31,9 km / 93,9 km (1P). Échantillon seulement : jeu complet non prouvé. `TOL-48` ajouté (intra-jour, sens avant, 1 km, mesuré 0,58 km). `Object` masses-tests tranché : objet toujours `Real`, état `Real` ou `Derived`.
+- **Produit non démarrable** : `content::builtin()` `unimplemented!` (P5/P6).
+- **À faire pour solution-architect avant P5** : porter l'époque E dans la provenance dérivée (`QuantityRef` ne l'exprime pas ; raccord dans `test_mass_object`, ADR-0012).
 - Pour U2 : notice utilisateur des dates refusées avant 1972 (`dispatch.rs`, reste dû de CA-30/EF-07) ; clés i18n P4 (`world-rewind-before-anchor`, `world-rewind-to-future`, `world-jump-with-test-masses`, `world-command-unavailable`, `time-invalid-date`, `time-before-leap-table`, `time-invalid-warp`) à enregistrer dans `i18n/src/keys/` et les `.ftl`.
-- Suivis P4 pour U2 : refuser (ou documenter) un `Rewind` vers ]date présentée ; instant du monde] (l'affichage avance alors jusqu'à 32 j) ; panneau d'objet vide une image quand le verrou du monde est pris (`host.state_of`, pas de repli sur le cache) ; `world-out-of-range` : afficher la borne UTC (2076-12-30 23:58:50,816 UTC). Dès que les masses-tests sont dans le monde du produit, tout `Jump` est refusé (I5) : le lot constructeur de production doit les rendre reconstructibles.
+- Suivis P4 pour U2 : refuser (ou documenter) un `Rewind` vers ]date présentée ; instant du monde] (l'affichage avance alors jusqu'à 32 j) ; panneau d'objet vide une image quand le verrou du monde est pris (`host.state_of`, pas de repli sur le cache) ; `world-out-of-range` : afficher la borne UTC (2076-12-30 23:58:50,816 UTC).
 
 1. **Extraction complète des masses-tests** : interrompue le 2026-11-03 à 21:27, relancée le 2026-11-04 (PID 12352, journaux
    `.cache/testmasses-full.log` et `.err.log`) ; si interrompue, relancer :
    `python -u tools/data/cli.py testmasses > .cache/testmasses-full.log 2>&1` (reprend du cache). Ensuite
    `python tools/data/cli.py testmasses --offline` (index v3), `verify --rust`, commit de
-   `tools/data/manifests/testmasses-full.json`.
+   `tools/data/manifests/testmasses-full.json`. Puis, avant de déclarer CA-26 : fermeture § 3.4 sur tous les objets et paires, fixture Horizons ≥ 30 objets (`derived_states_match_horizons_on_the_full_set`, `--ignored` ; décider du traitement des objets `AMRAT` non nul et dédoublonner `min_objects`), durée d'un `Jump` sur `full/`.
 2. **CA-61 reste ouvert** : banc B4 (métrique perceptuelle, ex. FLIP, licence non vérifiée, seuil à proposer à l'owner)
    inexistant ; décision owner avant Q2. Preuve visuelle Cérès / Pluton (vue dédiée) à ajouter aux captures.
 3. Après textures : remesure CA-10 officielle au repos.
@@ -62,10 +64,15 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 
 ## Reports et suivis
 
+- Avant E3 (galaxie), ADR à écrire par solution-architect : politique de chargement et de niveau de détail selon la caméra, séparée de la physique. Le rendu peut dépendre de la caméra ; la physique non, sauf par événement `set-fidelity` journalisé (ADR-0013, ENF-08). Le coût réel des masses-tests se mesure à CA-80 (question owner, 2026-11-04).
+
 - Clic sur marqueur (EF-11 / CA-65) : U2 (`pick_marker` non câblé).
 - render-dev, avant Q3 : écrire `"testMassSet": "Full"|"Sample"` à la racine de run.json.
 - solution-architect : ADR-0009 règle 6 à restreindre aux événements sur corps massifs.
-- P6 : masse-test entrant dans le Soleil non signalée. Construction des `Object` masses-tests : à trancher avant P4/P5.
+- P6 : masse-test entrant dans le Soleil non signalée ; refuser une fusion EF-25 sans GM (seul 433 en a un dans l'échantillon).
+- Avant P8 : `digests` non consommés (`World` les jette, phrase d'ADR-0019 fausse à ce jour), et éphémérides lues par la dérivation absentes de la liste.
+- P5 : masse-test ajoutée à l'exécution perdue sans notice par `Jump` (refuser ou notifier). P5/P6 : test `TestMass.id() == TEST_MASS_CATEGORY` et construction avec `content::builtin()` (échec `MissingProperty` si propriété requise, `properties` vide).
+- U2 : `non_gravitational` non affiché (EF-44). Comète 2P : `K273/24` en cache, `K273/26` chez JPL depuis le 2026-11-03 (22 à 71 678 km, médiane 2 986 km, O-2) : un clone sans cache diverge. Verser au besoin les sondes astrophysicist dans `tools/physics-lab/`.
 - P4 : l'hôte refuse `Jump`/`Rewind` hors plage ; `Rewind(t)` = « aller à t ».
 - R1 mineurs : anneaux en couleur « straight » filtrée (liseré possible) ; empreinte KTX2 non revérifiée au chargement.
 - W-5 : `RenderError::DriverTooOld` jamais produit : version de pilote minimum à fixer.

@@ -22,25 +22,26 @@ mod support;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use pandora_data::testmasses::{TestMassIndex, TestMassSet, load_index_of, load_year};
-use pandora_data::{
-    DataRoot, DataSet, InitialConditions, calendar, initial_conditions, load, locate_root,
+use pandora_data::testmasses::{
+    TEST_MASS_CATEGORY, TestMassIndex, TestMassSet, load_index_of, load_year,
 };
+use pandora_data::{DataRoot, DataSet, InitialConditions, calendar, load, locate_root};
 use pandora_events::Change;
 use pandora_model::galactic::solar_system_origin;
 use pandora_model::{
-    Category, CategoryRegistry, DynamicsRole, ModelId, Object, ObjectId, PropertyKey, Provenance,
-    RegionId, RenderHint, StateVector,
+    Category, CategoryRegistry, DynamicsRole, Object, ObjectId, PropertyKey, RenderHint,
+    StateVector,
 };
 use pandora_sim::constants::{AU_M, DAY_S, DEFAULT_EPS, JULIAN_YEAR_S};
 use pandora_sim::det_math;
 use pandora_sim::{ForceKernel, ForceModel, Ias15, Ias15Config, Integrator};
 use pandora_world::region::nbody::default_step_params;
 use pandora_world::region::testmass_start::{
-    DerivedTestMass, derive_test_mass_states, propagate_test_masses, propagate_test_masses_tracked,
+    derive_test_mass_states, propagate_test_masses, propagate_test_masses_tracked,
 };
 use pandora_world::region::{NBodyRegion, RegionPropagator};
 use pandora_world::snapshots::SnapshotPolicy;
+use pandora_world::solar_initial_conditions;
 use pandora_world::world::{RegionBuild, World, WorldConfig, solar_nbody_region};
 use sha2::{Digest, Sha256};
 use support::{TestCategory, empty_frame};
@@ -77,6 +78,14 @@ fn registry() -> CategoryRegistry {
     for id in ["star", "planet", "moon", "dwarf_planet", "asteroid"] {
         r = r.register(massive(id)).unwrap();
     }
+    let r = r
+        .register(Arc::new(TestCategory::new(
+            TEST_MASS_CATEGORY,
+            DynamicsRole::TestMass,
+            RenderHint::Point,
+        )))
+        .unwrap();
+    // Catégorie des masses-tests ajoutées par événement dans les tests de la région.
     r.register(Arc::new(TestCategory::new(
         "speck",
         DynamicsRole::TestMass,
@@ -97,45 +106,13 @@ fn tdb(year: i32, days: f64) -> f64 {
     calendar::jan_1_tdb_s(year) + days * DAY_S
 }
 
-fn test_mass_object(
-    entry: &pandora_data::testmasses::TestMassEntry,
-    derived: &DerivedTestMass,
-) -> Object {
-    let provenance = if derived.exact {
-        Provenance::Real {
-            source: entry.source,
-        }
-    } else {
-        Provenance::Derived {
-            model: ModelId("ias15-nbody".into()),
-            inputs: Vec::new(),
-        }
-    };
-    Object {
-        id: entry.id,
-        category: pandora_model::CategoryId::new("speck"),
-        name: entry.name.clone(),
-        horizons_id: Some(entry.horizons_command.clone()),
-        region: RegionId(0),
-        provenance: provenance.clone(),
-        state_provenance: provenance,
-        properties: Default::default(),
-    }
-}
-
 /// Conditions initiales à `t0` : 14 corps massifs et, si `with_test_masses`, les 18 masses-tests de l'échantillon
-/// dérivées à l'ancre (époque de départ du § 3.2, propagation du lot P3).
+/// dérivées à l'ancre par le constructeur de production (`solar_initial_conditions`, lot P4b : époque de départ du
+/// § 3.2, propagation du lot P3). Sa correspondance bit à bit avec l'ancienne construction manuelle de ce fichier est
+/// vérifiée par `p4b_testmass_world.rs`.
 fn initial(root: &DataRoot, ds: &DataSet, t0: f64, with_test_masses: bool) -> InitialConditions {
-    let mut init = initial_conditions(root, ds, t0).expect("conditions initiales");
-    if with_test_masses {
-        let index = sample_index(root, ds);
-        let derived = derive_test_mass_states(root, ds, &index, &init, 2).expect("états dérivés");
-        for (entry, d) in index.entries.iter().zip(&derived) {
-            assert_eq!(entry.id, d.id);
-            init.objects.push((test_mass_object(entry, d), d.state));
-        }
-    }
-    init
+    let index = with_test_masses.then(|| sample_index(root, ds));
+    solar_initial_conditions(root, ds, index.as_ref(), t0, 2, &mut |_| {}).expect("conditions")
 }
 
 fn world(init: InitialConditions, threads: usize) -> World {

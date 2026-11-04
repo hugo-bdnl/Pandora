@@ -29,8 +29,8 @@ pub enum WorldError {
         t_tdb_s: f64,
         time_tdb_s: f64,
     },
-    /// Saut de date refusé : le monde contient des masses-tests, que la reconstruction ne sait pas recréer
-    /// (constructeur de production à part).
+    /// Saut de date refusé (I5) : le monde contient des masses-tests qu'aucun index ne permet de recréer (monde non
+    /// construit par `World::new_solar` avec un index de masses-tests).
     JumpWithTestMasses,
     Channel,
 }

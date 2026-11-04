@@ -8,8 +8,8 @@ use std::time::Instant;
 
 use egui_winit::egui;
 use pandora_coords::{CameraView, DEFAULT_FOV_Y_RAD, glam::DVec3};
+use pandora_data::DataSet;
 use pandora_data::testmasses::{SampleFallback, TestMassSet};
-use pandora_data::{DataSet, initial_conditions};
 use pandora_events::Registries;
 use pandora_i18n::{Catalog, Lang};
 use pandora_model::MessageKey;
@@ -18,7 +18,7 @@ use pandora_navigation::{KeyState, NavInput, NavTarget, min_altitude_m};
 use pandora_render::{Renderer, UiPaint};
 use pandora_ui::{HostNoticeView, NoticeSeverity, Ui, UiView};
 use pandora_world::{
-    FrameState, HostHandle, HostNotice, SnapshotPolicy, World, WorldConfig, spawn,
+    FrameState, HostHandle, HostNotice, SnapshotPolicy, SolarBuild, World, WorldConfig, spawn,
 };
 use winit::event::WindowEvent;
 use winit::window::Window;
@@ -70,8 +70,6 @@ impl ProductSource {
         let data_root =
             pandora_data::locate_root(Some(&root), exe_dir).map_err(|e| e.to_string())?;
         let data = Arc::new(pandora_data::load(&data_root).map_err(|e| e.to_string())?);
-        let init =
-            initial_conditions(&data_root, &data, DEFAULT_T0_TDB_S).map_err(|e| e.to_string())?;
         // ADR-0019 point 4 : jeu complet s'il existe, sinon l'échantillon AVEC avertissement, que l'on journalise et
         // affiche (bandeau) : le harnais refuse un `Sample` pour les mesures officielles (`run.json`, `testMassSet`).
         let test_mass_index = pandora_data::testmasses::load_index(&data_root, &data.sources)
@@ -91,8 +89,23 @@ impl ProductSource {
             snapshot_policy: SnapshotPolicy::default(),
             threads,
         };
-        let world = World::new(Arc::clone(&registries), init, solar_system_origin(), config)
-            .map_err(|e| format!("{e:?}"))?;
+        // Constructeur de production unique (lot P4b) : 14 corps massifs et masses-tests du jeu choisi ci-dessus, par le
+        // même chemin que `World::jump_to`. Jeu illisible ou altéré : erreur de démarrage, jamais un monde sans
+        // masse-test.
+        let build = SolarBuild {
+            root: &data_root,
+            ds: &data,
+            test_masses: Some(Arc::new(test_mass_index)),
+            origin: solar_system_origin(),
+            cfg: config,
+        };
+        let world = World::new_solar(
+            Arc::clone(&registries),
+            &build,
+            DEFAULT_T0_TDB_S,
+            &mut |fraction| log::info!("construction du monde : {:.0} %", 100.0 * fraction),
+        )
+        .map_err(|e| format!("{e:?}"))?;
         let host = spawn(world, data_root, Arc::clone(&data)).map_err(|e| format!("{e:?}"))?;
         let initial = CameraView::looking_along(
             // Les positions sont exprimées dans l'univers (origine : Sgr A*, ADR-0013) : la caméra initiale est

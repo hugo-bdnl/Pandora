@@ -70,6 +70,9 @@ $$\ddot{\mathbf r}_k = \sum_{j} \mu_j \frac{\mathbf r_j - \mathbf r_k}{|\mathbf 
 
 - Une masse-test subit la gravité des corps massifs et le terme 1PN du Soleil, sans réaction : elle n'apparaît jamais
   dans l'accélération d'un corps massif. Elle porte une masse (`gmM3PerS2` > 0) utilisée **uniquement** pour les impacts.
+  À partir de P5/P6, ce GM est lu de l'index des masses-tests (`gm_m3_per_s2`, [masses-tests-donnees.md § 2.2](masses-tests-donnees.md#22-masse-dune-masse-test-impacts-seulement-ef-25)) ;
+  P6 devra refuser une fusion EF-25 sans GM. Dans l'échantillon de 18 objets, seul 433 Eros a un GM (446 300 m³ s⁻²,
+  SBDB, `data/testmasses/index.json`) ; la masse estimée des autres objets dépend du point ouvert O-3 du même fichier.
 - Masses-tests entre elles : aucune interaction, aucune collision.
 - **EF-03 dépend de la stratégie de propagation** (ADR-0008, point ouvert P4) — correction du 2026-10-11 :
 
@@ -96,6 +99,8 @@ $$\ddot{\mathbf r}_k = \sum_{j} \mu_j \frac{\mathbf r_j - \mathbf r_k}{|\mathbf 
    `ε · |a| · dt²`, soit ~0,07 m pour la Terre avec `dt` ≈ 1,3 j (estimation de l'astrophysicist, à mesurer par le
    test D4). C'est négligeable devant les rayons et les tolérances Horizons. Mais B ne reproduit pas A bit à bit : une
    rencontre proche amplifie les écarts. Le test D4 compare donc à tolérance (`TOL-35`), pas à l'identité.
+   `TOL-35` compare deux schémas numériques (propagation séparée contre IAS15 global), pas Pandora à Horizons : seuil
+   1 km à + 100 ans, mesuré 1,10 m (natif, P3, [tolerances.md](tolerances.md)).
 3. **Rencontres proches** : le limiteur de pas et le test dans le pas d'EF-24 s'appliquent au **sous-pas de la
    masse-test**, avec les positions massives interpolées ; avec les pas découplés, le limiteur est étendu à tous les
    corps candidats ([masses-tests-pas-decouples.md § 2.5](masses-tests-pas-decouples.md#25-rencontres-proches--limiteur-de-rencontre-généralisé-obligatoire)). Le pas massif n'est pas réduit, et la sortie dense reste

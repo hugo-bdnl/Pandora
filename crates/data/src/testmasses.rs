@@ -42,6 +42,12 @@ pub const FULL_INDEX_PATH: &str = "data/testmasses/full/index.json";
 /// Les ids des masses-tests commencent ici (les corps massifs occupent 0 à 13) et restent sous
 /// `FIRST_RUNTIME_OBJECT_ID`.
 pub const FIRST_TESTMASS_OBJECT_ID: u64 = 1 << 20;
+/// Identifiant de catégorie des objets masses-tests du monde du produit (convention d'identifiants de
+/// `contrat-api-e1.1.md` : `planet`, `dwarf_planet`, `test_mass`...). `content` l'enregistre (catégorie `TestMass`) ; les
+/// objets sont construits par `pandora-world` (`solar_initial_conditions`). Le noyau (`model`, `world`, `events`, `sim`)
+/// ne nomme aucune catégorie en dur (CA-54) : la constante vit ici, comme les catégories des corps massifs vivent dans
+/// `bodies.json`.
+pub const TEST_MASS_CATEGORY: &str = "test_mass";
 const INDEX_FORMAT: &str = "pandora-testmasses-index";
 const INDEX_VERSION: u32 = 3;
 /// Clé i18n (`i18n::keys::data::TESTMASSES_SAMPLE_FALLBACK`) de l'avertissement de repli.
@@ -705,9 +711,10 @@ pub struct StartEpoch<'a> {
 }
 
 impl StartEpoch<'_> {
-    /// L'état Horizons est celui de T0 : aucune propagation (provenance « réel »).
-    pub fn is_exact(&self, t0_tdb_s: f64) -> bool {
-        self.epoch.t_tdb_s == t0_tdb_s
+    /// L'état Horizons est celui de l'ancre de la grille (`InitialConditions::grid_epoch_tdb_s`, le dernier nœud
+    /// <= T0, pas T0 lui-même) : aucune propagation (provenance « réel »).
+    pub fn is_exact(&self, anchor_tdb_s: f64) -> bool {
+        self.epoch.t_tdb_s == anchor_tdb_s
     }
 }
 
@@ -726,12 +733,12 @@ fn crosses(a: f64, b: f64, w: (f64, f64)) -> bool {
 /// d'un autre fichier : le fichier de l'année contient tout ce qu'un T0 de l'année peut demander (époque de l'année,
 /// fenêtres, bords), et la règle de non-traversée n'est garantie que sur cet ensemble.
 ///
-/// Règle du § 3.2 : l'époque stockée la plus proche de `t0_tdb_s` dont la propagation ne traverse aucune fenêtre de
+/// Règle du § 3.2 : l'époque stockée la plus proche de `anchor_tdb_s` (ancre de grille) dont la propagation ne traverse aucune fenêtre de
 /// rencontre (à distance égale, la plus ancienne). Un jour de fenêtre est exact. `None` si aucune époque ne convient.
 pub fn start_epoch<'a>(
     entry: &TestMassEntry,
     epochs: &'a [StoredEpoch],
-    t0_tdb_s: f64,
+    anchor_tdb_s: f64,
 ) -> Option<StartEpoch<'a>> {
     epochs
         .iter()
@@ -739,10 +746,13 @@ pub fn start_epoch<'a>(
             !entry
                 .windows
                 .iter()
-                .any(|&w| crosses(e.t_tdb_s, t0_tdb_s, w))
+                .any(|&w| crosses(e.t_tdb_s, anchor_tdb_s, w))
         })
         .min_by(|a, b| {
-            let (da, db) = ((a.t_tdb_s - t0_tdb_s).abs(), (b.t_tdb_s - t0_tdb_s).abs());
+            let (da, db) = (
+                (a.t_tdb_s - anchor_tdb_s).abs(),
+                (b.t_tdb_s - anchor_tdb_s).abs(),
+            );
             da.total_cmp(&db).then(a.t_tdb_s.total_cmp(&b.t_tdb_s))
         })
         .map(|epoch| StartEpoch {

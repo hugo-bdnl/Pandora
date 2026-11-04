@@ -1,6 +1,6 @@
 # Validation — protocoles
 
-_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
+_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1) et le 2026-11-04 (domaine intra-jour des masses-tests, `TOL-48`). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
 décrit les configurations et la façon de mesurer. Format de rapport : une ligne par contrôle — contrôle, configuration,
 valeur mesurée, tolérance (`TOL-xx`), PASS/FAIL (skill `physics-validation`)._
 
@@ -119,6 +119,20 @@ Lecture :
   14 corps (~53 km/siècle, [README](README.md#repère)).
 - L'implémentation TypeScript doit reproduire REBOUND à `TOL-20` près ; les seuils `TOL-01` à `TOL-06` en découlent
   (valeurs mesurées × ~3, arrondies).
+
+## Domaine intra-jour des masses-tests
+
+Cas : T0 dans un jour de fenêtre de rencontre, état de départ à 00:00 TDB, la région intègre moins d'un jour vers l'avant,
+éventuellement à travers le périgée. Exclu de `TOL-38` et `TOL-39`. Seuil et mesure (0,58 km) : `TOL-48`,
+[tolerances.md](tolerances.md#corps-étoiles-repères-temps) ; définition :
+[masses-tests-donnees.md § 4](masses-tests-donnees.md#4-tolérances).
+
+| Élément | Valeur |
+|---|---|
+| Configuration | `propagate_test_masses`, corps massifs depuis leur état Horizons au nœud de départ, ε = 10⁻⁹ |
+| Mesure | Pour chaque paire de jours consécutifs d'une fenêtre : propager le premier état stocké d'un jour vers l'avant, `|Δr|` contre le second. Sens arrière non contrôlé ([§ 3.4 point 3](masses-tests-donnees.md#34-contrôles-au-build-obligatoires)) |
+| Couverture | Toutes les paires de jours de fenêtre, tous les objets du jeu |
+| Rapport | Objet, paire, écart, `TOL-48`, PASS/FAIL ; un échec signale l'objet |
 
 ## Conservation (ENF-07)
 

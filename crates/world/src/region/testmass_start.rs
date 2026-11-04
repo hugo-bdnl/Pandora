@@ -16,7 +16,7 @@
 //! `propagate_test_masses` sert aussi de contrôle de FERMETURE du § 3.4 (point 2) : propager l'état d'une époque stockée
 //! jusqu'à la suivante et comparer à l'état stocké.
 
-use pandora_data::testmasses::{TestMassIndex, load_year, start_epoch};
+use pandora_data::testmasses::{TestMassIndex, TestMassYear, load_year, start_epoch};
 use pandora_data::{DataError, DataRoot, DataSet, InitialConditions, calendar, initial_conditions};
 use pandora_model::{ObjectId, PropertyKey, StateVector, keys};
 use pandora_sim::constants::DEFAULT_EPS;
@@ -242,8 +242,28 @@ pub fn derive_test_mass_states(
     init: &InitialConditions,
     threads: usize,
 ) -> Result<Vec<DerivedTestMass>, WorldError> {
-    let anchor = init.grid_epoch_tdb_s;
     let year = load_year(root, calendar::year_of_tdb_s(init.t0_tdb_s), index).map_err(data)?;
+    derive_from_year(root, ds, index, init, &year, threads, &mut |_| {})
+}
+
+/// Comme [`derive_test_mass_states`] à partir du fichier de l'année déjà chargé (`year` doit être celui de T0 : le
+/// constructeur de production en garde l'empreinte) et avec une progression : `progress(f)` reçoit 0 au début puis la
+/// fraction de groupes d'époque de départ propagés (chaque groupe est une intégration du massif plus la propagation de
+/// ses masses-tests), 1 à la fin ; croissante, au plus `1 + groupes` appels.
+///
+/// # Errors
+/// Celles de [`derive_test_mass_states`].
+pub(crate) fn derive_from_year(
+    root: &DataRoot,
+    ds: &DataSet,
+    index: &TestMassIndex,
+    init: &InitialConditions,
+    year: &TestMassYear,
+    threads: usize,
+    progress: &mut dyn FnMut(f64),
+) -> Result<Vec<DerivedTestMass>, WorldError> {
+    let anchor = init.grid_epoch_tdb_s;
+    progress(0.0);
     let mut out: Vec<Option<DerivedTestMass>> = vec![None; index.entries.len()];
     // Groupes d'époque de départ : (époque, indices dans l'index, états stockés).
     let mut groups: Vec<(f64, Vec<usize>, Vec<StateVector>)> = Vec::new();
@@ -279,7 +299,8 @@ pub fn derive_test_mass_states(
         }
     }
     groups.sort_by(|a, b| a.0.total_cmp(&b.0));
-    for (epoch, members, stored) in groups {
+    let total = groups.len();
+    for (done, (epoch, members, stored)) in groups.into_iter().enumerate() {
         let derived = propagate_test_masses(root, ds, epoch, &stored, anchor, threads)?;
         for (k, state) in members.into_iter().zip(derived) {
             out[k] = Some(DerivedTestMass {
@@ -289,6 +310,10 @@ pub fn derive_test_mass_states(
                 exact: false,
             });
         }
+        progress((done + 1) as f64 / total as f64);
+    }
+    if total == 0 {
+        progress(1.0);
     }
     out.into_iter()
         .map(|o| o.ok_or_else(|| invalid("masse-test sans état dérivé")))
