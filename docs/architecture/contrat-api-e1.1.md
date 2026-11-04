@@ -140,7 +140,7 @@ pub enum Original {                                           // valeur d'avant 
 }
 pub enum Provenance {
     Real { source: SourceId },
-    Derived { model: ModelId, inputs: Vec<QuantityRef> },
+    Derived { model: ModelId, inputs: Vec<DerivedInput> },    // ADR-0020 : Quantity(QuantityRef) | SourceState { object, epoch_tdb_s, source }
     Generated { generator: String, version: u32, seed: u64 },
     Created { event: EventId },
     Modified { event: EventId, original: std::sync::Arc<Original> },
@@ -160,6 +160,7 @@ pub struct StateVector { pub position_m: [f64; 3], pub velocity_m_per_s: [f64; 3
 pub struct SelectedState {                                    // EF-10 : panneau de l'objet sélectionné (produit par world)
     pub position: pandora_coords::UniversePos, pub heliocentric: StateVector, pub distance_to_sun_m: f64,
     pub provenance: Provenance,                               // = object.state_provenance (état à l'ancre)
+    pub state_anchor_tdb_s: f64,                              // nœud de grille de l'état (ADR-0020), pas T0
     pub model: ModelId,                                       // modèle de propagation de la région (badge « dérivé »)
 }
 

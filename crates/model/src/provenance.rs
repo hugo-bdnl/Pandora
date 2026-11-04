@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{EventId, MessageKey, ModelId, SourceId};
+use crate::ids::{EventId, MessageKey, ModelId, ObjectId, SourceId};
 use crate::quantity::{Quantity, QuantityRef};
 use crate::source::SourceTable;
 use crate::state_vector::StateVector;
@@ -20,6 +20,34 @@ pub enum Original {
     },
 }
 
+/// Entrée d'une provenance `Derived` (ADR-0012, précisé par ADR-0020).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum DerivedInput {
+    /// Une grandeur courante du magasin.
+    Quantity(QuantityRef),
+    /// L'état de `object` lu dans les données de `source` à l'époque `epoch_tdb_s` (état dérivé par propagation).
+    SourceState {
+        object: ObjectId,
+        epoch_tdb_s: f64,
+        source: SourceId,
+    },
+}
+
+impl DerivedInput {
+    /// Une `Quantity` est toujours consultable ; un `SourceState` exige une époque finie et une source de la table.
+    pub fn is_complete(&self, sources: &SourceTable) -> bool {
+        match self {
+            Self::Quantity(_) => true,
+            Self::SourceState {
+                epoch_tdb_s,
+                source,
+                ..
+            } => epoch_tdb_s.is_finite() && sources.get(*source).is_some(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Provenance {
     Real {
@@ -27,7 +55,7 @@ pub enum Provenance {
     },
     Derived {
         model: ModelId,
-        inputs: Vec<QuantityRef>,
+        inputs: Vec<DerivedInput>,
     },
     Generated {
         generator: String,
@@ -91,12 +119,15 @@ impl Provenance {
     }
 
     /// Contrôle de complétude (ENF-24, CA-53) : la provenance renvoie à quelque chose de consultable. `Real` cite une
-    /// source de la table ; `Derived`, `Estimated`, `Speculative` nomment leur modèle (et leur motif) ; `Generated`
+    /// source de la table ; `Derived` nomme son modèle et ses entrées (`SourceState` : époque finie, source de la table) ; `Estimated`, `Speculative` nomment leur modèle (et leur motif) ; `Generated`
     /// nomme son générateur ; `Modified` est complète si sa valeur d'origine l'est (récursivement).
     pub fn is_complete(&self, sources: &SourceTable) -> bool {
         match self {
             Self::Real { source } => sources.get(*source).is_some(),
-            Self::Derived { model, .. } | Self::Estimated { model } => !model.0.is_empty(),
+            Self::Derived { model, inputs } => {
+                !model.0.is_empty() && inputs.iter().all(|i| i.is_complete(sources))
+            }
+            Self::Estimated { model } => !model.0.is_empty(),
             Self::Speculative { model, reason } => !model.0.is_empty() && !reason.0.is_empty(),
             Self::Generated { generator, .. } => !generator.is_empty(),
             Self::Created { .. } => true,

@@ -31,7 +31,7 @@ pub struct Object {
     pub horizons_id: Option<String>,
     pub region: RegionId,
     pub provenance: Provenance,
-    /// Provenance de l'état à l'ancre : `Real` (éphémérides), `Created` (apparition), `Modified { original:
+    /// Provenance de l'état à l'ancre : `Real` (éphémérides), `Derived` (état propagé depuis une époque stockée, ADR-0020), `Created` (apparition), `Modified { original:
     /// Original::State à t_e }` après `Change::SetState`.
     pub state_provenance: Provenance,
     pub properties: BTreeMap<PropertyKey, Quantity>,

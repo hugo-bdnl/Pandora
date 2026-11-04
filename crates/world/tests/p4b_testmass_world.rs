@@ -16,6 +16,10 @@
 //! | `a_rewind_after_a_jump_is_bit_identical_and_a_second_jump_restarts_the_timeline` | EF-08 après EF-07 avec masses-tests ; second saut après un retour |
 //! | `the_jump_bounds_work_with_test_masses` | `T0_MIN` et `T0_MAX` avec masses-tests |
 //! | `a_failed_host_jump_reports_zero_rejected_one` | hôte sur erreur de reconstruction : 0,0, `Rejected`, 1,0 |
+//! | `the_derived_state_names_the_stored_epoch_it_starts_from` | ADR-0020 : `SourceState` porte l'époque stockée E et la source ; état exact : `Real` |
+//! | `the_derived_provenance_does_not_depend_on_threads_or_on_a_jump_round_trip` | ADR-0020 : valeurs sérialisées égales pour 1, 2, 3, 6 fils et après un saut A, B, A |
+//! | `the_state_hash_ignores_the_derivation_epoch` | ADR-0020 point 4 : E hors de `state_hash` |
+//! | `the_selected_state_gives_the_grid_anchor_not_t0` | ADR-0020 point 2 : `state_anchor_tdb_s` est le nœud de grille, pas T0 |
 
 mod support;
 
@@ -33,8 +37,7 @@ use pandora_data::{
 };
 use pandora_model::galactic::solar_system_origin;
 use pandora_model::{
-    CategoryRegistry, ModelId, Object, ObjectId, PropertyKey, Provenance, QuantityRef, RegionId,
-    StateVector,
+    CategoryRegistry, DerivedInput, ModelId, Object, ObjectId, Provenance, RegionId, StateVector,
 };
 use pandora_sim::constants::DAY_S;
 use pandora_world::SolarBuild;
@@ -111,14 +114,14 @@ fn manual_initial(
     let mut init = initial_conditions(root, ds, t0).expect("conditions initiales");
     let anchor = init.grid_epoch_tdb_s;
     let year = load_year(root, calendar::year_of_tdb_s(t0), index).expect("année de T0");
-    let mut states: Vec<Option<(StateVector, bool)>> = vec![None; index.entries.len()];
+    let mut states: Vec<Option<(StateVector, bool, f64)>> = vec![None; index.entries.len()];
     // Groupes (époque de départ, indices, états stockés), dans l'ordre d'apparition.
     let mut groups: Vec<(f64, Vec<usize>, Vec<StateVector>)> = Vec::new();
     for (k, entry) in index.entries.iter().enumerate() {
         let start = start_epoch(entry, &year.objects[&entry.id], anchor).expect("époque de départ");
         let (e, stored) = (start.epoch.t_tdb_s, start.epoch.state);
         if e == anchor {
-            states[k] = Some((stored, true));
+            states[k] = Some((stored, true, e));
         } else if let Some(g) = groups.iter_mut().find(|g| g.0 == e) {
             g.1.push(k);
             g.2.push(stored);
@@ -130,11 +133,11 @@ fn manual_initial(
         let derived =
             propagate_test_masses(root, ds, e, &stored, anchor, threads).expect("propagation");
         for (k, state) in members.into_iter().zip(derived) {
-            states[k] = Some((state, false));
+            states[k] = Some((state, false, e));
         }
     }
     for (entry, state) in index.entries.iter().zip(states) {
-        let (state, exact) = state.expect("état");
+        let (state, exact, epoch_tdb_s) = state.expect("état");
         let real = Provenance::Real {
             source: entry.source,
         };
@@ -143,9 +146,10 @@ fn manual_initial(
         } else {
             Provenance::Derived {
                 model: ModelId("ias15-nbody".into()),
-                inputs: vec![QuantityRef {
+                inputs: vec![DerivedInput::SourceState {
                     object: entry.id,
-                    key: PropertyKey::new("state"),
+                    epoch_tdb_s,
+                    source: entry.source,
                 }],
             }
         };
@@ -509,12 +513,12 @@ fn the_catalogue_provenance_survives_a_jump_and_the_derived_state_names_its_inpu
         match &world.objects().get(e.id).unwrap().state_provenance {
             Provenance::Derived { model, inputs } => {
                 assert_eq!(model.0, "ias15-nbody");
-                assert_eq!(
-                    inputs,
-                    &vec![QuantityRef {
-                        object: e.id,
-                        key: PropertyKey::new("state")
-                    }]
+                // Une seule entrée : l'état de l'objet à une époque, dans la source du catalogue (ADR-0020).
+                assert_eq!(inputs.len(), 1);
+                assert!(
+                    matches!(&inputs[0], DerivedInput::SourceState { object, source, .. }
+                        if *object == e.id && *source == e.source),
+                    "{inputs:?}"
                 );
                 derived += 1;
             }
@@ -706,4 +710,172 @@ fn a_failed_host_jump_reports_zero_rejected_one() {
     assert_eq!(host.earliest_tdb_s().to_bits(), t0.to_bits());
     assert_eq!(host.objects().iter().count(), 14 + 18);
     host.stop().unwrap();
+}
+
+/// Époque de départ E de chaque masse-test, recalculée ici par `start_epoch` (§ 3.2), indépendamment du constructeur.
+fn expected_epochs(
+    root: &DataRoot,
+    index: &TestMassIndex,
+    anchor_tdb_s: f64,
+    t0: f64,
+) -> Vec<(ObjectId, f64)> {
+    let year = load_year(root, calendar::year_of_tdb_s(t0), index).expect("année de T0");
+    index
+        .entries
+        .iter()
+        .map(|e| {
+            let start = start_epoch(e, &year.objects[&e.id], anchor_tdb_s).expect("époque");
+            (e.id, start.epoch.t_tdb_s)
+        })
+        .collect()
+}
+
+fn serialized_states(world: &World) -> Vec<String> {
+    world
+        .objects()
+        .iter()
+        .map(|o| serde_json::to_string(&(o.id, &o.provenance, &o.state_provenance)).unwrap())
+        .collect()
+}
+
+#[test]
+fn the_derived_state_names_the_stored_epoch_it_starts_from() {
+    let (root, ds) = real();
+    let index = sample(&root, &ds);
+    // Date hors nœud : des états dérivés, dont l'ancre n'est pas T0.
+    let t0 = tdb(2030, 73.5);
+    let world = built(&root, &ds, &index, t0, 2);
+    let anchor = initial_conditions(&root, &ds, t0).unwrap().grid_epoch_tdb_s;
+    let year = load_year(&root, calendar::year_of_tdb_s(t0), &index).unwrap();
+    let (mut derived, mut exact) = (0, 0);
+    for (e, (id, epoch)) in index
+        .entries
+        .iter()
+        .zip(expected_epochs(&root, &index, anchor, t0))
+    {
+        assert_eq!(e.id, id);
+        let state_provenance = &world.objects().get(id).unwrap().state_provenance;
+        if epoch == anchor {
+            assert_eq!(state_provenance, &Provenance::Real { source: e.source });
+            exact += 1;
+            continue;
+        }
+        let Provenance::Derived { inputs, .. } = state_provenance else {
+            panic!("{id:?} : {state_provenance:?}");
+        };
+        let [
+            DerivedInput::SourceState {
+                object,
+                epoch_tdb_s,
+                source,
+            },
+        ] = inputs.as_slice()
+        else {
+            panic!("{id:?} : {inputs:?}");
+        };
+        assert_eq!(*object, id);
+        assert_eq!(*source, e.source);
+        assert_eq!(epoch_tdb_s.to_bits(), epoch.to_bits(), "E de {id:?}");
+        assert!(
+            year.objects[&id]
+                .iter()
+                .any(|s| s.t_tdb_s.to_bits() == epoch.to_bits()),
+            "E est une époque stockée de {id:?}"
+        );
+        assert_ne!(
+            epoch_tdb_s.to_bits(),
+            anchor.to_bits(),
+            "E diffère de l'ancre"
+        );
+        assert!(ds.sources.get(*source).is_some());
+        // Le panneau d'objet donne la même provenance.
+        assert_eq!(&world.state_of(id).unwrap().provenance, state_provenance);
+        derived += 1;
+    }
+    assert!(
+        derived > 0,
+        "des états dérivés à cette date ({exact} exacts)"
+    );
+    // À un nœud, l'état stocké est celui de l'ancre : `Real` (E = ancre).
+    let t_node = tdb(2030, 0.0);
+    let at_node = built(&root, &ds, &index, t_node, 2);
+    let anchor_node = initial_conditions(&root, &ds, t_node)
+        .unwrap()
+        .grid_epoch_tdb_s;
+    for (e, (id, epoch)) in
+        index
+            .entries
+            .iter()
+            .zip(expected_epochs(&root, &index, anchor_node, t_node))
+    {
+        if epoch == anchor_node {
+            let sp = &at_node.objects().get(id).unwrap().state_provenance;
+            assert_eq!(sp, &Provenance::Real { source: e.source });
+        }
+    }
+}
+
+#[test]
+fn the_derived_provenance_does_not_depend_on_threads_or_on_a_jump_round_trip() {
+    let (root, ds) = real();
+    let index = sample(&root, &ds);
+    let (a, b) = (tdb(2030, 73.5), tdb(2041, 200.0));
+    let reference = serialized_states(&built(&root, &ds, &index, a, 1));
+    assert!(reference.iter().any(|t| t.contains("SourceState")));
+    for threads in [2, 3, 6] {
+        let w = built(&root, &ds, &index, a, threads);
+        assert_eq!(serialized_states(&w), reference, "{threads} fils");
+    }
+    let mut world = built(&root, &ds, &index, a, 2);
+    world.jump_to(&root, &ds, b).expect("saut A vers B");
+    assert_ne!(serialized_states(&world), reference, "B diffère de A");
+    world.jump_to(&root, &ds, a).expect("saut B vers A");
+    assert_eq!(serialized_states(&world), reference, "après A, B, A");
+}
+
+#[test]
+fn the_state_hash_ignores_the_derivation_epoch() {
+    let (root, ds) = real();
+    let index = sample(&root, &ds);
+    let t0 = tdb(2030, 73.5);
+    let first = manual_initial(&root, &ds, &index, t0, 2);
+    let mut second = first.clone();
+    let mut changed = 0;
+    for (object, _) in &mut second.objects {
+        if let Provenance::Derived { inputs, .. } = &mut object.state_provenance {
+            for input in inputs {
+                if let DerivedInput::SourceState { epoch_tdb_s, .. } = input {
+                    *epoch_tdb_s += DAY_S;
+                    changed += 1;
+                }
+            }
+        }
+    }
+    assert!(changed > 0, "des états dérivés à modifier");
+    let (w1, w2) = (manual_world(first, 2), manual_world(second, 2));
+    assert_ne!(serialized_states(&w1), serialized_states(&w2), "E diffère");
+    assert_eq!(w1.state_hash(), w2.state_hash());
+}
+
+#[test]
+fn the_selected_state_gives_the_grid_anchor_not_t0() {
+    let (root, ds) = real();
+    let index = sample(&root, &ds);
+    let t0 = tdb(2030, 73.5);
+    let grid = initial_conditions(&root, &ds, t0).unwrap().grid_epoch_tdb_s;
+    assert!(grid < t0, "T0 hors nœud");
+    let mut world = built(&root, &ds, &index, t0, 2);
+    assert_eq!(world.anchor_tdb_s().to_bits(), t0.to_bits());
+    let ids = [ObjectId(1 << 20), world.objects().iter().next().unwrap().id];
+    let anchors = |w: &World| ids.map(|id| w.state_of(id).unwrap().state_anchor_tdb_s.to_bits());
+    assert_eq!(anchors(&world), [grid.to_bits(); 2]);
+    world.advance_to(t0 + 30.0 * DAY_S).unwrap();
+    assert_eq!(anchors(&world), [grid.to_bits(); 2], "après avance");
+    world.rewind_to(t0 + 10.0 * DAY_S).unwrap();
+    assert_eq!(anchors(&world), [grid.to_bits(); 2], "après retour arrière");
+    // Un saut reconstruit le monde : l'ancre est celle de la nouvelle date.
+    let t1 = tdb(2041, 200.0);
+    world.jump_to(&root, &ds, t1).unwrap();
+    let grid1 = initial_conditions(&root, &ds, t1).unwrap().grid_epoch_tdb_s;
+    assert_eq!(anchors(&world), [grid1.to_bits(); 2], "après saut");
 }

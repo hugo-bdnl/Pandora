@@ -19,6 +19,9 @@ pub struct SelectedState {
     pub distance_to_sun_m: f64,
     /// = `object.state_provenance` (état à l'ancre).
     pub provenance: Provenance,
+    /// Instant TDB (s) de l'ancre de l'état : nœud de la grille Horizons des corps massifs (`grid_epoch_tdb_s`),
+    /// jamais T0 (ADR-0020). L'époque E d'un état dérivé est dans `provenance`.
+    pub state_anchor_tdb_s: f64,
     /// Modèle de propagation de la région (badge « dérivé »).
     pub model: ModelId,
 }

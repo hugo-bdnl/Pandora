@@ -13,16 +13,16 @@
 //! masse-test n'entre dans aucune force, ADR-0008) ; `provenance` de l'objet toujours `Real { source }` (l'objet du
 //! catalogue reste réel quelle que soit la date, comme les corps massifs, `initial.rs`) ; `state_provenance` `Real`
 //! quand l'état est celui de Horizons à l'ancre, `Derived` du modèle de la région N-corps sinon, avec pour entrée
-//! l'état de l'objet (`QuantityRef { object, key: keys::STATE }`, ADR-0012). L'époque de départ E de la dérivation
-//! (`DerivedTestMass::start_epoch_tdb_s`) ne s'exprime pas dans `QuantityRef` : elle n'est pas consignée dans l'objet,
-//! décision de modèle en attente (solution-architect). À raccorder dans `test_mass_object`.
+//! `DerivedInput::SourceState` : l'état de l'objet à l'époque de départ E de la dérivation
+//! (`DerivedTestMass::start_epoch_tdb_s`), dans la source du catalogue (ADR-0020, précise ADR-0012). E vient du `.bin`
+//! de l'année, donc ne dépend ni du nombre de fils ni de `state_hash`.
 
 use std::sync::Arc;
 
 use pandora_coords::UniversePos;
 use pandora_data::testmasses::{TEST_MASS_CATEGORY, TestMassEntry, TestMassIndex, load_year};
 use pandora_data::{DataRoot, DataSet, InitialConditions, calendar, initial_conditions};
-use pandora_model::{CategoryId, ModelId, Object, PropertyKey, Provenance, QuantityRef, keys};
+use pandora_model::{CategoryId, DerivedInput, ModelId, Object, Provenance};
 
 use crate::error::WorldError;
 use crate::region::invalid;
@@ -53,9 +53,10 @@ pub fn test_mass_object(entry: &TestMassEntry, derived: &DerivedTestMass) -> Obj
     } else {
         Provenance::Derived {
             model: ModelId(MODEL_ID.to_owned()),
-            inputs: vec![QuantityRef {
+            inputs: vec![DerivedInput::SourceState {
                 object: entry.id,
-                key: PropertyKey::new(keys::STATE),
+                epoch_tdb_s: derived.start_epoch_tdb_s,
+                source: entry.source,
             }],
         }
     };

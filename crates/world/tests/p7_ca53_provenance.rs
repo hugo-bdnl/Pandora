@@ -51,10 +51,12 @@ fn reference_world_with(broken_gm_source: Option<SourceId>) -> World {
             unit: Unit::M,
             provenance: Provenance::Derived {
                 model: ModelId("radius-constant-density".into()),
-                inputs: vec![pandora_model::QuantityRef {
-                    object: EARTH,
-                    key: PropertyKey::new("gm"),
-                }],
+                inputs: vec![pandora_model::DerivedInput::Quantity(
+                    pandora_model::QuantityRef {
+                        object: EARTH,
+                        key: PropertyKey::new("gm"),
+                    },
+                )],
             },
         },
     );

@@ -40,7 +40,7 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 - **Hors git, à refaire localement** : textures (`tools/textures/README.md` : `download --record` puis `build` → `assets/textures/*.ktx2` ; sans elles les tests GPU texturés sont ignorés, et CA-60 exige les mêmes KTX2 pour un écart nul) ; jeu complet des masses-tests (`data/testmasses/full/`, ADR-0019, 6 à 21 h ; l'échantillon versionné suffit aux tests).
 - **L'extraction complète tourne sur le PC principal** (cache `.cache/horizons/` local). Ne pas la relancer de zéro ailleurs : la laisser finir sur le PC principal, ou copier `.cache/horizons/` avant de relancer.
 - Les références CA-60 ont été mesurées sur RX 6700 : sur un autre GPU ou pilote, un échec de `ca60_image_diff` n'est pas forcément une régression (re-référencer seulement après revue des images).
-- **Prochaine étape proposée** : P5 (physics-dev), après décision solution-architect sur l'époque E des états dérivés.
+- **Prochaine étape proposée** : P5 (physics-dev).
 
 ## En cours / prochaines étapes
 
@@ -48,7 +48,7 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 - **R2 commité (2026-11-04)**, 3 passes render-dev, revues Opus complète, Sonnet ciblée, astrophysicist ×2. Preuves : nextest 771/771, clippy ×2, fmt, tools OK ; perf limbe 400 km 1080p 406 fps (1 % bas 255), +0,9 % GPU pour D50 (`measurements/r2/perf/`) ; B6 TOL-43 à 45 ; anneaux TOL-46 (résidus C 2,9 %, A 1,3 %, B ≤ 22 %, 0,8 % à 4,5°) et TOL-47. Décision orchestrateur : `mean_luma` des anneaux pris sur la bande BC7 livrée (celle que le GPU échantillonne), pas sur la copie WebP (+3,3 % en C). `AcquireStall` non fatal (journalise et reconfigure après 20 s). Garde du sol non atténué : compteur + `log::error!` (non lu par le produit). Gel de r2-run1 : cause ouverte, à rejouer en produit. **Captures CA-60 validées par l'owner (D51)** ; test de différence d'image `crates/render/tests/ca60_image_diff.rs` livré : **CA-60 clos** (bruit mesuré nul sur 9 rendus par capture, RX 6700 ; seuils MAE ≤ 0,01, p99 ≤ 2 niveaux, ≤ 5e-6 des pixels à plus de 8 niveaux ; détecte ±0,3 EV, atmosphère ou bloom coupés, caméra décalée de 1 px, teinte des anneaux décalée de 1 à 2 %) ; références versionnées (exception `.gitignore`) ; marge entre pilotes ou GPU non mesurée : re-référencer si faux échecs. `HIGHLIGHT_DISPLAY = 1,0` (centile d'exposition) à valider avec les captures. Reportés R3 : pré-exposition adaptative (CA-62 c strict en 8 bits), Soleil ponctuel non atténué derrière le limbe, dépassement transitoire après saut d'EV, phase des anneaux > 6° (Dones 1993 à relire), liseré bleuté des anneaux, nuages et spéculaire océan, aplatissement de Saturne, Soleil à 5772 K.
 - **P4b commité (2026-11-04)** : constructeur de production unique (`crates/world/src/solar_build.rs`), partagé par `ProductSource::new` et `jump_to` ; masses-tests dans le monde, `Jump` les reconstruit (refus I5 seulement sans index) et annonce la progression. Preuves : nextest 788/788 (9 ignorés), clippy ×2, fmt. Revues : Opus complète, astrophysicist, Sonnet ciblée : 0 bloquant. Exactitude contre Horizons (fixture figée, 17 objets, 91 cas, 27 dates) : TOL-38 pire 0,171 km / 1 km ; TOL-39 pire 31,9 km / 93,9 km (1P). Échantillon seulement : jeu complet non prouvé. `TOL-48` ajouté (intra-jour, sens avant, 1 km, mesuré 0,58 km). `Object` masses-tests tranché : objet toujours `Real`, état `Real` ou `Derived`.
 - **Produit non démarrable** : `content::builtin()` `unimplemented!` (P5/P6).
-- **À faire pour solution-architect avant P5** : porter l'époque E dans la provenance dérivée (`QuantityRef` ne l'exprime pas ; raccord dans `test_mass_object`, ADR-0012).
+- **ADR-0020 accepté (D52)** : époque de départ dans `Derived.inputs` (`DerivedInput::SourceState`). Code livré (`DerivedInput`, `SelectedState.state_anchor_tdb_s`), nextest 794/794 (9 ignorés). U2 construit le libellé depuis `SourceState` et `state_anchor_tdb_s`, jamais `World::anchor_tdb_s()` (qui vaut T0).
 - Pour U2 : notice utilisateur des dates refusées avant 1972 (`dispatch.rs`, reste dû de CA-30/EF-07) ; clés i18n P4 (`world-rewind-before-anchor`, `world-rewind-to-future`, `world-jump-with-test-masses`, `world-command-unavailable`, `time-invalid-date`, `time-before-leap-table`, `time-invalid-warp`) à enregistrer dans `i18n/src/keys/` et les `.ftl`.
 - Suivis P4 pour U2 : refuser (ou documenter) un `Rewind` vers ]date présentée ; instant du monde] (l'affichage avance alors jusqu'à 32 j) ; panneau d'objet vide une image quand le verrou du monde est pris (`host.state_of`, pas de repli sur le cache) ; `world-out-of-range` : afficher la borne UTC (2076-12-30 23:58:50,816 UTC).
 
@@ -71,13 +71,14 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 - solution-architect : ADR-0009 règle 6 à restreindre aux événements sur corps massifs.
 - P6 : masse-test entrant dans le Soleil non signalée ; refuser une fusion EF-25 sans GM (seul 433 en a un dans l'échantillon).
 - Avant P8 : `digests` non consommés (`World` les jette, phrase d'ADR-0019 fausse à ce jour), et éphémérides lues par la dérivation absentes de la liste.
+- P5 : test CA-53 `set_state_on_a_derived_test_mass_keeps_the_epoch_and_undo_restores_it` (ADR-0020) ; figer `Derived` à `inputs` vides ; documenter `World::from_parts` (`grid_epoch_tdb_s` = T0 par défaut). U2 : `state_anchor_tdb_s` sans sens pour un objet `Created`.
 - P5 : masse-test ajoutée à l'exécution perdue sans notice par `Jump` (refuser ou notifier). P5/P6 : test `TestMass.id() == TEST_MASS_CATEGORY` et construction avec `content::builtin()` (échec `MissingProperty` si propriété requise, `properties` vide).
 - U2 : `non_gravitational` non affiché (EF-44). Comète 2P : `K273/24` en cache, `K273/26` chez JPL depuis le 2026-11-03 (22 à 71 678 km, médiane 2 986 km, O-2) : un clone sans cache diverge. Verser au besoin les sondes astrophysicist dans `tools/physics-lab/`.
 - P4 : l'hôte refuse `Jump`/`Rewind` hors plage ; `Rewind(t)` = « aller à t ».
 - R1 mineurs : anneaux en couleur « straight » filtrée (liseré possible) ; empreinte KTX2 non revérifiée au chargement.
 - W-5 : `RenderError::DriverTooOld` jamais produit : version de pilote minimum à fixer.
 - Tests instables sous charge : `runner_final_state_is_bit_identical_...` (délai 20 s),
-  `gpu_samples_describe_their_own_frame` (1/6). `wait_indefinitely` encore dans `render/tests/gpu_headless.rs`.
+  `gpu_samples_describe_their_own_frame` (1/6), `gpu_samples_stay_aligned_with_gaps_in_frame_indices` (vu une fois). `wait_indefinitely` encore dans `render/tests/gpu_headless.rs`.
 - P7 : `message_key` Event/Data/Import/Time `unimplemented!()` ; clés i18n P7 (ui-dev) ; `data/sources.json` :
   gravity-2021-r0, reid-brunthaler-2004 ; écart ADR-0011 (catégorie factice CA-54 testée dans `world`).
 - Avant E3 : propagation f, g en variables universelles. Mettre à jour `workspace-e1.1.md` (écarts L0).
@@ -96,7 +97,7 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 
 - Prototype web : `feat/perf-prototype` (`ab5f12b`). Prototype de départage rs / cpp : `feat/proto-departage`,
   étiquette `proto-departage-final` (rapport `proto/results/q4-rapport-final.md`).
-- Décisions owner : D50, D51 (2026-11-04, éclairement du ciel A ; captures CA-60 validées) ; D35-D40 (2026-10-20), D41-D43 (10-21), D44-D46 (10-27), D47-D49 (10-28) ; 2026-11-03 : extraction
+- Décisions owner : D50 à D52 (2026-11-04, éclairement du ciel A ; captures CA-60 validées ; ADR-0020) ; D35-D40 (2026-10-20), D41-D43 (10-21), D44-D46 (10-27), D47-D49 (10-28) ; 2026-11-03 : extraction
   relancée seulement après commit P3.
 
 ## En attente owner

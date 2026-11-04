@@ -5,10 +5,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pandora_model::{
-    BadgeKind, Category, CategoryId, CategoryRegistry, DynamicsRole, EventId, MessageKey,
-    ModelError, ModelId, Object, ObjectId, ObjectStore, Original, PropertyKey, PropertySpec,
-    Provenance, Quantity, QuantityRef, RegionId, RenderHint, Source, SourceId, SourceTable,
-    StateVector, Unit,
+    BadgeKind, Category, CategoryId, CategoryRegistry, DerivedInput, DynamicsRole, EventId,
+    MessageKey, ModelError, ModelId, Object, ObjectId, ObjectStore, Original, PropertyKey,
+    PropertySpec, Provenance, Quantity, QuantityRef, RegionId, RenderHint, Source, SourceId,
+    SourceTable, StateVector, Unit,
 };
 
 const MASS: &str = "mass";
@@ -259,10 +259,10 @@ fn completeness_needs_known_sources_and_non_empty_names() {
     assert!(
         Provenance::Derived {
             model: ModelId("radius-constant-density".into()),
-            inputs: vec![QuantityRef {
+            inputs: vec![DerivedInput::Quantity(QuantityRef {
                 object: ObjectId(1),
                 key: PropertyKey::new(MASS)
-            }],
+            })],
         }
         .is_complete(&table)
     );
@@ -273,6 +273,75 @@ fn completeness_needs_known_sources_and_non_empty_names() {
         original: Arc::new(Original::Quantity(bad)),
     };
     assert!(!modified.is_complete(&table));
+}
+
+fn derived_from_source_state(source: u32, epoch_tdb_s: f64) -> Provenance {
+    Provenance::Derived {
+        model: ModelId("ias15-nbody".into()),
+        inputs: vec![DerivedInput::SourceState {
+            object: ObjectId(1),
+            epoch_tdb_s,
+            source: SourceId(source),
+        }],
+    }
+}
+
+#[test]
+fn source_state_input_is_complete_only_with_a_known_source_and_a_finite_epoch() {
+    let table = sources();
+    assert!(derived_from_source_state(1, 8.0e8).is_complete(&table));
+    assert!(!derived_from_source_state(99, 8.0e8).is_complete(&table));
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert!(
+            !derived_from_source_state(1, bad).is_complete(&table),
+            "{bad}"
+        );
+    }
+    // Une entrée incomplète parmi des entrées complètes suffit à rendre l'ensemble incomplet.
+    let mixed = Provenance::Derived {
+        model: ModelId("ias15-nbody".into()),
+        inputs: vec![
+            DerivedInput::Quantity(QuantityRef {
+                object: ObjectId(1),
+                key: PropertyKey::new(MASS),
+            }),
+            DerivedInput::SourceState {
+                object: ObjectId(1),
+                epoch_tdb_s: f64::NAN,
+                source: SourceId(1),
+            },
+        ],
+    };
+    assert!(!mixed.is_complete(&table));
+
+    // `provenance_gaps` liste l'état sous la clé `state`, et seulement lui.
+    let reg = registry();
+    let mut o = rock(3, 1.0e24);
+    o.state_provenance = derived_from_source_state(1, 8.0e8);
+    let good = ObjectStore::empty().with_object(o.clone(), &reg).unwrap();
+    assert!(good.provenance_gaps(&table).is_empty());
+    for bad in [
+        derived_from_source_state(99, 8.0e8),
+        derived_from_source_state(1, f64::NAN),
+    ] {
+        o.state_provenance = bad;
+        let store = ObjectStore::empty().with_object(o.clone(), &reg).unwrap();
+        assert_eq!(
+            store.provenance_gaps(&table),
+            vec![(ObjectId(3), Some(PropertyKey::new("state")))]
+        );
+    }
+}
+
+#[test]
+fn the_serialized_provenance_distinguishes_two_epochs() {
+    // `pandora-model` n'a pas de dépendance de développement (graphe de `pandora-lab`) : le texte `Debug` des `f64`
+    // est exact à l'aller-retour, il sépare donc deux époques comme le ferait la forme sérialisée.
+    let text = |p: &Provenance| format!("{p:?}");
+    let a = derived_from_source_state(1, 8.0e8);
+    let b = derived_from_source_state(1, 8.0e8 + 86_400.0);
+    assert_ne!(text(&a), text(&b));
+    assert_eq!(text(&a), text(&derived_from_source_state(1, 8.0e8)));
 }
 
 // ------------------------------------------------------------------ registre

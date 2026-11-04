@@ -20,7 +20,7 @@ pub use ids::{
     Selection, SourceId, StarId, keys,
 };
 pub use object::{DynamicsRole, Object, RenderHint};
-pub use provenance::{BadgeKind, Original, Provenance};
+pub use provenance::{BadgeKind, DerivedInput, Original, Provenance};
 pub use quantity::{Quantity, QuantityRef, Unit};
 pub use region::{Fidelity, Region};
 pub use source::{Source, SourceTable};

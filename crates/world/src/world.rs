@@ -100,6 +100,10 @@ pub struct World {
     /// Index du jeu de masses-tests dont le monde a été construit (`World::new_solar`) : `jump_to` recrée les
     /// masses-tests à la date cible depuis lui. `None` : monde construit sans index (pas de reconstruction possible).
     pub(crate) test_mass_index: Option<Arc<TestMassIndex>>,
+    /// Nœud de la grille Horizons auquel `state_provenance` décrit l'état (ADR-0020) : `init.grid_epoch_tdb_s`, posé à
+    /// la construction (`t0_tdb_s` pour un monde assemblé par `from_parts`). Distinct de `anchor_tdb_s()` (T0, borne du
+    /// retour arrière). Constant : un retour arrière ne le change pas, un `Jump` reconstruit le monde.
+    pub(crate) grid_epoch_tdb_s: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -282,7 +286,9 @@ impl World {
             propagator,
             locals: region_build.bodies.iter().map(|b| b.id).collect(),
         };
-        Self::from_parts(categories, store, vec![slot], t0, cfg)
+        let mut world = Self::from_parts(categories, store, vec![slot], t0, cfg)?;
+        world.grid_epoch_tdb_s = init.grid_epoch_tdb_s;
+        Ok(world)
     }
 
     /// Assemble un monde depuis un magasin et des régions déjà construites (ENF-22 : régions de niveaux différents,
@@ -395,6 +401,7 @@ impl World {
             cfg,
             snapshots,
             test_mass_index: None,
+            grid_epoch_tdb_s: t0_tdb_s,
         })
     }
 
@@ -509,6 +516,7 @@ impl World {
             heliocentric,
             distance_to_sun_m,
             provenance: object.state_provenance.clone(),
+            state_anchor_tdb_s: self.grid_epoch_tdb_s,
             model: self.engines[rank].propagator.model(),
         })
     }
