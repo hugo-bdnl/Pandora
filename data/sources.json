@@ -166,5 +166,13 @@
     "url": "https://arxiv.org/abs/1405.4209",
     "retrieved_utc": "2026-11-04",
     "licence": "Article : citation seule"
+  },
+  {
+    "id": 22,
+    "key": "jpl-sb441-n16",
+    "citation": "Farnocchia, D. 2021, « Small-Body Perturber Files SB441-N16 and SB441-N343 », JPL IOM 392R-21-005, 30 mars 2021 (table 1 : 16 perturbateurs, identifiants SPICE, GM en au3/j2 de DE441, Park et al. 2021, AJ 161:105) ; fichier sb441-n16.bsp (SPK type 2, 645 727 232 octets)",
+    "url": "https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/",
+    "retrieved_utc": "2026-11-04",
+    "licence": "Données du JPL SSD (gouvernement des États-Unis), sans condition d'usage affichée"
   }
 ]

@@ -13,13 +13,24 @@
 //! Le choix de l'époque de départ (`start_epoch`) est celui du § 3.2, appelé avec le SEUL fichier de l'année de la date
 //! de départ de la scène ; un jour de fenêtre ou une époque égale à la cible est exact (aucune propagation).
 //!
+//! **Recalage du massif (CA-26, décision owner D59 R2, restreinte par D60 ; `docs/physics/arbitrage-ca26-fermeture.md`
+//! § 2.3).** Un modèle peut demander que le massif soit recalé sur la grille Horizons tous les
+//! [`MASSIVE_RESYNC_INTERVAL_D`] jours ([`MassiveExtension::resync_interval_d`]) : la propagation est alors découpée en
+//! tronçons de cette durée au plus, chacun repartant de l'état Horizons des corps massifs au nœud de grille qui en est la
+//! borne la plus ancienne et de l'état des masses-tests au bout du tronçon précédent. Sans cela, le massif est intégré
+//! depuis `lo` sur tout l'intervalle et la Lune a déjà dérivé de quelques kilomètres quand une masse-test part de `hi`.
+//! **D60 : R2 reste réservé au contrôle.** Le modèle du PRODUIT ([`ProductModel`]) ne recale pas (un seul tronçon) : son
+//! chemin est bit-identique à celui du commit `f6f77f6` (test `p4b_product_path_golden`). Seul le modèle de référence à
+//! 27 corps des tests de fermeture recale à 16 j. Les tronçons partent de `from` vers l'avant, de `from` (l'instant le
+//! plus récent) vers le passé à l'arrière. Résultat : fonction pure des données, indépendante du nombre de fils.
+//!
 //! `propagate_test_masses` sert aussi de contrôle de FERMETURE du § 3.4 (point 2) : propager l'état d'une époque stockée
 //! jusqu'à la suivante et comparer à l'état stocké.
 
 use pandora_data::testmasses::{TestMassIndex, TestMassYear, load_year, start_epoch};
 use pandora_data::{DataError, DataRoot, DataSet, InitialConditions, calendar, initial_conditions};
 use pandora_model::{ObjectId, PropertyKey, StateVector, keys};
-use pandora_sim::constants::DEFAULT_EPS;
+use pandora_sim::constants::{DAY_S, DEFAULT_EPS};
 use pandora_sim::integrator::{Integrator, step_natural};
 use pandora_sim::{
     BodyState, ForceKernel, ForceModel, Ias15, Ias15Config, State, TestMassConfig,
@@ -29,6 +40,38 @@ use pandora_sim::{
 use super::invalid;
 use super::nbody::default_step_params;
 use crate::error::WorldError;
+
+/// Intervalle de recalage du massif sur la grille Horizons, en jours : 16 j, soit le seul pas testé par
+/// l'astrophysicist (arbitrage CA-26 § 2.3 et § 9 : « pas de recalage testé autre que 16 j »). Les bornes de tronçon
+/// sont des nœuds de la grille journalière dès que `from` en est un.
+pub const MASSIVE_RESYNC_INTERVAL_D: f64 = 16.0;
+
+/// Corps additionnels du massif à un nœud de grille : point d'extension du MODÈLE DE RÉFÉRENCE des contrôles de
+/// données (CA-26, option E : modèle à 27 corps des tests `--ignored`). Le produit n'en passe aucun
+/// ([`ProductModel`], EF-02 : 14 corps) ; seuls les tests de fermeture fournissent une autre implémentation.
+pub trait MassiveExtension: Sync {
+    /// Ajoute à `massive`, état des corps massifs au nœud `node_tdb_s`, les corps du modèle (à la suite des 14).
+    ///
+    /// # Errors
+    /// Données du modèle indisponibles à ce nœud.
+    fn extend(&self, node_tdb_s: f64, massive: &mut State) -> Result<(), WorldError>;
+
+    /// Intervalle de recalage du massif, en jours : au moins 1 (nœuds journaliers), ou `f64::INFINITY` (un seul tronçon).
+    /// Défaut : aucun recalage, le comportement du produit (D60).
+    fn resync_interval_d(&self) -> f64 {
+        f64::INFINITY
+    }
+}
+
+/// Modèle du produit : aucun corps de plus (14 corps massifs, EF-02).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ProductModel;
+
+impl MassiveExtension for ProductModel {
+    fn extend(&self, _node_tdb_s: f64, _massive: &mut State) -> Result<(), WorldError> {
+        Ok(())
+    }
+}
 
 /// Un état dérivé à l'ancre d'une scène.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -78,10 +121,62 @@ fn massive_state_at(root: &DataRoot, ds: &DataSet, node_tdb_s: f64) -> Result<St
     })
 }
 
+/// Intervalle de recalage minimal, jours : les bornes de tronçon sont des nœuds de la grille journalière.
+const MIN_RESYNC_INTERVAL_D: f64 = 1.0;
+
+/// Refuse, en tête de toute fonction publique, ce qui ferait boucler ou fausserait le découpage : instants non finis,
+/// intervalle de recalage NaN ou inférieur à un jour (un pas qui ne ferait pas avancer `t`).
+fn check_span(from_tdb_s: f64, to_tdb_s: f64, interval_d: f64) -> Result<(), WorldError> {
+    if !from_tdb_s.is_finite() || !to_tdb_s.is_finite() {
+        return Err(invalid(format!(
+            "propagation : instants non finis ({from_tdb_s}, {to_tdb_s})"
+        )));
+    }
+    if interval_d.is_nan() || interval_d < MIN_RESYNC_INTERVAL_D {
+        return Err(invalid(format!(
+            "intervalle de recalage du massif {interval_d} j : au moins {MIN_RESYNC_INTERVAL_D} j (ou infini)"
+        )));
+    }
+    Ok(())
+}
+
+/// Les tronçons `(départ, arrivée)` de la propagation de `from_tdb_s` à `to_tdb_s` : au plus `interval_d` jours chacun,
+/// en partant de `from_tdb_s` (vers l'avant ou vers l'arrière). `interval_d` infini : un seul tronçon.
+///
+/// # Errors
+/// Arguments refusés par [`check_span`], ou pas qui ne ferait pas avancer l'instant.
+fn resync_legs(
+    from_tdb_s: f64,
+    to_tdb_s: f64,
+    interval_d: f64,
+) -> Result<Vec<(f64, f64)>, WorldError> {
+    check_span(from_tdb_s, to_tdb_s, interval_d)?;
+    let step = interval_d * DAY_S;
+    let forward = to_tdb_s >= from_tdb_s;
+    let mut legs = Vec::new();
+    let mut t = from_tdb_s;
+    while t != to_tdb_s {
+        let next = if forward {
+            (t + step).min(to_tdb_s)
+        } else {
+            (t - step).max(to_tdb_s)
+        };
+        if next == t {
+            return Err(invalid(
+                "recalage du massif : le pas n'avance pas l'instant",
+            ));
+        }
+        legs.push((t, next));
+        t = next;
+    }
+    Ok(legs)
+}
+
 /// Propage des états de masses-tests (barycentriques, à `from_tdb_s`) jusqu'à `to_tdb_s`, avec les corps massifs
-/// intégrés depuis leur état Horizons au plus ancien des deux instants (qui doivent être des nœuds de la grille
-/// journalière, 00:00 TDB). Résultat déterministe (ENF-08) ; fonction pure des données et de l'ordre des états,
-/// indépendante de `threads` (nombre de fragments de masses-tests, `WorldConfig::threads`).
+/// intégrés d'un seul tenant (modèle du produit, D60 : pas de recalage, voir l'en-tête du module).
+/// `from_tdb_s` et `to_tdb_s` doivent être des nœuds de la grille journalière (00:00 TDB). Résultat déterministe
+/// (ENF-08) ; fonction pure des données et de l'ordre des états, indépendante de `threads` (nombre de fragments de
+/// masses-tests, `WorldConfig::threads`).
 ///
 /// # Errors
 /// Instant qui n'est pas un nœud ou hors de la plage de T0, état non fini, échec de l'intégration.
@@ -93,16 +188,74 @@ pub fn propagate_test_masses(
     to_tdb_s: f64,
     threads: usize,
 ) -> Result<Vec<StateVector>, WorldError> {
+    propagate_test_masses_with(
+        root,
+        ds,
+        from_tdb_s,
+        states,
+        to_tdb_s,
+        threads,
+        &ProductModel,
+    )
+}
+
+/// Comme [`propagate_test_masses`] avec un autre modèle de massif (`model` : corps de plus, voir
+/// [`MassiveExtension`]). `propagate_test_masses` est cet appel avec [`ProductModel`].
+///
+/// # Errors
+/// Celles de [`propagate_test_masses`], ou du modèle.
+pub fn propagate_test_masses_with(
+    root: &DataRoot,
+    ds: &DataSet,
+    from_tdb_s: f64,
+    states: &[StateVector],
+    to_tdb_s: f64,
+    threads: usize,
+    model: &dyn MassiveExtension,
+) -> Result<Vec<StateVector>, WorldError> {
+    propagate_test_masses_with_interval(
+        root,
+        ds,
+        from_tdb_s,
+        states,
+        to_tdb_s,
+        threads,
+        model,
+        model.resync_interval_d(),
+    )
+}
+
+/// Comme [`propagate_test_masses_with`] avec un autre intervalle de recalage du massif (`resync_interval_d`, jours ;
+/// `f64::INFINITY` : un seul tronçon). Sert aux contrôles et à la mesure de l'effet du recalage ; le produit ne recale pas.
+///
+/// # Errors
+/// Celles de [`propagate_test_masses_with`], ou un intervalle qui n'est pas strictement positif.
+#[allow(clippy::too_many_arguments)]
+pub fn propagate_test_masses_with_interval(
+    root: &DataRoot,
+    ds: &DataSet,
+    from_tdb_s: f64,
+    states: &[StateVector],
+    to_tdb_s: f64,
+    threads: usize,
+    model: &dyn MassiveExtension,
+    resync_interval_d: f64,
+) -> Result<Vec<StateVector>, WorldError> {
+    check_span(from_tdb_s, to_tdb_s, resync_interval_d)?;
     if from_tdb_s == to_tdb_s || states.is_empty() {
         return Ok(states.to_vec());
     }
-    let mut propagator = ring_propagator(root, ds, from_tdb_s, states, to_tdb_s, threads)?;
-    if to_tdb_s > from_tdb_s {
-        propagator.propagate_exact_to(to_tdb_s).map_err(sim)?;
-    } else {
-        propagator.propagate_back_to(to_tdb_s).map_err(sim)?;
+    let mut current = states.to_vec();
+    for (leg_from, leg_to) in resync_legs(from_tdb_s, to_tdb_s, resync_interval_d)? {
+        let mut propagator = ring_propagator(root, ds, leg_from, &current, leg_to, threads, model)?;
+        if leg_to > leg_from {
+            propagator.propagate_exact_to(leg_to).map_err(sim)?;
+        } else {
+            propagator.propagate_back_to(leg_to).map_err(sim)?;
+        }
+        current = final_states(&propagator);
     }
-    Ok(final_states(&propagator))
+    Ok(current)
 }
 
 /// Pas d'échantillonnage de la sortie dense pour la plus petite distance au Soleil, s (6 h : à 40 km/s, 0,0016 au).
@@ -119,8 +272,9 @@ pub struct TrackedPropagation {
 }
 
 /// Comme [`propagate_test_masses`] vers l'AVANT (`to_tdb_s > from_tdb_s`), en relevant la plus petite distance au
-/// primaire sur la sortie dense (bloc par bloc : la propagation est celle d'un seul tenant, les blocs étant alignés
-/// sur la grille de pas).
+/// primaire sur la sortie dense (bloc par bloc : la propagation est celle d'un seul tenant par tronçon de recalage,
+/// les blocs étant alignés sur la grille de pas). Mêmes tronçons de recalage que [`propagate_test_masses`] : les états
+/// sont identiques bit à bit.
 ///
 /// # Errors
 /// Mêmes cas que [`propagate_test_masses`], ou `to_tdb_s` qui ne suit pas `from_tdb_s`.
@@ -132,14 +286,57 @@ pub fn propagate_test_masses_tracked(
     to_tdb_s: f64,
     threads: usize,
 ) -> Result<TrackedPropagation, WorldError> {
+    propagate_test_masses_tracked_with(
+        root,
+        ds,
+        from_tdb_s,
+        states,
+        to_tdb_s,
+        threads,
+        &ProductModel,
+    )
+}
+
+/// Comme [`propagate_test_masses_tracked`] avec un autre modèle de massif (voir [`MassiveExtension`]).
+///
+/// # Errors
+/// Celles de [`propagate_test_masses_tracked`], ou du modèle.
+pub fn propagate_test_masses_tracked_with(
+    root: &DataRoot,
+    ds: &DataSet,
+    from_tdb_s: f64,
+    states: &[StateVector],
+    to_tdb_s: f64,
+    threads: usize,
+    model: &dyn MassiveExtension,
+) -> Result<TrackedPropagation, WorldError> {
     if !to_tdb_s.is_finite() || !from_tdb_s.is_finite() || to_tdb_s <= from_tdb_s {
         return Err(invalid(
             "propagation relevée : l'instant d'arrivée doit suivre le départ",
         ));
     }
-    let mut propagator = ring_propagator(root, ds, from_tdb_s, states, to_tdb_s, threads)?;
     let n = states.len();
     let mut closest = vec![f64::INFINITY; n];
+    let mut current = states.to_vec();
+    for (leg_from, leg_to) in resync_legs(from_tdb_s, to_tdb_s, model.resync_interval_d())? {
+        let mut propagator = ring_propagator(root, ds, leg_from, &current, leg_to, threads, model)?;
+        track_leg(&mut propagator, leg_from, leg_to, &mut closest)?;
+        current = final_states(&propagator);
+    }
+    Ok(TrackedPropagation {
+        states: current,
+        min_primary_distance_m: closest,
+    })
+}
+
+/// Propage un tronçon vers l'avant en relevant, dans `closest`, la plus petite distance au primaire (Soleil).
+fn track_leg(
+    propagator: &mut TestMassPropagator,
+    from_tdb_s: f64,
+    to_tdb_s: f64,
+    closest: &mut [f64],
+) -> Result<(), WorldError> {
+    let n = closest.len();
     let (mut x, mut v) = (vec![[0.0; 3]; n], vec![[0.0; 3]; n]);
     let mut observe =
         |p: &TestMassPropagator, t: f64, closest: &mut [f64]| -> Result<(), WorldError> {
@@ -154,23 +351,20 @@ pub fn propagate_test_masses_tracked(
             }
             Ok(())
         };
-    observe(&propagator, from_tdb_s, &mut closest)?;
+    observe(propagator, from_tdb_s, closest)?;
     let mut block_start = from_tdb_s;
     while block_start < to_tdb_s {
         let block_end = propagator.next_block_end_tdb_s().min(to_tdb_s);
         propagator.propagate_exact_to(block_end).map_err(sim)?;
         let mut t = block_start + CLOSEST_APPROACH_SAMPLE_S;
         while t < block_end {
-            observe(&propagator, t, &mut closest)?;
+            observe(propagator, t, closest)?;
             t += CLOSEST_APPROACH_SAMPLE_S;
         }
-        observe(&propagator, block_end, &mut closest)?;
+        observe(propagator, block_end, closest)?;
         block_start = block_end;
     }
-    Ok(TrackedPropagation {
-        states: final_states(&propagator),
-        min_primary_distance_m: closest,
-    })
+    Ok(())
 }
 
 fn final_states(propagator: &TestMassPropagator) -> Vec<StateVector> {
@@ -185,7 +379,8 @@ fn final_states(propagator: &TestMassPropagator) -> Vec<StateVector> {
         .collect()
 }
 
-/// Le propagateur des masses-tests `states` (à `from_tdb_s`) dont l'anneau couvre l'intervalle jusqu'à `to_tdb_s`.
+/// Le propagateur des masses-tests `states` (à `from_tdb_s`) dont l'anneau couvre l'intervalle jusqu'à `to_tdb_s`
+/// (un tronçon de recalage : le massif part de l'état Horizons du nœud le plus ancien, plus les corps de `model`).
 fn ring_propagator(
     root: &DataRoot,
     ds: &DataSet,
@@ -193,9 +388,11 @@ fn ring_propagator(
     states: &[StateVector],
     to_tdb_s: f64,
     threads: usize,
+    model: &dyn MassiveExtension,
 ) -> Result<TestMassPropagator, WorldError> {
     let (lo, hi) = (from_tdb_s.min(to_tdb_s), from_tdb_s.max(to_tdb_s));
-    let massive = massive_state_at(root, ds, lo)?;
+    let mut massive = massive_state_at(root, ds, lo)?;
+    model.extend(lo, &mut massive)?;
     let forces = ForceModel {
         kernel: ForceKernel::Pairwise,
         solar_1pn: true,

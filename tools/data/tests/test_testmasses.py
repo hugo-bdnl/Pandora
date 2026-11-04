@@ -274,5 +274,65 @@ class RecipeTests(unittest.TestCase):
         self.assertFalse(horizons.nongravitational("x non-gravitational force model\n AMRAT= 0.\n A1= 0. A2= 0. A3= 0.\n"))
 
 
+
+
+class DirectBackLegTests(unittest.TestCase):
+    """CA-26, décision D59 (R3) : pour une liste d'objets, chaque date < E_sol est une requête d'une seule date (§ 3.6),
+    sans aller-retour d'Horizons vers le début d'un segment."""
+
+    E_SOL = 2459215.5
+    WINDOWS = [(2447994.5, 2447998.5), (2462238.5, 2462242.5)]
+
+    def test_the_six_objects_of_the_arbitrage_are_listed(self) -> None:
+        self.assertEqual(
+            set(testmasses.DIRECT_BACK_LEG), {"244P", "345P", "360P", "321P", "5786", "242643"},
+        )
+
+    def test_every_date_before_e_sol_is_its_own_request_and_the_rest_is_unchanged(self) -> None:
+        grid = testmasses.asteroid_epoch_jds()
+        normal = testmasses.plan_requests(grid, "1 y", self.E_SOL, self.WINDOWS)
+        direct = testmasses.plan_requests(grid, "1 y", self.E_SOL, self.WINDOWS, direct_back=True)
+        self.assertEqual(direct[0], normal[0])  # jambe avant identique
+        before = [r for r in direct[1:] if r.jds[0] < self.E_SOL]
+        self.assertTrue(all(len(r.jds) == 1 and r.kind == "list" for r in before))
+        wanted = {d for d in grid if d < self.E_SOL}
+        wanted |= {w0 + k for w0, w1 in self.WINDOWS if w0 < self.E_SOL for k in range(5)}
+        self.assertEqual({r.jds[0] for r in before}, wanted)
+        after = [r for r in direct[1:] if r.jds[0] >= self.E_SOL]
+        self.assertEqual(after, [r for r in normal[1:] if r.jds[0] >= self.E_SOL])
+
+    def test_a_window_straddling_e_sol_keeps_its_forward_part_in_one_request(self) -> None:
+        window = (2459213.5, 2459217.5)
+        direct = testmasses.plan_requests(testmasses.asteroid_epoch_jds(), "1 y", self.E_SOL, [window], direct_back=True)
+        days = [r.jds for r in direct if window[0] <= r.jds[0] <= window[1]]
+        self.assertEqual(days, [(2459213.5,), (2459214.5,), (2459215.5, 2459216.5, 2459217.5)])
+
+    def test_a_listed_object_is_planned_directly_and_the_others_are_not(self) -> None:
+        for designation, direct in (("5786", True), ("433", False)):
+            server = SmartServer("JPL#289", self.E_SOL)
+            candidate = Candidate(designation, "n", "neo", "asteroid", 15.0, False, None)
+            testmasses.fetch_object(horizons.Client(min_interval_s=0.0, transport=server), candidate, [])
+            singles = [r for r in server.requests if len(r[1]) == 1]
+            # une sonde d'une date dans tous les cas ; une requête par date antérieure à E_sol pour les objets listés
+            self.assertEqual(len(singles) > 5, direct, designation)
+
+    def test_a_changed_solution_of_a_listed_object_aborts_instead_of_excluding_it(self) -> None:
+        class Switching(SmartServer):
+            def __call__(self, url: str) -> str:  # la solution change à la 3e requête
+                if len(self.requests) == 2:
+                    self.source = "JPL#290"
+                return super().__call__(url)
+
+        candidate = Candidate("5786", "n", "neo", "asteroid", 15.0, False, None)
+        client = horizons.Client(min_interval_s=0.0, transport=Switching("JPL#289", self.E_SOL))
+        with self.assertRaises(testmasses.SolutionChangedError):
+            testmasses.fetch_object(client, candidate, [])
+        # un objet non listé reste exclu comme avant (HorizonsError)
+        other = Candidate("433", "n", "neo", "asteroid", 15.0, False, None)
+        client = horizons.Client(min_interval_s=0.0, transport=Switching("JPL#289", self.E_SOL))
+        with self.assertRaises(horizons.HorizonsError):
+            testmasses.fetch_object(client, other, [])
+
+
 if __name__ == "__main__":
     unittest.main()

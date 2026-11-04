@@ -34,6 +34,21 @@ MAX_CONDITION_CODE = 5
 SBQ_FIELDS = "pdes,full_name,H,condition_code,prefix,GM"
 
 
+# CA-26, décision owner D59 (R3) : objets dont les dates antérieures à `E_sol` sont demandées UNE PAR REQUÊTE (§ 3.6 : l'état
+# stocké est celui de la requête directe). Le segment d'arrière unique ajoute à chaque date l'aller-retour d'Horizons de
+# `E_sol` au début du segment : jusqu'à 8,8 km mesurés (arbitrage-ca26-fermeture.md § 2.3, 244P 8,80 km, 345P 5,29 km,
+# 360P 3,37 km, 321P 1,87 km, 5786 4,32 km) sur la fermeture des paires qui encadrent `E_sol`. 242643 relève de la même
+# classe d'après la position de sa paire fermée (2455379.5 -> 2455468.5). 137052 (re-résolu par JPL, JPL#319 servi pour
+# JPL#318 stocké) n'y est pas : il reste tel quel et signalé (arbitrage § 7). Une solution qui changerait pour un de ces
+# objets interrompt l'extraction (`SolutionChangedError`) au lieu de l'exclure.
+DIRECT_BACK_LEG: tuple[str, ...] = ("244P", "345P", "360P", "321P", "5786", "242643")
+
+
+class SolutionChangedError(RuntimeError):
+    """La solution JPL servie pour un objet de `DIRECT_BACK_LEG` n'est plus celle de ses autres réponses : arrêt (jamais
+    d'objet à deux solutions, jamais d'exclusion silencieuse d'un objet de la liste figée)."""
+
+
 @dataclass(frozen=True)
 class Population:
     name: str
@@ -192,22 +207,25 @@ def _window_days(w0: float, w1: float) -> list[float]:
     return [w0 + k for k in range(int(round(w1 - w0)) + 1)]
 
 
-def _window_requests(w0: float, w1: float, e_sol_jd: float) -> list[Request]:
+def _window_requests(w0: float, w1: float, e_sol_jd: float, direct_back: bool = False) -> list[Request]:
     """Jours d'une fenêtre, en requêtes de 80 dates au plus. Une fenêtre à cheval sur `E_sol` est coupée en
     [w0, dernier jour < E_sol] (requête commençant à w0) et [premier jour >= E_sol, w1] (jambe directe, sans aller-retour)."""
     days = _window_days(w0, w1)
     parts = [[d for d in days if d < e_sol_jd], [d for d in days if d >= e_sol_jd]]
+    if direct_back:  # jours antérieurs à E_sol : un jour par requête
+        before = [Request("list", (d,)) for d in parts[0]]
+        return before + [Request("list", tuple(parts[1][i : i + TLIST_MAX])) for i in range(0, len(parts[1]), TLIST_MAX)]
     return [Request("list", tuple(p[i : i + TLIST_MAX])) for p in parts for i in range(0, len(p), TLIST_MAX)]
 
 
 def plan_requests(
-    grid: list[float], step: str, e_sol_jd: float, windows: list[tuple[float, float]]
+    grid: list[float], step: str, e_sol_jd: float, windows: list[tuple[float, float]], direct_back: bool = False
 ) -> list[Request]:
     """Recette d'extraction de masses-tests-donnees.md § 3.6 (Horizons intègre de `E_sol` à la PREMIÈRE date demandée).
 
     - Jambe avant : toutes les dates de la grille `>= E_sol`, une requête dont la première date est `>= E_sol`.
     - Jambe arrière : les dates de la grille `< E_sol` hors fenêtres, en segments sans rencontre entre deux dates
-      consécutives (une requête par segment).
+      consécutives (une requête par segment) ; avec `direct_back` (`DIRECT_BACK_LEG`), une requête PAR DATE.
     - Fenêtres : voir `_window_requests` (coupées à `E_sol` si elles le chevauchent).
     """
     out: list[Request] = []
@@ -225,9 +243,12 @@ def plan_requests(
         else:
             runs.append([d])
         previous = (position, d)
-    out += [_grid_request(run, step) for run in runs]
+    if direct_back:
+        out += [Request("list", (d,)) for run in runs for d in run]
+    else:
+        out += [_grid_request(run, step) for run in runs]
     for w0, w1 in windows:
-        out += _window_requests(w0, w1, e_sol_jd)
+        out += _window_requests(w0, w1, e_sol_jd, direct_back)
     return out
 
 
@@ -274,11 +295,18 @@ def fetch_object(client: Client, candidate: Candidate, encounters_jd: list[float
         header = get(Request("list", (grid[-1],)))
     e_sol = solution_epoch_jd(header.result)
     rows: dict[float, list[float]] = {}
-    for request in plan_requests(grid, step, e_sol, windows):
+    direct = candidate.designation in DIRECT_BACK_LEG
+    for request in plan_requests(grid, step, e_sol, windows, direct):
         for row in get(request).rows:
             rows.setdefault(row.jd_tdb, row.state_si)
     tables = list(done.values())
     sources = {t.source for t in tables}
+    if direct:
+        epochs = {solution_epoch_jd(t.result) for t in tables}
+        if len(sources) != 1 or len(epochs) != 1:
+            raise SolutionChangedError(
+                f"{candidate.designation} : plusieurs solutions JPL dans les réponses ({sorted(sources)}, E_sol {sorted(epochs)})"
+            )
     if len(sources) != 1:
         raise HorizonsError(f"{candidate.designation} : sources différentes {sorted(sources)}")
     source = sources.pop()

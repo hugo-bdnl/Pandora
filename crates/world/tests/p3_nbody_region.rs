@@ -18,6 +18,7 @@
 //! | `derived_start_states_do_not_depend_on_the_thread_count` | ENF-08 : états de départ dérivés identiques pour 1 et 4 fils |
 
 mod support;
+mod tol39_common;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -33,7 +34,6 @@ use pandora_model::{
     StateVector,
 };
 use pandora_sim::constants::{AU_M, DAY_S, DEFAULT_EPS, JULIAN_YEAR_S};
-use pandora_sim::det_math;
 use pandora_sim::{ForceKernel, ForceModel, Ias15, Ias15Config, Integrator};
 use pandora_world::region::nbody::default_step_params;
 use pandora_world::region::testmass_start::{
@@ -48,8 +48,6 @@ use support::{TestCategory, empty_frame};
 
 const TOL_35_M: f64 = 1000.0;
 const TOL_40_M: f64 = 3000.0;
-/// Terme constant de TOL-39 (tolerances.md) : 1 km.
-const TOL_39_BASE_M: f64 = 1000.0;
 
 fn real() -> (DataRoot, DataSet) {
     let dir: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -479,20 +477,23 @@ fn stored_epochs_close_forward_and_backward() {
                 if let (true, Some(n), Some(t)) =
                     (entry.nongravitational(), entry.non_gravitational, &tracked)
                 {
-                    // TOL-39 : 1 km + 3 x 1/2 |A| g(r_min) dt^2 (|A| en au/j^2, g(r) = ALN (r/R0)^-NM, dt en jours).
-                    let law = n.law.expect("modèle g(r) dans l'index (TOL-39)");
-                    assert_eq!(n.amrat_m2_per_kg, 0.0, "TOL-39 ne couvre pas AMRAT");
-                    let r_min_m = t.min_primary_distance_m[m];
+                    // TOL-39 : 1 km + 3 x 1/2 |A| g(r_min) dt^2 (|A| en au/j^2, g(r) = ALN (r/R0)^-NM, dt en jours), `r_min`
+                    // avec le retard de dégazage DT (D59, R1) : formule partagée `tol39_common`. L'échantillon n'a pas de
+                    // retard ; s'il en recevait un, repli par la conique osculatrice au bord de la paire.
                     let dt_d = (hi - lo) / DAY_S;
-                    let bound_m = TOL_39_BASE_M
-                        + 3.0
-                            * 0.5
-                            * n.acceleration_scale_au_per_d2()
-                            * law.aln
-                            * det_math::pow(r_min_m / AU_M / law.r0_au, -law.nm)
-                            * dt_d
-                            * dt_d
-                            * AU_M;
+                    let own_m = t.min_primary_distance_m[m];
+                    let delayed = tol39_common::delay_d(&n).map(|delay| {
+                        let (edge, state) = if delay > 0.0 {
+                            (lo, members[m].1)
+                        } else {
+                            (hi, members[m].2)
+                        };
+                        tol39_common::conic_delayed_r_min_m(&root, &ds, delay, edge, state, lo, hi)
+                            .expect("conique osculatrice")
+                    });
+                    let r_min_m = tol39_common::effective_r_min_m(own_m, delayed);
+                    let bound_m = tol39_common::bound_m(&n, r_min_m, dt_d)
+                        .unwrap_or_else(|e| panic!("{} : {e}", entry.designation));
                     let (g, dir) = if gap_f >= gap_b {
                         (gap_f, "avant")
                     } else {

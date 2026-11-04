@@ -2,18 +2,26 @@
 //!
 //! Hypothèse à éprouver : un écart de fermeture au-delà de `TOL-40` / `TOL-39` vient d'une rencontre de l'objet avec un
 //! corps que le modèle de Pandora n'attire pas (les 13 autres perturbateurs massifs de la liste SB441-N16 d'Horizons ;
-//! Pandora n'a que Cérès, Pallas, Vesta) ou d'une rencontre planétaire absente de `cad.api`.
+//! Pandora n'a que Cérès, Pallas, Vesta) ou d'une rencontre planétaire absente de `cad.api`. Hypothèse CONFIRMÉE par
+//! l'arbitrage CA-26 (`docs/physics/arbitrage-ca26-fermeture.md` § 2.2 : 2 863 -> 88 dépassements avec les 13 corps) ;
+//! le contrôle des données se fait depuis sur le modèle de référence à 27 corps (`p4b_closure_full.rs`).
 //!
 //! Méthode (mesure, pas calcul de seuil) : pour chaque paire en dépassement lue dans le CSV de
 //! `PANDORA_CLOSURE_EXCEEDANCES`, l'objet et 13 perturbateurs candidats (traités comme masses-tests, états stockés à
 //! l'époque de départ) sont propagés jour par jour par `propagate_test_masses` (reprise de l'état à chaque nœud). On relève
 //! la plus petite distance nœud-à-nœud de l'objet à chaque candidat et aux 14 corps massifs. Témoins : mêmes dates, objets
-//! de la même population qui ne dépassent pas. La liste des 13 candidats (3, 10, 15, 16, 31, 52, 65, 87, 88, 107, 324, 511,
-//! 704) est celle de la mémoire de l'auteur du test : NON VÉRIFIÉE contre la documentation d'Horizons.
+//! de la même population qui ne dépassent pas. La liste des 13 candidats (3, 7, 10, 15, 16, 31, 52, 65, 87, 88, 107, 511, 704)
+//! est celle de SB441-N16 moins Cérès, Pallas et Vesta, lue dans le mémo JPL IOM 392R-21-005 (table 1) et dans les
+//! identifiants SPICE de `sb441-n16.bsp` (voir `tests/reference27/mod.rs`). Une version antérieure de ce test portait
+//! 324 Bamberga à la place de 7 Iris (liste « de mémoire », fausse d'un objet) : 5433 s'expliquait par Iris.
+//!
+//! Le CSV lu est celui des dépassements du modèle de PRODUCTION (`PANDORA_CLOSURE_EXCEEDANCES` de `p4b_closure_full.rs`).
 //!
 //! La distance est échantillonnée toutes les 24 h : à 3 km/s relatifs, 0,0017 au entre deux échantillons.
 //!
 //! `cargo test -p pandora-world --locked --release --test p4b_closure_diagnosis -- --ignored --nocapture`
+
+mod reference27;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -26,8 +34,9 @@ use pandora_model::StateVector;
 use pandora_sim::constants::{AU_M, DAY_S};
 use pandora_world::region::testmass_start::propagate_test_masses;
 
+/// SB441-N16 moins Cérès (1), Pallas (2) et Vesta (4), déjà dans le massif du produit (IOM 392R-21-005, § 2.1).
 const PERTURBERS: [&str; 13] = [
-    "3", "10", "15", "16", "31", "52", "65", "87", "88", "107", "324", "511", "704",
+    "3", "7", "10", "15", "16", "31", "52", "65", "87", "88", "107", "511", "704",
 ];
 const J2000_JD: f64 = 2_451_545.0;
 /// Seuil de « rencontre » pour le bilan, au.
@@ -338,4 +347,19 @@ fn closure_exceedances_are_explained_by_encounters() {
             .count();
         eprintln!("{label} : {} cas, dont {near} avec rencontre", sel.len());
     }
+}
+
+/// La liste du diagnostic est celle du modèle de référence (SB441-N16 moins les 3 du produit), pas une liste de mémoire.
+#[test]
+fn the_candidate_list_is_sb441_n16_minus_the_three_of_the_product() {
+    let mut mine: Vec<u32> = PERTURBERS.iter().map(|p| p.parse().unwrap()).collect();
+    mine.sort_unstable();
+    let mut table: Vec<u32> = reference27::PERTURBERS.iter().map(|p| p.number).collect();
+    table.sort_unstable();
+    assert_eq!(mine, table);
+    assert!(mine.contains(&7), "7 Iris (5433) en fait partie");
+    assert!(
+        !mine.contains(&324),
+        "324 Bamberga n'est pas dans SB441-N16"
+    );
 }
