@@ -10,6 +10,6 @@
 - [P4 time review](project_p4_time_review.md) — 2026-11-03/04 P4 accepted; Kaplan/ΔAT verified, dense 8.5 us, Horizons TLIST leap artefact, TDB range UTC limits
 - [P3 test-mass review](project_p3_testmass_review.md) — 2026-10-29 P3 valid; TOL numbers reproduced, TOL-35b start gap, TOL-39 needs NG params in index
 - [R2 render review](project_r2_render_review.md) — 2026-11-04 B6 TOL-43..45 measured, ground LUT OK, rings: test real strip (Jensen), TOL-46/47, refit
-- [P4b doc review](project_p4b_doc_review.md) — 2026-11-04 intra-jour TOL-48 (1 km), Apophis 580/4437 m, 2P K273/26 22-71 678 km, closure before CA-26
+- [P4b doc review](project_p4b_doc_review.md) — 2026-11-04 intra-jour TOL-48 (1 km), Apophis 580/4437 m, 2P K273/26 22-71 678 km, closure before CA-26, TOL-39 (b) flagged
 - [CA-26 closure arbitrage](project_ca26_closure_arbitrage.md) — 2026-11-04 true SB441-N16 list, 13 missing perturbers, prod 64 km, DT, -36 % at 27 bodies, owner pending
 - [P5b massive events](project_p5b_massive_events.md) — 2026-11-04 no recentring, fresh rebuild, TOL-49..53, dt_max amplitude rule, code gaps

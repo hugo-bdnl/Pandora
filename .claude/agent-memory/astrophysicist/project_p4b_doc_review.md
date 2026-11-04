@@ -16,3 +16,5 @@ P4b doc pass (2026-11-04, branch feat/e1.1-systeme-solaire). Applied in masses-t
 
 **Why:** gates CA-26 (full closure mandatory on all objects/pairs) and the provenance label (epoch E not in QuantityRef).
 **How to apply:** when reviewing full/ closure or P6, check TOL-48 held on the 10 000 objects. See [[p3-testmass-review]], [[p2-data-review]].
+
+CA-26 final docs (2026-11-04, D59/D60): remeasured in measurements/p4b/ca26-d60-closure-full-travail-f6f77f6.log. +1 yr from derived mid-pair T0 is sampled 1 midpoint in 10, forward only: its max 85.7 km is NOT comparable to 151.2 km. TOL-39 (b) flagged: neither product nor reference has NG force, so subtracting B is nearly inert; raw gap already meets the TOL-38 scale (p99 0.0661, p99.9 0.2572, max 16.08 km). "2.77 km, 3/517 826" has no versioned journal.

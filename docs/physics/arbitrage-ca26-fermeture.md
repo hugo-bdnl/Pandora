@@ -2,7 +2,8 @@
 
 _Version : 2026-11-04. Propriétaire : `astrophysicist`. Statut : **tranché par l'owner le 2026-11-04 (D59)** : R + E + D, ajout des 13
 perturbateurs redemandé à CA-80. Les seuils du § 6 sont reportés dans [tolerances.md](tolerances.md) (version D59), le texte produit est
-[precision-annoncee.md](precision-annoncee.md). Mesures faites sur le commit
+[precision-annoncee.md](precision-annoncee.md). **Mis à jour après le lot CA-26** : D60, R3 faite, remesure dans `measurements/p4b/ca26-d60-closure-full-travail-f6f77f6.log` ; sauf mention, les
+mesures ci-dessous restent celles de l'arbitrage. Mesures faites sur le commit
 `8e6481c`, dans une copie hors dépôt du code, jeu `data/testmasses/full/` (10 000 objets, 101 années), sur le PC de référence
 (D18, Ryzen 5 5500). Scripts de session non versionnés (§ 9)._
 
@@ -94,8 +95,8 @@ entre requête depuis le début du segment et requête directe **reproduit la fe
 | 321P | 1,87 km | 1,87 km |
 | 5786 | 4,32 km | 3,90 km (arrière), 5,29 km (avant) |
 
-137052 et 242643 relèvent de la même classe d'après leur position (paire à cheval sur `E_sol`, ou fermée par un bord de fenêtre) ;
-pas de mesure Horizons dédiée. Le biais « ≤ ~0,5 km » annoncé au § 3.6 était donc sous-estimé d'un facteur ~18.
+242643 relève de la même classe d'après sa position (paire fermée par un bord de fenêtre), sans mesure Horizons dédiée. 137052 était classé de
+même ; il n'a pas été réécrit (§ 7) et sa cause reste **non établie** (§ 9). Le biais « ≤ ~0,5 km » annoncé au § 3.6 était donc sous-estimé d'un facteur ~18.
 
 ### 2.4 Bilan complet
 
@@ -105,7 +106,7 @@ pas de mesure Horizons dédiée. Le biais « ≤ ~0,5 km » annoncé au § 3.6 �
 | + 13 perturbateurs | 88 | 29 |
 | + massif recalé tous les 16 j | 54 | 8 |
 | + `TOL-39` avec `DT` | 12 | 7 |
-| + 7 objets re-extraits (non exécuté) | 0 attendu | 0 |
+| + 6 objets réécrits (R3, fait) | 1 signalé | 1 (137052) |
 
 Sur ce dernier modèle, hors ces 8 objets : **`TOL-40` 2,42 km au pire (322P), `TOL-39` rapport 0,81**, 2 627 780 propagations. Le
 seuil de 3 km est donc **juste et tenu** dès lors que le modèle contient ce qu'Horizons contient.
@@ -121,7 +122,7 @@ sans rencontre, et il ne devait détecter que des données fausses. Il mesure en
 
 ### 3.1 Écart réel en production, sur `full/`
 
-Mesure sur le chemin de production (`propagate_test_masses`), au **milieu de chaque paire** : c'est le pire Δt du § 3.2, soit
+Mesure sur le chemin de production (`propagate_test_masses`), au **milieu de chaque paire** (remesure après R3, sans recalage du produit, contre référence recalée : 920 091 milieux, médiane 0,0167, p99 0,353, p99,9 1,530, max 64,10 km, journal ci-dessus) : c'est le pire Δt du § 3.2, soit
 ≈ 183 j, autour du 1ᵉʳ janvier pour les astéroïdes. Deux sens, 918 435 milieux annuels, 9 186 astéroïdes sans force non
 gravitationnelle. Référence : modèle à 27 corps depuis le même état. Contrôle de cette référence : **écart à Horizons ≤ 0,20 km**
 sur 20 objets (14 pires + 6 témoins, requêtes directes du 2026-11-04), et chiffres de la sonde reproduits à mieux que 0,2 km.
@@ -187,8 +188,8 @@ Effets mesurés sauf mention. Calendrier : **estimation de l'astrophysicist, à 
 | Élément | Effet | Coût |
 |---|---|---|
 | R1. `TOL-39` : `r_min` = plus petite de `r(t)` et `r(t − DT)` sur l'intervalle | Les 42 faux échecs de 7P retirés ; borne jamais plus serrée | Formule, 1 test |
-| R2. Massif recalé sur la grille Horizons tous les 16 j pendant la propagation de départ | Sur le modèle de production : 2 863 → 2 560, TOL-39 231 → 111 ; géocroiseurs surtout | Aucune donnée (grille déjà là) ; fermeture 68 → 102 s, soit ×1,5 sur la propagation. `Jump` 0,23 s → ~0,35 s **estimé, non mesuré** |
-| R3. Re-requête directe des dates biaisées de 6 objets | 244P, 345P, 360P, 321P, 5786, 242643 : aucun n'a changé de solution. 137052 a été re-résolu : laissé tel quel et signalé, § 3.4 point 2 | Quelques requêtes, manifeste à régénérer |
+| R2. Massif recalé sur la grille Horizons tous les 16 j pendant la propagation de départ. **Réservé au contrôle à 27 corps (D60)**, pas en production | Fermeture du modèle de production : 2 863 → 2 560, TOL-39 231 → 111 ; géocroiseurs surtout. Effet sur le produit : p99,9 de 0,08 km, max 2,77 km sur 3 cas sur 517 826, sens de l'effet non prouvé | Aucune donnée (grille déjà là). **Coût réel mesuré × 2,8 sur `Jump`** (l'estimation initiale ~×1,5 était fausse) |
+| R3. Re-requête directe des dates biaisées de 6 objets. **Fait** | 244P, 345P, 360P, 321P, 5786, 242643 : **6 objets réécrits, solutions inchangées**. 137052 a été re-résolu : laissé tel quel et signalé, § 3.4 point 2 | Mécanisme `DIRECT_BACK_LEG` de `tools/data/testmasses.py`, manifeste régénéré |
 
 ### A. Ajouter les 13 perturbateurs au modèle dynamique (27 corps)
 
@@ -270,7 +271,7 @@ au produit : le contrôle se fait à 27 corps, le produit reste à 14.
 | Effet | `TOL-40` reste à **3 km** et devient tenu (2,42 km au pire, § 2.4) ; le contrôle regagne son pouvoir de détection |
 | Produit | Inchangé : erreur réelle à documenter (D) |
 | Débit produit | Inchangé ; test ~170 s au lieu de ~70 s |
-| Données | + 23,7 Mo hors git, uniquement pour le test ; réutilisables pour A |
+| Données | Hors git, uniquement pour le test : `.cache/sb441-n16.bsp`, § 10 ; réutilisables pour A |
 | Calendrier | ~1 j |
 
 ### F. 27 corps au départ seulement
@@ -298,7 +299,7 @@ Coûte en données et en code presque autant que A pour un gain limité à T0.
 | R + F | ~0,2 km | 151 km | ~2,15 an/s | + 23 Mo | ~3 j | Non |
 | C | Objets retirés | Idem | Inchangé | — | ~2 j | Non |
 
-Les valeurs « ~2,15 » ne comptent pas R2, qui n'agit qu'au départ.
+R2 ne touche pas ces valeurs : réservé au contrôle (D60).
 
 ## 5. Recommandation
 
@@ -325,11 +326,11 @@ Valeurs reportées dans [tolerances.md](tolerances.md) (`TOL-38`, `TOL-39`, `TOL
 | Contrôle | Modèle | Seuil retenu | Mesuré | Remarque |
 |---|---|---|---|---|
 | Fermeture des données, `TOL-40` | Référence 27 corps, massif recalé | **3 km, inchangé** | 2,42 km | Tous objets, toutes paires ; détecte les données fausses |
-| Fermeture des données, `TOL-39` | Idem | Formule avec `DT` (R1) | Rapport 0,81 | 137052 signalé, ≤ 1,33 km pour 1,23 km |
+| Fermeture des données, `TOL-39` | Idem | Formule avec `DT` (R1) ; exception 137052, plafond 1,4 km | Rapport 0,81 | 137052 signalé : 1,3268 km pour 1,2293 km, cause non établie |
 | Cohérence des fenêtres, `TOL-48` | Production | **1 km, inchangé** | 0,58 km | Inchangé par le modèle |
-| Exactitude à T0, `TOL-38` | Production contre référence, milieux | p99 ≤ 1 km ; p99,9 ≤ 3 km ; max ≤ 100 km | 0,35 / 1,53 / 64,1 km | Marges 2,9 / 2,0 / 1,6. Remplace « 1 km partout » |
+| Exactitude à T0, `TOL-38` | Production contre référence, milieux | p99 ≤ 1 km ; p99,9 ≤ 3 km ; max ≤ 100 km | 0,353 / 1,530 / 64,10 km | Marges 2,8 / 2,0 / 1,6. Remplace « 1 km partout » |
 | Exactitude à T0, objets avec paramètres | Idem | Terme non gravitationnel de `TOL-39` + le même barème | Max 16,1 km (effet perturbateurs) | |
-| Écart à + 1 an (information, non bloquant), `TOL-40b` | Production | p99 ≤ 1,5 km ; p99,9 ≤ 5 km ; max ≤ 200 km | 0,98 / 3,66 / 151 km | Remplace le rôle de garantie que `TOL-40` jouait sans le dire |
+| Écart à + 1 an (information, non bloquant), `TOL-40b` | Production | p99 ≤ 1,5 km ; p99,9 ≤ 5 km ; max ≤ 200 km | Depuis un état JPL : 0,978 / 3,659 / 151,2 km. Depuis un T0 dérivé à mi-paire : 2,032 / 7,213 / 85,7 km | Remplace le rôle de garantie que `TOL-40` jouait sans le dire. Le second cas dépasse p99 et p99,9, en information |
 | Contrôle direct Horizons | Fixture | Ajouter les pires objets aux dates de rencontre (2005, 3946, 8330, 5433…) | 64,10 km pour 64,10 km | La fixture actuelle ne les contient pas |
 
 La règle du § 3.4 point 2 change avec D59 : un objet n'est remplacé ou coupé que si la fermeture **de référence** échoue. Le § 3.5 annonce les
@@ -374,17 +375,21 @@ Méthode : `git archive` de `8e6481c`, copie patchée (massif étendu, milieux, 
 `data/`. Scripts dans le scratchpad de session, à verser dans `tools/physics-lab/` si cet arbitrage est retenu : aucun code n'a été
 ajouté au dépôt par consigne.
 
+**État après le lot CA-26 (2026-11-04)** : R2 réservé au contrôle (D60) ; coût réel mesuré × 2,8 sur `Jump`, pour un effet sur le produit de
+0,08 km au p99,9 et 2,77 km au maximum sur 3 cas sur 517 826, sens de l'effet non prouvé (× 2,8 et 0,08 km : D60 ; les deux autres chiffres n'ont
+pas de journal versionné). R3 fait : 6 objets réécrits, solutions inchangées. Recensement refait : `measurements/p4b/ca26-d60-closure-full-travail-f6f77f6.log`.
+
 **Non vérifié ou non mesuré** :
 
 - Modèle de force complet d'Horizons pour les petits corps au-delà des 16 perturbateurs (aplatissement, etc.) : **NON VÉRIFIÉ**.
 - Incertitude des GM de DE441 par objet : **NON VÉRIFIÉE**.
-- Durée de `Jump` avec R2 ou F, et coût à 8 corps : **non mesurés**.
+- Durée de `Jump` avec F, et coût à 8 corps : **non mesurés**.
 - ENF-05 et ENF-01 à 27 corps avec le rendu : **non mesurés**. Le débit ci-dessus est la physique seule, propagateur de la sonde, indicatif.
-- Effet de R2 sur l'écart à T0 de production : non mesuré, seulement sur la fermeture. Pas de recalage testé autre que 16 j. Le chemin
+- Sens de l'effet de R2 sur l'écart à T0 de production : non prouvé. Pas de recalage testé autre que 16 j. Le chemin
   relevé des objets à paramètres (`propagate_test_masses_tracked`, avant) n'est pas recalé dans la sonde.
 - Biais de la jambe arrière hors jonction : mesuré sur 10 objets seulement. La fermeture le borne seulement aux jonctions.
 - Erreur à T0 après les coupes de l'option B : non mesurée.
-- 137052 et 242643 classés artefact sans requête Horizons dédiée.
+- 242643 classé artefact sans requête Horizons dédiée. 137052 : cause de l'écart non établie (`TOL-39`, exception à 1,4 km).
 - Le calendrier du § 4 est une estimation.
 
 ## 10. Sources
@@ -392,7 +397,7 @@ ajouté au dépôt par consigne.
 | Réf. | Source | Consulté |
 |---|---|---|
 | [IOM] | D. Farnocchia, *Small-Body Perturber Files SB441-N16 and SB441-N343*, JPL IOM 392R-21-005, 2021-03-30 : https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/SB441_IOM392R-21-005_perturbers.pdf | 2026-11-04 |
-| [N16] | `sb441-n16.bsp`, même répertoire (645 727 232 octets, centre Soleil, ICRF), identifiants SPICE lus avec `spkobj` | 2026-11-04 |
+| [N16] | `sb441-n16.bsp`, même répertoire (645 727 232 octets, centre Soleil, ICRF), identifiants SPICE lus avec `spkobj`. Copie locale `.cache/sb441-n16.bsp`, **hors git, à reprendre sur un autre poste** ([validation.md](validation.md#exactitude-et-fermeture-des-masses-tests-d59)) ; entrée 22 de `data/sources.json` | 2026-11-04 |
 | [AN] | JPL SSD, *Updating to DE440/441 Planetary Ephemeris (Horizons)* : https://ssd.jpl.nasa.gov/announcements/an20210412a.html | 2026-11-04 |
 | [MAN] | Manuel Horizons : https://ssd.jpl.nasa.gov/horizons/manual.html (16 perturbateurs, tables de rencontres) | 2026-11-04 |
 | [HZ], [SBDB], [SBQ] | Voir [masses-tests-donnees.md § 1](masses-tests-donnees.md#1-sources) ; quantité 39 d'Horizons : « Range and range rate formal 3-standard-deviation uncertainties » | 2026-11-04 |

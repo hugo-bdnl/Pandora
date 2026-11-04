@@ -142,15 +142,16 @@ juste (modèle de référence), et quel écart a le produit (modèle de producti
 
 **Modèle de référence à 27 corps.** Outil de test, hors produit, en `--ignored` : 14 corps + les 13 perturbateurs manquants de SB441-N16
 (états de `sb441-n16.bsp`, GM de la table 1 du mémo IOM 392R-21-005, [arbitrage § 2.1](arbitrage-ca26-fermeture.md#21-liste-réelle-des-perturbateurs-de-jpl)), massif recalé sur la
-grille Horizons tous les 16 j. Données hors git. Les 13 objets concernés sont dans le champ : ils sortent des masses-tests contrôlées
+grille Horizons tous les 16 j (**réservé à ce modèle, D60** : le produit ne recale pas). Données hors git : `.cache/sb441-n16.bsp` (`/.cache/` est ignoré ; autre chemin : `PANDORA_SB441_N16`), **à reprendre sur un autre poste** depuis l'entrée 22 de `data/sources.json` (répertoire JPL de cette entrée, 645 727 232 octets, SHA-256 `919d612c…`, empreinte constatée, le test contrôle la taille et l'empreinte). Les 13 objets concernés sont dans le champ : ils sortent des masses-tests contrôlées
 et sont listés au rapport.
 
 | Contrôle | Modèle | Mesure | Couverture | Seuil |
 |---|---|---|---|---|
 | Fermeture des données | Référence | État stocké propagé à l'époque suivante contre l'état stocké, avant et arrière | Tous les objets, toutes les paires hors fenêtre | `TOL-40` ; `TOL-39` (a). Avec paramètres, `r_min` tient compte de `DT` |
 | Cohérence des fenêtres | Production | [Domaine intra-jour](#domaine-intra-jour-des-masses-tests) | Toutes les paires | `TOL-48` |
-| Exactitude à T0, recensement | Production contre référence depuis le même état | Milieu de chaque paire (astéroïdes ≈ 183 j, comètes 16 j), pire des deux sens | Tout le jeu ; centiles sur l'ensemble des milieux | `TOL-38` ; `TOL-39` (b) |
-| Écart à + 1 an, information | Production | Fermeture 14 corps sur 365 j, avant et arrière | Astéroïdes, toutes les paires hors fenêtre | `TOL-40b`, non bloquant |
+| Exactitude à T0, recensement | Production (sans recalage) contre référence (avec recalage) depuis le même état | Milieu de chaque paire (astéroïdes ≈ 183 j, comètes 16 j), pire des deux sens | Tout le jeu ; centiles sur l'ensemble des milieux | `TOL-38` ; `TOL-39` (b) |
+| Écart à + 1 an depuis un état JPL, information | Production | Fermeture 14 corps sur 365 j, avant et arrière | Astéroïdes, toutes les paires hors fenêtre | `TOL-40b`, non bloquant |
+| Écart à + 1 an depuis un T0 dérivé, information | Production contre référence, chacun depuis son état de milieu | Milieu de paire puis + 365 j, vers l'avant | Astéroïdes sans paramètre, 1 milieu sur 10 | `TOL-40b`, non bloquant |
 | Exactitude contre Horizons, fixture | Production | Lignes de la fixture Horizons, requêtes directes | Lignes ci-dessous | Ci-dessous |
 
 **Fixture Horizons** : une fixture ne donne pas de centile fiable. Les seuils se lisent donc ainsi :
@@ -160,7 +161,7 @@ et sont listés au rapport.
 - **Pires objets** ajoutés exprès à leurs dates de rencontre (2005, 3946, 8330, 5433…) : maximum de `TOL-38` (100 km), et l'écart doit redonner celui du
   recensement (2005, T0 = 2064-01-01 : 64,10 km).
 
-Rapport : une ligne par contrôle, modèle, couverture, valeurs mesurées (médiane, p99, p99,9, max), seuil, PASS/FAIL. Les objets signalés (137052) sont listés.
+Rapport : une ligne par contrôle, modèle, couverture, valeurs mesurées (médiane, p99, p99,9, max), seuil, PASS/FAIL. Les objets signalés sont listés (137052, une paire, plafond 1,4 km, `TOL-39`).
 
 ## Conservation (ENF-07)
 
