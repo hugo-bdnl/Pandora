@@ -1,10 +1,10 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-04_
+_Mis à jour : 2026-11-04 (fin de session)_
 
 ## Phase
 
-**E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` depuis `main` (non poussée).
+**E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` depuis `main` (poussée sur `origin` le 2026-11-04, non fusionnée).
 Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 
 ## Cap
@@ -33,6 +33,14 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
   - R1 : 14 corps texturés KTX2 BC7 hors git (D48, D49, `tools/textures/`), anneaux, points des masses-tests,
     marqueurs en passe overlay, orientation IAU Vesta/Cérès (pck00011). Revue complète Opus + passe Sonnet.
   - Preuves : nextest 687/687, clippy ×2, fmt, tools 199 OK. Captures `measurements/r1/shots/` (hors git).
+
+## Reprise sur un autre PC (2026-11-05)
+
+- `git fetch && git switch feat/e1.1-systeme-solaire && git pull`. Prérequis : `cargo install cargo-nextest cargo-deny --locked`, Python 3.12.
+- **Hors git, à refaire localement** : textures (`tools/textures/README.md` : `download --record` puis `build` → `assets/textures/*.ktx2` ; sans elles les tests GPU texturés sont ignorés, et CA-60 exige les mêmes KTX2 pour un écart nul) ; jeu complet des masses-tests (`data/testmasses/full/`, ADR-0019, 6 à 21 h ; l'échantillon versionné suffit aux tests).
+- **L'extraction complète tourne sur le PC principal** (cache `.cache/horizons/` local). Ne pas la relancer de zéro ailleurs : la laisser finir sur le PC principal, ou copier `.cache/horizons/` avant de relancer.
+- Les références CA-60 ont été mesurées sur RX 6700 : sur un autre GPU ou pilote, un échec de `ca60_image_diff` n'est pas forcément une régression (re-référencer seulement après revue des images).
+- **Prochaine étape proposée** : lot constructeur de production des masses-tests (physics-dev, avant P5), voir ci-dessous.
 
 ## En cours / prochaines étapes
 
