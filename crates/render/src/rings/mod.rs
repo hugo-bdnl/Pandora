@@ -32,22 +32,127 @@ use crate::planet::{PixelRect, sphere_footprint};
 const SHADER: &str = include_str!("../../shaders/rings/rings.wgsl");
 const INITIAL_CAPACITY: usize = 4;
 
-/// Étendue radiale d'un disque d'anneaux, en mètres, comptée depuis le centre du corps (échelle réelle).
+/// Couche classique à diffusion simple d'une zone des anneaux (voir `ring_i_over_f`). `varpi_p` et `tau` sont les valeurs
+/// PHYSIQUES de la zone ; `mean_alpha` et `mean_luma` sont les moyennes de la bande de texture sur la zone (alpha, et
+/// luminance linéaire ; moyennes simples) : la texture ne donne que le DÉTAIL RADIAL, `varpi_p(r) = varpi_p x Y_tex(r) /
+/// mean_luma` et `tau(r) = tau x alpha_tex(r) / mean_alpha` (rendu-photometrie.md § 2.2).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RingLayer {
+    /// Borne supérieure de la zone en coordonnée radiale u de la bande (la zone commence à la borne de la précédente).
+    pub u_max: f32,
+    /// Produit albédo de diffusion simple x fonction de phase, à α = 6°.
+    pub varpi_p: f32,
+    /// Profondeur optique normale.
+    pub tau: f32,
+    pub mean_alpha: f32,
+    pub mean_luma: f32,
+}
+
+/// Nombre de zones d'un disque : C, B, division de Cassini, A.
+pub const RING_LAYERS: usize = 4;
+
+/// Étendue radiale d'un disque d'anneaux, en mètres, comptée depuis le centre du corps (échelle réelle), et ses zones.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RingSpec {
     pub inner_m: f64,
     pub outer_m: f64,
+    pub layers: [RingLayer; RING_LAYERS],
 }
 
-/// Étendue de la bande d'anneaux de Saturne, ajustée sur les bords NSSDC (voir l'en-tête).
+impl RingSpec {
+    /// Disque dont les quatre zones ont les mêmes paramètres et une bande de moyennes 1 (tests, corps sans table).
+    pub fn uniform(inner_m: f64, outer_m: f64, varpi_p: f32, tau: f32) -> Self {
+        let layer = RingLayer {
+            u_max: 1.0,
+            varpi_p,
+            tau,
+            mean_alpha: 1.0,
+            mean_luma: 1.0,
+        };
+        Self {
+            inner_m,
+            outer_m,
+            layers: [layer; RING_LAYERS],
+        }
+    }
+}
+
+/// Zones de la bande de Saturne : bords en u mesurés sur la texture (profil d'alpha : début de B, fin de B, début de A,
+/// voir l'en-tête), paramètres physiques ajustés sur [salo-french-2010] Table 5 (F555W, α = 6°, relue dans le PDF
+/// arXiv:1007.0349 le 2026-11-04) pour la loi de [cuzzi-filacchione-marouf-2018] éq. 3.5 et 3.6. AJUSTEMENT AVEC LA BANDE
+/// RÉELLE (`tools/physics-lab/r2_rings_texture_fit.py`, `docs/physics/rendu-photometrie.md` § 2.2) : `mean_alpha` et
+/// `mean_luma` sont des moyennes SIMPLES, non pondérées, de la bande sur les régions de la Table 5 (C 78-83 Mm, B 100-107 Mm,
+/// A 127-129 Mm) ; ϖP et τ sont ceux qui, avec ces moyennes, font suivre la Table 5 au rendu moyenné par aire (l'I/F n'est pas
+/// linéaire en τ : une normalisation pondérée par l'alpha, utilisée avant, rendait C 24 à 30 % trop sombre) :
+/// - C : ϖP = 0,972, τ = 0,082 ;
+/// - B : ϖP = 2,93, opaque (τ = 2 : sans effet sur I/F tant que τ (1/μ0 + 1/μ) > 5, NON VÉRIFIÉ) ;
+/// - A : ϖP = 2,676, τ = 0,438 ;
+/// - division de Cassini : paramètres de C avec ses propres moyennes de bande (NON VÉRIFIÉE : regroupée avec C dans
+///   [cuzzi-filacchione-marouf-2018], aucune mesure de [salo-french-2010]).
+///
+/// Moyennes de luminance : celles de la bande KTX2 LIVRÉE (BC7, mesurées par calcul GPU, test
+/// `the_ring_normalisation_constants_are_the_means_of_the_delivered_strip`) : C 0,0241, B 0,1765, A 0,0937, Cassini 0,0375, soit
+/// +3,3 %, +0,5 %, +1,1 %, +1,6 % de celles de la copie WebP de l'ajustement (0,0233 / 0,1757 / 0,0927 / 0,0369). Les alphas sont
+/// identiques à 0,1 % près. Domaine : α <= 6° (au-delà, le facteur de phase n'est pas modélisé et la face éclairée est
+/// surestimée). Résidus : `TOL-46`.
 pub const SATURN_RINGS: RingSpec = RingSpec {
     inner_m: 72_633.0e3,
     outer_m: 140_886.0e3,
+    layers: [
+        RingLayer {
+            u_max: 0.2830,
+            varpi_p: 0.972,
+            tau: 0.082,
+            mean_alpha: 0.2702,
+            mean_luma: 0.0241,
+        },
+        RingLayer {
+            u_max: 0.6708,
+            varpi_p: 2.93,
+            tau: 2.0,
+            mean_alpha: 0.9238,
+            mean_luma: 0.1765,
+        },
+        RingLayer {
+            u_max: 0.7136,
+            varpi_p: 0.972,
+            tau: 0.082,
+            mean_alpha: 0.3553,
+            mean_luma: 0.0375,
+        },
+        RingLayer {
+            u_max: 1.0,
+            varpi_p: 2.676,
+            tau: 0.438,
+            mean_alpha: 0.6904,
+            mean_luma: 0.0937,
+        },
+    ],
 };
+
+/// I/F d'une couche à diffusion simple ([cuzzi-filacchione-marouf-2018] éq. 3.5 et 3.6, d'après Chandrasekhar 1960) :
+/// `mu0` et `mu` sont les cosinus de l'incidence et de l'émergence depuis la normale (positifs). Face éclairée (Soleil et
+/// observateur du même côté) : `ϖP μ0 / (4 (μ0 + μ)) [1 - exp(-τ (1/μ0 + 1/μ))]` ; face non éclairée :
+/// `ϖP μ0 / (4 (μ0 - μ)) [exp(-τ/μ0) - exp(-τ/μ)]` (limite μ -> μ0 : `ϖP τ exp(-τ/μ0) / (4 μ0)`). Miroir CPU de
+/// `rings.wgsl`.
+pub fn ring_i_over_f(varpi_p: f64, tau: f64, mu0: f64, mu: f64, lit_face: bool) -> f64 {
+    if lit_face {
+        varpi_p * mu0 / (4.0 * (mu0 + mu)) * (1.0 - (-tau * (1.0 / mu0 + 1.0 / mu)).exp())
+    } else if (mu0 - mu).abs() < 1.0e-6 * mu0 {
+        varpi_p * tau * (-tau / mu0).exp() / (4.0 * mu0)
+    } else {
+        varpi_p * mu0 / (4.0 * (mu0 - mu)) * ((-tau / mu0).exp() - (-tau / mu).exp())
+    }
+}
 
 /// Anneaux connus d'une clé de matériau.
 pub fn spec_for(body_key: &str) -> Option<RingSpec> {
     (body_key == "saturn").then_some(SATURN_RINGS)
+}
+
+/// Opacité de la couche vue sous le cosinus d'émergence `mu` : `1 - exp(-τ/μ)`.
+pub fn ring_opacity(tau: f64, mu: f64) -> f64 {
+    1.0 - (-tau / mu).exp()
 }
 
 #[repr(C)]
@@ -57,13 +162,19 @@ struct RingInstance {
     axis_inner: [f32; 4],
     light: [f32; 4],
     rect: [f32; 4],
+    /// Par zone : (ϖP / luminance moyenne de la bande, τ / alpha moyen de la bande, borne u, 0).
+    layers: [[f32; 4]; RING_LAYERS],
 }
 
-const ATTRIBUTES: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array![
+const ATTRIBUTES: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
     0 => Float32x4,
     1 => Float32x4,
     2 => Float32x4,
     3 => Float32x4,
+    4 => Float32x4,
+    5 => Float32x4,
+    6 => Float32x4,
+    7 => Float32x4,
 ];
 
 /// Un disque dessiné : rectangle de ciseau et texture (indice dans la liste des matériaux d'anneaux de la frame).
@@ -185,6 +296,7 @@ impl RingsRenderer {
         frame: &FrameInputs<'_>,
         materials: &MaterialLibrary,
         size_px: [u32; 2],
+        lambert_override: Option<f32>,
     ) {
         self.draws.clear();
         self.instances.clear();
@@ -199,7 +311,8 @@ impl RingsRenderer {
             let Some((spec, _)) = materials.rings(&body.material.0) else {
                 continue;
             };
-            if let Some((instance, draw)) = ring_instance(body, spec, f, to_view, tan_half, size_px)
+            if let Some((instance, draw)) =
+                ring_instance(body, spec, f, to_view, tan_half, size_px, lambert_override)
             {
                 self.instances.push(instance);
                 self.draws.push(draw);
@@ -247,6 +360,7 @@ fn ring_instance(
     to_view: glam::DQuat,
     tan_half: [f64; 2],
     size_px: [u32; 2],
+    lambert_override: Option<f32>,
 ) -> Option<(RingInstance, RingDraw)> {
     let center = to_view * UniversePos::delta_m(f.camera.position, body.position);
     // Même échelle effective que la sphère du corps (bornée par la distance de la caméra, EF-12).
@@ -260,6 +374,14 @@ fn ring_instance(
     } else {
         DVec3::Y
     };
+    // Éclairement stocké `E x P / pi` à la distance du corps au Soleil (la même valeur que pour la sphère).
+    let sun_distance = if to_sun.length_squared() > 0.0 {
+        to_sun.length()
+    } else {
+        crate::photometry::AU_M
+    };
+    let illumination = lambert_override
+        .unwrap_or_else(|| crate::photometry::lambert_hdr_scale(sun_distance) as f32);
     let axis_world = body.orientation * DVec3::Y;
     let axis = (to_view * axis_world).as_vec3();
     let light = (to_view * light_world).as_vec3();
@@ -271,8 +393,16 @@ fn ring_instance(
             outer as f32,
         ],
         axis_inner: [axis.x, axis.y, axis.z, inner as f32],
-        light: [light.x, light.y, light.z, 0.0],
+        light: [light.x, light.y, light.z, illumination],
         rect: scissor.ndc(size_px),
+        layers: spec.layers.map(|l| {
+            [
+                l.varpi_p / l.mean_luma.max(1.0e-6),
+                l.tau / l.mean_alpha.max(1.0e-6),
+                l.u_max,
+                0.0,
+            ]
+        }),
     };
     Some((
         instance,
@@ -288,8 +418,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn instance_is_64_bytes() {
-        assert_eq!(std::mem::size_of::<RingInstance>(), 64);
+    fn instance_is_128_bytes() {
+        assert_eq!(std::mem::size_of::<RingInstance>(), 128);
     }
 
     #[test]

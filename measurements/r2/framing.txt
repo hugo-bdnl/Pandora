@@ -1,0 +1,35 @@
+T0 = 2026-01-01T00:00:00 TDB (820497600 s après J2000 TDB) ; champ vertical 60.0° ; image 1920x1080
+1_earth_limb_400km : Terre, 400 km d'altitude, nadir 62° vers le Soleil
+  caméra ICRF (m) [-26535757784.563175, 132059829895.72145, 57267169975.33311]
+  cible ICRF (m) [-26526208198.06052, 132057437690.72626, 57265414198.32868]
+  haut [-0.7023132621866797, -0.6748847834473164, -0.22646547380996748]
+  exposition : luminance mesurée 2.5819e3 cd/m², EV100 14.33
+  calculé : élévation solaire au point sous la caméra : 35.00° (visée 35°) ; point sous la caméra : latitude -13.1°, longitude 123.7°
+2_earth_moon_1e8m : Terre et Lune, caméra à 1e8 m de la Terre, quartier de la Terre
+  caméra ICRF (m) [-26595558972.8232, 132083752885.40527, 57194825779.03853]
+  cible ICRF (m) [-26531606691.538826, 132109284251.83025, 57267339605.63042]
+  haut [-0.5548499727792079, -0.37884574233941676, 0.6227277350863589]
+  exposition : luminance mesurée 5.5078e2 cd/m², EV100 12.11
+  calculé : angle de phase de la Terre : 90.00° (90° = quartier) ; de la Lune : 43.77°
+3_saturn_rings : Saturne à 4e8 m, 28° au-dessus des anneaux
+  caméra ICRF (m) [1421588947046.8464, 57103713853.56218, -37680905294.97956]
+  cible ICRF (m) [1421819459483.561, 57395363247.6392, -37533241326.94945]
+  haut [0.08547883186107164, 0.07323575787752878, 0.993644751946978]
+  exposition : luminance mesurée 3.4185e1 cd/m², EV100 8.10
+  calculé : angle de phase de Saturne : 53.43°
+4_sun_1e13m : Soleil à 1e13 m (étoiles : R3)
+  caméra ICRF (m) [3548682021976.353, 2027313202149.8152, 9126051082553.83]
+  cible ICRF (m) [-458863967.4035421, -767304103.760174, -311195587.2581376]
+  haut [0.0, 0.0, 1.0]
+  exposition : luminance mesurée 1.5625e-2 cd/m², EV100 -3.00
+5_sky_from_earth : Ciel depuis la Terre, Soleil à -6°, champ 60° (étoiles : R3)
+  caméra ICRF (m) [-26527007817.965332, 132063786169.61765, 57273628487.406586]
+  cible ICRF (m) [-26522145605.34662, 132055058715.52094, 57274064874.207726]
+  haut [0.6269959314690109, -0.09627619530540688, 0.7730504486376182]
+  exposition : luminance mesurée 6.6738e0 cd/m², EV100 5.74
+  calculé : élévation solaire de l'observateur : -6.00°
+6_solar_system_1e5au : Système solaire à 1e5 au (planètes sous le pixel)
+  caméra ICRF (m) [2999615753929301.5, -4499425086494006.5, 1.3948215078293112e16]
+  cible ICRF (m) [-458863967.4035421, -767304103.760174, -311195587.2581376]
+  haut [0.0, 0.0, 1.0]
+  exposition : luminance mesurée 1.5625e-2 cd/m², EV100 -3.00

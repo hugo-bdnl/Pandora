@@ -288,7 +288,7 @@ fn assert_same_image_scaled(
 ) -> Comparison {
     let gpu = context();
     let mut reference = BodiesPass::new(&gpu, &formats()).expect("passe de R0");
-    let mut planets = PlanetsPass::new(&gpu, &formats()).expect("passe planètes");
+    let mut planets = unit_planets(&gpu);
     check_frame(
         &gpu,
         name,
@@ -420,7 +420,7 @@ fn spheres_and_cubes_share_one_pass_with_correct_depth() {
 #[test]
 fn bodies_without_any_covered_pixel_record_no_render_pass() {
     let gpu = context();
-    let mut planets = PlanetsPass::new(&gpu, &formats()).expect("passe planètes");
+    let mut planets = unit_planets(&gpu);
     // Derrière la caméra, hors champ, plus petit qu'un pixel (Soleil à 1e14 m), cube de 1 m à 1e8 m.
     let bodies = [
         sphere(1, DVec3::new(0.0, 0.0, 100.0), 10.0, [255, 255, 255]),
@@ -441,7 +441,7 @@ fn bodies_without_any_covered_pixel_record_no_render_pass() {
 #[test]
 fn each_visible_sphere_gets_its_own_scissor_rectangle() {
     let gpu = context();
-    let mut planets = PlanetsPass::new(&gpu, &formats()).expect("passe planètes");
+    let mut planets = unit_planets(&gpu);
     let bodies = [
         sphere(1, DVec3::new(-30.0, 0.0, -60.0), 10.0, [255, 0, 0]),
         sphere(2, DVec3::new(30.0, 0.0, -60.0), 10.0, [0, 255, 0]),
@@ -548,7 +548,7 @@ fn a_frame_above_the_cull_limit_draws_every_mesh_and_still_matches() {
 fn the_mesh_scratch_is_reused_between_frames_without_stale_cubes() {
     let gpu = context();
     let mut reference = BodiesPass::new(&gpu, &formats()).expect("passe de R0");
-    let mut planets = PlanetsPass::new(&gpu, &formats()).expect("passe planètes");
+    let mut planets = unit_planets(&gpu);
     let cube = |key, x, rgb| {
         body(
             key,
@@ -593,7 +593,7 @@ fn the_mesh_scratch_is_reused_between_frames_without_stale_cubes() {
 #[test]
 fn no_render_pass_is_opened_when_no_body_covers_a_pixel_and_one_is_when_a_body_does() {
     let gpu = context();
-    let mut planets = PlanetsPass::new(&gpu, &formats()).expect("passe planètes");
+    let mut planets = unit_planets(&gpu);
     let hidden = [
         sphere(1, DVec3::new(0.0, 0.0, 100.0), 10.0, [255, 255, 255]),
         sphere(2, DVec3::new(0.0, 0.0, -1.0e14), 7.0e8, [255, 255, 255]),
@@ -611,4 +611,12 @@ fn no_render_pass_is_opened_when_no_body_covers_a_pixel_and_one_is_when_a_body_d
     assert_eq!(planets.render_passes_opened(), 1);
     let _ = render(&gpu, &mut planets, &hidden, default_camera());
     assert_eq!(planets.render_passes_opened(), 1, "pas de nouvelle passe");
+}
+
+/// Passe `planets` en éclairement unitaire (`E x P / pi = 1` : la couleur écrite est albédo x cosinus d'incidence), la
+/// convention de R1 sous laquelle ces tests comparent des octets (la photométrique physique est testée par R2).
+pub(super) fn unit_planets(gpu: &GpuContext) -> PlanetsPass {
+    let mut pass = PlanetsPass::new(gpu, &formats()).expect("passe planètes");
+    pass.set_lambert_override(Some(1.0));
+    pass
 }

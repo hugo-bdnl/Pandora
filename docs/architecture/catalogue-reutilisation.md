@@ -342,7 +342,7 @@ C++, déjà comptés dans l'étude) ; elle ne passerait à 3 pour Rust que si l'
 | B3 | FastNoise2 : sortie bit-identique entre niveaux SIMD et entre deux lancements | Usage de FMA NON VÉRIFIÉ | Bit-identité (ENF-23) sinon exclu de `procgen` |
 | B4 | BC7 / BC5 / BC6H vs non compressé sur les textures planétaires (métrique perceptuelle, ex. FLIP, outil et licence **NON VÉRIFIÉ**) | D30b : perte à borner | Seuil à proposer à l'owner |
 | B5 | FSR 3.1 NativeAA et XeSS AA vs MSAA / référence suréchantillonnée, en mouvement | Traînées temporelles possibles | Zéro dégradation mesurable sinon rejet |
-| B6 | Hillaire vs Bruneton : écart de luminance ciel / limbe, temps GPU | Approximation de diffusion multiple | Écart sous un seuil à fixer ; coût consigné |
+| B6 | Hillaire vs référence Monte-Carlo indépendante (remplace Bruneton, 2026-11-04 ; TOL-43 à 45) : écart de luminance ciel / limbe, temps GPU | Approximation de diffusion multiple | Écart sous un seuil à fixer ; coût consigné |
 | B7 | Barnes-Hut maison : erreur de force vs θ contre la sommation directe | Approximation (Qc) | Erreur sous la tolérance du niveau ENF-22 |
 | B8 | Ray query (ombres) sur RX 6700 vs ombres analytiques | Coût RDNA 2 NON VÉRIFIÉ | ENF-01 tenue |
 | B9 | ANISE vs CSPICE : débit et écart sur 10⁵ requêtes DE440 | Chiffres du projet, pas les nôtres | Écart ≤ 1 mm ; débit consigné |

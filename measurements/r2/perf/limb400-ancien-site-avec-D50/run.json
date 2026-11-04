@@ -1,0 +1,19 @@
+{
+  "schema": "pandora-run/2",
+  "build": "release",
+  "profiling": false,
+  "gitCommit": "working-tree (R2 non commité)",
+  "adapter": {"name": "AMD Radeon RX 6700", "backend": "Vulkan", "vendor": 4098, "device": 29663, "deviceType": "DiscreteGpu"},
+  "driver": {"name": "AMD proprietary driver", "info": "26.10.1 (AMD proprietary shader compiler)"},
+  "presentModeRequested": "offscreen",
+  "presentModeObtained": "offscreen",
+  "resolution": [1920, 1080],
+  "validation": {"requested": true, "layerActive": true, "errors": 0, "warnings": 0, "firstMessages": []},
+  "warmupS": 3,
+  "durationS": 30,
+  "scenario": "r2-1_earth_limb_400km",
+  "frames": 13218,
+  "framesWithGpuTimes": 13218,
+  "passes": ["atmosphere_lut", "planets", "atmosphere", "stars", "overlay", "tonemap", "ui"],
+  "note": "cible hors ecran (pas de swapchain) : debit de la frame sans presentation ; test nextest, profil optimise"
+}

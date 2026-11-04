@@ -134,5 +134,37 @@
     "url": "https://ssd.jpl.nasa.gov/api/horizons.api",
     "retrieved_utc": "2026-11-03",
     "licence": "Données du JPL SSD (gouvernement des États-Unis), sans condition d'usage affichée (docs/physics/masses-tests-donnees.md)"
+  },
+  {
+    "id": 18,
+    "key": "hillaire-2020",
+    "citation": "Hillaire, S. 2020, « A Scalable and Production Ready Sky and Atmosphere Rendering Technique », Computer Graphics Forum 39(4):13-22, doi:10.1111/cgf.14050 ; code de référence UnrealEngineSkyAtmosphere",
+    "url": "https://github.com/sebh/UnrealEngineSkyAtmosphere",
+    "retrieved_utc": "2026-11-04",
+    "licence": "Article : citation seule ; code de référence sous licence MIT, © 2020 Epic Games"
+  },
+  {
+    "id": 19,
+    "key": "salo-french-2010",
+    "citation": "Salo, H., French, R. G. 2010, « The opposition and tilt effects of Saturn's rings from HST observations », Icarus 210:785, doi:10.1016/j.icarus.2010.07.002 (Table 5, F555W)",
+    "url": "https://arxiv.org/abs/1007.0349",
+    "retrieved_utc": "2026-11-04",
+    "licence": "Article : citation seule"
+  },
+  {
+    "id": 20,
+    "key": "cuzzi-filacchione-marouf-2018",
+    "citation": "Cuzzi, J. N., Filacchione, G., Marouf, E. A. 2018, « The Rings of Saturn », in Planetary Ring Systems, Cambridge University Press (éq. 3.5 et 3.6)",
+    "url": "https://www.nasa.gov/wp-content/uploads/2018/03/rings-of-saturn-2018-review-chapter.pdf",
+    "retrieved_utc": "2026-11-04",
+    "licence": "Chapitre d'ouvrage : citation seule"
+  },
+  {
+    "id": 21,
+    "key": "crumey-2014",
+    "citation": "Crumey, A. 2014, « Human contrast threshold and astronomical visibility », MNRAS 442:2600, doi:10.1093/mnras/stu992 (§ 2 : Z_V = 2,54e-6 lx d'après Cox 1999)",
+    "url": "https://arxiv.org/abs/1405.4209",
+    "retrieved_utc": "2026-11-04",
+    "licence": "Article : citation seule"
   }
 ]

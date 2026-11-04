@@ -265,12 +265,84 @@ pub fn choose_present_mode(
 }
 
 /// Surface configurée et sa configuration courante.
+/// Durée continue d'acquisitions expirées (`Timeout`, 1 s chacune dans wgpu) au bout de laquelle la présentation est
+/// déclarée bloquée. Une fenêtre masquée (`Occluded`) n'est PAS un blocage : elle rompt la série.
+pub const ACQUIRE_STALL_LIMIT: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// Issue d'une acquisition de la swapchain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AcquireEvent {
+    Image,
+    Timeout,
+    Occluded,
+    Outdated,
+    Lost,
+}
+
+/// Décision après une acquisition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StallAction {
+    Continue,
+    /// Présentation bloquée depuis cette durée : journaliser, reconfigurer la surface et continuer.
+    Reconfigure(std::time::Duration),
+}
+
+/// Suivi des acquisitions expirées CONSÉCUTIVES. Sans lui, une présentation qui ne rend plus d'image (pilote, compositeur,
+/// session verrouillée) faisait tourner la boucle indéfiniment en « acquisition » sans aucune trace (le gel observé à la
+/// frame 9306 de `measurements/r2/perf/r2-run1`). Le blocage est NON FATAL : le module de rendu ne sait pas si la fenêtre est
+/// visible ni au premier plan, et une veille d'écran, un verrouillage de session ou une fenêtre réduite (en FIFO) font
+/// expirer les acquisitions pendant des minutes sans que rien ne soit cassé ; arrêter l'application dans ces cas serait
+/// pire que le gel. On journalise donc une erreur et on reconfigure la surface (remède standard d'une swapchain qui ne
+/// rend plus d'image), puis on repart d'une série vide. Toute issue qui n'est pas un `Timeout` rompt la série : seule une
+/// suite ininterrompue de `Timeout` compte. Fonction pure : testée sans GPU.
+#[derive(Debug, Default)]
+pub struct AcquireStall {
+    since: Option<std::time::Instant>,
+    total_timeouts: u64,
+    reconfigurations: u64,
+}
+
+impl AcquireStall {
+    pub fn observe(
+        &mut self,
+        event: AcquireEvent,
+        now: std::time::Instant,
+        limit: std::time::Duration,
+    ) -> StallAction {
+        if event != AcquireEvent::Timeout {
+            self.since = None;
+            return StallAction::Continue;
+        }
+        self.total_timeouts += 1;
+        let since = *self.since.get_or_insert(now);
+        let stalled = now.saturating_duration_since(since);
+        if stalled > limit {
+            self.since = None;
+            self.reconfigurations += 1;
+            StallAction::Reconfigure(stalled)
+        } else {
+            StallAction::Continue
+        }
+    }
+
+    /// Acquisitions expirées depuis la création (diagnostic).
+    pub fn total_timeouts(&self) -> u64 {
+        self.total_timeouts
+    }
+
+    /// Reconfigurations déclenchées par un blocage prolongé.
+    pub fn reconfigurations(&self) -> u64 {
+        self.reconfigurations
+    }
+}
+
 pub struct Swapchain {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     obtained: PresentModeRequest,
     fallback_reason: Option<String>,
     reconfigure_pending: bool,
+    stall: AcquireStall,
 }
 
 /// Résultat d'une acquisition.
@@ -317,6 +389,7 @@ impl Swapchain {
             obtained,
             fallback_reason,
             reconfigure_pending: false,
+            stall: AcquireStall::default(),
         })
     }
 
@@ -352,22 +425,51 @@ impl Swapchain {
         if std::mem::take(&mut self.reconfigure_pending) {
             self.surface.configure(&gpu.device, &self.config);
         }
+        let now = std::time::Instant::now();
         match self.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(frame) => Ok(Acquired::Frame(frame)),
+            wgpu::CurrentSurfaceTexture::Success(frame) => {
+                self.stall
+                    .observe(AcquireEvent::Image, now, ACQUIRE_STALL_LIMIT);
+                Ok(Acquired::Frame(frame))
+            }
             // Image valide mais configuration non optimale : on s'en sert (la sauter en boucle ne ferait que
             // perdre des frames) et la surface est reconfigurée à l'acquisition suivante.
             wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
+                self.stall
+                    .observe(AcquireEvent::Image, now, ACQUIRE_STALL_LIMIT);
                 self.reconfigure_pending = true;
                 Ok(Acquired::Frame(frame))
             }
             wgpu::CurrentSurfaceTexture::Outdated => {
+                self.stall
+                    .observe(AcquireEvent::Outdated, now, ACQUIRE_STALL_LIMIT);
                 self.surface.configure(&gpu.device, &self.config);
                 Ok(Acquired::Skip)
             }
-            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
+            // Fenêtre masquée : saut légitime, sans limite de durée, et la série d'expirations est rompue.
+            wgpu::CurrentSurfaceTexture::Occluded => {
+                self.stall
+                    .observe(AcquireEvent::Occluded, now, ACQUIRE_STALL_LIMIT);
+                Ok(Acquired::Skip)
+            }
+            wgpu::CurrentSurfaceTexture::Timeout => {
+                if let StallAction::Reconfigure(stalled) =
+                    self.stall
+                        .observe(AcquireEvent::Timeout, now, ACQUIRE_STALL_LIMIT)
+                {
+                    log::error!(
+                        "présentation bloquée : aucune image de la swapchain depuis {:.0} s ({} acquisitions expirées, {} reconfiguration(s)) ; surface reconfigurée",
+                        stalled.as_secs_f64(),
+                        self.stall.total_timeouts(),
+                        self.stall.reconfigurations()
+                    );
+                    self.surface.configure(&gpu.device, &self.config);
+                }
                 Ok(Acquired::Skip)
             }
             wgpu::CurrentSurfaceTexture::Lost => {
+                self.stall
+                    .observe(AcquireEvent::Lost, now, ACQUIRE_STALL_LIMIT);
                 Err(RenderError::Surface("surface perdue (Lost)".to_owned()))
             }
             wgpu::CurrentSurfaceTexture::Validation => Err(RenderError::Surface(
@@ -437,6 +539,95 @@ impl RenderTargets {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{Duration, Instant};
+
+    const LIMIT: Duration = Duration::from_secs(20);
+
+    #[test]
+    fn a_stall_is_declared_only_after_the_limit_of_continuous_timeouts() {
+        let mut stall = AcquireStall::default();
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        assert_eq!(
+            stall.observe(AcquireEvent::Timeout, at(0), LIMIT),
+            StallAction::Continue
+        );
+        assert_eq!(
+            stall.observe(AcquireEvent::Timeout, at(19), LIMIT),
+            StallAction::Continue
+        );
+        assert_eq!(
+            stall.observe(AcquireEvent::Timeout, at(21), LIMIT),
+            StallAction::Reconfigure(Duration::from_secs(21))
+        );
+        assert_eq!(stall.total_timeouts(), 3);
+        assert_eq!(stall.reconfigurations(), 1);
+    }
+
+    #[test]
+    fn timeout_then_a_minimised_window_for_30_s_then_timeout_declares_nothing() {
+        let mut stall = AcquireStall::default();
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        assert_eq!(
+            stall.observe(AcquireEvent::Timeout, at(0), LIMIT),
+            StallAction::Continue
+        );
+        for s in 1..=30 {
+            assert_eq!(
+                stall.observe(AcquireEvent::Occluded, at(s), LIMIT),
+                StallAction::Continue
+            );
+        }
+        assert_eq!(
+            stall.observe(AcquireEvent::Timeout, at(31), LIMIT),
+            StallAction::Continue
+        );
+        assert_eq!(stall.reconfigurations(), 0);
+    }
+
+    #[test]
+    fn any_outcome_other_than_a_timeout_breaks_the_series() {
+        for event in [
+            AcquireEvent::Image,
+            AcquireEvent::Occluded,
+            AcquireEvent::Outdated,
+            AcquireEvent::Lost,
+        ] {
+            let mut stall = AcquireStall::default();
+            let t0 = Instant::now();
+            stall.observe(AcquireEvent::Timeout, t0, LIMIT);
+            stall.observe(event, t0 + Duration::from_secs(10), LIMIT);
+            let later = t0 + Duration::from_secs(25);
+            assert_eq!(
+                stall.observe(AcquireEvent::Timeout, later, LIMIT),
+                StallAction::Continue,
+                "{event:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_sleeping_display_never_kills_the_application_it_only_reconfigures_and_keeps_going() {
+        // Veille d'écran en FIFO : des `Timeout` d'une seconde pendant 10 minutes. Le suivi ne rend que `Continue` ou
+        // `Reconfigure` (aucune issue fatale), au plus une reconfiguration par limite écoulée.
+        let mut stall = AcquireStall::default();
+        let t0 = Instant::now();
+        let mut reconfigurations = 0;
+        for s in 0..600 {
+            let at = t0 + Duration::from_secs(s);
+            if let StallAction::Reconfigure(_) = stall.observe(AcquireEvent::Timeout, at, LIMIT) {
+                reconfigurations += 1;
+            }
+        }
+        assert_eq!(reconfigurations, 600 / 22);
+        // Au réveil, une image rend la main sans effet de bord.
+        let wake = t0 + Duration::from_secs(601);
+        assert_eq!(
+            stall.observe(AcquireEvent::Image, wake, LIMIT),
+            StallAction::Continue
+        );
+    }
 
     fn config(force_no_adapter: bool) -> RendererConfig {
         RendererConfig {

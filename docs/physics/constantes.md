@@ -1,6 +1,6 @@
 # Constantes et paramètres des corps
 
-_Version : 2026-10-20 (lot A1 de la spec 003 : Soleil dans la Galaxie, magnitudes du Soleil). Toutes les sources ont été
+_Version : 2026-10-20 (lot A1 de la spec 003 : Soleil dans la Galaxie, magnitudes du Soleil), 2026-11-04 (photométrie du rendu, lot R2). Toutes les sources ont été
 consultées le 2026-10-11 sauf mention contraire._
 
 Règles : (1) la dynamique utilise **GM**, jamais `G × M` ([README](README.md#unités)) ; (2) les GM viennent de l'en-tête
@@ -31,6 +31,10 @@ vérifie l'accord avec la table ci-dessous à 10⁻¹² relatif près.
 | [B2] | IAU 2015 Résolution B2 (zéros des magnitudes bolométriques), Mamajek et al., arXiv:1510.06262 | Texte relu le 2026-10-20 (note 4 : parsec) |
 | [W18] | Willmer, C. N. A. 2018, « The Absolute Magnitude of the Sun in Several Filters », ApJS 236:47, doi:10.3847/1538-4365/aabfdf | arXiv:1804.07788, Table 3 relue le 2026-10-20 |
 | [CV18] | Casagrande, L., VandenBerg, D. A. 2018, « On the use of Gaia magnitudes and new tables of bolometric corrections », MNRAS 479:L102, doi:10.1093/mnrasl/sly104 | arXiv:1806.01953, § 3 relu le 2026-10-20 |
+| [HIL20] | Hillaire, S. 2020, « A Scalable and Production Ready Sky and Atmosphere Rendering Technique », Computer Graphics Forum 39(4):13-22 (EGSR 2020), doi:10.1111/cgf.14050 ; code : github.com/sebh/UnrealEngineSkyAtmosphere (MIT, © 2020 Epic Games) | `Application/SkyAtmosphereCommon.cpp` relu le 2026-11-04 ; article non relu (PDF refusé, HTTP 403) |
+| [SF10] | Salo, H., French, R. G. 2010, « The opposition and tilt effects of Saturn's rings from HST observations », Icarus 210:785, doi:10.1016/j.icarus.2010.07.002 (DOI de la page arXiv ; volume et pages d'après ADS 2010Icar..210..785S) | arXiv:1007.0349, Tables 4 et 5, § III.1, § 4 (τ des régions, p. 17 de la prépublication) et V.1 relus le 2026-11-04 |
+| [CFM18] | Cuzzi, J. N., Filacchione, G., Marouf, E. A. 2018, « The Rings of Saturn », chap. 3 de *Planetary Ring Systems* (Tiscareno, M. S., Murray, C. D., éd.), Cambridge University Press | PDF NASA (nasa.gov/wp-content/uploads/2018/03/rings-of-saturn-2018-review-chapter.pdf) : éq. 3.5, 3.6 et texte attenant relus le 2026-11-04 |
+| [CR14] | Crumey, A. 2014, « Human contrast threshold and astronomical visibility », MNRAS 442:2600, doi:10.1093/mnras/stu992 | arXiv:1405.4209, § 2 (zéro de la magnitude V en lux) relu le 2026-11-04 |
 
 ## Constantes fondamentales
 
@@ -208,6 +212,21 @@ direction de la caméra et celle de Sirius est inférieur à 37,8° ; la sépara
 les deux ne sont jamais dans un même champ de 60°. Parmi les 20 étoiles les plus brillantes, seule Sirius peut dépasser
 le Soleil à 10⁵ au (α Cen A, V = −0,01 à 1,34 pc, atteint −0,98 au mieux). La correction de distance de Sirius reste
 obligatoire pour (b).
+
+## Photométrie du rendu (R2)
+
+Modèles, domaines de validité et calculs : [rendu-photometrie.md](rendu-photometrie.md).
+
+| Grandeur | Valeur | Source | Statut |
+|---|---|---|---|
+| Éclairement d'une source de magnitude V = 0 (`ZERO_MAGNITUDE_ILLUMINANCE_LUX`) | 2,54 × 10⁻⁶ lx, soit `m_V = −2,5 log₁₀ E − 13,99` | [CR14] § 2, qui cite *Allen's Astrophysical Quantities* 4ᵉ éd. (Cox) | Vérifié dans [CR14] ; source primaire non relue |
+| Atmosphère terrestre de rendu (`atmosphere::EARTH`) : Rayleigh, Mie, ozone, échelles, g | voir [rendu-photometrie.md § 1.1](rendu-photometrie.md#11-modèle) | [HIL20] (code) | Vérifié contre le code ; paramétrisation de rendu, pas une atmosphère mesurée |
+| Albédo du sol de l'atmosphère de test | 0,294 | Albédo de Bond de la Terre, fiche reprise par `atmosphere::EARTH` (source à citer par son auteur) | Entrée de banc ; ce n'est pas un albédo de surface |
+| Anneaux, I/F à α = 6°, F555W, `B_eff` = 4,5° : C / B / A | 0,1088 / 0,3665 / 0,3387 | [SF10] Table 5 | Vérifié |
+| Anneaux, ϖP(6°) de la loi de couche classique, moyenne par aire sur la région de la Table 5 avec la bande réelle : C / B / A | 0,972 / 2,93 / 2,676 | Ajusté sur [SF10] Table 5 (6 élévations), loi [CFM18] éq. 3.5, bande `saturn_ring_alpha_4k.webp` (`tools/physics-lab/r2_rings_texture_fit.py`, 2026-11-04, seconde passe) | Dérivé ; résidu ≤ 2,0 % (C), 0 % à 4,5° et ≤ 22,0 % (B), ≤ 1,2 % (A). Remplace 0,96 / 2,93 / 2,71 (bande uniforme) |
+| Anneaux, profondeur optique normale, même moyenne : C / B / A | 0,082 / 2 / 0,438 | C, A : même ajustement ; B : valeur des simulations de [SF10] § 4 (sans effet sur I/F) | C : cohérent avec τ_dyn = 0,1 de [SF10] § 4 ; A : cohérent avec « nominal τ ~ 0.5 » de [SF10] § 4 (vérifié) ; recoupement NSSDC (secondaire) : C 0,05-0,35, B 0,4-2,5, A 0,4-1,0 |
+| Division de Cassini, ϖP et τ | ceux de C | — | **NON VÉRIFIÉ** (aucune mesure dans [SF10]) |
+| Élévation du Soleil sur les anneaux, 2026-01-01 TDB | 3,58° (face sud) | Calcul : pôle IAU de Saturne + positions de `measurements/r2/framing.txt` | Calculé |
 
 ## Choix barycentre ou corps
 

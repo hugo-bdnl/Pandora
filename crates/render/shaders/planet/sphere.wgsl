@@ -8,6 +8,15 @@
 // +Y = pôle, +X = longitude 0 (u = 0,5), la longitude croît vers -Z. u = 0,5 + lon / 2π, v = 0,5 - lat / π (v = 0 :
 // pôle nord, première ligne de l'image). Les dérivées sont prises sur u ET sur son décalage d'une demi-période : la
 // plus petite est utilisée, ce qui supprime la couture de longitude (sinon le mip le plus flou y est choisi).
+//
+// Photométrie (R2, chaîne unique, voir `photometry.rs`) : la couleur écrite est une luminance multipliée par la
+// pré-exposition. Surface lambertienne : albédo x (E x P / pi) x cos(incidence), `photo.x` = E x P / pi calculé par le CPU
+// à la distance du corps au Soleil. Soleil (`color_shade.a` >= 1,5) : luminance émise par le disque, `photo.y` = luminance
+// du centre x P, assombrissement centre-bord quadratique en mu (Allen, 550 nm). Lumières nocturnes : `photo.z` =
+// luminance maximale x P, `photo.w` = nombre de tuiles de la texture (0 : aucune). Corps à atmosphère (`photo.y` = 1) :
+// l'éclairement du sol n'est plus albédo x cos(incidence) mais albédo x S(mu) (transmittance du Soleil et éclairement par le
+// ciel inclus, table de la passe `atmosphere_lut`), la passe `atmosphere` n'atténue plus le sol par la transmittance. Aucun
+// gain par classe d'objets.
 
 struct View {
     // Demi-ouverture : tan(fov_y / 2) * aspect, tan(fov_y / 2).
@@ -21,6 +30,10 @@ struct View {
 @group(0) @binding(0) var<uniform> view: View;
 @group(1) @binding(0) var albedo: texture_2d_array<f32>;
 @group(1) @binding(1) var albedo_sampler: sampler;
+@group(1) @binding(2) var night: texture_2d_array<f32>;
+// Éclairement du sol d'un corps à atmosphère (R2, `hillaire-2020`) : facteur RVB S(mu_soleil), voir atmosphere/lut.part.wgsl.
+@group(2) @binding(0) var ground_lut: texture_2d<f32>;
+@group(2) @binding(1) var ground_sampler: sampler;
 
 struct VsIn {
     @builtin(vertex_index) vertex: u32,
@@ -34,6 +47,8 @@ struct VsIn {
     @location(3) rect: vec4<f32>,
     // Quaternion (x, y, z, w) : repère « sphère » du corps -> repère vue.
     @location(4) orientation: vec4<f32>,
+    // Photométrie : voir l'en-tête.
+    @location(5) photo: vec4<f32>,
 };
 
 struct VsOut {
@@ -43,6 +58,7 @@ struct VsOut {
     @location(2) @interpolate(flat) color_shade: vec4<f32>,
     @location(3) @interpolate(flat) light: vec4<f32>,
     @location(4) @interpolate(flat) orientation: vec4<f32>,
+    @location(5) @interpolate(flat) photo: vec4<f32>,
 };
 
 @vertex
@@ -58,6 +74,7 @@ fn vs_main(in: VsIn) -> VsOut {
     out.color_shade = in.color_shade;
     out.light = in.light;
     out.orientation = in.orientation;
+    out.photo = in.photo;
     return out;
 }
 
@@ -112,14 +129,36 @@ fn fs_main(in: VsOut) -> FsOut {
     let layer = min(floor(tile_u), tiles - 1.0);
     let tuv = vec2<f32>(tile_u - layer, uv.y);
     let texel = textureSampleGrad(albedo, albedo_sampler, tuv, i32(layer), vec2<f32>(gx.x * tiles, gx.y), vec2<f32>(gy.x * tiles, gy.y));
+    // Lumières nocturnes : mêmes coordonnées ; une image entière (une couche) n'est pas découpée en tuiles.
+    let night_tiles = max(in.photo.w, 1.0);
+    let night_u = uv.x * night_tiles;
+    let night_layer = min(floor(night_u), night_tiles - 1.0);
+    let night_uv = vec2<f32>(night_u - night_layer, uv.y);
+    let night_texel = textureSampleGrad(night, albedo_sampler, night_uv, i32(night_layer), vec2<f32>(gx.x * night_tiles, gx.y), vec2<f32>(gy.x * night_tiles, gy.y));
 
     if (!hit_ok) {
         discard;
     }
     let tcam = max(-hit.z, view.near);
-    let lambert = 0.03 + 0.97 * max(dot(normal, in.light.xyz), 0.0);
+    let cos_incidence = max(dot(normal, in.light.xyz), 0.0);
+    let surface = in.color_shade.rgb * texel.rgb;
+    var radiance: vec3<f32>;
+    if (in.color_shade.a > 1.5) {
+        // Soleil : luminance émise, assombrissement centre-bord (mu = cosinus entre la normale et la direction de visée).
+        let mu = clamp(dot(normal, -ray), 0.0, 1.0);
+        radiance = vec3<f32>(in.photo.y * (0.3 + mu * (0.93 - 0.23 * mu)));
+    } else if (in.color_shade.a > 0.5) {
+        var illumination = vec3<f32>(cos_incidence);
+        if (in.photo.y > 0.5) {
+            let mu_sun = clamp(dot(normal, in.light.xyz), -1.0, 1.0);
+            illumination = textureSampleLevel(ground_lut, ground_sampler, vec2<f32>(mu_sun * 0.5 + 0.5, 0.5), 0.0).rgb;
+        }
+        radiance = surface * (in.photo.x * illumination) + night_texel.rgb * in.photo.z;
+    } else {
+        radiance = surface;
+    }
     var out: FsOut;
-    out.color = vec4<f32>(in.color_shade.rgb * texel.rgb * mix(1.0, lambert, in.color_shade.a), 1.0);
+    out.color = vec4<f32>(radiance, 1.0);
     out.depth = view.near / tcam;
     return out;
 }

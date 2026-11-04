@@ -10,18 +10,20 @@
 //! Ordre : `atmosphere_lut`, `planets`, `atmosphere`, `stars`, `overlay`, `tonemap`, `ui` (la galaxie factice du prototype est
 //! abandonnée, D35).
 
+use std::sync::Arc;
 use std::time::Instant;
 
+use crate::atmosphere::{AtmosphereLutPass, AtmospherePass, AtmosphereResources};
 use crate::blit::BlitPass;
 use crate::device::{DEPTH_FORMAT, GpuContext, HDR_FORMAT, RenderTargets, SWAPCHAIN_FORMAT};
 use crate::markers::overlay::OverlayPass;
-use crate::pass::{
-    FrameInputs, FrameTargets, NoopPass, PassError, PassResult, RenderPass, TargetFormats,
-};
+use crate::pass::{FrameInputs, FrameTargets, PassError, PassResult, RenderPass, TargetFormats};
 use crate::planet::PlanetsPass;
 use crate::profiling::{Zone, zone};
+use crate::stars::StarsPass;
 use crate::submit::stage::{self, Stage};
 use crate::timestamps::{self, GpuSample, TimestampProfiler};
+use crate::tonemap::{ExposureBuffer, PostSettings, TonemapPass};
 
 /// Ordre d'exécution des passes.
 pub const PASS_NAMES: [&str; 7] = [
@@ -51,7 +53,11 @@ const ENTRY_STATES: [EntryState; PASS_NAMES.len()] = [
         wgpu::TextureUses::COPY_SRC,
         Some(wgpu::TextureUses::RESOURCE),
     )),
-    None,
+    // `stars` : sources ponctuelles ajoutées à la cible HDR, profondeur testée sans écriture.
+    Some((
+        wgpu::TextureUses::COLOR_TARGET,
+        Some(wgpu::TextureUses::DEPTH_STENCIL_READ),
+    )),
     // `overlay` : points et marqueurs, HDR en cible ; la profondeur n'est que lue (test des points contre les planètes).
     Some((
         wgpu::TextureUses::COLOR_TARGET,
@@ -237,9 +243,34 @@ fn write_timestamp(encoder: &mut wgpu::CommandEncoder, query_set: &wgpu::QuerySe
     encoder.write_timestamp(query_set, index);
 }
 
+/// Format de la couche de glyphes d'interface (valeurs d'affichage prémultipliées).
+const GLYPH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+fn make_glyph_layer(device: &wgpu::Device, size: [u32; 2]) -> (wgpu::Texture, wgpu::TextureView) {
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("glyph-layer"),
+        size: wgpu::Extent3d {
+            width: size[0],
+            height: size[1],
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: GLYPH_FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    });
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    (texture, view)
+}
+
 pub struct FrameGraph {
     passes: Vec<Box<dyn RenderPass>>,
     targets: RenderTargets,
+    settings: Arc<PostSettings>,
+    exposure: ExposureBuffer,
+    glyph_layer: (wgpu::Texture, wgpu::TextureView),
     profiler: TimestampProfiler,
     formats: TargetFormats,
     blit: BlitPass,
@@ -257,35 +288,63 @@ impl FrameGraph {
         size: [u32; 2],
         assets: Option<&std::path::Path>,
     ) -> PassResult<Self> {
+        Self::with_atmosphere(gpu, size, assets, crate::atmosphere::EARTH)
+    }
+
+    /// Comme `with_assets`, avec une atmosphère de paramètres donnés (banc B6 : contrôle à albédo du sol nul).
+    pub fn with_atmosphere(
+        gpu: &GpuContext,
+        size: [u32; 2],
+        assets: Option<&std::path::Path>,
+        atmosphere_def: crate::atmosphere::AtmosphereDef,
+    ) -> PassResult<Self> {
         let formats = TargetFormats {
             hdr: HDR_FORMAT,
             depth: DEPTH_FORMAT,
             swapchain: SWAPCHAIN_FORMAT,
         };
-        // Emplacements encore vides : `atmosphere_lut` et `atmosphere` (R2), `stars` (R3), `tonemap` (R2, remplacé
-        // par la copie de secours `blit`). `planets` : passe découpée par corps de T-E1 (`planet/`), R1 y ajoute les
-        // textures.
+        // Emplacements encore vides : `atmosphere_lut` et `atmosphere` (R2). `planets` : passe découpée par corps de
+        // T-E1 (`planet/`), R1 y ajoute les textures. `stars` : sources ponctuelles (Soleil réduit, R2 ; catalogue, R3).
+        // `tonemap` : exposition, bloom, tonemapping (R2) ; `overlay` dessine dans la couche de glyphes qu'il compose.
+        let settings = Arc::new(PostSettings::default());
+        let exposure = ExposureBuffer::new(&gpu.device);
+        let glyph_formats = TargetFormats {
+            hdr: GLYPH_FORMAT,
+            ..formats
+        };
+        let atmosphere = Arc::new(AtmosphereResources::new(gpu, atmosphere_def));
         let mut planets = PlanetsPass::new(gpu, &formats)?;
         if let Some(assets) = assets {
             planets.load_textures(gpu, &assets.join("textures"));
         }
+        planets.set_ground_illumination(gpu, atmosphere.ground_illumination_view());
         let mut passes: Vec<Box<dyn RenderPass>> = vec![
-            Box::new(NoopPass::new(PASS_NAMES[0])),
+            Box::new(AtmosphereLutPass::new(gpu, Arc::clone(&atmosphere))?),
             Box::new(planets),
-            Box::new(NoopPass::new(PASS_NAMES[2])),
-            Box::new(NoopPass::new(PASS_NAMES[3])),
-            Box::new(OverlayPass::new(gpu, &formats)?),
-            Box::new(NoopPass::new(PASS_NAMES[5])),
+            Box::new(AtmospherePass::new(gpu, &formats, atmosphere)?),
+            Box::new(StarsPass::new(gpu, &formats, Arc::clone(&settings))?),
+            Box::new(OverlayPass::new(gpu, &glyph_formats)?),
+            Box::new(TonemapPass::new(
+                gpu,
+                &formats,
+                exposure.clone(),
+                Arc::clone(&settings),
+            )?),
         ];
         let targets = RenderTargets::new(&gpu.device, size);
+        let glyph_layer = make_glyph_layer(&gpu.device, targets.size());
         for pass in &mut passes {
             pass.resize(gpu, targets.size(), &formats);
+            pass.set_glyph_layer(&glyph_layer.1);
         }
         let profiler = TimestampProfiler::new(&gpu.device, &gpu.queue);
         let blit = BlitPass::new(gpu, &formats)?;
         Ok(Self {
             passes,
             targets,
+            settings,
+            exposure,
+            glyph_layer,
             profiler,
             formats,
             blit,
@@ -299,8 +358,48 @@ impl FrameGraph {
 
     pub fn resize(&mut self, gpu: &GpuContext, size: [u32; 2]) {
         self.targets = RenderTargets::new(&gpu.device, size);
+        self.glyph_layer = make_glyph_layer(&gpu.device, self.targets.size());
         for pass in &mut self.passes {
             pass.resize(gpu, self.targets.size(), &self.formats);
+            pass.set_glyph_layer(&self.glyph_layer.1);
+        }
+    }
+
+    /// Réglages de l'appareil (compensation d'exposition, bloom), modifiables depuis un autre fil.
+    pub fn settings(&self) -> &Arc<PostSettings> {
+        &self.settings
+    }
+
+    /// Tampon d'état de l'exposition de la frame (relecture de diagnostic : `ExposureBuffer::read`).
+    pub fn exposure(&self) -> &ExposureBuffer {
+        &self.exposure
+    }
+
+    /// Cible HDR (luminance x pré-exposition, `Rgba16Float`) : relecture des tests et des mesures.
+    pub fn hdr_texture(&self) -> &wgpu::Texture {
+        &self.targets.hdr
+    }
+
+    /// Enregistre un matériau de substitution (albédo uniforme, bande d'anneaux) pour `key` : bancs de mesure (B6, anneaux).
+    pub fn register_material(
+        &mut self,
+        gpu: &GpuContext,
+        key: &str,
+        albedo: Option<&crate::planet::texture::TextureImage>,
+        rings: Option<(
+            crate::rings::RingSpec,
+            &crate::planet::texture::TextureImage,
+        )>,
+    ) {
+        for pass in &mut self.passes {
+            pass.register_material(gpu, key, albedo, rings);
+        }
+    }
+
+    /// Remplace les étoiles de la passe `stars`.
+    pub fn set_stars(&mut self, gpu: &GpuContext, stars: &[crate::frame::StarDraw]) {
+        for pass in &mut self.passes {
+            pass.set_stars(gpu, stars);
         }
     }
 
@@ -414,11 +513,7 @@ impl FrameGraph {
                     label: Some("present"),
                 })
         };
-        // La copie de secours remplace `tonemap` et efface elle-même la swapchain en la réécrivant en entier.
-        if !self.passes[TONEMAP_SLOT].is_placeholder() {
-            let _wgpu = zone(Zone::Wgpu);
-            Self::clear_swapchain(&mut encoder, swapchain_view);
-        }
+        // `tonemap` (ou la copie de secours) réécrit la swapchain en entier : aucun effacement séparé.
         let slot = scene.slot;
         let mut commands = scene.commands;
         self.record_slots(
@@ -577,31 +672,12 @@ impl FrameGraph {
             multiview_mask: None,
         });
     }
-
-    /// Efface la swapchain avant `tonemap`.
-    fn clear_swapchain(encoder: &mut wgpu::CommandEncoder, swapchain_view: &wgpu::TextureView) {
-        let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("clear_swapchain"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: swapchain_view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(SWAPCHAIN_CLEAR),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: None,
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pass::NoopPass;
 
     #[test]
     fn ui_is_the_last_slot() {

@@ -118,7 +118,7 @@ fn uniform(w: u32, h: u32, rgb: [u8; 3], srgb: bool) -> TextureImage {
 }
 
 fn pass_with(gpu: &crate::device::GpuContext, key: &str, image: &TextureImage) -> PlanetsPass {
-    let mut pass = PlanetsPass::new(gpu, &formats()).expect("passe planètes");
+    let mut pass = super::gpu_tests::unit_planets(gpu);
     pass.register_texture(gpu, key, image).expect("texture");
     pass
 }
@@ -312,7 +312,7 @@ fn the_longitude_seam_does_not_pick_a_blurry_mip() {
 fn untextured_materials_keep_their_flat_colour() {
     // Clé de test : texture blanche, la couleur vient de la clé (rendu de T-E1 inchangé).
     let gpu = context();
-    let mut pass = PlanetsPass::new(&gpu, &formats()).expect("passe");
+    let mut pass = super::gpu_tests::unit_planets(&gpu);
     let bodies = [BodyDraw {
         key: 1,
         position: pos(DVec3::new(0.0, 0.0, -3000.0)),
@@ -391,10 +391,7 @@ fn ring_strip() -> TextureImage {
 fn rings_are_drawn_in_their_extent_and_hidden_by_the_planet() {
     // R = 1000, anneaux de 2R à 3R ; u < 0,5 opaque : r dans [2R ; 2,5R[ visible, [2,5R ; 3R] transparent.
     let gpu = context();
-    let spec = RingSpec {
-        inner_m: 2000.0,
-        outer_m: 3000.0,
-    };
+    let spec = RingSpec::uniform(2000.0, 3000.0, 2.9, 2.0);
     let planet = uniform(2, 1, [120, 120, 120], true);
     let mut ringed = pass_with(&gpu, "saturn", &planet);
     ringed
@@ -443,10 +440,7 @@ fn rings_are_drawn_in_their_extent_and_hidden_by_the_planet() {
 fn rings_follow_the_enlarged_scale_and_the_body_orientation() {
     // Un anneau agrandi x2 atteint un point (r = 3,2 R réel) qui était hors de l'étendue à l'échelle réelle.
     let gpu = context();
-    let spec = RingSpec {
-        inner_m: 1500.0,
-        outer_m: 3000.0,
-    };
+    let spec = RingSpec::uniform(1500.0, 3000.0, 2.9, 2.0);
     let mut pass = pass_with(&gpu, "saturn", &uniform(2, 1, [120, 120, 120], true));
     pass.register_rings(&gpu, "saturn", spec, &opaque_strip())
         .expect("anneaux");
@@ -539,7 +533,7 @@ fn points_and_markers_never_open_the_planets_pass() {
     // CA-10 : la passe `planets` n'est pas ouverte quand aucun corps ne couvre un pixel, même avec des points et des
     // marqueurs visibles ; c'est la passe `overlay` qui s'ouvre, et seulement s'il y a quelque chose à y dessiner.
     let gpu = context();
-    let mut planets = PlanetsPass::new(&gpu, &formats()).expect("passe");
+    let mut planets = super::gpu_tests::unit_planets(&gpu);
     let mut overlay = OverlayPass::new(&gpu, &formats()).expect("overlay");
     let cam = camera(DVec3::ZERO, DVec3::NEG_Z);
     let empty = Scene::lit_from_camera(cam, &[]);
@@ -569,7 +563,7 @@ fn points_and_markers_never_open_the_planets_pass() {
 #[test]
 fn ten_thousand_points_are_one_draw_and_all_land_on_screen() {
     let gpu = context();
-    let mut pass = PlanetsPass::new(&gpu, &formats()).expect("passe");
+    let mut pass = super::gpu_tests::unit_planets(&gpu);
     let cam = camera(DVec3::ZERO, DVec3::NEG_Z);
     let points: Vec<UniversePos> = (0..10_000u32)
         .map(|i| {
@@ -647,7 +641,7 @@ fn markers_are_fixed_size_glyphs_drawn_over_everything() {
 #[test]
 fn off_screen_and_behind_markers_are_skipped() {
     let gpu = context();
-    let mut pass = PlanetsPass::new(&gpu, &formats()).expect("passe");
+    let mut pass = super::gpu_tests::unit_planets(&gpu);
     let cam = camera(DVec3::ZERO, DVec3::NEG_Z);
     let far_left = MarkerDraw {
         position: pos(DVec3::new(-1.0e6, 0.0, -1000.0)),
@@ -681,7 +675,7 @@ fn textures_wider_than_the_device_limit_are_refused_without_panicking() {
         layers: 1,
         levels: vec![vec![0; width as usize * 4]],
     };
-    let mut pass = PlanetsPass::new(&gpu, &formats()).expect("passe");
+    let mut pass = super::gpu_tests::unit_planets(&gpu);
     let err = pass
         .register_texture(&gpu, "huge", &image)
         .expect_err("refusée");
@@ -704,7 +698,7 @@ fn a_compressed_texture_whose_base_size_is_not_a_block_multiple_is_refused_clean
         layers: 1,
         levels: vec![vec![0; 2 * 2 * 16], vec![0; 16], vec![0; 16], vec![0; 16]],
     };
-    let mut pass = PlanetsPass::new(&gpu, &formats()).expect("passe");
+    let mut pass = super::gpu_tests::unit_planets(&gpu);
     let err = pass
         .register_texture(&gpu, "odd", &image)
         .expect_err("refusée");
@@ -779,7 +773,7 @@ fn a_ktx2_claiming_more_mip_levels_than_its_size_allows_is_refused_and_the_next_
     let dir = std::env::temp_dir().join(format!("pandora-r1-levels-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("dossier");
     std::fs::write(dir.join("hostile.ktx2"), &bytes).expect("fichier");
-    let mut pass = PlanetsPass::new(&gpu, &formats()).expect("passe");
+    let mut pass = super::gpu_tests::unit_planets(&gpu);
     let report = pass.load_textures(&gpu, &dir);
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(report.failed.len(), 1, "{report:?}");
@@ -829,7 +823,7 @@ fn ktx2_files_in_the_textures_directory_are_loaded_and_bad_ones_skipped() {
     std::fs::write(dir.join("mars.ktx2"), mars).expect("mars");
     std::fs::write(dir.join("broken.ktx2"), b"pas un ktx2").expect("broken");
     std::fs::write(dir.join("notes.txt"), b"ignore").expect("notes");
-    let mut pass = PlanetsPass::new(&gpu, &formats()).expect("passe");
+    let mut pass = super::gpu_tests::unit_planets(&gpu);
     let report = pass.load_textures(&gpu, &dir);
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(report.loaded, vec!["mars".to_owned()], "{report:?}");
@@ -1016,7 +1010,7 @@ fn generated_textures_in_assets_load_and_upload_when_present() {
         return;
     }
     let gpu = context();
-    let mut pass = PlanetsPass::new(&gpu, &formats()).expect("passe");
+    let mut pass = super::gpu_tests::unit_planets(&gpu);
     let report = pass.load_textures(&gpu, &dir);
     assert!(
         report.failed.is_empty(),
@@ -1074,7 +1068,7 @@ fn illustration_shots_when_requested() {
     }
     std::fs::create_dir_all(&dir).expect("dossier");
     let gpu = context();
-    let mut planets = PlanetsPass::new(&gpu, &formats()).expect("passe");
+    let mut planets = super::gpu_tests::unit_planets(&gpu);
     let report = planets.load_textures(&gpu, &assets);
     eprintln!(
         "textures chargées : {:?}, refusées : {:?}",

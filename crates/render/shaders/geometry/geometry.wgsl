@@ -41,7 +41,7 @@ fn vs_main(in: VsIn) -> VsOut {
 }
 
 fn shade(normal: vec3<f32>) -> f32 {
-    let lambert = 0.03 + 0.97 * max(dot(normalize(normal), instance.light.xyz), 0.0);
+    let lambert = max(dot(normalize(normal), instance.light.xyz), 0.0);
     return mix(1.0, lambert, instance.params.x);
 }
 

@@ -4,9 +4,17 @@
 // bord intérieur, 1 au bord extérieur). Mélange à alpha pré-multiplié ; la profondeur du plan est testée contre celle
 // des planètes (une planète masque la partie des anneaux qui est derrière elle) mais n'est pas écrite.
 //
-// Éclairage : face éclairée (caméra et Soleil du même côté du plan) : albédo x cosinus d'incidence ; face non éclairée :
-// seule la lumière transmise subsiste, ici une fraction fixe (TRANSMITTED) du cosinus. Pas d'ombre de la planète sur les
-// anneaux ni des anneaux sur la planète : ombres et éclipses relèvent d'EF-04b.
+// Éclairage : couche classique à diffusion simple, [cuzzi-filacchione-marouf-2018] éq. 3.5 et 3.6 (d'après Chandrasekhar
+// 1960), paramètres ajustés sur [salo-french-2010] Table 5 (docs/physics/rendu-photometrie.md § 2). Par zone (C, B, division
+// de Cassini, A) : ϖP (produit albédo de diffusion simple x fonction de phase, α = 6°) et τ (profondeur optique normale).
+// La bande de texture ne donne que le détail radial : ϖP(r) = ϖP x Y_tex(r) / <Y_tex>, τ(r) = τ x alpha_tex(r) / <alpha_tex>
+// (les moyennes sont celles de la zone, calculées hors ligne). Face éclairée :
+//   I/F = ϖP mu0 / (4 (mu0 + mu)) [1 - exp(-τ (1/mu0 + 1/mu))],
+// face non éclairée :
+//   I/F = ϖP mu0 / (4 (mu0 - mu)) [exp(-τ/mu0) - exp(-τ/mu)]   (limite mu -> mu0 : ϖP τ exp(-τ/mu0) / (4 mu0)),
+// luminance L = (I/F) E / pi (E / pi x pré-exposition est `light.w`), opacité vue de la caméra 1 - exp(-τ/mu) : la couche
+// émet L et laisse passer exp(-τ/mu) du fond (mélange à alpha pré-multiplié, sans reproduire L par alpha). Domaine : α <= 6°.
+// Pas d'ombre de la planète sur les anneaux ni des anneaux sur la planète : ombres et éclipses relèvent d'EF-04b.
 
 struct View {
     tan_half: vec2<f32>,
@@ -26,10 +34,15 @@ struct VsIn {
     @location(0) center_outer: vec4<f32>,
     // xyz : normale du plan (repère vue, unitaire) ; w : rayon intérieur (m).
     @location(1) axis_inner: vec4<f32>,
-    // xyz : direction vers la lumière (repère vue) ; w : inutilisé.
+    // xyz : direction vers la lumière (repère vue) ; w : éclairement x pré-exposition / pi.
     @location(2) light: vec4<f32>,
     // Rectangle NDC : xy = coin min, zw = coin max.
     @location(3) rect: vec4<f32>,
+    // Zones C, B, Cassini, A : (ϖP / <Y_tex>, τ / <alpha_tex>, borne u de la zone, 0).
+    @location(4) layer0: vec4<f32>,
+    @location(5) layer1: vec4<f32>,
+    @location(6) layer2: vec4<f32>,
+    @location(7) layer3: vec4<f32>,
 };
 
 struct VsOut {
@@ -38,6 +51,10 @@ struct VsOut {
     @location(1) @interpolate(flat) center_outer: vec4<f32>,
     @location(2) @interpolate(flat) axis_inner: vec4<f32>,
     @location(3) @interpolate(flat) light: vec4<f32>,
+    @location(4) @interpolate(flat) layer0: vec4<f32>,
+    @location(5) @interpolate(flat) layer1: vec4<f32>,
+    @location(6) @interpolate(flat) layer2: vec4<f32>,
+    @location(7) @interpolate(flat) layer3: vec4<f32>,
 };
 
 @vertex
@@ -50,6 +67,10 @@ fn vs_main(in: VsIn) -> VsOut {
     out.center_outer = in.center_outer;
     out.axis_inner = in.axis_inner;
     out.light = in.light;
+    out.layer0 = in.layer0;
+    out.layer1 = in.layer1;
+    out.layer2 = in.layer2;
+    out.layer3 = in.layer3;
     return out;
 }
 
@@ -58,8 +79,30 @@ struct FsOut {
     @builtin(frag_depth) depth: f32,
 };
 
-// Fraction de la lumière transmise vers la face non éclairée.
-const TRANSMITTED: f32 = 0.15;
+// Zone de la coordonnée radiale u : (ϖP / <Y>, τ / <alpha>).
+fn layer_at(in: VsOut, u: f32) -> vec2<f32> {
+    if (u < in.layer0.z) {
+        return in.layer0.xy;
+    }
+    if (u < in.layer1.z) {
+        return in.layer1.xy;
+    }
+    if (u < in.layer2.z) {
+        return in.layer2.xy;
+    }
+    return in.layer3.xy;
+}
+
+// I/F de la couche (éq. 3.5 / 3.6), `varpi` par canal.
+fn ring_i_over_f(varpi: vec3<f32>, tau: f32, mu0: f32, mu: f32, lit: bool) -> vec3<f32> {
+    if (lit) {
+        return varpi * (mu0 / (4.0 * (mu0 + mu))) * (1.0 - exp(-tau * (1.0 / mu0 + 1.0 / mu)));
+    }
+    if (abs(mu0 - mu) < 1.0e-4 * mu0) {
+        return varpi * (tau * exp(-tau / mu0) / (4.0 * mu0));
+    }
+    return varpi * (mu0 / (4.0 * (mu0 - mu))) * (exp(-tau / mu0) - exp(-tau / mu));
+}
 
 @fragment
 fn fs_main(in: VsOut) -> FsOut {
@@ -85,11 +128,16 @@ fn fs_main(in: VsOut) -> FsOut {
     let cam_side = sign(-dot(c, n));
     let sun_cos = dot(n, in.light.xyz);
     let same_side = cam_side * sun_cos > 0.0;
-    let incidence = abs(sun_cos);
-    let lit = select(TRANSMITTED * incidence, incidence, same_side);
-    let alpha = sample.a;
+    // Cosinus depuis la normale : incidence (Soleil) et émergence (caméra), bornés pour un Soleil ou une vue rasants.
+    let mu0 = max(abs(sun_cos), 1.0e-4);
+    let mu = max(abs(denom), 1.0e-4);
+    let k = layer_at(in, u);
+    let varpi = sample.rgb * k.x;
+    let tau = k.y * sample.a;
+    let radiance = ring_i_over_f(varpi, tau, mu0, mu, same_side) * in.light.w;
+    let alpha = 1.0 - exp(-tau / mu);
     var out: FsOut;
-    out.color = vec4<f32>(sample.rgb * lit * alpha, alpha);
+    out.color = vec4<f32>(radiance, alpha);
     out.depth = view.near / max(-hit.z, view.near);
     return out;
 }

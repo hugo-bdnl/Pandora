@@ -25,6 +25,8 @@
 mod footprint;
 #[cfg(test)]
 mod gpu_tests;
+#[cfg(test)]
+mod guard_tests;
 pub mod library;
 #[cfg(test)]
 mod r1_gpu_tests;
@@ -39,6 +41,7 @@ use pandora_coords::UniversePos;
 
 use self::library::MaterialLibrary;
 use self::view::{ViewBinding, ViewUniform};
+use crate::photometry;
 use crate::rings::RingsRenderer;
 
 use crate::depth::DEPTH_COMPARE;
@@ -62,7 +65,7 @@ const MESH_CULL_MAX_BODIES: usize = 256;
 /// Capacité initiale du tampon d'instances.
 const INITIAL_CAPACITY: usize = 32;
 
-/// Données par corps lues comme attributs d'instance (80 octets).
+/// Données par corps lues comme attributs d'instance (96 octets).
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct SphereInstance {
@@ -76,15 +79,23 @@ struct SphereInstance {
     rect: [f32; 4],
     /// Quaternion (x, y, z, w) : repère « sphère » du corps -> repère vue.
     orientation: [f32; 4],
+    /// Photométrie (R2) : x = éclairement x pré-exposition / pi (surface lambertienne), y = luminance du centre du disque
+    /// x pré-exposition (Soleil), z = luminance maximale des lumières nocturnes x pré-exposition, w = tuiles de la
+    /// texture nocturne (0 : aucune).
+    photo: [f32; 4],
 }
 
-const INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![
+const INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
     0 => Float32x4,
     1 => Float32x4,
     2 => Float32x4,
     3 => Float32x4,
     4 => Float32x4,
+    5 => Float32x4,
 ];
+
+/// Clé de matériau du Soleil : seul corps émissif (sa luminance vient de `photometry`, pas d'une texture).
+pub const SUN_MATERIAL_KEY: &str = "sun";
 
 /// Un corps dessiné : son rectangle de ciseau et sa texture (l'instance a le même indice).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -120,9 +131,46 @@ pub struct PlanetsPass {
     mesh_count: usize,
     /// Passes de rendu ouvertes depuis la creation (preuve que rien n'est ouvert quand rien n'est visible).
     passes_opened: u64,
+    /// `Some(k)` : valeur stockée de l'éclairement lambertien `E x P / pi` imposée à tous les corps (tests de R1 :
+    /// `k = 1` redonne albédo x cosinus). `None` : photométrie physique.
+    lambert_override: Option<f32>,
+    /// Table d'éclairement du sol des corps à atmosphère (groupe 2 du pipeline des sphères). `installed` : vraie table
+    /// (`set_ground_illumination`) ; sinon une table factice, jamais lue (le drapeau des instances reste à 0).
+    ground_layout: wgpu::BindGroupLayout,
+    ground_sampler: wgpu::Sampler,
+    ground_group: wgpu::BindGroup,
+    ground_installed: bool,
+    /// Corps à atmosphère dessinés SANS table d'éclairement du sol installée : leur sol n'est alors atténué par rien
+    /// (la passe atmosphère n'atténue plus le sol). Compté et journalisé (garde-fou : jamais de dégradation silencieuse).
+    unattenuated_atmosphere_bodies: std::sync::atomic::AtomicU64,
+}
+
+/// Sort de l'atténuation atmosphérique du sol d'un corps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GroundAttenuation {
+    /// Pas d'atmosphère : rien à atténuer.
+    NotApplicable,
+    /// Table installée : le sol est atténué par la table.
+    Table,
+    /// Atmosphère mais aucune table : sol NON atténué (erreur de montage du graphe).
+    MissingTable,
+}
+
+pub(crate) fn ground_attenuation(table_installed: bool, has_atmosphere: bool) -> GroundAttenuation {
+    match (has_atmosphere, table_installed) {
+        (false, _) => GroundAttenuation::NotApplicable,
+        (true, true) => GroundAttenuation::Table,
+        (true, false) => GroundAttenuation::MissingTable,
+    }
 }
 
 impl PlanetsPass {
+    /// Nombre de dessins de corps à atmosphère faits sans table d'éclairement du sol (doit rester 0 en production).
+    pub fn unattenuated_atmosphere_bodies(&self) -> u64 {
+        self.unattenuated_atmosphere_bodies
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     pub fn new(gpu: &GpuContext, formats: &TargetFormats) -> PassResult<Self> {
         let meshes = GeometryRenderer::new(gpu, formats.hdr)?;
         let library = MaterialLibrary::new(gpu);
@@ -145,9 +193,62 @@ impl PlanetsPass {
             label: Some("planets-sphere"),
             source: wgpu::ShaderSource::Wgsl(SHADER.into()),
         });
+        let ground_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("planets-ground"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+        let ground_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("planets-ground"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        let dummy = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("planets-ground-dummy"),
+            size: wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba16Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let ground_group = Self::make_ground_group(
+            device,
+            &ground_layout,
+            &ground_sampler,
+            &dummy.create_view(&wgpu::TextureViewDescriptor::default()),
+        );
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("planets"),
-            bind_group_layouts: &[Some(&view.layout), Some(&library.layout)],
+            bind_group_layouts: &[
+                Some(&view.layout),
+                Some(&library.layout),
+                Some(&ground_layout),
+            ],
             immediate_size: 0,
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -204,7 +305,48 @@ impl PlanetsPass {
             mesh_scratch: Vec::new(),
             mesh_count: 0,
             passes_opened: 0,
+            lambert_override: None,
+            ground_layout,
+            ground_sampler,
+            ground_group,
+            ground_installed: false,
+            unattenuated_atmosphere_bodies: std::sync::atomic::AtomicU64::new(0),
         }
+    }
+
+    fn make_ground_group(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        sampler: &wgpu::Sampler,
+        view: &wgpu::TextureView,
+    ) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("planets-ground"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        })
+    }
+
+    /// Installe la table d'éclairement du sol (`AtmosphereResources::ground_illumination_view`) : les corps à atmosphère
+    /// (`atmosphere::def_for`) sont alors éclairés par `albédo x S(mu)` (transmittance du Soleil et ciel inclus).
+    pub fn set_ground_illumination(&mut self, gpu: &GpuContext, view: &wgpu::TextureView) {
+        self.ground_group =
+            Self::make_ground_group(&gpu.device, &self.ground_layout, &self.ground_sampler, view);
+        self.ground_installed = true;
+    }
+
+    /// Impose la valeur stockée `E x P / pi` de tous les corps lambertiens (tests : `Some(1.0)` = albédo x cosinus).
+    pub fn set_lambert_override(&mut self, value: Option<f32>) {
+        self.lambert_override = value;
     }
 
     /// Table des matériaux (textures d'albédo et anneaux).
@@ -317,6 +459,17 @@ impl PlanetsPass {
             let center = to_view * UniversePos::delta_m(camera.position, body.position);
             let radius_m =
                 crate::frame::displayed_radius_m(body.radius_m, f.radius_scale, center.length());
+            // Soleil de moins de 2 px : source ponctuelle de la passe `stars`, jamais les deux (CA-62 a).
+            if body.material.0 == SUN_MATERIAL_KEY
+                && !photometry::sun_is_resolved(
+                    radius_m,
+                    center.length(),
+                    camera.fov_y_rad,
+                    self.size_px[1],
+                )
+            {
+                continue;
+            }
             let Some(scissor) = sphere_footprint(center, radius_m, tan_half, self.size_px) else {
                 continue;
             };
@@ -333,7 +486,10 @@ impl PlanetsPass {
             } else {
                 (style.color, f32::from(u8::from(!style.flat)))
             };
+            let is_sun = body.material.0 == SUN_MATERIAL_KEY;
+            let shade = if is_sun { 2.0 } else { shade };
             let to_sun = UniversePos::delta_m(body.position, f.sun);
+            let photo = self.photometry(&body.material.0, texture, to_sun.length(), is_sun);
             let light_world = if to_sun.length_squared() > 0.0 {
                 to_sun.normalize()
             } else {
@@ -362,9 +518,58 @@ impl PlanetsPass {
                     orientation.z as f32,
                     orientation.w as f32,
                 ],
+                photo,
             });
             self.draws.push(SphereDraw { scissor, texture });
         }
+    }
+
+    /// Photométrie d'un corps (`SphereInstance::photo`).
+    fn photometry(
+        &self,
+        key: &str,
+        texture: Option<usize>,
+        sun_distance_m: f64,
+        is_sun: bool,
+    ) -> [f32; 4] {
+        if is_sun {
+            let centre = photometry::sun_disc_center_luminance() * photometry::HDR_PRE_EXPOSURE;
+            return [0.0, centre as f32, 0.0, 0.0];
+        }
+        let distance = if sun_distance_m > 0.0 {
+            sun_distance_m
+        } else {
+            photometry::AU_M
+        };
+        let lambert = self
+            .lambert_override
+            .unwrap_or_else(|| photometry::lambert_hdr_scale(distance) as f32);
+        let night_tiles = if texture.is_some() {
+            self.library.night_tiles(key)
+        } else {
+            0
+        };
+        let night = if night_tiles > 0 {
+            (photometry::NIGHT_LIGHTS_MAX_CD_M2 * photometry::HDR_PRE_EXPOSURE) as f32
+        } else {
+            0.0
+        };
+        let state = ground_attenuation(
+            self.ground_installed,
+            crate::atmosphere::def_for(key).is_some(),
+        );
+        if state == GroundAttenuation::MissingTable
+            && self
+                .unattenuated_atmosphere_bodies
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+                == 0
+        {
+            log::error!(
+                "corps à atmosphère « {key} » dessiné sans table d'éclairement du sol (set_ground_illumination non appelé) :                  sol non atténué par l'atmosphère"
+            );
+        }
+        let atmosphere = f32::from(u8::from(state == GroundAttenuation::Table));
+        [lambert, atmosphere, night, night_tiles as f32]
     }
 
     /// Prépare `GeometryRenderer` pour les cubes et quadrilatères retenus. Quand tous les corps de la frame le sont
@@ -426,6 +631,23 @@ impl RenderPass for PlanetsPass {
         self.size_px = size;
     }
 
+    fn register_material(
+        &mut self,
+        gpu: &GpuContext,
+        key: &str,
+        albedo: Option<&texture::TextureImage>,
+        rings: Option<(crate::rings::RingSpec, &texture::TextureImage)>,
+    ) {
+        if let Some(image) = albedo {
+            self.register_texture(gpu, key, image)
+                .expect("albédo de substitution");
+        }
+        if let Some((spec, image)) = rings {
+            self.register_rings(gpu, key, spec, image)
+                .expect("anneaux de substitution");
+        }
+    }
+
     fn prepare(&mut self, gpu: &GpuContext, frame: &FrameInputs<'_>) {
         {
             let _ours = zone(Zone::Ours);
@@ -441,7 +663,13 @@ impl RenderPass for PlanetsPass {
             // Anneaux : code Pandora (projection, tampons) ; leurs écritures de tampon sont
             // comptées dans « notre code » comme celles de `GeometryRenderer`.
             let _ours = zone(Zone::Ours);
-            self.rings.prepare(gpu, frame, &self.library, self.size_px);
+            self.rings.prepare(
+                gpu,
+                frame,
+                &self.library,
+                self.size_px,
+                self.lambert_override,
+            );
         }
     }
 
@@ -488,6 +716,7 @@ impl RenderPass for PlanetsPass {
         if !self.draws.is_empty() {
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.view.bind_group, &[]);
+            pass.set_bind_group(2, &self.ground_group, &[]);
             pass.set_vertex_buffer(0, self.instance_buffer.slice(..));
             for (index, draw) in self.draws.iter().enumerate() {
                 let r = draw.scissor;
@@ -524,8 +753,8 @@ mod tests {
     }
 
     #[test]
-    fn sphere_instance_is_80_bytes() {
-        assert_eq!(std::mem::size_of::<SphereInstance>(), 80);
+    fn sphere_instance_is_96_bytes() {
+        assert_eq!(std::mem::size_of::<SphereInstance>(), 96);
     }
 
     /// Miroir CPU de l'intersection du shader (mêmes opérations en f32) : normale de surface au point vu.

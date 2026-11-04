@@ -3,8 +3,11 @@
 //! ms hors champ) ; la passe n'est ouverte que s'il y a au moins un point ou un marqueur à dessiner.
 //!
 //! La profondeur est attachée en lecture seule : les points sont masqués par les planètes, les marqueurs l'ignorent.
-//! Limite : dessinés dans la cible HDR avant `tonemap`, leur luminosité dépend de l'exposition tant que R2 n'a pas
-//! livré le tonemapping (à déplacer après lui à ce moment).
+//!
+//! R2 : points et marqueurs sont des glyphes d'interface, pas des objets lumineux (aucune photométrie, CA-62 d). Dans le
+//! graphe, ils sont dessinés dans une COUCHE DE GLYPHES en valeurs d'affichage (RGBA8 prémultipliée, `set_layer`) que
+//! `tonemap` compose APRÈS l'exposition : leur aspect ne dépend pas de l'exposition. Sans couche (tests de R1), ils
+//! sont dessinés dans la cible partagée comme avant.
 
 use crate::device::GpuContext;
 use crate::markers::MarkersRenderer;
@@ -19,6 +22,10 @@ pub struct OverlayPass {
     markers: MarkersRenderer,
     size_px: [u32; 2],
     passes_opened: u64,
+    /// Couche de glyphes (cible propre) ; `None` : cible partagée de la frame.
+    layer: Option<wgpu::TextureView>,
+    /// Vrai si la couche contient des glyphes de la frame précédente (elle doit être effacée).
+    layer_dirty: bool,
 }
 
 impl OverlayPass {
@@ -31,7 +38,16 @@ impl OverlayPass {
             markers,
             size_px: [1, 1],
             passes_opened: 0,
+            layer: None,
+            layer_dirty: false,
         })
+    }
+
+    /// Dessine désormais dans `view` (RGBA8 prémultipliée, valeurs d'affichage) au lieu de la cible HDR. Les pipelines
+    /// doivent avoir été construits avec ce format (`TargetFormats::hdr`).
+    pub fn set_layer(&mut self, view: wgpu::TextureView) {
+        self.layer = Some(view);
+        self.layer_dirty = true;
     }
 
     /// Points et marqueurs retenus cette frame.
@@ -59,7 +75,11 @@ impl RenderPass for OverlayPass {
     }
 
     fn will_record(&self) -> bool {
-        self.visible_count() > 0
+        self.visible_count() > 0 || (self.layer.is_some() && self.layer_dirty)
+    }
+
+    fn set_glyph_layer(&mut self, view: &wgpu::TextureView) {
+        self.set_layer(view.clone());
     }
 
     fn resize(&mut self, _gpu: &GpuContext, size: [u32; 2], _formats: &TargetFormats) {
@@ -79,19 +99,26 @@ impl RenderPass for OverlayPass {
         targets: &FrameTargets<'_>,
         encoder: &mut wgpu::CommandEncoder,
     ) {
-        if self.visible_count() == 0 {
+        if !self.will_record() {
             return;
         }
+        let drawing = self.visible_count() > 0;
+        // Couche propre : effacée à chaque ouverture ; cible partagée : chargée.
+        let (view, load) = match &self.layer {
+            Some(layer) => (layer, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)),
+            None => (targets.hdr_view, wgpu::LoadOp::Load),
+        };
+        self.layer_dirty = drawing && self.layer.is_some();
         self.passes_opened += 1;
         let _wgpu = zone(Zone::Wgpu);
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("overlay"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: targets.hdr_view,
+                view,
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Load,
+                    load,
                     store: wgpu::StoreOp::Store,
                 },
             })],

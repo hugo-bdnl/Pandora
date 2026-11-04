@@ -261,6 +261,46 @@ les ≈ 52 `f64` de l'ADR-0015 plus le massif et les indices locaux) ; 68 % du p
 l'historique puis le récent cèdent, l'ancre et les 10 événements restent, et un retour arrière retombe sur un snapshot
 antérieur avec un état bit-identique à une avance directe.
 
+## Banc B6 : atmosphère (R2)
+
+Test `crates/render/tests/b6_atmosphere.rs`, seuils `TOL-43` à `TOL-45`. Modèle et verdict sur la référence :
+[rendu-photometrie.md § 1](rendu-photometrie.md#1-atmosphère--ce-que-b6-valide-et-ce-quil-ne-valide-pas).
+Contrôle hors dépôt de la référence : `tools/physics-lab/r2_b6_reference_noise.py` (portage Python, accord 0,8 à 0,9 %
+avec la référence Rust, dans le bruit).
+
+Règles communes :
+
+- Atmosphère `atmosphere::EARTH`, Soleil à 1 au, champ 90°, 256 × 256 px, lecture du tampon HDR avant tonemapping,
+  divisée par `sun_illuminance_lux(1 au) × HDR_PRE_EXPOSURE` (luminance par unité d'éclairement solaire, sr⁻¹).
+- La direction de référence est celle du **centre du pixel lu** (ligne arrondie), pas l'angle visé ; le libellé du cas
+  donne l'angle réellement évalué. Pas de MSAA ni de filtrage temporel sur le tampon lu.
+- La référence renvoie la moyenne **et** l'erreur-type par canal (variance des chemins / N) ; le test l'imprime et
+  refuse un cas où `σ_MC(Y) > 1 %` ou `σ_MC(canal) > 2 %`. Graine fixe : résultat déterministe.
+- Rapport : une ligne par cas : géométrie réelle, Y rendu, Y référence, écart Y et RVB, `σ_MC`, seuil, PASS/FAIL.
+
+| Cas | Géométrie | Chemins | Seuil |
+|---|---|---|---|
+| Ciel depuis le sol | Caméra à 0,5 km ; Soleil à z = 30°, 75°, 88° dans le plan de visée ; sites 5°, 30°, 45° (pour un site > 45°, incliner la caméra : le champ de 90° borne le site à 45°) | 60 000 suffisent (`σ_MC(Y)` ≤ 0,8 %) | `TOL-43` |
+| Limbe | Caméra à 400 km ; Soleil à z = 60° ; hauteurs tangentes ~ 10, 25, 55 km | 60 000 pour 10 et 25 km ; **≥ 10⁶** pour 55 km | `TOL-44` |
+| Sol à travers l'atmosphère | Caméra à 400 km ; corps de rayon `ground_radius_km` avec un matériau de test **uniforme** (albédo `ground_albedo` sur les trois canaux, pas de lumières nocturnes), Soleil à z = 30°, 60°, 80° au point visé ; visée au sol (angle entre la normale locale et la direction vers la caméra) 0° et 60°, dans le plan Soleil–caméra–centre ; même référence (`reference::radiance`, qui suit les rebonds au sol) | 10 000 (`σ_MC(Y)` 0,5 à 1,6 % à 6 000 chemins, mesuré) | `TOL-45` |
+
+Cas `TOL-45` : le pixel lu doit tomber sur le sol (vérifier `t_geom < t_top` et `|r − R_sol| < 5 × 10⁻⁴ R_sol`, la
+condition de `atmosphere.part.wgsl`), et le matériau uniforme doit passer par le même chemin de rendu que la Terre
+(planète éclairée, puis passe atmosphère). Contrôle de cohérence à imprimer : avec `ground_albedo = 0`, l'écart redevient
+celui de la diffusion du trajet seule (même ordre que `TOL-44`) ; l'écart propre au sol est la différence des deux.
+
+## Anneaux de Saturne (R2)
+
+Test `crates/render/tests/r2_rings.rs`, seuils `TOL-46` et `TOL-47`, modèle : [rendu-photometrie.md § 2.2](rendu-photometrie.md#22-loi-recommandée--couche-classique-à-diffusion-simple).
+
+- `TOL-47` (shader contre formule) : bande uniforme par zone, comme aujourd'hui ; I/F rendu contre `ring_i_over_f` en f64
+  avec les ϖP et τ effectifs (quantification 8 bits comprise).
+- `TOL-46` (produit contre mesure) : **bande livrée** (celle que charge le produit), Soleil et caméra à la même élévation
+  B_eff (μ = μ₀), α = 6°, caméra lointaine ; I/F = luminance / (E P / π) **moyenné sur tous les pixels** dont le rayon
+  tombe dans la région de [SF10] Table 5 (C 78-83 Mm, B 100-107 Mm, A 127-129 Mm ; moyenne simple, pas de pixel unique),
+  aux **6** élévations de la Table 5 (26,1°, 23,6°, 20,1°, 15,4°, 10,2°, 4,5°). Aucune marge ajoutée dans le test : le
+  seuil de `TOL-46` contient déjà `TOL-47` et le réencodage BC7. Contrôle hors dépôt : `tools/physics-lab/r2_rings_texture_fit.py`.
+
 ## Oracle REBOUND (ENF-15)
 
 - Scripts **locaux uniquement** (REBOUND est GPL ; jamais dans le dépôt publié ni dans le bundle). Version consignée dans

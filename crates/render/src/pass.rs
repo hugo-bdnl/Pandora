@@ -93,6 +93,9 @@ pub struct CameraInput {
     pub forward: Vec3,
     pub fov_y_rad: f32,
     pub near_m: f32,
+    /// Compensation d'exposition de l'utilisateur (EV, `CameraView::exposure_bias_ev`) : lue par l'exposition et par le
+    /// dimensionnement des sources ponctuelles (`photometry::effective_bias_ev`).
+    pub exposure_bias_ev: f32,
 }
 
 impl CameraInput {
@@ -109,6 +112,7 @@ impl CameraInput {
             forward: camera.forward().as_vec3(),
             fov_y_rad,
             near_m: NEAR_M,
+            exposure_bias_ev: camera.exposure_bias_ev as f32,
         }
     }
 }
@@ -142,6 +146,27 @@ pub trait RenderPass {
 
     /// Création ou changement de taille des ressources dépendant de la résolution.
     fn resize(&mut self, _gpu: &GpuContext, _size: [u32; 2], _formats: &TargetFormats) {}
+
+    /// Reçoit la couche de glyphes (RGBA8 prémultipliée, valeurs d'affichage) : `overlay` y dessine, `tonemap` la
+    /// compose. Appelé après chaque création de la couche (démarrage, redimensionnement).
+    fn set_glyph_layer(&mut self, _view: &wgpu::TextureView) {}
+
+    /// Remplace le catalogue d'étoiles (passe `stars` seulement).
+    fn set_stars(&mut self, _gpu: &GpuContext, _stars: &[crate::frame::StarDraw]) {}
+
+    /// Enregistre un albédo et/ou des anneaux de substitution pour la clé `key` (passe `planets` seulement ; tests et
+    /// bancs de mesure : matériaux uniformes de valeur connue).
+    fn register_material(
+        &mut self,
+        _gpu: &GpuContext,
+        _key: &str,
+        _albedo: Option<&crate::planet::texture::TextureImage>,
+        _rings: Option<(
+            crate::rings::RingSpec,
+            &crate::planet::texture::TextureImage,
+        )>,
+    ) {
+    }
 
     /// Préparation CPU de la frame (mises à jour de tampons).
     fn prepare(&mut self, _gpu: &GpuContext, _frame: &FrameInputs<'_>) {}
@@ -211,5 +236,15 @@ mod tests {
         assert!((in_view - Vec3::NEG_Z).length() < 1.0e-6);
         assert!((input.forward - view.forward().as_vec3()).length() < 1.0e-6);
         assert_eq!(input.view_proj, input.proj * input.view);
+    }
+
+    #[test]
+    fn the_camera_carries_the_users_exposure_bias_to_the_passes() {
+        // `product.rs` écrit `CameraView::exposure_bias_ev` ; l'exposition et les sources ponctuelles le lisent ici.
+        let mut view = CameraView::looking_along(UniversePos::ORIGIN, DVec3::X, DVec3::Z, 1.0);
+        view.exposure_bias_ev = 1.5;
+        assert_eq!(CameraInput::from_view(&view, 1.0).exposure_bias_ev, 1.5);
+        view.exposure_bias_ev = 0.0;
+        assert_eq!(CameraInput::from_view(&view, 1.0).exposure_bias_ev, 0.0);
     }
 }

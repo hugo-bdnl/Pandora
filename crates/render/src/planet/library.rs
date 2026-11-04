@@ -22,7 +22,7 @@ use crate::rings::RingSpec;
 /// Texture envoyée au GPU avec sa liaison.
 pub struct BoundTexture {
     pub bind_group: wgpu::BindGroup,
-    _texture: wgpu::Texture,
+    texture: wgpu::Texture,
     bytes: usize,
     size_px: [u32; 2],
     layers: u32,
@@ -52,8 +52,20 @@ pub struct LoadReport {
     pub failed: Vec<(String, String)>,
 }
 
+/// Lumières nocturnes d'un corps (Black Marble pour la Terre) : texture, nombre de tuiles en longitude.
+struct NightLayer {
+    _texture: wgpu::Texture,
+    view: wgpu::TextureView,
+    tiles: u32,
+    bytes: usize,
+}
+
 pub struct MaterialLibrary {
     pub layout: wgpu::BindGroupLayout,
+    /// Texture noire 1 x 1 des corps sans lumières nocturnes (liaison 2).
+    night_fallback: wgpu::TextureView,
+    _night_fallback_texture: wgpu::Texture,
+    night: HashMap<String, NightLayer>,
     /// Répétition en longitude (image entière).
     sampler_wrap: wgpu::Sampler,
     /// Bord répété en longitude (images en tuiles).
@@ -67,9 +79,8 @@ pub struct MaterialLibrary {
 /// Anisotropie maximale de l'échantillonneur : les planètes sont vues sous des incidences rasantes près du limbe.
 const ANISOTROPY: u16 = 16;
 
-/// Textures livrées mais pas encore échantillonnées par un shader : non chargées (121 Mo de VRAM économisés).
-/// `earth_night` (Black Marble) attend le côté nuit de R2.
-const UNUSED_KEYS: [&str; 1] = ["earth_night"];
+/// Suffixe d'un fichier de lumières nocturnes : `<clé>_night.ktx2` (Black Marble : `earth_night`).
+const NIGHT_SUFFIX: &str = "_night";
 
 impl MaterialLibrary {
     pub fn new(gpu: &GpuContext) -> Self {
@@ -93,8 +104,19 @@ impl MaterialLibrary {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2Array,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
+        let (night_fallback_texture, night_fallback) = Self::black_texture(gpu);
         let sampler = |label: &str, u: wgpu::AddressMode| {
             device.create_sampler(&wgpu::SamplerDescriptor {
                 label: Some(label),
@@ -117,10 +139,20 @@ impl MaterialLibrary {
             layers: 1,
             levels: vec![vec![255; 4]],
         };
-        let white = Self::bind(gpu, &layout, &sampler_wrap, "white", &white_image.data())
-            .expect("texture blanche 1 x 1 : toujours acceptée");
+        let white = Self::bind(
+            gpu,
+            &layout,
+            &sampler_wrap,
+            "white",
+            &white_image.data(),
+            &night_fallback,
+        )
+        .expect("texture blanche 1 x 1 : toujours acceptée");
         Self {
             layout,
+            night_fallback,
+            _night_fallback_texture: night_fallback_texture,
+            night: HashMap::new(),
             sampler_wrap,
             sampler_clamp,
             white,
@@ -138,9 +170,10 @@ impl MaterialLibrary {
         sampler: &wgpu::Sampler,
         label: &str,
         image: &TextureData<'_>,
+        night: &wgpu::TextureView,
     ) -> Result<BoundTexture, TextureError> {
         match with_validation_scope(&gpu.device, || {
-            Self::bind_unchecked(gpu, layout, sampler, label, image)
+            Self::bind_unchecked(gpu, layout, sampler, label, image, night)
         }) {
             Ok(result) => result,
             Err(e) => Err(TextureError::Gpu(e.to_string())),
@@ -153,13 +186,32 @@ impl MaterialLibrary {
         sampler: &wgpu::Sampler,
         label: &str,
         image: &TextureData<'_>,
+        night: &wgpu::TextureView,
     ) -> Result<BoundTexture, TextureError> {
         let texture = texture::upload(gpu, label, image)?;
+        let bind_group = Self::bind_group_of(gpu, layout, sampler, label, &texture, night);
+        Ok(BoundTexture {
+            bind_group,
+            texture,
+            bytes: image.gpu_bytes(),
+            size_px: [image.width, image.height],
+            layers: image.layers,
+        })
+    }
+
+    fn bind_group_of(
+        gpu: &GpuContext,
+        layout: &wgpu::BindGroupLayout,
+        sampler: &wgpu::Sampler,
+        label: &str,
+        texture: &wgpu::Texture,
+        night: &wgpu::TextureView,
+    ) -> wgpu::BindGroup {
         let view = texture.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
             ..Default::default()
         });
-        let bind_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some(label),
             layout,
             entries: &[
@@ -171,15 +223,30 @@ impl MaterialLibrary {
                     binding: 1,
                     resource: wgpu::BindingResource::Sampler(sampler),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(night),
+                },
             ],
-        });
-        Ok(BoundTexture {
-            bind_group,
-            _texture: texture,
-            bytes: image.gpu_bytes(),
-            size_px: [image.width, image.height],
-            layers: image.layers,
         })
+    }
+
+    /// Texture noire 1 x 1 (une couche) : lumières nocturnes absentes.
+    fn black_texture(gpu: &GpuContext) -> (wgpu::Texture, wgpu::TextureView) {
+        let image = TextureImage {
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            width: 1,
+            height: 1,
+            layers: 1,
+            levels: vec![vec![0, 0, 0, 255]],
+        };
+        let texture = texture::upload(gpu, "night-fallback", &image.data())
+            .expect("texture noire 1 x 1 : toujours acceptée");
+        let view = texture.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        (texture, view)
     }
 
     /// Enregistre l'albédo de la clé `key` (remplace une texture précédente de même clé).
@@ -203,7 +270,11 @@ impl MaterialLibrary {
         } else {
             &self.sampler_wrap
         };
-        let bound = Self::bind(gpu, &self.layout, sampler, key, image)?;
+        let night = self
+            .night
+            .get(key)
+            .map_or(&self.night_fallback, |n| &n.view);
+        let bound = Self::bind(gpu, &self.layout, sampler, key, image, night)?;
         match self.slots.get(key) {
             Some(&slot) => self.bodies[slot] = bound,
             None => {
@@ -233,9 +304,76 @@ impl MaterialLibrary {
         image: &TextureData<'_>,
     ) -> Result<(), TextureError> {
         let label = format!("{key}-rings");
-        let bound = Self::bind(gpu, &self.layout, &self.sampler_clamp, &label, image)?;
+        let bound = Self::bind(
+            gpu,
+            &self.layout,
+            &self.sampler_clamp,
+            &label,
+            image,
+            &self.night_fallback,
+        )?;
         self.rings.insert(key.to_owned(), (spec, bound));
         Ok(())
+    }
+
+    /// Enregistre les lumières nocturnes du corps `key` (image entière ou tuiles de longitude). Si l'albédo de `key`
+    /// est déjà chargé, sa liaison est refaite.
+    pub fn add_night(
+        &mut self,
+        gpu: &GpuContext,
+        key: &str,
+        image: &TextureImage,
+    ) -> Result<(), TextureError> {
+        self.add_night_data(gpu, key, &image.data())
+    }
+
+    fn add_night_data(
+        &mut self,
+        gpu: &GpuContext,
+        key: &str,
+        image: &TextureData<'_>,
+    ) -> Result<(), TextureError> {
+        let label = format!("{key}-night");
+        let texture =
+            match with_validation_scope(&gpu.device, || texture::upload(gpu, &label, image)) {
+                Ok(result) => result?,
+                Err(e) => return Err(TextureError::Gpu(e.to_string())),
+            };
+        let view = texture.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        self.night.insert(
+            key.to_owned(),
+            NightLayer {
+                _texture: texture,
+                view,
+                tiles: image.layers,
+                bytes: image.gpu_bytes(),
+            },
+        );
+        if let Some(&slot) = self.slots.get(key) {
+            let sampler = if self.bodies[slot].layers > 1 {
+                &self.sampler_clamp
+            } else {
+                &self.sampler_wrap
+            };
+            let group = Self::bind_group_of(
+                gpu,
+                &self.layout,
+                sampler,
+                key,
+                &self.bodies[slot].texture,
+                &self.night[key].view,
+            );
+            self.bodies[slot].bind_group = group;
+        }
+        Ok(())
+    }
+
+    /// Nombre de tuiles de longitude des lumières nocturnes de la clé `key` ; 0 : aucune.
+    pub fn night_tiles(&self, key: &str) -> u32 {
+        self.night.get(key).map_or(0, |n| n.tiles)
     }
 
     /// Indice de la texture de `key`, `None` si elle n'est pas chargée.
@@ -270,6 +408,7 @@ impl MaterialLibrary {
         self.white.bytes
             + self.bodies.iter().map(BoundTexture::bytes).sum::<usize>()
             + self.rings.values().map(|(_, t)| t.bytes()).sum::<usize>()
+            + self.night.values().map(|n| n.bytes).sum::<usize>()
     }
 
     /// Charge `<dir>/<clé>.ktx2` et `<dir>/<clé>_rings.ktx2`. Dossier absent : rapport vide. Ordre alphabétique.
@@ -288,9 +427,6 @@ impl MaterialLibrary {
             let Some(stem) = path.file_stem().and_then(|s| s.to_str()).map(str::to_owned) else {
                 continue;
             };
-            if UNUSED_KEYS.contains(&stem.as_str()) {
-                continue;
-            }
             match self.load_file(gpu, &path, &stem) {
                 Ok(()) => report.loaded.push(stem),
                 Err(reason) => {
@@ -306,6 +442,11 @@ impl MaterialLibrary {
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
         // Les niveaux empruntent `bytes` : aucune copie par niveau.
         let image = texture::view_ktx2(&bytes).map_err(|e| e.to_string())?;
+        if let Some(body) = stem.strip_suffix(NIGHT_SUFFIX) {
+            return self
+                .add_night_data(gpu, body, &image)
+                .map_err(|e| e.to_string());
+        }
         match stem.strip_suffix("_rings") {
             Some(body) => {
                 let spec = crate::rings::spec_for(body)

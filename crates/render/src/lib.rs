@@ -14,6 +14,7 @@ pub mod geometry;
 pub mod hal_trap;
 pub mod markers;
 pub mod pass;
+pub mod photometry;
 pub mod planet;
 pub mod points;
 pub mod profiling;

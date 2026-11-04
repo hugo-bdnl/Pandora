@@ -1,7 +1,401 @@
-//! Champ d'étoiles depuis le catalogue (flux, couleur, sprites) (lot R3). Dossier du lot ; shaders dans `shaders/stars/`.
+//! Sources ponctuelles photométriques (lots R2 et R3). Dossier du lot ; shaders dans `shaders/stars/`.
+//!
+//! R2 : le Soleil dès que son disque fait moins de 2 px de diamètre (`photometry::SUN_RESOLVED_DIAMETER_PX`), et les
+//! étoiles que l'appelant fournit (`set_stars`, CA-62 b). Au-dessus de 2 px le Soleil est un disque résolu dessiné par
+//! la passe `planets` : jamais les deux à la fois.
+//!
+//! Une source est un ÉCLAIREMENT (lux), pas une couleur : la même chaîne photométrique que les corps (`photometry`).
+//! R3 y branche le catalogue Gaia ; la couleur des étoiles (température) n'est pas encore utilisée (sources blanches).
+
+use std::sync::Arc;
+
+use bytemuck::{Pod, Zeroable};
+use glam::Mat4;
+
+use crate::device::{DEPTH_FORMAT, GpuContext};
+use crate::frame::StarDraw;
+use crate::pass::{
+    FrameInputs, FrameTargets, PassResult, RenderPass, TargetFormats, with_validation_scope,
+};
+use crate::photometry;
+use crate::planet::SUN_MATERIAL_KEY;
+use crate::profiling::{Zone, zone};
+use crate::tonemap::PostSettings;
+
+const SHADER: &str = include_str!("../../shaders/stars/stars.wgsl");
+const INITIAL_CAPACITY: usize = 64;
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct SourceInstance {
+    /// xyz : direction unitaire ; w : éclairement (lux) x pré-exposition.
+    dir_flux: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Params {
+    rot: [[f32; 4]; 4],
+    tan_half: [f32; 2],
+    viewport_px: [f32; 2],
+    /// x : plus grand facteur d'affichage possible (exposition au plancher + compensation, `photometry::max_display_scale`) ;
+    /// y : valeur d'affichage sous laquelle l'aile est invisible ; zw : réservés.
+    exposure: [f32; 4],
+}
+
+/// Un jeu d'instances, son uniforme et sa liaison.
+struct Batch {
+    buffer: wgpu::Buffer,
+    capacity: usize,
+    count: usize,
+    params: wgpu::Buffer,
+    bind_group: wgpu::BindGroup,
+}
+
+impl Batch {
+    fn new(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, label: &str) -> Self {
+        let params = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(label),
+            size: std::mem::size_of::<Params>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(label),
+            layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: params.as_entire_binding(),
+            }],
+        });
+        Self {
+            buffer: Self::make_buffer(device, INITIAL_CAPACITY, label),
+            capacity: INITIAL_CAPACITY,
+            count: 0,
+            params,
+            bind_group,
+        }
+    }
+
+    fn make_buffer(device: &wgpu::Device, capacity: usize, label: &str) -> wgpu::Buffer {
+        device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(label),
+            size: (capacity * std::mem::size_of::<SourceInstance>()) as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
+    }
+
+    fn upload(&mut self, gpu: &GpuContext, label: &str, instances: &[SourceInstance]) {
+        if instances.len() > self.capacity {
+            self.capacity = instances.len().next_power_of_two();
+            self.buffer = Self::make_buffer(&gpu.device, self.capacity, label);
+        }
+        self.count = instances.len();
+        if !instances.is_empty() {
+            gpu.queue
+                .write_buffer(&self.buffer, 0, bytemuck::cast_slice(instances));
+        }
+    }
+
+    fn write_params(
+        &self,
+        queue: &wgpu::Queue,
+        rot: Mat4,
+        tan_half: [f32; 2],
+        size_px: [u32; 2],
+        bias_ev: f64,
+    ) {
+        let params = Params {
+            rot: rot.to_cols_array_2d(),
+            tan_half,
+            viewport_px: [size_px[0] as f32, size_px[1] as f32],
+            exposure: [
+                photometry::max_display_scale(bias_ev) as f32,
+                photometry::POINT_SOURCE_INVISIBLE_DISPLAY as f32,
+                0.0,
+                0.0,
+            ],
+        };
+        queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&params));
+    }
+}
+
+pub struct StarsPass {
+    pipeline: wgpu::RenderPipeline,
+    /// Étoiles du catalogue (directions en repère monde, rotation = matrice de vue).
+    stars: Batch,
+    /// Sources recalculées à chaque frame en repère vue (le Soleil réduit), rotation = identité.
+    dynamic: Batch,
+    dynamic_scratch: Vec<SourceInstance>,
+    size_px: [u32; 2],
+    passes_opened: u64,
+    settings: Arc<PostSettings>,
+}
+
+impl StarsPass {
+    pub fn new(
+        gpu: &GpuContext,
+        formats: &TargetFormats,
+        settings: Arc<PostSettings>,
+    ) -> PassResult<Self> {
+        with_validation_scope(&gpu.device, || Self::build(gpu, formats, settings))
+    }
+
+    fn build(gpu: &GpuContext, formats: &TargetFormats, settings: Arc<PostSettings>) -> Self {
+        let device = &gpu.device;
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("stars"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: wgpu::BufferSize::new(std::mem::size_of::<Params>() as u64),
+                },
+                count: None,
+            }],
+        });
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("stars"),
+            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+        });
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("stars"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let additive = wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::One,
+            dst_factor: wgpu::BlendFactor::One,
+            operation: wgpu::BlendOperation::Add,
+        };
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("stars"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<SourceInstance>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x4],
+                })],
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleStrip,
+                cull_mode: None,
+                ..Default::default()
+            },
+            // Source à l'infini (profondeur 0) : visible seulement là où aucun corps n'a écrit de profondeur.
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: formats.hdr,
+                    blend: Some(wgpu::BlendState {
+                        color: additive,
+                        alpha: wgpu::BlendComponent {
+                            src_factor: wgpu::BlendFactor::Zero,
+                            dst_factor: wgpu::BlendFactor::One,
+                            operation: wgpu::BlendOperation::Add,
+                        },
+                    }),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        Self {
+            pipeline,
+            stars: Batch::new(device, &layout, "stars-catalogue"),
+            dynamic: Batch::new(device, &layout, "stars-dynamic"),
+            dynamic_scratch: Vec::new(),
+            size_px: [1, 1],
+            passes_opened: 0,
+            settings,
+        }
+    }
+
+    /// Remplace les étoiles (directions ICRF unitaires, magnitude V). Appelé au chargement et après chaque saut de
+    /// date (EF-07), jamais par frame : le tampon reste sur le GPU.
+    pub fn set_stars(&mut self, gpu: &GpuContext, stars: &[StarDraw]) {
+        let instances: Vec<SourceInstance> = stars
+            .iter()
+            .map(|s| {
+                let lux = photometry::illuminance_lux(f64::from(s.v_mag));
+                SourceInstance {
+                    dir_flux: [
+                        s.direction_icrf[0],
+                        s.direction_icrf[1],
+                        s.direction_icrf[2],
+                        (lux * photometry::HDR_PRE_EXPOSURE) as f32,
+                    ],
+                }
+            })
+            .collect();
+        self.stars.upload(gpu, "stars-catalogue", &instances);
+    }
+
+    /// Étoiles chargées.
+    pub fn star_count(&self) -> usize {
+        self.stars.count
+    }
+
+    /// Passes de rendu ouvertes depuis la création.
+    pub fn render_passes_opened(&self) -> u64 {
+        self.passes_opened
+    }
+
+    /// Soleil réduit : source dans le repère vue, `None` s'il est résolu, absent ou derrière la caméra.
+    fn sun_source(&self, frame: &FrameInputs<'_>) -> Option<SourceInstance> {
+        let f = frame.frame;
+        let body = f.bodies.iter().find(|b| b.material.0 == SUN_MATERIAL_KEY)?;
+        // Même expression que la passe `planets` (`collect_visible`) : le vecteur est tourné dans le repère vue AVANT d'en
+        // prendre la norme, pour que la décision disque / source ponctuelle soit identique au dernier bit.
+        let in_view_m = f.camera.orientation.conjugate()
+            * pandora_coords::UniversePos::delta_m(f.camera.position, body.position);
+        let distance = in_view_m.length();
+        if distance <= 0.0 {
+            return None;
+        }
+        let radius = crate::frame::displayed_radius_m(body.radius_m, f.radius_scale, distance);
+        if photometry::sun_is_resolved(radius, distance, f.camera.fov_y_rad, self.size_px[1]) {
+            return None;
+        }
+        let in_view = (in_view_m / distance).as_vec3();
+        let lux =
+            photometry::sun_disc_mean_luminance() * photometry::disc_solid_angle(radius, distance);
+        Some(SourceInstance {
+            dir_flux: [
+                in_view.x,
+                in_view.y,
+                in_view.z,
+                (lux * photometry::HDR_PRE_EXPOSURE) as f32,
+            ],
+        })
+    }
+}
+
+impl RenderPass for StarsPass {
+    fn name(&self) -> &'static str {
+        "stars"
+    }
+
+    fn will_record(&self) -> bool {
+        self.stars.count + self.dynamic.count > 0
+    }
+
+    fn set_stars(&mut self, gpu: &GpuContext, stars: &[StarDraw]) {
+        StarsPass::set_stars(self, gpu, stars);
+    }
+
+    fn resize(&mut self, _gpu: &GpuContext, size: [u32; 2], _formats: &TargetFormats) {
+        self.size_px = size;
+    }
+
+    fn prepare(&mut self, gpu: &GpuContext, frame: &FrameInputs<'_>) {
+        let _ours = zone(Zone::Ours);
+        let tan_y = (frame.camera.fov_y_rad * 0.5).tan();
+        let aspect = self.size_px[0] as f32 / self.size_px[1].max(1) as f32;
+        let tan_half = [tan_y * aspect, tan_y];
+        let mut scratch = std::mem::take(&mut self.dynamic_scratch);
+        scratch.clear();
+        scratch.extend(self.sun_source(frame));
+        {
+            let _wgpu = zone(Zone::Wgpu);
+            self.dynamic.upload(gpu, "stars-dynamic", &scratch);
+            let bias_ev = photometry::effective_bias_ev(
+                f64::from(frame.camera.exposure_bias_ev),
+                f64::from(self.settings.exposure_bias_ev()),
+            );
+            self.dynamic
+                .write_params(&gpu.queue, Mat4::IDENTITY, tan_half, self.size_px, bias_ev);
+            self.stars.write_params(
+                &gpu.queue,
+                frame.camera.view,
+                tan_half,
+                self.size_px,
+                bias_ev,
+            );
+        }
+        self.dynamic_scratch = scratch;
+    }
+
+    fn record(
+        &mut self,
+        _gpu: &GpuContext,
+        _frame: &FrameInputs<'_>,
+        targets: &FrameTargets<'_>,
+        encoder: &mut wgpu::CommandEncoder,
+    ) {
+        if !self.will_record() {
+            return;
+        }
+        self.passes_opened += 1;
+        let _wgpu = zone(Zone::Wgpu);
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("stars"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: targets.hdr_view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: targets.depth_view,
+                depth_ops: None,
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        pass.set_pipeline(&self.pipeline);
+        for batch in [&self.stars, &self.dynamic] {
+            if batch.count == 0 {
+                continue;
+            }
+            pass.set_bind_group(0, &batch.bind_group, &[]);
+            pass.set_vertex_buffer(0, batch.buffer.slice(..));
+            pass.draw(0..4, 0..batch.count as u32);
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
-    fn module_placeholder() {}
+    fn gpu_structures_have_the_layout_the_shader_expects() {
+        assert_eq!(std::mem::size_of::<Params>(), 64 + 16 + 16);
+        assert_eq!(std::mem::size_of::<SourceInstance>(), 16);
+    }
+
+    #[test]
+    fn the_stars_shader_is_valid_wgsl() {
+        let module = naga::front::wgsl::parse_str(SHADER).expect("WGSL valide");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("module valide");
+    }
 }

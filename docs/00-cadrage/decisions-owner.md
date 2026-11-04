@@ -46,6 +46,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D41 | 2026-10-21 | ADR du lot A0 (spec 003) | ADR-0011 à ADR-0018 acceptés tels quels, après deux revues adverses | Option recommandée retenue |
 | D42 | 2026-10-21 | Plage de T0 en E1.1 (ADR-0018) | 1976–2076 conservée (EF-01 inchangée) : JPL Horizons au build (ADR-0004), ANISE + DE440s différés | Option recommandée retenue |
 | D43 | 2026-10-21 | Époques des masses-tests (risque K5) | Une époque par an (2 juillet) pour les astéroïdes, tous les 32 j pour les comètes, plus fenêtres journalières autour des rencontres < 0,05 au ; ≈ 86 Mo ; coût de propagation au démarrage à mesurer en P3 contre ENF-03 (repli : époques mensuelles) ; `docs/physics/masses-tests-donnees.md` | Option recommandée retenue |
+| D50 | 2026-11-04 | Éclairement du sol par le ciel (lot R2, TOL-45) | **Option A** : table d'éclairement du ciel ajoutée au rendu (Hillaire 2020) ; TOL-45 = |ΔY/Y| ≤ 8 %, canal ≤ 15 % ; option B (rendu sans ce terme, sol 10 à 25 % trop sombre) écartée | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

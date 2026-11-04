@@ -157,6 +157,7 @@ pub struct Renderer {
     capture_ready: bool,
     validation_layer_active: bool,
     frame_index: u64,
+    started: Instant,
     skipped_frames: u64,
     last_wait_ms: f64,
     gpu_samples: Vec<GpuSample>,
@@ -216,6 +217,7 @@ impl Renderer {
             capture_ready: false,
             validation_layer_active: cfg.validation,
             frame_index: 0,
+            started: Instant::now(),
             skipped_frames: 0,
             last_wait_ms: 0.0,
             gpu_samples: Vec::new(),
@@ -235,8 +237,31 @@ impl Renderer {
     }
 
     /// Au chargement et après chaque saut de date EF-07 (R3).
-    pub fn set_stars(&mut self, _stars: &[StarDraw]) {
-        unimplemented!("lot R3")
+    pub fn set_stars(&mut self, stars: &[StarDraw]) {
+        self.graph.set_stars(&self.device.gpu, stars);
+    }
+
+    /// Compensation d'exposition manuelle en EV (OD-2 A), ajoutée à l'exposition automatique ; bornée à +-8 EV.
+    pub fn set_exposure_bias_ev(&self, ev: f32) {
+        self.graph.settings().set_exposure_bias_ev(ev);
+    }
+
+    /// Compensation d'exposition en cours (EV).
+    pub fn exposure_bias_ev(&self) -> f32 {
+        self.graph.settings().exposure_bias_ev()
+    }
+
+    /// Active ou coupe le bloom (D15).
+    pub fn set_bloom_enabled(&self, enabled: bool) {
+        self.graph.settings().set_bloom_enabled(enabled);
+    }
+
+    /// État d'exposition de la dernière frame soumise (EV100, luminance mesurée) ; attente GPU : diagnostic seulement.
+    pub fn read_exposure(&self) -> Result<crate::tonemap::ExposureReadout, RenderError> {
+        self.graph
+            .exposure()
+            .read(&self.device.gpu)
+            .map_err(RenderError::Device)
     }
 
     /// Rend une frame et la présente. Une frame sans image de swapchain (fenêtre masquée, surface reconfigurée) est
@@ -258,7 +283,7 @@ impl Renderer {
             let aspect = size[0] as f32 / size[1].max(1) as f32;
             let inputs = FrameInputs {
                 frame_index: self.frame_index,
-                wall_time_s: 0.0,
+                wall_time_s: self.started.elapsed().as_secs_f64(),
                 camera: CameraInput::from_view(&frame.camera, aspect),
                 frame,
             };
