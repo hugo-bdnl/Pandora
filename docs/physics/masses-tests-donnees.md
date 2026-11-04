@@ -1,7 +1,7 @@
 # Masses-tests réelles : liste, sources, politique d'époques (EF-03, P-3, K5)
 
 _Version : 2026-10-20 (lot A1 de la spec 003), corrigée le 2026-10-21 après revue adverse (rencontres proches, exclusion des
-sources non JPL#, fermeture au build, grille des comètes), puis le 2026-11-04 après revue physique du lot P4b (domaine intra-jour, ancre de grille, provenance, 2P `K273/26`) et après l'arbitrage CA-26 ([arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md)). Propriétaire : `astrophysicist`. Utilisateur : P2 (physics-dev, données
+sources non JPL#, fermeture au build, grille des comètes), puis le 2026-11-04 après revue physique du lot P4b (domaine intra-jour, ancre de grille, provenance, 2P `K273/26`) et après l'arbitrage CA-26 ([arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md), décision D59). Propriétaire : `astrophysicist`. Utilisateur : P2 (physics-dev, données
 initiales des masses-tests). Le schéma d'intégration des masses-tests est celui de
 [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md) ; ce fichier ne traite que des **données**._
 
@@ -154,7 +154,7 @@ Lecture :
 
 - L'erreur des astéroïdes sans force non gravitationnelle vient des perturbateurs absents (Hygiea, 87 Sylvia, 52 Europa
   font partie des 16 perturbateurs SB441-N16 d'Horizons, ou en subissent le plus) ; elle croît comme ~Δt³ (0,0007 → 0,007
-  → 0,21 km). **Marge de `TOL-38` (1 km) : 4,7.** Fermeture sur 365 j : 0,71 km, **marge de `TOL-40` (3 km) : 4,2.**
+  → 0,21 km). **Marge contre le seuil d'alors de `TOL-38` (1 km) : 4,7.** Fermeture sur 365 j : 0,71 km, **marge de `TOL-40` (3 km) : 4,2** (échantillon, 14 corps ; jeu complet : § 4).
 - Une rencontre proche traversée amplifie l'écart d'un facteur ~2 000 (Apophis : 794 km au lieu de 0,44 km). Sans les
   fenêtres, `TOL-38` et `TOL-39` ne sont pas garanties pour les 976 PHA ; avec elles, Apophis 2029 revient à 0,44 km,
   dans la classe Yarkovsky, hors jours de fenêtre (lignes suivantes).
@@ -183,13 +183,13 @@ Lecture :
    99942 Apophis JPL#220, 3200 Phaethon JPL#1023 ; comètes 1P JPL#75, 9P JPL#K284/2, 19P JPL#K283/1, 21P JPL#K253/4,
    26P JPL#K234/25, 46P JPL#K243/4, 67P JPL#K284/1, 81P JPL#K222/37, 103P JPL#K233/5 (requêtes Horizons à l'époque
    2026-07-02 ; la source peut changer avec la date, d'où le contrôle à chaque extraction).
-2. **Fermeture** (sans requête Horizons supplémentaire) : pour **chaque** objet et **chaque** paire d'époques stockées
+2. **Fermeture sur le modèle de référence à 27 corps** (D59, sans requête Horizons supplémentaire ; [validation.md](validation.md#exactitude-et-fermeture-des-masses-tests-d59)) : pour **chaque** objet et **chaque** paire d'époques stockées
    consécutives qui ne sont pas séparées par une fenêtre de rencontre (astéroïdes : `E_Y → E_{Y+1}` ou bord de fenêtre ;
    comètes : `t_k → t_{k+1}`), propager l'état de la première époque jusqu'à la seconde et comparer à l'état stocké.
    Seuils : `TOL-40` (sans paramètre non gravitationnel), `TOL-39` avec `Δt` = longueur de l'intervalle (avec). Une
    fermeture qui échoue signale une rencontre non listée ou une donnée incohérente : l'intervalle est **coupé en deux**
    par une époque Horizons supplémentaire (au plus 4 coupes, soit ≥ ~23 j) ; si l'échec persiste, l'objet est remplacé
-   (sans paramètre non gravitationnel) ou signalé (avec). **Sur `full/` (2026-11-04) : 2 863 propagations dépassent sur 1 506 objets, à 97 % à cause des 13 perturbateurs SB441-N16 absents du modèle ; cette règle de remplacement ne doit pas s'appliquer à ces objets tant que l'owner n'a pas tranché, voir [arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md).** Coût : ~10⁴ objets × 100 ans propagés, soit l'équivalent de
+   (sans paramètre non gravitationnel) ou signalé (avec). **Depuis D59, seule la fermeture de référence déclenche cette règle.** Sur le modèle de production à 14 corps, 2 863 propagations dépassent sur 1 506 objets, à 97 % à cause des 13 perturbateurs SB441-N16 absents ([arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md)) : ce n'est pas un défaut de la donnée, cet écart est rapporté par `TOL-40b`, sans coupe ni remplacement. Coût : ~10⁴ objets × 100 ans propagés, soit l'équivalent de
    100 années simulées de la scène de référence (minutes, pas d'appel réseau).
 3. Contrôle de cohérence des fenêtres, **sens avant seulement** : pour chaque paire de jours consécutifs d'une fenêtre,
    l'état du second jour doit être retrouvé par propagation d'un jour vers l'avant depuis le premier, à mieux que le seuil
@@ -253,7 +253,8 @@ liste).
 
 ## 4. Tolérances
 
-`TOL-38`, `TOL-39` et `TOL-48` sont définis dans [tolerances.md](tolerances.md#corps-étoiles-repères-temps). Le domaine de
+`TOL-38`, `TOL-39`, `TOL-40`, `TOL-40b` et `TOL-48` sont définis dans [tolerances.md](tolerances.md#corps-étoiles-repères-temps), version D59 ; protocole :
+[validation.md](validation.md#exactitude-et-fermeture-des-masses-tests-d59) ; texte produit : [precision-annoncee.md](precision-annoncee.md). Le domaine de
 `TOL-38` et `TOL-39` exclut toute rencontre traversée ; le cas suivant relève de `TOL-48`.
 
 **`TOL-48` : domaine intra-jour, sens avant** (astrophysicist, 2026-11-04 ; protocole :
@@ -264,7 +265,7 @@ liste).
 | Objet du contrôle | Masse-test dont T0 tombe dans un jour de fenêtre : intégration de moins d'un jour depuis l'état Horizons de 00:00, vers l'avant, à travers la rencontre le cas échéant |
 | Grandeur | `|Δr|` entre l'état stocké du jour suivant et la propagation d'un jour vers l'avant depuis le jour de T0 |
 | Seuil `TOL-48` | **1 km** ; avec paramètres non gravitationnels, le terme de `TOL-39` s'ajoute (`1 km + 3 × ½ |A| g(r_min) Δt²`, `Δt` = 1 j) |
-| Mesuré | **0,58 km** au pire (Apophis, 04-13 → 04-14, 2026-11-04), marge 1,7 ; 31 paires de l'échantillon (§ 3.3) |
+| Mesuré | **0,58 km** au pire (Apophis, 04-13 → 04-14, 2026-11-04), marge 1,7 ; les 7 181 paires de `full/` ([arbitrage § 1](arbitrage-ca26-fermeture.md#1-constat)), à l'origine 31 paires de l'échantillon (§ 3.3) |
 | Hors domaine | Le sens arrière (4 437 m, aucun usage produit). L'instant T0 lui-même : seuls les nœuds de 00:00 sont stockés, l'écart à une heure intermédiaire n'est pas mesuré |
 
 ## 5. Exigences et tests
@@ -273,10 +274,10 @@ liste).
 |---|---|---|
 | CA-25 (volet masses-tests) | Liste figée : 10 000 objets, composition du § 2, date de requête et version [SBQ] consignées ; source Horizons et date d'extraction par objet | Égalité |
 | Source des états | § 3.4 point 1 : aucune source autre que « JPL#… » dans les données ; 101955 Bennu absent | Égalité |
-| Fermeture | § 3.4 point 2 : tous les objets, toutes les paires d'époques consécutives hors fenêtre | `TOL-40`, `TOL-39` ; **en échec sur `full/`, à trancher : [arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md)** |
+| Fermeture | § 3.4 point 2 : tous les objets, toutes les paires d'époques consécutives hors fenêtre | `TOL-40`, `TOL-39` sur le modèle de référence (D59) ; écart de production rapporté par `TOL-40b` |
 | Fenêtres de rencontre | Chaque rencontre `cad.api` < 0,05 au d'un objet de la liste a sa fenêtre ; Apophis : T0 = 2029-01-01, état dérivé depuis le bord 2029-04-12 et non depuis `E_2029` | Présence ; `TOL-39` |
 | Cohérence des fenêtres | § 3.4 point 3 : toutes les paires de jours de fenêtre, sens avant | `TOL-48` |
-| Exactitude des états dérivés (découpage retenu le 2026-11-04) | Comme § 3.3, contre Horizons, 3 époques, dont Apophis 2029. **Deux niveaux** : les 18 objets de l'échantillon dans `nextest` (2P par fermeture contre l'état stocké, O-2) ; au moins 30 objets sur `full/` en test `--ignored`. La **fermeture § 3.4 sur tous les objets et toutes les paires** (ligne Fermeture) est obligatoire avant de déclarer CA-26 ; les deux niveaux ne la remplacent pas | `TOL-38`, `TOL-39` |
+| Exactitude des états dérivés (découpage retenu le 2026-11-04) | Comme § 3.3, contre Horizons, 3 époques, dont Apophis 2029. **Deux niveaux** : les 18 objets de l'échantillon dans `nextest` (2P par fermeture contre l'état stocké, O-2) ; au moins 30 objets sur `full/` en test `--ignored`. La **fermeture § 3.4 sur tous les objets et toutes les paires** (ligne Fermeture) et le **recensement de `TOL-38`** ([validation.md](validation.md#exactitude-et-fermeture-des-masses-tests-d59)) sont obligatoires avant de déclarer CA-26 ; les deux niveaux ne les remplacent pas | `TOL-38`, `TOL-39` |
 | Déterminisme de l'état dérivé | Deux chargements de la même date T0 : états des masses-tests identiques | Bit à bit (ENF-08) |
 | Mention non gravitationnelle | Panneau d'une comète (p. ex. 1P) et d'Apophis : mention du § 2.1 présente ; absente pour 433 Eros | Revue |
 

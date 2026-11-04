@@ -1,6 +1,6 @@
 # Modification et retrait d'un corps massif (lot P5b)
 
-_Version : 2026-11-04. Propriétaire : `astrophysicist`. Exigences : EF-16, EF-17, EF-20, CA-41, CA-42. Complète
+_Version : 2026-11-04, décisions O-1 à O-5 et D55 reportées. Propriétaire : `astrophysicist`. Exigences : EF-16, EF-17, EF-20, CA-41, CA-42. Complète
 [modele-dynamique.md § Application des événements](modele-dynamique.md#application-des-événements) et
 [masses-tests-pas-decouples.md § 3](masses-tests-pas-decouples.md#3-points-de-synchronisation). Aucune valeur de ce
 fichier ne vient d'une publication nouvelle : les nombres sont des mesures du 2026-11-04 (§ 9), les constantes et
@@ -154,11 +154,11 @@ que la provenance « modifié » signale. « Hors domaine » : autorisé, simul�
 | Retrait du dernier corps massif | **Refusé** | — | `NBodyRegion::new` refuse déjà une région sans corps massif ; sans champ, la région n'a pas d'objet dynamique |
 | Masse mise à zéro | **Refusée** (EF-16) | Message : utiliser le retrait | — |
 | Masse très petite, ≥ 1 kg | Valide | Corps quasi test **qui reste massif** : son rôle ne change pas (EF-21 ne vaut qu'à la création). Lune à 1 kg : 277 pas par an ; Soleil à 1 kg : 487 pas par an | Soleil de très petite masse : avertissement de la règle 6 du primaire, car `max μ_i/μ_0 > 10⁻²` ; le terme 1PN est alors faux mais négligeable, puisque proportionnel à μ☉ |
-| Masse sous 1 kg | **Refus proposé** (décision O-1) | `μ_i/μ_0` déborde : Soleil à GM = 10⁻³⁰⁰ m³ s⁻² donne un état non fini au premier pas (mesuré) | Borne numérique, pas physique |
+| Masse sous 1 kg | **Refusée** (décision O-1) | `μ_i/μ_0` déborde : Soleil à GM = 10⁻³⁰⁰ m³ s⁻² donne un état non fini au premier pas (mesuré) | Borne numérique, pas physique |
 | Masse d'un corps × 2 | Valide | Trajectoires différentes, orbites conservées | — |
 | Soleil × 0,75 à × 2 | Valide | Orbites excentriques, `e' ≈ |μ/μ' − 1|` pour une orbite circulaire. TOL-53 tenu | `dt_max` réduit, jusqu'à 4 fois plus de sous-pas (§ 6.3) ; au-delà de quelques décennies le système est chaotique (§ 9, X6) |
 | Soleil ≤ × 0,5 | Valide | Fuites : 7 corps sur 13 non liés à × 0,5, 13 sur 13 à × 0,1. Une orbite circulaire est libérée dès `μ' ≤ μ/2` (bilan d'énergie à r et v constants) | — |
-| Soleil ≥ × 10 | **Hors domaine de `TOL-53`** (précision, pas modèle) | Simulé. Les planètes plongent : a' ≈ r/1,9, e' ≈ 0,9 | Écart sur les masses-tests non convergent (~20 km à + 20 ans) ; contacts avec le Soleil grossi non détectés avant P6 |
+| Soleil ≥ × 10 | **Hors domaine de `TOL-53`** (précision, pas modèle) | Simulé. Les planètes plongent : a' ≈ r/1,9, e' ≈ 0,9 | Écart sur les masses-tests non convergent (~20 km à + 20 ans) ; contacts avec le Soleil grossi non détectés avant P6 ; avertissement dès × 2 dépassé (D56, § 5.2) |
 | Masse ≤ 10³³ kg, tout corps | Valide ou **hors domaine** selon § 5.2 | Terre à 10³³ kg : 26 000 pas par an ; Soleil à 10³³ kg : 122 000 pas par an, soit ~3 s de calcul par an simulé | Un corps non stellaire géant n'a pas de terme 1PN : le terme ne suit que le primaire |
 | Masse > 10³³ kg, non finie | **Refusée** | Borne déjà en vigueur | — |
 
@@ -168,13 +168,13 @@ Refus, avant toute coupe et sans effet sur l'état :
 
 | Demande | Refus si |
 |---|---|
-| Masse | Non finie, ≤ 0, > 10³³ kg (existant) ; < 1 kg (proposition O-1) |
+| Masse | Non finie, ≤ 0, > 10³³ kg (existant) ; < 1 kg (décision O-1) |
 | Rayon, position, vitesse | [Bornes existantes](modele-dynamique.md#bornes-physiques-des-saisies) |
 | Retrait | Dernier corps massif de la région |
-| Sphères qui se recouvrent après l'événement | **Jusqu'au lot P6 seulement** (décision O-2) : test à `t_e` entre corps massifs, et entre corps massif et masses-tests ; hausse de rayon comprise, dérivée de la masse (EF-17). Si le test exige l'état à `t_e`, il suit la coupe : restaurer le snapshot pris juste avant et rendre le refus. À partir de P6 : impact à `t_e`, plus de refus |
+| Sphères qui se recouvrent après l'événement | **Refus explicite, jusqu'au lot P6 seulement** (décision O-2) : test à `t_e` entre corps massifs, et entre corps massif et masses-tests ; hausse de rayon comprise, dérivée de la masse (EF-17). Si le test exige l'état à `t_e`, il suit la coupe : restaurer le snapshot pris juste avant et rendre le refus. À partir de P6 : impact à `t_e`, plus de refus |
 
 Marquage « hors domaine » (D27), non bloquant. Les seuils 1 à 4 existent déjà ; le 5 ne fait que réutiliser la borne de
-[etoiles.md](etoiles.md#domaines-de-validité-et-avertissements-ef-19) :
+[etoiles.md](etoiles.md#domaines-de-validité-et-avertissements-ef-19) ; le 6 vient de D56 :
 
 | # | Condition | Conséquence affichée |
 |---|---|---|
@@ -183,6 +183,7 @@ Marquage « hors domaine » (D27), non bloquant. Les seuils 1 à 4 existent déj
 | 3 | `max(μ☉/(c² r), v²/c²) > 10⁻³` | Hors domaine 1PN |
 | 4 | Rayon < `2μ/c²` | Avertissement rayon existant |
 | 5 | Corps non stellaire de masse > 0,179 M☉ | Rayon à densité constante sans fondement ; aucun modèle d'objet compact |
+| 6 | Primaire à GM > 2 × GM☉ nominal | Précision des masses-tests non garantie : règle `dt_max` appliquée, `TOL-53` tenu jusqu'à × 2 seulement (D56) |
 
 ### 5.3 Sans primaire
 
@@ -197,9 +198,10 @@ retrait du Soleil n'invalide donc aucun état stocké. Ce qui dépend du primair
 | Pas d'essai des masses-tests | `dt_essai` = 0,01 j (déjà en place, `DEFAULT_TRIAL_STEP_S`) |
 | `dt_max` | 32 j (§ 6.3) ; aucun reflet solaire à résoudre |
 | Vitesse et distance « héliocentriques » (EF-10) | **Sans objet.** `World::state_at` retombe aujourd'hui sur l'origine du repère et afficherait une fausse distance au Soleil (§ 8, E5) |
-| `TOL-38`, `TOL-39`, `TOL-40`, `TOL-48` | Sans objet après un événement massif : ces tolérances comparent à Horizons |
+| `TOL-38`, `TOL-39`, `TOL-40`, `TOL-40b`, `TOL-48` | Sans objet après un événement massif : ces tolérances comparent à Horizons |
 | Forces non gravitationnelles | **Non modélisées** : aucune force, donc rien à couper. `A1`, `A2`, `A3` et `g(r)` ne servent qu'à la borne de `TOL-39` et à la mention EF-44. La mention reste affichée. Si ces forces entrent un jour dans le modèle : `g = 0` sans primaire (pas d'insolation), et leur valeur devra suivre la luminosité, pas la masse |
 | Impact avec le primaire (P6) | Inchangé pour les autres corps |
+| Rendu | Noir physique, marqueurs seuls, sans lumière d'appoint (D58) |
 
 **Masses-tests dont le primaire disparaît** : elles restent masses-tests, gardent état et vitesse, et subissent le champ
 restant. Aucun rattachement à un autre corps, conformément à la règle « jamais de primaire déduit du plus massif ». Le cas
@@ -214,7 +216,8 @@ Rétablir le Soleil relève de l'annulation (EF-15). Une seconde étoile créée
 - Un changement de masse n'a ni cause ni éjecta : pas de perte de masse progressive ni de vent stellaire.
 - Le corps retiré ne laisse ni débris ni satellites : ceux des barycentres sont retirés avec lui.
 - Le contact n'est pas détecté avant le lot P6, entre corps massifs comme avec le primaire.
-- Après un saut (EF-07), le monde repart de Horizons et les modifications ne survivent pas (`World::jump_to`).
+- Après un saut (EF-07), le monde repart de Horizons : les modifications et les objets ajoutés ne suivent pas, après avertissement et
+  confirmation (D57, `World::jump_to`).
 
 ## 6. Masses-tests
 
@@ -243,8 +246,9 @@ au premier ordre, car la vitesse angulaire y reste `n₀` (mesuré : 4,8 × 10�
   seul état massif. EF-03 tient donc à travers un événement : mêmes bits avec et sans masses-tests (T10). La table
   `radius_m` ne décrit que les corps massifs.
 - GM d'une masse-test : hors du champ, il ne sert qu'aux impacts (lot P6). Le changer n'est pas un événement massif.
-- La frontière masse-test / massif ne se franchit pas ici : une masse-test portée au-dessus de 10¹⁶ kg relève de la
-  création d'un corps massif (lot P6) et reste refusée.
+- La frontière masse-test / massif ne se franchit pas ici : une masse-test portée au-delà de 10¹⁶ kg reste acceptée, sans
+  gravité, sous 10³³ kg (D55) ; le seuil d'EF-21 ne vaut qu'à la création, et cette masse ne sert qu'au bilan d'un impact.
+  **Amélioration future** (D55) : promotion en corps massif à partir de 10¹⁶ kg.
 
 ### 6.3 `dt_max` après un événement
 
@@ -398,19 +402,19 @@ l'échantillon, `t_e` non aligné sur un pas ni un bloc, 1PN actif si le primair
 | T15 | § 6.2 | Après chaque événement et chaque `restore` : tables du propagateur, gabarit, état massif, magasin | Égalité bit à bit |
 | T16 | § 6.3 | Table de la règle `dt_max` sur les 11 cas (unitaire) ; puis masses-tests à la règle contre `dt_max` = 1 j, + 20 ans, sur le même massif, hors Soleil × 10 | Valeurs exactes ; `TOL-53` |
 | T17 | ENF-07 | 1PN actif, retrait d'une planète, Jupiter × 2, 100 ans | `TOL-14`, `TOL-12`, `TOL-13` |
-| T18 | § 5.2 | Conditions 1 à 5 de marquage : marquées si vraies, non marquées sinon, simulation non bloquée | Exact |
+| T18 | § 5.2 | Conditions 1 à 6 de marquage : marquées si vraies, non marquées sinon, simulation non bloquée | Exact |
 
 `TOL-16`, `TOL-17` et `TOL-18` ne sont pas concernées : elles portent sur l'intégrateur, sans événement.
 
-## 11. Décisions à prendre
+## 11. Décisions
 
-Ces points sont repris dans le rapport à l'orchestrateur. Le recentrage n'en fait pas partie : EF-20 et la physique le
-tranchent.
+Points tranchés le 2026-11-04 : O-1 et O-2 par l'orchestrateur, O-3 à O-5 par l'owner. Le recentrage n'en fait pas partie : EF-20 et la
+physique le tranchent.
 
-| # | Sujet | Options | Recommandation |
+| # | Sujet | Options | Décision |
 |---|---|---|---|
-| O-1 | Plancher de masse (EF-16 ne refuse que ≤ 0) | A. Refus sous 1 kg, borne simple, et le retrait couvre le besoin. B. Refus seulement si GM n'est pas normal : le Soleil à GM = 10⁻³⁰⁰ échoue quand même au premier pas. C. Passer la masse-test ou la réaction en régime protégé : code en plus pour un cas sans usage | **A** |
-| O-2 | Recouvrement créé par un événement, avant le lot P6 | A. Refus explicite, levé par P6. B. Accepter sans détection : un corps traverse une sphère, et une masse-test dans un corps donne l'erreur de simulation de la règle 5 de [masses-tests-pas-decouples.md § 8](masses-tests-pas-decouples.md#8-mise-en-œuvre-native-lot-p3-2026-10-28) | **A** |
-| O-3 | Coût après un Soleil lourd : réalisme contre performance | A. Appliquer la règle `dt_max` : `TOL-53` tenu jusqu'à × 2. Sous-pas par masse-test : × 3,4 à Soleil × 1,5, × 4,2 à × 2, × 18 à × 10 (pas massifs × 21 à × 10). B. Garder 32 j : coût des sous-pas ~× 3 à Soleil × 2 quand même, mais 3,3 km à + 20 ans, `TOL-53` non tenu. C. Retirer des masses-tests après l'événement : perte de contenu | **A**, avec avertissement « précision des masses-tests non garantie » au-delà de × 2 |
-| O-4 | Saut de date (EF-07) après un événement massif | A. Le saut repart de Horizons, les modifications sont perdues, avec avertissement et confirmation. B. Refus tant que le journal contient un événement. C. Intégrer depuis l'état modifié : jusqu'à 100 ans de calcul | **A** : code actuel plus notification |
-| O-5 | Rendu sans Soleil | A. Noir physique : pas de source, marqueurs seuls. B. Lumière d'appoint marquée non physique | **A** (physique d'abord) ; hors de ce lot |
+| O-1 | Plancher de masse (EF-16 ne refuse que ≤ 0) | A. Refus sous 1 kg, borne simple, et le retrait couvre le besoin. B. Refus seulement si GM n'est pas normal : le Soleil à GM = 10⁻³⁰⁰ échoue quand même au premier pas. C. Passer la masse-test ou la réaction en régime protégé : code en plus pour un cas sans usage | **A** : refus sous 1 kg, sur le chemin des corps massifs |
+| O-2 | Recouvrement créé par un événement, avant le lot P6 | A. Refus explicite, levé par P6. B. Accepter sans détection : un corps traverse une sphère, et une masse-test dans un corps donne l'erreur de simulation de la règle 5 de [masses-tests-pas-decouples.md § 8](masses-tests-pas-decouples.md#8-mise-en-œuvre-native-lot-p3-2026-10-28) | **A** : refus explicite, levé par P6 |
+| O-3 | Coût après un Soleil lourd : réalisme contre performance | A. Appliquer la règle `dt_max` : `TOL-53` tenu jusqu'à × 2. Sous-pas par masse-test : × 3,4 à Soleil × 1,5, × 4,2 à × 2, × 18 à × 10 (pas massifs × 21 à × 10). B. Garder 32 j : coût des sous-pas ~× 3 à Soleil × 2 quand même, mais 3,3 km à + 20 ans, `TOL-53` non tenu. C. Retirer des masses-tests après l'événement : perte de contenu | **A (D56)** : règle `dt_max` appliquée, avertissement « précision des masses-tests non garantie » au-delà de Soleil × 2 |
+| O-4 | Saut de date (EF-07) après un événement massif | A. Le saut repart de Horizons, les modifications sont perdues, avec avertissement et confirmation. B. Refus tant que le journal contient un événement. C. Intégrer depuis l'état modifié : jusqu'à 100 ans de calcul | **A (D57)** : avertissement et confirmation, puis le saut repart de Horizons ; les modifications et objets ajoutés ne suivent pas |
+| O-5 | Rendu sans Soleil | A. Noir physique : pas de source, marqueurs seuls. B. Lumière d'appoint marquée non physique | **A (D58)** : noir physique, marqueurs seuls ; rendu hors de ce lot |

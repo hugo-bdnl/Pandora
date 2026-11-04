@@ -13,13 +13,14 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | [README.md](README.md) | Unités, repères, échelles de temps, conventions, traçabilité EF/ENF, points ouverts |
 | [constantes.md](constantes.md) | Constantes fondamentales, paramètres des 14 corps R1 (GM, rayons, densités), position galactique et magnitudes du Soleil (ENF-21, CA-62), sources et incertitudes |
 | [modele-dynamique.md](modele-dynamique.md) | Équations du mouvement, terme 1PN, réglages IAS15, détection de collision, application des événements, tir visé |
+| [precision-annoncee.md](precision-annoncee.md) | **Précision annoncée du produit (D59)** : texte à citer par l'interface et la documentation utilisateur, chiffres mesurés, référence, limite sur les comètes |
 | [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md) | Masses-tests à pas découplés (D21) : blocs dyadiques, `dt_max`, limiteur de rencontre, points de synchronisation, pistes de réduction du coût |
 | [evenements-corps-massifs.md](evenements-corps-massifs.md) | Modification et retrait d'un corps massif (P5b) : procédure à `t_e`, repère sans recentrage, bilans, cas limites, Soleil retiré, `dt_max` après événement, prédicteurs, tests d'acceptation, `TOL-49` à `TOL-53` |
 | [impacts.md](impacts.md) | Fusion, bilan d'énergie, cratère (Collins et al. 2005), régimes (Leinhardt & Stewart 2012), débris, limite de Roche |
 | [etoiles.md](etoiles.md) | Relations masse–luminosité, masse–rayon, masse–température (Eker et al. 2018), couleur, domaines de validité |
 | [catalogue-etoiles.md](catalogue-etoiles.md) | Fond de ciel E1.1 (EF-43, CA-63) : Gaia DR3 G ≤ 10 + complément Hipparcos (K6), licences, bande V commune, propagation des positions, distances |
-| [arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md) | Fermeture des masses-tests sur le jeu complet : cause (13 perturbateurs SB441-N16 absents), erreur réelle en production, options et recommandation pour CA-26 (décision owner en attente) |
-| [masses-tests-donnees.md](masses-tests-donnees.md) | Liste des 10⁴ masses-tests réelles (P-3), comètes et forces non gravitationnelles, politique d'époques (K5) avec fenêtres de rencontre, contrôles au build, `TOL-38` à `TOL-40`, `TOL-48` |
+| [arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md) | Fermeture des masses-tests sur le jeu complet : cause (13 perturbateurs SB441-N16 absents), erreur réelle en production, options et décision D59 pour CA-26 |
+| [masses-tests-donnees.md](masses-tests-donnees.md) | Liste des 10⁴ masses-tests réelles (P-3), comètes et forces non gravitationnelles, politique d'époques (K5) avec fenêtres de rencontre, contrôles au build, `TOL-38` à `TOL-40b`, `TOL-48` |
 | [rendu-photometrie.md](rendu-photometrie.md) | Rendu R2 : atmosphère (verdict sur la référence Monte-Carlo de B6, terme sol–ciel manquant), loi photométrique des anneaux de Saturne (Salo & French 2010), point zéro V en lux |
 | [validation.md](validation.md) | Plage de T0, protocoles de test (Horizons, Kepler, conservation, collisions, déterminisme, REBOUND) |
 | [tolerances.md](tolerances.md) | **Toutes les tolérances numériques** (fichier cité par la skill `physics-validation`) |
@@ -169,6 +170,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | Housen & Holsapple 2011 (masse éjectée en cratérisation), cité via L&S 2012 | [impacts.md](impacts.md#débris-indicatifs-ef-29) | Non utilisé en R1 |
 | Classement de `Math.sqrt` dans ECMA-262 | [modele-dynamique.md](modele-dynamique.md#déterminisme) | Aucune sur un même moteur |
 | Unité de `GMSDOT` dans l'en-tête DE440 | [constantes.md](constantes.md) | Grandeur ignorée en R1 |
+| Mesure de `TOL-37` sur rencontres (2,2 mm ; 1,3 mm sur 11 cas) : protocole et script absents du dépôt | [tolerances.md](tolerances.md) | Valeur d'information, seuil inchangé |
 | Réglage explicite d'ε dans REBOUND 5.2.2 (valeur par défaut supposée) | [evenements-corps-massifs.md](evenements-corps-massifs.md#9-expériences-2026-11-04) | À lever avant de figer la fixture T9 |
 | Écart des bandes passantes Gaia DR2 / DR3 pour M_G☉ = 4,67 | [constantes.md](constantes.md#magnitudes-du-soleil-ca-62) | Contrôle seulement (la bande de référence est V) |
 | Volume et page de [GRAV22] (A&A 657:L12) | [constantes.md](constantes.md) | Aucune (valeur retenue : [GRAV21]) |

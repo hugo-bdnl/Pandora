@@ -1,7 +1,8 @@
 # Arbitrage CA-26 : fermeture des masses-tests sur le jeu complet
 
-_Version : 2026-11-04. Propriétaire : `astrophysicist`. Statut : **à trancher par l'owner**. Aucun seuil de
-[tolerances.md](tolerances.md) n'est modifié ici ; les seuils du § 6 sont des propositions. Mesures faites sur le commit
+_Version : 2026-11-04. Propriétaire : `astrophysicist`. Statut : **tranché par l'owner le 2026-11-04 (D59)** : R + E + D, ajout des 13
+perturbateurs redemandé à CA-80. Les seuils du § 6 sont reportés dans [tolerances.md](tolerances.md) (version D59), le texte produit est
+[precision-annoncee.md](precision-annoncee.md). Mesures faites sur le commit
 `8e6481c`, dans une copie hors dépôt du code, jeu `data/testmasses/full/` (10 000 objets, 101 années), sur le PC de référence
 (D18, Ryzen 5 5500). Scripts de session non versionnés (§ 9)._
 
@@ -314,24 +315,25 @@ Pourquoi cet ordre :
 Critère proposé pour A à CA-80 : débit ≥ 1,2 an/s **avec rendu** sur 27 corps, ENF-01 tenu.
 
 Si l'owner veut trancher dès maintenant pour le réalisme, A peut remplacer D sans changer `TOL-40`, au risque d'avoir à la réduire
-plus tard si CA-80 échoue. **Décisions owner demandées** : la séquence recommandée, ou A tout de suite ; et les seuils du § 6.
+plus tard si CA-80 échoue. **Décisions owner demandées** : la séquence recommandée, ou A tout de suite ; et les seuils du § 6. **Tranché (D59) : séquence recommandée et seuils du § 6.**
 
-## 6. Conséquences pour CA-26 (proposition)
+## 6. Conséquences pour CA-26 (retenu, D59)
 
-Aucune de ces valeurs n'est écrite dans [tolerances.md](tolerances.md).
+Valeurs reportées dans [tolerances.md](tolerances.md) (`TOL-38`, `TOL-39`, `TOL-40`, `TOL-40b`, `TOL-48`) ; protocole :
+[validation.md](validation.md#exactitude-et-fermeture-des-masses-tests-d59).
 
-| Contrôle | Modèle | Seuil proposé | Mesuré | Remarque |
+| Contrôle | Modèle | Seuil retenu | Mesuré | Remarque |
 |---|---|---|---|---|
 | Fermeture des données, `TOL-40` | Référence 27 corps, massif recalé | **3 km, inchangé** | 2,42 km | Tous objets, toutes paires ; détecte les données fausses |
 | Fermeture des données, `TOL-39` | Idem | Formule avec `DT` (R1) | Rapport 0,81 | 137052 signalé, ≤ 1,33 km pour 1,23 km |
 | Cohérence des fenêtres, `TOL-48` | Production | **1 km, inchangé** | 0,58 km | Inchangé par le modèle |
 | Exactitude à T0, `TOL-38` | Production contre référence, milieux | p99 ≤ 1 km ; p99,9 ≤ 3 km ; max ≤ 100 km | 0,35 / 1,53 / 64,1 km | Marges 2,9 / 2,0 / 1,6. Remplace « 1 km partout » |
 | Exactitude à T0, objets avec paramètres | Idem | Terme non gravitationnel de `TOL-39` + le même barème | Max 16,1 km (effet perturbateurs) | |
-| Écart à + 1 an (information, non bloquant) | Production | p99 ≤ 1,5 km ; p99,9 ≤ 5 km ; max ≤ 200 km | 0,98 / 3,66 / 151 km | Remplace le rôle de garantie que `TOL-40` jouait sans le dire |
+| Écart à + 1 an (information, non bloquant), `TOL-40b` | Production | p99 ≤ 1,5 km ; p99,9 ≤ 5 km ; max ≤ 200 km | 0,98 / 3,66 / 151 km | Remplace le rôle de garantie que `TOL-40` jouait sans le dire |
 | Contrôle direct Horizons | Fixture | Ajouter les pires objets aux dates de rencontre (2005, 3946, 8330, 5433…) | 64,10 km pour 64,10 km | La fixture actuelle ne les contient pas |
 
-La règle du § 3.4 point 2 doit aussi changer si R + E + D est retenu : un objet n'est remplacé ou coupé que si la fermeture **de référence**
-échoue. Le § 3.5 doit annoncer les vrais maxima.
+La règle du § 3.4 point 2 change avec D59 : un objet n'est remplacé ou coupé que si la fermeture **de référence** échoue. Le § 3.5 annonce les
+vrais maxima.
 
 ## 7. Objets re-résolus par JPL
 

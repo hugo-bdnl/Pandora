@@ -1,6 +1,6 @@
 # Modèle dynamique
 
-_Version : 2026-10-11, complété le 2026-10-23 (indice du primaire dans `sim`, lot P1) et le 2026-11-04 (événements sur un corps massif, lot P5b). Décisions d'entrée (non rediscutées) : Newton N-corps + correction 1PN du Soleil, IAS15 par défaut
+_Version : 2026-10-11, complété le 2026-10-23 (indice du primaire dans `sim`, lot P1) et le 2026-11-04 (événements sur un corps massif, lot P5b ; bornes de GM, décisions O-1 et D55). Décisions d'entrée (non rediscutées) : Newton N-corps + correction 1PN du Soleil, IAS15 par défaut
 derrière l'interface `Integrator` (ADR-0002, ENF-10), détection de collision continue, événements appliqués entre deux
 pas (ADR-0005), SI float64, TDB, ICRF barycentrique (ADR-0003)._
 
@@ -249,6 +249,8 @@ Règles communes (EF-14, ADR-0005) ; pour un corps massif, procédure complète,
 | Faire apparaître (EF-21, EF-22) | Ajout avec l'état saisi ; masse-test ou massif selon le seuil ci-dessous |
 | Impact (simulation) | Fusion et bilan : [impacts.md](impacts.md) |
 
+État d'une masse-test lu à `t_e` : il vient de la sortie dense, à `TOL-37` près ([ADR-0022](../adr/0022-evenements-masses-tests-sans-synchronisation-globale.md) point 4), l'état écrit restant exact. Confirmé sur rencontres à la revue de P5a : 2,2 mm au pire, 1,3 mm sur 11 cas injectés ([tolerances.md](tolerances.md), origine **NON VÉRIFIÉE**).
+
 ### Rayon après changement de masse
 
 | Règle | Formule | Domaine |
@@ -278,12 +280,14 @@ Validation à la frontière (EF-16, ENF-19) ; refus avec message si violé :
 
 | Grandeur | Refus si | Avertissement (non bloquant) si |
 |---|---|---|
-| Masse | non finie, ≤ 0, > 10³³ kg (≈ 500 M☉, au-delà de toute relation utilisée) ; < 1 kg si la décision O-1 l'adopte ([evenements-corps-massifs.md § 11](evenements-corps-massifs.md#11-décisions-à-prendre)) | hors domaine stellaire ([etoiles.md](etoiles.md#domaines-de-validité-et-avertissements-ef-19)) ; marquage complet : [evenements-corps-massifs.md § 5.2](evenements-corps-massifs.md#52-validation-et-marquage) |
+| Masse | non finie, ≤ 0, > 10³³ kg (≈ 500 M☉, au-delà de toute relation utilisée) ; < 1 kg pour un corps massif (décision O-1, [evenements-corps-massifs.md § 11](evenements-corps-massifs.md#11-décisions)) | hors domaine stellaire ([etoiles.md](etoiles.md#domaines-de-validité-et-avertissements-ef-19)) ; marquage complet : [evenements-corps-massifs.md § 5.2](evenements-corps-massifs.md#52-validation-et-marquage) |
+| GM | non fini, < 0, > 10²³ m³/s², soit `gm ∈ [0, 1e23]` m³/s² (`crates/content/src/bounds.rs`). Justification : borne de masse, `G × 10³³ kg` = 6,674 × 10²² m³/s² ([G](constantes.md#constantes-fondamentales)), arrondi par excès. 0 est admis pour une masse-test, hors du champ. Pour un corps massif, une GM nulle équivaut à une masse nulle, refusée, et le plancher O-1 vaut `G × 1 kg` : à porter par P5b | — |
 | Rayon | non fini, ≤ 0, > 10¹² m | rayon inférieur au rayon de Schwarzschild `2μ/c²` |
 | Position | non finie, `|r| > 10¹⁵ m` (~6 700 au) | — |
 | Vitesse | non finie, `|v| ≥ 0,1 c` | `v²/c² > 10⁻³` (hors domaine 1PN) |
 
 Ces bornes sont des propositions de l'astrophysicist (protection du float64 et domaine des modèles), non des valeurs publiées.
+Une masse-test portée au-delà de 10¹⁶ kg reste acceptée, sans gravité, sous 10³³ kg (D55) : le seuil d'EF-21 ne vaut qu'à la création.
 
 ## Tir visé (EF-23)
 

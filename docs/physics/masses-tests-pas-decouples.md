@@ -3,7 +3,7 @@
 _Version : 2026-10-12, révisée le 2026-10-13 après revue de l'implémentation (origine de la grille § 2.3, pas d'essai
 initial, réinitialisations § 3, coût mesuré § 4, référence de CA-21 § 7, E5 § 6). Propriétaire : `astrophysicist`.
 Statut : **référence pour l'implémentation** ; les valeurs mesurées viennent des expériences du § 6 et de la porte
-physique du prototype (CA-17, CA-18, CA-21, arbre non commité du 2026-10-13)._
+physique du prototype (CA-17, CA-18, CA-21, arbre non commité du 2026-10-13). § 8 règle 4 mise à jour le 2026-11-04 (lot P5a)._
 
 Ce fichier **remplace** la règle « sous-pas des masses-tests alignés sur les fins de pas massifs » de
 [modele-dynamique.md § Validité de la propagation séparée](modele-dynamique.md#validité-de-la-propagation-séparée-adr-0008-bc--exigences-et-réserves)
@@ -307,8 +307,10 @@ le schéma. Propriétaire de la relecture : `astrophysicist`.
    touchée (bit à bit, testé). L'événement est gardé avec le bloc courant : une masse-test ne dépend que de son état à
    `t_e` et de l'anneau, donc le rejeu de l'événement APRÈS la propagation du bloc rend les mêmes bits que son
    application en cours de bloc (c'est ce qui permet le snapshot et la synchronisation dure `hard_sync` juste après un
-   événement). Changer une propriété d'une masse-test et ajouter un objet dont la catégorie n'a pas le rôle de
-   masse-test sont refusés jusqu'aux lots P5 et P6.
+   événement). Depuis P5a, changer une propriété d'une masse-test (masse, rayon, GM) est accepté : le changement
+   n'écrit que le magasin, le propagateur n'en reçoit rien et la trajectoire garde ses bits (EF-03, D55,
+   [ADR-0022](../adr/0022-evenements-masses-tests-sans-synchronisation-globale.md)). Ajouter un objet dont la catégorie n'a pas le rôle de
+   masse-test reste refusé jusqu'aux lots P5b et P6.
 5. **Une masse-test sur la surface d'un corps massif** (limite du limiteur nulle) est une erreur de simulation explicite
    jusqu'au lot P6 (impacts) : sans elle, le niveau le plus profond (1,29 ms) ferait ~2 x 10^9 sous-pas par bloc.
 6. **Limiteur, précision.** `e = sqrt(1 + 2 E h^2 / mu^2)` est connue à ~sqrt(epsilon machine) = 10^-8 près pour une orbite

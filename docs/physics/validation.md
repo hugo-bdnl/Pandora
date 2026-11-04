@@ -1,6 +1,6 @@
 # Validation — protocoles
 
-_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1) et le 2026-11-04 (domaine intra-jour des masses-tests, `TOL-48`). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
+_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1) et le 2026-11-04 (domaine intra-jour des masses-tests, `TOL-48` ; exactitude et fermeture des masses-tests après D59). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
 décrit les configurations et la façon de mesurer. Format de rapport : une ligne par contrôle — contrôle, configuration,
 valeur mesurée, tolérance (`TOL-xx`), PASS/FAIL (skill `physics-validation`)._
 
@@ -133,6 +133,34 @@ Cas : T0 dans un jour de fenêtre de rencontre, état de départ à 00:00 TDB, l
 | Mesure | Pour chaque paire de jours consécutifs d'une fenêtre : propager le premier état stocké d'un jour vers l'avant, `|Δr|` contre le second. Sens arrière non contrôlé ([§ 3.4 point 3](masses-tests-donnees.md#34-contrôles-au-build-obligatoires)) |
 | Couverture | Toutes les paires de jours de fenêtre, tous les objets du jeu |
 | Rapport | Objet, paire, écart, `TOL-48`, PASS/FAIL ; un échec signale l'objet |
+
+## Exactitude et fermeture des masses-tests (D59)
+
+Décision D59, [arbitrage-ca26-fermeture.md § 6](arbitrage-ca26-fermeture.md#6-conséquences-pour-ca-26-retenu-d59). Deux questions distinctes : la donnée est-elle
+juste (modèle de référence), et quel écart a le produit (modèle de production, chiffres annoncés dans
+[precision-annoncee.md](precision-annoncee.md)).
+
+**Modèle de référence à 27 corps.** Outil de test, hors produit, en `--ignored` : 14 corps + les 13 perturbateurs manquants de SB441-N16
+(états de `sb441-n16.bsp`, GM de la table 1 du mémo IOM 392R-21-005, [arbitrage § 2.1](arbitrage-ca26-fermeture.md#21-liste-réelle-des-perturbateurs-de-jpl)), massif recalé sur la
+grille Horizons tous les 16 j. Données hors git. Les 13 objets concernés sont dans le champ : ils sortent des masses-tests contrôlées
+et sont listés au rapport.
+
+| Contrôle | Modèle | Mesure | Couverture | Seuil |
+|---|---|---|---|---|
+| Fermeture des données | Référence | État stocké propagé à l'époque suivante contre l'état stocké, avant et arrière | Tous les objets, toutes les paires hors fenêtre | `TOL-40` ; `TOL-39` (a). Avec paramètres, `r_min` tient compte de `DT` |
+| Cohérence des fenêtres | Production | [Domaine intra-jour](#domaine-intra-jour-des-masses-tests) | Toutes les paires | `TOL-48` |
+| Exactitude à T0, recensement | Production contre référence depuis le même état | Milieu de chaque paire (astéroïdes ≈ 183 j, comètes 16 j), pire des deux sens | Tout le jeu ; centiles sur l'ensemble des milieux | `TOL-38` ; `TOL-39` (b) |
+| Écart à + 1 an, information | Production | Fermeture 14 corps sur 365 j, avant et arrière | Astéroïdes, toutes les paires hors fenêtre | `TOL-40b`, non bloquant |
+| Exactitude contre Horizons, fixture | Production | Lignes de la fixture Horizons, requêtes directes | Lignes ci-dessous | Ci-dessous |
+
+**Fixture Horizons** : une fixture ne donne pas de centile fiable. Les seuils se lisent donc ainsi :
+
+- Lignes **tirées sans regard à l'écart** (graine fixe, ou échantillon) : p99 ≤ 1 km se lit « aucune ligne au-dessus » : 1 km (`TOL-38`), `1 km + B` (`TOL-39` (a)). Une telle ligne au-dessus
+  du seuil reste un échec, sans quoi la fixture perdrait son pouvoir de détection.
+- **Pires objets** ajoutés exprès à leurs dates de rencontre (2005, 3946, 8330, 5433…) : maximum de `TOL-38` (100 km), et l'écart doit redonner celui du
+  recensement (2005, T0 = 2064-01-01 : 64,10 km).
+
+Rapport : une ligne par contrôle, modèle, couverture, valeurs mesurées (médiane, p99, p99,9, max), seuil, PASS/FAIL. Les objets signalés (137052) sont listés.
 
 ## Conservation (ENF-07)
 

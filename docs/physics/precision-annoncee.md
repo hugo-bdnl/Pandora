@@ -1,0 +1,116 @@
+# Précision annoncée du produit (D59)
+
+_Version : 2026-11-04. Propriétaire : `astrophysicist`. Décision : D59 ([arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md)).
+L'interface et la documentation utilisateur citent les § 1 et § 2 ; les § 3 à 7 en sont la justification. Chiffres mesurés sur le
+commit `8e6481c`, jeu `data/testmasses/full/` (10 000 objets, 101 années), **avant les corrections R2 et R3 de D59** : à remesurer
+une fois celles-ci livrées (§ 7). Le texte de référence est en français ; la traduction se fait à l'enregistrement des clés i18n._
+
+## 1. Texte court (interface)
+
+> **Précision des petits corps.** À la date de départ, la position d'un astéroïde s'écarte de JPL Horizons de 17 m en médiane, de
+> moins de 350 m dans 99 % des cas et de 64 km au pire. Sur un an simulé depuis un état JPL, l'écart reste sous 1 km dans 99 % des cas
+> et atteint 151 km au pire. Les comètes sont moins précises : leur dégazage n'est pas simulé, et l'écart dépasse 1 000 km pour
+> les pires d'entre elles.
+
+## 2. Texte complet (documentation utilisateur)
+
+**Ce que vous pouvez attendre.** Pandora part des données de JPL Horizons et simule ensuite le système solaire avec sa propre
+physique. Les chiffres ci-dessous disent à quel point le résultat suit JPL, sur toute la plage de dates (1976 à 2076), tant
+qu'aucun événement n'a modifié le système.
+
+- **Planètes, Lune, Soleil et les trois gros astéroïdes simulés (Cérès, Pallas, Vesta).** Ils partent de l'état de JPL. Après un an,
+  l'écart admis est de 1 km pour les planètes et le Soleil, 3 km pour Cérès, Pallas et Vesta, 60 km pour la Lune.
+- **Astéroïdes, à la date de départ.** Leur position vient d'un état JPL annuel, propagé jusqu'à la date choisie. Dans le pire cas de
+  date, l'écart à JPL est de 17 m en médiane, 350 m dans 99 % des cas, 1,5 km dans 99,9 % des cas, et 64 km au maximum (astéroïde numéro 2005,
+  janvier 2064). Environ 0,2 % des cas dépassent 1 km.
+- **Astéroïdes, après un an simulé.** Depuis un état JPL, l'écart reste sous 1 km dans 99 % des cas, sous 3,7 km dans 99,9 % des cas,
+  et atteint 151 km au maximum.
+- **Comètes.** Une comète dégaze près du Soleil, et ce jet la pousse. Pandora ne simule pas cet effet. À la date de départ, l'écart
+  médian est de 140 m, mais il dépasse 10 km pour 59 comètes, 100 km pour 13 et 1 000 km pour 2 (au pire 14 044 km pour le fragment
+  205P-B). Une comète active peut ensuite s'écarter de plusieurs milliers de kilomètres à chaque passage près du Soleil. Le
+  panneau d'une comète porte une mention à ce sujet.
+
+**Pourquoi ces grands écarts sont rares.** JPL tient compte de 16 gros astéroïdes, Pandora de 3. Quand un petit astéroïde croise de
+près l'un des 13 autres, il est dévié de quelques kilomètres à 150 km par an. Ces rencontres sont rares, d'où une médiane très
+basse et un maximum élevé.
+
+**Ce que cela change pour vous.** À l'écran, rien : 151 km à 2 unités astronomiques valent 0,1 seconde d'arc. Un impact sur une
+planète ne change pas non plus (64 km contre 6 378 km de rayon terrestre). En revanche, ces chiffres excluent de reproduire un
+passage réel à quelques dizaines de kilomètres entre deux astéroïdes pour les cas concernés.
+
+**Ce que « JPL » veut dire ici.** La référence est JPL Horizons, avec les solutions orbitales relevées lors de l'extraction des données
+(octobre 2026). JPL met ses orbites à jour : une comparaison avec le Horizons du jour peut donc donner un écart plus grand que
+ceux-ci. JPL n'est pas non plus la réalité : son incertitude atteint 13 km en 2075 pour l'astéroïde numéro 2005, et 240 000 km pour Apophis
+après son passage de 2029.
+
+**Après un événement.** Dès qu'un événement modifie le système, la comparaison à JPL n'a plus de sens et ces chiffres ne
+s'appliquent plus.
+
+## 3. Chiffres et sources
+
+Écart de position `|Δr|`. « Pire date » : milieu de chaque paire d'époques, soit ≈ 183 j de propagation (16 j pour une comète), pire
+des deux sens. Une date proche d'une époque stockée (2 juillet pour un astéroïde) fait mieux.
+
+| Population | Instant | Médiane | p99 | p99,9 | Max | Contrôle | Source |
+|---|---|---|---|---|---|---|---|
+| Astéroïdes sans paramètre non gravitationnel : 9 186 objets, 918 435 milieux | T0, pire date | 0,017 km | **0,35 km** | 1,53 km | **64,1 km** (2005, 2064-01-01 ; Horizons direct 64,10 km) | `TOL-38`, bloquant | [arbitrage § 3.1](arbitrage-ca26-fermeture.md#31-écart-réel-en-production-sur-full) |
+| Astéroïdes | + 1 an depuis un état stocké | Non consignée | 0,98 km | 3,66 km | **151 km** (3946) | `TOL-40b`, information | [arbitrage § 2.2 et § 6](arbitrage-ca26-fermeture.md#22-preuve-causale--rejouer-avec-les-13-perturbateurs-manquants) |
+| Astéroïdes avec paramètres non gravitationnels | T0, écart entre les deux sens | 0,17 km | 2,4 km | Non consigné | 30 km (effet des perturbateurs seul : 16,1 km) | `TOL-39` | [arbitrage § 3.1](arbitrage-ca26-fermeture.md#31-écart-réel-en-production-sur-full) |
+| Comètes : pire écart par comète, sur 16 j | T0, écart entre les deux sens | 0,14 km | p90 : 10,7 km | Non consigné | 14 044 km (205P-B) ; 1 441 km (73P-BT) | `TOL-39` | [arbitrage § 3.1](arbitrage-ca26-fermeture.md#31-écart-réel-en-production-sur-full) |
+| T0 dans un jour de fenêtre de rencontre | Moins d'un jour vers l'avant | — | — | — | 0,58 km (Apophis ; 7 181 paires) | `TOL-48` | [arbitrage § 1](arbitrage-ca26-fermeture.md#1-constat) |
+| 14 corps massifs | T0 | État Horizons | | | | `TOL-31` | [tolerances.md](tolerances.md#corps-étoiles-repères-temps) |
+| 14 corps massifs | + 1 an | Seuils : 1 km (planètes, Soleil), 3 km (Cérès, Pallas, Vesta), 60 km (Lune) | | | Oracle : 0,23 km ; 0,70 km ; 19 km | `TOL-01` à `TOL-06` | [tolerances.md](tolerances.md) |
+
+Pour les deux lignes « écart entre les deux sens », l'écart mesuré encadre l'erreur entre sa moitié et sa valeur : le modèle de
+référence n'y est pas une vérité, car le dégazage et l'effet Yarkovsky lui manquent aussi.
+
+Dépassements à T0, astéroïdes sans paramètre : 1 798 milieux au-delà de 1 km (0,196 %, 1 253 objets au moins une fois en 101 ans), 315 au-delà
+de 3 km (274 objets), 31 objets au-delà de 10 km. Ces cas viennent des rencontres avec les 13 perturbateurs absents (97 % des
+dépassements de fermeture, [arbitrage § 2.2](arbitrage-ca26-fermeture.md#22-preuve-causale--rejouer-avec-les-13-perturbateurs-manquants)).
+
+Ordre de grandeur de la visibilité : 151 km à 2 au valent 0,10″ ([arbitrage § 3.2](arbitrage-ca26-fermeture.md#32-ce-que-voit-lutilisateur)).
+
+## 4. Référence choisie
+
+| Élément | Choix | Source |
+|---|---|---|
+| Référence externe | JPL Horizons : DE441 et perturbateurs SB441-N16 | [arbitrage § 2.1, § 10](arbitrage-ca26-fermeture.md#21-liste-réelle-des-perturbateurs-de-jpl) |
+| Solutions | Figées dans `horizons_source` à l'extraction du 2026-10-28 ; le jeu est vérifié par son manifeste | [arbitrage § 7](arbitrage-ca26-fermeture.md#7-objets-re-résolus-par-jpl) |
+| Instrument de mesure sur tout le jeu | Modèle à 27 corps (14 + 13 perturbateurs), depuis le même état, hors produit | [validation.md](validation.md#exactitude-et-fermeture-des-masses-tests-d59) |
+| Contrôle de cet instrument | Écart à Horizons ≤ 0,20 km sur 20 objets (14 pires + 6 témoins, requêtes directes du 2026-11-04) | [arbitrage § 3.1](arbitrage-ca26-fermeture.md#31-écart-réel-en-production-sur-full) |
+
+Ce que vaut cette référence ([arbitrage § 3.3](arbitrage-ca26-fermeture.md#33-ce-que-vaut-la-référence)) :
+
+- Incertitude formelle à 3σ sur la distance à la Terre : 2005 : 1,1 km (2026), 13 km (2075) ; 99942 Apophis : 1,4 km (2026), 240 580 km (2075).
+- L'écart à T0 dépasse cette incertitude sur les pires objets (64 km contre 13 km pour 2005) : ce n'est pas du bruit.
+- Cette covariance ne compte pas l'incertitude sur les GM des perturbateurs. Celle des GM de DE441 par objet est **NON VÉRIFIÉE**.
+- 150 objets sur 10 000 ont été re-résolus par JPL depuis l'extraction. Écart stocké / Horizons actuel, 2026 : astéroïdes médiane 0,15 km,
+  max 187 km ; comètes médiane 88 km, max 1 433 km. En 2076 : astéroïdes max 773 km, comètes max 38 183 km ([arbitrage § 7](arbitrage-ca26-fermeture.md#7-objets-re-résolus-par-jpl)).
+
+## 5. Limite sur les comètes
+
+- Le dégazage n'est pas modélisé (Newton + 1PN) ; il domine l'erreur, pas les perturbateurs (effet ≤ 0,34 km sur 16 j).
+- Sur 583 comètes de `full/` : 59 > 10 km, 13 > 100 km, 2 > 1 000 km à T0. `TOL-39` n'a pas de marge informative pour un fragment
+  (borne de 797 000 km pour 205P-B).
+- `TOL-39` borne la propagation contre l'état stocké, **pas la distance à la comète réelle**. Deux solutions JPL de 2P diffèrent de 22 à
+  71 678 km selon la date ([masses-tests-donnees.md § 6, O-2](masses-tests-donnees.md#6-points-ouverts)).
+- Au-delà de T0 : ~1 600 km de borne et 1 390 km mesurés en 182 j pour 67P au périhélie de 1976, soit plusieurs milliers de km par
+  passage au périhélie ([masses-tests-donnees.md § 2.1](masses-tests-donnees.md)). **Non mesuré à + 1 an sur tout le jeu.**
+- Le panneau d'une comète porte la mention EF-44. Même limite, en plus petit, pour les astéroïdes à effet Yarkovsky.
+
+## 6. Ce qui n'est pas mesuré
+
+- **Écart à + 1 an depuis un T0 dérivé.** Les chiffres de `TOL-40b` partent d'un état Horizons exact. Depuis une date à mi-paire, l'état
+  dérivé porte déjà son écart, et la dérive d'une rencontre croît comme le temps : ≤ ~230 km au pire (151 km × 548 j / 365 j),
+  **estimation, non mesurée**. C'est pourquoi le § 1 écrit « depuis un état JPL ».
+- Effet de R2 (massif recalé tous les 16 j au départ) et de R3 sur l'écart à T0 : non mesuré.
+- Au-delà d'un an pour un petit corps : pas de chiffre de produit. Horizon de référence : `TOL-05`.
+- Modèle de force complet d'Horizons pour les petits corps au-delà des 16 perturbateurs : **NON VÉRIFIÉ**.
+
+## 7. Quand réviser ce texte
+
+| Déclencheur | Action |
+|---|---|
+| Livraison de R2 et R3 (D59) | Refaire le recensement de [validation.md](validation.md#exactitude-et-fermeture-des-masses-tests-d59), mettre à jour §§ 1 à 3 |
+| Ajout des 13 perturbateurs, redemandé à CA-80 (≥ 1,2 an/s, ENF-01 tenu) | Les chiffres changent : ~0,2 km à T0, ~1 km ceinture et ~3 km géocroiseurs à + 1 an ([arbitrage § 4](arbitrage-ca26-fermeture.md#4-options)) ; `TOL-38` à revoir |
+| Nouvelle version des données | Tout remesurer : les chiffres valent pour un jeu figé |
