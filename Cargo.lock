@@ -2147,6 +2147,7 @@ dependencies = [
  "log",
  "naga",
  "pandora-coords",
+ "png",
  "pollster",
  "tracy-client",
  "wgpu",

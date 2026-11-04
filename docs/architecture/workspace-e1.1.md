@@ -180,7 +180,7 @@ Internes (ligne → peut dépendre de) ; toute arête absente est interdite (vé
 | `scenario` | `model`, `events`, `coords` (`ViewState.camera` est un `UniversePos` ; `FileDigest` est dans `model`) | `serde`, `serde_json`, `sha2` |
 | `world` | `sim`, `model`, `events`, `data`, `scenario`, `coords` ; `procgen`, `content` en dev-dependencies (tests ENF-22, ENF-23) | `glam`, `rayon`, `sha2`, `serde_json` |
 | `sim-cli` | `sim`, `procgen`, `world`, `content`, `data`, `scenario` | `clap`, `serde_json`, `sha2` |
-| `render` | `coords` | `wgpu`, `winit` (type de fenêtre), `glam`, `bytemuck`, `ash` (trappe), `ktx2`, `pollster`, `log`, `egui`, `egui-wgpu` ; optionnel : `tracy-client` (`profiling`) ; dev : `naga` |
+| `render` | `coords` | `wgpu`, `winit` (type de fenêtre), `glam`, `bytemuck`, `ash` (trappe), `ktx2`, `pollster`, `log`, `egui`, `egui-wgpu` ; optionnel : `tracy-client` (`profiling`) ; dev : `naga`, `png` (décodage des références CA-60, déjà dans le graphe via egui ; 2026-11-04) |
 | `win-dialog` | — | `windows-sys` 0.52 (fonctionnalités `Win32_Foundation`, `Win32_UI_WindowsAndMessaging`) |
 | `navigation` | `coords`, `model` | `glam` |
 | `i18n` | — | `fluent-bundle`, `unic-langid` |

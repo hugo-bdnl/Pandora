@@ -22,6 +22,7 @@ tracy-client = { workspace = true, optional = true }
 
 [dev-dependencies]
 naga.workspace = true
+png = "0.18.1"
 
 [features]
 # Zones Tracy (ADR-0017) : jamais activée par un Cargo.toml, seulement `--features profiling`.

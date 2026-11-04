@@ -88,6 +88,7 @@ const TABLE: &[Row] = &[
             "egui-wgpu",
             "tracy-client",
             "naga",
+            "png",
         ],
     ),
     ("pandora-win-dialog", &[], &[], &["windows-sys"]),
@@ -151,7 +152,7 @@ const TABLE: &[Row] = &[
 ];
 
 /// Dépendances externes de nature `dev` (le reste du tableau est `normal`).
-const EXT_DEV: &[(&str, &str)] = &[("pandora-render", "naga")];
+const EXT_DEV: &[(&str, &str)] = &[("pandora-render", "naga"), ("pandora-render", "png")];
 /// Dépendances externes optionnelles (fonctionnalité `profiling`, ADR-0017).
 const EXT_OPTIONAL: &[(&str, &str)] = &[
     ("pandora-render", "tracy-client"),

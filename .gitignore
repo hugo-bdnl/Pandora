@@ -38,6 +38,9 @@ proto/local.json
 # Mesures E1.1 (measurements/) : données brutes par frame et captures en local ; run.json, centroid.csv, zfight.csv versionnés.
 measurements/**/frames.csv
 measurements/**/*.png
+# CA-60 (D51) : les six captures de référence validées par l'owner (3,6 Mo) sont versionnées, le test d'image
+# crates/render/tests/ca60_image_diff.rs les lit. Un re-référencement passe par une nouvelle validation de l'owner.
+!measurements/r2/[1-6]_*.png
 measurements/**/*.stdout.txt
 measurements/**/*.stderr.txt
 
