@@ -37,8 +37,8 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 ## Reprise sur un autre PC (2026-11-05)
 
 - `git fetch && git switch feat/e1.1-systeme-solaire && git pull`. Prérequis : `cargo install cargo-nextest cargo-deny --locked`, Python 3.12.
-- **Hors git, à refaire localement** : textures (`tools/textures/README.md` : `download --record` puis `build` → `assets/textures/*.ktx2` ; sans elles les tests GPU texturés sont ignorés, et CA-60 exige les mêmes KTX2 pour un écart nul) ; jeu complet des masses-tests (`data/testmasses/full/`, ADR-0019, 6 à 21 h ; l'échantillon versionné suffit aux tests).
-- **L'extraction complète tourne sur le PC principal** (cache `.cache/horizons/` local). Ne pas la relancer de zéro ailleurs : la laisser finir sur le PC principal, ou copier `.cache/horizons/` avant de relancer.
+- **Hors git, à refaire localement** : textures (`tools/textures/README.md` : `download --record` puis `build` → `assets/textures/*.ktx2` ; sans elles les tests GPU texturés sont ignorés, et CA-60 exige les mêmes KTX2 pour un écart nul) ; jeu complet des masses-tests (`data/testmasses/full/`, ADR-0019 ; l'échantillon versionné suffit aux tests).
+- **Jeu complet et cache `.cache/horizons/` sur le PC principal** : les copier plutôt que relancer l'extraction (un cache vide obtiendrait 2P `K273/26`, le manifeste ne correspondrait plus).
 - Les références CA-60 ont été mesurées sur RX 6700 : sur un autre GPU ou pilote, un échec de `ca60_image_diff` n'est pas forcément une régression (re-référencer seulement après revue des images).
 - **Prochaine étape proposée** : P5 (physics-dev).
 
@@ -52,11 +52,7 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 - Pour U2 : notice utilisateur des dates refusées avant 1972 (`dispatch.rs`, reste dû de CA-30/EF-07) ; clés i18n P4 (`world-rewind-before-anchor`, `world-rewind-to-future`, `world-jump-with-test-masses`, `world-command-unavailable`, `time-invalid-date`, `time-before-leap-table`, `time-invalid-warp`) à enregistrer dans `i18n/src/keys/` et les `.ftl`.
 - Suivis P4 pour U2 : refuser (ou documenter) un `Rewind` vers ]date présentée ; instant du monde] (l'affichage avance alors jusqu'à 32 j) ; panneau d'objet vide une image quand le verrou du monde est pris (`host.state_of`, pas de repli sur le cache) ; `world-out-of-range` : afficher la borne UTC (2076-12-30 23:58:50,816 UTC).
 
-1. **Extraction complète des masses-tests** : interrompue le 2026-11-03 à 21:27, relancée le 2026-11-04 (PID 12352, journaux
-   `.cache/testmasses-full.log` et `.err.log`) ; si interrompue, relancer :
-   `python -u tools/data/cli.py testmasses > .cache/testmasses-full.log 2>&1` (reprend du cache). Ensuite
-   `python tools/data/cli.py testmasses --offline` (index v3), `verify --rust`, commit de
-   `tools/data/manifests/testmasses-full.json`. Puis, avant de déclarer CA-26 : fermeture § 3.4 sur tous les objets et paires, fixture Horizons ≥ 30 objets (`derived_states_match_horizons_on_the_full_set`, `--ignored` ; décider du traitement des objets `AMRAT` non nul et dédoublonner `min_objects`), durée d'un `Jump` sur `full/`.
+1. **Extraction complète terminée (2026-11-04)** : 10 000 masses-tests, 101 années, 114 402 472 octets dans `data/testmasses/full/` (hors git), 19 exclusions, index v3 ; `verify --rust` conforme au manifeste (`tools/data/manifests/testmasses-full.json`), échantillon sous-ensemble bit à bit. **Reste avant de déclarer CA-26** : fermeture § 3.4 sur tous les objets et paires, fixture Horizons ≥ 30 objets (`derived_states_match_horizons_on_the_full_set`, `--ignored` ; décider du traitement des objets `AMRAT` non nul et dédoublonner `min_objects`), durée d'un `Jump` sur `full/`.
 2. **CA-61 reste ouvert** : banc B4 (métrique perceptuelle, ex. FLIP, licence non vérifiée, seuil à proposer à l'owner)
    inexistant ; décision owner avant Q2. Preuve visuelle Cérès / Pluton (vue dédiée) à ajouter aux captures.
 3. Après textures : remesure CA-10 officielle au repos.
@@ -89,6 +85,7 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 
 - Seul rédacteur de `assets/LICENSES.md` et `data/sources.json` : l'orchestrateur.
 - CA-12 mesure `cargo build -p pandora-app --bin pandora`. CA-63 : G ≤ 10 gardé, clôture à la mesure ENF-01 (R3).
+- Git (owner, 2026-11-04) : l'orchestrateur pousse la branche de travail quand il en a besoin ; la fusion reste soumise au feu vert de l'owner.
 - Consommation (owner, 2026-10-19) : 2 agents en parallèle max ; reviewer Sonnet pour les passes ciblées, Opus pour
   la revue complète ; `/clear` seulement sans agent en cours.
 - Plugins : rust-analyzer-lsp, context7 ; clangd-lsp inopérant (pas de `clangd.exe` dans le PATH).
