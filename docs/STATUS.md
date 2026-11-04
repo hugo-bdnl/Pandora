@@ -44,6 +44,10 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 
 ## En cours / prochaines étapes
 
+- **Lot P5 découpé** (physics-dev) : P5a noyau événements sur masses-tests ; P5b corps massifs (attend `docs/physics/`, astrophysicist en cours) ; P5c lois de rayon et étoiles (EF-17 à EF-19 restent dans P5, en-tête de `stellar.rs` à corriger) ; P5d `set-fidelity`, hôte, app. ADR-0021 et ADR-0022 acceptés (D53 à D55). `Jump` refusé s'il perdrait un objet ajouté à l'exécution (clé `world-jump-drops-runtime-objects`). Prochain : P5a, dès qu'une place d'agent se libère. À l'acceptation, aligner : `budget-performance.md` § 4.1, `sequences.md` § 3 et § 4, `contrat-api-e1.1.md`, en-tête de `time_travel.rs`, annoter ADR-0009 et ADR-0015 dans le README des ADR.
+- **CA-26 sur `full/`** : qa-engineer en cours (fermeture, fixture ≥ 30 objets, durée de `Jump`).
+- Amélioration future (D55) : promotion d'une masse-test en corps massif à partir de 10¹⁶ kg.
+
 - **P4 commité (2026-11-04)** : temps UTC→TDB, horloge, snapshots, I1 à I5 ; nextest 723/723 sans R2, 745/745 avec ; revue physique (TOL-30 pire écart 8,50 µs / 3 699 dates) et passe Sonnet : 0 bloquant.
 - **R2 commité (2026-11-04)**, 3 passes render-dev, revues Opus complète, Sonnet ciblée, astrophysicist ×2. Preuves : nextest 771/771, clippy ×2, fmt, tools OK ; perf limbe 400 km 1080p 406 fps (1 % bas 255), +0,9 % GPU pour D50 (`measurements/r2/perf/`) ; B6 TOL-43 à 45 ; anneaux TOL-46 (résidus C 2,9 %, A 1,3 %, B ≤ 22 %, 0,8 % à 4,5°) et TOL-47. Décision orchestrateur : `mean_luma` des anneaux pris sur la bande BC7 livrée (celle que le GPU échantillonne), pas sur la copie WebP (+3,3 % en C). `AcquireStall` non fatal (journalise et reconfigure après 20 s). Garde du sol non atténué : compteur + `log::error!` (non lu par le produit). Gel de r2-run1 : cause ouverte, à rejouer en produit. **Captures CA-60 validées par l'owner (D51)** ; test de différence d'image `crates/render/tests/ca60_image_diff.rs` livré : **CA-60 clos** (bruit mesuré nul sur 9 rendus par capture, RX 6700 ; seuils MAE ≤ 0,01, p99 ≤ 2 niveaux, ≤ 5e-6 des pixels à plus de 8 niveaux ; détecte ±0,3 EV, atmosphère ou bloom coupés, caméra décalée de 1 px, teinte des anneaux décalée de 1 à 2 %) ; références versionnées (exception `.gitignore`) ; marge entre pilotes ou GPU non mesurée : re-référencer si faux échecs. `HIGHLIGHT_DISPLAY = 1,0` (centile d'exposition) à valider avec les captures. Reportés R3 : pré-exposition adaptative (CA-62 c strict en 8 bits), Soleil ponctuel non atténué derrière le limbe, dépassement transitoire après saut d'EV, phase des anneaux > 6° (Dones 1993 à relire), liseré bleuté des anneaux, nuages et spéculaire océan, aplatissement de Saturne, Soleil à 5772 K.
 - **P4b commité (2026-11-04)** : constructeur de production unique (`crates/world/src/solar_build.rs`), partagé par `ProductSource::new` et `jump_to` ; masses-tests dans le monde, `Jump` les reconstruit (refus I5 seulement sans index) et annonce la progression. Preuves : nextest 788/788 (9 ignorés), clippy ×2, fmt. Revues : Opus complète, astrophysicist, Sonnet ciblée : 0 bloquant. Exactitude contre Horizons (fixture figée, 17 objets, 91 cas, 27 dates) : TOL-38 pire 0,171 km / 1 km ; TOL-39 pire 31,9 km / 93,9 km (1P). Échantillon seulement : jeu complet non prouvé. `TOL-48` ajouté (intra-jour, sens avant, 1 km, mesuré 0,58 km). `Object` masses-tests tranché : objet toujours `Real`, état `Real` ou `Derived`.
@@ -64,7 +68,6 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 
 - Clic sur marqueur (EF-11 / CA-65) : U2 (`pick_marker` non câblé).
 - render-dev, avant Q3 : écrire `"testMassSet": "Full"|"Sample"` à la racine de run.json.
-- solution-architect : ADR-0009 règle 6 à restreindre aux événements sur corps massifs.
 - P6 : masse-test entrant dans le Soleil non signalée ; refuser une fusion EF-25 sans GM (seul 433 en a un dans l'échantillon).
 - Avant P8 : `digests` non consommés (`World` les jette, phrase d'ADR-0019 fausse à ce jour), et éphémérides lues par la dérivation absentes de la liste.
 - P5 : test CA-53 `set_state_on_a_derived_test_mass_keeps_the_epoch_and_undo_restores_it` (ADR-0020) ; figer `Derived` à `inputs` vides ; documenter `World::from_parts` (`grid_epoch_tdb_s` = T0 par défaut). U2 : `state_anchor_tdb_s` sans sens pour un objet `Created`.
@@ -94,7 +97,7 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 
 - Prototype web : `feat/perf-prototype` (`ab5f12b`). Prototype de départage rs / cpp : `feat/proto-departage`,
   étiquette `proto-departage-final` (rapport `proto/results/q4-rapport-final.md`).
-- Décisions owner : D50 à D52 (2026-11-04, éclairement du ciel A ; captures CA-60 validées ; ADR-0020) ; D35-D40 (2026-10-20), D41-D43 (10-21), D44-D46 (10-27), D47-D49 (10-28) ; 2026-11-03 : extraction
+- Décisions owner : D50 à D55 (2026-11-04, éclairement du ciel A ; captures CA-60 validées ; ADR-0020 à 0022) ; D35-D40 (2026-10-20), D41-D43 (10-21), D44-D46 (10-27), D47-D49 (10-28) ; 2026-11-03 : extraction
   relancée seulement après commit P3.
 
 ## En attente owner

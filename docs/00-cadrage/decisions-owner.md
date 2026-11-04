@@ -49,6 +49,9 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D50 | 2026-11-04 | Éclairement du sol par le ciel (lot R2, TOL-45) | **Option A** : table d'éclairement du ciel ajoutée au rendu (Hillaire 2020) ; TOL-45 = |ΔY/Y| ≤ 8 %, canal ≤ 15 % ; option B (rendu sans ce terme, sol 10 à 25 % trop sombre) écartée | Option recommandée retenue |
 | D51 | 2026-11-04 | Captures de référence CA-60 (lot R2, `d8f39ab`) | Les 6 captures `measurements/r2/*.png` sont validées en l'état ; capture 3 (Saturne) gardée malgré l'ellipse des anneaux décalée de 50 px vers le haut : effet de perspective exact à 6,6 rayons (vérifié par projection), pas de cadrage télescopique | Option recommandée retenue |
 | D52 | 2026-11-04 | Provenance des états dérivés (ADR-0020) | **Option A** : entrée typée `DerivedInput::SourceState` (objet, époque, source) dans `Derived.inputs` ; corps massifs absents des entrées |
+| D53 | 2026-11-04 | Retour arrière et annulation (ADR-0021) | Le journal d'événements reste au retour arrière (les événements se rejouent, seul Annuler efface) ; annulation toujours possible avec progression |
+| D54 | 2026-11-04 | Impact issu de la simulation (ADR-0021, P6) | On annule la cause, pas l'impact : EF-15 limité aux événements de l'utilisateur |
+| D55 | 2026-11-04 | Masse d'une masse-test (ADR-0022) | Sans gravité pour E1.1, indiqué dans le formulaire (EF-03). Amélioration future notée : promotion en corps massif à partir de 10¹⁶ kg |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
