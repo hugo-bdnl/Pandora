@@ -52,6 +52,9 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D53 | 2026-11-04 | Retour arrière et annulation (ADR-0021) | Le journal d'événements reste au retour arrière (les événements se rejouent, seul Annuler efface) ; annulation toujours possible avec progression |
 | D54 | 2026-11-04 | Impact issu de la simulation (ADR-0021, P6) | On annule la cause, pas l'impact : EF-15 limité aux événements de l'utilisateur |
 | D55 | 2026-11-04 | Masse d'une masse-test (ADR-0022) | Sans gravité pour E1.1, indiqué dans le formulaire (EF-03). Amélioration future notée : promotion en corps massif à partir de 10¹⁶ kg |
+| D56 | 2026-11-04 | Coût après un Soleil alourdi (evenements-corps-massifs.md O-3) | Précision : règle `dt_max` appliquée (TOL-53), avertissement au-delà de Soleil × 2 |
+| D57 | 2026-11-04 | Saut de date sur un système modifié (O-4) | Avertissement et confirmation, puis repart de Horizons ; les modifications et objets ajoutés ne suivent pas |
+| D58 | 2026-11-04 | Rendu sans Soleil (O-5) | Noir physique, marqueurs seuls |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

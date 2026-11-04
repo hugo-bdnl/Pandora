@@ -44,7 +44,7 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 
 ## En cours / prochaines étapes
 
-- **Lot P5 découpé** (physics-dev) : P5a noyau événements sur masses-tests ; P5b corps massifs (attend `docs/physics/`, astrophysicist en cours) ; P5c lois de rayon et étoiles (EF-17 à EF-19 restent dans P5, en-tête de `stellar.rs` à corriger) ; P5d `set-fidelity`, hôte, app. ADR-0021 et ADR-0022 acceptés (D53 à D55). `Jump` refusé s'il perdrait un objet ajouté à l'exécution (clé `world-jump-drops-runtime-objects`). Prochain : P5a, dès qu'une place d'agent se libère. À l'acceptation, aligner : `budget-performance.md` § 4.1, `sequences.md` § 3 et § 4, `contrat-api-e1.1.md`, en-tête de `time_travel.rs`, annoter ADR-0009 et ADR-0015 dans le README des ADR.
+- **Lot P5 découpé** (physics-dev) : P5a noyau événements sur masses-tests ; P5b corps massifs (modèle livré : `docs/physics/evenements-corps-massifs.md`, TOL-49 à 53, D56 à D58 ; orchestrateur : refus sous 1 kg, refus d'un recouvrement avant P6 ; à lever avant la fixture T9 : ε de REBOUND 5.2.2 ; sondes astrophysicist à verser dans `tools/physics-lab/`) ; P5c lois de rayon et étoiles (EF-17 à EF-19 restent dans P5, en-tête de `stellar.rs` à corriger) ; P5d `set-fidelity`, hôte, app. ADR-0021 et ADR-0022 acceptés (D53 à D55). `Jump` sur système modifié : avertissement et confirmation, repart de Horizons (D57, clé `world-jump-drops-runtime-objects`). P5a en cours (physics-dev). À l'acceptation, aligner : `budget-performance.md` § 4.1, `sequences.md` § 3 et § 4, `contrat-api-e1.1.md`, en-tête de `time_travel.rs`, annoter ADR-0009 et ADR-0015 dans le README des ADR.
 - **CA-26 sur `full/`** : qa-engineer en cours (fermeture, fixture ≥ 30 objets, durée de `Jump`).
 - Amélioration future (D55) : promotion d'une masse-test en corps massif à partir de 10¹⁶ kg.
 
@@ -97,7 +97,7 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 
 - Prototype web : `feat/perf-prototype` (`ab5f12b`). Prototype de départage rs / cpp : `feat/proto-departage`,
   étiquette `proto-departage-final` (rapport `proto/results/q4-rapport-final.md`).
-- Décisions owner : D50 à D55 (2026-11-04, éclairement du ciel A ; captures CA-60 validées ; ADR-0020 à 0022) ; D35-D40 (2026-10-20), D41-D43 (10-21), D44-D46 (10-27), D47-D49 (10-28) ; 2026-11-03 : extraction
+- Décisions owner : D50 à D58 (2026-11-04, éclairement du ciel A ; captures CA-60 validées ; ADR-0020 à 0022 ; événements massifs) ; D35-D40 (2026-10-20), D41-D43 (10-21), D44-D46 (10-27), D47-D49 (10-28) ; 2026-11-03 : extraction
   relancée seulement après commit P3.
 
 ## En attente owner
