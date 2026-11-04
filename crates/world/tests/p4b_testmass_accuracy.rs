@@ -17,7 +17,8 @@
 //! |---|---|
 //! | `derived_states_match_horizons_within_tol_38_and_tol_39` | échantillon de 18 masses-tests (17 dans la fixture), 27 dates dont 1976-01-01, 2076-12-31, Apophis 2029-01-01, jours voisins d'une fenêtre, 1P près d'un périhélie |
 //! | `a_fixture_from_another_jpl_solution_is_refused` | la solution de la fixture doit être celle (`horizons_source`) de l'index |
-//! | `derived_states_match_horizons_on_the_full_set` (ignoré) | jeu complet `data/testmasses/full/`, fixture d'au moins 30 objets |
+//! | `a_command_repeated_in_the_fixture_counts_as_one_object` | `min_objects` compte des objets distincts (par commande), pas des blocs |
+//! | `derived_states_match_horizons_on_the_full_set` (ignoré) | jeu complet `data/testmasses/full/`, fixture `horizons-testmasses-accuracy-full.csv` d'au moins 30 objets distincts (50 livrés) ; compte les objets de `full/` à `AMRAT` non nul (0) |
 //!
 //! Variante sur le jeu complet, à lancer à la main une fois `full/` extrait et la fixture étendue :
 //! `cargo nextest run -p pandora-world --locked --run-ignored only -E 'test(on_the_full_set)'`, fixture
@@ -26,7 +27,7 @@
 
 mod support;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -144,13 +145,26 @@ fn entries_of<'a>(
     Ok(out)
 }
 
+/// Nombre d'objets distincts (par commande Horizons) : deux blocs `#object` de la même commande ne comptent qu'un objet.
+fn distinct_commands(entries: &[&TestMassEntry]) -> usize {
+    entries
+        .iter()
+        .map(|e| e.horizons_command.as_str())
+        .collect::<BTreeSet<_>>()
+        .len()
+}
+
 /// Borne de `TOL-39` (m) : `1 km + 3 x 1/2 |A| g(r_min) dt^2`, `|A|` en au/j^2, `g(r) = ALN (r/R0)^-NM`.
 fn tol_39_bound_m(entry: &TestMassEntry, r_min_m: f64, dt_d: f64) -> f64 {
     let n = entry
         .non_gravitational
         .expect("paramètres non gravitationnels");
     let law = n.law.expect("modèle g(r) dans l'index (TOL-39)");
-    assert_eq!(n.amrat_m2_per_kg, 0.0, "TOL-39 ne couvre pas AMRAT");
+    assert_eq!(
+        n.amrat_m2_per_kg, 0.0,
+        "{} : AMRAT = {} non nul, que TOL-39 ne couvre pas (masses-tests-donnees.md § 3.6) : à exclure de la fixture et à signaler",
+        entry.designation, n.amrat_m2_per_kg
+    );
     TOL_39_BASE_M
         + 3.0
             * 0.5
@@ -185,9 +199,11 @@ fn run_accuracy(
         .unwrap_or_else(|e| panic!("fixture {} : {e}", fixture_path.display()));
     let fixture = parse_fixture(&text);
     let entries = entries_of(&index, &fixture, require_all).unwrap_or_else(|e| panic!("{e}"));
+    // Objets DISTINCTS : une commande répétée dans la fixture (deux blocs `#object`) ne compte qu'une fois.
+    let distinct = distinct_commands(&entries);
     assert!(
-        entries.len() >= min_objects,
-        "{} objets de la fixture dans le jeu, {min_objects} exigés (masses-tests-donnees.md § 5)",
+        distinct >= min_objects,
+        "{distinct} objets distincts de la fixture dans le jeu ({} blocs), {min_objects} exigés (masses-tests-donnees.md § 5)",
         entries.len()
     );
     // Lignes regroupées par date : un monde par date.
@@ -380,13 +396,60 @@ fn a_fixture_from_another_jpl_solution_is_refused() {
 }
 
 #[test]
-#[ignore = "jeu complet data/testmasses/full/ et fixture d'au moins 30 objets (non livrés) : voir l'en-tête du fichier"]
+fn a_command_repeated_in_the_fixture_counts_as_one_object() {
+    let (root, ds) = real();
+    let index = load_index_of(&root, &ds.sources, TestMassSet::Sample).expect("index");
+    let text =
+        std::fs::read_to_string(fixtures_dir().join("horizons-testmasses-accuracy.csv")).unwrap();
+    let fixture = parse_fixture(&text);
+    let once = entries_of(&index, &fixture, true).expect("fixture de l'échantillon");
+    let n = distinct_commands(&once);
+    assert_eq!(n, fixture.len(), "17 objets, 17 commandes distinctes");
+    // Le bloc d'Apophis répété : 18 blocs, toujours 17 objets distincts.
+    let apophis = fixture.iter().find(|o| o.command == "99942;").unwrap();
+    let doubled_text = format!(
+        "{text}#object,{},{},{},{}
+{}
+",
+        apophis.command,
+        apophis.jpl_source,
+        apophis.solution_date,
+        apophis.request_date,
+        text.lines()
+            .find(|l| l.starts_with("99942;,"))
+            .expect("une ligne d'Apophis")
+    );
+    let doubled = parse_fixture(&doubled_text);
+    let entries = entries_of(&index, &doubled, true).expect("fixture doublée");
+    assert_eq!(entries.len(), n + 1, "un bloc de plus");
+    assert_eq!(distinct_commands(&entries), n, "mais pas un objet de plus");
+}
+
+#[test]
+#[ignore = "jeu complet data/testmasses/full/ (hors git) et fixture d'au moins 30 objets : voir l'en-tête du fichier"]
 fn derived_states_match_horizons_on_the_full_set() {
     let fixture = std::env::var_os("PANDORA_ACCURACY_FIXTURE_FULL").map_or_else(
         || fixtures_dir().join("horizons-testmasses-accuracy-full.csv"),
         PathBuf::from,
     );
-    // Au moins 30 objets (masses-tests-donnees.md § 5), dont Apophis 2029.
+    // Objets de `full/` à AMRAT non nul : `TOL-39` ne les couvre pas, ils ne doivent pas entrer dans la fixture.
+    let (root, ds) = real();
+    let index = load_index_of(&root, &ds.sources, TestMassSet::Full).expect("index de full/");
+    let amrat: Vec<&str> = index
+        .entries
+        .iter()
+        .filter(|e| {
+            e.non_gravitational
+                .is_some_and(|n| n.amrat_m2_per_kg != 0.0)
+        })
+        .map(|e| e.designation.as_str())
+        .collect();
+    eprintln!(
+        "objets de full/ à AMRAT non nul : {} sur {} {amrat:?}",
+        amrat.len(),
+        index.entries.len()
+    );
+    // Au moins 30 objets distincts (masses-tests-donnees.md § 5), dont Apophis 2029.
     let cases = run_accuracy(TestMassSet::Full, &fixture, 30, false);
     report(&cases);
     for c in &cases {
