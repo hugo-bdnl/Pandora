@@ -55,6 +55,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D56 | 2026-11-04 | Coût après un Soleil alourdi (evenements-corps-massifs.md O-3) | Précision : règle `dt_max` appliquée (TOL-53), avertissement au-delà de Soleil × 2 |
 | D57 | 2026-11-04 | Saut de date sur un système modifié (O-4) | Avertissement et confirmation, puis repart de Horizons ; les modifications et objets ajoutés ne suivent pas |
 | D58 | 2026-11-04 | Rendu sans Soleil (O-5) | Noir physique, marqueurs seuls |
+| D59 | 2026-11-04 | CA-26 sur le jeu complet (arbitrage-ca26-fermeture.md) | R + E + D : corriger `TOL-39` (`DT`), recaler le massif au départ, re-requêter 6 objets, contrôle à 27 corps, seuils du § 6, précision annoncée. Ajout des 13 perturbateurs redemandé à CA-80 (≥ 1,2 an/s, avec ENF-01) |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

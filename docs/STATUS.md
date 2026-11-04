@@ -44,8 +44,9 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 
 ## En cours / prochaines étapes
 
-- **Lot P5 découpé** (physics-dev) : P5a noyau événements sur masses-tests ; P5b corps massifs (modèle livré : `docs/physics/evenements-corps-massifs.md`, TOL-49 à 53, D56 à D58 ; orchestrateur : refus sous 1 kg, refus d'un recouvrement avant P6 ; à lever avant la fixture T9 : ε de REBOUND 5.2.2 ; sondes astrophysicist à verser dans `tools/physics-lab/`) ; P5c lois de rayon et étoiles (EF-17 à EF-19 restent dans P5, en-tête de `stellar.rs` à corriger) ; P5d `set-fidelity`, hôte, app. ADR-0021 et ADR-0022 acceptés (D53 à D55). `Jump` sur système modifié : avertissement et confirmation, repart de Horizons (D57, clé `world-jump-drops-runtime-objects`). P5a en cours (physics-dev). À l'acceptation, aligner : `budget-performance.md` § 4.1, `sequences.md` § 3 et § 4, `contrat-api-e1.1.md`, en-tête de `time_travel.rs`, annoter ADR-0009 et ADR-0015 dans le README des ADR.
-- **CA-26 sur `full/`** : qa-engineer en cours (fermeture, fixture ≥ 30 objets, durée de `Jump`).
+- **Lot P5 découpé** (physics-dev) : P5a noyau événements sur masses-tests ; P5b corps massifs (modèle livré : `docs/physics/evenements-corps-massifs.md`, TOL-49 à 53, D56 à D58 ; orchestrateur : refus sous 1 kg, refus d'un recouvrement avant P6 ; à lever avant la fixture T9 : ε de REBOUND 5.2.2 ; sondes astrophysicist à verser dans `tools/physics-lab/`) ; P5c lois de rayon et étoiles (EF-17 à EF-19 restent dans P5, en-tête de `stellar.rs` à corriger) ; P5d `set-fidelity`, hôte, app. ADR-0021 et ADR-0022 acceptés (D53 à D55). `Jump` sur système modifié : avertissement et confirmation, repart de Horizons (D57, clé `world-jump-drops-runtime-objects`). P5a codé, non commité : nextest 832/832 (14 ignorés), clippy ×2, fmt ; Cancel ≥ 1,46 an/s sur `full/`, 100 ans ≈ 25 s à 6 fils ; revues Opus et astrophysicist en cours. À l'acceptation, aligner : `budget-performance.md` § 4.1, `sequences.md` § 3 et § 4, `contrat-api-e1.1.md`, en-tête de `time_travel.rs`, annoter ADR-0009 et ADR-0015 dans le README des ADR.
+- **CA-26 sur `full/` : FAIL actuel, décision D59** (`docs/physics/arbitrage-ca26-fermeture.md`). 2 863 propagations sur 3 238 549 hors seuil, cause : 13 perturbateurs de SB441-N16 absents (2 863 → 88 à 27 corps). Production : médiane 0,017 km, p99 0,35 km, max 64,1 km à T0 ; 151 km à +1 an. À faire après P5a : R1 `TOL-39` avec `DT`, R2 massif recalé tous les 16 j au départ, R3 re-requête de 6 objets, E contrôle à 27 corps (`--ignored`), D seuils § 6 dans `tolerances.md`, précision annoncée dans le produit. Sondes : à verser dans `tools/physics-lab/`. `Jump` sur `full/` 0,20 s, pire 0,28 s, RAM 88 Mo. Fixture Horizons 50 objets : PASS (1P à 0,90). 150 objets re-résolus par JPL : jeu figé, mise à jour par lot.
+- Tests instables à suivre : `p4_time::i2_at_five_years_per_second_...` (vu une fois avec P5a).
 - Amélioration future (D55) : promotion d'une masse-test en corps massif à partir de 10¹⁶ kg.
 
 - **P4 commité (2026-11-04)** : temps UTC→TDB, horloge, snapshots, I1 à I5 ; nextest 723/723 sans R2, 745/745 avec ; revue physique (TOL-30 pire écart 8,50 µs / 3 699 dates) et passe Sonnet : 0 bloquant.
@@ -56,7 +57,7 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 - Pour U2 : notice utilisateur des dates refusées avant 1972 (`dispatch.rs`, reste dû de CA-30/EF-07) ; clés i18n P4 (`world-rewind-before-anchor`, `world-rewind-to-future`, `world-jump-with-test-masses`, `world-command-unavailable`, `time-invalid-date`, `time-before-leap-table`, `time-invalid-warp`) à enregistrer dans `i18n/src/keys/` et les `.ftl`.
 - Suivis P4 pour U2 : refuser (ou documenter) un `Rewind` vers ]date présentée ; instant du monde] (l'affichage avance alors jusqu'à 32 j) ; panneau d'objet vide une image quand le verrou du monde est pris (`host.state_of`, pas de repli sur le cache) ; `world-out-of-range` : afficher la borne UTC (2076-12-30 23:58:50,816 UTC).
 
-1. **Extraction complète terminée (2026-11-04)** : 10 000 masses-tests, 101 années, 114 402 472 octets dans `data/testmasses/full/` (hors git), 19 exclusions, index v3 ; `verify --rust` conforme au manifeste (`tools/data/manifests/testmasses-full.json`), échantillon sous-ensemble bit à bit. **Reste avant de déclarer CA-26** : fermeture § 3.4 sur tous les objets et paires, fixture Horizons ≥ 30 objets (`derived_states_match_horizons_on_the_full_set`, `--ignored` ; décider du traitement des objets `AMRAT` non nul et dédoublonner `min_objects`), durée d'un `Jump` sur `full/`.
+1. **Extraction complète terminée (2026-11-04)** : 10 000 masses-tests, 101 années, 114 402 472 octets dans `data/testmasses/full/` (hors git), 19 exclusions, index v3 ; `verify --rust` conforme au manifeste (`tools/data/manifests/testmasses-full.json`), échantillon sous-ensemble bit à bit. Suite de CA-26 : voir D59 ci-dessus.
 2. **CA-61 reste ouvert** : banc B4 (métrique perceptuelle, ex. FLIP, licence non vérifiée, seuil à proposer à l'owner)
    inexistant ; décision owner avant Q2. Preuve visuelle Cérès / Pluton (vue dédiée) à ajouter aux captures.
 3. Après textures : remesure CA-10 officielle au repos.
@@ -97,7 +98,7 @@ Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`.
 
 - Prototype web : `feat/perf-prototype` (`ab5f12b`). Prototype de départage rs / cpp : `feat/proto-departage`,
   étiquette `proto-departage-final` (rapport `proto/results/q4-rapport-final.md`).
-- Décisions owner : D50 à D58 (2026-11-04, éclairement du ciel A ; captures CA-60 validées ; ADR-0020 à 0022 ; événements massifs) ; D35-D40 (2026-10-20), D41-D43 (10-21), D44-D46 (10-27), D47-D49 (10-28) ; 2026-11-03 : extraction
+- Décisions owner : D50 à D59 (2026-11-04, éclairement du ciel A ; captures CA-60 validées ; ADR-0020 à 0022 ; événements massifs) ; D35-D40 (2026-10-20), D41-D43 (10-21), D44-D46 (10-27), D47-D49 (10-28) ; 2026-11-03 : extraction
   relancée seulement après commit P3.
 
 ## En attente owner
