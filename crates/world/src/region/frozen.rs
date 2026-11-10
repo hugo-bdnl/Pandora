@@ -8,8 +8,8 @@ use pandora_sim::Contact;
 use std::any::Any;
 
 use super::{
-    PropagatorSnapshot, RegionPropagator, check_advance, check_finite_state, hash_f64, hash_state,
-    hash_u64, invalid,
+    PropagatorSnapshot, RebuildContext, RegionPropagator, check_advance, check_finite_state,
+    hash_f64, hash_state, hash_u64, invalid,
 };
 use crate::error::WorldError;
 
@@ -20,6 +20,8 @@ pub const MODEL_ID: &str = "frozen-state";
 pub struct FrozenRegion {
     time_tdb_s: f64,
     states: Vec<StateVector>,
+    /// Instant avant lequel la région ne sait rien rendre (voir `AnalyticRegion`). Hors du hachage D7.
+    readable_from_tdb_s: Option<f64>,
 }
 
 impl FrozenRegion {
@@ -32,7 +34,15 @@ impl FrozenRegion {
         Ok(Self {
             time_tdb_s: t0_tdb_s,
             states,
+            readable_from_tdb_s: None,
         })
+    }
+
+    /// La région née d'un changement de niveau à `t_e` n'est lisible qu'à partir de `t_e` (`earliest_readable_tdb_s`).
+    #[must_use]
+    pub fn readable_from(mut self, t_tdb_s: f64) -> Self {
+        self.readable_from_tdb_s = Some(t_tdb_s);
+        self
     }
 
     fn slot(&self, local: usize) -> Result<&StateVector, WorldError> {
@@ -50,6 +60,14 @@ impl FrozenRegion {
 struct FrozenSnapshot(FrozenRegion);
 
 impl PropagatorSnapshot for FrozenSnapshot {
+    fn fidelity(&self) -> Option<Fidelity> {
+        Some(Fidelity::Frozen)
+    }
+
+    fn instantiate(&self, _ctx: &RebuildContext) -> Result<Box<dyn RegionPropagator>, WorldError> {
+        Ok(Box::new(self.0.clone()))
+    }
+
     fn bytes(&self) -> usize {
         std::mem::size_of::<f64>() + self.0.states.len() * std::mem::size_of::<StateVector>()
     }
@@ -79,7 +97,8 @@ impl RegionPropagator for FrozenRegion {
     }
 
     fn state(&self, local: usize, t_tdb_s: f64) -> Result<StateVector, WorldError> {
-        if !t_tdb_s.is_finite() {
+        // Région née d'un changement de niveau : pas de lecture avant `t_e` (comme l'anneau d'une région N-corps).
+        if !t_tdb_s.is_finite() || self.readable_from_tdb_s.is_some_and(|from| t_tdb_s < from) {
             return Err(WorldError::OutOfRange(t_tdb_s));
         }
         self.slot(local).copied()
@@ -115,6 +134,16 @@ impl RegionPropagator for FrozenRegion {
             Change::SetProperty { .. } | Change::SetFidelity { .. } => {}
         }
         Ok(())
+    }
+
+    fn earliest_readable_tdb_s(&self) -> Option<f64> {
+        self.readable_from_tdb_s
+    }
+
+    fn exact_states_at(&mut self, t_e_tdb_s: f64) -> Result<Vec<StateVector>, WorldError> {
+        (0..self.states.len())
+            .map(|local| self.state(local, t_e_tdb_s))
+            .collect()
     }
 
     fn snapshot(&self) -> Box<dyn PropagatorSnapshot> {

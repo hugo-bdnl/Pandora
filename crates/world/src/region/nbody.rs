@@ -37,13 +37,13 @@ use pandora_sim::constants::{
 };
 use pandora_sim::integrator::step_natural;
 use pandora_sim::{
-    BodyState, Contact, ForceModel, Integrator, SimError, State, StepParams, TestMassConfig,
-    TestMassField, TestMassPropagator, TestMassSet, TestMassSnapshot,
+    BodyState, Contact, ForceModel, Ias15, Ias15Config, Integrator, SimError, State, StepParams,
+    TestMassConfig, TestMassField, TestMassPropagator, TestMassSet, TestMassSnapshot,
 };
 
 use super::{
-    FieldReport, MassiveApplied, MassiveEdit, PropagatorSnapshot, RegionPropagator, check_advance,
-    check_finite_state, hash_f64, hash_state, hash_u64, invalid,
+    FieldReport, MassiveApplied, MassiveEdit, PropagatorSnapshot, RebuildContext, RegionPropagator,
+    check_advance, check_finite_state, hash_f64, hash_state, hash_u64, invalid,
 };
 use crate::error::WorldError;
 use crate::world::RegionBuild;
@@ -70,6 +70,33 @@ pub fn default_step_params(grid_origin_tdb_s: f64, epsilon: f64) -> StepParams {
         level_max: TEST_MASS_LEVEL_MAX,
         limiter_eta: ENCOUNTER_ETA,
         grid_origin_tdb_s,
+    }
+}
+
+/// Un intégrateur massif qu'on sait recréer depuis sa configuration (ADR-0021, préalables P5d) : le snapshot d'une
+/// région N-corps porte cette configuration, `instantiate` en tire un intégrateur neuf puis y restaure l'état. Aucune
+/// valeur par défaut : ce qui n'est pas dans le snapshot est une erreur, pas un repli.
+pub trait RebuildableIntegrator: Integrator + Sized {
+    /// Configuration propre à l'instance (hors état restauré par `Integrator::restore`).
+    type Config: Clone + Send + Sync + 'static;
+    /// Configuration de cette instance.
+    fn rebuild_config(&self) -> Self::Config;
+    /// Intégrateur neuf, non initialisé (`restore` l'initialise).
+    ///
+    /// # Errors
+    /// Configuration refusée par l'intégrateur.
+    fn rebuild(config: &Self::Config) -> Result<Self, SimError>;
+}
+
+impl RebuildableIntegrator for Ias15 {
+    type Config = Ias15Config;
+
+    fn rebuild_config(&self) -> Ias15Config {
+        self.config()
+    }
+
+    fn rebuild(config: &Ias15Config) -> Result<Self, SimError> {
+        Ias15::new(*config)
     }
 }
 
@@ -108,7 +135,10 @@ pub struct NBodyRegion<I: Integrator> {
 /// obligatoires, jamais de défaut : `field` (GM, rayons, primaire, 1PN des masses-tests), `forces` (noyau et 1PN du
 /// massif) et `massive_template`. `dt_max`, `epsilon` et `t_g` sont dans `test_masses`. Un événement massif change
 /// le nombre de corps : sans ces champs, annuler un retrait laisserait les masses-tests sur le mauvais champ.
-pub struct NBodySnapshot<I: Integrator> {
+///
+/// Lot P5d (ADR-0021, préalables) : il porte aussi de quoi INSTANCIER un propagateur neuf (`integrator`,
+/// `shared_level_max`, `retained_spans`), pour restaurer une région dont le propagateur vivant n'est pas du même type.
+pub struct NBodySnapshot<I: RebuildableIntegrator> {
     pub massive: I::Snapshot,
     pub test_masses: TestMassSnapshot,
     pub params: StepParams,
@@ -117,9 +147,12 @@ pub struct NBodySnapshot<I: Integrator> {
     field: TestMassField,
     forces: ForceModel,
     massive_template: Vec<BodyState>,
+    integrator: I::Config,
+    shared_level_max: u32,
+    retained_spans: usize,
 }
 
-impl<I: Integrator> NBodySnapshot<I> {
+impl<I: RebuildableIntegrator> NBodySnapshot<I> {
     /// Champ massif des masses-tests porté par le snapshot.
     pub fn field(&self) -> &TestMassField {
         &self.field
@@ -141,10 +174,57 @@ impl<I: Integrator> NBodySnapshot<I> {
     }
 }
 
-impl<I: Integrator + 'static> PropagatorSnapshot for NBodySnapshot<I>
+impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
+    /// Région N-corps neuve, de la forme du snapshot (paramètres de pas, champ, forces, gabarit et configuration de
+    /// l'intégrateur portés par le snapshot ; `ctx` : fragments de masses-tests et catégories admises, qui viennent du
+    /// monde), puis le `restore` existant. Rien n'est lu d'une région vivante.
+    ///
+    /// # Errors
+    /// Snapshot incohérent (champ invalide, indices locaux, paramètres de pas), échec de création de l'intégrateur ou
+    /// du propagateur de masses-tests, échec du rejeu jusqu'à l'instant du snapshot.
+    pub fn instantiate_region(&self, ctx: &RebuildContext) -> Result<NBodyRegion<I>, WorldError>
+    where
+        I::Snapshot: Sync,
+    {
+        let massive = I::rebuild(&self.integrator).map_err(sim)?;
+        let mut config = TestMassConfig::new(
+            self.field.gm_m3_per_s2.clone(),
+            self.field.radius_m.clone(),
+            self.field.primary,
+            self.field.solar_1pn,
+            self.params.clone(),
+        );
+        config.shards = ctx.shards.max(1);
+        config.shared_level_max = self.shared_level_max;
+        config.retained_spans = self.retained_spans;
+        let propagator = TestMassPropagator::new(TestMassSet::empty(), config).map_err(sim)?;
+        let mut region = NBodyRegion {
+            massive,
+            forces: self.forces,
+            time_tdb_s: self.time_tdb_s,
+            locals: Vec::new(),
+            massive_template: self.massive_template.clone(),
+            test_mass_categories: ctx.test_mass_categories.clone(),
+            propagator,
+            resume: VecDeque::new(),
+        };
+        RegionPropagator::restore(&mut region, self)?;
+        Ok(region)
+    }
+}
+
+impl<I: RebuildableIntegrator + 'static> PropagatorSnapshot for NBodySnapshot<I>
 where
     I::Snapshot: Sync,
 {
+    fn fidelity(&self) -> Option<Fidelity> {
+        Some(Fidelity::NBody)
+    }
+
+    fn instantiate(&self, ctx: &RebuildContext) -> Result<Box<dyn RegionPropagator>, WorldError> {
+        Ok(Box::new(self.instantiate_region(ctx)?))
+    }
+
     /// Octets occupés, tas compris : états de reprise des masses-tests, paramètres de pas, snapshot de
     /// l'intégrateur massif (`Integrator::snapshot_bytes`) et correspondance des indices locaux (mesure d'ADR-0015).
     fn bytes(&self) -> usize {
@@ -417,7 +497,7 @@ impl<I: Integrator> NBodyRegion<I> {
     }
 }
 
-impl<I: Integrator + 'static> RegionPropagator for NBodyRegion<I>
+impl<I: RebuildableIntegrator + 'static> RegionPropagator for NBodyRegion<I>
 where
     I::Snapshot: Sync,
 {
@@ -568,6 +648,15 @@ where
     /// bloc n'est plus reprenable (prédicteurs réinitialisés), celui du temps validé. L'instant du snapshot est TOUJOURS
     /// l'instant de la région (donc du monde) : `restore` y revient, un repli sur le temps validé (en avance sur le
     /// monde) ferait échouer `check_advance` au retour (ADR-0022, preuve 10).
+    /// Synchronisation dure à `t_e` (le monde y est déjà), SANS réinitialiser les prédicteurs, puis lecture : l'état est
+    /// la coupe exacte, pas la sortie dense (écart de l'ordre de TOL-37).
+    fn exact_states_at(&mut self, t_e_tdb_s: f64) -> Result<Vec<StateVector>, WorldError> {
+        self.hard_sync(t_e_tdb_s, false)?;
+        (0..self.locals.len())
+            .map(|local| self.state(local, t_e_tdb_s))
+            .collect()
+    }
+
     fn snapshot(&self) -> Box<dyn PropagatorSnapshot> {
         let test_masses = self
             .propagator
@@ -587,6 +676,9 @@ where
             field: self.propagator.config().field(),
             forces: self.forces,
             massive_template: self.massive_template.clone(),
+            integrator: self.massive.rebuild_config(),
+            shared_level_max: self.propagator.config().shared_level_max,
+            retained_spans: self.propagator.config().retained_spans,
         })
     }
 
@@ -683,7 +775,7 @@ where
     }
 }
 
-impl<I: Integrator> NBodyRegion<I> {
+impl<I: RebuildableIntegrator> NBodyRegion<I> {
     /// Cohérence du snapshot avec cette région : mêmes paramètres de pas (ceux que `restore` ne rétablit pas lui-même
     /// doivent être ceux du snapshot, sinon le rejeu ne redonnerait pas les mêmes bits) et correspondance des
     /// indices locaux compatible avec le nombre de masses-tests du snapshot, événements du bloc rejoués.

@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-10 (lots P5b et P5c clos)_
+_Mis à jour : 2026-11-10 (lots P5b, P5c et P5d clos)_
 
 ## Phase
 
@@ -20,20 +20,19 @@ A0, A1, Q0, L0, R0 ; P1 (N-corps, CA-23) ; P2, P2b (14 corps, éphémérides 197
 (modèle d'objets) ; T-E1 à T-E4b (CA-10 à CA-14) ; P3 + R1 (masses-tests à pas découplé, rendu texturé) ; P4 (temps,
 horloge, snapshots) ; R2 (atmosphère, HDR, anneaux ; **CA-60 clos**) ; P4b (constructeur unique, `Jump` reconstructible,
 ADR-0020) ; P5a (événements sur masses-tests, annulation, ADR-0021 et 0022) ; **CA-26 clos** sur le jeu complet (D59, D60) ; P5b (événements sur corps massifs, TOL-49 à 53, D61) ;
-P5c (lois de rayon et étoiles, EF-17 à EF-19, TOL-27 et 28).
+P5c (lois de rayon et étoiles, EF-17 à EF-19, TOL-27 et 28) ; P5d (`set-fidelity`, hôte, notices ; CA-51 volet événement).
 Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/data/manifests/testmasses-full.json`).
 
 ## En cours
 
-**P5d** (physics-dev, plan `docs/architecture/plan-p5d.md`) : implémentation démarrée le 2026-11-10, rien de commité
-côté code. P5b et P5c clos et poussés le même jour (revues sans bloquant ; points mineurs en suivi).
+Aucun lot ouvert. Clos le 2026-11-10 : P5b, P5c (poussés) et **P5d** (`set-fidelity` entre N-corps, analytique et
+figé ; restauration entre types de propagateur ; hôte : `Submit`, `Cancel`, `SubmitNow` ; notices vers le bandeau ;
+plan exécuté `docs/architecture/plan-p5d.md` ; commité, non poussé). P5 est complet. Revue P5d : un défaut majeur
+(lecture d'une région née à `t_e` avant `t_e`) corrigé et recontrôlé ; points mineurs en suivi.
 
 ## Suite de P5 puis prochains lots
 
-- **En cours : P5d** `set-fidelity`, hôte, app. Plan : `docs/architecture/plan-p5d.md` (étapes S1 à S5). S1
-  (restauration entre types de propagateur) et S4 (hôte : `Submit`, `Cancel`, `SubmitNow`) lancées en parallèle
-  chez physics-dev ; puis S2, S3 (`SetFidelity` dans le monde), S5 (notices dans l'app, render-dev), revue, barrière.
-- P6 contacts et fusions (CA-45 ; masse-test entrant dans le Soleil non signalée ; refuser une fusion EF-25 sans GM).
+- **Prochain : P6** contacts et fusions (CA-45 ; masse-test entrant dans le Soleil non signalée ; refuser une fusion EF-25 sans GM).
   Produit non démarrable tant que `Catalog::new` (U2), `CameraRig::new` (U1) et `Ui::new` (U2) sont `unimplemented!`.
 - U2, CA-80, CA-61 : voir `docs/SUIVIS.md`.
 

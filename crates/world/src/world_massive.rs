@@ -12,8 +12,8 @@
 //! grandeurs d'affichage (`luminosity`, `effective_temperature`) par le seul magasin. Le rayon écrit est contrôlé comme
 //! tout rayon (recouvrement à `t_e`, refus atomique).
 //!
-//! Hors de ce lot : apparition d'un corps massif (`AddObject`), `SetFidelity` (P5d), contacts (P6) : l'événement est
-//! alors ignoré avec `world-event-massive-unsupported`.
+//! Hors de ce lot : apparition d'un corps massif (`AddObject`) et contacts (P6) : l'événement est alors ignoré avec
+//! `world-event-massive-unsupported`. `SetFidelity` (lot P5d) a son propre chemin (`world_fidelity.rs`).
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -48,6 +48,8 @@ pub mod warning {
     pub const NONSTELLAR_GIANT: &str = "event-warning-nonstellar-giant";
     /// 6. Primaire à GM > 2 GM☉ nominal : précision des masses-tests non garantie (D56).
     pub const TEST_MASS_ACCURACY: &str = "event-warning-test-mass-accuracy";
+    /// 7. Région passée à l'analytique ou au figé (`set-fidelity`, P5d) : limites de modele-dynamique.md.
+    pub const FIDELITY_NOT_MODELLED: &str = "event-warning-fidelity-not-modelled";
 }
 
 /// Bornes stellaires d'etoiles.md « Domaines de validité » : 0,179 à 31 M☉, la masse étant `M = μ / (GM)☉ᴺ`.
@@ -240,6 +242,7 @@ impl World {
         };
         for change in changes {
             match change {
+                // Aiguillé vers `process_fidelity` avant `plan_massive` ; seul un autre appelant l'atteindrait ici.
                 Change::SetFidelity { .. } => return Ok(None),
                 Change::AddObject { object, state } => {
                     let role = self

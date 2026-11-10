@@ -4,6 +4,15 @@ _solution-architect, 2026-11-10, état du code `24cd4e8`. Exécutant : physics-d
 (`app`). Aucun nouvel ADR : chaque point vient d'un ADR accepté (0013, 0020, 0021, 0022) ou d'une décision mineure
 listée au § 5._
 
+**Statut : exécuté** (commits `b0ed6fe` à `f9166cf` et correctifs de revue). Signatures livrées :
+[contrat-api-e1.1.md](contrat-api-e1.1.md) (`pandora-content`, `pandora-world`, `pandora-ui`). Écarts à la livraison :
+
+| Étape | Écart | Suite |
+|---|---|---|
+| S1 critère 1 | Test sur 60 masses-tests synthétiques, pas sur les 10⁴ de l'échantillon | Suivi (`SUIVIS.md`) |
+| S1 | Garde de lecture avant `t_e` ajoutée après revue dans `AnalyticRegion::state` et `FrozenRegion::state` (`OutOfRange`), en plus de `earliest_readable_tdb_s` | Contrat à jour |
+| S3 point 3 | Reconstruction N-corps réimplémentée dans `world_fidelity.rs` (`nbody_region`), identique à `solar_nbody_region` sauf `t_g = t_e` et `dt_max` des masses-tests par la règle de D61 : deux sites à tenir alignés | Factoriser si un troisième site apparaît |
+
 ## 1. Périmètre
 
 **Dans P5d**
@@ -185,6 +194,6 @@ signalant que les lunes deviennent des coniques autour du Soleil.
 cette règle s'applique telle quelle, et la liste des limites à signaler (§ Limites du niveau analytique) suffit-elle
 pour une région réelle en analytique ? »
 
-**Documents à aligner après le lot** (solution-architect) : `contrat-api-e1.1.md` (`PropagatorSnapshot`,
+**Documents alignés après le lot** (solution-architect, fait le 2026-11-10) : `contrat-api-e1.1.md` (`PropagatorSnapshot`,
 `RegionPropagator::exact_states_at`, `HostCommand::SubmitNow`), `sequences.md` § 3 (« première frame non envoyée »
 remplacé par ADR-0022 point 5).

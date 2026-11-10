@@ -6,13 +6,13 @@ use pandora_events::{EventError, EventRegistry, Registries};
 use pandora_model::CategoryRegistry;
 
 use crate::categories::{Asteroid, DwarfPlanet, Moon, Planet, Star, TestMass};
-use crate::events::{ModifyBody, RemoveBody};
+use crate::events::{ModifyBody, RemoveBody, SetFidelity};
 
 /// Registres livrés.
 ///
 /// Catégories : celles du système solaire de `data/bodies/` (étoile, planète, lune, planète naine, astéroïde) et la
-/// masse-test. `Spawned` (apparition, lot P6) n'est pas encore enregistrée. Événements : `modify-body` et `remove-body`,
-/// limités aux masses-tests (lot P5a) ; `impact`, `spawn-body` et `set-fidelity` restent à venir (lots P6 et P5d).
+/// masse-test. `Spawned` (apparition, lot P6) n'est pas encore enregistrée. Événements : `modify-body` et `remove-body`
+/// (lots P5a à P5c) et `set-fidelity` (lot P5d) ; `impact` et `spawn-body` restent à venir (lot P6).
 ///
 /// # Errors
 /// Un doublon d'identifiant (jamais, par construction).
@@ -27,7 +27,8 @@ pub fn builtin() -> Result<Registries, EventError> {
         .map_err(EventError::Model)?;
     let events = EventRegistry::new()
         .register(Arc::new(ModifyBody))?
-        .register(Arc::new(RemoveBody))?;
+        .register(Arc::new(RemoveBody))?
+        .register(Arc::new(SetFidelity))?;
     Ok(Registries { categories, events })
 }
 
@@ -50,12 +51,12 @@ mod tests {
         assert!(roles.contains(&("test_mass".to_owned(), DynamicsRole::TestMass)));
         assert!(roles.contains(&("star".to_owned(), DynamicsRole::Massive)));
         assert!(r.categories.get(&CategoryId::new("spawned")).is_none());
-        for kind in ["modify-body", "remove-body"] {
+        for kind in ["modify-body", "remove-body", "set-fidelity"] {
             assert!(
                 r.events.get(&EventKind(kind.to_owned())).is_some(),
                 "{kind}"
             );
         }
-        assert_eq!(r.events.kinds().count(), 2);
+        assert_eq!(r.events.kinds().count(), 3);
     }
 }

@@ -177,9 +177,22 @@ Les réponses d'une génération périmée sont ignorées ; aucune décision ne 
 
 ## 3. Événement utilisateur puis annulation
 
-Exemple : modifier la masse d'un corps (EF-16, EF-17). Un événement immédiat est horodaté à l'instant de la
-première frame non encore envoyée au thread principal (environ 2 frames après l'instant affiché, imperceptible) ;
-cet instant exact est inscrit au journal, ce qui rend le rejeu déterministe (ADR-0005, ENF-08).
+Exemple : modifier la masse d'un corps (EF-16, EF-17). **Événement immédiat** (`HostCommand::SubmitNow`, ADR-0022
+point 5, lot P5d) : en marche, `t_e` = instant courant du monde, au plus `MAX_LEAD_S` (32 j) après la date affichée,
+ajout au journal seul, aucune invalidation ; en pause, `t_e` = date présentée, par `rebuild` (ADR-0021 point 5) si le
+monde est en avance sur l'image figée. Un événement planifié (`Submit`) d'époque antérieure à la date présentée est
+refusé (`world-event-before-present`). Dans tous les cas, l'instant exact est inscrit au journal, ce qui rend le rejeu
+déterministe (ADR-0005, ENF-08).
+
+**Saut d'horloge après un événement `Massif` ou un changement de niveau** (ADR-0022 « Effets ») : la synchronisation
+dure vide l'anneau, et une région née d'un `set-fidelity` n'est lisible qu'à partir de `t_e` ; si la date présentée
+est alors antérieure au premier instant lisible du monde (`World::earliest_readable_tdb_s`), l'hôte y ramène
+l'horloge : saut ≤ 32 j, au plus `MAX_LEAD_S`. La classe `MasseTest` n'a pas ce saut.
+
+Le paragraphe suivant et le diagramme décrivent le prototype web (ADR-0009 règle 6 d'origine) ; dans le moteur natif,
+la règle 6 ne vaut que pour la classe `Massif` (ADR-0022), `apply_event` s'exécute dans le fil de simulation entre
+deux propagations, et un rejeu (`Cancel`, `submit` rétroactif) fige l'horloge à la date présentée, émet `Progress` et
+teste l'arrêt entre deux tranches (ADR-0021 point 10).
 Avec les masses-tests en avance (ADR-0009, règle 6), « intègre jusqu'à tE » signifie : invalider la fenêtre
 calculée au-delà de tE (génération + 1), reprendre le massif à l'état de reprise du bloc contenant tE, restaurer
 les masses-tests au début de ce bloc et les re-propager jusqu'à tE exactement ; l'horloge reste bornée en tE

@@ -333,8 +333,9 @@ fn d4_d5_no_hash_table_clock_or_parallel_reduction_in_deterministic_crates() {
     for krate in DETERMINISTIC {
         for file in sources_of(krate) {
             let r = rel(&file);
-            // Le fil de simulation (hôte) mesure du temps réel ; ses sorties passent par `SimClock` (P4).
-            if r == "crates/world/src/host.rs" {
+            // Le fil de simulation (hôte) mesure du temps réel ; ses sorties passent par `SimClock` (P4). Le module
+            // est découpé depuis P5d : `host.rs` et ses sous-modules `host/` (commandes d'événement), rien d'autre.
+            if r == "crates/world/src/host.rs" || r.starts_with("crates/world/src/host/") {
                 continue;
             }
             let text = read(&file);

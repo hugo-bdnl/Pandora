@@ -286,15 +286,24 @@ fn q5_every_row_of_the_classification_table_and_the_mixed_event() {
         assert_eq!(status, EventStatus::Applied, "{list:?}");
         assert!(!same_as_plain, "{list:?} : le monde a changé");
     }
-    // Hors de P5b : apparition d'un corps massif (P6) et changement de fidélité (P5d) restent ignorés, monde intact.
-    for list in [&["massive_add"][..], &["set_fidelity"]] {
-        let (status, same_as_plain) = run_changes(&fx, list);
-        let EventStatus::Skipped(reason) = status else {
-            panic!("{list:?} : ignoré attendu");
-        };
-        assert_eq!(reason.key, MASSIVE_UNSUPPORTED_KEY, "{list:?}");
-        assert!(same_as_plain, "{list:?} : monde intact");
-    }
+    // Hors de P5b : l'apparition d'un corps massif (P6) reste ignorée, monde intact.
+    let (status, same_as_plain) = run_changes(&fx, &["massive_add"]);
+    let EventStatus::Skipped(reason) = status else {
+        panic!("massive_add : ignoré attendu");
+    };
+    assert_eq!(reason.key, MASSIVE_UNSUPPORTED_KEY);
+    assert!(same_as_plain, "massive_add : monde intact");
+    // Depuis le lot P5d, un `SetFidelity` seul est appliqué (changement de niveau, `p5d_fidelity.rs`) : le monde change.
+    // Mêlé à un autre changement, il est refusé en entier (`world-fidelity-not-alone`) : monde intact.
+    let (status, same_as_plain) = run_changes(&fx, &["set_fidelity"]);
+    assert_eq!(status, EventStatus::Applied);
+    assert!(!same_as_plain, "set_fidelity : le monde a changé de niveau");
+    let (status, same_as_plain) = run_changes(&fx, &["set_fidelity", "tm_set_state"]);
+    let EventStatus::Skipped(reason) = status else {
+        panic!("set_fidelity mêlé à un autre changement : ignoré attendu");
+    };
+    assert_eq!(reason.key, "world-fidelity-not-alone");
+    assert!(same_as_plain, "monde intact");
 }
 
 #[test]

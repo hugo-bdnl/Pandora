@@ -257,6 +257,10 @@ pub enum EventError { UnknownKind(EventKind), UnsupportedVersion { kind: EventKi
 pub fn builtin() -> Result<Registries, EventError>;    // seul endroit où l'on enregistre : 1 ligne par catégorie / type
 pub mod categories;  // Star, Planet, DwarfPlanet, Moon, Asteroid, TestMass, Spawned : impl Category
 pub mod events;      // ModifyBody, RemoveBody, SpawnBody, Impact, SetFidelity : impl EventType
+// events/set_fidelity.rs (P5d) : kind "set-fidelity", schema_version 1, migrate = identité ; un seul Change::SetFidelity
+//   charge (deny_unknown_fields, un objet JSON et rien d'autre) : { "region": u32, "level": "NBody" | "Analytic" | "Frozen" }
+//   (forme serde de pandora_model::Fidelity). validate juge la forme seule (EventContext ne porte pas les régions) ;
+//   la région et le niveau sont jugés par le monde à l'application (refus : WorldError::FidelityRefused, événement Skipped).
 pub mod impact;      // énergie (EF-26), cratère (EF-27), régime (EF-28), Roche (EF-29b) : fonctions pures, TOL-xx en tests
 pub mod stellar;     // relations d'etoiles.md (EF-18, EF-19)
 ```
@@ -338,6 +342,10 @@ impl World {
     pub fn advance_to(&mut self, t_tdb_s: f64) -> Result<AdvanceReport, WorldError>;     // applique les événements dus à leur instant exact
     pub fn submit(&mut self, kind: EventKind, epoch_tdb_s: f64, payload: serde_json::Value) -> Result<EventId, WorldError>;
     pub fn cancel(&mut self, id: EventId) -> Result<(), WorldError>;                      // EF-15
+    // Variantes à rappel (ADR-0021 point 10), seules utilisées par l'hôte : `progress(fraction)` après chaque tranche
+    // de rejeu rend ReplaySlice { compute_s, stop } ; stop → WorldError::ReplayStopped, monde et journal d'avant.
+    pub fn submit_with_progress(&mut self, kind: EventKind, epoch_tdb_s: f64, payload: serde_json::Value, progress: &mut dyn FnMut(f64) -> ReplaySlice) -> Result<(EventId, AdvanceReport), WorldError>;
+    pub fn cancel_with_progress(&mut self, id: EventId, progress: &mut dyn FnMut(f64) -> ReplaySlice) -> Result<AdvanceReport, WorldError>;
     pub fn rewind_to(&mut self, t_tdb_s: f64) -> Result<(), WorldError>;                  // EF-08
     pub fn jump_to(&mut self, root: &DataRoot, ds: &DataSet, t_tdb_s: f64) -> Result<(), WorldError>; // EF-07, nouvelle ancre
     pub fn objects(&self) -> &ObjectStore;
@@ -357,17 +365,48 @@ pub trait RegionPropagator: Send {
     fn advance_to(&mut self, t_tdb_s: f64) -> Result<Vec<Contact>, WorldError>;
     fn state(&self, local: usize, t_tdb_s: f64) -> Result<StateVector, WorldError>; // repère local de la région
     fn apply(&mut self, change: &Change, local: Option<usize>) -> Result<(), WorldError>;
+    /// P5d : états EXACTS de tous les objets locaux à t_e (le monde y est) pour un changement de niveau (ADR-0013 § 3).
+    /// N-corps : hard_sync(t_e, false) puis lecture (coupe, pas la sortie dense) ; analytique, figé : state(i, t_e).
+    /// Par défaut : refus. Après un échec, la région N-corps est à reprendre par restore.
+    fn exact_states_at(&mut self, t_e_tdb_s: f64) -> Result<Vec<StateVector>, WorldError>;
+    /// Plus ancien instant lisible ; None = sans limite. N-corps : début de l'anneau retenu ; analytique et figé : t_e
+    /// s'ils sont nés d'un changement de niveau (readable_from), None sinon.
+    fn earliest_readable_tdb_s(&self) -> Option<f64>;
     fn snapshot(&self) -> Box<dyn PropagatorSnapshot>;
     fn restore(&mut self, s: &dyn PropagatorSnapshot) -> Result<(), WorldError>;
     fn hash_into(&self, h: &mut sha2::Sha256);
 }
-pub trait PropagatorSnapshot: Send + Sync { fn bytes(&self) -> usize; fn as_any(&self) -> &dyn std::any::Any; }
+pub trait PropagatorSnapshot: Send + Sync {
+    fn bytes(&self) -> usize; fn as_any(&self) -> &dyn std::any::Any;
+    /// P5d : niveau du propagateur qui a produit le snapshot. None = inconnu (snapshot de test) : restauration sur le vivant.
+    fn fidelity(&self) -> Option<Fidelity>;
+    /// P5d (ADR-0021, préalables) : propagateur NEUF de la forme du snapshot, déjà restauré à son instant ; paramètres
+    /// portés par le snapshot, jamais pris par défaut. Par défaut : refus.
+    fn instantiate(&self, ctx: &RebuildContext) -> Result<Box<dyn RegionPropagator>, WorldError>;
+}
+/// Ce qui vient du monde, pas du snapshot : fragments de masses-tests (WorldConfig::threads, sans effet sur les bits,
+/// D5) et catégories à rôle de masse-test.
+pub struct RebuildContext { pub shards: usize, pub test_mass_categories: Vec<CategoryId> }
+// World::restore_snapshot (P5d) : par région, niveau du snapshot égal au niveau vivant (ou None) → can_restore puis
+// restore sur le vivant (chemin d'avant, mêmes bits) ; niveau différent → instantiate. Toutes les instances et
+// vérifications d'abord, échange en dernier : tout ou rien.
+/// Intégrateur massif recréable depuis sa configuration (P5d) ; implémenté pour Ias15 (Config = Ias15Config).
+pub trait RebuildableIntegrator: Integrator + Sized {
+    type Config: Clone + Send + Sync + 'static;
+    fn rebuild_config(&self) -> Self::Config;
+    fn rebuild(config: &Self::Config) -> Result<Self, SimError>;
+}
 /// N-corps : massif `I` + masses-tests. Snapshot en un point de synchronisation t_S : massif = état de reprise au
 /// début du pas qui contient t_S (ADR-0009 règle 7) ; masses-tests = état commun à t_S.
-pub struct NBodyRegion<I: Integrator> { /* massif I + TestMassPropagator + StepParams */ }
-pub struct NBodySnapshot<I: Integrator> { pub massive: I::Snapshot, pub test_masses: TestMassSnapshot, pub params: StepParams } // les trois obligatoires
-pub struct AnalyticRegion { /* ConicElements par objet autour du primaire */ }
-pub struct FrozenRegion { /* états figés */ }
+pub struct NBodyRegion<I: Integrator> { /* massif I + TestMassPropagator + StepParams */ } // RegionPropagator pour I: RebuildableIntegrator
+// Champs obligatoires, jamais de défaut : les trois publics, plus (privés) time_tdb_s, locals, field, forces,
+// massive_template (P5b) et integrator: I::Config, shared_level_max, retained_spans (P5d, pour instantiate).
+pub struct NBodySnapshot<I: RebuildableIntegrator> { pub massive: I::Snapshot, pub test_masses: TestMassSnapshot, pub params: StepParams, /* … */ }
+pub struct AnalyticRegion { /* ConicElements par objet autour du primaire ; readable_from_tdb_s: Option<f64> */ }
+pub struct FrozenRegion { /* états figés ; readable_from_tdb_s: Option<f64> */ }
+// AnalyticRegion::readable_from(self, t) -> Self et FrozenRegion::readable_from(self, t) -> Self (P5d) : région née
+// d'un changement de niveau à t_e ; state(i, t < t_e) → WorldError::OutOfRange (pas de lecture à rebours du nouveau
+// modèle). Champ de la valeur, donc du snapshot ; HORS hachage D7 (balises pandora-analytic/2 inchangées).
 
 // time.rs (P4) — ENF-11, EF-07
 pub struct UtcDateTime { pub year: i32, pub month: u8, pub day: u8, pub hour: u8, pub minute: u8, pub second: f64 }
@@ -387,9 +426,27 @@ pub struct ObjectSample { pub id: ObjectId, pub position: UniversePos, pub radiu
 pub struct FrameState { pub t_tdb_s: f64, pub objects: Vec<ObjectSample>, pub test_mass_positions: Vec<UniversePos>, pub fidelity_by_region: Vec<(RegionId, Fidelity)> }
 
 // host.rs (P4) — fil de simulation (ENF-20), jamais bloqué par la présentation
-pub enum HostCommand { SetWarp(f64), Pause(bool), Submit { kind: EventKind, epoch_tdb_s: f64, payload: serde_json::Value }, Cancel(EventId), Rewind(f64), Jump(f64), Export(std::path::PathBuf), Import(std::path::PathBuf), Shutdown }
+pub enum HostCommand {
+    SetWarp(f64), Pause(bool),
+    /// EF-14. t_e ≥ instant du monde : ajout au journal seul ; date présentée ≤ t_e < instant du monde :
+    /// submit_with_progress (rejeu) ; t_e < date présentée : Rejected `world-event-before-present` (ADR-0021 point 5).
+    Submit { kind: EventKind, epoch_tdb_s: f64, payload: serde_json::Value },
+    /// P5d, événement immédiat (ADR-0022 point 5) : en marche t_e = instant du monde (≤ 32 j après la date présentée),
+    /// ajout seul ; en pause t_e = date présentée, rejeu si le monde est en avance. Pas encore de UiCommand (U3).
+    SubmitNow { kind: EventKind, payload: serde_json::Value },
+    /// EF-15 : cancel_with_progress ; un événement non encore traité est retiré sans rejeu.
+    Cancel(EventId),
+    Rewind(f64), Jump(f64), JumpConfirmed(f64), Export(std::path::PathBuf), Import(std::path::PathBuf), Shutdown,
+}
+// Rejeu de Submit, SubmitNow, Cancel (ADR-0021 point 10) : Progress 0, fractions, 1 (toujours clos) ; compute_s mesuré
+// par tranche ; stop = arrêt demandé ; horloge figée à la date présentée pendant le rejeu (image de secours non
+// rafraîchie), reprise à l'heure murale de la fin avec facteur et pause d'avant, relevée au premier instant lisible
+// (earliest_readable_tdb_s) si un événement Massif ou un changement de niveau l'a placé après elle (saut ≤ 32 j).
+// Export, Import : Rejected `world-command-unavailable` jusqu'à P8.
 pub enum HostNotice {
     EventApplied(EventId), Report(EventId, Report), Imported(Vec<ImportWarning>), Exported(std::path::PathBuf), Progress { replay_fraction: f64 },
+    EventSkipped { event: EventId, key: MessageKey, args: Vec<(String, String)> }, // ADR-0021 règle 6
+    Notice { key: MessageKey, args: Vec<(String, String)> },                       // information sans refus
     Rejected { key: MessageKey, args: Vec<(String, String)> },  // MessageKey(Cow::Borrowed(err.message_key())), err.message_args()
     Fatal { key: MessageKey, args: Vec<(String, String)> },
 }
@@ -403,9 +460,29 @@ impl HostHandle {
     pub fn regions(&self) -> Vec<Region>;
     pub fn state_of(&self, id: ObjectId) -> Option<SelectedState>; // dernier état publié
     pub fn snapshot_stats(&self) -> SnapshotStats;          // run.json, CA-30
+    pub fn event_log(&self) -> EventLog;                    // P5d : copie du journal (diagnostic, tests) ; attend le verrou
     pub fn stop(self) -> Result<(), WorldError>;
+    /// P5d, publique : arrête le fil sans consommer la poignée ; un rejeu en cours rend la main entre deux tranches,
+    /// monde et journal d'avant (ADR-0021 preuve 9) ; le monde reste lisible ensuite. Sans effet si déjà arrêté.
+    pub fn shutdown(&mut self) -> Result<(), WorldError>;
 }
-pub enum WorldError { Sim(SimError), Event(EventError), Model(ModelError), Data(DataError), Import(ImportError), Time(TimeError), OutOfRange(f64), Channel }
+pub enum WorldError { Sim(SimError), Event(EventError), Model(ModelError), Data(DataError), Import(ImportError), Time(TimeError), OutOfRange(f64), /* … variantes P4 à P5c … */ FidelityRefused(FidelityRefusal), Channel }
+/// P5d : set-fidelity refusé avant toute écriture (événement Skipped, monde et hachage intacts). Une clé par motif.
+pub enum FidelityRefusal {
+    UnknownRegion(RegionId),                          // world-fidelity-unknown-region      (arg region)
+    Unchanged { region: RegionId, level: Fidelity },  // world-fidelity-unchanged           (args region, level)
+    NotAlone,                                         // world-fidelity-not-alone           (SetFidelity avec un autre Change)
+    NoPrimary(RegionId),                              // world-fidelity-no-primary          (vers analytique)
+    UnboundOrbit(ObjectId),                           // world-fidelity-unbound-orbit       (vers analytique, arg object)
+    NoMassiveBody(RegionId),                          // world-fidelity-no-massive-body     (vers N-corps)
+    StaticObject(ObjectId),                           // world-fidelity-static-object       (vers N-corps)
+    PrimaryNotFirst(ObjectId),                        // world-fidelity-primary-not-first   (vers N-corps, aucun réordonnancement)
+}
+// Recouvrement de sphères au retour en N-corps : WorldError::EventOverlap (règle O-2, jusqu'à P6).
+// Rapport d'un passage vers analytique ou figé : titre `event-report-set-fidelity`, avertissement
+// `event-warning-fidelity-not-modelled` (world_massive::warning::FIDELITY_NOT_MODELLED) ; vers N-corps : aucun rapport.
+// N-corps né d'un changement de niveau (world_fidelity.rs) : t0 = t_g = t_e, Ias15Config::default(), noyau Pairwise,
+// 1PN si primaire, default_step_params(t_e, DEFAULT_EPS) avec dt_max des masses-tests par test_mass_dt_max_s (D61).
 ```
 
 ## `pandora-sim-cli` (P1)
@@ -579,6 +656,11 @@ pub mod format; // format_quantity(q, unit, lang) -> String ; badge(Provenance) 
 `ui` dépend de `model` (`SelectedState`, provenance), `events` (`Report`), `data` (`StarRecord`), `navigation`
 (`CameraModeRequest`) et `i18n`, jamais de `world` ni de `sim` (une modification de l'intégrateur ne recompile pas
 l'UI) ; `HostNoticeView` est construit par `app` depuis `HostNotice`.
+
+Conversion dans `app/src/product.rs` (`notice_view`, lot P5d) : clé et arguments relayés tels quels, jamais de texte.
+`Rejected`, `EventSkipped` → `Warning` ; `Fatal` → `Error` ; `Notice` → `Info` ; `Report` → `Info` avec le rapport
+(clé = son titre). `EventApplied`, `Progress`, `Imported`, `Exported` sont ignorées jusqu'à U2/U3 (liste d'événements,
+barre de progression, scénarios).
 
 ## `pandora-app` (R0, T-E3, T-E4, R1) et `pandora-lab` (R0) — ADR-0017
 

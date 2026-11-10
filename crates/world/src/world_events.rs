@@ -381,6 +381,14 @@ impl World {
         if let Err(e) = self.check_primary_kept(&outcome.changes) {
             return skip(&e);
         }
+        // Changement de niveau (lot P5d) : chemin propre, `plan_massive` n'est pas atteint par `SetFidelity`.
+        if outcome
+            .changes
+            .iter()
+            .any(|c| matches!(c, Change::SetFidelity { .. }))
+        {
+            return self.process_fidelity(outcome, t_e);
+        }
         // Classe `Massif` (lot P5b) : coupe exacte, plan et refus avant toute coupe, recouvrement sur l'état exact.
         if class == EventClass::Massive {
             return self.process_massive(envelope, outcome, t_e);
@@ -569,7 +577,7 @@ impl World {
             }
             Change::SetFidelity { .. } => {
                 return Err(invalid(
-                    "SetFidelity : synchronisation dure de la région (lot P5d)",
+                    "SetFidelity : traité par process_fidelity, jamais par apply_change",
                 ));
             }
         }

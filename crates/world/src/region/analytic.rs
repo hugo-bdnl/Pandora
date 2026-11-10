@@ -21,8 +21,8 @@ use pandora_model::{Fidelity, ModelId, StateVector, keys};
 use pandora_sim::{ConicElements, Contact, elements_from_state, state_from_elements};
 
 use super::{
-    PropagatorSnapshot, RegionPropagator, check_advance, check_finite_state, hash_f64, hash_state,
-    hash_u64, invalid,
+    PropagatorSnapshot, RebuildContext, RegionPropagator, check_advance, check_finite_state,
+    hash_f64, hash_state, hash_u64, invalid,
 };
 use crate::error::WorldError;
 
@@ -47,6 +47,9 @@ pub struct AnalyticRegion {
     /// GM de chaque objet local (m³/s²) ; celui du primaire est strictement positif.
     gm_m3_per_s2: Vec<f64>,
     slots: Vec<Slot>,
+    /// Instant avant lequel la région ne sait rien rendre (région née d'un changement de niveau à `t_e`, ADR-0013 :
+    /// pas de lecture à rebours du nouveau modèle). Hors du hachage D7 ; fait partie de la valeur, donc du snapshot.
+    readable_from_tdb_s: Option<f64>,
 }
 
 fn sim_error(e: pandora_sim::SimError) -> WorldError {
@@ -171,7 +174,15 @@ impl AnalyticRegion {
             primary: primary_local,
             gm_m3_per_s2,
             slots,
+            readable_from_tdb_s: None,
         })
+    }
+
+    /// La région née d'un changement de niveau à `t_e` n'est lisible qu'à partir de `t_e` (`earliest_readable_tdb_s`).
+    #[must_use]
+    pub fn readable_from(mut self, t_tdb_s: f64) -> Self {
+        self.readable_from_tdb_s = Some(t_tdb_s);
+        self
     }
 
     fn primary_state_at(&self, t_tdb_s: f64) -> StateVector {
@@ -233,6 +244,14 @@ impl AnalyticRegion {
 struct AnalyticSnapshot(AnalyticRegion);
 
 impl PropagatorSnapshot for AnalyticSnapshot {
+    fn fidelity(&self) -> Option<Fidelity> {
+        Some(Fidelity::Analytic)
+    }
+
+    fn instantiate(&self, _ctx: &RebuildContext) -> Result<Box<dyn RegionPropagator>, WorldError> {
+        Ok(Box::new(self.0.clone()))
+    }
+
     fn bytes(&self) -> usize {
         std::mem::size_of::<AnalyticRegion>()
             + self.0.slots.len() * (std::mem::size_of::<Slot>() + std::mem::size_of::<f64>())
@@ -263,7 +282,8 @@ impl RegionPropagator for AnalyticRegion {
     }
 
     fn state(&self, local: usize, t_tdb_s: f64) -> Result<StateVector, WorldError> {
-        if !t_tdb_s.is_finite() {
+        // Région née d'un changement de niveau : pas de lecture avant `t_e` (comme l'anneau d'une région N-corps).
+        if !t_tdb_s.is_finite() || self.readable_from_tdb_s.is_some_and(|from| t_tdb_s < from) {
             return Err(WorldError::OutOfRange(t_tdb_s));
         }
         let primary = self.primary_state_at(t_tdb_s);
@@ -342,6 +362,16 @@ impl RegionPropagator for AnalyticRegion {
 
     fn primary_local(&self) -> Option<usize> {
         Some(self.primary)
+    }
+
+    fn earliest_readable_tdb_s(&self) -> Option<f64> {
+        self.readable_from_tdb_s
+    }
+
+    fn exact_states_at(&mut self, t_e_tdb_s: f64) -> Result<Vec<StateVector>, WorldError> {
+        (0..self.slots.len())
+            .map(|local| self.state(local, t_e_tdb_s))
+            .collect()
     }
 
     fn snapshot(&self) -> Box<dyn PropagatorSnapshot> {

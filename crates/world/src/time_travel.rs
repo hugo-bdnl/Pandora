@@ -13,12 +13,12 @@ use pandora_data::{DataRoot, DataSet, FIRST_RUNTIME_OBJECT_ID};
 
 use crate::error::WorldError;
 use crate::event_status::JumpLoss;
-use crate::region::invalid;
+use crate::region::{RebuildContext, invalid};
 use crate::snapshots::{SnapshotClass, SnapshotStats, WorldSnapshot};
 use crate::solar_build::SolarBuild;
 use crate::time::check_range_tdb_s;
 use crate::world::{SOLAR_SYSTEM_REGION, World};
-use pandora_model::{DynamicsRole, Fidelity};
+use pandora_model::DynamicsRole;
 
 impl World {
     /// Capture l'état courant : magasin, `locals` et régions (`Arc` partagés), curseur du journal et un snapshot par
@@ -139,21 +139,70 @@ impl World {
         }))
     }
 
+    /// Contexte de reconstruction d'un propagateur depuis un snapshot : ce qui vient de l'hôte (fils, catégories).
+    fn rebuild_context(&self) -> RebuildContext {
+        RebuildContext {
+            shards: self.cfg.threads,
+            test_mass_categories: self
+                .categories
+                .iter()
+                .filter(|c| c.dynamics_role() == DynamicsRole::TestMass)
+                .map(|c| c.id())
+                .collect(),
+        }
+    }
+
     /// Restaure toutes les régions, ou aucune : le type et la cohérence du snapshot de chaque région sont vérifiés
-    /// (`can_restore`) avant de restaurer la première. Rétablit aussi le magasin, les régions, `locals`, `index`
-    /// (recalculé) et le curseur du journal ; les statuts d'événements de clé > curseur sont effacés. Le journal et les
-    /// compteurs d'identifiants ne sont jamais restaurés (ADR-0021 règle 1 et 7).
+    /// (`can_restore`), ou son instance neuve construite (`instantiate`), avant de restaurer la première. Rétablit aussi
+    /// le magasin, les régions, `locals`, `index` (recalculé) et le curseur du journal ; les statuts d'événements de
+    /// clé > curseur sont effacés. Le journal et les compteurs d'identifiants ne sont jamais restaurés (ADR-0021
+    /// règle 1 et 7).
+    ///
+    /// Lot P5d (ADR-0021, préalables) : à niveau égal, le snapshot est restauré sur le propagateur vivant (chemin
+    /// inchangé, mêmes bits) ; à niveau différent, le propagateur est REMPLACÉ par une instance neuve de la forme du
+    /// snapshot (`PropagatorSnapshot::instantiate`). Toutes les instances sont construites et tous les refus connus
+    /// avant le premier changement ; l'échange des propagateurs vient en dernier.
     pub(crate) fn restore_snapshot(&mut self, snapshot: &WorldSnapshot) -> Result<(), WorldError> {
         if snapshot.propagators.len() != self.engines.len()
             || snapshot.locals.len() != self.engines.len()
+            || snapshot.regions.len() != self.engines.len()
         {
             return Err(invalid("snapshot du monde : nombre de régions différent"));
         }
-        for (engine, saved) in self.engines.iter().zip(&snapshot.propagators) {
-            engine.propagator.can_restore(saved.as_ref())?;
+        let ctx = self.rebuild_context();
+        let mut fresh = Vec::with_capacity(self.engines.len());
+        for (rank, (engine, saved)) in self.engines.iter().zip(&snapshot.propagators).enumerate() {
+            let rebuilt = match saved.fidelity() {
+                Some(level) if level != engine.propagator.fidelity() => {
+                    let instance = saved.instantiate(&ctx)?;
+                    if instance.fidelity() != level || snapshot.regions[rank].fidelity != level {
+                        return Err(invalid(format!(
+                            "snapshot de la région de rang {rank} : niveau incohérent avec la région"
+                        )));
+                    }
+                    Some(instance)
+                }
+                _ => {
+                    engine.propagator.can_restore(saved.as_ref())?;
+                    None
+                }
+            };
+            fresh.push(rebuilt);
         }
-        for (engine, saved) in self.engines.iter_mut().zip(&snapshot.propagators) {
-            engine.propagator.restore(saved.as_ref())?;
+        for ((engine, saved), rebuilt) in self
+            .engines
+            .iter_mut()
+            .zip(&snapshot.propagators)
+            .zip(&fresh)
+        {
+            if rebuilt.is_none() {
+                engine.propagator.restore(saved.as_ref())?;
+            }
+        }
+        for (engine, rebuilt) in self.engines.iter_mut().zip(fresh) {
+            if let Some(instance) = rebuilt {
+                engine.propagator = instance;
+            }
         }
         self.store = snapshot.store.clone();
         self.regions = Arc::clone(&snapshot.regions);
@@ -261,10 +310,9 @@ impl World {
         t_tdb_s: f64,
         progress: &mut dyn FnMut(f64),
     ) -> Result<JumpLoss, WorldError> {
-        let solar_only = matches!(
-            self.regions.as_slice(),
-            [r] if r.id == SOLAR_SYSTEM_REGION && r.fidelity == Fidelity::NBody
-        );
+        // Une seule région 0 : la condition porte sur la structure, pas sur le niveau (après un `set-fidelity` le
+        // niveau a pu changer ; le monde neuf est N-corps par construction, ADR-0020).
+        let solar_only = matches!(self.regions.as_slice(), [r] if r.id == SOLAR_SYSTEM_REGION);
         if !solar_only {
             return Err(invalid(
                 "saut de date : seul le monde du système solaire à une région N-corps peut sauter",

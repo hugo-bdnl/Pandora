@@ -13,10 +13,11 @@ pub mod time;
 mod time_travel;
 pub mod world;
 mod world_events;
+mod world_fidelity;
 mod world_massive;
 
 pub use classify::EventClass;
-pub use error::WorldError;
+pub use error::{FidelityRefusal, WorldError};
 pub use event_status::{EventStatus, JumpLoss, MASSIVE_UNSUPPORTED_KEY, ReplaySlice, SkipReason};
 pub use frame_state::{FrameState, ObjectSample};
 pub use host::{HostCommand, HostHandle, HostNotice, spawn};

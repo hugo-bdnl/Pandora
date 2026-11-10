@@ -6,7 +6,7 @@ pub mod nbody;
 pub mod testmass_start;
 
 use pandora_events::Change;
-use pandora_model::{Fidelity, ModelId, StateVector};
+use pandora_model::{CategoryId, Fidelity, ModelId, StateVector};
 use pandora_sim::{Contact, SimError};
 use sha2::Digest;
 
@@ -14,7 +14,7 @@ use crate::error::WorldError;
 
 pub use analytic::AnalyticRegion;
 pub use frozen::FrozenRegion;
-pub use nbody::{NBodyRegion, NBodySnapshot};
+pub use nbody::{NBodyRegion, NBodySnapshot, RebuildableIntegrator};
 
 /// Un changement d'un corps massif d'une région N-corps (lot P5b, evenements-corps-massifs.md § 2), désigné par son
 /// indice local AVANT l'événement. Plusieurs changements d'un même événement forment UNE coupe.
@@ -62,6 +62,16 @@ pub struct FieldReport {
     pub forces_1pn: bool,
 }
 
+/// Ce que le monde fournit pour recréer un propagateur depuis un snapshot ([`PropagatorSnapshot::instantiate`]) : ce
+/// qui ne dépend pas de l'état sauvegardé mais de l'hôte (`WorldConfig::threads`, registre de catégories).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RebuildContext {
+    /// Fragments de masses-tests (le résultat n'en dépend pas, D5).
+    pub shards: usize,
+    /// Catégories à rôle de masse-test, admises par `AddObject`.
+    pub test_mass_categories: Vec<CategoryId>,
+}
+
 pub trait RegionPropagator: Send {
     fn fidelity(&self) -> Fidelity;
     /// Pour `Provenance::Derived` des états.
@@ -86,6 +96,16 @@ pub trait RegionPropagator: Send {
         Err(invalid(
             "région sans corps massif dynamique : changement d'un corps massif refusé",
         ))
+    }
+    /// États de tous les objets locaux à `t_e`, EXACTS : le monde est déjà à `t_e` (changement de niveau, ADR-0013).
+    /// N-corps : synchronisation dure à `t_e` (coupe, pas la sortie dense) puis lecture ; analytique et figé : `state`.
+    /// Par défaut : refus (un propagateur de test qui ne sait pas lire à l'instant exact).
+    ///
+    /// # Errors
+    /// Instant antérieur à celui de la région, échec numérique ; la région N-corps est alors à reprendre par `restore`.
+    fn exact_states_at(&mut self, t_e_tdb_s: f64) -> Result<Vec<StateVector>, WorldError> {
+        let _ = t_e_tdb_s;
+        Err(invalid("lecture exacte à t_e non prise en charge"))
     }
     fn snapshot(&self) -> Box<dyn PropagatorSnapshot>;
     fn restore(&mut self, s: &dyn PropagatorSnapshot) -> Result<(), WorldError>;
@@ -117,6 +137,20 @@ pub trait RegionPropagator: Send {
 pub trait PropagatorSnapshot: Send + Sync {
     fn bytes(&self) -> usize;
     fn as_any(&self) -> &dyn std::any::Any;
+    /// Niveau du propagateur qui a produit ce snapshot ; `None` : inconnu (snapshot de test), le monde restaure alors
+    /// sur le propagateur vivant comme avant le lot P5d.
+    fn fidelity(&self) -> Option<Fidelity> {
+        None
+    }
+    /// Propagateur NEUF de la forme de ce snapshot, déjà restauré à l'instant du snapshot (ADR-0021, préalables P5d) :
+    /// paramètres portés par le snapshot, jamais pris par défaut ; `ctx` ne donne que ce qui vient de l'hôte.
+    ///
+    /// # Errors
+    /// Snapshot incohérent ou non instanciable (par défaut : refus).
+    fn instantiate(&self, ctx: &RebuildContext) -> Result<Box<dyn RegionPropagator>, WorldError> {
+        let _ = ctx;
+        Err(invalid("snapshot : instanciation non prise en charge"))
+    }
 }
 
 /// Erreur d'entrée invalide d'un propagateur (message technique, clé i18n `sim-invalid`).

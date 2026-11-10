@@ -154,25 +154,8 @@ impl ProductSource {
     }
 
     fn collect_notices(&mut self, host: &HostHandle) {
-        for notice in host.notices() {
-            let (key, args, severity, report) = match notice {
-                HostNotice::Rejected { key, args } => (key, args, NoticeSeverity::Warning, None),
-                HostNotice::Fatal { key, args } => (key, args, NoticeSeverity::Error, None),
-                HostNotice::Report(_, report) => (
-                    report.title.clone(),
-                    Vec::new(),
-                    NoticeSeverity::Info,
-                    Some(report),
-                ),
-                _ => continue,
-            };
-            self.notices.push(HostNoticeView {
-                key,
-                args,
-                severity,
-                report,
-            });
-        }
+        self.notices
+            .extend(host.notices().into_iter().filter_map(notice_view));
         let excess = self.notices.len().saturating_sub(MAX_NOTICES);
         self.notices.drain(..excess);
     }
@@ -187,6 +170,34 @@ fn sample_fallback_notice(fallback: &SampleFallback) -> HostNoticeView {
         severity: NoticeSeverity::Warning,
         report: None,
     }
+}
+
+/// Conversion pure d'une notice de l'hôte en message de bandeau ; la clé et les arguments sont relayés tels quels (l'UI
+/// traduit, jamais de texte ici). `None` : notice sans clé à afficher (`EventApplied`, `Progress` : en attente de
+/// U2/U3 ; `Imported`, `Exported` : hors périmètre de S5).
+fn notice_view(notice: HostNotice) -> Option<HostNoticeView> {
+    let (key, args, severity, report) = match notice {
+        HostNotice::Rejected { key, args } => (key, args, NoticeSeverity::Warning, None),
+        HostNotice::EventSkipped { key, args, .. } => (key, args, NoticeSeverity::Warning, None),
+        HostNotice::Fatal { key, args } => (key, args, NoticeSeverity::Error, None),
+        HostNotice::Notice { key, args } => (key, args, NoticeSeverity::Info, None),
+        HostNotice::Report(_, report) => (
+            report.title.clone(),
+            Vec::new(),
+            NoticeSeverity::Info,
+            Some(report),
+        ),
+        HostNotice::EventApplied(_)
+        | HostNotice::Imported(_)
+        | HostNotice::Exported(_)
+        | HostNotice::Progress { .. } => return None,
+    };
+    Some(HostNoticeView {
+        key,
+        args,
+        severity,
+        report,
+    })
 }
 
 fn nav_targets(state: &FrameState) -> Vec<NavTarget> {
@@ -350,6 +361,8 @@ impl FrameSource for ProductSource {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pandora_events::Report;
+    use pandora_model::EventId;
 
     #[test]
     fn the_sample_fallback_becomes_a_warning_banner_with_the_missing_path() {
@@ -366,5 +379,88 @@ mod tests {
             )]
         );
         assert!(notice.report.is_none());
+    }
+
+    fn key(text: &'static str) -> MessageKey {
+        MessageKey(std::borrow::Cow::Borrowed(text))
+    }
+
+    fn args() -> Vec<(String, String)> {
+        vec![("mass".to_owned(), "0.5".to_owned())]
+    }
+
+    #[test]
+    fn keyed_host_notices_keep_their_key_and_arguments_with_the_right_severity() {
+        let cases = [
+            (
+                HostNotice::Rejected {
+                    key: key("world-event-before-present"),
+                    args: args(),
+                },
+                NoticeSeverity::Warning,
+            ),
+            (
+                HostNotice::EventSkipped {
+                    event: EventId(7),
+                    key: key("event-mass-below-minimum"),
+                    args: args(),
+                },
+                NoticeSeverity::Warning,
+            ),
+            (
+                HostNotice::Fatal {
+                    key: key("world-replay-stopped"),
+                    args: args(),
+                },
+                NoticeSeverity::Error,
+            ),
+            (
+                HostNotice::Notice {
+                    key: key("world-jump-lost"),
+                    args: args(),
+                },
+                NoticeSeverity::Info,
+            ),
+        ];
+        for (notice, severity) in cases {
+            let expected_key = match &notice {
+                HostNotice::Rejected { key, .. }
+                | HostNotice::EventSkipped { key, .. }
+                | HostNotice::Fatal { key, .. }
+                | HostNotice::Notice { key, .. } => key.clone(),
+                _ => unreachable!(),
+            };
+            let view = notice_view(notice).expect("notice with a key");
+            assert_eq!(view.key, expected_key);
+            assert_eq!(view.args, args());
+            assert_eq!(view.severity, severity);
+            assert!(view.report.is_none());
+        }
+    }
+
+    #[test]
+    fn a_report_becomes_an_info_banner_titled_by_the_report_and_carrying_it() {
+        let report = Report {
+            title: key("report-impact-title"),
+            items: Vec::new(),
+            warnings: Vec::new(),
+        };
+        let view = notice_view(HostNotice::Report(EventId(1), report.clone())).expect("report");
+        assert_eq!(view.key, report.title);
+        assert_eq!(view.severity, NoticeSeverity::Info);
+        assert_eq!(view.report, Some(report));
+    }
+
+    #[test]
+    fn notices_without_a_key_to_show_are_not_converted() {
+        assert!(notice_view(HostNotice::EventApplied(EventId(1))).is_none());
+        assert!(
+            notice_view(HostNotice::Progress {
+                replay_fraction: 0.5
+            })
+            .is_none()
+        );
+        assert!(notice_view(HostNotice::Imported(Vec::new())).is_none());
+        assert!(notice_view(HostNotice::Exported(PathBuf::from("a.json"))).is_none());
     }
 }

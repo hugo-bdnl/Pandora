@@ -13,6 +13,6 @@ S4 hôte `Submit`/`SubmitNow`/`Cancel` à rappel ; S5 notices dans `app/product.
 Constats : `content::builtin()` déjà implémenté (le produit bloque sur `Catalog::new` U2, `CameraRig::new` U1,
 `Ui::new` U2) ; « Submit indisponible avant P6 » de STATUS est faux (P5d). CA-45 mesure reste P6.
 
-**How to apply:** avant P6/U3, vérifier que S1 à S5 ont été livrés ainsi ; aligner contrat-api et sequences § 3 après le
-lot. Question U3 ouverte : exposer set-fidelity sur la région solaire réelle (reco : oui avec « non modélisé »).
+**How to apply:** P5d livré (commits b0ed6fe à f9166cf) ; contrat-api et sequences § 3 alignés le 2026-11-10. Dette :
+reconstruction N-corps dupliquée (`world_fidelity::nbody_region` contre `solar_nbody_region`). Question U3 ouverte : exposer set-fidelity sur la région solaire réelle (reco : oui avec « non modélisé »).
 Lié : [[adr0013]], [[a0-e1-1]].

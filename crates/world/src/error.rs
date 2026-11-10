@@ -4,7 +4,7 @@ use std::fmt;
 
 use pandora_data::DataError;
 use pandora_events::EventError;
-use pandora_model::{EventId, ModelError, ObjectId};
+use pandora_model::{EventId, Fidelity, ModelError, ObjectId, RegionId};
 use pandora_scenario::ImportError;
 use pandora_sim::SimError;
 
@@ -57,11 +57,66 @@ pub enum WorldError {
     /// Retrait du dernier corps massif d'une région : refusé (la région n'aurait plus de champ ni d'objet dynamique,
     /// evenements-corps-massifs.md § 5.1). Le retrait du primaire, lui, est valide (région sans primaire, § 5.3).
     EventRemovesLastMassive(ObjectId),
+    /// `set-fidelity` refusé avant toute écriture (lot P5d, ADR-0013) : l'événement est ignoré, le monde est intact.
+    FidelityRefused(FidelityRefusal),
     /// Le monde n'a pas de registres d'événements (`World::with_registries`).
     EventsUnavailable,
     /// Le rappel d'un rejeu a demandé l'arrêt : le monde est revenu à l'état d'avant l'opération.
     ReplayStopped,
     Channel,
+}
+
+/// Pourquoi un changement de niveau est refusé (lot P5d, plan-p5d.md § S3 point 1). Chaque motif a sa clé i18n.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FidelityRefusal {
+    /// Aucune région de cet identifiant.
+    UnknownRegion(RegionId),
+    /// Le niveau demandé est déjà celui de la région.
+    Unchanged { region: RegionId, level: Fidelity },
+    /// `SetFidelity` accompagné d'un autre changement dans le même événement : l'événement est refusé en entier.
+    NotAlone,
+    /// Vers l'analytique : la région n'a pas de primaire.
+    NoPrimary(RegionId),
+    /// Vers l'analytique : l'orbite de cet objet autour du primaire n'est pas liée (`modele-dynamique.md`).
+    UnboundOrbit(ObjectId),
+    /// Vers N-corps : la région n'a aucun corps massif.
+    NoMassiveBody(RegionId),
+    /// Vers N-corps : cet objet est statique (sans dynamique propre).
+    StaticObject(ObjectId),
+    /// Vers N-corps : le primaire n'est pas à l'indice local 0 (aucun réordonnancement silencieux).
+    PrimaryNotFirst(ObjectId),
+}
+
+impl FidelityRefusal {
+    fn message_key(self) -> &'static str {
+        match self {
+            Self::UnknownRegion(_) => "world-fidelity-unknown-region",
+            Self::Unchanged { .. } => "world-fidelity-unchanged",
+            Self::NotAlone => "world-fidelity-not-alone",
+            Self::NoPrimary(_) => "world-fidelity-no-primary",
+            Self::UnboundOrbit(_) => "world-fidelity-unbound-orbit",
+            Self::NoMassiveBody(_) => "world-fidelity-no-massive-body",
+            Self::StaticObject(_) => "world-fidelity-static-object",
+            Self::PrimaryNotFirst(_) => "world-fidelity-primary-not-first",
+        }
+    }
+
+    fn message_args(self) -> Vec<(String, String)> {
+        let arg = |k: &str, v: String| (k.to_string(), v);
+        match self {
+            Self::UnknownRegion(r) | Self::NoPrimary(r) | Self::NoMassiveBody(r) => {
+                vec![arg("region", r.0.to_string())]
+            }
+            Self::Unchanged { region, level } => vec![
+                arg("region", region.0.to_string()),
+                arg("level", format!("{level:?}")),
+            ],
+            Self::NotAlone => Vec::new(),
+            Self::UnboundOrbit(o) | Self::StaticObject(o) | Self::PrimaryNotFirst(o) => {
+                vec![arg("object", o.0.to_string())]
+            }
+        }
+    }
 }
 
 impl fmt::Display for WorldError {
@@ -87,7 +142,7 @@ impl From<EventError> for WorldError {
 impl WorldError {
     /// Clé i18n du message : celle de l'erreur enveloppée pour `Sim`, `Event`, `Model`, `Data`, `Import` et `Time`
     /// (chaque crate fournit la sienne) ; `world-out-of-range`, `world-rewind-before-anchor` et `world-channel` pour
-    /// les variantes propres.
+    /// les variantes propres (`world-fidelity-*` pour un changement de niveau refusé).
     pub fn message_key(&self) -> &'static str {
         match self {
             Self::Sim(e) => e.message_key(),
@@ -107,6 +162,7 @@ impl WorldError {
             Self::EventOverlap { .. } => "world-event-overlap",
             Self::EventRemovesPrimary(_) => "world-event-removes-primary",
             Self::EventRemovesLastMassive(_) => "world-event-removes-last-massive",
+            Self::FidelityRefused(r) => r.message_key(),
             Self::EventsUnavailable => "world-events-unavailable",
             Self::ReplayStopped => "world-replay-stopped",
             Self::Channel => "world-channel",
@@ -163,6 +219,7 @@ impl WorldError {
             Self::EventRemovesPrimary(object) | Self::EventRemovesLastMassive(object) => {
                 vec![("object".to_string(), object.0.to_string())]
             }
+            Self::FidelityRefused(r) => r.message_args(),
             Self::EventNotFound(id) | Self::EventNotCancellable(id) => {
                 vec![("event".to_string(), id.0.to_string())]
             }
@@ -228,6 +285,49 @@ mod tests {
         ] {
             assert_eq!(e.message_key(), key);
         }
+    }
+
+    #[test]
+    fn every_fidelity_refusal_has_its_own_key_and_names_its_target() {
+        let (region, object) = (RegionId(2), ObjectId(7));
+        let refusals = [
+            FidelityRefusal::UnknownRegion(region),
+            FidelityRefusal::Unchanged {
+                region,
+                level: Fidelity::Frozen,
+            },
+            FidelityRefusal::NotAlone,
+            FidelityRefusal::NoPrimary(region),
+            FidelityRefusal::UnboundOrbit(object),
+            FidelityRefusal::NoMassiveBody(region),
+            FidelityRefusal::StaticObject(object),
+            FidelityRefusal::PrimaryNotFirst(object),
+        ];
+        let mut keys: Vec<&str> = refusals
+            .iter()
+            .map(|r| WorldError::FidelityRefused(*r).message_key())
+            .collect();
+        assert!(keys.iter().all(|k| k.starts_with("world-fidelity-")));
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), refusals.len(), "une clé par motif");
+        let args = WorldError::FidelityRefused(FidelityRefusal::Unchanged {
+            region,
+            level: Fidelity::Frozen,
+        })
+        .message_args();
+        assert_eq!(
+            args,
+            vec![
+                ("region".to_string(), "2".to_string()),
+                ("level".to_string(), "Frozen".to_string()),
+            ]
+        );
+        assert!(
+            WorldError::FidelityRefused(FidelityRefusal::NotAlone)
+                .message_args()
+                .is_empty()
+        );
     }
 
     #[test]

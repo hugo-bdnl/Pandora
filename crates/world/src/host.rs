@@ -15,6 +15,8 @@
 //! calcul (cadence des snapshots, ADR-0015) ; l'état produit n'en dépend pas, les pas étant naturels et jamais coupés
 //! par la cible (ADR-0009).
 
+mod events;
+
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -25,7 +27,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use pandora_data::{DataRoot, DataSet};
-use pandora_events::{EventKind, Report};
+use pandora_events::{EventKind, EventLog, Report};
 use pandora_model::{EventId, MessageKey, ObjectId, ObjectStore, Region, SelectedState};
 use pandora_scenario::ImportWarning;
 use pandora_sim::runner::LEAD_S;
@@ -61,11 +63,22 @@ pub enum HostCommand {
     SetWarp(f64),
     /// EF-05.
     Pause(bool),
+    /// EF-14 : événement à l'époque `epoch_tdb_s`. Époque >= instant du monde : ajout au journal seul ; entre la date
+    /// présentée et l'instant du monde : rejeu par tranches (horloge figée, `Progress`, arrêt possible) ; avant la date
+    /// présentée : refusé (`world-event-before-present`, ADR-0021 point 5).
     Submit {
         kind: EventKind,
         epoch_tdb_s: f64,
         payload: serde_json::Value,
     },
+    /// Événement immédiat (ADR-0022 point 5). En marche, `t_e` = instant courant du monde (au plus 32 j après la date
+    /// présentée), ajout au journal seul, aucune invalidation. En pause, `t_e` = date présentée, par rejeu si le monde
+    /// est en avance sur l'image figée.
+    SubmitNow {
+        kind: EventKind,
+        payload: serde_json::Value,
+    },
+    /// EF-15 : annule un événement de l'utilisateur ; un événement déjà traité est rejoué par tranches comme `Submit`.
     Cancel(EventId),
     /// EF-08 : retour à `t` par snapshot, `t` entre l'ancre et l'instant courant du monde. Aller vers le futur est
     /// refusé (`world-rewind-to-future`) : le futur passe par l'horloge ou par `Jump`.
@@ -384,11 +397,19 @@ impl HostHandle {
         lock(&self.shared.world).state_hash()
     }
 
+    /// Copie du journal d'événements du monde (diagnostic, tests) ; attend le verrou.
+    pub fn event_log(&self) -> EventLog {
+        lock(&self.shared.world).event_log().clone()
+    }
+
     pub fn stop(mut self) -> Result<(), WorldError> {
         self.shutdown()
     }
 
-    fn shutdown(&mut self) -> Result<(), WorldError> {
+    /// Arrête le fil de simulation sans consommer la poignée : un rejeu en cours rend la main entre deux tranches et le
+    /// monde revient à l'état d'avant (ADR-0021 preuve 9). Le monde reste lisible ensuite (`state_hash`, `event_log`).
+    /// Sans effet si le fil est déjà arrêté.
+    pub fn shutdown(&mut self) -> Result<(), WorldError> {
         self.shared.stop.store(true, Ordering::Release);
         let _ = self.commands.send(HostCommand::Shutdown);
         match self.join.take() {
@@ -570,15 +591,20 @@ impl Worker {
             HostCommand::Jump(t_tdb_s) => self.jump(t_tdb_s, false),
             HostCommand::JumpConfirmed(t_tdb_s) => self.jump(t_tdb_s, true),
             HostCommand::Rewind(t_tdb_s) => self.rewind(t_tdb_s),
-            HostCommand::Submit { .. } => self.unavailable("submit"),
-            HostCommand::Cancel(_) => self.unavailable("cancel"),
+            HostCommand::Submit {
+                kind,
+                epoch_tdb_s,
+                payload,
+            } => self.submit(kind, epoch_tdb_s, payload),
+            HostCommand::SubmitNow { kind, payload } => self.submit_now(kind, payload),
+            HostCommand::Cancel(id) => self.cancel(id),
             HostCommand::Export(_) => self.unavailable("export"),
             HostCommand::Import(_) => self.unavailable("import"),
         }
         Flow::Continue
     }
 
-    /// Événements (lot P5) et scénarios (lot P8) : pas encore branchés ; refus explicite, jamais de panique.
+    /// Scénarios (lot P8) : pas encore branchés ; refus explicite, jamais de panique.
     fn unavailable(&self, command: &str) {
         self.push(HostNotice::Rejected {
             key: MessageKey::from_static("world-command-unavailable"),

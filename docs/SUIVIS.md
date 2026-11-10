@@ -25,6 +25,17 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   code) ; `PropertySpec` de luminosité et température absents de la catégorie `star`.
 - U3 : clés i18n `event-warning-star-mass-range` et motif de provenance « hors domaine ».
 
+- Revue P5d : test de restauration S1 à 10⁴ masses-tests (60 aujourd'hui) ; restauration partielle si un `restore`
+  sur le vivant échoue après `can_restore` (`time_travel.rs:191`) ; saut `TOL-41` non mesuré sur le jeu complet
+  (comètes) et orbites non liées vérifiées à une seule date ; `earliest_bits` non rafraîchi après un rejeu ;
+  `Cancel` / `Rewind` par l'hôte à travers un changement de niveau non testés ; chemin `refresh` du cache de secours
+  non exercé par le test d'hôte ; `nbody_region` (`world_fidelity.rs`) duplique `solar_nbody_region` : à factoriser ;
+  monde à plusieurs régions : image déclarée exacte avec objets omis avant `t_e` (comme le N-corps hors anneau).
+- U2 / U3 (P5d) : clés i18n `world-fidelity-*` (8), `event-warning-fidelity-not-modelled`,
+  `event-report-set-fidelity`, `world-event-before-present`, `world-replay-stopped` à enregistrer ; clés pour
+  `EventApplied` et `Progress` ; `Submit` daté juste devant la date présentée refusable en marche ; question owner :
+  proposer `set-fidelity` sur la région solaire réelle (recommandation architecte : oui, avec avertissement).
+
 ## Transverses
 
 - Avant E3 : ADR chargement / niveau de détail selon la caméra ; propagation f, g en variables universelles ;
