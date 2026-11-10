@@ -25,15 +25,16 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
 
 ## En cours
 
-Aucun lot ouvert. Derniers clos le 2026-11-10 : **P5b** (événements sur corps massifs, règle `dt_max` de D61, poussé)
-et **P5c** (loi de rayon `radius_law`, relations stellaires d'`etoiles.md`, avertissement et provenance « spéculatif »
-hors de 0,179 à 31 M☉ selon ADR-0012 ; commité, non poussé). Revues sans bloquant ; points mineurs en suivi.
+**P5d** (physics-dev, plan `docs/architecture/plan-p5d.md`) : implémentation démarrée le 2026-11-10, rien de commité
+côté code. P5b et P5c clos et poussés le même jour (revues sans bloquant ; points mineurs en suivi).
 
 ## Suite de P5 puis prochains lots
 
-- **Prochain : P5d** `set-fidelity`, hôte, app.
-- P6 contacts et fusions (`HostCommand::Submit` indisponible avant ; masse-test entrant dans le Soleil non signalée ;
-  refuser une fusion EF-25 sans GM). Produit non démarrable tant que `content::builtin()` est `unimplemented!`.
+- **En cours : P5d** `set-fidelity`, hôte, app. Plan : `docs/architecture/plan-p5d.md` (étapes S1 à S5). S1
+  (restauration entre types de propagateur) et S4 (hôte : `Submit`, `Cancel`, `SubmitNow`) lancées en parallèle
+  chez physics-dev ; puis S2, S3 (`SetFidelity` dans le monde), S5 (notices dans l'app, render-dev), revue, barrière.
+- P6 contacts et fusions (CA-45 ; masse-test entrant dans le Soleil non signalée ; refuser une fusion EF-25 sans GM).
+  Produit non démarrable tant que `Catalog::new` (U2), `CameraRig::new` (U1) et `Ui::new` (U2) sont `unimplemented!`.
 - U2, CA-80, CA-61 : voir `docs/SUIVIS.md`.
 
 ## En attente owner

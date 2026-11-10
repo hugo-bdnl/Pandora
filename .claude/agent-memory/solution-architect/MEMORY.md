@@ -6,4 +6,5 @@
 - [ADR-0010 Rust + wgpu](project_adr0010_rust_wgpu.md) — accepted 2026-10-20 (D36), tie 80/84, replaced web ADRs, E1.1 entry items
 - [Reuse catalogue + D30b](project_reuse_catalogue.md) — 2026-10-16 lib catalogue, quality-first rule D30b, verified surprises, O1-O4 pending
 - [ADR-0019 test-mass binary](project_adr0019_testmasses_binary.md) — D47 2026-10-28, Proposé: .bin f64 out of git, sample versioned, fallback rule
+- [Plan P5d 2026-11-10](project_p5d_plan.md) — set-fidelity/hôte/app en 5 étapes, STATUS périmé (builtin, Submit), CA-45 en P6
 - [A0 E1.1 workspace + ADR-0011..0018](project_a0_e1_1.md) — 2026-10-20 crate layout, API contract, 8 ADRs Proposé, P-1 keep ADR-0004
