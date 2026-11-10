@@ -13,3 +13,4 @@
 - [P4b doc review](project_p4b_doc_review.md) — 2026-11-04 intra-jour TOL-48 (1 km), Apophis 580/4437 m, 2P K273/26 22-71 678 km, closure before CA-26, TOL-39 (b) flagged
 - [CA-26 closure arbitrage](project_ca26_closure_arbitrage.md) — 2026-11-04 true SB441-N16 list, 13 missing perturbers, prod 64 km, DT, -36 % at 27 bodies, owner pending
 - [P5b massive events](project_p5b_massive_events.md) — 2026-11-04 no recentring, fresh rebuild, TOL-49..53, dt_max amplitude rule, code gaps
+- [P5b code review](project_p5b_code_review.md) — 2026-11-05 dt_max fails TOL-53 by phase (734 m), 696 m = frame rounding, REBOUND epsilon API verified

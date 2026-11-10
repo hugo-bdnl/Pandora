@@ -71,5 +71,18 @@
     "find-skills": "user-invocable-only",
     "simplify": "user-invocable-only"
   },
-  "agent": "orchestrator"
+  "agent": "orchestrator",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/rustfmt.js"
+          }
+        ]
+      }
+    ]
+  }
 }

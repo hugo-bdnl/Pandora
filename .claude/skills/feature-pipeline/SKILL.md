@@ -17,10 +17,10 @@ Skip a stage only when it clearly does not apply (e.g. no physics involved), and
 | 2 | Physics model | `astrophysicist` | `docs/physics/<topic>.md` | Sources cited, tolerances numeric |
 | 3 | Design | `solution-architect` | ADR if needed, file ownership map | No conflict with accepted ADRs |
 | 4 | Owner decisions | orchestrator | `decision-request` | Only if stages 1-3 raised major questions |
-| 5 | Tests first | `qa-engineer` | Failing tests mapped to criteria | Tests run and fail for the right reason |
+| 5 | Tests first | implementing dev agent (`physics-dev` / `render-dev` / `ui-dev`) | Failing tests mapped to criteria, in the crate it owns | Tests run and fail for the right reason |
 | 6 | Implementation | `physics-dev` / `render-dev` / `ui-dev` | Code on a feature branch | Tests pass; evidence returned |
-| 7 | Review | `reviewer` (+ `astrophysicist` if physics) | Findings list | No blocker or major left open |
-| 8 | Validation | `qa-engineer` | `docs/specs/NNN-<slug>.validation.md` | All criteria PASS with evidence |
+| 7 | Review | one `reviewer` pass (+ `astrophysicist` only if `docs/physics/`, a constant or a tolerance changed) | Findings list | No blocker or major left open; a second pass checks only the fix of a blocker |
+| 8 | Validation | `qa-engineer` (cross-crate, visual, performance) | `docs/specs/NNN-<slug>.validation.md` | All criteria PASS with evidence |
 | 9 | Docs | `tech-writer` | Updated docs | Docs describe what was validated |
 | 10 | Close | orchestrator | Commit(s), STATUS update | Owner approves push / merge |
 
@@ -29,6 +29,7 @@ Skip a stage only when it clearly does not apply (e.g. no physics involved), and
 - Stages 1 and 2 can run in parallel when the physics topic is already known.
 - In stage 6, launch dev agents in parallel only if the ownership map gives them disjoint files.
 - Stage 7 reviewers run in parallel.
+- Agents run tests with `cargo nextest run -p <crate> --locked`; the orchestrator runs the full gate once at stage 10.
 
 ## Loops
 

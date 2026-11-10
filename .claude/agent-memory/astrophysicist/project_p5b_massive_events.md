@@ -14,7 +14,7 @@ P5b physics written 2026-11-04 in docs/physics/evenements-corps-massifs.md (bran
 - dt_max rule revised: P_j/2.7 * min(1,(10 km/A_j)^(1/8.5)), cap 32 j; old P/2.75 gave 31.98 j at nominal Mercury. Error proportional to amplitude confirmed (0.29/28.6/203 m at x1/x100/x1000).
 - Code gaps listed in doc § 8: hard_sync path dependency (step_toward halves when 2dt>remaining), limiter off without primary, restore lacks GM/primary/forces/ring size, hash_into lacks GM/radii, distance_to_sun without primary.
 - Comparing conics: never at integer periods (late-event sensitivity cancels at apoapsis). REBOUND Sun x1.5 chaotic past ~20 yr.
-- Tool gotchas: bash heredocs with apostrophes/backticks can fail, use Write for scripts; REBOUND 5.2.2 API for epsilon not found (defaults assumed, NOT VERIFIED); probe massive runs must target t_end in step_toward or natural steps overshoot.
+- Tool gotchas: bash heredocs with apostrophes/backticks can fail, use Write for scripts; REBOUND 5.2.2 API for epsilon now verified, see [[p5b-code-review]]; probe massive runs must target t_end in step_toward or natural steps overshoot.
 
 **Why:** gates CA-41/CA-42 and EF-15 on massive events; owner decisions O-1 to O-5 pending.
 **How to apply:** review P5b code against § 8 gaps and tests T1-T18. See [[p3-testmass-review]], [[p1-sim-port-review]], [[p7-fidelity-review]].
