@@ -123,7 +123,7 @@ pub struct ObjectId(pub u64);  pub struct RegionId(pub u32);  pub struct EventId
 pub struct StarId(pub u32);                                   // indice dans data::StarCatalog
 pub enum Selection { Object(ObjectId), Star(StarId) }
 pub struct CategoryId(pub String);    // ex. "planet" ; sérialisé tel quel
-pub struct PropertyKey(pub String);   // ex. "mass", "radius", "gm"
+pub struct PropertyKey(pub String);   // ex. "mass", "radius", "gm", "luminosity" (W), "effective_temperature" (K) ; `modify-body` accepte "radius_law" : "constant-density" | "constant-radius" | "stellar" (EF-17, lot P5c)
 pub struct ModelId(pub String);       // modèle de calcul, ex. "ias15-nbody", "radius-constant-density"
 pub struct MessageKey(pub std::borrow::Cow<'static, str>); // clé i18n ; une clé lue d'un fichier est validée contre i18n::keys::ALL (scenario)
 pub struct FileDigest { pub path: String, pub sha256: [u8; 32] } // empreinte d'un fichier de data/ (data, scenario)

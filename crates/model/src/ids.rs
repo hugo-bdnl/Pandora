@@ -72,6 +72,10 @@ pub mod keys {
     pub const RADIUS: &str = "radius";
     /// Paramètre gravitationnel GM (`Unit::M3PerS2`).
     pub const GM: &str = "gm";
+    /// Luminosité bolométrique d'une étoile (`Unit::W`), dérivée de la masse (EF-18, lot P5c).
+    pub const LUMINOSITY: &str = "luminosity";
+    /// Température effective d'une étoile (`Unit::K`), dérivée de la masse (EF-18, lot P5c).
+    pub const EFFECTIVE_TEMPERATURE: &str = "effective_temperature";
     /// Clé réservée désignant l'état dynamique d'un objet dans les rapports de provenance (`state_provenance`).
     pub const STATE: &str = "state";
 }

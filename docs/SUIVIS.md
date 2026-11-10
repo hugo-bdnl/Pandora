@@ -18,6 +18,13 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - astrophysicist : Lune × 300 mesurée à 0,049 m par T16 contre 1,5 m au § 6.3 ; règle `dt_max` non mesurée pour une
   masse-test proche d'une paire lourde (forçage en d⁻⁴) ; trop prudente au-delà de e ≈ 0,9.
 
+- Revue P5c : message « sous ~0,08 M☉, ce ne serait pas une étoile » non émis (seuil non vérifié dans etoiles.md,
+  astrophysicist) ; rayon dérivé après changement de masse : origine et source non consultables par la provenance
+  (ADR-0012 contre ENF-24 / EF-44, solution-architect avant U2) ; L et T d'une étoile à rayon ou densité constante
+  suivent la relation (etoiles.md muet) ; L, T du Soleil à fournir par `data/bodies/` (`SUN_HORIZONS_ID` dans le
+  code) ; `PropertySpec` de luminosité et température absents de la catégorie `star`.
+- U3 : clés i18n `event-warning-star-mass-range` et motif de provenance « hors domaine ».
+
 ## Transverses
 
 - Avant E3 : ADR chargement / niveau de détail selon la caméra ; propagation f, g en variables universelles ;

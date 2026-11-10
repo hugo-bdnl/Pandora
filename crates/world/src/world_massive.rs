@@ -7,8 +7,13 @@
 //! marquage « hors domaine ». Au moindre échec, retour au snapshot pris avant (ADR-0021 règle 6) : l'événement est
 //! ignoré et le monde intact.
 //!
-//! Hors de ce lot : apparition d'un corps massif (`AddObject`), `SetFidelity` (P5d), loi de rayon après changement de
-//! masse (P5c), contacts (P6) : l'événement est alors ignoré avec `world-event-massive-unsupported`.
+//! Lot P5c : un changement de masse écrit, dans le même événement, les grandeurs qu'il entraîne (rayon selon la loi
+//! choisie, luminosité et température d'une étoile : `content`) ; `gm` et `radius` passent par le propagateur, les
+//! grandeurs d'affichage (`luminosity`, `effective_temperature`) par le seul magasin. Le rayon écrit est contrôlé comme
+//! tout rayon (recouvrement à `t_e`, refus atomique).
+//!
+//! Hors de ce lot : apparition d'un corps massif (`AddObject`), `SetFidelity` (P5d), contacts (P6) : l'événement est
+//! alors ignoré avec `world-event-massive-unsupported`.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -19,7 +24,9 @@ use pandora_model::{
     keys,
 };
 use pandora_sim::BodyState;
-use pandora_sim::constants::{GM_SUN_M3_PER_S2, MASSIVE_GM_MIN_M3_PER_S2, SPEED_OF_LIGHT_M_PER_S};
+use pandora_sim::constants::{
+    GM_SUN_M3_PER_S2, GM_SUN_NOMINAL_M3_PER_S2, MASSIVE_GM_MIN_M3_PER_S2, SPEED_OF_LIGHT_M_PER_S,
+};
 
 use crate::error::WorldError;
 use crate::event_status::SkipReason;
@@ -43,7 +50,8 @@ pub mod warning {
     pub const TEST_MASS_ACCURACY: &str = "event-warning-test-mass-accuracy";
 }
 
-/// Bornes stellaires d'etoiles.md « Domaines de validité » : 0,179 à 31 M☉.
+/// Bornes stellaires d'etoiles.md « Domaines de validité » : 0,179 à 31 M☉, la masse étant `M = μ / (GM)☉ᴺ`.
+/// Même jugement que `pandora_content::stellar::domain_of` (test `p5c_world`, EF-19 aux bornes exactes).
 const STAR_MASS_MIN_SOLAR: f64 = 0.179;
 const STAR_MASS_MAX_SOLAR: f64 = 31.0;
 /// Seuils du § 5.2.
@@ -80,7 +88,7 @@ pub fn massive_warnings(
         let Some(b) = bodies.get(ch.index) else {
             continue;
         };
-        let solar = b.gm_m3_per_s2 / GM_SUN_M3_PER_S2;
+        let solar = b.gm_m3_per_s2 / GM_SUN_NOMINAL_M3_PER_S2;
         if ch.is_star && !(STAR_MASS_MIN_SOLAR..=STAR_MASS_MAX_SOLAR).contains(&solar) {
             star_range = true;
         }
@@ -148,6 +156,56 @@ struct MassivePlan {
     others: Vec<Change>,
     /// Objets dont la sphère ou la position change : testés contre le recouvrement à `t_e`.
     touched: BTreeSet<ObjectId>,
+}
+
+/// Grandeur écrite sur un corps massif : `gm` et `radius` modifient le propagateur (et testent le recouvrement pour le
+/// rayon) ; `luminosity` et `effective_temperature` (EF-18, grandeurs d'affichage sans effet dynamique) vont au seul
+/// magasin. Toute autre clé est refusée.
+fn plan_massive_property(
+    plan: &mut MassivePlan,
+    local: usize,
+    id: ObjectId,
+    key: &PropertyKey,
+    value: f64,
+) -> Result<(), WorldError> {
+    let out_of_bounds = |quantity: &str| {
+        WorldError::Event(pandora_events::EventError::OutOfBounds {
+            quantity: quantity.to_owned(),
+            value,
+        })
+    };
+    match key.0.as_str() {
+        keys::GM => {
+            if !(value.is_finite() && value >= MASSIVE_GM_MIN_M3_PER_S2) {
+                return Err(out_of_bounds(keys::GM));
+            }
+            plan.edits.push(MassiveEdit::SetGm {
+                local,
+                gm_m3_per_s2: value,
+            });
+        }
+        keys::RADIUS => {
+            if !(value.is_finite() && value > 0.0) {
+                return Err(out_of_bounds(keys::RADIUS));
+            }
+            plan.edits.push(MassiveEdit::SetRadius {
+                local,
+                radius_m: value,
+            });
+            plan.touched.insert(id);
+        }
+        keys::LUMINOSITY | keys::EFFECTIVE_TEMPERATURE => {
+            if !(value.is_finite() && value > 0.0) {
+                return Err(out_of_bounds(&key.0));
+            }
+        }
+        other => {
+            return Err(invalid(format!(
+                "la grandeur {other} d'un corps massif n'est pas modifiable (gm, radius, luminosity, effective_temperature)"
+            )));
+        }
+    }
+    Ok(())
 }
 
 impl World {
@@ -232,40 +290,7 @@ impl World {
                         if !bind(&mut plan, rank) {
                             return Ok(None);
                         }
-                        let value = quantity.value_si;
-                        if key.0 == keys::GM {
-                            if !(value.is_finite() && value >= MASSIVE_GM_MIN_M3_PER_S2) {
-                                return Err(WorldError::Event(
-                                    pandora_events::EventError::OutOfBounds {
-                                        quantity: keys::GM.to_owned(),
-                                        value,
-                                    },
-                                ));
-                            }
-                            plan.edits.push(MassiveEdit::SetGm {
-                                local,
-                                gm_m3_per_s2: value,
-                            });
-                        } else if key.0 == keys::RADIUS {
-                            if !(value.is_finite() && value > 0.0) {
-                                return Err(WorldError::Event(
-                                    pandora_events::EventError::OutOfBounds {
-                                        quantity: keys::RADIUS.to_owned(),
-                                        value,
-                                    },
-                                ));
-                            }
-                            plan.edits.push(MassiveEdit::SetRadius {
-                                local,
-                                radius_m: value,
-                            });
-                            plan.touched.insert(*id);
-                        } else {
-                            return Err(invalid(format!(
-                                "la grandeur {} d'un corps massif n'est pas modifiable (gm, radius)",
-                                key.0
-                            )));
-                        }
+                        plan_massive_property(&mut plan, local, *id, key, quantity.value_si)?;
                         plan.properties.push((*id, change.clone()));
                     }
                     None => plan.others.push(change.clone()),
@@ -506,8 +531,15 @@ mod tests {
         assert!(massive_warnings(&s, Some(0), &[star(0)]).contains(&warning::STAR_MASS_RANGE));
         s[0].gm_m3_per_s2 = 40.0 * GM_SUN_M3_PER_S2;
         assert!(massive_warnings(&s, Some(0), &[star(0)]).contains(&warning::STAR_MASS_RANGE));
-        s[0].gm_m3_per_s2 = 31.0 * GM_SUN_M3_PER_S2;
+        // Les bornes se jugent sur `M = mu / (GM)☉ᴺ` (nominal) : 31 M☉ exacts et 0,179 M☉ exacts sont dans le domaine.
+        s[0].gm_m3_per_s2 = 31.0 * GM_SUN_NOMINAL_M3_PER_S2;
         assert!(!massive_warnings(&s, Some(0), &[star(0)]).contains(&warning::STAR_MASS_RANGE));
+        s[0].gm_m3_per_s2 = 0.179 * GM_SUN_NOMINAL_M3_PER_S2;
+        assert!(!massive_warnings(&s, Some(0), &[star(0)]).contains(&warning::STAR_MASS_RANGE));
+        s[0].gm_m3_per_s2 = 0.178 * GM_SUN_NOMINAL_M3_PER_S2;
+        assert!(massive_warnings(&s, Some(0), &[star(0)]).contains(&warning::STAR_MASS_RANGE));
+        s[0].gm_m3_per_s2 = 31.1 * GM_SUN_NOMINAL_M3_PER_S2;
+        assert!(massive_warnings(&s, Some(0), &[star(0)]).contains(&warning::STAR_MASS_RANGE));
         // Non marqué si le corps n'est pas l'étoile modifiée.
         s[0].gm_m3_per_s2 = 0.1 * GM_SUN_M3_PER_S2;
         assert!(!massive_warnings(&s, Some(0), &[rock(1)]).contains(&warning::STAR_MASS_RANGE));

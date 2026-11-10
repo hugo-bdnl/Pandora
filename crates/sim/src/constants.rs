@@ -24,6 +24,11 @@ pub const JULIAN_YEAR_S: f64 = 365.25 * DAY_S;
 /// Horizons de l'objet 10 (132 712 440 041,939 38 km^3/s^2).
 pub const GM_SUN_M3_PER_S2: f64 = 1.327_124_400_412_794_7e20;
 
+/// `(GM)☉ᴺ`, m^3/s^2 : 1,327 124 4e20. Valeur nominale exacte, IAU 2015 Résolution B3 point 4 (Mamajek et al.,
+/// arXiv:1510.07674 ; constantes.md « Valeurs nominales IAU 2015 », etoiles.md : `M = mu / (GM)☉ᴺ`). Unité de masse des
+/// relations stellaires ; la dynamique utilise `GM_SUN_M3_PER_S2` (DE440), écart relatif 3,1e-10.
+pub const GM_SUN_NOMINAL_M3_PER_S2: f64 = 1.3271244e20;
+
 /// Constante gravitationnelle G, m^3 kg^-1 s^-2 : 6,674 30e-11 (CODATA 2022, identique à 2018 ; constantes.md,
 /// « Constantes fondamentales », incertitude 2,2e-5 relative). Ne sert qu'à convertir une masse saisie en GM
 /// (`mu = G m`, EF-16) : la dynamique n'utilise que GM.

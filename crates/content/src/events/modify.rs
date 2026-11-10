@@ -5,8 +5,12 @@
 //! ```json
 //! { "object": 4294967296,
 //!   "state": { "position_m": [x, y, z], "velocity_m_per_s": [vx, vy, vz] },
-//!   "properties": [ { "key": "mass", "value_si": 1.0e12, "unit": "Kg" } ] }
+//!   "properties": [ { "key": "mass", "value_si": 1.0e12, "unit": "Kg" } ],
+//!   "radius_law": "constant-density" }
 //! ```
+//!
+//! `radius_law` est facultatif (`constant-density`, `constant-radius` ou `stellar`) ; absent, la loi par défaut de la
+//! cible s'applique (EF-17).
 //!
 //! Les bornes (position, vitesse, masse, rayon, GM, unités, clés) sont celles de [`crate::bounds`].
 //! `state` est dans le repère local de la région de l'objet (celui de `StateVector` du monde), `properties` est
@@ -16,7 +20,11 @@
 //!   impact.
 //! - CORPS MASSIF (lot P5b, evenements-corps-massifs.md) : `mass` devient un `SetProperty` de GM, `mu = G m` (EF-16),
 //!   sous le plancher de 1 kg (décision O-1) ; `gm` est admis tel quel (jamais nul) ; `radius` change le rayon seul
-//!   (la loi de rayon après changement de masse, EF-17, relève du lot P5c). `mass` et `gm` ensemble : refusé.
+//!   `mass` et `gm` ensemble : refusé. Le changement de masse écrit aussi, DANS LE MÊME événement, les grandeurs
+//!   qu'il entraîne (lot P5c, [`super::mass_laws`]) : rayon selon `radius_law` (`constant-density` par défaut hors
+//!   étoiles, `constant-radius`, `stellar` pour une étoile, EF-17), puis pour une étoile luminosité et température
+//!   effective d'Eker et al. 2018 (EF-18), « estimées » hors de 0,179 à 31 M☉ (EF-19). Un `radius` saisi prime sur la
+//!   loi. `radius_law` sans changement de masse, ou pour un corps non massif : refusé.
 //!   L'événement est de classe `Massif` : coupe exacte à `t_e`, nouvel état massif, masses-tests reconstruites.
 //! - Un objet statique est refusé (`NotATestMass`).
 //!
@@ -25,6 +33,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use super::mass_laws::{self, RadiusLaw};
 use crate::bounds;
 use pandora_events::{Change, EventContext, EventError, EventKind, EventOutcome, EventType};
 use pandora_model::{
@@ -58,6 +67,9 @@ pub struct Payload {
     pub state: Option<StateVector>,
     #[serde(default)]
     pub properties: Vec<PropertyChange>,
+    /// Loi de rayon après un changement de masse (EF-17, lot P5c) ; absente : défaut de la cible.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius_law: Option<RadiusLaw>,
 }
 
 /// Lit et contrôle la forme de la charge utile (sans lire le monde).
@@ -83,7 +95,17 @@ pub(crate) fn parse(payload: &serde_json::Value) -> Result<Payload, EventError> 
             )));
         }
     }
+    if p.radius_law.is_some() && !p.properties.iter().any(|q| is_mass_key(&q.key)) {
+        return Err(EventError::InvalidPayload(
+            "radius_law sans changement de masse (mass ou gm)".to_owned(),
+        ));
+    }
     Ok(p)
+}
+
+/// `mass` et `gm` désignent la même grandeur d'un corps massif.
+fn is_mass_key(key: &str) -> bool {
+    key == keys::MASS || key == keys::GM
 }
 
 /// Rôle dynamique de la cible : elle existe et n'est pas statique.
@@ -163,12 +185,22 @@ impl EventType for ModifyBody {
                 "mass et gm désignent la même grandeur d'un corps massif".to_owned(),
             ));
         }
+        if role != DynamicsRole::Massive && p.radius_law.is_some() {
+            return Err(EventError::InvalidPayload(
+                "radius_law : corps massif seulement".to_owned(),
+            ));
+        }
+        let explicit_radius = p.properties.iter().any(|q| q.key == keys::RADIUS);
+        let mut new_gm = None;
         for prop in p.properties {
             let (key, value_si, unit) = if role == DynamicsRole::Massive {
                 massive_property(&prop)?
             } else {
                 (PropertyKey::new(&prop.key), prop.value_si, prop.unit)
             };
+            if role == DynamicsRole::Massive && key.0 == keys::GM {
+                new_gm = Some(value_si);
+            }
             let provenance = match object.properties.get(&key) {
                 Some(previous) => {
                     // L'unité de la clé est déjà contrôlée par `bounds::check_property` ; celle d'une grandeur
@@ -193,6 +225,15 @@ impl EventType for ModifyBody {
                     provenance,
                 },
             });
+        }
+        // Lot P5c : ce que le changement de masse entraîne, dans le même événement atomique.
+        if let Some(gm) = new_gm {
+            changes.extend(mass_laws::derived_changes(
+                object,
+                gm,
+                p.radius_law,
+                explicit_radius,
+            )?);
         }
         Ok(EventOutcome {
             changes,
