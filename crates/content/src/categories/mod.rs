@@ -21,8 +21,8 @@ pub use star::Star;
 pub use test_mass::TestMass;
 
 /// Grandeurs des catégories à corps massif (étoile, planète, lune, planète naine, astéroïde) : le GM est obligatoire (il
-/// fait la gravité, EF-02), le rayon facultatif. Bornes larges, inclusives, en SI : le contrôle de plausibilité physique
-/// n'est pas celui du modèle d'objets.
+/// fait la gravité, EF-02), le rayon facultatif. Bornes de [`crate::bounds`] (lot P5b) : GM dans
+/// `[G × 1 kg, 10²³]` m³/s² (un GM nul, donc une masse nulle, est refusé : decision O-1), rayon dans `]0, 10¹²]` m.
 pub(crate) fn massive_specs() -> &'static [PropertySpec] {
     static SPECS: OnceLock<Vec<PropertySpec>> = OnceLock::new();
     SPECS.get_or_init(|| {
@@ -32,16 +32,16 @@ pub(crate) fn massive_specs() -> &'static [PropertySpec] {
                 unit: Unit::M3PerS2,
                 required: true,
                 editable: true,
-                min_si: 0.0,
-                max_si: 1.0e30,
+                min_si: crate::bounds::MASSIVE_GM_MIN_M3_PER_S2,
+                max_si: crate::bounds::GM_MAX_M3_PER_S2,
             },
             PropertySpec {
                 key: PropertyKey::new(keys::RADIUS),
                 unit: Unit::M,
                 required: false,
                 editable: true,
-                min_si: 0.0,
-                max_si: 1.0e30,
+                min_si: f64::MIN_POSITIVE,
+                max_si: crate::bounds::RADIUS_MAX_M,
             },
         ]
     })
@@ -128,6 +128,18 @@ mod tests {
                 .expect("GM déclaré");
             assert!(gm.required);
         }
+    }
+
+    #[test]
+    fn massive_properties_share_the_bounds_of_the_event_checks() {
+        use crate::bounds::{GM_MAX_M3_PER_S2, MASSIVE_GM_MIN_M3_PER_S2, RADIUS_MAX_M};
+        let specs = massive_specs();
+        let find = |k: &str| specs.iter().find(|p| p.key.0 == k).expect("grandeur");
+        assert_eq!(find(keys::GM).min_si, MASSIVE_GM_MIN_M3_PER_S2);
+        assert_eq!(find(keys::GM).max_si, GM_MAX_M3_PER_S2);
+        assert!(find(keys::GM).min_si > 0.0, "GM nul refusé");
+        assert_eq!(find(keys::RADIUS).min_si, f64::MIN_POSITIVE);
+        assert_eq!(find(keys::RADIUS).max_si, RADIUS_MAX_M);
     }
 
     #[test]

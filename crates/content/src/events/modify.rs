@@ -1,4 +1,4 @@
-//! Événement `modify-body` (lot P5a) : change l'état dynamique et/ou des grandeurs d'une MASSE-TEST.
+//! Événement `modify-body` (lots P5a et P5b) : change l'état dynamique et/ou des grandeurs d'un corps dynamique.
 //!
 //! Charge utile (version 1, champs inconnus refusés) :
 //!
@@ -10,9 +10,15 @@
 //!
 //! Les bornes (position, vitesse, masse, rayon, GM, unités, clés) sont celles de [`crate::bounds`].
 //! `state` est dans le repère local de la région de l'objet (celui de `StateVector` du monde), `properties` est
-//! facultatif comme `state`, mais l'un des deux au moins est exigé. Le type se limite aux masses-tests (ADR-0022) :
-//! `SetState` et `SetProperty`. Changer la masse d'une masse-test ne lui donne AUCUNE gravité (EF-03, D55) ; la grandeur
-//! sert au bilan d'un impact. Un corps massif est refusé (`NotATestMass`) : ses événements sont ceux du lot P5b.
+//! facultatif comme `state`, mais l'un des deux au moins est exigé. Le type produit `SetState` et `SetProperty`.
+//!
+//! - MASSE-TEST (ADR-0022) : changer sa masse ne lui donne AUCUNE gravité (EF-03, D55) ; la grandeur sert au bilan d'un
+//!   impact.
+//! - CORPS MASSIF (lot P5b, evenements-corps-massifs.md) : `mass` devient un `SetProperty` de GM, `mu = G m` (EF-16),
+//!   sous le plancher de 1 kg (décision O-1) ; `gm` est admis tel quel (jamais nul) ; `radius` change le rayon seul
+//!   (la loi de rayon après changement de masse, EF-17, relève du lot P5c). `mass` et `gm` ensemble : refusé.
+//!   L'événement est de classe `Massif` : coupe exacte à `t_e`, nouvel état massif, masses-tests reconstruites.
+//! - Un objet statique est refusé (`NotATestMass`).
 //!
 //! `apply` est pur (ADR-0005) : il ne lit que la charge utile et le contexte.
 
@@ -23,8 +29,9 @@ use crate::bounds;
 use pandora_events::{Change, EventContext, EventError, EventKind, EventOutcome, EventType};
 use pandora_model::{
     DynamicsRole, ModelError, ObjectId, Original, PropertyKey, Provenance, Quantity, StateVector,
-    Unit,
+    Unit, keys,
 };
+use pandora_sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2;
 use serde::{Deserialize, Serialize};
 
 /// `EventKind` du type.
@@ -79,8 +86,11 @@ pub(crate) fn parse(payload: &serde_json::Value) -> Result<Payload, EventError> 
     Ok(p)
 }
 
-/// La cible existe et a le rôle de masse-test.
-pub(crate) fn require_test_mass(ctx: &EventContext<'_>, id: ObjectId) -> Result<(), EventError> {
+/// Rôle dynamique de la cible : elle existe et n'est pas statique.
+pub(crate) fn dynamic_role(
+    ctx: &EventContext<'_>,
+    id: ObjectId,
+) -> Result<DynamicsRole, EventError> {
     let object = ctx
         .objects
         .get(id)
@@ -90,11 +100,25 @@ pub(crate) fn require_test_mass(ctx: &EventContext<'_>, id: ObjectId) -> Result<
         .get(&object.category)
         .ok_or_else(|| EventError::Model(ModelError::UnknownCategory(object.category.clone())))?
         .dynamics_role();
-    if role == DynamicsRole::TestMass {
-        Ok(())
-    } else {
+    if role == DynamicsRole::Static {
         Err(EventError::NotATestMass(id))
+    } else {
+        Ok(role)
     }
+}
+
+/// Grandeur à écrire sur un corps massif : `mass` devient le GM (`mu = G m`).
+fn massive_property(prop: &PropertyChange) -> Result<(PropertyKey, f64, Unit), EventError> {
+    bounds::check_property_for(true, &prop.key, prop.value_si, prop.unit)?;
+    Ok(if prop.key == keys::MASS {
+        (
+            PropertyKey::new(keys::GM),
+            GRAVITATIONAL_CONSTANT_M3_PER_KG_S2 * prop.value_si,
+            Unit::M3PerS2,
+        )
+    } else {
+        (PropertyKey::new(&prop.key), prop.value_si, prop.unit)
+    })
 }
 
 impl EventType for ModifyBody {
@@ -122,7 +146,7 @@ impl EventType for ModifyBody {
     ) -> Result<EventOutcome, EventError> {
         let p = parse(payload)?;
         let id = ObjectId(p.object);
-        require_test_mass(ctx, id)?;
+        let role = dynamic_role(ctx, id)?;
         let object = ctx
             .objects
             .get(id)
@@ -131,13 +155,25 @@ impl EventType for ModifyBody {
         if let Some(state) = p.state {
             changes.push(Change::SetState { id, state });
         }
+        if role == DynamicsRole::Massive
+            && p.properties.iter().any(|q| q.key == keys::MASS)
+            && p.properties.iter().any(|q| q.key == keys::GM)
+        {
+            return Err(EventError::InvalidPayload(
+                "mass et gm désignent la même grandeur d'un corps massif".to_owned(),
+            ));
+        }
         for prop in p.properties {
-            let key = PropertyKey::new(&prop.key);
+            let (key, value_si, unit) = if role == DynamicsRole::Massive {
+                massive_property(&prop)?
+            } else {
+                (PropertyKey::new(&prop.key), prop.value_si, prop.unit)
+            };
             let provenance = match object.properties.get(&key) {
                 Some(previous) => {
                     // L'unité de la clé est déjà contrôlée par `bounds::check_property` ; celle d'une grandeur
                     // existante d'une autre unité (donnée d'un autre auteur) est refusée aussi.
-                    if previous.unit != prop.unit {
+                    if previous.unit != unit {
                         return Err(EventError::Model(ModelError::UnitMismatch(key)));
                     }
                     Provenance::Modified {
@@ -152,8 +188,8 @@ impl EventType for ModifyBody {
                 id,
                 key,
                 quantity: Quantity {
-                    value_si: prop.value_si,
-                    unit: prop.unit,
+                    value_si,
+                    unit,
                     provenance,
                 },
             });

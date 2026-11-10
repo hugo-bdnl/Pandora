@@ -394,10 +394,15 @@ pub fn kind(k: &str) -> EventKind {
 /// Bits de l'état héliocentrique publié d'un objet à l'instant courant du monde.
 pub fn state_bits(w: &World, id: ObjectId) -> Vec<u64> {
     let s = w.state_of(id).expect("état");
-    s.heliocentric
+    // Sans primaire (Soleil retiré) l'état « héliocentrique » est sans objet : repère local de la région.
+    let helio = s
+        .heliocentric
+        .or_else(|| w.local_state_of(id, w.time_tdb_s()))
+        .expect("état");
+    helio
         .position_m
         .iter()
-        .chain(&s.heliocentric.velocity_m_per_s)
+        .chain(&helio.velocity_m_per_s)
         .map(|v| v.to_bits())
         .collect()
 }

@@ -507,6 +507,15 @@ impl Worker {
         match world.advance_to(slice_end_tdb_s) {
             Ok(report) => {
                 world.account_compute(begun.elapsed().as_secs_f64());
+                // Un événement massif vide l'anneau : l'horloge de simulation, si elle est en retard sur `t_e`, y est
+                // ramenée (saut de 32 j au plus, ADR-0022 « Effets ») ; sans cela la présentation ne lit plus rien.
+                if !report.applied.is_empty()
+                    && let Some(earliest) = world.earliest_readable_tdb_s()
+                    && wanted_tdb_s < earliest
+                {
+                    let wall_s = self.wall_s();
+                    self.set_clock(self.clock.jumped_to(wall_s, earliest));
+                }
                 self.announce(&report);
             }
             Err(e) => {

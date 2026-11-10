@@ -24,6 +24,19 @@ pub const JULIAN_YEAR_S: f64 = 365.25 * DAY_S;
 /// Horizons de l'objet 10 (132 712 440 041,939 38 km^3/s^2).
 pub const GM_SUN_M3_PER_S2: f64 = 1.327_124_400_412_794_7e20;
 
+/// Constante gravitationnelle G, m^3 kg^-1 s^-2 : 6,674 30e-11 (CODATA 2022, identique à 2018 ; constantes.md,
+/// « Constantes fondamentales », incertitude 2,2e-5 relative). Ne sert qu'à convertir une masse saisie en GM
+/// (`mu = G m`, EF-16) : la dynamique n'utilise que GM.
+pub const GRAVITATIONAL_CONSTANT_M3_PER_KG_S2: f64 = 6.674_30e-11;
+
+/// Masse minimale d'un corps massif, kg (décision O-1 d'evenements-corps-massifs.md § 11) : sous 1 kg, `mu_i / mu_0`
+/// déborde (Soleil à GM = 1e-300 m^3/s^2 : état non fini au premier pas, mesuré). Borne numérique, pas physique.
+pub const MASSIVE_MASS_MIN_KG: f64 = 1.0;
+
+/// GM minimal d'un corps massif, m^3/s^2 : `G x 1 kg` (modele-dynamique.md « Bornes physiques des saisies »). Un GM nul
+/// équivaut à une masse nulle, refusée.
+pub const MASSIVE_GM_MIN_M3_PER_S2: f64 = GRAVITATIONAL_CONSTANT_M3_PER_KG_S2 * MASSIVE_MASS_MIN_KG;
+
 /// Paramètres PPN beta et gamma. Relativité générale (BETA, GAMMA de DE440, constantes.md).
 pub const PPN_BETA: f64 = 1.0;
 /// Voir [`PPN_BETA`].

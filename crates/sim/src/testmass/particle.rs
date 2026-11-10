@@ -307,7 +307,7 @@ fn encounter_limit_s(
     t_rel_s: f64,
 ) -> Result<f64, SimError> {
     let Some(primary) = ctx.primary else {
-        return Ok(f64::INFINITY);
+        return encounter_limit_without_primary_s(ctx, p, index, t_rel_s);
     };
     let ring_index = ctx.ring.index_at_rel(t_rel_s, ctx.grid_origin_tdb_s)?;
     let entry = ctx
@@ -335,6 +335,43 @@ fn encounter_limit_s(
     let mut limit = f64::INFINITY;
     for (j, shell) in entry.shells.iter().enumerate() {
         if !shells_overlap(q_p, big_q_p, shell[0], shell[1], shell[2]) {
+            continue;
+        }
+        let (bp, bv) = eval_body(&entry.poly, h, j);
+        let (dx, dy, dz) = (p.x[0] - bp[0], p.x[1] - bp[1], p.x[2] - bp[2]);
+        let d = (dx * dx + dy * dy + dz * dz).sqrt();
+        let (wx, wy, wz) = (p.v[0] - bv[0], p.v[1] - bv[1], p.v[2] - bv[2]);
+        let w = (wx * wx + wy * wy + wz * wz).sqrt();
+        let l = step_limit_s(d, ctx.radius_m[j], w, ctx.limiter_eta);
+        if l == 0.0 {
+            return Err(SimError::Integration(format!(
+                "masse-test {index} sur la surface du corps massif {j} à t = {} s TDB (impact : lot P6)",
+                ctx.grid_origin_tdb_s + t_rel_s
+            )));
+        }
+        limit = limit.min(l);
+    }
+    Ok(limit)
+}
+
+/// Limiteur sans primaire (evenements-corps-massifs.md § 8, E2) : il n'y a plus de coquille héliocentrique, donc tout
+/// corps de GM > 0 est candidat, sans marge. Même règle de pas `eta (|d_j| - R_j) / |v_rel,j|` et même refus à la
+/// surface. Coût mesuré : 26,6 contre 26,1 sous-pas par an et par masse-test.
+fn encounter_limit_without_primary_s(
+    ctx: &StepContext,
+    p: &ParticleState,
+    index: usize,
+    t_rel_s: f64,
+) -> Result<f64, SimError> {
+    let ring_index = ctx.ring.index_at_rel(t_rel_s, ctx.grid_origin_tdb_s)?;
+    let entry = ctx
+        .ring
+        .entry(ring_index)
+        .ok_or_else(|| SimError::Invalid("anneau : entrée absente".into()))?;
+    let h = PolynomialRing::h_in(entry, t_rel_s, ctx.grid_origin_tdb_s);
+    let mut limit = f64::INFINITY;
+    for (j, gm) in ctx.gm_m3_per_s2.iter().enumerate() {
+        if !(*gm > 0.0) {
             continue;
         }
         let (bp, bv) = eval_body(&entry.poly, h, j);

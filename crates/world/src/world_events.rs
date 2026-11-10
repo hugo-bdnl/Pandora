@@ -37,7 +37,7 @@ impl StateLookup for WorldStates<'_> {
 }
 
 /// Issue d'un événement atteint par le curseur.
-enum Processed {
+pub(crate) enum Processed {
     Applied(Option<pandora_events::Report>),
     Skipped(SkipReason),
 }
@@ -377,20 +377,17 @@ impl World {
             Ok(class) => class,
             Err(e) => return skip(&e),
         };
-        // Refus avant toute écriture : retrait du primaire d'une région, recouvrement d'un corps massif à `t_e`.
-        if let Err(e) = self
-            .check_primary_kept(&outcome.changes)
-            .and_then(|()| self.check_no_overlap(&outcome.changes, t_e))
-        {
+        // Le primaire d'une région analytique ou figée ne se retire pas (celui d'une région N-corps, si : spec § 5.3).
+        if let Err(e) = self.check_primary_kept(&outcome.changes) {
             return skip(&e);
         }
-        match class {
-            EventClass::Massive => {
-                return Ok(Processed::Skipped(SkipReason::massive_unsupported(
-                    envelope.id.0,
-                )));
-            }
-            EventClass::None | EventClass::TestMass => {}
+        // Classe `Massif` (lot P5b) : coupe exacte, plan et refus avant toute coupe, recouvrement sur l'état exact.
+        if class == EventClass::Massive {
+            return self.process_massive(envelope, outcome, t_e);
+        }
+        // Refus avant toute écriture : recouvrement d'une sphère massive à `t_e` (lecture dans les polynômes).
+        if let Err(e) = self.check_no_overlap(&outcome.changes, t_e) {
+            return skip(&e);
         }
         // Snapshot « événement » : curseur avant E, en un point de synchronisation (ADR-0022 point 3.3).
         let before = Arc::new(self.capture());
@@ -409,11 +406,12 @@ impl World {
         Ok(Processed::Applied(outcome.report))
     }
 
-    /// Aucun changement ne retire le primaire d'une région.
+    /// Aucun changement ne retire le primaire d'une région qui n'est pas N-corps.
     pub(crate) fn check_primary_kept(&self, changes: &[Change]) -> Result<(), WorldError> {
         for change in changes {
             if let Change::RemoveObject { id } = change
                 && let Some(&(rank, _)) = self.index.get(id)
+                && self.regions[rank].fidelity != pandora_model::Fidelity::NBody
                 && self.regions[rank].primary == Some(*id)
             {
                 return Err(WorldError::EventRemovesPrimary(*id));
@@ -422,25 +420,44 @@ impl World {
         Ok(())
     }
 
-    /// Recouvrement à `t_e` (evenements-corps-massifs.md § 5.2, jusqu'au lot P6) : un état écrit par `SetState` ou
-    /// `AddObject` ne doit pas tomber dans la sphère (rayon de la grandeur `radius`) d'un corps massif de sa région,
-    /// primaire compris. Test fait AVANT toute écriture, sur les états massifs lus à `t_e` : le résultat ne dépend donc
-    /// pas de la position de `t_e` dans le bloc. Partagé avec le lot P5b (la hausse de rayon d'un événement massif s'y
-    /// ajoutera). Seules les régions N-corps sont testées.
+    /// Recouvrement à `t_e` AVANT écriture, pour les événements de masses-tests (evenements-corps-massifs.md § 5.2,
+    /// jusqu'au lot P6) : un état écrit par `SetState` ou `AddObject` ne doit pas tomber dans la sphère d'un corps
+    /// massif de sa région, primaire compris : sphère contre sphère, `d <= R_cible + R_corps` (le rayon de la cible,
+    /// grandeur `radius` du magasin ou de l'objet ajouté, vaut 0 s'il manque). Test fait sur les états lus à `t_e`
+    /// dans les polynômes : le résultat ne dépend pas de la position de `t_e` dans le bloc. Les événements de classe
+    /// `Massif` passent par [`World::check_touched_no_overlap`], sur l'état exact après la coupe. Seules les régions
+    /// N-corps sont testées.
     ///
     /// # Errors
     /// `EventOverlap` (cible et corps), ou l'échec de lecture d'un état massif.
     pub(crate) fn check_no_overlap(&self, changes: &[Change], t_e: f64) -> Result<(), WorldError> {
+        let radius_of = |properties: &std::collections::BTreeMap<
+            pandora_model::PropertyKey,
+            pandora_model::Quantity,
+        >| {
+            properties
+                .get(&pandora_model::PropertyKey::new(
+                    pandora_model::keys::RADIUS,
+                ))
+                .map_or(0.0, |q| q.value_si)
+        };
         for change in changes {
-            let (target, region, state) = match change {
-                Change::SetState { id, state } => match self.index.get(id) {
-                    Some(&(rank, _)) => (*id, self.regions[rank].id, state),
-                    None => continue,
+            let (target, region, state, r_target) = match change {
+                Change::SetState { id, state } => match (self.index.get(id), self.store.get(*id)) {
+                    (Some(&(rank, _)), Some(o)) => {
+                        (*id, self.regions[rank].id, state, radius_of(&o.properties))
+                    }
+                    _ => continue,
                 },
                 Change::AddObject {
                     object,
                     state: Some(state),
-                } => (object.id, object.region, state),
+                } => (
+                    object.id,
+                    object.region,
+                    state,
+                    radius_of(&object.properties),
+                ),
                 _ => continue,
             };
             let Some(rank) = self.regions.iter().position(|r| r.id == region) else {
@@ -460,12 +477,7 @@ impl World {
                 if !massive || *body == target {
                     continue;
                 }
-                let radius_m = object
-                    .properties
-                    .get(&pandora_model::PropertyKey::new(
-                        pandora_model::keys::RADIUS,
-                    ))
-                    .map_or(0.0, |q| q.value_si);
+                let reach = r_target + radius_of(&object.properties);
                 let (_, at) = self.local_state(*body, t_e)?;
                 let d2: f64 = (0..3)
                     .map(|k| {
@@ -473,7 +485,7 @@ impl World {
                         d * d
                     })
                     .sum();
-                if d2 <= radius_m * radius_m {
+                if d2 <= reach * reach {
                     return Err(WorldError::EventOverlap {
                         object: target,
                         body: *body,
@@ -492,7 +504,7 @@ impl World {
 
     /// Un changement de masse-test (ou de région sans synchronisation) : propagateur, magasin, `locals`, `index`,
     /// provenance. Le magasin est validé avant de toucher le propagateur, et n'est écrit qu'après lui.
-    fn apply_change(
+    pub(crate) fn apply_change(
         &mut self,
         change: &Change,
         envelope: &EventEnvelope,

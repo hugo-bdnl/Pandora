@@ -952,7 +952,8 @@ fn i1_the_object_panel_reads_the_displayed_instant_not_the_world_instant() {
     let gap = |a: &pandora_model::SelectedState, b: &pandora_model::SelectedState| {
         (0..3)
             .map(|k| {
-                let d = a.heliocentric.position_m[k] - b.heliocentric.position_m[k];
+                let d =
+                    a.heliocentric.unwrap().position_m[k] - b.heliocentric.unwrap().position_m[k];
                 d * d
             })
             .sum::<f64>()

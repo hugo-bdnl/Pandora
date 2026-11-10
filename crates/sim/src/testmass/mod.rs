@@ -9,11 +9,15 @@
 //! Document de référence : `docs/physics/masses-tests-pas-decouples.md`.
 
 pub mod blocks;
+pub mod dt_max;
 pub mod encounter;
 pub mod particle;
 pub mod propagator;
 pub mod ring;
 
+pub use dt_max::test_mass_dt_max_s;
 pub use particle::{ParticleState, ShardStats};
-pub use propagator::{TestMassConfig, TestMassPropagator, TestMassSet, TestMassSnapshot};
+pub use propagator::{
+    TestMassConfig, TestMassField, TestMassPropagator, TestMassSet, TestMassSnapshot,
+};
 pub use ring::PolynomialRing;

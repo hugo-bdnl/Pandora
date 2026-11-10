@@ -103,6 +103,52 @@ fn check_finite_state(i: usize, x: &[f64; 3], v: &[f64; 3]) -> Result<(), SimErr
     }
 }
 
+/// Le champ massif vu par les masses-tests : ce qu'un événement sur un corps massif remplace (evenements-corps-massifs.md
+/// § 6.2). Une seule source (`S'`), copiée à la même étape que la table du gabarit de l'état massif.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TestMassField {
+    /// GM des corps massifs, m^3/s^2, dans l'ordre de l'état massif (le primaire d'abord s'il existe).
+    pub gm_m3_per_s2: Vec<f64>,
+    /// Rayons des corps massifs, m.
+    pub radius_m: Vec<f64>,
+    /// Indice du primaire ; `None` sans étoile (terme 1PN coupé, limiteur de rencontre sur tous les corps).
+    pub primary: Option<usize>,
+    /// Terme 1PN solaire sur les masses-tests.
+    pub solar_1pn: bool,
+}
+
+impl TestMassField {
+    /// Champ cohérent : longueurs égales, valeurs finies >= 0, primaire dans l'état, 1PN seulement avec un primaire
+    /// de GM > 0.
+    ///
+    /// # Errors
+    /// `Invalid`, ou `PrimaryWithoutMass`.
+    pub fn validate(&self) -> Result<(), SimError> {
+        let bad = |m: &str| Err(SimError::Invalid(format!("TestMassField : {m}")));
+        if self.gm_m3_per_s2.len() != self.radius_m.len() {
+            return bad("autant de rayons que de GM exigés");
+        }
+        if self
+            .gm_m3_per_s2
+            .iter()
+            .any(|g| !(g.is_finite() && *g >= 0.0))
+            || self.radius_m.iter().any(|r| !(r.is_finite() && *r >= 0.0))
+        {
+            return bad("GM et rayons finis et >= 0 exigés");
+        }
+        match self.primary {
+            Some(i) if i >= self.gm_m3_per_s2.len() => {
+                bad("indice de primaire hors de l'état massif")
+            }
+            Some(i) if self.solar_1pn && !(self.gm_m3_per_s2[i] > 0.0) => {
+                Err(SimError::PrimaryWithoutMass)
+            }
+            None if self.solar_1pn => bad("1PN solaire sans primaire"),
+            _ => Ok(()),
+        }
+    }
+}
+
 /// Configuration du propagateur.
 #[derive(Debug, Clone)]
 pub struct TestMassConfig {
@@ -146,30 +192,20 @@ impl TestMassConfig {
         }
     }
 
+    /// Le champ massif de cette configuration (copie).
+    pub fn field(&self) -> TestMassField {
+        TestMassField {
+            gm_m3_per_s2: self.gm_m3_per_s2.clone(),
+            radius_m: self.radius_m.clone(),
+            primary: self.primary,
+            solar_1pn: self.solar_1pn,
+        }
+    }
+
     fn validate(&self) -> Result<(), SimError> {
         let p = &self.params;
         let bad = |m: &str| Err(SimError::Invalid(format!("TestMassConfig : {m}")));
-        if self.gm_m3_per_s2.len() != self.radius_m.len() {
-            return bad("autant de rayons que de GM exigés");
-        }
-        if self
-            .gm_m3_per_s2
-            .iter()
-            .any(|g| !(g.is_finite() && *g >= 0.0))
-            || self.radius_m.iter().any(|r| !(r.is_finite() && *r >= 0.0))
-        {
-            return bad("GM et rayons finis et >= 0 exigés");
-        }
-        if let Some(i) = self.primary {
-            if i >= self.gm_m3_per_s2.len() {
-                return bad("indice de primaire hors de l'état massif");
-            }
-            if self.solar_1pn && !(self.gm_m3_per_s2[i] > 0.0) {
-                return Err(SimError::PrimaryWithoutMass);
-            }
-        } else if self.solar_1pn {
-            return bad("1PN solaire sans primaire");
-        }
+        self.field().validate()?;
         if !(p.dt_max_test_mass_s.is_finite() && p.dt_max_test_mass_s > 0.0) {
             return bad("dt_max_test_mass_s fini et > 0 exigé");
         }
@@ -248,6 +284,11 @@ impl TestMassSnapshot {
     /// Instant de l'état commun, s TDB.
     pub fn time_tdb_s(&self) -> f64 {
         self.grid_origin_tdb_s + self.t_common_rel_s
+    }
+
+    /// `dt_max` des masses-tests au moment du snapshot, s.
+    pub fn dt_max_s(&self) -> f64 {
+        self.dt_max_s
     }
 
     /// Nombre de masses-tests.
@@ -495,7 +536,9 @@ impl TestMassPropagator {
     }
 
     /// Réinitialise le prédicteur de toutes les masses-tests (b = e = 0, « premier pas ») : la force devient
-    /// discontinue (événement massif, § 3). L'état est inchangé.
+    /// discontinue (§ 3). L'état est inchangé, ET LE PAS SUGGÉRÉ AUSSI : ce n'est donc PAS le chemin d'un événement
+    /// massif, qui exige des particules neuves (EF-20, evenements-corps-massifs.md § 7) : voir
+    /// [`Self::rebuild_for_field`].
     pub fn reset_predictors(&mut self) {
         for p in &mut self.particles {
             p.reset_predictor();
@@ -522,6 +565,77 @@ impl TestMassPropagator {
         self.spans.clear();
         self.epoch += 1;
         Ok(())
+    }
+
+    /// Remplace le champ massif (GM, rayons, primaire, 1PN) : l'anneau est recréé à la bonne taille (vide) et les
+    /// tampons redimensionnés. Les masses-tests, `t_g` et les blocs ne changent pas ; l'appelant restaure ou
+    /// reconstruit ensuite l'état (`restore`, [`Self::rebuild_for_field`]).
+    ///
+    /// # Errors
+    /// Champ invalide (rien n'est modifié).
+    pub fn set_field(&mut self, field: TestMassField) -> Result<(), SimError> {
+        field.validate()?;
+        let bodies = field.gm_m3_per_s2.len();
+        let resize = bodies != self.ring.bodies();
+        self.config.gm_m3_per_s2 = field.gm_m3_per_s2;
+        self.config.radius_m = field.radius_m;
+        self.config.primary = field.primary;
+        self.config.solar_1pn = field.solar_1pn;
+        self.ring = PolynomialRing::new(bodies);
+        if resize {
+            self.scratch = (0..self.config.shards)
+                .map(|_| ShardScratch::new(bodies, self.config.shared_level_max))
+                .collect();
+        }
+        self.spans.clear();
+        self.pending.clear();
+        self.epoch += 1;
+        Ok(())
+    }
+
+    /// Chemin unique d'un changement du champ massif à `t_e` (evenements-corps-massifs.md § 2, étape 5) : la grille
+    /// vient d'être ré-ancrée en `t_e` ([`Self::reanchor`], temps relatif 0), les masses-tests sont recréées à neuf
+    /// (`ParticleState::new` : prédicteur, pas suggéré et résidus compensés perdus, EF-20), le champ remplace l'ancien
+    /// et `dt_max` est celui de la règle ([`super::dt_max::test_mass_dt_max_s`]). Position et vitesse sont conservées
+    /// bit à bit. Mutation sur place des particules : documentée, hors boucle chaude.
+    ///
+    /// # Errors
+    /// Grille non ré-ancrée à l'instant commun, champ ou `dt_max` invalide (rien n'est modifié).
+    pub fn rebuild_for_field(
+        &mut self,
+        field: TestMassField,
+        dt_max_s: f64,
+    ) -> Result<(), SimError> {
+        if self.t_common_rel_s != 0.0 {
+            return Err(SimError::Invalid(
+                "rebuild_for_field : la grille doit être ré-ancrée à l'instant de l'événement"
+                    .into(),
+            ));
+        }
+        if !(dt_max_s.is_finite() && dt_max_s > 0.0) {
+            return Err(SimError::Invalid(
+                "rebuild_for_field : dt_max invalide".into(),
+            ));
+        }
+        self.set_field(field)?;
+        self.config.params.dt_max_test_mass_s = dt_max_s;
+        for p in &mut self.particles {
+            *p = ParticleState::new(p.x, p.v);
+        }
+        Ok(())
+    }
+
+    /// État de reprise complet de la masse-test `i` (lecture seule : tests de reprise et de reconstruction).
+    ///
+    /// # Panics
+    /// `i` hors du jeu.
+    pub fn particle_state(&self, i: usize) -> &ParticleState {
+        &self.particles[i]
+    }
+
+    /// Vrai si les tables de GM / rayons / primaire / 1PN sont celles de `field`.
+    pub fn has_field(&self, field: &TestMassField) -> bool {
+        self.config.field() == *field
     }
 
     /// État commun (position, vitesse) de la masse-test `i` au temps validé.

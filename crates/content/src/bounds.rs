@@ -9,6 +9,7 @@
 //! | Masse | non finie, <= 0, > 10³³ kg |
 //! | Rayon | non fini, <= 0, > 10¹² m |
 //! | GM | non fini, < 0, > 10²³ m³/s² (G · 10³³ kg ≈ 6,7 · 10²² arrondi par excès) |
+//! | Masse, GM d'un corps MASSIF | masse < 1 kg ; GM < G · 1 kg (donc GM = 0), décision O-1 (lot P5b) |
 //! | Position | non finie, `|r| > 10¹⁵ m` (~6 700 au), composante comprise |
 //! | Vitesse | non finie, `|v| >= 0,1 c` |
 //!
@@ -19,6 +20,10 @@ use pandora_events::EventError;
 use pandora_model::{StateVector, Unit, keys};
 use pandora_sim::constants::SPEED_OF_LIGHT_M_PER_S;
 
+/// Masse minimale d'un corps massif, kg (décision O-1) : voir [`pandora_sim::constants::MASSIVE_MASS_MIN_KG`].
+pub const MASSIVE_MASS_MIN_KG: f64 = pandora_sim::constants::MASSIVE_MASS_MIN_KG;
+/// GM minimal d'un corps massif, m³/s² (`G × 1 kg`).
+pub const MASSIVE_GM_MIN_M3_PER_S2: f64 = pandora_sim::constants::MASSIVE_GM_MIN_M3_PER_S2;
 /// Masse maximale d'une saisie (≈ 500 M☉).
 pub const MASS_MAX_KG: f64 = 1.0e33;
 /// Rayon maximal d'une saisie.
@@ -101,9 +106,61 @@ pub fn check_property(key: &str, value_si: f64, unit: Unit) -> Result<(), EventE
     Ok(())
 }
 
+/// Grandeur saisie pour un corps MASSIF (`massive`) : les bornes de [`check_property`], plus le plancher de 1 kg
+/// (décision O-1) pour la masse et `G × 1 kg` pour le GM, ce qui refuse un GM nul. Une masse-test garde les bornes
+/// générales (0 admis pour son GM, hors du champ).
+///
+/// # Errors
+/// Celles de [`check_property`] ; `OutOfBounds` sous le plancher.
+pub fn check_property_for(
+    massive: bool,
+    key: &str,
+    value_si: f64,
+    unit: Unit,
+) -> Result<(), EventError> {
+    check_property(key, value_si, unit)?;
+    if massive {
+        let floor = match key {
+            keys::MASS => MASSIVE_MASS_MIN_KG,
+            keys::GM => MASSIVE_GM_MIN_M3_PER_S2,
+            _ => return Ok(()),
+        };
+        if value_si < floor {
+            return Err(out_of_bounds(key, value_si));
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_massive_body_has_a_one_kilogram_floor_and_no_zero_gm() {
+        assert!(check_property_for(true, "mass", 1.0, Unit::Kg).is_ok());
+        assert!(check_property_for(true, "gm", MASSIVE_GM_MIN_M3_PER_S2, Unit::M3PerS2).is_ok());
+        for (key, value, unit) in [
+            ("mass", 0.999, Unit::Kg),
+            ("mass", 1.0e-300, Unit::Kg),
+            ("gm", 0.0, Unit::M3PerS2),
+            ("gm", 6.0e-11, Unit::M3PerS2),
+        ] {
+            assert!(
+                matches!(
+                    check_property_for(true, key, value, unit),
+                    Err(EventError::OutOfBounds { .. })
+                ),
+                "{key} {value}"
+            );
+        }
+        // Une masse-test garde GM = 0 admis, et la masse de 1 gramme.
+        assert!(check_property_for(false, "gm", 0.0, Unit::M3PerS2).is_ok());
+        assert!(check_property_for(false, "mass", 1.0e-3, Unit::Kg).is_ok());
+        // Rayon : mêmes bornes.
+        assert!(check_property_for(true, "radius", 1.0, Unit::M).is_ok());
+        assert!(check_property_for(true, "radius", 0.0, Unit::M).is_err());
+    }
 
     fn state(r: [f64; 3], v: [f64; 3]) -> StateVector {
         StateVector {

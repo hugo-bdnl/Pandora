@@ -106,10 +106,11 @@ L'erreur croît comme ~`dt^8,5` (mesure entre 32, 44 et 64 j).
 - Règle générale (pour R1.1 et les scènes futures ; à appliquer au chargement et après tout événement qui modifie les
   corps massifs) : **remplacée le 2026-11-04** par la forme à période et amplitude de
   [evenements-corps-massifs.md § 6.3](evenements-corps-massifs.md#63-dt_max-après-un-événement), plafonnée à 32 j (`P/2,75` donnait 31,98 j à
-  Mercure nominal, et l'amplitude n'y était pas prise en compte). Corps retenus : amplitude de reflet solaire
-  `(μ_j/μ☉) a_j` > 1 km (Mercure : 9,6 km), seuil proposé par l'astrophysicist. Une Lune ou un satellite n'y entre pas par
-  sa période propre : son forçage est quadripolaire, ~4 × 10⁻¹⁵ m s⁻² à 1 au de la Terre, et le limiteur de rencontre
-  (§ 2.5) le résout quand la masse-test s'approche.
+  Mercure nominal, et l'amplitude n'y était pas prise en compte), puis le 2026-11-05 par la règle D61 du même paragraphe.
+  Terme du primaire : amplitude de reflet solaire `(μ_j/μ☉) a_j` > 1 km (Mercure : 9,6 km), avec un facteur de
+  péricentre `(1 − e)^1,5` normalisé à Mercure. Terme des paires liées hors primaire (Terre–Lune) : forçage
+  quadripolaire, `∝ (μ_i μ_k/μ²) a⁵`, négligeable à la Lune nominale (32 j) mais qui fixe le pas dès Lune × 10. Le
+  limiteur de rencontre (§ 2.5) reste seul juge quand une masse-test s'approche d'un corps.
 - Option non retenue par défaut (piste d3, § 4) : palier `dt_max` = 128 j pour une masse-test à plus de 20 au du
   Soleil (Kuiper : écart max 4,6 m à + 100 ans, mesuré).
 

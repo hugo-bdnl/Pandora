@@ -132,9 +132,10 @@ fn massive_bits(w: &World) -> Vec<u64> {
         let s = w.state_of(ObjectId(id)).expect("état");
         out.extend(s.position.cell.map(|c| c as u64));
         out.extend(s.position.offset_m.to_array().map(f64::to_bits));
-        out.extend(s.heliocentric.position_m.map(f64::to_bits));
-        out.extend(s.heliocentric.velocity_m_per_s.map(f64::to_bits));
-        out.push(s.distance_to_sun_m.to_bits());
+        let helio = s.heliocentric.expect("primaire");
+        out.extend(helio.position_m.map(f64::to_bits));
+        out.extend(helio.velocity_m_per_s.map(f64::to_bits));
+        out.push(s.distance_to_sun_m.expect("primaire").to_bits());
     }
     out
 }
@@ -174,9 +175,8 @@ fn ef03_massive_trajectories_are_bit_identical_with_and_without_test_masses() {
     {
         let s = with.state_of(id).expect("état de masse-test");
         assert!(
-            s.distance_to_sun_m.is_finite()
-                && s.distance_to_sun_m > 0.0
-                && s.distance_to_sun_m < 1.0e14
+            s.distance_to_sun_m
+                .is_some_and(|d| d.is_finite() && d > 0.0 && d < 1.0e14)
         );
     }
 }

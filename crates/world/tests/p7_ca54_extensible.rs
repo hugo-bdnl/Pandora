@@ -316,7 +316,15 @@ fn an_object_of_a_new_category_is_selectable_and_published_through_its_own_hint(
         unreachable!()
     };
     let panel = world.state_of(id).unwrap();
-    assert_eq!(panel.heliocentric.position_m, [1.0e9, 0.0, 0.0]);
+    // Région sans primaire : état et distance « héliocentriques » sans objet (E5), l'état local reste lisible.
+    assert!(panel.heliocentric.is_none() && panel.distance_to_sun_m.is_none());
+    assert_eq!(
+        world
+            .local_state_of(id, world.time_tdb_s())
+            .unwrap()
+            .position_m,
+        [1.0e9, 0.0, 0.0]
+    );
     assert_eq!(
         world.objects().get(id).unwrap().category,
         CategoryId::new("galaxy-test")

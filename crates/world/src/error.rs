@@ -51,8 +51,12 @@ pub enum WorldError {
         object: ObjectId,
         body: ObjectId,
     },
-    /// Retrait du primaire d'une région : refusé.
+    /// Retrait du primaire d'une région ANALYTIQUE ou FIGÉE : refusé (le primaire porte la région). Dans une région
+    /// N-corps le retrait du primaire est valide depuis le lot P5b (région sans primaire, spec § 5.3).
     EventRemovesPrimary(ObjectId),
+    /// Retrait du dernier corps massif d'une région : refusé (la région n'aurait plus de champ ni d'objet dynamique,
+    /// evenements-corps-massifs.md § 5.1). Le retrait du primaire, lui, est valide (région sans primaire, § 5.3).
+    EventRemovesLastMassive(ObjectId),
     /// Le monde n'a pas de registres d'événements (`World::with_registries`).
     EventsUnavailable,
     /// Le rappel d'un rejeu a demandé l'arrêt : le monde est revenu à l'état d'avant l'opération.
@@ -102,6 +106,7 @@ impl WorldError {
             Self::EventBeforeAnchor { .. } => "world-event-before-anchor",
             Self::EventOverlap { .. } => "world-event-overlap",
             Self::EventRemovesPrimary(_) => "world-event-removes-primary",
+            Self::EventRemovesLastMassive(_) => "world-event-removes-last-massive",
             Self::EventsUnavailable => "world-events-unavailable",
             Self::ReplayStopped => "world-replay-stopped",
             Self::Channel => "world-channel",
@@ -155,7 +160,7 @@ impl WorldError {
                 ("object".to_string(), object.0.to_string()),
                 ("body".to_string(), body.0.to_string()),
             ],
-            Self::EventRemovesPrimary(object) => {
+            Self::EventRemovesPrimary(object) | Self::EventRemovesLastMassive(object) => {
                 vec![("object".to_string(), object.0.to_string())]
             }
             Self::EventNotFound(id) | Self::EventNotCancellable(id) => {

@@ -174,8 +174,8 @@ fn solar_region_is_bit_identical_with_or_without_a_fictitious_region() {
                 );
                 assert_eq!(a, b, "objet {id}, niveau fictif {level:?}, t = {t}");
                 assert_eq!(
-                    bits(a.heliocentric.position_m),
-                    bits(b.heliocentric.position_m)
+                    bits(a.heliocentric.unwrap().position_m),
+                    bits(b.heliocentric.unwrap().position_m)
                 );
             }
         }
@@ -222,14 +222,14 @@ fn analytic_region_one_parsec_away_keeps_millimetre_relative_positions() {
         let planet = w.state_of(ObjectId(101)).unwrap();
         // Distance relative dans l'univers contre le même vecteur dans le repère local de la région.
         let universe_delta = UniversePos::delta_m(star.position, planet.position);
-        let local_delta = DVec3::from_array(planet.heliocentric.position_m);
+        let local_delta = DVec3::from_array(planet.heliocentric.unwrap().position_m);
         assert!(
             (universe_delta - local_delta).abs().max_element() <= 1.0e-3,
             "t = {t}"
         );
         // Orbite circulaire : la distance reste le rayon d'origine (TOL-16, |dr|/a).
         assert!(
-            (planet.distance_to_sun_m - 1.2e11).abs() / 1.2e11 <= 1.0e-10,
+            (planet.distance_to_sun_m.unwrap() - 1.2e11).abs() / 1.2e11 <= 1.0e-10,
             "t = {t}"
         );
         assert_eq!(planet.model, ModelId("kepler-conic".into()));

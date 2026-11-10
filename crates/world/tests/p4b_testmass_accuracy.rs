@@ -239,7 +239,8 @@ fn run_accuracy(
             let helio = world
                 .state_at(entry.id, t)
                 .expect("état du monde")
-                .heliocentric;
+                .heliocentric
+                .expect("primaire");
             let position: [f64; 3] = [0, 1, 2].map(|i| helio.position_m[i] + sun.position_m[i]);
             let gap_m = position
                 .iter()

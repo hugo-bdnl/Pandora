@@ -4,7 +4,8 @@
 //! |---|---|
 //! | `modify_body_on_a_test_mass_emits_set_state_then_set_property` | ADR-0022 point 1 : `SetState` et `SetProperty` seulement |
 //! | `a_changed_property_keeps_the_previous_quantity_as_its_original` | ENF-24 : valeur d'origine dans la provenance |
-//! | `a_massive_or_unknown_target_is_refused` | ADR-0022 : types limités aux masses-tests |
+//! | `an_unknown_target_is_refused_and_a_massive_one_is_accepted_since_p5b` | cible inconnue refusée ; massif admis (P5b) |
+//! | `a_massive_mass_becomes_a_gm_with_a_one_kilogram_floor` | EF-16, O-1 : `mu = G m`, plancher 1 kg, GM nul refusé |
 //! | `payloads_are_checked_at_submit_and_at_apply` | forme, finitude, doublons, champs inconnus |
 //! | `apply_is_pure` | ADR-0005 : même entrée, même sortie |
 //! | `remove_body_emits_remove_object` | `RemoveObject` d'une masse-test |
@@ -164,22 +165,22 @@ fn a_changed_property_keeps_the_previous_quantity_as_its_original() {
 }
 
 #[test]
-fn a_massive_or_unknown_target_is_refused() {
+fn an_unknown_target_is_refused_and_a_massive_one_is_accepted_since_p5b() {
     let r = builtin().unwrap();
     let store = world(&r);
     for k in ["modify-body", "remove-body"] {
         let t = r.events.get(&kind(k)).unwrap();
-        let massive = json!({ "object": PLANET.0, "state": state_json() });
         let massive = if k == "remove-body" {
             json!({ "object": PLANET.0 })
         } else {
-            massive
+            json!({ "object": PLANET.0, "state": state_json() })
         };
-        assert_eq!(
-            t.apply(&massive, &ctx(&r, &store)).unwrap_err(),
-            EventError::NotATestMass(PLANET),
-            "{k}"
-        );
+        let changes = t.apply(&massive, &ctx(&r, &store)).unwrap().changes;
+        match (k, &changes[0]) {
+            ("modify-body", Change::SetState { id, .. })
+            | ("remove-body", Change::RemoveObject { id }) => assert_eq!(*id, PLANET),
+            other => panic!("{other:?}"),
+        }
         let unknown = if k == "remove-body" {
             json!({ "object": 777 })
         } else {
@@ -195,6 +196,56 @@ fn a_massive_or_unknown_target_is_refused() {
             "{k}"
         );
     }
+}
+
+/// Lot P5b, EF-16 : sur un corps massif, la masse devient un GM (`mu = G m`), plancher de 1 kg (O-1), GM nul refusé.
+#[test]
+fn a_massive_mass_becomes_a_gm_with_a_one_kilogram_floor() {
+    let r = builtin().unwrap();
+    let store = world(&r);
+    let t = r.events.get(&kind("modify-body")).unwrap();
+    let prop = |key: &str, value: f64, unit: &str| json!({ "object": PLANET.0, "properties": [{ "key": key, "value_si": value, "unit": unit }] });
+    let apply = |payload| t.apply(&payload, &ctx(&r, &store));
+    // mass -> gm = G m, valeur d'origine = GM précédent.
+    let changes = apply(prop("mass", 6.0e24, "Kg")).unwrap().changes;
+    match &changes[0] {
+        Change::SetProperty { id, key, quantity } => {
+            assert_eq!((*id, key.0.as_str()), (PLANET, "gm"));
+            assert_eq!(quantity.unit, Unit::M3PerS2);
+            assert_eq!(quantity.value_si, 6.674_30e-11 * 6.0e24);
+            assert!(matches!(
+                &quantity.provenance,
+                Provenance::Modified { event, .. } if *event == EventId(9)
+            ));
+        }
+        other => panic!("{other:?}"),
+    }
+    // gm direct, rayon seul.
+    assert!(apply(prop("gm", 2.0e14, "M3PerS2")).is_ok());
+    assert!(apply(prop("radius", 7.0e6, "M")).is_ok());
+    // Refus : plancher de masse, GM nul ou sous G x 1 kg, masse nulle, masse et GM ensemble.
+    assert!(matches!(
+        apply(prop("mass", 0.999, "Kg")),
+        Err(EventError::OutOfBounds { .. })
+    ));
+    for refused in [
+        prop("mass", 0.5, "Kg"),
+        prop("mass", 0.0, "Kg"),
+        prop("gm", 0.0, "M3PerS2"),
+        prop("gm", 1.0e-12, "M3PerS2"),
+        prop("mass", 2.0e33, "Kg"),
+        json!({ "object": PLANET.0, "properties": [
+            { "key": "mass", "value_si": 1.0e24, "unit": "Kg" },
+            { "key": "gm", "value_si": 1.0e14, "unit": "M3PerS2" }] }),
+    ] {
+        assert!(apply(refused.clone()).is_err(), "{refused}");
+    }
+    // Plancher atteint : 1 kg passe.
+    assert!(apply(prop("mass", 1.0, "Kg")).is_ok());
+    // La masse-test garde ses bornes : 1 g passe, GM nul passe.
+    let tm = |key: &str, value: f64, unit: &str| json!({ "object": TEST_MASS.0, "properties": [{ "key": key, "value_si": value, "unit": unit }] });
+    assert!(apply(tm("mass", 1.0e-3, "Kg")).is_ok());
+    assert!(apply(tm("gm", 0.0, "M3PerS2")).is_ok());
 }
 
 #[test]

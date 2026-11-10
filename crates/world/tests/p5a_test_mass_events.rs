@@ -273,15 +273,21 @@ fn q5_every_row_of_the_classification_table_and_the_mixed_event() {
         assert_eq!(status, EventStatus::Applied, "{list:?}");
         assert_eq!(same_as_plain, list.is_empty(), "{list:?}");
     }
+    // Depuis le lot P5b, GM, rayon, état et retrait d'un corps massif sont appliqués (coupe exacte, chemin unique) ;
+    // l'événement mêlant masse-test et massif aussi. Le monde change.
     for list in [
         &["massive_set_gm"][..],
         &["massive_set_radius"],
         &["massive_set_state"],
         &["massive_remove"],
-        &["massive_add"],
-        &["set_fidelity"],
         &["tm_set_state", "massive_set_gm"],
     ] {
+        let (status, same_as_plain) = run_changes(&fx, list);
+        assert_eq!(status, EventStatus::Applied, "{list:?}");
+        assert!(!same_as_plain, "{list:?} : le monde a changé");
+    }
+    // Hors de P5b : apparition d'un corps massif (P6) et changement de fidélité (P5d) restent ignorés, monde intact.
+    for list in [&["massive_add"][..], &["set_fidelity"]] {
         let (status, same_as_plain) = run_changes(&fx, list);
         let EventStatus::Skipped(reason) = status else {
             panic!("{list:?} : ignoré attendu");
@@ -311,16 +317,16 @@ fn q6_refusals_and_conditions_skip_the_event_and_leave_the_world_intact() {
             MASSIVE_UNSUPPORTED_KEY,
         ),
         (
-            "modify-body sur un corps massif",
+            "masse d'un corps massif sous 1 kg (O-1)",
             "modify-body",
-            modify_state(MASSIVE, 0.0),
-            "event-not-a-test-mass",
+            modify_mass(MASSIVE, 0.5),
+            "event-out-of-bounds",
         ),
         (
-            "remove-body sur un corps massif",
-            "remove-body",
-            json!({ "object": MASSIVE.0 }),
-            "event-not-a-test-mass",
+            "GM nul d'un corps massif",
+            "modify-body",
+            json!({ "object": MASSIVE.0, "properties": [{ "key": "gm", "value_si": 0.0, "unit": "M3PerS2" }] }),
+            "event-out-of-bounds",
         ),
         (
             "cible inconnue",

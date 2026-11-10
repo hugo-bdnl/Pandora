@@ -15,8 +15,12 @@ pub struct StateVector {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SelectedState {
     pub position: pandora_coords::UniversePos,
-    pub heliocentric: StateVector,
-    pub distance_to_sun_m: f64,
+    /// État par rapport au primaire de la région. `None` : la région n'a pas de primaire (Soleil retiré, lot P5b,
+    /// evenements-corps-massifs.md § 5.3 et § 8 E5) ; la vitesse et la distance « héliocentriques » sont alors sans
+    /// objet, jamais rapportées à l'origine du repère.
+    pub heliocentric: Option<StateVector>,
+    /// Distance au primaire, m ; `None` sans primaire (voir `heliocentric`).
+    pub distance_to_sun_m: Option<f64>,
     /// = `object.state_provenance` (état à l'ancre).
     pub provenance: Provenance,
     /// Instant TDB (s) de l'ancre de l'état : nœud de la grille Horizons des corps massifs (`grid_epoch_tdb_s`),

@@ -20,8 +20,8 @@
 //!
 //! Événements (lot P5a) : sur une masse-test, `apply` ajoute, retire ou remplace un état SANS couper les autres
 //! masses-tests (indépendance, D5), ou change une propriété (magasin seul, aucun effet sur le propagateur). Un
-//! événement qui modifie le champ massif est une synchronisation dure ([`NBodyRegion::hard_sync`]) ; `apply` le refuse
-//! tant que le lot P5b n'a pas défini ses changements.
+//! événement qui modifie le champ massif est une synchronisation dure ([`NBodyRegion::hard_sync`]) : `apply` le
+//! refuse, il passe par [`NBodyRegion::apply_massive`] (lot P5b, `nbody_massive.rs`, evenements-corps-massifs.md § 2).
 //!
 //! Hors de ce lot : détection et conséquences des contacts (lot P6). Une masse-test sur la surface d'un corps massif
 //! rend une erreur de simulation explicite.
@@ -38,15 +38,21 @@ use pandora_sim::constants::{
 use pandora_sim::integrator::step_natural;
 use pandora_sim::{
     BodyState, Contact, ForceModel, Integrator, SimError, State, StepParams, TestMassConfig,
-    TestMassPropagator, TestMassSet, TestMassSnapshot,
+    TestMassField, TestMassPropagator, TestMassSet, TestMassSnapshot,
 };
 
 use super::{
-    PropagatorSnapshot, RegionPropagator, check_advance, check_finite_state, hash_f64, hash_state,
-    hash_u64, invalid,
+    FieldReport, MassiveApplied, MassiveEdit, PropagatorSnapshot, RegionPropagator, check_advance,
+    check_finite_state, hash_f64, hash_state, hash_u64, invalid,
 };
 use crate::error::WorldError;
 use crate::world::RegionBuild;
+
+#[path = "nbody_massive.rs"]
+mod massive;
+#[cfg(test)]
+#[path = "nbody_tests.rs"]
+mod tests;
 
 /// Identifiant de modèle publié dans `SelectedState::model` (badge « dérivé » des états calculés).
 pub const MODEL_ID: &str = "ias15-nbody";
@@ -92,17 +98,47 @@ pub struct NBodyRegion<I: Integrator> {
 }
 
 /// Snapshot en un point de synchronisation `t_S` : massif = état de reprise au début du pas qui contient `t_S`
-/// (ADR-0009 règle 7) ; masses-tests = état commun à `t_S`. Les trois champs sont obligatoires.
+/// (ADR-0009 règle 7) ; masses-tests = état commun à `t_S`. Les trois premiers champs sont obligatoires.
 ///
 /// `time_tdb_s` (ajout au contrat) est l'instant de la région à la prise du snapshot : `restore` y revient en
 /// rejouant le massif et les blocs depuis `t_S`. `locals` (ajout au contrat) est la correspondance indice local ->
 /// corps massif / masse-test à cet instant : `restore` la rétablit (ajouts et retraits de masses-tests compris).
+///
+/// Lot P5b (ADR-0021, Préalables ; evenements-corps-massifs.md § 8, E3) : le snapshot porte le CHAMP complet, champs
+/// obligatoires, jamais de défaut : `field` (GM, rayons, primaire, 1PN des masses-tests), `forces` (noyau et 1PN du
+/// massif) et `massive_template`. `dt_max`, `epsilon` et `t_g` sont dans `test_masses`. Un événement massif change
+/// le nombre de corps : sans ces champs, annuler un retrait laisserait les masses-tests sur le mauvais champ.
 pub struct NBodySnapshot<I: Integrator> {
     pub massive: I::Snapshot,
     pub test_masses: TestMassSnapshot,
     pub params: StepParams,
     pub time_tdb_s: f64,
     locals: Vec<Local>,
+    field: TestMassField,
+    forces: ForceModel,
+    massive_template: Vec<BodyState>,
+}
+
+impl<I: Integrator> NBodySnapshot<I> {
+    /// Champ massif des masses-tests porté par le snapshot.
+    pub fn field(&self) -> &TestMassField {
+        &self.field
+    }
+
+    /// Modèle de forces du massif porté par le snapshot.
+    pub fn forces(&self) -> ForceModel {
+        self.forces
+    }
+
+    /// Gabarit des corps massifs porté par le snapshot.
+    pub fn massive_template(&self) -> &[BodyState] {
+        &self.massive_template
+    }
+
+    /// `dt_max` des masses-tests porté par le snapshot, s.
+    pub fn dt_max_s(&self) -> f64 {
+        self.test_masses.dt_max_s()
+    }
 }
 
 impl<I: Integrator + 'static> PropagatorSnapshot for NBodySnapshot<I>
@@ -116,6 +152,9 @@ where
             + self.test_masses.bytes()
             + I::snapshot_bytes(&self.massive)
             + self.locals.capacity() * std::mem::size_of::<Local>()
+            + (self.field.gm_m3_per_s2.capacity() + self.field.radius_m.capacity())
+                * std::mem::size_of::<f64>()
+            + self.massive_template.capacity() * std::mem::size_of::<BodyState>()
     }
 
     fn as_any(&self) -> &dyn Any {
@@ -330,6 +369,12 @@ impl<I: Integrator> NBodyRegion<I> {
     /// `t_e` antérieur à l'instant courant ou à ce que la fenêtre retenue permet de reprendre, échec numérique.
     pub fn hard_sync(&mut self, t_e_tdb_s: f64, reset_predictors: bool) -> Result<(), WorldError> {
         check_advance(self.time_tdb_s, t_e_tdb_s)?;
+        // Écart E1 (evenements-corps-massifs.md § 8) : le massif doit d'abord avoir atteint `t_e` par PAS NATURELS (ce
+        // que fait `advance_to`), sinon `step_toward` couperait en deux un reste dans `(dt, 2 dt)` et la suite des pas
+        // dépendrait de la cadence de production. Il est ensuite repris du pas naturel qui contient `t_e`.
+        while self.massive.time_tdb_s() < t_e_tdb_s {
+            self.produce_step()?;
+        }
         // Masses-tests : retour à l'état commun qui commence le bloc de t_e, l'anneau est conservé.
         let tm_snapshot = self.propagator.snapshot_at(t_e_tdb_s).map_err(sim)?;
         // Massif : reprise du pas qui contient t_e si l'intégrateur est déjà au-delà.
@@ -423,9 +468,19 @@ where
         }
     }
 
+    fn apply_massive(
+        &mut self,
+        t_e_tdb_s: f64,
+        edits: &[MassiveEdit],
+    ) -> Result<MassiveApplied, WorldError> {
+        NBodyRegion::apply_massive(self, t_e_tdb_s, edits)
+    }
+
     fn apply(&mut self, change: &Change, local: Option<usize>) -> Result<(), WorldError> {
         let massive_unsupported = || {
-            invalid("région N-corps : changement d'un corps massif = synchronisation dure (lot P5)")
+            invalid(
+                "région N-corps : changement d'un corps massif = synchronisation dure (apply_massive)",
+            )
         };
         let test_mass = |local: Option<usize>, this: &Self| -> Result<(usize, usize), WorldError> {
             let i = local.ok_or_else(|| invalid("région N-corps : indice local requis"))?;
@@ -529,6 +584,9 @@ where
             params: self.propagator.config().params.clone(),
             time_tdb_s: self.time_tdb_s,
             locals: self.locals.clone(),
+            field: self.propagator.config().field(),
+            forces: self.forces,
+            massive_template: self.massive_template.clone(),
         })
     }
 
@@ -546,6 +604,13 @@ where
             .downcast_ref::<NBodySnapshot<I>>()
             .ok_or_else(|| invalid("snapshot d'un autre propagateur que la région N-corps"))?;
         self.check_snapshot(snapshot)?;
+        // Le champ d'abord (E3) : l'anneau et les tampons prennent la taille du snapshot, puis `restore` y remet les
+        // états. `check_snapshot` a validé le champ : `set_field` ne peut pas échouer ici.
+        self.propagator
+            .set_field(snapshot.field.clone())
+            .map_err(sim)?;
+        self.forces = snapshot.forces;
+        self.massive_template.clone_from(&snapshot.massive_template);
         self.massive.restore(&snapshot.massive);
         self.propagator.restore(&snapshot.test_masses);
         self.locals.clone_from(&snapshot.locals);
@@ -556,9 +621,58 @@ where
         Ok(())
     }
 
+    fn field_report(&self) -> Option<FieldReport> {
+        let cfg = self.propagator.config();
+        let pairs = |gm: &[f64], r: &[f64]| gm.iter().copied().zip(r.iter().copied()).collect();
+        Some(FieldReport {
+            state: self
+                .massive
+                .state()
+                .bodies
+                .iter()
+                .map(|b| (b.gm_m3_per_s2, b.radius_m))
+                .collect(),
+            table: pairs(&cfg.gm_m3_per_s2, &cfg.radius_m),
+            template: self
+                .massive_template
+                .iter()
+                .map(|b| (b.gm_m3_per_s2, b.radius_m))
+                .collect(),
+            primary: cfg.primary,
+            table_1pn: cfg.solar_1pn,
+            forces_1pn: self.forces.solar_1pn,
+        })
+    }
+
+    fn earliest_readable_tdb_s(&self) -> Option<f64> {
+        let retained = self.propagator.oldest_retained_tdb_s();
+        Some(
+            self.propagator
+                .ring()
+                .start_tdb_s()
+                .map_or(retained, |r| r.max(retained)),
+        )
+    }
+
     fn hash_into(&self, h: &mut sha2::Sha256) {
-        sha2::Digest::update(h, b"pandora-nbody/1");
+        sha2::Digest::update(h, b"pandora-nbody/2");
         hash_f64(h, self.time_tdb_s);
+        // Champ massif (validation.md « Déterminisme », écart E4) : une table du propagateur désynchronisée du magasin
+        // ou du gabarit ne doit pas passer inaperçue.
+        let cfg = self.propagator.config();
+        hash_u64(h, cfg.gm_m3_per_s2.len() as u64);
+        for v in cfg.gm_m3_per_s2.iter().chain(&cfg.radius_m) {
+            hash_f64(h, *v);
+        }
+        hash_u64(h, cfg.primary.map_or(u64::MAX, |p| p as u64));
+        hash_u64(h, u64::from(cfg.solar_1pn));
+        hash_u64(h, u64::from(self.forces.solar_1pn));
+        hash_f64(h, cfg.params.dt_max_test_mass_s);
+        hash_u64(h, self.massive_template.len() as u64);
+        for b in &self.massive_template {
+            hash_f64(h, b.gm_m3_per_s2);
+            hash_f64(h, b.radius_m);
+        }
         hash_u64(h, self.locals.len() as u64);
         for local in 0..self.locals.len() {
             match self.state(local, self.time_tdb_s) {
@@ -586,6 +700,19 @@ impl<I: Integrator> NBodyRegion<I> {
                 "snapshot : paramètres de pas différents de ceux de la région",
             ));
         }
+        snapshot.field.validate().map_err(sim)?;
+        let massive_count = snapshot
+            .locals
+            .iter()
+            .filter(|l| matches!(l, Local::Massive(_)))
+            .count();
+        if snapshot.field.gm_m3_per_s2.len() != massive_count
+            || snapshot.massive_template.len() != massive_count
+        {
+            return Err(invalid(
+                "snapshot : champ massif incohérent avec la correspondance des indices locaux",
+            ));
+        }
         let test_masses = snapshot
             .locals
             .iter()
@@ -599,8 +726,24 @@ impl<I: Integrator> NBodyRegion<I> {
         Ok(())
     }
 
-    /// Constantes des corps massifs (GM, rayons), dans l'ordre de l'état de l'intégrateur.
+    /// Gabarit des corps massifs (GM, rayons, et l'état à l'instant du dernier événement massif), dans l'ordre de
+    /// l'état de l'intégrateur. Rafraîchi par chaque événement massif et chaque `restore`.
     pub fn massive_bodies(&self) -> &[BodyState] {
         &self.massive_template
+    }
+
+    /// Champ massif des masses-tests en vigueur (GM, rayons, primaire, 1PN).
+    pub fn field(&self) -> TestMassField {
+        self.propagator.config().field()
+    }
+
+    /// Modèle de forces du massif en vigueur.
+    pub fn forces(&self) -> ForceModel {
+        self.forces
+    }
+
+    /// `dt_max` des masses-tests en vigueur, s.
+    pub fn dt_max_s(&self) -> f64 {
+        self.propagator.config().params.dt_max_test_mass_s
     }
 }

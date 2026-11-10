@@ -98,8 +98,11 @@ fn the_primary_is_body_zero_and_the_region_is_the_solar_system_at_the_galactic_p
     assert_eq!(world.objects().next_id(), ObjectId(FIRST_RUNTIME_OBJECT_ID));
     // Panneau : Terre vue du Soleil.
     let earth = world.state_of(ObjectId(1)).unwrap();
-    assert_eq!(earth.distance_to_sun_m, 1.496e11);
-    assert_eq!(earth.heliocentric.velocity_m_per_s, [0.0, 2.978e4, 0.0]);
+    assert_eq!(earth.distance_to_sun_m, Some(1.496e11));
+    assert_eq!(
+        earth.heliocentric.unwrap().velocity_m_per_s,
+        [0.0, 2.978e4, 0.0]
+    );
     // Publication : la masse-test va dans `test_mass_positions`, pas dans `objects`.
     let mut frame = empty_frame();
     world.publish(100.0, &mut frame).unwrap();

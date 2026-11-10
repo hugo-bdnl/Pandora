@@ -10,6 +10,14 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - CA-80 : coût réel des masses-tests, 13 perturbateurs manquants (≥ 1,2 an/s), `time.rs:377` borne l'instant présenté.
 - CA-61 ouvert : banc B4 (métrique perceptuelle, licence et seuil à proposer à l'owner avant Q2).
 
+- P5d / U2 : masse < 1 kg acceptée à `submit`, ignorée à `apply` (la validation ne lit pas le monde) : à signaler
+  dans l'interface.
+- P5c ou P6 (revue P5b) : T14 de bout en bout au niveau monde (0, −1, NaN, 2 × 10³³ kg, dernier massif, avec
+  `state_hash`) ; dédoublonner `plan.removed` (`world_massive.rs:285`) ; T1 suppose une règle à 32 j (l'affirmer) ;
+  T11 à 1/2/3/6 fragments contre 1/2/4/7 dans la spec.
+- astrophysicist : Lune × 300 mesurée à 0,049 m par T16 contre 1,5 m au § 6.3 ; règle `dt_max` non mesurée pour une
+  masse-test proche d'une paire lourde (forçage en d⁻⁴) ; trop prudente au-delà de e ≈ 0,9.
+
 ## Transverses
 
 - Avant E3 : ADR chargement / niveau de détail selon la caméra ; propagation f, g en variables universelles ;

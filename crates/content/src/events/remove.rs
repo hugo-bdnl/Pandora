@@ -1,13 +1,15 @@
-//! Événement `remove-body` (lot P5a) : retire une MASSE-TEST.
+//! Événement `remove-body` (lots P5a et P5b) : retire un corps dynamique, masse-test ou corps massif.
 //!
-//! Charge utile (version 1) : `{ "object": 4294967296 }`. Le type se limite aux masses-tests (ADR-0022) : un corps massif
-//! est refusé (`NotATestMass`), son retrait relève du lot P5b. `apply` est pur (ADR-0005).
+//! Charge utile (version 1) : `{ "object": 4294967296 }`. Une masse-test part sans coupe (ADR-0022) ; un corps massif
+//! part par le chemin unique d'evenements-corps-massifs.md § 2 (Soleil compris : la région n'a plus de primaire). Le
+//! retrait du dernier corps massif est refusé par le monde, qui connaît la région. Un objet statique est refusé
+//! (`NotATestMass`). `apply` est pur (ADR-0005).
 
 use pandora_events::{Change, EventContext, EventError, EventKind, EventOutcome, EventType};
 use pandora_model::ObjectId;
 use serde::{Deserialize, Serialize};
 
-use super::modify::require_test_mass;
+use super::modify::dynamic_role;
 
 /// `EventKind` du type.
 pub const KIND: &str = "remove-body";
@@ -51,7 +53,7 @@ impl EventType for RemoveBody {
         ctx: &EventContext<'_>,
     ) -> Result<EventOutcome, EventError> {
         let id = ObjectId(parse(payload)?.object);
-        require_test_mass(ctx, id)?;
+        dynamic_role(ctx, id)?;
         Ok(EventOutcome {
             changes: vec![Change::RemoveObject { id }],
             report: None,

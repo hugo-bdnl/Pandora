@@ -14,7 +14,7 @@
 //! | `p9c_a_numerical_failure_of_the_second_change_restores_the_first` | `p9` : échec numérique réel d'un changement |
 //! | `the_host_announces_applied_and_skipped_events` | `announce`, `EventApplied`, `EventSkipped` |
 //! | `classification_outside_an_nbody_region_and_for_a_static_role` | `classify` hors N-corps, rôle `Static` |
-//! | `removing_the_primary_of_a_region_is_refused` | refus du retrait du primaire |
+//! | `removing_the_primary_is_refused_outside_nbody_regions_and_valid_in_them` | primaire figé protégé ; Soleil retiré valide (P5b) |
 
 mod p5a_common;
 mod support;
@@ -476,7 +476,11 @@ fn the_host_announces_applied_and_skipped_events() {
         .submit(kind("modify-body"), t(1.0), modify_state(tm[0], 0.0))
         .unwrap();
     let skipped = w
-        .submit(kind("modify-body"), t(2.0), modify_state(ObjectId(3), 0.0))
+        .submit(
+            kind("modify-body"),
+            t(2.0),
+            modify_state(ObjectId(987_654_321), 0.0),
+        )
         .unwrap();
     let host = spawn(w, Fixture::load().root, Arc::new(Fixture::load().ds)).unwrap();
     host.send(HostCommand::SetWarp(5.0 * DAY_S)).unwrap();
@@ -510,8 +514,13 @@ fn the_host_announces_applied_and_skipped_events() {
             _ => None,
         })
         .expect("EventSkipped");
-    assert_eq!(reason.0, "event-not-a-test-mass");
-    assert!(reason.1.contains(&("object".to_owned(), "3".to_owned())));
+    // Depuis le lot P5b un corps massif est une cible valide : l'événement ignoré vise un objet inconnu.
+    assert_eq!(reason.0, "model-unknown-object");
+    assert!(
+        reason
+            .1
+            .contains(&("object".to_owned(), "987654321".to_owned()))
+    );
     // L'événement ignoré n'est pas annoncé comme appliqué.
     assert!(
         !seen
@@ -714,7 +723,7 @@ fn classification_outside_an_nbody_region_and_for_a_static_role() {
 }
 
 #[test]
-fn removing_the_primary_of_a_region_is_refused() {
+fn removing_the_primary_is_refused_outside_nbody_regions_and_valid_in_them() {
     // Région figée : le primaire (100) ne se retire pas ; une autre cible oui.
     let (w, e) = run_frozen(&["massive_remove"]);
     let Some(EventStatus::Skipped(reason)) = w.event_status(e) else {
@@ -722,7 +731,7 @@ fn removing_the_primary_of_a_region_is_refused() {
     };
     assert_eq!(reason.key, "world-event-removes-primary");
     assert!(w.objects().get(ObjectId(100)).is_some());
-    // Région N-corps : le Soleil (primaire) est refusé avec ce motif précis, avant la classe « massif ».
+    // Région N-corps (lot P5b, spec § 5.3) : le retrait du Soleil est VALIDE, la région n'a plus de primaire.
     let fx = Fixture::load();
     let mut solar = new_world(&fx, 2, default_policy());
     let tm = tm_ids(&solar);
@@ -734,11 +743,9 @@ fn removing_the_primary_of_a_region_is_refused() {
         )
         .unwrap();
     solar.advance_to(t(10.0)).unwrap();
-    let Some(EventStatus::Skipped(reason)) = solar.event_status(e) else {
-        panic!("ignoré attendu");
-    };
-    assert_eq!(reason.key, "world-event-removes-primary");
-    assert!(solar.objects().get(ObjectId(0)).is_some());
+    assert_eq!(solar.event_status(e), Some(EventStatus::Applied));
+    assert!(solar.objects().get(ObjectId(0)).is_none());
+    assert_eq!(solar.regions()[0].primary, None);
     let _ = registries;
 }
 

@@ -1,6 +1,6 @@
 # Modification et retrait d'un corps massif (lot P5b)
 
-_Version : 2026-11-04, décisions O-1 à O-5 et D55 reportées. Propriétaire : `astrophysicist`. Exigences : EF-16, EF-17, EF-20, CA-41, CA-42. Complète
+_Version : 2026-11-04, décisions O-1 à O-5 et D55 reportées ; 2026-11-10, règle `dt_max` D61 (§ 6.3, § 10.1). Propriétaire : `astrophysicist`. Exigences : EF-16, EF-17, EF-20, CA-41, CA-42. Complète
 [modele-dynamique.md § Application des événements](modele-dynamique.md#application-des-événements) et
 [masses-tests-pas-decouples.md § 3](masses-tests-pas-decouples.md#3-points-de-synchronisation). Aucune valeur de ce
 fichier ne vient d'une publication nouvelle : les nombres sont des mesures du 2026-11-04 (§ 9), les constantes et
@@ -156,7 +156,8 @@ que la provenance « modifié » signale. « Hors domaine » : autorisé, simul�
 | Masse très petite, ≥ 1 kg | Valide | Corps quasi test **qui reste massif** : son rôle ne change pas (EF-21 ne vaut qu'à la création). Lune à 1 kg : 277 pas par an ; Soleil à 1 kg : 487 pas par an | Soleil de très petite masse : avertissement de la règle 6 du primaire, car `max μ_i/μ_0 > 10⁻²` ; le terme 1PN est alors faux mais négligeable, puisque proportionnel à μ☉ |
 | Masse sous 1 kg | **Refusée** (décision O-1) | `μ_i/μ_0` déborde : Soleil à GM = 10⁻³⁰⁰ m³ s⁻² donne un état non fini au premier pas (mesuré) | Borne numérique, pas physique |
 | Masse d'un corps × 2 | Valide | Trajectoires différentes, orbites conservées | — |
-| Soleil × 0,75 à × 2 | Valide | Orbites excentriques, `e' ≈ |μ/μ' − 1|` pour une orbite circulaire. TOL-53 tenu | `dt_max` réduit, jusqu'à 4 fois plus de sous-pas (§ 6.3) ; au-delà de quelques décennies le système est chaotique (§ 9, X6) |
+| Soleil × 0,75 à × 2 | Valide | Orbites excentriques, `e' ≈ |μ/μ' − 1|` pour une orbite circulaire. `TOL-53` tenu à toute phase de `t_e` (D61) | `dt_max` réduit selon l'excentricité de Mercure après l'événement : 32 j à × 0,75, 16 j à × 1,25, 8 j à × 1,5, 8 ou 4 j à × 1,75, 4 j à × 2, soit jusqu'à 6,7 fois plus de sous-pas (§ 6.3) ; au-delà de quelques décennies le système est chaotique (§ 9, X6) |
+| Paire liée alourdie hors primaire (Lune × 10 à × 1000, Terre × 2) | Valide | La paire devient excentrique : Lune × 81, `e` ≈ 0,5 ; × 300, 0,78 ; × 1000, 0,92. `TOL-53` tenu (D61) | `dt_max` réduit par le terme des paires (§ 6.3) : 16 j à Lune × 10, 4 j à × 81, 1 ou 0,5 j à × 300, 1/8 j à × 1000, jusqu'à 200 fois plus de sous-pas. Lune × 1000 : péricentre ~15 000 km, sous la somme des rayons (rayon dérivé de la masse : ~17 400 km + 6 371 km, calcul), contact non détecté avant P6 (§ 5.4) |
 | Soleil ≤ × 0,5 | Valide | Fuites : 7 corps sur 13 non liés à × 0,5, 13 sur 13 à × 0,1. Une orbite circulaire est libérée dès `μ' ≤ μ/2` (bilan d'énergie à r et v constants) | — |
 | Soleil ≥ × 10 | **Hors domaine de `TOL-53`** (précision, pas modèle) | Simulé. Les planètes plongent : a' ≈ r/1,9, e' ≈ 0,9 | Écart sur les masses-tests non convergent (~20 km à + 20 ans) ; contacts avec le Soleil grossi non détectés avant P6 ; avertissement dès × 2 dépassé (D56, § 5.2) |
 | Masse ≤ 10³³ kg, tout corps | Valide ou **hors domaine** selon § 5.2 | Terre à 10³³ kg : 26 000 pas par an ; Soleil à 10³³ kg : 122 000 pas par an, soit ~3 s de calcul par an simulé | Un corps non stellaire géant n'a pas de terme 1PN : le terme ne suit que le primaire |
@@ -183,7 +184,7 @@ Marquage « hors domaine » (D27), non bloquant. Les seuils 1 à 4 existent déj
 | 3 | `max(μ☉/(c² r), v²/c²) > 10⁻³` | Hors domaine 1PN |
 | 4 | Rayon < `2μ/c²` | Avertissement rayon existant |
 | 5 | Corps non stellaire de masse > 0,179 M☉ | Rayon à densité constante sans fondement ; aucun modèle d'objet compact |
-| 6 | Primaire à GM > 2 × GM☉ nominal | Précision des masses-tests non garantie : règle `dt_max` appliquée, `TOL-53` tenu jusqu'à × 2 seulement (D56) |
+| 6 | Primaire à GM > 2 × GM☉ nominal | Précision des masses-tests non garantie : règle `dt_max` appliquée, `TOL-53` tenu jusqu'à × 2 seulement (D56, D61) |
 
 ### 5.3 Sans primaire
 
@@ -196,7 +197,7 @@ retrait du Soleil n'invalide donc aucun état stocké. Ce qui dépend du primair
 | Terme 1PN (massifs et masses-tests) | Coupé (`solar_1pn = false`) |
 | Coquilles et limiteur de rencontre | **À changer** : tout corps de GM > 0 devient candidat. Le code actuel désactive le limiteur (§ 8, E2) |
 | Pas d'essai des masses-tests | `dt_essai` = 0,01 j (déjà en place, `DEFAULT_TRIAL_STEP_S`) |
-| `dt_max` | 32 j (§ 6.3) ; aucun reflet solaire à résoudre |
+| `dt_max` | Terme des paires liées seul (§ 6.3) : 32 j avec la Terre–Lune nominale ; aucun reflet solaire à résoudre |
 | Vitesse et distance « héliocentriques » (EF-10) | **Sans objet.** `World::state_at` retombe aujourd'hui sur l'origine du repère et afficherait une fausse distance au Soleil (§ 8, E5) |
 | `TOL-38`, `TOL-39`, `TOL-40`, `TOL-40b`, `TOL-48` | Sans objet après un événement massif : ces tolérances comparent à Horizons |
 | Forces non gravitationnelles | **Non modélisées** : aucune force, donc rien à couper. `A1`, `A2`, `A3` et `g(r)` ne servent qu'à la borne de `TOL-39` et à la mention EF-44. La mention reste affichée. Si ces forces entrent un jour dans le modèle : `g = 0` sans primaire (pas d'insolation), et leur valeur devra suivre la luminosité, pas la masse |
@@ -253,44 +254,142 @@ au premier ordre, car la vitesse angulaire y reste `n₀` (mesuré : 4,8 × 10�
 ### 6.3 `dt_max` après un événement
 
 La règle générale de [masses-tests-pas-decouples.md § 2.4](masses-tests-pas-decouples.md#24-pas-maximal--imposé-par-le-forçage-de-mercure)
-ne tient compte que de la période, or l'erreur est aussi proportionnelle à l'amplitude. **Vérifié ici** : à `dt_max` =
-32 j, 0,29 m à Mercure nominal, 28,6 m à × 100, 203 m à × 1000. **Règle révisée**, évaluée à `t_e` sur `S'`, primaire
-présent :
+ne tient compte que de la période ; l'erreur dépend aussi de l'amplitude du forçage (0,29 m à Mercure nominal, 28,6 m à
+× 100, 203 m à × 1000, à 32 j). La règle du 2026-11-04 (période et amplitude) avait deux défauts, mesurés le 2026-11-05 :
+elle lisait la période de Mercure sans son excentricité, que l'événement change selon la phase de `t_e` (Soleil × 1,75 :
+734,6 m au pire de 8 phases, contre 40 m) ; elle ignorait les paires liées sans le primaire (Lune × 81 : 32 j, 298 m).
+**Règle D61**, qui la remplace :
 
-$$dt_{\max} = \min\Big(32\ \text{j},\ \big\lfloor \min_j \tfrac{P_j}{2{,}7}\,\min\big(1, (10\ \text{km}/A_j)^{1/8,5}\big)\big\rfloor_{2^k\,\text{j}}\Big)$$
+**Entrées.** `S'` (positions, vitesses et GM juste après l'événement, à `t_e`) et l'indice `p` du primaire, ou aucun.
 
-avec, pour chaque corps `j` autre que le primaire **lié** au primaire (énergie osculatrice < 0) :
-`a_j` osculateur avec `μ = μ_p + μ_j`, `P_j = 2π √(a_j³/μ)`, `A_j = (μ_j/μ_p) a_j`, et seulement si `A_j > 1 km`.
-`⌊·⌋` : plus grande puissance de deux de jours inférieure ou égale. Sans primaire, `dt_max` = 32 j.
+**Grandeurs osculatrices d'un couple `(i, k)`**, `μ_i > 0` et `μ_k > 0`, tirées de `S'` seul :
 
-- `2,7` remplace `2,75` : la valeur d'origine donnait 31,98 j à Mercure nominal, donc 16 j par arrondi, en contradiction
-  avec la règle R1. Le résultat nominal reste 32 j.
-- Exposant `1/8,5` : loi d'erreur mesurée `~dt^8,5` de § 2.4. `10 km` : amplitude nominale de Mercure, à laquelle le
-  facteur vaut 1. La forme est une proposition de l'astrophysicist, vérifiée par le tableau ci-dessous.
-- Plafond 32 j : `dt_max` n'augmente jamais au-delà, même si le retrait de Mercure le permettrait. Résultat plus sûr,
-  coût inchangé. Fonction pure de `S'` : déterministe, recalculée à chaque événement, et portée par le snapshot comme
-  aujourd'hui.
-- Avec `dt_max` = `2^k` j, `k` entier, les temps de grille restent exacts en f64. Garder `level_max` = 31 : un sous-pas de
-  niveau plus court que 1 ms est sans effet, et `check_snapshot` compare ce champ.
+- `r = r_k − r_i`, `v = v_k − v_i`, `μ = μ_i + μ_k`, `ε = |v|²/2 − μ/|r|` ;
+- **lié** si `ε < 0` (strictement ; un `ε` NaN n'est pas lié) ;
+- `a = −μ/(2ε)`, `h = r × v`, `e = √(max(0, 1 + 2ε|h|²/μ²))`, `P = 2π √(a³/μ)` ;
+- facteur de péricentre `F(e) = min(1, (max(0, 1 − e)/(1 − e_M))^1,5)`.
 
-Mesure : 40 masses-tests (20 ceinture, 8 Kuiper, 12 croiseuses de Mars), `dt_max` essayé contre référence `dt_max` = 1 j
-sur le même massif, + 20 ans, 1PN actif si le primaire existe.
+**Terme du primaire** (si `p` existe et `μ_p > 0`). Pour chaque corps `j ≠ p` lié à `p` (couple `(p, j)`), avec
+`A_j = (μ_j/μ_p) a` et seulement si `A_j > 1 km` :
 
-| Événement | `dt_max` règle | Écart max à la règle | Écart à 32 j | Sous-pas/an/masse-test à la règle |
+$$C_j = \frac{P}{2{,}7}\ \min\big(1, (10\ \text{km}/A_j)^{1/8,5}\big)\ F(e)$$
+
+**Terme des paires liées hors primaire.** Pour chaque couple `i < k`, `i ≠ p`, `k ≠ p`, lié. Sans primaire : tous les
+couples liés.
+
+$$\xi_{ik} = \frac{\mu_i\,\mu_k}{\mu^2}\ a\ \Big(\frac{a}{1\ \text{au}}\Big)^4, \qquad
+D_{ik} = \frac{P}{2{,}7}\ F(e)\ \Big(\frac{\xi_0}{\xi_{ik}}\Big)^{1/8,5}$$
+
+Ni plafond à 1, ni seuil de négligeabilité : un `ξ` petit donne un `D` grand, que le plafond de 32 j absorbe.
+
+**Résultat.**
+
+$$dt_{\max} = \Big\lfloor \min\big(32\ \text{j},\ \min_j C_j,\ \min_{i<k} D_{ik}\big) \Big\rfloor_{2^k\,\text{j}}$$
+
+`⌊·⌋` : plus grande puissance de deux de jours inférieure ou égale, plancher `2⁻¹⁰` j (`DT_MAX_FLOOR_S`, garde-fou contre
+une orbite dégénérée ; `F` = 0 à `e ≥ 1` y mène).
+
+```text
+dt_max(S', p):
+  best = 32 j
+  si p existe et μ_p > 0 :
+    pour j ≠ p, μ_j > 0 :
+      (lié, a, e, P) = osc(p, j)          ; r_j − r_p, v_j − v_p, μ = μ_p + μ_j
+      si lié et A = (μ_j/μ_p)·a > 1 km :
+        best = min(best, P/2,7 · min(1, pow(10 km/A, 1/8,5)) · F(e))
+  pour i < k, i ≠ p, k ≠ p, μ_i > 0, μ_k > 0 :   ; sans primaire : tous les couples
+    (lié, a, e, P) = osc(i, k)            ; r_k − r_i, v_k − v_i, μ = μ_i + μ_k
+    si lié :
+      x = a / AU_M
+      ξ = (μ_i·μ_k/μ²) · a · x⁴           ; m
+      best = min(best, P/2,7 · F(e) · pow(ξ₀/ξ, 1/8,5))
+  rendre floor_power_of_two_days(best)    ; ≤ 32 j, ≥ 2⁻¹⁰ j
+F(e) = min(1, pow(max(0, 1 − e)/(1 − 0,2056), 1,5))
+pow = det_math::pow ; sqrt IEEE ; boucles en ordre croissant des indices de S'
+```
+
+| Constante | Valeur | Origine |
+|---|---|---|
+| Plafond | 32 j | Règle R1 ([masses-tests-pas-decouples.md § 2.4](masses-tests-pas-decouples.md#24-pas-maximal--imposé-par-le-forçage-de-mercure)) : 5,3 m à + 100 ans |
+| Diviseur | 2,7 | `P/2,75` donnait 31,98 j à Mercure nominal, donc 16 j par arrondi. Mercure nominal : `C` = 32,58 j |
+| Amplitude de référence, seuil | 10 km ; 1 km | Reflet solaire de Mercure, 9,6 km ; seuil de l'astrophysicist (2026-11-04) |
+| Exposant d'erreur | 8,5 | Loi `~dt^8,5` mesurée en § 2.4 |
+| `e_M` | 0,2056 | Excentricité de Mercure : 0,20563593 à J2000, Standish et Williams (1992), table 1 de [JPL, *Approximate Positions of the Planets*](https://ssd.jpl.nasa.gov/planets/approx_pos.html) (consulté le 2026-11-10), arrondie. Normalisation seule : `F` = 1 à Mercure nominal |
+| Exposant de `F` | 1,5 | Durée du passage au péricentre : `√(r_p³/μ) = (P/2π)(1 − e)^1,5` |
+| `1 au` | `AU_M` = 149 597 870 700 m | IAU 2012, résolution B2 ([constantes.md](constantes.md)) |
+| `ξ₀` | 10 m | Calibré le 2026-11-10 (tableaux ci-dessous). Fenêtre admissible 3,9 à 43 m : Terre–Lune nominale à 32 j sur 16 phases, Lune × 81 à 4 j (8 j : 109 m). 10 m garde une marge ≥ 7 sur `TOL-53` ; à 43 m, Lune × 30 passerait à 16 j sur toutes les phases (15 m) |
+| Plancher | 2⁻¹⁰ j | `DT_MAX_FLOOR_S`, existant |
+
+**Forme du terme des paires.** Vu d'une masse-test lointaine, le dipôle d'une paire liée est nul autour de son
+barycentre, qui se meut lentement. Le premier terme variable est le quadrupôle : accélération `~μ_red a²/d⁴` à la
+pulsation `2n`, d'où un déplacement forcé `∝ μ_red a²/(n² d⁴) = (μ_i μ_k/μ²) a⁵/d⁴`. `ξ_ik` est cette grandeur à
+`d` = 1 au, sans coefficient numérique (absorbé par `ξ₀`). Le facteur `F(e)` reprend la durée du péricentre, comme pour
+le primaire : Lune × 81 (e ≈ 0,5) l'exige, 8 j y donnant 109 m. Le terme du primaire garde sa forme du 2026-11-04 et sa
+calibration ; seul `F(e)` y entre.
+
+**Propriétés.**
+
+- Fonction pure de `S'` et de `p` : déterministe, recalculée à chaque événement, portée par le snapshot.
+- Puissance de deux de jours, `2⁻¹⁰` à 32 j : les temps de grille restent exacts en f64. Garder `level_max` = 31 : un
+  sous-pas de niveau plus court que 1 ms est sans effet, et `check_snapshot` compare ce champ.
+- Plafond 32 j : `dt_max` n'augmente jamais au-delà, même après le retrait de Mercure.
+- Témoin : Mercure `C` = 32,58 j (`F` = 1 tant que `e ≤ 0,2056` ; marge jusqu'à `e` = 0,2147), Terre–Lune nominale
+  `D` = 35,7 à 36,3 j sur 16 phases. Résultat 32 j.
+- Sans primaire : terme des paires seul. Retrait du Soleil : Terre–Lune nominale, 32 j.
+- Coût : `n(n − 1)/2` couples, 91 à 14 corps, 351 à 27, une fois par événement.
+
+**Ce que la règle ignore.**
+
+- La distance réelle des masses-tests aux corps : la calibration vaut pour la population de mesure (ceinture, Kuiper,
+  croiseuses de Mars de périhélie 1,3 à 1,6 au, donc à plus de 0,28 au de l'orbite terrestre). Une masse-test qui passe
+  plus près d'une paire lourde, ou plus près du Soleil, ressent un forçage plus fort (`∝ d⁻⁴`) : **non mesuré**, hors du
+  domaine de `TOL-53`, qui exclut déjà les rencontres proches.
+- Les paires non hiérarchiques : aucun test de sphère de Hill. Un couple lié au sens de `ε` mais non isolé (cas extrêmes
+  à corps géants) est compté quand même : excès de prudence, sans risque.
+- Au-delà de `e` ≈ 0,9, `F` est trop prudent pour une paire : Lune × 1000 (`e` = 0,92) reçoit 1/8 j alors que 1 j suffit
+  (5,3 m). Coût accepté par D61.
+
+**Mesure** (2026-11-10, sonde hors dépôt sur le code de `2aee654`, règle ci-dessus ajoutée dans la sonde). 40 masses-tests
+(20 ceinture, 8 Kuiper, 12 croiseuses de Mars), massif de 14 corps, 1PN actif si le primaire existe. Pour chaque cas,
+`t_e` = T0 + 137,3 j + `k` Δ, `k` = 0 à 7 : Δ = 11 j (une période de Mercure) pour les événements solaires et
+planétaires, Δ = 3,415 j (un mois sidéral) pour la Terre et la Lune ; témoin balayé avec les deux. Écart max sur les
+40 masses-tests à + 20 ans contre la référence `dt_max` = 1 j, ou une référence de pas au plus `dt_règle`/4 si la règle donne moins de 1 j.
+
+| Événement | `dt_max` règle (selon la phase) | Pire écart à la règle | Règle du 2026-11-04, pire écart | Sous-pas/an/masse-test |
 |---|---|---|---|---|
-| Témoin (aucun) | 32 j | 0,29 m | 0,29 m | 14,3 |
-| Retrait de Mercure | 32 j | 0,017 m | 0,017 m | 14,3 |
-| Retrait de Jupiter | 32 j | 0,28 m | 0,28 m | 14,3 |
-| Retrait du Soleil | 32 j | 0,0024 m | 0,0024 m | 12,2 |
-| Jupiter × 10 | 32 j | 0,29 m | 0,29 m | 14,3 |
-| Soleil × 0,75 | 32 j | 0,24 m | 0,24 m | 12,0 |
-| Mercure × 100 | 16 j | 0,025 m | 28,6 m | 23,8 |
-| Mercure × 1000 | 8 j | 0,0094 m | 203 m | 45,7 |
-| Soleil × 1,5 | 8 j | 0,018 m | 43,6 m | 48,4 |
-| Soleil × 2 | 8 j | 3,1 m | 3,3 km | 59,8 |
-| Soleil × 10 | 8 j | 17,9 km, sans convergence (2 j : 2,6 km) | 24 km | 252,7 |
+| Témoin (aucun), 16 phases | 32 j | 0,55 m | 0,55 m (même règle) | 14,3 |
+| Retrait de Mercure | 32 j | 0,019 m | idem | 14,3 |
+| Retrait de Jupiter | 32 j | 0,54 m | idem | 14,3 |
+| Retrait de la Terre | 32 j | 0,54 m | idem | 14,3 |
+| Retrait de la Lune | 32 j | 0,55 m | idem | 14,3 |
+| Retrait du Soleil | 32 j | 0,0071 m | idem | 12,3 |
+| Jupiter × 10 | 32 j | 0,60 m | idem | 14,3 |
+| Soleil × 0,75 | 32 j | 0,23 m | idem | 12,0 |
+| Soleil × 1,25 | 16 j | 0,69 m | idem | 26,2 |
+| Soleil × 1,5 | 8 j | 0,42 m | 99,5 m (16 j à 5 phases sur 8) | 48,6 |
+| Soleil × 1,75 | 8 j (3 phases), 4 j (5) | 0,41 m | 734,6 m | 53,9 ; 93,1 |
+| Soleil × 2 | 4 j | 0,35 m | 44,4 m | 96,3 |
+| Mercure × 100 | 16 j | 0,13 m | idem | 23,8 |
+| Mercure × 1000 | 8 j | 0,0095 m | idem | 45,7 |
+| Lune × 10 | 16 j | 0,11 m | 0,89 m (32 j) | 23,7 |
+| Lune × 30 | 16 j (3 phases), 8 j (5) | 5,1 m | 70 m (32 j) | 23,7 ; 45,7 |
+| Lune × 81 | 4 j | 0,96 m | 298 m (32 j) | 91,3 |
+| Terre × 2 | 8 j | 1,3 m | — (32 j) | 45,7 |
+| Lune × 300 (`e` ≈ 0,78) | 1 j (3 phases), 0,5 j (5) ; réf. 1/8 j | 1,5 m | 524 m (32 j) | 365 ; 730 |
+| Lune × 1000 (`e` ≈ 0,92) | 1/8 j ; réf. 1/32 j | 0,069 m | ~90 m (32 j, une phase) | 2 922 |
+| Soleil × 10 (hors domaine) | 1/4 j | 37 m (2 phases, réf. 1/16 j) | 17,9 km (8 j) | 1 520 |
 
-`TOL-53` vaut 40 m : `TOL-35` ramené de 100 à 20 ans en supposant une croissance en t². Marge 13 au pire de son domaine.
+Pire cas du domaine : 5,1 m (Lune × 30, 16 j), marge 7,8 sur `TOL-53` (40 m). Hors paires lourdes : 1,3 m, marge 30.
+Calibration de `ξ₀` (mêmes balayages, `dt` imposé) :
+
+| Cas | 32 j | 16 j | 8 j | 4 j | 2 j | 1 j |
+|---|---|---|---|---|---|---|
+| Lune × 10 | 0,89 m | 0,11 m | 7,1 × 10⁻³ m | — | — | — |
+| Lune × 30 | 70 m | 15 m | 0,088 m | 7,8 × 10⁻³ m | — | — |
+| Lune × 81 | 298 m | 214 m | 109 m | 0,96 m | 5,5 × 10⁻³ m | — |
+| Lune × 300 (réf. 1/8 j) | 524 m (réf. 1 j) | 270 m (réf. 1 j) | 128 m (réf. 1 j) | 33 m (réf. 1 j) | 11 m | 1,5 m |
+
+`TOL-53` vaut 40 m : `TOL-35` ramené de 100 à 20 ans en supposant une croissance en t².
 
 ## 7. Prédicteurs IAS15
 
@@ -400,11 +499,80 @@ l'échantillon, `t_e` non aligné sur un pas ni un bloc, 1PN actif si le primair
 | T13 | EF-20 | Sans primaire : 1PN réellement coupé sur massifs et masses-tests (mutation : le laisser actif fait échouer T1) ; limiteur actif sur une masse-test en rencontre (compteur de sous-pas) | Exact |
 | T14 | EF-16 | Masse 0, −1, NaN, 2 × 10³³ kg, retrait du dernier corps massif, recouvrement avant P6 | Refus, `state_hash` inchangé |
 | T15 | § 6.2 | Après chaque événement et chaque `restore` : tables du propagateur, gabarit, état massif, magasin | Égalité bit à bit |
-| T16 | § 6.3 | Table de la règle `dt_max` sur les 11 cas (unitaire) ; puis masses-tests à la règle contre `dt_max` = 1 j, + 20 ans, sur le même massif, hors Soleil × 10 | Valeurs exactes ; `TOL-53` |
+| T16 | § 6.3, D61 | (a) Table unitaire U1 à U14 ; (b) scène réelle, 21 événements à `t_e` = T0 + 137,3 j, et le chemin d'événement rend la même valeur ; (c) balayage en phase, masses-tests à la règle contre la référence, + 20 ans (§ 10.1) | (a), (b) valeurs exactes ; (c) `TOL-53` |
 | T17 | ENF-07 | 1PN actif, retrait d'une planète, Jupiter × 2, 100 ans | `TOL-14`, `TOL-12`, `TOL-13` |
 | T18 | § 5.2 | Conditions 1 à 6 de marquage : marquées si vraies, non marquées sinon, simulation non bloquée | Exact |
 
 `TOL-16`, `TOL-17` et `TOL-18` ne sont pas concernées : elles portent sur l'intégrateur, sans événement.
+
+### 10.1 T16 : valeurs exactes de la règle `dt_max`
+
+Assertion exacte sur `dt_max` (égalité de f64, `2^k × DAY_S`). La colonne « brut » (minimum avant arrondi, sans le
+plafond de 32 j) n'est qu'un diagnostic : marge ≥ 1,8 % à la puissance de deux inférieure, la plus faible étant Mercure
+nominal (32,58 j, propriété de la règle du 2026-11-04). Valeurs calculées le 2026-11-10 par la formule du § 6.3 (Python,
+f64), et pour (b) par la sonde Rust sur la scène.
+
+**(a) Unitaire, configurations synthétiques.** Primaire d'indice 0 : Soleil de GM `GM_SUN_M3_PER_S2`, au repos à
+l'origine. `a_M` = 0,387098 au ; `μ_M` = 2,2031868551400003 × 10¹³ m³ s⁻² (valeur des tests existants) ;
+`μ_T` = 4,0 × 10¹⁴ m³ s⁻² (valeur de test, pas une constante physique).
+
+- `circ(μ, a)` : corps en `(a, 0, 0)`, vitesse `(0, √((μ☉ + μ)/a), 0)`.
+- `peri(μ, a, e)` : corps en `(a(1 − e), 0, 0)`, vitesse `(0, √((μ☉ + μ)(1 + e)/(a(1 − e))), 0)`.
+- `pair(μ₁, μ₂, s, e)` : barycentre de la paire en `(1 au, 0, 0)`, vitesse `(0, √((μ☉ + μ₁ + μ₂)/1 au), 0)` ; séparation
+  `s` le long de x, corps 1 à `−s μ₂/(μ₁ + μ₂)`, corps 2 à `+s μ₁/(μ₁ + μ₂)` du barycentre ; vitesse relative
+  `w = √((μ₁ + μ₂)(1 + e)/s)` le long de y, corps 1 à `−w μ₂/(μ₁ + μ₂)`, corps 2 à `+w μ₁/(μ₁ + μ₂)` (péricentre de
+  l'orbite relative). Corps d'indices 1 et 2.
+
+| # | Configuration | Primaire | `dt_max` | Brut |
+|---|---|---|---|---|
+| U1 | `circ(μ_M, a_M)` | 0 | 32 j | 32,58 j |
+| U2 | `circ(100 μ_M, a_M)` | 0 | 16 j | 19,04 j |
+| U3 | `circ(1000 μ_M, a_M)` | 0 | 8 j | 14,52 j |
+| U4 | `peri(μ_M, a_M, 0,2056)` | 0 | 32 j | 32,58 j |
+| U5 | `peri(μ_M, a_M, 0,6)` | 0 | 8 j | 11,64 j |
+| U6 | `peri(100 μ_M, a_M, 0,6)` | 0 | 4 j | 6,80 j |
+| U7 | `peri(10¹⁸, a_M, 0,999999)` | 0 | 2⁻¹⁰ j (plancher) | ~0 |
+| U8 | `pair(μ_T, μ_T/81, 3,844 × 10⁸ m, 0)` | 0 | 32 j | 35,99 j |
+| U9 | `pair(μ_T, μ_T/2,7, 3,844 × 10⁸ m, 0)` | 0 | 16 j | 22,26 j |
+| U10 | `pair(μ_T, μ_T, 3,844 × 10⁸ m, 0)` | 0 | 16 j | 17,92 j |
+| U11 | `pair(μ_T, μ_T, 1,922 × 10⁸ m, 0,5)` | 0 | 8 j | 8,95 j |
+| U12 | U10 sans le Soleil (corps 1 et 2 seuls) | aucun | 16 j | 17,92 j |
+| U13 | U8 sans le Soleil | aucun | 32 j | 35,99 j |
+| U14 | U10, vitesse relative × 3 (paire non liée) | 0 | 32 j | 71,9 j (terme du primaire) |
+
+Les tests existants de `dt_max.rs` restent vrais : sans primaire, corps seul : 32 j ; amplitude 0,5 km : 32 j ; corps non
+lié : 32 j ; résultat puissance de deux.
+
+**(b) Scène réelle**, 14 corps Horizons, T0 = 2026-01-01 00:00 TDB, état coupé à `t_e` = T0 + 137,3 j
+(`cut_massive`), puis l'événement. Indices : 0 Soleil, 1 Mercure, 3 Terre, 4 Lune, 6 Jupiter.
+
+| Événement | `dt_max` | Brut | Terme qui fixe |
+|---|---|---|---|
+| Témoin ; retraits de Mercure, de Jupiter, du Soleil, de la Terre, de la Lune ; Jupiter × 10 ; Soleil × 0,75 | 32 j | ≥ 32 j | Plafond |
+| Soleil × 1,25 | 16 j | 19,58 j | Mercure (`e` = 0,036) |
+| Soleil × 1,5 | 8 j | 14,40 j | Mercure (`e` = 0,196) |
+| Soleil × 1,75 | 8 j | 9,38 j | Mercure (`e` = 0,311) |
+| Soleil × 2 | 4 j | 6,53 j | Mercure (`e` = 0,397) |
+| Soleil × 10 | 1/4 j | 0,432 j | Vénus (`e` = 0,899) |
+| Mercure × 100 | 16 j | 19,04 j | Mercure |
+| Mercure × 1000 | 8 j | 14,52 j | Mercure |
+| Lune × 10 | 16 j | 24,32 j | Paire Terre–Lune |
+| Lune × 30 | 16 j | 17,48 j | Paire Terre–Lune |
+| Lune × 81 | 4 j | 6,74 j | Paire Terre–Lune |
+| Lune × 300 | 1 j | 1,074 j | Paire Terre–Lune |
+| Lune × 1000 | 1/8 j | 0,1375 j | Paire Terre–Lune |
+| Terre × 2 | 8 j | 10,25 j | Paire Terre–Lune |
+
+Pour chaque événement de (b), `apply_massive` rend le même `dt_max` que la fonction appliquée à `S'`.
+
+**(c) Balayage en phase.** Masses-tests : les 40 du § 6.3. `t_e` = T0 + 137,3 j + `k` Δ, `k` = 0 à 7. Δ = 11 j :
+Soleil × 1,5, × 1,75, × 2. Δ = 3,415 j : témoin, Lune × 81, Lune × 300. Pour chaque `t_e`, la règle contre une
+référence de `dt_max` ≤ min(1 j, `dt_règle`/4) : 1 j, sauf Lune × 300 : 1/8 j ; + 20 ans. Critère : `TOL-53` sur les 40
+masses-tests. Mesuré (§ 6.3) : pires écarts 0,42, 0,41, 0,35, 0,55, 0,96 et 1,5 m. Soleil × 10 exclu (hors domaine).
+Lune × 300 (référence à 1/8 j, environ 110 s pour 8 phases) : la suite ordinaire exécute les phases `k` = 0 et 2, une
+par valeur que prend la règle (1 j et 0,5 j) ; les 8 phases sont dans un test lent marqué `#[ignore]`, à rejouer quand la
+règle ou le propagateur change (décision orchestrateur, 2026-11-10).
+Les autres lignes du tableau du § 6.3 peuvent entrer dans un test lent marqué `#[ignore]`.
 
 ## 11. Décisions
 
@@ -418,3 +586,7 @@ physique le tranchent.
 | O-3 | Coût après un Soleil lourd : réalisme contre performance | A. Appliquer la règle `dt_max` : `TOL-53` tenu jusqu'à × 2. Sous-pas par masse-test : × 3,4 à Soleil × 1,5, × 4,2 à × 2, × 18 à × 10 (pas massifs × 21 à × 10). B. Garder 32 j : coût des sous-pas ~× 3 à Soleil × 2 quand même, mais 3,3 km à + 20 ans, `TOL-53` non tenu. C. Retirer des masses-tests après l'événement : perte de contenu | **A (D56)** : règle `dt_max` appliquée, avertissement « précision des masses-tests non garantie » au-delà de Soleil × 2 |
 | O-4 | Saut de date (EF-07) après un événement massif | A. Le saut repart de Horizons, les modifications sont perdues, avec avertissement et confirmation. B. Refus tant que le journal contient un événement. C. Intégrer depuis l'état modifié : jusqu'à 100 ans de calcul | **A (D57)** : avertissement et confirmation, puis le saut repart de Horizons ; les modifications et objets ajoutés ne suivent pas |
 | O-5 | Rendu sans Soleil | A. Noir physique : pas de source, marqueurs seuls. B. Lumière d'appoint marquée non physique | **A (D58)** : noir physique, marqueurs seuls ; rendu hors de ce lot |
+
+**D61 (owner, 2026-11-05), corrige D56** : excentricité de Mercure prise en compte et paires liées couvertes, `TOL-53`
+tenu jusqu'à Soleil × 2, plus de calcul accepté dans ces scénarios. Règle au § 6.3. Les facteurs de coût d'O-3
+(× 3,4 à Soleil × 1,5, × 4,2 à × 2) deviennent × 3,4 et × 6,7 ; Soleil × 10 passe de 8 j à 1/4 j (× 106).

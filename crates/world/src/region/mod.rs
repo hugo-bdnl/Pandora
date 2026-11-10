@@ -16,6 +16,52 @@ pub use analytic::AnalyticRegion;
 pub use frozen::FrozenRegion;
 pub use nbody::{NBodyRegion, NBodySnapshot};
 
+/// Un changement d'un corps massif d'une région N-corps (lot P5b, evenements-corps-massifs.md § 2), désigné par son
+/// indice local AVANT l'événement. Plusieurs changements d'un même événement forment UNE coupe.
+#[derive(Debug, Clone, PartialEq)]
+pub enum MassiveEdit {
+    /// Nouveau GM, m^3/s^2 (fini, > 0). Position et vitesse inchangées (règle de la vitesse conservée, § 4.1).
+    SetGm { local: usize, gm_m3_per_s2: f64 },
+    /// Nouveau rayon, m (fini, > 0). La force ne change pas.
+    SetRadius { local: usize, radius_m: f64 },
+    /// Nouvel état, repère local de la région.
+    SetState { local: usize, state: StateVector },
+    /// Retrait du corps, sans redistribution ni recentrage.
+    Remove { local: usize },
+}
+
+/// Ce que l'application d'un événement massif apprend à l'appelant (le monde met à jour magasin, `locals`, index).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MassiveApplied {
+    /// `(indice local, état exact à t_e avant le changement)` pour chaque `SetState`, dans l'ordre des changements.
+    pub previous_states: Vec<(usize, StateVector)>,
+    /// Indices locaux retirés, croissants.
+    pub removed_locals: Vec<usize>,
+    /// Le primaire de la région a été retiré : la région n'en a plus (1PN coupé).
+    pub primary_removed: bool,
+    /// Corps massifs après l'événement (S'), dans l'ordre de l'état massif : sert au marquage « hors domaine » (D27).
+    pub bodies_after: Vec<pandora_sim::BodyState>,
+    /// Indice du primaire dans `bodies_after`.
+    pub primary_after: Option<usize>,
+    /// Indices (dans `bodies_after`) des corps modifiés par l'événement et non retirés, croissants.
+    pub changed_after: Vec<usize>,
+}
+
+/// Les copies du champ massif d'une région N-corps (evenements-corps-massifs.md § 6.2) : état de l'intégrateur,
+/// table du propagateur de masses-tests et gabarit, chacune en `(GM, rayon)` par corps massif dans l'ordre de l'état.
+/// Une seule source (`S'`), trois copies faites à la même étape : elles doivent être égales bit à bit.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FieldReport {
+    pub state: Vec<(f64, f64)>,
+    pub table: Vec<(f64, f64)>,
+    pub template: Vec<(f64, f64)>,
+    /// Primaire de la table du propagateur, et son 1PN.
+    pub primary: Option<usize>,
+    pub table_1pn: bool,
+    /// 1PN du modèle de forces du massif.
+    pub forces_1pn: bool,
+}
+
 pub trait RegionPropagator: Send {
     fn fidelity(&self) -> Fidelity;
     /// Pour `Provenance::Derived` des états.
@@ -25,6 +71,22 @@ pub trait RegionPropagator: Send {
     /// Repère local de la région.
     fn state(&self, local: usize, t_tdb_s: f64) -> Result<StateVector, WorldError>;
     fn apply(&mut self, change: &Change, local: Option<usize>) -> Result<(), WorldError>;
+    /// Synchronisation dure à `t_e` (le monde y est déjà) et changements de corps massifs, en une seule coupe
+    /// (evenements-corps-massifs.md § 2). Par défaut : refus (régions analytique et figée).
+    ///
+    /// # Errors
+    /// Demande invalide (avant toute coupe : la région est inchangée) ; échec numérique (après la coupe : l'appelant
+    /// restaure un snapshot).
+    fn apply_massive(
+        &mut self,
+        t_e_tdb_s: f64,
+        edits: &[MassiveEdit],
+    ) -> Result<MassiveApplied, WorldError> {
+        let _ = (t_e_tdb_s, edits);
+        Err(invalid(
+            "région sans corps massif dynamique : changement d'un corps massif refusé",
+        ))
+    }
     fn snapshot(&self) -> Box<dyn PropagatorSnapshot>;
     fn restore(&mut self, s: &dyn PropagatorSnapshot) -> Result<(), WorldError>;
     /// Vérifie, sans rien modifier, que `restore(s)` serait accepté (type du snapshot, cohérence avec la région).
@@ -35,6 +97,16 @@ pub trait RegionPropagator: Send {
         Ok(())
     }
     fn hash_into(&self, h: &mut sha2::Sha256);
+    /// Copies du champ massif, pour le contrôle de cohérence (T15) ; `None` hors région N-corps.
+    fn field_report(&self) -> Option<FieldReport> {
+        None
+    }
+    /// Plus ancien instant dont `state` sait rendre l'état (début des sorties denses retenues). Après une
+    /// synchronisation dure l'anneau est vidé : c'est `t_e` (ADR-0022, « Effets » ; l'hôte y ramène l'horloge). `None` :
+    /// pas de limite connue (régions analytique et figée, lisibles partout).
+    fn earliest_readable_tdb_s(&self) -> Option<f64> {
+        None
+    }
     /// Indice local du primaire pour un propagateur qui en a un en propre (région analytique) ; `None` sinon.
     /// Sert à `World::from_parts` pour vérifier la cohérence avec `Region::primary`.
     fn primary_local(&self) -> Option<usize> {

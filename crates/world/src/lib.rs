@@ -13,6 +13,7 @@ pub mod time;
 mod time_travel;
 pub mod world;
 mod world_events;
+mod world_massive;
 
 pub use classify::EventClass;
 pub use error::WorldError;
@@ -26,6 +27,7 @@ pub use snapshots::{SnapshotClass, SnapshotPolicy, SnapshotStats};
 pub use solar_build::{SolarBuild, solar_initial_conditions, test_mass_object};
 pub use time::{SimClock, TimeError, UtcDateTime, tdb_s_to_utc, utc_to_tdb_s};
 pub use world::{AdvanceReport, World, WorldConfig};
+pub use world_massive::{ChangedBody, massive_warnings, warning};
 
 #[cfg(test)]
 mod tests {

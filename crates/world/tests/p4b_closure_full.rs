@@ -10,7 +10,7 @@
 //! | Fermeture des données, sans paramètre non gravitationnel | RÉFÉRENCE 27 corps, massif recalé | paires hors fenêtre, avant ET arrière | `TOL-40` : 3 km | oui |
 //! | Fermeture des données, avec paramètres | idem | idem | `TOL-39` (a) : `1 km + B`, `r_min` avec `DT` | oui |
 //! | Cohérence des fenêtres | PRODUCTION | deux jours consécutifs d'une fenêtre, avant | `TOL-48` : 1 km (+ `B` avec paramètres) | oui |
-//! | Exactitude à T0 | production contre référence depuis le même état | milieu de chaque paire, pire des deux sens | `TOL-38` : p99 <= 1 km, p99,9 <= 3 km, max <= 100 km ; avec paramètres, `TOL-39` (b) : le même barème sur `écart - B` | oui |
+//! | Exactitude à T0 | production contre référence depuis le même état | milieu de chaque paire, pire des deux sens | `TOL-38` : p99 <= 1 km, p99,9 <= 3 km, max <= 100 km ; avec paramètres, `TOL-39` (b) : le même barème sur l'écart BRUT (sans soustraire `B`) | oui |
 //! | Écart à + 1 an | PRODUCTION (14 corps) | astéroïdes sans paramètres, paires hors fenêtre | `TOL-40b` : p99 <= 1,5 km, p99,9 <= 5 km, max <= 200 km | non (information) |
 //! | Écart à + 1 an depuis un T0 dérivé | production contre référence, chacun depuis son état de milieu de paire | 1 milieu sur 10, astéroïdes sans paramètres | seuils de `TOL-40b` | non (information) |
 //!
@@ -95,15 +95,20 @@ const SIGNALLED: [Signalled; 1] = [Signalled {
     note: "solution JPL#318 stockée, JPL#319 servie depuis le 2026-11-03 : pas de re-requête ; cause de l'écart non établie",
 }];
 
-/// La paire `r` est-elle signalée et son écart sous le plafond ?
-fn is_signalled(index: &TestMassIndex, r: &Rec) -> bool {
-    SIGNALLED.iter().any(|s| {
-        s.designation == index.entries[r.obj].designation
+/// La paire `r` de l'objet `designation` est-elle signalée dans `table` et son écart sous le plafond ?
+fn signalled_in(table: &[Signalled], designation: &str, r: &Rec) -> bool {
+    table.iter().any(|s| {
+        s.designation == designation
             && s.tol == r.tol
             && s.lo_tdb_s == r.lo
             && s.hi_tdb_s == r.hi
             && r.gap_m <= s.ceiling_m
     })
+}
+
+/// La paire `r` est-elle signalée et son écart sous le plafond ?
+fn is_signalled(index: &TestMassIndex, r: &Rec) -> bool {
+    signalled_in(&SIGNALLED, &index.entries[r.obj].designation, r)
 }
 
 fn perturber_designations() -> Vec<String> {
@@ -313,7 +318,10 @@ fn check_mid_gaps(index: &TestMassIndex, mids: &[MidRec], reference_recs: &[Rec]
             TOL_38_P999_M / 1000.0,
             TOL_38_MAX_M / 1000.0
         );
-        if label.contains("écart brut") {
+        // `TOL-39` (b) s'applique à l'écart BRUT (tolerances.md, lecture (b) revue le 2026-11-04) : ni le produit ni la
+        // référence n'ont de force non gravitationnelle, `B` ne décrit rien dans cette différence. L'écart moins `B`
+        // reste imprimé, en information.
+        if label.contains("écart - B") {
             continue;
         }
         for (name, v, limit) in [
@@ -736,4 +744,66 @@ fn the_signalled_exception_is_bound_to_its_pair() {
     assert_eq!(s.lo_tdb_s, 6_756.5 * DAY_S);
     assert_eq!(s.hi_tdb_s, 7_121.5 * DAY_S);
     assert_eq!(s.ceiling_m, 1_400.0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pair(tol: Tol, lo: f64, hi: f64, gap_m: f64) -> Rec {
+        Rec {
+            obj: 0,
+            lo,
+            hi,
+            backward: false,
+            tol,
+            gap_m,
+            bound_m: 0.0,
+            bound0_m: 0.0,
+            r_min_au: f64::NAN,
+        }
+    }
+
+    /// `is_signalled` : seule la paire exacte de 137052, au seuil `TOL-39`, sous le plafond de 1 400 m.
+    #[test]
+    fn only_the_exact_pair_of_the_exact_object_under_its_ceiling_is_signalled() {
+        let s = &SIGNALLED[0];
+        let table = &SIGNALLED[..];
+        let exact = |gap_m| pair(s.tol, s.lo_tdb_s, s.hi_tdb_s, gap_m);
+        assert!(signalled_in(table, "137052", &exact(1_326.8)));
+        // Au plafond (inclus) et au-dessus : non signalée (écart > 1 400 m).
+        assert!(signalled_in(table, "137052", &exact(1_400.0)));
+        assert!(!signalled_in(table, "137052", &exact(1_400.1)));
+        assert!(!signalled_in(table, "137052", &exact(5_000.0)));
+        // Autre objet, même paire.
+        assert!(!signalled_in(table, "99942", &exact(1_300.0)));
+        // Même objet, autre paire (borne basse, borne haute décalées d'un jour).
+        let day = DAY_S;
+        assert!(!signalled_in(
+            table,
+            "137052",
+            &pair(s.tol, s.lo_tdb_s + day, s.hi_tdb_s, 1_300.0)
+        ));
+        assert!(!signalled_in(
+            table,
+            "137052",
+            &pair(s.tol, s.lo_tdb_s, s.hi_tdb_s + day, 1_300.0)
+        ));
+        assert!(!signalled_in(
+            table,
+            "137052",
+            &pair(s.tol, s.lo_tdb_s - day, s.hi_tdb_s - day, 1_300.0)
+        ));
+        // Même objet, même paire, autre seuil.
+        for other in [Tol::T40, Tol::T48, Tol::T48With39] {
+            assert!(
+                !signalled_in(
+                    table,
+                    "137052",
+                    &pair(other, s.lo_tdb_s, s.hi_tdb_s, 1_300.0)
+                ),
+                "{other:?}"
+            );
+        }
+    }
 }
