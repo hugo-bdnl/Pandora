@@ -25,14 +25,14 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
 
 ## En cours
 
-Aucun lot ouvert. Clos le 2026-11-10 : P5b, P5c (poussés) et **P5d** (`set-fidelity` entre N-corps, analytique et
-figé ; restauration entre types de propagateur ; hôte : `Submit`, `Cancel`, `SubmitNow` ; notices vers le bandeau ;
-plan exécuté `docs/architecture/plan-p5d.md` ; commité, non poussé). P5 est complet. Revue P5d : un défaut majeur
-(lecture d'une région née à `t_e` avant `t_e`) corrigé et recontrôlé ; points mineurs en suivi.
+**P6 (contacts, apparition, impacts et fusions ; CA-43 à CA-45)** ouvert le 2026-11-11. Étape en cours : plan de lot
+par `solution-architect` (`docs/architecture/plan-p6.md`), puis tests d'abord et implémentation par `physics-dev`.
+Aucun point bloquant. P5 complet (P5b, P5c, P5d clos et poussés, `31a2a47`).
 
 ## Suite de P5 puis prochains lots
 
-- **Prochain : P6** contacts et fusions (CA-45 ; masse-test entrant dans le Soleil non signalée ; refuser une fusion EF-25 sans GM).
+- P6 : points connus à couvrir : masse-test entrant dans le Soleil non signalée ; refuser une fusion EF-25 sans GM ;
+  lever le refus O-2 (recouvrement) ; mesure CA-45. Ensuite P8 (scénarios), Q4 (banc long), U1 à U3.
   Produit non démarrable tant que `Catalog::new` (U2), `CameraRig::new` (U1) et `Ui::new` (U2) sont `unimplemented!`.
 - U2, CA-80, CA-61 : voir `docs/SUIVIS.md`.
 
