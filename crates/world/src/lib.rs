@@ -12,8 +12,11 @@ pub mod solar_build;
 pub mod time;
 mod time_travel;
 pub mod world;
+mod world_advance;
+mod world_contacts;
 mod world_events;
 mod world_fidelity;
+mod world_field;
 mod world_massive;
 
 pub use classify::EventClass;
@@ -22,12 +25,14 @@ pub use event_status::{EventStatus, JumpLoss, MASSIVE_UNSUPPORTED_KEY, ReplaySli
 pub use frame_state::{FrameState, ObjectSample};
 pub use host::{HostCommand, HostHandle, HostNotice, spawn};
 pub use region::{
-    AnalyticRegion, FrozenRegion, NBodyRegion, NBodySnapshot, PropagatorSnapshot, RegionPropagator,
+    AnalyticRegion, ContactResolution, FrozenRegion, NBodyRegion, NBodySnapshot, Occurrence,
+    PropagatorSnapshot, RegionPropagator,
 };
 pub use snapshots::{SnapshotClass, SnapshotPolicy, SnapshotStats};
 pub use solar_build::{SolarBuild, solar_initial_conditions, test_mass_object};
 pub use time::{SimClock, TimeError, UtcDateTime, tdb_s_to_utc, utc_to_tdb_s};
 pub use world::{AdvanceReport, World, WorldConfig};
+pub use world_contacts::SIMULATION_SEQ_BASE;
 pub use world_massive::{ChangedBody, massive_warnings, warning};
 
 #[cfg(test)]

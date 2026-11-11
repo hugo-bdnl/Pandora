@@ -43,15 +43,21 @@ fn ctx<'a>(registries: &'a Registries, objects: &'a ObjectStore) -> EventContext
 }
 
 #[test]
-fn the_builtin_registry_holds_the_three_event_types() {
+fn the_builtin_registry_holds_the_five_event_types() {
     let r = builtin().unwrap();
     let kinds: BTreeSet<String> = r.events.kinds().map(|k| k.0.clone()).collect();
     assert_eq!(
         kinds,
-        ["modify-body", "remove-body", "set-fidelity"]
-            .map(str::to_owned)
-            .into_iter()
-            .collect()
+        [
+            "impact",
+            "modify-body",
+            "remove-body",
+            "set-fidelity",
+            "spawn-body",
+        ]
+        .map(str::to_owned)
+        .into_iter()
+        .collect()
     );
     let t = r.events.get(&kind()).expect("set-fidelity enregistré");
     assert_eq!(t.kind(), kind());

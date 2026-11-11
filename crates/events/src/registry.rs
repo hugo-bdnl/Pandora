@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use pandora_model::{CategoryRegistry, ObjectId, ObjectStore, StateVector};
 
+use crate::aim::AimQuery;
 use crate::change::EventOutcome;
 use crate::envelope::EventKind;
 use crate::error::EventError;
@@ -22,6 +23,16 @@ pub struct EventContext<'a> {
 
 pub trait StateLookup {
     fn state(&self, id: ObjectId) -> Option<StateVector>;
+
+    /// État initial d'un projectile visé (EF-23, ADR-0023 point 5), dans le repère local de la région de la cible, à
+    /// `ctx.t_tdb_s`. Défaut : [`EventError::AimUnavailable`] (aucun implémenteur existant n'est cassé).
+    ///
+    /// # Errors
+    /// `AimUnavailable` sans bac à sable ; `AimFailed` si la visée n'aboutit pas (motif en clair).
+    fn aimed_state(&self, query: &AimQuery) -> Result<StateVector, EventError> {
+        let _ = query;
+        Err(EventError::AimUnavailable)
+    }
 }
 
 pub trait EventType: Send + Sync {

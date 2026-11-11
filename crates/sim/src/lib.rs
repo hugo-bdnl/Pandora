@@ -5,6 +5,7 @@
 //! (masses-tests en pas découplés). `collision` (P6) reste un squelette de L0.
 #![forbid(unsafe_code)]
 
+pub mod aim;
 pub mod coefficients;
 pub mod collision;
 pub mod compensated_sum;

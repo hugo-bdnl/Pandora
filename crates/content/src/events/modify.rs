@@ -17,7 +17,8 @@
 //! facultatif comme `state`, mais l'un des deux au moins est exigé. Le type produit `SetState` et `SetProperty`.
 //!
 //! - MASSE-TEST (ADR-0022) : changer sa masse ne lui donne AUCUNE gravité (EF-03, D55) ; la grandeur sert au bilan d'un
-//!   impact.
+//!   impact. `mass` et `gm` restent COUPLÉS (A5, lot P6d1) : écrire l'un écrit l'autre (`gm = G m`), dans le même
+//!   événement ; les deux ensemble sont refusés.
 //! - CORPS MASSIF (lot P5b, evenements-corps-massifs.md) : `mass` devient un `SetProperty` de GM, `mu = G m` (EF-16),
 //!   sous le plancher de 1 kg (décision O-1) ; `gm` est admis tel quel (jamais nul) ; `radius` change le rayon seul
 //!   `mass` et `gm` ensemble : refusé. Le changement de masse écrit aussi, DANS LE MÊME événement, les grandeurs
@@ -143,6 +144,38 @@ fn massive_property(prop: &PropertyChange) -> Result<(PropertyKey, f64, Unit), E
     })
 }
 
+/// Condition d'A5 (impacts.md § Masse d'impact) : sur une masse-test, `mass` écrit aussi `gm = G m` et un `gm` > 0
+/// écrit aussi `mass = gm / G`, dans le même événement ; l'invariant `|gm - G mass| <= 4 eps gm` tient donc après
+/// chaque modification. Un `gm` nul n'écrit pas de masse : il signifie « pas de GM connu » (la masse d'impact retombe
+/// alors sur `G × mass`, impacts.md) et une masse nulle est hors des bornes de saisie.
+fn coupled_test_mass_properties(
+    mut properties: Vec<PropertyChange>,
+) -> Result<Vec<PropertyChange>, EventError> {
+    let value_of = |key: &str| properties.iter().find(|q| q.key == key).map(|q| q.value_si);
+    let derived = match (value_of(keys::MASS), value_of(keys::GM)) {
+        (Some(mass), None) => Some((
+            keys::GM,
+            GRAVITATIONAL_CONSTANT_M3_PER_KG_S2 * mass,
+            Unit::M3PerS2,
+        )),
+        (None, Some(gm)) if gm > 0.0 => Some((
+            keys::MASS,
+            gm / GRAVITATIONAL_CONSTANT_M3_PER_KG_S2,
+            Unit::Kg,
+        )),
+        _ => None,
+    };
+    if let Some((key, value_si, unit)) = derived {
+        bounds::check_property(key, value_si, unit)?;
+        properties.push(PropertyChange {
+            key: key.to_owned(),
+            value_si,
+            unit,
+        });
+    }
+    Ok(properties)
+}
+
 impl EventType for ModifyBody {
     fn kind(&self) -> EventKind {
         EventKind(KIND.to_owned())
@@ -152,13 +185,21 @@ impl EventType for ModifyBody {
         SCHEMA_VERSION
     }
 
-    /// Forme seulement : la cible peut n'exister qu'après un événement antérieur du journal (`apply` la contrôle).
+    /// Forme, plus le plancher de 1 kg (O-1) si la cible est déjà un corps massif du magasin : la masse ou le GM sous
+    /// le plancher est refusé dès la saisie (suivi de revue P5b). La cible peut n'exister qu'après un événement
+    /// antérieur du journal : inconnue ici, elle n'est contrôlée qu'à `apply`.
     fn validate(
         &self,
         payload: &serde_json::Value,
-        _ctx: &EventContext<'_>,
+        ctx: &EventContext<'_>,
     ) -> Result<(), EventError> {
-        parse(payload).map(|_| ())
+        let p = parse(payload)?;
+        if dynamic_role(ctx, ObjectId(p.object)).is_ok_and(|role| role == DynamicsRole::Massive) {
+            for prop in &p.properties {
+                bounds::check_property_for(true, &prop.key, prop.value_si, prop.unit)?;
+            }
+        }
+        Ok(())
     }
 
     fn apply(
@@ -177,12 +218,11 @@ impl EventType for ModifyBody {
         if let Some(state) = p.state {
             changes.push(Change::SetState { id, state });
         }
-        if role == DynamicsRole::Massive
-            && p.properties.iter().any(|q| q.key == keys::MASS)
+        if p.properties.iter().any(|q| q.key == keys::MASS)
             && p.properties.iter().any(|q| q.key == keys::GM)
         {
             return Err(EventError::InvalidPayload(
-                "mass et gm désignent la même grandeur d'un corps massif".to_owned(),
+                "mass et gm désignent la même grandeur d'un corps dynamique".to_owned(),
             ));
         }
         if role != DynamicsRole::Massive && p.radius_law.is_some() {
@@ -192,7 +232,12 @@ impl EventType for ModifyBody {
         }
         let explicit_radius = p.properties.iter().any(|q| q.key == keys::RADIUS);
         let mut new_gm = None;
-        for prop in p.properties {
+        let properties = if role == DynamicsRole::TestMass {
+            coupled_test_mass_properties(p.properties)?
+        } else {
+            p.properties
+        };
+        for prop in properties {
             let (key, value_si, unit) = if role == DynamicsRole::Massive {
                 massive_property(&prop)?
             } else {

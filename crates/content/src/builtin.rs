@@ -6,13 +6,14 @@ use pandora_events::{EventError, EventRegistry, Registries};
 use pandora_model::CategoryRegistry;
 
 use crate::categories::{Asteroid, DwarfPlanet, Moon, Planet, Star, TestMass};
-use crate::events::{ModifyBody, RemoveBody, SetFidelity};
+use crate::events::{Impact, ModifyBody, RemoveBody, SetFidelity, SpawnBody};
 
 /// Registres livrés.
 ///
 /// Catégories : celles du système solaire de `data/bodies/` (étoile, planète, lune, planète naine, astéroïde) et la
-/// masse-test. `Spawned` (apparition, lot P6) n'est pas encore enregistrée. Événements : `modify-body` et `remove-body`
-/// (lots P5a à P5c) et `set-fidelity` (lot P5d) ; `impact` et `spawn-body` restent à venir (lot P6).
+/// masse-test ; il n'y a pas de catégorie `spawned` (C2 du plan P6 : un corps créé prend une catégorie existante).
+/// Événements : `modify-body` et `remove-body` (lots P5a à P5c), `set-fidelity` (lot P5d), `spawn-body` (lot P6d1) et
+/// `impact` (lot P6c2, origine `Simulation`).
 ///
 /// # Errors
 /// Un doublon d'identifiant (jamais, par construction).
@@ -28,7 +29,9 @@ pub fn builtin() -> Result<Registries, EventError> {
     let events = EventRegistry::new()
         .register(Arc::new(ModifyBody))?
         .register(Arc::new(RemoveBody))?
-        .register(Arc::new(SetFidelity))?;
+        .register(Arc::new(SetFidelity))?
+        .register(Arc::new(SpawnBody))?
+        .register(Arc::new(Impact))?;
     Ok(Registries { categories, events })
 }
 
@@ -40,7 +43,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_builtin_registries_hold_the_solar_categories_and_the_test_mass_events() {
+    fn the_builtin_registries_hold_the_solar_categories_and_the_body_events() {
         let r = builtin().expect("registres");
         let roles: Vec<(String, DynamicsRole)> = r
             .categories
@@ -51,12 +54,18 @@ mod tests {
         assert!(roles.contains(&("test_mass".to_owned(), DynamicsRole::TestMass)));
         assert!(roles.contains(&("star".to_owned(), DynamicsRole::Massive)));
         assert!(r.categories.get(&CategoryId::new("spawned")).is_none());
-        for kind in ["modify-body", "remove-body", "set-fidelity"] {
+        for kind in [
+            "modify-body",
+            "remove-body",
+            "set-fidelity",
+            "spawn-body",
+            "impact",
+        ] {
             assert!(
                 r.events.get(&EventKind(kind.to_owned())).is_some(),
                 "{kind}"
             );
         }
-        assert_eq!(r.events.kinds().count(), 3);
+        assert_eq!(r.events.kinds().count(), 5);
     }
 }

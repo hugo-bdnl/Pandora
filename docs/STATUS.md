@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-11 (P6 ouvert, vague 1 close)_
+_Mis à jour : 2026-11-12 (P6 : vagues 1 à 3 closes)_
 
 ## Phase
 
@@ -27,9 +27,14 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
 
 **P6 (contacts, apparition, impacts et fusions ; CA-43 à CA-45)** ouvert le 2026-11-11, plan `docs/architecture/plan-p6.md`
 (cinq vagues), ADR-0023 accepté (D63), masse inconnue = absorption (D62), avis de physique A1 à A5 intégré (`TOL-54`).
-- Vague 1 close : P6a (lois d'impact, rapport) et P6b (détection des contacts dans `sim`), revus, barrière 1061/1061.
-- Prochaine : vague 2, `physics-dev` × 2 : P6c1 (région : survenues, résolution, ajout massif) et P6d1 (apparition,
-  visée). Puis vague 3 (P6c2, P6e1), 4 (P6d2, P6e2), 5 (P6f : CA-45, CA-23, démo EF-30). Aucun point bloquant.
+- Vague 1 close et poussée : P6a (lois d'impact, rapport), P6b (détection des contacts dans `sim`).
+- Vagues 2 et 3 closes (commitées, non poussées) : P6c1 (région : survenues, résolution, ajout massif), P6d1
+  (`spawn-body`, visée), P6c2 (monde : impact d'origine simulation, fusion, absorption, levée d'O-2), P6e1 (entrées de
+  Roche dans `sim`). Trois revues, défauts majeurs corrigés ; barrière 1169/1169. Contact Terre–Lune réel après Soleil
+  × 1,75 et × 2 : `TOL-53` restreint aux phases sans contact massif.
+- Prochaine : vague 4, P6d2 (branchement de la visée, `physics-dev` Sonnet) et P6e2 (`tidal-warning`, `physics-dev`
+  en Fable 5.2 : essai owner, comparer durée, tokens, défauts de revue). Puis vague 5 (P6f : CA-45, CA-23, démo EF-30).
+  Aucun point bloquant.
 
 ## Suite de P5 puis prochains lots
 

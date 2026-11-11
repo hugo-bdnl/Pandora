@@ -3,8 +3,9 @@
 //!
 //! Journal d'événements (lot P5a, ADR-0021) : un snapshot du monde porte, en plus du magasin et d'un snapshot par
 //! propagateur, le curseur du journal (`applied`), la correspondance indice local -> objet de chaque région (`locals`) et
-//! les régions ; `index` est recalculé à la restauration. Le journal lui-même appartient au monde : `rewind_to` ne le
-//! change pas, les événements se rejouent à la ré-avance. Seuls `cancel` et `submit` rétroactif (`world_events.rs`) et un
+//! les régions ; `index` est recalculé à la restauration. Le journal lui-même appartient au monde : `rewind_to` ne
+//! change pas les événements de l'utilisateur, qui se rejouent à la ré-avance ; il retire les événements de simulation
+//! d'après le curseur restauré (les impacts), que la ré-avance redétecte (lot P6c2). Seuls `cancel` et `submit` rétroactif (`world_events.rs`) et un
 //! saut confirmé le modifient.
 
 use std::sync::Arc;
@@ -111,7 +112,8 @@ impl World {
     /// il ne le casse pas. Les snapshots postérieurs à `t_tdb_s` sont oubliés (la ligne du temps repart de là).
     /// `t_tdb_s` égal à l'instant courant ne fait rien. Aller vers le futur n'est pas un retour : refusé.
     ///
-    /// Le journal n'est pas touché (ADR-0021, D53) : les événements d'époque <= `t_tdb_s` sont rejoués par la
+    /// Le journal de l'utilisateur n'est pas touché (ADR-0021, D53) ; les événements de simulation d'après le curseur
+    /// restauré en sont retirés et redétectés (règle 8). Les événements d'époque <= `t_tdb_s` sont rejoués par la
     /// ré-intégration (l'état à `t_e` exact est donc APRÈS l'événement), ceux d'après restent planifiés.
     ///
     /// # Errors
@@ -127,6 +129,10 @@ impl World {
             match self.restore_snapshot(&snapshot) {
                 Ok(()) => {
                     self.snapshots.truncate_after(t_tdb_s);
+                    // Les impacts d'après le curseur restauré sont des conséquences : retirés, la ré-avance les
+                    // redétecte (ADR-0021 règle 8, ADR-0023 point 4).
+                    self.prune_simulation_events();
+                    self.prune_statuses();
                     return self.advance_to(t_tdb_s).map(|_| ());
                 }
                 Err(e) => last_refusal = Some(e),
@@ -213,6 +219,11 @@ impl World {
         self.time_tdb_s = snapshot.t_tdb_s;
         self.applied = snapshot.applied;
         self.prune_statuses();
+        // Le rayon et la masse d'impact des masses-tests viennent du magasin (C4 du plan P6), que le snapshot du
+        // propagateur ne porte pas : sans cette recopie, le rejeu détecterait les contacts d'un point sans rayon.
+        for rank in 0..self.engines.len() {
+            self.sync_contact_props(rank)?;
+        }
         Ok(())
     }
 
@@ -340,6 +351,7 @@ impl World {
         // Les compteurs ne reculent jamais : un `EventId` ou un `ObjectId` d'avant le saut ne désigne rien après lui.
         fresh.next_event_id = self.next_event_id;
         fresh.next_seq = self.next_seq;
+        fresh.next_simulation_seq = self.next_simulation_seq;
         fresh.next_runtime_object_id = fresh
             .next_runtime_object_id
             .max(self.next_runtime_object_id);

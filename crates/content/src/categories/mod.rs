@@ -4,7 +4,6 @@ pub mod asteroid;
 pub mod dwarf_planet;
 pub mod moon;
 pub mod planet;
-pub mod spawned;
 pub mod star;
 pub mod test_mass;
 
@@ -16,7 +15,6 @@ pub use asteroid::Asteroid;
 pub use dwarf_planet::DwarfPlanet;
 pub use moon::Moon;
 pub use planet::Planet;
-pub use spawned::Spawned;
 pub use star::Star;
 pub use test_mass::TestMass;
 

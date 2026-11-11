@@ -4,8 +4,8 @@
 //!
 //! Lot P5a : catégories du système solaire et masse-test, événements `modify-body` et `remove-body`. Lot P5c : lois de
 //! rayon (EF-17) et relations d'étoiles (`stellar`, EF-18, EF-19) appliquées par `modify-body`. Lot P5d : événement
-//! `set-fidelity`. Restent `unimplemented!` : la catégorie `spawned`, les événements `impact` et `spawn-body` et les
-//! lois d'impact (`impact/`) : lot P6.
+//! `set-fidelity`. Lot P6 : lois d'impact (`impact/`) et événement `spawn-body` ; la catégorie `spawned` est supprimée (un corps créé
+//! prend une catégorie existante, plan-p6.md C2). Reste `unimplemented!` : l'événement `impact`.
 #![forbid(unsafe_code)]
 
 pub mod bounds;

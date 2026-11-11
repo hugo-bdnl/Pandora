@@ -509,9 +509,10 @@ fn the_radius_law_is_checked() {
             "{law}"
         );
     }
-    // Une masse-test sans loi garde le comportement de P5a : la grandeur seule.
+    // Une masse-test sans loi garde le comportement de P5a (ni rayon ni état), plus le GM couplé à la masse
+    // (A5, lot P6d1) : deux grandeurs, `mass` puis `gm`.
     let out = apply(&r, &s, &mass_payload(TEST_MASS, 1.0e12, json!({}))).unwrap();
-    assert_eq!(out.changes.len(), 1);
+    assert_eq!(out.changes.len(), 2);
 }
 
 #[test]

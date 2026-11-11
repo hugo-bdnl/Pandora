@@ -4,6 +4,7 @@
 //! | Test | Critère (plan § S3) |
 //! |---|---|
 //! | `c8_every_refusal_is_skipped_with_a_named_reason_and_leaves_the_hash_unchanged` | 8 |
+//! | `c8_an_overlap_on_the_way_to_nbody_is_applied_and_becomes_an_impact_at_te` | 8, C10 (lot P6c2) : recouvrement = impact à `t_e` |
 //! | `c8_a_set_fidelity_with_other_changes_is_refused_as_a_whole` | 8 (`SetFidelity` accompagné d'autres changements) |
 //! | `a_rebuilt_nbody_region_is_the_standalone_one_with_te_as_grid_origin_and_the_d61_dt_max` | décision S3 (`t_g = t_e`, D61) |
 //! | `the_report_warns_when_the_level_is_not_modelled` | `event-warning-fidelity-not-modelled` |
@@ -16,6 +17,7 @@ mod support;
 use p5a_common::{Fixture, config, default_policy, t, tm_ids};
 use p5d_fidelity_common::*;
 use pandora_data::testmasses::{TestMassSet, load_index_of};
+use pandora_events::EventOrigin;
 use pandora_model::galactic::solar_system_origin;
 use pandora_model::{DynamicsRole, EventId, Fidelity, ObjectId, ObjectStore, RegionId};
 use pandora_sim::constants::{DAY_S, DEFAULT_EPS};
@@ -121,7 +123,8 @@ fn c8_every_refusal_is_skipped_with_a_named_reason_and_leaves_the_hash_unchanged
         Fidelity::Analytic,
         "world-fidelity-no-primary",
     );
-    // Vers N-corps : primaire hors de l'indice 0, sans corps massif, objet statique, recouvrement.
+    // Vers N-corps : primaire hors de l'indice 0, sans corps massif, objet statique (le recouvrement n'est plus refusé :
+    // `c8_an_overlap_on_the_way_to_nbody_is_applied_and_becomes_an_impact_at_te`).
     assert_refused(
         "primaire hors de l'indice 0",
         &frozen_fictitious(|s| s.bodies.swap(0, 1)),
@@ -158,25 +161,43 @@ fn c8_every_refusal_is_skipped_with_a_named_reason_and_leaves_the_hash_unchanged
         Fidelity::NBody,
         "world-fidelity-static-object",
     );
+}
+
+/// C10, lot P6c2 : un recouvrement au retour en N-corps n'est plus refusé (`world-event-overlap` levé, décision O-2) : le
+/// changement de niveau est appliqué, et le contact à `t_e` devient un impact de simulation, appliqué après lui.
+#[test]
+fn c8_an_overlap_on_the_way_to_nbody_is_applied_and_becomes_an_impact_at_te() {
     let planet_in_star = |s: &mut Sys| s.bodies[1].state.position_m = [1.0e8, 0.0, 0.0];
-    assert_refused(
-        "planète dans l'étoile",
-        &frozen_fictitious(planet_in_star),
-        1,
-        Fidelity::NBody,
-        "world-event-overlap",
-    );
     let speck_in_planet = |s: &mut Sys| {
         let p = s.bodies[1].state.position_m;
         s.bodies[2].state.position_m = [p[0] + 1.0e6, p[1], p[2]];
     };
-    assert_refused(
-        "masse-test dans la planète",
-        &frozen_fictitious(speck_in_planet),
-        1,
-        Fidelity::NBody,
-        "world-event-overlap",
-    );
+    // (étiquette, édition, survivant, absorbé) : étoile = 100, planète = 101, première masse-test = 110.
+    type Edit<'a> = (&'a str, &'a dyn Fn(&mut Sys), u64, u64);
+    let cases: [Edit; 2] = [
+        ("planète dans l'étoile", &planet_in_star, 100, 101),
+        ("masse-test dans la planète", &speck_in_planet, 101, 110),
+    ];
+    for (label, edit, survivor, absorbed) in cases {
+        let mut w = frozen_fictitious(edit)();
+        let e = submit_level(&mut w, 1, Fidelity::NBody, 2.0e6);
+        w.advance_to(5.0e6).unwrap();
+        assert_eq!(status(&w, e), EventStatus::Applied, "{label}");
+        assert_eq!(w.regions()[1].fidelity, Fidelity::NBody, "{label}");
+        let impacts: Vec<_> = w
+            .event_log()
+            .iter()
+            .filter(|x| x.origin == EventOrigin::Simulation)
+            .collect();
+        assert_eq!(impacts.len(), 1, "{label} : un impact, {impacts:?}");
+        let impact = impacts[0];
+        assert_eq!(impact.kind.0, "impact", "{label}");
+        assert_eq!(impact.epoch_tdb_s, 2.0e6, "{label} : époque = t_e");
+        assert_eq!(impact.payload["target"], survivor, "{label} : survivant");
+        assert_eq!(impact.payload["projectile"], absorbed, "{label} : absorbé");
+        assert_eq!(status(&w, impact.id), EventStatus::Applied, "{label}");
+        assert!(w.objects().get(ObjectId(absorbed)).is_none(), "{label}");
+    }
 }
 
 #[test]

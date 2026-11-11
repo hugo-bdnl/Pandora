@@ -1,0 +1,278 @@
+//! Contacts du monde (lot P6c2 ; ADR-0023 points 1 et 4, ADR-0021 règle 8, ADR-0022 point 1) : rôle de survie des deux
+//! corps d'un contact, insertion de l'événement `impact` d'origine `Simulation`, retrait des événements de simulation
+//! au retour arrière, copie des propriétés de contact des masses-tests vers le propagateur. Méthodes de [`World`].
+//!
+//! Un événement de simulation est une CONSÉQUENCE, pas une entrée : l'état reste une fonction pure de (ancre, journal
+//! de l'utilisateur). Il est inséré quand la région rend un contact confirmé (`record_impact`), appliqué au tour
+//! suivant de la boucle d'avance (`world_advance.rs`), retiré avec tout ce qui le suit quand le monde revient avant lui
+//! (`prune_simulation_events`) puis redétecté à la ré-avance. Son `seq` est dans la bande haute (`SIMULATION_SEQ_BASE`) :
+//! à époque égale l'utilisateur passe d'abord.
+
+use pandora_events::{Change, EventEnvelope, EventKey, EventKind, EventOrigin};
+use pandora_model::{CategoryId, DynamicsRole, EventId, Fidelity, ObjectId, PropertyKey, keys};
+use pandora_sim::Contact;
+use pandora_sim::testmass::TestMassProps;
+use pandora_sim::tidal::impact_mass_m3_per_s2;
+
+use crate::error::WorldError;
+use crate::event_status::EventStatus;
+use crate::region::{contact_props_of, invalid};
+use crate::world::{AdvanceReport, World};
+
+/// Début de la bande des `seq` des événements de simulation (ADR-0023 point 4) : l'utilisateur passe d'abord à époque
+/// égale (le `seq` de l'utilisateur part de 0 et reste sous cette borne).
+pub const SIMULATION_SEQ_BASE: u64 = 1 << 63;
+/// `EventKind` de l'événement d'impact (`pandora_content::events::impact::KIND`) ; `world` n'importe pas `content`.
+const IMPACT_KIND: &str = "impact";
+/// Version du schéma de la charge utile quand aucun registre n'est branché.
+const IMPACT_SCHEMA_VERSION_FALLBACK: u32 = 1;
+
+/// Ce qui ordonne les deux corps d'un contact pour le rôle de survie.
+struct SurvivalRank {
+    id: ObjectId,
+    primary: bool,
+    massive: bool,
+    /// Masse d'impact, m^3/s^2 ; 0 si inconnue.
+    mu: f64,
+}
+
+impl SurvivalRank {
+    /// Vrai si `self` survit face à `other` : primaire, puis massif devant masse-test, puis `μ` le plus grand, puis plus
+    /// petit `ObjectId` (impacts.md § Rôles et masse d'impact).
+    fn survives(&self, other: &Self) -> bool {
+        if self.primary != other.primary {
+            return self.primary;
+        }
+        if self.massive != other.massive {
+            return self.massive;
+        }
+        match self.mu.total_cmp(&other.mu) {
+            std::cmp::Ordering::Equal => self.id < other.id,
+            std::cmp::Ordering::Greater => true,
+            std::cmp::Ordering::Less => false,
+        }
+    }
+}
+
+impl World {
+    fn survival_rank(&self, rank: usize, id: ObjectId) -> Result<SurvivalRank, WorldError> {
+        let object = self.store.get(id).ok_or(WorldError::Model(
+            pandora_model::ModelError::UnknownObject(id),
+        ))?;
+        let massive = self
+            .categories
+            .get(&object.category)
+            .is_some_and(|c| c.dynamics_role() == DynamicsRole::Massive);
+        let quantity = |key: &str| {
+            object
+                .properties
+                .get(&PropertyKey::new(key))
+                .map_or(0.0, |q| q.value_si)
+        };
+        Ok(SurvivalRank {
+            id,
+            primary: self.regions[rank].primary == Some(id),
+            massive,
+            mu: impact_mass_m3_per_s2(quantity(keys::GM), quantity(keys::MASS)).unwrap_or(0.0),
+        })
+    }
+
+    /// Rôle de SURVIE (C9, A3, impacts.md § Rôles) : `(survivant = Payload.target, absorbé = Payload.projectile)`.
+    /// Primaire, puis massif face à masse-test, puis `μ` le plus grand, puis plus petit `ObjectId`. La cible des LOIS
+    /// est choisie par `impact_report` (lot P6a), pas ici.
+    ///
+    /// # Errors
+    /// Un des deux objets n'est pas au magasin.
+    pub(crate) fn impact_roles(
+        &self,
+        rank: usize,
+        a: ObjectId,
+        b: ObjectId,
+    ) -> Result<(ObjectId, ObjectId), WorldError> {
+        let (ra, rb) = (self.survival_rank(rank, a)?, self.survival_rank(rank, b)?);
+        Ok(if ra.survives(&rb) { (a, b) } else { (b, a) })
+    }
+
+    /// Les `ObjectId` d'un contact de la région `rank` (indices locaux `a` et `b`).
+    pub(crate) fn contact_objects(
+        &self,
+        rank: usize,
+        contact: &Contact,
+    ) -> Result<(ObjectId, ObjectId), WorldError> {
+        let locals = &self.engines[rank].locals;
+        match (locals.get(contact.a), locals.get(contact.b)) {
+            (Some(a), Some(b)) => Ok((*a, *b)),
+            _ => Err(invalid("contact : indice local hors de la région")),
+        }
+    }
+
+    /// Un impact de la même paire, au même instant, déjà ignoré : le même contact ne se résoudra pas (ADR-0023
+    /// point 4, corps interpénétrés).
+    fn failed_impact_of(&self, t_c: f64, pair: (ObjectId, ObjectId)) -> Option<EventId> {
+        let same_pair = |e: &EventEnvelope| {
+            let read = |field: &str| e.payload.get(field).and_then(serde_json::Value::as_u64);
+            matches!(
+                (read("target"), read("projectile")),
+                (Some(x), Some(y)) if (x, y) == (pair.0.0, pair.1.0) || (x, y) == (pair.1.0, pair.0.0)
+            )
+        };
+        self.log
+            .iter()
+            .find(|e| {
+                e.origin == EventOrigin::Simulation
+                    && e.kind.0 == IMPACT_KIND
+                    && e.epoch_tdb_s.to_bits() == t_c.to_bits()
+                    && same_pair(e)
+                    && matches!(self.statuses.get(&e.id), Some(EventStatus::Skipped(_)))
+            })
+            .map(|e| e.id)
+    }
+
+    /// Insère l'enveloppe `impact` (origine `Simulation`, époque `t_c`, `seq` de simulation) ; elle est appliquée au
+    /// tour suivant de la boucle d'avance.
+    ///
+    /// # Errors
+    /// `ImpactFailed` : la même paire, au même instant, a déjà été ignorée ; `Model` : objet inconnu.
+    pub(crate) fn record_impact(
+        &mut self,
+        rank: usize,
+        contact: Contact,
+        report: &mut AdvanceReport,
+    ) -> Result<EventId, WorldError> {
+        let pair = self.contact_objects(rank, &contact)?;
+        // Normalisation de `-0.0` : même clé qu'à la saisie d'un événement de l'utilisateur.
+        let t_c = contact.t_tdb_s + 0.0;
+        if let Some(event) = self.failed_impact_of(t_c, pair) {
+            return Err(WorldError::ImpactFailed { event });
+        }
+        let (survivor, absorbed) = self.impact_roles(rank, pair.0, pair.1)?;
+        let kind = EventKind(IMPACT_KIND.to_owned());
+        let schema_version = self
+            .registries
+            .as_ref()
+            .and_then(|r| r.events.get(&kind))
+            .map_or(IMPACT_SCHEMA_VERSION_FALLBACK, |t| t.schema_version());
+        let id = EventId(self.next_event_id);
+        let seq = SIMULATION_SEQ_BASE.saturating_add(self.next_simulation_seq);
+        let envelope = EventEnvelope {
+            id,
+            seq,
+            epoch_tdb_s: t_c,
+            kind,
+            schema_version,
+            origin: EventOrigin::Simulation,
+            payload: serde_json::json!({ "target": survivor.0, "projectile": absorbed.0 }),
+        };
+        self.log = self.log.with(envelope)?;
+        // Les compteurs ne reculent jamais (ADR-0021 règle 7).
+        self.next_event_id = id.0.saturating_add(1);
+        self.next_simulation_seq = self.next_simulation_seq.saturating_add(1);
+        report.contacts.push(id);
+        Ok(id)
+    }
+
+    /// Retire du journal les événements de simulation de clé > curseur (`rewind_to`, `rebuild_from_snapshot` ; jamais
+    /// `restore_snapshot` seul) : ce sont des conséquences d'un état qui n'existe plus, la ré-avance les redétecte.
+    pub(crate) fn prune_simulation_events(&mut self) {
+        let applied = self.applied;
+        let doomed: Vec<EventId> = self
+            .log
+            .iter()
+            .filter(|e| {
+                e.origin == EventOrigin::Simulation
+                    && applied.is_none_or(|a| EventKey::from(*e) > a)
+            })
+            .map(|e| e.id)
+            .collect();
+        for id in doomed {
+            self.log = self.log.without(id);
+            self.statuses.remove(&id);
+        }
+    }
+
+    /// Copie vers le propagateur de la région `rank` le rayon et la masse d'impact (A5) de chaque masse-test du magasin
+    /// (C4 du plan P6) : sans cela une masse-test est un point de masse inconnue. Les masses-tests sans rayon ni masse
+    /// ne sont pas écrites (propriétés par défaut du propagateur). Aucune trajectoire ne change.
+    ///
+    /// # Errors
+    /// Refus du propagateur.
+    pub(crate) fn sync_contact_props(&mut self, rank: usize) -> Result<(), WorldError> {
+        let locals = std::sync::Arc::clone(&self.engines[rank].locals);
+        for (local, id) in locals.iter().enumerate() {
+            if let Some(props) = self.test_mass_props(*id)
+                && props != TestMassProps::default()
+            {
+                self.engines[rank]
+                    .propagator
+                    .set_contact_props(local, props)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Comme [`Self::sync_contact_props`] pour une seule masse-test (après un événement qui la change).
+    ///
+    /// # Errors
+    /// Refus du propagateur.
+    pub(crate) fn sync_contact_props_of(&mut self, id: ObjectId) -> Result<(), WorldError> {
+        let (Some(&(rank, local)), Some(props)) = (self.index.get(&id), self.test_mass_props(id))
+        else {
+            return Ok(());
+        };
+        self.engines[rank]
+            .propagator
+            .set_contact_props(local, props)
+    }
+
+    /// Le changement tel que la région de rang `rank` doit le voir : hors région N-corps, le GM d'un objet de rôle
+    /// masse-test n'entre jamais dans une trajectoire (ADR-0022 point 1 : il ne sert qu'aux contacts, et seul le
+    /// propagateur N-corps les détecte). `modify-body mass` couple `mass` et `gm` d'une masse-test (A5) : sans ce
+    /// filtre, la région analytique ferait de ce GM le GM d'un orbiteur et changerait l'orbite de la masse-test. Le
+    /// magasin garde le GM ; la région analytique ou figée reçoit un GM nul.
+    pub(crate) fn region_view(&self, rank: usize, change: &Change) -> Change {
+        if self.engines[rank].propagator.fidelity() == Fidelity::NBody {
+            return change.clone();
+        }
+        let is_test_mass = |category: &CategoryId| {
+            self.categories
+                .get(category)
+                .is_some_and(|c| c.dynamics_role() == DynamicsRole::TestMass)
+        };
+        match change {
+            Change::AddObject {
+                object,
+                state: Some(state),
+            } if is_test_mass(&object.category) => {
+                let mut object = object.clone();
+                object.properties.remove(&PropertyKey::new(keys::GM));
+                Change::AddObject {
+                    object,
+                    state: Some(*state),
+                }
+            }
+            Change::SetProperty { id, key, quantity }
+                if key.0 == keys::GM
+                    && self
+                        .store
+                        .get(*id)
+                        .is_some_and(|o| is_test_mass(&o.category)) =>
+            {
+                let mut quantity = quantity.clone();
+                quantity.value_si = 0.0;
+                Change::SetProperty {
+                    id: *id,
+                    key: key.clone(),
+                    quantity,
+                }
+            }
+            other => other.clone(),
+        }
+    }
+
+    /// Propriétés de contact de l'objet s'il est une masse-test du magasin.
+    fn test_mass_props(&self, id: ObjectId) -> Option<TestMassProps> {
+        let object = self.store.get(id)?;
+        let role = self.categories.get(&object.category)?.dynamics_role();
+        (role == DynamicsRole::TestMass).then(|| contact_props_of(object))
+    }
+}

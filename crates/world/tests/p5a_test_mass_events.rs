@@ -7,7 +7,7 @@
 //! | `q3_the_hash_is_identical_for_every_thread_count_events_included` | 3 |
 //! | `q4_the_cadence_of_the_advance_changes_nothing` | 4 (1 / 60 / 3 600 tranches) |
 //! | `q5_every_row_of_the_classification_table_and_the_mixed_event` | 5 |
-//! | `q6_refusals_and_conditions_skip_the_event_and_leave_the_world_intact` | 6 |
+//! | `q6_refusals_and_conditions_skip_the_event_and_leave_the_world_intact` | 6 (le GM > 0 est admis depuis la revue P6c1 : `p6c_test_mass_gm.rs`) |
 //! | `q7_events_at_the_same_instant_apply_in_seq_order_and_replay_the_same_bits` | 7 (partie P5a) |
 //! | `q8_the_state_read_at_te_matches_an_exact_cut_and_the_written_state_is_exact` | 8 (EF-14, `TOL-37`) |
 //! | `q9_publish_and_state_at_omit_an_object_added_after_t` | 9 |
@@ -42,7 +42,7 @@ use pandora_sim::Ias15;
 use pandora_sim::constants::DAY_S;
 use pandora_world::region::RegionPropagator;
 use pandora_world::region::nbody::{NBodyRegion, NBodySnapshot};
-use pandora_world::{EventClass, EventStatus, MASSIVE_UNSUPPORTED_KEY, SolarBuild, World};
+use pandora_world::{EventClass, EventStatus, SolarBuild, World};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
@@ -167,6 +167,35 @@ fn run_changes(fx: &Fixture, list: &[&str]) -> (EventStatus, bool) {
     )
 }
 
+/// Un événement `fake-changes` à +1 j dans un monde neuf, avancé à +3 j : statut, hachage et objets.
+fn run_hash(fx: &Fixture, list: &[&str]) -> (EventStatus, [u8; 32], Vec<pandora_model::Object>) {
+    let mut w = new_world(fx, 2, default_policy());
+    let tm = tm_ids(&w);
+    let e = w
+        .submit(
+            kind("fake-changes"),
+            t(1.0),
+            json!({ "tm": tm[0].0, "state": state_json(0.0), "list": list }),
+        )
+        .unwrap();
+    w.advance_to(t(3.0)).unwrap();
+    w.check_field_consistency().unwrap();
+    (w.event_status(e).unwrap(), w.state_hash(), all_objects(&w))
+}
+
+/// Suivi de revue P5b (lot P6c2) : un `RemoveObject` en double d'un même corps massif est un seul retrait (plan
+/// dédoublonné), au lieu d'une erreur d'écriture tardive qui ignorerait l'événement.
+#[test]
+fn q7_a_duplicated_massive_removal_is_one_removal() {
+    let fx = Fixture::load();
+    let single = run_hash(&fx, &["massive_remove"]);
+    let twice = run_hash(&fx, &["massive_remove", "massive_remove"]);
+    assert_eq!(single.0, EventStatus::Applied);
+    assert_eq!(twice, single, "même statut, même hachage, mêmes objets");
+    let plain = run_hash(&fx, &[]);
+    assert_ne!(twice.1, plain.1, "le corps est bien retiré");
+}
+
 #[test]
 fn q5_every_row_of_the_classification_table_and_the_mixed_event() {
     let fx = Fixture::load();
@@ -286,13 +315,10 @@ fn q5_every_row_of_the_classification_table_and_the_mixed_event() {
         assert_eq!(status, EventStatus::Applied, "{list:?}");
         assert!(!same_as_plain, "{list:?} : le monde a changé");
     }
-    // Hors de P5b : l'apparition d'un corps massif (P6) reste ignorée, monde intact.
+    // Lot P6c2 : l'apparition d'un corps massif est appliquée (`MassiveEdit::Add`, EF-21) ; le monde change.
     let (status, same_as_plain) = run_changes(&fx, &["massive_add"]);
-    let EventStatus::Skipped(reason) = status else {
-        panic!("massive_add : ignoré attendu");
-    };
-    assert_eq!(reason.key, MASSIVE_UNSUPPORTED_KEY);
-    assert!(same_as_plain, "massive_add : monde intact");
+    assert_eq!(status, EventStatus::Applied, "massive_add");
+    assert!(!same_as_plain, "massive_add : le monde a changé");
     // Depuis le lot P5d, un `SetFidelity` seul est appliqué (changement de niveau, `p5d_fidelity.rs`) : le monde change.
     // Mêlé à un autre changement, il est refusé en entier (`world-fidelity-not-alone`) : monde intact.
     let (status, same_as_plain) = run_changes(&fx, &["set_fidelity"]);
@@ -312,38 +338,12 @@ fn q6_refusals_and_conditions_skip_the_event_and_leave_the_world_intact() {
     let mut plain = new_world(&fx, 2, default_policy());
     plain.advance_to(t(40.0)).unwrap();
     let tm = tm_ids(&plain);
-    let cases: Vec<(&str, &str, serde_json::Value, &str)> = vec![
-        (
-            "GM > 0 sur une masse-test",
-            "fake-add",
-            json!({ "state": state_json(0.0), "gm": 1.0e10 }),
-            "sim-invalid",
-        ),
-        (
-            "changement de rôle (objet massif ajouté)",
-            "fake-add",
-            json!({ "state": state_json(0.0), "category": "planet", "gm": 1.0e10 }),
-            MASSIVE_UNSUPPORTED_KEY,
-        ),
-        (
-            "masse d'un corps massif sous 1 kg (O-1)",
-            "modify-body",
-            modify_mass(MASSIVE, 0.5),
-            "event-out-of-bounds",
-        ),
-        (
-            "GM nul d'un corps massif",
-            "modify-body",
-            json!({ "object": MASSIVE.0, "properties": [{ "key": "gm", "value_si": 0.0, "unit": "M3PerS2" }] }),
-            "event-out-of-bounds",
-        ),
-        (
-            "cible inconnue",
-            "modify-body",
-            modify_state(ObjectId(987_654_321), 0.0),
-            "model-unknown-object",
-        ),
-    ];
+    let cases: Vec<(&str, &str, serde_json::Value, &str)> = vec![(
+        "cible inconnue",
+        "modify-body",
+        modify_state(ObjectId(987_654_321), 0.0),
+        "model-unknown-object",
+    )];
     for (name, event_kind, payload, key) in cases {
         let mut w = new_world(&fx, 2, default_policy());
         let e = w.submit(kind(event_kind), t(10.0), payload).unwrap();
@@ -356,6 +356,25 @@ fn q6_refusals_and_conditions_skip_the_event_and_leave_the_world_intact() {
         assert_eq!(all_objects(&w), all_objects(&plain), "{name}");
         assert!(w.event_log().contains(e), "{name} : reste au journal");
     }
+    // Masse d'un corps massif sous 1 kg (O-1) et GM nul : refusés dès `submit` (bornes), journal et hachage inchangés.
+    let mut w = new_world(&fx, 2, default_policy());
+    w.advance_to(t(40.0)).unwrap();
+    let before = w.state_hash();
+    let zero_gm = json!({ "object": MASSIVE.0, "properties": [{ "key": "gm", "value_si": 0.0, "unit": "M3PerS2" }] });
+    for payload in [modify_mass(MASSIVE, 0.5), zero_gm] {
+        let err = w.submit(kind("modify-body"), t(50.0), payload.clone());
+        assert!(
+            matches!(
+                err,
+                Err(pandora_world::WorldError::Event(
+                    pandora_events::EventError::OutOfBounds { .. }
+                ))
+            ),
+            "{payload} : {err:?}"
+        );
+    }
+    assert!(w.event_log().is_empty());
+    assert_eq!(w.state_hash(), before);
     // Bornes physiques (EF-16, ENF-19) : refusées à la saisie, le journal n'y entre pas.
     let c = 299_792_458.0;
     let prop = |key: &str, value: f64, unit: &str| json!({ "object": tm[0].0, "properties": [{ "key": key, "value_si": value, "unit": unit }] });

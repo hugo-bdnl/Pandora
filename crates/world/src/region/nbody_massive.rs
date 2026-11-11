@@ -8,13 +8,17 @@
 //! 4. `massive.reset(&S', forces)` (pas d'essai `dt_init`, prédicteurs à zéro) ;
 //! 5. propagateur reconstruit : champ, `dt_max` (§ 6.3), anneau vide, `t_g = t_e`, particules NEUVES.
 //!
+//! Lot P6c1 : `MassiveEdit::Add` ajoute un corps en FIN d'état massif, après les retraits (le primaire ne change jamais) ;
+//! aucun refus de recouvrement, la production suivante détecte le contact à `t_e`. `changed_after` ne contient pas les
+//! corps ajoutés, `added_locals` donne leurs indices locaux.
+//!
 //! Aucun recentrage du barycentre (§ 1, § 3) : les états des corps restants sont recopiés bit à bit. Mutation sur
 //! place : `rebuild_for_field` remplace les particules (hors boucle chaude).
 
 use std::collections::BTreeSet;
 
 use pandora_model::StateVector;
-use pandora_sim::{ForceModel, Integrator, State, test_mass_dt_max_s};
+use pandora_sim::{BodyState, ForceModel, Integrator, State, test_mass_dt_max_s};
 
 use super::{Local, NBodyRegion};
 use crate::error::WorldError;
@@ -29,6 +33,8 @@ struct Plan {
     state: Vec<(usize, usize, StateVector)>,
     remove_massive: BTreeSet<usize>,
     remove_locals: BTreeSet<usize>,
+    /// Corps ajoutés, dans l'ordre des changements (lot P6c1).
+    add: Vec<BodyState>,
 }
 
 impl<I: Integrator> NBodyRegion<I> {
@@ -72,6 +78,23 @@ impl<I: Integrator> NBodyRegion<I> {
                 MassiveEdit::Remove { local } => {
                     plan.remove_massive.insert(massive_index(*local)?);
                     plan.remove_locals.insert(*local);
+                }
+                MassiveEdit::Add { body } => {
+                    check_finite_state(&StateVector {
+                        position_m: body.position_m,
+                        velocity_m_per_s: body.velocity_m_per_s,
+                    })?;
+                    if !(body.gm_m3_per_s2.is_finite() && body.gm_m3_per_s2 > 0.0) {
+                        return Err(invalid(
+                            "région N-corps : GM d'un corps massif ajouté fini et > 0 exigé",
+                        ));
+                    }
+                    if !(body.radius_m.is_finite() && body.radius_m >= 0.0) {
+                        return Err(invalid(
+                            "région N-corps : rayon d'un corps massif ajouté fini et >= 0 exigé",
+                        ));
+                    }
+                    plan.add.push(body.clone());
                 }
             }
         }
@@ -158,6 +181,9 @@ impl<I: Integrator> NBodyRegion<I> {
         for index in plan.remove_massive.iter().rev() {
             bodies.remove(*index);
         }
+        // Les ajouts viennent APRÈS les retraits, en fin d'état massif : le primaire (indice 0) ne change jamais.
+        let first_added = bodies.len();
+        bodies.extend(plan.add.iter().cloned());
         let forces = ForceModel {
             solar_1pn: self.forces.solar_1pn && primary_new.is_some(),
             ..self.forces
@@ -196,9 +222,14 @@ impl<I: Integrator> NBodyRegion<I> {
                 *k -= plan.remove_massive.range(..*k).count();
             }
         }
+        for offset in 0..plan.add.len() {
+            applied.added_locals.push(self.locals.len());
+            self.locals.push(Local::Massive(first_added + offset));
+        }
         self.resume.clear();
         self.resume
             .push_back((self.massive.time_tdb_s(), self.massive.snapshot()));
+        self.massive_contact = None;
         applied.removed_locals = plan.remove_locals.into_iter().collect();
         applied.primary_removed = primary_removed;
         Ok(applied)

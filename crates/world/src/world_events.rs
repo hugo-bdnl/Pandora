@@ -169,7 +169,13 @@ impl World {
         self.next_event_id = id.0.saturating_add(1);
         self.next_seq = seq.saturating_add(1);
         self.next_runtime_object_id = self.next_runtime_object_id.max(next_free);
-        if epoch_tdb_s >= self.time_tdb_s {
+        // Passé du monde : une époque antérieure, ou une clé que le curseur a déjà dépassée (à époque égale, un événement
+        // de simulation de `seq` haut déjà appliqué passe après lui : l'utilisateur d'abord, ADR-0023 point 4).
+        let in_the_past = epoch_tdb_s < self.time_tdb_s
+            || self
+                .applied
+                .is_some_and(|applied| EventKey::from(&envelope) <= applied);
+        if !in_the_past {
             self.log = new_log;
             return Ok((id, AdvanceReport::default()));
         }
@@ -267,6 +273,9 @@ impl World {
             );
         }
         self.log = new_log;
+        // Les événements de simulation d'après le curseur restauré sont des conséquences d'un état qui change : retirés,
+        // redétectés par la ré-avance (ADR-0021 règle 8).
+        self.prune_simulation_events();
         self.prune_statuses();
         self.snapshots.invalidate_from(key);
         let from_tdb_s = self.time_tdb_s;
@@ -393,10 +402,6 @@ impl World {
         if class == EventClass::Massive {
             return self.process_massive(envelope, outcome, t_e);
         }
-        // Refus avant toute écriture : recouvrement d'une sphère massive à `t_e` (lecture dans les polynômes).
-        if let Err(e) = self.check_no_overlap(&outcome.changes, t_e) {
-            return skip(&e);
-        }
         // Snapshot « événement » : curseur avant E, en un point de synchronisation (ADR-0022 point 3.3).
         let before = Arc::new(self.capture());
         self.snapshots.record_event_shared(Arc::clone(&before));
@@ -428,82 +433,6 @@ impl World {
         Ok(())
     }
 
-    /// Recouvrement à `t_e` AVANT écriture, pour les événements de masses-tests (evenements-corps-massifs.md § 5.2,
-    /// jusqu'au lot P6) : un état écrit par `SetState` ou `AddObject` ne doit pas tomber dans la sphère d'un corps
-    /// massif de sa région, primaire compris : sphère contre sphère, `d <= R_cible + R_corps` (le rayon de la cible,
-    /// grandeur `radius` du magasin ou de l'objet ajouté, vaut 0 s'il manque). Test fait sur les états lus à `t_e`
-    /// dans les polynômes : le résultat ne dépend pas de la position de `t_e` dans le bloc. Les événements de classe
-    /// `Massif` passent par [`World::check_touched_no_overlap`], sur l'état exact après la coupe. Seules les régions
-    /// N-corps sont testées.
-    ///
-    /// # Errors
-    /// `EventOverlap` (cible et corps), ou l'échec de lecture d'un état massif.
-    pub(crate) fn check_no_overlap(&self, changes: &[Change], t_e: f64) -> Result<(), WorldError> {
-        let radius_of = |properties: &std::collections::BTreeMap<
-            pandora_model::PropertyKey,
-            pandora_model::Quantity,
-        >| {
-            properties
-                .get(&pandora_model::PropertyKey::new(
-                    pandora_model::keys::RADIUS,
-                ))
-                .map_or(0.0, |q| q.value_si)
-        };
-        for change in changes {
-            let (target, region, state, r_target) = match change {
-                Change::SetState { id, state } => match (self.index.get(id), self.store.get(*id)) {
-                    (Some(&(rank, _)), Some(o)) => {
-                        (*id, self.regions[rank].id, state, radius_of(&o.properties))
-                    }
-                    _ => continue,
-                },
-                Change::AddObject {
-                    object,
-                    state: Some(state),
-                } => (
-                    object.id,
-                    object.region,
-                    state,
-                    radius_of(&object.properties),
-                ),
-                _ => continue,
-            };
-            let Some(rank) = self.regions.iter().position(|r| r.id == region) else {
-                continue;
-            };
-            if self.regions[rank].fidelity != pandora_model::Fidelity::NBody {
-                continue;
-            }
-            for body in self.engines[rank].locals.iter() {
-                let Some(object) = self.store.get(*body) else {
-                    continue;
-                };
-                let massive = self
-                    .categories
-                    .get(&object.category)
-                    .is_some_and(|c| c.dynamics_role() == pandora_model::DynamicsRole::Massive);
-                if !massive || *body == target {
-                    continue;
-                }
-                let reach = r_target + radius_of(&object.properties);
-                let (_, at) = self.local_state(*body, t_e)?;
-                let d2: f64 = (0..3)
-                    .map(|k| {
-                        let d = state.position_m[k] - at.position_m[k];
-                        d * d
-                    })
-                    .sum();
-                if d2 <= reach * reach {
-                    return Err(WorldError::EventOverlap {
-                        object: target,
-                        body: *body,
-                    });
-                }
-            }
-        }
-        Ok(())
-    }
-
     fn locate(&self, id: ObjectId) -> Result<(usize, usize), WorldError> {
         self.index.get(&id).copied().ok_or(WorldError::Model(
             pandora_model::ModelError::UnknownObject(id),
@@ -526,7 +455,8 @@ impl World {
                     .position(|r| r.id == object.region)
                     .ok_or_else(|| invalid(format!("région {} inconnue", object.region.0)))?;
                 let store = self.store.with_object(object.clone(), &self.categories)?;
-                self.engines[rank].propagator.apply(change, None)?;
+                let view = self.region_view(rank, change);
+                self.engines[rank].propagator.apply(&view, None)?;
                 let locals = Arc::make_mut(&mut self.engines[rank].locals);
                 locals.push(object.id);
                 self.index.insert(object.id, (rank, locals.len() - 1));
@@ -572,8 +502,11 @@ impl World {
                     quantity.clone(),
                     &self.categories,
                 )?;
-                self.engines[rank].propagator.apply(change, Some(local))?;
+                let view = self.region_view(rank, change);
+                self.engines[rank].propagator.apply(&view, Some(local))?;
                 self.store = store;
+                // Rayon ou masse d'une masse-test : copie vers la détection de contact (C4 du plan P6).
+                self.sync_contact_props_of(*id)?;
             }
             Change::SetFidelity { .. } => {
                 return Err(invalid(
@@ -591,7 +524,8 @@ impl World {
     /// identifiants du journal. Le monde doit être à son ancre, sans événement traité.
     ///
     /// # Errors
-    /// Monde déjà avancé ou journal non vide ; événement antérieur à l'ancre.
+    /// Monde déjà avancé ou journal non vide ; événement antérieur à l'ancre ; événement de simulation
+    /// (`SimulationEventImported`, ADR-0021 règle 8 : une conséquence se redétecte, elle ne s'importe pas).
     pub fn with_event_log(mut self, log: EventLog) -> Result<Self, WorldError> {
         if !self.log.is_empty() || self.applied.is_some() || self.time_tdb_s != self.anchor_tdb_s()
         {
@@ -607,6 +541,9 @@ impl World {
         }
         let log = normalised;
         for e in log.iter() {
+            if e.origin == EventOrigin::Simulation {
+                return Err(WorldError::SimulationEventImported(e.id));
+            }
             if e.epoch_tdb_s < anchor_tdb_s {
                 return Err(WorldError::EventBeforeAnchor {
                     epoch_tdb_s: e.epoch_tdb_s,

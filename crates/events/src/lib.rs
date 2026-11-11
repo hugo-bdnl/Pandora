@@ -1,6 +1,7 @@
 //! Événements : registre, ordonnanceur, journal, changements primitifs (ADR-0005). Sans GPU.
 #![forbid(unsafe_code)]
 
+pub mod aim;
 pub mod change;
 pub mod envelope;
 pub mod error;
@@ -9,6 +10,7 @@ pub mod registry;
 pub mod report;
 pub mod scheduler;
 
+pub use aim::AimQuery;
 pub use change::{Change, EventOutcome};
 pub use envelope::{EventEnvelope, EventKind, EventOrigin};
 pub use error::EventError;

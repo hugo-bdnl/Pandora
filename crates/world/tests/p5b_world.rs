@@ -5,8 +5,8 @@
 //! |---|---|
 //! | `t2_a_removed_body_is_gone_from_every_surface` | T2, T15 |
 //! | `t12_undo_and_rewind_of_a_removal_or_a_gm_restore_every_field` | T12 (Soleil compris), T15 |
-//! | `t14_the_last_massive_body_and_overlaps_are_refused_and_leave_the_world_intact` | T14, O-2 |
-//! | `a_massive_event_is_deterministic_for_threads_and_cadence` | ENF-08, 1/2/3/6 fils |
+//! | `t14_the_last_massive_body_is_refused_and_overlaps_are_impacts_at_te` | T14 ; recouvrements : impact à `t_e` (C10, P6c2) |
+//! | `a_massive_event_is_deterministic_for_threads_and_cadence` | ENF-08, T11 : 1/2/4/7 fils |
 //! | `proof_7_test_mass_and_massive_events_in_the_same_block_in_both_orders` | ADR-0022 preuve 7 |
 //! | `e5_without_a_primary_the_panel_has_no_heliocentric_state` | E5 |
 //! | `t18_the_report_of_a_massive_event_carries_the_out_of_domain_marks` | T18 au niveau monde |
@@ -21,7 +21,8 @@ use p5a_common::{
     Fixture, all_objects, assert_same, default_policy, kind, new_world, reference, state_bits, t,
     tm_ids,
 };
-use pandora_model::{ObjectId, PropertyKey};
+use pandora_events::{EventKey, EventOrigin};
+use pandora_model::{EventId, ObjectId, PropertyKey, StateVector};
 use pandora_world::{EventStatus, FrameState, World};
 use serde_json::{Value, json};
 
@@ -38,6 +39,79 @@ fn remove(id: ObjectId) -> Value {
 fn set_gm(w: &World, id: ObjectId, factor: f64) -> Value {
     let gm = w.objects().get(id).unwrap().properties[&PropertyKey::new("gm")].value_si;
     json!({ "object": id.0, "properties": [{ "key": "gm", "value_si": factor * gm, "unit": "M3PerS2" }] })
+}
+
+/// L'unique événement de simulation du journal : un `impact` appliqué, d'époque `epoch_tdb_s`, après sa cause (ordre
+/// des clés), de survivant `roles.0` (`target`) et d'absorbé `roles.1` (`projectile`).
+fn assert_one_impact(
+    w: &World,
+    cause: EventId,
+    epoch_tdb_s: f64,
+    roles: (ObjectId, ObjectId),
+    name: &str,
+) {
+    let impacts: Vec<_> = w
+        .event_log()
+        .iter()
+        .filter(|e| e.origin == EventOrigin::Simulation)
+        .cloned()
+        .collect();
+    assert_eq!(impacts.len(), 1, "{name} : un seul impact, {impacts:?}");
+    let impact = &impacts[0];
+    assert_eq!(impact.kind.0, "impact", "{name}");
+    assert_eq!(
+        impact.epoch_tdb_s.to_bits(),
+        epoch_tdb_s.to_bits(),
+        "{name} : époque = t_e"
+    );
+    assert_eq!(impact.payload["target"], roles.0.0, "{name} : survivant");
+    assert_eq!(impact.payload["projectile"], roles.1.0, "{name} : absorbé");
+    assert!(
+        EventKey::from(impact) > EventKey::from(w.event_log().get(cause).unwrap()),
+        "{name} : l'utilisateur passe d'abord"
+    );
+    assert_eq!(
+        w.event_status(impact.id),
+        Some(EventStatus::Applied),
+        "{name}"
+    );
+}
+
+/// Conservation de la fusion de deux corps massifs (`TOL-21`) : quantité de mouvement (`|ΔP| / Σ|m_i v_i|`, en `μ v`
+/// : le facteur `G` se simplifie) et barycentre (`TOL-54`, 1 m : sortie dense contre coupe exacte) du survivant, lus
+/// à `t_e` exact.
+fn assert_merge_conserves(
+    w: &World,
+    (gm_s, gm_a): (f64, f64),
+    before: [StateVector; 2],
+    survivor: ObjectId,
+    name: &str,
+) {
+    /// `TOL-21` (tolerances.md).
+    const TOL_21: f64 = 1.0e-12;
+    /// `TOL-54` : l'état lu avant l'impact (sortie dense) et l'état coupé exact diffèrent d'au plus 1 m.
+    const TOL_54_M: f64 = 1.0;
+    let after = w.local_state_of(survivor, t(30.0)).unwrap();
+    let mu = gm_s + gm_a;
+    let (mut dp2, mut scale2) = (0.0_f64, 0.0_f64);
+    for k in 0..3 {
+        let (v_s, v_a) = (before[0].velocity_m_per_s[k], before[1].velocity_m_per_s[k]);
+        let dp = mu * after.velocity_m_per_s[k] - (gm_s * v_s + gm_a * v_a);
+        dp2 += dp * dp;
+        scale2 += (gm_s * v_s) * (gm_s * v_s) + (gm_a * v_a) * (gm_a * v_a);
+        let x = (gm_s * before[0].position_m[k] + gm_a * before[1].position_m[k]) / mu;
+        println!(
+            "{name} : barycentre[{k}] : écart {:.3e} m",
+            after.position_m[k] - x
+        );
+        assert!(
+            (after.position_m[k] - x).abs() <= TOL_54_M,
+            "{name} : barycentre[{k}]"
+        );
+    }
+    let rel = dp2.sqrt() / scale2.sqrt();
+    println!("{name} : |ΔP| / Σ|m v| = {rel:.3e} (TOL-21 : {TOL_21:e})");
+    assert!(rel <= TOL_21, "{name} : |ΔP| / Σ|m v| = {rel:e}");
 }
 
 fn digest_after(w: &mut World, to: f64) -> [u8; 32] {
@@ -155,7 +229,7 @@ fn t12_undo_and_rewind_of_a_removal_or_a_gm_restore_every_field() {
 }
 
 #[test]
-fn t14_the_last_massive_body_and_overlaps_are_refused_and_leave_the_world_intact() {
+fn t14_the_last_massive_body_is_refused_and_overlaps_are_impacts_at_te() {
     let fx = Fixture::load();
     // Dernier corps massif : on retire les 13 autres au même instant, puis le Soleil est refusé.
     let mut w = new_world(&fx, 2, default_policy());
@@ -172,53 +246,75 @@ fn t14_the_last_massive_body_and_overlaps_are_refused_and_leave_the_world_intact
     w.check_field_consistency().unwrap();
     assert_eq!(w.regions()[0].primary, Some(SUN));
 
-    // Recouvrements : Terre posée sur la Lune ; rayon de la Terre porté au-delà de la distance Terre-Lune ; Lune posée
-    // dans le Soleil. Monde de référence : les mêmes événements sauf le refusé.
+    // Recouvrements (C10, lot P6c2 : plus de refus, la décision O-2 est levée) : Terre posée sur la Lune ; rayon de la
+    // Terre porté au-delà de la distance Terre-Lune ; Lune posée dans le Soleil. L'événement est appliqué et le contact
+    // à `t_e` devient un impact de simulation : survivant = primaire, sinon le plus grand `μ` (Terre) ; fusion
+    // parfaite (`μ` somme, quantité de mouvement et barycentre conservés, `TOL-21`).
     let mut base = new_world(&fx, 2, default_policy());
     base.advance_to(t(60.0)).unwrap();
-    let moon_state = {
+    let (earth_state, moon_state, sun_state) = {
         let mut probe = new_world(&fx, 2, default_policy());
         probe.advance_to(t(30.0)).unwrap();
-        probe.local_state_of(MOON, t(30.0)).unwrap()
+        let read = |id| probe.local_state_of(id, t(30.0)).unwrap();
+        (read(EARTH), read(MOON), read(SUN))
     };
     let earth_radius = |r: f64| json!({ "object": EARTH.0, "properties": [{ "key": "radius", "value_si": r, "unit": "M" }] });
-    let sun_state = {
-        let mut probe = new_world(&fx, 2, default_policy());
-        probe.advance_to(t(30.0)).unwrap();
-        probe.local_state_of(SUN, t(30.0)).unwrap()
-    };
-    let cases: Vec<(&str, &str, Value)> = vec![
+    // (nom, type, charge, survivant, absorbé, états des deux corps à `t_e` avant l'impact)
+    type MergeCase = (
+        &'static str,
+        &'static str,
+        Value,
+        ObjectId,
+        ObjectId,
+        [StateVector; 2],
+    );
+    let cases: Vec<MergeCase> = vec![
         (
             "Terre sur la Lune",
             "modify-body",
             json!({ "object": EARTH.0, "state": moon_state }),
+            EARTH,
+            MOON,
+            [moon_state, moon_state],
         ),
         (
             "rayon de la Terre > distance Terre-Lune",
             "modify-body",
             earth_radius(5.0e8),
+            EARTH,
+            MOON,
+            [earth_state, moon_state],
         ),
         (
             "Lune dans le Soleil",
             "modify-body",
             json!({ "object": MOON.0, "state": sun_state }),
+            SUN,
+            MOON,
+            [sun_state, sun_state],
         ),
     ];
-    for (name, event_kind, payload) in cases {
+    for (name, event_kind, payload, survivor, absorbed, before) in cases {
         let mut w = new_world(&fx, 2, default_policy());
+        let gm = |w: &World, id: ObjectId| {
+            w.objects().get(id).unwrap().properties[&PropertyKey::new("gm")].value_si
+        };
+        let (gm_s, gm_a) = (gm(&w, survivor), gm(&w, absorbed));
         let e = w.submit(kind(event_kind), t(30.0), payload).unwrap();
         w.advance_to(t(60.0)).unwrap();
-        let Some(EventStatus::Skipped(reason)) = w.event_status(e) else {
-            panic!("{name} : ignoré attendu, {:?}", w.event_status(e));
-        };
-        assert_eq!(reason.key, "world-event-overlap", "{name}");
-        // Monde intact : mêmes bits qu'un monde qui n'a jamais eu l'événement (la coupe restaurée n'a rien changé).
-        assert_eq!(
-            w.state_hash(),
-            base.state_hash(),
-            "{name} : hachage inchangé"
+        assert_eq!(w.event_status(e), Some(EventStatus::Applied), "{name}");
+        assert_one_impact(&w, e, t(30.0), (survivor, absorbed), name);
+        assert!(
+            w.objects().get(absorbed).is_none(),
+            "{name} : absorbé retiré"
         );
-        assert_eq!(all_objects(&w), all_objects(&base), "{name} : objets");
+        assert_eq!(
+            gm(&w, survivor),
+            gm_s + gm_a,
+            "{name} : μ = somme, au bit près"
+        );
+        assert_merge_conserves(&w, (gm_s, gm_a), before, survivor, name);
+        assert_ne!(w.state_hash(), base.state_hash(), "{name}");
         w.check_field_consistency().unwrap();
     }
     // Contrôle positif : un rayon raisonnable passe.
@@ -293,22 +389,51 @@ fn o2_overlap_is_sphere_against_sphere_with_a_clear_margin_either_side() {
             .submit(kind("modify-body"), t(30.0), set_radius(id, radius))
             .unwrap();
         w.advance_to(t(60.0)).unwrap();
+        // C10, lot P6c2 : appliqué dans les deux cas ; le recouvrement devient un impact à `t_e` (Terre survivante).
+        assert_eq!(w.event_status(e), Some(EventStatus::Applied), "{name}");
         if refused {
-            let Some(EventStatus::Skipped(reason)) = w.event_status(e) else {
-                panic!("{name} : ignoré attendu, {:?}", w.event_status(e));
-            };
-            assert_eq!(reason.key, "world-event-overlap", "{name}");
-            assert_eq!(
-                w.state_hash(),
-                base.state_hash(),
-                "{name} : hachage inchangé"
-            );
-            assert_eq!(all_objects(&w), all_objects(&base), "{name} : objets");
+            assert_one_impact(&w, e, t(30.0), (EARTH, MOON), name);
+            assert!(w.objects().get(MOON).is_none(), "{name} : Lune absorbée");
         } else {
-            assert_eq!(w.event_status(e), Some(EventStatus::Applied), "{name}");
+            assert!(
+                w.event_log().iter().all(|e| e.origin == EventOrigin::User),
+                "{name} : aucun impact"
+            );
+            assert!(w.objects().get(MOON).is_some(), "{name}");
+            assert_eq!(all_objects(&w).len(), all_objects(&base).len(), "{name}");
         }
         w.check_field_consistency().unwrap();
     }
+}
+
+/// T14 de bout en bout (suivi de revue P5b, lot P6c2) : masse 0, −1, `NaN` (que JSON ne sait pas écrire : `null`) et
+/// 2 × 10³³ kg (au-delà de 10³³ kg) refusées dès `submit`, journal et `state_hash` inchangés (« Refus, `state_hash`
+/// inchangé », evenements-corps-massifs.md T14).
+#[test]
+fn t14_invalid_masses_are_refused_at_submit_and_leave_the_hash_unchanged() {
+    let fx = Fixture::load();
+    let mut w = new_world(&fx, 2, default_policy());
+    w.advance_to(t(60.0)).unwrap();
+    let before = w.state_hash();
+    let set_mass = |v: Value| json!({ "object": MOON.0, "properties": [{ "key": "mass", "value_si": v, "unit": "Kg" }] });
+    for (name, value) in [
+        ("0", json!(0.0)),
+        ("-1", json!(-1.0)),
+        ("NaN (null)", Value::Null),
+        ("2e33", json!(2.0e33)),
+    ] {
+        let err = w.submit(kind("modify-body"), t(70.0), set_mass(value));
+        assert!(
+            matches!(err, Err(pandora_world::WorldError::Event(_))),
+            "{name} : refus attendu, {err:?}"
+        );
+        assert!(w.event_log().is_empty(), "{name} : journal inchangé");
+        assert_eq!(w.state_hash(), before, "{name} : hachage inchangé");
+    }
+    w.advance_to(t(100.0)).unwrap();
+    let mut plain = new_world(&fx, 2, default_policy());
+    plain.advance_to(t(100.0)).unwrap();
+    assert_eq!(w.state_hash(), plain.state_hash(), "aucune trace des refus");
 }
 
 /// O-1 au niveau monde : une masse sous 1 kg sur un corps massif est refusée sans écriture ; 1 kg exactement passe.
@@ -319,20 +444,24 @@ fn o1_a_mass_below_one_kilogram_is_refused_and_one_kilogram_is_accepted() {
     base.advance_to(t(60.0)).unwrap();
     let set_mass = |m: f64| json!({ "object": MOON.0, "properties": [{ "key": "mass", "value_si": m, "unit": "Kg" }] });
     let mut refused = new_world(&fx, 2, default_policy());
-    let submitted = refused.submit(kind("modify-body"), t(30.0), set_mass(0.999));
-    if let Ok(e) = submitted {
-        refused.advance_to(t(60.0)).unwrap();
-        assert!(
-            matches!(refused.event_status(e), Some(EventStatus::Skipped(_))),
-            "{:?}",
-            refused.event_status(e)
-        );
-    }
+    let err = refused.submit(kind("modify-body"), t(30.0), set_mass(0.999));
+    assert!(
+        matches!(
+            err,
+            Err(pandora_world::WorldError::Event(
+                pandora_events::EventError::OutOfBounds { .. }
+            ))
+        ),
+        "{err:?}"
+    );
+    assert!(refused.event_log().is_empty());
+    refused.advance_to(t(60.0)).unwrap();
     assert_eq!(
         refused.state_hash(),
         base.state_hash(),
-        "0,999 kg : hachage inchangé"
+        "0,999 kg : même état qu'un témoin sans l'événement"
     );
+    assert_eq!(all_objects(&refused), all_objects(&base));
     let mut accepted = new_world(&fx, 2, default_policy());
     let e = accepted
         .submit(kind("modify-body"), t(30.0), set_mass(1.0))
@@ -363,7 +492,7 @@ fn a_massive_event_is_deterministic_for_threads_and_cadence() {
         (w.state_hash(), all_objects(&w))
     };
     let base = run(1, 1);
-    for (threads, slices) in [(2, 1), (3, 7), (6, 160), (1, 3600)] {
+    for (threads, slices) in [(2, 1), (4, 7), (7, 160), (1, 3600)] {
         assert_eq!(
             run(threads, slices),
             base,

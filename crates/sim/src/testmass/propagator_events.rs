@@ -3,13 +3,27 @@
 
 use crate::state::SimError;
 
+use crate::tidal::TidalEntry;
+
 use super::blocks::Direction;
-use super::contact::TestMassProps;
+use super::contact::{ParticleTidalEntry, TestMassProps, tidal_entries_at};
 use super::particle::{
     ParticleState, RECORD_STRIDE, ShardStats, check_contact_at, propagate_particle,
 };
 use super::propagator::{TestMassPropagator, check_finite_state};
 use super::propagator_run::make_context;
+
+/// Tolérance sur l'instant d'un examen armé, s : celle de `reanchor` (l'instant est le temps validé).
+const ARMED_TIME_TOLERANCE_S: f64 = 1.0e-3;
+
+/// Examen « à l'instant » de Roche (R-2 b) en attente d'un anneau qui couvre son instant : après un événement
+/// massif, l'anneau est vide jusqu'à la production des premiers polynômes. Exécuté avant la prochaine propagation.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct ArmedCheck {
+    t_rel_s: f64,
+    particles: Option<Vec<usize>>,
+    bodies: Option<Vec<usize>>,
+}
 
 /// Événement sur une masse-test, gardé avec le bloc qui le contient et rejoué après lui par `restore`, `rewind_to` :
 /// la trajectoire d'une masse-test ne dépend que de son état à l'instant de l'événement et de l'anneau (ADR-0009
@@ -31,9 +45,11 @@ pub(super) enum Event {
     Remove {
         index: usize,
     },
-    /// Changement des propriétés de contact : sans effet sur une trajectoire, journalisé pour le rejeu.
+    /// Changement des propriétés de contact à `t_rel_s` : sans effet sur une trajectoire, journalisé pour le rejeu
+    /// (la détection est refaite depuis `t_rel_s`, voir `propagator_props.rs`).
     Props {
         index: usize,
+        t_rel_s: f64,
         props: TestMassProps,
     },
 }
@@ -78,24 +94,45 @@ impl TestMassPropagator {
         Ok(index)
     }
 
-    /// Change le rayon et le GM de la masse-test `i` (EF-17, D55) : aucune trajectoire ne change, la détection lit les
-    /// nouvelles valeurs à partir de maintenant. Journalisé dans le bloc courant (rejeu).
+    /// Change le rayon et le GM de la masse-test `i` au temps validé (EF-17, D55) : aucune trajectoire ne change, la
+    /// détection lit les nouvelles valeurs à partir de maintenant. Journalisé dans le bloc courant (rejeu). Voir
+    /// [`Self::set_particle_props_at`] pour un instant antérieur.
     ///
     /// # Errors
     /// Indice inconnu, propriétés invalides.
     pub fn set_particle_props(&mut self, i: usize, props: TestMassProps) -> Result<(), SimError> {
-        self.set_props_internal(i, props)?;
-        self.record(Event::Props { index: i, props });
+        let t_rel_s = self.t_common_rel_s;
+        self.set_props_internal(i, t_rel_s, props)?;
+        self.record(Event::Props {
+            index: i,
+            t_rel_s,
+            props,
+        });
         Ok(())
     }
 
-    fn set_props_internal(&mut self, i: usize, props: TestMassProps) -> Result<(), SimError> {
-        props.validate(i)?;
-        let p = self
-            .particles
-            .get_mut(i)
-            .ok_or_else(|| SimError::Invalid(format!("masse-test {i} inconnue")))?;
-        p.props = props;
+    /// Comme [`Self::set_particle_props`], à l'instant `t_tdb_s` (événement de modification, ADR-0023 point 6) : les
+    /// contacts et les entrées de Roche d'instant `>= t_tdb_s` sont ceux des nouvelles propriétés, même dans un bloc
+    /// déjà validé ; ceux d'avant ne changent pas. Aucune trajectoire ne change d'un bit (seule la détection lit ces
+    /// valeurs) : la détection est refaite sur la sortie dense gardée, sans repropager.
+    ///
+    /// # Errors
+    /// Indice inconnu, propriétés invalides, instant postérieur à l'état commun ou antérieur au dernier bloc gardé, ou
+    /// particule gelée en contact après `t_tdb_s` dont les nouvelles propriétés ne donnent aucun contact dans la
+    /// sortie dense gardée (la trajectoire d'après le contact n'existe pas : restaurer un snapshot et rejouer).
+    pub fn set_particle_props_at(
+        &mut self,
+        i: usize,
+        t_tdb_s: f64,
+        props: TestMassProps,
+    ) -> Result<(), SimError> {
+        let t_rel_s = self.checked_relative_time(t_tdb_s)?;
+        self.set_props_internal(i, t_rel_s, props)?;
+        self.record(Event::Props {
+            index: i,
+            t_rel_s,
+            props,
+        });
         Ok(())
     }
 
@@ -113,12 +150,14 @@ impl TestMassPropagator {
         for s in &mut self.spans {
             s.records.push(Vec::new());
         }
-        self.catch_up(index, t_rel_s).inspect_err(|_| {
-            self.particles.pop();
-            for s in &mut self.spans {
-                s.records.pop();
-            }
-        })?;
+        self.catch_up(index, t_rel_s)
+            .and_then(|()| self.examine_particle(index, t_rel_s, (x, v), None))
+            .inspect_err(|_| {
+                self.particles.pop();
+                for s in &mut self.spans {
+                    s.records.pop();
+                }
+            })?;
         Ok(index)
     }
 
@@ -157,10 +196,15 @@ impl TestMassPropagator {
         }
         check_finite_state(i, &x, &v)?;
         let props = self.particles[i].props;
-        let old_state = std::mem::replace(
-            &mut self.particles[i],
-            ParticleState::with_props(x, v, props),
-        );
+        let mut fresh = ParticleState::with_props(x, v, props);
+        // Les entrées de Roche antérieures à l'événement restent vraies ; la trajectoire d'après est nouvelle.
+        fresh.tidal_entries = self.particles[i]
+            .tidal_entries
+            .iter()
+            .filter(|e| e.t_rel_s < t_rel_s)
+            .copied()
+            .collect();
+        let old_state = std::mem::replace(&mut self.particles[i], fresh);
         let old_records: Vec<Vec<f64>> = self.spans.iter().map(|s| s.records[i].clone()).collect();
         for s in &mut self.spans {
             // L'ancienne trajectoire ne vaut plus à partir de l'événement.
@@ -170,12 +214,14 @@ impl TestMassPropagator {
                 .count();
             rec.truncate(keep * RECORD_STRIDE);
         }
-        self.catch_up(i, t_rel_s).inspect_err(|_| {
-            self.particles[i] = old_state.clone();
-            for (s, rec) in self.spans.iter_mut().zip(old_records.iter()) {
-                s.records[i].clone_from(rec);
-            }
-        })
+        self.catch_up(i, t_rel_s)
+            .and_then(|()| self.examine_particle(i, t_rel_s, (x, v), None))
+            .inspect_err(|_| {
+                self.particles[i] = old_state.clone();
+                for (s, rec) in self.spans.iter_mut().zip(old_records.iter()) {
+                    s.records[i].clone_from(rec);
+                }
+            })
     }
 
     /// Retire la masse-test `i` (suppression, EF-20) ; les suivantes sont décalées d'un rang. Les autres masses-tests
@@ -239,7 +285,11 @@ impl TestMassPropagator {
                     v,
                 } => self.set_internal(*index, *t_rel_s, *x, *v),
                 Event::Remove { index } => self.remove_internal(*index),
-                Event::Props { index, props } => self.set_props_internal(*index, *props),
+                Event::Props {
+                    index,
+                    t_rel_s,
+                    props,
+                } => self.set_props_internal(*index, *t_rel_s, *props),
             };
             if let Err(e) = applied {
                 self.pending.push(event);
@@ -297,5 +347,150 @@ impl TestMassPropagator {
         )?;
         self.stats.merge(&stats);
         Ok(())
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Entrées sous la limite de Roche (lot P6e1 ; impacts.md § Règle sans état R-1 à R-4)
+
+impl TestMassPropagator {
+    /// Entrées des masses-tests sous la limite de Roche fluide du corps massif `P` : franchissements `d > a_fluide`
+    /// -> `d <= a_fluide` des sous-pas avant (R-2 a) et examens « à l'instant » (R-2 b : `add_particle_with`,
+    /// `set_particle_state`, `set_particle_props`, [`Self::arm_tidal_check`]), sans contact prévu (R-3). Ce sont celles
+    /// de la dernière propagation avant et des événements survenus depuis (le début d'une propagation vide la liste :
+    /// l'appelant les relève entre deux propagations) ; elles sont dans les snapshots. `primary` = indice du corps
+    /// massif, `secondary` = indice de la particule ; ordre : particule, puis instant de détection. Lecture seule :
+    /// aucune trajectoire ne dépend de ces entrées. Une particule sans rayon ou sans GM connus n'a pas de limite.
+    pub fn tidal_entries(&self) -> Vec<TidalEntry> {
+        let t_g = self.config.params.grid_origin_tdb_s;
+        let mut out = Vec::new();
+        for (secondary, p) in self.particles.iter().enumerate() {
+            for e in &p.tidal_entries {
+                out.push(TidalEntry {
+                    t_tdb_s: t_g + e.t_rel_s,
+                    primary: e.body,
+                    secondary,
+                });
+            }
+        }
+        out
+    }
+
+    /// R-2 b côté masses-tests : arme l'examen « à l'instant » `t_tdb_s` (le temps validé, à 1 ms près : un événement
+    /// massif vient d'être appliqué) des particules `particles` (toutes si `None`) face aux corps `bodies` (tous si
+    /// `None`), à appeler quand `P` est le corps massif dont le GM, le rayon ou l'état a changé (C20). L'examen est
+    /// fait tout de suite si l'anneau couvre l'instant, sinon avant la prochaine propagation (l'anneau est vide
+    /// jusqu'aux premiers polynômes d'après l'événement). `rebuild_for_field` seul n'est jamais une entrée.
+    ///
+    /// # Errors
+    /// Instant qui n'est pas le temps validé, indice de particule ou de corps inconnu.
+    pub fn arm_tidal_check(
+        &mut self,
+        t_tdb_s: f64,
+        particles: Option<&[usize]>,
+        bodies: Option<&[usize]>,
+    ) -> Result<(), SimError> {
+        let t_rel_s = t_tdb_s - self.config.params.grid_origin_tdb_s;
+        let at_validated_time = (t_rel_s - self.t_common_rel_s).abs() <= ARMED_TIME_TOLERANCE_S;
+        if !at_validated_time {
+            return Err(SimError::Invalid(format!(
+                "arm_tidal_check : {t_tdb_s} n'est pas le temps validé {}",
+                self.validated_time_tdb_s()
+            )));
+        }
+        if particles.is_some_and(|l| l.iter().any(|&i| i >= self.particles.len()))
+            || bodies.is_some_and(|l| l.iter().any(|&j| j >= self.config.gm_m3_per_s2.len()))
+        {
+            return Err(SimError::Invalid(
+                "arm_tidal_check : indice de masse-test ou de corps inconnu".into(),
+            ));
+        }
+        self.armed.push(ArmedCheck {
+            t_rel_s,
+            particles: particles.map(<[usize]>::to_vec),
+            bodies: bodies.map(<[usize]>::to_vec),
+        });
+        self.run_armed_checks()
+    }
+
+    /// Examine la particule `i` à `t_rel_s` dans l'état `state` (entrée « à l'instant », R-2 b) ; sans effet si elle
+    /// est gelée en contact. Si l'anneau ne couvre pas l'instant commun, l'examen est armé.
+    pub(super) fn examine_particle(
+        &mut self,
+        i: usize,
+        t_rel_s: f64,
+        state: ([f64; 3], [f64; 3]),
+        bodies: Option<&[usize]>,
+    ) -> Result<(), SimError> {
+        let t_g = self.config.params.grid_origin_tdb_s;
+        // Gelée à l'instant de l'examen ou avant (apparue dans un corps) : le contact a la préséance.
+        if self.particles[i]
+            .contact
+            .is_some_and(|c| c.t_rel_s <= t_rel_s)
+        {
+            return Ok(());
+        }
+        if self.ring.index_at_rel(t_rel_s, t_g).is_err() {
+            if t_rel_s != self.t_common_rel_s {
+                return Err(SimError::Invalid(format!(
+                    "masse-test {i} : l'anneau ne couvre pas l'instant {t_rel_s} s de l'examen de Roche"
+                )));
+            }
+            self.armed.push(ArmedCheck {
+                t_rel_s,
+                particles: Some(vec![i]),
+                bodies: bodies.map(<[usize]>::to_vec),
+            });
+            return Ok(());
+        }
+        let ctx = make_context(&self.config, &self.ring, self.prs_factor, self.epoch);
+        let p = &mut self.particles[i];
+        let mut found = Vec::new();
+        tidal_entries_at(&ctx, &p.props, state, t_rel_s, bodies, &mut found)?;
+        merge_entries(&mut p.tidal_entries, found);
+        Ok(())
+    }
+
+    /// Exécute les examens armés dont l'anneau couvre l'instant, sur l'état commun courant ; garde les autres.
+    pub(super) fn run_armed_checks(&mut self) -> Result<(), SimError> {
+        if self.armed.is_empty() {
+            return Ok(());
+        }
+        let t_g = self.config.params.grid_origin_tdb_s;
+        let mut waiting = Vec::new();
+        for check in std::mem::take(&mut self.armed) {
+            if self.ring.index_at_rel(check.t_rel_s, t_g).is_err() {
+                waiting.push(check);
+                continue;
+            }
+            let ctx = make_context(&self.config, &self.ring, self.prs_factor, self.epoch);
+            let all: Vec<usize> = (0..self.particles.len()).collect();
+            for &i in check.particles.as_ref().unwrap_or(&all) {
+                let Some(p) = self.particles.get_mut(i).filter(|p| p.contact.is_none()) else {
+                    continue;
+                };
+                let mut found = Vec::new();
+                let state = (p.x, p.v);
+                tidal_entries_at(
+                    &ctx,
+                    &p.props,
+                    state,
+                    check.t_rel_s,
+                    check.bodies.as_deref(),
+                    &mut found,
+                )?;
+                merge_entries(&mut p.tidal_entries, found);
+            }
+        }
+        self.armed = waiting;
+        Ok(())
+    }
+}
+
+pub(super) fn merge_entries(into: &mut Vec<ParticleTidalEntry>, found: Vec<ParticleTidalEntry>) {
+    for e in found {
+        if !into.contains(&e) {
+            into.push(e);
+        }
     }
 }

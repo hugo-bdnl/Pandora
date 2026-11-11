@@ -17,6 +17,7 @@ use std::cell::Cell;
 use crate::collision::{first_inward_crossing, is_encounter_candidate};
 use crate::constants::CONTACT_ENDPOINT_DISTANCE_MULTIPLE;
 use crate::state::SimError;
+use crate::tidal::{contact_predicted, fluid_roche_limit_m, roche_pair_eligible};
 
 use super::encounter::{osculating_shell, shells_overlap, step_limit_s};
 use super::particle::{ParticleState, RECORD_STRIDE, StepContext, eval_record};
@@ -265,9 +266,25 @@ pub(super) fn detect_in_substep(
     own: &TestMassProps,
     candidates: &[Candidate],
 ) -> Result<Option<FoundContact>, SimError> {
+    detect_in_substep_from(ctx, rec, x_end_m, own, candidates, f64::NEG_INFINITY)
+}
+
+/// Comme [`detect_in_substep`], mais seule la partie du sous-pas postérieure à `from_rel_s` est examinée (propriétés
+/// posées à cet instant, lot P6c1 M2) : un contact déjà « dedans » à `from_rel_s` est daté `from_rel_s`.
+///
+/// # Errors
+/// L'anneau ne couvre pas le sous-pas.
+pub(super) fn detect_in_substep_from(
+    ctx: &StepContext,
+    rec: &[f64; RECORD_STRIDE],
+    x_end_m: [f64; 3],
+    own: &TestMassProps,
+    candidates: &[Candidate],
+    from_rel_s: f64,
+) -> Result<Option<FoundContact>, SimError> {
     let mut best: Option<FoundContact> = None;
     for candidate in candidates {
-        let Some(found) = body_contact(ctx, rec, x_end_m, own, candidate)? else {
+        let Some(found) = body_contact(ctx, rec, x_end_m, own, candidate, from_rel_s)? else {
             continue;
         };
         if best.as_ref().is_none_or(|b| found.t_rel_s < b.t_rel_s) {
@@ -284,19 +301,34 @@ fn body_contact(
     x_end_m: [f64; 3],
     own: &TestMassProps,
     c: &Candidate,
+    from_rel_s: f64,
 ) -> Result<Option<FoundContact>, SimError> {
-    let (t0, dt, j) = (rec[0], rec[1], c.body);
-    let r_sum = ctx.radius_m[j] + own.radius_m;
+    let r_sum = ctx.radius_m[c.body] + own.radius_m;
     if !(r_sum > 0.0) {
         return Ok(None);
     }
+    let mu_sum = ctx.gm_m3_per_s2[c.body] + own.gm_m3_per_s2;
+    first_crossing(ctx, rec, x_end_m, c, (r_sum, mu_sum), from_rel_s)
+}
+
+/// Premier franchissement vers l'intérieur du rayon `radius_m` (> 0) autour du candidat `c` dans le sous-pas `rec` :
+/// filtre (approche et `b_lin < 2 R_cap` sous `mu_m3_per_s2`, ou distance minimale aux extrémités `< 2 radius_m`), puis
+/// [`first_inward_crossing`] sur la sortie dense. Commun au contact (`R_j + R_p`) et à l'entrée de Roche (`a_fluide`).
+fn first_crossing(
+    ctx: &StepContext,
+    rec: &[f64; RECORD_STRIDE],
+    x_end_m: [f64; 3],
+    c: &Candidate,
+    (radius_m, mu_m3_per_s2): (f64, f64),
+    from_rel_s: f64,
+) -> Result<Option<FoundContact>, SimError> {
+    let (t0, dt, j) = (rec[0], rec[1], c.body);
     let r0 = gap([rec[2], rec[3], rec[4]], c.position_m);
     let w0 = gap([rec[5], rec[6], rec[7]], c.velocity_m_per_s);
-    let mu_sum = ctx.gm_m3_per_s2[j] + own.gm_m3_per_s2;
-    let approaching = is_encounter_candidate(r0, w0, r_sum, mu_sum);
+    let approaching = is_encounter_candidate(r0, w0, radius_m, mu_m3_per_s2);
     let end_distance = || Ok(length(gap(x_end_m, body_position(ctx, t0 + dt, j)?)));
     let near_ends = || -> Result<bool, SimError> {
-        Ok(length(r0).min(end_distance()?) < CONTACT_ENDPOINT_DISTANCE_MULTIPLE * r_sum)
+        Ok(length(r0).min(end_distance()?) < CONTACT_ENDPOINT_DISTANCE_MULTIPLE * radius_m)
     };
     if !(approaching || near_ends()?) {
         return Ok(None);
@@ -309,7 +341,7 @@ fn body_contact(
             f64::NAN
         }
     };
-    let crossing = first_inward_crossing(&distance, r_sum, t0, t0 + dt);
+    let crossing = first_inward_crossing(&distance, radius_m, t0.max(from_rel_s), t0 + dt);
     if let Some(e) = failure.take() {
         return Err(e);
     }
@@ -337,4 +369,146 @@ pub(super) fn freeze(p: &mut ParticleState, c: &FoundContact) {
 /// Gèle la particule à l'instant `t_rel_s` dans son état courant (départ en recouvrement).
 pub(super) fn freeze_in_place(p: &mut ParticleState, t_rel_s: f64, body: usize) {
     p.contact = Some(ParticleContact { t_rel_s, body });
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Entrées sous la limite de Roche (lot P6e1 ; impacts.md § Règle sans état, R-1 à R-4). Lecture seule, sans état par
+// paire : une entrée est un franchissement `d > a_fluide` -> `d <= a_fluide` dans un sous-pas avant (réarmement
+// implicite à la sortie), ou l'examen « à l'instant » d'un événement (R-2 b).
+
+/// Entrée d'une masse-test sous la limite de Roche d'un corps massif, gardée dans l'état de la particule (donc dans
+/// les snapshots) pour le bloc courant.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ParticleTidalEntry {
+    /// Instant de l'entrée, relatif à l'origine de grille `t_g`, s.
+    pub t_rel_s: f64,
+    /// Indice du corps massif `P` (indice de l'anneau).
+    pub body: usize,
+}
+
+/// `a_fluide` de la paire (corps `j`, particule `own`) si elle est éligible (R-1) : rayon et GM de la particule
+/// connus (sinon aucune limite), `mu_S <= 0,1 mu_P`, rayon du corps > 0.
+fn roche_limit_m(ctx: &StepContext, j: usize, own: &TestMassProps) -> Option<f64> {
+    if !(own.radius_m > 0.0 && own.gm_m3_per_s2 > 0.0) {
+        return None;
+    }
+    let mu_p = ctx.gm_m3_per_s2[j];
+    if !roche_pair_eligible(mu_p, own.gm_m3_per_s2, ctx.radius_m[j], own.radius_m) {
+        return None;
+    }
+    let limit = fluid_roche_limit_m(own.radius_m, mu_p, own.gm_m3_per_s2);
+    (limit > 0.0).then_some(limit)
+}
+
+/// État du corps massif `body` à l'instant relatif `t_rel_s` (position, vitesse).
+fn body_state(
+    ctx: &StepContext,
+    t_rel_s: f64,
+    body: usize,
+) -> Result<([f64; 3], [f64; 3]), SimError> {
+    let index = ctx.ring.index_at_rel(t_rel_s, ctx.grid_origin_tdb_s)?;
+    let entry = ctx
+        .ring
+        .entry(index)
+        .ok_or_else(|| SimError::Invalid("anneau : entrée absente".into()))?;
+    let h = PolynomialRing::h_in(entry, t_rel_s, ctx.grid_origin_tdb_s);
+    Ok(eval_body(&entry.poly, h.min(1.0), body))
+}
+
+/// Ajoute l'entrée si `(t_rel_s, body)` n'y est pas déjà (un même examen peut être demandé deux fois).
+fn push_entry(out: &mut Vec<ParticleTidalEntry>, entry: ParticleTidalEntry) {
+    if !out.contains(&entry) {
+        out.push(entry);
+    }
+}
+
+/// Entrées (a) du sous-pas accepté `rec` (sens avant) : pour chaque candidat éligible, premier franchissement de
+/// `a_fluide` depuis l'extérieur, sans contact prévu à cet instant (R-3, `mu_rel = mu_P` : la masse-test ne tire pas
+/// sur `P`). Coût nul pour une particule sans rayon ou sans GM connus (aucune limite).
+///
+/// # Errors
+/// L'anneau ne couvre pas le sous-pas.
+pub(super) fn detect_tidal_entries(
+    ctx: &StepContext,
+    rec: &[f64; RECORD_STRIDE],
+    x_end_m: [f64; 3],
+    own: &TestMassProps,
+    candidates: &[Candidate],
+    out: &mut Vec<ParticleTidalEntry>,
+) -> Result<(), SimError> {
+    detect_tidal_entries_from(ctx, rec, x_end_m, own, candidates, f64::NEG_INFINITY, out)
+}
+
+/// Comme [`detect_tidal_entries`], restreint à la partie du sous-pas postérieure à `from_rel_s`.
+///
+/// # Errors
+/// L'anneau ne couvre pas le sous-pas.
+pub(super) fn detect_tidal_entries_from(
+    ctx: &StepContext,
+    rec: &[f64; RECORD_STRIDE],
+    x_end_m: [f64; 3],
+    own: &TestMassProps,
+    candidates: &[Candidate],
+    from_rel_s: f64,
+    out: &mut Vec<ParticleTidalEntry>,
+) -> Result<(), SimError> {
+    if !(own.radius_m > 0.0 && own.gm_m3_per_s2 > 0.0) {
+        return Ok(());
+    }
+    for c in candidates {
+        let Some(limit) = roche_limit_m(ctx, c.body, own) else {
+            continue;
+        };
+        let start = gap([rec[2], rec[3], rec[4]], c.position_m);
+        if length(start) <= limit {
+            continue; // déjà dedans : pas de franchissement (R-4 : réarmé à la sortie)
+        }
+        let mu_p = ctx.gm_m3_per_s2[c.body];
+        let Some(found) = first_crossing(ctx, rec, x_end_m, c, (limit, mu_p), from_rel_s)? else {
+            continue;
+        };
+        let (bp, bv) = body_state(ctx, found.t_rel_s, c.body)?;
+        let radius_sum = ctx.radius_m[c.body] + own.radius_m;
+        if !contact_predicted(mu_p, gap(found.x, bp), gap(found.v, bv), radius_sum) {
+            let entry = ParticleTidalEntry {
+                t_rel_s: found.t_rel_s,
+                body: c.body,
+            };
+            push_entry(out, entry);
+        }
+    }
+    Ok(())
+}
+
+/// Entrées (b) « à l'instant » `t_rel_s` pour la particule d'état `(x, v)` : chaque corps massif (ou ceux de
+/// `bodies`) dont elle est sous `a_fluide` recalculée, sans contact prévu (R-3). L'anneau doit couvrir `t_rel_s`.
+///
+/// # Errors
+/// L'anneau ne couvre pas `t_rel_s`.
+pub(super) fn tidal_entries_at(
+    ctx: &StepContext,
+    own: &TestMassProps,
+    (x, v): ([f64; 3], [f64; 3]),
+    t_rel_s: f64,
+    bodies: Option<&[usize]>,
+    out: &mut Vec<ParticleTidalEntry>,
+) -> Result<(), SimError> {
+    if !(own.radius_m > 0.0 && own.gm_m3_per_s2 > 0.0) {
+        return Ok(());
+    }
+    for j in 0..ctx.gm_m3_per_s2.len() {
+        if bodies.is_some_and(|list| !list.contains(&j)) {
+            continue;
+        }
+        let Some(limit) = roche_limit_m(ctx, j, own) else {
+            continue;
+        };
+        let (bp, bv) = body_state(ctx, t_rel_s, j)?;
+        let (r, w) = (gap(x, bp), gap(v, bv));
+        let radius_sum = ctx.radius_m[j] + own.radius_m;
+        if length(r) <= limit && !contact_predicted(ctx.gm_m3_per_s2[j], r, w, radius_sum) {
+            push_entry(out, ParticleTidalEntry { t_rel_s, body: j });
+        }
+    }
+    Ok(())
 }

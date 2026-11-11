@@ -16,6 +16,7 @@ pub mod encounter;
 pub mod particle;
 pub mod propagator;
 mod propagator_events;
+mod propagator_props;
 mod propagator_run;
 mod propagator_sample;
 mod propagator_snapshot;

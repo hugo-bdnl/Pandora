@@ -277,6 +277,8 @@ pub fn registries_with(categories: pandora_model::CategoryRegistry) -> Registrie
     let events = EventRegistry::new()
         .register(Arc::new(pandora_content::events::ModifyBody))
         .and_then(|r| r.register(Arc::new(pandora_content::events::RemoveBody)))
+        // Lot P6c2 : un contact devient un événement `impact` (le type livré, jamais un type factice).
+        .and_then(|r| r.register(Arc::new(pandora_content::events::Impact)))
         .and_then(|r| r.register(fake("fake-add", fake_add, true)))
         .and_then(|r| r.register(fake("fake-two", fake_two, false)))
         .and_then(|r| r.register(fake("fake-changes", fake_changes, false)))

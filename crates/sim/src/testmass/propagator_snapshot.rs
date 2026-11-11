@@ -6,7 +6,7 @@ use crate::state::SimError;
 
 use super::particle::{ParticleState, ShardStats};
 use super::propagator::{FACTORIAL_7, TestMassPropagator};
-use super::propagator_events::Event;
+use super::propagator_events::{ArmedCheck, Event};
 
 /// État de reprise des masses-tests à un état commun : environ 57 `f64` par particule + `t_g` (§ 3).
 #[derive(Debug, Clone, PartialEq)]
@@ -18,6 +18,10 @@ pub struct TestMassSnapshot {
     epsilon: f64,
     /// Événements survenus dans le bloc qui commence à cet état commun, à rejouer après lui.
     events: Vec<Event>,
+    /// Examens « à l'instant » de Roche en attente d'un anneau (lot P6e1, R-2 b) : ils font partie de l'état de
+    /// reprise, sinon un snapshot suivi d'une restauration les perdrait. Vide pour un début de bloc (un examen en
+    /// attente suppose un anneau qui ne couvre pas l'instant commun : aucun bloc n'a été propagé depuis).
+    armed: Vec<ArmedCheck>,
 }
 
 impl TestMassSnapshot {
@@ -61,7 +65,9 @@ impl TestMassSnapshot {
 impl TestMassPropagator {
     /// État de reprise au temps validé.
     pub fn snapshot(&self) -> TestMassSnapshot {
-        self.make_snapshot(self.particles.clone(), self.t_common_rel_s)
+        let mut snapshot = self.make_snapshot(self.particles.clone(), self.t_common_rel_s);
+        snapshot.armed.clone_from(&self.armed);
+        snapshot
     }
 
     /// État de reprise à l'état commun qui commence le bloc contenant `t_tdb_s` (le temps validé si `t_tdb_s` ne
@@ -126,6 +132,7 @@ impl TestMassPropagator {
             dt_max_s: self.config.params.dt_max_test_mass_s,
             epsilon: self.config.params.epsilon,
             events: Vec::new(),
+            armed: Vec::new(),
         }
     }
 
@@ -139,10 +146,12 @@ impl TestMassPropagator {
         self.prs_factor = det_math::pow(FACTORIAL_7 * s.epsilon, 1.0 / 7.0);
         self.t_common_rel_s = s.t_common_rel_s;
         self.ring.clear();
+        self.retain_from_tdb_s = None;
         self.spans.clear();
         self.epoch += 1;
         self.stats = ShardStats::default();
         self.pending.clone_from(&s.events);
+        self.armed.clone_from(&s.armed);
     }
 
     /// Comme [`Self::restore`] mais l'anneau est conservé : retour à un état commun antérieur pour re-propager sur
@@ -152,8 +161,10 @@ impl TestMassPropagator {
         self.particles.clone_from(&s.particles);
         self.config.params.grid_origin_tdb_s = s.grid_origin_tdb_s;
         self.t_common_rel_s = s.t_common_rel_s;
+        self.retain_from_tdb_s = None;
         self.spans.clear();
         self.epoch += 1;
         self.pending.clone_from(&s.events);
+        self.armed.clone_from(&s.armed);
     }
 }

@@ -27,8 +27,8 @@ use crate::state::SimError;
 
 use super::blocks::{Direction, choose_level, level_step_s, step_end_rel_s};
 use super::contact::{
-    Candidate, ParticleContact, TestMassProps, detect_in_substep, freeze, freeze_in_place,
-    scan_encounters,
+    Candidate, ParticleContact, ParticleTidalEntry, TestMassProps, detect_in_substep,
+    detect_tidal_entries, freeze, freeze_in_place, scan_encounters,
 };
 use super::ring::{PolynomialRing, eval_body, eval_body_position};
 
@@ -64,6 +64,9 @@ pub struct ParticleState {
     pub props: TestMassProps,
     /// `Some` : la particule est gelée dans son état au contact (`x`, `v` sont ceux du contact) et ne fait plus de pas.
     pub contact: Option<ParticleContact>,
+    /// Entrées sous la limite de Roche du bloc courant (lot P6e1), dans l'état de reprise : lecture seule pour la
+    /// trajectoire, jamais lues par l'intégration.
+    pub tidal_entries: Vec<ParticleTidalEntry>,
 }
 
 impl ParticleState {
@@ -86,6 +89,7 @@ impl ParticleState {
             first_step: true,
             props,
             contact: None,
+            tidal_entries: Vec::new(),
         }
     }
 
@@ -716,6 +720,16 @@ pub fn propagate_particle(
                 {
                     freeze(p, &found);
                     return Ok(());
+                }
+                if forward {
+                    detect_tidal_entries(
+                        ctx,
+                        &record,
+                        p.x,
+                        &p.props,
+                        &scratch.candidates,
+                        &mut p.tidal_entries,
+                    )?;
                 }
                 t = t_fin;
                 // La borne limite les rejets CONSÉCUTIFS d'un même sous-pas, pas leur total sur le bloc.

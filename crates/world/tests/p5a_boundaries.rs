@@ -2,7 +2,7 @@
 //!
 //! | Test | Correction |
 //! |---|---|
-//! | `c2_overlap_at_te_is_refused_before_any_write_wherever_te_falls_in_the_block` | recouvrement d'un corps massif à `t_e`, primaire compris |
+//! | `c2_overlap_at_te_is_an_impact_at_te_wherever_te_falls_in_the_block` | recouvrement d'un corps massif à `t_e`, primaire compris : impact à `t_e` (C10, lot P6c2) |
 //! | `c3_free_fall_and_a_traversal_of_the_sun_are_contacts_with_the_primary` | contact avec le primaire (lot P6b ; résolution : P6c1) |
 //! | `c4_a_falling_particle_is_a_contact_and_leaves_the_other_particles_exact` | contact sans effet sur les autres particules (P6b) |
 //! | `c5_an_add_in_a_world_without_test_masses_or_after_removing_them_all_equals_the_populated_world` | `AddObject` en milieu de bloc sans masse-test |
@@ -15,100 +15,93 @@
 //! | `the_host_announces_applied_and_skipped_events` | `announce`, `EventApplied`, `EventSkipped` |
 //! | `classification_outside_an_nbody_region_and_for_a_static_role` | `classify` hors N-corps, rôle `Static` |
 //! | `removing_the_primary_is_refused_outside_nbody_regions_and_valid_in_them` | primaire figé protégé ; Soleil retiré valide (P5b) |
+//!
+//! Suite : `p5a_boundaries_host.rs`.
 
+mod p5a_boundaries_common;
 mod p5a_common;
 mod support;
 
-use std::sync::Arc;
+use p5a_boundaries_common::*;
 
-use p5a_common::{
-    Fixture, advance_sliced, all_objects, concrete_region, default_policy, kind, modify_state,
-    new_bare_world, new_bare_world_at, new_world, new_world_registries, region_build, registries,
-    registries_with, state_bits, state_json, t, tm_ids,
-};
-use pandora_events::{Change, EventEnvelope, EventKind, EventLog, EventOrigin};
-use pandora_model::galactic::solar_system_origin;
-use pandora_model::{
-    CategoryRegistry, DynamicsRole, EventId, Fidelity, ObjectId, ObjectStore, Region, RegionId,
-    RenderHint, StateVector,
-};
-use pandora_sim::constants::DAY_S;
-use pandora_world::world::RegionSlot;
-use pandora_world::{EventClass, EventStatus, FrozenRegion, ReplaySlice, World, WorldError};
-use serde_json::json;
-
-fn json_state(s: StateVector) -> serde_json::Value {
-    serde_json::to_value(s).unwrap()
-}
-
-/// État d'un corps dans le repère local, lu dans un monde sans masse-test avancé à `days`.
-fn body_at(fx: &Fixture, id: ObjectId, days: f64) -> StateVector {
-    let mut w = new_bare_world(fx, 1);
-    w.advance_to(t(days)).unwrap();
-    w.local_state_of(id, t(days)).unwrap()
-}
-
-fn shifted(s: StateVector, dr: [f64; 3], dv: [f64; 3]) -> StateVector {
-    StateVector {
-        position_m: [0, 1, 2].map(|k| s.position_m[k] + dr[k]),
-        velocity_m_per_s: [0, 1, 2].map(|k| s.velocity_m_per_s[k] + dv[k]),
-    }
-}
-
+/// C10, lot P6c2 : un état écrit à l'intérieur d'une sphère massive n'est plus refusé (`world-event-overlap` levé,
+/// décision O-2) : l'événement est appliqué, et le contact à `t_e` devient un impact de simulation, appliqué après lui.
+/// La masse-test n'a pas de masse connue : absorption sans transfert (D62), le corps massif est inchangé.
 #[test]
-fn c2_overlap_at_te_is_refused_before_any_write_wherever_te_falls_in_the_block() {
+fn c2_overlap_at_te_is_an_impact_at_te_wherever_te_falls_in_the_block() {
     let fx = Fixture::load();
     let mut control = new_world(&fx, 2, default_policy());
     control.advance_to(t(60.0)).unwrap();
     let tm = tm_ids(&control);
+    let massive = |w: &World| -> Vec<_> {
+        all_objects(w)
+            .into_iter()
+            .filter(|o| o.category.0 != "test_mass")
+            .collect()
+    };
     // Milieu de bloc, borne de bloc, autre milieu de bloc : le résultat est le même.
     for days in [10.0, 32.0, 45.5] {
         let sun = body_at(&fx, ObjectId(0), days);
         let earth = body_at(&fx, ObjectId(3), days);
         let inside_sun = shifted(sun, [3.0e8, 0.0, 0.0], [0.0; 3]);
         let inside_earth = shifted(earth, [1.0e6, 0.0, 0.0], [0.0; 3]);
+        // (nom, type, charge, corps massif touché, objets en moins dans le magasin)
         let cases = [
             (
                 "SetState dans le Soleil (primaire)",
                 "modify-body",
                 json!({ "object": tm[0].0, "state": json_state(inside_sun) }),
+                ObjectId(0),
+                1,
             ),
             (
                 "SetState dans la Terre",
                 "modify-body",
                 json!({ "object": tm[1].0, "state": json_state(inside_earth) }),
+                ObjectId(3),
+                1,
             ),
             (
                 "AddObject dans le Soleil",
                 "fake-add",
                 json!({ "state": json_state(inside_sun) }),
+                ObjectId(0),
+                0,
             ),
         ];
-        for (name, event_kind, payload) in cases {
+        for (name, event_kind, payload, body, fewer) in cases {
             let mut w = new_world(&fx, 2, default_policy());
             let e = w.submit(kind(event_kind), t(days), payload).unwrap();
-            w.advance_to(t(60.0)).unwrap();
-            let Some(EventStatus::Skipped(reason)) = w.event_status(e) else {
-                panic!(
-                    "{name} à +{days} j : ignoré attendu, {:?}",
-                    w.event_status(e)
-                );
-            };
-            assert_eq!(reason.key, "world-event-overlap", "{name} à +{days} j");
+            let report = w.advance_to(t(60.0)).unwrap();
+            let what = format!("{name} à +{days} j");
+            assert_eq!(w.event_status(e), Some(EventStatus::Applied), "{what}");
+            let impact = only_impact(&w, e, t(days), &what);
+            assert_eq!(report.contacts, vec![impact.id], "{what} : rapport");
+            assert_eq!(impact.payload["target"], body.0, "{what} : survivant");
             assert_eq!(
-                w.state_hash(),
-                control.state_hash(),
-                "{name} : monde intact"
+                w.objects().iter().count(),
+                control.objects().iter().count() - fewer,
+                "{what} : la masse-test percutante a disparu"
             );
-            assert_eq!(all_objects(&w), all_objects(&control), "{name}");
+            assert_eq!(
+                massive(&w),
+                massive(&control),
+                "{what} : corps massifs inchangés (D62)"
+            );
+            assert_ne!(w.state_hash(), control.state_hash(), "{what}");
+            w.check_field_consistency().unwrap();
         }
-        // Hors de toute sphère : appliqué.
+        // Hors de toute sphère : appliqué, aucun impact.
         let mut w = new_world(&fx, 2, default_policy());
         let e = w
             .submit(kind("modify-body"), t(days), modify_state(tm[0], 0.0))
             .unwrap();
         w.advance_to(t(60.0)).unwrap();
         assert_eq!(w.event_status(e), Some(EventStatus::Applied), "+{days} j");
+        assert!(
+            w.event_log().iter().all(|e| e.origin == EventOrigin::User),
+            "+{days} j : aucun impact"
+        );
     }
 }
 
@@ -415,8 +408,8 @@ fn p9b_a_retroactive_free_fall_is_applied_not_refused() {
         w.event_statuses(),
         w.time_tdb_s(),
     );
-    // Saisie rétroactive d'une chute libre : le rejeu atteint le Soleil vers +66 j. Lot P6b : plus d'échec, un contact que
-    // le monde ne résout pas encore (P6c2) ; l'événement est appliqué et le monde diffère du témoin.
+    // Saisie rétroactive d'une chute libre : le rejeu atteint le Soleil vers +66 j. Lot P6b : plus d'échec ; lot P6c2 : le
+    // contact est un impact de simulation (la masse-test, de masse inconnue, est absorbée sans transfert, D62).
     let (id, _) = w
         .submit_with_progress(
             kind("modify-body"),
@@ -426,7 +419,29 @@ fn p9b_a_retroactive_free_fall_is_applied_not_refused() {
         )
         .expect("plus d'erreur au primaire");
     assert_eq!(w.event_status(id), Some(EventStatus::Applied));
-    assert_eq!(w.event_log().iter().count(), log.iter().count() + 1);
+    assert_eq!(
+        w.event_log().iter().count(),
+        log.iter().count() + 2,
+        "cause et impact"
+    );
+    let impact = w
+        .event_log()
+        .iter()
+        .find(|e| e.origin == EventOrigin::Simulation)
+        .expect("l'impact de la chute");
+    assert_eq!(
+        (impact.kind.0.as_str(), &impact.payload["target"]),
+        ("impact", &json!(0))
+    );
+    assert_eq!(impact.payload["projectile"], tm[0].0);
+    let days = (impact.epoch_tdb_s - t(0.0)) / DAY_S;
+    println!("p9b : impact sur le Soleil à +{days:.3} j");
+    assert!((60.0..72.0).contains(&days), "vers +66 j : {days}");
+    assert_eq!(w.event_status(impact.id), Some(EventStatus::Applied));
+    assert!(
+        w.objects().get(tm[0]).is_none(),
+        "la masse-test est absorbée"
+    );
     assert_ne!(w.state_hash(), hash);
     assert_eq!(w.time_tdb_s().to_bits(), time.to_bits());
     let _ = (&objects, &statuses);
@@ -457,9 +472,23 @@ fn p9c_a_diving_second_change_is_applied_not_skipped() {
         w.advance_to(t(days)).unwrap();
         control.advance_to(t(days)).unwrap();
     }
-    // Lot P6b : plus d'échec numérique. Le second changement est appliqué (contact non résolu avant P6c2) et le monde
-    // diffère du témoin après l'instant de l'événement.
+    // Lot P6b : plus d'échec numérique. Le second changement est appliqué ; lot P6c2 : la masse-test qui plonge touche le
+    // Soleil quelques centaines de secondes plus tard, impact de simulation (D62 : absorbée, Soleil inchangé).
     assert_eq!(w.event_status(e), Some(EventStatus::Applied));
+    let impact = w
+        .event_log()
+        .iter()
+        .find(|e| e.origin == EventOrigin::Simulation)
+        .expect("l'impact du plongeon");
+    assert_eq!(impact.payload["target"], 0);
+    assert_eq!(impact.payload["projectile"], tm[1].0);
+    let delay_s = impact.epoch_tdb_s - t(10.0);
+    println!("p9c : impact {delay_s:.1} s après l'événement");
+    assert!(
+        (0.0..0.2 * DAY_S).contains(&delay_s),
+        "(7,5e8 - 6,957e8) m à 1e5 m/s : {delay_s}"
+    );
+    assert!(w.objects().get(tm[1]).is_none());
     assert_ne!(w.state_hash(), control.state_hash());
 }
 
@@ -526,431 +555,4 @@ fn the_host_announces_applied_and_skipped_events() {
             .iter()
             .any(|n| matches!(n, HostNotice::EventApplied(e) if *e == skipped))
     );
-}
-
-/// Monde à une région figée (id 1) : un massif `100` (primaire), une masse-test `101`, un objet statique `102`.
-fn frozen_world() -> World {
-    frozen_world_with(&[], &Arc::default())
-}
-
-/// Propagateur figé dont les `bad` locaux deviennent illisibles quand `broken` est levé (panne d'un seul objet).
-struct Flaky {
-    inner: FrozenRegion,
-    bad: Vec<usize>,
-    broken: Arc<std::sync::atomic::AtomicBool>,
-}
-
-impl pandora_world::RegionPropagator for Flaky {
-    fn fidelity(&self) -> Fidelity {
-        self.inner.fidelity()
-    }
-    fn model(&self) -> pandora_model::ModelId {
-        self.inner.model()
-    }
-    fn time_tdb_s(&self) -> f64 {
-        self.inner.time_tdb_s()
-    }
-    fn advance_to(&mut self, t: f64) -> Result<Vec<pandora_sim::Contact>, WorldError> {
-        self.inner.advance_to(t)
-    }
-    fn state(&self, local: usize, t: f64) -> Result<StateVector, WorldError> {
-        if self.broken.load(std::sync::atomic::Ordering::SeqCst) && self.bad.contains(&local) {
-            return Err(WorldError::Sim(pandora_sim::SimError::Invalid(format!(
-                "panne simulée du local {local}"
-            ))));
-        }
-        self.inner.state(local, t)
-    }
-    fn apply(&mut self, c: &Change, local: Option<usize>) -> Result<(), WorldError> {
-        self.inner.apply(c, local)
-    }
-    fn snapshot(&self) -> Box<dyn pandora_world::PropagatorSnapshot> {
-        self.inner.snapshot()
-    }
-    fn restore(&mut self, s: &dyn pandora_world::PropagatorSnapshot) -> Result<(), WorldError> {
-        self.inner.restore(s)
-    }
-    fn can_restore(&self, s: &dyn pandora_world::PropagatorSnapshot) -> Result<(), WorldError> {
-        self.inner.can_restore(s)
-    }
-    fn hash_into(&self, h: &mut sha2::Sha256) {
-        self.inner.hash_into(h);
-    }
-}
-
-/// Monde figé de trois objets dont les locaux `bad` deviendront illisibles quand `broken` sera levé.
-fn frozen_world_with(bad: &[usize], broken: &Arc<std::sync::atomic::AtomicBool>) -> World {
-    use p5a_common::config;
-    use pandora_world::world::World as W;
-    let rock = Arc::new(support::TestCategory::new(
-        "rock",
-        DynamicsRole::Massive,
-        RenderHint::Point,
-    ));
-    let dust = Arc::new(support::TestCategory::new(
-        "dust",
-        DynamicsRole::TestMass,
-        RenderHint::Point,
-    ));
-    let fixed = Arc::new(support::TestCategory::new(
-        "fixed",
-        DynamicsRole::Static,
-        RenderHint::Point,
-    ));
-    let categories = CategoryRegistry::new()
-        .register(rock)
-        .and_then(|r| r.register(dust))
-        .and_then(|r| r.register(fixed))
-        .unwrap();
-    let store = ObjectStore::empty()
-        .with_objects(
-            [
-                support::object(100, "rock", "a", 1, 1.0e10, 0.0),
-                support::object(101, "dust", "b", 1, 0.0, 0.0),
-                support::object(102, "fixed", "c", 1, 0.0, 0.0),
-            ],
-            &categories,
-        )
-        .unwrap();
-    let states = (0..3)
-        .map(|k| StateVector {
-            position_m: [1.0e9 * f64::from(k), 0.0, 0.0],
-            velocity_m_per_s: [0.0; 3],
-        })
-        .collect();
-    let slot = RegionSlot {
-        region: Region {
-            id: RegionId(1),
-            name: "frozen".to_owned(),
-            origin: solar_system_origin(),
-            fidelity: Fidelity::Frozen,
-            primary: Some(ObjectId(100)),
-        },
-        propagator: Box::new(Flaky {
-            inner: FrozenRegion::new(0.0, states).unwrap(),
-            bad: bad.to_vec(),
-            broken: Arc::clone(broken),
-        }),
-        locals: vec![ObjectId(100), ObjectId(101), ObjectId(102)],
-    };
-    W::from_parts(
-        categories.clone(),
-        store,
-        vec![slot],
-        0.0,
-        config(1, default_policy()),
-    )
-    .unwrap()
-    .with_registries(Arc::new(registries_with(categories)))
-}
-
-fn run_frozen(list: &[&str]) -> (World, EventId) {
-    let mut w = frozen_world();
-    let e = w
-        .submit(
-            kind("fake-changes"),
-            10.0,
-            json!({ "tm": 101, "massive": 100, "state": state_json(0.0), "list": list }),
-        )
-        .unwrap();
-    w.advance_to(20.0).unwrap();
-    (w, e)
-}
-
-#[test]
-fn classification_outside_an_nbody_region_and_for_a_static_role() {
-    // Région figée : aucune coupe ni blocs, chaque changement est une application « telle quelle » (classe locale),
-    // même sur un corps massif ; comportement conservé en P5a, l'arbitrage de la classe `Region` est en P5d.
-    let w = frozen_world();
-    let state = StateVector {
-        position_m: [1.0, 2.0, 3.0],
-        velocity_m_per_s: [0.0; 3],
-    };
-    for change in [
-        Change::SetState {
-            id: ObjectId(100),
-            state,
-        },
-        Change::SetState {
-            id: ObjectId(101),
-            state,
-        },
-        Change::SetState {
-            id: ObjectId(102),
-            state,
-        },
-        Change::RemoveObject { id: ObjectId(101) },
-    ] {
-        assert_eq!(
-            w.classify_changes(std::slice::from_ref(&change)).unwrap(),
-            EventClass::TestMass,
-            "{change:?}"
-        );
-    }
-    for (list, applied) in [
-        (&["massive_set_state"][..], true),
-        (&["massive_set_gm"], true),
-        (&["tm_set_state"], true),
-        (&["tm_remove"], true),
-        (&[], true),
-    ] {
-        let (w, e) = run_frozen(list);
-        assert_eq!(
-            w.event_status(e) == Some(EventStatus::Applied),
-            applied,
-            "{list:?} : {:?}",
-            w.event_status(e)
-        );
-    }
-    // Rôle `Static` dans une région N-corps : traité comme un changement du massif.
-    let fx = Fixture::load();
-    let categories = pandora_content::builtin()
-        .unwrap()
-        .categories
-        .register(Arc::new(support::TestCategory::new(
-            "fixed",
-            DynamicsRole::Static,
-            RenderHint::Point,
-        )))
-        .unwrap();
-    let solar = new_world_registries(&fx, registries_with(categories));
-    let add = Change::AddObject {
-        object: support::object(1 << 42, "fixed", "f", 0, 0.0, 0.0),
-        state: Some(state),
-    };
-    assert_eq!(solar.classify_changes(&[add]).unwrap(), EventClass::Massive);
-}
-
-#[test]
-fn removing_the_primary_is_refused_outside_nbody_regions_and_valid_in_them() {
-    // Région figée : le primaire (100) ne se retire pas ; une autre cible oui.
-    let (w, e) = run_frozen(&["massive_remove"]);
-    let Some(EventStatus::Skipped(reason)) = w.event_status(e) else {
-        panic!("ignoré attendu : {:?}", w.event_status(e));
-    };
-    assert_eq!(reason.key, "world-event-removes-primary");
-    assert!(w.objects().get(ObjectId(100)).is_some());
-    // Région N-corps (lot P5b, spec § 5.3) : le retrait du Soleil est VALIDE, la région n'a plus de primaire.
-    let fx = Fixture::load();
-    let mut solar = new_world(&fx, 2, default_policy());
-    let tm = tm_ids(&solar);
-    let e = solar
-        .submit(
-            kind("fake-changes"),
-            t(5.0),
-            json!({ "tm": tm[0].0, "massive": 0, "state": state_json(0.0), "list": ["massive_remove"] }),
-        )
-        .unwrap();
-    solar.advance_to(t(10.0)).unwrap();
-    assert_eq!(solar.event_status(e), Some(EventStatus::Applied));
-    assert!(solar.objects().get(ObjectId(0)).is_none());
-    assert_eq!(solar.regions()[0].primary, None);
-    let _ = registries;
-}
-
-#[test]
-fn the_host_reports_an_omitted_object_once_and_a_total_failure_once() {
-    use pandora_world::HostNotice;
-    use pandora_world::host::{
-        HostCommand, NOTICE_PUBLISH_FAILED, NOTICE_PUBLISH_OBJECT_OMITTED, spawn,
-    };
-    use std::sync::atomic::{AtomicBool, Ordering};
-
-    let fx = Fixture::load();
-    // Un objet (102) sans état dans sa région : illisible seul, les deux autres sont publiés.
-    let broken = Arc::new(AtomicBool::new(false));
-    let host = spawn(frozen_world_with(&[2], &broken), fx.root, Arc::new(fx.ds)).unwrap();
-    broken.store(true, Ordering::SeqCst);
-    let mut frame = support::empty_frame();
-    for _ in 0..5 {
-        host.latest_into(0.0, &mut frame);
-    }
-    assert_eq!(frame.objects.len() + frame.test_mass_positions.len(), 2);
-    assert!(frame.test_mass_positions.len() <= 1);
-    let notices = host.notices();
-    let omitted: Vec<_> = notices
-        .iter()
-        .filter_map(|n| match n {
-            HostNotice::Notice { key, args } if key.0 == NOTICE_PUBLISH_OBJECT_OMITTED => {
-                Some(args.clone())
-            }
-            _ => None,
-        })
-        .collect();
-    assert_eq!(
-        omitted.len(),
-        1,
-        "une seule fois pour l'objet : {notices:?}"
-    );
-    assert!(omitted[0].contains(&("object".to_owned(), "102".to_owned())));
-    assert!(omitted[0].iter().any(|(k, _)| k == "cause"));
-    for _ in 0..5 {
-        host.latest_into(0.0, &mut frame);
-    }
-    assert!(
-        host.notices().is_empty(),
-        "pas de répétition à chaque image"
-    );
-    host.send(HostCommand::SetWarp(1.0)).unwrap();
-    host.stop().unwrap();
-
-    // Aucun état du tout : l'image est vide, l'échec est signalé (une fois), jamais avalé.
-    let fx = Fixture::load();
-    let broken = Arc::new(AtomicBool::new(false));
-    let host = spawn(
-        frozen_world_with(&[0, 1, 2], &broken),
-        fx.root,
-        Arc::new(fx.ds),
-    )
-    .unwrap();
-    broken.store(true, Ordering::SeqCst);
-    for _ in 0..5 {
-        host.latest_into(0.0, &mut frame);
-    }
-    assert!(frame.objects.is_empty() && frame.test_mass_positions.is_empty());
-    let failed = host
-        .notices()
-        .iter()
-        .filter(|n| matches!(n, HostNotice::Notice { key, .. } if key.0 == NOTICE_PUBLISH_FAILED))
-        .count();
-    assert_eq!(failed, 1);
-    host.stop().unwrap();
-}
-
-#[test]
-fn an_imported_object_id_at_u64_max_saturates_the_counters_without_overflow() {
-    let fx = Fixture::load();
-    let envelope = EventEnvelope {
-        id: EventId(u64::MAX),
-        seq: u64::MAX,
-        epoch_tdb_s: t(30.0),
-        kind: kind("fake-add"),
-        schema_version: 1,
-        origin: EventOrigin::User,
-        payload: json!({ "object": u64::MAX, "state": state_json(0.0) }),
-    };
-    let log = EventLog::empty().with(envelope).unwrap();
-    let w = new_world(&fx, 1, default_policy())
-        .with_event_log(log)
-        .unwrap();
-    assert_eq!(w.next_runtime_object_id(), u64::MAX);
-}
-// ---------------------------------------------------------------------------------------------------------
-// Remise en état après un VRAI échec numérique (lot P6b : la chute au Soleil n'en est plus un, c'est un contact).
-// Déclencheur encore atteignable depuis l'API du monde : une vitesse démesurée (1e308 m/s), valide à la saisie, qui
-// fait déborder la position au premier sous-pas (« valeur non finie dans le pas d'une masse-test »).
-
-/// Vitesse qui fait déborder la position en un sous-pas.
-const OVERFLOW_SPEED_M_PER_S: f64 = 1.0e308;
-
-#[test]
-fn c4r_a_failed_propagation_leaves_the_other_particles_exact() {
-    use pandora_world::RegionPropagator;
-    let fx = Fixture::load();
-    let build = region_build(&fx, p5a_common::t0());
-    let tm_locals = 14..32;
-    let states =
-        |r: &pandora_world::NBodyRegion<pandora_sim::Ias15>, at: f64| -> Vec<StateVector> {
-            tm_locals.clone().map(|i| r.state(i, at).unwrap()).collect()
-        };
-    let mut region = concrete_region(&build);
-    region.advance_to(t(5.0)).unwrap();
-    let before = states(&region, t(5.0));
-    assert_eq!(before.len(), 18);
-    let sun = region.state(0, t(5.0)).unwrap();
-    let bad = Change::AddObject {
-        object: support::object(1 << 40, "test_mass", "overflow", 0, 0.0, 0.0),
-        state: Some(shifted(
-            sun,
-            [1.0e11, 0.0, 0.0],
-            [OVERFLOW_SPEED_M_PER_S, 0.0, 0.0],
-        )),
-    };
-    // L'ajout rejoint le bloc par un rattrapage qui déborde : échec réel de `apply`, rien n'est modifié.
-    region
-        .apply(&bad, None)
-        .expect_err("une masse-test déborde numériquement");
-    // Instant de la région inchangé, et les 18 autres relues exactes (retour à l'état commun de départ).
-    assert_eq!(region.time_tdb_s().to_bits(), t(5.0).to_bits());
-    assert_eq!(states(&region, t(5.0)), before);
-    // La région reprend, sans la fautive (annulée par l'échec) : mêmes bits qu'une région qui ne l'a jamais eue.
-    region.advance_to(t(120.0)).unwrap();
-    let mut control = concrete_region(&build);
-    control.advance_to(t(5.0)).unwrap();
-    control.advance_to(t(120.0)).unwrap();
-    assert_eq!(states(&region, t(120.0)), states(&control, t(120.0)));
-}
-
-#[test]
-fn p9br_a_real_numerical_failure_during_a_rebuild_skips_the_event_and_restores_the_world() {
-    let fx = Fixture::load();
-    let sun = body_at(&fx, ObjectId(0), 5.0);
-    let bad = shifted(sun, [1.0e11, 0.0, 0.0], [OVERFLOW_SPEED_M_PER_S, 0.0, 0.0]);
-    let mut w = new_world(&fx, 2, default_policy());
-    let tm = tm_ids(&w);
-    advance_sliced(&mut w, t(100.0), 10.0, 1.0);
-    let (hash, log, objects, statuses, time) = (
-        w.state_hash(),
-        w.event_log().clone(),
-        all_objects(&w),
-        w.event_statuses(),
-        w.time_tdb_s(),
-    );
-    // Saisie rétroactive : le rejeu déborde pour de bon. Aucun événement validé n'atteint ce débordement (bornes de
-    // vitesse), `fake-two` le contourne ; le monde ne rend pas d'erreur mais ignore l'événement (clé `sim-`) et revient
-    // exactement à l'état d'avant : objets, instant, statuts des autres événements, état de simulation.
-    let (id, _) = w
-        .submit_with_progress(
-            kind("fake-two"),
-            t(5.0),
-            json!({ "a": tm[0].0, "b": tm[1].0, "state": state_json(0.0), "state_b": json_state(bad) }),
-            &mut |_| ReplaySlice::default(),
-        )
-        .expect("événement accepté puis ignoré");
-    let Some(EventStatus::Skipped(reason)) = w.event_status(id) else {
-        panic!("ignoré attendu : {:?}", w.event_status(id));
-    };
-    assert!(reason.key.starts_with("sim-"), "{}", reason.key);
-    assert_eq!(w.event_log().iter().count(), log.iter().count() + 1);
-    assert_eq!(all_objects(&w), objects);
-    assert_eq!(w.time_tdb_s().to_bits(), time.to_bits());
-    let after = w.event_statuses();
-    for (event, status) in &statuses {
-        assert_eq!(after.get(event), Some(status));
-    }
-    assert_eq!(w.state_hash(), hash, "état de simulation d'avant la saisie");
-    // Le monde reste utilisable et juste.
-    let mut control = new_world(&fx, 2, default_policy());
-    control.advance_to(t(100.0)).unwrap();
-    w.advance_to(t(110.0)).unwrap();
-    control.advance_to(t(110.0)).unwrap();
-    assert_eq!(w.state_hash(), control.state_hash());
-}
-
-#[test]
-fn p9cr_a_numerical_failure_of_the_second_change_restores_the_first() {
-    let fx = Fixture::load();
-    let sun = body_at(&fx, ObjectId(0), 10.0);
-    let bad = shifted(sun, [1.0e11, 0.0, 0.0], [OVERFLOW_SPEED_M_PER_S, 0.0, 0.0]);
-    let mut w = new_world(&fx, 2, default_policy());
-    let tm = tm_ids(&w);
-    let e = w
-        .submit(
-            kind("fake-two"),
-            t(10.0),
-            json!({ "a": tm[0].0, "b": tm[1].0, "state": state_json(0.0), "state_b": json_state(bad) }),
-        )
-        .unwrap();
-    let mut control = new_world(&fx, 2, default_policy());
-    for days in [10.0, 33.0] {
-        w.advance_to(t(days)).unwrap();
-        control.advance_to(t(days)).unwrap();
-        assert_eq!(w.state_hash(), control.state_hash(), "à +{days} j");
-        assert_eq!(all_objects(&w), all_objects(&control));
-    }
-    let Some(EventStatus::Skipped(reason)) = w.event_status(e) else {
-        panic!("ignoré attendu : {:?}", w.event_status(e));
-    };
-    assert!(reason.key.starts_with("sim-"), "{}", reason.key);
-    assert_ne!(reason.key, "world-event-overlap");
 }

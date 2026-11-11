@@ -27,6 +27,12 @@ pub enum EventError {
         quantity: String,
         value: f64,
     },
+    /// Visée demandée sans bac à sable (le contexte n'implémente pas `StateLookup::aimed_state`, EF-23).
+    AimUnavailable,
+    /// La visée n'aboutit pas (lot P6d1, modele-dynamique.md § Domaine du tir visé) : le motif en clair (autre corps
+    /// touché d'abord, contact hors tolérance, aucun contact, vitesse sous la libération mutuelle). Connu à `apply`
+    /// seulement : l'événement est ignoré avec ce motif (ADR-0021 règle 6), pas refusé à la saisie.
+    AimFailed(String),
     Model(ModelError),
 }
 
@@ -50,6 +56,8 @@ impl EventError {
             Self::DuplicateKind(_) => "event-duplicate-kind",
             Self::NotATestMass(_) => "event-not-a-test-mass",
             Self::OutOfBounds { .. } => "event-out-of-bounds",
+            Self::AimUnavailable => "event-aim-unavailable",
+            Self::AimFailed(_) => "event-aim-failed",
             Self::Model(e) => e.message_key(),
         }
     }
@@ -66,7 +74,9 @@ impl EventError {
                     arg("version", version.to_string()),
                 ]
             }
-            Self::InvalidPayload(reason) => vec![arg("reason", reason.clone())],
+            Self::InvalidPayload(reason) | Self::AimFailed(reason) => {
+                vec![arg("reason", reason.clone())]
+            }
             Self::DuplicateId(id) => vec![arg("event", id.0.to_string())],
             Self::DuplicateSeq(seq) => vec![arg("seq", seq.to_string())],
             Self::NotATestMass(id) => vec![arg("object", id.0.to_string())],
@@ -76,6 +86,7 @@ impl EventError {
                     arg("value", format!("{value:e}")),
                 ]
             }
+            Self::AimUnavailable => Vec::new(),
             Self::Model(e) => e.message_args(),
         }
     }
@@ -109,6 +120,7 @@ mod tests {
                 quantity: "mass".into(),
                 value: 0.0,
             },
+            EventError::AimFailed("autre corps touché d'abord".into()),
             EventError::Model(ModelError::UnknownObject(ObjectId(5))),
         ];
         let mut keys = Vec::new();
@@ -116,8 +128,15 @@ mod tests {
             assert!(!e.message_args().is_empty(), "{e:?}");
             keys.push(e.message_key());
         }
-        assert!(keys[..8].iter().all(|k| k.starts_with("event-")));
-        assert_eq!(keys[8], "model-unknown-object");
+        assert!(keys[..9].iter().all(|k| k.starts_with("event-")));
+        assert_eq!(keys[8], "event-aim-failed");
+        assert_eq!(keys[9], "model-unknown-object");
+        // `AimUnavailable` n'a aucun argument : clé seule (EF-23, contexte sans bac à sable).
+        assert_eq!(
+            EventError::AimUnavailable.message_key(),
+            "event-aim-unavailable"
+        );
+        assert!(EventError::AimUnavailable.message_args().is_empty());
         let mut unique = keys.clone();
         unique.sort_unstable();
         unique.dedup();

@@ -36,10 +36,17 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   `EventApplied` et `Progress` ; `Submit` daté juste devant la date présentée refusable en marche ; question owner :
   proposer `set-fidelity` sur la région solaire réelle (recommandation architecte : oui, avec avertissement).
 
-- P6c1 (question P6b) : la résolution relit-elle `contacts()` après chaque `advance_validated_to`, ou erreur typée ?
-- P6c2 (revue P6b) : `p9b`, `p9c` de `p5a_boundaries` à compléter par la lecture du contact ; remise en état après un
-  échec pendant `advance_to` d'un bloc non testée (`c4r` échoue dans `apply`) ; ce que le monde passe comme rayon
-  inconnu au rapport (0 ou NaN).
+- P6e2 (revue P6e1) : les entrées de Roche sont vidées à chaque propagation avant et le balayage ne s'arrête pas
+  dessus : la région doit les relever par bloc validé, dédupliquées, s'y arrêter, et les porter dans le snapshot.
+- P6d2 : convertir `AimError::Failed` en `EventError::AimFailed(motif)` ; e4 sur la scène à 14 corps (Mars, Jupiter).
+- Revues P6c1, P6c2 : `advance_to` sans survenue à 6,9 µs contre 0,1 µs avant P6 (balayage des 10⁴ particules par
+  `contacts()` ; index des particules gelées à écrire) ; `earliest_contact` + 52 % sur le pas massif seul ; mémoire en
+  octets d'une longue avance non mesurée (blocs retenus : 3) ; remise en état non testée pour un échec dans
+  `rewind_to` ni à plusieurs régions ; `dt_max` (D61) après fusion non vérifié ; restauration d'un snapshot pris en
+  milieu de bloc après un événement de masse-test (`nbody.rs:526`) ; `p9b`, `p9c` de `p5a_boundaries` sans lecture du
+  contact ; tests P6c2 et P6e1 non vus en échec avant le code ; `seq` des impacts monotone, non rejoué à l'identique.
+- astrophysicist : Domingos et al. 2006 (stabilité des satellites) cité de seconde main dans
+  evenements-corps-massifs.md § 5.5.
 - Q3 (revue P6b) : surcoût de débit de la détection, + 4 à 7 % à 6 fils, hors bande ± 5 % (`measurements/p6/
   p6b-throughput.md`), à mesurer en release ; deux minima de distance contre le même corps dans un sous-pas : le plus
   étroit peut être manqué (jugé improbable, non garanti) ; `propagate_particle` ≈ 83 lignes ; commentaire périmé de

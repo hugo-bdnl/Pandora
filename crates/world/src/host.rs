@@ -528,10 +528,10 @@ impl Worker {
         match world.advance_to(slice_end_tdb_s) {
             Ok(report) => {
                 world.account_compute(begun.elapsed().as_secs_f64());
-                // Un événement massif vide l'anneau : l'horloge de simulation, si elle est en retard sur `t_e`, y est
-                // ramenée (saut de 32 j au plus, ADR-0022 « Effets ») ; sans cela la présentation ne lit plus rien.
-                if !report.applied.is_empty()
-                    && let Some(earliest) = world.earliest_readable_tdb_s()
+                // Un événement massif vide l'anneau, tout comme un contact qui disparaît à la coupe (sans événement) :
+                // l'horloge de simulation, si elle est en retard sur le premier instant lisible, y est ramenée (saut de
+                // 32 j au plus, ADR-0022 « Effets », C15 du plan P6) ; sans cela la présentation ne lit plus rien.
+                if let Some(earliest) = world.earliest_readable_tdb_s()
                     && wanted_tdb_s < earliest
                 {
                     let wall_s = self.wall_s();

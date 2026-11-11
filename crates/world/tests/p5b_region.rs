@@ -170,6 +170,18 @@ fn t1_a_removal_is_a_fresh_simulation_from_the_state_at_te() {
             assert_eq!(applied.removed_locals, vec![removed], "{name}");
             assert_eq!(applied.primary_removed, removed == 0, "{name}");
             let mut reference = fresh_region(&fresh, shards);
+            // T1 suppose la règle `dt_max` à 32 j après un retrait (§ 10.1 (b), table U) : on l'affirme, pour que la
+            // région neuve et la région de l'événement partagent bien la même valeur et pas seulement la même fonction.
+            assert_eq!(
+                event.dt_max_s(),
+                32.0 * DAY_S,
+                "{name} : dt_max de l'événement"
+            );
+            assert_eq!(
+                reference.dt_max_s(),
+                32.0 * DAY_S,
+                "{name} : dt_max de la référence"
+            );
             let locals = fresh.bodies.len();
             assert_eq!(
                 digest(&event),
@@ -338,7 +350,7 @@ fn t11_the_advance_cadence_changes_nothing_even_with_a_remainder_in_dt_2dt() {
         let gap = te - t0();
         for (slices, shards, direct) in [
             (vec![t0() + gap * 0.3, t0() + gap * 0.9], 2, false),
-            (vec![te - 1.0], 3, false),
+            (vec![te - 1.0], 4, false),
             (
                 vec![
                     t0() + 1.0 * DAY_S,
@@ -346,11 +358,11 @@ fn t11_the_advance_cadence_changes_nothing_even_with_a_remainder_in_dt_2dt() {
                     te - 100.0,
                     te - 1.0e-3,
                 ],
-                6,
+                7,
                 false,
             ),
             (vec![t0() + gap * 0.3, t0() + gap * 0.9], 2, true),
-            (vec![te - 1.0], 3, true),
+            (vec![te - 1.0], 4, true),
             (vec![], 1, true),
         ] {
             assert_eq!(

@@ -6,8 +6,10 @@ pub mod nbody;
 pub mod testmass_start;
 
 use pandora_events::Change;
-use pandora_model::{CategoryId, Fidelity, ModelId, StateVector};
-use pandora_sim::{Contact, SimError};
+use pandora_model::{CategoryId, Fidelity, ModelId, Object, PropertyKey, StateVector, keys};
+use pandora_sim::testmass::TestMassProps;
+use pandora_sim::tidal::impact_mass_m3_per_s2;
+use pandora_sim::{BodyState, Contact, SimError};
 use sha2::Digest;
 
 use crate::error::WorldError;
@@ -28,6 +30,43 @@ pub enum MassiveEdit {
     SetState { local: usize, state: StateVector },
     /// Retrait du corps, sans redistribution ni recentrage.
     Remove { local: usize },
+    /// Nouveau corps massif (EF-21), ajouté en FIN d'état massif après les retraits : le primaire ne change jamais.
+    /// Aucun refus de recouvrement (le contact est détecté à `t_e` par la production suivante, lot P6c1).
+    Add { body: BodyState },
+}
+
+/// Survenue d'instant rendue par [`RegionPropagator::occurrences_until`] (ADR-0023 point 1), indices LOCAUX.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Occurrence {
+    /// Contact candidat ; masse-test–massif : `a` = corps massif, `b` = masse-test ; massif–massif : `a < b`.
+    Contact(Contact),
+    /// Entrée sous la limite de Roche sans contact prévu (EF-29b), rendue par le lot P6e2.
+    TidalEntry {
+        t_tdb_s: f64,
+        primary: usize,
+        secondary: usize,
+    },
+}
+
+impl Occurrence {
+    /// Instant de la survenue, s TDB.
+    pub fn t_tdb_s(&self) -> f64 {
+        match self {
+            Self::Contact(c) => c.t_tdb_s,
+            Self::TidalEntry { t_tdb_s, .. } => *t_tdb_s,
+        }
+    }
+}
+
+/// Résultat de [`RegionPropagator::resolve_contact`] (règle 5 d'ADR-0009, ADR-0023 point 2).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ContactResolution {
+    /// Instant atteint par la région (<= `t_c` demandé) : contact confirmé, ou `t_c` si le contact a disparu.
+    pub t_tdb_s: f64,
+    /// Contacts confirmés à cet instant, indices locaux (triés) ; vide si le contact a disparu.
+    pub contacts: Vec<Contact>,
+    /// Nombre de coupes exécutées (une = confirmé du premier coup).
+    pub iterations: u32,
 }
 
 /// Ce que l'application d'un événement massif apprend à l'appelant (le monde met à jour magasin, `locals`, index).
@@ -43,8 +82,11 @@ pub struct MassiveApplied {
     pub bodies_after: Vec<pandora_sim::BodyState>,
     /// Indice du primaire dans `bodies_after`.
     pub primary_after: Option<usize>,
-    /// Indices (dans `bodies_after`) des corps modifiés par l'événement et non retirés, croissants.
+    /// Indices (dans `bodies_after`) des corps modifiés par l'événement et non retirés, croissants. Les corps
+    /// ajoutés n'y sont PAS (le monde les connaît par `added_locals`, C8 de plan-p6.md).
     pub changed_after: Vec<usize>,
+    /// Indices locaux des corps ajoutés (`MassiveEdit::Add`), dans l'ordre des changements.
+    pub added_locals: Vec<usize>,
 }
 
 /// Les copies du champ massif d'une région N-corps (evenements-corps-massifs.md § 6.2) : état de l'intégrateur,
@@ -116,6 +158,51 @@ pub trait RegionPropagator: Send {
         let _ = s;
         Ok(())
     }
+    /// Valide jusqu'à couvrir `t_tdb_s` SANS changer l'instant de la région et rend les survenues d'instant dans
+    /// `[instant de la région, t]`, triées `(instant, indices)` (ADR-0023 point 1). Si un contact massif–massif
+    /// précède `t`, la validation s'arrête à lui et seules les survenues jusqu'à lui sont rendues. Défaut : aucune
+    /// (régions analytique et figée : pas de détection).
+    ///
+    /// # Errors
+    /// Instant non fini ou antérieur à celui de la région, échec numérique.
+    fn occurrences_until(&mut self, t_tdb_s: f64) -> Result<Vec<Occurrence>, WorldError> {
+        let _ = t_tdb_s;
+        Ok(Vec::new())
+    }
+    /// Règle 5 (ADR-0023 point 2) : coupe exacte à `t_c`, confirmation des paires en contact, reprise à un contact
+    /// antérieur ; la région est ensuite à l'instant rendu. Défaut : refus.
+    ///
+    /// # Errors
+    /// `t_c` antérieur à l'instant de la région ou à ce que la fenêtre retenue permet de reprendre ; échec numérique
+    /// (la région est alors à reprendre par `restore`).
+    fn resolve_contact(&mut self, t_c_tdb_s: f64) -> Result<ContactResolution, WorldError> {
+        let _ = t_c_tdb_s;
+        Err(invalid(
+            "région sans détection de contact : résolution refusée",
+        ))
+    }
+    /// Propriétés de contact (rayon, masse d'impact) d'une masse-test, copie du magasin (C4 de plan-p6.md) : aucune
+    /// trajectoire ne change. Défaut : sans effet.
+    ///
+    /// # Errors
+    /// Indice local qui n'est pas une masse-test, propriétés invalides.
+    fn set_contact_props(&mut self, local: usize, props: TestMassProps) -> Result<(), WorldError> {
+        let _ = (local, props);
+        Ok(())
+    }
+    /// Durée (s) du balayage en avance que la région tient en mémoire d'un seul tour : `retained_spans` blocs de
+    /// masses-tests (lot P6c2, MJ2). Le monde ne demande jamais `occurrences_until` plus loin que cette durée après son
+    /// instant : sans survenue dans la fenêtre il engage les régions à la fin de la fenêtre puis reboucle, ce qui borne
+    /// les blocs épinglés quelle que soit la longueur de l'avance. `None` : pas de balayage en avance (régions
+    /// analytique et figée), aucune borne à imposer.
+    fn sweep_window_s(&self) -> Option<f64> {
+        None
+    }
+    /// Nombre de blocs de sortie dense de masses-tests actuellement retenus (diagnostic en lecture seule, mesure de la
+    /// mémoire de la longue avance). `0` hors région N-corps.
+    fn retained_blocks(&self) -> usize {
+        0
+    }
     fn hash_into(&self, h: &mut sha2::Sha256);
     /// Copies du champ massif, pour le contrôle de cohérence (T15) ; `None` hors région N-corps.
     fn field_report(&self) -> Option<FieldReport> {
@@ -150,6 +237,23 @@ pub trait PropagatorSnapshot: Send + Sync {
     fn instantiate(&self, ctx: &RebuildContext) -> Result<Box<dyn RegionPropagator>, WorldError> {
         let _ = ctx;
         Err(invalid("snapshot : instanciation non prise en charge"))
+    }
+}
+
+/// Propriétés de contact d'une masse-test, copie du magasin (C4 de plan-p6.md) : le rayon, et la masse d'impact de la
+/// règle A5 (`gm` si > 0, sinon `G x mass`, sinon inconnue = 0, `pandora_sim::tidal::impact_mass_m3_per_s2`). Elles ne
+/// changent aucune trajectoire : seule la détection les lit.
+pub(crate) fn contact_props_of(object: &Object) -> TestMassProps {
+    let quantity = |key: &str| {
+        object
+            .properties
+            .get(&PropertyKey::new(key))
+            .map_or(0.0, |q| q.value_si)
+    };
+    TestMassProps {
+        radius_m: quantity(keys::RADIUS),
+        gm_m3_per_s2: impact_mass_m3_per_s2(quantity(keys::GM), quantity(keys::MASS))
+            .unwrap_or(0.0),
     }
 }
 
@@ -199,6 +303,8 @@ pub(crate) fn hash_state(h: &mut sha2::Sha256, s: &StateVector) {
 
 #[cfg(test)]
 mod tests {
+    use pandora_model::{ObjectId, Provenance, Quantity, RegionId, SourceId, Unit};
+
     use super::*;
 
     #[test]
@@ -217,6 +323,59 @@ mod tests {
             check_advance(1.0, f64::INFINITY),
             Err(WorldError::OutOfRange(_))
         ));
+    }
+
+    fn object_with(properties: &[(&str, f64, Unit)]) -> Object {
+        let provenance = Provenance::Real {
+            source: SourceId(1),
+        };
+        Object {
+            id: ObjectId(1),
+            category: CategoryId::new("speck"),
+            name: "test".to_owned(),
+            horizons_id: None,
+            region: RegionId(0),
+            provenance: provenance.clone(),
+            state_provenance: provenance.clone(),
+            properties: properties
+                .iter()
+                .map(|(key, value, unit)| {
+                    (
+                        PropertyKey::new(key),
+                        Quantity {
+                            value_si: *value,
+                            unit: *unit,
+                            provenance: provenance.clone(),
+                        },
+                    )
+                })
+                .collect(),
+        }
+    }
+
+    /// A5 (impacts.md § Masse d'impact) : `gm` s'il est > 0, sinon `G x mass`, sinon inconnue (0) ; rayon copié.
+    #[test]
+    fn contact_props_follow_the_impact_mass_rule() {
+        use pandora_sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2 as G;
+        let both = object_with(&[
+            (keys::RADIUS, 1.0e3, Unit::M),
+            (keys::GM, 446_300.0, Unit::M3PerS2),
+            (keys::MASS, 1.0e12, Unit::Kg),
+        ]);
+        assert_eq!(
+            contact_props_of(&both),
+            TestMassProps {
+                radius_m: 1.0e3,
+                gm_m3_per_s2: 446_300.0
+            }
+        );
+        let mass_only = object_with(&[(keys::MASS, 1.0e12, Unit::Kg)]);
+        assert_eq!(contact_props_of(&mass_only).gm_m3_per_s2, G * 1.0e12);
+        assert_eq!(contact_props_of(&mass_only).radius_m, 0.0);
+        assert_eq!(
+            contact_props_of(&object_with(&[])),
+            TestMassProps::default()
+        );
     }
 
     #[test]

@@ -156,7 +156,7 @@ que la provenance « modifié » signale. « Hors domaine » : autorisé, simul�
 | Masse très petite, ≥ 1 kg | Valide | Corps quasi test **qui reste massif** : son rôle ne change pas (EF-21 ne vaut qu'à la création). Lune à 1 kg : 277 pas par an ; Soleil à 1 kg : 487 pas par an | Soleil de très petite masse : avertissement de la règle 6 du primaire, car `max μ_i/μ_0 > 10⁻²` ; le terme 1PN est alors faux mais négligeable, puisque proportionnel à μ☉ |
 | Masse sous 1 kg | **Refusée** (décision O-1) | `μ_i/μ_0` déborde : Soleil à GM = 10⁻³⁰⁰ m³ s⁻² donne un état non fini au premier pas (mesuré) | Borne numérique, pas physique |
 | Masse d'un corps × 2 | Valide | Trajectoires différentes, orbites conservées | — |
-| Soleil × 0,75 à × 2 | Valide | Orbites excentriques, `e' ≈ |μ/μ' − 1|` pour une orbite circulaire. `TOL-53` tenu à toute phase de `t_e` (D61) | `dt_max` réduit selon l'excentricité de Mercure après l'événement : 32 j à × 0,75, 16 j à × 1,25, 8 j à × 1,5, 8 ou 4 j à × 1,75, 4 j à × 2, soit jusqu'à 6,7 fois plus de sous-pas (§ 6.3) ; au-delà de quelques décennies le système est chaotique (§ 9, X6) |
+| Soleil × 0,75 à × 2 | Valide | Orbites excentriques, `e' ≈ |μ/μ' − 1|` pour une orbite circulaire. `TOL-53` tenu à toute phase de `t_e` **sans contact massif sur les 20 ans** (D61). Dès × 1,5 la Lune quitte la Terre au premier périhélie (8 phases sur 8) ; à × 1,75 et × 2 elle **heurte la Terre** 72 à 86 j après `t_e` dans 3 des 20 phases mesurées (§ 5.5) | `dt_max` réduit selon l'excentricité de Mercure après l'événement : 32 j à × 0,75, 16 j à × 1,25, 8 j à × 1,5, 8 ou 4 j à × 1,75, 4 j à × 2, soit jusqu'à 6,7 fois plus de sous-pas (§ 6.3) ; au-delà de quelques décennies le système est chaotique (§ 9, X6) |
 | Paire liée alourdie hors primaire (Lune × 10 à × 1000, Terre × 2) | Valide | La paire devient excentrique : Lune × 81, `e` ≈ 0,5 ; × 300, 0,78 ; × 1000, 0,92. `TOL-53` tenu (D61) | `dt_max` réduit par le terme des paires (§ 6.3) : 16 j à Lune × 10, 4 j à × 81, 1 ou 0,5 j à × 300, 1/8 j à × 1000, jusqu'à 200 fois plus de sous-pas. Lune × 1000 : péricentre ~15 000 km, sous la somme des rayons (rayon dérivé de la masse : ~17 400 km + 6 371 km, calcul), contact non détecté avant P6 (§ 5.4) |
 | Soleil ≤ × 0,5 | Valide | Fuites : 7 corps sur 13 non liés à × 0,5, 13 sur 13 à × 0,1. Une orbite circulaire est libérée dès `μ' ≤ μ/2` (bilan d'énergie à r et v constants) | — |
 | Soleil ≥ × 10 | **Hors domaine de `TOL-53`** (précision, pas modèle) | Simulé. Les planètes plongent : a' ≈ r/1,9, e' ≈ 0,9 | Écart sur les masses-tests non convergent (~20 km à + 20 ans) ; contacts avec le Soleil grossi non détectés avant P6 ; avertissement dès × 2 dépassé (D56, § 5.2) |
@@ -216,7 +216,49 @@ Rétablir le Soleil relève de l'annulation (EF-15). Une seconde étoile créée
   relativité générale n'admet pas qu'une masse disparaisse ; il n'existe pas de cas réel à comparer.
 - Un changement de masse n'a ni cause ni éjecta : pas de perte de masse progressive ni de vent stellaire.
 - Le corps retiré ne laisse ni débris ni satellites : ceux des barycentres sont retirés avec lui.
-- Le contact n'est pas détecté avant le lot P6, entre corps massifs comme avec le primaire.
+- Le contact n'est pas détecté avant le lot P6, entre corps massifs comme avec le primaire. Conséquence mesurée (§ 5.5) :
+  avant P6, à Soleil × 2, la Lune traversait la Terre sans être vue (centres à 1 500 km l'un de l'autre).
+
+### 5.5 Soleil alourdi : perte de la Lune et contact Terre–Lune (mesure du 2026-11-11)
+
+**Constat.** Depuis P6, `t16_c_sweep_sun_2` et `t16_c_sweep_sun_1_75` s'arrêtent sur un contact massif Terre–Lune
+(corps 3 et 4). **Le contact est réel dans le modèle** : distance des centres ≤ R_T + R_L = 8 108,4 km (rayons de la
+scène : 6 371,0084 + 1 737,4 km).
+
+**Mesure.** Sonde hors dépôt (`q1lab`, scratchpad de session) sur `pandora-sim` et `pandora-world` à `adedbf4`. Scène
+réelle de T16 : 14 corps Horizons, T0 = 2026-01-01 TDB, coupe à `t_e` = T0 + 137,3 j + 11 `k` j, GM du Soleil × `f`,
+puis IAS15 de configuration par défaut (limiteur coupé, comme T16 c), 1PN, 20 ans. **Distance lue sans le détecteur**
+(`collision.rs` non appelé) : 200 points de sortie dense par pas, section dorée autour du minimum, bissection au rayon.
+Le détecteur de production (`occurrences_until`), rejoué sur la même scène, rend les mêmes instants à 10⁻⁴ s.
+
+| `f` | `e'`, `q` de la Terre | `R_H(q)` | Phases `k` (Δ = 11 j) | Contact Terre–Lune | Lune à + 20 ans |
+|---|---|---|---|---|---|
+| 1,25 | 0,21 ; 0,66 au | 920 000 km | 0 à 7 | aucun (minimum 310 717 km) | liée, 8 sur 8 |
+| 1,5 | 0,34 ; 0,50 au | 651 000 km | 0 à 7 | aucun (minimum 42 142 km) | non liée, 8 sur 8 |
+| 1,75 | 0,44 ; 0,40 au | 496 000 km | 0 à 9 | `k` = 6 : `t_c − t_e` = 7 433 474,63 s (86,036 j) | non liée (9 phases sans contact) |
+| 2 | 0,51 ; 0,33 au | 396 000 km | 0 à 9 | `k` = 0 : 6 386 351,70 s (73,916 j) ; `k` = 7 : 6 218 456,42 s (71,973 j) | non liée (8 phases sans contact) |
+
+Témoin, Lune × 81 et Lune × 300 (Δ = 3,415 j, 8 phases, 20 ans) : aucun contact. Minima de 356 446 km pour le témoin, de
+114 249 km pour × 81 et de 39 682 km pour × 300.
+
+Le contact ne vient pas du schéma numérique : à ε = 10⁻⁹, 10⁻¹⁰ et 10⁻¹¹, les trois instants concordent à 10⁻⁶ j près.
+Géométrie au contact, à × 2 : vitesse relative de 9,86 km/s, sous la vitesse de libération mutuelle (9,98 km/s), et
+vitesse radiale de −8,8 km/s. C'est une chute presque radiale ; si l'on poursuit le calcul sans détection, les centres
+passent à 1 500 et 1 650 km. À × 1,75, `k` = 6, le contact est rasant : vitesse radiale de −0,64 km/s, centres au plus
+près à 8 073 km, soit 35 km de recouvrement.
+
+**Attendu physiquement.** Juste après l'événement, la Terre garde sa vitesse : `t_e` devient l'aphélie d'une orbite de
+`a' ≈ r/(2 − 1/f)`, de périhélie `q ≈ r/(2f − 1)`. Le périhélie survient une demi-période plus tard : 71 j à × 2 et 82 j
+à × 1,75, ce qui concorde avec les instants de contact. Au périhélie, la sphère de Hill de la paire,
+`R_H = q (μ_TL/(3 μ'☉))^{1/3}`, tombe à 0,97 fois la distance de la Lune à × 2 (0,78 fois à × 1,75, 0,59 fois à × 1,5,
+0,41 fois à × 1,25). Le critère empirique de stabilité d'un satellite prograde,
+`a_crit ≈ 0,49 R_H(a') (1 − 1,03 e' − 0,27 e_L)` (Domingos, Winter & Yokoyama 2006, MNRAS 373, 1227 ; **coefficients
+NON VÉRIFIÉS dans l'article**, lus dans des articles qui le citent), donne avec `e_L` ≈ 0,055 : 438 000 km à × 1,25,
+306 000 km à × 1,5, 231 000 km à × 1,75 et 182 000 km à × 2, pour une Lune à 358 000–406 000 km. La Lune reste donc liée à
+× 1,25 et se perd dès × 1,5, comme mesuré. Le couple solaire au périhélie vide aussi le moment cinétique de l'orbite
+lunaire, d'où la chute radiale. Qu'une fraction des satellites déstabilisés heurte leur planète au lieu de s'échapper est
+l'issue attendue : 3 phases sur 20 ici. **Domaine** : les rayons sont ceux des données, sans rayon dérivé de la masse ;
+la fusion qui suit le contact arrive en P6c2.
 - Après un saut (EF-07), le monde repart de Horizons : les modifications et les objets ajoutés ne suivent pas, après avertissement et
   confirmation (D57, `World::jump_to`).
 
@@ -380,6 +422,11 @@ planétaires, Δ = 3,415 j (un mois sidéral) pour la Terre et la Lune ; témoin
 | Soleil × 10 (hors domaine) | 1/4 j | 37 m (2 phases, réf. 1/16 j) | 17,9 km (8 j) | 1 520 |
 
 Pire cas du domaine : 5,1 m (Lune × 30, 16 j), marge 7,8 sur `TOL-53` (40 m). Hors paires lourdes : 1,3 m, marge 30.
+
+Contact non détecté dans ce tableau : à Soleil × 2 (`k` = 0 et 7) et à × 1,75 (`k` = 6), la Lune traverse la Terre
+(§ 5.5). Remesure du 2026-11-11 (sonde `q1lab`, copie de `sweep_worst_m` à `adedbf4`), limitée aux phases sans contact
+et complétée par `k` = 8 et 9 : × 2, pire écart de 0,354 m ; × 1,75, 0,407 m. Ce sont les mêmes pires valeurs, qui
+venaient déjà de phases sans contact. À × 1,5 et × 1,25, rien ne change (0,419 m et 0,691 m, aucun contact).
 Calibration de `ξ₀` (mêmes balayages, `dt` imposé) :
 
 | Cas | 32 j | 16 j | 8 j | 4 j | 2 j | 1 j |
@@ -569,6 +616,28 @@ Pour chaque événement de (b), `apply_massive` rend le même `dt_max` que la fo
 Soleil × 1,5, × 1,75, × 2. Δ = 3,415 j : témoin, Lune × 81, Lune × 300. Pour chaque `t_e`, la règle contre une
 référence de `dt_max` ≤ min(1 j, `dt_règle`/4) : 1 j, sauf Lune × 300 : 1/8 j ; + 20 ans. Critère : `TOL-53` sur les 40
 masses-tests. Mesuré (§ 6.3) : pires écarts 0,42, 0,41, 0,35, 0,55, 0,96 et 1,5 m. Soleil × 10 exclu (hors domaine).
+
+**Phases avec contact massif (règle du 2026-11-11, § 5.5).** Le domaine de `TOL-53` exclut toute phase où un contact
+massif survient sur [`t_e`, `t_e` + 20 ans]. Après un contact, la suite dépend de la fusion (P6c2), qui n'existe pas
+encore, et une comparaison arrêtée à `t_c` (72 à 86 j) ne dit rien d'une tolérance à 20 ans. Ces phases sont donc
+remplacées par les phases suivantes, jusqu'à en avoir 8 sans contact. Le critère de choix est le contact, jamais
+l'écart mesuré. Pour chaque phase, le test appelle d'abord `rule.occurrences_until(t_e + 20 ans)` :
+
+| Balayage | Phases comparées à `TOL-53` | Phases avec contact : assertion |
+|---|---|---|
+| Soleil × 2 | `k` = 1, 2, 3, 4, 5, 6, 8, 9 | `k` = 0 : contact (3, 4) à `t_e` + 6 386 351,70 s ; `k` = 7 : (3, 4) à `t_e` + 6 218 456,42 s |
+| Soleil × 1,75 | `k` = 0, 1, 2, 3, 4, 5, 7, 8 | `k` = 6 : contact (3, 4) à `t_e` + 7 433 474,63 s |
+| Soleil × 1,5, témoin, Lune × 81, Lune × 300 | inchangées (`k` = 0 à 7) | aucune |
+
+- Phase comparée : `occurrences_until` ne rend aucun contact massif–massif (les deux indices locaux sont des corps
+  massifs, `< s.bodies.len()`) ; si elle en rend un, le test échoue. Sinon, comparaison à + 20 ans contre `TOL-53`, comme
+  avant.
+- Phase avec contact : la première survenue est `Contact { a: 3, b: 4 }`, avec `|t_c − t_e − Δ| ≤ 1 s` (Δ de la table).
+  Aucune comparaison de masses-tests. Le 1 s est un contrôle de non-régression, pas une tolérance physique : l'accord
+  mesuré entre la sonde indépendante et le détecteur est de 10⁻⁴ s, et 1 s représente 10 km de course, petit devant
+  R_T + R_L. Pires écarts attendus dans les phases comparées : 0,354 m (× 2) et 0,407 m (× 1,75).
+- Après P6c2 : comparer les phases avec contact après fusion serait un **nouveau** test (deux événements enchaînés,
+  `dt_max` recalculé après la fusion), **non mesuré**. Il ne remplace pas la règle ci-dessus.
 Lune × 300 (référence à 1/8 j, environ 110 s pour 8 phases) : la suite ordinaire exécute les phases `k` = 0 et 2, une
 par valeur que prend la règle (1 j et 0,5 j) ; les 8 phases sont dans un test lent marqué `#[ignore]`, à rejouer quand la
 règle ou le propagateur change (décision orchestrateur, 2026-11-10).

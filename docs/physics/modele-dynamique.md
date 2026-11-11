@@ -276,10 +276,52 @@ franchissement vaut `δ / v_r` (`v_r` : vitesse radiale), soit moins de 10⁻⁷
 Une reprise n'arrive donc que sur un vrai contact plus précoce (une autre particule, cas c2 de P6c1), ou sur un contact
 presque tangent.
 
-**Huit itérations.** Chaque reprise exige un franchissement strictement antérieur. Avec les écarts ci-dessus, plus
-d'une reprise suppose une suite de contacts distincts de plus en plus précoces. Le plafond ne borne que ce cas
-pathologique. **Non mesuré** : le nombre d'itérations atteint en pratique. `ContactResolution::iterations` le rend ;
-le test c2 de P6c1 doit l'afficher.
+**Huit itérations.** Chaque reprise exige un franchissement strictement antérieur. Le plafond borne le cas d'une suite
+de contacts distincts de plus en plus précoces, et le cas suivant.
+
+**Loin de l'origine (révision du 2026-11-11, test c10).** L'argument du seuil de 10⁻⁶ s suppose que le décalage
+`δ / |v_r|` reste sous 10⁻⁶ s. Ce n'est vrai que si `ulp(max |r|) / |v_r|` < 10⁻⁶ s, soit `|v_r|` > 30 m/s à 1 au et
+> 125 km/s à 6 000 au. Au-delà, le bruit d'arrondi de la distance coupée peut faire franchir le rayon plus tôt, et
+la règle 5 reprend sur ce même contact.
+
+Mesure : sonde hors dépôt `q2lab` (scratchpad de session) sur le code de production `adedbf4` (`occurrences_until`,
+puis `resolve_contact`). Scène de c10 : Soleil, Terre, corps de GM 0,1 GM_Terre et de 2 000 km de rayon, limiteur
+actif. Elle est translatée de 0, 30, 1 000, 6 000 et 6 684 au (|r| ≈ 10¹⁵ m), avec une vitesse d'approche de 1, 5 et
+20 km/s et un paramètre d'impact de 0 jusqu'au contact rasant. 243 contacts, `|v_r|` de 4,3 m/s à 22 km/s.
+
+| Translation | Itérations (nombre de cas) | Décalage `t_demandé − t_retenu` |
+|---|---|---|
+| 0 et 30 au | 1 (48) | 0 |
+| 1 000 au | 1 (21), 2 (3) | ≤ 1,5 × 10⁻⁵ s |
+| 6 000 et 6 684 au | 1 (82), 2 (72), 3 (17) | ≤ 2,9 × 10⁻⁴ s |
+
+Dans tous les cas, le décalage reste ≤ 1,13 `ulp(max |r|) / |v_r|`, et `|d_coupe − d_dense|` ≤ 0,336 m (2,7 ulp), sous
+la marge de 1 m. Le plafond de 8 n'a jamais été atteint.
+
+**Règle retenue : inchangée** (seuil de 10⁻⁶ s, 8 itérations au plus). Raisons :
+
+- **Terminaison garantie par construction**, sans erreur possible. À la huitième coupe, `resolve` ne cherche plus de
+  contact antérieur et confirme ce qui est en contact à `t`. Or `t` est un franchissement trouvé sur les polynômes de
+  la coupe précédente : la distance y est ≤ R. La coupe exacte s'en écarte au plus de `TOL-54`, qui est couvert par la
+  marge de 1 m. La confirmation réussit donc toujours, et l'erreur « MAX_CONTACT_ITERATIONS épuisé » est inatteignable
+  dans le domaine `|r|` ≤ 10¹⁵ m. Ce n'est pas un problème de convergence, seulement de coût : au pire 8 coupes,
+  même pour un contact tangent.
+- **Le décalage n'a pas de sens physique.** 2,9 × 10⁻⁴ s, à 22 km/s, font 6 m de course, et le rayon lunaire est connu
+  à ± 0,1 km près (soit ± 0,005 s à 20 km/s).
+- **Un seuil qui dépendrait de l'ulp serait pire.** Pour `τ = 2 ulp / |v_r|`, il faut une vitesse plancher, car
+  `τ → ∞` au contact tangent. De plus, un contact d'une autre paire, réellement antérieur de moins de `τ`, serait
+  confirmé en retard, avec une pénétration de `v_r' τ` : jusqu'à 2 km pour `τ` = 0,03 s (4 m/s à 6 684 au) et
+  `v_r'` = 70 km/s. Le gain, une ou deux coupes évitées loin de l'origine, ne vaut pas ce risque.
+
+**Tests.** Ce que doivent vérifier c1, c2 et c10 :
+
+- c1, et c10 à l'origine : `iterations == 1`. Condition : à 1 au, ulp ≤ 3,1 × 10⁻⁵ m, donc `|v_r|` > 30 m/s suffit. Les vitesses radiales de c1 et c10 sont de l'ordre du km/s (calcul, non relevé dans ces tests).
+- c10 translaté à 6 000 au : ne pas fixer un nombre d'itérations, qui dépend du tirage de l'arrondi. Vérifier
+  `iterations < MAX_CONTACT_ITERATIONS`, puis `0 ≤ t_demandé − t_retenu ≤ CONTACT_CONFIRM_SLACK_M / |v_r| +
+  CONTACT_TIME_TOLERANCE_S`, où `v_r` est la vitesse radiale de la paire lue sur la sortie dense à `t_demandé`
+  (borne de 8 ulp / `|v_r|` au pire du domaine ; mesuré : 1,13 ulp / `|v_r|`, marge 7). Enfin `TOL-54`, comme
+  aujourd'hui.
+- c2 : `iterations == 2`, inchangé (vrai contact antérieur d'une autre particule, à l'origine).
 
 **Domaine en temps.** Le temps interne est en secondes TDB depuis J2000 ([README](README.md)), en f64. Un ulp de `t`
 reste ≤ 10⁻⁶ s tant que `|t| < 2³³ s ≈ 8,6 × 10⁹ s` (vers l'an 2272). À la fin de la plage E1.1 plus 100 ans (2176,

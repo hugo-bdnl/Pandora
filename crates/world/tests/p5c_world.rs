@@ -8,7 +8,7 @@
 //! | `ef18_the_sun_follows_the_relations_at_three_masses` | EF-18, `TOL-28` (formule 1e-12, table 1e-6) |
 //! | `ef18_the_sun_modified_then_restored_returns_to_the_iau_nominal_values` | EF-18, Soleil remis à sa masse |
 //! | `ef19_bounds_warn_outside_and_stay_silent_inside_and_values_are_speculative` | EF-19 : bornes exactes et voisines |
-//! | `a_radius_that_grows_into_a_neighbour_is_refused_atomically` | O-2 : `world-event-overlap`, hachage inchangé |
+//! | `a_radius_that_grows_into_a_neighbour_becomes_impacts_at_te` | C10 (lot P6c2) : recouvrement = impacts à `t_e` |
 //! | `undo_rewind_and_jump_after_a_stellar_mass_change_restore_every_field` | EF-15, EF-07, ADR-0012 |
 //! | `a_mass_change_with_derived_quantities_is_deterministic_for_threads_and_cadence` | ENF-08 |
 
@@ -340,8 +340,12 @@ fn ef19_bounds_warn_outside_and_stay_silent_inside_and_values_are_speculative() 
     }
 }
 
+/// C10, lot P6c2 : un rayon qui grossit jusqu'à un voisin n'est plus refusé (`world-event-overlap` levé, décision O-2) :
+/// l'événement est appliqué, et chaque recouvrement à `t_e` est un impact de simulation, appliqué après lui, de
+/// survivant le primaire (Soleil) ou la Terre. Les impacts de `t_e` se suivent au même instant (la fusion agrandit le
+/// survivant, qui peut en recouvrir un autre).
 #[test]
-fn a_radius_that_grows_into_a_neighbour_is_refused_atomically() {
+fn a_radius_that_grows_into_a_neighbour_becomes_impacts_at_te() {
     let fx = Fixture::load();
     let mut base = new_world(&fx, 2, default_policy());
     base.advance_to(t(60.0)).unwrap();
@@ -353,36 +357,63 @@ fn a_radius_that_grows_into_a_neighbour_is_refused_atomically() {
             "Soleil à 10^33 kg (relation stellaire)",
             SUN,
             mass_event(SUN, 1.0e33, json!({})),
+            ObjectId(1),
+            t(60.0),
         ),
         (
             "Terre × 3e5 (densité constante par défaut)",
             EARTH,
             mass_event(EARTH, 3.0e5 * earth_gm / G, json!({})),
+            ObjectId(4),
+            t(60.0),
         ),
     ];
-    for (name, _, payload) in cases {
+    for (name, survivor, payload, absorbed, until) in cases {
         let mut w = new_world(&fx, 2, default_policy());
         let e = w.submit(kind("modify-body"), t(30.0), payload).unwrap();
-        w.advance_to(t(60.0)).unwrap();
-        let Some(EventStatus::Skipped(reason)) = w.event_status(e) else {
-            panic!("{name} : ignoré attendu, {:?}", w.event_status(e));
-        };
-        assert_eq!(reason.key, "world-event-overlap", "{name}");
+        let report = w.advance_to(until).unwrap();
+        assert_eq!(w.event_status(e), Some(EventStatus::Applied), "{name}");
+        let user_key = pandora_events::EventKey::from(w.event_log().get(e).unwrap());
+        let impacts: Vec<_> = w
+            .event_log()
+            .iter()
+            .filter(|x| x.origin == pandora_events::EventOrigin::Simulation)
+            .collect();
+        for x in &impacts {
+            println!(
+                "{name} : impact {} +{:.6} j {}",
+                x.id.0,
+                (x.epoch_tdb_s - t(0.0)) / 86400.0,
+                x.payload
+            );
+        }
+        assert!(!impacts.is_empty(), "{name} : au moins un impact");
+        assert_eq!(report.contacts.len(), impacts.len(), "{name} : rapport");
+        let first = impacts[0];
         assert_eq!(
-            w.state_hash(),
-            base.state_hash(),
-            "{name} : hachage inchangé"
-        );
-        assert_eq!(
-            all_objects(&w),
-            all_objects(&base),
-            "{name} : objets (GM, rayon, L, T)"
+            first.epoch_tdb_s.to_bits(),
+            t(30.0).to_bits(),
+            "{name} : époque = t_e"
         );
         assert!(
-            !has(&w, SUN, "luminosity"),
-            "{name} : aucune grandeur dérivée écrite"
+            pandora_events::EventKey::from(first) > user_key,
+            "{name} : après l'événement de l'utilisateur"
         );
+        assert!(
+            impacts.iter().any(|x| x.epoch_tdb_s == t(30.0)
+                && x.payload["target"] == survivor.0
+                && x.payload["projectile"] == absorbed.0),
+            "{name} : {survivor:?} absorbe {absorbed:?} à t_e"
+        );
+        assert!(
+            w.objects().get(absorbed).is_none(),
+            "{name} : absorbé retiré"
+        );
+        for x in &impacts {
+            assert_eq!(w.event_status(x.id), Some(EventStatus::Applied), "{name}");
+        }
         w.check_field_consistency().unwrap();
+        assert_ne!(w.state_hash(), base.state_hash(), "{name}");
     }
     // Contrôle positif : la même masse à RAYON CONSTANT ne recouvre rien (le refus vient bien du rayon dérivé).
     let mut ok = new_world(&fx, 2, default_policy());

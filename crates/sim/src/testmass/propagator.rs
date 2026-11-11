@@ -31,7 +31,7 @@ use super::blocks::{Direction, block_end_rel_s};
 use super::contact::{TestMassContact, TestMassProps};
 use super::encounter::body_shells;
 use super::particle::{ParticleState, ShardScratch, ShardStats};
-use super::propagator_events::Event;
+use super::propagator_events::{ArmedCheck, Event};
 use super::propagator_run::{make_context, run_shards};
 use super::ring::PolynomialRing;
 
@@ -281,9 +281,32 @@ pub struct TestMassPropagator {
     pub(super) pending: Vec<Event>,
     /// Plus grand nombre de pas dans l'anneau depuis la création (mesure de la mémoire de production).
     pub(super) peak_ring_len: usize,
+    /// Examens « à l'instant » de Roche en attente d'un anneau qui couvre leur instant (lot P6e1, R-2 b).
+    pub(super) armed: Vec<ArmedCheck>,
+    /// Instant (s TDB) dont le bloc ne doit pas être libéré tant que le balayage avance (voir
+    /// [`Self::retain_from`]) ; `None` : seuls les `retained_spans` derniers blocs sont gardés.
+    pub(super) retain_from_tdb_s: Option<f64>,
 }
 
 impl TestMassPropagator {
+    /// Libère les plus anciens blocs au-delà de `retained_spans`, sauf celui qui contient l'instant épinglé
+    /// ([`Self::retain_from`]) et ceux qui le suivent.
+    fn drop_oldest_spans(&mut self) {
+        let pin_rel_s = self
+            .retain_from_tdb_s
+            .map(|t| t - self.config.params.grid_origin_tdb_s);
+        while self.spans.len() > self.config.retained_spans {
+            let front_holds_pin = pin_rel_s.is_some_and(|pin| {
+                let starts = |k: usize| self.spans.get(k).map(|s| s.start_rel_s);
+                starts(0).is_some_and(|a| a <= pin) && starts(1).is_none_or(|b| b > pin)
+            });
+            if front_holds_pin {
+                break;
+            }
+            self.spans.pop_front();
+        }
+    }
+
     /// Propagateur à l'état commun `set` à `t_g` (= `params.grid_origin_tdb_s`), anneau vide.
     ///
     /// # Errors
@@ -322,6 +345,8 @@ impl TestMassPropagator {
             stats: ShardStats::default(),
             pending: Vec::new(),
             peak_ring_len: 0,
+            armed: Vec::new(),
+            retain_from_tdb_s: None,
             config,
         })
     }
@@ -362,6 +387,12 @@ impl TestMassPropagator {
             .spans
             .front()
             .map_or(self.t_common_rel_s, |s| s.start_rel_s)
+    }
+
+    /// Nombre de blocs dont la sortie dense est actuellement gardée (lecture seule : borne mesurable de la mémoire
+    /// d'un balayage en avance, voir [`Self::retain_from`]).
+    pub fn retained_span_count(&self) -> usize {
+        self.spans.len()
     }
 
     /// Plus grand nombre de pas de l'anneau depuis la création : borné par la fenêtre retenue si la production et
@@ -406,6 +437,15 @@ impl TestMassPropagator {
         self.peak_ring_len = self.peak_ring_len.max(self.ring.len());
         self.epoch += 1;
         Ok(())
+    }
+
+    /// Garde le bloc qui contient `t_tdb_s` et tous les suivants, au-delà des `retained_spans` derniers (`None` :
+    /// retour à la fenêtre glissante). Sert au balayage en avance qui ne déplace pas l'instant de la région : l'état à
+    /// cet instant et la reprise de la règle 5 restent possibles. Coût : la sortie dense de tous les blocs entre `t` et
+    /// le temps validé est gardée tant que l'instant est épinglé ; l'appelant le lâche dès que son instant avance.
+    /// Aucun résultat numérique ne change. Effacé par `reanchor`, `restore`, `rewind_to` et `set_field`.
+    pub fn retain_from(&mut self, t_tdb_s: Option<f64>) {
+        self.retain_from_tdb_s = t_tdb_s;
     }
 
     /// Retire de l'anneau ce qui finit avant `t_tdb_s` (le pas qui le contient reste). Ne change aucun résultat.
@@ -455,6 +495,7 @@ impl TestMassPropagator {
             )));
         }
         if target == self.t_common_rel_s {
+            self.run_armed_checks()?;
             return self.replay_pending();
         }
         self.propagate_span(target, Direction::Forward)
@@ -522,8 +563,16 @@ impl TestMassPropagator {
         for c in self.particles.iter_mut().filter_map(|p| p.contact.as_mut()) {
             c.t_rel_s -= shift_s;
         }
+        for e in self
+            .particles
+            .iter_mut()
+            .flat_map(|p| p.tidal_entries.iter_mut())
+        {
+            e.t_rel_s -= shift_s;
+        }
         self.config.params.grid_origin_tdb_s = new_origin_tdb_s;
         self.t_common_rel_s = 0.0;
+        self.retain_from_tdb_s = None;
         self.spans.clear();
         self.epoch += 1;
         Ok(())
@@ -544,6 +593,7 @@ impl TestMassPropagator {
         self.config.primary = field.primary;
         self.config.solar_1pn = field.solar_1pn;
         self.ring = PolynomialRing::new(bodies);
+        self.retain_from_tdb_s = None;
         if resize {
             self.scratch = (0..self.config.shards)
                 .map(|_| ShardScratch::new(bodies, self.config.shared_level_max))
@@ -582,7 +632,10 @@ impl TestMassPropagator {
         self.set_field(field)?;
         self.config.params.dt_max_test_mass_s = dt_max_s;
         for p in &mut self.particles {
+            // Les entrées de Roche déjà survenues restent (rebuild_for_field n'en crée aucune : R-2 b).
+            let entries = std::mem::take(&mut p.tidal_entries);
             *p = ParticleState::with_props(p.x, p.v, p.props);
+            p.tidal_entries = entries;
         }
         Ok(())
     }
@@ -663,9 +716,16 @@ impl TestMassPropagator {
                 "l'anneau [{ring_start}, {ring_end}] s ne couvre pas la propagation [{start_rel_s}, {end_rel_s}] s                  (temps relatifs à l'origine de grille)"
             )));
         }
+        let record = dir == Direction::Forward;
+        if record {
+            // Les entrées de Roche sont celles de la propagation (et des événements) qui suivent (lot P6e1).
+            for p in &mut self.particles {
+                p.tidal_entries.clear();
+            }
+        }
+        self.run_armed_checks()?;
         self.epoch += 1;
         let n = self.particles.len();
-        let record = dir == Direction::Forward;
         let start_state = record.then(|| self.particles.clone());
         let mut records: Vec<Vec<f64>> = vec![Vec::new(); n];
         // En arrière, `start_state` n'est pas gardé pour la sortie : une copie sert au retour en cas d'échec.
@@ -705,9 +765,7 @@ impl TestMassPropagator {
                     start_state,
                     events: Vec::new(),
                 });
-                while self.spans.len() > self.config.retained_spans {
-                    self.spans.pop_front();
-                }
+                self.drop_oldest_spans();
                 self.replay_pending()?;
             }
             // Les blocs gardés décrivent un futur qui n'existe plus.

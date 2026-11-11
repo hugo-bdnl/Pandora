@@ -45,12 +45,14 @@ pub enum WorldError {
         epoch_tdb_s: f64,
         anchor_tdb_s: f64,
     },
-    /// Un état écrit par l'événement recouvre un corps massif à `t_e` (distance <= rayon, primaire compris) :
-    /// l'événement est ignoré avant toute écriture (evenements-corps-massifs.md § 5.2, jusqu'au lot P6).
-    EventOverlap {
-        object: ObjectId,
-        body: ObjectId,
+    /// Un impact de simulation n'a pas pu être appliqué et la même paire est redétectée au même instant (ADR-0023
+    /// point 4) : corps interpénétrés, aucune suite physique. Fatal : l'hôte s'arrête (`HostNotice::Fatal`).
+    ImpactFailed {
+        event: EventId,
     },
+    /// `with_event_log` : le journal importé contient un événement de simulation (ADR-0021 règle 8) ; une conséquence
+    /// ne s'importe pas, elle se redétecte.
+    SimulationEventImported(EventId),
     /// Retrait du primaire d'une région ANALYTIQUE ou FIGÉE : refusé (le primaire porte la région). Dans une région
     /// N-corps le retrait du primaire est valide depuis le lot P5b (région sans primaire, spec § 5.3).
     EventRemovesPrimary(ObjectId),
@@ -159,7 +161,8 @@ impl WorldError {
             Self::EventNotFound(_) => "world-event-not-found",
             Self::EventNotCancellable(_) => "world-event-not-cancellable",
             Self::EventBeforeAnchor { .. } => "world-event-before-anchor",
-            Self::EventOverlap { .. } => "world-event-overlap",
+            Self::ImpactFailed { .. } => "world-impact-failed",
+            Self::SimulationEventImported(_) => "world-simulation-event-imported",
             Self::EventRemovesPrimary(_) => "world-event-removes-primary",
             Self::EventRemovesLastMassive(_) => "world-event-removes-last-massive",
             Self::FidelityRefused(r) => r.message_key(),
@@ -212,15 +215,14 @@ impl WorldError {
                     loss.runtime_objects.to_string(),
                 ),
             ],
-            Self::EventOverlap { object, body } => vec![
-                ("object".to_string(), object.0.to_string()),
-                ("body".to_string(), body.0.to_string()),
-            ],
             Self::EventRemovesPrimary(object) | Self::EventRemovesLastMassive(object) => {
                 vec![("object".to_string(), object.0.to_string())]
             }
             Self::FidelityRefused(r) => r.message_args(),
-            Self::EventNotFound(id) | Self::EventNotCancellable(id) => {
+            Self::EventNotFound(id)
+            | Self::EventNotCancellable(id)
+            | Self::SimulationEventImported(id)
+            | Self::ImpactFailed { event: id } => {
                 vec![("event".to_string(), id.0.to_string())]
             }
             Self::EventBeforeAnchor {
@@ -281,6 +283,14 @@ mod tests {
                 "world-event-before-anchor",
             ),
             (WorldError::EventsUnavailable, "world-events-unavailable"),
+            (
+                WorldError::ImpactFailed { event: id },
+                "world-impact-failed",
+            ),
+            (
+                WorldError::SimulationEventImported(id),
+                "world-simulation-event-imported",
+            ),
             (WorldError::ReplayStopped, "world-replay-stopped"),
         ] {
             assert_eq!(e.message_key(), key);

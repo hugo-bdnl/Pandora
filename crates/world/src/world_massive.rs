@@ -12,16 +12,19 @@
 //! grandeurs d'affichage (`luminosity`, `effective_temperature`) par le seul magasin. Le rayon écrit est contrôlé comme
 //! tout rayon (recouvrement à `t_e`, refus atomique).
 //!
-//! Hors de ce lot : apparition d'un corps massif (`AddObject`) et contacts (P6) : l'événement est alors ignoré avec
-//! `world-event-massive-unsupported`. `SetFidelity` (lot P5d) a son propre chemin (`world_fidelity.rs`).
+//! Lot P6c2 : l'apparition d'un corps massif (`AddObject` d'un corps massif, EF-21) devient `MassiveEdit::Add` (en fin
+//! d'état massif ; le primaire ne change jamais) ; le refus de recouvrement de la décision O-2 est levé : un recouvrement
+//! créé par l'événement est un contact à `t_e`, que la boucle d'avance (`world_advance.rs`) détecte au tour suivant et
+//! convertit en impact. Un `RemoveObject` en double est dédoublonné. Les corps ajoutés ne sont pas « modifiés » pour
+//! `massive_warnings` (C8 : `spawn-body` émet ses propres avertissements). `SetFidelity` (lot P5d) a son propre chemin
+//! (`world_fidelity.rs`).
 
-use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use pandora_events::{Change, EventEnvelope, EventOutcome, Report};
 use pandora_model::{
-    DynamicsRole, Fidelity, MessageKey, ObjectId, Original, PropertyKey, Provenance, StateVector,
-    keys,
+    DynamicsRole, Fidelity, MessageKey, Object, ObjectId, Original, PropertyKey, Provenance,
+    StateVector, keys,
 };
 use pandora_sim::BodyState;
 use pandora_sim::constants::{
@@ -156,8 +159,8 @@ struct MassivePlan {
     properties: Vec<(ObjectId, Change)>,
     /// Changements de masses-tests (ou d'autres régions), appliqués après la coupe dans l'ordre de l'événement.
     others: Vec<Change>,
-    /// Objets dont la sphère ou la position change : testés contre le recouvrement à `t_e`.
-    touched: BTreeSet<ObjectId>,
+    /// Corps massifs ajoutés (`MassiveEdit::Add`), dans l'ordre de l'événement.
+    added: Vec<Object>,
 }
 
 /// Grandeur écrite sur un corps massif : `gm` et `radius` modifient le propagateur (et testent le recouvrement pour le
@@ -166,7 +169,6 @@ struct MassivePlan {
 fn plan_massive_property(
     plan: &mut MassivePlan,
     local: usize,
-    id: ObjectId,
     key: &PropertyKey,
     value: f64,
 ) -> Result<(), WorldError> {
@@ -194,7 +196,6 @@ fn plan_massive_property(
                 local,
                 radius_m: value,
             });
-            plan.touched.insert(id);
         }
         keys::LUMINOSITY | keys::EFFECTIVE_TEMPERATURE => {
             if !(value.is_finite() && value > 0.0) {
@@ -208,6 +209,22 @@ fn plan_massive_property(
         }
     }
     Ok(())
+}
+
+/// Le corps massif que la région ajoute : état saisi, GM et rayon du magasin (rayon 0 sans rayon : point de masse).
+fn added_body(object: &Object, state: &StateVector) -> BodyState {
+    let quantity = |key: &str| {
+        object
+            .properties
+            .get(&PropertyKey::new(key))
+            .map_or(0.0, |q| q.value_si)
+    };
+    BodyState {
+        position_m: state.position_m,
+        velocity_m_per_s: state.velocity_m_per_s,
+        gm_m3_per_s2: quantity(keys::GM),
+        radius_m: quantity(keys::RADIUS),
+    }
 }
 
 impl World {
@@ -232,7 +249,7 @@ impl World {
             removed: Vec::new(),
             properties: Vec::new(),
             others: Vec::new(),
-            touched: BTreeSet::new(),
+            added: Vec::new(),
         };
         let bind = |plan: &mut MassivePlan, rank: usize| -> bool {
             if plan.rank == usize::MAX {
@@ -249,26 +266,41 @@ impl World {
                         .categories
                         .get(&object.category)
                         .map(|c| c.dynamics_role());
-                    let nbody = self
+                    let rank = self
                         .regions
                         .iter()
-                        .any(|r| r.id == object.region && r.fidelity == Fidelity::NBody);
-                    if nbody && role != Some(DynamicsRole::TestMass) {
-                        return Ok(None);
+                        .position(|r| r.id == object.region && r.fidelity == Fidelity::NBody);
+                    match (rank, role) {
+                        (Some(rank), Some(DynamicsRole::Massive)) => {
+                            if !bind(&mut plan, rank) {
+                                return Ok(None);
+                            }
+                            let state = state.ok_or_else(|| {
+                                invalid("corps massif ajouté sans état : un état est exigé")
+                            })?;
+                            plan.edits.push(MassiveEdit::Add {
+                                body: added_body(object, &state),
+                            });
+                            plan.added.push(object.clone());
+                        }
+                        (Some(_), role) if role != Some(DynamicsRole::TestMass) => {
+                            return Ok(None);
+                        }
+                        _ => plan.others.push(change.clone()),
                     }
-                    if state.is_some() {
-                        plan.touched.insert(object.id);
-                    }
-                    plan.others.push(change.clone());
                 }
                 Change::RemoveObject { id } => match self.massive_target(*id) {
                     Some((rank, local)) => {
                         if !bind(&mut plan, rank) {
                             return Ok(None);
                         }
-                        plan.edits.push(MassiveEdit::Remove { local });
-                        plan.removed.push(*id);
+                        // Un retrait en double d'un même corps est un seul retrait.
+                        if !plan.removed.contains(id) {
+                            plan.edits.push(MassiveEdit::Remove { local });
+                            plan.removed.push(*id);
+                        }
                     }
+                    None if plan.others.contains(change) => {}
                     None => plan.others.push(change.clone()),
                 },
                 Change::SetState { id, state } => match self.massive_target(*id) {
@@ -281,19 +313,15 @@ impl World {
                             state: *state,
                         });
                         plan.state_targets.push(*id);
-                        plan.touched.insert(*id);
                     }
-                    None => {
-                        plan.touched.insert(*id);
-                        plan.others.push(change.clone());
-                    }
+                    None => plan.others.push(change.clone()),
                 },
                 Change::SetProperty { id, key, quantity } => match self.massive_target(*id) {
                     Some((rank, local)) => {
                         if !bind(&mut plan, rank) {
                             return Ok(None);
                         }
-                        plan_massive_property(&mut plan, local, *id, key, quantity.value_si)?;
+                        plan_massive_property(&mut plan, local, key, quantity.value_si)?;
                         plan.properties.push((*id, change.clone()));
                     }
                     None => plan.others.push(change.clone()),
@@ -380,22 +408,44 @@ impl World {
         for id in &plan.removed {
             store = store.without(*id)?;
         }
+        for object in &plan.added {
+            store = store.with_object(object.clone(), &self.categories)?;
+        }
+        if applied.added_locals.len() != plan.added.len() {
+            return Err(invalid(
+                "région N-corps : nombre de corps ajoutés différent de celui demandé",
+            ));
+        }
         {
             let locals = Arc::make_mut(&mut self.engines[rank].locals);
             for local in applied.removed_locals.iter().rev() {
                 locals.remove(*local);
+            }
+            // Les corps ajoutés viennent en fin d'état massif, donc en fin de `locals` (même ordre que la région).
+            for (object, local) in plan.added.iter().zip(&applied.added_locals) {
+                if *local != locals.len() {
+                    return Err(invalid(
+                        "région N-corps : indice local d'un corps ajouté inattendu",
+                    ));
+                }
+                locals.push(object.id);
             }
         }
         if applied.primary_removed {
             Arc::make_mut(&mut self.regions)[rank].primary = None;
         }
         self.store = store;
+        for object in &plan.added {
+            self.creations.insert(object.id, envelope.id);
+            // Un `AddObject` rejoué ou importé porte le compteur à max(valeur, id + 1) (ADR-0021 règle 7).
+            self.next_runtime_object_id = self
+                .next_runtime_object_id
+                .max(object.id.0.saturating_add(1));
+        }
         self.rebuild_index();
         for change in &plan.others {
             self.apply_change(change, envelope, t_e)?;
         }
-        // Recouvrement à `t_e` sur l'état exact (evenements-corps-massifs.md § 5.2, jusqu'au lot P6).
-        self.check_touched_no_overlap(&plan.touched, rank, t_e)?;
         // Marquage « hors domaine ».
         let changed: Vec<ChangedBody> = applied
             .changed_after
@@ -410,62 +460,6 @@ impl World {
             applied.primary_after,
             &changed,
         ))
-    }
-
-    /// Recouvrement de sphères après l'événement (décision O-2, jusqu'au lot P6) : pour chaque objet touché de la région
-    /// `rank`, `d <= R_cible + R_corps` contre tout autre corps massif et, pour une cible massive, contre toute
-    /// masse-test. Une masse-test cible n'est comparée qu'aux corps massifs (deux masses-tests ne se recouvrent pas :
-    /// pas de sphère). États exacts à `t_e` (lus après la coupe), rayons du magasin après l'événement.
-    ///
-    /// # Errors
-    /// `EventOverlap` (cible et corps), ou l'échec de lecture d'un état.
-    pub(crate) fn check_touched_no_overlap(
-        &self,
-        touched: &BTreeSet<ObjectId>,
-        rank: usize,
-        t_e: f64,
-    ) -> Result<(), WorldError> {
-        let radius_of = |id: ObjectId| {
-            self.store
-                .get(id)
-                .and_then(|o| o.properties.get(&PropertyKey::new(keys::RADIUS)))
-                .map_or(0.0, |q| q.value_si)
-        };
-        let is_massive = |id: ObjectId| self.massive_target(id).is_some();
-        for target in touched {
-            if self.store.get(*target).is_none() {
-                continue;
-            }
-            let Some(&(target_rank, _)) = self.index.get(target) else {
-                continue;
-            };
-            if target_rank != rank || self.regions[rank].fidelity != Fidelity::NBody {
-                continue;
-            }
-            let (_, at_target) = self.local_state(*target, t_e)?;
-            let target_massive = is_massive(*target);
-            let r_target = radius_of(*target);
-            for body in self.engines[rank].locals.iter() {
-                if body == target || !(target_massive || is_massive(*body)) {
-                    continue;
-                }
-                let (_, at) = self.local_state(*body, t_e)?;
-                let d2: f64 = (0..3)
-                    .map(|k| {
-                        let d = at_target.position_m[k] - at.position_m[k];
-                        d * d
-                    })
-                    .sum();
-                let reach = r_target + radius_of(*body);
-                if d2 <= reach * reach {
-                    return Err(WorldError::EventOverlap {
-                        object: *target,
-                        body: *body,
-                    });
-                }
-            }
-        }
-        Ok(())
     }
 }
 

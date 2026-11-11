@@ -18,7 +18,7 @@ use pandora_coords::UniversePos;
 use pandora_coords::glam::{DQuat, DVec3};
 use pandora_data::testmasses::TestMassIndex;
 use pandora_data::{DataRoot, DataSet, FIRST_RUNTIME_OBJECT_ID, InitialConditions};
-use pandora_events::{EventKey, EventLog, Registries, Report, next_due};
+use pandora_events::{EventKey, EventLog, Registries, Report};
 use pandora_model::{
     CategoryId, CategoryRegistry, DynamicsRole, EventId, Fidelity, ModelError, ObjectId,
     ObjectStore, Region, RegionId, SelectedState, StateVector, keys,
@@ -30,7 +30,7 @@ use crate::error::WorldError;
 use crate::event_status::{EventStatus, SkipReason};
 use crate::frame_state::{FrameState, ObjectSample};
 use crate::region::nbody::default_step_params;
-use crate::region::{NBodyRegion, RegionPropagator, check_advance, invalid};
+use crate::region::{NBodyRegion, RegionPropagator, invalid};
 use crate::snapshots::{SnapshotPolicy, SnapshotRing, WorldSnapshot};
 use crate::solar_build::{SolarBuild, solar_initial_conditions};
 use pandora_sim::constants::DEFAULT_EPS;
@@ -125,6 +125,9 @@ pub struct World {
     pub(crate) next_event_id: u64,
     pub(crate) next_seq: u64,
     pub(crate) next_runtime_object_id: u64,
+    /// Compteur des `seq` des événements de simulation (ADR-0023 point 4), ajouté à `SIMULATION_SEQ_BASE` : monotone,
+    /// jamais restauré par un snapshot, un retour arrière ni un rejeu.
+    pub(crate) next_simulation_seq: u64,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -433,7 +436,7 @@ impl World {
         );
         let snapshots = SnapshotRing::new(cfg.snapshot_policy, anchor);
         let next_runtime_object_id = store.next_id().0;
-        Ok(Self {
+        let mut world = Self {
             categories,
             registries: None,
             store,
@@ -452,7 +455,13 @@ impl World {
             next_event_id: 0,
             next_seq: 0,
             next_runtime_object_id,
-        })
+            next_simulation_seq: 0,
+        };
+        // Les masses-tests déjà au magasin (rayon, masse d'impact) : le propagateur détecte leurs contacts (C4).
+        for rank in 0..world.engines.len() {
+            world.sync_contact_props(rank)?;
+        }
+        Ok(world)
     }
 
     /// Branche les registres d'événements d'un monde assemblé sans eux (`from_parts`, `new_with_factory`,
@@ -495,115 +504,6 @@ impl World {
 
     pub fn time_tdb_s(&self) -> f64 {
         self.time_tdb_s
-    }
-
-    /// Avance toutes les régions jusqu'à `t_tdb_s`, dans l'ordre de `RegionId`, en appliquant chaque événement du
-    /// journal à son instant exact (ADR-0021 règle 2, ADR-0022) : de clé > curseur et d'époque <= `t_tdb_s`, dans
-    /// l'ordre des clés ; l'état à `t_e` est APRÈS l'événement. Erreur si `t_tdb_s` n'est pas fini ou précède l'instant
-    /// courant (le retour en arrière passe par `rewind_to`, `time_travel.rs`).
-    ///
-    /// Un événement devenu inapplicable est ignoré (`Skipped`, signalé dans le rapport) : jamais d'arrêt. Aucun contact
-    /// n'est converti en événement (lot P6). Si un propagateur échoue, les régions déjà avancées restent à l'instant
-    /// atteint : l'appelant restaure un snapshot (P4).
-    pub fn advance_to(&mut self, t_tdb_s: f64) -> Result<AdvanceReport, WorldError> {
-        check_advance(self.time_tdb_s, t_tdb_s)?;
-        let mut report = AdvanceReport::default();
-        // Le journal est cloné (`Arc`) : `apply_event` modifie `self`, jamais le journal.
-        let log = self.log.clone();
-        while let Some(event) = next_due(&log, self.applied, t_tdb_s) {
-            if event.epoch_tdb_s < self.time_tdb_s {
-                return Err(WorldError::OutOfRange(event.epoch_tdb_s));
-            }
-            self.advance_regions(event.epoch_tdb_s)?;
-            self.apply_event(event, &mut report)?;
-        }
-        self.advance_regions(t_tdb_s)?;
-        Ok(report)
-    }
-
-    /// Avance toutes les régions à `t_tdb_s`, sans événement.
-    fn advance_regions(&mut self, t_tdb_s: f64) -> Result<(), WorldError> {
-        if t_tdb_s == self.time_tdb_s {
-            return Ok(());
-        }
-        for engine in &mut self.engines {
-            engine.propagator.advance_to(t_tdb_s)?;
-        }
-        self.time_tdb_s = t_tdb_s;
-        Ok(())
-    }
-
-    /// Plus ancien instant lisible dans tous les propagateurs (`publish`, `state_at`) : `t_e` du dernier événement massif
-    /// tant que les sorties denses d'avant la coupe sont abandonnées (ADR-0021/0022). L'hôte ramène l'horloge de
-    /// simulation à cet instant quand un événement massif vient d'être appliqué. `None` : pas de limite.
-    pub fn earliest_readable_tdb_s(&self) -> Option<f64> {
-        self.engines
-            .iter()
-            .filter_map(|e| e.propagator.earliest_readable_tdb_s())
-            .max_by(f64::total_cmp)
-    }
-
-    /// Contrôle de cohérence du champ massif (evenements-corps-massifs.md § 6.2, T15), à faire après chaque événement
-    /// massif et chaque restauration : pour chaque région N-corps, l'état de l'intégrateur, la table du propagateur et
-    /// le gabarit sont égaux bit à bit entre eux et au magasin (`gm`, `radius` de chaque corps massif, dans l'ordre des
-    /// indices locaux), le primaire de la table est celui de la région et le 1PN n'est actif qu'avec un primaire.
-    ///
-    /// # Errors
-    /// `Sim(Invalid)` nommant la première incohérence.
-    pub fn check_field_consistency(&self) -> Result<(), WorldError> {
-        for (rank, engine) in self.engines.iter().enumerate() {
-            let Some(report) = engine.propagator.field_report() else {
-                continue;
-            };
-            let bits = |v: &[(f64, f64)]| -> Vec<(u64, u64)> {
-                v.iter().map(|(a, b)| (a.to_bits(), b.to_bits())).collect()
-            };
-            let stored: Vec<(f64, f64)> = engine
-                .locals
-                .iter()
-                .filter_map(|id| self.store.get(*id))
-                .filter(|o| {
-                    self.categories
-                        .get(&o.category)
-                        .is_some_and(|c| c.dynamics_role() == DynamicsRole::Massive)
-                })
-                .map(|o| {
-                    let q = |k: &str| {
-                        o.properties
-                            .get(&pandora_model::PropertyKey::new(k))
-                            .map_or(0.0, |q| q.value_si)
-                    };
-                    (q(keys::GM), q(keys::RADIUS))
-                })
-                .collect();
-            let first_massive = engine.locals.iter().position(|id| {
-                self.store.get(*id).is_some_and(|o| {
-                    self.categories
-                        .get(&o.category)
-                        .is_some_and(|c| c.dynamics_role() == DynamicsRole::Massive)
-                })
-            });
-            let primary_ok = match (self.regions[rank].primary, report.primary) {
-                (None, None) => true,
-                (Some(id), Some(i)) => {
-                    engine.locals.get(first_massive.unwrap_or(0) + i) == Some(&id)
-                }
-                _ => false,
-            };
-            let same = bits(&report.state) == bits(&report.table)
-                && bits(&report.state) == bits(&report.template)
-                && bits(&report.state) == bits(&stored)
-                && primary_ok
-                && report.table_1pn == report.forces_1pn
-                && (!report.table_1pn || report.primary.is_some());
-            if !same {
-                return Err(invalid(format!(
-                    "région {} : champ massif incohérent entre l'état, la table du propagateur, le gabarit et le magasin",
-                    self.regions[rank].id.0
-                )));
-            }
-        }
-        Ok(())
     }
 
     pub fn objects(&self) -> &ObjectStore {
@@ -835,7 +735,11 @@ pub fn solar_nbody_region(
     build: &RegionBuild,
     shards: usize,
 ) -> Result<Box<dyn RegionPropagator>, WorldError> {
-    let integrator = Ias15::new(Ias15Config::default()).map_err(WorldError::Sim)?;
+    let integrator = Ias15::new(Ias15Config {
+        encounter_limiter: true,
+        ..Ias15Config::default()
+    })
+    .map_err(WorldError::Sim)?;
     let forces = ForceModel {
         kernel: ForceKernel::Pairwise,
         solar_1pn: build.solar_1pn,

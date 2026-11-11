@@ -22,7 +22,6 @@ const EXPECTED_FILES: &[&str] = &[
     "crates/content/src/categories/mod.rs",
     "crates/content/src/categories/moon.rs",
     "crates/content/src/categories/planet.rs",
-    "crates/content/src/categories/spawned.rs",
     "crates/content/src/categories/star.rs",
     "crates/content/src/categories/test_mass.rs",
     "crates/content/src/events/impact.rs",

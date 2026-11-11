@@ -4,8 +4,8 @@
 //! Séquence de `process_fidelity` (plan-p5d.md § S3) :
 //! 1. refus AVANT toute écriture (région inconnue, niveau inchangé, `SetFidelity` accompagné d'autres changements,
 //!    vers l'analytique sans primaire ou avec une orbite non liée, vers N-corps sans corps massif, avec un objet
-//!    statique, primaire hors de l'indice local 0, recouvrement de sphères) : l'événement est ignoré, le monde et son
-//!    hachage sont intacts ;
+//!    statique, primaire hors de l'indice local 0) : l'événement est ignoré, le monde et son hachage sont intacts. Un
+//!    recouvrement de sphères n'est plus refusé (lot P6c2) : il devient un impact à `t_e` ;
 //! 2. snapshot « événement » (curseur avant E) puis lecture EXACTE de l'état de la région à `t_e`
 //!    (`RegionPropagator::exact_states_at` : synchronisation dure pour un N-corps, classe `Massif`, ADR-0022 point 1) ;
 //! 3. propagateur neuf à `t_e` : N-corps avec `t_g = t_e`, prédicteurs neufs et `dt_max` des masses-tests donné par la
@@ -194,7 +194,9 @@ impl World {
         {
             return Err(refused(FidelityRefusal::PrimaryNotFirst(primary)));
         }
-        check_region_overlap(&bodies)
+        // Un recouvrement n'est plus refusé (décision O-2 levée, lot P6c2) : la région N-corps le détecte à `t_e` et la
+        // boucle d'avance le convertit en impact.
+        Ok(())
     }
 
     /// Un événement `SetFidelity` atteint par le curseur (voir l'en-tête du module).
@@ -235,6 +237,8 @@ impl World {
         };
         self.engines[rank].propagator = propagator;
         Arc::make_mut(&mut self.regions)[rank].fidelity = plan.target;
+        // Un propagateur N-corps neuf ignore le rayon et la masse d'impact des masses-tests (C4 du plan P6).
+        self.sync_contact_props(rank)?;
         Ok(())
     }
 
@@ -295,36 +299,14 @@ impl World {
             kernel: ForceKernel::Pairwise,
             solar_1pn: build.solar_1pn,
         };
-        let integrator = Ias15::new(Ias15Config::default()).map_err(WorldError::Sim)?;
+        let integrator = Ias15::new(Ias15Config {
+            encounter_limiter: true,
+            ..Ias15Config::default()
+        })
+        .map_err(WorldError::Sim)?;
         let region = NBodyRegion::new(&build, integrator, forces, params, self.cfg.threads)?;
         Ok(Box::new(region))
     }
-}
-
-/// Recouvrement de sphères à `t_e` sur TOUTE la région au retour en N-corps (décision O-2, jusqu'au lot P6) : pour
-/// chaque paire dont un corps au moins est massif, `d <= R_a + R_b`. Une paire de masses-tests n'a pas de sphère.
-fn check_region_overlap(bodies: &[RegionBody]) -> Result<(), WorldError> {
-    for (i, a) in bodies.iter().enumerate() {
-        for b in &bodies[i + 1..] {
-            if a.role != DynamicsRole::Massive && b.role != DynamicsRole::Massive {
-                continue;
-            }
-            let d2: f64 = (0..3)
-                .map(|k| {
-                    let d = a.state.position_m[k] - b.state.position_m[k];
-                    d * d
-                })
-                .sum();
-            let reach = a.radius_m + b.radius_m;
-            if d2 <= reach * reach {
-                return Err(WorldError::EventOverlap {
-                    object: a.id,
-                    body: b.id,
-                });
-            }
-        }
-    }
-    Ok(())
 }
 
 /// Rapport de l'événement : vers l'analytique ou le figé, l'avertissement « non modélisé » (limites de
