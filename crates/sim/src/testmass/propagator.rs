@@ -28,23 +28,23 @@ use crate::state::SimError;
 use crate::step_polynomial::StepPolynomial;
 
 use super::blocks::{Direction, block_end_rel_s};
+use super::contact::{TestMassContact, TestMassProps};
 use super::encounter::body_shells;
-use super::particle::{
-    ParticleState, RECORD_STRIDE, ShardScratch, ShardStats, StepContext, eval_record,
-    propagate_particle,
-};
+use super::particle::{ParticleState, ShardScratch, ShardStats};
+use super::propagator_events::Event;
+use super::propagator_run::{make_context, run_shards};
 use super::ring::PolynomialRing;
 
 /// Tolérance sur les bornes d'échantillonnage, s (même ordre que la précision des temps de nœuds, § 2.2).
-const SAMPLE_SLACK_S: f64 = 1.0e-6;
+pub(super) const SAMPLE_SLACK_S: f64 = 1.0e-6;
 /// Facteur de `(7! eps)^(1/7)`.
-const FACTORIAL_7: f64 = 5040.0;
+pub(super) const FACTORIAL_7: f64 = 5040.0;
 
 /// Jeu de masses-tests : l'état de reprise de chaque particule (tableau de structures : chaque particule est
 /// intégrée seule, tous ses champs sont lus ensemble).
 #[derive(Debug, Clone, PartialEq)]
 pub struct TestMassSet {
-    particles: Vec<ParticleState>,
+    pub(super) particles: Vec<ParticleState>,
 }
 
 impl TestMassSet {
@@ -63,15 +63,29 @@ impl TestMassSet {
         position_m: &[[f64; 3]],
         velocity_m_per_s: &[[f64; 3]],
     ) -> Result<Self, SimError> {
-        if position_m.len() != velocity_m_per_s.len() {
+        let props = vec![TestMassProps::default(); position_m.len()];
+        Self::from_states_with_props(position_m, velocity_m_per_s, &props)
+    }
+
+    /// Comme [`Self::from_states`], avec le rayon et le GM de chaque particule (lus par la détection de contact).
+    ///
+    /// # Errors
+    /// Longueurs différentes, composante non finie, propriétés négatives ou non finies.
+    pub fn from_states_with_props(
+        position_m: &[[f64; 3]],
+        velocity_m_per_s: &[[f64; 3]],
+        props: &[TestMassProps],
+    ) -> Result<Self, SimError> {
+        if position_m.len() != velocity_m_per_s.len() || position_m.len() != props.len() {
             return Err(SimError::Invalid(
-                "masses-tests : autant de positions que de vitesses exigées".into(),
+                "masses-tests : autant de positions, de vitesses et de propriétés exigées".into(),
             ));
         }
         let mut particles = Vec::with_capacity(position_m.len());
         for (i, (x, v)) in position_m.iter().zip(velocity_m_per_s).enumerate() {
             check_finite_state(i, x, v)?;
-            particles.push(ParticleState::new(*x, *v));
+            props[i].validate(i)?;
+            particles.push(ParticleState::with_props(*x, *v, props[i]));
         }
         Ok(Self { particles })
     }
@@ -95,7 +109,7 @@ impl TestMassSet {
     }
 }
 
-fn check_finite_state(i: usize, x: &[f64; 3], v: &[f64; 3]) -> Result<(), SimError> {
+pub(super) fn check_finite_state(i: usize, x: &[f64; 3], v: &[f64; 3]) -> Result<(), SimError> {
     if x.iter().chain(v).all(|c| c.is_finite()) {
         Ok(())
     } else {
@@ -236,107 +250,37 @@ impl TestMassConfig {
     }
 }
 
-/// Événement sur une masse-test, gardé avec le bloc qui le contient et rejoué après lui par `restore`, `rewind_to` :
-/// la trajectoire d'une masse-test ne dépend que de son état à l'instant de l'événement et de l'anneau (ADR-0009
-/// règle 6), donc rejouer après la propagation du bloc rend les mêmes bits que l'application en cours de bloc.
-#[derive(Debug, Clone, PartialEq)]
-enum Event {
-    Add {
-        t_rel_s: f64,
-        x: [f64; 3],
-        v: [f64; 3],
-    },
-    Set {
-        index: usize,
-        t_rel_s: f64,
-        x: [f64; 3],
-        v: [f64; 3],
-    },
-    Remove {
-        index: usize,
-    },
-}
-
-/// État de reprise des masses-tests à un état commun : environ 57 `f64` par particule + `t_g` (§ 3).
-#[derive(Debug, Clone, PartialEq)]
-pub struct TestMassSnapshot {
-    particles: Vec<ParticleState>,
-    grid_origin_tdb_s: f64,
-    t_common_rel_s: f64,
-    dt_max_s: f64,
-    epsilon: f64,
-    /// Événements survenus dans le bloc qui commence à cet état commun, à rejouer après lui.
-    events: Vec<Event>,
-}
-
-impl TestMassSnapshot {
-    /// Nombre de masses-tests une fois les événements du bloc rejoués (celui du moment où le snapshot a été pris).
-    pub fn final_len(&self) -> usize {
-        self.events
-            .iter()
-            .fold(self.particles.len(), |n, e| match e {
-                Event::Add { .. } => n + 1,
-                Event::Set { .. } => n,
-                Event::Remove { .. } => n.saturating_sub(1),
-            })
-    }
-
-    /// Instant de l'état commun, s TDB.
-    pub fn time_tdb_s(&self) -> f64 {
-        self.grid_origin_tdb_s + self.t_common_rel_s
-    }
-
-    /// `dt_max` des masses-tests au moment du snapshot, s.
-    pub fn dt_max_s(&self) -> f64 {
-        self.dt_max_s
-    }
-
-    /// Nombre de masses-tests.
-    pub fn len(&self) -> usize {
-        self.particles.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.particles.is_empty()
-    }
-
-    /// Octets occupés (comparaison avec le budget de snapshots).
-    pub fn bytes(&self) -> usize {
-        self.particles.len() * std::mem::size_of::<ParticleState>() + 4 * std::mem::size_of::<f64>()
-    }
-}
-
 /// Une plage propagée d'un seul tenant (un bloc, ou un tronçon coupé) : sortie dense de chaque particule et état
 /// commun de son début.
 #[derive(Debug)]
-struct Span {
-    start_rel_s: f64,
+pub(super) struct Span {
+    pub(super) start_rel_s: f64,
     /// Par particule : enregistrements de sous-pas (`RECORD_STRIDE` `f64` chacun), dans l'ordre du temps.
-    records: Vec<Vec<f64>>,
+    pub(super) records: Vec<Vec<f64>>,
     /// État commun au début ; `None` après une réinitialisation des prédicteurs (le snapshot n'y est plus possible).
-    start_state: Option<Vec<ParticleState>>,
+    pub(super) start_state: Option<Vec<ParticleState>>,
     /// Événements sur des masses-tests survenus depuis la propagation de ce bloc, dans l'ordre.
-    events: Vec<Event>,
+    pub(super) events: Vec<Event>,
 }
 
 /// Anneau, blocs dyadiques, `t_g` (voir le module).
 #[derive(Debug)]
 pub struct TestMassPropagator {
-    config: TestMassConfig,
-    ring: PolynomialRing,
-    particles: Vec<ParticleState>,
+    pub(super) config: TestMassConfig,
+    pub(super) ring: PolynomialRing,
+    pub(super) particles: Vec<ParticleState>,
     /// Instant de l'état commun, relatif à `t_g`.
-    t_common_rel_s: f64,
-    spans: VecDeque<Span>,
-    scratch: Vec<ShardScratch>,
-    pool: Option<Arc<rayon::ThreadPool>>,
-    prs_factor: f64,
-    epoch: u64,
-    stats: ShardStats,
+    pub(super) t_common_rel_s: f64,
+    pub(super) spans: VecDeque<Span>,
+    pub(super) scratch: Vec<ShardScratch>,
+    pub(super) pool: Option<Arc<rayon::ThreadPool>>,
+    pub(super) prs_factor: f64,
+    pub(super) epoch: u64,
+    pub(super) stats: ShardStats,
     /// Événements d'un snapshot restauré, rejoués après la prochaine propagation avant.
-    pending: Vec<Event>,
+    pub(super) pending: Vec<Event>,
     /// Plus grand nombre de pas dans l'anneau depuis la création (mesure de la mémoire de production).
-    peak_ring_len: usize,
+    pub(super) peak_ring_len: usize,
 }
 
 impl TestMassPropagator {
@@ -532,6 +476,19 @@ impl TestMassPropagator {
         if target == self.t_common_rel_s {
             return Ok(());
         }
+        // Une particule gelée par un contact ne recule pas : son état est celui du contact, faux avant lui. Erreur
+        // typée plutôt qu'un état silencieusement incohérent (le plus sûr ; le dégel relèverait de la résolution, P6c1).
+        if let Some((i, c)) = self
+            .particles
+            .iter()
+            .enumerate()
+            .find_map(|(i, p)| p.contact.filter(|c| c.t_rel_s > target).map(|c| (i, c)))
+        {
+            return Err(SimError::Invalid(format!(
+                "propagate_back_to : la masse-test {i} est gelée en contact à {} s TDB, après la cible {t_tdb_s} s",
+                self.config.params.grid_origin_tdb_s + c.t_rel_s
+            )));
+        }
         self.propagate_span(target, Direction::Backward)
     }
 
@@ -559,6 +516,11 @@ impl TestMassPropagator {
                 "reanchor : {new_origin_tdb_s} n'est pas le temps validé {}",
                 self.validated_time_tdb_s()
             )));
+        }
+        // Les contacts gardent leur date absolue : leur temps relatif suit l'origine de grille.
+        let shift_s = new_origin_tdb_s - self.config.params.grid_origin_tdb_s;
+        for c in self.particles.iter_mut().filter_map(|p| p.contact.as_mut()) {
+            c.t_rel_s -= shift_s;
         }
         self.config.params.grid_origin_tdb_s = new_origin_tdb_s;
         self.t_common_rel_s = 0.0;
@@ -620,7 +582,7 @@ impl TestMassPropagator {
         self.set_field(field)?;
         self.config.params.dt_max_test_mass_s = dt_max_s;
         for p in &mut self.particles {
-            *p = ParticleState::new(p.x, p.v);
+            *p = ParticleState::with_props(p.x, p.v, p.props);
         }
         Ok(())
     }
@@ -638,6 +600,31 @@ impl TestMassPropagator {
         self.config.field() == *field
     }
 
+    /// Propriétés de contact (rayon, GM) de la masse-test `i`.
+    ///
+    /// # Panics
+    /// `i` hors du jeu.
+    pub fn particle_props(&self, i: usize) -> TestMassProps {
+        self.particles[i].props
+    }
+
+    /// Particules gelées en contact, dans l'ordre des indices : instant (s TDB), corps massif touché, particule.
+    /// Une particule en contact ne fait plus de pas ; la résolution (coupe exacte, fusion) est celle de l'appelant.
+    pub fn contacts(&self) -> Vec<TestMassContact> {
+        let t_g = self.config.params.grid_origin_tdb_s;
+        self.particles
+            .iter()
+            .enumerate()
+            .filter_map(|(particle, p)| {
+                p.contact.map(|c| TestMassContact {
+                    t_tdb_s: t_g + c.t_rel_s,
+                    body: c.body,
+                    particle,
+                })
+            })
+            .collect()
+    }
+
     /// État commun (position, vitesse) de la masse-test `i` au temps validé.
     ///
     /// # Panics
@@ -646,380 +633,15 @@ impl TestMassPropagator {
         (self.particles[i].x, self.particles[i].v)
     }
 
-    /// Positions des masses-tests à `t_tdb_s`, par sortie dense du sous-pas qui le couvre (au temps validé ou
-    /// après : l'état commun lui-même).
-    ///
-    /// # Errors
-    /// Instant hors des blocs gardés, sortie de mauvaise taille.
-    pub fn sample_into(
-        &self,
-        t_tdb_s: f64,
-        out_position_m: &mut [[f64; 3]],
-    ) -> Result<(), SimError> {
-        let mut velocity = vec![[0.0; 3]; out_position_m.len()];
-        self.sample_state_into(t_tdb_s, out_position_m, &mut velocity)
-    }
-
-    /// Positions et vitesses (voir [`Self::sample_into`]).
-    ///
-    /// # Errors
-    /// Instant hors des blocs gardés, sorties de mauvaise taille.
-    pub fn sample_state_into(
-        &self,
-        t_tdb_s: f64,
-        out_position_m: &mut [[f64; 3]],
-        out_velocity_m_per_s: &mut [[f64; 3]],
-    ) -> Result<(), SimError> {
-        let n = self.particles.len();
-        if out_position_m.len() != n || out_velocity_m_per_s.len() != n {
-            return Err(SimError::Invalid(format!(
-                "sample : {n} masses-tests, sorties de {} et {}",
-                out_position_m.len(),
-                out_velocity_m_per_s.len()
-            )));
-        }
-        let t = t_tdb_s - self.config.params.grid_origin_tdb_s;
-        let start = self
-            .spans
-            .front()
-            .map_or(self.t_common_rel_s, |s| s.start_rel_s);
-        if !(t >= start - SAMPLE_SLACK_S && t <= self.t_common_rel_s + SAMPLE_SLACK_S) {
-            return Err(SimError::Invalid(format!(
-                "sample : t = {t_tdb_s} hors des blocs gardés [{}, {}]",
-                self.config.params.grid_origin_tdb_s + start,
-                self.validated_time_tdb_s()
-            )));
-        }
-        if t >= self.t_common_rel_s {
-            for (i, p) in self.particles.iter().enumerate() {
-                out_position_m[i] = p.x;
-                out_velocity_m_per_s[i] = p.v;
-            }
-            return Ok(());
-        }
-        let span = self.span_containing(t)?;
-        for (i, rec) in span.records.iter().enumerate() {
-            let (x, v) = sample_record(i, rec, t)?;
-            out_position_m[i] = x;
-            out_velocity_m_per_s[i] = v;
-        }
-        Ok(())
-    }
-
-    /// Position et vitesse de la seule masse-test `i` à `t_tdb_s` (voir [`Self::sample_state_into`]) : coût
-    /// indépendant du nombre de masses-tests.
-    ///
-    /// # Errors
-    /// Indice inconnu, instant hors des blocs gardés, masse-test apparue après cet instant.
-    pub fn sample_particle(
-        &self,
-        t_tdb_s: f64,
-        i: usize,
-    ) -> Result<([f64; 3], [f64; 3]), SimError> {
-        let p = self
-            .particles
-            .get(i)
-            .ok_or_else(|| SimError::Invalid(format!("masse-test {i} inconnue")))?;
-        let t = t_tdb_s - self.config.params.grid_origin_tdb_s;
-        let start = self
-            .spans
-            .front()
-            .map_or(self.t_common_rel_s, |s| s.start_rel_s);
-        if !(t >= start - SAMPLE_SLACK_S && t <= self.t_common_rel_s + SAMPLE_SLACK_S) {
-            return Err(SimError::Invalid(format!(
-                "sample : t = {t_tdb_s} hors des blocs gardés [{}, {}]",
-                self.config.params.grid_origin_tdb_s + start,
-                self.validated_time_tdb_s()
-            )));
-        }
-        if t >= self.t_common_rel_s {
-            return Ok((p.x, p.v));
-        }
-        sample_record(i, &self.span_containing(t)?.records[i], t)
-    }
-
-    /// Le dernier bloc gardé qui commence à `t` ou avant.
-    fn span_containing(&self, t: f64) -> Result<&Span, SimError> {
-        self.spans
-            .iter()
-            .rev()
-            .find(|s| s.start_rel_s - SAMPLE_SLACK_S <= t)
-            .ok_or_else(|| SimError::Invalid("sample : avant les blocs gardés".into()))
-    }
-
-    /// Ajoute une masse-test à l'instant `t_tdb_s` (apparition, EF-21) SANS couper ni modifier les autres : elle part
-    /// de `t_tdb_s` avec b = 0 et le pas d'essai du § 2.3, puis rejoint seule l'état commun (indépendance, D5).
-    /// Renvoie son indice. L'événement est gardé avec le dernier bloc : un snapshot de ce bloc le rejoue.
-    ///
-    /// # Errors
-    /// État non fini, instant postérieur à l'état commun, anneau ne couvrant pas `[t, état commun]`, échec numérique.
-    pub fn add_particle(
-        &mut self,
-        t_tdb_s: f64,
-        x: [f64; 3],
-        v: [f64; 3],
-    ) -> Result<usize, SimError> {
-        let t_rel_s = self.checked_relative_time(t_tdb_s)?;
-        let index = self.add_internal(t_rel_s, x, v)?;
-        self.record(Event::Add { t_rel_s, x, v });
-        Ok(index)
-    }
-
-    fn add_internal(&mut self, t_rel_s: f64, x: [f64; 3], v: [f64; 3]) -> Result<usize, SimError> {
-        let index = self.particles.len();
-        check_finite_state(index, &x, &v)?;
-        self.particles.push(ParticleState::new(x, v));
-        for s in &mut self.spans {
-            s.records.push(Vec::new());
-        }
-        self.catch_up(index, t_rel_s).inspect_err(|_| {
-            self.particles.pop();
-            for s in &mut self.spans {
-                s.records.pop();
-            }
-        })?;
-        Ok(index)
-    }
-
-    /// Remplace l'état de la masse-test `i` à l'instant `t_tdb_s` (modification, EF-17) : mêmes règles
-    /// qu'`add_particle`. Transactionnel : en cas d'échec, l'ancien état et l'ancienne sortie dense sont rétablis.
-    ///
-    /// # Errors
-    /// Indice inconnu, état non fini, instant hors de l'état commun, échec numérique.
-    pub fn set_particle_state(
-        &mut self,
-        i: usize,
-        t_tdb_s: f64,
-        x: [f64; 3],
-        v: [f64; 3],
-    ) -> Result<(), SimError> {
-        let t_rel_s = self.checked_relative_time(t_tdb_s)?;
-        self.set_internal(i, t_rel_s, x, v)?;
-        self.record(Event::Set {
-            index: i,
-            t_rel_s,
-            x,
-            v,
-        });
-        Ok(())
-    }
-
-    fn set_internal(
-        &mut self,
-        i: usize,
-        t_rel_s: f64,
-        x: [f64; 3],
-        v: [f64; 3],
-    ) -> Result<(), SimError> {
-        if i >= self.particles.len() {
-            return Err(SimError::Invalid(format!("masse-test {i} inconnue")));
-        }
-        check_finite_state(i, &x, &v)?;
-        let old_state = std::mem::replace(&mut self.particles[i], ParticleState::new(x, v));
-        let old_records: Vec<Vec<f64>> = self.spans.iter().map(|s| s.records[i].clone()).collect();
-        for s in &mut self.spans {
-            // L'ancienne trajectoire ne vaut plus à partir de l'événement.
-            let rec = &mut s.records[i];
-            let keep = (0..rec.len() / RECORD_STRIDE)
-                .take_while(|k| rec[k * RECORD_STRIDE] < t_rel_s)
-                .count();
-            rec.truncate(keep * RECORD_STRIDE);
-        }
-        self.catch_up(i, t_rel_s).inspect_err(|_| {
-            self.particles[i] = old_state.clone();
-            for (s, rec) in self.spans.iter_mut().zip(old_records.iter()) {
-                s.records[i].clone_from(rec);
-            }
-        })
-    }
-
-    /// Retire la masse-test `i` (suppression, EF-20) ; les suivantes sont décalées d'un rang. Les autres masses-tests
-    /// ne sont ni coupées ni modifiées.
-    ///
-    /// # Errors
-    /// Indice inconnu.
-    pub fn remove_particle(&mut self, i: usize) -> Result<(), SimError> {
-        self.remove_internal(i)?;
-        self.record(Event::Remove { index: i });
-        Ok(())
-    }
-
-    fn remove_internal(&mut self, i: usize) -> Result<(), SimError> {
-        if i >= self.particles.len() {
-            return Err(SimError::Invalid(format!("masse-test {i} inconnue")));
-        }
-        self.particles.remove(i);
-        for s in &mut self.spans {
-            s.records.remove(i);
-        }
-        Ok(())
-    }
-
-    /// Garde l'événement avec le dernier bloc : `snapshot_at` le rejoue après l'état de début de ce bloc. Sans bloc
-    /// gardé, l'état commun courant le contient déjà.
-    fn record(&mut self, event: Event) {
-        let last = self.spans.len().saturating_sub(1);
-        for (k, span) in self.spans.iter_mut().enumerate() {
-            if k == last {
-                span.events.push(event.clone());
-            } else {
-                // Les événements des blocs suivants ne sont pas dans ses `events` : plus de reprise possible ici
-                // (l'instant courant d'une région est toujours dans le dernier bloc).
-                span.start_state = None;
-            }
-        }
-    }
-
-    /// Rejoue les événements d'un snapshot restauré, une fois propagué le bloc qui les contient.
-    ///
-    /// Un événement déjà accepté en direct ne peut pas être rejeté au rejeu : il part du même état commun, avec les
-    /// mêmes bits, sur le même anneau (ADR-0009 règle 6) ; l'indice, la finitude et la couverture de l'anneau ont
-    /// déjà été vérifiés, et `catch_up` est déterministe. Un échec ici ne se produit donc que sur un snapshot
-    /// incohérent ou une rupture de déterminisme. Par prudence, l'événement en échec et ceux qui le suivent sont
-    /// remis en file (`pending`, dans l'ordre) au lieu d'être perdus par `mem::take`.
-    fn replay_pending(&mut self) -> Result<(), SimError> {
-        let mut queue = std::mem::take(&mut self.pending).into_iter();
-        while let Some(event) = queue.next() {
-            let applied = match &event {
-                Event::Add { t_rel_s, x, v } => self.add_internal(*t_rel_s, *x, *v).map(|_| ()),
-                Event::Set {
-                    index,
-                    t_rel_s,
-                    x,
-                    v,
-                } => self.set_internal(*index, *t_rel_s, *x, *v),
-                Event::Remove { index } => self.remove_internal(*index),
-            };
-            if let Err(e) = applied {
-                self.pending.push(event);
-                self.pending.extend(queue);
-                return Err(e);
-            }
-            self.record(event);
-        }
-        Ok(())
-    }
-
-    /// État de reprise au temps validé.
-    pub fn snapshot(&self) -> TestMassSnapshot {
-        self.make_snapshot(self.particles.clone(), self.t_common_rel_s)
-    }
-
-    /// État de reprise à l'état commun qui commence le bloc contenant `t_tdb_s` (le temps validé si `t_tdb_s` ne
-    /// lui est pas antérieur). Restaurer puis rejouer jusqu'à `t_tdb_s` redonne les mêmes bits.
-    ///
-    /// # Errors
-    /// Instant antérieur aux blocs gardés, ou prédicteurs réinitialisés depuis le début du bloc.
-    pub fn snapshot_at(&self, t_tdb_s: f64) -> Result<TestMassSnapshot, SimError> {
-        let t = t_tdb_s - self.config.params.grid_origin_tdb_s;
-        if t >= self.t_common_rel_s {
-            return Ok(self.snapshot());
-        }
-        let span = self
-            .spans
-            .iter()
-            .rev()
-            .find(|s| s.start_rel_s <= t)
-            .ok_or_else(|| {
-                SimError::Invalid("snapshot : instant antérieur aux blocs gardés".into())
-            })?;
-        let state = span.start_state.as_ref().ok_or_else(|| {
-            SimError::Invalid(
-                "snapshot : des masses-tests ont changé depuis le début de ce bloc".into(),
-            )
-        })?;
-        let mut snapshot = self.make_snapshot(state.clone(), span.start_rel_s);
-        snapshot.events.clone_from(&span.events);
-        Ok(snapshot)
-    }
-
-    fn make_snapshot(
-        &self,
-        particles: Vec<ParticleState>,
-        t_common_rel_s: f64,
-    ) -> TestMassSnapshot {
-        TestMassSnapshot {
-            particles,
-            grid_origin_tdb_s: self.config.params.grid_origin_tdb_s,
-            t_common_rel_s,
-            dt_max_s: self.config.params.dt_max_test_mass_s,
-            epsilon: self.config.params.epsilon,
-            events: Vec::new(),
-        }
-    }
-
-    /// Restaure un snapshot : états, origine de grille, `dt_max` et `epsilon` sont ceux du snapshot. L'anneau et les
-    /// sorties denses sont vidés : l'appelant re-produit les polynômes à partir de l'état de reprise massif.
-    pub fn restore(&mut self, s: &TestMassSnapshot) {
-        self.particles.clone_from(&s.particles);
-        self.config.params.grid_origin_tdb_s = s.grid_origin_tdb_s;
-        self.config.params.dt_max_test_mass_s = s.dt_max_s;
-        self.config.params.epsilon = s.epsilon;
-        self.prs_factor = det_math::pow(FACTORIAL_7 * s.epsilon, 1.0 / 7.0);
-        self.t_common_rel_s = s.t_common_rel_s;
-        self.ring.clear();
-        self.spans.clear();
-        self.epoch += 1;
-        self.stats = ShardStats::default();
-        self.pending.clone_from(&s.events);
-    }
-
-    /// Comme [`Self::restore`] mais l'anneau est conservé : retour à un état commun antérieur pour re-propager sur
-    /// les polynômes déjà produits (synchronisation dure à un instant déjà couvert par l'anneau, ADR-0009 règles 5
-    /// et 6). Les sorties denses gardées sont abandonnées.
-    pub fn rewind_to(&mut self, s: &TestMassSnapshot) {
-        self.particles.clone_from(&s.particles);
-        self.config.params.grid_origin_tdb_s = s.grid_origin_tdb_s;
-        self.t_common_rel_s = s.t_common_rel_s;
-        self.spans.clear();
-        self.epoch += 1;
-        self.pending.clone_from(&s.events);
-    }
-
     // ------------------------------------------------------------------------------------------------------
     // Propagation
 
-    fn checked_relative_time(&self, t_tdb_s: f64) -> Result<f64, SimError> {
-        let t = t_tdb_s - self.config.params.grid_origin_tdb_s;
-        if !t.is_finite() || t > self.t_common_rel_s {
-            return Err(SimError::Invalid(format!(
-                "instant {t_tdb_s} postérieur à l'état commun {}",
-                self.validated_time_tdb_s()
-            )));
-        }
-        Ok(t)
-    }
-
-    /// Propage la particule `i` seule de `t_rel_s` à l'état commun, sa sortie dense allant dans le dernier bloc.
-    fn catch_up(&mut self, i: usize, t_rel_s: f64) -> Result<(), SimError> {
-        if t_rel_s == self.t_common_rel_s {
-            return Ok(());
-        }
-        self.epoch += 1;
-        let ctx = make_context(&self.config, &self.ring, self.prs_factor, self.epoch);
-        let mut stats = ShardStats::default();
-        let mut sink = Vec::new();
-        let records = self
-            .spans
-            .back_mut()
-            .map_or(&mut sink, |s| &mut s.records[i]);
-        propagate_particle(
-            &ctx,
-            &mut self.scratch[0],
-            &mut self.particles[i],
-            i,
-            t_rel_s,
-            self.t_common_rel_s,
-            Direction::Forward,
-            Some(records),
-            &mut stats,
-        )?;
-        self.stats.merge(&stats);
-        Ok(())
-    }
-
     /// Propage toutes les particules de l'état commun à `end_rel_s` (sens selon la position de `end_rel_s`).
-    fn propagate_span(&mut self, end_rel_s: f64, dir: Direction) -> Result<(), SimError> {
+    pub(super) fn propagate_span(
+        &mut self,
+        end_rel_s: f64,
+        dir: Direction,
+    ) -> Result<(), SimError> {
         let t_g = self.config.params.grid_origin_tdb_s;
         let start_rel_s = self.t_common_rel_s;
         let tolerance = 1.0e-3;
@@ -1093,162 +715,4 @@ impl TestMassPropagator {
         }
         Ok(())
     }
-}
-
-/// Position et vitesse à `t` (relatif) depuis les enregistrements de sous-pas de la particule `i` (sortie dense).
-fn sample_record(i: usize, rec: &[f64], t: f64) -> Result<([f64; 3], [f64; 3]), SimError> {
-    let count = rec.len() / RECORD_STRIDE;
-    if count == 0 {
-        return Err(SimError::Invalid(format!(
-            "sample : aucun sous-pas enregistré pour la masse-test {i} (apparue après)"
-        )));
-    }
-    // Dernier enregistrement de début <= t (recherche dichotomique).
-    let (mut lo, mut hi) = (0, count - 1);
-    while lo < hi {
-        let mid = (lo + hi).div_ceil(2);
-        if rec[mid * RECORD_STRIDE] <= t {
-            lo = mid;
-        } else {
-            hi = mid - 1;
-        }
-    }
-    let r = &rec[lo * RECORD_STRIDE..(lo + 1) * RECORD_STRIDE];
-    let h = ((t - r[0]) / r[1]).clamp(0.0, 1.0);
-    Ok(eval_record(r, h))
-}
-
-fn make_context<'a>(
-    config: &'a TestMassConfig,
-    ring: &'a PolynomialRing,
-    prs_factor: f64,
-    epoch: u64,
-) -> StepContext<'a> {
-    let p = &config.params;
-    StepContext {
-        ring,
-        gm_m3_per_s2: &config.gm_m3_per_s2,
-        radius_m: &config.radius_m,
-        primary: config.primary,
-        solar_1pn: config.solar_1pn,
-        grid_origin_tdb_s: p.grid_origin_tdb_s,
-        dt_max_s: p.dt_max_test_mass_s,
-        level_max: p.level_max,
-        limiter_eta: p.limiter_eta,
-        prs_factor,
-        safety_factor: p.safety_factor,
-        corrector_threshold: p.corrector_threshold,
-        corrector_max_iterations: p.corrector_max_iterations,
-        shared_level_max: config.shared_level_max,
-        epoch,
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn run_chunk(
-    ctx: &StepContext,
-    scratch: &mut ShardScratch,
-    first_index: usize,
-    particles: &mut [ParticleState],
-    records: &mut [Vec<f64>],
-    t_start_rel_s: f64,
-    t_end_rel_s: f64,
-    dir: Direction,
-    record: bool,
-) -> Result<ShardStats, SimError> {
-    let mut stats = ShardStats::default();
-    for (offset, (p, rec)) in particles.iter_mut().zip(records.iter_mut()).enumerate() {
-        propagate_particle(
-            ctx,
-            scratch,
-            p,
-            first_index + offset,
-            t_start_rel_s,
-            t_end_rel_s,
-            dir,
-            record.then_some(rec),
-            &mut stats,
-        )?;
-    }
-    Ok(stats)
-}
-
-/// Propage `particles` par plages contiguës (une par fragment, sur le pool s'il y en a un). Résultat identique pour
-/// tout nombre de fragments : chaque particule ne lit que l'anneau et son propre état.
-#[allow(clippy::too_many_arguments)]
-fn run_shards(
-    ctx: &StepContext,
-    pool: Option<&rayon::ThreadPool>,
-    scratch: &mut [ShardScratch],
-    particles: &mut [ParticleState],
-    records: &mut [Vec<f64>],
-    t_start_rel_s: f64,
-    t_end_rel_s: f64,
-    dir: Direction,
-    record: bool,
-) -> Result<ShardStats, SimError> {
-    let n = particles.len();
-    if n == 0 {
-        return Ok(ShardStats::default());
-    }
-    let shards = scratch.len().min(n);
-    let size = n.div_ceil(shards);
-    // Moins de plages que de fragments si la division n'est pas exacte (n = 4, k = 3 : deux plages de 2).
-    let shards = n.div_ceil(size);
-    let work = particles
-        .chunks_mut(size)
-        .zip(records.chunks_mut(size))
-        .zip(scratch.iter_mut())
-        .enumerate();
-    let mut results: Vec<Option<Result<ShardStats, SimError>>> =
-        (0..shards).map(|_| None).collect();
-    match pool {
-        Some(pool) if shards > 1 => {
-            pool.scope(|scope| {
-                for ((k, ((parts, recs), sc)), slot) in work.zip(results.iter_mut()) {
-                    scope.spawn(move |_| {
-                        *slot = Some(run_chunk(
-                            ctx,
-                            sc,
-                            k * size,
-                            parts,
-                            recs,
-                            t_start_rel_s,
-                            t_end_rel_s,
-                            dir,
-                            record,
-                        ));
-                    });
-                }
-            });
-        }
-        _ => {
-            for ((k, ((parts, recs), sc)), slot) in work.zip(results.iter_mut()) {
-                *slot = Some(run_chunk(
-                    ctx,
-                    sc,
-                    k * size,
-                    parts,
-                    recs,
-                    t_start_rel_s,
-                    t_end_rel_s,
-                    dir,
-                    record,
-                ));
-            }
-        }
-    }
-    let mut total = ShardStats::default();
-    for r in results {
-        match r {
-            Some(Ok(s)) => total.merge(&s),
-            Some(Err(e)) => return Err(e),
-            None => {
-                return Err(SimError::Integration(
-                    "un fragment de masses-tests n'a pas rendu de résultat".into(),
-                ));
-            }
-        }
-    }
-    Ok(total)
 }

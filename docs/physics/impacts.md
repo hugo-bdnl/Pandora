@@ -310,7 +310,7 @@ les tests unitaires de bout en bout. Tolérance : 10⁻⁶ relatif sur les grand
 
 | Cas | Entrées | Résultats |
 |---|---|---|
-| A — démo EF-30 | Météore pierreux R_p = 10 m, ρ_p = 3000 kg m⁻³ (m_p = 1,2566 × 10⁷ kg), Lune (μ, R de [constantes.md](constantes.md), ρ_t = 3343,88), V_i = 20 km s⁻¹, θ_C = 45° (b = 0,7071) | `Q_diss` = 2,5133 × 10¹⁵ J (600,7 kt TNT) ; g = 1,6242 m s⁻² ; D_c = 19,33 km ; D_tc = 724,2 m ; D_fr = 905,3 m (simple) ; V_tc = 5,274 × 10⁷ m³ ; M_ej = 1,763 × 10¹¹ kg ; régime : accrétion partielle (cratérisation) ; V'_esc = 2375,7 m s⁻¹ ; c* = 1,9 ; M_deb ≈ 0 |
+| A — démo EF-30 | Météore pierreux R_p = 10 m, ρ_p = 3000 kg m⁻³ (m_p = 1,2566 × 10⁷ kg), Lune (μ, R de [constantes.md](constantes.md), ρ_t = 3343,88), V_i = 20 km s⁻¹, θ_C = 45° (b = 0,7071) | `Q_diss` = 2,5133 × 10¹⁵ J (600,7 kt TNT) ; g = 1,6242 m s⁻² ; D_c = 19,35 km (3,2 km × 9,82 / 1,6242, corrigé le 2026-11-11 : 19,33 venait de g_Terre = 9,81) ; D_tc = 724,2 m ; D_fr = 905,3 m (simple) ; V_tc = 5,274 × 10⁷ m³ ; M_ej = 1,763 × 10¹¹ kg ; régime : accrétion partielle (cratérisation) ; V'_esc = 2375,7 m s⁻¹ ; c* = 1,9 ; M_deb ≈ 0 |
 | B | Corps de GM Mars-système sur la Terre, R_p = 3389,5 km, V_i = 1,1 × √(2G M_tot/(R_t+R_p)) = 10 461,7 m s⁻¹, b = 0,7 | α = 0,3985 ; b_crit = 0,6527 ; V'_esc = 11 343,6 m s⁻¹ → fusion parfaite |
 | C | Corps de GM Vesta (R = 261,385 km) sur Cérès, frontal, V_i = 5 km s⁻¹ | c* = 5 ; Q'*_RD = 4,969 × 10⁵ J kg⁻¹ ; V_ero = 1592,6 m s⁻¹ ; V_sc = 3248,5 m s⁻¹ → super-catastrophique ; M_lr/M_tot = 0,02742 |
 | C' | Idem à 0,5 km s⁻¹ | V'_esc = 560,1 m s⁻¹ → fusion parfaite |

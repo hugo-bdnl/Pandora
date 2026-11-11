@@ -4,20 +4,26 @@
 //! - [`ring`] : anneau des polynômes des pas massifs (§ 2.2) ;
 //! - [`encounter`] : limiteur de rencontre généralisé (§ 2.5) ;
 //! - [`particle`] : IAS15 mono-particule sur la grille, tables de nœuds partagées, sortie dense ;
-//! - [`propagator`] : blocs, fragments, synchronisations, snapshots.
+//! - [`propagator`] : blocs, fragments, synchronisations ; `propagator_events` (événements sur les masses-tests),
+//!   `propagator_snapshot` (snapshots, restauration), `propagator_sample` (sortie dense), `propagator_run` (fragments).
 //!
 //! Document de référence : `docs/physics/masses-tests-pas-decouples.md`.
 
 pub mod blocks;
+pub mod contact;
 pub mod dt_max;
 pub mod encounter;
 pub mod particle;
 pub mod propagator;
+mod propagator_events;
+mod propagator_run;
+mod propagator_sample;
+mod propagator_snapshot;
 pub mod ring;
 
+pub use contact::{ParticleContact, TestMassContact, TestMassProps};
 pub use dt_max::test_mass_dt_max_s;
 pub use particle::{ParticleState, ShardStats};
-pub use propagator::{
-    TestMassConfig, TestMassField, TestMassPropagator, TestMassSet, TestMassSnapshot,
-};
+pub use propagator::{TestMassConfig, TestMassField, TestMassPropagator, TestMassSet};
+pub use propagator_snapshot::TestMassSnapshot;
 pub use ring::PolynomialRing;

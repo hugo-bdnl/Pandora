@@ -830,7 +830,8 @@ Titres : `event-report-impact`, `event-report-spawn`, `event-report-tidal`. Gran
 `-partial-accretion`, `-cratering`, `-hit-and-run`, `-erosion`, `-super-catastrophic`, `-gaseous-out-of-domain`,
 `impact-regime-estimated-not-simulated`, `impact-atmosphere-not-modelled`, `impact-icy-target-extrapolation`,
 `impact-grazing-unreliable`, `impact-out-of-ls-calibration`, `impact-crater-not-applicable-{no-solid-surface,giant,regime,
-larger-than-target,unknown-mass}`, `impact-estimate`, `impact-tidal-disruption-not-simulated`, `impact-mass-unknown`,
+larger-than-target,unknown-mass,unknown-radius}`, `impact-regime-not-applicable-unknown-radius` (revue P6a),
+`impact-estimate`, `impact-tidal-disruption-not-simulated`, `impact-mass-unknown`,
 `impact-survivor-lighter` (A3), `spawn-aim-massive-projectile-approximate` (A4).
 Erreurs : `event-aim-unavailable`, `event-aim-failed` (avec motifs : autre corps touché d'abord, contact hors tolérance,
 aucun contact, vitesse sous la libération mutuelle), `world-impact-failed`, `world-simulation-event-imported` ; retrait

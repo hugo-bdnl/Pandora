@@ -411,6 +411,7 @@ fn state_before_approach(
     let mut massive = Ias15::new(Ias15Config {
         eps: DEFAULT_EPS,
         threads: 1,
+        ..Ias15Config::default()
     })
     .expect("intégrateur");
     massive.reset(&scene.state, forces).expect("reset");

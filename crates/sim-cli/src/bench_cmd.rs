@@ -166,6 +166,7 @@ fn bench(args: &Args, scene: &SceneFile) -> Result<(Value, bool), String> {
         let config = Ias15Config {
             eps: args.eps,
             threads,
+            ..Ias15Config::default()
         };
         let o = integrate(scene, config, per_target, t_end).map_err(sim_err)?;
         runs.push(run_value(&o, threads));
@@ -180,6 +181,7 @@ fn bench(args: &Args, scene: &SceneFile) -> Result<(Value, bool), String> {
         let config = Ias15Config {
             eps: args.eps,
             threads: 1,
+            ..Ias15Config::default()
         };
         let o = integrate(scene, config, model, t_end).map_err(sim_err)?;
         pairwise = json!({"stepCount": o.steps, "stateSha256": o.sha256});

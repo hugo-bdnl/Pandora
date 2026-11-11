@@ -82,6 +82,43 @@ pub const ENCOUNTER_HILL_MULTIPLE: f64 = 3.0;
 /// Limiteur de rencontre : partie fixe de la marge de coquille, m : 0,01 au (masses-tests-pas-decouples.md § 2.5).
 pub const ENCOUNTER_MARGIN_M: f64 = 0.01 * AU_M;
 
+/// Détection de contact : nombre d'intervalles uniformes en `h` sur lesquels la distance est échantillonnée avant la
+/// recherche du minimum (modele-dynamique.md § Détection de collision continue, élément 2 : « 16 points uniformes »).
+pub const CONTACT_SAMPLES: usize = 16;
+
+/// Détection de contact : durée sous laquelle la bissection s'arrête, s (modele-dynamique.md § Détection de collision
+/// continue, élément 3 : `|Δt| <= 1e-6 s`).
+pub const CONTACT_TIME_TOLERANCE_S: f64 = 1.0e-6;
+
+/// Détection de contact : écart relatif au rayon de contact sous lequel la bissection s'arrête (modele-dynamique.md
+/// § Détection de collision continue, élément 3 : `|f| <= 1e-9 (R_i + R_j)`). Sans dimension.
+pub const CONTACT_DISTANCE_RELATIVE_TOLERANCE: f64 = 1.0e-9;
+
+/// Confirmation d'un contact après la coupe exacte, marge additive, m : contact confirmé si la distance exacte est
+/// `<= (R_i + R_j)(1 + CONTACT_DISTANCE_RELATIVE_TOLERANCE) + 1 m`. Proposition de plan-p6.md § 3.2 (A1), ordre de
+/// 8 ulp à |r| = 1e15 m (0,125 m par ulp), `TOL-54` (A1, confirmé par l'astrophysicist, plan-p6.md rév. A1). Consommée par la résolution (lot P6c1), pas par la détection.
+pub const CONTACT_CONFIRM_SLACK_M: f64 = 1.0;
+
+/// Résolution d'un contact : itérations de coupe-confirmation au plus (plan-p6.md § 3.2, A1 ; proposition).
+/// Consommée par le lot P6c1.
+pub const MAX_CONTACT_ITERATIONS: u32 = 8;
+
+/// Limiteur de rencontre massif : pas minimal, s (`dt_min` = 1 ms de l'étape 1, modele-dynamique.md § Détection de
+/// collision continue ; EF-24).
+pub const MASSIVE_ENCOUNTER_DT_MIN_S: f64 = 1.0e-3;
+
+/// Limiteur de rencontre massif : fraction de l'espace restant franchissable en un pas, `dt <= f (|d| - R_i - R_j) /
+/// |v|` (modele-dynamique.md § Détection de collision continue, étape 1 : « la moitié de l'espace restant »). Sans dimension.
+pub const MASSIVE_ENCOUNTER_FRACTION: f64 = 0.5;
+
+/// Filtre des candidats au contact : une paire est candidate si elle est en approche et si `b_lin < k R_cap`, avec
+/// `k` = 2 (modele-dynamique.md § Détection de collision continue, étape 1 et élément 2). Sans dimension.
+pub const CONTACT_CAPTURE_RADIUS_MULTIPLE: f64 = 2.0;
+
+/// Filtre des candidats au contact : une paire est aussi candidate si sa distance minimale aux extrémités du pas est
+/// inférieure à `k (R_i + R_j)`, `k` = 2 (modele-dynamique.md § Détection de collision continue, élément 2).
+pub const CONTACT_ENDPOINT_DISTANCE_MULTIPLE: f64 = 2.0;
+
 /// Facteur de sécurité du contrôle de pas (rejet sous ce rapport, croissance bornée par son inverse), identique à
 /// celui des corps massifs (PRS23, Pham et al. 2024 ; modele-dynamique.md).
 pub const STEP_SAFETY_FACTOR: f64 = 0.25;

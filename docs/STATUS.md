@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-10 (lots P5b, P5c et P5d clos)_
+_Mis à jour : 2026-11-11 (P6 ouvert, vague 1 close)_
 
 ## Phase
 
@@ -25,9 +25,11 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
 
 ## En cours
 
-**P6 (contacts, apparition, impacts et fusions ; CA-43 à CA-45)** ouvert le 2026-11-11. Étape en cours : plan de lot
-par `solution-architect` (`docs/architecture/plan-p6.md`), puis tests d'abord et implémentation par `physics-dev`.
-Aucun point bloquant. P5 complet (P5b, P5c, P5d clos et poussés, `31a2a47`).
+**P6 (contacts, apparition, impacts et fusions ; CA-43 à CA-45)** ouvert le 2026-11-11, plan `docs/architecture/plan-p6.md`
+(cinq vagues), ADR-0023 accepté (D63), masse inconnue = absorption (D62), avis de physique A1 à A5 intégré (`TOL-54`).
+- Vague 1 close : P6a (lois d'impact, rapport) et P6b (détection des contacts dans `sim`), revus, barrière 1061/1061.
+- Prochaine : vague 2, `physics-dev` × 2 : P6c1 (région : survenues, résolution, ajout massif) et P6d1 (apparition,
+  visée). Puis vague 3 (P6c2, P6e1), 4 (P6d2, P6e2), 5 (P6f : CA-45, CA-23, démo EF-30). Aucun point bloquant.
 
 ## Suite de P5 puis prochains lots
 

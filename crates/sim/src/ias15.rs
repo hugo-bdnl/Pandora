@@ -29,6 +29,7 @@
 
 use std::sync::Arc;
 
+use crate::collision::massive_encounter_limit_s;
 use crate::constants::DEFAULT_EPS;
 use crate::forces::{ForceKernel, ForceModel};
 use crate::fp_env;
@@ -45,6 +46,11 @@ pub struct Ias15Config {
     /// Nombre de fils du noyau `PerTarget` (1 = séquentiel ; > 1 exige `PerTarget` au `reset`). Le résultat est
     /// identique bit à bit pour tout nombre de fils (D4).
     pub threads: usize,
+    /// Limiteur de pas de rencontre massif (étape 1 d'EF-24, [`crate::collision::massive_encounter_limit_s`]) : un pas
+    /// ne franchit jamais plus de la moitié de l'espace restant entre deux sphères en approche. Désactivé par défaut
+    /// (CLI, banc et tests de fidélité inchangés) ; activé par le monde. Ne change rien tant qu'aucune paire n'est en
+    /// approche à moins de `2 R_cap`.
+    pub encounter_limiter: bool,
 }
 
 impl Default for Ias15Config {
@@ -52,6 +58,7 @@ impl Default for Ias15Config {
         Self {
             eps: DEFAULT_EPS,
             threads: 1,
+            encounter_limiter: false,
         }
     }
 }
@@ -177,6 +184,7 @@ impl Ias15 {
         Ias15Config {
             eps: self.core.eps,
             threads: self.effective_threads(),
+            encounter_limiter: self.config.encounter_limiter,
         }
     }
 
@@ -365,8 +373,17 @@ impl Integrator for Ias15 {
         }
         let t_start = core.t_hi;
         let (mut iterations, mut rejections) = (0, 0);
+        // Limiteur massif : borne CE pas seulement (`dt_next` reste celui du critère PRS23) ; l'état est constant
+        // pendant les rejets, la borne l'est donc aussi.
+        let encounter_limit_s = self
+            .config
+            .encounter_limiter
+            .then(|| massive_encounter_limit_s(&core.pos, &core.vel, &core.gm, &self.radii_m));
         loop {
             let mut dt = core.dt_next;
+            if let Some(limit_s) = encounter_limit_s {
+                dt = dt.min(limit_s);
+            }
             let mut exact_target = None;
             if dt >= remaining {
                 dt = remaining;

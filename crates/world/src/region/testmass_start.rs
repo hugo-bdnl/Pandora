@@ -400,6 +400,7 @@ fn ring_propagator(
     let mut integrator = Ias15::new(Ias15Config {
         eps: DEFAULT_EPS,
         threads: 1,
+        ..Ias15Config::default()
     })
     .map_err(sim)?;
     integrator.reset(&massive, forces).map_err(sim)?;

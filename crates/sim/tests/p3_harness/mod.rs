@@ -67,6 +67,7 @@ impl Harness {
         let mut massive = Ias15::new(Ias15Config {
             eps: o.epsilon,
             threads: 1,
+            ..Ias15Config::default()
         })
         .expect("intégrateur");
         massive
@@ -253,6 +254,7 @@ pub fn global_reference(
     let mut it = Ias15::new(Ias15Config {
         eps: epsilon,
         threads: 1,
+        ..Ias15Config::default()
     })
     .expect("intégrateur");
     it.reset(

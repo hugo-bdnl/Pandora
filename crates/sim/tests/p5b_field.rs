@@ -44,6 +44,7 @@ fn run(eta: f64, primary: Option<usize>, end: f64) -> (TestMassPropagator, f64) 
     let mut massive = Ias15::new(Ias15Config {
         eps: 1e-9,
         threads: 1,
+        ..Ias15Config::default()
     })
     .unwrap();
     massive

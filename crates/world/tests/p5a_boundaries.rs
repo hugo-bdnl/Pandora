@@ -3,15 +3,15 @@
 //! | Test | Correction |
 //! |---|---|
 //! | `c2_overlap_at_te_is_refused_before_any_write_wherever_te_falls_in_the_block` | recouvrement d'un corps massif à `t_e`, primaire compris |
-//! | `c3_free_fall_and_a_traversal_of_the_sun_are_caught_at_the_primary` | `d <= R` du primaire (règle 5) |
-//! | `c4_a_failed_propagation_leaves_the_other_particles_exact` | retour à l'état commun après un échec |
+//! | `c3_free_fall_and_a_traversal_of_the_sun_are_contacts_with_the_primary` | contact avec le primaire (lot P6b ; résolution : P6c1) |
+//! | `c4_a_falling_particle_is_a_contact_and_leaves_the_other_particles_exact` | contact sans effet sur les autres particules (P6b) |
 //! | `c5_an_add_in_a_world_without_test_masses_or_after_removing_them_all_equals_the_populated_world` | `AddObject` en milieu de bloc sans masse-test |
 //! | `c6_an_imported_scheduled_add_is_not_lost_by_a_retroactive_submit` | `created_object_ids`, compteur à l'import |
 //! | `c7_a_negative_zero_epoch_is_the_same_instant_as_zero` | clé `-0.0` normalisée |
 //! | `c8_an_object_added_with_another_provenance_is_omitted_before_its_creation` | `created_after` lit l'événement créateur |
 //! | `c8b_publish_fails_only_when_the_instant_is_unreadable_for_every_object` | `publish` ne casse pas pour un objet |
-//! | `p9b_a_real_numerical_failure_during_a_rebuild_restores_the_world` | `p9` : échec numérique réel du rejeu |
-//! | `p9c_a_numerical_failure_of_the_second_change_restores_the_first` | `p9` : échec numérique réel d'un changement |
+//! | `p9b_a_retroactive_free_fall_is_applied_not_refused` | chute rétroactive appliquée, plus d'échec (P6b) |
+//! | `p9c_a_diving_second_change_is_applied_not_skipped` | second changement plongeant appliqué, plus ignoré (P6b) |
 //! | `the_host_announces_applied_and_skipped_events` | `announce`, `EventApplied`, `EventSkipped` |
 //! | `classification_outside_an_nbody_region_and_for_a_static_role` | `classify` hors N-corps, rôle `Static` |
 //! | `removing_the_primary_is_refused_outside_nbody_regions_and_valid_in_them` | primaire figé protégé ; Soleil retiré valide (P5b) |
@@ -123,7 +123,7 @@ fn doomed(region: &pandora_world::NBodyRegion<pandora_sim::Ias15>, tangential: f
 }
 
 #[test]
-fn c3_free_fall_and_a_traversal_of_the_sun_are_caught_at_the_primary() {
+fn c3_free_fall_and_a_traversal_of_the_sun_are_contacts_with_the_primary() {
     use pandora_world::RegionPropagator;
     let fx = Fixture::load();
     let build = region_build(&fx, p5a_common::t0());
@@ -136,20 +136,31 @@ fn c3_free_fall_and_a_traversal_of_the_sun_are_caught_at_the_primary() {
         state: Some(shifted(sun, [1.45e11, 0.0, 0.0], [0.0; 3])),
     };
     region.apply(&fall, None).expect("l'ajout rejoint le bloc");
-    let err = region
+    // Lot P6b : la « surface = erreur » est devenue un contact ; la région ne le résout pas encore (P6c1) : l'avance
+    // réussit et le propagateur rend le contact (corps 0 = Soleil) dans la fenêtre de chute (~61 j après l'ajout).
+    region
         .advance_to(t(120.0))
-        .expect_err("chute dans le Soleil");
-    let text = format!("{err:?}");
-    assert!(text.contains("dans le primaire"), "{text}");
+        .expect("plus d'erreur au primaire");
+    let contacts = region.propagator().contacts();
+    assert_eq!(contacts.len(), 1, "{contacts:?}");
+    assert_eq!(contacts[0].body, 0);
+    assert!(
+        (t(5.0) + 55.0 * DAY_S..t(5.0) + 70.0 * DAY_S).contains(&contacts[0].t_tdb_s),
+        "{}",
+        (contacts[0].t_tdb_s - t(5.0)) / DAY_S
+    );
     // (b) Traversée : périhélie q = 3e8 m < R☉ (6,957e8 m), `v_t = sqrt(2 mu q) / r`.
     let mut region = concrete_region(&build);
     region.advance_to(t(5.0)).unwrap();
     let crossing = doomed(&region, 1880.0);
-    let outcome = region
-        .apply(&crossing, None)
-        .and_then(|()| region.advance_to(t(150.0)));
-    let text = format!("{:?}", outcome.expect_err("traversée du Soleil"));
-    assert!(text.contains("dans le primaire"), "{text}");
+    region.apply(&crossing, None).unwrap();
+    region
+        .advance_to(t(150.0))
+        .expect("plus d'erreur au primaire");
+    let contacts = region.propagator().contacts();
+    assert_eq!(contacts.len(), 1, "{contacts:?}");
+    assert_eq!(contacts[0].body, 0);
+    assert!(contacts[0].t_tdb_s > t(5.0) && contacts[0].t_tdb_s < t(150.0));
     // Témoin : périhélie 3e9 m (> R☉), même construction, aucune erreur.
     let mut region = concrete_region(&build);
     region.advance_to(t(5.0)).unwrap();
@@ -159,7 +170,7 @@ fn c3_free_fall_and_a_traversal_of_the_sun_are_caught_at_the_primary() {
 }
 
 #[test]
-fn c4_a_failed_propagation_leaves_the_other_particles_exact() {
+fn c4_a_falling_particle_is_a_contact_and_leaves_the_other_particles_exact() {
     use pandora_world::RegionPropagator;
     let fx = Fixture::load();
     let build = region_build(&fx, p5a_common::t0());
@@ -178,25 +189,17 @@ fn c4_a_failed_propagation_leaves_the_other_particles_exact() {
         state: Some(shifted(sun, [1.45e11, 0.0, 0.0], [0.0; 3])),
     };
     region.apply(&fall, None).unwrap();
+    // Lot P6b : plus d'échec, un contact (non résolu avant P6c1). La particule tombée ne perturbe aucune autre.
     region
         .advance_to(t(120.0))
-        .expect_err("une masse-test tombe au Soleil");
-    // Instant de la région inchangé, et les 18 autres relues exactes (retour à l'état commun de départ).
-    assert_eq!(region.time_tdb_s().to_bits(), t(5.0).to_bits());
-    assert_eq!(states(&region, t(5.0)), before);
-    // Retirer la fautive : la région reprend et les 18 donnent les mêmes bits qu'une région qui ne l'a jamais eue.
-    region
-        .apply(
-            &Change::RemoveObject {
-                id: ObjectId(1 << 40),
-            },
-            Some(32),
-        )
-        .unwrap();
-    region.advance_to(t(120.0)).unwrap();
+        .expect("plus d'erreur au primaire");
+    let contacts = region.propagator().contacts();
+    assert_eq!(contacts.len(), 1, "{contacts:?}");
+    assert_eq!(contacts[0].body, 0);
     let mut control = concrete_region(&build);
     control.advance_to(t(5.0)).unwrap();
     control.advance_to(t(120.0)).unwrap();
+    assert!(control.propagator().contacts().is_empty());
     assert_eq!(states(&region, t(120.0)), states(&control, t(120.0)));
 }
 
@@ -398,7 +401,7 @@ fn c8b_publish_fails_only_when_the_instant_is_unreadable_for_every_object() {
 }
 
 #[test]
-fn p9b_a_real_numerical_failure_during_a_rebuild_restores_the_world() {
+fn p9b_a_retroactive_free_fall_is_applied_not_refused() {
     let fx = Fixture::load();
     let sun = body_at(&fx, ObjectId(0), 5.0);
     let fall = shifted(sun, [1.45e11, 0.0, 0.0], [0.0; 3]);
@@ -412,31 +415,30 @@ fn p9b_a_real_numerical_failure_during_a_rebuild_restores_the_world() {
         w.event_statuses(),
         w.time_tdb_s(),
     );
-    // Saisie rétroactive d'une chute libre : le rejeu atteint le Soleil vers +66 j et échoue pour de bon.
-    let err = w
+    // Saisie rétroactive d'une chute libre : le rejeu atteint le Soleil vers +66 j. Lot P6b : plus d'échec, un contact que
+    // le monde ne résout pas encore (P6c2) ; l'événement est appliqué et le monde diffère du témoin.
+    let (id, _) = w
         .submit_with_progress(
             kind("modify-body"),
             t(5.0),
             json!({ "object": tm[0].0, "state": json_state(fall) }),
             &mut |_| ReplaySlice::default(),
         )
-        .unwrap_err();
-    assert!(matches!(err, WorldError::Sim(_)), "{err:?}");
-    assert_eq!(w.state_hash(), hash);
-    assert_eq!(w.event_log(), &log);
-    assert_eq!(all_objects(&w), objects);
-    assert_eq!(w.event_statuses(), statuses);
+        .expect("plus d'erreur au primaire");
+    assert_eq!(w.event_status(id), Some(EventStatus::Applied));
+    assert_eq!(w.event_log().iter().count(), log.iter().count() + 1);
+    assert_ne!(w.state_hash(), hash);
     assert_eq!(w.time_tdb_s().to_bits(), time.to_bits());
-    // Le monde reste utilisable et juste.
+    let _ = (&objects, &statuses);
     let mut control = new_world(&fx, 2, default_policy());
     control.advance_to(t(100.0)).unwrap();
     w.advance_to(t(110.0)).unwrap();
     control.advance_to(t(110.0)).unwrap();
-    assert_eq!(w.state_hash(), control.state_hash());
+    assert_ne!(w.state_hash(), control.state_hash());
 }
 
 #[test]
-fn p9c_a_numerical_failure_of_the_second_change_restores_the_first() {
+fn p9c_a_diving_second_change_is_applied_not_skipped() {
     let fx = Fixture::load();
     let sun = body_at(&fx, ObjectId(0), 10.0);
     // Juste hors du Soleil (la règle de recouvrement ne s'applique pas) mais plongeant vers lui.
@@ -454,14 +456,11 @@ fn p9c_a_numerical_failure_of_the_second_change_restores_the_first() {
     for days in [10.0, 33.0] {
         w.advance_to(t(days)).unwrap();
         control.advance_to(t(days)).unwrap();
-        assert_eq!(w.state_hash(), control.state_hash(), "à +{days} j");
-        assert_eq!(all_objects(&w), all_objects(&control));
     }
-    let Some(EventStatus::Skipped(reason)) = w.event_status(e) else {
-        panic!("ignoré attendu : {:?}", w.event_status(e));
-    };
-    assert!(reason.key.starts_with("sim-"), "{}", reason.key);
-    assert_ne!(reason.key, "world-event-overlap");
+    // Lot P6b : plus d'échec numérique. Le second changement est appliqué (contact non résolu avant P6c2) et le monde
+    // diffère du témoin après l'instant de l'événement.
+    assert_eq!(w.event_status(e), Some(EventStatus::Applied));
+    assert_ne!(w.state_hash(), control.state_hash());
 }
 
 #[test]
@@ -835,4 +834,123 @@ fn an_imported_object_id_at_u64_max_saturates_the_counters_without_overflow() {
         .with_event_log(log)
         .unwrap();
     assert_eq!(w.next_runtime_object_id(), u64::MAX);
+}
+// ---------------------------------------------------------------------------------------------------------
+// Remise en état après un VRAI échec numérique (lot P6b : la chute au Soleil n'en est plus un, c'est un contact).
+// Déclencheur encore atteignable depuis l'API du monde : une vitesse démesurée (1e308 m/s), valide à la saisie, qui
+// fait déborder la position au premier sous-pas (« valeur non finie dans le pas d'une masse-test »).
+
+/// Vitesse qui fait déborder la position en un sous-pas.
+const OVERFLOW_SPEED_M_PER_S: f64 = 1.0e308;
+
+#[test]
+fn c4r_a_failed_propagation_leaves_the_other_particles_exact() {
+    use pandora_world::RegionPropagator;
+    let fx = Fixture::load();
+    let build = region_build(&fx, p5a_common::t0());
+    let tm_locals = 14..32;
+    let states =
+        |r: &pandora_world::NBodyRegion<pandora_sim::Ias15>, at: f64| -> Vec<StateVector> {
+            tm_locals.clone().map(|i| r.state(i, at).unwrap()).collect()
+        };
+    let mut region = concrete_region(&build);
+    region.advance_to(t(5.0)).unwrap();
+    let before = states(&region, t(5.0));
+    assert_eq!(before.len(), 18);
+    let sun = region.state(0, t(5.0)).unwrap();
+    let bad = Change::AddObject {
+        object: support::object(1 << 40, "test_mass", "overflow", 0, 0.0, 0.0),
+        state: Some(shifted(
+            sun,
+            [1.0e11, 0.0, 0.0],
+            [OVERFLOW_SPEED_M_PER_S, 0.0, 0.0],
+        )),
+    };
+    // L'ajout rejoint le bloc par un rattrapage qui déborde : échec réel de `apply`, rien n'est modifié.
+    region
+        .apply(&bad, None)
+        .expect_err("une masse-test déborde numériquement");
+    // Instant de la région inchangé, et les 18 autres relues exactes (retour à l'état commun de départ).
+    assert_eq!(region.time_tdb_s().to_bits(), t(5.0).to_bits());
+    assert_eq!(states(&region, t(5.0)), before);
+    // La région reprend, sans la fautive (annulée par l'échec) : mêmes bits qu'une région qui ne l'a jamais eue.
+    region.advance_to(t(120.0)).unwrap();
+    let mut control = concrete_region(&build);
+    control.advance_to(t(5.0)).unwrap();
+    control.advance_to(t(120.0)).unwrap();
+    assert_eq!(states(&region, t(120.0)), states(&control, t(120.0)));
+}
+
+#[test]
+fn p9br_a_real_numerical_failure_during_a_rebuild_skips_the_event_and_restores_the_world() {
+    let fx = Fixture::load();
+    let sun = body_at(&fx, ObjectId(0), 5.0);
+    let bad = shifted(sun, [1.0e11, 0.0, 0.0], [OVERFLOW_SPEED_M_PER_S, 0.0, 0.0]);
+    let mut w = new_world(&fx, 2, default_policy());
+    let tm = tm_ids(&w);
+    advance_sliced(&mut w, t(100.0), 10.0, 1.0);
+    let (hash, log, objects, statuses, time) = (
+        w.state_hash(),
+        w.event_log().clone(),
+        all_objects(&w),
+        w.event_statuses(),
+        w.time_tdb_s(),
+    );
+    // Saisie rétroactive : le rejeu déborde pour de bon. Aucun événement validé n'atteint ce débordement (bornes de
+    // vitesse), `fake-two` le contourne ; le monde ne rend pas d'erreur mais ignore l'événement (clé `sim-`) et revient
+    // exactement à l'état d'avant : objets, instant, statuts des autres événements, état de simulation.
+    let (id, _) = w
+        .submit_with_progress(
+            kind("fake-two"),
+            t(5.0),
+            json!({ "a": tm[0].0, "b": tm[1].0, "state": state_json(0.0), "state_b": json_state(bad) }),
+            &mut |_| ReplaySlice::default(),
+        )
+        .expect("événement accepté puis ignoré");
+    let Some(EventStatus::Skipped(reason)) = w.event_status(id) else {
+        panic!("ignoré attendu : {:?}", w.event_status(id));
+    };
+    assert!(reason.key.starts_with("sim-"), "{}", reason.key);
+    assert_eq!(w.event_log().iter().count(), log.iter().count() + 1);
+    assert_eq!(all_objects(&w), objects);
+    assert_eq!(w.time_tdb_s().to_bits(), time.to_bits());
+    let after = w.event_statuses();
+    for (event, status) in &statuses {
+        assert_eq!(after.get(event), Some(status));
+    }
+    assert_eq!(w.state_hash(), hash, "état de simulation d'avant la saisie");
+    // Le monde reste utilisable et juste.
+    let mut control = new_world(&fx, 2, default_policy());
+    control.advance_to(t(100.0)).unwrap();
+    w.advance_to(t(110.0)).unwrap();
+    control.advance_to(t(110.0)).unwrap();
+    assert_eq!(w.state_hash(), control.state_hash());
+}
+
+#[test]
+fn p9cr_a_numerical_failure_of_the_second_change_restores_the_first() {
+    let fx = Fixture::load();
+    let sun = body_at(&fx, ObjectId(0), 10.0);
+    let bad = shifted(sun, [1.0e11, 0.0, 0.0], [OVERFLOW_SPEED_M_PER_S, 0.0, 0.0]);
+    let mut w = new_world(&fx, 2, default_policy());
+    let tm = tm_ids(&w);
+    let e = w
+        .submit(
+            kind("fake-two"),
+            t(10.0),
+            json!({ "a": tm[0].0, "b": tm[1].0, "state": state_json(0.0), "state_b": json_state(bad) }),
+        )
+        .unwrap();
+    let mut control = new_world(&fx, 2, default_policy());
+    for days in [10.0, 33.0] {
+        w.advance_to(t(days)).unwrap();
+        control.advance_to(t(days)).unwrap();
+        assert_eq!(w.state_hash(), control.state_hash(), "à +{days} j");
+        assert_eq!(all_objects(&w), all_objects(&control));
+    }
+    let Some(EventStatus::Skipped(reason)) = w.event_status(e) else {
+        panic!("ignoré attendu : {:?}", w.event_status(e));
+    };
+    assert!(reason.key.starts_with("sim-"), "{}", reason.key);
+    assert_ne!(reason.key, "world-event-overlap");
 }

@@ -36,6 +36,16 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   `EventApplied` et `Progress` ; `Submit` daté juste devant la date présentée refusable en marche ; question owner :
   proposer `set-fidelity` sur la région solaire réelle (recommandation architecte : oui, avec avertissement).
 
+- P6c1 (question P6b) : la résolution relit-elle `contacts()` après chaque `advance_validated_to`, ou erreur typée ?
+- P6c2 (revue P6b) : `p9b`, `p9c` de `p5a_boundaries` à compléter par la lecture du contact ; remise en état après un
+  échec pendant `advance_to` d'un bloc non testée (`c4r` échoue dans `apply`) ; ce que le monde passe comme rayon
+  inconnu au rapport (0 ou NaN).
+- Q3 (revue P6b) : surcoût de débit de la détection, + 4 à 7 % à 6 fils, hors bande ± 5 % (`measurements/p6/
+  p6b-throughput.md`), à mesurer en release ; deux minima de distance contre le même corps dans un sous-pas : le plus
+  étroit peut être manqué (jugé improbable, non garanti) ; `propagate_particle` ≈ 83 lignes ; commentaire périmé de
+  `sim/src/lib.rs` (« collision reste un squelette »).
+- Revue P6a : θ = 15° exact non testé ; g_Terre de Collins Table 6 (9,81) non relu dans la source primaire.
+
 ## Transverses
 
 - Avant E3 : ADR chargement / niveau de détail selon la caméra ; propagation f, g en variables universelles ;

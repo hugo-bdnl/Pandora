@@ -230,6 +230,7 @@ fn build_report(args: &Args, scene: &SceneFile) -> Result<Value, RunError> {
     let config = Ias15Config {
         eps: args.eps,
         threads,
+        ..Ias15Config::default()
     };
     let mut it = Ias15::new(config)?;
     it.reset(&scene.state, model)?;

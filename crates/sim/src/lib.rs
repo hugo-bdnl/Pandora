@@ -21,6 +21,7 @@ pub mod state;
 pub mod state_hash;
 pub mod step_polynomial;
 pub mod testmass;
+pub mod tidal;
 
 pub use collision::{Contact, earliest_contact};
 pub use forces::{ForceKernel, ForceModel, PRIMARY_BODY_INDEX};
