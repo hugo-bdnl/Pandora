@@ -86,6 +86,10 @@ VÉRIFIÉ)** : point ouvert O-3. Toute masse du cas (3) est affichée comme esti
 [README](README.md#conventions)). État des données et conduite de P6 sans GM :
 [modele-dynamique.md § Masses-tests](modele-dynamique.md#masses-tests).
 
+Règle d'exécution (lot P6, A5, 2026-11-11) : masse d'impact = `gm` s'il est > 0, sinon `G × mass`, sinon inconnue ;
+`mass` et `gm` d'une masse-test restent couplés par `modify-body`. Détail et justification :
+[impacts.md § Masse d'impact d'une masse-test](impacts.md#masse-dimpact-dune-masse-test-a5--confirmé-avec-modification).
+
 ## 3. Politique d'époques (K5)
 
 ### 3.1 Problème

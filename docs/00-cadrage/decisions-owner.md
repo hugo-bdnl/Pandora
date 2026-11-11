@@ -58,6 +58,8 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D59 | 2026-11-04 | CA-26 sur le jeu complet (arbitrage-ca26-fermeture.md) | R + E + D : corriger `TOL-39` (`DT`), recaler le massif au départ, re-requêter 6 objets, contrôle à 27 corps, seuils du § 6, précision annoncée. Ajout des 13 perturbateurs redemandé à CA-80 (≥ 1,2 an/s, avec ENF-01) |
 | D60 | 2026-11-04 | Recalage du massif au départ (précise D59) | Réservé au contrôle à 27 corps, pas en production : mesuré × 2,8 sur `Jump` pour un effet p99,9 de 0,08 km |
 | D61 | 2026-11-05 | Règle `dt_max` après événement massif (corrige D56) | Excentricité de Mercure prise en compte et paires liées couvertes ; `TOL-53` tenu jusqu'à Soleil × 2, plus de calcul accepté dans ces scénarios |
+| D62 | 2026-11-11 | Masse-test de masse inconnue qui percute un corps (P6, plan-p6.md Q1) | Absorption sans transfert : le projectile disparaît, la cible est inchangée, rapport « masse inconnue » ; la fusion s'applique dès qu'une masse est connue ou saisie |
+| D63 | 2026-11-11 | ADR-0023 (contacts et événements de simulation dans le monde natif) | Accepté, option A sur les cinq sujets, avec les ajustements de l'astrophysicist (A1 à A5) |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

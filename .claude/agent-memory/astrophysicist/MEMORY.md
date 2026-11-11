@@ -14,4 +14,5 @@
 - [CA-26 closure arbitrage](project_ca26_closure_arbitrage.md) — 2026-11-04 true SB441-N16 list, 13 missing perturbers, prod 64 km, DT, -36 % at 27 bodies, owner pending
 - [P5b massive events](project_p5b_massive_events.md) — 2026-11-04 no recentring, fresh rebuild, TOL-49..53, dt_max amplitude rule, code gaps
 - [P5b code review](project_p5b_code_review.md) — 2026-11-05 dt_max fails TOL-53 by phase (734 m), 696 m = frame rounding, REBOUND epsilon API verified
+- [P6 answers A1-A5](project_p6_answers_a1_a5.md) — 2026-11-11 slack 8 ulp (TOL-54), Roche R-1..4, survivor vs law target, gm/mass coupling, aim forward check
 - [dt_max D61](project_dt_max_d61.md) — 2026-11-10 rule written: F(e) + pair term xi0 = 10 m, worst 5.1 m, T16 table § 10.1, ref <= rule/4 open

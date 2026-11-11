@@ -7,5 +7,5 @@
 - [Reuse catalogue + D30b](project_reuse_catalogue.md) — 2026-10-16 lib catalogue, quality-first rule D30b, verified surprises, O1-O4 pending
 - [ADR-0019 test-mass binary](project_adr0019_testmasses_binary.md) — D47 2026-10-28, Proposé: .bin f64 out of git, sample versioned, fallback rule
 - [Plan P5d 2026-11-10](project_p5d_plan.md) — set-fidelity/hôte/app en 5 étapes, STATUS périmé (builtin, Submit), CA-45 en P6
-- [Plan P6 + ADR-0023 2026-11-11](project_p6_plan.md) — contacts/impacts/spawn, 9 sous-lots, Q1 masse inconnue, A1-A5 en attente
+- [Plan P6 + ADR-0023 2026-11-11](project_p6_plan.md) — ADR-0023 accepté D63, Q1 absorption D62, A1-A5 intégrées
 - [A0 E1.1 workspace + ADR-0011..0018](project_a0_e1_1.md) — 2026-10-20 crate layout, API contract, 8 ADRs Proposé, P-1 keep ADR-0004

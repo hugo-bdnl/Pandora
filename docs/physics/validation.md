@@ -1,6 +1,6 @@
 # Validation — protocoles
 
-_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1) et le 2026-11-04 (domaine intra-jour des masses-tests, `TOL-48` ; exactitude et fermeture des masses-tests après D59). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
+_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1) et le 2026-11-04 (domaine intra-jour des masses-tests, `TOL-48` ; exactitude et fermeture des masses-tests après D59), puis le 2026-11-11 (lot P6 : cas des réponses A1 à A5, `TOL-54`). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
 décrit les configurations et la façon de mesurer. Format de rapport : une ligne par contrôle — contrôle, configuration,
 valeur mesurée, tolérance (`TOL-xx`), PASS/FAIL (skill `physics-validation`)._
 
@@ -252,6 +252,37 @@ configuration du test, ~1,6 × au pire de l'oracle : à surveiller.
 | EF-28 | Cas L&S 2012 Table 1 ([impacts.md](impacts.md#régime-de-collision-ef-28)) | `TOL-32`, `TOL-33`, `TOL-34` |
 | EF-27/28/29 | Cas de référence A, B, C, C' ([impacts.md](impacts.md#cas-de-référence-chiffrés)) | `TOL-26` ; régime identique |
 | EF-29b | Masse-test R = 1 km, ρ = 3000 kg m⁻³, survol de la Terre au péricentre 0,9 × `a_fluide` (`a_fluide` = 19 166 km pour ρ_s = 3000, ρ_Terre = 5513) → avertissement ; au péricentre 1,1 × `a_fluide` → aucun | Exact |
+
+### Lot P6 : réponses A1 à A5 (2026-11-11)
+
+Règles : [modele-dynamique.md § Confirmation](modele-dynamique.md#confirmation-dun-contact-après-la-coupe-lot-p6-question-a1-2026-11-11) (A1),
+[impacts.md § Règle sans état](impacts.md#règle-sans-état-lot-p6-question-a2-2026-11-11--confirmé-avec-modification) (A2),
+[impacts.md § Rôles et masse d'impact](impacts.md#rôles-et-masse-dimpact-lot-p6-questions-a3-et-a5) (A3, A5),
+[modele-dynamique.md § Domaine du tir visé](modele-dynamique.md#domaine-du-tir-visé-et-tenue-de-tol-24-lot-p6-question-a4-2026-11-11) (A4).
+
+| Question | Cas | Attendu | Seuil |
+|---|---|---|---|
+| A1 | Masse-test sur la Lune (`b` = 0 ; 0,5 ; 0,9), chute dans le Soleil, paire massive (GM 0,1 GM_Terre sur la Terre) ; `t_c` sur la sortie dense, puis `resolve_contact` | contact confirmé en une itération ; `|d_coupe − d_dense|` | `TOL-54` |
+| A1 | Même paire massive, scène translatée de 6 000 au | confirmé (écart ≈ 1 ulp = 0,125 m < 1 m) | `TOL-54` |
+| A1 | Bissection à `t` ≈ 9 × 10⁹ s (ulp de `t` = 1,9 × 10⁻⁶ s) | se termine (`mid == lo` ou `mid == hi`) | Exact |
+| A2 | Masse-test (R = 1 km, ρ = 3000) créée à 0,9 `a_fluide` de la Terre en **s'éloignant** (`r·v > 0`), périastre osculateur passé sous `R_Terre + R_S` | un avertissement à `t_e` | Exact |
+| A2 | Masse-test créée à 0,9 `a_fluide` en approche, périastre sous la surface | aucun avertissement ; rapport d'impact avec `impact-tidal-disruption-not-simulated` | Exact |
+| A2 | Masse-test à 0,9 `a_fluide`, orbite sans contact, sans rayon ; puis `set_particle_props` rayon 1 km et masse connue à `t_e` | aucun avertissement avant `t_e`, un à `t_e` | Exact |
+| A2 | Masse-test de `μ_S` = 0,2 μ_Terre (D55), rayon 1 km, survol à 0,5 `a_fluide` | aucun avertissement (non éligible) | Exact |
+| A2 | Périastre prédit avec `μ_rel` = `μ_P` (masse-test) contre `μ_P + μ_S` (paire massive de même état) | valeurs différentes, chacune égale à la conique à deux corps correspondante | 10⁻¹² relatif |
+| A2 | Valeurs de `a_fluide` (forme en GM) : Lune/Terre, Terre/Soleil, masse-test R = 1 km ρ = 3000 / Terre | 18 485,28 km ; 1 084 495,7 km ; 19 166,19 km | précision affichée |
+| A3 | Masse-test de 10²⁴ kg (D55, plus lourde que la Lune), R = 500 km, sur la Lune | survivant = Lune (identité, catégorie) ; `μ` = somme ; lois avec `t` = masse-test ; mention `impact-survivor-lighter` | `TOL-21` ; mentions exactes |
+| A3 | Étoile créée de 2 M☉ qui percute le Soleil (primaire) | survivant = Soleil (indice 0, identité, 1PN) ; lois avec `t` = étoile créée ; régime « hors domaine (corps gazeux) » | Exact |
+| A3 | Deux corps massifs de même μ | survivant = plus petit `ObjectId` | Exact |
+| A3 | Échange des rôles dans `Q_diss`, potentiel mutuel et `ΔL` | valeurs inchangées (produits et sommes commutatifs, négations exactes) | Bits égaux |
+| A4 | `sim::aim`, Soleil–Terre–Lune : Lune à 1,5 ; 2 ; 8,4 `v_lib`, Terre à 1,0001 ; 2 ; 5 `v_lib`, `b` ∈ {0 ; 0,5 ; 0,9}, durées 10 j, 100 j, 1 an | contact sur la cible ; `|t_c − t_i − Δt₀|` ≤ 0,01 s (mesuré < 10⁻³ s) | `TOL-24` ; 0,01 s |
+| A4 | Lune, `û` = unit(r_Lune − r_Terre) à `t_i` (arrivée depuis la Terre), 20 km s⁻¹, `b` = 0, 10 j | la rétropropagation traverse la Terre : `AimFailed` | Exact |
+| A4 | `û = ẑ` exactement et `û` = unit(10⁻⁴, 0, 1) | `|ê| = 1`, `|ê·û|` ≤ 4 ε, `|n̂| = 1` à 4 ε près | 4 ε |
+| A4 | `v_imp` = 0,999 `v_lib` (masse-test) ; projectile massif `μ_p` = 10⁻² μ_T à 1,0001 × √(2 μ_T/(R_T + R_p)) | refus (vitesse sous `v_lib` mutuelle) | Exact |
+| A4 | Projectile massif `μ_p` = 10⁻² μ_T à 2 `v_lib` | tir accepté, avertissement `spawn-aim-massive-projectile-approximate` | Exact |
+| A5 | Masse-test `gm` = 446 300 m³ s⁻² (Eros) ; `gm` = 0 et `mass` = 10¹² kg ; ni l'un ni l'autre | `μ_p` = 446 300 ; `G × 10¹²` ; inconnue (absorption, Q1) | Exact |
+| A5 | `modify-body` `mass` = 10²⁰ kg sur la masse-test Eros | `gm` réécrit à `G × 10²⁰` ; impact suivant avec cette masse | `|gm − G m|` ≤ 4 ε gm |
+| A5 | `modify-body` `mass` et `gm` ensemble sur une masse-test | refus | Exact |
 | EF-14 | Événement planifié à `t_e` arbitraire (non aligné sur un pas) : l'état passé à la fonction d'événement a `t == t_e` (égalité float64) | Exact |
 
 ## Événements sur un corps massif (EF-16, EF-20, CA-41, CA-42)

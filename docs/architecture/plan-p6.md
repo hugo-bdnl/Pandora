@@ -1,11 +1,13 @@
 # Plan du lot P6 : apparition, contacts, impacts et conséquences
 
-_solution-architect, 2026-11-11, état du code `31a2a47`. Exécutant : physics-dev (tous les sous-lots, deux agents au
-plus). Décision d'architecture nouvelle : [ADR-0023](../adr/0023-contacts-evenements-simulation-natif.md) (Proposé). Le
-reste vient d'ADR acceptés (0005, 0009, 0011 à 0014, 0021, 0022) ou des décisions mineures du § 3.3._
+_solution-architect, 2026-11-11, état du code `31a2a47` ; révisé le 2026-11-11 après D62, D63 et les réponses A1 à A5
+de l'astrophysicist. Exécutant : physics-dev (tous les sous-lots, deux agents au plus). Décision d'architecture
+nouvelle : [ADR-0023](../adr/0023-contacts-evenements-simulation-natif.md) (Accepté, D63). Le reste vient d'ADR
+acceptés (0005, 0009, 0011 à 0014, 0021, 0022) ou des décisions mineures du § 3.3._
 
-**Statut : à exécuter.** P6a et P6b peuvent démarrer tout de suite ; P6c1 et la suite attendent l'acceptation
-d'ADR-0023 ; P6c2 attend la réponse à Q1 (§ 3.1).
+**Statut : à exécuter, aucune décision en attente.** Q1 tranchée (D62, absorption sans transfert), ADR-0023 accepté
+(D63), charge de 4,75 j acceptée, A1 à A5 répondues dans `docs/physics/` (§ 3.2). Révision du 2026-11-11 : les
+changements qui touchent P6b, déjà en cours, sont repérés « **(rév. A1)** ».
 
 ## 1. Périmètre
 
@@ -47,55 +49,45 @@ d'ADR-0023 ; P6c2 attend la réponse à Q1 (§ 3.1).
 | C6 | ADR-0022 point 6 : point de synchronisation = borne de bloc ou événement `Massif` | ADR-0023 point 3 ajoute l'instant de contact résolu et l'instant d'un contact massif détecté en avance |
 | C7 | ADR-0009 règle 5 : la production massive continue à travers un contact « provisoire » | Deux points massifs qui se traversent donnent une singularité au choc frontal : production arrêtée au pas du contact, masses-tests synchronisées à `t_c` (ADR-0023 point 3) |
 | C8 | `massive_warnings` : « étoile » = primaire ; une seconde étoile créée (EF-21) serait marquée « corps non stellaire > 0,179 M☉ » (condition 5) | Le monde ne passe pas les corps ajoutés dans `changed` ; `spawn-body` émet lui-même les avertissements EF-19 (il connaît la catégorie). Conditions 2, 3, 6 inchangées |
-| C9 | impacts.md : cible = corps le plus massif ; une masse-test peut dépasser un corps massif (D55 : jusqu'à 10³³ kg, sans gravité) | Préséance : primaire, puis massif devant masse-test, puis μ, puis plus petit `ObjectId`. À confirmer (A3) |
+| C9 | impacts.md : cible = corps le plus massif ; une masse-test peut dépasser un corps massif (D55 : jusqu'à 10³³ kg, sans gravité) | Deux rôles (A3, impacts.md § Rôles et masse d'impact). **Survivant** (identité, catégorie, règle de rayon, `Payload.target`) : primaire, puis massif devant masse-test, puis μ, puis plus petit `ObjectId`. **Cible des lois** (cratère, régime, débris, `g_t`, densité de surface, mentions de surface) : plus grande masse d'impact, à égalité le survivant. Mention `impact-survivor-lighter` si les deux diffèrent |
 | C10 | Tests qui exigent le refus O-2 : `p5a_boundaries` (c2), `p5b_world` (t14, o2), `p5c_world` (rayon qui grossit), `p5d_fidelity_refusals` (vers N-corps) ; `check_no_overlap`, `check_touched_no_overlap`, `check_region_overlap`, `WorldError::EventOverlap` | Réécrits en P6c2 : impact à `t_e`, plus de refus ; les trois contrôles et la variante d'erreur sont retirés |
 | C11 | `Report` n'a pas de champ pour un régime catégoriel ; `Unit` n'a ni joule, ni m³, ni J/kg, ni kg m² s⁻¹, ni radian | Variantes d'unité ajoutées (`model`, `#[non_exhaustive]`) ; régime porté par une clé `impact-regime-*` dans `warnings` (`Report` inchangé) |
 | C12 | `particle.rs` signale déjà une masse-test dans le primaire, mais au début des sous-pas seulement : une traversée du Soleil entre deux débuts de sous-pas n'est pas vue (§ 8.1 règle 5) | Le primaire entre toujours dans le test intra-sous-pas (P6b) |
 | C13 | Taille : `testmass/propagator.rs` 1 254 lignes, `world.rs` 852, `region/nbody.rs` 841 (règle : 800 au plus) | Étape 0 de P6b, P6c1, P6c2 : découpe sans changement de comportement, avant tout ajout |
-| C14 | `masses-tests-donnees.md` § 2.2 : masse d'une masse-test par GM, sinon diamètre et densité, sinon estimation (O-3 non sourcé) ; dans l'échantillon seul Eros a un GM | Masse d'impact = `gm` s'il est > 0, sinon `G × mass` s'il existe, sinon inconnue → Q1 |
+| C14 | `masses-tests-donnees.md` § 2.2 : masse d'une masse-test par GM, sinon diamètre et densité, sinon estimation (O-3 non sourcé) ; dans l'échantillon seul Eros a un GM | Masse d'impact = `gm` s'il est > 0, sinon `G × mass`, sinon inconnue → absorption (D62). Condition d'A5 : `modify-body` garde `mass` et `gm` couplés sur une masse-test (P6d1) |
 | C15 | Hôte : l'horloge n'est ramenée au premier instant lisible que si `report.applied` n'est pas vide ; un contact « disparu » coupe et vide l'anneau sans événement | Condition élargie à `earliest_readable > date voulue` (P6c2) |
-| C16 | Tir visé (modele-dynamique.md) : « `ê ⟂ û` unitaire » sans choix ; plage de `t_i − t_s` non fixée (« à fixer en spec ») | `ê` fixé par un azimut saisi (§ P6d1) ; `t_i − t_s` ≤ 1 année julienne proposé (A4) |
+| C16 | Tir visé (modele-dynamique.md) : « `ê ⟂ û` unitaire » sans choix ; plage de `t_i − t_s` non fixée (« à fixer en spec ») | Fixés par A4 (modele-dynamique.md § Domaine du tir visé) : azimut saisi, repli Gram–Schmidt, `t_i − t_s` ≤ 1 année julienne, vitesse ≥ libération mutuelle, vérification en marche avant (§ P6d1) |
 | C17 | `EventContext` ne porte pas de quoi intégrer ; la visée a besoin du champ massif | `StateLookup::aimed_state` (méthode par défaut, aucun implémenteur existant cassé), ADR-0023 point 5 |
-| C18 | Spec : P6 = 4 j | Plan : ≈ 4,75 j (détection et résolution plus lourdes que prévu, découpes de fichiers) → Q2 |
+| C18 | Spec : P6 = 4 j | Plan : ≈ 4,75 j (détection et résolution plus lourdes que prévu, découpes de fichiers), accepté (Q2) |
+| C19 | A4 : visée vérifiée en marche avant ; un échec n'est connu qu'à `apply` (la validation ne lit pas le monde) | `AimFailed` à `apply` → événement `Skipped` avec motif (ADR-0021 règle 6), comme une masse < 1 kg aujourd'hui. Pas de refus à `submit` ; U3 affiche la notice. Aucun changement d'ADR |
+| C20 | A2 R-2 (b) : un événement qui change GM ou rayon de `P` crée des entrées pour toutes ses masses-tests proches | Balayage O(N) des particules à propriétés connues à `t_e` dans `apply_massive` et `set_contact_props` (P6e2) ; coût négligeable devant la reconstruction `rebuild_for_field` déjà faite |
 
 ## 3. Décisions
 
-### 3.1 Owner
+### 3.1 Owner (tranché le 2026-11-11)
 
-**Q1. Masse-test sans masse connue qui percute un corps.** Le cas est la règle sur le jeu réel : dans l'échantillon,
-seul 433 Eros a un GM ; pour les 10⁴ objets, l'estimation par magnitude et albédo n'est pas sourcée (O-3). La fusion est
-refusée sans masse (décision acquise). Que devient le projectile ?
+- **Q1, masse-test sans masse connue qui percute un corps : option A, absorption sans transfert (D62).** Le projectile
+  disparaît au contact (`RemoveObject` seul, classe `MasseTest`), le corps touché est inchangé ; rapport avec vitesse,
+  angle et `impact-mass-unknown`, lois « sans objet ». Dès qu'une masse est connue (O-3 sourcé, masse saisie), la fusion
+  s'applique.
+- **ADR-0023 : accepté, option A sur les cinq sujets (D63).**
+- **Q2, charge ≈ 4,75 j : acceptée** par l'orchestrateur (qualité avant délai).
 
-- A (recommandé) : **absorption sans transfert**. Le projectile disparaît au contact, la cible est inchangée ; rapport
-  d'impact avec vitesse et angle, énergie, cratère et régime « sans objet : masse inconnue ». Facile à défaire : dès
-  qu'une masse est connue (O-3 sourcé, ou masse saisie), la fusion s'applique.
-- B : masse estimée par magnitude et albédo. Bloqué tant qu'O-3 n'est pas sourcé.
-- C : pas d'impact, la masse-test traverse le corps. Contredit EF-24, EF-25 et la physique réelle du projet.
+### 3.2 Astrophysicist (réponses du 2026-11-11, dans `docs/physics/`)
 
-**Q2. Charge du lot.** ≈ 4,75 j au lieu de 4 (C18). Recommandation : accepter ; à défaut, la seule coupe propre est le
-volet « masses-tests » du survol de Roche (P6e1), mais validation.md en fait le cas de test d'EF-29b.
+| # | Verdict | Ce qui change pour le plan | Source |
+|---|---|---|---|
+| A1 | Confirmé | Critère, 10⁻⁶ s et 8 itérations inchangés ; marge de 1 m justifiée par 8 ulp à `|r|` = 10¹⁵ m (`TOL-54`, pas `TOL-37`) ; **la bissection s'arrête aussi si `mid == lo` ou `mid == hi`** (P6b) ; `ContactResolution::iterations` affiché par le test c2 | modele-dynamique.md § Confirmation d'un contact après la coupe ; `TOL-54` |
+| A2 | Confirmé avec modification | R-1 éligibilité (rayons et GM > 0, masse-test toujours `S`, `μ_S ≤ 0,1 μ_P`, masse-test plus lourde que 0,1 μ_P sans limite) ; R-2 entrée : franchissement avant, ou événement qui crée `P`/`S` ou change état, **GM ou rayon** de l'un d'eux ; `rebuild_for_field` n'est pas une entrée sauf si le corps modifié est `P` ; R-3 contact prévu ⇔ `r·v < 0` **et** `q ≤ R_P + R_S`, `q` sous `μ_rel = μ_P + μ_S,dyn` (`μ_S,dyn` = 0 pour une masse-test) ; R-4 réarmement à `d > a_fluide` | impacts.md § Règle sans état (R-1 à R-4) |
+| A3 | Confirmé avec modification | Préséance du plan = **survivant** ; **cible des lois** = plus grande masse d'impact (à égalité le survivant) ; mention `impact-survivor-lighter` (C9) | impacts.md § Rôles et masse d'impact |
+| A4 | Confirmé avec modification | `v_imp ≥ √(2 (μ_T + μ_p,dyn)/(R_T + R_p))` (`μ_p,dyn` = 0 pour une masse-test) ; repli `ê₁ = unit(x̂ − (x̂·û) û)` ; `n̂` normé, départ à `(1 + 10⁻³)(R_T + R_p) n̂` ; **vérification en marche avant** dans le bac à sable, échec → `AimFailed` ; projectile massif : `TOL-24` garanti si `μ_p ≤ 10⁻⁴ μ_T`, sinon tir accepté avec `spawn-aim-massive-projectile-approximate` ; domaine de `TOL-24` : Lune à `v_imp ≥ 1,5 v_lib` (pas un refus) | modele-dynamique.md § Domaine du tir visé et tenue de `TOL-24` ; `TOL-24` |
+| A5 | Confirmé avec modification | Règle `gm` > 0, sinon `G × mass`, sinon inconnue ; **condition** : sur une masse-test, `modify-body` qui écrit `mass` écrit aussi `gm = G m` (et inversement) ; `mass` et `gm` ensemble refusés ; invariant `|gm − G mass| ≤ 4 ε gm` (P6d1, `modify.rs`) | impacts.md § Masse d'impact ; masses-tests-donnees.md § 2.2 |
 
-**Acceptation d'ADR-0023** (cinq choix, recommandation : A partout).
-
-### 3.2 Astrophysicist
-
-- **A1. Confirmation d'un contact après la coupe.** Après la coupe exacte à `t_c`, contact confirmé si la distance exacte
-  est ≤ `(R_i + R_j)(1 + 10⁻⁹) + 1 m`, sinon « disparu » et la simulation repart de la coupe ; contact antérieur
-  retenu s'il précède de plus de 10⁻⁶ s ; huit itérations au plus. La marge de 1 m (ordre de `TOL-37`) vous convient-elle ?
-- **A2. Roche sans état.** À l'entrée sous `a_fluide = 2,456 R_S (μ_P/μ_S)^{1/3}` (forme équivalente à impacts.md,
-  densités moyennes), avertissement si le périastre osculateur à deux corps (μ = μ_P + μ_S) dépasse `R_P + R_S` ; sinon
-  rien avant le contact et mention au rapport. Un objet créé ou déplacé dans la zone compte comme une entrée ; une
-  masse-test sans rayon ou sans masse n'a pas de limite. Confirmez-vous la règle et son domaine ?
-- **A3. Rôles de l'impact.** Cible = primaire s'il est en jeu, sinon le massif face à une masse-test, sinon le μ le plus
-  grand, sinon le plus petit `ObjectId`. Le cas « masse-test plus lourde qu'un massif » vous paraît-il correctement traité ?
-- **A4. Domaine du tir visé.** `t_i − t_s` ∈ ]0 ; 1 année julienne], `v_imp ≥ √(2 μ_T/(R_T + R_p))`, `b_vis` ∈ [0 ; 0,9],
-  `ê = cos φ ê₁ + sin φ ê₂` avec `ê₁ = unit(ẑ × û)` (repli `x̂` si `|ẑ × û| < 10⁻³`), `ê₂ = û × ê₁`. `TOL-24` (10 s)
-  tient-elle sur toute la plage d'un an ?
-- **A5. Masse d'impact d'une masse-test** : `gm` sinon `G × mass` (C14). D'accord ?
+Les 22 cas de validation.md § Lot P6 sont rattachés aux tests au § 7.
 
 ### 3.3 Décisions mineures prises
 
-`spawned` retirée (C2) ; préséance des rôles (C9, sous réserve d'A3) ; régime dans `warnings` et unités ajoutées (C11) ;
+`spawned` retirée (C2) ; préséance du survivant et cible des lois (C9, A3) ; régime dans `warnings` et unités ajoutées (C11) ;
 limiteur massif sous un drapeau de `Ias15Config` (désactivé par défaut : CLI et bench inchangés, activé par le monde) ;
 détection seulement en sens avant (la propagation arrière de la visée ne s'arrête jamais) ; un seul impact appliqué par
 résolution, les autres contacts du même instant sont redétectés ; les cas physiques limites d'une fusion (masse inconnue,
@@ -109,9 +101,9 @@ la même paire au même instant est fatal (ADR-0023 point 4) ; avertissements EF
 |---|---|---|---|---|---|
 | P6a | Lois d'impact, rapport, Roche (formule), unités, `pandora-sim impact` | `content/src/impact/*`, `sim/src/tidal.rs`, `sim/src/lib.rs` (1 ligne), `model/src/quantity.rs`, `sim-cli/src/impact_cmd.rs` | — | P6b | 0,5 |
 | P6b | Détection dans `sim` | `sim/src/{collision,ias15,constants}.rs`, `sim/src/testmass/*` | — | P6a | 1 |
-| P6c1 | Région : survenues, résolution, ajout massif | `world/src/region/*`, `world/src/lib.rs`, 1 ligne de `world.rs` et de `world_fidelity.rs` | P6b, ADR-0023 | P6d1 | 0,75 |
-| P6c2 | Monde : impacts, événements de simulation, levée d'O-2 | `world/src/{world_advance,world_contacts,world,world_events,world_massive,world_fidelity,time_travel,error,lib,host}.rs`, `content/src/events/impact.rs`, `content/src/builtin.rs`, tests `world` existants | P6a, P6c1, Q1 | P6e1 | 0,75 |
-| P6d1 | Apparition : contenu, requête de visée, bac à sable | `content/src/events/{spawn,modify,mod}.rs`, `content/src/categories/{spawned,mod}.rs`, `content/src/builtin.rs`, `events/src/{aim,registry,error,lib}.rs`, `sim/src/aim.rs`, `sim/src/lib.rs` | P6b | P6c1 | 0,5 |
+| P6c1 | Région : survenues, résolution, ajout massif | `world/src/region/*`, `world/src/lib.rs`, 1 ligne de `world.rs` et de `world_fidelity.rs` | P6b | P6d1 | 0,75 |
+| P6c2 | Monde : impacts, événements de simulation, levée d'O-2 | `world/src/{world_advance,world_contacts,world,world_events,world_massive,world_fidelity,time_travel,error,lib,host}.rs`, `content/src/events/impact.rs`, `content/src/builtin.rs`, tests `world` existants | P6a, P6c1, P6d1 (d16) | P6e1 | 0,75 |
+| P6d1 | Apparition : contenu, requête de visée, bac à sable | `content/src/events/{spawn,modify,mod}.rs`, `content/src/categories/{spawned,mod}.rs`, `content/src/builtin.rs`, `events/src/{aim,registry,error,lib}.rs`, `sim/src/{aim,error,lib}.rs` | P6b | P6c1 | 0,5 |
 | P6d2 | Apparition : branchement monde, tirs EF-23 et EF-24 | `world/src/{world_aim,world_events,lib}.rs` | P6c2, P6d1 | P6e2 | 0,25 |
 | P6e1 | Roche : détection des entrées | `sim/src/{tidal,collision}.rs`, `sim/src/testmass/{contact,particle,propagator*}.rs` | P6b, P6a | P6c2 | 0,25 |
 | P6e2 | Roche : survenues, événement `tidal-warning` | `world/src/region/{nbody,nbody_contacts}.rs`, `world/src/{world_contacts,world_advance}.rs`, `content/src/events/{tidal_warning,mod}.rs`, `content/src/builtin.rs` | P6c2, P6e1 | P6d2 | 0,25 |
@@ -142,6 +134,10 @@ pub fn fluid_roche_limit_m(r_secondary_m: f64, mu_primary_m3_per_s2: f64, mu_sec
 pub fn roche_applies(mu_primary_m3_per_s2: f64, mu_secondary_m3_per_s2: f64) -> bool;
 /// Périastre osculateur de l'état relatif (r, v) sous mu (testmass::encounter::osculating_shell), m.
 pub fn osculating_periapsis_m(mu_m3_per_s2: f64, r_rel_m: [f64; 3], v_rel_m_per_s: [f64; 3]) -> f64;
+/// Masse d'impact (A5, impacts.md § Masse d'impact) : gm si > 0, sinon G × mass si > 0, sinon None (inconnue, D62).
+/// Ici parce que `world` (propriétés de contact) et `content` (lois, fusion) en ont besoin et que `world` ne dépend
+/// pas de `content`. Sert aussi de μ_S pour Roche (R-1).
+pub fn impact_mass_m3_per_s2(gm_m3_per_s2: f64, mass_kg: f64) -> Option<f64>;
 
 // pandora_content::impact::geometry
 pub struct ImpactGeometry { pub relative_velocity_m_per_s: [f64; 3], pub speed_m_per_s: f64, pub normal: [f64; 3],
@@ -192,17 +188,26 @@ pub fn atmosphere_not_modelled(object: &Object) -> bool;        // 299, 399, 4
 pub fn icy_target(object: &Object) -> bool;                     // 9, "1;"
 
 // report
-pub struct ImpactInputs<'a> { pub target: &'a Object, pub projectile: &'a Object, pub target_state: StateVector,
-    pub projectile_state: StateVector, pub mu_target_m3_per_s2: f64, pub mu_projectile_m3_per_s2: Option<f64>,
-    pub r_target_m: f64, pub r_projectile_m: f64, pub third_body_energy_j: f64, pub event: EventId }
+/// Entrées par rôle de SURVIE (A3) : `survivor` = Payload.target, `absorbed` = Payload.projectile.
+/// Masse d'impact : μ du corps massif ; masse-test : `impact_mass_m3_per_s2` (A5), None = inconnue (D62).
+pub struct ImpactInputs<'a> { pub survivor: &'a Object, pub absorbed: &'a Object, pub survivor_state: StateVector,
+    pub absorbed_state: StateVector, pub mu_survivor_m3_per_s2: Option<f64>, pub mu_absorbed_m3_per_s2: Option<f64>,
+    pub r_survivor_m: f64, pub r_absorbed_m: f64, pub third_body_energy_j: f64, pub event: EventId }
+/// Ordonne d'abord les corps pour les lois : `t` = plus grande masse d'impact, à égalité le survivant ; ajoute
+/// `impact-survivor-lighter` si `t` n'est pas le survivant. Masse inconnue : vitesse, angle, `impact-mass-unknown`.
 pub fn impact_report(inputs: &ImpactInputs<'_>) -> Report;      // clés : § 10
+/// Masse d'impact d'un objet : lit `gm` et `mass` du magasin et délègue à `pandora_sim::tidal::impact_mass_m3_per_s2`.
+pub fn impact_mass_m3_per_s2(object: &Object) -> Option<f64>;
 ```
 
 Règles du rapport : `title` `event-report-impact` ; `items` avec unité et provenance (énergie, potentiel mutuel, δ₃,
 ΔL : `Derived { model }` ; cratère, régime, débris : `Estimated { model }`, ADR-0012) ; `warnings` contient toujours
 `impact-regime-<régime>` et `impact-regime-estimated-not-simulated`, plus les mentions d'impacts.md (atmosphère, cible
 glacée, rasant `θ_C < 15°`, hors calibration L&S, cratère sans objet et son motif, débris `impact-estimate`, Roche
-`impact-tidal-disruption-not-simulated` si `roche_applies` et `a_fluide > R_t + R_p`, masse inconnue).
+`impact-tidal-disruption-not-simulated` si `roche_applies` et `a_fluide > R_t + R_p`, masse inconnue,
+`impact-survivor-lighter`). Les mentions de surface (atmosphère, glace, sans surface solide), `g_t`, la densité de
+surface et le matériau `c*` se lisent sur la cible des lois `t`, pas sur le survivant (impacts.md § Rôles). Pour une
+masse-test cible des lois, densité de surface = densité moyenne ; rayon inconnu → cratère sans objet.
 
 **Tests d'abord** (`p6a_impact_laws.rs` et tests unitaires) :
 
@@ -213,9 +218,10 @@ glacée, rasant `θ_C < 15°`, hors calibration L&S, cratère sans objet et son 
 | a3 | Cas A, B, C, C' d'impacts.md : toutes les grandeurs listées, régime identique | `TOL-26` (EF-27 à EF-29) |
 | a4 | L&S Table 1 : colonne α (10 lignes) ; loi universelle ; `Q'*_RD` modèle avec c* = 5,5, μ̄ = 0,365 | `TOL-32`, `TOL-33`, `TOL-34` (EF-28) |
 | a5 | Cratère sans objet : cible gazeuse, γ > 10⁻³, régime autre que fusion ou accrétion partielle, `D_fr > R_t` ; mentions rasant, atmosphère (Terre, Vénus, Mars), cible glacée, hors calibration | Exact (EF-27, EF-28) |
-| a6 | `a_fluide` : Lune/Terre ≈ 18 500 km, Terre/Soleil ≈ 1,08 × 10⁶ km, masse-test R = 1 km, ρ 3000 / Terre 19 166 km ; `roche_applies` à 0,1 exactement | Précision affichée d'impacts.md et validation.md (EF-29b) |
-| a7 | Rapport : clés, unités, provenance « estimé » de tout cratère, régime, débris ; débris avec `impact-estimate` ; masse inconnue → seulement vitesse, angle et `impact-mass-unknown` | Exact (EF-29, EF-44) |
+| a6 | `a_fluide` (forme en GM) : Lune/Terre 18 485,28 km, Terre/Soleil 1 084 495,7 km, masse-test R = 1 km, ρ 3000 (`μ_S` = 838,717 m³ s⁻²) / Terre 19 166,19 km ; `roche_applies` à 0,1 exactement ; `osculating_periapsis_m` sous `μ_P` contre `μ_P + μ_S` pour un même état : chacun égal à sa conique | Précision affichée ; 10⁻¹² relatif (validation.md § Lot P6, A2 cas 5 et 6 ; EF-29b) |
+| a7 | Rapport : clés, unités, provenance « estimé » de tout cratère, régime, débris ; débris avec `impact-estimate` ; masse inconnue → seulement vitesse, angle et `impact-mass-unknown` | Exact (EF-29, EF-44 ; validation.md A5 cas 1, partie rapport) |
 | a8 | `pandora-sim impact --json` rend les grandeurs de `impact_report` (cas A) | Égalité de valeur |
+| a9 | Rôles (A3) : masse-test de 10²⁴ kg, R = 500 km sur la Lune → lois avec `t` = masse-test, `impact-survivor-lighter` ; étoile créée de 2 M☉ sur le Soleil → lois avec `t` = étoile créée, régime `gaseous-out-of-domain` ; échange survivant / autre dans les entrées → `Q_diss`, potentiel mutuel, ΔL bit à bit égaux | Mentions exactes ; bits égaux (validation.md A3 cas 1, 2, 4) |
 
 **Fin.** `cargo nextest run -p pandora-content -p pandora-sim -p pandora-model -p pandora-sim-cli --locked` ; clippy des
 crates déterministes avec `-F clippy::disallowed_methods` ; `cargo fmt --check`.
@@ -238,16 +244,19 @@ mod.rs}` ; test `sim/tests/p6b_contacts.rs`.
 pub const CONTACT_SAMPLES: usize = 16;
 pub const CONTACT_TIME_TOLERANCE_S: f64 = 1.0e-6;
 pub const CONTACT_DISTANCE_RELATIVE_TOLERANCE: f64 = 1.0e-9;
-pub const CONTACT_CONFIRM_SLACK_M: f64 = 1.0;            // proposition (A1)
-pub const MAX_CONTACT_ITERATIONS: u32 = 8;               // proposition
+pub const CONTACT_CONFIRM_SLACK_M: f64 = 1.0;            // 8 ulp à |r| = 1e15 m (A1, TOL-54) (rév. A1 : commentaire)
+pub const MAX_CONTACT_ITERATIONS: u32 = 8;               // A1, modele-dynamique.md § Confirmation
 pub const MASSIVE_ENCOUNTER_DT_MIN_S: f64 = 1.0e-3;      // dt_min de l'étape 1
 pub const MASSIVE_ENCOUNTER_FRACTION: f64 = 0.5;         // « la moitié de l'espace restant »
 
 // collision.rs
 pub struct Contact { pub t_tdb_s: f64, pub a: usize, pub b: usize }   // inchangé ; paire massive : indices massifs, a < b
-/// Premier h de [0, 1] où distance_m(h) <= radius_m : 16 échantillons, section dorée autour du minimum, bissection
-/// jusqu'à |Δt| <= 1e-6 s ou |f| <= 1e-9 radius ; h = 0 si déjà en recouvrement. Rend le côté « contact » (f <= 0).
-pub fn first_inward_crossing(distance_m: &dyn Fn(f64) -> f64, radius_m: f64, dt_s: f64) -> Option<f64>;
+/// Premier instant ABSOLU t de [t0, t1] où distance_m(t) <= radius_m : 16 échantillons, section dorée autour du
+/// minimum, bissection en temps absolu jusqu'à |Δt| <= 1e-6 s ou |f| <= 1e-9 radius, OU jusqu'à ce que l'intervalle ne
+/// se coupe plus (t_mid == t_lo || t_mid == t_hi) ; t0 si déjà en recouvrement. Rend le côté « contact » (f <= 0).
+/// (rév. A1 : argument en temps absolu au lieu de h ∈ [0, 1] et règle d'arrêt ajoutée, modele-dynamique.md
+/// § Confirmation, « Domaine en temps » : un ulp de t dépasse 1e-6 s au-delà de 2³³ s.)
+pub fn first_inward_crossing(distance_m: &dyn Fn(f64) -> f64, radius_m: f64, t0_tdb_s: f64, t1_tdb_s: f64) -> Option<f64>;
 /// Contact massif–massif le plus précoce dans le pas (candidats : approche et b_lin < 2 R_cap au début du pas, ou
 /// distance minimale aux extrémités < 2 (R_i + R_j)). Signature du contrat complétée par les GM (R_cap).
 pub fn earliest_contact(step: &StepPolynomial, gm_m3_per_s2: &[f64], radii_m: &[f64]) -> Option<Contact>;
@@ -300,6 +309,7 @@ impl TestMassPropagator {
 | b8 | Non-régression : scène `bench` avec `encounter_limiter = false` (hachage `fbee5e40…`), scène R1 14 corps avec `true` sur 10 ans | Hachages et nombres de pas inchangés |
 | b9 | Tous les tests `p3_*` et `sim` existants | Inchangés |
 | b10 | Propriétés et drapeau survivent à `snapshot_at`, `restore`, rejeu d'événements du bloc | Bit à bit |
+| b12 | **(rév. A1)** `first_inward_crossing` sur une distance synthétique à `t` ≈ 9 × 10⁹ s (ulp de `t` = 1,9 × 10⁻⁶ s) | Se termine (`t_mid == t_lo` ou `t_mid == t_hi`), côté contact (validation.md A1 cas 3) |
 | b11 | Indicatif, `#[ignore]`, release : 10⁴ masses-tests, 1 an, 1 et 6 fils, avant et après | Sous-pas/an et ns/évaluation à ±5 % ; `measurements/p6/p6b-throughput.md` |
 
 **Fin.** `cargo nextest run -p pandora-sim -p pandora-world --locked` (world : non-régression), clippy, fmt.
@@ -333,7 +343,8 @@ pub struct ContactResolution {
 }
 pub enum MassiveEdit { /* existants */ Add { body: BodyState } }   // en fin d'état massif ; le primaire ne change jamais
 pub struct MassiveApplied { /* existants */ pub added_locals: Vec<usize> }
-pub(crate) fn contact_props_of(object: &Object) -> TestMassProps;  // radius ; gm > 0, sinon G × mass, sinon 0 (A5)
+pub(crate) fn contact_props_of(object: &Object) -> TestMassProps;  // radius ; masse d'impact A5
+                                                                   // (sim::tidal::impact_mass_m3_per_s2), inconnue → 0
 
 pub trait RegionPropagator {
     /* existants inchangés */
@@ -362,7 +373,8 @@ pub trait RegionPropagator {
    même code que `hard_sync` par une fonction privée paramétrée par le snapshot de départ) ; contact antérieur de plus de
    `CONTACT_TIME_TOLERANCE_S` (masse-test ou `earliest_contact` sur les pas coupés) → `restore(saved)`, `t` = ce contact,
    recommencer ; sinon confirmer les paires à distance exacte ≤ `(R_i + R_j)(1 + 10⁻⁹) + CONTACT_CONFIRM_SLACK_M`.
-   À `MAX_CONTACT_ITERATIONS`, confirmer ce qui est en contact à `t`. Instant de la région = `t`.
+   À `MAX_CONTACT_ITERATIONS`, confirmer avec le même critère ce qui est en contact à `t`. Instant de la région = `t`.
+   Valeurs confirmées par A1 (modele-dynamique.md § Confirmation, `TOL-54`).
 5. `apply_massive` : `Add` ajouté après les retraits, `Local::Massive` en fin de `locals`, `dt_max` par la règle D61,
    gabarit et champ mis à jour ; un corps qui recouvre un autre corps n'est plus refusé (la production suivante le
    détecte à `h = 0`).
@@ -372,8 +384,9 @@ pub trait RegionPropagator {
 
 | # | Test | Critère |
 |---|---|---|
-| c1 | Masse-test sur la Lune : `occurrences_until` ne change pas `time_tdb_s` ; `resolve_contact` rend l'instant et la paire, états exacts à `t_c` | `|t − t_contact| ≤ 10⁻⁶ s`, distance ≤ marge (EF-24) |
-| c2 | Deux masses-tests, la seconde touche plus tôt sur les polynômes coupés (cas construit) | Reprise et contact le plus précoce retenu (règle 5) |
+| c1 | Masse-test sur la Lune (`b` = 0 ; 0,5 ; 0,9) et chute dans le Soleil : `occurrences_until` ne change pas `time_tdb_s` ; `resolve_contact` rend l'instant et la paire, états exacts à `t_c` | Confirmé en une itération ; `|d_coupe − d_dense|` ≤ `TOL-54` ; `|t − t_contact| ≤ 10⁻⁶ s` (EF-24 ; validation.md A1 cas 1) |
+| c2 | Deux masses-tests, la seconde touche plus tôt sur les polynômes coupés (cas construit) | Reprise et contact le plus précoce retenu (règle 5) ; `iterations` affiché dans la sortie du test |
+| c10 | Paire massive (GM 0,1 GM_Terre sur la Terre) ; puis même scène translatée de 6 000 au | Confirmée en une itération, `TOL-54` (écart ≈ 0,125 m < 1 m) (validation.md A1 cas 1 et 2) |
 | c3 | Contact massif–massif : production arrêtée, masses-tests synchronisées à `t_cm`, `state(t)` lisible pour `t < t_cm` | Pas de pas massif après le contact ; lecture sans erreur |
 | c4 | Contact masse-test antérieur au contact massif du même bloc | Masse-test résolue d'abord (règle 5) |
 | c5 | Même scénario avec tranches de 1 j, 32 j, 1 an et 1, 2, 3, 6 fragments | Instant et paire bit à bit, `region_hash` égal (D5, ENF-08) |
@@ -404,7 +417,9 @@ fragments) ; nouveaux `world/tests/p6c_impacts.rs`, `content/tests/p6c_impact_ev
 // world_contacts.rs
 pub const SIMULATION_SEQ_BASE: u64 = 1 << 63;            // ADR-0023 point 4 : l'utilisateur passe d'abord à époque égale
 impl World {
-    /// Rôles (C9, A3) : (cible, projectile).
+    /// Rôle de SURVIE (C9, A3, impacts.md § Rôles) : (survivant = Payload.target, absorbé = Payload.projectile).
+    /// Primaire, puis massif face à masse-test, puis μ le plus grand, puis plus petit ObjectId. La cible des LOIS est
+    /// choisie par `impact_report` (P6a), pas ici.
     pub(crate) fn impact_roles(&self, a: ObjectId, b: ObjectId) -> Result<(ObjectId, ObjectId), WorldError>;
     /// Insère l'enveloppe `impact` (origine Simulation, époque t_c, seq de simulation) ; elle est appliquée au tour suivant.
     pub(crate) fn record_impact(&mut self, rank: usize, contact: Contact, report: &mut AdvanceReport) -> Result<EventId, WorldError>;
@@ -418,11 +433,13 @@ impl World {
 // content/src/events/impact.rs
 pub const KIND: &str = "impact"; pub const SCHEMA_VERSION: u32 = 1;
 #[serde(deny_unknown_fields)] pub struct Payload { pub target: u64, pub projectile: u64 }
-// validate : forme. apply (pur) : fusion d'impacts.md § Fusion parfaite → SetProperty gm, radius (cible non stellaire :
-// cbrt(R_t³ + R_p³) ; étoile : mass_laws::derived_changes), L et T d'une étoile, SetState de la cible, RemoveObject du
-// projectile ; un SetProperty ou SetState n'est émis que si ses bits changent ; masse inconnue ou résultat hors des bornes
-// de la catégorie → RemoveObject seul (absorption, Q1) ; rapport impact_report (δ₃ calculé sur les corps massifs de la
-// région lus dans ctx). created_object_ids : vide ; migrate : identité.
+// validate : forme. apply (pur) : fusion d'impacts.md § Fusion parfaite, identité et règle de rayon du SURVIVANT
+// (`target`) → SetProperty gm (μ = μ_t + μ_p, masses d'impact A5), radius (survivant non stellaire : cbrt(R_t³ + R_p³) ;
+// étoile : mass_laws::derived_changes), L et T d'une étoile, SetState du survivant, RemoveObject de l'absorbé ; un
+// SetProperty ou SetState n'est émis que si ses bits changent ; masse d'impact inconnue (D62) ou résultat hors des
+// bornes de la catégorie du survivant → RemoveObject seul (absorption sans transfert) ; rapport impact_report (ordre
+// des lois par masse, δ₃ calculé sur les corps massifs de la région lus dans ctx). created_object_ids : vide ;
+// migrate : identité.
 ```
 
 **Boucle du monde** (`world_advance.rs`, ADR-0023 point 1) :
@@ -457,7 +474,8 @@ snapshot « événement » et la classe suivent le chemin existant (`process_eve
 | d3 | Fusion massif–massif : bilan `|E_après − E_avant + Q_diss − G m_t m_p/(R_t + R_p)| / Q_diss` | `TOL-23` |
 | d4 | Fusion avec le primaire : primaire à l'indice 0, identité, 1PN gardé ; rayon par la relation stellaire | Exact (modele-dynamique.md règle 3) |
 | d5 | Masse-test qui entre dans le Soleil : impact signalé, cratère « sans surface solide », régime « hors domaine gazeux » | Exact (EF-24, primaire) |
-| d6 | Masse inconnue (Q1, A) : `RemoveObject` seul, classe `MasseTest`, massif bit à bit, `impact-mass-unknown` | Exact |
+| d6 | Masse inconnue (D62) : `RemoveObject` seul, classe `MasseTest`, massif bit à bit, `impact-mass-unknown` ; masse d'impact Eros `gm` = 446 300, `gm` = 0 et `mass` = 10¹² kg → `G × 10¹²`, ni l'un ni l'autre → absorption | Exact (validation.md A5 cas 1) |
+| d16 | Masse-test de 10²⁴ kg, R = 500 km sur la Lune : survivant = Lune (identité, catégorie), `μ` = somme, `impact-survivor-lighter` ; étoile créée de 2 M☉ sur le Soleil : survivant = Soleil (indice 0, identité, 1PN), régime hors domaine gazeux ; deux massifs de même μ : survivant = plus petit `ObjectId` | `TOL-21` ; exact (validation.md A3 cas 1 à 3) |
 | d7 | Recouvrement créé par un événement (C10 : `modify-body` état ou rayon, `AddObject`, `set-fidelity` vers N-corps) : impact à `t_e` après l'événement de l'utilisateur | Clés `(t_e, seq)` dans l'ordre ; plus aucun `world-event-overlap` |
 | d8 | Fusion qui recouvre un troisième corps : second impact au même `t_c` | Exact (impacts.md) |
 | d9 | `Rewind` avant l'impact puis ré-avance (trois allers-retours) : un seul impact au journal, même époque, charge et rapport ; hachage égal | ADR-0021 preuves 1 et 16 |
@@ -475,26 +493,40 @@ snapshot « événement » et la classe suivent le chemin existant (`process_eve
 **Fichiers.** `content/src/events/{spawn,modify,mod}.rs`, `content/src/categories/{spawned.rs (supprimé), mod.rs}`,
 `content/src/builtin.rs` (+1 ligne `SpawnBody`, test du nombre de types), `content/src/lib.rs` (en-tête) ;
 `events/src/{aim.rs (nouveau), registry.rs, error.rs, lib.rs}` ; `sim/src/aim.rs` (nouveau) et `pub mod aim;` dans
-`sim/src/lib.rs` ; tests `content/tests/p6d_spawn_payload.rs`, `sim/tests/p6d_aim.rs`.
+`sim/src/lib.rs`, `sim/src/error.rs` (`AimFailed`) ; tests `content/tests/p6d_spawn_payload.rs`, `sim/tests/p6d_aim.rs`.
 
 **API.**
 
 ```rust
 // pandora_events::aim
 pub struct AimQuery { pub target: ObjectId, pub impact_epoch_tdb_s: f64, pub impact_speed_m_per_s: f64,
-    pub arrival_direction: [f64; 3], pub impact_parameter: f64, pub azimuth_rad: f64, pub projectile_radius_m: f64 }
+    pub arrival_direction: [f64; 3], pub impact_parameter: f64, pub azimuth_rad: f64, pub projectile_radius_m: f64,
+    /// μ_p,dyn (A4) : 0 pour une masse-test, G m pour un projectile massif ; sert à la vitesse de libération mutuelle.
+    pub projectile_gm_m3_per_s2: f64 }
 // trait StateLookup : + méthode par défaut
 fn aimed_state(&self, query: &AimQuery) -> Result<StateVector, EventError> { let _ = query; Err(EventError::AimUnavailable) }
-// EventError : + AimUnavailable ("event-aim-unavailable"), AimFailed(String) ("event-aim-failed")
+// EventError : + AimUnavailable ("event-aim-unavailable"), AimFailed(String) ("event-aim-failed", motif en clair :
+// autre corps touché d'abord, contact hors tolérance, aucun contact, vitesse sous la libération mutuelle)
 
-// pandora_sim::aim (modele-dynamique.md § Tir visé)
-pub const AIM_CLEARANCE: f64 = 1.0e-3;                   // écart de 1e-3 (R_T + R_p) vers l'extérieur
+// pandora_sim::aim (modele-dynamique.md § Tir visé et § Domaine du tir visé, A4)
+pub const AIM_CLEARANCE: f64 = 1.0e-3;                   // départ à (1 + 1e-3)(R_T + R_p) n̂
 pub const AIM_IMPACT_PARAMETER_MAX: f64 = 0.9;
-pub const AIM_SPAN_MAX_S: f64 = JULIAN_YEAR_S;           // proposition (A4)
+pub const AIM_SPAN_MAX_S: f64 = JULIAN_YEAR_S;           // A4 : 0 < t_i − t_s <= 1 année julienne
+pub const AIM_TIME_TOLERANCE_S: f64 = 10.0;              // TOL-24 ; vérification en marche avant
+pub const AIM_FALLBACK_CROSS_MIN: f64 = 1.0e-3;          // |ẑ × û| sous ce seuil → repli Gram–Schmidt sur x̂
+pub const AIM_MASSIVE_PROJECTILE_RATIO_MAX: f64 = 1.0e-4; // μ_p/μ_T au-delà : TOL-24 non garanti (avertissement)
 pub struct AimRequest { pub target: usize, pub t_impact_tdb_s: f64, pub impact_speed_m_per_s: f64,
-    pub arrival_direction: [f64; 3], pub impact_parameter: f64, pub azimuth_rad: f64, pub projectile_radius_m: f64 }
-/// Bac à sable : massif depuis `start` (à t_s) jusqu'à couvrir t_i par pas naturels (Ias15, limiteur actif), polynômes
-/// dans un TestMassPropagator de grille t_i ; projectile placé au contact puis propagate_back_to(t_s). Pur.
+    pub arrival_direction: [f64; 3], pub impact_parameter: f64, pub azimuth_rad: f64, pub projectile_radius_m: f64,
+    pub projectile_gm_m3_per_s2: f64 }
+pub enum AimFailure { BelowMutualEscapeSpeed, OtherBodyFirst { body: usize }, OutOfTolerance { dt_s: f64 }, NoContact }
+// SimError : + AimFailed(AimFailure) (sim/src/error.rs)
+/// Bac à sable pur : (1) refus si v_imp < √(2 (μ_T + μ_p)/(R_T + R_p)) ; (2) massif depuis `start` (à t_s) par pas
+/// naturels (Ias15, limiteur actif) jusqu'à couvrir t_i + AIM_TIME_TOLERANCE_S, polynômes dans un TestMassPropagator
+/// de grille t_i ; (3) projectile placé à r_T + (1 + AIM_CLEARANCE)(R_T + R_p) n̂, n̂ = −√(1 − b²) û + b ê,
+/// ê = cos φ ê₁ + sin φ ê₂, ê₁ = unit(ẑ × û) ou unit(x̂ − (x̂·û) û), ê₂ = û × ê₁, v_p = v_T + v_imp û ;
+/// (4) propagate_back_to(t_s) ; (5) VÉRIFICATION : nouvelle particule à l'état obtenu, propagée en avant sur les mêmes
+/// polynômes avec détection (P6b), acceptée si le premier contact est la cible et |t_c − t_i| <= AIM_TIME_TOLERANCE_S,
+/// sinon AimFailed. Projectile massif traité comme masse-test (A4).
 pub fn aimed_initial_state(start: &State, forces: ForceModel, primary: Option<usize>, params: &StepParams,
     req: &AimRequest) -> Result<([f64; 3], [f64; 3]), SimError>;
 
@@ -518,10 +550,16 @@ Règles. `assign_object_ids` porte `object` ; `validate` : forme, bornes de `bou
 de 64 caractères au plus, `object ≥ first_runtime_object_id`, visée (A4 : `b`, vitesse finie > 0 et < 0,1 c, direction
 non nulle, `0 < t_i − t_e ≤ AIM_SPAN_MAX_S` vérifié à `apply`). `apply` : catégorie (C2), grandeurs `mass`, `radius`,
 `gm = G m` (provenance `Created`), étoile : L et T par `stellar::star_values` ; état selon `Trajectory` (relative : même
-région que la référence, sinon refus ; visée : `ctx.states.aimed_state`, `v_imp` ≥ vitesse de libération de la cible) ;
-un seul `Change::AddObject` ; rapport `event-report-spawn` avec les avertissements EF-19 d'une étoile hors 0,179 à 31 M☉
-et « corps non stellaire > 0,179 M☉ » (C8). `modify.rs` : `validate` refuse une masse < 1 kg si la cible est un corps
-massif dans `ctx.objects` (suivi « masse < 1 kg à `submit` »).
+région que la référence, sinon refus ; visée : `ctx.states.aimed_state` avec `projectile_gm_m3_per_s2` = 0 sous
+10¹⁶ kg, `G m` au-dessus ; échec → `AimFailed`, l'événement est `Skipped` avec son motif, C19) ; projectile massif avec
+`μ_p > 10⁻⁴ μ_T` : avertissement `spawn-aim-massive-projectile-approximate` ; un seul `Change::AddObject` ; rapport
+`event-report-spawn` avec les avertissements EF-19 d'une étoile hors 0,179 à 31 M☉ et « corps non stellaire
+> 0,179 M☉ » (C8).
+
+`modify.rs` : (1) `validate` refuse une masse < 1 kg si la cible est un corps massif dans `ctx.objects` (suivi « masse
+< 1 kg à `submit` ») ; (2) **condition d'A5** : sur une masse-test, `mass` écrit aussi `gm = G m` et `gm` écrit aussi
+`mass = gm / G`, dans le même événement ; `mass` et `gm` ensemble refusés (`InvalidPayload`), comme pour un corps massif.
+Classe inchangée (`MasseTest`, magasin et propriétés de contact seulement).
 
 **Tests d'abord** :
 
@@ -530,10 +568,14 @@ massif dans `ctx.objects` (suivi « masse < 1 kg à `submit` »).
 | e1 | Chaque type ; météore et astéroïde à 10¹⁶ − 1 ulp → `test_mass`, à 10¹⁶ → `asteroid` ; planète et étoile toujours massives | Exact (EF-21) |
 | e2 | Charges refusées : champ inconnu, masse ≤ 0, > 10³³, rayon hors bornes, état non fini, `b` > 0,9, direction nulle, id < premier id d'exécution | `InvalidPayload` ou `OutOfBounds` |
 | e3 | Barycentrique : `AddObject` porte exactement l'état saisi ; relative : `|Δr| ≤ 10⁻⁹ |r_rel| + 10⁻¹⁵ |r_corps|` | Bits ; `TOL-29` (EF-22) |
-| e4 | `sim::aim` : Soleil + cible à deux corps ; marche avant depuis l'état rendu jusqu'au contact | `|t_c − t_i|` ≤ `TOL-24`, point d'impact à `b` près (EF-23) |
+| e4 | `sim::aim`, Soleil–Terre–Lune : Lune à 1,5 ; 2 ; 8,4 `v_lib`, Terre à 1,0001 ; 2 ; 5 `v_lib`, `b` ∈ {0 ; 0,5 ; 0,9}, durées 10 j, 100 j, 1 an ; marche avant depuis l'état rendu | Contact sur la cible ; `|t_c − t_i − Δt₀|` ≤ 0,01 s ; `TOL-24` (EF-23 ; validation.md A4 cas 1) |
 | e5 | `aimed_initial_state` pur : deux appels, mêmes bits ; aucune détection en arrière | Bits |
 | e6 | `builtin` compte 5 types (avec `impact` si P6c2 est passé, sinon 4) ; `spawned` absente | Exact (CA-40) |
 | e7 | `modify-body` masse 0,5 kg sur un massif refusée dès `validate` | `OutOfBounds` |
+| e8 | Lune, `û` = unit(r_Lune − r_Terre) à `t_i`, 20 km/s, `b` = 0, 10 j : la rétropropagation traverse la Terre | `AimFailed(OtherBodyFirst)` (validation.md A4 cas 2) |
+| e9 | `û = ẑ` exactement et `û` = unit(10⁻⁴, 0, 1) | `|ê| = 1`, `|ê·û|` ≤ 4 ε, `|n̂| = 1` à 4 ε (validation.md A4 cas 3) |
+| e10 | `v_imp` = 0,999 `v_lib` (masse-test) ; projectile `μ_p` = 10⁻² μ_T à 1,0001 × √(2 μ_T/(R_T + R_p)) → refus ; même projectile à 2 `v_lib` → accepté avec `spawn-aim-massive-projectile-approximate` | Exact (validation.md A4 cas 4 et 5) |
+| e11 | `modify-body` `mass` = 10²⁰ kg sur la masse-test Eros → `gm` réécrit ; `gm` seul → `mass` réécrit ; `mass` et `gm` ensemble → refus | `|gm − G m|` ≤ 4 ε gm ; `InvalidPayload` (validation.md A5 cas 2 et 3) |
 
 **Fin.** `cargo nextest run -p pandora-content -p pandora-events -p pandora-sim --locked`, clippy, fmt.
 
@@ -554,8 +596,8 @@ impl World {
 
 | # | Test | Critère |
 |---|---|---|
-| f1 | EF-23 : 20 tirs (Lune, Terre, Mars, Jupiter ; 5 chacune), générateur à graine consignée, création 10 j avant | 100 % d'impacts sur la cible ; `TOL-24` (CA-43) |
-| f2 | EF-24 : 100 tirs météore R = 10 m, ρ 3000, 20 km/s vers la Lune, `b` uniforme sur [0 ; 0,9], direction uniforme, création 10 j avant ; deux exécutions : avance libre et tranches d'un an | 100 % détectés ; `t_c` égaux bit à bit (CA-44) |
+| f1 | EF-23 : 20 tirs (Lune, Terre, Mars, Jupiter ; 5 chacune), générateur à graine consignée, création 10 j avant, vitesses dans le domaine de `TOL-24` (Lune ≥ 1,5 `v_lib`) ; un tirage `AimFailed` est consigné et remplacé par le suivant du générateur | 100 % d'impacts sur la cible ; `TOL-24` (CA-43) |
+| f2 | EF-24 : 100 tirs météore R = 10 m, ρ 3000, 20 km/s vers la Lune, `b` uniforme sur [0 ; 0,9], direction uniforme, création 10 j avant ; deux exécutions : avance libre et tranches d'un an ; même règle de remplacement d'un `AimFailed` | 100 % détectés ; `t_c` égaux bit à bit (CA-44) |
 | f3 | Apparition massive (planète, seconde étoile, astéroïde 10¹⁷ kg) par le monde : classe `Massif`, `check_field_consistency`, avertissements EF-19 de l'étoile | Exact (EF-21) |
 | f4 | `Cancel` d'un `spawn-body` visé après l'impact : impact retiré, hachage = référence sans le tir | EF-15, D54 |
 | f5 | `Rewind` avant l'apparition puis ré-avance : même état, même impact (bac à sable recalculé à l'identique) | Hachage égal |
@@ -569,20 +611,43 @@ impl World {
 
 ```rust
 pub struct TidalEntry { pub t_tdb_s: f64, pub primary: usize, pub secondary: usize }   // indices de l'appelant
-/// Entrées des paires massives dans le pas (μ_S <= 0,1 μ_P, rayons et GM > 0) dont le périastre prédit dépasse R_P + R_S.
+/// R-1 : paire éligible (rayons > 0, GM > 0, μ_S <= 0,1 μ_P).
+pub fn roche_pair_eligible(mu_p: f64, mu_s: f64, r_p_m: f64, r_s_m: f64) -> bool;
+/// R-3 : contact prévu ⇔ r·v < 0 ET q <= R_P + R_S, q sous mu_rel (μ_P + μ_S pour une paire massive, μ_P seul face
+/// à une masse-test : l'appelant passe mu_rel).
+pub fn contact_predicted(mu_rel_m3_per_s2: f64, r_rel_m: [f64; 3], v_rel_m_per_s: [f64; 3], radius_sum_m: f64) -> bool;
+/// Entrées des paires massives dans le pas (R-1 ; P = μ le plus grand) sans contact prévu (R-3, μ_rel = μ_P + μ_S).
 pub fn tidal_entries(step: &StepPolynomial, gm_m3_per_s2: &[f64], radii_m: &[f64]) -> Vec<TidalEntry>;
-impl TestMassPropagator { pub fn tidal_entries(&self) -> Vec<TidalEntry>; }   // primary = corps, secondary = particule
+/// Entrée « à l'instant » (R-2 b) d'une paire massive après un événement, sans franchissement.
+pub fn tidal_entry_at(t_tdb_s: f64, bodies: &[BodyState], radii_m: &[f64], changed: &[usize]) -> Vec<TidalEntry>;
+impl TestMassPropagator {
+    pub fn tidal_entries(&self) -> Vec<TidalEntry>;    // primary = corps, secondary = particule ; masse-test toujours S
+    /// R-2 b côté masses-tests : arme l'examen « à l'instant » des particules (toutes, ou celles dont P ∈ bodies).
+    pub fn arm_tidal_check(&mut self, t_tdb_s: f64, particles: Option<&[usize]>, bodies: Option<&[usize]>) -> Result<(), SimError>;
+}
 ```
 
-Règle (A2) : passage de `d > a_fluide` à `d ≤ a_fluide` dans un sous-pas avant (même routine `first_inward_crossing`) ;
-masse-test sans rayon ou sans GM : aucune limite ; « départ dans la zone » compté seulement pour une particule créée ou
-déplacée par un événement (drapeau posé par `add_particle_with` et `set_particle_state`, pas par `rebuild_for_field`).
-Entrées gardées par particule dans le bloc courant, dans le snapshot ; une entrée suivie d'un contact prévu n'est pas
-produite.
+Règle (impacts.md § Règle sans état, R-1 à R-4) : entrée (a) = passage de `d > a_fluide` à `d ≤ a_fluide` dans un
+sous-pas avant (même routine `first_inward_crossing`) ; entrée (b) = à `t_e` d'un événement qui crée `P` ou `S` ou
+change l'état, le **GM ou le rayon** de l'un d'eux, si la paire est sous `a_fluide` recalculée. Côté masse-test : posé
+par `add_particle_with`, `set_particle_state`, `set_particle_props` (particule seule) et par `arm_tidal_check` appelé
+par la région quand `P` est le corps massif modifié (C20) ; jamais par `rebuild_for_field` seul. `μ_S` d'une masse-test =
+masse d'impact (A5) ; sans rayon ou sans masse, pas de limite ; masse-test plus lourde que 0,1 μ_P : pas de limite. Entrée
+produite seulement si aucun contact n'est prévu (R-3, `μ_rel = μ_P` face à une masse-test). Réarmement à `d > a_fluide`
+(R-4). Entrées gardées par particule dans le bloc courant, dans le snapshot.
 
-**Tests d'abord** : survol à 0,9 et 1,1 × `a_fluide` (masse-test R = 1 km, ρ 3000, Terre) → une entrée, aucune
-(validation.md) ; masse-test qui percute → aucune entrée ; paire massive en survol ; bits identiques à 1, 2, 3, 6
-fragments ; trajectoires inchangées (lecture seule).
+**Tests d'abord** (cas de validation.md § Collisions et § Lot P6, A2) :
+
+| # | Test | Critère |
+|---|---|---|
+| g1 | Survol à 0,9 et 1,1 × `a_fluide` (masse-test R = 1 km, ρ 3000, Terre) | Une entrée ; aucune (EF-29b) |
+| g2 | Masse-test créée à 0,9 `a_fluide` en s'éloignant (`r·v > 0`), périastre passé sous la surface | Une entrée à `t_e` (A2 cas 1) |
+| g3 | Masse-test créée à 0,9 `a_fluide` en approche, périastre sous la surface | Aucune entrée (A2 cas 2 ; mention au rapport : P6e2) |
+| g4 | Masse-test sans rayon à 0,9 `a_fluide`, orbite sans contact ; `set_particle_props` (1 km, masse connue) à `t_e` | Aucune entrée avant `t_e`, une à `t_e` (A2 cas 3) |
+| g5 | Masse-test de `μ_S` = 0,2 μ_Terre, R = 1 km, survol à 0,5 `a_fluide` | Aucune entrée (A2 cas 4) |
+| g6 | `contact_predicted` sous `μ_P` contre `μ_P + μ_S` pour un même état | Valeurs de `q` différentes, chacune égale à sa conique, 10⁻¹² relatif (A2 cas 5) |
+| g7 | Paire massive en survol ; sortie puis retour | Une entrée par passage (R-4) |
+| g8 | 1, 2, 3, 6 fragments ; trajectoires sans contact | Entrées bit à bit ; hachages inchangés (lecture seule) |
 
 **Fin.** `cargo nextest run -p pandora-sim --locked`, clippy, fmt.
 
@@ -595,10 +660,22 @@ fragments ; trajectoires inchangées (lecture seule).
 `tidal-warning`, schéma 1, charge `{ "primary": u64, "secondary": u64 }`, origine Simulation, aucun `Change` (classe
 `Aucune`), rapport `event-report-tidal` avec `impact-tidal-disruption-not-simulated`, distance et `a_fluide`.
 
-**Tests d'abord** : critère d'EF-29b de bout en bout (sous `a_fluide` sans impact → un avertissement par entrée ;
-au-dessus → aucun ; franchissement puis impact → aucun avertissement avant le contact, mention dans le rapport) ;
-deux entrées successives (sortie puis retour) → deux avertissements ; retour arrière → avertissement retiré puis
-redétecté.
+Entrées « à l'instant » (R-2 b, C20) : après `apply_massive` (`Add`, `SetState`, `SetGm`, `SetRadius`), la région
+appelle `tidal_entry_at` pour les corps changés et `arm_tidal_check(t_e, None, Some(changés))` pour les masses-tests
+dont `P` est un corps changé ; après `set_contact_props` ou `apply` d'une masse-test, examen de cette particule seule.
+Les survenues de ces entrées ont l'instant `t_e` et passent après l'événement qui les cause (clé de simulation, ADR-0023
+point 4).
+
+**Tests d'abord** :
+
+| # | Test | Critère |
+|---|---|---|
+| h1 | EF-29b de bout en bout : survol à 0,9 `a_fluide` → un `tidal-warning` ; à 1,1 → aucun | Exact (validation.md § Collisions) |
+| h2 | Franchissement puis impact (masse-test en approche, A2 cas 2) → aucun avertissement, rapport d'impact avec `impact-tidal-disruption-not-simulated` | Exact |
+| h3 | Créée en s'éloignant sous `a_fluide` (A2 cas 1) ; propriétés posées par `modify-body` à `t_e` (A2 cas 3) | Un avertissement à `t_e` |
+| h4 | `modify-body` GM de la Terre × 9 000 : la Lune passe sous `a_fluide` | Un avertissement à `t_e` (R-2 b) |
+| h5 | Sortie puis retour → deux avertissements ; retour arrière avant l'entrée → avertissement retiré puis redétecté, même époque et charge | Exact (ADR-0021 règle 8) |
+| h6 | 1 et 6 fils, tranches 1 j et 1 an | Mêmes avertissements, même hachage |
 
 **Fin.** `cargo nextest run -p pandora-world -p pandora-content --locked`, clippy, fmt.
 
@@ -676,18 +753,34 @@ référence (médiane de 10, `#[ignore]`), entrée du suivi « coût des impacts
 |---|---|---|
 | EF-21 | P6d1, P6c1, P6d2 | e1, e2, c6, f3 |
 | EF-22 | P6d1 | e3 (`TOL-29`) |
-| EF-23 | P6d1, P6d2 | e4, e5, f1 (`TOL-24`) |
-| EF-24 | P6b, P6c1, P6c2, P6d2 | b1 à b5, c1 à c5, d1, d5, f2 |
-| EF-25 | P6c2 | d2, d4, d6, d8 (`TOL-21`), d3 (`TOL-23`) |
-| EF-26 | P6a, P6c2 | a1 (`TOL-22`), d1 |
-| EF-27 | P6a | a2 (`TOL-25`), a3, a5 |
-| EF-28 | P6a | a3 (`TOL-26`), a4 (`TOL-32` à `TOL-34`), a5 |
+| EF-23 | P6d1, P6d2 | e4, e5, e8 à e10, f1 (`TOL-24`) |
+| EF-24 | P6b, P6c1, P6c2, P6d2 | b1 à b5, b12, c1 à c5, c10 (`TOL-54`), d1, d5, f2 |
+| EF-25 | P6c2, P6d1 | d2, d4, d6, d8, d16 (`TOL-21`), d3 (`TOL-23`), e11 |
+| EF-26 | P6a, P6c2 | a1 (`TOL-22`), a9, d1 |
+| EF-27 | P6a | a2 (`TOL-25`), a3, a5, a9 |
+| EF-28 | P6a | a3 (`TOL-26`), a4 (`TOL-32` à `TOL-34`), a5, a9 |
 | EF-29 | P6a | a3, a7 |
-| EF-29b | P6a, P6e1, P6e2 | a6, e-tests de P6e1, P6e2 |
-| CA-43 | P6d1, P6d2 | e1 à e5, f1 |
-| CA-44 | P6a, P6b, P6c2, P6d2, P6e2 | a1 à a7, d1 à d8, f2, P6e2 |
+| EF-29b | P6a, P6e1, P6e2 | a6, g1 à g8, h1 à h6 |
+| CA-43 | P6d1, P6d2 | e1 à e5, e8 à e10, f1 |
+| CA-44 | P6a, P6b, P6c2, P6d2, P6e2 | a1 à a9, d1 à d8, d16, f2, h1 à h6 |
 | CA-45 | P6f | § 6.1 |
 | CA-23 (P6) | P6f | § 6.2, `p6f_determinism.rs` |
+
+**Cas de validation.md § Lot P6 (22)** :
+
+| Cas | Test | Cas | Test |
+|---|---|---|---|
+| A1-1 Lune, Soleil, paire massive | c1, c10 | A3-1 masse-test 10²⁴ kg sur la Lune | a9, d16 |
+| A1-2 paire translatée de 6 000 au | c10 | A3-2 étoile 2 M☉ sur le Soleil | a9, d16 |
+| A1-3 bissection à 9 × 10⁹ s | b12 | A3-3 deux massifs de même μ | d16 |
+| A2-1 créée en s'éloignant | g2, h3 | A3-4 échange des rôles, bits égaux | a9 |
+| A2-2 créée en approche, impact | g3, h2 | A4-1 domaine Lune / Terre | e4 |
+| A2-3 propriétés posées à `t_e` | g4, h3 | A4-2 rétropropagation à travers la Terre | e8 |
+| A2-4 `μ_S` = 0,2 μ_P non éligible | g5 | A4-3 repli de `ê₁` | e9 |
+| A2-5 `q` sous `μ_P` contre `μ_P + μ_S` | g6, a6 | A4-4 sous `v_lib` mutuelle | e10 |
+| A2-6 valeurs de `a_fluide` | a6 | A4-5 projectile massif à 2 `v_lib` | e10 |
+| A5-1 masse d'impact Eros, `G × m`, inconnue | d6, a7 | A5-2 `modify-body` `mass` sur Eros | e11 |
+| A5-3 `mass` et `gm` ensemble | e11 | EF-14 état à `t_e` exact (rappel) | tests P5 existants |
 
 ## 8. Risques et points de revue
 
@@ -697,10 +790,12 @@ référence (médiane de 10, `#[ignore]`), entrée du suivi « coût des impacts
 | Limiteur massif déclenché dans une scène nominale | b8 ; calcul : Terre–Lune `2 R_cap` ≈ 1,6 × 10⁵ km contre `b_lin` ≈ 3,8 × 10⁵ km |
 | Boucle infinie (contact au départ jamais consommé, impact ignoré) | Garde `ImpactFailed` ; `MAX_CONTACT_ITERATIONS` ; d14 |
 | Cadence qui change les bits (balayage jusqu'à `t` variable) | c5, d13, f2 (`t_c` bit à bit) |
-| Impact qui coupe 10⁴ masses-tests (écart `TOL-50`, ≈ 57 ms à 6 fils, indicatif) | § 6.3 ; signalé à l'owner via ADR-0023 |
+| Impact qui coupe 10⁴ masses-tests (écart `TOL-50`, ≈ 57 ms à 6 fils, indicatif) | § 6.3 ; accepté avec ADR-0023 (D63), suivi « coût des impacts » |
 | Tests existants dont un scénario franchit désormais un contact (Lune × 1000 avec rayon à densité constante, Soleil × 10) | Revue de chaque test qui intègre au-delà du péricentre ; attendu modifié seulement avec justification |
 | `EventId` de simulation non reproductible pris pour un défaut | Tests sur époque, type, charge, rapport (d9) |
-| Bac à sable de visée lent à chaque rejeu | `AIM_SPAN_MAX_S` ; mesurer dans f5 |
+| Bac à sable de visée lent à chaque rejeu (marche arrière, puis vérification en marche avant, A4) | `AIM_SPAN_MAX_S` ; mesurer dans f5 |
+| Visée qui réussit dans le bac à sable et rate dans le monde (écart chaotique `TOL-50`, coupes du massif entre `t_s` et `t_i`) | f1, f2 sur la scène réelle ; hors domaine de `TOL-24` le monde décide (modele-dynamique.md § Domaine) |
+| Paire mal classée par la prédiction de Roche à deux corps (`|q − (R_P + R_S)|` sous ~10⁻³ relatif) | Accepté en R1 (impacts.md § Règle sans état) ; les deux messages peuvent apparaître |
 | `sim` modifié pendant qu'un autre agent compile `world` | Worktrees (§ 5) |
 | Seconde étoile : aucune lumière ni 1PN (limite R1) | Documenté ; rendu hors lot |
 
@@ -720,9 +815,9 @@ référence (médiane de 10, `#[ignore]`), entrée du suivi « coût des impacts
 - **`workspace-e1.1.md`** : fichiers ajoutés (`impact/{geometry,targets,report}.rs`, `events/tidal_warning.rs`,
   `testmass/{contact,propagator_events,propagator_snapshot}.rs`, `sim/{tidal,aim}.rs`, `events/aim.rs`,
   `region/{nbody_snapshot,nbody_contacts}.rs`, `world_{advance,contacts,aim}.rs`), `spawned.rs` retiré, propriétaires P6.
-- **`docs/physics/`** (astrophysicist) : masses-tests-pas-decouples.md § 8 règle 5 (surface → contact) ;
-  evenements-corps-massifs.md § 5.2 (O-2 levé) ; modele-dynamique.md (rôles de l'impact, `ê`, plage de visée, marge de
-  confirmation) ; impacts.md § Roche (règle sans état) ; masses-tests-donnees.md § 2.2 (Q1).
+- **`docs/physics/`** (astrophysicist) : A1 à A5 déjà écrites (2026-11-11). Restent : masses-tests-pas-decouples.md
+  § 8 règle 5 (surface → contact) ; evenements-corps-massifs.md § 5.2 (O-2 levé) ; modele-dynamique.md, tableau des
+  événements : « Modifier le rayon / position » disent déjà « impact à `t_e` » (cohérent).
 - **`STATUS.md`, `SUIVIS.md`** (orchestrateur) : reports clos, suivi « coût des impacts », clés i18n pour U3.
 
 ## 10. Clés i18n à enregistrer en U3
@@ -735,6 +830,8 @@ Titres : `event-report-impact`, `event-report-spawn`, `event-report-tidal`. Gran
 `-partial-accretion`, `-cratering`, `-hit-and-run`, `-erosion`, `-super-catastrophic`, `-gaseous-out-of-domain`,
 `impact-regime-estimated-not-simulated`, `impact-atmosphere-not-modelled`, `impact-icy-target-extrapolation`,
 `impact-grazing-unreliable`, `impact-out-of-ls-calibration`, `impact-crater-not-applicable-{no-solid-surface,giant,regime,
-larger-than-target,unknown-mass}`, `impact-estimate`, `impact-tidal-disruption-not-simulated`, `impact-mass-unknown`.
-Erreurs : `event-aim-unavailable`, `event-aim-failed`, `world-impact-failed`, `world-simulation-event-imported` ; retrait
+larger-than-target,unknown-mass}`, `impact-estimate`, `impact-tidal-disruption-not-simulated`, `impact-mass-unknown`,
+`impact-survivor-lighter` (A3), `spawn-aim-massive-projectile-approximate` (A4).
+Erreurs : `event-aim-unavailable`, `event-aim-failed` (avec motifs : autre corps touché d'abord, contact hors tolérance,
+aucun contact, vitesse sous la libération mutuelle), `world-impact-failed`, `world-simulation-event-imported` ; retrait
 de `world-event-overlap`.

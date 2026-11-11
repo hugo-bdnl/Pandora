@@ -1,6 +1,6 @@
 # Modèle dynamique
 
-_Version : 2026-10-11, complété le 2026-10-23 (indice du primaire dans `sim`, lot P1) et le 2026-11-04 (événements sur un corps massif, lot P5b ; bornes de GM, décisions O-1 et D55). Décisions d'entrée (non rediscutées) : Newton N-corps + correction 1PN du Soleil, IAS15 par défaut
+_Version : 2026-10-11, complété le 2026-10-23 (indice du primaire dans `sim`, lot P1) et le 2026-11-04 (événements sur un corps massif, lot P5b ; bornes de GM, décisions O-1 et D55) et le 2026-11-11 (lot P6 : confirmation d'un contact après la coupe, domaine du tir visé, questions A1 et A4). Décisions d'entrée (non rediscutées) : Newton N-corps + correction 1PN du Soleil, IAS15 par défaut
 derrière l'interface `Integrator` (ADR-0002, ENF-10), détection de collision continue, événements appliqués entre deux
 pas (ADR-0005), SI float64, TDB, ICRF barycentrique (ADR-0003)._
 
@@ -227,6 +227,65 @@ moyens). Trois éléments, tous obligatoires :
 - Ce que la détection ignore : formes non sphériques, rotation, atmosphère (le contact est au rayon moyen solide ou au
   niveau 1 bar pour les planètes géantes, à la photosphère pour le Soleil).
 
+### Confirmation d'un contact après la coupe (lot P6, question A1, 2026-11-11)
+
+Règle 5 d'ADR-0009 précisée par ADR-0023 point 2. **Verdict : confirmé** (les trois valeurs). Seule la justification
+de la marge de 1 m change : elle ne vient pas de `TOL-37`.
+
+| Élément | Valeur retenue | Justification |
+|---|---|---|
+| Critère de confirmation à `t_c` | `d_exact(t_c) ≤ (R_i + R_j)(1 + 10⁻⁹) + 1 m` | Voir ci-dessous. Une paire au-delà « disparaît » : la simulation repart de la coupe sans impact |
+| Contact antérieur retenu | s'il précède `t_c` de plus de `10⁻⁶ s` (`CONTACT_TIME_TOLERANCE_S`) | Égal à la tolérance de la bissection, voir ci-dessous |
+| Itérations | 8 au plus ; à la huitième, confirmer avec le même critère ce qui est en contact à `t` | Garde-fou, voir ci-dessous |
+| Bissection | s'arrête aussi quand l'intervalle ne peut plus être coupé (`mid == lo` ou `mid == hi`) | Règle ajoutée, voir « Domaine en temps » |
+
+**D'où vient l'écart entre la détection et la coupe.** La détection lit la sortie dense (polynômes du pas massif et du
+sous-pas de la masse-test). La coupe refait le pas massif de son début jusqu'à `t_c` (`step_to`) et repropage les
+masses-tests jusqu'à `t_c` (`propagate_exact_to`). Jusqu'au pas coupé, les deux trajectoires sont identiques. L'écart
+`δ = d_coupe(t_c) − d_dense(t_c)` ne contient donc que deux choses : l'erreur de la sortie dense à l'intérieur d'un
+seul pas, et l'arrondi des coordonnées barycentriques. `TOL-37` ne s'applique pas ici : il mesure l'erreur accumulée
+contre la solution de Kepler sur 100 ans.
+
+**Mesure** (2026-11-11, `pandora-sim` à `41c694a`, sonde hors dépôt dans une crate Rust à part qui dépend de
+`pandora-sim` ; scène Soleil + Terre à 1 au + Lune à 384 400 km, 1PN, ε = 10⁻⁹ ; `t_c` trouvé par bissection jusqu'à la
+précision machine sur la sortie dense, puis coupe exacte par le code de production) :
+
+| Cas | Pas qui contient `t_c` | `|δ|` maximal |
+|---|---|---|
+| 108 tirs de masse-test sur la Lune (2,4 à 70 km s⁻¹, `b` de 0 à 0,9) | pas massif de 86 817 à 99 700 s | 5,7 × 10⁻⁵ m |
+| 9 chutes de masse-test dans le Soleil (périhélie 0 ; 0,5 et 0,9 R☉ ; 610 à 617 km s⁻¹ ; **aucun limiteur sur le primaire**) | sous-pas naturel PRS23 | 1,2 × 10⁻⁷ m |
+| 4 paires massives (corps de GM 0,1 GM_Terre sur la Terre, 3 à 20 km s⁻¹, **sans limiteur massif**) | pas massif de 51 à 75 s | 2,5 × 10⁻⁵ m |
+| Mêmes 4 paires, scène translatée de 30 / 1 000 / 6 000 au | idem | 1,05 × 10⁻³ / 3,0 × 10⁻² / 0,125 m |
+
+Lecture : `|δ|` reste sous 1,9 ulp de la plus grande coordonnée en jeu (ulp à 1 au : 3,05 × 10⁻⁵ m ; à 30 au :
+9,8 × 10⁻⁴ m ; à 6 000 au : 0,125 m). La part due à l'intégration reste sous 1,2 × 10⁻⁷ m, même avec des sous-pas
+naturels non limités, à 617 km s⁻¹. **L'écart vient de l'arrondi des positions, pas de la dynamique.**
+
+**Marge de 1 m.** La borne des positions est `|r| ≤ 10¹⁵ m` ([§ Bornes physiques](#bornes-physiques-des-saisies)), où un
+ulp vaut 0,125 m (calcul : 2⁻³ m pour 2⁴⁹ ≤ 10¹⁵ < 2⁵⁰). Donc 1 m = 8 ulp à la borne, soit plus de 4 fois l'écart
+mesuré dans tout le domaine. Le terme relatif `10⁻⁹ (R_i + R_j)` reprend le critère d'arrêt de la bissection et ne gêne
+pas : il est inutile mais inoffensif. Conséquence physique d'une confirmation à 1 m : un contact déclaré au plus à 1 m
+de la surface, négligeable devant l'incertitude des rayons (Lune : ± 0,1 km, [constantes.md](constantes.md)). Un
+contact qui « disparaît » est une paire rasante à mieux que 1 m. Tolérance de test : `TOL-54`.
+
+**Seuil de 10⁻⁶ s.** La bissection rend le côté « contact », donc chaque instant détecté se situe entre le vrai
+franchissement `c` et `c + 10⁻⁶ s`. Prenons deux détections du même contact, l'une sur les polynômes d'origine (`t₁`),
+l'autre sur les polynômes coupés (`t₂`). Si `t₂ < t₁ − 10⁻⁶ s`, alors `c₂ ≤ t₂ < t₁ − 10⁻⁶ ≤ c₁`, donc
+`c₂ < c₁` strictement : le bruit de la bissection seul ne peut pas déclencher de reprise. Le décalage réel d'un
+franchissement vaut `δ / v_r` (`v_r` : vitesse radiale), soit moins de 10⁻⁷ s pour `δ` ≤ 6 × 10⁻⁵ m et `v_r` ≥ 600 m s⁻¹.
+Une reprise n'arrive donc que sur un vrai contact plus précoce (une autre particule, cas c2 de P6c1), ou sur un contact
+presque tangent.
+
+**Huit itérations.** Chaque reprise exige un franchissement strictement antérieur. Avec les écarts ci-dessus, plus
+d'une reprise suppose une suite de contacts distincts de plus en plus précoces. Le plafond ne borne que ce cas
+pathologique. **Non mesuré** : le nombre d'itérations atteint en pratique. `ContactResolution::iterations` le rend ;
+le test c2 de P6c1 doit l'afficher.
+
+**Domaine en temps.** Le temps interne est en secondes TDB depuis J2000 ([README](README.md)), en f64. Un ulp de `t`
+reste ≤ 10⁻⁶ s tant que `|t| < 2³³ s ≈ 8,6 × 10⁹ s` (vers l'an 2272). À la fin de la plage E1.1 plus 100 ans (2176,
+`t ≈ 5,4 × 10⁹ s`), un ulp vaut 9,5 × 10⁻⁷ s : la bissection atteint encore 10⁻⁶ s, mais à un ulp près. D'où la règle
+d'arrêt `mid == lo || mid == hi`, qui évite une boucle infinie au-delà de cette borne.
+
 ## Application des événements
 
 Règles communes (EF-14, ADR-0005) ; pour un corps massif, procédure complète, cas limites et tests :
@@ -305,6 +364,79 @@ forces, même intégrateur), sans toucher l'état principal.
    [validation.md](validation.md#kepler-à-deux-corps)), très inférieure à `R_T` : avec `b_vis ≤ 0,9`, l'impact est certain.
 
 Limite : IAS15 adaptatif n'est pas exactement réversible ; la marge `1 − b_vis ≥ 0,1` couvre l'écart.
+
+### Domaine du tir visé et tenue de `TOL-24` (lot P6, question A4, 2026-11-11)
+
+**Verdict : confirmé avec modification.** La plage d'un an et `b_vis ∈ [0 ; 0,9]` sont confirmées. Quatre points
+changent : vitesse de libération mutuelle, construction de `ê₁` dans le cas de repli, vérification en marche avant, et
+domaine d'un projectile massif.
+
+| Élément | Règle retenue |
+|---|---|
+| Durée | `0 < t_i − t_s ≤ 1 année julienne` (31 557 600 s) |
+| Vitesse d'impact | `v_imp ≥ v_lib = √(2 (μ_T + μ_p,dyn) / (R_T + R_p))`, où `μ_p,dyn` = 0 pour une masse-test (sans gravité, EF-03) et `G m` pour un projectile massif (≥ 10¹⁶ kg). Refus en dessous. Raison : sous `v_lib`, l'orbite relative à deux corps est liée et son périastre est sous la surface ; la rétropropagation repasserait dans la cible |
+| Paramètre d'impact | `b_vis ∈ [0 ; 0,9]`, donc `θ_C = arccos b_vis ≥ 25,8°` ; les impacts plus rasants ne se visent pas |
+| Direction | `û` unitaire (direction de la vitesse relative au contact). `ê₁ = unit(ẑ × û)`, avec `ẑ` le troisième axe du repère de la région (ICRF). **Repli** si `|ẑ × û| < 10⁻³` : `ê₁ = unit(x̂ − (x̂·û) û)`, et non `x̂` seul. `x̂` n'est perpendiculaire à `û` qu'à 10⁻³ près : sans Gram–Schmidt, `|−√(1−b²) û + b ê|` s'écarte de 1 d'au plus `b √(1−b²) × 10⁻³` ≈ 5 × 10⁻⁴, soit la moitié de l'écart de départ de 10⁻³. Ensuite `ê₂ = û × ê₁` et `ê = cos φ ê₁ + sin φ ê₂` |
+| Point de départ | `n̂ = −√(1 − b²) û + b ê`, vecteur unitaire avec `|û × n̂| = b` ; `r_p = r_T + (1 + 10⁻³)(R_T + R_p) n̂` ; `v_p = v_T + v_imp û` |
+| **Vérification en marche avant (ajout)** | Après `propagate_back_to(t_s)`, le bac à sable propage le projectile vers l'avant, depuis l'état obtenu, sur les mêmes polynômes massifs, avec la détection de contact (P6b). Visée acceptée si le premier contact est avec la cible et si `|t_c − t_i| ≤ TOL-24`. Sinon : `AimFailed` (`event-aim-failed`) avec le motif (autre corps touché d'abord, contact hors tolérance, aucun contact). Coût : une particule sur au plus un an, faible devant le bac à sable massif (**NON MESURÉ**) |
+| Projectile massif | `TOL-24` n'est garanti que si `μ_p ≤ 10⁻⁴ μ_T`. Au-delà, le tir est accepté avec l'avertissement `spawn-aim-massive-projectile-approximate` : le bac à sable traite le projectile comme une masse-test et ignore son attraction sur la cible |
+
+**Mesures** (2026-11-11, même sonde et même scène que `TOL-54` : Soleil, Terre, Lune ; contact placé à `t_i`,
+rétropropagé par le chemin masse-test de production, puis propagé vers l'avant ; R_p = 10 m ; directions tirées
+uniformément sur la sphère, générateur congruentiel, graine consignée dans la sonde). Écart relevé : `|t_c − t_i|`,
+avec `t_c` trouvé par bissection sur la sortie dense.
+
+| Cible, vitesse | Durées 10 / 30 / 100 / 182 / 365,25 j, 150 tirs par case, `b` ∈ {0 ; 0,5 ; 0,9} | Résultat |
+|---|---|---|
+| Lune, `v_imp/v_lib` = 1,5 ; 2 ; 3 ; 5 | 3 000 tirs | `TOL-24` tenu pour tous ; `|t_c − t_i|` ≤ 1,12 s, égal à l'écart de départ `Δt₀` (ci-dessous) à 10⁻³ s près ; 1 rétropropagation traverse la Terre (1,5 `v_lib`, 30 j) |
+| Lune, 20 et 70 km s⁻¹ (8,4 et 29 `v_lib`) | 54 tirs (10, 100, 365 j) | aucun échec ; `|t_c − t_i|` ≤ 0,20 s |
+| Lune, `v_imp/v_lib` = 1,2 | 750 tirs | `TOL-24` tenu pour tous les tirs aboutis ; **14 rétropropagations traversent un autre corps** |
+| Lune, `v_imp/v_lib` = 1,0001 | 750 tirs | 11 traversées ; à 182 j, 1 tir à 22 s ; à 365 j, **13 tirs au-delà de 10 s** (jusqu'à 187 s) et 4 qui ratent la fenêtre de ± 600 s |
+| Terre, `v_imp/v_lib` = 1,0001 à 5 | 4 500 tirs | aucun échec ; `|t_c − t_i|` ≤ 1,31 s |
+
+Les 26 traversées (11 à 1,0001 `v_lib`, 14 à 1,2, 1 à 1,5) se répartissent en 21 par la Terre et 5 par la Lune
+elle-même (rayon de détection réduit dans la sonde pour laisser passer la trajectoire). Ce sont des conséquences
+physiques, pas des erreurs numériques : dans la simulation réelle, le projectile frapperait d'abord l'autre corps, ou
+la cible plus tôt. La vérification en marche avant transforme ces cas en `AimFailed`.
+
+**Écart de départ.** L'écart de `10⁻³ (R_T + R_p)` vers l'extérieur retarde le contact de
+`Δt₀ = 10⁻³ (R_T + R_p) / (v_imp √(1 − b²))` (calcul ; la gravité sur 1,7 km est négligée). Pour `b ≤ 0,9` et
+`v_imp ≥ v_lib`, on a `Δt₀ ≤ 2,29 × 10⁻³ √(3 / (8π G ρ̄))` (ρ̄ : densité moyenne de la cible, car `R / v_lib = √(3/(8πGρ̄))`).
+Valeurs : Lune 1,68 s, Terre 1,31 s ; 3,07 s à 1 000 kg m⁻³ ; 3,70 s à 687 kg m⁻³ (Saturne, la cible réelle la moins
+dense) ; 4,34 s à 500 kg m⁻³. Les valeurs mesurées le confirment (1,679 s ; 1,308 s).
+
+**Projectile massif** (même scène, Lune, `b` = 0,5, projectile ajouté comme corps massif dans une intégration IAS15
+vers l'avant, état de départ du bac à sable à masse-test) :
+
+| `μ_p/μ_T` | 20 km s⁻¹, 10 et 100 j | 1,1 `v_lib`, 10 et 100 j | 2 `v_lib`, 10 et 100 j |
+|---|---|---|---|
+| 10⁻⁸ à 10⁻⁶ | écart inchangé à 10⁻⁴ s | — | — |
+| 10⁻⁴ | 0,1 ms | −0,92 et −0,74 s (contre +0,77 s en masse-test) | +0,38 et +0,37 s |
+| 10⁻³ | — | **−12,3 et −17,1 s** | −0,08 et −0,12 s |
+| 10⁻² | +0,048 et +0,030 s | **+24,7 et −151 s** | −4,1 et −5,6 s |
+| 10⁻¹ | — | **−671 et −931 s** | **−38 et −57 s** |
+
+Un météore ou un astéroïde de 10¹⁶ kg (`μ_p` = 6,7 × 10⁵ m³ s⁻²) vaut 1,4 × 10⁻⁷ μ_Lune et 4,9 × 10⁻⁵ μ_Pallas (GM de
+[constantes.md](constantes.md)), donc tout tir de corps créé près du seuil reste dans le domaine. Une planète visée en
+sort.
+
+**Domaine où `TOL-24` est établi.** Projectile masse-test ou `μ_p ≤ 10⁻⁴ μ_T` ; `t_i − t_s ≤ 1 an` ; et :
+- cible en orbite autour du primaire (Terre mesurée) : `v_imp ≥ v_lib` ;
+- cible satellite d'un corps non primaire (Lune, seul cas de R1) : `v_imp ≥ 1,5 v_lib`. Critère physique : avec
+  `v∞ = √(v_imp² − v_lib²) ≥ v_orb,S + v_lib,P(a_S)`, le projectile n'est lié à la planète dans aucune direction, donc il
+  ne peut pas la rencontrer de façon répétée. Pour la Lune : 1 018 + 1 440 m s⁻¹, soit `v_imp ≥ 3 419 m s⁻¹ = 1,44 v_lib`
+  (calcul, GM de [constantes.md](constantes.md)).
+
+Hors de ce domaine, le tir reste valide et physique (la marche avant du monde décide), mais `TOL-24` n'est pas
+garanti : la vérification en marche avant écarte la plupart des échecs, sauf l'amplification chaotique de l'écart entre
+le massif du bac à sable et celui du monde (`TOL-50`, 1,5 × 10⁻³ m à + 1 an).
+
+**Ce que la mesure ne couvre pas** (à établir en P6d1 e4 et P6d2 f1, f2, sur la scène réelle à 14 corps) : le bac à
+sable réel (massif relancé à `t_e`, limiteur massif actif), les cibles Mars et Jupiter, les rencontres avec les autres
+planètes, les coupes du massif du monde entre `t_s` et `t_i`. Les échantillons tirés des tests f1 et f2 sont dans le
+domaine (Lune à 20 km s⁻¹ = 8,4 `v_lib`). Un tirage refusé par `AimFailed` (probabilité estimée ~10⁻⁴ par tir à
+20 km s⁻¹, d'après l'angle solide de la Terre vu de la Lune, **estimation**) est consigné et remplacé par le tirage suivant
+du générateur. Le test reste déterministe.
 
 ## Régions analytiques et figées (ENF-22, ADR-0013, lot P7)
 

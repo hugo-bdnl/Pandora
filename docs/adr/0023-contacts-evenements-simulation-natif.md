@@ -1,7 +1,7 @@
 # ADR-0023 : Contacts et événements de simulation dans le monde natif
 
-- Statut : Proposé
-- Décideurs : owner (Hugo), solution-architect ; à relire : physics-dev, astrophysicist, qa-engineer
+- Statut : Accepté (2026-11-11, D63)
+- Décideurs : owner (Hugo), solution-architect ; relu par l'astrophysicist (réponses A1 à A5, 2026-11-11)
 - Portée : précise ADR-0009 règle 5 (contact le plus précoce et rejet), ADR-0021 règle 8 (événements de simulation),
   ADR-0022 point 6 (vocabulaire : point de synchronisation) et point 7 (contraintes pour P6), ADR-0005 (pureté
   d'`apply`). Plan d'exécution : [plan-p6.md](../architecture/plan-p6.md).
@@ -32,7 +32,7 @@ d'un événement de simulation vient du même compteur que celui de l'utilisateu
 | | B. Clé `(époque, origine, seq)` | Explicite | Change `EventKey`, le journal et l'export |
 | Tir visé (EF-23) | **A. Résolu à l'application par `StateLookup::aimed_state` (bac à sable déterministe)** | Charge = intention ; rejeu et export robustes ; noyau générique | Coût du bac à sable à chaque rejeu (≈ 13 ms par an de visée, indicatif, **NON VÉRIFIÉ**) |
 | | B. Résolu par l'hôte avant la saisie, état figé dans la charge | Pas de calcul au rejeu | Hôte couplé au format `spawn-body` ; journal dépendant du moment de la saisie |
-| Roche (EF-29b) | **A. Sans état : à l'entrée sous `a_fluide`, avertissement si le périastre osculateur à deux corps dépasse `R_t + R_p`, sinon mention dans le rapport d'impact** | Aucun état par paire ; déterministe ; une alerte par entrée | Prédiction à deux corps (perturbations ignorées sur la branche entrante) |
+| Roche (EF-29b) | **A. Sans état : à l'entrée sous `a_fluide`, avertissement sauf contact prévu (approche et périastre osculateur à deux corps ≤ `R_P + R_S`), sinon mention dans le rapport d'impact** | Aucun état par paire ; déterministe ; une alerte par entrée | Prédiction à deux corps (perturbations ignorées sur la branche entrante) |
 | | B. État par paire (entrée en attente, décision au périastre ou à la sortie) | Exact | Mémoire 10⁴ × n paires, dans le snapshot |
 
 Sources : ADR-0005, 0009, 0021, 0022 ; [modele-dynamique.md](../physics/modele-dynamique.md) § Détection de collision
@@ -49,8 +49,10 @@ continue et § Tir visé ; [impacts.md](../physics/impacts.md) § Limite de Roch
 2. **Résolution (règle 5).** `resolve_contact(t_c)` : coupe exacte du massif à `t_c`, masses-tests reprises au début du
    bloc (ou du dernier point de synchronisation) et propagées jusqu'à `t_c` avec détection ; un contact antérieur de
    plus de 10⁻⁶ s fait reprendre la région à l'instant d'avant et recommencer à ce contact ; sinon les paires dont la
-   distance exacte à `t_c` est ≤ `(R_i + R_j)(1 + 10⁻⁹) + 1 m` sont confirmées (marge à confirmer par l'astrophysicist),
-   les autres « disparaissent » et la région repart de la coupe. Huit itérations au plus.
+   distance exacte à `t_c` est ≤ `(R_i + R_j)(1 + 10⁻⁹) + 1 m` sont confirmées (1 m = 8 ulp à `|r|` = 10¹⁵ m, `TOL-54`),
+   les autres « disparaissent » et la région repart de la coupe. Huit itérations au plus. La bissection s'arrête aussi
+   quand l'intervalle ne se coupe plus (`t_mid == t_lo` ou `t_mid == t_hi`). Source :
+   [modele-dynamique.md § Confirmation d'un contact après la coupe](../physics/modele-dynamique.md).
 3. **Points de synchronisation** (complète ADR-0022 point 6) : borne de bloc, instant d'événement `Massif`, instant de
    contact résolu, instant d'un contact massif–massif détecté en avance. Tous sont des fonctions de l'état et du journal.
 4. **Événements de simulation.** Enveloppe d'origine `Simulation`, `EventId` du compteur du monde, `seq` =
@@ -60,9 +62,11 @@ continue et § Tir visé ; [impacts.md](../physics/impacts.md) § Limite de Roch
    physiques limites (masse inconnue, bornes du résultat) sont traités par le type d'événement, qui retombe sur une
    absorption sans transfert.
 5. **Visée.** `StateLookup` gagne `aimed_state(&AimQuery)` (défaut : refus) ; le monde l'implémente par un bac à sable
-   massif de `t_e` à `t_i`, puis la masse-test propagée en arrière sur ses polynômes (`propagate_back_to`). Fonction pure
-   de l'état à `t_e` et de la requête.
-6. **Roche** : règle A ; un objet créé ou déplacé dans la zone compte comme une entrée.
+   massif de `t_e` à `t_i`, puis la masse-test propagée en arrière sur ses polynômes (`propagate_back_to`), puis
+   vérifiée en marche avant dans le même bac à sable (échec : `AimFailed`, l'événement est ignoré avec son motif).
+   Fonction pure de l'état à `t_e` et de la requête. Domaine : modele-dynamique.md § Domaine du tir visé.
+6. **Roche** : règle A (impacts.md § Règle sans état, R-1 à R-4) ; un objet créé, déplacé, ou dont le GM ou le rayon
+   change, s'il se trouve dans la zone, compte comme une entrée.
 
 ## Conséquences
 - Plus facile : un seul chemin d'impact (événement `impact` journalisé, classe calculée sur les `Change`) ; levée du
@@ -70,6 +74,7 @@ continue et § Tir visé ; [impacts.md](../physics/impacts.md) § Limite de Roch
 - Plus difficile : `NBodyRegion` porte la détection, l'arrêt de production et la résolution ; trois fichiers déjà au-delà
   de 800 lignes (`propagator.rs`, `nbody.rs`, `world.rs`) sont découpés d'abord, sans changement de comportement.
 - Risques : chaque impact coupe toutes les masses-tests (écart `TOL-50`, ≤ 2 blocs de calcul ≈ 57 ms à 6 fils,
-  indicatif) ; la marge de 1 m et la prédiction de Roche attendent l'avis de l'astrophysicist ; un événement de
-  simulation change d'`EventId` après un retour arrière (le hachage D7 n'en dépend pas, les tests comparent époque,
-  type, charge et rapport).
+  indicatif, suivi « coût des impacts ») ; la prédiction de Roche à deux corps peut mal classer une paire rasante (accepté
+  en R1, impacts.md) ; un tir visé en dehors du domaine de `TOL-24` reste valide mais sans garantie de délai ; un
+  événement de simulation change d'`EventId` après un retour arrière (le hachage D7 n'en dépend pas, les tests comparent
+  époque, type, charge et rapport).
