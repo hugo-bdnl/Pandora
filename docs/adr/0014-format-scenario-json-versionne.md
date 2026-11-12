@@ -29,6 +29,17 @@ déjà dans la pile (option `float_roundtrip`).
    `epoch_tdb_s`, type, version de schéma, charge utile), vue (optionnelle). **Ni l'état initial ni les objets
    créés ne sont recopiés** : l'état est reconstruit depuis `data/` à T0, les objets créés par rejeu de leurs
    événements d'apparition (une seule source de vérité, pas de contrôle de cohérence à écrire).
+
+   **Amendement (2026-11-13, lot P8, accepté le 2026-11-13, D65).** Le format v1 ajoute : `present_tdb_s` (date
+   affichée à l'export, dans [`t0_tdb_s`, fin de plage]) ; `test_mass_set` (`"full"`, `"sample"` ou `null`, jeu de
+   masses-tests dont le monde a été construit ; l'import charge ce jeu, sans repli) ; empreintes écrites
+   `{ "path", "sha256": "<hex>" }`. `build_id` vide = fichier non lié à un build (aucun avertissement « autre
+   build »). Les régions exportées sont celles de l'ancre ; `settings.solar_1pn` vaut `true` en E1.1. Bornes :
+   `MAX_EVENTS` = 10 000, 64 empreintes, 64 générateurs, 64 régions, textes de 256 caractères au plus.
+   `World::from_scenario` reçoit un `SolarBuild` et rend les avertissements ; `World::to_scenario` reçoit les
+   métadonnées que le monde ne connaît pas. Le fuzz de `scenario::parse` est un fuzzer à mutations sans dépendance,
+   dans un test (`cargo-fuzz` exige une toolchain nightly) ; règle de migration : plan-p8.md § 2.1. Le chargement
+   reprend à `present_tdb_s` (D64).
 2. Import, dans cet ordre, sur le fil de simulation (jamais celui du rendu) :
    - taille : EF-32 « 5 Mo » = `MAX_BYTES` = 5 × 10⁶ octets ; lecture par `take(MAX_BYTES + 1)`, plus de `MAX_BYTES`
      octets lus → refus (tests aux bornes `MAX_BYTES` accepté, `MAX_BYTES + 1` refusé) ;

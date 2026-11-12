@@ -77,7 +77,11 @@ GitHub avertit au-delà de 50 Mio par fichier, bloque au-delà de 100 Mio et rec
   les tests `cargo nextest` lisent l'échantillon **explicitement** (jamais `full/`, présent ou non), un test vérifie
   que l'échantillon est un sous-ensemble bit à bit du jeu complet quand on lance la vérification de `tools/data/`.
 - Risques : livrer un échantillon (bloqué par le point 5) ; dérive du format entre Python et Rust (fichier de
-  référence commun testé des deux côtés) ; `InitialConditions.digests` porte les empreintes des `.bin`, donc un
-  scénario rejoué sur une autre génération est détectable (ADR-0014, ENF-08).
+  référence commun testé des deux côtés) ; `InitialConditions.digests` porte les empreintes de `sources.json`, de
+  `bodies.json`, des fichiers d'éphémérides lus (année de T0 et années des nœuds de départ de la dérivation des
+  masses-tests), de l'index et du `.bin` de l'année de T0. Le monde les conserve (`World::data_digests`),
+  `to_scenario` les exporte et `from_scenario` les compare chemin par chemin : un écart donne l'avertissement
+  `DataDigestMismatch`, jamais un refus (ADR-0014 point 3). _(Amendé le 2026-11-13, lot P8, D65 : avant P8, ces
+  empreintes n'étaient lues par aucun code.)_
 - À l'acceptation : la ligne d'ADR-0004 dans `README.md` reçoit « remplacé en partie par ADR-0019 (états des
   masses-tests) ».

@@ -6,7 +6,7 @@ _Mis à jour : 2026-11-12 (lot P6 clos, CA-43 à CA-45)_
 
 **E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` (poussée sur `origin`, non
 fusionnée). Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions owner : `docs/00-cadrage/decisions-owner.md`
-(D61 dernière). Preuves par lot : messages de commit et `measurements/`.
+(D65 dernière). Preuves par lot : messages de commit et `measurements/`.
 
 ## Cap
 
@@ -42,8 +42,13 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
   barrière 1216/1216.
 - **Lot P6 clos** le 2026-11-12, branche poussée (feu vert owner).
 
-**P8 (export / import de scénario ; CA-72, CA-54 volet P8)** ouvert le 2026-11-13 (go owner). En cours : plan
-`docs/architecture/plan-p8.md` (`solution-architect`), puis `physics-dev`, une revue. Aucun point bloquant.
+**P8 (export / import de scénario ; CA-72, CA-54 volet P8)** ouvert le 2026-11-13, plan
+`docs/architecture/plan-p8.md` (quatre vagues, 2,5 j estimés contre 1,5 j dans la spec). D64 : le chargement reprend
+à la date enregistrée ; D65 : format v1 complété, ADR-0014 et ADR-0019 amendés.
+- Vague 1 en cours (`physics-dev`, un worktree par agent) : P8a (crate `scenario`, `EventLog::from_envelopes`) ;
+  P8b0 (empreintes gardées par le monde) rendu, à intégrer avec P8a. Aucun point bloquant.
+- Ensuite : vague 2 (P8b export / import du monde, P8e fuzzer), vague 3 (P8c CLI, P8d hôte), vague 4 (P8f démo,
+  preuves, mesures), une revue, clôture.
 
 ## Suite de P5 puis prochains lots
 
