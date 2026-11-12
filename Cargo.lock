@@ -2182,6 +2182,7 @@ dependencies = [
  "clap",
  "pandora-content",
  "pandora-data",
+ "pandora-model",
  "pandora-procgen",
  "pandora-scenario",
  "pandora-sim",

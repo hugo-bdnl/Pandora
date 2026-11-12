@@ -14,6 +14,7 @@ path = "src/main.rs"
 pandora-sim.workspace = true
 pandora-procgen.workspace = true
 pandora-world.workspace = true
+pandora-model.workspace = true
 pandora-content.workspace = true
 pandora-data.workspace = true
 pandora-scenario.workspace = true

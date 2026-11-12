@@ -1,0 +1,181 @@
+[
+  {
+    "offset_days": 5,
+    "kind": "modify-body",
+    "payload": {
+      "object": 12,
+      "properties": [
+        {
+          "key": "gm",
+          "value_si": 27331756291.934853,
+          "unit": "M3PerS2"
+        }
+      ]
+    }
+  },
+  {
+    "offset_days": 8,
+    "kind": "modify-body",
+    "payload": {
+      "object": 1048576,
+      "properties": [
+        {
+          "key": "mass",
+          "value_si": 5000000000.0,
+          "unit": "Kg"
+        }
+      ]
+    }
+  },
+  {
+    "offset_days": 20,
+    "kind": "spawn-body",
+    "payload": {
+      "object": 4294967296,
+      "kind": "meteor",
+      "name": "Flyby rock",
+      "region": 0,
+      "mass_kg": 12566370614359.172,
+      "radius_m": 1000.0,
+      "trajectory": {
+        "frame": "relative",
+        "reference": 3,
+        "state": {
+          "position_m": [
+            13105269.10792999,
+            0.0,
+            -99137540.42545506
+          ],
+          "velocity_m_per_s": [
+            0.0,
+            0.0,
+            10000.0
+          ]
+        }
+      }
+    }
+  },
+  {
+    "offset_days": 40,
+    "kind": "spawn-body",
+    "payload": {
+      "object": 4294967296,
+      "kind": "meteor",
+      "name": "Aimed meteor",
+      "region": 0,
+      "mass_kg": 12566370.614359172,
+      "radius_m": 10.0,
+      "trajectory": {
+        "frame": "aimed",
+        "target": 4,
+        "impact_epoch_tdb_s": 824817600.0,
+        "impact_speed_m_per_s": 20000.0,
+        "arrival_direction": [
+          0.3,
+          -0.5,
+          0.8
+        ],
+        "impact_parameter": 0.7071,
+        "azimuth_rad": 1.0
+      }
+    }
+  },
+  {
+    "offset_days": 60,
+    "kind": "spawn-body",
+    "payload": {
+      "object": 4294967296,
+      "kind": "asteroid",
+      "name": "Heavy asteroid",
+      "region": 0,
+      "mass_kg": 1e+17,
+      "radius_m": 25000.0,
+      "trajectory": {
+        "frame": "barycentric",
+        "state": {
+          "position_m": [
+            448793612100.0,
+            0.0,
+            0.0
+          ],
+          "velocity_m_per_s": [
+            0.0,
+            17196.0,
+            0.0
+          ]
+        }
+      }
+    }
+  },
+  {
+    "offset_days": 70,
+    "kind": "spawn-body",
+    "payload": {
+      "object": 4294967296,
+      "kind": "meteor",
+      "name": "Barycentric meteor",
+      "region": 0,
+      "mass_kg": 10000000.0,
+      "radius_m": 10.0,
+      "trajectory": {
+        "frame": "barycentric",
+        "state": {
+          "position_m": [
+            0.0,
+            373994676750.0,
+            44879361210.0
+          ],
+          "velocity_m_per_s": [
+            -18500.0,
+            0.0,
+            0.0
+          ]
+        }
+      }
+    }
+  },
+  {
+    "offset_days": 120,
+    "kind": "remove-body",
+    "payload": {
+      "object": 4294967298
+    }
+  },
+  {
+    "offset_days": 125,
+    "kind": "remove-body",
+    "payload": {
+      "object": 1048577
+    }
+  },
+  {
+    "offset_days": 200,
+    "kind": "set-fidelity",
+    "payload": {
+      "region": 0,
+      "level": "Frozen"
+    }
+  },
+  {
+    "offset_days": 260,
+    "kind": "set-fidelity",
+    "payload": {
+      "region": 0,
+      "level": "NBody"
+    }
+  },
+  {
+    "offset_days": 400,
+    "kind": "modify-body",
+    "payload": {
+      "object": 6,
+      "properties": [
+        {
+          "key": "gm",
+          "value_si": 1.2797989174100002e+17,
+          "unit": "M3PerS2"
+        }
+      ]
+    }
+  }
+]

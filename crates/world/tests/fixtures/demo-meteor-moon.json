@@ -1,0 +1,23 @@
+[
+  {
+    "offset_days": 10.0,
+    "kind": "spawn-body",
+    "payload": {
+      "object": 4294967296,
+      "kind": "meteor",
+      "name": "Demo meteor",
+      "region": 0,
+      "mass_kg": 12566370.614359172,
+      "radius_m": 10.0,
+      "trajectory": {
+        "frame": "aimed",
+        "target": 4,
+        "impact_epoch_tdb_s": 822225600.0,
+        "impact_speed_m_per_s": 20000.0,
+        "arrival_direction": [0.3, -0.5, 0.8],
+        "impact_parameter": 0.7071,
+        "azimuth_rad": 1.0
+      }
+    }
+  }
+]

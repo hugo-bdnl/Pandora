@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-12 (P6 : vagues 1 à 3 closes)_
+_Mis à jour : 2026-11-12 (P6 : cinq vagues closes, CA-45 à remesurer au repos)_
 
 ## Phase
 
@@ -35,19 +35,22 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
 - Vague 4 close (commitée, non poussée) : P6d2 (visée branchée dans le monde, tirs EF-23 et EF-24, `TOL-24` tenu à
   14 corps) et P6e2 (`tidal-warning`). Revue : un bloquant et deux majeurs sur P6e2 corrigés et recontrôlés ;
   barrière 1202/1202. Essai Fable 5.2 sur P6e2 : pas de gain constaté, configuration des agents inchangée.
-- En cours : vague 5, P6f (`physics-dev`) : sous-commande `events`, CA-45, CA-23 volet P6, démo EF-30 rejouée,
-  sorties `measurements/p6/`. Puis revue finale et clôture du lot. Aucun point bloquant.
+- Vague 5 close (commitée, non poussée) : P6f (sous-commande `events`, démo EF-30 rejouée, `measurements/p6/`).
+  **CA-23 volet P6 tenu** (jeu complet, 1/2/3/6 fils, CLI = monde, `Rewind` et `Cancel` compris). **CA-45 tenu,
+  mesure provisoire** : protocole passé à 60 Hz (à 1 ms la présentation affame le simulateur), médianes 0,10 s et
+  0,17 s pour 0,5 s, mais machine non au repos. Revue finale : aucun bloquant, un majeur et quatre mineurs corrigés ;
+  barrière 1216/1216.
+- Reste pour clore P6 : mesure CA-45 refaite par l'owner machine au repos (commande : `plan-p6.md` § 6.1).
 
 ## Suite de P5 puis prochains lots
 
-- P6 : points connus à couvrir : masse-test entrant dans le Soleil non signalée ; refuser une fusion EF-25 sans GM ;
-  lever le refus O-2 (recouvrement) ; mesure CA-45. Ensuite P8 (scénarios), Q4 (banc long), U1 à U3.
+- P8 (scénarios), Q4 (banc long), U1 à U3.
   Produit non démarrable tant que `Catalog::new` (U2), `CameraRig::new` (U1) et `Ui::new` (U2) sont `unimplemented!`.
 - U2, CA-80, CA-61 : voir `docs/SUIVIS.md`.
 
 ## En attente owner
 
-Aucune décision bloquante.
+Aucune décision bloquante. Action : relancer la mesure CA-45 machine au repos ; feu vert pour pousser la branche.
 
 ## Suivis
 

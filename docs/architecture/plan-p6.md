@@ -724,10 +724,12 @@ P6b → P6c1 → P6c2 → P6d2 ; P6a → P6c2 ; tout → P6f.
 - 20 essais `MasseTest` : `SubmitNow` d'un `spawn-body` météore 10⁷ kg à 3 au du Soleil, loin de tout corps. 20 essais
   `Massif` : `SubmitNow` alternant `spawn-body` d'un astéroïde 10¹⁷ kg à 3 au et `remove-body` de ce même corps (nombre
   de corps massifs stable). Classes alternées, 1,5 s entre deux essais.
-- Présentation simulée à 1 ms : `present_tdb_s()` puis `latest_into`. Latence = heure murale (`Instant`, autorisé dans un
+- Présentation simulée à 60 Hz (16 667 µs), cadence du produit (D26) : `present_tdb_s()` puis `latest_into`. Révisé
+  le 2026-11-12 (orchestrateur, mesure P6f) : la cadence de 1 ms prévue d'abord n'est pas mesurable, une image coûte
+  ~4,6 ms sous le verrou du monde et la présentation affame le simulateur (`measurements/p6/ca45-lecture.md`). Latence = heure murale (`Instant`, autorisé dans un
   test) entre l'envoi de la commande et la première image exacte (`latest_into` vrai) d'instant ≥ `t_e`, la notice
   `EventApplied` de l'événement étant reçue (`t_e` lu au journal pour cet id).
-- Sorties : `measurements/p6/ca45-latency.csv` (essai, classe, `t_e`, latence, avance du monde, saut d'horloge, fils,
+- Sorties (sans variable d'environnement ; la variante à 1 ms, `PANDORA_CA45_TICK_US=1000`, écrit des fichiers `-1ms`) : `measurements/p6/ca45-latency.csv` (essai, classe, `t_e`, latence, avance du monde, saut d'horloge, fils,
   commit) et `measurements/p6/ca45-summary.md` (médiane, maximum par classe, machine, commit, arbre propre). Critère :
   **médiane ≤ 0,5 s pour chaque classe**. Écart connu : l'interface (U3) ajoute au plus une image ; U3 refait la mesure.
 
@@ -739,7 +741,7 @@ P6b → P6c1 → P6c2 → P6d2 ; P6a → P6c2 ; tout → P6f.
   un survol sous `a_fluide` qui produit un `tidal-warning`.
 - Quatre exécutions, même binaire, processus distincts : deux à 6 fils, une à 1 fil, une à 3 fils. Critère :
   `state_hash` identique, mêmes compteurs ; journaux égaux hors `EventId` et `seq` de simulation.
-- Sorties : `measurements/p6/ca23-p6-runs.log` (sorties JSON brutes) et `measurements/p6/ca23-p6-summary.md`
+- Sorties : `measurements/p6/ca23-p6-runs.txt` (sorties JSON brutes) et `measurements/p6/ca23-p6-summary.md`
   (commande, commit, machine, hachage, verdict). Chronométrage externe facultatif.
 
 ### 6.3 Indicatives
