@@ -42,6 +42,9 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
   barrière 1216/1216.
 - **Lot P6 clos** le 2026-11-12, branche poussée (feu vert owner).
 
+**P8 (export / import de scénario ; CA-72, CA-54 volet P8)** ouvert le 2026-11-13 (go owner). En cours : plan
+`docs/architecture/plan-p8.md` (`solution-architect`), puis `physics-dev`, une revue. Aucun point bloquant.
+
 ## Suite de P5 puis prochains lots
 
 - P8 (scénarios), Q4 (banc long), U1 à U3.
