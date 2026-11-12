@@ -71,6 +71,8 @@ pub struct NBodySnapshot<I: RebuildableIntegrator> {
     pub(super) integrator: I::Config,
     pub(super) shared_level_max: u32,
     pub(super) retained_spans: usize,
+    /// Entrées de Roche à rendre à l'instant du snapshot (lot P6e2, `nbody_tidal.rs`).
+    pub(super) tidal: Vec<super::tidal::PendingEntry>,
 }
 
 impl<I: RebuildableIntegrator> NBodySnapshot<I> {
@@ -129,6 +131,7 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
             propagator,
             resume: VecDeque::new(),
             massive_contact: None,
+            tidal: Vec::new(),
         };
         RegionPropagator::restore(&mut region, self)?;
         Ok(region)

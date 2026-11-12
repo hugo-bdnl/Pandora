@@ -23,6 +23,7 @@ use p5a_common::{
 };
 use pandora_events::{EventKey, EventOrigin};
 use pandora_model::{EventId, ObjectId, PropertyKey, StateVector};
+use pandora_sim::tidal::fluid_roche_limit_m;
 use pandora_world::{EventStatus, FrameState, World};
 use serde_json::{Value, json};
 
@@ -395,10 +396,44 @@ fn o2_overlap_is_sphere_against_sphere_with_a_clear_margin_either_side() {
             assert_one_impact(&w, e, t(30.0), (EARTH, MOON), name);
             assert!(w.objects().get(MOON).is_none(), "{name} : Lune absorbée");
         } else {
-            assert!(
-                w.event_log().iter().all(|e| e.origin == EventOrigin::User),
-                "{name} : aucun impact"
-            );
+            // P6e2 : un seul cas passe sous `a_fluide` (R-1 : P = Terre, S = Lune, `a = 2,456 R_S (mu_E / mu_M)^(1/3)`).
+            // `a_fluide` ne dépend que du rayon du SECONDAIRE : Terre gonflée, `R_S` reste celui de la Lune (1 737 km),
+            // `a` = 2,456 x 1,737e6 x 4,33 = 1,85e7 m << d = 3,8e8 m : hors limite. Lune gonflée à `d - R_T - 1 000 km`
+            // (3,8e8 m), `a` = 2,456 x 3,8e8 x 4,33 = 4,0e9 m > d : sous la limite, sans recouvrement ni contact prévu.
+            let r_s = if id == MOON { radius } else { r_moon };
+            let mu = |o: ObjectId| {
+                w.objects().get(o).unwrap().properties[&PropertyKey::new("gm")].value_si
+            };
+            let under_limit = d <= fluid_roche_limit_m(r_s, mu(EARTH), mu(MOON));
+            assert_eq!(under_limit, id == MOON, "{name} : cas sous a_fluide");
+            let simulation: Vec<_> = w
+                .event_log()
+                .iter()
+                .filter(|e| e.origin == EventOrigin::Simulation)
+                .collect();
+            if under_limit {
+                // Le Soleil est aussi un primaire de la Lune gonflée : `a` = 2,456 x 3,8e8 x 300 = 2,8e11 m > 1,5e11 m.
+                assert!(
+                    simulation.iter().all(|e| e.kind.0 == "tidal-warning"),
+                    "{name} : {simulation:?}"
+                );
+                let pairs: Vec<(u64, u64)> = simulation
+                    .iter()
+                    .map(|e| {
+                        (
+                            e.payload["primary"].as_u64().unwrap(),
+                            e.payload["secondary"].as_u64().unwrap(),
+                        )
+                    })
+                    .collect();
+                assert_eq!(
+                    pairs,
+                    [(SUN.0, MOON.0), (EARTH.0, MOON.0)],
+                    "{name} : un avertissement par paire"
+                );
+            } else {
+                assert!(simulation.is_empty(), "{name} : {simulation:?}");
+            }
             assert!(w.objects().get(MOON).is_some(), "{name}");
             assert_eq!(all_objects(&w).len(), all_objects(&base).len(), "{name}");
         }

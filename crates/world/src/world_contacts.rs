@@ -1,6 +1,7 @@
 //! Contacts du monde (lot P6c2 ; ADR-0023 points 1 et 4, ADR-0021 règle 8, ADR-0022 point 1) : rôle de survie des deux
-//! corps d'un contact, insertion de l'événement `impact` d'origine `Simulation`, retrait des événements de simulation
-//! au retour arrière, copie des propriétés de contact des masses-tests vers le propagateur. Méthodes de [`World`].
+//! corps d'un contact, insertion de l'événement `impact` d'origine `Simulation`, insertion des événements
+//! `tidal-warning` des entrées sous la limite de Roche (lot P6e2, EF-29b), retrait des événements de simulation au retour
+//! arrière, copie des propriétés de contact des masses-tests vers le propagateur. Méthodes de [`World`].
 //!
 //! Un événement de simulation est une CONSÉQUENCE, pas une entrée : l'état reste une fonction pure de (ancre, journal
 //! de l'utilisateur). Il est inséré quand la région rend un contact confirmé (`record_impact`), appliqué au tour
@@ -18,6 +19,7 @@ use crate::error::WorldError;
 use crate::event_status::EventStatus;
 use crate::region::{contact_props_of, invalid};
 use crate::world::{AdvanceReport, World};
+use crate::world_advance::TidalCandidate;
 
 /// Début de la bande des `seq` des événements de simulation (ADR-0023 point 4) : l'utilisateur passe d'abord à époque
 /// égale (le `seq` de l'utilisateur part de 0 et reste sous cette borne).
@@ -26,6 +28,10 @@ pub const SIMULATION_SEQ_BASE: u64 = 1 << 63;
 const IMPACT_KIND: &str = "impact";
 /// Version du schéma de la charge utile quand aucun registre n'est branché.
 const IMPACT_SCHEMA_VERSION_FALLBACK: u32 = 1;
+/// `EventKind` de l'avertissement de Roche (`pandora_content::events::tidal_warning::KIND`).
+const TIDAL_KIND: &str = "tidal-warning";
+/// Version du schéma de sa charge utile quand aucun registre n'est branché.
+const TIDAL_SCHEMA_VERSION_FALLBACK: u32 = 1;
 
 /// Ce qui ordonne les deux corps d'un contact pour le rôle de survie.
 struct SurvivalRank {
@@ -169,6 +175,61 @@ impl World {
         self.next_simulation_seq = self.next_simulation_seq.saturating_add(1);
         report.contacts.push(id);
         Ok(id)
+    }
+
+    /// Vrai si le journal porte déjà l'avertissement de cette entrée (même instant au bit près, même paire), appliqué
+    /// ou ignoré. Seule une entrée de l'instant du monde peut y être : le monde ne dépasse jamais une entrée sans la
+    /// journaliser, et la région la rend tant que son instant n'a pas avancé.
+    pub(crate) fn tidal_journaled(&self, entry: &TidalCandidate) -> bool {
+        // Même normalisation de `-0.0` qu'à l'insertion.
+        let epoch_bits = (entry.t_tdb_s + 0.0).to_bits();
+        if entry.t_tdb_s != self.time_tdb_s {
+            return false;
+        }
+        self.log.iter().any(|e| {
+            let read = |field: &str| e.payload.get(field).and_then(serde_json::Value::as_u64);
+            e.epoch_tdb_s.to_bits() == epoch_bits
+                && e.origin == EventOrigin::Simulation
+                && e.kind.0 == TIDAL_KIND
+                && read("primary") == Some(entry.primary.0)
+                && read("secondary") == Some(entry.secondary.0)
+        })
+    }
+
+    /// Insère une enveloppe `tidal-warning` par entrée (origine `Simulation`, époque de l'entrée, `seq` de simulation,
+    /// dans l'ordre reçu) ; elles sont appliquées aux tours suivants de la boucle d'avance. Aucun `Change` : classe
+    /// `Aucune`, aucune trajectoire ne change.
+    ///
+    /// # Errors
+    /// Refus du journal (identifiant en double : jamais, par construction).
+    pub(crate) fn record_tidal(&mut self, entries: &[TidalCandidate]) -> Result<(), WorldError> {
+        let kind = EventKind(TIDAL_KIND.to_owned());
+        let schema_version = self
+            .registries
+            .as_ref()
+            .and_then(|r| r.events.get(&kind))
+            .map_or(TIDAL_SCHEMA_VERSION_FALLBACK, |t| t.schema_version());
+        for entry in entries {
+            let id = EventId(self.next_event_id);
+            let envelope = EventEnvelope {
+                id,
+                seq: SIMULATION_SEQ_BASE.saturating_add(self.next_simulation_seq),
+                // Normalisation de `-0.0` : même clé qu'à la saisie d'un événement de l'utilisateur.
+                epoch_tdb_s: entry.t_tdb_s + 0.0,
+                kind: kind.clone(),
+                schema_version,
+                origin: EventOrigin::Simulation,
+                payload: serde_json::json!({
+                    "primary": entry.primary.0,
+                    "secondary": entry.secondary.0,
+                }),
+            };
+            self.log = self.log.with(envelope)?;
+            // Les compteurs ne reculent jamais (ADR-0021 règle 7).
+            self.next_event_id = id.0.saturating_add(1);
+            self.next_simulation_seq = self.next_simulation_seq.saturating_add(1);
+        }
+        Ok(())
     }
 
     /// Retire du journal les événements de simulation de clé > curseur (`rewind_to`, `rebuild_from_snapshot` ; jamais

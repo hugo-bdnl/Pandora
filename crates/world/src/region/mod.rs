@@ -58,6 +58,16 @@ impl Occurrence {
     }
 }
 
+/// Résultat de [`RegionPropagator::scan_occurrences`] : les survenues et l'instant jusqu'où elles sont COMPLÈTES.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OccurrenceScan {
+    /// Toute survenue d'instant dans `[instant de la région, examined_until_tdb_s]` est dans `occurrences` ; au-delà,
+    /// rien n'est garanti. Le monde n'engage jamais une région plus loin sans survenue (revue P6e2, B1).
+    pub examined_until_tdb_s: f64,
+    /// Survenues d'instant `<= examined_until_tdb_s`, triées `(instant, indices)`.
+    pub occurrences: Vec<Occurrence>,
+}
+
 /// Résultat de [`RegionPropagator::resolve_contact`] (règle 5 d'ADR-0009, ADR-0023 point 2).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ContactResolution {
@@ -168,6 +178,20 @@ pub trait RegionPropagator: Send {
     fn occurrences_until(&mut self, t_tdb_s: f64) -> Result<Vec<Occurrence>, WorldError> {
         let _ = t_tdb_s;
         Ok(Vec::new())
+    }
+    /// Comme [`Self::occurrences_until`], avec l'instant jusqu'où les survenues ont réellement été examinées : une
+    /// région peut s'arrêter avant `t_tdb_s` (première survenue trouvée, contact massif–massif). Le monde ne lit les
+    /// survenues que par ici et n'engage aucune région au-delà de cet instant (revue P6e2, B1). Défaut : celles
+    /// d'`occurrences_until`, examinées jusqu'à `t_tdb_s` (régions sans détection ; un propagateur qui s'arrête plus
+    /// tôt DOIT redéfinir cette méthode).
+    ///
+    /// # Errors
+    /// Celles d'`occurrences_until`.
+    fn scan_occurrences(&mut self, t_tdb_s: f64) -> Result<OccurrenceScan, WorldError> {
+        Ok(OccurrenceScan {
+            examined_until_tdb_s: t_tdb_s,
+            occurrences: self.occurrences_until(t_tdb_s)?,
+        })
     }
     /// Règle 5 (ADR-0023 point 2) : coupe exacte à `t_c`, confirmation des paires en contact, reprise à un contact
     /// antérieur ; la région est ensuite à l'instant rendu. Défaut : refus.

@@ -26,6 +26,9 @@
 //! Contacts (lot P6c1, `nbody_contacts.rs`) : la production massive détecte le contact massif–massif et s'arrête à son
 //! pas ; `occurrences_until` rend les survenues sans changer l'instant, `resolve_contact` les confirme à l'instant exact
 //! (règle 5 d'ADR-0009, ADR-0023 points 1 à 3). Les conséquences (impact, fusion) sont celles du monde (lot P6c2).
+//!
+//! Limite de Roche (lot P6e2, `nbody_tidal.rs`) : la région tient la liste des entrées à rendre (paires massives et
+//! masses-tests), relevée après chaque bloc validé, chaque coupe et chaque événement, et portée par le snapshot.
 
 use std::collections::VecDeque;
 
@@ -42,9 +45,9 @@ use pandora_sim::{
 };
 
 use super::{
-    ContactResolution, FieldReport, MassiveApplied, MassiveEdit, Occurrence, PropagatorSnapshot,
-    RegionPropagator, check_advance, check_finite_state, contact_props_of, hash_f64, hash_state,
-    hash_u64, invalid,
+    ContactResolution, FieldReport, MassiveApplied, MassiveEdit, Occurrence, OccurrenceScan,
+    PropagatorSnapshot, RegionPropagator, check_advance, check_finite_state, contact_props_of,
+    hash_f64, hash_state, hash_u64, invalid,
 };
 use crate::error::WorldError;
 use crate::world::RegionBuild;
@@ -58,6 +61,8 @@ mod snapshot;
 #[cfg(test)]
 #[path = "nbody_tests.rs"]
 mod tests;
+#[path = "nbody_tidal.rs"]
+mod tidal;
 
 /// Identifiant de modèle publié dans `SelectedState::model` (badge « dérivé » des états calculés).
 pub const MODEL_ID: &str = "ias15-nbody";
@@ -105,6 +110,9 @@ pub struct NBodyRegion<I: Integrator> {
     /// Contact massif–massif le plus précoce du dernier pas produit qui en contient un, en indices de l'état massif
     /// (lot P6c1, ADR-0023 point 2) : la production s'arrête là. Effacé par toute coupe, `restore`, `apply_massive`.
     massive_contact: Option<Contact>,
+    /// Entrées sous la limite de Roche d'instant >= instant de la région, à rendre au monde (lot P6e2,
+    /// `nbody_tidal.rs`). Hors hachage : aucune trajectoire n'en dépend.
+    tidal: Vec<tidal::PendingEntry>,
 }
 
 fn sim(e: SimError) -> WorldError {
@@ -208,7 +216,7 @@ impl<I: Integrator> NBodyRegion<I> {
         propagator.truncate_ring_from(f64::NEG_INFINITY);
         let mut resume = VecDeque::new();
         resume.push_back((integrator.time_tdb_s(), integrator.snapshot()));
-        Ok(Self {
+        let mut region = Self {
             massive: integrator,
             forces,
             time_tdb_s: t0,
@@ -218,7 +226,12 @@ impl<I: Integrator> NBodyRegion<I> {
             propagator,
             resume,
             massive_contact: None,
-        })
+            tidal: Vec::new(),
+        };
+        // L'instant initial est une création pour les deux classes (ADR-0023 point 6, revue P6e2, M2) : les paires
+        // massives déjà sous `a_fluide` sont des entrées à T0, comme les masses-tests (examinées par le propagateur).
+        region.initial_massive_tidal();
+        Ok(region)
     }
 
     /// Paramètres de pas en vigueur (origine de grille comprise).
@@ -244,7 +257,8 @@ impl<I: Integrator> NBodyRegion<I> {
     /// Avance jusqu'à `t_tdb_s` (contrat de `advance_to`, `restore`) : une demande au-delà d'un contact massif en
     /// attente est une erreur de contrat, le monde résout d'abord.
     fn advance_inner(&mut self, t_tdb_s: f64) -> Result<(), WorldError> {
-        self.sweep_to(t_tdb_s, false)?;
+        // La région va passer à `t` : les entrées de Roche d'avant `t` ont déjà été rendues (contrat d'`advance_to`).
+        self.sweep_to(t_tdb_s, false, t_tdb_s)?;
         match self.massive_contact {
             Some(c) if c.t_tdb_s < t_tdb_s => Err(invalid(format!(
                 "région N-corps : contact massif (corps {} et {}) en attente à {} s TDB, avant la cible {t_tdb_s} s : le résoudre d'abord (lot P6c1)",
@@ -264,8 +278,19 @@ impl<I: Integrator> NBodyRegion<I> {
     /// sont synchronisées à son instant (`propagate_exact_to`) au lieu de valider le bloc entier (ADR-0023 point 3) et
     /// le balayage s'arrête là. Avec `stop_on_test_contact`, il s'arrête aussi après le premier bloc qui a gelé une
     /// masse-test en contact d'instant dans `[instant de la région, t]` : la fenêtre de blocs retenus permet alors de
-    /// la résoudre (règle 5).
-    fn sweep_to(&mut self, t_tdb_s: f64, stop_on_test_contact: bool) -> Result<(), WorldError> {
+    /// la résoudre (règle 5), ou dès qu'une entrée de Roche d'instant dans `]instant de la région, min(t, temps
+    /// validé)]` est connue. Une entrée à l'instant même de la région (déjà journalisée par le monde, ou rendue avec le
+    /// reste) et une entrée massive au-delà du temps validé (pas massif qui dépasse la fin du bloc) n'arrêtent rien :
+    /// elles ne seraient pas rendues, et le monde croirait la fenêtre vide (revue P6e2, B1).
+    ///
+    /// Le propagateur vide ses entrées de Roche au début de chaque propagation avant : elles sont relevées après CHAQUE
+    /// bloc validé (lot P6e2), celles d'instant >= `tidal_from_tdb_s` sont gardées.
+    fn sweep_to(
+        &mut self,
+        t_tdb_s: f64,
+        stop_on_occurrence: bool,
+        tidal_from_tdb_s: f64,
+    ) -> Result<(), WorldError> {
         loop {
             let step_to = t_tdb_s.min(self.propagator.next_block_end_tdb_s());
             let need = if self.propagator.is_empty() {
@@ -277,13 +302,17 @@ impl<I: Integrator> NBodyRegion<I> {
             if step_to > self.propagator.validated_time_tdb_s() {
                 let block_end = self.propagator.next_block_end_tdb_s();
                 if let Some(c) = self.massive_contact.filter(|c| c.t_tdb_s <= block_end) {
-                    self.sync_to_massive_contact(c.t_tdb_s)?;
+                    self.sync_to_massive_contact(c.t_tdb_s, tidal_from_tdb_s)?;
                     return Ok(());
                 }
                 self.propagator.advance_validated_to(step_to).map_err(sim)?;
+                self.harvest_tidal(tidal_from_tdb_s, None);
             }
             self.prune();
-            if step_to >= t_tdb_s || (stop_on_test_contact && self.has_test_contact_until(t_tdb_s))
+            // Dans cet ordre : le parcours des particules gelées (O(N)) n'a lieu que s'il reste des blocs à valider.
+            if step_to >= t_tdb_s
+                || (stop_on_occurrence
+                    && (self.has_tidal_to_render(t_tdb_s) || self.has_test_contact_until(t_tdb_s)))
             {
                 return Ok(());
             }
@@ -311,6 +340,7 @@ impl<I: Integrator> NBodyRegion<I> {
         if cfg.gm_m3_per_s2.len() >= 2 {
             self.massive_contact = earliest_contact(step, &cfg.gm_m3_per_s2, &cfg.radius_m);
         }
+        self.scan_massive_step_tidal();
         Ok(())
     }
 
@@ -372,6 +402,7 @@ where
         self.propagator.retain_from(None);
         self.advance_inner(t_tdb_s)?;
         self.time_tdb_s = t_tdb_s;
+        self.trim_tidal(t_tdb_s);
         Ok(Vec::new())
     }
 
@@ -402,10 +433,29 @@ where
         t_e_tdb_s: f64,
         edits: &[MassiveEdit],
     ) -> Result<MassiveApplied, WorldError> {
-        NBodyRegion::apply_massive(self, t_e_tdb_s, edits)
+        // Indices massifs retirés, lus avant l'événement (les entrées de Roche gardées par la coupe les suivent).
+        let massive_of = |local: &usize| match self.locals.get(*local) {
+            Some(Local::Massive(i)) => Some(*i),
+            _ => None,
+        };
+        let removed: std::collections::BTreeSet<usize> = edits
+            .iter()
+            .filter_map(|edit| match edit {
+                MassiveEdit::Remove { local } => massive_of(local),
+                _ => None,
+            })
+            .collect();
+        let applied = NBodyRegion::apply_massive(self, t_e_tdb_s, edits)?;
+        // R-2 b (C20) : un corps créé, déplacé ou dont le GM ou le rayon change compte comme une entrée.
+        self.tidal_after_massive(t_e_tdb_s, &removed, &applied)?;
+        Ok(applied)
     }
 
     fn occurrences_until(&mut self, t_tdb_s: f64) -> Result<Vec<Occurrence>, WorldError> {
+        Ok(self.occurrences(t_tdb_s)?.occurrences)
+    }
+
+    fn scan_occurrences(&mut self, t_tdb_s: f64) -> Result<OccurrenceScan, WorldError> {
         self.occurrences(t_tdb_s)
     }
 
@@ -474,6 +524,7 @@ where
                     )
                     .map_err(sim)?;
                 self.locals.push(Local::TestMass(j));
+                self.tidal_after_particle_event(j, false);
             }
             Change::AddObject { state: None, .. } => {
                 return Err(invalid(
@@ -483,6 +534,7 @@ where
             Change::RemoveObject { .. } => {
                 let (i, j) = test_mass(local, self)?;
                 self.propagator.remove_particle(j).map_err(sim)?;
+                self.tidal_after_particle_removal(j);
                 self.locals.remove(i);
                 for l in &mut self.locals {
                     if let Local::TestMass(k) = l
@@ -503,6 +555,7 @@ where
                         state.velocity_m_per_s,
                     )
                     .map_err(sim)?;
+                self.tidal_after_particle_event(j, false);
             }
             // Propriété d'une masse-test (masse pour un impact, EF-25 ; rayon, matériau) : magasin seul. Elle sert aux
             // contacts (lot P6), jamais aux forces : aucun passage masse-test -> massif en E1.1 (EF-03, ADR-0022
@@ -550,6 +603,7 @@ where
             integrator: self.massive.rebuild_config(),
             shared_level_max: self.propagator.config().shared_level_max,
             retained_spans: self.propagator.config().retained_spans,
+            tidal: self.tidal.clone(),
         })
     }
 
@@ -580,8 +634,12 @@ where
         self.locals.clone_from(&snapshot.locals);
         self.resume.clear();
         self.time_tdb_s = snapshot.test_masses.time_tdb_s();
+        // Entrées de Roche du snapshot (celles « à l'instant » ne se redétectent pas) ; le rejeu relève à nouveau
+        // les autres, aux mêmes bits (sans doublon).
+        self.tidal.clone_from(&snapshot.tidal);
         self.advance_inner(snapshot.time_tdb_s)?;
         self.time_tdb_s = snapshot.time_tdb_s;
+        self.trim_tidal(snapshot.time_tdb_s);
         Ok(())
     }
 

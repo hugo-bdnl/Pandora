@@ -36,9 +36,13 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   `EventApplied` et `Progress` ; `Submit` daté juste devant la date présentée refusable en marche ; question owner :
   proposer `set-fidelity` sur la région solaire réelle (recommandation architecte : oui, avec avertissement).
 
-- P6e2 (revue P6e1) : les entrées de Roche sont vidées à chaque propagation avant et le balayage ne s'arrête pas
-  dessus : la région doit les relever par bloc validé, dédupliquées, s'y arrêter, et les porter dans le snapshot.
-- P6d2 : convertir `AimError::Failed` en `EventError::AimFailed(motif)` ; e4 sur la scène à 14 corps (Mars, Jupiter).
+- Revue vague 4 : tir visé non mesuré avec masses-tests dans la scène (`dt_max` de production) ; tir d'un an à
+  19,6 ms, recalculé à chaque rejeu ; `bodies_removed` sans test unitaire dans `sim` ; entrée de Roche massive au-delà
+  du temps validé non vue en échec ; plusieurs régions non testées.
+- U3 (owner) : un `tidal-warning` par révolution sous la limite de Roche (439 par an dans h6) : limiter ou regrouper à
+  l'affichage ? Clés i18n `tidal-distance`, `event-aim-failed`, `event-aim-unavailable` à enregistrer.
+- astrophysicist : consigner dans impacts.md (R-2) que l'instant initial compte comme une création (décision
+  orchestrateur, revue P6e2).
 - Revues P6c1, P6c2 : `advance_to` sans survenue à 6,9 µs contre 0,1 µs avant P6 (balayage des 10⁴ particules par
   `contacts()` ; index des particules gelées à écrire) ; `earliest_contact` + 52 % sur le pas massif seul ; mémoire en
   octets d'une longue avance non mesurée (blocs retenus : 3) ; remise en état non testée pour un échec dans

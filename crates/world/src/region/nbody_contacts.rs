@@ -27,7 +27,9 @@ use pandora_sim::{Contact, Integrator, TestMassSnapshot, earliest_contact};
 
 use super::{Local, NBodyRegion, RebuildableIntegrator, sim};
 use crate::error::WorldError;
-use crate::region::{ContactResolution, Occurrence, RegionPropagator, check_advance, invalid};
+use crate::region::{
+    ContactResolution, Occurrence, OccurrenceScan, RegionPropagator, check_advance, invalid,
+};
 
 fn distance_m(a: [f64; 3], b: [f64; 3]) -> f64 {
     let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -40,12 +42,13 @@ fn confirmation_limit_m(r_sum_m: f64) -> f64 {
     r_sum_m * (1.0 + CONTACT_DISTANCE_RELATIVE_TOLERANCE) + CONTACT_CONFIRM_SLACK_M
 }
 
+/// Ordre des survenues (ADR-0023 point 1) : instant, puis les contacts avant les entrées de Roche, puis les indices.
 fn occurrence_order(a: &Occurrence, b: &Occurrence) -> Ordering {
     let key = |o: &Occurrence| match o {
-        Occurrence::Contact(c) => (c.a, c.b),
+        Occurrence::Contact(c) => (0, c.a, c.b),
         Occurrence::TidalEntry {
             primary, secondary, ..
-        } => (*primary, *secondary),
+        } => (1, *primary, *secondary),
     };
     a.t_tdb_s()
         .total_cmp(&b.t_tdb_s())
@@ -100,7 +103,9 @@ impl<I: Integrator> NBodyRegion<I> {
         self.massive_contact = None;
         self.propagator.rewind_to(&tm_snapshot);
         let earliest = self.cut_massive_to(t_e_tdb_s, scan)?;
+        let propagated = self.propagator.validated_time_tdb_s() < t_e_tdb_s;
         self.propagator.propagate_exact_to(t_e_tdb_s).map_err(sim)?;
+        self.cut_tidal(t_e_tdb_s, propagated);
         Ok(earliest)
     }
 
@@ -166,11 +171,19 @@ impl<I: Integrator> NBodyRegion<I> {
 
     /// Les masses-tests sont synchronisées à l'instant du contact massif en attente (ADR-0023 point 3) : un instant
     /// déjà validé (région sans masse-test dont le bloc a été validé en avance) n'est pas rejoué.
-    pub(super) fn sync_to_massive_contact(&mut self, t_cm_tdb_s: f64) -> Result<(), WorldError> {
-        if t_cm_tdb_s >= self.propagator.validated_time_tdb_s() {
+    pub(super) fn sync_to_massive_contact(
+        &mut self,
+        t_cm_tdb_s: f64,
+        tidal_from_tdb_s: f64,
+    ) -> Result<(), WorldError> {
+        let validated = self.propagator.validated_time_tdb_s();
+        if t_cm_tdb_s >= validated {
             self.propagator
                 .propagate_exact_to(t_cm_tdb_s)
                 .map_err(sim)?;
+            if t_cm_tdb_s > validated {
+                self.harvest_tidal(tidal_from_tdb_s, None);
+            }
         }
         self.prune();
         Ok(())
@@ -184,7 +197,7 @@ impl<I: Integrator> NBodyRegion<I> {
             .any(|c| c.t_tdb_s >= self.time_tdb_s && c.t_tdb_s <= t_tdb_s)
     }
 
-    fn local_of_massive(&self, index: usize) -> Result<usize, WorldError> {
+    pub(super) fn local_of_massive(&self, index: usize) -> Result<usize, WorldError> {
         self.locals
             .iter()
             .position(|l| *l == Local::Massive(index))
@@ -195,7 +208,7 @@ impl<I: Integrator> NBodyRegion<I> {
             })
     }
 
-    fn local_of_test_mass(&self, index: usize) -> Result<usize, WorldError> {
+    pub(super) fn local_of_test_mass(&self, index: usize) -> Result<usize, WorldError> {
         self.locals
             .iter()
             .position(|l| *l == Local::TestMass(index))
@@ -206,13 +219,16 @@ impl<I: Integrator> NBodyRegion<I> {
             })
     }
 
-    /// Survenues d'instant dans `[instant de la région, t]` (ADR-0023 point 1) : voir [`RegionPropagator::occurrences_until`].
-    pub(super) fn occurrences(&mut self, t_tdb_s: f64) -> Result<Vec<Occurrence>, WorldError> {
+    /// Survenues d'instant dans `[instant de la région, t]` (ADR-0023 point 1) : voir
+    /// [`RegionPropagator::scan_occurrences`]. L'instant examiné est `min(t, temps validé)` : blocs validés avec
+    /// détection, pas massifs produits au moins jusque-là. Un contact massif en attente le ramène à son instant (la
+    /// production s'y est arrêtée).
+    pub(super) fn occurrences(&mut self, t_tdb_s: f64) -> Result<OccurrenceScan, WorldError> {
         check_advance(self.time_tdb_s, t_tdb_s)?;
         // Le balayage valide en avance sans déplacer l'instant de la région : le bloc de cet instant (état lisible,
         // snapshot de la règle 5) reste gardé au-delà de la fenêtre glissante (M1 de la revue de P6c1).
         self.propagator.retain_from(Some(self.time_tdb_s));
-        self.sweep_to(t_tdb_s, true)?;
+        self.sweep_to(t_tdb_s, true, self.time_tdb_s)?;
         // Tout ce qui est connu jusqu'à `limit` est complet : blocs validés, ou arrêt au contact massif.
         let limit = t_tdb_s.min(self.propagator.validated_time_tdb_s());
         let mut out = Vec::new();
@@ -233,8 +249,16 @@ impl<I: Integrator> NBodyRegion<I> {
                 }));
             }
         }
+        self.tidal_occurrences(limit, &mut out)?;
         out.sort_by(occurrence_order);
-        Ok(out)
+        let examined_until_tdb_s = match self.massive_contact {
+            Some(c) => limit.min(c.t_tdb_s.max(self.time_tdb_s)),
+            None => limit,
+        };
+        Ok(OccurrenceScan {
+            examined_until_tdb_s,
+            occurrences: out,
+        })
     }
 
     /// Propriétés de contact d'une masse-test (voir [`RegionPropagator::set_contact_props`]).
@@ -245,10 +269,15 @@ impl<I: Integrator> NBodyRegion<I> {
     ) -> Result<(), WorldError> {
         match self.locals.get(local) {
             // À l'instant de la région (= celui de l'événement) : les contacts du bloc validé d'après lui en dépendent.
-            Some(Local::TestMass(j)) => self
-                .propagator
-                .set_particle_props_at(*j, self.time_tdb_s, props)
-                .map_err(sim),
+            Some(Local::TestMass(j)) => {
+                let j = *j;
+                self.propagator
+                    .set_particle_props_at(j, self.time_tdb_s, props)
+                    .map_err(sim)?;
+                // R-2 b : des propriétés posées sous `a_fluide` sont une entrée à cet instant (lot P6e2).
+                self.tidal_after_particle_event(j, true);
+                Ok(())
+            }
             Some(Local::Massive(_)) => Err(invalid(format!(
                 "région N-corps : l'indice local {local} est un corps massif : ses propriétés passent par apply_massive"
             ))),

@@ -6,6 +6,7 @@ pub mod modify;
 pub mod remove;
 pub mod set_fidelity;
 pub mod spawn;
+pub mod tidal_warning;
 
 pub use impact::Impact;
 pub use mass_laws::RadiusLaw;
@@ -13,6 +14,7 @@ pub use modify::ModifyBody;
 pub use remove::RemoveBody;
 pub use set_fidelity::SetFidelity;
 pub use spawn::SpawnBody;
+pub use tidal_warning::TidalWarning;
 
 #[cfg(test)]
 mod tests {

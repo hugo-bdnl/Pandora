@@ -38,7 +38,8 @@ const MODEL_GEOMETRY: &str = "impact-geometry";
 const MODEL_ENERGY: &str = "impact-energy-reduced-mass";
 const MODEL_CRATER: &str = "collins-2005-crater";
 const MODEL_REGIME: &str = "leinhardt-stewart-2012-regime";
-const MODEL_ROCHE: &str = "roche-fluid-murray-dermott-1999";
+/// Modèle de la provenance de `a_fluide` : définition unique, partagée par le rapport d'impact et `tidal-warning`.
+pub const MODEL_ROCHE: &str = "roche-fluid-murray-dermott-1999";
 
 /// Entrées par rôle de SURVIE (A3) : `survivor` = `Payload.target`, `absorbed` = `Payload.projectile`. Masse d'impact :
 /// μ du corps massif ; masse-test : `impact_mass_m3_per_s2` (A5), `None` = inconnue (D62). Un rayon non fini ou

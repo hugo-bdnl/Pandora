@@ -388,7 +388,7 @@ fn e3_a_relative_reference_must_exist_have_a_state_and_share_the_region() {
 }
 
 #[test]
-fn e6_the_builtin_registries_hold_five_event_types_and_no_spawned_category() {
+fn e6_the_builtin_registries_hold_six_event_types_and_no_spawned_category() {
     let r = builtin().unwrap();
     for k in [
         "modify-body",
@@ -396,10 +396,11 @@ fn e6_the_builtin_registries_hold_five_event_types_and_no_spawned_category() {
         "set-fidelity",
         "spawn-body",
         "impact",
+        "tidal-warning",
     ] {
         assert!(r.events.get(&kind(k)).is_some(), "{k}");
     }
-    assert_eq!(r.events.kinds().count(), 5);
+    assert_eq!(r.events.kinds().count(), 6);
     assert!(r.categories.get(&CategoryId::new("spawned")).is_none());
     assert_eq!(r.categories.iter().count(), 6);
 }

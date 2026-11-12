@@ -32,9 +32,11 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
   (`spawn-body`, visée), P6c2 (monde : impact d'origine simulation, fusion, absorption, levée d'O-2), P6e1 (entrées de
   Roche dans `sim`). Trois revues, défauts majeurs corrigés ; barrière 1169/1169. Contact Terre–Lune réel après Soleil
   × 1,75 et × 2 : `TOL-53` restreint aux phases sans contact massif.
-- Prochaine : vague 4, P6d2 (branchement de la visée, `physics-dev` Sonnet) et P6e2 (`tidal-warning`, `physics-dev`
-  en Fable 5.2 : essai owner, comparer durée, tokens, défauts de revue). Puis vague 5 (P6f : CA-45, CA-23, démo EF-30).
-  Aucun point bloquant.
+- Vague 4 close (commitée, non poussée) : P6d2 (visée branchée dans le monde, tirs EF-23 et EF-24, `TOL-24` tenu à
+  14 corps) et P6e2 (`tidal-warning`). Revue : un bloquant et deux majeurs sur P6e2 corrigés et recontrôlés ;
+  barrière 1202/1202. Essai Fable 5.2 sur P6e2 : pas de gain constaté, configuration des agents inchangée.
+- En cours : vague 5, P6f (`physics-dev`) : sous-commande `events`, CA-45, CA-23 volet P6, démo EF-30 rejouée,
+  sorties `measurements/p6/`. Puis revue finale et clôture du lot. Aucun point bloquant.
 
 ## Suite de P5 puis prochains lots
 

@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use pandora_data::FIRST_RUNTIME_OBJECT_ID;
 use pandora_events::{
-    Change, EventContext, EventEnvelope, EventError, EventKey, EventKind, EventLog, EventOrigin,
-    StateLookup,
+    AimQuery, Change, EventContext, EventEnvelope, EventError, EventKey, EventKind, EventLog,
+    EventOrigin, StateLookup,
 };
 use pandora_model::{EventId, ObjectId, Original, Provenance, StateVector};
 
@@ -33,6 +33,18 @@ impl StateLookup for WorldStates<'_> {
             .local_state(id, self.t_tdb_s)
             .ok()
             .map(|(_, state)| state)
+    }
+
+    /// Visée (lot P6d2, ADR-0023 point 5) : bac à sable de la région de la cible à `t_e`, voir `world_aim.rs`. Un
+    /// échec de visée ou du bac à sable est `AimFailed(motif)` : l'événement est ignoré avec son motif.
+    fn aimed_state(&self, query: &AimQuery) -> Result<StateVector, EventError> {
+        self.world
+            .aimed_state(query, self.t_tdb_s)
+            .map_err(|e| match e {
+                WorldError::Event(event) => event,
+                WorldError::Model(model) => EventError::Model(model),
+                other => EventError::AimFailed(other.to_string()),
+            })
     }
 }
 

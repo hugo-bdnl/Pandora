@@ -1,5 +1,6 @@
 //! Boucle d'avance du monde (lot P6c2 ; ADR-0021 règle 2, ADR-0022, ADR-0023 point 1) : événements du journal à leur
-//! instant exact, survenues des régions (contacts) converties en événements `impact` d'origine `Simulation`.
+//! instant exact, survenues des régions converties en événements d'origine `Simulation` : contacts en `impact`,
+//! entrées sous la limite de Roche en `tidal-warning` (lot P6e2).
 //!
 //! ```text
 //! advance_to(t) :
@@ -9,7 +10,13 @@
 //!     advance_regions(horizon) :
 //!       Atteint      -> e présent : apply_event(e) ; sinon rendre le rapport
 //!       Contact(c)   -> record_impact(c)           // appliqué au tour suivant (époque t_c <= horizon)
+//!       Roche(liste) -> record_tidal(liste)        // idem ; aucune coupe, aucune trajectoire changée
 //! ```
+//!
+//! Entrées de Roche (ADR-0023 point 1) : à instant égal un contact passe avant elles ; sans contact, les régions sont
+//! amenées à l'instant de l'entrée la plus précoce et toutes les entrées de cet instant sont journalisées (ordre : rang
+//! de la région, `ObjectId` du primaire, du secondaire). Une région rend une entrée tant que son instant n'a pas dépassé
+//! celui de l'entrée : celles de l'instant du monde déjà au journal sont écartées (`World::tidal_journaled`).
 //!
 //! `advance_regions` demande à chaque région ses survenues d'instant dans `[instant, horizon]` SANS changer son
 //! instant (`occurrences_until`), retient la plus précoce (instant, puis rang de la région, puis `ObjectId`), la fait
@@ -17,6 +24,13 @@
 //! qui « disparaît » à la coupe relance le balayage. À époque égale à celle d'un événement du journal, l'événement
 //! passe d'abord (les survenues sont cherchées strictement avant l'horizon), puis le monde rebalaye : un recouvrement
 //! créé par l'événement devient un impact à `t_e` (levée de la décision O-2).
+//!
+//! Invariant d'engagement (revue P6e2, B1) : une région peut arrêter son balayage avant l'instant demandé ; elle rend
+//! l'instant jusqu'où ses survenues sont complètes (`RegionPropagator::scan_occurrences`). Le monde retient le plus
+//! petit de ces instants (`Scan::examined_until_tdb_s`), écarte les survenues qui le suivent (elles seront rendues par
+//! un balayage ultérieur) et, sans survenue, n'appelle `advance_all_to` QUE par `World::commit_examined`, qui borne la
+//! cible à cet instant et reboucle. Aucune région n'est donc engagée au-delà de ce qui a été examiné, quelle que soit
+//! la raison de l'arrêt du balayage ; un balayage qui n'avance pas est une erreur, jamais une boucle.
 //!
 //! Mémoire (lot P6c2, MJ2) : le balayage en avance épingle les blocs de masses-tests entre l'instant de la région et la
 //! fin du balayage. Le monde le borne à `RegionPropagator::sweep_window_s` (`retained_spans` blocs) par tour : sans
@@ -48,6 +62,41 @@ enum Advanced {
     Reached,
     /// Contact confirmé dans la région de rang `rank` ; les régions sont à son instant.
     Contact { rank: usize, contact: Contact },
+    /// Entrées de Roche de l'instant le plus précoce, sans contact à cet instant ou avant ; les régions y sont.
+    Tidal(Vec<TidalCandidate>),
+}
+
+/// Survenue la plus précoce d'un balayage.
+enum Earliest {
+    Contact(Candidate),
+    Tidal(Vec<TidalCandidate>),
+}
+
+/// Résultat d'un balayage de toutes les régions.
+struct Scan {
+    /// Survenue la plus précoce d'instant `<= examined_until_tdb_s`, s'il y en a une.
+    earliest: Option<Earliest>,
+    /// Instant jusqu'où TOUTES les régions ont examiné leurs survenues (le plus petit des régions).
+    examined_until_tdb_s: f64,
+}
+
+/// Une entrée sous la limite de Roche, en `ObjectId` (EF-29b).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct TidalCandidate {
+    pub(crate) rank: usize,
+    pub(crate) t_tdb_s: f64,
+    pub(crate) primary: ObjectId,
+    pub(crate) secondary: ObjectId,
+}
+
+/// Garde les entrées de l'instant le plus précoce, triées `(rang, primaire, secondaire)`.
+fn earliest_tidal(mut entries: Vec<TidalCandidate>) -> Vec<TidalCandidate> {
+    let Some(t) = entries.iter().map(|e| e.t_tdb_s).min_by(f64::total_cmp) else {
+        return entries;
+    };
+    entries.retain(|e| e.t_tdb_s == t);
+    entries.sort_by_key(|e| (e.rank, e.primary, e.secondary));
+    entries
 }
 
 /// L'état d'avant l'avance, pris à la demande (`World::ensure_backup`) : monde, journal, statuts et créations.
@@ -158,11 +207,12 @@ impl World {
                 Advanced::Contact { rank, contact } => {
                     self.record_impact(rank, contact, &mut report)?;
                 }
+                Advanced::Tidal(entries) => self.record_tidal(&entries)?,
             }
         }
     }
 
-    /// Amène toutes les régions à `horizon_tdb_s`, en s'arrêtant au contact le plus précoce d'instant `< horizon`
+    /// Amène toutes les régions à `horizon_tdb_s`, en s'arrêtant à la survenue la plus précoce d'instant `< horizon`
     /// (`<=` si `inclusive`). Le balayage avance par fenêtres de `sweep_window_s` (MJ2).
     fn advance_regions(
         &mut self,
@@ -173,19 +223,31 @@ impl World {
         let mut vanished: Option<(usize, u64)> = None;
         loop {
             let window_end = self.window_end_tdb_s(horizon_tdb_s);
-            let candidate = match window_end {
+            let scan = match window_end {
                 // Fenêtre intermédiaire : survenues strictement avant sa fin (la suivante commence à cet instant).
-                Some(end) => self.earliest_contact(end, false)?,
-                None => self.earliest_contact(horizon_tdb_s, inclusive)?,
+                Some(end) => self.earliest_occurrence(end, false)?,
+                None => self.earliest_occurrence(horizon_tdb_s, inclusive)?,
             };
-            let Some(candidate) = candidate else {
-                if let Some(end) = window_end {
-                    self.ensure_backup(backup);
-                    self.advance_all_to(end)?;
+            let candidate = match scan.earliest {
+                None => {
+                    let target = window_end.unwrap_or(horizon_tdb_s);
+                    if window_end.is_some() {
+                        self.ensure_backup(backup);
+                    }
+                    let reached =
+                        self.commit_examined(target, scan.examined_until_tdb_s, backup)?;
+                    if reached && window_end.is_none() {
+                        return Ok(Advanced::Reached);
+                    }
                     continue;
                 }
-                self.advance_all_to(horizon_tdb_s)?;
-                return Ok(Advanced::Reached);
+                Some(Earliest::Tidal(entries)) => {
+                    // Les régions s'engagent à l'instant de l'entrée et le journal change : copie d'abord.
+                    self.ensure_backup(backup);
+                    self.advance_all_to(entries[0].t_tdb_s)?;
+                    return Ok(Advanced::Tidal(entries));
+                }
+                Some(Earliest::Contact(candidate)) => candidate,
             };
             self.ensure_backup(backup);
             let (rank, t_c) = (candidate.rank, candidate.contact.t_tdb_s);
@@ -201,6 +263,37 @@ impl World {
             }
             vanished = Some((rank, t_c.to_bits()));
         }
+    }
+
+    /// Sans survenue : engage les régions à `target_tdb_s` (fin de fenêtre ou horizon), borné à l'instant examiné
+    /// (invariant d'engagement, voir l'en-tête du fichier). Rend vrai si la cible est atteinte ; faux si le balayage
+    /// s'est arrêté avant elle : le monde est alors à l'instant examiné et l'appelant rebalaye.
+    ///
+    /// # Errors
+    /// Balayage qui n'a rien examiné au-delà de l'instant du monde (il ne finirait jamais) ; erreur d'une région.
+    fn commit_examined(
+        &mut self,
+        target_tdb_s: f64,
+        examined_until_tdb_s: f64,
+        backup: &mut Option<Backup>,
+    ) -> Result<bool, WorldError> {
+        // Un instant examiné NaN n'autorise aucun engagement (comparaison fausse).
+        if examined_until_tdb_s >= target_tdb_s {
+            // L'horizon d'une avance sans événement tenant dans une fenêtre est le seul engagement sans copie
+            // (`World::advance_to`) : l'appelant n'a pas de copie à prendre.
+            self.advance_all_to(target_tdb_s)?;
+            return Ok(true);
+        }
+        if examined_until_tdb_s.is_nan() || examined_until_tdb_s <= self.time_tdb_s {
+            return Err(invalid(format!(
+                "balayage des survenues arrêté à {examined_until_tdb_s} s TDB sans survenue ni progrès (monde à {} s, cible {target_tdb_s} s)",
+                self.time_tdb_s
+            )));
+        }
+        // Engagement intermédiaire : seule une restauration le défait.
+        self.ensure_backup(backup);
+        self.advance_all_to(examined_until_tdb_s)?;
+        Ok(false)
     }
 
     /// Fait résoudre le candidat par sa région (règle 5), amène les autres régions à l'instant retenu et rend le
@@ -243,52 +336,108 @@ impl World {
         (end > self.time_tdb_s && end < horizon_tdb_s).then_some(end)
     }
 
-    /// Contact candidat le plus précoce de toutes les régions, d'instant `< horizon` (`<=` si `inclusive`) ; les
-    /// régions ne changent pas d'instant. Une entrée de Roche (lot P6e2) n'est pas un contact : ignorée ici.
-    fn earliest_contact(
+    /// Survenue la plus précoce de toutes les régions, d'instant `< horizon` (`<=` si `inclusive`) ; les régions ne
+    /// changent pas d'instant. Un contact passe avant les entrées de Roche du même instant (ADR-0023 point 1) ; sinon
+    /// toutes les entrées de l'instant le plus précoce sont rendues, hors celles déjà au journal. Seules comptent les
+    /// survenues d'instant `<=` l'instant examiné par toutes les régions (invariant d'engagement).
+    fn earliest_occurrence(
         &mut self,
         horizon_tdb_s: f64,
         inclusive: bool,
-    ) -> Result<Option<Candidate>, WorldError> {
-        if horizon_tdb_s == self.time_tdb_s && !inclusive {
-            return Ok(None);
-        }
-        // Un contact à `h = 0` (départ en recouvrement, recouvrement créé à `t_e`) n'est vu que pour un instant demandé
-        // strictement supérieur à celui de la région : à l'horizon égal on regarde un ulp au-delà et on filtre.
-        let scan_tdb_s = if horizon_tdb_s > self.time_tdb_s {
-            horizon_tdb_s
-        } else if self.time_tdb_s == self.anchor_tdb_s() {
-            // Monde jamais propagé : l'anneau d'éphéméride est vide, il n'y a rien à balayer en place ; le premier
-            // horizon strictement postérieur verra le recouvrement de départ.
-            return Ok(None);
-        } else {
-            horizon_tdb_s.next_up()
+    ) -> Result<Scan, WorldError> {
+        let Some(scan_tdb_s) = self.scan_end_tdb_s(horizon_tdb_s, inclusive) else {
+            // Rien à balayer : l'horizon est l'instant du monde.
+            return Ok(Scan {
+                earliest: None,
+                examined_until_tdb_s: horizon_tdb_s,
+            });
         };
+        let mut scans = Vec::with_capacity(self.engines.len());
+        for engine in &mut self.engines {
+            scans.push(engine.propagator.scan_occurrences(scan_tdb_s)?);
+        }
+        let examined_until_tdb_s = scans
+            .iter()
+            .map(|s| s.examined_until_tdb_s)
+            .fold(scan_tdb_s, f64::min);
         let mut best: Option<Candidate> = None;
-        for rank in 0..self.engines.len() {
-            let occurrences = self.engines[rank]
-                .propagator
-                .occurrences_until(scan_tdb_s)?;
-            for occurrence in occurrences {
-                let Occurrence::Contact(contact) = occurrence else {
-                    continue;
-                };
-                let within = if inclusive {
-                    contact.t_tdb_s <= horizon_tdb_s
-                } else {
-                    contact.t_tdb_s < horizon_tdb_s
-                };
-                if !within {
+        let mut tidal: Vec<TidalCandidate> = Vec::new();
+        for (rank, scan) in scans.into_iter().enumerate() {
+            for occurrence in scan.occurrences {
+                let t = occurrence.t_tdb_s();
+                let within = t < horizon_tdb_s || (inclusive && t == horizon_tdb_s);
+                if !within || t > examined_until_tdb_s {
                     continue;
                 }
-                let ids = self.contact_key_ids(rank, &contact)?;
-                let candidate = Candidate { rank, contact, ids };
-                if best.as_ref().is_none_or(|b| candidate.order(b).is_lt()) {
-                    best = Some(candidate);
+                match occurrence {
+                    Occurrence::Contact(contact) => {
+                        let ids = self.contact_key_ids(rank, &contact)?;
+                        let candidate = Candidate { rank, contact, ids };
+                        if best.as_ref().is_none_or(|b| candidate.order(b).is_lt()) {
+                            best = Some(candidate);
+                        }
+                    }
+                    Occurrence::TidalEntry {
+                        t_tdb_s,
+                        primary,
+                        secondary,
+                    } => {
+                        let entry = self.tidal_candidate(rank, t_tdb_s, primary, secondary)?;
+                        if !self.tidal_journaled(&entry) {
+                            tidal.push(entry);
+                        }
+                    }
                 }
             }
         }
-        Ok(best)
+        let tidal = earliest_tidal(tidal);
+        let earliest = match (best, tidal.first().map(|e| e.t_tdb_s)) {
+            (Some(contact), Some(t)) if contact.contact.t_tdb_s <= t => {
+                Some(Earliest::Contact(contact))
+            }
+            (_, Some(_)) => Some(Earliest::Tidal(tidal)),
+            (Some(contact), None) => Some(Earliest::Contact(contact)),
+            (None, None) => None,
+        };
+        Ok(Scan {
+            earliest,
+            examined_until_tdb_s,
+        })
+    }
+
+    /// Instant jusqu'où balayer pour un horizon donné ; `None` : rien à balayer.
+    fn scan_end_tdb_s(&self, horizon_tdb_s: f64, inclusive: bool) -> Option<f64> {
+        if horizon_tdb_s > self.time_tdb_s {
+            return Some(horizon_tdb_s);
+        }
+        // Monde jamais propagé : l'anneau d'éphéméride est vide, il n'y a rien à balayer en place ; le premier horizon
+        // strictement postérieur verra le recouvrement de départ.
+        if !inclusive || self.time_tdb_s == self.anchor_tdb_s() {
+            return None;
+        }
+        // Un contact à `h = 0` (départ en recouvrement, recouvrement créé à `t_e`) n'est vu que pour un instant demandé
+        // strictement supérieur à celui de la région : à l'horizon égal on regarde un ulp au-delà et on filtre.
+        Some(horizon_tdb_s.next_up())
+    }
+
+    /// L'entrée de Roche de la région `rank` en `ObjectId` (indices locaux `primary` et `secondary`).
+    fn tidal_candidate(
+        &self,
+        rank: usize,
+        t_tdb_s: f64,
+        primary: usize,
+        secondary: usize,
+    ) -> Result<TidalCandidate, WorldError> {
+        let locals = &self.engines[rank].locals;
+        match (locals.get(primary), locals.get(secondary)) {
+            (Some(p), Some(s)) => Ok(TidalCandidate {
+                rank,
+                t_tdb_s,
+                primary: *p,
+                secondary: *s,
+            }),
+            _ => Err(invalid("entrée de Roche : indice local hors de la région")),
+        }
     }
 
     /// `(id massif ou plus petit id massif, autre id)` d'un contact (ADR-0023 point 1).

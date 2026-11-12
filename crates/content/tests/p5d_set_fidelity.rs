@@ -43,7 +43,7 @@ fn ctx<'a>(registries: &'a Registries, objects: &'a ObjectStore) -> EventContext
 }
 
 #[test]
-fn the_builtin_registry_holds_the_five_event_types() {
+fn the_builtin_registry_holds_the_six_event_types() {
     let r = builtin().unwrap();
     let kinds: BTreeSet<String> = r.events.kinds().map(|k| k.0.clone()).collect();
     assert_eq!(
@@ -54,6 +54,7 @@ fn the_builtin_registry_holds_the_five_event_types() {
             "remove-body",
             "set-fidelity",
             "spawn-body",
+            "tidal-warning",
         ]
         .map(str::to_owned)
         .into_iter()

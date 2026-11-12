@@ -243,7 +243,16 @@ impl TestMassPropagator {
         for s in &mut self.spans {
             s.records.remove(i);
         }
+        // Les examens armés visent des particules par indice : retirer `i` et reculer les suivants (revue P6e2, M1).
+        renumber_armed(&mut self.armed, |c| &mut c.particles, &[i]);
         Ok(())
+    }
+
+    /// Des corps massifs viennent d'être retirés (`removed` : indices d'AVANT le retrait) : les examens armés qui
+    /// visent des corps par indice les suivent (corps retirés ôtés, suivants reculés ; un examen dont tous les corps
+    /// sont partis est abandonné, il ne devient pas « tous les corps », revue P6e2, M1). À appeler avec le nouveau champ.
+    pub fn bodies_removed(&mut self, removed: &[usize]) {
+        renumber_armed(&mut self.armed, |c| &mut c.bodies, removed);
     }
 
     /// Garde l'événement avec le dernier bloc : `snapshot_at` le rejoue après l'état de début de ce bloc. Sans bloc
@@ -485,6 +494,25 @@ impl TestMassPropagator {
         self.armed = waiting;
         Ok(())
     }
+}
+
+/// Renumérote la liste d'indices `select` de chaque examen armé après le retrait des indices `removed` ; `None` (tous)
+/// reste `None`, un examen dont la liste devient vide est abandonné.
+fn renumber_armed(
+    armed: &mut Vec<ArmedCheck>,
+    select: impl Fn(&mut ArmedCheck) -> &mut Option<Vec<usize>>,
+    removed: &[usize],
+) {
+    armed.retain_mut(|check| {
+        let Some(list) = select(check).as_mut() else {
+            return true;
+        };
+        list.retain(|i| !removed.contains(i));
+        for i in list.iter_mut() {
+            *i -= removed.iter().filter(|&&r| r < *i).count();
+        }
+        !list.is_empty()
+    });
 }
 
 pub(super) fn merge_entries(into: &mut Vec<ParticleTidalEntry>, found: Vec<ParticleTidalEntry>) {
