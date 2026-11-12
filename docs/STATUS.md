@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-12 (P6 : cinq vagues closes, CA-45 à remesurer au repos)_
+_Mis à jour : 2026-11-12 (lot P6 clos, CA-43 à CA-45)_
 
 ## Phase
 
@@ -36,11 +36,11 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
   14 corps) et P6e2 (`tidal-warning`). Revue : un bloquant et deux majeurs sur P6e2 corrigés et recontrôlés ;
   barrière 1202/1202. Essai Fable 5.2 sur P6e2 : pas de gain constaté, configuration des agents inchangée.
 - Vague 5 close (commitée, non poussée) : P6f (sous-commande `events`, démo EF-30 rejouée, `measurements/p6/`).
-  **CA-23 volet P6 tenu** (jeu complet, 1/2/3/6 fils, CLI = monde, `Rewind` et `Cancel` compris). **CA-45 tenu,
-  mesure provisoire** : protocole passé à 60 Hz (à 1 ms la présentation affame le simulateur), médianes 0,10 s et
-  0,17 s pour 0,5 s, mais machine non au repos. Revue finale : aucun bloquant, un majeur et quatre mineurs corrigés ;
+  **CA-23 volet P6 tenu** (jeu complet, 1/2/3/6 fils, CLI = monde, `Rewind` et `Cancel` compris). **CA-45 clos** :
+  protocole à 60 Hz (à 1 ms la présentation affame le simulateur), mesure de référence par l'owner machine au repos,
+  médianes 0,103 s et 0,137 s pour 0,5 s. Revue finale : aucun bloquant, un majeur et quatre mineurs corrigés ;
   barrière 1216/1216.
-- Reste pour clore P6 : mesure CA-45 refaite par l'owner machine au repos (commande : `plan-p6.md` § 6.1).
+- **Lot P6 clos** le 2026-11-12, branche poussée (feu vert owner).
 
 ## Suite de P5 puis prochains lots
 
@@ -50,7 +50,7 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
 
 ## En attente owner
 
-Aucune décision bloquante. Action : relancer la mesure CA-45 machine au repos ; feu vert pour pousser la branche.
+Aucune décision bloquante.
 
 ## Suivis
 

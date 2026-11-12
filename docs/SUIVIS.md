@@ -56,8 +56,8 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   étroit peut être manqué (jugé improbable, non garanti) ; `propagate_particle` ≈ 83 lignes ; commentaire périmé de
   `sim/src/lib.rs` (« collision reste un squelette »).
 - Revue P6a : θ = 15° exact non testé ; g_Terre de Collins Table 6 (9,81) non relu dans la source primaire.
-- CA-45 (owner) : mesure provisoire ; à refaire machine au repos, arbre propre (`plan-p6.md` § 6.1, sans variable
-  d'environnement) avant de déclarer le critère clos.
+- CA-45 : le test n'écrit ni la machine ni son état dans le résumé (« non renseignée », complété à la main) ; U3
+  refait la mesure depuis l'interface.
 - CA-80 (revue P6f) : une image coûte ~4,6 ms sous le verrou du monde avec le jeu complet (~28 % du temps à 60 Hz) ;
   le monde rattrape l'horloge de justesse après un événement massif ; piste : copie hors verrou.
 - Revue P6f : sortie brute du test monde sur le jeu complet non archivée (hachage `3c0903…` après `Cancel`) ;

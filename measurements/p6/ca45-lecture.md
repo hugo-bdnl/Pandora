@@ -11,13 +11,14 @@ depuis 2026 ; le coût du monde ne dépend pas de la date).
 
 ## Verdict
 
-**Tenu, mesure provisoire (machine non au repos, arbre non propre) ; à refaire au repos.**
+**TENU.** Mesure de référence du 2026-11-12 (owner, machine au repos, arbre propre, commit `d95c262`) : médianes 0,103 s (MasseTest) et 0,137 s (Massif), marge de 3,6 à 4,8, 40 essais sur 40 avec image exacte. Les lignes ci-dessous sont les exécutions provisoires (machine non au repos) qui ont motivé le passage à 60 Hz.
 
 | Variante | MasseTest (médiane / max) | Massif (médiane / max) | Critère médiane <= 0,5 s |
 |---|---|---|---|
 | Variante à 1 ms (protocole d'origine, `-1ms`) | aucune image exacte pour 14 essais sur 20 : médiane infinie | aucune image exacte pour 19 essais sur 20 | **NON TENU** (non mesurable : voir ci-dessous) |
 | Présentation à 60 Hz, exécution 1 (`-60hz-run1`) | 0,098 s / 0,155 s | 0,172 s / 1 essai sur 20 sans image exacte (image quelconque : 0,396 s) | tenu, marge de 2,9 à 5 |
-| Présentation à 60 Hz, exécution 2 (canonique) | 0,105 s / 0,155 s | 0,172 s / 0,222 s | tenu, marge de 2,9 à 4,8 |
+| Présentation à 60 Hz, exécution 2 (provisoire, fichiers dans le commit `d95c262`) | 0,105 s / 0,155 s | 0,172 s / 0,222 s | tenu, marge de 2,9 à 4,8 |
+| **Présentation à 60 Hz, mesure de référence (`ca45-summary.md`)** | 0,103 s / 0,104 s | 0,137 s / 0,140 s | **tenu**, marge de 3,6 à 4,8 |
 
 Le plan § 6.1 est révisé à 60 Hz (la cadence de 1 ms n'est pas mesurable). Le critère est tenu avec une marge d'un facteur 3
 à 5 à la cadence réelle du produit, où l'image est plus grossière : elle peut ajouter jusqu'à
