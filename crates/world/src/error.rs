@@ -5,7 +5,7 @@ use std::fmt;
 use pandora_data::DataError;
 use pandora_events::EventError;
 use pandora_model::{EventId, Fidelity, ModelError, ObjectId, RegionId};
-use pandora_scenario::ImportError;
+use pandora_scenario::{ExportError, ImportError};
 use pandora_sim::SimError;
 
 use crate::event_status::JumpLoss;
@@ -17,7 +17,18 @@ pub enum WorldError {
     Event(EventError),
     Model(ModelError),
     Data(DataError),
-    Import(ImportError),
+    /// Scénario refusé à l'import (lot P8b) : erreur d'analyse ou de validation de `pandora-scenario`.
+    Scenario(ImportError),
+    /// Export refusé ou impossible (lot P8b).
+    Export(ExportError),
+    /// Export d'un monde qui n'a pas été construit depuis `data/` (empreintes absentes ou régions autres que la région
+    /// solaire de l'ancre) : le format de scénario ne sait pas le décrire.
+    ScenarioUnsupported,
+    /// Import : le fichier désigne autre chose que ce que le monde construit sait reproduire (`what` : `regions`,
+    /// `solar-1pn` ou `test-mass-set`). Jamais de repli.
+    ScenarioMismatch {
+        what: &'static str,
+    },
     Time(TimeError),
     OutOfRange(f64),
     /// Retour arrière avant l'ancre (T0 ou dernier saut de date, EF-07 / EF-08) : aucun snapshot n'existe avant elle.
@@ -142,7 +153,7 @@ impl From<EventError> for WorldError {
 }
 
 impl WorldError {
-    /// Clé i18n du message : celle de l'erreur enveloppée pour `Sim`, `Event`, `Model`, `Data`, `Import` et `Time`
+    /// Clé i18n du message : celle de l'erreur enveloppée pour `Sim`, `Event`, `Model`, `Data`, `Scenario`, `Export` et `Time`
     /// (chaque crate fournit la sienne) ; `world-out-of-range`, `world-rewind-before-anchor` et `world-channel` pour
     /// les variantes propres (`world-fidelity-*` pour un changement de niveau refusé).
     pub fn message_key(&self) -> &'static str {
@@ -151,7 +162,10 @@ impl WorldError {
             Self::Event(e) => e.message_key(),
             Self::Model(e) => e.message_key(),
             Self::Data(e) => e.message_key(),
-            Self::Import(e) => e.message_key(),
+            Self::Scenario(e) => e.message_key(),
+            Self::Export(e) => e.message_key(),
+            Self::ScenarioUnsupported => "world-scenario-unsupported",
+            Self::ScenarioMismatch { .. } => "world-scenario-mismatch",
             Self::Time(e) => e.message_key(),
             Self::OutOfRange(_) => "world-out-of-range",
             Self::RewindBeforeAnchor { .. } => "world-rewind-before-anchor",
@@ -180,7 +194,9 @@ impl WorldError {
             Self::Event(e) => e.message_args(),
             Self::Model(e) => e.message_args(),
             Self::Data(e) => e.message_args(),
-            Self::Import(e) => e.message_args(),
+            Self::Scenario(e) => e.message_args(),
+            Self::Export(e) => e.message_args(),
+            Self::ScenarioMismatch { what } => vec![("what".to_string(), (*what).to_string())],
             Self::Time(e) => e.message_args(),
             Self::OutOfRange(t) => vec![("t_tdb_s".to_string(), format!("{t:e}"))],
             Self::RewindBeforeAnchor {
@@ -200,6 +216,7 @@ impl WorldError {
             Self::JumpWithTestMasses
             | Self::EventsUnavailable
             | Self::ReplayStopped
+            | Self::ScenarioUnsupported
             | Self::Channel => Vec::new(),
             Self::JumpDropsChanges(loss) => vec![
                 (

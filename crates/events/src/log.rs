@@ -4,6 +4,7 @@
 //! le passé et le futur planifié ; le monde en est le seul propriétaire (ADR-0021 règle 1).
 
 use std::cmp::Ordering;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use pandora_model::EventId;
@@ -70,6 +71,34 @@ impl EventLog {
 
     pub fn is_empty(&self) -> bool {
         self.events.is_empty()
+    }
+
+    /// Même résultat que des [`EventLog::with`] successifs (époques normalisées, `-0.0` devient `0.0` ; `DuplicateId`,
+    /// `DuplicateSeq`, époque non finie ; première erreur dans l'ordre d'entrée), en O(n log n).
+    pub fn from_envelopes(mut events: Vec<EventEnvelope>) -> Result<Self, EventError> {
+        let mut ids = BTreeSet::new();
+        let mut seqs = BTreeSet::new();
+        for e in &mut events {
+            // Même normalisation et mêmes contrôles que `with`, dans l'ordre d'entrée : la première erreur est la même.
+            e.epoch_tdb_s += 0.0;
+            if !e.epoch_tdb_s.is_finite() {
+                return Err(EventError::InvalidPayload(format!(
+                    "époque non finie : {}",
+                    e.epoch_tdb_s
+                )));
+            }
+            if !ids.insert(e.id) {
+                return Err(EventError::DuplicateId(e.id));
+            }
+            if !seqs.insert(e.seq) {
+                return Err(EventError::DuplicateSeq(e.seq));
+            }
+        }
+        // `seq` est unique : les clés le sont aussi, le tri (stable) ne départage jamais deux clés égales.
+        events.sort_by_key(|e| EventKey::from(e));
+        Ok(Self {
+            events: Arc::new(events),
+        })
     }
 
     /// Ajoute `e` à sa place. `id` ou `seq` en double, ou époque non finie : erreur, journal inchangé.
@@ -157,6 +186,77 @@ mod tests {
 
     fn ids(log: &EventLog) -> Vec<u64> {
         log.iter().map(|e| e.id.0).collect()
+    }
+
+    /// Générateur congruentiel (Knuth, MMIX) : mélange reproductible sans dépendance.
+    fn shuffled(n: u64) -> Vec<EventEnvelope> {
+        let mut state = 0x2545_f491_4f6c_dd1du64;
+        let mut next = move || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            state >> 33
+        };
+        let mut events: Vec<EventEnvelope> = (0..n)
+            .map(|i| env(i, i + 10_000, (next() % 50) as f64 - 10.0))
+            .collect();
+        for i in (1..events.len()).rev() {
+            let j = (next() % (i as u64 + 1)) as usize;
+            events.swap(i, j);
+        }
+        events
+    }
+
+    fn successive(events: &[EventEnvelope]) -> Result<EventLog, EventError> {
+        events
+            .iter()
+            .try_fold(EventLog::empty(), |log, e| log.with(e.clone()))
+    }
+
+    #[test]
+    fn from_envelopes_equals_successive_with() {
+        let mut events = shuffled(1_000);
+        events[3].epoch_tdb_s = -0.0;
+        events[4].epoch_tdb_s = 0.0;
+        let log = EventLog::from_envelopes(events.clone()).unwrap();
+        assert_eq!(log, successive(&events).unwrap());
+        assert_eq!(log.len(), 1_000);
+        assert!(
+            log.iter()
+                .all(|e| e.epoch_tdb_s.to_bits() != (-0.0f64).to_bits())
+        );
+        let keys: Vec<EventKey> = log.iter().map(EventKey::from).collect();
+        assert!(keys.windows(2).all(|w| w[0] < w[1]));
+        assert_eq!(
+            EventLog::from_envelopes(Vec::new()).unwrap(),
+            EventLog::empty()
+        );
+
+        // Mêmes erreurs : doublon d'identifiant, de `seq`, époque non finie ; la première dans l'ordre d'entrée.
+        let mut dup_id = events.clone();
+        dup_id[700].id = dup_id[20].id;
+        let mut dup_seq = events.clone();
+        dup_seq[800].seq = dup_seq[30].seq;
+        let mut both = events.clone();
+        both[900].id = both[10].id;
+        both[400].seq = both[11].seq;
+        let mut nan = events.clone();
+        nan[500].epoch_tdb_s = f64::NAN;
+        nan[600].id = nan[0].id;
+        let mut same_envelope = events.clone();
+        same_envelope[600].id = same_envelope[0].id;
+        same_envelope[600].seq = same_envelope[0].seq;
+        for case in [dup_id, dup_seq, both, nan, same_envelope] {
+            let expected = successive(&case).unwrap_err();
+            assert_eq!(EventLog::from_envelopes(case).unwrap_err(), expected);
+        }
+    }
+
+    #[test]
+    fn from_envelopes_orders_equal_epochs_by_seq() {
+        let events = vec![env(1, 30, 5.0), env(2, 10, 5.0), env(3, 20, 5.0)];
+        let log = EventLog::from_envelopes(events).unwrap();
+        assert_eq!(ids(&log), vec![2, 3, 1]);
     }
 
     #[test]

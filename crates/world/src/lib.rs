@@ -19,6 +19,7 @@ mod world_events;
 mod world_fidelity;
 mod world_field;
 mod world_massive;
+mod world_scenario;
 
 pub use classify::EventClass;
 pub use error::{FidelityRefusal, WorldError};
@@ -35,6 +36,7 @@ pub use time::{SimClock, TimeError, UtcDateTime, tdb_s_to_utc, utc_to_tdb_s};
 pub use world::{AdvanceReport, World, WorldConfig};
 pub use world_contacts::SIMULATION_SEQ_BASE;
 pub use world_massive::{ChangedBody, massive_warnings, warning};
+pub use world_scenario::ScenarioMeta;
 
 #[cfg(test)]
 mod tests {

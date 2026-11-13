@@ -175,6 +175,12 @@ impl SnapshotRing {
         self.anchor.t_tdb_s
     }
 
+    /// Régions du monde à l'ancre (T0 ou dernier saut) : ce que `to_scenario` exporte. Un `set-fidelity` appliqué
+    /// depuis n'y figure pas, il est au journal.
+    pub(crate) fn anchor_regions(&self) -> Arc<Vec<Region>> {
+        Arc::clone(&self.anchor.regions)
+    }
+
     /// Classe « événement » : les `event_slots` derniers, avant chaque événement appliqué.
     pub(crate) fn record_event(&mut self, snapshot: WorldSnapshot) {
         self.record_event_shared(Arc::new(snapshot));

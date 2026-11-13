@@ -17,12 +17,13 @@
 //! (`DerivedTestMass::start_epoch_tdb_s`), dans la source du catalogue (ADR-0020, précise ADR-0012). E vient du `.bin`
 //! de l'année, donc ne dépend ni du nombre de fils ni de `state_hash`.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use pandora_coords::UniversePos;
 use pandora_data::testmasses::{TEST_MASS_CATEGORY, TestMassEntry, TestMassIndex, load_year};
 use pandora_data::{DataRoot, DataSet, InitialConditions, calendar, initial_conditions};
-use pandora_model::{CategoryId, DerivedInput, ModelId, Object, Provenance};
+use pandora_model::{CategoryId, DerivedInput, FileDigest, ModelId, Object, Provenance};
 
 use crate::error::WorldError;
 use crate::region::invalid;
@@ -72,10 +73,17 @@ pub fn test_mass_object(entry: &TestMassEntry, derived: &DerivedTestMass) -> Obj
     }
 }
 
+/// Retire les empreintes dont le chemin figure déjà plus haut dans la liste : la première occurrence reste (P8b0).
+fn dedup_by_path(digests: &mut Vec<FileDigest>) {
+    let mut seen = BTreeSet::new();
+    digests.retain(|d| seen.insert(d.path.clone()));
+}
+
 /// Conditions initiales à `t0_tdb_s` : les 14 corps massifs (grille Horizons, [`initial_conditions`]) puis, si `index`
 /// est donné, ses masses-tests dans l'ordre de l'index (ids croissants), dérivées à l'ancre. `threads` : fragments de
 /// la propagation des masses-tests (le résultat n'en dépend pas, ENF-08). Les empreintes de l'index et du fichier de
-/// l'année s'ajoutent à `digests` (ADR-0019 : une autre génération du jeu est détectable).
+/// l'année, puis ceux des fichiers d'éphémérides lus par la dérivation (E5 : parfois d'une autre année que T0),
+/// s'ajoutent à `digests` (ADR-0019 : une autre génération du jeu est détectable) ; la liste est dédoublonnée par chemin.
 ///
 /// `progress(f)` : 0 au début, puis fraction des groupes d'époque de départ propagés (le travail dominant), 1 à la fin
 /// de la dérivation ; croissante. L'assemblage du monde qui suit (intégration du massif de l'ancre à T0, moins d'un
@@ -106,7 +114,8 @@ pub fn solar_initial_conditions(
     }
     let year =
         load_year(root, calendar::year_of_tdb_s(init.t0_tdb_s), index).map_err(WorldError::Data)?;
-    let derived = derive_from_year(root, ds, index, &init, &year, threads, progress)?;
+    let (derived, derivation_digests) =
+        derive_from_year(root, ds, index, &init, &year, threads, progress)?;
     for (entry, d) in index.entries.iter().zip(&derived) {
         if entry.id != d.id {
             return Err(invalid("états dérivés dans un autre ordre que l'index"));
@@ -115,5 +124,7 @@ pub fn solar_initial_conditions(
     }
     init.digests.push(index.digest.clone());
     init.digests.push(year.digest);
+    init.digests.extend(derivation_digests);
+    dedup_by_path(&mut init.digests);
     Ok(init)
 }

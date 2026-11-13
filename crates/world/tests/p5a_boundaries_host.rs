@@ -295,23 +295,41 @@ fn the_host_reports_an_omitted_object_once_and_a_total_failure_once() {
     host.stop().unwrap();
 }
 
+/// Revue P8 (M1) : l'ancien test attendait ici la saturation des compteurs pour un identifiant à `u64::MAX` ; un tel
+/// journal est maintenant REFUSÉ (`with_event_log` applique `MAX_USER_IDENTIFIER`), parce que la saturation faisait
+/// échouer le premier impact du monde importé. Un identifiant juste sous la borne passe les compteurs au-delà, sans
+/// saturer.
 #[test]
-fn an_imported_object_id_at_u64_max_saturates_the_counters_without_overflow() {
+fn an_imported_object_id_at_u64_max_is_refused_and_one_below_the_bound_is_counted() {
     let fx = Fixture::load();
-    let envelope = EventEnvelope {
-        id: EventId(u64::MAX),
-        seq: u64::MAX,
+    let envelope = |id: u64| EventEnvelope {
+        id: EventId(id),
+        seq: id,
         epoch_tdb_s: t(30.0),
         kind: kind("fake-add"),
         schema_version: 1,
         origin: EventOrigin::User,
-        payload: json!({ "object": u64::MAX, "state": state_json(0.0) }),
+        payload: json!({ "object": id, "state": state_json(0.0) }),
     };
-    let log = EventLog::empty().with(envelope).unwrap();
+    let log = |id: u64| EventLog::empty().with(envelope(id)).unwrap();
+    let refused = new_world(&fx, 1, default_policy()).with_event_log(log(u64::MAX));
+    assert!(
+        matches!(
+            refused,
+            Err(pandora_world::WorldError::Scenario(
+                pandora_scenario::ImportError::LimitExceeded {
+                    what: "event-id",
+                    ..
+                }
+            ))
+        ),
+        "refus attendu"
+    );
+    let below = pandora_scenario::MAX_USER_IDENTIFIER - 1;
     let w = new_world(&fx, 1, default_policy())
-        .with_event_log(log)
+        .with_event_log(log(below))
         .unwrap();
-    assert_eq!(w.next_runtime_object_id(), u64::MAX);
+    assert_eq!(w.next_runtime_object_id(), below + 1);
 }
 // ---------------------------------------------------------------------------------------------------------
 // Remise en état après un VRAI échec numérique (lot P6b : la chute au Soleil n'en est plus un, c'est un contact).

@@ -16,6 +16,7 @@
 //! par la cible (ADR-0009).
 
 mod events;
+mod scenario;
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
@@ -29,7 +30,7 @@ use std::time::{Duration, Instant};
 use pandora_data::{DataRoot, DataSet};
 use pandora_events::{EventKind, EventLog, Report};
 use pandora_model::{EventId, MessageKey, ObjectId, ObjectStore, Region, SelectedState};
-use pandora_scenario::ImportWarning;
+use pandora_scenario::{ImportWarning, ViewState};
 use pandora_sim::runner::LEAD_S;
 
 use crate::error::WorldError;
@@ -90,7 +91,15 @@ pub enum HostCommand {
     /// EF-07 avec confirmation explicite (D57) : comme `Jump`, mais le journal et les objets ajoutés sont abandonnés ;
     /// une notice (`HostNotice::Notice`, même clé) nomme ce qui a été perdu.
     JumpConfirmed(f64),
+    /// EF-31 : enregistre le monde courant dans le fichier `path`, sans vue (voir `ExportWithView`).
     Export(PathBuf),
+    /// EF-31 avec la vue de l'utilisateur (caméra, cible), que le fichier garde pour `HostHandle::imported_view`.
+    ExportWithView {
+        path: PathBuf,
+        view: ViewState,
+    },
+    /// EF-31, EF-32 : charge le fichier et remplace le monde courant SEULEMENT si l'import réussit entièrement (le
+    /// monde neuf est construit et rejoué hors du verrou). Un refus laisse monde, journal, horloge et cache intacts.
     Import(PathBuf),
     Shutdown,
 }
@@ -127,6 +136,30 @@ pub enum HostNotice {
     },
 }
 
+/// Ce que l'hôte ne peut pas connaître seul pour l'export et l'import d'un scénario (plan P8, écart E9) : `world` ne
+/// dépend ni de `i18n` ni du commit du build. L'application l'installe au démarrage (`HostHandle::set_scenario_config`).
+#[derive(Debug, Clone)]
+pub struct ScenarioConfig {
+    pub app_version: String,
+    /// Commit du build courant ; sert à `ImportWarning::OtherBuild`.
+    pub build_id: String,
+    /// `i18n::keys::ALL` côté application ; vide : aucune clé de message n'est acceptée dans un fichier.
+    pub known_message_keys: &'static [&'static str],
+    /// Générateurs connus avec leur version courante ; vide : tout fichier qui en cite un est refusé.
+    pub known_generators: Vec<(String, u32)>,
+}
+
+impl Default for ScenarioConfig {
+    fn default() -> Self {
+        Self {
+            app_version: env!("CARGO_PKG_VERSION").to_owned(),
+            build_id: "unknown".to_owned(),
+            known_message_keys: &[],
+            known_generators: Vec::new(),
+        }
+    }
+}
+
 /// Dernière sortie publiée par le fil de simulation, servie quand le monde est occupé.
 struct Cache {
     frame: FrameState,
@@ -152,6 +185,10 @@ struct Shared {
     started: Instant,
     /// La présentation attend le monde : le fil de simulation lui laisse la main après sa tranche.
     presenter_waiting: AtomicBool,
+    /// Configuration d'export et d'import (l'application la remplace au démarrage).
+    scenario_config: Mutex<ScenarioConfig>,
+    /// Vue du dernier import réussi (`HostHandle::imported_view`) ; un refus ne la change pas.
+    imported_view: Mutex<Option<ViewState>>,
 }
 
 /// Canaux + verrou partagé avec le fil de simulation.
@@ -275,6 +312,8 @@ pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandl
         clock: Mutex::new(SimClock::new(t0, 0.0)),
         started: Instant::now(),
         presenter_waiting: AtomicBool::new(false),
+        scenario_config: Mutex::new(ScenarioConfig::default()),
+        imported_view: Mutex::new(None),
     });
     let (commands, receiver) = mpsc::channel();
     let worker = Worker {
@@ -330,6 +369,18 @@ impl HostHandle {
         }
         out.clone_from(&lock(&self.shared.cache).frame);
         false
+    }
+
+    /// Installe la configuration d'export et d'import (version, build, clés de message, générateurs), prise en compte à
+    /// la commande suivante. Tant qu'elle n'est pas appelée, `ScenarioConfig::default` s'applique.
+    pub fn set_scenario_config(&self, c: ScenarioConfig) {
+        *lock(&self.shared.scenario_config) = c;
+    }
+
+    /// Vue (caméra, cible) du dernier import réussi, pour que l'interface la restaure ; `None` si aucun import n'a
+    /// réussi ou si le fichier n'en portait pas.
+    pub fn imported_view(&self) -> Option<ViewState> {
+        *lock(&self.shared.imported_view)
     }
 
     pub fn notices(&self) -> Vec<HostNotice> {
@@ -598,18 +649,11 @@ impl Worker {
             } => self.submit(kind, epoch_tdb_s, payload),
             HostCommand::SubmitNow { kind, payload } => self.submit_now(kind, payload),
             HostCommand::Cancel(id) => self.cancel(id),
-            HostCommand::Export(_) => self.unavailable("export"),
-            HostCommand::Import(_) => self.unavailable("import"),
+            HostCommand::Export(path) => self.export(&path, None),
+            HostCommand::ExportWithView { path, view } => self.export(&path, Some(view)),
+            HostCommand::Import(path) => self.import(&path),
         }
         Flow::Continue
-    }
-
-    /// Scénarios (lot P8) : pas encore branchés ; refus explicite, jamais de panique.
-    fn unavailable(&self, command: &str) {
-        self.push(HostNotice::Rejected {
-            key: MessageKey::from_static("world-command-unavailable"),
-            args: vec![("command".to_owned(), command.to_owned())],
-        });
     }
 
     /// EF-07. L'horloge repart de `t` à l'heure murale de la FIN du traitement : la durée du saut n'est pas rattrapée.

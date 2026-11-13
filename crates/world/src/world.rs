@@ -7,9 +7,8 @@
 //!
 //! Lot P5a : le monde possède le journal d'événements (`log`), le curseur (`applied`), les statuts et les compteurs
 //! monotones ; `advance_to` applique chaque événement à son instant exact (`world_events.rs`, ADR-0021 et ADR-0022).
-//! Seuls les scénarios (`from_scenario`, `to_scenario`, lot P8) restent `unimplemented!()`. Le temps et les snapshots
+//! Les scénarios (`from_scenario`, `to_scenario`, lot P8b) sont dans `world_scenario.rs`. Le temps et les snapshots
 //! (lot P4 : retour arrière, saut de date, cadence des snapshots) sont dans `time_travel.rs`.
-#![expect(unused_variables)]
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -17,13 +16,12 @@ use std::sync::Arc;
 use pandora_coords::UniversePos;
 use pandora_coords::glam::{DQuat, DVec3};
 use pandora_data::testmasses::TestMassIndex;
-use pandora_data::{DataRoot, DataSet, FIRST_RUNTIME_OBJECT_ID, InitialConditions};
+use pandora_data::{FIRST_RUNTIME_OBJECT_ID, InitialConditions};
 use pandora_events::{EventKey, EventLog, Registries, Report};
 use pandora_model::{
-    CategoryId, CategoryRegistry, DynamicsRole, EventId, Fidelity, ModelError, ObjectId,
-    ObjectStore, Region, RegionId, SelectedState, StateVector, keys,
+    CategoryId, CategoryRegistry, DynamicsRole, EventId, Fidelity, FileDigest, ModelError,
+    ObjectId, ObjectStore, Region, RegionId, SelectedState, StateVector, keys,
 };
-use pandora_scenario::Scenario;
 use sha2::{Digest, Sha256};
 
 use crate::error::WorldError;
@@ -110,6 +108,10 @@ pub struct World {
     /// la construction (`t0_tdb_s` pour un monde assemblé par `from_parts`). Distinct de `anchor_tdb_s()` (T0, borne du
     /// retour arrière). Constant : un retour arrière ne le change pas, un `Jump` reconstruit le monde.
     pub(crate) grid_epoch_tdb_s: f64,
+    /// Empreintes SHA-256 des fichiers de `data/` lus à la construction (`InitialConditions::digests`, éphémérides de la
+    /// dérivation des masses-tests comprises, sans doublon de chemin). Vide pour un monde assemblé par `from_parts`.
+    /// Constantes : un `Jump` reconstruit le monde, donc les renouvelle ; hors des snapshots et du hachage.
+    pub(crate) data_digests: Vec<FileDigest>,
     /// Journal d'événements du monde (ADR-0021 règle 1) : passé et futur planifié. Hors des snapshots et du hachage D7 :
     /// c'est une entrée de l'état, pas un état. `Rewind` ne le change pas ; seuls `submit`, `cancel` et `jump_to` le font.
     pub(crate) log: EventLog,
@@ -218,6 +220,13 @@ impl World {
         Ok(world)
     }
 
+    /// Empreintes des fichiers de données lus pour construire ce monde (P8b0) : sources, corps, éphémérides, et pour un
+    /// monde avec masses-tests l'index, le `.bin` de l'année de T0 et les éphémérides de la dérivation. Vide pour un monde
+    /// assemblé par `from_parts`.
+    pub fn data_digests(&self) -> &[FileDigest] {
+        &self.data_digests
+    }
+
     /// Vrai si `jump_to` recrée les masses-tests (le monde a été construit avec un index) : le saut est alors long
     /// (dérivation des états de départ) et l'hôte annonce sa progression.
     pub fn rebuilds_test_masses(&self) -> bool {
@@ -320,6 +329,7 @@ impl World {
         };
         let mut world = Self::from_parts(categories, store, vec![slot], t0, cfg)?;
         world.grid_epoch_tdb_s = init.grid_epoch_tdb_s;
+        world.data_digests = init.digests;
         Ok(world)
     }
 
@@ -448,6 +458,7 @@ impl World {
             snapshots,
             test_mass_index: None,
             grid_epoch_tdb_s: t0_tdb_s,
+            data_digests: Vec::new(),
             log: EventLog::empty(),
             applied: None,
             statuses: BTreeMap::new(),
@@ -485,21 +496,6 @@ impl World {
                     .map(move |(local, id)| (*id, (rank, local)))
             })
             .collect();
-    }
-
-    /// EF-31.
-    pub fn from_scenario(
-        reg: Arc<Registries>,
-        root: &DataRoot,
-        ds: &DataSet,
-        s: &Scenario,
-        cfg: WorldConfig,
-    ) -> Result<Self, WorldError> {
-        unimplemented!("lot P8")
-    }
-
-    pub fn to_scenario(&self) -> Scenario {
-        unimplemented!("lot P8")
     }
 
     pub fn time_tdb_s(&self) -> f64 {

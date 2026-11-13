@@ -29,7 +29,7 @@
 
 use pandora_data::testmasses::{TestMassIndex, TestMassYear, load_year, start_epoch};
 use pandora_data::{DataError, DataRoot, DataSet, InitialConditions, calendar, initial_conditions};
-use pandora_model::{ObjectId, PropertyKey, StateVector, keys};
+use pandora_model::{FileDigest, ObjectId, PropertyKey, StateVector, keys};
 use pandora_sim::constants::{DAY_S, DEFAULT_EPS};
 use pandora_sim::integrator::{Integrator, step_natural};
 use pandora_sim::{
@@ -93,9 +93,18 @@ fn sim(e: pandora_sim::SimError) -> WorldError {
     WorldError::Sim(e)
 }
 
-/// Corps massifs à un nœud de la grille Horizons : `(état, forces)` pour l'intégrateur.
-fn massive_state_at(root: &DataRoot, ds: &DataSet, node_tdb_s: f64) -> Result<State, WorldError> {
+/// Corps massifs à un nœud de la grille Horizons : `(état, forces)` pour l'intégrateur. L'empreinte du fichier
+/// d'éphémérides lu (la dernière de `ic.digests`, `data/ephemeris/<année>.json`) est ajoutée à `digests` (P8b0).
+fn massive_state_at(
+    root: &DataRoot,
+    ds: &DataSet,
+    node_tdb_s: f64,
+    digests: &mut Vec<FileDigest>,
+) -> Result<State, WorldError> {
     let ic = initial_conditions(root, ds, node_tdb_s).map_err(data)?;
+    if let Some(d) = ic.digests.last() {
+        digests.push(d.clone());
+    }
     if ic.grid_epoch_tdb_s != node_tdb_s {
         return Err(invalid(format!(
             "l'instant {node_tdb_s} s TDB n'est pas un nœud de la grille Horizons des corps massifs"
@@ -241,13 +250,43 @@ pub fn propagate_test_masses_with_interval(
     model: &dyn MassiveExtension,
     resync_interval_d: f64,
 ) -> Result<Vec<StateVector>, WorldError> {
+    let mut discarded = Vec::new();
+    propagate_collecting(
+        root,
+        ds,
+        from_tdb_s,
+        states,
+        to_tdb_s,
+        threads,
+        model,
+        resync_interval_d,
+        &mut discarded,
+    )
+}
+
+/// Corps de [`propagate_test_masses_with_interval`] : ajoute à `digests` l'empreinte de chaque fichier d'éphémérides lu
+/// par les tronçons (avec doublons : l'appelant dédoublonne par chemin).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn propagate_collecting(
+    root: &DataRoot,
+    ds: &DataSet,
+    from_tdb_s: f64,
+    states: &[StateVector],
+    to_tdb_s: f64,
+    threads: usize,
+    model: &dyn MassiveExtension,
+    resync_interval_d: f64,
+    digests: &mut Vec<FileDigest>,
+) -> Result<Vec<StateVector>, WorldError> {
     check_span(from_tdb_s, to_tdb_s, resync_interval_d)?;
     if from_tdb_s == to_tdb_s || states.is_empty() {
         return Ok(states.to_vec());
     }
     let mut current = states.to_vec();
     for (leg_from, leg_to) in resync_legs(from_tdb_s, to_tdb_s, resync_interval_d)? {
-        let mut propagator = ring_propagator(root, ds, leg_from, &current, leg_to, threads, model)?;
+        let mut propagator = ring_propagator(
+            root, ds, leg_from, &current, leg_to, threads, model, digests,
+        )?;
         if leg_to > leg_from {
             propagator.propagate_exact_to(leg_to).map_err(sim)?;
         } else {
@@ -318,8 +357,18 @@ pub fn propagate_test_masses_tracked_with(
     let n = states.len();
     let mut closest = vec![f64::INFINITY; n];
     let mut current = states.to_vec();
+    let mut discarded = Vec::new();
     for (leg_from, leg_to) in resync_legs(from_tdb_s, to_tdb_s, model.resync_interval_d())? {
-        let mut propagator = ring_propagator(root, ds, leg_from, &current, leg_to, threads, model)?;
+        let mut propagator = ring_propagator(
+            root,
+            ds,
+            leg_from,
+            &current,
+            leg_to,
+            threads,
+            model,
+            &mut discarded,
+        )?;
         track_leg(&mut propagator, leg_from, leg_to, &mut closest)?;
         current = final_states(&propagator);
     }
@@ -381,6 +430,8 @@ fn final_states(propagator: &TestMassPropagator) -> Vec<StateVector> {
 
 /// Le propagateur des masses-tests `states` (à `from_tdb_s`) dont l'anneau couvre l'intervalle jusqu'à `to_tdb_s`
 /// (un tronçon de recalage : le massif part de l'état Horizons du nœud le plus ancien, plus les corps de `model`).
+/// `digests` reçoit l'empreinte du fichier d'éphémérides de ce nœud.
+#[allow(clippy::too_many_arguments)]
 fn ring_propagator(
     root: &DataRoot,
     ds: &DataSet,
@@ -389,9 +440,10 @@ fn ring_propagator(
     to_tdb_s: f64,
     threads: usize,
     model: &dyn MassiveExtension,
+    digests: &mut Vec<FileDigest>,
 ) -> Result<TestMassPropagator, WorldError> {
     let (lo, hi) = (from_tdb_s.min(to_tdb_s), from_tdb_s.max(to_tdb_s));
-    let mut massive = massive_state_at(root, ds, lo)?;
+    let mut massive = massive_state_at(root, ds, lo, digests)?;
     model.extend(lo, &mut massive)?;
     let forces = ForceModel {
         kernel: ForceKernel::Pairwise,
@@ -441,13 +493,14 @@ pub fn derive_test_mass_states(
     threads: usize,
 ) -> Result<Vec<DerivedTestMass>, WorldError> {
     let year = load_year(root, calendar::year_of_tdb_s(init.t0_tdb_s), index).map_err(data)?;
-    derive_from_year(root, ds, index, init, &year, threads, &mut |_| {})
+    derive_from_year(root, ds, index, init, &year, threads, &mut |_| {}).map(|(derived, _)| derived)
 }
 
 /// Comme [`derive_test_mass_states`] à partir du fichier de l'année déjà chargé (`year` doit être celui de T0 : le
 /// constructeur de production en garde l'empreinte) et avec une progression : `progress(f)` reçoit 0 au début puis la
 /// fraction de groupes d'époque de départ propagés (chaque groupe est une intégration du massif plus la propagation de
-/// ses masses-tests), 1 à la fin ; croissante, au plus `1 + groupes` appels.
+/// ses masses-tests), 1 à la fin ; croissante, au plus `1 + groupes` appels. Rend aussi les empreintes des fichiers
+/// d'éphémérides lus par la propagation (avec doublons, dans l'ordre de lecture ; P8b0).
 ///
 /// # Errors
 /// Celles de [`derive_test_mass_states`].
@@ -459,7 +512,8 @@ pub(crate) fn derive_from_year(
     year: &TestMassYear,
     threads: usize,
     progress: &mut dyn FnMut(f64),
-) -> Result<Vec<DerivedTestMass>, WorldError> {
+) -> Result<(Vec<DerivedTestMass>, Vec<FileDigest>), WorldError> {
+    let mut digests = Vec::new();
     let anchor = init.grid_epoch_tdb_s;
     progress(0.0);
     let mut out: Vec<Option<DerivedTestMass>> = vec![None; index.entries.len()];
@@ -499,7 +553,17 @@ pub(crate) fn derive_from_year(
     groups.sort_by(|a, b| a.0.total_cmp(&b.0));
     let total = groups.len();
     for (done, (epoch, members, stored)) in groups.into_iter().enumerate() {
-        let derived = propagate_test_masses(root, ds, epoch, &stored, anchor, threads)?;
+        let derived = propagate_collecting(
+            root,
+            ds,
+            epoch,
+            &stored,
+            anchor,
+            threads,
+            &ProductModel,
+            ProductModel.resync_interval_d(),
+            &mut digests,
+        )?;
         for (k, state) in members.into_iter().zip(derived) {
             out[k] = Some(DerivedTestMass {
                 id: index.entries[k].id,
@@ -513,7 +577,9 @@ pub(crate) fn derive_from_year(
     if total == 0 {
         progress(1.0);
     }
-    out.into_iter()
+    let derived = out
+        .into_iter()
         .map(|o| o.ok_or_else(|| invalid("masse-test sans état dérivé")))
-        .collect()
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((derived, digests))
 }

@@ -12,6 +12,7 @@ pub enum Fidelity {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Region {
     pub id: RegionId,
     pub name: String,

@@ -216,6 +216,29 @@ fn production_construction_equals_the_manual_p3_construction_bit_for_bit() {
         let mut expected = manual.digests.clone();
         expected.push(index.digest.clone());
         expected.push(year_digest);
+        // P8b0 : puis les éphémérides lues par la dérivation (un fichier par groupe d'époque de départ, celui de l'année
+        // du nœud le plus ancien de min(E, ancre)), dans l'ordre des groupes (époques croissantes), sans doublon de chemin.
+        let stored = load_year(&root, year, &index).expect("année");
+        let anchor = production.grid_epoch_tdb_s;
+        let mut epochs: Vec<f64> = index
+            .entries
+            .iter()
+            .map(|e| {
+                start_epoch(e, &stored.objects[&e.id], anchor)
+                    .expect("époque")
+                    .epoch
+                    .t_tdb_s
+            })
+            .filter(|&e| e != anchor)
+            .collect();
+        epochs.sort_by(f64::total_cmp);
+        for e in epochs {
+            let lo = initial_conditions(&root, &ds, e.min(anchor)).expect("nœud de départ");
+            let digest = lo.digests.last().expect("éphéméride").clone();
+            if !expected.iter().any(|d| d.path == digest.path) {
+                expected.push(digest);
+            }
+        }
         assert_eq!(production.digests, expected, "empreintes, {t0}");
 
         let mut a = manual_world(manual, 2);

@@ -15,7 +15,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use pandora_data::testmasses::{TestMassSet, load_index_of};
+use pandora_data::testmasses::{TestMassIndex, TestMassSet, load_index_of};
+use pandora_data::{DataRoot, DataSet};
 use pandora_sim::constants::{DAY_S, JULIAN_YEAR_S};
 use pandora_sim::to_hex;
 use pandora_world::snapshots::SnapshotPolicy;
@@ -76,7 +77,7 @@ pub struct Entry {
 }
 
 /// `--threads` : entier >= 1 et <= `MAX_THREADS` (refus par clap, code de sortie 2).
-fn bounded_threads(text: &str) -> Result<usize, String> {
+pub(crate) fn bounded_threads(text: &str) -> Result<usize, String> {
     let threads = positive_int::<usize>(text)?;
     if threads > MAX_THREADS {
         return Err(format!("`{text}` dépasse le maximum de {MAX_THREADS} fils"));
@@ -85,7 +86,12 @@ fn bounded_threads(text: &str) -> Result<usize, String> {
 }
 
 pub fn run(args: Args) -> ExitCode {
-    let result = execute(&args).and_then(|report| match &args.out {
+    finish(execute(&args), args.out.as_deref())
+}
+
+/// Écrit le rapport (stdout ou `--out`) ; erreur : message sur stderr, code 1.
+pub(crate) fn finish(result: Result<Value, String>, out: Option<&Path>) -> ExitCode {
+    let result = result.and_then(|report| match out {
         Some(path) => write_json(path, &report),
         None => {
             println!("{report}");
@@ -146,25 +152,30 @@ fn execute(args: &Args) -> Result<Value, String> {
     let text = std::fs::read_to_string(&args.script)
         .map_err(|e| format!("lecture de `{}` : {e}", args.script.display()))?;
     let entries = parse_script(&text)?;
-    let t_end_tdb_s = checked_end_tdb_s(args)?;
+    let t_end_tdb_s = checked_end_tdb_s(args.t0, args.years)?;
     if let Some(last) = entries.last()
         && args.t0 + last.offset_days * DAY_S > t_end_tdb_s
     {
         return Err("script : une entrée tombe après la fin de la durée demandée".to_owned());
     }
-    let mut world = build_world(args)?;
+    let mut world = build_world(args.data.as_deref(), args.t0, args.threads, args.testmasses)?;
     let (reports, ids) = play(&mut world, &entries, args.t0, t_end_tdb_s)?;
-    Ok(report_value(args, &world, &reports, &ids))
+    let header = RunHeader {
+        threads: args.threads,
+        testmasses: format!("{:?}", args.testmasses).to_lowercase(),
+        t0_tdb_s: args.t0,
+    };
+    Ok(report_value(&header, &world, &reports, &ids))
 }
 
 /// Instant final demandé, refusé avant toute construction du monde s'il est invalide : durée au-delà de
 /// `RUN_MAX_YEARS`, départ ou fin hors de la plage de simulation (EF-07).
-fn checked_end_tdb_s(args: &Args) -> Result<f64, String> {
-    if args.years > RUN_MAX_YEARS {
+pub(crate) fn checked_end_tdb_s(t0_tdb_s: f64, years: f64) -> Result<f64, String> {
+    if years > RUN_MAX_YEARS {
         return Err(format!("--years dépasse {RUN_MAX_YEARS} ans"));
     }
-    let t_end_tdb_s = args.t0 + args.years * JULIAN_YEAR_S;
-    for (name, t_tdb_s) in [("--t0", args.t0), ("fin (--t0 + --years)", t_end_tdb_s)] {
+    let t_end_tdb_s = t0_tdb_s + years * JULIAN_YEAR_S;
+    for (name, t_tdb_s) in [("--t0", t0_tdb_s), ("fin (--t0 + --years)", t_end_tdb_s)] {
         check_range_tdb_s(t_tdb_s).map_err(|_| {
             format!(
                 "{name} = {t_tdb_s:e} s TDB hors de la plage de simulation \
@@ -175,31 +186,60 @@ fn checked_end_tdb_s(args: &Args) -> Result<f64, String> {
     Ok(t_end_tdb_s)
 }
 
-fn build_world(args: &Args) -> Result<World, String> {
+/// Racine des données (`--data` ou recherche depuis l'exécutable) et données chargées.
+pub(crate) fn load_data(data: Option<&Path>) -> Result<(DataRoot, DataSet), String> {
     let exe_dir = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(Path::to_path_buf))
         .unwrap_or_default();
-    let root =
-        pandora_data::locate_root(args.data.as_deref(), &exe_dir).map_err(|e| e.to_string())?;
-    let data = pandora_data::load(&root).map_err(|e| e.to_string())?;
-    let set = match args.testmasses {
-        TestMasses::Full => TestMassSet::Full,
-        TestMasses::Sample => TestMassSet::Sample,
-    };
-    let index = load_index_of(&root, &data.sources, set).map_err(|e| e.to_string())?;
-    let registries = Arc::new(pandora_content::builtin().map_err(|e| e.to_string())?);
-    let build = SolarBuild {
-        root: &root,
-        ds: &data,
-        test_masses: Some(Arc::new(index)),
+    let root = pandora_data::locate_root(data, &exe_dir).map_err(|e| e.to_string())?;
+    let ds = pandora_data::load(&root).map_err(|e| e.to_string())?;
+    Ok((root, ds))
+}
+
+/// Index du jeu de masses-tests désigné, sans repli (jeu complet absent : erreur).
+pub(crate) fn load_index(
+    root: &DataRoot,
+    ds: &DataSet,
+    set: TestMassSet,
+) -> Result<TestMassIndex, String> {
+    load_index_of(root, &ds.sources, set).map_err(|e| e.to_string())
+}
+
+/// Construction du monde solaire : données, index (ou aucun) et fils de calcul.
+pub(crate) fn solar_build<'a>(
+    root: &'a DataRoot,
+    ds: &'a DataSet,
+    index: Option<TestMassIndex>,
+    threads: usize,
+) -> SolarBuild<'a> {
+    SolarBuild {
+        root,
+        ds,
+        test_masses: index.map(Arc::new),
         origin: pandora_model::galactic::solar_system_origin(),
         cfg: WorldConfig {
             snapshot_policy: SnapshotPolicy::default(),
-            threads: args.threads,
+            threads,
         },
+    }
+}
+
+pub(crate) fn build_world(
+    data: Option<&Path>,
+    t0_tdb_s: f64,
+    threads: usize,
+    testmasses: TestMasses,
+) -> Result<World, String> {
+    let (root, ds) = load_data(data)?;
+    let set = match testmasses {
+        TestMasses::Full => TestMassSet::Full,
+        TestMasses::Sample => TestMassSet::Sample,
     };
-    World::new_solar(registries, &build, args.t0, &mut |_| {}).map_err(|e| format!("{e:?}"))
+    let index = load_index(&root, &ds, set)?;
+    let registries = Arc::new(pandora_content::builtin().map_err(|e| e.to_string())?);
+    let build = solar_build(&root, &ds, Some(index), threads);
+    World::new_solar(registries, &build, t0_tdb_s, &mut |_| {}).map_err(|e| format!("{e:?}"))
 }
 
 /// Joue le script : avance, saisit, puis avance jusqu'à `t_end_tdb_s`. Rend les rapports des événements appliqués et les
@@ -287,7 +327,7 @@ fn journal_value(world: &World) -> Vec<Value> {
 }
 
 /// Rapports des événements appliqués (impacts, avertissements de Roche, spawn...) : titre, grandeurs SI et mentions.
-fn reports_value(reports: &[AdvanceReport]) -> Vec<Value> {
+pub(crate) fn reports_value(reports: &[AdvanceReport]) -> Vec<Value> {
     reports
         .iter()
         .flat_map(|r| &r.reports)
@@ -308,16 +348,29 @@ fn count_where(journal: &[Value], pred: impl Fn(&Value) -> bool) -> usize {
     journal.iter().filter(|e| pred(e)).count()
 }
 
-fn report_value(args: &Args, world: &World, reports: &[AdvanceReport], ids: &[u64]) -> Value {
+/// En-tête du rapport `pandora-events/1` : ce que le monde ne sait pas dire de sa propre exécution.
+pub(crate) struct RunHeader {
+    pub threads: usize,
+    /// `"full"`, `"sample"` ou `"none"`.
+    pub testmasses: String,
+    pub t0_tdb_s: f64,
+}
+
+pub(crate) fn report_value(
+    header: &RunHeader,
+    world: &World,
+    reports: &[AdvanceReport],
+    ids: &[u64],
+) -> Value {
     let journal = journal_value(world);
     let is = |e: &Value, field: &str, value: &str| e[field] == value;
     json!({
         "schema": "pandora-events/1",
         "commit": GIT_COMMIT,
         "profile": build_profile(),
-        "threads": args.threads,
-        "testmasses": format!("{:?}", args.testmasses).to_lowercase(),
-        "t0_tdb_s": args.t0,
+        "threads": header.threads,
+        "testmasses": header.testmasses,
+        "t0_tdb_s": header.t0_tdb_s,
         "t_end_tdb_s": world.time_tdb_s(),
         "state_hash": to_hex(world.state_hash()),
         "submitted": ids,

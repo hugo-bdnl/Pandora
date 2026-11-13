@@ -20,6 +20,7 @@ use crate::event_status::{EventStatus, ReplaySlice, SkipReason};
 use crate::host::SLICE_MAX_S;
 use crate::region::invalid;
 use crate::world::{AdvanceReport, World};
+use crate::world_scenario::check_log_identifiers;
 
 /// États des objets à un instant, lus dans les polynômes et les sorties denses (repère local de la région).
 struct WorldStates<'a> {
@@ -537,7 +538,8 @@ impl World {
     ///
     /// # Errors
     /// Monde déjà avancé ou journal non vide ; événement antérieur à l'ancre ; événement de simulation
-    /// (`SimulationEventImported`, ADR-0021 règle 8 : une conséquence se redétecte, elle ne s'importe pas).
+    /// (`SimulationEventImported`, ADR-0021 règle 8 : une conséquence se redétecte, elle ne s'importe pas) ; `EventId`, `seq` ou
+    /// `ObjectId` créé au-delà de `MAX_USER_IDENTIFIER` (`Scenario(LimitExceeded)`, revue P8 M1).
     pub fn with_event_log(mut self, log: EventLog) -> Result<Self, WorldError> {
         if !self.log.is_empty() || self.applied.is_some() || self.time_tdb_s != self.anchor_tdb_s()
         {
@@ -546,12 +548,10 @@ impl World {
             ));
         }
         let anchor_tdb_s = self.anchor_tdb_s();
-        // Époques normalisées (`-0.0` -> `0.0`) : mêmes clés qu'à la saisie.
-        let mut normalised = EventLog::empty();
-        for e in log.iter() {
-            normalised = normalised.with(e.clone())?;
-        }
-        let log = normalised;
+        // Époques normalisées (`-0.0` -> `0.0`) : mêmes clés qu'à la saisie. En O(n log n) (`from_envelopes`) : des `with`
+        // successifs recopieraient tout le vecteur à chaque insertion (O(n²), plan P8 E6).
+        let log = EventLog::from_envelopes(log.iter().cloned().collect())?;
+        check_log_identifiers(&log, self.registries.as_deref())?;
         for e in log.iter() {
             if e.origin == EventOrigin::Simulation {
                 return Err(WorldError::SimulationEventImported(e.id));

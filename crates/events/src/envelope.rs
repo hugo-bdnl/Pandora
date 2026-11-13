@@ -14,6 +14,7 @@ pub enum EventOrigin {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct EventEnvelope {
     pub id: EventId,
     pub seq: u64,

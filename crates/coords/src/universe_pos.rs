@@ -20,6 +20,7 @@ const MAX_CELLS: f64 = 4.0e18;
 
 /// Position dans l'univers.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct UniversePos {
     pub cell: [i64; 3],
     pub offset_m: DVec3,
