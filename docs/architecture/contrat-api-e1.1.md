@@ -1,6 +1,6 @@
 # Contrat d'API par crate — E1.1
 
-_Version : 2026-10-21, révision 3 (ajouts de R0 consignés : `coords`, `render`, `app::Driver`, écart provisoire de `lab` ;
+_Version : 2026-11-13, révision 4 (amendements U1 A-1 à A-3 dans `pandora-navigation`) ; 2026-10-21, révision 3 (ajouts de R0 consignés : `coords`, `render`, `app::Driver`, écart provisoire de `lab` ;
 révision 2 : corrections de la revue adverse M1 à M11, m1 à m9). Auteur : solution-architect (lot A0, spec 003). Arborescence, propriétaires et dépendances : [workspace-e1.1.md](workspace-e1.1.md)._
 
 Règles :
@@ -586,10 +586,12 @@ pub fn show(kind: DialogKind, title: &str, body: &str);     // bloquant, sans fe
 ## `pandora-navigation` (U1)
 
 ```rust
-pub struct NavTarget { pub id: ObjectId, pub position: UniversePos, pub radius_m: f64, pub min_altitude_m: f64 }
+pub struct NavTarget { pub id: ObjectId, pub position: UniversePos, pub radius_m: f64, pub min_altitude_m: f64,
+                       pub is_light_source: bool }   // A-1 (U1) : repère du suivi
 pub struct StarTarget { pub id: StarId, pub direction_icrf: glam::DVec3 } // direction propagée à T0
 pub struct KeyState { pub forward: bool, pub back: bool, pub left: bool, pub right: bool, pub up: bool, pub down: bool, pub fast: bool, pub roll_left: bool, pub roll_right: bool }
-pub struct NavInput { pub drag_px: [f32; 2], pub pan_px: [f32; 2], pub scroll: f32, pub keys: KeyState, pub click_px: Option<[f32; 2]>, pub viewport_px: [u32; 2] }
+pub struct NavInput { pub drag_px: [f32; 2], pub pan_px: [f32; 2], pub scroll: f32, pub keys: KeyState, pub click_px: Option<[f32; 2]>, pub viewport_px: [u32; 2],
+                      pub cancel: bool }             // A-2 (U1) : Échap, interrompt un vol, sans autre effet
 pub enum CameraModeRequest { Orbit, Follow, Free }
 pub enum CameraMode { Orbit { target: ObjectId }, Follow { target: ObjectId }, Free, FlyTo { target: ObjectId } }
 pub struct CameraRig { /* position UniversePos, orientation DQuat, mode, animation */ }
@@ -598,12 +600,62 @@ impl CameraRig {
     pub fn update(&self, input: &NavInput, targets: &[NavTarget], stars: &[StarTarget], dt_s: f64) -> (Self, NavOutput); // nouvel état
     pub fn fly_to(&self, target: ObjectId) -> Self;
     pub fn with_mode(&self, mode: CameraModeRequest) -> Self;
+    pub fn mode(&self) -> CameraMode;                // A-1 (U1) : demande en attente → mode demandé, sinon mode courant
     pub fn view(&self) -> CameraView;
 }
-pub struct NavOutput { pub picked: Option<Selection>, pub arrived: Option<ObjectId> }
+pub struct NavOutput { pub picked: Option<Selection>, pub arrived: Option<ObjectId>,
+                       pub altitude_m: Option<f64> } // A-1 (U1) : altitude de surface, voir ci-dessous
 pub fn min_altitude_m(horizons_id: Option<&str>, radius_m: f64) -> f64; // D39 : "399" (Terre) → 400 km ; autres → 0,1 rayon
 pub const MAX_DISTANCE_FROM_SUN_M: f64;                                 // 10⁵ au (EF-09b), au depuis constantes.md
+pub const ECLIPTIC_NORTH_ICRF: glam::DVec3;                             // U1 : axe vertical, obliquité IAU 2006 (constantes.md)
 ```
+
+Règles d'usage (amendements A-1 et A-2, plan U1 § 3.3, corrigés d'après le code livré le 2026-11-13) :
+
+- `update` : `dt_s` en secondes **murales** depuis l'image précédente, non fini ou négatif → 0, borné à 0,1 s ;
+  pause et facteur de temps sans effet sur la caméra. La position en orbite et en suivi est recalculée depuis la
+  cible de la **même** image (`targets`). Une cible de rayon non fini ou ≤ 0 est ignorée sans bruit (l'appelant
+  journalise). Cible absente de l'image : libre à la dernière pose.
+- `NavOutput::altitude_m` : altitude au-dessus de la **surface** (distance au centre − `radius_m`, ≥ 0) du corps
+  dont la **sphère d'exclusion** (`radius_m + min_altitude_m`) est la plus proche ; `None` sans cible.
+- `fly_to` : demande résolue au `update` suivant ; cible inconnue ou de rayon invalide : abandon, mode inchangé,
+  `arrived = None`. À l'arrivée : suivi de la cible, `arrived = Some(cible)`.
+- `with_mode(Free)` est **immédiat** (libre, au repos, à la pose courante). `with_mode(Orbit | Follow)` hors vol :
+  demande résolue au `update` suivant sur la cible courante, sinon la dernière cible, sinon le corps le plus
+  proche. Pendant un vol (ou une demande en attente qui suit un vol), toute demande de mode passe en **libre à la
+  pose courante, sans pivot**.
+- Toute action de l'utilisateur dans l'image (glisser, molette, clic, déplacement ou roulis au clavier,
+  `cancel`) interrompt un vol : libre à partir de la **dernière pose de vol rendue**, puis l'entrée de l'image
+  s'applique.
+- Le roulis (`roll_left`, `roll_right`) agit en libre, **en orbite et en suivi**.
+- Suivi : le repère tourne avec la direction cible → source de lumière la plus proche parmi les cibles
+  `is_light_source` (autre que la cible) ; sans source, le suivi se comporte comme l'orbite. `app`
+  (`product_camera.rs`) ne marque comme source que la **première** étoile, dans l'ordre de `bridge.rs` : le suivi
+  et l'éclairage partent de la même étoile.
+- Mode agrandi (`ScaleMode::Enlarged`) : `app` passe le rayon **affiché** (`radius_m × radius_scale`) dans
+  `NavTarget::radius_m` ; `min_altitude_m` (D39) reste calculé sur le rayon réel. Non-traversée, distance
+  d'arrivée et altitude suivent donc le corps tel qu'il est dessiné.
+- `MAX_DISTANCE_FROM_SUN_M` est mesurée depuis `pandora_model::galactic::solar_system_origin()` (le Soleil peut
+  être retiré). `picked` reste `None` jusqu'à U2 (`pick.rs`).
+
+**`navigation::search`** (amendement A-3, U1d ; module public, non réexporté à la racine) :
+
+```rust
+pub const MAX_QUERY_CHARS: usize = 64;
+pub const MAX_HITS: usize = 8;
+pub struct SearchEntry { pub id: ObjectId, pub names: Vec<String> }  // ex. ["Saturn", "Saturne"] ; noms fournis par U2
+pub enum MatchKind { Exact, Prefix, WordPrefix, Substring }           // ordre de classement (Ord)
+pub struct SearchHit { pub id: ObjectId, pub matched_name: String, pub kind: MatchKind }
+pub struct SearchIndex { /* formes pliées concaténées, précalculées */ }
+impl SearchIndex {
+    pub fn new(entries: Vec<SearchEntry>) -> Self;   // entrées d'un même ObjectId fusionnées
+    pub fn query(&self, text: &str) -> Vec<SearchHit>; // ≤ MAX_HITS, un résultat par objet, ordre : kind, longueur, ObjectId
+}
+pub fn fold(text: &str) -> String; // contrôles retirés, ≤ MAX_QUERY_CHARS caractères, minuscules, latin accentué → base
+```
+
+`query` replie la requête comme `fold`, mais la tronque au plus grand de `MAX_QUERY_CHARS` et du plus long nom
+indexé ; requête vide après pliage → aucun résultat. Écritures non latines : minuscules seulement.
 
 ## `pandora-i18n` (U2) — ADR-0016
 

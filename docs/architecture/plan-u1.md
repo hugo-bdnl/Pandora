@@ -1,11 +1,14 @@
 # Plan du lot U1 : caméra produit (orbite et suivi, navigation libre, recherche et vol)
 
+**Statut : livré le 2026-11-13, écarts au § 10** (le § 8 existant porte les risques ; numéro décalé pour ne pas
+renuméroter le plan).
+
 _solution-architect, 2026-11-13, état du code `a37a307` (barrière 1293/1293). Exécutant : ui-dev (tous les sous-lots,
 deux agents au plus, test d'abord), puis une passe `reviewer`. Aucun ADR nouveau : la précision et les repères
 viennent d'ADR-0003 et d'ADR-0010 (règles 2 et 3), les noms FR / EN d'ADR-0016 (point 5). Trois amendements de
 texte sont proposés au § 3.3 (contrat d'API et `workspace-e1.1.md`), sans modifier ces documents._
 
-**Statut : à exécuter.** Cinq décisions sont à remonter à l'owner (§ 0). Aucune ne bloque le démarrage : Q1 est
+Statut initial : à exécuter. Cinq décisions sont à remonter à l'owner (§ 0). Aucune ne bloque le démarrage : Q1 est
 attendue avant la vague 2 (le mode « suivi » est codé en dernier dans U1a, derrière un seul point d'entrée), Q2 et
 Q3 avant la vague 3 (branchement dans `app`), Q4 et Q5 avant la vague 4.
 
@@ -682,3 +685,21 @@ officielle d'ENF-01 reste celle de Q3.
 - **`sequences.md`** : séquence « entrée → `NavInput` → `CameraRig::update` → `CameraView` → rendu », et vol.
 - **`STATUS.md`, `SUIVIS.md`** (orchestrateur) : charge 3,5 j (E12) ; ligne U2 « noms FR dans l'index, test
   `ca71_catalog_names_feed_the_search_index`, `pick.rs` » ; ligne Q4 = B si retenue.
+
+## 10. Écarts à la livraison
+
+_Constatés à la clôture (code `297fda3`) ; le code fait foi. Amendements insérés : A-1 à A-3 dans
+`contrat-api-e1.1.md`, W-1 et W-2 dans `workspace-e1.1.md` § 3._
+
+| # | Prévu (§) | Livré |
+|---|---|---|
+| L1 | Vitesse libre ∝ altitude au-dessus de la sphère d'exclusion (§ 2.1, point 2) | ∝ altitude de **surface** (distance − rayon) du corps dont la sphère d'exclusion est la plus proche, la même que `NavOutput::altitude_m` (décision orchestrateur U1e2) |
+| L2 | Distance d'arrivée `R / tan(fov/6)` (§ 2.3) | `R·√(1 + 9/tan²(fov/2))` : diamètre **projeté** du disque = ⅓ de la hauteur (5,29 R à 60°) ; la vue de départ D67 garde `R / tan(fov/6)`, à harmoniser après D1 |
+| L3 | Remappage radial C1 `d' = ρ + d²/(4ρ)` dans `[0 ; 2ρ]` (§ 2.1, point 3 ; § 2.3) | Détours latéraux continus (`zoom_pan::detour_offset_m`, corps de départ compris quand la cible est derrière lui), contrôle de chaque segment entre deux poses dans le repère de chaque corps (déviation, puis `first_contact`), `push_out_hard` en dernier recours |
+| L4 | f3 : continuité mesurée sur corps immobiles (§ 4, U1c) | Ajout d'un critère avec éphémérides mobiles (1 an/s) : position relative à chaque corps proche égale, aux instants communs, à celle du même vol au pas `dt/4` (écart ≤ 10⁻⁹) ; saut de q ≤ 2 % dans le repère de la cible (D-U1f-1) |
+| L5 | `push_out_soft` (projection douce) prévue dans `limits.rs` | Supprimé : remplacé par les détours de L3 |
+| L6 | `with_mode` toujours en attente jusqu'au `update` suivant (§ 3.1, E5) | `with_mode(Free)` immédiat ; `with_mode(Orbit \| Follow)` pendant un vol : libre à la pose courante, sans pivot ; interruption par l'utilisateur : libre depuis la dernière pose de vol rendue |
+| L7 | Roulis en libre seulement (§ 2.1, axe vertical) | Roulis disponible aussi en orbite et en suivi |
+| L8 | Rayon des cibles = rayon réel | Mode agrandi : rayon **affiché** (`radius_m × radius_scale`), `min_altitude_m` sur le rayon réel |
+| L9 | Toute étoile est source de lumière (`is_light_source`, A-1) | Seule la **première** étoile (ordre de `bridge.rs`) est marquée par `app` ; `navigation` prend la source la plus proche parmi les marquées |
+| L10 | Durée 3,5 j + 0,1 j pour U1g = 3,6 j (§ 4, E12) | Réalisé en une session, le 2026-11-13 |

@@ -35,8 +35,9 @@ clôture. **Vague 1 close** (U1a, U1e1, correctifs de revue ; ε₀ relue, E13 c
 **Vague 2 close** (U1b, U1c ; revue : bloquant F1 et F2 à F6 corrigés, N1 corrigé en seconde passe ;
 barrière 1366/1366).
 **Vague 3 close** (U1d, U1e2 ; revue non bloquante, 7 constats corrigés ; barrière 1383/1383). **Vague 4** : `product.rs` découpé et
-U1g fait (le produit atteint sa première image ; `wip` 4f70a4e) ; U1f mesuré (p99 `update` ≤ 67 µs, `query` 0,36 ms ; profil
-Terre → Saturne en échec : saut de 297 km à 1 an/s, D-U1f-1), correctif en cours (`ui-dev`) ;
+U1g fait (le produit atteint sa première image ; `wip` 4f70a4e) ; U1f mesuré (p99 `update` ≤ 73 µs, `query` 0,43 ms) ; D-U1f-1
+(saut de 297 km à 1 an/s) corrigé, commit 297fda3, barrière 1384/1384 ; revue du correctif et amendements de
+clôture (`solution-architect`) en cours ;
 § 6.3 (manœuvre de 60 s à la main) à faire par l'owner ; puis clôture (amendements A-1 à A-3, W-1, W-2 ; squash).
 
 Derniers lots clos :

@@ -146,10 +146,10 @@ est une demande à l'orchestrateur, qui l'attribue à un lot.
 | `sim-cli` | physics-dev | P1 (+ sous-commandes des lots P suivants) | — |
 | `render` | render-dev | R0 (tout, dont `submit.rs` et `profiling.rs` : zones Tracy « notre code » / « wgpu » / « pilote » posées vides autour de l'enregistrement, de la soumission et de la présentation) ; T-E1 (`planet/`, `frame_graph.rs` : remplit les zones depuis ses fichiers, sans éditer `submit.rs`) ; T-E4 (`device.rs`) ; R1 (`planet/`, `rings/`, `points/`, `markers/`, `frame.rs`) ; R2 (`atmosphere/`, `tonemap/`) ; R3 (`stars/`) | — |
 | `win-dialog` | render-dev | R0 | — |
-| `app` | render-dev | L0, R0 (tout) ; T-E3 (`phase_log.rs`) ; T-E4 (`metrics.rs`) ; R1 (`bridge.rs`) | Q0 |
+| `app` | render-dev | L0, R0 (tout) ; T-E3 (`phase_log.rs`) ; T-E4 (`metrics.rs`) ; R1 (`bridge.rs`) ; **U1, ui-dev (`nav_input.rs` et `product_camera.rs` nouveaux, `product.rs`, deux lignes `pub mod` de `lib.rs`)** (W-1) | Q0 |
 | `lab` | render-dev | L0, R0 | Q0 |
-| `navigation` | ui-dev | U1 | — |
-| `i18n`, `ui` | ui-dev | U2, U3, U4 | — |
+| `navigation` | ui-dev | U1 (tout ; `input.rs`, `zoom_pan.rs`, `search.rs` nouveaux) ; **U2 (`pick.rs`, appel dans `rig.rs`)** (W-2) | — |
+| `i18n`, `ui` | ui-dev | **U1g (bouchon D69 : `i18n/src/catalog.rs`, `ui/src/ui.rs`, remplacé par U2)** ; U2, U3, U4 | — |
 | `data/scenarios/` | ui-dev | U4 | — |
 | `assets/textures/` | render-dev | R1, R2 | — |
 | `tools/harness/`, `tools/package/` | qa-engineer | Q0 (+ `package` avant Q2) | — |
@@ -159,7 +159,8 @@ Règles de couture entre chaînes parallèles (chaîne R et chaîne U se recoupe
 - `app` est câblé **entièrement** en R0 sur les stubs du contrat : `render::probe_adapter` puis `win_dialog::show`,
   `world::host::spawn`, `navigation::CameraRig::update`, `ui::Ui::frame`, `phase_log` et `metrics` (appels posés en
   R0, corps remplis en T-E3 et T-E4), et `dispatch.rs` traite **toutes** les variantes de `ui::UiCommand` définies
-  en L0. Les lots U ne modifient pas `app` ; une variante nouvelle de `UiCommand` est une
+  en L0. Les lots U ne modifient pas `app`, **sauf U1 pour la traduction des entrées et le branchement de la caméra**
+  (W-1 : `nav_input.rs`, `product_camera.rs`, `product.rs`, `lib.rs`) ; une variante nouvelle de `UiCommand` est une
   demande à l'orchestrateur.
 - Les lots P publient vers le rendu par `world::FrameState` uniquement (contrat figé en L0) ; `bridge.rs` (R1) le
   traduit en `render::RenderFrame`.
