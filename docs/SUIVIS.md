@@ -104,3 +104,6 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - U1 (orchestrateur, revue vague 2) : en mode libre à facteur de temps élevé, un corps peut balayer une caméra immobile entre
   deux images (la Terre avance de 1,6e10 m par image à 1 an/s) ; mouvement du corps, hors b1 ; à revoir avec D1.
   Plan § 2.1 à amender : vitesse libre ∝ altitude de surface ; arrivée de vol `d = R·√(1 + 9/tan²(fov/2))`.
+- U1c : coût des détours ≈ 4,6 µs par cible et par image (0,07 ms pour 14 corps) ; filtrage spatial requis si Q4 B (10⁴
+  objets). Non vérifié : détours quand un corps rapide (Lune à 1 an/s) croise le chemin ; repli `deflect_chord` jamais
+  observé (possible discontinuité si images très espacées).

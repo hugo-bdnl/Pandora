@@ -20,7 +20,9 @@ use crate::limits::{
     exclusion_radius_m, first_contact, max_zoom_distance_m, nearest_body, point_along,
     push_out_hard,
 };
-use crate::orbit::{ECLIPTIC_NORTH_ICRF, ROLL_RATE_RAD_PER_S, enter_tracking, look_orientation};
+use crate::orbit::{
+    ECLIPTIC_NORTH_ICRF, ROLL_RATE_RAD_PER_S, Tracking, enter_tracking, look_orientation,
+};
 use crate::rig::{CameraRig, ModeState, NavTarget, Pose, Scene, Step};
 use crate::zoom_pan::{Obstacle, ZoomPanPath, detour_offset_m, smootherstep};
 
@@ -115,10 +117,12 @@ fn arrival_distance_m(target: &NavTarget, fov_y_rad: f64) -> f64 {
     projected.max(floor).min(max_zoom_distance_m(target))
 }
 
-/// Vol suivi en orbite ou en suivi : le point visé est la cible suivie (mobile).
-fn tracking_departure(body: &NavTarget, pose: &Pose) -> Option<Departure> {
-    let rel = UniversePos::delta_m(body.position, pose.position);
-    let distance_m = rel.length();
+/// Vol suivi en orbite ou en suivi : le point visé est la cible suivie (mobile). La caméra suivie est recalculée
+/// depuis la cible **de la même image** (plan § 2.1 et § 2.3) : le départ est `body.position + offset_m`, pas la pose
+/// de l'image précédente (en retard du déplacement de la cible, donc fausse dès 1 h/s). L'orientation de départ est
+/// celle de la pose, qui regarde déjà la cible le long de `-offset_m`.
+fn tracking_departure(body: &NavTarget, tracking: &Tracking, pose: &Pose) -> Option<Departure> {
+    let distance_m = tracking.offset_m.length();
     if !distance_m.is_finite() {
         return None;
     }
@@ -126,7 +130,10 @@ fn tracking_departure(body: &NavTarget, pose: &Pose) -> Option<Departure> {
         aim_body: Some(body.id),
         aim: body.position,
         distance_m,
-        back0: rel.try_normalize().unwrap_or(pose.orientation * DVec3::Z),
+        back0: tracking
+            .offset_m
+            .try_normalize()
+            .unwrap_or(pose.orientation * DVec3::Z),
     })
 }
 
@@ -149,7 +156,7 @@ fn free_departure(pose: &Pose, scene: &Scene<'_>) -> Option<Departure> {
 fn departure(from: &CameraRig, scene: &Scene<'_>) -> Option<Departure> {
     match &from.mode {
         ModeState::Tracking(t) => match scene.get(t.target) {
-            Some(body) => tracking_departure(body, &from.pose),
+            Some(body) => tracking_departure(body, t, &from.pose),
             None => free_departure(&from.pose, scene),
         },
         _ => free_departure(&from.pose, scene),
