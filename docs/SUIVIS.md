@@ -107,6 +107,6 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - U1c : coût des détours ≈ 4,6 µs par cible et par image (0,07 ms pour 14 corps) ; filtrage spatial requis si Q4 B (10⁴
   objets). Non vérifié : détours quand un corps rapide (Lune à 1 an/s) croise le chemin ; repli `deflect_chord` jamais
   observé (possible discontinuité si images très espacées).
-- U1e2 : `cam_altitude_m` = NaN sans cible valide (harnais `tools/` à vérifier en U1f) ; `"star"` et `"399"` dupliqués
+- U1e2 : `"star"` et `"399"` dupliqués
   (`bridge.rs`, `navigation::limits` privés) ; vue de départ à R/tan(fov/6) (D67, 31 % de la hauteur) contre arrivée de vol
   à ⅓ exact : à harmoniser après D1. Recherche : écritures non latines seulement mises en minuscules.

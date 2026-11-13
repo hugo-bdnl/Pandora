@@ -55,6 +55,9 @@ pub struct SearchIndex {
     buffer: String,
     /// Triés par `start`, noms d'un même objet consécutifs.
     names: Vec<IndexedName>,
+    /// Longueur maximale (caractères) d'une requête : `MAX_QUERY_CHARS`, ou le plus long nom indexé s'il le dépasse
+    /// (une requête plus courte que le nom complet ne doit pas être tronquée en deçà de lui).
+    query_limit: usize,
 }
 
 impl SearchIndex {
@@ -65,9 +68,12 @@ impl SearchIndex {
         }
         let mut buffer = String::new();
         let mut names = Vec::new();
+        let mut query_limit = MAX_QUERY_CHARS;
         for (id, shown_names) in by_id {
             for shown in shown_names {
-                let folded = fold(&shown);
+                // Les noms indexés ne sont jamais tronqués : seule la requête est bornée.
+                let folded = fold_up_to(&shown, usize::MAX);
+                query_limit = query_limit.max(shown.chars().count());
                 if folded.is_empty() {
                     continue;
                 }
@@ -83,12 +89,16 @@ impl SearchIndex {
                 buffer.push(NAME_SEPARATOR);
             }
         }
-        Self { buffer, names }
+        Self {
+            buffer,
+            names,
+            query_limit,
+        }
     }
 
     /// Au plus `MAX_HITS`, un résultat par objet (meilleur nom), ordre total : type, longueur du nom, `ObjectId`.
     pub fn query(&self, text: &str) -> Vec<SearchHit> {
-        let needle = fold(text);
+        let needle = fold_up_to(text, self.query_limit);
         if needle.is_empty() {
             return Vec::new();
         }
@@ -204,16 +214,17 @@ fn latin_base(c: char) -> Option<&'static str> {
 
 /// Minuscules, lettres latines accentuées ramenées à leur base, ponctuation en espace, espaces réduits.
 ///
-/// Les caractères de contrôle sont retirés et l'entrée est tronquée à `MAX_QUERY_CHARS` caractères avant tout
-/// traitement. Non couvert : écritures non latines (cyrillique, grec, CJK) et lettres latines hors table (ex. `ð`,
+/// Les caractères de contrôle sont retirés et l'entrée est tronquée à `MAX_QUERY_CHARS` caractères après ce retrait. Non couvert : écritures non latines (cyrillique, grec, CJK) et lettres latines hors table (ex. `ð`,
 /// `þ`, `ŋ`, lettres vietnamiennes précomposées comme `ạ` ou `ế`) sont seulement mises en minuscules.
 pub fn fold(text: &str) -> String {
+    fold_up_to(text, MAX_QUERY_CHARS)
+}
+
+/// `fold` avec une limite explicite de caractères (les caractères de contrôle, retirés, ne comptent pas).
+fn fold_up_to(text: &str, limit: usize) -> String {
     let mut out = String::with_capacity(text.len().min(2 * MAX_QUERY_CHARS));
     let mut pending_space = false;
-    let kept = text
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(MAX_QUERY_CHARS);
+    let kept = text.chars().filter(|c| !c.is_control()).take(limit);
     for c in kept.flat_map(char::to_lowercase) {
         if DROPPED.contains(&c) || COMBINING_MARKS.contains(&c) {
             continue;
@@ -338,6 +349,25 @@ mod tests {
         // Un nom de plus : « Terre » et « Earth » contiennent « e » ; une entrée par objet, doublons d'id fusionnés.
         let merged = SearchIndex::new(vec![entry(3, &["Earth"]), entry(3, &["Terre"])]);
         assert_eq!(merged.query("e").len(), 1);
+    }
+
+    #[test]
+    fn long_indexed_names_are_not_truncated() {
+        let (first, second) = (
+            format!("{}1", "a".repeat(79)),
+            format!("{}2", "a".repeat(79)),
+        );
+        assert_eq!(first.chars().count(), 80);
+        let index = SearchIndex::new(vec![entry(1, &[&first]), entry(2, &[&second])]);
+        // Le nom complet du premier : un seul résultat, exact, le bon.
+        let hits = index.query(&first);
+        assert_eq!(ids(&hits), vec![1], "{hits:?}");
+        assert_eq!(hits[0].kind, MatchKind::Exact);
+        // La fin du second (sous-chaîne au-delà du 64e caractère du nom) le trouve.
+        let hits = index.query(&second[70..]);
+        assert_eq!(ids(&hits), vec![2], "{hits:?}");
+        // La requête reste bornée : un texte plus long que tout nom ne trouve rien.
+        assert!(index.query(&"a".repeat(10_000)).is_empty());
     }
 
     #[test]

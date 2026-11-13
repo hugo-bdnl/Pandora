@@ -50,6 +50,8 @@ pub struct ProductSource {
     rig: CameraRig,
     /// Vrai une fois la vue de départ (Terre, D67) posée ; avant, la vue provisoire est gardée.
     started: bool,
+    /// Dernière altitude finie fournie par la caméra (m) : 0 tant qu'aucune image n'a eu de cible.
+    last_altitude_m: f64,
     input: InputAccumulator,
     /// Objets de rayon invalide déjà journalisés (une fois chacun).
     warned_invalid: HashSet<ObjectId>,
@@ -148,6 +150,7 @@ impl ProductSource {
             registries,
             rig: CameraRig::new(initial),
             started: false,
+            last_altitude_m: 0.0,
             input: InputAccumulator::new(),
             warned_invalid: HashSet::new(),
             ui: Ui::new(catalog),
@@ -237,19 +240,28 @@ const INITIAL_EARTH_ANGLE_RAD: f64 = DEFAULT_FOV_Y_RAD / 6.0;
 
 /// Cibles de la caméra : les objets de rayon fini et > 0 seulement ; les autres sont rendus à part pour être
 /// journalisés (la caméra les ignorerait de toute façon, sans bruit).
-fn nav_targets(state: &FrameState) -> (Vec<NavTarget>, Vec<ObjectId>) {
+///
+/// Le rayon d'une cible est le rayon **affiché** : `radius_m × radius_scale` (le rendu agrandit chaque corps autour de
+/// son centre, `displayed_radius_m`). `min_altitude_m` (D39) reste calculé sur le rayon réel. Seule la première étoile,
+/// dans l'ordre de `bridge.rs`, est source de lumière : le suivi (D66) et l'éclairage partent de la même étoile.
+fn nav_targets(state: &FrameState, radius_scale: f64) -> (Vec<NavTarget>, Vec<ObjectId>) {
     let (valid, invalid): (Vec<&ObjectSample>, Vec<&ObjectSample>) = state
         .objects
         .iter()
         .partition(|o| o.radius_m.is_finite() && o.radius_m > 0.0);
+    let first_star = state
+        .objects
+        .iter()
+        .find(|o| o.category.0 == STAR_CATEGORY)
+        .map(|o| o.id);
     let targets = valid
         .into_iter()
         .map(|o| NavTarget {
             id: o.id,
             position: o.position,
-            radius_m: o.radius_m,
+            radius_m: o.radius_m * radius_scale,
             min_altitude_m: min_altitude_m(o.horizons_id.as_deref(), o.radius_m),
-            is_light_source: o.category.0 == STAR_CATEGORY,
+            is_light_source: Some(o.id) == first_star,
         })
         .collect();
     (targets, invalid.into_iter().map(|o| o.id).collect())
@@ -257,8 +269,9 @@ fn nav_targets(state: &FrameState) -> (Vec<NavTarget>, Vec<ObjectId>) {
 
 /// Caméra de départ (Q3 A, D67) : en orbite autour de la Terre, du côté du Soleil tourné de 30° autour du nord de
 /// l'écliptique, à `R / tan(10°)` du centre, regard vers la Terre. `None` sans Terre dans l'image (ou position
-/// inutilisable) : l'appelant garde alors la vue provisoire.
-fn initial_rig(state: &FrameState) -> Option<CameraRig> {
+/// inutilisable, rayon de la Terre non fini ou <= 0) : l'appelant garde alors la vue provisoire. La distance se base
+/// sur le rayon affiché (`radius_scale`).
+fn initial_rig(state: &FrameState, radius_scale: f64) -> Option<CameraRig> {
     let earth = state
         .objects
         .iter()
@@ -273,10 +286,43 @@ fn initial_rig(state: &FrameState) -> Option<CameraRig> {
     // Soleil confondu avec la Terre (donnée aberrante) : direction de repli, l'axe X de l'ICRF.
     let to_sun = to_sun.try_normalize().unwrap_or(DVec3::X);
     let side = DQuat::from_axis_angle(ECLIPTIC_NORTH_ICRF, INITIAL_SUN_ANGLE_RAD) * to_sun;
-    let distance_m = earth.radius_m / INITIAL_EARTH_ANGLE_RAD.tan();
+    if !(earth.radius_m.is_finite() && earth.radius_m > 0.0) {
+        return None;
+    }
+    let distance_m = earth.radius_m * radius_scale / INITIAL_EARTH_ANGLE_RAD.tan();
     let position = earth.position.try_add(side * distance_m).ok()?;
     let view = CameraView::looking_along(position, -side, ECLIPTIC_NORTH_ICRF, DEFAULT_FOV_Y_RAD);
     Some(CameraRig::new(view).with_mode(CameraModeRequest::Orbit))
+}
+
+/// Vue de départ, ou rig courant. `started` : vue de départ déjà posée, ou demande de vol ou de mode reçue pendant la
+/// vue provisoire (ce rig la porte : la remplacer la perdrait). Rend le nouvel état de `started` et le rig.
+fn start_view(
+    started: bool,
+    state: &FrameState,
+    radius_scale: f64,
+    rig: &CameraRig,
+) -> (bool, CameraRig) {
+    if started {
+        return (true, rig.clone());
+    }
+    match initial_rig(state, radius_scale) {
+        Some(initial) => (true, initial),
+        None => (false, rig.clone()),
+    }
+}
+
+/// `started` après une commande : toute action de caméra reçue pendant la vue provisoire la verrouille. Elle est
+/// portée par le rig provisoire (`fly_to` et `with_mode` sont résolus au `update` suivant, avec les cibles) ;
+/// `navigation` ne permet pas de la reporter sur la vue de départ.
+fn started_after(started: bool, action: Option<&CameraAction>) -> bool {
+    started || action.is_some()
+}
+
+/// Altitude à écrire (`frames.csv`, le harnais refuse tout non-fini) : celle de l'image si elle est finie, sinon la
+/// dernière altitude finie connue (0 avant la première).
+fn held_altitude_m(current: Option<f64>, previous_m: f64) -> f64 {
+    current.filter(|a| a.is_finite()).unwrap_or(previous_m)
 }
 
 /// Mode de la demande à afficher : celui du rig, sauf pendant un vol où l'on garde la demande précédente.
@@ -316,14 +362,10 @@ impl FrameSource for ProductSource {
         self.host = Some(host);
         let (input, accumulator) = self.input.take_frame(ctx.viewport_px);
         self.input = accumulator;
-        let (targets, invalid) = nav_targets(&frame_state);
+        let scale = radius_scale(self.state.scale_mode);
+        let (targets, invalid) = nav_targets(&frame_state, scale);
         self.warn_invalid_once(&invalid);
-        if !self.started
-            && let Some(rig) = initial_rig(&frame_state)
-        {
-            self.rig = rig;
-            self.started = true;
-        }
+        (self.started, self.rig) = start_view(self.started, &frame_state, scale, &self.rig);
         let (rig, nav) = self.rig.update(&input, &targets, &[], dt_s);
         let host = self.host()?;
         let mut next_state = DispatchState {
@@ -375,6 +417,7 @@ impl FrameSource for ProductSource {
                 // L'hôte est l'autorité : il applique ou refuse l'ordre, la présentation relit son horloge.
                 self.host()?.send(order).map_err(|e| format!("{e:?}"))?;
             }
+            self.started = started_after(self.started, done.camera.as_ref());
             match done.camera {
                 Some(CameraAction::FlyTo(id)) => rig = rig.fly_to(id),
                 Some(CameraAction::Mode(mode)) => rig = rig.with_mode(mode),
@@ -386,11 +429,11 @@ impl FrameSource for ProductSource {
             next_state = done.state;
         }
         self.rig = rig;
+        self.last_altitude_m = held_altitude_m(nav.altitude_m, self.last_altitude_m);
         next_state.camera_mode = shown_camera_mode(self.rig.mode(), next_state.camera_mode);
         self.state = next_state;
         let mut view = self.rig.view();
         view.exposure_bias_ev = self.state.exposure_bias_ev;
-        let radius_scale = radius_scale(self.state.scale_mode);
         if !published {
             log::debug!(
                 "état voulu à t = {t_frame_tdb_s} s indisponible, publié à t = {shown_tdb_s} s"
@@ -400,13 +443,13 @@ impl FrameSource for ProductSource {
             camera: view,
             bridged: bridge(&frame_state),
             extra_bodies: Vec::new(),
-            radius_scale,
+            radius_scale: radius_scale(self.state.scale_mode),
             selected: match self.state.selected {
                 Some(pandora_model::Selection::Object(id)) => Some(id),
                 _ => None,
             },
             t_tdb_s: shown_tdb_s,
-            cam_altitude_m: nav.altitude_m.unwrap_or(f64::NAN),
+            cam_altitude_m: self.last_altitude_m,
             clamped,
             capture: None,
             ui: Some(paint),
@@ -604,7 +647,7 @@ mod tests {
         state
             .objects
             .push(object(ObjectId(8), "asteroid", None, 3.0e11, 0.0));
-        let (targets, dropped) = nav_targets(&state);
+        let (targets, dropped) = nav_targets(&state, 1.0);
         assert_eq!(dropped, vec![ObjectId(7), ObjectId(8)]);
         assert_eq!(targets.len(), 4);
         let lit: Vec<ObjectId> = targets
@@ -619,6 +662,99 @@ mod tests {
         assert_eq!(by_id(SUN).radius_m, 6.957e8);
     }
 
+    #[test]
+    fn only_the_first_star_is_the_light_source() {
+        let mut state = solar_frame();
+        // Seconde étoile, listée après tout le reste : l'éclairage du rendu et le suivi partent de la première.
+        state
+            .objects
+            .push(object(ObjectId(9), "star", Some("11"), 4.0e16, 7.0e8));
+        let (targets, _) = nav_targets(&state, 1.0);
+        let lit: Vec<ObjectId> = targets
+            .iter()
+            .filter(|t| t.is_light_source)
+            .map(|t| t.id)
+            .collect();
+        assert_eq!(lit, vec![SUN]);
+    }
+
+    #[test]
+    fn initial_rig_needs_a_usable_earth_radius() {
+        for radius in [f64::NAN, f64::INFINITY, 0.0, -1.0] {
+            let mut state = solar_frame();
+            state.objects[1].radius_m = radius;
+            assert!(initial_rig(&state, 1.0).is_none(), "{radius}");
+        }
+    }
+
+    #[test]
+    fn the_altitude_written_is_the_last_finite_one_and_zero_before_any() {
+        // Avant toute altitude connue : 0 (le harnais refuse un NaN dans `frames.csv`).
+        assert_eq!(held_altitude_m(None, 0.0), 0.0);
+        assert_eq!(held_altitude_m(Some(1.5e7), 0.0), 1.5e7);
+        // Image sans cible valide après des images avec cible : la valeur précédente, finie.
+        let held = held_altitude_m(None, 1.5e7);
+        assert_eq!(held, 1.5e7);
+        assert!(held.is_finite());
+        assert_eq!(held_altitude_m(Some(f64::NAN), 1.5e7), 1.5e7);
+        assert_eq!(held_altitude_m(Some(f64::INFINITY), 1.5e7), 1.5e7);
+    }
+
+    #[test]
+    fn enlarged_mode_scales_the_target_radii_but_not_the_d39_floor() {
+        let state = solar_frame();
+        let scale = radius_scale(pandora_ui::ScaleMode::Enlarged);
+        assert_eq!(scale, 20.0);
+        let (real, _) = nav_targets(&state, 1.0);
+        let (enlarged, _) = nav_targets(&state, scale);
+        for (r, e) in real.iter().zip(&enlarged) {
+            assert_eq!(e.radius_m, 20.0 * r.radius_m, "{:?}", r.id);
+            assert_eq!(e.min_altitude_m, r.min_altitude_m, "{:?}", r.id);
+        }
+        // Vue de départ : 20 fois la distance au centre de la Terre.
+        let distance = |scale| {
+            let rig = initial_rig(&state, scale).expect("Terre");
+            UniversePos::delta_m(state.objects[1].position, rig.view().position).length()
+        };
+        let ratio = distance(scale) / distance(1.0);
+        assert!((ratio - 20.0).abs() < 1.0e-9, "{ratio}");
+    }
+
+    #[test]
+    fn a_request_received_during_the_provisional_view_is_kept() {
+        let state = solar_frame();
+        let provisional = CameraRig::new(CameraView::looking_along(
+            solar_system_origin(),
+            DVec3::NEG_X,
+            DVec3::Z,
+            DEFAULT_FOV_Y_RAD,
+        ));
+        // Aucune demande : la vue de départ remplace la vue provisoire dès que la Terre est là.
+        let (started, rig) = start_view(false, &state, 1.0, &provisional);
+        assert!(started);
+        assert_ne!(rig.view(), provisional.view());
+        // Une demande de vol reçue avant : le rig provisoire, avec sa demande, est gardé.
+        let asked = provisional.fly_to(MARS);
+        let started = started_after(false, Some(&CameraAction::FlyTo(MARS)));
+        assert!(started);
+        let (still, kept) = start_view(started, &state, 1.0, &asked);
+        assert!(still);
+        assert_eq!(kept.view(), provisional.view());
+        assert_eq!(kept.mode(), CameraMode::FlyTo { target: MARS });
+        // Sans demande et sans Terre : on attend encore.
+        let sun_only = frame(vec![object(SUN, "star", Some("10"), 0.0, 6.957e8)]);
+        assert!(!start_view(false, &sun_only, 1.0, &provisional).0);
+        assert!(!started_after(false, None));
+        assert!(started_after(true, None));
+        for mode in [
+            CameraModeRequest::Orbit,
+            CameraModeRequest::Follow,
+            CameraModeRequest::Free,
+        ] {
+            assert!(started_after(false, Some(&CameraAction::Mode(mode))));
+        }
+    }
+
     fn neutral_input() -> pandora_navigation::NavInput {
         InputAccumulator::new().take_frame(VIEWPORT_PX).0
     }
@@ -626,8 +762,8 @@ mod tests {
     #[test]
     fn initial_rig_orbits_earth_from_the_day_side() {
         let state = solar_frame();
-        let rig = initial_rig(&state).expect("la Terre est dans l'image");
-        let (targets, _) = nav_targets(&state);
+        let rig = initial_rig(&state, 1.0).expect("la Terre est dans l'image");
+        let (targets, _) = nav_targets(&state, 1.0);
         let (rig, _) = rig.update(&neutral_input(), &targets, &[], 0.0);
         assert_eq!(rig.mode(), CameraMode::Orbit { target: EARTH });
         let earth = state.objects[1].position;
@@ -645,21 +781,21 @@ mod tests {
         assert!(distance_error < 1.0e-9, "{distance_error:e}");
         assert!((angle - 30f64.to_radians()).abs() < 1.0e-9, "{angle}");
         let without_earth = frame(vec![object(SUN, "star", Some("10"), 0.0, 6.957e8)]);
-        assert!(initial_rig(&without_earth).is_none());
+        assert!(initial_rig(&without_earth, 1.0).is_none());
     }
 
     fn step(
         rig: &CameraRig,
         input: &pandora_navigation::NavInput,
     ) -> (CameraRig, Option<ObjectId>) {
-        let (targets, _) = nav_targets(&solar_frame());
+        let (targets, _) = nav_targets(&solar_frame(), 1.0);
         let (next, out) = rig.update(input, &targets, &[], 0.05);
         (next, out.arrived)
     }
 
     #[test]
     fn camera_mode_shown_follows_the_rig() {
-        let orbiting = initial_rig(&solar_frame()).expect("Terre");
+        let orbiting = initial_rig(&solar_frame(), 1.0).expect("Terre");
         let (orbiting, _) = step(&orbiting, &neutral_input());
         let requested = CameraModeRequest::Orbit;
         // Vol en cours : on garde la demande précédente.

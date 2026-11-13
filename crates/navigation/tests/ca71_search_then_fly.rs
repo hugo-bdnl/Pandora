@@ -214,8 +214,20 @@ fn ca71_a_mouse_drag_during_the_flight_to_saturn_interrupts_it() {
             drag_px: [40.0, -15.0],
             ..neutral_input()
         };
-        let (mut rig, _, arrived) = clock.step(&rig, &drag);
+        let last = rig.view();
+        let (mut rig, targets, arrived) = clock.step(&rig, &drag);
         assert!(!arrived, "pas d'arrivée à l'interruption");
+        // Pas de saut : le glisser fait tourner la caméra sans la déplacer (comme f4, `ca71_flight.rs`).
+        let nearest_altitude_m = targets
+            .iter()
+            .map(|t| surface_altitude_m(&last, t))
+            .fold(f64::INFINITY, f64::min);
+        let jump_m = moved_m(&last, &rig.view());
+        eprintln!("e2 glisser : saut = {jump_m:.3e} m (altitude {nearest_altitude_m:.3e} m)");
+        assert!(
+            jump_m <= 1.0e-9 * nearest_altitude_m,
+            "{altitude_m} m : saut de {jump_m} m à l'interruption"
+        );
         assert_eq!(rig.mode(), CameraMode::Free, "{altitude_m} m");
         // Une seconde de plus sans entrée : reste libre, jamais d'arrivée.
         for _ in 0..60 {
