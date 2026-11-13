@@ -34,8 +34,9 @@ s'ouvre). Orchestrateur : gestes du plan § 0 Q2 acceptés (réglables après D1
 clôture. **Vague 1 close** (U1a, U1e1, correctifs de revue ; ε₀ relue, E13 clos ; `wip` c224cd2, barrière 1339/1339).
 **Vague 2 close** (U1b, U1c ; revue : bloquant F1 et F2 à F6 corrigés, N1 corrigé en seconde passe ;
 barrière 1366/1366).
-**Vague 3 close** (U1d, U1e2 ; revue non bloquante, 7 constats corrigés ; barrière 1383/1383). Ensuite
-vague 4 : U1f (mesures) et U1g (bouchon d'U2, D69), puis clôture (amendements A-1 à A-3, W-1, W-2 ; squash).
+**Vague 3 close** (U1d, U1e2 ; revue non bloquante, 7 constats corrigés ; barrière 1383/1383). **Vague 4
+en cours** : découpage de `product.rs` (847 lignes) puis U1g (`ui-dev`) ; ensuite U1f (mesures, machine au repos) ;
+§ 6.3 (manœuvre de 60 s à la main) à faire par l'owner ; puis clôture (amendements A-1 à A-3, W-1, W-2 ; squash).
 
 Derniers lots clos :
 - **P6** (contacts, impacts, fusions, Roche ; CA-43 à CA-45), 2026-11-12, poussé. Preuves : `measurements/p6/`.

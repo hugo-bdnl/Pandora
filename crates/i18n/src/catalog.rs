@@ -75,21 +75,25 @@ impl I18nError {
 
 impl Catalog {
     pub fn new(lang: Lang) -> Result<Self, I18nError> {
-        unimplemented!("lot U2")
+        // bouchon U1g, remplacé par U2
+        Ok(Self { lang })
     }
 
     /// Bascule à chaud (EF-33).
     pub fn with_lang(&self, lang: Lang) -> Self {
-        unimplemented!("lot U2")
+        // bouchon U1g, remplacé par U2
+        Self { lang }
     }
 
     pub fn lang(&self) -> Lang {
-        unimplemented!("lot U2")
+        // bouchon U1g, remplacé par U2
+        self.lang
     }
 
     /// Clé absente : `"⟦key⟧"` + journal, jamais de panique.
     pub fn tr(&self, key: &str, args: &[(&str, Arg<'_>)]) -> String {
-        unimplemented!("lot U2")
+        // bouchon U1g, remplacé par U2
+        format!("⟦{key}⟧")
     }
 }
 
@@ -100,6 +104,16 @@ pub fn missing_keys(lang: Lang) -> Vec<&'static str> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
-    fn module_placeholder() {}
+    fn the_u1g_stub_catalog_builds_in_both_languages() {
+        for lang in [Lang::En, Lang::Fr] {
+            let catalog = Catalog::new(lang).expect("stub catalog builds");
+            assert_eq!(catalog.lang(), lang);
+            assert_eq!(catalog.tr("some-key", &[]), "⟦some-key⟧");
+        }
+        let switched = Catalog::new(Lang::En).expect("stub").with_lang(Lang::Fr);
+        assert_eq!(switched.lang(), Lang::Fr);
+    }
 }

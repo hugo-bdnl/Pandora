@@ -18,6 +18,7 @@ pub mod paths;
 pub mod phase_log;
 pub mod png;
 pub mod product;
+pub mod product_camera;
 pub mod shell;
 
 pub use driver::{Driver, DriverContext, DriverFrame, DriverInfo};

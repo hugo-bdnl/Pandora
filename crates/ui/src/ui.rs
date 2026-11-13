@@ -1,5 +1,4 @@
 //! Point d'entrée de l'UI : `Ui::frame` (lots U2 à U4).
-#![expect(unused_variables, dead_code)]
 
 use pandora_data::StarRecord;
 use pandora_events::Report;
@@ -57,11 +56,13 @@ pub struct Ui {
 
 impl Ui {
     pub fn new(catalog: Catalog) -> Self {
-        unimplemented!("lot U2")
+        // bouchon U1g, remplacé par U2
+        Self { catalog }
     }
 
     pub fn frame(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
-        unimplemented!("lot U2")
+        // bouchon U1g, remplacé par U2
+        Vec::new()
     }
 }
 
