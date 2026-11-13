@@ -245,6 +245,11 @@ l'échantillon dans la suite normale (b1, b4) et sur le jeu complet par la CLI (
    `ImportWarning::GeneratorVersion` (ENF-23). `build_id` non vide et différent de `current_build_id` →
    `ImportWarning::OtherBuild`.
 
+**Bornes des identifiants (revue, M1).** `EventId`, `seq` et chaque `ObjectId` créé doivent être < `MAX_USER_IDENTIFIER` = 2^62
+(`LimitExceeded` avec `what` = `event-id`, `event-seq`, `object-id`), sous la base des `seq` de simulation (2^63, ADR-0023) et
+loin de `u64::MAX` : au-delà, les compteurs `next_*` du monde saturent et le premier impact échoue (`event-duplicate-*`).
+`World::with_event_log` et `World::from_scenario` (publics) appliquent la même borne ; l'export aussi (`EventId`, `seq`).
+
 Les contrôles qui demandent les données (empreintes, régions, jeu de masses-tests, `solar_1pn`) sont faits par
 `from_scenario` (§ 2.2).
 
@@ -421,10 +426,11 @@ pub enum ImportWarning { DataDigestMismatch { path: String }, GeneratorVersion {
 // error.rs
 pub enum ImportError { TooLarge, Io(String), Syntax(String), UnknownFormat, UnsupportedVersion(u32), Invalid(String),
     DuplicateId(String), IdCollision(u64), EpochOutOfRange(f64), UnknownMessageKey(String), Event(EventError),
-    Model(ModelError),
+    // Model(ModelError) : retirée à la revue P8 (m5), jamais construite par `parse`.
     /* nouveaux */ LimitExceeded { what: &'static str, max: usize }, NonFinite(String), SimulationEvent(u64),
     UnknownGenerator(String) }
-pub enum ExportError { Io(String), NonFinite(String), /* nouveau */ TooLarge { bytes: u64 } }
+pub enum ExportError { Io(String), NonFinite(String), /* nouveau */ TooLarge { bytes: u64 },
+    /* revue (m4) */ LimitExceeded { what: &'static str, max: usize } }   // mêmes bornes qu'à l'import
 impl ImportError { pub fn message_key(&self) -> &'static str; pub fn message_args(&self) -> Vec<(String, String)>; }
 impl ExportError { pub fn message_key(&self) -> &'static str; pub fn message_args(&self) -> Vec<(String, String)>; }
 // parse.rs : read_file, parse (signatures du contrat) ; migrate.rs : pub(crate) fn migrate(v: Value, from: u32) -> Result<Value, ImportError>
@@ -442,9 +448,9 @@ Clés (`message_key`), enregistrées dans `i18n/src/keys/scenario.rs` et dans le
 `scenario-unknown-format`, `scenario-unsupported-version` (`version`, `current`), `scenario-invalid` (`detail`),
 `scenario-duplicate-id` (`id`), `scenario-id-collision` (`id`, `first_runtime`), `scenario-epoch-out-of-range`
 (`t_tdb_s`), `scenario-unknown-message-key` (`key`), `scenario-event-invalid` (`cause` = clé de l'`EventError`),
-`scenario-model-invalid` (`cause`), `scenario-limit-exceeded` (`what`, `max`), `scenario-non-finite` (`field`),
+`scenario-limit-exceeded` (`what`, `max`), `scenario-non-finite` (`field`),
 `scenario-simulation-event` (`id`), `scenario-unknown-generator` (`generator`), `scenario-export-io` (`detail`),
-`scenario-export-non-finite` (`field`), `scenario-export-too-large` (`bytes`, `max_bytes`). Avertissements, avec la
+`scenario-export-non-finite` (`field`), `scenario-export-too-large` (`bytes`, `max_bytes`), `scenario-export-limit-exceeded` (`what`, `max`, revue m4). Avertissements, avec la
 même règle : `scenario-warning-data-digest` (`path`), `scenario-warning-generator-version`, `scenario-warning-other-build`
 (méthode `ImportWarning::message_key` / `message_args`, ajoutée dans `format.rs`).
 
@@ -557,7 +563,7 @@ triés par chemin. `to_scenario` : `data_digests` vide ou régions de l'ancre di
 | e1 | `p8e_corpus_cases_are_refused_with_their_key` : chaque cas d'ADR-0014 du corpus | Clé attendue par cas (table dans le test) |
 | e2 | `p8e_fuzz_smoke_fixed_seed` : graine fixe, 3 000 entrées mutées (nombre fixe, pas de durée) | 0 panique ; nombres d'acceptés et de refus par clé identiques d'une exécution à l'autre (déterminisme du fuzzer) |
 | e3 | `p8e_valid_corpus_entries_build_or_refuse_cleanly` : chaque entrée du corpus acceptée par `parse` → `from_scenario` (échantillon) | `Ok` ou `Err`, jamais de panique |
-| e4 | `p8e_fuzz_import_ten_minutes` (`#[ignore]`) : durée et graine par variables d'environnement ; écrit `measurements/p8/fuzz-import-<profil>.md` (graine, durée, entrées, acceptées, refus par clé, durée maximale et p99 par entrée, commit, machine, profil) et `fuzz-import-<profil>.csv` (minute, entrées, maximum en ms) | 0 panique, maximum ≤ 1 s, durée ≥ 600 s, **chaque variante d'`ImportError` atteinte au moins une fois** sauf `Io` et `UnknownMessageKey` (inatteignables par `parse` sur des octets, ou sans charge qui en porte), au moins une entrée acceptée (CA-72) |
+| e4 | `p8e_fuzz_import_ten_minutes` (`#[ignore]`) : durée et graine par variables d'environnement ; écrit `measurements/p8/fuzz-import-<profil>.md` (graine, durée, entrées, acceptées, refus par clé, durée maximale et p99 par entrée, commit, machine, profil) et `fuzz-import-<profil>.csv` (minute, entrées, maximum en ms) | 0 panique, maximum ≤ 1 s, durée ≥ 600 s, **chaque variante d'`ImportError` atteinte au moins une fois** sauf `Io`, `UnknownMessageKey` et `NonFinite` (inatteignables par `parse` sur des octets : lecture de fichier, aucune charge qui porte une clé, JSON sans NaN ni Infinity ; `NonFinite` est une défense) ; la variante `Model`, jamais construite, a été retirée à la revue (m5), au moins une entrée acceptée (CA-72) |
 
 **Fin.** `cargo nextest run -p pandora-world --locked -E 'test(p8e_)'`, clippy, fmt.
 
@@ -656,7 +662,7 @@ main) ; `world/tests/p8f_demo_scenario.rs` ; `world/tests/p8f_ca54_scenario.rs` 
 | # | Test | Critère |
 |---|---|---|
 | f1 | `p8f_demo_file_parses_with_one_user_event` | Version 1, `t0` = 820 497 600, jeu `full`, un `spawn-body` visé, 0 `Simulation`, `build_id` vide |
-| f2 | `p8f_demo_file_roundtrips_on_the_sample` : le fichier avec `test_mass_set` remplacé en mémoire par `sample`, import deux fois, 0,1 an ; et la démo jouée comme `events` | Avertissements = exactement les chemins `testmasses/full/*` ; un impact ; hachages égaux entre eux et à l'exécution directe (EF-30, EF-31) |
+| f2 | `p8f_demo_file_roundtrips_on_the_sample` : le fichier avec `test_mass_set` remplacé en mémoire par `sample`, import deux fois, 0,1 an ; et la démo jouée comme `events` | Avertissements = exactement **4** `DataDigestMismatch` (et non 2 : la comparaison par chemin est symétrique) : `data/testmasses/full/{index.json,2026.bin}` (absents du monde) et `data/testmasses/{index.json,2026.bin}` (absents du fichier) ; un impact ; hachages égaux entre eux et à l'exécution directe (EF-30, EF-31) |
 | f3 | `p8f_demo_file_matches_its_regeneration_on_the_full_set` (`#[ignore]`, jeu complet) | Octets du fichier = sortie de la commande du § 6.2 ; import sans avertissement |
 | f4 | `p8f_ca54_fake_category_is_saved_and_reloaded` (§ 2.7) | Objet présent, catégorie `probe-test`, `state_of` `Some`, hachage égal ; contre-épreuve refusée, monde intact (CA-54, ENF-25) |
 

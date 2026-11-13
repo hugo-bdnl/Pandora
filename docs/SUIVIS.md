@@ -67,7 +67,18 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 
 - Avant E3 : ADR chargement / niveau de détail selon la caméra ; propagation f, g en variables universelles ;
   `workspace-e1.1.md` à mettre à jour (écarts L0).
-- Avant P8 : `digests` non consommés (phrase d'ADR-0019 fausse) ; éphémérides de la dérivation absentes de la liste.
+- U4 (P8) : clés i18n `world-scenario-unsupported`, `world-scenario-mismatch` et celles de plan-p8.md § 10 à
+  enregistrer ; `scenario-syntax` porte le détail brut de `serde_json` (ligne, colonne, en anglais) : à présenter ;
+  appeler `HostHandle::set_scenario_config` au démarrage ; restaurer la vue par `imported_view`.
+- W1 (P8) : entrée de `data/scenarios/demo-meteor-moon.pandora.json` dans `assets/LICENSES.md` (fichier généré par
+  le projet, sans contenu tiers ; aucun test ne l'exige aujourd'hui).
+- Revue P8 : le fuzz ne construit un monde que pour les entrées valides du corpus, pas pour les entrées mutées
+  (le défaut M1 venait de là) ; `ObjectId` créés non contrôlés à l'export (`to_bytes` n'a pas les registres) ;
+  `p8e_fuzz/ctx.rs` recopie la liste de `builtin()` (type d'essai `spawn-dummy`) ; fuzzer non guidé par la couverture ;
+  reprise d'un fichier de 100 ans non mesurée (ordre de grandeur 30 s).
+- Outillage : barrière arrêtée deux fois faute de mémoire (16 Go, VS Code + `rust-analyzer` ≈ 5,5 Go) ; arrêter
+  `rust-analyzer` pendant le travail des agents, `CARGO_BUILD_JOBS=6` ; après un arrêt, `cargo clean -p <crate>` si
+  l'éditeur de liens échoue ; supprimer les worktrees d'agents à chaque intégration.
 - Avant Q3 (render-dev) : `"testMassSet"` à la racine de `run.json`.
 - R3 : pré-exposition adaptative, Soleil ponctuel derrière le limbe, phase des anneaux > 6°, nuages et spéculaire
   océan, aplatissement de Saturne, Soleil à 5772 K, liseré des anneaux, gel de r2-run1 à rejouer.
