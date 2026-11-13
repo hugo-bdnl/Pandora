@@ -9,7 +9,7 @@ use glam::DVec3;
 use pandora_coords::{CameraView, UniversePos};
 use pandora_model::ObjectId;
 use pandora_model::galactic::solar_system_origin;
-use pandora_navigation::{CameraRig, NavOutput, NavTarget, min_altitude_m};
+use pandora_navigation::{CameraModeRequest, CameraRig, NavOutput, NavTarget, min_altitude_m};
 
 use super::support::*;
 
@@ -228,4 +228,121 @@ pub fn projected_diameter_fraction(view: &CameraView, target: &NavTarget) -> f64
         project_px(view, point, VIEWPORT_PX).expect("limbe devant la caméra")[1]
     };
     (limb(-1.0) - limb(1.0)).abs() / f64::from(VIEWPORT_PX[1])
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Éphémérides mobiles (D-U1f-1)
+
+/// Vol enregistré dans un ciel : vue de départ, images, et cibles de chaque image (`frames[k]` : cibles de l'image
+/// `k`, `samples[k]` : vue rendue à la même image) ; `start_targets` : cibles de l'instant du départ.
+pub struct SkyFlight {
+    pub start: CameraView,
+    pub start_targets: Vec<NavTarget>,
+    pub samples: Vec<Sample>,
+    pub frames: Vec<Vec<NavTarget>>,
+}
+
+/// Instant mural (s) où le vol est demandé et son chemin calculé, le même pour tous les pas : le chemin (longueur,
+/// durée) dépend des positions des corps à cet instant, pas du pas `dt_s`.
+pub const FLIGHT_REQUEST_WALL_S: f64 = FRAME_DT_S;
+
+/// Orbite à `altitude_m` de la surface de la Terre, demande de vol vers `target` à `FLIGHT_REQUEST_WALL_S` (image de
+/// durée nulle : le vol est résolu sans avancer), puis images de `dt_s` jusqu'à l'arrivée. `rate_s_per_s` : secondes
+/// simulées par seconde murale (0 : cibles figées à l'instant 0).
+pub fn fly_in_sky(
+    sky: &Sky,
+    altitude_m: f64,
+    target: ObjectId,
+    rate_s_per_s: f64,
+    dt_s: f64,
+) -> SkyFlight {
+    let t0 = sky.targets(0.0);
+    let earth = target_of(&t0, EARTH);
+    let rig = start_rig(&earth, START_DIR, earth.radius_m + altitude_m)
+        .with_mode(CameraModeRequest::Orbit);
+    let rig = rig.update(&neutral_input(), &t0, &[], FRAME_DT_S).0;
+    let request = sky.targets(rate_s_per_s * FLIGHT_REQUEST_WALL_S);
+    let mut rig = rig
+        .fly_to(target)
+        .update(&neutral_input(), &request, &[], 0.0)
+        .0;
+    let mut flight = SkyFlight {
+        start: rig.view(),
+        start_targets: request,
+        samples: Vec::new(),
+        frames: Vec::new(),
+    };
+    for n in 1..=((MAX_FLIGHT_S / dt_s).ceil() as usize) {
+        let t_s = n as f64 * dt_s;
+        let targets = sky.targets(rate_s_per_s * (FLIGHT_REQUEST_WALL_S + t_s));
+        let (next, output) = rig.update(&neutral_input(), &targets, &[], dt_s);
+        rig = next;
+        flight.samples.push(Sample {
+            view: rig.view(),
+            output,
+            t_s,
+        });
+        flight.frames.push(targets);
+        if output.arrived.is_some() {
+            return flight;
+        }
+    }
+    panic!("le vol n'est pas arrivé en {MAX_FLIGHT_S} s");
+}
+
+impl SkyFlight {
+    /// Pas successifs `|r_k - r_(k-1)|` (m) de la position relative `r = caméra - corps` : le corps est pris à la
+    /// position de **chaque image** (repère du corps, pas repère inertiel).
+    pub fn relative_steps_m(&self, id: ObjectId) -> Vec<f64> {
+        let mut previous = offset_to(&self.start, &target_of(&self.start_targets, id));
+        self.samples
+            .iter()
+            .zip(&self.frames)
+            .map(|(sample, targets)| {
+                let relative = offset_to(&sample.view, &target_of(targets, id));
+                let step = (relative - previous).length();
+                previous = relative;
+                step
+            })
+            .collect()
+    }
+
+    /// Vitesses perceptives de f3 dans le repère de la cible `t` : `q_k = |r_k - r_(k-1)| / (dt w_k)`, `r = caméra -
+    /// cible` aux positions de chaque image, `w_k = window_m(aim_distance_m)` : largeur de la vue au point visé, calculée
+    /// avec les positions `S_k` (Terre) et `T_k` (cible) de l'image. Pour des corps immobiles, c'est exactement
+    /// `perceptual_speeds`.
+    pub fn target_frame_speeds(&self, target: ObjectId, dt_s: f64) -> Vec<f64> {
+        let steps = self.relative_steps_m(target);
+        self.samples
+            .iter()
+            .zip(&self.frames)
+            .zip(steps)
+            .map(|((sample, targets), step)| {
+                let (s, t) = (target_of(targets, EARTH), target_of(targets, target));
+                step / (dt_s * window_m(aim_distance_m(&sample.view, &s, &t)))
+            })
+            .collect()
+    }
+}
+
+/// Plus grand écart (relatif à `|r|`) entre la position relative `r = caméra - corps` de ce vol et celle du vol `fine`
+/// (même ciel, pas `ratio` fois plus petit) aux instants communs, avant l'arrivée de l'un ou l'autre. La position
+/// d'un vol ne dépend que de l'instant (chemin, cibles de l'instant) : un écart non nul vient d'un état qui dépend du
+/// pas, tel un test de segment fait dans le mauvais repère.
+pub fn max_deviation_from_finer(
+    coarse: &SkyFlight,
+    fine: &SkyFlight,
+    ratio: usize,
+    id: ObjectId,
+) -> f64 {
+    let relative = |flight: &SkyFlight, k: usize| {
+        offset_to(&flight.samples[k].view, &target_of(&flight.frames[k], id))
+    };
+    let common = (coarse.samples.len() - 1).min((fine.samples.len() - 1) / ratio);
+    (0..common)
+        .map(|k| {
+            let (c, f) = (relative(coarse, k), relative(fine, (k + 1) * ratio - 1));
+            (c - f).length() / f.length()
+        })
+        .fold(0.0, f64::max)
 }

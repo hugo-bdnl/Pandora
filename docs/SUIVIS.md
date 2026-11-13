@@ -110,3 +110,5 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - U1e2 : `"star"` et `"399"` dupliqués
   (`bridge.rs`, `navigation::limits` privés) ; vue de départ à R/tan(fov/6) (D67, 31 % de la hauteur) contre arrivée de vol
   à ⅓ exact : à harmoniser après D1. Recherche : écritures non latines seulement mises en minuscules.
+- U1 § 6.3 (manœuvre ENF-01) : aucune commande de vitesse du temps sans U2 (le bouchon U1g n'émet aucune `UiCommand`) ;
+  la manœuvre se joue à la vitesse par défaut, ou après U2.

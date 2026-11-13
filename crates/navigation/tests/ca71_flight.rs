@@ -611,3 +611,66 @@ fn ca71_flight_from_tracking_starts_without_a_jump() {
     }
     assert!(failures.is_empty(), "{failures:#?}");
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// D-U1f-1 : continuité dans le repère de chaque corps proche, éphémérides mobiles (1 an/s)
+
+/// Pas fin de référence : `FINE_RATIO` fois plus petit que le pas mesuré.
+const FINE_RATIO: usize = 4;
+/// Écart relatif toléré entre un vol et le même vol à pas `FINE_RATIO` fois plus petit, aux instants communs. Le
+/// chemin ne dépend que de l'instant : l'écart attendu est celui de l'arrondi (3e-11 mesuré). Le défaut D-U1f-1 donne
+/// 3e-2 (saut de 297 km à 8 100 km de la Terre, repère Terre).
+const MAX_DEVIATION_FROM_FINER: f64 = 1.0e-9;
+/// Saut de q toléré (f3, plan U1 § 4) : 2 % de q max.
+const Q_JUMP_FRACTION: f64 = 0.02;
+
+/// Critère de continuité avec éphémérides mobiles. Le plan fixe f3 pour des corps immobiles ; ici :
+/// - position relative `r = x - B` à chaque image, `x` caméra et `B` corps (Terre, puis cible) **à la position de
+///   l'image** (repère du corps, pas repère inertiel) ; « pas d'à-coup » = `r(t)` d'un vol au pas `dt` égale `r(t)` du
+///   même vol au pas `dt / FINE_RATIO` (un à-coup local de `r`, 3 % de la distance, n'est pas visible dans le rapport
+///   de deux pas successifs qui varie de 3 à 5 % par ms au milieu du vol, ni par rapport à un vol à cibles figées
+///   dont la géométrie diffère) ;
+/// - q de f3 dans le repère de la cible : `q_k = |r_k - r_(k-1)| / (dt w_k)`, `r` caméra - cible (`r_(-1)` : départ,
+///   cibles de l'instant 0), `w_k = 2 d_k tan(fov/2)`, `d_k` distance au point visé reconstruit sur la droite
+///   `S_k T_k` (`S` : Terre), toutes positions de l'image `k`. Seul le saut de q est contraint (pas ses bords : la
+///   Terre bouge dans le repère de la cible), au pas de 1 ms comme f3.
+fn moving_flight_failures(altitude_m: f64, target: ObjectId, dt_s: f64) -> Vec<String> {
+    let sky = Sky::solar_system();
+    let coarse = fly_in_sky(&sky, altitude_m, target, YEAR_S, dt_s);
+    let fine = fly_in_sky(&sky, altitude_m, target, YEAR_S, dt_s / FINE_RATIO as f64);
+    let label = format!(
+        "Terre -> {target:?} depuis {:.0} km, pas {dt_s:.4} s",
+        altitude_m / 1.0e3
+    );
+    let mut failures = Vec::new();
+    for (name, body) in [("Terre", EARTH), ("cible", target)] {
+        let deviation = max_deviation_from_finer(&coarse, &fine, FINE_RATIO, body);
+        eprintln!("D-U1f-1 {label}, repère {name} : écart au pas fin = {deviation:.3e}");
+        if deviation > MAX_DEVIATION_FROM_FINER {
+            failures.push(format!(
+                "{label}, repère {name} : écart au pas fin {deviation} > {MAX_DEVIATION_FROM_FINER}"
+            ));
+        }
+    }
+    if dt_s == FINE_DT_S {
+        let (jump, max, _, _) = q_statistics(&coarse.target_frame_speeds(target, dt_s));
+        eprintln!("D-U1f-1 {label} : saut de q / q max = {:.4e}", jump / max);
+        if jump > Q_JUMP_FRACTION * max {
+            failures.push(format!("{label} : saut de q {jump} > 2 % de {max}"));
+        }
+    }
+    failures
+}
+
+#[test]
+fn ca71_flight_is_continuous_with_moving_ephemerides() {
+    let mut failures = Vec::new();
+    for altitude_m in [400.0e3, 36.0e6] {
+        for target in [SATURN, MOON] {
+            for dt_s in [FINE_DT_S, FRAME_DT_S] {
+                failures.extend(moving_flight_failures(altitude_m, target, dt_s));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}

@@ -170,6 +170,77 @@ fn first_hit(index: &SearchIndex, query: &str, expected: ObjectId) -> ObjectId {
     first.id
 }
 
+/// Variable d'environnement du protocole § 6.2 (U1f) : dossier où écrire `ca71-profile.csv` et `ca71-summary.md`.
+const PROFILE_DIR_VAR: &str = "PANDORA_U1_PROFILE_DIR";
+
+/// Mesure U1f (§ 6.2), sans effet si la variable est absente. Rejoue le premier vol (« Saturne » depuis 400 km,
+/// mêmes cibles à 1 an par seconde) à 1 ms par image et écrit le profil ; aucune assertion sur les valeurs.
+fn write_profile_if_requested(start: &CameraRig, sixty_hz: &Landing) {
+    let Some(dir) = std::env::var_os(PROFILE_DIR_VAR) else {
+        return;
+    };
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join(dir); // un chemin relatif s'entend depuis la racine du dépôt
+    std::fs::create_dir_all(&dir).expect("création du dossier de profil");
+    let sky = Sky::solar_system();
+    let mut previous = start.view();
+    let mut rig = start.fly_to(SATURN);
+    let mut csv = String::from("t_s,dist_earth_m,dist_saturn_m,q_per_s,mode\n");
+    let mut q_series = Vec::new();
+    let mut elapsed_s = 0.0;
+    let (view, targets) = loop {
+        elapsed_s += FINE_DT_S;
+        let targets = sky.targets(elapsed_s * YEAR_S);
+        let (next, output) = rig.update(&neutral_input(), &targets, &[], FINE_DT_S);
+        rig = next;
+        let view = rig.view();
+        let (earth, saturn) = (target_of(&targets, EARTH), target_of(&targets, SATURN));
+        // `q` de `flight_support::perceptual_speeds`, avec les cibles de l'image (elles bougent à 1 an/s).
+        let q = moved_m(&previous, &view)
+            / (FINE_DT_S * window_m(aim_distance_m(&view, &earth, &saturn)));
+        previous = view;
+        q_series.push(q);
+        csv.push_str(&format!(
+            "{elapsed_s:.3},{:.6e},{:.6e},{q:.6e},{:?}\n",
+            distance_m(&view, &earth),
+            distance_m(&view, &saturn),
+            rig.mode()
+        ));
+        if output.arrived.is_some() {
+            break (view, targets);
+        }
+        assert!(
+            elapsed_s < MAX_FLIGHT_S,
+            "profil : pas d'arrivée en {MAX_FLIGHT_S} s"
+        );
+    };
+    let saturn = target_of(&targets, SATURN);
+    let (jump, q_max, q_first, q_last) = q_statistics(&q_series);
+    let summary = format!(
+        "# CA-71, profil du vol Terre -> Saturne (U1f, § 6.2)\n\n\
+         Vol « Saturne » depuis 400 km d'altitude de la Terre, cibles synthétiques à 1 an par seconde. Profil : \
+         `update` à 1 ms ; colonne 60 Hz : mesures du test e1 lui-même (images à 1/60 s).\n\n\
+         | Grandeur | Valeur (1 ms) | Valeur (60 Hz, e1) |\n|---|---|---|\n\
+         | Durée du vol (s) | {elapsed_s:.3} | {:.3} |\n\
+         | Écart de centrage à l'arrivée (px) | {:.4} | {:.4} |\n\
+         | Fraction de la hauteur d'écran (disque) | {:.4} | {:.4} |\n\
+         | max abs(Δq) (1/s) | {jump:.4e} | |\n\
+         | max q (1/s) | {q_max:.4e} | |\n\
+         | max abs(Δq) / max q | {:.4} | |\n\
+         | q au premier, au dernier échantillon (1/s) | {q_first:.3e}, {q_last:.3e} | |\n",
+        sixty_hz.duration_s,
+        centre_error_px(&view, &saturn),
+        sixty_hz.centre_px,
+        projected_diameter_fraction(&view, &saturn),
+        sixty_hz.fraction,
+        jump / q_max,
+    );
+    std::fs::write(dir.join("ca71-profile.csv"), csv).expect("écriture de ca71-profile.csv");
+    std::fs::write(dir.join("ca71-summary.md"), summary).expect("écriture de ca71-summary.md");
+}
+
 #[test]
 fn ca71_typing_saturne_then_saturn_from_an_earth_zoom_centres_and_follows_saturn() {
     let index = search_index();
@@ -184,6 +255,9 @@ fn ca71_typing_saturne_then_saturn_from_an_earth_zoom_centres_and_follows_saturn
             let label = format!("{query:?} depuis {:.0} km", altitude_m / 1.0e3);
             let (rig, landing) = fly_and_follow(&mut clock, &start, saturn);
             assert_landed(&label, &landing);
+            if altitude_m == START_ALTITUDES_M[0] && query == SATURN_QUERIES[0] {
+                write_profile_if_requested(&start, &landing);
+            }
             // Retour sur la Terre : on tape « Terre », on y vole, on la suit.
             let earth = first_hit(&index, "Terre", EARTH);
             let (rig, back) = fly_and_follow(&mut clock, &rig, earth);

@@ -8,7 +8,9 @@
 //! Non-traversée des corps : la trajectoire nominale reçoit des bosses latérales continues là où elle passe près d'un
 //! corps (`zoom_pan::detour_offset_m`, y compris le corps de départ quand la cible est derrière lui) ; un test
 //! segment-sphère (`first_contact`) entre la pose précédente et la nouvelle garde les images trop espacées, et la
-//! projection dure `push_out_hard` tient la garantie par échantillon.
+//! projection dure `push_out_hard` tient la garantie par échantillon. Le segment se teste dans le repère de **chaque
+//! corps** (`BodyFrame`) : à 1 an/s la Terre avance de 9,4e8 m par ms, et un segment pris dans le repère inertiel
+//! coupait à tort sa sphère d'exclusion (défaut D-U1f-1).
 
 use glam::{DQuat, DVec3};
 use pandora_coords::UniversePos;
@@ -17,7 +19,7 @@ use pandora_model::ObjectId;
 use crate::free::FreeState;
 use crate::input::SafeInput;
 use crate::limits::{
-    exclusion_radius_m, first_contact, max_zoom_distance_m, nearest_body, point_along,
+    Contact, exclusion_radius_m, first_contact, max_zoom_distance_m, nearest_body, point_along,
     push_out_hard,
 };
 use crate::orbit::{
@@ -67,6 +69,15 @@ pub(crate) struct Flight {
     back0: DVec3,
     back1: DVec3,
     arrival_distance_m: f64,
+    /// Position de chaque corps de la scène à l'image précédente (celle de `Pose` précédente) : le segment
+    /// « pose précédente -> nouvelle pose » se teste dans le repère de chaque corps (`clear_of_bodies`), pas dans
+    /// le repère inertiel où un corps qui avance de 10^9 m par image (1 an/s) couperait à tort le segment.
+    previous_positions: Vec<(ObjectId, UniversePos)>,
+}
+
+/// Positions des corps de l'image, à mémoriser pour l'image suivante.
+fn positions_of(scene: &Scene<'_>) -> Vec<(ObjectId, UniversePos)> {
+    scene.targets.iter().map(|t| (t.id, t.position)).collect()
 }
 
 impl Flight {
@@ -83,6 +94,7 @@ impl Flight {
             back0: DVec3::Z,
             back1: DVec3::Z,
             arrival_distance_m: 1.0,
+            previous_positions: Vec::new(),
         }
     }
 }
@@ -199,6 +211,7 @@ pub(crate) fn start_flight(
         back0: start.back0,
         back1,
         arrival_distance_m: arrival_m,
+        previous_positions: positions_of(scene),
     })
 }
 
@@ -305,7 +318,13 @@ impl Flight {
         let back = blend_directions(self.back0, self.back1, step.p);
         let raw = g.target.position.try_add(offset).ok()?;
         Some(Pose {
-            position: clear_of_bodies(prev.position, raw, scene.targets, back),
+            position: clear_of_bodies(
+                prev.position,
+                raw,
+                scene.targets,
+                &self.previous_positions,
+                back,
+            ),
             orientation: self.orientation_at(prev, back, step),
         })
     }
@@ -334,33 +353,79 @@ fn deflect_chord(prev: UniversePos, next: UniversePos, body: &NavTarget) -> Opti
     next.try_add(away * (missing / fraction)).ok()
 }
 
-/// Position finale : segment `prev -> next` dévié puis, en dernier recours, arrêté au premier contact avec une sphère
-/// d'exclusion ; projection dure hors de toutes les sphères (garantie par échantillon).
+/// Un corps et la pose précédente de la caméra **portée dans son repère** : `prev` translatée du déplacement du
+/// corps entre l'image précédente et l'image courante. `prev -> next` est alors le déplacement relatif au corps, dont
+/// la position courante est `body.position` ; sans position précédente connue, le corps est supposé immobile.
+struct BodyFrame<'a> {
+    body: &'a NavTarget,
+    prev: UniversePos,
+}
+
+fn body_frames<'a>(
+    prev: UniversePos,
+    targets: &'a [NavTarget],
+    previous_positions: &[(ObjectId, UniversePos)],
+) -> Vec<BodyFrame<'a>> {
+    targets
+        .iter()
+        .map(|body| {
+            let carried = previous_positions
+                .iter()
+                .find(|(id, _)| *id == body.id)
+                .and_then(|(_, before)| {
+                    prev.try_add(UniversePos::delta_m(*before, body.position))
+                        .ok()
+                });
+            BodyFrame {
+                body,
+                prev: carried.unwrap_or(prev),
+            }
+        })
+        .collect()
+}
+
+/// Premier contact du déplacement vers `next`, chaque corps étant vu dans son repère ; le corps et son `prev`.
+fn first_contact_in_frames<'a>(
+    next: UniversePos,
+    frames: &'a [BodyFrame<'a>],
+) -> Option<(Contact, &'a BodyFrame<'a>)> {
+    frames
+        .iter()
+        .filter_map(|f| first_contact(f.prev, next, std::slice::from_ref(f.body)).map(|c| (c, f)))
+        .min_by(|x, y| {
+            x.0.fraction
+                .total_cmp(&y.0.fraction)
+                .then(x.0.id.cmp(&y.0.id))
+        })
+}
+
+/// Position finale : segment dévié puis, en dernier recours, arrêté au premier contact avec une sphère d'exclusion ;
+/// projection dure hors de toutes les sphères (garantie par échantillon). Le segment est celui de la pose précédente
+/// à la nouvelle dans le repère de **chaque corps** (`BodyFrame`) : seul le déplacement relatif au corps peut le
+/// faire traverser.
 fn clear_of_bodies(
     prev: UniversePos,
     next: UniversePos,
     targets: &[NavTarget],
+    previous_positions: &[(ObjectId, UniversePos)],
     fallback_dir: DVec3,
 ) -> UniversePos {
+    let frames = body_frames(prev, targets, previous_positions);
     let mut candidate = next;
     for _ in 0..CHORD_DEVIATIONS {
-        let Some(contact) = first_contact(prev, candidate, targets) else {
+        let Some((contact, frame)) = first_contact_in_frames(candidate, &frames) else {
             break;
         };
-        let deflected = targets
-            .iter()
-            .find(|t| t.id == contact.id)
-            .and_then(|body| deflect_chord(prev, candidate, body));
-        match deflected {
+        match deflect_chord(frame.prev, candidate, frame.body) {
             Some(moved) => candidate = moved,
             None => {
-                candidate = point_along(prev, candidate, contact.fraction);
+                candidate = point_along(frame.prev, candidate, contact.fraction);
                 break;
             }
         }
     }
-    if let Some(contact) = first_contact(prev, candidate, targets) {
-        candidate = point_along(prev, candidate, contact.fraction);
+    if let Some((contact, frame)) = first_contact_in_frames(candidate, &frames) {
+        candidate = point_along(frame.prev, candidate, contact.fraction);
     }
     push_out_hard(candidate, targets, fallback_dir)
 }
@@ -423,6 +488,7 @@ pub(crate) fn step_flight(
             pose: reached.unwrap_or(*pose),
             mode: ModeState::Flight(Flight {
                 elapsed_s,
+                previous_positions: positions_of(scene),
                 ..f.clone()
             }),
             arrived: None,

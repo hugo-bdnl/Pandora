@@ -34,8 +34,9 @@ s'ouvre). Orchestrateur : gestes du plan § 0 Q2 acceptés (réglables après D1
 clôture. **Vague 1 close** (U1a, U1e1, correctifs de revue ; ε₀ relue, E13 clos ; `wip` c224cd2, barrière 1339/1339).
 **Vague 2 close** (U1b, U1c ; revue : bloquant F1 et F2 à F6 corrigés, N1 corrigé en seconde passe ;
 barrière 1366/1366).
-**Vague 3 close** (U1d, U1e2 ; revue non bloquante, 7 constats corrigés ; barrière 1383/1383). **Vague 4
-en cours** : découpage de `product.rs` (847 lignes) puis U1g (`ui-dev`) ; ensuite U1f (mesures, machine au repos) ;
+**Vague 3 close** (U1d, U1e2 ; revue non bloquante, 7 constats corrigés ; barrière 1383/1383). **Vague 4** : `product.rs` découpé et
+U1g fait (le produit atteint sa première image ; `wip` 4f70a4e) ; U1f mesuré (p99 `update` ≤ 67 µs, `query` 0,36 ms ; profil
+Terre → Saturne en échec : saut de 297 km à 1 an/s, D-U1f-1), correctif en cours (`ui-dev`) ;
 § 6.3 (manœuvre de 60 s à la main) à faire par l'owner ; puis clôture (amendements A-1 à A-3, W-1, W-2 ; squash).
 
 Derniers lots clos :
