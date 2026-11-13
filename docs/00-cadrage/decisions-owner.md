@@ -62,6 +62,12 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D63 | 2026-11-11 | ADR-0023 (contacts et événements de simulation dans le monde natif) | Accepté, option A sur les cinq sujets, avec les ajustements de l'astrophysicist (A1 à A5) |
 | D64 | 2026-11-13 | Chargement d'un scénario (P8, plan-p8.md Q1) | Reprise à la date enregistrée : monde reconstruit depuis T0 puis rejoué jusqu'à `present_tdb_s`, avec barre de progression |
 | D65 | 2026-11-13 | Format de scénario v1 (P8, plan-p8.md Q2) | Complété avant diffusion : `present_tdb_s`, `test_mass_set`, empreintes en hexadécimal, bornes de taille ; amendements A-14 (ADR-0014) et A-19 (ADR-0019) acceptés |
+| D66 | 2026-11-13 | Modes de caméra autour d'un corps (U1, plan-u1.md Q1) | Orbite = étoiles fixes ; suivi = Soleil fixe (la face éclairée reste la même) ; un vol arrive en suivi |
+| D67 | 2026-11-13 | Vue au lancement (U1, plan-u1.md Q3) | La Terre de près, côté jour, environ un tiers de la hauteur d'écran, caméra en orbite |
+| D68 | 2026-11-13 | Objets cherchables et rejoignables en vol en E1.1 (U1, plan-u1.md Q4) | Les 14 corps et les objets créés ; les 10 000 astéroïdes et comètes restent sans recherche par nom (noté pour un lot ultérieur) |
+| D69 | 2026-11-13 | Fenêtre du produit dès la fin de U1 (plan-u1.md Q5) | Oui : bouchon provisoire de U2 (sous-lot U1g, 0,1 j, code jetable remplacé par U2) ; l'ordre des lots ne change pas |
+| D70 | 2026-11-13 | Cellules exigées de CA-21 (Q4, validation.md § « Cellules exigées ») | Une cellule (T0, horizon) n'est exigée que si T0 + horizon ≤ 2076-12-31 (plage du produit, D42) ; + 100 ans prouvé depuis 1976 seulement |
+| D71 | 2026-11-13 | Scripts d'oracle REBOUND (GPL) | Admis dans `tools/oracle/` seulement s'ils importent REBOUND sans en contenir le code : en-tête SPDX compatible GPL, hors crates, hors bundle, hors CI |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

@@ -55,6 +55,11 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   p6b-throughput.md`), à mesurer en release ; deux minima de distance contre le même corps dans un sous-pas : le plus
   étroit peut être manqué (jugé improbable, non garanti) ; `propagate_particle` ≈ 83 lignes ; commentaire périmé de
   `sim/src/lib.rs` (« collision reste un squelette »).
+- Q4 (qa-engineer) : recopier le rapport CA-24 dans `docs/specs/` à la release ; en-tête de la fixture
+  `p5b_events.txt` cite encore l'ancien emplacement du script (`tools/oracle/` depuis D71) ; (non bloquant) départs
+  décalés de 1 ulp sur 100 ans pour chiffrer la dispersion d'arrondi de la Lune.
+- astrophysicist (Q4) : colonne « Mesuré » de `TOL-01` à `TOL-06` et `TOL-10` à `TOL-14` avec les valeurs natives de
+  Q4, plancher de `TOL-10` (8,1e-16) ; vérifier « de Sitter ignoré » dans modele-dynamique.md (NON VÉRIFIÉ).
 - Revue P6a : θ = 15° exact non testé ; g_Terre de Collins Table 6 (9,81) non relu dans la source primaire.
 - CA-45 : le test n'écrit ni la machine ni son état dans le résumé (« non renseignée », complété à la main) ; U3
   refait la mesure depuis l'interface.

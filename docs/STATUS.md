@@ -1,12 +1,12 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-13 (lot P8 clos : EF-31, CA-72, CA-54)_
+_Mis à jour : 2026-11-13 (lots P8 et Q4 clos, U1 ouvert)_
 
 ## Phase
 
 **E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` (poussée sur `origin`, non
 fusionnée). Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions owner : `docs/00-cadrage/decisions-owner.md`
-(D65 dernière). Preuves par lot : messages de commit et `measurements/`.
+(D71 dernière). Preuves par lot : messages de commit et `measurements/`.
 
 ## Cap
 
@@ -21,25 +21,29 @@ A0, A1, Q0, L0, R0 ; P1 (N-corps, CA-23) ; P2, P2b (14 corps, éphémérides 197
 horloge, snapshots) ; R2 (atmosphère, HDR, anneaux ; **CA-60 clos**) ; P4b (constructeur unique, `Jump` reconstructible,
 ADR-0020) ; P5a (événements sur masses-tests, annulation, ADR-0021 et 0022) ; **CA-26 clos** sur le jeu complet (D59, D60) ; P5b (événements sur corps massifs, TOL-49 à 53, D61) ;
 P5c (lois de rayon et étoiles, EF-17 à EF-19, TOL-27 et 28) ; P5d (`set-fidelity`, hôte, notices ; CA-51 volet événement) ;
-P6 ; P8.
+P6 ; P8 ; Q4.
 Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/data/manifests/testmasses-full.json`).
 
 ## En cours
 
-Rien. Derniers lots clos :
-- **P6** (contacts, apparition, impacts, fusions, Roche ; CA-43 à CA-45, CA-23 volet P6), clos le 2026-11-12, poussé.
-  Plan `docs/architecture/plan-p6.md`, ADR-0023 (D63), D62. CA-45 mesuré à 60 Hz machine au repos (0,103 s et 0,137 s
-  pour 0,5 s). Preuves : `measurements/p6/`.
-- **P8** (export / import de scénario ; EF-31, EF-32, CA-72, CA-54 volet P8), clos le 2026-11-13, **commité, non
-  poussé**. Plan `docs/architecture/plan-p8.md`, D64 (le chargement reprend à la date enregistrée), D65 (format v1
-  complété, ADR-0014 et ADR-0019 amendés). Livré : crate `scenario`, `World::to_scenario` / `from_scenario`, CLI
-  `pandora-sim scenario export / run / check`, commandes `Export` / `Import` de l'hôte, fichier de démo
-  `data/scenarios/demo-meteor-moon.pandora.json`. Revue : aucun bloquant, un majeur corrigé ; barrière 1293/1293.
-  Preuves : `measurements/p8/README.md`.
+**U1** (caméra produit ; CA-70, CA-71), ouvert le 2026-11-13 : plan `docs/architecture/plan-u1.md` (quatre vagues,
+3,6 j contre 3 j en spec, accepté). Owner : D66 (orbite = étoiles fixes, suivi = Soleil fixe), D67 (départ sur la Terre
+côté jour), D68 (recherche : 14 corps et objets créés), D69 (bouchon provisoire de U2 en fin de lot, U1g : la fenêtre
+s'ouvre). Orchestrateur : gestes du plan § 0 Q2 acceptés (réglables après D1) ; écarts W-1 (`nav_input.rs`,
+`product.rs` à U1) et W-2 (`pick.rs`, CA-65 à U2) acceptés ; amendements A-1, A-2 du contrat d'API à insérer à la
+clôture. Prochaine étape : vague 1 (U1a puis U1e1, `ui-dev`). Aucun point bloquant.
+
+Derniers lots clos :
+- **P6** (contacts, impacts, fusions, Roche ; CA-43 à CA-45), 2026-11-12, poussé. Preuves : `measurements/p6/`.
+- **P8** (export / import de scénario ; EF-31, EF-32, CA-72, CA-54), 2026-11-13, poussé. D64, D65. Preuves :
+  `measurements/p8/README.md`.
+- **Q4** (banc physique long ; **CA-21, CA-22, CA-24 tenus**), 2026-11-13, **commité, non poussé**. Relu par
+  l'`astrophysicist`. D70 (CA-21 exigé dans la plage du produit), D71 (scripts REBOUND dans `tools/oracle/`).
+  Barrière 1293/1293. Preuves : `measurements/q4/README.md`.
 
 ## Prochains lots
 
-- Chaîne physique terminée (P1 à P8). Restent : Q4 (banc long, `qa-engineer`), R3 (ciel Gaia, `render-dev`), U1 à U4
+- Chaîne physique terminée (P1 à P8). Restent : R3 (ciel Gaia, `render-dev`), U1 à U4
   (`ui-dev`), W1, Q2, Q3, D1.
   Produit non démarrable tant que `Catalog::new` (U2), `CameraRig::new` (U1) et `Ui::new` (U2) sont `unimplemented!`.
 - U2, CA-80, CA-61 : voir `docs/SUIVIS.md`.
@@ -63,6 +67,8 @@ Dette et reports par lot : `docs/SUIVIS.md` (une ligne par point, à lire avant 
 - 2 agents en parallèle max ; `/clear` seulement sans agent en cours.
 - Git : l'orchestrateur pousse la branche de travail ; la fusion reste soumise au feu vert de l'owner.
 - Plugins : rust-analyzer-lsp, context7 ; clangd-lsp inopérant.
+- Mémoire (16 Go) : `rust-analyzer` arrêté dans VS Code pendant le travail des agents, `CARGO_BUILD_JOBS=6`, un seul
+  agent qui compile l'application à la fois.
 
 ## Historique
 
