@@ -10,6 +10,8 @@ pub struct NavTarget {
     pub position: UniversePos,
     pub radius_m: f64,
     pub min_altitude_m: f64,
+    /// Repère du suivi (Q1 A, amendement A-1) : vrai pour une étoile (même règle que `bridge.rs`).
+    pub is_light_source: bool,
 }
 
 /// Direction propagée à T0.
@@ -40,6 +42,8 @@ pub struct NavInput {
     pub keys: KeyState,
     pub click_px: Option<[f32; 2]>,
     pub viewport_px: [u32; 2],
+    /// Échap (amendement A-2) : interrompt un vol, sans autre effet.
+    pub cancel: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,10 +61,12 @@ pub enum CameraMode {
     FlyTo { target: ObjectId },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NavOutput {
     pub picked: Option<Selection>,
     pub arrived: Option<ObjectId>,
+    /// Altitude au-dessus de la sphère d'exclusion la plus proche (amendement A-1).
+    pub altitude_m: Option<f64>,
 }
 
 /// Position `UniversePos`, orientation `DQuat`, mode, animation.

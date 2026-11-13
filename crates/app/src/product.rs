@@ -209,6 +209,8 @@ fn nav_targets(state: &FrameState) -> Vec<NavTarget> {
             position: o.position,
             radius_m: o.radius_m,
             min_altitude_m: min_altitude_m(o.horizons_id.as_deref(), o.radius_m),
+            // Repère du suivi : renseigné par le lot U1e2.
+            is_light_source: false,
         })
         .collect()
 }
@@ -247,6 +249,7 @@ impl FrameSource for ProductSource {
             keys: KeyState::default(),
             click_px: None,
             viewport_px: ctx.viewport_px,
+            cancel: false,
         };
         let (rig, nav) = self
             .rig
