@@ -1,6 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Ce fichier importe REBOUND (GPL-3.0) et n'est pas distribue avec le produit Pandora (D71, tools/oracle/README.md).
 """Fixture REBOUND du test T9 (lot P5b, evenements-corps-massifs.md section 10).
 
-Usage : python -I make_p5b_fixture.py <entree> <sortie>
+Usage : python -I tools/oracle/make_p5b_fixture.py <entree> <sortie>
 
 <entree> : etats de depart juste apres l'evenement, ecrits UNE fois par le test ignore `t9_dump_inputs`
 (`CASE nom n t_e` puis n lignes `id GM x y z vx vy vz`, SI). <sortie> : la fixture `p5b_events.txt`.
@@ -46,7 +48,7 @@ def main(src, dst):
         "# initial_states: etat massif de Pandora juste apres l'evenement (coupe exacte a t_e), figes depuis le test ignore",
         "#   t9_dump_inputs ; colonnes : id GM x y z vx vy vz",
         f"# generated: {datetime.date.today().isoformat()}",
-        "# generator: make_p5b_fixture.py (ce dossier) ; ne jamais regenerer les sorties avec le simulateur",
+        "# generator: tools/oracle/make_p5b_fixture.py ; ne jamais regenerer les sorties avec le simulateur",
     ]
     for name, t_e, rows in read_cases(src):
         sim = rebound.Simulation()

@@ -1,0 +1,14 @@
+# Q4 - sortie brute
+# Machine : AMD Ryzen 5 5500 (6 coeurs, 12 fils), 15,9 Go, Windows 11 Pro 10.0.26300 ; rustc 1.99.0 (b940084d7 2026-09-28)
+# Commit : df5de2d (wip: Q4 bancs longs, arbre sans modification du code de simulation ; HEAD parent a37a307)
+# Date : 2026-11-13
+# Commande (depuis la racine, CARGO_BUILD_JOBS=6) : cargo nextest run -p pandora-sim --locked --release --no-capture -E 'binary(conservation)'  (test existant crates/sim/tests/conservation.rs, non ignore ; T0 = 2026-01-01)
+# Duree (nextest) : 2,613 s pour les 3 tests
+# ---------------------------------------------------------------------------------------------
+TOL-10 |dE/E0| 6.498e-16 (seuil 1e-12) ; TOL-11 |dL|/|L0| 1.589e-16 (1e-12) ; TOL-12 |dP|/sum|mu v| 1.659e-16 (1e-14) ; TOL-13 barycentre 4.266e-6 m (1 m)
+        PASS [   1.175s] (1/3) pandora-sim::conservation tol_10_to_13_newton_100_years
+TOL-14 Newton + 1PN 100 ans : |dE/E0| 1.563e-9 (seuil 1e-8)
+        PASS [   1.306s] (2/3) pandora-sim::conservation tol_14_newton_plus_1pn_100_years
+TOL-15 Newton 10 ans : |dE/E0| 6.498e-16, |dL|/|L0| 1.589e-16 (seuil 1e-13) ; 100 échantillons
+        PASS [   0.131s] (3/3) pandora-sim::conservation tol_15_newton_10_years
+     Summary [   2.613s] 3 tests run: 3 passed, 0 skipped

@@ -1,0 +1,311 @@
+# Q4 - sortie brute
+# Machine : AMD Ryzen 5 5500 (6 coeurs, 12 fils), 15,9 Go, Windows 11 Pro 10.0.26300 ; rustc 1.99.0 (b940084d7 2026-09-28)
+# Commit : df5de2d (wip: Q4 bancs longs, arbre sans modification du code de simulation ; HEAD parent a37a307)
+# Date : 2026-11-13
+# Commande (depuis la racine, CARGO_BUILD_JOBS=6) : cargo nextest run -p pandora-sim --locked --release --run-ignored ignored-only --no-capture -E "test(q4_horizons_long)"
+# Duree du test (nextest) : 2,931 s ; 16 s avec compilation incrementale
+# ---------------------------------------------------------------------------------------------
+Q4H 1976-01-01 | 1 an | jour 365 | sun | TOL-06 | écart_km 0.022912 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 365 | mercury | TOL-01 | écart_km 0.178865 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 365 | venus | TOL-01 | écart_km 0.012402 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 365 | earth | TOL-01 | écart_km 0.225504 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 365 | moon | TOL-04 | écart_km 18.772439 | seuil_km 60
+Q4H 1976-01-01 | 1 an | jour 365 | mars | TOL-01 | écart_km 0.148533 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 365 | jupiter | TOL-02 | écart_km 0.070691 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 365 | saturn | TOL-02 | écart_km 0.011430 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 365 | uranus | TOL-02 | écart_km 0.023026 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 365 | neptune | TOL-03 | écart_km 0.068266 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 365 | pluto | TOL-03 | écart_km 0.067741 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 365 | ceres | TOL-05 | écart_km 0.697642 | seuil_km 3
+Q4H 1976-01-01 | 1 an | jour 365 | pallas | TOL-05 | écart_km 0.034440 | seuil_km 3
+Q4H 1976-01-01 | 1 an | jour 365 | vesta | TOL-05 | écart_km 0.061141 | seuil_km 3
+Q4H 1976-01-01 | 1 an | jour 366 | sun | TOL-06 | écart_km 0.023023 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 366 | mercury | TOL-01 | écart_km 0.179570 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 366 | venus | TOL-01 | écart_km 0.012187 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 366 | earth | TOL-01 | écart_km 0.226526 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 366 | moon | TOL-04 | écart_km 18.731804 | seuil_km 60
+Q4H 1976-01-01 | 1 an | jour 366 | mars | TOL-01 | écart_km 0.149157 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 366 | jupiter | TOL-02 | écart_km 0.071092 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 366 | saturn | TOL-02 | écart_km 0.011493 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 366 | uranus | TOL-02 | écart_km 0.023152 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 366 | neptune | TOL-03 | écart_km 0.068640 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 366 | pluto | TOL-03 | écart_km 0.068112 | seuil_km 1
+Q4H 1976-01-01 | 1 an | jour 366 | ceres | TOL-05 | écart_km 0.702059 | seuil_km 3
+Q4H 1976-01-01 | 1 an | jour 366 | pallas | TOL-05 | écart_km 0.034550 | seuil_km 3
+Q4H 1976-01-01 | 1 an | jour 366 | vesta | TOL-05 | écart_km 0.061493 | seuil_km 3
+Q4H 1976-01-01 | 10 ans | jour 3652 | sun | TOL-06 | écart_km 0.389472 | seuil_km 3
+Q4H 1976-01-01 | 10 ans | jour 3652 | mercury | TOL-01 | écart_km 1.576396 | seuil_km 10
+Q4H 1976-01-01 | 10 ans | jour 3652 | venus | TOL-01 | écart_km 0.491864 | seuil_km 10
+Q4H 1976-01-01 | 10 ans | jour 3652 | earth | TOL-01 | écart_km 1.792322 | seuil_km 10
+Q4H 1976-01-01 | 10 ans | jour 3652 | moon | TOL-04 | écart_km 163.398536 | seuil_km 600
+Q4H 1976-01-01 | 10 ans | jour 3652 | mars | TOL-01 | écart_km 0.717721 | seuil_km 10
+Q4H 1976-01-01 | 10 ans | jour 3652 | jupiter | TOL-02 | écart_km 5.526571 | seuil_km 50
+Q4H 1976-01-01 | 10 ans | jour 3652 | saturn | TOL-02 | écart_km 1.453575 | seuil_km 50
+Q4H 1976-01-01 | 10 ans | jour 3652 | uranus | TOL-02 | écart_km 2.369588 | seuil_km 50
+Q4H 1976-01-01 | 10 ans | jour 3652 | neptune | TOL-03 | écart_km 6.887140 | seuil_km 50
+Q4H 1976-01-01 | 10 ans | jour 3652 | pluto | TOL-03 | écart_km 6.564142 | seuil_km 50
+Q4H 1976-01-01 | 10 ans | jour 3652 | ceres | TOL-05 | écart_km 3.308327 | seuil_km 60
+Q4H 1976-01-01 | 10 ans | jour 3652 | pallas | TOL-05 | écart_km 2.187172 | seuil_km 60
+Q4H 1976-01-01 | 10 ans | jour 3652 | vesta | TOL-05 | écart_km 17.665438 | seuil_km 60
+Q4H 1976-01-01 | 10 ans | jour 3653 | sun | TOL-06 | écart_km 0.389508 | seuil_km 3
+Q4H 1976-01-01 | 10 ans | jour 3653 | mercury | TOL-01 | écart_km 1.555536 | seuil_km 10
+Q4H 1976-01-01 | 10 ans | jour 3653 | venus | TOL-01 | écart_km 0.493181 | seuil_km 10
+Q4H 1976-01-01 | 10 ans | jour 3653 | earth | TOL-01 | écart_km 1.773986 | seuil_km 10
+Q4H 1976-01-01 | 10 ans | jour 3653 | moon | TOL-04 | écart_km 161.076991 | seuil_km 600
+Q4H 1976-01-01 | 10 ans | jour 3653 | mars | TOL-01 | écart_km 0.722947 | seuil_km 10
+Q4H 1976-01-01 | 10 ans | jour 3653 | jupiter | TOL-02 | écart_km 5.528032 | seuil_km 50
+Q4H 1976-01-01 | 10 ans | jour 3653 | saturn | TOL-02 | écart_km 1.454464 | seuil_km 50
+Q4H 1976-01-01 | 10 ans | jour 3653 | uranus | TOL-02 | écart_km 2.370927 | seuil_km 50
+Q4H 1976-01-01 | 10 ans | jour 3653 | neptune | TOL-03 | écart_km 6.890962 | seuil_km 50
+Q4H 1976-01-01 | 10 ans | jour 3653 | pluto | TOL-03 | écart_km 6.567671 | seuil_km 50
+Q4H 1976-01-01 | 10 ans | jour 3653 | ceres | TOL-05 | écart_km 3.313143 | seuil_km 60
+Q4H 1976-01-01 | 10 ans | jour 3653 | pallas | TOL-05 | écart_km 2.184507 | seuil_km 60
+Q4H 1976-01-01 | 10 ans | jour 3653 | vesta | TOL-05 | écart_km 17.671499 | seuil_km 60
+Q4H 1976-01-01 | 50 ans (info) | jour 18262 | sun | TOL-06 | écart_km 1.853948 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18262 | mercury | TOL-01 | écart_km 6.428968 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18262 | venus | TOL-01 | écart_km 2.313053 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18262 | earth | TOL-01 | écart_km 8.883757 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18262 | moon | TOL-04 | écart_km 728.904969 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18262 | mars | TOL-01 | écart_km 12.942174 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18262 | jupiter | TOL-02 | écart_km 24.059081 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18262 | saturn | TOL-02 | écart_km 16.406621 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18262 | uranus | TOL-02 | écart_km 72.060549 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18262 | neptune | TOL-03 | écart_km 214.367696 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18262 | pluto | TOL-03 | écart_km 150.430094 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18262 | ceres | TOL-05 | écart_km 15.163137 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18262 | pallas | TOL-05 | écart_km 41.294587 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18262 | vesta | TOL-05 | écart_km 99.725722 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18263 | sun | TOL-06 | écart_km 1.854167 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18263 | mercury | TOL-01 | écart_km 6.461457 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18263 | venus | TOL-01 | écart_km 2.303287 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18263 | earth | TOL-01 | écart_km 9.350221 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18263 | moon | TOL-04 | écart_km 738.717200 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18263 | mars | TOL-01 | écart_km 12.942963 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18263 | jupiter | TOL-02 | écart_km 24.057182 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18263 | saturn | TOL-02 | écart_km 16.408330 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18263 | uranus | TOL-02 | écart_km 72.068827 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18263 | neptune | TOL-03 | écart_km 214.394155 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18263 | pluto | TOL-03 | écart_km 150.447311 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18263 | ceres | TOL-05 | écart_km 15.178928 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18263 | pallas | TOL-05 | écart_km 41.306733 | seuil_km -
+Q4H 1976-01-01 | 50 ans (info) | jour 18263 | vesta | TOL-05 | écart_km 99.710322 | seuil_km -
+Q4H 1976-01-01 | 100 ans | jour 36525 | sun | TOL-06 | écart_km 10.394343 | seuil_km 100
+Q4H 1976-01-01 | 100 ans | jour 36525 | mercury | TOL-01 | écart_km 16.442265 | seuil_km 100
+Q4H 1976-01-01 | 100 ans | jour 36525 | venus | TOL-01 | écart_km 10.269132 | seuil_km 100
+Q4H 1976-01-01 | 100 ans | jour 36525 | earth | TOL-01 | écart_km 22.119807 | seuil_km 100
+Q4H 1976-01-01 | 100 ans | jour 36525 | moon | TOL-04 | écart_km 1518.414017 | seuil_km 5000
+Q4H 1976-01-01 | 100 ans | jour 36525 | mars | TOL-01 | écart_km 21.794915 | seuil_km 100
+Q4H 1976-01-01 | 100 ans | jour 36525 | jupiter | TOL-02 | écart_km 53.052315 | seuil_km 500
+Q4H 1976-01-01 | 100 ans | jour 36525 | saturn | TOL-02 | écart_km 31.146365 | seuil_km 500
+Q4H 1976-01-01 | 100 ans | jour 36525 | uranus | TOL-02 | écart_km 116.617872 | seuil_km 500
+Q4H 1976-01-01 | 100 ans | jour 36525 | neptune | TOL-03 | écart_km 874.860111 | seuil_km 3000
+Q4H 1976-01-01 | 100 ans | jour 36525 | pluto | TOL-03 | écart_km 689.537751 | seuil_km 3000
+Q4H 1976-01-01 | 100 ans | jour 36525 | ceres | TOL-05 | écart_km 574.115253 | seuil_km 6000
+Q4H 1976-01-01 | 100 ans | jour 36525 | pallas | TOL-05 | écart_km 138.263695 | seuil_km 6000
+Q4H 1976-01-01 | 100 ans | jour 36525 | vesta | TOL-05 | écart_km 197.706487 | seuil_km 6000
+Q4H 1976-07-01 | 1 an | jour 365 | sun | TOL-06 | écart_km 0.017261 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 365 | mercury | TOL-01 | écart_km 0.216711 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 365 | venus | TOL-01 | écart_km 0.015205 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 365 | earth | TOL-01 | écart_km 0.322789 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 365 | moon | TOL-04 | écart_km 23.042229 | seuil_km 60
+Q4H 1976-07-01 | 1 an | jour 365 | mars | TOL-01 | écart_km 0.100639 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 365 | jupiter | TOL-02 | écart_km 0.068309 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 365 | saturn | TOL-02 | écart_km 0.010457 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 365 | uranus | TOL-02 | écart_km 0.022932 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 365 | neptune | TOL-03 | écart_km 0.068121 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 365 | pluto | TOL-03 | écart_km 0.067408 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 365 | ceres | TOL-05 | écart_km 0.451748 | seuil_km 3
+Q4H 1976-07-01 | 1 an | jour 365 | pallas | TOL-05 | écart_km 0.099654 | seuil_km 3
+Q4H 1976-07-01 | 1 an | jour 365 | vesta | TOL-05 | écart_km 0.063122 | seuil_km 3
+Q4H 1976-07-01 | 1 an | jour 366 | sun | TOL-06 | écart_km 0.017356 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 366 | mercury | TOL-01 | écart_km 0.216488 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 366 | venus | TOL-01 | écart_km 0.015524 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 366 | earth | TOL-01 | écart_km 0.324914 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 366 | moon | TOL-04 | écart_km 23.259792 | seuil_km 60
+Q4H 1976-07-01 | 1 an | jour 366 | mars | TOL-01 | écart_km 0.100669 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 366 | jupiter | TOL-02 | écart_km 0.068683 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 366 | saturn | TOL-02 | écart_km 0.010513 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 366 | uranus | TOL-02 | écart_km 0.023059 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 366 | neptune | TOL-03 | écart_km 0.068494 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 366 | pluto | TOL-03 | écart_km 0.067778 | seuil_km 1
+Q4H 1976-07-01 | 1 an | jour 366 | ceres | TOL-05 | écart_km 0.453996 | seuil_km 3
+Q4H 1976-07-01 | 1 an | jour 366 | pallas | TOL-05 | écart_km 0.100547 | seuil_km 3
+Q4H 1976-07-01 | 1 an | jour 366 | vesta | TOL-05 | écart_km 0.063546 | seuil_km 3
+Q4H 1976-07-01 | 10 ans | jour 3652 | sun | TOL-06 | écart_km 0.313997 | seuil_km 3
+Q4H 1976-07-01 | 10 ans | jour 3652 | mercury | TOL-01 | écart_km 1.988340 | seuil_km 10
+Q4H 1976-07-01 | 10 ans | jour 3652 | venus | TOL-01 | écart_km 0.368331 | seuil_km 10
+Q4H 1976-07-01 | 10 ans | jour 3652 | earth | TOL-01 | écart_km 2.667731 | seuil_km 10
+Q4H 1976-07-01 | 10 ans | jour 3652 | moon | TOL-04 | écart_km 203.707530 | seuil_km 600
+Q4H 1976-07-01 | 10 ans | jour 3652 | mars | TOL-01 | écart_km 1.575693 | seuil_km 10
+Q4H 1976-07-01 | 10 ans | jour 3652 | jupiter | TOL-02 | écart_km 4.916767 | seuil_km 50
+Q4H 1976-07-01 | 10 ans | jour 3652 | saturn | TOL-02 | écart_km 1.097635 | seuil_km 50
+Q4H 1976-07-01 | 10 ans | jour 3652 | uranus | TOL-02 | écart_km 2.363514 | seuil_km 50
+Q4H 1976-07-01 | 10 ans | jour 3652 | neptune | TOL-03 | écart_km 6.873566 | seuil_km 50
+Q4H 1976-07-01 | 10 ans | jour 3652 | pluto | TOL-03 | écart_km 6.545621 | seuil_km 50
+Q4H 1976-07-01 | 10 ans | jour 3652 | ceres | TOL-05 | écart_km 11.695208 | seuil_km 60
+Q4H 1976-07-01 | 10 ans | jour 3652 | pallas | TOL-05 | écart_km 3.873036 | seuil_km 60
+Q4H 1976-07-01 | 10 ans | jour 3652 | vesta | TOL-05 | écart_km 18.491235 | seuil_km 60
+Q4H 1976-07-01 | 10 ans | jour 3653 | sun | TOL-06 | écart_km 0.314033 | seuil_km 3
+Q4H 1976-07-01 | 10 ans | jour 3653 | mercury | TOL-01 | écart_km 1.972878 | seuil_km 10
+Q4H 1976-07-01 | 10 ans | jour 3653 | venus | TOL-01 | écart_km 0.367434 | seuil_km 10
+Q4H 1976-07-01 | 10 ans | jour 3653 | earth | TOL-01 | écart_km 2.580236 | seuil_km 10
+Q4H 1976-07-01 | 10 ans | jour 3653 | moon | TOL-04 | écart_km 204.391954 | seuil_km 600
+Q4H 1976-07-01 | 10 ans | jour 3653 | mars | TOL-01 | écart_km 1.580287 | seuil_km 10
+Q4H 1976-07-01 | 10 ans | jour 3653 | jupiter | TOL-02 | écart_km 4.917778 | seuil_km 50
+Q4H 1976-07-01 | 10 ans | jour 3653 | saturn | TOL-02 | écart_km 1.098287 | seuil_km 50
+Q4H 1976-07-01 | 10 ans | jour 3653 | uranus | TOL-02 | écart_km 2.364847 | seuil_km 50
+Q4H 1976-07-01 | 10 ans | jour 3653 | neptune | TOL-03 | écart_km 6.877380 | seuil_km 50
+Q4H 1976-07-01 | 10 ans | jour 3653 | pluto | TOL-03 | écart_km 6.549145 | seuil_km 50
+Q4H 1976-07-01 | 10 ans | jour 3653 | ceres | TOL-05 | écart_km 11.695982 | seuil_km 60
+Q4H 1976-07-01 | 10 ans | jour 3653 | pallas | TOL-05 | écart_km 3.872190 | seuil_km 60
+Q4H 1976-07-01 | 10 ans | jour 3653 | vesta | TOL-05 | écart_km 18.490377 | seuil_km 60
+Q4H 1976-07-01 | 50 ans (info) | jour 18262 | sun | TOL-06 | écart_km 1.700907 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18262 | mercury | TOL-01 | écart_km 9.360437 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18262 | venus | TOL-01 | écart_km 1.698721 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18262 | earth | TOL-01 | écart_km 12.550828 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18262 | moon | TOL-04 | écart_km 951.753441 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18262 | mars | TOL-01 | écart_km 12.394368 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18262 | jupiter | TOL-02 | écart_km 19.937794 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18262 | saturn | TOL-02 | écart_km 12.991995 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18262 | uranus | TOL-02 | écart_km 71.132114 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18262 | neptune | TOL-03 | écart_km 213.557082 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18262 | pluto | TOL-03 | écart_km 152.220490 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18262 | ceres | TOL-05 | écart_km 54.833583 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18262 | pallas | TOL-05 | écart_km 52.580332 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18262 | vesta | TOL-05 | écart_km 97.462312 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18263 | sun | TOL-06 | écart_km 1.701239 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18263 | mercury | TOL-01 | écart_km 9.399828 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18263 | venus | TOL-01 | écart_km 1.701218 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18263 | earth | TOL-01 | écart_km 12.325396 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18263 | moon | TOL-04 | écart_km 946.444688 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18263 | mars | TOL-01 | écart_km 12.382326 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18263 | jupiter | TOL-02 | écart_km 19.937173 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18263 | saturn | TOL-02 | écart_km 12.992907 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18263 | uranus | TOL-02 | écart_km 71.140199 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18263 | neptune | TOL-03 | écart_km 213.583417 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18263 | pluto | TOL-03 | écart_km 152.238070 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18263 | ceres | TOL-05 | écart_km 54.859128 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18263 | pallas | TOL-05 | écart_km 52.612279 | seuil_km -
+Q4H 1976-07-01 | 50 ans (info) | jour 18263 | vesta | TOL-05 | écart_km 97.433360 | seuil_km -
+Q4H 1976-07-01 | 100 ans | jour 36525 | sun | TOL-06 | écart_km 11.249463 | seuil_km 100
+Q4H 1976-07-01 | 100 ans | jour 36525 | mercury | TOL-01 | écart_km 17.736583 | seuil_km 100
+Q4H 1976-07-01 | 100 ans | jour 36525 | venus | TOL-01 | écart_km 11.249192 | seuil_km 100
+Q4H 1976-07-01 | 100 ans | jour 36525 | earth | TOL-01 | écart_km 25.418315 | seuil_km 100
+Q4H 1976-07-01 | 100 ans | jour 36525 | moon | TOL-04 | écart_km 1908.518449 | seuil_km 5000
+Q4H 1976-07-01 | 100 ans | jour 36525 | mars | TOL-01 | écart_km 22.055922 | seuil_km 100
+Q4H 1976-07-01 | 100 ans | jour 36525 | jupiter | TOL-02 | écart_km 49.676043 | seuil_km 500
+Q4H 1976-07-01 | 100 ans | jour 36525 | saturn | TOL-02 | écart_km 29.216448 | seuil_km 500
+Q4H 1976-07-01 | 100 ans | jour 36525 | uranus | TOL-02 | écart_km 109.547170 | seuil_km 500
+Q4H 1976-07-01 | 100 ans | jour 36525 | neptune | TOL-03 | écart_km 868.895283 | seuil_km 3000
+Q4H 1976-07-01 | 100 ans | jour 36525 | pluto | TOL-03 | écart_km 696.526124 | seuil_km 3000
+Q4H 1976-07-01 | 100 ans | jour 36525 | ceres | TOL-05 | écart_km 695.726478 | seuil_km 6000
+Q4H 1976-07-01 | 100 ans | jour 36525 | pallas | TOL-05 | écart_km 127.816232 | seuil_km 6000
+Q4H 1976-07-01 | 100 ans | jour 36525 | vesta | TOL-05 | écart_km 208.245824 | seuil_km 6000
+Q4H 2026-01-01 | 1 an | jour 365 | sun | TOL-06 | écart_km 0.041055 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 365 | mercury | TOL-01 | écart_km 0.058982 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 365 | venus | TOL-01 | écart_km 0.047783 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 365 | earth | TOL-01 | écart_km 0.190010 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 365 | moon | TOL-04 | écart_km 13.471472 | seuil_km 60
+Q4H 2026-01-01 | 1 an | jour 365 | mars | TOL-01 | écart_km 0.069175 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 365 | jupiter | TOL-02 | écart_km 0.121739 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 365 | saturn | TOL-02 | écart_km 0.004737 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 365 | uranus | TOL-02 | écart_km 0.029197 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 365 | neptune | TOL-03 | écart_km 0.072247 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 365 | pluto | TOL-03 | écart_km 0.126281 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 365 | ceres | TOL-05 | écart_km 0.201696 | seuil_km 3
+Q4H 2026-01-01 | 1 an | jour 365 | pallas | TOL-05 | écart_km 0.022328 | seuil_km 3
+Q4H 2026-01-01 | 1 an | jour 365 | vesta | TOL-05 | écart_km 0.076782 | seuil_km 3
+Q4H 2026-01-01 | 1 an | jour 366 | sun | TOL-06 | écart_km 0.041265 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 366 | mercury | TOL-01 | écart_km 0.060441 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 366 | venus | TOL-01 | écart_km 0.048539 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 366 | earth | TOL-01 | écart_km 0.186235 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 366 | moon | TOL-04 | écart_km 13.270944 | seuil_km 60
+Q4H 2026-01-01 | 1 an | jour 366 | mars | TOL-01 | écart_km 0.069843 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 366 | jupiter | TOL-02 | écart_km 0.122455 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 366 | saturn | TOL-02 | écart_km 0.004761 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 366 | uranus | TOL-02 | écart_km 0.029357 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 366 | neptune | TOL-03 | écart_km 0.072643 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 366 | pluto | TOL-03 | écart_km 0.126978 | seuil_km 1
+Q4H 2026-01-01 | 1 an | jour 366 | ceres | TOL-05 | écart_km 0.203027 | seuil_km 3
+Q4H 2026-01-01 | 1 an | jour 366 | pallas | TOL-05 | écart_km 0.022523 | seuil_km 3
+Q4H 2026-01-01 | 1 an | jour 366 | vesta | TOL-05 | écart_km 0.077253 | seuil_km 3
+Q4H 2026-01-01 | 10 ans | jour 3652 | sun | TOL-06 | écart_km 0.731357 | seuil_km 3
+Q4H 2026-01-01 | 10 ans | jour 3652 | mercury | TOL-01 | écart_km 1.067875 | seuil_km 10
+Q4H 2026-01-01 | 10 ans | jour 3652 | venus | TOL-01 | écart_km 0.845603 | seuil_km 10
+Q4H 2026-01-01 | 10 ans | jour 3652 | earth | TOL-01 | écart_km 2.580061 | seuil_km 10
+Q4H 2026-01-01 | 10 ans | jour 3652 | moon | TOL-04 | écart_km 173.230083 | seuil_km 600
+Q4H 2026-01-01 | 10 ans | jour 3652 | mars | TOL-01 | écart_km 1.778899 | seuil_km 10
+Q4H 2026-01-01 | 10 ans | jour 3652 | jupiter | TOL-02 | écart_km 10.660022 | seuil_km 50
+Q4H 2026-01-01 | 10 ans | jour 3652 | saturn | TOL-02 | écart_km 0.475776 | seuil_km 50
+Q4H 2026-01-01 | 10 ans | jour 3652 | uranus | TOL-02 | écart_km 2.971716 | seuil_km 50
+Q4H 2026-01-01 | 10 ans | jour 3652 | neptune | TOL-03 | écart_km 7.429879 | seuil_km 50
+Q4H 2026-01-01 | 10 ans | jour 3652 | pluto | TOL-03 | écart_km 13.447464 | seuil_km 50
+Q4H 2026-01-01 | 10 ans | jour 3652 | ceres | TOL-05 | écart_km 12.735668 | seuil_km 60
+Q4H 2026-01-01 | 10 ans | jour 3652 | pallas | TOL-05 | écart_km 1.746948 | seuil_km 60
+Q4H 2026-01-01 | 10 ans | jour 3652 | vesta | TOL-05 | écart_km 13.524595 | seuil_km 60
+Q4H 2026-01-01 | 10 ans | jour 3653 | sun | TOL-06 | écart_km 0.731577 | seuil_km 3
+Q4H 2026-01-01 | 10 ans | jour 3653 | mercury | TOL-01 | écart_km 1.098271 | seuil_km 10
+Q4H 2026-01-01 | 10 ans | jour 3653 | venus | TOL-01 | écart_km 0.840307 | seuil_km 10
+Q4H 2026-01-01 | 10 ans | jour 3653 | earth | TOL-01 | écart_km 2.570494 | seuil_km 10
+Q4H 2026-01-01 | 10 ans | jour 3653 | moon | TOL-04 | écart_km 172.624620 | seuil_km 600
+Q4H 2026-01-01 | 10 ans | jour 3653 | mars | TOL-01 | écart_km 1.770896 | seuil_km 10
+Q4H 2026-01-01 | 10 ans | jour 3653 | jupiter | TOL-02 | écart_km 10.660971 | seuil_km 50
+Q4H 2026-01-01 | 10 ans | jour 3653 | saturn | TOL-02 | écart_km 0.476078 | seuil_km 50
+Q4H 2026-01-01 | 10 ans | jour 3653 | uranus | TOL-02 | écart_km 2.973376 | seuil_km 50
+Q4H 2026-01-01 | 10 ans | jour 3653 | neptune | TOL-03 | écart_km 7.434041 | seuil_km 50
+Q4H 2026-01-01 | 10 ans | jour 3653 | pluto | TOL-03 | écart_km 13.454999 | seuil_km 50
+Q4H 2026-01-01 | 10 ans | jour 3653 | ceres | TOL-05 | écart_km 12.733719 | seuil_km 60
+Q4H 2026-01-01 | 10 ans | jour 3653 | pallas | TOL-05 | écart_km 1.749578 | seuil_km 60
+Q4H 2026-01-01 | 10 ans | jour 3653 | vesta | TOL-05 | écart_km 13.548988 | seuil_km 60
+Q4H 2026-01-01 | 50 ans (info) | jour 18262 | sun | TOL-06 | écart_km 5.432007 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18262 | mercury | TOL-01 | écart_km 6.341622 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18262 | venus | TOL-01 | écart_km 6.233230 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18262 | earth | TOL-01 | écart_km 8.923155 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18262 | moon | TOL-04 | écart_km 844.086880 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18262 | mars | TOL-01 | écart_km 5.867494 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18262 | jupiter | TOL-02 | écart_km 47.130242 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18262 | saturn | TOL-02 | écart_km 5.028413 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18262 | uranus | TOL-02 | écart_km 56.264655 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18262 | neptune | TOL-03 | écart_km 235.674090 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18262 | pluto | TOL-03 | écart_km 301.264071 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18262 | ceres | TOL-05 | écart_km 498.326679 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18262 | pallas | TOL-05 | écart_km 220.956990 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18262 | vesta | TOL-05 | écart_km 5.246203 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18263 | sun | TOL-06 | écart_km 5.432549 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18263 | mercury | TOL-01 | écart_km 6.443872 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18263 | venus | TOL-01 | écart_km 6.223109 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18263 | earth | TOL-01 | écart_km 9.376996 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18263 | moon | TOL-04 | écart_km 850.915737 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18263 | mars | TOL-01 | écart_km 5.867516 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18263 | jupiter | TOL-02 | écart_km 47.130660 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18263 | saturn | TOL-02 | écart_km 5.028853 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18263 | uranus | TOL-02 | écart_km 56.268400 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18263 | neptune | TOL-03 | écart_km 235.702301 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18263 | pluto | TOL-03 | écart_km 301.291851 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18263 | ceres | TOL-05 | écart_km 498.523194 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18263 | pallas | TOL-05 | écart_km 220.951627 | seuil_km -
+Q4H 2026-01-01 | 50 ans (info) | jour 18263 | vesta | TOL-05 | écart_km 5.241148 | seuil_km -
+Q4H 2026-01-01 | 100 ans | jour 36525 | HORS-PLAGE (au-delà du 2076-12-31)
+Q4H 2076-01-01 | 1 an | jour 365 | sun | TOL-06 | écart_km 0.042013 | seuil_km 1
+Q4H 2076-01-01 | 1 an | jour 365 | mercury | TOL-01 | écart_km 0.091539 | seuil_km 1
+Q4H 2076-01-01 | 1 an | jour 365 | venus | TOL-01 | écart_km 0.077457 | seuil_km 1
+Q4H 2076-01-01 | 1 an | jour 365 | earth | TOL-01 | écart_km 0.203106 | seuil_km 1
+Q4H 2076-01-01 | 1 an | jour 365 | moon | TOL-04 | écart_km 20.510976 | seuil_km 60
+Q4H 2076-01-01 | 1 an | jour 365 | mars | TOL-01 | écart_km 0.064023 | seuil_km 1
+Q4H 2076-01-01 | 1 an | jour 365 | jupiter | TOL-02 | écart_km 0.067847 | seuil_km 1
+Q4H 2076-01-01 | 1 an | jour 365 | saturn | TOL-02 | écart_km 0.002145 | seuil_km 1
+Q4H 2076-01-01 | 1 an | jour 365 | uranus | TOL-02 | écart_km 0.031172 | seuil_km 1
+Q4H 2076-01-01 | 1 an | jour 365 | neptune | TOL-03 | écart_km 0.067283 | seuil_km 1
+Q4H 2076-01-01 | 1 an | jour 365 | pluto | TOL-03 | écart_km 0.122744 | seuil_km 1
+Q4H 2076-01-01 | 1 an | jour 365 | ceres | TOL-05 | écart_km 0.138863 | seuil_km 3
+Q4H 2076-01-01 | 1 an | jour 365 | pallas | TOL-05 | écart_km 0.037425 | seuil_km 3
+Q4H 2076-01-01 | 1 an | jour 365 | vesta | TOL-05 | écart_km 0.092569 | seuil_km 3
+Q4H 2076-01-01 | 1 an | jour 366 | HORS-PLAGE (au-delà du 2076-12-31)
+Q4H 2076-01-01 | 10 ans | jour 3652 | HORS-PLAGE (au-delà du 2076-12-31)
+Q4H 2076-01-01 | 10 ans | jour 3653 | HORS-PLAGE (au-delà du 2076-12-31)
+Q4H 2076-01-01 | 50 ans (info) | jour 18262 | HORS-PLAGE (au-delà du 2076-12-31)
+Q4H 2076-01-01 | 50 ans (info) | jour 18263 | HORS-PLAGE (au-delà du 2076-12-31)
+Q4H 2076-01-01 | 100 ans | jour 36525 | HORS-PLAGE (au-delà du 2076-12-31)
+Q4H RÉSUMÉ : 294 mesures, 7 cellules hors plage, 0 dépassements
+        PASS [   2.923s] (1/1) pandora-sim::q4_horizons_long q4_horizons_long
+     Summary [   2.931s] 1 test run: 1 passed, 196 skipped

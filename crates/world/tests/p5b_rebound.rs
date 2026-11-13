@@ -1,7 +1,7 @@
 //! Lot P5b, T9 (ENF-15, `TOL-20`) : après un événement massif, Pandora contre l'oracle REBOUND.
 //!
 //! Fixture : `tests/fixtures/rebound/p5b_events.txt` (paramètres en en-tête). Les SORTIES de REBOUND y sont figées par
-//! `make_p5b_fixture.py` ; elles ne sont jamais régénérées par le simulateur. Les ÉTATS DE DÉPART (état massif
+//! `tools/oracle/make_p5b_fixture.py` ; elles ne sont jamais régénérées par le simulateur. Les ÉTATS DE DÉPART (état massif
 //! juste après l'événement, 1PN coupé) viennent d'une seule exécution du test ignoré `t9_dump_inputs` et sont figés dans la
 //! fixture : le test vérifie que Pandora retrouve ce départ, puis compare les positions à + 1 an et + 100 ans.
 //!
@@ -106,10 +106,10 @@ fn fixture_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/rebound")
 }
 
-/// Écrit les états de départ (juste après l'événement) : entrée de `make_p5b_fixture.py`.
+/// Écrit les états de départ (juste après l'événement) : entrée de `tools/oracle/make_p5b_fixture.py`.
 /// `P5B_T9_DUMP=<fichier> cargo test --test p5b_rebound -- --ignored t9_dump_inputs`.
 #[test]
-#[ignore = "génère l'entrée de la fixture, une fois (voir make_p5b_fixture.py)"]
+#[ignore = "génère l'entrée de la fixture, une fois (voir tools/oracle/make_p5b_fixture.py)"]
 fn t9_dump_inputs() {
     let out = std::env::var("P5B_T9_DUMP").expect("P5B_T9_DUMP=<fichier de sortie>");
     let fx = Fixture::load();

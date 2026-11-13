@@ -1,6 +1,6 @@
 # Validation — protocoles
 
-_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1) et le 2026-11-04 (domaine intra-jour des masses-tests, `TOL-48` ; exactitude et fermeture des masses-tests après D59), puis le 2026-11-11 (lot P6 : cas des réponses A1 à A5, `TOL-54`). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
+_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1) et le 2026-11-04 (domaine intra-jour des masses-tests, `TOL-48` ; exactitude et fermeture des masses-tests après D59), puis le 2026-11-11 (lot P6 : cas des réponses A1 à A5, `TOL-54`) et le 2026-11-13 (relecture du lot Q4 ; amendement des cellules du banc ENF-06 **proposé, en attente d'accord owner**). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
 décrit les configurations et la façon de mesurer. Format de rapport : une ligne par contrôle — contrôle, configuration,
 valeur mesurée, tolérance (`TOL-xx`), PASS/FAIL (skill `physics-validation`)._
 
@@ -86,6 +86,30 @@ porter ce qu'Horizons déclare (DE441), les GM restent ceux de l'en-tête (ident
 | Référence | Vecteurs Horizons aux mêmes époques (mêmes paramètres que l'extraction) |
 | Seuils | `TOL-01` à `TOL-06` (provisoires) |
 | CI | T0 = 2026-01-01, + 1 an seulement (coût) ; le banc complet tourne avant chaque release |
+
+### Cellules exigées et lecture des horizons (amendement du 2026-11-13, **accepté par l'owner le 2026-11-13, D70**)
+
+Proposé par l'astrophysicist à la relecture du lot Q4. Il change la couverture de CA-21 (ENF-06) : tant que l'owner ne
+l'a pas accepté, le tableau ci-dessus fait foi et les cellules hors plage restent « non mesurées ».
+
+1. **Cellules exigées.** Une cellule (T0, horizon h) est exigée si et seulement si `T0 + h ≤ 2076-12-31 00:00 TDB`, fin
+   de la plage de simulation du produit (D42, EF-07, [README](README.md)) : le produit ne présente jamais d'état
+   au-delà, donc un écart à `T0 + h` hors plage ne mesure aucune précision du produit. T0 du banc : 1976-01-01,
+   **1976-07-01** (second tirage de phase initiale, ajouté), 2026-01-01, 2076-01-01. Cellules exigées : + 1 an aux quatre
+   T0 ; + 10 ans à 1976-01-01, 1976-07-01 et 2026-01-01 ; + 100 ans à 1976-01-01 et 1976-07-01. La colonne « + 100 ans »
+   de `TOL-01` à `TOL-06` se lit « départ en 1976 », seul cas où le produit avance de 100 ans.
+2. **Horizon hors nœud.** La référence est la grille quotidienne de `data/ephemeris` (00:00 TDB). Un horizon non entier
+   en jours (+ 1 an = 365,25 j ; + 10 ans = 3 652,5 j) est mesuré aux deux nœuds qui l'encadrent, le pire est retenu ;
+   si un seul nœud est dans la plage (2076-01-01 + 1 an), ce nœud seul. + 100 ans = 36 525 j est un nœud. Écart entre
+   les deux nœuds mesuré au lot Q4 : ≤ 3,3 % de l'écart sur les cellules à seuil (sans effet sur un verdict).
+3. **Cellules exclues** (2026 + 100 ans, 2076 + 10 et + 100 ans) : information seulement. Pour mémoire, le maximum de la
+   colonne + 100 ans du banc préliminaire ci-dessous provient, d'après les valeurs, du départ 2026-01-01 (Lune
+   1 640 km, contre 1 518 km mesurés par Pandora depuis 1976-01-01 ; détail par T0 non archivé, **déduit**), et CA-24
+   relie Pandora à cet oracle à ≤ 5 m depuis ce départ.
+4. Pour couvrir quand même ces cellules (si l'owner le préfère) : fixture de test par `TLIST`, 5 époques (JD TDB
+   2479669,5 ; 2482955,5 ; 2482956,5 ; 2497566,5 ; 2515828,5), 14 requêtes, 70 états, ~10 ko, sur le modèle de
+   `tools/data/make_fixture.py` ; jamais dans `data/ephemeris` (plage du produit inchangée). Petits corps : première
+   date postérieure à `E_sol`, donc état de la requête directe ; biais du départ (grille 1976) ≤ 0,3 km, déjà accepté.
 
 ### Résultats du banc préliminaire (2026-10-11)
 
@@ -396,12 +420,40 @@ Test `crates/render/tests/r2_rings.rs`, seuils `TOL-46` et `TOL-47`, modèle : [
 
 ## Oracle REBOUND (ENF-15)
 
-- Scripts **locaux uniquement** (REBOUND est GPL ; jamais dans le dépôt publié ni dans le bundle). Version consignée dans
+- Aucun code de REBOUND dans le dépôt ni dans le bundle (REBOUND est GPL). Depuis D71 (owner, 2026-11-13), les scripts
+  qui **importent** REBOUND sans en contenir le code sont admis dans le seul dossier `tools/oracle/`, avec un en-tête
+  SPDX compatible GPL, hors crates, hors bundle, jamais lancés par la CI ni par la commande de test. Version consignée dans
   le rapport (2026-10-11 : REBOUND 5.2.2, `pip install rebound`, réglages par défaut IAS15 : ε = 10⁻⁹, PRS23).
 - Configurations : (a) 14 corps Newton ; (b) 14 corps Newton + 1PN (même formule, ajoutée par `additional_forces`) ;
   (c) Kepler e = 0,9. Mêmes états initiaux, mêmes GM que le simulateur.
 - Mesure : écart de position simulateur – REBOUND à + 1 an et + 100 ans. Seuil `TOL-20`.
 - Rapport archivé par release dans `docs/specs/` (qa-engineer).
+
+### Relecture du lot Q4 (astrophysicist, 2026-11-13)
+
+Rapport relu : `measurements/q4/` (commit des mesures `df5de2d`), script local `q4_rebound.py` (lu, hors dépôt).
+Nombres recalculés à partir des fichiers bruts (Python, bibliothèque standard).
+
+- **CA-24, `TOL-20` : TENU.** Oracle valide : G = 1 avec « masse » = GM (accélération `G m_j r/r³` = `GM_j r/r³`),
+  c = 299 792 458 m/s, temps en s TDB, positions ICRF barycentriques, aucun `move_to_com`, 1PN par
+  `additional_forces` avec `force_is_velocity_dependent = 1`, réaction `−Σ (μ_i/μ_0) Δa_i` sur le corps 0 : identique à
+  la formule ci-dessus. Indépendance d'implémentation, modèle commun (seul objet de `TOL-20`).
+  **Le 5,0 m de la Lune (1PN, + 100 ans) n'est pas une différence de formule** : l'effet 1PN lui-même (Pandora 1PN −
+  Pandora Newton) vaut, sur le vecteur Terre–Lune, 89,8 m à + 1 an et 9,73 km à + 100 ans (croissance × 108, linéaire) ;
+  un écart proportionnel au terme, borné par 1,47 mm à + 1 an, donnerait ≤ 0,16 m à + 100 ans. L'écart observé croît
+  × 3 400 (Newton : × 924), comme le bruit d'arrondi de la phase lunaire (coordonnée relative Terre–Lune arrondie à
+  l'échelle barycentrique : ulp 3,05 × 10⁻⁵ m sur 3,6 × 10⁸ m). Planètes : écart / effet 1PN ≤ 1,2 × 10⁻⁷ à + 100 ans
+  (Mercure 0,75 m pour 6,28 × 10³ km) ; une erreur de coefficient (≥ 17 % du taux), une vitesse non prédite
+  dans le pas (~10⁻² de l'effet) ou barycentrique au lieu d'héliocentrique (~5 × 10⁻⁴ : 2 v☉/v, v☉ ≈ 12 m/s) serait
+  vue à ≥ 4 000 fois cette borne. Un seul T0 et une orientation suffisent pour
+  `TOL-20` (équivalence de code, indépendante de T0 ; le cas (c) couvre le péricentre, rotation générique).
+- **CA-22 : TENU.** `TOL-10` est quantifié par `q = ulp(E_0)/|E_0|` = 1,62449 × 10⁻¹⁶ (recalculé, |E_0/G| =
+  1,32194 × 10²⁵ en unités GM-SI) : 6,498 × 10⁻¹⁶ = 4 q, 8,122 × 10⁻¹⁶ = 5 q. C'est le plancher de représentation de
+  l'état f64 et des termes de E (chaque terme `μ_i μ_j / r_ij` est arrondi avant la somme compensée), pas un défaut :
+  la mesure borne la dérive à ~10⁻¹⁵, 10³ fois sous le seuil, mais ne la résout pas. ENF-07 (a) et (b) sont mesurés
+  1PN désactivé puis activé (`solar_1pn` = false / true).
+- **CA-21 : tenu sur les cellules mesurées** (pire rapport 0,388 : Lune, 1976-07-01 + 366 j, 23,26 km pour 60 km),
+  **TENU** : l'amendement du § « Cellules exigées » est accepté (D70, 2026-11-13) ; PARTIEL au sens du tableau d'origine.
 
 ## Mesures de coût pour ENF-05
 

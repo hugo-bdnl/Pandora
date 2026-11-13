@@ -1,0 +1,13 @@
+# Q4 - sortie brute
+# Machine : AMD Ryzen 5 5500 (6 coeurs, 12 fils), 15,9 Go, Windows 11 Pro 10.0.26300 ; rustc 1.99.0 (b940084d7 2026-09-28)
+# Commit : df5de2d (wip: Q4 bancs longs, arbre sans modification du code de simulation ; HEAD parent a37a307)
+# Date : 2026-11-13
+# Commande (depuis la racine, CARGO_BUILD_JOBS=6) : cargo nextest run -p pandora-sim --locked --release --run-ignored ignored-only --no-capture -E "test(q4_conservation_other_t0)"
+# Duree du test (nextest) : 4,388 s
+# ---------------------------------------------------------------------------------------------
+Q4C 1976-01-01 | Newton | 100 ans | |dE/E0| 8.122e-16 | |dL|/|L0| 1.571e-16 | |dP|/sum|mu v| 1.364e-16 | barycentre_m 4.193e-6
+Q4C 1976-01-01 | 1PN | 100 ans | |dE/E0| 2.488e-9 | |dL|/|L0| 5.618e-10 | |dP|/sum|mu v| 1.624e-16 | barycentre_m 5.618e-6
+Q4C 2076-01-01 | Newton | 100 ans | |dE/E0| 8.122e-16 | |dL|/|L0| 2.757e-16 | |dP|/sum|mu v| 1.685e-16 | barycentre_m 3.944e-6
+Q4C 2076-01-01 | 1PN | 100 ans | |dE/E0| 2.288e-9 | |dL|/|L0| 5.498e-10 | |dP|/sum|mu v| 1.489e-16 | barycentre_m 4.219e-6
+        PASS [   4.387s] (1/1) pandora-sim::q4_horizons_long q4_conservation_other_t0
+     Summary [   4.388s] 1 test run: 1 passed, 196 skipped
