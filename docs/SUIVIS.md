@@ -92,3 +92,10 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Tests instables sous charge exécutés seuls (`.config/nextest.toml`) ; `wait_indefinitely` dans `gpu_headless.rs`.
 - W-5 : `RenderError::DriverTooOld` jamais produit. P7 : `message_key` `unimplemented!()` ; `data/sources.json`
   gravity-2021-r0, reid-brunthaler-2004. CA-60 : re-référencer seulement après revue des images si autre GPU.
+- U1e2 (décision orchestrateur, 2026-11-13) : `NavOutput::altitude_m` = altitude de **surface** (d − R) du corps dont la
+  sphère d'exclusion est la plus proche (et non d − ρ) ; A-1 amendé en ce sens à la clôture. Sens du glisser « le monde
+  suit le pointeur » accepté (réglable après D1).
+- U1e1 : relâcher une des deux Maj efface `fast` même si l'autre reste tenue (mineur) ; `from_winit` non testé
+  unitairement (`DeviceId` exige `unsafe`), sémantique `consumed` d'egui à vérifier à l'écran (U1g ou U2).
+- U1b et U1c : retirer les `#[allow(dead_code)]` posés par U1a (`first_contact`, `point_along`, `push_out_*`,
+  `FreeState::travel_goal_m`, tête de `zoom_pan.rs`).

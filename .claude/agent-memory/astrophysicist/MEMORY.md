@@ -17,4 +17,5 @@
 - [P6 answers A1-A5](project_p6_answers_a1_a5.md) — 2026-11-11 slack 8 ulp (TOL-54), Roche R-1..4, survivor vs law target, gm/mass coupling, aim forward check
 - [dt_max D61](project_dt_max_d61.md) — 2026-11-10 rule written: F(e) + pair term xi0 = 10 m, worst 5.1 m, T16 table § 10.1, ref <= rule/4 open
 - [Q4 long bench review](project_q4_review.md) — 2026-11-13 CA-24/22 TENU, CA-21 cells amendment proposed, 1PN proportionality test, TOL-10 ulp
+- [Obliquity E13](project_obliquity_e13.md) — 2026-11-13 eps0 .406 IERS-verified, Horizons ecliptic .448, pole vector OK
 - [P6 Sun-Moon contact, Q2](project_p6_sun_moon_contact_q2_iterations.md) — 2026-11-11 Sun x2/x1.75 Earth-Moon contact real, T16(c) phase rule, TOL-54 margin 3.0, 1-3 iterations far

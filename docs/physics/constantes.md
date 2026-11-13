@@ -35,6 +35,7 @@ vérifie l'accord avec la table ci-dessous à 10⁻¹² relatif près.
 | [SF10] | Salo, H., French, R. G. 2010, « The opposition and tilt effects of Saturn's rings from HST observations », Icarus 210:785, doi:10.1016/j.icarus.2010.07.002 (DOI de la page arXiv ; volume et pages d'après ADS 2010Icar..210..785S) | arXiv:1007.0349, Tables 4 et 5, § III.1, § 4 (τ des régions, p. 17 de la prépublication) et V.1 relus le 2026-11-04 |
 | [CFM18] | Cuzzi, J. N., Filacchione, G., Marouf, E. A. 2018, « The Rings of Saturn », chap. 3 de *Planetary Ring Systems* (Tiscareno, M. S., Murray, C. D., éd.), Cambridge University Press | PDF NASA (nasa.gov/wp-content/uploads/2018/03/rings-of-saturn-2018-review-chapter.pdf) : éq. 3.5, 3.6 et texte attenant relus le 2026-11-04 |
 | [CR14] | Crumey, A. 2014, « Human contrast threshold and astronomical visibility », MNRAS 442:2600, doi:10.1093/mnras/stu992 | arXiv:1405.4209, § 2 (zéro de la magnitude V en lux) relu le 2026-11-04 |
+| [IAU06] | Capitaine, N., Wallace, P. T., Chapront, J. 2003, « Expressions for IAU 2000 precession quantities », A&A 412(2):567-586, doi:10.1051/0004-6361:20031539 ; précession P03 adoptée par IAU 2006 Résolution B1 | IERS Conventions 2010 (TN 36), chap. 5, PDF iers-conventions.obspm.fr/content/chapter5/icc5.pdf, relu le 2026-11-13 : ε₀ = 84 381,406″ « IAU 2006 value for the obliquity of the ecliptic at J2000.0 » (texte sous l'éq. 5.22 et description de la précession IAU 2006, valeur issue de Chapront et al. 2002 ; IAU 2000 : 84 381,448″), référence bibliographique conforme |
 
 ## Constantes fondamentales
 
@@ -51,6 +52,7 @@ vérifie l'accord avec la table ci-dessous à 10⁻¹² relatif près.
 | Paramètres PPN | β, γ | 1, 1 | — | Relativité générale ; `BETA`, `GAMMA` de [DE440] |
 | Tonne de TNT (équivalent énergie) | — | 4,184 × 10⁹ J | conventionnelle | [NIST811] |
 | Décalage TT − TAI | — | 32,184 s | exact | IERS Conventions 2010, §10.1 |
+| Obliquité moyenne de l'écliptique à J2000 (affichage seulement : axe vertical de la caméra, lot U1) | ε₀ | 84 381,406″ | conventionnelle | [IAU06]. Horizons définit son repère écliptique avec 84 381,448″ (IAU 1976, manuel Horizons relu le 2026-11-13) : écart 0,042″ (2,0 × 10⁻⁷ rad), sans effet sur l'affichage, mais ne pas réutiliser ε₀ pour convertir des vecteurs Horizons écliptiques |
 
 ## Valeurs nominales IAU 2015 (Résolution B3)
 
