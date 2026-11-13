@@ -33,7 +33,7 @@ pub const MAX_FLIGHT_S: f64 = 7.0;
 /// Rayons recopiés de IAU WGCCRE 2015 (Archinal et al. 2018) : tests synthétiques, ordre de grandeur suffisant.
 pub const VENUS: ObjectId = ObjectId(2);
 pub const MARS: ObjectId = ObjectId(5);
-pub const PLUTO: ObjectId = ObjectId(9);
+pub const PLUTO: ObjectId = ObjectId(10); // `data/bodies/bodies.json` : Neptune 9, Pluton 10
 pub const VENUS_RADIUS_M: f64 = 6_051_800.0;
 pub const MARS_RADIUS_M: f64 = 3_389_500.0;
 pub const PLUTO_RADIUS_M: f64 = 1_188_300.0;
@@ -213,4 +213,19 @@ pub fn assert_profile_is_continuous(q: &[f64], label: &str) -> (f64, f64) {
         "{label}: bords {first} {last} / {max}"
     );
     (jump, max)
+}
+
+/// Diamètre projeté (fraction de la hauteur) du disque de `target` vu par `view`, mesuré sur les deux points du
+/// limbe dans le plan vertical de la caméra, par la projection f32 du rendu (`project_px`).
+pub fn projected_diameter_fraction(view: &CameraView, target: &NavTarget) -> f64 {
+    let d = distance_m(view, target);
+    let r = target.radius_m;
+    let to_camera = offset_to(view, target).normalize();
+    let limb = |sign: f64| {
+        let tangent =
+            (r * r / d) * to_camera + sign * r * (1.0 - r * r / (d * d)).sqrt() * view.up();
+        let point = target.position.try_add(tangent).expect("position finie");
+        project_px(view, point, VIEWPORT_PX).expect("limbe devant la caméra")[1]
+    };
+    (limb(-1.0) - limb(1.0)).abs() / f64::from(VIEWPORT_PX[1])
 }

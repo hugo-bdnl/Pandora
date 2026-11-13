@@ -27,21 +27,6 @@ fn arrival_distance_m(t: &NavTarget) -> f64 {
     projected.max(2.0 * (t.radius_m + t.min_altitude_m))
 }
 
-/// Diamètre projeté (fraction de la hauteur) du disque de `target` vu par `view`, mesuré sur les deux points du
-/// limbe dans le plan vertical de la caméra, par la projection f32 du rendu (`project_px`).
-fn projected_diameter_fraction(view: &CameraView, target: &NavTarget) -> f64 {
-    let d = distance_m(view, target);
-    let r = target.radius_m;
-    let to_camera = offset_to(view, target).normalize();
-    let limb = |sign: f64| {
-        let tangent =
-            (r * r / d) * to_camera + sign * r * (1.0 - r * r / (d * d)).sqrt() * view.up();
-        let point = target.position.try_add(tangent).expect("position finie");
-        project_px(view, point, VIEWPORT_PX).expect("limbe devant la caméra")[1]
-    };
-    (limb(-1.0) - limb(1.0)).abs() / f64::from(VIEWPORT_PX[1])
-}
-
 /// Longueur `S` du chemin de l'article (éq. de `b_i`, `r_i = -asinh b_i`), recalculée dans le test.
 fn reference_path_length(w0: f64, w1: f64, d1: f64) -> f64 {
     if d1 < 1.0e-9 * w0.max(w1) {

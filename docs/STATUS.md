@@ -34,7 +34,7 @@ s'ouvre). Orchestrateur : gestes du plan § 0 Q2 acceptés (réglables après D1
 clôture. **Vague 1 close** (U1a, U1e1, correctifs de revue ; ε₀ relue, E13 clos ; `wip` c224cd2, barrière 1339/1339).
 **Vague 2 close** (U1b, U1c ; revue : bloquant F1 et F2 à F6 corrigés, N1 corrigé en seconde passe ;
 barrière 1366/1366).
-Ensuite vague 3 : U1d (recherche) et U1e2 (branchement dans `product.rs`).
+**Vague 3 en cours** : U1d (recherche, dépôt principal) et U1e2 (`product.rs`, worktree), `ui-dev`.
 
 Derniers lots clos :
 - **P6** (contacts, impacts, fusions, Roche ; CA-43 à CA-45), 2026-11-12, poussé. Preuves : `measurements/p6/`.
