@@ -101,3 +101,6 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   `FreeState::travel_goal_m`, tête de `zoom_pan.rs`).
 - U1c (décisions orchestrateur, revue vague 1) : interruption d'un vol par l'utilisateur = départ de la dernière pose de
   vol rendue (f4) ; `with_mode(Orbit | Follow)` pendant un vol = libre à la pose courante, sans pivot (plan § 2.3).
+- U1 (orchestrateur, revue vague 2) : en mode libre à facteur de temps élevé, un corps peut balayer une caméra immobile entre
+  deux images (la Terre avance de 1,6e10 m par image à 1 an/s) ; mouvement du corps, hors b1 ; à revoir avec D1.
+  Plan § 2.1 à amender : vitesse libre ∝ altitude de surface ; arrivée de vol `d = R·√(1 + 9/tan²(fov/2))`.

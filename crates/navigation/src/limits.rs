@@ -174,32 +174,6 @@ pub(crate) fn push_out_hard(
     })
 }
 
-/// Remappage radial doux de classe C1 dans `[0 ; 2ρ]` de chaque corps hors `excluded` : `d' = ρ + d²/(4ρ)` (donc
-/// `d' ≥ ρ`, `d'(2ρ) = 2ρ`, dérivée 1 à `2ρ`). Pour les corps de `excluded` (départ et cible d'un vol) : projection
-/// dure seulement.
-pub(crate) fn push_out_soft(
-    pos: UniversePos,
-    targets: &[NavTarget],
-    excluded: &[ObjectId],
-    fallback_dir: DVec3,
-) -> UniversePos {
-    targets.iter().fold(pos, |p, t| {
-        let rho = exclusion_radius_m(t);
-        let d = UniversePos::delta_m(t.position, p).length();
-        if excluded.contains(&t.id) {
-            if d < rho {
-                place_radially(t, p, rho, fallback_dir)
-            } else {
-                p
-            }
-        } else if d < 2.0 * rho {
-            place_radially(t, p, rho + d * d / (4.0 * rho), fallback_dir)
-        } else {
-            p
-        }
-    })
-}
-
 /// Distance à la sphère d'exclusion de `t` (≥ 0), en m.
 fn clearance_m(pos: UniversePos, t: &NavTarget) -> f64 {
     (UniversePos::delta_m(t.position, pos).length() - exclusion_radius_m(t)).max(0.0)
@@ -390,42 +364,6 @@ mod tests {
         // Hors sphère : inchangé.
         let outside = at(DVec3::new(2.0e6, 0.0, 0.0));
         assert_eq!(push_out_hard(outside, &[sun], DVec3::X), outside);
-    }
-
-    #[test]
-    fn push_out_soft_is_c1_and_never_enters_the_sphere() {
-        let sun = body(1, DVec3::ZERO, 1.0e6);
-        let rho = 1.1e6;
-        let remap = |d: f64| {
-            origin_distance_m(push_out_soft(
-                at(DVec3::new(d, 0.0, 0.0)),
-                &[sun],
-                &[],
-                DVec3::X,
-            ))
-        };
-        assert!((remap(0.0) - rho).abs() < 1.0e-3);
-        assert!((remap(rho) - (rho + rho / 4.0)).abs() < 1.0e-3);
-        assert!((remap(2.0 * rho) - 2.0 * rho).abs() < 1.0e-3);
-        assert!((remap(3.0 * rho) - 3.0 * rho).abs() < 1.0e-3);
-        let step = 1.0;
-        let slope_inside = (remap(2.0 * rho - 2.0 * step) - remap(2.0 * rho - 3.0 * step)) / step;
-        let slope_outside = (remap(2.0 * rho + 3.0 * step) - remap(2.0 * rho + 2.0 * step)) / step;
-        assert!(
-            (slope_inside - slope_outside).abs() < 1.0e-3,
-            "{slope_inside} {slope_outside}"
-        );
-        for k in 0..=100 {
-            assert!(remap(f64::from(k) * 0.03 * rho) >= rho - 1.0e-3);
-        }
-        // Un corps exclu (départ, cible) : projection dure seulement.
-        let hard = origin_distance_m(push_out_soft(
-            at(DVec3::new(1.5e6, 0.0, 0.0)),
-            &[sun],
-            &[ObjectId(1)],
-            DVec3::X,
-        ));
-        assert!((hard - 1.5e6).abs() < 1.0e-3);
     }
 
     #[test]

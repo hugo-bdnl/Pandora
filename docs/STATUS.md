@@ -32,7 +32,9 @@ côté jour), D68 (recherche : 14 corps et objets créés), D69 (bouchon proviso
 s'ouvre). Orchestrateur : gestes du plan § 0 Q2 acceptés (réglables après D1) ; écarts W-1 (`nav_input.rs`,
 `product.rs` à U1) et W-2 (`pick.rs`, CA-65 à U2) acceptés ; amendements A-1, A-2 du contrat d'API à insérer à la
 clôture. **Vague 1 close** (U1a, U1e1, correctifs de revue ; ε₀ relue, E13 clos ; `wip` c224cd2, barrière 1339/1339).
-**Vague 2 en cours** : U1b (navigation libre) et U1c (vol), `ui-dev`, une worktree chacun.
+**Vague 2 intégrée** (U1b, U1c ; `wip` c2ec92b, barrière 1361/1361) ; revue : **bloquant** F1 (vol qui traverse le corps de départ) + F2, F3 majeurs ; correctifs en cours
+(`ui-dev`), puis seconde passe sur le correctif.
+Ensuite vague 3 : U1d (recherche) et U1e2 (branchement dans `product.rs`).
 
 Derniers lots clos :
 - **P6** (contacts, impacts, fusions, Roche ; CA-43 à CA-45), 2026-11-12, poussé. Preuves : `measurements/p6/`.

@@ -19,6 +19,8 @@ use support::*;
 
 /// Champ vertical de `support::camera_near`.
 const FOV_Y_RAD: f64 = FRAC_PI_3;
+/// Vitesse de roulis du mode orbite et libre (rad/s) : borne du saut de roulis par image (`orbit::ROLL_RATE_RAD_PER_S`).
+const ROLL_RATE_RAD_PER_S: f64 = 1.0;
 /// `ρ` de l'article de van Wijk et Nuij.
 const ZOOM_PAN_RHO: f64 = SQRT_2;
 /// Durée d'un vol : `clamp(2 + 0,2 S, 2, 6)` s (plan § 3.2).
@@ -117,9 +119,28 @@ fn window_m(distance_m: f64) -> f64 {
     2.0 * distance_m * (FOV_Y_RAD / 2.0).tan()
 }
 
-/// Distance d'arrivée (plan § 2.3) : le disque occupe le tiers de la hauteur, plancher `2ρ`.
+/// Distance d'arrivée : le **diamètre projeté** du disque vaut le tiers de la hauteur. Le limbe est vu sous l'angle
+/// `α` tel que `sin α = R/d`, projeté à `tan α / tan(fov/2)` de la demi-hauteur ; `tan α = R / sqrt(d² - R²)` égal à
+/// `tan(fov/2) / 3` donne `d = R sqrt(1 + 9 / tan²(fov/2))` (5,29 R à 60°). Plancher `2ρ`.
 fn arrival_distance_m(t: &NavTarget) -> f64 {
-    (t.radius_m / (FOV_Y_RAD / 6.0).tan()).max(2.0 * (t.radius_m + t.min_altitude_m))
+    let tan_half = (FOV_Y_RAD / 2.0).tan();
+    let projected = t.radius_m * (1.0 + 9.0 / (tan_half * tan_half)).sqrt();
+    projected.max(2.0 * (t.radius_m + t.min_altitude_m))
+}
+
+/// Diamètre projeté (fraction de la hauteur) du disque de `target` vu par `view`, mesuré sur les deux points du
+/// limbe dans le plan vertical de la caméra, par la projection f32 du rendu (`project_px`).
+fn projected_diameter_fraction(view: &CameraView, target: &NavTarget) -> f64 {
+    let d = distance_m(view, target);
+    let r = target.radius_m;
+    let to_camera = offset_to(view, target).normalize();
+    let limb = |sign: f64| {
+        let tangent =
+            (r * r / d) * to_camera + sign * r * (1.0 - r * r / (d * d)).sqrt() * view.up();
+        let point = target.position.try_add(tangent).expect("position finie");
+        project_px(view, point, VIEWPORT_PX).expect("limbe devant la caméra")[1]
+    };
+    (limb(-1.0) - limb(1.0)).abs() / f64::from(VIEWPORT_PX[1])
 }
 
 /// Longueur `S` du chemin de l'article (éq. de `b_i`, `r_i = -asinh b_i`), recalculée dans le test.
@@ -382,68 +403,224 @@ fn segment_distance_m(a: &CameraView, b: &CameraView, body: &NavTarget) -> f64 {
     (p0 + s * v).length()
 }
 
-/// Vol Terre -> Saturne (le Soleil est sur la droite S T) avec Vénus à `lateral_rho` sphères d'exclusion de la
-/// trajectoire sans obstacle, au début du vol (là où la caméra est lente). Renvoie `(distance minimale / rho,
-/// distance minimale sans contournement / rho de Vénus, vitesses perceptives)`.
-fn fly_past_venus(lateral_rho: f64) -> (f64, f64, Vec<f64>) {
-    let plain = static_scene(&[]);
-    let earth = target_of(&plain, EARTH);
-    let rig = start_rig(&earth, START_DIR, EARTH_36000_KM_M);
-    let (control, _) = fly(&rig.fly_to(SATURN), &plain, FINE_DT_S);
-    let venus = venus_near_the_path(&control, 0.12, lateral_rho);
-    let rho_venus = venus.radius_m + venus.min_altitude_m;
-    let unmapped = control
-        .windows(2)
-        .map(|p| segment_distance_m(&p[0].view, &p[1].view, &venus))
-        .fold(f64::INFINITY, f64::min);
+/// Marges d'un vol, tous corps de la scène confondus : distance minimale des **échantillons** à la sphère
+/// d'exclusion (en `rho`) et des **segments** entre images consécutives au centre (en rayons `R`).
+#[derive(Debug, Clone, Copy)]
+struct Clearance {
+    sample_over_rho: f64,
+    chord_over_radius: f64,
+}
 
-    let scene = static_scene(&[venus]);
-    let (samples, _) = fly(&rig.fly_to(SATURN), &scene, FINE_DT_S);
-    let mut worst = f64::INFINITY;
-    for sample in &samples {
-        for body in &scene {
+fn clearance(start: &CameraView, samples: &[Sample], scene: &[NavTarget]) -> Clearance {
+    let mut result = Clearance {
+        sample_over_rho: f64::INFINITY,
+        chord_over_radius: f64::INFINITY,
+    };
+    let mut previous = *start;
+    for sample in samples {
+        for body in scene {
             let rho = body.radius_m + body.min_altitude_m;
-            let d = distance_m(&sample.view, body);
-            worst = worst.min(d / rho);
-            assert!(
-                d >= rho * (1.0 - 1.0e-9),
-                "corps {:?} : {:.4} rho",
-                body.id,
-                d / rho
-            );
+            result.sample_over_rho = result
+                .sample_over_rho
+                .min(distance_m(&sample.view, body) / rho);
+            let chord = segment_distance_m(&previous, &sample.view, body);
+            result.chord_over_radius = result.chord_over_radius.min(chord / body.radius_m);
         }
+        previous = sample.view;
     }
-    let (earth_t, saturn_t) = (target_of(&scene, EARTH), target_of(&scene, SATURN));
-    let q = perceptual_speeds(&rig.view(), &samples, &earth_t, &saturn_t);
-    (worst, unmapped / rho_venus, q)
+    result
+}
+
+/// Vol de `rig` vers `target` dans `scene` à `dt_s` ; vérifie la non-traversée (échantillons >= rho, segments >= R).
+fn fly_and_check(
+    label: &str,
+    rig: &CameraRig,
+    scene: &[NavTarget],
+    target: ObjectId,
+    dt_s: f64,
+) -> (Vec<Sample>, Clearance) {
+    let (samples, _) = fly(&rig.fly_to(target), scene, dt_s);
+    let c = clearance(&rig.view(), &samples, scene);
+    eprintln!(
+        "{label} (dt {dt_s:.4}) : échantillon / rho = {:.4}, segment / R = {:.4}",
+        c.sample_over_rho, c.chord_over_radius
+    );
+    assert!(
+        c.sample_over_rho >= 1.0 - 1.0e-9,
+        "{label} (dt {dt_s}) : échantillon à {:.4} rho",
+        c.sample_over_rho
+    );
+    assert!(
+        c.chord_over_radius >= 1.0,
+        "{label} (dt {dt_s}) : segment à {:.4} R du centre",
+        c.chord_over_radius
+    );
+    (samples, c)
+}
+
+/// Départ derrière la Terre, alignée avec le Soleil et Saturne : le point visé (la Terre), le Soleil et la cible
+/// sont sur une droite que la caméra suivrait de plein fouet.
+fn aligned_behind_earth(scene: &[NavTarget]) -> CameraRig {
+    start_rig(&target_of(scene, EARTH), -DVec3::X, EARTH_36000_KM_M)
 }
 
 #[test]
 fn ca71_flight_goes_around_bodies() {
-    // Vénus à droite de la trajectoire, dans la zone douce [rho ; 2 rho] : le chemin est écarté, sans à-coup.
-    let (worst, unmapped, q) = fly_past_venus(1.3);
-    eprintln!(
-        "f5 Vénus à droite : distance minimale / rho = {worst:.4} (sans contournement : {unmapped:.3} rho de Vénus)"
-    );
-    assert!(
-        unmapped > 1.0 && unmapped < 2.0,
-        "la trajectoire doit longer Vénus dans la zone douce : {unmapped}"
-    );
-    assert!(worst >= 1.0 - 1.0e-9, "{worst}");
-    assert_profile_is_continuous(&q, "f5 Vénus à droite");
-    // Vénus en plein sur la trajectoire : la sphère reste inviolée (le chemin contourne par la surface ; la
-    // continuité de la vitesse n'est garantie que pour un passage latéral).
-    let (worst, unmapped, _) = fly_past_venus(0.0);
-    eprintln!(
-        "f5 Vénus sur le chemin : distance minimale / rho = {worst:.4} (sans contournement : {unmapped:.3} rho de Vénus)"
-    );
-    assert!(
-        unmapped < 1.0,
-        "le contrôle doit traverser Vénus : {unmapped}"
-    );
-    assert!(worst >= 1.0 - 1.0e-9, "{worst}");
+    let plain = static_scene(&[]);
+    let (earth, saturn) = (target_of(&plain, EARTH), target_of(&plain, SATURN));
+    let rig = start_rig(&earth, START_DIR, EARTH_36000_KM_M);
+    for dt_s in [FINE_DT_S, FRAME_DT_S] {
+        let (control, _) = fly(&rig.fly_to(SATURN), &plain, dt_s);
+        // Vénus à droite de la trajectoire (zone douce), tangente, puis en plein sur la trajectoire.
+        for lateral_rho in [1.3, 0.3, 0.0] {
+            let venus = venus_near_the_path(&control, 0.12, lateral_rho);
+            let scene = static_scene(&[venus]);
+            let label = format!("f5 Vénus à {lateral_rho} rho");
+            let (samples, _) = fly_and_check(&label, &rig, &scene, SATURN, dt_s);
+            if dt_s == FINE_DT_S {
+                let q = perceptual_speeds(&rig.view(), &samples, &earth, &saturn);
+                assert_profile_is_continuous(&q, &label);
+            }
+        }
+        // Terre, Soleil et Saturne alignés, caméra derrière la Terre.
+        let behind = aligned_behind_earth(&plain);
+        let (samples, _) = fly_and_check("f5 Terre-Soleil-Saturne", &behind, &plain, SATURN, dt_s);
+        if dt_s == FINE_DT_S {
+            let q = perceptual_speeds(&behind.view(), &samples, &earth, &saturn);
+            assert_profile_is_continuous(&q, "f5 Terre-Soleil-Saturne");
+        }
+    }
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// F1 : la cible est derrière le corps de départ
+
+/// Plus grand écart entre deux pas successifs (m), rapporté au plus grand pas : continuité de la vitesse de la caméra.
+fn step_jump_over_max(start: &CameraView, samples: &[Sample]) -> f64 {
+    let mut previous = *start;
+    let steps: Vec<f64> = samples
+        .iter()
+        .map(|s| {
+            let step = moved_m(&previous, &s.view);
+            previous = s.view;
+            step
+        })
+        .collect();
+    let max = steps.iter().copied().fold(0.0, f64::max);
+    let jump = steps
+        .windows(2)
+        .map(|p| (p[1] - p[0]).abs())
+        .fold(0.0, f64::max);
+    jump / max
+}
+
+/// Caméra en orbite de la Terre, du côté opposé à la Lune (Lune « derrière » la Terre), `degrees` degrés hors de l'axe.
+fn orbit_far_side_of_the_moon(scene: &[NavTarget], distance_m: f64, degrees: f64) -> CameraRig {
+    let a = degrees.to_radians();
+    let dir = (-ecliptic_y() * a.cos() + DVec3::X * a.sin()).normalize();
+    let rig =
+        start_rig(&target_of(scene, EARTH), dir, distance_m).with_mode(CameraModeRequest::Orbit);
+    rig.update(&neutral_input(), scene, &[], FRAME_DT_S).0
+}
+
+/// Caméra libre à 2e7 m de la Terre, la Terre dans le dos, regardant `degrees` degrés hors de la direction de `target`.
+fn free_earth_behind(scene: &[NavTarget], axis: DVec3, side: DVec3, degrees: f64) -> CameraRig {
+    let a = degrees.to_radians();
+    let earth = target_of(scene, EARTH);
+    let position = earth
+        .position
+        .try_add(axis * 2.0e7)
+        .expect("position finie");
+    let look = (axis * a.cos() + side * a.sin()).normalize();
+    CameraRig::new(CameraView::looking_along(
+        position,
+        look,
+        ecliptic_north(),
+        FOV_Y_RAD,
+    ))
+}
+
+#[test]
+fn ca71_flight_clears_the_departure_body_when_the_target_is_behind_it() {
+    let scene = static_scene(&[]);
+    let mut cases: Vec<(String, CameraRig, ObjectId)> = Vec::new();
+    for degrees in [0.0, 1.0, 2.0, 10.0, 30.0] {
+        for (name, distance) in [
+            ("400 km", EARTH_RADIUS_M + 400_000.0),
+            ("36 000 km", EARTH_36000_KM_M),
+        ] {
+            let rig = orbit_far_side_of_the_moon(&scene, distance, degrees);
+            cases.push((
+                format!("F1 orbite Terre {name} -> Lune, {degrees} deg"),
+                rig,
+                MOON,
+            ));
+        }
+        let (axis, side) = (DVec3::X, ecliptic_y());
+        let rig = free_earth_behind(&scene, axis, side, degrees);
+        cases.push((
+            format!("F1 libre Terre dans le dos -> Saturne, {degrees} deg"),
+            rig,
+            SATURN,
+        ));
+        let rig = free_earth_behind(&scene, ecliptic_y(), DVec3::X, degrees);
+        cases.push((
+            format!("F1 libre Terre dans le dos -> Lune, {degrees} deg"),
+            rig,
+            MOON,
+        ));
+    }
+    for (label, rig, target) in &cases {
+        for dt_s in [FINE_DT_S, FRAME_DT_S] {
+            let (samples, _) = fly_and_check(label, rig, &scene, *target, dt_s);
+            if dt_s == FINE_DT_S {
+                let jump = step_jump_over_max(&rig.view(), &samples);
+                eprintln!("{label} : saut de pas max / pas max = {jump:.4}");
+                assert!(jump <= 0.02, "{label} : saut de vitesse {jump}");
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// F5 : roulis
+
+/// Saut de roulis (rad) entre deux images : angle entre le haut obtenu et celui que donnerait la rotation de moindre
+/// arc qui porte l'ancien regard sur le nouveau (la part de rotation qui n'est pas du roulis pur).
+fn roll_jump_rad(previous: &CameraView, current: &CameraView) -> f64 {
+    let arc = glam::DQuat::from_rotation_arc(previous.forward(), current.forward());
+    (arc * previous.up()).angle_between(current.up())
+}
+
+#[test]
+fn ca71_flight_does_not_flip_the_roll_when_the_start_is_opposite_to_the_arrival() {
+    let scene = static_scene(&[]);
+    let earth = target_of(&scene, EARTH);
+    let nearly_opposite = (DVec3::X + 0.035 * ecliptic_y()).normalize();
+    for (label, dir) in [
+        ("+X exact", DVec3::X),
+        ("+X 2 deg", nearly_opposite),
+        ("START_DIR", START_DIR),
+    ] {
+        let rig = start_rig(&earth, dir, EARTH_36000_KM_M).with_mode(CameraModeRequest::Orbit);
+        let rig = rig.update(&neutral_input(), &scene, &[], FRAME_DT_S).0;
+        let (samples, _) = fly(&rig.fly_to(SATURN), &scene, FRAME_DT_S);
+        let mut previous = rig.view();
+        let mut worst = 0.0_f64;
+        for s in &samples {
+            worst = worst.max(roll_jump_rad(&previous, &s.view));
+            previous = s.view;
+        }
+        eprintln!(
+            "F5 {label} : saut de roulis max = {worst:.4} rad (borne {:.4})",
+            ROLL_RATE_RAD_PER_S * FRAME_DT_S
+        );
+        assert!(
+            worst <= ROLL_RATE_RAD_PER_S * FRAME_DT_S,
+            "{label} : saut de roulis {worst} rad"
+        );
+    }
+}
 // ---------------------------------------------------------------------------------------------------------------
 // f4
 
@@ -467,24 +644,44 @@ fn nearest_altitude_m(view: &CameraView, scene: &[NavTarget]) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
-/// Max de déplacement permis à une entrée de déplacement (molette, clavier) : fraction de l'altitude.
-const MAX_INPUT_STEP_FRACTION: f64 = 0.25;
+/// Altitude de vitesse du mode libre (m) : au-dessus de la **surface** du corps dont la sphère d'exclusion est la plus
+/// proche (celle que l'on affiche), comme `free::speed_altitude_m`.
+fn free_speed_altitude_m(view: &CameraView, scene: &[NavTarget]) -> f64 {
+    let clearance = |t: &NavTarget| distance_m(view, t) - (t.radius_m + t.min_altitude_m);
+    let nearest = scene
+        .iter()
+        .min_by(|a, b| clearance(a).total_cmp(&clearance(b)))
+        .expect("scène non vide");
+    surface_altitude_m(view, nearest)
+}
 
-/// Mode libre à la pose de vol, sans saut, et `arrived` jamais émis (une seconde de plus, sans entrée).
+/// Pas de zoom par cran de molette et constante de temps du filtre de zoom, tels que `free::wheel_travel` les prend
+/// (`orbit::ZOOM_STEP` 1,25 et `orbit::ZOOM_TAU_S` 0,12 s).
+const WHEEL_ZOOM_STEP: f64 = 1.25;
+const WHEEL_ZOOM_TAU_S: f64 = 0.12;
+
+/// Avance (m) de la molette à la première image : `h (1 - 1,25^-1)` (un cran) consommé par le filtre exponentiel.
+fn expected_wheel_advance_m(h_m: f64, dt_s: f64) -> f64 {
+    h_m * (1.0 - WHEEL_ZOOM_STEP.powi(-1)) * (1.0 - (-dt_s / WHEEL_ZOOM_TAU_S).exp())
+}
+
+/// Mode libre à la pose de vol, sans saut, et `arrived` jamais émis (une seconde de plus, sans entrée). Le
+/// déplacement de l'image vaut `expected_m` (vecteur) à 1 % près de sa norme (à 1e-9 de l'altitude s'il est nul).
 fn assert_interrupted(
     rig_after: CameraRig,
     output: NavOutput,
     last: &CameraView,
     scene: &[NavTarget],
-    max_step_m: f64,
+    expected_m: DVec3,
     label: &str,
 ) {
     assert_eq!(rig_after.mode(), CameraMode::Free, "{label}");
     assert_eq!(output.arrived, None, "{label}");
-    let step = moved_m(last, &rig_after.view());
+    let actual = UniversePos::delta_m(last.position, rig_after.view().position);
+    let tolerance = (0.01 * expected_m.length()).max(1.0e-9 * nearest_altitude_m(last, scene));
     assert!(
-        step <= max_step_m,
-        "{label} : déplacement {step} m > {max_step_m} m"
+        (actual - expected_m).length() <= tolerance,
+        "{label} : déplacement {actual} m, attendu {expected_m} m"
     );
     let mut rig = rig_after;
     for _ in 0..60 {
@@ -500,6 +697,8 @@ fn ca71_mouse_input_interrupts_the_flight() {
     let (rig, scene) = mid_flight();
     let last = rig.view();
     let altitude_m = nearest_altitude_m(&last, &scene);
+    let h_m = free_speed_altitude_m(&last, &scene);
+    let forward = last.forward();
     let key = |f: fn(&mut KeyState)| {
         let mut keys = KeyState::default();
         f(&mut keys);
@@ -508,20 +707,21 @@ fn ca71_mouse_input_interrupts_the_flight() {
             ..neutral_input()
         }
     };
-    // (libellé, entrée, déplacement permis en m) : glisser, clic et Échap ne déplacent pas la caméra.
-    let inputs: [(&str, NavInput, f64); 5] = [
+    // (libellé, entrée, déplacement attendu en m) : glisser, clic et Échap ne déplacent pas la caméra ; la touche
+    // avance de `h dt` (vitesse 1 h/s) et la molette de la formule de `free::wheel_travel`, le long du regard.
+    let inputs: [(&str, NavInput, DVec3); 5] = [
         (
             "glisser",
             NavInput {
                 drag_px: [40.0, -15.0],
                 ..neutral_input()
             },
-            1.0e-9 * altitude_m,
+            DVec3::ZERO,
         ),
         (
             "molette",
             scroll_input(1.0),
-            MAX_INPUT_STEP_FRACTION * altitude_m,
+            forward * expected_wheel_advance_m(h_m, FRAME_DT_S),
         ),
         (
             "clic",
@@ -529,12 +729,12 @@ fn ca71_mouse_input_interrupts_the_flight() {
                 click_px: Some([960.0, 540.0]),
                 ..neutral_input()
             },
-            1.0e-9 * altitude_m,
+            DVec3::ZERO,
         ),
         (
             "touche",
             key(|k| k.forward = true),
-            MAX_INPUT_STEP_FRACTION * altitude_m,
+            forward * (h_m * FRAME_DT_S),
         ),
         (
             "Échap",
@@ -542,16 +742,17 @@ fn ca71_mouse_input_interrupts_the_flight() {
                 cancel: true,
                 ..neutral_input()
             },
-            1.0e-9 * altitude_m,
+            DVec3::ZERO,
         ),
     ];
-    for (label, input, max_step_m) in inputs {
+    for (label, input, expected_m) in inputs {
         let (after, output) = rig.update(&input, &scene, &[], FRAME_DT_S);
         eprintln!(
-            "f4 {label} : déplacement = {:.3e} m (altitude {altitude_m:.3e} m)",
-            moved_m(&last, &after.view())
+            "f4 {label} : déplacement = {:.4e} m, attendu {:.4e} m (h = {h_m:.3e} m, altitude {altitude_m:.3e} m)",
+            moved_m(&last, &after.view()),
+            expected_m.length()
         );
-        assert_interrupted(after, output, &last, &scene, max_step_m, label);
+        assert_interrupted(after, output, &last, &scene, expected_m, label);
     }
     for (label, request) in [
         ("with_mode(Free)", CameraModeRequest::Free),
@@ -563,7 +764,7 @@ fn ca71_mouse_input_interrupts_the_flight() {
         assert_eq!(asked.view(), last, "{label} : pose inchangée");
         let (after, output) = asked.update(&neutral_input(), &scene, &[], FRAME_DT_S);
         assert_eq!(after.view(), last, "{label} : pas de pivot");
-        assert_interrupted(after, output, &last, &scene, 0.0, label);
+        assert_interrupted(after, output, &last, &scene, DVec3::ZERO, label);
     }
 }
 
@@ -619,16 +820,17 @@ fn ca71_flight_reaches_a_moving_target_at_one_year_per_s() {
     let view = rig.view();
     let centre_px = centre_error_px(&view, &saturn);
     let distance = distance_m(&view, &saturn);
-    // Diamètre angulaire apparent 2 asin(R/d) rapporté au champ vertical : un tiers de la hauteur d'écran.
-    let apparent = 2.0 * (saturn.radius_m / distance).asin() / FOV_Y_RAD;
+    // Diamètre projeté en pixels, mesuré sur le limbe (projection f32 du rendu) : un tiers de la hauteur d'écran.
+    let apparent = projected_diameter_fraction(&view, &saturn);
     eprintln!(
-        "f6 centrage = {centre_px:.4} px, diamètre apparent = {:.4} de la hauteur (cible 0,3333), t = {wall_s:.3} s",
-        apparent
+        "f6 centrage = {centre_px:.4} px, diamètre projeté = {:.1} px sur {} (fraction {apparent:.4}, cible 0,3333), t = {wall_s:.3} s",
+        apparent * f64::from(VIEWPORT_PX[1]),
+        VIEWPORT_PX[1]
     );
     assert!(centre_px <= 1.0, "centrage {centre_px} px");
     assert!(
         (apparent / (1.0 / 3.0) - 1.0).abs() <= 0.05,
-        "diamètre apparent {apparent}"
+        "diamètre projeté {apparent}"
     );
     assert_eq!(rig.mode(), CameraMode::Follow { target: SATURN });
     // 600 images de suivi : distance constante à 1 % près, `arrived` n'est plus émis.

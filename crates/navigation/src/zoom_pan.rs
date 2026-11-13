@@ -9,6 +9,10 @@
 //! `S = (r1 - r0) / ρ`, `u(s) = w0/ρ² (cosh r0 tanh(ρ s + r0) - sinh r0)`, `w(s) = w0 cosh r0 / cosh(ρ s + r0)`.
 //! La forme `-asinh(b)` remplace `ln(sqrt(b² + 1) - b)`, qui perd tous ses chiffres pour `b` ≈ 10⁹ (10⁵ au -> Terre).
 
+use glam::DVec3;
+
+use crate::orbit::ECLIPTIC_NORTH_ICRF;
+
 /// Paramètre `ρ` de l'article (√2) : compromis recommandé entre zoom et déplacement.
 pub(crate) const ZOOM_PAN_RHO: f64 = std::f64::consts::SQRT_2;
 /// Sous cette fraction de `max(w0, w1)`, la distance `d1` est jugée nulle : zoom pur.
@@ -107,6 +111,187 @@ impl ZoomPanPath {
     }
 }
 
+/// Smootherstep `6t⁵ - 15t⁴ + 10t³` : vitesse et accélération nulles aux deux bouts.
+pub(crate) fn smootherstep(t: f64) -> f64 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * t * (t * (6.0 * t - 15.0) + 10.0)
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Évitement des corps : bosses latérales continues sur la trajectoire nominale.
+//
+// Une application « position -> position » ne peut pas contourner une sphère de façon continue (un trajet qui passe par
+// le centre n'a pas de côté privilégié, et le côté change avec le signe). On déforme donc le **trajet** : pour chaque
+// passage de la trajectoire nominale `x(p)` près d'un corps (minimum local interne de la distance au centre), on
+// ajoute à `x` une bosse latérale `A n W(p - p_c)` dont la direction `n` est fixée par le passage lui-même (le
+// décalage latéral du passage, biaisé vers le haut de l'écliptique quand il est presque nul) et dont l'amplitude `A`
+// porte la distance minimale du passage à `rho (1 + marge)`. `W` est lisse (smootherstep), de largeur bien plus
+// grande que le pas des images : ni saut de position, ni saut de vitesse, que les images soient à 1 ms ou à 60 Hz.
+
+/// Marge de la distance minimale visée, en fraction de `rho` (flèche de la corde entre deux images comprise).
+const DETOUR_MARGIN: f64 = 0.05;
+/// Nombre d'intervalles du balayage de la trajectoire nominale.
+const DETOUR_SCAN_INTERVALS: usize = 64;
+/// Itérations de la section dorée qui affine le passage au plus près.
+const DETOUR_REFINE_ITERATIONS: usize = 36;
+/// Demi-largeur minimale d'une bosse, en fraction du chemin (`p`).
+const DETOUR_MIN_HALF_WIDTH: f64 = 0.05;
+/// Demi-largeur maximale d'une bosse.
+const DETOUR_MAX_HALF_WIDTH: f64 = 0.5;
+/// Longueur de trajet couverte par la bosse, en `rho` : au-delà de 2,7 `rho` la bosse tient la distance minimale
+/// (la distance à la sphère reste ≥ rho : `a² + rho² W² >= rho²` pour `a` jusqu'à `L`).
+const DETOUR_SPAN_RHO: f64 = 6.0;
+/// Les bosses s'annulent aux deux bouts du chemin (départ au repos, arrivée exacte) sur cette fraction de `p`.
+const DETOUR_END_GATE: f64 = 0.02;
+/// Biais vers le haut de l'écliptique de la direction de la bosse, en fraction de `rho (1 + marge)` : direction
+/// continue quand le passage est presque au centre (jamais de côté choisi au hasard).
+const DETOUR_UP_BIAS: f64 = 0.2;
+/// Rapport maximal supposé entre la longueur d'un arc et celle de sa corde (élimination des corps trop loin).
+const DETOUR_ARC_OVER_CHORD: f64 = 3.0;
+/// Sous cette norme, un vecteur est jugé nul.
+const NEGLIGIBLE: f64 = 1.0e-9;
+
+/// Un corps à éviter : centre (m, dans le repère de la trajectoire) et sphère d'exclusion.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Obstacle {
+    pub centre_m: DVec3,
+    pub rho_m: f64,
+}
+
+/// Bosse latérale : centre `p_c`, demi-largeur et décalage maximal.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Detour {
+    centre: f64,
+    half_width: f64,
+    offset_m: DVec3,
+}
+
+impl Detour {
+    /// Décalage (m) à la fraction `p` : `offset (1 - smootherstep(|p - p_c| / demi-largeur))`.
+    fn at(&self, p: f64) -> DVec3 {
+        self.offset_m * (1.0 - smootherstep((p - self.centre).abs() / self.half_width))
+    }
+}
+
+/// Section dorée du minimum de `f` sur `[lo ; hi]`.
+fn refine_minimum(f: impl Fn(f64) -> f64, lo: f64, hi: f64) -> f64 {
+    const INV_PHI: f64 = 0.618_033_988_749_894_9;
+    let (mut lo, mut hi) = (lo, hi);
+    let (mut a, mut b) = (hi - INV_PHI * (hi - lo), lo + INV_PHI * (hi - lo));
+    let (mut fa, mut fb) = (f(a), f(b));
+    for _ in 0..DETOUR_REFINE_ITERATIONS {
+        if fa <= fb {
+            (hi, b, fb) = (b, a, fa);
+            a = hi - INV_PHI * (hi - lo);
+            fa = f(a);
+        } else {
+            (lo, a, fa) = (a, b, fb);
+            b = lo + INV_PHI * (hi - lo);
+            fb = f(b);
+        }
+    }
+    0.5 * (lo + hi)
+}
+
+/// Direction du haut de l'écliptique perpendiculaire à `tangent` (unitaire), repli `X` si la tangente est le nord.
+fn up_perpendicular(tangent: DVec3) -> DVec3 {
+    let north = ECLIPTIC_NORTH_ICRF - tangent * ECLIPTIC_NORTH_ICRF.dot(tangent);
+    if north.length() > 1.0e-6 {
+        north.normalize()
+    } else {
+        (DVec3::X - tangent * DVec3::X.dot(tangent)).normalize()
+    }
+}
+
+/// La bosse d'un passage au plus près en `p_c` : `lateral` est `x(p_c)` moins le centre du corps.
+fn detour_at_pass(
+    nominal: &impl Fn(f64) -> DVec3,
+    p_c: f64,
+    lateral: DVec3,
+    rho_target_m: f64,
+) -> Option<Detour> {
+    if lateral.length() >= rho_target_m {
+        return None;
+    }
+    let step = 0.5 / DETOUR_SCAN_INTERVALS as f64;
+    let (before, after) = ((p_c - step).max(0.0), (p_c + step).min(1.0));
+    let velocity = nominal(after) - nominal(before);
+    let speed_per_p = velocity.length() / (after - before);
+    let tangent = velocity.try_normalize().unwrap_or(DVec3::X);
+    let up = up_perpendicular(tangent);
+    let direction = (lateral + up * (DETOUR_UP_BIAS * rho_target_m))
+        .try_normalize()
+        .unwrap_or(up);
+    let along = lateral.dot(direction);
+    let amplitude_m = -along
+        + (along * along + rho_target_m * rho_target_m - lateral.length_squared())
+            .max(0.0)
+            .sqrt();
+    let half_width = (DETOUR_SPAN_RHO * rho_target_m / speed_per_p.max(NEGLIGIBLE))
+        .clamp(DETOUR_MIN_HALF_WIDTH, DETOUR_MAX_HALF_WIDTH);
+    Some(Detour {
+        centre: p_c,
+        half_width,
+        offset_m: direction * amplitude_m,
+    })
+}
+
+/// Les bosses d'un corps : un passage par minimum local interne de la distance, assez proche pour compter.
+fn detours_of(
+    nominal: &impl Fn(f64) -> DVec3,
+    points: &[DVec3],
+    obstacle: &Obstacle,
+) -> Vec<Detour> {
+    let n = DETOUR_SCAN_INTERVALS;
+    let rho_target_m = obstacle.rho_m * (1.0 + DETOUR_MARGIN);
+    let distance = |i: usize| (points[i] - obstacle.centre_m).length();
+    let mut found = Vec::new();
+    for i in 1..n {
+        let (before, here, after) = (distance(i - 1), distance(i), distance(i + 1));
+        let is_minimum = here <= before && here <= after && (here < before || here < after);
+        let chord = (points[i] - points[i - 1])
+            .length()
+            .max((points[i + 1] - points[i]).length());
+        if !is_minimum || here - DETOUR_ARC_OVER_CHORD * chord > 2.0 * rho_target_m {
+            continue;
+        }
+        let squared = |p: f64| (nominal(p) - obstacle.centre_m).length_squared();
+        let p_c = refine_minimum(
+            squared,
+            (i - 1) as f64 / n as f64,
+            (i + 1) as f64 / n as f64,
+        );
+        let lateral = nominal(p_c) - obstacle.centre_m;
+        found.extend(detour_at_pass(nominal, p_c, lateral, rho_target_m));
+    }
+    found
+}
+
+/// Annulation aux deux bouts : 0 en `p = 0` et `p = 1`, 1 à partir de `DETOUR_END_GATE`.
+fn end_gate(p: f64) -> f64 {
+    smootherstep(p / DETOUR_END_GATE) * smootherstep((1.0 - p) / DETOUR_END_GATE)
+}
+
+/// Décalage total (m) à ajouter à la trajectoire nominale `nominal` (`p` de 0 à 1, position en m dans le repère des
+/// `obstacles`) à la fraction `p_now`, pour garder tous les passages à `rho (1 + marge)` au moins du centre des corps.
+pub(crate) fn detour_offset_m(
+    nominal: &impl Fn(f64) -> DVec3,
+    obstacles: &[Obstacle],
+    p_now: f64,
+) -> DVec3 {
+    let gate = end_gate(p_now);
+    if gate == 0.0 || obstacles.is_empty() {
+        return DVec3::ZERO;
+    }
+    let n = DETOUR_SCAN_INTERVALS;
+    let points: Vec<DVec3> = (0..=n).map(|i| nominal(i as f64 / n as f64)).collect();
+    let total = obstacles
+        .iter()
+        .flat_map(|o| detours_of(nominal, &points, o))
+        .fold(DVec3::ZERO, |sum, d| sum + d.at(p_now));
+    total * gate
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -195,5 +380,55 @@ mod tests {
             assert_eq!(path.length, 0.0);
             assert!(u.is_finite() && w.is_finite() && w > 0.0);
         }
+    }
+
+    /// Droite de 1e11 m le long de X, parcourue de `p = 0` à `p = 1`.
+    fn straight(p: f64) -> DVec3 {
+        DVec3::new(1.0e11 * p, 0.0, 0.0)
+    }
+
+    #[test]
+    fn detour_clears_an_obstacle_on_the_path_and_stays_continuous() {
+        let rho = 1.0e7;
+        let nominal_step = 1.0e11 / 20_000.0;
+        for lateral in [0.0, 1.0e6, 5.0e6, 9.0e6, -5.0e6] {
+            let obstacle = Obstacle {
+                centre_m: DVec3::new(4.0e10, lateral, 0.0),
+                rho_m: rho,
+            };
+            let mut previous = straight(0.0);
+            let (mut worst, mut worst_gap) = (f64::INFINITY, 0.0_f64);
+            for i in 0..=20_000 {
+                let p = f64::from(i) / 20_000.0;
+                let x = straight(p) + detour_offset_m(&straight, &[obstacle], p);
+                worst = worst.min((x - obstacle.centre_m).length());
+                // Écart du pas au pas régulier : la bosse (1e7 m sur 5 % de 1e11 m) change le pas de 0,3 % au plus.
+                if i > 0 {
+                    worst_gap = worst_gap.max(((x - previous) - DVec3::X * nominal_step).length());
+                }
+                previous = x;
+            }
+            assert!(worst >= rho, "latéral {lateral} : {worst}");
+            assert!(
+                worst_gap < 0.02 * nominal_step,
+                "latéral {lateral} : {worst_gap}"
+            );
+        }
+    }
+
+    #[test]
+    fn detour_is_zero_at_both_ends_without_obstacles_and_far_from_them() {
+        let obstacle = Obstacle {
+            centre_m: DVec3::new(1.0e9, 0.0, 0.0),
+            rho_m: 1.0e7,
+        };
+        assert_eq!(detour_offset_m(&straight, &[obstacle], 0.0), DVec3::ZERO);
+        assert_eq!(detour_offset_m(&straight, &[obstacle], 1.0), DVec3::ZERO);
+        assert_eq!(detour_offset_m(&straight, &[], 0.5), DVec3::ZERO);
+        let far = Obstacle {
+            centre_m: DVec3::new(4.0e10, 1.0e10, 0.0),
+            rho_m: 1.0e7,
+        };
+        assert_eq!(detour_offset_m(&straight, &[far], 0.4), DVec3::ZERO);
     }
 }

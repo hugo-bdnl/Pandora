@@ -180,8 +180,22 @@ fn lone_body() -> NavTarget {
     }
 }
 
+/// Une Terre isolée à l'origine : rayon moyen 6 371 008,4 m (IAU 2015 B3) et altitude minimale D39 de 400 km. Sa sphère
+/// d'exclusion est plus grande que sa surface : l'altitude de surface (celle que l'on affiche) et la distance à la
+/// sphère diffèrent, ce que `lone_body` (altitude minimale nulle) ne départage pas.
+fn earth_body() -> NavTarget {
+    NavTarget {
+        id: ObjectId(43),
+        position: solar_system_origin(),
+        radius_m: 6_371_008.4,
+        min_altitude_m: 400_000.0,
+        is_light_source: false,
+    }
+}
+
+/// Vitesse mesurée, en altitudes de **surface** par seconde, à `altitude_m` au-dessus de la surface de la Terre.
 fn measured_speed_per_altitude(altitude_m: f64, fast: bool) -> f64 {
-    let body = lone_body();
+    let body = earth_body();
     let position = body
         .position
         .try_add(DVec3::X * (body.radius_m + altitude_m))
@@ -202,7 +216,9 @@ fn measured_speed_per_altitude(altitude_m: f64, fast: bool) -> f64 {
 
 #[test]
 fn free_speed_scales_with_altitude() {
-    for altitude_m in [1.0e3, 1.0e6, 1.0e9, 1.0e12] {
+    // 1e6 m : mesurée depuis la sphère d'exclusion (400 km plus haut), l'altitude serait 40 % trop faible et la vitesse
+    // mesurée 1,67 fois trop grande : le test échouerait.
+    for altitude_m in [1.0e6, 1.0e9, 1.0e12] {
         let slow = measured_speed_per_altitude(altitude_m, false);
         let fast = measured_speed_per_altitude(altitude_m, true);
         println!("b2 h = {altitude_m:e} m : v/h = {slow:.6} /s, avec Maj {fast:.6} /s");
