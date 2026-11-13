@@ -12,6 +12,7 @@ pub mod dispatch;
 pub mod driver;
 pub mod messages;
 pub mod metrics;
+pub mod nav_input;
 pub mod orientation;
 pub mod paths;
 pub mod phase_log;
