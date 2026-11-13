@@ -97,5 +97,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   suit le pointeur » accepté (réglable après D1).
 - U1e1 : relâcher une des deux Maj efface `fast` même si l'autre reste tenue (mineur) ; `from_winit` non testé
   unitairement (`DeviceId` exige `unsafe`), sémantique `consumed` d'egui à vérifier à l'écran (U1g ou U2).
-- U1b et U1c : retirer les `#[allow(dead_code)]` posés par U1a (`first_contact`, `point_along`, `push_out_*`,
+- Après la vague 2 de U1 (orchestrateur) : retirer les `#[allow(dead_code)]` posés par U1a (`first_contact`, `point_along`, `push_out_*`,
   `FreeState::travel_goal_m`, tête de `zoom_pan.rs`).
+- U1c (décisions orchestrateur, revue vague 1) : interruption d'un vol par l'utilisateur = départ de la dernière pose de
+  vol rendue (f4) ; `with_mode(Orbit | Follow)` pendant un vol = libre à la pose courante, sans pivot (plan § 2.3).

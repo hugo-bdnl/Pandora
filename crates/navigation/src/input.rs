@@ -75,23 +75,21 @@ impl SafeInput {
     pub(crate) fn is_user_action(&self) -> bool {
         self.drag_px != [0.0; 2]
             || self.wants_free_navigation()
+            || self.wants_roll()
             || self.scroll_notches != 0.0
             || self.click_px.is_some()
             || self.cancel
     }
 
-    /// Déplacement latéral, touche de mouvement ou de roulis : quitte le corps et passe en navigation libre.
+    /// Roulis (Q/E) : disponible en orbite et en suivi (tableau Q2), il ne quitte pas le corps.
+    pub(crate) fn wants_roll(&self) -> bool {
+        self.keys.roll_left || self.keys.roll_right
+    }
+
+    /// Déplacement latéral ou touche de mouvement : quitte le corps et passe en navigation libre.
     pub(crate) fn wants_free_navigation(&self) -> bool {
         let k = &self.keys;
-        self.pan_px != [0.0; 2]
-            || k.forward
-            || k.back
-            || k.left
-            || k.right
-            || k.up
-            || k.down
-            || k.roll_left
-            || k.roll_right
+        self.pan_px != [0.0; 2] || k.forward || k.back || k.left || k.right || k.up || k.down
     }
 }
 
@@ -203,6 +201,20 @@ mod tests {
         ] {
             assert!(SafeInput::from(&input).is_user_action(), "{input:?}");
         }
+    }
+
+    #[test]
+    fn roll_is_an_action_but_does_not_leave_the_body() {
+        let roll = NavInput {
+            keys: KeyState {
+                roll_right: true,
+                ..KeyState::default()
+            },
+            ..raw()
+        };
+        let safe = SafeInput::from(&roll);
+        assert!(safe.wants_roll() && safe.is_user_action());
+        assert!(!safe.wants_free_navigation());
     }
 
     #[test]

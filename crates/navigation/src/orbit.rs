@@ -26,6 +26,10 @@ pub const ECLIPTIC_NORTH_ICRF: DVec3 =
 pub(crate) const ZOOM_STEP: f64 = 1.25;
 /// Constante de temps du filtre de zoom (s, temps mural).
 pub(crate) const ZOOM_TAU_S: f64 = 0.12;
+/// Vitesse de roulis (rad/s, temps mural) : Q/E, autour de l'axe de visée (plan § 2.3). Partagée avec la caméra libre.
+pub(crate) const ROLL_RATE_RAD_PER_S: f64 = 1.0;
+/// Sous `-1 + ` cette valeur, le produit scalaire de deux directions les dit opposées (arc indéfini).
+const OPPOSITE_DIRECTIONS_EPS: f64 = 1.0e-6;
 /// Inclinaison maximale de l'orbite par rapport à l'équateur de l'écliptique : 89°.
 pub(crate) const MAX_ELEVATION_RAD: f64 = 89.0 * PI / 180.0;
 /// Sous cet écart de `ln d` à la consigne, la distance n'est pas retouchée (évite le bruit d'arrondi).
@@ -179,11 +183,32 @@ fn follow_rotation(
 ) -> (DVec3, DQuat) {
     match (t.follow, t.light_dir, light) {
         (true, Some(prev), Some(new)) => {
-            let q = DQuat::from_rotation_arc(prev, new);
+            let q = if prev.dot(new) < -1.0 + OPPOSITE_DIRECTIONS_EPS {
+                // Lumière opposée : l'arc de 180° est indéfini ; un demi-tour autour du nord de l'écliptique
+                // garde la caméra du même côté de l'écliptique et la tête à l'endroit.
+                DQuat::from_axis_angle(ECLIPTIC_NORTH_ICRF, PI)
+            } else {
+                DQuat::from_rotation_arc(prev, new)
+            };
             (q * offset, (q * orientation).normalize())
         }
         _ => (offset, orientation),
     }
+}
+
+/// Roulis Q/E : tourne l'orientation autour de l'axe de visée (`-offset`), sans toucher au décalage. Droite =
+/// rotation positive autour de l'axe de visée (la caméra tourne dans le sens horaire vu de derrière).
+fn apply_roll(offset: DVec3, orientation: DQuat, input: &SafeInput, dt_s: f64) -> DQuat {
+    let keys = &input.keys;
+    let direction = f64::from(i8::from(keys.roll_right) - i8::from(keys.roll_left));
+    let Some(forward) = (-offset).try_normalize() else {
+        return orientation;
+    };
+    if direction == 0.0 {
+        return orientation;
+    }
+    let roll = DQuat::from_axis_angle(forward, direction * ROLL_RATE_RAD_PER_S * dt_s);
+    (roll * orientation).normalize()
 }
 
 /// Un pas d'orbite ou de suivi : molette -> consigne, glisser -> rotation, suivi -> rotation de la lumière, zoom
@@ -204,6 +229,7 @@ pub(crate) fn step_tracking(
     let light = t.follow.then(|| light_direction(target, scene)).flatten();
     let (offset, orientation) = follow_rotation(t, light, offset, orientation);
     let offset = apply_zoom(offset, goal, dt_s);
+    let orientation = apply_roll(offset, orientation, input, dt_s);
     let next = Tracking {
         offset_m: offset,
         log_distance_goal: goal,
@@ -254,6 +280,46 @@ mod tests {
         }
         assert!((previous / 4.0e6 - 1.0).abs() < 1.0e-6);
         assert_eq!(apply_zoom(offset, offset.length().ln(), 0.016), offset);
+    }
+
+    #[test]
+    fn a_position_error_keeps_the_pose_and_the_state() {
+        // Cible hors plage : `valid_targets` l'écarte avant, donc la branche n'est atteinte que par ce montage.
+        let target = NavTarget {
+            id: ObjectId(1),
+            position: UniversePos {
+                cell: [i64::MAX - 1, 0, 0],
+                offset_m: DVec3::ZERO,
+            },
+            radius_m: 1.0e6,
+            min_altitude_m: 1.0e5,
+            is_light_source: false,
+        };
+        let t = Tracking {
+            target: target.id,
+            follow: false,
+            offset_m: DVec3::new(5.0e13, 0.0, 0.0),
+            log_distance_goal: 5.0e13_f64.ln(),
+            light_dir: None,
+        };
+        let pose = Pose {
+            position: UniversePos::ORIGIN,
+            orientation: DQuat::IDENTITY,
+        };
+        let input = SafeInput::from(&crate::rig::NavInput {
+            drag_px: [0.0; 2],
+            pan_px: [0.0; 2],
+            scroll: 0.0,
+            keys: crate::rig::KeyState::default(),
+            click_px: None,
+            viewport_px: [1920, 1080],
+            cancel: false,
+        });
+        let targets = [target];
+        let scene = Scene { targets: &targets };
+        let step = step_tracking(&t, &pose, 1.0, &input, &scene, 0.016);
+        assert_eq!(step.pose, pose);
+        assert!(matches!(step.mode, ModeState::Tracking(kept) if kept == t));
     }
 
     #[test]

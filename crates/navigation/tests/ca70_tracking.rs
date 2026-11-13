@@ -176,6 +176,12 @@ fn ca70_zoom_from_400_km_above_earth_to_1e5_au_and_back() {
         "borne atteinte : {}",
         stats.max_origin
     );
+    // Prolongement : 50 crans de plus vers l'arrière contre la borne, mêmes critères.
+    for i in 0..(50 * FRAMES_PER_NOTCH) {
+        let notch = if i % FRAMES_PER_NOTCH == 0 { -1.0 } else { 0.0 };
+        rig = rig.update(&scroll_input(notch), &targets, &[], DT_S).0;
+        stats.observe(&rig, &earth, MIN_ALTITUDE_M);
+    }
     // Retour : un cran vers l'avant toutes les 3 images, puis repos.
     for i in 0..4_000 {
         let notch = if i % FRAMES_PER_NOTCH == 0 { 1.0 } else { 0.0 };

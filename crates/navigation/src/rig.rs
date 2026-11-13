@@ -11,7 +11,7 @@ use pandora_model::{ObjectId, Selection, StarId};
 use crate::fly_to::{Flight, start_flight, step_flight};
 use crate::free::{FreeState, step_free};
 use crate::input::{SafeInput, sanitize_dt_s};
-use crate::limits::{clamp_outer, nearest_altitude_m, nearest_body, valid_targets};
+use crate::limits::{clamp_outer, nearest_body, nearest_surface_altitude_m, valid_targets};
 use crate::orbit::{Tracking, enter_tracking, step_tracking};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -75,7 +75,8 @@ pub enum CameraMode {
 pub struct NavOutput {
     pub picked: Option<Selection>,
     pub arrived: Option<ObjectId>,
-    /// Altitude au-dessus de la sphère d'exclusion la plus proche (amendement A-1).
+    /// Altitude (m) au-dessus de la **surface** (distance au centre - rayon) du corps dont la sphère d'exclusion est
+    /// la plus proche (amendement A-1) ; `None` sans cible. Même définition que `cam_altitude_m` de l'application.
     pub altitude_m: Option<f64>,
 }
 
@@ -177,12 +178,21 @@ fn describe_pending(p: &Pending, last_target: Option<ObjectId>) -> CameraMode {
     }
 }
 
-/// Cible d'une demande d'orbite ou de suivi : cible déjà suivie, cible du vol, dernière cible.
+/// Vol en cours, ou vol démarré puis recouvert par une demande en attente.
+fn is_flying(mode: &ModeState) -> bool {
+    match mode {
+        ModeState::Flight(_) => true,
+        ModeState::Pending(p) => matches!(*p.previous, ModeState::Flight(_)),
+        _ => false,
+    }
+}
+
+/// Cible d'une demande d'orbite ou de suivi : cible déjà suivie, sinon dernière cible.
 fn requested_target(previous: &ModeState, last_target: Option<ObjectId>) -> Option<ObjectId> {
     match previous {
         ModeState::Tracking(t) => Some(t.target),
-        ModeState::Flight(f) => Some(f.target),
-        ModeState::Free(_) | ModeState::Pending(_) => last_target,
+        // Un vol est arrêté (libre) par `with_mode` avant : la cible du vol n'est jamais reprise.
+        ModeState::Free(_) | ModeState::Flight(_) | ModeState::Pending(_) => last_target,
     }
 }
 
@@ -233,7 +243,7 @@ impl CameraRig {
         let output = NavOutput {
             picked: None,
             arrived,
-            altitude_m: nearest_altitude_m(next.pose.position, &valid),
+            altitude_m: nearest_surface_altitude_m(next.pose.position, &valid),
         };
         (next, output)
     }
@@ -244,10 +254,11 @@ impl CameraRig {
     }
 
     /// Demande un mode. `Free` est immédiat (pose courante) ; `Orbit` et `Follow` sont résolus au prochain
-    /// `update` : cible actuelle, sinon dernière cible, sinon le corps le plus proche.
+    /// `update` : cible actuelle, sinon dernière cible, sinon le corps le plus proche. Pendant un vol, toute
+    /// demande de mode arrête le vol et passe en libre à la pose courante (plan § 2.3), sans pivot.
     pub fn with_mode(&self, mode: CameraModeRequest) -> Self {
-        match mode {
-            CameraModeRequest::Free => Self {
+        match (is_flying(&self.mode), mode) {
+            (_, CameraModeRequest::Free) | (true, _) => Self {
                 mode: ModeState::Free(FreeState::at_rest()),
                 ..self.clone()
             },
@@ -309,7 +320,7 @@ impl CameraRig {
         }
     }
 
-    /// Orbite ou suivi : cible déjà suivie, cible du vol, dernière cible (si présentes), sinon le corps le plus
+    /// Orbite ou suivi : cible déjà suivie, dernière cible (si présentes), sinon le corps le plus
     /// proche. Sans cible utilisable : état inchangé.
     fn enter_requested_tracking(&self, follow: bool, scene: &Scene<'_>) -> Self {
         let remembered = requested_target(&self.mode, self.last_target)
@@ -414,7 +425,7 @@ mod tests {
     use super::*;
 
     fn view() -> CameraView {
-        CameraView::looking_along(UniversePos::ORIGIN, DVec3::X, DVec3::Z, 1.0)
+        CameraView::looking_along(solar_system_origin(), DVec3::X, DVec3::Z, 1.0)
     }
 
     #[test]
@@ -439,6 +450,45 @@ mod tests {
         let rig = CameraRig::new(view());
         assert_eq!(rig.mode(), CameraMode::Free);
         assert_eq!(rig.view().fov_y_rad, 1.0);
+    }
+
+    #[test]
+    fn with_mode_orbit_or_follow_during_a_flight_goes_free_at_the_current_pose() {
+        // Plan § 2.3 : pas de pivot, pas de suivi de la cible du vol (test f4 côté U1c, avec un vrai vol).
+        for request in [CameraModeRequest::Orbit, CameraModeRequest::Follow] {
+            let flying = CameraRig {
+                mode: ModeState::Flight(Flight::test_stub(ObjectId(3))),
+                ..CameraRig::new(view())
+            };
+            assert_eq!(
+                flying.mode(),
+                CameraMode::FlyTo {
+                    target: ObjectId(3)
+                }
+            );
+            let asked = flying.with_mode(request);
+            assert_eq!(asked.mode(), CameraMode::Free);
+            assert_eq!(asked.view(), flying.view());
+            let target = NavTarget {
+                id: ObjectId(3),
+                position: solar_system_origin(),
+                radius_m: 1.0e6,
+                min_altitude_m: 1.0e5,
+                is_light_source: false,
+            };
+            let input = NavInput {
+                drag_px: [0.0; 2],
+                pan_px: [0.0; 2],
+                scroll: 0.0,
+                keys: KeyState::default(),
+                click_px: None,
+                viewport_px: [1920, 1080],
+                cancel: false,
+            };
+            let (next, _) = asked.update(&input, &[target], &[], 0.016);
+            assert_eq!(next.mode(), CameraMode::Free);
+            assert_eq!(next.view(), flying.view());
+        }
     }
 
     #[test]

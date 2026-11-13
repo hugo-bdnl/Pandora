@@ -11,6 +11,14 @@ pub(crate) struct Flight {
     pub target: ObjectId,
 }
 
+impl Flight {
+    /// Vol fictif vers `target`, pour les tests de `rig.rs` (que U1c ne modifie pas) : U1c le garde à jour.
+    #[cfg(test)]
+    pub(crate) fn test_stub(target: ObjectId) -> Self {
+        Self { target }
+    }
+}
+
 /// Démarre un vol de `from` (mode et pose courants, demande déjà retirée) vers `target` : U1c.
 /// Bouchon : `None` (demande abandonnée, mode inchangé).
 pub(crate) fn start_flight(

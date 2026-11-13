@@ -39,13 +39,17 @@ pub(crate) fn origin_distance_m(pos: UniversePos) -> f64 {
     UniversePos::delta_m(solar_system_origin(), pos).length()
 }
 
-/// Une cible est utilisable si son rayon est fini et > 0, son altitude minimale finie et ≥ 0, sa position finie
-/// et dans la zone navigable (une position à 10^31 m ne mène nulle part et ferait sauter la caméra).
+/// Une cible est utilisable si son rayon est fini et > 0, son altitude minimale finie et ≥ 0, sa sphère d'exclusion
+/// finie et plus petite que la zone navigable (un rayon démesuré fait déborder les cellules), sa position finie et
+/// dans la zone navigable (une position à 10^31 m ne mène nulle part et ferait sauter la caméra).
 pub(crate) fn is_valid_target(t: &NavTarget) -> bool {
+    let rho = exclusion_radius_m(t);
     t.radius_m.is_finite()
         && t.radius_m > 0.0
         && t.min_altitude_m.is_finite()
         && t.min_altitude_m >= 0.0
+        && rho.is_finite()
+        && rho < MAX_DISTANCE_FROM_SUN_M
         && t.position.offset_m.is_finite()
         && origin_distance_m(t.position) <= MAX_DISTANCE_FROM_SUN_M
 }
@@ -109,7 +113,7 @@ fn segment_entry_fraction(p0: DVec3, v: DVec3, rho: f64) -> Option<f64> {
 
 /// Premier contact du segment `prev -> next` avec une sphère d'exclusion : un déplacement ne traverse jamais un
 /// corps entre deux images. `None` si aucun contact (ou si `prev` est déjà dans une sphère : `push_out_*`).
-#[allow(dead_code)] // consommé par U1b (free.rs) ; l'attribut est à retirer à ce moment
+#[allow(dead_code)] // consommé par U1b (free.rs) ; l'orchestrateur retire l'attribut après la vague 2
 pub(crate) fn first_contact(
     prev: UniversePos,
     next: UniversePos,
@@ -127,7 +131,7 @@ pub(crate) fn first_contact(
 }
 
 /// Point du segment `prev -> next` à la fraction donnée (0 à 1). Erreur de position : `prev`.
-#[allow(dead_code)] // consommé par U1b (free.rs) ; l'attribut est à retirer à ce moment
+#[allow(dead_code)] // consommé par U1b (free.rs) ; l'orchestrateur retire l'attribut après la vague 2
 pub(crate) fn point_along(prev: UniversePos, next: UniversePos, fraction: f64) -> UniversePos {
     prev.try_add(UniversePos::delta_m(prev, next) * fraction)
         .unwrap_or(prev)
@@ -157,7 +161,7 @@ fn place_radially(
 
 /// Projection radiale hors de toute sphère d'exclusion (frontière dure). `fallback_dir` : direction à prendre si
 /// `pos` est exactement au centre.
-#[allow(dead_code)] // consommé par U1b (free.rs) ; l'attribut est à retirer à ce moment
+#[allow(dead_code)] // consommé par U1b (free.rs) ; l'orchestrateur retire l'attribut après la vague 2
 pub(crate) fn push_out_hard(
     pos: UniversePos,
     targets: &[NavTarget],
@@ -176,7 +180,7 @@ pub(crate) fn push_out_hard(
 /// Remappage radial doux de classe C1 dans `[0 ; 2ρ]` de chaque corps hors `excluded` : `d' = ρ + d²/(4ρ)` (donc
 /// `d' ≥ ρ`, `d'(2ρ) = 2ρ`, dérivée 1 à `2ρ`). Pour les corps de `excluded` (départ et cible d'un vol) : projection
 /// dure seulement.
-#[allow(dead_code)] // consommé par U1c (fly_to.rs) ; l'attribut est à retirer à ce moment
+#[allow(dead_code)] // consommé par U1c (fly_to.rs) ; l'orchestrateur retire l'attribut après la vague 2
 pub(crate) fn push_out_soft(
     pos: UniversePos,
     targets: &[NavTarget],
@@ -205,12 +209,12 @@ fn clearance_m(pos: UniversePos, t: &NavTarget) -> f64 {
     (UniversePos::delta_m(t.position, pos).length() - exclusion_radius_m(t)).max(0.0)
 }
 
-/// Altitude (m) de `pos` au-dessus de la sphère d'exclusion la plus proche ; `None` sans cible.
-pub(crate) fn nearest_altitude_m(pos: UniversePos, targets: &[NavTarget]) -> Option<f64> {
-    targets
-        .iter()
-        .map(|t| clearance_m(pos, t))
-        .min_by(f64::total_cmp)
+/// Altitude (m) de `pos` au-dessus de la **surface** (distance au centre - rayon, ≥ 0) du corps dont la sphère
+/// d'exclusion est la plus proche ; `None` sans cible. Ce n'est pas le dégagement `clearance_m`, qui compte à
+/// partir de la sphère d'exclusion et ne sert qu'à désigner le corps.
+pub(crate) fn nearest_surface_altitude_m(pos: UniversePos, targets: &[NavTarget]) -> Option<f64> {
+    nearest_body(pos, targets)
+        .map(|t| (UniversePos::delta_m(t.position, pos).length() - t.radius_m).max(0.0))
 }
 
 /// Le corps dont la sphère d'exclusion est la plus proche de `pos` (égalité : plus petit `ObjectId`).
@@ -268,6 +272,19 @@ mod tests {
             },
             NavTarget {
                 radius_m: -1.0,
+                ..ok
+            },
+            NavTarget {
+                radius_m: f64::MAX,
+                ..ok
+            },
+            NavTarget {
+                radius_m: MAX_DISTANCE_FROM_SUN_M,
+                ..ok
+            },
+            NavTarget {
+                radius_m: f64::MAX,
+                min_altitude_m: f64::MAX, // somme infinie
                 ..ok
             },
             NavTarget {
@@ -416,15 +433,20 @@ mod tests {
     }
 
     #[test]
-    fn nearest_altitude_and_nearest_body() {
+    fn nearest_surface_altitude_and_nearest_body() {
         let a = body(1, DVec3::ZERO, 1.0e6);
         let b = body(2, DVec3::new(1.0e8, 0.0, 0.0), 1.0e6);
         let pos = at(DVec3::new(9.0e7, 0.0, 0.0));
         assert_eq!(nearest_body(pos, &[a, b]).map(|t| t.id), Some(ObjectId(2)));
-        let h = nearest_altitude_m(pos, &[a, b]).expect("altitude");
-        assert!((h - (1.0e7 - 1.1e6)).abs() < 1.0e-3);
-        assert_eq!(nearest_altitude_m(pos, &[]), None);
-        assert_eq!(nearest_altitude_m(at(DVec3::ZERO), &[a]), Some(0.0));
+        // Altitude de surface (distance - rayon), pas de la sphère d'exclusion.
+        let h = nearest_surface_altitude_m(pos, &[a, b]).expect("altitude");
+        assert!((h - (1.0e7 - 1.0e6)).abs() < 1.0e-3);
+        assert_eq!(nearest_surface_altitude_m(pos, &[]), None);
+        assert_eq!(nearest_surface_altitude_m(at(DVec3::ZERO), &[a]), Some(0.0));
+        // Entre la surface et la sphère d'exclusion : altitude positive.
+        let inside = at(DVec3::new(1.05e6, 0.0, 0.0));
+        let h = nearest_surface_altitude_m(inside, &[a]).expect("altitude");
+        assert!((h - 5.0e4).abs() < 1.0e-3);
         // Égalité : plus petit ObjectId.
         let mid = at(DVec3::new(5.0e7, 0.0, 0.0));
         assert_eq!(nearest_body(mid, &[b, a]).map(|t| t.id), Some(ObjectId(1)));
