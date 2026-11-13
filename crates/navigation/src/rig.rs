@@ -471,7 +471,10 @@ mod tests {
             assert_eq!(asked.view(), flying.view());
             let target = NavTarget {
                 id: ObjectId(3),
-                position: solar_system_origin(),
+                // Hors de la caméra : une caméra exactement au centre d'un corps n'a pas de direction d'éjection.
+                position: solar_system_origin()
+                    .try_add(DVec3::new(0.0, 1.0e9, 0.0))
+                    .expect("position finie"),
                 radius_m: 1.0e6,
                 min_altitude_m: 1.0e5,
                 is_light_source: false,

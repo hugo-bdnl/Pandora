@@ -154,13 +154,6 @@ fn skinned(targets: &[NavTarget]) -> Vec<NavTarget> {
         .collect()
 }
 
-/// Vrai si `pos` coïncide exactement avec le centre d'une cible.
-fn at_a_centre(pos: UniversePos, targets: &[NavTarget]) -> bool {
-    targets
-        .iter()
-        .any(|t| UniversePos::delta_m(t.position, pos) == DVec3::ZERO)
-}
-
 /// Position suivante : segment `prev -> prev + move` arrêté au premier contact, hors de toute sphère, dans la sphère
 /// de 10^5 au. Rend aussi si un contact a eu lieu. Erreur de position : `prev`.
 fn constrained(
@@ -172,10 +165,6 @@ fn constrained(
     let Ok(next) = prev.try_add(move_m) else {
         return (prev, false);
     };
-    if move_m == DVec3::ZERO && at_a_centre(prev, targets) {
-        // Immobile exactement au centre d'un corps : direction d'éjection indéfinie (test de `rig.rs`), la pose reste.
-        return (prev, false);
-    }
     let skin = skinned(targets);
     let contact = first_contact(prev, next, &skin);
     let stopped = contact.map_or(next, |c| point_along(prev, next, c.fraction));

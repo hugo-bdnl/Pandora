@@ -113,7 +113,6 @@ fn segment_entry_fraction(p0: DVec3, v: DVec3, rho: f64) -> Option<f64> {
 
 /// Premier contact du segment `prev -> next` avec une sphère d'exclusion : un déplacement ne traverse jamais un
 /// corps entre deux images. `None` si aucun contact (ou si `prev` est déjà dans une sphère : `push_out_*`).
-#[allow(dead_code)] // consommé par U1b (free.rs) ; l'orchestrateur retire l'attribut après la vague 2
 pub(crate) fn first_contact(
     prev: UniversePos,
     next: UniversePos,
@@ -131,7 +130,6 @@ pub(crate) fn first_contact(
 }
 
 /// Point du segment `prev -> next` à la fraction donnée (0 à 1). Erreur de position : `prev`.
-#[allow(dead_code)] // consommé par U1b (free.rs) ; l'orchestrateur retire l'attribut après la vague 2
 pub(crate) fn point_along(prev: UniversePos, next: UniversePos, fraction: f64) -> UniversePos {
     prev.try_add(UniversePos::delta_m(prev, next) * fraction)
         .unwrap_or(prev)
@@ -161,7 +159,6 @@ fn place_radially(
 
 /// Projection radiale hors de toute sphère d'exclusion (frontière dure). `fallback_dir` : direction à prendre si
 /// `pos` est exactement au centre.
-#[allow(dead_code)] // consommé par U1b (free.rs) ; l'orchestrateur retire l'attribut après la vague 2
 pub(crate) fn push_out_hard(
     pos: UniversePos,
     targets: &[NavTarget],
@@ -180,7 +177,6 @@ pub(crate) fn push_out_hard(
 /// Remappage radial doux de classe C1 dans `[0 ; 2ρ]` de chaque corps hors `excluded` : `d' = ρ + d²/(4ρ)` (donc
 /// `d' ≥ ρ`, `d'(2ρ) = 2ρ`, dérivée 1 à `2ρ`). Pour les corps de `excluded` (départ et cible d'un vol) : projection
 /// dure seulement.
-#[allow(dead_code)] // consommé par U1c (fly_to.rs) ; l'orchestrateur retire l'attribut après la vague 2
 pub(crate) fn push_out_soft(
     pos: UniversePos,
     targets: &[NavTarget],

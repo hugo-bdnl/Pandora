@@ -31,8 +31,8 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
 côté jour), D68 (recherche : 14 corps et objets créés), D69 (bouchon provisoire de U2 en fin de lot, U1g : la fenêtre
 s'ouvre). Orchestrateur : gestes du plan § 0 Q2 acceptés (réglables après D1) ; écarts W-1 (`nav_input.rs`,
 `product.rs` à U1) et W-2 (`pick.rs`, CA-65 à U2) acceptés ; amendements A-1, A-2 du contrat d'API à insérer à la
-clôture. **Vague 1 faite** (U1a, U1e1 ; ε₀ relue, E13 clos), commit `wip` 3139b2e, barrière
-1331/1331 ; revue faite (non bloquante ; M1 roulis + mineurs), correctifs en cours (`ui-dev`). Ensuite vague 2 (U1b, U1c en worktrees).
+clôture. **Vague 1 close** (U1a, U1e1, correctifs de revue ; ε₀ relue, E13 clos ; `wip` c224cd2, barrière 1339/1339).
+**Vague 2 en cours** : U1b (navigation libre) et U1c (vol), `ui-dev`, une worktree chacun.
 
 Derniers lots clos :
 - **P6** (contacts, impacts, fusions, Roche ; CA-43 à CA-45), 2026-11-12, poussé. Preuves : `measurements/p6/`.
