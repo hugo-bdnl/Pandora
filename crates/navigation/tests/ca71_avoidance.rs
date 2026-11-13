@@ -9,7 +9,9 @@ use glam::DVec3;
 use pandora_coords::{CameraView, UniversePos};
 use pandora_model::ObjectId;
 use pandora_model::galactic::solar_system_origin;
-use pandora_navigation::{CameraModeRequest, CameraRig, NavTarget, min_altitude_m};
+use pandora_navigation::{
+    CameraModeRequest, CameraRig, KeyState, NavInput, NavTarget, min_altitude_m,
+};
 
 use flight_support::*;
 use support::*;
@@ -211,4 +213,95 @@ fn ca71_flight_clears_the_departure_body_when_the_target_is_behind_it() {
             }
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Éphémérides mobiles (1 an/s) : un corps qui avance de plus de `MAX_BODY_JUMP_RHO rho` par image n'a plus de test de
+// segment (m2) ; la non-traversée du vol repose alors sur la projection par échantillon et les bosses d'évitement.
+
+/// Distance minimale (m) au centre du corps du segment `r_(k-1) -> r_k` de la position relative `r = caméra - corps`
+/// (corps à la position de chaque image), sur tout le vol, et distance minimale des échantillons.
+fn moving_clearance_m(flight: &SkyFlight, id: ObjectId) -> (f64, f64) {
+    let mut previous = offset_to(&flight.start, &target_of(&flight.start_targets, id));
+    let (mut chord, mut sample) = (f64::INFINITY, f64::INFINITY);
+    for (s, targets) in flight.samples.iter().zip(&flight.frames) {
+        let r = offset_to(&s.view, &target_of(targets, id));
+        let v = r - previous;
+        let t = (-previous.dot(v) / v.length_squared().max(f64::MIN_POSITIVE)).clamp(0.0, 1.0);
+        chord = chord.min((previous + v * t).length());
+        sample = sample.min(r.length());
+        previous = r;
+    }
+    (chord, sample)
+}
+
+#[test]
+fn ca71_flight_clears_the_bodies_with_moving_ephemerides() {
+    let sky = Sky::solar_system();
+    let mut failures = Vec::new();
+    for altitude_m in [400.0e3, 36.0e6] {
+        for target in [SATURN, MOON] {
+            for dt_s in [FINE_DT_S, FRAME_DT_S] {
+                let flight = fly_in_sky(&sky, altitude_m, target, YEAR_S, dt_s);
+                for id in [EARTH, target] {
+                    let body = target_of(&flight.start_targets, id);
+                    let rho = body.radius_m + body.min_altitude_m;
+                    let (chord, sample) = moving_clearance_m(&flight, id);
+                    eprintln!(
+                        "moving {altitude_m} m -> {target:?} dt {dt_s:.4} corps {id:?} : segment / R = {:.4}, échantillon / rho = {:.4}",
+                        chord / body.radius_m,
+                        sample / rho
+                    );
+                    if chord < body.radius_m || sample < rho * (1.0 - 1.0e-9) {
+                        failures.push(format!(
+                            "{altitude_m} m -> {target:?} dt {dt_s} corps {id:?} : segment {chord} m, échantillon {sample} m"
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// Mode libre, touche « avancer » tenue, corps à 1 an/s : la caméra libre est fixe dans le repère inertiel, le
+/// segment `prev -> next` est testé contre les positions de l'image (les deux extrémités sont de cette image : aucun
+/// faux contact possible, contrairement au vol dont la pose précédente suit un corps). Aucun saut : le pas de la
+/// caméra ne dépasse jamais `FREE_SPEED_PER_S × h × dt` (`h` : altitude au-dessus du corps le plus proche de l'image).
+#[test]
+fn ca71_free_navigation_does_not_jump_with_moving_ephemerides() {
+    let sky = Sky::solar_system();
+    let forward = NavInput {
+        keys: KeyState {
+            forward: true,
+            ..KeyState::default()
+        },
+        ..neutral_input()
+    };
+    let mut worst: f64 = 0.0;
+    for altitude_m in [400.0e3, 36.0e6] {
+        for dt_s in [FINE_DT_S, FRAME_DT_S] {
+            let t0 = sky.targets(0.0);
+            let earth = target_of(&t0, EARTH);
+            let mut rig = start_rig(&earth, START_DIR, earth.radius_m + altitude_m);
+            let mut previous = rig.view();
+            for n in 1..=200 {
+                let targets = sky.targets(YEAR_S * n as f64 * dt_s);
+                let h = targets
+                    .iter()
+                    .map(|b| (distance_m(&previous, b) - b.radius_m).max(0.0))
+                    .fold(f64::INFINITY, f64::min);
+                rig = rig.update(&forward, &targets, &[], dt_s).0;
+                let step = moved_m(&previous, &rig.view());
+                let allowed = h * dt_s * (1.0 + 1.0e-9) + 1.0e-6;
+                worst = worst.max(step / allowed);
+                assert!(
+                    step <= allowed,
+                    "{altitude_m} m, dt {dt_s} image {n} : pas {step} m > {allowed} m"
+                );
+                previous = rig.view();
+            }
+        }
+    }
+    eprintln!("libre mobile : pas / pas autorisé au plus {worst:.4}");
 }

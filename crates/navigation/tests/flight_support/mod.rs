@@ -346,3 +346,59 @@ pub fn max_deviation_from_finer(
         })
         .fold(0.0, f64::max)
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Premières images d'un vol demandé avec un pas `dt > 0` (défaut B1 : saut à la première image)
+
+/// Images d'orbite autour de la Terre, dans le ciel mobile, avant la demande de vol.
+pub const ORBIT_FRAMES_BEFORE_REQUEST: usize = 3;
+
+/// Position relative `r = caméra - Terre` (Terre à la position de **chaque image**) de l'image qui précède la
+/// demande (indice 0), puis des `frames` premières images du vol (indices 1 à `frames`). La demande de vol est reçue
+/// par l'image 1 avec un pas `dt_s > 0` (en conditions réelles : une image ordinaire). `rate_s_per_s` : secondes
+/// simulées par seconde murale. `frozen` : le ciel reste à l'instant de la demande (même vol, cibles figées : le
+/// chemin, sa durée et ses pas sont ceux du vol mobile, au mouvement des corps près).
+pub fn first_frames_relative_to_earth(
+    sky: &Sky,
+    dir: DVec3,
+    altitude_m: f64,
+    target: ObjectId,
+    (rate_s_per_s, frozen): (f64, bool),
+    dt_s: f64,
+    frames: usize,
+) -> Vec<DVec3> {
+    let request_n = ORBIT_FRAMES_BEFORE_REQUEST;
+    let sky_at = |n: usize| {
+        let wall_n = if frozen { request_n } else { n };
+        sky.targets(rate_s_per_s * wall_n as f64 * dt_s)
+    };
+    let t0 = sky_at(0);
+    let earth0 = target_of(&t0, EARTH);
+    let mut rig = start_rig(&earth0, dir.normalize(), earth0.radius_m + altitude_m)
+        .with_mode(CameraModeRequest::Orbit);
+    let mut relative = Vec::new();
+    for n in 0..(request_n + frames) {
+        if n == request_n {
+            rig = rig.fly_to(target);
+        }
+        let targets = sky_at(n);
+        rig = rig.update(&neutral_input(), &targets, &[], dt_s).0;
+        if n + 1 >= request_n {
+            relative.push(offset_to(&rig.view(), &target_of(&targets, EARTH)));
+        }
+    }
+    relative
+}
+
+/// Pas relatifs à la Terre `|r_k - r_(k-1)|` et variations de distance `| |r_k| - |r_(k-1)| |` (m), `k` de 1 à `frames`.
+pub fn steps_and_distance_changes_m(relative: &[DVec3]) -> Vec<(f64, f64)> {
+    relative
+        .windows(2)
+        .map(|w| {
+            (
+                (w[1] - w[0]).length(),
+                (w[1].length() - w[0].length()).abs(),
+            )
+        })
+        .collect()
+}

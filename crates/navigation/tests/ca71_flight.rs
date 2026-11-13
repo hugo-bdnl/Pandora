@@ -674,3 +674,126 @@ fn ca71_flight_is_continuous_with_moving_ephemerides() {
     }
     assert!(failures.is_empty(), "{failures:#?}");
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// B1 : les premières images d'un vol demandé avec un pas non nul ne sautent pas (éphémérides mobiles)
+
+/// Images mesurées à partir de l'image de la demande : pas relatif à la Terre et continuité de la distance à la
+/// Terre. Plus loin, le vol figé n'est plus une référence (la Lune a bougé : pas de 6 à 19 % d'écart dès la 3e image).
+const CHECKED_FRAMES: usize = 2;
+/// Marge sur le pas du même vol en cibles figées : 1 % plus 1 m d'arrondi.
+const STEP_MARGIN_FRACTION: f64 = 0.01;
+const STEP_MARGIN_M: f64 = 1.0;
+/// Dès la deuxième image, la Lune tourne autour de la Terre de 0,22 rad par image à 60 Hz et 1 an/s : le point visé
+/// `S + u (T - S)` suit, et le pas relatif à la Terre s'écarte de celui du vol figé de 5 à 12 % (mesuré, proportionnel
+/// au pas de temps : sous 1 % à 1 ms). Le saut recherché vaut 10^5 à 10^7 fois le pas : cette marge ne le masque pas.
+const MOON_MOTION_MARGIN_FRACTION: f64 = 0.15;
+
+/// 11 directions de départ (caméra - Terre), dans la base (vitesse de la Terre, radiale, nord) : 6 dans l'hémisphère
+/// avant (`r . v > 0`), 4 dans l'arrière, la direction `START_DIR` des autres tests.
+fn start_directions(sky: &Sky) -> Vec<(String, DVec3)> {
+    let (a, b) = (sky.targets(0.0), sky.targets(1.0));
+    let (earth_a, earth_b) = (target_of(&a, EARTH), target_of(&b, EARTH));
+    let velocity = UniversePos::delta_m(earth_a.position, earth_b.position).normalize();
+    let radial = UniversePos::delta_m(target_of(&a, SUN).position, earth_a.position).normalize();
+    let north = velocity.cross(radial).normalize();
+    let basis = |v: f64, r: f64, n: f64| velocity * v + radial * r + north * n;
+    [
+        ("avant", basis(1.0, 0.0, 0.0)),
+        ("avant+radiale", basis(1.0, 1.0, 0.0)),
+        ("avant+nord", basis(1.0, 0.0, 1.0)),
+        ("avant-radiale", basis(1.0, -1.0, 0.5)),
+        ("avant diagonale", basis(0.3, -0.5, 0.8)),
+        ("avant rasant", basis(0.1, 1.0, 0.0)),
+        ("arrière", basis(-1.0, 0.0, 0.0)),
+        ("arrière+nord", basis(-1.0, 0.0, 1.0)),
+        ("radiale", basis(0.0, 1.0, 0.0)),
+        ("sud", basis(0.0, 0.0, -1.0)),
+        ("START_DIR", START_DIR),
+    ]
+    .into_iter()
+    .map(|(name, d)| (name.to_owned(), d.normalize()))
+    .collect()
+}
+
+/// Pas et variations de distance (m) des premières images d'un vol, mobile puis figé, pour une direction de départ.
+struct FirstFrames {
+    name: String,
+    moving: Vec<(f64, f64)>,
+    frozen: Vec<(f64, f64)>,
+}
+
+/// Premières images de ce vol dans chacune des 11 directions.
+fn first_frame_steps(sky: &Sky, altitude_m: f64, target: ObjectId, dt_s: f64) -> Vec<FirstFrames> {
+    start_directions(sky)
+        .into_iter()
+        .map(|(name, dir)| {
+            let run = |frozen| {
+                let relative = first_frames_relative_to_earth(
+                    sky,
+                    dir,
+                    altitude_m,
+                    target,
+                    (YEAR_S, frozen),
+                    dt_s,
+                    CHECKED_FRAMES,
+                );
+                steps_and_distance_changes_m(&relative)
+            };
+            FirstFrames {
+                name,
+                moving: run(false),
+                frozen: run(true),
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn ca71_first_frames_of_a_flight_do_not_jump_with_moving_ephemerides() {
+    let sky = Sky::solar_system();
+    let mut failures = Vec::new();
+    for altitude_m in [400.0e3, 36.0e6] {
+        for target in [SATURN, MOON] {
+            for dt_s in [FINE_DT_S, FRAME_DT_S] {
+                let label = format!(
+                    "Terre -> {target:?} depuis {:.0} km, pas {dt_s:.4} s",
+                    altitude_m / 1.0e3
+                );
+                for FirstFrames {
+                    name,
+                    moving,
+                    frozen,
+                } in first_frame_steps(&sky, altitude_m, target, dt_s)
+                {
+                    let margin = |k: usize| match (target, k) {
+                        (MOON, 1..) => MOON_MOTION_MARGIN_FRACTION,
+                        _ => STEP_MARGIN_FRACTION,
+                    };
+                    let bound = |k: usize| frozen[k].0 * (1.0 + margin(k)) + STEP_MARGIN_M;
+                    let worst_step = (0..CHECKED_FRAMES)
+                        .map(|k| moving[k].0 / bound(k))
+                        .fold(0.0, f64::max);
+                    let worst_distance = (0..CHECKED_FRAMES)
+                        .map(|k| moving[k].1 / bound(k))
+                        .fold(0.0, f64::max);
+                    eprintln!(
+                        "B1 {label}, {name} : pas 1 = {:.3e} m (figé {:.3e}), pas 2 = {:.3e} m (figé {:.3e})",
+                        moving[0].0, frozen[0].0, moving[1].0, frozen[1].0
+                    );
+                    if worst_step > 1.0 || worst_distance > 1.0 {
+                        failures.push(format!(
+                            "{label}, {name} : pas {:.3e} / {:.3e} m (figé {:.3e} / {:.3e}), |r| varie de {:.3e} m",
+                            moving[0].0,
+                            moving[1].0,
+                            frozen[0].0,
+                            frozen[1].0,
+                            moving.iter().map(|m| m.1).fold(0.0, f64::max)
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}

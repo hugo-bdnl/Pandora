@@ -10,7 +10,9 @@
 //! segment-sphère (`first_contact`) entre la pose précédente et la nouvelle garde les images trop espacées, et la
 //! projection dure `push_out_hard` tient la garantie par échantillon. Le segment se teste dans le repère de **chaque
 //! corps** (`BodyFrame`) : à 1 an/s la Terre avance de 9,4e8 m par ms, et un segment pris dans le repère inertiel
-//! coupait à tort sa sphère d'exclusion (défaut D-U1f-1).
+//! coupait à tort sa sphère d'exclusion (défaut D-U1f-1). Les positions précédentes viennent du rig (image de la pose
+//! précédente, `CameraRig::previous_positions`), pas de la scène courante (défaut B1). Un corps apparu ou déplacé de plus
+//! de `MAX_BODY_JUMP_RHO` rho en une image n'a pas de segment (à 1 an/s tous les corps sont dans ce cas).
 
 use glam::{DQuat, DVec3};
 use pandora_coords::UniversePos;
@@ -50,6 +52,15 @@ const CHORD_DEVIATIONS: usize = 4;
 /// Un segment dont le plus proche passage est avant cette fraction de sa longueur n'est pas dévié (la pose précédente
 /// est alors le point le plus proche : c'est la garantie par échantillon qui s'applique).
 const CHORD_MIN_FRACTION: f64 = 0.05;
+/// Arrêts successifs d'un segment au premier contact : l'arrêt sur un corps peut rentrer dans la sphère d'un autre
+/// (chaque corps a son propre `prev`), il est donc recommencé jusqu'à ce qu'aucun contact ne reste.
+const MAX_STOP_ITERATIONS: usize = 8;
+/// Un contact à plus de cette fraction du segment est une pose posée sur la sphère par l'arrêt précédent (l'arrondi
+/// la rend encore « entrante » (fraction mesurée à 1 - 3e-9 en rasant)) : le segment est réglé.
+const SETTLED_FRACTION: f64 = 1.0 - 1.0e-6;
+/// Un corps qui se déplace de plus de ce nombre de `rho` en une image est apparu ou déplacé d'un coup : son segment
+/// n'a pas de sens, seule la projection `push_out_hard` par échantillon s'applique.
+const MAX_BODY_JUMP_RHO: f64 = 10.0;
 /// Le redressement du roulis ne dépasse pas cette fraction de la vitesse de roulis de la caméra (`ROLL_RATE_RAD_PER_S`).
 const UPRIGHT_RATE_FRACTION: f64 = 0.9;
 /// Redressement du roulis vers le haut de l'écliptique : sans effet quand le regard est presque le long du nord.
@@ -73,11 +84,6 @@ pub(crate) struct Flight {
     /// « pose précédente -> nouvelle pose » se teste dans le repère de chaque corps (`clear_of_bodies`), pas dans
     /// le repère inertiel où un corps qui avance de 10^9 m par image (1 an/s) couperait à tort le segment.
     previous_positions: Vec<(ObjectId, UniversePos)>,
-}
-
-/// Positions des corps de l'image, à mémoriser pour l'image suivante.
-fn positions_of(scene: &Scene<'_>) -> Vec<(ObjectId, UniversePos)> {
-    scene.targets.iter().map(|t| (t.id, t.position)).collect()
 }
 
 impl Flight {
@@ -211,7 +217,13 @@ pub(crate) fn start_flight(
         back0: start.back0,
         back1,
         arrival_distance_m: arrival_m,
-        previous_positions: positions_of(scene),
+        // Positions de l'image de la pose de départ : celles de la scène courante (déplacement nul) si le rig n'a
+        // pas d'historique (premier `update`).
+        previous_positions: if from.previous_positions.is_empty() {
+            scene.positions()
+        } else {
+            from.previous_positions.clone()
+        },
     })
 }
 
@@ -355,12 +367,14 @@ fn deflect_chord(prev: UniversePos, next: UniversePos, body: &NavTarget) -> Opti
 
 /// Un corps et la pose précédente de la caméra **portée dans son repère** : `prev` translatée du déplacement du
 /// corps entre l'image précédente et l'image courante. `prev -> next` est alors le déplacement relatif au corps, dont
-/// la position courante est `body.position` ; sans position précédente connue, le corps est supposé immobile.
+/// la position courante est `body.position`.
 struct BodyFrame<'a> {
     body: &'a NavTarget,
     prev: UniversePos,
 }
 
+/// Les corps dont le segment a un sens : position précédente connue et déplacement d'au plus `MAX_BODY_JUMP_RHO rho`
+/// en une image. Les autres (apparus, déplacés d'un coup) n'ont pas de segment : `push_out_hard` seul s'y applique.
 fn body_frames<'a>(
     prev: UniversePos,
     targets: &'a [NavTarget],
@@ -368,18 +382,18 @@ fn body_frames<'a>(
 ) -> Vec<BodyFrame<'a>> {
     targets
         .iter()
-        .map(|body| {
-            let carried = previous_positions
-                .iter()
-                .find(|(id, _)| *id == body.id)
-                .and_then(|(_, before)| {
-                    prev.try_add(UniversePos::delta_m(*before, body.position))
-                        .ok()
-                });
-            BodyFrame {
-                body,
-                prev: carried.unwrap_or(prev),
+        .filter_map(|body| {
+            let (_, before) = previous_positions.iter().find(|(id, _)| *id == body.id)?;
+            let moved = UniversePos::delta_m(*before, body.position);
+            let within_reach = moved.length() <= MAX_BODY_JUMP_RHO * exclusion_radius_m(body);
+            if !(moved.is_finite() && within_reach) {
+                return None;
             }
+            let carried = prev.try_add(moved).ok()?;
+            Some(BodyFrame {
+                body,
+                prev: carried,
+            })
         })
         .collect()
 }
@@ -399,6 +413,39 @@ fn first_contact_in_frames<'a>(
         })
 }
 
+/// Déviations puis arrêt du segment `prev -> next` : déviation (`CHORD_DEVIATIONS` fois), puis arrêt au premier
+/// contact avec une sphère d'exclusion. Chaque corps voit son propre segment (`BodyFrame`).
+fn deflect_then_stop(frames: &[BodyFrame<'_>], next: UniversePos) -> UniversePos {
+    let mut candidate = next;
+    for _ in 0..CHORD_DEVIATIONS {
+        let Some((contact, frame)) = first_contact_in_frames(candidate, frames) else {
+            break;
+        };
+        match deflect_chord(frame.prev, candidate, frame.body) {
+            Some(moved) => candidate = moved,
+            None => {
+                candidate = point_along(frame.prev, candidate, contact.fraction);
+                break;
+            }
+        }
+    }
+    for _ in 0..MAX_STOP_ITERATIONS {
+        let Some((contact, frame)) = unsettled_contact(candidate, frames) else {
+            break;
+        };
+        candidate = point_along(frame.prev, candidate, contact.fraction);
+    }
+    candidate
+}
+
+/// Premier contact du segment vers `next` qui n'est pas déjà réglé (`SETTLED_FRACTION`).
+fn unsettled_contact<'a>(
+    next: UniversePos,
+    frames: &'a [BodyFrame<'a>],
+) -> Option<(Contact, &'a BodyFrame<'a>)> {
+    first_contact_in_frames(next, frames).filter(|(c, _)| c.fraction < SETTLED_FRACTION)
+}
+
 /// Position finale : segment dévié puis, en dernier recours, arrêté au premier contact avec une sphère d'exclusion ;
 /// projection dure hors de toutes les sphères (garantie par échantillon). Le segment est celui de la pose précédente
 /// à la nouvelle dans le repère de **chaque corps** (`BodyFrame`) : seul le déplacement relatif au corps peut le
@@ -411,23 +458,7 @@ fn clear_of_bodies(
     fallback_dir: DVec3,
 ) -> UniversePos {
     let frames = body_frames(prev, targets, previous_positions);
-    let mut candidate = next;
-    for _ in 0..CHORD_DEVIATIONS {
-        let Some((contact, frame)) = first_contact_in_frames(candidate, &frames) else {
-            break;
-        };
-        match deflect_chord(frame.prev, candidate, frame.body) {
-            Some(moved) => candidate = moved,
-            None => {
-                candidate = point_along(frame.prev, candidate, contact.fraction);
-                break;
-            }
-        }
-    }
-    if let Some((contact, frame)) = first_contact_in_frames(candidate, &frames) {
-        candidate = point_along(frame.prev, candidate, contact.fraction);
-    }
-    push_out_hard(candidate, targets, fallback_dir)
+    push_out_hard(deflect_then_stop(&frames, next), targets, fallback_dir)
 }
 
 /// Fin de la navigation du vol : libre à la pose courante (cible disparue, pose non représentable).
@@ -488,7 +519,7 @@ pub(crate) fn step_flight(
             pose: reached.unwrap_or(*pose),
             mode: ModeState::Flight(Flight {
                 elapsed_s,
-                previous_positions: positions_of(scene),
+                previous_positions: scene.positions(),
                 ..f.clone()
             }),
             arrived: None,
@@ -547,5 +578,132 @@ mod tests {
         // 60° : 5,29 R.
         let d = arrival_distance_m(&target, std::f64::consts::FRAC_PI_3);
         assert!((d / target.radius_m - 5.2915).abs() < 1.0e-3);
+    }
+
+    // -----------------------------------------------------------------------------------------------------------
+    // Segments dans le repère de chaque corps (m1, m2)
+
+    fn sphere(id: u64, centre_m: DVec3) -> NavTarget {
+        NavTarget {
+            id: ObjectId(id),
+            position: at(centre_m),
+            radius_m: 1.0e6,
+            min_altitude_m: 0.0, // rho = 1e6 m
+            is_light_source: false,
+        }
+    }
+
+    fn at(centre_m: DVec3) -> UniversePos {
+        pandora_model::galactic::solar_system_origin()
+            .try_add(centre_m)
+            .expect("position finie")
+    }
+
+    /// Position de `body` à l'image précédente : `body.position - shift_m`.
+    fn moved_by(body: &NavTarget, shift_m: DVec3) -> (ObjectId, UniversePos) {
+        (
+            body.id,
+            body.position.try_add(-shift_m).expect("position finie"),
+        )
+    }
+
+    /// Suite pseudo-aléatoire déterministe dans `[-1 ; 1[`.
+    fn lcg(state: &mut u64) -> f64 {
+        *state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        ((*state >> 11) as f64 / (1u64 << 53) as f64) * 2.0 - 1.0
+    }
+
+    /// m1 : après l'arrêt, plus aucun corps n'a de contact entrant, chaque corps étant vu dans son repère. Deux
+    /// corps, dont un se déplace par image ; l'arrêt sur l'un entre dans la sphère de l'autre pour 9 tirages sur 40 000
+    /// avec un seul arrêt. Reste 2 tirages sur 40 000 : deux `prev` qui se contredisent (cycle des arrêts, mesuré
+    /// stable sur 8 itérations), où seule `push_out_hard` tient la garantie par échantillon.
+    #[test]
+    fn the_final_stop_leaves_no_contact_with_any_body() {
+        let mut state = 0x5eed_u64;
+        let (mut stopped_count, mut failures) = (0, Vec::new());
+        for case in 0..40000 {
+            let mut v = || DVec3::new(lcg(&mut state), lcg(&mut state), lcg(&mut state));
+            let a = sphere(1, 3.0e6 * v());
+            let b = sphere(2, 3.0e6 * v());
+            let shift = 8.0e6 * v();
+            let previous = [(a.id, a.position), moved_by(&b, shift)];
+            let (prev, next) = (at(DVec3::ZERO), at(6.0e6 * v()));
+            let targets = [a, b];
+            let frames = body_frames(prev, &targets, &previous);
+            let stopped = deflect_then_stop(&frames, next);
+            if unsettled_contact(stopped, &frames).is_some() {
+                failures.push(case);
+            }
+            stopped_count += usize::from(frames.len() == 2 && stopped != next);
+        }
+        assert!(stopped_count > 2000, "tirages utiles : {stopped_count}");
+        assert!(
+            failures.len() <= 4,
+            "{} tirages, premiers : {:?}",
+            failures.len(),
+            &failures[..failures.len().min(5)]
+        );
+    }
+
+    /// Tirage 21427 du test précédent (un des 9 échecs sur 40 000) : l'arrêt sur un corps rentre dans la sphère de
+    /// l'autre (B, déplacé de 6 rho), que le segment unique d'arrêt ne revérifiait pas.
+    #[test]
+    fn the_stop_on_one_body_is_checked_against_the_other() {
+        let a = sphere(
+            1,
+            DVec3::new(
+                -1_113_321.162_231_445,
+                15_781.154_907_226_563,
+                1_172_513.429_199_219,
+            ),
+        );
+        let b = sphere(
+            2,
+            DVec3::new(
+                330_923.114_132_903_6,
+                794_330.579_101_562_5,
+                -388_069.811_852_130_86,
+            ),
+        );
+        let shift = DVec3::new(
+            2_666_396.982_885_704_4,
+            5_015_843.888_140_834,
+            -1_922_472.845_677_893,
+        );
+        let previous = [(a.id, a.position), moved_by(&b, shift)];
+        let next = at(DVec3::new(
+            -1_205_435.532_897_949_2,
+            -1_241_264.800_590_576_2,
+            643_072.168_091_796_9,
+        ));
+        let targets = [a, b];
+        let frames = body_frames(at(DVec3::ZERO), &targets, &previous);
+        let stopped = deflect_then_stop(&frames, next);
+        assert!(unsettled_contact(stopped, &frames).is_none());
+    }
+
+    /// m2 : un corps déplacé de 100 rho en une image n'arrête pas la caméra (son segment n'a pas de sens), ni un corps
+    /// absent de l'image précédente ; sous le seuil, le segment du repère du corps s'applique.
+    #[test]
+    fn a_body_that_jumped_or_appeared_does_not_stop_the_camera() {
+        let body = sphere(1, DVec3::new(3.0e6, 0.0, 0.0));
+        let (prev, next) = (at(DVec3::ZERO), at(DVec3::new(-1.0e6, 0.0, 0.0)));
+        let stopped_for = |previous: &[(ObjectId, UniversePos)]| {
+            clear_of_bodies(prev, next, &[body], previous, DVec3::X) != next
+        };
+        // Repère du corps : la caméra part de `prev + déplacement du corps` et traverse la sphère vers `next`.
+        let jump = |rho: f64| [moved_by(&body, DVec3::new(rho * 1.0e6, 0.0, 0.0))];
+        assert!(stopped_for(&jump(5.0)), "5 rho : le segment s'applique");
+        assert!(!stopped_for(&jump(100.0)), "100 rho : pas de segment");
+        assert!(!stopped_for(&[]), "corps absent de l'image précédente");
+        // Sans mouvement, un segment qui traverse la sphère s'arrête.
+        let across = at(DVec3::new(6.0e6, 0.0, 0.0));
+        let still = [(body.id, body.position)];
+        assert_ne!(
+            clear_of_bodies(prev, across, &[body], &still, DVec3::X),
+            across
+        );
     }
 }

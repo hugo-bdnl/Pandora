@@ -97,6 +97,11 @@ impl Scene<'_> {
     pub(crate) fn get(&self, id: ObjectId) -> Option<&NavTarget> {
         self.targets.iter().find(|t| t.id == id)
     }
+
+    /// Position de chaque corps de l'image, à mémoriser pour l'image suivante.
+    pub(crate) fn positions(&self) -> Vec<(ObjectId, UniversePos)> {
+        self.targets.iter().map(|t| (t.id, t.position)).collect()
+    }
 }
 
 /// Résultat d'un pas de mode : nouvelle pose, nouvel état de mode, éventuelle arrivée d'un vol.
@@ -138,6 +143,11 @@ pub struct CameraRig {
     exposure_bias_ev: f64,
     pub(crate) mode: ModeState,
     pub(crate) last_target: Option<ObjectId>,
+    /// Position de chaque corps à la dernière image traitée, quel que soit le mode (vide avant le premier `update`).
+    /// La pose du rig est celle de cette image : un vol démarré à l'image suivante teste son segment « pose
+    /// précédente -> nouvelle pose » dans le repère de chaque corps avec ces positions (défaut B1 : avec celles de
+    /// l'image courante, le déplacement des corps valait 0 à la première image du vol).
+    pub(crate) previous_positions: Vec<(ObjectId, UniversePos)>,
 }
 
 /// Quaternion normé, ou l'identité s'il n'est pas utilisable.
@@ -221,6 +231,7 @@ impl CameraRig {
             },
             mode: ModeState::Free(FreeState::at_rest()),
             last_target: None,
+            previous_positions: Vec::new(),
         }
     }
 
@@ -239,7 +250,10 @@ impl CameraRig {
         let ready = self.resolve_pending(&scene);
         let step = ready.step_mode(&safe, &scene, sanitize_dt_s(dt_s));
         let arrived = step.arrived;
-        let next = ready.accept(step);
+        let next = Self {
+            previous_positions: scene.positions(),
+            ..ready.accept(step)
+        };
         let output = NavOutput {
             picked: None,
             arrived,

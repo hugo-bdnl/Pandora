@@ -13,8 +13,8 @@ repos : une seule commande cargo à la fois, rien d'autre en parallèle. Profil 
 | p99 de `update`, orbite | 5,6 us | <= 300 us | PASS |
 | p99 de `update`, suivi | 3,8 us | <= 300 us | PASS |
 | p99 de `update`, libre avec entrées | 6,5 us | <= 300 us | PASS |
-| p99 de `update`, vol (pire cas) | 73,2 us (max 281,6 us), après correctif D-U1f-1 | <= 300 us | PASS (marge 4,1) |
-| Médiane de `query`, 10 014 entrées | 432,9 us (`u1f_cost`, second passage ; 360,3 us au premier) ; 409,2 us (`ten_thousand_entries_answer_quickly`) | < 1 000 us | PASS |
+| p99 de `update`, vol (pire cas) | 66,2 us (max 143,6 us), après correctifs D-U1f-1 et B1 | <= 300 us | PASS (marge 4,5) |
+| Médiane de `query`, 10 014 entrées | 302,4 us (`u1f_cost`, troisième passage ; 360,3 et 432,9 us avant) ; 409,2 us (`ten_thousand_entries_answer_quickly`) | < 1 000 us | PASS |
 | Durée du vol Terre -> Saturne (400 km) | 5,090 s (1 ms) ; 5,100 s (60 Hz, e1) | [2 ; 6] s | PASS |
 | Centrage à l'arrivée | 0,0001 px | <= 1 px | PASS |
 | Fraction de la hauteur d'écran à l'arrivée | 0,3333 | 1/3 +- 5 % | PASS |
@@ -49,11 +49,11 @@ Scène de 14 cibles : Soleil, Terre, Lune, Saturne (orbites circulaires de `test
 
 | Cas | Médiane (us) | p99 (us) | Max (us) |
 |---|---|---|---|
-| orbite (glisser, panoramique, molette) | 3,8 | 6,2 | 60,7 |
-| suivi | 2,2 | 3,4 | 23,1 |
-| libre (touches, glisser, molette, roulis, clics) | 3,8 | 4,1 | 28,2 |
-| vol (Terre <-> Saturne enchaînés, 37 vols) | 47,4 | 73,2 | 281,6 |
-| `query` (1 000 requêtes, 10 014 entrées) | 432,9 | 703,3 | 1 036,3 |
+| orbite (glisser, panoramique, molette) | 4,0 | 6,2 | 126,8 |
+| suivi | 2,4 | 2,7 | 91,0 |
+| libre (touches, glisser, molette, roulis, clics) | 4,0 | 5,1 | 89,4 |
+| vol (Terre <-> Saturne enchaînés, 37 vols) | 45,8 | 66,2 | 143,6 |
+| `query` (1 000 requêtes, 10 014 entrées) | 302,4 | 601,7 | 762,7 |
 
 Sortie brute du test existant `ten_thousand_entries_answer_quickly` : `s6 : médiane = 409.2 us, p99 = 724.2 us, max = 1188.0 us`
 (p99 pris au rang 990 sur 1 000 par ce test, `ceil(0,99 n)` ailleurs).
@@ -99,9 +99,9 @@ dans `Flight`). Après correctif : pas de distance à t = 0,502 s de 8,23 km (pa
    `ten_thousand_entries_answer_quickly` est lancé aussi, comme le demande le § 6.1, et ses valeurs sont citées ci-dessus.
 3. Le cas « vol » enchaîne des vols Terre -> Saturne -> Terre -> ... (37 vols en 11 000 images) plutôt qu'un vol unique,
    pour avoir 10 000 `update` de vol.
-4. Arbre de travail non propre (fichiers de test non commités) ; commit de référence `4f70a4e`. Coût remesuré par
-   l'orchestrateur après le correctif D-U1f-1 (`fly_to.rs` modifié), même commande ; `cost.md` et `cost.csv` sont ceux
-   de ce second passage.
+4. Arbre de travail non propre (fichiers de test non commités) ; commit de référence `4f70a4e`. Coût et profil remesurés par
+   l'orchestrateur après les correctifs D-U1f-1 puis B1 (première image d'un vol, revue), même commande ; `cost.md`,
+   `cost.csv` et le profil sont ceux du dernier passage.
 5. L'ajout de `PANDORA_U1_PROFILE_DIR` ne porte que sur le premier vol (« Saturne » depuis 400 km).
 
 ## § 6.3 ENF-01 pendant une manoeuvre : à jouer par l'owner
