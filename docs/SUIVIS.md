@@ -116,3 +116,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Docs d'architecture périmées sur la caméra (solution-architect, après U1) : `c4-composants.md`, `c4-contexte-conteneurs.md`
   (caméra web Three.js), `sequences.md` (séquence entrée → `NavInput` → `CameraRig::update` → rendu absente),
   `workspace-e1.1.md` § 2 (fichiers U1 manquants).
+- U2a : clé absente affichée `⟦clé⟧` sans `log::warn!` (`log` absent des dépendances d'`i18n`) ; clé
+  `provenance-reason-star-mass-out-of-range` non enregistrée (à ajouter par U2c si c4 l'affiche) ; libellés « masse du
+  système » à relire par l'astrophysicist à la revue du lot.
+- U2b : égalité de `pick::MARKER_THRESHOLD_PX` / `MARKER_PICK_RADIUS_PX` avec `render::markers` à tester dans `app` (U2d).

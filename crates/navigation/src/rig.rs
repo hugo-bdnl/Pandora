@@ -13,6 +13,7 @@ use crate::free::{FreeState, step_free};
 use crate::input::{SafeInput, sanitize_dt_s};
 use crate::limits::{clamp_outer, nearest_body, nearest_surface_altitude_m, valid_targets};
 use crate::orbit::{Tracking, enter_tracking, step_tracking};
+use crate::pick::pick;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NavTarget {
@@ -148,6 +149,9 @@ pub struct CameraRig {
     /// précédente -> nouvelle pose » dans le repère de chaque corps avec ces positions (défaut B1 : avec celles de
     /// l'image courante, le déplacement des corps valait 0 à la première image du vol).
     pub(crate) previous_positions: Vec<(ObjectId, UniversePos)>,
+    /// Cibles de l'image affichée (celles du dernier `update`), pour la sélection au clic (plan U2 § 2.4) : le clic
+    /// porte sur l'image que l'utilisateur voit, pas sur la suivante. Vide avant le premier `update`.
+    shown_targets: Vec<NavTarget>,
 }
 
 /// Quaternion normé, ou l'identité s'il n'est pas utilisable.
@@ -232,6 +236,7 @@ impl CameraRig {
             mode: ModeState::Free(FreeState::at_rest()),
             last_target: None,
             previous_positions: Vec::new(),
+            shown_targets: Vec::new(),
         }
     }
 
@@ -246,20 +251,39 @@ impl CameraRig {
     ) -> (Self, NavOutput) {
         let safe = SafeInput::from(input);
         let valid = valid_targets(targets);
+        let picked = self.picked_object(&safe, &valid);
         let scene = Scene { targets: &valid };
         let ready = self.resolve_pending(&scene);
         let step = ready.step_mode(&safe, &scene, sanitize_dt_s(dt_s));
         let arrived = step.arrived;
         let next = Self {
             previous_positions: scene.positions(),
+            shown_targets: valid.clone(),
             ..ready.accept(step)
         };
         let output = NavOutput {
-            picked: None,
+            picked: picked.map(Selection::Object),
             arrived,
             altitude_m: nearest_surface_altitude_m(next.pose.position, &valid),
         };
         (next, output)
+    }
+
+    /// Objet sous le clic de l'image : pose **avant** le pas et cibles de l'image affichée (celles du `update`
+    /// précédent) ; au premier appel, sans image précédente, les cibles courantes.
+    fn picked_object(&self, input: &SafeInput, current: &[NavTarget]) -> Option<ObjectId> {
+        let click = input.click_px?;
+        let shown = if self.shown_targets.is_empty() {
+            current
+        } else {
+            &self.shown_targets
+        };
+        pick(
+            &self.view(),
+            input.viewport_px,
+            click.map(|c| c as f32),
+            shown,
+        )
     }
 
     /// Demande un vol vers `target`, résolu au prochain `update` (cible inconnue : abandon, mode inchangé).

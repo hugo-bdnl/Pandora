@@ -1,6 +1,7 @@
 //! Clés de messages : un module par producteur (un seul propriétaire par fichier), `ALL` les concatène à la
 //! compilation. Une clé = une `pub const X: &str` dans le module du producteur + son entrée dans `ALL` du module.
 
+pub mod bodies;
 pub mod coords;
 pub mod data;
 pub mod events;
@@ -9,10 +10,12 @@ pub mod model;
 pub mod render;
 pub mod scenario;
 pub mod sim;
+pub mod time;
 pub mod ui;
 pub mod world;
 
 const PARTS: &[&[&str]] = &[
+    bodies::ALL,
     coords::ALL,
     data::ALL,
     events::ALL,
@@ -21,6 +24,7 @@ const PARTS: &[&[&str]] = &[
     render::ALL,
     scenario::ALL,
     sim::ALL,
+    time::ALL,
     ui::ALL,
     world::ALL,
 ];
