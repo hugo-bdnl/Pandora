@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-14 (lot U1 clos, U2 ouvert)_
+_Mis à jour : 2026-11-14 (lots U1 et U2 clos)_
 
 ## Phase
 
@@ -26,26 +26,22 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
 
 ## En cours
 
-**U2** (interface : panneau, badges, temps, i18n, crédits ; CA-30 UI, CA-53, CA-73, CA-74), ouvert le 2026-11-14 : plan
-`docs/architecture/plan-u2.md` (quatre vagues, 3,5 j `ui-dev` + 0,5 j `physics-dev`, accepté). D72 (ADR-0024),
-D73 (1 an/s max). **Vague 1 close** (U2a catalogue et clés i18n, U2b sélection au clic ; barrière 1414/1414). **Vague 2 faite** (U2c panneau, badges, recherche ; U2d branchement `app` ; barrière 1449/1449), revue sans bloquant, constats 1 à 4 corrigés. **Vague 3** : U2p fait (ADR-0024) ; U2e fait (interface assemblée, crédits Markdown ; barrière 1472/1472 ; captures `measurements/u2/`). Correctifs visuels en cours, puis U2f (mesures) et revue finale.
+Aucun lot en cours. Le produit est utilisable de bout en bout (caméra, sélection, panneau, temps, FR / EN, crédits).
 
 Derniers lots clos :
-- **U1** (caméra produit ; CA-70, CA-71 volet T), 2026-11-14. D66 à D69. Barrière 1392/1392. Preuves :
-  `measurements/u1/`. § 6.3 (manœuvre ENF-01) reporté à la clôture de U2 ; squash à la fusion.
-- **P6** (contacts, impacts, fusions, Roche ; CA-43 à CA-45), 2026-11-12, poussé. Preuves : `measurements/p6/`.
-- **P8** (export / import de scénario ; EF-31, EF-32, CA-72, CA-54), 2026-11-13, poussé. D64, D65. Preuves :
-  `measurements/p8/README.md`.
-- **Q4** (banc physique long ; **CA-21, CA-22, CA-24 tenus**), 2026-11-13, poussé. Relu par
-  l'`astrophysicist`. D70 (CA-21 exigé dans la plage du produit), D71 (scripts REBOUND dans `tools/oracle/`).
-  Barrière 1293/1293. Preuves : `measurements/q4/README.md`.
+- **U2** (interface ; CA-30 volet UI, CA-53, CA-73, CA-74), 2026-11-14. D72 (ADR-0024), D73 (1 an/s max). Barrière
+  1489/1489. ENF-01 avec l'interface : manœuvre 60 s à 1 an/s, 171 fps, p99 11,6 ms (manœuvre U1 § 6.3 jouée ici).
+  Preuves : `measurements/u2/README.md`. Écarts : `plan-u2.md` § 10.
+- **U1** (caméra produit ; CA-70, CA-71 volet T), 2026-11-14. D66 à D69. Preuves : `measurements/u1/`.
+- **P6**, **P8**, **Q4** : 2026-11-12 et 13, poussés (preuves dans `measurements/`).
+- Commits `wip` de U1 et U2 déjà poussés : squash à la fusion dans `main`.
 
 ## Prochains lots
 
-- Chaîne physique terminée (P1 à P8). Restent : R3 (ciel Gaia, `render-dev`), U2 à U4
-  (`ui-dev`), W1, Q2, Q3, D1.
-  Produit non démarrable tant que `Catalog::new` et `Ui::new` (U2) restent des bouchons (U1g).
-- U2, CA-80, CA-61 : voir `docs/SUIVIS.md`.
+- Restent : R3 (ciel Gaia, `render-dev` ; aucune étoile dans le produit aujourd'hui, les points blancs sont les
+  masses-tests ; parallaxe des étoiles proches à décider), U3 (formulaires d'événements, rapport d'impact), U4, W1,
+  Q2, Q3, D1.
+- Suivis : `docs/SUIVIS.md` (CA-80, CA-61, reports U1 et U2).
 
 ## En attente owner
 

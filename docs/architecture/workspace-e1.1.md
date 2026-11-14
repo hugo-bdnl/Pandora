@@ -84,11 +84,11 @@ Fichiers et modules par crate (L0 les crée tous) :
 | `world` | `world.rs`, `region/{mod,nbody,analytic,frozen}.rs`, `time.rs`, `snapshots.rs`, `frame_state.rs`, `host.rs` | Nouveau (P3, P4, P7) |
 | `sim-cli` | `main.rs`, `args.rs`, `run_cmd.rs`, `bench_cmd.rs`, `procgen_cmd.rs` | Porté (P1) |
 | `render` | `device.rs`, `validation.rs`, `timestamps.rs`, `depth.rs`, `frame_graph.rs`, `pass.rs`, `submit.rs` (enregistrement, soumission, présentation), `profiling.rs` (zones Tracy), `blit.rs`, `assets.rs`, `frame.rs` (types d'entrée), `planet/`, `rings/`, `points/` (masses-tests), `markers/`, `atmosphere/`, `tonemap/` (exposition, bloom), `stars/`, `hal_trap.rs` ; `shaders/<passe>/` | Porté / réécrit (R0 à R3) |
-| `navigation` | `rig.rs`, `orbit.rs`, `free.rs`, `fly_to.rs`, `pick.rs`, `limits.rs` (D39) | Réécrit (U1) |
-| `i18n` | `catalog.rs`, `keys.rs` ; `locales/en/main.ftl`, `locales/fr/main.ftl` | Nouveau (U2) |
-| `ui` | `ui.rs`, `command.rs`, `panels/{inspector,time,events,search,credits,impact_report,view}.rs` (`view` : modes de caméra et d'échelle), `format.rs` (nombres, unités, badges) | Réécrit (U2 à U4) |
+| `navigation` | `rig.rs`, `orbit.rs`, `free.rs`, `fly_to.rs`, `pick.rs` (U2, A-8), `limits.rs` (D39) ; U1 : `input.rs`, `zoom_pan.rs`, `search.rs` | Réécrit (U1, U2) |
+| `i18n` | `catalog.rs`, `keys.rs` ; `locales/en/main.ftl`, `locales/fr/main.ftl` (réalité : § 2 bis ; U2 ajoute `keys/{time,bodies}.rs` et `locales/{en,fr}/{errors-time,bodies}.ftl`, W-3) | Nouveau (U2) |
+| `ui` | `ui.rs`, `command.rs`, `panels/{inspector,time,events,search,credits,impact_report,view}.rs` (`view` : modes de caméra et d'échelle), `format.rs` (nombres, unités, badges) ; **U2 : `names.rs` (noms affichés, entrées de recherche), `panels/notices.rs` (bandeau, confirmation D57)** (W-3) | Réécrit (U2 à U4) |
 | `win-dialog` | `lib.rs` seul | Nouveau (R0) |
-| `app` | `main.rs`, `lib.rs`, `cli.rs`, `shell.rs` (démarrage, fenêtre, boucle), `paths.rs` (§ 5), `bridge.rs` (FrameState → RenderFrame), `dispatch.rs` (UiCommand → host, caméra, échelle), `metrics.rs`, `orientation.rs` (IAU), `driver.rs` (trait ADR-0017), `phase_log.rs` (CA-13) | Porté / réécrit (R0, T-E3, T-E4, R1) |
+| `app` | `main.rs`, `lib.rs`, `cli.rs`, `shell.rs` (démarrage, fenêtre, boucle), `paths.rs` (§ 5), `bridge.rs` (FrameState → RenderFrame), `dispatch.rs` (UiCommand → host, caméra, échelle), `metrics.rs`, `orientation.rs` (IAU), `driver.rs` (trait ADR-0017), `phase_log.rs` (CA-13) ; U1 : `nav_input.rs`, `product_camera.rs` (W-1) ; **U2 : `product_ui.rs` (conversion UTC, cache de l'état sélectionné, progression)** (W-3) | Porté / réécrit (R0, T-E3, T-E4, R1) |
 | `lab` | `main.rs`, `scenarios/{path,jitter,zfight,drawcalls,stars}.rs` ; `fixtures/scene-r1.json` | Porté à l'identique (R0) |
 
 ## 2 bis. Écarts de L0 et de R0 par rapport au tableau ci-dessus (constatés dans le code le 2026-10-21)
@@ -129,27 +129,31 @@ Un seul agent écrit dans un fichier pendant une tâche, et deux lots parallèle
 un fichier non attribué à un lot reste au lot de création (L0 ou R0). Après le dernier lot listé, toute modification
 est une demande à l'orchestrateur, qui l'attribue à un lot.
 
+Les renvois **(W-1)** à **(W-4)** des §§ 2 à 4 désignent les amendements des plans [U1](plan-u1.md) (W-1, W-2) et
+[U2](plan-u2.md) (W-3, W-4), § 3.3 de chaque plan, insérés à la clôture du lot ; ils sont distincts des points
+ouverts W-1 à W-6 du § 6.
+
 | Crate / dossier | Propriétaire | Lots (ordre) et fichiers | Lecture seule pour |
 |---|---|---|---|
 | fichiers racine | render-dev | L0 (tout) ; T-E2 : `[profile.*]` de `Cargo.toml` et éditeur de liens dans `.cargo/config.toml` (sans option de génération flottante) | tous |
 | `coords` | render-dev | R0 | P7, R*, U1 |
 | `sim` | physics-dev | P1 ; P3 (`testmass/`) ; P6 (`collision.rs`) ; P7 (`kepler.rs`) | `lab` |
 | `procgen` | physics-dev | P1, P7 | — |
-| `model` | physics-dev | P7 | U* |
+| `model` | physics-dev | P7 ; **U2p (`provenance.rs`, `tests/store_and_provenance.rs`, ADR-0024)** (W-4) | U* |
 | `events` | physics-dev | P5 | U3 |
-| `content` | physics-dev | P7 (`categories/`, `events/set_fidelity.rs`) ; P5 (`events/{modify,remove}.rs`) ; P6 (`events/{spawn,impact}.rs`, `impact/`, `stellar.rs`) ; `builtin.rs`, `categories/mod.rs`, `events/mod.rs` : P7 puis P5 puis P6 (chaîne séquentielle), une ligne d'enregistrement ajoutée par catégorie ou par type | — |
+| `content` | physics-dev | **U2p (`events/modify.rs` : `rule: None`, W-4)** ; P7 (`categories/`, `events/set_fidelity.rs`) ; P5 (`events/{modify,remove}.rs`) ; P6 (`events/{spawn,impact}.rs`, `impact/`, `stellar.rs`) ; `builtin.rs`, `categories/mod.rs`, `events/mod.rs` : P7 puis P5 puis P6 (chaîne séquentielle), une ligne d'enregistrement ajoutée par catégorie ou par type | — |
 | `data` (sauf `stars.rs`) + `tools/data/` + `data/{bodies,ephemeris,testmasses}/` | physics-dev | P2 | — |
 | `data/src/stars.rs` + `data/stars/` + `tools/data/stars/` (script de génération) | render-dev | R3 | — |
 | `data/sources.json`, `assets/LICENSES.md` | orchestrateur, **rédacteur unique** : premier contenu de `sources.json` écrit avant le démarrage de P2 depuis les sources d'A1 ; ensuite les lots proposent leurs entrées dans leur retour ; W1 met en forme `LICENSES.md` | — | tous |
 | `scenario` | physics-dev | P8 | — |
-| `world` | physics-dev | P7 (`world.rs`, `region/{mod,analytic,frozen}.rs`, `frame_state.rs`) ; P3 (`region/nbody.rs`) ; P4 (`time.rs`, `snapshots.rs`, `host.rs`) ; P5, P6, P8 (`world.rs`) | — |
+| `world` | physics-dev | P7 (`world.rs`, `region/{mod,analytic,frozen}.rs`, `frame_state.rs`) ; P3 (`region/nbody.rs`) ; P4 (`time.rs`, `snapshots.rs`, `host.rs`) ; P5, P6, P8 (`world.rs`) ; **U2p (`world_events.rs`, `world_massive.rs` ; ADR-0024) et, à la livraison d'U2, `error.rs`, `host.rs`, `time_travel.rs` (`JumpDropsChanges { loss, target_tdb_s }`, D57)** (W-4) | — |
 | `sim-cli` | physics-dev | P1 (+ sous-commandes des lots P suivants) | — |
-| `render` | render-dev | R0 (tout, dont `submit.rs` et `profiling.rs` : zones Tracy « notre code » / « wgpu » / « pilote » posées vides autour de l'enregistrement, de la soumission et de la présentation) ; T-E1 (`planet/`, `frame_graph.rs` : remplit les zones depuis ses fichiers, sans éditer `submit.rs`) ; T-E4 (`device.rs`) ; R1 (`planet/`, `rings/`, `points/`, `markers/`, `frame.rs`) ; R2 (`atmosphere/`, `tonemap/`) ; R3 (`stars/`) | — |
+| `render` | render-dev | R0 (tout, dont `submit.rs` et `profiling.rs` : zones Tracy « notre code » / « wgpu » / « pilote » posées vides autour de l'enregistrement, de la soumission et de la présentation) ; T-E1 (`planet/`, `frame_graph.rs` : remplit les zones depuis ses fichiers, sans éditer `submit.rs`) ; T-E4 (`device.rs`) ; R1 (`planet/`, `rings/`, `points/`, `markers/`, `frame.rs`) ; R2 (`atmosphere/`, `tonemap/`) ; R3 (`stars/`) ; **à la livraison d'U2 : `markers/mod.rs` (`is_occluded`) et `planet/r1_gpu_tests.rs`, écrits par le lot U2 (revue finale), attribution constatée après coup** | — |
 | `win-dialog` | render-dev | R0 | — |
-| `app` | render-dev | L0, R0 (tout) ; T-E3 (`phase_log.rs`) ; T-E4 (`metrics.rs`) ; R1 (`bridge.rs`) ; **U1, ui-dev (`nav_input.rs` et `product_camera.rs` nouveaux, `product.rs`, deux lignes `pub mod` de `lib.rs`)** (W-1) | Q0 |
+| `app` | render-dev | L0, R0 (tout) ; T-E3 (`phase_log.rs`) ; T-E4 (`metrics.rs`) ; R1 (`bridge.rs`) ; **U1, ui-dev (`nav_input.rs` et `product_camera.rs` nouveaux, `product.rs`, deux lignes `pub mod` de `lib.rs`)** (W-1) ; **U2, ui-dev (`dispatch.rs`, `product.rs`, `product_ui.rs` nouveau, une ligne `pub mod` de `lib.rs` ; à la livraison aussi `shell.rs` : taille et position de la fenêtre, et `tests/host_state_exact.rs` nouveau)** (W-3) | Q0 |
 | `lab` | render-dev | L0, R0 | Q0 |
 | `navigation` | ui-dev | U1 (tout ; `input.rs`, `zoom_pan.rs`, `search.rs` nouveaux) ; **U2 (`pick.rs`, appel dans `rig.rs`)** (W-2) | — |
-| `i18n`, `ui` | ui-dev | **U1g (bouchon D69 : `i18n/src/catalog.rs`, `ui/src/ui.rs`, remplacé par U2)** ; U2, U3, U4 | — |
+| `i18n`, `ui` | ui-dev | **U1g (bouchon D69 : `i18n/src/catalog.rs`, `ui/src/ui.rs`, remplacé par U2)** ; U2, U3, U4. **U2 (W-3)** : `i18n` enregistre aussi les clés de `world` et `app` (`keys/world.rs`, `locales/*/errors-world.ftl`) et crée `keys/{time,bodies}.rs`, `locales/*/{errors-time,bodies}.ftl` ; `ui` crée `names.rs`, `panels/notices.rs`, `tests/{support,kit}/mod.rs` | — |
 | `data/scenarios/` | ui-dev | U4 | — |
 | `assets/textures/` | render-dev | R1, R2 | — |
 | `tools/harness/`, `tools/package/` | qa-engineer | Q0 (+ `package` avant Q2) | — |
@@ -160,8 +164,12 @@ Règles de couture entre chaînes parallèles (chaîne R et chaîne U se recoupe
   `world::host::spawn`, `navigation::CameraRig::update`, `ui::Ui::frame`, `phase_log` et `metrics` (appels posés en
   R0, corps remplis en T-E3 et T-E4), et `dispatch.rs` traite **toutes** les variantes de `ui::UiCommand` définies
   en L0. Les lots U ne modifient pas `app`, **sauf U1 pour la traduction des entrées et le branchement de la caméra**
-  (W-1 : `nav_input.rs`, `product_camera.rs`, `product.rs`, `lib.rs`) ; une variante nouvelle de `UiCommand` est une
-  demande à l'orchestrateur.
+  (W-1 : `nav_input.rs`, `product_camera.rs`, `product.rs`, `lib.rs`) **et U2 pour les commandes du temps et la vue
+  de l'interface** (W-3 : `dispatch.rs`, `product.rs`, `product_ui.rs`, `lib.rs`, puis `shell.rs`) ; une variante
+  nouvelle de `UiCommand` est une demande à l'orchestrateur (`JumpUtcConfirmed`, A-4, acceptée le 2026-11-14).
+- Fichiers racine en U2 (W-3) : `Cargo.toml` et `Cargo.lock` par U2e (dépendances d'`ui`) ; `.config/nextest.toml`
+  (test temps réel `at_one_second_per_second_the_selected_state_is_exact` isolé) et `lab/tests/workspace_graph.rs`
+  (dépendances d'`ui`) par le lot U2.
 - Les lots P publient vers le rendu par `world::FrameState` uniquement (contrat figé en L0) ; `bridge.rs` (R1) le
   traduit en `render::RenderFrame`.
 
@@ -185,7 +193,7 @@ Internes (ligne → peut dépendre de) ; toute arête absente est interdite (vé
 | `win-dialog` | — | `windows-sys` 0.52 (fonctionnalités `Win32_Foundation`, `Win32_UI_WindowsAndMessaging`) |
 | `navigation` | `coords`, `model` | `glam` |
 | `i18n` | — | `fluent-bundle`, `unic-langid` |
-| `ui` | `model`, `events`, `data`, `navigation`, `i18n` | `egui`, `serde_json` |
+| `ui` | `model`, `events`, `data`, `navigation`, `i18n` | `egui`, `serde_json`, `egui_commonmark` 0.25 (`default-features = false`, `pulldown_cmark` ; crédits EF-34, U2, W-3) ; dev : `egui_kittest` =0.36.2 (`default-features = false` ; tests d'interface sans fenêtre ni GPU, U2, W-3) |
 | `app` | tous sauf `sim-cli`, `lab`, `procgen` | `winit`, `egui-winit`, `clap`, `log`, `serde_json` ; optionnel : `tracy-client` (`profiling`) |
 | `lab` | `app` (ré-exporte `FrameState`, `ObjectSample`, `ObjectId`, `CategoryId`, `RenderHint`), `render`, `coords`, `sim` (`runner`, `State`) | `clap`, `serde_json`, `glam` |
 

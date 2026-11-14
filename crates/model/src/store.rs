@@ -112,7 +112,8 @@ impl ObjectStore {
     }
 
     /// Remplace (ou ajoute) une grandeur ; la grandeur est validée par la catégorie de l'objet. La provenance est
-    /// celle de `q` : l'événement qui modifie y met `Modified { event, original }`.
+    /// celle de `q` : `Modified { event, original, rule }`, posée par l'événement (`rule: None`, valeur saisie) ou
+    /// par le monde quand une loi recalcule la grandeur (ADR-0024).
     pub fn with_property(
         &self,
         id: ObjectId,

@@ -1,5 +1,7 @@
 # Plan du lot U2 : interface (sélection et panneau, badges, temps, FR / EN, crédits)
 
+**Statut : livré le 2026-11-14, écarts au § 10** (code `e00a001`, barrière 1489/1489).
+
 _solution-architect, 2026-11-14, état du code `3fafec4` (barrière 1392/1392). Exécutant : ui-dev (deux agents au plus,
 tests écrits d'abord et vus en échec), puis une passe `reviewer`. Un sous-lot de physics-dev (U2p) dépend de l'ADR
 proposé [ADR-0024](../adr/0024-provenance-grandeur-recalculee-par-evenement.md). Les amendements de contrat et de
@@ -661,4 +663,26 @@ sélectionnée (panneau ouvert), recherche « sa » ouverte, 64 notices, crédit
 
 ## 10. Écarts à la livraison
 
-_À remplir à la clôture (le code fait foi)._
+_Constatés à la clôture (code `e00a001`, commits `366696a` à `e00a001`, lignes U2 de `docs/SUIVIS.md`) ; le code fait
+foi. Amendements insérés le 2026-11-14 : A-4 à A-9 (corrigés d'après le code), `HostHandle::state_of` (E1),
+`WorldError::JumpDropsChanges` et `Modified { rule }` dans `contrat-api-e1.1.md` (révision 5) ; W-3 et W-4 dans
+`workspace-e1.1.md` §§ 2 à 4 ; notes de livraison dans ADR-0024._
+
+| # | Prévu (§) | Livré |
+|---|---|---|
+| L1 | Barres et panneau latéral (§ 2.1) | Chaque panneau est un `egui::Area` ancré au bord (`ui.rs`, `framed`, ordre `Foreground`), et non un `SidePanel` ou un `TopBottomPanel` : la scène garde toute la fenêtre et reste visible sous les panneaux |
+| L2 | Barre du bas sur une ligne (§ 2.1) | Barre du temps sur **deux lignes** (date, pause, vitesse ; puis saut, retours, progression) |
+| L3 | `state_of` lu une fois par image, `None` sous verrou absorbé par le cache (§ 2.3) | Relecture pendant **4 ms au plus** (`product_ui::read_with_patience`, `STATE_PATIENCE`) avant le cache : 298/300 états exacts à 1 s/s contre 4/300 ; test temps réel `at_one_second_per_second_the_selected_state_is_exact` (`app/tests/host_state_exact.rs`) isolé dans `.config/nextest.toml`. Patience côté `world` (comme `latest_into`) laissée en suivi |
+| L4 | Région affichée par son identifiant (§ 2.3) | Ligne « Région » traduite par la clé `ui-region-<nom>` ; une région nouvelle sans clé affiche l'identifiant brut |
+| L5 | `shell.rs` non modifié (§ 2.8) | Fenêtre du produit à **80 %** du moniteur, centrée horizontalement, **marge haute de 3 %**, hauteur bornée par titre (31 px) + barre des tâches (48 px) × facteur d'échelle ; repli 1600 × 900 si moniteur inconnu ou < 640 × 480 (`shell.rs`, `product_window_size`, `product_window_origin`) |
+| L6 | Confirmation D57 : `JumpUtcConfirmed(dernier texte saisi)`, état « dernier saut demandé » dans `Ui` (§ 2.1, § 2.5, e5) | La notice `world-jump-drops-runtime-objects` porte **`target_tdb_s`** ; son bouton confirme **cette** date, écrite avec des **secondes décimales** (microseconde) pour rester dans la plage ; bouton seulement sur un refus de sévérité **`Warning`** (la notice `Info` de même clé, émise après un saut confirmé, n'en a pas) ; toute commande `JumpUtc`, `JumpUtcConfirmed`, `Rewind`, `Load`, `Submit` ou `Cancel` retire les confirmations en attente. e5 remplacé par les tests `d57_*` de `ui/tests/u2e_panels.rs` et `u2e_d57_stale.rs` |
+| L7 | `WorldError::JumpDropsChanges(JumpLoss)` (code à `3fafec4`) | `JumpDropsChanges { loss, target_tdb_s }` ; argument `target_tdb_s` ajouté (`world/src/{error,host,time_travel}.rs`, hors fichiers du plan) |
+| L8 | Occultation des marqueurs hors lot | Faite dans `render` (`markers::is_occluded`, analytique en f64, exacte à 10⁵ au ; un corps ne masque jamais un point de sa sphère affichée, lunes en échelle ×20), hors plan ; `bridge::markers` et `navigation::pick` ne l'appliquent pas encore (marqueur derrière un limbe cliquable à < 8 px du disque) |
+| L9 | Bornes de date affichées « 1976-01-01 » et « 2076-12-31 » (§ 2.5, d2) | UTC **exact** de la plage TDB, arrondi vers l'intérieur : « 1975-12-31 23:59:14 » à « 2076-12-30 23:58:50 » (chaque borne affichée est acceptée) ; gardé par l'orchestrateur |
+| L10 | `UiCommand::Rewind(t)` → `HostCommand::Rewind(t)` (§ 2.5) | `Rewind(t)` suit la règle de `JumpUtc` (`Jump` hors de l'historique présenté, non fini ignoré) ; années hors 1 à 9999 refusées comme hors plage |
+| L11 | Mesures § 6.1 et § 6.2 | `measurements/u2/README.md` (commit `94eea9a`) : interface 0,53 / 1,01 ms (médiane / p99, panneau), recherche 0,50 / 0,70 ms, crédits ouverts 1,28 / 2,05 ms (≤ 3 ms, consigné) ; ENF-01 statique 170 fps, p99 9,24 ms ; manœuvre 60 s à 1 an/s 171 fps, p99 11,62 ms : **tenus**. Une rotation sur deux jouée (script) ; horloge bridée sur 13 % des images à 1 an/s (CA-80, connu) |
+| L12 | § 6.2 point 3, contrôle de `consumed` complet | **En partie** : clics sur FR, sur un cran et dans la recherche sans sélection ; frappe sans mouvement de caméra ; molette dans la scène. Non joués : glisser et molette sur un panneau, glisser commencé dans la scène et continué sur un panneau |
+| L13 | Fichiers des sous-lots (§ 4), W-4 = `world_{events,massive,contacts}.rs` | En plus : `app/src/shell.rs`, `app/tests/host_state_exact.rs`, `render/src/markers/mod.rs`, `render/src/planet/r1_gpu_tests.rs`, `world/src/{error,host,time_travel}.rs` et cinq tests de `world`, `model/tests/store_and_provenance.rs`, `lab/tests/workspace_graph.rs`, `.config/nextest.toml`, `ui/tests/{kit/mod.rs,u2e_panels.rs,u2e_d57_stale.rs}`, `i18n/locales/*/errors-{data,scenario}.ftl` ; `world_contacts.rs` non modifié (il réécrit le `Change` avant les deux chemins) |
+| L14 | ADR-0024, preuves dans `content` ; loi de fusion « merge » | Preuves dans `world` (et `model`) ; loi `impact-perfect-merge` ; `recorded_quantity` enveloppe toute provenance reçue autre que `Modified` (notes de livraison de l'ADR) |
+| L15 | Clé absente et valeur non finie journalisées par `log::warn!` (§ 2.2, § 2.3) | Non journalisées (`log` absent d'`i18n` et d'`ui`) ; symboles d'unité en constantes de code, clés `ui-unit-*` inutilisées |
+| L16 | Durée 3,5 j ui-dev + 0,5 j physics-dev (§ 4, E12) | Réalisé en une session, le 2026-11-14 |

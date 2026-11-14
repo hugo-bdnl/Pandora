@@ -1,6 +1,8 @@
 # Contrat d'API par crate — E1.1
 
-_Version : 2026-11-13, révision 4 (amendements U1 A-1 à A-3 dans `pandora-navigation`) ; 2026-10-21, révision 3 (ajouts de R0 consignés : `coords`, `render`, `app::Driver`, écart provisoire de `lab` ;
+_Version : 2026-11-14, révision 5 (amendements U2 A-4 à A-9 dans `pandora-ui`, `pandora-app`, `pandora-navigation`,
+`pandora-i18n` ; `HostHandle::state_of`, `clock`, `earliest_tdb_s`, `present_tdb_s` ; `WorldError::JumpDropsChanges` ;
+`Modified { rule }` d'ADR-0024) ; 2026-11-13, révision 4 (amendements U1 A-1 à A-3 dans `pandora-navigation`) ; 2026-10-21, révision 3 (ajouts de R0 consignés : `coords`, `render`, `app::Driver`, écart provisoire de `lab` ;
 révision 2 : corrections de la revue adverse M1 à M11, m1 à m9). Auteur : solution-architect (lot A0, spec 003). Arborescence, propriétaires et dépendances : [workspace-e1.1.md](workspace-e1.1.md)._
 
 Règles :
@@ -143,12 +145,16 @@ pub enum Provenance {
     Derived { model: ModelId, inputs: Vec<DerivedInput> },    // ADR-0020 : Quantity(QuantityRef) | SourceState { object, epoch_tdb_s, source }
     Generated { generator: String, version: u32, seed: u64 },
     Created { event: EventId },
-    Modified { event: EventId, original: std::sync::Arc<Original> },
+    Modified { event: EventId, original: std::sync::Arc<Original>,
+               rule: Option<Box<Provenance>> },             // ADR-0024 : loi de recalcul (Derived, Speculative) posée par le noyau ; None = valeur saisie
     Estimated { model: ModelId },
     Speculative { model: ModelId, reason: MessageKey },
 }
 pub enum BadgeKind { Real, Derived, Generated, Created, Modified, Estimated, Speculative }
 impl Provenance { pub fn badge(&self) -> BadgeKind; pub fn origin(&self) -> Option<&Original>; } // origin : première valeur de la chaîne
+// ADR-0024 : `rule` hors hachage D7 et absente de la forme sérialisée quand elle vaut None (serde skip) ; `is_complete`
+// exige aussi une `rule` complète. `World` (SetProperty, world_events.rs et world_massive.rs, `recorded_quantity`)
+// enveloppe toute provenance reçue autre que `Modified` quand l'objet a déjà la grandeur.
 
 // source.rs
 pub struct Source { pub id: SourceId, pub citation: String, pub url: String, pub retrieved_utc: String, pub licence: String }
@@ -458,7 +464,12 @@ impl HostHandle {
     pub fn notices(&self) -> Vec<HostNotice>;
     pub fn objects(&self) -> ObjectStore;                   // copie Arc, pour l'UI
     pub fn regions(&self) -> Vec<Region>;
-    pub fn state_of(&self, id: ObjectId) -> Option<SelectedState>; // dernier état publié
+    pub fn present_tdb_s(&self) -> (f64, bool);             // instant présenté voulu (horloge de l'hôte), borné ; vrai si borné (UiView::clamped)
+    pub fn clock(&self) -> SimClock;                        // facteur et pause en vigueur (UiView::warp_s_per_s, paused)
+    pub fn state_of(&self, id: ObjectId, t_present_tdb_s: f64) -> Option<(SelectedState, bool)>;
+        // EF-10 : état à la date présentée, lu dans les polynômes de l'image (true) ; repli sur l'instant du monde (false) ;
+        // None si le monde est verrouillé (try_lock) ou l'objet inconnu. app relit au plus 4 ms (read_with_patience).
+    pub fn earliest_tdb_s(&self) -> f64;                    // ancre : plus ancien instant de Rewind (T0 ou dernier saut accepté)
     pub fn snapshot_stats(&self) -> SnapshotStats;          // run.json, CA-30
     pub fn event_log(&self) -> EventLog;                    // P5d : copie du journal (diagnostic, tests) ; attend le verrou
     pub fn stop(self) -> Result<(), WorldError>;
@@ -466,7 +477,12 @@ impl HostHandle {
     /// monde et journal d'avant (ADR-0021 preuve 9) ; le monde reste lisible ensuite. Sans effet si déjà arrêté.
     pub fn shutdown(&mut self) -> Result<(), WorldError>;
 }
-pub enum WorldError { Sim(SimError), Event(EventError), Model(ModelError), Data(DataError), Import(ImportError), Time(TimeError), OutOfRange(f64), /* … variantes P4 à P5c … */ FidelityRefused(FidelityRefusal), Channel }
+pub enum WorldError { Sim(SimError), Event(EventError), Model(ModelError), Data(DataError), Import(ImportError), Time(TimeError), OutOfRange(f64), /* … variantes P4 à P5c … */ FidelityRefused(FidelityRefusal), Channel,
+    JumpDropsChanges { loss: JumpLoss, target_tdb_s: f64 }, // D57, U2 : clé world-jump-drops-runtime-objects, args applied_events,
+}                                                           // pending_events, runtime_objects, target_tdb_s (date visée, format {:e})
+pub struct JumpLoss { pub applied_events: usize, pub pending_events: usize, pub runtime_objects: usize }
+// D57 (U2) : Jump refusé → Rejected avec cette clé (UI : Warning, bouton « Confirmer » vers target_tdb_s) ; JumpConfirmed
+// qui a perdu des changements → Notice (Info) avec la même clé et la date atteinte, sans bouton.
 /// P5d : set-fidelity refusé avant toute écriture (événement Skipped, monde et hachage intacts). Une clé par motif.
 pub enum FidelityRefusal {
     UnknownRegion(RegionId),                          // world-fidelity-unknown-region      (arg region)
@@ -636,7 +652,27 @@ Règles d'usage (amendements A-1 et A-2, plan U1 § 3.3, corrigés d'après le c
   `NavTarget::radius_m` ; `min_altitude_m` (D39) reste calculé sur le rayon réel. Non-traversée, distance
   d'arrivée et altitude suivent donc le corps tel qu'il est dessiné.
 - `MAX_DISTANCE_FROM_SUN_M` est mesurée depuis `pandora_model::galactic::solar_system_origin()` (le Soleil peut
-  être retiré). `picked` reste `None` jusqu'à U2 (`pick.rs`).
+  être retiré).
+- `NavOutput::picked` (A-8, U2) : `Some(Selection::Object(id))` si le clic de l'image touche un corps de l'image
+  **affichée** (pose d'avant le pas et cibles du `update` précédent, `shown_targets` privé ; premier appel : cibles
+  courantes) ; `None` sinon. Un clic dans le vide ne retire pas la sélection ; un clic pendant un vol l'interrompt
+  **et** sélectionne.
+
+**`navigation::pick`** (amendement A-8, U2b ; module public, non réexporté à la racine) :
+
+```rust
+pub const MARKER_THRESHOLD_PX: f64 = 2.0;    // = render::markers::MARKER_THRESHOLD_PX (test d'égalité dans app/src/product_ui.rs)
+pub const MARKER_PICK_RADIUS_PX: f64 = 8.0;  // = render::markers::MARKER_HALF_PX (idem)
+/// Objet sous le clic dans l'image `view`, `None` sinon. `click_px` et `viewport_px` en pixels physiques.
+pub fn pick(view: &CameraView, viewport_px: [u32; 2], click_px: [f32; 2], targets: &[NavTarget]) -> Option<ObjectId>;
+```
+
+Projection et diamètre apparent recopiés en f64 de `render::markers` (`navigation` ne dépend pas de `render`). Priorité :
+(1) les disques de diamètre apparent ≥ `MARKER_THRESHOLD_PX` qui contiennent le clic, le plus proche de la caméra ;
+(2) sinon le centre le plus proche à l'écran parmi ceux à moins de `max(rayon apparent, MARKER_PICK_RADIUS_PX)` ;
+égalité : plus petit `ObjectId`. Cible invalide, derrière la caméra, clic non fini ou fenêtre nulle : ignoré ou `None`.
+`pick` n'applique pas l'occultation des marqueurs (`render::markers::is_occluded`) : un marqueur caché juste derrière
+un limbe reste cliquable à moins de 8 px hors du disque (SUIVIS, revue U2).
 
 **`navigation::search`** (amendement A-3, U1d ; module public, non réexporté à la racine) :
 
@@ -661,18 +697,28 @@ indexé ; requête vide après pliage → aucun résultat. Écritures non latine
 
 ```rust
 pub enum Lang { En, Fr }                                     // défaut En (D09)
-pub struct Catalog { /* deux FluentBundle, langue courante */ }
+pub struct Catalog { /* Arc de deux fluent_bundle::concurrent::FluentBundle (EN, FR), langue courante */ } // Clone
 impl Catalog {
-    pub fn new(lang: Lang) -> Result<Self, I18nError>;       // ressources intégrées par include_str!
-    pub fn with_lang(&self, lang: Lang) -> Self;             // bascule à chaud (EF-33)
+    pub fn new(lang: Lang) -> Result<Self, I18nError>;       // ressources intégrées par include_str!, toutes chargées
+    pub fn with_lang(&self, lang: Lang) -> Self;             // bascule à chaud (EF-33) : copie de l'Arc, rien n'est relu
     pub fn lang(&self) -> Lang;
-    pub fn tr(&self, key: &str, args: &[(&str, Arg<'_>)]) -> String; // clé absente → "⟦key⟧" + journal, jamais de panique
+    pub fn shares_resources_with(&self, other: &Self) -> bool; // U2 : même Arc (preuve de la bascule sans relecture)
+    pub fn tr(&self, key: &str, args: &[(&str, Arg<'_>)]) -> String; // clé absente → "⟦key⟧", jamais de panique (sans journal : `log` absent d'i18n)
 }
 pub enum Arg<'a> { Str(&'a str), Int(i64) }                  // nombres réels formatés par ui::format, pas par Fluent
 pub mod keys;                                                // `pub const X: &str` par clé + `pub const ALL: &[&str]`
 pub fn missing_keys(lang: Lang) -> Vec<&'static str>;        // test de parité EF-33
 pub enum I18nError { Parse { lang: Lang, message: String } }
+impl I18nError { pub fn message_key(&self) -> &'static str; pub fn message_args(&self) -> Vec<(String, String)>; } // A-9 : ui-i18n-parse ; args lang, message
 ```
+
+Amendement A-9 (U2a, 2026-11-14) : `set_use_isolating(false)` sur les deux paquets (sans quoi Fluent entoure chaque
+argument de U+2068 / U+2069). Modules de clés ajoutés : `keys::time` (`time-invalid-date`, `time-before-leap-table`,
+`time-invalid-warp`, ressource `errors-time.ftl`) et `keys::bodies` (`body-<nom anglais en minuscules>` des 14 corps de
+`data/bodies/bodies.json`, ressource `bodies.ftl`) ; `keys::world` porte toutes les clés `world-*` émises hors tests
+par `world` et `app` (30 constantes). Le test `ef33_every_key_produced_by_world_and_app_is_registered` lit
+`crates/{world,app}/src` et échoue sur toute clé `world-`, `time-` ou `ui-` sans constante. Une région nouvelle exige sa
+clé `ui-region-<nom>` (EN, FR) ; sinon l'identifiant brut s'affiche.
 
 `i18n` prend des clés `&str` (`&key.0` pour un `MessageKey`) et reste sans dépendance interne (alternative refusée :
 `model` → `i18n`, qui ferait compiler Fluent dans le noyau). `app` passe `i18n::keys::ALL` à `scenario` pour valider
@@ -690,20 +736,68 @@ pub struct UiView<'a> {
     pub t_tdb_s: f64, pub warp_s_per_s: f64, pub paused: bool, pub scale_mode: ScaleMode, pub camera_mode: CameraModeRequest,
     pub selected: Option<Selection>, pub selected_state: Option<&'a SelectedState>, pub selected_star: Option<StarView<'a>>,
     pub notices: &'a [HostNoticeView], pub credits_markdown: &'a str,
+    // A-5 (U2) :
+    pub earliest_tdb_s: f64,                  // HostHandle::earliest_tdb_s : plus ancien instant de Rewind
+    pub clamped: bool,                        // HostHandle::present_tdb_s().1 : instant borné (simulation en retard)
+    pub replay_fraction: Option<f64>,         // dernier Progress, None hors recalcul ou après 1,0
+    pub selected_state_exact: bool,           // HostHandle::state_of(..).1 ; faux aussi quand l'état vient du cache d'app
+    pub utc_of: fn(f64) -> Option<UtcView>,   // TDB → UTC, fournie par app (app::product_ui::utc_of, enveloppe de world::tdb_s_to_utc)
+    pub g_m3_per_kg_s2: f64,                  // sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2 (CODATA 2022 = 2018) : masse = GM / G
 }
+pub struct UtcView { pub year: i32, pub month: u8, pub day: u8, pub hour: u8, pub minute: u8, pub second: f64 } // A-5
 pub enum UiCommand {
-    SetWarp(f64), Pause(bool), JumpUtc(String), Rewind(f64),
+    SetWarp(f64), Pause(bool), JumpUtc(String),
+    JumpUtcConfirmed(String),                                // A-4 (U2) : saut confirmé (D57), journal et objets ajoutés abandonnés
+    Rewind(f64),
     Submit { kind: String, epoch_tdb_s: f64, payload: serde_json::Value }, Cancel(EventId),
     Select(Option<Selection>), FlyTo(ObjectId), SetCameraMode(CameraModeRequest), SetScaleMode(ScaleMode),
     SetLang(Lang), SetExposureBias(f64), Save(String), Load(String), Quit,
 }
-pub struct Ui { /* Catalog, état des panneaux */ }
+pub struct Ui { /* Catalog, recherche et son index, texte de date, notices fermées, crédits ouverts */ }
 impl Ui {
     pub fn new(catalog: Catalog) -> Self;
     pub fn frame(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand>;
+    pub fn search_text(&self) -> &str;                       // U2 : texte de recherche (gardé à la bascule de langue)
+    pub fn lang(&self) -> Lang;                              // U2 : langue courante du catalogue
 }
-pub mod format; // format_quantity(q, unit, lang) -> String ; badge(Provenance) -> MessageKey (EF-44)
+pub mod format;  // A-6, ci-dessous
+pub mod names;   // U2 : display_name(&Object, &Catalog) -> String ; search_entries(&ObjectStore, &CategoryRegistry, &Catalog) -> Vec<SearchEntry>
+pub mod panels;  // U2 : credits, inspector, notices, search, time, view (modèle pur + dessin egui) ; events, impact_report (U3)
 ```
+
+**`ui::format`** (amendement A-6, U2c) :
+
+```rust
+pub enum DisplayUnit { Kg, Km, Au, KmPerS }
+pub fn format_value(value_si: f64, unit: DisplayUnit, lang: Lang) -> String; // kg : 4 chiffres significatifs, notation ×10ⁿ ;
+                                                                          // km : 1 décimale ; km/s : 3 ; au : 6 chiffres significatifs ; non fini → « — »
+pub fn badge(p: &Provenance) -> &'static str;                             // clé ui-badge-<kind> (EF-44)
+pub fn badge_detail(p: &Provenance, sources: &SourceTable, catalog: &Catalog,
+                    utc_of: fn(f64) -> Option<UtcView>) -> String;        // origine (ENF-24) ; Modified : événement, loi `rule` (ADR-0024), valeur d'origine et source
+```
+
+`format_quantity` (squelette de L0, jamais appelé) est supprimé. FR : virgule décimale et espace fine insécable U+202F
+pour les milliers ; EN : point et virgule. L'inspecteur appelle une variante interne (`detail`) qui nomme les objets
+des entrées `Derived` et connaît l'ancre de l'état ; `badge_detail` nomme les objets par leur numéro (`#n`).
+
+Règles d'usage de l'interface (amendements A-4 et A-5, plan U2 § 3.3, corrigés d'après le code livré le 2026-11-14) :
+
+- Disposition : chaque panneau est un `egui::Area` ancré au bord (recherche en haut à gauche, langue et crédits en haut
+  à droite, notices au centre haut, corps à droite, temps au centre bas sur deux lignes, vue en bas à gauche) ; la
+  scène reste visible sous les panneaux.
+- `UiView::warp_s_per_s` et `paused` sont lus dans `HostHandle::clock()` (autorité de l'hôte), plus dans
+  `DispatchState`. La bascule de langue est faite par `Ui` (même catalogue, autre langue), qui émet `SetLang` pour
+  `DispatchState` ; l'état des panneaux survit.
+- Arguments des notices : un argument dont le nom finit par `_tdb_s` et qui se lit comme un `f64` fini est affiché en
+  date UTC (`utc_of`) ; les autres tels quels. 64 notices au plus (`panels::notices::MAX_VISIBLE`).
+- D57 (A-4) : seule une notice `world-jump-drops-runtime-objects` de sévérité **`Warning`** (refus de l'hôte) porte le
+  bouton « Confirmer le saut » ; il émet `JumpUtcConfirmed` avec la date de **son** argument `target_tdb_s`, écrite
+  `AAAA-MM-JJ hh:mm:ss.ffffff` (secondes décimales : relue par `dispatch`, elle reste dans la plage). La notice `Info`
+  de même clé (saut confirmé qui a perdu des changements) n'a pas de bouton. Toute commande `JumpUtc`,
+  `JumpUtcConfirmed`, `Rewind`, `Load`, `Submit` ou `Cancel` émise ferme les confirmations en attente.
+- Masse affichée : propriété `mass` si présente, sinon `GM / g_m3_per_kg_s2` avec la provenance du GM ; GM d'un
+  barycentre (`horizons_id` 1 à 9) : libellé « masse du système ». État marqué « ≈ » quand `selected_state_exact` est
+  faux.
 
 `ui` dépend de `model` (`SelectedState`, provenance), `events` (`Report`), `data` (`StarRecord`), `navigation`
 (`CameraModeRequest`) et `i18n`, jamais de `world` ni de `sim` (une modification de l'intégrateur ne recompile pas
@@ -711,8 +805,8 @@ l'UI) ; `HostNoticeView` est construit par `app` depuis `HostNotice`.
 
 Conversion dans `app/src/product.rs` (`notice_view`, lot P5d) : clé et arguments relayés tels quels, jamais de texte.
 `Rejected`, `EventSkipped` → `Warning` ; `Fatal` → `Error` ; `Notice` → `Info` ; `Report` → `Info` avec le rapport
-(clé = son titre). `EventApplied`, `Progress`, `Imported`, `Exported` sont ignorées jusqu'à U2/U3 (liste d'événements,
-barre de progression, scénarios).
+(clé = son titre). A-5 (U2) : `EventApplied(id)` → notice `Info` `ui-notice-event-applied` (argument `event`) ;
+`Progress` → `UiView::replay_fraction` (`app::product_ui::progress_after`) ; `Imported`, `Exported` ignorées jusqu'à U4.
 
 ## `pandora-app` (R0, T-E3, T-E4, R1) et `pandora-lab` (R0) — ADR-0017
 
@@ -743,7 +837,33 @@ pub use pandora_model::{CategoryId, ObjectId, RenderHint};
 pub use pandora_render::PresentModeRequest;                 // ajout de R0 ; `driver::{Driver, DriverContext, DriverFrame, DriverInfo}` ré-exportés à la racine
 // Modules publics de R0 (hors contrat de lots suivants) : bridge, cli, dispatch, driver, messages (textes bilingues de démarrage), metrics,
 // orientation, paths, phase_log, png, product (état de démarrage sans Driver), shell.
+// U1 : nav_input, product_camera (W-1). U2 : product_ui (W-3).
 ```
+
+**`app::dispatch`** (amendement A-7, U2d) :
+
+```rust
+pub struct TimeContext { pub present_tdb_s: f64, pub earliest_tdb_s: f64 }     // date présentée, HostHandle::earliest_tdb_s
+pub struct Dispatched { pub state: DispatchState, pub host: Vec<HostCommand>, pub camera: Option<CameraAction>,
+                        pub notices: Vec<HostNoticeView> }                     // refus locaux (Warning), jamais d'ordre dans ce cas
+pub fn dispatch(state: &DispatchState, command: UiCommand, user_dir: &Path, time: &TimeContext) -> Dispatched;
+pub fn parse_utc(text: &str) -> Option<UtcDateTime>;  // « AAAA-MM-JJ hh:mm:ss[.fff] », `T` admis ; seconde dans [0 ; 61[
+```
+
+Routage du temps (Q2 = A) : `JumpUtc(texte)` → format invalide : notice `ui-date-format` ; année hors 1 à 9999, avant
+1972 (`BeforeLeapTable`) ou hors `[RANGE_MIN_TDB_S ; RANGE_MAX_TDB_S]` : `ui-date-out-of-range` (args `date`, `min`,
+`max` en UTC calculés depuis ces constantes : borne basse arrondie à la seconde suivante, haute à la seconde
+précédente, soit « 1975-12-31 23:59:14 » et « 2076-12-30 23:58:50 ») ; date inexistante : `time-invalid-date` ;
+`earliest ≤ t ≤ present` : `HostCommand::Rewind(t)` (journal gardé, D53) ; sinon `HostCommand::Jump(t)`.
+`JumpUtcConfirmed(texte)` → mêmes refus, puis `HostCommand::JumpConfirmed(t)`, jamais un retour arrière.
+`UiCommand::Rewind(t)` suit la même règle (`Jump` hors de l'historique présenté) ; non fini : ignoré. Aucune commande
+de l'interface ne vise ]date présentée ; instant du monde].
+
+**`app::product_ui`** (U2d, fonctions pures appelées par `product.rs`) : `utc_of(f64) -> Option<UtcView>` ;
+`STATE_PATIENCE: Duration` (4 ms) et `read_with_patience(patience, read) -> Option<T>` : `state_of` relu au plus
+4 ms par image (une tentative toujours faite ; `try_lock` côté hôte, le fil physique ne lève pas le pied) ;
+`SelectedCache::resolve(self, selected, fetched) -> (Self, Option<StateEntry>)` : sous verrou, le dernier état du
+**même** objet, marqué non exact ; `progress_after(previous, &HostNotice) -> Option<f64>`.
 
 Ordre de démarrage (`shell.rs`, R0). L'exécutable n'a pas de console (`windows_subsystem = "windows"`) : toute erreur
 de démarrage passe par `win_dialog::show(Error, …)` avec le texte traduit, puis sortie code ≠ 0.

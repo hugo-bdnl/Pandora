@@ -62,3 +62,21 @@ Preuves (physics-dev, sous-lot U2p de `plan-u2.md`) :
   Le GM du **projectile** d'une fusion reste consultable par le rapport d'impact (U3), pas par la provenance de la cible.
 - Réversible : un type et trois sites d'écriture, aucun fichier persistant. Sans acceptation, U2 livre l'option A
   (affichage de la chaîne) et l'écart reste dans `docs/SUIVIS.md`.
+
+## Notes de livraison (lot U2, 2026-11-14, code `e00a001`)
+La décision est inchangée ; le code fait foi sur ces points (le texte ci-dessus, accepté, n'est pas réécrit) :
+- **Nom de la loi de fusion** : le modèle s'appelle `impact-perfect-merge` (`content/src/events/impact.rs`,
+  `MODEL_MERGE`, déjà ce nom à `3fafec4`), et non `"merge"` comme l'écrit le Contexte.
+- **Preuves placées dans `world`** (`content` ne dépend pas de `world`, nécessaire pour appliquer l'événement) :
+  `a_mass_change_keeps_the_original_radius_and_its_source`, `an_extrapolated_star_keeps_the_out_of_domain_rule_and_the_original`,
+  `cancel_restores_the_recomputed_quantities`, `the_state_hash_ignores_the_rule` dans `world/tests/p5c_world.rs` ;
+  `a_merge_keeps_the_target_original_gm` dans `world/tests/p6c_impacts.rs` ; `modified_is_complete_only_if_its_rule_is_complete`
+  dans `model/tests/store_and_provenance.rs`. Affichage : `ef44_a_radius_recomputed_after_a_mass_change_shows_the_event_the_law_and_the_original`
+  (`ui/tests/ca53_badges.rs`).
+- **Sites d'écriture** : une fonction, `world_events::recorded_quantity`, appelée par le chemin ordinaire
+  (`world_events.rs`) et le chemin massif (`world_massive.rs`) ; les contacts (`world_contacts.rs`) réécrivent le
+  `Change` puis passent par ces chemins. Elle enveloppe **toute** provenance reçue autre que `Modified` (le point 2
+  dit `Derived` ou `Speculative` ; aucun événement n'envoie autre chose aujourd'hui).
+- **Sérialisation** : `rule` est omise quand elle vaut `None` (`skip_serializing_if`), d'où des provenances
+  sérialisées identiques pour une valeur saisie.
+- **Reste ouvert** (`docs/SUIVIS.md`) : après une fusion, `rule.inputs` désigne la valeur fusionnée elle-même.

@@ -147,3 +147,6 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   l'ouverture de R3 : parallaxe des étoiles proches au-delà de ~10³ au (Proxima à 1,3 pc, 10⁵ au = 1,5 pc).
 - Revue U2 (seconde passe) : un marqueur caché juste derrière le limbe reste cliquable à moins de 8 px hors du disque
   (`navigation/src/pick.rs:98-101`) ; appliquer `is_occluded` aux candidats marqueurs de `pick`.
+- Docs après U2 (plan § 9) : `budget-performance.md` § 2.1 (ligne `ui` : 0,53 / 1,01 ms mesurés), README des ADR
+  (ADR-0012 précisé par ADR-0024), `c4-*.md` et `sequences.md` ; contrat : `HostHandle::{time_tdb_s, state_hash,
+  set_scenario_config, imported_view}`, `World::jump_to_confirmed`, `render::markers::is_occluded` absents.
