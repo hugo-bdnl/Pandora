@@ -35,6 +35,40 @@ use crate::{AppConfig, paths, phase_log, product};
 
 /// Zone client imposée aux runs de mesure (1920 x 1080).
 pub const MEASURE_CLIENT_SIZE: [u32; 2] = [1920, 1080];
+
+/// Taille intérieure (pixels physiques) quand le moniteur est inconnu.
+const FALLBACK_WINDOW_SIZE: [u32; 2] = [1600, 900];
+
+/// Part de la taille physique du moniteur occupée par la fenêtre du produit : laisse la place de la barre des tâches
+/// et du cadre de la fenêtre (winit ne donne pas la zone de travail). `monitor.size()` est déjà physique : le facteur
+/// d'échelle est pris en compte.
+const WINDOW_MONITOR_FRACTION: f64 = 0.8;
+
+/// Taille intérieure initiale de la fenêtre du produit pour un moniteur de `monitor_px` pixels physiques.
+pub fn product_window_size(monitor_px: Option<[u32; 2]>) -> [u32; 2] {
+    monitor_px.map_or(FALLBACK_WINDOW_SIZE, |[w, h]| {
+        let part = |v: u32| ((f64::from(v) * WINDOW_MONITOR_FRACTION).floor() as u32).max(1);
+        [part(w), part(h)]
+    })
+}
+
+/// Coin haut gauche (pixels physiques) qui centre une fenêtre de `window_px` sur un moniteur placé en `monitor_pos_px`
+/// et de taille `monitor_px` : sans lui, le système peut placer la fenêtre assez bas pour que la barre des tâches en
+/// cache le bas.
+pub fn product_window_origin(
+    monitor_pos_px: [i32; 2],
+    monitor_px: [u32; 2],
+    window_px: [u32; 2],
+) -> [i32; 2] {
+    let centre = |pos: i32, outer: u32, inner: u32| {
+        let margin = (i64::from(outer) - i64::from(inner)).max(0) / 2;
+        i32::try_from(i64::from(pos) + margin).unwrap_or(pos)
+    };
+    [
+        centre(monitor_pos_px[0], monitor_px[0], window_px[0]),
+        centre(monitor_pos_px[1], monitor_px[1], window_px[1]),
+    ]
+}
 /// Marge murale (s) ajoutée à `warmup + duration` avant d'abandonner un run de mesure bloqué.
 pub const STARTUP_GRACE_S: f64 = 30.0;
 
@@ -351,7 +385,20 @@ impl App {
                 ))
                 .with_resizable(false)
         } else {
-            attributes.with_inner_size(PhysicalSize::new(1600, 900))
+            let monitor = event_loop
+                .primary_monitor()
+                .or_else(|| event_loop.available_monitors().next());
+            let monitor_px = monitor.as_ref().map(|m| [m.size().width, m.size().height]);
+            let [width, height] = product_window_size(monitor_px);
+            let attributes = attributes.with_inner_size(PhysicalSize::new(width, height));
+            match (monitor.as_ref(), monitor_px) {
+                (Some(m), Some(size)) => {
+                    let pos = m.position();
+                    let [x, y] = product_window_origin([pos.x, pos.y], size, [width, height]);
+                    attributes.with_position(winit::dpi::PhysicalPosition::new(x, y))
+                }
+                _ => attributes,
+            }
         };
         phase_log::enter("window");
         let window =
@@ -645,6 +692,32 @@ pub fn run_json(m: &RunMeta<'_>) -> serde_json::Value {
 mod tests {
     use super::*;
     use std::cell::RefCell;
+
+    #[test]
+    fn the_product_window_fits_the_usable_area_of_the_monitor() {
+        // 1920 x 1080 physiques, barre des tâches de 48 px et titre de 31 px : l'extérieur doit tenir dans 1032.
+        let [w, h] = product_window_size(Some([1920, 1080]));
+        assert_eq!([w, h], [1536, 864]);
+        assert!(h + 31 <= 1080 - 48, "{h}");
+        // Échelle 150 % sur 2560 x 1440 : la taille physique du moniteur suffit, aucun facteur n'est rajouté.
+        assert_eq!(product_window_size(Some([2560, 1440])), [2048, 1152]);
+        assert_eq!(product_window_size(None), [1600, 900]);
+        assert_eq!(product_window_size(Some([0, 0])), [1, 1], "jamais nulle");
+        assert_eq!(
+            product_window_origin([0, 0], [1920, 1080], [1536, 864]),
+            [192, 108],
+            "centrée : le bas (108 + 864 + titre) reste au-dessus d'une barre des tâches de 48 px"
+        );
+        assert_eq!(
+            product_window_origin([1920, 0], [1920, 1080], [1536, 864]),
+            [2112, 108]
+        );
+        assert_eq!(
+            product_window_origin([0, 0], [800, 600], [1600, 900]),
+            [0, 0],
+            "jamais hors du moniteur à gauche ou en haut"
+        );
+    }
 
     fn config(force_no_adapter: bool, root: Option<PathBuf>) -> AppConfig {
         AppConfig {

@@ -20,7 +20,7 @@ ui-row-mass-system = Masse du système
 ui-row-radius = Rayon
 ui-row-speed = Vitesse héliocentrique
 ui-row-distance-sun = Distance au Soleil
-ui-region-name = Région { $region }
+ui-region-solar-system = Système solaire
 ui-value-unavailable = —
 ui-state-approximate = État approché : la dernière image publiée, pas la date affichée exacte.
 

@@ -24,8 +24,8 @@ pub const ROW_MASS_SYSTEM: &str = "ui-row-mass-system";
 pub const ROW_RADIUS: &str = "ui-row-radius";
 pub const ROW_SPEED: &str = "ui-row-speed";
 pub const ROW_DISTANCE_SUN: &str = "ui-row-distance-sun";
-/// Arguments : `region`.
-pub const REGION_NAME: &str = "ui-region-name";
+/// Nom d'une région : `ui-region-<nom>` si la clé existe, le nom brut sinon (comme `ui-model-<id>`).
+pub const REGION_SOLAR_SYSTEM: &str = "ui-region-solar-system";
 pub const VALUE_UNAVAILABLE: &str = "ui-value-unavailable";
 pub const STATE_APPROXIMATE: &str = "ui-state-approximate";
 
@@ -177,7 +177,7 @@ pub const ALL: &[&str] = &[
     ROW_RADIUS,
     ROW_SPEED,
     ROW_DISTANCE_SUN,
-    REGION_NAME,
+    REGION_SOLAR_SYSTEM,
     VALUE_UNAVAILABLE,
     STATE_APPROXIMATE,
     BADGE_REAL,

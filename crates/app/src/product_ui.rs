@@ -2,6 +2,8 @@
 //! de l'objet sélectionné (le panneau ne doit pas clignoter quand l'hôte tient le verrou) et progression d'un recalcul.
 //! `product.rs` les appelle ; rien ici ne touche l'hôte.
 
+use std::time::{Duration, Instant};
+
 use pandora_model::{ObjectId, SelectedState, Selection};
 use pandora_ui::UtcView;
 use pandora_world::HostNotice;
@@ -20,6 +22,25 @@ pub fn utc_of(t_tdb_s: f64) -> Option<UtcView> {
         minute: utc.minute,
         second: utc.second,
     })
+}
+
+/// Attente maximale de l'état de l'objet sélectionné : celle que l'hôte accorde à l'image (`PRESENTER_PATIENCE`).
+pub const STATE_PATIENCE: Duration = Duration::from_millis(4);
+
+/// Relit `read` jusqu'à ce qu'il rende une valeur, au plus `patience`. `HostHandle::state_of` ne prend le verrou du
+/// monde que par `try_lock` : à 1 s/s le fil de simulation le tient presque toujours, et une seule tentative par image
+/// laissait l'état « approché » en permanence. Une première tentative est toujours faite, même avec `patience` nulle.
+pub fn read_with_patience<T>(patience: Duration, mut read: impl FnMut() -> Option<T>) -> Option<T> {
+    let begun = Instant::now();
+    loop {
+        if let Some(value) = read() {
+            return Some(value);
+        }
+        if begun.elapsed() >= patience {
+            return None;
+        }
+        std::thread::yield_now();
+    }
 }
 
 /// Dernier état connu de l'objet sélectionné. Valeur immuable : `resolve` rend le cache suivant.
@@ -125,6 +146,25 @@ mod tests {
         assert!(shown.is_none());
         let (_, shown) = cache.resolve(sel(3), None);
         assert!(shown.is_none());
+    }
+
+    #[test]
+    fn a_busy_lock_is_retried_within_the_patience_then_given_up() {
+        let mut calls = 0;
+        let got = read_with_patience(Duration::from_secs(1), || {
+            calls += 1;
+            (calls == 3).then_some(calls)
+        });
+        assert_eq!(got, Some(3), "le verrou libéré à la 3e tentative est pris");
+        let mut calls = 0;
+        let got: Option<u32> = read_with_patience(Duration::ZERO, || {
+            calls += 1;
+            None
+        });
+        assert_eq!((got, calls), (None, 1), "une tentative au moins, pas plus");
+        let begun = Instant::now();
+        let none: Option<u32> = read_with_patience(Duration::from_millis(20), || None);
+        assert!(none.is_none() && begun.elapsed() < Duration::from_millis(500));
     }
 
     fn progress(f: f64) -> HostNotice {

@@ -164,3 +164,33 @@ fn no_selection_or_unknown_object_gives_no_panel() {
     let unknown = pandora_model::ObjectId(999_999);
     assert!(inspector::rows(&scene.view(Some(unknown), None, true), &c).is_none());
 }
+
+fn region_row(scene: &Scene, lang: Lang) -> String {
+    let c = catalog(lang);
+    inspector::rows(&scene.view_of(scene.earth()), &c)
+        .expect("panneau")
+        .region
+}
+
+fn scene_in_region(name: &str) -> Scene {
+    let mut scene = Scene::reference();
+    scene.regions[0].name = name.to_owned();
+    scene
+}
+
+#[test]
+fn ef10_the_region_row_shows_a_translated_name_not_the_raw_identifier() {
+    let scene = scene_in_region("solar-system");
+    assert_eq!(region_row(&scene, Lang::En), "Solar system");
+    assert_eq!(region_row(&scene, Lang::Fr), "Système solaire");
+}
+
+#[test]
+fn ef10_an_unknown_region_falls_back_to_its_identifier_without_a_placeholder() {
+    let scene = scene_in_region("andromeda-x");
+    for lang in [Lang::En, Lang::Fr] {
+        let text = region_row(&scene, lang);
+        assert_eq!(text, "andromeda-x");
+        assert!(!text.contains('⟦'));
+    }
+}

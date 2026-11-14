@@ -36,7 +36,9 @@ use crate::product_camera::{
     held_altitude_m, nav_targets, provisional_view, shown_camera_mode, start_view, started_after,
     warn_invalid_once,
 };
-use crate::product_ui::{SelectedCache, progress_after, utc_of};
+use crate::product_ui::{
+    STATE_PATIENCE, SelectedCache, progress_after, read_with_patience, utc_of,
+};
 use crate::shell::{FrameSource, SourceFrame};
 
 /// 2026-01-01 00:00:00 TDB en secondes depuis J2000 TDB : date de départ (époque de la scène `r1` du prototype).
@@ -289,7 +291,9 @@ impl ProductSource {
         let clock = host.clock();
         let earliest_tdb_s = host.earliest_tdb_s();
         let fetched = match next_state.selected {
-            Some(pandora_model::Selection::Object(id)) => host.state_of(id, shown_tdb_s),
+            Some(pandora_model::Selection::Object(id)) => {
+                read_with_patience(STATE_PATIENCE, || host.state_of(id, shown_tdb_s))
+            }
             _ => None,
         };
         let (cache, selected) =

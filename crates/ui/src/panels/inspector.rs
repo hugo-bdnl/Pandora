@@ -111,10 +111,8 @@ fn region_text(region: Option<&Region>, catalog: &Catalog) -> String {
     region.map_or_else(
         || MISSING.to_owned(),
         |r| {
-            catalog.tr(
-                ui::REGION_NAME,
-                &[("region", pandora_i18n::Arg::Str(&r.name))],
-            )
+            translate_if_known(catalog, &format!("ui-region-{}", r.name))
+                .unwrap_or_else(|| r.name.clone())
         },
     )
 }

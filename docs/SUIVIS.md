@@ -133,3 +133,9 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   `Speculative` ; aucun événement n'envoie autre chose aujourd'hui) ; `rule.inputs` d'une fusion désigne la valeur
   fusionnée, à clarifier à l'affichage (U2e) ; commentaire `model/src/store.rs:115` à mettre à jour ; tests de l'ADR
   placés dans `world` (dépendances).
+- U2 (captures) : `state_of` ne prend le verrou du monde que par `try_lock` ; l'app réessaie 4 ms
+  (`read_with_patience`), sans faire lever le pied au fil physique. À faire côté `world` : patience comme
+  `latest_into` (`presenter_waiting`) ou état rendu avec l'image ; coût par image à vérifier en U2f.
+- U2 : chaque nouvelle région exige sa clé `ui-region-<nom>` (EN, FR) ; sinon l'identifiant brut s'affiche.
+- Barrière : `p5b_world::the_host_brings_the_clock_to_te_after_a_massive_event` a échoué une fois sous charge
+  (2026-11-14), vert seul et à la passe suivante ; à isoler dans `.config/nextest.toml` si cela se reproduit.

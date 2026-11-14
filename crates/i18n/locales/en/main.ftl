@@ -20,7 +20,7 @@ ui-row-mass-system = System mass
 ui-row-radius = Radius
 ui-row-speed = Heliocentric speed
 ui-row-distance-sun = Distance to the Sun
-ui-region-name = Region { $region }
+ui-region-solar-system = Solar system
 ui-value-unavailable = —
 ui-state-approximate = Approximate state: the last published image, not the exact displayed date.
 
