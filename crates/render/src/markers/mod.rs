@@ -17,7 +17,7 @@ use bytemuck::{Pod, Zeroable};
 use pandora_coords::{CameraView, UniversePos};
 
 use crate::device::{DEPTH_FORMAT, GpuContext};
-use crate::frame::MarkerDraw;
+use crate::frame::{BodyDraw, MarkerDraw, displayed_radius_m};
 use crate::pass::{FrameInputs, PassResult, TargetFormats, with_validation_scope};
 use crate::planet::view::{ViewBinding, ViewUniform};
 
@@ -79,6 +79,38 @@ pub fn needs_marker(
     let in_front =
         (camera.orientation.conjugate() * UniversePos::delta_m(camera.position, position)).z < 0.0;
     in_front && apparent_diameter_px(camera, position, radius_m, height_px) < MARKER_THRESHOLD_PX
+}
+
+/// Vrai si le point `position` est caché par un corps dessiné plus proche : le segment caméra-point traverse la sphère
+/// de rayon AFFICHÉ (`displayed_radius_m`, échelle comprise, comme la passe `planets`) d'un corps autre que celui du
+/// marqueur. Le corps du marqueur est celui dont le centre est exactement `position` (même état de simulation, mêmes
+/// bits) : il ne se masque pas lui-même. Analytique en f64 : la distance transversale est calculée par soustraction
+/// vectorielle (erreur ~1 m à 10^5 au) et non par `d^2 - s^2` (erreur ~10^16 m^2 contre `R^2` = 4 x 10^13 m^2 pour la Terre).
+pub fn is_occluded(
+    camera: &CameraView,
+    position: UniversePos,
+    bodies: &[BodyDraw],
+    radius_scale: f64,
+) -> bool {
+    let to_point = UniversePos::delta_m(camera.position, position);
+    let distance = to_point.length();
+    if distance <= 0.0 {
+        return false;
+    }
+    let along = to_point / distance;
+    bodies.iter().filter(|b| b.position != position).any(|b| {
+        let to_body = UniversePos::delta_m(camera.position, b.position);
+        let s = to_body.dot(along);
+        if s <= 0.0 {
+            return false;
+        }
+        let radius = displayed_radius_m(b.radius_m, radius_scale, to_body.length());
+        let transverse_sq = (to_body - along * s).length_squared();
+        if transverse_sq >= radius * radius {
+            return false;
+        }
+        s - (radius * radius - transverse_sq).sqrt() < distance
+    })
 }
 
 /// Indice du marqueur le plus proche de `click_px` à moins de `radius_px` pixels (le sélectionné a un glyphe plus
@@ -213,6 +245,9 @@ impl MarkersRenderer {
             let Some(p) = project_to_px(&f.camera, marker.position, size_px) else {
                 continue;
             };
+            if is_occluded(&f.camera, marker.position, f.bodies, f.radius_scale) {
+                continue;
+            }
             let half = if marker.selected {
                 SELECTED_HALF_PX
             } else {
@@ -354,6 +389,59 @@ mod tests {
             pick_marker(&markers, &cam, [1920, 1080], [100.0, 100.0], 8.0),
             None
         );
+    }
+
+    fn sphere(x: f64, y: f64, radius_m: f64) -> BodyDraw {
+        BodyDraw {
+            key: 1,
+            position: pos(x, y, 0.0),
+            radius_m,
+            orientation: glam::DQuat::IDENTITY,
+            material: crate::frame::MaterialKey("earth".to_owned()),
+        }
+    }
+
+    #[test]
+    fn a_marker_behind_a_nearer_disc_is_hidden_and_one_in_front_or_beside_is_not() {
+        // Caméra à l'origine regardant -X ; Terre (6 371 km) à 400 km d'altitude : centre à 6 771 km.
+        let cam = camera();
+        let earth = [sphere(-6.771e6, 0.0, 6.371e6)];
+        let hidden = |x: f64, y: f64| is_occluded(&cam, pos(x, y, 0.0), &earth, 1.0);
+        assert!(hidden(-1.5e11, 0.0), "derrière le disque, au centre");
+        assert!(
+            hidden(-1.5e11, 1.0e11),
+            "derrière le disque, 33 degres : sous le limbe (70 degres)"
+        );
+        assert!(!hidden(-1.5e11, 2.0e12), "hors du disque (85 degres)");
+        assert!(
+            !hidden(-3.0e5, 0.0),
+            "devant la Terre (entre la caméra et la surface)"
+        );
+        assert!(!hidden(1.0e11, 0.0), "derrière la caméra");
+    }
+
+    #[test]
+    fn a_marker_never_hides_behind_its_own_body_and_the_scale_is_the_displayed_one() {
+        let cam = camera();
+        let earth = [sphere(-6.771e6, 0.0, 6.371e6)];
+        assert!(!is_occluded(&cam, pos(-6.771e6, 0.0, 0.0), &earth, 1.0));
+        // Corps de 1 m à 1e9 m : un point derrière, à 1e-7 rad de l'axe, n'est caché qu'à l'échelle x1e4 (rayon 1e4 m).
+        let small = [sphere(-1.0e9, 0.0, 1.0)];
+        let behind = pos(-2.0e9, 2.0e2, 0.0);
+        assert!(!is_occluded(&cam, behind, &small, 1.0));
+        assert!(is_occluded(&cam, behind, &small, 1.0e4));
+    }
+
+    #[test]
+    fn occlusion_stays_exact_at_1e5_au() {
+        // Caméra à 1,494e16 m de la Terre (R = 6,371e6 m) : le rayon angulaire est 4,26e-10 rad. Un point à 2e-10 rad
+        // de l'axe, derrière, est caché ; à 8e-10 rad il ne l'est pas.
+        let d = 1.494e16;
+        let cam = camera();
+        let earth = [sphere(-d, 0.0, 6.371e6)];
+        let angle = |a: f64| pos(-2.0 * d, 2.0 * d * a, 0.0);
+        assert!(is_occluded(&cam, angle(2.0e-10), &earth, 1.0));
+        assert!(!is_occluded(&cam, angle(8.0e-10), &earth, 1.0));
     }
 
     #[test]

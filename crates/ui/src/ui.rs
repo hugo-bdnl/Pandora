@@ -96,8 +96,6 @@ pub struct Ui {
     search_query: String,
     search_cache: SearchCache,
     date_text: String,
-    /// Dernier texte de date envoyé (`JumpUtc` ou `JumpUtcConfirmed`) : sert à la confirmation D57.
-    last_jump_text: Option<String>,
     dismissed: Vec<HostNoticeView>,
     credits_open: bool,
     credits_cache: CommonMarkCache,
@@ -128,7 +126,6 @@ impl Ui {
             search_query: String::new(),
             search_cache: SearchCache::new(),
             date_text: String::new(),
-            last_jump_text: None,
             dismissed: Vec::new(),
             credits_open: false,
             credits_cache: CommonMarkCache::default(),
@@ -168,17 +165,30 @@ impl Ui {
                 &self.catalog,
             );
         }
-        self.remember_jump(&commands);
+        self.retire_stale_confirmations(&commands, view);
         commands
     }
 
-    fn remember_jump(&mut self, commands: &[UiCommand]) {
-        let last = commands.iter().rev().find_map(|c| match c {
-            UiCommand::JumpUtc(text) | UiCommand::JumpUtcConfirmed(text) => Some(text),
-            _ => None,
+    /// D57 : un saut ou un retour arrière émis rend obsolètes les confirmations en attente (elles visaient une
+    /// date que l'utilisateur a depuis quittée) : leurs notices sont fermées. Une notice de refus identique arrivée
+    /// ensuite reste visible (la fermeture ne masque que les occurrences déjà présentes).
+    fn retire_stale_confirmations(&mut self, commands: &[UiCommand], view: &UiView<'_>) {
+        let moves = commands.iter().any(|c| {
+            matches!(
+                c,
+                UiCommand::JumpUtc(_) | UiCommand::JumpUtcConfirmed(_) | UiCommand::Rewind(_)
+            )
         });
-        if let Some(text) = last {
-            self.last_jump_text = Some(text.clone());
+        if moves {
+            let visible = notices::visible_indices(view.notices, &self.dismissed);
+            let pending = notices::pending_confirmations(view.notices);
+            self.dismissed.extend(
+                visible
+                    .into_iter()
+                    .map(|i| &view.notices[i])
+                    .filter(|n| pending.contains(n))
+                    .cloned(),
+            );
         }
     }
 
@@ -234,12 +244,7 @@ impl Ui {
     }
 
     fn notices_panel(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
-        let rows = notices::rows(
-            view,
-            &self.dismissed,
-            &self.catalog,
-            self.last_jump_text.as_deref(),
-        );
+        let rows = notices::rows(view, &self.dismissed, &self.catalog);
         if rows.is_empty() {
             return Vec::new();
         }

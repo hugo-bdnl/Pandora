@@ -703,6 +703,7 @@ fn p15_jump_without_confirmation_names_the_loss_and_a_confirmed_jump_clears_the_
             ("applied_events".to_owned(), "2".to_owned()),
             ("pending_events".to_owned(), "1".to_owned()),
             ("runtime_objects".to_owned(), "1".to_owned()),
+            ("target_tdb_s".to_owned(), format!("{target:e}")),
         ]
     );
     assert_eq!(
@@ -797,6 +798,13 @@ fn p15b_the_host_rejects_an_unconfirmed_jump_and_executes_a_confirmed_one() {
             .1
             .contains(&("applied_events".to_owned(), "1".to_owned()))
     );
+    assert!(
+        rejected
+            .1
+            .contains(&("target_tdb_s".to_owned(), format!("{target:e}"))),
+        "la notice porte la date visée : {:?}",
+        rejected.1
+    );
     assert_eq!(host.state_hash(), hash, "monde inchangé");
     assert!(
         !seen
@@ -811,14 +819,15 @@ fn p15b_the_host_rejects_an_unconfirmed_jump_and_executes_a_confirmed_one() {
             .iter()
             .any(|n| matches!(n, HostNotice::Rejected { .. }))
     );
-    let key = seen
+    let (key, args) = seen
         .iter()
         .find_map(|n| match n {
-            HostNotice::Notice { key, .. } => Some(key.0.to_string()),
+            HostNotice::Notice { key, args } => Some((key.0.to_string(), args.clone())),
             _ => None,
         })
         .unwrap();
     assert_eq!(key, "world-jump-drops-runtime-objects");
+    assert!(args.contains(&("target_tdb_s".to_owned(), format!("{target:e}"))));
     assert_eq!(host.earliest_tdb_s(), target);
     // Le monde saute sans plus rien perdre : un second saut n'a besoin d'aucune confirmation.
     host.send(HostCommand::Jump(t(400.0))).unwrap();

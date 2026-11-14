@@ -6,7 +6,7 @@ use pandora_i18n::keys::{ui, world};
 use pandora_i18n::{Arg, Catalog};
 
 use crate::command::UiCommand;
-use crate::format::shown_date;
+use crate::format::{shown_date, utc_text};
 use crate::ui::{HostNoticeView, NoticeSeverity, UiView};
 
 /// Nombre maximal de notices affichées.
@@ -56,6 +56,15 @@ pub fn visible_indices(notices: &[HostNoticeView], dismissed: &[HostNoticeView])
         .collect()
 }
 
+/// Confirmations D57 en attente parmi `notices` : un autre saut ou retour arrière les rend obsolètes.
+pub fn pending_confirmations(notices: &[HostNoticeView]) -> Vec<HostNoticeView> {
+    notices
+        .iter()
+        .filter(|n| n.key.0 == world::JUMP_DROPS_RUNTIME_OBJECTS)
+        .cloned()
+        .collect()
+}
+
 /// Fermetures encore utiles : celles dont une notice de l'hôte existe toujours (les autres ont été évincées).
 pub fn prune(dismissed: &[HostNoticeView], notices: &[HostNoticeView]) -> Vec<HostNoticeView> {
     let mut pool = notices.to_vec();
@@ -89,12 +98,20 @@ fn severity_label(severity: &NoticeSeverity, catalog: &Catalog) -> String {
     catalog.tr(key, &[])
 }
 
-fn row(
-    notice: &HostNoticeView,
-    view: &UiView<'_>,
-    catalog: &Catalog,
-    last_jump_text: Option<&str>,
-) -> NoticeRow {
+/// Nom de l'argument qui porte la date visée par un saut refusé (D57).
+const JUMP_TARGET_ARG: &str = "target_tdb_s";
+
+/// Ordre de saut confirmé vers la date visée PAR CETTE notice (jamais vers un autre saut saisi depuis).
+fn confirm_command(notice: &HostNoticeView, view: &UiView<'_>) -> Option<UiCommand> {
+    if notice.key.0 != world::JUMP_DROPS_RUNTIME_OBJECTS {
+        return None;
+    }
+    let (_, value) = notice.args.iter().find(|(n, _)| n == JUMP_TARGET_ARG)?;
+    let t = value.trim().parse::<f64>().ok().filter(|t| t.is_finite())?;
+    utc_text(t, view.utc_of).map(UiCommand::JumpUtcConfirmed)
+}
+
+fn row(notice: &HostNoticeView, view: &UiView<'_>, catalog: &Catalog) -> NoticeRow {
     let shown: Vec<(String, String)> = notice
         .args
         .iter()
@@ -104,14 +121,11 @@ fn row(
         .iter()
         .map(|(name, value)| (name.as_str(), Arg::Str(value)))
         .collect();
-    let confirm = (notice.key.0 == world::JUMP_DROPS_RUNTIME_OBJECTS)
-        .then_some(last_jump_text)
-        .flatten()
-        .map(|text| ConfirmOffer {
-            label: catalog.tr(ui::TIME_CONFIRM_JUMP, &[]),
-            hint: catalog.tr(ui::TIME_CONFIRM_JUMP_HINT, &[]),
-            command: UiCommand::JumpUtcConfirmed(text.to_owned()),
-        });
+    let confirm = confirm_command(notice, view).map(|command| ConfirmOffer {
+        label: catalog.tr(ui::TIME_CONFIRM_JUMP, &[]),
+        hint: catalog.tr(ui::TIME_CONFIRM_JUMP_HINT, &[]),
+        command,
+    });
     NoticeRow {
         notice: notice.clone(),
         severity_label: severity_label(&notice.severity, catalog),
@@ -120,19 +134,13 @@ fn row(
     }
 }
 
-/// Lignes du bandeau, la plus récente en premier, `MAX_VISIBLE` au plus. `dismissed` : notices fermées ;
-/// `last_jump_text` : dernier texte de date saisi (confirmation D57).
-pub fn rows(
-    view: &UiView<'_>,
-    dismissed: &[HostNoticeView],
-    catalog: &Catalog,
-    last_jump_text: Option<&str>,
-) -> Vec<NoticeRow> {
+/// Lignes du bandeau, la plus récente en premier, `MAX_VISIBLE` au plus. `dismissed` : notices fermées.
+pub fn rows(view: &UiView<'_>, dismissed: &[HostNoticeView], catalog: &Catalog) -> Vec<NoticeRow> {
     visible_indices(view.notices, dismissed)
         .into_iter()
         .rev()
         .take(MAX_VISIBLE)
-        .map(|index| row(&view.notices[index], view, catalog, last_jump_text))
+        .map(|index| row(&view.notices[index], view, catalog))
         .collect()
 }
 

@@ -44,29 +44,60 @@ const FALLBACK_WINDOW_SIZE: [u32; 2] = [1600, 900];
 /// d'échelle est pris en compte.
 const WINDOW_MONITOR_FRACTION: f64 = 0.8;
 
-/// Taille intérieure initiale de la fenêtre du produit pour un moniteur de `monitor_px` pixels physiques.
-pub fn product_window_size(monitor_px: Option<[u32; 2]>) -> [u32; 2] {
-    monitor_px.map_or(FALLBACK_WINDOW_SIZE, |[w, h]| {
-        let part = |v: u32| ((f64::from(v) * WINDOW_MONITOR_FRACTION).floor() as u32).max(1);
-        [part(w), part(h)]
-    })
+/// Taille minimale plausible d'un moniteur (pixels physiques) : en dessous, la mesure est jugée fausse (moniteur
+/// virtuel ou de taille nulle) et le repli est utilisé.
+const MIN_MONITOR_SIZE: [u32; 2] = [640, 480];
+
+/// Marge entre le haut du moniteur et le haut de la fenêtre, part de la hauteur du moniteur.
+const WINDOW_TOP_MARGIN_FRACTION: f64 = 0.03;
+
+/// Hauteur du titre de la fenêtre et de la barre des tâches (pixels physiques à l'échelle 1) : winit ne donne pas la
+/// zone de travail, ces valeurs de Windows 11 servent à garder le bas de la fenêtre visible.
+const TITLE_BAR_PX: f64 = 31.0;
+const TASKBAR_PX: f64 = 48.0;
+
+/// Marge haute (pixels physiques) entre le haut du moniteur et celui de la fenêtre.
+fn window_top_margin_px(monitor_height_px: u32) -> u32 {
+    (f64::from(monitor_height_px) * WINDOW_TOP_MARGIN_FRACTION).floor() as u32
 }
 
-/// Coin haut gauche (pixels physiques) qui centre une fenêtre de `window_px` sur un moniteur placé en `monitor_pos_px`
-/// et de taille `monitor_px` : sans lui, le système peut placer la fenêtre assez bas pour que la barre des tâches en
-/// cache le bas.
+/// Taille intérieure initiale de la fenêtre du produit pour un moniteur de `monitor_px` pixels physiques et un
+/// facteur d'échelle `scale` (le titre et la barre des tâches grandissent avec lui). Moniteur inconnu ou plus petit
+/// que [`MIN_MONITOR_SIZE`] : [`FALLBACK_WINDOW_SIZE`].
+pub fn product_window_size(monitor_px: Option<[u32; 2]>, scale: f64) -> [u32; 2] {
+    let Some([w, h]) =
+        monitor_px.filter(|[w, h]| *w >= MIN_MONITOR_SIZE[0] && *h >= MIN_MONITOR_SIZE[1])
+    else {
+        return FALLBACK_WINDOW_SIZE;
+    };
+    let scale = if scale.is_finite() && scale >= 1.0 {
+        scale
+    } else {
+        1.0
+    };
+    let part = |v: u32| (f64::from(v) * WINDOW_MONITOR_FRACTION).floor();
+    let room =
+        f64::from(h) - f64::from(window_top_margin_px(h)) - (TITLE_BAR_PX + TASKBAR_PX) * scale;
+    let height = part(h).min(room.floor()).max(1.0);
+    [part(w) as u32, height as u32]
+}
+
+/// Coin haut gauche (pixels physiques) d'une fenêtre de `window_px` sur un moniteur placé en `monitor_pos_px` et de
+/// taille `monitor_px` : centrée horizontalement, le haut à une petite marge fixe du bord haut. Centrée verticalement,
+/// elle laissait le bas sous la barre des tâches dès l'échelle 140 %.
 pub fn product_window_origin(
     monitor_pos_px: [i32; 2],
     monitor_px: [u32; 2],
     window_px: [u32; 2],
 ) -> [i32; 2] {
-    let centre = |pos: i32, outer: u32, inner: u32| {
-        let margin = (i64::from(outer) - i64::from(inner)).max(0) / 2;
-        i32::try_from(i64::from(pos) + margin).unwrap_or(pos)
-    };
+    let shifted = |pos: i32, margin: i64| i32::try_from(i64::from(pos) + margin).unwrap_or(pos);
+    let side = (i64::from(monitor_px[0]) - i64::from(window_px[0])).max(0) / 2;
     [
-        centre(monitor_pos_px[0], monitor_px[0], window_px[0]),
-        centre(monitor_pos_px[1], monitor_px[1], window_px[1]),
+        shifted(monitor_pos_px[0], side),
+        shifted(
+            monitor_pos_px[1],
+            i64::from(window_top_margin_px(monitor_px[1])),
+        ),
     ]
 }
 /// Marge murale (s) ajoutée à `warmup + duration` avant d'abandonner un run de mesure bloqué.
@@ -389,7 +420,8 @@ impl App {
                 .primary_monitor()
                 .or_else(|| event_loop.available_monitors().next());
             let monitor_px = monitor.as_ref().map(|m| [m.size().width, m.size().height]);
-            let [width, height] = product_window_size(monitor_px);
+            let scale = monitor.as_ref().map_or(1.0, |m| m.scale_factor());
+            let [width, height] = product_window_size(monitor_px, scale);
             let attributes = attributes.with_inner_size(PhysicalSize::new(width, height));
             match (monitor.as_ref(), monitor_px) {
                 (Some(m), Some(size)) => {
@@ -694,28 +726,44 @@ mod tests {
     use std::cell::RefCell;
 
     #[test]
-    fn the_product_window_fits_the_usable_area_of_the_monitor() {
-        // 1920 x 1080 physiques, barre des tâches de 48 px et titre de 31 px : l'extérieur doit tenir dans 1032.
-        let [w, h] = product_window_size(Some([1920, 1080]));
-        assert_eq!([w, h], [1536, 864]);
-        assert!(h + 31 <= 1080 - 48, "{h}");
-        // Échelle 150 % sur 2560 x 1440 : la taille physique du moniteur suffit, aucun facteur n'est rajouté.
-        assert_eq!(product_window_size(Some([2560, 1440])), [2048, 1152]);
-        assert_eq!(product_window_size(None), [1600, 900]);
-        assert_eq!(product_window_size(Some([0, 0])), [1, 1], "jamais nulle");
-        assert_eq!(
-            product_window_origin([0, 0], [1920, 1080], [1536, 864]),
-            [192, 108],
-            "centrée : le bas (108 + 864 + titre) reste au-dessus d'une barre des tâches de 48 px"
-        );
+    fn the_product_window_keeps_its_bottom_visible_at_every_scale() {
+        // 1920 x 1080 physiques ; titre 31 px et barre des tâches 48 px à l'échelle 1, proportionnels à l'échelle.
+        for scale in [1.0_f64, 1.5, 2.0] {
+            let [w, h] = product_window_size(Some([1920, 1080]), scale);
+            let [x, y] = product_window_origin([0, 0], [1920, 1080], [w, h]);
+            let bottom = f64::from(y) + 31.0 * scale + f64::from(h);
+            assert!(
+                bottom <= 1080.0 - 48.0 * scale,
+                "échelle {scale} : bas à {bottom}"
+            );
+            assert!(y >= 0 && x >= 0 && w > 0 && h > 0);
+            assert_eq!(x, (1920 - i32::try_from(w).unwrap()) / 2, "centrée en x");
+            assert_eq!(y, 32, "haut à 3 % de la hauteur");
+        }
+        assert_eq!(product_window_size(Some([1920, 1080]), 1.0), [1536, 864]);
+        assert_eq!(product_window_size(Some([2560, 1440]), 1.5), [2048, 1152]);
         assert_eq!(
             product_window_origin([1920, 0], [1920, 1080], [1536, 864]),
-            [2112, 108]
+            [2112, 32]
         );
         assert_eq!(
             product_window_origin([0, 0], [800, 600], [1600, 900]),
-            [0, 0],
-            "jamais hors du moniteur à gauche ou en haut"
+            [0, 18],
+            "jamais hors du moniteur à gauche"
+        );
+    }
+
+    #[test]
+    fn an_unknown_or_degenerate_monitor_uses_the_fallback_size() {
+        assert_eq!(product_window_size(None, 1.0), [1600, 900]);
+        for monitor in [[0, 0], [1, 1], [639, 1080], [1920, 479], [0, 1080]] {
+            assert_eq!(product_window_size(Some(monitor), 1.0), [1600, 900]);
+        }
+        assert_eq!(product_window_size(Some([640, 480]), 1.0), [512, 384]);
+        // Échelle non finie : traitée comme 1.
+        assert_eq!(
+            product_window_size(Some([1920, 1080]), f64::NAN),
+            [1536, 864]
         );
     }
 

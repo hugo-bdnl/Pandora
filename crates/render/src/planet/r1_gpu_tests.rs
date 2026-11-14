@@ -581,7 +581,7 @@ fn ten_thousand_points_are_one_draw_and_all_land_on_screen() {
 }
 
 #[test]
-fn markers_are_fixed_size_glyphs_drawn_over_everything() {
+fn markers_are_fixed_size_glyphs_drawn_over_nearer_surfaces_and_hidden_behind_them() {
     let gpu = context();
     let mut pass = pass_with(&gpu, "t", &uniform(2, 1, [200, 200, 200], true));
     let cam = camera(DVec3::ZERO, DVec3::NEG_Z);
@@ -601,12 +601,18 @@ fn markers_are_fixed_size_glyphs_drawn_over_everything() {
         label_px: None,
         selected: true,
     };
+    // Devant la planète (face avant à z = -2000) : dessiné par-dessus. Derrière elle : masqué (occultation analytique).
     let over_planet = MarkerDraw {
-        position: pos(DVec3::new(0.0, 0.0, -9000.0)),
+        position: pos(DVec3::new(0.0, 0.0, -1500.0)),
         label_px: None,
         selected: false,
     };
-    let markers = [free, selected, over_planet];
+    let behind_planet = MarkerDraw {
+        position: pos(DVec3::new(-600.0, 0.0, -9000.0)),
+        label_px: None,
+        selected: false,
+    };
+    let markers = [free, selected, over_planet, behind_planet];
     let mut scene = Scene::lit_from_camera(cam, &bodies);
     scene.markers = &markers;
     let image = scene.render(&gpu, &mut pass);
@@ -631,11 +637,13 @@ fn markers_are_fixed_size_glyphs_drawn_over_everything() {
     );
     let tint = at(sx, sy);
     assert!(tint[0] >= tint[2], "teinte chaude attendue : {tint:?}");
-    // Dessiné par-dessus la planète (pas de test de profondeur) : le point central diffère du rendu sans marqueur.
+    // Devant la planète : le point central diffère du rendu sans marqueur. Derrière : identique (masqué).
     let (ox, oy) = centre(&over_planet);
+    let (bx, by) = centre(&behind_planet);
     scene.markers = &[];
     let plain = scene.render(&gpu, &mut pass);
     assert_ne!(at(ox, oy), px(&plain, ox as u32, oy as u32));
+    assert_eq!(at(bx, by), px(&plain, bx as u32, by as u32));
 }
 
 #[test]

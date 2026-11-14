@@ -201,6 +201,20 @@ pub fn badge_detail(
     )
 }
 
+/// Date UTC à la seconde, `AAAA-MM-JJ hh:mm:ss`, telle que le champ de saut la relit ; `None` si la conversion échoue.
+pub(crate) fn utc_text(t_tdb_s: f64, utc_of: fn(f64) -> Option<UtcView>) -> Option<String> {
+    let u = utc_of(t_tdb_s)?;
+    Some(format!(
+        "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
+        u.year,
+        u.month,
+        u.day,
+        u.hour,
+        u.minute,
+        u.second.floor() as u32
+    ))
+}
+
 /// Date UTC à la seconde, suffixée « UTC » ; « — » si la conversion échoue.
 pub(crate) fn shown_date(
     t_tdb_s: f64,

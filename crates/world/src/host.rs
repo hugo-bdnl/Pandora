@@ -676,7 +676,10 @@ impl Worker {
         };
         let loss = world.jump_loss();
         if !confirmed && !loss.is_empty() {
-            self.reject(&WorldError::JumpDropsChanges(loss));
+            self.reject(&WorldError::JumpDropsChanges {
+                loss,
+                target_tdb_s: t_tdb_s,
+            });
             return;
         }
         let announce = world.rebuilds_test_masses();
@@ -704,7 +707,10 @@ impl Worker {
                     .earliest_bits
                     .store(world.anchor_tdb_s().to_bits(), Ordering::Release);
                 if !dropped.is_empty() {
-                    let (key, args) = notice_key(&WorldError::JumpDropsChanges(dropped));
+                    let (key, args) = notice_key(&WorldError::JumpDropsChanges {
+                        loss: dropped,
+                        target_tdb_s: t,
+                    });
                     self.push(HostNotice::Notice { key, args });
                 }
                 self.refresh(&world);

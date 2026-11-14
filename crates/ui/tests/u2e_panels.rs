@@ -30,7 +30,7 @@ fn notices_are_translated_and_tdb_arguments_shown_in_utc() {
     let list = vec![notice(world::OUT_OF_RANGE, &[("t_tdb_s", "86400")])];
     let mut v = scene.view(None, None, true);
     v.notices = &list;
-    let rows = notices::rows(&v, &[], &c, None);
+    let rows = notices::rows(&v, &[], &c);
     assert_eq!(rows.len(), 1);
     assert!(
         rows[0].text.contains("2000-01-02 12:00:00 UTC"),
@@ -41,13 +41,13 @@ fn notices_are_translated_and_tdb_arguments_shown_in_utc() {
     // Un argument `_tdb_s` illisible reste tel quel, sans panique.
     let odd = vec![notice(world::OUT_OF_RANGE, &[("t_tdb_s", "n/a")])];
     v.notices = &odd;
-    assert!(notices::rows(&v, &[], &c, None)[0].text.contains("n/a"));
+    assert!(notices::rows(&v, &[], &c)[0].text.contains("n/a"));
     // 64 notices au plus, la plus récente en haut.
     let many: Vec<HostNoticeView> = (0..100)
         .map(|i| notice(ui::NOTICE_EVENT_APPLIED, &[("event", &i.to_string())]))
         .collect();
     v.notices = &many;
-    let rows = notices::rows(&v, &[], &c, None);
+    let rows = notices::rows(&v, &[], &c);
     assert_eq!(rows.len(), notices::MAX_VISIBLE);
     assert!(rows[0].text.contains("99"), "{}", rows[0].text);
 }
@@ -62,10 +62,10 @@ fn notices_can_be_dismissed_one_by_one() {
     let mut v = scene.view(None, None, true);
     v.notices = &list;
     // Fermer la plus récente (ligne 0) ne cache qu'une des deux occurrences identiques.
-    let rows = notices::rows(&v, &[], &c, None);
+    let rows = notices::rows(&v, &[], &c);
     assert_eq!(rows.len(), 3);
     let dismissed = vec![rows[0].notice.clone()];
-    let after = notices::rows(&v, &dismissed, &c, None);
+    let after = notices::rows(&v, &dismissed, &c);
     assert_eq!(after.len(), 2);
     assert!(after.iter().any(|r| r.text.contains('2')));
     // Une entrée fermée qui n'est plus dans la liste de l'hôte est oubliée.
@@ -77,17 +77,20 @@ fn notices_can_be_dismissed_one_by_one() {
 }
 
 #[test]
-fn d57_a_refused_jump_offers_a_confirmation() {
+fn d57_a_refused_jump_offers_a_confirmation_for_its_own_date() {
     let scene = Scene::reference();
     let c = catalog(Lang::En);
+    // 86400 s TDB = 2000-01-02 12:00:00 pour la conversion de la scène de test.
     let list = vec![
-        notice(world::JUMP_DROPS_RUNTIME_OBJECTS, &[]),
+        notice(
+            world::JUMP_DROPS_RUNTIME_OBJECTS,
+            &[("target_tdb_s", "8.64e4")],
+        ),
         notice(world::OUT_OF_RANGE, &[("t_tdb_s", "0")]),
     ];
     let mut v = scene.view(None, None, true);
     v.notices = &list;
-    let last = Some("2040-01-01 00:00:00");
-    let rows = notices::rows(&v, &[], &c, last);
+    let rows = notices::rows(&v, &[], &c);
     let drop = rows
         .iter()
         .find(|r| r.notice.key.0 == world::JUMP_DROPS_RUNTIME_OBJECTS)
@@ -96,16 +99,59 @@ fn d57_a_refused_jump_offers_a_confirmation() {
     assert_eq!(offer.label, c.tr(ui::TIME_CONFIRM_JUMP, &[]));
     assert_eq!(
         offer.command,
-        UiCommand::JumpUtcConfirmed("2040-01-01 00:00:00".to_owned())
+        UiCommand::JumpUtcConfirmed("2000-01-02 12:00:00".to_owned())
+    );
+    assert!(
+        drop.text.contains("2000-01-02 12:00:00 UTC"),
+        "{}",
+        drop.text
     );
     let other = rows
         .iter()
         .find(|r| r.notice.key.0 == world::OUT_OF_RANGE)
         .expect("notice");
     assert!(other.confirm.is_none());
-    // Sans texte de saut mémorisé, aucune confirmation n'est proposée.
-    let rows = notices::rows(&v, &[], &c, None);
-    assert!(rows.iter().all(|r| r.confirm.is_none()));
+    // Sans date visée lisible, aucune confirmation n'est proposée (jamais de saut vers une autre date).
+    for args in [&[][..], &[("target_tdb_s", "n/a")][..]] {
+        let odd = vec![notice(world::JUMP_DROPS_RUNTIME_OBJECTS, args)];
+        let mut w = scene.view(None, None, true);
+        w.notices = &odd;
+        assert!(
+            notices::rows(&w, &[], &c)
+                .iter()
+                .all(|r| r.confirm.is_none())
+        );
+    }
+}
+
+#[test]
+fn d57_two_refusals_each_confirm_their_own_date() {
+    let scene = Scene::reference();
+    let c = catalog(Lang::En);
+    let list = vec![
+        notice(
+            world::JUMP_DROPS_RUNTIME_OBJECTS,
+            &[("target_tdb_s", "8.64e4")],
+        ),
+        notice(
+            world::JUMP_DROPS_RUNTIME_OBJECTS,
+            &[("target_tdb_s", "1.728e5")],
+        ),
+    ];
+    let mut v = scene.view(None, None, true);
+    v.notices = &list;
+    let commands: Vec<UiCommand> = notices::rows(&v, &[], &c)
+        .into_iter()
+        .map(|r| r.confirm.expect("confirmation").command)
+        .collect();
+    // La plus récente en haut.
+    assert_eq!(
+        commands,
+        vec![
+            UiCommand::JumpUtcConfirmed("2000-01-03 12:00:00".to_owned()),
+            UiCommand::JumpUtcConfirmed("2000-01-02 12:00:00".to_owned()),
+        ]
+    );
 }
 
 #[test]

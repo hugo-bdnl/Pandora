@@ -280,7 +280,10 @@ impl World {
         check_range_tdb_s(t_tdb_s)?;
         let loss = self.jump_loss();
         if !loss.is_empty() {
-            return Err(WorldError::JumpDropsChanges(loss));
+            return Err(WorldError::JumpDropsChanges {
+                loss,
+                target_tdb_s: t_tdb_s,
+            });
         }
         self.jump_unchecked(root, ds, t_tdb_s, progress).map(|_| ())
     }

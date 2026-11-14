@@ -293,6 +293,7 @@ fn world_out_of_range_and_time_keys_take_their_arguments() {
                 ("applied_events", "11"),
                 ("pending_events", "12"),
                 ("runtime_objects", "13"),
+                ("target_tdb_s", "5.5e8"),
             ],
         ),
         ("world-event-not-found", &[("event", "77")]),

@@ -139,3 +139,9 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - U2 : chaque nouvelle région exige sa clé `ui-region-<nom>` (EN, FR) ; sinon l'identifiant brut s'affiche.
 - Barrière : `p5b_world::the_host_brings_the_clock_to_te_after_a_massive_event` a échoué une fois sous charge
   (2026-11-14), vert seul et à la passe suivante ; à isoler dans `.config/nextest.toml` si cela se reproduit.
+- U2 (D57) : la notice émise après un saut confirmé réutilise `world-jump-drops-runtime-objects` (texte au
+  conditionnel, bouton « Confirmer » sans danger) ; clé distincte « modifications perdues » à créer.
+- Rendu (diagnostic U2) : occultation des marqueurs faite dans `render` ; `bridge::markers` ne l'applique pas encore
+  (étiquettes non affichées, `pick` donne déjà la priorité au disque) : à brancher avec les étiquettes.
+- R3 : aucune étoile dans le produit (catalogue non branché ; les points blancs sont les masses-tests). À décider à
+  l'ouverture de R3 : parallaxe des étoiles proches au-delà de ~10³ au (Proxima à 1,3 pc, 10⁵ au = 1,5 pc).

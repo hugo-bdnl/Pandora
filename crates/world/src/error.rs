@@ -46,7 +46,11 @@ pub enum WorldError {
     JumpWithTestMasses,
     /// Saut de date sans confirmation alors qu'il perdrait des changements (D57) : événements du journal ou objets
     /// ajoutés à l'exécution. Le monde est inchangé ; `JumpConfirmed` (hôte) ou `jump_to_confirmed` repart des données.
-    JumpDropsChanges(JumpLoss),
+    /// `target_tdb_s` : la date visée par le saut refusé (la notice la porte, la confirmation vise cette date).
+    JumpDropsChanges {
+        loss: JumpLoss,
+        target_tdb_s: f64,
+    },
     /// Événement inconnu du journal.
     EventNotFound(EventId),
     /// Seul un événement de l'utilisateur s'annule (D54) : on annule la cause d'un événement de simulation.
@@ -171,7 +175,7 @@ impl WorldError {
             Self::RewindBeforeAnchor { .. } => "world-rewind-before-anchor",
             Self::RewindToFuture { .. } => "world-rewind-to-future",
             Self::JumpWithTestMasses => "world-jump-with-test-masses",
-            Self::JumpDropsChanges(_) => "world-jump-drops-runtime-objects",
+            Self::JumpDropsChanges { .. } => "world-jump-drops-runtime-objects",
             Self::EventNotFound(_) => "world-event-not-found",
             Self::EventNotCancellable(_) => "world-event-not-cancellable",
             Self::EventBeforeAnchor { .. } => "world-event-before-anchor",
@@ -218,7 +222,7 @@ impl WorldError {
             | Self::ReplayStopped
             | Self::ScenarioUnsupported
             | Self::Channel => Vec::new(),
-            Self::JumpDropsChanges(loss) => vec![
+            Self::JumpDropsChanges { loss, target_tdb_s } => vec![
                 (
                     "applied_events".to_string(),
                     loss.applied_events.to_string(),
@@ -231,6 +235,7 @@ impl WorldError {
                     "runtime_objects".to_string(),
                     loss.runtime_objects.to_string(),
                 ),
+                ("target_tdb_s".to_string(), format!("{target_tdb_s:e}")),
             ],
             Self::EventRemovesPrimary(object) | Self::EventRemovesLastMassive(object) => {
                 vec![("object".to_string(), object.0.to_string())]
@@ -275,7 +280,10 @@ mod tests {
             pending_events: 1,
             runtime_objects: 3,
         };
-        let e = WorldError::JumpDropsChanges(loss);
+        let e = WorldError::JumpDropsChanges {
+            loss,
+            target_tdb_s: 86_400.0,
+        };
         assert_eq!(e.message_key(), "world-jump-drops-runtime-objects");
         assert_eq!(
             e.message_args(),
@@ -283,6 +291,7 @@ mod tests {
                 ("applied_events".to_string(), "2".to_string()),
                 ("pending_events".to_string(), "1".to_string()),
                 ("runtime_objects".to_string(), "3".to_string()),
+                ("target_tdb_s".to_string(), "8.64e4".to_string()),
             ]
         );
         let id = EventId(7);
