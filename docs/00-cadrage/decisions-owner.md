@@ -70,6 +70,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D71 | 2026-11-13 | Scripts d'oracle REBOUND (GPL) | Admis dans `tools/oracle/` seulement s'ils importent REBOUND sans en contenir le code : en-tête SPDX compatible GPL, hors crates, hors bundle, hors CI |
 | D72 | 2026-11-14 | Provenance d'une grandeur recalculée par une loi lors d'un événement (plan U2 Q1, ADR-0024) | Option C : `Modified { rule }` posé par le noyau ; sous-lot U2p (physics-dev, 0,5 j) | Option recommandée retenue |
 | D73 | 2026-11-14 | Vitesse maximale du temps dans l'interface (plan U2 Q3) | 1 an/s : sept crans de 1 s/s à 1 an/s et curseur logarithmique ; 1 s/s au lancement | Option recommandée retenue |
+| D74 | 2026-11-14 | Lot suivant après U2 | U3 (formulaires d'événements, rapport d'impact) et R3 (ciel Gaia) en parallèle, deux agents sur codes disjoints | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

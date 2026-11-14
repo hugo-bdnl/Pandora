@@ -6,7 +6,7 @@ _Mis à jour : 2026-11-14 (lots U1 et U2 clos)_
 
 **E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` (poussée sur `origin`, non
 fusionnée). Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions owner : `docs/00-cadrage/decisions-owner.md`
-(D73 dernière). Preuves par lot : messages de commit et `measurements/`.
+(D74 dernière). Preuves par lot : messages de commit et `measurements/`.
 
 ## Cap
 
@@ -26,7 +26,8 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
 
 ## En cours
 
-Aucun lot en cours. Le produit est utilisable de bout en bout (caméra, sélection, panneau, temps, FR / EN, crédits).
+**U3** (événements depuis l'interface) et **R3** (ciel Gaia) ouverts en parallèle le 2026-11-14 (D74) : plans
+`plan-u3.md` et `plan-r3.md` en cours (`solution-architect` ×2).
 
 Derniers lots clos :
 - **U2** (interface ; CA-30 volet UI, CA-53, CA-73, CA-74), 2026-11-14. D72 (ADR-0024), D73 (1 an/s max). Barrière
