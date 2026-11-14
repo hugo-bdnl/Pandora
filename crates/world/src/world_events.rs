@@ -12,7 +12,9 @@ use pandora_events::{
     AimQuery, Change, EventContext, EventEnvelope, EventError, EventKey, EventKind, EventLog,
     EventOrigin, StateLookup,
 };
-use pandora_model::{EventId, ObjectId, Original, Provenance, StateVector};
+use pandora_model::{
+    EventId, ObjectId, ObjectStore, Original, PropertyKey, Provenance, Quantity, StateVector,
+};
 
 use crate::classify::{EventClass, classify};
 use crate::error::WorldError;
@@ -21,6 +23,36 @@ use crate::host::SLICE_MAX_S;
 use crate::region::invalid;
 use crate::world::{AdvanceReport, World};
 use crate::world_scenario::check_log_identifiers;
+
+/// Grandeur à écrire dans le magasin pour un `SetProperty` de l'événement `event` (ADR-0024, précise ADR-0012).
+///
+/// Si l'objet a déjà la grandeur et que la provenance reçue n'est pas `Modified` (la saisie, `modify.rs`, l'a déjà
+/// posée), le noyau écrit `Modified { event, Original::Quantity(ancienne), rule: Some(reçue) }` : la valeur d'origine,
+/// sa source, l'événement et la loi (dont la marque « hors domaine », D27) restent consultables, comme pour un
+/// `SetState`. Grandeur absente : la provenance reçue est gardée (`Created`, `Derived`, `Speculative`). La provenance
+/// est hors du hachage D7 (ADR-0020 point 4).
+pub(crate) fn recorded_quantity(
+    store: &ObjectStore,
+    id: ObjectId,
+    key: &PropertyKey,
+    received: &Quantity,
+    event: EventId,
+) -> Quantity {
+    if matches!(received.provenance, Provenance::Modified { .. }) {
+        return received.clone();
+    }
+    match store.get(id).and_then(|o| o.properties.get(key)) {
+        Some(previous) => Quantity {
+            provenance: Provenance::Modified {
+                event,
+                original: Arc::new(Original::Quantity(previous.clone())),
+                rule: Some(Box::new(received.provenance.clone())),
+            },
+            ..received.clone()
+        },
+        None => received.clone(),
+    }
+}
 
 /// États des objets à un instant, lus dans les polynômes et les sorties denses (repère local de la région).
 struct WorldStates<'a> {
@@ -502,6 +534,7 @@ impl World {
                         epoch_tdb_s: t_e,
                         provenance: Box::new(object.state_provenance.clone()),
                     }),
+                    rule: None,
                 };
                 let store = self.store.with_state_provenance(*id, provenance)?;
                 self.engines[rank].propagator.apply(change, Some(local))?;
@@ -509,12 +542,11 @@ impl World {
             }
             Change::SetProperty { id, key, quantity } => {
                 let (rank, local) = self.locate(*id)?;
-                let store = self.store.with_property(
-                    *id,
-                    key.clone(),
-                    quantity.clone(),
-                    &self.categories,
-                )?;
+                // ADR-0024 : une grandeur recalculée par une loi garde son origine et la loi.
+                let recorded = recorded_quantity(&self.store, *id, key, quantity, envelope.id);
+                let store =
+                    self.store
+                        .with_property(*id, key.clone(), recorded, &self.categories)?;
                 let view = self.region_view(rank, change);
                 self.engines[rank].propagator.apply(&view, Some(local))?;
                 self.store = store;

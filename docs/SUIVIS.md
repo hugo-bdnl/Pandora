@@ -127,3 +127,9 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   sûr) ; valeurs non finies « — » sans journal (`log` absent d'`ui`) ; unités en constantes de code (clés `ui-unit-*` inutilisées).
 - U2d : bornes de date affichées en UTC exact de la plage TDB (« 1975-12-31 23:59:14 » à « 2076-12-30 23:58:50 »),
   gardées telles quelles (orchestrateur).
+- Revue U2 vague 2 (constat 5) : après `SetScaleMode`, le premier clic utilise les rayons de l'ancienne échelle
+  (`product.rs:271`, `:397`) ; une image seulement, laissé.
+- U2p (ADR-0024) : `recorded_quantity` enveloppe toute provenance reçue ≠ `Modified` (l'ADR dit `Derived` ou
+  `Speculative` ; aucun événement n'envoie autre chose aujourd'hui) ; `rule.inputs` d'une fusion désigne la valeur
+  fusionnée, à clarifier à l'affichage (U2e) ; commentaire `model/src/store.rs:115` à mettre à jour ; tests de l'ADR
+  placés dans `world` (dépendances).

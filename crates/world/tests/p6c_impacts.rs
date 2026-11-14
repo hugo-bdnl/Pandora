@@ -17,7 +17,7 @@ mod p6c_common;
 
 use p6c_common::*;
 use pandora_events::{EventEnvelope, Report};
-use pandora_model::{ObjectId, StateVector, Unit};
+use pandora_model::{ObjectId, Original, PropertyKey, Provenance, StateVector, Unit};
 use pandora_sim::constants::{
     CONTACT_TIME_TOLERANCE_S, DAY_S, GM_SUN_M3_PER_S2, GRAVITATIONAL_CONSTANT_M3_PER_KG_S2 as G,
 };
@@ -289,6 +289,43 @@ fn d2_a_perfect_merge_conserves_mass_momentum_and_barycentre() {
     ] {
         check_merge(&case);
     }
+}
+
+#[test]
+fn a_merge_keeps_the_target_original_gm() {
+    let case = mars_on_earth();
+    let initial = case
+        .objects
+        .iter()
+        .find(|(o, _)| o.id.0 == case.survivor)
+        .unwrap()
+        .0
+        .properties[&PropertyKey::new("gm")]
+        .clone();
+    let (w, _, _) = check_merge(&case);
+    let impact = simulation_events(&w).into_iter().next().expect("impact");
+    let gm = &w.objects().get(ObjectId(case.survivor)).unwrap().properties[&PropertyKey::new("gm")];
+    let Provenance::Modified {
+        event,
+        original,
+        rule,
+    } = &gm.provenance
+    else {
+        panic!(
+            "GM de la cible : provenance « modifié » attendue, reçu {:?}",
+            gm.provenance
+        )
+    };
+    assert_eq!(*event, impact.id, "l'événement de la fusion");
+    // La valeur d'avant la fusion et sa source, pas la valeur fusionnée.
+    assert_eq!(original.as_ref(), &Original::Quantity(initial.clone()));
+    assert_eq!(gm.provenance.origin(), Some(original.as_ref()));
+    assert!(gm.value_si > initial.value_si);
+    // La loi : la fusion parfaite, entrées conservées.
+    assert!(
+        matches!(rule.as_deref(), Some(Provenance::Derived { model, .. }) if model.0 == "impact-perfect-merge"),
+        "loi : {rule:?}"
+    );
 }
 
 // ------------------------------------------------------------------------------------------------------------- d3

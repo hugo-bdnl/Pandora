@@ -235,6 +235,7 @@ fn modification_then_undo_restores_provenance_and_original_value() {
         provenance: Provenance::Modified {
             event: EventId(7),
             original: Arc::new(Original::Quantity(original.clone())),
+            rule: None,
         },
     };
     let after_mass = before
@@ -256,6 +257,7 @@ fn modification_then_undo_restores_provenance_and_original_value() {
                         source: SRC_EPHEMERIS,
                     }),
                 }),
+                rule: None,
             },
         )
         .unwrap();
@@ -303,4 +305,29 @@ fn modification_then_undo_restores_provenance_and_original_value() {
         world.objects().get(EARTH).unwrap().properties[&key].provenance,
         real(SRC_EPHEMERIS)
     );
+}
+
+#[test]
+fn a_rule_round_trips_and_an_absent_rule_is_not_serialized() {
+    // ADR-0024 : une valeur saisie garde ses octets d'avant l'ADR (CA-53 compare des provenances sérialisées).
+    let original = Quantity {
+        value_si: 6.371e6,
+        unit: Unit::M,
+        provenance: real(SRC_EPHEMERIS),
+    };
+    let modified = |rule: Option<Box<Provenance>>| Provenance::Modified {
+        event: EventId(7),
+        original: Arc::new(Original::Quantity(original.clone())),
+        rule,
+    };
+    let typed = modified(None);
+    let json = serde_json::to_string(&typed).unwrap();
+    assert!(!json.contains("rule"), "{json}");
+    assert_eq!(serde_json::from_str::<Provenance>(&json).unwrap(), typed);
+    let law = modified(Some(Box::new(Provenance::Estimated {
+        model: ModelId("radius-constant-density".into()),
+    })));
+    let json = serde_json::to_string(&law).unwrap();
+    assert!(json.contains("rule"), "{json}");
+    assert_eq!(serde_json::from_str::<Provenance>(&json).unwrap(), law);
 }

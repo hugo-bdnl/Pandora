@@ -40,8 +40,9 @@ impl SelectedCache {
         let Some(Selection::Object(id)) = selected else {
             return (Self::default(), None);
         };
+        // Une image servie par le cache (verrou tenu) est périmée : jamais exacte (« ≈ » au panneau).
         let shown = fetched.or_else(|| match self.last {
-            Some((last_id, entry)) if last_id == id => Some(entry),
+            Some((last_id, (state, _))) if last_id == id => Some((state, false)),
             _ => None,
         });
         let next = Self {
@@ -105,7 +106,10 @@ mod tests {
         // Verrou tenu : le dernier état est rendu, avec son exactitude.
         let (cache, shown) = cache.resolve(sel(3), None);
         assert_eq!(dist(&shown), Some(1.0));
-        assert!(shown.is_some_and(|(_, exact)| exact));
+        assert!(
+            shown.is_some_and(|(_, exact)| !exact),
+            "une image servie par le cache n'est jamais exacte"
+        );
         // Une nouvelle lecture remplace l'ancienne.
         let (cache, shown) = cache.resolve(sel(3), Some(entry(2.0, false)));
         assert_eq!(dist(&shown), Some(2.0));

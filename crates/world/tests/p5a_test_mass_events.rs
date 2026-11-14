@@ -466,8 +466,9 @@ fn q8_the_state_read_at_te_matches_an_exact_cut_and_the_written_state_is_exact()
     for (e, days, id, payload) in &events {
         let t_e = t(*days);
         // État lu avant l'événement : dans la provenance, lu dans la sortie dense à `t_e`.
-        let Provenance::Modified { event, original } =
-            &w.objects().get(*id).unwrap().state_provenance
+        let Provenance::Modified {
+            event, original, ..
+        } = &w.objects().get(*id).unwrap().state_provenance
         else {
             panic!("Modified attendu");
         };

@@ -79,6 +79,7 @@ fn ef44_after_modify_body_the_mass_is_modified_by_event_n_with_origin_and_source
         provenance: Provenance::Modified {
             event: EventId(3),
             original: Arc::new(Original::Quantity(original.clone())),
+            rule: None,
         },
     };
     scene.objects = scene

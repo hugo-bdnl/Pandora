@@ -65,9 +65,16 @@ pub enum Provenance {
     Created {
         event: EventId,
     },
+    /// Valeur modifiée par un événement (ADR-0012), d'avant et de source consultables.
+    ///
+    /// `rule` (ADR-0024) : comment la nouvelle valeur a été obtenue quand une loi l'a recalculée (`Derived` ou
+    /// `Speculative`, dont la marque « hors domaine », D27). `None` : valeur saisie. Posée par le noyau, comme la
+    /// provenance d'un `SetState`. Absente de la forme sérialisée quand elle est `None`.
     Modified {
         event: EventId,
         original: Arc<Original>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rule: Option<Box<Provenance>>,
     },
     Estimated {
         model: ModelId,
@@ -120,7 +127,7 @@ impl Provenance {
 
     /// Contrôle de complétude (ENF-24, CA-53) : la provenance renvoie à quelque chose de consultable. `Real` cite une
     /// source de la table ; `Derived` nomme son modèle et ses entrées (`SourceState` : époque finie, source de la table) ; `Estimated`, `Speculative` nomment leur modèle (et leur motif) ; `Generated`
-    /// nomme son générateur ; `Modified` est complète si sa valeur d'origine l'est (récursivement).
+    /// nomme son générateur ; `Modified` est complète si sa valeur d'origine l'est (récursivement) et, quand elle est présente, sa loi (`rule`).
     pub fn is_complete(&self, sources: &SourceTable) -> bool {
         match self {
             Self::Real { source } => sources.get(*source).is_some(),
@@ -131,10 +138,13 @@ impl Provenance {
             Self::Speculative { model, reason } => !model.0.is_empty() && !reason.0.is_empty(),
             Self::Generated { generator, .. } => !generator.is_empty(),
             Self::Created { .. } => true,
-            Self::Modified { original, .. } => match original.as_ref() {
-                Original::Quantity(q) => q.provenance.is_complete(sources),
-                Original::State { provenance, .. } => provenance.is_complete(sources),
-            },
+            Self::Modified { original, rule, .. } => {
+                let original_complete = match original.as_ref() {
+                    Original::Quantity(q) => q.provenance.is_complete(sources),
+                    Original::State { provenance, .. } => provenance.is_complete(sources),
+                };
+                original_complete && rule.as_ref().is_none_or(|r| r.is_complete(sources))
+            }
         }
     }
 }

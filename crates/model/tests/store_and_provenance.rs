@@ -147,6 +147,7 @@ fn badge_matches_variant() {
             Provenance::Modified {
                 event: EventId(4),
                 original: Arc::new(Original::Quantity(q)),
+                rule: None,
             },
             BadgeKind::Modified,
         ),
@@ -184,6 +185,7 @@ fn origin_is_the_first_value_of_a_modification_chain() {
         Provenance::Modified {
             event: EventId(1),
             original: Arc::new(Original::Quantity(q0.clone())),
+            rule: None,
         },
     );
     let q2 = quantity(
@@ -192,6 +194,7 @@ fn origin_is_the_first_value_of_a_modification_chain() {
         Provenance::Modified {
             event: EventId(2),
             original: Arc::new(Original::Quantity(q1)),
+            rule: None,
         },
     );
     assert_eq!(q2.provenance.badge(), BadgeKind::Modified);
@@ -212,6 +215,7 @@ fn origin_follows_a_state_chain() {
     let p1 = Provenance::Modified {
         event: EventId(1),
         original: Arc::new(first.clone()),
+        rule: None,
     };
     let second = Original::State {
         state: StateVector {
@@ -224,6 +228,7 @@ fn origin_follows_a_state_chain() {
     let p2 = Provenance::Modified {
         event: EventId(2),
         original: Arc::new(second),
+        rule: None,
     };
     assert_eq!(p2.origin(), Some(&first));
 }
@@ -271,6 +276,7 @@ fn completeness_needs_known_sources_and_non_empty_names() {
     let modified = Provenance::Modified {
         event: EventId(1),
         original: Arc::new(Original::Quantity(bad)),
+        rule: None,
     };
     assert!(!modified.is_complete(&table));
 }
@@ -563,6 +569,7 @@ fn modification_keeps_the_original_and_the_old_store_restores_it() {
         Provenance::Modified {
             event: EventId(7),
             original: Arc::new(Original::Quantity(original.clone())),
+            rule: None,
         },
     );
     let s1 = s0
@@ -605,6 +612,7 @@ fn state_provenance_is_replaced_without_touching_the_properties() {
             epoch_tdb_s: 5.0,
             provenance: Box::new(real(2)),
         }),
+        rule: None,
     };
     let s1 = s0.with_state_provenance(ObjectId(1), p.clone()).unwrap();
     let (a, b) = (s0.get(ObjectId(1)).unwrap(), s1.get(ObjectId(1)).unwrap());
@@ -709,4 +717,77 @@ fn the_maximum_object_id_is_refused_because_its_successor_would_be_reused() {
             .with_object(rock(u64::MAX - 1, 1.0), &reg)
             .is_ok()
     );
+}
+
+// ------------------------------------------------------------------------------------------------ ADR-0024 (U2p)
+
+fn radius_rule(model: &str) -> Provenance {
+    Provenance::Derived {
+        model: ModelId(model.into()),
+        inputs: vec![DerivedInput::Quantity(QuantityRef {
+            object: ObjectId(1),
+            key: PropertyKey::new(MASS),
+        })],
+    }
+}
+
+fn modified_with(original: Quantity, rule: Option<Provenance>) -> Provenance {
+    Provenance::Modified {
+        event: EventId(5),
+        original: Arc::new(Original::Quantity(original)),
+        rule: rule.map(Box::new),
+    }
+}
+
+#[test]
+fn modified_is_complete_only_if_its_rule_is_complete() {
+    let table = sources();
+    let original = quantity(6.371e6, Unit::M, real(1));
+    // Valeur saisie (`rule` absente) et loi complète : complète.
+    assert!(modified_with(original.clone(), None).is_complete(&table));
+    assert!(
+        modified_with(
+            original.clone(),
+            Some(radius_rule("radius-constant-density"))
+        )
+        .is_complete(&table)
+    );
+    // Loi spéculative complète (modèle et motif nommés) : complète ; motif vide : incomplète.
+    let speculative = |reason: &'static str| Provenance::Speculative {
+        model: ModelId("stellar-eker-2018".into()),
+        reason: MessageKey::from_static(reason),
+    };
+    assert!(
+        modified_with(original.clone(), Some(speculative("provenance-reason-x")))
+            .is_complete(&table)
+    );
+    assert!(!modified_with(original.clone(), Some(speculative(""))).is_complete(&table));
+    // Loi incomplète (modèle vide, ou entrée d'état d'une source inconnue) : la modification l'est aussi.
+    assert!(!modified_with(original.clone(), Some(radius_rule(""))).is_complete(&table));
+    let unknown_source = Provenance::Derived {
+        model: ModelId("m".into()),
+        inputs: vec![DerivedInput::SourceState {
+            object: ObjectId(1),
+            epoch_tdb_s: 1.0,
+            source: SourceId(99),
+        }],
+    };
+    assert!(!modified_with(original, Some(unknown_source)).is_complete(&table));
+    // Original incomplet, loi complète : incomplète (les deux conditions).
+    let bad = quantity(1.0, Unit::M, real(99));
+    assert!(!modified_with(bad, Some(radius_rule("radius-constant-density"))).is_complete(&table));
+}
+
+#[test]
+fn the_rule_changes_neither_the_badge_nor_the_origin() {
+    let original = quantity(6.371e6, Unit::M, real(1));
+    let with_rule = modified_with(
+        original.clone(),
+        Some(radius_rule("radius-constant-density")),
+    );
+    let without = modified_with(original.clone(), None);
+    assert_eq!(with_rule.badge(), BadgeKind::Modified);
+    assert_eq!(with_rule.badge(), without.badge());
+    assert_eq!(with_rule.origin(), Some(&Original::Quantity(original)));
+    assert_eq!(with_rule.origin(), without.origin());
 }

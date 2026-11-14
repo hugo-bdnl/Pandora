@@ -256,6 +256,7 @@ impl EventType for ModifyBody {
                     Provenance::Modified {
                         event: ctx.event,
                         original: Arc::new(Original::Quantity(previous.clone())),
+                        rule: None,
                     }
                 }
                 // Grandeur nouvelle : rien à restituer, la valeur est créée par l'événement.

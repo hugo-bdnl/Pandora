@@ -35,7 +35,7 @@ use crate::error::WorldError;
 use crate::event_status::SkipReason;
 use crate::region::{MassiveEdit, invalid};
 use crate::world::World;
-use crate::world_events::Processed;
+use crate::world_events::{Processed, recorded_quantity};
 
 /// Clés des avertissements « hors domaine » (D27, evenements-corps-massifs.md § 5.2), non bloquants.
 pub mod warning {
@@ -396,13 +396,15 @@ impl World {
                     epoch_tdb_s: t_e,
                     provenance: Box::new(object.state_provenance.clone()),
                 }),
+                rule: None,
             };
             store = store.with_state_provenance(*id, provenance)?;
         }
         for (id, change) in &plan.properties {
             if let Change::SetProperty { key, quantity, .. } = change {
-                store =
-                    store.with_property(*id, key.clone(), quantity.clone(), &self.categories)?;
+                // ADR-0024 : même règle que `apply_change` (origine et loi d'une grandeur recalculée).
+                let recorded = recorded_quantity(&store, *id, key, quantity, envelope.id);
+                store = store.with_property(*id, key.clone(), recorded, &self.categories)?;
             }
         }
         for id in &plan.removed {

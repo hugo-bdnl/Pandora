@@ -8,11 +8,12 @@ use pandora_navigation::search::{MAX_QUERY_CHARS, SearchIndex};
 use crate::command::UiCommand;
 use crate::names::{display_name, search_entries};
 
-/// Index de recherche et sa clé de fraîcheur (`ObjectStore::table_id`). Valeur remplacée par `refreshed`, jamais
+/// Index de recherche et la table qu'il indexe. Le cache GARDE un clone du magasin : la table reste vivante, son
+/// adresse (`ObjectStore::table_id`) ne peut donc pas être réattribuée à une autre table (pas d'ABA). Valeur remplacée par `refreshed`, jamais
 /// mutée : l'index porte les noms des deux langues, la langue n'entre donc pas dans la clé.
 #[derive(Debug, Clone)]
 pub struct SearchCache {
-    table_id: Option<usize>,
+    indexed: Option<ObjectStore>,
     index: SearchIndex,
     builds: u32,
 }
@@ -27,7 +28,7 @@ impl SearchCache {
     /// Cache vide : aucun objet indexé.
     pub fn new() -> Self {
         Self {
-            table_id: None,
+            indexed: None,
             index: SearchIndex::new(Vec::new()),
             builds: 0,
         }
@@ -40,12 +41,15 @@ impl SearchCache {
         categories: &CategoryRegistry,
         catalog: &Catalog,
     ) -> Self {
-        let id = objects.table_id();
-        if self.table_id == Some(id) {
+        let fresh = self
+            .indexed
+            .as_ref()
+            .is_some_and(|kept| kept.table_id() == objects.table_id());
+        if fresh {
             return self;
         }
         Self {
-            table_id: Some(id),
+            indexed: Some(objects.clone()),
             index: SearchIndex::new(search_entries(objects, categories, catalog)),
             builds: self.builds + 1,
         }

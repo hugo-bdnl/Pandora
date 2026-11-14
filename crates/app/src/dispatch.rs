@@ -108,6 +108,10 @@ fn out_of_range(text: &str) -> HostNoticeView {
 /// Saisie -> instant TDB, ou la notice de refus (EF-07) : format, date inexistante, avant 1972, hors plage.
 fn resolve_date(text: &str) -> Result<f64, Box<HostNoticeView>> {
     let utc = parse_utc(text).ok_or_else(|| Box::new(refusal(ui_keys::DATE_FORMAT, Vec::new())))?;
+    // Année hors 1 à 9999 (la conversion la refuserait comme « year ») : même notice que toute date hors plage.
+    if !(1..=9999).contains(&utc.year) {
+        return Err(Box::new(out_of_range(text)));
+    }
     match utc_to_tdb_s(&utc) {
         Ok(t) if (RANGE_MIN_TDB_S..=RANGE_MAX_TDB_S).contains(&t) => Ok(t),
         Ok(_) | Err(TimeError::BeforeLeapTable { .. }) => Err(Box::new(out_of_range(text))),
@@ -211,7 +215,8 @@ pub fn dispatch(
             Ok(t) => host.push(HostCommand::JumpConfirmed(t)),
             Err(notice) => notices.push(*notice),
         },
-        UiCommand::Rewind(t) if t.is_finite() => host.push(HostCommand::Rewind(t)),
+        // Même règle que pour une date saisie : jamais de retour arrière hors de l'historique présenté.
+        UiCommand::Rewind(t) if t.is_finite() => host.push(route_jump(t, time)),
         UiCommand::Rewind(t) => log::warn!("Rewind ignoré : {t} n'est pas fini"),
         UiCommand::Submit {
             kind,
@@ -413,6 +418,33 @@ mod tests {
     }
 
     #[test]
+    fn ef08_a_rewind_is_bounded_like_a_typed_date() {
+        let t = time();
+        let s = DispatchState::default();
+        let inside = tdb("2025-12-01 00:00:00");
+        assert_eq!(
+            run(&s, UiCommand::Rewind(inside)).host,
+            vec![HostCommand::Rewind(inside)]
+        );
+        for beyond in [t.present_tdb_s + 1.0, t.earliest_tdb_s - 1.0] {
+            let d = run(&s, UiCommand::Rewind(beyond));
+            assert_eq!(d.host, vec![HostCommand::Jump(beyond)], "{beyond}");
+        }
+    }
+
+    #[test]
+    fn ef07_year_zero_or_beyond_9999_gives_the_range_notice() {
+        for bad in ["0000-06-01 00:00:00", "10000-01-01 00:00:00"] {
+            let d = jump(bad);
+            assert!(d.host.is_empty(), "{bad}");
+            let (key, args) = notice_of(&d);
+            assert_eq!(key, "ui-date-out-of-range", "{bad}");
+            assert_eq!(args[1].0, "min");
+            assert_eq!(args[2].0, "max");
+        }
+    }
+
+    #[test]
     fn d57_a_confirmed_jump_becomes_jump_confirmed() {
         let s = DispatchState::default();
         for text in ["2025-12-01 00:00:00", "2040-01-01 00:00:00"] {
@@ -546,8 +578,8 @@ mod tests {
             vec![HostCommand::Cancel(EventId(2))]
         );
         assert_eq!(
-            run(&s, UiCommand::Rewind(9.0)).host,
-            vec![HostCommand::Rewind(9.0)]
+            run(&s, UiCommand::Rewind(tdb("2025-12-01 00:00:00"))).host,
+            vec![HostCommand::Rewind(tdb("2025-12-01 00:00:00"))]
         );
     }
 

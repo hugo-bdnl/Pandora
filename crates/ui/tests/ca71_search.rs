@@ -155,3 +155,26 @@ fn the_index_is_rebuilt_only_when_the_store_changes() {
     let cache = cache.refreshed(&changed, &scene.categories, &c);
     assert_eq!(cache.builds(), 2);
 }
+
+/// Une table libérée puis réallouée à la même adresse ne doit pas faire croire l'index à jour (ABA sur l'adresse).
+#[test]
+fn a_replaced_table_gives_a_rebuilt_index() {
+    let scene = Scene::reference();
+    let c = catalog(Lang::En);
+    let earth = scene.earth();
+    let mut cache = SearchCache::new();
+    let mut expected_builds = 0;
+    for round in 0..200 {
+        // Tables jetables, de taille identique : l'allocateur réutilise volontiers l'adresse précédente.
+        let store = if round % 2 == 0 {
+            scene.objects.without(earth).expect("suppression")
+        } else {
+            scene.objects.clone().with_min_next_id(10_000 + round)
+        };
+        cache = cache.refreshed(&store, &scene.categories, &c);
+        expected_builds += 1;
+        assert_eq!(cache.builds(), expected_builds, "tour {round}");
+        let found = !cache.index().query("Earth").is_empty();
+        assert_eq!(found, round % 2 == 1, "tour {round}");
+    }
+}
