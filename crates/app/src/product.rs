@@ -284,6 +284,13 @@ impl ProductSource {
                 selected_star: None,
                 notices: &self.notices,
                 credits_markdown: &self.credits,
+                // Valeurs neutres : branchées par U2d.
+                earliest_tdb_s: self.t_present_tdb_s,
+                clamped: false,
+                replay_fraction: None,
+                selected_state_exact: true,
+                utc_of: |_| None,
+                g_m3_per_kg_s2: 0.0,
             };
             commands = self.ui.frame(ui.ctx(), &view);
         });

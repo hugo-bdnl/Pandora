@@ -17,6 +17,8 @@ pub enum UiCommand {
     SetWarp(f64),
     Pause(bool),
     JumpUtc(String),
+    /// Saut confirmé (D57) : journal et objets ajoutés abandonnés (A-4).
+    JumpUtcConfirmed(String),
     Rewind(f64),
     Submit {
         kind: String,

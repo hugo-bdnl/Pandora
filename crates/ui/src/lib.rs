@@ -14,7 +14,7 @@ pub mod panels;
 pub mod ui;
 
 pub use command::{ScaleMode, UiCommand};
-pub use ui::{HostNoticeView, NoticeSeverity, StarView, Ui, UiView};
+pub use ui::{HostNoticeView, NoticeSeverity, StarView, Ui, UiView, UtcView};
 
 #[cfg(test)]
 mod tests {

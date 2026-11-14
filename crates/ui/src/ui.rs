@@ -32,6 +32,17 @@ pub struct HostNoticeView {
     pub report: Option<Report>,
 }
 
+/// Date civile UTC (A-5), convertie par `app` (`world::tdb_s_to_utc`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UtcView {
+    pub year: i32,
+    pub month: u8,
+    pub day: u8,
+    pub hour: u8,
+    pub minute: u8,
+    pub second: f64,
+}
+
 pub struct UiView<'a> {
     pub objects: &'a ObjectStore,
     pub regions: &'a [Region],
@@ -47,6 +58,18 @@ pub struct UiView<'a> {
     pub selected_star: Option<StarView<'a>>,
     pub notices: &'a [HostNoticeView],
     pub credits_markdown: &'a str,
+    /// `HostHandle::earliest_tdb_s` : plus ancien instant de `Rewind`.
+    pub earliest_tdb_s: f64,
+    /// Instant présenté borné par l'hôte (simulation en retard).
+    pub clamped: bool,
+    /// Dernier `Progress`, `None` hors recalcul.
+    pub replay_fraction: Option<f64>,
+    /// `state_of` : état à la date présentée (`true`) ou dernier publié.
+    pub selected_state_exact: bool,
+    /// Conversion TDB vers UTC fournie par `app`.
+    pub utc_of: fn(f64) -> Option<UtcView>,
+    /// `G` (m3 kg-1 s-2) : masse = GM / G.
+    pub g_m3_per_kg_s2: f64,
 }
 
 /// `Catalog`, état des panneaux.

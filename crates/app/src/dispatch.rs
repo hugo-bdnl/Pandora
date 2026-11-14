@@ -131,6 +131,8 @@ pub fn dispatch(state: &DispatchState, command: UiCommand, user_dir: &Path) -> D
             Some(Err(e)) => log::warn!("JumpUtc `{text}` refusé : {e:?}"),
             None => log::warn!("JumpUtc `{text}` : format attendu AAAA-MM-JJ hh:mm:ss"),
         },
+        // U2d : `HostCommand::JumpConfirmed` (A-4).
+        UiCommand::JumpUtcConfirmed(text) => log::warn!("JumpUtcConfirmed `{text}` : non branché"),
         UiCommand::Rewind(t) if t.is_finite() => host.push(HostCommand::Rewind(t)),
         UiCommand::Rewind(t) => log::warn!("Rewind ignoré : {t} n'est pas fini"),
         UiCommand::Submit {
