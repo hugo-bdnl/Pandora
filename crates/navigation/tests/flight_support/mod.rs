@@ -348,6 +348,62 @@ pub fn max_deviation_from_finer(
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Ciel de Mars : Mars et ses deux lunes rapides (vol en temps accéléré, test de segment des petits corps)
+
+pub const PHOBOS: ObjectId = ObjectId(100);
+pub const DEIMOS: ObjectId = ObjectId(101);
+
+/// `Sky::solar_system()` plus Mars (1,5237 au, 1,8808 an : NASA Planetary Fact Sheet), Phobos (a = 9 376 km,
+/// P = 0,31891 j, rayon moyen 11,1 km) et Deimos (a = 23 463 km, P = 1,26244 j, rayon moyen 6,2 km : NASA Planetary
+/// Satellite Physical/Mean Orbital Parameters, orbites circulaires dans l'écliptique pour ce banc). Les phases des
+/// lunes sont des paramètres : le contact n'arrive que pour certaines phases, que le test balaie.
+pub fn mars_sky(phobos_phase_rad: f64, deimos_phase_rad: f64) -> Sky {
+    let mut sky = Sky::solar_system();
+    let sun = 0;
+    let mars = sky.bodies.len();
+    let body = |id, hid, radius_m, parent, orbit_radius_m, period_s, phase_rad| Body {
+        id,
+        horizons_id: hid,
+        radius_m,
+        parent: Some(parent),
+        orbit_radius_m,
+        period_s,
+        phase_rad,
+        is_light_source: false,
+    };
+    sky.bodies.extend([
+        body(
+            MARS,
+            "499",
+            MARS_RADIUS_M,
+            sun,
+            1.5237 * AU_M,
+            1.8808 * YEAR_S,
+            4.0,
+        ),
+        body(
+            PHOBOS,
+            "401",
+            11_100.0,
+            mars,
+            9_376.0e3,
+            0.31891 * DAY_S,
+            phobos_phase_rad,
+        ),
+        body(
+            DEIMOS,
+            "402",
+            6_200.0,
+            mars,
+            23_463.0e3,
+            1.26244 * DAY_S,
+            deimos_phase_rad,
+        ),
+    ]);
+    sky
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Premières images d'un vol demandé avec un pas `dt > 0` (défaut B1 : saut à la première image)
 
 /// Images d'orbite autour de la Terre, dans le ciel mobile, avant la demande de vol.

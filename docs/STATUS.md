@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-13 (lots P8 et Q4 clos, U1 ouvert)_
+_Mis à jour : 2026-11-14 (U1 vague 4 : revue de B1 close)_
 
 ## Phase
 
@@ -37,7 +37,9 @@ barrière 1366/1366).
 **Vague 3 close** (U1d, U1e2 ; revue non bloquante, 7 constats corrigés ; barrière 1383/1383). **Vague 4** : `product.rs` découpé et
 U1g fait (le produit atteint sa première image ; `wip` 4f70a4e) ; U1f mesuré (p99 `update` ≤ 73 µs, `query` 0,43 ms) ; D-U1f-1
 (saut de 297 km à 1 an/s) corrigé, commit 297fda3, barrière 1384/1384 ; amendements de clôture faits (8dd3c14) ;
-revue du correctif : **bloquant** B1 (saut à la première image d'un vol, 3 800 km), correctif en cours (`ui-dev`) ;
+B1 (saut à la première image d'un vol) corrigé, f1b50d3, barrière 1390/1390, mesures
+refaites ; seconde passe `reviewer` : aucun bloquant ; constats A (seuil m2 relatif à la cible, L3 amendé) et B
+(test à 1 jour/s) corrigés, barrière 1392/1392 ;
 § 6.3 (manœuvre de 60 s à la main) à faire par l'owner ; puis clôture (amendements A-1 à A-3, W-1, W-2 ; squash).
 
 Derniers lots clos :

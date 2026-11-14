@@ -689,6 +689,10 @@ const STEP_MARGIN_M: f64 = 1.0;
 /// au pas de temps : sous 1 % à 1 ms). Le saut recherché vaut 10^5 à 10^7 fois le pas : cette marge ne le masque pas.
 const MOON_MOTION_MARGIN_FRACTION: f64 = 0.15;
 
+/// Débits testés (s simulées par s murale) : 1 jour/s (la Terre avance d'environ 6 rho par image à 60 Hz : la
+/// translation `carried` de la première image est exercée sans que le corps ait quitté son test de segment) et 1 an/s.
+const B1_RATES_S_PER_S: [f64; 2] = [DAY_S, YEAR_S];
+
 /// 11 directions de départ (caméra - Terre), dans la base (vitesse de la Terre, radiale, nord) : 6 dans l'hémisphère
 /// avant (`r . v > 0`), 4 dans l'arrière, la direction `START_DIR` des autres tests.
 fn start_directions(sky: &Sky) -> Vec<(String, DVec3)> {
@@ -724,7 +728,13 @@ struct FirstFrames {
 }
 
 /// Premières images de ce vol dans chacune des 11 directions.
-fn first_frame_steps(sky: &Sky, altitude_m: f64, target: ObjectId, dt_s: f64) -> Vec<FirstFrames> {
+fn first_frame_steps(
+    sky: &Sky,
+    altitude_m: f64,
+    target: ObjectId,
+    rate_s_per_s: f64,
+    dt_s: f64,
+) -> Vec<FirstFrames> {
     start_directions(sky)
         .into_iter()
         .map(|(name, dir)| {
@@ -734,7 +744,7 @@ fn first_frame_steps(sky: &Sky, altitude_m: f64, target: ObjectId, dt_s: f64) ->
                     dir,
                     altitude_m,
                     target,
-                    (YEAR_S, frozen),
+                    (rate_s_per_s, frozen),
                     dt_s,
                     CHECKED_FRAMES,
                 );
@@ -754,17 +764,20 @@ fn ca71_first_frames_of_a_flight_do_not_jump_with_moving_ephemerides() {
     let sky = Sky::solar_system();
     let mut failures = Vec::new();
     for altitude_m in [400.0e3, 36.0e6] {
-        for target in [SATURN, MOON] {
+        for (target, rate_s_per_s) in B1_RATES_S_PER_S
+            .into_iter()
+            .flat_map(|rate| [SATURN, MOON].map(|target| (target, rate)))
+        {
             for dt_s in [FINE_DT_S, FRAME_DT_S] {
                 let label = format!(
-                    "Terre -> {target:?} depuis {:.0} km, pas {dt_s:.4} s",
+                    "Terre -> {target:?} depuis {:.0} km, {rate_s_per_s:.0} s/s, pas {dt_s:.4} s",
                     altitude_m / 1.0e3
                 );
                 for FirstFrames {
                     name,
                     moving,
                     frozen,
-                } in first_frame_steps(&sky, altitude_m, target, dt_s)
+                } in first_frame_steps(&sky, altitude_m, target, rate_s_per_s, dt_s)
                 {
                     let margin = |k: usize| match (target, k) {
                         (MOON, 1..) => MOON_MOTION_MARGIN_FRACTION,

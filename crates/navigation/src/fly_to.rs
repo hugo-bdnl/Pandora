@@ -12,7 +12,7 @@
 //! corps** (`BodyFrame`) : à 1 an/s la Terre avance de 9,4e8 m par ms, et un segment pris dans le repère inertiel
 //! coupait à tort sa sphère d'exclusion (défaut D-U1f-1). Les positions précédentes viennent du rig (image de la pose
 //! précédente, `CameraRig::previous_positions`), pas de la scène courante (défaut B1). Un corps apparu ou déplacé de plus
-//! de `MAX_BODY_JUMP_RHO` rho en une image n'a pas de segment (à 1 an/s tous les corps sont dans ce cas).
+//! de `MAX_BODY_JUMP_RHO` rho en une image, relativement à la cible du vol (que la caméra suit), n'a pas de segment.
 
 use glam::{DQuat, DVec3};
 use pandora_coords::UniversePos;
@@ -335,11 +335,22 @@ impl Flight {
                 raw,
                 scene.targets,
                 &self.previous_positions,
+                target_moved_m(&self.previous_positions, g.target),
                 back,
             ),
             orientation: self.orientation_at(prev, back, step),
         })
     }
+}
+
+/// Déplacement de la cible du vol depuis l'image précédente (nul si elle n'y figurait pas, ou position non finie).
+fn target_moved_m(previous_positions: &[(ObjectId, UniversePos)], target: &NavTarget) -> DVec3 {
+    previous_positions
+        .iter()
+        .find(|(id, _)| *id == target.id)
+        .map(|(_, before)| UniversePos::delta_m(*before, target.position))
+        .filter(|moved| moved.is_finite())
+        .unwrap_or(DVec3::ZERO)
 }
 
 /// Dévie `next` pour que le segment `prev -> next` ne traverse pas la sphère d'exclusion de `body` : décalage de
@@ -379,14 +390,18 @@ fn body_frames<'a>(
     prev: UniversePos,
     targets: &'a [NavTarget],
     previous_positions: &[(ObjectId, UniversePos)],
+    reference_moved_m: DVec3,
 ) -> Vec<BodyFrame<'a>> {
     targets
         .iter()
         .filter_map(|body| {
             let (_, before) = previous_positions.iter().find(|(id, _)| *id == body.id)?;
             let moved = UniversePos::delta_m(*before, body.position);
-            let within_reach = moved.length() <= MAX_BODY_JUMP_RHO * exclusion_radius_m(body);
-            if !(moved.is_finite() && within_reach) {
+            // Déplacement relatif à la cible du vol : la caméra suit la cible, elle partage donc son mouvement
+            // héliocentrique ; seul le reste peut faire traverser la sphère entre deux poses.
+            let relative = moved - reference_moved_m;
+            let within_reach = relative.length() <= MAX_BODY_JUMP_RHO * exclusion_radius_m(body);
+            if !(moved.is_finite() && relative.is_finite() && within_reach) {
                 return None;
             }
             let carried = prev.try_add(moved).ok()?;
@@ -455,9 +470,10 @@ fn clear_of_bodies(
     next: UniversePos,
     targets: &[NavTarget],
     previous_positions: &[(ObjectId, UniversePos)],
+    reference_moved_m: DVec3,
     fallback_dir: DVec3,
 ) -> UniversePos {
-    let frames = body_frames(prev, targets, previous_positions);
+    let frames = body_frames(prev, targets, previous_positions, reference_moved_m);
     push_out_hard(deflect_then_stop(&frames, next), targets, fallback_dir)
 }
 
@@ -631,7 +647,7 @@ mod tests {
             let previous = [(a.id, a.position), moved_by(&b, shift)];
             let (prev, next) = (at(DVec3::ZERO), at(6.0e6 * v()));
             let targets = [a, b];
-            let frames = body_frames(prev, &targets, &previous);
+            let frames = body_frames(prev, &targets, &previous, DVec3::ZERO);
             let stopped = deflect_then_stop(&frames, next);
             if unsettled_contact(stopped, &frames).is_some() {
                 failures.push(case);
@@ -679,7 +695,7 @@ mod tests {
             643_072.168_091_796_9,
         ));
         let targets = [a, b];
-        let frames = body_frames(at(DVec3::ZERO), &targets, &previous);
+        let frames = body_frames(at(DVec3::ZERO), &targets, &previous, DVec3::ZERO);
         let stopped = deflect_then_stop(&frames, next);
         assert!(unsettled_contact(stopped, &frames).is_none());
     }
@@ -691,7 +707,7 @@ mod tests {
         let body = sphere(1, DVec3::new(3.0e6, 0.0, 0.0));
         let (prev, next) = (at(DVec3::ZERO), at(DVec3::new(-1.0e6, 0.0, 0.0)));
         let stopped_for = |previous: &[(ObjectId, UniversePos)]| {
-            clear_of_bodies(prev, next, &[body], previous, DVec3::X) != next
+            clear_of_bodies(prev, next, &[body], previous, DVec3::ZERO, DVec3::X) != next
         };
         // Repère du corps : la caméra part de `prev + déplacement du corps` et traverse la sphère vers `next`.
         let jump = |rho: f64| [moved_by(&body, DVec3::new(rho * 1.0e6, 0.0, 0.0))];
@@ -702,8 +718,40 @@ mod tests {
         let across = at(DVec3::new(6.0e6, 0.0, 0.0));
         let still = [(body.id, body.position)];
         assert_ne!(
-            clear_of_bodies(prev, across, &[body], &still, DVec3::X),
+            clear_of_bodies(prev, across, &[body], &still, DVec3::ZERO, DVec3::X),
             across
         );
+    }
+
+    /// m2b : un corps qui avance autant que la cible du vol (la caméra la suit) garde son segment, quelle que soit
+    /// la vitesse du temps ; avec une référence nulle (cible figée) le comportement est celui de m2 (même résultat).
+    #[test]
+    fn a_body_moving_with_the_target_keeps_its_segment() {
+        let body = sphere(1, DVec3::new(3.0e6, 0.0, 0.0));
+        let shift = DVec3::new(0.0, 1.0e9, 0.0); // 1000 rho par image, comme la Terre à 1 an/s
+        // `prev` portée dans le repère du corps (prev + shift) est à l'origine, la sphère est à 3e6 m sur x.
+        let (prev, across) = (at(-shift), at(DVec3::new(6.0e6, 0.0, 0.0)));
+        let previous = [moved_by(&body, shift)];
+        let stopped = |reference: DVec3| {
+            clear_of_bodies(prev, across, &[body], &previous, reference, DVec3::X) != across
+        };
+        assert!(
+            stopped(shift),
+            "corps et cible avancent ensemble : le segment s'applique"
+        );
+        assert!(
+            !stopped(DVec3::ZERO),
+            "référence figée : 1000 rho, pas de segment"
+        );
+        let half = shift * 0.5;
+        assert!(
+            !stopped(half),
+            "mouvement relatif de 500 rho : pas de segment"
+        );
+        let still = [(body.id, body.position)];
+        let bodies = [body];
+        let frames = body_frames(prev, &bodies, &still, DVec3::ZERO);
+        assert_eq!(frames.len(), 1, "cible figée : inchangé");
+        assert_eq!(frames[0].prev, prev, "cible figée : prev non translatée");
     }
 }

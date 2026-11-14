@@ -305,3 +305,49 @@ fn ca71_free_navigation_does_not_jump_with_moving_ephemerides() {
     }
     eprintln!("libre mobile : pas / pas autorisé au plus {worst:.4}");
 }
+
+/// Phases de départ balayées pour Phobos et Deimos : le contact avec une lune de 10 km n'arrive que pour quelques-unes (aucune dans ce banc : les bosses
+/// d'évitement et la projection tiennent seules ; le test de segment est couvert par `fly_to.rs`, m2b).
+const MOON_PHASES: usize = 24;
+
+/// Vol Terre -> Mars en temps accéléré (60 Hz) : dans le repère de Phobos et de Deimos, aucun segment entre deux poses
+/// ne traverse la sphère d'exclusion `rho`, pour 24 phases des lunes. Phobos avance de 1,4e4 m par image (relativement
+/// à Mars) à 5 min/s, sous `MAX_BODY_JUMP_RHO rho` ; Mars avance de 3,5e7 m par image à 5 min/s. Avant le correctif
+/// de `body_frames` (déplacement inertiel au lieu du déplacement relatif à la cible), les lunes perdaient leur test
+/// de segment dès ce débit.
+#[test]
+fn ca71_flight_to_mars_does_not_cross_the_moons_in_accelerated_time() {
+    let mut failures = Vec::new();
+    for (rate_s_per_s, target) in [300.0, 3_600.0, DAY_S, YEAR_S]
+        .into_iter()
+        .flat_map(|rate| [MARS, PHOBOS, DEIMOS].map(|target| (rate, target)))
+    {
+        let mut worst = [f64::INFINITY; 2];
+        for k in 0..MOON_PHASES {
+            let phase = std::f64::consts::TAU * k as f64 / MOON_PHASES as f64;
+            let sky = mars_sky(phase, phase + 1.0);
+            let flight = fly_in_sky(&sky, 400.0e3, target, rate_s_per_s, FRAME_DT_S);
+            for (slot, id) in [PHOBOS, DEIMOS].into_iter().enumerate() {
+                let body = target_of(&flight.start_targets, id);
+                let rho = body.radius_m + body.min_altitude_m;
+                let (chord, sample) = moving_clearance_m(&flight, id);
+                worst[slot] = worst[slot].min(chord / rho);
+                if chord < rho * (1.0 - 1.0e-9) || sample < rho * (1.0 - 1.0e-9) {
+                    failures.push(format!(
+                        "{rate_s_per_s} s/s, phase {k}/{MOON_PHASES}, corps {id:?} : segment {chord} m, échantillon {sample} m, rho {rho} m"
+                    ));
+                }
+            }
+        }
+        eprintln!(
+            "-> {target:?} {rate_s_per_s} s/s : segment / rho minimal, Phobos {:.2}, Deimos {:.2}",
+            worst[0], worst[1]
+        );
+    }
+    assert!(
+        failures.is_empty(),
+        "{} échecs, premiers : {:#?}",
+        failures.len(),
+        &failures[..failures.len().min(5)]
+    );
+}
