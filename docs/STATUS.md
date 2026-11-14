@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-14 (U1 vague 4 : revue de B1 close)_
+_Mis à jour : 2026-11-14 (lot U1 clos)_
 
 ## Phase
 
@@ -26,35 +26,23 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
 
 ## En cours
 
-**U1** (caméra produit ; CA-70, CA-71), ouvert le 2026-11-13 : plan `docs/architecture/plan-u1.md` (quatre vagues,
-3,6 j contre 3 j en spec, accepté). Owner : D66 (orbite = étoiles fixes, suivi = Soleil fixe), D67 (départ sur la Terre
-côté jour), D68 (recherche : 14 corps et objets créés), D69 (bouchon provisoire de U2 en fin de lot, U1g : la fenêtre
-s'ouvre). Orchestrateur : gestes du plan § 0 Q2 acceptés (réglables après D1) ; écarts W-1 (`nav_input.rs`,
-`product.rs` à U1) et W-2 (`pick.rs`, CA-65 à U2) acceptés ; amendements A-1, A-2 du contrat d'API à insérer à la
-clôture. **Vague 1 close** (U1a, U1e1, correctifs de revue ; ε₀ relue, E13 clos ; `wip` c224cd2, barrière 1339/1339).
-**Vague 2 close** (U1b, U1c ; revue : bloquant F1 et F2 à F6 corrigés, N1 corrigé en seconde passe ;
-barrière 1366/1366).
-**Vague 3 close** (U1d, U1e2 ; revue non bloquante, 7 constats corrigés ; barrière 1383/1383). **Vague 4** : `product.rs` découpé et
-U1g fait (le produit atteint sa première image ; `wip` 4f70a4e) ; U1f mesuré (p99 `update` ≤ 73 µs, `query` 0,43 ms) ; D-U1f-1
-(saut de 297 km à 1 an/s) corrigé, commit 297fda3, barrière 1384/1384 ; amendements de clôture faits (8dd3c14) ;
-B1 (saut à la première image d'un vol) corrigé, f1b50d3, barrière 1390/1390, mesures
-refaites ; seconde passe `reviewer` : aucun bloquant ; constats A (seuil m2 relatif à la cible, L3 amendé) et B
-(test à 1 jour/s) corrigés, barrière 1392/1392 ;
-§ 6.3 (manœuvre de 60 s à la main) à faire par l'owner ; puis clôture (amendements A-1 à A-3, W-1, W-2 ; squash).
+Aucun lot en cours. Prochain : U2 (`ui-dev`), à ouvrir par un plan.
 
 Derniers lots clos :
+- **U1** (caméra produit ; CA-70, CA-71 volet T), 2026-11-14. D66 à D69. Barrière 1392/1392. Preuves :
+  `measurements/u1/`. § 6.3 (manœuvre ENF-01) reporté à la clôture de U2 ; squash à la fusion.
 - **P6** (contacts, impacts, fusions, Roche ; CA-43 à CA-45), 2026-11-12, poussé. Preuves : `measurements/p6/`.
 - **P8** (export / import de scénario ; EF-31, EF-32, CA-72, CA-54), 2026-11-13, poussé. D64, D65. Preuves :
   `measurements/p8/README.md`.
-- **Q4** (banc physique long ; **CA-21, CA-22, CA-24 tenus**), 2026-11-13, **commité, non poussé**. Relu par
+- **Q4** (banc physique long ; **CA-21, CA-22, CA-24 tenus**), 2026-11-13, poussé. Relu par
   l'`astrophysicist`. D70 (CA-21 exigé dans la plage du produit), D71 (scripts REBOUND dans `tools/oracle/`).
   Barrière 1293/1293. Preuves : `measurements/q4/README.md`.
 
 ## Prochains lots
 
-- Chaîne physique terminée (P1 à P8). Restent : R3 (ciel Gaia, `render-dev`), U1 à U4
+- Chaîne physique terminée (P1 à P8). Restent : R3 (ciel Gaia, `render-dev`), U2 à U4
   (`ui-dev`), W1, Q2, Q3, D1.
-  Produit non démarrable tant que `Catalog::new` (U2), `CameraRig::new` (U1) et `Ui::new` (U2) sont `unimplemented!`.
+  Produit non démarrable tant que `Catalog::new` et `Ui::new` (U2) restent des bouchons (U1g).
 - U2, CA-80, CA-61 : voir `docs/SUIVIS.md`.
 
 ## En attente owner
