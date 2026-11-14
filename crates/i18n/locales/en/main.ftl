@@ -46,6 +46,7 @@ ui-detail-estimated = Estimated with { $model }.
 ui-detail-speculative = Outside the domain of validity of { $model }: { $reason }.
 ui-detail-mass-from-gm = Converted from GM with G = { $g } m³ kg⁻¹ s⁻².
 ui-detail-system-gm = GM of the whole system: the mass includes the moons.
+provenance-reason-star-mass-out-of-range = the mass is outside 0.179 to 31 solar masses, so the relation is extrapolated
 
 # Fidélités, catégories et modèles
 ui-fidelity-nbody = N-body

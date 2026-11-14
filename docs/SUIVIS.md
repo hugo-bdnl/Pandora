@@ -120,3 +120,10 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   `provenance-reason-star-mass-out-of-range` non enregistrée (à ajouter par U2c si c4 l'affiche) ; libellés « masse du
   système » à relire par l'astrophysicist à la revue du lot.
 - U2b : égalité de `pick::MARKER_THRESHOLD_PX` / `MARKER_PICK_RADIUS_PX` avec `render::markers` à tester dans `app` (U2d).
+- U2c → U2e : retirer l'`allow(dead_code, unused_variables)` sur `pub mod ui;` (`ui/src/lib.rs`) ; vérifier à l'écran les
+  exposants (10²⁴) et U+202F dans la police egui (repli ASCII si carrés) ; `Ui` doit basculer sa langue et mémoriser le
+  texte de date pour `JumpUtcConfirmed` (e5, e10).
+- U2c : « masse du système » décidé par `horizons_id` 1 à 9 (fragile ; `system_barycentre` de `BodyRecord` serait plus
+  sûr) ; valeurs non finies « — » sans journal (`log` absent d'`ui`) ; unités en constantes de code (clés `ui-unit-*` inutilisées).
+- U2d : bornes de date affichées en UTC exact de la plage TDB (« 1975-12-31 23:59:14 » à « 2076-12-30 23:58:50 »),
+  gardées telles quelles (orchestrateur).

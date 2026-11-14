@@ -64,6 +64,9 @@ pub const DETAIL_SPECULATIVE: &str = "ui-detail-speculative";
 /// Arguments : `g`.
 pub const DETAIL_MASS_FROM_GM: &str = "ui-detail-mass-from-gm";
 pub const DETAIL_SYSTEM_GM: &str = "ui-detail-system-gm";
+/// Motif de la provenance `Speculative` d'une étoile hors de 0,179 à 31 M☉ (`content::stellar::EXTRAPOLATED_REASON_KEY`).
+pub const PROVENANCE_REASON_STAR_MASS_OUT_OF_RANGE: &str =
+    "provenance-reason-star-mass-out-of-range";
 
 // Fidélités, catégories et modèles
 pub const FIDELITY_NBODY: &str = "ui-fidelity-nbody";
@@ -198,6 +201,7 @@ pub const ALL: &[&str] = &[
     DETAIL_SPECULATIVE,
     DETAIL_MASS_FROM_GM,
     DETAIL_SYSTEM_GM,
+    PROVENANCE_REASON_STAR_MASS_OUT_OF_RANGE,
     FIDELITY_NBODY,
     FIDELITY_ANALYTIC,
     FIDELITY_FROZEN,
@@ -273,10 +277,9 @@ mod tests {
 
     #[test]
     fn keys_are_unique_and_prefixed() {
-        assert!(
-            ALL.iter()
-                .all(|k| k.starts_with("ui-") || k.starts_with("category-"))
-        );
+        assert!(ALL.iter().all(|k| k.starts_with("ui-")
+            || k.starts_with("category-")
+            || k.starts_with("provenance-reason-")));
         let mut sorted = ALL.to_vec();
         sorted.sort_unstable();
         sorted.dedup();

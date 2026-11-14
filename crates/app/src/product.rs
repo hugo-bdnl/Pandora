@@ -1,7 +1,8 @@
 //! Source de frames du produit (sans `Driver`) : données, `World`, hôte de simulation, caméra, UI, commandes. La
 //! caméra (`navigation`, lot U1) est branchée : entrées de la fenêtre, vue de départ sur la Terre (D67), altitude et
-//! mode affichés (logique dans `product_camera.rs`). Depuis U1g (D69), `Catalog::new`, `Ui::new` et `Ui::frame` sont
-//! des bouchons (`pandora-i18n`, `pandora-ui`, remplacés par U2) : le produit démarre et rend la scène sans interface.
+//! mode affichés (logique dans `product_camera.rs`). Lot U2d : `UiView` complet (horloge de l'hôte, début de
+//! l'historique, progression, état sélectionné en cache, conversion UTC), notices locales de `dispatch` au bandeau,
+//! langue changée sans recréer `Ui` (logique pure dans `product_ui.rs`).
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -12,11 +13,13 @@ use egui_winit::egui;
 use pandora_data::DataSet;
 use pandora_data::testmasses::{SampleFallback, TestMassSet};
 use pandora_events::Registries;
+use pandora_i18n::keys::ui as ui_keys;
 use pandora_i18n::{Catalog, Lang};
 use pandora_model::galactic::solar_system_origin;
 use pandora_model::{MessageKey, ObjectId};
 use pandora_navigation::CameraRig;
 use pandora_render::{Renderer, UiPaint};
+use pandora_sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2;
 use pandora_ui::{HostNoticeView, NoticeSeverity, Ui, UiView};
 use pandora_world::{
     FrameState, HostHandle, HostNotice, SnapshotPolicy, SolarBuild, World, WorldConfig, spawn,
@@ -25,7 +28,7 @@ use winit::event::WindowEvent;
 use winit::window::Window;
 
 use crate::bridge::{bridge, radius_scale};
-use crate::dispatch::{CameraAction, DispatchState, dispatch};
+use crate::dispatch::{CameraAction, DispatchState, TimeContext, dispatch};
 use crate::driver::DriverContext;
 use crate::nav_input::{InputAccumulator, from_winit};
 use crate::paths;
@@ -33,6 +36,7 @@ use crate::product_camera::{
     held_altitude_m, nav_targets, provisional_view, shown_camera_mode, start_view, started_after,
     warn_invalid_once,
 };
+use crate::product_ui::{SelectedCache, progress_after, utc_of};
 use crate::shell::{FrameSource, SourceFrame};
 
 /// 2026-01-01 00:00:00 TDB en secondes depuis J2000 TDB : date de départ (époque de la scène `r1` du prototype).
@@ -59,6 +63,12 @@ pub struct ProductSource {
     notices: Vec<HostNoticeView>,
     credits: String,
     t_present_tdb_s: f64,
+    /// Instant présenté borné par l'hôte (« simulation en retard »), relevé à chaque image.
+    clamped: bool,
+    /// Dernière fraction de recalcul (`HostNotice::Progress`), `None` hors recalcul.
+    replay_fraction: Option<f64>,
+    /// Dernier état de l'objet sélectionné (l'hôte rend `None` quand le fil physique tient le verrou).
+    selected_cache: SelectedCache,
     last_frame: Option<Instant>,
     /// Jeu de masses-tests réellement chargé (ADR-0019 point 4), consigné dans `run.json`.
     test_mass_set: TestMassSet,
@@ -148,6 +158,9 @@ impl ProductSource {
             notices,
             credits,
             t_present_tdb_s: DEFAULT_T0_TDB_S,
+            clamped: false,
+            replay_fraction: None,
+            selected_cache: SelectedCache::default(),
             last_frame: None,
             test_mass_set,
         })
@@ -160,8 +173,14 @@ impl ProductSource {
     }
 
     fn collect_notices(&mut self, host: &HostHandle) {
-        self.notices
-            .extend(host.notices().into_iter().filter_map(notice_view));
+        let incoming = host.notices();
+        self.replay_fraction = incoming.iter().fold(self.replay_fraction, progress_after);
+        self.push_notices(incoming.into_iter().filter_map(notice_view));
+    }
+
+    /// Ajoute au bandeau, en gardant les `MAX_NOTICES` plus récentes.
+    fn push_notices(&mut self, new: impl IntoIterator<Item = HostNoticeView>) {
+        self.notices.extend(new);
         let excess = self.notices.len().saturating_sub(MAX_NOTICES);
         self.notices.drain(..excess);
     }
@@ -179,8 +198,8 @@ fn sample_fallback_notice(fallback: &SampleFallback) -> HostNoticeView {
 }
 
 /// Conversion pure d'une notice de l'hôte en message de bandeau ; la clé et les arguments sont relayés tels quels (l'UI
-/// traduit, jamais de texte ici). `None` : notice sans clé à afficher (`EventApplied`, `Progress` : en attente de
-/// U2/U3 ; `Imported`, `Exported` : hors périmètre de S5).
+/// traduit, jamais de texte ici). `EventApplied` devient une notice d'information `ui-notice-event-applied`.
+/// `None` : notice sans clé à afficher (`Progress` : va dans `UiView::replay_fraction` ; `Imported`, `Exported` : lot U4).
 fn notice_view(notice: HostNotice) -> Option<HostNoticeView> {
     let (key, args, severity, report) = match notice {
         HostNotice::Rejected { key, args } => (key, args, NoticeSeverity::Warning, None),
@@ -193,10 +212,15 @@ fn notice_view(notice: HostNotice) -> Option<HostNoticeView> {
             NoticeSeverity::Info,
             Some(report),
         ),
-        HostNotice::EventApplied(_)
-        | HostNotice::Imported(_)
-        | HostNotice::Exported(_)
-        | HostNotice::Progress { .. } => return None,
+        HostNotice::EventApplied(id) => (
+            MessageKey(std::borrow::Cow::Borrowed(ui_keys::NOTICE_EVENT_APPLIED)),
+            vec![("event".to_owned(), id.0.to_string())],
+            NoticeSeverity::Info,
+            None,
+        ),
+        HostNotice::Imported(_) | HostNotice::Exported(_) | HostNotice::Progress { .. } => {
+            return None;
+        }
     };
     Some(HostNoticeView {
         key,
@@ -223,6 +247,7 @@ impl ProductSource {
         // Date réellement publiée : si l'instant voulu n'est pas disponible (hôte en retard, retour arrière en cours),
         // l'image porte l'instant publié et c'est celui que l'on affiche, pas la date voulue.
         self.t_present_tdb_s = frame_state.t_tdb_s;
+        self.clamped = clamped;
         self.collect_notices(&host);
         self.host = Some(host);
         if !published {
@@ -260,11 +285,19 @@ impl ProductSource {
         let host = self.host()?;
         let objects = host.objects();
         let regions = host.regions();
-        let selected_state = match next_state.selected {
-            Some(pandora_model::Selection::Object(id)) => {
-                host.state_of(id, shown_tdb_s).map(|(state, _)| state)
-            }
+        // Autorité de l'hôte pour le temps (§ 2.1) : facteur et pause relus dans son horloge.
+        let clock = host.clock();
+        let earliest_tdb_s = host.earliest_tdb_s();
+        let fetched = match next_state.selected {
+            Some(pandora_model::Selection::Object(id)) => host.state_of(id, shown_tdb_s),
             _ => None,
+        };
+        let (cache, selected) =
+            std::mem::take(&mut self.selected_cache).resolve(next_state.selected, fetched);
+        self.selected_cache = cache;
+        let (selected_state, selected_state_exact) = match selected {
+            Some((state, exact)) => (Some(state), exact),
+            None => (None, true),
         };
         let raw = self.egui_state.take_egui_input(window);
         let mut commands = Vec::new();
@@ -275,8 +308,8 @@ impl ProductSource {
                 sources: &self.data.sources,
                 categories: &self.registries.categories,
                 t_tdb_s: self.t_present_tdb_s,
-                warp_s_per_s: next_state.warp_s_per_s,
-                paused: next_state.paused,
+                warp_s_per_s: clock.warp_s_per_s(),
+                paused: clock.is_paused(),
                 scale_mode: next_state.scale_mode,
                 camera_mode: next_state.camera_mode,
                 selected: next_state.selected,
@@ -284,13 +317,12 @@ impl ProductSource {
                 selected_star: None,
                 notices: &self.notices,
                 credits_markdown: &self.credits,
-                // Valeurs neutres : branchées par U2d.
-                earliest_tdb_s: self.t_present_tdb_s,
-                clamped: false,
-                replay_fraction: None,
-                selected_state_exact: true,
-                utc_of: |_| None,
-                g_m3_per_kg_s2: 0.0,
+                earliest_tdb_s,
+                clamped: self.clamped,
+                replay_fraction: self.replay_fraction,
+                selected_state_exact,
+                utc_of,
+                g_m3_per_kg_s2: GRAVITATIONAL_CONSTANT_M3_PER_KG_S2,
             };
             commands = self.ui.frame(ui.ctx(), &view);
         });
@@ -312,8 +344,13 @@ impl ProductSource {
         mut next_state: DispatchState,
         mut rig: CameraRig,
     ) -> Result<(DispatchState, CameraRig), String> {
+        let time = TimeContext {
+            present_tdb_s: self.t_present_tdb_s,
+            earliest_tdb_s: self.host()?.earliest_tdb_s(),
+        };
         for command in commands {
-            let done = dispatch(&next_state, command, &self.user_dir);
+            let done = dispatch(&next_state, command, &self.user_dir, &time);
+            self.push_notices(done.notices);
             for order in done.host {
                 // L'hôte est l'autorité : il applique ou refuse l'ordre, la présentation relit son horloge.
                 self.host()?.send(order).map_err(|e| format!("{e:?}"))?;
@@ -324,9 +361,7 @@ impl ProductSource {
                 Some(CameraAction::Mode(mode)) => rig = rig.with_mode(mode),
                 None => {}
             }
-            if done.state.lang != next_state.lang {
-                self.ui = Ui::new(Catalog::new(done.state.lang).map_err(|e| e.to_string())?);
-            }
+            // Langue : `Ui` bascule son catalogue lui-même (U2e) ; l'état des panneaux survit, `Ui` n'est pas recréé.
             next_state = done.state;
         }
         Ok((next_state, rig))
@@ -492,8 +527,18 @@ mod tests {
     }
 
     #[test]
+    fn progress_and_event_applied_reach_the_ui() {
+        // Progress : la fraction va dans `replay_fraction` (voir `product_ui::progress_after`), pas dans le bandeau.
+        let applied =
+            notice_view(HostNotice::EventApplied(EventId(4))).expect("notice d'information");
+        assert_eq!(applied.key.0, "ui-notice-event-applied");
+        assert_eq!(applied.args, vec![("event".to_owned(), "4".to_owned())]);
+        assert_eq!(applied.severity, NoticeSeverity::Info);
+        assert!(applied.report.is_none());
+    }
+
+    #[test]
     fn notices_without_a_key_to_show_are_not_converted() {
-        assert!(notice_view(HostNotice::EventApplied(EventId(1))).is_none());
         assert!(
             notice_view(HostNotice::Progress {
                 replay_fraction: 0.5

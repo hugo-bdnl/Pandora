@@ -1,10 +1,26 @@
-//! Nombres, unités, badges (lot U2).
-#![expect(unused_variables)]
+//! Nombres, unités, badges de provenance et leur détail (lot U2c, EF-44, ENF-24, ADR-0012, ADR-0016 point 4).
+//!
+//! Les nombres sont formatés ici, pas par Fluent : séparateurs selon la langue (U+202F et virgule en français,
+//! virgule et point en anglais). Les symboles d'unité (kg, km, km/s, au) sont les mêmes dans les deux langues.
 
-use pandora_i18n::{Catalog, Lang};
-use pandora_model::{Provenance, SourceTable};
+use pandora_i18n::keys::ui;
+use pandora_i18n::{Arg, Catalog, Lang};
+use pandora_model::{
+    BadgeKind, ModelId, ObjectId, Original, Provenance, SourceTable, StateVector, Unit,
+};
 
 use crate::ui::UtcView;
+
+/// Valeur absente ou non finie.
+pub(crate) const MISSING: &str = "—";
+/// Unité astronomique, m (UAI 2012, résolution B2 : valeur exacte).
+pub(crate) const AU_M: f64 = 149_597_870_700.0;
+
+const GROUP_FR: &str = "\u{202f}";
+const SUPERSCRIPT_MINUS: char = '⁻';
+const SUPERSCRIPT_DIGITS: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+const MASS_DIGITS: usize = 4;
+const DISTANCE_DIGITS: usize = 6;
 
 /// Unité d'affichage d'une grandeur (A-6, EF-44).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,28 +31,407 @@ pub enum DisplayUnit {
     KmPerS,
 }
 
-/// Formate une valeur SI dans l'unité d'affichage `unit` (A-6, lot U2c).
+fn separators(lang: Lang) -> (&'static str, char) {
+    match lang {
+        Lang::En => (",", '.'),
+        Lang::Fr => (GROUP_FR, ','),
+    }
+}
+
+/// Regroupe par milliers la partie entière (sans signe) d'un nombre déjà formaté en `.`.
+fn localize(plain: &str, lang: Lang) -> String {
+    let (group, decimal) = separators(lang);
+    let (int_part, frac_part) = match plain.split_once('.') {
+        Some((i, f)) => (i, Some(f)),
+        None => (plain, None),
+    };
+    let mut out = String::with_capacity(plain.len() + 4);
+    for (i, digit) in int_part.chars().enumerate() {
+        if i > 0 && (int_part.len() - i) % 3 == 0 {
+            out.push_str(group);
+        }
+        out.push(digit);
+    }
+    if let Some(frac) = frac_part {
+        out.push(decimal);
+        out.push_str(frac);
+    }
+    out
+}
+
+fn sign_and_body(value: f64, body: String, lang: Lang) -> String {
+    let sign = if value.is_sign_negative() && value != 0.0 {
+        "-"
+    } else {
+        ""
+    };
+    format!("{sign}{}", localize(&body, lang))
+}
+
+/// Notation fixe à `decimals` décimales.
+fn fixed(value: f64, decimals: usize, lang: Lang) -> String {
+    sign_and_body(value, format!("{:.decimals$}", value.abs()), lang)
+}
+
+fn superscript(exponent: i32) -> String {
+    let mut out = String::new();
+    if exponent < 0 {
+        out.push(SUPERSCRIPT_MINUS);
+    }
+    out.extend(
+        exponent
+            .unsigned_abs()
+            .to_string()
+            .chars()
+            .filter_map(|c| c.to_digit(10))
+            .map(|d| SUPERSCRIPT_DIGITS[d as usize]),
+    );
+    out
+}
+
+/// Notation scientifique à `digits` chiffres significatifs : « 5,972 × 10²⁴ ». Valeur finie.
+pub(crate) fn scientific(value: f64, digits: usize, lang: Lang) -> String {
+    let text = format!("{:.*e}", digits.saturating_sub(1), value.abs());
+    let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
+    let exponent: i32 = exponent.parse().unwrap_or(0);
+    let mantissa = sign_and_body(value, mantissa.to_owned(), lang);
+    format!("{mantissa} × 10{}", superscript(exponent))
+}
+
+/// Exposant décimal d'une valeur arrondie à `digits` chiffres significatifs.
+fn rounded_exponent(value: f64, digits: usize) -> i32 {
+    let text = format!("{:.*e}", digits.saturating_sub(1), value.abs());
+    text.split_once('e')
+        .and_then(|(_, e)| e.parse().ok())
+        .unwrap_or(0)
+}
+
+fn unit_symbol(unit: DisplayUnit) -> &'static str {
+    match unit {
+        DisplayUnit::Kg => "kg",
+        DisplayUnit::Km => "km",
+        DisplayUnit::Au => "au",
+        DisplayUnit::KmPerS => "km/s",
+    }
+}
+
+/// Formate une valeur SI dans l'unité d'affichage `unit` (A-6) : masse en kg (4 chiffres significatifs, notation
+/// scientifique), rayon en km (1 décimale), vitesse en km/s (3 décimales), distance en au (6 chiffres significatifs).
+/// Valeur non finie : « — ».
 pub fn format_value(value_si: f64, unit: DisplayUnit, lang: Lang) -> String {
-    unimplemented!("lot U2c")
+    if !value_si.is_finite() {
+        return MISSING.to_owned();
+    }
+    let number = match unit {
+        DisplayUnit::Kg => scientific(value_si, MASS_DIGITS, lang),
+        DisplayUnit::Km => fixed(value_si / 1_000.0, 1, lang),
+        DisplayUnit::KmPerS => fixed(value_si / 1_000.0, 3, lang),
+        DisplayUnit::Au => {
+            let au = value_si / AU_M;
+            let exponent = rounded_exponent(au, DISTANCE_DIGITS);
+            let decimals = (DISTANCE_DIGITS as i32 - 1 - exponent).max(0) as usize;
+            fixed(au, decimals, lang)
+        }
+    };
+    format!("{number} {}", unit_symbol(unit))
 }
 
 /// Clé du badge de provenance (A-6, EF-44).
 pub fn badge(p: &Provenance) -> &'static str {
-    unimplemented!("lot U2c")
+    match p.badge() {
+        BadgeKind::Real => ui::BADGE_REAL,
+        BadgeKind::Derived => ui::BADGE_DERIVED,
+        BadgeKind::Generated => ui::BADGE_GENERATED,
+        BadgeKind::Created => ui::BADGE_CREATED,
+        BadgeKind::Modified => ui::BADGE_MODIFIED,
+        BadgeKind::Estimated => ui::BADGE_ESTIMATED,
+        BadgeKind::Speculative => ui::BADGE_SPECULATIVE,
+    }
 }
 
-/// Détail de l'origine d'une valeur (A-6, ENF-24).
+/// Texte d'une clé, `None` si la clé n'existe pas dans la langue courante.
+pub(crate) fn translate_if_known(catalog: &Catalog, key: &str) -> Option<String> {
+    let text = catalog.tr(key, &[]);
+    (text != format!("⟦{key}⟧")).then_some(text)
+}
+
+fn text(catalog: &Catalog, key: &str, args: &[(&str, &str)]) -> String {
+    let args: Vec<(&str, Arg<'_>)> = args.iter().map(|(n, v)| (*n, Arg::Str(v))).collect();
+    catalog.tr(key, &args)
+}
+
+/// Nom d'un modèle : `ui-model-<id>` si la clé existe, l'identifiant sinon.
+pub(crate) fn model_label(catalog: &Catalog, model: &ModelId) -> String {
+    translate_if_known(catalog, &format!("ui-model-{}", model.0)).unwrap_or_else(|| model.0.clone())
+}
+
+/// Contexte d'écriture d'un détail de provenance.
+#[derive(Clone, Copy)]
+pub(crate) struct DetailCtx<'a> {
+    pub sources: &'a SourceTable,
+    pub catalog: &'a Catalog,
+    pub utc_of: fn(f64) -> Option<UtcView>,
+    /// Nom affiché d'un objet (entrée `Quantity` d'une provenance dérivée).
+    pub name_of: &'a dyn Fn(ObjectId) -> String,
+    /// Date TDB de l'ancre de l'état, pour les provenances d'état.
+    pub anchor_tdb_s: Option<f64>,
+    /// `G` : une valeur d'origine en m3/s2 (GM) est alors affichée en kg.
+    pub g_m3_per_kg_s2: Option<f64>,
+}
+
+/// Détail de l'origine d'une valeur (A-6, ENF-24). Les entrées `Quantity` d'une provenance dérivée sont nommées par
+/// leur numéro d'objet, et l'ancre d'un état dérivé est inconnue : l'inspecteur appelle [`detail`] avec ces données.
 pub fn badge_detail(
     p: &Provenance,
     sources: &SourceTable,
     catalog: &Catalog,
     utc_of: fn(f64) -> Option<UtcView>,
 ) -> String {
-    unimplemented!("lot U2c")
+    let name_of = |id: ObjectId| format!("#{}", id.0);
+    detail(
+        p,
+        &DetailCtx {
+            sources,
+            catalog,
+            utc_of,
+            name_of: &name_of,
+            anchor_tdb_s: None,
+            g_m3_per_kg_s2: None,
+        },
+    )
+}
+
+/// Date UTC à la seconde, suffixée « UTC » ; « — » si la conversion échoue.
+pub(crate) fn date_text(t_tdb_s: f64, ctx: &DetailCtx<'_>) -> String {
+    match (ctx.utc_of)(t_tdb_s) {
+        Some(u) => {
+            let date = format!(
+                "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
+                u.year,
+                u.month,
+                u.day,
+                u.hour,
+                u.minute,
+                u.second.floor() as u32
+            );
+            text(ctx.catalog, ui::TIME_SHOWN, &[("date", &date)])
+        }
+        None => MISSING.to_owned(),
+    }
+}
+
+pub(crate) fn detail(p: &Provenance, ctx: &DetailCtx<'_>) -> String {
+    match p {
+        Provenance::Real { source } => source_text(*source, ctx),
+        Provenance::Derived { model, inputs } => derived_text(model, inputs, ctx),
+        Provenance::Generated {
+            generator,
+            version,
+            seed,
+        } => text(
+            ctx.catalog,
+            ui::DETAIL_GENERATED,
+            &[
+                ("generator", generator),
+                ("version", &version.to_string()),
+                ("seed", &seed.to_string()),
+            ],
+        ),
+        Provenance::Created { event } => text(
+            ctx.catalog,
+            ui::DETAIL_CREATED,
+            &[("event", &event.0.to_string())],
+        ),
+        Provenance::Modified { event, .. } => modified_text(p, event.0, ctx),
+        Provenance::Estimated { model } => text(
+            ctx.catalog,
+            ui::DETAIL_ESTIMATED,
+            &[("model", &model_label(ctx.catalog, model))],
+        ),
+        Provenance::Speculative { model, reason } => {
+            let reason = translate_if_known(ctx.catalog, &reason.0)
+                .unwrap_or_else(|| reason.0.clone().into_owned());
+            text(
+                ctx.catalog,
+                ui::DETAIL_SPECULATIVE,
+                &[
+                    ("model", &model_label(ctx.catalog, model)),
+                    ("reason", &reason),
+                ],
+            )
+        }
+    }
+}
+
+fn source_text(id: pandora_model::SourceId, ctx: &DetailCtx<'_>) -> String {
+    let Some(source) = ctx.sources.get(id) else {
+        return MISSING.to_owned();
+    };
+    text(
+        ctx.catalog,
+        ui::DETAIL_REAL,
+        &[
+            ("citation", &source.citation),
+            ("url", &source.url),
+            ("date", &source.retrieved_utc),
+            ("license", &source.licence),
+        ],
+    )
+}
+
+fn derived_text(
+    model: &ModelId,
+    inputs: &[pandora_model::DerivedInput],
+    ctx: &DetailCtx<'_>,
+) -> String {
+    use pandora_model::DerivedInput;
+    let mut quantities = Vec::new();
+    let mut states = Vec::new();
+    for input in inputs {
+        match input {
+            DerivedInput::Quantity(q) => quantities.push(text(
+                ctx.catalog,
+                ui::DETAIL_INPUT_QUANTITY,
+                &[("name", &(ctx.name_of)(q.object)), ("quantity", &q.key.0)],
+            )),
+            DerivedInput::SourceState {
+                epoch_tdb_s,
+                source,
+                ..
+            } => {
+                let anchor = ctx
+                    .anchor_tdb_s
+                    .map_or_else(|| MISSING.to_owned(), |a| date_text(a, ctx));
+                let derived = text(
+                    ctx.catalog,
+                    ui::DETAIL_DERIVED_STATE,
+                    &[
+                        ("epoch", &date_text(*epoch_tdb_s, ctx)),
+                        ("anchor", &anchor),
+                    ],
+                );
+                states.push(format!("{derived} {}", source_text(*source, ctx)));
+            }
+            // Variante future (`DerivedInput` est non exhaustive) : rien de plus à dire que le modèle.
+            _ => {}
+        }
+    }
+    let mut parts = Vec::new();
+    if !quantities.is_empty() || states.is_empty() {
+        let list = if quantities.is_empty() {
+            MISSING.to_owned()
+        } else {
+            quantities.join(", ")
+        };
+        parts.push(text(
+            ctx.catalog,
+            ui::DETAIL_DERIVED,
+            &[
+                ("model", &model_label(ctx.catalog, model)),
+                ("inputs", &list),
+            ],
+        ));
+    }
+    parts.extend(states);
+    parts.join(" ")
+}
+
+fn unit_suffix(unit: Unit) -> &'static str {
+    match unit {
+        Unit::M3PerS2 => " m³/s²",
+        Unit::S => " s",
+        Unit::K => " K",
+        Unit::W => " W",
+        Unit::J => " J",
+        Unit::M3 => " m³",
+        Unit::JPerKg => " J/kg",
+        Unit::KgM2PerS => " kg m²/s",
+        Unit::Rad => " rad",
+        _ => "",
+    }
+}
+
+fn quantity_text(value_si: f64, unit: Unit, ctx: &DetailCtx<'_>) -> String {
+    let lang = ctx.catalog.lang();
+    match (unit, ctx.g_m3_per_kg_s2) {
+        (Unit::Kg, _) => format_value(value_si, DisplayUnit::Kg, lang),
+        (Unit::M, _) => format_value(value_si, DisplayUnit::Km, lang),
+        (Unit::MPerS, _) => format_value(value_si, DisplayUnit::KmPerS, lang),
+        (Unit::M3PerS2, Some(g)) => format_value(value_si / g, DisplayUnit::Kg, lang),
+        _ if value_si.is_finite() => {
+            format!(
+                "{}{}",
+                scientific(value_si, MASS_DIGITS, lang),
+                unit_suffix(unit)
+            )
+        }
+        _ => MISSING.to_owned(),
+    }
+}
+
+fn speed_of(state: &StateVector) -> f64 {
+    let v = state.velocity_m_per_s;
+    (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
+}
+
+fn modified_text(p: &Provenance, event: u64, ctx: &DetailCtx<'_>) -> String {
+    let mut parts = vec![text(
+        ctx.catalog,
+        ui::DETAIL_MODIFIED,
+        &[("event", &event.to_string())],
+    )];
+    match p.origin() {
+        Some(Original::Quantity(q)) => parts.push(text(
+            ctx.catalog,
+            ui::DETAIL_MODIFIED_ORIGINAL,
+            &[
+                ("value", &quantity_text(q.value_si, q.unit, ctx)),
+                ("origin", &detail(&q.provenance, ctx)),
+            ],
+        )),
+        Some(Original::State {
+            state, provenance, ..
+        }) => parts.push(text(
+            ctx.catalog,
+            ui::DETAIL_MODIFIED_ORIGINAL,
+            &[
+                (
+                    "value",
+                    &format_value(speed_of(state), DisplayUnit::KmPerS, ctx.catalog.lang()),
+                ),
+                ("origin", &detail(provenance, ctx)),
+            ],
+        )),
+        None => {}
+    }
+    parts.join(" ")
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
-    fn module_placeholder() {}
+    fn grouping_follows_the_language() {
+        assert_eq!(localize("1234567.5", Lang::En), "1,234,567.5");
+        assert_eq!(localize("1234567.5", Lang::Fr), "1\u{202f}234\u{202f}567,5");
+        assert_eq!(localize("999", Lang::En), "999");
+        assert_eq!(localize("1000", Lang::En), "1,000");
+    }
+
+    #[test]
+    fn negative_values_keep_their_sign() {
+        assert_eq!(fixed(-1234.5, 1, Lang::En), "-1,234.5");
+        assert_eq!(superscript(-11), "⁻¹¹");
+        assert_eq!(superscript(0), "⁰");
+    }
+
+    #[test]
+    fn distance_keeps_six_significant_digits() {
+        let au = |x: f64| format_value(x * AU_M, DisplayUnit::Au, Lang::En);
+        assert_eq!(au(0.9833), "0.983300 au");
+        assert_eq!(au(9.5826), "9.58260 au");
+        assert_eq!(au(39.482), "39.4820 au");
+        assert_eq!(au(9.999_996), "10.0000 au");
+    }
 }
