@@ -201,17 +201,21 @@ pub fn badge_detail(
     )
 }
 
-/// Date UTC à la seconde, `AAAA-MM-JJ hh:mm:ss`, telle que le champ de saut la relit ; `None` si la conversion échoue.
+/// Plus grande seconde écrite : jamais « 60.000000 » pour une seconde ordinaire arrondie vers le haut.
+const MAX_WRITTEN_SECOND: f64 = 59.999_999;
+
+/// Date UTC `AAAA-MM-JJ hh:mm:ss.ffffff` (microseconde), telle que le champ de saut la relit : une date tronquée à la
+/// seconde pourrait précéder la date refusée et sortir de la plage ; `None` si la conversion échoue.
 pub(crate) fn utc_text(t_tdb_s: f64, utc_of: fn(f64) -> Option<UtcView>) -> Option<String> {
     let u = utc_of(t_tdb_s)?;
+    let second = if u.second < 60.0 {
+        u.second.min(MAX_WRITTEN_SECOND)
+    } else {
+        u.second
+    };
     Some(format!(
-        "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
-        u.year,
-        u.month,
-        u.day,
-        u.hour,
-        u.minute,
-        u.second.floor() as u32
+        "{:04}-{:02}-{:02} {:02}:{:02}:{:09.6}",
+        u.year, u.month, u.day, u.hour, u.minute, second
     ))
 }
 

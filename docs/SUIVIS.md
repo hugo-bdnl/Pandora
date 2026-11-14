@@ -145,3 +145,5 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   (étiquettes non affichées, `pick` donne déjà la priorité au disque) : à brancher avec les étiquettes.
 - R3 : aucune étoile dans le produit (catalogue non branché ; les points blancs sont les masses-tests). À décider à
   l'ouverture de R3 : parallaxe des étoiles proches au-delà de ~10³ au (Proxima à 1,3 pc, 10⁵ au = 1,5 pc).
+- Revue U2 (seconde passe) : un marqueur caché juste derrière le limbe reste cliquable à moins de 8 px hors du disque
+  (`navigation/src/pick.rs:98-101`) ; appliquer `is_occluded` aux candidats marqueurs de `pick`.

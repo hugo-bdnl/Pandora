@@ -59,7 +59,7 @@ fn clicking_confirm_sends_the_date_of_that_notice() {
     h.run();
     assert!(
         h.state().commands.contains(&UiCommand::JumpUtcConfirmed(
-            "2000-01-02 12:00:00".to_owned()
+            "2000-01-02 12:00:00.000000".to_owned()
         )),
         "{:?}",
         h.state().commands

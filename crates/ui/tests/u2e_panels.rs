@@ -8,7 +8,7 @@ use pandora_i18n::keys::{ui, world};
 use pandora_model::MessageKey;
 use pandora_navigation::CameraModeRequest;
 use pandora_ui::panels::{notices, view};
-use pandora_ui::{HostNoticeView, NoticeSeverity, ScaleMode, UiCommand};
+use pandora_ui::{HostNoticeView, NoticeSeverity, ScaleMode, UiCommand, UtcView};
 use support::{Scene, catalog};
 
 fn notice(key: &'static str, args: &[(&str, &str)]) -> HostNoticeView {
@@ -99,7 +99,7 @@ fn d57_a_refused_jump_offers_a_confirmation_for_its_own_date() {
     assert_eq!(offer.label, c.tr(ui::TIME_CONFIRM_JUMP, &[]));
     assert_eq!(
         offer.command,
-        UiCommand::JumpUtcConfirmed("2000-01-02 12:00:00".to_owned())
+        UiCommand::JumpUtcConfirmed("2000-01-02 12:00:00.000000".to_owned())
     );
     assert!(
         drop.text.contains("2000-01-02 12:00:00 UTC"),
@@ -148,8 +148,8 @@ fn d57_two_refusals_each_confirm_their_own_date() {
     assert_eq!(
         commands,
         vec![
-            UiCommand::JumpUtcConfirmed("2000-01-03 12:00:00".to_owned()),
-            UiCommand::JumpUtcConfirmed("2000-01-02 12:00:00".to_owned()),
+            UiCommand::JumpUtcConfirmed("2000-01-03 12:00:00.000000".to_owned()),
+            UiCommand::JumpUtcConfirmed("2000-01-02 12:00:00.000000".to_owned()),
         ]
     );
 }
@@ -207,4 +207,106 @@ fn view_panel_sends_camera_and_scale_commands() {
             ),
         ]
     );
+}
+
+#[test]
+fn d57_an_info_notice_with_the_same_key_has_no_confirm_button() {
+    let scene = Scene::reference();
+    let c = catalog(Lang::En);
+    let mut after = notice(
+        world::JUMP_DROPS_RUNTIME_OBJECTS,
+        &[("target_tdb_s", "8.64e4")],
+    );
+    after.severity = NoticeSeverity::Info;
+    let list = vec![after];
+    let mut v = scene.view(None, None, true);
+    v.notices = &list;
+    let rows = notices::rows(&v, &[], &c);
+    assert_eq!(rows.len(), 1);
+    assert!(rows[0].confirm.is_none());
+    // Et une notice Info n'est pas une confirmation en attente.
+    assert!(notices::pending_confirmations(&list).is_empty());
+}
+
+#[test]
+fn d57_every_state_changing_command_retires_pending_confirmations() {
+    let refusal = notice(
+        world::JUMP_DROPS_RUNTIME_OBJECTS,
+        &[("target_tdb_s", "8.64e4")],
+    );
+    let list = vec![refusal.clone()];
+    let retiring = [
+        UiCommand::JumpUtc("x".to_owned()),
+        UiCommand::JumpUtcConfirmed("x".to_owned()),
+        UiCommand::Rewind(0.0),
+        UiCommand::Load("s".to_owned()),
+        UiCommand::Submit {
+            kind: "k".to_owned(),
+            epoch_tdb_s: 0.0,
+            payload: serde_json::Value::Null,
+        },
+        UiCommand::Cancel(pandora_model::EventId(1)),
+    ];
+    for command in retiring {
+        let retired = notices::retired_by(std::slice::from_ref(&command), &list, &[]);
+        assert_eq!(retired, vec![refusal.clone()], "{command:?}");
+    }
+    for command in [UiCommand::Pause(true), UiCommand::SetWarp(1.0)] {
+        assert!(notices::retired_by(&[command], &list, &[]).is_empty());
+    }
+}
+
+/// Borne basse de la plage de test : 0,5 s TDB (une borne qui n'est pas à la seconde entière).
+fn bounded_utc(t_tdb_s: f64) -> Option<UtcView> {
+    if t_tdb_s < 0.5 {
+        None
+    } else {
+        support::fake_utc(t_tdb_s)
+    }
+}
+
+/// Date TDB relue d'un texte `2000-01-01 12:00:SS.ffffff` (jour fixe de la scène de test).
+fn tdb_of_text(text: &str) -> f64 {
+    let seconds: f64 = text
+        .strip_prefix("2000-01-01 12:00:")
+        .unwrap_or_else(|| panic!("{text}"))
+        .parse()
+        .expect("secondes décimales");
+    seconds
+}
+
+fn confirm_text(target: &str, utc_of: fn(f64) -> Option<UtcView>) -> String {
+    let scene = Scene::reference();
+    let c = catalog(Lang::En);
+    let list = vec![notice(
+        world::JUMP_DROPS_RUNTIME_OBJECTS,
+        &[("target_tdb_s", target)],
+    )];
+    let mut v = scene.view(None, None, true);
+    v.notices = &list;
+    v.utc_of = utc_of;
+    match notices::rows(&v, &[], &c)
+        .remove(0)
+        .confirm
+        .expect("offre")
+        .command
+    {
+        UiCommand::JumpUtcConfirmed(text) => text,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn d57_confirmed_date_round_trips_within_a_microsecond() {
+    let refused = 0.123_456_789;
+    let back = tdb_of_text(&confirm_text("0.123456789", support::fake_utc));
+    assert!((back - refused).abs() < 1.0e-6, "{back}");
+}
+
+#[test]
+fn d57_a_date_just_above_the_lower_bound_stays_in_range() {
+    let text = confirm_text("0.58", bounded_utc);
+    let back = tdb_of_text(&text);
+    assert!(bounded_utc(back).is_some(), "{text} -> {back}");
+    assert!((back - 0.58).abs() < 1.0e-6);
 }

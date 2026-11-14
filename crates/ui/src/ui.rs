@@ -173,23 +173,8 @@ impl Ui {
     /// date que l'utilisateur a depuis quittée) : leurs notices sont fermées. Une notice de refus identique arrivée
     /// ensuite reste visible (la fermeture ne masque que les occurrences déjà présentes).
     fn retire_stale_confirmations(&mut self, commands: &[UiCommand], view: &UiView<'_>) {
-        let moves = commands.iter().any(|c| {
-            matches!(
-                c,
-                UiCommand::JumpUtc(_) | UiCommand::JumpUtcConfirmed(_) | UiCommand::Rewind(_)
-            )
-        });
-        if moves {
-            let visible = notices::visible_indices(view.notices, &self.dismissed);
-            let pending = notices::pending_confirmations(view.notices);
-            self.dismissed.extend(
-                visible
-                    .into_iter()
-                    .map(|i| &view.notices[i])
-                    .filter(|n| pending.contains(n))
-                    .cloned(),
-            );
-        }
+        let retired = notices::retired_by(commands, view.notices, &self.dismissed);
+        self.dismissed.extend(retired);
     }
 
     /// Recherche à gauche ; langue et crédits à droite.

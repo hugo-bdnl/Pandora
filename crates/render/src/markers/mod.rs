@@ -85,7 +85,8 @@ pub fn needs_marker(
 /// de rayon AFFICHÉ (`displayed_radius_m`, échelle comprise, comme la passe `planets`) d'un corps autre que celui du
 /// marqueur. Le corps du marqueur est celui dont le centre est exactement `position` (même état de simulation, mêmes
 /// bits) : il ne se masque pas lui-même. Analytique en f64 : la distance transversale est calculée par soustraction
-/// vectorielle (erreur ~1 m à 10^5 au) et non par `d^2 - s^2` (erreur ~10^16 m^2 contre `R^2` = 4 x 10^13 m^2 pour la Terre).
+/// vectorielle (erreur ~1 m à 10^5 au) et non par `d^2 - s^2` (erreur ~10^16 m^2 contre `R^2` = 4 x 10^13 m^2 pour la
+/// Terre). Un corps n'occulte jamais un point situé à l'intérieur de sa sphère affichée.
 pub fn is_occluded(
     camera: &CameraView,
     position: UniversePos,
@@ -105,6 +106,10 @@ pub fn is_occluded(
             return false;
         }
         let radius = displayed_radius_m(b.radius_m, radius_scale, to_body.length());
+        // Un point dans la sphère affichée (lune sur une orbite plus petite que le rayon agrandi) n'est pas occulté.
+        if (to_point - to_body).length_squared() < radius * radius {
+            return false;
+        }
         let transverse_sq = (to_body - along * s).length_squared();
         if transverse_sq >= radius * radius {
             return false;
@@ -430,6 +435,28 @@ mod tests {
         let behind = pos(-2.0e9, 2.0e2, 0.0);
         assert!(!is_occluded(&cam, behind, &small, 1.0));
         assert!(is_occluded(&cam, behind, &small, 1.0e4));
+    }
+
+    #[test]
+    fn a_moon_inside_the_enlarged_sphere_of_its_planet_is_not_hidden() {
+        // Caméra à 1e11 m, planète au centre de la visée ; la lune est derrière le centre vu de la caméra.
+        // Ganymède : a = 1,0704e9 m ; Jupiter R = 7,1492e7 m (x20 = 1,43e9 m). Phobos : a = 9,376e6 m ; Mars R = 3,3895e6 m.
+        let cam = camera();
+        for (a, r) in [(1.0704e9, 7.1492e7), (9.376e6, 3.3895e6)] {
+            let planet = [sphere(-1.0e11, 0.0, r)];
+            let scale = 20.0;
+            assert!(a < r * scale, "la lune est dans la sphère agrandie");
+            for moon in [pos(-1.0e11 - a, 0.0, 0.0), pos(-1.0e11, a, 0.0)] {
+                assert!(!is_occluded(&cam, moon, &planet, scale), "{a}");
+            }
+            // Hors de la sphère affichée et derrière le disque : toujours caché.
+            assert!(is_occluded(
+                &cam,
+                pos(-1.0e11 - 1.5 * r * scale, 0.0, 0.0),
+                &planet,
+                scale
+            ));
+        }
     }
 
     #[test]

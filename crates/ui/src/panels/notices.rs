@@ -56,11 +56,43 @@ pub fn visible_indices(notices: &[HostNoticeView], dismissed: &[HostNoticeView])
         .collect()
 }
 
+/// Refus D57 : la clé du saut qui perd des objets, en sévérité `Warning`. La notice `Info` de même clé que l'hôte
+/// émet après un saut confirmé constate une perte déjà faite : elle ne propose jamais de confirmer.
+fn is_refusal(notice: &HostNoticeView) -> bool {
+    notice.key.0 == world::JUMP_DROPS_RUNTIME_OBJECTS && notice.severity == NoticeSeverity::Warning
+}
+
 /// Confirmations D57 en attente parmi `notices` : un autre saut ou retour arrière les rend obsolètes.
 pub fn pending_confirmations(notices: &[HostNoticeView]) -> Vec<HostNoticeView> {
-    notices
-        .iter()
-        .filter(|n| n.key.0 == world::JUMP_DROPS_RUNTIME_OBJECTS)
+    notices.iter().filter(|n| is_refusal(n)).cloned().collect()
+}
+
+/// Notices de confirmation D57 visibles que `commands` rendent obsolètes (à ajouter aux fermées). Un saut, un retour
+/// arrière, un chargement ou un changement du journal d'événements quitte l'état que la confirmation visait.
+pub fn retired_by(
+    commands: &[UiCommand],
+    notices: &[HostNoticeView],
+    dismissed: &[HostNoticeView],
+) -> Vec<HostNoticeView> {
+    let moves = commands.iter().any(|c| {
+        matches!(
+            c,
+            UiCommand::JumpUtc(_)
+                | UiCommand::JumpUtcConfirmed(_)
+                | UiCommand::Rewind(_)
+                | UiCommand::Load(_)
+                | UiCommand::Submit { .. }
+                | UiCommand::Cancel(_)
+        )
+    });
+    if !moves {
+        return Vec::new();
+    }
+    let pending = pending_confirmations(notices);
+    visible_indices(notices, dismissed)
+        .into_iter()
+        .map(|i| &notices[i])
+        .filter(|n| pending.contains(n))
         .cloned()
         .collect()
 }
@@ -103,7 +135,7 @@ const JUMP_TARGET_ARG: &str = "target_tdb_s";
 
 /// Ordre de saut confirmé vers la date visée PAR CETTE notice (jamais vers un autre saut saisi depuis).
 fn confirm_command(notice: &HostNoticeView, view: &UiView<'_>) -> Option<UiCommand> {
-    if notice.key.0 != world::JUMP_DROPS_RUNTIME_OBJECTS {
+    if !is_refusal(notice) {
         return None;
     }
     let (_, value) = notice.args.iter().find(|(n, _)| n == JUMP_TARGET_ARG)?;
