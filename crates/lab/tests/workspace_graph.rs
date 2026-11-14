@@ -110,7 +110,7 @@ const TABLE: &[Row] = &[
             "pandora-i18n",
         ],
         &[],
-        &["egui", "serde_json"],
+        &["egui", "egui_commonmark", "egui_kittest", "serde_json"],
     ),
     (
         "pandora-app",
@@ -153,7 +153,11 @@ const TABLE: &[Row] = &[
 ];
 
 /// Dépendances externes de nature `dev` (le reste du tableau est `normal`).
-const EXT_DEV: &[(&str, &str)] = &[("pandora-render", "naga"), ("pandora-render", "png")];
+const EXT_DEV: &[(&str, &str)] = &[
+    ("pandora-render", "naga"),
+    ("pandora-render", "png"),
+    ("pandora-ui", "egui_kittest"),
+];
 /// Dépendances externes optionnelles (fonctionnalité `profiling`, ADR-0017).
 const EXT_OPTIONAL: &[(&str, &str)] = &[
     ("pandora-render", "tracy-client"),

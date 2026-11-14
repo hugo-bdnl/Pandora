@@ -1,0 +1,176 @@
+//! Bandeau des notices de l'hôte (lot U2e, ADR-0016 point 3, plan U2 § 2.1 et § 2.2) : un modèle pur (`rows`), puis
+//! un dessin egui fin (`show`). Les notices sont traduites ici ; tout argument `*_tdb_s` est affiché en date UTC.
+//! La plus récente est en haut ; 64 au plus ; fermeture une à une ; confirmation D57 sur un saut refusé.
+
+use pandora_i18n::keys::{ui, world};
+use pandora_i18n::{Arg, Catalog};
+
+use crate::command::UiCommand;
+use crate::format::shown_date;
+use crate::ui::{HostNoticeView, NoticeSeverity, UiView};
+
+/// Nombre maximal de notices affichées.
+pub const MAX_VISIBLE: usize = 64;
+/// Suffixe d'un argument de notice qui est un instant TDB (secondes).
+const TDB_ARG_SUFFIX: &str = "_tdb_s";
+
+/// Bouton de confirmation d'un saut refusé (D57).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConfirmOffer {
+    pub label: String,
+    pub hint: String,
+    pub command: UiCommand,
+}
+
+/// Une ligne du bandeau.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NoticeRow {
+    /// La notice de l'hôte (identité de la fermeture).
+    pub notice: HostNoticeView,
+    pub severity_label: String,
+    /// Texte traduit, arguments `*_tdb_s` en UTC.
+    pub text: String,
+    pub confirm: Option<ConfirmOffer>,
+}
+
+/// Retire de `pool` la première entrée égale à `notice` ; vrai si elle existait.
+fn take_equal(pool: &mut Vec<HostNoticeView>, notice: &HostNoticeView) -> bool {
+    match pool.iter().position(|p| p == notice) {
+        Some(at) => {
+            pool.remove(at);
+            true
+        }
+        None => false,
+    }
+}
+
+/// Indices (ordre de l'hôte, du plus ancien au plus récent) des notices non fermées. Une fermeture masque une
+/// occurrence : les plus anciennes d'abord, une notice identique arrivée ensuite reste donc visible.
+pub fn visible_indices(notices: &[HostNoticeView], dismissed: &[HostNoticeView]) -> Vec<usize> {
+    let mut pool = dismissed.to_vec();
+    notices
+        .iter()
+        .enumerate()
+        .filter(|(_, notice)| !take_equal(&mut pool, notice))
+        .map(|(index, _)| index)
+        .collect()
+}
+
+/// Fermetures encore utiles : celles dont une notice de l'hôte existe toujours (les autres ont été évincées).
+pub fn prune(dismissed: &[HostNoticeView], notices: &[HostNoticeView]) -> Vec<HostNoticeView> {
+    let mut pool = notices.to_vec();
+    dismissed
+        .iter()
+        .filter(|d| take_equal(&mut pool, d))
+        .cloned()
+        .collect()
+}
+
+/// Valeur affichée d'un argument : un instant `*_tdb_s` lisible devient une date UTC, le reste reste tel quel.
+fn shown_arg(name: &str, value: &str, view: &UiView<'_>, catalog: &Catalog) -> String {
+    if name.ends_with(TDB_ARG_SUFFIX)
+        && let Ok(t) = value.trim().parse::<f64>()
+        && t.is_finite()
+    {
+        let date = shown_date(t, view.utc_of, catalog);
+        if date != crate::format::MISSING {
+            return date;
+        }
+    }
+    value.to_owned()
+}
+
+fn severity_label(severity: &NoticeSeverity, catalog: &Catalog) -> String {
+    let key = match severity {
+        NoticeSeverity::Info => ui::NOTICE_INFO,
+        NoticeSeverity::Warning => ui::NOTICE_WARNING,
+        NoticeSeverity::Error => ui::NOTICE_ERROR,
+    };
+    catalog.tr(key, &[])
+}
+
+fn row(
+    notice: &HostNoticeView,
+    view: &UiView<'_>,
+    catalog: &Catalog,
+    last_jump_text: Option<&str>,
+) -> NoticeRow {
+    let shown: Vec<(String, String)> = notice
+        .args
+        .iter()
+        .map(|(name, value)| (name.clone(), shown_arg(name, value, view, catalog)))
+        .collect();
+    let args: Vec<(&str, Arg<'_>)> = shown
+        .iter()
+        .map(|(name, value)| (name.as_str(), Arg::Str(value)))
+        .collect();
+    let confirm = (notice.key.0 == world::JUMP_DROPS_RUNTIME_OBJECTS)
+        .then_some(last_jump_text)
+        .flatten()
+        .map(|text| ConfirmOffer {
+            label: catalog.tr(ui::TIME_CONFIRM_JUMP, &[]),
+            hint: catalog.tr(ui::TIME_CONFIRM_JUMP_HINT, &[]),
+            command: UiCommand::JumpUtcConfirmed(text.to_owned()),
+        });
+    NoticeRow {
+        notice: notice.clone(),
+        severity_label: severity_label(&notice.severity, catalog),
+        text: catalog.tr(&notice.key.0, &args),
+        confirm,
+    }
+}
+
+/// Lignes du bandeau, la plus récente en premier, `MAX_VISIBLE` au plus. `dismissed` : notices fermées ;
+/// `last_jump_text` : dernier texte de date saisi (confirmation D57).
+pub fn rows(
+    view: &UiView<'_>,
+    dismissed: &[HostNoticeView],
+    catalog: &Catalog,
+    last_jump_text: Option<&str>,
+) -> Vec<NoticeRow> {
+    visible_indices(view.notices, dismissed)
+        .into_iter()
+        .rev()
+        .take(MAX_VISIBLE)
+        .map(|index| row(&view.notices[index], view, catalog, last_jump_text))
+        .collect()
+}
+
+fn severity_color(severity: &NoticeSeverity) -> egui::Color32 {
+    match severity {
+        NoticeSeverity::Info => egui::Color32::from_rgb(130, 180, 240),
+        NoticeSeverity::Warning => egui::Color32::from_rgb(240, 190, 100),
+        NoticeSeverity::Error => egui::Color32::from_rgb(240, 130, 120),
+    }
+}
+
+/// Résultat du dessin : commandes de l'utilisateur et notice fermée pendant l'image.
+#[derive(Debug, Default)]
+pub struct NoticeOutput {
+    pub commands: Vec<UiCommand>,
+    pub dismissed: Vec<HostNoticeView>,
+}
+
+/// Dessine le bandeau. Confirmer un saut ferme aussi sa notice.
+pub fn show(ui: &mut egui::Ui, rows: &[NoticeRow], catalog: &Catalog) -> NoticeOutput {
+    let mut out = NoticeOutput::default();
+    for row in rows {
+        ui.horizontal_wrapped(|ui| {
+            ui.colored_label(severity_color(&row.notice.severity), &row.severity_label);
+            ui.label(&row.text);
+            if let Some(offer) = &row.confirm
+                && ui.button(&offer.label).on_hover_text(&offer.hint).clicked()
+            {
+                out.commands.push(offer.command.clone());
+                out.dismissed.push(row.notice.clone());
+            }
+            if ui
+                .small_button(catalog.tr(ui::NOTICE_DISMISS, &[]))
+                .clicked()
+            {
+                out.dismissed.push(row.notice.clone());
+            }
+        });
+    }
+    out
+}

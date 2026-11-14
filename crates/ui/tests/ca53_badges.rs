@@ -240,3 +240,89 @@ fn adr0020_exact_test_mass_state_is_real() {
     assert!(!rows[SPEED].detail.contains("Derived from Horizons"));
     assert_eq!(rows[NAME].kind, BadgeKind::Real);
 }
+
+const RADIUS: usize = 2;
+
+/// ADR-0024 : un rayon recalculé après un changement de masse reste « modifié par l'événement n », dit sa loi et
+/// garde sa valeur d'origine consultable avec sa source.
+#[test]
+fn ef44_a_radius_recomputed_after_a_mass_change_shows_the_event_the_law_and_the_original() {
+    let mut scene = Scene::reference();
+    let earth = scene.earth();
+    let key = PropertyKey::new(keys::RADIUS);
+    let original = scene.objects.get(earth).expect("Terre").properties[&key].clone();
+    let Provenance::Real { source } = original.provenance else {
+        panic!("rayon réel");
+    };
+    let rule = Provenance::Derived {
+        model: ModelId("radius-constant-density".to_owned()),
+        inputs: vec![DerivedInput::Quantity(pandora_model::QuantityRef {
+            object: earth,
+            key: PropertyKey::new(keys::GM),
+        })],
+    };
+    let recomputed = Quantity {
+        value_si: original.value_si * 1.26,
+        unit: original.unit,
+        provenance: Provenance::Modified {
+            event: EventId(3),
+            original: Arc::new(Original::Quantity(original.clone())),
+            rule: Some(Box::new(rule)),
+        },
+    };
+    scene.objects = scene
+        .objects
+        .with_property(earth, key, recomputed, &scene.categories)
+        .expect("rayon");
+    let citation = scene.sources.get(source).expect("source").citation.clone();
+    for (lang, event, law, origin) in [
+        (
+            Lang::En,
+            "event 3",
+            "Radius at constant density",
+            "6,371.0 km",
+        ),
+        (
+            Lang::Fr,
+            "événement 3",
+            "Rayon à densité constante",
+            "6\u{202f}371,0 km",
+        ),
+    ] {
+        let c = catalog(lang);
+        let radius = &rows_of(&scene, earth, &c)[RADIUS];
+        assert_eq!(radius.kind, BadgeKind::Modified);
+        assert!(radius.detail.contains(event), "{}", radius.detail);
+        assert!(radius.detail.contains(law), "{}", radius.detail);
+        assert!(radius.detail.contains(origin), "{}", radius.detail);
+        assert!(radius.detail.contains(&citation), "{}", radius.detail);
+        assert!(!radius.detail.contains('⟦'), "{}", radius.detail);
+        assert!(!radius.detail.contains(".."), "{}", radius.detail);
+    }
+}
+
+/// ADR-0024, fusion : `rule.inputs` désigne la valeur fusionnée elle-même ; l'original affiché vient d'`original`.
+#[test]
+fn ef44_a_merged_gm_shows_the_original_from_original_not_from_the_rule_inputs() {
+    let scene = Scene::reference();
+    let c = catalog(Lang::En);
+    let earth = scene.earth();
+    let key = PropertyKey::new(keys::GM);
+    let original = scene.objects.get(earth).expect("Terre").properties[&key].clone();
+    let merged = Provenance::Modified {
+        event: EventId(7),
+        original: Arc::new(Original::Quantity(original.clone())),
+        rule: Some(Box::new(Provenance::Derived {
+            model: ModelId("merge".to_owned()),
+            inputs: vec![DerivedInput::Quantity(pandora_model::QuantityRef {
+                object: earth,
+                key,
+            })],
+        })),
+    };
+    let text = badge_detail(&merged, &scene.sources, &c, fake_utc);
+    assert!(text.contains("event 7"), "{text}");
+    assert!(text.contains("merge"), "{text}");
+    assert!(text.contains("Original value:"), "{text}");
+    assert!(text.contains("Source:"), "{text}");
+}

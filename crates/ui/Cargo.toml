@@ -14,3 +14,7 @@ pandora-navigation.workspace = true
 pandora-i18n.workspace = true
 egui.workspace = true
 serde_json.workspace = true
+egui_commonmark.workspace = true
+
+[dev-dependencies]
+egui_kittest.workspace = true

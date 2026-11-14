@@ -4,8 +4,7 @@ Every asset under `assets/` is listed here before use (CLAUDE.md, project rules)
 
 ## Textures (prototype R0, spec 001)
 
-- **Origin**: Solar System Scope, https://www.solarsystemscope.com/textures/ , via the owner's local library
-  `C:\Users\Hugo\Documents\TRIED\POO\Projet-POO\frontend\public\textures\` (files dated 2026-05-19).
+- **Origin**: Solar System Scope, https://www.solarsystemscope.com/textures/ , via the owner's local texture library (files dated 2026-05-19).
 - **Licence**: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
   Licence statement on the source page, checked 2026-10-11: "Distributed under Attribution 4.0 International
   license ... You may use, adapt, and share these textures for any purpose, even commercially."

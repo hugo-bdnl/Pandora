@@ -48,6 +48,10 @@ winit = "0.30"
 egui = "0.36"
 egui-wgpu = "0.36"
 egui-winit = "0.36"
+# Crédits en Markdown (plan U2 Q5 A) ; sans chargement d'images ni accès réseau
+egui_commonmark = { version = "0.25", default-features = false, features = ["pulldown_cmark"] }
+# Tests de bout en bout de l'interface, sans fenêtre ni GPU (plan U2 § 2.9)
+egui_kittest = { version = "=0.36.2", default-features = false }
 bytemuck = { version = "1", features = ["derive"] }
 pollster = "0.4"
 ktx2 = "0.5"

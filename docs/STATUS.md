@@ -28,7 +28,7 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
 
 **U2** (interface : panneau, badges, temps, i18n, crédits ; CA-30 UI, CA-53, CA-73, CA-74), ouvert le 2026-11-14 : plan
 `docs/architecture/plan-u2.md` (quatre vagues, 3,5 j `ui-dev` + 0,5 j `physics-dev`, accepté). D72 (ADR-0024),
-D73 (1 an/s max). **Vague 1 close** (U2a catalogue et clés i18n, U2b sélection au clic ; barrière 1414/1414). **Vague 2 faite** (U2c panneau, badges, recherche ; U2d branchement `app` ; barrière 1449/1449), revue sans bloquant, constats 1 à 4 corrigés. **Vague 3** : U2p fait (ADR-0024, barrière 1460/1460) ; U2e en cours.
+D73 (1 an/s max). **Vague 1 close** (U2a catalogue et clés i18n, U2b sélection au clic ; barrière 1414/1414). **Vague 2 faite** (U2c panneau, badges, recherche ; U2d branchement `app` ; barrière 1449/1449), revue sans bloquant, constats 1 à 4 corrigés. **Vague 3** : U2p fait (ADR-0024) ; U2e fait (interface assemblée, crédits Markdown ; barrière 1472/1472 ; captures `measurements/u2/`). Correctifs visuels en cours, puis U2f (mesures) et revue finale.
 
 Derniers lots clos :
 - **U1** (caméra produit ; CA-70, CA-71 volet T), 2026-11-14. D66 à D69. Barrière 1392/1392. Preuves :

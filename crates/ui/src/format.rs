@@ -202,8 +202,12 @@ pub fn badge_detail(
 }
 
 /// Date UTC à la seconde, suffixée « UTC » ; « — » si la conversion échoue.
-pub(crate) fn date_text(t_tdb_s: f64, ctx: &DetailCtx<'_>) -> String {
-    match (ctx.utc_of)(t_tdb_s) {
+pub(crate) fn shown_date(
+    t_tdb_s: f64,
+    utc_of: fn(f64) -> Option<UtcView>,
+    catalog: &Catalog,
+) -> String {
+    match utc_of(t_tdb_s) {
         Some(u) => {
             let date = format!(
                 "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
@@ -214,10 +218,14 @@ pub(crate) fn date_text(t_tdb_s: f64, ctx: &DetailCtx<'_>) -> String {
                 u.minute,
                 u.second.floor() as u32
             );
-            text(ctx.catalog, ui::TIME_SHOWN, &[("date", &date)])
+            text(catalog, ui::TIME_SHOWN, &[("date", &date)])
         }
         None => MISSING.to_owned(),
     }
+}
+
+pub(crate) fn date_text(t_tdb_s: f64, ctx: &DetailCtx<'_>) -> String {
+    shown_date(t_tdb_s, ctx.utc_of, ctx.catalog)
 }
 
 pub(crate) fn detail(p: &Provenance, ctx: &DetailCtx<'_>) -> String {
@@ -374,12 +382,30 @@ fn speed_of(state: &StateVector) -> f64 {
     (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
 }
 
+/// Loi de recalcul (`rule`, ADR-0024) : le détail de sa provenance, sans point final (la clé en ajoute un).
+fn rule_text(rule: &Provenance, ctx: &DetailCtx<'_>) -> String {
+    detail(rule, ctx).trim_end_matches('.').to_owned()
+}
+
+/// Détail d'une provenance `Modified` : l'événement, la loi qui a recalculé la valeur s'il y en a une, puis la valeur
+/// d'origine et sa source. Pour une fusion, les entrées de la loi désignent la valeur fusionnée elle-même : l'origine
+/// vient donc toujours d'`original` (`Provenance::origin`), jamais des entrées.
 fn modified_text(p: &Provenance, event: u64, ctx: &DetailCtx<'_>) -> String {
     let mut parts = vec![text(
         ctx.catalog,
         ui::DETAIL_MODIFIED,
         &[("event", &event.to_string())],
     )];
+    if let Provenance::Modified {
+        rule: Some(rule), ..
+    } = p
+    {
+        parts.push(text(
+            ctx.catalog,
+            ui::DETAIL_MODIFIED_RULE,
+            &[("rule", &rule_text(rule, ctx))],
+        ));
+    }
     match p.origin() {
         Some(Original::Quantity(q)) => parts.push(text(
             ctx.catalog,
@@ -407,9 +433,32 @@ fn modified_text(p: &Provenance, event: u64, ctx: &DetailCtx<'_>) -> String {
     parts.join(" ")
 }
 
+/// Nombre à au plus `max_decimals` décimales, zéros de fin retirés (« 3,2 », « 30 »), séparateurs selon la langue.
+pub(crate) fn plain_number(value: f64, max_decimals: usize, lang: Lang) -> String {
+    if !value.is_finite() {
+        return MISSING.to_owned();
+    }
+    let fixed_text = format!("{:.max_decimals$}", value.abs());
+    let trimmed = if fixed_text.contains('.') {
+        fixed_text.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        fixed_text.as_str()
+    };
+    sign_and_body(value, trimmed.to_owned(), lang)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_numbers_trim_trailing_zeros() {
+        assert_eq!(plain_number(3.2, 1, Lang::En), "3.2");
+        assert_eq!(plain_number(3.2, 1, Lang::Fr), "3,2");
+        assert_eq!(plain_number(30.0, 1, Lang::En), "30");
+        assert_eq!(plain_number(1.0, 2, Lang::En), "1");
+        assert_eq!(plain_number(f64::NAN, 1, Lang::En), MISSING);
+    }
 
     #[test]
     fn grouping_follows_the_language() {

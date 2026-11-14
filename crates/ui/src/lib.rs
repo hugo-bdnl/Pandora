@@ -6,8 +6,6 @@ pub mod command;
 pub mod format;
 pub mod names;
 pub mod panels;
-// Bouchon de `Ui::frame` (U1g) : l'assemblage des panneaux est au lot U2e, qui retirera cet `allow`.
-#[allow(dead_code, unused_variables)]
 pub mod ui;
 
 pub use command::{ScaleMode, UiCommand};

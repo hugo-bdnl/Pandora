@@ -4,12 +4,7 @@ pub mod credits;
 pub mod events;
 pub mod impact_report;
 pub mod inspector;
+pub mod notices;
 pub mod search;
 pub mod time;
 pub mod view;
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn module_placeholder() {}
-}

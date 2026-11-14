@@ -280,6 +280,8 @@ langages, donc aucun coût en build de mesure finale.
 |---|---|---|---|---|
 | **Dear ImGui** | v1.93.0 (étude, 2026-10-14) | MIT | Q0, mode immédiat | C++ natif ; Rust via `dear-imgui-rs` 0.20.0 (2026-10-12) |
 | **egui** | **0.37.0 (2026-10-15)** (le prototype est en 0.36) | MIT/Apache | Q0 | Rust natif |
+| egui_commonmark | 0.25.0 (exige egui ^0.36) | MIT/Apache | U2 (2026-11-14, Q5 A) | Crédits EF-34 en Markdown ; `default-features = false`, `pulldown_cmark` ; `cargo deny` ok |
+| egui_kittest | =0.36.2 (dev) | MIT/Apache | U2 (2026-11-14) | Tests d'interface sans fenêtre ni GPU (e1, e3, e8, e10) ; `default-features = false` |
 | **RmlUi** | 6.3 (2026-08-22), actif | MIT | Q0 | Interface « produit » HTML/CSS en C++ (menus, création de planètes) ; liaison Rust **NON VÉRIFIÉ** |
 | **Slint** | 1.18.1 (2026-09-21) | **Triple licence** : GPL-3.0, *Royalty-free 2.0* (propriétaire autorisé sur bureau, gratuit, hors embarqué), commerciale | Q0 | Rust natif + API C++ ; licence *royalty-free* à consigner (conditions d'attribution **NON VÉRIFIÉ** dans le détail) |
 

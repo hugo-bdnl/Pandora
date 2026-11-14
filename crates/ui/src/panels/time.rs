@@ -1,7 +1,269 @@
-//! Temps : pause, échelle, saut de date (lot U2).
+//! Temps (lot U2e, EF-05 à EF-08, plan U2 § 2.5) : un modèle pur (`model`), puis un dessin egui fin (`show`).
+//! Pause, vitesse (sept crans et curseur logarithmique borné), champ « Aller à la date », retour arrière,
+//! indicateur « simulation en retard », barre de progression du recalcul.
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn module_placeholder() {}
+use pandora_i18n::keys::ui;
+use pandora_i18n::{Arg, Catalog};
+
+use crate::command::UiCommand;
+use crate::format::{plain_number, shown_date};
+use crate::ui::UiView;
+
+/// Année julienne en secondes (`constantes.md`).
+const YEAR_S: f64 = 31_557_600.0;
+/// Crans de vitesse (Q3 = A, D73) : 1 s/s, 1 min/s, 1 h/s, 1 j/s, 1 sem/s, 30 j/s, 1 an/s.
+pub const WARP_PRESETS_S_PER_S: [f64; 7] =
+    [1.0, 60.0, 3_600.0, 86_400.0, 604_800.0, 2_592_000.0, YEAR_S];
+/// Bornes du curseur : les extrêmes des crans.
+pub const WARP_MIN_S_PER_S: f64 = 1.0;
+pub const WARP_MAX_S_PER_S: f64 = YEAR_S;
+/// Pas des boutons de retour arrière : 1 h, 1 j, 30 j.
+pub const REWIND_STEPS_S: [f64; 3] = [3_600.0, 86_400.0, 2_592_000.0];
+/// Un cran est actif quand `|ln(w / cran)|` est sous ce seuil.
+const ACTIVE_LOG_TOLERANCE: f64 = 1e-6;
+/// Historique minimal pour qu'un retour arrière ait un sens, s.
+const MIN_HISTORY_S: f64 = 1.0;
+/// Longueur maximale du texte de date saisi (validation à la frontière).
+pub const MAX_DATE_CHARS: usize = 64;
+const WEEK_S: f64 = 604_800.0;
+const DAY_S: f64 = 86_400.0;
+const HOUR_S: f64 = 3_600.0;
+const MINUTE_S: f64 = 60.0;
+const WARP_DECIMALS: usize = 1;
+const PERCENT: f64 = 100.0;
+
+/// Vitesse ramenée dans [`WARP_MIN_S_PER_S` ; `WARP_MAX_S_PER_S`] ; non finie : le minimum.
+pub fn clamp_warp(s_per_s: f64) -> f64 {
+    if s_per_s.is_finite() {
+        s_per_s.clamp(WARP_MIN_S_PER_S, WARP_MAX_S_PER_S)
+    } else {
+        WARP_MIN_S_PER_S
+    }
+}
+
+/// « 1 j/s », « 3,2 h/s » : la plus grande unité dont la valeur dépasse 1 (la semaine entre 1 sem. et 30 j).
+pub fn warp_label(s_per_s: f64, catalog: &Catalog) -> String {
+    let w = clamp_warp(s_per_s);
+    let (key, unit_s) = if w >= YEAR_S {
+        (ui::WARP_YEAR, YEAR_S)
+    } else if w >= DAY_S * 30.0 {
+        (ui::WARP_DAY, DAY_S)
+    } else if w >= WEEK_S {
+        (ui::WARP_WEEK, WEEK_S)
+    } else if w >= DAY_S {
+        (ui::WARP_DAY, DAY_S)
+    } else if w >= HOUR_S {
+        (ui::WARP_HOUR, HOUR_S)
+    } else if w >= MINUTE_S {
+        (ui::WARP_MIN, MINUTE_S)
+    } else {
+        (ui::WARP_S, 1.0)
+    };
+    let value = plain_number(w / unit_s, WARP_DECIMALS, catalog.lang());
+    catalog.tr(key, &[("value", Arg::Str(&value))])
+}
+
+/// Un cran de vitesse.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PresetButton {
+    pub seconds: f64,
+    pub label: String,
+    pub active: bool,
+    pub command: UiCommand,
+}
+
+/// Un bouton de retour arrière ; `command` est `None` quand il est désactivé.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RewindButton {
+    pub label: String,
+    pub enabled: bool,
+    pub command: Option<UiCommand>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProgressBar {
+    /// Dans [0 ; 1].
+    pub fraction: f32,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TimeModel {
+    /// Date UTC présentée, suffixée « UTC ».
+    pub date: String,
+    pub pause_label: String,
+    pub pause_command: UiCommand,
+    /// Vitesse courante, ex. « 1 j/s ».
+    pub warp_label: String,
+    pub presets: Vec<PresetButton>,
+    pub rewinds: Vec<RewindButton>,
+    /// « simulation en retard » quand l'hôte borne l'instant présenté.
+    pub clamped: Option<String>,
+    pub progress: Option<ProgressBar>,
+}
+
+fn is_preset(warp: f64, preset: f64) -> bool {
+    warp.is_finite() && warp > 0.0 && (warp / preset).ln().abs() < ACTIVE_LOG_TOLERANCE
+}
+
+fn presets(warp: f64, catalog: &Catalog) -> Vec<PresetButton> {
+    WARP_PRESETS_S_PER_S
+        .iter()
+        .map(|&seconds| PresetButton {
+            seconds,
+            label: warp_label(seconds, catalog),
+            active: is_preset(warp, seconds),
+            command: UiCommand::SetWarp(seconds),
+        })
+        .collect()
+}
+
+fn rewinds(view: &UiView<'_>, catalog: &Catalog) -> Vec<RewindButton> {
+    let present = view.t_tdb_s;
+    let earliest = view.earliest_tdb_s;
+    let enabled =
+        present.is_finite() && earliest.is_finite() && present - earliest >= MIN_HISTORY_S;
+    let keys = [
+        ui::TIME_REWIND_HOUR,
+        ui::TIME_REWIND_DAY,
+        ui::TIME_REWIND_MONTH,
+    ];
+    keys.iter()
+        .zip(REWIND_STEPS_S)
+        .map(|(key, step)| RewindButton {
+            label: catalog.tr(key, &[]),
+            enabled,
+            command: enabled.then(|| UiCommand::Rewind((present - step).max(earliest))),
+        })
+        .collect()
+}
+
+fn progress(fraction: Option<f64>, catalog: &Catalog) -> Option<ProgressBar> {
+    let fraction = fraction?;
+    let clean = if fraction.is_finite() {
+        fraction.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let percent = format!("{}", (clean * PERCENT).round() as u32);
+    Some(ProgressBar {
+        fraction: clean as f32,
+        label: catalog.tr(ui::PROGRESS_REPLAY, &[("percent", Arg::Str(&percent))]),
+    })
+}
+
+/// Modèle de la barre du temps.
+pub fn model(view: &UiView<'_>, catalog: &Catalog) -> TimeModel {
+    TimeModel {
+        date: shown_date(view.t_tdb_s, view.utc_of, catalog),
+        pause_label: catalog.tr(
+            if view.paused {
+                ui::TIME_RESUME
+            } else {
+                ui::TIME_PAUSE
+            },
+            &[],
+        ),
+        pause_command: UiCommand::Pause(!view.paused),
+        warp_label: warp_label(view.warp_s_per_s, catalog),
+        presets: presets(view.warp_s_per_s, catalog),
+        rewinds: rewinds(view, catalog),
+        clamped: view.clamped.then(|| catalog.tr(ui::TIME_CLAMPED, &[])),
+        progress: progress(view.replay_fraction, catalog),
+    }
+}
+
+/// Texte saisi borné à [`MAX_DATE_CHARS`] caractères.
+pub fn clamp_date_text(text: &str) -> String {
+    text.chars().take(MAX_DATE_CHARS).collect()
+}
+
+/// Ligne du haut : date présentée, pause, crans, curseur, indicateurs.
+fn show_speed_row(
+    ui: &mut egui::Ui,
+    model: &TimeModel,
+    warp_s_per_s: f64,
+    catalog: &Catalog,
+    out: &mut Vec<UiCommand>,
+) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label(egui::RichText::new(&model.date).strong().monospace());
+        if let Some(label) = &model.clamped {
+            ui.colored_label(egui::Color32::from_rgb(240, 190, 100), label)
+                .on_hover_text(catalog.tr(ui::TIME_CLAMPED_HINT, &[]));
+        }
+        if ui.button(&model.pause_label).clicked() {
+            out.push(model.pause_command.clone());
+        }
+        ui.weak(catalog.tr(ui::TIME_SPEED, &[]))
+            .on_hover_text(catalog.tr(ui::TIME_SPEED_HINT, &[]));
+        for preset in &model.presets {
+            if ui.selectable_label(preset.active, &preset.label).clicked() {
+                out.push(preset.command.clone());
+            }
+        }
+        let mut warp = clamp_warp(warp_s_per_s);
+        let slider = egui::Slider::new(&mut warp, WARP_MIN_S_PER_S..=WARP_MAX_S_PER_S)
+            .logarithmic(true)
+            .clamping(egui::SliderClamping::Always)
+            .custom_formatter(|v, _| warp_label(v, catalog))
+            .show_value(true);
+        if ui.add(slider).changed() {
+            out.push(UiCommand::SetWarp(clamp_warp(warp)));
+        }
+    });
+}
+
+/// Ligne du bas : champ de date, retour arrière, progression.
+fn show_date_row(
+    ui: &mut egui::Ui,
+    model: &TimeModel,
+    date_text: &mut String,
+    catalog: &Catalog,
+    out: &mut Vec<UiCommand>,
+) {
+    ui.horizontal_wrapped(|ui| {
+        let label = ui.weak(catalog.tr(ui::TIME_DATE_LABEL, &[]));
+        let edit = egui::TextEdit::singleline(date_text)
+            .hint_text(catalog.tr(ui::TIME_DATE_HINT, &[]))
+            .char_limit(MAX_DATE_CHARS)
+            .desired_width(180.0);
+        let response = ui.add(edit.id_salt("ui-date-field")).labelled_by(label.id);
+        let enter = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if ui.button(catalog.tr(ui::TIME_GO, &[])).clicked() || enter {
+            out.push(UiCommand::JumpUtc(clamp_date_text(date_text)));
+        }
+        ui.separator();
+        for rewind in &model.rewinds {
+            let button = ui
+                .add_enabled(rewind.enabled, egui::Button::new(&rewind.label))
+                .on_hover_text(catalog.tr(ui::TIME_REWIND_HINT, &[]));
+            if button.clicked()
+                && let Some(command) = &rewind.command
+            {
+                out.push(command.clone());
+            }
+        }
+        if let Some(bar) = &model.progress {
+            ui.add(
+                egui::ProgressBar::new(bar.fraction)
+                    .desired_width(160.0)
+                    .text(&bar.label),
+            );
+        }
+    });
+}
+
+/// Dessine la barre du temps ; rend les commandes de l'utilisateur. `date_text` est le champ « Aller à la date ».
+pub fn show(
+    ui: &mut egui::Ui,
+    model: &TimeModel,
+    warp_s_per_s: f64,
+    date_text: &mut String,
+    catalog: &Catalog,
+) -> Vec<UiCommand> {
+    let mut out = Vec::new();
+    show_speed_row(ui, model, warp_s_per_s, catalog, &mut out);
+    show_date_row(ui, model, date_text, catalog, &mut out);
+    out
 }
