@@ -27,3 +27,4 @@ Format : skill `writing-adr`. Un ADR accepté n'est jamais réécrit ; il est re
 | [0021](0021-journal-evenements-monde-annulation.md) | Journal d'événements propre au monde : `Rewind` ne le touche pas, `Cancel` toujours possible (précise ADR-0005 et ADR-0014, remplace en partie ADR-0015 § 1) | Accepté |
 | [0022](0022-evenements-masses-tests-sans-synchronisation-globale.md) | Événements sur masses-tests sans synchronisation globale (remplace en partie ADR-0009 règle 6) | Accepté |
 | [0023](0023-contacts-evenements-simulation-natif.md) | Contacts et événements de simulation dans le monde natif (précise ADR-0009 règle 5, ADR-0021 règle 8, ADR-0022 points 6 et 7) | Accepté (2026-11-11) |
+| [0024](0024-provenance-grandeur-recalculee-par-evenement.md) | Provenance d'une grandeur recalculée par une loi lors d'un événement : `Modified { rule }` posé par le noyau (précise ADR-0012) | Accepté |

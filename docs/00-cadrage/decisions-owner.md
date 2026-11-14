@@ -68,6 +68,8 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D69 | 2026-11-13 | Fenêtre du produit dès la fin de U1 (plan-u1.md Q5) | Oui : bouchon provisoire de U2 (sous-lot U1g, 0,1 j, code jetable remplacé par U2) ; l'ordre des lots ne change pas |
 | D70 | 2026-11-13 | Cellules exigées de CA-21 (Q4, validation.md § « Cellules exigées ») | Une cellule (T0, horizon) n'est exigée que si T0 + horizon ≤ 2076-12-31 (plage du produit, D42) ; + 100 ans prouvé depuis 1976 seulement |
 | D71 | 2026-11-13 | Scripts d'oracle REBOUND (GPL) | Admis dans `tools/oracle/` seulement s'ils importent REBOUND sans en contenir le code : en-tête SPDX compatible GPL, hors crates, hors bundle, hors CI |
+| D72 | 2026-11-14 | Provenance d'une grandeur recalculée par une loi lors d'un événement (plan U2 Q1, ADR-0024) | Option C : `Modified { rule }` posé par le noyau ; sous-lot U2p (physics-dev, 0,5 j) | Option recommandée retenue |
+| D73 | 2026-11-14 | Vitesse maximale du temps dans l'interface (plan U2 Q3) | 1 an/s : sept crans de 1 s/s à 1 an/s et curseur logarithmique ; 1 s/s au lancement | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

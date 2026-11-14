@@ -1,12 +1,12 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-14 (lot U1 clos)_
+_Mis à jour : 2026-11-14 (lot U1 clos, U2 ouvert)_
 
 ## Phase
 
 **E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` (poussée sur `origin`, non
 fusionnée). Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions owner : `docs/00-cadrage/decisions-owner.md`
-(D71 dernière). Preuves par lot : messages de commit et `measurements/`.
+(D73 dernière). Preuves par lot : messages de commit et `measurements/`.
 
 ## Cap
 
@@ -26,7 +26,9 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
 
 ## En cours
 
-Aucun lot en cours. Prochain : U2 (`ui-dev`), à ouvrir par un plan.
+**U2** (interface : panneau, badges, temps, i18n, crédits ; CA-30 UI, CA-53, CA-73, CA-74), ouvert le 2026-11-14 : plan
+`docs/architecture/plan-u2.md` (quatre vagues, 3,5 j `ui-dev` + 0,5 j `physics-dev`, accepté). D72 (ADR-0024),
+D73 (1 an/s max). **Vague 1** en cours : U2a (catalogue et clés i18n) et U2b (sélection au clic), `ui-dev` ×2.
 
 Derniers lots clos :
 - **U1** (caméra produit ; CA-70, CA-71 volet T), 2026-11-14. D66 à D69. Barrière 1392/1392. Preuves :
