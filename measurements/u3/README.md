@@ -19,6 +19,7 @@ relecteur compilait en parallèle pendant certaines mesures ; `PANDORA_MACHINE` 
 | `u3g_meteor_on_the_moon_from_the_form_to_the_report` | énergie, TNT, cratère, régime, « estimé, non simulé », lignes « estimation », sans clé nue, en EN et FR | présence | **tenu** |
 | EF-19 en moins de 1 s (`ef19_the_out_of_domain_warning_reaches_the_ui_within_one_second`, existant, 5 essais) | pire cas 68,5 ms | < 1 s | **tenu** |
 | ENF-01, panneau Événements ouvert (onglet Journal, 1 entrée), `static`, 45 s utiles, 1 s/s | 7 410 images, 164,7 i/s, médiane 6,02 ms, p99 9,15 ms, max 12,7 ms | ≥ 60 i/s, p99 ≤ 25 ms | **tenu** |
+| ENF-01 en 1920 × 1080, panneau Événements ouvert (Journal, 1 entrée), machine au repos, `PANDORA_MACHINE` posée | voir `measurements/r3/README.md` (« Reprise en 1920 × 1080 ») : 7 413 images, 166,4 i/s, médiane 6,01 ms, p99 9,20 ms, max 10,9 ms | ≥ 60 i/s, p99 ≤ 25 ms | **tenu** |
 | Contrôle à l'écran (6 captures) | voir plus bas | — | 3 défauts corrigés, 5 signalés |
 
 Fichiers : `ui-cost.{md,csv}`, `ca45-ui.{md,csv,log}`, `static/` (`frames.csv`, `run.json`, `phase.log`), `stats.py`

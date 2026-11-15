@@ -36,6 +36,10 @@ use crate::{AppConfig, paths, phase_log, product, sky};
 /// Zone client imposée aux runs de mesure (1920 x 1080).
 pub const MEASURE_CLIENT_SIZE: [u32; 2] = [1920, 1080];
 
+/// Variable d'environnement qui impose `MEASURE_CLIENT_SIZE` au produit interactif (mesures de performance, R3 en 1080p) ;
+/// sans elle, la fenêtre garde sa taille par défaut.
+const MEASURE_SIZE_ENV: &str = "PANDORA_MEASURE_SIZE";
+
 /// Taille intérieure (pixels physiques) quand le moniteur est inconnu.
 const FALLBACK_WINDOW_SIZE: [u32; 2] = [1600, 900];
 
@@ -406,7 +410,7 @@ impl App {
     }
 
     fn init(&mut self, event_loop: &ActiveEventLoop) -> Result<Running, String> {
-        let measuring = self.driver.is_some();
+        let measuring = self.driver.is_some() || std::env::var_os(MEASURE_SIZE_ENV).is_some();
         let mut attributes = Window::default_attributes().with_title("Pandora");
         attributes = if measuring {
             attributes

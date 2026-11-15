@@ -1,0 +1,44 @@
+1080p/static frames 9035 duree 54.9 s
+  frame interval: median 6.044 ms (165.4 fps), p99 8.803, max 31.436
+  fps moyen 164.6
+  gpu_total_ms: median 3.9038 p99 4.4028 max 5.4291
+  gpu_stars_ms: median 1.0000 p99 1.1735 max 1.8924
+  gpu_planets_ms: median 0.0769 p99 0.0860 max 0.6301
+  gpu_tonemap_ms: median 1.7824 p99 1.8140 max 2.4139
+  gpu_atmosphere_ms: median 0.8068 p99 1.1483 max 1.4238
+  cpu_frame_ms: median 5.9774 p99 8.7667 max 31.1408
+  cpu_active_ms: median 4.5891 p99 8.2197 max 14.5073
+  altitude min 2.976e+07 max 2.976e+07 ; clamped 0
+1080p/plane frames 9395 duree 57.0 s
+  frame interval: median 6.044 ms (165.5 fps), p99 8.666, max 39.565
+  fps moyen 164.7
+  gpu_total_ms: median 3.9002 p99 4.2599 max 5.4800
+  gpu_stars_ms: median 1.0752 p99 1.1490 max 1.8692
+  gpu_planets_ms: median 0.0759 p99 0.0851 max 0.5427
+  gpu_tonemap_ms: median 1.7844 p99 1.8191 max 2.4060
+  gpu_atmosphere_ms: median 0.7240 p99 1.1110 max 1.3357
+  cpu_frame_ms: median 5.9746 p99 8.5917 max 39.2400
+  cpu_active_ms: median 4.6072 p99 8.1396 max 15.4293
+  altitude min 2.976e+07 max 2.976e+07 ; clamped 0
+1080p/manoeuvre frames 11914 duree 75.7 s
+  frame interval: median 6.023 ms (166.0 fps), p99 11.055, max 38.605
+  fps moyen 157.5
+  gpu_total_ms: median 3.2024 p99 5.8419 max 8.4437
+  gpu_stars_ms: median 0.9893 p99 1.1005 max 1.8355
+  gpu_planets_ms: median 0.0773 p99 0.2678 max 0.5501
+  gpu_tonemap_ms: median 1.7805 p99 1.8166 max 2.3959
+  gpu_atmosphere_ms: median 0.0090 p99 4.4117 max 5.6204
+  cpu_frame_ms: median 5.9437 p99 10.9538 max 38.2009
+  cpu_active_ms: median 4.7708 p99 10.2844 max 16.7633
+  altitude min 4e+05 max 1.495e+16 ; clamped 2528
+1080p/u3 frames 10277 duree 62.6 s
+  frame interval: median 6.018 ms (166.2 fps), p99 9.208, max 35.580
+  fps moyen 164.2
+  gpu_total_ms: median 3.8894 p99 4.2712 max 4.9472
+  gpu_stars_ms: median 0.9971 p99 1.0749 max 1.5402
+  gpu_planets_ms: median 0.0760 p99 0.0854 max 0.6415
+  gpu_tonemap_ms: median 1.7703 p99 1.8129 max 2.4638
+  gpu_atmosphere_ms: median 0.7988 p99 1.0983 max 1.4191
+  cpu_frame_ms: median 5.9458 p99 9.1215 max 35.2431
+  cpu_active_ms: median 4.8225 p99 8.6204 max 14.6915
+  altitude min 2.976e+07 max 2.976e+07 ; clamped 0

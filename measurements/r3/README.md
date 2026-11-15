@@ -6,6 +6,71 @@ Date : 2026-11-15. Machine de référence (Ryzen 5 5500, RX 6700, Windows 11, é
 Fenêtre du produit : 1 536 × 864 pixels utiles (fenêtre par défaut), présentation `fifo` sauf mention. Les gestes sont simulés par
 `run_r3.ps1` (copie de `measurements/u2/run_u2.ps1`, second glisser corrigé par `[int]`, `--root`, modes `plane` et `--present-mode`).
 
+## Reprise en 1920 × 1080 (relecture R3 : ENF-01 et ENF-04 n'étaient mesurés qu'en 1536 × 864)
+
+Date : 2026-11-15, machine au repos (aucun cargo, rustc ni autre agent pendant les mesures ; la compilation de la tâche était terminée), Ryzen 5 5500,
+RX 6700, Windows 11, écran 1920 × 1080 à 165 Hz, `PANDORA_MACHINE` = « AMD Ryzen 5 5500, AMD Radeon RX 6700, 16 Go RAM, 1920x1080 » (budget-performance § 1). Profil `release`,
+commit de base `41dc771` (`-dirty` : seul `crates/app/src/shell.rs` est modifié, voir plus bas ; aucun code de rendu). Catalogue complet (482 408 étoiles),
+`testMassSet` = `Full`, présentation `fifo`. **Résolution vérifiée dans `run.json` : `"resolution": [1920, 1080]`** (4 runs, `1080p/*/run.json`).
+
+Mise en oeuvre : variable d'environnement `PANDORA_MEASURE_SIZE` (ajout minimal de 2 lignes dans `shell.rs::init`) : si elle est posée, le produit interactif ouvre sa fenêtre
+à `MEASURE_CLIENT_SIZE` (1920 × 1080, non redimensionnable), comme les runs pilotés. Sans elle, rien ne change (fenêtre à 80 % du moniteur). `drive1080.ps1` place ensuite la fenêtre en
+topmost avec la zone client en (0, 0), ce qui masque la barre des tâches ; les coordonnées sont relatives à la zone client. `run_1080p.sh <mode>` enchaîne lancement, gestes, arrêt ;
+`peak.ps1` mesure le pic d'engagement privé. Gestes identiques à `run_r3.ps1` (mêmes durées, mêmes glissers), coordonnées adaptées à la disposition 1080p.
+
+### ENF-01 en 1080p (`1080p/*/frames.csv`, `1080p/stats-summary.txt`)
+
+| Run (`fifo`, 165 Hz) | Images | Médiane | p99 | Critère | Verdict fps, p99 | `gpu_stars_ms` méd. / p99 |
+|---|---|---|---|---|---|---|
+| `manoeuvre` (1 an/s, 400 km, 10^5 au, retour, rotation x2, « Saturne ») | 11 914 | 6,02 ms (166,0 i/s) | 11,06 ms | >= 60 i/s, p99 <= 25 ms | **tenu** | 0,989 / 1,101 ms |
+| `static` (vue de départ ; 45 s utiles : 165,5 i/s, p99 8,84 ms) | 9 035 | 6,04 ms (165,4 i/s) | 8,80 ms | idem | **tenu** | 1,000 / 1,174 ms |
+| `plane` (visée à ~6° du centre galactique) | 9 395 | 6,04 ms (165,5 i/s) | 8,67 ms | idem | **tenu** | 1,075 / 1,149 ms |
+| `u3` (statique, panneau Événements ouvert, onglet Journal, 1 entrée ; 45 s utiles) | 7 413 | 6,01 ms (166,4 i/s) | 9,20 ms (max 10,9 ms) | idem (ENF-01 d'U3) | **tenu** | 1,0 ms |
+
+Manoeuvre : altitude min 4,000 × 10^5 m, max 1,495 × 10^16 m (10^5 au) ; horloge bridée sur 2 528 images (21 %, CA-80 connu). Les statistiques « course entière » incluent la mise en place ;
+le maximum de 30 à 39 ms (images de démarrage) n'est pas un critère (le p99 l'est). Sur les 45 s utiles du statique le maximum est de 10,9 ms.
+
+Temps GPU par image, `static` : total 3,90 ms (p99 4,40) contre 3,60 ms à 1536 × 864 (+8 %), tonemap 1,78 ms contre 1,31 ms, atmosphère 0,81 ms contre 0,57 ms : le coût en pixels existe,
+mais la frame (6,0 ms, bornée par la synchronisation verticale à 165 Hz) a une marge de 2,7x sur les 16,7 ms de 60 i/s et de 4x sur le p99 de 25 ms.
+`gpu_stars_ms` ne dépend pas de la résolution (1,00 ms ici, 0,99 ms à 864p) : **1,0 ms dans le produit, comme en R3e. Par décision owner D81 (2026-11-15, option A), le 0,6 ms se vérifie au harnais à fréquence GPU pleine (tenu, ci-dessous) ; dans le produit, seul ENF-01 s'applique (tenu).**
+
+### D81 : assertion au harnais (`r3_real_sky_pass_cost`, 1080p, GPU saturé, `--release`)
+
+Assertion ajoutée dans `crates/render/tests/r3_real_sky_cost.rs` (médiane <= 0,6 ms quand la pause est nulle et que le profil est release ; le test reste `#[ignore]`) :
+
+| Ciel | `gpu_stars_ms` médiane / p99 | Verdict |
+|---|---|---|
+| Pôle galactique nord | 0,4125 / 0,5881 ms | **tenu** |
+| Centre galactique (plan) | 0,4219 / 0,5859 ms | **tenu** |
+| Anticentre (plan) | 0,4097 / 0,5209 ms | **tenu** |
+
+### ENF-04 en 1080p (`1080p/memory/run1`, `run2`, `peak-private-commit.txt`)
+
+| Mesure | 1536 × 864 (historique, « après ») | 1920 × 1080 | Critère | Verdict |
+|---|---|---|---|---|
+| Pic RAM (Private Bytes, harnais, 60 s) passage 1 / 2 | 1 808 / 1 597 Mo | 1 553 / 1 597 Mo | <= 4 Go | **tenu** |
+| Pic d'engagement privé (système, 3 lancements de 12 s) | 1 858 à 1 859 Mo | 1 858 Mo (3 sur 3) | <= 4 Go | **tenu** |
+| Pic d'ensemble de travail | 864 Mo | 864 Mo | - | inchangé |
+| Ensemble de travail à 12 s | 385 à 399 Mo | 393 à 394 Mo | - | inchangé |
+| Pic VRAM (Dedicated Usage, harnais) passage 1 / 2 | 1 182 / 1 182 Mo | 1 250 / 1 250 Mo | <= 4 Go | **tenu** (+68 Mo) |
+
+La VRAM croît de 68 Mo (+5,8 %) avec les 1,56x pixels en plus (cibles HDR `Rgba32Float`) : 1,25 Go pour 4 Go de marge. Les FAIL « marqueurs » et « code de sortie » du harnais sont ceux de R3e (produit interactif tué au délai).
+
+### Verdict
+
+- **ENF-01 : tenu en 1080p** (4 scènes dont le panneau Événements ouvert : 165 à 166 i/s, p99 8,7 à 11,1 ms contre 25 ms). `gpu_stars_ms` vaut 1,0 ms dans le produit (GPU à fréquence réduite) et 0,41 à 0,42 ms au harnais à fréquence pleine :
+  **tenu selon D81** (vérification au harnais).
+- **ENF-04 : tenu en 1080p** (RAM 1,6 Go, engagement 1,86 Go, VRAM 1,25 Go, pour 4 Go).
+
+Fichiers : `1080p/{static,plane,manoeuvre,u3}/{frames.csv,run.json,phase.log}`, `1080p/memory/`, `1080p/stats-summary.txt` (`frames_stats.py`), captures du produit `1080p/{static,plane,m1-near,m2-far,m3-saturne,u3-form,u3-applied,u3-setup,u3-end}.png`,
+`1080p/sky-1080p.png` (10^5 au, copie de `m2-far.png`), scripts `drive1080.ps1`, `run_1080p.sh`, `peak.ps1`.
+
+---
+
+## Mesures historiques en 1536 × 864 (R3e, première session)
+
+**Valeurs ci-dessous : fenêtre par défaut de 1 536 × 864, conservées en historique. Les valeurs officielles d'ENF-01 et d'ENF-04 sont celles de la section 1920 × 1080 ci-dessus.**
+
 ## CA-63 : 20 étoiles les plus brillantes à 1 px près depuis la Terre
 
 Test `ca63_twenty_brightest_within_one_pixel_from_earth` (GPU Vulkan réel, couches de validation, 482 408 étoiles téléversées) :
@@ -26,7 +91,7 @@ Détail : `stars.csv` (40 mesures).
 | `ca64_product_world_has_no_generated_object` (`World::new_solar`, échantillon de masses-tests : aucune provenance `Generated`, ni catégorie `procgen` ou `galax*`) | **tenu** |
 | `ca64_no_procgen_or_galaxy_in_render_and_app_sources` (recherche statique dans `crates/render/src`, `crates/render/shaders`, `crates/app/src` ; 3 exceptions nommées, toutes dans `frame_graph.rs` : un commentaire d'historique et le test `no_galaxy_slot`) | **tenu** |
 | `no_galaxy_slot` (existant, gardé) | **tenu** |
-| Capture 6 (`captures/6_solar_system_1e5au.png`) : ciel de points isolés du catalogue, aucune texture de galaxie | à valider par l'owner |
+| Capture 6 (`captures/6_solar_system_1e5au.png`) : ciel de points isolés du catalogue, aucune texture de galaxie | validée par l'owner (D80) |
 
 ## ENF-01 : fps et coût de la passe `stars`
 
@@ -57,7 +122,7 @@ pour 16,7 ms). Mesure du coût pur de la passe, `r3_real_sky_pass_cost` (vrai ca
 
 Lecture : à horloge GPU maximale la passe tient 0,6 ms (médiane et p99, **tenu**) ; dès que le GPU n'est pas saturé, comme dans le produit à 165 Hz
 (GPU occupé à ~55 %), l'horloge descend et la même passe est mesurée 2,5 à 3 fois plus longue. Le produit mesure donc ~1,0 ms. La colonne de `frames.csv`
-est vraie dans les conditions d'usage, le critère de 0,6 ms n'y est pas tenu. Décision à prendre (owner) : (A) fixer D79 sur la mesure du harnais à horloge pleine
+est vraie dans les conditions d'usage, le critère de 0,6 ms n'y est pas tenu. Décision prise depuis (owner, D81 : option A). Options présentées : (A) fixer D79 sur la mesure du harnais à horloge pleine
 (0,36 à 0,43 ms) et sur le temps GPU total ; (B) garder 0,6 ms dans le produit et appliquer les leviers du plan § 2.4 (coupe à V <= 9, repli pré-autorisé Q2) ;
 (C) porter le critère à 1,2 ms dans le produit. Recommandation : A, car le coût dépend de l'état d'alimentation du GPU et non de la passe, et le temps GPU total (3,2 ms) reste très en deçà du budget.
 
@@ -141,5 +206,5 @@ la 4 s'y ajoute parce qu'elle contient maintenant les étoiles). `cargo clippy -
 - ENF-01 « scène statique vers le plan galactique » : la visée est obtenue par un glisser de +138° autour du nord de l'écliptique (calcul de la latitude galactique de la vue de départ, +34°, puis balayage de l'azimut) ;
   la direction exacte (centre ou anticentre, tous deux à latitude galactique ~0) n'est pas vérifiée à l'image, le pire cas de densité est mesuré avec précision par `r3_real_sky_pass_cost`.
 - Mesure « avant » construite à partir de `git archive 293c2fb` (sans les modifications non commitées de U3).
-- Dans le produit, la fenêtre est de 1 536 × 864 et non 1080p : le coût de la passe est donc plutôt sous-estimé que sur-estimé ; la mesure du harnais est en 1080p.
+- Dans le produit, la fenêtre était de 1 536 × 864 et non 1080p : corrigé par la reprise en 1920 × 1080 (section en tête de ce fichier). La mesure du harnais était déjà en 1080p.
 - Non faits : aucune optimisation de la passe (hors périmètre R3e) ; capture 7 non verrouillée par un test d'image.

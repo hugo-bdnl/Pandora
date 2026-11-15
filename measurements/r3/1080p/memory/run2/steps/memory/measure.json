@@ -1,0 +1,57 @@
+{
+  "checks": [
+    {
+      "ca": "CA-82",
+      "name": "durée de la mesure",
+      "status": "PASS",
+      "measured": "23 échantillons, 60 s",
+      "threshold": ">= 60 échantillons ou >= 60 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-82",
+      "name": "pic RAM (Private Bytes)",
+      "status": "PASS",
+      "measured": "1597 Mo",
+      "threshold": "<= 4 Go",
+      "tol": "ENF-04",
+      "detail": "23 échantillons",
+      "data": {}
+    },
+    {
+      "ca": "CA-82",
+      "name": "pic VRAM (Dedicated Usage)",
+      "status": "PASS",
+      "measured": "1250 Mo",
+      "threshold": "<= 4 Go",
+      "tol": "ENF-04",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-82",
+      "name": "marqueurs stdout",
+      "status": "FAIL",
+      "measured": "FIRST_FRAME x1, DONE x0",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-82",
+      "name": "pas d'arrêt ni de plantage (code 0)",
+      "status": "FAIL",
+      "measured": "code 1, délai dépassé",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": true,
+  "step": "memory",
+  "perf": {}
+}

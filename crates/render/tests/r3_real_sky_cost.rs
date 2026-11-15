@@ -20,6 +20,8 @@ use support::scene::{FOV, SIZE, catalogue_stars, sgr_a_direction};
 use support::{Harness, t0};
 
 const WARMUP_S: f64 = 2.0;
+/// Critère D79 / D81 : médiane de `gpu_stars_ms` (ms), mesurée au harnais à fréquence GPU pleine.
+const D81_STARS_MEDIAN_MAX_MS: f64 = 0.6;
 /// Pôle galactique nord en ICRS : α = 192,85948°, δ = +27,12825° (Hipparcos, ESA 1997, vol. 1, § 1.5.3).
 const GALACTIC_NORTH_ALPHA_DEG: f64 = 192.859_48;
 const GALACTIC_NORTH_DELTA_DEG: f64 = 27.128_25;
@@ -113,5 +115,13 @@ fn r3_real_sky_pass_cost() {
             percentile(&ms, 0.5),
             percentile(&ms, 0.99)
         );
+        // D81 : vérification au harnais, GPU à fréquence pleine (images soumises en continu, sans pause), profil release.
+        if pace_ms == 0 && !cfg!(debug_assertions) {
+            let median = percentile(&ms, 0.5);
+            assert!(
+                median <= D81_STARS_MEDIAN_MAX_MS,
+                "D81 : gpu_stars_ms médiane {median:.4} ms ({name}) > {D81_STARS_MEDIAN_MAX_MS} ms"
+            );
+        }
     }
 }
