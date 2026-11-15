@@ -1,5 +1,12 @@
 # Plan du lot U3 : événements depuis l'interface (formulaires, journal, rapport d'impact, avertissements)
 
+**Livré (2026-11-15) :** code `4fd26e8`, barrière 1685/1685. Commits clés : `d7fc60d` (U3a couture), `c88a07f` (U3p),
+`df09368`, `387229b`, `81602f2`, `8a9650e`, `398ddf7` (U3b à U3f), `293c2fb` et `5cc35d0` (revues), `36904e7` (U3g
+mesures), `41dc771` (défauts vus à l'écran). Écarts principaux : un état « maintenant » (position, vitesse, tir visé)
+n'est accepté qu'en pause ; position et vitesse seulement « maintenant » ; notices `Info` fermées après 8 s ; index
+partagé du journal (`ui::event_index`) ; exposant négatif écrit `10^-8`. Détail au § 10 ; amendements A-20 à A-27, W-7,
+W-8 insérés le 2026-11-15 (contrat révision 6, workspace révision 4, `sequences.md` § 6, `budget-performance.md` § 2.5).
+
 **Statut : à exécuter.** Quatre décisions sont à remonter à l'owner (§ 0). Q1 est attendue avant la vague 3. Q2, Q3
 et Q4 sont attendues avant la vague 2 ; sans réponse, une valeur par défaut est indiquée pour chacune.
 
@@ -793,4 +800,21 @@ eux, le résumé est marqué « mesure non officielle ». Commande : `cargo next
 
 ## 10. Écarts à la livraison
 
-_À remplir à la clôture : tableau « Prévu (§) / Livré », comme au plan U2 § 10._
+_Constatés à la clôture (code `4fd26e8`, commits `d7fc60d` à `41dc771`, `measurements/u3/README.md`, lignes U3 de
+`docs/SUIVIS.md`) ; le code fait foi._
+
+| # | Prévu (§) | Livré |
+|---|---|---|
+| L1 | Q3 = C : pause pendant la saisie, « maintenant » toujours accepté (§ 2.4) | Pause à l'ouverture et reprise à la validation (D76). Si l'utilisateur relance le temps pendant la saisie, une position, une vitesse ou un tir visé « maintenant » est **refusé localement** (`ui-form-pause-for-state`, bouton « Mettre en pause », formulaire gardé, `5cc35d0`) ; les autres types partent en `[Pause(true), SubmitNow, Pause(false)]` |
+| L2 | Position et vitesse modifiables à une date (§ 2.4) | Seulement « maintenant » : refus local `ui-form-state-now-only` en mode daté, car un état daté remplacerait tout l'état (revue U3, B1, `293c2fb`) |
+| L3 | Statuts et rapports lus par `EventLog::get` (§ 2.3) | Index partagé `ui::event_index::EventIndex` (module public non prévu), reconstruit quand (longueur, condensé des `(id, seq)`) change : une image à 10⁴ événements passe de 13,5 ms à ≈ 1 ms ; `Ui::event_index_builds` pour les tests |
+| L4 | Types A-21 dans `ui.rs` (§ 3.3) | Dans `ui/src/events_view.rs` (module public) ; `SpawnKindView` ajouté |
+| L5 | A-23 : repli de `HostHandle::events` sur un cache rafraîchi par `refresh` | Repli sur la **dernière vue publiée par le fil de simulation** (après chaque commande et chaque tranche) ; `EventStatus` et `SkipReason` exposés par `world` |
+| L6 | A-26 : `DisplayUnit::MPerSAsKmPerS` | Absent ; `Plain` (notation scientifique sans unité) ajouté |
+| L7 | Numéro d'événement = identifiant | Rang dans le journal (base 1) partout : journal, bandeau, rapport (`41dc771`) |
+| L8 | Durée de vie des notices non fixée | `Info` fermée après 8 s (`INFO_LIFETIME_S`, valeur de l'orchestrateur) ; `Warning` et `Error` jusqu'à fermeture |
+| L9 | Exposants en chiffres supérieurs | Exposant négatif écrit `10^-8` (glyphe U+207B absent des polices d'egui), zéro écrit `0` ; police complète en suivi |
+| L10 | Fichiers du § 4 | En plus : `event_form/{draw,draw_body,input,refusal,when}.rs`, `panels/events/journal.rs`, `panels/impact_report/model.rs`, `panels/time.rs` (bouton pause de largeur fixe), `app/tests/{support/mod,u3f_report_render,u3g_events_cache}.rs`, `world/tests/{u3p_events_view,p5a_event_journal}.rs`, trois tests temps réel isolés dans `.config/nextest.toml` |
+| L11 | Couture § 2.2 | Tenue : `product.rs` modifié par U3a seul ; R3 n'a touché que `lib.rs` (une ligne) et `shell.rs` ; `bridge.rs` intact |
+| L12 | Mesures § 6 | Coût de l'interface : médianes 0,19 à 0,76 ms, p99 ≤ 0,98 ms (**non officiel**, machine non au repos) ; CA-45 depuis l'interface 0,33 s et 0,30 s ; ENF-01 panneau ouvert 166,4 i/s, p99 9,20 ms en 1080p : **tenus**. Points 2, 4, 5 du § 6.3 non rejoués |
+| L13 | Durée 3,6 j ui-dev + 0,4 j physics-dev (+ 0,35 j) | Réalisé en une session, le 2026-11-15 |

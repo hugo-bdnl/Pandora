@@ -170,3 +170,4 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - U3 écran : un formulaire ouvert (Modifier, Créer) ou la fenêtre du rapport d'impact recouvre encore en partie le bandeau de notices. Décaler le formulaire.
 - U3 écran : l'avertissement concatène les notes avec « . ; » (« Regime: cratering. ; Leinhardt… »). Choisir un séparateur propre.
 - U3 écran : exposant négatif écrit `10^-8` faute du glyphe `⁻` dans les polices egui. Une police complète (licence à consigner) le rétablirait.
+- Mesures du coût de l'interface U3 non officielles (machine pas au repos) : à refaire au repos. Surcoût de la cible HDR f32 seule (ADR-0026, A-5) non mesuré.

@@ -46,3 +46,16 @@ Le commentaire de `HDR_PRE_EXPOSURE` prévoyait pour R3 une pré-exposition qui 
 - Risques :
   - fonctionnalité absente sur une cible NVIDIA. À vérifier (gpuinfo.org ou machine réelle) avant Q3. Si elle manque : option B, par un nouvel ADR ;
   - images CA-60 1 à 3 légèrement changées par l'arrondi : rejouer `ca60_image_diff` et re-référencer seulement après revue (règle de `docs/SUIVIS.md`).
+
+## Notes de livraison (2026-11-15, lot R3, commit `31c20b7`)
+
+- Livré : `HDR_FORMAT = Rgba32Float` (`render/src/device.rs`) ; `FLOAT32_BLENDABLE` dans `REQUIRED_FEATURES` (absente :
+  `RenderError::NoCompatibleAdapter` avec une raison qui la nomme, avant toute fenêtre) ; **pas** de
+  `FLOAT32_FILTERABLE` : la première réduction du bloom lit par `textureLoad` (`shaders/tonemap/bloom.wgsl`).
+  `HDR_PRE_EXPOSURE` inchangé.
+- **Vérification NVIDIA : NON FAITE. Elle reste obligatoire avant Q3.** `FLOAT32_BLENDABLE` n'est vérifié que sur la
+  RX 6700 (machine de mesure). Sur une GTX 1660 ou une RTX 3050, le produit refuserait de démarrer si la fonctionnalité
+  manquait. À vérifier sur gpuinfo.org (`VK_FORMAT_R32G32B32A32_SFLOAT`, `COLOR_ATTACHMENT_BLEND_BIT`) ou sur une machine
+  réelle ; si elle manque : option B, par un nouvel ADR.
+- Coût : le surcoût de la cible f32 n'a pas été mesuré seul (`budget-performance.md` § 2.5, NON MESURÉ). VRAM en 1080p :
+  1 250 Mo au pic, pour 4 Go.

@@ -1,6 +1,9 @@
 # Contrat d'API par crate — E1.1
 
-_Version : 2026-11-14, révision 5 (amendements U2 A-4 à A-9 dans `pandora-ui`, `pandora-app`, `pandora-navigation`,
+_Version : 2026-11-15, révision 6 (livraison d'U3 et de R3, d'après le code `4fd26e8` : U3 A-20 à A-27 dans
+`pandora-ui`, `pandora-app`, `pandora-world`, `pandora-model`, `pandora-i18n` ; R3 A-3 dans `pandora-data`, A-4 dans
+`pandora-render`, `app::sky` ; `SelectedState::heliocentric` et `distance_to_sun_m` optionnels, écart antérieur
+constaté) ; 2026-11-14, révision 5 (amendements U2 A-4 à A-9 dans `pandora-ui`, `pandora-app`, `pandora-navigation`,
 `pandora-i18n` ; `HostHandle::state_of`, `clock`, `earliest_tdb_s`, `present_tdb_s` ; `WorldError::JumpDropsChanges` ;
 `Modified { rule }` d'ADR-0024) ; 2026-11-13, révision 4 (amendements U1 A-1 à A-3 dans `pandora-navigation`) ; 2026-10-21, révision 3 (ajouts de R0 consignés : `coords`, `render`, `app::Driver`, écart provisoire de `lab` ;
 révision 2 : corrections de la revue adverse M1 à M11, m1 à m9). Auteur : solution-architect (lot A0, spec 003). Arborescence, propriétaires et dépendances : [workspace-e1.1.md](workspace-e1.1.md)._
@@ -164,7 +167,11 @@ impl SourceTable { pub fn get(&self, id: SourceId) -> Option<&Source>; pub fn it
 // state_vector.rs
 pub struct StateVector { pub position_m: [f64; 3], pub velocity_m_per_s: [f64; 3] }
 pub struct SelectedState {                                    // EF-10 : panneau de l'objet sélectionné (produit par world)
-    pub position: pandora_coords::UniversePos, pub heliocentric: StateVector, pub distance_to_sun_m: f64,
+    pub position: pandora_coords::UniversePos,
+    pub local: StateVector,                                   // A-24 (U3p) : repère local de la région, même instant que heliocentric,
+                                                              // = World::local_state_of bit à bit ; préremplissage et conversion des formulaires ; hors hachage et scénario
+    pub heliocentric: Option<StateVector>,                    // relatif au primaire de la région ; None sans primaire (Soleil retiré, P5b)
+    pub distance_to_sun_m: Option<f64>,                       // idem (révision 6 : Option constaté dans le code, le contrat disait f64)
     pub provenance: Provenance,                               // = object.state_provenance (état à l'ancre)
     pub state_anchor_tdb_s: f64,                              // nœud de grille de l'état (ADR-0020), pas T0
     pub model: ModelId,                                       // modèle de propagation de la région (badge « dérivé »)
@@ -279,7 +286,7 @@ Masses-tests : format binaire, jeu complet hors git, repli sur l'échantillon et
 ```rust
 pub struct DataRoot { /* dossier contenant data/ et assets/ */ }
 pub fn locate_root(explicit: Option<&std::path::Path>, exe_dir: &std::path::Path) -> Result<DataRoot, DataError>; // règle § 5 de workspace-e1.1.md
-pub struct DataSet { pub sources: SourceTable, pub bodies: Vec<BodyRecord>, pub stars: StarCatalog, pub digests: Vec<FileDigest> }
+pub struct DataSet { pub sources: SourceTable, pub bodies: Vec<BodyRecord>, pub stars: StarCatalog, pub digests: Vec<FileDigest> } // R3 : `load` laisse `stars` vide ; le catalogue est chargé par stars::load (app::sky)
 pub struct BodyRecord { pub name: String, pub category: CategoryId, pub horizons_id: String, pub gm_m3_per_s2: Quantity, pub radius_m: Quantity }
 pub fn load(root: &DataRoot) -> Result<DataSet, DataError>;                         // validé, sources non vides (ENF-12)
 pub const T0_MIN_TDB_S: f64; pub const T0_MAX_TDB_S: f64;                           // EF-01 / EF-07, depuis validation.md
@@ -287,28 +294,45 @@ pub const FIRST_RUNTIME_OBJECT_ID: u64;                                         
 pub fn initial_conditions(root: &DataRoot, ds: &DataSet, t0_tdb_s: f64) -> Result<InitialConditions, DataError>; // charge l'année à la demande ; hors plage → erreur
 pub struct InitialConditions { pub t0_tdb_s: f64, pub grid_epoch_tdb_s: f64, pub objects: Vec<(Object, StateVector)>, pub digests: Vec<FileDigest> }
 
-// stars.rs (R3) — EF-43, EF-44 : table statique, pas d'objets du magasin (≈ 5 × 10⁵ étoiles : 482 106 Gaia G ≤ 10 + ≈ 1,7 × 10⁴ Hipparcos ; en `Object` ≈ 4 × 10² Mo, aucun événement sur elles en E1.1)
+// stars.rs (R3, livré) — EF-43, EF-44 : table statique, pas d'objets du magasin. 482 408 étoiles : 479 830 Gaia DR3 (G ≤ 10)
+// + 2 578 Hipparcos 1997 (data/stars/stars.json). Aucun événement sur elles en E1.1.
 // Photométrie et astrométrie : docs/physics/catalogue-etoiles.md (§ 4 bis bande V, § 5 propagation, § 6 couleur, § 8).
+// Format du fichier : ADR-0025 (binaire LE versionné, 56 o par étoile, trié par V croissante) ; décodage dans stars/binary.rs.
+pub const STARS_BIN_PATH: &str = "data/stars/stars.bin"; pub const STARS_JSON_PATH: &str = "data/stars/stars.json";
 pub enum StarColor { BpRp(f32), BV(f32) }                    // indice de couleur avec sa bande (Gaia : BP − RP ; Hipparcos : B − V)
+pub enum StarDistance { Parallax { m: f64 }, BinMedian { m: f64 } } // A-3 : 1/ϖ mesurée, ou médiane de la tranche de 1 mag en V (§ 5.1)
+impl StarDistance { pub fn metres(self) -> f64; pub fn is_estimated(self) -> bool; }
+pub struct StarFlags { pub colour_absent: bool, pub colour_out_of_domain: bool, pub distance_estimated: bool, pub proper_motion_absent: bool } // ADR-0025 point 3
+pub struct CatalogueSources { pub gaia: SourceId, pub hipparcos: SourceId }
 pub struct StarRecord {
-    pub id: StarId, pub name: Option<String>, pub gaia_dr3_id: Option<u64>, pub hip_id: Option<u32>,
+    pub id: StarId, pub name: Option<String>, pub gaia_dr3_id: Option<u64>, pub hip_id: Option<u32>, // name = None pour toutes en E1.1 (noms : R3s)
     pub ra_rad: f64, pub dec_rad: f64,                       // ICRS, à l'époque de référence commune STAR_EPOCH_TDB_S (J2016,0)
     pub pm_ra_cosdec_rad_per_s: f64, pub pm_dec_rad_per_s: f64, // mouvement propre (0 si absent)
-    pub distance_m: Option<f64>,
+    pub distance: StarDistance,                              // A-3 : remplace distance_m: Option<f64>
     pub v_mag: f32,                                          // V de Johnson, calculée au build (§ 4 bis) : seule magnitude de la chaîne photométrique
     pub g_mag: Option<f32>,                                  // conservée pour traçabilité ; None pour le complément Hipparcos
     pub color: Option<StarColor>,
     pub source: SourceId,                                    // « gaia-dr3 » ou « hipparcos-1997 » : un SourceId par catalogue, partagé
+    pub flags: StarFlags,
 }
-pub const STAR_EPOCH_TDB_S: f64;                             // J2016,0 ; le script R3 ramène les positions Hipparcos (J1991,25) à cette époque
-impl StarRecord { pub fn direction_icrf_at(&self, t_tdb_s: f64) -> [f64; 3]; } // propagation linéaire à T0 (§ 5), à l'exécution car T0 change (EF-07)
-// Taille : ≈ 136 o par StarRecord (somme des champs alignée, NON VÉRIFIÉ : `size_of` à consigner en R3) → ≈ 68 Mo pour 5 × 10⁵.
-// Fichier data/stars/ généré par le script tools/data/stars/ (R3) ; `load` refuse une étoile sans v_mag finie ou avec
-// une source autre que les deux SourceId d'étoiles.
-pub struct StarCatalog { /* Vec<StarRecord> trié par StarId */ }
-impl StarCatalog { pub fn get(&self, id: StarId) -> Option<&StarRecord>; pub fn iter(&self) -> impl Iterator<Item = &StarRecord>; pub fn len(&self) -> usize; }
+pub const STAR_EPOCH_TDB_S: f64 = 504_921_600.0;             // J2016,0 ; le script R3 ramène les positions Hipparcos (J1991,25) à cette époque
+impl StarRecord {
+    pub fn direction_icrf_at(&self, t_tdb_s: f64) -> [f64; 3];      // A-1 : mouvement d'espace à v_r = 0, û(t) = normalise(û₀ + μ⃗ Δt) ; libm (D3)
+    pub fn proper_motion_vector_rad_per_yr(&self) -> [f64; 3];      // μ⃗ ICRF en rad par an julien, pour la passe GPU
+    pub fn color_temperature_k(&self) -> Option<f32>;               // A-2 : table Pecaut & Mamajek 2013 (B − V et BP − RP) ; None sans couleur
+    pub fn flags(&self) -> StarFlags;
+}
+// Taille mesurée : size_of::<StarRecord>() = 128 o (test size_of_star_record_is_recorded) → ≈ 59 Mio pour 482 408 étoiles.
+pub struct StarCatalog { /* Vec<StarRecord> trié par StarId = rang + 1 = V croissante */ }
+impl StarCatalog { pub fn get(&self, id: StarId) -> Option<&StarRecord>; pub fn iter(&self) -> impl Iterator<Item = &StarRecord>; pub fn len(&self) -> usize; pub fn is_empty(&self) -> bool; }
+pub fn load(root: &DataRoot, sources: &SourceTable) -> Result<StarCatalog, DataError>; // A-3 ; ADR-0025 point 5
+pub fn catalog_from_bytes(path: &str, bytes: &[u8], sources: CatalogueSources) -> Result<StarCatalog, DataError>; // sans stars.json (tests, fixture)
+// `load` refuse : format invalide (magie, version, époque ≠ STAR_EPOCH_TDB_S, tri, catalogue inconnu, valeur non finie hors
+// NaN prévus), empreinte du contenu ou du fichier différente de l'en-tête ou de stars.json (DigestMismatch), comptes
+// différents, source absente de la table (ENF-12). Pas de repli : le fichier est versionné (ADR-0025).
 
-pub enum DataError { RootNotFound, Io { path: String, message: String }, Schema { path: String, message: String }, OutOfRange { t_tdb_s: f64 }, MissingSource { path: String } }
+pub enum DataError { RootNotFound, Io { path: String, message: String }, Schema { path: String, message: String }, OutOfRange { t_tdb_s: f64 }, MissingSource { path: String },
+    DigestMismatch { path: String, expected: String, actual: String } } // ADR-0019, réutilisé par stars::load
 ```
 
 ## `pandora-scenario` (P8) — ADR-0014
@@ -357,11 +381,19 @@ impl World {
     pub fn objects(&self) -> &ObjectStore;
     pub fn regions(&self) -> &[Region];
     pub fn state_of(&self, id: ObjectId) -> Option<SelectedState>;
+    pub fn local_state_of(&self, id: ObjectId, t_tdb_s: f64) -> Option<StateVector>; // repère local de la région (source de SelectedState::local)
+    pub fn event_log(&self) -> &EventLog;
+    pub fn events_view(&self) -> EventsView;                // A-23 (U3p) : journal + curseur + ignorés, copie Arc
     pub fn publish(&self, t_tdb_s: f64, out: &mut FrameState) -> Result<(), WorldError>;  // échantillonne les polynômes, ne coupe aucun pas
     pub fn state_hash(&self) -> [u8; 32];
     pub fn snapshot_stats(&self) -> SnapshotStats;
 }
 pub struct AdvanceReport { pub applied: Vec<EventId>, pub reports: Vec<(EventId, Report)>, pub contacts: Vec<EventId> }
+// world_events.rs, event_status.rs — A-23 (U3p) : vue du journal pour l'interface, sans copie des statuts un par un
+pub struct EventsView { pub log: EventLog, pub applied: Option<EventKey>, pub skipped: BTreeMap<EventId, SkipReason> } // applied : clé du dernier traité
+impl EventsView { pub fn status(&self, id: EventId) -> Option<EventStatus>; } // None hors journal ; clé ≤ applied et non ignoré : Applied
+pub enum EventStatus { Pending, Applied, Skipped(SkipReason) }
+pub struct SkipReason { pub key: &'static str, pub args: Vec<(String, String)> }
 
 // region/ — ADR-0013
 pub trait RegionPropagator: Send {
@@ -438,7 +470,8 @@ pub enum HostCommand {
     /// submit_with_progress (rejeu) ; t_e < date présentée : Rejected `world-event-before-present` (ADR-0021 point 5).
     Submit { kind: EventKind, epoch_tdb_s: f64, payload: serde_json::Value },
     /// P5d, événement immédiat (ADR-0022 point 5) : en marche t_e = instant du monde (≤ 32 j après la date présentée),
-    /// ajout seul ; en pause t_e = date présentée, rejeu si le monde est en avance. Pas encore de UiCommand (U3).
+    /// ajout seul ; en pause t_e = date présentée, rejeu si le monde est en avance. UiCommand::SubmitNow (A-20, U3) ;
+    /// l'interface ne l'envoie pour une position, une vitesse ou un tir visé qu'en pause (D76, refus local sinon).
     SubmitNow { kind: EventKind, payload: serde_json::Value },
     /// EF-15 : cancel_with_progress ; un événement non encore traité est retiré sans rejeu.
     Cancel(EventId),
@@ -472,6 +505,8 @@ impl HostHandle {
     pub fn earliest_tdb_s(&self) -> f64;                    // ancre : plus ancien instant de Rewind (T0 ou dernier saut accepté)
     pub fn snapshot_stats(&self) -> SnapshotStats;          // run.json, CA-30
     pub fn event_log(&self) -> EventLog;                    // P5d : copie du journal (diagnostic, tests) ; attend le verrou
+    pub fn events(&self) -> EventsView;                     // A-23 (U3p) : jamais d'attente ; try_lock, sinon la dernière vue publiée par le
+        // fil de simulation (après chaque commande et chaque tranche de rejeu) ; pendant un long rejeu : la vue d'avant. Lu par app::product_events
     pub fn stop(self) -> Result<(), WorldError>;
     /// P5d, publique : arrête le fil sans consommer la poignée ; un rejeu en cours rend la main entre deux tranches,
     /// monde et journal d'avant (ADR-0021 preuve 9) ; le monde reste lisible ensuite. Sans effet si déjà arrêté.
@@ -482,7 +517,8 @@ pub enum WorldError { Sim(SimError), Event(EventError), Model(ModelError), Data(
 }                                                           // pending_events, runtime_objects, target_tdb_s (date visée, format {:e})
 pub struct JumpLoss { pub applied_events: usize, pub pending_events: usize, pub runtime_objects: usize }
 // D57 (U2) : Jump refusé → Rejected avec cette clé (UI : Warning, bouton « Confirmer » vers target_tdb_s) ; JumpConfirmed
-// qui a perdu des changements → Notice (Info) avec la même clé et la date atteinte, sans bouton.
+// qui a perdu des changements → Notice (Info) avec la clé distincte `world-jump-changes-dropped` (A-25, U3p :
+// host::NOTICE_JUMP_CHANGES_DROPPED), mêmes arguments, sans bouton.
 /// P5d : set-fidelity refusé avant toute écriture (événement Skipped, monde et hachage intacts). Une clé par motif.
 pub enum FidelityRefusal {
     UnknownRegion(RegionId),                          // world-fidelity-unknown-region      (arg region)
@@ -523,7 +559,8 @@ pub struct Renderer { /* device, graphe de frame, passes */ }
 impl Renderer {
     pub fn new(window: std::sync::Arc<winit::window::Window>, cfg: RendererConfig, assets: &std::path::Path) -> Result<Self, RenderError>;
     pub fn resize(&mut self, width_px: u32, height_px: u32);
-    pub fn set_stars(&mut self, stars: &[StarDraw]);         // au chargement et après chaque saut de date EF-07 (R3)
+    pub fn set_stars(&mut self, origin: UniversePos, stars: &[StarDraw]); // A-4 (R3) : au chargement SEULEMENT (app::sky::install) ; origin =
+        // solar_system_origin() ; parallaxe, mouvement propre et éclairement par distance calculés par image sur GPU (D77)
     pub fn render(&mut self, frame: &RenderFrame, ui: Option<&UiPaint>) -> Result<FrameTimings, RenderError>;
     pub fn present_mode_obtained(&self) -> PresentModeRequest; // CA-14
     // Ajouts de R0 (`submit.rs`), publics, lus par `app` pour `run.json`, `frames.csv` et les captures :
@@ -545,11 +582,21 @@ pub use pandora_coords::CameraView;
 pub struct BodyDraw { pub key: u64, pub position: UniversePos, pub radius_m: f64, pub orientation: glam::DQuat, pub material: MaterialKey }
 pub struct MaterialKey(pub String);                         // texture, anneaux, atmosphère : table d'assets
 pub struct MarkerDraw { pub position: UniversePos, pub label_px: Option<[f32; 2]>, pub selected: bool }
-pub struct StarDraw { pub direction_icrf: [f32; 3], pub v_mag: f32, pub color_temperature_k: f32 } // directions propagées à T0 par app (StarRecord::direction_icrf_at) ; température de couleur calculée par app depuis StarColor (§ 6)
+pub struct StarDraw {                                       // A-4 (R3), une instance GPU de 36 o par étoile (couleur convertie au téléversement)
+    pub direction_epoch_icrf: [f32; 3],                      // û₀ à STAR_EPOCH_TDB_S
+    pub proper_motion_rad_per_yr: [f32; 3],                  // μ⃗ ICRF (StarRecord::proper_motion_vector_rad_per_yr)
+    pub distance_pc: f32,                                    // au barycentre, mesurée ou estimée
+    pub v_mag: f32,                                          // V vue du barycentre ; éclairement corrigé de (distance_pc / d_caméra)² sur GPU
+    pub color_temperature_k: f32,                            // non finie ou ≤ 0 : blanc D65 (render::stars::color, Kang 2002, Y = 1)
+}
 pub struct RenderFrame<'a> {
     pub camera: CameraView, pub sun: UniversePos, pub bodies: &'a [BodyDraw], pub points: &'a [UniversePos], pub markers: &'a [MarkerDraw],
     pub radius_scale: f64,                                  // EF-12 : 1,0 = échelle réelle ; > 1 = mode agrandi (rayons affichés seulement)
+    pub t_tdb_s: f64,                                       // A-4 (R3) : instant de la frame, pour le mouvement propre des étoiles
 }
+// device.rs (A-4, ADR-0026) : pub const HDR_FORMAT = Rgba32Float ; FLOAT32_BLENDABLE dans REQUIRED_FEATURES (absente : erreur
+// de démarrage NoCompatibleAdapter avec la raison) ; pas de FLOAT32_FILTERABLE : la première réduction du bloom lit par
+// textureLoad. HDR_PRE_EXPOSURE = 1,5e-5 inchangé. Vérifié sur RX 6700, NON VÉRIFIÉ sur NVIDIA (avant Q3).
 pub struct UiPaint { /* primitives egui tessellées + textures delta */ }
 pub struct FrameTimings { pub gpu_pass_ms: Vec<(&'static str, f64)>, pub cpu_record_ms: f64, pub cpu_submit_ms: f64 }
 ```
@@ -720,6 +767,13 @@ par `world` et `app` (30 constantes). Le test `ef33_every_key_produced_by_world_
 `crates/{world,app}/src` et échoue sur toute clé `world-`, `time-` ou `ui-` sans constante. Une région nouvelle exige sa
 clé `ui-region-<nom>` (EN, FR) ; sinon l'identifiant brut s'affiche.
 
+Amendement A-27 (U3b, 2026-11-15) : `keys::events` (23 constantes) et `keys::impact` (44) sont remplis ; `keys::world`
+reçoit `world-jump-changes-dropped` (A-25) ; `keys::ui` porte les clés `ui-form-*`, `ui-journal-*`, `ui-report-*` d'U3.
+Règle : toute clé produite par `content`, `events` ou `world` (préfixes `event-`, `impact-`, `crater-`, `regime-`,
+`debris-`, `roche-`, `tidal-`, `spawn-`, `provenance-`, `stellar-`, `collins-`, `leinhardt-`, `radius-`) a sa constante et
+ses textes EN et FR, sinon `i18n/tests/u3_event_keys.rs` échoue ; il vérifie aussi les mentions exigées par EF-19,
+EF-27 à EF-29b.
+
 `i18n` prend des clés `&str` (`&key.0` pour un `MessageKey`) et reste sans dépendance interne (alternative refusée :
 `model` → `i18n`, qui ferait compiler Fluent dans le noyau). `app` passe `i18n::keys::ALL` à `scenario` pour valider
 les clés lues d'un fichier.
@@ -729,7 +783,8 @@ les clés lues d'un fichier.
 ```rust
 pub enum ScaleMode { Real, Enlarged }                        // EF-12
 pub struct StarView<'a> { pub record: &'a StarRecord }       // étoile sélectionnée : source via record.source (EF-44)
-pub struct HostNoticeView { pub key: MessageKey, pub args: Vec<(String, String)>, pub severity: NoticeSeverity, pub report: Option<Report> }
+pub struct HostNoticeView { pub key: MessageKey, pub args: Vec<(String, String)>, pub severity: NoticeSeverity, pub report: Option<Report>,
+    pub event: Option<EventId> }                             // A-22 : Some pour Report, EventApplied, EventSkipped
 pub enum NoticeSeverity { Info, Warning, Error }
 pub struct UiView<'a> {
     pub objects: &'a ObjectStore, pub regions: &'a [Region], pub sources: &'a SourceTable, pub categories: &'a CategoryRegistry,
@@ -743,13 +798,30 @@ pub struct UiView<'a> {
     pub selected_state_exact: bool,           // HostHandle::state_of(..).1 ; faux aussi quand l'état vient du cache d'app
     pub utc_of: fn(f64) -> Option<UtcView>,   // TDB → UTC, fournie par app (app::product_ui::utc_of, enveloppe de world::tdb_s_to_utc)
     pub g_m3_per_kg_s2: f64,                  // sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2 (CODATA 2022 = 2018) : masse = GM / G
+    // A-21 (U3) :
+    pub event_log: &'a EventLog,              // HostHandle::events().log, via app::product_events::EventsCache
+    pub event_statuses: &'a EventStatusesView,
+    pub event_limits: &'a EventLimits,
+    pub spawn_presets: &'a [SpawnPreset],     // un par type de corps créé
+    pub tdb_of_text: fn(&str) -> DateInput,   // app::product_events::tdb_of_text : mêmes règles que JumpUtc
 }
+// ui::events_view (A-21) : types de vue remplis par app, car ui ne dépend ni de world, ni de content, ni de sim
+pub struct EventStatusesView { pub applied: Option<EventKey>, pub skipped: BTreeMap<EventId, SkipView> } // Default : vide
+pub struct SkipView { pub key: MessageKey, pub args: Vec<(String, String)> }
+pub struct EventLimits { pub mass_max_kg: f64, pub massive_mass_min_kg: f64, pub radius_max_m: f64, pub position_max_m: f64,
+    pub speed_max_m_per_s: f64, pub massive_threshold_kg: f64, pub impact_parameter_max: f64, pub aim_span_max_s: f64,
+    pub star_domain_solar: (f64, f64), pub solar_mass_kg: f64, pub name_max_chars: usize }   // Default : zéros (U3a)
+pub enum SpawnKindView { Meteor, Asteroid, Planet, Star }
+pub struct SpawnPreset { pub kind: SpawnKindView, pub mass_kg: f64, pub radius_m: f64 }
+pub enum DateInput { Tdb(f64), Format, OutOfRange { min: String, max: String }, Invalid }
 pub struct UtcView { pub year: i32, pub month: u8, pub day: u8, pub hour: u8, pub minute: u8, pub second: f64 } // A-5
 pub enum UiCommand {
     SetWarp(f64), Pause(bool), JumpUtc(String),
     JumpUtcConfirmed(String),                                // A-4 (U2) : saut confirmé (D57), journal et objets ajoutés abandonnés
     Rewind(f64),
-    Submit { kind: String, epoch_tdb_s: f64, payload: serde_json::Value }, Cancel(EventId),
+    Submit { kind: String, epoch_tdb_s: f64, payload: serde_json::Value },
+    SubmitNow { kind: String, payload: serde_json::Value },  // A-20 (U3) : → HostCommand::SubmitNow (ADR-0022 point 5)
+    Cancel(EventId),
     Select(Option<Selection>), FlyTo(ObjectId), SetCameraMode(CameraModeRequest), SetScaleMode(ScaleMode),
     SetLang(Lang), SetExposureBias(f64), Save(String), Load(String), Quit,
 }
@@ -759,16 +831,26 @@ impl Ui {
     pub fn frame(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand>;
     pub fn search_text(&self) -> &str;                       // U2 : texte de recherche (gardé à la bascule de langue)
     pub fn lang(&self) -> Lang;                              // U2 : langue courante du catalogue
+    pub fn event_index_builds(&self) -> u32;                 // U3 (revue M1) : reconstructions de l'index du journal, pour les tests
 }
-pub mod format;  // A-6, ci-dessous
-pub mod names;   // U2 : display_name(&Object, &Catalog) -> String ; search_entries(&ObjectStore, &CategoryRegistry, &Catalog) -> Vec<SearchEntry>
-pub mod panels;  // U2 : credits, inspector, notices, search, time, view (modèle pur + dessin egui) ; events, impact_report (U3)
+pub mod command;     // UiCommand, ScaleMode
+pub mod event_index; // U3 (revue M1) : EventIndex, index du journal reconstruit seulement quand (longueur, condensé des (id, seq))
+                     // change, lu en O(log n) par le journal, les notices, le rapport et la surveillance des tirs ;
+                     // rang (base 1) affiché partout ; paires de marée (D75) ; KIND_TIDAL_WARNING, tidal_pair, log_digest
+pub mod events_view; // A-21, ci-dessus
+pub mod format;      // A-6 et A-26, ci-dessous
+pub mod names;       // U2 : display_name(&Object, &Catalog) -> String ; search_entries(&ObjectStore, &CategoryRegistry, &Catalog) -> Vec<SearchEntry>
+pub mod panels;      // U2 : credits, inspector, notices, search, time, view ; U3 : events (+ events/journal), event_form
+                     // (draw, draw_body, fidelity, input, modify, number, refusal, remove, spawn, when), impact_report (+ model)
 ```
 
 **`ui::format`** (amendement A-6, U2c) :
 
 ```rust
-pub enum DisplayUnit { Kg, Km, Au, KmPerS }
+pub enum DisplayUnit { Kg, Km, Au, KmPerS,
+    J, TntKg, M, M3, JPerKg, KgM2PerS, Deg, W, K, Plain }   // A-26 (U3f) : M = m sous 10 km, km au-delà ; TntKg affiché en t de TNT ;
+                                                            // Deg depuis rad ; Plain = notation scientifique sans unité
+pub fn display_unit_of(unit: Unit, key: &str) -> DisplayUnit; // A-26 : affichage d'une grandeur de rapport
 pub fn format_value(value_si: f64, unit: DisplayUnit, lang: Lang) -> String; // kg : 4 chiffres significatifs, notation ×10ⁿ ;
                                                                           // km : 1 décimale ; km/s : 3 ; au : 6 chiffres significatifs ; non fini → « — »
 pub fn badge(p: &Provenance) -> &'static str;                             // clé ui-badge-<kind> (EF-44)
@@ -799,6 +881,28 @@ Règles d'usage de l'interface (amendements A-4 et A-5, plan U2 § 3.3, corrigé
   barycentre (`horizons_id` 1 à 9) : libellé « masse du système ». État marqué « ≈ » quand `selected_state_exact` est
   faux.
 
+Règles d'usage d'U3 (amendements A-20 à A-26, d'après le code livré le 2026-11-15, `4fd26e8`) :
+
+- « Maintenant » (D76, `event_form::when::NOW_POLICY = PauseWhileEditing`) : ouvrir un formulaire en marche émet
+  `Pause(true)` ; l'envoi ou la fermeture émet `Pause(false)` si c'est le formulaire qui avait mis la pause. Un
+  événement « maintenant » part en `SubmitNow`. Si l'utilisateur relance le temps pendant la saisie, une position, une
+  vitesse ou un tir visé « maintenant » est **refusé localement** (`ui-form-pause-for-state`, bouton « Mettre en
+  pause », formulaire gardé) ; les autres types partent en `[Pause(true), SubmitNow, Pause(false)]`. Position et
+  vitesse ne se modifient que « maintenant » : en mode daté, refus local `ui-form-state-now-only` (revue U3, B1).
+- Date saisie : `UiView::tdb_of_text`. Un `Submit` d'époque antérieure à `TimeContext::present_tdb_s` est refusé par
+  `dispatch` (notice locale `ui-event-date-past`, aucun ordre). `SubmitNow`, comme `Submit`, ferme les confirmations
+  D57 en attente.
+- Journal : statut jugé à la date affichée (curseur et ignorés d'`EventStatusesView`) ; « Annuler » seulement sur les
+  événements `User` (D54) ; avertissements de marée regroupés par paire (D75 : une ligne, compteur, dernière date) ;
+  numéro affiché = rang dans le journal (base 1, `EventIndex::rank_of`), aussi dans le bandeau et le rapport.
+- Rapports : 256 gardés au plus, **retenus jusqu'à ce que la date affichée atteigne l'époque de l'événement** (le
+  monde a jusqu'à 32 j d'avance) ; un rapport d'impact ouvre sa fenêtre seul. Un tir visé créé avec la case « Mettre
+  en pause à l'impact » (cochée par défaut, Q4) émet `Pause(true)` quand la date affichée atteint l'impact.
+- Notices : une `Info` se ferme seule après `panels::notices::INFO_LIFETIME_S` = 8 s réelles ; `Warning` et `Error`
+  restent jusqu'à fermeture.
+- `format::scientific` : exposant négatif écrit `10^-8` (le glyphe U+207B manque aux polices d'egui), zéro écrit `0`,
+  exposant nul omis.
+
 `ui` dépend de `model` (`SelectedState`, provenance), `events` (`Report`), `data` (`StarRecord`), `navigation`
 (`CameraModeRequest`) et `i18n`, jamais de `world` ni de `sim` (une modification de l'intégrateur ne recompile pas
 l'UI) ; `HostNoticeView` est construit par `app` depuis `HostNotice`.
@@ -807,6 +911,8 @@ Conversion dans `app/src/product.rs` (`notice_view`, lot P5d) : clé et argument
 `Rejected`, `EventSkipped` → `Warning` ; `Fatal` → `Error` ; `Notice` → `Info` ; `Report` → `Info` avec le rapport
 (clé = son titre). A-5 (U2) : `EventApplied(id)` → notice `Info` `ui-notice-event-applied` (argument `event`) ;
 `Progress` → `UiView::replay_fraction` (`app::product_ui::progress_after`) ; `Imported`, `Exported` ignorées jusqu'à U4.
+A-22 (U3a) : `notice_view` remplit `HostNoticeView::event` pour `Report(id, _)`, `EventApplied(id)` et
+`EventSkipped { event, .. }`, `None` sinon (test `notice_view_keeps_the_event_id`).
 
 ## `pandora-app` (R0, T-E3, T-E4, R1) et `pandora-lab` (R0) — ADR-0017
 
@@ -837,8 +943,41 @@ pub use pandora_model::{CategoryId, ObjectId, RenderHint};
 pub use pandora_render::PresentModeRequest;                 // ajout de R0 ; `driver::{Driver, DriverContext, DriverFrame, DriverInfo}` ré-exportés à la racine
 // Modules publics de R0 (hors contrat de lots suivants) : bridge, cli, dispatch, driver, messages (textes bilingues de démarrage), metrics,
 // orientation, paths, phase_log, png, product (état de démarrage sans Driver), shell.
-// U1 : nav_input, product_camera (W-1). U2 : product_ui (W-3).
+// U1 : nav_input, product_camera (W-1). U2 : product_ui (W-3). U3 : product_events (W-7). R3 : sky (W-a).
 ```
+
+**`app::product_events`** (A-22, U3a puis U3d) : seul point d'entrée des événements dans `app` après la couture
+(`product.rs` n'a été modifié qu'en U3a) :
+
+```rust
+pub const EVENTS_REFRESH_PERIOD: Duration;                 // 250 ms : 4 lectures par seconde au plus
+pub struct EventsCache { pub log: EventLog, pub statuses: EventStatusesView, pub limits: EventLimits, pub presets: Vec<SpawnPreset>, /* last_read */ }
+impl EventsCache {
+    pub fn ready(data: &DataSet) -> Self;                  // limites et préréglages remplis, journal vide
+    pub fn refreshed(self, host: &HostHandle, data: &DataSet, notices: &[HostNotice]) -> Self; // relit HostHandle::events() si 250 ms
+        // sont passées OU si une notice de l'image change le journal ; valeur remplacée, jamais mutée
+    pub fn refreshed_with(self, now: Instant, data: &DataSet, notices: &[HostNotice], read: impl FnOnce() -> EventsView) -> Self; // test d5
+}
+pub fn event_limits() -> EventLimits;                      // content::bounds, spawn::MASSIVE_THRESHOLD_KG, sim::aim, content::stellar (test d2)
+pub fn spawn_presets(data: &DataSet) -> Vec<SpawnPreset>;  // météore R = 10 m, astéroïde R = 1 km, ρ = 3 000 kg/m³ (impacts.md) ; planète = Terre (399) ; étoile = Soleil nominal (IAU 2015 B3)
+pub fn tdb_of_text(text: &str) -> DateInput;               // dispatch::resolve_date : mêmes refus que JumpUtc
+```
+
+**`app::sky`** (A-4, R3d) : seul appelant de `Renderer::set_stars`, une fois, dans la branche produit de `shell.rs`
+(la source `Driver` de `lab` n'installe pas d'étoiles) :
+
+```rust
+pub fn star_draw(record: &StarRecord) -> StarDraw;         // direction à J2016,0, μ⃗, distance en pc, V, température (NaN sans couleur)
+pub fn star_draws(catalog: &StarCatalog) -> Vec<StarDraw>; // ordre du catalogue (V croissante)
+pub fn brightest_prefix(draws: &[StarDraw], v_max: f32) -> &[StarDraw]; // repli « coupe à V ≤ v_max » ; non utilisé (D79 : catalogue complet)
+pub fn load_draws(root: &Path) -> Result<Vec<StarDraw>, String>;
+pub fn install(renderer: &mut Renderer, root: &Path) -> Result<usize, String>; // erreur → boîte de dialogue de démarrage ; durée journalisée (~160 ms)
+```
+
+**Taille de fenêtre de mesure** (`shell.rs`, R3e) : `pub const MEASURE_CLIENT_SIZE: [u32; 2] = [1920, 1080]`. Le produit
+interactif l'impose (fenêtre non redimensionnable) quand un `Driver` est présent **ou** quand la variable
+d'environnement `PANDORA_MEASURE_SIZE` est posée ; sinon la fenêtre garde la règle d'U2 (80 % du moniteur). Sert les
+mesures ENF-01 et ENF-04 en 1080p (`measurements/r3/README.md`).
 
 **`app::dispatch`** (amendement A-7, U2d) :
 
@@ -849,6 +988,10 @@ pub struct Dispatched { pub state: DispatchState, pub host: Vec<HostCommand>, pu
 pub fn dispatch(state: &DispatchState, command: UiCommand, user_dir: &Path, time: &TimeContext) -> Dispatched;
 pub fn parse_utc(text: &str) -> Option<UtcDateTime>;  // « AAAA-MM-JJ hh:mm:ss[.fff] », `T` admis ; seconde dans [0 ; 61[
 ```
+
+Routage des événements (A-20, A-22, U3) : `Submit` d'époque finie `< present_tdb_s` → notice locale
+`ui-event-date-past`, aucun ordre ; sinon `HostCommand::Submit` ; époque non finie : ignoré (journal). `SubmitNow` →
+`HostCommand::SubmitNow` tel quel ; `Cancel(id)` → `HostCommand::Cancel(id)`.
 
 Routage du temps (Q2 = A) : `JumpUtc(texte)` → format invalide : notice `ui-date-format` ; année hors 1 à 9999, avant
 1972 (`BeforeLeapTable`) ou hors `[RANGE_MIN_TDB_S ; RANGE_MAX_TDB_S]` : `ui-date-out-of-range` (args `date`, `min`,

@@ -1,6 +1,7 @@
 # Workspace Rust d'E1.1 : arborescence, propriétaires, dépendances, dossier portable
 
-_Version : 2026-10-21, révision 3 (écarts de L0 et de R0 consignés au § 2 bis ; révision 2 : revue adverse M1 à M11, m1 à m9). Auteur : solution-architect (lot A0, spec 003). Statut : proposition, à relire par l'orchestrateur._
+_Version : 2026-11-15, révision 4 (livraison d'U3 et de R3 : W-7, W-8, W-a, W-b, fichiers ajoutés, d'après le code
+`4fd26e8`) ; 2026-10-21, révision 3 (écarts de L0 et de R0 consignés au § 2 bis ; révision 2 : revue adverse M1 à M11, m1 à m9). Auteur : solution-architect (lot A0, spec 003). Statut : proposition, à relire par l'orchestrateur._
 _Applique : [ADR-0010](../adr/0010-plateforme-native-rust-wgpu.md) (règles 1 à 7), ADR-0004, ADR-0005, ADR-0009,
 [ADR-0011 à ADR-0018](../adr/README.md) (Proposés) ; [spec 003](../specs/003-e1.1-systeme-solaire-natif.md) § 4, § 6 ; D37._
 _Contrat d'API par crate : [contrat-api-e1.1.md](contrat-api-e1.1.md)._
@@ -57,14 +58,15 @@ Pandora/                                   (dépôt)
 │  ├─ ephemeris/<année>.json               grille journalière Horizons 1976 à 2076 (ADR-0004, ADR-0018)
 │  ├─ testmasses/                          10⁴ masses-tests, format et époques fixés par A1 / P2 (K5) ; index JSON + <année>.bin :
 │  │                                       échantillon versionné, jeu complet dans full/ ignoré par git (ADR-0019)
-│  ├─ stars/                               sous-ensemble Gaia DR3 + complément, un SourceId par étoile (R3)
+│  ├─ stars/                               stars.bin (482 408 étoiles, 27 Mo, versionné) + stars.json (requêtes, comptes, SHA-256) : ADR-0025 (R3)
 │  └─ scenarios/demo-meteor-moon.pandora.json   démo EF-30 (U4)
 ├─ assets/
 │  ├─ LICENSES.md                          lu à l'exécution par l'écran de crédits (EF-34)
 │  └─ textures/                            KTX2 / BC (D34)
 ├─ tools/                                  Python 3.12 (D29)
 │  ├─ harness/                             harnais de mesure porté de proto/tools (Q0)
-│  ├─ data/                                extraction Horizons au build (ADR-0004), génération des fichiers data/ (P2)
+│  ├─ data/                                extraction Horizons au build (ADR-0004), génération des fichiers data/ (P2) ;
+│  │                                       stars.py + starformat.py, sous-commandes `stars` et `stars-dump` de cli.py (R3)
 │  └─ package/                             construction du dossier portable (§ 5)
 └─ docs/
 ```
@@ -79,16 +81,16 @@ Fichiers et modules par crate (L0 les crée tous) :
 | `model` | `ids.rs` (dont `Selection`, `MessageKey`, `FileDigest`), `quantity.rs`, `provenance.rs`, `object.rs`, `store.rs`, `category.rs`, `region.rs`, `source.rs`, `state_vector.rs` (dont `SelectedState`) | Nouveau (P7) |
 | `events` | `envelope.rs`, `change.rs`, `registry.rs`, `scheduler.rs`, `log.rs`, `report.rs` | Réécrit d'après la référence TS (P5) |
 | `content` | `categories/{star,planet,dwarf_planet,moon,asteroid,test_mass,spawned}.rs`, `events/{modify,remove,spawn,impact,set_fidelity}.rs`, `impact/{energy,crater,regime,roche}.rs`, `stellar.rs` (EF-18), `builtin.rs` | Nouveau (P5, P6, P7) |
-| `data` | `root.rs`, `sources.rs`, `bodies.rs`, `ephemeris.rs`, `testmasses.rs` (+ `testmasses/binary.rs`, ADR-0019), `initial.rs`, `calendar.rs`, `stars.rs` (R3) | Nouveau (P2, R3) |
+| `data` | `root.rs`, `sources.rs`, `bodies.rs`, `ephemeris.rs`, `testmasses.rs` (+ `testmasses/binary.rs`, ADR-0019), `initial.rs`, `calendar.rs`, `stars.rs` (R3) + `stars/{binary,colour}.rs` (R3 : décodage ADR-0025, table Pecaut & Mamajek) | Nouveau (P2, R3) |
 | `scenario` | `format.rs`, `parse.rs`, `write.rs`, `migrate.rs`, `validate.rs` | Nouveau (P8) |
 | `world` | `world.rs`, `region/{mod,nbody,analytic,frozen}.rs`, `time.rs`, `snapshots.rs`, `frame_state.rs`, `host.rs` | Nouveau (P3, P4, P7) |
 | `sim-cli` | `main.rs`, `args.rs`, `run_cmd.rs`, `bench_cmd.rs`, `procgen_cmd.rs` | Porté (P1) |
 | `render` | `device.rs`, `validation.rs`, `timestamps.rs`, `depth.rs`, `frame_graph.rs`, `pass.rs`, `submit.rs` (enregistrement, soumission, présentation), `profiling.rs` (zones Tracy), `blit.rs`, `assets.rs`, `frame.rs` (types d'entrée), `planet/`, `rings/`, `points/` (masses-tests), `markers/`, `atmosphere/`, `tonemap/` (exposition, bloom), `stars/`, `hal_trap.rs` ; `shaders/<passe>/` | Porté / réécrit (R0 à R3) |
 | `navigation` | `rig.rs`, `orbit.rs`, `free.rs`, `fly_to.rs`, `pick.rs` (U2, A-8), `limits.rs` (D39) ; U1 : `input.rs`, `zoom_pan.rs`, `search.rs` | Réécrit (U1, U2) |
 | `i18n` | `catalog.rs`, `keys.rs` ; `locales/en/main.ftl`, `locales/fr/main.ftl` (réalité : § 2 bis ; U2 ajoute `keys/{time,bodies}.rs` et `locales/{en,fr}/{errors-time,bodies}.ftl`, W-3) | Nouveau (U2) |
-| `ui` | `ui.rs`, `command.rs`, `panels/{inspector,time,events,search,credits,impact_report,view}.rs` (`view` : modes de caméra et d'échelle), `format.rs` (nombres, unités, badges) ; **U2 : `names.rs` (noms affichés, entrées de recherche), `panels/notices.rs` (bandeau, confirmation D57)** (W-3) | Réécrit (U2 à U4) |
+| `ui` | `ui.rs`, `command.rs`, `panels/{inspector,time,events,search,credits,impact_report,view}.rs` (`view` : modes de caméra et d'échelle), `format.rs` (nombres, unités, badges) ; **U2 : `names.rs` (noms affichés, entrées de recherche), `panels/notices.rs` (bandeau, confirmation D57)** (W-3) ; **U3 : `events_view.rs` (types A-21), `event_index.rs` (index du journal), `panels/event_form/{mod,draw,draw_body,fidelity,input,modify,number,refusal,remove,spawn,when}.rs`, `panels/events/journal.rs`, `panels/impact_report/model.rs`** (W-7) | Réécrit (U2 à U4) |
 | `win-dialog` | `lib.rs` seul | Nouveau (R0) |
-| `app` | `main.rs`, `lib.rs`, `cli.rs`, `shell.rs` (démarrage, fenêtre, boucle), `paths.rs` (§ 5), `bridge.rs` (FrameState → RenderFrame), `dispatch.rs` (UiCommand → host, caméra, échelle), `metrics.rs`, `orientation.rs` (IAU), `driver.rs` (trait ADR-0017), `phase_log.rs` (CA-13) ; U1 : `nav_input.rs`, `product_camera.rs` (W-1) ; **U2 : `product_ui.rs` (conversion UTC, cache de l'état sélectionné, progression)** (W-3) | Porté / réécrit (R0, T-E3, T-E4, R1) |
+| `app` | `main.rs`, `lib.rs`, `cli.rs`, `shell.rs` (démarrage, fenêtre, boucle), `paths.rs` (§ 5), `bridge.rs` (FrameState → RenderFrame), `dispatch.rs` (UiCommand → host, caméra, échelle), `metrics.rs`, `orientation.rs` (IAU), `driver.rs` (trait ADR-0017), `phase_log.rs` (CA-13) ; U1 : `nav_input.rs`, `product_camera.rs` (W-1) ; **U2 : `product_ui.rs` (conversion UTC, cache de l'état sélectionné, progression)** (W-3) ; **U3 : `product_events.rs` (vue du journal, limites, préréglages, date)** (W-7) ; **R3 : `sky.rs` (catalogue vers `set_stars`, une fois)** (W-a) | Porté / réécrit (R0, T-E3, T-E4, R1) |
 | `lab` | `main.rs`, `scenarios/{path,jitter,zfight,drawcalls,stars}.rs` ; `fixtures/scene-r1.json` | Porté à l'identique (R0) |
 
 ## 2 bis. Écarts de L0 et de R0 par rapport au tableau ci-dessus (constatés dans le code le 2026-10-21)
@@ -129,8 +131,9 @@ Un seul agent écrit dans un fichier pendant une tâche, et deux lots parallèle
 un fichier non attribué à un lot reste au lot de création (L0 ou R0). Après le dernier lot listé, toute modification
 est une demande à l'orchestrateur, qui l'attribue à un lot.
 
-Les renvois **(W-1)** à **(W-4)** des §§ 2 à 4 désignent les amendements des plans [U1](plan-u1.md) (W-1, W-2) et
-[U2](plan-u2.md) (W-3, W-4), § 3.3 de chaque plan, insérés à la clôture du lot ; ils sont distincts des points
+Les renvois **(W-1)** à **(W-4)**, **(W-7)**, **(W-8)**, **(W-a)** et **(W-b)** des §§ 2 à 4 désignent les
+amendements des plans [U1](plan-u1.md) (W-1, W-2), [U2](plan-u2.md) (W-3, W-4), [U3](plan-u3.md) (W-7, W-8) et
+[R3](plan-r3.md) (W-a, W-b), § 3.3 de chaque plan, insérés à la clôture du lot ; ils sont distincts des points
 ouverts W-1 à W-6 du § 6.
 
 | Crate / dossier | Propriétaire | Lots (ordre) et fichiers | Lecture seule pour |
@@ -139,21 +142,21 @@ ouverts W-1 à W-6 du § 6.
 | `coords` | render-dev | R0 | P7, R*, U1 |
 | `sim` | physics-dev | P1 ; P3 (`testmass/`) ; P6 (`collision.rs`) ; P7 (`kepler.rs`) | `lab` |
 | `procgen` | physics-dev | P1, P7 | — |
-| `model` | physics-dev | P7 ; **U2p (`provenance.rs`, `tests/store_and_provenance.rs`, ADR-0024)** (W-4) | U* |
+| `model` | physics-dev | P7 ; **U2p (`provenance.rs`, `tests/store_and_provenance.rs`, ADR-0024)** (W-4) ; **U3p (`state_vector.rs` : `SelectedState::local`, A-24)** (W-8) | U* |
 | `events` | physics-dev | P5 | U3 |
 | `content` | physics-dev | **U2p (`events/modify.rs` : `rule: None`, W-4)** ; P7 (`categories/`, `events/set_fidelity.rs`) ; P5 (`events/{modify,remove}.rs`) ; P6 (`events/{spawn,impact}.rs`, `impact/`, `stellar.rs`) ; `builtin.rs`, `categories/mod.rs`, `events/mod.rs` : P7 puis P5 puis P6 (chaîne séquentielle), une ligne d'enregistrement ajoutée par catégorie ou par type | — |
 | `data` (sauf `stars.rs`) + `tools/data/` + `data/{bodies,ephemeris,testmasses}/` | physics-dev | P2 | — |
-| `data/src/stars.rs` + `data/stars/` + `tools/data/stars/` (script de génération) | render-dev | R3 | — |
+| `data/src/stars.rs`, `data/src/stars/{binary,colour}.rs`, `data/tests/stars_catalogue.rs` et ses fixtures `stars-reference.{bin,expected.json}`, `data/stars/`, `tools/data/{stars,starformat}.py`, `tools/data/tests/test_stars.py` | render-dev | R3 (W-a) ; **à la livraison aussi `data/Cargo.toml` (`libm`, W-b), `tools/data/cli.py` (sous-commandes `stars`, `stars-dump`) et `tools/data/README.md`, fichiers de P2, et `data/scenarios/demo-meteor-moon.pandora.json` (empreinte de `sources.json` recalculée)** | — |
 | `data/sources.json`, `assets/LICENSES.md` | orchestrateur, **rédacteur unique** : premier contenu de `sources.json` écrit avant le démarrage de P2 depuis les sources d'A1 ; ensuite les lots proposent leurs entrées dans leur retour ; W1 met en forme `LICENSES.md` | — | tous |
 | `scenario` | physics-dev | P8 | — |
-| `world` | physics-dev | P7 (`world.rs`, `region/{mod,analytic,frozen}.rs`, `frame_state.rs`) ; P3 (`region/nbody.rs`) ; P4 (`time.rs`, `snapshots.rs`, `host.rs`) ; P5, P6, P8 (`world.rs`) ; **U2p (`world_events.rs`, `world_massive.rs` ; ADR-0024) et, à la livraison d'U2, `error.rs`, `host.rs`, `time_travel.rs` (`JumpDropsChanges { loss, target_tdb_s }`, D57)** (W-4) | — |
+| `world` | physics-dev | P7 (`world.rs`, `region/{mod,analytic,frozen}.rs`, `frame_state.rs`) ; P3 (`region/nbody.rs`) ; P4 (`time.rs`, `snapshots.rs`, `host.rs`) ; P5, P6, P8 (`world.rs`) ; **U2p (`world_events.rs`, `world_massive.rs` ; ADR-0024) et, à la livraison d'U2, `error.rs`, `host.rs`, `time_travel.rs` (`JumpDropsChanges { loss, target_tdb_s }`, D57)** (W-4) ; **U3p (`host.rs`, `world_events.rs`, `world.rs`, `lib.rs` : `EventsView`, `HostHandle::events`, clé `world-jump-changes-dropped`, A-23 à A-25 ; tests `u3p_events_view.rs` et `p5a_event_journal.rs`)** (W-8) | — |
 | `sim-cli` | physics-dev | P1 (+ sous-commandes des lots P suivants) | — |
-| `render` | render-dev | R0 (tout, dont `submit.rs` et `profiling.rs` : zones Tracy « notre code » / « wgpu » / « pilote » posées vides autour de l'enregistrement, de la soumission et de la présentation) ; T-E1 (`planet/`, `frame_graph.rs` : remplit les zones depuis ses fichiers, sans éditer `submit.rs`) ; T-E4 (`device.rs`) ; R1 (`planet/`, `rings/`, `points/`, `markers/`, `frame.rs`) ; R2 (`atmosphere/`, `tonemap/`) ; R3 (`stars/`) ; **à la livraison d'U2 : `markers/mod.rs` (`is_occluded`) et `planet/r1_gpu_tests.rs`, écrits par le lot U2 (revue finale), attribution constatée après coup** | — |
+| `render` | render-dev | R0 (tout, dont `submit.rs` et `profiling.rs` : zones Tracy « notre code » / « wgpu » / « pilote » posées vides autour de l'enregistrement, de la soumission et de la présentation) ; T-E1 (`planet/`, `frame_graph.rs` : remplit les zones depuis ses fichiers, sans éditer `submit.rs`) ; T-E4 (`device.rs`) ; R1 (`planet/`, `rings/`, `points/`, `markers/`, `frame.rs`) ; R2 (`atmosphere/`, `tonemap/`) ; R3 (`stars/{mod,color,propagation}.rs`, `shaders/stars/` ; **à la livraison aussi `device.rs` (`HDR_FORMAT`, `FLOAT32_BLENDABLE`, ADR-0026), `frame.rs` (`StarDraw`, `RenderFrame::t_tdb_s`), `frame_graph.rs`, `pass.rs`, `photometry.rs`, `submit.rs` (`set_stars(origin, …)`), `tonemap/mod.rs` et `shaders/tonemap/bloom.wgsl` (première réduction par `textureLoad`), les tests GPU de `planet/` et de `tests/` (littéraux `RenderFrame`, relectures f32), `tests/{ca63_star_directions,r3_perf,r3_real_sky_cost,r3_stars}.rs`, `Cargo.toml` (dev : `pandora-data`, W-a)**) ; **à la livraison d'U2 : `markers/mod.rs` (`is_occluded`) et `planet/r1_gpu_tests.rs`, écrits par le lot U2 (revue finale), attribution constatée après coup** | — |
 | `win-dialog` | render-dev | R0 | — |
-| `app` | render-dev | L0, R0 (tout) ; T-E3 (`phase_log.rs`) ; T-E4 (`metrics.rs`) ; R1 (`bridge.rs`) ; **U1, ui-dev (`nav_input.rs` et `product_camera.rs` nouveaux, `product.rs`, deux lignes `pub mod` de `lib.rs`)** (W-1) ; **U2, ui-dev (`dispatch.rs`, `product.rs`, `product_ui.rs` nouveau, une ligne `pub mod` de `lib.rs` ; à la livraison aussi `shell.rs` : taille et position de la fenêtre, et `tests/host_state_exact.rs` nouveau)** (W-3) | Q0 |
+| `app` | render-dev | L0, R0 (tout) ; T-E3 (`phase_log.rs`) ; T-E4 (`metrics.rs`) ; R1 (`bridge.rs`) ; **U1, ui-dev (`nav_input.rs` et `product_camera.rs` nouveaux, `product.rs`, deux lignes `pub mod` de `lib.rs`)** (W-1) ; **U2, ui-dev (`dispatch.rs`, `product.rs`, `product_ui.rs` nouveau, une ligne `pub mod` de `lib.rs` ; à la livraison aussi `shell.rs` : taille et position de la fenêtre, et `tests/host_state_exact.rs` nouveau)** (W-3) ; **U3, ui-dev (vague 0, U3a seul : `product.rs`, `product_events.rs` nouveau, une ligne `pub mod` de `lib.rs`, `dispatch.rs` ; ensuite `product_events.rs`, `dispatch.rs`, `product_ui.rs` ; tests `u3_contract.rs`, `u3_host_events.rs`, `u3f_report_render.rs`, `u3g_ca45_ui.rs`, `u3g_events_cache.rs`, `u3g_meteor_moon.rs`, `tests/support/mod.rs`)** (W-7) ; **R3, render-dev (`sky.rs` nouveau, une ligne `pub mod` de `lib.rs`, `shell.rs` : appel de `sky::install`, `t_tdb_s` du `RenderFrame`, puis `PANDORA_MEASURE_SIZE` en R3e ; tests `r3_sky.rs`, `ca64_no_fake_galaxy.rs`)** (W-a) | Q0 |
 | `lab` | render-dev | L0, R0 | Q0 |
 | `navigation` | ui-dev | U1 (tout ; `input.rs`, `zoom_pan.rs`, `search.rs` nouveaux) ; **U2 (`pick.rs`, appel dans `rig.rs`)** (W-2) | — |
-| `i18n`, `ui` | ui-dev | **U1g (bouchon D69 : `i18n/src/catalog.rs`, `ui/src/ui.rs`, remplacé par U2)** ; U2, U3, U4. **U2 (W-3)** : `i18n` enregistre aussi les clés de `world` et `app` (`keys/world.rs`, `locales/*/errors-world.ftl`) et crée `keys/{time,bodies}.rs`, `locales/*/{errors-time,bodies}.ftl` ; `ui` crée `names.rs`, `panels/notices.rs`, `tests/{support,kit}/mod.rs` | — |
+| `i18n`, `ui` | ui-dev | **U1g (bouchon D69 : `i18n/src/catalog.rs`, `ui/src/ui.rs`, remplacé par U2)** ; U2, U3, U4. **U2 (W-3)** : `i18n` enregistre aussi les clés de `world` et `app` (`keys/world.rs`, `locales/*/errors-world.ftl`) et crée `keys/{time,bodies}.rs`, `locales/*/{errors-time,bodies}.ftl` ; `ui` crée `names.rs`, `panels/notices.rs`, `tests/{support,kit}/mod.rs`. **U3 (W-7)** : `i18n` remplit `keys/{events,impact}.rs`, ajoute ses clés à `keys/{ui,world}.rs` et aux `locales/*/{errors-events,impact,main,errors-world}.ftl`, crée `tests/u3_event_keys.rs` ; `ui` crée les fichiers U3 du § 2, `tests/support/events.rs` et les tests `u3*`, `ca40_journal`, `ca44_report`, modifie `ui.rs`, `lib.rs`, `command.rs`, `format.rs` (A-26), `panels/{events,impact_report,inspector,notices,time}.rs`. Les constructions de `SelectedState` des tests (`ui/tests/support/mod.rs`, `ui/tests/ca53_badges.rs`, module de test de `app/src/product_ui.rs`) ont reçu la ligne `local` d'U3p (W-8) | — |
 | `data/scenarios/` | ui-dev | U4 | — |
 | `assets/textures/` | render-dev | R1, R2 | — |
 | `tools/harness/`, `tools/package/` | qa-engineer | Q0 (+ `package` avant Q2) | — |
@@ -165,8 +168,14 @@ Règles de couture entre chaînes parallèles (chaîne R et chaîne U se recoupe
   R0, corps remplis en T-E3 et T-E4), et `dispatch.rs` traite **toutes** les variantes de `ui::UiCommand` définies
   en L0. Les lots U ne modifient pas `app`, **sauf U1 pour la traduction des entrées et le branchement de la caméra**
   (W-1 : `nav_input.rs`, `product_camera.rs`, `product.rs`, `lib.rs`) **et U2 pour les commandes du temps et la vue
-  de l'interface** (W-3 : `dispatch.rs`, `product.rs`, `product_ui.rs`, `lib.rs`, puis `shell.rs`) ; une variante
-  nouvelle de `UiCommand` est une demande à l'orchestrateur (`JumpUtcConfirmed`, A-4, acceptée le 2026-11-14).
+  de l'interface** (W-3 : `dispatch.rs`, `product.rs`, `product_ui.rs`, `lib.rs`, puis `shell.rs`) **et U3 pour les
+  événements** (W-7 : couture en vague 0, U3a seul dans `product.rs` et `lib.rs` ; ensuite `product_events.rs`,
+  `dispatch.rs`, `product_ui.rs`) ; une variante nouvelle de `UiCommand` est une demande à l'orchestrateur
+  (`JumpUtcConfirmed`, A-4, acceptée le 2026-11-14 ; `SubmitNow`, A-20, acceptée le 2026-11-15).
+- Couture U3 / R3 (tenue, vérifiée par `git log 51ac485..4fd26e8`) : `product.rs` n'a été modifié que par U3a ; après
+  sa fusion, `lib.rs`, `shell.rs` et `bridge.rs` passaient à R3, qui n'a touché que `lib.rs` (une ligne) et `shell.rs` ;
+  `bridge.rs` n'a pas été modifié. R3 n'a touché ni `ui` ni `i18n`.
+- Fichiers racine en U3 et R3 : `.config/nextest.toml` (tests temps réel `ef19_…`, `a_created_body_appears_in_the_journal_and_can_be_cancelled`, `u3g_meteor_on_the_moon_from_the_form_to_the_report` isolés) ; `Cargo.lock` (arêtes `data → libm`, `render → data` en dev, aucun crate externe nouveau) ; `lab/tests/workspace_graph.rs` (W-a, W-b).
 - Fichiers racine en U2 (W-3) : `Cargo.toml` et `Cargo.lock` par U2e (dépendances d'`ui`) ; `.config/nextest.toml`
   (test temps réel `at_one_second_per_second_the_selected_state_is_exact` isolé) et `lab/tests/workspace_graph.rs`
   (dépendances d'`ui`) par le lot U2.
@@ -185,11 +194,11 @@ Internes (ligne → peut dépendre de) ; toute arête absente est interdite (vé
 | `model` | `coords` | `serde` (fonctionnalité `rc`, pour `Arc<…>`) |
 | `events` | `model` | `serde`, `serde_json` |
 | `content` | `model`, `events`, `sim` (pour `det_math`, `kepler`) | `serde`, `serde_json` |
-| `data` | `model`, `coords` | `serde`, `serde_json`, `sha2` |
+| `data` | `model`, `coords` | `serde`, `serde_json`, `sha2`, `libm` (R3, W-b : sinus et cosinus de `StarRecord::direction_icrf_at`, D3) |
 | `scenario` | `model`, `events`, `coords` (`ViewState.camera` est un `UniversePos` ; `FileDigest` est dans `model`) | `serde`, `serde_json`, `sha2` |
 | `world` | `sim`, `model`, `events`, `data`, `scenario`, `coords` ; `procgen`, `content` en dev-dependencies (tests ENF-22, ENF-23) | `glam`, `rayon`, `sha2`, `serde_json` |
 | `sim-cli` | `sim`, `procgen`, `world`, `content`, `data`, `scenario` | `clap`, `serde_json`, `sha2` |
-| `render` | `coords` | `wgpu`, `winit` (type de fenêtre), `glam`, `bytemuck`, `ash` (trappe), `ktx2`, `pollster`, `log`, `egui`, `egui-wgpu` ; optionnel : `tracy-client` (`profiling`) ; dev : `naga`, `png` (décodage des références CA-60, déjà dans le graphe via egui ; 2026-11-04) |
+| `render` | `coords` ; dev : `data` (R3, W-a : catalogue réel pour CA-63 et les captures ; jamais une dépendance normale) | `wgpu`, `winit` (type de fenêtre), `glam`, `bytemuck`, `ash` (trappe), `ktx2`, `pollster`, `log`, `egui`, `egui-wgpu` ; optionnel : `tracy-client` (`profiling`) ; dev : `naga`, `png` (décodage des références CA-60, déjà dans le graphe via egui ; 2026-11-04) |
 | `win-dialog` | — | `windows-sys` 0.52 (fonctionnalités `Win32_Foundation`, `Win32_UI_WindowsAndMessaging`) |
 | `navigation` | `coords`, `model` | `glam` |
 | `i18n` | — | `fluent-bundle`, `unic-langid` |

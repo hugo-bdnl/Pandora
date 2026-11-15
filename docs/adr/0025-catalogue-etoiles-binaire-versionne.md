@@ -79,3 +79,23 @@ L'archive sera fermée quelques jours ouvrés juste avant cette date.
   - extraction impossible pendant la fermeture de l'archive avant DR4 (repli : miroir VizieR de Gaia DR3, `I/355`, limites **NON VÉRIFIÉES**) ;
   - taille réelle au-dessus de l'estimation (le build consigne les comptes ; au-delà de 45 Mo, revenir ici) ;
   - un `StarId` change si le catalogue est régénéré. Il ne doit pas servir de clé durable dans un scénario : point de revue du lot de sélection des étoiles.
+
+## Amendement du 2026-11-15 : source de lecture d'Hipparcos (livraison de R3a, commit `e0317b1`)
+
+- **Écart au point 1.** Hipparcos 1997 n'est pas lu sur TAPVizieR (`I/239/hip_main`) mais dans la copie
+  `public.hipparcos` de l'**archive Gaia de l'ESA** (`https://gea.esac.esa.int/tap-server/tap`, même service que Gaia DR3).
+- **Pourquoi.** TAPVizieR (`https://tapvizier.cds.unistra.fr/TAPVizieR/tap`) n'a pas répondu le 2026-11-15 (connexion
+  expirée), alors que l'extraction devait se faire avant la fermeture de l'archive Gaia qui précède DR4 (O4 du plan R3 :
+  avant le 2026-11-24). La copie ESA est le même catalogue (ESA SP-1200) : mêmes comptes que `I/239/hip_main`
+  (118 218 entrées, 108 003 de V ≤ 10, `catalogue-etoiles.md` § 4). Requête, date et note : `data/stars/stars.json`,
+  entrée `hipparcos-1997` ; citation mise à jour dans `data/sources.json` (id 4). Licence et crédit inchangés
+  (CC BY-NC 3.0 IGO, « Credit: ESA »).
+- **Autres écarts constatés au point 1.** La table `gaiadr3.hipparcos2_best_neighbour` n'est pas interrogée : la fusion
+  est positionnelle (rayon 3″, tolérance 1 mag, `stars.json` § `fusion_rules`). La requête Gaia ne demande pas
+  `teff_gspphot` : la couleur vient de la table de Pecaut & Mamajek pour les deux catalogues (`catalogue-etoiles.md`
+  § 6.1, amendement A-2).
+- **Livré.** 482 408 étoiles (479 830 Gaia, 2 578 Hipparcos), `stars.bin` de 27 014 976 octets (sous les 45 Mo du
+  point de retour), recette 2.
+- **Conséquence.** Une régénération future peut revenir à TAPVizieR sans changer le format : seule la provenance de
+  `stars.json` change. Le repli du risque « fermeture de l'archive » (miroir VizieR de Gaia, `I/355`) dépend, lui, de
+  TAPVizieR : il n'est pas plus sûr que la source Hipparcos d'origine.

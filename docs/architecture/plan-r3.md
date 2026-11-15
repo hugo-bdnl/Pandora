@@ -1,5 +1,14 @@
 # Plan du lot R3 : ciel réel (Gaia DR3 + complément Hipparcos), Soleil ponctuel, aucune galaxie factice
 
+**Livré (2026-11-15) :** code `4fd26e8`, barrière 1685/1685. Commits clés : `e0317b1` (R3a extraction), `ce0fa9e` (R3b),
+`e8b399a` (distances et couleurs), `31c20b7` (R3c passe GPU, HDR f32), `4e1d8cb` (R3d `sky.rs`), `f5c6294` (R3e
+preuves), `e037aa1` (relecture physique), `4fd26e8` (mesures 1080p, assertion D81). Écarts principaux : Hipparcos lu dans
+`public.hipparcos` de l'archive ESA et non sur TAPVizieR (ADR-0025, amendement) ; catalogue complet de 482 408 étoiles et
+sous-budget `stars` de 0,6 ms vérifié au harnais à fréquence GPU pleine (D79, D81) ; couleur par Pecaut & Mamajek, sans
+`teff_gspphot` ; variable `PANDORA_MEASURE_SIZE` pour les mesures en 1080p ; vérification NVIDIA d'ADR-0026 non faite.
+Détail au § 10 ; A-3, A-4, A-5, W-a, W-b insérés le 2026-11-15 (contrat révision 6, workspace révision 4,
+`budget-performance.md` § 2.5). A-1 et A-2 sont dans `catalogue-etoiles.md` ; A-6 (spec) n'est pas inséré.
+
 **Statut : à exécuter.** Cinq décisions sont à remonter à l'owner (§ 0). Q1 et Q5 bloquent l'extraction (R3a). Q4
 bloque le changement de cible HDR dans R3c. Les autres sous-lots peuvent démarrer.
 
@@ -522,4 +531,19 @@ Variantes :
 
 ## 10. Écarts à la livraison
 
-_À remplir à la clôture (modèle `plan-u2.md` § 10)._
+_Constatés à la clôture (code `4fd26e8`, `measurements/r3/README.md`, `data/stars/stars.json`, lignes R3 de
+`docs/SUIVIS.md`) ; le code fait foi._
+
+| # | Prévu (§) | Livré |
+|---|---|---|
+| L1 | Hipparcos et table de correspondance par TAPVizieR et archive Gaia (§ 2.1) | Hipparcos lu dans `public.hipparcos` de l'archive Gaia ESA (TAPVizieR injoignable le 2026-11-15) ; aucune table de correspondance : fusion positionnelle (3″, 1 mag). ADR-0025 amendé |
+| L2 | Colonnes Gaia avec `teff_gspphot` ; relation BP − RP → T publiée (§ 2.2, A-2) | Requête sans `teff_gspphot` ; table de Pecaut & Mamajek 2013 pour B − V et BP − RP (`catalogue-etoiles.md` § 6.1) |
+| L3 | ≈ 5,0 × 10⁵ étoiles, 136 o par `StarRecord` | 482 408 étoiles (479 830 Gaia, 2 578 Hipparcos), 27,0 Mo ; `size_of::<StarRecord>()` = 128 o |
+| L4 | Sous-budget 0,30 ms, repli à V ≤ 9 (§ 2.4, Q2) | Passe mesurée 0,44 à 0,52 ms en R3c : catalogue complet gardé, sous-budget relevé à **0,6 ms** (D79), vérifié **au harnais** à fréquence GPU pleine (D81 : 0,41 à 0,42 ms) ; ≈ 1,0 ms dans le produit, hors critère. `brightest_prefix` existe, non utilisé |
+| L5 | Bloom : `FLOAT32_FILTERABLE` ou `textureLoad` (ADR-0026) | `textureLoad` ; seule `FLOAT32_BLENDABLE` est exigée. Vérification NVIDIA non faite |
+| L6 | A-1 : écart au plus 0,2″ (Barnard) | Au plus 0,745″ sur le catalogue (Gaia DR3 4810594479418041856, 2076), seuil de test 1″ ; Barnard 0,012″ (`catalogue-etoiles.md` § 9) |
+| L7 | `sky::install` < 100 ms (NON MESURÉ) | ≈ 160 ms ; démarrage 1,43 s pour 5 s (CA-81) |
+| L8 | ENF-01, ENF-04 dans le produit | D'abord en 1536 × 864, refaits en 1920 × 1080 (revue R3) avec `PANDORA_MEASURE_SIZE` (`shell.rs`) : 165 à 166 i/s, p99 8,7 à 11,1 ms ; RAM 1,6 Go, VRAM 1,25 Go : **tenus** |
+| L9 | Fichiers du § 4 | En plus : `data/src/stars/{binary,colour}.rs`, `render/src/{pass,photometry}.rs`, `tonemap/mod.rs`, `shaders/tonemap/bloom.wgsl`, `stars/propagation.rs`, `app/tests/{r3_sky,ca64_no_fake_galaxy}.rs`, `render/tests/r3_real_sky_cost.rs`, `tools/data/cli.py` et `README.md`, `data/scenarios/demo-meteor-moon.pandora.json` (empreinte de `sources.json`) ; `tools/physics-lab/r3_star_*.py` (astrophysicist) |
+| L10 | Captures CA-60 4 à 6 | Nouvelles références validées (D80) ; capture 7 (centre galactique) sans test automatisé |
+| L11 | A-6 (spec, CA-63) | Non inséré : hors `docs/architecture/` (product-owner) |

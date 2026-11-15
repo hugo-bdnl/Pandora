@@ -415,7 +415,7 @@ Contrat : `docs/architecture/contrat-api-e1.1.md` (`StarRecord`, `SourceId`).
 
 ## 9. Mesures sur le fichier livré (lot R3, 2026-11-15)
 
-Fichier : `data/stars/stars.bin`, SHA-256 `d196ab4373d2226c64f6b467f25fbf16acb30702503ac81b0d5973132571e3ca`
+Fichier : `data/stars/stars.bin`, SHA-256 `50289ad464f52de2a6ba14eea51e592e9c9e711c3dea45f0bf51f5cfcbd4cca5`
 (482 408 étoiles : 479 830 Gaia, 2 578 Hipparcos ; requête Gaia sans `teff_gspphot`, voir `stars.json`). Scripts :
 `tools/physics-lab/r3_star_checks.py` (A-1, couleurs, G − V, distances ; second appel avec le cache brut Hipparcos
 pour les parallaxes) et `tools/physics-lab/r3_star_colour.py` (lieu de Planck, Kang, Ballesteros ; fichier CIE en

@@ -1,6 +1,6 @@
 # Séquences
 
-_Version : 2026-10-11 (révision lot L1 de la spec 001). Index : [README.md](README.md). Composants : [c4-composants.md](c4-composants.md)._
+_Version : 2026-10-11 (révision lot L1 de la spec 001) ; § 6 ajouté le 2026-11-15 (moteur natif, lot U3). Index : [README.md](README.md). Composants : [c4-composants.md](c4-composants.md)._
 
 Noms de messages = ceux de `src/contracts/` (voir [c4-composants.md](c4-composants.md)). Les modèles physiques
 appelés (intégrateur, critère de contact, fusion, cratère, régime) sont définis dans [`docs/physics/`](../physics/).
@@ -354,3 +354,42 @@ sequenceDiagram
 Testabilité : le planificateur de vol est une fonction pure (départ, cible, trajectoires échantillonnées →
 fonction pose(τ)) testée en Node : bornes de durée, continuité du profil de vitesse échantillonné, distance
 aux corps toujours supérieure à leur rayon (EF-09b, EF-10b).
+
+## 6. Événement depuis l'interface jusqu'au rapport (moteur natif, lot U3, 2026-11-15)
+
+Code livré à `4fd26e8` ; types et règles : [contrat-api-e1.1.md](contrat-api-e1.1.md) révision 6 (A-20 à A-26). Exemple :
+tir visé sur la Lune avec la case « Mettre en pause à l'impact » cochée (Q4), temps en marche à l'ouverture (D76).
+
+```mermaid
+sequenceDiagram
+    actor U as Utilisateur
+    participant UI as ui (Ui::frame, event_form, notices, impact_report)
+    participant D as app::dispatch
+    participant H as world::host (fil de simulation)
+    participant EC as app::product_events::EventsCache
+    U->>UI: ouvre « Créer un corps »
+    UI->>D: Pause(true) (D76, le formulaire note qu'il a mis la pause)
+    D->>H: HostCommand::Pause(true)
+    U->>UI: saisit, « Créer », quand = maintenant
+    alt temps relancé par l'utilisateur pendant la saisie
+        UI-->>U: refus local ui-form-pause-for-state + bouton « Mettre en pause » (aucune commande)
+    else temps en pause
+        UI->>D: SubmitNow { kind: "spawn-body", payload } puis Pause(false)
+        D->>H: HostCommand::SubmitNow (t_e = date présentée, rejeu si le monde est en avance)
+        H-->>UI: EventApplied(id) → HostNoticeView { event: Some(id) } (Info, fermée après 8 s)
+        H->>EC: vue publiée (EventsView) ; EC relit HostHandle::events() aussitôt (notice d'événement) ou toutes les 250 ms
+    end
+    Note over H: le monde avance jusqu'à 32 j devant la date affichée
+    H-->>UI: Report(id_impact, rapport) dès que le monde atteint l'impact
+    UI->>UI: rapport retenu tant que la date affichée < époque de l'impact
+    UI->>D: Pause(true) quand la date affichée atteint l'impact (case Q4)
+    UI-->>U: fenêtre « Rapport d'impact » ouverte seule ; journal : ligne à la date affichée, numéro = rang
+    U->>UI: « Annuler » sur la ligne User (D54)
+    UI->>D: Cancel(id)
+    D->>H: HostCommand::Cancel(id) (rejeu, Progress, ADR-0021 point 10)
+```
+
+Un événement daté passe par `Submit { epoch_tdb_s }` ; `dispatch` refuse localement une époque antérieure à la date
+présentée (`ui-event-date-past`). Position et vitesse ne se modifient que « maintenant » (`ui-form-state-now-only`).
+Mesures : CA-45 depuis l'interface 0,33 s (masse-test) et 0,30 s (massif) en médiane, pause et reprise comprises
+(`measurements/u3/README.md`).
