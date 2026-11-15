@@ -164,3 +164,6 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - R3e : dans `measurements/r3/shots/plane.png`, les points blancs uniformes en bande horizontale autour de la Terre semblent être les petits corps (plan de l'écliptique), pas le plan galactique. Vérifier cette lecture et l'exposition de la face nocturne.
 - R3e : `sky::install` prend ~160 ms, au-dessus de l'estimation du plan (< 100 ms, non mesurée). Le démarrage reste à 1,43 s, pour une limite CA-81 de 5 s.
 - R3e : la capture 7 (centre galactique vu de la Terre) n'a pas de test d'image automatisé.
+- Revue R3 (majeur, à faire avant clôture) : ENF-01 et ENF-04 ont été mesurés en 1536×864 au lieu de 1080p. Refaire la manœuvre, le statique, le plan et la mémoire avec `MEASURE_CLIENT_SIZE` (`shell.rs:37`).
+- Revue R3 (mineur) : `r3_real_sky_cost.rs:108` n'affirme pas la médiane ≤ 0,6 ms (D81). Ajouter l'assertion en profil release.
+- Revue R3 (mineur) : `MAX_FILE_BYTES` (32 Mio, `data/src/root.rs:19`) laisse peu de marge pour `stars.bin` (27 Mo). Prévoir un plafond propre au catalogue, déduit de `stars.json`.

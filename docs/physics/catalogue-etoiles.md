@@ -1,7 +1,8 @@
 # Catalogue d'étoiles du fond de ciel (EF-43, CA-63, K6)
 
 _Version : 2026-10-20 (lot A1 de la spec 003), complétée le 2026-11-15 (lot R3 : amendements A-1 et A-2, extrémité
-rouge de G − V, distances estimées, appariement ; mesures sur `data/stars/stars.bin`, § 9). Propriétaire :
+rouge de G − V, distances estimées, appariement ; mesures sur `data/stars/stars.bin`, § 9 ; taille du pixel de CA-63
+et éclairement des étoiles, § 5 et § 6.4). Propriétaire :
 `astrophysicist`. Utilisateurs : R3 (render-dev, ciel), qa-engineer (CA-62, CA-63). Les comptes des § 3 à § 5 viennent
 de requêtes ADQL faites le 2026-10-20 ; les comptes du fichier livré (482 408 étoiles) sont ceux de
 `data/stars/stars.json` et du § 9._
@@ -194,9 +195,17 @@ Sirius vue depuis la caméra est obligatoire à 10⁵ au ([constantes.md](consta
 Conséquence pour le test d'EF-43 / CA-63 : la « direction catalogue » de référence est la direction **propagée à T0**
 (même formule), vue depuis la Terre ; comparer à la direction brute J2016,0 ferait échouer l'étoile de Barnard.
 
+**Taille du pixel (précisé le 2026-11-15, relecture R3).** Le test CA-63 (`crates/render/tests/support/scene.rs`) prend
+le champ de 60° en **vertical** sur 1 080 px (1920 × 1080). En projection perspective, 1 px vaut 220,5″ au centre de
+l'image et diminue vers les bords : 107,4″ (radial) au bord gauche ou droit, 92,4″ (radial) dans un coin. La valeur
+1 px = 112,5″ (60°/1920) utilisée dans ce document n'est donc pas le minimum de l'image ; elle reste une échelle
+prudente pour les étoiles proches du centre. Aucune conclusion ne change : le plus grand terme négligé (2,3″, § 5)
+vaut 0,025 px dans le pire coin, et l'écart A-1 (0,745″) 0,008 px.
+
 ### 5.1 Distances estimées : ce qu'elles sont, décision R3 (2026-11-15)
 
-**Ce qu'elles sont** (lecture de `tools/data/stars.py`, `estimate_distances` et `_lookup`) : pour chaque étoile sans
+**Ce qu'elles étaient avant la correction ci-dessous** (lecture de `tools/data/stars.py` avant R3a ; le code actuel
+applique la décision de ce paragraphe, tranches en V sur l'union) : pour chaque étoile sans
 parallaxe de ϖ/σ ≥ 5, la distance est la **médiane des distances mesurées** (1/ϖ, ϖ/σ ≥ 5) des étoiles du **même
 catalogue** dans la **même tranche de 1 mag** (G pour Gaia, V pour Hipparcos). Si cette tranche n'avait aucune étoile
 mesurée, l'outil prendrait la tranche voisine la plus proche : c'est ce que compte
@@ -365,6 +374,20 @@ indices. Le test `colour_temperature_from_bv_matches_ballesteros_sun` devient
 
 Faire mieux que Kang (table précalculée de l'intégrale exacte) n'apporterait rien de visible : 3,9 × 10⁻⁴ en (u, v)
 est sous la quantification 8 bits. Kang est retenu.
+
+### 6.4 Éclairement d'une étoile vue de la caméra (relecture R3, 2026-11-15)
+
+- Au barycentre : `E = E₀ × 10^(−0,4 V)`, `E₀ = 2,54 × 10⁻⁶ lx` (`ZERO_MAGNITUDE_ILLUMINANCE_LUX`, source et contrôle
+  dans [constantes.md](constantes.md) et [rendu-photometrie.md](rendu-photometrie.md) : Crumey 2014 § 2).
+- Depuis la caméra à la distance `d` de l'étoile : `E (d_cat / d)²`, où `d_cat` est la distance du catalogue (1/ϖ ou
+  médiane de tranche, § 5). Loi en inverse carré exacte pour une source ponctuelle sans extinction (§ 7). Pour une
+  étoile à distance estimée, l'éclat vu de loin hérite de l'erreur de distance ; depuis 10⁵ au (0,48 pc), le facteur
+  reste à moins de 2 % de 1 pour `d_cat` > 50 pc, quelle que soit l'erreur sur `d_cat`.
+- `HDR_PRE_EXPOSURE = 1,5 × 10⁻⁵` n'est pas une grandeur physique : facteur d'échelle du tampon HDR commun à tous les
+  objets (Soleil, planètes, étoiles), compensé par l'exposition ; il ne change aucun rapport de flux (CA-62 b, d). Sa
+  justification (plage numérique) est dans `crates/render/src/photometry.rs`.
+- La couleur (§ 6.3) est renormalisée à Y = 1 dans le shader avec les poids `0,2126 ; 0,7152 ; 0,0722` : elle ne
+  porte aucun flux.
 
 ## 7. Ce que ce catalogue ignore
 
