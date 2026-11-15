@@ -219,6 +219,11 @@ impl Ui {
         }
     }
 
+    /// Retire les surveillances d'impact : `app` l'appelle quand l'hôte remplace le monde (`GameLoaded`, `Imported`).
+    pub fn clear_impact_watches(&mut self) {
+        self.form.clear_watches();
+    }
+
     /// Une démonstration est-elle en cours ?
     pub fn demo_running(&self) -> bool {
         self.demo.is_some()

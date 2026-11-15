@@ -234,6 +234,12 @@ impl FormState {
         &self.watches
     }
 
+    /// Retire toutes les surveillances d'impact : l'hôte vient de remplacer le monde (partie chargée, scénario importé),
+    /// leurs événements n'existent plus (A-37).
+    pub fn clear_watches(&mut self) {
+        self.watches.clear();
+    }
+
     /// Dernier refus local, affiché dans la fenêtre.
     pub fn refusal(&self) -> Option<&FormRefusal> {
         self.refusal.as_ref()

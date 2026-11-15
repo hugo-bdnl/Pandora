@@ -10,6 +10,7 @@ pub mod bridge;
 pub mod cli;
 pub mod dispatch;
 pub mod driver;
+pub mod file_dialog;
 pub mod messages;
 pub mod metrics;
 pub mod nav_input;

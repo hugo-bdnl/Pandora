@@ -67,6 +67,9 @@ unic-langid = "0.9"
 # FFI Win32 (D33) : déjà dans l'arbre via winit 0.30
 windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
 
+# Boîte de fichier native (D85, U4c) : MIT, utilisée par `app` seul ; sans fonctions par défaut (pas de GTK ni XDG)
+rfd = { version = "0.18", default-features = false }
+
 # Crates internes
 pandora-coords = { path = "crates/coords" }
 pandora-sim = { path = "crates/sim" }

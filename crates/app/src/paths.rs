@@ -27,13 +27,14 @@ pub fn resolve_root(explicit: Option<&Path>, exe_dir: &Path) -> Option<PathBuf> 
         .map(Path::to_path_buf)
 }
 
-/// Dossier `user/` (créé avec `scenarios/` et `logs/`) : à côté de l'exécutable, sinon `%LOCALAPPDATA%\Pandora\user`.
+/// Dossier `user/` (créé avec `saves/`, `scenarios/` et `logs/`) : à côté de l'exécutable, sinon `%LOCALAPPDATA%\Pandora\user`.
 /// Retourne le dossier et, en cas de repli, un message à journaliser.
 pub fn ensure_user_dir(
     exe_dir: &Path,
     local_app_data: Option<&Path>,
 ) -> Result<(PathBuf, Option<String>), String> {
     let create = |base: &Path| -> std::io::Result<()> {
+        std::fs::create_dir_all(base.join("saves"))?;
         std::fs::create_dir_all(base.join("scenarios"))?;
         std::fs::create_dir_all(base.join("logs"))
     };
@@ -116,6 +117,7 @@ mod tests {
         let (dir, note) = ensure_user_dir(&base, None).expect("créé");
         assert_eq!(dir, base.join("user"));
         assert!(note.is_none() && dir.join("scenarios").is_dir() && dir.join("logs").is_dir());
+        assert!(dir.join("saves").is_dir());
         let _ = std::fs::remove_dir_all(base);
     }
 
