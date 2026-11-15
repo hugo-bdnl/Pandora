@@ -6,7 +6,7 @@ event-invalid-payload = The event parameters are invalid: { $reason }
 event-duplicate-id = Event identifier { $event } is already taken.
 event-duplicate-seq = Sequence number { $seq } is already taken in the log.
 event-duplicate-kind = Event type "{ $kind }" is already registered.
-event-not-a-test-mass = Object { $object } is not a test mass: this event does not apply to it.
+event-not-a-test-mass = Object { $object } is static (neither a test mass nor a massive body): this event applies only to dynamic bodies.
 event-out-of-bounds =
     { $quantity ->
         [mass] The mass entered ({ $value } kg) is outside the accepted physical bounds.
@@ -30,5 +30,5 @@ event-warning-nonstellar-giant = Non-stellar body of more than 0.179 M☉: the c
 event-warning-radius-below-schwarzschild = Radius below the Schwarzschild radius (2 GM / c²): outside the validity domain of Newtonian gravity with 1PN terms.
 event-warning-1pn-terms-omitted = A mass exceeds 1% of the primary's: the post-Newtonian (1PN) terms between massive bodies are omitted and are no longer negligible.
 event-warning-1pn-out-of-domain = GM/(c² r) or v²/c² exceeds 10⁻³: outside the validity domain of the 1PN correction.
-event-warning-test-mass-accuracy = The primary's GM exceeds twice the nominal solar value: test-mass accuracy is no longer guaranteed.
+event-warning-test-mass-accuracy = The central body of the region now has a GM more than twice the Sun's: the stated accuracy for test masses (asteroids, comets) is no longer guaranteed; they are still simulated.
 event-warning-fidelity-not-modelled = This region is no longer simulated as N-body (Kepler conic or frozen state): the interactions between its bodies are not modelled.

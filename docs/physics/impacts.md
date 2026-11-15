@@ -1,6 +1,6 @@
 # Impacts et conséquences
 
-_Version : 2026-10-11, complété le 2026-11-11 (lot P6 : rôles survivant / cible des lois, masse d'impact d'une
+_Version : 2026-10-11, complété le 2026-11-11 et le 2026-11-15 (préréglages U3, dernière section) (lot P6 : rôles survivant / cible des lois, masse d'impact d'une
 masse-test, règle de Roche sans état ; questions A2, A3, A5). Décision d'entrée (non rediscutée) : la **dynamique** fusionne toujours les deux corps (masse et
 quantité de mouvement conservées) ; énergie, cratère, régime et débris sont des **estimations affichées**, sans effet sur
 la dynamique en R1._
@@ -316,3 +316,17 @@ les tests unitaires de bout en bout. Tolérance : 10⁻⁶ relatif sur les grand
 | C' | Idem à 0,5 km s⁻¹ | V'_esc = 560,1 m s⁻¹ → fusion parfaite |
 
 Pour ces cas, G = 6,674 30 × 10⁻¹¹ et les GM et rayons de [constantes.md](constantes.md) (Lune : μ = 4,902 800 118 × 10¹²).
+
+## Préréglages de l'interface (lot U3, relu le 2026-11-15)
+
+Les préréglages du formulaire « Créer un corps » sont des valeurs de départ modifiables, pas des données d'objets réels.
+
+| Type | Valeurs | Masse | Source et plausibilité |
+|---|---|---|---|
+| Météore | R = 10 m, ρ = 3 000 kg m⁻³ | 1,2566 × 10⁷ kg (masse-test) | Cas A ci-dessus (démo EF-30) |
+| Astéroïde | R = 1 km, ρ = 3 000 kg m⁻³ | 1,2566 × 10¹³ kg, μ = 838,717 m³ s⁻² (masse-test, sous 10¹⁶ kg) | Valeur de test de la [§ Limite de Roche](#limite-de-roche-ef-29b) (19 166 km autour de la Terre). **Plausibilité** : densité moyenne des astéroïdes de type S, Carry, B. 2012, « Density of asteroids », Planet. Space Sci. 73, 98, arXiv:1203.4336, Table 3 (relue le 2026-11-15) : **2,72 ± 0,54 g cm⁻³** (11 estimations de précision ≤ 20 %) ; 3 000 kg m⁻³ est à +0,5 σ, une roche compacte. Un type C est bien moins dense (1,33 ± 0,58 g cm⁻³, même table), un petit agrégat aussi (Itokawa : 1,91 ± 0,21 g cm⁻³, Table 1) |
+
+**Validé** : R = 1 km et ρ = 3 000 kg m⁻³ restent le préréglage « astéroïde ». La colonne « source » du plan U3 doit
+citer Carry 2012 pour la densité, en plus de la valeur de test : une valeur de test n'est pas, à elle seule, une
+justification physique. Garder la même densité que le météore rend les deux préréglages comparables (même matériau,
+taille × 100).

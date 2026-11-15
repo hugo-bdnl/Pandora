@@ -16,7 +16,7 @@ ui-row-category = Category
 ui-row-region = Region
 ui-row-fidelity = Fidelity
 ui-row-mass = Mass
-ui-row-mass-system = System mass
+ui-row-mass-system = System mass (moons included)
 ui-row-radius = Radius
 ui-row-speed = Heliocentric speed
 ui-row-distance-sun = Distance to the Sun
@@ -257,7 +257,7 @@ ui-form-readback-solar-mass = = { $value } M☉
 ui-form-fidelity-region = Region
 ui-form-fidelity-level = Level
 ui-form-fidelity-advanced = Advanced
-ui-form-fidelity-hint = Analytic: Kepler conics, with no interaction between planets. Frozen: bodies stay at their last state. The event can be cancelled like any other.
+ui-form-fidelity-hint = Analytic: each body follows a Kepler conic around the central body, with no interaction between bodies and no impact detection; an unbound orbit is refused. Frozen: bodies stop at their position at the time of the change and time no longer acts on them; their velocity is kept so they resume without a jump. The event can be cancelled like any other.
 
 # Formulaires d'événement : indications et refus (U3c)
 ui-form-hint-test-mass = Test mass: no gravity in E1.1; the mass is used for the impact budget.

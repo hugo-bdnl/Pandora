@@ -16,7 +16,7 @@ ui-row-category = Catégorie
 ui-row-region = Région
 ui-row-fidelity = Fidélité
 ui-row-mass = Masse
-ui-row-mass-system = Masse du système
+ui-row-mass-system = Masse du système (lunes comprises)
 ui-row-radius = Rayon
 ui-row-speed = Vitesse héliocentrique
 ui-row-distance-sun = Distance au Soleil
@@ -257,7 +257,7 @@ ui-form-readback-solar-mass = = { $value } M☉
 ui-form-fidelity-region = Région
 ui-form-fidelity-level = Niveau
 ui-form-fidelity-advanced = Avancé
-ui-form-fidelity-hint = Analytique : coniques de Kepler, sans interaction entre planètes. Figé : les corps restent à leur dernier état. L'événement s'annule comme les autres.
+ui-form-fidelity-hint = Analytique : chaque corps suit une conique de Kepler autour du corps central, sans interaction entre corps ni détection d'impact ; une orbite non liée est refusée. Figé : les corps s'arrêtent à leur position au moment du changement et le temps n'agit plus sur eux ; leur vitesse est gardée pour repartir sans saut. L'événement s'annule comme les autres.
 
 # Formulaires d'événement : indications et refus (U3c)
 ui-form-hint-test-mass = Masse-test : sans gravité en E1.1 ; la masse sert au bilan d'impact.

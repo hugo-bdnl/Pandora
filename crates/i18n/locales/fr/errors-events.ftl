@@ -6,7 +6,7 @@ event-invalid-payload = Les paramètres de l'événement sont invalides : { $rea
 event-duplicate-id = L'identifiant d'événement { $event } est déjà pris.
 event-duplicate-seq = Le numéro d'ordre { $seq } est déjà pris dans le journal.
 event-duplicate-kind = Le type d'événement « { $kind } » est déjà enregistré.
-event-not-a-test-mass = L'objet { $object } n'est pas une masse-test : cet événement ne s'applique pas à lui.
+event-not-a-test-mass = L'objet { $object } est statique (ni masse-test ni corps massif) : cet événement ne s'applique qu'aux corps dynamiques.
 event-out-of-bounds =
     { $quantity ->
         [mass] La masse saisie ({ $value } kg) est hors des bornes physiques acceptées.
@@ -30,5 +30,5 @@ event-warning-nonstellar-giant = Corps non stellaire de plus de 0,179 M☉ : le 
 event-warning-radius-below-schwarzschild = Rayon inférieur au rayon de Schwarzschild (2 GM / c²) : hors du domaine de validité de la gravité newtonienne avec termes 1PN.
 event-warning-1pn-terms-omitted = Une masse dépasse 1 % de celle du primaire : les termes post-newtoniens (1PN) entre corps massifs sont omis et ne sont plus négligeables.
 event-warning-1pn-out-of-domain = GM/(c² r) ou v²/c² dépasse 10⁻³ : hors du domaine de validité de la correction 1PN.
-event-warning-test-mass-accuracy = Le primaire a un GM supérieur au double de celui du Soleil (valeur nominale) : la précision des masses-tests n'est plus garantie.
+event-warning-test-mass-accuracy = Le corps central de la région a maintenant un GM supérieur au double de celui du Soleil : la précision annoncée pour les masses-tests (astéroïdes, comètes) n'est plus garantie ; elles restent simulées.
 event-warning-fidelity-not-modelled = Cette région n'est plus simulée en N-corps (conique de Kepler ou état figé) : les interactions entre ses corps ne sont pas modélisées.
