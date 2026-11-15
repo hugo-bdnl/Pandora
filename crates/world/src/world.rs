@@ -363,6 +363,29 @@ impl World {
         t0_tdb_s: f64,
         cfg: WorldConfig,
     ) -> Result<Self, WorldError> {
+        Self::assemble(categories, store, slots, t0_tdb_s, cfg, true)
+    }
+
+    /// `from_parts` pour des propagateurs déjà restaurés d'une partie : ils portent déjà rayon et masse d'impact de
+    /// leurs masses-tests, les réécrire enregistrerait des événements de bloc redondants (partie non idempotente).
+    pub(crate) fn from_restored_parts(
+        categories: CategoryRegistry,
+        store: ObjectStore,
+        slots: Vec<RegionSlot>,
+        t0_tdb_s: f64,
+        cfg: WorldConfig,
+    ) -> Result<Self, WorldError> {
+        Self::assemble(categories, store, slots, t0_tdb_s, cfg, false)
+    }
+
+    fn assemble(
+        categories: CategoryRegistry,
+        store: ObjectStore,
+        slots: Vec<RegionSlot>,
+        t0_tdb_s: f64,
+        cfg: WorldConfig,
+        sync_props: bool,
+    ) -> Result<Self, WorldError> {
         if !t0_tdb_s.is_finite() {
             return Err(WorldError::OutOfRange(t0_tdb_s));
         }
@@ -484,8 +507,10 @@ impl World {
             origin,
         };
         // Les masses-tests déjà au magasin (rayon, masse d'impact) : le propagateur détecte leurs contacts (C4).
-        for rank in 0..world.engines.len() {
-            world.sync_contact_props(rank)?;
+        if sync_props {
+            for rank in 0..world.engines.len() {
+                world.sync_contact_props(rank)?;
+            }
         }
         Ok(world)
     }

@@ -32,7 +32,7 @@ pub struct ScenarioMeta {
     pub view: Option<ViewState>,
 }
 
-fn set_name(set: pandora_data::testmasses::TestMassSet) -> TestMassSetName {
+pub(crate) fn set_name(set: pandora_data::testmasses::TestMassSet) -> TestMassSetName {
     match set {
         pandora_data::testmasses::TestMassSet::Full => TestMassSetName::Full,
         pandora_data::testmasses::TestMassSet::Sample => TestMassSetName::Sample,

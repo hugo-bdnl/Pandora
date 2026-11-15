@@ -29,9 +29,9 @@ use crate::region::{MassiveApplied, Occurrence};
 /// Entrée à rendre : `primary` est un indice de l'état massif, `secondary` un corps massif ou une masse-test.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct PendingEntry {
-    t_tdb_s: f64,
-    primary: usize,
-    secondary: Local,
+    pub(super) t_tdb_s: f64,
+    pub(super) primary: usize,
+    pub(super) secondary: Local,
 }
 
 /// `t` ramené à `from_tdb_s` s'il en est à un ulp : l'instant d'une entrée « à l'instant » est recomposé par le

@@ -1,0 +1,39 @@
+//! Décodage des snapshots de région (ADR-0027 point 3, A-43) : le nom et la version du codec consignés dans l'en-tête de
+//! la partie désignent le décodeur ; un codec ou une version inconnus sont refusés (`save-section`, `codec`).
+
+use pandora_scenario::save::SaveError;
+use pandora_sim::codec::ByteReader;
+
+use super::{PropagatorSnapshot, analytic, frozen, nbody};
+use crate::error::WorldError;
+
+/// Les (nom, version) de codec que `decode_snapshot` connaît : `scenario::save::check_known_codecs`.
+pub(crate) const KNOWN_CODECS: &[(&str, u32)] = &[
+    (nbody::CODEC, nbody::CODEC_VERSION),
+    (analytic::CODEC, analytic::CODEC_VERSION),
+    (frozen::CODEC, frozen::CODEC_VERSION),
+];
+
+/// Décode `bytes` en snapshot de propagateur ; des octets de reste sont refusés.
+///
+/// # Errors
+/// `Save(Section { codec })` : codec ou version inconnus ; `Sim(Invalid)` : octets tronqués, valeur refusée.
+pub(crate) fn decode_snapshot(
+    codec: &str,
+    version: u32,
+    bytes: &[u8],
+) -> Result<Box<dyn PropagatorSnapshot>, WorldError> {
+    let mut r = ByteReader::new(bytes);
+    let snapshot = if (codec, version) == (nbody::CODEC, nbody::CODEC_VERSION) {
+        nbody::decode_snapshot(&mut r)
+    } else if (codec, version) == (analytic::CODEC, analytic::CODEC_VERSION) {
+        analytic::decode_snapshot(&mut r)
+    } else if (codec, version) == (frozen::CODEC, frozen::CODEC_VERSION) {
+        frozen::decode_snapshot(&mut r)
+    } else {
+        return Err(WorldError::Save(SaveError::Section { what: "codec" }));
+    }
+    .map_err(WorldError::Sim)?;
+    r.finish().map_err(WorldError::Sim)?;
+    Ok(snapshot)
+}

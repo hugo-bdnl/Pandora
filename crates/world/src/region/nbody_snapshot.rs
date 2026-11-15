@@ -165,4 +165,22 @@ where
     fn as_any(&self) -> &dyn Any {
         self
     }
+
+    fn codec(&self) -> Option<(&'static str, u32)> {
+        self.as_ias15()
+            .map(|_| (super::codec::CODEC, super::codec::VERSION))
+    }
+
+    fn encode(&self, out: &mut Vec<u8>) {
+        if let Some(snapshot) = self.as_ias15() {
+            snapshot.encode_ias15(out);
+        }
+    }
+}
+
+impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
+    /// Ce snapshot s'il porte l'intégrateur IAS15 (le seul que les codecs savent écrire).
+    fn as_ias15(&self) -> Option<&NBodySnapshot<Ias15>> {
+        (self as &dyn Any).downcast_ref::<NBodySnapshot<Ias15>>()
+    }
 }

@@ -24,6 +24,7 @@ pub enum RenderHint {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Object {
     pub id: ObjectId,
     pub category: CategoryId,

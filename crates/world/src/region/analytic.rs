@@ -18,7 +18,8 @@ use std::any::Any;
 
 use pandora_events::Change;
 use pandora_model::{Fidelity, ModelId, StateVector, keys};
-use pandora_sim::{ConicElements, Contact, elements_from_state, state_from_elements};
+use pandora_sim::codec::{ByteReader, put_bool, put_f64, put_f64s, put_u64, put_usize};
+use pandora_sim::{ConicElements, Contact, SimError, elements_from_state, state_from_elements};
 
 use super::{
     PropagatorSnapshot, RebuildContext, RegionPropagator, check_advance, check_finite_state,
@@ -243,7 +244,133 @@ impl AnalyticRegion {
 #[derive(Debug, Clone)]
 struct AnalyticSnapshot(AnalyticRegion);
 
+/// Codec ("analytic-region", VERSION 1) : `time_tdb_s` (`f64`), `primary` (`u64`), GM (effectif `u64`, puis les `f64`),
+/// emplacements (effectif `u64`, puis une étiquette `u64` : 0 primaire = `state` (6 `f64`) et `epoch_tdb_s`, 1 orbiteur =
+/// les 8 `f64` de `ConicElements`), `readable_from_tdb_s` (option : `u8`, puis `f64`).
+pub(crate) const CODEC: &str = "analytic-region";
+pub(crate) const CODEC_VERSION: u32 = 1;
+
+impl AnalyticSnapshot {
+    fn encode_into(&self, out: &mut Vec<u8>) {
+        let r = &self.0;
+        put_f64(out, r.time_tdb_s);
+        put_usize(out, r.primary);
+        put_usize(out, r.gm_m3_per_s2.len());
+        put_f64s(out, &r.gm_m3_per_s2);
+        put_usize(out, r.slots.len());
+        for slot in &r.slots {
+            match slot {
+                Slot::Primary { state, epoch_tdb_s } => {
+                    put_u64(out, 0);
+                    put_f64s(out, &state.position_m);
+                    put_f64s(out, &state.velocity_m_per_s);
+                    put_f64(out, *epoch_tdb_s);
+                }
+                Slot::Orbiter(e) => {
+                    put_u64(out, 1);
+                    put_f64s(
+                        out,
+                        &[
+                            e.a_m,
+                            e.e,
+                            e.i_rad,
+                            e.raan_rad,
+                            e.arg_periapsis_rad,
+                            e.mean_anomaly_at_epoch_rad,
+                            e.epoch_tdb_s,
+                            e.mu_m3_per_s2,
+                        ],
+                    );
+                }
+            }
+        }
+        put_bool(out, r.readable_from_tdb_s.is_some());
+        if let Some(t) = r.readable_from_tdb_s {
+            put_f64(out, t);
+        }
+    }
+
+    fn decode_from(r: &mut ByteReader<'_>) -> Result<Self, SimError> {
+        let time_tdb_s = r.f64("time_tdb_s")?;
+        let primary = r.index("primaire")?;
+        let n_gm = r.count(8, "GM")?;
+        let gm_m3_per_s2 = r.f64_vec(n_gm, "GM")?;
+        let n_slots = r.count(8 + 9 * 8, "emplacements")?;
+        let mut slots = Vec::with_capacity(n_slots);
+        for _ in 0..n_slots {
+            slots.push(match r.u64("étiquette d'emplacement")? {
+                0 => Slot::Primary {
+                    state: StateVector {
+                        position_m: r.f64_array::<3>("primaire.position")?,
+                        velocity_m_per_s: r.f64_array::<3>("primaire.vitesse")?,
+                    },
+                    epoch_tdb_s: r.f64("primaire.epoch")?,
+                },
+                1 => {
+                    let v = r.f64_array::<8>("éléments")?;
+                    Slot::Orbiter(ConicElements {
+                        a_m: v[0],
+                        e: v[1],
+                        i_rad: v[2],
+                        raan_rad: v[3],
+                        arg_periapsis_rad: v[4],
+                        mean_anomaly_at_epoch_rad: v[5],
+                        epoch_tdb_s: v[6],
+                        mu_m3_per_s2: v[7],
+                    })
+                }
+                other => {
+                    return Err(SimError::Invalid(format!(
+                        "étiquette d'emplacement {other} inconnue"
+                    )));
+                }
+            });
+        }
+        let readable_from_tdb_s = if r.bool("lisible depuis")? {
+            Some(r.f64("lisible depuis")?)
+        } else {
+            None
+        };
+        let bad = |m: &str| Err(SimError::Invalid(format!("région analytique : {m}")));
+        if gm_m3_per_s2.len() != slots.len() || primary >= slots.len() {
+            return bad("GM, emplacements et primaire incohérents");
+        }
+        if gm_m3_per_s2.iter().any(|g| *g < 0.0) || gm_m3_per_s2[primary] <= 0.0 {
+            return bad("GM négatif ou primaire sans masse");
+        }
+        let consistent = slots
+            .iter()
+            .enumerate()
+            .all(|(i, s)| matches!(s, Slot::Primary { .. }) == (i == primary));
+        if !consistent {
+            return bad("un seul emplacement primaire, à l'indice du primaire");
+        }
+        Ok(Self(AnalyticRegion {
+            time_tdb_s,
+            primary,
+            gm_m3_per_s2,
+            slots,
+            readable_from_tdb_s,
+        }))
+    }
+}
+
+/// Décode un snapshot de région analytique (version déjà contrôlée par l'appelant).
+pub(crate) fn decode_snapshot(
+    r: &mut ByteReader<'_>,
+) -> Result<Box<dyn PropagatorSnapshot>, SimError> {
+    Ok(Box::new(AnalyticSnapshot::decode_from(r)?))
+}
+
 impl PropagatorSnapshot for AnalyticSnapshot {
+    fn codec(&self) -> Option<(&'static str, u32)> {
+        Some((CODEC, CODEC_VERSION))
+    }
+
+    fn encode(&self, out: &mut Vec<u8>) {
+        self.encode_into(out);
+    }
+
     fn fidelity(&self) -> Option<Fidelity> {
         Some(Fidelity::Analytic)
     }

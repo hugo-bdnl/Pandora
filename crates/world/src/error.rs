@@ -226,7 +226,9 @@ impl WorldError {
             Self::Save(e) => e.message_args(),
             Self::SaveProvenance(object) => vec![("object".to_string(), object.0.to_string())],
             Self::SaveHalted => Vec::new(),
-            Self::SaveMismatch { what } | Self::ScenarioMismatch { what } => vec![("what".to_string(), (*what).to_string())],
+            Self::SaveMismatch { what } | Self::ScenarioMismatch { what } => {
+                vec![("what".to_string(), (*what).to_string())]
+            }
             Self::Time(e) => e.message_args(),
             Self::OutOfRange(t) => vec![("t_tdb_s".to_string(), format!("{t:e}"))],
             Self::RewindBeforeAnchor {

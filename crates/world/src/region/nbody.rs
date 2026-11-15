@@ -52,6 +52,8 @@ use super::{
 use crate::error::WorldError;
 use crate::world::RegionBuild;
 
+#[path = "nbody_codec.rs"]
+mod codec;
 #[path = "nbody_contacts.rs"]
 mod contacts;
 #[path = "nbody_massive.rs"]
@@ -84,6 +86,17 @@ pub fn default_step_params(grid_origin_tdb_s: f64, epsilon: f64) -> StepParams {
 }
 
 pub use snapshot::{NBodySnapshot, RebuildableIntegrator};
+
+pub(crate) use codec::{CODEC, VERSION as CODEC_VERSION};
+
+/// Décode un `NBodySnapshot<Ias15>` (codec "nbody-ias15", version déjà contrôlée par l'appelant).
+pub(crate) fn decode_snapshot(
+    r: &mut pandora_sim::codec::ByteReader<'_>,
+) -> Result<Box<dyn PropagatorSnapshot>, SimError> {
+    Ok(Box::new(NBodySnapshot::<pandora_sim::Ias15>::decode_ias15(
+        r,
+    )?))
+}
 
 /// Ce que désigne un indice local.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

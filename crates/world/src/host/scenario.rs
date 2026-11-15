@@ -46,10 +46,10 @@ struct Imported {
 }
 
 /// Ce que l'import lit brièvement sur le monde courant.
-struct Context {
-    reg: Arc<Registries>,
-    cfg: WorldConfig,
-    origin: UniversePos,
+pub(super) struct Context {
+    pub(super) reg: Arc<Registries>,
+    pub(super) cfg: WorldConfig,
+    pub(super) origin: UniversePos,
 }
 
 impl Worker {
@@ -124,7 +124,7 @@ impl Worker {
     }
 
     /// Lecture brève du monde courant : registres, configuration, origine de la région de l'ancre.
-    fn import_context(&self) -> Result<Context, WorldError> {
+    pub(super) fn import_context(&self) -> Result<Context, WorldError> {
         let world = lock(&self.shared.world);
         let reg = world
             .registries
@@ -143,7 +143,7 @@ impl Worker {
     }
 
     /// Index du jeu désigné, SANS repli : un jeu complet absent est une erreur de données, jamais l'échantillon (ENF-23).
-    fn load_test_masses(
+    pub(super) fn load_test_masses(
         &self,
         set: Option<TestMassSetName>,
     ) -> Result<Option<Arc<TestMassIndex>>, WorldError> {

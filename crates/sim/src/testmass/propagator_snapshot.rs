@@ -51,7 +51,10 @@ impl TestMassSnapshot {
     /// cité par un contact, une entrée de Roche ou un examen armé ; 0 s'il n'en cite aucun (contrôle de cohérence d'un
     /// snapshot décodé, `world`).
     pub fn referenced_bodies(&self) -> usize {
-        let contacts = self.particles.iter().filter_map(|p| p.contact.map(|c| c.body));
+        let contacts = self
+            .particles
+            .iter()
+            .filter_map(|p| p.contact.map(|c| c.body));
         let entries = self
             .particles
             .iter()
