@@ -37,7 +37,7 @@ const TABLE: &[Row] = &[
         "pandora-data",
         &["pandora-model", "pandora-coords"],
         &[],
-        &["serde", "serde_json", "sha2"],
+        &["libm", "serde", "serde_json", "sha2"],
     ),
     (
         "pandora-scenario",

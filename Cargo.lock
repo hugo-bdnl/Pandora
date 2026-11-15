@@ -2163,6 +2163,7 @@ dependencies = [
 name = "pandora-data"
 version = "0.0.0"
 dependencies = [
+ "libm",
  "pandora-coords",
  "pandora-model",
  "serde",
