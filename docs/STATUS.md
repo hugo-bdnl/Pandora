@@ -6,7 +6,7 @@ _Mis à jour : 2026-11-15 (U3 et R3 en cours)_
 
 **E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` (poussée sur `origin`, non
 fusionnée). Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions owner : `docs/00-cadrage/decisions-owner.md`
-(D78 dernière). Preuves par lot : messages de commit et `measurements/`.
+(D79 dernière). Preuves par lot : messages de commit et `measurements/`.
 
 ## Cap
 

@@ -15,6 +15,7 @@ use glam::DVec3;
 use pandora_coords::UniversePos;
 use pandora_render::frame::{BodyDraw, MaterialKey, RenderFrame, StarDraw};
 use pandora_render::photometry as ph;
+use pandora_render::stars::color::SUN_TEMPERATURE_K;
 use pandora_render::validation;
 use support::{Harness, Rendered, camera};
 
@@ -52,7 +53,7 @@ fn camera_at(distance_m: f64) -> pandora_coords::CameraView {
 }
 
 fn render_sun(h: &mut Harness, distance_m: f64) -> Rendered {
-    h.graph.set_stars(&h.gpu, &[]);
+    h.graph.set_stars(&h.gpu, UniversePos::ORIGIN, &[]);
     let bodies = [sun_body()];
     h.render(&frame(camera_at(distance_m), &bodies))
 }
@@ -60,23 +61,38 @@ fn render_sun(h: &mut Harness, distance_m: f64) -> Rendered {
 /// Sirius vu par une caméra à `distance_m` du Soleil, la direction Soleil-Sirius étant perpendiculaire à la direction
 /// Soleil-caméra (constantes.md, ligne « caméra perpendiculaire »). Magnitude corrigée de la distance caméra-Sirius.
 fn render_sirius(h: &mut Harness, distance_m: f64) -> (Rendered, f64) {
-    let d_cat_m = SIRIUS_DISTANCE_AU * ph::AU_M;
-    let d_cam_m = (d_cat_m * d_cat_m + distance_m * distance_m).sqrt();
-    let magnitude = SIRIUS_V + 5.0 * (d_cam_m / d_cat_m).log10();
-    // Direction de Sirius dans le champ : 10 degrés au-dessus de l'axe de visée (-X), hors du Soleil.
-    let a = 10f64.to_radians();
-    let direction = [(-a.cos()) as f32, a.sin() as f32, 0.0];
-    h.graph.set_stars(
-        &h.gpu,
-        &[StarDraw {
-            direction_icrf: direction,
-            v_mag: magnitude as f32,
-            color_temperature_k: 9940.0,
-        }],
-    );
+    let d_cat_pc = SIRIUS_DISTANCE_AU * ph::AU_M / ph::PARSEC_M;
+    let (star, d_cam_pc) = star_seen_at_angle(distance_m, 10.0);
+    let magnitude = SIRIUS_V + 5.0 * (d_cam_pc / d_cat_pc).log10();
+    h.graph.set_stars(&h.gpu, UniversePos::ORIGIN, &[star]);
     let image = h.render(&frame(camera_at(distance_m), &[]));
-    h.graph.set_stars(&h.gpu, &[]);
+    h.graph.set_stars(&h.gpu, UniversePos::ORIGIN, &[]);
     (image, magnitude)
+}
+
+/// Étoile immobile du catalogue (aucun mouvement propre) à `distance_pc` dans la direction `direction`.
+fn still_star(direction: [f32; 3], distance_pc: f64, v_mag: f64, temperature_k: f32) -> StarDraw {
+    StarDraw {
+        direction_epoch_icrf: direction,
+        proper_motion_rad_per_yr: [0.0; 3],
+        distance_pc: distance_pc as f32,
+        v_mag: v_mag as f32,
+        color_temperature_k: temperature_k,
+    }
+}
+
+/// Étoile de catalogue (V, d_cat) placée pour qu'une caméra en (D, 0, 0) la voie à `angle_deg` au-dessus de l'axe -X, avec
+/// la VRAIE géométrie (parallaxe et 1/d² calculés par la passe). Retourne l'étoile et sa distance à la caméra (pc).
+fn star_seen_at_angle(camera_distance_m: f64, angle_deg: f64) -> (StarDraw, f64) {
+    let d_cat = SIRIUS_DISTANCE_AU * ph::AU_M / ph::PARSEC_M;
+    let big_d = camera_distance_m / ph::PARSEC_M;
+    let a = angle_deg.to_radians();
+    let n = [-a.cos(), a.sin()];
+    let n_dot_o = -big_d * a.cos();
+    let r = -n_dot_o + (n_dot_o * n_dot_o - big_d * big_d + d_cat * d_cat).sqrt();
+    let u = [(r * n[0] + big_d) / d_cat, r * n[1] / d_cat, 0.0];
+    let direction = [u[0] as f32, u[1] as f32, 0.0];
+    (still_star(direction, d_cat, SIRIUS_V, 9940.0), r)
 }
 
 fn assert_no_validation_errors(before: u64) {
@@ -246,20 +262,11 @@ fn ca62_c_the_brightest_pixel_is_the_sun_at_1e13_m_and_1e5_au() {
     let size = [1921, 1081];
     let mut h = Harness::new(size, None);
     for (label, distance_m) in [("1e13 m", 1.0e13), ("1e5 au", 1.0e5 * ph::AU_M)] {
-        let d_cat_m = SIRIUS_DISTANCE_AU * ph::AU_M;
-        let magnitude = SIRIUS_V + 5.0 * ((d_cat_m + distance_m) / d_cat_m).log10();
-        let a = 25f64.to_radians();
-        h.graph.set_stars(
-            &h.gpu,
-            &[StarDraw {
-                direction_icrf: [(-a.cos()) as f32, a.sin() as f32, 0.0],
-                v_mag: magnitude as f32,
-                color_temperature_k: 9940.0,
-            }],
-        );
+        let (star, _) = star_seen_at_angle(distance_m, 25.0);
+        h.graph.set_stars(&h.gpu, UniversePos::ORIGIN, &[star]);
         let bodies = [sun_body()];
         let image = h.render(&frame(camera_at(distance_m), &bodies));
-        h.graph.set_stars(&h.gpu, &[]);
+        h.graph.set_stars(&h.gpu, UniversePos::ORIGIN, &[]);
         let (x, y, l) = image.hdr_argmax();
         let (cx, cy) = (size[0] / 2, size[1] / 2);
         let off = x.abs_diff(cx).max(y.abs_diff(cy));
@@ -381,8 +388,10 @@ fn wing_is_not_cut(h: &mut Harness, distance_m: f64) {
             "empreinte limitée à l'ancien carré : {r_axis} px"
         );
     }
+    // Depuis ADR-0026 (HDR en f32) l'aile n'est plus tronquée par l'arrondi f16 : l'empreinte non nulle est le quadrilatère
+    // lui-même, carré de demi-côté h. Sa diagonale vaut au plus sqrt(2) fois l'axe (1,2 avec la troncature f16 de R2).
     assert!(
-        r_diag <= r_axis * 1.2,
+        r_diag <= r_axis * 1.45,
         "empreinte carrée : diagonale {r_diag} px, axe {r_axis} px"
     );
     assert!(
@@ -401,16 +410,19 @@ fn ca62_d_the_point_sun_and_a_star_of_the_same_magnitude_give_the_same_flux() {
     let distance_m = 1.0e13;
     let sun = render_sun(&mut h, distance_m);
     let m_sun = ph::apparent_magnitude(ph::SUN_ABSOLUTE_MAGNITUDE_V, distance_m);
+    // Étoile lointaine (1 000 pc) : la parallaxe de la caméra (3e-4 pc) y est négligeable, le flux reste celui du catalogue.
     h.graph.set_stars(
         &h.gpu,
-        &[StarDraw {
-            direction_icrf: [-1.0, 0.0, 0.0],
-            v_mag: m_sun as f32,
-            color_temperature_k: 5772.0,
-        }],
+        UniversePos::ORIGIN,
+        &[still_star(
+            [-1.0, 0.0, 0.0],
+            1000.0,
+            m_sun,
+            SUN_TEMPERATURE_K as f32,
+        )],
     );
     let star = h.render(&frame(camera_at(distance_m), &[]));
-    h.graph.set_stars(&h.gpu, &[]);
+    h.graph.set_stars(&h.gpu, UniversePos::ORIGIN, &[]);
     let (a, b) = (
         sun.integrated_illuminance_lux(FOV_Y),
         star.integrated_illuminance_lux(FOV_Y),

@@ -7,8 +7,8 @@ use std::fmt;
 
 use crate::validation;
 
-/// Format de la cible HDR.
-pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+/// Format de la cible HDR : `Rgba32Float` (ADR-0026), pour que le Soleil et les étoiles de V = 10 coexistent.
+pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
 /// Format de profondeur (reverse-Z).
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 /// Format de la swapchain : non sRGB, le tonemapping encode lui-même.
@@ -18,10 +18,12 @@ pub const SWAPCHAIN_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8Unor
 pub const GPU_WAIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Fonctionnalités GPU exigées : timestamps par passe (mesures CA-10, CA-11, CA-85) et textures compressées BC
-/// (BC7 / BC5 / BC4 : toutes les textures livrées, D34 et D49 ; présentes sur tout GPU de bureau Vulkan).
+/// (BC7 / BC5 / BC4 : toutes les textures livrées, D34 et D49 ; présentes sur tout GPU de bureau Vulkan) et mélange
+/// additif en `Rgba32Float` (ADR-0026 ; vérifié sur la RX 6700, non vérifié sur NVIDIA).
 const REQUIRED_FEATURES: wgpu::Features = wgpu::Features::TIMESTAMP_QUERY
     .union(wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS)
-    .union(wgpu::Features::TEXTURE_COMPRESSION_BC);
+    .union(wgpu::Features::TEXTURE_COMPRESSION_BC)
+    .union(wgpu::Features::FLOAT32_BLENDABLE);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RenderError {
@@ -737,6 +739,11 @@ fn missing_features_reason(adapter_name: &str, missing: wgpu::Features) -> Strin
     }
     if missing.contains(wgpu::Features::TEXTURE_COMPRESSION_BC) {
         parts.push("textures compressées BC (TEXTURE_COMPRESSION_BC)");
+    }
+    if missing.contains(wgpu::Features::FLOAT32_BLENDABLE) {
+        parts.push(
+            "mélange en virgule flottante 32 bits (FLOAT32_BLENDABLE), exigé pour afficher le Soleil et les étoiles faibles dans la même image (ADR-0026) ; mettre à jour le pilote graphique",
+        );
     }
     format!("{adapter_name} : {} non pris en charge", parts.join(" et "))
 }

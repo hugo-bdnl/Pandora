@@ -4,8 +4,10 @@
 //! étoiles que l'appelant fournit (`set_stars`, CA-62 b). Au-dessus de 2 px le Soleil est un disque résolu dessiné par
 //! la passe `planets` : jamais les deux à la fois.
 //!
-//! Une source est un ÉCLAIREMENT (lux), pas une couleur : la même chaîne photométrique que les corps (`photometry`).
-//! R3 y branche le catalogue Gaia ; la couleur des étoiles (température) n'est pas encore utilisée (sources blanches).
+//! Une source est un ÉCLAIREMENT (lux) : la même chaîne photométrique que les corps (`photometry`). R3 : le catalogue
+//! (Gaia DR3 + Hipparcos) est téléversé UNE fois ; le sommet calcule par image le mouvement propre, la parallaxe de la
+//! caméra et l'éclairement corrigé de la distance (`propagation` en est le miroir CPU). La couleur vient de la température
+//! (`color`), normalisée à Y = 1 : elle ne change pas le flux. Le Soleil réduit a la sienne (5 772 K).
 
 pub mod color;
 pub mod propagation;
@@ -14,6 +16,7 @@ use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
+use pandora_coords::UniversePos;
 
 use crate::device::{DEPTH_FORMAT, GpuContext};
 use crate::frame::StarDraw;
@@ -31,8 +34,16 @@ const INITIAL_CAPACITY: usize = 64;
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct SourceInstance {
-    /// xyz : direction unitaire ; w : éclairement (lux) x pré-exposition.
-    dir_flux: [f32; 4],
+    /// Direction unitaire à l'époque du catalogue (repère monde ; repère vue pour le Soleil réduit).
+    dir_epoch: [f32; 3],
+    /// Mouvement propre (rad par an julien).
+    pm_rad_per_yr: [f32; 3],
+    /// Distance du catalogue (pc) ; 1 pour le Soleil réduit.
+    distance_pc: f32,
+    /// Éclairement (lux) x pré-exposition, à `distance_pc`.
+    lux_at_catalogue: f32,
+    /// `rgb / max` en `unorm8x4` (`color::star_rgb8`).
+    rgb: [u8; 4],
 }
 
 #[repr(C)]
@@ -44,6 +55,8 @@ struct Params {
     /// x : plus grand facteur d'affichage possible (exposition au plancher + compensation, `photometry::max_display_scale`) ;
     /// y : valeur d'affichage sous laquelle l'aile est invisible ; zw : réservés.
     exposure: [f32; 4],
+    /// xyz : position de la caméra relative à l'origine du catalogue (pc) ; w : `(t - J2016,0)` en années juliennes.
+    observer: [f32; 4],
 }
 
 /// Un jeu d'instances, son uniforme et sa liaison.
@@ -108,6 +121,7 @@ impl Batch {
         tan_half: [f32; 2],
         size_px: [u32; 2],
         bias_ev: f64,
+        observer: [f32; 4],
     ) {
         let params = Params {
             rot: rot.to_cols_array_2d(),
@@ -119,6 +133,7 @@ impl Batch {
                 0.0,
                 0.0,
             ],
+            observer,
         };
         queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&params));
     }
@@ -132,6 +147,8 @@ pub struct StarsPass {
     dynamic: Batch,
     dynamic_scratch: Vec<SourceInstance>,
     size_px: [u32; 2],
+    /// Point d'où le catalogue est vu (barycentre du système solaire), origine des `distance_pc`.
+    origin: UniversePos,
     passes_opened: u64,
     settings: Arc<PostSettings>,
 }
@@ -184,7 +201,13 @@ impl StarsPass {
                 buffers: &[Some(wgpu::VertexBufferLayout {
                     array_stride: std::mem::size_of::<SourceInstance>() as u64,
                     step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x4],
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x3,
+                        1 => Float32x3,
+                        2 => Float32,
+                        3 => Float32,
+                        4 => Unorm8x4
+                    ],
                 })],
             },
             primitive: wgpu::PrimitiveState {
@@ -227,26 +250,25 @@ impl StarsPass {
             dynamic: Batch::new(device, &layout, "stars-dynamic"),
             dynamic_scratch: Vec::new(),
             size_px: [1, 1],
+            origin: UniversePos::ORIGIN,
             passes_opened: 0,
             settings,
         }
     }
 
-    /// Remplace les étoiles (directions ICRF unitaires, magnitude V). Appelé au chargement et après chaque saut de
-    /// date (EF-07), jamais par frame : le tampon reste sur le GPU.
-    pub fn set_stars(&mut self, gpu: &GpuContext, _origin: pandora_coords::UniversePos, stars: &[StarDraw]) {
+    /// Remplace les étoiles. Appelé au chargement seulement : le tampon reste sur le GPU, la date et la caméra passent
+    /// par l'uniforme de chaque image (`prepare`). `origin` : point d'où le catalogue est vu.
+    pub fn set_stars(&mut self, gpu: &GpuContext, origin: UniversePos, stars: &[StarDraw]) {
+        self.origin = origin;
         let instances: Vec<SourceInstance> = stars
             .iter()
-            .map(|s| {
-                let lux = photometry::illuminance_lux(f64::from(s.v_mag));
-                SourceInstance {
-                    dir_flux: [
-                        s.direction_epoch_icrf[0],
-                        s.direction_epoch_icrf[1],
-                        s.direction_epoch_icrf[2],
-                        (lux * photometry::HDR_PRE_EXPOSURE) as f32,
-                    ],
-                }
+            .map(|s| SourceInstance {
+                dir_epoch: s.direction_epoch_icrf,
+                pm_rad_per_yr: s.proper_motion_rad_per_yr,
+                distance_pc: s.distance_pc,
+                lux_at_catalogue: (photometry::illuminance_lux(f64::from(s.v_mag))
+                    * photometry::HDR_PRE_EXPOSURE) as f32,
+                rgb: color::star_rgb8(Some(s.color_temperature_k)),
             })
             .collect();
         self.stars.upload(gpu, "stars-catalogue", &instances);
@@ -260,6 +282,21 @@ impl StarsPass {
     /// Passes de rendu ouvertes depuis la création.
     pub fn render_passes_opened(&self) -> u64 {
         self.passes_opened
+    }
+
+    /// Uniforme d'observateur de la frame : position de la caméra relative à l'origine du catalogue (pc, calculée en f64
+    /// puis réduite en f32 : au plus 0,5 pc au rayon maximal de la caméra, EF-09b) et date en années juliennes.
+    fn observer(&self, frame: &FrameInputs<'_>) -> [f32; 4] {
+        let obs_pc =
+            UniversePos::delta_m(self.origin, frame.camera.position) / photometry::PARSEC_M;
+        let dt_yr =
+            (frame.frame.t_tdb_s - propagation::STAR_EPOCH_TDB_S) / propagation::JULIAN_YEAR_S;
+        [
+            obs_pc.x as f32,
+            obs_pc.y as f32,
+            obs_pc.z as f32,
+            dt_yr as f32,
+        ]
     }
 
     /// Soleil réduit : source dans le repère vue, `None` s'il est résolu, absent ou derrière la caméra.
@@ -282,12 +319,11 @@ impl StarsPass {
         let lux =
             photometry::sun_disc_mean_luminance() * photometry::disc_solid_angle(radius, distance);
         Some(SourceInstance {
-            dir_flux: [
-                in_view.x,
-                in_view.y,
-                in_view.z,
-                (lux * photometry::HDR_PRE_EXPOSURE) as f32,
-            ],
+            dir_epoch: in_view.to_array(),
+            pm_rad_per_yr: [0.0; 3],
+            distance_pc: 1.0,
+            lux_at_catalogue: (lux * photometry::HDR_PRE_EXPOSURE) as f32,
+            rgb: color::star_rgb8(Some(color::SUN_TEMPERATURE_K as f32)),
         })
     }
 }
@@ -329,14 +365,23 @@ impl RenderPass for StarsPass {
                 f64::from(frame.camera.exposure_bias_ev),
                 f64::from(self.settings.exposure_bias_ev()),
             );
-            self.dynamic
-                .write_params(&gpu.queue, Mat4::IDENTITY, tan_half, self.size_px, bias_ev);
+            // Le Soleil réduit est déjà dans le repère vue : pas de parallaxe ni de mouvement propre.
+            self.dynamic.write_params(
+                &gpu.queue,
+                Mat4::IDENTITY,
+                tan_half,
+                self.size_px,
+                bias_ev,
+                [0.0; 4],
+            );
+            let observer = self.observer(frame);
             self.stars.write_params(
                 &gpu.queue,
                 frame.camera.view,
                 tan_half,
                 self.size_px,
                 bias_ev,
+                observer,
             );
         }
         self.dynamic_scratch = scratch;
@@ -392,8 +437,8 @@ mod tests {
 
     #[test]
     fn gpu_structures_have_the_layout_the_shader_expects() {
-        assert_eq!(std::mem::size_of::<Params>(), 64 + 16 + 16);
-        assert_eq!(std::mem::size_of::<SourceInstance>(), 16);
+        assert_eq!(std::mem::size_of::<Params>(), 64 + 16 + 16 + 16);
+        assert_eq!(std::mem::size_of::<SourceInstance>(), 36);
     }
 
     #[test]

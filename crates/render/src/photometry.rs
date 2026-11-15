@@ -1,7 +1,7 @@
 //! Chaîne photométrique unique (lot R2, OD-2 option A, D38).
 //!
 //! Tout ce qui est lumineux (Soleil, planètes, étoiles) est exprimé dans la MÊME grandeur : la luminance, en cd/m²,
-//! multipliée par `HDR_PRE_EXPOSURE` pour tenir dans un `Rgba16Float` (max 65 504). Aucun gain n'est propre à une
+//! multipliée par `HDR_PRE_EXPOSURE` (le tampon HDR est un `Rgba32Float`, ADR-0026). Aucun gain n'est propre à une
 //! classe d'objets (CA-62 d) : seules entrent en jeu des grandeurs physiques sourcées (éclairement du Soleil, albédo
 //! d'un matériau, magnitude d'une étoile) puis une exposition globale, la même pour tous les pixels (`tonemap`).
 //!
@@ -40,11 +40,10 @@ pub const ZERO_MAGNITUDE_ILLUMINANCE_LUX: f64 = 2.54e-6;
 
 /// Facteur de pré-exposition du tampon HDR : `valeur stockée = luminance (cd/m²) × HDR_PRE_EXPOSURE`.
 ///
-/// Choix imposé par le format `Rgba16Float` (max 65 504, plus petit normal 6,1e-5). Le centre du disque solaire vaut
-/// ~2,35e9 cd/m² (voir `sun_disc_center_luminance`), donc `P <= 65 504 / 2,35e9 = 2,8e-5` ; `P = 1,5e-5` laisse 46 %
-/// de marge. Conséquence : une luminance de 3 cd/m² (une étoile V ~ 1 vue sur un pixel de 1080p) est stockée à 6e-5,
-/// à la limite des sous-normaux. R3 (étoiles faibles) devra remplacer cette constante par une pré-exposition qui suit
-/// l'exposition de la frame précédente (limite signalée au rapport R2).
+/// Valeur choisie à R2 pour un `Rgba16Float` (max 65 504) : le centre du disque solaire vaut ~2,35e9 cd/m² (voir
+/// `sun_disc_center_luminance`), donc `P <= 65 504 / 2,35e9 = 2,8e-5` ; `P = 1,5e-5` laissait 46 % de marge. Depuis R3 le
+/// tampon HDR est un `Rgba32Float` (ADR-0026, plage ~2^254) : la valeur est inchangée (chaîne D38 intacte) et une étoile de
+/// V = 10 (~9e-10 stockés) est représentable ; aucune pré-exposition adaptative n'est nécessaire.
 pub const HDR_PRE_EXPOSURE: f64 = 1.5e-5;
 
 /// Luminance maximale des lumières nocturnes (cd/m²) d'un pixel de Black Marble valant 1 (blanc).

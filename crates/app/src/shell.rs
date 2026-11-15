@@ -511,6 +511,7 @@ impl App {
             points: &sf.bridged.points,
             markers: &markers,
             radius_scale: sf.radius_scale,
+            t_tdb_s: sf.t_tdb_s,
         };
         let capture = sf
             .capture

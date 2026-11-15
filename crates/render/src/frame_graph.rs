@@ -375,7 +375,7 @@ impl FrameGraph {
         &self.exposure
     }
 
-    /// Cible HDR (luminance x pré-exposition, `Rgba16Float`) : relecture des tests et des mesures.
+    /// Cible HDR (luminance x pré-exposition, `Rgba32Float`, ADR-0026) : relecture des tests et des mesures.
     pub fn hdr_texture(&self) -> &wgpu::Texture {
         &self.targets.hdr
     }

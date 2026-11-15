@@ -46,24 +46,38 @@ fn prepare(c: vec3<f32>) -> vec3<f32> {
     return min(c * state.display_scale, vec3<f32>(p.clamp_value));
 }
 
+// Le HDR est un `Rgba32Float` NON filtrable (ADR-0026 : pas de `FLOAT32_FILTERABLE` exigé). Tous les échantillons de la
+// première réduction tombent sur un coin de texel (`uv * taille` entier) : le filtrage bilinéaire matériel y valait
+// exactement la moyenne 2 x 2 des quatre texels voisins. On la refait avec `textureLoad` (bord répété comme `ClampToEdge`).
+fn load_clamped(ix: i32, iy: i32) -> vec3<f32> {
+    let size = vec2<i32>(textureDimensions(src));
+    return textureLoad(src, vec2<i32>(clamp(ix, 0, size.x - 1), clamp(iy, 0, size.y - 1)), 0).rgb;
+}
+
+// Moyenne 2 x 2 autour du coin (cx, cy) : texels (cx - 1, cy - 1) à (cx, cy).
+fn tap_box(cx: i32, cy: i32) -> vec3<f32> {
+    return (load_clamped(cx - 1, cy - 1) + load_clamped(cx, cy - 1) + load_clamped(cx - 1, cy) + load_clamped(cx, cy)) * 0.25;
+}
+
 @fragment
 fn fs_down_first(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
-    let uv = frag.xy * 2.0 * p.texel; // la cible a la moitié de la résolution de la source
-    let a = prepare(tap(uv, -2.0, 2.0));
-    let b = prepare(tap(uv, 0.0, 2.0));
-    let c = prepare(tap(uv, 2.0, 2.0));
-    let d = prepare(tap(uv, -2.0, 0.0));
-    let e = prepare(tap(uv, 0.0, 0.0));
-    let f = prepare(tap(uv, 2.0, 0.0));
-    let g = prepare(tap(uv, -2.0, -2.0));
-    let h = prepare(tap(uv, 0.0, -2.0));
-    let i = prepare(tap(uv, 2.0, -2.0));
-    let j = prepare(tap(uv, -1.0, 1.0));
-    let k = prepare(tap(uv, 1.0, 1.0));
-    let l = prepare(tap(uv, -1.0, -1.0));
-    let m = prepare(tap(uv, 1.0, -1.0));
+    // La cible a la moitié de la résolution de la source : le coin central est (2x + 1, 2y + 1).
+    let c = vec2<i32>(floor(frag.xy)) * 2 + vec2<i32>(1, 1);
+    let a = prepare(tap_box(c.x - 2, c.y + 2));
+    let b = prepare(tap_box(c.x, c.y + 2));
+    let cc = prepare(tap_box(c.x + 2, c.y + 2));
+    let d = prepare(tap_box(c.x - 2, c.y));
+    let e = prepare(tap_box(c.x, c.y));
+    let f = prepare(tap_box(c.x + 2, c.y));
+    let g = prepare(tap_box(c.x - 2, c.y - 2));
+    let h = prepare(tap_box(c.x, c.y - 2));
+    let i = prepare(tap_box(c.x + 2, c.y - 2));
+    let j = prepare(tap_box(c.x - 1, c.y + 1));
+    let k = prepare(tap_box(c.x + 1, c.y + 1));
+    let l = prepare(tap_box(c.x - 1, c.y - 1));
+    let m = prepare(tap_box(c.x + 1, c.y - 1));
     let g0 = (a + b + d + e) * 0.25;
-    let g1 = (b + c + e + f) * 0.25;
+    let g1 = (b + cc + e + f) * 0.25;
     let g2 = (d + e + g + h) * 0.25;
     let g3 = (e + f + h + i) * 0.25;
     let g4 = (j + k + l + m) * 0.25;

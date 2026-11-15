@@ -208,7 +208,13 @@ impl Harness {
     fn read_hdr(&self) -> Vec<[f32; 4]> {
         let [w, h] = self.size;
         let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-        let padded = (w * 8).div_ceil(align) * align;
+        let format = self.graph.hdr_texture().format();
+        let bytes_per_px: u32 = match format {
+            wgpu::TextureFormat::Rgba16Float => 8,
+            wgpu::TextureFormat::Rgba32Float => 16,
+            other => panic!("format HDR inattendu : {other:?}"),
+        };
+        let padded = (w * bytes_per_px).div_ceil(align) * align;
         let buffer = self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("hdr-readback"),
             size: u64::from(padded) * u64::from(h),
@@ -248,10 +254,18 @@ impl Harness {
         let mapped = buffer.slice(..).get_mapped_range().expect("plage");
         let mut out = Vec::with_capacity((w * h) as usize);
         for y in 0..h as usize {
-            let row = &mapped[y * padded as usize..y * padded as usize + (w * 8) as usize];
-            for px in row.as_chunks::<8>().0 {
-                let c = |i: usize| f16_to_f32(u16::from_le_bytes([px[2 * i], px[2 * i + 1]]));
-                out.push([c(0), c(1), c(2), c(3)]);
+            let start = y * padded as usize;
+            let row = &mapped[start..start + (w * bytes_per_px) as usize];
+            for px in row.chunks_exact(bytes_per_px as usize) {
+                out.push(if bytes_per_px == 8 {
+                    let c = |i: usize| f16_to_f32(u16::from_le_bytes([px[2 * i], px[2 * i + 1]]));
+                    [c(0), c(1), c(2), c(3)]
+                } else {
+                    let c = |i: usize| {
+                        f32::from_le_bytes([px[4 * i], px[4 * i + 1], px[4 * i + 2], px[4 * i + 3]])
+                    };
+                    [c(0), c(1), c(2), c(3)]
+                });
             }
         }
         drop(mapped);

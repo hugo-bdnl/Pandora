@@ -218,6 +218,7 @@ pub struct TonemapPass {
     down: wgpu::RenderPipeline,
     up: wgpu::RenderPipeline,
     bloom_layout: wgpu::BindGroupLayout,
+    bloom_first_layout: wgpu::BindGroupLayout,
     last: wgpu::RenderPipeline,
     last_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -342,6 +343,31 @@ impl TonemapPass {
                 bgl_buffer(3, wgpu::BufferBindingType::Uniform, fragment),
             ],
         });
+        // Première réduction : la source est le HDR `Rgba32Float`, non filtrable (ADR-0026) ; lue par `textureLoad`.
+        let bloom_first_layout =
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("bloom-first"),
+                entries: &[
+                    bgl_texture(0, false),
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: fragment,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                    bgl_buffer(
+                        2,
+                        wgpu::BufferBindingType::Storage { read_only: true },
+                        fragment,
+                    ),
+                    bgl_buffer(3, wgpu::BufferBindingType::Uniform, fragment),
+                ],
+            });
+        let bloom_first_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("bloom-first"),
+            bind_group_layouts: &[Some(&bloom_first_layout)],
+            immediate_size: 0,
+        });
         let bloom_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("bloom"),
             source: wgpu::ShaderSource::Wgsl(BLOOM_SHADER.into()),
@@ -399,7 +425,7 @@ impl TonemapPass {
         let down_first = fullscreen(
             "bloom-down-first",
             &bloom_module,
-            &bloom_pl,
+            &bloom_first_pl,
             "fs_down_first",
             bloom_format,
             None,
@@ -501,6 +527,7 @@ impl TonemapPass {
             down,
             up,
             bloom_layout,
+            bloom_first_layout,
             last,
             last_layout,
             sampler,
@@ -601,10 +628,13 @@ impl TonemapPass {
                 },
             ],
         });
-        let bloom_group = |label: &str, view: &wgpu::TextureView, params: &wgpu::Buffer| {
+        let bloom_group = |label: &str,
+                           layout: &wgpu::BindGroupLayout,
+                           view: &wgpu::TextureView,
+                           params: &wgpu::Buffer| {
             device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some(label),
-                layout: &self.bloom_layout,
+                layout,
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 0,
@@ -627,18 +657,19 @@ impl TonemapPass {
         };
         let down = (0..BLOOM_LEVELS)
             .map(|i| {
-                let source = if i == 0 {
-                    hdr_view
+                let (layout, source) = if i == 0 {
+                    (&self.bloom_first_layout, hdr_view)
                 } else {
-                    &sized.bloom[i - 1].1
+                    (&self.bloom_layout, &sized.bloom[i - 1].1)
                 };
-                bloom_group("bloom-down", source, &sized.bloom_params[i])
+                bloom_group("bloom-down", layout, source, &sized.bloom_params[i])
             })
             .collect();
         let up = (0..BLOOM_LEVELS)
             .map(|i| {
                 bloom_group(
                     "bloom-up",
+                    &self.bloom_layout,
                     &sized.bloom[i].1,
                     &sized.bloom_params[BLOOM_LEVELS + i],
                 )
