@@ -1,11 +1,10 @@
 //! Index partagé du journal des événements (revue U3, M1) : `EventLog::get` et `contains` sont linéaires ; les rapports,
 //! les notices, le journal et la surveillance des impacts les appelaient à chaque image, une fois par rapport. L'index
-//! est reconstruit une seule fois par changement du journal (longueur, premier et dernier `EventId`), puis lu en
+//! est reconstruit une seule fois par changement du journal (longueur et condensé des `(id, seq)`), puis lu en
 //! O(log n) par chaque panneau.
 //!
-//! Limite connue : `EventLog` n'expose pas l'identité de son `Arc` interne ; deux journaux de même longueur, de mêmes
-//! premier et dernier identifiants mais de contenu intermédiaire différent ne se distinguent pas (même règle que l'index
-//! du journal d'U3e). Une accessor d'identité dans `pandora-events` fermerait ce cas.
+//! `EventLog` n'expose ni révision ni identité d'`Arc` : le condensé O(n) de [`log_digest`] détecte tout remplacement,
+//! y compris au milieu du journal à longueur et extrémités égales.
 
 use std::collections::BTreeMap;
 
@@ -38,13 +37,15 @@ pub struct EventFacts {
     pub origin: EventOrigin,
     /// Paire de marée, pour un avertissement de marée.
     pub pair: Option<Pair>,
+    /// Date d'impact d'un `spawn-body` visé (`trajectory.impact_epoch_tdb_s`), si la charge utile la porte.
+    pub impact_epoch_tdb_s: Option<f64>,
 }
 
+/// Clé de validité de l'index : longueur et condensé des `(id, seq)` de tout le journal.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct IndexKey {
     len: usize,
-    first: Option<EventId>,
-    last: Option<EventId>,
+    digest: u64,
 }
 
 /// Index du journal, reconstruit seulement quand `IndexKey` change.
@@ -62,9 +63,22 @@ pub struct EventIndex {
 fn key_of(log: &EventLog) -> IndexKey {
     IndexKey {
         len: log.len(),
-        first: log.iter().next().map(|e| e.id),
-        last: log.iter().last().map(|e| e.id),
+        digest: log_digest(log),
     }
+}
+
+/// Multiplicateur de mélange (constante de SplitMix64) ; le condensé n'est pas cryptographique : il détecte un
+/// changement de contenu, pas une attaque.
+const MIX: u64 = 0x9E37_79B9_7F4A_7C15;
+
+/// Condensé O(n) des `(id, seq)` du journal, dans l'ordre. `EventLog` n'expose ni révision ni identité d'`Arc` : un
+/// rejeu qui retire puis redétecte des événements (nouveaux `EventId`) en une publication garde longueur et extrémités,
+/// mais change ce condensé (revue U3, seconde relecture, constat 2).
+pub fn log_digest(log: &EventLog) -> u64 {
+    log.iter().fold(0_u64, |acc, e| {
+        let step = (acc ^ e.id.0).wrapping_mul(MIX);
+        (step.rotate_left(29) ^ e.seq).wrapping_mul(MIX)
+    })
 }
 
 impl EventIndex {
@@ -98,6 +112,10 @@ impl EventIndex {
                     kind: envelope.kind.0.clone(),
                     origin: envelope.origin,
                     pair,
+                    impact_epoch_tdb_s: envelope
+                        .payload
+                        .pointer("/trajectory/impact_epoch_tdb_s")
+                        .and_then(Value::as_f64),
                 },
             );
         }

@@ -159,3 +159,5 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   (`inspector.rs:126`, 1 à 2 répétitions de `Select(None)`).
 - U3f : L☉ᴺ = 3,828 × 10²⁶ W (IAU 2015 B3) recopiée dans `ui/src/panels/inspector.rs` (`ui` ne dépend pas de `content`) :
   test d'égalité avec `content` à ajouter dans `app`.
+- U3 relecture 2 (3b) : la surveillance de tir est purgée après 180 images, pas sur un accusé de l'hôte. Un rejeu long, ou un affichage à 144 Hz, peut faire perdre la pause à l'impact. Purger sur la notice `Rejected` ou en fin de progression.
+- U3 relecture 2 (5) : pour `Submit` et `Cancel`, `finish_ok` annonce la notice avant le `publish_events` de fin de `handle`, si bien que la notice peut précéder la vue (`host/events.rs:150`, `host.rs:684`).

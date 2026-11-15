@@ -571,6 +571,9 @@ pub fn submission(state: &ModifyState, view: &UiView<'_>) -> Result<Submission, 
         return Err(FormRefusal::new(Field::Form, Reason::NothingChanged));
     }
     let timing = when::resolve(&state.when, view)?;
+    if state_json.is_some() {
+        when::require_paused(timing, view)?;
+    }
     let mut payload = json!({ "object": state.object.0 });
     if !properties.is_empty() {
         let mass_changed = state.mass_changed();

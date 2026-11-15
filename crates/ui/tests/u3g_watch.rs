@@ -58,6 +58,8 @@ fn view_of(scene: &Scene) -> UiView<'_> {
         text.parse::<f64>()
             .map_or(DateInput::Format, DateInput::Tdb)
     };
+    // Un tir visé « maintenant » n'est admis que temps en pause (seconde relecture U3, B1).
+    view.paused = true;
     view
 }
 
@@ -105,6 +107,7 @@ fn aimed_shot(scene: &Scene) -> (FormState, String, f64) {
 fn pause_at(reports: &mut ReportsState, form: &FormState, scene: &Scene, t: f64) -> Vec<UiCommand> {
     let mut view = view_of(scene);
     view.t_tdb_s = t;
+    view.paused = false; // le temps défile jusqu'à l'impact
     reports.pause_at_impact(form.impact_watches(), &view)
 }
 

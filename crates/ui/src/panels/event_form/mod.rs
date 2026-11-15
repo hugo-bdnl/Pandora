@@ -130,6 +130,15 @@ impl ImpactWatch {
     /// L'événement du journal qui est ce tir : même nom, utilisateur, le plus proche de la date, pas déjà relié.
     fn find_event(&self, index: &EventIndex, claimed: &BTreeSet<EventId>) -> Option<EventId> {
         let distance = |epoch: f64| (epoch - self.spawn_epoch_tdb_s).abs();
+        // Un tir refusé puis renvoyé vite sous le même nom a une autre date d'impact : comparée au bit près quand
+        // l'événement la porte (une charge utile sans date d'impact n'écarte rien).
+        let same_impact = |id: &EventId| match (
+            self.impact_epoch_tdb_s,
+            index.get(*id).and_then(|f| f.impact_epoch_tdb_s),
+        ) {
+            (Some(wanted), Some(found)) => wanted.to_bits() == found.to_bits(),
+            _ => true,
+        };
         index
             .user_spawns(&self.name)
             .iter()
@@ -137,6 +146,7 @@ impl ImpactWatch {
                 !self.existing.contains(id)
                     && !claimed.contains(id)
                     && distance(*epoch) <= LINK_TOLERANCE_S
+                    && same_impact(id)
             })
             .min_by(|a, b| distance(a.0).total_cmp(&distance(b.0)))
             .map(|(_, id)| *id)
@@ -410,12 +420,21 @@ pub fn show(
     // n'a pas déjà relancé le temps dans cette image (revue U3, mineur 4).
     state.observe(view);
     commands.extend(state.drop_if_target_gone(view));
+    // Le temps est en pause : le refus « pause requise » est levé.
+    if view.paused && state.refusal.as_ref().map(|r| &r.reason) == Some(&Reason::PauseForState) {
+        state.refusal = None;
+    }
     let refusal = state.refusal.as_ref().map(|r| r.message(catalog));
+    let offer_pause = state.refusal.as_ref().map(|r| &r.reason) == Some(&Reason::PauseForState);
     let Some(form) = state.form.as_mut() else {
         return commands;
     };
-    match draw::window(ctx, form, view, catalog, refusal.as_deref()) {
+    match draw::window(ctx, form, view, catalog, refusal.as_deref(), offer_pause) {
         Action::None => {}
+        Action::Pause => {
+            state.refusal = None;
+            commands.push(UiCommand::Pause(true));
+        }
         Action::Cancel => commands.extend(state.close()),
         Action::Submit => commands.extend(state.submit(view).unwrap_or_default()),
     }

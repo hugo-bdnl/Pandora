@@ -117,7 +117,8 @@ pub enum Entry {
 #[derive(Debug, Clone, PartialEq)]
 struct IndexKey {
     len: usize,
-    last: Option<EventId>,
+    /// Condensé des `(id, seq)` de tout le journal (un rejeu remplace des événements du milieu).
+    digest: u64,
     lang: Lang,
     objects: usize,
 }
@@ -135,7 +136,7 @@ impl JournalIndex {
     pub fn refreshed(self, view: &UiView<'_>, catalog: &Catalog) -> Self {
         let key = IndexKey {
             len: view.event_log.len(),
-            last: view.event_log.iter().last().map(|e| e.id),
+            digest: crate::event_index::log_digest(view.event_log),
             lang: catalog.lang(),
             objects: view.objects.table_id(),
         };

@@ -103,8 +103,10 @@ pub fn now_commands(
         NowPolicy::PauseWhileEditing if pause.paused_by_form => {
             vec![submit, UiCommand::Pause(false)]
         }
-        // L'utilisateur a relancé le temps pendant la saisie : on le fige autour de l'envoi, pour que l'événement parte
-        // à la date affichée (revue U3, M4).
+        // L'utilisateur a relancé le temps pendant la saisie : on le fige autour de l'envoi. Cela ne vaut que pour un
+        // événement sans état embarqué (masse, rayon, suppression, fidélité) : l'hôte fige l'horloge à la date présentée
+        // à l'arrivée de la commande, au moins une image après la vue d'où viennent les composantes inchangées. Un
+        // événement qui embarque une position, une vitesse ou un tir visé est donc refusé en marche (`require_paused`).
         NowPolicy::PauseWhileEditing if pause.running => {
             vec![UiCommand::Pause(true), submit, UiCommand::Pause(false)]
         }
@@ -133,6 +135,16 @@ pub fn resolve(state: &WhenState, view: &UiView<'_>) -> Result<Timing, FormRefus
             })),
         },
     }
+}
+
+/// Un événement « maintenant » qui embarque un état (position ou vitesse modifiée, tir visé) n'est admis que temps en
+/// pause : l'état vient de la vue présentée, l'événement tombe à la date de l'hôte à l'arrivée de la commande, et en
+/// marche les deux s'écartent (revue U3, seconde relecture B1).
+pub fn require_paused(timing: Timing, view: &UiView<'_>) -> Result<(), FormRefusal> {
+    if timing == Timing::Now && !view.paused {
+        return Err(FormRefusal::new(Field::Form, Reason::PauseForState));
+    }
+    Ok(())
 }
 
 /// Départ d'un tir visé : la date de l'événement (la date affichée pour « maintenant »).

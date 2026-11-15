@@ -33,6 +33,8 @@ pub enum Action {
     None,
     Submit,
     Cancel,
+    /// Met le temps en pause et garde le formulaire ouvert (refus « pause requise »).
+    Pause,
 }
 
 /// Accumule l'action de l'image : Entrée dans un champ vaut « valider ».
@@ -275,17 +277,24 @@ pub fn hint(ui: &mut egui::Ui, text: &str, warning: bool) {
     }
 }
 
-/// Refus affiché au-dessus des boutons, puis « Valider » et « Annuler ».
+/// Refus affiché au-dessus des boutons, puis « Valider » et « Annuler ». `pause_label` ajoute « Mettre en pause »
+/// sous le refus quand celui-ci demande le temps en pause.
 pub fn buttons(
     ui: &mut egui::Ui,
     pane: &mut Pane,
     primary_label: &str,
     cancel_label: &str,
     refusal: Option<&str>,
+    pause_label: Option<&str>,
 ) {
     ui.separator();
     if let Some(message) = refusal {
         ui.colored_label(ui.visuals().error_fg_color, message);
+        if let Some(label) = pause_label
+            && ui.button(label).clicked()
+        {
+            pane.set(Action::Pause);
+        }
     }
     ui.horizontal(|ui| {
         if ui.button(primary_label).clicked() {
@@ -304,6 +313,7 @@ pub fn window(
     view: &UiView<'_>,
     catalog: &Catalog,
     refusal: Option<&str>,
+    offer_pause: bool,
 ) -> Action {
     let title = match form {
         Form::Modify(s) => super::modify::model(s, view, catalog).title,
@@ -333,7 +343,8 @@ pub fn window(
                         Form::Fidelity(s) => draw_fidelity(ui, &mut pane, s, view, catalog),
                     }
                     let (primary, cancel) = labels(form, view, catalog);
-                    buttons(ui, &mut pane, &primary, &cancel, refusal);
+                    let pause = offer_pause.then(|| catalog.tr(ui::FORM_PAUSE_BUTTON, &[]));
+                    buttons(ui, &mut pane, &primary, &cancel, refusal, pause.as_deref());
                 });
         });
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {

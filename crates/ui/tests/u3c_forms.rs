@@ -446,7 +446,9 @@ fn ef16_state_is_prefilled_from_the_exact_state_and_sent_in_the_region_frame() {
     let selected = scene.states.get(&earth).expect("état");
     let local: StateVector = selected.local;
     let helio: StateVector = selected.heliocentric.expect("héliocentrique");
-    let v = view(&scene, Some(earth), true);
+    // Position et vitesse « maintenant » exigent le temps en pause (seconde relecture U3, B1).
+    let mut v = view(&scene, Some(earth), true);
+    v.paused = true;
     let mut state = ModifyState::new(&v, earth).expect("formulaire");
 
     // Ouvert puis validé sans changement : rien n'est modifié, aucune commande.
@@ -668,7 +670,8 @@ fn ef22_free_trajectory_payloads() {
 #[allow(clippy::approx_constant)] // 0,7071 : littéral du scénario EF-30, pas 1/√2
 fn ef23_aimed_payload() {
     let scene = scene();
-    let v = view(&scene, None, true);
+    let mut v = view(&scene, None, true);
+    v.paused = true;
     let moon = id_named(&scene, "Moon");
     // Sans sélection, la cible par défaut est la Lune ; défauts du scénario EF-30.
     let mut state = SpawnState::new(&v, None);
@@ -686,7 +689,8 @@ fn ef23_aimed_payload() {
     assert_eq!(aimed["azimuth_rad"], json!(1.0));
     // La cible choisie est celle du corps sélectionné.
     let earth = scene.earth();
-    let ve = view(&scene, Some(earth), true);
+    let mut ve = view(&scene, Some(earth), true);
+    ve.paused = true;
     let mut aimed_at_earth = SpawnState::new(&ve, Some(earth));
     aimed_at_earth.trajectory = TrajectoryChoice::Aimed;
     aimed_at_earth.name = "Tir".to_owned();
@@ -1021,7 +1025,8 @@ fn a_refused_form_stays_open_and_emits_nothing() {
 fn q4_the_pause_at_impact_box_is_checked_by_default_and_recorded() {
     let scene = scene();
     let c = catalog(Lang::En);
-    let v = view(&scene, None, true);
+    let mut v = view(&scene, None, true);
+    v.paused = true;
     let mut form = FormState::default();
     form.open(FormRequest::Spawn, &v, &c);
     let Some(Form::Spawn(state)) = form.form_mut() else {

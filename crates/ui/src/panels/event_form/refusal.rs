@@ -73,6 +73,8 @@ pub enum Reason {
     NothingChanged,
     /// Position ou vitesse modifiées pour un événement daté : l'événement remplace l'état complet (revue U3, B1).
     StateNowOnly,
+    /// Position, vitesse ou tir visé « maintenant » alors que le temps défile : à appliquer en pause.
+    PauseForState,
     DatePast,
     DateFormat,
     DateOutOfRange {
@@ -177,6 +179,7 @@ fn reason_text(reason: &Reason, catalog: &Catalog) -> String {
         Reason::NoTarget => catalog.tr(ui::FORM_ERROR_NO_TARGET, &[]),
         Reason::NothingChanged => catalog.tr(ui::FORM_NOTHING_CHANGED, &[]),
         Reason::StateNowOnly => catalog.tr(ui::FORM_STATE_NOW_ONLY, &[]),
+        Reason::PauseForState => catalog.tr(ui::FORM_PAUSE_FOR_STATE, &[]),
         Reason::DatePast => catalog.tr(ui::EVENT_DATE_PAST, &[]),
         Reason::DateFormat => catalog.tr(ui::DATE_FORMAT, &[]),
         Reason::DateOutOfRange { date, min, max } => catalog.tr(

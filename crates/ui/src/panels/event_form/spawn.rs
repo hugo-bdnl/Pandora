@@ -451,10 +451,12 @@ pub fn submission(state: &SpawnState, view: &UiView<'_>) -> Result<Submission, F
                 "state": free_state(state, view)?,
             }),
         ),
-        TrajectoryChoice::Aimed => (
-            region_of(view, state.target, Field::Target)?,
-            aimed_trajectory(state, view, when::departure_tdb_s(timing, view))?,
-        ),
+        TrajectoryChoice::Aimed => {
+            let region = region_of(view, state.target, Field::Target)?;
+            let trajectory = aimed_trajectory(state, view, when::departure_tdb_s(timing, view))?;
+            when::require_paused(timing, view)?;
+            (region, trajectory)
+        }
     };
     Ok(Submission {
         kind: kinds::SPAWN_BODY,

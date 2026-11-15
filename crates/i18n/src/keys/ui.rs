@@ -309,6 +309,10 @@ pub const FORM_STAR_OUT_OF_DOMAIN: &str = "ui-form-star-out-of-domain";
 pub const FORM_NOTHING_CHANGED: &str = "ui-form-nothing-changed";
 /// Revue U3 (B1) : position et vitesse remplacent l'état complet, elles ne se modifient qu'en mode « maintenant ».
 pub const FORM_STATE_NOW_ONLY: &str = "ui-form-state-now-only";
+/// Revue U3 (seconde relecture, B1) : position, vitesse ou tir visé « maintenant » exigent le temps en pause.
+pub const FORM_PAUSE_FOR_STATE: &str = "ui-form-pause-for-state";
+/// Bouton qui met le temps en pause sans fermer le formulaire.
+pub const FORM_PAUSE_BUTTON: &str = "ui-form-pause-button";
 pub const FORM_ERROR_NUMBER: &str = "ui-form-error-number";
 pub const FORM_ERROR_MASS_POSITIVE: &str = "ui-form-error-mass-positive";
 pub const FORM_ERROR_RADIUS_POSITIVE: &str = "ui-form-error-radius-positive";
@@ -559,6 +563,8 @@ pub const ALL: &[&str] = &[
     FORM_STAR_OUT_OF_DOMAIN,
     FORM_NOTHING_CHANGED,
     FORM_STATE_NOW_ONLY,
+    FORM_PAUSE_FOR_STATE,
+    FORM_PAUSE_BUTTON,
     FORM_ERROR_NUMBER,
     FORM_ERROR_MASS_POSITIVE,
     FORM_ERROR_RADIUS_POSITIVE,
