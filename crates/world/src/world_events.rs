@@ -81,6 +81,38 @@ impl StateLookup for WorldStates<'_> {
     }
 }
 
+/// Vue du journal et des statuts des événements (A-23), détachée du monde : l'hôte la publie à chaque changement et
+/// l'interface la lit sans attendre le verrou du monde. Le journal est une copie d'`Arc` (O(1)) ; le statut se déduit du
+/// curseur (clé <= curseur : traité) et des seuls événements ignorés (copie en O(nombre d'ignorés)), au lieu de copier
+/// un statut par événement. `status` rend la même chose que [`World::event_status`] (invariant : un événement de clé <=
+/// curseur est traité, donc appliqué ou ignoré).
+#[derive(Debug, Clone, PartialEq)]
+pub struct EventsView {
+    pub log: EventLog,
+    /// Clé du dernier événement traité ; `None` : aucun.
+    pub applied: Option<EventKey>,
+    /// Événements traités mais ignorés, avec leur motif.
+    pub skipped: BTreeMap<EventId, SkipReason>,
+}
+
+impl EventsView {
+    /// Statut d'un événement du journal ; `None` s'il n'y est pas.
+    pub fn status(&self, id: EventId) -> Option<EventStatus> {
+        let envelope = self.log.get(id)?;
+        if let Some(reason) = self.skipped.get(&id) {
+            return Some(EventStatus::Skipped(reason.clone()));
+        }
+        let treated = self
+            .applied
+            .is_some_and(|cursor| EventKey::from(envelope) <= cursor);
+        Some(if treated {
+            EventStatus::Applied
+        } else {
+            EventStatus::Pending
+        })
+    }
+}
+
 /// Issue d'un événement atteint par le curseur.
 pub(crate) enum Processed {
     Applied(Option<pandora_events::Report>),
@@ -114,6 +146,23 @@ impl World {
                 .cloned()
                 .unwrap_or(EventStatus::Pending),
         )
+    }
+
+    /// Vue du journal et des statuts, détachée du monde (A-23) : copie d'`Arc` du journal et des seuls ignorés.
+    pub fn events_view(&self) -> EventsView {
+        let skipped = self
+            .statuses
+            .iter()
+            .filter_map(|(id, status)| match status {
+                EventStatus::Skipped(reason) => Some((*id, reason.clone())),
+                _ => None,
+            })
+            .collect();
+        EventsView {
+            log: self.log.clone(),
+            applied: self.applied,
+            skipped,
+        }
     }
 
     /// Prochain identifiant libre pour un objet créé à l'exécution (monotone, jamais restauré).

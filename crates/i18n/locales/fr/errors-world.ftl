@@ -5,6 +5,7 @@ world-rewind-before-anchor = Impossible de revenir à { $t_tdb_s } : l'historiqu
 world-rewind-to-future = Impossible de revenir à { $t_tdb_s } : cet instant est postérieur à l'instant courant ({ $time_tdb_s }). Laissez l'horloge avancer ou faites un saut.
 world-jump-with-test-masses = La date ne peut pas être changée par un saut : ce monde contient des masses-tests qui ne peuvent pas être recréées.
 world-jump-drops-runtime-objects = Un saut vers { $target_tdb_s } repart des éphémérides et perdrait { $applied_events } événements appliqués, { $pending_events } événements en attente et { $runtime_objects } objets créés. Confirmez pour continuer.
+world-jump-changes-dropped = Le saut vers { $target_tdb_s } est reparti des éphémérides : { $applied_events } événements appliqués, { $pending_events } événements en attente et { $runtime_objects } objets créés ont été perdus.
 world-event-not-found = L'événement { $event } n'existe pas.
 world-event-not-cancellable = L'événement { $event } est une conséquence de la simulation et ne s'annule pas : annulez l'événement qui l'a causé.
 world-event-before-anchor = L'événement à { $epoch_tdb_s } précède le début de l'historique enregistré ({ $anchor_tdb_s }).

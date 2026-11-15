@@ -577,6 +577,7 @@ impl World {
         };
         Some(SelectedState {
             position: self.universe_position(rank, &state).ok()?,
+            local: state,
             heliocentric,
             distance_to_sun_m,
             provenance: object.state_provenance.clone(),

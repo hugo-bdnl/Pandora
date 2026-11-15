@@ -145,6 +145,7 @@ impl Scene {
                 object.id,
                 SelectedState {
                     position: regions[0].origin,
+                    local: *state,
                     heliocentric: Some(helio),
                     distance_to_sun_m: Some((p[0] * p[0] + p[1] * p[1] + p[2] * p[2]).sqrt()),
                     provenance: object.state_provenance.clone(),

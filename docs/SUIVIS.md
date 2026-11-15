@@ -150,3 +150,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Docs après U2 (plan § 9) : `budget-performance.md` § 2.1 (ligne `ui` : 0,53 / 1,01 ms mesurés), README des ADR
   (ADR-0012 précisé par ADR-0024), `c4-*.md` et `sequences.md` ; contrat : `HostHandle::{time_tdb_s, state_hash,
   set_scenario_config, imported_view}`, `World::jump_to_confirmed`, `render::markers::is_occluded` absents.
+- Données : toute modification de `data/sources.json` (ou d'un fichier de `data/` empreint) impose de mettre à jour les
+  `data_digests` de `data/scenarios/demo-meteor-moon.pandora.json` (sinon `p8f_demo_file_roundtrips_on_the_sample` échoue).
+- R3a : Hipparcos lu dans `public.hipparcos` de l'archive Gaia (TAPVizieR injoignable le 2026-11-15) : ADR-0025 à amender
+  à la clôture de R3 ; questions A-1 / A-2 (G−V des très rouges, couleur absente, domaine Ballesteros, 0,2″) à l'astrophysicist.

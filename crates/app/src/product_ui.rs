@@ -89,7 +89,7 @@ mod tests {
     use super::*;
     use pandora_coords::{CameraView, DEFAULT_FOV_Y_RAD, glam::DVec3};
     use pandora_model::galactic::solar_system_origin;
-    use pandora_model::{EventId, ModelId, Provenance};
+    use pandora_model::{EventId, ModelId, Provenance, StateVector};
     use pandora_navigation::NavTarget;
     use pandora_navigation::pick::{MARKER_PICK_RADIUS_PX, MARKER_THRESHOLD_PX, pick};
     use pandora_render::markers::{
@@ -101,6 +101,10 @@ mod tests {
         (
             SelectedState {
                 position: solar_system_origin(),
+                local: StateVector {
+                    position_m: [0.0; 3],
+                    velocity_m_per_s: [0.0; 3],
+                },
                 heliocentric: None,
                 distance_to_sun_m: Some(distance_m),
                 provenance: Provenance::Created { event: EventId(1) },

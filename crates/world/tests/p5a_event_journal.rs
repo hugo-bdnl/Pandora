@@ -826,7 +826,7 @@ fn p15b_the_host_rejects_an_unconfirmed_jump_and_executes_a_confirmed_one() {
             _ => None,
         })
         .unwrap();
-    assert_eq!(key, "world-jump-drops-runtime-objects");
+    assert_eq!(key, "world-jump-changes-dropped");
     assert!(args.contains(&("target_tdb_s".to_owned(), format!("{target:e}"))));
     assert_eq!(host.earliest_tdb_s(), target);
     // Le monde saute sans plus rien perdre : un second saut n'a besoin d'aucune confirmation.

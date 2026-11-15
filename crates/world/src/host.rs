@@ -38,6 +38,7 @@ use crate::frame_state::FrameState;
 use crate::snapshots::SnapshotStats;
 use crate::time::{RANGE_MAX_TDB_S, SimClock, check_range_tdb_s};
 use crate::world::{AdvanceReport, World};
+use crate::world_events::EventsView;
 
 /// Plus grande tranche d'avance sous un même verrou : le bloc de masses-tests de 32 jours (ADR-0009), pour que le fil
 /// de présentation ne soit jamais retenu plus que le calcul d'un bloc.
@@ -89,7 +90,7 @@ pub enum HostCommand {
     /// qui serait perdu), le monde inchangé. `JumpConfirmed` le confirme (D57).
     Jump(f64),
     /// EF-07 avec confirmation explicite (D57) : comme `Jump`, mais le journal et les objets ajoutés sont abandonnés ;
-    /// une notice (`HostNotice::Notice`, même clé) nomme ce qui a été perdu.
+    /// une notice (`HostNotice::Notice`, clé `world-jump-changes-dropped`, mêmes arguments) nomme ce qui a été perdu.
     JumpConfirmed(f64),
     /// EF-31 : enregistre le monde courant dans le fichier `path`, sans vue (voir `ExportWithView`).
     Export(PathBuf),
@@ -171,6 +172,9 @@ struct Cache {
 struct Shared {
     world: Mutex<World>,
     cache: Mutex<Cache>,
+    /// Vue du journal et des statuts (A-23), publiée à chaque changement ; verrou distinct du cache de l'image, que
+    /// `refresh` garde le temps d'un échantillonnage : `events()` ne l'attend donc jamais.
+    events: Mutex<EventsView>,
     notices: Mutex<Vec<HostNotice>>,
     /// Omissions déjà signalées (objet ou `None` pour l'échec total, clé de la cause) : une notice par couple.
     reported: Mutex<BTreeSet<(Option<u64>, &'static str)>>,
@@ -212,6 +216,9 @@ fn try_lock<T>(m: &Mutex<T>) -> Option<MutexGuard<'_, T>> {
     }
 }
 
+/// Clé de la notice `Info` d'un saut confirmé qui a perdu des changements (A-25) : mêmes arguments que le refus
+/// `world-jump-drops-runtime-objects`, qui garde sa clé et sa sévérité `Warning`.
+pub const NOTICE_JUMP_CHANGES_DROPPED: &str = "world-jump-changes-dropped";
 /// Clé de notice : un objet de l'image publiée est omis (instant illisible pour lui seul).
 pub const NOTICE_PUBLISH_OBJECT_OMITTED: &str = "world-publish-object-omitted";
 /// Clé de notice : l'image n'a pu être publiée pour aucun objet, même à l'instant du monde (image vide).
@@ -295,6 +302,7 @@ pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandl
         fidelity_by_region: Vec::new(),
     };
     world.publish(t0, &mut frame)?;
+    let events = world.events_view();
     let cache = Cache {
         frame,
         objects: world.objects().clone(),
@@ -305,6 +313,7 @@ pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandl
         earliest_bits: AtomicU64::new(world.anchor_tdb_s().to_bits()),
         present_bits: AtomicU64::new(t0.to_bits()),
         world: Mutex::new(world),
+        events: Mutex::new(events),
         cache: Mutex::new(cache),
         notices: Mutex::new(Vec::new()),
         reported: Mutex::new(BTreeSet::new()),
@@ -392,6 +401,16 @@ impl HostHandle {
         match try_lock(&self.shared.world) {
             Some(world) => world.objects().clone(),
             None => lock(&self.shared.cache).objects.clone(),
+        }
+    }
+
+    /// Vue du journal et des statuts des événements (A-23), sans jamais attendre le verrou du monde : `try_lock`, sinon
+    /// la dernière vue publiée par le fil de simulation (après chaque commande et chaque tranche produite). Pendant un
+    /// long rejeu, c'est la vue d'avant le rejeu. `event_log` reste réservé au diagnostic.
+    pub fn events(&self) -> EventsView {
+        match try_lock(&self.shared.world) {
+            Some(world) => world.events_view(),
+            None => lock(&self.shared.events).clone(),
         }
     }
 
@@ -507,6 +526,11 @@ impl Worker {
         *lock(&self.shared.clock) = clock;
     }
 
+    /// Publie la vue du journal pour `HostHandle::events`.
+    fn publish_events(&self, world: &World) {
+        *lock(&self.shared.events) = world.events_view();
+    }
+
     fn push(&self, notice: HostNotice) {
         push_shared(&self.shared, notice);
     }
@@ -589,6 +613,7 @@ impl Worker {
                     self.set_clock(self.clock.jumped_to(wall_s, earliest));
                 }
                 self.announce(&report);
+                self.publish_events(&world);
             }
             Err(e) => {
                 self.halted = true;
@@ -653,6 +678,10 @@ impl Worker {
             HostCommand::ExportWithView { path, view } => self.export(&path, Some(view)),
             HostCommand::Import(path) => self.import(&path),
         }
+        // Journal et statuts après toute commande (ajout, annulation, retour arrière, saut, import, refus compris) : la
+        // vue ne retarde jamais sur le monde, qui est libre ici.
+        let shared = Arc::clone(&self.shared);
+        self.publish_events(&lock(&shared.world));
         Flow::Continue
     }
 
@@ -663,7 +692,7 @@ impl Worker {
     ///
     /// D57 : sans `confirmed`, un saut qui perdrait des événements ou des objets ajoutés est rejeté AVANT toute annonce
     /// (notice `world-jump-drops-runtime-objects` nommant la perte), le monde inchangé. Confirmé, il repart des données
-    /// et une notice du même nom dit ce qui a été perdu.
+    /// et une notice `world-jump-changes-dropped` dit ce qui a été perdu.
     fn jump(&mut self, t_tdb_s: f64, confirmed: bool) {
         let shared = Arc::clone(&self.shared);
         let mut world = lock(&shared.world);
@@ -707,11 +736,16 @@ impl Worker {
                     .earliest_bits
                     .store(world.anchor_tdb_s().to_bits(), Ordering::Release);
                 if !dropped.is_empty() {
-                    let (key, args) = notice_key(&WorldError::JumpDropsChanges {
+                    // Clé propre à la notice (A-25) : le refus garde `world-jump-drops-runtime-objects`.
+                    let args = WorldError::JumpDropsChanges {
                         loss: dropped,
                         target_tdb_s: t,
+                    }
+                    .message_args();
+                    self.push(HostNotice::Notice {
+                        key: MessageKey::from_static(NOTICE_JUMP_CHANGES_DROPPED),
+                        args,
                     });
-                    self.push(HostNotice::Notice { key, args });
                 }
                 self.refresh(&world);
             }
