@@ -26,6 +26,10 @@ use crate::ui::UiView;
 const MAX_REPORTS: usize = 256;
 /// Largeur initiale de la fenêtre, points.
 const WINDOW_WIDTH: f32 = 520.0;
+/// Position initiale, points : à droite du panneau « Événements » (largeur, marges et espace), un cran plus bas et plus
+/// à droite que le formulaire. La fenêtre reste déplaçable. Sans cela, egui la pose en haut à gauche, sous le panneau
+/// « Événements » qui cache son titre et ses premières lignes (constat de la revue à l'écran d'U3g).
+const WINDOW_POS: [f32; 2] = [events::PANEL_WIDTH + 56.0, 76.0];
 
 /// Rapports retenus, rapport affiché, et pauses à l'impact déjà émises.
 #[derive(Debug, Default, PartialEq)]
@@ -263,6 +267,9 @@ pub fn show(
     let mut close = false;
     egui::Window::new(&m.title)
         .id(egui::Id::new("ui-report-window"))
+        .default_pos(WINDOW_POS)
+        // Au-dessus du bandeau de notices et du panneau « Événements » (premier plan), créée après eux.
+        .order(egui::Order::Foreground)
         .open(&mut open)
         .default_width(WINDOW_WIDTH)
         .show(ctx, |ui| close = draw(ui, &m, catalog));

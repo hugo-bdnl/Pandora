@@ -9,20 +9,24 @@ use pandora_model::{DynamicsRole, Fidelity, ObjectId, RegionId};
 
 use crate::format::utc_text;
 use crate::names::display_name;
+use crate::panels::events;
 use crate::ui::UiView;
 
 use super::refusal::{Field, field_label};
 use super::when::{WhenMode, WhenState};
 use super::{Form, draw_body, fidelity, remove};
 
-/// Marge entre la fenêtre et le bord, points ; la fenêtre vient sous la barre du haut et la recherche.
-const WINDOW_OFFSET: [f32; 2] = [8.0, 96.0];
+/// Position de la fenêtre, points : à droite du panneau « Événements » (sa largeur, ses marges et un espace) et à la
+/// hauteur de son bord haut, pour qu'elle ne passe jamais dessous (constat de la revue à l'écran d'U3g).
+const WINDOW_OFFSET: [f32; 2] = [events::PANEL_WIDTH + 28.0, 52.0];
 const WINDOW_WIDTH: f32 = 400.0;
 const NUMBER_WIDTH: f32 = 120.0;
 const COMPONENT_WIDTH: f32 = 86.0;
 const DATE_WIDTH: f32 = 190.0;
-/// Hauteur maximale du contenu avant défilement, en part de la fenêtre.
-const MAX_HEIGHT_SHARE: f32 = 0.7;
+/// Hauteur laissée sous le corps défilant : barre de titre, refus, boutons, marges, points.
+const BODY_RESERVE: f32 = 150.0;
+/// Hauteur minimale du corps défilant, points.
+const MIN_BODY_HEIGHT: f32 = 160.0;
 /// Couleur des indications d'avertissement (hors domaine), lisible sur fond sombre.
 const WARNING_COLOR: Color32 = Color32::from_rgb(240, 190, 100);
 
@@ -325,15 +329,19 @@ pub fn window(
     let refusal =
         refusal.filter(|text| !live_errors(form, view, catalog).iter().any(|e| e == text));
     let mut pane = Pane::default();
+    let max_body_height =
+        (ctx.content_rect().height() - WINDOW_OFFSET[1] - BODY_RESERVE).max(MIN_BODY_HEIGHT);
     egui::Window::new(title)
         .id(Id::new("ui-event-form"))
         .anchor(Align2::LEFT_TOP, WINDOW_OFFSET)
+        // Au-dessus du bandeau de notices (premier plan), qui tombe au centre en haut : le titre reste lisible.
+        .order(egui::Order::Foreground)
         .collapsible(false)
         .resizable(false)
         .show(ctx, |ui| {
             ui.set_width(WINDOW_WIDTH);
             egui::ScrollArea::vertical()
-                .max_height(ctx.content_rect().height() * MAX_HEIGHT_SHARE)
+                .max_height(max_body_height)
                 .show(ui, |ui| {
                     ui.weak(catalog.tr(ui::FORM_PAUSED_NOTE, &[]));
                     match form {
@@ -342,10 +350,11 @@ pub fn window(
                         Form::Remove(s) => draw_remove(ui, &mut pane, s, view, catalog),
                         Form::Fidelity(s) => draw_fidelity(ui, &mut pane, s, view, catalog),
                     }
-                    let (primary, cancel) = labels(form, view, catalog);
-                    let pause = offer_pause.then(|| catalog.tr(ui::FORM_PAUSE_BUTTON, &[]));
-                    buttons(ui, &mut pane, &primary, &cancel, refusal, pause.as_deref());
                 });
+            // Les boutons restent hors de la zone défilante : toujours entiers et atteignables (constat d'U3g).
+            let (primary, cancel) = labels(form, view, catalog);
+            let pause = offer_pause.then(|| catalog.tr(ui::FORM_PAUSE_BUTTON, &[]));
+            buttons(ui, &mut pane, &primary, &cancel, refusal, pause.as_deref());
         });
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         pane.set(Action::Cancel);

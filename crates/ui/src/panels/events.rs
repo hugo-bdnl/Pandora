@@ -20,7 +20,7 @@ use crate::ui::UiView;
 use self::journal::{JournalIndex, Pair};
 
 /// Largeur du panneau, points.
-const PANEL_WIDTH: f32 = 560.0;
+pub(crate) const PANEL_WIDTH: f32 = 560.0;
 /// Décalage sous la barre de recherche, points.
 const TOP_OFFSET: f32 = 52.0;
 /// Marge au bord de la fenêtre, points.
