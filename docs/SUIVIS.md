@@ -154,3 +154,8 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   `data_digests` de `data/scenarios/demo-meteor-moon.pandora.json` (sinon `p8f_demo_file_roundtrips_on_the_sample` échoue).
 - R3a : Hipparcos lu dans `public.hipparcos` de l'archive Gaia (TAPVizieR injoignable le 2026-11-15) : ADR-0025 à amender
   à la clôture de R3 ; questions A-1 / A-2 (G−V des très rouges, couleur absente, domaine Ballesteros, 0,2″) à l'astrophysicist.
+- Revue U3 (mineurs laissés) : sélection d'un autre corps pendant la saisie abandonne position et vitesse sans message
+  (`modify.rs:117`) ; pendant un long rejeu, `selection_is_stale` peut retirer un corps créé qui revient ensuite
+  (`inspector.rs:126`, 1 à 2 répétitions de `Select(None)`).
+- U3f : L☉ᴺ = 3,828 × 10²⁶ W (IAU 2015 B3) recopiée dans `ui/src/panels/inspector.rs` (`ui` ne dépend pas de `content`) :
+  test d'égalité avec `content` à ajouter dans `app`.
