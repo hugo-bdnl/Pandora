@@ -71,6 +71,10 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D72 | 2026-11-14 | Provenance d'une grandeur recalculée par une loi lors d'un événement (plan U2 Q1, ADR-0024) | Option C : `Modified { rule }` posé par le noyau ; sous-lot U2p (physics-dev, 0,5 j) | Option recommandée retenue |
 | D73 | 2026-11-14 | Vitesse maximale du temps dans l'interface (plan U2 Q3) | 1 an/s : sept crans de 1 s/s à 1 an/s et curseur logarithmique ; 1 s/s au lancement | Option recommandée retenue |
 | D74 | 2026-11-14 | Lot suivant après U2 | U3 (formulaires d'événements, rapport d'impact) et R3 (ciel Gaia) en parallèle, deux agents sur codes disjoints | Option recommandée retenue |
+| D75 | 2026-11-15 | Avertissements de marée répétés (plan U3 Q1) | Regroupés par paire : une ligne avec compteur, date de la dernière entrée et rapport ; affichage seul | Option recommandée retenue |
+| D76 | 2026-11-15 | « Maintenant » quand le temps défile (plan U3 Q3) | Pause pendant la saisie d'un événement : il a lieu à la date affichée ; ADR-0022 inchangé | Option recommandée retenue |
+| D77 | 2026-11-15 | Parallaxe des étoiles (plan R3 Q3) | Position 3D de chaque étoile calculée sur le GPU (juste à toutes les échelles) | Option recommandée retenue |
+| D78 | 2026-11-15 | Stockage du catalogue d'étoiles (plan R3 Q5, ADR-0025) | Binaire versionné dans git (~28 Mo), régénérable par `tools/data/stars.py` | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

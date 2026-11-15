@@ -28,3 +28,5 @@ Format : skill `writing-adr`. Un ADR accepté n'est jamais réécrit ; il est re
 | [0022](0022-evenements-masses-tests-sans-synchronisation-globale.md) | Événements sur masses-tests sans synchronisation globale (remplace en partie ADR-0009 règle 6) | Accepté |
 | [0023](0023-contacts-evenements-simulation-natif.md) | Contacts et événements de simulation dans le monde natif (précise ADR-0009 règle 5, ADR-0021 règle 8, ADR-0022 points 6 et 7) | Accepté (2026-11-11) |
 | [0024](0024-provenance-grandeur-recalculee-par-evenement.md) | Provenance d'une grandeur recalculée par une loi lors d'un événement : `Modified { rule }` posé par le noyau (précise ADR-0012) | Accepté |
+| [0025](0025-catalogue-etoiles-binaire-versionne.md) | Catalogue d'étoiles en binaire versionné, généré par `tools/data/` (EF-43, lot R3) | Accepté |
+| [0026](0026-cible-hdr-rgba32float.md) | Cible HDR en `Rgba32Float` : Soleil et étoiles de G ≤ 10 dans la même image (lot R3) | Accepté |

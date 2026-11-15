@@ -1,12 +1,12 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-14 (lots U1 et U2 clos)_
+_Mis à jour : 2026-11-15 (U3 et R3 en cours)_
 
 ## Phase
 
 **E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` (poussée sur `origin`, non
 fusionnée). Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions owner : `docs/00-cadrage/decisions-owner.md`
-(D74 dernière). Preuves par lot : messages de commit et `measurements/`.
+(D78 dernière). Preuves par lot : messages de commit et `measurements/`.
 
 ## Cap
 
@@ -26,8 +26,9 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
 
 ## En cours
 
-**U3** (événements depuis l'interface) et **R3** (ciel Gaia) ouverts en parallèle le 2026-11-14 (D74) : plans
-`plan-u3.md` et `plan-r3.md` en cours (`solution-architect` ×2).
+**U3** (événements depuis l'interface ; `plan-u3.md`, 3,6 j `ui-dev` + 0,4 j `physics-dev`) et **R3** (ciel Gaia ;
+`plan-r3.md`, 2,9 j `render-dev`) en parallèle (D74 à D78, ADR-0025, ADR-0026). En cours : U3a (couture `product.rs`,
+seul en vague 0) et R3a (extraction Gaia + Hipparcos, **avant le 24 novembre 2026**, sortie de DR4).
 
 Derniers lots clos :
 - **U2** (interface ; CA-30 volet UI, CA-53, CA-73, CA-74), 2026-11-14. D72 (ADR-0024), D73 (1 an/s max). Barrière
