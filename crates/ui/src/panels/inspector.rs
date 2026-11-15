@@ -23,6 +23,10 @@ const APPROXIMATE_MARK: &str = "≈ ";
 /// Identifiants Horizons 1 à 9 : barycentres des systèmes (Mars à Pluton dans `bodies.json`).
 const BARYCENTRE_IDS: std::ops::RangeInclusive<u32> = 1..=9;
 const G_DIGITS: usize = 6;
+/// `L☉ᴺ`, W : luminosité solaire nominale (UAI 2015, résolution B3), pour lire une luminosité en L☉.
+const SOLAR_LUMINOSITY_NOMINAL_W: f64 = 3.828e26;
+const SOLAR_LUMINOSITY_SYMBOL: &str = "L☉";
+const SOLAR_LUMINOSITY_DIGITS: usize = 4;
 
 /// Une ligne du panneau : valeur, unité (dans `value`), badge et détail.
 #[derive(Debug, Clone, PartialEq)]
@@ -103,14 +107,82 @@ pub fn rows(view: &UiView<'_>, catalog: &Catalog) -> Option<InspectorModel> {
         modify_label: catalog.tr(ui::INSPECTOR_MODIFY, &[]),
         remove_label: catalog.tr(ui::INSPECTOR_REMOVE, &[]),
         aim_label: catalog.tr(ui::INSPECTOR_AIM, &[]),
-        rows: vec![
-            name_row(object, &ctx),
-            mass_row(object, view.g_m3_per_kg_s2, &ctx),
-            radius_row(object, &ctx),
-            speed,
-            distance,
-        ],
+        rows: [
+            Some(name_row(object, &ctx)),
+            Some(mass_row(object, view.g_m3_per_kg_s2, &ctx)),
+            Some(radius_row(object, &ctx)),
+            Some(speed),
+            Some(distance),
+            luminosity_row(object, &ctx),
+            temperature_row(object, &ctx),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
     })
+}
+
+/// Selection d'un objet qui n'est plus dans `ObjectStore` (EF-20 : corps supprimé) : à retirer.
+pub fn selection_is_stale(view: &UiView<'_>) -> bool {
+    matches!(view.selected, Some(Selection::Object(id)) if view.objects.get(id).is_none())
+}
+
+/// Ligne d'une grandeur de la table de propriétés de l'objet (ligne absente quand la propriété n'existe pas : le
+/// Soleil au lancement n'a ni L ni T, ligne SUIVIS P5c). `suffix` s'ajoute au détail.
+fn property_row(
+    object: &Object,
+    key: &str,
+    label_key: &str,
+    unit: DisplayUnit,
+    suffix: impl Fn(f64) -> Option<String>,
+    ctx: &DetailCtx<'_>,
+) -> Option<Row> {
+    let q = object
+        .properties
+        .get(&pandora_model::PropertyKey::new(key))?;
+    let mut parts = suffix(q.value_si).into_iter().collect::<Vec<_>>();
+    parts.push(detail(&q.provenance, ctx));
+    Some(make_row(
+        ctx.catalog.tr(label_key, &[]),
+        format_value(q.value_si, unit, ctx.catalog.lang()),
+        Some(q.value_si),
+        &q.provenance,
+        parts.join(" "),
+        ctx,
+    ))
+}
+
+/// Luminosité en W, avec sa valeur en L☉ dans le détail (EF-18).
+fn luminosity_row(object: &Object, ctx: &DetailCtx<'_>) -> Option<Row> {
+    let lang = ctx.catalog.lang();
+    property_row(
+        object,
+        keys::LUMINOSITY,
+        ui::ROW_LUMINOSITY,
+        DisplayUnit::W,
+        |w| {
+            w.is_finite().then(|| {
+                let solar = scientific(
+                    w / SOLAR_LUMINOSITY_NOMINAL_W,
+                    SOLAR_LUMINOSITY_DIGITS,
+                    lang,
+                );
+                format!("{solar} {SOLAR_LUMINOSITY_SYMBOL}.")
+            })
+        },
+        ctx,
+    )
+}
+
+fn temperature_row(object: &Object, ctx: &DetailCtx<'_>) -> Option<Row> {
+    property_row(
+        object,
+        keys::EFFECTIVE_TEMPERATURE,
+        ui::ROW_TEMPERATURE,
+        DisplayUnit::K,
+        |_| None,
+        ctx,
+    )
 }
 
 fn category_text(view: &UiView<'_>, object: &Object, catalog: &Catalog) -> String {
@@ -328,7 +400,7 @@ fn state_rows(
     (speed_row, distance_row)
 }
 
-fn badge_color(kind: BadgeKind) -> egui::Color32 {
+pub(crate) fn badge_color(kind: BadgeKind) -> egui::Color32 {
     match kind {
         BadgeKind::Real => egui::Color32::from_rgb(120, 200, 140),
         BadgeKind::Derived => egui::Color32::from_rgb(130, 180, 240),

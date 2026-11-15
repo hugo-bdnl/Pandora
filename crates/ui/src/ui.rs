@@ -174,6 +174,9 @@ impl Ui {
             &self.catalog,
         );
         self.dismissed = notices::prune(&self.dismissed, view.notices);
+        // U3f : les rapports sont rangés et annoncés avant le journal, qui n'offre « Voir le rapport » que pour eux.
+        self.reports.update(view);
+        events::publish_report_ids(ctx, self.reports.released_ids(view));
         let mut commands = self.top_bar(ctx, view);
         commands.extend(self.notices_panel(ctx, view));
         commands.extend(self.inspector_panel(ctx, view));
@@ -186,6 +189,15 @@ impl Ui {
             &self.catalog,
         ));
         commands.extend(event_form::show(ctx, &mut self.form, view, &self.catalog));
+        // Q4 : pause quand la date affichée atteint l'impact d'un corps créé avec la case cochée.
+        commands.extend(
+            self.reports
+                .pause_at_impact(self.form.impact_watches(), view),
+        );
+        // EF-20 : un objet qui a quitté `ObjectStore` n'est plus sélectionné.
+        if inspector::selection_is_stale(view) {
+            commands.push(UiCommand::Select(None));
+        }
         commands.extend(impact_report::show(
             ctx,
             &mut self.reports,

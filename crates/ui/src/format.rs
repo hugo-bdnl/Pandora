@@ -29,7 +29,33 @@ pub enum DisplayUnit {
     Km,
     Au,
     KmPerS,
+    /// A-26 : joule (énergies d'un rapport d'impact).
+    J,
+    /// A-26 : énergie en tonnes de TNT, depuis une valeur en kg de TNT.
+    TntKg,
+    /// A-26 : mètre sous 10 km, kilomètre au-delà.
+    M,
+    M3,
+    JPerKg,
+    KgM2PerS,
+    /// Radian affiché en degrés.
+    Deg,
+    W,
+    K,
+    /// Grandeur sans unité d'affichage propre : notation scientifique.
+    Plain,
 }
+
+/// Seuil de passage du mètre au kilomètre pour [`DisplayUnit::M`], m.
+const KM_THRESHOLD_M: f64 = 10_000.0;
+/// Chiffres significatifs d'une grandeur de rapport.
+const REPORT_DIGITS: usize = 3;
+/// Un kilogramme de TNT par kilogramme : la tonne vaut 1 000 kg.
+const KG_PER_TONNE: f64 = 1_000.0;
+const DEG_PER_RAD: f64 = 180.0 / std::f64::consts::PI;
+/// Clés de rapport dont la longueur est toujours en km (distance de marée, limite de Roche).
+const KM_KEYS: [&str; 2] = ["tidal-distance", "roche-fluid-limit"];
+const TNT_KEY: &str = "impact-energy-tnt";
 
 fn separators(lang: Lang) -> (&'static str, char) {
     match lang {
@@ -112,6 +138,52 @@ fn unit_symbol(unit: DisplayUnit) -> &'static str {
         DisplayUnit::Km => "km",
         DisplayUnit::Au => "au",
         DisplayUnit::KmPerS => "km/s",
+        DisplayUnit::J => "J",
+        DisplayUnit::TntKg => "t TNT",
+        DisplayUnit::M => "m",
+        DisplayUnit::M3 => "m³",
+        DisplayUnit::JPerKg => "J/kg",
+        DisplayUnit::KgM2PerS => "kg·m²/s",
+        DisplayUnit::Deg => "°",
+        DisplayUnit::W => "W",
+        DisplayUnit::K => "K",
+        DisplayUnit::Plain => "",
+    }
+}
+
+/// Affichage d'une grandeur de rapport selon son unité SI et sa clé (A-26) : une énergie en TNT est une masse en kg
+/// qu'on lit en tonnes, et une distance de marée ou une limite de Roche s'écrit toujours en km.
+pub fn display_unit_of(unit: Unit, key: &str) -> DisplayUnit {
+    match unit {
+        Unit::Kg if key == TNT_KEY => DisplayUnit::TntKg,
+        Unit::Kg => DisplayUnit::Kg,
+        Unit::M if KM_KEYS.contains(&key) => DisplayUnit::Km,
+        Unit::M => DisplayUnit::M,
+        Unit::MPerS => DisplayUnit::KmPerS,
+        Unit::J => DisplayUnit::J,
+        Unit::M3 => DisplayUnit::M3,
+        Unit::JPerKg => DisplayUnit::JPerKg,
+        Unit::KgM2PerS => DisplayUnit::KgM2PerS,
+        Unit::Rad => DisplayUnit::Deg,
+        Unit::W => DisplayUnit::W,
+        Unit::K => DisplayUnit::K,
+        _ => DisplayUnit::Plain,
+    }
+}
+
+/// Valeur à `REPORT_DIGITS` chiffres significatifs en notation fixe (pas de décimale au-delà de 3 chiffres entiers).
+fn significant_fixed(value: f64, lang: Lang) -> String {
+    let exponent = rounded_exponent(value, REPORT_DIGITS);
+    let decimals = (REPORT_DIGITS as i32 - 1 - exponent).max(0) as usize;
+    fixed(value, decimals, lang)
+}
+
+/// Longueur en m sous 10 km, en km au-delà.
+fn length_text(value_m: f64, lang: Lang) -> String {
+    if value_m.abs() < KM_THRESHOLD_M {
+        format!("{} m", significant_fixed(value_m, lang))
+    } else {
+        format!("{} km", significant_fixed(value_m / 1_000.0, lang))
     }
 }
 
@@ -123,6 +195,16 @@ pub fn format_value(value_si: f64, unit: DisplayUnit, lang: Lang) -> String {
         return MISSING.to_owned();
     }
     let number = match unit {
+        DisplayUnit::M => return length_text(value_si, lang),
+        DisplayUnit::Deg => return format!("{}°", fixed(value_si * DEG_PER_RAD, 1, lang)),
+        DisplayUnit::K => fixed(value_si, 0, lang),
+        DisplayUnit::TntKg => scientific(value_si / KG_PER_TONNE, REPORT_DIGITS, lang),
+        DisplayUnit::J
+        | DisplayUnit::M3
+        | DisplayUnit::JPerKg
+        | DisplayUnit::KgM2PerS
+        | DisplayUnit::Plain => scientific(value_si, REPORT_DIGITS, lang),
+        DisplayUnit::W => scientific(value_si, MASS_DIGITS, lang),
         DisplayUnit::Kg => scientific(value_si, MASS_DIGITS, lang),
         DisplayUnit::Km => fixed(value_si / 1_000.0, 1, lang),
         DisplayUnit::KmPerS => fixed(value_si / 1_000.0, 3, lang),
@@ -133,7 +215,10 @@ pub fn format_value(value_si: f64, unit: DisplayUnit, lang: Lang) -> String {
             fixed(au, decimals, lang)
         }
     };
-    format!("{number} {}", unit_symbol(unit))
+    match unit_symbol(unit) {
+        "" => number,
+        symbol => format!("{number} {symbol}"),
+    }
 }
 
 /// Clé du badge de provenance (A-6, EF-44).

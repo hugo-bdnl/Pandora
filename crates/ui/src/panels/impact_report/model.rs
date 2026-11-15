@@ -1,0 +1,88 @@
+//! Modèle pur du rapport (EF-26 à EF-29b, EF-44) : titre, lignes (libellé, valeur avec unité, badge, détail) et
+//! mentions, tout déjà traduit. Les nombres sont formatés par `format` ; aucun littéral n'est écrit ici.
+
+use pandora_events::Report;
+use pandora_i18n::keys::ui;
+use pandora_i18n::{Arg, Catalog};
+use pandora_model::{BadgeKind, EventId, ObjectId};
+
+use crate::format::{DetailCtx, badge, detail, display_unit_of, format_value};
+use crate::names::display_name;
+use crate::panels::events::journal::utc_text;
+use crate::ui::UiView;
+
+/// Une grandeur du rapport.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReportRow {
+    pub label: String,
+    /// Valeur et unité.
+    pub value: String,
+    pub kind: BadgeKind,
+    pub badge: String,
+    /// Détail de l'origine (modèle, source), déplié à la demande.
+    pub detail: String,
+}
+
+/// Le rapport d'un événement, prêt à dessiner.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReportModel {
+    pub event: EventId,
+    pub title: String,
+    /// « Événement n, le … UTC ».
+    pub heading: String,
+    pub rows: Vec<ReportRow>,
+    pub warnings: Vec<String>,
+}
+
+/// Modèle du rapport `report` de l'événement `event`, à la date et dans la langue de `view` et `catalog`.
+pub fn model(event: EventId, report: &Report, view: &UiView<'_>, catalog: &Catalog) -> ReportModel {
+    let name_of = |id: ObjectId| {
+        view.objects
+            .get(id)
+            .map_or_else(|| format!("#{}", id.0), |o| display_name(o, catalog))
+    };
+    let ctx = DetailCtx {
+        sources: view.sources,
+        catalog,
+        utc_of: view.utc_of,
+        name_of: &name_of,
+        anchor_tdb_s: None,
+        g_m3_per_kg_s2: None,
+    };
+    let lang = catalog.lang();
+    let rows = report
+        .items
+        .iter()
+        .map(|(key, q)| ReportRow {
+            label: catalog.tr(&key.0, &[]),
+            value: format_value(q.value_si, display_unit_of(q.unit, &key.0), lang),
+            kind: q.provenance.badge(),
+            badge: catalog.tr(badge(&q.provenance), &[]),
+            detail: detail(&q.provenance, &ctx),
+        })
+        .collect();
+    let date = view.event_log.get(event).map_or_else(
+        || crate::format::MISSING.to_owned(),
+        |e| utc_text(view, e.epoch_tdb_s),
+    );
+    ReportModel {
+        event,
+        title: catalog.tr(&report.title.0, &[]),
+        heading: catalog.tr(
+            ui::REPORT_EVENT,
+            &[
+                (
+                    "event",
+                    Arg::Int(i64::try_from(event.0).unwrap_or(i64::MAX)),
+                ),
+                ("date", Arg::Str(&date)),
+            ],
+        ),
+        rows,
+        warnings: report
+            .warnings
+            .iter()
+            .map(|w| catalog.tr(&w.0, &[]))
+            .collect(),
+    }
+}
