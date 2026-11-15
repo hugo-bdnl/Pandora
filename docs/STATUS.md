@@ -27,8 +27,9 @@ Jeu complet des masses-tests extrait (10 000 objets, hors git, manifeste `tools/
 ## En cours
 
 **U3** (événements depuis l'interface ; `plan-u3.md`, 3,6 j `ui-dev` + 0,4 j `physics-dev`) et **R3** (ciel Gaia ;
-`plan-r3.md`, 2,9 j `render-dev`) en parallèle (D74 à D78, ADR-0025, ADR-0026). Faits : U3a (couture), U3p (vue du journal, état local), R3a (catalogue 482 408 étoiles extrait le 2026-11-15,
-avant DR4). En cours : U3b (clés, `ui-dev`) et R3b (chargeur, `render-dev`). Barrière 1506/1506.
+`plan-r3.md`, 2,9 j `render-dev`) en parallèle (D74 à D78, ADR-0025, ADR-0026). Faits : U3a à U3d (couture, vue du journal, clés, formulaires, branchement), R3a et R3b (catalogue 482 408 étoiles,
+recette 2 après revue `astrophysicist` ; chargeur). En cours : U3e (journal, `ui-dev`) et R3c (passe GPU des étoiles,
+`render-dev`). Restent U3f, U3g, R3d, R3e, puis revues. Barrière 1583/1583.
 
 Derniers lots clos :
 - **U2** (interface ; CA-30 volet UI, CA-53, CA-73, CA-74), 2026-11-14. D72 (ADR-0024), D73 (1 an/s max). Barrière
