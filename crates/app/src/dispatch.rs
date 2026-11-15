@@ -14,11 +14,6 @@ use pandora_ui::{HostNoticeView, NoticeSeverity, ScaleMode, UiCommand};
 use pandora_world::time::{RANGE_MAX_TDB_S, RANGE_MIN_TDB_S};
 use pandora_world::{HostCommand, SimClock, TimeError, UtcDateTime, tdb_s_to_utc, utc_to_tdb_s};
 
-/// Refus local d'un `Submit` daté avant la date présentée. TODO(U3b) : la clé n'est pas encore enregistrée dans
-/// `i18n` (hors du périmètre d'U3a) ; `concat!` évite que le test `ef33_every_key_produced_by_world_and_app_is_registered`
-/// la voie comme une clé produite. U3b la déclare (`ui::EVENT_DATE_PAST`) et remplace cette constante par elle.
-const EVENT_DATE_PAST: &str = concat!("ui", "-event-date-past");
-
 /// Réglages pilotés par l'UI, lus à chaque frame.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DispatchState {
@@ -228,7 +223,7 @@ pub fn dispatch(
         UiCommand::Submit { epoch_tdb_s, .. }
             if epoch_tdb_s.is_finite() && epoch_tdb_s < time.present_tdb_s =>
         {
-            notices.push(refusal(EVENT_DATE_PAST, Vec::new()));
+            notices.push(refusal(ui_keys::EVENT_DATE_PAST, Vec::new()));
         }
         UiCommand::Submit {
             kind,

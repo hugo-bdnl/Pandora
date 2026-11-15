@@ -1,1 +1,34 @@
-# English error messages produced by `pandora-events` (`message_key` / `message_args`). Owner: lot P5.
+# English error and report messages of `pandora-events` and of the events (U3b).
+
+event-unknown-kind = The event type "{ $kind }" does not exist.
+event-unsupported-version = Version { $version } of event type "{ $kind }" is not supported.
+event-invalid-payload = The event parameters are invalid: { $reason }
+event-duplicate-id = Event identifier { $event } is already taken.
+event-duplicate-seq = Sequence number { $seq } is already taken in the log.
+event-duplicate-kind = Event type "{ $kind }" is already registered.
+event-not-a-test-mass = Object { $object } is not a test mass: this event does not apply to it.
+event-out-of-bounds =
+    { $quantity ->
+        [mass] The mass entered ({ $value } kg) is outside the accepted physical bounds.
+        [radius] The radius entered ({ $value } m) is outside the accepted physical bounds.
+        [gm] The gravitational parameter GM entered ({ $value } m³/s²) is outside the accepted physical bounds.
+        [position] The position entered ({ $value } m) is outside the accepted physical bounds.
+        [velocity] The velocity entered ({ $value } m/s) is outside the accepted physical bounds.
+       *[other] The value entered for { $quantity } ({ $value }) is outside the accepted physical bounds.
+    }
+event-aim-unavailable = Aimed shots are not available here: the simulation sandbox is missing.
+event-aim-failed = The aimed shot does not reach its target: { $reason }
+
+event-report-impact = Impact report
+event-report-spawn = Body creation report
+event-report-tidal = Tidal disruption warning
+event-report-massive = Massive body change report
+event-report-set-fidelity = Fidelity change report
+
+event-warning-star-mass-range = Star mass outside the domain of the Eker et al. (2018) stellar relations, 0.179 to 31 M☉: values are extrapolated and therefore speculative.
+event-warning-nonstellar-giant = Non-stellar body of more than 0.179 M☉: the constant-density radius has no physical basis and no compact-object model exists.
+event-warning-radius-below-schwarzschild = Radius below the Schwarzschild radius (2 GM / c²): outside the validity domain of Newtonian gravity with 1PN terms.
+event-warning-1pn-terms-omitted = A mass exceeds 1% of the primary's: the post-Newtonian (1PN) terms between massive bodies are omitted and are no longer negligible.
+event-warning-1pn-out-of-domain = GM/(c² r) or v²/c² exceeds 10⁻³: outside the validity domain of the 1PN correction.
+event-warning-test-mass-accuracy = The primary's GM exceeds twice the nominal solar value: test-mass accuracy is no longer guaranteed.
+event-warning-fidelity-not-modelled = This region is no longer simulated as N-body (Kepler conic or frozen state): the interactions between its bodies are not modelled.

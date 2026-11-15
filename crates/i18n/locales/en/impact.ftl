@@ -1,1 +1,46 @@
-# English error messages: impact laws and reports (EF-26 to EF-29b). Owner: lot P6.
+# English texts of the impact and tidal reports (EF-26 to EF-29b), without units: `ui` shows them. U3b.
+
+impact-speed = Impact speed
+impact-angle = Impact angle (from the horizontal)
+impact-energy = Dissipated energy
+impact-energy-tnt = TNT equivalent
+impact-mutual-potential = Mutual potential energy at contact
+impact-third-body-energy = Energy change due to the other bodies
+impact-angular-momentum = Transferred angular momentum
+crater-transient-diameter = Transient crater diameter
+crater-transient-depth = Transient crater depth
+crater-transient-volume = Transient crater volume
+crater-final-diameter = Final crater diameter
+crater-excavated-mass = Excavated mass
+regime-specific-energy = Specific impact energy
+regime-disruption-energy = Catastrophic disruption specific energy
+regime-merge-speed = Merging speed threshold
+debris-unbound-mass = Mass not bound to the largest fragment (estimate)
+debris-second-remnant-mass = Mass of the second-largest fragment (estimate)
+roche-fluid-limit = Fluid Roche limit
+tidal-distance = Center-to-center distance at entry
+
+impact-regime-perfect-merge = Regime: perfect merger.
+impact-regime-partial-accretion = Regime: partial accretion.
+impact-regime-cratering = Regime: cratering.
+impact-regime-hit-and-run = Regime: grazing collision (hit-and-run).
+impact-regime-erosion = Regime: erosion (partial disruption).
+impact-regime-super-catastrophic = Regime: super-catastrophic.
+impact-regime-gaseous-out-of-domain = Regime: out of domain (gaseous body); the merger is applied anyway.
+impact-regime-not-applicable-unknown-radius = Regime not applicable: a radius is unknown.
+impact-regime-estimated-not-simulated = The collision regime comes from a scaling law: estimated regime, not simulated; a perfect merger is applied.
+impact-crater-not-applicable-no-solid-surface = Crater not applicable: the target has no solid surface.
+impact-crater-not-applicable-giant = Crater not applicable: giant impact, the projectile is not negligible next to the target.
+impact-crater-not-applicable-regime = Crater not applicable: the collision regime is neither a perfect merger nor partial accretion.
+impact-crater-not-applicable-larger-than-target = Crater not applicable: it would be larger than the target radius.
+impact-crater-not-applicable-unknown-mass = Crater not applicable: a mass is unknown.
+impact-crater-not-applicable-unknown-radius = Crater not applicable: a radius is unknown.
+impact-atmosphere-not-modelled = Target with an atmosphere: atmosphere not modelled. A small projectile would break up in flight, so the crater is overestimated.
+impact-icy-target-extrapolation = Icy target: extrapolation; the crater law is calibrated for rocky targets only.
+impact-grazing-unreliable = Grazing impact: the estimate is unreliable.
+impact-out-of-ls-calibration = Mass ratio outside the range calibrated by Leinhardt and Stewart (2012): the regime thresholds are extrapolated.
+impact-estimate = Estimate: debris figures are indicative, no particle is simulated.
+impact-tidal-disruption-not-simulated = Roche limit crossed: tidal disruption not simulated.
+impact-mass-unknown = A mass is unknown: only the impact speed and angle are given.
+impact-survivor-lighter = The surviving body is the lighter of the two; the impact laws take the heavier one as the target.
+spawn-aim-massive-projectile-approximate = Aimed massive projectile: the shot treats it as a test mass and ignores its pull on the target; the impact may differ from the aimed date and point.

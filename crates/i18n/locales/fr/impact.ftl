@@ -1,1 +1,46 @@
-# Messages d'erreur français: impact laws and reports (EF-26 to EF-29b). Owner: lot P6.
+# Textes français des rapports d'impact et de marée (EF-26 à EF-29b), sans unité : `ui` les affiche. U3b.
+
+impact-speed = Vitesse d'impact
+impact-angle = Angle d'impact (à l'horizontale)
+impact-energy = Énergie dissipée
+impact-energy-tnt = Équivalent en TNT
+impact-mutual-potential = Énergie potentielle mutuelle au contact
+impact-third-body-energy = Variation d'énergie due aux autres corps
+impact-angular-momentum = Moment cinétique transféré
+crater-transient-diameter = Diamètre du cratère transitoire
+crater-transient-depth = Profondeur du cratère transitoire
+crater-transient-volume = Volume du cratère transitoire
+crater-final-diameter = Diamètre final du cratère
+crater-excavated-mass = Masse excavée
+regime-specific-energy = Énergie spécifique d'impact
+regime-disruption-energy = Énergie spécifique de dispersion catastrophique
+regime-merge-speed = Vitesse limite de fusion
+debris-unbound-mass = Masse non liée au plus gros fragment (estimation)
+debris-second-remnant-mass = Masse du deuxième plus gros fragment (estimation)
+roche-fluid-limit = Limite de Roche fluide
+tidal-distance = Distance centre à centre à l'entrée
+
+impact-regime-perfect-merge = Régime : fusion parfaite.
+impact-regime-partial-accretion = Régime : accrétion partielle.
+impact-regime-cratering = Régime : cratérisation.
+impact-regime-hit-and-run = Régime : collision rasante (hit-and-run).
+impact-regime-erosion = Régime : érosion (disruption partielle).
+impact-regime-super-catastrophic = Régime : super-catastrophique.
+impact-regime-gaseous-out-of-domain = Régime : hors domaine (corps gazeux) ; la fusion est quand même appliquée.
+impact-regime-not-applicable-unknown-radius = Régime sans objet : un rayon est inconnu.
+impact-regime-estimated-not-simulated = Le régime de collision vient d'une loi d'échelle : régime estimé, non simulé ; la fusion parfaite est appliquée.
+impact-crater-not-applicable-no-solid-surface = Cratère sans objet : la cible n'a pas de surface solide.
+impact-crater-not-applicable-giant = Cratère sans objet : impact géant, le projectile n'est pas négligeable devant la cible.
+impact-crater-not-applicable-regime = Cratère sans objet : le régime de collision n'est ni une fusion parfaite ni une accrétion partielle.
+impact-crater-not-applicable-larger-than-target = Cratère sans objet : il serait plus grand que le rayon de la cible.
+impact-crater-not-applicable-unknown-mass = Cratère sans objet : une masse est inconnue.
+impact-crater-not-applicable-unknown-radius = Cratère sans objet : un rayon est inconnu.
+impact-atmosphere-not-modelled = Cible à atmosphère : atmosphère non modélisée. Un petit projectile se fragmenterait en altitude, le cratère est alors surestimé.
+impact-icy-target-extrapolation = Cible glacée : extrapolation, la loi de cratère n'est calibrée que pour une cible rocheuse.
+impact-grazing-unreliable = Impact rasant : estimation peu fiable.
+impact-out-of-ls-calibration = Rapport de masse hors de la plage calibrée par Leinhardt et Stewart (2012) : les seuils de régime sont extrapolés.
+impact-estimate = Estimation : les débris sont indicatifs, aucune particule n'est simulée.
+impact-tidal-disruption-not-simulated = Limite de Roche franchie : rupture par marée non simulée.
+impact-mass-unknown = Une masse est inconnue : seuls la vitesse et l'angle d'impact sont donnés.
+impact-survivor-lighter = Le corps conservé est le moins massif des deux ; les lois d'impact prennent le plus massif pour cible.
+spawn-aim-massive-projectile-approximate = Projectile massif visé : le tir le traite comme une masse-test et ignore son attraction sur la cible ; l'impact peut s'écarter de la date et du point visés.

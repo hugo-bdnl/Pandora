@@ -1,7 +1,7 @@
 //! Clés de messages de `ui` (lot U2a) : panneaux, badges, temps, vue, recherche, notices, crédits. Textes :
 //! `locales/{en,fr}/main.ftl`. Les clés `category-*` sont celles de `Category::label` (crate `content`). Les clés
-//! `ui-model-<id>` rendent un `ModelId` ; un identifiant inconnu s'affiche tel quel. Les clés `event-*`, `impact-*`...
-//! restent à U3 et `scenario-*` à U4.
+//! `ui-model-<id>` rendent un `ModelId` ; un identifiant inconnu s'affiche tel quel. Les clés `ui-event-kind-<kind>`
+//! rendent un `EventKind`. Les clés `event-*` et `impact-*` sont dans `events` et `impact` (U3b), `scenario-*` reste à U4.
 
 // Langue et erreurs
 pub const LANG_LABEL: &str = "ui-lang-label";
@@ -159,6 +159,176 @@ pub const CREDITS_TITLE: &str = "ui-credits-title";
 pub const CREDITS_MISSING: &str = "ui-credits-missing";
 pub const CREDITS_CLOSE: &str = "ui-credits-close";
 
+// Modèles de calcul des rapports d'événement (U3b)
+pub const MODEL_IMPACT_GEOMETRY: &str = "ui-model-impact-geometry";
+pub const MODEL_IMPACT_ENERGY_REDUCED_MASS: &str = "ui-model-impact-energy-reduced-mass";
+pub const MODEL_COLLINS_2005_CRATER: &str = "ui-model-collins-2005-crater";
+pub const MODEL_LEINHARDT_STEWART_2012_REGIME: &str = "ui-model-leinhardt-stewart-2012-regime";
+pub const MODEL_ROCHE_FLUID_MURRAY_DERMOTT_1999: &str = "ui-model-roche-fluid-murray-dermott-1999";
+pub const MODEL_IMPACT_PERFECT_MERGE: &str = "ui-model-impact-perfect-merge";
+pub const MODEL_TIDAL_ENTRY_GEOMETRY: &str = "ui-model-tidal-entry-geometry";
+
+// Types d'événement (U3b), un libellé par `EventKind` de `content`
+pub const EVENT_KIND_MODIFY_BODY: &str = "ui-event-kind-modify-body";
+pub const EVENT_KIND_SPAWN_BODY: &str = "ui-event-kind-spawn-body";
+pub const EVENT_KIND_REMOVE_BODY: &str = "ui-event-kind-remove-body";
+pub const EVENT_KIND_SET_FIDELITY: &str = "ui-event-kind-set-fidelity";
+pub const EVENT_KIND_IMPACT: &str = "ui-event-kind-impact";
+pub const EVENT_KIND_TIDAL_WARNING: &str = "ui-event-kind-tidal-warning";
+
+// Événements : bouton, panneau, date, origine et statut (U3a, U3e)
+pub const EVENTS_BUTTON: &str = "ui-events-button";
+pub const EVENTS_BUTTON_HINT: &str = "ui-events-button-hint";
+pub const EVENTS_TITLE: &str = "ui-events-title";
+pub const EVENTS_TAB_CREATE: &str = "ui-events-tab-create";
+pub const EVENTS_TAB_JOURNAL: &str = "ui-events-tab-journal";
+pub const EVENTS_CLOSE: &str = "ui-events-close";
+pub const EVENTS_CREATE_PICK: &str = "ui-events-create-pick";
+pub const EVENT_DATE_PAST: &str = "ui-event-date-past";
+pub const EVENT_ORIGIN_USER: &str = "ui-event-origin-user";
+pub const EVENT_ORIGIN_SIMULATION: &str = "ui-event-origin-simulation";
+pub const EVENT_STATUS_SCHEDULED: &str = "ui-event-status-scheduled";
+pub const EVENT_STATUS_APPLIED: &str = "ui-event-status-applied";
+pub const EVENT_STATUS_SKIPPED: &str = "ui-event-status-skipped";
+
+// Journal des événements (U3e)
+pub const JOURNAL_TITLE: &str = "ui-journal-title";
+pub const JOURNAL_EMPTY: &str = "ui-journal-empty";
+pub const JOURNAL_COL_NUMBER: &str = "ui-journal-col-number";
+pub const JOURNAL_COL_DATE: &str = "ui-journal-col-date";
+pub const JOURNAL_COL_KIND: &str = "ui-journal-col-kind";
+pub const JOURNAL_COL_OBJECT: &str = "ui-journal-col-object";
+pub const JOURNAL_COL_ORIGIN: &str = "ui-journal-col-origin";
+pub const JOURNAL_COL_STATUS: &str = "ui-journal-col-status";
+pub const JOURNAL_CANCEL: &str = "ui-journal-cancel";
+pub const JOURNAL_CANCEL_HINT: &str = "ui-journal-cancel-hint";
+pub const JOURNAL_CANCEL_CAUSE_HINT: &str = "ui-journal-cancel-cause-hint";
+pub const JOURNAL_REPORT: &str = "ui-journal-report";
+pub const JOURNAL_GOTO: &str = "ui-journal-goto";
+/// Arguments : reason (motif déjà traduit).
+pub const JOURNAL_SKIP_REASON: &str = "ui-journal-skip-reason";
+/// Arguments : reason (texte brut du noyau).
+pub const JOURNAL_RAW_REASON: &str = "ui-journal-raw-reason";
+/// Arguments : first, second (noms des corps).
+pub const JOURNAL_OBJECT_PAIR: &str = "ui-journal-object-pair";
+/// Arguments : body, primary, count, date.
+pub const JOURNAL_TIDAL_GROUP: &str = "ui-journal-tidal-group";
+pub const JOURNAL_GROUP_EXPAND: &str = "ui-journal-group-expand";
+pub const JOURNAL_GROUP_COLLAPSE: &str = "ui-journal-group-collapse";
+
+// Rapport d'événement (U3f)
+pub const REPORT_CLOSE: &str = "ui-report-close";
+/// Arguments : event, date.
+pub const REPORT_EVENT: &str = "ui-report-event";
+pub const REPORT_COL_QUANTITY: &str = "ui-report-col-quantity";
+pub const REPORT_COL_VALUE: &str = "ui-report-col-value";
+pub const REPORT_COL_SOURCE: &str = "ui-report-col-source";
+pub const REPORT_WARNINGS: &str = "ui-report-warnings";
+pub const REPORT_NO_ITEMS: &str = "ui-report-no-items";
+pub const REPORT_SOURCES: &str = "ui-report-sources";
+
+// Notices d'événement (U3f)
+pub const NOTICE_VIEW_REPORT: &str = "ui-notice-view-report";
+/// Arguments : event, warnings (liste déjà traduite).
+pub const NOTICE_EVENT_WARNINGS: &str = "ui-notice-event-warnings";
+/// Arguments : body, primary, count, date.
+pub const NOTICE_TIDAL_GROUP: &str = "ui-notice-tidal-group";
+
+// Panneau du corps : grandeurs et boutons d'événement (U3f)
+pub const ROW_LUMINOSITY: &str = "ui-row-luminosity";
+pub const ROW_TEMPERATURE: &str = "ui-row-temperature";
+pub const INSPECTOR_MODIFY: &str = "ui-inspector-modify";
+pub const INSPECTOR_REMOVE: &str = "ui-inspector-remove";
+pub const INSPECTOR_AIM: &str = "ui-inspector-aim";
+
+// Formulaires d'événement : titres, actions, moment (U3c)
+/// Arguments : name.
+pub const FORM_TITLE_MODIFY: &str = "ui-form-title-modify";
+pub const FORM_TITLE_SPAWN: &str = "ui-form-title-spawn";
+/// Arguments : name.
+pub const FORM_TITLE_REMOVE: &str = "ui-form-title-remove";
+pub const FORM_TITLE_FIDELITY: &str = "ui-form-title-fidelity";
+pub const FORM_APPLY: &str = "ui-form-apply";
+pub const FORM_CREATE: &str = "ui-form-create";
+pub const FORM_REMOVE: &str = "ui-form-remove";
+pub const FORM_CANCEL: &str = "ui-form-cancel";
+pub const FORM_WHEN: &str = "ui-form-when";
+pub const FORM_WHEN_NOW: &str = "ui-form-when-now";
+pub const FORM_WHEN_DATE: &str = "ui-form-when-date";
+pub const FORM_DATE_LABEL: &str = "ui-form-date-label";
+pub const FORM_PAUSED_NOTE: &str = "ui-form-paused-note";
+pub const FORM_PAUSE_AT_IMPACT: &str = "ui-form-pause-at-impact";
+
+// Formulaires d'événement : champs (U3c)
+pub const FORM_MASS: &str = "ui-form-mass";
+pub const FORM_RADIUS: &str = "ui-form-radius";
+pub const FORM_POSITION: &str = "ui-form-position";
+pub const FORM_VELOCITY: &str = "ui-form-velocity";
+pub const FORM_NAME: &str = "ui-form-name";
+pub const FORM_KIND: &str = "ui-form-kind";
+pub const FORM_FRAME: &str = "ui-form-frame";
+pub const FORM_FRAME_PRIMARY: &str = "ui-form-frame-primary";
+pub const FORM_FRAME_BARYCENTRIC: &str = "ui-form-frame-barycentric";
+pub const FORM_RADIUS_LAW: &str = "ui-form-radius-law";
+pub const FORM_RADIUS_LAW_HINT: &str = "ui-form-radius-law-hint";
+pub const FORM_RADIUS_LAW_DEFAULT: &str = "ui-form-radius-law-default";
+pub const FORM_RADIUS_LAW_CONSTANT_DENSITY: &str = "ui-form-radius-law-constant-density";
+pub const FORM_RADIUS_LAW_CONSTANT_RADIUS: &str = "ui-form-radius-law-constant-radius";
+pub const FORM_RADIUS_LAW_STELLAR: &str = "ui-form-radius-law-stellar";
+pub const FORM_SPAWN_KIND_METEOR: &str = "ui-form-spawn-kind-meteor";
+pub const FORM_SPAWN_KIND_ASTEROID: &str = "ui-form-spawn-kind-asteroid";
+pub const FORM_SPAWN_KIND_PLANET: &str = "ui-form-spawn-kind-planet";
+pub const FORM_SPAWN_KIND_STAR: &str = "ui-form-spawn-kind-star";
+pub const FORM_TRAJECTORY: &str = "ui-form-trajectory";
+pub const FORM_TRAJECTORY_FREE: &str = "ui-form-trajectory-free";
+pub const FORM_TRAJECTORY_RELATIVE: &str = "ui-form-trajectory-relative";
+pub const FORM_TRAJECTORY_AIMED: &str = "ui-form-trajectory-aimed";
+pub const FORM_REFERENCE: &str = "ui-form-reference";
+pub const FORM_AIM_TARGET: &str = "ui-form-aim-target";
+pub const FORM_AIM_IMPACT_DATE: &str = "ui-form-aim-impact-date";
+pub const FORM_AIM_SPEED: &str = "ui-form-aim-speed";
+pub const FORM_AIM_DIRECTION: &str = "ui-form-aim-direction";
+pub const FORM_AIM_IMPACT_PARAMETER: &str = "ui-form-aim-impact-parameter";
+/// Arguments : degrees.
+pub const FORM_AIM_ANGLE: &str = "ui-form-aim-angle";
+pub const FORM_AIM_AZIMUTH: &str = "ui-form-aim-azimuth";
+/// Arguments : value (nombre relu, déjà formaté).
+pub const FORM_READBACK: &str = "ui-form-readback";
+/// Arguments : value (déjà formaté).
+pub const FORM_READBACK_SOLAR_MASS: &str = "ui-form-readback-solar-mass";
+pub const FORM_FIDELITY_REGION: &str = "ui-form-fidelity-region";
+pub const FORM_FIDELITY_LEVEL: &str = "ui-form-fidelity-level";
+pub const FORM_FIDELITY_ADVANCED: &str = "ui-form-fidelity-advanced";
+pub const FORM_FIDELITY_HINT: &str = "ui-form-fidelity-hint";
+
+// Formulaires d'événement : indications et refus (U3c)
+pub const FORM_HINT_TEST_MASS: &str = "ui-form-hint-test-mass";
+pub const FORM_HINT_MASSIVE: &str = "ui-form-hint-massive";
+/// Arguments : min, max (masses solaires, de `EventLimits::star_domain_solar`).
+pub const FORM_STAR_OUT_OF_DOMAIN: &str = "ui-form-star-out-of-domain";
+pub const FORM_NOTHING_CHANGED: &str = "ui-form-nothing-changed";
+pub const FORM_ERROR_NUMBER: &str = "ui-form-error-number";
+pub const FORM_ERROR_MASS_POSITIVE: &str = "ui-form-error-mass-positive";
+pub const FORM_ERROR_RADIUS_POSITIVE: &str = "ui-form-error-radius-positive";
+/// Arguments : max.
+pub const FORM_ERROR_MASS_MAX: &str = "ui-form-error-mass-max";
+/// Arguments : max.
+pub const FORM_ERROR_RADIUS_MAX: &str = "ui-form-error-radius-max";
+/// Arguments : max.
+pub const FORM_ERROR_POSITION_MAX: &str = "ui-form-error-position-max";
+/// Arguments : max.
+pub const FORM_ERROR_SPEED_MAX: &str = "ui-form-error-speed-max";
+/// Arguments : min.
+pub const FORM_ERROR_MASS_MIN_MASSIVE: &str = "ui-form-error-mass-min-massive";
+pub const FORM_ERROR_NAME_EMPTY: &str = "ui-form-error-name-empty";
+/// Arguments : max.
+pub const FORM_ERROR_NAME_TOO_LONG: &str = "ui-form-error-name-too-long";
+/// Arguments : min, max.
+pub const FORM_ERROR_IMPACT_PARAMETER: &str = "ui-form-error-impact-parameter";
+/// Arguments : span (durée déjà formatée).
+pub const FORM_ERROR_IMPACT_WINDOW: &str = "ui-form-error-impact-window";
+pub const FORM_ERROR_DIRECTION_ZERO: &str = "ui-form-error-direction-zero";
+pub const FORM_ERROR_NO_TARGET: &str = "ui-form-error-no-target";
 pub const ALL: &[&str] = &[
     LANG_LABEL,
     LANG_EN,
@@ -269,6 +439,136 @@ pub const ALL: &[&str] = &[
     CREDITS_TITLE,
     CREDITS_MISSING,
     CREDITS_CLOSE,
+    MODEL_IMPACT_GEOMETRY,
+    MODEL_IMPACT_ENERGY_REDUCED_MASS,
+    MODEL_COLLINS_2005_CRATER,
+    MODEL_LEINHARDT_STEWART_2012_REGIME,
+    MODEL_ROCHE_FLUID_MURRAY_DERMOTT_1999,
+    MODEL_IMPACT_PERFECT_MERGE,
+    MODEL_TIDAL_ENTRY_GEOMETRY,
+    EVENT_KIND_MODIFY_BODY,
+    EVENT_KIND_SPAWN_BODY,
+    EVENT_KIND_REMOVE_BODY,
+    EVENT_KIND_SET_FIDELITY,
+    EVENT_KIND_IMPACT,
+    EVENT_KIND_TIDAL_WARNING,
+    EVENTS_BUTTON,
+    EVENTS_BUTTON_HINT,
+    EVENTS_TITLE,
+    EVENTS_TAB_CREATE,
+    EVENTS_TAB_JOURNAL,
+    EVENTS_CLOSE,
+    EVENTS_CREATE_PICK,
+    EVENT_DATE_PAST,
+    EVENT_ORIGIN_USER,
+    EVENT_ORIGIN_SIMULATION,
+    EVENT_STATUS_SCHEDULED,
+    EVENT_STATUS_APPLIED,
+    EVENT_STATUS_SKIPPED,
+    JOURNAL_TITLE,
+    JOURNAL_EMPTY,
+    JOURNAL_COL_NUMBER,
+    JOURNAL_COL_DATE,
+    JOURNAL_COL_KIND,
+    JOURNAL_COL_OBJECT,
+    JOURNAL_COL_ORIGIN,
+    JOURNAL_COL_STATUS,
+    JOURNAL_CANCEL,
+    JOURNAL_CANCEL_HINT,
+    JOURNAL_CANCEL_CAUSE_HINT,
+    JOURNAL_REPORT,
+    JOURNAL_GOTO,
+    JOURNAL_SKIP_REASON,
+    JOURNAL_RAW_REASON,
+    JOURNAL_OBJECT_PAIR,
+    JOURNAL_TIDAL_GROUP,
+    JOURNAL_GROUP_EXPAND,
+    JOURNAL_GROUP_COLLAPSE,
+    REPORT_CLOSE,
+    REPORT_EVENT,
+    REPORT_COL_QUANTITY,
+    REPORT_COL_VALUE,
+    REPORT_COL_SOURCE,
+    REPORT_WARNINGS,
+    REPORT_NO_ITEMS,
+    REPORT_SOURCES,
+    NOTICE_VIEW_REPORT,
+    NOTICE_EVENT_WARNINGS,
+    NOTICE_TIDAL_GROUP,
+    ROW_LUMINOSITY,
+    ROW_TEMPERATURE,
+    INSPECTOR_MODIFY,
+    INSPECTOR_REMOVE,
+    INSPECTOR_AIM,
+    FORM_TITLE_MODIFY,
+    FORM_TITLE_SPAWN,
+    FORM_TITLE_REMOVE,
+    FORM_TITLE_FIDELITY,
+    FORM_APPLY,
+    FORM_CREATE,
+    FORM_REMOVE,
+    FORM_CANCEL,
+    FORM_WHEN,
+    FORM_WHEN_NOW,
+    FORM_WHEN_DATE,
+    FORM_DATE_LABEL,
+    FORM_PAUSED_NOTE,
+    FORM_PAUSE_AT_IMPACT,
+    FORM_MASS,
+    FORM_RADIUS,
+    FORM_POSITION,
+    FORM_VELOCITY,
+    FORM_NAME,
+    FORM_KIND,
+    FORM_FRAME,
+    FORM_FRAME_PRIMARY,
+    FORM_FRAME_BARYCENTRIC,
+    FORM_RADIUS_LAW,
+    FORM_RADIUS_LAW_HINT,
+    FORM_RADIUS_LAW_DEFAULT,
+    FORM_RADIUS_LAW_CONSTANT_DENSITY,
+    FORM_RADIUS_LAW_CONSTANT_RADIUS,
+    FORM_RADIUS_LAW_STELLAR,
+    FORM_SPAWN_KIND_METEOR,
+    FORM_SPAWN_KIND_ASTEROID,
+    FORM_SPAWN_KIND_PLANET,
+    FORM_SPAWN_KIND_STAR,
+    FORM_TRAJECTORY,
+    FORM_TRAJECTORY_FREE,
+    FORM_TRAJECTORY_RELATIVE,
+    FORM_TRAJECTORY_AIMED,
+    FORM_REFERENCE,
+    FORM_AIM_TARGET,
+    FORM_AIM_IMPACT_DATE,
+    FORM_AIM_SPEED,
+    FORM_AIM_DIRECTION,
+    FORM_AIM_IMPACT_PARAMETER,
+    FORM_AIM_ANGLE,
+    FORM_AIM_AZIMUTH,
+    FORM_READBACK,
+    FORM_READBACK_SOLAR_MASS,
+    FORM_FIDELITY_REGION,
+    FORM_FIDELITY_LEVEL,
+    FORM_FIDELITY_ADVANCED,
+    FORM_FIDELITY_HINT,
+    FORM_HINT_TEST_MASS,
+    FORM_HINT_MASSIVE,
+    FORM_STAR_OUT_OF_DOMAIN,
+    FORM_NOTHING_CHANGED,
+    FORM_ERROR_NUMBER,
+    FORM_ERROR_MASS_POSITIVE,
+    FORM_ERROR_RADIUS_POSITIVE,
+    FORM_ERROR_MASS_MAX,
+    FORM_ERROR_RADIUS_MAX,
+    FORM_ERROR_POSITION_MAX,
+    FORM_ERROR_SPEED_MAX,
+    FORM_ERROR_MASS_MIN_MASSIVE,
+    FORM_ERROR_NAME_EMPTY,
+    FORM_ERROR_NAME_TOO_LONG,
+    FORM_ERROR_IMPACT_PARAMETER,
+    FORM_ERROR_IMPACT_WINDOW,
+    FORM_ERROR_DIRECTION_ZERO,
+    FORM_ERROR_NO_TARGET,
 ];
 
 #[cfg(test)]

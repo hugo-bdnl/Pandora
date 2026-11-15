@@ -128,3 +128,153 @@ ui-credits-button = Crédits
 ui-credits-title = Crédits et licences
 ui-credits-missing = Le fichier des crédits est absent ou vide.
 ui-credits-close = Fermer
+
+# Modèles de calcul des rapports d'événement (U3b)
+ui-model-impact-geometry = Géométrie de l'impact (positions et vitesses relatives)
+ui-model-impact-energy-reduced-mass = Énergie cinétique à masse réduite
+ui-model-collins-2005-crater = Loi de cratère de Collins et al. (2005)
+ui-model-leinhardt-stewart-2012-regime = Régime de collision de Leinhardt et Stewart (2012)
+ui-model-roche-fluid-murray-dermott-1999 = Limite de Roche fluide (Murray et Dermott 1999)
+ui-model-impact-perfect-merge = Fusion parfaite des deux corps
+ui-model-tidal-entry-geometry = Géométrie à l'entrée sous la limite de Roche
+
+# Types d'événement (U3b), un libellé par `EventKind` de `content`
+ui-event-kind-modify-body = Modification d'un corps
+ui-event-kind-spawn-body = Création d'un corps
+ui-event-kind-remove-body = Suppression d'un corps
+ui-event-kind-set-fidelity = Changement de fidélité
+ui-event-kind-impact = Impact
+ui-event-kind-tidal-warning = Rupture par marée (avertissement)
+
+# Événements : bouton, panneau, date, origine et statut (U3a, U3e)
+ui-events-button = Événements
+ui-events-button-hint = Créer, modifier ou supprimer un corps, et consulter le journal
+ui-events-title = Événements
+ui-events-tab-create = Créer
+ui-events-tab-journal = Journal
+ui-events-close = Fermer
+ui-events-create-pick = Choisissez un type d'événement.
+ui-event-date-past = La date de l'événement précède la date affichée : un événement ne peut pas changer le passé.
+ui-event-origin-user = Utilisateur
+ui-event-origin-simulation = Simulation
+ui-event-status-scheduled = Planifié
+ui-event-status-applied = Appliqué
+ui-event-status-skipped = Ignoré
+
+# Journal des événements (U3e)
+ui-journal-title = Journal des événements
+ui-journal-empty = Aucun événement pour l'instant.
+ui-journal-col-number = N°
+ui-journal-col-date = Date (UTC)
+ui-journal-col-kind = Type
+ui-journal-col-object = Objet
+ui-journal-col-origin = Origine
+ui-journal-col-status = Statut
+ui-journal-cancel = Annuler
+ui-journal-cancel-hint = Annule cet événement : la simulation est recalculée sans lui.
+ui-journal-cancel-cause-hint = Conséquence de la simulation : annulez l'événement qui l'a causée.
+ui-journal-report = Voir le rapport
+ui-journal-goto = Aller à
+ui-journal-skip-reason = Ignoré : { $reason }
+ui-journal-raw-reason = Détail : { $reason }
+ui-journal-object-pair = { $first } et { $second }
+ui-journal-tidal-group = Rupture par marée non simulée : { $body } sous la limite de Roche de { $primary } (entrées : { $count }, dernière le { $date } UTC)
+ui-journal-group-expand = Afficher les entrées
+ui-journal-group-collapse = Masquer les entrées
+
+# Rapport d'événement (U3f)
+ui-report-close = Fermer
+ui-report-event = Événement { $event }, le { $date } UTC
+ui-report-col-quantity = Grandeur
+ui-report-col-value = Valeur
+ui-report-col-source = Source
+ui-report-warnings = Mentions
+ui-report-no-items = Aucune grandeur dans ce rapport.
+ui-report-sources = Détail des sources
+
+# Notices d'événement (U3f)
+ui-notice-view-report = Voir le rapport
+ui-notice-event-warnings = Événement { $event } : { $warnings }
+ui-notice-tidal-group = Rupture par marée non simulée : { $body } sous la limite de Roche de { $primary } (entrées : { $count }, dernière le { $date } UTC)
+
+# Panneau du corps : grandeurs et boutons d'événement (U3f)
+ui-row-luminosity = Luminosité
+ui-row-temperature = Température effective
+ui-inspector-modify = Modifier…
+ui-inspector-remove = Supprimer…
+ui-inspector-aim = Viser ce corps…
+
+# Formulaires d'événement : titres, actions, moment (U3c)
+ui-form-title-modify = Modifier { $name }
+ui-form-title-spawn = Créer un corps
+ui-form-title-remove = Supprimer { $name }
+ui-form-title-fidelity = Fidélité de la région
+ui-form-apply = Appliquer
+ui-form-create = Créer
+ui-form-remove = Supprimer
+ui-form-cancel = Annuler
+ui-form-when = Quand
+ui-form-when-now = Maintenant
+ui-form-when-date = À la date
+ui-form-date-label = Date (UTC)
+ui-form-paused-note = Le temps est en pause pendant la saisie.
+ui-form-pause-at-impact = Mettre en pause à l'impact
+
+# Formulaires d'événement : champs (U3c)
+ui-form-mass = Masse
+ui-form-radius = Rayon
+ui-form-position = Position
+ui-form-velocity = Vitesse
+ui-form-name = Nom
+ui-form-kind = Type
+ui-form-frame = Repère
+ui-form-frame-primary = Relatif au primaire
+ui-form-frame-barycentric = Barycentrique de la région
+ui-form-radius-law = Loi de rayon
+ui-form-radius-law-hint = Rayon du corps après un changement de masse
+ui-form-radius-law-default = Par défaut
+ui-form-radius-law-constant-density = Densité constante
+ui-form-radius-law-constant-radius = Rayon constant
+ui-form-radius-law-stellar = Relation stellaire
+ui-form-spawn-kind-meteor = Météore
+ui-form-spawn-kind-asteroid = Astéroïde
+ui-form-spawn-kind-planet = Planète
+ui-form-spawn-kind-star = Étoile
+ui-form-trajectory = Trajectoire
+ui-form-trajectory-free = Libre (barycentrique)
+ui-form-trajectory-relative = Relative à un corps
+ui-form-trajectory-aimed = Visée sur un corps
+ui-form-reference = Corps de référence
+ui-form-aim-target = Cible
+ui-form-aim-impact-date = Date de l'impact (UTC)
+ui-form-aim-speed = Vitesse d'impact
+ui-form-aim-direction = Direction d'arrivée
+ui-form-aim-impact-parameter = Paramètre d'impact
+ui-form-aim-angle = angle ≈ { $degrees }°
+ui-form-aim-azimuth = Azimut
+ui-form-readback = = { $value }
+ui-form-readback-solar-mass = = { $value } M☉
+ui-form-fidelity-region = Région
+ui-form-fidelity-level = Niveau
+ui-form-fidelity-advanced = Avancé
+ui-form-fidelity-hint = Analytique : coniques de Kepler, sans interaction entre planètes. Figé : les corps restent à leur dernier état. L'événement s'annule comme les autres.
+
+# Formulaires d'événement : indications et refus (U3c)
+ui-form-hint-test-mass = Masse-test : sans gravité en E1.1 ; la masse sert au bilan d'impact.
+ui-form-hint-massive = Corps massif : il exerce sa gravité sur les autres corps.
+ui-form-star-out-of-domain = Hors du domaine de { $min } à { $max } M☉ : valeurs extrapolées.
+ui-form-nothing-changed = Aucun champ n'a changé.
+ui-form-error-number = Valeur numérique attendue.
+ui-form-error-mass-positive = La masse doit être strictement positive.
+ui-form-error-radius-positive = Le rayon doit être strictement positif.
+ui-form-error-mass-max = La masse dépasse la borne physique ({ $max } kg).
+ui-form-error-radius-max = Le rayon dépasse la borne physique ({ $max } m).
+ui-form-error-position-max = La position dépasse la borne physique ({ $max } m).
+ui-form-error-speed-max = La vitesse dépasse la borne physique ({ $max } m/s).
+ui-form-error-mass-min-massive = Un corps massif doit peser au moins { $min } kg.
+ui-form-error-name-empty = Le nom ne peut pas être vide.
+ui-form-error-name-too-long = Le nom dépasse { $max } caractères.
+ui-form-error-impact-parameter = Le paramètre d'impact doit être compris entre { $min } et { $max }.
+ui-form-error-impact-window = L'impact doit tomber après le départ, au plus { $span } plus tard.
+ui-form-error-direction-zero = La direction d'arrivée ne peut pas être nulle.
+ui-form-error-no-target = Aucun corps n'est sélectionné.

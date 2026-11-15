@@ -130,7 +130,10 @@ fn ef44_badges_for_created_estimated_generated_and_speculative() {
 
     let en = catalog(Lang::En);
     assert!(detail(&created, &scene, &en).contains("event 7"));
-    assert!(detail(&estimated, &scene, &en).contains("impact-geometry"));
+    assert!(
+        detail(&estimated, &scene, &en).contains("Impact geometry"),
+        "libellé traduit du modèle (clé ui-model-impact-geometry, U3b)"
+    );
     let generated_text = detail(&generated, &scene, &en);
     assert!(generated_text.contains("424242"), "{generated_text}");
     assert!(generated_text.contains("procgen-disk"));
