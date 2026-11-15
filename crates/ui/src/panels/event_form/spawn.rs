@@ -26,7 +26,7 @@ pub const AIM_DEFAULT_DIRECTION: [f64; 3] = [0.3, -0.5, 0.8];
 pub const AIM_DEFAULT_IMPACT_PARAMETER: f64 = 0.7071;
 pub const AIM_DEFAULT_AZIMUTH_RAD: f64 = 1.0;
 /// Cible du tir quand rien n'est sélectionné : la Lune (nom anglais de `data/bodies/bodies.json`).
-const DEFAULT_AIM_TARGET_NAME: &str = "Moon";
+pub(crate) const DEFAULT_AIM_TARGET_NAME: &str = "Moon";
 const DAY_S: f64 = 86_400.0;
 const ANGLE_DECIMALS: usize = 1;
 const SOLAR_DECIMALS: usize = 3;

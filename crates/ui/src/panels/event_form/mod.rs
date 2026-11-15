@@ -23,8 +23,9 @@ use pandora_i18n::Catalog;
 use pandora_model::{EventId, ObjectId, Selection};
 
 use crate::command::UiCommand;
+use crate::demo::fresh_notices;
 use crate::event_index::EventIndex;
-use crate::ui::UiView;
+use crate::ui::{HostNoticeView, NoticeSeverity, UiView};
 
 pub use number::parse_number;
 pub use refusal::{Field, FormRefusal, Reason};
@@ -79,7 +80,8 @@ pub enum Form {
 ///
 /// Revue U3, M2 : la surveillance naît « en attente » ; elle est reliée à l'événement `spawn-body` du journal (retrouvé
 /// par son nom et sa date) quand l'hôte l'a accepté, et retirée si l'événement est refusé (jamais au journal),
-/// ignoré, annulé ou perdu par un saut. Seule une surveillance reliée met le temps en pause.
+/// ignoré, annulé ou perdu par un saut, ou si l'hôte répond `Rejected` (A-37). Seule une surveillance reliée met le
+/// temps en pause.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImpactWatch {
     /// Nom saisi du corps créé.
@@ -92,12 +94,8 @@ pub struct ImpactWatch {
     pub event: Option<EventId>,
     /// Événements `spawn-body` de même nom déjà au journal à la création : jamais reliés.
     existing: BTreeSet<EventId>,
-    /// Images écoulées sans événement trouvé.
-    waited_frames: u32,
 }
 
-/// Images d'attente de l'hôte avant de tenir un tir pour refusé (la commande se joue à l'image suivante).
-const PENDING_GRACE_FRAMES: u32 = 180;
 /// Écart maximal, en secondes, entre la date demandée et l'époque de l'événement retrouvé (« maintenant » se joue à
 /// l'instant du monde, qui peut avoir avancé de quelques images).
 const LINK_TOLERANCE_S: f64 = 86_400.0;
@@ -111,7 +109,6 @@ impl ImpactWatch {
             spawn_epoch_tdb_s,
             event: None,
             existing: BTreeSet::new(),
-            waited_frames: 0,
         }
     }
 
@@ -168,13 +165,9 @@ impl ImpactWatch {
                     claimed.insert(id);
                     alive(id).then(|| self.linked(id))
                 }
-                None => {
-                    let waited_frames = self.waited_frames + 1;
-                    (waited_frames <= PENDING_GRACE_FRAMES).then_some(Self {
-                        waited_frames,
-                        ..self
-                    })
-                }
+                // A-37 : une surveillance en attente le reste (un rejeu de plusieurs secondes précède parfois
+                // l'événement) ; seuls un `Rejected`, `Imported` ou `GameLoaded` la retirent.
+                None => Some(self),
             },
         }
     }
@@ -198,6 +191,8 @@ pub struct FormState {
     pause: PauseTracking,
     watches: Vec<ImpactWatch>,
     refusal: Option<FormRefusal>,
+    /// Notices de l'image précédente : sert à reconnaître un `Rejected` arrivé depuis (A-37).
+    seen_notices: Vec<HostNoticeView>,
 }
 
 fn build(request: FormRequest, view: &UiView<'_>, catalog: &Catalog) -> Option<Form> {
@@ -238,6 +233,11 @@ impl FormState {
     /// leurs événements n'existent plus (A-37).
     pub fn clear_watches(&mut self) {
         self.watches.clear();
+    }
+
+    /// Ajoute une surveillance d'impact construite hors du formulaire (tir du directeur de démonstration, A-37).
+    pub(crate) fn add_watch(&mut self, watch: ImpactWatch) {
+        self.watches.push(watch);
     }
 
     /// Dernier refus local, affiché dans la fenêtre.
@@ -343,6 +343,14 @@ impl FormState {
     /// Relie chaque surveillance d'impact à son événement `spawn-body` et purge celles que l'hôte a refusées, ignorées
     /// ou perdues (annulation, saut confirmé). À appeler une fois par image (revue U3, M2).
     pub fn track_watches(&mut self, view: &UiView<'_>, index: &EventIndex) {
+        // A-37 : un refus de l'hôte arrivé depuis l'image précédente retire les surveillances encore en attente.
+        let rejected = fresh_notices(&self.seen_notices, view.notices)
+            .iter()
+            .any(is_rejection);
+        self.seen_notices = view.notices.to_vec();
+        if rejected {
+            self.watches.retain(|w| w.event.is_some());
+        }
         let mut claimed: BTreeSet<EventId> = self.watches.iter().filter_map(|w| w.event).collect();
         let watches = std::mem::take(&mut self.watches);
         self.watches = watches
@@ -386,25 +394,9 @@ impl FormState {
             paused_by_form: self.pause.paused_by_form,
         };
         if let Some(Form::Spawn(state)) = &self.form
-            && state.trajectory == spawn::TrajectoryChoice::Aimed
-            && state.pause_at_impact
+            && let Some(watch) = watch_of(state, &submission, view)
         {
-            let name = state.name.trim();
-            let existing = view
-                .event_log
-                .iter()
-                .filter(|e| e.kind.0 == kinds::SPAWN_BODY)
-                .filter(|e| e.payload.get("name").and_then(|n| n.as_str()) == Some(name))
-                .map(|e| e.id)
-                .collect();
-            self.watches.push(
-                ImpactWatch::new(
-                    name,
-                    when::departure_tdb_s(submission.timing, view),
-                    submission.payload["trajectory"]["impact_epoch_tdb_s"].as_f64(),
-                )
-                .excluding(existing),
-            );
+            self.watches.push(watch);
         }
         let commands = submission.into_commands(NOW_POLICY, pause);
         self.form = None;
@@ -412,6 +404,63 @@ impl FormState {
         self.pause = PauseTracking::default();
         Ok(commands)
     }
+}
+
+/// Surveillance d'impact d'un tir visé dont la case « Mettre en pause à l'impact » est cochée.
+fn watch_of(
+    state: &spawn::SpawnState,
+    submission: &Submission,
+    view: &UiView<'_>,
+) -> Option<ImpactWatch> {
+    if state.trajectory != spawn::TrajectoryChoice::Aimed || !state.pause_at_impact {
+        return None;
+    }
+    let name = state.name.trim();
+    let existing = view
+        .event_log
+        .iter()
+        .filter(|e| e.kind.0 == kinds::SPAWN_BODY)
+        .filter(|e| e.payload.get("name").and_then(|n| n.as_str()) == Some(name))
+        .map(|e| e.id)
+        .collect();
+    Some(
+        ImpactWatch::new(
+            name,
+            when::departure_tdb_s(submission.timing, view),
+            submission.payload["trajectory"]["impact_epoch_tdb_s"].as_f64(),
+        )
+        .excluding(existing),
+    )
+}
+
+/// Notice de refus de l'hôte (`HostNotice::Rejected`) : avertissement sans événement ni rapport.
+fn is_rejection(notice: &HostNoticeView) -> bool {
+    notice.severity == NoticeSeverity::Warning && notice.event.is_none() && notice.report.is_none()
+}
+
+/// Le tir du bouton « Tirer » (A-37) : formulaire de tir visé sur `target`, préréglage météore, nom par défaut dans la
+/// langue de `catalog`, impact dans `impact_days` jours, même validation et mêmes commandes que `FormState::submit`.
+/// Rend la commande et la surveillance d'impact que le formulaire enregistrerait. Le temps doit être en pause.
+pub fn aimed_shot(
+    view: &UiView<'_>,
+    catalog: &Catalog,
+    target: ObjectId,
+    impact_days: f64,
+) -> Result<(UiCommand, ImpactWatch), FormRefusal> {
+    let state = spawn::SpawnState {
+        impact_days: format!("{impact_days}"),
+        ..spawn::SpawnState::aimed_at(view, target).with_default_name(catalog)
+    };
+    let submission = spawn::submission(&state, view)?;
+    let watch = watch_of(&state, &submission, view)
+        .ok_or_else(|| FormRefusal::new(Field::Form, Reason::NothingChanged))?;
+    let pause = PauseInfo {
+        running: !view.paused,
+        paused_by_form: false,
+    };
+    let [command] = <[UiCommand; 1]>::try_from(submission.into_commands(NOW_POLICY, pause))
+        .map_err(|_| FormRefusal::new(Field::Form, Reason::PauseForState))?;
+    Ok((command, watch))
 }
 
 /// Fenêtre du formulaire ouvert (U3c) : ouvre une demande en attente, dessine, rend les commandes.

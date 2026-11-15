@@ -224,6 +224,12 @@ impl Ui {
         self.form.clear_watches();
     }
 
+    /// Démarre le directeur de démonstration : ce que fait la commande `PlayDemo` (menu « Fichier »). `app` charge la
+    /// partie de démonstration ; le directeur attend `GameLoaded`.
+    pub fn play_demo(&mut self) {
+        self.demo = Some(DemoDirector::started());
+    }
+
     /// Une démonstration est-elle en cours ?
     pub fn demo_running(&self) -> bool {
         self.demo.is_some()
@@ -273,10 +279,9 @@ impl Ui {
         self.form.track_watches(view, &self.events);
         commands.extend(event_form::show(ctx, &mut self.form, view, &self.catalog));
         // Q4 : pause quand la date affichée atteint l'impact d'un corps créé avec la case cochée.
-        commands.extend(
-            self.reports
-                .pause_at_impact(self.form.impact_watches(), view),
-        );
+        let impact_pause = self
+            .reports
+            .pause_at_impact(self.form.impact_watches(), view);
         // EF-20 : un objet qui a quitté `ObjectStore` n'est plus sélectionné.
         if inspector::selection_is_stale(view) {
             commands.push(UiCommand::Select(None));
@@ -297,7 +302,9 @@ impl Ui {
                 &self.catalog,
             );
         }
+        // La pause à l'impact est une commande de l'interface, pas de l'utilisateur : elle n'interrompt pas la démo.
         let demo_commands = self.demo_step(ctx, view, &commands);
+        commands.extend(impact_pause);
         commands.extend(demo_commands);
         self.retire_stale_confirmations(&commands, view);
         commands
@@ -313,7 +320,7 @@ impl Ui {
         user: &[UiCommand],
     ) -> Vec<UiCommand> {
         if user.contains(&UiCommand::PlayDemo) {
-            self.demo = Some(DemoDirector::started());
+            self.play_demo();
         } else if DemoDirector::interrupted_by(user) {
             self.demo = None;
         }
@@ -327,10 +334,15 @@ impl Ui {
             index: &self.events,
             camera_arrived: view.camera_arrived,
             wall_dt_s: f64::from(ctx.input(|i| i.unstable_dt)),
+            catalog: &self.catalog,
+            report_open: self.reports.open_event(),
         };
-        // La surveillance d'impact rendue par le directeur est branchée par U4e (`add_watch`, A-37).
-        let (next, commands, _watch) = director.step(&input);
+        let (next, commands, watch) = director.step(&input);
         self.demo = next;
+        // A-37 : le tir du directeur est surveillé comme celui du formulaire (pause à l'impact).
+        if let Some(watch) = watch {
+            self.form.add_watch(watch);
+        }
         commands
     }
 
