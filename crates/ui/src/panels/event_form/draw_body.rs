@@ -195,7 +195,10 @@ pub fn spawn(
     ui.horizontal(|ui| {
         ui.label(&model.trajectory_label);
         for (choice, label) in &model.trajectories {
-            ui.radio_value::<TrajectoryChoice>(&mut state.trajectory, *choice, label);
+            if ui.radio(state.trajectory == *choice, label).clicked() && state.trajectory != *choice
+            {
+                state.set_trajectory(*choice);
+            }
         }
     });
     match state.trajectory {
@@ -218,7 +221,9 @@ pub fn spawn(
         TrajectoryChoice::Aimed => aim_fields(ui, pane, state, &model, view, catalog),
     }
     ui.separator();
-    ui.checkbox(&mut state.pause_at_impact, &model.pause_at_impact_label);
+    if state.trajectory == TrajectoryChoice::Aimed {
+        ui.checkbox(&mut state.pause_at_impact, &model.pause_at_impact_label);
+    }
     when_section(ui, pane, &mut state.when, view, catalog);
 }
 

@@ -16,7 +16,7 @@ use super::input;
 use super::kinds;
 use super::number::{parse_number, prefill, readback};
 use super::refusal::{Field, FormRefusal, Reason};
-use super::when::{self, PauseInfo, Submission, WhenState};
+use super::when::{self, PauseInfo, Submission, WhenMode, WhenState};
 
 /// Identifiant de la catégorie des étoiles (`content::categories::Star`) : seule celle-ci admet la relation stellaire.
 const STAR_CATEGORY: &str = "star";
@@ -89,6 +89,8 @@ pub struct ModifyState {
     pub frame: FrameChoice,
     pub when: WhenState,
     initial: Initial,
+    /// L'utilisateur a choisi le repère à la main : un nouveau préremplissage le garde.
+    frame_chosen: bool,
 }
 
 /// L'objet visé et ce que la vue sait de lui.
@@ -186,7 +188,34 @@ impl ModifyState {
             frame,
             when: WhenState::default(),
             initial,
+            frame_chosen: false,
         })
+    }
+
+    /// Un champ, ou la loi de rayon, a été touché par l'utilisateur.
+    fn touched(&self) -> bool {
+        self.mass_changed()
+            || self.radius_changed()
+            || self.state_changed()
+            || self.law != LawChoice::Default
+    }
+
+    /// Formulaire prérempli de nouveau avec les valeurs de `view`, tant qu'aucun champ n'a été touché ; sinon une copie
+    /// inchangée. À l'ouverture, le temps défilait encore : l'état lu n'était pas celui de l'instant figé par la pause
+    /// (revue U3, M4). La date choisie et le repère choisi sont gardés.
+    pub fn reprefilled(&self, view: &UiView<'_>) -> Self {
+        if self.touched() {
+            return self.clone();
+        }
+        let Some(mut fresh) = Self::new(view, self.object) else {
+            return self.clone();
+        };
+        fresh.when = self.when.clone();
+        if self.frame_chosen {
+            fresh.set_frame(view, self.frame);
+            fresh.frame_chosen = true;
+        }
+        fresh
     }
 
     /// Change de repère de saisie : position et vitesse sont préremplies de nouveau dans ce repère.
@@ -202,6 +231,7 @@ impl ModifyState {
             return;
         };
         self.frame = frame;
+        self.frame_chosen = true;
         self.position = position.clone();
         self.velocity = velocity.clone();
         self.initial.position = position;
@@ -259,7 +289,7 @@ pub struct ModifyModel {
     pub hints: Vec<String>,
     /// Aperçu « hors domaine » d'une masse d'étoile (EF-19) ; ne bloque pas.
     pub out_of_domain: Option<String>,
-    /// Pourquoi position et vitesse sont inactives.
+    /// Pourquoi position et vitesse sont inactives (état approximatif, ou événement daté).
     pub state_note: Option<String>,
     pub apply_label: String,
     pub cancel_label: String,
@@ -363,7 +393,9 @@ pub fn model(state: &ModifyState, view: &UiView<'_>, catalog: &Catalog) -> Modif
         |t| display_name(t.object, catalog),
     );
     let massive = found.as_ref().is_none_or(Target::massive);
-    let state_active = found.as_ref().is_some_and(Target::state_active);
+    // B1 : un événement daté remplace l'état complet ; position et vitesse ne se modifient qu'en mode « maintenant ».
+    let dated = state.when.mode == WhenMode::Date;
+    let state_active = found.as_ref().is_some_and(Target::state_active) && !dated;
     let is_star = found.as_ref().is_some_and(|t| t.is_star);
     let mass_reading = if is_star {
         solar_reading(&state.mass, limits.solar_mass_kg, catalog)
@@ -456,10 +488,14 @@ pub fn model(state: &ModifyState, view: &UiView<'_>, catalog: &Catalog) -> Modif
         out_of_domain: found
             .as_ref()
             .and_then(|t| out_of_domain(state, t, view, catalog)),
-        state_note: found
-            .as_ref()
-            .is_some_and(|t| t.state.is_some() && !t.exact)
-            .then(|| catalog.tr(ui::STATE_APPROXIMATE, &[])),
+        state_note: if dated {
+            Some(catalog.tr(ui::FORM_STATE_NOW_ONLY, &[]))
+        } else {
+            found
+                .as_ref()
+                .is_some_and(|t| t.state.is_some() && !t.exact)
+                .then(|| catalog.tr(ui::STATE_APPROXIMATE, &[]))
+        },
         apply_label: catalog.tr(ui::FORM_APPLY, &[]),
         cancel_label: catalog.tr(ui::FORM_CANCEL, &[]),
     }
@@ -521,6 +557,9 @@ pub fn submission(state: &ModifyState, view: &UiView<'_>) -> Result<Submission, 
     if state.radius_changed() {
         let value = input::radius(&state.radius, limits)?;
         properties.push(json!({ "key": keys::RADIUS, "value_si": value, "unit": Unit::M }));
+    }
+    if state.when.mode == WhenMode::Date && target.state_active() && state.state_changed() {
+        return Err(FormRefusal::new(Field::Form, Reason::StateNowOnly));
     }
     let state_json = match target.state {
         Some(selected) if target.state_active() && state.state_changed() => {

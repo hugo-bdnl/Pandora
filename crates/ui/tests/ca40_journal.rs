@@ -292,13 +292,13 @@ fn the_row_index_is_rebuilt_only_when_the_log_changes() {
     let index = index.refreshed(&view, &cat);
     assert_eq!(index.builds(), 2);
 
-    // Le curseur avance : reconstruit.
+    // Le curseur avance : réutilisé (revue U3, M1 : l'index n'en dépend pas, le statut est jugé à l'image).
     scene.events.statuses.applied = Some(EventKey::new(DAY_S, 1));
     let view = scene.view(None, None, true);
     let index = index.refreshed(&view, &cat);
-    assert_eq!(index.builds(), 3);
+    assert_eq!(index.builds(), 2);
 
     // La langue change les noms : reconstruit.
     let index = index.refreshed(&view, &catalog(Lang::Fr));
-    assert_eq!(index.builds(), 4);
+    assert_eq!(index.builds(), 3);
 }

@@ -9,12 +9,13 @@
 
 use std::collections::BTreeMap;
 
-use pandora_events::{EventEnvelope, EventOrigin};
+use pandora_events::EventOrigin;
 use pandora_i18n::keys::{ui, world};
 use pandora_i18n::{Arg, Catalog};
 use pandora_model::{EventId, ObjectId};
 
 use crate::command::UiCommand;
+use crate::event_index::{EventIndex, Pair};
 use crate::format::{shown_date, utc_text};
 use crate::names::display_name;
 use crate::panels::events::{self, journal};
@@ -26,12 +27,6 @@ pub const MAX_VISIBLE: usize = 64;
 const TDB_ARG_SUFFIX: &str = "_tdb_s";
 /// Séparateur de la liste d'avertissements d'un rapport.
 const WARNING_SEPARATOR: &str = " ; ";
-/// Type d'événement des avertissements de marée (`content::events::tidal_warning::KIND`).
-const KIND_TIDAL_WARNING: &str = "tidal-warning";
-
-/// Paire (primaire, secondaire) d'un avertissement de marée.
-type Pair = (u64, u64);
-
 /// Bouton de confirmation d'un saut refusé (D57).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ConfirmOffer {
@@ -241,39 +236,10 @@ fn report_row(
     row
 }
 
-fn tidal_pair(envelope: &EventEnvelope) -> Option<Pair> {
-    if envelope.kind.0 != KIND_TIDAL_WARNING {
-        return None;
-    }
-    let field = |name: &str| {
-        envelope
-            .payload
-            .get(name)
-            .and_then(serde_json::Value::as_u64)
-    };
-    Some((field("primary")?, field("secondary")?))
-}
-
 /// Paire de marée d'une notice de rapport dont l'événement est au journal.
-fn pair_of(notice: &HostNoticeView, view: &UiView<'_>) -> Option<Pair> {
+fn pair_of(notice: &HostNoticeView, index: &EventIndex) -> Option<Pair> {
     notice.report.as_ref()?;
-    tidal_pair(view.event_log.get(notice.event?)?)
-}
-
-/// Entrées de marée par paire à la date affichée : nombre et date de la dernière (D75). Le journal est trié par
-/// époque : la lecture s'arrête à la date affichée.
-fn tidal_entries(view: &UiView<'_>) -> BTreeMap<Pair, (usize, f64)> {
-    let mut entries: BTreeMap<Pair, (usize, f64)> = BTreeMap::new();
-    for envelope in view.event_log.iter() {
-        if envelope.epoch_tdb_s > view.t_tdb_s {
-            break;
-        }
-        if let Some(pair) = tidal_pair(envelope) {
-            let entry = entries.entry(pair).or_insert((0, envelope.epoch_tdb_s));
-            *entry = (entry.0 + 1, envelope.epoch_tdb_s);
-        }
-    }
-    entries
+    index.pair_of(notice.event?)
 }
 
 fn object_name(view: &UiView<'_>, catalog: &Catalog, id: u64) -> String {
@@ -286,16 +252,15 @@ fn object_name(view: &UiView<'_>, catalog: &Catalog, id: u64) -> String {
 fn group_row(
     pair: Pair,
     members: &[&HostNoticeView],
-    counts: &BTreeMap<Pair, (usize, f64)>,
+    index: &EventIndex,
     view: &UiView<'_>,
     catalog: &Catalog,
 ) -> NoticeRow {
     let last = members.last().copied().unwrap_or_else(|| {
         unreachable!("un groupe est créé avec sa première notice");
     });
-    let (count, last_epoch) = counts
-        .get(&pair)
-        .copied()
+    let (count, last_epoch) = index
+        .tidal_until(pair, view.t_tdb_s)
         .unwrap_or((members.len(), view.t_tdb_s));
     let date = journal::utc_text(view, last_epoch);
     let body = object_name(view, catalog, pair.1);
@@ -330,22 +295,34 @@ fn is_hidden(
     notice: &HostNoticeView,
     index: usize,
     last_report: &BTreeMap<EventId, usize>,
+    event_index: &EventIndex,
     view: &UiView<'_>,
 ) -> bool {
     let Some(event) = notice.event else {
         return false;
     };
-    let envelope = view.event_log.get(event);
+    let facts = event_index.get(event);
     if notice.report.is_some() {
-        let waiting = envelope.is_some_and(|e| e.epoch_tdb_s > view.t_tdb_s);
+        let waiting = facts.is_some_and(|e| e.epoch_tdb_s > view.t_tdb_s);
         return waiting || last_report.get(&event).is_some_and(|last| *last != index);
     }
     notice.key.0 == ui::NOTICE_EVENT_APPLIED
-        && envelope.is_some_and(|e| e.origin == EventOrigin::Simulation)
+        && facts.is_some_and(|e| e.origin == EventOrigin::Simulation)
 }
 
-/// Lignes du bandeau, la plus récente en premier, `MAX_VISIBLE` au plus. `dismissed` : notices fermées.
+/// Lignes du bandeau, la plus récente en premier, `MAX_VISIBLE` au plus. `dismissed` : notices fermées. Construit un
+/// index du journal pour l'appel ; `Ui::frame` passe l'index partagé à `rows_indexed`.
 pub fn rows(view: &UiView<'_>, dismissed: &[HostNoticeView], catalog: &Catalog) -> Vec<NoticeRow> {
+    rows_indexed(view, &EventIndex::of(view.event_log), dismissed, catalog)
+}
+
+/// Comme `rows`, avec l'index partagé du journal : aucun parcours du journal (revue U3, M1).
+pub fn rows_indexed(
+    view: &UiView<'_>,
+    event_index: &EventIndex,
+    dismissed: &[HostNoticeView],
+    catalog: &Catalog,
+) -> Vec<NoticeRow> {
     let mut last_report: BTreeMap<EventId, usize> = BTreeMap::new();
     for (index, notice) in view.notices.iter().enumerate() {
         if let (Some(_), Some(event)) = (&notice.report, notice.event) {
@@ -354,29 +331,24 @@ pub fn rows(view: &UiView<'_>, dismissed: &[HostNoticeView], catalog: &Catalog) 
     }
     let shown: Vec<usize> = visible_indices(view.notices, dismissed)
         .into_iter()
-        .filter(|&i| !is_hidden(&view.notices[i], i, &last_report, view))
+        .filter(|&i| !is_hidden(&view.notices[i], i, &last_report, event_index, view))
         .collect();
     let mut last_of_pair: BTreeMap<Pair, usize> = BTreeMap::new();
     for &i in &shown {
-        if let Some(pair) = pair_of(&view.notices[i], view) {
+        if let Some(pair) = pair_of(&view.notices[i], event_index) {
             last_of_pair.insert(pair, i);
         }
     }
-    let counts = if last_of_pair.is_empty() {
-        BTreeMap::new()
-    } else {
-        tidal_entries(view)
-    };
     let mut members: BTreeMap<Pair, Vec<&HostNoticeView>> = BTreeMap::new();
     let mut out: Vec<NoticeRow> = Vec::new();
     for &i in &shown {
         let notice = &view.notices[i];
-        match pair_of(notice, view) {
+        match pair_of(notice, event_index) {
             Some(pair) => {
                 let group = members.entry(pair).or_default();
                 group.push(notice);
                 if last_of_pair.get(&pair) == Some(&i) {
-                    out.push(group_row(pair, group, &counts, view, catalog));
+                    out.push(group_row(pair, group, event_index, view, catalog));
                 }
             }
             None => match (&notice.report, notice.event) {

@@ -17,6 +17,7 @@ use pandora_model::EventId;
 
 pub use self::model::{ReportModel, ReportRow, model};
 use crate::command::UiCommand;
+use crate::event_index::EventIndex;
 use crate::panels::event_form::ImpactWatch;
 use crate::panels::{events, inspector};
 use crate::ui::UiView;
@@ -35,30 +36,28 @@ pub struct ReportsState {
     /// Rapports d'impact dont la fenêtre s'est ouverte seule (une fois par événement présent dans le journal).
     auto_opened: BTreeSet<EventId>,
     open: Option<EventId>,
-    /// Index (dans `FormState::impact_watches`) des pauses à l'impact émises depuis la dernière approche.
-    pause_fired: BTreeSet<usize>,
+    /// Corps créés (événement `spawn-body`) dont la pause à l'impact a été émise depuis la dernière approche.
+    pause_fired: BTreeSet<EventId>,
 }
 
 /// Vrai quand la date affichée a atteint l'époque de l'événement, ou quand cette époque est inconnue.
-fn is_released(view: &UiView<'_>, id: EventId) -> bool {
-    view.event_log
-        .get(id)
-        .is_none_or(|e| e.epoch_tdb_s <= view.t_tdb_s)
+fn is_released(view: &UiView<'_>, index: &EventIndex, id: EventId) -> bool {
+    index.get(id).is_none_or(|e| e.epoch_tdb_s <= view.t_tdb_s)
 }
 
 impl ReportsState {
     /// À appeler à chaque image, avant le dessin : range les rapports des notices, retire ceux dont l'événement a
     /// quitté le journal, ouvre la fenêtre d'un rapport d'impact devenu visible.
-    pub fn update(&mut self, view: &UiView<'_>) {
-        self.ingest(view);
-        self.drop_gone(view);
-        self.open_new_impacts(view);
-        if self.open.is_some_and(|id| !self.is_shown(view, id)) {
+    pub fn update(&mut self, view: &UiView<'_>, index: &EventIndex) {
+        self.ingest(index, view);
+        self.drop_gone(index);
+        self.open_new_impacts(view, index);
+        if self.open.is_some_and(|id| !self.is_shown(view, index, id)) {
             self.open = None;
         }
     }
 
-    fn ingest(&mut self, view: &UiView<'_>) {
+    fn ingest(&mut self, index: &EventIndex, view: &UiView<'_>) {
         let mut latest: BTreeMap<EventId, &Report> = BTreeMap::new();
         for notice in view.notices {
             if let (Some(report), Some(id)) = (&notice.report, notice.event) {
@@ -66,7 +65,7 @@ impl ReportsState {
             }
         }
         for (id, report) in latest {
-            if view.event_log.contains(id) {
+            if index.contains(id) {
                 self.known.insert(id);
             } else if self.known.contains(&id) {
                 continue;
@@ -76,16 +75,34 @@ impl ReportsState {
             }
         }
         while self.held.len() > MAX_REPORTS {
-            self.held.pop_first();
+            self.evict_one();
         }
     }
 
-    fn drop_gone(&mut self, view: &UiView<'_>) {
+    /// Retire le plus ancien rapport de marée ; un rapport d'impact n'est évincé que s'il n'y a plus de rapport de
+    /// marée (revue U3, mineur 6).
+    fn evict_one(&mut self) {
+        let tidal = self
+            .held
+            .iter()
+            .find(|(_, r)| r.title.0 != event_keys::REPORT_IMPACT)
+            .map(|(id, _)| *id);
+        match tidal {
+            Some(id) => {
+                self.held.remove(&id);
+            }
+            None => {
+                self.held.pop_first();
+            }
+        }
+    }
+
+    fn drop_gone(&mut self, index: &EventIndex) {
         let gone: Vec<EventId> = self
             .held
             .keys()
             .copied()
-            .filter(|id| !view.event_log.contains(*id) && self.known.contains(id))
+            .filter(|id| !index.contains(*id) && self.known.contains(id))
             .collect();
         for id in gone {
             self.held.remove(&id);
@@ -93,14 +110,14 @@ impl ReportsState {
         }
     }
 
-    fn open_new_impacts(&mut self, view: &UiView<'_>) {
+    fn open_new_impacts(&mut self, view: &UiView<'_>, index: &EventIndex) {
         let fresh: Vec<EventId> = self
             .held
             .iter()
             .filter(|(id, r)| {
                 r.title.0 == event_keys::REPORT_IMPACT
                     && !self.auto_opened.contains(id)
-                    && is_released(view, **id)
+                    && is_released(view, index, **id)
             })
             .map(|(id, _)| *id)
             .collect();
@@ -110,8 +127,8 @@ impl ReportsState {
         self.auto_opened.extend(fresh);
     }
 
-    fn is_shown(&self, view: &UiView<'_>, id: EventId) -> bool {
-        self.held.contains_key(&id) && is_released(view, id)
+    fn is_shown(&self, view: &UiView<'_>, index: &EventIndex, id: EventId) -> bool {
+        self.held.contains_key(&id) && is_released(view, index, id)
     }
 
     /// Rapport retenu pour `id`, visible ou non.
@@ -128,11 +145,11 @@ impl ReportsState {
     }
 
     /// Événements dont le rapport est visible : à publier pour les boutons « Voir le rapport ».
-    pub fn released_ids(&self, view: &UiView<'_>) -> BTreeSet<EventId> {
+    pub fn released_ids(&self, view: &UiView<'_>, index: &EventIndex) -> BTreeSet<EventId> {
         self.held
             .keys()
             .copied()
-            .filter(|id| is_released(view, *id))
+            .filter(|id| is_released(view, index, *id))
             .collect()
     }
 
@@ -146,29 +163,30 @@ impl ReportsState {
     }
 
     /// Lit la demande « Voir le rapport » (journal ou bandeau) et ouvre la fenêtre si le rapport est visible.
-    pub fn take_request(&mut self, ctx: &egui::Context, view: &UiView<'_>) {
+    pub fn take_request(&mut self, ctx: &egui::Context, view: &UiView<'_>, index: &EventIndex) {
         if let Some(id) = events::take_report_request(ctx)
-            && self.is_shown(view, id)
+            && self.is_shown(view, index, id)
         {
             self.open = Some(id);
         }
     }
 
     /// Q4 : `Pause(true)` une seule fois quand la date affichée atteint l'impact d'un corps créé avec la case cochée.
-    /// Un retour arrière avant l'impact réarme la pause ; une pause déjà en cours n'en émet pas d'autre.
+    /// Un retour arrière avant l'impact réarme la pause ; une pause déjà en cours n'en émet pas d'autre. Seule une
+    /// surveillance reliée à son événement `spawn-body` (accepté par l'hôte, M2) peut mettre en pause.
     pub fn pause_at_impact(
         &mut self,
         watches: &[ImpactWatch],
         view: &UiView<'_>,
     ) -> Vec<UiCommand> {
         let mut pause = false;
-        for (index, watch) in watches.iter().enumerate() {
-            let Some(epoch) = watch.impact_epoch_tdb_s else {
+        for watch in watches {
+            let (Some(epoch), Some(event)) = (watch.impact_epoch_tdb_s, watch.event) else {
                 continue;
             };
             if view.t_tdb_s < epoch {
-                self.pause_fired.remove(&index);
-            } else if self.pause_fired.insert(index) && !view.paused {
+                self.pause_fired.remove(&event);
+            } else if self.pause_fired.insert(event) && !view.paused {
                 pause = true;
             }
         }
@@ -230,9 +248,10 @@ pub fn show(
     ctx: &egui::Context,
     state: &mut ReportsState,
     view: &UiView<'_>,
+    index: &EventIndex,
     catalog: &Catalog,
 ) -> Vec<UiCommand> {
-    state.take_request(ctx, view);
+    state.take_request(ctx, view, index);
     let Some(id) = state.open else {
         return Vec::new();
     };

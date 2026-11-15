@@ -11,6 +11,7 @@ use pandora_events::{EventEnvelope, EventKind, EventLog, EventOrigin, Report};
 use pandora_i18n::Lang;
 use pandora_i18n::keys::{events, impact, ui, world};
 use pandora_model::{EventId, MessageKey};
+use pandora_ui::EventIndex;
 use pandora_ui::panels::event_form::ImpactWatch;
 use pandora_ui::panels::impact_report::ReportsState;
 use pandora_ui::panels::notices::rows;
@@ -97,7 +98,7 @@ fn update<'a>(
 ) -> pandora_ui::UiView<'a> {
     let mut view = scene.view(None, None, true);
     view.notices = notices;
-    state.update(&view);
+    state.update(&view, &EventIndex::of(view.event_log));
     view
 }
 
@@ -108,14 +109,21 @@ fn reports_wait_for_the_presented_date() {
     let early = scene_with(vec![impact_envelope(3)], IMPACT_EPOCH - 1.0);
     let view = update(&mut state, &early, &notices);
     assert!(state.is_held(EventId(3)), "retenu");
-    assert!(state.released_ids(&view).is_empty());
+    assert!(
+        state
+            .released_ids(&view, &EventIndex::of(view.event_log))
+            .is_empty()
+    );
     assert!(
         rows(&view, &[], &catalog(Lang::En)).is_empty(),
         "le bandeau ne précède pas l'impact"
     );
     let late = scene_with(vec![impact_envelope(3)], IMPACT_EPOCH);
     let view = update(&mut state, &late, &notices);
-    assert_eq!(state.released_ids(&view), BTreeSet::from([EventId(3)]));
+    assert_eq!(
+        state.released_ids(&view, &EventIndex::of(view.event_log)),
+        BTreeSet::from([EventId(3)])
+    );
     assert_eq!(rows(&view, &[], &catalog(Lang::En)).len(), 1);
 }
 
@@ -125,7 +133,10 @@ fn a_report_with_an_unknown_epoch_is_shown_at_once() {
     let scene = scene_with(Vec::new(), 0.0);
     let mut state = ReportsState::default();
     let view = update(&mut state, &scene, &notices);
-    assert_eq!(state.released_ids(&view), BTreeSet::from([EventId(9)]));
+    assert_eq!(
+        state.released_ids(&view, &EventIndex::of(view.event_log)),
+        BTreeSet::from([EventId(9)])
+    );
 }
 
 #[test]
@@ -156,7 +167,11 @@ fn reports_of_events_gone_from_the_log_are_dropped() {
     let view = update(&mut state, &without, &notices);
     assert!(!state.is_held(EventId(3)), "retiré après le retour arrière");
     assert_eq!(state.open_event(), None, "fenêtre refermée");
-    assert!(state.released_ids(&view).is_empty());
+    assert!(
+        state
+            .released_ids(&view, &EventIndex::of(view.event_log))
+            .is_empty()
+    );
     // L'événement est redétecté : le rapport revient et la fenêtre se rouvre.
     let again = scene_with(vec![impact_envelope(3)], IMPACT_EPOCH + 1.0);
     update(&mut state, &again, &notices);
@@ -198,7 +213,7 @@ fn a_report_request_opens_a_released_report_and_closing_keeps_it_closed() {
         "un rapport de création ne s'ouvre pas seul"
     );
     pandora_ui::panels::events::request_report(&ctx, EventId(5));
-    state.take_request(&ctx, &view);
+    state.take_request(&ctx, &view, &EventIndex::of(view.event_log));
     assert_eq!(state.open_event(), Some(EventId(5)));
     state.close();
     update(&mut state, &scene, &notices);
@@ -358,10 +373,7 @@ fn d57_the_info_notice_has_its_own_key_and_no_button() {
 }
 
 fn watch(epoch: Option<f64>) -> ImpactWatch {
-    ImpactWatch {
-        name: "Tir".to_owned(),
-        impact_epoch_tdb_s: epoch,
-    }
+    ImpactWatch::new("Tir", 0.0, epoch).linked(EventId(1))
 }
 
 fn pause_at(

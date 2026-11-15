@@ -12,6 +12,7 @@ use pandora_model::{
 use pandora_navigation::CameraModeRequest;
 
 use crate::command::{ScaleMode, UiCommand};
+use crate::event_index::EventIndex;
 use crate::events_view::{DateInput, EventLimits, EventStatusesView, SpawnPreset};
 use crate::panels::event_form::{self, FormState};
 use crate::panels::events::{self, EventsPanelState};
@@ -119,6 +120,8 @@ pub struct Ui {
     events_panel: EventsPanelState,
     form: FormState,
     reports: ReportsState,
+    /// Index partagé du journal (M1) : reconstruit une fois par changement du journal.
+    events: EventIndex,
 }
 
 /// Dessine `add` dans un cadre flottant ancré au bord de la fenêtre.
@@ -152,7 +155,13 @@ impl Ui {
             events_panel: EventsPanelState::default(),
             form: FormState::default(),
             reports: ReportsState::default(),
+            events: EventIndex::default(),
         }
+    }
+
+    /// Nombre de reconstructions de l'index partagé du journal depuis la création (test M1).
+    pub fn event_index_builds(&self) -> u32 {
+        self.events.builds()
     }
 
     /// Texte du champ de recherche (conservé à la bascule de langue).
@@ -175,8 +184,9 @@ impl Ui {
         );
         self.dismissed = notices::prune(&self.dismissed, view.notices);
         // U3f : les rapports sont rangés et annoncés avant le journal, qui n'offre « Voir le rapport » que pour eux.
-        self.reports.update(view);
-        events::publish_report_ids(ctx, self.reports.released_ids(view));
+        self.events = std::mem::take(&mut self.events).refreshed(view.event_log);
+        self.reports.update(view, &self.events);
+        events::publish_report_ids(ctx, self.reports.released_ids(view, &self.events));
         let mut commands = self.top_bar(ctx, view);
         commands.extend(self.notices_panel(ctx, view));
         commands.extend(self.inspector_panel(ctx, view));
@@ -188,6 +198,9 @@ impl Ui {
             view,
             &self.catalog,
         ));
+        // D76 : une action de l'utilisateur sur le temps retire la reprise automatique du formulaire.
+        self.form.note_time_commands(&commands);
+        self.form.track_watches(view, &self.events);
         commands.extend(event_form::show(ctx, &mut self.form, view, &self.catalog));
         // Q4 : pause quand la date affichée atteint l'impact d'un corps créé avec la case cochée.
         commands.extend(
@@ -202,6 +215,7 @@ impl Ui {
             ctx,
             &mut self.reports,
             view,
+            &self.events,
             &self.catalog,
         ));
         if self.credits_open {
@@ -278,7 +292,7 @@ impl Ui {
     }
 
     fn notices_panel(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
-        let rows = notices::rows(view, &self.dismissed, &self.catalog);
+        let rows = notices::rows_indexed(view, &self.events, &self.dismissed, &self.catalog);
         if rows.is_empty() {
             return Vec::new();
         }

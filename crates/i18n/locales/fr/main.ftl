@@ -264,6 +264,7 @@ ui-form-hint-test-mass = Masse-test : sans gravité en E1.1 ; la masse sert au b
 ui-form-hint-massive = Corps massif : il exerce sa gravité sur les autres corps.
 ui-form-star-out-of-domain = Hors du domaine de { $min } à { $max } M☉ : valeurs extrapolées.
 ui-form-nothing-changed = Aucun champ n'a changé.
+ui-form-state-now-only = La position et la vitesse ne se modifient que maintenant : un événement daté remplacerait tout l'état.
 ui-form-error-number = Valeur numérique attendue.
 ui-form-error-mass-positive = La masse doit être strictement positive.
 ui-form-error-radius-positive = Le rayon doit être strictement positif.

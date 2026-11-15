@@ -264,6 +264,7 @@ ui-form-hint-test-mass = Test mass: no gravity in E1.1; the mass is used for the
 ui-form-hint-massive = Massive body: it exerts its gravity on the other bodies.
 ui-form-star-out-of-domain = Outside the { $min } to { $max } M☉ domain: values are extrapolated.
 ui-form-nothing-changed = No field has changed.
+ui-form-state-now-only = Position and velocity can only be changed now: a dated event would replace the whole state.
 ui-form-error-number = A number is expected.
 ui-form-error-mass-positive = The mass must be strictly positive.
 ui-form-error-radius-positive = The radius must be strictly positive.

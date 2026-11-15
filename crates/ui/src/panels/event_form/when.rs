@@ -27,7 +27,8 @@ pub const NOW_POLICY: NowPolicy = NowPolicy::PauseWhileEditing;
 pub struct PauseInfo {
     /// Le temps défile.
     pub running: bool,
-    /// C'est ce formulaire qui a mis le temps en pause (reprise à la validation ou à la fermeture).
+    /// C'est ce formulaire qui a mis le temps en pause (reprise à la validation ou à la fermeture). Faux alors que le
+    /// temps défile : l'utilisateur l'a relancé, l'envoi « maintenant » le fige le temps de l'envoi.
     pub paused_by_form: bool,
 }
 
@@ -101,6 +102,11 @@ pub fn now_commands(
         NowPolicy::PauseSendResume => vec![submit],
         NowPolicy::PauseWhileEditing if pause.paused_by_form => {
             vec![submit, UiCommand::Pause(false)]
+        }
+        // L'utilisateur a relancé le temps pendant la saisie : on le fige autour de l'envoi, pour que l'événement parte
+        // à la date affichée (revue U3, M4).
+        NowPolicy::PauseWhileEditing if pause.running => {
+            vec![UiCommand::Pause(true), submit, UiCommand::Pause(false)]
         }
         NowPolicy::PauseWhileEditing => vec![submit],
     }

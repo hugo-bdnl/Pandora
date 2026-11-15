@@ -9,6 +9,7 @@
 //! | `p2_host_events_never_wait_for_the_world_lock` | p2 : cache en moins de 1 ms pendant un long rejeu |
 //! | `p3_selected_state_local_is_the_local_state_bit_for_bit` | p3 |
 //! | `p4_a_confirmed_jump_that_loses_changes_notifies_with_its_own_key` | p4 |
+//! | `p5_an_applied_notice_never_precedes_the_events_view` | revue U3, mineur 1 : vue publiée avant la notice |
 
 mod p5a_common;
 mod p6c_common;
@@ -352,4 +353,42 @@ fn event_keys_are_ordered_like_the_world_log() {
     let view = w.events_view();
     let cursor = view.applied.expect("curseur");
     assert!(view.log.iter().all(|e| EventKey::from(e) <= cursor));
+}
+
+/// Revue U3, mineur 1 : quand l'interface voit la notice `EventApplied`, la vue du journal doit déjà dire « appliqué ».
+/// Lecture en boucle serrée : la fenêtre de course est courte, le test ne peut qu'échouer si l'ordre est inversé.
+#[test]
+fn p5_an_applied_notice_never_precedes_the_events_view() {
+    let fx = Fixture::load();
+    let w = new_world(&fx, 2, default_policy());
+    let tm = tm_ids(&w);
+    let host = start(w);
+    host.send(HostCommand::Pause(true)).unwrap();
+    host.send(HostCommand::Submit {
+        kind: kind("modify-body"),
+        epoch_tdb_s: t(1.0),
+        payload: modify_state(tm[0], 1.0),
+    })
+    .unwrap();
+    until("submit visible", || first_event(&host).is_some());
+    let id = first_event(&host).unwrap();
+    host.send(HostCommand::SetWarp(64.0 * DAY_S)).unwrap();
+    host.send(HostCommand::Pause(false)).unwrap();
+    let begun = Instant::now();
+    loop {
+        assert!(begun.elapsed() < TIMEOUT, "notice jamais reçue");
+        let applied = host
+            .notices()
+            .iter()
+            .any(|n| matches!(n, HostNotice::EventApplied(e) if *e == id));
+        if applied {
+            assert_eq!(
+                host.events().status(id),
+                Some(EventStatus::Applied),
+                "la notice précède la vue du journal"
+            );
+            break;
+        }
+    }
+    host.stop().unwrap();
 }

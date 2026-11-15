@@ -612,8 +612,10 @@ impl Worker {
                     let wall_s = self.wall_s();
                     self.set_clock(self.clock.jumped_to(wall_s, earliest));
                 }
-                self.announce(&report);
+                // La vue du journal d'abord : une notice annoncée ne doit jamais précéder le statut qu'elle décrit
+                // (l'interface lit la vue dès qu'elle voit la notice).
                 self.publish_events(&world);
+                self.announce(&report);
             }
             Err(e) => {
                 self.halted = true;

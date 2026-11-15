@@ -1027,8 +1027,12 @@ fn q4_the_pause_at_impact_box_is_checked_by_default_and_recorded() {
     let Some(Form::Spawn(state)) = form.form_mut() else {
         panic!("formulaire de création attendu");
     };
-    assert!(state.pause_at_impact, "cochée par défaut");
-    state.trajectory = TrajectoryChoice::Aimed;
+    assert!(
+        !state.pause_at_impact,
+        "décochée hors tir visé (revue U3, M2)"
+    );
+    state.set_trajectory(TrajectoryChoice::Aimed);
+    assert!(state.pause_at_impact, "cochée par défaut pour un tir visé");
     form.submit(&v).expect("commandes");
     let watches = form.impact_watches();
     assert_eq!(watches.len(), 1);

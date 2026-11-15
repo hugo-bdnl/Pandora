@@ -307,6 +307,8 @@ pub const FORM_HINT_MASSIVE: &str = "ui-form-hint-massive";
 /// Arguments : min, max (masses solaires, de `EventLimits::star_domain_solar`).
 pub const FORM_STAR_OUT_OF_DOMAIN: &str = "ui-form-star-out-of-domain";
 pub const FORM_NOTHING_CHANGED: &str = "ui-form-nothing-changed";
+/// Revue U3 (B1) : position et vitesse remplacent l'état complet, elles ne se modifient qu'en mode « maintenant ».
+pub const FORM_STATE_NOW_ONLY: &str = "ui-form-state-now-only";
 pub const FORM_ERROR_NUMBER: &str = "ui-form-error-number";
 pub const FORM_ERROR_MASS_POSITIVE: &str = "ui-form-error-mass-positive";
 pub const FORM_ERROR_RADIUS_POSITIVE: &str = "ui-form-error-radius-positive";
@@ -556,6 +558,7 @@ pub const ALL: &[&str] = &[
     FORM_HINT_MASSIVE,
     FORM_STAR_OUT_OF_DOMAIN,
     FORM_NOTHING_CHANGED,
+    FORM_STATE_NOW_ONLY,
     FORM_ERROR_NUMBER,
     FORM_ERROR_MASS_POSITIVE,
     FORM_ERROR_RADIUS_POSITIVE,

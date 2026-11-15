@@ -68,7 +68,8 @@ pub struct SpawnState {
     pub direction: [String; 3],
     pub impact_parameter: String,
     pub azimuth: String,
-    /// Q4 : mettre en pause quand la date affichée atteint l'impact ; cochée par défaut.
+    /// Q4 : mettre en pause quand la date affichée atteint l'impact ; cochée par défaut pour un tir visé seulement, et
+    /// proposée seulement pour lui (revue U3, M2).
     pub pause_at_impact: bool,
     pub when: WhenState,
 }
@@ -131,11 +132,17 @@ impl SpawnState {
             direction: AIM_DEFAULT_DIRECTION.map(plain),
             impact_parameter: plain(AIM_DEFAULT_IMPACT_PARAMETER),
             azimuth: plain(AIM_DEFAULT_AZIMUTH_RAD),
-            pause_at_impact: true,
+            pause_at_impact: false,
             when: WhenState::default(),
         };
         state.apply_preset(view);
         state
+    }
+
+    /// Change de trajectoire : la case « Mettre en pause à l'impact » est cochée pour un tir visé, décochée sinon.
+    pub fn set_trajectory(&mut self, trajectory: TrajectoryChoice) {
+        self.trajectory = trajectory;
+        self.pause_at_impact = trajectory == TrajectoryChoice::Aimed;
     }
 
     /// Formulaire de tir visé sur `target`.
@@ -143,6 +150,7 @@ impl SpawnState {
         Self {
             trajectory: TrajectoryChoice::Aimed,
             target: Some(target),
+            pause_at_impact: true,
             ..Self::new(view, Some(target))
         }
     }
@@ -204,6 +212,8 @@ pub struct SpawnModel {
     pub trajectories: Vec<(TrajectoryChoice, String)>,
     /// « angle ≈ 45° » : angle d'incidence déduit du paramètre d'impact.
     pub aim_angle: Option<String>,
+    /// La case « Mettre en pause à l'impact » n'existe que pour un tir visé.
+    pub pause_at_impact_visible: bool,
     pub pause_at_impact_label: String,
     pub create_label: String,
     pub cancel_label: String,
@@ -326,6 +336,7 @@ pub fn model(state: &SpawnState, view: &UiView<'_>, catalog: &Catalog) -> SpawnM
             ),
         ],
         aim_angle,
+        pause_at_impact_visible: state.trajectory == TrajectoryChoice::Aimed,
         pause_at_impact_label: catalog.tr(ui::FORM_PAUSE_AT_IMPACT, &[]),
         create_label: catalog.tr(ui::FORM_CREATE, &[]),
         cancel_label: catalog.tr(ui::FORM_CANCEL, &[]),

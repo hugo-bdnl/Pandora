@@ -1,8 +1,9 @@
 //! Journal des événements (lot U3e, plan U3 § 2.5, EF-14, EF-15, EF-29b, D54, D75) : modèle pur (`JournalIndex`,
 //! `row_text`, `status_of`), puis dessin egui des lignes visibles seulement.
 //!
-//! L'index (noms, groupes) est recalculé seulement quand le journal change : longueur, dernier `EventId`, curseur,
-//! langue ou table d'objets. Le statut et la date, eux, sont jugés à l'image sur les lignes visibles : ils dépendent de
+//! L'index (noms, groupes) est recalculé seulement quand le journal change : longueur, dernier `EventId`, langue ou
+//! table d'objets. Le curseur n'en fait pas partie (revue U3, M1) : il avance à chaque événement appliqué, et l'index
+//! n'en dépend pas. Le statut et la date, eux, sont jugés à l'image sur les lignes visibles : ils dépendent de
 //! la date affichée (e2).
 
 use std::collections::BTreeSet;
@@ -14,6 +15,7 @@ use pandora_model::{EventId, ObjectId};
 use serde_json::Value;
 
 use crate::command::UiCommand;
+use crate::event_index::{KIND_TIDAL_WARNING, tidal_pair};
 use crate::format::translate_if_known;
 use crate::names::display_name;
 use crate::panels::event_form::kinds;
@@ -21,7 +23,6 @@ use crate::ui::UiView;
 
 /// Types d'événement de `content` que les formulaires ne produisent pas (origine `Simulation`).
 const KIND_IMPACT: &str = "impact";
-const KIND_TIDAL_WARNING: &str = "tidal-warning";
 /// Valeur affichée quand un champ n'existe pas.
 const MISSING: &str = "—";
 /// Hauteur d'une ligne : deux lignes de texte, en points d'interaction.
@@ -69,10 +70,18 @@ impl Group {
         })
     }
 
-    /// Texte d'une ligne de groupe : « … (entrées : 439, dernière le … UTC) ».
+    /// Texte d'une ligne de groupe : « … (entrées : 439, dernière le … UTC) ». Le compte et la dernière date ne
+    /// retiennent que les entrées d'époque `<=` la date affichée, comme le bandeau (revue U3, mineur 2) ; le journal
+    /// est trié par époque.
     pub fn text(&self, view: &UiView<'_>, catalog: &Catalog) -> GroupText {
-        let date = utc_text(view, self.last().epoch_tdb_s);
-        let count = i64::try_from(self.members.len()).unwrap_or(i64::MAX);
+        let until = self
+            .members
+            .partition_point(|m| m.epoch_tdb_s <= view.t_tdb_s);
+        let date = until.checked_sub(1).map_or_else(
+            || MISSING.to_owned(),
+            |i| utc_text(view, self.members[i].epoch_tdb_s),
+        );
+        let count = i64::try_from(until).unwrap_or(i64::MAX);
         GroupText {
             summary: catalog.tr(
                 ui::JOURNAL_TIDAL_GROUP,
@@ -83,7 +92,9 @@ impl Group {
                     ("date", Arg::Str(&date)),
                 ],
             ),
-            report_event: self.last().id,
+            report_event: until
+                .checked_sub(1)
+                .map_or_else(|| self.last().id, |i| self.members[i].id),
         }
     }
 }
@@ -92,7 +103,7 @@ impl Group {
 #[derive(Debug, Clone, PartialEq)]
 pub struct GroupText {
     pub summary: String,
-    /// Événement dont le rapport s'ouvre (la dernière entrée).
+    /// Événement dont le rapport s'ouvre (la dernière entrée jusqu'à la date affichée).
     pub report_event: EventId,
 }
 
@@ -107,7 +118,6 @@ pub enum Entry {
 struct IndexKey {
     len: usize,
     last: Option<EventId>,
-    cursor: Option<EventKey>,
     lang: Lang,
     objects: usize,
 }
@@ -126,7 +136,6 @@ impl JournalIndex {
         let key = IndexKey {
             len: view.event_log.len(),
             last: view.event_log.iter().last().map(|e| e.id),
-            cursor: view.event_statuses.applied,
             lang: catalog.lang(),
             objects: view.objects.table_id(),
         };
@@ -205,8 +214,8 @@ fn subject(env: &EventEnvelope, view: &UiView<'_>, catalog: &Catalog) -> Subject
             goto: None,
             pair: None,
         },
-        KIND_TIDAL_WARNING => match (u64_field(p, "primary"), u64_field(p, "secondary")) {
-            (Some(primary), Some(secondary)) => {
+        KIND_TIDAL_WARNING => match tidal_pair(env) {
+            Some((primary, secondary)) => {
                 let first = object_name(view, catalog, secondary);
                 let second = object_name(view, catalog, primary);
                 Subject {
@@ -218,7 +227,7 @@ fn subject(env: &EventEnvelope, view: &UiView<'_>, catalog: &Catalog) -> Subject
                     pair: Some((primary, secondary)),
                 }
             }
-            _ => named(None),
+            None => named(None),
         },
         _ => named(None),
     }

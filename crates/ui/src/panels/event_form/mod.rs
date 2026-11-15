@@ -17,10 +17,13 @@ pub mod remove;
 pub mod spawn;
 pub mod when;
 
+use std::collections::BTreeSet;
+
 use pandora_i18n::Catalog;
-use pandora_model::{ObjectId, Selection};
+use pandora_model::{EventId, ObjectId, Selection};
 
 use crate::command::UiCommand;
+use crate::event_index::EventIndex;
 use crate::ui::UiView;
 
 pub use number::parse_number;
@@ -71,14 +74,100 @@ pub enum Form {
     Fidelity(fidelity::FidelityState),
 }
 
-/// Q4 : un corps créé avec la case « Mettre en pause à l'impact » cochée. Lu par le lot U3f, qui met le temps en pause
-/// quand la date affichée atteint l'impact.
+/// Q4 : un tir visé créé avec la case « Mettre en pause à l'impact » cochée. Lu par le lot U3f, qui met le temps en
+/// pause quand la date affichée atteint l'impact.
+///
+/// Revue U3, M2 : la surveillance naît « en attente » ; elle est reliée à l'événement `spawn-body` du journal (retrouvé
+/// par son nom et sa date) quand l'hôte l'a accepté, et retirée si l'événement est refusé (jamais au journal),
+/// ignoré, annulé ou perdu par un saut. Seule une surveillance reliée met le temps en pause.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImpactWatch {
     /// Nom saisi du corps créé.
     pub name: String,
-    /// Date d'impact d'un tir visé ; `None` pour une trajectoire libre ou relative (l'impact est alors inconnu).
+    /// Date d'impact d'un tir visé ; `None` si elle est inconnue.
     pub impact_epoch_tdb_s: Option<f64>,
+    /// Date de l'événement `spawn-body` (la date affichée pour « maintenant »).
+    pub spawn_epoch_tdb_s: f64,
+    /// Événement `spawn-body` relié ; `None` tant que l'hôte n'a pas rendu la main.
+    pub event: Option<EventId>,
+    /// Événements `spawn-body` de même nom déjà au journal à la création : jamais reliés.
+    existing: BTreeSet<EventId>,
+    /// Images écoulées sans événement trouvé.
+    waited_frames: u32,
+}
+
+/// Images d'attente de l'hôte avant de tenir un tir pour refusé (la commande se joue à l'image suivante).
+const PENDING_GRACE_FRAMES: u32 = 180;
+/// Écart maximal, en secondes, entre la date demandée et l'époque de l'événement retrouvé (« maintenant » se joue à
+/// l'instant du monde, qui peut avoir avancé de quelques images).
+const LINK_TOLERANCE_S: f64 = 86_400.0;
+
+impl ImpactWatch {
+    /// Surveillance en attente d'un événement.
+    pub fn new(name: &str, spawn_epoch_tdb_s: f64, impact_epoch_tdb_s: Option<f64>) -> Self {
+        Self {
+            name: name.to_owned(),
+            impact_epoch_tdb_s,
+            spawn_epoch_tdb_s,
+            event: None,
+            existing: BTreeSet::new(),
+            waited_frames: 0,
+        }
+    }
+
+    /// Surveillance déjà reliée à l'événement `event`.
+    pub fn linked(self, event: EventId) -> Self {
+        Self {
+            event: Some(event),
+            ..self
+        }
+    }
+
+    fn excluding(self, existing: BTreeSet<EventId>) -> Self {
+        Self { existing, ..self }
+    }
+
+    /// L'événement du journal qui est ce tir : même nom, utilisateur, le plus proche de la date, pas déjà relié.
+    fn find_event(&self, index: &EventIndex, claimed: &BTreeSet<EventId>) -> Option<EventId> {
+        let distance = |epoch: f64| (epoch - self.spawn_epoch_tdb_s).abs();
+        index
+            .user_spawns(&self.name)
+            .iter()
+            .filter(|(epoch, id)| {
+                !self.existing.contains(id)
+                    && !claimed.contains(id)
+                    && distance(*epoch) <= LINK_TOLERANCE_S
+            })
+            .min_by(|a, b| distance(a.0).total_cmp(&distance(b.0)))
+            .map(|(_, id)| *id)
+    }
+
+    /// Surveillance mise à jour pour cette image, ou `None` si elle doit être retirée.
+    fn tracked(
+        self,
+        view: &UiView<'_>,
+        index: &EventIndex,
+        claimed: &mut BTreeSet<EventId>,
+    ) -> Option<Self> {
+        let alive =
+            |id: EventId| index.contains(id) && !view.event_statuses.skipped.contains_key(&id);
+        match self.event {
+            Some(id) => alive(id).then_some(self),
+            None => match self.find_event(index, claimed) {
+                Some(id) => {
+                    claimed.insert(id);
+                    alive(id).then(|| self.linked(id))
+                }
+                None => {
+                    let waited_frames = self.waited_frames + 1;
+                    (waited_frames <= PENDING_GRACE_FRAMES).then_some(Self {
+                        waited_frames,
+                        ..self
+                    })
+                }
+            },
+        }
+    }
 }
 
 /// Pause du temps mise par le formulaire (D76) et ce qui l'annule.
@@ -87,8 +176,9 @@ struct PauseTracking {
     paused_by_form: bool,
     /// L'hôte a appliqué la pause (la commande joue à l'image suivante).
     seen_paused: bool,
-    /// Date et vitesse notées quand la pause est apparue ; un changement est une action de l'utilisateur.
-    baseline: Option<(f64, f64)>,
+    /// Vitesse demandée notée quand la pause est apparue ; un changement est une action de l'utilisateur. L'instant
+    /// publié n'est pas lu : il bouge pendant un rejeu en pause sans que l'utilisateur ait agi (revue U3, M3).
+    baseline_warp: Option<f64>,
 }
 
 /// Formulaire ouvert et ses champs ; fermé par défaut.
@@ -193,24 +283,56 @@ impl FormState {
         }
     }
 
-    /// Suit le temps pendant la saisie : une action de l'utilisateur (reprise, saut, vitesse) retire la reprise
-    /// automatique (D76).
+    /// Suit le temps pendant la saisie : une action de l'utilisateur (reprise, vitesse) retire la reprise automatique
+    /// (D76). Compare l'état de pause et la vitesse demandés, jamais l'instant publié (un rejeu en pause le fait
+    /// bouger). À la première pause observée, un formulaire « Modifier » intact est prérempli de nouveau : à
+    /// l'ouverture, le temps défilait encore (revue U3, M4).
     pub fn observe(&mut self, view: &UiView<'_>) {
         if !self.pause.paused_by_form {
             return;
         }
         if view.paused {
+            let first = !self.pause.seen_paused;
             self.pause.seen_paused = true;
-            let baseline = self
-                .pause
-                .baseline
-                .get_or_insert((view.t_tdb_s, view.warp_s_per_s));
-            if *baseline != (view.t_tdb_s, view.warp_s_per_s) {
+            if first && let Some(Form::Modify(state)) = &self.form {
+                self.form = Some(Form::Modify(state.reprefilled(view)));
+            }
+            let warp = *self.pause.baseline_warp.get_or_insert(view.warp_s_per_s);
+            if warp != view.warp_s_per_s {
                 self.pause.paused_by_form = false;
             }
         } else if self.pause.seen_paused {
             self.pause.paused_by_form = false;
         }
+    }
+
+    /// Commandes de temps de l'utilisateur émises avant le formulaire dans cette image (pause, vitesse, saut, retour
+    /// arrière) : elles retirent la reprise automatique (D76). Les commandes du formulaire lui-même n'y figurent pas.
+    pub fn note_time_commands(&mut self, commands: &[UiCommand]) {
+        let user_moved_time = commands.iter().any(|c| {
+            matches!(
+                c,
+                UiCommand::Pause(_)
+                    | UiCommand::SetWarp(_)
+                    | UiCommand::JumpUtc(_)
+                    | UiCommand::JumpUtcConfirmed(_)
+                    | UiCommand::Rewind(_)
+            )
+        });
+        if user_moved_time {
+            self.pause.paused_by_form = false;
+        }
+    }
+
+    /// Relie chaque surveillance d'impact à son événement `spawn-body` et purge celles que l'hôte a refusées, ignorées
+    /// ou perdues (annulation, saut confirmé). À appeler une fois par image (revue U3, M2).
+    pub fn track_watches(&mut self, view: &UiView<'_>, index: &EventIndex) {
+        let mut claimed: BTreeSet<EventId> = self.watches.iter().filter_map(|w| w.event).collect();
+        let watches = std::mem::take(&mut self.watches);
+        self.watches = watches
+            .into_iter()
+            .filter_map(|w| w.tracked(view, index, &mut claimed))
+            .collect();
     }
 
     /// Un objet visé qui n'existe plus ferme le formulaire.
@@ -248,12 +370,25 @@ impl FormState {
             paused_by_form: self.pause.paused_by_form,
         };
         if let Some(Form::Spawn(state)) = &self.form
+            && state.trajectory == spawn::TrajectoryChoice::Aimed
             && state.pause_at_impact
         {
-            self.watches.push(ImpactWatch {
-                name: state.name.trim().to_owned(),
-                impact_epoch_tdb_s: submission.payload["trajectory"]["impact_epoch_tdb_s"].as_f64(),
-            });
+            let name = state.name.trim();
+            let existing = view
+                .event_log
+                .iter()
+                .filter(|e| e.kind.0 == kinds::SPAWN_BODY)
+                .filter(|e| e.payload.get("name").and_then(|n| n.as_str()) == Some(name))
+                .map(|e| e.id)
+                .collect();
+            self.watches.push(
+                ImpactWatch::new(
+                    name,
+                    when::departure_tdb_s(submission.timing, view),
+                    submission.payload["trajectory"]["impact_epoch_tdb_s"].as_f64(),
+                )
+                .excluding(existing),
+            );
         }
         let commands = submission.into_commands(NOW_POLICY, pause);
         self.form = None;
@@ -271,8 +406,10 @@ pub fn show(
     catalog: &Catalog,
 ) -> Vec<UiCommand> {
     let mut commands = state.take_request(ctx, view, catalog);
-    commands.extend(state.drop_if_target_gone(view));
+    // `observe` d'abord : un objet disparu ferme le formulaire, et la reprise ne doit se faire que si l'utilisateur
+    // n'a pas déjà relancé le temps dans cette image (revue U3, mineur 4).
     state.observe(view);
+    commands.extend(state.drop_if_target_gone(view));
     let refusal = state.refusal.as_ref().map(|r| r.message(catalog));
     let Some(form) = state.form.as_mut() else {
         return commands;
