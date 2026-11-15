@@ -5,8 +5,8 @@
 use pandora_i18n::Catalog;
 use pandora_i18n::keys::ui;
 use pandora_model::{
-    BadgeKind, Fidelity, Object, ObjectId, Provenance, Region, SelectedState, Selection,
-    StateVector, keys,
+    BadgeKind, DynamicsRole, Fidelity, Object, ObjectId, Provenance, Region, SelectedState,
+    Selection, StateVector, keys,
 };
 
 use crate::command::UiCommand;
@@ -15,6 +15,7 @@ use crate::format::{
     translate_if_known,
 };
 use crate::names::display_name;
+use crate::panels::event_form::{FormRequest, request_open};
 use crate::ui::UiView;
 
 /// Marque d'un état qui n'est pas celui de la date affichée.
@@ -50,6 +51,11 @@ pub struct InspectorModel {
     pub approximate: Option<String>,
     /// Nom, masse, rayon, vitesse, distance.
     pub rows: Vec<Row>,
+    /// « Modifier… » et « Supprimer… » : un objet dynamique seulement (un objet statique est refusé par le contenu).
+    pub can_edit: bool,
+    pub modify_label: String,
+    pub remove_label: String,
+    pub aim_label: String,
 }
 
 fn norm(v: [f64; 3]) -> f64 {
@@ -90,6 +96,13 @@ pub fn rows(view: &UiView<'_>, catalog: &Catalog) -> Option<InspectorModel> {
         fidelity_label: catalog.tr(ui::ROW_FIDELITY, &[]),
         fidelity: fidelity_text(region, catalog),
         approximate: (state.is_some() && !exact).then(|| catalog.tr(ui::STATE_APPROXIMATE, &[])),
+        can_edit: view
+            .categories
+            .get(&object.category)
+            .is_none_or(|c| c.dynamics_role() != DynamicsRole::Static),
+        modify_label: catalog.tr(ui::INSPECTOR_MODIFY, &[]),
+        remove_label: catalog.tr(ui::INSPECTOR_REMOVE, &[]),
+        aim_label: catalog.tr(ui::INSPECTOR_AIM, &[]),
         rows: vec![
             name_row(object, &ctx),
             mass_row(object, view.g_m3_per_kg_s2, &ctx),
@@ -327,6 +340,24 @@ fn badge_color(kind: BadgeKind) -> egui::Color32 {
     }
 }
 
+/// « Modifier… », « Supprimer… », « Viser ce corps… » : chacun dépose une demande d'ouverture du formulaire de l'objet
+/// (lot U3c ; `event_form::show` la lit). Aucune commande n'est émise ici.
+fn event_buttons(ui: &mut egui::Ui, model: &InspectorModel) {
+    ui.horizontal_wrapped(|ui| {
+        if model.can_edit {
+            if ui.button(&model.modify_label).clicked() {
+                request_open(ui.ctx(), FormRequest::Modify(model.object));
+            }
+            if ui.button(&model.remove_label).clicked() {
+                request_open(ui.ctx(), FormRequest::Remove(model.object));
+            }
+        }
+        if ui.button(&model.aim_label).clicked() {
+            request_open(ui.ctx(), FormRequest::Aim(model.object));
+        }
+    });
+}
+
 /// Dessine le panneau ; rend `Select(None)` quand l'utilisateur clique « Fermer ».
 pub fn show(ui: &mut egui::Ui, model: &InspectorModel) -> Vec<UiCommand> {
     ui.heading(&model.title);
@@ -363,6 +394,7 @@ pub fn show(ui: &mut egui::Ui, model: &InspectorModel) -> Vec<UiCommand> {
         });
     }
     ui.separator();
+    event_buttons(ui, model);
     if ui.button(&model.close_label).clicked() {
         vec![UiCommand::Select(None)]
     } else {

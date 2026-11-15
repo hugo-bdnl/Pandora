@@ -285,7 +285,7 @@ pub const FORM_TRAJECTORY_RELATIVE: &str = "ui-form-trajectory-relative";
 pub const FORM_TRAJECTORY_AIMED: &str = "ui-form-trajectory-aimed";
 pub const FORM_REFERENCE: &str = "ui-form-reference";
 pub const FORM_AIM_TARGET: &str = "ui-form-aim-target";
-pub const FORM_AIM_IMPACT_DATE: &str = "ui-form-aim-impact-date";
+pub const FORM_AIM_IMPACT_DAYS: &str = "ui-form-aim-impact-days";
 pub const FORM_AIM_SPEED: &str = "ui-form-aim-speed";
 pub const FORM_AIM_DIRECTION: &str = "ui-form-aim-direction";
 pub const FORM_AIM_IMPACT_PARAMETER: &str = "ui-form-aim-impact-parameter";
@@ -318,6 +318,7 @@ pub const FORM_ERROR_RADIUS_MAX: &str = "ui-form-error-radius-max";
 pub const FORM_ERROR_POSITION_MAX: &str = "ui-form-error-position-max";
 /// Arguments : max.
 pub const FORM_ERROR_SPEED_MAX: &str = "ui-form-error-speed-max";
+pub const FORM_ERROR_SPEED_POSITIVE: &str = "ui-form-error-speed-positive";
 /// Arguments : min.
 pub const FORM_ERROR_MASS_MIN_MASSIVE: &str = "ui-form-error-mass-min-massive";
 pub const FORM_ERROR_NAME_EMPTY: &str = "ui-form-error-name-empty";
@@ -325,7 +326,7 @@ pub const FORM_ERROR_NAME_EMPTY: &str = "ui-form-error-name-empty";
 pub const FORM_ERROR_NAME_TOO_LONG: &str = "ui-form-error-name-too-long";
 /// Arguments : min, max.
 pub const FORM_ERROR_IMPACT_PARAMETER: &str = "ui-form-error-impact-parameter";
-/// Arguments : span (durée déjà formatée).
+/// Arguments : span (nombre de jours, déjà formaté).
 pub const FORM_ERROR_IMPACT_WINDOW: &str = "ui-form-error-impact-window";
 pub const FORM_ERROR_DIRECTION_ZERO: &str = "ui-form-error-direction-zero";
 pub const FORM_ERROR_NO_TARGET: &str = "ui-form-error-no-target";
@@ -539,7 +540,7 @@ pub const ALL: &[&str] = &[
     FORM_TRAJECTORY_AIMED,
     FORM_REFERENCE,
     FORM_AIM_TARGET,
-    FORM_AIM_IMPACT_DATE,
+    FORM_AIM_IMPACT_DAYS,
     FORM_AIM_SPEED,
     FORM_AIM_DIRECTION,
     FORM_AIM_IMPACT_PARAMETER,
@@ -562,6 +563,7 @@ pub const ALL: &[&str] = &[
     FORM_ERROR_RADIUS_MAX,
     FORM_ERROR_POSITION_MAX,
     FORM_ERROR_SPEED_MAX,
+    FORM_ERROR_SPEED_POSITIVE,
     FORM_ERROR_MASS_MIN_MASSIVE,
     FORM_ERROR_NAME_EMPTY,
     FORM_ERROR_NAME_TOO_LONG,
