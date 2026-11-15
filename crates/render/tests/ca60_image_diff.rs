@@ -72,6 +72,7 @@ fn render_all() -> Vec<(&'static str, Vec<u8>)> {
                 points: &[],
                 markers: &[],
                 radius_scale: 1.0,
+                t_tdb_s: 0.0,
             };
             (shot.name, h.render(&frame).rgba)
         })

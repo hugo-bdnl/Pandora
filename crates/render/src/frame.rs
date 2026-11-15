@@ -22,12 +22,22 @@ pub struct MarkerDraw {
     pub selected: bool,
 }
 
-/// Directions propagées à T0 par `app` (`StarRecord::direction_icrf_at`) ; température de couleur calculée par
-/// `app` depuis `StarColor` (§ 6).
+/// Une étoile du catalogue telle que la passe `stars` la consomme (lot R3, `plan-r3.md` § 2.3, amendement A-4).
+///
+/// Position, mouvement propre et distance sont ceux du catalogue à l'époque `stars::STAR_EPOCH_TDB_S` (J2016,0), vus du
+/// barycentre du système solaire : la passe en déduit à CHAQUE image la direction et l'éclairement vus de la caméra
+/// (parallaxe, mouvement propre, loi en 1/d²), sur le GPU. `app` n'appelle donc `set_stars` qu'au chargement.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StarDraw {
-    pub direction_icrf: [f32; 3],
+    /// `û₀` : direction ICRF unitaire à l'époque du catalogue.
+    pub direction_epoch_icrf: [f32; 3],
+    /// `μ⃗ = μα* ê_α + μδ ê_δ` (ICRF, rad par an julien) : `StarRecord::proper_motion_vector_rad_per_yr`.
+    pub proper_motion_rad_per_yr: [f32; 3],
+    /// Distance au barycentre (pc), mesurée ou estimée.
+    pub distance_pc: f32,
+    /// Magnitude V (Johnson) vue de `distance_pc`, c'est-à-dire du barycentre.
     pub v_mag: f32,
+    /// Température de couleur (K). Non finie ou négative : couleur inconnue, affichée en blanc D65 (`stars::color`).
     pub color_temperature_k: f32,
 }
 
@@ -55,6 +65,8 @@ pub struct RenderFrame<'a> {
     pub markers: &'a [MarkerDraw],
     /// EF-12 : 1,0 = échelle réelle ; > 1 = mode agrandi (rayons affichés seulement).
     pub radius_scale: f64,
+    /// Instant de la frame (TDB, s depuis J2000) : le mouvement propre des étoiles en dépend (lot R3).
+    pub t_tdb_s: f64,
 }
 
 #[cfg(test)]

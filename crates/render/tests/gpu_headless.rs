@@ -114,6 +114,7 @@ fn frame_graph_renders_with_timestamps_and_no_validation_message() {
         points: &[],
         markers: &[],
         radius_scale: 1.0,
+        t_tdb_s: 0.0,
     };
     let camera_input = CameraInput::from_view(&camera, 2.0);
     let frames = 12u64;
@@ -182,6 +183,7 @@ fn an_abandoned_scene_leaves_no_sample_and_the_next_frames_still_measure() {
         points: &[],
         markers: &[],
         radius_scale: 1.0,
+        t_tdb_s: 0.0,
     };
     let camera_input = CameraInput::from_view(&camera, 2.0);
     let mut samples = Vec::new();

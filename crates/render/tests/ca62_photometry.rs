@@ -42,6 +42,7 @@ fn frame<'a>(cam: pandora_coords::CameraView, bodies: &'a [BodyDraw]) -> RenderF
         points: &[],
         markers: &[],
         radius_scale: 1.0,
+        t_tdb_s: 0.0,
     }
 }
 

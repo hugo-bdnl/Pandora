@@ -7,6 +7,9 @@
 //! Une source est un ÉCLAIREMENT (lux), pas une couleur : la même chaîne photométrique que les corps (`photometry`).
 //! R3 y branche le catalogue Gaia ; la couleur des étoiles (température) n'est pas encore utilisée (sources blanches).
 
+pub mod color;
+pub mod propagation;
+
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
@@ -231,16 +234,16 @@ impl StarsPass {
 
     /// Remplace les étoiles (directions ICRF unitaires, magnitude V). Appelé au chargement et après chaque saut de
     /// date (EF-07), jamais par frame : le tampon reste sur le GPU.
-    pub fn set_stars(&mut self, gpu: &GpuContext, stars: &[StarDraw]) {
+    pub fn set_stars(&mut self, gpu: &GpuContext, _origin: pandora_coords::UniversePos, stars: &[StarDraw]) {
         let instances: Vec<SourceInstance> = stars
             .iter()
             .map(|s| {
                 let lux = photometry::illuminance_lux(f64::from(s.v_mag));
                 SourceInstance {
                     dir_flux: [
-                        s.direction_icrf[0],
-                        s.direction_icrf[1],
-                        s.direction_icrf[2],
+                        s.direction_epoch_icrf[0],
+                        s.direction_epoch_icrf[1],
+                        s.direction_epoch_icrf[2],
                         (lux * photometry::HDR_PRE_EXPOSURE) as f32,
                     ],
                 }
@@ -298,8 +301,13 @@ impl RenderPass for StarsPass {
         self.stars.count + self.dynamic.count > 0
     }
 
-    fn set_stars(&mut self, gpu: &GpuContext, stars: &[StarDraw]) {
-        StarsPass::set_stars(self, gpu, stars);
+    fn set_stars(
+        &mut self,
+        gpu: &GpuContext,
+        origin: pandora_coords::UniversePos,
+        stars: &[StarDraw],
+    ) {
+        StarsPass::set_stars(self, gpu, origin, stars);
     }
 
     fn resize(&mut self, _gpu: &GpuContext, size: [u32; 2], _formats: &TargetFormats) {

@@ -111,6 +111,7 @@ fn measure(
         points: &[],
         markers: &[],
         radius_scale: 1.0,
+        t_tdb_s: 0.0,
     };
     let image = h.render(&frame);
     let p =
@@ -215,6 +216,7 @@ fn region_mean(h: &mut Harness, b_deg: f64, (lo, hi): (f64, f64)) -> f64 {
         points: &[],
         markers: &[],
         radius_scale: 1.0,
+        t_tdb_s: 0.0,
     };
     let image = h.render(&frame);
     let [w, hgt] = h.size;

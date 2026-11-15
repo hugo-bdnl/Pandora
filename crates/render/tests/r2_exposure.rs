@@ -37,6 +37,7 @@ fn render_saturn(h: &mut Harness, bias_ev: f64) -> (Rendered, f64) {
         points: &[],
         markers: &[],
         radius_scale: 1.0,
+        t_tdb_s: 0.0,
     };
     let image = h.render(&frame);
     let disc_radius_px = {

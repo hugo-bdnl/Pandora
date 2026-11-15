@@ -151,8 +151,15 @@ pub trait RenderPass {
     /// compose. Appelé après chaque création de la couche (démarrage, redimensionnement).
     fn set_glyph_layer(&mut self, _view: &wgpu::TextureView) {}
 
-    /// Remplace le catalogue d'étoiles (passe `stars` seulement).
-    fn set_stars(&mut self, _gpu: &GpuContext, _stars: &[crate::frame::StarDraw]) {}
+    /// Remplace le catalogue d'étoiles (passe `stars` seulement). `origin` : le point d'où le catalogue est vu
+    /// (barycentre du système solaire), origine des distances `StarDraw::distance_pc`.
+    fn set_stars(
+        &mut self,
+        _gpu: &GpuContext,
+        _origin: pandora_coords::UniversePos,
+        _stars: &[crate::frame::StarDraw],
+    ) {
+    }
 
     /// Enregistre un albédo et/ou des anneaux de substitution pour la clé `key` (passe `planets` seulement ; tests et
     /// bancs de mesure : matériaux uniformes de valeur connue).

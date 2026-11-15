@@ -87,6 +87,7 @@ fn atmospheres_beyond_max_draws_are_counted_and_never_silent() {
             points: &[],
             markers: &[],
             radius_scale: 1.0,
+            t_tdb_s: 0.0,
         };
         let inputs = FrameInputs {
             frame_index: 0,

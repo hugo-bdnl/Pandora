@@ -5,6 +5,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
+use pandora_coords::UniversePos;
+
 use self::stage::Stage;
 use crate::device::{
     Acquired, DeviceState, GpuContext, PresentModeRequest, RenderError, RendererConfig,
@@ -236,9 +238,11 @@ impl Renderer {
             .resize(&self.device.gpu, self.device.swapchain.size());
     }
 
-    /// Au chargement et après chaque saut de date EF-07 (R3).
-    pub fn set_stars(&mut self, stars: &[StarDraw]) {
-        self.graph.set_stars(&self.device.gpu, stars);
+    /// Au chargement seulement (R3) : la parallaxe, le mouvement propre et la distance à la caméra sont calculés par
+    /// image sur le GPU (`RenderFrame::t_tdb_s`), un saut de date n'impose donc aucun nouvel appel. `origin` : le
+    /// point d'où le catalogue est vu (barycentre du système solaire, `solar_system_origin()`).
+    pub fn set_stars(&mut self, origin: UniversePos, stars: &[StarDraw]) {
+        self.graph.set_stars(&self.device.gpu, origin, stars);
     }
 
     /// Compensation d'exposition manuelle en EV (OD-2 A), ajoutée à l'exposition automatique ; bornée à +-8 EV.

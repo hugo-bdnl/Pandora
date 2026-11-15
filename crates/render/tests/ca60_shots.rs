@@ -55,6 +55,7 @@ fn six_reference_shots_when_requested() {
             points: &[],
             markers: &[],
             radius_scale: 1.0,
+            t_tdb_s: 0.0,
         };
         let image = h.render(&frame);
         for (label, centre) in [("Terre", r.earth), ("Lune", r.moon)] {

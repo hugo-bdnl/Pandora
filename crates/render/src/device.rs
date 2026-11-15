@@ -751,6 +751,26 @@ mod feature_tests {
     }
 
     #[test]
+    fn the_hdr_target_is_rgba32float_and_needs_float32_blendable() {
+        // ADR-0026 : sans `Rgba32Float`, une étoile de V > 6 vaut 0 dans le tampon ; le mélange additif des étoiles et
+        // de l'atmosphère exige `FLOAT32_BLENDABLE`.
+        assert_eq!(HDR_FORMAT, wgpu::TextureFormat::Rgba32Float);
+        assert!(REQUIRED_FEATURES.contains(wgpu::Features::FLOAT32_BLENDABLE));
+    }
+
+    #[test]
+    fn the_refusal_for_missing_float32_blending_says_what_to_do() {
+        let reason = missing_features_reason("GPU de test", wgpu::Features::FLOAT32_BLENDABLE);
+        assert!(
+            reason.contains("GPU de test")
+                && reason.contains("FLOAT32_BLENDABLE")
+                && reason.contains("ADR-0026"),
+            "{reason}"
+        );
+        assert!(!reason.contains("BC") && !reason.contains("timestamps"));
+    }
+
+    #[test]
     fn the_refusal_names_every_missing_feature() {
         let reason = missing_features_reason(
             "GPU de test",

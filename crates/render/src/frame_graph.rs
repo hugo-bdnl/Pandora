@@ -397,9 +397,14 @@ impl FrameGraph {
     }
 
     /// Remplace les étoiles de la passe `stars`.
-    pub fn set_stars(&mut self, gpu: &GpuContext, stars: &[crate::frame::StarDraw]) {
+    pub fn set_stars(
+        &mut self,
+        gpu: &GpuContext,
+        origin: pandora_coords::UniversePos,
+        stars: &[crate::frame::StarDraw],
+    ) {
         for pass in &mut self.passes {
-            pass.set_stars(gpu, stars);
+            pass.set_stars(gpu, origin, stars);
         }
     }
 
