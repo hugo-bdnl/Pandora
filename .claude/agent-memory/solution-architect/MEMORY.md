@@ -13,5 +13,5 @@
 - [Lot U2 livré 2026-11-14](project_u2_plan.md) — interface à e00a001, ADR-0024 accepté D72 + notes de livraison, A-4..A-9, W-3, W-4 insérés
 - [A0 E1.1 workspace + ADR-0011..0018](project_a0_e1_1.md) — 2026-10-20 crate layout, API contract, 8 ADRs Proposé, P-1 keep ADR-0004
 - [Lot U3 livré 2026-11-15](project_u3_plan.md) — A-20..A-27, W-7/W-8 insérés (contrat rév. 6), état « maintenant » en pause seulement
-- [Plan U4 2026-11-15](project_u4_plan.md) — sauvegarde UI, démo EF-30 (directeur ui::demo), Q1 rfd / Q2 vidéo, A-28..A-37, W-9..W-11
+- [Plan U4 rév. 2 2026-11-15](project_u4_plan.md) — D82-D85, ADR-0027 partie instantanée Proposé, 5,8 j-agent, A-28..A-45, W-9..W-14
 - [Lot R3 livré 2026-11-15](project_r3_plan.md) — 482 408 étoiles, stars 0,6 ms au harnais (D81), Hipparcos ESA, NVIDIA à vérifier, A-6 non inséré

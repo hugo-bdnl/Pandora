@@ -1,24 +1,27 @@
 ---
 name: u4-plan
-description: Plan U4 (sauvegarde/chargement UI, démo EF-30, import robuste) écrit 2026-11-15 ; Q1 rfd, Q2 vidéo hors git ; A-28..A-37, W-9..W-11 ; 3,05 j contre 1 j
+description: Plan U4 rév. 2 (2026-11-15) après D82-D85 : partie instantanée ADR-0027 Proposé, démo = partie + tir en direct ; 5,8 j-agent ; A-28..A-45, W-9..W-14
 metadata:
   type: project
 ---
 
-Plan `docs/architecture/plan-u4.md` (2026-11-15, HEAD e448cd3). Sous-lots U4a couture → U4b (i18n, navigation) ∥ U4f
-(physics-dev, fuzz hôte dans world/tests) → U4c (app, boîte rfd) ∥ U4d (ui menu/notices) → U4e (directeur démo) → U4g
-(mesures, vidéo). 2,65 j ui-dev + 0,4 j physics-dev contre 1 j en spec.
+Plan `docs/architecture/plan-u4.md` révision 2 (2026-11-15, base `fa40501`). Owner : D82 (deux modes : scénario
+rejouable ADR-0014 + partie instantanée), D83 (démo = partie de démo chargée puis météore tiré en direct), D84 (vidéo
+CA-46 en release GitHub, SHA-256 versionné), D85 (rfd). Révision 1 = Q1/Q2 maintenant tranchées.
 
-**Why:** faits non évidents trouvés à la préparation :
-- `app` n'appelait jamais `set_scenario_config` : build_id "unknown", aucune clé de message ni générateur acceptés ;
-- le fichier démo est `paused: true`, warp 1 s/s, `view: null` → ne se joue pas seul ; directeur pur dans `ui::demo`
-  piloté par la date affichée (pas l'horloge murale), fichier démo inchangé (régénéré au bit par la CLI) ;
-- clés `world-scenario-*` déjà enregistrées (ligne SUIVIS périmée) ; reste `what` brut et `detail` serde en anglais ;
-- `ImpactWatch` survit à un import (EventId d'un autre monde) → purge sur Imported/Rejected (A-37) ;
-- pas de pause pendant la boîte : sinon `Settings::paused` enregistré serait faux ;
-- rfd 0.18 (MIT, windows-sys 0.61 déjà dans le lock) : IFileDialog COM vérifié dans la source, async = fil dédié ;
-  FOS_OVERWRITEPROMPT non posé explicitement, extension par défaut = 1re du filtre → normalisation `.pandora.json` ;
-- egui-file-dialog 0.16 exige egui 0.37 (0.15 pour 0.36).
+ADR-0027 (Proposé) : partie = WorldSnapshot (capture P4) + hors-snapshot (journal, statuts, creations, compteurs,
+origin) ; conteneur `PNDRSAVE` + en-tête JSON strict + sections binaires f64 LE par région avec SHA-256 ; codecs
+explicites dans sim (pas de serde dans sim) et world ; reprise bit-identique même binaire, aucune tolérance ;
+enregistrement hors verrou depuis le snapshot S ≤ date présentée sur un monde temporaire (monde vivant intact) ;
+chargement = instantiate (P5d) + from_parts, ancre = t_p ; limite 32 Mo (≈ 8 Mo attendus, b/e = 3,4 Mo seuls, donc
+5 Mo d'EF-32 intenable) ; historique = clé ≤ applied de l'ancre, Cancel refusé `world-event-historical` ; Rewind
+plancher t_p ; export scénario possible via `origin` ; démo `data/saves/*.pandora-save` hors git générée par
+`pandora-sim game demo` + make_portable.
 
-**How to apply:** numéros suivants libres : A-38, W-12. Owner Q1 (boîte native rfd, défaut C champ nom) avant vague 2,
-Q2 (vidéo CA-46 hors git + release GitHub) avant vague 4. Lié : [[u3-plan]], [[p8-plan]].
+**Why:** faits trouvés : world court devant la date présentée (≤ min(warp×0,25 s, 32 j)) et l'anneau n'est pas
+sauvegardé, d'où S ≤ t_p puis avance ; with_event_log exige l'ancre vide (constructeur propre) ; to_scenario lit
+l'ancre (champ origin) ; sim sans serde.
+
+**How to apply:** prochains numéros libres A-46, W-15, ADR-0028. Pas de question owner nouvelle ; l'acceptation
+d'ADR-0027 vaut décision sur 32 Mo, plancher de Rewind, démo hors git. Vague 3 = exception mémoire (deux compilations de
+world). EF-31b et l'amendement d'EF-30 proposés au § 0.2, à reporter par le product-owner. Lié : [[u3-plan]], [[p8-plan]].
