@@ -8,6 +8,7 @@ pub mod events;
 pub mod impact;
 pub mod model;
 pub mod render;
+pub mod save;
 pub mod scenario;
 pub mod sim;
 pub mod time;
@@ -22,6 +23,7 @@ const PARTS: &[&[&str]] = &[
     impact::ALL,
     model::ALL,
     render::ALL,
+    save::ALL,
     scenario::ALL,
     sim::ALL,
     time::ALL,

@@ -102,6 +102,15 @@ pub enum HostCommand {
     /// EF-31, EF-32 : charge le fichier et remplace le monde courant SEULEMENT si l'import réussit entièrement (le
     /// monde neuf est construit et rejoué hors du verrou). Un refus laisse monde, journal, horloge et cache intacts.
     Import(PathBuf),
+    /// EF-31b, D82 : enregistre l'univers tel qu'il est (partie instantanée, ADR-0027) dans `path`, avec la vue de
+    /// l'utilisateur. Réponse `Rejected { world-command-unavailable }` jusqu'à U4j (A-38).
+    SaveGame {
+        path: PathBuf,
+        view: Option<ViewState>,
+    },
+    /// EF-31b, D82 : charge une partie et remplace le monde SEULEMENT si le chargement réussit (ADR-0027 point 6).
+    /// Réponse `Rejected { world-command-unavailable }` jusqu'à U4j (A-38).
+    LoadGame(PathBuf),
     Shutdown,
 }
 
@@ -123,6 +132,10 @@ pub enum HostNotice {
     },
     Imported(Vec<ImportWarning>),
     Exported(PathBuf),
+    /// Une partie a été enregistrée dans ce fichier (A-38).
+    GameSaved(PathBuf),
+    /// Une partie a été chargée ; avertissements comme `Imported` (A-38).
+    GameLoaded(Vec<ImportWarning>),
     Progress {
         replay_fraction: f64,
     },
@@ -540,6 +553,14 @@ impl Worker {
         self.push(HostNotice::Rejected { key, args });
     }
 
+    /// `SaveGame` et `LoadGame` avant U4j : refus sans effet, le monde, le journal et l'horloge restent intacts.
+    fn game_unavailable(&self) {
+        self.push(HostNotice::Rejected {
+            key: MessageKey(Cow::Borrowed("world-command-unavailable")),
+            args: Vec::new(),
+        });
+    }
+
     fn run(mut self, receiver: &Receiver<HostCommand>) {
         // D6 : l'environnement flottant de CE fil doit être celui du contrat (FTZ / DAZ à 0).
         if let Err(e) = pandora_sim::fp_env::check() {
@@ -679,6 +700,7 @@ impl Worker {
             HostCommand::Export(path) => self.export(&path, None),
             HostCommand::ExportWithView { path, view } => self.export(&path, Some(view)),
             HostCommand::Import(path) => self.import(&path),
+            HostCommand::SaveGame { .. } | HostCommand::LoadGame(_) => self.game_unavailable(),
         }
         // Journal et statuts après toute commande (ajout, annulation, retour arrière, saut, import, refus compris) : la
         // vue ne retarde jamais sur le monde, qui est libre ici.

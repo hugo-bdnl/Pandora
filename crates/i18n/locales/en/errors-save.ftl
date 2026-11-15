@@ -1,0 +1,10 @@
+# English error messages of the game-save container of `pandora-scenario` (`message_key` / `message_args`). Batch U4w.
+# The technical detail (`detail`) is shown on a separate line by the interface: it is not in these sentences.
+save-io = The game file could not be read or written.
+save-too-large = The game file exceeds the maximum size of { $max_bytes } bytes.
+save-signature = This file is not a Pandora game.
+save-version-unsupported = Game format version { $version } is not supported (current version: { $current }).
+save-state-obsolete = This game, saved with version { $version }, cannot be converted without losing accuracy: it cannot be loaded.
+save-syntax = The game file is corrupt or does not follow the expected format.
+save-invalid = The game is invalid.
+save-section = A section of the game is corrupt ({ $what }).

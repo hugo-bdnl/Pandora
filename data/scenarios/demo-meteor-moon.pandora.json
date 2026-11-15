@@ -12,11 +12,11 @@
     },
     {
       "path": "data/bodies/bodies.json",
-      "sha256": "2132f8134bf4734a6f285c7dc27e3029bb152ec48698d055fe3d39ae5c18f82d"
+      "sha256": "f60152da9034fdd5b2b1e4c0f50702d93a09ede7dac33b6e4e56536252539285"
     },
     {
       "path": "data/ephemeris/2026.json",
-      "sha256": "b48efc49e8a9894d2f8be55c49f336c323c79bd6d22d5d227ab7afd2a27d8fd8"
+      "sha256": "388adf3be54a6999206e0c618598ae1b55291183056947bb0a16bc45b549e554"
     },
     {
       "path": "data/testmasses/full/index.json",
@@ -28,7 +28,7 @@
     },
     {
       "path": "data/ephemeris/2025.json",
-      "sha256": "2aff2105d3787aa0606b2296e530eb9ac1acba7e23e648cf7e841f3843ce395b"
+      "sha256": "d6d1048731d138db1f118dc935ec541fb6a2df6731a8f9b242b0481bd290fecb"
     }
   ],
   "test_mass_set": "full",
