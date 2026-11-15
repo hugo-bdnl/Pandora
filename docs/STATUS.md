@@ -1,11 +1,11 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-15 (U3 et R3 clos)_
+_Mis à jour : 2026-11-15 (U3 et R3 clos, fusionnés dans `main`)_
 
 ## Phase
 
-**E1.1 : système solaire natif (Rust + wgpu)**, branche `feat/e1.1-systeme-solaire` (poussée sur `origin`, non
-fusionnée). Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions owner : `docs/00-cadrage/decisions-owner.md`
+**E1.1 : système solaire natif (Rust + wgpu)**, fusionnée dans `main` le 2026-11-15 (commit écrasé `e8b2db6`, feu vert owner ;
+historique détaillé sur `origin/feat/e1.1-systeme-solaire`). Branche de travail : `feat/e1.1-suite`. Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions owner : `docs/00-cadrage/decisions-owner.md`
 (D81 dernière). Preuves par lot : messages de commit et `measurements/`.
 
 ## Cap
@@ -28,17 +28,16 @@ T-E1 à T-E4b ; R1, R2 (CA-60) ; Q4 ; CA-26 ; U1 (caméra), U2 (interface).
 
 ## En cours
 
-Report des amendements U3 et R3 dans `contrat-api-e1.1.md`, `workspace-e1.1.md`, ADR-0025 et
-`budget-performance.md` (`solution-architect`).
+Aucun lot en cours.
 
 ## Prochains lots
 
 - U4 (sauvegarde, chargement, scénario démo EF-30), R3s (sélection des étoiles, D68), W1, Q2, Q3, D1.
-- Avant fusion dans `main` : feu vert owner, squash des commits `wip`.
+- Fusion dans `main` : feu vert owner à chaque fois, commit écrasé.
 
 ## En attente owner
 
-Feu vert de fusion de la branche dans `main` (quand l'owner le souhaite).
+Aucune décision en attente. Prochain lot à lancer : U4 (recommandé).
 
 ## Suivis
 
