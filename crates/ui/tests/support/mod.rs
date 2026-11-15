@@ -218,6 +218,8 @@ impl Scene {
             event_limits: &self.events.limits,
             spawn_presets: &self.events.presets,
             tdb_of_text: events::no_date,
+            file: pandora_ui::FileView::default(),
+            camera_arrived: None,
         }
     }
 

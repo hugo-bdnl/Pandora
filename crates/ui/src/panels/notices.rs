@@ -151,7 +151,9 @@ pub fn retired_by(
             UiCommand::JumpUtc(_)
                 | UiCommand::JumpUtcConfirmed(_)
                 | UiCommand::Rewind(_)
-                | UiCommand::Load(_)
+                | UiCommand::LoadGame
+                | UiCommand::ImportScenario
+                | UiCommand::PlayDemo
                 | UiCommand::Submit { .. }
                 | UiCommand::SubmitNow { .. }
                 | UiCommand::Cancel(_)

@@ -37,8 +37,16 @@ pub enum UiCommand {
     SetScaleMode(ScaleMode),
     SetLang(Lang),
     SetExposureBias(f64),
-    Save(String),
-    Load(String),
+    /// EF-31b : `app` ouvre « Enregistrer sous » (`*.pandora-save`), puis envoie `HostCommand::SaveGame`.
+    SaveGame,
+    /// EF-31b : `app` ouvre « Ouvrir », puis envoie `HostCommand::LoadGame` ; émis après confirmation (§ 2.4).
+    LoadGame,
+    /// EF-31 : « Enregistrer sous » (`*.pandora.json`), puis `HostCommand::ExportWithView`.
+    ExportScenario,
+    /// EF-32 : « Ouvrir », puis `HostCommand::Import` ; émis après confirmation.
+    ImportScenario,
+    /// EF-30 : `app` charge la partie de démonstration livrée ; l'interface démarre `demo::DemoDirector`.
+    PlayDemo,
     Quit,
 }
 

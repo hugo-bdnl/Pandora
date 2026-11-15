@@ -6,12 +6,13 @@ use pandora_events::{EventLog, Report};
 use pandora_i18n::keys::ui;
 use pandora_i18n::{Catalog, Lang};
 use pandora_model::{
-    CategoryRegistry, EventId, MessageKey, ObjectStore, Region, SelectedState, Selection,
+    CategoryRegistry, EventId, MessageKey, ObjectId, ObjectStore, Region, SelectedState, Selection,
     SourceTable,
 };
 use pandora_navigation::CameraModeRequest;
 
 use crate::command::{ScaleMode, UiCommand};
+use crate::demo::{DemoDirector, DemoInput};
 use crate::event_index::EventIndex;
 use crate::events_view::{DateInput, EventLimits, EventStatusesView, SpawnPreset};
 use crate::panels::event_form::{self, FormState};
@@ -19,7 +20,7 @@ use crate::panels::events::{self, EventsPanelState};
 use crate::panels::impact_report::{self, ReportsState};
 use crate::panels::search::{self, SearchCache};
 use crate::panels::view as panel_view;
-use crate::panels::{credits, inspector, notices, time};
+use crate::panels::{credits, file_menu, inspector, notices, time};
 
 /// Étoile sélectionnée : source via `record.source` (EF-44).
 #[derive(Debug, Clone, Copy)]
@@ -93,6 +94,19 @@ pub struct UiView<'a> {
     pub spawn_presets: &'a [SpawnPreset],
     /// A-21 : lecture d'une date UTC saisie, mêmes règles que `JumpUtc` (fournie par `app`).
     pub tdb_of_text: fn(&str) -> DateInput,
+    /// A-29 : état des fichiers, rempli par `app::product_file`.
+    pub file: FileView,
+    /// A-29 : objet que la caméra vient d'atteindre à cette image (`NavOutput::arrived`), lu par le directeur.
+    pub camera_arrived: Option<ObjectId>,
+}
+
+/// A-29 : ce que le menu « Fichier » doit savoir de l'hôte.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FileView {
+    /// Une boîte de dialogue ou une opération de fichier est en cours : les entrées du menu sont inactives.
+    pub busy: bool,
+    /// La partie de démonstration livrée existe : sans elle, « Démo » est inactive.
+    pub demo_available: bool,
 }
 
 /// Marge entre un panneau et le bord de la fenêtre, points.
@@ -164,6 +178,8 @@ pub struct Ui {
     reports: ReportsState,
     /// Index partagé du journal (M1) : reconstruit une fois par changement du journal.
     events: EventIndex,
+    /// D83 : directeur de la démonstration en cours (`PlayDemo`), `None` hors démonstration.
+    demo: Option<DemoDirector>,
 }
 
 /// Dessine `add` dans un cadre flottant ancré au bord de la fenêtre.
@@ -199,7 +215,13 @@ impl Ui {
             form: FormState::default(),
             reports: ReportsState::default(),
             events: EventIndex::default(),
+            demo: None,
         }
+    }
+
+    /// Une démonstration est-elle en cours ?
+    pub fn demo_running(&self) -> bool {
+        self.demo.is_some()
     }
 
     /// Nombre de reconstructions de l'index partagé du journal depuis la création (test M1).
@@ -270,7 +292,40 @@ impl Ui {
                 &self.catalog,
             );
         }
+        let demo_commands = self.demo_step(ctx, view, &commands);
+        commands.extend(demo_commands);
         self.retire_stale_confirmations(&commands, view);
+        commands
+    }
+
+    /// D83 : `PlayDemo` démarre le directeur ; toute commande de l'utilisateur sur le temps, la caméra ou les
+    /// événements l'interrompt ; sinon il avance d'une image. `user` ne contient que les commandes de l'utilisateur :
+    /// celles du directeur ne l'interrompent jamais.
+    fn demo_step(
+        &mut self,
+        ctx: &egui::Context,
+        view: &UiView<'_>,
+        user: &[UiCommand],
+    ) -> Vec<UiCommand> {
+        if user.contains(&UiCommand::PlayDemo) {
+            self.demo = Some(DemoDirector::started());
+        } else if DemoDirector::interrupted_by(user) {
+            self.demo = None;
+        }
+        let Some(director) = self.demo.take() else {
+            return Vec::new();
+        };
+        let input = DemoInput {
+            t_tdb_s: view.t_tdb_s,
+            view,
+            notices: view.notices,
+            index: &self.events,
+            camera_arrived: view.camera_arrived,
+            wall_dt_s: f64::from(ctx.input(|i| i.unstable_dt)),
+        };
+        // La surveillance d'impact rendue par le directeur est branchée par U4e (`add_watch`, A-37).
+        let (next, commands, _watch) = director.step(&input);
+        self.demo = next;
         commands
     }
 
@@ -302,6 +357,7 @@ impl Ui {
         let lang_before = self.catalog.lang();
         let mut open_credits = false;
         let mut chosen = None;
+        let mut file_commands = Vec::new();
         framed(
             ctx,
             "ui-top-right",
@@ -309,6 +365,7 @@ impl Ui {
             [-MARGIN, MARGIN],
             |ui| {
                 ui.horizontal(|ui| {
+                    file_commands = file_menu::show(ui, view, &self.catalog);
                     events::top_button(ui, &mut self.events_panel, &self.catalog);
                     for (lang, key) in [(Lang::En, ui::LANG_EN), (Lang::Fr, ui::LANG_FR)] {
                         let button = ui
@@ -331,6 +388,7 @@ impl Ui {
             commands.push(UiCommand::SetLang(lang));
         }
         self.credits_open = self.credits_open || open_credits;
+        commands.extend(file_commands);
         commands
     }
 

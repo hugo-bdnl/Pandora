@@ -3,6 +3,7 @@
 pub mod credits;
 pub mod event_form;
 pub mod events;
+pub mod file_menu;
 pub mod impact_report;
 pub mod inspector;
 pub mod notices;

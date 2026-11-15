@@ -20,6 +20,7 @@ pub mod png;
 pub mod product;
 pub mod product_camera;
 pub mod product_events;
+pub mod product_file;
 pub mod product_ui;
 pub mod shell;
 pub mod sky;

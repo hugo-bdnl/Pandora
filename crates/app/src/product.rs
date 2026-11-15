@@ -37,6 +37,9 @@ use crate::product_camera::{
     warn_invalid_once,
 };
 use crate::product_events::{EventsCache, tdb_of_text};
+use crate::product_file::{
+    DEMO_GAME_PATH, FileFlow, file_name, file_notice_views, scenario_config,
+};
 use crate::product_ui::{
     STATE_PATIENCE, SelectedCache, progress_after, read_with_patience, utc_of,
 };
@@ -62,7 +65,17 @@ pub struct ProductSource {
     egui_ctx: egui::Context,
     egui_state: egui_winit::State,
     state: DispatchState,
+    /// Dossier `user/` : sauvegardes et scénarios de l'utilisateur (boîtes de fichier, U4c).
+    #[allow(dead_code)]
     user_dir: PathBuf,
+    /// Racine des données : partie de démonstration livrée.
+    root: PathBuf,
+    /// Opération de fichier en cours (A-32).
+    file_flow: FileFlow,
+    /// La partie de démonstration livrée existe (lue une fois au démarrage).
+    demo_available: bool,
+    /// Objet atteint par la caméra à la dernière image (`NavOutput::arrived`).
+    camera_arrived: Option<ObjectId>,
     notices: Vec<HostNoticeView>,
     credits: String,
     t_present_tdb_s: f64,
@@ -133,6 +146,9 @@ impl ProductSource {
         )
         .map_err(|e| format!("{e:?}"))?;
         let host = spawn(world, data_root, Arc::clone(&data)).map_err(|e| format!("{e:?}"))?;
+        // A-35 : avant toute commande, sinon un fichier citant une clé de message est refusé et `build_id` vaut
+        // `unknown`.
+        host.set_scenario_config(scenario_config());
         let initial = provisional_view()?;
         let egui_ctx = egui::Context::default();
         let egui_state = egui_winit::State::new(
@@ -160,6 +176,10 @@ impl ProductSource {
             egui_state,
             state: DispatchState::default(),
             user_dir,
+            demo_available: root.join(DEMO_GAME_PATH).is_file(),
+            root,
+            file_flow: FileFlow::Idle,
+            camera_arrived: None,
             notices,
             credits,
             t_present_tdb_s: DEFAULT_T0_TDB_S,
@@ -182,7 +202,12 @@ impl ProductSource {
         let incoming = host.notices();
         self.events = std::mem::take(&mut self.events).refreshed(host, &self.data, &incoming);
         self.replay_fraction = incoming.iter().fold(self.replay_fraction, progress_after);
-        self.push_notices(incoming.into_iter().filter_map(notice_view));
+        for notice in incoming {
+            // A-30 : les notices de fichier portent le nom du fichier en cours ; l'opération se termine avec elles.
+            let files = file_notice_views(&notice, self.file_flow.file());
+            self.file_flow = std::mem::replace(&mut self.file_flow, FileFlow::Idle).after(&notice);
+            self.push_notices(files.into_iter().chain(notice_view(notice)));
+        }
     }
 
     /// Ajoute au bandeau, en gardant les `MAX_NOTICES` plus récentes.
@@ -207,7 +232,8 @@ fn sample_fallback_notice(fallback: &SampleFallback) -> HostNoticeView {
 
 /// Conversion pure d'une notice de l'hôte en message de bandeau ; la clé et les arguments sont relayés tels quels (l'UI
 /// traduit, jamais de texte ici). `EventApplied` devient une notice d'information `ui-notice-event-applied`.
-/// `None` : notice sans clé à afficher (`Progress` : va dans `UiView::replay_fraction` ; `Imported`, `Exported` : lot U4).
+/// `None` : notice sans clé à afficher (`Progress` : va dans `UiView::replay_fraction` ; `Imported`, `Exported`, `GameSaved`,
+/// `GameLoaded` : `product_file::file_notice_views`).
 fn notice_view(notice: HostNotice) -> Option<HostNoticeView> {
     let (key, args, severity, report, event) = match notice {
         HostNotice::Rejected { key, args } => (key, args, NoticeSeverity::Warning, None, None),
@@ -230,9 +256,11 @@ fn notice_view(notice: HostNotice) -> Option<HostNoticeView> {
             None,
             Some(id),
         ),
-        HostNotice::Imported(_) | HostNotice::Exported(_) | HostNotice::Progress { .. } => {
-            return None;
-        }
+        HostNotice::Imported(_)
+        | HostNotice::Exported(_)
+        | HostNotice::GameSaved(_)
+        | HostNotice::GameLoaded(_)
+        | HostNotice::Progress { .. } => return None,
     };
     Some(HostNoticeView {
         key,
@@ -343,6 +371,8 @@ impl ProductSource {
                 event_limits: &self.events.limits,
                 spawn_presets: &self.events.presets,
                 tdb_of_text,
+                file: self.file_flow.view(self.demo_available),
+                camera_arrived: self.camera_arrived,
             };
             commands = self.ui.frame(ui.ctx(), &view);
         });
@@ -369,7 +399,12 @@ impl ProductSource {
             earliest_tdb_s: self.host()?.earliest_tdb_s(),
         };
         for command in commands {
-            let done = dispatch(&next_state, command, &self.user_dir, &time);
+            if command == pandora_ui::UiCommand::PlayDemo {
+                self.file_flow = FileFlow::Working {
+                    file: file_name(Path::new(DEMO_GAME_PATH)),
+                };
+            }
+            let done = dispatch(&next_state, command, &self.root, &time);
             self.push_notices(done.notices);
             for order in done.host {
                 // L'hôte est l'autorité : il applique ou refuse l'ordre, la présentation relit son horloge.
@@ -398,6 +433,7 @@ impl FrameSource for ProductSource {
         let (frame_state, clamped) = self.fetch_frame()?;
         let shown_tdb_s = frame_state.t_tdb_s;
         let (rig, nav) = self.update_camera(&frame_state, ctx, dt_s);
+        self.camera_arrived = nav.arrived;
         let next_state = DispatchState {
             selected: nav.picked.or(self.state.selected),
             ..self.state.clone()
@@ -604,7 +640,10 @@ mod tests {
             })
             .is_none()
         );
+        // A-30 (exception de E3) : les quatre notices de fichier passent par `product_file::file_notice_views`.
         assert!(notice_view(HostNotice::Imported(Vec::new())).is_none());
         assert!(notice_view(HostNotice::Exported(PathBuf::from("a.json"))).is_none());
+        assert!(notice_view(HostNotice::GameSaved(PathBuf::from("a.pandora-save"))).is_none());
+        assert!(notice_view(HostNotice::GameLoaded(Vec::new())).is_none());
     }
 }

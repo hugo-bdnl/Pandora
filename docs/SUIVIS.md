@@ -172,3 +172,4 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - U3 écran : exposant négatif écrit `10^-8` faute du glyphe `⁻` dans les polices egui. Une police complète (licence à consigner) le rétablirait.
 - Mesures du coût de l'interface U3 non officielles (machine pas au repos) : à refaire au repos. Surcoût de la cible HDR f32 seule (ADR-0026, A-5) non mesuré.
 - Empreintes du scénario démo calculées sur des copies CRLF (bodies.json, ephemeris 2025 et 2026) : recalculées sur les fichiers LF (`.gitattributes` eol=lf). Toute empreinte se calcule sur la version LF.
+- U4a : `scenario_config` sans générateur procédural (`app` ne peut dépendre de `procgen`, CA-64). Décision orchestrateur : `world` réexporte `(GENERATOR_ID, GENERATOR_VERSION)`, à faire dans U4j. U4e éditera `ui.rs` (`add_watch` de la démo).
