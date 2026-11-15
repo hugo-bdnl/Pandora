@@ -82,6 +82,7 @@ pub fn retired_by(
                 | UiCommand::Rewind(_)
                 | UiCommand::Load(_)
                 | UiCommand::Submit { .. }
+                | UiCommand::SubmitNow { .. }
                 | UiCommand::Cancel(_)
         )
     });

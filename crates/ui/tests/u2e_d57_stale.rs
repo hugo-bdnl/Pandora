@@ -21,6 +21,7 @@ fn refusal(target_tdb_s: &str) -> HostNoticeView {
         args: vec![("target_tdb_s".to_owned(), target_tdb_s.to_owned())],
         severity: NoticeSeverity::Warning,
         report: None,
+        event: None,
     }
 }
 

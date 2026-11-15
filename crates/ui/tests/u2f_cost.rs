@@ -65,6 +65,7 @@ fn notices() -> Vec<HostNoticeView> {
                 _ => NoticeSeverity::Error,
             },
             report: None,
+            event: None,
         })
         .collect()
 }

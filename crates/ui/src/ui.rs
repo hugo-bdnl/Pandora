@@ -2,15 +2,20 @@
 
 use egui_commonmark::CommonMarkCache;
 use pandora_data::StarRecord;
-use pandora_events::Report;
+use pandora_events::{EventLog, Report};
 use pandora_i18n::keys::ui;
 use pandora_i18n::{Catalog, Lang};
 use pandora_model::{
-    CategoryRegistry, MessageKey, ObjectStore, Region, SelectedState, Selection, SourceTable,
+    CategoryRegistry, EventId, MessageKey, ObjectStore, Region, SelectedState, Selection,
+    SourceTable,
 };
 use pandora_navigation::CameraModeRequest;
 
 use crate::command::{ScaleMode, UiCommand};
+use crate::events_view::{DateInput, EventLimits, EventStatusesView, SpawnPreset};
+use crate::panels::event_form::{self, FormState};
+use crate::panels::events::{self, EventsPanelState};
+use crate::panels::impact_report::{self, ReportsState};
 use crate::panels::search::{self, SearchCache};
 use crate::panels::view as panel_view;
 use crate::panels::{credits, inspector, notices, time};
@@ -35,6 +40,8 @@ pub struct HostNoticeView {
     pub args: Vec<(String, String)>,
     pub severity: NoticeSeverity,
     pub report: Option<Report>,
+    /// A-22 : événement qui a produit la notice (`Report`, `EventApplied`, `EventSkipped`), sinon `None`.
+    pub event: Option<EventId>,
 }
 
 /// Date civile UTC (A-5), convertie par `app` (`world::tdb_s_to_utc`).
@@ -75,6 +82,16 @@ pub struct UiView<'a> {
     pub utc_of: fn(f64) -> Option<UtcView>,
     /// `G` (m3 kg-1 s-2) : masse = GM / G.
     pub g_m3_per_kg_s2: f64,
+    /// A-21 : journal des événements (`HostHandle::events().log`).
+    pub event_log: &'a EventLog,
+    /// A-21 : curseur du journal et événements ignorés.
+    pub event_statuses: &'a EventStatusesView,
+    /// A-21 : bornes des formulaires.
+    pub event_limits: &'a EventLimits,
+    /// A-21 : un préréglage par type de corps créé.
+    pub spawn_presets: &'a [SpawnPreset],
+    /// A-21 : lecture d'une date UTC saisie, mêmes règles que `JumpUtc` (fournie par `app`).
+    pub tdb_of_text: fn(&str) -> DateInput,
 }
 
 /// Marge entre un panneau et le bord de la fenêtre, points.
@@ -99,6 +116,9 @@ pub struct Ui {
     dismissed: Vec<HostNoticeView>,
     credits_open: bool,
     credits_cache: CommonMarkCache,
+    events_panel: EventsPanelState,
+    form: FormState,
+    reports: ReportsState,
 }
 
 /// Dessine `add` dans un cadre flottant ancré au bord de la fenêtre.
@@ -129,6 +149,9 @@ impl Ui {
             dismissed: Vec::new(),
             credits_open: false,
             credits_cache: CommonMarkCache::default(),
+            events_panel: EventsPanelState::default(),
+            form: FormState::default(),
+            reports: ReportsState::default(),
         }
     }
 
@@ -156,6 +179,19 @@ impl Ui {
         commands.extend(self.inspector_panel(ctx, view));
         commands.extend(self.time_panel(ctx, view));
         commands.extend(self.view_panel(ctx, view));
+        commands.extend(events::show(
+            ctx,
+            &mut self.events_panel,
+            view,
+            &self.catalog,
+        ));
+        commands.extend(event_form::show(ctx, &mut self.form, view, &self.catalog));
+        commands.extend(impact_report::show(
+            ctx,
+            &mut self.reports,
+            view,
+            &self.catalog,
+        ));
         if self.credits_open {
             credits::show(
                 ctx,
@@ -204,6 +240,7 @@ impl Ui {
             [-MARGIN, MARGIN],
             |ui| {
                 ui.horizontal(|ui| {
+                    events::top_button(ui, &mut self.events_panel, &self.catalog);
                     for (lang, key) in [(Lang::En, ui::LANG_EN), (Lang::Fr, ui::LANG_FR)] {
                         let button = ui
                             .selectable_label(lang_before == lang, self.catalog.tr(key, &[]))

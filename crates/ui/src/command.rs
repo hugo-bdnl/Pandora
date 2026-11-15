@@ -25,6 +25,11 @@ pub enum UiCommand {
         epoch_tdb_s: f64,
         payload: serde_json::Value,
     },
+    /// A-20 : événement à l'instant du monde (en pause : la date présentée), ADR-0022 point 5.
+    SubmitNow {
+        kind: String,
+        payload: serde_json::Value,
+    },
     Cancel(EventId),
     Select(Option<Selection>),
     FlyTo(ObjectId),

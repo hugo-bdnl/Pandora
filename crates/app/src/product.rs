@@ -36,6 +36,7 @@ use crate::product_camera::{
     held_altitude_m, nav_targets, provisional_view, shown_camera_mode, start_view, started_after,
     warn_invalid_once,
 };
+use crate::product_events::{EventsCache, tdb_of_text};
 use crate::product_ui::{
     STATE_PATIENCE, SelectedCache, progress_after, read_with_patience, utc_of,
 };
@@ -74,6 +75,8 @@ pub struct ProductSource {
     last_frame: Option<Instant>,
     /// Jeu de masses-tests réellement chargé (ADR-0019 point 4), consigné dans `run.json`.
     test_mass_set: TestMassSet,
+    /// Journal, statuts, limites et préréglages empruntés par `UiView` (lot U3).
+    events: EventsCache,
 }
 
 impl ProductSource {
@@ -165,6 +168,7 @@ impl ProductSource {
             selected_cache: SelectedCache::default(),
             last_frame: None,
             test_mass_set,
+            events: EventsCache::default(),
         })
     }
 
@@ -176,6 +180,7 @@ impl ProductSource {
 
     fn collect_notices(&mut self, host: &HostHandle) {
         let incoming = host.notices();
+        self.events = std::mem::take(&mut self.events).refreshed(host, &self.data, &incoming);
         self.replay_fraction = incoming.iter().fold(self.replay_fraction, progress_after);
         self.push_notices(incoming.into_iter().filter_map(notice_view));
     }
@@ -196,6 +201,7 @@ fn sample_fallback_notice(fallback: &SampleFallback) -> HostNoticeView {
         args: fallback.message_args(),
         severity: NoticeSeverity::Warning,
         report: None,
+        event: None,
     }
 }
 
@@ -203,22 +209,26 @@ fn sample_fallback_notice(fallback: &SampleFallback) -> HostNoticeView {
 /// traduit, jamais de texte ici). `EventApplied` devient une notice d'information `ui-notice-event-applied`.
 /// `None` : notice sans clé à afficher (`Progress` : va dans `UiView::replay_fraction` ; `Imported`, `Exported` : lot U4).
 fn notice_view(notice: HostNotice) -> Option<HostNoticeView> {
-    let (key, args, severity, report) = match notice {
-        HostNotice::Rejected { key, args } => (key, args, NoticeSeverity::Warning, None),
-        HostNotice::EventSkipped { key, args, .. } => (key, args, NoticeSeverity::Warning, None),
-        HostNotice::Fatal { key, args } => (key, args, NoticeSeverity::Error, None),
-        HostNotice::Notice { key, args } => (key, args, NoticeSeverity::Info, None),
-        HostNotice::Report(_, report) => (
+    let (key, args, severity, report, event) = match notice {
+        HostNotice::Rejected { key, args } => (key, args, NoticeSeverity::Warning, None, None),
+        HostNotice::EventSkipped { event, key, args } => {
+            (key, args, NoticeSeverity::Warning, None, Some(event))
+        }
+        HostNotice::Fatal { key, args } => (key, args, NoticeSeverity::Error, None, None),
+        HostNotice::Notice { key, args } => (key, args, NoticeSeverity::Info, None, None),
+        HostNotice::Report(id, report) => (
             report.title.clone(),
             Vec::new(),
             NoticeSeverity::Info,
             Some(report),
+            Some(id),
         ),
         HostNotice::EventApplied(id) => (
             MessageKey(std::borrow::Cow::Borrowed(ui_keys::NOTICE_EVENT_APPLIED)),
             vec![("event".to_owned(), id.0.to_string())],
             NoticeSeverity::Info,
             None,
+            Some(id),
         ),
         HostNotice::Imported(_) | HostNotice::Exported(_) | HostNotice::Progress { .. } => {
             return None;
@@ -229,6 +239,7 @@ fn notice_view(notice: HostNotice) -> Option<HostNoticeView> {
         args,
         severity,
         report,
+        event,
     })
 }
 
@@ -327,6 +338,11 @@ impl ProductSource {
                 selected_state_exact,
                 utc_of,
                 g_m3_per_kg_s2: GRAVITATIONAL_CONSTANT_M3_PER_KG_S2,
+                event_log: &self.events.log,
+                event_statuses: &self.events.statuses,
+                event_limits: &self.events.limits,
+                spawn_presets: &self.events.presets,
+                tdb_of_text,
             };
             commands = self.ui.frame(ui.ctx(), &view);
         });
@@ -539,6 +555,45 @@ mod tests {
         assert_eq!(applied.args, vec![("event".to_owned(), "4".to_owned())]);
         assert_eq!(applied.severity, NoticeSeverity::Info);
         assert!(applied.report.is_none());
+    }
+
+    #[test]
+    fn notice_view_keeps_the_event_id() {
+        let report = Report {
+            title: key("report-impact-title"),
+            items: Vec::new(),
+            warnings: Vec::new(),
+        };
+        let with_id = [
+            HostNotice::Report(EventId(4), report),
+            HostNotice::EventApplied(EventId(4)),
+            HostNotice::EventSkipped {
+                event: EventId(4),
+                key: key("event-mass-below-minimum"),
+                args: args(),
+            },
+        ];
+        for notice in with_id {
+            let view = notice_view(notice).expect("notice");
+            assert_eq!(view.event, Some(EventId(4)));
+        }
+        let without_id = [
+            HostNotice::Rejected {
+                key: key("world-event-before-present"),
+                args: args(),
+            },
+            HostNotice::Fatal {
+                key: key("world-replay-stopped"),
+                args: args(),
+            },
+            HostNotice::Notice {
+                key: key("world-jump-lost"),
+                args: args(),
+            },
+        ];
+        for notice in without_id {
+            assert_eq!(notice_view(notice).expect("notice").event, None);
+        }
     }
 
     #[test]

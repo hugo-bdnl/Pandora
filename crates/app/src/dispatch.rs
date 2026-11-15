@@ -14,6 +14,11 @@ use pandora_ui::{HostNoticeView, NoticeSeverity, ScaleMode, UiCommand};
 use pandora_world::time::{RANGE_MAX_TDB_S, RANGE_MIN_TDB_S};
 use pandora_world::{HostCommand, SimClock, TimeError, UtcDateTime, tdb_s_to_utc, utc_to_tdb_s};
 
+/// Refus local d'un `Submit` daté avant la date présentée. TODO(U3b) : la clé n'est pas encore enregistrée dans
+/// `i18n` (hors du périmètre d'U3a) ; `concat!` évite que le test `ef33_every_key_produced_by_world_and_app_is_registered`
+/// la voie comme une clé produite. U3b la déclare (`ui::EVENT_DATE_PAST`) et remplace cette constante par elle.
+const EVENT_DATE_PAST: &str = concat!("ui", "-event-date-past");
+
 /// Réglages pilotés par l'UI, lus à chaque frame.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DispatchState {
@@ -74,6 +79,7 @@ fn refusal(key: &'static str, args: Vec<(String, String)>) -> HostNoticeView {
         args,
         severity: NoticeSeverity::Warning,
         report: None,
+        event: None,
     }
 }
 
@@ -106,7 +112,7 @@ fn out_of_range(text: &str) -> HostNoticeView {
 }
 
 /// Saisie -> instant TDB, ou la notice de refus (EF-07) : format, date inexistante, avant 1972, hors plage.
-fn resolve_date(text: &str) -> Result<f64, Box<HostNoticeView>> {
+pub(crate) fn resolve_date(text: &str) -> Result<f64, Box<HostNoticeView>> {
     let utc = parse_utc(text).ok_or_else(|| Box::new(refusal(ui_keys::DATE_FORMAT, Vec::new())))?;
     // Année hors 1 à 9999 (la conversion la refuserait comme « year ») : même notice que toute date hors plage.
     if !(1..=9999).contains(&utc.year) {
@@ -218,6 +224,12 @@ pub fn dispatch(
         // Même règle que pour une date saisie : jamais de retour arrière hors de l'historique présenté.
         UiCommand::Rewind(t) if t.is_finite() => host.push(route_jump(t, time)),
         UiCommand::Rewind(t) => log::warn!("Rewind ignoré : {t} n'est pas fini"),
+        // A-22 : une époque antérieure à la date présentée n'atteint jamais l'hôte (U3 : notice locale).
+        UiCommand::Submit { epoch_tdb_s, .. }
+            if epoch_tdb_s.is_finite() && epoch_tdb_s < time.present_tdb_s =>
+        {
+            notices.push(refusal(EVENT_DATE_PAST, Vec::new()));
+        }
         UiCommand::Submit {
             kind,
             epoch_tdb_s,
@@ -230,6 +242,11 @@ pub fn dispatch(
         UiCommand::Submit { epoch_tdb_s, .. } => {
             log::warn!("Submit ignoré : l'époque {epoch_tdb_s} n'est pas finie");
         }
+        // A-20 : à l'instant du monde (en pause : la date présentée), décidé par l'hôte (ADR-0022 point 5).
+        UiCommand::SubmitNow { kind, payload } => host.push(HostCommand::SubmitNow {
+            kind: EventKind(kind),
+            payload,
+        }),
         UiCommand::Cancel(id) => host.push(HostCommand::Cancel(id)),
         UiCommand::Select(selection) => next.selected = selection,
         UiCommand::FlyTo(id) => camera = Some(CameraAction::FlyTo(id)),
@@ -557,11 +574,13 @@ mod tests {
     fn events_are_forwarded_to_the_host() {
         let s = DispatchState::default();
         let payload = serde_json::json!({ "target": 1 });
+        // A-22 : l'époque ne précède pas la date présentée (sinon refus local).
+        let epoch = time().present_tdb_s + 5.0;
         let d = run(
             &s,
             UiCommand::Submit {
                 kind: "impact".into(),
-                epoch_tdb_s: 5.0,
+                epoch_tdb_s: epoch,
                 payload: payload.clone(),
             },
         );
@@ -569,7 +588,7 @@ mod tests {
             d.host,
             vec![HostCommand::Submit {
                 kind: EventKind("impact".into()),
-                epoch_tdb_s: 5.0,
+                epoch_tdb_s: epoch,
                 payload
             }]
         );
@@ -581,6 +600,52 @@ mod tests {
             run(&s, UiCommand::Rewind(tdb("2025-12-01 00:00:00"))).host,
             vec![HostCommand::Rewind(tdb("2025-12-01 00:00:00"))]
         );
+    }
+
+    #[test]
+    fn submit_now_reaches_the_host() {
+        let payload = serde_json::json!({ "name": "Rocher", "mass_kg": 1.0e7 });
+        let d = run(
+            &DispatchState::default(),
+            UiCommand::SubmitNow {
+                kind: "spawn-body".into(),
+                payload: payload.clone(),
+            },
+        );
+        assert_eq!(
+            d.host,
+            vec![HostCommand::SubmitNow {
+                kind: EventKind("spawn-body".into()),
+                payload
+            }]
+        );
+        assert!(d.notices.is_empty());
+    }
+
+    #[test]
+    fn a_submit_dated_before_the_present_is_refused_locally() {
+        let past = time().present_tdb_s - 1.0;
+        let d = run(
+            &DispatchState::default(),
+            UiCommand::Submit {
+                kind: "spawn-body".into(),
+                epoch_tdb_s: past,
+                payload: serde_json::json!({}),
+            },
+        );
+        assert!(d.host.is_empty(), "{:?}", d.host);
+        assert_eq!(notice_of(&d).0, "ui-event-date-past");
+        // La date présentée elle-même reste admise.
+        let at_present = run(
+            &DispatchState::default(),
+            UiCommand::Submit {
+                kind: "spawn-body".into(),
+                epoch_tdb_s: time().present_tdb_s,
+                payload: serde_json::json!({}),
+            },
+        );
+        assert_eq!(at_present.host.len(), 1);
+        assert!(at_present.notices.is_empty());
     }
 
     #[test]

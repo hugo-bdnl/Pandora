@@ -2,6 +2,8 @@
 //! régions et une conversion UTC factice exacte. Aucune dépendance nouvelle : la position de l'état sélectionné est
 //! l'origine d'une `Region` lue en JSON.
 
+pub mod events;
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -119,6 +121,7 @@ pub struct Scene {
     pub states: BTreeMap<ObjectId, SelectedState>,
     pub t_tdb_s: f64,
     pub grid_epoch_tdb_s: f64,
+    pub events: events::EventsFixture,
 }
 
 impl Scene {
@@ -161,6 +164,7 @@ impl Scene {
             states,
             t_tdb_s: initial.t0_tdb_s,
             grid_epoch_tdb_s: initial.grid_epoch_tdb_s,
+            events: events::EventsFixture::default(),
         }
     }
 
@@ -208,6 +212,11 @@ impl Scene {
             selected_state_exact: exact,
             utc_of: fake_utc,
             g_m3_per_kg_s2: G,
+            event_log: &self.events.log,
+            event_statuses: &self.events.statuses,
+            event_limits: &self.events.limits,
+            spawn_presets: &self.events.presets,
+            tdb_of_text: events::no_date,
         }
     }
 

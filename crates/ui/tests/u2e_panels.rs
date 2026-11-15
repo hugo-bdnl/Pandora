@@ -20,6 +20,7 @@ fn notice(key: &'static str, args: &[(&str, &str)]) -> HostNoticeView {
             .collect(),
         severity: NoticeSeverity::Warning,
         report: None,
+        event: None,
     }
 }
 
