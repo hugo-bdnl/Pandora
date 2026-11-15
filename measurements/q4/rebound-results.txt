@@ -1,0 +1,42 @@
+# Q4 - CA-24 : sortie brute de l'oracle REBOUND (script `tools/oracle/q4_rebound.py`, archive selon D71, GPL-3.0-or-later)
+# Machine : AMD Ryzen 5 5500, 15,9 Go, Windows 11 Pro 10.0.26300 ; Python 3.12.10 dans un environnement virtuel hors depot
+# REBOUND 5.2.2 (build Oct  5 2026 13:03:22), installe par `pip install --only-binary=:all: rebound` (roue precompilee, aucune compilation)
+# Entree : `pandora-side-raw.txt` (lignes Q4R : memes etats de depart et memes GM que Pandora, SI avec G = 1 et masse = GM)
+# Commit cote Pandora : df5de2d. Date : 2026-11-13.
+# Commandes (script `tools/oracle/q4_rebound.py`, depuis la racine ; chemins du fichier d'entree relatifs a measurements/q4) :
+#   python -I q4_rebound.py pandora-side-raw.txt newton,kepler
+#   python -I q4_rebound.py pandora-side-raw.txt 1pn          (callback Python ; ~13 min de calcul)
+# Reglages : integrateur IAS15, epsilon = 1e-9, adaptive_mode = PRS23 (lus dans l'installation et imprimes ci-dessous),
+#   dt initial 86400 s, sim.G = 1.0, particules de masse GM (m^3/s^2), aucun move_to_com, integrate(t, exact_finish_time=1),
+#   t = 1 et 100 annees juliennes (31 557 600 s) apres l'instant de depart.
+# 1PN (cas `1pn`) : sim.additional_forces + force_is_velocity_dependent = 1 ; pour chaque corps i != 0 avec r = r_i - r_0,
+#   v = v_i - v_0 : da = mu0/(c^2 r^3) * [(4 mu0/r - v^2) r + 4 (r.v) v], c = 299792458 m/s ; reaction a_0 -= sum_i (mu_i/mu0) da_i
+#   (docs/physics/modele-dynamique.md, section 1PN : meme formule que le simulateur).
+# Mesure : max_dr_m = ecart de position max sur les corps |r_Pandora - r_REBOUND| (m) ; per_body_m dans l'ordre de la scene r1
+#   (soleil, mercure, venus, terre, lune, mars, jupiter, saturne, uranus, neptune, pluton, ceres, pallas, vesta ; kepler : soleil, sonde).
+# Kepler : e = 0,9, a = 1 au, depart au periastre, plan Rz(0,7) Rx(0,3) Rz(0,4), GM Soleil + sonde de GM 1 (configuration de kepler.rs).
+# ---------------------------------------------------------------------------------------------
+### newton, kepler
+REBOUND 5.2.2 Oct  5 2026 13:03:22
+CASE newton integrator=b'ias15' epsilon=1e-09 adaptive_mode=PRS23 G=1.0 dt0=86400.0 N=14 1PN=False
+RESULT newton 1y t_rebound=31557600.0 wall_s=0.0 max_dr_m=1.603952e-03 worst_body=4 per_body_m=3.7491e-07,1.2530e-03,9.4814e-04,8.1325e-04,1.6040e-03,6.7433e-04,4.5675e-04,4.0515e-04,4.8828e-04,1.6468e-04,4.8828e-04,5.5016e-04,5.6401e-04,5.1632e-04
+RESULT newton 100y t_rebound=3155760000.0 wall_s=1.3 max_dr_m=1.481812e+00 worst_body=4 per_body_m=3.4204e-04,1.1691e+00,1.0690e+00,9.0213e-01,1.4818e+00,7.9795e-01,3.6541e-01,2.8498e-01,2.0342e-01,1.5554e-01,1.0665e-01,4.8739e-01,4.6411e-01,5.2689e-01
+CASE kepler integrator=b'ias15' epsilon=1e-09 adaptive_mode=PRS23 G=1.0 dt0=86400.0 N=2 1PN=False
+RESULT kepler 1y t_rebound=31557600.0 wall_s=0.0 max_dr_m=3.047897e-03 worst_body=1 per_body_m=2.3917e-23,3.0479e-03
+RESULT kepler 100y t_rebound=3155760000.0 wall_s=0.1 max_dr_m=1.159593e+00 worst_body=1 per_body_m=2.6554e-21,1.1596e+00
+
+real	0m1.879s
+user	0m0.015s
+sys	0m0.000s
+
+### 1pn
+REBOUND 5.2.2 Oct  5 2026 13:03:22
+CASE 1pn integrator=b'ias15' epsilon=1e-09 adaptive_mode=PRS23 G=1.0 dt0=86400.0 N=14 1PN=True
+RESULT 1pn 1y t_rebound=31557600.0 wall_s=47.4 max_dr_m=1.473817e-03 worst_body=4 per_body_m=4.3393e-07,1.3940e-03,1.3451e-03,1.2957e-03,1.4738e-03,8.1216e-04,4.9208e-04,4.6106e-04,6.9053e-04,2.2664e-04,0.0000e+00,7.0074e-04,7.1704e-04,6.9323e-04
+RESULT 1pn 100y t_rebound=3155760000.0 wall_s=759.7 max_dr_m=5.013160e+00 worst_body=4 per_body_m=1.8870e-04,7.4978e-01,6.2269e-01,5.0295e-01,5.0132e+00,4.2655e-01,2.0093e-01,1.5516e-01,1.1097e-01,8.4518e-02,5.8443e-02,2.6447e-01,2.4269e-01,2.8286e-01
+
+real	13m27.519s
+user	0m0.000s
+sys	0m0.031s
+
+[exited with code 0]

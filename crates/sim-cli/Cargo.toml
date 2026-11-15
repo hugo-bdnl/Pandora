@@ -1,0 +1,23 @@
+[package]
+name = "pandora-sim-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "pandora-sim"
+path = "src/main.rs"
+
+[dependencies]
+pandora-sim.workspace = true
+pandora-procgen.workspace = true
+pandora-world.workspace = true
+pandora-model.workspace = true
+pandora-content.workspace = true
+pandora-data.workspace = true
+pandora-scenario.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

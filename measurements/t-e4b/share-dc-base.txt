@@ -1,0 +1,4 @@
+cpu_active_ms : moyenne 4.7956, médiane 4.7743
+attribué (notre code + wgpu, temps propre) : moyenne 4.0120 ms par frame
+part globale (somme attribué / somme actif) : 83.7 %  (seuil CA-11 : 90 %)
+part par frame : médiane 83.9 %, p10 82.3 %, min 72.8 % ; 3427 frames sur 3427 sous 90 %

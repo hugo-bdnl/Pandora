@@ -1,6 +1,6 @@
 # Séquences
 
-_Version : 2026-10-11 (révision lot L1 de la spec 001). Index : [README.md](README.md). Composants : [c4-composants.md](c4-composants.md)._
+_Version : 2026-10-11 (révision lot L1 de la spec 001) ; § 6 ajouté le 2026-11-15 (moteur natif, lot U3). Index : [README.md](README.md). Composants : [c4-composants.md](c4-composants.md)._
 
 Noms de messages = ceux de `src/contracts/` (voir [c4-composants.md](c4-composants.md)). Les modèles physiques
 appelés (intégrateur, critère de contact, fusion, cratère, régime) sont définis dans [`docs/physics/`](../physics/).
@@ -177,9 +177,22 @@ Les réponses d'une génération périmée sont ignorées ; aucune décision ne 
 
 ## 3. Événement utilisateur puis annulation
 
-Exemple : modifier la masse d'un corps (EF-16, EF-17). Un événement immédiat est horodaté à l'instant de la
-première frame non encore envoyée au thread principal (environ 2 frames après l'instant affiché, imperceptible) ;
-cet instant exact est inscrit au journal, ce qui rend le rejeu déterministe (ADR-0005, ENF-08).
+Exemple : modifier la masse d'un corps (EF-16, EF-17). **Événement immédiat** (`HostCommand::SubmitNow`, ADR-0022
+point 5, lot P5d) : en marche, `t_e` = instant courant du monde, au plus `MAX_LEAD_S` (32 j) après la date affichée,
+ajout au journal seul, aucune invalidation ; en pause, `t_e` = date présentée, par `rebuild` (ADR-0021 point 5) si le
+monde est en avance sur l'image figée. Un événement planifié (`Submit`) d'époque antérieure à la date présentée est
+refusé (`world-event-before-present`). Dans tous les cas, l'instant exact est inscrit au journal, ce qui rend le rejeu
+déterministe (ADR-0005, ENF-08).
+
+**Saut d'horloge après un événement `Massif` ou un changement de niveau** (ADR-0022 « Effets ») : la synchronisation
+dure vide l'anneau, et une région née d'un `set-fidelity` n'est lisible qu'à partir de `t_e` ; si la date présentée
+est alors antérieure au premier instant lisible du monde (`World::earliest_readable_tdb_s`), l'hôte y ramène
+l'horloge : saut ≤ 32 j, au plus `MAX_LEAD_S`. La classe `MasseTest` n'a pas ce saut.
+
+Le paragraphe suivant et le diagramme décrivent le prototype web (ADR-0009 règle 6 d'origine) ; dans le moteur natif,
+la règle 6 ne vaut que pour la classe `Massif` (ADR-0022), `apply_event` s'exécute dans le fil de simulation entre
+deux propagations, et un rejeu (`Cancel`, `submit` rétroactif) fige l'horloge à la date présentée, émet `Progress` et
+teste l'arrêt entre deux tranches (ADR-0021 point 10).
 Avec les masses-tests en avance (ADR-0009, règle 6), « intègre jusqu'à tE » signifie : invalider la fenêtre
 calculée au-delà de tE (génération + 1), reprendre le massif à l'état de reprise du bloc contenant tE, restaurer
 les masses-tests au début de ce bloc et les re-propager jusqu'à tE exactement ; l'horloge reste bornée en tE
@@ -341,3 +354,42 @@ sequenceDiagram
 Testabilité : le planificateur de vol est une fonction pure (départ, cible, trajectoires échantillonnées →
 fonction pose(τ)) testée en Node : bornes de durée, continuité du profil de vitesse échantillonné, distance
 aux corps toujours supérieure à leur rayon (EF-09b, EF-10b).
+
+## 6. Événement depuis l'interface jusqu'au rapport (moteur natif, lot U3, 2026-11-15)
+
+Code livré à `4fd26e8` ; types et règles : [contrat-api-e1.1.md](contrat-api-e1.1.md) révision 6 (A-20 à A-26). Exemple :
+tir visé sur la Lune avec la case « Mettre en pause à l'impact » cochée (Q4), temps en marche à l'ouverture (D76).
+
+```mermaid
+sequenceDiagram
+    actor U as Utilisateur
+    participant UI as ui (Ui::frame, event_form, notices, impact_report)
+    participant D as app::dispatch
+    participant H as world::host (fil de simulation)
+    participant EC as app::product_events::EventsCache
+    U->>UI: ouvre « Créer un corps »
+    UI->>D: Pause(true) (D76, le formulaire note qu'il a mis la pause)
+    D->>H: HostCommand::Pause(true)
+    U->>UI: saisit, « Créer », quand = maintenant
+    alt temps relancé par l'utilisateur pendant la saisie
+        UI-->>U: refus local ui-form-pause-for-state + bouton « Mettre en pause » (aucune commande)
+    else temps en pause
+        UI->>D: SubmitNow { kind: "spawn-body", payload } puis Pause(false)
+        D->>H: HostCommand::SubmitNow (t_e = date présentée, rejeu si le monde est en avance)
+        H-->>UI: EventApplied(id) → HostNoticeView { event: Some(id) } (Info, fermée après 8 s)
+        H->>EC: vue publiée (EventsView) ; EC relit HostHandle::events() aussitôt (notice d'événement) ou toutes les 250 ms
+    end
+    Note over H: le monde avance jusqu'à 32 j devant la date affichée
+    H-->>UI: Report(id_impact, rapport) dès que le monde atteint l'impact
+    UI->>UI: rapport retenu tant que la date affichée < époque de l'impact
+    UI->>D: Pause(true) quand la date affichée atteint l'impact (case Q4)
+    UI-->>U: fenêtre « Rapport d'impact » ouverte seule ; journal : ligne à la date affichée, numéro = rang
+    U->>UI: « Annuler » sur la ligne User (D54)
+    UI->>D: Cancel(id)
+    D->>H: HostCommand::Cancel(id) (rejeu, Progress, ADR-0021 point 10)
+```
+
+Un événement daté passe par `Submit { epoch_tdb_s }` ; `dispatch` refuse localement une époque antérieure à la date
+présentée (`ui-event-date-past`). Position et vitesse ne se modifient que « maintenant » (`ui-form-state-now-only`).
+Mesures : CA-45 depuis l'interface 0,33 s (masse-test) et 0,30 s (massif) en médiane, pause et reprise comprises
+(`measurements/u3/README.md`).

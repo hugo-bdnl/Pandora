@@ -1,0 +1,260 @@
+//! Index partagé du journal des événements (revue U3, M1) : `EventLog::get` et `contains` sont linéaires ; les rapports,
+//! les notices, le journal et la surveillance des impacts les appelaient à chaque image, une fois par rapport. L'index
+//! est reconstruit une seule fois par changement du journal (longueur et condensé des `(id, seq)`), puis lu en
+//! O(log n) par chaque panneau.
+//!
+//! `EventLog` n'expose ni révision ni identité d'`Arc` : le condensé O(n) de [`log_digest`] détecte tout remplacement,
+//! y compris au milieu du journal à longueur et extrémités égales.
+
+use std::collections::BTreeMap;
+
+use pandora_events::{EventEnvelope, EventLog, EventOrigin};
+use pandora_model::EventId;
+use serde_json::Value;
+
+use crate::panels::event_form::kinds;
+
+/// Type d'événement des avertissements de marée (`content::events::tidal_warning::KIND`).
+pub const KIND_TIDAL_WARNING: &str = "tidal-warning";
+
+/// Paire (primaire, secondaire) d'un avertissement de marée.
+pub type Pair = (u64, u64);
+
+/// Paire d'un événement de marée ; `None` pour tout autre type ou une charge utile incomplète.
+pub fn tidal_pair(envelope: &EventEnvelope) -> Option<Pair> {
+    if envelope.kind.0 != KIND_TIDAL_WARNING {
+        return None;
+    }
+    let field = |name: &str| envelope.payload.get(name).and_then(Value::as_u64);
+    Some((field("primary")?, field("secondary")?))
+}
+
+/// Ce que les panneaux lisent d'un événement.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EventFacts {
+    pub epoch_tdb_s: f64,
+    pub kind: String,
+    pub origin: EventOrigin,
+    /// Paire de marée, pour un avertissement de marée.
+    pub pair: Option<Pair>,
+    /// Date d'impact d'un `spawn-body` visé (`trajectory.impact_epoch_tdb_s`), si la charge utile la porte.
+    pub impact_epoch_tdb_s: Option<f64>,
+}
+
+/// Clé de validité de l'index : longueur et condensé des `(id, seq)` de tout le journal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct IndexKey {
+    len: usize,
+    digest: u64,
+}
+
+/// Index du journal, reconstruit seulement quand `IndexKey` change.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct EventIndex {
+    key: Option<IndexKey>,
+    facts: BTreeMap<EventId, EventFacts>,
+    /// Rang (base 1) de chaque événement dans le journal : le numéro que montrent le journal, le bandeau et le rapport.
+    ranks: BTreeMap<EventId, usize>,
+    /// Époques des entrées de marée de chaque paire, dans l'ordre du journal (donc croissantes).
+    tidal: BTreeMap<Pair, Vec<f64>>,
+    /// Corps créés par l'utilisateur, par nom : (époque, événement).
+    spawns: BTreeMap<String, Vec<(f64, EventId)>>,
+    builds: u32,
+}
+
+fn key_of(log: &EventLog) -> IndexKey {
+    IndexKey {
+        len: log.len(),
+        digest: log_digest(log),
+    }
+}
+
+/// Multiplicateur de mélange (constante de SplitMix64) ; le condensé n'est pas cryptographique : il détecte un
+/// changement de contenu, pas une attaque.
+const MIX: u64 = 0x9E37_79B9_7F4A_7C15;
+
+/// Condensé O(n) des `(id, seq)` du journal, dans l'ordre. `EventLog` n'expose ni révision ni identité d'`Arc` : un
+/// rejeu qui retire puis redétecte des événements (nouveaux `EventId`) en une publication garde longueur et extrémités,
+/// mais change ce condensé (revue U3, seconde relecture, constat 2).
+pub fn log_digest(log: &EventLog) -> u64 {
+    log.iter().fold(0_u64, |acc, e| {
+        let step = (acc ^ e.id.0).wrapping_mul(MIX);
+        (step.rotate_left(29) ^ e.seq).wrapping_mul(MIX)
+    })
+}
+
+impl EventIndex {
+    /// Index à jour pour `log` : gardé s'il est valide, reconstruit sinon. Valeur remplacée, jamais mutée.
+    pub fn refreshed(self, log: &EventLog) -> Self {
+        let key = key_of(log);
+        if self.key.as_ref() == Some(&key) {
+            return self;
+        }
+        let mut facts = BTreeMap::new();
+        let mut ranks = BTreeMap::new();
+        let mut tidal: BTreeMap<Pair, Vec<f64>> = BTreeMap::new();
+        let mut spawns: BTreeMap<String, Vec<(f64, EventId)>> = BTreeMap::new();
+        for (index, envelope) in log.iter().enumerate() {
+            ranks.insert(envelope.id, index + 1);
+            let pair = tidal_pair(envelope);
+            if let Some(pair) = pair {
+                tidal.entry(pair).or_default().push(envelope.epoch_tdb_s);
+            }
+            if envelope.kind.0 == kinds::SPAWN_BODY
+                && envelope.origin == EventOrigin::User
+                && let Some(name) = envelope.payload.get("name").and_then(Value::as_str)
+            {
+                spawns
+                    .entry(name.to_owned())
+                    .or_default()
+                    .push((envelope.epoch_tdb_s, envelope.id));
+            }
+            facts.insert(
+                envelope.id,
+                EventFacts {
+                    epoch_tdb_s: envelope.epoch_tdb_s,
+                    kind: envelope.kind.0.clone(),
+                    origin: envelope.origin,
+                    pair,
+                    impact_epoch_tdb_s: envelope
+                        .payload
+                        .pointer("/trajectory/impact_epoch_tdb_s")
+                        .and_then(Value::as_f64),
+                },
+            );
+        }
+        Self {
+            key: Some(key),
+            facts,
+            ranks,
+            tidal,
+            spawns,
+            builds: self.builds + 1,
+        }
+    }
+
+    /// Index d'un journal, construit d'un coup (tests et appels isolés).
+    pub fn of(log: &EventLog) -> Self {
+        Self::default().refreshed(log)
+    }
+
+    pub fn get(&self, id: EventId) -> Option<&EventFacts> {
+        self.facts.get(&id)
+    }
+
+    /// Numéro d'affichage (rang base 1 au journal) de l'événement `id` ; `None` s'il n'est pas au journal.
+    pub fn rank_of(&self, id: EventId) -> Option<usize> {
+        self.ranks.get(&id).copied()
+    }
+
+    pub fn contains(&self, id: EventId) -> bool {
+        self.facts.contains_key(&id)
+    }
+
+    /// Paire de marée de l'événement `id`, s'il est au journal et de ce type.
+    pub fn pair_of(&self, id: EventId) -> Option<Pair> {
+        self.facts.get(&id)?.pair
+    }
+
+    /// Entrées de marée de `pair` d'époque `<= t_tdb_s` : leur nombre et l'époque de la dernière (D75).
+    pub fn tidal_until(&self, pair: Pair, t_tdb_s: f64) -> Option<(usize, f64)> {
+        let epochs = self.tidal.get(&pair)?;
+        let count = epochs.partition_point(|e| *e <= t_tdb_s);
+        let last = count.checked_sub(1).map(|i| epochs[i])?;
+        Some((count, last))
+    }
+
+    /// Corps créés par l'utilisateur sous ce nom : (époque, événement), dans l'ordre du journal.
+    pub fn user_spawns(&self, name: &str) -> &[(f64, EventId)] {
+        self.spawns.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    /// Nombre de reconstructions depuis la création (test M1).
+    pub fn builds(&self) -> u32 {
+        self.builds
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pandora_events::EventKind;
+    use serde_json::json;
+
+    fn envelope(id: u64, epoch: f64, kind: &str, payload: Value) -> EventEnvelope {
+        EventEnvelope {
+            id: EventId(id),
+            seq: id,
+            epoch_tdb_s: epoch,
+            kind: EventKind(kind.to_owned()),
+            schema_version: 1,
+            origin: EventOrigin::User,
+            payload,
+        }
+    }
+
+    fn log(envelopes: Vec<EventEnvelope>) -> EventLog {
+        EventLog::from_envelopes(envelopes).expect("journal")
+    }
+
+    #[test]
+    fn rank_is_the_one_based_journal_position() {
+        let a = log(vec![
+            envelope(0, 1.0, "modify-body", Value::Null),
+            envelope(5, 2.0, "modify-body", Value::Null),
+        ]);
+        let index = EventIndex::of(&a);
+        assert_eq!(index.rank_of(EventId(0)), Some(1));
+        assert_eq!(index.rank_of(EventId(5)), Some(2));
+        assert_eq!(index.rank_of(EventId(9)), None);
+    }
+
+    #[test]
+    fn the_index_is_rebuilt_only_when_the_log_changes() {
+        let a = log(vec![envelope(1, 1.0, "modify-body", Value::Null)]);
+        let index = EventIndex::of(&a);
+        assert_eq!(index.builds(), 1);
+        let index = index.refreshed(&a).refreshed(&a.clone());
+        assert_eq!(index.builds(), 1, "même journal : aucune reconstruction");
+        let b = a
+            .with(envelope(2, 2.0, "modify-body", Value::Null))
+            .expect("ajout");
+        let index = index.refreshed(&b);
+        assert_eq!(index.builds(), 2);
+        assert!(index.contains(EventId(2)) && !index.contains(EventId(3)));
+        let index = index.refreshed(&b.without(EventId(1)));
+        assert_eq!(index.builds(), 3);
+        assert!(!index.contains(EventId(1)));
+    }
+
+    #[test]
+    fn tidal_entries_are_counted_up_to_a_date() {
+        let pair = json!({"primary": 5, "secondary": 6});
+        let l = log(vec![
+            envelope(1, 10.0, KIND_TIDAL_WARNING, pair.clone()),
+            envelope(2, 20.0, KIND_TIDAL_WARNING, pair.clone()),
+            envelope(3, 30.0, KIND_TIDAL_WARNING, pair),
+        ]);
+        let index = EventIndex::of(&l);
+        assert_eq!(index.pair_of(EventId(2)), Some((5, 6)));
+        assert_eq!(index.tidal_until((5, 6), 25.0), Some((2, 20.0)));
+        assert_eq!(index.tidal_until((5, 6), 30.0), Some((3, 30.0)));
+        assert_eq!(index.tidal_until((5, 6), 5.0), None);
+        assert_eq!(index.tidal_until((1, 2), 99.0), None);
+    }
+
+    #[test]
+    fn user_spawns_are_found_by_name() {
+        let l = log(vec![
+            envelope(1, 10.0, kinds::SPAWN_BODY, json!({"name": "Rock"})),
+            envelope(2, 12.0, kinds::SPAWN_BODY, json!({"name": "Rock"})),
+            envelope(3, 11.0, kinds::SPAWN_BODY, json!({"name": "Other"})),
+        ]);
+        let index = EventIndex::of(&l);
+        assert_eq!(
+            index.user_spawns("Rock"),
+            &[(10.0, EventId(1)), (12.0, EventId(2))]
+        );
+        assert!(index.user_spawns("none").is_empty());
+    }
+}

@@ -1,0 +1,38 @@
+//! Physique N-corps IAS15 (ADR-0009, ADR-0010) : intégrateur, forces, masses-tests, Kepler, hachage d'état.
+//!
+//! Lot P1 : noyau porté du prototype (`coefficients`, `compensated_sum`, `constants`, `det_math`, `forces`, `fp_env`,
+//! `ias15`, `ias15_core`, `integrator`, `runner`, `state`, `state_hash`, `step_polynomial`). Lot P3 : `testmass/`
+//! (masses-tests en pas découplés). `collision` (P6) reste un squelette de L0.
+#![forbid(unsafe_code)]
+
+pub mod aim;
+pub mod coefficients;
+pub mod collision;
+pub mod compensated_sum;
+pub mod constants;
+pub mod det_math;
+pub mod forces;
+pub mod fp_env;
+pub mod ias15;
+mod ias15_core;
+pub mod integrator;
+pub mod kepler;
+pub mod runner;
+pub mod state;
+pub mod state_hash;
+pub mod step_polynomial;
+pub mod testmass;
+pub mod tidal;
+
+pub use collision::{Contact, earliest_contact};
+pub use forces::{ForceKernel, ForceModel, PRIMARY_BODY_INDEX};
+pub use ias15::{Ias15, Ias15Config, Ias15Snapshot, StepResult};
+pub use integrator::{Integrator, StepParams};
+pub use kepler::{ConicElements, elements_from_state, state_from_elements};
+pub use state::{BodyState, SimError, State};
+pub use state_hash::{state_hash, to_hex};
+pub use step_polynomial::StepPolynomial;
+pub use testmass::{
+    PolynomialRing, ShardStats, TestMassConfig, TestMassField, TestMassPropagator, TestMassSet,
+    TestMassSnapshot, test_mass_dt_max_s,
+};

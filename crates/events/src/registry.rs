@@ -1,0 +1,161 @@
+//! Registre des types d'événements et contexte d'application (ADR-0005), lot P5.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use pandora_model::{CategoryRegistry, ObjectId, ObjectStore, StateVector};
+
+use crate::aim::AimQuery;
+use crate::change::EventOutcome;
+use crate::envelope::EventKind;
+use crate::error::EventError;
+
+pub struct EventContext<'a> {
+    pub t_tdb_s: f64,
+    pub event: pandora_model::EventId,
+    pub objects: &'a ObjectStore,
+    /// États (repère local de la région de l'objet) à `t_tdb_s`.
+    pub states: &'a dyn StateLookup,
+    pub categories: &'a CategoryRegistry,
+    pub first_runtime_object_id: u64,
+    pub known_message_keys: &'a [&'a str],
+}
+
+pub trait StateLookup {
+    fn state(&self, id: ObjectId) -> Option<StateVector>;
+
+    /// État initial d'un projectile visé (EF-23, ADR-0023 point 5), dans le repère local de la région de la cible, à
+    /// `ctx.t_tdb_s`. Défaut : [`EventError::AimUnavailable`] (aucun implémenteur existant n'est cassé).
+    ///
+    /// # Errors
+    /// `AimUnavailable` sans bac à sable ; `AimFailed` si la visée n'aboutit pas (motif en clair).
+    fn aimed_state(&self, query: &AimQuery) -> Result<StateVector, EventError> {
+        let _ = query;
+        Err(EventError::AimUnavailable)
+    }
+}
+
+pub trait EventType: Send + Sync {
+    fn kind(&self) -> EventKind;
+    fn schema_version(&self) -> u32;
+    /// À l'import : `ObjectId` créés >= `FIRST_RUNTIME_OBJECT_ID`, `MessageKey` connues.
+    fn validate(
+        &self,
+        payload: &serde_json::Value,
+        ctx: &EventContext<'_>,
+    ) -> Result<(), EventError>;
+    /// Pur : même charge utile et même contexte, même résultat (ADR-0005, ADR-0022).
+    fn apply(
+        &self,
+        payload: &serde_json::Value,
+        ctx: &EventContext<'_>,
+    ) -> Result<EventOutcome, EventError>;
+    fn migrate(
+        &self,
+        from_version: u32,
+        payload: serde_json::Value,
+    ) -> Result<serde_json::Value, EventError>;
+    /// `ObjectId` des objets que la charge utile crée (ceux que `assign_object_ids` y a portés). À l'import d'un
+    /// journal, le compteur d'identifiants du monde passe à `max(id + 1)` (ADR-0021 règle 7) : sans cette réponse, un
+    /// identifiant d'un ajout planifié serait réattribué à une saisie ultérieure. OBLIGATOIRE, sans défaut : un type
+    /// tiers qui crée des objets ne peut pas l'oublier ; un type qui n'en crée pas répond `Vec::new()`.
+    fn created_object_ids(&self, payload: &serde_json::Value) -> Vec<u64>;
+    /// Attribue à la saisie les `ObjectId` des objets que l'événement crée (ADR-0021 règle 7) : `first_free` est le
+    /// prochain identifiant libre du monde ; rend la charge utile qui les porte et le prochain identifiant libre
+    /// (`first_free` + nombre d'identifiants pris). Défaut : l'événement ne crée aucun objet.
+    fn assign_object_ids(
+        &self,
+        payload: serde_json::Value,
+        first_free: u64,
+    ) -> Result<(serde_json::Value, u64), EventError> {
+        Ok((payload, first_free))
+    }
+}
+
+#[derive(Default)]
+pub struct EventRegistry {
+    types: BTreeMap<EventKind, Arc<dyn EventType>>,
+}
+
+impl EventRegistry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Un type du même `EventKind` déjà enregistré : `DuplicateKind`.
+    pub fn register(mut self, t: Arc<dyn EventType>) -> Result<Self, EventError> {
+        let kind = t.kind();
+        if self.types.contains_key(&kind) {
+            return Err(EventError::DuplicateKind(kind));
+        }
+        self.types.insert(kind, t);
+        Ok(self)
+    }
+
+    pub fn get(&self, k: &EventKind) -> Option<&dyn EventType> {
+        self.types.get(k).map(Arc::as_ref)
+    }
+
+    /// Ordre croissant d'`EventKind`.
+    pub fn kinds(&self) -> impl Iterator<Item = &EventKind> {
+        self.types.keys()
+    }
+}
+
+pub struct Registries {
+    pub categories: CategoryRegistry,
+    pub events: EventRegistry,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Dummy(&'static str);
+
+    impl EventType for Dummy {
+        fn kind(&self) -> EventKind {
+            EventKind(self.0.to_owned())
+        }
+        fn schema_version(&self) -> u32 {
+            1
+        }
+        fn validate(&self, _: &serde_json::Value, _: &EventContext<'_>) -> Result<(), EventError> {
+            Ok(())
+        }
+        fn apply(
+            &self,
+            _: &serde_json::Value,
+            _: &EventContext<'_>,
+        ) -> Result<EventOutcome, EventError> {
+            Ok(EventOutcome {
+                changes: Vec::new(),
+                report: None,
+            })
+        }
+        fn migrate(
+            &self,
+            _: u32,
+            payload: serde_json::Value,
+        ) -> Result<serde_json::Value, EventError> {
+            Ok(payload)
+        }
+        fn created_object_ids(&self, _: &serde_json::Value) -> Vec<u64> {
+            Vec::new()
+        }
+    }
+
+    #[test]
+    fn a_registry_refuses_a_second_type_of_the_same_kind() {
+        let registry = EventRegistry::default()
+            .register(Arc::new(Dummy("a")))
+            .unwrap()
+            .register(Arc::new(Dummy("b")))
+            .unwrap();
+        assert!(registry.get(&EventKind("a".into())).is_some());
+        assert!(registry.get(&EventKind("z".into())).is_none());
+        assert_eq!(registry.kinds().count(), 2);
+        let err = registry.register(Arc::new(Dummy("a"))).err().unwrap();
+        assert_eq!(err, EventError::DuplicateKind(EventKind("a".into())));
+    }
+}

@@ -1,0 +1,610 @@
+//! Source de frames du produit (sans `Driver`) : données, `World`, hôte de simulation, caméra, UI, commandes. La
+//! caméra (`navigation`, lot U1) est branchée : entrées de la fenêtre, vue de départ sur la Terre (D67), altitude et
+//! mode affichés (logique dans `product_camera.rs`). Lot U2d : `UiView` complet (horloge de l'hôte, début de
+//! l'historique, progression, état sélectionné en cache, conversion UTC), notices locales de `dispatch` au bandeau,
+//! langue changée sans recréer `Ui` (logique pure dans `product_ui.rs`).
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Instant;
+
+use egui_winit::egui;
+use pandora_data::DataSet;
+use pandora_data::testmasses::{SampleFallback, TestMassSet};
+use pandora_events::Registries;
+use pandora_i18n::keys::ui as ui_keys;
+use pandora_i18n::{Catalog, Lang};
+use pandora_model::galactic::solar_system_origin;
+use pandora_model::{MessageKey, ObjectId};
+use pandora_navigation::CameraRig;
+use pandora_render::{Renderer, UiPaint};
+use pandora_sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2;
+use pandora_ui::{HostNoticeView, NoticeSeverity, Ui, UiView};
+use pandora_world::{
+    FrameState, HostHandle, HostNotice, SnapshotPolicy, SolarBuild, World, WorldConfig, spawn,
+};
+use winit::event::WindowEvent;
+use winit::window::Window;
+
+use crate::bridge::{bridge, radius_scale};
+use crate::dispatch::{CameraAction, DispatchState, TimeContext, dispatch};
+use crate::driver::DriverContext;
+use crate::nav_input::{InputAccumulator, from_winit};
+use crate::paths;
+use crate::product_camera::{
+    held_altitude_m, nav_targets, provisional_view, shown_camera_mode, start_view, started_after,
+    warn_invalid_once,
+};
+use crate::product_events::{EventsCache, tdb_of_text};
+use crate::product_ui::{
+    STATE_PATIENCE, SelectedCache, progress_after, read_with_patience, utc_of,
+};
+use crate::shell::{FrameSource, SourceFrame};
+
+/// 2026-01-01 00:00:00 TDB en secondes depuis J2000 TDB : date de départ (époque de la scène `r1` du prototype).
+const DEFAULT_T0_TDB_S: f64 = 820_497_600.0;
+const MAX_NOTICES: usize = 64;
+
+pub struct ProductSource {
+    host: Option<HostHandle>,
+    data: Arc<DataSet>,
+    registries: Arc<Registries>,
+    rig: CameraRig,
+    /// Vrai une fois la vue de départ (Terre, D67) posée ; avant, la vue provisoire est gardée.
+    started: bool,
+    /// Dernière altitude finie fournie par la caméra (m) : 0 tant qu'aucune image n'a eu de cible.
+    last_altitude_m: f64,
+    input: InputAccumulator,
+    /// Objets de rayon invalide déjà journalisés (une fois chacun).
+    warned_invalid: HashSet<ObjectId>,
+    ui: Ui,
+    egui_ctx: egui::Context,
+    egui_state: egui_winit::State,
+    state: DispatchState,
+    user_dir: PathBuf,
+    notices: Vec<HostNoticeView>,
+    credits: String,
+    t_present_tdb_s: f64,
+    /// Instant présenté borné par l'hôte (« simulation en retard »), relevé à chaque image.
+    clamped: bool,
+    /// Dernière fraction de recalcul (`HostNotice::Progress`), `None` hors recalcul.
+    replay_fraction: Option<f64>,
+    /// Dernier état de l'objet sélectionné (l'hôte rend `None` quand le fil physique tient le verrou).
+    selected_cache: SelectedCache,
+    last_frame: Option<Instant>,
+    /// Jeu de masses-tests réellement chargé (ADR-0019 point 4), consigné dans `run.json`.
+    test_mass_set: TestMassSet,
+    /// Journal, statuts, limites et préréglages empruntés par `UiView` (lot U3).
+    events: EventsCache,
+}
+
+impl ProductSource {
+    /// Étape 5 du démarrage, sans `Driver` : données, `World`, hôte.
+    pub fn new(
+        window: &Window,
+        _renderer: &Renderer,
+        root: PathBuf,
+        exe_dir: &Path,
+    ) -> Result<Self, String> {
+        let catalog = Catalog::new(Lang::En).map_err(|e| e.to_string())?;
+        let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+        let (user_dir, note) = paths::ensure_user_dir(exe_dir, local.as_deref())?;
+        if let Some(note) = note {
+            log::warn!("{note}");
+        }
+        let data_root =
+            pandora_data::locate_root(Some(&root), exe_dir).map_err(|e| e.to_string())?;
+        let data = Arc::new(pandora_data::load(&data_root).map_err(|e| e.to_string())?);
+        // ADR-0019 point 4 : jeu complet s'il existe, sinon l'échantillon AVEC avertissement, que l'on journalise et
+        // affiche (bandeau) : le harnais refuse un `Sample` pour les mesures officielles (`run.json`, `testMassSet`).
+        let test_mass_index = pandora_data::testmasses::load_index(&data_root, &data.sources)
+            .map_err(|e| e.to_string())?;
+        let mut notices = Vec::new();
+        if let Some(fallback) = &test_mass_index.fallback {
+            log::warn!(
+                "masses-tests : jeu complet absent ({}), repli sur l'échantillon",
+                fallback.missing_path
+            );
+            notices.push(sample_fallback_notice(fallback));
+        }
+        let test_mass_set = test_mass_index.set;
+        let registries = Arc::new(pandora_content::builtin().map_err(|e| e.to_string())?);
+        let threads = std::thread::available_parallelism().map_or(1, usize::from);
+        let config = WorldConfig {
+            snapshot_policy: SnapshotPolicy::default(),
+            threads,
+        };
+        // Constructeur de production unique (lot P4b) : 14 corps massifs et masses-tests du jeu choisi ci-dessus, par le
+        // même chemin que `World::jump_to`. Jeu illisible ou altéré : erreur de démarrage, jamais un monde sans
+        // masse-test.
+        let build = SolarBuild {
+            root: &data_root,
+            ds: &data,
+            test_masses: Some(Arc::new(test_mass_index)),
+            origin: solar_system_origin(),
+            cfg: config,
+        };
+        let world = World::new_solar(
+            Arc::clone(&registries),
+            &build,
+            DEFAULT_T0_TDB_S,
+            &mut |fraction| log::info!("construction du monde : {:.0} %", 100.0 * fraction),
+        )
+        .map_err(|e| format!("{e:?}"))?;
+        let host = spawn(world, data_root, Arc::clone(&data)).map_err(|e| format!("{e:?}"))?;
+        let initial = provisional_view()?;
+        let egui_ctx = egui::Context::default();
+        let egui_state = egui_winit::State::new(
+            egui_ctx.clone(),
+            egui::ViewportId::ROOT,
+            window,
+            Some(window.scale_factor() as f32),
+            window.theme(),
+            None,
+        );
+        // Crédits (EF-34) : `assets/LICENSES.md`, lu tel quel ; absent, le panneau est vide.
+        let credits =
+            std::fs::read_to_string(root.join("assets").join("LICENSES.md")).unwrap_or_default();
+        Ok(Self {
+            host: Some(host),
+            data,
+            registries,
+            rig: CameraRig::new(initial),
+            started: false,
+            last_altitude_m: 0.0,
+            input: InputAccumulator::new(),
+            warned_invalid: HashSet::new(),
+            ui: Ui::new(catalog),
+            egui_ctx,
+            egui_state,
+            state: DispatchState::default(),
+            user_dir,
+            notices,
+            credits,
+            t_present_tdb_s: DEFAULT_T0_TDB_S,
+            clamped: false,
+            replay_fraction: None,
+            selected_cache: SelectedCache::default(),
+            last_frame: None,
+            test_mass_set,
+            events: EventsCache::default(),
+        })
+    }
+
+    fn host(&self) -> Result<&HostHandle, String> {
+        self.host
+            .as_ref()
+            .ok_or_else(|| "hôte de simulation arrêté".to_owned())
+    }
+
+    fn collect_notices(&mut self, host: &HostHandle) {
+        let incoming = host.notices();
+        self.events = std::mem::take(&mut self.events).refreshed(host, &self.data, &incoming);
+        self.replay_fraction = incoming.iter().fold(self.replay_fraction, progress_after);
+        self.push_notices(incoming.into_iter().filter_map(notice_view));
+    }
+
+    /// Ajoute au bandeau, en gardant les `MAX_NOTICES` plus récentes.
+    fn push_notices(&mut self, new: impl IntoIterator<Item = HostNoticeView>) {
+        self.notices.extend(new);
+        let excess = self.notices.len().saturating_sub(MAX_NOTICES);
+        self.notices.drain(..excess);
+    }
+}
+
+/// Bandeau d'avertissement du repli sur l'échantillon de masses-tests (ADR-0019 point 4) : clé et argument fournis par
+/// `pandora-data`, traduits par l'UI.
+fn sample_fallback_notice(fallback: &SampleFallback) -> HostNoticeView {
+    HostNoticeView {
+        key: MessageKey(std::borrow::Cow::Borrowed(fallback.message_key())),
+        args: fallback.message_args(),
+        severity: NoticeSeverity::Warning,
+        report: None,
+        event: None,
+    }
+}
+
+/// Conversion pure d'une notice de l'hôte en message de bandeau ; la clé et les arguments sont relayés tels quels (l'UI
+/// traduit, jamais de texte ici). `EventApplied` devient une notice d'information `ui-notice-event-applied`.
+/// `None` : notice sans clé à afficher (`Progress` : va dans `UiView::replay_fraction` ; `Imported`, `Exported` : lot U4).
+fn notice_view(notice: HostNotice) -> Option<HostNoticeView> {
+    let (key, args, severity, report, event) = match notice {
+        HostNotice::Rejected { key, args } => (key, args, NoticeSeverity::Warning, None, None),
+        HostNotice::EventSkipped { event, key, args } => {
+            (key, args, NoticeSeverity::Warning, None, Some(event))
+        }
+        HostNotice::Fatal { key, args } => (key, args, NoticeSeverity::Error, None, None),
+        HostNotice::Notice { key, args } => (key, args, NoticeSeverity::Info, None, None),
+        HostNotice::Report(id, report) => (
+            report.title.clone(),
+            Vec::new(),
+            NoticeSeverity::Info,
+            Some(report),
+            Some(id),
+        ),
+        HostNotice::EventApplied(id) => (
+            MessageKey(std::borrow::Cow::Borrowed(ui_keys::NOTICE_EVENT_APPLIED)),
+            vec![("event".to_owned(), id.0.to_string())],
+            NoticeSeverity::Info,
+            None,
+            Some(id),
+        ),
+        HostNotice::Imported(_) | HostNotice::Exported(_) | HostNotice::Progress { .. } => {
+            return None;
+        }
+    };
+    Some(HostNoticeView {
+        key,
+        args,
+        severity,
+        report,
+        event,
+    })
+}
+
+impl ProductSource {
+    /// Dernier état publié par l'hôte pour l'instant présent, notices collectées. Rend l'état et `clamped`.
+    fn fetch_frame(&mut self) -> Result<(FrameState, bool), String> {
+        // Une seule autorité pour le temps : l'horloge de l'hôte (EF-05 à EF-08), lue à chaque image ; les ordres de
+        // cette frame ne jouent qu'à la suivante.
+        let host = self.host.take().ok_or("hôte de simulation arrêté")?;
+        let (t_present, clamped) = host.present_tdb_s();
+        let mut frame_state = FrameState {
+            t_tdb_s: t_present,
+            objects: Vec::new(),
+            test_mass_positions: Vec::new(),
+            fidelity_by_region: Vec::new(),
+        };
+        let published = host.latest_into(t_present, &mut frame_state);
+        // Date réellement publiée : si l'instant voulu n'est pas disponible (hôte en retard, retour arrière en cours),
+        // l'image porte l'instant publié et c'est celui que l'on affiche, pas la date voulue.
+        self.t_present_tdb_s = frame_state.t_tdb_s;
+        self.clamped = clamped;
+        self.collect_notices(&host);
+        self.host = Some(host);
+        if !published {
+            log::debug!(
+                "état voulu à t = {t_present} s indisponible, publié à t = {} s",
+                frame_state.t_tdb_s
+            );
+        }
+        Ok((frame_state, clamped))
+    }
+
+    /// Entrées de la fenêtre, cibles, vue de départ puis mise à jour de la caméra.
+    fn update_camera(
+        &mut self,
+        frame_state: &FrameState,
+        ctx: &DriverContext,
+        dt_s: f64,
+    ) -> (CameraRig, pandora_navigation::NavOutput) {
+        let (input, accumulator) = self.input.take_frame(ctx.viewport_px);
+        self.input = accumulator;
+        let scale = radius_scale(self.state.scale_mode);
+        let (targets, invalid) = nav_targets(frame_state, scale);
+        warn_invalid_once(&mut self.warned_invalid, &invalid);
+        (self.started, self.rig) = start_view(self.started, frame_state, scale, &self.rig);
+        self.rig.update(&input, &targets, &[], dt_s)
+    }
+
+    /// UI : construite avant le rendu ; rend le dessin et les commandes (traitées à la frame suivante de l'hôte).
+    fn run_ui(
+        &mut self,
+        window: &Window,
+        next_state: &DispatchState,
+        shown_tdb_s: f64,
+    ) -> Result<(UiPaint, Vec<pandora_ui::UiCommand>), String> {
+        let host = self.host()?;
+        let objects = host.objects();
+        let regions = host.regions();
+        // Autorité de l'hôte pour le temps (§ 2.1) : facteur et pause relus dans son horloge.
+        let clock = host.clock();
+        let earliest_tdb_s = host.earliest_tdb_s();
+        let fetched = match next_state.selected {
+            Some(pandora_model::Selection::Object(id)) => {
+                read_with_patience(STATE_PATIENCE, || host.state_of(id, shown_tdb_s))
+            }
+            _ => None,
+        };
+        let (cache, selected) =
+            std::mem::take(&mut self.selected_cache).resolve(next_state.selected, fetched);
+        self.selected_cache = cache;
+        let (selected_state, selected_state_exact) = match selected {
+            Some((state, exact)) => (Some(state), exact),
+            None => (None, true),
+        };
+        let raw = self.egui_state.take_egui_input(window);
+        let mut commands = Vec::new();
+        let output = self.egui_ctx.run_ui(raw, |ui| {
+            let view = UiView {
+                objects: &objects,
+                regions: &regions,
+                sources: &self.data.sources,
+                categories: &self.registries.categories,
+                t_tdb_s: self.t_present_tdb_s,
+                warp_s_per_s: clock.warp_s_per_s(),
+                paused: clock.is_paused(),
+                scale_mode: next_state.scale_mode,
+                camera_mode: next_state.camera_mode,
+                selected: next_state.selected,
+                selected_state: selected_state.as_ref(),
+                selected_star: None,
+                notices: &self.notices,
+                credits_markdown: &self.credits,
+                earliest_tdb_s,
+                clamped: self.clamped,
+                replay_fraction: self.replay_fraction,
+                selected_state_exact,
+                utc_of,
+                g_m3_per_kg_s2: GRAVITATIONAL_CONSTANT_M3_PER_KG_S2,
+                event_log: &self.events.log,
+                event_statuses: &self.events.statuses,
+                event_limits: &self.events.limits,
+                spawn_presets: &self.events.presets,
+                tdb_of_text,
+            };
+            commands = self.ui.frame(ui.ctx(), &view);
+        });
+        self.egui_state
+            .handle_platform_output(window, output.platform_output);
+        let pixels_per_point = output.pixels_per_point;
+        let paint = UiPaint {
+            primitives: self.egui_ctx.tessellate(output.shapes, pixels_per_point),
+            textures_delta: output.textures_delta,
+            pixels_per_point,
+        };
+        Ok((paint, commands))
+    }
+
+    /// Traite les commandes de l'UI : ordres à l'hôte, actions de caméra, changement de langue.
+    fn apply_commands(
+        &mut self,
+        commands: Vec<pandora_ui::UiCommand>,
+        mut next_state: DispatchState,
+        mut rig: CameraRig,
+    ) -> Result<(DispatchState, CameraRig), String> {
+        let time = TimeContext {
+            present_tdb_s: self.t_present_tdb_s,
+            earliest_tdb_s: self.host()?.earliest_tdb_s(),
+        };
+        for command in commands {
+            let done = dispatch(&next_state, command, &self.user_dir, &time);
+            self.push_notices(done.notices);
+            for order in done.host {
+                // L'hôte est l'autorité : il applique ou refuse l'ordre, la présentation relit son horloge.
+                self.host()?.send(order).map_err(|e| format!("{e:?}"))?;
+            }
+            self.started = started_after(self.started, done.camera.as_ref());
+            match done.camera {
+                Some(CameraAction::FlyTo(id)) => rig = rig.fly_to(id),
+                Some(CameraAction::Mode(mode)) => rig = rig.with_mode(mode),
+                None => {}
+            }
+            // Langue : `Ui` bascule son catalogue lui-même (U2e) ; l'état des panneaux survit, `Ui` n'est pas recréé.
+            next_state = done.state;
+        }
+        Ok((next_state, rig))
+    }
+}
+
+impl FrameSource for ProductSource {
+    fn next(&mut self, ctx: &DriverContext, window: &Window) -> Result<SourceFrame, String> {
+        let now = Instant::now();
+        let dt_s = self
+            .last_frame
+            .replace(now)
+            .map_or(0.0, |t| now.duration_since(t).as_secs_f64());
+        let (frame_state, clamped) = self.fetch_frame()?;
+        let shown_tdb_s = frame_state.t_tdb_s;
+        let (rig, nav) = self.update_camera(&frame_state, ctx, dt_s);
+        let next_state = DispatchState {
+            selected: nav.picked.or(self.state.selected),
+            ..self.state.clone()
+        };
+        let (paint, commands) = self.run_ui(window, &next_state, shown_tdb_s)?;
+        let (mut next_state, rig) = self.apply_commands(commands, next_state, rig)?;
+        self.rig = rig;
+        self.last_altitude_m = held_altitude_m(nav.altitude_m, self.last_altitude_m);
+        next_state.camera_mode = shown_camera_mode(self.rig.mode(), next_state.camera_mode);
+        self.state = next_state;
+        let mut view = self.rig.view();
+        view.exposure_bias_ev = self.state.exposure_bias_ev;
+        Ok(SourceFrame {
+            camera: view,
+            bridged: bridge(&frame_state),
+            extra_bodies: Vec::new(),
+            radius_scale: radius_scale(self.state.scale_mode),
+            selected: match self.state.selected {
+                Some(pandora_model::Selection::Object(id)) => Some(id),
+                _ => None,
+            },
+            t_tdb_s: shown_tdb_s,
+            cam_altitude_m: self.last_altitude_m,
+            clamped,
+            capture: None,
+            ui: Some(paint),
+            done: false,
+        })
+    }
+
+    fn on_window_event(&mut self, window: &Window, event: &WindowEvent) {
+        // Priorité à egui : l'événement qu'il consomme n'atteint pas la navigation (sauf les relâchements, que
+        // l'accumulateur applique toujours).
+        let response = self.egui_state.on_window_event(window, event);
+        if let Some(raw) = from_winit(event) {
+            self.input = self.input.apply(raw, response.consumed);
+        }
+    }
+
+    fn finish(&mut self, _out_dir: Option<&Path>) -> Result<(), String> {
+        match self.host.take() {
+            Some(host) => host.stop().map_err(|e| format!("{e:?}")),
+            None => Ok(()),
+        }
+    }
+
+    fn quit_requested(&self) -> bool {
+        self.state.quit
+    }
+
+    fn test_mass_set(&self) -> Option<TestMassSet> {
+        Some(self.test_mass_set)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pandora_events::Report;
+    use pandora_model::EventId;
+
+    #[test]
+    fn the_sample_fallback_becomes_a_warning_banner_with_the_missing_path() {
+        let notice = sample_fallback_notice(&SampleFallback {
+            missing_path: "data/testmasses/full/index.json".to_owned(),
+        });
+        assert_eq!(notice.key.0, "data-testmasses-sample-fallback");
+        assert_eq!(notice.severity, NoticeSeverity::Warning);
+        assert_eq!(
+            notice.args,
+            vec![(
+                "path".to_owned(),
+                "data/testmasses/full/index.json".to_owned()
+            )]
+        );
+        assert!(notice.report.is_none());
+    }
+
+    fn key(text: &'static str) -> MessageKey {
+        MessageKey(std::borrow::Cow::Borrowed(text))
+    }
+
+    fn args() -> Vec<(String, String)> {
+        vec![("mass".to_owned(), "0.5".to_owned())]
+    }
+
+    #[test]
+    fn keyed_host_notices_keep_their_key_and_arguments_with_the_right_severity() {
+        let cases = [
+            (
+                HostNotice::Rejected {
+                    key: key("world-event-before-present"),
+                    args: args(),
+                },
+                NoticeSeverity::Warning,
+            ),
+            (
+                HostNotice::EventSkipped {
+                    event: EventId(7),
+                    key: key("event-mass-below-minimum"),
+                    args: args(),
+                },
+                NoticeSeverity::Warning,
+            ),
+            (
+                HostNotice::Fatal {
+                    key: key("world-replay-stopped"),
+                    args: args(),
+                },
+                NoticeSeverity::Error,
+            ),
+            (
+                HostNotice::Notice {
+                    key: key("world-jump-lost"),
+                    args: args(),
+                },
+                NoticeSeverity::Info,
+            ),
+        ];
+        for (notice, severity) in cases {
+            let expected_key = match &notice {
+                HostNotice::Rejected { key, .. }
+                | HostNotice::EventSkipped { key, .. }
+                | HostNotice::Fatal { key, .. }
+                | HostNotice::Notice { key, .. } => key.clone(),
+                _ => unreachable!(),
+            };
+            let view = notice_view(notice).expect("notice with a key");
+            assert_eq!(view.key, expected_key);
+            assert_eq!(view.args, args());
+            assert_eq!(view.severity, severity);
+            assert!(view.report.is_none());
+        }
+    }
+
+    #[test]
+    fn a_report_becomes_an_info_banner_titled_by_the_report_and_carrying_it() {
+        let report = Report {
+            title: key("report-impact-title"),
+            items: Vec::new(),
+            warnings: Vec::new(),
+        };
+        let view = notice_view(HostNotice::Report(EventId(1), report.clone())).expect("report");
+        assert_eq!(view.key, report.title);
+        assert_eq!(view.severity, NoticeSeverity::Info);
+        assert_eq!(view.report, Some(report));
+    }
+
+    #[test]
+    fn progress_and_event_applied_reach_the_ui() {
+        // Progress : la fraction va dans `replay_fraction` (voir `product_ui::progress_after`), pas dans le bandeau.
+        let applied =
+            notice_view(HostNotice::EventApplied(EventId(4))).expect("notice d'information");
+        assert_eq!(applied.key.0, "ui-notice-event-applied");
+        assert_eq!(applied.args, vec![("event".to_owned(), "4".to_owned())]);
+        assert_eq!(applied.severity, NoticeSeverity::Info);
+        assert!(applied.report.is_none());
+    }
+
+    #[test]
+    fn notice_view_keeps_the_event_id() {
+        let report = Report {
+            title: key("report-impact-title"),
+            items: Vec::new(),
+            warnings: Vec::new(),
+        };
+        let with_id = [
+            HostNotice::Report(EventId(4), report),
+            HostNotice::EventApplied(EventId(4)),
+            HostNotice::EventSkipped {
+                event: EventId(4),
+                key: key("event-mass-below-minimum"),
+                args: args(),
+            },
+        ];
+        for notice in with_id {
+            let view = notice_view(notice).expect("notice");
+            assert_eq!(view.event, Some(EventId(4)));
+        }
+        let without_id = [
+            HostNotice::Rejected {
+                key: key("world-event-before-present"),
+                args: args(),
+            },
+            HostNotice::Fatal {
+                key: key("world-replay-stopped"),
+                args: args(),
+            },
+            HostNotice::Notice {
+                key: key("world-jump-lost"),
+                args: args(),
+            },
+        ];
+        for notice in without_id {
+            assert_eq!(notice_view(notice).expect("notice").event, None);
+        }
+    }
+
+    #[test]
+    fn notices_without_a_key_to_show_are_not_converted() {
+        assert!(
+            notice_view(HostNotice::Progress {
+                replay_fraction: 0.5
+            })
+            .is_none()
+        );
+        assert!(notice_view(HostNotice::Imported(Vec::new())).is_none());
+        assert!(notice_view(HostNotice::Exported(PathBuf::from("a.json"))).is_none());
+    }
+}

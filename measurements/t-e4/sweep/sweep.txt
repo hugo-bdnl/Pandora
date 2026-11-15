@@ -1,0 +1,69 @@
+dc-win-imm-lat2              obtained=immediate res=[1920, 1080] fps_mean= 164.1 fps_med= 172.1 frame_ms=5.843 wait_mean=1.037 wait_med=0.645 active_mean=4.805 submit_med=3.950
+dc-win-imm-lat1              obtained=immediate res=[1920, 1080] fps_mean= 152.3 fps_med= 162.8 frame_ms=6.314 wait_mean=1.449 wait_med=1.050 active_mean=4.865 submit_med=4.063
+dc-win-imm-lat3              obtained=immediate res=[1920, 1080] fps_mean= 164.0 fps_med= 171.9 frame_ms=5.850 wait_mean=1.040 wait_med=0.628 active_mean=4.810 submit_med=3.973
+dc-win-imm-lat4              obtained=immediate res=[1920, 1080] fps_mean= 163.5 fps_med= 171.7 frame_ms=5.849 wait_mean=0.968 wait_med=0.586 active_mean=4.882 submit_med=4.058
+dc-win-mailbox               obtained=fifo      res=[1920, 1080] fps_mean= 154.9 fps_med= 163.7 frame_ms=6.211 wait_mean=1.295 wait_med=0.980 active_mean=4.916 submit_med=4.102
+dc-win-fifo                  obtained=fifo      res=[1920, 1080] fps_mean= 156.4 fps_med= 163.8 frame_ms=6.146 wait_mean=1.294 wait_med=1.048 active_mean=4.853 submit_med=4.042
+dc-borderless-imm            obtained=immediate res=[1920, 1080] fps_mean= 167.1 fps_med= 174.6 frame_ms=5.761 wait_mean=0.824 wait_med=0.640 active_mean=4.937 submit_med=4.129
+dc-borderless-mailbox        obtained=fifo      res=[1920, 1080] fps_mean= 164.9 fps_med= 166.1 frame_ms=5.860 wait_mean=1.409 wait_med=1.434 active_mean=4.451 submit_med=3.692
+dc-exclusive-imm ERR dation : Validation Error
+
+Caused by:
+  In Queue::write_buffer
+    Buffer with 'geometry-vertices' label is invalid
+.
+
+Le périphérique graphique n'a pas pu être initialisé : validation : Validation Error
+
+Caused by:
+  In Queue::write_buffer
+    Buffer with 'geometry-vertices' label is invalid
+.
+
+dc-exclusive-fifo ERR dation : Validation Error
+
+Caused by:
+  In Queue::write_buffer
+    Buffer with 'geometry-vertices' label is invalid
+.
+
+Le périphérique graphique n'a pas pu être initialisé : validation : Validation Error
+
+Caused by:
+  In Queue::write_buffer
+    Buffer with 'geometry-vertices' label is invalid
+.
+
+path-win-imm-lat2            obtained=immediate res=[1920, 1080] fps_mean= 811.7 fps_med=1124.2 frame_ms=1.189 wait_mean=1.022 wait_med=0.685 active_mean=0.167 submit_med=0.134
+path-win-mailbox             obtained=fifo      res=[1920, 1080] fps_mean= 165.0 fps_med= 165.0 frame_ms=5.993 wait_mean=5.743 wait_med=5.749 active_mean=0.250 submit_med=0.206
+path-win-fifo                obtained=fifo      res=[1920, 1080] fps_mean= 165.0 fps_med= 165.0 frame_ms=5.994 wait_mean=5.744 wait_med=5.752 active_mean=0.250 submit_med=0.205
+path-borderless-imm          obtained=immediate res=[1920, 1080] fps_mean= 999.3 fps_med=1124.1 frame_ms=0.960 wait_mean=0.801 wait_med=0.693 active_mean=0.159 submit_med=0.128
+path-borderless-mailbox      obtained=fifo      res=[1920, 1080] fps_mean= 165.0 fps_med= 165.1 frame_ms=6.008 wait_mean=5.790 wait_med=5.790 active_mean=0.218 submit_med=0.179
+path-exclusive-imm ERR dation : Validation Error
+
+Caused by:
+  In Queue::write_buffer
+    Buffer with 'geometry-vertices' label is invalid
+.
+
+Le périphérique graphique n'a pas pu être initialisé : validation : Validation Error
+
+Caused by:
+  In Queue::write_buffer
+    Buffer with 'geometry-vertices' label is invalid
+.
+
+path-exclusive-fifo ERR dation : Validation Error
+
+Caused by:
+  In Queue::write_buffer
+    Buffer with 'geometry-vertices' label is invalid
+.
+
+Le périphérique graphique n'a pas pu être initialisé : validation : Validation Error
+
+Caused by:
+  In Queue::write_buffer
+    Buffer with 'geometry-vertices' label is invalid
+.
+

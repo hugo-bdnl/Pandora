@@ -26,4 +26,5 @@ Simulateur du système solaire réel (positions issues des éphémérides JPL à
 ## Commandes
 
 - `/cadrage` : cadrage du projet ou d'une release (entretien owner + documents).
-- Build, tests, lancement : à compléter une fois la stack choisie (ADR).
+- Build, tests, lancement (Rust + wgpu, ADR-0010, depuis la racine, toujours `--locked`). Prérequis : `cargo install cargo-nextest cargo-deny --locked`. Test unique : `cargo nextest run --workspace --locked` (tests, graphe de dépendances, règles statiques D1 à D7, garde FMA, `cargo deny`). Lint : `cargo clippy --workspace --all-targets --locked -- -D warnings`, puis sur les crates déterministes `cargo clippy -p pandora-sim -p pandora-procgen -p pandora-model -p pandora-events -p pandora-content -p pandora-data -p pandora-scenario -p pandora-world --all-targets --locked -- -D warnings -F clippy::disallowed_methods`, puis `cargo fmt --check`. Build : `cargo build --workspace --locked`. Produit : `cargo run --locked -p pandora-app --bin pandora`.
+- Harnais de mesure (Python 3.12, bibliothèque standard) : `python -m unittest discover -s tools -t tools` ; usage et formats dans `tools/README.md`.

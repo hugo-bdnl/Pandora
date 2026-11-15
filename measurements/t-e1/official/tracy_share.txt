@@ -1,0 +1,6 @@
+frames dont l'attribué dépassait l'actif (plafonnées à 100 %) : 0
+frames comparées : 19975 (chauffe de 5.0 s retirée)
+cpu_active_ms : moyenne 0.1732, médiane 0.1674
+attribué (notre code + wgpu, temps propre) : moyenne 0.1683 ms par frame
+part globale (somme attribué / somme actif) : 97.1 %  (seuil CA-11 : 90 %)
+part par frame : médiane 97.1 %, p10 96.7 %, min 66.7 % ; 5 frames sur 19975 sous 90 %

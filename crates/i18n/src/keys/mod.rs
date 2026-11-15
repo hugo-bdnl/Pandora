@@ -1,0 +1,65 @@
+//! Clés de messages : un module par producteur (un seul propriétaire par fichier), `ALL` les concatène à la
+//! compilation. Une clé = une `pub const X: &str` dans le module du producteur + son entrée dans `ALL` du module.
+
+pub mod bodies;
+pub mod coords;
+pub mod data;
+pub mod events;
+pub mod impact;
+pub mod model;
+pub mod render;
+pub mod scenario;
+pub mod sim;
+pub mod time;
+pub mod ui;
+pub mod world;
+
+const PARTS: &[&[&str]] = &[
+    bodies::ALL,
+    coords::ALL,
+    data::ALL,
+    events::ALL,
+    impact::ALL,
+    model::ALL,
+    render::ALL,
+    scenario::ALL,
+    sim::ALL,
+    time::ALL,
+    ui::ALL,
+    world::ALL,
+];
+
+const fn total(parts: &[&[&str]]) -> usize {
+    let (mut n, mut i) = (0, 0);
+    while i < parts.len() {
+        n += parts[i].len();
+        i += 1;
+    }
+    n
+}
+
+const N: usize = total(PARTS);
+
+const fn flatten(parts: &[&[&'static str]]) -> [&'static str; N] {
+    let mut out = [""; N];
+    let (mut k, mut i) = (0, 0);
+    while i < parts.len() {
+        let mut j = 0;
+        while j < parts[i].len() {
+            out[k] = parts[i][j];
+            k += 1;
+            j += 1;
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Toutes les clés connues (validation des `MessageKey` lues d'un fichier, test de parité EF-33).
+pub const ALL: &[&str] = &flatten(PARTS);
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn module_placeholder() {}
+}

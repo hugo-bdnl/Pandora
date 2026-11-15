@@ -1,0 +1,7 @@
+commande: D:\Projects\Pandora\target\release\deps\p4b_jump_full-4bb6aa729f98a9ac.exe --ignored --nocapture
+code de sortie: 0
+duree_s: 7.5
+echantillons: 142 (50 ms)
+pic_memoire_privee_arbre_octets: 87654400 (0.08 Go)
+pic_working_set_arbre_octets: 87748608 (0.08 Go)
+pic_memoire_privee_par_processus: {2228: 87654400}

@@ -1,0 +1,50 @@
+//! Application : démarrage, fenêtre, boucle, pont `FrameState` -> `RenderFrame`, dispatch des commandes UI.
+//! Câblé entièrement en R0 sur les stubs du contrat (ADR-0017).
+#![forbid(unsafe_code)]
+#![allow(clippy::disallowed_methods)] // hors chemin déterministe (clippy.toml)
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+pub mod bridge;
+pub mod cli;
+pub mod dispatch;
+pub mod driver;
+pub mod messages;
+pub mod metrics;
+pub mod nav_input;
+pub mod orientation;
+pub mod paths;
+pub mod phase_log;
+pub mod png;
+pub mod product;
+pub mod product_camera;
+pub mod product_events;
+pub mod product_ui;
+pub mod shell;
+pub mod sky;
+
+pub use driver::{Driver, DriverContext, DriverFrame, DriverInfo};
+pub use pandora_model::{CategoryId, ObjectId, RenderHint};
+pub use pandora_render::PresentModeRequest;
+pub use pandora_world::{FrameState, ObjectSample};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppConfig {
+    pub root: Option<PathBuf>,
+    pub metrics_dir: Option<PathBuf>,
+    pub present_mode: PresentModeRequest,
+    pub force_no_adapter: bool,
+    pub validation: bool,
+}
+
+/// Avec un `Driver`, `run` ne charge pas `data/`, ne crée ni `World` ni host (lot R0). Code de sortie : 0 si le run
+/// (ou la session) s'est terminé normalement, 1 sur toute erreur (déjà signalée par boîte de dialogue ou `stderr`).
+pub fn run(cfg: AppConfig, driver: Option<Box<dyn Driver>>) -> ExitCode {
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(PathBuf::from))
+        .unwrap_or_else(|| PathBuf::from("."));
+    let code = shell::run_with(cfg, driver, &pandora_win_dialog::show, &exe_dir);
+    ExitCode::from(u8::try_from(code).unwrap_or(1))
+}

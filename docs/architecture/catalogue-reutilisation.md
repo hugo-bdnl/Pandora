@@ -280,6 +280,8 @@ langages, donc aucun coût en build de mesure finale.
 |---|---|---|---|---|
 | **Dear ImGui** | v1.93.0 (étude, 2026-10-14) | MIT | Q0, mode immédiat | C++ natif ; Rust via `dear-imgui-rs` 0.20.0 (2026-10-12) |
 | **egui** | **0.37.0 (2026-10-15)** (le prototype est en 0.36) | MIT/Apache | Q0 | Rust natif |
+| egui_commonmark | 0.25.0 (exige egui ^0.36) | MIT/Apache | U2 (2026-11-14, Q5 A) | Crédits EF-34 en Markdown ; `default-features = false`, `pulldown_cmark` ; `cargo deny` ok |
+| egui_kittest | =0.36.2 (dev) | MIT/Apache | U2 (2026-11-14) | Tests d'interface sans fenêtre ni GPU (e1, e3, e8, e10) ; `default-features = false` |
 | **RmlUi** | 6.3 (2026-08-22), actif | MIT | Q0 | Interface « produit » HTML/CSS en C++ (menus, création de planètes) ; liaison Rust **NON VÉRIFIÉ** |
 | **Slint** | 1.18.1 (2026-09-21) | **Triple licence** : GPL-3.0, *Royalty-free 2.0* (propriétaire autorisé sur bureau, gratuit, hors embarqué), commerciale | Q0 | Rust natif + API C++ ; licence *royalty-free* à consigner (conditions d'attribution **NON VÉRIFIÉ** dans le détail) |
 
@@ -342,7 +344,7 @@ C++, déjà comptés dans l'étude) ; elle ne passerait à 3 pour Rust que si l'
 | B3 | FastNoise2 : sortie bit-identique entre niveaux SIMD et entre deux lancements | Usage de FMA NON VÉRIFIÉ | Bit-identité (ENF-23) sinon exclu de `procgen` |
 | B4 | BC7 / BC5 / BC6H vs non compressé sur les textures planétaires (métrique perceptuelle, ex. FLIP, outil et licence **NON VÉRIFIÉ**) | D30b : perte à borner | Seuil à proposer à l'owner |
 | B5 | FSR 3.1 NativeAA et XeSS AA vs MSAA / référence suréchantillonnée, en mouvement | Traînées temporelles possibles | Zéro dégradation mesurable sinon rejet |
-| B6 | Hillaire vs Bruneton : écart de luminance ciel / limbe, temps GPU | Approximation de diffusion multiple | Écart sous un seuil à fixer ; coût consigné |
+| B6 | Hillaire vs référence Monte-Carlo indépendante (remplace Bruneton, 2026-11-04 ; TOL-43 à 45) : écart de luminance ciel / limbe, temps GPU | Approximation de diffusion multiple | Écart sous un seuil à fixer ; coût consigné |
 | B7 | Barnes-Hut maison : erreur de force vs θ contre la sommation directe | Approximation (Qc) | Erreur sous la tolérance du niveau ENF-22 |
 | B8 | Ray query (ombres) sur RX 6700 vs ombres analytiques | Coût RDNA 2 NON VÉRIFIÉ | ENF-01 tenue |
 | B9 | ANISE vs CSPICE : débit et écart sur 10⁵ requêtes DE440 | Chiffres du projet, pas les nôtres | Écart ≤ 1 mm ; débit consigné |

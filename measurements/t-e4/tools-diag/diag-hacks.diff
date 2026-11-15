@@ -1,0 +1,60 @@
+diff --git a/crates/app/src/shell.rs b/crates/app/src/shell.rs
+index fd759fb..7975853 100644
+--- a/crates/app/src/shell.rs
++++ b/crates/app/src/shell.rs
+@@ -24,7 +24,7 @@ use winit::application::ApplicationHandler;
+ use winit::dpi::PhysicalSize;
+ use winit::event::WindowEvent;
+ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+-use winit::window::{Window, WindowId};
++use winit::window::{Fullscreen, Window, WindowId};
+ 
+ use crate::bridge::{Bridged, bridge};
+ use crate::driver::{Driver, DriverContext};
+@@ -345,6 +345,16 @@ impl App {
+         } else {
+             attributes.with_inner_size(PhysicalSize::new(1600, 900))
+         };
++        match std::env::var("PANDORA_FS").as_deref() {
++            Ok("borderless") => attributes = attributes.with_fullscreen(Some(Fullscreen::Borderless(None))),
++            Ok("exclusive") => {
++                let mon = event_loop.primary_monitor().or_else(|| event_loop.available_monitors().next()).expect("moniteur");
++                let mode = mon.video_modes().filter(|m| m.size().width == 1920 && m.size().height == 1080).max_by_key(|m| m.refresh_rate_millihertz()).expect("mode 1920x1080");
++                eprintln!("DIAG exclusive {:?}", mode);
++                attributes = attributes.with_fullscreen(Some(Fullscreen::Exclusive(mode)));
++            }
++            _ => {}
++        }
+         phase_log::enter("window");
+         let window =
+             Arc::new(event_loop.create_window(attributes).map_err(|e| {
+diff --git a/crates/render/src/device.rs b/crates/render/src/device.rs
+index 2b96ea6..72dfe67 100644
+--- a/crates/render/src/device.rs
++++ b/crates/render/src/device.rs
+@@ -309,7 +309,7 @@ impl Swapchain {
+         }
+         config.format = SWAPCHAIN_FORMAT;
+         config.present_mode = obtained.to_wgpu();
+-        config.desired_maximum_frame_latency = 2;
++        config.desired_maximum_frame_latency = std::env::var("PANDORA_LAT").ok().and_then(|v| v.parse().ok()).unwrap_or(2);
+         surface.configure(&gpu.device, &config);
+         Ok(Self {
+             surface,
+diff --git a/crates/render/src/submit.rs b/crates/render/src/submit.rs
+index 9eeecdc..4108831 100644
+--- a/crates/render/src/submit.rs
++++ b/crates/render/src/submit.rs
+@@ -248,7 +248,12 @@ impl Renderer {
+     ) -> Result<FrameTimings, RenderError> {
+         let acquire_started = Instant::now();
+         stage::enter(Stage::Acquire);
++        if let Some(us) = std::env::var("PANDORA_PRESPIN_US").ok().and_then(|v| v.parse::<u64>().ok()) { let t = Instant::now(); while t.elapsed().as_micros() < us as u128 { std::hint::spin_loop(); } }
++        #[cfg(feature = "profiling")]
++        let diag = tracy_client::Client::running().map(|c| c.span_alloc(Some("diag acquire"), "render", file!(), line!(), 0));
+         let acquired = self.device.swapchain.acquire(&self.device.gpu);
++        #[cfg(feature = "profiling")]
++        drop(diag);
+         stage::enter(Stage::Idle);
+         let acquired = acquired?;
+         let acquire_ms = acquire_started.elapsed().as_secs_f64() * 1000.0;

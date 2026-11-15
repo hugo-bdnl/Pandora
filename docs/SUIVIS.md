@@ -1,0 +1,173 @@
+# Suivis et reports
+
+_Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. Tenu à jour avec `STATUS.md`._
+
+## Par lot à venir
+
+- U2 (ui-dev) : clés i18n P4, P5a et P7 à enregistrer ; notice des dates refusées avant 1972 ; `Rewind` vers
+  ]date présentée ; instant du monde] ; panneau d'objet vide une image sous verrou ; `world-out-of-range` avec la borne
+  UTC ; clic sur marqueur (CA-65) ; `non_gravitational` non affiché (EF-44) ; libellé d'époque depuis `SourceState`.
+- CA-80 : coût réel des masses-tests, 13 perturbateurs manquants (≥ 1,2 an/s), `time.rs:377` borne l'instant présenté.
+- CA-61 ouvert : banc B4 (métrique perceptuelle, licence et seuil à proposer à l'owner avant Q2).
+
+- P5d / U2 : masse < 1 kg acceptée à `submit`, ignorée à `apply` (la validation ne lit pas le monde) : à signaler
+  dans l'interface.
+- P5c ou P6 (revue P5b) : T14 de bout en bout au niveau monde (0, −1, NaN, 2 × 10³³ kg, dernier massif, avec
+  `state_hash`) ; dédoublonner `plan.removed` (`world_massive.rs:285`) ; T1 suppose une règle à 32 j (l'affirmer) ;
+  T11 à 1/2/3/6 fragments contre 1/2/4/7 dans la spec.
+- astrophysicist : Lune × 300 mesurée à 0,049 m par T16 contre 1,5 m au § 6.3 ; règle `dt_max` non mesurée pour une
+  masse-test proche d'une paire lourde (forçage en d⁻⁴) ; trop prudente au-delà de e ≈ 0,9.
+
+- Revue P5c : message « sous ~0,08 M☉, ce ne serait pas une étoile » non émis (seuil non vérifié dans etoiles.md,
+  astrophysicist) ; rayon dérivé après changement de masse : origine et source non consultables par la provenance
+  (ADR-0012 contre ENF-24 / EF-44, solution-architect avant U2) ; L et T d'une étoile à rayon ou densité constante
+  suivent la relation (etoiles.md muet) ; L, T du Soleil à fournir par `data/bodies/` (`SUN_HORIZONS_ID` dans le
+  code) ; `PropertySpec` de luminosité et température absents de la catégorie `star`.
+- U3 : clés i18n `event-warning-star-mass-range` et motif de provenance « hors domaine ».
+
+- Revue P5d : test de restauration S1 à 10⁴ masses-tests (60 aujourd'hui) ; restauration partielle si un `restore`
+  sur le vivant échoue après `can_restore` (`time_travel.rs:191`) ; saut `TOL-41` non mesuré sur le jeu complet
+  (comètes) et orbites non liées vérifiées à une seule date ; `earliest_bits` non rafraîchi après un rejeu ;
+  `Cancel` / `Rewind` par l'hôte à travers un changement de niveau non testés ; chemin `refresh` du cache de secours
+  non exercé par le test d'hôte ; `nbody_region` (`world_fidelity.rs`) duplique `solar_nbody_region` : à factoriser ;
+  monde à plusieurs régions : image déclarée exacte avec objets omis avant `t_e` (comme le N-corps hors anneau).
+- U2 / U3 (P5d) : clés i18n `world-fidelity-*` (8), `event-warning-fidelity-not-modelled`,
+  `event-report-set-fidelity`, `world-event-before-present`, `world-replay-stopped` à enregistrer ; clés pour
+  `EventApplied` et `Progress` ; `Submit` daté juste devant la date présentée refusable en marche ; question owner :
+  proposer `set-fidelity` sur la région solaire réelle (recommandation architecte : oui, avec avertissement).
+
+- Revue vague 4 : tir visé non mesuré avec masses-tests dans la scène (`dt_max` de production) ; tir d'un an à
+  19,6 ms, recalculé à chaque rejeu ; `bodies_removed` sans test unitaire dans `sim` ; entrée de Roche massive au-delà
+  du temps validé non vue en échec ; plusieurs régions non testées.
+- U3 (owner) : un `tidal-warning` par révolution sous la limite de Roche (439 par an dans h6) : limiter ou regrouper à
+  l'affichage ? Clés i18n `tidal-distance`, `event-aim-failed`, `event-aim-unavailable` à enregistrer.
+- astrophysicist : consigner dans impacts.md (R-2) que l'instant initial compte comme une création (décision
+  orchestrateur, revue P6e2).
+- Revues P6c1, P6c2 : `advance_to` sans survenue à 6,9 µs contre 0,1 µs avant P6 (balayage des 10⁴ particules par
+  `contacts()` ; index des particules gelées à écrire) ; `earliest_contact` + 52 % sur le pas massif seul ; mémoire en
+  octets d'une longue avance non mesurée (blocs retenus : 3) ; remise en état non testée pour un échec dans
+  `rewind_to` ni à plusieurs régions ; `dt_max` (D61) après fusion non vérifié ; restauration d'un snapshot pris en
+  milieu de bloc après un événement de masse-test (`nbody.rs:526`) ; `p9b`, `p9c` de `p5a_boundaries` sans lecture du
+  contact ; tests P6c2 et P6e1 non vus en échec avant le code ; `seq` des impacts monotone, non rejoué à l'identique.
+- astrophysicist : Domingos et al. 2006 (stabilité des satellites) cité de seconde main dans
+  evenements-corps-massifs.md § 5.5.
+- Q3 (revue P6b) : surcoût de débit de la détection, + 4 à 7 % à 6 fils, hors bande ± 5 % (`measurements/p6/
+  p6b-throughput.md`), à mesurer en release ; deux minima de distance contre le même corps dans un sous-pas : le plus
+  étroit peut être manqué (jugé improbable, non garanti) ; `propagate_particle` ≈ 83 lignes ; commentaire périmé de
+  `sim/src/lib.rs` (« collision reste un squelette »).
+- Q4 (qa-engineer) : recopier le rapport CA-24 dans `docs/specs/` à la release ; en-tête de la fixture
+  `p5b_events.txt` cite encore l'ancien emplacement du script (`tools/oracle/` depuis D71) ; (non bloquant) départs
+  décalés de 1 ulp sur 100 ans pour chiffrer la dispersion d'arrondi de la Lune.
+- astrophysicist (Q4) : colonne « Mesuré » de `TOL-01` à `TOL-06` et `TOL-10` à `TOL-14` avec les valeurs natives de
+  Q4, plancher de `TOL-10` (8,1e-16) ; vérifier « de Sitter ignoré » dans modele-dynamique.md (NON VÉRIFIÉ).
+- Revue P6a : θ = 15° exact non testé ; g_Terre de Collins Table 6 (9,81) non relu dans la source primaire.
+- CA-45 : le test n'écrit ni la machine ni son état dans le résumé (« non renseignée », complété à la main) ; U3
+  refait la mesure depuis l'interface.
+- CA-80 (revue P6f) : une image coûte ~4,6 ms sous le verrou du monde avec le jeu complet (~28 % du temps à 60 Hz) ;
+  le monde rattrape l'horloge de justesse après un événement massif ; piste : copie hors verrou.
+- Revue P6f : sortie brute du test monde sur le jeu complet non archivée (hachage `3c0903…` après `Cancel`) ;
+  `--threads` de `bench` sans borne haute ; fonctions de test > 50 lignes (`p6f_ca45_latency.rs`, `ef30_demo_…`).
+
+## Transverses
+
+- Avant E3 : ADR chargement / niveau de détail selon la caméra ; propagation f, g en variables universelles ;
+  `workspace-e1.1.md` à mettre à jour (écarts L0).
+- U4 (P8) : clés i18n `world-scenario-unsupported`, `world-scenario-mismatch` et celles de plan-p8.md § 10 à
+  enregistrer ; `scenario-syntax` porte le détail brut de `serde_json` (ligne, colonne, en anglais) : à présenter ;
+  appeler `HostHandle::set_scenario_config` au démarrage ; restaurer la vue par `imported_view`.
+- W1 (P8) : entrée de `data/scenarios/demo-meteor-moon.pandora.json` dans `assets/LICENSES.md` (fichier généré par
+  le projet, sans contenu tiers ; aucun test ne l'exige aujourd'hui).
+- Revue P8 : le fuzz ne construit un monde que pour les entrées valides du corpus, pas pour les entrées mutées
+  (le défaut M1 venait de là) ; `ObjectId` créés non contrôlés à l'export (`to_bytes` n'a pas les registres) ;
+  `p8e_fuzz/ctx.rs` recopie la liste de `builtin()` (type d'essai `spawn-dummy`) ; fuzzer non guidé par la couverture ;
+  reprise d'un fichier de 100 ans non mesurée (ordre de grandeur 30 s).
+- Outillage : barrière arrêtée deux fois faute de mémoire (16 Go, VS Code + `rust-analyzer` ≈ 5,5 Go) ; arrêter
+  `rust-analyzer` pendant le travail des agents, `CARGO_BUILD_JOBS=6` ; après un arrêt, `cargo clean -p <crate>` si
+  l'éditeur de liens échoue ; supprimer les worktrees d'agents à chaque intégration.
+- Avant Q3 (render-dev) : `"testMassSet"` à la racine de `run.json`.
+- R3 : pré-exposition adaptative, Soleil ponctuel derrière le limbe, phase des anneaux > 6°, nuages et spéculaire
+  océan, aplatissement de Saturne, Soleil à 5772 K, liseré des anneaux, gel de r2-run1 à rejouer.
+- Physique : O-3, O-5, banc ENF-06 ; `TOL-39` (b) sur l'écart brut ; test unitaire `is_signalled` ; écart 137052
+  (1,33 km) cause non établie ; 2P `K273/26` chez JPL : un clone sans cache diverge (copier `.cache/`).
+- Tests instables sous charge exécutés seuls (`.config/nextest.toml`) ; `wait_indefinitely` dans `gpu_headless.rs`.
+- W-5 : `RenderError::DriverTooOld` jamais produit. P7 : `message_key` `unimplemented!()` ; `data/sources.json`
+  gravity-2021-r0, reid-brunthaler-2004. CA-60 : re-référencer seulement après revue des images si autre GPU.
+- U1e2 (décision orchestrateur, 2026-11-13) : `NavOutput::altitude_m` = altitude de **surface** (d − R) du corps dont la
+  sphère d'exclusion est la plus proche (et non d − ρ) ; A-1 amendé en ce sens à la clôture. Sens du glisser « le monde
+  suit le pointeur » accepté (réglable après D1).
+- U1e1 : relâcher une des deux Maj efface `fast` même si l'autre reste tenue (mineur) ; `from_winit` non testé
+  unitairement (`DeviceId` exige `unsafe`), sémantique `consumed` d'egui à vérifier à l'écran (U1g ou U2).
+- Après la vague 2 de U1 (orchestrateur) : retirer les `#[allow(dead_code)]` posés par U1a (`first_contact`, `point_along`, `push_out_*`,
+  `FreeState::travel_goal_m`, tête de `zoom_pan.rs`).
+- U1c (décisions orchestrateur, revue vague 1) : interruption d'un vol par l'utilisateur = départ de la dernière pose de
+  vol rendue (f4) ; `with_mode(Orbit | Follow)` pendant un vol = libre à la pose courante, sans pivot (plan § 2.3).
+- U1 (orchestrateur, revue vague 2) : en mode libre à facteur de temps élevé, un corps peut balayer une caméra immobile entre
+  deux images (la Terre avance de 1,6e10 m par image à 1 an/s) ; mouvement du corps, hors b1 ; à revoir avec D1.
+  Plan § 2.1 à amender : vitesse libre ∝ altitude de surface ; arrivée de vol `d = R·√(1 + 9/tan²(fov/2))`.
+- U1c : coût des détours ≈ 4,6 µs par cible et par image (0,07 ms pour 14 corps) ; filtrage spatial requis si Q4 B (10⁴
+  objets). Non vérifié : détours quand un corps rapide (Lune à 1 an/s) croise le chemin ; repli `deflect_chord` jamais
+  observé (possible discontinuité si images très espacées).
+- U1e2 : `"star"` et `"399"` dupliqués
+  (`bridge.rs`, `navigation::limits` privés) ; vue de départ à R/tan(fov/6) (D67, 31 % de la hauteur) contre arrivée de vol
+  à ⅓ exact : à harmoniser après D1. Recherche : écritures non latines seulement mises en minuscules.
+- U1 § 6.3 (manœuvre ENF-01) : reportée à la clôture de U2 (orchestrateur, 2026-11-14 ; owner à distance) ; mesure
+  sans gestes : 167 fps, p99 8,3 ms (`measurements/u1/static/`).
+- U1 : commits `wip` déjà poussés ; squash à la fusion dans `main` (squash merge) plutôt que poussée forcée.
+- Docs d'architecture périmées sur la caméra (solution-architect, après U1) : `c4-composants.md`, `c4-contexte-conteneurs.md`
+  (caméra web Three.js), `sequences.md` (séquence entrée → `NavInput` → `CameraRig::update` → rendu absente),
+  `workspace-e1.1.md` § 2 (fichiers U1 manquants).
+- U2a : clé absente affichée `⟦clé⟧` sans `log::warn!` (`log` absent des dépendances d'`i18n`) ; clé
+  `provenance-reason-star-mass-out-of-range` non enregistrée (à ajouter par U2c si c4 l'affiche) ; libellés « masse du
+  système » à relire par l'astrophysicist à la revue du lot.
+- U2b : égalité de `pick::MARKER_THRESHOLD_PX` / `MARKER_PICK_RADIUS_PX` avec `render::markers` à tester dans `app` (U2d).
+- U2c → U2e : retirer l'`allow(dead_code, unused_variables)` sur `pub mod ui;` (`ui/src/lib.rs`) ; vérifier à l'écran les
+  exposants (10²⁴) et U+202F dans la police egui (repli ASCII si carrés) ; `Ui` doit basculer sa langue et mémoriser le
+  texte de date pour `JumpUtcConfirmed` (e5, e10).
+- U2c : « masse du système » décidé par `horizons_id` 1 à 9 (fragile ; `system_barycentre` de `BodyRecord` serait plus
+  sûr) ; valeurs non finies « — » sans journal (`log` absent d'`ui`) ; unités en constantes de code (clés `ui-unit-*` inutilisées).
+- U2d : bornes de date affichées en UTC exact de la plage TDB (« 1975-12-31 23:59:14 » à « 2076-12-30 23:58:50 »),
+  gardées telles quelles (orchestrateur).
+- Revue U2 vague 2 (constat 5) : après `SetScaleMode`, le premier clic utilise les rayons de l'ancienne échelle
+  (`product.rs:271`, `:397`) ; une image seulement, laissé.
+- U2p (ADR-0024) : `recorded_quantity` enveloppe toute provenance reçue ≠ `Modified` (l'ADR dit `Derived` ou
+  `Speculative` ; aucun événement n'envoie autre chose aujourd'hui) ; `rule.inputs` d'une fusion désigne la valeur
+  fusionnée, à clarifier à l'affichage (U2e) ; commentaire `model/src/store.rs:115` à mettre à jour ; tests de l'ADR
+  placés dans `world` (dépendances).
+- U2 (captures) : `state_of` ne prend le verrou du monde que par `try_lock` ; l'app réessaie 4 ms
+  (`read_with_patience`), sans faire lever le pied au fil physique. À faire côté `world` : patience comme
+  `latest_into` (`presenter_waiting`) ou état rendu avec l'image ; coût par image à vérifier en U2f.
+- U2 : chaque nouvelle région exige sa clé `ui-region-<nom>` (EN, FR) ; sinon l'identifiant brut s'affiche.
+- Barrière : `p5b_world::the_host_brings_the_clock_to_te_after_a_massive_event` a échoué une fois sous charge
+  (2026-11-14), vert seul et à la passe suivante ; à isoler dans `.config/nextest.toml` si cela se reproduit.
+- U2 (D57) : la notice émise après un saut confirmé réutilise `world-jump-drops-runtime-objects` (texte au
+  conditionnel, bouton « Confirmer » sans danger) ; clé distincte « modifications perdues » à créer.
+- Rendu (diagnostic U2) : occultation des marqueurs faite dans `render` ; `bridge::markers` ne l'applique pas encore
+  (étiquettes non affichées, `pick` donne déjà la priorité au disque) : à brancher avec les étiquettes.
+- R3 : aucune étoile dans le produit (catalogue non branché ; les points blancs sont les masses-tests). À décider à
+  l'ouverture de R3 : parallaxe des étoiles proches au-delà de ~10³ au (Proxima à 1,3 pc, 10⁵ au = 1,5 pc).
+- Revue U2 (seconde passe) : un marqueur caché juste derrière le limbe reste cliquable à moins de 8 px hors du disque
+  (`navigation/src/pick.rs:98-101`) ; appliquer `is_occluded` aux candidats marqueurs de `pick`.
+- Docs après U2 (plan § 9) : `budget-performance.md` § 2.1 (ligne `ui` : 0,53 / 1,01 ms mesurés), README des ADR
+  (ADR-0012 précisé par ADR-0024), `c4-*.md` et `sequences.md` ; contrat : `HostHandle::{time_tdb_s, state_hash,
+  set_scenario_config, imported_view}`, `World::jump_to_confirmed`, `render::markers::is_occluded` absents.
+- Données : toute modification de `data/sources.json` (ou d'un fichier de `data/` empreint) impose de mettre à jour les
+  `data_digests` de `data/scenarios/demo-meteor-moon.pandora.json` (sinon `p8f_demo_file_roundtrips_on_the_sample` échoue).
+- R3a : Hipparcos lu dans `public.hipparcos` de l'archive Gaia (TAPVizieR injoignable le 2026-11-15) : ADR-0025 à amender
+  à la clôture de R3 ; questions A-1 / A-2 (G−V des très rouges, couleur absente, domaine Ballesteros, 0,2″) à l'astrophysicist.
+- Revue U3 (mineurs laissés) : sélection d'un autre corps pendant la saisie abandonne position et vitesse sans message
+  (`modify.rs:117`) ; pendant un long rejeu, `selection_is_stale` peut retirer un corps créé qui revient ensuite
+  (`inspector.rs:126`, 1 à 2 répétitions de `Select(None)`).
+- U3f : L☉ᴺ = 3,828 × 10²⁶ W (IAU 2015 B3) recopiée dans `ui/src/panels/inspector.rs` (`ui` ne dépend pas de `content`) :
+  test d'égalité avec `content` à ajouter dans `app`.
+- U3 relecture 2 (3b) : la surveillance de tir est purgée après 180 images, pas sur un accusé de l'hôte. Un rejeu long, ou un affichage à 144 Hz, peut faire perdre la pause à l'impact. Purger sur la notice `Rejected` ou en fin de progression.
+- U3 relecture 2 (5) : pour `Submit` et `Cancel`, `finish_ok` annonce la notice avant le `publish_events` de fin de `handle`, si bien que la notice peut précéder la vue (`host/events.rs:150`, `host.rs:684`).
+- R3e : dans `measurements/r3/shots/plane.png`, les points blancs uniformes en bande horizontale autour de la Terre semblent être les petits corps (plan de l'écliptique), pas le plan galactique. Vérifier cette lecture et l'exposition de la face nocturne.
+- R3e : `sky::install` prend ~160 ms, au-dessus de l'estimation du plan (< 100 ms, non mesurée). Le démarrage reste à 1,43 s, pour une limite CA-81 de 5 s.
+- R3e : la capture 7 (centre galactique vu de la Terre) n'a pas de test d'image automatisé.
+- Revue R3 (majeur, à faire avant clôture) : ENF-01 et ENF-04 ont été mesurés en 1536×864 au lieu de 1080p. Refaire la manœuvre, le statique, le plan et la mémoire avec `MEASURE_CLIENT_SIZE` (`shell.rs:37`).
+- Revue R3 (mineur) : `r3_real_sky_cost.rs:108` n'affirme pas la médiane ≤ 0,6 ms (D81). Ajouter l'assertion en profil release.
+- Revue R3 (mineur) : `MAX_FILE_BYTES` (32 Mio, `data/src/root.rs:19`) laisse peu de marge pour `stars.bin` (27 Mo). Prévoir un plafond propre au catalogue, déduit de `stars.json`.
+- U3 écran : un formulaire ouvert (Modifier, Créer) ou la fenêtre du rapport d'impact recouvre encore en partie le bandeau de notices. Décaler le formulaire.
+- U3 écran : l'avertissement concatène les notes avec « . ; » (« Regime: cratering. ; Leinhardt… »). Choisir un séparateur propre.
+- U3 écran : exposant négatif écrit `10^-8` faute du glyphe `⁻` dans les polices egui. Une police complète (licence à consigner) le rétablirait.
+- Mesures du coût de l'interface U3 non officielles (machine pas au repos) : à refaire au repos. Surcoût de la cible HDR f32 seule (ADR-0026, A-5) non mesuré.

@@ -10,11 +10,19 @@ its own terms.
 
 ## Process
 
-1. Read the spec and acceptance criteria you are given, then the diff (`git diff <base>...HEAD`).
+1. Read the spec and acceptance criteria you are given, then the diff (`git diff <base>...HEAD`, plus
+   `git diff` for uncommitted work when the brief says so).
 2. Check: every requirement implemented; edge cases handled and tested; no scope creep; no physics or unit
    error visible from the code; no user input reaching the simulation unvalidated; no secret or unlicensed
    asset; no obvious performance regression in hot paths; tests actually assert something.
 3. Try to break it: think of inputs and sequences of user actions that would fail.
+
+## Running tests
+
+Run only the crates the diff touches: `cargo nextest run -p <crate> [-p <crate>] --locked`, optionally
+with `-E 'test(<pattern>)'`. Never run the full workspace suite, the ignored tests or the load-sensitive
+tests (`i2_at_five_years`, `gpu_samples_`, `runner_final_state_is_bit_identical`) unless the brief asks:
+the orchestrator runs the full suite once before the commit.
 
 ## Reporting
 

@@ -1,0 +1,24 @@
+diff --git a/crates/render/src/submit.rs b/crates/render/src/submit.rs
+index 9eeecdc..95573f7 100644
+--- a/crates/render/src/submit.rs
++++ b/crates/render/src/submit.rs
+@@ -248,7 +248,9 @@ impl Renderer {
+     ) -> Result<FrameTimings, RenderError> {
+         let acquire_started = Instant::now();
+         stage::enter(Stage::Acquire);
++        let diag = tracy_client::Client::running().map(|c| c.span_alloc(Some("diag acquire"), "render", file!(), line!(), 0));
+         let acquired = self.device.swapchain.acquire(&self.device.gpu);
++        drop(diag);
+         stage::enter(Stage::Idle);
+         let acquired = acquired?;
+         let acquire_ms = acquire_started.elapsed().as_secs_f64() * 1000.0;
+@@ -262,7 +264,9 @@ impl Renderer {
+             });
+         };
+         // Attente des timestamps : hors de toute zone (exclue de l'actif, § 5.2).
++        let diag = tracy_client::Client::running().map(|c| c.span_alloc(Some("diag attente timestamps"), "render", file!(), line!(), 0));
+         let begun = self.graph.begin_frame(self.frame_index);
++        drop(diag);
+         let size = self.device.swapchain.size();
+         let view = {
+             let _zone = zone(Zone::Wgpu);

@@ -1,0 +1,661 @@
+diff --git a/crates/render/src/blit.rs b/crates/render/src/blit.rs
+index 9a7c584..2ee908f 100644
+--- a/crates/render/src/blit.rs
++++ b/crates/render/src/blit.rs
+@@ -68,11 +68,14 @@ impl BlitPass {
+         Self { pipeline, layout }
+     }
+ 
++    /// Copie plein écran : chaque pixel de la cible est réécrit, donc elle est effacée à `clear` au chargement (pas de
++    /// passe d'effacement séparée, coût CPU en moins).
+     pub fn record(
+         &self,
+         gpu: &GpuContext,
+         hdr_view: &wgpu::TextureView,
+         swapchain_view: &wgpu::TextureView,
++        clear: wgpu::Color,
+         encoder: &mut wgpu::CommandEncoder,
+     ) {
+         let bind_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+@@ -90,7 +93,7 @@ impl BlitPass {
+                 depth_slice: None,
+                 resolve_target: None,
+                 ops: wgpu::Operations {
+-                    load: wgpu::LoadOp::Load,
++                    load: wgpu::LoadOp::Clear(clear),
+                     store: wgpu::StoreOp::Store,
+                 },
+             })],
+diff --git a/crates/render/src/frame_graph.rs b/crates/render/src/frame_graph.rs
+index 376c870..b36ec54 100644
+--- a/crates/render/src/frame_graph.rs
++++ b/crates/render/src/frame_graph.rs
+@@ -2,6 +2,11 @@
+ //! découpage par corps, zones d'attribution du CPU). Chaque emplacement est rempli par la fonction `create` d'un sous-dossier, ou par une passe
+ //! vide tant que son lot n'est pas fait ; l'emplacement `ui` est rempli par le `Renderer` via un rappel.
+ //!
++//! Acquisition tardive (D46) : les emplacements avant `tonemap` n'écrivent que la cible HDR et la profondeur ; ils sont
++//! enregistrés (premier encodeur) AVANT l'acquisition de la swapchain, `tonemap` et `ui` après (second encodeur), et les
++//! deux tampons partent dans UNE soumission. Soumettre la scène avant l'acquisition a été mesuré (T-E4b) et est plus
++//! lent (-8 % de fps : l'acquisition attend alors ~1 ms de plus) ; seul l'enregistrement recouvre l'attente.
++//!
+ //! Ordre : `atmosphere_lut`, `planets`, `atmosphere`, `stars`, `tonemap`, `ui` (la galaxie factice du prototype est
+ //! abandonnée, D35).
+ 
+@@ -84,17 +89,34 @@ pub struct BegunFrame {
+     wait_ms: f64,
+ }
+ 
+-/// Frame enregistrée, prête à soumettre (`FrameGraph::record` puis `FrameGraph::submit`).
+-pub struct RecordedFrame {
++/// Première moitié de la frame enregistrée (D46) : passes qui n'écrivent que la cible HDR et la profondeur
++/// (emplacements avant `tonemap`). Ne dépend pas de l'image de la swapchain, donc enregistrée AVANT son acquisition.
++/// Pas soumise : voir `FrameGraph::record_scene`.
++pub struct SceneFrame {
+     commands: Vec<wgpu::CommandBuffer>,
+     slot: usize,
+     frame_index: u64,
+-    started: Instant,
+     /// Durée de la préparation et de l'enregistrement (ms).
+     cpu_record_ms: f64,
+-    /// Attente CPU des résultats GPU de la frame qui occupait l'emplacement (ms), hors `cpu_record_ms`.
+     wait_ms: f64,
+-    /// Résultats GPU devenus disponibles au début de la frame (frames précédentes).
++    gpu_samples: Vec<GpuSample>,
++}
++
++impl SceneFrame {
++    /// Attente des timestamps de la frame (ms), exclue du CPU actif.
++    pub fn wait_ms(&self) -> f64 {
++        self.wait_ms
++    }
++}
++
++/// Frame enregistrée, prête à soumettre (`FrameGraph::record_final` puis `FrameGraph::submit`).
++pub struct RecordedFrame {
++    commands: Vec<wgpu::CommandBuffer>,
++    slot: usize,
++    frame_index: u64,
++    /// Durée de l'enregistrement des deux moitiés (ms).
++    cpu_record_ms: f64,
++    wait_ms: f64,
+     gpu_samples: Vec<GpuSample>,
+ }
+ 
+@@ -275,7 +297,8 @@ impl FrameGraph {
+         }
+     }
+ 
+-    /// `begin_frame` puis `record_begun` : pour les appelants sans zones de profilage (tests).
++    /// `begin_frame`, première moitié, puis seconde moitié : pour les appelants sans acquisition
++    /// tardive ni zones de profilage (tests). `swapchain_view` est déjà acquise.
+     pub fn record(
+         &mut self,
+         gpu: &GpuContext,
+@@ -285,31 +308,26 @@ impl FrameGraph {
+         ui: &mut dyn FnMut(&mut UiSlot<'_>),
+     ) -> RecordedFrame {
+         let begun = self.begin_frame(frame.frame_index);
+-        self.record_begun(gpu, frame, swapchain_view, capture, begun, ui)
++        let scene = self.record_scene(gpu, frame, begun);
++        self.record_final(gpu, frame, swapchain_view, capture, scene, ui)
+     }
+ 
+-    /// Prépare et enregistre une frame vers `swapchain_view`, avec copie facultative de l'image tonemappée (avant
+-    /// l'UI) vers un tampon de relecture : `capture` = (texture de la swapchain, tampon), qui doit avoir l'usage
+-    /// `COPY_SRC`. Ne soumet pas : `submit` le fait (zones de profilage distinctes, `submit.rs`).
+-    pub fn record_begun(
++    /// Première moitié de la frame (D46) : préparation de toutes les passes, effacement de la cible HDR et de la
++    /// profondeur, passes avant `tonemap`. N'utilise pas la swapchain. Ne soumet pas : `submit` soumet les deux moitiés ensemble.
++    ///
++    /// Zones (CA-11) : le code de ce fichier compte pour « notre code » (zone ouverte par `submit.rs`) ; chaque appel à
++    /// l'API wgpu ouvre une zone « wgpu » imbriquée, dont le temps s'ajoute à « wgpu » et se retranche de « notre code ».
++    pub fn record_scene(
+         &mut self,
+         gpu: &GpuContext,
+         frame: &FrameInputs<'_>,
+-        swapchain_view: &wgpu::TextureView,
+-        capture: Option<(&wgpu::Texture, &ScreenCapture)>,
+         begun: BegunFrame,
+-        ui: &mut dyn FnMut(&mut UiSlot<'_>),
+-    ) -> RecordedFrame {
++    ) -> SceneFrame {
+         let BegunFrame {
+             slot,
+             gpu_samples,
+             wait_ms,
+         } = begun;
+-
+-        // Début du chronomètre d'enregistrement : première commande de la frame.
+-        // Zones (CA-11) : le code de ce fichier compte pour « notre code » (zone ouverte par `submit.rs`) ; chaque
+-        // appel à l'API wgpu ouvre une zone « wgpu » imbriquée, dont le temps s'ajoute à « wgpu » et se retranche de
+-        // « notre code » (temps propre des zones).
+         let started = Instant::now();
+         for pass in &mut self.passes {
+             pass.prepare(gpu, frame);
+@@ -318,42 +336,149 @@ impl FrameGraph {
+             let _wgpu = zone(Zone::Wgpu);
+             gpu.device
+                 .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+-                    label: Some("frame"),
++                    label: Some("scene"),
+                 })
+         };
+         {
+             let _wgpu = zone(Zone::Wgpu);
+             self.profiler.encode_deferred_resolve(&mut encoder);
+         }
+-        let query_set = self.profiler.query_set(slot);
+         {
+             let _wgpu = zone(Zone::Wgpu);
++            let query_set = self.profiler.query_set(slot);
+             encoder.write_timestamp(query_set, timestamps::frame_begin());
+-            Self::clear_targets(&mut encoder, &self.targets, swapchain_view);
++            Self::clear_scene_targets(&mut encoder, &self.targets);
+         }
++        self.record_slots(gpu, frame, 0..TONEMAP_SLOT, None, slot, &mut encoder);
++        let commands = {
++            let _wgpu = zone(Zone::Wgpu);
++            vec![encoder.finish()]
++        };
++        SceneFrame {
++            commands,
++            slot,
++            frame_index: frame.frame_index,
++            cpu_record_ms: started.elapsed().as_secs_f64() * 1000.0,
++            wait_ms,
++            gpu_samples: gpu_samples.into_iter().collect(),
++        }
++    }
+ 
+-        let size = self.targets.size();
++    /// Frame sans image de swapchain (Outdated, Timeout, Occluded) ou en erreur à l'acquisition : la première moitié, non
++    /// soumise, est détruite avec ses tampons de commandes (rien n'est retenu, rien ne bloque) et la frame n'a laissé
++    /// aucune trace dans le profileur de timestamps, dont l'emplacement reste libre. Retourne les résultats GPU
++    /// d'anciennes frames que `begin_frame` avait déjà récupérés.
++    pub fn abandon_scene(&mut self, scene: SceneFrame) -> Vec<GpuSample> {
++        scene.gpu_samples
++    }
++
++    /// Seconde moitié (D46), après acquisition de la swapchain : `tonemap` (ou la copie de secours), effacement de la
++    /// swapchain, copie facultative de l'image tonemappée (avant l'UI) vers un tampon de relecture (`capture` = texture
++    /// de la swapchain, tampon, qui doit avoir l'usage `COPY_SRC`), UI. Ne soumet pas : `submit` le fait.
++    pub fn record_final(
++        &mut self,
++        gpu: &GpuContext,
++        frame: &FrameInputs<'_>,
++        swapchain_view: &wgpu::TextureView,
++        capture: Option<(&wgpu::Texture, &ScreenCapture)>,
++        scene: SceneFrame,
++        ui: &mut dyn FnMut(&mut UiSlot<'_>),
++    ) -> RecordedFrame {
++        let started = Instant::now();
++        let mut encoder = {
++            let _wgpu = zone(Zone::Wgpu);
++            gpu.device
++                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
++                    label: Some("present"),
++                })
++        };
++        // La copie de secours remplace `tonemap` et efface elle-même la swapchain en la réécrivant en entier.
++        if !self.passes[TONEMAP_SLOT].is_placeholder() {
++            let _wgpu = zone(Zone::Wgpu);
++            Self::clear_swapchain(&mut encoder, swapchain_view);
++        }
++        let slot = scene.slot;
++        let mut commands = scene.commands;
++        self.record_slots(
++            gpu,
++            frame,
++            TONEMAP_SLOT..self.passes.len(),
++            Some(swapchain_view),
++            slot,
++            &mut encoder,
++        );
++        if let Some((texture, screen)) = capture {
++            let _wgpu = zone(Zone::Wgpu);
++            screen.record(&mut encoder, texture);
++        }
++        let mut extra_commands = Vec::new();
++        let query_set = self.profiler.query_set(slot);
++        let (begin, end) = timestamps::pass_queries(UI_SLOT);
++        write_timestamp(&mut encoder, query_set, begin);
++        // egui : le rappel (`record_ui`, `submit.rs`) ouvre lui-même ses zones « wgpu » autour de ses appels wgpu.
++        ui(&mut UiSlot {
++            gpu,
++            encoder: &mut encoder,
++            target: swapchain_view,
++            size: self.targets.size(),
++            extra_commands: &mut extra_commands,
++        });
++        write_timestamp(&mut encoder, query_set, end);
++        write_timestamp(&mut encoder, query_set, timestamps::frame_end());
++        {
++            let _wgpu = zone(Zone::Wgpu);
++            extra_commands.push(encoder.finish());
++        }
++        // Une seule soumission, scène d'abord : `egui` peut avoir produit des tampons à passer avant le sien.
++        commands.extend(extra_commands);
++        RecordedFrame {
++            commands,
++            slot,
++            frame_index: scene.frame_index,
++            cpu_record_ms: scene.cpu_record_ms + started.elapsed().as_secs_f64() * 1000.0,
++            wait_ms: scene.wait_ms,
++            gpu_samples: scene.gpu_samples,
++        }
++    }
++
++    /// Enregistre les emplacements `range` (hors `ui`) dans `encoder`, chacun encadré de ses horodatages.
++    /// `swapchain_view` : `None` pour la première moitié (aucune passe n'y écrit).
++    fn record_slots(
++        &mut self,
++        gpu: &GpuContext,
++        frame: &FrameInputs<'_>,
++        range: std::ops::Range<usize>,
++        swapchain_view: Option<&wgpu::TextureView>,
++        slot: usize,
++        encoder: &mut wgpu::CommandEncoder,
++    ) {
++        let query_set = self.profiler.query_set(slot);
+         let frame_targets = FrameTargets {
+             hdr_texture: &self.targets.hdr,
+             hdr_view: &self.targets.hdr_view,
+             depth_view: &self.targets.depth_view,
+             swapchain_view,
+-            size,
++            size: self.targets.size(),
+             formats: self.formats,
+         };
+-        let next_states: Vec<EntryState> = (0..self.passes.len())
++        let next_states: Vec<EntryState> = range
++            .clone()
+             .map(|index| next_entry_state(&self.passes, index))
+             .collect();
+-        for (index, pass) in self.passes.iter_mut().enumerate() {
++        for (index, next_state) in range.zip(next_states) {
+             let (begin, end) = timestamps::pass_queries(index);
+-            write_timestamp(&mut encoder, query_set, begin);
+-            pass.record(gpu, frame, &frame_targets, &mut encoder);
+-            if index == TONEMAP_SLOT && pass.is_placeholder() {
++            write_timestamp(encoder, query_set, begin);
++            let pass = &mut self.passes[index];
++            pass.record(gpu, frame, &frame_targets, encoder);
++            if index == TONEMAP_SLOT
++                && pass.is_placeholder()
++                && let Some(view) = swapchain_view
++            {
+                 let _wgpu = zone(Zone::Wgpu);
+                 self.blit
+-                    .record(gpu, &self.targets.hdr_view, swapchain_view, &mut encoder);
++                    .record(gpu, &self.targets.hdr_view, view, SWAPCHAIN_CLEAR, encoder);
+             }
+-            if let Some((hdr, depth)) = next_states[index] {
++            if let Some((hdr, depth)) = next_state {
+                 let _wgpu = zone(Zone::Wgpu);
+                 let transition = |texture, state| wgpu::TextureTransition {
+                     texture,
+@@ -366,48 +491,16 @@ impl FrameGraph {
+                     std::iter::once(transition(&self.targets.hdr, hdr)).chain(depth_transition),
+                 );
+             }
+-            write_timestamp(&mut encoder, query_set, end);
+-        }
+-        if let Some((texture, screen)) = capture {
+-            let _wgpu = zone(Zone::Wgpu);
+-            screen.record(&mut encoder, texture);
+-        }
+-        let mut extra_commands = Vec::new();
+-        let (begin, end) = timestamps::pass_queries(UI_SLOT);
+-        write_timestamp(&mut encoder, query_set, begin);
+-        // egui : le rappel (`record_ui`, `submit.rs`) ouvre lui-même ses zones « wgpu » autour de ses appels wgpu.
+-        ui(&mut UiSlot {
+-            gpu,
+-            encoder: &mut encoder,
+-            target: swapchain_view,
+-            size,
+-            extra_commands: &mut extra_commands,
+-        });
+-        write_timestamp(&mut encoder, query_set, end);
+-        write_timestamp(&mut encoder, query_set, timestamps::frame_end());
+-
+-        {
+-            let _wgpu = zone(Zone::Wgpu);
+-            extra_commands.push(encoder.finish());
+-        }
+-        RecordedFrame {
+-            commands: extra_commands,
+-            slot,
+-            frame_index: frame.frame_index,
+-            started,
+-            cpu_record_ms: started.elapsed().as_secs_f64() * 1000.0,
+-            wait_ms,
+-            gpu_samples: gpu_samples.into_iter().collect(),
++            write_timestamp(encoder, query_set, end);
+         }
+     }
+ 
+-    /// Soumet une frame enregistrée par `record`. Ne présente pas.
++    /// Soumet la frame enregistrée par `record_final` (une seule soumission). Ne présente pas.
+     pub fn submit(&mut self, gpu: &GpuContext, recorded: RecordedFrame) -> FrameReport {
+         let RecordedFrame {
+             commands,
+             slot,
+             frame_index,
+-            started,
+             cpu_record_ms,
+             wait_ms,
+             mut gpu_samples,
+@@ -415,7 +508,6 @@ impl FrameGraph {
+         let queue_started = Instant::now();
+         let submission = gpu.queue.submit(commands);
+         let cpu_queue_ms = queue_started.elapsed().as_secs_f64() * 1000.0;
+-        let cpu_submit_ms = started.elapsed().as_secs_f64() * 1000.0;
+         stage::enter(Stage::Collect);
+         {
+             // Relecture non bloquante des timestamps (`map_async`, sondage du device) : appels wgpu.
+@@ -426,7 +518,7 @@ impl FrameGraph {
+         FrameReport {
+             cpu_record_ms,
+             cpu_queue_ms,
+-            cpu_submit_ms,
++            cpu_submit_ms: cpu_record_ms + cpu_queue_ms,
+             wait_ms,
+             gpu_samples,
+         }
+@@ -437,29 +529,19 @@ impl FrameGraph {
+         self.profiler.drain()
+     }
+ 
+-    fn clear_targets(
+-        encoder: &mut wgpu::CommandEncoder,
+-        targets: &RenderTargets,
+-        swapchain_view: &wgpu::TextureView,
+-    ) {
+-        let color = |view| {
+-            Some(wgpu::RenderPassColorAttachment {
+-                view,
++    /// Efface la cible HDR (transparent) et la profondeur.
++    fn clear_scene_targets(encoder: &mut wgpu::CommandEncoder, targets: &RenderTargets) {
++        let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
++            label: Some("clear"),
++            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
++                view: &targets.hdr_view,
+                 depth_slice: None,
+                 resolve_target: None,
+                 ops: wgpu::Operations {
+-                    load: wgpu::LoadOp::Clear(if std::ptr::eq(view, swapchain_view) {
+-                        SWAPCHAIN_CLEAR
+-                    } else {
+-                        wgpu::Color::TRANSPARENT
+-                    }),
++                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                     store: wgpu::StoreOp::Store,
+                 },
+-            })
+-        };
+-        let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+-            label: Some("clear"),
+-            color_attachments: &[color(&targets.hdr_view), color(swapchain_view)],
++            })],
+             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                 view: &targets.depth_view,
+                 depth_ops: Some(wgpu::Operations {
+@@ -473,6 +555,26 @@ impl FrameGraph {
+             multiview_mask: None,
+         });
+     }
++
++    /// Efface la swapchain avant `tonemap`.
++    fn clear_swapchain(encoder: &mut wgpu::CommandEncoder, swapchain_view: &wgpu::TextureView) {
++        let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
++            label: Some("clear_swapchain"),
++            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
++                view: swapchain_view,
++                depth_slice: None,
++                resolve_target: None,
++                ops: wgpu::Operations {
++                    load: wgpu::LoadOp::Clear(SWAPCHAIN_CLEAR),
++                    store: wgpu::StoreOp::Store,
++                },
++            })],
++            depth_stencil_attachment: None,
++            timestamp_writes: None,
++            occlusion_query_set: None,
++            multiview_mask: None,
++        });
++    }
+ }
+ 
+ #[cfg(test)]
+diff --git a/crates/render/src/pass.rs b/crates/render/src/pass.rs
+index 894c5d1..a2cb3bb 100644
+--- a/crates/render/src/pass.rs
++++ b/crates/render/src/pass.rs
+@@ -73,7 +73,9 @@ pub struct FrameTargets<'a> {
+     pub hdr_texture: &'a wgpu::Texture,
+     pub hdr_view: &'a wgpu::TextureView,
+     pub depth_view: &'a wgpu::TextureView,
+-    pub swapchain_view: &'a wgpu::TextureView,
++    /// Image de la swapchain. `None` pour les passes avant `tonemap` (acquisition tardive, D46) : elles n'écrivent que
++    /// la cible HDR et la profondeur.
++    pub swapchain_view: Option<&'a wgpu::TextureView>,
+     /// Taille en pixels (largeur, hauteur) de toutes les cibles.
+     pub size: [u32; 2],
+     pub formats: TargetFormats,
+diff --git a/crates/render/src/planet/gpu_tests.rs b/crates/render/src/planet/gpu_tests.rs
+index a17b8f9..30ede80 100644
+--- a/crates/render/src/planet/gpu_tests.rs
++++ b/crates/render/src/planet/gpu_tests.rs
+@@ -151,7 +151,7 @@ fn render_scaled(
+         hdr_texture: &color,
+         hdr_view: &color_view,
+         depth_view: &depth_view,
+-        swapchain_view: &color_view,
++        swapchain_view: Some(&color_view),
+         size: SIZE,
+         formats: formats(),
+     };
+diff --git a/crates/render/src/submit.rs b/crates/render/src/submit.rs
+index 9eeecdc..f528b8e 100644
+--- a/crates/render/src/submit.rs
++++ b/crates/render/src/submit.rs
+@@ -11,7 +11,7 @@ use crate::device::{
+     SWAPCHAIN_FORMAT, Swapchain, create_instance,
+ };
+ use crate::frame::{RenderFrame, StarDraw};
+-use crate::frame_graph::{FrameGraph, ScreenCapture, UiSlot};
++use crate::frame_graph::{FrameGraph, SceneFrame, ScreenCapture, UiSlot};
+ use crate::pass::{CameraInput, FrameInputs};
+ use crate::profiling::{Zone, zone};
+ use crate::timestamps::GpuSample;
+@@ -246,30 +246,13 @@ impl Renderer {
+         frame: &RenderFrame<'_>,
+         ui: Option<&UiPaint>,
+     ) -> Result<FrameTimings, RenderError> {
+-        let acquire_started = Instant::now();
+-        stage::enter(Stage::Acquire);
+-        let acquired = self.device.swapchain.acquire(&self.device.gpu);
+-        stage::enter(Stage::Idle);
+-        let acquired = acquired?;
+-        let acquire_ms = acquire_started.elapsed().as_secs_f64() * 1000.0;
+-        let Acquired::Frame(surface_texture) = acquired else {
+-            self.skipped_frames += 1;
+-            self.last_wait_ms = acquire_ms;
+-            return Ok(FrameTimings {
+-                gpu_pass_ms: self.latest_pass_ms(),
+-                cpu_record_ms: 0.0,
+-                cpu_submit_ms: 0.0,
+-            });
+-        };
++        // Acquisition tardive (D46) : la scène (cibles HDR et profondeur) est enregistrée AVANT l'acquisition de la
++        // swapchain, dont l'attente se recouvre ainsi avec du travail CPU utile ; `tonemap` et l'UI sont enregistrés
++        // après, puis tout est soumis en une fois (soumettre la scène avant l'acquisition est plus lent, voir
++        // `frame_graph.rs`).
+         // Attente des timestamps : hors de toute zone (exclue de l'actif, § 5.2).
+         let begun = self.graph.begin_frame(self.frame_index);
+         let size = self.device.swapchain.size();
+-        let view = {
+-            let _zone = zone(Zone::Wgpu);
+-            surface_texture
+-                .texture
+-                .create_view(&wgpu::TextureViewDescriptor::default())
+-        };
+         let (inputs, capture) = {
+             let _zone = zone(Zone::Ours);
+             let aspect = size[0] as f32 / size[1].max(1) as f32;
+@@ -281,7 +264,43 @@ impl Renderer {
+             };
+             (inputs, self.prepare_capture(size)?)
+         };
++        let scene = {
++            let _zone = zone(Zone::Ours);
++            self.graph.record_scene(&self.device.gpu, &inputs, begun)
++        };
+ 
++        // Attente de l'image de la swapchain : hors de toute zone, comptée en attente (`last_wait_ms`).
++        let acquire_started = Instant::now();
++        stage::enter(Stage::Acquire);
++        let acquired = self.device.swapchain.acquire(&self.device.gpu);
++        stage::enter(Stage::Idle);
++        let acquire_ms = acquire_started.elapsed().as_secs_f64() * 1000.0;
++        let surface_texture = match acquired {
++            Ok(Acquired::Frame(surface_texture)) => surface_texture,
++            // Surface perdue ou invalide : la scène enregistrée, non soumise, est détruite.
++            Err(error) => {
++                self.keep_gpu_samples(scene);
++                return Err(error);
++            }
++            // Outdated / Timeout / Occluded : frame sautée, la scène enregistrée est détruite sans être soumise.
++            Ok(Acquired::Skip) => {
++                self.skipped_frames += 1;
++                self.last_wait_ms = acquire_ms + scene.wait_ms();
++                self.keep_gpu_samples(scene);
++                return Ok(FrameTimings {
++                    gpu_pass_ms: self.latest_pass_ms(),
++                    cpu_record_ms: 0.0,
++                    cpu_submit_ms: 0.0,
++                });
++            }
++        };
++        stage::enter(Stage::Record);
++        let view = {
++            let _zone = zone(Zone::Wgpu);
++            surface_texture
++                .texture
++                .create_view(&wgpu::TextureViewDescriptor::default())
++        };
+         let recorded = {
+             let _zone = zone(Zone::Ours);
+             let Self {
+@@ -296,7 +315,7 @@ impl Renderer {
+             } else {
+                 None
+             };
+-            graph.record_begun(&device.gpu, &inputs, &view, target, begun, &mut |slot| {
++            graph.record_final(&device.gpu, &inputs, &view, target, scene, &mut |slot| {
+                 if let Some(paint) = ui {
+                     record_ui(egui, slot, paint);
+                 }
+@@ -429,6 +448,14 @@ impl Renderer {
+         Ok(true)
+     }
+ 
++    /// Abandonne la frame dont la scène est enregistrée, sans perdre les résultats GPU déjà obtenus.
++    fn keep_gpu_samples(&mut self, scene: SceneFrame) {
++        for sample in self.graph.abandon_scene(scene) {
++            self.latest_gpu = Some(sample.clone());
++            self.gpu_samples.push(sample);
++        }
++    }
++
+     fn latest_pass_ms(&self) -> Vec<(&'static str, f64)> {
+         self.latest_gpu.as_ref().map_or_else(Vec::new, |sample| {
+             crate::frame_graph::PASS_NAMES
+diff --git a/crates/render/tests/gpu_headless.rs b/crates/render/tests/gpu_headless.rs
+index 3ca2039..250bdaf 100644
+--- a/crates/render/tests/gpu_headless.rs
++++ b/crates/render/tests/gpu_headless.rs
+@@ -147,6 +147,82 @@ fn frame_graph_renders_with_timestamps_and_no_validation_message() {
+     );
+ }
+ 
++/// D46 : une frame dont la scène est enregistrée puis abandonnée (acquisition en Outdated / Timeout) ne fuit pas, ne bloque
++/// pas, ne laisse aucune mesure fausse et n'empêche pas les frames suivantes (même numéro de frame, même emplacement).
++#[test]
++fn an_abandoned_scene_leaves_no_sample_and_the_next_frames_still_measure() {
++    let gpu = context();
++    let size = [256, 128];
++    let mut graph = FrameGraph::new(&gpu, size).expect("graphe");
++    let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
++        label: Some("offscreen"),
++        size: wgpu::Extent3d {
++            width: size[0],
++            height: size[1],
++            depth_or_array_layers: 1,
++        },
++        mip_level_count: 1,
++        sample_count: 1,
++        dimension: wgpu::TextureDimension::D2,
++        format: SWAPCHAIN_FORMAT,
++        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
++        view_formats: &[],
++    });
++    let view = target.create_view(&wgpu::TextureViewDescriptor::default());
++    let camera = camera_at_origin_looking_down_minus_z();
++    let bodies = [body(
++        DVec3::new(0.0, 0.0, -10.0),
++        2.0,
++        test_material(MeshKind::Sphere, [255, 128, 0], false),
++    )];
++    let render_frame = RenderFrame {
++        camera,
++        sun: UniversePos::ORIGIN,
++        bodies: &bodies,
++        points: &[],
++        markers: &[],
++        radius_scale: 1.0,
++    };
++    let camera_input = CameraInput::from_view(&camera, 2.0);
++    let mut samples = Vec::new();
++    let mut frame_index = 0u64;
++    let mut presented = Vec::new();
++    for attempt in 0..16u32 {
++        let inputs = FrameInputs {
++            frame_index,
++            wall_time_s: 0.0,
++            camera: camera_input,
++            frame: &render_frame,
++        };
++        let begun = graph.begin_frame(frame_index);
++        let scene = graph.record_scene(&gpu, &inputs, begun);
++        if attempt % 3 == 1 {
++            // Acquisition sautée : la frame est abandonnée, son numéro sera réutilisé.
++            samples.extend(graph.abandon_scene(scene));
++            continue;
++        }
++        let recorded = graph.record_final(&gpu, &inputs, &view, None, scene, &mut |_slot| {});
++        samples.extend(graph.submit(&gpu, recorded).gpu_samples);
++        presented.push(frame_index);
++        frame_index += 1;
++    }
++    samples.extend(graph.drain_gpu_samples(&gpu));
++    samples.sort_by_key(|s| s.frame);
++    let got: Vec<u64> = samples.iter().map(|s| s.frame).collect();
++    assert_eq!(
++        got, presented,
++        "une mesure par frame présentée, aucune pour les abandonnées"
++    );
++    assert!(samples.iter().all(|s| s.total_ms > 0.0), "{samples:?}");
++    let snap = validation::snapshot();
++    assert_eq!(
++        (snap.errors, snap.warnings),
++        (0, 0),
++        "{:?}",
++        snap.first_messages
++    );
++}
++
+ #[test]
+ fn counter_counts_a_real_vulkan_validation_layer_error() {
+     validation::install();

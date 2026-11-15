@@ -1,0 +1,6 @@
+dc-base-1      n=11045 fps_mean=184.073 fps_med=188.216 act=4.472 wait=0.735 sub_med=3.665 sub_p99=5.128 gpu=0.965 frame=5.207 pl=0.628
+dc-after-1     n=10314 fps_mean=171.901 fps_med=174.560 act=4.472 wait=1.110 sub_med=3.637 sub_p99=5.165 gpu=1.228 frame=5.581 pl=0.627
+dc-base-2      n=11064 fps_mean=184.406 fps_med=189.200 act=4.459 wait=0.739 sub_med=3.663 sub_p99=5.479 gpu=0.965 frame=5.199 pl=0.628
+dc-after-2     n=10177 fps_mean=169.610 fps_med=170.432 act=4.558 wait=1.107 sub_med=3.828 sub_p99=5.538 gpu=1.229 frame=5.665 pl=0.627
+dc-base-3      n=10999 fps_mean=183.311 fps_med=187.369 act=4.474 wait=0.759 sub_med=3.704 sub_p99=5.309 gpu=0.964 frame=5.233 pl=0.627
+dc-after-3     n=10056 fps_mean=167.597 fps_med=167.906 act=4.634 wait=1.106 sub_med=3.839 sub_p99=5.098 gpu=1.229 frame=5.740 pl=0.626

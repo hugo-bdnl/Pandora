@@ -1,0 +1,6 @@
+path-base-1    n=66408 fps_mean=1106.791 fps_med=1165.230 act=0.148 wait=0.718 sub_med=0.119 sub_p99=0.182 gpu=0.340 frame=0.865 pl=0.007
+path-after-1   n=77295 fps_mean=1288.259 fps_med=1310.616 act=0.175 wait=0.564 sub_med=0.149 sub_p99=0.218 gpu=0.335 frame=0.739 pl=0.006
+path-base-2    n=66126 fps_mean=1102.091 fps_med=1161.440 act=0.150 wait=0.720 sub_med=0.120 sub_p99=0.190 gpu=0.339 frame=0.869 pl=0.007
+path-after-2   n=77080 fps_mean=1284.665 fps_med=1300.898 act=0.178 wait=0.563 sub_med=0.152 sub_p99=0.224 gpu=0.333 frame=0.741 pl=0.006
+path-base-3    n=66403 fps_mean=1106.724 fps_med=1162.791 act=0.149 wait=0.717 sub_med=0.120 sub_p99=0.181 gpu=0.340 frame=0.865 pl=0.007
+path-after-3   n=78029 fps_mean=1300.476 fps_med=1306.677 act=0.175 wait=0.557 sub_med=0.149 sub_p99=0.214 gpu=0.333 frame=0.732 pl=0.006

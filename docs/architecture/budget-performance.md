@@ -1,6 +1,8 @@
 # Budget de performance et protocole go/no-go
 
-_Version : 2026-10-11. Index : [README.md](README.md). Exigences : ENF-01 à ENF-05, ENF-20 ; critères P1 à P5 de
+_Version : 2026-10-11 ; § 2.5 ajouté le 2026-11-15 (application native, ADR-0010 : coût de l'interface U2 et U3,
+sous-budget `stars` D79 / D81, mesures 1080p de R3). Les §§ 2.1 à 2.4, 4 et 5 décrivent encore la cible web d'origine ;
+pour le natif, § 2.5 fait foi. Index : [README.md](README.md). Exigences : ENF-01 à ENF-05, ENF-20 ; critères P1 à P5 de
 [perimetre.md](../00-cadrage/perimetre.md) ; ADR-0001 (condition), ADR-0002, ADR-0003._
 
 Toutes les valeurs ci-dessous sont des **budgets d'allocation** : la somme tient dans l'exigence avec une
@@ -50,7 +52,7 @@ physique tourne sur d'autres cœurs (Workers) : son budget est un **débit**, pa
 | Navigation, vol animé, picking | `navigation` | 0,3 ms | idem |
 | Relatif caméra (soustraction float64) + écriture des buffers d'instances float32 | `render.update` | 1,0 ms | idem |
 | Soumission du rendu Three.js (CPU) | `render.render` | 4,0 ms | idem |
-| UI (DOM limité à 10 Hz, coût amorti par frame) | `ui` | 1,5 ms | idem |
+| UI (DOM limité à 10 Hz, coût amorti par frame) ; natif : egui, `Ui::frame` + tessellation, mesures au § 2.5 | `ui` | 1,5 ms | idem |
 | Réserve (GC, navigateur, compositeur) | — | 2,7 ms | différence |
 | **Total thread principal** | | **≤ 10,0 ms** | somme des sections |
 
@@ -62,7 +64,7 @@ physique tourne sur d'autres cœurs (Workers) : son budget est un **débit**, pa
 | Atmosphère (diffusion, Terre) | 2,0 ms | idem |
 | Anneaux de Saturne | 0,5 ms | idem |
 | Masses-tests instanciées (10⁴) | 1,0 ms | idem |
-| Fond étoilé | 0,5 ms | idem |
+| Fond étoilé ; natif : passe `stars`, **0,6 ms sur la RX 6700** (D79, soit ≈ 1,0 ms cible) vérifiés au harnais (D81), § 2.5 | 0,5 ms | idem |
 | Marqueurs, orbites | 0,5 ms | idem |
 | HDR + bloom + tone mapping | 2,5 ms | idem |
 | Réserve | 4,5 ms | différence |
@@ -93,6 +95,67 @@ est divisée par F = 1,65 (§ 1.1) : total GPU **≤ 8,5 ms**, par exemple atmos
 | 99ᵉ centile du temps de frame | ≤ 25 ms | ENF-01 |
 | Tâche longue sur le thread principal imputable à la physique | aucune > 50 ms | ENF-20, P3 |
 | iGPU : temps de frame médian (≡ fps médian ≥ 30) | ≤ 33,3 ms | ENF-02, P5 (informatif au prototype) |
+
+### 2.5 Application native (ADR-0010) : sous-budgets et mesures en vigueur (2026-11-15)
+
+Machine de mesure du § 1 (RX 6700, 1920 × 1080, 165 Hz, présentation `fifo`), profil `release`. Le temps de frame du
+produit est borné par la synchronisation verticale (6,0 ms) : les critères d'ENF-01 restent ceux du § 2.4 (fps médian
+≥ 60, p99 ≤ 25 ms).
+
+**Interface (`ui`, CPU).** Budget de 1,5 ms par image ; critère par cas : médiane ≤ 1,0 ms et p99 ≤ 1,5 ms (plan U2
+§ 6.1). Mesure : `Ui::frame` + tessellation, 2 000 images par cas après 200 de chauffe, 1920 × 1080, sans fenêtre ni GPU
+(`ui/tests/u2f_cost.rs`, `u3g_cost.rs`, `#[ignore]`, lancés avec `--run-ignored ignored-only`).
+
+| Cas | Médiane | p99 | Verdict | Source |
+|---|---|---|---|---|
+| U2 : panneau du corps sélectionné | 0,53 ms | 1,01 ms | tenu | `measurements/u2/README.md` |
+| U2 : recherche | 0,50 ms | 0,70 ms | tenu | idem |
+| U2 : crédits ouverts | 1,28 ms | 2,05 ms | hors critère, ≤ 3 ms consigné (fenêtre modale ponctuelle) | idem |
+| U3 : panneau Événements + formulaire de tir visé (`create_aim`) | 0,42 ms | 0,69 ms | tenu | `measurements/u3/ui-cost.md` |
+| U3 : journal de 10⁴ événements dont 9 000 de Roche (`journal_10k`) | 0,19 ms | 0,35 ms | tenu | idem |
+| U3 : fenêtre de rapport, 40 lignes (`report_40`) | 0,45 ms | 0,77 ms | tenu | idem |
+| U3 : 64 notices avec rapports (`notices_64`) | 0,76 ms | 0,98 ms | tenu | idem |
+| U3 : `EventsCache::refreshed`, 10⁴ événements dont 10³ ignorés (`app`, hors `ui`) | 0,097 ms | 0,130 ms | tenu (≤ 0,5 ms, indicatif) | `measurements/u3/README.md` |
+
+Les mesures U3 sont **non officielles** : machine non au repos (`PANDORA_MACHINE` absente). À refaire au repos pour
+une valeur officielle ; la marge (p99 ≤ 0,98 ms pour 1,5 ms) rend un changement de verdict improbable.
+
+**Latence d'un événement immédiat** (§ 2.3, CA-45) depuis l'interface, à 1 an/s, jeu complet de masses-tests, 20 essais,
+pause et reprise de D76 comprises : médiane 0,328 s (masse-test) et 0,297 s (corps massif), pour ≤ 0,5 s : **tenu**
+(`measurements/u3/README.md`).
+
+**Passe `stars` (GPU).**
+
+| Poste | Sous-budget (RX 6700) | Règle de vérification | Mesure | Verdict |
+|---|---|---|---|---|
+| Passe `stars`, 482 408 étoiles (catalogue complet, D79) | **0,6 ms** médiane (D79, au lieu de 0,30 ms = 0,5 ms / F ; la réserve GPU cible baisse d'autant, ≈ 0,5 ms) | **D81** : vérifiée **au harnais**, GPU à fréquence pleine : `render/tests/r3_real_sky_cost.rs` (`r3_real_sky_pass_cost`, vrai catalogue, 1080p, images soumises sans pause ni présentation), assertion médiane ≤ 0,6 ms en profil `release` ; test `#[ignore]`, lancé à la main à chaque changement de la passe | pôle galactique nord 0,41 / 0,59 ms ; centre galactique 0,42 / 0,59 ms ; anticentre 0,41 / 0,52 ms (médiane / p99) | **tenu** |
+| Même passe dans le produit | aucun (D81) | Dans le produit, le GPU peu chargé baisse sa fréquence : `gpu_stars_ms` de `frames.csv` vaut ≈ 1,0 ms (0,99 à 1,08 ms) et **n'est pas un critère** ; seul ENF-01 s'applique | voir ci-dessous | — |
+| Cible HDR `Rgba32Float` (ADR-0026, amendement A-5 du plan R3) | non fixé | Surcoût de bande passante à mesurer avant / après sur la même scène | **NON MESURÉ séparément**. Indications 1080p, scène statique : tonemap 1,78 ms, atmosphère 0,81 ms, total GPU 3,90 ms (p99 4,40) | à mesurer |
+
+Levier disponible si un budget casse : coupe du catalogue par préfixe (`app::sky::brightest_prefix`, V ≤ 9, repli
+pré-autorisé Q2 du plan R3), puis tri spatial par tuiles (hors E1.1, à justifier par la mesure).
+
+**ENF-01 en 1080p** (lot R3, reprise du 2026-11-15, machine au repos, `PANDORA_MEASURE_SIZE` posée, résolution
+vérifiée dans `run.json`, `measurements/r3/README.md` § « Reprise en 1920 × 1080 ») :
+
+| Scène | Images | Médiane (fps) | p99 | `gpu_stars_ms` (produit) | Verdict |
+|---|---|---|---|---|---|
+| Manœuvre 60 s (1 an/s, 400 km, 10⁵ au, retour, rotations, recherche « Saturne ») | 11 914 | 6,02 ms (166,0) | 11,06 ms | 0,99 ms | tenu |
+| Statique, vue de départ | 9 035 | 6,04 ms (165,4) | 8,80 ms | 1,00 ms | tenu |
+| Plan galactique (visée à ≈ 6° du centre) | 9 395 | 6,04 ms (165,5) | 8,67 ms | 1,08 ms | tenu |
+| Statique, panneau Événements ouvert (Journal, ENF-01 d'U3), 45 s utiles | 7 413 | 6,01 ms (166,4) | 9,20 ms | 1,0 ms | tenu |
+
+Manœuvre : horloge bridée sur 21 % des images à 1 an/s avec le jeu complet (CA-80, connu). Temps GPU total de la scène
+statique : 3,90 ms (+8 % contre 1536 × 864).
+
+**ENF-04 en 1080p** (même session, `measurements/r3/1080p/memory/`) : pic de RAM (Private Bytes, harnais, 60 s)
+1 553 / 1 597 Mo (deux passages) ; pic d'engagement privé 1 858 Mo (3 lancements) ; pic de VRAM 1 250 Mo (+68 Mo contre
+1536 × 864, cibles `Rgba32Float`) ; tampon d'instances des étoiles 17,4 Mo (482 408 × 36 o, calcul). Critère 4 Go :
+**tenu**. Le budget VRAM du § 4 (< 1,5 Go, ère web) est tenu avec 250 Mo de marge.
+
+**ENF-03, démarrage** : `sky::install` (lecture, SHA-256, décodage, téléversement) ≈ 160 ms, au-dessus de l'estimation
+non mesurée du plan R3 (100 ms) ; premier affichage 1,43 s (médiane de 5, harnais `startup`) pour ≤ 5 s (CA-81) :
+**tenu**. Au-delà de 300 ms pour `sky::install`, prévoir un fil de chargement (plan R3 § 3.2).
 
 ## 3. Coût physique : estimation d'ordre de grandeur (à confirmer par le prototype)
 

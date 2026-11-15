@@ -14,6 +14,11 @@ physiques sont dans [`docs/physics/`](../physics/) (astrophysicist) ; ces vues n
 | [sequences.md](sequences.md) | Démarrage à T0, boucle de frame, événement utilisateur + annulation, détection d'impact, recherche + vol animé | Agents de dev, qa-engineer |
 | [budget-performance.md](budget-performance.md) | Budget de frame (ms), mémoire / VRAM, chargement ; méthodes de mesure ; protocole go/no-go du prototype (ADR-0001) | physics-dev, render-dev, qa-engineer, owner |
 | `test-strategy.md` | Stratégie de test (à écrire par qa-engineer) | qa-engineer |
+| [workspace-e1.1.md](workspace-e1.1.md) | **Natif (E1.1, ADR-0010)** : arborescence du workspace Rust, propriétaire par crate, dépendances autorisées, dossier portable (D37) | Agents de dev, orchestrateur |
+| [contrat-api-e1.1.md](contrat-api-e1.1.md) | **Natif (E1.1)** : types et signatures publics de chaque crate (stubs de L0) | Agents de dev |
+
+Les vues C4, séquences et budget ci-dessus datent de la conception web (ADR-0001, remplacé par ADR-0010) ; leurs
+principes 1 à 4 et 7 restent valables, les détails web (Worker, `ArrayBuffer`, log depth, Cloudflare) non.
 
 ## Principes structurants (résumé)
 

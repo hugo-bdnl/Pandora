@@ -1,0 +1,6 @@
+pandora-before.exe run1: PeakPrivateCommit 1ÿ859 MB, PeakWorkingSet 864 MB, now WorkingSet 374 MB
+pandora-before.exe run2: PeakPrivateCommit 1ÿ858 MB, PeakWorkingSet 864 MB, now WorkingSet 374 MB
+pandora-before.exe run3: PeakPrivateCommit 1ÿ858 MB, PeakWorkingSet 864 MB, now WorkingSet 374 MB
+pandora-after.exe run1: PeakPrivateCommit 1ÿ859 MB, PeakWorkingSet 864 MB, now WorkingSet 387 MB
+pandora-after.exe run2: PeakPrivateCommit 1ÿ858 MB, PeakWorkingSet 864 MB, now WorkingSet 385 MB
+pandora-after.exe run3: PeakPrivateCommit 1ÿ858 MB, PeakWorkingSet 864 MB, now WorkingSet 399 MB

@@ -1,0 +1,37 @@
+{
+  "checks": [
+    {
+      "ca": "CA-81",
+      "name": "démarrage jusqu'à PANDORA_FIRST_FRAME (médiane de 5)",
+      "status": "PASS",
+      "measured": "1.27 s",
+      "threshold": "<= 5 s",
+      "tol": "ENF-03",
+      "detail": "",
+      "data": {
+        "durationsS": [
+          1.2658739000034984,
+          1.301765299984254,
+          1.2748110000102315,
+          1.2607372000056785,
+          1.2820850999851245
+        ]
+      }
+    },
+    {
+      "ca": "CA-81",
+      "name": "jeu de masses-tests",
+      "status": "FAIL",
+      "measured": "run.json non fourni",
+      "threshold": "Full",
+      "tol": "ENF-03",
+      "detail": "non prouvé : aucun run.json",
+      "data": {}
+    }
+  ],
+  "failed": true,
+  "step": "startup",
+  "perf": {
+    "startupMedianS": 1.2748110000102315
+  }
+}

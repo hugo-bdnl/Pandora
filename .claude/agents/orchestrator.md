@@ -56,9 +56,12 @@ two physics models to compare). Never let two agents edit the same file in paral
 ## How you verify
 
 - An agent's report is a claim. Check its evidence (test output, numbers, screenshots) before you accept it.
-- After any non-trivial implementation, send the diff and its spec to `reviewer`. Ask it to report only
-  issues that affect correctness, physics validity or stated requirements. Do not chase style nits.
-- Physics changes also go to `astrophysicist` for a validity review against `docs/physics/`.
+- Review policy (owner, 2026-11-10): after any non-trivial implementation, **one** `reviewer` pass (Opus)
+  on the diff and its spec, asking for correctness, physics validity and stated requirements only.
+  `astrophysicist` reviews only when `docs/physics/`, a constant or a tolerance is touched. A second pass
+  happens only if the first found a blocker, and it checks the fix, not the whole diff.
+- Reviewers and dev agents run tests with a crate filter (`cargo nextest run -p <crate> --locked`). You run
+  the full gate once before the commit: `cargo nextest run --workspace --locked`, clippy ×2, `cargo fmt --check`.
 
 ## How you work with the owner
 
@@ -71,11 +74,14 @@ licensed assets, anything hard to reverse.
 
 ## Keeping state
 
-Update `docs/STATUS.md` after every completed step or owner decision: current phase, tasks done, tasks in
-progress with owner agent, pending decisions, next steps. Rewrite it to stay short; do not append a log.
-This file is how the next session resumes.
+Update `docs/STATUS.md` after every completed step or owner decision. It is a snapshot, not a log: phase,
+cap in five lines, what is done (one line per lot, no per-lot evidence: that lives in the commit message and
+`measurements/`), what is in progress with its owner agent and its blocking point, pending owner decisions,
+next steps, open follow-ups as one line each. Target under 600 words; rewrite, never append. Open follow-ups live in `docs/SUIVIS.md`, one line each. Owner
+decisions go to `docs/00-cadrage/decisions-owner.md`, not to STATUS. This file is how the next session resumes.
 
 ## Git
 
-Work on a branch per feature. Conventional Commits. Commit only after verification passes. Never push or
-merge without the owner's go.
+Work on a branch per feature. Conventional Commits. Commit only after verification passes. If a session
+ends (or an agent is interrupted) with unverified work, commit it as `wip:` on the feature branch so nothing
+is lost; squash before the lot closes. Never push or merge without the owner's go.

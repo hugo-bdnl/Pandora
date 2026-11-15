@@ -1,0 +1,3 @@
+run1: PeakPrivateCommit 1858 MB, PeakWorkingSet 864 MB, now WorkingSet 394 MB
+run2: PeakPrivateCommit 1858 MB, PeakWorkingSet 864 MB, now WorkingSet 394 MB
+run3: PeakPrivateCommit 1858 MB, PeakWorkingSet 864 MB, now WorkingSet 393 MB

@@ -1,0 +1,55 @@
+measurements/r3/manoeuvre frames 10714 duree 68.6 s
+  frame interval: median 6.003 ms (166.6 fps), p99 11.746, max 23.816
+  fps moyen 156.1
+  gpu_total_ms: median 3.1504 p99 6.0252 max 9.1114
+  gpu_stars_ms: median 0.9972 p99 1.4804 max 2.2636
+  gpu_planets_ms: median 0.0745 p99 0.6463 max 0.7165
+  gpu_tonemap_ms: median 1.3216 p99 1.7994 max 1.8520
+  gpu_atmosphere_ms: median 0.0090 p99 4.2881 max 6.5660
+  cpu_frame_ms: median 5.9249 p99 11.6486 max 23.6883
+  cpu_active_ms: median 4.7565 p99 10.5707 max 18.1140
+  altitude min 4e+05 max 1.495e+16 ; clamped 1526
+measurements/r3/static frames 8773 duree 53.3 s
+  frame interval: median 6.031 ms (165.8 fps), p99 9.153, max 22.078
+  fps moyen 164.5
+  gpu_total_ms: median 3.6035 p99 3.6969 max 4.1560
+  gpu_stars_ms: median 0.9868 p99 1.0019 max 1.7315
+  gpu_planets_ms: median 0.0743 p99 0.5493 max 0.5808
+  gpu_tonemap_ms: median 1.3099 p99 1.7684 max 1.8430
+  gpu_atmosphere_ms: median 0.5718 p99 1.0432 max 1.1122
+  cpu_frame_ms: median 5.9511 p99 9.0565 max 21.9583
+  cpu_active_ms: median 4.8141 p99 8.5086 max 14.3101
+  altitude min 2.976e+07 max 2.976e+07 ; clamped 0
+measurements/r3/plane frames 9090 duree 55.3 s
+  frame interval: median 6.035 ms (165.7 fps), p99 9.085, max 20.402
+  fps moyen 164.4
+  gpu_total_ms: median 3.2095 p99 3.7016 max 4.1949
+  gpu_stars_ms: median 1.0367 p99 1.0519 max 1.5057
+  gpu_planets_ms: median 0.0730 p99 0.5448 max 0.5733
+  gpu_tonemap_ms: median 1.3185 p99 1.7382 max 2.0543
+  gpu_atmosphere_ms: median 0.5173 p99 0.9821 max 1.1448
+  cpu_frame_ms: median 5.9616 p99 9.0002 max 20.2788
+  cpu_active_ms: median 4.7186 p99 8.5217 max 17.0066
+  altitude min 2.976e+07 max 2.976e+07 ; clamped 0
+measurements/r3/manoeuvre-immediate frames 11071 duree 68.1 s
+  frame interval: median 5.411 ms (184.8 fps), p99 11.140, max 19.260
+  fps moyen 162.6
+  gpu_total_ms: median 3.0828 p99 5.9860 max 9.1900
+  gpu_stars_ms: median 1.0009 p99 1.4815 max 1.5416
+  gpu_planets_ms: median 0.0711 p99 0.4164 max 0.6984
+  gpu_tonemap_ms: median 1.3208 p99 1.8099 max 1.8819
+  gpu_atmosphere_ms: median 0.0090 p99 4.2659 max 7.0320
+  cpu_frame_ms: median 5.3272 p99 10.9580 max 19.1439
+  cpu_active_ms: median 4.8964 p99 10.4503 max 15.7161
+  altitude min 4e+05 max 1.495e+16 ; clamped 1621
+measurements/r3/plane-immediate frames 9968 duree 55.2 s
+  frame interval: median 5.197 ms (192.4 fps), p99 9.111, max 19.185
+  fps moyen 180.5
+  gpu_total_ms: median 3.2159 p99 3.6991 max 4.4536
+  gpu_stars_ms: median 1.0368 p99 1.5050 max 1.8325
+  gpu_planets_ms: median 0.0706 p99 0.3038 max 0.5948
+  gpu_tonemap_ms: median 1.3205 p99 1.8096 max 1.9110
+  gpu_atmosphere_ms: median 0.5144 p99 1.0056 max 1.2985
+  cpu_frame_ms: median 5.1212 p99 9.0221 max 19.0504
+  cpu_active_ms: median 4.7044 p99 8.5387 max 15.8752
+  altitude min 2.976e+07 max 2.976e+07 ; clamped 0

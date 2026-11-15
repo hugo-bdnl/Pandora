@@ -1,0 +1,4 @@
+# Spec 002 D1/D2 : AUCUN `-C target-cpu`, AUCUN `target-feature`, aucun rustflags (cible x86-64 de base, SSE2,
+# pas de contraction FMA). Toute modification de ce fichier doit rester sans effet sur la génération de code flottant.
+[term]
+color = "never"

@@ -1,0 +1,12 @@
+# Horizons : etats barycentriques ICRF (CENTER=500@0, VECTORS, VEC_TABLE=2, VEC_CORR=NONE, REF_SYSTEM=ICRF, REF_PLANE=FRAME, TIME_TYPE=TDB, OUT_UNITS=KM-S, CSV_FORMAT=YES, TLIST d'une date par requete) des PIRES masses-tests du jeu complet data/testmasses/full/ a la date du milieu de leur pire paire d'epoques (recensement de p4b_closure_full.rs, D59, CA-26) : 2005 (rencontre avec 15 Eunomia), 3946, 8330, 5433 (rencontre avec 7 Iris).
+# Source : JPL Horizons API https://ssd.jpl.nasa.gov/api/horizons.api (version 1.2), requetes du 2026-11-04, sequentielles (>= 1,2 s entre requetes), reponses non retouchees. Jamais regeneree depuis le simulateur.
+# Une ligne d'objet dont la solution JPL differe de horizons_source de l'index est refusee (objet exclu et signale) et par le test.
+# colonnes : COMMAND, JD TDB, x, y, z (km), vx, vy, vz (km/s) ; lignes '#object' : COMMAND, solution JPL (horizons_source), Soln.date (soln_date de SBDB, orbit_id identique a la source Horizons), date de requete
+#object,2005;,JPL#66,2026-06-05_06:05:57,2026-11-04
+2005;,2474920.500000000,-1.773827818260305E+08,2.991953929985798E+08,1.167386887770454E+08,-1.793360421261013E+01,-4.450859830862138E+00,-6.444360939801298E+00
+#object,3946;,JPL#101,2026-06-05_08:00:28,2026-11-04
+3946;,2450814.500000000,7.075331637363932E+07,4.693682881776041E+08,2.101442385874299E+08,-1.492629245981546E+01,1.122788088875969E+00,3.838921408788671E-01
+#object,8330;,JPL#68,2026-06-05_11:26:01,2026-11-04
+8330;,2462867.500000000,2.537191410967859E+08,4.017526841402785E+08,2.143630440248080E+08,-1.329305436869910E+01,6.332320674232712E+00,3.748961520014744E+00
+#object,5433;,JPL#72,2026-06-05_09:16:37,2026-11-04
+5433;,2475651.500000000,7.183354613417329E+07,2.614916510322377E+08,1.233826046069717E+08,-2.235285236875536E+01,6.620126505754701E+00,-4.649320411968497E-01

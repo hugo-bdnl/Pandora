@@ -3,3 +3,20 @@
 - [IAS15 Kepler review](project_ias15_kepler_review.md) — 2026-10-12 refreshB/dtMaxS accepted; paired REBOUND vs Pandora CA-10/11 numbers and spreads
 - [D21 implementation review](project_d21_implementation_review.md) — 2026-10-13: re-anchor OK, CA-21 encounter ref A(1e-9) flawed, 295 ns/eval, C k=2
 - [Native ports review](project_native_ports_review.md) — 2026-10-16 rs/cpp IAS15+1PN: valid, TOL-19 LSQ floor ~1e-5, C++ Kepler at t=0
+- [A1 sources E1.1](project_a1_sources_e11.md) — 2026-10-20 Gaia/Hipparcos counts, R0, M_V sun, K5 epochs + encounter windows, CA-62(c) not flawed (lesson), Blue Marble
+- [P1 sim port review](project_p1_sim_port_review.md) — 2026-10-23 P1 accepted; primary index-0 rules, TOL-17 ulp lottery (margin 1.6), GM/coeffs verified
+- [P7 fidelity review](project_p7_fidelity_review.md) — 2026-10-27 TOL-41/42, kepler round-trip a/(1-e), P5 rules mu=GMp+GMi + barycentric MRU
+- [P2 data review](project_p2_data_review.md) — 2026-10-28 Horizons small-body path (E_sol -> first date), Apophis 50 000 km, AMRAT/SBQ, f64 storage
+- [P4 time review](project_p4_time_review.md) — 2026-11-03/04 P4 accepted; Kaplan/ΔAT verified, dense 8.5 us, Horizons TLIST leap artefact, TDB range UTC limits
+- [P3 test-mass review](project_p3_testmass_review.md) — 2026-10-29 P3 valid; TOL numbers reproduced, TOL-35b start gap, TOL-39 needs NG params in index
+- [R2 render review](project_r2_render_review.md) — 2026-11-04 B6 TOL-43..45 measured, ground LUT OK, rings: test real strip (Jensen), TOL-46/47, refit
+- [P4b doc review](project_p4b_doc_review.md) — 2026-11-04 intra-jour TOL-48 (1 km), Apophis 580/4437 m, 2P K273/26 22-71 678 km, closure before CA-26, TOL-39 (b) flagged
+- [CA-26 closure arbitrage](project_ca26_closure_arbitrage.md) — 2026-11-04 true SB441-N16 list, 13 missing perturbers, prod 64 km, DT, -36 % at 27 bodies, owner pending
+- [P5b massive events](project_p5b_massive_events.md) — 2026-11-04 no recentring, fresh rebuild, TOL-49..53, dt_max amplitude rule, code gaps
+- [P5b code review](project_p5b_code_review.md) — 2026-11-05 dt_max fails TOL-53 by phase (734 m), 696 m = frame rounding, REBOUND epsilon API verified
+- [P6 answers A1-A5](project_p6_answers_a1_a5.md) — 2026-11-11 slack 8 ulp (TOL-54), Roche R-1..4, survivor vs law target, gm/mass coupling, aim forward check
+- [dt_max D61](project_dt_max_d61.md) — 2026-11-10 rule written: F(e) + pair term xi0 = 10 m, worst 5.1 m, T16 table § 10.1, ref <= rule/4 open
+- [Q4 long bench review](project_q4_review.md) — 2026-11-13 CA-24/22 TENU, CA-21 cells amendment proposed, 1PN proportionality test, TOL-10 ulp
+- [R3/U3 decisions](project_r3_u3_decisions.md) — 2026-11-15 A-1 0.745", PM13 colour both indices, Kang Δuv 3.9e-4, Hip distance bias fixed, U3 labels
+- [Obliquity E13](project_obliquity_e13.md) — 2026-11-13 eps0 .406 IERS-verified, Horizons ecliptic .448, pole vector OK
+- [P6 Sun-Moon contact, Q2](project_p6_sun_moon_contact_q2_iterations.md) — 2026-11-11 Sun x2/x1.75 Earth-Moon contact real, T16(c) phase rule, TOL-54 margin 3.0, 1-3 iterations far

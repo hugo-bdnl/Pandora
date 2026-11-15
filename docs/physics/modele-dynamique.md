@@ -1,6 +1,6 @@
 # Modèle dynamique
 
-_Version : 2026-10-11. Décisions d'entrée (non rediscutées) : Newton N-corps + correction 1PN du Soleil, IAS15 par défaut
+_Version : 2026-10-11, complété le 2026-10-23 (indice du primaire dans `sim`, lot P1) et le 2026-11-04 (événements sur un corps massif, lot P5b ; bornes de GM, décisions O-1 et D55) et le 2026-11-11 (lot P6 : confirmation d'un contact après la coupe, domaine du tir visé, questions A1 et A4). Décisions d'entrée (non rediscutées) : Newton N-corps + correction 1PN du Soleil, IAS15 par défaut
 derrière l'interface `Integrator` (ADR-0002, ENF-10), détection de collision continue, événements appliqués entre deux
 pas (ADR-0005), SI float64, TDB, ICRF barycentrique (ADR-0003)._
 
@@ -44,6 +44,25 @@ soit, en relativité générale : `Δa = μ☉/(c² r³) · [ (4 μ☉/r − v²
 - **Corps qui porte le terme** : le corps « étoile primaire » (le Soleil, id stable). S'il est supprimé (EF-20), le terme
   est désactivé. S'il fusionne, le corps résultant reste la primaire. Une seconde étoile créée (EF-21) ne reçoit pas de
   terme 1PN (limite R1, documentée dans l'UI).
+- **Indice du primaire dans `sim` (règle du 2026-10-23, lot P1, astrophysicist)** : `sim` lit le primaire à l'indice 0
+  (`PRIMARY_BODY_INDEX`) ; l'état ne porte pas d'identifiant. Physiquement équivalent à la règle « id stable » ci-dessus
+  tant que les règles suivantes sont tenues par les appelants :
+  1. `world` (P7) place l'étoile primaire (id stable) à l'indice 0 à **chaque** `reset` ; jamais de primaire déduit
+     de « le plus massif », jamais de réordonnancement silencieux. Un fichier de scène avec `primaryIndex ≠ 0` est
+     refusé (comportement de `sim-cli`, à garder).
+  2. Suppression du primaire (EF-20) : `world` passe `solar_1pn = false` **avant** le `reset`. Le garde de `sim`
+     (`PrimaryWithoutMass`, refus si 1PN actif et `!(GM_0 > 0)`) ne le détecte pas : le corps suivant (Mercure) prendrait
+     l'indice 0 avec un GM > 0 et porterait à tort le terme, en coordonnées « mercuriocentriques ».
+  3. Fusion avec le primaire (P6) : le corps résultant reste à l'indice 0. Une seconde étoile (EF-21) va à un indice > 0.
+  4. Masses-tests (P3) : jamais dans l'état massif passé au noyau de force. Leur terme 1PN utilise `r`, `v` relatifs à
+     l'état du corps 0 lu sur la même sortie dense que la gravité newtonienne ; aucune réaction sur le primaire (le code
+     de réaction somme `μ_i/μ_0` sur **tous** les corps de l'état : une masse-test de GM > 0 qui y serait placée
+     fausserait la conservation de `Σ μ_i v_i`). Une masse-test n'est jamais à l'indice 0.
+  5. Tout état importé (snapshot exporté, EF-31) repasse par la même validation que `reset`.
+  6. Domaine : refus seulement si `!(GM_0 > 0)` (déjà en place). Avertissement (non bloquant, seuil proposé par
+     l'astrophysicist, pas tiré d'une publication) si `max_i μ_i / μ_0 > 10⁻²` : les termes EIH omis, d'ordre
+     `μ_i/(c² r)`, ne sont plus petits devant le terme gardé ; l'erreur absolue reste d'ordre `v²/c²` de l'accélération
+     newtonienne. S'ajoute à l'avertissement `max(μ☉/(c² r), v²/c²) > 10⁻³` ci-dessus.
 
 ### Masses-tests
 
@@ -51,6 +70,9 @@ $$\ddot{\mathbf r}_k = \sum_{j} \mu_j \frac{\mathbf r_j - \mathbf r_k}{|\mathbf 
 
 - Une masse-test subit la gravité des corps massifs et le terme 1PN du Soleil, sans réaction : elle n'apparaît jamais
   dans l'accélération d'un corps massif. Elle porte une masse (`gmM3PerS2` > 0) utilisée **uniquement** pour les impacts.
+  À partir de P5/P6, ce GM est lu de l'index des masses-tests (`gm_m3_per_s2`, [masses-tests-donnees.md § 2.2](masses-tests-donnees.md#22-masse-dune-masse-test-impacts-seulement-ef-25)) ;
+  P6 devra refuser une fusion EF-25 sans GM. Dans l'échantillon de 18 objets, seul 433 Eros a un GM (446 300 m³ s⁻²,
+  SBDB, `data/testmasses/index.json`) ; la masse estimée des autres objets dépend du point ouvert O-3 du même fichier.
 - Masses-tests entre elles : aucune interaction, aucune collision.
 - **EF-03 dépend de la stratégie de propagation** (ADR-0008, point ouvert P4) — correction du 2026-10-11 :
 
@@ -77,6 +99,8 @@ $$\ddot{\mathbf r}_k = \sum_{j} \mu_j \frac{\mathbf r_j - \mathbf r_k}{|\mathbf 
    `ε · |a| · dt²`, soit ~0,07 m pour la Terre avec `dt` ≈ 1,3 j (estimation de l'astrophysicist, à mesurer par le
    test D4). C'est négligeable devant les rayons et les tolérances Horizons. Mais B ne reproduit pas A bit à bit : une
    rencontre proche amplifie les écarts. Le test D4 compare donc à tolérance (`TOL-35`), pas à l'identité.
+   `TOL-35` compare deux schémas numériques (propagation séparée contre IAS15 global), pas Pandora à Horizons : seuil
+   1 km à + 100 ans, mesuré 1,10 m (natif, P3, [tolerances.md](tolerances.md)).
 3. **Rencontres proches** : le limiteur de pas et le test dans le pas d'EF-24 s'appliquent au **sous-pas de la
    masse-test**, avec les positions massives interpolées ; avec les pas découplés, le limiteur est étendu à tous les
    corps candidats ([masses-tests-pas-decouples.md § 2.5](masses-tests-pas-decouples.md#25-rencontres-proches--limiteur-de-rencontre-généralisé-obligatoire)). Le pas massif n'est pas réduit, et la sortie dense reste
@@ -157,8 +181,8 @@ $$dt_{\text{new}} = (7!\;\varepsilon)^{1/7}\, \min_p \tau_p, \qquad \varepsilon 
   (corps massif seul, modes B/C), PRS23 ne fournit aucune échelle et le pas croîtrait ×4 par pas jusqu'au débordement.
   Le plafond ne s'applique que si l'orbite la plus courte de la scène dépasse ~36 ans (~36 pas par orbite à
   ε = 10⁻⁹, facteur `(7! ε)^{1/7}` = 0,175) ; sans effet sur R1 (pas ~1,3 j). Un plafond ne fait que réduire le pas :
-  il ne dégrade pas la précision. `dt_max` doit être identique à la reprise d'un snapshot (au 2026-10-12, il n'est
-  pas dans le payload du snapshot : réserve ouverte, à ajouter).
+  il ne dégrade pas la précision. `dt_max` doit être identique à la reprise d'un snapshot : il fait partie de l'état
+  de reprise (§ Snapshots et reprise, ajout du 2026-10-20 ; réserve du 2026-10-12 levée côté physique).
 - Pas initial : `dt_init = 0,01 j` (proposition) ; il est corrigé dès le premier pas.
 - Mesure du 2026-10-11 (REBOUND 5.2.2, mêmes réglages, 14 corps R1, 100 ans) : **~286 pas par an** (pas moyen
   ~1,3 j, imposé par la Lune) ; l'erreur d'intégration reste ~1 m sur 100 ans pour ε de 10⁻⁷ à 10⁻¹⁰ (148 à 398
@@ -203,14 +227,118 @@ moyens). Trois éléments, tous obligatoires :
 - Ce que la détection ignore : formes non sphériques, rotation, atmosphère (le contact est au rayon moyen solide ou au
   niveau 1 bar pour les planètes géantes, à la photosphère pour le Soleil).
 
+### Confirmation d'un contact après la coupe (lot P6, question A1, 2026-11-11)
+
+Règle 5 d'ADR-0009 précisée par ADR-0023 point 2. **Verdict : confirmé** (les trois valeurs). Seule la justification
+de la marge de 1 m change : elle ne vient pas de `TOL-37`.
+
+| Élément | Valeur retenue | Justification |
+|---|---|---|
+| Critère de confirmation à `t_c` | `d_exact(t_c) ≤ (R_i + R_j)(1 + 10⁻⁹) + 1 m` | Voir ci-dessous. Une paire au-delà « disparaît » : la simulation repart de la coupe sans impact |
+| Contact antérieur retenu | s'il précède `t_c` de plus de `10⁻⁶ s` (`CONTACT_TIME_TOLERANCE_S`) | Égal à la tolérance de la bissection, voir ci-dessous |
+| Itérations | 8 au plus ; à la huitième, confirmer avec le même critère ce qui est en contact à `t` | Garde-fou, voir ci-dessous |
+| Bissection | s'arrête aussi quand l'intervalle ne peut plus être coupé (`mid == lo` ou `mid == hi`) | Règle ajoutée, voir « Domaine en temps » |
+
+**D'où vient l'écart entre la détection et la coupe.** La détection lit la sortie dense (polynômes du pas massif et du
+sous-pas de la masse-test). La coupe refait le pas massif de son début jusqu'à `t_c` (`step_to`) et repropage les
+masses-tests jusqu'à `t_c` (`propagate_exact_to`). Jusqu'au pas coupé, les deux trajectoires sont identiques. L'écart
+`δ = d_coupe(t_c) − d_dense(t_c)` ne contient donc que deux choses : l'erreur de la sortie dense à l'intérieur d'un
+seul pas, et l'arrondi des coordonnées barycentriques. `TOL-37` ne s'applique pas ici : il mesure l'erreur accumulée
+contre la solution de Kepler sur 100 ans.
+
+**Mesure** (2026-11-11, `pandora-sim` à `41c694a`, sonde hors dépôt dans une crate Rust à part qui dépend de
+`pandora-sim` ; scène Soleil + Terre à 1 au + Lune à 384 400 km, 1PN, ε = 10⁻⁹ ; `t_c` trouvé par bissection jusqu'à la
+précision machine sur la sortie dense, puis coupe exacte par le code de production) :
+
+| Cas | Pas qui contient `t_c` | `|δ|` maximal |
+|---|---|---|
+| 108 tirs de masse-test sur la Lune (2,4 à 70 km s⁻¹, `b` de 0 à 0,9) | pas massif de 86 817 à 99 700 s | 5,7 × 10⁻⁵ m |
+| 9 chutes de masse-test dans le Soleil (périhélie 0 ; 0,5 et 0,9 R☉ ; 610 à 617 km s⁻¹ ; **aucun limiteur sur le primaire**) | sous-pas naturel PRS23 | 1,2 × 10⁻⁷ m |
+| 4 paires massives (corps de GM 0,1 GM_Terre sur la Terre, 3 à 20 km s⁻¹, **sans limiteur massif**) | pas massif de 51 à 75 s | 2,5 × 10⁻⁵ m |
+| Mêmes 4 paires, scène translatée de 30 / 1 000 / 6 000 au | idem | 1,05 × 10⁻³ / 3,0 × 10⁻² / 0,125 m |
+
+Lecture : `|δ|` reste sous 1,9 ulp de la plus grande coordonnée en jeu (ulp à 1 au : 3,05 × 10⁻⁵ m ; à 30 au :
+9,8 × 10⁻⁴ m ; à 6 000 au : 0,125 m). La part due à l'intégration reste sous 1,2 × 10⁻⁷ m, même avec des sous-pas
+naturels non limités, à 617 km s⁻¹. **L'écart vient de l'arrondi des positions, pas de la dynamique.**
+
+**Marge de 1 m.** La borne des positions est `|r| ≤ 10¹⁵ m` ([§ Bornes physiques](#bornes-physiques-des-saisies)), où un
+ulp vaut 0,125 m (calcul : 2⁻³ m pour 2⁴⁹ ≤ 10¹⁵ < 2⁵⁰). Donc 1 m = 8 ulp à la borne, soit plus de 4 fois l'écart
+mesuré dans tout le domaine. Le terme relatif `10⁻⁹ (R_i + R_j)` reprend le critère d'arrêt de la bissection et ne gêne
+pas : il est inutile mais inoffensif. Conséquence physique d'une confirmation à 1 m : un contact déclaré au plus à 1 m
+de la surface, négligeable devant l'incertitude des rayons (Lune : ± 0,1 km, [constantes.md](constantes.md)). Un
+contact qui « disparaît » est une paire rasante à mieux que 1 m. Tolérance de test : `TOL-54`.
+
+**Seuil de 10⁻⁶ s.** La bissection rend le côté « contact », donc chaque instant détecté se situe entre le vrai
+franchissement `c` et `c + 10⁻⁶ s`. Prenons deux détections du même contact, l'une sur les polynômes d'origine (`t₁`),
+l'autre sur les polynômes coupés (`t₂`). Si `t₂ < t₁ − 10⁻⁶ s`, alors `c₂ ≤ t₂ < t₁ − 10⁻⁶ ≤ c₁`, donc
+`c₂ < c₁` strictement : le bruit de la bissection seul ne peut pas déclencher de reprise. Le décalage réel d'un
+franchissement vaut `δ / v_r` (`v_r` : vitesse radiale), soit moins de 10⁻⁷ s pour `δ` ≤ 6 × 10⁻⁵ m et `v_r` ≥ 600 m s⁻¹.
+Une reprise n'arrive donc que sur un vrai contact plus précoce (une autre particule, cas c2 de P6c1), ou sur un contact
+presque tangent.
+
+**Huit itérations.** Chaque reprise exige un franchissement strictement antérieur. Le plafond borne le cas d'une suite
+de contacts distincts de plus en plus précoces, et le cas suivant.
+
+**Loin de l'origine (révision du 2026-11-11, test c10).** L'argument du seuil de 10⁻⁶ s suppose que le décalage
+`δ / |v_r|` reste sous 10⁻⁶ s. Ce n'est vrai que si `ulp(max |r|) / |v_r|` < 10⁻⁶ s, soit `|v_r|` > 30 m/s à 1 au et
+> 125 km/s à 6 000 au. Au-delà, le bruit d'arrondi de la distance coupée peut faire franchir le rayon plus tôt, et
+la règle 5 reprend sur ce même contact.
+
+Mesure : sonde hors dépôt `q2lab` (scratchpad de session) sur le code de production `adedbf4` (`occurrences_until`,
+puis `resolve_contact`). Scène de c10 : Soleil, Terre, corps de GM 0,1 GM_Terre et de 2 000 km de rayon, limiteur
+actif. Elle est translatée de 0, 30, 1 000, 6 000 et 6 684 au (|r| ≈ 10¹⁵ m), avec une vitesse d'approche de 1, 5 et
+20 km/s et un paramètre d'impact de 0 jusqu'au contact rasant. 243 contacts, `|v_r|` de 4,3 m/s à 22 km/s.
+
+| Translation | Itérations (nombre de cas) | Décalage `t_demandé − t_retenu` |
+|---|---|---|
+| 0 et 30 au | 1 (48) | 0 |
+| 1 000 au | 1 (21), 2 (3) | ≤ 1,5 × 10⁻⁵ s |
+| 6 000 et 6 684 au | 1 (82), 2 (72), 3 (17) | ≤ 2,9 × 10⁻⁴ s |
+
+Dans tous les cas, le décalage reste ≤ 1,13 `ulp(max |r|) / |v_r|`, et `|d_coupe − d_dense|` ≤ 0,336 m (2,7 ulp), sous
+la marge de 1 m. Le plafond de 8 n'a jamais été atteint.
+
+**Règle retenue : inchangée** (seuil de 10⁻⁶ s, 8 itérations au plus). Raisons :
+
+- **Terminaison garantie par construction**, sans erreur possible. À la huitième coupe, `resolve` ne cherche plus de
+  contact antérieur et confirme ce qui est en contact à `t`. Or `t` est un franchissement trouvé sur les polynômes de
+  la coupe précédente : la distance y est ≤ R. La coupe exacte s'en écarte au plus de `TOL-54`, qui est couvert par la
+  marge de 1 m. La confirmation réussit donc toujours, et l'erreur « MAX_CONTACT_ITERATIONS épuisé » est inatteignable
+  dans le domaine `|r|` ≤ 10¹⁵ m. Ce n'est pas un problème de convergence, seulement de coût : au pire 8 coupes,
+  même pour un contact tangent.
+- **Le décalage n'a pas de sens physique.** 2,9 × 10⁻⁴ s, à 22 km/s, font 6 m de course, et le rayon lunaire est connu
+  à ± 0,1 km près (soit ± 0,005 s à 20 km/s).
+- **Un seuil qui dépendrait de l'ulp serait pire.** Pour `τ = 2 ulp / |v_r|`, il faut une vitesse plancher, car
+  `τ → ∞` au contact tangent. De plus, un contact d'une autre paire, réellement antérieur de moins de `τ`, serait
+  confirmé en retard, avec une pénétration de `v_r' τ` : jusqu'à 2 km pour `τ` = 0,03 s (4 m/s à 6 684 au) et
+  `v_r'` = 70 km/s. Le gain, une ou deux coupes évitées loin de l'origine, ne vaut pas ce risque.
+
+**Tests.** Ce que doivent vérifier c1, c2 et c10 :
+
+- c1, et c10 à l'origine : `iterations == 1`. Condition : à 1 au, ulp ≤ 3,1 × 10⁻⁵ m, donc `|v_r|` > 30 m/s suffit. Les vitesses radiales de c1 et c10 sont de l'ordre du km/s (calcul, non relevé dans ces tests).
+- c10 translaté à 6 000 au : ne pas fixer un nombre d'itérations, qui dépend du tirage de l'arrondi. Vérifier
+  `iterations < MAX_CONTACT_ITERATIONS`, puis `0 ≤ t_demandé − t_retenu ≤ CONTACT_CONFIRM_SLACK_M / |v_r| +
+  CONTACT_TIME_TOLERANCE_S`, où `v_r` est la vitesse radiale de la paire lue sur la sortie dense à `t_demandé`
+  (borne de 8 ulp / `|v_r|` au pire du domaine ; mesuré : 1,13 ulp / `|v_r|`, marge 7). Enfin `TOL-54`, comme
+  aujourd'hui.
+- c2 : `iterations == 2`, inchangé (vrai contact antérieur d'une autre particule, à l'origine).
+
+**Domaine en temps.** Le temps interne est en secondes TDB depuis J2000 ([README](README.md)), en f64. Un ulp de `t`
+reste ≤ 10⁻⁶ s tant que `|t| < 2³³ s ≈ 8,6 × 10⁹ s` (vers l'an 2272). À la fin de la plage E1.1 plus 100 ans (2176,
+`t ≈ 5,4 × 10⁹ s`), un ulp vaut 9,5 × 10⁻⁷ s : la bissection atteint encore 10⁻⁶ s, mais à un ulp près. D'où la règle
+d'arrêt `mid == lo || mid == hi`, qui évite une boucle infinie au-delà de cette borne.
+
 ## Application des événements
 
-Règles communes (EF-14, ADR-0005) :
+Règles communes (EF-14, ADR-0005) ; pour un corps massif, procédure complète, cas limites et tests :
+[evenements-corps-massifs.md](evenements-corps-massifs.md).
 
 1. Intégrer avec des pas normaux tant que `t + dt < t_e` ; puis `stepTo(t_e)`.
 2. Appliquer la fonction de l'événement à l'état au temps exact `t_e` (nouvel état, sans mutation).
-3. **Réinitialiser l'intégrateur** : la dérivée de l'accélération est discontinue, les `b`/`e` prédits sont faux. Remettre
-   `b = e = 0`, marquer « premier pas » (itération jusqu'à convergence, 12 au plus), conserver le `dt` courant comme essai.
+3. **Réinitialiser l'intégrateur** : remettre `b = e = 0`, marquer « premier pas » (itération jusqu'à convergence, 12 au
+   plus), repartir du pas d'essai `dt_init` (révision du 2026-11-04 : EF-20 exige l'identité avec une simulation lancée à
+   `t_e`, le `dt` courant n'est donc plus conservé). Le prédicteur n'influe pas sur la précision, le correcteur converge
+   ([evenements-corps-massifs.md § 7](evenements-corps-massifs.md#7-prédicteurs-ias15)).
 4. Ordre de plusieurs événements au même `t_e` : ordre du journal (stable), appliqués successivement avant le pas suivant.
 
 | Événement | Effet physique |
@@ -218,9 +346,11 @@ Règles communes (EF-14, ADR-0005) :
 | Modifier la masse (EF-16) | `μ ← G × m_saisie` ; position et vitesse inchangées. La quantité de mouvement totale change (injection de masse non physique, voulue) : le barycentre se met à dériver ; aucun recentrage. Rayon : voir ci-dessous. Étoile : [etoiles.md](etoiles.md) |
 | Modifier le rayon | `R ← R_saisi` ; la masse ne change pas ; détection de contact immédiate si deux sphères se recouvrent (impact à `t_e`) |
 | Modifier position / vitesse | Remplacement du vecteur (repère ICRF barycentrique ou relatif à un corps, conversion par translation, [README](README.md#repère)). Recouvrement → impact immédiat |
-| Supprimer (EF-20) | Retrait du corps ; aucun autre état modifié (pas de recentrage) ; si c'est le Soleil, le terme 1PN est désactivé |
+| Supprimer (EF-20) | Retrait du corps ; aucun autre état modifié (pas de recentrage), sans redistribution d'impulsion ni d'énergie ; si c'est le Soleil, le terme 1PN est désactivé et la région n'a plus de primaire ([evenements-corps-massifs.md § 5.3](evenements-corps-massifs.md#53-sans-primaire)) |
 | Faire apparaître (EF-21, EF-22) | Ajout avec l'état saisi ; masse-test ou massif selon le seuil ci-dessous |
 | Impact (simulation) | Fusion et bilan : [impacts.md](impacts.md) |
+
+État d'une masse-test lu à `t_e` : il vient de la sortie dense, à `TOL-37` près ([ADR-0022](../adr/0022-evenements-masses-tests-sans-synchronisation-globale.md) point 4), l'état écrit restant exact. Confirmé sur rencontres à la revue de P5a : 2,2 mm au pire, 1,3 mm sur 11 cas injectés ([tolerances.md](tolerances.md), origine **NON VÉRIFIÉE**).
 
 ### Rayon après changement de masse
 
@@ -251,12 +381,14 @@ Validation à la frontière (EF-16, ENF-19) ; refus avec message si violé :
 
 | Grandeur | Refus si | Avertissement (non bloquant) si |
 |---|---|---|
-| Masse | non finie, ≤ 0, > 10³³ kg (≈ 500 M☉, au-delà de toute relation utilisée) | hors domaine stellaire ([etoiles.md](etoiles.md#domaines-de-validité-et-avertissements-ef-19)) |
+| Masse | non finie, ≤ 0, > 10³³ kg (≈ 500 M☉, au-delà de toute relation utilisée) ; < 1 kg pour un corps massif (décision O-1, [evenements-corps-massifs.md § 11](evenements-corps-massifs.md#11-décisions)) | hors domaine stellaire ([etoiles.md](etoiles.md#domaines-de-validité-et-avertissements-ef-19)) ; marquage complet : [evenements-corps-massifs.md § 5.2](evenements-corps-massifs.md#52-validation-et-marquage) |
+| GM | non fini, < 0, > 10²³ m³/s², soit `gm ∈ [0, 1e23]` m³/s² (`crates/content/src/bounds.rs`). Justification : borne de masse, `G × 10³³ kg` = 6,674 × 10²² m³/s² ([G](constantes.md#constantes-fondamentales)), arrondi par excès. 0 est admis pour une masse-test, hors du champ. Pour un corps massif, une GM nulle équivaut à une masse nulle, refusée, et le plancher O-1 vaut `G × 1 kg` : à porter par P5b | — |
 | Rayon | non fini, ≤ 0, > 10¹² m | rayon inférieur au rayon de Schwarzschild `2μ/c²` |
 | Position | non finie, `|r| > 10¹⁵ m` (~6 700 au) | — |
 | Vitesse | non finie, `|v| ≥ 0,1 c` | `v²/c² > 10⁻³` (hors domaine 1PN) |
 
 Ces bornes sont des propositions de l'astrophysicist (protection du float64 et domaine des modèles), non des valeurs publiées.
+Une masse-test portée au-delà de 10¹⁶ kg reste acceptée, sans gravité, sous 10³³ kg (D55) : le seuil d'EF-21 ne vaut qu'à la création.
 
 ## Tir visé (EF-23)
 
@@ -274,6 +406,135 @@ forces, même intégrateur), sans toucher l'état principal.
    [validation.md](validation.md#kepler-à-deux-corps)), très inférieure à `R_T` : avec `b_vis ≤ 0,9`, l'impact est certain.
 
 Limite : IAS15 adaptatif n'est pas exactement réversible ; la marge `1 − b_vis ≥ 0,1` couvre l'écart.
+
+### Domaine du tir visé et tenue de `TOL-24` (lot P6, question A4, 2026-11-11)
+
+**Verdict : confirmé avec modification.** La plage d'un an et `b_vis ∈ [0 ; 0,9]` sont confirmées. Quatre points
+changent : vitesse de libération mutuelle, construction de `ê₁` dans le cas de repli, vérification en marche avant, et
+domaine d'un projectile massif.
+
+| Élément | Règle retenue |
+|---|---|
+| Durée | `0 < t_i − t_s ≤ 1 année julienne` (31 557 600 s) |
+| Vitesse d'impact | `v_imp ≥ v_lib = √(2 (μ_T + μ_p,dyn) / (R_T + R_p))`, où `μ_p,dyn` = 0 pour une masse-test (sans gravité, EF-03) et `G m` pour un projectile massif (≥ 10¹⁶ kg). Refus en dessous. Raison : sous `v_lib`, l'orbite relative à deux corps est liée et son périastre est sous la surface ; la rétropropagation repasserait dans la cible |
+| Paramètre d'impact | `b_vis ∈ [0 ; 0,9]`, donc `θ_C = arccos b_vis ≥ 25,8°` ; les impacts plus rasants ne se visent pas |
+| Direction | `û` unitaire (direction de la vitesse relative au contact). `ê₁ = unit(ẑ × û)`, avec `ẑ` le troisième axe du repère de la région (ICRF). **Repli** si `|ẑ × û| < 10⁻³` : `ê₁ = unit(x̂ − (x̂·û) û)`, et non `x̂` seul. `x̂` n'est perpendiculaire à `û` qu'à 10⁻³ près : sans Gram–Schmidt, `|−√(1−b²) û + b ê|` s'écarte de 1 d'au plus `b √(1−b²) × 10⁻³` ≈ 5 × 10⁻⁴, soit la moitié de l'écart de départ de 10⁻³. Ensuite `ê₂ = û × ê₁` et `ê = cos φ ê₁ + sin φ ê₂` |
+| Point de départ | `n̂ = −√(1 − b²) û + b ê`, vecteur unitaire avec `|û × n̂| = b` ; `r_p = r_T + (1 + 10⁻³)(R_T + R_p) n̂` ; `v_p = v_T + v_imp û` |
+| **Vérification en marche avant (ajout)** | Après `propagate_back_to(t_s)`, le bac à sable propage le projectile vers l'avant, depuis l'état obtenu, sur les mêmes polynômes massifs, avec la détection de contact (P6b). Visée acceptée si le premier contact est avec la cible et si `|t_c − t_i| ≤ TOL-24`. Sinon : `AimFailed` (`event-aim-failed`) avec le motif (autre corps touché d'abord, contact hors tolérance, aucun contact). Coût : une particule sur au plus un an, faible devant le bac à sable massif (**NON MESURÉ**) |
+| Projectile massif | `TOL-24` n'est garanti que si `μ_p ≤ 10⁻⁴ μ_T`. Au-delà, le tir est accepté avec l'avertissement `spawn-aim-massive-projectile-approximate` : le bac à sable traite le projectile comme une masse-test et ignore son attraction sur la cible |
+
+**Mesures** (2026-11-11, même sonde et même scène que `TOL-54` : Soleil, Terre, Lune ; contact placé à `t_i`,
+rétropropagé par le chemin masse-test de production, puis propagé vers l'avant ; R_p = 10 m ; directions tirées
+uniformément sur la sphère, générateur congruentiel, graine consignée dans la sonde). Écart relevé : `|t_c − t_i|`,
+avec `t_c` trouvé par bissection sur la sortie dense.
+
+| Cible, vitesse | Durées 10 / 30 / 100 / 182 / 365,25 j, 150 tirs par case, `b` ∈ {0 ; 0,5 ; 0,9} | Résultat |
+|---|---|---|
+| Lune, `v_imp/v_lib` = 1,5 ; 2 ; 3 ; 5 | 3 000 tirs | `TOL-24` tenu pour tous ; `|t_c − t_i|` ≤ 1,12 s, égal à l'écart de départ `Δt₀` (ci-dessous) à 10⁻³ s près ; 1 rétropropagation traverse la Terre (1,5 `v_lib`, 30 j) |
+| Lune, 20 et 70 km s⁻¹ (8,4 et 29 `v_lib`) | 54 tirs (10, 100, 365 j) | aucun échec ; `|t_c − t_i|` ≤ 0,20 s |
+| Lune, `v_imp/v_lib` = 1,2 | 750 tirs | `TOL-24` tenu pour tous les tirs aboutis ; **14 rétropropagations traversent un autre corps** |
+| Lune, `v_imp/v_lib` = 1,0001 | 750 tirs | 11 traversées ; à 182 j, 1 tir à 22 s ; à 365 j, **13 tirs au-delà de 10 s** (jusqu'à 187 s) et 4 qui ratent la fenêtre de ± 600 s |
+| Terre, `v_imp/v_lib` = 1,0001 à 5 | 4 500 tirs | aucun échec ; `|t_c − t_i|` ≤ 1,31 s |
+
+Les 26 traversées (11 à 1,0001 `v_lib`, 14 à 1,2, 1 à 1,5) se répartissent en 21 par la Terre et 5 par la Lune
+elle-même (rayon de détection réduit dans la sonde pour laisser passer la trajectoire). Ce sont des conséquences
+physiques, pas des erreurs numériques : dans la simulation réelle, le projectile frapperait d'abord l'autre corps, ou
+la cible plus tôt. La vérification en marche avant transforme ces cas en `AimFailed`.
+
+**Écart de départ.** L'écart de `10⁻³ (R_T + R_p)` vers l'extérieur retarde le contact de
+`Δt₀ = 10⁻³ (R_T + R_p) / (v_imp √(1 − b²))` (calcul ; la gravité sur 1,7 km est négligée). Pour `b ≤ 0,9` et
+`v_imp ≥ v_lib`, on a `Δt₀ ≤ 2,29 × 10⁻³ √(3 / (8π G ρ̄))` (ρ̄ : densité moyenne de la cible, car `R / v_lib = √(3/(8πGρ̄))`).
+Valeurs : Lune 1,68 s, Terre 1,31 s ; 3,07 s à 1 000 kg m⁻³ ; 3,70 s à 687 kg m⁻³ (Saturne, la cible réelle la moins
+dense) ; 4,34 s à 500 kg m⁻³. Les valeurs mesurées le confirment (1,679 s ; 1,308 s).
+
+**Projectile massif** (même scène, Lune, `b` = 0,5, projectile ajouté comme corps massif dans une intégration IAS15
+vers l'avant, état de départ du bac à sable à masse-test) :
+
+| `μ_p/μ_T` | 20 km s⁻¹, 10 et 100 j | 1,1 `v_lib`, 10 et 100 j | 2 `v_lib`, 10 et 100 j |
+|---|---|---|---|
+| 10⁻⁸ à 10⁻⁶ | écart inchangé à 10⁻⁴ s | — | — |
+| 10⁻⁴ | 0,1 ms | −0,92 et −0,74 s (contre +0,77 s en masse-test) | +0,38 et +0,37 s |
+| 10⁻³ | — | **−12,3 et −17,1 s** | −0,08 et −0,12 s |
+| 10⁻² | +0,048 et +0,030 s | **+24,7 et −151 s** | −4,1 et −5,6 s |
+| 10⁻¹ | — | **−671 et −931 s** | **−38 et −57 s** |
+
+Un météore ou un astéroïde de 10¹⁶ kg (`μ_p` = 6,7 × 10⁵ m³ s⁻²) vaut 1,4 × 10⁻⁷ μ_Lune et 4,9 × 10⁻⁵ μ_Pallas (GM de
+[constantes.md](constantes.md)), donc tout tir de corps créé près du seuil reste dans le domaine. Une planète visée en
+sort.
+
+**Domaine où `TOL-24` est établi.** Projectile masse-test ou `μ_p ≤ 10⁻⁴ μ_T` ; `t_i − t_s ≤ 1 an` ; et :
+- cible en orbite autour du primaire (Terre mesurée) : `v_imp ≥ v_lib` ;
+- cible satellite d'un corps non primaire (Lune, seul cas de R1) : `v_imp ≥ 1,5 v_lib`. Critère physique : avec
+  `v∞ = √(v_imp² − v_lib²) ≥ v_orb,S + v_lib,P(a_S)`, le projectile n'est lié à la planète dans aucune direction, donc il
+  ne peut pas la rencontrer de façon répétée. Pour la Lune : 1 018 + 1 440 m s⁻¹, soit `v_imp ≥ 3 419 m s⁻¹ = 1,44 v_lib`
+  (calcul, GM de [constantes.md](constantes.md)).
+
+Hors de ce domaine, le tir reste valide et physique (la marche avant du monde décide), mais `TOL-24` n'est pas
+garanti : la vérification en marche avant écarte la plupart des échecs, sauf l'amplification chaotique de l'écart entre
+le massif du bac à sable et celui du monde (`TOL-50`, 1,5 × 10⁻³ m à + 1 an).
+
+**Ce que la mesure ne couvre pas** (à établir en P6d1 e4 et P6d2 f1, f2, sur la scène réelle à 14 corps) : le bac à
+sable réel (massif relancé à `t_e`, limiteur massif actif), les cibles Mars et Jupiter, les rencontres avec les autres
+planètes, les coupes du massif du monde entre `t_s` et `t_i`. Les échantillons tirés des tests f1 et f2 sont dans le
+domaine (Lune à 20 km s⁻¹ = 8,4 `v_lib`). Un tirage refusé par `AimFailed` (probabilité estimée ~10⁻⁴ par tir à
+20 km s⁻¹, d'après l'angle solide de la Terre vu de la Lune, **estimation**) est consigné et remplacé par le tirage suivant
+du générateur. Le test reste déterministe.
+
+## Régions analytiques et figées (ENF-22, ADR-0013, lot P7)
+
+Règles posées par le lot P7 (physics-dev, 2026-10-27) pour les niveaux de fidélité autres que N-corps ; relues et
+complétées par l'astrophysicist le 2026-10-27 (TOL-41, TOL-42, limites et règles pour P5 ci-dessous ; aucune valeur
+numérique de source externe).
+
+- **Niveau analytique** (`world::AnalyticRegion`, `sim::kepler`) : le primaire de la région est en mouvement rectiligne
+  uniforme à la vitesse du barycentre de la région (règle (2) ci-dessous) ; chaque autre objet décrit une **conique
+  képlérienne relative au primaire**, de GM `GM_primaire + GM_objet` (règle (1) ci-dessous, implémentée en P7).
+  Aucune interaction mutuelle entre orbiteurs, **ni terme 1PN ni perturbation
+  planétaire** (pas de précession) : une conique pure, valable pour un système fictif ou lointain, pas pour le système
+  solaire réel (qui reste en N-corps). **Orbites liées seulement** (`0 <= e < 1`) : un état hyperbolique, parabolique
+  ou rectiligne est refusé avec une erreur explicite, jamais converti en silence.
+- **Passage N-corps (ou figé) vers analytique** : les éléments osculateurs sont calculés depuis l'état de l'objet moins
+  celui du primaire, à l'instant du changement (ADR-0013 §3). Saut de position : **TOL-41**
+  (`|Δr| ≤ 4,4 × 10⁻¹⁵ a (1 + 0,05/(1 − e))`, arrondi f64, pas une erreur de méthode) ; le saut ≤ 1 m d'ADR-0013 §3
+  n'est donc garanti que pour `a (1 + 0,05/(1 − e)) ≤ 2,2 × 10¹⁴ m` (a ≤ 1 400 au à e = 0, ≤ 245 au à e = 0,99, ≤ 29 au
+  jusqu'à e = 0,999) ; au-delà il croît comme `a/(1 − e)` (189 m mesurés à a = 30 au, e = 0,999 999). Le critère
+  d'ENF-22 (analytique → N-corps) n'est pas concerné : recopie, saut nul. Propagation ensuite : **TOL-42**
+  (dérive de phase `8π ε N`, 5,6 × 10⁻¹⁰ a à 10⁵ périodes). Correctif structurel si le 1 m doit tenir pour tout `e`
+  (comètes à longue période en analytique, E3) : propager depuis l'état d'ancrage par les fonctions `f`, `g` de
+  Lagrange en variables universelles (saut nul par construction à `t = t_ancre`, orbites non liées incluses) ;
+  à décider avant E3, aucun besoin en E1.1 (seul le système fictif de CA-51 est en analytique).
+- **Remplacement de l'état du primaire** (EF-16 sur sa position ou sa vitesse) : tout ou rien. L'état absolu courant de chaque
+  orbiteur est conservé, le primaire est remplacé, les éléments relatifs sont recalculés autour de lui ; si une orbite
+  devient non liée, erreur explicite et aucune modification. Les planètes ne suivent pas le saut du primaire. La vitesse
+  donnée au primaire devient la dérive du système (pas de retour au barycentre) : pour une édition de position seule,
+  l'appelant (P5) passe la vitesse courante rendue par `state()` (reflet exclu).
+- **Changement de GM du primaire** (EF-16 sur sa masse) : chaque orbite repart de son état à l'instant de l'événement
+  avec le nouveau GM (état continu, orbite différente ensuite).
+- **Limites du niveau analytique** (à afficher « non modélisé » dès qu'une région réelle passe en analytique) :
+  aucune détection de contact (un objet dont le périastre est sous le rayon du primaire le traverse sans impact ;
+  deux orbiteurs se croisent sans collision) ; aucune trajectoire non liée (un EF-16 qui porte un objet au-delà de la
+  vitesse de libération, ou une perte de masse du primaire qui libère une orbite, est **refusé** alors que la
+  physique donnerait une fuite : passer d'abord la région en N-corps) ; aucune interaction entre régions
+  (ADR-0013 option A) ; ni 1PN ni aplatissement ni marée.
+- **Règles des orbiteurs massifs (implémentées en P7, préalables à `set-fidelity` vers analytique en P5)** :
+  (1) GM de chaque orbite = `GM_primaire + GM_objet` (mouvement relatif exact du problème à deux corps ; avec
+  `GM_primaire` seul, une Jupiter héliocentrique a `δμ/μ = 9,5 × 10⁻⁴`, d'où un moyen mouvement faux de ~2 δμ/μ,
+  soit ~1,2 × 10⁻² rad, ~9 × 10⁹ m de retard par orbite) ; un `SetProperty` de GM sur un orbiteur recalcule alors son
+  orbite (état continu) ; (2) vitesse du mouvement rectiligne du primaire = vitesse du barycentre de la région
+  `Σ GMᵢ vᵢ / Σ GMᵢ`, fixée à la construction (un `AddObject` massif ou un GM d'orbiteur modifié ne la recalculent pas), pas la vitesse instantanée du primaire, qui contient son mouvement de reflet (Soleil : ~12 m/s
+  dû à Jupiter, soit une dérive fictive de 0,26 au par siècle de tout le système). Le mouvement de reflet du
+  primaire (≤ ~0,01 au pour le Soleil) est alors ignoré, limite à documenter. Sans ces deux règles, la région
+  analytique reste réservée aux objets de masse négligeable devant le primaire (système fictif de CA-51 :
+  GM_planète/GM_étoile = 2,5 × 10⁻⁶).
+- **Niveau figé** (`world::FrozenRegion`) : chaque objet garde l'état qu'il avait à la construction ; le temps n'a aucun
+  effet. Le vecteur d'état (vitesse comprise) est conservé tel quel pour qu'un retour vers un niveau dynamique reparte
+  de l'état exact (saut nul) ; la vitesse affichée d'un objet figé n'est donc pas un mouvement.
+- **Passage vers N-corps** : l'état est recopié bit à bit depuis `ancien.state(i, t)` (saut nul) ; le constructeur du
+  propagateur N-corps est le lot P3. Le primaire de la région N-corps est placé à l'indice 0 de `RegionBuild::bodies`
+  (règle 1 du primaire ci-dessus) ; un primaire sans GM > 0 est refusé (`SimError::PrimaryWithoutMass`).
+- **Repère d'univers** : centré sur Sgr A\*, axes ICRS (construction recommandée de [constantes.md](constantes.md#soleil-dans-la-galaxie-enf-21-ca-50)) ;
+  l'origine de la région du système solaire est la position galactique du Soleil
+  (`model::galactic::solar_system_origin`). La position locale d'un objet reste un `f64` dans le repère de sa région.
 
 ## Déterminisme
 
@@ -299,6 +560,26 @@ Conditions nécessaires au rejeu bit-identique sur une même machine et un même
   vitesses : sans les `b`, `e`, `dt` et résidus de sommation compensée, la reprise suivrait une autre suite de pas et
   EF-08 / EF-15 (bit-identique) échoueraient.
 - Snapshots pris en fin de pas accepté. Restaurer puis rejouer le même journal redonne exactement la même suite de pas.
+- **Paramètres de pas dans l'état de reprise** (ajout du 2026-10-20, pour ADR-0015) : le snapshot porte aussi les
+  valeurs **en vigueur** des paramètres qui bornent ou fixent la suite des pas, et non leur valeur par défaut, car la
+  règle générale de [masses-tests-pas-decouples.md § 2.4](masses-tests-pas-decouples.md#24-pas-maximal--imposé-par-le-forçage-de-mercure)
+  recalcule `dt_max` des masses-tests après tout événement qui modifie les corps massifs :
+
+| Élément | Portée | Pourquoi |
+|---|---|---|
+| `dt_max` de l'intégrateur massif (`dtMaxS`, 1 année julienne par défaut) | Scène | Plafonne `dt_new` (§ Contrôle du pas) ; une autre valeur change la suite des pas dès qu'il mord |
+| `dt_max` des masses-tests (32 j en E1.1) | Scène | Fixe les niveaux `dt_ℓ = dt_max / 2^ℓ` et la grille des blocs ; une autre valeur change tous les sous-pas |
+| `ε`, facteur de sécurité 0,25, seuil et nombre max d'itérations du correcteur, `ℓ_max`, η du limiteur | Scène | Mêmes raisons ; constants en E1.1, enregistrés pour qu'un changement futur de défaut ne casse pas un ancien snapshot |
+| Origine de grille `t_g` | Scène | Déjà exigé ([masses-tests-pas-decouples.md § 2.3](masses-tests-pas-decouples.md#23-pas-par-blocs-dyadiques--block-time-steps-)) |
+
+  Contrôle : restaurer un snapshot dans un noyau dont le `dt_max` par défaut diffère (p. ex. 16 j) puis rejouer 1 an doit
+  donner un état bit-identique à la référence (EF-08) ; un snapshot sans ces champs est refusé, pas complété par défaut.
+  **Repli après refus** (ajout du 2026-10-21) : reprendre au snapshot complet antérieur le plus récent, sinon à l'ancre
+  du scénario (état initial T0 ou saut de date EF-07) en rejouant le journal d'événements ; jamais à partir de valeurs
+  par défaut. Les deux chemins redonnent le même état bit à bit (même état de départ, même journal, ENF-08), seul le
+  temps de calcul diffère. Recommandation pour le type de snapshot (ADR-0015) : ces paramètres sont des **champs
+  obligatoires** (pas d'`Option`, pas de `#[serde(default)]`), pour que l'absence soit une erreur de désérialisation et
+  non une valeur silencieusement remplacée.
 - Saut de date (EF-07) : réinitialisation depuis l'état Horizons de la grille au jour TDB ≤ date demandée, puis
   intégration jusqu'à l'instant exact (< 1 jour ; erreur d'intégration ~10⁻⁶ m, négligeable). Le saut démarre un
   nouveau scénario (nouvel état initial).

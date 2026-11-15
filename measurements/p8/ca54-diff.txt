@@ -1,0 +1,52 @@
+# CA-54 volet P8 : preuve "0 ligne de noyau modifiée" (plan-p8.md § 2.7 et § 6.3)
+
+Machine : AMD64 Family 25 Model 80 (12 processeurs logiques), Windows 11 Pro 10.0.26300, rustc 1.99.0.
+
+$ git show --stat --format="%H %s" 3154338
+3154338ccb2f2b4d882950de2ae59d7f00f96424 wip: P8f test CA-54 volet P8 : catégorie factice sauvegardée et rechargée (ENF-25)
+
+ crates/world/tests/p8f_ca54_scenario.rs | 293 ++++++++++++++++++++++++++++++++
+ 1 file changed, 293 insertions(+)
+
+$ git show --name-only --format= 3154338 | grep -c "^crates/.*/src/"  (fichiers de crates/*/src/ dans le commit)
+0
+
+$ git show --name-only --format= 3154338 | grep "^crates/"  (fichiers sous crates/ dans le commit)
+crates/world/tests/p8f_ca54_scenario.rs
+
+$ cargo nextest run -p pandora-world --locked -E 'test(p8f_ca54) | test(the_core_names_no_category)' --no-capture
+────────────
+ Nextest run ID fc9333b0-c062-44d4-afcf-b09851b3a147 with nextest profile: default
+    Starting 2 tests across 62 binaries (428 tests skipped)
+       START [         ] (1/2) pandora-world::p7_ca54_extensible the_core_names_no_category
+
+running 1 test
+test the_core_names_no_category ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.01s
+
+        PASS [   0.024s] (1/2) pandora-world::p7_ca54_extensible the_core_names_no_category
+       START [         ] (2/2) pandora-world::p8f_ca54_scenario p8f_ca54_fake_category_is_saved_and_reloaded
+
+running 1 test
+ca54 hachage b64ce9a9bf4ca3b8915eee2e13f650774dd965695ebd7e9bb1a17ba5b82dbfd5
+test p8f_ca54_fake_category_is_saved_and_reloaded ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+        PASS [   0.072s] (2/2) pandora-world::p8f_ca54_scenario p8f_ca54_fake_category_is_saved_and_reloaded
+────────────
+     Summary [   0.098s] 2 tests run: 2 passed, 428 skipped
+
+Verdict : TENU. Un seul fichier sous crates/ (crates/world/tests/p8f_ca54_scenario.rs), aucun sous crates/*/src/ ; les deux tests sont verts.
+
+# Retouche de revue (m6, d9) : commit séparé, lui aussi sans fichier de crates/*/src/
+
+$ git show --stat --format="%H %s" 0a7fbbd
+0a7fbbdd6352c05a0ea1228e98fb2b38ce2c4076 wip: P8 revue m6 d9 test CA-54, contre-epreuve reelle par l'hote, from_scenario refuse le type inconnu
+
+ crates/world/tests/p8f_ca54_scenario.rs | 60 ++++++++++++++++++++++++---------
+ 1 file changed, 44 insertions(+), 16 deletions(-)
+
+$ git show --name-only --format= 0a7fbbd | grep -c "^crates/.*/src/"
+0

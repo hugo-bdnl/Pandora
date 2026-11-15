@@ -1,0 +1,34 @@
+| CA | Contrôle | Mesure | Seuil | TOL | Verdict | Détail |
+|---|---|---|---|---|---|---|
+| D5 | gitCommit sans « -dirty » | 72198514e2f1afeedebfcbaf7421d657cd96c833 | arbre propre |  | PASS |  |
+| ADR-0017 | build avec/sans fonctionnalité profiling | profiling=False | profiling=False |  | PASS |  |
+| §5.2 | cpu_active_ms + cpu_wait_ms <= cpu_frame_ms | 0 frame(s) en défaut | 0 |  | PASS |  |
+| CA-10 | build du run | release | release |  | PASS |  |
+| CA-10 | scénario du run | path | path |  | PASS |  |
+| CA-11 | build du run | release | release |  | PASS |  |
+| CA-11 | scénario du run | path | path |  | PASS |  |
+| CA-10 | passe planets, décade 10^7 m | 0.0557 ms (1410 frames) | <= 0.05 ms |  | FAIL |  |
+| CA-10 | passe planets, décade 10^8 m | 0.0368 ms (1347 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^9 m | 0.0356 ms (1357 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^10 m | 0.0314 ms (1375 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^11 m | 0.0345 ms (1341 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^12 m | 0.0065 ms (1349 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^13 m | 0.0064 ms (1368 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^14 m | 0.0064 ms (1393 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^15 m | 0.0064 ms (1396 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^16 m | 0.0064 ms (1442 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^17 m | 0.0064 ms (1493 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^18 m | 0.0064 ms (1502 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^19 m | 0.0064 ms (1594 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^20 m | 0.0064 ms (1688 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^21 m | 0.0064 ms (1812 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^22 m | 0.0064 ms (2026 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^23 m | 0.0064 ms (2374 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^24 m | 0.0064 ms (3004 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^25 m | 0.0064 ms (7120 frames) | <= 0.05 ms |  | PASS |  |
+| CA-10 | passe planets, décade 10^26 m | décade non parcourue | <= 0.05 ms |  | FAIL |  |
+| CA-10 | passe planets, décades inférieures (consigné) | 10^0: 0.307 ms, 10^1: 0.301 ms, 10^2: 0.309 ms, 10^3: 0.296 ms, 10^4: 0.301 ms, 10^5: 0.267 ms, 10^6: 0.202 ms | sans seuil |  | INFO |  |
+| CA-11 | temps CPU actif, médiane | 0.156 ms | <= 1 ms |  | PASS |  |
+| CA-11 | temps CPU actif, p99 | 0.262 ms | <= 2 ms |  | PASS |  |
+| CA-11 | non-régression contre la base B | 0.156 ms (B = 0.156) | <= 1.2 x B |  | INFO |  |
+

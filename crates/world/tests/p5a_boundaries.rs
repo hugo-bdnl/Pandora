@@ -1,0 +1,558 @@
+//! Lot P5a, corrections de revue : les frontières des événements sur masses-tests.
+//!
+//! | Test | Correction |
+//! |---|---|
+//! | `c2_overlap_at_te_is_an_impact_at_te_wherever_te_falls_in_the_block` | recouvrement d'un corps massif à `t_e`, primaire compris : impact à `t_e` (C10, lot P6c2) |
+//! | `c3_free_fall_and_a_traversal_of_the_sun_are_contacts_with_the_primary` | contact avec le primaire (lot P6b ; résolution : P6c1) |
+//! | `c4_a_falling_particle_is_a_contact_and_leaves_the_other_particles_exact` | contact sans effet sur les autres particules (P6b) |
+//! | `c5_an_add_in_a_world_without_test_masses_or_after_removing_them_all_equals_the_populated_world` | `AddObject` en milieu de bloc sans masse-test |
+//! | `c6_an_imported_scheduled_add_is_not_lost_by_a_retroactive_submit` | `created_object_ids`, compteur à l'import |
+//! | `c7_a_negative_zero_epoch_is_the_same_instant_as_zero` | clé `-0.0` normalisée |
+//! | `c8_an_object_added_with_another_provenance_is_omitted_before_its_creation` | `created_after` lit l'événement créateur |
+//! | `c8b_publish_fails_only_when_the_instant_is_unreadable_for_every_object` | `publish` ne casse pas pour un objet |
+//! | `p9b_a_retroactive_free_fall_is_applied_not_refused` | chute rétroactive appliquée, plus d'échec (P6b) |
+//! | `p9c_a_diving_second_change_is_applied_not_skipped` | second changement plongeant appliqué, plus ignoré (P6b) |
+//! | `the_host_announces_applied_and_skipped_events` | `announce`, `EventApplied`, `EventSkipped` |
+//! | `classification_outside_an_nbody_region_and_for_a_static_role` | `classify` hors N-corps, rôle `Static` |
+//! | `removing_the_primary_is_refused_outside_nbody_regions_and_valid_in_them` | primaire figé protégé ; Soleil retiré valide (P5b) |
+//!
+//! Suite : `p5a_boundaries_host.rs`.
+
+mod p5a_boundaries_common;
+mod p5a_common;
+mod support;
+
+use p5a_boundaries_common::*;
+
+/// C10, lot P6c2 : un état écrit à l'intérieur d'une sphère massive n'est plus refusé (`world-event-overlap` levé,
+/// décision O-2) : l'événement est appliqué, et le contact à `t_e` devient un impact de simulation, appliqué après lui.
+/// La masse-test n'a pas de masse connue : absorption sans transfert (D62), le corps massif est inchangé.
+#[test]
+fn c2_overlap_at_te_is_an_impact_at_te_wherever_te_falls_in_the_block() {
+    let fx = Fixture::load();
+    let mut control = new_world(&fx, 2, default_policy());
+    control.advance_to(t(60.0)).unwrap();
+    let tm = tm_ids(&control);
+    let massive = |w: &World| -> Vec<_> {
+        all_objects(w)
+            .into_iter()
+            .filter(|o| o.category.0 != "test_mass")
+            .collect()
+    };
+    // Milieu de bloc, borne de bloc, autre milieu de bloc : le résultat est le même.
+    for days in [10.0, 32.0, 45.5] {
+        let sun = body_at(&fx, ObjectId(0), days);
+        let earth = body_at(&fx, ObjectId(3), days);
+        let inside_sun = shifted(sun, [3.0e8, 0.0, 0.0], [0.0; 3]);
+        let inside_earth = shifted(earth, [1.0e6, 0.0, 0.0], [0.0; 3]);
+        // (nom, type, charge, corps massif touché, objets en moins dans le magasin)
+        let cases = [
+            (
+                "SetState dans le Soleil (primaire)",
+                "modify-body",
+                json!({ "object": tm[0].0, "state": json_state(inside_sun) }),
+                ObjectId(0),
+                1,
+            ),
+            (
+                "SetState dans la Terre",
+                "modify-body",
+                json!({ "object": tm[1].0, "state": json_state(inside_earth) }),
+                ObjectId(3),
+                1,
+            ),
+            (
+                "AddObject dans le Soleil",
+                "fake-add",
+                json!({ "state": json_state(inside_sun) }),
+                ObjectId(0),
+                0,
+            ),
+        ];
+        for (name, event_kind, payload, body, fewer) in cases {
+            let mut w = new_world(&fx, 2, default_policy());
+            let e = w.submit(kind(event_kind), t(days), payload).unwrap();
+            let report = w.advance_to(t(60.0)).unwrap();
+            let what = format!("{name} à +{days} j");
+            assert_eq!(w.event_status(e), Some(EventStatus::Applied), "{what}");
+            let impact = only_impact(&w, e, t(days), &what);
+            assert_eq!(report.contacts, vec![impact.id], "{what} : rapport");
+            assert_eq!(impact.payload["target"], body.0, "{what} : survivant");
+            assert_eq!(
+                w.objects().iter().count(),
+                control.objects().iter().count() - fewer,
+                "{what} : la masse-test percutante a disparu"
+            );
+            assert_eq!(
+                massive(&w),
+                massive(&control),
+                "{what} : corps massifs inchangés (D62)"
+            );
+            assert_ne!(w.state_hash(), control.state_hash(), "{what}");
+            w.check_field_consistency().unwrap();
+        }
+        // Hors de toute sphère : appliqué, aucun impact.
+        let mut w = new_world(&fx, 2, default_policy());
+        let e = w
+            .submit(kind("modify-body"), t(days), modify_state(tm[0], 0.0))
+            .unwrap();
+        w.advance_to(t(60.0)).unwrap();
+        assert_eq!(w.event_status(e), Some(EventStatus::Applied), "+{days} j");
+        assert!(
+            w.event_log().iter().all(|e| e.origin == EventOrigin::User),
+            "+{days} j : aucun impact"
+        );
+    }
+}
+
+/// Chute libre depuis `r` mètres du Soleil, ou passage de périhélie `q`, ajoutés en milieu de bloc (+5 j).
+fn doomed(region: &pandora_world::NBodyRegion<pandora_sim::Ias15>, tangential: f64) -> Change {
+    use pandora_world::RegionPropagator;
+    let sun = region.state(0, t(5.0)).unwrap();
+    Change::AddObject {
+        object: support::object(1 << 40, "test_mass", "doomed", 0, 0.0, 0.0),
+        state: Some(shifted(sun, [1.5e11, 0.0, 0.0], [0.0, tangential, 0.0])),
+    }
+}
+
+#[test]
+fn c3_free_fall_and_a_traversal_of_the_sun_are_contacts_with_the_primary() {
+    use pandora_world::RegionPropagator;
+    let fx = Fixture::load();
+    let build = region_build(&fx, p5a_common::t0());
+    // (a) Chute libre à 1,45e11 m, v = 0 : arrivée au Soleil après ~61 j (le monde s'arrêtait sur une singularité).
+    let mut region = concrete_region(&build);
+    region.advance_to(t(5.0)).unwrap();
+    let sun = region.state(0, t(5.0)).unwrap();
+    let fall = Change::AddObject {
+        object: support::object(1 << 40, "test_mass", "fall", 0, 0.0, 0.0),
+        state: Some(shifted(sun, [1.45e11, 0.0, 0.0], [0.0; 3])),
+    };
+    region.apply(&fall, None).expect("l'ajout rejoint le bloc");
+    // Lot P6b : la « surface = erreur » est devenue un contact ; la région ne le résout pas encore (P6c1) : l'avance
+    // réussit et le propagateur rend le contact (corps 0 = Soleil) dans la fenêtre de chute (~61 j après l'ajout).
+    region
+        .advance_to(t(120.0))
+        .expect("plus d'erreur au primaire");
+    let contacts = region.propagator().contacts();
+    assert_eq!(contacts.len(), 1, "{contacts:?}");
+    assert_eq!(contacts[0].body, 0);
+    assert!(
+        (t(5.0) + 55.0 * DAY_S..t(5.0) + 70.0 * DAY_S).contains(&contacts[0].t_tdb_s),
+        "{}",
+        (contacts[0].t_tdb_s - t(5.0)) / DAY_S
+    );
+    // (b) Traversée : périhélie q = 3e8 m < R☉ (6,957e8 m), `v_t = sqrt(2 mu q) / r`.
+    let mut region = concrete_region(&build);
+    region.advance_to(t(5.0)).unwrap();
+    let crossing = doomed(&region, 1880.0);
+    region.apply(&crossing, None).unwrap();
+    region
+        .advance_to(t(150.0))
+        .expect("plus d'erreur au primaire");
+    let contacts = region.propagator().contacts();
+    assert_eq!(contacts.len(), 1, "{contacts:?}");
+    assert_eq!(contacts[0].body, 0);
+    assert!(contacts[0].t_tdb_s > t(5.0) && contacts[0].t_tdb_s < t(150.0));
+    // Témoin : périhélie 3e9 m (> R☉), même construction, aucune erreur.
+    let mut region = concrete_region(&build);
+    region.advance_to(t(5.0)).unwrap();
+    let outside = doomed(&region, 5948.0);
+    region.apply(&outside, None).unwrap();
+    region.advance_to(t(150.0)).expect("orbite hors du Soleil");
+}
+
+#[test]
+fn c4_a_falling_particle_is_a_contact_and_leaves_the_other_particles_exact() {
+    use pandora_world::RegionPropagator;
+    let fx = Fixture::load();
+    let build = region_build(&fx, p5a_common::t0());
+    let tm_locals = 14..32;
+    let states =
+        |r: &pandora_world::NBodyRegion<pandora_sim::Ias15>, at: f64| -> Vec<StateVector> {
+            tm_locals.clone().map(|i| r.state(i, at).unwrap()).collect()
+        };
+    let mut region = concrete_region(&build);
+    region.advance_to(t(5.0)).unwrap();
+    let before = states(&region, t(5.0));
+    assert_eq!(before.len(), 18);
+    let sun = region.state(0, t(5.0)).unwrap();
+    let fall = Change::AddObject {
+        object: support::object(1 << 40, "test_mass", "fall", 0, 0.0, 0.0),
+        state: Some(shifted(sun, [1.45e11, 0.0, 0.0], [0.0; 3])),
+    };
+    region.apply(&fall, None).unwrap();
+    // Lot P6b : plus d'échec, un contact (non résolu avant P6c1). La particule tombée ne perturbe aucune autre.
+    region
+        .advance_to(t(120.0))
+        .expect("plus d'erreur au primaire");
+    let contacts = region.propagator().contacts();
+    assert_eq!(contacts.len(), 1, "{contacts:?}");
+    assert_eq!(contacts[0].body, 0);
+    let mut control = concrete_region(&build);
+    control.advance_to(t(5.0)).unwrap();
+    control.advance_to(t(120.0)).unwrap();
+    assert!(control.propagator().contacts().is_empty());
+    assert_eq!(states(&region, t(120.0)), states(&control, t(120.0)));
+}
+
+#[test]
+fn c5_an_add_in_a_world_without_test_masses_or_after_removing_them_all_equals_the_populated_world()
+{
+    let fx = Fixture::load();
+    let payload = json!({ "state": state_json(0.0) });
+    // Référence : monde peuplé, l'ajout à +10 j.
+    let mut populated = new_world(&fx, 2, default_policy());
+    let e = populated
+        .submit(kind("fake-add"), t(10.0), payload.clone())
+        .unwrap();
+    let added = ObjectId(p5a_common::id_of(&populated, e));
+    // (a) Monde SANS masse-test : ajout à +10 j (milieu de bloc), puis jusqu'à +90 j.
+    let mut bare = new_bare_world(&fx, 2);
+    bare.submit(kind("fake-add"), t(10.0), payload.clone())
+        .unwrap();
+    // (b) 18 masses retirées à +5 j, ajout à +40 j (milieu du bloc 32 à 64 j).
+    let mut emptied = new_world(&fx, 2, default_policy());
+    for id in tm_ids(&emptied) {
+        emptied
+            .submit(kind("remove-body"), t(5.0), json!({ "object": id.0 }))
+            .unwrap();
+    }
+    let late = emptied
+        .submit(kind("fake-add"), t(40.0), payload.clone())
+        .unwrap();
+    let late_id = ObjectId(p5a_common::id_of(&emptied, late));
+    let mut populated_late = new_world(&fx, 2, default_policy());
+    populated_late
+        .submit(kind("fake-add"), t(40.0), payload.clone())
+        .unwrap();
+    for days in [20.0, 50.0, 90.0] {
+        for w in [&mut populated, &mut bare, &mut emptied, &mut populated_late] {
+            w.advance_to(t(days)).unwrap();
+        }
+        // Par indépendance (D5), la particule ajoutée suit la même trajectoire quelles que soient les autres.
+        assert_eq!(
+            state_bits(&bare, added),
+            state_bits(&populated, added),
+            "monde nu à +{days} j"
+        );
+        if days >= 50.0 {
+            assert_eq!(
+                state_bits(&emptied, late_id),
+                state_bits(
+                    &populated_late,
+                    ObjectId(p5a_common::id_of(&populated_late, EventId(0)))
+                ),
+                "monde vidé à +{days} j"
+            );
+        }
+    }
+    for w in [&bare, &emptied] {
+        assert!(
+            w.event_statuses()
+                .values()
+                .all(|s| *s == EventStatus::Applied),
+            "{:?}",
+            w.event_statuses()
+        );
+    }
+}
+
+#[test]
+fn c6_an_imported_scheduled_add_is_not_lost_by_a_retroactive_submit() {
+    let fx = Fixture::load();
+    let mut exporter = new_world(&fx, 2, default_policy());
+    let planned = exporter
+        .submit(
+            kind("fake-add"),
+            t(30.0),
+            json!({ "state": state_json(0.0) }),
+        )
+        .unwrap();
+    let planned_object = p5a_common::id_of(&exporter, planned);
+    let log = exporter.event_log().clone();
+    // Import : le compteur d'objets passe au-delà de l'identifiant que le journal crée.
+    let mut w = new_world(&fx, 2, default_policy())
+        .with_event_log(log)
+        .unwrap();
+    assert!(w.next_runtime_object_id() > planned_object);
+    w.advance_to(t(40.0)).unwrap();
+    // Saisie rétroactive d'un autre ajout : ni identifiant réattribué, ni ajout perdu.
+    let other = w
+        .submit(
+            kind("fake-add"),
+            t(20.0),
+            json!({ "state": state_json(1.0) }),
+        )
+        .unwrap();
+    let other_object = p5a_common::id_of(&w, other);
+    assert_ne!(other_object, planned_object);
+    w.advance_to(t(60.0)).unwrap();
+    assert!(w.objects().get(ObjectId(planned_object)).is_some());
+    assert!(w.objects().get(ObjectId(other_object)).is_some());
+    assert!(
+        w.event_statuses()
+            .values()
+            .all(|s| *s == EventStatus::Applied),
+        "{:?}",
+        w.event_statuses()
+    );
+}
+
+#[test]
+fn c7_a_negative_zero_epoch_is_the_same_instant_as_zero() {
+    let fx = Fixture::load();
+    // Ancre à J2000 TDB = 0,0 s : l'époque -0.0 est valide et doit se trier comme 0.0 (après les événements de `seq` plus
+    // petit), pas avant eux.
+    let mut w = new_bare_world_at(&fx, 0.0, 1);
+    let payload = json!({ "tm": 0, "state": state_json(0.0), "list": [] });
+    let first = w
+        .submit(kind("fake-changes"), 0.0, payload.clone())
+        .unwrap();
+    let second = w
+        .submit(kind("fake-changes"), -0.0, payload.clone())
+        .unwrap();
+    let order: Vec<_> = w.event_log().iter().map(|e| e.id).collect();
+    assert_eq!(order, vec![first, second], "ordre de `seq`");
+    assert!(w.event_log().iter().all(|e| e.epoch_tdb_s.to_bits() == 0));
+    w.advance_to(DAY_S).unwrap();
+    assert_eq!(w.event_status(second), Some(EventStatus::Applied));
+    // Import : un journal dont une enveloppe porte -0.0 est normalisé de même.
+    let envelope = |id, seq, epoch| EventEnvelope {
+        id: EventId(id),
+        seq,
+        epoch_tdb_s: epoch,
+        kind: EventKind("fake-changes".to_owned()),
+        schema_version: 1,
+        origin: EventOrigin::User,
+        payload: payload.clone(),
+    };
+    let raw = EventLog::empty()
+        .with(envelope(10, 10, 0.0))
+        .unwrap()
+        .with(envelope(11, 11, -0.0))
+        .unwrap();
+    let imported = new_bare_world_at(&fx, 0.0, 1).with_event_log(raw).unwrap();
+    let ids: Vec<u64> = imported.event_log().iter().map(|e| e.id.0).collect();
+    assert_eq!(ids, vec![10, 11]);
+    assert!(
+        imported
+            .event_log()
+            .iter()
+            .all(|e| e.epoch_tdb_s.to_bits() == 0)
+    );
+}
+
+#[test]
+fn c8_an_object_added_with_another_provenance_is_omitted_before_its_creation() {
+    let fx = Fixture::load();
+    let mut w = new_world(&fx, 2, default_policy());
+    let e = w
+        .submit(
+            kind("fake-add"),
+            t(10.0),
+            json!({ "state": state_json(0.0), "provenance": "estimated" }),
+        )
+        .unwrap();
+    let added = ObjectId(p5a_common::id_of(&w, e));
+    w.advance_to(t(30.0)).unwrap();
+    let object = w.objects().get(added).unwrap();
+    assert!(
+        !matches!(object.provenance, pandora_model::Provenance::Created { .. }),
+        "l'objet n'a pas de provenance Created"
+    );
+    let mut frame = support::empty_frame();
+    let omitted = w
+        .publish_reporting(t(5.0), &mut frame)
+        .expect("pas d'erreur");
+    assert!(omitted.is_empty());
+    assert_eq!(frame.test_mass_positions.len(), 18);
+    assert!(w.state_at(added, t(5.0)).is_none());
+    w.publish(t(20.0), &mut frame).unwrap();
+    assert_eq!(frame.test_mass_positions.len(), 19);
+    // Rewind avant la création : l'objet n'est plus au magasin, rien ne reste de l'association.
+    w.rewind_to(t(5.0)).unwrap();
+    assert!(w.objects().get(added).is_none());
+    w.publish(t(5.0), &mut frame).unwrap();
+    assert_eq!(frame.test_mass_positions.len(), 18);
+}
+
+#[test]
+fn c8b_publish_fails_only_when_the_instant_is_unreadable_for_every_object() {
+    let fx = Fixture::load();
+    let mut w = new_world(&fx, 2, default_policy());
+    w.advance_to(t(40.0)).unwrap();
+    let mut frame = support::empty_frame();
+    // Instant lisible : aucun objet omis.
+    assert!(w.publish_reporting(t(35.0), &mut frame).unwrap().is_empty());
+    assert_eq!(
+        (frame.objects.len(), frame.test_mass_positions.len()),
+        (14, 18)
+    );
+    // Instant illisible pour tous (avant l'ancre) : l'échec est rendu, l'hôte se replie sur l'instant du monde.
+    assert!(w.publish(t(-1000.0), &mut frame).is_err());
+}
+
+#[test]
+fn p9b_a_retroactive_free_fall_is_applied_not_refused() {
+    let fx = Fixture::load();
+    let sun = body_at(&fx, ObjectId(0), 5.0);
+    let fall = shifted(sun, [1.45e11, 0.0, 0.0], [0.0; 3]);
+    let mut w = new_world(&fx, 2, default_policy());
+    let tm = tm_ids(&w);
+    advance_sliced(&mut w, t(100.0), 10.0, 1.0);
+    let (hash, log, objects, statuses, time) = (
+        w.state_hash(),
+        w.event_log().clone(),
+        all_objects(&w),
+        w.event_statuses(),
+        w.time_tdb_s(),
+    );
+    // Saisie rétroactive d'une chute libre : le rejeu atteint le Soleil vers +66 j. Lot P6b : plus d'échec ; lot P6c2 : le
+    // contact est un impact de simulation (la masse-test, de masse inconnue, est absorbée sans transfert, D62).
+    let (id, _) = w
+        .submit_with_progress(
+            kind("modify-body"),
+            t(5.0),
+            json!({ "object": tm[0].0, "state": json_state(fall) }),
+            &mut |_| ReplaySlice::default(),
+        )
+        .expect("plus d'erreur au primaire");
+    assert_eq!(w.event_status(id), Some(EventStatus::Applied));
+    assert_eq!(
+        w.event_log().iter().count(),
+        log.iter().count() + 2,
+        "cause et impact"
+    );
+    let impact = w
+        .event_log()
+        .iter()
+        .find(|e| e.origin == EventOrigin::Simulation)
+        .expect("l'impact de la chute");
+    assert_eq!(
+        (impact.kind.0.as_str(), &impact.payload["target"]),
+        ("impact", &json!(0))
+    );
+    assert_eq!(impact.payload["projectile"], tm[0].0);
+    let days = (impact.epoch_tdb_s - t(0.0)) / DAY_S;
+    println!("p9b : impact sur le Soleil à +{days:.3} j");
+    assert!((60.0..72.0).contains(&days), "vers +66 j : {days}");
+    assert_eq!(w.event_status(impact.id), Some(EventStatus::Applied));
+    assert!(
+        w.objects().get(tm[0]).is_none(),
+        "la masse-test est absorbée"
+    );
+    assert_ne!(w.state_hash(), hash);
+    assert_eq!(w.time_tdb_s().to_bits(), time.to_bits());
+    let _ = (&objects, &statuses);
+    let mut control = new_world(&fx, 2, default_policy());
+    control.advance_to(t(100.0)).unwrap();
+    w.advance_to(t(110.0)).unwrap();
+    control.advance_to(t(110.0)).unwrap();
+    assert_ne!(w.state_hash(), control.state_hash());
+}
+
+#[test]
+fn p9c_a_diving_second_change_is_applied_not_skipped() {
+    let fx = Fixture::load();
+    let sun = body_at(&fx, ObjectId(0), 10.0);
+    // Juste hors du Soleil (la règle de recouvrement ne s'applique pas) mais plongeant vers lui.
+    let diving = shifted(sun, [7.5e8, 0.0, 0.0], [-1.0e5, 0.0, 0.0]);
+    let mut w = new_world(&fx, 2, default_policy());
+    let tm = tm_ids(&w);
+    let e = w
+        .submit(
+            kind("fake-two"),
+            t(10.0),
+            json!({ "a": tm[0].0, "b": tm[1].0, "state": state_json(0.0), "state_b": json_state(diving) }),
+        )
+        .unwrap();
+    let mut control = new_world(&fx, 2, default_policy());
+    for days in [10.0, 33.0] {
+        w.advance_to(t(days)).unwrap();
+        control.advance_to(t(days)).unwrap();
+    }
+    // Lot P6b : plus d'échec numérique. Le second changement est appliqué ; lot P6c2 : la masse-test qui plonge touche le
+    // Soleil quelques centaines de secondes plus tard, impact de simulation (D62 : absorbée, Soleil inchangé).
+    assert_eq!(w.event_status(e), Some(EventStatus::Applied));
+    let impact = w
+        .event_log()
+        .iter()
+        .find(|e| e.origin == EventOrigin::Simulation)
+        .expect("l'impact du plongeon");
+    assert_eq!(impact.payload["target"], 0);
+    assert_eq!(impact.payload["projectile"], tm[1].0);
+    let delay_s = impact.epoch_tdb_s - t(10.0);
+    println!("p9c : impact {delay_s:.1} s après l'événement");
+    assert!(
+        (0.0..0.2 * DAY_S).contains(&delay_s),
+        "(7,5e8 - 6,957e8) m à 1e5 m/s : {delay_s}"
+    );
+    assert!(w.objects().get(tm[1]).is_none());
+    assert_ne!(w.state_hash(), control.state_hash());
+}
+
+#[test]
+fn the_host_announces_applied_and_skipped_events() {
+    use pandora_world::host::{HostCommand, HostNotice, spawn};
+    use std::time::{Duration, Instant};
+
+    let fx = Fixture::load();
+    let mut w = new_world(&fx, 2, default_policy());
+    let tm = tm_ids(&w);
+    let ok = w
+        .submit(kind("modify-body"), t(1.0), modify_state(tm[0], 0.0))
+        .unwrap();
+    let skipped = w
+        .submit(
+            kind("modify-body"),
+            t(2.0),
+            modify_state(ObjectId(987_654_321), 0.0),
+        )
+        .unwrap();
+    let host = spawn(w, Fixture::load().root, Arc::new(Fixture::load().ds)).unwrap();
+    host.send(HostCommand::SetWarp(5.0 * DAY_S)).unwrap();
+    let begun = Instant::now();
+    let mut seen = Vec::new();
+    while begun.elapsed() < Duration::from_secs(60) {
+        seen.extend(host.notices());
+        let applied = seen
+            .iter()
+            .any(|n| matches!(n, HostNotice::EventApplied(e) if *e == ok));
+        let skipped_seen = seen
+            .iter()
+            .any(|n| matches!(n, HostNotice::EventSkipped { event, .. } if *event == skipped));
+        if applied && skipped_seen {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    host.stop().unwrap();
+    assert!(
+        seen.iter()
+            .any(|n| matches!(n, HostNotice::EventApplied(e) if *e == ok)),
+        "{seen:?}"
+    );
+    let reason = seen
+        .iter()
+        .find_map(|n| match n {
+            HostNotice::EventSkipped {
+                event, key, args, ..
+            } if *event == skipped => Some((key.0.to_string(), args.clone())),
+            _ => None,
+        })
+        .expect("EventSkipped");
+    // Depuis le lot P5b un corps massif est une cible valide : l'événement ignoré vise un objet inconnu.
+    assert_eq!(reason.0, "model-unknown-object");
+    assert!(
+        reason
+            .1
+            .contains(&("object".to_owned(), "987654321".to_owned()))
+    );
+    // L'événement ignoré n'est pas annoncé comme appliqué.
+    assert!(
+        !seen
+            .iter()
+            .any(|n| matches!(n, HostNotice::EventApplied(e) if *e == skipped))
+    );
+}

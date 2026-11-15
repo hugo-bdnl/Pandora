@@ -1,0 +1,2 @@
+lot,agent_principal,appels_agents,appels_outils,builds,builds_echec,defauts_bloquants,defauts_majeurs,defauts_mineurs,jetons_agents,commit,note
+P1,physics-dev,5,~117,~41,7,0,1,7,~875000,3faf87f,"appels : physics-dev x2, reviewer opus + sonnet, astrophysicist ; majeur = CA-23 accélération non démontrée (ouvert) ; builds et appels estimés par l'agent, jetons relevés par le harnais"

@@ -5,3 +5,12 @@
 - [Native platform study + spec 002](project_native_platform_study.md) — D28 dual proto, spec 002 choices, decision grid (IA/IT/IP), owner PC tooling
 - [ADR-0010 Rust + wgpu](project_adr0010_rust_wgpu.md) — accepted 2026-10-20 (D36), tie 80/84, replaced web ADRs, E1.1 entry items
 - [Reuse catalogue + D30b](project_reuse_catalogue.md) — 2026-10-16 lib catalogue, quality-first rule D30b, verified surprises, O1-O4 pending
+- [ADR-0019 test-mass binary](project_adr0019_testmasses_binary.md) — D47 2026-10-28, Proposé: .bin f64 out of git, sample versioned, fallback rule
+- [Plan P5d 2026-11-10](project_p5d_plan.md) — set-fidelity/hôte/app en 5 étapes, STATUS périmé (builtin, Submit), CA-45 en P6
+- [Plan P6 + ADR-0023 2026-11-11](project_p6_plan.md) — ADR-0023 accepté D63, Q1 absorption D62, A1-A5 intégrées
+- [Plan P8 2026-11-13](project_p8_plan.md) — export/import scénario, 4 vagues, Q1 reprise / Q2 amendements A-14 A-19 en attente
+- [Lot U1 livré 2026-11-13](project_u1_plan.md) — caméra produit, amendements A-1..A-3/W-1/W-2 insérés, écarts plan § 10, restes C4
+- [Lot U2 livré 2026-11-14](project_u2_plan.md) — interface à e00a001, ADR-0024 accepté D72 + notes de livraison, A-4..A-9, W-3, W-4 insérés
+- [A0 E1.1 workspace + ADR-0011..0018](project_a0_e1_1.md) — 2026-10-20 crate layout, API contract, 8 ADRs Proposé, P-1 keep ADR-0004
+- [Lot U3 livré 2026-11-15](project_u3_plan.md) — A-20..A-27, W-7/W-8 insérés (contrat rév. 6), état « maintenant » en pause seulement
+- [Lot R3 livré 2026-11-15](project_r3_plan.md) — 482 408 étoiles, stars 0,6 ms au harnais (D81), Hipparcos ESA, NVIDIA à vérifier, A-6 non inséré

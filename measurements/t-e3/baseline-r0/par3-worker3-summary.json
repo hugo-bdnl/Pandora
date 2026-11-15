@@ -1,0 +1,123 @@
+{
+  "label": "stress baseline R0 worker 3 (3 parallel)",
+  "exe": "D:/Projects/Pandora/target-te3/baseline/pandora-lab-r0.exe",
+  "args": [
+    "--scenario",
+    "drawcalls",
+    "--duration-s",
+    "60.0",
+    "--warmup-s",
+    "10.0"
+  ],
+  "n": 8,
+  "stops": 0,
+  "exitCodes": [
+    0
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "exitCode": 0,
+      "timedOut": false,
+      "wallS": 71.05,
+      "firstFrame": 1,
+      "done": 1,
+      "runJson": true,
+      "lastPhaseRunJson": "finish",
+      "frames": 11337,
+      "stderrTail": "",
+      "stopped": false
+    },
+    {
+      "run": 2,
+      "exitCode": 0,
+      "timedOut": false,
+      "wallS": 70.67,
+      "firstFrame": 1,
+      "done": 1,
+      "runJson": true,
+      "lastPhaseRunJson": "finish",
+      "frames": 11436,
+      "stderrTail": "",
+      "stopped": false
+    },
+    {
+      "run": 3,
+      "exitCode": 0,
+      "timedOut": false,
+      "wallS": 71.54,
+      "firstFrame": 1,
+      "done": 1,
+      "runJson": true,
+      "lastPhaseRunJson": "finish",
+      "frames": 4997,
+      "stderrTail": "",
+      "stopped": false
+    },
+    {
+      "run": 4,
+      "exitCode": 0,
+      "timedOut": false,
+      "wallS": 71.08,
+      "firstFrame": 1,
+      "done": 1,
+      "runJson": true,
+      "lastPhaseRunJson": "finish",
+      "frames": 11125,
+      "stderrTail": "",
+      "stopped": false
+    },
+    {
+      "run": 5,
+      "exitCode": 0,
+      "timedOut": false,
+      "wallS": 70.64,
+      "firstFrame": 1,
+      "done": 1,
+      "runJson": true,
+      "lastPhaseRunJson": "finish",
+      "frames": 7983,
+      "stderrTail": "",
+      "stopped": false
+    },
+    {
+      "run": 6,
+      "exitCode": 0,
+      "timedOut": false,
+      "wallS": 70.66,
+      "firstFrame": 1,
+      "done": 1,
+      "runJson": true,
+      "lastPhaseRunJson": "finish",
+      "frames": 7731,
+      "stderrTail": "",
+      "stopped": false
+    },
+    {
+      "run": 7,
+      "exitCode": 0,
+      "timedOut": false,
+      "wallS": 70.64,
+      "firstFrame": 1,
+      "done": 1,
+      "runJson": true,
+      "lastPhaseRunJson": "finish",
+      "frames": 10825,
+      "stderrTail": "",
+      "stopped": false
+    },
+    {
+      "run": 8,
+      "exitCode": 0,
+      "timedOut": false,
+      "wallS": 70.63,
+      "firstFrame": 1,
+      "done": 1,
+      "runJson": true,
+      "lastPhaseRunJson": "finish",
+      "frames": 11454,
+      "stderrTail": "",
+      "stopped": false
+    }
+  ]
+}

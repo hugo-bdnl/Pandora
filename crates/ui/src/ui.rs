@@ -1,0 +1,444 @@
+//! Point d'entrée de l'UI : `Ui::frame` (lots U2 à U4). Lot U2e : assemblage des panneaux (plan U2 § 2.1).
+
+use egui_commonmark::CommonMarkCache;
+use pandora_data::StarRecord;
+use pandora_events::{EventLog, Report};
+use pandora_i18n::keys::ui;
+use pandora_i18n::{Catalog, Lang};
+use pandora_model::{
+    CategoryRegistry, EventId, MessageKey, ObjectStore, Region, SelectedState, Selection,
+    SourceTable,
+};
+use pandora_navigation::CameraModeRequest;
+
+use crate::command::{ScaleMode, UiCommand};
+use crate::event_index::EventIndex;
+use crate::events_view::{DateInput, EventLimits, EventStatusesView, SpawnPreset};
+use crate::panels::event_form::{self, FormState};
+use crate::panels::events::{self, EventsPanelState};
+use crate::panels::impact_report::{self, ReportsState};
+use crate::panels::search::{self, SearchCache};
+use crate::panels::view as panel_view;
+use crate::panels::{credits, inspector, notices, time};
+
+/// Étoile sélectionnée : source via `record.source` (EF-44).
+#[derive(Debug, Clone, Copy)]
+pub struct StarView<'a> {
+    pub record: &'a StarRecord,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NoticeSeverity {
+    Info,
+    Warning,
+    Error,
+}
+
+/// Construit par `app` depuis `HostNotice`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HostNoticeView {
+    pub key: MessageKey,
+    pub args: Vec<(String, String)>,
+    pub severity: NoticeSeverity,
+    pub report: Option<Report>,
+    /// A-22 : événement qui a produit la notice (`Report`, `EventApplied`, `EventSkipped`), sinon `None`.
+    pub event: Option<EventId>,
+}
+
+/// Date civile UTC (A-5), convertie par `app` (`world::tdb_s_to_utc`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UtcView {
+    pub year: i32,
+    pub month: u8,
+    pub day: u8,
+    pub hour: u8,
+    pub minute: u8,
+    pub second: f64,
+}
+
+pub struct UiView<'a> {
+    pub objects: &'a ObjectStore,
+    pub regions: &'a [Region],
+    pub sources: &'a SourceTable,
+    pub categories: &'a CategoryRegistry,
+    pub t_tdb_s: f64,
+    pub warp_s_per_s: f64,
+    pub paused: bool,
+    pub scale_mode: ScaleMode,
+    pub camera_mode: CameraModeRequest,
+    pub selected: Option<Selection>,
+    pub selected_state: Option<&'a SelectedState>,
+    pub selected_star: Option<StarView<'a>>,
+    pub notices: &'a [HostNoticeView],
+    pub credits_markdown: &'a str,
+    /// `HostHandle::earliest_tdb_s` : plus ancien instant de `Rewind`.
+    pub earliest_tdb_s: f64,
+    /// Instant présenté borné par l'hôte (simulation en retard).
+    pub clamped: bool,
+    /// Dernier `Progress`, `None` hors recalcul.
+    pub replay_fraction: Option<f64>,
+    /// `state_of` : état à la date présentée (`true`) ou dernier publié.
+    pub selected_state_exact: bool,
+    /// Conversion TDB vers UTC fournie par `app`.
+    pub utc_of: fn(f64) -> Option<UtcView>,
+    /// `G` (m3 kg-1 s-2) : masse = GM / G.
+    pub g_m3_per_kg_s2: f64,
+    /// A-21 : journal des événements (`HostHandle::events().log`).
+    pub event_log: &'a EventLog,
+    /// A-21 : curseur du journal et événements ignorés.
+    pub event_statuses: &'a EventStatusesView,
+    /// A-21 : bornes des formulaires.
+    pub event_limits: &'a EventLimits,
+    /// A-21 : un préréglage par type de corps créé.
+    pub spawn_presets: &'a [SpawnPreset],
+    /// A-21 : lecture d'une date UTC saisie, mêmes règles que `JumpUtc` (fournie par `app`).
+    pub tdb_of_text: fn(&str) -> DateInput,
+}
+
+/// Marge entre un panneau et le bord de la fenêtre, points.
+const MARGIN: f32 = 8.0;
+/// Hauteur réservée à la barre du haut, sous laquelle viennent les notices et le panneau du corps, points.
+const TOP_BAR_HEIGHT: f32 = 44.0;
+/// Largeur maximale du bandeau des notices, points.
+const NOTICES_MAX_WIDTH: f32 = 640.0;
+const INSPECTOR_WIDTH: f32 = 360.0;
+/// Espace vertical laissé libre sous le panneau du corps (barre du temps), points.
+const INSPECTOR_BOTTOM_RESERVE: f32 = 190.0;
+const INSPECTOR_MIN_HEIGHT: f32 = 120.0;
+/// Part de la hauteur de la fenêtre que le bandeau des notices peut occuper.
+const NOTICES_HEIGHT_SHARE: f32 = 0.4;
+
+/// Plus petite largeur utile du bandeau, points.
+const NOTICES_MIN_WIDTH: f32 = 240.0;
+
+/// Place du bandeau : bord gauche et largeur, points.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct NoticesPlacement {
+    pub left: f32,
+    pub width: f32,
+}
+
+/// Surcroît d'un cadre de panneau (marge intérieure et trait de chaque côté), points : la largeur d'un panneau
+/// désigne son contenu.
+const FRAME_PAD: f32 = 16.0;
+
+/// Le bandeau se centre dans l'espace laissé libre entre le panneau des événements (à gauche, s'il est ouvert) et
+/// l'inspecteur (à droite, si un objet est sélectionné), de `NOTICES_MAX_WIDTH` au plus : il ne passe sous aucun des
+/// deux. `left` et `width` désignent le contenu du bandeau ; son cadre déborde de `FRAME_PAD / 2` de chaque côté.
+pub(crate) fn notices_placement(
+    screen_width: f32,
+    events_open: bool,
+    inspector_open: bool,
+) -> NoticesPlacement {
+    let left_edge = if events_open {
+        2.0 * MARGIN + events::PANEL_WIDTH + FRAME_PAD
+    } else {
+        0.0
+    };
+    let right_edge = if inspector_open {
+        2.0 * MARGIN + INSPECTOR_WIDTH + FRAME_PAD
+    } else {
+        0.0
+    };
+    let free = (screen_width - left_edge - right_edge).max(NOTICES_MIN_WIDTH + FRAME_PAD);
+    let width = (free - FRAME_PAD).min(NOTICES_MAX_WIDTH);
+    NoticesPlacement {
+        left: left_edge + (free - width - FRAME_PAD) / 2.0,
+        width,
+    }
+}
+
+/// `Catalog`, état des panneaux (plan U2 § 2.1). Valeurs remplacées, jamais mutées en place, sauf l'état egui.
+pub struct Ui {
+    catalog: Catalog,
+    search_query: String,
+    search_cache: SearchCache,
+    date_text: String,
+    dismissed: Vec<HostNoticeView>,
+    /// Âge des notices `Info` affichées : elles se ferment seules après `notices::INFO_LIFETIME_S`.
+    info_clock: notices::InfoClock,
+    credits_open: bool,
+    credits_cache: CommonMarkCache,
+    events_panel: EventsPanelState,
+    form: FormState,
+    reports: ReportsState,
+    /// Index partagé du journal (M1) : reconstruit une fois par changement du journal.
+    events: EventIndex,
+}
+
+/// Dessine `add` dans un cadre flottant ancré au bord de la fenêtre.
+fn framed<R>(
+    ctx: &egui::Context,
+    id: &str,
+    anchor: egui::Align2,
+    offset: [f32; 2],
+    add: impl FnOnce(&mut egui::Ui) -> R,
+) -> R {
+    egui::Area::new(egui::Id::new(id))
+        .anchor(anchor, offset)
+        .movable(false)
+        .order(egui::Order::Foreground)
+        .show(ctx, |ui| {
+            egui::Frame::window(ui.style()).show(ui, add).inner
+        })
+        .inner
+}
+
+impl Ui {
+    pub fn new(catalog: Catalog) -> Self {
+        Self {
+            catalog,
+            search_query: String::new(),
+            search_cache: SearchCache::new(),
+            date_text: String::new(),
+            dismissed: Vec::new(),
+            info_clock: notices::InfoClock::default(),
+            credits_open: false,
+            credits_cache: CommonMarkCache::default(),
+            events_panel: EventsPanelState::default(),
+            form: FormState::default(),
+            reports: ReportsState::default(),
+            events: EventIndex::default(),
+        }
+    }
+
+    /// Nombre de reconstructions de l'index partagé du journal depuis la création (test M1).
+    pub fn event_index_builds(&self) -> u32 {
+        self.events.builds()
+    }
+
+    /// Texte du champ de recherche (conservé à la bascule de langue).
+    pub fn search_text(&self) -> &str {
+        &self.search_query
+    }
+
+    /// Langue courante du catalogue.
+    pub fn lang(&self) -> Lang {
+        self.catalog.lang()
+    }
+
+    /// Une image d'interface : dessine les panneaux de `view` et rend les commandes de l'utilisateur, que l'hôte
+    /// applique à l'image suivante.
+    pub fn frame(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
+        self.search_cache = std::mem::take(&mut self.search_cache).refreshed(
+            view.objects,
+            view.categories,
+            &self.catalog,
+        );
+        self.dismissed = notices::prune(&self.dismissed, view.notices);
+        // U3f : les rapports sont rangés et annoncés avant le journal, qui n'offre « Voir le rapport » que pour eux.
+        self.events = std::mem::take(&mut self.events).refreshed(view.event_log);
+        self.reports.update(view, &self.events);
+        events::publish_report_ids(ctx, self.reports.released_ids(view, &self.events));
+        let mut commands = self.top_bar(ctx, view);
+        commands.extend(self.notices_panel(ctx, view));
+        commands.extend(self.inspector_panel(ctx, view));
+        commands.extend(self.time_panel(ctx, view));
+        commands.extend(self.view_panel(ctx, view));
+        commands.extend(events::show(
+            ctx,
+            &mut self.events_panel,
+            view,
+            &self.catalog,
+        ));
+        // D76 : une action de l'utilisateur sur le temps retire la reprise automatique du formulaire.
+        self.form.note_time_commands(&commands);
+        self.form.track_watches(view, &self.events);
+        commands.extend(event_form::show(ctx, &mut self.form, view, &self.catalog));
+        // Q4 : pause quand la date affichée atteint l'impact d'un corps créé avec la case cochée.
+        commands.extend(
+            self.reports
+                .pause_at_impact(self.form.impact_watches(), view),
+        );
+        // EF-20 : un objet qui a quitté `ObjectStore` n'est plus sélectionné.
+        if inspector::selection_is_stale(view) {
+            commands.push(UiCommand::Select(None));
+        }
+        commands.extend(impact_report::show(
+            ctx,
+            &mut self.reports,
+            view,
+            &self.events,
+            &self.catalog,
+        ));
+        if self.credits_open {
+            credits::show(
+                ctx,
+                &mut self.credits_open,
+                view.credits_markdown,
+                &mut self.credits_cache,
+                &self.catalog,
+            );
+        }
+        self.retire_stale_confirmations(&commands, view);
+        commands
+    }
+
+    /// D57 : un saut ou un retour arrière émis rend obsolètes les confirmations en attente (elles visaient une
+    /// date que l'utilisateur a depuis quittée) : leurs notices sont fermées. Une notice de refus identique arrivée
+    /// ensuite reste visible (la fermeture ne masque que les occurrences déjà présentes).
+    fn retire_stale_confirmations(&mut self, commands: &[UiCommand], view: &UiView<'_>) {
+        let retired = notices::retired_by(commands, view.notices, &self.dismissed);
+        self.dismissed.extend(retired);
+    }
+
+    /// Recherche à gauche ; langue et crédits à droite.
+    fn top_bar(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
+        let mut commands = framed(
+            ctx,
+            "ui-search",
+            egui::Align2::LEFT_TOP,
+            [MARGIN, MARGIN],
+            |ui| {
+                search::show(
+                    ui,
+                    &mut self.search_query,
+                    &self.search_cache,
+                    view.objects,
+                    &self.catalog,
+                )
+            },
+        );
+        let lang_before = self.catalog.lang();
+        let mut open_credits = false;
+        let mut chosen = None;
+        framed(
+            ctx,
+            "ui-top-right",
+            egui::Align2::RIGHT_TOP,
+            [-MARGIN, MARGIN],
+            |ui| {
+                ui.horizontal(|ui| {
+                    events::top_button(ui, &mut self.events_panel, &self.catalog);
+                    for (lang, key) in [(Lang::En, ui::LANG_EN), (Lang::Fr, ui::LANG_FR)] {
+                        let button = ui
+                            .selectable_label(lang_before == lang, self.catalog.tr(key, &[]))
+                            .on_hover_text(self.catalog.tr(ui::LANG_HINT, &[]));
+                        if button.clicked() && lang_before != lang {
+                            chosen = Some(lang);
+                        }
+                    }
+                    ui.separator();
+                    open_credits = ui
+                        .button(self.catalog.tr(ui::CREDITS_BUTTON, &[]))
+                        .clicked();
+                });
+            },
+        );
+        if let Some(lang) = chosen {
+            // Bascule à chaud : mêmes paquets Fluent, autre langue ; l'état des panneaux survit.
+            self.catalog = self.catalog.with_lang(lang);
+            commands.push(UiCommand::SetLang(lang));
+        }
+        self.credits_open = self.credits_open || open_credits;
+        commands
+    }
+
+    fn notices_panel(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
+        let rows = notices::rows_indexed(view, &self.events, &self.dismissed, &self.catalog);
+        let now_s = ctx.input(|i| i.time);
+        let (clock, expired) = self.info_clock.advanced(&rows, now_s);
+        self.info_clock = clock;
+        if let Some(wait_s) = self.info_clock.next_expiry_in_s(now_s) {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait_s.max(0.05)));
+        }
+        let rows: Vec<_> = rows
+            .into_iter()
+            .filter(|r| !expired.iter().any(|e| r.members.contains(e)))
+            .collect();
+        self.dismissed.extend(expired);
+        if rows.is_empty() {
+            return Vec::new();
+        }
+        let placement = notices_placement(
+            ctx.content_rect().width(),
+            self.events_panel.is_open(),
+            view.selected.is_some(),
+        );
+        let out = framed(
+            ctx,
+            "ui-notices",
+            egui::Align2::LEFT_TOP,
+            [placement.left, TOP_BAR_HEIGHT + MARGIN],
+            |ui| {
+                ui.set_width(placement.width);
+                egui::ScrollArea::vertical()
+                    .max_height(ctx.content_rect().height() * NOTICES_HEIGHT_SHARE)
+                    .show(ui, |ui| notices::show(ui, &rows, &self.catalog))
+                    .inner
+            },
+        );
+        self.dismissed.extend(out.dismissed);
+        out.commands
+    }
+
+    fn inspector_panel(&self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
+        let Some(model) = inspector::rows(view, &self.catalog) else {
+            return Vec::new();
+        };
+        let height =
+            (ctx.content_rect().height() - INSPECTOR_BOTTOM_RESERVE).max(INSPECTOR_MIN_HEIGHT);
+        framed(
+            ctx,
+            "ui-inspector",
+            egui::Align2::RIGHT_TOP,
+            [-MARGIN, TOP_BAR_HEIGHT + MARGIN],
+            |ui| {
+                ui.set_width(INSPECTOR_WIDTH);
+                egui::ScrollArea::vertical()
+                    .max_height(height)
+                    .show(ui, |ui| inspector::show(ui, &model))
+                    .inner
+            },
+        )
+    }
+
+    fn time_panel(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
+        let model = time::model(view, &self.catalog);
+        framed(
+            ctx,
+            "ui-time",
+            egui::Align2::CENTER_BOTTOM,
+            [0.0, -MARGIN],
+            |ui| {
+                time::show(
+                    ui,
+                    &model,
+                    view.warp_s_per_s,
+                    &mut self.date_text,
+                    &self.catalog,
+                )
+            },
+        )
+    }
+
+    fn view_panel(&self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
+        let model = panel_view::model(view, &self.catalog);
+        framed(
+            ctx,
+            "ui-view",
+            egui::Align2::LEFT_BOTTOM,
+            [MARGIN, -MARGIN],
+            |ui| panel_view::show(ui, &model),
+        )
+    }
+}
+
+#[cfg(test)]
+mod placement_tests {
+    use super::*;
+
+    #[test]
+    fn the_banner_clears_the_events_panel_and_the_inspector() {
+        // 1552 px, panneau des événements ouvert, objet sélectionné : ni sous l'un ni sous l'autre.
+        let p = notices_placement(1552.0, true, true);
+        let outer_left = p.left;
+        let outer_right = p.left + p.width + FRAME_PAD;
+        assert!(outer_left >= MARGIN + events::PANEL_WIDTH + FRAME_PAD);
+        assert!(outer_right <= 1552.0 - (MARGIN + INSPECTOR_WIDTH + FRAME_PAD));
+        // Rien d'ouvert : centré, 640 au plus.
+        let p = notices_placement(1920.0, false, false);
+        assert_eq!(p.width, NOTICES_MAX_WIDTH);
+        assert_eq!(p.left, (1920.0 - NOTICES_MAX_WIDTH - FRAME_PAD) / 2.0);
+    }
+}

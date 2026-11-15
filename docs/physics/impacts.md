@@ -1,6 +1,7 @@
 # Impacts et conséquences
 
-_Version : 2026-10-11. Décision d'entrée (non rediscutée) : la **dynamique** fusionne toujours les deux corps (masse et
+_Version : 2026-10-11, complété le 2026-11-11 et le 2026-11-15 (préréglages U3, dernière section) (lot P6 : rôles survivant / cible des lois, masse d'impact d'une
+masse-test, règle de Roche sans état ; questions A2, A3, A5). Décision d'entrée (non rediscutée) : la **dynamique** fusionne toujours les deux corps (masse et
 quantité de mouvement conservées) ; énergie, cratère, régime et débris sont des **estimations affichées**, sans effet sur
 la dynamique en R1._
 
@@ -11,7 +12,8 @@ masse du corps fusionné reste `m_1 + m_2` même si l'estimation de débris est 
 ## Paramètres d'entrée
 
 Évalués à l'instant de contact `t_c` ([modele-dynamique.md](modele-dynamique.md#détection-de-collision-continue-ef-24)).
-Cible `t` = corps le plus massif, projectile `p` = l'autre (à masses égales : plus petit `bodyId` = cible).
+Dans les lois de ce fichier, la cible `t` est le corps le plus massif et le projectile `p` l'autre. Ce rôle peut
+différer du corps qui **subsiste** après la fusion : voir [§ Rôles et masse d'impact](#rôles-et-masse-dimpact-lot-p6-questions-a3-et-a5).
 
 | Grandeur | Définition |
 |---|---|
@@ -25,6 +27,62 @@ Cible `t` = corps le plus massif, projectile `p` = l'autre (à masses égales : 
 | `b` (L&S) | paramètre d'impact : `b = |v̂_rel × n̂|` = sin de l'angle entre la ligne des centres et la vitesse (0 = frontal). Relation : `b = cos θ_C` |
 | `g_t` | `μ_t / R_t²` |
 | `M_tot, μ_red, γ` | `m_t + m_p` ; `m_t m_p / M_tot` ; `γ = m_p / m_t` |
+
+## Rôles et masse d'impact (lot P6, questions A3 et A5)
+
+_2026-11-11._
+
+### Deux rôles distincts (A3) : **confirmé avec modification**
+
+La préséance du plan (primaire, puis massif devant masse-test, puis μ le plus grand, puis plus petit `ObjectId`) est
+juste pour le corps qui **subsiste**. Elle ne convient pas aux lois d'estimation quand le corps qui subsiste est le
+moins massif. On sépare donc les deux rôles :
+
+| Rôle | Règle | Sert à |
+|---|---|---|
+| **Survivant** | (1) le primaire de la région s'il est l'un des deux ; (2) sinon le corps massif face à une masse-test ; (3) sinon le μ le plus grand ; (4) sinon le plus petit `ObjectId` | Identité, catégorie, texture et règle de rayon du corps fusionné ([§ Fusion parfaite](#fusion-parfaite-ef-25)) ; `RemoveObject` de l'autre ; « cible » de l'événement `impact` (`Payload.target`) |
+| **Cible des lois** `t` | le corps de plus grande masse d'impact (μ, masse-test : [A5](#masse-dimpact-dune-masse-test-a5--confirmé-avec-modification)) ; à égalité, le survivant | `γ = m_p/m_t ≤ 1`, cratère (EF-27), régime et débris (EF-28, EF-29), `g_t`, densité de surface, matériau `c*`, mentions « cible glacée », « sans surface solide », « atmosphère non modélisée » |
+
+Justification :
+- (1) le primaire garde l'indice 0, son identité et le terme 1PN (règle 3 du primaire, [modele-dynamique.md](modele-dynamique.md)).
+- (2) une masse-test n'a pas de gravité et n'est jamais promue en corps massif (EF-03, D55). Si elle survivait,
+  la masse du corps massif absorbé sortirait du champ : la quantité de mouvement du champ massif ne serait plus
+  conservée (EF-25).
+- (3) et (4) reprennent la convention de ce fichier et assurent le déterminisme.
+- Les lois de L&S 2012 sont calibrées pour `γ` de 1:1 à ~1:45 000 ([§ Régime](#régime-de-collision-ef-28)), donc `m_t ≥ m_p`. Collins et al.
+  2005 décrivent un petit projectile qui creuse la surface d'une grande cible.
+- `Q_diss = ½ μ_red V_i²`, le potentiel mutuel `G m_t m_p/(R_t + R_p)` et `ΔL = μ_red (r_p − r_t) × (v_p − v_t)` ne
+  changent pas si l'on échange les rôles (μ_red est symétrique ; le produit vectoriel change deux fois de signe).
+  L'ordre n'affecte donc que le cratère, le régime et les débris.
+
+**Masse-test plus lourde qu'un corps massif** (D55 : jusqu'à 10³³ kg, sans gravité). Le corps massif survit et
+garde son identité, avec `μ = μ_massif + μ_masse-test` (EF-25 : formules symétriques). Les lois prennent la masse-test
+comme cible `t`. Son rayon doit être connu, sinon le cratère est sans objet. Sa densité de surface est sa densité
+moyenne `m/(4/3 π R³)`. Le rapport porte la mention `impact-survivor-lighter` (« le corps qui subsiste est le moins
+massif »). Si la fusion sort des bornes de la catégorie du survivant, on applique l'absorption du § 3.3 du plan P6, et
+c'est inchangé. Sans masse connue (Q1), le survivant est le corps massif et les lois sont sans objet : seules la
+vitesse et l'angle sont donnés.
+
+### Masse d'impact d'une masse-test (A5) : **confirmé avec modification**
+
+| Ordre | Règle | Source de la valeur |
+|---|---|---|
+| 1 | `μ_p = gm` si `gm > 0` | GM de [SBDB] dans l'index (ex. 433 Eros : 446 300 m³ s⁻², seul de l'échantillon), ou GM d'un événement |
+| 2 | sinon `μ_p = G × mass` si `mass > 0`, avec `G = 6,674 30 × 10⁻¹¹` (CODATA 2022, [constantes.md](constantes.md#constantes-fondamentales)) | masse saisie (`spawn-body`, `modify-body`), ou diamètre et densité de [SBDB] (§ 2.2 de [masses-tests-donnees.md](masses-tests-donnees.md#22-masse-dune-masse-test-impacts-seulement-ef-25), cas 2) |
+| 3 | sinon : masse **inconnue**, absorption sans transfert (Q1) | — |
+
+- `gm = 0` est admis par les bornes pour une masse-test ([modele-dynamique.md](modele-dynamique.md#bornes-physiques-des-saisies)) et signifie « inconnu ».
+- On préfère GM à `G × m` parce que GM est la grandeur que la dynamique mesure (sondes, rencontres). Passer par `m`
+  ajouterait l'incertitude de `G`, 2,2 × 10⁻⁵ en relatif ([constantes.md](constantes.md#constantes-fondamentales)). L'incertitude propre
+  d'un GM de [SBDB] varie selon l'objet ; elle n'est pas relue ici.
+- **Modification exigée : un seul couple cohérent dans le magasin.** Sans elle, la règle 1 ignorerait en silence une
+  masse saisie par l'utilisateur sur un objet qui a déjà un GM (Eros : `modify-body` `mass` = 10²⁰ kg n'aurait aucun
+  effet sur l'impact). Règle : sur une masse-test, `modify-body` qui écrit `mass` écrit aussi `gm = G m`, et
+  inversement (`mass = gm / G`) ; `mass` et `gm` ensemble sont refusés, comme pour un corps massif. `spawn-body` écrit
+  déjà les deux. Invariant testable : si les deux existent, `|gm − G mass| ≤ 4 ε gm` (ε = 2⁻⁵², un produit arrondi).
+- Masse estimée (cas 3 du § 2.2, point O-3 non sourcé) : aucune n'existe aujourd'hui. Si une masse de provenance
+  `Estimated` apparaît, elle suit la règle 2 et le rapport porte la mention « estimation ».
+- La même `μ_p` sert à la fusion (EF-25), aux lois et à la limite de Roche (`μ_S`, [§ Limite de Roche](#limite-de-roche-ef-29b)).
 
 ## Fusion parfaite (EF-25)
 
@@ -204,6 +262,47 @@ $$a_{\text{fluide}} \approx 2{,}456\, R_P \left(\frac{\rho_P}{\rho_S}\right)^{1/
 - Domaine : les petits corps cohésifs (roche monolithique) résistent aux marées bien en deçà de `a_fluide` ; un filtrage
   par taille (Holsapple & Michel 2006, Icarus 183:331, **NON VÉRIFIÉ**) est possible mais non retenu en R1.
 
+### Règle sans état (lot P6, question A2, 2026-11-11) : **confirmé avec modification**
+
+La règle « A » d'ADR-0023 est retenue : aucun état par paire, un avertissement par entrée, réarmé à la sortie. Trois
+précisions et une extension :
+
+**Forme en GM** (vérifiée par le calcul). Avec des densités moyennes `ρ = 3μ/(4π G R³)`, on a
+`(ρ_P/ρ_S)^{1/3} = (μ_P/μ_S)^{1/3} R_S/R_P`, donc
+
+$$a_{\text{fluide}} = 2{,}456\, R_P \left(\frac{\rho_P}{\rho_S}\right)^{1/3} = 2{,}456\, R_S \left(\frac{\mu_P}{\mu_S}\right)^{1/3}.$$
+
+`G` disparaît : on n'utilise que des GM. Valeurs de test, calculées avec les GM et rayons de [constantes.md](constantes.md) et
+`G` CODATA 2022 : Lune/Terre 18 485,28 km ; Terre/Soleil 1 084 495,7 km ; masse-test R = 1 km, ρ = 3000 kg m⁻³
+(`μ_S` = 838,717 m³ s⁻²) autour de la Terre : **19 166,19 km** (validation.md : 19 166 km).
+
+| # | Règle |
+|---|---|
+| R-1 Paire éligible | Rayons > 0 et GM > 0 des deux corps. Masse-test : `μ_S` = masse d'impact ([A5](#masse-dimpact-dune-masse-test-a5--confirmé-avec-modification)) ; sans rayon ou sans masse connue, **aucune limite**. `P` = le corps massif face à une masse-test (une masse-test est toujours `S`) ; entre deux corps massifs, `P` = le μ le plus grand. Éligible si `μ_S ≤ 0,1 μ_P` (R1 ci-dessus). Une masse-test plus lourde que `0,1 μ_P` n'a pas de limite : sa gravité n'est pas simulée et la formule suppose `m_S ≪ m_P` |
+| R-2 Entrée | (a) passage de `d > a_fluide` à `d ≤ a_fluide` dans un pas ou sous-pas **avant** ; (b) **extension** : à `t_e` d'un événement qui crée `P` ou `S`, change l'état, le GM ou le rayon de `P` ou de `S`, si la paire est sous `a_fluide` recalculée avec les nouvelles valeurs. La reconstruction des masses-tests après un événement massif (`rebuild_for_field`) n'est pas une entrée, sauf pour les paires où le corps modifié est `P` (cas (b)) |
+| R-3 Contact prévu | Contact prévu **si et seulement si** `r·v < 0` (approche) **et** `q ≤ R_P + R_S`, avec `r`, `v` l'état relatif de `S` par rapport à `P` et `q` le périastre osculateur à deux corps sous **`μ_rel = μ_P + μ_S,dyn`** : `μ_S,dyn = μ_S` si `S` est massif, **0 si `S` est une masse-test** (elle ne tire pas sur `P` dans la simulation) |
+| R-4 Sortie | Contact prévu : aucun avertissement ; le rapport d'impact porte `impact-tidal-disruption-not-simulated` (si `roche_applies` et `a_fluide > R_t + R_p`). Sinon : un avertissement `tidal-warning`. Réarmement quand `d > a_fluide` |
+
+Raison de R-3 « approche » : un objet créé ou déplacé dans la zone en s'éloignant de `P`, avec un périastre
+osculateur passé sous la surface, ne touchera pas `P` sur cette branche. Sans cette condition, il ne recevrait aucun
+avertissement.
+Raison de R-2 (b) : une augmentation de masse de `P` peut placer un satellite sous sa limite (Lune : `a_fluide`
+dépasse 384 400 km pour `μ_Terre × 9 000`, calcul `(384 400 / 18 485,28)³` ≈ 8 993). C'est un scénario « et si »
+attendu, que la règle « créé ou déplacé » seule laissait muet.
+
+**Domaine de la prédiction à deux corps.** La prédiction de `q` ignore l'attraction des autres corps sur la branche
+entrante. L'erreur relative est de l'ordre du rapport des accélérations de marée et centrale, `~3 (a_fluide / R_H,P)³`
+(estimation, ordre de grandeur, **non mesurée**), avec `R_H,P` le rayon de Hill de `P` autour de son propre attracteur.
+Valeurs R1 (calcul) : Lune avec une masse-test de 3000 kg m⁻³, `a_fluide` = 4 424 km et `R_H` = 61 524 km (rapport
+0,072, erreur ~10⁻³, soit ~4 km sur `q`) ; Terre, 19 166 km contre 1 496 559 km (0,013) ; autour du Soleil, la
+prédiction n'est limitée que par les planètes. Une paire avec `|q − (R_P + R_S)|` sous cette erreur peut être mal
+classée : avertissement suivi d'un impact (les deux sont émis), ou impact prévu qui n'a pas lieu (aucun avertissement
+pour ce survol). Ce cas est accepté en R1.
+
+**Ce que la règle ignore** : la rupture elle-même (aucun fragment), la cohésion (avertissement aussi pour un monolithe
+de 1 m en orbite basse, sous 19 166 km), la rotation et la forme des corps, l'écart à `m_S ≪ m_P` jusqu'à
+`μ_S = 0,1 μ_P`.
+
 ## Cas de référence chiffrés
 
 Calculés le 2026-10-11 avec les formules de ce fichier (implémentation de référence de l'astrophysicist, Python), pour
@@ -211,9 +310,23 @@ les tests unitaires de bout en bout. Tolérance : 10⁻⁶ relatif sur les grand
 
 | Cas | Entrées | Résultats |
 |---|---|---|
-| A — démo EF-30 | Météore pierreux R_p = 10 m, ρ_p = 3000 kg m⁻³ (m_p = 1,2566 × 10⁷ kg), Lune (μ, R de [constantes.md](constantes.md), ρ_t = 3343,88), V_i = 20 km s⁻¹, θ_C = 45° (b = 0,7071) | `Q_diss` = 2,5133 × 10¹⁵ J (600,7 kt TNT) ; g = 1,6242 m s⁻² ; D_c = 19,33 km ; D_tc = 724,2 m ; D_fr = 905,3 m (simple) ; V_tc = 5,274 × 10⁷ m³ ; M_ej = 1,763 × 10¹¹ kg ; régime : accrétion partielle (cratérisation) ; V'_esc = 2375,7 m s⁻¹ ; c* = 1,9 ; M_deb ≈ 0 |
+| A — démo EF-30 | Météore pierreux R_p = 10 m, ρ_p = 3000 kg m⁻³ (m_p = 1,2566 × 10⁷ kg), Lune (μ, R de [constantes.md](constantes.md), ρ_t = 3343,88), V_i = 20 km s⁻¹, θ_C = 45° (b = 0,7071) | `Q_diss` = 2,5133 × 10¹⁵ J (600,7 kt TNT) ; g = 1,6242 m s⁻² ; D_c = 19,35 km (3,2 km × 9,82 / 1,6242, corrigé le 2026-11-11 : 19,33 venait de g_Terre = 9,81) ; D_tc = 724,2 m ; D_fr = 905,3 m (simple) ; V_tc = 5,274 × 10⁷ m³ ; M_ej = 1,763 × 10¹¹ kg ; régime : accrétion partielle (cratérisation) ; V'_esc = 2375,7 m s⁻¹ ; c* = 1,9 ; M_deb ≈ 0 |
 | B | Corps de GM Mars-système sur la Terre, R_p = 3389,5 km, V_i = 1,1 × √(2G M_tot/(R_t+R_p)) = 10 461,7 m s⁻¹, b = 0,7 | α = 0,3985 ; b_crit = 0,6527 ; V'_esc = 11 343,6 m s⁻¹ → fusion parfaite |
 | C | Corps de GM Vesta (R = 261,385 km) sur Cérès, frontal, V_i = 5 km s⁻¹ | c* = 5 ; Q'*_RD = 4,969 × 10⁵ J kg⁻¹ ; V_ero = 1592,6 m s⁻¹ ; V_sc = 3248,5 m s⁻¹ → super-catastrophique ; M_lr/M_tot = 0,02742 |
 | C' | Idem à 0,5 km s⁻¹ | V'_esc = 560,1 m s⁻¹ → fusion parfaite |
 
 Pour ces cas, G = 6,674 30 × 10⁻¹¹ et les GM et rayons de [constantes.md](constantes.md) (Lune : μ = 4,902 800 118 × 10¹²).
+
+## Préréglages de l'interface (lot U3, relu le 2026-11-15)
+
+Les préréglages du formulaire « Créer un corps » sont des valeurs de départ modifiables, pas des données d'objets réels.
+
+| Type | Valeurs | Masse | Source et plausibilité |
+|---|---|---|---|
+| Météore | R = 10 m, ρ = 3 000 kg m⁻³ | 1,2566 × 10⁷ kg (masse-test) | Cas A ci-dessus (démo EF-30) |
+| Astéroïde | R = 1 km, ρ = 3 000 kg m⁻³ | 1,2566 × 10¹³ kg, μ = 838,717 m³ s⁻² (masse-test, sous 10¹⁶ kg) | Valeur de test de la [§ Limite de Roche](#limite-de-roche-ef-29b) (19 166 km autour de la Terre). **Plausibilité** : densité moyenne des astéroïdes de type S, Carry, B. 2012, « Density of asteroids », Planet. Space Sci. 73, 98, arXiv:1203.4336, Table 3 (relue le 2026-11-15) : **2,72 ± 0,54 g cm⁻³** (11 estimations de précision ≤ 20 %) ; 3 000 kg m⁻³ est à +0,5 σ, une roche compacte. Un type C est bien moins dense (1,33 ± 0,58 g cm⁻³, même table), un petit agrégat aussi (Itokawa : 1,91 ± 0,21 g cm⁻³, Table 1) |
+
+**Validé** : R = 1 km et ρ = 3 000 kg m⁻³ restent le préréglage « astéroïde ». La colonne « source » du plan U3 doit
+citer Carry 2012 pour la densité, en plus de la valeur de test : une valeur de test n'est pas, à elle seule, une
+justification physique. Garder la même densité que le météore rend les deux préréglages comparables (même matériau,
+taille × 100).

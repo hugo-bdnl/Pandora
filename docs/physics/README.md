@@ -11,11 +11,17 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | Fichier | Contenu |
 |---|---|
 | [README.md](README.md) | Unités, repères, échelles de temps, conventions, traçabilité EF/ENF, points ouverts |
-| [constantes.md](constantes.md) | Constantes fondamentales, paramètres des 14 corps R1 (GM, rayons, densités), sources et incertitudes |
+| [constantes.md](constantes.md) | Constantes fondamentales, paramètres des 14 corps R1 (GM, rayons, densités), position galactique et magnitudes du Soleil (ENF-21, CA-62), sources et incertitudes |
 | [modele-dynamique.md](modele-dynamique.md) | Équations du mouvement, terme 1PN, réglages IAS15, détection de collision, application des événements, tir visé |
+| [precision-annoncee.md](precision-annoncee.md) | **Précision annoncée du produit (D59)** : texte à citer par l'interface et la documentation utilisateur, chiffres mesurés, référence, limite sur les comètes |
 | [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md) | Masses-tests à pas découplés (D21) : blocs dyadiques, `dt_max`, limiteur de rencontre, points de synchronisation, pistes de réduction du coût |
+| [evenements-corps-massifs.md](evenements-corps-massifs.md) | Modification et retrait d'un corps massif (P5b) : procédure à `t_e`, repère sans recentrage, bilans, cas limites, Soleil retiré, `dt_max` après événement, prédicteurs, tests d'acceptation, `TOL-49` à `TOL-53` |
 | [impacts.md](impacts.md) | Fusion, bilan d'énergie, cratère (Collins et al. 2005), régimes (Leinhardt & Stewart 2012), débris, limite de Roche |
 | [etoiles.md](etoiles.md) | Relations masse–luminosité, masse–rayon, masse–température (Eker et al. 2018), couleur, domaines de validité |
+| [catalogue-etoiles.md](catalogue-etoiles.md) | Fond de ciel E1.1 (EF-43, CA-63) : Gaia DR3 G ≤ 10 + complément Hipparcos (K6), licences, bande V commune, propagation des positions, distances |
+| [arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md) | Fermeture des masses-tests sur le jeu complet : cause (13 perturbateurs SB441-N16 absents), erreur réelle en production, options et décision D59 pour CA-26 |
+| [masses-tests-donnees.md](masses-tests-donnees.md) | Liste des 10⁴ masses-tests réelles (P-3), comètes et forces non gravitationnelles, politique d'époques (K5) avec fenêtres de rencontre, contrôles au build, `TOL-38` à `TOL-40b`, `TOL-48` |
+| [rendu-photometrie.md](rendu-photometrie.md) | Rendu R2 : atmosphère (verdict sur la référence Monte-Carlo de B6, terme sol–ciel manquant), loi photométrique des anneaux de Saturne (Salo & French 2010), point zéro V en lux |
 | [validation.md](validation.md) | Plage de T0, protocoles de test (Horizons, Kepler, conservation, collisions, déterminisme, REBOUND) |
 | [tolerances.md](tolerances.md) | **Toutes les tolérances numériques** (fichier cité par la skill `physics-validation`) |
 
@@ -60,12 +66,35 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
   Horizons (quantité 30, `TDB-UT`) donne 69,183920 s. Écart 0,5 µs.
 - **TDB → UTC (affichage)** : inversion par 2 itérations de point fixe (l'écart TDB − TT < 2 ms rend l'itération
   convergente au premier pas à mieux que 10⁻⁹ s).
-- **Table des secondes intercalaires** : embarquée (liste IERS des sauts depuis 1972) ; la plage T0 commence en
-  1976, après l'abandon de l'UTC « élastique » d'avant 1972. **Dates futures** : ΔAT = 37 s est extrapolé ; une
-  seconde intercalaire future est imprévisible (CGPM 2022, Résolution 4 : abandon des secondes intercalaires prévu
-  d'ici 2035 — **NON VÉRIFIÉ** dans le texte de la résolution). L'UI affiche l'UTC futur comme « UTC extrapolé ».
-- **Fonctions transcendantes** : la conversion UTC ↔ TDB utilise `Math.sin` ; elle est hors de la boucle
-  d'intégration, donc sans effet sur le déterminisme de la dynamique (ADR-0002).
+- **Table des secondes intercalaires** : embarquée (`crates/world/src/time.rs`, `LEAP_SECONDS`, 28 entrées de
+  1972-01-01 à 2017-01-01, ΔAT de 10 s à 37 s, champ `source` non vide par entrée) ; la plage T0 commence en 1976, après
+  l'abandon de l'UTC « élastique » d'avant 1972 (une date avant 1972-01-01 est refusée, `time-before-leap-table`).
+  Sources : NAIF, noyau `naif0012.tls`, `DELTET/DELTA_AT`
+  (https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls, consulté le 2026-11-03) ; IERS,
+  `Leap_Second.dat`, mise à jour par le Bulletin C 72 (https://hpiers.obspm.fr/iers/bul/bulc/Leap_Second.dat,
+  consulté le 2026-11-03, expire le 2027-06-28). Les deux listes donnent les mêmes 28 dates et valeurs. **Dates
+  futures** : ΔAT = 37 s est extrapolé ; une seconde intercalaire future est imprévisible (CGPM 2022, Résolution 4 :
+  « the maximum value for the difference (UT1-UTC) will be increased in, or before, 2035 » ; la nouvelle valeur
+  maximale est renvoyée à la CGPM de 2026 ; https://www.bipm.org/en/cgpm-2022/resolution-4, consulté le 2026-11-03).
+  Le code suppose des sauts de + 1 s (test de la table) ; une seconde intercalaire négative, permise par la définition
+  de l'UTC, demanderait d'adapter `ends_with_leap_second` et l'inverse. L'UI affiche
+  l'UTC futur comme « UTC extrapolé ». **Seconde intercalaire** : 23:59:60 n'est admise que le dernier jour d'un saut
+  (les sauts de la table), l'étiquette 23:59:60 reçoit le ΔAT d'avant le saut ; `tdb_s_to_utc` rend `second = 60 + fraction`
+  à l'intérieur du saut.
+- **Fonctions transcendantes** : la conversion UTC ↔ TDB utilise `sim::det_math::sin` (libm, D3) ; elle est hors de
+  la boucle d'intégration, donc sans effet sur le déterminisme de la dynamique (ADR-0002).
+- **Horloge de simulation (EF-05 à EF-07)** : `SimClock` (`crates/world/src/time.rs`) est une valeur immuable
+  `(t_réf, mur_réf, facteur, pause)` ; `cible(mur) = t_réf + facteur × (mur − mur_réf)` (figée en pause). Chaque
+  changement (facteur, pause, saut, retour) rebase `t_réf` sur la cible courante : le temps simulé est continu. Facteur
+  accepté : de 1 s/s (EF-06) à la plage entière par seconde (`T0_MAX − T0_MIN` ≈ 3,19 × 10⁹ s/s ≈ 101 ans/s, soit plus
+  de 1 an/s), toujours en avant. Plage de simulation : 1976-01-01 00:00 TDB ≤ t ≤ 2076-12-31 00:00 TDB, bornes
+  incluses (D42), soit en UTC 1975-12-31 23:59:13,816 à 2076-12-30 23:58:50,816 (TDB − UTC = 46,183902 s et 69,183904 s, ΔAT extrapolé à 37 s au-delà de la table) : une saisie « 2076-12-31 00:00 UTC » est refusée ; un saut ou un retour hors plage est refusé (`world-out-of-range`), un retour avant l'ancre (T0 ou
+  dernier saut) aussi (`world-rewind-before-anchor`). **`Rewind(t)` est un retour** : `t` entre l'ancre et l'instant
+  courant du monde ; un `t` futur est refusé (`world-rewind-to-future`), le futur passe par l'horloge ou par `Jump`
+  (revue P4, I4). **Autorité unique** : l'hôte possède la `SimClock` et la publie ; la présentation la lit à chaque image
+  (`HostHandle::present_tdb_s`). **Avance du monde** sur la date présentée : `min(facteur × 0,25 s, 32 j)`, strictement
+  dans la fenêtre de polynômes retenue (au moins 64 j derrière l'instant du monde), même à 5 ans/s. L'heure murale est toujours injectée (aucune horloge système
+  dans le noyau hors `host.rs`).
 
 ## Conventions
 
@@ -95,10 +124,10 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | EF-12 bascule d'échelle | Hors physique (rendu seul) ; [modele-dynamique.md § Déterminisme](modele-dynamique.md#déterminisme) |
 | EF-14 événement à t_e exact | [modele-dynamique.md § Événements](modele-dynamique.md#application-des-événements) |
 | EF-15 annulation | [modele-dynamique.md § Snapshots](modele-dynamique.md#snapshots-et-reprise) |
-| EF-16 paramètres modifiables | [modele-dynamique.md § Événements](modele-dynamique.md#application-des-événements), [modele-dynamique.md § Bornes](modele-dynamique.md#bornes-physiques-des-saisies) |
+| EF-16 paramètres modifiables | [modele-dynamique.md § Événements](modele-dynamique.md#application-des-événements), [modele-dynamique.md § Bornes](modele-dynamique.md#bornes-physiques-des-saisies), [evenements-corps-massifs.md](evenements-corps-massifs.md) |
 | EF-17 rayon après changement de masse | [modele-dynamique.md § Rayon](modele-dynamique.md#rayon-après-changement-de-masse) |
 | EF-18, EF-19 étoiles | [etoiles.md](etoiles.md) |
-| EF-20 suppression | [modele-dynamique.md § Événements](modele-dynamique.md#application-des-événements) |
+| EF-20 suppression (CA-42) | [evenements-corps-massifs.md](evenements-corps-massifs.md) |
 | EF-21 apparition, seuil masse-test | [modele-dynamique.md § Seuil](modele-dynamique.md#seuil-masse-test--corps-massif-ef-21) |
 | EF-22 trajectoire libre | Ce fichier § Repère |
 | EF-23 trajectoire visée | [modele-dynamique.md § Tir visé](modele-dynamique.md#tir-visé-ef-23) |
@@ -120,6 +149,10 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | ENF-12 sources des constantes | [constantes.md](constantes.md) (chaque valeur porte sa source) |
 | ENF-15 oracle REBOUND | [validation.md § REBOUND](validation.md#oracle-rebound-enf-15) |
 | ENF-19 import sûr (valeurs extrêmes) | [modele-dynamique.md § Bornes](modele-dynamique.md#bornes-physiques-des-saisies) |
+| EF-03 masses-tests réelles (E1.1, P-3, K5) | [masses-tests-donnees.md](masses-tests-donnees.md), [arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md) |
+| EF-43 fond de ciel (CA-63, K6) | [catalogue-etoiles.md](catalogue-etoiles.md) |
+| ENF-21 position galactique (CA-50) | [constantes.md § Soleil dans la Galaxie](constantes.md#soleil-dans-la-galaxie-enf-21-ca-50) |
+| CA-62 photométrie du Soleil | [constantes.md § Magnitudes du Soleil](constantes.md#magnitudes-du-soleil-ca-62), [catalogue-etoiles.md § 4 bis](catalogue-etoiles.md#4-bis-bande-photométrique-commune) |
 
 ## Éléments NON VÉRIFIÉS
 
@@ -129,7 +162,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | Primaires sRGB et matrice XYZ → sRGB (IEC 61966-2-1, norme payante non relue) | [etoiles.md](etoiles.md#couleur) | Couleur d'affichage seulement |
 | Seuil de taille sous lequel un corps résiste aux marées par sa cohésion (Holsapple & Michel 2006) | [impacts.md](impacts.md#limite-de-roche-ef-29b) | Option de filtrage de l'avertissement Roche, non retenue par défaut |
 | Murray & Dermott 1999 (formules de Roche) lu via Hesselbrock & Minton 2019 seulement | [impacts.md](impacts.md#limite-de-roche-ef-29b) | Coefficients 1,442 et 2,456 vérifiés dans la source secondaire |
-| Texte de la Résolution 4 de la CGPM 2022 (secondes intercalaires) | Ce fichier | Affichage UTC futur seulement |
+| Numéro de section « § 10.1 p. 151 » de l'IERS TN 36 pour TT = TAI + 32,184 s (PDF non lisible par l'outil ; la valeur est vérifiée dans Kaplan 2005 § 2 et `naif0012.tls`, `DELTET/DELTA_T_A`) | Ce fichier, `time.rs` | Citation seulement, valeur vérifiée |
 | Seuil masse-hydrogène des étoiles (~0,08 M☉) | [etoiles.md](etoiles.md) | Message hors domaine seulement |
 | Valeur de T☉ utilisée par Eker et al. 2018 pour Stefan–Boltzmann | [etoiles.md](etoiles.md) | ≤ 0,1 % sur T |
 | Conditions d'utilisation du fichier CIE 1931 | [etoiles.md](etoiles.md#couleur) | À vérifier avant d'embarquer le fichier (ENF-14) |
@@ -137,6 +170,16 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | Housen & Holsapple 2011 (masse éjectée en cratérisation), cité via L&S 2012 | [impacts.md](impacts.md#débris-indicatifs-ef-29) | Non utilisé en R1 |
 | Classement de `Math.sqrt` dans ECMA-262 | [modele-dynamique.md](modele-dynamique.md#déterminisme) | Aucune sur un même moteur |
 | Unité de `GMSDOT` dans l'en-tête DE440 | [constantes.md](constantes.md) | Grandeur ignorée en R1 |
+| Mesure de `TOL-37` sur rencontres (2,2 mm ; 1,3 mm sur 11 cas) : protocole et script absents du dépôt | [tolerances.md](tolerances.md) | Valeur d'information, seuil inchangé |
+| Réglage explicite d'ε dans REBOUND 5.2.2 (valeur par défaut supposée) | [evenements-corps-massifs.md](evenements-corps-massifs.md#9-expériences-2026-11-04) | À lever avant de figer la fixture T9 |
+| Écart des bandes passantes Gaia DR2 / DR3 pour M_G☉ = 4,67 | [constantes.md](constantes.md#magnitudes-du-soleil-ca-62) | Contrôle seulement (la bande de référence est V) |
+| Volume et page de [GRAV22] (A&A 657:L12) | [constantes.md](constantes.md) | Aucune (valeur retenue : [GRAV21]) |
+| Licence de la nouvelle réduction Hipparcos et des distances de Bailer-Jones et al. 2021 | [catalogue-etoiles.md](catalogue-etoiles.md) | Non utilisées |
+| Correspondance HIP – nom propre des 20 étoiles | [catalogue-etoiles.md](catalogue-etoiles.md#4-complément-pour-les-étoiles-trop-brillantes-pour-gaia-k6) | Lecture humaine ; les tests portent sur les numéros HIP |
+| Bandes passantes Gaia DR3 (couleur → T) | [catalogue-etoiles.md](catalogue-etoiles.md#6-couleur) | Couleur d'affichage |
+| Sens exact de `CAP` (Horizons, comètes), limites de l'API Horizons | [masses-tests-donnees.md](masses-tests-donnees.md#6-points-ouverts) | À tester en P2 |
+| Relation diamètre–H–albédo et valeurs par défaut | [masses-tests-donnees.md](masses-tests-donnees.md#22-masse-dune-masse-test-impacts-seulement-ef-25) | Masse d'impact estimée seulement |
+| Statut des données JPL hors États-Unis | [masses-tests-donnees.md](masses-tests-donnees.md#1-sources) | Comme pour les éphémérides |
 
 ## Écarts et précisions vis-à-vis du cadrage
 

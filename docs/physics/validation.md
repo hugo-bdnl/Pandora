@@ -1,6 +1,6 @@
 # Validation — protocoles
 
-_Version : 2026-10-11. Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
+_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1) et le 2026-11-04 (domaine intra-jour des masses-tests, `TOL-48` ; exactitude et fermeture des masses-tests après D59), puis le 2026-11-11 (lot P6 : cas des réponses A1 à A5, `TOL-54`) et le 2026-11-13 (relecture du lot Q4 ; amendement des cellules du banc ENF-06 **proposé, en attente d'accord owner**). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
 décrit les configurations et la façon de mesurer. Format de rapport : une ligne par contrôle — contrôle, configuration,
 valeur mesurée, tolérance (`TOL-xx`), PASS/FAIL (skill `physics-validation`)._
 
@@ -41,6 +41,36 @@ par Horizons pour chaque corps** (le 2026-10-11 : `DE441` pour le Soleil, les pl
 `JPL#74` Pallas, `JPL#36` Vesta), époque TDB, repère, unités. Les fixtures de test vont dans `tests/fixtures/horizons/`
 avec ces paramètres en en-tête ; elles ne sont **jamais** régénérées à partir du simulateur.
 
+**Étendue de la requête (mesuré le 2026-10-28, lot P2)** : pour les petits corps (`JPL#…` : Cérès, Pallas, Vesta, masses-tests),
+Horizons calcule l'état à partir de la requête : deux requêtes d'étendues différentes diffèrent de 45 à 295 m (Cérès,
+Pallas, Vesta, 2026 et 2076) ; les corps DE441 sont identiques au bit près. Règle : **une seule requête par corps pour toute
+la plage** (`START_TIME=JD 2442778.5`, `STOP_TIME=JD 2479668.5`, `STEP_SIZE='1 d'`), jamais de raccords entre périodes.
+
+**Mécanisme (astrophysicist, 2026-10-28)** : le manuel Horizons (https://ssd.jpl.nasa.gov/horizons/manual.html) indique que
+l'intégrateur d'un petit corps « starts at the epoch of the osculating elements », intègre jusqu'au **début** de la table
+demandée, puis peut repartir dans l'autre sens pour produire la table. Les dates sont triées en ordre croissant (un `TLIST`
+décroissant est réordonné) et un `START_TIME` postérieur à `STOP_TIME` est refusé. Le chemin d'intégration d'une date `t`
+vaut donc `|E_sol − t_début| + (t − t_début)` (`E_sol` : époque de la solution, en en-tête : Vesta 2020-01-01, Apophis
+2021-01-01, 2P 2024-06-01, 1P 1968-01-20). Une requête qui commence à 1976 fait un aller-retour `E_sol → 1976 → t` :
+l'écart avec la requête directe `E_sol → t` est l'erreur d'intégration de cet aller-retour, pas une différence de modèle.
+Mesures (requêtes directes d'une date contre les données P2) : Vesta 121 m (2029), 295 m (2076) ; 15 Eunomia 192 m (2076) ;
+65803 Didymos 90 m (2026), 218 m (2076) ; 2P 1,95 km (2076) ; 1P 0 m (époque antérieure à 1976, chemin monotone). Toute
+requête dont la première date est postérieure à `E_sol` donne **au bit près** l'état de la requête directe (Apophis :
+`TLIST` 2028 + 2029 contre 2029 seul, identiques).
+
+Conséquences :
+
+- **Cérès, Pallas, Vesta (corps massifs)** : la règle d'une requête unique est **acceptée**. Elle donne une grille
+  cohérente (une seule trajectoire intégrée), au prix d'un biais ≤ 0,3 km contre une requête directe, soit 10 % de
+  `TOL-05` à + 1 an (3 km) et < 1 % au-delà ; aucune rencontre proche n'amplifie ce biais pour ces trois corps. **Le banc
+  ENF-06 prend ses références Horizons avec la même recette** (requête unique commençant le 1976-01-01) ou ajoute 0,3 km
+  au seuil `TOL-05` de la colonne + 1 an ; sinon un écart de référence de 0,3 km est attribué à tort à l'intégrateur.
+- **Masses-tests** : la règle d'une requête unique **ne suffit pas** : une rencontre proche traversée **en avant après
+  l'aller-retour** amplifie le biais. Apophis (grille annuelle P2 commençant en 1976) : 0,52 km le 2028-07-02, puis
+  222 km le 2029-07-02, 2 972 km le 2030-07-02, 50 046 km le 2076-07-02 contre Horizons direct ; les jours de fenêtre
+  (autre requête, `TLIST` commençant en 1990) sont à 40–60 m du direct, donc incohérents de ~222 km avec `E_2029`. Règle
+  d'extraction : [masses-tests-donnees.md § 3.6](masses-tests-donnees.md#36-chemin-dintégration-horizons-mesuré-le-2026-10-28).
+
 **Écart avec le cadrage** : EF-01 mentionne « DE440 » ; Horizons sert aujourd'hui DE441. Les constantes (GM, au, c)
 des deux éphémérides sont identiques et les planètes concordent à < 1 m sur la plage ; le champ source du JSON doit
 porter ce qu'Horizons déclare (DE441), les GM restent ceux de l'en-tête (identiques).
@@ -56,6 +86,30 @@ porter ce qu'Horizons déclare (DE441), les GM restent ceux de l'en-tête (ident
 | Référence | Vecteurs Horizons aux mêmes époques (mêmes paramètres que l'extraction) |
 | Seuils | `TOL-01` à `TOL-06` (provisoires) |
 | CI | T0 = 2026-01-01, + 1 an seulement (coût) ; le banc complet tourne avant chaque release |
+
+### Cellules exigées et lecture des horizons (amendement du 2026-11-13, **accepté par l'owner le 2026-11-13, D70**)
+
+Proposé par l'astrophysicist à la relecture du lot Q4. Il change la couverture de CA-21 (ENF-06) : tant que l'owner ne
+l'a pas accepté, le tableau ci-dessus fait foi et les cellules hors plage restent « non mesurées ».
+
+1. **Cellules exigées.** Une cellule (T0, horizon h) est exigée si et seulement si `T0 + h ≤ 2076-12-31 00:00 TDB`, fin
+   de la plage de simulation du produit (D42, EF-07, [README](README.md)) : le produit ne présente jamais d'état
+   au-delà, donc un écart à `T0 + h` hors plage ne mesure aucune précision du produit. T0 du banc : 1976-01-01,
+   **1976-07-01** (second tirage de phase initiale, ajouté), 2026-01-01, 2076-01-01. Cellules exigées : + 1 an aux quatre
+   T0 ; + 10 ans à 1976-01-01, 1976-07-01 et 2026-01-01 ; + 100 ans à 1976-01-01 et 1976-07-01. La colonne « + 100 ans »
+   de `TOL-01` à `TOL-06` se lit « départ en 1976 », seul cas où le produit avance de 100 ans.
+2. **Horizon hors nœud.** La référence est la grille quotidienne de `data/ephemeris` (00:00 TDB). Un horizon non entier
+   en jours (+ 1 an = 365,25 j ; + 10 ans = 3 652,5 j) est mesuré aux deux nœuds qui l'encadrent, le pire est retenu ;
+   si un seul nœud est dans la plage (2076-01-01 + 1 an), ce nœud seul. + 100 ans = 36 525 j est un nœud. Écart entre
+   les deux nœuds mesuré au lot Q4 : ≤ 3,3 % de l'écart sur les cellules à seuil (sans effet sur un verdict).
+3. **Cellules exclues** (2026 + 100 ans, 2076 + 10 et + 100 ans) : information seulement. Pour mémoire, le maximum de la
+   colonne + 100 ans du banc préliminaire ci-dessous provient, d'après les valeurs, du départ 2026-01-01 (Lune
+   1 640 km, contre 1 518 km mesurés par Pandora depuis 1976-01-01 ; détail par T0 non archivé, **déduit**), et CA-24
+   relie Pandora à cet oracle à ≤ 5 m depuis ce départ.
+4. Pour couvrir quand même ces cellules (si l'owner le préfère) : fixture de test par `TLIST`, 5 époques (JD TDB
+   2479669,5 ; 2482955,5 ; 2482956,5 ; 2497566,5 ; 2515828,5), 14 requêtes, 70 états, ~10 ko, sur le modèle de
+   `tools/data/make_fixture.py` ; jamais dans `data/ephemeris` (plage du produit inchangée). Petits corps : première
+   date postérieure à `E_sol`, donc état de la requête directe ; biais du départ (grille 1976) ≤ 0,3 km, déjà accepté.
 
 ### Résultats du banc préliminaire (2026-10-11)
 
@@ -90,6 +144,49 @@ Lecture :
 - L'implémentation TypeScript doit reproduire REBOUND à `TOL-20` près ; les seuils `TOL-01` à `TOL-06` en découlent
   (valeurs mesurées × ~3, arrondies).
 
+## Domaine intra-jour des masses-tests
+
+Cas : T0 dans un jour de fenêtre de rencontre, état de départ à 00:00 TDB, la région intègre moins d'un jour vers l'avant,
+éventuellement à travers le périgée. Exclu de `TOL-38` et `TOL-39`. Seuil et mesure (0,58 km) : `TOL-48`,
+[tolerances.md](tolerances.md#corps-étoiles-repères-temps) ; définition :
+[masses-tests-donnees.md § 4](masses-tests-donnees.md#4-tolérances).
+
+| Élément | Valeur |
+|---|---|
+| Configuration | `propagate_test_masses`, corps massifs depuis leur état Horizons au nœud de départ, ε = 10⁻⁹ |
+| Mesure | Pour chaque paire de jours consécutifs d'une fenêtre : propager le premier état stocké d'un jour vers l'avant, `|Δr|` contre le second. Sens arrière non contrôlé ([§ 3.4 point 3](masses-tests-donnees.md#34-contrôles-au-build-obligatoires)) |
+| Couverture | Toutes les paires de jours de fenêtre, tous les objets du jeu |
+| Rapport | Objet, paire, écart, `TOL-48`, PASS/FAIL ; un échec signale l'objet |
+
+## Exactitude et fermeture des masses-tests (D59)
+
+Décision D59, [arbitrage-ca26-fermeture.md § 6](arbitrage-ca26-fermeture.md#6-conséquences-pour-ca-26-retenu-d59). Deux questions distinctes : la donnée est-elle
+juste (modèle de référence), et quel écart a le produit (modèle de production, chiffres annoncés dans
+[precision-annoncee.md](precision-annoncee.md)).
+
+**Modèle de référence à 27 corps.** Outil de test, hors produit, en `--ignored` : 14 corps + les 13 perturbateurs manquants de SB441-N16
+(états de `sb441-n16.bsp`, GM de la table 1 du mémo IOM 392R-21-005, [arbitrage § 2.1](arbitrage-ca26-fermeture.md#21-liste-réelle-des-perturbateurs-de-jpl)), massif recalé sur la
+grille Horizons tous les 16 j (**réservé à ce modèle, D60** : le produit ne recale pas). Données hors git : `.cache/sb441-n16.bsp` (`/.cache/` est ignoré ; autre chemin : `PANDORA_SB441_N16`), **à reprendre sur un autre poste** depuis l'entrée 22 de `data/sources.json` (répertoire JPL de cette entrée, 645 727 232 octets, SHA-256 `919d612c…`, empreinte constatée, le test contrôle la taille et l'empreinte). Les 13 objets concernés sont dans le champ : ils sortent des masses-tests contrôlées
+et sont listés au rapport.
+
+| Contrôle | Modèle | Mesure | Couverture | Seuil |
+|---|---|---|---|---|
+| Fermeture des données | Référence | État stocké propagé à l'époque suivante contre l'état stocké, avant et arrière | Tous les objets, toutes les paires hors fenêtre | `TOL-40` ; `TOL-39` (a). Avec paramètres, `r_min` tient compte de `DT` |
+| Cohérence des fenêtres | Production | [Domaine intra-jour](#domaine-intra-jour-des-masses-tests) | Toutes les paires | `TOL-48` |
+| Exactitude à T0, recensement | Production (sans recalage) contre référence (avec recalage) depuis le même état | Milieu de chaque paire (astéroïdes ≈ 183 j, comètes 16 j), pire des deux sens | Tout le jeu ; centiles sur l'ensemble des milieux | `TOL-38` ; `TOL-39` (b) |
+| Écart à + 1 an depuis un état JPL, information | Production | Fermeture 14 corps sur 365 j, avant et arrière | Astéroïdes, toutes les paires hors fenêtre | `TOL-40b`, non bloquant |
+| Écart à + 1 an depuis un T0 dérivé, information | Production contre référence, chacun depuis son état de milieu | Milieu de paire puis + 365 j, vers l'avant | Astéroïdes sans paramètre, 1 milieu sur 10 | `TOL-40b`, non bloquant |
+| Exactitude contre Horizons, fixture | Production | Lignes de la fixture Horizons, requêtes directes | Lignes ci-dessous | Ci-dessous |
+
+**Fixture Horizons** : une fixture ne donne pas de centile fiable. Les seuils se lisent donc ainsi :
+
+- Lignes **tirées sans regard à l'écart** (graine fixe, ou échantillon) : p99 ≤ 1 km se lit « aucune ligne au-dessus » : 1 km (`TOL-38`), `1 km + B` (`TOL-39` (a)). Une telle ligne au-dessus
+  du seuil reste un échec, sans quoi la fixture perdrait son pouvoir de détection.
+- **Pires objets** ajoutés exprès à leurs dates de rencontre (2005, 3946, 8330, 5433…) : maximum de `TOL-38` (100 km), et l'écart doit redonner celui du
+  recensement (2005, T0 = 2064-01-01 : 64,10 km).
+
+Rapport : une ligne par contrôle, modèle, couverture, valeurs mesurées (médiane, p99, p99,9, max), seuil, PASS/FAIL. Les objets signalés sont listés (137052, une paire, plafond 1,4 km, `TOL-39`).
+
 ## Conservation (ENF-07)
 
 | Configuration | Mesure | Seuil |
@@ -118,6 +215,30 @@ Mesuré le 2026-10-11 (REBOUND, Newton pur, 100 ans) : `ΔE/E` = 3,7 × 10⁻¹�
 | Précession 1PN | Soleil + Mercure seuls (états Horizons barycentriques du 2026-01-01 ; vecteurs relatifs Mercure − Soleil), 1PN activé, ε = 10⁻⁹, 100 années juliennes ; vecteur de Laplace–Runge–Lenz `(v × h)/μ☉ − r/|r|` (μ☉ = GM du Soleil de la scène), projeté sur la base (direction du périhélie initial, ĥ₀ × cette direction) ; 4001 échantillons à `t_k = k · 100 a / 4000` par sortie dense ; angle déroulé ; pente par moindres carrés ordinaires | taux mesuré vs `6π μ☉ / (c² a (1−e²) P)`, a (vis-viva) et e osculateurs initiaux avec le même μ☉, `P = 2π √(a³/μ☉)` | `TOL-19` |
 
 Note TOL-19 (astrophysicist, 2026-10-16) : la pente par moindres carrés simple capte une partie des termes périodiques de l'angle ; plancher de méthode ~10⁻⁵ (+8,4 × 10⁻⁶ avec μ☉, −2,1 × 10⁻⁶ avec μ☉ + μ_Mercure, ≈ 2 × 10⁻⁶ avec harmoniques de l'anomalie vraie ; DOP853 indépendant). Ne pas resserrer TOL-19 sous 10⁻⁴. Une erreur d'une unité sur un coefficient du terme 1PN change le taux d'au moins 17 %. Mesure des portages natifs Rust/C++ : 6,475 × 10⁻⁶.
+
+Note TOL-16/17 (astrophysicist, 2026-10-23, revue du lot P1, `crates/sim` non commité, état exact à `t_int`, 1000 P) :
+avec départ au périastre, l'écart est dominé par l'arrondi. Expérience : GM☉ décalé de −3, −1, 0, +1, +3 ulp (tout le
+reste identique), 6 orientations (celle du test et les 5 ci-dessus), 30 intégrations par cas :
+
+| Cas | Configuration du test (5 décalages) | 30 intégrations |
+|---|---|---|
+| e = 0 (`TOL-16`) | 3,0 × 10⁻¹² à 2,2 × 10⁻¹¹ | 2,5 × 10⁻¹³ à 3,2 × 10⁻¹¹ |
+| e = 0,9, périastre (`TOL-17`) | 3,9 à 5,8 × 10⁻⁹ | 3,8 × 10⁻¹⁰ à 6,2 × 10⁻⁹ |
+| e = 0,9, apoastre (`TOL-17`) | 7,2 à 7,9 × 10⁻¹⁰ | 6,6 à 8,2 × 10⁻¹⁰ (stable : composante systématique) |
+
+Un décalage de 1 ulp de GM☉ change donc la mesure du test d'un facteur jusqu'à 7 (e = 0) et 1,5 (e = 0,9) : ce sont
+des tirages de l'arrondi, pas des propriétés du code. Les anciennes valeurs (1,135 × 10⁻¹¹ et 4,0 × 10⁻⁹) sont
+retrouvées à −3 ulp, l'écart de GM☉ entre les prototypes (note GM☉ de [constantes.md](constantes.md)). Le point
+d'arrivée au périastre amplifie l'erreur de phase d'un facteur `√((1+e)/(1−e))` ≈ 4,4. Un défaut réel (coefficient
+ou nœud faux, terme oublié) donne ≥ 10⁻⁶. Marge de `TOL-17` au pire des 30 intégrations : 1,6. Règle : seuil inchangé ;
+si une modification qui ne change que l'ordre ou l'arrondi des opérations fait dépasser `TOL-17` (périastre) sans
+dépasser 2 × 10⁻⁸, alors que l'apoastre reste à ~8 × 10⁻¹⁰ et 10,37 P à ~10⁻¹³, refaire cette expérience et la mesure
+appariée REBOUND SI avant toute conclusion ; l'astrophysicist propose alors la révision du seuil.
+
+Note TOL-20 (2026-10-23) : `crates/sim/tests/ts_reference.rs` réutilise les seuils de `TOL-20` contre la référence TS
+du prototype (même algorithme), pas contre REBOUND : c'est un test de fidélité du portage, pas un oracle indépendant.
+Mesuré au lot P1 : écart nul (identité bit à bit, 101/101 hachages D7) ; toute divergence non nulle est donc un
+changement d'arithmétique à expliquer, même sous le seuil.
 
 Mesures de l'oracle REBOUND 5.2.2 (IAS15, ε = 10⁻⁹). Le résultat dépend de l'arrondi, donc des unités et de
 l'orientation : toujours consigner la configuration.
@@ -155,7 +276,57 @@ configuration du test, ~1,6 × au pire de l'oracle : à surveiller.
 | EF-28 | Cas L&S 2012 Table 1 ([impacts.md](impacts.md#régime-de-collision-ef-28)) | `TOL-32`, `TOL-33`, `TOL-34` |
 | EF-27/28/29 | Cas de référence A, B, C, C' ([impacts.md](impacts.md#cas-de-référence-chiffrés)) | `TOL-26` ; régime identique |
 | EF-29b | Masse-test R = 1 km, ρ = 3000 kg m⁻³, survol de la Terre au péricentre 0,9 × `a_fluide` (`a_fluide` = 19 166 km pour ρ_s = 3000, ρ_Terre = 5513) → avertissement ; au péricentre 1,1 × `a_fluide` → aucun | Exact |
+
+### Lot P6 : réponses A1 à A5 (2026-11-11)
+
+Règles : [modele-dynamique.md § Confirmation](modele-dynamique.md#confirmation-dun-contact-après-la-coupe-lot-p6-question-a1-2026-11-11) (A1),
+[impacts.md § Règle sans état](impacts.md#règle-sans-état-lot-p6-question-a2-2026-11-11--confirmé-avec-modification) (A2),
+[impacts.md § Rôles et masse d'impact](impacts.md#rôles-et-masse-dimpact-lot-p6-questions-a3-et-a5) (A3, A5),
+[modele-dynamique.md § Domaine du tir visé](modele-dynamique.md#domaine-du-tir-visé-et-tenue-de-tol-24-lot-p6-question-a4-2026-11-11) (A4).
+
+| Question | Cas | Attendu | Seuil |
+|---|---|---|---|
+| A1 | Masse-test sur la Lune (`b` = 0 ; 0,5 ; 0,9), chute dans le Soleil, paire massive (GM 0,1 GM_Terre sur la Terre) ; `t_c` sur la sortie dense, puis `resolve_contact` | contact confirmé en une itération ; `|d_coupe − d_dense|` | `TOL-54` |
+| A1 | Même paire massive, scène translatée de 6 000 au | confirmé (écart ≈ 1 ulp = 0,125 m < 1 m) | `TOL-54` |
+| A1 | Bissection à `t` ≈ 9 × 10⁹ s (ulp de `t` = 1,9 × 10⁻⁶ s) | se termine (`mid == lo` ou `mid == hi`) | Exact |
+| A2 | Masse-test (R = 1 km, ρ = 3000) créée à 0,9 `a_fluide` de la Terre en **s'éloignant** (`r·v > 0`), périastre osculateur passé sous `R_Terre + R_S` | un avertissement à `t_e` | Exact |
+| A2 | Masse-test créée à 0,9 `a_fluide` en approche, périastre sous la surface | aucun avertissement ; rapport d'impact avec `impact-tidal-disruption-not-simulated` | Exact |
+| A2 | Masse-test à 0,9 `a_fluide`, orbite sans contact, sans rayon ; puis `set_particle_props` rayon 1 km et masse connue à `t_e` | aucun avertissement avant `t_e`, un à `t_e` | Exact |
+| A2 | Masse-test de `μ_S` = 0,2 μ_Terre (D55), rayon 1 km, survol à 0,5 `a_fluide` | aucun avertissement (non éligible) | Exact |
+| A2 | Périastre prédit avec `μ_rel` = `μ_P` (masse-test) contre `μ_P + μ_S` (paire massive de même état) | valeurs différentes, chacune égale à la conique à deux corps correspondante | 10⁻¹² relatif |
+| A2 | Valeurs de `a_fluide` (forme en GM) : Lune/Terre, Terre/Soleil, masse-test R = 1 km ρ = 3000 / Terre | 18 485,28 km ; 1 084 495,7 km ; 19 166,19 km | précision affichée |
+| A3 | Masse-test de 10²⁴ kg (D55, plus lourde que la Lune), R = 500 km, sur la Lune | survivant = Lune (identité, catégorie) ; `μ` = somme ; lois avec `t` = masse-test ; mention `impact-survivor-lighter` | `TOL-21` ; mentions exactes |
+| A3 | Étoile créée de 2 M☉ qui percute le Soleil (primaire) | survivant = Soleil (indice 0, identité, 1PN) ; lois avec `t` = étoile créée ; régime « hors domaine (corps gazeux) » | Exact |
+| A3 | Deux corps massifs de même μ | survivant = plus petit `ObjectId` | Exact |
+| A3 | Échange des rôles dans `Q_diss`, potentiel mutuel et `ΔL` | valeurs inchangées (produits et sommes commutatifs, négations exactes) | Bits égaux |
+| A4 | `sim::aim`, Soleil–Terre–Lune : Lune à 1,5 ; 2 ; 8,4 `v_lib`, Terre à 1,0001 ; 2 ; 5 `v_lib`, `b` ∈ {0 ; 0,5 ; 0,9}, durées 10 j, 100 j, 1 an | contact sur la cible ; `|t_c − t_i − Δt₀|` ≤ 0,01 s (mesuré < 10⁻³ s) | `TOL-24` ; 0,01 s |
+| A4 | Lune, `û` = unit(r_Lune − r_Terre) à `t_i` (arrivée depuis la Terre), 20 km s⁻¹, `b` = 0, 10 j | la rétropropagation traverse la Terre : `AimFailed` | Exact |
+| A4 | `û = ẑ` exactement et `û` = unit(10⁻⁴, 0, 1) | `|ê| = 1`, `|ê·û|` ≤ 4 ε, `|n̂| = 1` à 4 ε près | 4 ε |
+| A4 | `v_imp` = 0,999 `v_lib` (masse-test) ; projectile massif `μ_p` = 10⁻² μ_T à 1,0001 × √(2 μ_T/(R_T + R_p)) | refus (vitesse sous `v_lib` mutuelle) | Exact |
+| A4 | Projectile massif `μ_p` = 10⁻² μ_T à 2 `v_lib` | tir accepté, avertissement `spawn-aim-massive-projectile-approximate` | Exact |
+| A5 | Masse-test `gm` = 446 300 m³ s⁻² (Eros) ; `gm` = 0 et `mass` = 10¹² kg ; ni l'un ni l'autre | `μ_p` = 446 300 ; `G × 10¹²` ; inconnue (absorption, Q1) | Exact |
+| A5 | `modify-body` `mass` = 10²⁰ kg sur la masse-test Eros | `gm` réécrit à `G × 10²⁰` ; impact suivant avec cette masse | `|gm − G m|` ≤ 4 ε gm |
+| A5 | `modify-body` `mass` et `gm` ensemble sur une masse-test | refus | Exact |
 | EF-14 | Événement planifié à `t_e` arbitraire (non aligné sur un pas) : l'état passé à la fonction d'événement a `t == t_e` (égalité float64) | Exact |
+
+## Événements sur un corps massif (EF-16, EF-20, CA-41, CA-42)
+
+Protocoles et critères complets : [evenements-corps-massifs.md § 10](evenements-corps-massifs.md#10-tests-dacceptation). Synthèse :
+
+| Contrôle | Protocole | Seuil |
+|---|---|---|
+| Identité EF-20 | Retrait contre `NBodyRegion::new` à `t_e` sans le corps, massifs et masses-tests | Égalité bit à bit |
+| Continuité | État des corps restants à `t_e`, avant et après application | Égalité bit à bit |
+| Bilan | `E`, `L`, `P` avant et après contre la formule | `TOL-49` |
+| Conservation après `t_e` | Nouvelles valeurs, 1PN coupé, 100 ans | `TOL-10` à `TOL-13` |
+| Coupe neutre | Coupe sans changement contre continu | `TOL-50` |
+| Conique après GM | `t_e + 100,37 P'`, `t_e + 1000,37 P'`, jamais un nombre entier de périodes | `TOL-51` |
+| Retrait de l'attracteur | Mouvement rectiligne uniforme | `TOL-52` |
+| Oracle | REBOUND après retrait de Jupiter, retrait du Soleil, Jupiter × 2 | `TOL-20` |
+| Masses-tests après événement | Règle `dt_max` contre 1 j | `TOL-53` |
+| Annulation | EF-15 sur retrait et GM, champ complet restauré | Égalité bit à bit |
+
+La comparaison à Horizons (`TOL-01` à `TOL-06`) ne s'applique qu'à un journal sans événement.
 
 ## Déterminisme (ENF-08)
 
@@ -168,19 +339,121 @@ configuration du test, ~1,6 × au pire de l'oracle : à surveiller.
 
 ## Conversion UTC → TDB (ENF-11)
 
-10 dates UTC entre 1976 et 2026 (dont 1976-01-01, 1990-07-01, 2016-12-31 23:59:59, 2017-01-01 00:00:00, 2026-01-01).
+10 dates UTC entre 1976 et 2026, dont les deux côtés de deux secondes intercalaires et une fraction de seconde
+(`crates/world/tests/fixtures/horizons_utc_tdb.txt`, test `ca29_utc_to_tdb_matches_horizons_on_ten_dates`) :
+1976-01-01 00:00:00, 1981-06-30 23:59:59, 1981-07-01 00:00:01, 1990-07-01 00:00:00, 1999-01-01 00:00:00,
+2000-01-01 12:00:00, 2012-06-30 23:59:59,5, 2016-12-31 23:59:59, 2017-01-01 00:00:01, 2026-01-01 00:00:00.
 Référence : Horizons, `EPHEM_TYPE='OBSERVER'`, `QUANTITIES='30'` (colonne `TDB-UT`), `TIME_TYPE='UT'`,
-`TIME_DIGITS='FRACSEC'` (requête testée le 2026-10-11 : 69,183920 s au 2026-01-01). Seuil `TOL-30`. Les dates futures
-ne sont pas testées (secondes intercalaires inconnues).
+`TIME_DIGITS='FRACSEC'`, `TLIST_TYPE=CAL`, dates entre apostrophes dans `TLIST` (requête du 2026-11-03). Seuil `TOL-30`.
+Les dates futures ne sont pas testées (secondes intercalaires inconnues).
+
+**Particularité d'Horizons** (constatée le 2026-11-03, cause précisée par l'astrophysicist le même jour) : à l'instant
+exact `00:00:00.000` d'un jour de saut, la valeur rendue **dépend de la liste `TLIST`**, pas seulement de l'instant.
+Requête d'une seule date, ou pas fixe `START_TIME`/`STOP_TIME`/`STEP_SIZE` traversant le saut : le NOUVEAU ΔAT
+(conforme à l'IERS ; 1976-01-01 47,183902 s, 1981-07-01 52,184077 s, 1999-01-01 64,183888 s, 2017-01-01 69,183955 s).
+Même instant précédé dans la liste par un instant de la veille (par exemple `1981-06-30 23:59:59` ou
+`1981-06-30 12:00`), ou répété deux fois : l'ANCIEN ΔAT (51,184077 s). C'est un artefact de la requête par liste
+d'Horizons, pas une convention. La définition IERS (nouveau ΔAT dès 00:00:00 UTC) est celle du code ; les dates de la
+fixture qui suivent un instant de la veille sont donc décalées de + 1 s (1981-07-01, 2017-01-01). Les deux lignes
+restées à l'instant exact (1976-01-01, 1999-01-01) ont la valeur IERS et se reproduisent avec la liste de la fixture
+dans son ordre ou en requête unitaire ; ne pas les re-télécharger dans une liste où elles suivent un instant de la veille.
+Mesure du lot P4 : pire écart sur les 10 dates 4,1 × 10⁻⁶ s (1999-01-01), reproduit par l'astrophysicist. **Contrôle
+dense** (astrophysicist, 2026-11-03, `tools/physics-lab/p4_kaplan_vs_horizons.py`, même chaîne que `time.rs`) : 3 699
+dates à 12:00 UTC tous les 10 jours de 1976-01-01 à 2076-12-30 contre Horizons (pas fixe) : pire écart **8,5 µs**
+(2023-02-13), 5,4 à 8,5 µs par décennie ; marge 2,4 sur `TOL-30`. Horizons arrondit à 1 µs et ignore lui-même les termes
+périodiques de TDB − TT inférieurs à 1 µs (en-tête de la quantité 30) ; l'écart est donc dominé par la troncature de la
+série de Kaplan (annoncée ≈ 10 µs). Au-delà de 2027-06-28 (expiration de `Leap_Second.dat`, Bulletin C 72), Pandora et
+Horizons extrapolent tous deux ΔAT = 37 s : l'accord avec Horizons reste dans `TOL-30`, mais l'écart à l'UTC réel sera de
+N s si N secondes intercalaires sont introduites (voir `TOL-30`).
+
+## Snapshots du monde (EF-08, CA-30, ADR-0015)
+
+Test `ca30_snapshot_memory_fits_the_budget_with_ten_thousand_test_masses` (`crates/world/tests/p4_time.rs`) : 14 corps
+massifs réels et 10 000 masses-tests synthétiques (orbites circulaires de 1,5 à 4 au), politique par défaut saturée
+(1 ancre + 10 événements + 40 récents + 30 historiques). Octets comptés tas compris (`PropagatorSnapshot::bytes`,
+`Integrator::snapshot_bytes`), snapshots partagés comptés une fois. Mesure du 2026-11-03 : 364 831 544 o (347,9 Mio) pour 81 places, dont 77 snapshots distincts (4 des 30 historiques
+sont des récents promus, partagés), soit **≈ 4,74 Mo par snapshot distinct** (≈ 56 `f64` par masse-test, en accord avec
+les ≈ 52 `f64` de l'ADR-0015 plus le massif et les indices locaux) ; 68 % du plafond de 512 Mio et 9,1 % de
+4 × 10⁹ o (ENF-04). Avec un plafond bas,
+l'historique puis le récent cèdent, l'ancre et les 10 événements restent, et un retour arrière retombe sur un snapshot
+antérieur avec un état bit-identique à une avance directe.
+
+## Banc B6 : atmosphère (R2)
+
+Test `crates/render/tests/b6_atmosphere.rs`, seuils `TOL-43` à `TOL-45`. Modèle et verdict sur la référence :
+[rendu-photometrie.md § 1](rendu-photometrie.md#1-atmosphère--ce-que-b6-valide-et-ce-quil-ne-valide-pas).
+Contrôle hors dépôt de la référence : `tools/physics-lab/r2_b6_reference_noise.py` (portage Python, accord 0,8 à 0,9 %
+avec la référence Rust, dans le bruit).
+
+Règles communes :
+
+- Atmosphère `atmosphere::EARTH`, Soleil à 1 au, champ 90°, 256 × 256 px, lecture du tampon HDR avant tonemapping,
+  divisée par `sun_illuminance_lux(1 au) × HDR_PRE_EXPOSURE` (luminance par unité d'éclairement solaire, sr⁻¹).
+- La direction de référence est celle du **centre du pixel lu** (ligne arrondie), pas l'angle visé ; le libellé du cas
+  donne l'angle réellement évalué. Pas de MSAA ni de filtrage temporel sur le tampon lu.
+- La référence renvoie la moyenne **et** l'erreur-type par canal (variance des chemins / N) ; le test l'imprime et
+  refuse un cas où `σ_MC(Y) > 1 %` ou `σ_MC(canal) > 2 %`. Graine fixe : résultat déterministe.
+- Rapport : une ligne par cas : géométrie réelle, Y rendu, Y référence, écart Y et RVB, `σ_MC`, seuil, PASS/FAIL.
+
+| Cas | Géométrie | Chemins | Seuil |
+|---|---|---|---|
+| Ciel depuis le sol | Caméra à 0,5 km ; Soleil à z = 30°, 75°, 88° dans le plan de visée ; sites 5°, 30°, 45° (pour un site > 45°, incliner la caméra : le champ de 90° borne le site à 45°) | 60 000 suffisent (`σ_MC(Y)` ≤ 0,8 %) | `TOL-43` |
+| Limbe | Caméra à 400 km ; Soleil à z = 60° ; hauteurs tangentes ~ 10, 25, 55 km | 60 000 pour 10 et 25 km ; **≥ 10⁶** pour 55 km | `TOL-44` |
+| Sol à travers l'atmosphère | Caméra à 400 km ; corps de rayon `ground_radius_km` avec un matériau de test **uniforme** (albédo `ground_albedo` sur les trois canaux, pas de lumières nocturnes), Soleil à z = 30°, 60°, 80° au point visé ; visée au sol (angle entre la normale locale et la direction vers la caméra) 0° et 60°, dans le plan Soleil–caméra–centre ; même référence (`reference::radiance`, qui suit les rebonds au sol) | 10 000 (`σ_MC(Y)` 0,5 à 1,6 % à 6 000 chemins, mesuré) | `TOL-45` |
+
+Cas `TOL-45` : le pixel lu doit tomber sur le sol (vérifier `t_geom < t_top` et `|r − R_sol| < 5 × 10⁻⁴ R_sol`, la
+condition de `atmosphere.part.wgsl`), et le matériau uniforme doit passer par le même chemin de rendu que la Terre
+(planète éclairée, puis passe atmosphère). Contrôle de cohérence à imprimer : avec `ground_albedo = 0`, l'écart redevient
+celui de la diffusion du trajet seule (même ordre que `TOL-44`) ; l'écart propre au sol est la différence des deux.
+
+## Anneaux de Saturne (R2)
+
+Test `crates/render/tests/r2_rings.rs`, seuils `TOL-46` et `TOL-47`, modèle : [rendu-photometrie.md § 2.2](rendu-photometrie.md#22-loi-recommandée--couche-classique-à-diffusion-simple).
+
+- `TOL-47` (shader contre formule) : bande uniforme par zone, comme aujourd'hui ; I/F rendu contre `ring_i_over_f` en f64
+  avec les ϖP et τ effectifs (quantification 8 bits comprise).
+- `TOL-46` (produit contre mesure) : **bande livrée** (celle que charge le produit), Soleil et caméra à la même élévation
+  B_eff (μ = μ₀), α = 6°, caméra lointaine ; I/F = luminance / (E P / π) **moyenné sur tous les pixels** dont le rayon
+  tombe dans la région de [SF10] Table 5 (C 78-83 Mm, B 100-107 Mm, A 127-129 Mm ; moyenne simple, pas de pixel unique),
+  aux **6** élévations de la Table 5 (26,1°, 23,6°, 20,1°, 15,4°, 10,2°, 4,5°). Aucune marge ajoutée dans le test : le
+  seuil de `TOL-46` contient déjà `TOL-47` et le réencodage BC7. Contrôle hors dépôt : `tools/physics-lab/r2_rings_texture_fit.py`.
 
 ## Oracle REBOUND (ENF-15)
 
-- Scripts **locaux uniquement** (REBOUND est GPL ; jamais dans le dépôt publié ni dans le bundle). Version consignée dans
+- Aucun code de REBOUND dans le dépôt ni dans le bundle (REBOUND est GPL). Depuis D71 (owner, 2026-11-13), les scripts
+  qui **importent** REBOUND sans en contenir le code sont admis dans le seul dossier `tools/oracle/`, avec un en-tête
+  SPDX compatible GPL, hors crates, hors bundle, jamais lancés par la CI ni par la commande de test. Version consignée dans
   le rapport (2026-10-11 : REBOUND 5.2.2, `pip install rebound`, réglages par défaut IAS15 : ε = 10⁻⁹, PRS23).
 - Configurations : (a) 14 corps Newton ; (b) 14 corps Newton + 1PN (même formule, ajoutée par `additional_forces`) ;
   (c) Kepler e = 0,9. Mêmes états initiaux, mêmes GM que le simulateur.
 - Mesure : écart de position simulateur – REBOUND à + 1 an et + 100 ans. Seuil `TOL-20`.
 - Rapport archivé par release dans `docs/specs/` (qa-engineer).
+
+### Relecture du lot Q4 (astrophysicist, 2026-11-13)
+
+Rapport relu : `measurements/q4/` (commit des mesures `df5de2d`), script local `q4_rebound.py` (lu, hors dépôt).
+Nombres recalculés à partir des fichiers bruts (Python, bibliothèque standard).
+
+- **CA-24, `TOL-20` : TENU.** Oracle valide : G = 1 avec « masse » = GM (accélération `G m_j r/r³` = `GM_j r/r³`),
+  c = 299 792 458 m/s, temps en s TDB, positions ICRF barycentriques, aucun `move_to_com`, 1PN par
+  `additional_forces` avec `force_is_velocity_dependent = 1`, réaction `−Σ (μ_i/μ_0) Δa_i` sur le corps 0 : identique à
+  la formule ci-dessus. Indépendance d'implémentation, modèle commun (seul objet de `TOL-20`).
+  **Le 5,0 m de la Lune (1PN, + 100 ans) n'est pas une différence de formule** : l'effet 1PN lui-même (Pandora 1PN −
+  Pandora Newton) vaut, sur le vecteur Terre–Lune, 89,8 m à + 1 an et 9,73 km à + 100 ans (croissance × 108, linéaire) ;
+  un écart proportionnel au terme, borné par 1,47 mm à + 1 an, donnerait ≤ 0,16 m à + 100 ans. L'écart observé croît
+  × 3 400 (Newton : × 924), comme le bruit d'arrondi de la phase lunaire (coordonnée relative Terre–Lune arrondie à
+  l'échelle barycentrique : ulp 3,05 × 10⁻⁵ m sur 3,6 × 10⁸ m). Planètes : écart / effet 1PN ≤ 1,2 × 10⁻⁷ à + 100 ans
+  (Mercure 0,75 m pour 6,28 × 10³ km) ; une erreur de coefficient (≥ 17 % du taux), une vitesse non prédite
+  dans le pas (~10⁻² de l'effet) ou barycentrique au lieu d'héliocentrique (~5 × 10⁻⁴ : 2 v☉/v, v☉ ≈ 12 m/s) serait
+  vue à ≥ 4 000 fois cette borne. Un seul T0 et une orientation suffisent pour
+  `TOL-20` (équivalence de code, indépendante de T0 ; le cas (c) couvre le péricentre, rotation générique).
+- **CA-22 : TENU.** `TOL-10` est quantifié par `q = ulp(E_0)/|E_0|` = 1,62449 × 10⁻¹⁶ (recalculé, |E_0/G| =
+  1,32194 × 10²⁵ en unités GM-SI) : 6,498 × 10⁻¹⁶ = 4 q, 8,122 × 10⁻¹⁶ = 5 q. C'est le plancher de représentation de
+  l'état f64 et des termes de E (chaque terme `μ_i μ_j / r_ij` est arrondi avant la somme compensée), pas un défaut :
+  la mesure borne la dérive à ~10⁻¹⁵, 10³ fois sous le seuil, mais ne la résout pas. ENF-07 (a) et (b) sont mesurés
+  1PN désactivé puis activé (`solar_1pn` = false / true).
+- **CA-21 : tenu sur les cellules mesurées** (pire rapport 0,388 : Lune, 1976-07-01 + 366 j, 23,26 km pour 60 km),
+  **TENU** : l'amendement du § « Cellules exigées » est accepté (D70, 2026-11-13) ; PARTIEL au sens du tableau d'origine.
 
 ## Mesures de coût pour ENF-05
 

@@ -1,0 +1,23 @@
+# Messages d'erreur français produced by `pandora-scenario` (`message_key` / `message_args`). Owner: lot P8.
+scenario-too-large = Le fichier de scénario dépasse la taille maximale de { $max_bytes } octets.
+scenario-io = Le fichier de scénario n'a pas pu être lu : { $detail }.
+scenario-syntax = Le fichier de scénario n'est pas un JSON valide ou ne suit pas le format attendu : { $detail }.
+scenario-unknown-format = Ce fichier n'est pas un scénario Pandora.
+scenario-unsupported-version = La version { $version } du format de scénario n'est pas prise en charge (version courante : { $current }).
+scenario-invalid = Le scénario est invalide : { $detail }.
+scenario-duplicate-id = Le scénario contient un identifiant en double : { $id }.
+scenario-id-collision = Un objet créé par le scénario porte l'identifiant { $id }, réservé aux objets des données.
+scenario-epoch-out-of-range = La date { $t_tdb_s } du scénario est hors de la plage que la simulation peut atteindre.
+scenario-unknown-message-key = Le scénario utilise une clé de message inconnue : { $key }.
+scenario-event-invalid = Un événement du scénario est refusé ({ $cause }).
+scenario-limit-exceeded = Le scénario dépasse une limite de taille ({ $what }, au plus { $max }).
+scenario-non-finite = Le champ « { $field } » du scénario n'est pas un nombre fini.
+scenario-simulation-event = Le scénario contient l'événement { $id } produit par la simulation : seuls les événements de l'utilisateur sont acceptés.
+scenario-unknown-generator = Le scénario demande le générateur « { $generator } », qui n'existe pas dans cette version.
+scenario-export-io = Le scénario n'a pas pu être enregistré : { $detail }.
+scenario-export-non-finite = Le scénario ne peut pas être enregistré : le champ « { $field } » n'est pas un nombre fini.
+scenario-export-too-large = Le scénario est trop gros pour être enregistré ({ $bytes } octets, au plus { $max_bytes }).
+scenario-export-limit-exceeded = Le scénario ne peut pas être enregistré : il dépasse une limite de taille ({ $what }, au plus { $max }).
+scenario-warning-data-digest = Le fichier de données « { $path } » diffère de celui du scénario : le résultat peut être différent.
+scenario-warning-generator-version = Le générateur « { $generator } » est en version { $current } alors que le scénario a été enregistré avec la version { $saved } : le résultat peut être différent.
+scenario-warning-other-build = Ce scénario a été enregistré par une autre version du logiciel ({ $saved }) : le résultat peut être différent.

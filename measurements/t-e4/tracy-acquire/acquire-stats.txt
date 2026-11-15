@@ -1,0 +1,6 @@
+dc-win   frames=3078 wall/frame=6.084ms acquire: mean=0.849 med=0.520 p90=1.963 p99=3.661 max=4.3 >1ms=25%  present mean=0.129 max=0.33
+dc-bl    frames=3350 wall/frame=5.593ms acquire: mean=0.669 med=0.455 p90=1.722 p99=2.930 max=3.1 >1ms=14%  present mean=0.109 max=0.26
+path-win frames=14429 wall/frame=1.279ms acquire: mean=0.936 med=0.638 p90=1.832 p99=3.766 max=5.0 >1ms=27%  present mean=0.096 max=0.69
+path-bl  frames=17803 wall/frame=1.031ms acquire: mean=0.712 med=0.599 p90=0.987 p99=3.063 max=3.8 >1ms=8%  present mean=0.091 max=0.31
+path-spin1 frames=10584 wall/frame=1.756ms acquire: mean=0.400 med=0.172 p90=0.930 p99=3.181 max=4.2 >1ms=9%  present mean=0.098 max=0.40
+path-spin3 frames=5001 wall/frame=3.734ms acquire: mean=0.332 med=0.192 p90=0.591 p99=2.397 max=3.5 >1ms=7%  present mean=0.106 max=0.27

@@ -1,0 +1,292 @@
+//! Rapports d'événement (lot U3f, plan U3 § 2.6, EF-19, EF-26 à EF-30, Q4).
+//!
+//! `ReportsState` garde les rapports reçus (256 au plus) et les rend visibles seulement quand la date affichée atteint
+//! l'époque de leur événement : le monde calcule jusqu'à 32 jours d'avance, le bilan d'un impact ne doit pas précéder
+//! l'impact à l'écran. Un rapport réémis (rejeu) remplace l'ancien ; celui d'un événement qui a quitté le journal est
+//! retiré. Un rapport d'impact ouvre sa fenêtre seul ; celui d'une marée reste au bandeau. `pause_at_impact` met le
+//! temps en pause à l'impact d'un corps créé avec la case cochée (Q4).
+
+pub mod model;
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use pandora_events::Report;
+use pandora_i18n::Catalog;
+use pandora_i18n::keys::{events as event_keys, ui};
+use pandora_model::EventId;
+
+pub use self::model::{ReportModel, ReportRow, model};
+use crate::command::UiCommand;
+use crate::event_index::EventIndex;
+use crate::panels::event_form::ImpactWatch;
+use crate::panels::{events, inspector};
+use crate::ui::UiView;
+
+/// Nombre maximal de rapports gardés.
+const MAX_REPORTS: usize = 256;
+/// Largeur initiale de la fenêtre, points.
+const WINDOW_WIDTH: f32 = 520.0;
+/// Position initiale, points : à droite du panneau « Événements » (largeur, marges et espace), un cran plus bas et plus
+/// à droite que le formulaire. La fenêtre reste déplaçable. Sans cela, egui la pose en haut à gauche, sous le panneau
+/// « Événements » qui cache son titre et ses premières lignes (constat de la revue à l'écran d'U3g).
+const WINDOW_POS: [f32; 2] = [events::PANEL_WIDTH + 56.0, 76.0];
+
+/// Rapports retenus, rapport affiché, et pauses à l'impact déjà émises.
+#[derive(Debug, Default, PartialEq)]
+pub struct ReportsState {
+    held: BTreeMap<EventId, Report>,
+    /// Événements vus au moins une fois dans le journal : l'un d'eux absent ensuite a quitté le journal.
+    known: BTreeSet<EventId>,
+    /// Rapports d'impact dont la fenêtre s'est ouverte seule (une fois par événement présent dans le journal).
+    auto_opened: BTreeSet<EventId>,
+    open: Option<EventId>,
+    /// Corps créés (événement `spawn-body`) dont la pause à l'impact a été émise depuis la dernière approche.
+    pause_fired: BTreeSet<EventId>,
+}
+
+/// Vrai quand la date affichée a atteint l'époque de l'événement, ou quand cette époque est inconnue.
+fn is_released(view: &UiView<'_>, index: &EventIndex, id: EventId) -> bool {
+    index.get(id).is_none_or(|e| e.epoch_tdb_s <= view.t_tdb_s)
+}
+
+impl ReportsState {
+    /// À appeler à chaque image, avant le dessin : range les rapports des notices, retire ceux dont l'événement a
+    /// quitté le journal, ouvre la fenêtre d'un rapport d'impact devenu visible.
+    pub fn update(&mut self, view: &UiView<'_>, index: &EventIndex) {
+        self.ingest(index, view);
+        self.drop_gone(index);
+        self.open_new_impacts(view, index);
+        if self.open.is_some_and(|id| !self.is_shown(view, index, id)) {
+            self.open = None;
+        }
+    }
+
+    fn ingest(&mut self, index: &EventIndex, view: &UiView<'_>) {
+        let mut latest: BTreeMap<EventId, &Report> = BTreeMap::new();
+        for notice in view.notices {
+            if let (Some(report), Some(id)) = (&notice.report, notice.event) {
+                latest.insert(id, report);
+            }
+        }
+        for (id, report) in latest {
+            if index.contains(id) {
+                self.known.insert(id);
+            } else if self.known.contains(&id) {
+                continue;
+            }
+            if self.held.get(&id) != Some(report) {
+                self.held.insert(id, report.clone());
+            }
+        }
+        while self.held.len() > MAX_REPORTS {
+            self.evict_one();
+        }
+    }
+
+    /// Retire le plus ancien rapport de marée ; un rapport d'impact n'est évincé que s'il n'y a plus de rapport de
+    /// marée (revue U3, mineur 6).
+    fn evict_one(&mut self) {
+        let tidal = self
+            .held
+            .iter()
+            .find(|(_, r)| r.title.0 != event_keys::REPORT_IMPACT)
+            .map(|(id, _)| *id);
+        match tidal {
+            Some(id) => {
+                self.held.remove(&id);
+            }
+            None => {
+                self.held.pop_first();
+            }
+        }
+    }
+
+    fn drop_gone(&mut self, index: &EventIndex) {
+        let gone: Vec<EventId> = self
+            .held
+            .keys()
+            .copied()
+            .filter(|id| !index.contains(*id) && self.known.contains(id))
+            .collect();
+        for id in gone {
+            self.held.remove(&id);
+            self.auto_opened.remove(&id);
+        }
+    }
+
+    fn open_new_impacts(&mut self, view: &UiView<'_>, index: &EventIndex) {
+        let fresh: Vec<EventId> = self
+            .held
+            .iter()
+            .filter(|(id, r)| {
+                r.title.0 == event_keys::REPORT_IMPACT
+                    && !self.auto_opened.contains(id)
+                    && is_released(view, index, **id)
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        if let Some(last) = fresh.last() {
+            self.open = Some(*last);
+        }
+        self.auto_opened.extend(fresh);
+    }
+
+    fn is_shown(&self, view: &UiView<'_>, index: &EventIndex, id: EventId) -> bool {
+        self.held.contains_key(&id) && is_released(view, index, id)
+    }
+
+    /// Rapport retenu pour `id`, visible ou non.
+    pub fn report(&self, id: EventId) -> Option<&Report> {
+        self.held.get(&id)
+    }
+
+    pub fn is_held(&self, id: EventId) -> bool {
+        self.held.contains_key(&id)
+    }
+
+    pub fn held_count(&self) -> usize {
+        self.held.len()
+    }
+
+    /// Événements dont le rapport est visible : à publier pour les boutons « Voir le rapport ».
+    pub fn released_ids(&self, view: &UiView<'_>, index: &EventIndex) -> BTreeSet<EventId> {
+        self.held
+            .keys()
+            .copied()
+            .filter(|id| is_released(view, index, *id))
+            .collect()
+    }
+
+    /// Événement dont la fenêtre est ouverte.
+    pub fn open_event(&self) -> Option<EventId> {
+        self.open
+    }
+
+    pub fn close(&mut self) {
+        self.open = None;
+    }
+
+    /// Lit la demande « Voir le rapport » (journal ou bandeau) et ouvre la fenêtre si le rapport est visible.
+    pub fn take_request(&mut self, ctx: &egui::Context, view: &UiView<'_>, index: &EventIndex) {
+        if let Some(id) = events::take_report_request(ctx)
+            && self.is_shown(view, index, id)
+        {
+            self.open = Some(id);
+        }
+    }
+
+    /// Q4 : `Pause(true)` une seule fois quand la date affichée atteint l'impact d'un corps créé avec la case cochée.
+    /// Un retour arrière avant l'impact réarme la pause ; une pause déjà en cours n'en émet pas d'autre. Seule une
+    /// surveillance reliée à son événement `spawn-body` (accepté par l'hôte, M2) peut mettre en pause.
+    pub fn pause_at_impact(
+        &mut self,
+        watches: &[ImpactWatch],
+        view: &UiView<'_>,
+    ) -> Vec<UiCommand> {
+        let mut pause = false;
+        for watch in watches {
+            let (Some(epoch), Some(event)) = (watch.impact_epoch_tdb_s, watch.event) else {
+                continue;
+            };
+            if view.t_tdb_s < epoch {
+                self.pause_fired.remove(&event);
+            } else if self.pause_fired.insert(event) && !view.paused {
+                pause = true;
+            }
+        }
+        if pause {
+            vec![UiCommand::Pause(true)]
+        } else {
+            Vec::new()
+        }
+    }
+}
+
+fn draw(ui: &mut egui::Ui, m: &ReportModel, catalog: &Catalog) -> bool {
+    ui.label(egui::RichText::new(&m.heading).weak());
+    if m.rows.is_empty() {
+        ui.label(catalog.tr(ui::REPORT_NO_ITEMS, &[]));
+    } else {
+        egui::Grid::new(("ui-report-grid", m.event.0))
+            .num_columns(3)
+            .striped(true)
+            .show(ui, |ui| {
+                for key in [
+                    ui::REPORT_COL_QUANTITY,
+                    ui::REPORT_COL_VALUE,
+                    ui::REPORT_COL_SOURCE,
+                ] {
+                    ui.strong(catalog.tr(key, &[]));
+                }
+                ui.end_row();
+                for row in &m.rows {
+                    ui.label(&row.label);
+                    ui.label(egui::RichText::new(&row.value).strong());
+                    ui.label(
+                        egui::RichText::new(&row.badge).color(inspector::badge_color(row.kind)),
+                    );
+                    ui.end_row();
+                }
+            });
+        egui::CollapsingHeader::new(catalog.tr(ui::REPORT_SOURCES, &[]))
+            .id_salt(("ui-report-sources", m.event.0))
+            .show(ui, |ui| {
+                for row in &m.rows {
+                    ui.label(format!("{} : {}", row.label, row.detail));
+                }
+            });
+    }
+    if !m.warnings.is_empty() {
+        ui.separator();
+        ui.strong(catalog.tr(ui::REPORT_WARNINGS, &[]));
+        for warning in &m.warnings {
+            ui.label(format!("• {warning}"));
+        }
+    }
+    ui.separator();
+    ui.button(catalog.tr(ui::REPORT_CLOSE, &[])).clicked()
+}
+
+/// Fenêtre « Rapport » : ouvre une demande en attente, dessine le rapport ouvert, se ferme au clic.
+pub fn show(
+    ctx: &egui::Context,
+    state: &mut ReportsState,
+    view: &UiView<'_>,
+    index: &EventIndex,
+    catalog: &Catalog,
+) -> Vec<UiCommand> {
+    state.take_request(ctx, view, index);
+    let Some(id) = state.open else {
+        return Vec::new();
+    };
+    let Some(report) = state.held.get(&id) else {
+        return Vec::new();
+    };
+    let m = model(id, report, view, catalog);
+    let mut open = true;
+    let mut close = false;
+    egui::Window::new(&m.title)
+        .id(egui::Id::new("ui-report-window"))
+        .default_pos(WINDOW_POS)
+        // Au-dessus du bandeau de notices et du panneau « Événements » (premier plan), créée après eux.
+        .order(egui::Order::Foreground)
+        .open(&mut open)
+        .default_width(WINDOW_WIDTH)
+        .show(ctx, |ui| close = draw(ui, &m, catalog));
+    if !open || close {
+        state.close();
+    }
+    Vec::new()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_state_starts_with_nothing_held_or_open() {
+        let state = ReportsState::default();
+        assert_eq!(state.held_count(), 0);
+        assert_eq!(state.open_event(), None);
+    }
+}

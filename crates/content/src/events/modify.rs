@@ -1,0 +1,308 @@
+//! Événement `modify-body` (lots P5a et P5b) : change l'état dynamique et/ou des grandeurs d'un corps dynamique.
+//!
+//! Charge utile (version 1, champs inconnus refusés) :
+//!
+//! ```json
+//! { "object": 4294967296,
+//!   "state": { "position_m": [x, y, z], "velocity_m_per_s": [vx, vy, vz] },
+//!   "properties": [ { "key": "mass", "value_si": 1.0e12, "unit": "Kg" } ],
+//!   "radius_law": "constant-density" }
+//! ```
+//!
+//! `radius_law` est facultatif (`constant-density`, `constant-radius` ou `stellar`) ; absent, la loi par défaut de la
+//! cible s'applique (EF-17).
+//!
+//! Les bornes (position, vitesse, masse, rayon, GM, unités, clés) sont celles de [`crate::bounds`].
+//! `state` est dans le repère local de la région de l'objet (celui de `StateVector` du monde), `properties` est
+//! facultatif comme `state`, mais l'un des deux au moins est exigé. Le type produit `SetState` et `SetProperty`.
+//!
+//! - MASSE-TEST (ADR-0022) : changer sa masse ne lui donne AUCUNE gravité (EF-03, D55) ; la grandeur sert au bilan d'un
+//!   impact. `mass` et `gm` restent COUPLÉS (A5, lot P6d1) : écrire l'un écrit l'autre (`gm = G m`), dans le même
+//!   événement ; les deux ensemble sont refusés.
+//! - CORPS MASSIF (lot P5b, evenements-corps-massifs.md) : `mass` devient un `SetProperty` de GM, `mu = G m` (EF-16),
+//!   sous le plancher de 1 kg (décision O-1) ; `gm` est admis tel quel (jamais nul) ; `radius` change le rayon seul
+//!   `mass` et `gm` ensemble : refusé. Le changement de masse écrit aussi, DANS LE MÊME événement, les grandeurs
+//!   qu'il entraîne (lot P5c, [`super::mass_laws`]) : rayon selon `radius_law` (`constant-density` par défaut hors
+//!   étoiles, `constant-radius`, `stellar` pour une étoile, EF-17), puis pour une étoile luminosité et température
+//!   effective d'Eker et al. 2018 (EF-18), « estimées » hors de 0,179 à 31 M☉ (EF-19). Un `radius` saisi prime sur la
+//!   loi. `radius_law` sans changement de masse, ou pour un corps non massif : refusé.
+//!   L'événement est de classe `Massif` : coupe exacte à `t_e`, nouvel état massif, masses-tests reconstruites.
+//! - Un objet statique est refusé (`NotATestMass`).
+//!
+//! `apply` est pur (ADR-0005) : il ne lit que la charge utile et le contexte.
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use super::mass_laws::{self, RadiusLaw};
+use crate::bounds;
+use pandora_events::{Change, EventContext, EventError, EventKind, EventOutcome, EventType};
+use pandora_model::{
+    DynamicsRole, ModelError, ObjectId, Original, PropertyKey, Provenance, Quantity, StateVector,
+    Unit, keys,
+};
+use pandora_sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2;
+use serde::{Deserialize, Serialize};
+
+/// `EventKind` du type.
+pub const KIND: &str = "modify-body";
+/// Version du schéma de la charge utile.
+pub const SCHEMA_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ModifyBody;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PropertyChange {
+    pub key: String,
+    pub value_si: f64,
+    pub unit: Unit,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Payload {
+    pub object: u64,
+    #[serde(default)]
+    pub state: Option<StateVector>,
+    #[serde(default)]
+    pub properties: Vec<PropertyChange>,
+    /// Loi de rayon après un changement de masse (EF-17, lot P5c) ; absente : défaut de la cible.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius_law: Option<RadiusLaw>,
+}
+
+/// Lit et contrôle la forme de la charge utile (sans lire le monde).
+pub(crate) fn parse(payload: &serde_json::Value) -> Result<Payload, EventError> {
+    let p: Payload = serde_json::from_value(payload.clone())
+        .map_err(|e| EventError::InvalidPayload(e.to_string()))?;
+    if p.state.is_none() && p.properties.is_empty() {
+        return Err(EventError::InvalidPayload(
+            "ni état ni grandeur à modifier".to_owned(),
+        ));
+    }
+    // Bornes physiques (EF-16, ENF-19), indépendantes de la cible : refusées à la saisie.
+    if let Some(s) = &p.state {
+        bounds::check_state(s)?;
+    }
+    let mut seen = BTreeSet::new();
+    for prop in &p.properties {
+        bounds::check_property(&prop.key, prop.value_si, prop.unit)?;
+        if !seen.insert(prop.key.as_str()) {
+            return Err(EventError::InvalidPayload(format!(
+                "grandeur {} en double",
+                prop.key
+            )));
+        }
+    }
+    if p.radius_law.is_some() && !p.properties.iter().any(|q| is_mass_key(&q.key)) {
+        return Err(EventError::InvalidPayload(
+            "radius_law sans changement de masse (mass ou gm)".to_owned(),
+        ));
+    }
+    Ok(p)
+}
+
+/// `mass` et `gm` désignent la même grandeur d'un corps massif.
+fn is_mass_key(key: &str) -> bool {
+    key == keys::MASS || key == keys::GM
+}
+
+/// Rôle dynamique de la cible : elle existe et n'est pas statique.
+pub(crate) fn dynamic_role(
+    ctx: &EventContext<'_>,
+    id: ObjectId,
+) -> Result<DynamicsRole, EventError> {
+    let object = ctx
+        .objects
+        .get(id)
+        .ok_or(EventError::Model(ModelError::UnknownObject(id)))?;
+    let role = ctx
+        .categories
+        .get(&object.category)
+        .ok_or_else(|| EventError::Model(ModelError::UnknownCategory(object.category.clone())))?
+        .dynamics_role();
+    if role == DynamicsRole::Static {
+        Err(EventError::NotATestMass(id))
+    } else {
+        Ok(role)
+    }
+}
+
+/// Grandeur à écrire sur un corps massif : `mass` devient le GM (`mu = G m`).
+fn massive_property(prop: &PropertyChange) -> Result<(PropertyKey, f64, Unit), EventError> {
+    bounds::check_property_for(true, &prop.key, prop.value_si, prop.unit)?;
+    Ok(if prop.key == keys::MASS {
+        (
+            PropertyKey::new(keys::GM),
+            GRAVITATIONAL_CONSTANT_M3_PER_KG_S2 * prop.value_si,
+            Unit::M3PerS2,
+        )
+    } else {
+        (PropertyKey::new(&prop.key), prop.value_si, prop.unit)
+    })
+}
+
+/// Condition d'A5 (impacts.md § Masse d'impact) : sur une masse-test, `mass` écrit aussi `gm = G m` et un `gm` > 0
+/// écrit aussi `mass = gm / G`, dans le même événement ; l'invariant `|gm - G mass| <= 4 eps gm` tient donc après
+/// chaque modification. Un `gm` nul n'écrit pas de masse : il signifie « pas de GM connu » (la masse d'impact retombe
+/// alors sur `G × mass`, impacts.md) et une masse nulle est hors des bornes de saisie.
+fn coupled_test_mass_properties(
+    mut properties: Vec<PropertyChange>,
+) -> Result<Vec<PropertyChange>, EventError> {
+    let value_of = |key: &str| properties.iter().find(|q| q.key == key).map(|q| q.value_si);
+    let derived = match (value_of(keys::MASS), value_of(keys::GM)) {
+        (Some(mass), None) => Some((
+            keys::GM,
+            GRAVITATIONAL_CONSTANT_M3_PER_KG_S2 * mass,
+            Unit::M3PerS2,
+        )),
+        (None, Some(gm)) if gm > 0.0 => Some((
+            keys::MASS,
+            gm / GRAVITATIONAL_CONSTANT_M3_PER_KG_S2,
+            Unit::Kg,
+        )),
+        _ => None,
+    };
+    if let Some((key, value_si, unit)) = derived {
+        bounds::check_property(key, value_si, unit)?;
+        properties.push(PropertyChange {
+            key: key.to_owned(),
+            value_si,
+            unit,
+        });
+    }
+    Ok(properties)
+}
+
+impl EventType for ModifyBody {
+    fn kind(&self) -> EventKind {
+        EventKind(KIND.to_owned())
+    }
+
+    fn schema_version(&self) -> u32 {
+        SCHEMA_VERSION
+    }
+
+    /// Forme, plus le plancher de 1 kg (O-1) si la cible est déjà un corps massif du magasin : la masse ou le GM sous
+    /// le plancher est refusé dès la saisie (suivi de revue P5b). La cible peut n'exister qu'après un événement
+    /// antérieur du journal : inconnue ici, elle n'est contrôlée qu'à `apply`.
+    fn validate(
+        &self,
+        payload: &serde_json::Value,
+        ctx: &EventContext<'_>,
+    ) -> Result<(), EventError> {
+        let p = parse(payload)?;
+        if dynamic_role(ctx, ObjectId(p.object)).is_ok_and(|role| role == DynamicsRole::Massive) {
+            for prop in &p.properties {
+                bounds::check_property_for(true, &prop.key, prop.value_si, prop.unit)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn apply(
+        &self,
+        payload: &serde_json::Value,
+        ctx: &EventContext<'_>,
+    ) -> Result<EventOutcome, EventError> {
+        let p = parse(payload)?;
+        let id = ObjectId(p.object);
+        let role = dynamic_role(ctx, id)?;
+        let object = ctx
+            .objects
+            .get(id)
+            .ok_or(EventError::Model(ModelError::UnknownObject(id)))?;
+        let mut changes = Vec::new();
+        if let Some(state) = p.state {
+            changes.push(Change::SetState { id, state });
+        }
+        if p.properties.iter().any(|q| q.key == keys::MASS)
+            && p.properties.iter().any(|q| q.key == keys::GM)
+        {
+            return Err(EventError::InvalidPayload(
+                "mass et gm désignent la même grandeur d'un corps dynamique".to_owned(),
+            ));
+        }
+        if role != DynamicsRole::Massive && p.radius_law.is_some() {
+            return Err(EventError::InvalidPayload(
+                "radius_law : corps massif seulement".to_owned(),
+            ));
+        }
+        let explicit_radius = p.properties.iter().any(|q| q.key == keys::RADIUS);
+        let mut new_gm = None;
+        let properties = if role == DynamicsRole::TestMass {
+            coupled_test_mass_properties(p.properties)?
+        } else {
+            p.properties
+        };
+        for prop in properties {
+            let (key, value_si, unit) = if role == DynamicsRole::Massive {
+                massive_property(&prop)?
+            } else {
+                (PropertyKey::new(&prop.key), prop.value_si, prop.unit)
+            };
+            if role == DynamicsRole::Massive && key.0 == keys::GM {
+                new_gm = Some(value_si);
+            }
+            let provenance = match object.properties.get(&key) {
+                Some(previous) => {
+                    // L'unité de la clé est déjà contrôlée par `bounds::check_property` ; celle d'une grandeur
+                    // existante d'une autre unité (donnée d'un autre auteur) est refusée aussi.
+                    if previous.unit != unit {
+                        return Err(EventError::Model(ModelError::UnitMismatch(key)));
+                    }
+                    Provenance::Modified {
+                        event: ctx.event,
+                        original: Arc::new(Original::Quantity(previous.clone())),
+                        rule: None,
+                    }
+                }
+                // Grandeur nouvelle : rien à restituer, la valeur est créée par l'événement.
+                None => Provenance::Created { event: ctx.event },
+            };
+            changes.push(Change::SetProperty {
+                id,
+                key,
+                quantity: Quantity {
+                    value_si,
+                    unit,
+                    provenance,
+                },
+            });
+        }
+        // Lot P5c : ce que le changement de masse entraîne, dans le même événement atomique.
+        if let Some(gm) = new_gm {
+            changes.extend(mass_laws::derived_changes(
+                object,
+                gm,
+                p.radius_law,
+                explicit_radius,
+            )?);
+        }
+        Ok(EventOutcome {
+            changes,
+            report: None,
+        })
+    }
+
+    fn created_object_ids(&self, _payload: &serde_json::Value) -> Vec<u64> {
+        Vec::new()
+    }
+
+    fn migrate(
+        &self,
+        from_version: u32,
+        payload: serde_json::Value,
+    ) -> Result<serde_json::Value, EventError> {
+        if from_version == SCHEMA_VERSION {
+            Ok(payload)
+        } else {
+            Err(EventError::UnsupportedVersion {
+                kind: self.kind(),
+                version: from_version,
+            })
+        }
+    }
+}
