@@ -31,7 +31,7 @@ use crate::bridge::{Bridged, bridge};
 use crate::driver::{Driver, DriverContext};
 use crate::messages;
 use crate::metrics::{self, FrameRow};
-use crate::{AppConfig, paths, phase_log, product};
+use crate::{AppConfig, paths, phase_log, product, sky};
 
 /// Zone client imposée aux runs de mesure (1920 x 1080).
 pub const MEASURE_CLIENT_SIZE: [u32; 2] = [1920, 1080];
@@ -442,7 +442,7 @@ impl App {
             .as_deref()
             .map_or_else(PathBuf::new, |r| r.join("assets"));
         phase_log::enter("renderer");
-        let renderer = Renderer::new(Arc::clone(&window), self.cfg, &assets)
+        let mut renderer = Renderer::new(Arc::clone(&window), self.cfg, &assets)
             .map_err(|e: RenderError| messages::render_error(&e))?;
         // CA-14 : le repli est journalisé dès la création de la swapchain, pas seulement en fin de run.
         if let Some(reason) = renderer.present_fallback_reason() {
@@ -453,10 +453,13 @@ impl App {
             Some(driver) => Box::new(DriverSource { driver }),
             None => {
                 let root = self.root.clone().ok_or("racine des données absente")?;
-                Box::new(
-                    product::ProductSource::new(&window, &renderer, root, &self.exe_dir)
-                        .map_err(|e| messages::startup_failure(&e))?,
-                )
+                let source =
+                    product::ProductSource::new(&window, &renderer, root.clone(), &self.exe_dir)
+                        .map_err(|e| messages::startup_failure(&e))?;
+                // R3 : le ciel réel, téléversé une seule fois ; un catalogue absent ou corrompu est une erreur de démarrage.
+                phase_log::enter("sky");
+                sky::install(&mut renderer, &root).map_err(|e| messages::startup_failure(&e))?;
+                Box::new(source)
             }
         };
         Ok(Running {
