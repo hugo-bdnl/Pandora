@@ -75,7 +75,7 @@ const TABLE: &[Row] = &[
     (
         "pandora-render",
         &["pandora-coords"],
-        &[],
+        &["pandora-data"],
         &[
             "wgpu",
             "winit",

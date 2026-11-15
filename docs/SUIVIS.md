@@ -161,3 +161,6 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   test d'égalité avec `content` à ajouter dans `app`.
 - U3 relecture 2 (3b) : la surveillance de tir est purgée après 180 images, pas sur un accusé de l'hôte. Un rejeu long, ou un affichage à 144 Hz, peut faire perdre la pause à l'impact. Purger sur la notice `Rejected` ou en fin de progression.
 - U3 relecture 2 (5) : pour `Submit` et `Cancel`, `finish_ok` annonce la notice avant le `publish_events` de fin de `handle`, si bien que la notice peut précéder la vue (`host/events.rs:150`, `host.rs:684`).
+- R3e : dans `measurements/r3/shots/plane.png`, les points blancs uniformes en bande horizontale autour de la Terre semblent être les petits corps (plan de l'écliptique), pas le plan galactique. Vérifier cette lecture et l'exposition de la face nocturne.
+- R3e : `sky::install` prend ~160 ms, au-dessus de l'estimation du plan (< 100 ms, non mesurée). Le démarrage reste à 1,43 s, pour une limite CA-81 de 5 s.
+- R3e : la capture 7 (centre galactique vu de la Terre) n'a pas de test d'image automatisé.

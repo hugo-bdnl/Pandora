@@ -7,26 +7,29 @@
 //! `PANDORA_REQUIRE_TEXTURES=1` (alors échec). Références absentes ou illisibles : échec.
 //!
 //! Re-référencement après une évolution voulue du rendu : régénérer les captures (`ca60_shots.rs`), faire valider par
-//! l'owner, remplacer les PNG. Le test n'écrit jamais dans `measurements/r2/`. `PANDORA_CA60_OUT=<dossier>` écrit les
+//! l'owner, remplacer les PNG. Les captures 4 à 6 montrent les étoiles du catalogue (R3e, `support/scene.rs`). Le test n'écrit jamais dans `measurements/r2/`. `PANDORA_CA60_OUT=<dossier>` écrit les
 //! rendus obtenus (`<nom>_1920x1080.rgba`) pour inspection.
 
 #![allow(clippy::disallowed_methods)] // D3 concerne la physique ; ces tests construisent des poses et des mesures
 
 mod support;
 
-use pandora_coords::CameraView;
-use pandora_render::frame::RenderFrame;
+use support::Harness;
 use support::imgdiff::{DiffStats, PIXEL_STEP, diff};
 use support::png_ref::decode_rgba8;
-use support::scene::{FOV, SIZE, reference};
-use support::{Harness, pos};
+use support::scene::{SIZE, catalogue_stars, reference, render_shot};
 
 fn assets() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")
 }
 
+/// Références versionnées ; `PANDORA_CA60_REFS=<dossier>` compare à des candidates (R3e : `measurements/r3/captures`) avant
+/// que l'owner les valide et qu'on les copie dans `measurements/r2/`.
 fn refs_dir() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../measurements/r2")
+    std::env::var_os("PANDORA_CA60_REFS").map_or_else(
+        || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../measurements/r2"),
+        std::path::PathBuf::from,
+    )
 }
 
 const NAMES: [&str; 6] = [
@@ -56,25 +59,15 @@ fn exceeds(s: &DiffStats) -> bool {
 fn render_all() -> Vec<(&'static str, Vec<u8>)> {
     let r = reference();
     let mut h = Harness::new(SIZE, Some(&assets()));
+    let stars = catalogue_stars();
+    let mut stars_on = false;
     r.shots
         .iter()
         .map(|shot| {
-            let cam = CameraView::looking_along(
-                pos(shot.camera),
-                shot.target - shot.camera,
-                shot.up,
-                FOV,
-            );
-            let frame = RenderFrame {
-                camera: cam,
-                sun: pos(r.sun),
-                bodies: &r.bodies,
-                points: &[],
-                markers: &[],
-                radius_scale: 1.0,
-                t_tdb_s: 0.0,
-            };
-            (shot.name, h.render(&frame).rgba)
+            (
+                shot.name,
+                render_shot(&mut h, &r, shot, &stars, &mut stars_on).rgba,
+            )
         })
         .collect()
 }

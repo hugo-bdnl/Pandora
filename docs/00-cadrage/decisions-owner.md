@@ -76,6 +76,8 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D77 | 2026-11-15 | Parallaxe des étoiles (plan R3 Q3) | Position 3D de chaque étoile calculée sur le GPU (juste à toutes les échelles) | Option recommandée retenue |
 | D78 | 2026-11-15 | Stockage du catalogue d'étoiles (plan R3 Q5, ADR-0025) | Binaire versionné dans git (~28 Mo), régénérable par `tools/data/stars.py` | Option recommandée retenue |
 | D79 | 2026-11-15 | Coût de la passe GPU des étoiles (R3c : 0,44 à 0,52 ms pour 0,30 ms de sous-budget) | Catalogue complet gardé (482 408 étoiles), sous-budget `stars` relevé à 0,6 ms ; tri par tuiles possible plus tard | Option recommandée retenue |
+| D80 | 2026-11-15 | Références CA-60 4 à 6 après le vrai ciel (R3e) | Nouvelles captures validées ; elles remplacent `measurements/r2/4_*`, `5_*`, `6_*` | Option recommandée retenue |
+| D81 | 2026-11-15 | Sous-budget `stars` de 0,6 ms tenu au harnais (0,36 à 0,43 ms) mais ~1,0 ms dans le produit, où le GPU peu chargé baisse sa fréquence | 0,6 ms vérifié au harnais à fréquence GPU pleine (`r3_real_sky_cost`) ; dans le produit, seul le critère de fluidité ENF-01 s'applique (≥ 60 i/s, p99 ≤ 25 ms ; tenu : 166 i/s, p99 11,75 ms) | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

@@ -22,6 +22,8 @@ tracy-client = { workspace = true, optional = true }
 
 [dev-dependencies]
 naga.workspace = true
+# R3e (CA-63) : catalogue réel d'étoiles pour la preuve GPU ; jamais une dépendance normale.
+pandora-data.workspace = true
 png = "0.18.1"
 
 [features]

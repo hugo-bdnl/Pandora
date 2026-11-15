@@ -5,9 +5,11 @@
 //! éléments IAU de `crates/app/src/orientation.rs` (WGCCRE 2015).
 
 use glam::{DQuat, DVec3};
-use pandora_render::frame::{BodyDraw, MaterialKey};
+use pandora_coords::{CameraView, UniversePos};
+use pandora_render::frame::{BodyDraw, MaterialKey, RenderFrame, StarDraw};
+use pandora_render::photometry::PARSEC_M;
 
-use super::{pos, t0};
+use super::{Harness, Rendered, pos, t0};
 
 pub const SIZE: [u32; 2] = [1920, 1080];
 pub const FOV: f64 = std::f64::consts::FRAC_PI_3;
@@ -24,7 +26,11 @@ pub const SHOT1_SUN_ELEVATION_DEG: f64 = 35.0;
 pub const SHOT1_NADIR_ANGLE_DEG: f64 = 62.0;
 
 fn orientation(el: [f64; 4]) -> DQuat {
-    let days = t0::T0_TDB_S / 86_400.0;
+    orientation_at(el, t0::T0_TDB_S)
+}
+
+fn orientation_at(el: [f64; 4], t_tdb_s: f64) -> DQuat {
+    let days = t_tdb_s / 86_400.0;
     let w = (el[2] + el[3] * days).rem_euclid(360.0).to_radians();
     DQuat::from_rotation_z((el[0] + 90.0).to_radians())
         * DQuat::from_rotation_x((90.0 - el[1]).to_radians())
@@ -73,6 +79,39 @@ pub struct Reference {
     pub shot2_earth_phase_deg: f64,
     /// Angle de phase de la Lune vu par la caméra 2 (degrés).
     pub shot2_moon_phase_deg: f64,
+    /// Capture supplémentaire R3e (hors des six références) : ciel vers le centre galactique depuis la Terre, de nuit.
+    pub galactic_centre: GalacticCentreShot,
+}
+
+/// Capture « ciel vers le centre galactique depuis la Terre » (R3e) : date, Soleil, corps et cadrage propres.
+pub struct GalacticCentreShot {
+    pub shot: Shot,
+    pub t_tdb_s: f64,
+    pub sun: DVec3,
+    pub bodies: [BodyDraw; 3],
+}
+
+/// 2026-06-21 00:00:00 TDB : indice 171 de `data/ephemeris/2026.json` (JPL Horizons, DE441, extraction du 2026-10-27),
+/// pas de 86 400 s depuis T0. Le centre galactique culmine à minuit : le 1er janvier il est à ~15° du Soleil, donc
+/// invisible de nuit.
+pub const GC_SHOT_TDB_S: f64 = 820_497_600.0 + 171.0 * 86_400.0;
+const GC_SUN_M: [f64; 3] = [-281922357.0719385, -742161984.8193029, -304163522.2155977];
+const GC_EARTH_M: [f64; 3] = [-2143055173.225712, -140208496622.6863, -60760140275.73612];
+const GC_MOON_M: [f64; 3] = [-2518093266.277348, -140133417312.9319, -60738313789.428604];
+/// Élévations à l'observateur de la capture : Soleil à -40° (nuit franche), centre galactique à +38°.
+const GC_SUN_ELEVATION_DEG: f64 = -40.0;
+const GC_CENTRE_ELEVATION_DEG: f64 = 38.0;
+
+/// Direction ICRS de Sgr A* : α = 17 h 45 min 40,0409 s, δ = -29° 00′ 28,118″ (J2000, Reid et Brunthaler 2004, ApJ 616:872 ;
+/// même source que `pandora_model::galactic`).
+pub fn sgr_a_direction() -> DVec3 {
+    let alpha = ((17.0_f64 + 45.0 / 60.0 + 40.0409 / 3600.0) * 15.0).to_radians();
+    let delta = (-(29.0_f64 + 28.118 / 3600.0)).to_radians();
+    DVec3::new(
+        delta.cos() * alpha.cos(),
+        delta.cos() * alpha.sin(),
+        delta.sin(),
+    )
 }
 
 /// Direction unitaire perpendiculaire à `axis` la plus proche de `hint` (projection de `hint` dans le plan normal).
@@ -206,7 +245,7 @@ pub fn reference_with_site_azimuth(azimuth_deg: f64) -> Reference {
             camera: eye4,
             target: sun,
             up: DVec3::Z,
-            note: "Soleil à 1e13 m (étoiles : R3)".into(),
+            note: "Soleil à 1e13 m, avec les étoiles du catalogue".into(),
             computed: String::new(),
         },
         Shot {
@@ -214,7 +253,8 @@ pub fn reference_with_site_azimuth(azimuth_deg: f64) -> Reference {
             camera: eye5,
             target: eye5 + look5 * 1.0e7,
             up: zen,
-            note: "Ciel depuis la Terre, Soleil à -6°, champ 60° (étoiles : R3)".into(),
+            note: "Ciel depuis la Terre, Soleil à -6°, champ 60°, avec les étoiles du catalogue"
+                .into(),
             computed: format!(
                 "élévation solaire de l'observateur : {:.2}°",
                 zen.dot(s).asin().to_degrees()
@@ -225,7 +265,9 @@ pub fn reference_with_site_azimuth(azimuth_deg: f64) -> Reference {
             camera: eye6,
             target: sun,
             up: DVec3::Z,
-            note: "Système solaire à 1e5 au (planètes sous le pixel)".into(),
+            note:
+                "Système solaire à 1e5 au (planètes sous le pixel), avec les étoiles du catalogue"
+                    .into(),
             computed: String::new(),
         },
     ];
@@ -240,7 +282,158 @@ pub fn reference_with_site_azimuth(azimuth_deg: f64) -> Reference {
         shot1_site_lat_lon_deg,
         shot2_earth_phase_deg,
         shot2_moon_phase_deg,
+        galactic_centre: galactic_centre_shot(),
     }
+}
+
+/// Zénith unitaire `z` tel que `z . a = sin(el_a)` et `z . b = sin(el_b)`, côté `+a x b`.
+fn zenith_with_elevations(a: DVec3, el_a: f64, b: DVec3, el_b: f64) -> DVec3 {
+    let (sa, sb) = (el_a.sin(), el_b.sin());
+    let c = a.dot(b);
+    let det = 1.0 - c * c;
+    let (alpha, beta) = ((sa - c * sb) / det, (sb - c * sa) / det);
+    let in_plane = a * alpha + b * beta;
+    let out = (1.0 - in_plane.length_squared()).sqrt();
+    (in_plane + a.cross(b).normalize() * out).normalize()
+}
+
+fn galactic_centre_shot() -> GalacticCentreShot {
+    let t = GC_SHOT_TDB_S;
+    let (sun, earth, moon) = (v(GC_SUN_M), v(GC_EARTH_M), v(GC_MOON_M));
+    let centre_dir = sgr_a_direction();
+    let s = (sun - earth).normalize();
+    let zen = zenith_with_elevations(
+        centre_dir,
+        GC_CENTRE_ELEVATION_DEG.to_radians(),
+        s,
+        GC_SUN_ELEVATION_DEG.to_radians(),
+    );
+    let eye = earth + zen * (EARTH_RADIUS_M + 2.0);
+    let bodies = [
+        body(1, sun, 695_700_000.0, DQuat::IDENTITY, "sun"),
+        body(
+            2,
+            earth,
+            EARTH_RADIUS_M,
+            orientation_at(EARTH_EL, t),
+            "earth",
+        ),
+        body(3, moon, 1_737_400.0, orientation_at(MOON_EL, t), "moon"),
+    ];
+    GalacticCentreShot {
+        shot: Shot {
+            name: "7_galactic_centre_from_earth",
+            camera: eye,
+            target: eye + centre_dir * 1.0e7,
+            up: zen,
+            note: "Ciel de nuit vers le centre galactique (Sgr A*), observateur à la surface, 2026-06-21 00:00 TDB, champ 60°".into(),
+            computed: format!(
+                "élévation du centre galactique {:.2}° ; du Soleil {:.2}°",
+                zen.dot(centre_dir).asin().to_degrees(),
+                zen.dot(s).asin().to_degrees()
+            ),
+        },
+        t_tdb_s: t,
+        sun,
+        bodies,
+    }
+}
+
+/// Étoiles du catalogue réel `data/stars/`, converties comme le produit (`app/src/sky.rs::star_draw`).
+pub fn catalogue_stars() -> Vec<StarDraw> {
+    use pandora_data::{locate_root, sources, stars};
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let data_root = locate_root(Some(&root), &root).expect("racine des données");
+    let (table, _) = sources::load_sources(&data_root).expect("table des sources");
+    let catalog = stars::load(&data_root, &table).expect("catalogue d'étoiles (data/stars)");
+    let f = |v: [f64; 3]| [v[0] as f32, v[1] as f32, v[2] as f32];
+    catalog
+        .iter()
+        .map(|r| StarDraw {
+            direction_epoch_icrf: f(r.direction_icrf_at(stars::STAR_EPOCH_TDB_S)),
+            proper_motion_rad_per_yr: f(r.proper_motion_vector_rad_per_yr()),
+            distance_pc: (r.distance.metres() / PARSEC_M) as f32,
+            v_mag: r.v_mag,
+            color_temperature_k: r.color_temperature_k().unwrap_or(f32::NAN),
+        })
+        .collect()
+}
+
+/// Les captures 4 à 6 et la capture galactique montrent le ciel réel ; 1 à 3 restent celles de R2 (sans étoiles).
+pub fn shot_has_stars(name: &str) -> bool {
+    matches!(
+        name,
+        "4_sun_1e13m"
+            | "5_sky_from_earth"
+            | "6_solar_system_1e5au"
+            | "7_galactic_centre_from_earth"
+    )
+}
+
+/// Rend une des six captures de référence ; le catalogue n'est téléversé que pour celles qui montrent des étoiles.
+/// `stars_on` retient l'état de la passe pour ne pas téléverser 17 Mo à chaque image.
+pub fn render_shot(
+    h: &mut Harness,
+    r: &Reference,
+    shot: &Shot,
+    stars: &[StarDraw],
+    stars_on: &mut bool,
+) -> Rendered {
+    render_with(
+        h,
+        shot,
+        pos(r.sun),
+        &r.bodies,
+        t0::T0_TDB_S,
+        stars,
+        stars_on,
+    )
+}
+
+/// Comme `render_shot`, pour la capture « centre galactique ».
+pub fn render_galactic_centre(
+    h: &mut Harness,
+    g: &GalacticCentreShot,
+    stars: &[StarDraw],
+    stars_on: &mut bool,
+) -> Rendered {
+    render_with(
+        h,
+        &g.shot,
+        pos(g.sun),
+        &g.bodies,
+        g.t_tdb_s,
+        stars,
+        stars_on,
+    )
+}
+
+fn render_with(
+    h: &mut Harness,
+    shot: &Shot,
+    sun: UniversePos,
+    bodies: &[BodyDraw],
+    t_tdb_s: f64,
+    stars: &[StarDraw],
+    stars_on: &mut bool,
+) -> Rendered {
+    let want = shot_has_stars(shot.name);
+    if want != *stars_on {
+        // Origine des étoiles = origine du monde de test (ICRF autour de `UniversePos::ORIGIN`).
+        h.graph
+            .set_stars(&h.gpu, UniversePos::ORIGIN, if want { stars } else { &[] });
+        *stars_on = want;
+    }
+    let cam = CameraView::looking_along(pos(shot.camera), shot.target - shot.camera, shot.up, FOV);
+    h.render(&RenderFrame {
+        camera: cam,
+        sun,
+        bodies,
+        points: &[],
+        markers: &[],
+        radius_scale: 1.0,
+        t_tdb_s,
+    })
 }
 
 /// Latitude et longitude (degrés, repère du corps) du point de la Terre dans la direction `dir` (ICRF) depuis son centre.
