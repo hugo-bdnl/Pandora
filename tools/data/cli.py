@@ -7,6 +7,11 @@
                                                                        jeu complet : data/testmasses/full.tmp/ puis full/ + manifeste
     python tools/data/cli.py testmasses --sample [--per-population 2] [--include 99942,101955,433,65803]
                                                                        échantillon versionné data/testmasses/ (.bin + index.json)
+    python tools/data/cli.py stars [--root .] [--cache .cache] [--offline] [--async]
+                                                                       data/stars/stars.bin + stars.json (Gaia DR3 G <= 10 + Hipparcos 1997, ADR-0025)
+    python tools/data/cli.py stars-dump FICHIER.bin [--limit N] [--hip ID] [--gaia ID] [--check [--manifest stars.json]]
+                                                                       texte d'un stars.bin ; --check : empreintes, comptes, CA-63
+    python tools/data/cli.py stars-reference [--root .]                crates/data/tests/fixtures/stars-reference.{bin,expected.json}
     python tools/data/cli.py dump FICHIER.bin [--object ID]            texte d'un <année>.bin (revue)
     python tools/data/cli.py verify [--root .] [--rust]                 règles de l'index, empreintes, manifeste, échantillon sous-ensemble ; --rust : chargeur Rust sur full/
 
@@ -25,14 +30,16 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from data import bodies as bodies_mod  # type: ignore[no-redef]
     from data import ephemeris as ephemeris_mod  # type: ignore[no-redef]
+    from data import starformat, tmdataset, tmformat  # type: ignore[no-redef]
+    from data import stars as stars_mod  # type: ignore[no-redef]
     from data import testmasses as testmasses_mod  # type: ignore[no-redef]
-    from data import tmdataset, tmformat  # type: ignore[no-redef]
     from data.horizons import Client  # type: ignore[no-redef]
 else:
     from . import bodies as bodies_mod
     from . import ephemeris as ephemeris_mod
+    from . import starformat, tmdataset, tmformat
+    from . import stars as stars_mod
     from . import testmasses as testmasses_mod
-    from . import tmdataset, tmformat
     from .horizons import Client
 
 
@@ -100,6 +107,53 @@ def cmd_testmasses(args: argparse.Namespace) -> int:
     return 0
 
 
+def _offline_tap(tap_url: str, query: str) -> "stars_mod.FetchResult":
+    raise stars_mod.ExtractionError(f"requête absente du cache (--offline) : {query[:160]}")
+
+
+def cmd_stars(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    cache = Path(args.cache)
+    cache = cache if cache.is_absolute() else root / cache
+    try:
+        fetcher = _offline_tap if args.offline else (stars_mod.tap_async if args.use_async else stars_mod.tap_sync)
+        document = stars_mod.extract(root, cache, fetcher)
+    except (stars_mod.ExtractionError, starformat.FormatError) as error:
+        print(f"ÉCHEC : {error}", file=sys.stderr)
+        return 1
+    entry = document["stars_bin"]
+    print(f"{entry['path']} : {entry['stars']} étoiles (Gaia {entry['gaia']}, Hipparcos {entry['hipparcos']}), "
+          f"{entry['bytes']} octets, SHA-256 {entry['file_sha256']}")
+    return 0
+
+
+def cmd_stars_dump(args: argparse.Namespace) -> int:
+    path = Path(args.file)
+    if args.check:
+        manifest = Path(args.manifest) if args.manifest else path.with_name("stars.json")
+        problems = stars_mod.verify_files(path, manifest)
+        for problem in problems:
+            print(f"ÉCHEC : {problem}", file=sys.stderr)
+        if not problems:
+            print(f"{path} conforme à {manifest} ; CA-63 : 20 plus brillantes présentes, aucun doublon Gaia - Hipparcos à 3\"")
+        return 1 if problems else 0
+    try:
+        sys.stdout.write(starformat.dump_text(path.read_bytes(), args.limit, args.hip, args.gaia))
+    except (OSError, starformat.FormatError) as error:
+        print(f"{args.file} : {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
+def cmd_stars_reference(args: argparse.Namespace) -> int:
+    out = Path(args.root) / "crates" / "data" / "tests" / "fixtures"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "stars-reference.bin").write_bytes(starformat.reference_bytes())
+    (out / "stars-reference.expected.json").write_text(starformat.reference_expected_text(), encoding="utf-8", newline="\n")
+    print(f"{out}: référence écrite ({len(starformat.reference_bytes())} octets)")
+    return 0
+
+
 def cmd_dump(args: argparse.Namespace) -> int:
     try:
         sys.stdout.write(tmformat.dump_text(Path(args.file).read_bytes(), args.object))
@@ -161,6 +215,21 @@ def main(argv: list[str] | None = None) -> int:
     tm.add_argument("--min-interval-s", type=float, default=1.0)
     tm.add_argument("--offline", action="store_true", help="aucune requête réseau : tout vient du cache (reconversion)")
     tm.set_defaults(run=cmd_testmasses, cache=".cache")
+    st = sub.add_parser("stars", parents=[common])
+    st.add_argument("--offline", action="store_true", help="aucune requête réseau : tout vient du cache")
+    st.add_argument("--async", dest="use_async", action="store_true", help="jobs TAP asynchrones au lieu de /sync (MAXREC)")
+    st.set_defaults(run=cmd_stars, cache=".cache")
+    sd = sub.add_parser("stars-dump")
+    sd.add_argument("file")
+    sd.add_argument("--limit", type=int, default=None, help="nombre maximal d'enregistrements affichés")
+    sd.add_argument("--hip", type=int, default=None, help="un seul numéro HIP")
+    sd.add_argument("--gaia", type=int, default=None, help="un seul identifiant Gaia DR3")
+    sd.add_argument("--check", action="store_true", help="empreintes, comptes et contrôles CA-63 au lieu du texte")
+    sd.add_argument("--manifest", default=None, help="avec --check : stars.json (défaut : à côté du .bin)")
+    sd.set_defaults(run=cmd_stars_dump)
+    sr = sub.add_parser("stars-reference")
+    sr.add_argument("--root", default=".")
+    sr.set_defaults(run=cmd_stars_reference)
     dump = sub.add_parser("dump")
     dump.add_argument("file")
     dump.add_argument("--object", type=int, default=None, help="id d'un seul objet")

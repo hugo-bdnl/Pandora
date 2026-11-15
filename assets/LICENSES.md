@@ -122,3 +122,29 @@ de Pluton, Cérès et Vesta : provisoires, à sourcer par l'astrophysicien.
 - « Moon: NASA's Scientific Visualization Studio (CGI Moon Kit; Ernie Wright, Noah Petro). »
 - « Pluto, Ceres, Vesta: USGS Astrogeology Science Center; NASA/JHUAPL/SwRI/LPI (Pluto), NASA/JPL-Caltech/UCLA/MPS/DLR/IDA (Ceres, Vesta). »
 - « This application is not endorsed by NASA. »
+
+## Star catalogue (`data/stars/`)
+
+- **Origin**: Gaia DR3 (table `gaiadr3.gaia_source`, G <= 10) and Hipparcos 1997 (ESA SP-1200, table `public.hipparcos` of the
+  ESA Gaia archive), both read from https://gea.esac.esa.int/archive/ on 2026-11-15. Exact queries, counts and SHA-256:
+  `data/stars/stars.json`; build tool: `tools/data/stars.py`.
+- **Licence**: CC BY-NC 3.0 IGO, https://creativecommons.org/licenses/by-nc/3.0/igo/ for both
+  (Gaia: https://www.cosmos.esa.int/web/gaia-users/license, Hipparcos: https://www.cosmos.esa.int/web/hipparcos/catalogues).
+  Accepted for a personal project with private code (D31); to be re-examined if a commercial distribution appears.
+- **Attribution to display**:
+  - Gaia: "This work has made use of data from the European Space Agency (ESA) mission Gaia (https://www.cosmos.esa.int/gaia),
+    processed by the Gaia Data Processing and Analysis Consortium (DPAC, https://www.cosmos.esa.int/web/gaia/dpac/consortium).
+    Funding for the DPAC has been provided by national institutions, in particular the institutions participating in the Gaia
+    Multilateral Agreement." Gaia Collaboration, Vallenari et al. 2023, A&A, doi:10.1051/0004-6361/202243940; Gaia
+    Collaboration 2016, A&A, doi:10.1051/0004-6361/201629272.
+  - Hipparcos: "Credit: ESA", ESA 1997, The Hipparcos and Tycho Catalogues, ESA SP-1200.
+- **Modifications**: Gaia subsample G <= 10; Hipparcos complement (V <= 10) merged by position at 3" (rules of
+  `docs/physics/catalogue-etoiles.md` § 4); Hipparcos positions propagated from J1991.25 to J2016.0; Johnson V computed from G and
+  BP - RP (Gaia DR3 documentation § 5.5.1, Table 5.9); distances 1/parallax or bin median; sorted by V; packed in binary.
+
+| File | Content | Licence |
+|---|---|---|
+| `data/stars/stars.bin` | 482 408 stars (479 830 Gaia DR3, 2 578 Hipparcos 1997), 27 014 976 bytes, SHA-256 d196ab4373d2226c64f6b467f25fbf16acb30702503ac81b0d5973132571e3ca | CC BY-NC 3.0 IGO (ESA) |
+| `data/stars/stars.json` | Provenance: queries, dates, counts, relations, SHA-256 | CC BY-NC 3.0 IGO (ESA) |
+| `crates/data/tests/fixtures/stars-reference.bin` | Synthetic format-parity file (10 stars, not catalogue data) | Project-original |
+| `crates/data/tests/fixtures/stars-reference.expected.json` | Expected values of the reference file | Project-original |

@@ -8,7 +8,7 @@
   "data_digests": [
     {
       "path": "data/sources.json",
-      "sha256": "ce64b27ffa571bd74f5acdb02bea92d74fe13edf2665103b72628aba89763eb3"
+      "sha256": "f3b24f57792408e861d4145aa33b6bbb6e3d197305460e074abdb0fc4e1427b8"
     },
     {
       "path": "data/bodies/bodies.json",

@@ -20,15 +20,15 @@
     "key": "gaia-dr3",
     "citation": "Gaia Collaboration, Vallenari, A., et al. 2023, « Gaia Data Release 3. Summary of the content and survey properties », A&A, doi:10.1051/0004-6361/202243940 ; Gaia Collaboration 2016, « The Gaia mission », A&A, doi:10.1051/0004-6361/201629272 ; table gaiadr3.gaia_source",
     "url": "https://gea.esac.esa.int/archive/",
-    "retrieved_utc": "2026-10-20",
+    "retrieved_utc": "2026-11-15",
     "licence": "CC BY-NC 3.0 IGO (https://www.cosmos.esa.int/web/gaia-users/license) ; crédit : phrase de remerciement de la documentation Gaia DR3 (docs/physics/catalogue-etoiles.md § 2.5)"
   },
   {
     "id": 4,
     "key": "hipparcos-1997",
-    "citation": "ESA 1997, The Hipparcos and Tycho Catalogues, ESA SP-1200 ; table I/239/hip_main (CDS VizieR)",
-    "url": "https://tapvizier.cds.unistra.fr/TAPVizieR/tap",
-    "retrieved_utc": "2026-10-20",
+    "citation": "ESA 1997, The Hipparcos and Tycho Catalogues, ESA SP-1200 ; table I/239/hip_main (CDS VizieR), lue dans sa copie ESA `public.hipparcos` de l'archive Gaia (TAPVizieR injoignable le 2026-11-15)",
+    "url": "https://gea.esac.esa.int/archive/",
+    "retrieved_utc": "2026-11-15",
     "licence": "CC BY-NC 3.0 IGO (https://www.cosmos.esa.int/web/hipparcos/catalogues) ; crédit : « Credit: ESA »"
   },
   {
