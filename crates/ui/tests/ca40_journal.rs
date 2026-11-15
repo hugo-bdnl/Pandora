@@ -108,6 +108,7 @@ fn ef14_status_is_judged_at_the_presented_date() {
     scene.events.statuses = EventStatusesView {
         applied: Some(EventKey::from(&event)),
         skipped: Default::default(),
+        ..EventStatusesView::default()
     };
     scene.events.log = log_of(vec![event]);
     let cat = catalog(Lang::En);

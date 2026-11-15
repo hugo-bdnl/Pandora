@@ -302,6 +302,7 @@ ui-file-confirm-cancel = Cancel
 ui-file-overwrite = The file { $file } already exists. Replace it?
 ui-file-path-protected = Files cannot be saved in the { $folder } folder of the application. Choose another folder.
 ui-file-busy = File operation in progress…
+ui-file-demo-missing = The demonstration game is missing: it ships with the application.
 
 # Notices de fichier (U4b)
 ui-notice-scenario-imported = Scenario { $file } imported.

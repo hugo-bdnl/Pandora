@@ -361,6 +361,8 @@ pub const FILE_OVERWRITE: &str = "ui-file-overwrite";
 pub const FILE_PATH_PROTECTED: &str = "ui-file-path-protected";
 /// Fichier en cours de traitement : le menu est désactivé.
 pub const FILE_BUSY: &str = "ui-file-busy";
+/// Infobulle de « Démonstration » désactivée : la partie de démonstration livrée est absente.
+pub const FILE_DEMO_MISSING: &str = "ui-file-demo-missing";
 /// Arguments : `file`.
 pub const NOTICE_SCENARIO_IMPORTED: &str = "ui-notice-scenario-imported";
 /// Arguments : `file`.
@@ -680,6 +682,7 @@ pub const ALL: &[&str] = &[
     FILE_OVERWRITE,
     FILE_PATH_PROTECTED,
     FILE_BUSY,
+    FILE_DEMO_MISSING,
     NOTICE_SCENARIO_IMPORTED,
     NOTICE_SCENARIO_EXPORTED,
     NOTICE_GAME_SAVED,

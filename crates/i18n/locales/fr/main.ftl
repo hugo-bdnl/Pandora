@@ -302,6 +302,7 @@ ui-file-confirm-cancel = Annuler
 ui-file-overwrite = Le fichier { $file } existe déjà. Le remplacer ?
 ui-file-path-protected = Un fichier ne peut pas être enregistré dans le dossier { $folder } de l'application. Choisissez un autre dossier.
 ui-file-busy = Opération sur un fichier en cours…
+ui-file-demo-missing = La partie de démonstration est introuvable : elle est livrée avec l'application.
 
 # Notices de fichier (U4b)
 ui-notice-scenario-imported = Scénario { $file } importé.

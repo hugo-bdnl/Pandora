@@ -146,6 +146,8 @@ fn statuses_of(
                 (id, view)
             })
             .collect(),
+        // Rempli par U4c au chargement d'une partie (A-44) ; aucun événement historique d'ici là.
+        history_until: None,
     }
 }
 
