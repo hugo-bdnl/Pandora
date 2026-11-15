@@ -268,33 +268,34 @@ def hip_star(row: HipRow) -> Star:
 
 # ---------------------------------------------------------------------------------------------------------------- distances
 
-def _bin_of(star: Star) -> tuple[int, int]:
-    magnitude = star.g_mag if star.catalogue == starformat.CATALOGUE_GAIA else star.v_mag
-    return star.catalogue, math.floor(magnitude)
+def _bin_of(star: Star) -> int:
+    """Tranche de 1 mag en V, la seule magnitude commune aux deux catalogues (§ 5.1)."""
+    return math.floor(star.v_mag)
 
 
-def _median_table(stars: Sequence[Star]) -> dict[tuple[int, int], float]:
-    by_bin: dict[tuple[int, int], list[float]] = {}
+def _median_table(stars: Sequence[Star]) -> dict[int, float]:
+    """Médiane des distances mesurées (plx/sigma >= 5) par tranche de V, sur l'union des deux catalogues (§ 5.1) : la médiane
+    des seules étoiles Hipparcos est biaisée vers le proche (troncature plx/sigma >= 5 avec sigma ~ 1 mas)."""
+    by_bin: dict[int, list[float]] = {}
     for s in stars:
         if not s.flags & starformat.FLAG_DISTANCE_ESTIMATED:
             by_bin.setdefault(_bin_of(s), []).append(s.distance_pc)
     return {key: statistics.median(sorted(values)) for key, values in by_bin.items()}
 
 
-def _lookup(table: dict[tuple[int, int], float], key: tuple[int, int]) -> tuple[float, bool]:
-    """Médiane de la tranche ; tranche vide : tranche voisine du même catalogue (la plus proche, la plus brillante à égalité)."""
+def _lookup(table: dict[int, float], key: int) -> tuple[float, bool]:
+    """Médiane de la tranche ; tranche vide : tranche voisine (la plus proche, la plus brillante à égalité)."""
     if key in table:
         return table[key], False
-    candidates = [k for k in table if k[0] == key[0]]
-    if not candidates:
-        raise ExtractionError(f"aucune distance mesurée pour le catalogue {key[0]}")
-    nearest = min(candidates, key=lambda k: (abs(k[1] - key[1]), k[1]))
+    if not table:
+        raise ExtractionError("aucune distance mesurée")
+    nearest = min(table, key=lambda k: (abs(k - key), k))
     return table[nearest], True
 
 
 def estimate_distances(stars: Sequence[Star]) -> list[Star]:
-    """Distance absente ou incertaine : médiane des étoiles de la même tranche de 1 mag (G pour Gaia, V pour Hipparcos)
-    ayant plx/sigma >= 5 (§ 5). Le drapeau « distance estimée » reste posé."""
+    """Distance absente ou incertaine : médiane des étoiles de la même tranche de 1 mag en V, tous catalogues confondus,
+    ayant plx/sigma >= 5 (§ 5.1). Le drapeau « distance estimée » reste posé."""
     table = _median_table(stars)
     return [s._replace(distance_pc=starformat.f32(_lookup(table, _bin_of(s))[0]))
             if s.flags & starformat.FLAG_DISTANCE_ESTIMATED else s for s in stars]
@@ -621,7 +622,7 @@ def build_manifest(gaia: RawTable, gaia_count: RawTable, hip: RawTable, hip_coun
             "match_radius_arcsec": 3.0, "magnitude_tolerance_mag": MAG_TOLERANCE, "hipparcos_always_kept_hp_le": HP_ALWAYS_KEEP,
             "remove_all_gaia_near_hp_le": HP_REMOVE_ALL_NEAR, "parallax_snr_min": PARALLAX_SNR_MIN,
             "hipparcos_epoch_years_to_j2016": HIP_EPOCH_YEARS_TO_J2016,
-            "distance_estimate": "médiane de la tranche de 1 mag (G pour Gaia, V pour Hipparcos), plx/sigma >= 5",
+            "distance_estimate": "médiane de la tranche de 1 mag en V, union des étoiles mesurées des deux catalogues, plx/sigma >= 5",
         },
         "counts": catalogue.counts,
         "stars_bin": {"path": BIN_PATH.as_posix(), "bytes": len(data), "stars": len(decoded.stars),

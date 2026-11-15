@@ -5,6 +5,7 @@
 //! `state_hash` ni dans les empreintes des conditions initiales (ADR-0025 point 6).
 
 pub mod binary;
+mod colour;
 
 use pandora_model::{SourceId, SourceTable, StarId};
 use serde::Deserialize;
@@ -40,7 +41,10 @@ pub enum StarColor {
 pub enum StarDistance {
     /// `1/ϖ`, parallaxe mesurée.
     Parallax { m: f64 },
-    /// Distance estimée (drapeau « distance estimée » du fichier).
+    /// Distance estimée (drapeau « distance estimée » du fichier) : médiane des distances mesurées (ϖ/σ ≥ 5) des étoiles
+    /// de la même tranche de 1 mag en V, sur l'union des deux catalogues (`catalogue-etoiles.md` § 5.1). Ce n'est pas une
+    /// mesure de l'étoile mais une valeur statistique de placement ; sûre pour V ≥ 3, biaisée vers le proche en dessous
+    /// (tranches V < 2 : étoiles Hipparcos seules).
     BinMedian { m: f64 },
 }
 
@@ -145,19 +149,16 @@ impl StarRecord {
         scale(self.motion_rad_per_s(e_alpha, e_delta), JULIAN_YEAR_S)
     }
 
-    /// Température de couleur d'affichage, en K.
-    /// - Hipparcos : Ballesteros 2012 (EPL 97:34008, éq. 14) depuis B - V (`catalogue-etoiles.md` § 6).
-    /// - Gaia (BP - RP) : `None` tant que la relation de l'amendement A-2 n'est pas choisie ; l'appelant retombe sur le
-    ///   blanc. Le fichier ne contient pas `teff_gspphot`.
+    /// Température de couleur d'affichage, en K : table de Pecaut & Mamajek (2013, version 2022.04.16) pour B - V
+    /// (Hipparcos) comme pour BP - RP (Gaia), interpolation linéaire, valeur de bord hors table
+    /// (`catalogue-etoiles.md` § 6.1). `None` sans indice de couleur : la passe de rendu affiche alors du blanc D65
+    /// (§ 6.2). Le fichier ne contient pas `teff_gspphot`.
     pub fn color_temperature_k(&self) -> Option<f32> {
-        match self.color? {
-            StarColor::BV(bv) => {
-                let bv = f64::from(bv);
-                let t = 4600.0 * (1.0 / (0.92 * bv + 1.7) + 1.0 / (0.92 * bv + 0.62));
-                Some(t as f32)
-            }
-            StarColor::BpRp(_) => None,
-        }
+        let t = match self.color? {
+            StarColor::BV(bv) => colour::temperature_from_bv(f64::from(bv)),
+            StarColor::BpRp(bp_rp) => colour::temperature_from_bp_rp(f64::from(bp_rp)),
+        };
+        Some(t as f32)
     }
 
     pub fn flags(&self) -> StarFlags {

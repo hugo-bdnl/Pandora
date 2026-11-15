@@ -629,12 +629,12 @@ fn linear_alpha_delta_gap_arcsec(s: &StarRecord, years: f64) -> f64 {
     separation_rad(direction, unit(ra, dec)) * ARCSEC_PER_RAD
 }
 
-/// Amendement A-1. La borne de 0,2″ de l'extraction vient de l'étoile de Barnard (déclinaison + 4,7° : l'écart y est
-/// minimal). Sur tout le catalogue, les étoiles de très grand mouvement propre loin de l'équateur s'écartent plus : le
-/// maximum mesuré est de 0,75″ (0,007 px). L'écart est du second ordre en μΔt (rapport 4 entre 60 et 30 ans), donc
-/// propre à la formule linéaire en (α, δ), pas à la formule vectorielle, exacte à v_r = 0.
+/// Amendement A-1 (`catalogue-etoiles.md` § 5 et § 9). Écart avec la propagation linéaire en α, δ : au plus 0,75″ mesuré
+/// sur le catalogue (Gaia DR3 4810594479418041856, δ = -45°, 2076), seuil de test 1″ (0,009 px) ; Barnard 0,012″ à +60
+/// ans, borné ici à 0,2″. L'écart est du second ordre en μΔt (rapport 4 entre 60 et 30 ans), terme `(μα* Δt)² tan δ / 2`
+/// propre à la formule linéaire, pas à la formule vectorielle, exacte à v_r = 0. Pas de singularité aux pôles.
 #[test]
-fn space_motion_matches_linear_alpha_delta_within_0_2_arcsec() {
+fn space_motion_matches_linear_alpha_delta_within_1_arcsec() {
     let r = real();
     for years in [-40.0, 24.75, 60.0] {
         let gap = linear_alpha_delta_gap_arcsec(barnard(), years);
@@ -727,23 +727,38 @@ fn star_with(color: Option<StarColor>) -> StarRecord {
 }
 
 #[test]
-fn colour_temperature_from_bv_matches_ballesteros_sun() {
-    // Ballesteros 2012, éq. 14 (`catalogue-etoiles.md` § 6) ; Soleil : B - V = 0,65, T = 5772 K (IAU 2015 B3).
-    let formula = |bv: f64| 4600.0 * (1.0 / (0.92 * bv + 1.7) + 1.0 / (0.92 * bv + 0.62));
+fn colour_temperature_from_bv_matches_pecaut_mamajek_g2v() {
+    // Pecaut & Mamajek 2013 (version 2022.04.16), `catalogue-etoiles.md` § 6.1 : G2V = 5770 K à B - V = 0,650.
     let t = |c: StarColor| star_with(Some(c)).color_temperature_k().expect("T");
-    let sun = t(StarColor::BV(0.65));
-    assert!(
-        (f64::from(sun) - formula(f64::from(0.65_f32))).abs() < 0.5,
-        "{sun}"
-    );
-    assert!((f64::from(sun) - 5772.0).abs() < 10.0, "{sun}");
-    assert!(t(StarColor::BV(-0.25)) > sun && sun > t(StarColor::BV(1.9)));
+    let g2v = t(StarColor::BV(0.65));
+    assert!((f64::from(g2v) - 5770.0).abs() < 0.5, "{g2v}");
+    // Soleil : 5772 K (IAU 2015 B3), à 1 % près.
+    assert!((f64::from(g2v) - 5772.0).abs() < 58.0, "{g2v}");
+    // Interpolation linéaire entre deux lignes : G2V (0,650 ; 5770) et G3V (0,660 ; 5720) donnent 5745 K à 0,655.
+    assert!((f64::from(t(StarColor::BV(0.655))) - 5745.0).abs() < 0.5);
+    // Décroissante, et valeur de bord hors de la table (O3V -0,330 : 44 900 K ; M9V 2,17 : 2 380 K).
+    assert!(t(StarColor::BV(-0.25)) > g2v && g2v > t(StarColor::BV(1.9)));
+    assert_eq!(t(StarColor::BV(-0.9)), 44_900.0);
+    assert_eq!(t(StarColor::BV(5.0)), 2_380.0);
     assert_eq!(star_with(None).color_temperature_k(), None);
-    // BP - RP : relation de l'amendement A-2 pas encore choisie, donc pas de température.
-    assert_eq!(
-        star_with(Some(StarColor::BpRp(0.82))).color_temperature_k(),
-        None
-    );
+}
+
+#[test]
+fn colour_temperature_from_bp_rp_matches_pecaut_mamajek() {
+    let t = |x: f32| {
+        star_with(Some(StarColor::BpRp(x)))
+            .color_temperature_k()
+            .expect("T")
+    };
+    // G2V : BP - RP = 0,823 -> 5770 K ; le Soleil à 0,82 ([CV18] de constantes.md) -> 5784 K (§ 6.1, contrôles).
+    assert!((f64::from(t(0.823)) - 5770.0).abs() < 0.5, "{}", t(0.823));
+    assert!((f64::from(t(0.82)) - 5784.0).abs() < 1.0, "{}", t(0.82));
+    // Bords de la table BP - RP : B9V (-0,120 ; 10 700 K) et M8.5V (5,10 ; 2 420 K), sans extrapolation.
+    assert_eq!(t(-0.12), 10_700.0);
+    assert_eq!(t(-0.5), 10_700.0);
+    assert!((f64::from(t(5.0)) - 2_482.5).abs() < 0.5, "{}", t(5.0)); // M8V -> M8.5V
+    assert_eq!(t(5.1), 2_420.0);
+    assert!(t(0.5) > t(1.5) && t(1.5) > t(3.0));
 }
 
 /// Taille mesurée de `StarRecord` (contrat : environ 136 o prévus, 128 o mesurés).

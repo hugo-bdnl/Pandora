@@ -3,7 +3,7 @@
  "format": {
   "magic": "PANDSTAR",
   "version": 1,
-  "recipe_version": 1,
+  "recipe_version": 2,
   "header_bytes": 128,
   "record_bytes": 56,
   "epoch": "J2016.0",
@@ -82,7 +82,7 @@
   "remove_all_gaia_near_hp_le": 6.0,
   "parallax_snr_min": 5.0,
   "hipparcos_epoch_years_to_j2016": 24.75,
-  "distance_estimate": "médiane de la tranche de 1 mag (G pour Gaia, V pour Hipparcos), plx/sigma >= 5"
+  "distance_estimate": "médiane de la tranche de 1 mag en V, union des étoiles mesurées des deux catalogues, plx/sigma >= 5"
  },
  "counts": {
   "gaia_input": 482106,
@@ -123,7 +123,7 @@
   "stars": 482408,
   "gaia": 479830,
   "hipparcos": 2578,
-  "file_sha256": "d196ab4373d2226c64f6b467f25fbf16acb30702503ac81b0d5973132571e3ca",
-  "payload_sha256": "188ce69be8d5592d6dd58059326aae6c0f5c2c14ded5f03dc02e8a7def1904d0"
+  "file_sha256": "50289ad464f52de2a6ba14eea51e592e9c9e711c3dea45f0bf51f5cfcbd4cca5",
+  "payload_sha256": "1e9f28a99b594f4b090f7daaf010fb350e09b36f6b1ed03ece86da119148aa6b"
  }
 }

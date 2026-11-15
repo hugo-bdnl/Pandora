@@ -136,17 +136,31 @@ class PhotometryTests(unittest.TestCase):
         self.assertTrue(math.isnan(star.colour))
 
     def test_distance_bin_median_when_parallax_poor(self) -> None:
-        good = [stars.gaia_star(gaia(i, float(i), 0.0, 8.2, plx=1000.0 / d)) for i, d in ((1, 100.0), (2, 200.0), (3, 400.0))]
-        other_bin = stars.gaia_star(gaia(4, 4.0, 0.0, 9.5, plx=1000.0 / 900.0))
-        poor = stars.gaia_star(gaia(5, 5.0, 0.0, 8.9, plx=0.01, e_plx=0.02))  # rapport < 5
-        absent = stars.gaia_star(gaia(6, 6.0, 0.0, 8.0, plx=None, e_plx=None))
-        out = stars.estimate_distances(good + [other_bin, poor, absent])
-        self.assertEqual(out[4].distance_pc, starformat.f32(200.0))
-        self.assertEqual(out[5].distance_pc, starformat.f32(200.0))
-        self.assertTrue(out[4].flags & starformat.FLAG_DISTANCE_ESTIMATED and out[5].flags & starformat.FLAG_DISTANCE_ESTIMATED)
+        # Tranches de 1 mag en V, médiane sur l'union des deux catalogues (§ 5.1) ; `bp_rp=None` : V = G.
+        good = [stars.gaia_star(gaia(i, float(i), 0.0, 8.2, plx=1000.0 / d, bp_rp=None))
+                for i, d in ((1, 100.0), (2, 200.0), (3, 400.0))]
+        good_hip = stars.hip_star(hip(100, 0.5, 0.1, 8.7, plx=1000.0 / 300.0, e_plx=0.5))  # V = 8,7 : même tranche
+        other_bin = stars.gaia_star(gaia(4, 4.0, 0.0, 9.5, plx=1000.0 / 900.0, bp_rp=None))
+        poor = stars.gaia_star(gaia(5, 5.0, 0.0, 8.9, plx=0.01, e_plx=0.02, bp_rp=None))  # rapport < 5
+        absent = stars.gaia_star(gaia(6, 6.0, 0.0, 8.0, plx=None, e_plx=None, bp_rp=None))
+        poor_hip = stars.hip_star(hip(101, 0.6, 0.2, 8.4, plx=0.1, e_plx=1.0))  # rapport < 5, bin 8 lui aussi
+        out = stars.estimate_distances(good + [good_hip, other_bin, poor, absent, poor_hip])
+        median = starformat.f32(250.0)  # médiane de 100, 200, 300, 400 pc : Hipparcos et Gaia confondus
+        for estimated in (out[5], out[6]):
+            self.assertEqual(estimated.distance_pc, median)
+            self.assertTrue(estimated.flags & starformat.FLAG_DISTANCE_ESTIMATED)
+        self.assertEqual(out[7].distance_pc, median)
+        self.assertEqual(out[7].catalogue, starformat.CATALOGUE_HIPPARCOS)
         self.assertEqual(out[0].distance_pc, starformat.f32(100.0))
         self.assertFalse(out[0].flags & starformat.FLAG_DISTANCE_ESTIMATED)
-        self.assertEqual(out[3].distance_pc, starformat.f32(1000.0 / (1000.0 / 900.0)))
+        self.assertEqual(out[4].distance_pc, starformat.f32(1000.0 / (1000.0 / 900.0)))
+
+    def test_distance_bin_uses_nearest_bin_when_empty(self) -> None:
+        measured = stars.gaia_star(gaia(1, 1.0, 0.0, 9.5, plx=1.0, bp_rp=None))
+        lone = stars.gaia_star(gaia(2, 2.0, 0.0, 3.2, plx=None, e_plx=None, bp_rp=None))
+        out = stars.estimate_distances([measured, lone])
+        self.assertEqual(out[1].distance_pc, starformat.f32(1000.0))
+        self.assertEqual(stars.count_distance_fallbacks([measured, lone]), 1)
 
 
 def synthetic_stars() -> list[Star]:

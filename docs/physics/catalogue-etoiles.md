@@ -261,7 +261,7 @@ plage de la table, valeur de la ligne extrême (pas d'extrapolation).
 | Indice | Lignes utilisées (indice strictement croissant) | Plage de l'indice | Plage de T |
 |---|---|---|---|
 | Gaia BP − RP | B9V à M8.5V (61 lignes) | −0,120 à 5,10 | 10 700 à 2 420 K |
-| Hipparcos B − V | O3V à M9V (85 lignes) | −0,330 à 2,17 | 44 900 à 2 380 K |
+| Hipparcos B − V | O3V à M9V (86 lignes) | −0,330 à 2,17 | 44 900 à 2 380 K |
 
 Lignes de [PM13] retenues (type, Teff en K, B − V, BP − RP ; « — » = absent de la table) :
 

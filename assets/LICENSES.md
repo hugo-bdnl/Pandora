@@ -144,7 +144,7 @@ de Pluton, Cérès et Vesta : provisoires, à sourcer par l'astrophysicien.
 
 | File | Content | Licence |
 |---|---|---|
-| `data/stars/stars.bin` | 482 408 stars (479 830 Gaia DR3, 2 578 Hipparcos 1997), 27 014 976 bytes, SHA-256 d196ab4373d2226c64f6b467f25fbf16acb30702503ac81b0d5973132571e3ca | CC BY-NC 3.0 IGO (ESA) |
+| `data/stars/stars.bin` | 482 408 stars (479 830 Gaia DR3, 2 578 Hipparcos 1997), 27 014 976 bytes, SHA-256 50289ad464f52de2a6ba14eea51e592e9c9e711c3dea45f0bf51f5cfcbd4cca5 | CC BY-NC 3.0 IGO (ESA) |
 | `data/stars/stars.json` | Provenance: queries, dates, counts, relations, SHA-256 | CC BY-NC 3.0 IGO (ESA) |
 | `crates/data/tests/fixtures/stars-reference.bin` | Synthetic format-parity file (10 stars, not catalogue data) | Project-original |
 | `crates/data/tests/fixtures/stars-reference.expected.json` | Expected values of the reference file | Project-original |

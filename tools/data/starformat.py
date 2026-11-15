@@ -33,7 +33,7 @@ FORMAT_VERSION = 1
 ENDIAN_MARK = 0x01020304
 HEADER_SIZE = 128
 RECORD_SIZE = 56
-RECIPE_VERSION = 1
+RECIPE_VERSION = 2  # 2 : distances estimées en tranches de V, union des catalogues (catalogue-etoiles.md § 5.1)
 STAR_EPOCH_TDB_S = 504_921_600.0  # J2016,0 = JD 2457389,0 (crates/data/src/stars.rs, catalogue-etoiles.md § 8)
 G_LIMIT = 10.0
 
