@@ -1,0 +1,209 @@
+//! Codec de `NBodySnapshot<Ias15>` (ADR-0027 point 3, A-43, lot U4j). Écriture explicite, sans `serde` ; les états de
+//! l'intégrateur et des masses-tests sont ceux des codecs de `pandora-sim` ([`pandora_sim::codec`]).
+//!
+//! Disposition ("nbody-ias15", VERSION 1), dans cet ordre :
+//! 1. `time_tdb_s` (`f64`) : instant de la région à la prise du snapshot ;
+//! 2. `Ias15Config` de l'intégrateur, `Ias15Snapshot` du massif, `TestMassSnapshot`, `StepParams`, `TestMassField`,
+//!    `ForceModel` (chacun comme son codec) ;
+//! 3. gabarit des corps massifs : effectif (`u64`), puis pour chacun `gm`, `radius` (2 `f64`), `position` et `velocity`
+//!    (3 `f64` chacun) ;
+//! 4. `shared_level_max`, `retained_spans` (2 `u64`) ;
+//! 5. indices locaux : effectif (`u64`), puis pour chacun une étiquette `u64` (0 massif, 1 masse-test) et un indice `u64` ;
+//! 6. entrées de Roche à rendre : effectif (`u64`), puis pour chacune `t_tdb_s` (`f64`), `primary` (`u64`), un indice local
+//!    (étiquette et indice, comme au 5).
+//!
+//! Le décodage contrôle la cohérence de ce que `restore` indexerait sans le vérifier : permutations des indices locaux,
+//! nombre de corps massifs de l'état, du gabarit et du champ, indices de corps cités par les masses-tests et les entrées.
+
+use pandora_sim::codec::{ByteReader, StateCodec, put_f64, put_f64s, put_u64, put_usize};
+use pandora_sim::{
+    BodyState, ForceModel, Ias15, Ias15Config, Ias15Snapshot, SimError, StepParams, TestMassField,
+    TestMassSnapshot,
+};
+
+use super::Local;
+use super::snapshot::NBodySnapshot;
+use super::tidal::PendingEntry;
+
+pub(crate) const CODEC: &str = "nbody-ias15";
+pub(crate) const VERSION: u32 = 1;
+
+/// Borne de santé (en plus de celle des octets restants) : la valeur de production est 3.
+const MAX_RETAINED_SPANS: usize = 1024;
+
+const LOCAL_BYTES: usize = 16;
+const BODY_BYTES: usize = 8 * 8;
+const ENTRY_BYTES: usize = 8 + 8 + LOCAL_BYTES;
+
+fn invalid(what: impl Into<String>) -> SimError {
+    SimError::Invalid(what.into())
+}
+
+fn put_local(out: &mut Vec<u8>, l: Local) {
+    let (tag, index) = match l {
+        Local::Massive(i) => (0, i),
+        Local::TestMass(i) => (1, i),
+    };
+    put_u64(out, tag);
+    put_usize(out, index);
+}
+
+fn get_local(r: &mut ByteReader<'_>) -> Result<Local, SimError> {
+    let tag = r.u64("étiquette d'indice local")?;
+    let index = r.index("indice local")?;
+    match tag {
+        0 => Ok(Local::Massive(index)),
+        1 => Ok(Local::TestMass(index)),
+        other => Err(invalid(format!(
+            "étiquette d'indice local {other} inconnue"
+        ))),
+    }
+}
+
+/// `indices` est une permutation de `0..n`.
+fn is_permutation(indices: impl Iterator<Item = usize>, n: usize) -> bool {
+    let mut seen = vec![false; n];
+    let mut count = 0;
+    for i in indices {
+        match seen.get_mut(i) {
+            Some(slot) if !*slot => *slot = true,
+            _ => return false,
+        }
+        count += 1;
+    }
+    count == n
+}
+
+impl NBodySnapshot<Ias15> {
+    pub(crate) fn encode_ias15(&self, out: &mut Vec<u8>) {
+        put_f64(out, self.time_tdb_s);
+        self.integrator.encode(out);
+        self.massive.encode(out);
+        self.test_masses.encode(out);
+        self.params.encode(out);
+        self.field.encode(out);
+        self.forces.encode(out);
+        put_usize(out, self.massive_template.len());
+        for b in &self.massive_template {
+            put_f64(out, b.gm_m3_per_s2);
+            put_f64(out, b.radius_m);
+            put_f64s(out, &b.position_m);
+            put_f64s(out, &b.velocity_m_per_s);
+        }
+        put_u64(out, u64::from(self.shared_level_max));
+        put_usize(out, self.retained_spans);
+        put_usize(out, self.locals.len());
+        for l in &self.locals {
+            put_local(out, *l);
+        }
+        put_usize(out, self.tidal.len());
+        for e in &self.tidal {
+            put_f64(out, e.t_tdb_s);
+            put_usize(out, e.primary);
+            put_local(out, e.secondary);
+        }
+    }
+
+    pub(crate) fn decode_ias15(r: &mut ByteReader<'_>) -> Result<Self, SimError> {
+        let time_tdb_s = r.f64("time_tdb_s")?;
+        let integrator = Ias15Config::decode(r)?;
+        let massive = Ias15Snapshot::decode(r)?;
+        let test_masses = TestMassSnapshot::decode(r)?;
+        let params = StepParams::decode(r)?;
+        let field = TestMassField::decode(r)?;
+        let forces = ForceModel::decode(r)?;
+        let n_template = r.count(BODY_BYTES, "gabarit massif")?;
+        let massive_template = (0..n_template)
+            .map(|_| {
+                Ok(BodyState {
+                    gm_m3_per_s2: r.f64("gabarit.gm")?,
+                    radius_m: r.f64("gabarit.rayon")?,
+                    position_m: r.f64_array::<3>("gabarit.position")?,
+                    velocity_m_per_s: r.f64_array::<3>("gabarit.vitesse")?,
+                })
+            })
+            .collect::<Result<Vec<_>, SimError>>()?;
+        let shared_level_max = r.u32("shared_level_max")?;
+        let retained_spans = r.index("retained_spans")?;
+        if retained_spans > MAX_RETAINED_SPANS {
+            return Err(invalid(format!(
+                "retained_spans {retained_spans} : au plus {MAX_RETAINED_SPANS}"
+            )));
+        }
+        let n_locals = r.count(LOCAL_BYTES, "indices locaux")?;
+        let locals = (0..n_locals)
+            .map(|_| get_local(r))
+            .collect::<Result<Vec<_>, _>>()?;
+        let n_tidal = r.count(ENTRY_BYTES, "entrées de Roche")?;
+        let tidal = (0..n_tidal)
+            .map(|_| {
+                Ok(PendingEntry {
+                    t_tdb_s: r.f64("entrée.t_tdb_s")?,
+                    primary: r.index("entrée.primary")?,
+                    secondary: get_local(r)?,
+                })
+            })
+            .collect::<Result<Vec<_>, SimError>>()?;
+        let snapshot = Self {
+            massive,
+            test_masses,
+            params,
+            time_tdb_s,
+            locals,
+            field,
+            forces,
+            massive_template,
+            integrator,
+            shared_level_max,
+            retained_spans,
+            tidal,
+        };
+        snapshot.check_coherence()?;
+        Ok(snapshot)
+    }
+
+    /// Ce que `restore` indexerait sans le vérifier.
+    fn check_coherence(&self) -> Result<(), SimError> {
+        let massive = self
+            .locals
+            .iter()
+            .filter_map(|l| match l {
+                Local::Massive(i) => Some(*i),
+                Local::TestMass(_) => None,
+            })
+            .collect::<Vec<_>>();
+        let test_masses = self
+            .locals
+            .iter()
+            .filter_map(|l| match l {
+                Local::TestMass(i) => Some(*i),
+                Local::Massive(_) => None,
+            })
+            .collect::<Vec<_>>();
+        let (m, t) = (massive.len(), test_masses.len());
+        if !is_permutation(massive.into_iter(), m) || !is_permutation(test_masses.into_iter(), t) {
+            return Err(invalid("indices locaux : permutations exigées"));
+        }
+        if self.massive.body_count() != m
+            || self.massive_template.len() != m
+            || self.field.gm_m3_per_s2.len() != m
+        {
+            return Err(invalid("nombre de corps massifs incohérent"));
+        }
+        if self.test_masses.referenced_bodies() > m {
+            return Err(invalid("masse-test : corps massif cité hors de l'état"));
+        }
+        let valid_local = |l: &Local| match l {
+            Local::Massive(i) => *i < m,
+            Local::TestMass(i) => *i < t,
+        };
+        if self
+            .tidal
+            .iter()
+            .any(|e| e.primary >= m || !valid_local(&e.secondary))
+        {
+            return Err(invalid("entrée de Roche : indice hors de la région"));
+        }
+        Ok(())
+    }
+}

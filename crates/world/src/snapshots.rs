@@ -175,6 +175,32 @@ impl SnapshotRing {
         self.anchor.t_tdb_s
     }
 
+    /// Curseur du journal à l'ancre : la limite de l'historique (ADR-0027 point 10).
+    pub(crate) fn anchor_applied(&self) -> Option<EventKey> {
+        self.anchor.applied
+    }
+
+    /// Pose le curseur de l'ancre d'un monde chargé depuis une partie. L'ancre n'est partagée avec aucun autre snapshot
+    /// à la construction ; sinon `false` et rien n'est changé.
+    pub(crate) fn set_anchor_applied(&mut self, applied: Option<EventKey>) -> bool {
+        match Arc::get_mut(&mut self.anchor) {
+            Some(anchor) => {
+                anchor.applied = applied;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Le snapshot le plus récent d'instant <= `t_tdb_s` (l'ancre au pire), à instant égal le plus avancé.
+    pub(crate) fn latest_before(&self, t_tdb_s: f64) -> Option<Arc<WorldSnapshot>> {
+        self.candidates_before(t_tdb_s).into_iter().max_by(|a, b| {
+            a.t_tdb_s
+                .total_cmp(&b.t_tdb_s)
+                .then_with(|| a.applied.cmp(&b.applied))
+        })
+    }
+
     /// Régions du monde à l'ancre (T0 ou dernier saut) : ce que `to_scenario` exporte. Un `set-fidelity` appliqué
     /// depuis n'y figure pas, il est au journal.
     pub(crate) fn anchor_regions(&self) -> Arc<Vec<Region>> {

@@ -86,6 +86,11 @@ pub struct Ias15Snapshot {
 }
 
 impl Ias15Snapshot {
+    /// Nombre de corps de l'état de reprise (contrôle de cohérence d'un snapshot décodé, `world`).
+    pub fn body_count(&self) -> usize {
+        self.radii_m.len()
+    }
+
     /// Octets occupés, tas compris (capacités des tampons de l'état, du polynôme du pas et des rayons).
     pub fn bytes(&self) -> usize {
         std::mem::size_of::<Self>()

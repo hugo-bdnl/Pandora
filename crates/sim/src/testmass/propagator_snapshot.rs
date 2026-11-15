@@ -47,6 +47,28 @@ impl TestMassSnapshot {
         self.dt_max_s
     }
 
+    /// Plus petit nombre de corps massifs que cet état de reprise suppose : un de plus que le plus grand indice de corps
+    /// cité par un contact, une entrée de Roche ou un examen armé ; 0 s'il n'en cite aucun (contrôle de cohérence d'un
+    /// snapshot décodé, `world`).
+    pub fn referenced_bodies(&self) -> usize {
+        let contacts = self.particles.iter().filter_map(|p| p.contact.map(|c| c.body));
+        let entries = self
+            .particles
+            .iter()
+            .flat_map(|p| p.tidal_entries.iter().map(|e| e.body));
+        let armed = self
+            .armed
+            .iter()
+            .filter_map(|a| a.bodies.as_ref())
+            .flatten()
+            .copied();
+        contacts
+            .chain(entries)
+            .chain(armed)
+            .max()
+            .map_or(0, |max| max + 1)
+    }
+
     /// Nombre de masses-tests.
     pub fn len(&self) -> usize {
         self.particles.len()

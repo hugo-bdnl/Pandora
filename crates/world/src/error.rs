@@ -5,6 +5,7 @@ use std::fmt;
 use pandora_data::DataError;
 use pandora_events::EventError;
 use pandora_model::{EventId, Fidelity, ModelError, ObjectId, RegionId};
+use pandora_scenario::save::SaveError;
 use pandora_scenario::{ExportError, ImportError};
 use pandora_sim::SimError;
 
@@ -78,6 +79,22 @@ pub enum WorldError {
     FidelityRefused(FidelityRefusal),
     /// Le monde n'a pas de registres d'événements (`World::with_registries`).
     EventsUnavailable,
+    /// Partie instantanée refusée ou illisible (U4i, ADR-0027) : une clé `save-*`.
+    Save(SaveError),
+    /// `cancel` d'un événement de clé <= `history_until` (A-40, ADR-0027 point 10) : il date d'avant le chargement de la
+    /// partie, il reste visible mais ne s'annule plus.
+    EventHistorical(EventId),
+    /// La partie est incohérente avec ce monde ou avec elle-même (`what` : `locals`, `counters`, `regions`,
+    /// `test-mass-set`, `journal`, `section`).
+    SaveMismatch {
+        what: &'static str,
+    },
+    /// Provenance incomplète d'un objet, ou qui cite un événement absent du journal de la partie.
+    SaveProvenance(ObjectId),
+    /// La partie contient un événement de simulation de clé postérieure au curseur `applied`.
+    SaveSimulationEvent(EventId),
+    /// La simulation est arrêtée sur une erreur : la partie ne peut pas être enregistrée.
+    SaveHalted,
     /// Le rappel d'un rejeu a demandé l'arrêt : le monde est revenu à l'état d'avant l'opération.
     ReplayStopped,
     Channel,
@@ -186,6 +203,12 @@ impl WorldError {
             Self::FidelityRefused(r) => r.message_key(),
             Self::EventsUnavailable => "world-events-unavailable",
             Self::ReplayStopped => "world-replay-stopped",
+            Self::Save(e) => e.message_key(),
+            Self::EventHistorical(_) => "world-event-historical",
+            Self::SaveMismatch { .. } => "world-save-mismatch",
+            Self::SaveProvenance(_) => "world-save-provenance",
+            Self::SaveSimulationEvent(_) => "world-save-simulation-event",
+            Self::SaveHalted => "world-save-halted",
             Self::Channel => "world-channel",
         }
     }
@@ -200,7 +223,10 @@ impl WorldError {
             Self::Data(e) => e.message_args(),
             Self::Scenario(e) => e.message_args(),
             Self::Export(e) => e.message_args(),
-            Self::ScenarioMismatch { what } => vec![("what".to_string(), (*what).to_string())],
+            Self::Save(e) => e.message_args(),
+            Self::SaveProvenance(object) => vec![("object".to_string(), object.0.to_string())],
+            Self::SaveHalted => Vec::new(),
+            Self::SaveMismatch { what } | Self::ScenarioMismatch { what } => vec![("what".to_string(), (*what).to_string())],
             Self::Time(e) => e.message_args(),
             Self::OutOfRange(t) => vec![("t_tdb_s".to_string(), format!("{t:e}"))],
             Self::RewindBeforeAnchor {
@@ -244,6 +270,8 @@ impl WorldError {
             Self::EventNotFound(id)
             | Self::EventNotCancellable(id)
             | Self::SimulationEventImported(id)
+            | Self::EventHistorical(id)
+            | Self::SaveSimulationEvent(id)
             | Self::ImpactFailed { event: id } => {
                 vec![("event".to_string(), id.0.to_string())]
             }
