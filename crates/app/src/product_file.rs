@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 use std::path::Path;
 
+use pandora_i18n::keys::ui as ui_keys;
 use pandora_model::MessageKey;
 use pandora_ui::{FileView, HostNoticeView, NoticeSeverity};
 use pandora_world::HostNotice;
@@ -13,13 +14,6 @@ use crate::metrics::GIT_COMMIT;
 
 /// Partie de démonstration livrée (EF-30, D83), relative à la racine des données.
 pub const DEMO_GAME_PATH: &str = "data/saves/demo-meteor-moon.pandora-save";
-
-// Clés des notices de fichier, enregistrées dans `i18n::keys::ui` et les `.ftl` par U4b (`ui-notice-*`, A-30). En
-// attendant, elles sont ici : l'UI affiche la clé brute si le texte manque.
-pub const NOTICE_SCENARIO_IMPORTED: &str = "ui-notice-scenario-imported";
-pub const NOTICE_SCENARIO_EXPORTED: &str = "ui-notice-scenario-exported";
-pub const NOTICE_GAME_SAVED: &str = "ui-notice-game-saved";
-pub const NOTICE_GAME_LOADED: &str = "ui-notice-game-loaded";
 
 /// Ce que l'hôte doit savoir pour exporter, importer et valider un fichier (A-35) : version, commit du build, clés de
 /// message de `i18n`. Installée au démarrage, avant toute commande.
@@ -109,24 +103,26 @@ pub fn file_notice_views(notice_in: &HostNotice, file: Option<&str>) -> Vec<Host
     let current = file.unwrap_or_default();
     match notice_in {
         HostNotice::Imported(w) => std::iter::once(notice(
-            NOTICE_SCENARIO_IMPORTED,
+            ui_keys::NOTICE_SCENARIO_IMPORTED,
             current,
             NoticeSeverity::Info,
         ))
         .chain(warnings(w))
         .collect(),
-        HostNotice::GameLoaded(w) => {
-            std::iter::once(notice(NOTICE_GAME_LOADED, current, NoticeSeverity::Info))
-                .chain(warnings(w))
-                .collect()
-        }
+        HostNotice::GameLoaded(w) => std::iter::once(notice(
+            ui_keys::NOTICE_GAME_LOADED,
+            current,
+            NoticeSeverity::Info,
+        ))
+        .chain(warnings(w))
+        .collect(),
         HostNotice::Exported(p) => vec![notice(
-            NOTICE_SCENARIO_EXPORTED,
+            ui_keys::NOTICE_SCENARIO_EXPORTED,
             &file_name(p),
             NoticeSeverity::Info,
         )],
         HostNotice::GameSaved(p) => vec![notice(
-            NOTICE_GAME_SAVED,
+            ui_keys::NOTICE_GAME_SAVED,
             &file_name(p),
             NoticeSeverity::Info,
         )],

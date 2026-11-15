@@ -1,10 +1,10 @@
 # English error messages produced by `pandora-scenario` (`message_key` / `message_args`). Owner: lot P8.
 scenario-too-large = The scenario file exceeds the maximum size of { $max_bytes } bytes.
-scenario-io = The scenario file could not be read: { $detail }.
-scenario-syntax = The scenario file is not valid JSON or does not follow the expected format: { $detail }.
+scenario-io = The scenario file could not be read.
+scenario-syntax = The scenario file is not valid JSON or does not follow the expected format.
 scenario-unknown-format = This file is not a Pandora scenario.
 scenario-unsupported-version = Scenario format version { $version } is not supported (current version: { $current }).
-scenario-invalid = The scenario is invalid: { $detail }.
+scenario-invalid = The scenario is invalid.
 scenario-duplicate-id = The scenario contains a duplicate identifier: { $id }.
 scenario-id-collision = An object created by the scenario uses identifier { $id }, which is reserved for the objects of the data files.
 scenario-epoch-out-of-range = The scenario date { $t_tdb_s } is outside the range the simulation can reach.
