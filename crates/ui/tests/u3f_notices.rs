@@ -285,7 +285,8 @@ fn event_applied_of_simulation_events_is_hidden() {
     view.notices = &with_user;
     let list = rows(&view, &[], &catalog(Lang::En));
     assert_eq!(list.len(), 1);
-    assert!(list[0].text.contains("1000"), "{}", list[0].text);
+    // Le bandeau porte le rang au journal (l'événement utilisateur, daté t = 10, est le 11e), pas l'identifiant 1000.
+    assert!(list[0].text.contains("Event 11 "), "{}", list[0].text);
 }
 
 #[test]
@@ -447,4 +448,26 @@ fn the_frame_opens_the_impact_window_by_itself_and_the_banner_button_reopens_it(
         h.query_by_label("Notes").is_some(),
         "rouverte par le bandeau"
     );
+}
+
+#[test]
+fn the_applied_banner_uses_the_journal_rank_not_the_raw_id() {
+    // Identifiant brut 0 : le journal le numérote « 1. », le bandeau doit dire « Event 1 applied ».
+    let scene = scene_with(
+        vec![envelope(
+            0,
+            10.0,
+            EventOrigin::User,
+            "modify-body",
+            json!({"target": 1}),
+        )],
+        20.0,
+    );
+    let notices = [applied_notice(0)];
+    let mut view = scene.view(None, None, true);
+    view.notices = &notices;
+    let shown = rows(&view, &[], &catalog(Lang::En));
+    assert_eq!(shown.len(), 1);
+    assert!(shown[0].text.contains("Event 1 "), "{}", shown[0].text);
+    assert!(!shown[0].text.contains("Event 0"), "{}", shown[0].text);
 }

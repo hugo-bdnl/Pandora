@@ -17,7 +17,6 @@ pub(crate) const MISSING: &str = "—";
 pub(crate) const AU_M: f64 = 149_597_870_700.0;
 
 const GROUP_FR: &str = "\u{202f}";
-const SUPERSCRIPT_MINUS: char = '⁻';
 const SUPERSCRIPT_DIGITS: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
 const MASS_DIGITS: usize = 4;
 const DISTANCE_DIGITS: usize = 6;
@@ -99,14 +98,12 @@ fn fixed(value: f64, decimals: usize, lang: Lang) -> String {
     sign_and_body(value, format!("{:.decimals$}", value.abs()), lang)
 }
 
-fn superscript(exponent: i32) -> String {
+/// Chiffres en exposant d'un exposant positif. L'exposant négatif n'a pas de glyphe dans les polices d'egui
+/// (U+207B absent) : il s'écrit « 10^-8 » (voir [`scientific`]).
+fn superscript(exponent: u32) -> String {
     let mut out = String::new();
-    if exponent < 0 {
-        out.push(SUPERSCRIPT_MINUS);
-    }
     out.extend(
         exponent
-            .unsigned_abs()
             .to_string()
             .chars()
             .filter_map(|c| c.to_digit(10))
@@ -117,11 +114,18 @@ fn superscript(exponent: i32) -> String {
 
 /// Notation scientifique à `digits` chiffres significatifs : « 5,972 × 10²⁴ ». Valeur finie.
 pub(crate) fn scientific(value: f64, digits: usize, lang: Lang) -> String {
+    if value == 0.0 {
+        return "0".to_owned();
+    }
     let text = format!("{:.*e}", digits.saturating_sub(1), value.abs());
     let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
     let exponent: i32 = exponent.parse().unwrap_or(0);
     let mantissa = sign_and_body(value, mantissa.to_owned(), lang);
-    format!("{mantissa} × 10{}", superscript(exponent))
+    match exponent {
+        0 => mantissa,
+        e if e < 0 => format!("{mantissa} × 10^-{}", e.unsigned_abs()),
+        e => format!("{mantissa} × 10{}", superscript(e.unsigned_abs())),
+    }
 }
 
 /// Exposant décimal d'une valeur arrondie à `digits` chiffres significatifs.
@@ -574,8 +578,23 @@ mod tests {
     #[test]
     fn negative_values_keep_their_sign() {
         assert_eq!(fixed(-1234.5, 1, Lang::En), "-1,234.5");
-        assert_eq!(superscript(-11), "⁻¹¹");
-        assert_eq!(superscript(0), "⁰");
+        assert_eq!(superscript(11), "¹¹");
+    }
+
+    #[test]
+    fn negative_exponent_avoids_the_missing_glyph() {
+        let text = scientific(3.42e-8, 3, Lang::En);
+        assert_eq!(text, "3.42 × 10^-8");
+        assert!(!text.contains('\u{207b}'));
+        assert_eq!(scientific(2e-5, 1, Lang::Fr), "2 × 10^-5");
+        assert_eq!(scientific(2.51e15, 3, Lang::En), "2.51 × 10¹⁵");
+    }
+
+    #[test]
+    fn zero_exponent_and_zero_value_are_short() {
+        assert_eq!(scientific(0.0, 4, Lang::En), "0");
+        assert_eq!(scientific(1.5, 3, Lang::Fr), "1,50");
+        assert_eq!(format_value(0.0, DisplayUnit::Kg, Lang::En), "0 kg");
     }
 
     #[test]

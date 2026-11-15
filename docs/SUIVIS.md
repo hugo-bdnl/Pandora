@@ -167,3 +167,6 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Revue R3 (majeur, à faire avant clôture) : ENF-01 et ENF-04 ont été mesurés en 1536×864 au lieu de 1080p. Refaire la manœuvre, le statique, le plan et la mémoire avec `MEASURE_CLIENT_SIZE` (`shell.rs:37`).
 - Revue R3 (mineur) : `r3_real_sky_cost.rs:108` n'affirme pas la médiane ≤ 0,6 ms (D81). Ajouter l'assertion en profil release.
 - Revue R3 (mineur) : `MAX_FILE_BYTES` (32 Mio, `data/src/root.rs:19`) laisse peu de marge pour `stars.bin` (27 Mo). Prévoir un plafond propre au catalogue, déduit de `stars.json`.
+- U3 écran : un formulaire ouvert (Modifier, Créer) ou la fenêtre du rapport d'impact recouvre encore en partie le bandeau de notices. Décaler le formulaire.
+- U3 écran : l'avertissement concatène les notes avec « . ; » (« Regime: cratering. ; Leinhardt… »). Choisir un séparateur propre.
+- U3 écran : exposant négatif écrit `10^-8` faute du glyphe `⁻` dans les polices egui. Une police complète (licence à consigner) le rétablirait.

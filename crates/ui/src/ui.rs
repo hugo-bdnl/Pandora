@@ -108,6 +108,46 @@ const INSPECTOR_MIN_HEIGHT: f32 = 120.0;
 /// Part de la hauteur de la fenêtre que le bandeau des notices peut occuper.
 const NOTICES_HEIGHT_SHARE: f32 = 0.4;
 
+/// Plus petite largeur utile du bandeau, points.
+const NOTICES_MIN_WIDTH: f32 = 240.0;
+
+/// Place du bandeau : bord gauche et largeur, points.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct NoticesPlacement {
+    pub left: f32,
+    pub width: f32,
+}
+
+/// Surcroît d'un cadre de panneau (marge intérieure et trait de chaque côté), points : la largeur d'un panneau
+/// désigne son contenu.
+const FRAME_PAD: f32 = 16.0;
+
+/// Le bandeau se centre dans l'espace laissé libre entre le panneau des événements (à gauche, s'il est ouvert) et
+/// l'inspecteur (à droite, si un objet est sélectionné), de `NOTICES_MAX_WIDTH` au plus : il ne passe sous aucun des
+/// deux. `left` et `width` désignent le contenu du bandeau ; son cadre déborde de `FRAME_PAD / 2` de chaque côté.
+pub(crate) fn notices_placement(
+    screen_width: f32,
+    events_open: bool,
+    inspector_open: bool,
+) -> NoticesPlacement {
+    let left_edge = if events_open {
+        2.0 * MARGIN + events::PANEL_WIDTH + FRAME_PAD
+    } else {
+        0.0
+    };
+    let right_edge = if inspector_open {
+        2.0 * MARGIN + INSPECTOR_WIDTH + FRAME_PAD
+    } else {
+        0.0
+    };
+    let free = (screen_width - left_edge - right_edge).max(NOTICES_MIN_WIDTH + FRAME_PAD);
+    let width = (free - FRAME_PAD).min(NOTICES_MAX_WIDTH);
+    NoticesPlacement {
+        left: left_edge + (free - width - FRAME_PAD) / 2.0,
+        width,
+    }
+}
+
 /// `Catalog`, état des panneaux (plan U2 § 2.1). Valeurs remplacées, jamais mutées en place, sauf l'état egui.
 pub struct Ui {
     catalog: Catalog,
@@ -115,6 +155,8 @@ pub struct Ui {
     search_cache: SearchCache,
     date_text: String,
     dismissed: Vec<HostNoticeView>,
+    /// Âge des notices `Info` affichées : elles se ferment seules après `notices::INFO_LIFETIME_S`.
+    info_clock: notices::InfoClock,
     credits_open: bool,
     credits_cache: CommonMarkCache,
     events_panel: EventsPanelState,
@@ -150,6 +192,7 @@ impl Ui {
             search_cache: SearchCache::new(),
             date_text: String::new(),
             dismissed: Vec::new(),
+            info_clock: notices::InfoClock::default(),
             credits_open: false,
             credits_cache: CommonMarkCache::default(),
             events_panel: EventsPanelState::default(),
@@ -293,16 +336,32 @@ impl Ui {
 
     fn notices_panel(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
         let rows = notices::rows_indexed(view, &self.events, &self.dismissed, &self.catalog);
+        let now_s = ctx.input(|i| i.time);
+        let (clock, expired) = self.info_clock.advanced(&rows, now_s);
+        self.info_clock = clock;
+        if let Some(wait_s) = self.info_clock.next_expiry_in_s(now_s) {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait_s.max(0.05)));
+        }
+        let rows: Vec<_> = rows
+            .into_iter()
+            .filter(|r| !expired.iter().any(|e| r.members.contains(e)))
+            .collect();
+        self.dismissed.extend(expired);
         if rows.is_empty() {
             return Vec::new();
         }
+        let placement = notices_placement(
+            ctx.content_rect().width(),
+            self.events_panel.is_open(),
+            view.selected.is_some(),
+        );
         let out = framed(
             ctx,
             "ui-notices",
-            egui::Align2::CENTER_TOP,
-            [0.0, TOP_BAR_HEIGHT + MARGIN],
+            egui::Align2::LEFT_TOP,
+            [placement.left, TOP_BAR_HEIGHT + MARGIN],
             |ui| {
-                ui.set_max_width(NOTICES_MAX_WIDTH);
+                ui.set_width(placement.width);
                 egui::ScrollArea::vertical()
                     .max_height(ctx.content_rect().height() * NOTICES_HEIGHT_SHARE)
                     .show(ui, |ui| notices::show(ui, &rows, &self.catalog))
@@ -362,5 +421,24 @@ impl Ui {
             [MARGIN, -MARGIN],
             |ui| panel_view::show(ui, &model),
         )
+    }
+}
+
+#[cfg(test)]
+mod placement_tests {
+    use super::*;
+
+    #[test]
+    fn the_banner_clears_the_events_panel_and_the_inspector() {
+        // 1552 px, panneau des événements ouvert, objet sélectionné : ni sous l'un ni sous l'autre.
+        let p = notices_placement(1552.0, true, true);
+        let outer_left = p.left;
+        let outer_right = p.left + p.width + FRAME_PAD;
+        assert!(outer_left >= MARGIN + events::PANEL_WIDTH + FRAME_PAD);
+        assert!(outer_right <= 1552.0 - (MARGIN + INSPECTOR_WIDTH + FRAME_PAD));
+        // Rien d'ouvert : centré, 640 au plus.
+        let p = notices_placement(1920.0, false, false);
+        assert_eq!(p.width, NOTICES_MAX_WIDTH);
+        assert_eq!(p.left, (1920.0 - NOTICES_MAX_WIDTH - FRAME_PAD) / 2.0);
     }
 }

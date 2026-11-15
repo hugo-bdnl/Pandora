@@ -110,9 +110,9 @@ fn numbers_follow_the_language() {
     let au = DisplayUnit::Au;
     assert_eq!(format_value(AU_M, au, Lang::En), "1.00000 au");
     assert_eq!(format_value(4.0 * AU_M, au, Lang::Fr), "4,00000 au");
-    assert_eq!(format_value(1e-11, kg, Lang::En), "1.000 × 10⁻¹¹ kg");
+    assert_eq!(format_value(1e-11, kg, Lang::En), "1.000 × 10^-11 kg");
     assert_eq!(format_value(9.9996e3, kg, Lang::En), "1.000 × 10⁴ kg");
-    assert_eq!(format_value(0.0, kg, Lang::En), "0.000 × 10⁰ kg");
+    assert_eq!(format_value(0.0, kg, Lang::En), "0 kg");
     for unit in [kg, km, au, speed] {
         for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             assert_eq!(format_value(bad, unit, Lang::En), "—");

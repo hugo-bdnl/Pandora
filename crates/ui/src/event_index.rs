@@ -53,6 +53,8 @@ struct IndexKey {
 pub struct EventIndex {
     key: Option<IndexKey>,
     facts: BTreeMap<EventId, EventFacts>,
+    /// Rang (base 1) de chaque événement dans le journal : le numéro que montrent le journal, le bandeau et le rapport.
+    ranks: BTreeMap<EventId, usize>,
     /// Époques des entrées de marée de chaque paire, dans l'ordre du journal (donc croissantes).
     tidal: BTreeMap<Pair, Vec<f64>>,
     /// Corps créés par l'utilisateur, par nom : (époque, événement).
@@ -89,9 +91,11 @@ impl EventIndex {
             return self;
         }
         let mut facts = BTreeMap::new();
+        let mut ranks = BTreeMap::new();
         let mut tidal: BTreeMap<Pair, Vec<f64>> = BTreeMap::new();
         let mut spawns: BTreeMap<String, Vec<(f64, EventId)>> = BTreeMap::new();
-        for envelope in log.iter() {
+        for (index, envelope) in log.iter().enumerate() {
+            ranks.insert(envelope.id, index + 1);
             let pair = tidal_pair(envelope);
             if let Some(pair) = pair {
                 tidal.entry(pair).or_default().push(envelope.epoch_tdb_s);
@@ -122,6 +126,7 @@ impl EventIndex {
         Self {
             key: Some(key),
             facts,
+            ranks,
             tidal,
             spawns,
             builds: self.builds + 1,
@@ -135,6 +140,11 @@ impl EventIndex {
 
     pub fn get(&self, id: EventId) -> Option<&EventFacts> {
         self.facts.get(&id)
+    }
+
+    /// Numéro d'affichage (rang base 1 au journal) de l'événement `id` ; `None` s'il n'est pas au journal.
+    pub fn rank_of(&self, id: EventId) -> Option<usize> {
+        self.ranks.get(&id).copied()
     }
 
     pub fn contains(&self, id: EventId) -> bool {
@@ -185,6 +195,18 @@ mod tests {
 
     fn log(envelopes: Vec<EventEnvelope>) -> EventLog {
         EventLog::from_envelopes(envelopes).expect("journal")
+    }
+
+    #[test]
+    fn rank_is_the_one_based_journal_position() {
+        let a = log(vec![
+            envelope(0, 1.0, "modify-body", Value::Null),
+            envelope(5, 2.0, "modify-body", Value::Null),
+        ]);
+        let index = EventIndex::of(&a);
+        assert_eq!(index.rank_of(EventId(0)), Some(1));
+        assert_eq!(index.rank_of(EventId(5)), Some(2));
+        assert_eq!(index.rank_of(EventId(9)), None);
     }
 
     #[test]

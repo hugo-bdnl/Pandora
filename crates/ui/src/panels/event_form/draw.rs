@@ -343,7 +343,10 @@ pub fn window(
             egui::ScrollArea::vertical()
                 .max_height(max_body_height)
                 .show(ui, |ui| {
-                    ui.weak(catalog.tr(ui::FORM_PAUSED_NOTE, &[]));
+                    // Seulement si le temps est réellement en pause : sinon la ligne contredirait le refus.
+                    if view.paused {
+                        ui.weak(catalog.tr(ui::FORM_PAUSED_NOTE, &[]));
+                    }
                     match form {
                         Form::Modify(s) => draw_body::modify(ui, &mut pane, s, view, catalog),
                         Form::Spawn(s) => draw_body::spawn(ui, &mut pane, s, view, catalog),

@@ -92,6 +92,9 @@ pub struct TimeModel {
     /// Date UTC présentée, suffixée « UTC ».
     pub date: String,
     pub pause_label: String,
+    /// Le plus long des deux libellés (« Pause », « Reprendre ») dans la langue courante : le bouton a toujours la
+    /// largeur de celui-là, pour que la barre ne se réorganise pas quand il change.
+    pub pause_widest_label: String,
     pub pause_command: UiCommand,
     /// Vitesse courante, ex. « 1 j/s ».
     pub warp_label: String,
@@ -152,6 +155,33 @@ fn progress(fraction: Option<f64>, catalog: &Catalog) -> Option<ProgressBar> {
     })
 }
 
+/// Le plus long (en caractères) des libellés « Pause » et « Reprendre » ; « Pause » à égalité.
+fn widest_pause_label(catalog: &Catalog) -> String {
+    let pause = catalog.tr(ui::TIME_PAUSE, &[]);
+    let resume = catalog.tr(ui::TIME_RESUME, &[]);
+    if resume.chars().count() > pause.chars().count() {
+        resume
+    } else {
+        pause
+    }
+}
+
+/// Bouton pause/reprise de largeur fixe : celle du plus long libellé, relevée avec la police du bouton.
+fn pause_button(ui: &mut egui::Ui, model: &TimeModel) -> egui::Response {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let color = ui.visuals().text_color();
+    let widest = ui
+        .painter()
+        .layout_no_wrap(model.pause_widest_label.clone(), font, color)
+        .size()
+        .x;
+    let width = widest + 2.0 * ui.spacing().button_padding.x;
+    ui.add_sized(
+        [width, ui.spacing().interact_size.y],
+        egui::Button::new(&model.pause_label),
+    )
+}
+
 /// Modèle de la barre du temps.
 pub fn model(view: &UiView<'_>, catalog: &Catalog) -> TimeModel {
     TimeModel {
@@ -164,6 +194,7 @@ pub fn model(view: &UiView<'_>, catalog: &Catalog) -> TimeModel {
             },
             &[],
         ),
+        pause_widest_label: widest_pause_label(catalog),
         pause_command: UiCommand::Pause(!view.paused),
         warp_label: warp_label(view.warp_s_per_s, catalog),
         presets: presets(view.warp_s_per_s, catalog),
@@ -192,7 +223,7 @@ fn show_speed_row(
             ui.colored_label(egui::Color32::from_rgb(240, 190, 100), label)
                 .on_hover_text(catalog.tr(ui::TIME_CLAMPED_HINT, &[]));
         }
-        if ui.button(&model.pause_label).clicked() {
+        if pause_button(ui, model).clicked() {
             out.push(model.pause_command.clone());
         }
         ui.weak(catalog.tr(ui::TIME_SPEED, &[]))

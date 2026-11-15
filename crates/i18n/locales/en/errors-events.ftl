@@ -29,6 +29,6 @@ event-warning-star-mass-range = Star mass outside the domain of the Eker et al. 
 event-warning-nonstellar-giant = Non-stellar body of more than 0.179 M☉: the constant-density radius has no physical basis and no compact-object model exists.
 event-warning-radius-below-schwarzschild = Radius below the Schwarzschild radius (2 GM / c²): outside the validity domain of Newtonian gravity with 1PN terms.
 event-warning-1pn-terms-omitted = A mass exceeds 1% of the primary's: the post-Newtonian (1PN) terms between massive bodies are omitted and are no longer negligible.
-event-warning-1pn-out-of-domain = GM/(c² r) or v²/c² exceeds 10⁻³: outside the validity domain of the 1PN correction.
+event-warning-1pn-out-of-domain = GM/(c² r) or v²/c² exceeds 10^-3: outside the validity domain of the 1PN correction.
 event-warning-test-mass-accuracy = The central body of the region now has a GM more than twice the Sun's: the stated accuracy for test masses (asteroids, comets) is no longer guaranteed; they are still simulated.
 event-warning-fidelity-not-modelled = This region is no longer simulated as N-body (Kepler conic or frozen state): the interactions between its bodies are not modelled.

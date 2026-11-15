@@ -97,7 +97,7 @@ fn ef18_star_rows_show_luminosity_and_temperature() {
             l.value
         );
         assert!(
-            l.detail.contains("1.000 × 10⁰ L☉") || l.detail.contains("1,000 × 10⁰ L☉"),
+            l.detail.contains("1.000 L☉") || l.detail.contains("1,000 L☉"),
             "L☉ dans le détail : {}",
             l.detail
         );

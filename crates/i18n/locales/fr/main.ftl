@@ -44,7 +44,7 @@ ui-detail-modified-rule = Loi : { $rule }.
 ui-detail-modified-original = Valeur d'origine : { $value } ({ $origin }).
 ui-detail-estimated = Estimé avec { $model }.
 ui-detail-speculative = Hors domaine de validité de { $model } : { $reason }.
-ui-detail-mass-from-gm = Convertie depuis GM avec G = { $g } m³ kg⁻¹ s⁻².
+ui-detail-mass-from-gm = Convertie depuis GM avec G = { $g } m³ kg^-1 s^-2.
 ui-detail-system-gm = GM du système entier : la masse inclut les lunes.
 provenance-reason-star-mass-out-of-range = la masse est hors de 0,179 à 31 masses solaires : la relation est extrapolée
 

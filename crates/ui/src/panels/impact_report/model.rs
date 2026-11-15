@@ -65,18 +65,19 @@ pub fn model(event: EventId, report: &Report, view: &UiView<'_>, catalog: &Catal
         || crate::format::MISSING.to_owned(),
         |e| utc_text(view, e.epoch_tdb_s),
     );
+    // Même numéro que le journal et le bandeau : le rang au journal ; l'identifiant brut si l'événement n'y est plus.
+    let shown_number = view
+        .event_log
+        .iter()
+        .position(|e| e.id == event)
+        .map_or(event.0, |i| i as u64 + 1);
+    let shown_number = i64::try_from(shown_number).unwrap_or(i64::MAX);
     ReportModel {
         event,
         title: catalog.tr(&report.title.0, &[]),
         heading: catalog.tr(
             ui::REPORT_EVENT,
-            &[
-                (
-                    "event",
-                    Arg::Int(i64::try_from(event.0).unwrap_or(i64::MAX)),
-                ),
-                ("date", Arg::Str(&date)),
-            ],
+            &[("event", Arg::Int(shown_number)), ("date", Arg::Str(&date))],
         ),
         rows,
         warnings: report

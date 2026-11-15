@@ -27,6 +27,50 @@ pub const MAX_VISIBLE: usize = 64;
 const TDB_ARG_SUFFIX: &str = "_tdb_s";
 /// Séparateur de la liste d'avertissements d'un rapport.
 const WARNING_SEPARATOR: &str = " ; ";
+/// Durée d'affichage d'une notice `Info`, secondes réelles : au-delà, elle se ferme seule. Les avertissements et les
+/// erreurs restent jusqu'à fermeture par l'utilisateur (rien n'est écrit au plan U2 ni U3 : valeur de l'orchestrateur).
+pub const INFO_LIFETIME_S: f64 = 8.0;
+
+/// Instant (horloge de l'interface, s) où chaque notice `Info` est apparue dans le bandeau. Valeur remplacée à chaque
+/// image, jamais mutée : `advanced` rend le nouvel état et les notices échues.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct InfoClock {
+    first_shown: Vec<(HostNoticeView, f64)>,
+}
+
+impl InfoClock {
+    /// État à l'instant `now_s` pour les lignes affichées `rows` : une notice `Info` nouvellement affichée est datée,
+    /// une notice qui n'est plus affichée est oubliée, une notice affichée depuis `INFO_LIFETIME_S` ou plus est rendue
+    /// (à fermer). Une notice retenue (rapport en attente de son impact) n'est pas dans `rows` : son délai ne court pas.
+    pub fn advanced(&self, rows: &[NoticeRow], now_s: f64) -> (Self, Vec<HostNoticeView>) {
+        let mut previous = self.first_shown.clone();
+        let mut kept = Vec::new();
+        let mut expired = Vec::new();
+        for row in rows.iter().filter(|r| r.severity == NoticeSeverity::Info) {
+            for member in &row.members {
+                let since = match previous.iter().position(|(n, _)| n == member) {
+                    Some(at) => previous.remove(at).1,
+                    None => now_s,
+                };
+                if now_s - since >= INFO_LIFETIME_S {
+                    expired.push(member.clone());
+                } else {
+                    kept.push((member.clone(), since));
+                }
+            }
+        }
+        (Self { first_shown: kept }, expired)
+    }
+
+    /// Délai avant la prochaine échéance, s ; `None` s'il n'y a aucune notice `Info` à surveiller.
+    pub fn next_expiry_in_s(&self, now_s: f64) -> Option<f64> {
+        self.first_shown
+            .iter()
+            .map(|(_, since)| (since + INFO_LIFETIME_S - now_s).max(0.0))
+            .min_by(f64::total_cmp)
+    }
+}
+
 /// Bouton de confirmation d'un saut refusé (D57).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ConfirmOffer {
@@ -171,11 +215,30 @@ fn confirm_command(notice: &HostNoticeView, view: &UiView<'_>) -> Option<UiComma
     utc_text(t, view.utc_of).map(UiCommand::JumpUtcConfirmed)
 }
 
-fn plain_row(notice: &HostNoticeView, view: &UiView<'_>, catalog: &Catalog) -> NoticeRow {
+/// Nom de l'argument qui porte l'identifiant brut d'un événement.
+const EVENT_ARG: &str = "event";
+
+/// Numéro d'affichage d'un événement : son rang au journal (celui du journal et du rapport), à défaut l'identifiant.
+fn shown_event_number(id: EventId, index: &EventIndex) -> i64 {
+    index.rank_of(id).map_or_else(
+        || event_number(id),
+        |r| i64::try_from(r).unwrap_or(i64::MAX),
+    )
+}
+
+fn plain_row(
+    notice: &HostNoticeView,
+    index: &EventIndex,
+    view: &UiView<'_>,
+    catalog: &Catalog,
+) -> NoticeRow {
     let shown: Vec<(String, String)> = notice
         .args
         .iter()
-        .map(|(name, value)| (name.clone(), shown_arg(name, value, view, catalog)))
+        .map(|(name, value)| match (name.as_str(), notice.event) {
+            (EVENT_ARG, Some(id)) => (name.clone(), shown_event_number(id, index).to_string()),
+            _ => (name.clone(), shown_arg(name, value, view, catalog)),
+        })
         .collect();
     let args: Vec<(&str, Arg<'_>)> = shown
         .iter()
@@ -206,10 +269,11 @@ fn event_number(id: EventId) -> i64 {
 fn report_row(
     notice: &HostNoticeView,
     event: EventId,
+    index: &EventIndex,
     view: &UiView<'_>,
     catalog: &Catalog,
 ) -> NoticeRow {
-    let mut row = plain_row(notice, view, catalog);
+    let mut row = plain_row(notice, index, view, catalog);
     if let Some(report) = &notice.report
         && !report.warnings.is_empty()
     {
@@ -224,7 +288,7 @@ fn report_row(
         row.text = catalog.tr(
             ui::NOTICE_EVENT_WARNINGS,
             &[
-                ("event", Arg::Int(event_number(event))),
+                ("event", Arg::Int(shown_event_number(event, index))),
                 ("warnings", Arg::Str(&list)),
             ],
         );
@@ -352,8 +416,10 @@ pub fn rows_indexed(
                 }
             }
             None => match (&notice.report, notice.event) {
-                (Some(_), Some(event)) => out.push(report_row(notice, event, view, catalog)),
-                _ => out.push(plain_row(notice, view, catalog)),
+                (Some(_), Some(event)) => {
+                    out.push(report_row(notice, event, event_index, view, catalog))
+                }
+                _ => out.push(plain_row(notice, event_index, view, catalog)),
             },
         }
     }
@@ -380,27 +446,87 @@ pub struct NoticeOutput {
 pub fn show(ui: &mut egui::Ui, rows: &[NoticeRow], catalog: &Catalog) -> NoticeOutput {
     let mut out = NoticeOutput::default();
     for row in rows {
-        ui.horizontal_wrapped(|ui| {
-            ui.colored_label(severity_color(&row.severity), &row.severity_label);
-            ui.label(&row.text);
-            if let Some(offer) = &row.confirm
-                && ui.button(&offer.label).on_hover_text(&offer.hint).clicked()
-            {
-                out.commands.push(offer.command.clone());
-                out.dismissed.extend(row.members.iter().cloned());
-            }
-            if let Some(offer) = &row.report
-                && ui.button(&offer.label).clicked()
-            {
-                events::request_report(ui.ctx(), offer.event);
-            }
-            if ui
-                .small_button(catalog.tr(ui::NOTICE_DISMISS, &[]))
-                .clicked()
-            {
-                out.dismissed.extend(row.members.iter().cloned());
-            }
-        });
+        // Texte à gauche, tronqué par « … » si trop long (texte complet au survol) ; boutons à droite, toujours entiers.
+        egui::Sides::new().shrink_left().show(
+            ui,
+            |ui| {
+                ui.colored_label(severity_color(&row.severity), &row.severity_label);
+                ui.add(egui::Label::new(&row.text).truncate())
+                    .on_hover_text(&row.text);
+            },
+            |ui| {
+                if ui
+                    .small_button(catalog.tr(ui::NOTICE_DISMISS, &[]))
+                    .clicked()
+                {
+                    out.dismissed.extend(row.members.iter().cloned());
+                }
+                if let Some(offer) = &row.report
+                    && ui.button(&offer.label).clicked()
+                {
+                    events::request_report(ui.ctx(), offer.event);
+                }
+                if let Some(offer) = &row.confirm
+                    && ui.button(&offer.label).on_hover_text(&offer.hint).clicked()
+                {
+                    out.commands.push(offer.command.clone());
+                    out.dismissed.extend(row.members.iter().cloned());
+                }
+            },
+        );
     }
     out
+}
+
+#[cfg(test)]
+mod clock_tests {
+    use super::*;
+    use pandora_model::MessageKey;
+
+    fn row(severity: NoticeSeverity, id: u64) -> NoticeRow {
+        let notice = HostNoticeView {
+            key: MessageKey::from_static(ui::NOTICE_EVENT_APPLIED),
+            args: vec![("event".to_owned(), id.to_string())],
+            severity: severity.clone(),
+            report: None,
+            event: None,
+        };
+        NoticeRow {
+            notice: notice.clone(),
+            members: vec![notice],
+            severity,
+            severity_label: String::new(),
+            text: String::new(),
+            confirm: None,
+            report: None,
+        }
+    }
+
+    #[test]
+    fn an_info_notice_expires_after_eight_seconds_and_a_warning_never() {
+        let rows = [
+            row(NoticeSeverity::Info, 1),
+            row(NoticeSeverity::Warning, 2),
+        ];
+        let (clock, expired) = InfoClock::default().advanced(&rows, 100.0);
+        assert!(expired.is_empty());
+        let (clock, expired) = clock.advanced(&rows, 100.0 + INFO_LIFETIME_S - 0.1);
+        assert!(expired.is_empty(), "pas encore échue");
+        let (clock, expired) = clock.advanced(&rows, 100.0 + INFO_LIFETIME_S);
+        assert_eq!(expired, rows[0].members, "seule l'Info échoit");
+        // Même une minute plus tard, l'avertissement n'est jamais rendu.
+        let (_, expired) = clock.advanced(&rows[1..], 160.0);
+        assert!(expired.is_empty());
+    }
+
+    #[test]
+    fn a_held_notice_does_not_age_and_a_gone_notice_is_forgotten() {
+        let info = row(NoticeSeverity::Info, 1);
+        let (clock, _) = InfoClock::default().advanced(std::slice::from_ref(&info), 0.0);
+        // Retenue (absente des lignes) pendant 60 s : son délai ne court pas.
+        let (clock, _) = clock.advanced(&[], 60.0);
+        assert_eq!(clock.next_expiry_in_s(60.0), None);
+        let (_, expired) = clock.advanced(std::slice::from_ref(&info), 61.0);
+        assert!(expired.is_empty(), "le délai repart à l'affichage");
+    }
 }
