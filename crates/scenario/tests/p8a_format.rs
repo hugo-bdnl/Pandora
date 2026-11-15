@@ -376,6 +376,10 @@ fn every_error_has_a_key_and_its_arguments() {
             vars.sort_unstable();
             vars.dedup();
             let mut want = want.clone();
+            // U4b (b2) : les trois phrases génériques n'intègrent plus `$detail` ; l'argument reste disponible pour le journal.
+            if ["scenario-io", "scenario-syntax", "scenario-invalid"].contains(key) {
+                want.retain(|v| v != "detail");
+            }
             want.sort_unstable();
             assert_eq!(vars, want, "variables du message {key}");
         }

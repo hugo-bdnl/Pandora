@@ -80,8 +80,9 @@ pub struct StepResult {
 /// compensation, coefficients b et e, pas, compteurs, premier pas, modèle de forces. Les rayons suivent les corps.
 #[derive(Debug, Clone)]
 pub struct Ias15Snapshot {
-    core: Core,
-    radii_m: Vec<f64>,
+    /// Visibles du codec (`ias15_codec.rs`) seulement : le snapshot reste opaque hors du crate.
+    pub(crate) core: Core,
+    pub(crate) radii_m: Vec<f64>,
 }
 
 impl Ias15Snapshot {

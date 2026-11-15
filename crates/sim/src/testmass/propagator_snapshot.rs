@@ -11,17 +11,17 @@ use super::propagator_events::{ArmedCheck, Event};
 /// État de reprise des masses-tests à un état commun : environ 57 `f64` par particule + `t_g` (§ 3).
 #[derive(Debug, Clone, PartialEq)]
 pub struct TestMassSnapshot {
-    particles: Vec<ParticleState>,
-    grid_origin_tdb_s: f64,
-    t_common_rel_s: f64,
-    dt_max_s: f64,
-    epsilon: f64,
+    pub(super) particles: Vec<ParticleState>,
+    pub(super) grid_origin_tdb_s: f64,
+    pub(super) t_common_rel_s: f64,
+    pub(super) dt_max_s: f64,
+    pub(super) epsilon: f64,
     /// Événements survenus dans le bloc qui commence à cet état commun, à rejouer après lui.
-    events: Vec<Event>,
+    pub(super) events: Vec<Event>,
     /// Examens « à l'instant » de Roche en attente d'un anneau (lot P6e1, R-2 b) : ils font partie de l'état de
     /// reprise, sinon un snapshot suivi d'une restauration les perdrait. Vide pour un début de bloc (un examen en
     /// attente suppose un anneau qui ne couvre pas l'instant commun : aucun bloc n'a été propagé depuis).
-    armed: Vec<ArmedCheck>,
+    pub(super) armed: Vec<ArmedCheck>,
 }
 
 impl TestMassSnapshot {

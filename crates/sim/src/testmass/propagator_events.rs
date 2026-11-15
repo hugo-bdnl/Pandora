@@ -20,9 +20,9 @@ const ARMED_TIME_TOLERANCE_S: f64 = 1.0e-3;
 /// massif, l'anneau est vide jusqu'à la production des premiers polynômes. Exécuté avant la prochaine propagation.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct ArmedCheck {
-    t_rel_s: f64,
-    particles: Option<Vec<usize>>,
-    bodies: Option<Vec<usize>>,
+    pub(super) t_rel_s: f64,
+    pub(super) particles: Option<Vec<usize>>,
+    pub(super) bodies: Option<Vec<usize>>,
 }
 
 /// Événement sur une masse-test, gardé avec le bloc qui le contient et rejoué après lui par `restore`, `rewind_to` :

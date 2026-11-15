@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod aim;
+pub mod codec;
 pub mod coefficients;
 pub mod collision;
 pub mod compensated_sum;
@@ -14,6 +15,7 @@ pub mod det_math;
 pub mod forces;
 pub mod fp_env;
 pub mod ias15;
+mod ias15_codec;
 mod ias15_core;
 pub mod integrator;
 pub mod kepler;

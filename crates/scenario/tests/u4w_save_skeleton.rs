@@ -1,12 +1,8 @@
-//! Lot U4w (A-41) : squelette de `pandora_scenario::save`. Les fonctions n'encodent rien encore : elles rendent
-//! `SaveError::Invalid` (jamais `unimplemented!`). U4i les remplace ; ce test ne garde que le contrat de la couture.
+//! Lot U4w (A-41) : contrat de la couture de `pandora_scenario::save` (constantes, clés et arguments des erreurs).
+//! Le comportement du conteneur est dans `u4_save_container.rs` (U4i).
 
-use std::path::Path;
-
-use pandora_scenario::Settings;
 use pandora_scenario::save::{
-    MAX_SAVE_BYTES, MAX_SAVE_HEADER_BYTES, SAVE_FORMAT_ID, SAVE_VERSION, SaveError, SaveFile,
-    SaveHeader, parse_save, read_save, write_save,
+    MAX_SAVE_BYTES, MAX_SAVE_HEADER_BYTES, SAVE_FORMAT_ID, SAVE_VERSION, SaveError,
 };
 
 #[test]
@@ -15,40 +11,6 @@ fn constants_match_adr_0027() {
     assert_eq!(SAVE_VERSION, 1);
     assert_eq!(MAX_SAVE_BYTES, 32_000_000);
     assert_eq!(MAX_SAVE_HEADER_BYTES, 16_000_000);
-}
-
-fn empty_file() -> SaveFile {
-    SaveFile {
-        header: SaveHeader {
-            format: SAVE_FORMAT_ID.to_owned(),
-            version: SAVE_VERSION,
-            app_version: String::new(),
-            build_id: String::new(),
-            present_tdb_s: 0.0,
-            settings: Settings {
-                solar_1pn: false,
-                warp_s_per_s: 1.0,
-                paused: true,
-            },
-            view: None,
-        },
-        sections: Vec::new(),
-    }
-}
-
-#[test]
-fn the_skeleton_functions_refuse_instead_of_panicking() {
-    let path = Path::new("never-written.pandora-save");
-    assert!(matches!(read_save(path), Err(SaveError::Invalid(_))));
-    assert!(matches!(
-        parse_save(b"PNDRSAVE"),
-        Err(SaveError::Invalid(_))
-    ));
-    assert!(matches!(
-        write_save(path, &empty_file()),
-        Err(SaveError::Invalid(_))
-    ));
-    assert!(!path.exists());
 }
 
 #[test]

@@ -15,6 +15,7 @@ pub mod dt_max;
 pub mod encounter;
 pub mod particle;
 pub mod propagator;
+mod propagator_codec;
 mod propagator_events;
 mod propagator_props;
 mod propagator_run;
