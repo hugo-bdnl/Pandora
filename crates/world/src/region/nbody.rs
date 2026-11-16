@@ -126,7 +126,16 @@ pub struct NBodyRegion<I: Integrator> {
     /// Entrées sous la limite de Roche d'instant >= instant de la région, à rendre au monde (lot P6e2,
     /// `nbody_tidal.rs`). Hors hachage : aucune trajectoire n'en dépend.
     tidal: Vec<tidal::PendingEntry>,
+    /// Pas massifs encore permis au rejeu de `restore` (`None` hors rejeu) : borne déterministe, sans horloge.
+    replay_steps_left: Option<u64>,
 }
+
+/// Budget de pas massifs du rejeu de `restore`, identique pour tout fichier (déterministe, sans horloge murale).
+///
+/// Le rejeu va du pas massif qui contient le début du bloc de masses-tests (32 j, `TEST_MASS_DT_MAX_S`) à la fin de ce
+/// bloc : environ 32 j. Le produit n'écrit que `DEFAULT_EPS` (0,8 pas/j mesuré) ; le pas croît comme eps^(1/7), donc
+/// ce rejeu coûte ~30 pas à 1e-9, ~1 000 à 1e-20 et ~25 000 à 1e-30. Un fichier au-delà est refusé (`sim-invalid`).
+const RESTORE_REPLAY_MAX_STEPS: u64 = 25_000;
 
 fn sim(e: SimError) -> WorldError {
     WorldError::Sim(e)
@@ -239,6 +248,7 @@ impl<I: Integrator> NBodyRegion<I> {
             propagator,
             resume,
             massive_contact: None,
+            replay_steps_left: None,
             tidal: Vec::new(),
         };
         // L'instant initial est une création pour les deux classes (ADR-0023 point 6, revue P6e2, M2) : les paires
@@ -344,6 +354,11 @@ impl<I: Integrator> NBodyRegion<I> {
     /// Un pas massif naturel, copié dans l'anneau, avec l'état de reprise de son début. Le contact massif–massif le
     /// plus précoce du pas, s'il y en a un (au moins deux corps), arrête la production.
     fn produce_step(&mut self) -> Result<(), WorldError> {
+        if let Some(left) = self.replay_steps_left.as_mut() {
+            *left = left.checked_sub(1).ok_or_else(|| {
+                invalid("restore : rejeu de la région au-delà du budget de pas (partie corrompue)")
+            })?;
+        }
         let before = (self.massive.time_tdb_s(), self.massive.snapshot());
         step_natural(&mut self.massive).map_err(sim)?;
         let step = self.massive.step_polynomial();
@@ -642,6 +657,7 @@ where
         self.forces = snapshot.forces;
         self.massive_template.clone_from(&snapshot.massive_template);
         self.massive.restore(&snapshot.massive);
+        self.check_massive_matches_template()?;
         self.massive_contact = None;
         self.propagator.restore(&snapshot.test_masses);
         self.locals.clone_from(&snapshot.locals);
@@ -650,7 +666,10 @@ where
         // Entrées de Roche du snapshot (celles « à l'instant » ne se redétectent pas) ; le rejeu relève à nouveau
         // les autres, aux mêmes bits (sans doublon).
         self.tidal.clone_from(&snapshot.tidal);
-        self.advance_inner(snapshot.time_tdb_s)?;
+        self.replay_steps_left = Some(RESTORE_REPLAY_MAX_STEPS);
+        let replayed = self.advance_inner(snapshot.time_tdb_s);
+        self.replay_steps_left = None;
+        replayed?;
         self.time_tdb_s = snapshot.time_tdb_s;
         self.trim_tidal(snapshot.time_tdb_s);
         Ok(())
@@ -759,6 +778,24 @@ impl<I: RebuildableIntegrator> NBodyRegion<I> {
             ));
         }
         Ok(())
+    }
+
+    /// Les GM de l'intégrateur restauré sont ceux du gabarit (même ordre, mêmes bits) : un GM décodé qui diffère du
+    /// gabarit est une partie corrompue, refusée avant le rejeu (un GM aberrant ferait tendre le pas vers zéro).
+    fn check_massive_matches_template(&self) -> Result<(), WorldError> {
+        let bodies = &self.massive.state().bodies;
+        let same = bodies.len() == self.massive_template.len()
+            && bodies
+                .iter()
+                .zip(&self.massive_template)
+                .all(|(a, b)| a.gm_m3_per_s2.to_bits() == b.gm_m3_per_s2.to_bits());
+        if same {
+            Ok(())
+        } else {
+            Err(invalid(
+                "snapshot : GM de l'intégrateur massif différents du gabarit des corps",
+            ))
+        }
     }
 
     /// Gabarit des corps massifs (GM, rayons, et l'état à l'instant du dernier événement massif), dans l'ordre de

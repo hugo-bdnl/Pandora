@@ -84,6 +84,11 @@ impl Worker {
                 replay_fraction: 0.0,
             });
             self.advance_temp(&mut temp, present_tdb_s)?;
+        } else {
+            // Capture à la date même : si c'est le snapshot d'avant un événement de cette date (curseur avant
+            // l'événement), le monde vivant l'a déjà appliqué. L'appliquer ici rend la partie conforme à ce que
+            // l'utilisateur voit et fixe sa limite d'historique (EF-31b, D82). Sans événement dû : sans effet.
+            temp.advance_to(present_tdb_s)?;
         }
         let file = temp.to_game(&meta)?;
         write_save(path, &file).map_err(WorldError::Save)

@@ -5,9 +5,11 @@
 //! | `j1_resume_is_bit_identical_for_any_thread_count` | reprise D7 bit-identique, 1, 2 et 5 fils |
 //! | `j2_save_load_save_is_idempotent` | partie -> monde -> partie : mêmes octets |
 //! | `j3_historical_events_are_visible_but_not_cancellable` | `history_until`, `world-event-historical` |
+//! | `j3b_an_event_applied_exactly_at_the_saved_date_is_historical` | EF-31b, D82 (U4c(7)) : borne d'historique incluse |
 //! | `j4_saving_never_touches_the_live_world` | `game_source` et `into_world` en lecture seule |
 //! | `j5_game_source_of_an_earlier_date_resumes_after_advance` | capture antérieure avancée = capture directe |
 //! | `j6_host_save_and_load_round_trip` | `SaveGame` puis `LoadGame` par l'hôte |
+//! | `j6b_host_save_at_the_date_of_an_applied_event_makes_it_historical` | U4c(7) par `host/save.rs` : `SaveGame` à la date d'un événement appliqué |
 //! | `j7_host_refused_load_leaves_state_intact` | un refus ne change rien |
 
 mod p8b_common;
@@ -150,6 +152,92 @@ fn j3_historical_events_are_visible_but_not_cancellable() {
 }
 
 #[test]
+fn j3b_an_event_applied_exactly_at_the_saved_date_is_historical() {
+    let env = Env::load();
+    let mut live = env.world(2);
+    let entries = load_script(&ca23_path());
+    let epoch = years(0.3);
+    let id = live
+        .submit(kind(&entries[0].kind), epoch, entries[0].payload.clone())
+        .expect("saisie");
+    advance(&mut live, epoch);
+    assert_eq!(
+        live.time_tdb_s(),
+        epoch,
+        "le monde est exactement à la date de l'événement"
+    );
+    assert!(
+        !matches!(live.event_status(id), None | Some(EventStatus::Pending)),
+        "l'événement est traité à sa date"
+    );
+    let file = through_disk(&live.to_game(&game_meta()).expect("partie"), "j3b");
+    let mut resumed = load(&env, &file, 2);
+    assert!(
+        resumed.history_until().is_some(),
+        "la limite d'historique inclut l'événement de la date enregistrée"
+    );
+    assert!(resumed.event_log().get(id).is_some(), "visible");
+    match resumed.cancel(id) {
+        Err(WorldError::EventHistorical(e)) => assert_eq!(e, id),
+        other => panic!("annulation historique attendue : {other:?}"),
+    }
+}
+
+/// Le monde a dépassé la date enregistrée : la capture antérieure est le snapshot d'avant l'événement de cette date
+/// (`snapshot_event_boundary`, curseur avant l'événement). La partie doit pourtant tenir cet événement pour traité.
+#[test]
+fn j3c_an_event_applied_exactly_at_an_earlier_saved_date_is_historical() {
+    let env = Env::load();
+    let mut live = env.world(2);
+    let entries = load_script(&ca23_path());
+    let epoch = years(0.3);
+    let id = live
+        .submit(kind(&entries[0].kind), epoch, entries[0].payload.clone())
+        .expect("saisie");
+    advance(&mut live, years(0.5));
+    let source = live.game_source(epoch).expect("capture à la date");
+    // La route de l'hôte (`SaveGame`) : monde temporaire à la capture, avancé à la date présentée, puis `to_game`.
+    let build = env.build(2, SnapshotPolicy::default());
+    let mut temp = source
+        .into_world(registries(), &build, &game_meta())
+        .expect("monde temporaire");
+    temp.advance_to(epoch).expect("événements de la date");
+    let file = temp.to_game(&game_meta()).expect("partie");
+    let mut resumed = load(&env, &file, 2);
+    assert_eq!(resumed.time_tdb_s(), epoch);
+    assert!(
+        resumed.history_until().is_some(),
+        "la limite d'historique inclut l'événement de la date enregistrée"
+    );
+    match resumed.cancel(id) {
+        Err(WorldError::EventHistorical(e)) => assert_eq!(e, id),
+        other => panic!("annulation historique attendue : {other:?}"),
+    }
+}
+
+/// Une partie légitime portant un eps très petit (1e-20, bien en deçà du 1e-9 du produit) reste lisible : le rejeu de
+/// `restore` tient dans son budget de pas (`RESTORE_REPLAY_MAX_STEPS`). Section `nbody-ias15`, octets 33 à 41 : `eps`.
+#[test]
+fn j3d_a_game_with_a_tiny_but_legitimate_eps_still_loads() {
+    use pandora_scenario::save::SaveSection;
+    let env = Env::load();
+    let live = demo_world(&env);
+    let mut file = live.to_game(&game_meta()).expect("partie");
+    file.sections[0][33..41].copy_from_slice(&1.0e-20_f64.to_le_bytes());
+    let old = file.header.sections[0].clone();
+    file.header.sections[0] = SaveSection::describe(
+        pandora_model::RegionId(old.region.0),
+        &old.codec,
+        old.codec_version,
+        &file.sections[0],
+    );
+    let begun = Instant::now();
+    let build = env.build(2, SnapshotPolicy::default());
+    World::from_game(registries(), &build, &file, &[]).expect("eps 1e-20 lisible");
+    println!("chargement eps 1e-20 : {:?}", begun.elapsed());
+}
+
+#[test]
 fn j4_saving_never_touches_the_live_world() {
     let env = Env::load();
     let live = played_world(&env, 2, 1.2);
@@ -269,6 +357,94 @@ fn j6_host_save_and_load_round_trip() {
     assert!(host.history_until().is_some());
     let _ = std::fs::remove_file(&path);
     host.stop().unwrap();
+}
+
+/// U4c(7) par l'hôte : horloge en pause à la date `E`, monde en avance sur elle, événement saisi exactement à `E`
+/// (appliqué dans le monde vivant), `SaveGame` puis `LoadGame` : l'événement est historique, `Cancel` refusé.
+#[test]
+fn j6b_host_save_at_the_date_of_an_applied_event_makes_it_historical() {
+    let env = Env::load();
+    let world = demo_world(&env);
+    let target = tm_ids_of(&world)[0];
+    let host = spawn(world, env.root, Arc::new(env.ds)).expect("hôte");
+    host.set_scenario_config(ScenarioConfig {
+        app_version: "0.0.0-test".to_owned(),
+        build_id: "test-build".to_owned(),
+        ..ScenarioConfig::default()
+    });
+    // Le monde produit en avance de l'horloge : en marche un instant, puis en pause avec le monde en avance.
+    host.send(HostCommand::SetWarp(86_400.0)).unwrap();
+    host.send(HostCommand::Pause(false)).unwrap();
+    let begun = Instant::now();
+    let start_tdb_s = host.present_tdb_s().0;
+    while host.present_tdb_s().0 < start_tdb_s + 2.0 * 86_400.0 {
+        assert!(begun.elapsed() < TIMEOUT, "l'horloge n'avance pas");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    host.send(HostCommand::Pause(true)).unwrap();
+    settle(&host);
+    let epoch = host.present_tdb_s().0;
+    assert!(
+        host.time_tdb_s() > epoch,
+        "précondition : le monde est en avance sur la date présentée"
+    );
+    host.send(HostCommand::Submit {
+        kind: kind("modify-body"),
+        epoch_tdb_s: epoch,
+        payload: serde_json::json!({
+            "object": target.0,
+            "properties": [{ "key": "mass", "value_si": 1.0e3, "unit": "Kg" }]
+        }),
+    })
+    .unwrap();
+    let begun = Instant::now();
+    let id = loop {
+        assert!(begun.elapsed() < TIMEOUT, "l'événement n'apparaît pas");
+        if let Some(e) = host.events().log.iter().find(|e| e.epoch_tdb_s == epoch) {
+            break e.id;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    settle(&host);
+    assert_eq!(host.present_tdb_s().0, epoch);
+    let _ = host.notices();
+    let path = temp_path("j6b");
+    host.send(HostCommand::SaveGame {
+        path: path.clone(),
+        view: None,
+    })
+    .unwrap();
+    assert!(matches!(next_outcome(&host), HostNotice::GameSaved(p) if p == path));
+    let saved = read_save(&path).expect("relecture");
+    assert!(
+        saved.header.applied.is_some(),
+        "la partie tient l'événement de la date pour traité"
+    );
+    host.send(HostCommand::LoadGame(path.clone())).unwrap();
+    loop {
+        match next_outcome(&host) {
+            HostNotice::GameLoaded(_) => break,
+            HostNotice::EventApplied(_) | HostNotice::Report(..) => {}
+            other => panic!("chargement : {other:?}"),
+        }
+    }
+    settle(&host);
+    assert!(host.history_until().is_some(), "limite d'historique posée");
+    host.send(HostCommand::Cancel(id)).unwrap();
+    match next_outcome(&host) {
+        HostNotice::Rejected { key, .. } => assert_eq!(&*key.0, "world-event-historical"),
+        other => panic!("annulation historique attendue : {other:?}"),
+    }
+    let _ = std::fs::remove_file(&path);
+    host.stop().unwrap();
+}
+
+fn tm_ids_of(w: &World) -> Vec<pandora_model::ObjectId> {
+    w.objects()
+        .iter()
+        .filter(|o| o.category.0 == "test_mass")
+        .map(|o| o.id)
+        .collect()
 }
 
 #[test]

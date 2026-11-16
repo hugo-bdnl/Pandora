@@ -9,8 +9,8 @@ use pandora_procgen::VisitOrder;
 use pandora_sim::ForceKernel;
 
 use crate::{
-    bench_cmd, events_cmd, hash_cmd, impact_cmd, procgen_cmd, run_cmd, scenario_cmd, testmass_cmd,
-    time_cmd,
+    bench_cmd, events_cmd, game_cmd, hash_cmd, impact_cmd, procgen_cmd, run_cmd, scenario_cmd,
+    testmass_cmd, time_cmd,
 };
 
 #[derive(Debug, Parser)]
@@ -35,6 +35,8 @@ pub enum Command {
     Events(events_cmd::Args),
     Impact(impact_cmd::Args),
     Scenario(scenario_cmd::Args),
+    /// Parties instantanées : génère la partie de démo EF-30 (ADR-0027).
+    Game(game_cmd::Args),
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]

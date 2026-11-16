@@ -173,5 +173,4 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Mesures du coût de l'interface U3 non officielles (machine pas au repos) : à refaire au repos. Surcoût de la cible HDR f32 seule (ADR-0026, A-5) non mesuré.
 - Empreintes du scénario démo calculées sur des copies CRLF (bodies.json, ephemeris 2025 et 2026) : recalculées sur les fichiers LF (`.gitattributes` eol=lf). Toute empreinte se calcule sur la version LF.
 - U4a/U4j : le produit garde `known_generators` vide. Décision orchestrateur révisée : pas de réexport depuis `world`, car il faudrait que `world → procgen` devienne une dépendance normale. Un fichier qui cite le générateur procédural est refusé dans le produit, ce qui est cohérent avec CA-64. U4e éditera `ui.rs` (`add_watch` de la démo). U4j : tests écrits après le code (interruption), `j12` ignoré non écrit.
-- U4c (7) : un événement appliqué exactement à la date enregistrée ne donne pas de `history_until` au rechargement (côté `world`). Il reste donc annulable. À corriger dans U4 avant la revue.
 - U4c (6) : le bandeau tronque le refus long d'un enregistrement sous `data/` (capture `measurements/u4/shots/09`).

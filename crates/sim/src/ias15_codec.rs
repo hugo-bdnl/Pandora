@@ -192,10 +192,31 @@ impl StateCodec for Ias15Snapshot {
         core.predicted = r.bool("predicted")?;
         let len = 3 * n;
         core.gm = r.f64_vec(n, "gm")?;
+        // Mêmes contrôles qu'à la construction (`check_initial_state`) : un GM non fini ou négatif ne rend jamais la main.
+        if let Some((i, gm)) = core
+            .gm
+            .iter()
+            .enumerate()
+            .find(|(_, g)| !g.is_finite() || **g < 0.0)
+        {
+            return Err(SimError::Invalid(format!(
+                "corps {i} : gm {gm} : fini et >= 0 exigé"
+            )));
+        }
         core.pos = r.f64_vec(len, "pos")?;
         core.vel = r.f64_vec(len, "vel")?;
         core.cs_pos = r.f64_vec(len, "cs_pos")?;
         core.cs_vel = r.f64_vec(len, "cs_vel")?;
+        if let Some(i) = core
+            .pos
+            .iter()
+            .chain(&core.vel)
+            .position(|v| !v.is_finite())
+        {
+            return Err(SimError::Invalid(format!(
+                "position ou vitesse non finie (valeur {i})"
+            )));
+        }
         core.poly = StepPolynomial {
             t0_tdb_s: r.f64("poly.t0")?,
             dt_s: r.f64("poly.dt")?,

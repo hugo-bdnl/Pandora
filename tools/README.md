@@ -40,7 +40,11 @@ chaque fichier de `assets/` a une entrée `` `chemin` `` dans `assets/LICENSES.m
 `data/ephemeris/` manquent ou si `data/testmasses/full/` est absent ou diffère du manifeste versionné
 `tools/data/manifests/testmasses-full.json` (objets, années, SHA-256 de l'index et de chaque `.bin`, via
 `data.tmdataset.verify_against_manifest`) ; jamais de repli sur l'échantillon. Sous `data/testmasses/` seul `full/` est copié
-(pas l'échantillon) et la copie est revérifiée. `user/` est créé par l'application au premier lancement, pas ici.
+(pas l'échantillon) et la copie est revérifiée. Étape 2c (U4k, W-13) : génère la partie de démo `data/saves/demo-meteor-moon.pandora-save`
+par `cargo run --release --locked -p pandora-sim-cli -- game demo --set full --out data/saves/demo-meteor-moon.pandora-save`
+(commande de développement équivalente, depuis la racine ; la CLI relit et recharge la partie, code 1 si le hachage D7 diffère),
+contrôle le résumé JSON `pandora-game-demo/1` (taille et SHA-256 du fichier, jeu `full`, hachage D7) et recontrôle le SHA-256 de
+la copie ; fichier absent ou rechargement en échec : **le packaging s'arrête** (sans ce fichier, « Démo » est grisée). `user/` est créé par l'application au premier lancement, pas ici.
 
 ## Formats lus par le harnais (à écrire par `app::metrics` et `lab`)
 

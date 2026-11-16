@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-15 (U4 lancé)_
+_Mis à jour : 2026-11-16 (U4 : correctifs de chargement et packaging de la démo)_
 
 ## Phase
 
@@ -28,9 +28,13 @@ T-E1 à T-E4b ; R1, R2 (CA-60) ; Q4 ; CA-26 ; U1 (caméra), U2 (interface).
 
 ## En cours
 
-**U4** (sauvegarde, `plan-u4.md` rév. 2, ADR-0027 ; 5,8 j-agent, chemin critique 4,05 j) : scénario rejouable gardé
-et partie instantanée ajoutée (D82), démo = partie + tir en direct (D83), vidéo en release GitHub (D84), boîte `rfd`
-(D85). Vague 0 : U4w (`physics-dev`), puis U4a (`ui-dev`). Spec EF-31b et EF-30 : `product-owner`.
+**U4** (sauvegarde, `plan-u4.md` rév. 2, ADR-0027 ; D82 à D85). Commités : U4w, U4a, U4b, U4d, U4h, U4i, U4j, U4c,
+U4e. En `wip:` : U4k (générateur et étape 2c de `make_portable.py`), U4f (fuzz ; f4 et f5 corrigés par un budget de
+rejeu `RESTORE_REPLAY_MAX_STEPS` et un contrôle des GM restaurés), correctif U4c(7).
+- Blocage : barrière complète interrompue (mémoire basse du poste), à relancer puis commit `feat:`.
+- Ensuite : U4g (campagne de 10 min, mesures, vidéo, contrôle à l'écran), passe `reviewer`.
+- Décision mineure : le décodeur n'impose pas de plage à `eps` (une partie issue d'un scénario légitime reste lisible) ;
+  le budget de rejeu suffit (justification au-dessus de la constante, `world/src/region/nbody.rs`).
 
 ## Prochains lots
 

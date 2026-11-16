@@ -9,6 +9,10 @@
   2b. (avant le build) `data/` complet : sources.json, bodies/, ephemeris/ présents, et `data/testmasses/full/` conforme au
      manifeste versionné `tools/data/manifests/testmasses-full.json` (objets, années, SHA-256 de l'index et de chaque `.bin`,
      via `data.tmdataset.verify_against_manifest`) ; absent ou différent : ÉCHEC, jamais de repli sur l'échantillon (ADR-0019 point 5).
+  2c. (avant le build, après le contrôle tracy) partie de démo : `cargo run --release --locked -p pandora-sim-cli -- game demo
+     --set full --out data/saves/demo-meteor-moon.pandora-save` (U4k, W-13). La commande relit et recharge la partie et compare
+     les hachages D7 (code 1 sinon). Le résumé JSON `pandora-game-demo/1` est contrôlé contre le fichier (taille, SHA-256,
+     jeu `full`, hachage D7) ; absence ou écart : ÉCHEC. Le fichier copié dans le paquet est recontrôlé (SHA-256).
   3. Copie de pandora.exe, data/, assets/ dans <out>/Pandora-<version>/ ; `user/` n'est PAS créé (premier lancement).
      Sous data/testmasses/ seul `full/` est copié (ni l'échantillon, ni full.tmp/, ni full.old/) ; le `full/` copié est
      revérifié contre le manifeste.
@@ -20,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -40,6 +45,9 @@ TREE_CMD = ["cargo", "tree", "-e", "features", "-p", "pandora-app", "--locked"]
 REQUIRED_DATA = ("sources.json", "bodies", "ephemeris")   # ADR-0004 : données initiales des 14 corps, éphémérides
 TESTMASSES = ("data", "testmasses")
 FULL_NAME = "full"
+DEMO_SAVE = ("data", "saves", "demo-meteor-moon.pandora-save")   # = DEMO_GAME_PATH de app
+DEMO_SCHEMA = "pandora-game-demo/1"
+HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$")
 
 
@@ -133,6 +141,40 @@ def _ignore_sample(root_data: Path) -> Callable[[str, list[str]], list[str]]:
     return ignore
 
 
+def demo_cmd(target_dir: Path, out: Path) -> list[str]:
+    return ["cargo", "run", "--release", "--locked", "-p", "pandora-sim-cli", "--target-dir", str(target_dir), "--",
+            "game", "demo", "--set", "full", "--out", str(out)]
+
+
+def check_demo_game(save: Path, summary_text: str) -> str:
+    """Résumé JSON de la CLI contre le fichier produit ; renvoie son SHA-256. Tout écart est une PackageError."""
+    try:
+        summary = json.loads(summary_text)
+    except ValueError as exc:
+        raise PackageError(f"partie de démo : résumé JSON illisible ({exc})") from exc
+    if not isinstance(summary, dict) or summary.get("schema") != DEMO_SCHEMA:
+        raise PackageError(f"partie de démo : schéma de résumé inattendu (attendu {DEMO_SCHEMA})")
+    if not save.is_file():
+        raise PackageError(f"partie de démo absente après génération : {save} (l'entrée « Démo » serait désactivée)")
+    data = save.read_bytes()
+    sha = hashlib.sha256(data).hexdigest()
+    if summary.get("file_sha256") != sha or summary.get("bytes") != len(data):
+        raise PackageError("partie de démo : taille ou SHA-256 du fichier différents du résumé de la CLI")
+    if summary.get("test_mass_set") != FULL_NAME:
+        raise PackageError(f"partie de démo : jeu de masses-tests {summary.get('test_mass_set')!r}, attendu 'full'")
+    if not HEX64_RE.fullmatch(str(summary.get("state_hash", ""))):
+        raise PackageError("partie de démo : hachage D7 absent ou mal formé dans le résumé")
+    return sha
+
+
+def generate_demo_game(root: Path, run: Callable[[list[str], Path], str]) -> None:
+    """Étape 2c : génère la partie de démo dans data/saves/ de la source, la relit (code de sortie de la CLI, D7)."""
+    save = root.joinpath(*DEMO_SAVE)
+    save.unlink(missing_ok=True)   # jamais un fichier périmé : l'absence après génération doit rester détectable
+    out = run(demo_cmd(root / "target", save), root)
+    check_demo_game(save, out)
+
+
 def make_portable(root: Path, out: Path, version: str, *, allow_missing_data: bool = False, zip_it: bool = True,
                   run: Callable[[list[str], Path], str] | None = None,
                   verify_full: Callable[[Path, Path], None] | None = None) -> Path:
@@ -159,6 +201,8 @@ def make_portable(root: Path, out: Path, version: str, *, allow_missing_data: bo
     if miss:
         raise PackageError(f"assets sans ligne de licence dans LICENSES.md (CA-04): {miss}")
     check_no_tracy(root, run)
+    if data.is_dir():
+        generate_demo_game(root, run)
     target = root / "target"
     run(build_cmd(target), root)
     built = target / "release" / EXE
@@ -175,6 +219,9 @@ def make_portable(root: Path, out: Path, version: str, *, allow_missing_data: bo
     if data.is_dir():
         shutil.copytree(data, folder / "data", ignore=_ignore_sample(data))
         verify_full(folder / "data" / TESTMASSES[1] / FULL_NAME, manifest)   # ce qui est livré, pas seulement la source
+        shipped = folder.joinpath(*DEMO_SAVE)
+        if not shipped.is_file() or hashlib.sha256(shipped.read_bytes()).hexdigest() !=                 hashlib.sha256(root.joinpath(*DEMO_SAVE).read_bytes()).hexdigest():
+            raise PackageError(f"partie de démo absente ou altérée dans le paquet : {shipped}")
     else:
         (folder / "data").mkdir()
     shutil.copytree(assets, folder / "assets")
@@ -205,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
         print("AVERTISSEMENT : data/ absent, dossier SQUELETTE (suffixe -squelette, pas de zip) : ne pas distribuer.", file=sys.stderr)
     print(f"dossier portable: {folder} ({len(files)} fichiers)")
     print(f"{EXE} sha256 {hashlib.sha256((folder / EXE).read_bytes()).hexdigest()}")
-    print("tracy-client absent (cargo tree -e features), contrôle positif OK ; licences assets OK ; contenu conforme")
+    print("tracy-client absent (cargo tree -e features), contrôle positif OK ; partie de démo générée et rechargée OK ; licences assets OK ; contenu conforme")
     return 0
 
 

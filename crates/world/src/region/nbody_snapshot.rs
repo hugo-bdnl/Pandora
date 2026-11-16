@@ -131,6 +131,7 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
             propagator,
             resume: VecDeque::new(),
             massive_contact: None,
+            replay_steps_left: None,
             tidal: Vec::new(),
         };
         RegionPropagator::restore(&mut region, self)?;

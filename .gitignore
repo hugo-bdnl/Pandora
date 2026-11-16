@@ -66,3 +66,7 @@ measurements/**/*.stderr.txt
 # Captures R1 (brut local)
 /measurements/r1/shots/
 .claude/worktrees/
+
+# ADR-0027 point 11 : parties générées (partie de démo, hors git comme le jeu complet, ADR-0019)
+/data/saves/*.pandora-save
+/data/saves/*.tmp
