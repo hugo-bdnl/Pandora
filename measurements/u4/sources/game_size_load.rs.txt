@@ -1,0 +1,158 @@
+//! TEMPORAIRE (U4g, mesure équivalente à j12 au niveau de l'application) : taille et durée de chargement d'une partie
+//! du jeu complet, par l'hôte réel. Non livré : copié dans `measurements/u4/` puis supprimé de `crates/app/tests`.
+mod support;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use pandora_model::galactic::solar_system_origin;
+use pandora_world::{
+    HostCommand, HostHandle, HostNotice, SnapshotPolicy, SolarBuild, World, WorldConfig, spawn,
+};
+use support::{Fixture, MOON};
+
+const T: Duration = Duration::from_secs(300);
+const DATES: [(&str, f64); 3] = [
+    ("2000-01-01", -43_200.0),
+    ("2026-01-01", 820_497_600.0),
+    ("2070-01-01", 2_209_032_000.0),
+];
+
+fn wait_notice(
+    host: &HostHandle,
+    pick: impl Fn(&HostNotice) -> Option<String>,
+) -> (String, Duration, usize) {
+    let begun = Instant::now();
+    let mut progress = 0;
+    loop {
+        assert!(begun.elapsed() < T, "délai");
+        for n in host.notices() {
+            if matches!(n, HostNotice::Progress { .. }) {
+                progress += 1;
+            }
+            if let HostNotice::Rejected { key, .. } = &n {
+                return (format!("REJETÉ {}", key.0), begun.elapsed(), progress);
+            }
+            if let Some(s) = pick(&n) {
+                return (s, begun.elapsed(), progress);
+            }
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+fn settle(host: &HostHandle) {
+    let mut last = f64::NAN;
+    loop {
+        std::thread::sleep(Duration::from_millis(50));
+        let t = host.time_tdb_s();
+        if host.clock().is_paused() && t == last {
+            return;
+        }
+        last = t;
+    }
+}
+
+fn median(mut v: Vec<f64>) -> f64 {
+    v.sort_by(f64::total_cmp);
+    v[v.len() / 2]
+}
+
+#[test]
+#[ignore = "mesure U4g"]
+fn zz_game_size_and_load() {
+    let fx = Fixture::load();
+    let dir = std::env::temp_dir().join(format!("pandora-u4g-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let t = Instant::now();
+    let index = pandora_data::testmasses::load_index(&fx.root, &fx.data.sources).expect("index");
+    println!(
+        "INDEX load_index : {:.1} ms",
+        t.elapsed().as_secs_f64() * 1e3
+    );
+    let index = Arc::new(index);
+    println!(
+        "| date | événements | taille totale (o) | en-tête (o) | sections (o) | enregistrement (s) | chargement médiane de 5 (s) | min–max (s) | lecture+analyse `read_save` (s) |"
+    );
+    println!("|---|---|---|---|---|---|---|---|---|");
+    for (label, t0) in DATES {
+        for events in [0_usize, 100] {
+            let build = SolarBuild {
+                root: &fx.root,
+                ds: &fx.data,
+                test_masses: Some(Arc::clone(&index)),
+                origin: solar_system_origin(),
+                cfg: WorldConfig {
+                    snapshot_policy: SnapshotPolicy::default(),
+                    threads: std::thread::available_parallelism().map_or(1, usize::from),
+                },
+            };
+            let world = match World::new_solar(Arc::clone(&fx.registries), &build, t0, &mut |_| {})
+            {
+                Ok(w) => w,
+                Err(e) => {
+                    println!("| {label} | {events} | monde refusé : {e:?} | | | | | | |");
+                    continue;
+                }
+            };
+            let host = spawn(world, fx.root.clone(), Arc::clone(&fx.data)).expect("hôte");
+            host.set_scenario_config(pandora_app::product_file::scenario_config());
+            host.send(HostCommand::Pause(true)).unwrap();
+            settle(&host);
+            for k in 0..events {
+                host.send(HostCommand::Submit {
+                    kind: pandora_events::EventKind("modify-body".into()),
+                    epoch_tdb_s: t0 + (40.0 + k as f64) * 86_400.0,
+                    payload: serde_json::json!({
+                        "object": MOON.0,
+                        "properties": [{ "key": "mass", "value_si": 7.0e22 * (1.0 + 1e-6 * k as f64), "unit": "Kg" }],
+                    }),
+                })
+                .unwrap();
+            }
+            settle(&host);
+            let journal = host.event_log().len();
+            host.notices();
+            let path: PathBuf = dir.join(format!("{label}-{events}.pandora-save"));
+            host.send(HostCommand::SaveGame {
+                path: path.clone(),
+                view: None,
+            })
+            .unwrap();
+            let (saved, save_s, _) = wait_notice(&host, |n| {
+                matches!(n, HostNotice::GameSaved(_)).then(|| "saved".into())
+            });
+            assert_eq!(saved, "saved", "{saved}");
+            let total = std::fs::metadata(&path).unwrap().len();
+            let read_t = Instant::now();
+            let file = pandora_scenario::save::read_save(&path).expect("lecture");
+            let read_s = read_t.elapsed().as_secs_f64();
+            let sections: usize = file.sections.iter().map(Vec::len).sum();
+            let sizes: Vec<usize> = file.sections.iter().map(Vec::len).collect();
+            let mut loads = Vec::new();
+            for _ in 0..5 {
+                host.notices();
+                host.send(HostCommand::LoadGame(path.clone())).unwrap();
+                let (r, d, _) = wait_notice(&host, |n| {
+                    matches!(n, HostNotice::GameLoaded(_)).then(|| "loaded".into())
+                });
+                assert_eq!(r, "loaded", "{r}");
+                loads.push(d.as_secs_f64());
+            }
+            let (mn, mx) = (
+                loads.iter().cloned().fold(f64::MAX, f64::min),
+                loads.iter().cloned().fold(0.0, f64::max),
+            );
+            println!(
+                "| {label} | {events} (journal {journal}) | {total} | {} | {sections} | {save_s:.3} | {:.3} | {mn:.3}–{mx:.3} | {read_s:.3} |",
+                total as usize - sections,
+                median(loads.clone()),
+                save_s = save_s.as_secs_f64()
+            );
+            println!("   sections ({}): {sizes:?}", sizes.len());
+            host.stop().unwrap();
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

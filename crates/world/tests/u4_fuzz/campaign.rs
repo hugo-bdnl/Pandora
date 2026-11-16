@@ -189,10 +189,25 @@ pub fn run_campaign(rig: &Rig, seed: u64, limit: &Limit) -> Report {
         }
     }
     let [scenario_minutes, game_minutes] = trackers;
-    report.scenario.minutes = scenario_minutes.finish(report.scenario.entries);
-    report.game.minutes = game_minutes.finish(report.game.entries);
-    report.elapsed = clock.elapsed();
+    let elapsed = clock.elapsed();
+    report.scenario.minutes = seal_minutes(scenario_minutes, report.scenario.entries, elapsed);
+    report.game.minutes = seal_minutes(game_minutes, report.game.entries, elapsed);
+    report.elapsed = elapsed;
     report
+}
+
+/// Ferme les minutes de la campagne avec l'horloge de FIN, pour chaque format. `MinuteTracker::observe` ne ferme une
+/// minute qu'au retour d'une entrée valide du format ; une dernière entrée qui finit avant `N x 60 s` alors que la
+/// boucle s'arrête après laissait la minute N ouverte (elle comptait comme partielle : « 9 minutes complètes au lieu de
+/// 10 »). Ici la minute N n'est fermée que si l'horloge a réellement atteint `N x 60 s` ; une campagne plus courte ou
+/// endormie reste refusée par `compute_shortfall`. L'appel n'ajoute aucune entrée ni durée (`Duration::ZERO`).
+pub fn seal_minutes(
+    mut tracker: MinuteTracker,
+    entries: u64,
+    elapsed: Duration,
+) -> Vec<(u64, Duration)> {
+    tracker.observe(entries, Duration::ZERO, elapsed.as_secs());
+    tracker.finish(entries)
 }
 
 /// Du calcul réel dans chaque minute, pour chaque format (une veille de la machine ne fait pas réussir la campagne).

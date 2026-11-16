@@ -6,6 +6,7 @@
 //! | `f0_mutations_are_deterministic` | même graine, mêmes octets, pour les deux générateurs |
 //! | `f0_witness_the_state_check_detects_a_change` | témoin : un changement de vitesse est vu par la comparaison d'état |
 //! | `f0_game_corpus_is_refused_with_its_keys_and_leaves_the_host_intact` | corpus fixe de parties : clés attendues, état intact |
+//! | `f0_the_last_minute_is_closed_by_the_end_clock_not_by_a_late_entry` | cas de bord de la comptabilité : dernière entrée avant 600,0 s, fin après ; une campagne trop courte ou endormie reste refusée |
 //! | `f1_u4_host_load_fuzz_smoke` | corpus fixes puis 300 scénarios et 300 parties mutés (graine fixe), au moins 5 acceptés par format : 0 `Fatal`, état intact après chaque refus, présentateur jamais bloqué plus de 1 s |
 //! | `f2_u4_host_load_fuzz_ten_minutes` | `#[ignore]` : campagne CA-72 (durée `PANDORA_FUZZ_SECONDS`, graine `PANDORA_FUZZ_SEED`) |
 //! | `f3_a_mutated_but_valid_file_replaces_the_world_completely` | scénario et partie mutés mais valides : `state_hash` égal à `World::from_scenario` (rejoué à la date) ou `World::from_game` directs, et différent de l'ancien monde |
@@ -141,6 +142,52 @@ fn f0_game_corpus_is_refused_with_its_keys_and_leaves_the_host_intact() {
         );
     }
     rig.finish();
+}
+
+/// Comptabilité (campagne f2, graine 3) : la dernière entrée d'un format finit à 599 s, la boucle s'arrête à 600,0 s.
+/// Avant le correctif la minute 10 restait ouverte (« 9 minutes complètes au lieu de 10 »).
+#[test]
+fn f0_the_last_minute_is_closed_by_the_end_clock_not_by_a_late_entry() {
+    use p8e_campaign::{MinuteTracker, Stats};
+    let stats = |minutes: Vec<(u64, Duration)>| Stats {
+        minutes,
+        ..Stats::default()
+    };
+    let took = Duration::from_millis(5);
+    // 100 entrées par minute, la dernière entrée finit à 599 s.
+    let tracker = || {
+        let mut t = MinuteTracker::default();
+        for entry in 1..=1000_u64 {
+            t.observe(entry, took, (entry - 1) * 599 / 999);
+        }
+        t
+    };
+    // Témoin : l'ancienne fin (`finish` seul) ne compte que 9 minutes complètes.
+    let old = stats(tracker().finish(1000));
+    assert_eq!(
+        p8e_campaign::compute_shortfall(&old, 600).as_deref(),
+        Some("9 minutes complètes enregistrées au lieu de 10")
+    );
+    // Horloge de fin à 600,0 s : 10 minutes complètes plus la partielle vide, toutes les entrées conservées.
+    let sealed = campaign::seal_minutes(tracker(), 1000, Duration::from_secs(600));
+    assert_eq!(sealed.len(), 11);
+    assert_eq!(sealed.iter().map(|(n, _)| n).sum::<u64>(), 1000);
+    assert_eq!(sealed[10].0, 0, "minute partielle vide");
+    assert_eq!(p8e_campaign::compute_shortfall(&stats(sealed), 600), None);
+    // Honnêteté : une horloge de fin à 599,9 s ne ferme pas la minute 10.
+    let early = campaign::seal_minutes(tracker(), 1000, Duration::from_millis(599_900));
+    assert_eq!(
+        p8e_campaign::compute_shortfall(&stats(early), 600).as_deref(),
+        Some("9 minutes complètes enregistrées au lieu de 10")
+    );
+    // Honnêteté : une minute creuse (veille) reste refusée après la fermeture finale.
+    let mut asleep = MinuteTracker::default();
+    for entry in 1..=500_u64 {
+        asleep.observe(entry, took, (entry - 1) * 419 / 499);
+    }
+    let sealed = campaign::seal_minutes(asleep, 500, Duration::from_secs(600));
+    let why = p8e_campaign::compute_shortfall(&stats(sealed), 600).expect("veille refusée");
+    assert!(why.contains("calcul interrompu"), "{why}");
 }
 
 fn harness_ms(d: Duration) -> f64 {

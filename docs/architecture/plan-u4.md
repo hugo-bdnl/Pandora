@@ -850,5 +850,24 @@ Points de revue demandés au `reviewer` :
 
 ## 10. Écarts à la livraison
 
-_À remplir en U4g : écarts au plan, constantes finales du directeur, choix synchrone ou asynchrone de la boîte, taille et
-durées mesurées d'une partie, mesures indicatives, suivis nouveaux._
+Mesures : `measurements/u4/README.md` (non officielles : poste de dev, `PANDORA_MACHINE` non posée ; à refaire au repos
+pour la release).
+
+- **Constantes du directeur** : inchangées. e5 vert trois fois (28,3 à 28,5 s pour 60 s), e6 vert (pause 1,35 s après
+  l'impact) ; le tir visé à + 6 h est accepté à `DEMO_DATE`, y compris sur le fichier livré.
+- **Boîte** : asynchrone (`rfd`, U4c), sans repli synchrone.
+- **Partie** (j12, jeu complet, 2000, 2026, 2070, 0 et 100 événements) : 7,90 à 7,94 Mo, chargement 0,083 à 0,086 s
+  (médiane de 5), enregistrement 0,084 à 0,091 s. Pas de « compression v2 » (seuil de 16 Mo non atteint).
+- **CA-72 / ENF-19** : campagne de 10 min verte (0 violation, présentateur 0,273 ms au plus, chargement 1,43 s au plus),
+  après correction de la fermeture de la dernière minute (`seal_minutes`).
+- **Défauts trouvés et corrigés pendant le lot** : chargement sans fin d'une partie corrompue (eps 1e-100, `gm`
+  corrompu), corrigé par un budget de rejeu (`RESTORE_REPLAY_MAX_STEPS = 25 000`) et l'égalité des GM restaurés au
+  gabarit ; décodeur d'eps sans plage, voulu (une partie issue d'un scénario légitime reste lisible) ; événement appliqué
+  à la date enregistrée resté annulable (U4c(7)) ; région analytique toujours refusée au chargement (borne d'effectif de
+  `analytic::decode_from` : 80 au lieu de 64 octets par emplacement, trouvé par j9).
+- **Écart j10** : l'examen de Roche armé et la particule en contact ne sont pas capturables au niveau du monde (coupe
+  exacte avant de rendre la main, snapshot de début de bloc). Couverts au niveau du propagateur (`sim/tests/u4_codec.rs`
+  h1, h2) ; accepté par l'orchestrateur.
+- **Indicatives** : import 1976 à 2074 en 19,7 s (1 134 notices `Progress`), scénario de démo 0,28 s, export 2 à 9 ms.
+- **Suivis nouveaux** : sous-durées de chargement non exposées par l'hôte ; 3,0 Mo hors section dans une partie (journal,
+  magasin JSON), à regarder si la taille devient un enjeu.

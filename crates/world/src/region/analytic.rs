@@ -295,7 +295,8 @@ impl AnalyticSnapshot {
         let primary = r.index("primaire")?;
         let n_gm = r.count(8, "GM")?;
         let gm_m3_per_s2 = r.f64_vec(n_gm, "GM")?;
-        let n_slots = r.count(8 + 9 * 8, "emplacements")?;
+        // Plus petit emplacement : le primaire, étiquette et 7 `f64` (l'orbiteur : étiquette et 8 `f64`).
+        let n_slots = r.count(8 + 7 * 8, "emplacements")?;
         let mut slots = Vec::with_capacity(n_slots);
         for _ in 0..n_slots {
             slots.push(match r.u64("étiquette d'emplacement")? {

@@ -28,13 +28,12 @@ T-E1 à T-E4b ; R1, R2 (CA-60) ; Q4 ; CA-26 ; U1 (caméra), U2 (interface).
 
 ## En cours
 
-**U4** (sauvegarde, `plan-u4.md` rév. 2, ADR-0027 ; D82 à D85). Commités : U4w, U4a, U4b, U4d, U4h, U4i, U4j, U4c,
-U4e. En `wip:` : U4k (générateur et étape 2c de `make_portable.py`), U4f (fuzz ; f4 et f5 corrigés par un budget de
-rejeu `RESTORE_REPLAY_MAX_STEPS` et un contrôle des GM restaurés), correctif U4c(7).
-- Blocage : barrière complète interrompue (mémoire basse du poste), à relancer puis commit `feat:`.
-- Ensuite : U4g (campagne de 10 min, mesures, vidéo, contrôle à l'écran), passe `reviewer`.
-- Décision mineure : le décodeur n'impose pas de plage à `eps` (une partie issue d'un scénario légitime reste lisible) ;
-  le budget de rejeu suffit (justification au-dessus de la constante, `world/src/region/nbody.rs`).
+**U4** (sauvegarde, `plan-u4.md` rév. 2, ADR-0027 ; D82 à D85). Tous les sous-lots de code sont commités (`dfd325f`) ;
+U4g automatisé en `wip:` (`9036071`, `measurements/u4/`) : partie 7,9 Mo, chargement 0,1 s, démo e5 ×3 et e6 verts.
+- `physics-dev` : comptabilité par minute de la campagne f2 (rouge sans violation : 26 176 entrées, attente max
+  1,95 ms), puis relance 10 min ; tests de reprise j8 à j12 du plan, absents.
+- Puis : passe `reviewer`, contrôle à l'écran (§ 6.3) et vidéo CA-46 avec l'owner, § 10 du plan, mesures officielles
+  sur poste au repos avec `PANDORA_MACHINE`.
 
 ## Prochains lots
 
