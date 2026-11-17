@@ -36,5 +36,5 @@ pub use state_hash::{state_hash, to_hex};
 pub use step_polynomial::StepPolynomial;
 pub use testmass::{
     PolynomialRing, ShardStats, TestMassConfig, TestMassField, TestMassPropagator, TestMassSet,
-    TestMassSnapshot, test_mass_dt_max_s,
+    TestMassSnapshot, is_test_mass_dt_max_s, test_mass_dt_max_s,
 };

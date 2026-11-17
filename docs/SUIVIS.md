@@ -176,3 +176,5 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - U4c (6) : le bandeau tronque le refus long d'un enregistrement sous `data/` (capture `measurements/u4/shots/09`).
 - U4g : l'hôte n'expose pas les sous-durées d'un chargement (décodage, `instantiate`, rejeu) ; à ajouter si EF-31b (3) devient serré.
 - U4g : une partie porte 3,0 Mo hors section (journal, magasin JSON) sur 7,9 Mo ; à compacter si la taille devient un enjeu.
+- Revue U4 (7) : cohérences physiques d'une partie non recoupées au chargement (GM de `field` contre gabarit, rôle de catégorie contre `Local`, rayon et GM d'impact des particules, `forces` et 1PN) ; non exigé par ADR-0027 point 9, à reprendre si l'édition de fichiers à la main devient un usage.
+- Revue U4 (5) : `HostNotice::Rejected` ne porte pas la commande d'origine ; le directeur de démo attribue les refus par compteur (`refused_ops`). Faire porter l'origine côté `world` au prochain lot qui touche les notices.

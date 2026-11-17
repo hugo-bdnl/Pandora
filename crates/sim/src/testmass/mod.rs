@@ -24,7 +24,7 @@ mod propagator_snapshot;
 pub mod ring;
 
 pub use contact::{ParticleContact, TestMassContact, TestMassProps};
-pub use dt_max::test_mass_dt_max_s;
+pub use dt_max::{is_test_mass_dt_max_s, test_mass_dt_max_s};
 pub use particle::{ParticleState, ShardStats};
 pub use propagator::{TestMassConfig, TestMassField, TestMassPropagator, TestMassSet};
 pub use propagator_snapshot::TestMassSnapshot;

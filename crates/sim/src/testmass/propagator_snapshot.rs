@@ -47,6 +47,16 @@ impl TestMassSnapshot {
         self.dt_max_s
     }
 
+    /// `epsilon` des masses-tests au moment du snapshot.
+    pub fn epsilon(&self) -> f64 {
+        self.epsilon
+    }
+
+    /// Origine de la grille des blocs `t_g`, s TDB.
+    pub fn grid_origin_tdb_s(&self) -> f64 {
+        self.grid_origin_tdb_s
+    }
+
     /// Plus petit nombre de corps massifs que cet état de reprise suppose : un de plus que le plus grand indice de corps
     /// cité par un contact, une entrée de Roche ou un examen armé ; 0 s'il n'en cite aucun (contrôle de cohérence d'un
     /// snapshot décodé, `world`).

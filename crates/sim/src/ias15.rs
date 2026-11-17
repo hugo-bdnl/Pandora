@@ -91,6 +91,12 @@ impl Ias15Snapshot {
         self.radii_m.len()
     }
 
+    /// Instant de l'état de reprise (début du pas qui le suit), s TDB : celui de `Integrator::time_tdb_s` après
+    /// `restore` (contrôle de cohérence d'un snapshot décodé, `world`).
+    pub fn time_tdb_s(&self) -> f64 {
+        self.core.t_hi
+    }
+
     /// Octets occupés, tas compris (capacités des tampons de l'état, du polynôme du pas et des rayons).
     pub fn bytes(&self) -> usize {
         std::mem::size_of::<Self>()

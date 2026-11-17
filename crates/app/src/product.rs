@@ -39,8 +39,9 @@ use crate::product_camera::{
 };
 use crate::product_events::{EventsCache, tdb_of_text};
 use crate::product_file::{
-    DEMO_GAME_PATH, FileFlow, LastDirs, days_since_epoch_now, dialog_kind_of, file_name,
-    file_notice_views, filter_key, is_file_command, replaces_world, scenario_config, title_key,
+    DEMO_GAME_PATH, FileCounters, FileFlow, LastDirs, days_since_epoch_now, dialog_kind_of,
+    file_name, file_notice_views, filter_key, is_file_command, replaces_world, scenario_config,
+    title_key,
 };
 use crate::product_ui::{
     STATE_PATIENCE, SelectedCache, progress_after, read_with_patience, utc_of,
@@ -75,6 +76,8 @@ pub struct ProductSource {
     catalog: Catalog,
     /// Opération de fichier en cours (A-32).
     file_flow: FileFlow,
+    /// Issues de fichier comptées depuis le départ (`FileView`) : indépendantes du bandeau, borné.
+    file_counters: FileCounters,
     /// La partie de démonstration livrée existe (lue une fois au démarrage).
     demo_available: bool,
     /// Objet atteint par la caméra à la dernière image (`NavOutput::arrived`).
@@ -183,6 +186,7 @@ impl ProductSource {
             demo_available: root.join(DEMO_GAME_PATH).is_file(),
             root,
             file_flow: FileFlow::Idle,
+            file_counters: FileCounters::default(),
             camera_arrived: None,
             notices,
             credits,
@@ -209,6 +213,9 @@ impl ProductSource {
         for notice in incoming {
             // A-30 : les notices de fichier portent le nom du fichier en cours ; l'opération se termine avec elles.
             let files = file_notice_views(&notice, self.file_flow.file());
+            self.file_counters = self
+                .file_counters
+                .after(&notice, self.file_flow.file().is_some());
             self.file_flow = std::mem::replace(&mut self.file_flow, FileFlow::Idle).after(&notice);
             if replaces_world(&notice) {
                 self.world_replaced(host);
@@ -254,6 +261,7 @@ impl ProductSource {
             },
         );
         self.file_flow = stepped.flow;
+        self.file_counters = self.file_counters.refused_locally(stepped.notices.len());
         self.push_notices(stepped.notices);
         if let Some(order) = stepped.order {
             self.last_dirs = self.last_dirs.clone().after(&order);
@@ -440,7 +448,9 @@ impl ProductSource {
                 event_limits: &self.events.limits,
                 spawn_presets: &self.events.presets,
                 tdb_of_text,
-                file: self.file_flow.view(self.demo_available),
+                file: self
+                    .file_counters
+                    .view_of(&self.file_flow, self.demo_available),
                 camera_arrived: self.camera_arrived,
             };
             commands = self.ui.frame(ui.ctx(), &view);

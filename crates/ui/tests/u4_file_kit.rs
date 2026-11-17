@@ -114,6 +114,7 @@ fn the_file_menu_offers_five_entries() {
         shared.file.set(FileView {
             busy: false,
             demo_available: true,
+            ..FileView::default()
         });
         let mut h = harness(&scene, lang, &shared);
         open_menu(&mut h, lang);
@@ -140,6 +141,7 @@ fn each_entry_emits_its_command() {
         shared.file.set(FileView {
             busy: false,
             demo_available: true,
+            ..FileView::default()
         });
         let mut h = harness(&scene, Lang::En, &shared);
         click_entry(&mut h, Lang::En, key);
@@ -169,6 +171,7 @@ fn load_import_and_demo_ask_confirmation_when_user_events_are_unsaved() {
         shared.file.set(FileView {
             busy: false,
             demo_available: true,
+            ..FileView::default()
         });
         let mut h = harness(&scene, Lang::En, &shared);
         // Un événement de l'utilisateur arrive après le premier état connu.
@@ -219,14 +222,24 @@ fn without_unsaved_user_events_the_command_goes_straight_out() {
     assert_eq!(h.state().commands, vec![UiCommand::LoadGame]);
 }
 
+/// L'hôte conclut une opération de fichier : le compteur de `app` avance, avec ou sans notice au bandeau.
+fn complete_one(shared: &Shared) {
+    let file = shared.file.get();
+    shared.file.set(FileView {
+        completed_ops: file.completed_ops + 1,
+        ..file
+    });
+}
+
 #[test]
-fn a_save_or_a_load_notice_resets_the_unsaved_state() {
+fn a_completed_file_operation_resets_the_unsaved_state() {
     let scene = Scene::reference();
     let shared = Shared::default();
     let mut h = harness(&scene, Lang::En, &shared);
     *shared.log.borrow_mut() = log_of(vec![envelope(1, EventOrigin::User)]);
     h.run();
     // L'hôte confirme un enregistrement : les événements actuels sont enregistrés.
+    complete_one(&shared);
     shared
         .notices
         .borrow_mut()
@@ -248,12 +261,62 @@ fn a_save_or_a_load_notice_resets_the_unsaved_state() {
 }
 
 #[test]
+fn the_confirmation_survives_the_save_notice_leaving_the_bounded_bandeau() {
+    let scene = Scene::reference();
+    let shared = Shared::default();
+    let mut h = harness(&scene, Lang::En, &shared);
+    *shared.log.borrow_mut() = log_of(vec![envelope(1, EventOrigin::User)]);
+    h.run();
+    complete_one(&shared);
+    shared
+        .notices
+        .borrow_mut()
+        .push(info(ui::NOTICE_GAME_SAVED));
+    h.run();
+    *shared.log.borrow_mut() = log_of(vec![
+        envelope(1, EventOrigin::User),
+        envelope(2, EventOrigin::User),
+    ]);
+    h.run();
+    // Le bandeau est borné (64) : plus de 64 notices plus tard, la notice d'enregistrement en est sortie.
+    for _ in 0..70 {
+        let mut notices = shared.notices.borrow_mut();
+        notices.push(info("world-notice-other"));
+        if notices.len() > 64 {
+            notices.remove(0);
+        }
+        drop(notices);
+        h.step();
+    }
+    assert!(
+        !shared
+            .notices
+            .borrow()
+            .iter()
+            .any(|n| n.key.0 == ui::NOTICE_GAME_SAVED)
+    );
+    // Le bandeau reste animé (repeinture continue) : images comptées à la main, sans `run`.
+    h.get_by_label(&cat(Lang::En).tr(ui::FILE_MENU, &[]))
+        .click();
+    h.run_steps(3);
+    h.get_by_label(&cat(Lang::En).tr(ui::FILE_LOAD_GAME, &[]))
+        .click();
+    h.run_steps(3);
+    assert!(h.state().commands.is_empty(), "confirmation attendue");
+    assert!(
+        h.query_by_label(&cat(Lang::En).tr(ui::FILE_CONFIRM_DISCARD, &[]))
+            .is_some()
+    );
+}
+
+#[test]
 fn the_menu_is_disabled_while_busy() {
     let scene = Scene::reference();
     let shared = Shared::default();
     shared.file.set(FileView {
         busy: true,
         demo_available: true,
+        ..FileView::default()
     });
     let mut h = harness(&scene, Lang::En, &shared);
     for key in ENTRY_KEYS {
@@ -263,7 +326,8 @@ fn the_menu_is_disabled_while_busy() {
     assert!(
         file_menu::entries(FileView {
             busy: true,
-            demo_available: true
+            demo_available: true,
+            ..FileView::default()
         })
         .iter()
         .all(|e| !e.enabled && e.disabled_key == Some(ui::FILE_BUSY))

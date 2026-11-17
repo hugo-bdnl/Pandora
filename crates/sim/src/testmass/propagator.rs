@@ -476,6 +476,14 @@ impl TestMassPropagator {
         let dt_max = self.config.params.dt_max_test_mass_s;
         while self.t_common_rel_s < target {
             let end = ((self.t_common_rel_s / dt_max).floor() + 1.0) * dt_max;
+            // Garde contre une boucle sans fin : si `dt_max` est absorbé par l'arrondi devant `t` (ou non fini), la
+            // fin de bloc ne dépasse pas l'état commun et rien n'avancerait jamais.
+            if !(end > self.t_common_rel_s) {
+                return Err(SimError::Invalid(format!(
+                    "advance_validated_to : le bloc de dt_max {dt_max} s n'avance pas l'état commun ({} s)",
+                    self.t_common_rel_s
+                )));
+            }
             self.propagate_span(end, Direction::Forward)?;
         }
         Ok(())

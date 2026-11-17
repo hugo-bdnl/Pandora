@@ -44,6 +44,11 @@ impl Worker {
         view: Option<ViewState>,
         announced: &mut bool,
     ) -> Result<(), WorldError> {
+        // ADR-0027 point 4 : un hôte arrêté sur une erreur `Fatal` n'enregistre pas (son monde est celui d'avant
+        // l'échec, mais l'utilisateur ne doit pas croire sauvegardé un état que l'application juge irrécupérable).
+        if self.halted {
+            return Err(WorldError::SaveHalted);
+        }
         let ctx = self.import_context()?;
         let config = lock(&self.shared.scenario_config).clone();
         let meta = GameMeta {

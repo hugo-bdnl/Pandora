@@ -56,6 +56,8 @@ use crate::world::RegionBuild;
 mod codec;
 #[path = "nbody_contacts.rs"]
 mod contacts;
+#[path = "nbody_load_check.rs"]
+mod load_check;
 #[path = "nbody_massive.rs"]
 mod massive;
 #[path = "nbody_snapshot.rs"]
@@ -130,12 +132,30 @@ pub struct NBodyRegion<I: Integrator> {
     replay_steps_left: Option<u64>,
 }
 
-/// Budget de pas massifs du rejeu de `restore`, identique pour tout fichier (déterministe, sans horloge murale).
+/// Budget de pas massifs du rejeu de `restore` pour un snapshot DÉCODÉ D'UN FICHIER (`NBodySnapshot::replay_budget`) ;
+/// un snapshot pris dans ce processus n'a pas de budget : un retour arrière légitime ne doit jamais être refusé.
+/// Déterministe, sans horloge murale.
 ///
-/// Le rejeu va du pas massif qui contient le début du bloc de masses-tests (32 j, `TEST_MASS_DT_MAX_S`) à la fin de ce
-/// bloc : environ 32 j. Le produit n'écrit que `DEFAULT_EPS` (0,8 pas/j mesuré) ; le pas croît comme eps^(1/7), donc
-/// ce rejeu coûte ~30 pas à 1e-9, ~1 000 à 1e-20 et ~25 000 à 1e-30. Un fichier au-delà est refusé (`sim-invalid`).
-const RESTORE_REPLAY_MAX_STEPS: u64 = 25_000;
+/// Le rejeu va du pas massif qui contient le début du bloc de masses-tests à la fin de ce bloc : au plus 32 j
+/// (`TEST_MASS_DT_MAX_S`, les contrôles de `nbody_load_check.rs` l'exigent avant tout rejeu). Le nombre de pas de ce
+/// rejeu n'est pas borné par le bloc mais par le pas de l'intégrateur :
+/// - au produit (`DEFAULT_EPS`) le massif du système solaire fait environ 0,8 pas/j (26 pas par bloc) ;
+/// - le pire cas légitime est un corps massif léger sur une orbite rasante du corps le plus dense du produit : période
+///   `sqrt(3 pi / (G rho))` = 84,4 min pour la Terre (5 514 kg/m3). `dt_max` reste alors à 32 j (un corps léger ne le
+///   contraint pas) et l'IAS15 fait 35,9 pas par orbite (mesuré sur deux corps, eps 1e-9, limiteur ou non) : environ
+///   19 500 pas par bloc de 32 j. Les 25 000 pas d'avant ne laissaient qu'une marge de 1,28 : un monde légitime à
+///   période de 65 min aurait été refusé ;
+/// - 50 000 pas laissent une marge de 2,6 sur ce pire cas physique (période jusqu'à 33 min), et un refus coûte environ
+///   3 à 5 s au pire (mesuré : 25 000 pas = 1,4 à 2,5 s sur le monde d'échantillon), sous les 10 s du chien de garde de
+///   U4f. Un budget plus large ferait dépasser ces 10 s.
+///
+/// `eps` du massif reste libre (`j3d` : 1e-20 est lu) : le pas croît comme eps^(1/7), ce rejeu coûte ~30 pas à 1e-9,
+/// ~1 000 à 1e-20 et ~25 000 à 1e-30. Un fichier au-delà du budget est refusé (`sim-invalid`).
+const RESTORE_REPLAY_MAX_STEPS: u64 = 50_000;
+
+/// Fils de l'intégrateur massif d'une région chargée d'un fichier : un, comme `solar_nbody_region` et les régions de
+/// `world_fidelity.rs` (`Ias15Config::default()`).
+const LOCAL_MASSIVE_THREADS: usize = 1;
 
 fn sim(e: SimError) -> WorldError {
     WorldError::Sim(e)
@@ -632,6 +652,7 @@ where
             shared_level_max: self.propagator.config().shared_level_max,
             retained_spans: self.propagator.config().retained_spans,
             tidal: self.tidal.clone(),
+            replay_budget: None,
         })
     }
 
@@ -666,7 +687,7 @@ where
         // Entrées de Roche du snapshot (celles « à l'instant » ne se redétectent pas) ; le rejeu relève à nouveau
         // les autres, aux mêmes bits (sans doublon).
         self.tidal.clone_from(&snapshot.tidal);
-        self.replay_steps_left = Some(RESTORE_REPLAY_MAX_STEPS);
+        self.replay_steps_left = snapshot.replay_budget;
         let replayed = self.advance_inner(snapshot.time_tdb_s);
         self.replay_steps_left = None;
         replayed?;

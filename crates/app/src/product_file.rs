@@ -51,6 +51,53 @@ pub enum FileFlow {
     },
 }
 
+/// Compteurs monotones des issues de fichier, transmis dans `FileView` (le bandeau, borné, ne sert pas de mémoire).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FileCounters {
+    /// Enregistrements, exports, chargements et imports réussis.
+    pub completed: u64,
+    /// Refus ou échecs d'une opération de fichier.
+    pub refused: u64,
+}
+
+impl FileCounters {
+    /// Compteurs après une notice de l'hôte. `working` : une commande de fichier est partie à l'hôte et n'a pas
+    /// encore reçu d'issue ; un refus qui arrive alors est celui de cette commande (c'est la règle de `FileFlow::after`).
+    pub fn after(self, notice: &HostNotice, working: bool) -> Self {
+        match notice {
+            HostNotice::Imported(_)
+            | HostNotice::GameLoaded(_)
+            | HostNotice::Exported(_)
+            | HostNotice::GameSaved(_) => Self {
+                completed: self.completed.saturating_add(1),
+                ..self
+            },
+            HostNotice::Rejected { .. } if working => Self {
+                refused: self.refused.saturating_add(1),
+                ..self
+            },
+            _ => self,
+        }
+    }
+
+    /// Un refus décidé localement (chemin protégé).
+    pub fn refused_locally(self, count: usize) -> Self {
+        Self {
+            refused: self.refused.saturating_add(count as u64),
+            ..self
+        }
+    }
+
+    /// `FileView` de l'image : l'état du flux et les compteurs.
+    pub fn view_of(self, flow: &FileFlow, demo_available: bool) -> FileView {
+        FileView {
+            completed_ops: self.completed,
+            refused_ops: self.refused,
+            ..flow.view(demo_available)
+        }
+    }
+}
+
 /// Ordre de fichier prêt pour l'hôte, une fois le chemin choisi et validé.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FileOrder {
@@ -309,6 +356,8 @@ impl FileFlow {
         FileView {
             busy: !self.is_idle(),
             demo_available,
+            completed_ops: 0,
+            refused_ops: 0,
         }
     }
 
@@ -578,6 +627,36 @@ mod tests {
             FileFlow::Dialog(open).after(&rejected),
             FileFlow::Dialog(_)
         ));
+    }
+
+    #[test]
+    fn counters_never_depend_on_the_bandeau() {
+        let done = [
+            HostNotice::Imported(Vec::new()),
+            HostNotice::GameLoaded(Vec::new()),
+            HostNotice::Exported(PathBuf::from("a")),
+            HostNotice::GameSaved(PathBuf::from("a")),
+        ];
+        let mut counters = FileCounters::default();
+        for (i, notice) in done.iter().enumerate() {
+            counters = counters.after(notice, true);
+            assert_eq!(counters.completed, i as u64 + 1);
+        }
+        let rejected = HostNotice::Rejected {
+            key: pandora_model::MessageKey::from_static("world-command-unavailable"),
+            args: Vec::new(),
+        };
+        // Un refus sans opération de fichier en cours n'est pas un refus de fichier.
+        assert_eq!(counters.after(&rejected, false).refused, 0);
+        let counters = counters.after(&rejected, true).refused_locally(2);
+        assert_eq!((counters.completed, counters.refused), (4, 3));
+        let progress = HostNotice::Progress {
+            replay_fraction: 0.5,
+        };
+        assert_eq!(counters.after(&progress, true), counters);
+        let view = counters.view_of(&FileFlow::Idle, true);
+        assert_eq!((view.completed_ops, view.refused_ops), (4, 3));
+        assert!(view.demo_available && !view.busy);
     }
 
     #[test]

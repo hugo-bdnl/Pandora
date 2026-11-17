@@ -84,6 +84,8 @@ struct Sim {
     /// Les `n` premiers tirs sont refusés par le solveur.
     refuse_shots: u32,
     watch: Option<ImpactWatch>,
+    /// Compteur `FileView::refused_ops` de `app` : refus attribués à une opération de fichier.
+    file_refusals: u64,
     frame: usize,
     trace: Vec<(usize, f64, UiCommand)>,
 }
@@ -103,6 +105,7 @@ impl Sim {
             shot: None,
             refuse_shots: 0,
             watch: None,
+            file_refusals: 0,
             frame: 0,
             trace: Vec::new(),
         }
@@ -169,6 +172,7 @@ impl Sim {
         view.paused = self.paused;
         view.warp_s_per_s = self.warp;
         view.notices = &self.notices;
+        view.file.refused_ops = self.file_refusals;
         let input = DemoInput {
             t_tdb_s: self.t_tdb_s,
             view: &view,
@@ -453,4 +457,66 @@ fn a_shot_refused_by_the_solver_falls_back_to_one_day_then_stops() {
         "{:?}",
         sim.commands()
     );
+}
+
+/// Image par image jusqu'au tir ; rend le tir en attente de l'hôte (retenu : l'hôte ne l'a pas encore traité).
+fn until_shot_is_sent(sim: &mut Sim, director: DemoDirector) -> DemoDirector {
+    let mut director = Some(director);
+    for frame in 0..4_000 {
+        if frame == 10 {
+            sim.notices.push(loaded());
+        }
+        let d = director.take().expect("directeur vivant");
+        let arrived = (frame == 200).then(|| sim.moon());
+        director = sim.step(d, arrived, 1.0 / 60.0);
+        if sim.shot.is_some() {
+            return director.expect("directeur après le tir");
+        }
+    }
+    panic!("le tir n'est jamais parti");
+}
+
+fn shots_sent(sim: &Sim) -> usize {
+    sim.commands()
+        .iter()
+        .filter(|c| matches!(c, UiCommand::SubmitNow { .. }))
+        .count()
+}
+
+#[test]
+fn a_foreign_refusal_during_the_shot_is_not_the_shots_refusal() {
+    let mut sim = Sim::new(Vec::new());
+    let mut director = until_shot_is_sent(&mut sim, DemoDirector::started());
+    // L'hôte n'a pas encore traité le tir : un refus de fichier arrive d'abord (compteur de `app` à l'appui).
+    let held = sim.shot.take();
+    sim.notices.push(rejected());
+    sim.file_refusals += 1;
+    for _ in 0..3 {
+        director = sim
+            .step(director, None, 1.0 / 60.0)
+            .expect("toujours au tir");
+    }
+    assert_eq!(shots_sent(&sim), 1, "aucun repli : {:?}", sim.commands());
+    // Le tir est ensuite accepté : la démonstration va jusqu'au bout avec un seul tir.
+    sim.shot = held;
+    let mut director = Some(director);
+    for _ in 0..200_000 {
+        let Some(d) = director.take() else { break };
+        director = sim.step(d, None, 1.0 / 60.0);
+    }
+    assert!(director.is_none(), "démonstration terminée");
+    assert_eq!(shots_sent(&sim), 1);
+}
+
+#[test]
+fn a_refusal_of_the_shot_still_falls_back_next_to_a_foreign_one() {
+    let mut sim = Sim::new(Vec::new());
+    let mut director = until_shot_is_sent(&mut sim, DemoDirector::started());
+    let held = sim.shot.take();
+    // Un refus de fichier et le refus du tir dans la même image : un seul est étranger.
+    sim.notices.extend([rejected(), rejected()]);
+    sim.file_refusals += 1;
+    director = sim.step(director, None, 1.0 / 60.0).expect("repli");
+    assert_eq!(shots_sent(&sim), 2, "{:?}", sim.commands());
+    drop((held, director));
 }

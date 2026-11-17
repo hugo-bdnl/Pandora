@@ -21,9 +21,9 @@ use pandora_sim::{
     TestMassSnapshot,
 };
 
-use super::Local;
 use super::snapshot::NBodySnapshot;
 use super::tidal::PendingEntry;
+use super::{LOCAL_MASSIVE_THREADS, Local, RESTORE_REPLAY_MAX_STEPS};
 
 pub(crate) const CODEC: &str = "nbody-ias15";
 pub(crate) const VERSION: u32 = 1;
@@ -144,7 +144,7 @@ impl NBodySnapshot<Ias15> {
                 })
             })
             .collect::<Result<Vec<_>, SimError>>()?;
-        let snapshot = Self {
+        let mut snapshot = Self {
             massive,
             test_masses,
             params,
@@ -157,8 +157,14 @@ impl NBodySnapshot<Ias15> {
             shared_level_max,
             retained_spans,
             tidal,
+            replay_budget: Some(RESTORE_REPLAY_MAX_STEPS),
         };
         snapshot.check_coherence()?;
+        snapshot.check_production_limits()?;
+        // Fils de l'intégrateur massif : ceux de l'instance locale (le produit en crée un, `solar_nbody_region`), jamais
+        // ceux du fichier. Le résultat n'en dépend pas (D4) ; reprendre ceux du fichier ferait créer un pool de jusqu'à
+        // `MAX_THREADS` fils à chaque chargement et rendrait un enregistrement non idempotent d'une machine à l'autre.
+        snapshot.integrator.threads = LOCAL_MASSIVE_THREADS;
         Ok(snapshot)
     }
 

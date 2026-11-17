@@ -42,6 +42,23 @@ pub const DT_MAX_PAIR_REFERENCE_XI_M: f64 = 10.0;
 /// Plus petit `dt_max` rendu : `32 j / 2^15` = 2^-10 j (garde-fou contre une période dégénérée).
 pub const DT_MAX_FLOOR_S: f64 = TEST_MASS_DT_MAX_S / 32_768.0;
 
+/// Nombre de réductions de moitié que `floor_power_of_two_days` peut appliquer à 32 j (`DT_MAX_FLOOR_S` = 32 j / 2^15).
+pub const DT_MAX_HALVINGS: u32 = 15;
+
+/// `x_s` est une valeur que [`test_mass_dt_max_s`] peut rendre : `32 j / 2^k`, `0 <= k <= 15`, au bit près (les
+/// multiples de `2^k j` restent exacts en f64). Contrôle d'un `dt_max` lu dans un fichier : toute autre valeur (non
+/// finie, nulle, négative, hors de 84 s à 32 j, pas une puissance de deux de jours) n'a jamais été écrite par le produit.
+pub fn is_test_mass_dt_max_s(x_s: f64) -> bool {
+    let mut d = TEST_MASS_DT_MAX_S;
+    for _ in 0..=DT_MAX_HALVINGS {
+        if x_s.to_bits() == d.to_bits() {
+            return true;
+        }
+        d *= 0.5;
+    }
+    false
+}
+
 /// Grandeurs osculatrices d'un couple lié.
 struct Osculating {
     a_m: f64,

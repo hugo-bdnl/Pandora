@@ -6,15 +6,15 @@
 //! Les nombres sont finis par construction à la lecture (le JSON n'a ni NaN ni infini, et `serde_json` refuse `1e400`) ;
 //! à l'écriture, [`check_finite`] les refuse avant que `serde_json` n'écrive `null` à leur place.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pandora_events::{EventEnvelope, EventKey, EventOrigin};
-use pandora_model::{DerivedInput, Object, Original, Provenance, Quantity};
+use pandora_model::{DerivedInput, EventId, Object, Original, Provenance, Quantity};
 
 use super::header::{SaveEventKey, SaveHeader};
-use super::{SAVE_FORMAT_ID, SAVE_VERSION, SaveError};
+use super::{MAX_SAVE_EVENTS, MAX_SAVE_OBJECTS, SAVE_FORMAT_ID, SAVE_VERSION, SaveError};
 use crate::format::{
-    MAX_DIGESTS, MAX_REGIONS, MAX_TEXT_CHARS, QUATERNION_NORM_TOLERANCE, ViewState,
+    MAX_DIGESTS, MAX_EVENTS, MAX_REGIONS, MAX_TEXT_CHARS, QUATERNION_NORM_TOLERANCE, ViewState,
 };
 
 /// Base des `seq` des événements de simulation (ADR-0023 point 4, `world::SIMULATION_SEQ_BASE` = 2^63) : `scenario`
@@ -116,6 +116,30 @@ pub(super) fn check_finite(h: &SaveHeader) -> Result<(), SaveError> {
 fn too_long(text: &str, max: usize) -> bool {
     // `nth` s'arrête au caractère max + 1 : le coût ne dépend pas de la longueur d'un texte hostile.
     text.chars().nth(max).is_some()
+}
+
+/// Bornes de taille des listes, contrôlées AVANT tout parcours qui en dépende (revue U4, point 3) : les événements de
+/// l'utilisateur comme ceux d'un scénario (`MAX_EVENTS`, ADR-0014, cohérent avec l'export), le journal complet et les
+/// statuts (`MAX_SAVE_EVENTS`, dérivée de la limite d'en-tête : les événements de simulation traités, nombreux dans une
+/// partie riche en impacts, ne comptent pas dans `MAX_EVENTS`), le magasin et les créations (`MAX_SAVE_OBJECTS`).
+fn check_list_bounds(h: &SaveHeader) -> Result<(), SaveError> {
+    let user = h
+        .events
+        .iter()
+        .filter(|e| e.origin == EventOrigin::User)
+        .count();
+    for (what, n, max) in [
+        ("events (utilisateur)", user, MAX_EVENTS),
+        ("events", h.events.len(), MAX_SAVE_EVENTS),
+        ("statuses", h.statuses.len(), MAX_SAVE_EVENTS),
+        ("store", h.store.len(), MAX_SAVE_OBJECTS),
+        ("creations", h.creations.len(), MAX_SAVE_OBJECTS),
+    ] {
+        if n > max {
+            return Err(invalid(format!("{what} : au plus {max}, {n} présents")));
+        }
+    }
+    Ok(())
 }
 
 fn check_texts_and_counts(h: &SaveHeader) -> Result<(), SaveError> {
@@ -232,14 +256,18 @@ fn applied_key(h: &SaveHeader) -> Option<EventKey> {
         .map(|SaveEventKey { epoch_tdb_s, seq }| EventKey::new(epoch_tdb_s, seq))
 }
 
-fn check_events(h: &SaveHeader) -> Result<(), SaveError> {
+/// Les événements par identifiant, avec leur clé d'ordre : l'index des contrôles de statuts et de créations (un
+/// parcours du journal par élément serait quadratique).
+type EventIndex = BTreeMap<EventId, EventKey>;
+
+fn check_events(h: &SaveHeader) -> Result<EventIndex, SaveError> {
     let applied = applied_key(h);
     if !strictly_increasing(&h.events, key_of) {
         return Err(invalid("events : clés strictement croissantes attendues"));
     }
-    let mut ids = BTreeSet::new();
+    let mut index = EventIndex::new();
     for e in &h.events {
-        if !ids.insert(e.id) {
+        if index.insert(e.id, key_of(e)).is_some() {
             return Err(invalid(format!(
                 "events : identifiant {} en double",
                 e.id.0
@@ -278,16 +306,15 @@ fn check_events(h: &SaveHeader) -> Result<(), SaveError> {
             }
         }
     }
-    Ok(())
+    Ok(index)
 }
 
-fn check_treated_references(h: &SaveHeader) -> Result<(), SaveError> {
+fn check_treated_references(h: &SaveHeader, events: &EventIndex) -> Result<(), SaveError> {
     let applied = applied_key(h);
-    let treated = |event: pandora_model::EventId| {
-        h.events
-            .iter()
-            .find(|e| e.id == event)
-            .is_some_and(|e| applied.is_some_and(|a| key_of(e) <= a))
+    let treated = |event: EventId| {
+        events
+            .get(&event)
+            .is_some_and(|key| applied.is_some_and(|a| *key <= a))
     };
     if !strictly_increasing(&h.statuses, |s| s.event) {
         return Err(invalid(
@@ -354,6 +381,7 @@ pub(super) fn check_header(h: &SaveHeader) -> Result<(), SaveError> {
             h.format
         )));
     }
+    check_list_bounds(h)?;
     check_finite(h)?;
     check_texts_and_counts(h)?;
     if h.settings.warp_s_per_s <= 0.0 {
@@ -371,8 +399,8 @@ pub(super) fn check_header(h: &SaveHeader) -> Result<(), SaveError> {
         ));
     }
     check_regions_and_objects(h)?;
-    check_events(h)?;
-    check_treated_references(h)?;
+    let events = check_events(h)?;
+    check_treated_references(h, &events)?;
     check_sections(h)
 }
 

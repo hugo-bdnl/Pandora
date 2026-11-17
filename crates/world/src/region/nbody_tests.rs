@@ -6,7 +6,10 @@ use pandora_sim::det_math::{cos, sin};
 use pandora_sim::{ForceKernel, ForceModel, Ias15, Ias15Config};
 use sha2::{Digest, Sha256};
 
-use super::{NBodyRegion, NBodySnapshot, default_step_params};
+use super::{
+    LOCAL_MASSIVE_THREADS, NBodyRegion, NBodySnapshot, RESTORE_REPLAY_MAX_STEPS,
+    default_step_params,
+};
 use crate::region::RegionPropagator;
 use crate::world::{RegionBody, RegionBuild};
 
@@ -123,4 +126,36 @@ fn the_snapshot_fallback_is_reachable_and_replays_the_same_bits() {
     fresh.restore(snapshot.as_ref()).unwrap();
     fresh.advance_to(100.0 * DAY_S).unwrap();
     assert_eq!(digest(&fresh), lived);
+}
+
+/// Revue U4, point 1 : seul un snapshot décodé d'un fichier porte un budget de pas pour le rejeu de `restore`. Un
+/// snapshot pris dans ce processus n'en a pas (un retour arrière légitime n'est jamais refusé), et le budget du
+/// fichier, une fois épuisé, refuse le rejeu avec `sim-invalid`.
+#[test]
+fn only_a_decoded_snapshot_carries_a_replay_budget() {
+    use pandora_sim::codec::ByteReader;
+    let mut r = region();
+    r.advance_to(10.0 * DAY_S).unwrap();
+    let snapshot = r.snapshot();
+    let live: &NBodySnapshot<Ias15> = snapshot.as_any().downcast_ref().unwrap();
+    assert_eq!(live.replay_budget, None, "snapshot du processus");
+    let mut bytes = Vec::new();
+    live.encode_ias15(&mut bytes);
+    let decode = || NBodySnapshot::<Ias15>::decode_ias15(&mut ByteReader::new(&bytes)).unwrap();
+    let mut from_file = decode();
+    assert_eq!(from_file.replay_budget, Some(RESTORE_REPLAY_MAX_STEPS));
+    assert_eq!(from_file.integrator.threads, LOCAL_MASSIVE_THREADS);
+
+    from_file.replay_budget = Some(3);
+    let mut fresh = region();
+    let err = fresh.restore(&from_file).unwrap_err();
+    assert!(
+        format!("{err:?}").contains("budget"),
+        "budget épuisé : {err:?}"
+    );
+    let mut unbounded = decode();
+    unbounded.replay_budget = None;
+    let mut fresh = region();
+    fresh.restore(&unbounded).unwrap();
+    assert_eq!(fresh.time_tdb_s(), 10.0 * DAY_S);
 }

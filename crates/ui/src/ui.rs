@@ -107,6 +107,12 @@ pub struct FileView {
     pub busy: bool,
     /// La partie de démonstration livrée existe : sans elle, « Démo » est inactive.
     pub demo_available: bool,
+    /// Compteur monotone des opérations de fichier réussies (enregistrement, export, chargement, import), tenu par
+    /// `app` : il ne dépend pas du bandeau, borné, dont les notices sortent.
+    pub completed_ops: u64,
+    /// Compteur monotone des refus ou échecs d'une opération de fichier (refus de l'hôte reçu pendant l'opération, chemin
+    /// protégé), tenu par `app` : le directeur de démo y reconnaît les refus qui ne sont pas ceux de son tir.
+    pub refused_ops: u64,
 }
 
 /// Marge entre un panneau et le bord de la fenêtre, points.

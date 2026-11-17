@@ -64,6 +64,9 @@ pub struct DemoDirector {
     stage: Stage,
     /// Notices de l'image précédente ; `None` avant la première image (les notices déjà au bandeau n'ont rien à voir).
     known: Option<Vec<HostNoticeView>>,
+    /// `FileView::refused_ops` de l'image précédente : l'écart de cette image compte les refus de fichier arrivés
+    /// avec les notices fraîches, qui ne sont pas ceux du tir.
+    known_file_refusals: Option<u64>,
 }
 
 /// Ce que le directeur lit à chaque image.
@@ -163,7 +166,19 @@ fn fire(input: &DemoInput<'_>, moon: ObjectId, fallback: bool) -> Advance {
     }
 }
 
-fn after_shot(shot: Shot, input: &DemoInput<'_>, fresh: &[HostNoticeView]) -> Advance {
+/// Refus du tir : les refus frais, moins ceux que `app` attribue à une opération de fichier (`foreign`). Le tir n'est
+/// refusé que si un refus reste, donc si l'hôte a refusé autre chose qu'un fichier.
+fn shot_refused(fresh: &[HostNoticeView], foreign: u64) -> bool {
+    let refusals = fresh.iter().filter(|n| is_refusal(n)).count() as u64;
+    refusals > foreign
+}
+
+fn after_shot(
+    shot: Shot,
+    input: &DemoInput<'_>,
+    fresh: &[HostNoticeView],
+    foreign: u64,
+) -> Advance {
     if is_journaled(&shot, input.index) {
         // Événement au journal : le temps repart ; le corps créé sera sélectionné quand il paraîtra.
         return (
@@ -178,7 +193,7 @@ fn after_shot(shot: Shot, input: &DemoInput<'_>, fresh: &[HostNoticeView]) -> Ad
             None,
         );
     }
-    if !fresh.iter().any(is_refusal) {
+    if !shot_refused(fresh, foreign) {
         return (Some(Stage::Shot(shot)), Vec::new(), None);
     }
     match moon_of(input.view) {
@@ -237,7 +252,7 @@ fn after_final(impact_tdb_s: f64, waited_s: f64, input: &DemoInput<'_>) -> Advan
     (None, end, None)
 }
 
-fn advance(stage: Stage, input: &DemoInput<'_>, fresh: &[HostNoticeView]) -> Advance {
+fn advance(stage: Stage, input: &DemoInput<'_>, fresh: &[HostNoticeView], foreign: u64) -> Advance {
     match stage {
         Stage::Loading if fresh.iter().any(is_game_loaded) => match moon_of(input.view) {
             Some(moon) => (
@@ -260,7 +275,7 @@ fn advance(stage: Stage, input: &DemoInput<'_>, fresh: &[HostNoticeView]) -> Adv
                 (Some(Stage::Flying { moon, waited_s }), Vec::new(), None)
             }
         }
-        Stage::Shot(shot) => after_shot(shot, input, fresh),
+        Stage::Shot(shot) => after_shot(shot, input, fresh, foreign),
         Stage::Cruise {
             impact_tdb_s,
             select,
@@ -278,6 +293,7 @@ impl DemoDirector {
         Self {
             stage: Stage::Loading,
             known: None,
+            known_file_refusals: None,
         }
     }
 
@@ -292,13 +308,21 @@ impl DemoDirector {
             .known
             .as_deref()
             .map_or(&[][..], |known| fresh_notices(known, input.notices));
-        let (stage, commands, watch) = advance(self.stage, input, fresh);
-        let known = Some(input.notices.to_vec());
-        (stage.map(|stage| Self { stage, known }), commands, watch)
+        let refused_ops = input.view.file.refused_ops;
+        let foreign = self
+            .known_file_refusals
+            .map_or(0, |known| refused_ops.saturating_sub(known));
+        let (stage, commands, watch) = advance(self.stage, input, fresh, foreign);
+        let next = stage.map(|stage| Self {
+            stage,
+            known: Some(input.notices.to_vec()),
+            known_file_refusals: Some(refused_ops),
+        });
+        (next, commands, watch)
     }
 
     /// Une commande de l'utilisateur interrompt-elle la démonstration ? Le temps, la caméra, les événements et les
-    /// chargements, oui ; la langue, la sélection, l'exposition et le menu « Fichier » (hors chargement), non.
+    /// commandes de fichier, oui (§ 2.5) ; la langue, la sélection et l'exposition, non.
     pub fn interrupted_by(commands: &[UiCommand]) -> bool {
         commands.iter().any(|c| {
             matches!(
@@ -313,7 +337,9 @@ impl DemoDirector {
                     | UiCommand::Cancel(_)
                     | UiCommand::FlyTo(_)
                     | UiCommand::SetCameraMode(_)
+                    | UiCommand::SaveGame
                     | UiCommand::LoadGame
+                    | UiCommand::ExportScenario
                     | UiCommand::ImportScenario
             )
         })
@@ -325,7 +351,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn time_camera_event_and_load_commands_interrupt_the_demo() {
+    fn time_camera_event_and_file_commands_interrupt_the_demo() {
         for c in [
             UiCommand::Pause(true),
             UiCommand::SetWarp(60.0),
@@ -333,6 +359,8 @@ mod tests {
             UiCommand::FlyTo(ObjectId(4)),
             UiCommand::LoadGame,
             UiCommand::ImportScenario,
+            UiCommand::SaveGame,
+            UiCommand::ExportScenario,
         ] {
             assert!(
                 DemoDirector::interrupted_by(std::slice::from_ref(&c)),
@@ -342,13 +370,11 @@ mod tests {
     }
 
     #[test]
-    fn language_selection_and_saving_do_not_interrupt_the_demo() {
+    fn language_selection_and_exposure_do_not_interrupt_the_demo() {
         for c in [
             UiCommand::SetLang(pandora_i18n::Lang::Fr),
             UiCommand::Select(None),
             UiCommand::SetExposureBias(0.5),
-            UiCommand::SaveGame,
-            UiCommand::ExportScenario,
             UiCommand::PlayDemo,
         ] {
             assert!(

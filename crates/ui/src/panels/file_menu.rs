@@ -3,8 +3,8 @@
 //! par `app` ; ici, seules des `UiCommand` sortent.
 //!
 //! « Non enregistré » : des événements de l'utilisateur sont au journal sans l'avoir été au dernier enregistrement,
-//! export, chargement, import ou lancement de la démo. L'hôte le confirme par ses notices de réussite (une boîte
-//! annulée ne remet donc rien à zéro). Le repère est gardé dans la mémoire d'egui : le hook de `Ui::top_bar` ne passe
+//! export, chargement, import ou lancement de la démo. L'hôte le confirme par le compteur `FileView::completed_ops`
+//! (une boîte annulée ne remet donc rien à zéro ; le bandeau, borné, n'y est pour rien). Le repère est gardé dans la mémoire d'egui : le hook de `Ui::top_bar` ne passe
 //! pas d'état.
 
 use std::collections::BTreeSet;
@@ -16,7 +16,7 @@ use pandora_i18n::keys::ui;
 use pandora_model::EventId;
 
 use crate::command::UiCommand;
-use crate::ui::{FileView, HostNoticeView, UiView};
+use crate::ui::{FileView, UiView};
 
 /// Clé de la mémoire d'egui où l'état du menu est gardé.
 const STATE_ID: &str = "ui-file-menu-state";
@@ -24,14 +24,6 @@ const STATE_ID: &str = "ui-file-menu-state";
 const CONFIRM_ID: &str = "ui-file-confirm";
 /// Largeur de la fenêtre de confirmation, points.
 const CONFIRM_WIDTH: f32 = 380.0;
-
-/// Notices de l'hôte qui concluent un enregistrement, un export, un chargement ou un import.
-const COMPLETION_KEYS: [&str; 4] = [
-    ui::NOTICE_GAME_SAVED,
-    ui::NOTICE_SCENARIO_EXPORTED,
-    ui::NOTICE_GAME_LOADED,
-    ui::NOTICE_SCENARIO_IMPORTED,
-];
 
 /// Les cinq entrées du menu, dans l'ordre d'affichage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -138,28 +130,21 @@ fn user_events(log: &EventLog) -> BTreeSet<EventId> {
         .collect()
 }
 
-fn completions(notices: &[HostNoticeView]) -> usize {
-    notices
-        .iter()
-        .filter(|n| COMPLETION_KEYS.iter().any(|k| *k == &*n.key.0))
-        .count()
-}
-
 /// Repère des événements enregistrés et confirmation en attente.
 #[derive(Debug, Clone, Default, PartialEq)]
 struct State {
     /// Événements de l'utilisateur présents au dernier enregistrement, export, chargement ou import ; `None` avant la
     /// première image (le journal de départ compte comme enregistré).
     baseline: Option<BTreeSet<EventId>>,
-    /// Nombre de notices de réussite déjà vues : une de plus, c'est une opération de fichier réussie.
-    completions: usize,
+    /// Compteur d'opérations réussies déjà vu : un de plus, c'est une opération de fichier réussie.
+    completions: u64,
     pending: Option<FileAction>,
 }
 
 impl State {
     /// État après observation de `view` : le repère avance quand l'hôte conclut une opération de fichier.
     fn observed(self, view: &UiView<'_>) -> Self {
-        let done = completions(view.notices);
+        let done = view.file.completed_ops;
         if self.baseline.is_none() || done != self.completions {
             return Self {
                 baseline: Some(user_events(view.event_log)),
