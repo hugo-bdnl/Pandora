@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-16 (U4 : correctifs de chargement et packaging de la démo)_
+_Mis à jour : 2026-11-17 (U4 : correctifs de la revue commités, seconde passe en cours)_
 
 ## Phase
 
@@ -24,16 +24,17 @@ T-E1 à T-E4b ; R1, R2 (CA-60) ; Q4 ; CA-26 ; U1 (caméra), U2 (interface).
 - **R3** (vrai ciel : 482 408 étoiles Gaia DR3 + Hipparcos, parallaxe 3D sur GPU), 2026-11-15. D77 à D81,
   ADR-0025, ADR-0026. Revue `reviewer` et `astrophysicist` sans bloquant. CA-63 0,021 px ; 1080p : 166 i/s, p99 11 ms ;
   VRAM 1,25 Go. Références CA-60 4 à 6 remplacées (D80). Preuves : `measurements/r3/README.md`.
-- Barrière 1685/1685, clippy ×2, fmt, outils Python.
+- Barrière 1838/1838, clippy ×2, fmt.
 
 ## En cours
 
-**U4** (sauvegarde, `plan-u4.md` rév. 2, ADR-0027 ; D82 à D85). Tous les sous-lots de code sont commités (`dfd325f`) ;
-U4g automatisé en `wip:` (`9036071`, `measurements/u4/`) : partie 7,9 Mo, chargement 0,1 s, démo e5 ×3 et e6 verts.
-- `physics-dev` : comptabilité par minute de la campagne f2 (rouge sans violation : 26 176 entrées, attente max
-  1,95 ms), puis relance 10 min ; tests de reprise j8 à j12 du plan, absents.
-- Puis : passe `reviewer`, contrôle à l'écran (§ 6.3) et vidéo CA-46 avec l'owner, § 10 du plan, mesures officielles
-  sur poste au repos avec `PANDORA_MACHINE`.
+**U4** (sauvegarde, `plan-u4.md` rév. 2, ADR-0027 ; D82 à D85). Code et U4g commités (`d764da2`) : campagne CA-72
+verte, partie 7,9 Mo, chargement 0,08 s, démo e5 ×3 et e6 verts, tests de reprise j8 à j12.
+- Revue `reviewer` : 1 bloquant (rejeu sans fin d'une partie piégée), 1 majeur (enregistrement après `Fatal`),
+  4 mineurs ; corrigés par `physics-dev` et `ui-dev` (`3b8ebc3`, barrière 1838/1838). Seconde passe `reviewer` en cours.
+- Puis, avec l'owner : contrôle à l'écran (§ 6.3, 8 points) et vidéo CA-46 sur build release, grilles de
+  `measurements/u4/README.md`, validation dans `decisions-owner.md`. Ensuite fusion dans `main` (feu vert owner).
+- Mesures officielles au repos avec `PANDORA_MACHINE` : à la release (budget de rejeu 50 000 pas, refus en 3,2 à 4,2 s).
 
 ## Prochains lots
 
