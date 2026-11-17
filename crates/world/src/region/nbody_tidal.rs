@@ -49,6 +49,7 @@ impl<I: Integrator> NBodyRegion<I> {
     /// Ajoute l'entrée si son instant n'est pas antérieur à `from_tdb_s` et qu'elle n'y est pas déjà.
     fn push_tidal(&mut self, mut entry: PendingEntry, from_tdb_s: f64) {
         entry.t_tdb_s = snapped(entry.t_tdb_s, from_tdb_s);
+        self.charge_replay_tidal_search(self.tidal.len());
         if entry.t_tdb_s >= from_tdb_s && !self.tidal.contains(&entry) {
             self.tidal.push(entry);
         }

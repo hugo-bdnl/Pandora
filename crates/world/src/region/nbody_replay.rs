@@ -20,12 +20,22 @@
 //!   propagateur de masses-tests (`TestMassPropagator::set_work_limit`, `sim/src/testmass/work_meter.rs`) ; chaque bloc
 //!   propagé coûte aussi une tentative (un bloc sans particule n'est pas gratuit).
 //!
+//! - le reste du rejeu des masses-tests est prélevé par le même compteur (revue U4, passe 3) : un examen de Roche armé
+//!   coûte [`replay_exam_cost`] par particule visée (plus les termes de liste), un événement de bloc rejoué
+//!   (ajout, état, retrait, propriétés) coûte un examen plus `n / 2` unités de tableaux déplacés et ce que la
+//!   particule désignée traîne avec elle (voir `sim/src/testmass/propagator_events.rs`) ; `push_tidal` prélève sa
+//!   recherche dans la liste des entrées de Roche ([`NBodyRegion::charge_replay_tidal_search`]).
+//!
+//! Ce qui n'est pas prélevé est borné au décodage par une constante indépendante du fichier : au plus 50 000
+//! masses-tests, 170 000 événements de bloc, 65 536 examens armés, 65 536 corps massifs (`MAX_*` de
+//! `sim/src/testmass/propagator_codec.rs` et `sim/src/codec.rs`).
+//!
 //! L'interruption tombe à une tentative de sous-pas (dans une particule) ou à un pas massif ; le refus lui-même est
 //! reproductible : la propagation d'un bloc est refusée si et seulement si son total dépasse ce qui reste, que les
 //! fragments tournent en parallèle ou non.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use pandora_sim::{Integrator, SimError, TestMassPropagator};
 
@@ -39,6 +49,8 @@ use crate::error::WorldError;
 #[derive(Debug)]
 pub struct ReplayBudget {
     left_units: AtomicU64,
+    /// Un prélèvement `charge_soft` a dépassé ce qui restait : le rejeu est à refuser à son terme.
+    overrun: AtomicBool,
 }
 
 impl ReplayBudget {
@@ -46,6 +58,7 @@ impl ReplayBudget {
     pub fn new(units: u64) -> Self {
         Self {
             left_units: AtomicU64::new(units),
+            overrun: AtomicBool::new(false),
         }
     }
 
@@ -77,9 +90,30 @@ impl ReplayBudget {
         }
     }
 
+    /// Prélève `units` depuis un endroit qui ne sait pas rendre d'erreur (`push_tidal`) : un dépassement vide le
+    /// budget et lève `overrun`, que [`Self::check`] refuse à la fin du rejeu ; tout prélèvement suivant échoue aussi.
+    pub(super) fn charge_soft(&self, units: u64) {
+        if self.charge(units).is_err() {
+            self.overrun.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Refuse un rejeu dont un prélèvement `charge_soft` a dépassé le budget.
+    ///
+    /// # Errors
+    /// Un prélèvement a dépassé le budget.
+    pub(super) fn check(&self) -> Result<(), WorldError> {
+        if self.overrun.load(Ordering::Relaxed) {
+            Err(exhausted())
+        } else {
+            Ok(())
+        }
+    }
+
     /// Vide le budget : toute région suivante du même fichier est refusée.
     pub(super) fn drain(&self) {
         self.left_units.store(0, Ordering::Relaxed);
+        self.overrun.store(true, Ordering::Relaxed);
     }
 }
 
@@ -151,12 +185,33 @@ pub(super) fn replay_substep_cost(n_bodies: usize) -> u64 {
 /// Terme constant du coût d'une tentative de sous-pas, en unités d'évaluation de paire.
 const SUBSTEP_COST_BASE: u64 = 12;
 
+/// Unités que coûte l'examen d'UNE masse-test contre `n_bodies` corps massifs (examen armé de Roche, recouvrement à
+/// l'apparition, détection d'un événement de bloc) : `EXAM_COST_BASE + n`, en unités de 0,19 us (voir
+/// [`RESTORE_REPLAY_MAX_PAIR_EVALS`] pour la mesure).
+pub(super) fn replay_exam_cost(n_bodies: usize) -> u64 {
+    EXAM_COST_BASE + n_bodies as u64
+}
+
+/// Mesuré (profil de test) : 0,09 us par particule à 2 corps massifs avec rayon et GM non nuls (0,015 us sans), soit
+/// 0,47 unité ; `2 + n` majore de 5 à 6 fois, par prudence (le coût par corps n'a pas été mesuré au-delà de 2).
+/// Terme constant du coût d'un examen, en unités d'évaluation de paire.
+const EXAM_COST_BASE: u64 = 2;
+
 impl<I: Integrator> NBodyRegion<I> {
     /// Prélève sur le budget de rejeu (s'il y en a un) le coût d'un pas massif.
     pub(super) fn charge_replay_massive_step(&self) -> Result<(), WorldError> {
         match &self.replay_budget {
             Some(budget) => budget.charge(replay_step_cost(self.massive_template.len())),
             None => Ok(()),
+        }
+    }
+
+    /// Prélève sur le budget de rejeu (s'il y en a un) le coût d'une recherche d'entrée de Roche déjà connue dans une
+    /// liste de `len` entrées (`push_tidal`, `contains` : une comparaison de 24 octets, environ 2 ns, `len / 8` unités
+    /// de 0,19 us majorent de 10 fois).
+    pub(super) fn charge_replay_tidal_search(&self, len: usize) {
+        if let Some(budget) = &self.replay_budget {
+            budget.charge_soft(1 + len as u64 / 8);
         }
     }
 
@@ -172,14 +227,17 @@ impl<I: Integrator> NBodyRegion<I> {
             return run(&mut self.propagator).map_err(sim);
         };
         let per_substep = replay_substep_cost(self.massive_template.len());
-        self.propagator
-            .set_work_limit(Some(budget.remaining_units()), per_substep);
+        self.propagator.set_work_limit(
+            Some(budget.remaining_units()),
+            per_substep,
+            replay_exam_cost(self.massive_template.len()),
+        );
         let outcome = run(&mut self.propagator);
         let (spent, over) = (
             self.propagator.work_spent_units(),
             self.propagator.work_exhausted(),
         );
-        self.propagator.set_work_limit(None, 0);
+        self.propagator.set_work_limit(None, 0, 0);
         if over {
             budget.drain();
             return Err(exhausted());

@@ -26,14 +26,16 @@ use crate::state::SimError;
 pub struct WorkMeter {
     limit_units: u64,
     units_per_substep: u64,
+    units_per_exam: u64,
     spent_units: AtomicU64,
 }
 
 impl WorkMeter {
-    pub(super) fn new(limit_units: u64, units_per_substep: u64) -> Self {
+    pub(super) fn new(limit_units: u64, units_per_substep: u64, units_per_exam: u64) -> Self {
         Self {
             limit_units,
             units_per_substep,
+            units_per_exam,
             spent_units: AtomicU64::new(0),
         }
     }
@@ -70,6 +72,11 @@ impl WorkMeter {
         self.units_per_substep
     }
 
+    /// Coût de l'examen d'UNE particule contre tous les corps massifs (examen de Roche, recouvrement), en unités.
+    pub(super) fn units_per_exam(&self) -> u64 {
+        self.units_per_exam
+    }
+
     /// Travail compté depuis la pose de la limite.
     pub(super) fn spent_units(&self) -> u64 {
         self.spent_units.load(Ordering::Relaxed)
@@ -87,7 +94,7 @@ mod tests {
 
     #[test]
     fn the_limit_is_inclusive_and_the_overrun_is_sticky() {
-        let meter = WorkMeter::new(10, 4);
+        let meter = WorkMeter::new(10, 4, 1);
         assert!(meter.charge_substep().is_ok());
         assert!(meter.charge_substep().is_ok());
         assert_eq!(meter.spent_units(), 8);
@@ -101,7 +108,7 @@ mod tests {
     fn a_total_split_across_threads_is_refused_exactly_when_it_exceeds_the_limit() {
         // 4 fils x 250 tentatives de 3 unités = 3 000 : limite 3 000 acceptée, 2 999 refusée, quel que soit l'ordre.
         for (limit, refused) in [(3_000, false), (2_999, true)] {
-            let meter = WorkMeter::new(limit, 3);
+            let meter = WorkMeter::new(limit, 3, 1);
             let failures: usize = std::thread::scope(|s| {
                 let workers: Vec<_> = (0..4)
                     .map(|_| {

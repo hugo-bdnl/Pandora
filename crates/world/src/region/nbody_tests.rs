@@ -176,3 +176,31 @@ fn only_a_decoded_snapshot_carries_a_replay_budget() {
     fresh.restore(&unbounded).unwrap();
     assert_eq!(fresh.time_tdb_s(), 10.0 * DAY_S);
 }
+
+/// Revue U4, passe 3 : `push_tidal` cherche l'entrée dans toute la liste (`contains`), et une liste décodée d'un fichier
+/// peut compter des millions d'entrées. La recherche est prélevée sur le budget du fichier ; un dépassement, qui n'a pas
+/// d'erreur à rendre à cet endroit, vide le budget et refuse le rejeu à son terme.
+#[test]
+fn a_tidal_search_in_a_huge_list_exhausts_the_replay_budget() {
+    use std::sync::Arc;
+    let mut r = region();
+    assert!(r.replay_budget.is_none());
+    r.charge_replay_tidal_search(10_000_000);
+    let budget = Arc::new(ReplayBudget::new(1_000));
+    r.replay_budget = Some(Arc::clone(&budget));
+    r.charge_replay_tidal_search(100);
+    assert!(
+        budget.check().is_ok(),
+        "une petite liste tient dans le budget"
+    );
+    assert!(
+        budget.remaining_units() < 1_000,
+        "la recherche est prélevée"
+    );
+    r.charge_replay_tidal_search(10_000_000);
+    assert!(
+        budget.check().is_err(),
+        "dix millions d'entrées dépassent le budget"
+    );
+    assert_eq!(budget.remaining_units(), 0);
+}

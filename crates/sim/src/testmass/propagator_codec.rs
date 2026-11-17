@@ -27,7 +27,9 @@
 //! laisse (un indice hors du jeu ferait échouer le rejeu). Les indices de corps (contacts, entrées, examens) ne le sont
 //! pas : ce crate ne connaît pas le nombre de corps du champ ; `instantiate` côté `world` les contrôle.
 
-use crate::codec::{ByteReader, StateCodec, put_bool, put_f64, put_f64s, put_u64, put_usize};
+use crate::codec::{
+    ByteReader, MAX_MASSIVE_BODIES, StateCodec, put_bool, put_f64, put_f64s, put_u64, put_usize,
+};
 use crate::integrator::StepParams;
 use crate::state::SimError;
 
@@ -46,6 +48,22 @@ const EVENT_MIN_BYTES: usize = 16;
 const ARMED_MIN_BYTES: usize = 8 + 1 + 1;
 /// Octets d'une entrée de Roche ou d'une valeur `(f64, u64)`.
 const PAIR_BYTES: usize = 16;
+
+/// Plus grand nombre de masses-tests qu'un état de reprise peut annoncer, événements d'ajout compris : le magasin d'une
+/// partie porte au plus 50 000 objets (`MAX_SAVE_OBJECTS` de `pandora-scenario`, qu'un crate de ce niveau ne peut pas
+/// importer) et chaque masse-test en est un. Sans cette borne, un fichier de 32 Mo porterait 444 000 événements
+/// d'ajout de 72 octets, soit 200 Mo de particules créées par le rejeu : la mémoire n'est plus bornée par la longueur de
+/// l'entrée.
+pub const MAX_TEST_MASSES: usize = 50_000;
+/// Plus grand nombre d'événements d'un bloc : le journal d'une partie en porte au plus 170 000 (`MAX_SAVE_EVENTS`).
+pub const MAX_BLOCK_EVENTS: usize = 170_000;
+/// Plus grand nombre d'examens de Roche armés. Le produit en arme un par masse-test créée, déplacée ou modifiée à
+/// l'instant commun tant que l'anneau est vide (au plus `MAX_TEST_MASSES`), plus un par événement massif (une poignée) ;
+/// les examens armés sont consommés à la première propagation qui suit.
+pub const MAX_ARMED_CHECKS: usize = 65_536;
+/// Écart permis entre l'instant d'un examen armé et l'état commun, s : `arm_tidal_check` n'arme qu'au temps validé, à
+/// 1 ms près, et `examine_particle` qu'à l'état commun exactement.
+const ARMED_TIME_TOLERANCE_S: f64 = 1.0e-3;
 
 fn invalid(message: impl Into<String>) -> SimError {
     SimError::Invalid(message.into())
@@ -234,6 +252,44 @@ fn get_particle(r: &mut ByteReader<'_>, index: usize) -> Result<ParticleState, S
     })
 }
 
+/// Lit un examen armé : instant à l'état commun près (voir [`ARMED_TIME_TOLERANCE_S`]), particules visées (au plus
+/// `particles`, chacune un indice du jeu), corps visés (au plus [`MAX_MASSIVE_BODIES`] ; l'indice est contrôlé contre le
+/// champ par `referenced_bodies`, côté `world`).
+fn get_armed(
+    r: &mut ByteReader<'_>,
+    particles: usize,
+    t_common_rel_s: f64,
+) -> Result<ArmedCheck, SimError> {
+    let t_rel_s = r.f64("t_rel_s de l'examen")?;
+    if (t_rel_s - t_common_rel_s).abs() > ARMED_TIME_TOLERANCE_S {
+        return Err(invalid(format!(
+            "examen armé à {t_rel_s} s : l'état commun est à {t_common_rel_s} s"
+        )));
+    }
+    let listed = get_option_list(r, "particules de l'examen")?;
+    if let Some(list) = &listed
+        && (list.len() > particles || list.iter().any(|&i| i >= particles))
+    {
+        return Err(invalid(format!(
+            "examen armé : particules visées hors des {particles} masses-tests"
+        )));
+    }
+    let bodies = get_option_list(r, "corps de l'examen")?;
+    if bodies
+        .as_ref()
+        .is_some_and(|l| l.len() > MAX_MASSIVE_BODIES)
+    {
+        return Err(invalid(format!(
+            "examen armé : plus de {MAX_MASSIVE_BODIES} corps visés"
+        )));
+    }
+    Ok(ArmedCheck {
+        t_rel_s,
+        particles: listed,
+        bodies,
+    })
+}
+
 fn put_event(out: &mut Vec<u8>, event: &Event) {
     match event {
         Event::Add {
@@ -293,6 +349,11 @@ fn get_event(r: &mut ByteReader<'_>, len: &mut usize) -> Result<Event, SimError>
             let t_rel_s = r.f64("t_rel_s")?;
             let x = r.f64_array::<3>("x")?;
             let v = r.f64_array::<3>("v")?;
+            if *len >= MAX_TEST_MASSES {
+                return Err(invalid(format!(
+                    "événement d'ajout : plus de {MAX_TEST_MASSES} masses-tests"
+                )));
+            }
             let props = get_props(r, *len)?;
             *len += 1;
             Ok(Event::Add {
@@ -368,23 +429,33 @@ impl StateCodec for TestMassSnapshot {
             return Err(invalid("dt_max_s et epsilon : > 0 exigés"));
         }
         let n = r.count(PARTICLE_MIN_BYTES, "masses-tests")?;
+        if n > MAX_TEST_MASSES {
+            return Err(invalid(format!(
+                "{n} masses-tests : au plus {MAX_TEST_MASSES}"
+            )));
+        }
         let particles = (0..n)
             .map(|i| get_particle(r, i))
             .collect::<Result<Vec<_>, _>>()?;
         let n_events = r.count(EVENT_MIN_BYTES, "événements de bloc")?;
+        if n_events > MAX_BLOCK_EVENTS {
+            return Err(invalid(format!(
+                "{n_events} événements de bloc : au plus {MAX_BLOCK_EVENTS}"
+            )));
+        }
         let mut len = particles.len();
         let events = (0..n_events)
             .map(|_| get_event(r, &mut len))
             .collect::<Result<Vec<_>, _>>()?;
         let n_armed = r.count(ARMED_MIN_BYTES, "examens armés")?;
+        if n_armed > MAX_ARMED_CHECKS {
+            return Err(invalid(format!(
+                "{n_armed} examens armés : au plus {MAX_ARMED_CHECKS}"
+            )));
+        }
+        // Les examens armés visent les particules APRÈS les événements du bloc (`remove_internal` les renumérote).
         let armed = (0..n_armed)
-            .map(|_| {
-                Ok(ArmedCheck {
-                    t_rel_s: r.f64("t_rel_s de l'examen")?,
-                    particles: get_option_list(r, "particules de l'examen")?,
-                    bodies: get_option_list(r, "corps de l'examen")?,
-                })
-            })
+            .map(|_| get_armed(r, len, t_common_rel_s))
             .collect::<Result<Vec<_>, SimError>>()?;
         Ok(Self {
             particles,
@@ -395,5 +466,95 @@ impl StateCodec for TestMassSnapshot {
             events,
             armed,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! Revue U4, passe 3 : bornes du décodage de `TestMassSnapshot` (mémoire créée par le rejeu, examens armés).
+
+    use super::*;
+
+    const PARTICLE_ZERO_BYTES: usize = PARTICLE_MIN_BYTES;
+
+    /// Octets d'un snapshot : état commun à `t_common_rel_s`, `particles` particules nulles, `events` (déjà encodés,
+    /// `n_events` événements), `armed` (déjà encodés, `n_armed` examens).
+    fn snapshot_bytes(
+        t_common_rel_s: f64,
+        particles: usize,
+        (events, n_events): (&[u8], u64),
+        (armed, n_armed): (&[u8], u64),
+    ) -> Vec<u8> {
+        let mut out = Vec::new();
+        put_f64s(&mut out, &[0.0, t_common_rel_s, 1.0e6, 1.0e-9]);
+        put_usize(&mut out, particles);
+        out.resize(out.len() + particles * PARTICLE_ZERO_BYTES, 0);
+        put_u64(&mut out, n_events);
+        out.extend_from_slice(events);
+        put_u64(&mut out, n_armed);
+        out.extend_from_slice(armed);
+        out
+    }
+
+    fn decode(bytes: &[u8]) -> Result<TestMassSnapshot, SimError> {
+        TestMassSnapshot::decode(&mut ByteReader::new(bytes))
+    }
+
+    fn armed_check(t_rel_s: f64, particles: Option<&[usize]>) -> Vec<u8> {
+        let mut out = Vec::new();
+        put_f64(&mut out, t_rel_s);
+        put_option_list(&mut out, &particles.map(<[usize]>::to_vec));
+        put_option_list(&mut out, &None);
+        out
+    }
+
+    fn refusal(bytes: &[u8]) -> String {
+        format!("{:?}", decode(bytes).expect_err("refus attendu"))
+    }
+
+    #[test]
+    fn a_consistent_armed_check_is_accepted() {
+        let armed = armed_check(0.0005, Some(&[0]));
+        let ok = snapshot_bytes(0.0, 1, (&[], 0), (&armed, 1));
+        let snapshot = decode(&ok).expect("examen armé légitime");
+        assert_eq!(snapshot.armed.len(), 1);
+    }
+
+    #[test]
+    fn more_particles_than_the_store_can_hold_are_refused() {
+        let message = refusal(&snapshot_bytes(0.0, 50_001, (&[], 0), (&[], 0)));
+        assert!(message.contains("masses-tests"), "{message}");
+    }
+
+    /// 50 001 événements d'ajout de 80 octets (4 Mo) créeraient 50 001 particules : borné comme les particules.
+    #[test]
+    fn add_events_cannot_grow_the_set_past_the_store_limit() {
+        let mut add = Vec::new();
+        put_u64(&mut add, 0);
+        put_f64s(&mut add, &[0.0; 9]);
+        let events: Vec<u8> = (0..50_001).flat_map(|_| add.clone()).collect();
+        let message = refusal(&snapshot_bytes(0.0, 0, (&events, 50_001), (&[], 0)));
+        assert!(message.contains("masses-tests"), "{message}");
+    }
+
+    #[test]
+    fn more_armed_checks_than_the_product_can_arm_are_refused() {
+        let armed: Vec<u8> = (0..65_537).flat_map(|_| armed_check(0.0, None)).collect();
+        let message = refusal(&snapshot_bytes(0.0, 0, (&[], 0), (&armed, 65_537)));
+        assert!(message.contains("examens armés"), "{message}");
+    }
+
+    #[test]
+    fn an_armed_check_away_from_the_common_state_is_refused() {
+        let armed = armed_check(1.0, None);
+        let message = refusal(&snapshot_bytes(0.0, 0, (&[], 0), (&armed, 1)));
+        assert!(message.contains("état commun"), "{message}");
+    }
+
+    #[test]
+    fn an_armed_check_on_a_particle_outside_the_set_is_refused() {
+        let armed = armed_check(0.0, Some(&[3]));
+        let message = refusal(&snapshot_bytes(0.0, 2, (&[], 0), (&armed, 1)));
+        assert!(message.contains("hors des"), "{message}");
     }
 }

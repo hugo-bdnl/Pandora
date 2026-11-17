@@ -869,5 +869,12 @@ pour la release).
   exacte avant de rendre la main, snapshot de début de bloc). Couverts au niveau du propagateur (`sim/tests/u4_codec.rs`
   h1, h2) ; accepté par l'orchestrateur.
 - **Indicatives** : import 1976 à 2074 en 19,7 s (1 134 notices `Progress`), scénario de démo 0,28 s, export 2 à 9 ms.
+- **Revue (trois passes) : chargement d'une partie hostile borné.** Paramètres de bloc et eps des masses-tests égaux
+  au produit au bit près (`check_production_limits`) ; un budget de rejeu unique par fichier (`ReplayBudget`,
+  17 × 10⁶ unités d'évaluation de paire : pas massif paires + 15 N, sous-pas de masse-test 12 + 1,5 N, examen armé,
+  retraits et événements rétroactifs prélevés) ; bornes de décodage : 50 000 masses-tests ajouts compris,
+  65 536 examens armés à l'instant commun, 170 000 événements de bloc (`MAX_SAVE_EVENTS`), journal utilisateur
+  `MAX_EVENTS`. Refus mesurés de 0,5 à 5 s ; démo complète à 783 400 unités ; marge 2,56 sur le pire bloc légitime
+  (14 corps). Limites acceptées en SUIVIS (≈ 28 masses-tests en orbite basse, marge à plus de 14 corps).
 - **Suivis nouveaux** : sous-durées de chargement non exposées par l'hôte ; 3,0 Mo hors section dans une partie (journal,
   magasin JSON), à regarder si la taille devient un enjeu.

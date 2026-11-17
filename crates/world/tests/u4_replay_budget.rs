@@ -7,6 +7,10 @@
 //! | `n3a_three_regions_at_sixty_percent_each_are_refused_fast` | contournement A : 3 régions N-corps dont chacune consomme environ 60 % du budget (un budget par région acceptait chacune, 64 régions donnaient 2,5 à 4,5 min) : refus `budget` en moins de 10 s |
 //! | `n3b_a_few_hundred_particles_in_a_tight_orbit_are_refused_fast` | contournement B : quelques centaines de particules sur une orbite de 560 s autour d'un corps massif léger, `epsilon` et `dt_max` du produit (les sous-pas des masses-tests n'étaient pas comptés) : refus `budget` en moins de 10 s |
 //! | `n3c_the_reference_game_and_the_full_demo_game_are_still_accepted` | la partie de référence et la partie de démo livrée (jeu complet, 10 000 masses-tests) se chargent |
+//! | `n4a_tens_of_thousands_of_armed_checks_are_refused_by_the_budget` | passe 3, C : 65 000 examens armés `None` sur 10 000 masses-tests : refus `budget` |
+//! | `n4a2_more_armed_checks_than_the_product_can_arm_are_refused_at_decode` | 300 000 examens armés : refus au décodage |
+//! | `n4b_tens_of_thousands_of_remove_events_are_refused_fast` | passe 3 : 19 500 paires retrait/ajout sur 40 000 masses-tests : refus `budget` |
+//! | `n4c_many_retroactive_property_events_on_a_dense_particle_are_refused_fast` | passe 3 : 100 000 changements de propriétés rétroactifs sur une particule à 262 000 sous-pas : refus `budget` |
 //! | `n3d_the_legitimate_sixteen_day_block_variant_is_accepted` | témoin positif : `dt_max` de 16 j (forme du produit, `32 j / 2^k`) accepté, partie réenregistrée identique à une relecture directe |
 //!
 //! Même motif que les `n2_*` de `nbody_load_check.rs` : un fil et `recv_timeout`, aucune horloge (règle D5).
@@ -163,6 +167,12 @@ const ORBIT_M: f64 = 4.3e4;
 /// Soleil, un corps léger à 1 au et `particles` masses-tests sur des orbites de 560 s autour de lui (rayons étalés de
 /// 10 %, phases distinctes).
 fn tight_orbit_region(particles: usize) -> NBodyRegion<Ias15> {
+    region_with(particles, true)
+}
+
+/// Comme [`tight_orbit_region`] ; `tight` faux : les masses-tests sont sur des orbites solaires circulaires de 2,5 au
+/// et plus (quelques sous-pas par bloc : le travail n'est pas dans la propagation).
+fn region_with(particles: usize, tight: bool) -> NBodyRegion<Ias15> {
     let body = |id: u64, role, state, gm, radius_m| RegionBody {
         id: ObjectId(id),
         role,
@@ -182,11 +192,19 @@ fn tight_orbit_region(particles: usize) -> NBodyRegion<Ias15> {
     for k in 0..particles {
         let a = ORBIT_M * (1.0 + 0.1 * (k % 10) as f64 / 10.0);
         let rel = circular(LIGHT_GM_M3_PER_S2, a, 0.37 * k as f64);
-        let state = StateVector {
-            position_m: std::array::from_fn(|i| host.position_m[i] + rel.position_m[i]),
-            velocity_m_per_s: std::array::from_fn(|i| {
-                host.velocity_m_per_s[i] + rel.velocity_m_per_s[i]
-            }),
+        let state = if tight {
+            StateVector {
+                position_m: std::array::from_fn(|i| host.position_m[i] + rel.position_m[i]),
+                velocity_m_per_s: std::array::from_fn(|i| {
+                    host.velocity_m_per_s[i] + rel.velocity_m_per_s[i]
+                }),
+            }
+        } else {
+            circular(
+                GM_SUN_M3_PER_S2,
+                (2.5 + 1.0e-4 * k as f64) * AU_M,
+                0.37 * k as f64,
+            )
         };
         bodies.push(body(
             100 + k as u64,
@@ -221,8 +239,11 @@ fn tight_orbit_region(particles: usize) -> NBodyRegion<Ias15> {
 /// l'instant de la région est avancé de 10 j : le rejeu valide le bloc entier de 32 j, `0 <= t_r - t_c <= dt_max`
 /// (contrôle de `nbody_load_check.rs`). Tout est donc légitime, `epsilon` et `dt_max` compris, sauf le travail.
 fn hostile_section(particles: usize) -> Vec<u8> {
-    let region = tight_orbit_region(particles);
-    let snapshot = RegionPropagator::snapshot(&region);
+    section_ten_days_ahead(&tight_orbit_region(particles))
+}
+
+fn section_ten_days_ahead(region: &NBodyRegion<Ias15>) -> Vec<u8> {
+    let snapshot = RegionPropagator::snapshot(region);
     let mut bytes = Vec::new();
     snapshot.encode(&mut bytes);
     bytes[0..8].copy_from_slice(&(10.0 * DAY_S).to_le_bytes());
@@ -236,6 +257,174 @@ fn n3b_a_few_hundred_particles_in_a_tight_orbit_are_refused_fast() {
     set_section(&mut file, 0, hostile_section(300));
     let message = refusal_in_time(file, "300 particules à 560 s").expect("refus attendu");
     assert!(message.contains("budget"), "{message}");
+}
+
+// ------------------------------------------------------------------------------------------------------------ n4
+
+// Revue U4, passe 3 : le rejeu ne se réduit pas aux pas. Un fichier au SHA-256 recalculé peut aussi porter des examens
+// armés, des événements de bloc, des listes... dont le rejeu n'est ni un pas massif ni un sous-pas. Les tests qui suivent
+// partent d'une vraie région (légitime à tout point de vue : `epsilon`, `dt_max`, instants) et remplacent, dans la partie
+// `TestMassSnapshot` de la section, une collection par une collection hostile. Aucune ne tient dans le budget.
+
+/// Positions (octets) des morceaux d'une section `nbody-ias15` d'une région fraîche (ni événement ni examen armé).
+struct TmLayout {
+    particles: usize,
+    events_count: usize,
+    armed_count: usize,
+    end: usize,
+}
+
+const PARTICLE_BYTES: usize = 56 * 8 + 1 + 2 * 8 + 1 + 8;
+/// Position du rayon et du GM de la masse-test dans une particule : après 56 `f64` et `first_step`.
+const PROPS_AT: usize = 56 * 8 + 1;
+
+fn tm_layout(section: &[u8]) -> TmLayout {
+    use pandora_sim::codec::{ByteReader, StateCodec};
+    use pandora_sim::{Ias15Snapshot, TestMassSnapshot};
+    let mut r = ByteReader::new(section);
+    let at = |r: &ByteReader<'_>| section.len() - r.remaining();
+    r.f64("t").unwrap();
+    Ias15Config::decode(&mut r).unwrap();
+    Ias15Snapshot::decode(&mut r).unwrap();
+    let start = at(&r);
+    TestMassSnapshot::decode(&mut r).unwrap();
+    let end = at(&r);
+    let layout = TmLayout {
+        particles: start + 4 * 8 + 8,
+        events_count: end - 16,
+        armed_count: end - 8,
+        end,
+    };
+    let count = |at: usize| u64::from_le_bytes(section[at..at + 8].try_into().unwrap());
+    assert_eq!(
+        count(layout.events_count),
+        0,
+        "région fraîche : aucun événement"
+    );
+    assert_eq!(
+        count(layout.armed_count),
+        0,
+        "région fraîche : aucun examen armé"
+    );
+    layout
+}
+
+/// La section avec `events` (`n_events` événements) et `armed` (`n_armed` examens armés) à la place des listes vides.
+fn splice_lists(
+    section: &[u8],
+    (events, n_events): (&[u8], u64),
+    (armed, n_armed): (&[u8], u64),
+) -> Vec<u8> {
+    let l = tm_layout(section);
+    let mut out = section[..l.events_count].to_vec();
+    out.extend_from_slice(&n_events.to_le_bytes());
+    out.extend_from_slice(events);
+    out.extend_from_slice(&n_armed.to_le_bytes());
+    out.extend_from_slice(armed);
+    out.extend_from_slice(&section[l.end..]);
+    out
+}
+
+/// Rayon et GM de chaque masse-test : l'examen de Roche (`tidal_entries_at`) n'est pas un retour immédiat.
+fn with_particle_props(mut section: Vec<u8>, particles: usize, radius_m: f64, gm: f64) -> Vec<u8> {
+    let l = tm_layout(&section);
+    for k in 0..particles {
+        let at = l.particles + k * PARTICLE_BYTES + PROPS_AT;
+        section[at..at + 8].copy_from_slice(&radius_m.to_le_bytes());
+        section[at + 8..at + 16].copy_from_slice(&gm.to_le_bytes());
+    }
+    section
+}
+
+fn refused_by_the_budget(section: Vec<u8>, what: &'static str) {
+    let env = Env::load();
+    let mut file = good_file(&env);
+    set_section(&mut file, 0, section);
+    let message = refusal_in_time(file, what).expect("refus attendu");
+    assert!(message.contains("budget"), "{what} : {message}");
+}
+
+/// Un examen armé : instant commun (0 s), particules `None`, corps `None` : 10 octets.
+fn armed_all_particles(count: usize) -> Vec<u8> {
+    (0..count)
+        .flat_map(|_| {
+            let mut one = 0.0_f64.to_le_bytes().to_vec();
+            one.extend_from_slice(&[0, 0]);
+            one
+        })
+        .collect()
+}
+
+/// C (revue de `6e75064`) : des dizaines de milliers d'examens armés « toutes les particules » à l'instant commun, le
+/// plus que le décodeur admet. `run_armed_checks` les exécutait tous, sans rien prélever : 65 000 examens x 10 000
+/// masses-tests = 6,5 x 10^8 évaluations de Roche (une minute ; vu rouge à 300 000 examens, 3 x 10^9 : minutes, à
+/// 32 Mo des heures). Le produit n'en arme qu'un par événement.
+#[test]
+fn n4a_tens_of_thousands_of_armed_checks_are_refused_by_the_budget() {
+    let particles = 10_000;
+    let section = with_particle_props(
+        section_ten_days_ahead(&region_with(particles, false)),
+        particles,
+        1.0e3,
+        1.0e10,
+    );
+    let hostile = splice_lists(&section, (&[], 0), (&armed_all_particles(65_000), 65_000));
+    refused_by_the_budget(hostile, "65 000 examens armés");
+}
+
+/// Au-delà de ce que le produit arme (65 536), le décodeur refuse sans rejeu : le nombre d'examens est borné par une
+/// constante, pas par la longueur du fichier (300 000 examens tiennent dans 3 Mo).
+#[test]
+fn n4a2_more_armed_checks_than_the_product_can_arm_are_refused_at_decode() {
+    let section = section_ten_days_ahead(&region_with(100, false));
+    let hostile = splice_lists(&section, (&[], 0), (&armed_all_particles(300_000), 300_000));
+    let env = Env::load();
+    let mut file = good_file(&env);
+    set_section(&mut file, 0, hostile);
+    let message = refusal_in_time(file, "300 000 examens armés").expect("refus attendu");
+    assert!(message.contains("examens armés"), "{message}");
+}
+
+/// Retraits en série : chaque `Event::Remove` déplace les tableaux de la taille du jeu (`particles.remove`, une copie de
+/// 474 octets par particule suivante). 19 500 paires retrait de la particule 0 et ajout à l'état commun (le nombre de
+/// masses-tests reste celui des `locals`) sur 40 000 masses-tests : des dizaines de secondes.
+#[test]
+fn n4b_tens_of_thousands_of_remove_events_are_refused_fast() {
+    let particles = 40_000;
+    let section = section_ten_days_ahead(&region_with(particles, false));
+    // Le bloc validé finit à 32 j : un ajout à cet instant n'a pas de propagation à faire.
+    let block_end_s = 32.0 * DAY_S;
+    let pair: Vec<u8> = {
+        let mut one = 2_u64.to_le_bytes().to_vec();
+        one.extend_from_slice(&0_u64.to_le_bytes());
+        one.extend_from_slice(&0_u64.to_le_bytes());
+        for value in [block_end_s, 4.0e11, 0.0, 0.0, 0.0, 1.0e4, 0.0, 0.0, 0.0] {
+            one.extend_from_slice(&f64::to_le_bytes(value));
+        }
+        one
+    };
+    let events: Vec<u8> = (0..19_500).flat_map(|_| pair.clone()).collect();
+    let hostile = splice_lists(&section, (&events, 39_000), (&[], 0));
+    refused_by_the_budget(hostile, "19 500 paires retrait et ajout");
+}
+
+/// Changements de propriétés rétroactifs : chacun refait la détection sur CHAQUE enregistrement dense de la particule
+/// (`scan_records`), sans rien prélever. Une particule à 262 000 sous-pas par bloc et 100 000 événements : des heures.
+#[test]
+fn n4c_many_retroactive_property_events_on_a_dense_particle_are_refused_fast() {
+    let section = section_ten_days_ahead(&tight_orbit_region(1));
+    let events: Vec<u8> = (0..100_000)
+        .flat_map(|_| {
+            let mut one = 3_u64.to_le_bytes().to_vec();
+            one.extend_from_slice(&0_u64.to_le_bytes());
+            one.extend_from_slice(&100.0_f64.to_le_bytes());
+            one.extend_from_slice(&10.0_f64.to_le_bytes());
+            one.extend_from_slice(&1.0_f64.to_le_bytes());
+            one
+        })
+        .collect();
+    let hostile = splice_lists(&section, (&events, 100_000), (&[], 0));
+    refused_by_the_budget(hostile, "100 000 changements de propriétés");
 }
 
 // ------------------------------------------------------------------------------------------------------------ n3c

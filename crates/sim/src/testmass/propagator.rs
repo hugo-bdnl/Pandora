@@ -415,8 +415,20 @@ impl TestMassPropagator {
     /// [`Self::work_exhausted`] dit alors que l'échec vient de la limite. Une propagation qui ne la dépasse pas est
     /// bit à bit celle d'un propagateur sans limite : le compteur ne fait que lire. Le résultat (accepté ou refusé) ne
     /// dépend ni du nombre de fragments ni de l'ordonnancement (voir `work_meter.rs`).
-    pub fn set_work_limit(&mut self, limit: Option<u64>, units_per_substep: u64) {
-        self.work = limit.map(|l| WorkMeter::new(l, units_per_substep));
+    ///
+    /// Le même compteur borne le reste du rejeu d'un fichier, qui n'est pas des sous-pas : les examens armés de Roche
+    /// ([`Self::arm_tidal_check`], qui voient chaque particule visée contre tous les corps) et les événements de bloc
+    /// rejoués (ajout, état, retrait, propriétés : chacun lit ou déplace des tableaux de la taille du jeu). Un examen
+    /// d'UNE particule contre tous les corps coûte `units_per_exam` ; les termes qui croissent avec le fichier
+    /// (listes de corps visés, entrées de Roche de la particule, enregistrements denses) sont comptés en plus, voir
+    /// `propagator_events.rs`.
+    pub fn set_work_limit(
+        &mut self,
+        limit: Option<u64>,
+        units_per_substep: u64,
+        units_per_exam: u64,
+    ) {
+        self.work = limit.map(|l| WorkMeter::new(l, units_per_substep, units_per_exam));
     }
 
     /// Travail compté depuis le dernier [`Self::set_work_limit`] (0 sans limite posée), en unités.

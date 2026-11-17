@@ -669,7 +669,9 @@ where
         // les autres, aux mêmes bits (sans doublon).
         self.tidal.clone_from(&snapshot.tidal);
         self.replay_budget.clone_from(&snapshot.replay_budget);
-        let replayed = self.advance_inner(snapshot.time_tdb_s);
+        let replayed = self
+            .advance_inner(snapshot.time_tdb_s)
+            .and_then(|()| self.replay_budget.as_ref().map_or(Ok(()), |b| b.check()));
         self.replay_budget = None;
         replayed?;
         self.time_tdb_s = snapshot.time_tdb_s;
