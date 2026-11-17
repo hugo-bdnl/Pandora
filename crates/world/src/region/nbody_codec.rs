@@ -23,7 +23,7 @@ use pandora_sim::{
 
 use super::snapshot::NBodySnapshot;
 use super::tidal::PendingEntry;
-use super::{LOCAL_MASSIVE_THREADS, Local, RESTORE_REPLAY_MAX_STEPS};
+use super::{LOCAL_MASSIVE_THREADS, Local, RESTORE_REPLAY_MAX_PAIR_EVALS};
 
 pub(crate) const CODEC: &str = "nbody-ias15";
 pub(crate) const VERSION: u32 = 1;
@@ -157,7 +157,7 @@ impl NBodySnapshot<Ias15> {
             shared_level_max,
             retained_spans,
             tidal,
-            replay_budget: Some(RESTORE_REPLAY_MAX_STEPS),
+            replay_budget: Some(RESTORE_REPLAY_MAX_PAIR_EVALS),
         };
         snapshot.check_coherence()?;
         snapshot.check_production_limits()?;

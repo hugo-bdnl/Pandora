@@ -7,7 +7,7 @@ use pandora_sim::{ForceKernel, ForceModel, Ias15, Ias15Config};
 use sha2::{Digest, Sha256};
 
 use super::{
-    LOCAL_MASSIVE_THREADS, NBodyRegion, NBodySnapshot, RESTORE_REPLAY_MAX_STEPS,
+    LOCAL_MASSIVE_THREADS, NBodyRegion, NBodySnapshot, RESTORE_REPLAY_MAX_PAIR_EVALS,
     default_step_params,
 };
 use crate::region::RegionPropagator;
@@ -143,7 +143,7 @@ fn only_a_decoded_snapshot_carries_a_replay_budget() {
     live.encode_ias15(&mut bytes);
     let decode = || NBodySnapshot::<Ias15>::decode_ias15(&mut ByteReader::new(&bytes)).unwrap();
     let mut from_file = decode();
-    assert_eq!(from_file.replay_budget, Some(RESTORE_REPLAY_MAX_STEPS));
+    assert_eq!(from_file.replay_budget, Some(RESTORE_REPLAY_MAX_PAIR_EVALS));
     assert_eq!(from_file.integrator.threads, LOCAL_MASSIVE_THREADS);
 
     from_file.replay_budget = Some(3);

@@ -73,7 +73,7 @@ pub struct NBodySnapshot<I: RebuildableIntegrator> {
     pub(super) retained_spans: usize,
     /// Entrées de Roche à rendre à l'instant du snapshot (lot P6e2, `nbody_tidal.rs`).
     pub(super) tidal: Vec<super::tidal::PendingEntry>,
-    /// Pas massifs permis au rejeu de `restore` ; `None` : sans borne. Hors codec : `None` pour un snapshot pris dans ce
+    /// Budget de coût du rejeu de `restore` (`RESTORE_REPLAY_MAX_PAIR_EVALS`, évaluations de paires) ; `None` : sans borne. Hors codec : `None` pour un snapshot pris dans ce
     /// processus (de confiance : un retour arrière ne doit jamais être refusé), `Some` pour un snapshot décodé d'un
     /// fichier (`decode_ias15`), dont le rejeu doit rester fini quoi que le fichier contienne.
     pub(super) replay_budget: Option<u64>,
@@ -135,7 +135,7 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
             propagator,
             resume: VecDeque::new(),
             massive_contact: None,
-            replay_steps_left: None,
+            replay_cost_left: None,
             tidal: Vec::new(),
         };
         RegionPropagator::restore(&mut region, self)?;

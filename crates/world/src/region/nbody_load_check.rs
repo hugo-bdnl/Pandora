@@ -7,12 +7,15 @@
 //! - `dt_max` de 1 s, `level_max` de 52, origine de grille de 1e30 : un nombre énorme de blocs ou de niveaux ;
 //! - un écart immense entre l'instant de la région et celui des masses-tests : des décennies de rejeu.
 //!
-//! Ce que le produit écrit est connu, donc exigé : les valeurs de [`default_step_params`] (l'origine et `epsilon` sont
-//! libres, `epsilon` parce qu'une partie issue d'un scénario légitime reste lisible), un `dt_max` de la forme que
+//! Ce que le produit écrit est connu, donc exigé : les valeurs de [`default_step_params`] (seule l'origine de grille est
+//! libre ; `epsilon` des masses-tests et des paramètres de pas vaut `DEFAULT_EPS` au bit près : tous les chemins du
+//! produit, `world.rs`, `testmass_start.rs`, `world_aim.rs` et `world_fidelity.rs`, écrivent cette valeur, et rien ne
+//! borne les sous-pas acceptés d'une masse-test ; l'`epsilon` de l'intégrateur massif reste libre, voir
+//! `RESTORE_REPLAY_MAX_PAIR_EVALS`), un `dt_max` de la forme que
 //! `test_mass_dt_max_s` peut rendre, les valeurs de production de `shared_level_max` et `retained_spans`, et des
 //! instants cohérents entre eux. Un contrôle qui échoue refuse le fichier (`sim-invalid`).
 
-use pandora_sim::constants::TEST_MASS_DT_MAX_S;
+use pandora_sim::constants::{DEFAULT_EPS, TEST_MASS_DT_MAX_S};
 use pandora_sim::{Ias15, SimError, StepParams, TestMassConfig, is_test_mass_dt_max_s};
 
 use super::default_step_params;
@@ -71,12 +74,20 @@ impl NBodySnapshot<Ias15> {
                 p.grid_origin_tdb_s
             )));
         }
-        if tm.epsilon().to_bits() != p.epsilon.to_bits() || p.epsilon <= 0.0 {
+        if tm.epsilon().to_bits() != p.epsilon.to_bits() {
             return Err(invalid(
-                "epsilon des masses-tests différent de celui des paramètres de pas, ou non positif",
+                "epsilon des masses-tests différent de celui des paramètres de pas",
             ));
         }
-        let product = default_step_params(p.grid_origin_tdb_s, p.epsilon);
+        // Aucun budget ne borne les sous-pas acceptés d'une masse-test (`MAX_REJECTIONS_PER_STEP` ne compte que les
+        // rejets consécutifs) : 1e-30 donne des milliers de sous-pas par particule et par bloc, 1e-60 jusqu'à 1e8.
+        if p.epsilon.to_bits() != DEFAULT_EPS.to_bits() {
+            return Err(invalid(format!(
+                "epsilon {} : DEFAULT_EPS ({DEFAULT_EPS}) exigé pour les masses-tests et les paramètres de pas",
+                p.epsilon
+            )));
+        }
+        let product = default_step_params(p.grid_origin_tdb_s, DEFAULT_EPS);
         if !same_fixed_params(p, &product) {
             return Err(invalid(
                 "paramètres de pas différents de ceux du produit (dt_max massif, facteur de sécurité, correcteur, level_max, limiteur)",
@@ -117,5 +128,176 @@ impl NBodySnapshot<Ias15> {
             )));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! Revue U4, N2 : le budget de rejeu d'un snapshot décodé est un coût en évaluations de paires, pas un nombre de pas.
+    //! Pas d'horloge ici (règle D5 de `static_rules.rs`) : le délai de refus est borné par `recv_timeout` d'un fil.
+
+    use std::time::Duration;
+
+    use pandora_model::{DynamicsRole, ObjectId, StateVector};
+    use pandora_sim::codec::{ByteReader, StateCodec};
+    use pandora_sim::constants::{AU_M, DAY_S, DEFAULT_EPS, GM_SUN_M3_PER_S2};
+    use pandora_sim::det_math::{cos, sin};
+    use pandora_sim::{ForceKernel, ForceModel, Ias15, Ias15Config};
+
+    use super::NBodySnapshot;
+    use crate::region::RegionPropagator;
+    use crate::region::nbody::{
+        NBodyRegion, RESTORE_REPLAY_MAX_PAIR_EVALS, default_step_params, replay_step_cost,
+    };
+    use crate::world::{RegionBody, RegionBuild};
+
+    /// Délai de refus exigé (ADR-0027, EF-31b : un fichier refusé ne fige pas l'application).
+    const REFUSAL_LIMIT: Duration = Duration::from_secs(10);
+
+    fn circular(a_m: f64, phase: f64) -> StateVector {
+        let v = (GM_SUN_M3_PER_S2 / a_m).sqrt();
+        StateVector {
+            position_m: [a_m * cos(phase), a_m * sin(phase), 0.0],
+            velocity_m_per_s: [-v * sin(phase), v * cos(phase), 0.0],
+        }
+    }
+
+    /// Le Soleil, `n_massive - 1` corps légers sur des orbites circulaires espacées de 2 % (sans rencontre) et deux
+    /// masses-tests.
+    fn build(n_massive: usize) -> RegionBuild {
+        let body = |id: u64, role, state, gm, radius_m| RegionBody {
+            id: ObjectId(id),
+            role,
+            state,
+            gm_m3_per_s2: gm,
+            radius_m,
+        };
+        let rest = StateVector {
+            position_m: [0.0; 3],
+            velocity_m_per_s: [0.0; 3],
+        };
+        let mut bodies = vec![body(
+            0,
+            DynamicsRole::Massive,
+            rest,
+            GM_SUN_M3_PER_S2,
+            7.0e8,
+        )];
+        let (mut a_m, mut phase) = (0.3 * AU_M, 0.0);
+        for id in 1..n_massive as u64 {
+            bodies.push(body(
+                id,
+                DynamicsRole::Massive,
+                circular(a_m, phase),
+                1.0e12,
+                1.0e5,
+            ));
+            (a_m, phase) = (a_m * 1.02, phase + 2.399_963);
+        }
+        for (k, a) in [(0, 2.5), (1, 3.0)] {
+            let id = n_massive as u64 + k;
+            bodies.push(body(
+                id,
+                DynamicsRole::TestMass,
+                circular(a * AU_M, 1.0 + a),
+                0.0,
+                0.0,
+            ));
+        }
+        RegionBuild {
+            t0_tdb_s: 0.0,
+            grid_epoch_tdb_s: 0.0,
+            primary: Some(ObjectId(0)),
+            solar_1pn: true,
+            test_mass_categories: Vec::new(),
+            bodies,
+        }
+    }
+
+    fn region(n_massive: usize) -> NBodyRegion<Ias15> {
+        NBodyRegion::new(
+            &build(n_massive),
+            Ias15::new(Ias15Config::default()).unwrap(),
+            ForceModel {
+                kernel: ForceKernel::Pairwise,
+                solar_1pn: true,
+            },
+            default_step_params(0.0, DEFAULT_EPS),
+            1,
+        )
+        .unwrap()
+    }
+
+    /// Le snapshot d'une région de `n_massive` corps massifs à 10 j, encodé, `epsilon` de l'intégrateur massif remplacé,
+    /// SHA-256 sans objet ici (le décodeur de section ne le lit pas), puis décodé comme depuis un fichier.
+    fn decoded_with_massive_eps(n_massive: usize, eps: f64) -> NBodySnapshot<Ias15> {
+        let mut r = region(n_massive);
+        r.advance_to(10.0 * DAY_S).unwrap();
+        let snapshot = r.snapshot();
+        let mut bytes = Vec::new();
+        snapshot.encode(&mut bytes);
+        // Section : instant, `Ias15Config`, puis le snapshot de l'intégrateur : effectif (8 octets), `eps`.
+        let mut cursor = ByteReader::new(&bytes);
+        cursor.f64("t").unwrap();
+        Ias15Config::decode(&mut cursor).unwrap();
+        let at = bytes.len() - cursor.remaining() + 8;
+        bytes[at..at + 8].copy_from_slice(&eps.to_le_bytes());
+        NBodySnapshot::<Ias15>::decode_ias15(&mut ByteReader::new(&bytes)).expect("décodage")
+    }
+
+    /// Restaure `snapshot` dans une région neuve de `n_massive` corps, sur un fil : `Some(message)` du refus, ou `None`
+    /// si la restauration réussit ; panique si elle ne rend pas la main en [`REFUSAL_LIMIT`].
+    fn restore_refusal(n_massive: usize, snapshot: NBodySnapshot<Ias15>) -> Option<String> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut fresh = region(n_massive);
+            let outcome = fresh.restore(&snapshot).err().map(|e| format!("{e:?}"));
+            let _ = tx.send(outcome);
+        });
+        rx.recv_timeout(REFUSAL_LIMIT).unwrap_or_else(|_| {
+            panic!("restore ne rend pas la main en {REFUSAL_LIMIT:?} ({n_massive} corps massifs)")
+        })
+    }
+
+    /// N2 : 300 corps massifs, `epsilon` massif de 1e-60 (libre, `j3d`) : un budget en PAS laisserait 50 000 pas de
+    /// quelque 8 ms (environ 7 min) ; un budget en évaluations de paires refuse en moins de 10 s.
+    #[test]
+    fn n2_a_large_region_with_a_tiny_massive_eps_is_refused_fast() {
+        let snapshot = decoded_with_massive_eps(300, 1.0e-60);
+        let message = restore_refusal(300, snapshot).expect("refus attendu");
+        assert!(message.contains("budget"), "{message}");
+    }
+
+    /// N du jeu complet du produit (démo `--set full`, mesuré sur `data/saves/demo-meteor-moon.pandora-save` : 14 corps
+    /// massifs) et pas du pire bloc légitime (lune rasante autour de la Terre, 19 500 pas par bloc de 32 j).
+    const PRODUCT_MASSIVE_BODIES: usize = 14;
+    const WORST_LEGITIMATE_STEPS_PER_BLOCK: u64 = 19_500;
+
+    /// Un monde légitime n'est jamais refusé : au N du produit le budget laisse au moins 2,5 fois le pire bloc connu.
+    #[test]
+    fn n2_the_budget_keeps_a_margin_over_the_worst_legitimate_block() {
+        let steps = RESTORE_REPLAY_MAX_PAIR_EVALS / replay_step_cost(PRODUCT_MASSIVE_BODIES);
+        let margin = steps as f64 / WORST_LEGITIMATE_STEPS_PER_BLOCK as f64;
+        assert!(margin >= 2.5, "{steps} pas permis, marge {margin}");
+    }
+
+    /// Le coût d'un pas croît avec N : le même budget permet d'autant moins de pas que la région est grande.
+    #[test]
+    fn n2_the_step_cost_grows_with_the_pair_count() {
+        let costs: Vec<u64> = [1, 2, 14, 300, 3_000]
+            .into_iter()
+            .map(replay_step_cost)
+            .collect();
+        assert!(costs.windows(2).all(|w| w[0] < w[1]), "{costs:?}");
+        assert_eq!(replay_step_cost(14), 91 + 15 * 14);
+        assert!(RESTORE_REPLAY_MAX_PAIR_EVALS / replay_step_cost(3_000) < 10);
+    }
+
+    /// Le refus des petites régions (peu de paires) reste rapide aussi : 2 corps, eps massif de 1e-60.
+    #[test]
+    fn n2_a_two_body_region_with_a_tiny_massive_eps_is_refused_fast() {
+        let snapshot = decoded_with_massive_eps(2, 1.0e-60);
+        let message = restore_refusal(2, snapshot).expect("refus attendu");
+        assert!(message.contains("budget"), "{message}");
     }
 }

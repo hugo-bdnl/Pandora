@@ -11,7 +11,7 @@
 //! | `b1_each_block_parameter_of_the_file_is_checked_before_the_replay` | un refus par champ (voir `cases`), délai < 10 s, clé `sim-invalid`, `save-invalid` ou `world-save-mismatch`, hôte intact |
 //! | `b1b_each_refusal_names_its_own_field` | le message de chaque refus nomme le champ corrompu (aucun refus par accident) |
 //! | `b2_the_local_thread_count_replaces_the_one_of_the_file` | un fichier à 1 024 fils se charge avec les fils locaux : la partie réenregistrée égale la partie d'origine |
-//! | `b3_legitimate_variants_are_still_accepted` | `dt_max` de 16 j (forme `32 j / 2^k`, partout égal) et eps libre : acceptés |
+//! | `b3_a_test_mass_epsilon_other_than_the_product_one_is_refused` | `epsilon` des masses-tests et des paramètres de pas autre que `DEFAULT_EPS` (1e-12 comme 1e-60) : refusé, message nommant `epsilon` |
 
 #[allow(dead_code)]
 #[path = "u4_fuzz/game_mutate.rs"]
@@ -145,6 +145,12 @@ fn cases() -> Vec<(&'static str, &'static str, Edit)> {
             set_f64(b, l.p_dt_max_test_mass, value);
         })
     };
+    let both_epsilon = |value: f64| {
+        edit(move |b, l| {
+            set_f64(b, l.tm_epsilon, value);
+            set_f64(b, l.p_epsilon, value);
+        })
+    };
     vec![
         ("dt-max-1e-290-everywhere", "forme", both_dt_max(1.0e-290)),
         ("dt-max-1-s-everywhere", "forme", both_dt_max(1.0)),
@@ -190,13 +196,24 @@ fn cases() -> Vec<(&'static str, &'static str, Edit)> {
             edit(|b, l| set_f64(b, l.tm_epsilon, 1.0e-12)),
         ),
         (
-            "level-max-52-with-a-tiny-epsilon",
+            "epsilon-1e-12-everywhere",
+            "DEFAULT_EPS",
+            both_epsilon(1.0e-12),
+        ),
+        (
+            "epsilon-1e-30-everywhere",
+            "DEFAULT_EPS",
+            both_epsilon(1.0e-30),
+        ),
+        (
+            "epsilon-1e-60-everywhere",
+            "DEFAULT_EPS",
+            both_epsilon(1.0e-60),
+        ),
+        (
+            "level-max-52",
             "paramètres de pas",
-            edit(|b, l| {
-                set_f64(b, l.tm_epsilon, 1.0e-30);
-                set_f64(b, l.p_epsilon, 1.0e-30);
-                set_u64(b, l.p_level_max, 52);
-            }),
+            edit(|b, l| set_u64(b, l.p_level_max, 52)),
         ),
         (
             "level-max-differs-from-the-product",
@@ -388,10 +405,12 @@ fn b2_the_local_thread_count_replaces_the_one_of_the_file() {
     );
 }
 
-/// Les contrôles ne refusent pas ce que le produit sait écrire : `dt_max` du produit et eps libre (1e-12 pour les
-/// masses-tests et les paramètres de pas ; l'eps de l'intégrateur massif reste celui du fichier).
+/// `epsilon` des masses-tests et des paramètres de pas : le produit n'écrit que `DEFAULT_EPS` (tous les chemins passent
+/// par `default_step_params(.., DEFAULT_EPS)`), et rien ne borne les sous-pas acceptés d'une masse-test : un epsilon de
+/// 1e-12, même égal partout, est donc refusé, avec un message qui nomme le champ. Seul l'eps de l'intégrateur massif
+/// reste libre (`j3d`, `f4`).
 #[test]
-fn b3_legitimate_variants_are_still_accepted() {
+fn b3_a_test_mass_epsilon_other_than_the_product_one_is_refused() {
     let env = Env::load();
     let reference = good_file(&env);
     load(&env, &reference).expect("partie du produit");
@@ -400,5 +419,10 @@ fn b3_legitimate_variants_are_still_accepted() {
     set_f64(&mut file.sections[0], lay.tm_epsilon, 1.0e-12);
     set_f64(&mut file.sections[0], lay.p_epsilon, 1.0e-12);
     describe_section_0(&mut file);
-    load(&env, &file).expect("eps libre des masses-tests et des paramètres");
+    let err = load(&env, &file).err().expect("eps 1e-12 refusé");
+    let text = format!("{err:?}");
+    assert!(
+        text.contains("epsilon") && text.contains("DEFAULT_EPS"),
+        "{text}"
+    );
 }
