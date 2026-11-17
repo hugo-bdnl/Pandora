@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-17 (U4 : correctifs de la revue commités, seconde passe en cours)_
+_Mis à jour : 2026-11-17 (U4 : revue close, fusionnable ; contrôle à l'écran et vidéo avec l'owner)_
 
 ## Phase
 
@@ -24,17 +24,18 @@ T-E1 à T-E4b ; R1, R2 (CA-60) ; Q4 ; CA-26 ; U1 (caméra), U2 (interface).
 - **R3** (vrai ciel : 482 408 étoiles Gaia DR3 + Hipparcos, parallaxe 3D sur GPU), 2026-11-15. D77 à D81,
   ADR-0025, ADR-0026. Revue `reviewer` et `astrophysicist` sans bloquant. CA-63 0,021 px ; 1080p : 166 i/s, p99 11 ms ;
   VRAM 1,25 Go. Références CA-60 4 à 6 remplacées (D80). Preuves : `measurements/r3/README.md`.
-- Barrière 1838/1838, clippy ×2, fmt.
+- Barrière 1861/1861, clippy ×2, fmt.
 
 ## En cours
 
 **U4** (sauvegarde, `plan-u4.md` rév. 2, ADR-0027 ; D82 à D85). Code et U4g commités (`d764da2`) : campagne CA-72
 verte, partie 7,9 Mo, chargement 0,08 s, démo e5 ×3 et e6 verts, tests de reprise j8 à j12.
-- Revue `reviewer` : 1 bloquant (rejeu sans fin d'une partie piégée), 1 majeur (enregistrement après `Fatal`),
-  4 mineurs ; corrigés par `physics-dev` et `ui-dev` (`3b8ebc3`, barrière 1838/1838). Seconde passe `reviewer` en cours.
+- Revue `reviewer` close, verdict fusionnable (4 passes) : 1 bloquant (rejeu sans fin ou de plusieurs heures d'une
+  partie piégée), 1 majeur (enregistrement après `Fatal`), mineurs ; correctifs `3b8ebc3` à `d73bf14` (budget de
+  rejeu unique par fichier, bornes de décodage, plan U4 § 10). Barrière 1861/1861.
 - Puis, avec l'owner : contrôle à l'écran (§ 6.3, 8 points) et vidéo CA-46 sur build release, grilles de
   `measurements/u4/README.md`, validation dans `decisions-owner.md`. Ensuite fusion dans `main` (feu vert owner).
-- Mesures officielles au repos avec `PANDORA_MACHINE` : à la release (budget de rejeu 50 000 pas, refus en 3,2 à 4,2 s).
+- Mesures officielles au repos avec `PANDORA_MACHINE` : à la release (refus d'une partie hostile en 0,5 à 5 s ici).
 
 ## Prochains lots
 
