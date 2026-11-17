@@ -330,13 +330,25 @@ impl TestMassPropagator {
         if t_rel_s == self.t_common_rel_s {
             let t_g = self.config.params.grid_origin_tdb_s;
             if self.ring.index_at_rel(t_rel_s, t_g).is_ok() {
-                let ctx = make_context(&self.config, &self.ring, self.prs_factor, self.epoch);
+                let ctx = make_context(
+                    &self.config,
+                    &self.ring,
+                    self.prs_factor,
+                    self.epoch,
+                    self.work.as_ref(),
+                );
                 check_contact_at(&ctx, &mut self.scratch[0], &mut self.particles[i], t_rel_s)?;
             }
             return Ok(());
         }
         self.epoch += 1;
-        let ctx = make_context(&self.config, &self.ring, self.prs_factor, self.epoch);
+        let ctx = make_context(
+            &self.config,
+            &self.ring,
+            self.prs_factor,
+            self.epoch,
+            self.work.as_ref(),
+        );
         let mut stats = ShardStats::default();
         let mut sink = Vec::new();
         let records = self
@@ -452,7 +464,13 @@ impl TestMassPropagator {
             });
             return Ok(());
         }
-        let ctx = make_context(&self.config, &self.ring, self.prs_factor, self.epoch);
+        let ctx = make_context(
+            &self.config,
+            &self.ring,
+            self.prs_factor,
+            self.epoch,
+            self.work.as_ref(),
+        );
         let p = &mut self.particles[i];
         let mut found = Vec::new();
         tidal_entries_at(&ctx, &p.props, state, t_rel_s, bodies, &mut found)?;
@@ -472,7 +490,13 @@ impl TestMassPropagator {
                 waiting.push(check);
                 continue;
             }
-            let ctx = make_context(&self.config, &self.ring, self.prs_factor, self.epoch);
+            let ctx = make_context(
+                &self.config,
+                &self.ring,
+                self.prs_factor,
+                self.epoch,
+                self.work.as_ref(),
+            );
             let all: Vec<usize> = (0..self.particles.len()).collect();
             for &i in check.particles.as_ref().unwrap_or(&all) {
                 let Some(p) = self.particles.get_mut(i).filter(|p| p.contact.is_none()) else {

@@ -31,6 +31,7 @@
 //! masses-tests), relevée après chaque bloc validé, chaque coupe et chaque événement, et portée par le snapshot.
 
 use std::collections::VecDeque;
+use std::sync::Arc;
 
 use pandora_events::Change;
 use pandora_model::{CategoryId, DynamicsRole, Fidelity, ModelId, StateVector};
@@ -60,6 +61,8 @@ mod contacts;
 mod load_check;
 #[path = "nbody_massive.rs"]
 mod massive;
+#[path = "nbody_replay.rs"]
+mod replay;
 #[path = "nbody_snapshot.rs"]
 mod snapshot;
 #[cfg(test)]
@@ -87,6 +90,7 @@ pub fn default_step_params(grid_origin_tdb_s: f64, epsilon: f64) -> StepParams {
     }
 }
 
+pub use replay::ReplayBudget;
 pub use snapshot::{NBodySnapshot, RebuildableIntegrator};
 
 pub(crate) use codec::{CODEC, VERSION as CODEC_VERSION};
@@ -94,9 +98,10 @@ pub(crate) use codec::{CODEC, VERSION as CODEC_VERSION};
 /// Décode un `NBodySnapshot<Ias15>` (codec "nbody-ias15", version déjà contrôlée par l'appelant).
 pub(crate) fn decode_snapshot(
     r: &mut pandora_sim::codec::ByteReader<'_>,
+    budget: &Arc<ReplayBudget>,
 ) -> Result<Box<dyn PropagatorSnapshot>, SimError> {
     Ok(Box::new(NBodySnapshot::<pandora_sim::Ias15>::decode_ias15(
-        r,
+        r, budget,
     )?))
 }
 
@@ -128,55 +133,10 @@ pub struct NBodyRegion<I: Integrator> {
     /// Entrées sous la limite de Roche d'instant >= instant de la région, à rendre au monde (lot P6e2,
     /// `nbody_tidal.rs`). Hors hachage : aucune trajectoire n'en dépend.
     tidal: Vec<tidal::PendingEntry>,
-    /// Coût encore permis au rejeu de `restore`, en unités de [`replay_step_cost`] (`None` hors rejeu) : borne
-    /// déterministe, sans horloge.
-    replay_cost_left: Option<u64>,
+    /// Budget de rejeu du chargement d'un fichier, partagé par toutes les régions du fichier (`None` hors rejeu d'un
+    /// snapshot décodé : voir `nbody_replay.rs`).
+    replay_budget: Option<Arc<ReplayBudget>>,
 }
-
-/// Budget de coût du rejeu de `restore` pour un snapshot DÉCODÉ D'UN FICHIER (`NBodySnapshot::replay_budget`), en
-/// unités d'évaluation de paire (voir [`replay_step_cost`]) ; un snapshot pris dans ce processus n'a pas de budget : un
-/// retour arrière légitime ne doit jamais être refusé. Déterministe, sans horloge murale.
-///
-/// Le rejeu va du pas massif qui contient le début du bloc de masses-tests à la fin de ce bloc : au plus 32 j
-/// (`TEST_MASS_DT_MAX_S`, les contrôles de `nbody_load_check.rs` l'exigent avant tout rejeu). Le nombre de pas de ce
-/// rejeu n'est pas borné par le bloc mais par le pas de l'intégrateur, et le coût d'un pas croît avec le nombre de
-/// corps : un budget en pas laissait 7 min à 300 corps massifs et des heures à 3 000 (revue U4, N2). Le budget est donc
-/// `pas x coût d'un pas`, la somme sur les pas de [`replay_step_cost`] (N massifs).
-///
-/// Calibrage (mesuré, profil de test, poste chargé) :
-/// - N du jeu complet du produit (démo `game demo --set full`, section `nbody-ias15` de
-///   `data/saves/demo-meteor-moon.pandora-save`) : 14 corps massifs, soit 91 paires et un coût de pas de 301 ;
-/// - au produit (`DEFAULT_EPS`) le massif du système solaire fait environ 0,8 pas/j (26 pas par bloc) ;
-/// - le pire cas légitime est un corps massif léger sur une orbite rasante du corps le plus dense du produit : période
-///   `sqrt(3 pi / (G rho))` = 84,4 min pour la Terre (5 514 kg/m3). `dt_max` reste alors à 32 j (un corps léger ne le
-///   contraint pas) et l'IAS15 fait 35,9 pas par orbite (mesuré sur deux corps, eps 1e-9, limiteur ou non) : environ
-///   19 500 pas par bloc de 32 j ;
-/// - 15 000 000 unités / 301 = 49 834 pas à 14 corps : marge de 2,56 sur ces 19 500 pas (période rasante jusqu'à 33 min),
-///   au-dessus du minimum de 2,5 exigé (test `n2_the_budget_keeps_a_margin_over_the_worst_legitimate_block`) ;
-/// - durée d'un refus : le coût réel d'un pas est environ 0,17 µs par unité (mesures de `replay_step_cost`), soit 2,5 s
-///   pour 15 000 000 unités ; 4,3 s sur le poste chargé de `f4` (50 000 pas de 85 µs à 14 corps, la même durée qu'avec
-///   l'ancien budget de 50 000 pas), quel que soit N : 300 corps = 304 pas de 8,9 ms = 2,7 s, 2 corps = 480 000 pas de
-///   6,6 µs = 3,2 s. Un budget plus large ferait dépasser les 10 s du chien de garde de U4f ;
-/// - la marge de 2,5 vaut au N du produit : à N plus grand le même budget laisse moins de pas (30 corps : 27 700 pas, soit
-///   1,4 fois le pire bloc).
-///
-/// `eps` du massif reste libre (`j3d` : 1e-20 est lu) : le pas croît comme eps^(1/7), ce rejeu coûte ~30 pas à 1e-9,
-/// ~1 000 à 1e-20 et ~25 000 à 1e-30. Un fichier au-delà du budget est refusé (`sim-invalid`).
-const RESTORE_REPLAY_MAX_PAIR_EVALS: u64 = 15_000_000;
-
-/// Unités d'évaluation de paire que coûte un pas IAS15 de `n_bodies` corps massifs au rejeu : `n (n - 1) / 2` paires
-/// du calcul des forces (les itérations du correcteur multiplient ce terme d'un facteur qui ne dépend pas de N) plus un
-/// terme par corps (prédicteur, coefficients, polynôme copié dans l'anneau, instantané de reprise, recherche de contact).
-/// Mesuré en temps par pas, profil de test : `0,19 us x paires + 2,75 us x corps + 1 us` pour 2 à 300 corps
-/// (6,6 us à 2 corps, 50 us à 14, 450 us à 60, 8,9 ms à 300), soit `paires + 15 x corps` en unités de 0,19 us. Le
-/// terme linéaire empêche qu'un petit N (peu de paires) obtienne un nombre de pas hors de proportion avec sa durée.
-fn replay_step_cost(n_bodies: usize) -> u64 {
-    let n = n_bodies as u64;
-    n * n.saturating_sub(1) / 2 + REPLAY_COST_PER_BODY * n
-}
-
-/// Coût par corps d'un pas de rejeu, en unités d'évaluation de paire (voir [`replay_step_cost`]).
-const REPLAY_COST_PER_BODY: u64 = 15;
 
 /// Fils de l'intégrateur massif d'une région chargée d'un fichier : un, comme `solar_nbody_region` et les régions de
 /// `world_fidelity.rs` (`Ias15Config::default()`).
@@ -293,7 +253,7 @@ impl<I: Integrator> NBodyRegion<I> {
             propagator,
             resume,
             massive_contact: None,
-            replay_cost_left: None,
+            replay_budget: None,
             tidal: Vec::new(),
         };
         // L'instant initial est une création pour les deux classes (ADR-0023 point 6, revue P6e2, M2) : les paires
@@ -373,7 +333,7 @@ impl<I: Integrator> NBodyRegion<I> {
                     self.sync_to_massive_contact(c.t_tdb_s, tidal_from_tdb_s)?;
                     return Ok(());
                 }
-                self.propagator.advance_validated_to(step_to).map_err(sim)?;
+                self.with_test_mass_work(|p| p.advance_validated_to(step_to))?;
                 self.harvest_tidal(tidal_from_tdb_s, None);
             }
             self.prune();
@@ -399,14 +359,7 @@ impl<I: Integrator> NBodyRegion<I> {
     /// Un pas massif naturel, copié dans l'anneau, avec l'état de reprise de son début. Le contact massif–massif le
     /// plus précoce du pas, s'il y en a un (au moins deux corps), arrête la production.
     fn produce_step(&mut self) -> Result<(), WorldError> {
-        if let Some(left) = self.replay_cost_left.as_mut() {
-            let cost = replay_step_cost(self.massive_template.len());
-            *left = left.checked_sub(cost).ok_or_else(|| {
-                invalid(
-                    "restore : rejeu de la région au-delà du budget de calcul (partie corrompue)",
-                )
-            })?;
-        }
+        self.charge_replay_massive_step()?;
         let before = (self.massive.time_tdb_s(), self.massive.snapshot());
         step_natural(&mut self.massive).map_err(sim)?;
         let step = self.massive.step_polynomial();
@@ -715,9 +668,9 @@ where
         // Entrées de Roche du snapshot (celles « à l'instant » ne se redétectent pas) ; le rejeu relève à nouveau
         // les autres, aux mêmes bits (sans doublon).
         self.tidal.clone_from(&snapshot.tidal);
-        self.replay_cost_left = snapshot.replay_budget;
+        self.replay_budget.clone_from(&snapshot.replay_budget);
         let replayed = self.advance_inner(snapshot.time_tdb_s);
-        self.replay_cost_left = None;
+        self.replay_budget = None;
         replayed?;
         self.time_tdb_s = snapshot.time_tdb_s;
         self.trim_tidal(snapshot.time_tdb_s);

@@ -15,6 +15,8 @@
 //! Le décodage contrôle la cohérence de ce que `restore` indexerait sans le vérifier : permutations des indices locaux,
 //! nombre de corps massifs de l'état, du gabarit et du champ, indices de corps cités par les masses-tests et les entrées.
 
+use std::sync::Arc;
+
 use pandora_sim::codec::{ByteReader, StateCodec, put_f64, put_f64s, put_u64, put_usize};
 use pandora_sim::{
     BodyState, ForceModel, Ias15, Ias15Config, Ias15Snapshot, SimError, StepParams, TestMassField,
@@ -23,7 +25,7 @@ use pandora_sim::{
 
 use super::snapshot::NBodySnapshot;
 use super::tidal::PendingEntry;
-use super::{LOCAL_MASSIVE_THREADS, Local, RESTORE_REPLAY_MAX_PAIR_EVALS};
+use super::{LOCAL_MASSIVE_THREADS, Local, ReplayBudget};
 
 pub(crate) const CODEC: &str = "nbody-ias15";
 pub(crate) const VERSION: u32 = 1;
@@ -104,7 +106,11 @@ impl NBodySnapshot<Ias15> {
         }
     }
 
-    pub(crate) fn decode_ias15(r: &mut ByteReader<'_>) -> Result<Self, SimError> {
+    /// Décode une section ; `budget` est celui du chargement du fichier (partagé par toutes ses régions).
+    pub(crate) fn decode_ias15(
+        r: &mut ByteReader<'_>,
+        budget: &Arc<ReplayBudget>,
+    ) -> Result<Self, SimError> {
         let time_tdb_s = r.f64("time_tdb_s")?;
         let integrator = Ias15Config::decode(r)?;
         let massive = Ias15Snapshot::decode(r)?;
@@ -157,7 +163,7 @@ impl NBodySnapshot<Ias15> {
             shared_level_max,
             retained_spans,
             tidal,
-            replay_budget: Some(RESTORE_REPLAY_MAX_PAIR_EVALS),
+            replay_budget: Some(Arc::clone(budget)),
         };
         snapshot.check_coherence()?;
         snapshot.check_production_limits()?;

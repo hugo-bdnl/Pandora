@@ -50,7 +50,13 @@ impl TestMassPropagator {
             // départ, M5) : sinon la coupe exacte d'une résolution, qui rejoue cet événement, l'« infirmerait ».
             let t_g = self.config.params.grid_origin_tdb_s;
             if self.ring.index_at_rel(t_common, t_g).is_ok() {
-                let ctx = make_context(&self.config, &self.ring, self.prs_factor, self.epoch);
+                let ctx = make_context(
+                    &self.config,
+                    &self.ring,
+                    self.prs_factor,
+                    self.epoch,
+                    self.work.as_ref(),
+                );
                 check_contact_at(&ctx, &mut self.scratch[0], &mut self.particles[i], t_common)?;
             }
             // R-2 b : des propriétés posées à l'état commun peuvent la placer sous `a_fluide`.
@@ -149,7 +155,13 @@ impl TestMassPropagator {
                 ))
             })?;
         let rec = &span.records[i];
-        let ctx = make_context(&self.config, &self.ring, self.prs_factor, self.epoch);
+        let ctx = make_context(
+            &self.config,
+            &self.ring,
+            self.prs_factor,
+            self.epoch,
+            self.work.as_ref(),
+        );
         let mut retro = Retro {
             contact: None,
             entries: Vec::new(),

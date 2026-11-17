@@ -32,7 +32,7 @@ use pandora_scenario::{
 use crate::error::WorldError;
 use crate::event_status::{EventStatus, SkipReason};
 use crate::region::codec::{KNOWN_CODECS, decode_snapshot};
-use crate::region::{PropagatorSnapshot, RebuildContext};
+use crate::region::{PropagatorSnapshot, RebuildContext, ReplayBudget};
 use crate::snapshots::WorldSnapshot;
 use crate::solar_build::SolarBuild;
 use crate::time::{RANGE_MAX_TDB_S, RANGE_MIN_TDB_S, check_range_tdb_s};
@@ -571,6 +571,8 @@ fn slots_of(
             .map(|c| c.id())
             .collect(),
     };
+    // UN budget de rejeu par chargement de fichier, partagé par toutes les sections (`region/nbody_replay.rs`).
+    let budget = ReplayBudget::for_file_load();
     let mut slots = Vec::with_capacity(h.regions.len());
     for ((region, locals), (entry, bytes)) in h
         .regions
@@ -579,7 +581,7 @@ fn slots_of(
         .zip(h.sections.iter().zip(&file.sections))
     {
         let snapshot: Box<dyn PropagatorSnapshot> =
-            decode_snapshot(&entry.codec, entry.codec_version, bytes)?;
+            decode_snapshot(&entry.codec, entry.codec_version, bytes, &budget)?;
         if snapshot.fidelity() != Some(region.fidelity) {
             return Err(WorldError::SaveMismatch { what: "regions" });
         }

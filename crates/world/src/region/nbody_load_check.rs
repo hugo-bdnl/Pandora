@@ -146,9 +146,10 @@ mod tests {
 
     use super::NBodySnapshot;
     use crate::region::RegionPropagator;
-    use crate::region::nbody::{
-        NBodyRegion, RESTORE_REPLAY_MAX_PAIR_EVALS, default_step_params, replay_step_cost,
+    use crate::region::nbody::replay::{
+        RESTORE_REPLAY_MAX_PAIR_EVALS, ReplayBudget, replay_step_cost, replay_substep_cost,
     };
+    use crate::region::nbody::{NBodyRegion, default_step_params};
     use crate::world::{RegionBody, RegionBuild};
 
     /// Délai de refus exigé (ADR-0027, EF-31b : un fichier refusé ne fige pas l'application).
@@ -242,7 +243,11 @@ mod tests {
         Ias15Config::decode(&mut cursor).unwrap();
         let at = bytes.len() - cursor.remaining() + 8;
         bytes[at..at + 8].copy_from_slice(&eps.to_le_bytes());
-        NBodySnapshot::<Ias15>::decode_ias15(&mut ByteReader::new(&bytes)).expect("décodage")
+        NBodySnapshot::<Ias15>::decode_ias15(
+            &mut ByteReader::new(&bytes),
+            &ReplayBudget::for_file_load(),
+        )
+        .expect("décodage")
     }
 
     /// Restaure `snapshot` dans une région neuve de `n_massive` corps, sur un fil : `Some(message)` du refus, ou `None`
@@ -269,16 +274,71 @@ mod tests {
     }
 
     /// N du jeu complet du produit (démo `--set full`, mesuré sur `data/saves/demo-meteor-moon.pandora-save` : 14 corps
-    /// massifs) et pas du pire bloc légitime (lune rasante autour de la Terre, 19 500 pas par bloc de 32 j).
+    /// massifs), pas du pire bloc légitime (lune rasante autour de la Terre, 19 500 pas par bloc de 32 j) et rejeu des
+    /// 10 000 masses-tests de ce jeu (783 400 unités, mesuré par `n3_...` ci-dessous ; 513 500 à 524 100 aux douze autres
+    /// dates de 8 j en 8 j jusqu'à +96 j).
     const PRODUCT_MASSIVE_BODIES: usize = 14;
     const WORST_LEGITIMATE_STEPS_PER_BLOCK: u64 = 19_500;
+    const FULL_SET_TEST_MASS_UNITS: u64 = 783_400;
 
-    /// Un monde légitime n'est jamais refusé : au N du produit le budget laisse au moins 2,5 fois le pire bloc connu.
+    /// Un monde légitime n'est jamais refusé : au N du produit le budget laisse au moins 2,5 fois le pire bloc connu
+    /// (ses pas massifs, plus le rejeu des masses-tests du jeu complet dans le même fichier).
     #[test]
     fn n2_the_budget_keeps_a_margin_over_the_worst_legitimate_block() {
-        let steps = RESTORE_REPLAY_MAX_PAIR_EVALS / replay_step_cost(PRODUCT_MASSIVE_BODIES);
-        let margin = steps as f64 / WORST_LEGITIMATE_STEPS_PER_BLOCK as f64;
-        assert!(margin >= 2.5, "{steps} pas permis, marge {margin}");
+        let worst_units = WORST_LEGITIMATE_STEPS_PER_BLOCK
+            * replay_step_cost(PRODUCT_MASSIVE_BODIES)
+            + FULL_SET_TEST_MASS_UNITS;
+        let margin = RESTORE_REPLAY_MAX_PAIR_EVALS as f64 / worst_units as f64;
+        assert!(margin >= 2.5, "{worst_units} unités, marge {margin}");
+    }
+
+    /// Une tentative de sous-pas de masse-test coûte plus avec plus de corps massifs, et le budget en laisse d'autant
+    /// moins : 14 corps (produit) et 300 corps.
+    #[test]
+    fn n3_the_substep_cost_grows_with_the_massive_body_count() {
+        let costs: Vec<u64> = [1, 2, 14, 120, 300]
+            .into_iter()
+            .map(replay_substep_cost)
+            .collect();
+        assert!(costs.windows(2).all(|w| w[0] < w[1]), "{costs:?}");
+        assert_eq!(replay_substep_cost(14), 12 + 14 + 7);
+    }
+
+    /// Partie de démo livrée (jeu complet, 14 corps massifs, 10 000 masses-tests) : son rejeu consomme au plus
+    /// [`FULL_SET_TEST_MASS_UNITS`] (la valeur mesurée du calibrage ; un changement de coût la dépasserait) et laisse la
+    /// marge de 2,5 sur le pire bloc légitime. Fichier généré hors git : sans lui, le test ne joue pas.
+    #[test]
+    fn n3_the_full_demo_replay_stays_inside_the_calibration() {
+        use crate::region::RebuildContext;
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../data/saves/demo-meteor-moon.pandora-save");
+        let Ok(file) = pandora_scenario::save::read_save(&path) else {
+            eprintln!("n3 : partie de démo absente, mesure non jouée");
+            return;
+        };
+        let budget = ReplayBudget::for_file_load();
+        let snapshot =
+            NBodySnapshot::<Ias15>::decode_ias15(&mut ByteReader::new(&file.sections[0]), &budget)
+                .expect("section de la partie de démo");
+        let ctx = RebuildContext {
+            shards: 1,
+            test_mass_categories: Vec::new(),
+        };
+        snapshot.instantiate_region(&ctx).expect("rejeu de la démo");
+        let used = RESTORE_REPLAY_MAX_PAIR_EVALS - budget.remaining_units();
+        assert_eq!(snapshot.massive_template().len(), PRODUCT_MASSIVE_BODIES);
+        assert!(
+            snapshot.test_masses.final_len() > 1_000,
+            "jeu complet attendu : {} masses-tests",
+            snapshot.test_masses.final_len()
+        );
+        assert!(
+            used <= FULL_SET_TEST_MASS_UNITS,
+            "{used} unités consommées pour {FULL_SET_TEST_MASS_UNITS} calibrées"
+        );
+        eprintln!(
+            "n3 : rejeu de la démo complète = {used} unités sur {RESTORE_REPLAY_MAX_PAIR_EVALS}"
+        );
     }
 
     /// Le coût d'un pas croît avec N : le même budget permet d'autant moins de pas que la région est grande.

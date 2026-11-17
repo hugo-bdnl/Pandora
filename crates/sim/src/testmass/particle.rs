@@ -31,6 +31,7 @@ use super::contact::{
     detect_tidal_entries, freeze, freeze_in_place, scan_encounters,
 };
 use super::ring::{PolynomialRing, eval_body, eval_body_position};
+use super::work_meter::WorkMeter;
 
 /// Nombre de `f64` d'un enregistrement de sous-pas : `t0, dt, x0 (3), v0 (3), a0 (3), b (21)`.
 pub const RECORD_STRIDE: usize = 32;
@@ -215,6 +216,8 @@ pub struct StepContext<'a> {
     pub shared_level_max: u32,
     /// Changé à chaque modification de l'anneau ou début de propagation : invalide le cache des tables.
     pub epoch: u64,
+    /// Compteur de travail d'un chargement de fichier (`work_meter.rs`) ; `None` : aucune limite, aucun bit changé.
+    pub work: Option<&'a WorkMeter>,
 }
 
 /// Remplit `table` avec l'état massif aux 8 nœuds du sous-pas `[t_start, t_start + dt]` (temps relatifs à `t_g`).
@@ -679,6 +682,10 @@ pub fn propagate_particle(
         Direction::Backward => t > t_end_rel_s,
     };
     while running(t) {
+        // Une tentative de sous-pas, acceptée ou rejetée ; sans limite posée, rien n'est lu ni écrit.
+        if let Some(work) = ctx.work {
+            work.charge_substep()?;
+        }
         let scan = scan_encounters(ctx, p, t, &mut scratch.candidates)?;
         if let (true, Some(body)) = (forward, scan.contact_body) {
             freeze_in_place(p, t, body);
