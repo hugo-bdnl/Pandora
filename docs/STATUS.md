@@ -38,7 +38,7 @@ Aucun lot ouvert. Mesures officielles U4 au repos avec `PANDORA_MACHINE` : à la
 
 ## Prochains lots
 
-- Q2 (recette hors performance, qa-engineer), puis Q3 (campagne de performance), D1 ; R3s (D68) (ergonomie : lignes SUIVIS « caméra » et « U4 démo »).
+- Q2 (recette hors performance, qa-engineer), puis Q3 (campagne de performance), puis D1 (ergonomie : lignes SUIVIS « caméra » et « U4 démo ») ; R3s (D68).
 - Fusion dans `main` : feu vert owner à chaque fois, commit écrasé.
 
 ## En attente owner
