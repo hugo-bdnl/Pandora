@@ -82,6 +82,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D83 | 2026-11-15 | Démo EF-30 (météore sur la Lune) | Une partie de démo est chargée, puis le météore est tiré en direct (apparition, impact, rapport) | Option recommandée retenue |
 | D84 | 2026-11-15 | Archivage de la vidéo CA-46 | Jointe à une release GitHub, hors git ; empreinte SHA-256 versionnée | Option recommandée retenue |
 | D85 | 2026-11-15 | Choix du fichier à ouvrir ou enregistrer | Boîte native Windows via `rfd` (MIT) | Option recommandée retenue |
+| D86 | 2026-11-18 | Effets visuels d'un impact (éclair, éjectas, cratère au sol) | Aucun en E1.1 : attendre l'étape 4 (surfaces), comme prévu (D39) ; un météore de 20 m reste invisible à l'échelle de la Lune, c'est attendu | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

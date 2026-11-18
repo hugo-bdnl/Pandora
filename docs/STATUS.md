@@ -6,7 +6,7 @@ _Mis à jour : 2026-11-18 (U4 : contrôle à l'écran fait, 2 défauts corrigés
 
 **E1.1 : système solaire natif (Rust + wgpu)**, fusionnée dans `main` le 2026-11-15 (commit écrasé `e8b2db6`, feu vert owner ;
 historique détaillé sur `origin/feat/e1.1-systeme-solaire`). Branche de travail : `feat/e1.1-suite`. Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions owner : `docs/00-cadrage/decisions-owner.md`
-(D85 dernière). Preuves par lot : messages de commit et `measurements/`.
+(D86 dernière). Preuves par lot : messages de commit et `measurements/`.
 
 ## Cap
 
@@ -47,7 +47,7 @@ verte, partie 7,9 Mo, chargement 0,08 s, démo e5 ×3 et e6 verts, tests de repr
 
 ## En attente owner
 
-Effets visuels d'un impact (éclair, éjectas) absents en E1.1 : lot à décider (présenté le 2026-11-18).
+Aucune décision en attente.
 
 ## Suivis
 
