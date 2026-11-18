@@ -84,6 +84,10 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D85 | 2026-11-15 | Choix du fichier à ouvrir ou enregistrer | Boîte native Windows via `rfd` (MIT) | Option recommandée retenue |
 | D86 | 2026-11-18 | Effets visuels d'un impact (éclair, éjectas, cratère au sol) | Aucun en E1.1 : attendre l'étape 4 (surfaces), comme prévu (D39) ; un météore de 20 m reste invisible à l'échelle de la Lune, c'est attendu | Option recommandée retenue |
 | D87 | 2026-11-18 | Validation de CA-46 (vidéo de la démo, U4) et fusion d'U4 dans `main` | CA-46 validé (8 points OK, vidéo `ca46-demo-meteor-moon-4707a57.mp4`, SHA-256 `1dff9800…c98a`) ; contrôle à l'écran 8/8 ; fusion écrasée accordée | Choix owner |
+| D88 | 2026-11-18 | Outil de couverture de code (CA-02, point P-2 de la spec 003) | Installation de `cargo-llvm-cov` (MIT / Apache-2.0) et du composant `llvm-tools-preview` ; complète la liste d'outillage de D29 | Option recommandée retenue |
+| D89 | 2026-11-18 | CA-07 (relevé agents par lot, tenu seulement pour P1) | Écart accepté pour E1.1, consigné dans la recette Q2 ; relevé tenu automatiquement à partir d'E1.2 | Option recommandée retenue |
+| D90 | 2026-11-18 | CA-06 (tableau de reprise du prototype, absent) | Tableau reconstruit en Q2 accepté ; la revue des fichiers portés est celle de la passe `reviewer` de chaque lot | Option recommandée retenue |
+| D91 | 2026-11-18 | CA-61, banc B4 (qualité de compression des textures) | Mesure SSIM implémentée par le projet (aucun nouvel outil) entre chaque KTX2 livrée et son original ; seuil proposé par render-dev, validé par l'owner avant Q3 | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

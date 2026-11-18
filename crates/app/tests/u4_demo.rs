@@ -169,10 +169,11 @@ fn play(fx: &Fixture, host: &HostHandle, game: &Path) -> Played {
     let mut flew_at: Option<usize> = None;
     let started = Instant::now();
 
-    // Le clic sur « Démo » : l'interface démarre le directeur, `app` charge la partie.
+    // Le clic sur « Démo » : l'interface démarre le directeur, `app` charge la partie. Comme dans le produit, le
+    // directeur voit une image avant le chargement (il y retient les notices déjà présentes) : l'ordre de chargement
+    // part à la fin de l'image 0. Un chargement lancé avant l'image 0 pouvait finir avant elle (clone propre,
+    // disque chaud) et sa notice `GameLoaded` être prise pour une notice antérieure : le directeur restait en attente.
     interface.play_demo();
-    host.send(HostCommand::LoadGame(game.to_path_buf()))
-        .expect("chargement");
 
     for frame in 0.. {
         assert!(
@@ -274,6 +275,10 @@ fn play(fx: &Fixture, host: &HostHandle, game: &Path) -> Played {
             }
             played.commands.push((frame, command));
         }
+        if frame == 0 {
+            host.send(HostCommand::LoadGame(game.to_path_buf()))
+                .expect("chargement");
+        }
         if !interface.demo_running() {
             // L'arrêt de l'horloge à l'impact est celui de l'hôte : relu après les dernières commandes.
             wait_until("horloge en pause", || host.clock().is_paused());
@@ -317,7 +322,18 @@ fn assert_rendered(report: &Report, fx: &Fixture, host: &HostHandle, event: Even
 
 fn check(fx: &Fixture, host: &HostHandle, played: &Played) {
     // Rien d'autre que les commandes du directeur, la pause à l'impact et la sélection périmée de l'interface.
-    let kinds: Vec<&UiCommand> = played.commands.iter().map(|(_, c)| c).collect();
+    let mut kinds: Vec<&UiCommand> = played.commands.iter().map(|(_, c)| c).collect();
+    // `Select(None)` de la sélection périmée : émis seulement si l'hôte a déjà publié la disparition du météore à
+    // l'image de la pause (course entre le fil de simulation et l'image, selon la machine). Facultatif ; la Lune est
+    // sélectionnée juste après dans les deux cas.
+    if let Some(pause) = kinds
+        .iter()
+        .position(|c| matches!(c, UiCommand::Pause(true)))
+        && pause > 0
+        && matches!(kinds[pause - 1], UiCommand::Select(None))
+    {
+        kinds.remove(pause - 1);
+    }
     let [
         UiCommand::Select(None),
         UiCommand::FlyTo(fly),
@@ -326,8 +342,7 @@ fn check(fx: &Fixture, host: &HostHandle, played: &Played) {
         UiCommand::Pause(false),
         UiCommand::Select(Some(Selection::Object(created))),
         UiCommand::SetWarp(last),
-        // À l'impact, le météore quitte la vue : l'interface retire sa sélection (EF-20) et met le temps en pause.
-        UiCommand::Select(None),
+        // À l'impact, l'interface met le temps en pause (et retire la sélection du météore disparu : retirée plus haut).
         UiCommand::Pause(true),
         UiCommand::Select(Some(Selection::Object(end))),
     ] = kinds.as_slice()

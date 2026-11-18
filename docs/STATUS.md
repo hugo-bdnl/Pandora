@@ -1,12 +1,12 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-18 (W1 clos : registre des licences et crédits complets, contrôle ENF-14 automatique)_
+_Mis à jour : 2026-11-18 (Q2 : recette faite, 46 PASS ; reste banc B4 de CA-61 avant Q3)_
 
 ## Phase
 
 **E1.1 : système solaire natif (Rust + wgpu)**, fusionnée dans `main` le 2026-11-15 (commit écrasé `e8b2db6`, historique
 sur `origin/feat/e1.1-systeme-solaire`), puis U4 le 2026-11-18 (commit écrasé, historique sur `origin/feat/e1.1-suite`). Branche de travail : `feat/e1.1-suite`. Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions owner : `docs/00-cadrage/decisions-owner.md`
-(D87 dernière). Preuves par lot : messages de commit et `measurements/`.
+(D91 dernière). Preuves par lot : messages de commit et `measurements/`.
 
 ## Cap
 
@@ -30,15 +30,20 @@ T-E1 à T-E4b ; R1, R2 (CA-60) ; Q4 ; CA-26 ; U1 (caméra), U2 (interface).
 - **W1** (registre `assets/LICENSES.md` réécrit, aussi écran de crédits : tous les assets et données livrés ;
   contrôle automatique ENF-14 / CA-04 `crates/lab/tests/enf14_licences.rs`), 2026-11-18. Revue `reviewer` : 1 majeur
   (clone neuf sans jeu complet de masses-tests) corrigé.
+- **Q2** (recette hors performance sur clone propre, `measurements/q2/README.md`), 2026-11-18 : 56 CA, 46 PASS, CA-07
+  écart accepté (D89), CA-06 accepté (D90), 6 en Q3, CA-71 en D1. Corrigés : course du test de démo e5, tests des
+  anneaux sans KTX2. Couverture (D88) : sim 91,6 %, events 87,9 %, coords 97,0 %, procgen 100 %. CA-24 relu.
 - Barrière 1877/1877, clippy ×2, fmt.
 
 ## En cours
 
-Aucun lot ouvert. Mesures officielles U4 au repos avec `PANDORA_MACHINE` : à la release.
+- **CA-61, banc B4** (D91, render-dev) : SSIM de chaque KTX2 livrée contre son original, seuil à valider par l'owner avant Q3.
+- CA-86 volet T : dossier portable (`make_portable.py`) à construire sur l'arbre complet (le clone n'a pas le jeu complet).
+- Mesures officielles U4 au repos avec `PANDORA_MACHINE` : en Q3.
 
 ## Prochains lots
 
-- Q2 (recette hors performance, qa-engineer), puis Q3 (campagne de performance), puis D1 (ergonomie : lignes SUIVIS « caméra » et « U4 démo ») ; R3s (D68).
+- Q3 (campagne de performance), puis D1 (ergonomie : lignes SUIVIS « caméra » et « U4 démo ») ; R3s (D68).
 - Fusion dans `main` : feu vert owner à chaque fois, commit écrasé.
 
 ## En attente owner
