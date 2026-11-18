@@ -83,6 +83,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D84 | 2026-11-15 | Archivage de la vidéo CA-46 | Jointe à une release GitHub, hors git ; empreinte SHA-256 versionnée | Option recommandée retenue |
 | D85 | 2026-11-15 | Choix du fichier à ouvrir ou enregistrer | Boîte native Windows via `rfd` (MIT) | Option recommandée retenue |
 | D86 | 2026-11-18 | Effets visuels d'un impact (éclair, éjectas, cratère au sol) | Aucun en E1.1 : attendre l'étape 4 (surfaces), comme prévu (D39) ; un météore de 20 m reste invisible à l'échelle de la Lune, c'est attendu | Option recommandée retenue |
+| D87 | 2026-11-18 | Validation de CA-46 (vidéo de la démo, U4) et fusion d'U4 dans `main` | CA-46 validé (8 points OK, vidéo `ca46-demo-meteor-moon-4707a57.mp4`, SHA-256 `1dff9800…c98a`) ; contrôle à l'écran 8/8 ; fusion écrasée accordée | Choix owner |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
