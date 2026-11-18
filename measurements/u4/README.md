@@ -55,18 +55,18 @@ et `measurements/u3/` a été restauré à l'état versionné.
 
 ## Contrôle à l'écran (§ 6.3) : à remplir avec l'owner
 
-Date, build (commit, release), taille de la fenêtre, langue : _à remplir_.
+2026-11-18, owner, PC fixe (machine de référence), build release de `2b7d5e6`, client 1920 x 1080 (`PANDORA_MEASURE_SIZE`). Point 2 à revoir sur le build de `4707a57`.
 
 | # | Point | Résultat | Capture / note |
 |---|---|---|---|
-| 1 | Enregistrer : boîte au premier plan, `user/saves/`, nom proposé, `essai.pandora-save`, écrasement (E8), rendu qui continue, fenêtre principale sans clic | | |
-| 2 | Masse de la Terre modifiée, tir sur la Lune, enregistrement avant l'impact, saut confirmé, chargement : date, badge « modifié », cadrage, aucun rejeu ; impact ensuite ; badge « historique » sans « Annuler » ; tir annulable | | |
-| 3 | Idem avec « Exporter le scénario… » puis « Importer un scénario… » : barre de rejeu, événements annulables | | |
-| 4 | Enregistrer dans `data/` : refus traduit, aucun fichier | | |
-| 5 | Partie tronquée, partie de 33 Mo, scénario de version 99 : notice traduite, détail, rien ne bouge | | |
-| 6 | Événement non enregistré : « Charger une partie… » demande confirmation ; « Annuler » ne fait rien | | |
-| 7 | Démo en FR puis en EN ; interruption à la barre d'espace à l'étape 2 : le directeur s'arrête | | |
-| 8 | Rapport et bandeau pendant la démo : recouvrements éventuels (ligne SUIVIS « U3 écran ») | | |
+| 1 | Enregistrer : boîte au premier plan, `user/saves/`, nom proposé, `essai.pandora-save`, écrasement (E8), rendu qui continue, fenêtre principale sans clic | OK (owner) | |
+| 2 | Masse de la Terre modifiée, tir sur la Lune, enregistrement avant l'impact, saut confirmé, chargement : date, badge « modifié », cadrage, aucun rejeu ; impact ensuite ; badge « historique » sans « Annuler » ; tir annulable | Partiel : chargement conforme ; Terre sans texture après baisse de masse (atmosphère à rayon fixe), corrigé en `4707a57`, à revoir | |
+| 3 | Idem avec « Exporter le scénario… » puis « Importer un scénario… » : barre de rejeu, événements annulables | OK (owner) | |
+| 4 | Enregistrer dans `data/` : refus traduit, aucun fichier | OK (owner) | |
+| 5 | Partie tronquée, partie de 33 Mo, scénario de version 99 : notice traduite, détail, rien ne bouge | OK (owner) | |
+| 6 | Événement non enregistré : « Charger une partie… » demande confirmation ; « Annuler » ne fait rien | OK (owner) | |
+| 7 | Démo en FR puis en EN ; interruption à la barre d'espace à l'étape 2 : le directeur s'arrête | OK (owner) | |
+| 8 | Rapport et bandeau pendant la démo : recouvrements éventuels (ligne SUIVIS « U3 écran ») | OK (owner), aucun recouvrement signalé | |
 
 ## Grille CA-46 (§ 6.1, volet D) : à remplir avec l'owner
 
