@@ -151,9 +151,9 @@ pub struct AdvanceReport {
     pub skipped: Vec<(EventId, SkipReason)>,
 }
 
-/// Un objet échantillonné : point (masse-test) ou corps dessiné.
+/// Un objet échantillonné : point (masse-test, avec son échantillon d'objet si un événement l'a créée) ou corps dessiné.
 enum Sampled {
-    Point(UniversePos),
+    Point(UniversePos, Option<ObjectSample>),
     Body(ObjectSample),
 }
 
@@ -674,7 +674,10 @@ impl World {
                 continue;
             }
             match self.sample_object(object, t_tdb_s) {
-                Ok(Sampled::Point(position)) => out.test_mass_positions.push(position),
+                Ok(Sampled::Point(position, created)) => {
+                    out.test_mass_positions.push(position);
+                    out.objects.extend(created);
+                }
                 Ok(Sampled::Body(sample)) => out.objects.push(sample),
                 Err(e) => {
                     omitted.push((object.id, e));
@@ -700,14 +703,17 @@ impl World {
             .categories
             .get(&object.category)
             .ok_or_else(|| model_error(ModelError::UnknownCategory(object.category.clone())))?;
-        if category.dynamics_role() == DynamicsRole::TestMass {
-            return Ok(Sampled::Point(position));
+        let is_test_mass = category.dynamics_role() == DynamicsRole::TestMass;
+        // Une masse-test créée par un événement est aussi un objet de l'image (marqueur EF-11, sélection par clic) ;
+        // celles du jeu de données restent de simples points (aucune allocation par objet).
+        if is_test_mass && !self.creations.contains_key(&object.id) {
+            return Ok(Sampled::Point(position, None));
         }
         let radius_m = object
             .properties
             .get(&pandora_model::PropertyKey::new(keys::RADIUS))
             .map_or(0.0, |q| q.value_si);
-        Ok(Sampled::Body(ObjectSample {
+        let sample = ObjectSample {
             id: object.id,
             position,
             radius_m,
@@ -715,7 +721,12 @@ impl World {
             category: object.category.clone(),
             horizons_id: object.horizons_id.clone(),
             hint: category.render_hint(object),
-        }))
+        };
+        Ok(if is_test_mass {
+            Sampled::Point(position, Some(sample))
+        } else {
+            Sampled::Body(sample)
+        })
     }
 
     /// Hachage d'une région : niveau, origine, primaire, objets et état du propagateur (ENF-22 : deux mondes dont

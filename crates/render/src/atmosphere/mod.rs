@@ -88,6 +88,29 @@ pub fn def_for(key: &str) -> Option<&'static AtmosphereDef> {
     (key == EARTH.key).then_some(&EARTH)
 }
 
+/// Écart relatif sous lequel le rayon du corps est le rayon nominal de la coquille : le jeu de données donne 6 371 008,4 m
+/// pour la Terre (UAI, rayon moyen) et la coquille 6 371,0 km (NSSDC, volumétrique), soit 1,3e-6 d'écart, deux sources
+/// du même rayon. Une masse modifiée déplace le rayon de plusieurs ordres de grandeur de plus (1 % de masse : 3e-3).
+const NOMINAL_RADIUS_TOLERANCE: f64 = 1.0e-5;
+
+/// Échelle de la coquille (mètres par kilomètre de `def`) d'un corps de rayon `body_radius_m` dessiné au rayon
+/// `displayed_m` (échelle d'affichage comprise). La coquille (sol, sommet, hauteurs d'échelle) est à rayon fixe : elle doit
+/// suivre le rayon DESSINÉ. Rapportée au rayon du corps (ancien calcul : `displayed / body_radius`), elle ne retenait que le
+/// facteur d'affichage : un corps de masse réduite (rayon sous celui de `def`) gardait un sol de coquille plus grand que
+/// sa sphère, `h = r - ground_radius` devenait négatif, la densité divergeait et le voile de Rayleigh couvrait le disque.
+/// Au rayon nominal (à `NOMINAL_RADIUS_TOLERANCE` près) le rapport reste celui du corps : la passe de référence de la
+/// Terre est inchangée. `None` si le rayon dessiné n'est pas fini et > 0.
+fn shell_scale(def: &AtmosphereDef, body_radius_m: f64, displayed_m: f64) -> Option<f64> {
+    let nominal_m = f64::from(def.ground_radius_km) * 1000.0;
+    let anchor_m = if (body_radius_m / nominal_m - 1.0).abs() <= NOMINAL_RADIUS_TOLERANCE {
+        body_radius_m
+    } else {
+        nominal_m
+    };
+    let scale = displayed_m / anchor_m;
+    (scale.is_finite() && scale > 0.0).then_some(scale)
+}
+
 /// Miroir du `struct Atmosphere` de `common.wgsl` (96 octets).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
@@ -673,7 +696,9 @@ impl RenderPass for AtmospherePass {
             };
             let center = to_view * UniversePos::delta_m(f.camera.position, body.position);
             let displayed = displayed_radius_m(body.radius_m, f.radius_scale, center.length());
-            let scale = displayed / body.radius_m.max(1.0);
+            let Some(scale) = shell_scale(def, body.radius_m, displayed) else {
+                continue;
+            };
             let top_m = f64::from(def.top_radius_km) * 1000.0 * scale;
             let Some(scissor) = sphere_footprint(center, top_m, tan_half, self.size_px) else {
                 continue;
@@ -867,6 +892,41 @@ mod tests {
         assert!((EARTH.top_radius_km - EARTH.ground_radius_km - 100.0).abs() < 1e-6);
         // Mie : extinction = diffusion + absorption (0,000 444 km⁻¹, relevé de Hillaire).
         const { assert!(EARTH.mie_extinction_per_km > EARTH.mie_scattering_per_km) };
+    }
+
+    /// Une Terre dessinée à 0,9 ou 1,1 fois son rayon nominal (masse modifiée, échelle agrandie) : le sol de la coquille
+    /// doit coïncider avec la sphère dessinée. Sinon, sous le rayon nominal, `h = r - ground_radius` devient négatif sur
+    /// toute la surface et le voile de Rayleigh couvre le disque.
+    #[test]
+    fn the_shell_ground_follows_the_drawn_radius_below_and_above_nominal() {
+        let nominal_m = f64::from(EARTH.ground_radius_km) * 1000.0;
+        for factor in [0.9, 1.0, 1.1] {
+            for enlarge in [1.0, 20.0] {
+                let body_m = nominal_m * factor;
+                let displayed_m = body_m * enlarge;
+                let scale = shell_scale(&EARTH, body_m, displayed_m).expect("échelle finie");
+                assert!(scale.is_finite() && scale > 0.0);
+                let ground_m = nominal_m * scale;
+                assert!(
+                    (ground_m - displayed_m).abs() <= displayed_m * 1e-12,
+                    "x{factor} agrandi x{enlarge} : sol de la coquille {ground_m} m, sphère {displayed_m} m"
+                );
+            }
+        }
+        // Rayon nominal exact, échelle réelle : identité au bit près (passe de référence de la Terre inchangée).
+        assert_eq!(shell_scale(&EARTH, nominal_m, nominal_m), Some(1.0));
+        // Rayon du jeu de données (6 371 008,4 m) : même rapport que l'ancien calcul, à l'échelle d'affichage près.
+        for enlarge in [1.0, 20.0] {
+            let data_m = 6_371_008.4;
+            assert_eq!(shell_scale(&EARTH, data_m, data_m * enlarge), Some(enlarge));
+        }
+    }
+
+    #[test]
+    fn a_degenerate_radius_never_gives_a_non_finite_or_null_scale() {
+        for displayed_m in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(shell_scale(&EARTH, 6.371e6, displayed_m), None);
+        }
     }
 
     #[test]

@@ -183,3 +183,4 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Contrôle U4 (owner) : ergonomie caméra, sans changement demandé (expliqué dans `guide-utilisateur.md` § 3) ; candidats pour D1 : recadrage à la bascule d'échelle (distance × R'/R), Orbite / Suivi sur l'objet sélectionné, double-clic = vol.
 - Contrôle U4 (owner) : aucun effet visuel d'impact en E1.1 (éclair, éjectas, cratère au sol en E4, D39) ; décision owner à présenter.
 - Guide utilisateur : 11 points « à vérifier » à l'écran avant la release (langue mémorisée, format des crans de vitesse, repère de « Direction d'arrivée », ordre du rapport d'impact, etc.) ; libellé `ui-view-exposure` sans contrôle dans le panneau Vue.
+- Marqueurs EF-11 sans libellé à l'écran (`MarkerDraw::label_px` non peint par `ui`), catalogue comme objets créés ; à poser en D1 ou au prochain lot `ui`.

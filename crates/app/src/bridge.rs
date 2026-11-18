@@ -253,6 +253,49 @@ mod tests {
         assert!(m.is_empty());
     }
 
+    /// U4 : le monde publie une masse-test créée par un événement comme objet (`objects`) ET comme point ; une masse-test
+    /// du jeu de données n'est qu'un point ; une masse fusionnée (retirée du magasin) n'est plus publiée du tout.
+    #[test]
+    fn a_created_test_mass_has_a_selectable_marker_a_dataset_one_has_none_and_a_merged_one_no_longer()
+     {
+        let created = sample_sized(7, "test_mass", 0.0, 1.5, RenderHint::Point);
+        let mut s = state(vec![created.clone()]);
+        s.test_mass_positions = vec![created.position, created.position];
+        let b = bridge(&s);
+        // Pas de sphère : la masse reste un point dans le rendu, plus un marqueur.
+        assert!(b.bodies.is_empty());
+        assert_eq!(b.points.len(), 2);
+        let m = markers(
+            &camera(),
+            [1920, 1080],
+            1.0,
+            &b.marker_sources,
+            Some(ObjectId(7)),
+        );
+        assert_eq!(
+            m.len(),
+            1,
+            "seule la masse créée a un marqueur, pas les points du jeu de données"
+        );
+        assert_eq!(m[0].position, created.position);
+        assert!(
+            m[0].selected,
+            "le clic sur le marqueur la sélectionne : orange"
+        );
+        // Fusion : l'objet n'est plus dans l'image, son marqueur disparaît.
+        let mut merged = state(Vec::new());
+        merged.test_mass_positions = vec![created.position];
+        let b = bridge(&merged);
+        let m = markers(
+            &camera(),
+            [1920, 1080],
+            1.0,
+            &b.marker_sources,
+            Some(ObjectId(7)),
+        );
+        assert!(m.is_empty());
+    }
+
     #[test]
     fn the_selected_object_has_the_selected_marker() {
         let sources = [source(1, 0.0, 1.0e3), source(2, 0.0, 1.0e3)];
