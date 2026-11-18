@@ -77,7 +77,19 @@ ligne ; code de sortie 0.
 États (`compare`, `states.py`) : `{"tTdbS": f64, "bodies": [{"id", "positionM": [x,y,z], "velocityMPerS": [..]}], "stateSha256": hex}`.
 Hachage D7 : SHA-256 des octets LE de t puis, par corps dans l'ordre de la scène, x,y,z,vx,vy,vz,GM (f64).
 
+## Campagne de performance officielle (lot Q3)
+
+```
+set PANDORA_MACHINE=<machine>        (obligatoire : refus sinon)
+python tools/q3/run_q3.py            mesures officielles -> measurements/q3/official/ ; --rehearsal : répétition non officielle ; --list : durées
+```
+
+Une seule commande enchaîne : compilations (`build`, `portable`), repos de 5 min, sonde du dossier portable, CA-81, CA-80 / 84 / 85 (scène
+de référence jouée par `tools/q3/drive.ps1`), CA-82, Tracy, `lab path`, CA-83, mesures d'U4 (CA-76, CA-72), puis `summary.md` (un verdict par
+CA). Elle réutilise `harness.apprun`, `harness.analysis`, `harness.campaign` ; `apprun.launch` a reçu `during=` (pilotage de la fenêtre
+après la première frame). Procédure complète, seuils, gestes manuels : `measurements/q3/PROTOCOLE.md`. Tests : `tools/q3/tests/`.
+
 ## Non porté du prototype (hors Q0)
 
-`q2`/`q3`/`q4`, `agents`, `indices`, `loc`, `staticchecks`, `simcli`, `physics_checks`, `procgen_oracle`, `png`, centroïdes
+`q2`/`q4` (`q3` : voir ci-dessus), `agents`, `indices`, `loc`, `staticchecks`, `simcli`, `physics_checks`, `procgen_oracle`, `png`, centroïdes
 (`jitter`, `zfight`, `stars`) et `tolerances.py` (valeurs TOL-xx du prototype, périmées) : à porter au lot qui en a besoin.
