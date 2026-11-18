@@ -73,3 +73,6 @@ measurements/**/*.stderr.txt
 
 # Fichiers de l utilisateur (parties, exports), jamais versionnés
 /user/
+
+# Vidéos de preuve (D84 : jointes à une release GitHub, hors git)
+measurements/**/*.mp4

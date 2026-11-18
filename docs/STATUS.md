@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-18 (U4 : contrôle à l'écran 8/8 ; reste la vidéo CA-46)_
+_Mis à jour : 2026-11-18 (U4 : vidéo CA-46 tournée et archivée ; reste la validation owner et la fusion)_
 
 ## Phase
 
@@ -36,7 +36,7 @@ verte, partie 7,9 Mo, chargement 0,08 s, démo e5 ×3 et e6 verts, tests de repr
 - Contrôle à l'écran (owner, 2026-11-18) : 8 points OK sur 8 (point 2 revu après correctif). Corrigé en `4707a57` (revue fusionnable) : atmosphère
   de la Terre à rayon fixe qui masquait la texture après une baisse de masse ; marqueur EF-11 des masses-tests
   créées (promis par le plan U4, absent). Guide utilisateur écrit (`docs/guide-utilisateur.md`).
-- Reste (owner, PC fixe, build release à jour) : tourner la vidéo CA-46, valider dans
+- Vidéo CA-46 tournée (owner, 64 s, 1080p60, SHA-256 dans `measurements/u4/README.md`). Reste : valider dans
   `decisions-owner.md`. Puis fusion dans `main` (feu vert owner).
 - Mesures officielles au repos avec `PANDORA_MACHINE` : à la release (refus d'une partie hostile en 0,5 à 5 s ici).
 

@@ -71,21 +71,28 @@ et `measurements/u3/` a été restauré à l'état versionné.
 ## Grille CA-46 (§ 6.1, volet D) : à remplir avec l'owner
 
 Volet T : e5 (3 PASS) et e6 (PASS), sorties ci-dessus. Volet D : préparation (partie de démo à jour, build release, client
-1920 x 1080 via `PANDORA_MEASURE_SIZE`, interface en français, Game Bar à 60 i/s, qualité élevée, audio coupé) : _à remplir_.
+1920 x 1080 via `PANDORA_MEASURE_SIZE`, interface en français, Game Bar à 60 i/s, qualité élevée, audio coupé) : fait par l'owner le 2026-11-18 sur le PC fixe, build release de `4707a57`,
+partie de démo régénérée sur ce commit, client 1920 x 1080, interface en français. Capture par Radeon ReLive (pilote AMD)
+au lieu de Game Bar, sans installation : écart sans effet sur la preuve.
 
 | # | Point | Horodatage | Constat |
 |---|---|---|---|
-| 1 | Progression, puis le monde à `DEMO_DATE` | | |
-| 2 | Vol vers la Lune | | |
-| 3 | Tir en direct, notice d'application, panneau « créé » | | |
-| 4 | Ralentissement et météore visible | | |
-| 5 | Pause à l'impact | | |
-| 6 | Rapport : énergie, TNT, cratère, régime, mentions « estimé, non simulé » | | |
-| 7 | Lune « modifiée (événement n) » | | |
-| 8 | Aucune notice d'avertissement de données ni d'autre build | | |
+| 1 | Progression, puis le monde à `DEMO_DATE` | dans la vidéo | OK (owner) |
+| 2 | Vol vers la Lune | dans la vidéo | OK (owner) |
+| 3 | Tir en direct, notice d'application, panneau « créé » | dans la vidéo | OK (owner) |
+| 4 | Ralentissement et météore visible | dans la vidéo | OK (owner) |
+| 5 | Pause à l'impact | dans la vidéo | OK (owner) |
+| 6 | Rapport : énergie, TNT, cratère, régime, mentions « estimé, non simulé » | dans la vidéo | OK (owner) |
+| 7 | Lune « modifiée (événement n) » | dans la vidéo | OK (owner) |
+| 8 | Aucune notice d'avertissement de données ni d'autre build | dans la vidéo | OK (owner) |
 
-Archive : `ca46-demo-meteor-moon-<commit>.mp4` (hors git), SHA-256, durée, résolution, taille, commit, lien de la release :
-_à remplir_. Validation de l'owner dans `decisions-owner.md` : _en attente_.
+Remarque de l'owner : aucun libellé d'étape vu pendant la démo. C'est conforme au plan, qui n'en prévoit pas (§ 2.5, § 6.1) ;
+les clés `ui-demo-*` existent mais ne sont pas affichées (ligne SUIVIS).
+
+Archive : `ca46-demo-meteor-moon-4707a57.mp4` (hors git, `.gitignore` : `measurements/**/*.mp4`).
+- SHA-256 : `1dff980005875900b0a70fa0a6c853a7301576193c8d9cd011b7771dcb1ac98a`
+- Durée 64,3 s ; 1920 x 1080 ; 60 i/s (3 856 images) ; 18 577 452 octets ; commit `4707a57`.
+- Lien de la release : _à la fusion_. Validation de l'owner dans `decisions-owner.md` : _en attente_.
 
 ## § 10 du plan : écarts à la livraison
 
