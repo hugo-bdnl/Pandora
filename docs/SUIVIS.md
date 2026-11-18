@@ -184,3 +184,4 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Contrôle U4 (owner) : aucun effet visuel d'impact en E1.1 (éclair, éjectas, cratère au sol en E4, D39) ; décision owner à présenter.
 - Guide utilisateur : 11 points « à vérifier » à l'écran avant la release (langue mémorisée, format des crans de vitesse, repère de « Direction d'arrivée », ordre du rapport d'impact, etc.) ; libellé `ui-view-exposure` sans contrôle dans le panneau Vue.
 - Marqueurs EF-11 sans libellé à l'écran (`MarkerDraw::label_px` non peint par `ui`), catalogue comme objets créés ; à poser en D1 ou au prochain lot `ui`.
+- Revue 4707a57 (mineurs) : test GPU b7 ne détecte pas le cas ×1,1 (vérifier le halo hors du limbe) ; pas de test monde du marqueur d'une masse créée après retrait et rechargement (prolonger q9) ; un marqueur devant un disque résolu n'est pas sélectionnable au clic (priorité du disque dans `pick.rs:97`), gênant pour un météore en approche finale.
