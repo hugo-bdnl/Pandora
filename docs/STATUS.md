@@ -37,7 +37,7 @@ T-E1 à T-E4b ; R1, R2 (CA-60) ; Q4 ; CA-26 ; U1 (caméra), U2 (interface).
 
 ## En cours
 
-- **CA-61, banc B4** (D91, render-dev) : SSIM de chaque KTX2 livrée contre son original, seuil à valider par l'owner avant Q3.
+- **CA-61, banc B4** (D91) : mesuré (`measurements/ca61-b4/`, revue fusionnable) ; SSIM 0,983 à 0,999. Seuil proposé (0,98 global, 0,95 tuile) en attente de l'owner.
 - CA-86 volet T : dossier portable (`make_portable.py`) à construire sur l'arbre complet (le clone n'a pas le jeu complet).
 - Mesures officielles U4 au repos avec `PANDORA_MACHINE` : en Q3.
 
@@ -48,7 +48,7 @@ T-E1 à T-E4b ; R1, R2 (CA-60) ; Q4 ; CA-26 ; U1 (caméra), U2 (interface).
 
 ## En attente owner
 
-Aucune décision en attente.
+Seuil de CA-61 B4 (A : 0,98 / 0,95 avec contrôle à l'œil en D1 ; B : seuil couleur, Terre à réencoder) ; B4 limité à la compression.
 
 ## Suivis
 
