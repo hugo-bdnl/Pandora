@@ -92,7 +92,7 @@ les clés `ui-demo-*` existent mais ne sont pas affichées (ligne SUIVIS).
 Archive : `ca46-demo-meteor-moon-4707a57.mp4` (hors git, `.gitignore` : `measurements/**/*.mp4`).
 - SHA-256 : `1dff980005875900b0a70fa0a6c853a7301576193c8d9cd011b7771dcb1ac98a`
 - Durée 64,3 s ; 1920 x 1080 ; 60 i/s (3 856 images) ; 18 577 452 octets ; commit `4707a57`.
-- Lien de la release : _à la fusion_. Validation de l'owner : D87 (2026-11-18).
+- Release : https://github.com/hugo-bdnl/Pandora/releases/tag/e1.1-u4 (fusion `0388a3a`). Validation de l'owner : D87 (2026-11-18).
 
 ## § 10 du plan : écarts à la livraison
 
