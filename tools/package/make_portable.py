@@ -22,6 +22,7 @@
 """
 from __future__ import annotations
 
+import fnmatch
 import argparse
 import hashlib
 import json
@@ -75,7 +76,10 @@ def check_no_tracy(root: Path, run: Callable[[list[str], Path], str] = _run) -> 
 
 
 def licensed_paths(lic_text: str) -> set[str]:
-    """Lignes de tableau `| `chemin` | ... | licence |` dont la dernière colonne (licence) est non vide."""
+    """Lignes de tableau `| `chemin` | ... | licence |` dont la dernière colonne (licence) est non vide.
+
+    Chemins depuis la racine du dépôt (`assets/textures/x.ktx2`), `*` permis dans un segment : convention de W1,
+    la même que le contrôle ENF-14 `crates/lab/tests/enf14_licences.rs`."""
     out = set()
     for line in lic_text.splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.lstrip().startswith("|") else []
@@ -84,11 +88,17 @@ def licensed_paths(lic_text: str) -> set[str]:
     return out
 
 
+def _matches(pattern: str, path: str) -> bool:
+    """`*` ne franchit pas `/` (même règle que le contrôle ENF-14)."""
+    pat, segs = pattern.split("/"), path.split("/")
+    return len(pat) == len(segs) and all(fnmatch.fnmatchcase(s, p) for p, s in zip(pat, segs))
+
+
 def missing_licenses(assets_dir: Path) -> list[str]:
-    """Fichiers de assets/ sans ligne de tableau (chemin relatif en `code`, séparateur /) avec licence non vide."""
+    """Fichiers de assets/ sans ligne de tableau (chemin `assets/...` en `code`, séparateur /) avec licence non vide."""
     ok = licensed_paths((assets_dir / "LICENSES.md").read_text(encoding="utf-8"))
     rels = [p.relative_to(assets_dir).as_posix() for p in sorted(assets_dir.rglob("*")) if p.is_file()]
-    return [r for r in rels if r != "LICENSES.md" and r not in ok]
+    return [r for r in rels if r != "LICENSES.md" and not any(_matches(o, "assets/" + r) for o in ok)]
 
 
 def check_no_links(folder: Path) -> None:

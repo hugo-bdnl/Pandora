@@ -48,7 +48,7 @@ class PackageCase(unittest.TestCase):
         (self.root / "assets" / "textures").mkdir(parents=True)
         (self.root / "assets" / "textures" / "a.webp").write_bytes(b"x")
         (self.root / "assets" / "LICENSES.md").write_text(
-            "| File | Content | Licence |\n|---|---|---|\n| `textures/a.webp` | tex | CC BY 4.0 |\n", encoding="utf-8")
+            "| File | Content | Licence |\n|---|---|---|\n| `assets/textures/a.webp` | tex | CC BY 4.0 |\n", encoding="utf-8")
         (self.root / "data").mkdir()
         (self.root / "data" / "sources.json").write_text("{}", encoding="utf-8")
         (self.root / "data" / "bodies").mkdir()
@@ -91,13 +91,25 @@ class PortableTest(PackageCase):
             mp.make_portable(self.root, self.out, "1.0.0", run=run, verify_full=self.noverify)
 
     def test_empty_licence_column_fails(self):   # m8
-        (self.root / "assets" / "LICENSES.md").write_text("| `textures/a.webp` | tex |  |\n", encoding="utf-8")
+        (self.root / "assets" / "LICENSES.md").write_text("| `assets/textures/a.webp` | tex |  |\n", encoding="utf-8")
         run, _ = fake_run_factory(self.root)
         with self.assertRaisesRegex(mp.PackageError, "a.webp"):
             mp.make_portable(self.root, self.out, "1.0.0", run=run, verify_full=self.noverify)
 
+    def test_glob_covers_its_segment_only(self):   # W1 : convention ENF-14
+        (self.root / "assets" / "textures" / "b.webp").write_bytes(b"y")
+        (self.root / "assets" / "LICENSES.md").write_text("| `assets/textures/*.webp` | tex | CC BY 4.0 |\n", encoding="utf-8")
+        self.assertEqual(mp.missing_licenses(self.root / "assets"), [])
+        (self.root / "assets" / "textures" / "sub").mkdir()
+        (self.root / "assets" / "textures" / "sub" / "c.webp").write_bytes(b"z")
+        self.assertEqual(mp.missing_licenses(self.root / "assets"), ["textures/sub/c.webp"])
+
+    def test_path_relative_to_assets_is_not_an_entry(self):   # W1 : chemins depuis la racine du dépôt
+        (self.root / "assets" / "LICENSES.md").write_text("| `textures/a.webp` | tex | CC BY 4.0 |\n", encoding="utf-8")
+        self.assertEqual(mp.missing_licenses(self.root / "assets"), ["textures/a.webp"])
+
     def test_path_only_mentioned_in_prose_is_not_a_licence(self):   # m8
-        (self.root / "assets" / "LICENSES.md").write_text("voir `textures/a.webp` plus bas\n", encoding="utf-8")
+        (self.root / "assets" / "LICENSES.md").write_text("voir `assets/textures/a.webp` plus bas\n", encoding="utf-8")
         run, _ = fake_run_factory(self.root)
         with self.assertRaises(mp.PackageError):
             mp.make_portable(self.root, self.out, "1.0.0", run=run, verify_full=self.noverify)

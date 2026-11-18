@@ -35,7 +35,7 @@ python tools/package/make_portable.py --version X.Y.Z --out <dossier> [--root .]
 
 Vérifie l'absence de `tracy-client` (`cargo tree -e features -p pandora-app --locked`, avec contrôle positif
 `--features profiling`), compile en release `--locked` sans profilage, copie `pandora.exe`, `data/`, `assets/`, vérifie que
-chaque fichier de `assets/` a une entrée `` `chemin` `` dans `assets/LICENSES.md` (CA-04), contrôle le contenu (aucun
+chaque fichier de `assets/` a une entrée `` `assets/chemin` `` (depuis la racine, `*` dans un segment, convention ENF-14) dans `assets/LICENSES.md` (CA-04), contrôle le contenu (aucun
 `pandora-lab`/`pandora-sim`), produit le zip. ADR-0019 : **échoue** (avant le build) si `data/sources.json`, `data/bodies/`
 `data/ephemeris/` manquent ou si `data/testmasses/full/` est absent ou diffère du manifeste versionné
 `tools/data/manifests/testmasses-full.json` (objets, années, SHA-256 de l'index et de chaque `.bin`, via

@@ -84,9 +84,8 @@ Les tests sont cités au niveau du binaire de test (`crate::binaire`) ; tous son
 | CA-83 | ENF-26 scène de charge, consigné | M | **Q3** | |
 | CA-84 | CPU de rendu ≤ 2,0 ms sur la scène de référence | M | **Q3** | |
 | CA-85 | `path` contenu complet, ≤ 0,05 ms par décade ≥ 10⁸ m | M | **Q3** | |
-| CA-86 | ENF-18 : suite verte et démo EF-30 depuis la forme distribuée (dossier portable) | T, D | **En attente** (volet T non exécutable) ; **D1** (démo) | `make_portable.py` s'arrête à l'étape 2b : `erreur: jeu complet de masses-tests absent : …\data\testmasses\full\index.json` (`make-portable.log`, idem avec `--allow-missing-data`) ; génération documentée = ~31 000 requêtes Horizons, ≈ 14 h (`tools/data/README.md`), non lancée (E3). Tests du harnais `python -m unittest discover -s tools -t tools` : 246 tests OK (1 ignoré), `tools-unittest.log` |
-
-Décompte (après correctifs et décisions du 2026-11-18) : PASS 47, Écart accepté 1 (CA-07, D89), En attente 1 (CA-86 volet T : dossier portable à construire sur l'arbre complet), D1 1 (CA-71), Q3 6 (CA-80 à CA-85). Total 56. Parties D restant pour D1 : CA-71, CA-75 (réseau coupé), CA-86 (démo).
+| CA-86 | ENF-18 : suite verte et démo EF-30 depuis la forme distribuée (dossier portable) | T, D | **PASS** (volet T) ; **D1** (démo) | `make_portable.py` s'arrête à l'étape 2b : `erreur: jeu complet de masses-tests absent : …\data\testmasses\full\index.json` (`make-portable.log`, idem avec `--allow-missing-data`) ; génération documentée = ~31 000 requêtes Horizons, ≈ 14 h (`tools/data/README.md`), non lancée (E3). Tests du harnais `python -m unittest discover -s tools -t tools` : 246 tests OK (1 ignoré), `tools-unittest.log` ; volet T fait le 2026-11-18 sur l'arbre complet (machine de référence) : `make_portable.py --version 0.0.0` code 0 (contrôle des licences aligné sur la convention W1), 243 fichiers, 947 Mo, zip 470 Mo, `pandora.exe` SHA-256 `8be4cb5f…abea` ; lancé depuis le dossier : première image, 25 s en marche, fermeture propre (`PANDORA_DONE`, stderr vide) ; barrière 1877/1877 sur la même machine |
+Décompte (après correctifs et décisions du 2026-11-18) : PASS 48 (dont CA-86 volet T), Écart accepté 1 (CA-07, D89), D1 1 (CA-71), Q3 6 (CA-80 à CA-85). Total 56. Parties D restant pour D1 : CA-71, CA-75 (réseau coupé), CA-86 (démo).
 
 ## Écarts
 
