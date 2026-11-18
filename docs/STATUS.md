@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-18 (U4 clos et fusionné dans `main`, D87)_
+_Mis à jour : 2026-11-18 (W1 clos : registre des licences et crédits complets, contrôle ENF-14 automatique)_
 
 ## Phase
 
@@ -27,7 +27,10 @@ T-E1 à T-E4b ; R1, R2 (CA-60) ; Q4 ; CA-26 ; U1 (caméra), U2 (interface).
 - **U4** (sauvegarde : partie instantanée et scénario rejouable, démo météore sur la Lune), 2026-11-18. D82 à D87,
   ADR-0027. Revue `reviewer` fusionnable (4 passes, budget de rejeu d'une partie hostile) ; contrôle à l'écran 8/8 ;
   CA-46 validé (vidéo hors git, SHA-256 versionné) ; guide utilisateur. Preuves : `measurements/u4/README.md`.
-- Barrière 1865/1865, clippy ×2, fmt.
+- **W1** (registre `assets/LICENSES.md` réécrit, aussi écran de crédits : tous les assets et données livrés ;
+  contrôle automatique ENF-14 / CA-04 `crates/lab/tests/enf14_licences.rs`), 2026-11-18. Revue `reviewer` : 1 majeur
+  (clone neuf sans jeu complet de masses-tests) corrigé.
+- Barrière 1877/1877, clippy ×2, fmt.
 
 ## En cours
 
@@ -35,7 +38,7 @@ Aucun lot ouvert. Mesures officielles U4 au repos avec `PANDORA_MACHINE` : à la
 
 ## Prochains lots
 
-- R3s (sélection des étoiles, D68), W1, Q2, Q3, D1 (ergonomie : lignes SUIVIS « caméra » et « U4 démo »).
+- Q2 (recette hors performance, qa-engineer), puis Q3 (campagne de performance), D1 ; R3s (D68) (ergonomie : lignes SUIVIS « caméra » et « U4 démo »).
 - Fusion dans `main` : feu vert owner à chaque fois, commit écrasé.
 
 ## En attente owner
