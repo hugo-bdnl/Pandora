@@ -240,6 +240,26 @@ impl CameraRig {
         }
     }
 
+    /// Caméra restaurée depuis une vue enregistrée (A-33, EF-31b). La pose est celle de `view` (assainie comme pour
+    /// `new`). Avec une cible, le mode annoncé est `Orbit { target }` et l'orbite est résolue à la première image :
+    /// la pose est conservée (distance et direction déduites d'elle). Sans cible : mode libre à la pose. L'appelant
+    /// ne passe que des cibles qui existent ; une cible absente de la première image retombe sur le corps le plus
+    /// proche (règle de `with_mode`).
+    pub fn restored(view: CameraView, target: Option<ObjectId>) -> Self {
+        let free = Self::new(view);
+        match target {
+            None => free,
+            Some(id) => Self {
+                mode: ModeState::Pending(Pending {
+                    request: PendingRequest::Mode(CameraModeRequest::Orbit),
+                    previous: Box::new(free.mode.clone()),
+                }),
+                last_target: Some(id),
+                ..free
+            },
+        }
+    }
+
     /// Retourne le nouvel état. `dt_s` : secondes **murales** depuis l'image précédente, validé et borné à
     /// [0 ; 0,1] (amendement A-1) ; `stars` : sélection d'étoiles, non utilisée avant R3.
     pub fn update(

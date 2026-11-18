@@ -3,6 +3,7 @@
 #![allow(clippy::disallowed_methods)] // hors chemin déterministe (clippy.toml)
 
 pub mod command;
+pub mod demo;
 pub mod event_index;
 pub mod events_view;
 pub mod format;
@@ -15,7 +16,7 @@ pub use event_index::EventIndex;
 pub use events_view::{
     DateInput, EventLimits, EventStatusesView, SkipView, SpawnKindView, SpawnPreset,
 };
-pub use ui::{HostNoticeView, NoticeSeverity, StarView, Ui, UiView, UtcView};
+pub use ui::{FileView, HostNoticeView, NoticeSeverity, StarView, Ui, UiView, UtcView};
 
 #[cfg(test)]
 mod tests {

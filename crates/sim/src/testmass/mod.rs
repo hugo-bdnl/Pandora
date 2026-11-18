@@ -15,15 +15,17 @@ pub mod dt_max;
 pub mod encounter;
 pub mod particle;
 pub mod propagator;
+mod propagator_codec;
 mod propagator_events;
 mod propagator_props;
 mod propagator_run;
 mod propagator_sample;
 mod propagator_snapshot;
 pub mod ring;
+pub mod work_meter;
 
 pub use contact::{ParticleContact, TestMassContact, TestMassProps};
-pub use dt_max::test_mass_dt_max_s;
+pub use dt_max::{is_test_mass_dt_max_s, test_mass_dt_max_s};
 pub use particle::{ParticleState, ShardStats};
 pub use propagator::{TestMassConfig, TestMassField, TestMassPropagator, TestMassSet};
 pub use propagator_snapshot::TestMassSnapshot;

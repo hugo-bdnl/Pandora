@@ -136,6 +136,7 @@ const TABLE: &[Row] = &[
             "clap",
             "log",
             "serde_json",
+            "rfd",
             "tracy-client",
         ],
     ),

@@ -148,7 +148,9 @@ fn world_message(e: &WorldError) -> String {
 }
 
 /// Lecture et validation du fichier ; l'erreur externe est celle des registres livrés, l'interne celle du fichier.
-fn read(path: &Path) -> Result<Result<(Scenario, Vec<ImportWarning>), ImportError>, String> {
+pub(crate) fn read(
+    path: &Path,
+) -> Result<Result<(Scenario, Vec<ImportWarning>), ImportError>, String> {
     let registries = pandora_content::builtin().map_err(|e| e.to_string())?;
     Ok(read_file(path, &registries, &limits()))
 }

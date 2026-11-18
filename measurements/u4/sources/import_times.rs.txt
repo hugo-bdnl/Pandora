@@ -1,0 +1,72 @@
+//! TEMPORAIRE (U4g § 6.4) : durées d'import et d'export d'un scénario par l'hôte réel, jeu complet.
+mod support;
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use pandora_world::{HostCommand, HostNotice};
+use support::Fixture;
+
+#[test]
+#[ignore = "mesure U4g"]
+fn zz_import_times() {
+    let fx = Fixture::load();
+    let files: Vec<(String, PathBuf)> = vec![
+        ("démo P8f (data/scenarios/demo-meteor-moon.pandora.json)".into(), fx.root.dir().join("data/scenarios/demo-meteor-moon.pandora.json")),
+        ("100 ans (1976-01-03 à 2074, 36000 j)".into(), PathBuf::from(std::env::var("CENTURY").expect("CENTURY"))),
+    ];
+    let host = fx.host(true);
+    host.set_scenario_config(pandora_app::product_file::scenario_config());
+    host.send(HostCommand::Pause(true)).unwrap();
+    std::thread::sleep(Duration::from_secs(1));
+    host.notices();
+    for (label, path) in files {
+        for run in 1..=3 {
+            let begun = Instant::now();
+            host.send(HostCommand::Import(path.clone())).unwrap();
+            let mut curve: Vec<(f64, f64)> = Vec::new();
+            let result = loop {
+                assert!(begun.elapsed() < Duration::from_secs(600), "délai");
+                let mut done = None;
+                for n in host.notices() {
+                    match n {
+                        HostNotice::Progress { replay_fraction } => curve.push((begun.elapsed().as_secs_f64(), replay_fraction)),
+                        HostNotice::Imported(_) => done = Some("Imported".to_string()),
+                        HostNotice::Rejected { key, .. } => done = Some(format!("REJETÉ {}", key.0)),
+                        _ => {}
+                    }
+                }
+                if let Some(d) = done { break d; }
+                std::thread::sleep(Duration::from_millis(2));
+            };
+            let total = begun.elapsed().as_secs_f64();
+            let picks: Vec<String> = [0.1, 0.25, 0.5, 0.75, 0.9, 1.0].iter().map(|f| {
+                curve.iter().find(|(_, p)| p >= f).map_or("-".into(), |(t, _)| format!("{:.0}%@{t:.1}s", f * 100.0))
+            }).collect();
+            println!("IMPORT | {label} | essai {run} | {result} | {total:.3} s | Progress {} | {}", curve.len(), picks.join(" "));
+        }
+        // Export : du monde importé, de `Export` à `Exported`.
+        let out = std::env::temp_dir().join(format!("zz-export-{}.pandora.json", std::process::id()));
+        for run in 1..=3 {
+            host.notices();
+            let begun = Instant::now();
+            host.send(HostCommand::Export(out.clone())).unwrap();
+            let r = loop {
+                let mut done = None;
+                for n in host.notices() {
+                    match n {
+                        HostNotice::Exported(_) => done = Some("Exported".to_string()),
+                        HostNotice::Rejected { key, .. } => done = Some(format!("REJETÉ {}", key.0)),
+                        _ => {}
+                    }
+                }
+                if let Some(d) = done { break d; }
+                assert!(begun.elapsed() < Duration::from_secs(600), "délai");
+                std::thread::sleep(Duration::from_millis(2));
+            };
+            println!("EXPORT | {label} | essai {run} | {r} | {:.3} s | {} o", begun.elapsed().as_secs_f64(), std::fs::metadata(&out).map_or(0, |m| m.len()));
+        }
+        let _ = std::fs::remove_file(&out);
+    }
+    host.stop().unwrap();
+}

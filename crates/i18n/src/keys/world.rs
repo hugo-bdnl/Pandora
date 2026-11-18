@@ -59,6 +59,18 @@ pub const PUBLISH_OBJECT_OMITTED: &str = "world-publish-object-omitted";
 /// Arguments : `cause` (clé du message de l'erreur), puis les arguments de cette erreur.
 pub const PUBLISH_FAILED: &str = "world-publish-failed";
 
+/// Réponse de l'hôte à `SaveGame` et `LoadGame` tant que U4j n'est pas livré (A-38) : aucun argument.
+pub const COMMAND_UNAVAILABLE: &str = "world-command-unavailable";
+/// Arguments : `event`. `cancel` d'un événement de clé <= `history_until` (A-40, ADR-0027 point 10).
+pub const EVENT_HISTORICAL: &str = "world-event-historical";
+/// Arguments : `what` (`locals`, `counters`, `regions` ou `test-mass-set`).
+pub const SAVE_MISMATCH: &str = "world-save-mismatch";
+/// Arguments : `object`.
+pub const SAVE_PROVENANCE: &str = "world-save-provenance";
+/// Arguments : `event`.
+pub const SAVE_SIMULATION_EVENT: &str = "world-save-simulation-event";
+pub const SAVE_HALTED: &str = "world-save-halted";
+
 pub const ALL: &[&str] = &[
     OUT_OF_RANGE,
     CHANNEL,
@@ -90,6 +102,12 @@ pub const ALL: &[&str] = &[
     EVENT_BEFORE_PRESENT,
     PUBLISH_OBJECT_OMITTED,
     PUBLISH_FAILED,
+    COMMAND_UNAVAILABLE,
+    EVENT_HISTORICAL,
+    SAVE_MISMATCH,
+    SAVE_PROVENANCE,
+    SAVE_SIMULATION_EVENT,
+    SAVE_HALTED,
 ];
 
 #[cfg(test)]
@@ -99,7 +117,7 @@ mod tests {
     #[test]
     fn keys_are_unique_and_prefixed() {
         assert!(ALL.iter().all(|k| k.starts_with("world-")));
-        assert_eq!(ALL.len(), 30);
+        assert_eq!(ALL.len(), 36);
         let mut sorted = ALL.to_vec();
         sorted.sort_unstable();
         sorted.dedup();

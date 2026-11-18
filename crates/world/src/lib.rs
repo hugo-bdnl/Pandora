@@ -19,6 +19,7 @@ mod world_events;
 mod world_fidelity;
 mod world_field;
 mod world_massive;
+mod world_save;
 mod world_scenario;
 
 pub use classify::EventClass;
@@ -33,10 +34,12 @@ pub use region::{
 pub use snapshots::{SnapshotClass, SnapshotPolicy, SnapshotStats};
 pub use solar_build::{SolarBuild, solar_initial_conditions, test_mass_object};
 pub use time::{SimClock, TimeError, UtcDateTime, tdb_s_to_utc, utc_to_tdb_s};
+pub use world::Origin;
 pub use world::{AdvanceReport, World, WorldConfig};
 pub use world_contacts::SIMULATION_SEQ_BASE;
 pub use world_events::EventsView;
 pub use world_massive::{ChangedBody, massive_warnings, warning};
+pub use world_save::{GameMeta, GameSource};
 pub use world_scenario::ScenarioMeta;
 
 #[cfg(test)]

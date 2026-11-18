@@ -282,3 +282,62 @@ ui-form-error-impact-parameter = Le paramètre d'impact doit être compris entre
 ui-form-error-impact-window = L'impact doit tomber après le départ, au plus { $span } jours plus tard.
 ui-form-error-direction-zero = La direction d'arrivée ne peut pas être nulle.
 ui-form-error-no-target = Aucun corps n'est sélectionné.
+
+# Fichiers : menu, boîtes, confirmations (U4b)
+ui-file-menu = Fichier
+ui-file-save-game = Enregistrer la partie…
+ui-file-load-game = Charger une partie…
+ui-file-export-scenario = Exporter le scénario…
+ui-file-import-scenario = Importer un scénario…
+ui-file-demo = Démonstration
+ui-file-save-game-title = Enregistrer la partie
+ui-file-load-game-title = Charger une partie
+ui-file-export-scenario-title = Exporter le scénario
+ui-file-import-scenario-title = Importer un scénario
+ui-file-filter-game = Partie Pandora (*.pandora-save)
+ui-file-filter-scenario = Scénario Pandora (*.pandora.json)
+ui-file-confirm-discard = Vos événements ont changé depuis le dernier enregistrement. Continuer et perdre ces changements ?
+ui-file-confirm-continue = Continuer
+ui-file-confirm-cancel = Annuler
+ui-file-overwrite = Le fichier { $file } existe déjà. Le remplacer ?
+ui-file-path-protected = Un fichier ne peut pas être enregistré dans le dossier { $folder } de l'application. Choisissez un autre dossier.
+ui-file-busy = Opération sur un fichier en cours…
+ui-file-demo-missing = La partie de démonstration est introuvable : elle est livrée avec l'application.
+
+# Notices de fichier (U4b)
+ui-notice-scenario-imported = Scénario { $file } importé.
+ui-notice-scenario-exported = Scénario enregistré sous { $file }.
+ui-notice-game-saved = Partie enregistrée sous { $file }.
+ui-notice-game-loaded = Partie { $file } chargée.
+ui-notice-detail = { $detail }
+
+# Démonstration (U4b)
+ui-demo-label = Démonstration
+ui-demo-loading = Chargement de la démonstration…
+ui-demo-flying = Vol vers la Lune
+ui-demo-firing = Un météore est lancé sur la Lune
+ui-demo-cruise = Le météore file vers la Lune
+ui-demo-approach = Approche finale, temps ralenti
+ui-demo-report = Rapport d'impact
+ui-demo-done = Fin de la démonstration
+
+# Historique d'une partie chargée (U4b)
+ui-event-historical = Historique
+ui-event-historical-hint = Cet événement précède la partie chargée : il reste visible mais ne peut plus être annulé.
+
+# Valeurs de l'argument « what » des refus de fichier (U4b)
+ui-what-events = événements
+ui-what-data-digests = empreintes des fichiers de données
+ui-what-generators = générateurs
+ui-what-regions = régions
+ui-what-text = longueur de texte
+ui-what-event-id = identifiant d'événement
+ui-what-event-seq = numéro de séquence d'événement
+ui-what-object-id = identifiant d'objet
+ui-what-solar-1pn = réglage de la correction relativiste
+ui-what-test-mass-set = jeu de masses-test
+ui-what-locals = objets locaux
+ui-what-counters = compteurs
+ui-what-length = longueur de section
+ui-what-digest = somme de contrôle de section
+ui-what-codec = format de section

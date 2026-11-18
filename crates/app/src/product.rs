@@ -14,7 +14,7 @@ use pandora_data::DataSet;
 use pandora_data::testmasses::{SampleFallback, TestMassSet};
 use pandora_events::Registries;
 use pandora_i18n::keys::ui as ui_keys;
-use pandora_i18n::{Catalog, Lang};
+use pandora_i18n::{Arg, Catalog, Lang};
 use pandora_model::galactic::solar_system_origin;
 use pandora_model::{MessageKey, ObjectId};
 use pandora_navigation::CameraRig;
@@ -30,13 +30,19 @@ use winit::window::Window;
 use crate::bridge::{bridge, radius_scale};
 use crate::dispatch::{CameraAction, DispatchState, TimeContext, dispatch};
 use crate::driver::DriverContext;
+use crate::file_dialog::{self, DialogKind};
 use crate::nav_input::{InputAccumulator, from_winit};
 use crate::paths;
 use crate::product_camera::{
-    held_altitude_m, nav_targets, provisional_view, shown_camera_mode, start_view, started_after,
-    warn_invalid_once,
+    held_altitude_m, nav_targets, provisional_view, restored_rig, shown_camera_mode, start_view,
+    started_after, view_state_of, warn_invalid_once,
 };
 use crate::product_events::{EventsCache, tdb_of_text};
+use crate::product_file::{
+    DEMO_GAME_PATH, FileCounters, FileFlow, LastDirs, days_since_epoch_now, dialog_kind_of,
+    file_name, file_notice_views, filter_key, is_file_command, replaces_world, scenario_config,
+    title_key,
+};
 use crate::product_ui::{
     STATE_PATIENCE, SelectedCache, progress_after, read_with_patience, utc_of,
 };
@@ -62,7 +68,20 @@ pub struct ProductSource {
     egui_ctx: egui::Context,
     egui_state: egui_winit::State,
     state: DispatchState,
-    user_dir: PathBuf,
+    /// Dernier dossier de chaque type de fichier (défaut : `user/saves`, `user/scenarios`), gardé en session.
+    last_dirs: LastDirs,
+    /// Racine des données : partie de démonstration livrée, chemins protégés.
+    root: PathBuf,
+    /// Textes des boîtes natives (`ui` garde le sien) ; la langue est celle de `state`.
+    catalog: Catalog,
+    /// Opération de fichier en cours (A-32).
+    file_flow: FileFlow,
+    /// Issues de fichier comptées depuis le départ (`FileView`) : indépendantes du bandeau, borné.
+    file_counters: FileCounters,
+    /// La partie de démonstration livrée existe (lue une fois au démarrage).
+    demo_available: bool,
+    /// Objet atteint par la caméra à la dernière image (`NavOutput::arrived`).
+    camera_arrived: Option<ObjectId>,
     notices: Vec<HostNoticeView>,
     credits: String,
     t_present_tdb_s: f64,
@@ -133,6 +152,9 @@ impl ProductSource {
         )
         .map_err(|e| format!("{e:?}"))?;
         let host = spawn(world, data_root, Arc::clone(&data)).map_err(|e| format!("{e:?}"))?;
+        // A-35 : avant toute commande, sinon un fichier citant une clé de message est refusé et `build_id` vaut
+        // `unknown`.
+        host.set_scenario_config(scenario_config());
         let initial = provisional_view()?;
         let egui_ctx = egui::Context::default();
         let egui_state = egui_winit::State::new(
@@ -155,11 +177,17 @@ impl ProductSource {
             last_altitude_m: 0.0,
             input: InputAccumulator::new(),
             warned_invalid: HashSet::new(),
-            ui: Ui::new(catalog),
+            ui: Ui::new(catalog.clone()),
             egui_ctx,
             egui_state,
             state: DispatchState::default(),
-            user_dir,
+            last_dirs: LastDirs::new(&user_dir),
+            catalog,
+            demo_available: root.join(DEMO_GAME_PATH).is_file(),
+            root,
+            file_flow: FileFlow::Idle,
+            file_counters: FileCounters::default(),
+            camera_arrived: None,
             notices,
             credits,
             t_present_tdb_s: DEFAULT_T0_TDB_S,
@@ -182,7 +210,81 @@ impl ProductSource {
         let incoming = host.notices();
         self.events = std::mem::take(&mut self.events).refreshed(host, &self.data, &incoming);
         self.replay_fraction = incoming.iter().fold(self.replay_fraction, progress_after);
-        self.push_notices(incoming.into_iter().filter_map(notice_view));
+        for notice in incoming {
+            // A-30 : les notices de fichier portent le nom du fichier en cours ; l'opération se termine avec elles.
+            let files = file_notice_views(&notice, self.file_flow.file());
+            self.file_counters = self
+                .file_counters
+                .after(&notice, self.file_flow.file().is_some());
+            self.file_flow = std::mem::replace(&mut self.file_flow, FileFlow::Idle).after(&notice);
+            if replaces_world(&notice) {
+                self.world_replaced(host);
+            }
+            self.push_notices(files.into_iter().chain(notice_view(notice)));
+        }
+    }
+
+    /// § 2.4 : après `Imported` ou `GameLoaded`, et seulement là, la vue enregistrée est restaurée (sans vue, la
+    /// caméra ne bouge pas), la sélection est vidée et les surveillances d'impact retirées. Un refus ne passe jamais
+    /// ici : rien ne change.
+    fn world_replaced(&mut self, host: &HostHandle) {
+        let objects = host.objects();
+        let saved = host.imported_view();
+        let (rig, restored) =
+            restored_rig(&self.rig, saved.as_ref(), |id| objects.get(id).is_some());
+        self.rig = rig;
+        // La vue de départ (Terre) ne doit pas remplacer une caméra restaurée à la première image.
+        self.started = self.started || restored;
+        self.state.selected = None;
+        self.ui.clear_impact_watches();
+    }
+
+    /// Un pas du flux de fichier (une fois par image) : sonde la boîte ouverte, refuse localement, envoie l'ordre.
+    fn step_file_flow(&mut self, window: &Window) -> Result<(), String> {
+        if self.file_flow.is_idle() || self.file_flow.file().is_some() {
+            return Ok(());
+        }
+        let catalog = self.catalog.with_lang(self.state.lang);
+        let stepped = std::mem::replace(&mut self.file_flow, FileFlow::Idle).step(
+            &self.root,
+            |kind, path| {
+                let title = DialogKind::Save {
+                    kind,
+                    suggested: String::new(),
+                };
+                let name = file_name(path);
+                file_dialog::confirm(
+                    window,
+                    &catalog.tr(title_key(&title), &[]),
+                    &catalog.tr(ui_keys::FILE_OVERWRITE, &[("file", Arg::Str(&name))]),
+                )
+            },
+        );
+        self.file_flow = stepped.flow;
+        self.file_counters = self.file_counters.refused_locally(stepped.notices.len());
+        self.push_notices(stepped.notices);
+        if let Some(order) = stepped.order {
+            self.last_dirs = self.last_dirs.clone().after(&order);
+            let view = view_state_of(&self.rig);
+            self.host()?
+                .send(order.command(Some(view)))
+                .map_err(|e| format!("{e:?}"))?;
+        }
+        Ok(())
+    }
+
+    /// Ouvre la boîte d'une commande de fichier ; sans effet si une opération est en cours (c5).
+    fn open_dialog(&mut self, command: &pandora_ui::UiCommand, window: &Window) {
+        let Some(kind) = dialog_kind_of(command, days_since_epoch_now()) else {
+            return;
+        };
+        let catalog = self.catalog.with_lang(self.state.lang);
+        let start_dir = self.last_dirs.of(kind.kind()).to_path_buf();
+        self.file_flow = std::mem::replace(&mut self.file_flow, FileFlow::Idle).begun(|| {
+            let title = catalog.tr(title_key(&kind), &[]);
+            let filter = catalog.tr(filter_key(kind.kind()), &[]);
+            file_dialog::open(kind.clone(), &start_dir, window, &title, &filter)
+        });
     }
 
     /// Ajoute au bandeau, en gardant les `MAX_NOTICES` plus récentes.
@@ -207,7 +309,8 @@ fn sample_fallback_notice(fallback: &SampleFallback) -> HostNoticeView {
 
 /// Conversion pure d'une notice de l'hôte en message de bandeau ; la clé et les arguments sont relayés tels quels (l'UI
 /// traduit, jamais de texte ici). `EventApplied` devient une notice d'information `ui-notice-event-applied`.
-/// `None` : notice sans clé à afficher (`Progress` : va dans `UiView::replay_fraction` ; `Imported`, `Exported` : lot U4).
+/// `None` : notice sans clé à afficher (`Progress` : va dans `UiView::replay_fraction` ; `Imported`, `Exported`, `GameSaved`,
+/// `GameLoaded` : `product_file::file_notice_views`).
 fn notice_view(notice: HostNotice) -> Option<HostNoticeView> {
     let (key, args, severity, report, event) = match notice {
         HostNotice::Rejected { key, args } => (key, args, NoticeSeverity::Warning, None, None),
@@ -230,9 +333,11 @@ fn notice_view(notice: HostNotice) -> Option<HostNoticeView> {
             None,
             Some(id),
         ),
-        HostNotice::Imported(_) | HostNotice::Exported(_) | HostNotice::Progress { .. } => {
-            return None;
-        }
+        HostNotice::Imported(_)
+        | HostNotice::Exported(_)
+        | HostNotice::GameSaved(_)
+        | HostNotice::GameLoaded(_)
+        | HostNotice::Progress { .. } => return None,
     };
     Some(HostNoticeView {
         key,
@@ -343,6 +448,10 @@ impl ProductSource {
                 event_limits: &self.events.limits,
                 spawn_presets: &self.events.presets,
                 tdb_of_text,
+                file: self
+                    .file_counters
+                    .view_of(&self.file_flow, self.demo_available),
+                camera_arrived: self.camera_arrived,
             };
             commands = self.ui.frame(ui.ctx(), &view);
         });
@@ -360,6 +469,7 @@ impl ProductSource {
     /// Traite les commandes de l'UI : ordres à l'hôte, actions de caméra, changement de langue.
     fn apply_commands(
         &mut self,
+        window: &Window,
         commands: Vec<pandora_ui::UiCommand>,
         mut next_state: DispatchState,
         mut rig: CameraRig,
@@ -369,7 +479,16 @@ impl ProductSource {
             earliest_tdb_s: self.host()?.earliest_tdb_s(),
         };
         for command in commands {
-            let done = dispatch(&next_state, command, &self.user_dir, &time);
+            // c5 : pendant une boîte ou un travail de l'hôte, les commandes de fichier sont ignorées.
+            if is_file_command(&command) && !self.file_flow.is_idle() {
+                continue;
+            }
+            if command == pandora_ui::UiCommand::PlayDemo {
+                self.file_flow = std::mem::replace(&mut self.file_flow, FileFlow::Idle)
+                    .demo_begun(file_name(Path::new(DEMO_GAME_PATH)));
+            }
+            self.open_dialog(&command, window);
+            let done = dispatch(&next_state, command, &self.root, &time);
             self.push_notices(done.notices);
             for order in done.host {
                 // L'hôte est l'autorité : il applique ou refuse l'ordre, la présentation relit son horloge.
@@ -395,15 +514,17 @@ impl FrameSource for ProductSource {
             .last_frame
             .replace(now)
             .map_or(0.0, |t| now.duration_since(t).as_secs_f64());
+        self.step_file_flow(window)?;
         let (frame_state, clamped) = self.fetch_frame()?;
         let shown_tdb_s = frame_state.t_tdb_s;
         let (rig, nav) = self.update_camera(&frame_state, ctx, dt_s);
+        self.camera_arrived = nav.arrived;
         let next_state = DispatchState {
             selected: nav.picked.or(self.state.selected),
             ..self.state.clone()
         };
         let (paint, commands) = self.run_ui(window, &next_state, shown_tdb_s)?;
-        let (mut next_state, rig) = self.apply_commands(commands, next_state, rig)?;
+        let (mut next_state, rig) = self.apply_commands(window, commands, next_state, rig)?;
         self.rig = rig;
         self.last_altitude_m = held_altitude_m(nav.altitude_m, self.last_altitude_m);
         next_state.camera_mode = shown_camera_mode(self.rig.mode(), next_state.camera_mode);
@@ -604,7 +725,10 @@ mod tests {
             })
             .is_none()
         );
+        // A-30 (exception de E3) : les quatre notices de fichier passent par `product_file::file_notice_views`.
         assert!(notice_view(HostNotice::Imported(Vec::new())).is_none());
         assert!(notice_view(HostNotice::Exported(PathBuf::from("a.json"))).is_none());
+        assert!(notice_view(HostNotice::GameSaved(PathBuf::from("a.pandora-save"))).is_none());
+        assert!(notice_view(HostNotice::GameLoaded(Vec::new())).is_none());
     }
 }

@@ -54,7 +54,7 @@ fn u3g_events_cache_refresh_cost_with_ten_thousand_events() {
         .map(|_| {
             let cache = EventsCache::ready(&fx.data);
             let begun = Instant::now();
-            let cache = cache.refreshed_with(Instant::now(), &fx.data, &[], || EventsView {
+            let cache = cache.refreshed_with(Instant::now(), &fx.data, &[], None, || EventsView {
                 log: log.clone(),
                 applied: None,
                 skipped: skipped.clone(),

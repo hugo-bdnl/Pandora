@@ -1,3 +1,5 @@
+import hashlib
+import json
 import os
 import tempfile
 import unittest
@@ -10,11 +12,24 @@ from harness.tests.helpers import rm
 
 
 def fake_run_factory(root: Path, tree_default="pandora-app\n└── clap\n", tree_prof="pandora-app\n└── tracy-client v0.19.0\n",
-                     exe=b"stub"):
+                     exe=b"stub", demo="ok"):
+    """`demo` : "ok" (fichier + résumé valides), "no-file", "fail" (code de sortie 1, rechargement), "bad-sha", "bad-set"."""
     calls = []
 
     def run(cmd, cwd):
         calls.append(cmd)
+        if "game" in cmd and "demo" in cmd:
+            if demo == "fail":
+                raise mp.PackageError("cargo run: code 1: la partie ne se recharge pas à l'identique (hachage D7 différent)")
+            save = Path(cmd[cmd.index("--out") + 1])
+            body = b"save-bytes"
+            if demo != "no-file":
+                save.parent.mkdir(parents=True, exist_ok=True)
+                save.write_bytes(body)
+            return json.dumps({"schema": "pandora-game-demo/1", "file": str(save), "bytes": len(body),
+                               "file_sha256": "0" * 64 if demo == "bad-sha" else hashlib.sha256(body).hexdigest(),
+                               "test_mass_set": "sample" if demo == "bad-set" else "full", "present_tdb_s": 1.0,
+                               "state_hash": "ab" * 32, "warnings": []})
         if cmd[:2] == ["cargo", "tree"]:
             return tree_prof if "profiling" in cmd else tree_default
         out = root / "target" / "release" / mp.EXE
@@ -176,6 +191,59 @@ class PortableTest(PackageCase):
         (folder / "assets" / "pandora-lab.exe").write_bytes(b"")
         with self.assertRaisesRegex(mp.PackageError, "mesure"):
             mp.verify_layout(folder)
+
+
+class DemoGameTest(PackageCase):   # U4k, k3 (W-13, étape 2c)
+    def _build(self, **kw):
+        run, calls = fake_run_factory(self.root, **kw)
+        try:
+            return mp.make_portable(self.root, self.out, "1.0.0", zip_it=False, run=run, verify_full=self.noverify)
+        finally:
+            self.calls = calls
+
+    def test_make_portable_generates_and_checks_the_demo_game(self):
+        folder = self._build()
+        demo = [c for c in self.calls if "game" in c and "demo" in c]
+        self.assertEqual(len(demo), 1)
+        cmd = demo[0]
+        self.assertEqual(cmd[:6], ["cargo", "run", "--release", "--locked", "-p", "pandora-sim-cli"])
+        self.assertEqual(cmd[cmd.index("--set") + 1], "full")
+        self.assertEqual(Path(cmd[cmd.index("--out") + 1]), self.root.joinpath(*mp.DEMO_SAVE))
+        self.assertLess(self.calls.index(cmd), [i for i, c in enumerate(self.calls) if c[1] == "build"][0])
+        self.assertEqual((folder.joinpath(*mp.DEMO_SAVE)).read_bytes(), b"save-bytes")
+        self.assertEqual({p.name for p in folder.iterdir()}, {mp.EXE, "data", "assets"})
+
+    def test_reload_failure_stops_the_packaging(self):
+        with self.assertRaisesRegex(mp.PackageError, "recharge"):
+            self._build(demo="fail")
+        self.assertFalse([c for c in self.calls if c[1] == "build"])
+        self.assertEqual(list(self.out.iterdir()), [])
+
+    def test_missing_demo_file_stops_the_packaging(self):
+        with self.assertRaisesRegex(mp.PackageError, "partie de démo absente"):
+            self._build(demo="no-file")
+        self.assertFalse([c for c in self.calls if c[1] == "build"])
+
+    def test_stale_demo_file_is_not_accepted(self):
+        stale = self.root.joinpath(*mp.DEMO_SAVE)
+        stale.parent.mkdir(parents=True)
+        stale.write_bytes(b"old")
+        with self.assertRaisesRegex(mp.PackageError, "partie de démo absente"):
+            self._build(demo="no-file")
+
+    def test_summary_mismatch_stops_the_packaging(self):
+        with self.assertRaisesRegex(mp.PackageError, "SHA-256"):
+            self._build(demo="bad-sha")
+        with self.assertRaisesRegex(mp.PackageError, "jeu de masses-tests"):
+            self._build(demo="bad-set")
+
+    def test_unreadable_summary_is_rejected(self):
+        save = self.root.joinpath(*mp.DEMO_SAVE)
+        save.parent.mkdir(parents=True)
+        save.write_bytes(b"x")
+        for text in ("", "pas du json", "{}", '{"schema": "autre/1"}'):
+            with self.assertRaises(mp.PackageError, msg=text):
+                mp.check_demo_game(save, text)
 
 
 class FullSetGateTest(PackageCase):

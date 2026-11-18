@@ -1,6 +1,7 @@
 //! Propagateurs de région par niveau de fidélité (ADR-0013).
 
 pub mod analytic;
+pub(crate) mod codec;
 pub mod frozen;
 pub mod nbody;
 pub mod testmass_start;
@@ -16,7 +17,7 @@ use crate::error::WorldError;
 
 pub use analytic::AnalyticRegion;
 pub use frozen::FrozenRegion;
-pub use nbody::{NBodyRegion, NBodySnapshot, RebuildableIntegrator};
+pub use nbody::{NBodyRegion, NBodySnapshot, RebuildableIntegrator, ReplayBudget};
 
 /// Un changement d'un corps massif d'une région N-corps (lot P5b, evenements-corps-massifs.md § 2), désigné par son
 /// indice local AVANT l'événement. Plusieurs changements d'un même événement forment UNE coupe.
@@ -247,6 +248,15 @@ pub trait RegionPropagator: Send {
 
 pub trait PropagatorSnapshot: Send + Sync {
     fn bytes(&self) -> usize;
+    /// Nom et version du codec binaire de ce snapshot (ADR-0027 point 3, A-43) ; `None` : non sérialisable (snapshot de
+    /// test), `World::to_game` le refuse.
+    fn codec(&self) -> Option<(&'static str, u32)> {
+        None
+    }
+    /// Ajoute l'encodage du snapshot à `out` ; sans effet quand [`Self::codec`] rend `None`.
+    fn encode(&self, out: &mut Vec<u8>) {
+        let _ = out;
+    }
     fn as_any(&self) -> &dyn std::any::Any;
     /// Niveau du propagateur qui a produit ce snapshot ; `None` : inconnu (snapshot de test), le monde restaure alors
     /// sur le propagateur vivant comme avant le lot P5d.

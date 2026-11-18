@@ -20,9 +20,9 @@ const ARMED_TIME_TOLERANCE_S: f64 = 1.0e-3;
 /// massif, l'anneau est vide jusqu'à la production des premiers polynômes. Exécuté avant la prochaine propagation.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct ArmedCheck {
-    t_rel_s: f64,
-    particles: Option<Vec<usize>>,
-    bodies: Option<Vec<usize>>,
+    pub(super) t_rel_s: f64,
+    pub(super) particles: Option<Vec<usize>>,
+    pub(super) bodies: Option<Vec<usize>>,
 }
 
 /// Événement sur une masse-test, gardé avec le bloc qui le contient et rejoué après lui par `restore`, `rewind_to` :
@@ -279,27 +279,32 @@ impl TestMassPropagator {
     /// remis en file (`pending`, dans l'ordre) au lieu d'être perdus par `mem::take`.
     pub(super) fn replay_pending(&mut self) -> Result<(), SimError> {
         let mut queue = std::mem::take(&mut self.pending).into_iter();
+        // Somme des listes des examens armés au début du rejeu : un retrait les parcourt toutes, et elles ne font que
+        // rétrécir pendant le rejeu (majorant).
+        let armed_len = self.armed_list_len();
         while let Some(event) = queue.next() {
-            let applied = match &event {
-                Event::Add {
-                    t_rel_s,
-                    x,
-                    v,
-                    props,
-                } => self.add_internal(*t_rel_s, *x, *v, *props).map(|_| ()),
-                Event::Set {
-                    index,
-                    t_rel_s,
-                    x,
-                    v,
-                } => self.set_internal(*index, *t_rel_s, *x, *v),
-                Event::Remove { index } => self.remove_internal(*index),
-                Event::Props {
-                    index,
-                    t_rel_s,
-                    props,
-                } => self.set_props_internal(*index, *t_rel_s, *props),
-            };
+            let applied = self
+                .charge_event(&event, armed_len)
+                .and_then(|()| match &event {
+                    Event::Add {
+                        t_rel_s,
+                        x,
+                        v,
+                        props,
+                    } => self.add_internal(*t_rel_s, *x, *v, *props).map(|_| ()),
+                    Event::Set {
+                        index,
+                        t_rel_s,
+                        x,
+                        v,
+                    } => self.set_internal(*index, *t_rel_s, *x, *v),
+                    Event::Remove { index } => self.remove_internal(*index),
+                    Event::Props {
+                        index,
+                        t_rel_s,
+                        props,
+                    } => self.set_props_internal(*index, *t_rel_s, *props),
+                });
             if let Err(e) = applied {
                 self.pending.push(event);
                 self.pending.extend(queue);
@@ -330,13 +335,25 @@ impl TestMassPropagator {
         if t_rel_s == self.t_common_rel_s {
             let t_g = self.config.params.grid_origin_tdb_s;
             if self.ring.index_at_rel(t_rel_s, t_g).is_ok() {
-                let ctx = make_context(&self.config, &self.ring, self.prs_factor, self.epoch);
+                let ctx = make_context(
+                    &self.config,
+                    &self.ring,
+                    self.prs_factor,
+                    self.epoch,
+                    self.work.as_ref(),
+                );
                 check_contact_at(&ctx, &mut self.scratch[0], &mut self.particles[i], t_rel_s)?;
             }
             return Ok(());
         }
         self.epoch += 1;
-        let ctx = make_context(&self.config, &self.ring, self.prs_factor, self.epoch);
+        let ctx = make_context(
+            &self.config,
+            &self.ring,
+            self.prs_factor,
+            self.epoch,
+            self.work.as_ref(),
+        );
         let mut stats = ShardStats::default();
         let mut sink = Vec::new();
         let records = self
@@ -452,7 +469,13 @@ impl TestMassPropagator {
             });
             return Ok(());
         }
-        let ctx = make_context(&self.config, &self.ring, self.prs_factor, self.epoch);
+        let ctx = make_context(
+            &self.config,
+            &self.ring,
+            self.prs_factor,
+            self.epoch,
+            self.work.as_ref(),
+        );
         let p = &mut self.particles[i];
         let mut found = Vec::new();
         tidal_entries_at(&ctx, &p.props, state, t_rel_s, bodies, &mut found)?;
@@ -472,7 +495,14 @@ impl TestMassPropagator {
                 waiting.push(check);
                 continue;
             }
-            let ctx = make_context(&self.config, &self.ring, self.prs_factor, self.epoch);
+            let ctx = make_context(
+                &self.config,
+                &self.ring,
+                self.prs_factor,
+                self.epoch,
+                self.work.as_ref(),
+            );
+            self.charge_armed_check(&check)?;
             let all: Vec<usize> = (0..self.particles.len()).collect();
             for &i in check.particles.as_ref().unwrap_or(&all) {
                 let Some(p) = self.particles.get_mut(i).filter(|p| p.contact.is_none()) else {
@@ -493,6 +523,109 @@ impl TestMassPropagator {
         }
         self.armed = waiting;
         Ok(())
+    }
+}
+
+/// Diviseur des termes de comparaison de listes (`contains`) dans les coûts : une comparaison d'entiers coûte environ
+/// 0,3 ns, soit 1/600 d'unité de 0,19 us ; 1/64 majore de près de 10 fois (le but est la borne, pas l'exactitude).
+const COMPARE_UNITS_DIVISOR: u64 = 64;
+
+impl TestMassPropagator {
+    /// Somme des longueurs des listes (particules et corps) des examens armés.
+    fn armed_list_len(&self) -> u64 {
+        self.armed
+            .iter()
+            .map(|a| {
+                a.particles.as_ref().map_or(0, Vec::len) + a.bodies.as_ref().map_or(0, Vec::len)
+            })
+            .sum::<usize>() as u64
+    }
+
+    /// Prélève sur la limite de travail (s'il y en a une) le coût de l'examen armé `check` : chaque particule visée
+    /// (toutes si `None` ; un indice hors du jeu coûte aussi la lecture de la liste) est examinée contre tous les
+    /// corps (`units_per_exam`), le filtre `bodies.contains` de `tidal_entries_at` coûte `corps x |bodies|`
+    /// comparaisons par particule, et la fusion des entrées trouvées `corps x entrées déjà présentes de la particule`.
+    /// Appelé AVANT toute allocation ou boucle sur l'examen.
+    fn charge_armed_check(&self, check: &ArmedCheck) -> Result<(), SimError> {
+        let Some(work) = &self.work else {
+            return Ok(());
+        };
+        let bodies = self.config.gm_m3_per_s2.len() as u64;
+        let listed = check.bodies.as_ref().map_or(0, Vec::len) as u64;
+        let entries_of = |p: &ParticleState| p.tidal_entries.len() as u64;
+        let (targeted, entries) = match &check.particles {
+            Some(list) => (
+                list.len() as u64,
+                list.iter()
+                    .filter_map(|&i| self.particles.get(i))
+                    .map(entries_of)
+                    .sum::<u64>(),
+            ),
+            None => (
+                self.particles.len() as u64,
+                self.particles.iter().map(entries_of).sum::<u64>(),
+            ),
+        };
+        let per_particle = work
+            .units_per_exam()
+            .saturating_add(bodies.saturating_mul(listed) / COMPARE_UNITS_DIVISOR);
+        let merge = bodies.saturating_mul(entries) / COMPARE_UNITS_DIVISOR;
+        work.charge(
+            targeted
+                .saturating_mul(per_particle)
+                .saturating_add(merge)
+                .saturating_add(1),
+        )
+    }
+
+    /// Prélève le coût de rejeu de `event` : l'examen de la particule (`units_per_exam`), les tableaux de la taille du
+    /// jeu qu'un événement déplace ou parcourt (`particles.remove`, `records.remove` : `n / 2` unités ; les listes des
+    /// examens armés que renumérote un retrait : `armed_len / 8`), puis, pour une particule désignée, la copie de ses
+    /// enregistrements denses (1 unité par 16 `f64`), la fusion de ses entrées de Roche, et pour un changement de
+    /// propriétés rétroactif la détection refaite sur CHAQUE enregistrement (une tentative de sous-pas chacun, comme
+    /// `scan_records`). Les propagations qu'un ajout ou un état déclenchent sont comptées par leurs sous-pas.
+    fn charge_event(&self, event: &Event, armed_len: u64) -> Result<(), SimError> {
+        let Some(work) = &self.work else {
+            return Ok(());
+        };
+        let (n, bodies) = (
+            self.particles.len() as u64,
+            self.config.gm_m3_per_s2.len() as u64,
+        );
+        let mut units = work
+            .units_per_exam()
+            .saturating_add(n / 2)
+            .saturating_add(armed_len / 8)
+            .saturating_add(1);
+        let own = match event {
+            Event::Add { .. } => None,
+            Event::Set { index, .. } | Event::Remove { index } | Event::Props { index, .. } => {
+                Some(*index)
+            }
+        };
+        if let Some(i) = own {
+            let floats: u64 = self
+                .spans
+                .iter()
+                .map(|s| s.records.get(i).map_or(0, Vec::len) as u64)
+                .sum();
+            let entries = self
+                .particles
+                .get(i)
+                .map_or(0, |p| p.tidal_entries.len() as u64);
+            units = units
+                .saturating_add(floats / 16)
+                .saturating_add(bodies.saturating_mul(entries) / COMPARE_UNITS_DIVISOR);
+            if matches!(event, Event::Props { .. }) {
+                let records = self
+                    .spans
+                    .back()
+                    .and_then(|s| s.records.get(i))
+                    .map_or(0, |r| (r.len() / RECORD_STRIDE) as u64);
+                units = units.saturating_add(records.saturating_mul(work.units_per_substep()));
+            }
+        }
+        work.charge(units)
     }
 }
 

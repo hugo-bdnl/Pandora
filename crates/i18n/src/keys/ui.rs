@@ -336,6 +336,90 @@ pub const FORM_ERROR_IMPACT_PARAMETER: &str = "ui-form-error-impact-parameter";
 pub const FORM_ERROR_IMPACT_WINDOW: &str = "ui-form-error-impact-window";
 pub const FORM_ERROR_DIRECTION_ZERO: &str = "ui-form-error-direction-zero";
 pub const FORM_ERROR_NO_TARGET: &str = "ui-form-error-no-target";
+// Fichiers, démonstration et historique (U4b)
+pub const FILE_MENU: &str = "ui-file-menu";
+pub const FILE_SAVE_GAME: &str = "ui-file-save-game";
+pub const FILE_LOAD_GAME: &str = "ui-file-load-game";
+pub const FILE_EXPORT_SCENARIO: &str = "ui-file-export-scenario";
+pub const FILE_IMPORT_SCENARIO: &str = "ui-file-import-scenario";
+pub const FILE_DEMO: &str = "ui-file-demo";
+/// Titres des boîtes de fichier.
+pub const FILE_SAVE_GAME_TITLE: &str = "ui-file-save-game-title";
+pub const FILE_LOAD_GAME_TITLE: &str = "ui-file-load-game-title";
+pub const FILE_EXPORT_SCENARIO_TITLE: &str = "ui-file-export-scenario-title";
+pub const FILE_IMPORT_SCENARIO_TITLE: &str = "ui-file-import-scenario-title";
+/// Libellés des deux filtres (`.pandora-save`, `.pandora.json`).
+pub const FILE_FILTER_GAME: &str = "ui-file-filter-game";
+pub const FILE_FILTER_SCENARIO: &str = "ui-file-filter-scenario";
+/// Confirmation : des événements de l'utilisateur ne sont pas enregistrés.
+pub const FILE_CONFIRM_DISCARD: &str = "ui-file-confirm-discard";
+pub const FILE_CONFIRM_CONTINUE: &str = "ui-file-confirm-continue";
+pub const FILE_CONFIRM_CANCEL: &str = "ui-file-confirm-cancel";
+/// Arguments : `file` (nom du fichier existant que la normalisation du suffixe désigne).
+pub const FILE_OVERWRITE: &str = "ui-file-overwrite";
+/// Arguments : `folder` (`data` ou `assets`).
+pub const FILE_PATH_PROTECTED: &str = "ui-file-path-protected";
+/// Fichier en cours de traitement : le menu est désactivé.
+pub const FILE_BUSY: &str = "ui-file-busy";
+/// Infobulle de « Démonstration » désactivée : la partie de démonstration livrée est absente.
+pub const FILE_DEMO_MISSING: &str = "ui-file-demo-missing";
+/// Arguments : `file`.
+pub const NOTICE_SCENARIO_IMPORTED: &str = "ui-notice-scenario-imported";
+/// Arguments : `file`.
+pub const NOTICE_SCENARIO_EXPORTED: &str = "ui-notice-scenario-exported";
+/// Arguments : `file`.
+pub const NOTICE_GAME_SAVED: &str = "ui-notice-game-saved";
+/// Arguments : `file`.
+pub const NOTICE_GAME_LOADED: &str = "ui-notice-game-loaded";
+/// Ligne secondaire d'une notice de refus (A-36). Arguments : `detail`.
+pub const NOTICE_DETAIL: &str = "ui-notice-detail";
+/// Démonstration (EF-30) : légendes des étapes du directeur.
+pub const DEMO_LABEL: &str = "ui-demo-label";
+pub const DEMO_LOADING: &str = "ui-demo-loading";
+pub const DEMO_FLYING: &str = "ui-demo-flying";
+pub const DEMO_FIRING: &str = "ui-demo-firing";
+pub const DEMO_CRUISE: &str = "ui-demo-cruise";
+pub const DEMO_APPROACH: &str = "ui-demo-approach";
+pub const DEMO_REPORT: &str = "ui-demo-report";
+pub const DEMO_DONE: &str = "ui-demo-done";
+/// Badge d'un événement antérieur à la partie chargée (EF-31b).
+pub const EVENT_HISTORICAL: &str = "ui-event-historical";
+pub const EVENT_HISTORICAL_HINT: &str = "ui-event-historical-hint";
+
+/// Valeurs de l'argument `what` des refus de fichier ; chacune a la clé `ui-what-<valeur>` (A-36).
+pub const WHAT_VALUES: [&str; 15] = [
+    "events",
+    "data-digests",
+    "generators",
+    "regions",
+    "text",
+    "event-id",
+    "event-seq",
+    "object-id",
+    "solar-1pn",
+    "test-mass-set",
+    "locals",
+    "counters",
+    "length",
+    "digest",
+    "codec",
+];
+pub const WHAT_EVENTS: &str = "ui-what-events";
+pub const WHAT_DATA_DIGESTS: &str = "ui-what-data-digests";
+pub const WHAT_GENERATORS: &str = "ui-what-generators";
+pub const WHAT_REGIONS: &str = "ui-what-regions";
+pub const WHAT_TEXT: &str = "ui-what-text";
+pub const WHAT_EVENT_ID: &str = "ui-what-event-id";
+pub const WHAT_EVENT_SEQ: &str = "ui-what-event-seq";
+pub const WHAT_OBJECT_ID: &str = "ui-what-object-id";
+pub const WHAT_SOLAR_1PN: &str = "ui-what-solar-1pn";
+pub const WHAT_TEST_MASS_SET: &str = "ui-what-test-mass-set";
+pub const WHAT_LOCALS: &str = "ui-what-locals";
+pub const WHAT_COUNTERS: &str = "ui-what-counters";
+pub const WHAT_LENGTH: &str = "ui-what-length";
+pub const WHAT_DIGEST: &str = "ui-what-digest";
+pub const WHAT_CODEC: &str = "ui-what-codec";
+
 pub const ALL: &[&str] = &[
     LANG_LABEL,
     LANG_EN,
@@ -580,6 +664,55 @@ pub const ALL: &[&str] = &[
     FORM_ERROR_IMPACT_WINDOW,
     FORM_ERROR_DIRECTION_ZERO,
     FORM_ERROR_NO_TARGET,
+    FILE_MENU,
+    FILE_SAVE_GAME,
+    FILE_LOAD_GAME,
+    FILE_EXPORT_SCENARIO,
+    FILE_IMPORT_SCENARIO,
+    FILE_DEMO,
+    FILE_SAVE_GAME_TITLE,
+    FILE_LOAD_GAME_TITLE,
+    FILE_EXPORT_SCENARIO_TITLE,
+    FILE_IMPORT_SCENARIO_TITLE,
+    FILE_FILTER_GAME,
+    FILE_FILTER_SCENARIO,
+    FILE_CONFIRM_DISCARD,
+    FILE_CONFIRM_CONTINUE,
+    FILE_CONFIRM_CANCEL,
+    FILE_OVERWRITE,
+    FILE_PATH_PROTECTED,
+    FILE_BUSY,
+    FILE_DEMO_MISSING,
+    NOTICE_SCENARIO_IMPORTED,
+    NOTICE_SCENARIO_EXPORTED,
+    NOTICE_GAME_SAVED,
+    NOTICE_GAME_LOADED,
+    NOTICE_DETAIL,
+    DEMO_LABEL,
+    DEMO_LOADING,
+    DEMO_FLYING,
+    DEMO_FIRING,
+    DEMO_CRUISE,
+    DEMO_APPROACH,
+    DEMO_REPORT,
+    DEMO_DONE,
+    EVENT_HISTORICAL,
+    EVENT_HISTORICAL_HINT,
+    WHAT_EVENTS,
+    WHAT_DATA_DIGESTS,
+    WHAT_GENERATORS,
+    WHAT_REGIONS,
+    WHAT_TEXT,
+    WHAT_EVENT_ID,
+    WHAT_EVENT_SEQ,
+    WHAT_OBJECT_ID,
+    WHAT_SOLAR_1PN,
+    WHAT_TEST_MASS_SET,
+    WHAT_LOCALS,
+    WHAT_COUNTERS,
+    WHAT_LENGTH,
+    WHAT_DIGEST,
+    WHAT_CODEC,
 ];
 
 #[cfg(test)]

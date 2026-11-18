@@ -43,6 +43,14 @@ pub struct WorldConfig {
     pub threads: usize,
 }
 
+/// Ancre rejouable du monde (ADR-0027 points 2 et 10, A-40) : date et régions de la construction, ou du dernier saut. Une
+/// partie chargée la conserve (son ancre de retour arrière est l'instant chargé, pas celle-ci) ; `to_scenario` l'exporte.
+#[derive(Debug, Clone)]
+pub struct Origin {
+    pub t0_tdb_s: f64,
+    pub regions: Arc<Vec<Region>>,
+}
+
 /// Une région avec son propagateur et ses objets, tels que `World::from_parts` les assemble.
 pub struct RegionSlot {
     pub region: Region,
@@ -130,6 +138,8 @@ pub struct World {
     /// Compteur des `seq` des événements de simulation (ADR-0023 point 4), ajouté à `SIMULATION_SEQ_BASE` : monotone,
     /// jamais restauré par un snapshot, un retour arrière ni un rejeu.
     pub(crate) next_simulation_seq: u64,
+    /// Ancre rejouable (A-40) : celle de la construction, renouvelée par un saut, conservée par une partie chargée.
+    pub(crate) origin: Origin,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -141,9 +151,9 @@ pub struct AdvanceReport {
     pub skipped: Vec<(EventId, SkipReason)>,
 }
 
-/// Un objet échantillonné : point (masse-test) ou corps dessiné.
+/// Un objet échantillonné : point (masse-test, avec son échantillon d'objet si un événement l'a créée) ou corps dessiné.
 enum Sampled {
-    Point(UniversePos),
+    Point(UniversePos, Option<ObjectSample>),
     Body(ObjectSample),
 }
 
@@ -353,6 +363,29 @@ impl World {
         t0_tdb_s: f64,
         cfg: WorldConfig,
     ) -> Result<Self, WorldError> {
+        Self::assemble(categories, store, slots, t0_tdb_s, cfg, true)
+    }
+
+    /// `from_parts` pour des propagateurs déjà restaurés d'une partie : ils portent déjà rayon et masse d'impact de
+    /// leurs masses-tests, les réécrire enregistrerait des événements de bloc redondants (partie non idempotente).
+    pub(crate) fn from_restored_parts(
+        categories: CategoryRegistry,
+        store: ObjectStore,
+        slots: Vec<RegionSlot>,
+        t0_tdb_s: f64,
+        cfg: WorldConfig,
+    ) -> Result<Self, WorldError> {
+        Self::assemble(categories, store, slots, t0_tdb_s, cfg, false)
+    }
+
+    fn assemble(
+        categories: CategoryRegistry,
+        store: ObjectStore,
+        slots: Vec<RegionSlot>,
+        t0_tdb_s: f64,
+        cfg: WorldConfig,
+        sync_props: bool,
+    ) -> Result<Self, WorldError> {
         if !t0_tdb_s.is_finite() {
             return Err(WorldError::OutOfRange(t0_tdb_s));
         }
@@ -436,6 +469,10 @@ impl World {
             )));
         }
         let regions = Arc::new(regions);
+        let origin = Origin {
+            t0_tdb_s,
+            regions: Arc::clone(&regions),
+        };
         let anchor = WorldSnapshot::new(
             t0_tdb_s,
             None,
@@ -467,10 +504,13 @@ impl World {
             next_seq: 0,
             next_runtime_object_id,
             next_simulation_seq: 0,
+            origin,
         };
         // Les masses-tests déjà au magasin (rayon, masse d'impact) : le propagateur détecte leurs contacts (C4).
-        for rank in 0..world.engines.len() {
-            world.sync_contact_props(rank)?;
+        if sync_props {
+            for rank in 0..world.engines.len() {
+                world.sync_contact_props(rank)?;
+            }
         }
         Ok(world)
     }
@@ -500,6 +540,17 @@ impl World {
 
     pub fn time_tdb_s(&self) -> f64 {
         self.time_tdb_s
+    }
+
+    /// Ancre rejouable : date et régions de la construction ou du dernier saut (A-40).
+    pub fn origin(&self) -> &Origin {
+        &self.origin
+    }
+
+    /// Clé du dernier événement traité à l'ancre de retour arrière : tout événement de clé <= est historique (il reste
+    /// visible, mais ne s'annule plus, ADR-0027 point 10). `None` : monde construit, aucun événement historique.
+    pub fn history_until(&self) -> Option<EventKey> {
+        self.snapshots.anchor_applied()
     }
 
     pub fn objects(&self) -> &ObjectStore {
@@ -623,7 +674,10 @@ impl World {
                 continue;
             }
             match self.sample_object(object, t_tdb_s) {
-                Ok(Sampled::Point(position)) => out.test_mass_positions.push(position),
+                Ok(Sampled::Point(position, created)) => {
+                    out.test_mass_positions.push(position);
+                    out.objects.extend(created);
+                }
                 Ok(Sampled::Body(sample)) => out.objects.push(sample),
                 Err(e) => {
                     omitted.push((object.id, e));
@@ -649,14 +703,17 @@ impl World {
             .categories
             .get(&object.category)
             .ok_or_else(|| model_error(ModelError::UnknownCategory(object.category.clone())))?;
-        if category.dynamics_role() == DynamicsRole::TestMass {
-            return Ok(Sampled::Point(position));
+        let is_test_mass = category.dynamics_role() == DynamicsRole::TestMass;
+        // Une masse-test créée par un événement est aussi un objet de l'image (marqueur EF-11, sélection par clic) ;
+        // celles du jeu de données restent de simples points (aucune allocation par objet).
+        if is_test_mass && !self.creations.contains_key(&object.id) {
+            return Ok(Sampled::Point(position, None));
         }
         let radius_m = object
             .properties
             .get(&pandora_model::PropertyKey::new(keys::RADIUS))
             .map_or(0.0, |q| q.value_si);
-        Ok(Sampled::Body(ObjectSample {
+        let sample = ObjectSample {
             id: object.id,
             position,
             radius_m,
@@ -664,7 +721,12 @@ impl World {
             category: object.category.clone(),
             horizons_id: object.horizons_id.clone(),
             hint: category.render_hint(object),
-        }))
+        };
+        Ok(if is_test_mass {
+            Sampled::Point(position, Some(sample))
+        } else {
+            Sampled::Body(sample)
+        })
     }
 
     /// Hachage d'une région : niveau, origine, primaire, objets et état du propagateur (ENF-22 : deux mondes dont

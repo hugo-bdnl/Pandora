@@ -8,12 +8,13 @@ use std::f64::consts::PI;
 
 use pandora_events::{EventEnvelope, EventKind, EventLog, EventOrigin};
 use pandora_i18n::Lang;
-use pandora_model::{EventId, ObjectId};
+use pandora_model::{EventId, MessageKey, ObjectId};
 use pandora_ui::panels::event_form::spawn::{self, TrajectoryChoice};
 use pandora_ui::panels::event_form::{Form, FormRequest, FormState, kinds};
 use pandora_ui::panels::impact_report::ReportsState;
 use pandora_ui::{
-    DateInput, EventIndex, EventLimits, SkipView, SpawnKindView, SpawnPreset, UiCommand, UiView,
+    DateInput, EventIndex, EventLimits, HostNoticeView, NoticeSeverity, SkipView, SpawnKindView,
+    SpawnPreset, UiCommand, UiView,
 };
 use serde_json::json;
 use support::{Scene, catalog};
@@ -111,6 +112,20 @@ fn pause_at(reports: &mut ReportsState, form: &FormState, scene: &Scene, t: f64)
     reports.pause_at_impact(form.impact_watches(), &view)
 }
 
+/// L'hôte répond `Rejected` : A-37, c'est le refus (et non plus un délai de 180 images) qui retire la surveillance.
+fn reject(form: &mut FormState, scene: &Scene) {
+    let notices = [HostNoticeView {
+        key: MessageKey::from_static("world-event-rejected"),
+        args: Vec::new(),
+        severity: NoticeSeverity::Warning,
+        report: None,
+        event: None,
+    }];
+    let mut view = view_of(scene);
+    view.notices = &notices;
+    form.track_watches(&view, &EventIndex::of(view.event_log));
+}
+
 fn track(form: &mut FormState, scene: &Scene) {
     let view = view_of(scene);
     form.track_watches(&view, &EventIndex::of(view.event_log));
@@ -124,10 +139,12 @@ fn m2_a_refused_shot_leaves_no_watch_and_no_pause() {
     let mut reports = ReportsState::default();
     // En attente, rien ne met le temps en pause, même à la date d'impact.
     assert!(pause_at(&mut reports, &form, &scene, impact + 1.0).is_empty());
-    // L'hôte a refusé : aucun événement n'arrive ; la surveillance est purgée après le délai d'attente.
+    // Sans réponse de l'hôte, la surveillance attend (A-37) ; son refus la retire.
     for _ in 0..400 {
         track(&mut form, &scene);
     }
+    assert_eq!(form.impact_watches().len(), 1, "toujours en attente");
+    reject(&mut form, &scene);
     assert!(form.impact_watches().is_empty(), "purgée");
     assert!(pause_at(&mut reports, &form, &scene, impact + 2.0).is_empty());
 }
@@ -203,6 +220,8 @@ fn m2_an_older_body_of_the_same_name_is_never_taken_for_the_shot() {
     for _ in 0..400 {
         track(&mut form, &scene);
     }
+    assert_eq!(form.impact_watches()[0].event, None, "jamais reliée");
+    reject(&mut form, &scene);
     assert!(
         form.impact_watches().is_empty(),
         "le tir refusé n'adopte pas l'ancien événement"

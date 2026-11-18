@@ -5,6 +5,7 @@
 mod args;
 mod bench_cmd;
 mod events_cmd;
+mod game_cmd;
 mod hash_cmd;
 mod impact_cmd;
 mod procgen_cmd;
@@ -33,5 +34,6 @@ fn main() -> ExitCode {
         Command::Events(a) => events_cmd::run(a),
         Command::Impact(a) => impact_cmd::run(a),
         Command::Scenario(a) => scenario_cmd::run(a),
+        Command::Game(a) => game_cmd::run(a),
     }
 }

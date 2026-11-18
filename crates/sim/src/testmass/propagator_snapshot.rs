@@ -11,17 +11,17 @@ use super::propagator_events::{ArmedCheck, Event};
 /// État de reprise des masses-tests à un état commun : environ 57 `f64` par particule + `t_g` (§ 3).
 #[derive(Debug, Clone, PartialEq)]
 pub struct TestMassSnapshot {
-    particles: Vec<ParticleState>,
-    grid_origin_tdb_s: f64,
-    t_common_rel_s: f64,
-    dt_max_s: f64,
-    epsilon: f64,
+    pub(super) particles: Vec<ParticleState>,
+    pub(super) grid_origin_tdb_s: f64,
+    pub(super) t_common_rel_s: f64,
+    pub(super) dt_max_s: f64,
+    pub(super) epsilon: f64,
     /// Événements survenus dans le bloc qui commence à cet état commun, à rejouer après lui.
-    events: Vec<Event>,
+    pub(super) events: Vec<Event>,
     /// Examens « à l'instant » de Roche en attente d'un anneau (lot P6e1, R-2 b) : ils font partie de l'état de
     /// reprise, sinon un snapshot suivi d'une restauration les perdrait. Vide pour un début de bloc (un examen en
     /// attente suppose un anneau qui ne couvre pas l'instant commun : aucun bloc n'a été propagé depuis).
-    armed: Vec<ArmedCheck>,
+    pub(super) armed: Vec<ArmedCheck>,
 }
 
 impl TestMassSnapshot {
@@ -45,6 +45,41 @@ impl TestMassSnapshot {
     /// `dt_max` des masses-tests au moment du snapshot, s.
     pub fn dt_max_s(&self) -> f64 {
         self.dt_max_s
+    }
+
+    /// `epsilon` des masses-tests au moment du snapshot.
+    pub fn epsilon(&self) -> f64 {
+        self.epsilon
+    }
+
+    /// Origine de la grille des blocs `t_g`, s TDB.
+    pub fn grid_origin_tdb_s(&self) -> f64 {
+        self.grid_origin_tdb_s
+    }
+
+    /// Plus petit nombre de corps massifs que cet état de reprise suppose : un de plus que le plus grand indice de corps
+    /// cité par un contact, une entrée de Roche ou un examen armé ; 0 s'il n'en cite aucun (contrôle de cohérence d'un
+    /// snapshot décodé, `world`).
+    pub fn referenced_bodies(&self) -> usize {
+        let contacts = self
+            .particles
+            .iter()
+            .filter_map(|p| p.contact.map(|c| c.body));
+        let entries = self
+            .particles
+            .iter()
+            .flat_map(|p| p.tidal_entries.iter().map(|e| e.body));
+        let armed = self
+            .armed
+            .iter()
+            .filter_map(|a| a.bodies.as_ref())
+            .flatten()
+            .copied();
+        contacts
+            .chain(entries)
+            .chain(armed)
+            .max()
+            .map_or(0, |max| max + 1)
     }
 
     /// Nombre de masses-tests.

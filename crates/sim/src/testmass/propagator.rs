@@ -34,6 +34,7 @@ use super::particle::{ParticleState, ShardScratch, ShardStats};
 use super::propagator_events::{ArmedCheck, Event};
 use super::propagator_run::{make_context, run_shards};
 use super::ring::PolynomialRing;
+use super::work_meter::WorkMeter;
 
 /// Tolérance sur les bornes d'échantillonnage, s (même ordre que la précision des temps de nœuds, § 2.2).
 pub(super) const SAMPLE_SLACK_S: f64 = 1.0e-6;
@@ -286,6 +287,9 @@ pub struct TestMassPropagator {
     /// Instant (s TDB) dont le bloc ne doit pas être libéré tant que le balayage avance (voir
     /// [`Self::retain_from`]) ; `None` : seuls les `retained_spans` derniers blocs sont gardés.
     pub(super) retain_from_tdb_s: Option<f64>,
+    /// Limite de travail posée par le chargeur d'un fichier ([`Self::set_work_limit`]) ; `None` : aucune (toute
+    /// exécution normale, tout retour arrière). Hors hachage et hors snapshot : n'agit que sur la durée d'un rejeu.
+    pub(super) work: Option<WorkMeter>,
 }
 
 impl TestMassPropagator {
@@ -347,6 +351,7 @@ impl TestMassPropagator {
             peak_ring_len: 0,
             armed: Vec::new(),
             retain_from_tdb_s: None,
+            work: None,
             config,
         })
     }
@@ -399,6 +404,41 @@ impl TestMassPropagator {
     /// l'élagage alternent (la mémoire ne dépend pas de la longueur de l'avance).
     pub fn peak_ring_len(&self) -> usize {
         self.peak_ring_len
+    }
+
+    /// Pose (`Some`) ou lève (`None`) la limite de travail des propagations qui suivent, et remet le total à zéro.
+    ///
+    /// Chaque tentative de sous-pas d'une masse-test, acceptée ou rejetée, coûte `units_per_substep` unités, et chaque
+    /// bloc propagé le coûte une fois de plus (un bloc sans particule n'est pas gratuit : une grille de `dt_max` de
+    /// 84 s fait des dizaines de milliers de blocs sur la fenêtre d'un rejeu). Une propagation qui dépasse
+    /// `limit_units` échoue avec `SimError::Integration` et laisse les particules à l'état commun de départ ;
+    /// [`Self::work_exhausted`] dit alors que l'échec vient de la limite. Une propagation qui ne la dépasse pas est
+    /// bit à bit celle d'un propagateur sans limite : le compteur ne fait que lire. Le résultat (accepté ou refusé) ne
+    /// dépend ni du nombre de fragments ni de l'ordonnancement (voir `work_meter.rs`).
+    ///
+    /// Le même compteur borne le reste du rejeu d'un fichier, qui n'est pas des sous-pas : les examens armés de Roche
+    /// ([`Self::arm_tidal_check`], qui voient chaque particule visée contre tous les corps) et les événements de bloc
+    /// rejoués (ajout, état, retrait, propriétés : chacun lit ou déplace des tableaux de la taille du jeu). Un examen
+    /// d'UNE particule contre tous les corps coûte `units_per_exam` ; les termes qui croissent avec le fichier
+    /// (listes de corps visés, entrées de Roche de la particule, enregistrements denses) sont comptés en plus, voir
+    /// `propagator_events.rs`.
+    pub fn set_work_limit(
+        &mut self,
+        limit: Option<u64>,
+        units_per_substep: u64,
+        units_per_exam: u64,
+    ) {
+        self.work = limit.map(|l| WorkMeter::new(l, units_per_substep, units_per_exam));
+    }
+
+    /// Travail compté depuis le dernier [`Self::set_work_limit`] (0 sans limite posée), en unités.
+    pub fn work_spent_units(&self) -> u64 {
+        self.work.as_ref().map_or(0, WorkMeter::spent_units)
+    }
+
+    /// La limite posée est dépassée (faux sans limite).
+    pub fn work_exhausted(&self) -> bool {
+        self.work.as_ref().is_some_and(WorkMeter::exhausted)
     }
 
     /// Compteurs cumulés depuis la création (ou le dernier `restore`, qui les remet à zéro).
@@ -476,6 +516,14 @@ impl TestMassPropagator {
         let dt_max = self.config.params.dt_max_test_mass_s;
         while self.t_common_rel_s < target {
             let end = ((self.t_common_rel_s / dt_max).floor() + 1.0) * dt_max;
+            // Garde contre une boucle sans fin : si `dt_max` est absorbé par l'arrondi devant `t` (ou non fini), la
+            // fin de bloc ne dépasse pas l'état commun et rien n'avancerait jamais.
+            if !(end > self.t_common_rel_s) {
+                return Err(SimError::Invalid(format!(
+                    "advance_validated_to : le bloc de dt_max {dt_max} s n'avance pas l'état commun ({} s)",
+                    self.t_common_rel_s
+                )));
+            }
             self.propagate_span(end, Direction::Forward)?;
         }
         Ok(())
@@ -723,6 +771,9 @@ impl TestMassPropagator {
                 p.tidal_entries.clear();
             }
         }
+        if let Some(work) = &self.work {
+            work.charge(work.units_per_substep())?;
+        }
         self.run_armed_checks()?;
         self.epoch += 1;
         let n = self.particles.len();
@@ -731,7 +782,13 @@ impl TestMassPropagator {
         // En arrière, `start_state` n'est pas gardé pour la sortie : une copie sert au retour en cas d'échec.
         let backup = (!record).then(|| self.particles.clone());
         let result = {
-            let ctx = make_context(&self.config, &self.ring, self.prs_factor, self.epoch);
+            let ctx = make_context(
+                &self.config,
+                &self.ring,
+                self.prs_factor,
+                self.epoch,
+                self.work.as_ref(),
+            );
             run_shards(
                 &ctx,
                 self.pool.as_deref(),

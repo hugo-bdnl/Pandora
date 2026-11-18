@@ -80,11 +80,23 @@ pub struct StepResult {
 /// compensation, coefficients b et e, pas, compteurs, premier pas, modèle de forces. Les rayons suivent les corps.
 #[derive(Debug, Clone)]
 pub struct Ias15Snapshot {
-    core: Core,
-    radii_m: Vec<f64>,
+    /// Visibles du codec (`ias15_codec.rs`) seulement : le snapshot reste opaque hors du crate.
+    pub(crate) core: Core,
+    pub(crate) radii_m: Vec<f64>,
 }
 
 impl Ias15Snapshot {
+    /// Nombre de corps de l'état de reprise (contrôle de cohérence d'un snapshot décodé, `world`).
+    pub fn body_count(&self) -> usize {
+        self.radii_m.len()
+    }
+
+    /// Instant de l'état de reprise (début du pas qui le suit), s TDB : celui de `Integrator::time_tdb_s` après
+    /// `restore` (contrôle de cohérence d'un snapshot décodé, `world`).
+    pub fn time_tdb_s(&self) -> f64 {
+        self.core.t_hi
+    }
+
     /// Octets occupés, tas compris (capacités des tampons de l'état, du polynôme du pas et des rayons).
     pub fn bytes(&self) -> usize {
         std::mem::size_of::<Self>()

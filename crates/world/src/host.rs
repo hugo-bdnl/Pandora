@@ -16,6 +16,7 @@
 //! par la cible (ADR-0009).
 
 mod events;
+mod save;
 mod scenario;
 
 use std::borrow::Cow;
@@ -28,7 +29,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use pandora_data::{DataRoot, DataSet};
-use pandora_events::{EventKind, EventLog, Report};
+use pandora_events::{EventKey, EventKind, EventLog, Report};
 use pandora_model::{EventId, MessageKey, ObjectId, ObjectStore, Region, SelectedState};
 use pandora_scenario::{ImportWarning, ViewState};
 use pandora_sim::runner::LEAD_S;
@@ -102,6 +103,15 @@ pub enum HostCommand {
     /// EF-31, EF-32 : charge le fichier et remplace le monde courant SEULEMENT si l'import réussit entièrement (le
     /// monde neuf est construit et rejoué hors du verrou). Un refus laisse monde, journal, horloge et cache intacts.
     Import(PathBuf),
+    /// EF-31b, D82 : enregistre l'univers tel qu'il est (partie instantanée, ADR-0027) dans `path`, avec la vue de
+    /// l'utilisateur. `GameSaved` ou `Rejected` (A-38).
+    SaveGame {
+        path: PathBuf,
+        view: Option<ViewState>,
+    },
+    /// EF-31b, D82 : charge une partie et remplace le monde SEULEMENT si le chargement réussit (ADR-0027 point 6).
+    /// `GameSaved` ou `Rejected` (A-38).
+    LoadGame(PathBuf),
     Shutdown,
 }
 
@@ -123,6 +133,10 @@ pub enum HostNotice {
     },
     Imported(Vec<ImportWarning>),
     Exported(PathBuf),
+    /// Une partie a été enregistrée dans ce fichier (A-38).
+    GameSaved(PathBuf),
+    /// Une partie a été chargée ; avertissements comme `Imported` (A-38).
+    GameLoaded(Vec<ImportWarning>),
     Progress {
         replay_fraction: f64,
     },
@@ -191,8 +205,10 @@ struct Shared {
     presenter_waiting: AtomicBool,
     /// Configuration d'export et d'import (l'application la remplace au démarrage).
     scenario_config: Mutex<ScenarioConfig>,
-    /// Vue du dernier import réussi (`HostHandle::imported_view`) ; un refus ne la change pas.
+    /// Vue du dernier import ou chargement de partie réussi (`HostHandle::imported_view`) ; un refus ne la change pas.
     imported_view: Mutex<Option<ViewState>>,
+    /// Limite de l'historique du monde (A-40) : clé du dernier événement traité à l'ancre, publiée avec la vue du journal.
+    history_until: Mutex<Option<EventKey>>,
 }
 
 /// Canaux + verrou partagé avec le fil de simulation.
@@ -309,6 +325,7 @@ pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandl
         regions: world.regions().to_vec(),
         stats: world.snapshot_stats(),
     };
+    let history_until = world.history_until();
     let shared = Arc::new(Shared {
         earliest_bits: AtomicU64::new(world.anchor_tdb_s().to_bits()),
         present_bits: AtomicU64::new(t0.to_bits()),
@@ -323,6 +340,7 @@ pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandl
         presenter_waiting: AtomicBool::new(false),
         scenario_config: Mutex::new(ScenarioConfig::default()),
         imported_view: Mutex::new(None),
+        history_until: Mutex::new(history_until),
     });
     let (commands, receiver) = mpsc::channel();
     let worker = Worker {
@@ -390,6 +408,12 @@ impl HostHandle {
     /// réussi ou si le fichier n'en portait pas.
     pub fn imported_view(&self) -> Option<ViewState> {
         *lock(&self.shared.imported_view)
+    }
+
+    /// Limite de l'historique (A-40, ADR-0027 point 10) : tout événement de clé <= est antérieur au dernier chargement de
+    /// partie, visible mais non annulable. `None` : aucun. Remplit `EventStatusesView::history_until` côté application.
+    pub fn history_until(&self) -> Option<EventKey> {
+        *lock(&self.shared.history_until)
     }
 
     pub fn notices(&self) -> Vec<HostNotice> {
@@ -529,6 +553,7 @@ impl Worker {
     /// Publie la vue du journal pour `HostHandle::events`.
     fn publish_events(&self, world: &World) {
         *lock(&self.shared.events) = world.events_view();
+        *lock(&self.shared.history_until) = world.history_until();
     }
 
     fn push(&self, notice: HostNotice) {
@@ -679,6 +704,8 @@ impl Worker {
             HostCommand::Export(path) => self.export(&path, None),
             HostCommand::ExportWithView { path, view } => self.export(&path, Some(view)),
             HostCommand::Import(path) => self.import(&path),
+            HostCommand::SaveGame { path, view } => self.save_game(&path, view),
+            HostCommand::LoadGame(path) => self.load_game(&path),
         }
         // Journal et statuts après toute commande (ajout, annulation, retour arrière, saut, import, refus compris) : la
         // vue ne retarde jamais sur le monde, qui est libre ici.

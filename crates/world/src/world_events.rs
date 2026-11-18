@@ -302,6 +302,11 @@ impl World {
             return Err(WorldError::EventNotCancellable(id));
         }
         let key = EventKey::from(envelope);
+        // Historique d'une partie chargée (ADR-0027 point 10) : aucun snapshot ne précède cet événement, le refus est
+        // explicite plutôt qu'une reconstruction vaine.
+        if self.history_until().is_some_and(|until| key <= until) {
+            return Err(WorldError::EventHistorical(id));
+        }
         let new_log = self.log.without(id);
         if self.applied.is_none_or(|applied| key > applied) {
             self.log = new_log;

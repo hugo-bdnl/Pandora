@@ -4,11 +4,12 @@
 use std::collections::HashSet;
 
 use pandora_coords::{CameraView, DEFAULT_FOV_Y_RAD, UniversePos, glam::DQuat, glam::DVec3};
-use pandora_model::ObjectId;
 use pandora_model::galactic::solar_system_origin;
+use pandora_model::{ObjectId, Selection};
 use pandora_navigation::{
     CameraMode, CameraModeRequest, CameraRig, ECLIPTIC_NORTH_ICRF, NavTarget, min_altitude_m,
 };
+use pandora_scenario::ViewState;
 use pandora_world::{FrameState, ObjectSample};
 
 use crate::dispatch::CameraAction;
@@ -55,10 +56,7 @@ const INITIAL_EARTH_ANGLE_RAD: f64 = DEFAULT_FOV_Y_RAD / 6.0;
 /// Le rayon d'une cible est le rayon **affiché** : `radius_m × radius_scale` (le rendu agrandit chaque corps autour de
 /// son centre, `displayed_radius_m`). `min_altitude_m` (D39) reste calculé sur le rayon réel. Seule la première étoile,
 /// dans l'ordre de `bridge.rs`, est source de lumière : le suivi (D66) et l'éclairage partent de la même étoile.
-pub(crate) fn nav_targets(
-    state: &FrameState,
-    radius_scale: f64,
-) -> (Vec<NavTarget>, Vec<ObjectId>) {
+pub fn nav_targets(state: &FrameState, radius_scale: f64) -> (Vec<NavTarget>, Vec<ObjectId>) {
     let (valid, invalid): (Vec<&ObjectSample>, Vec<&ObjectSample>) = state
         .objects
         .iter()
@@ -85,7 +83,7 @@ pub(crate) fn nav_targets(
 /// l'écliptique, à `R / tan(10°)` du centre, regard vers la Terre. `None` sans Terre dans l'image (ou position
 /// inutilisable, rayon de la Terre non fini ou <= 0) : l'appelant garde alors la vue provisoire. La distance se base
 /// sur le rayon affiché (`radius_scale`).
-pub(crate) fn initial_rig(state: &FrameState, radius_scale: f64) -> Option<CameraRig> {
+pub fn initial_rig(state: &FrameState, radius_scale: f64) -> Option<CameraRig> {
     let earth = state
         .objects
         .iter()
@@ -137,6 +135,48 @@ pub(crate) fn started_after(started: bool, action: Option<&CameraAction>) -> boo
 /// dernière altitude finie connue (0 avant la première).
 pub(crate) fn held_altitude_m(current: Option<f64>, previous_m: f64) -> f64 {
     current.filter(|a| a.is_finite()).unwrap_or(previous_m)
+}
+
+/// Vue à enregistrer (EF-31, EF-31b) : pose de la caméra et cible suivie (orbite ou suivi). Pendant un vol ou en mode
+/// libre, aucune cible : la pose seule suffit à retrouver l'image.
+pub fn view_state_of(rig: &CameraRig) -> ViewState {
+    let view = rig.view();
+    let target = match rig.mode() {
+        CameraMode::Orbit { target } | CameraMode::Follow { target } => {
+            Some(Selection::Object(target))
+        }
+        CameraMode::Free | CameraMode::FlyTo { .. } => None,
+    };
+    ViewState {
+        target,
+        camera: view.position,
+        orientation_xyzw: view.orientation.to_array(),
+    }
+}
+
+/// Caméra après un chargement (A-33, § 2.6). Sans vue (démo, scénario sans vue) : le rig est rendu tel quel. Avec une
+/// vue : pose enregistrée, champ et exposition courants gardés, en orbite autour de la cible si `exists` la connaît,
+/// sinon en mode libre. Rend aussi si la caméra a été posée.
+pub fn restored_rig(
+    rig: &CameraRig,
+    saved: Option<&ViewState>,
+    exists: impl Fn(ObjectId) -> bool,
+) -> (CameraRig, bool) {
+    let Some(saved) = saved else {
+        return (rig.clone(), false);
+    };
+    let current = rig.view();
+    let view = CameraView {
+        position: saved.camera,
+        orientation: DQuat::from_array(saved.orientation_xyzw),
+        fov_y_rad: current.fov_y_rad,
+        exposure_bias_ev: current.exposure_bias_ev,
+    };
+    let target = match saved.target {
+        Some(Selection::Object(id)) if exists(id) => Some(id),
+        Some(Selection::Object(_) | Selection::Star(_)) | None => None,
+    };
+    (CameraRig::restored(view, target), true)
 }
 
 /// Mode de la demande à afficher : celui du rig, sauf pendant un vol où l'on garde la demande précédente.
@@ -321,6 +361,94 @@ mod tests {
         ] {
             assert!(started_after(false, Some(&CameraAction::Mode(mode))));
         }
+    }
+
+    fn saved(rig: &CameraRig) -> ViewState {
+        view_state_of(rig)
+    }
+
+    #[test]
+    fn the_saved_view_carries_the_pose_and_the_orbited_target() {
+        let state = solar_frame();
+        let (targets, _) = nav_targets(&state, 1.0);
+        let orbiting = initial_rig(&state, 1.0).expect("Terre");
+        let (orbiting, _) = orbiting.update(&neutral_input(), &targets, &[], 0.0);
+        let view = saved(&orbiting);
+        assert_eq!(view.target, Some(Selection::Object(EARTH)));
+        assert_eq!(view.camera, orbiting.view().position);
+        assert_eq!(
+            view.orientation_xyzw,
+            orbiting.view().orientation.to_array()
+        );
+        // Libre ou en vol : pose seule.
+        assert_eq!(
+            saved(&orbiting.with_mode(CameraModeRequest::Free)).target,
+            None
+        );
+        let (flying, _) = orbiting
+            .fly_to(MARS)
+            .update(&neutral_input(), &targets, &[], 0.05);
+        assert_eq!(saved(&flying).target, None);
+    }
+
+    #[test]
+    fn c1_a_restored_camera_keeps_the_saved_pose_after_the_first_frame() {
+        let state = solar_frame();
+        let (targets, _) = nav_targets(&state, 1.0);
+        let start = initial_rig(&state, 1.0).expect("Terre");
+        let (start, _) = start.update(&neutral_input(), &targets, &[], 0.0);
+        let view = saved(&start);
+        // Une autre caméra, ailleurs, avec un autre champ.
+        let elsewhere = CameraRig::new(CameraView::looking_along(
+            solar_system_origin(),
+            DVec3::NEG_X,
+            DVec3::Z,
+            1.0,
+        ));
+        let (rig, restored) = restored_rig(&elsewhere, Some(&view), |id| id == EARTH);
+        assert!(restored);
+        let (rig, _) = rig.update(&neutral_input(), &targets, &[], 0.0);
+        assert_eq!(rig.mode(), CameraMode::Orbit { target: EARTH });
+        let shown = rig.view();
+        let moved = UniversePos::delta_m(shown.position, start.view().position).length();
+        let distance = UniversePos::delta_m(state.objects[1].position, shown.position).length();
+        assert!(moved < 1.0e-3 && moved / distance < 1.0e-9, "{moved} m");
+        assert!(shown.orientation.angle_between(start.view().orientation) < 1.0e-12);
+        // Le champ et l'exposition courants restent ceux de l'utilisateur.
+        assert_eq!(shown.fov_y_rad, 1.0);
+    }
+
+    #[test]
+    fn c6_without_a_view_the_camera_is_untouched_and_a_lost_target_gives_free_mode() {
+        let state = solar_frame();
+        let (targets, _) = nav_targets(&state, 1.0);
+        let rig = initial_rig(&state, 1.0).expect("Terre");
+        let (kept, restored) = restored_rig(&rig, None, |_| true);
+        assert!(!restored);
+        assert_eq!(kept.view(), rig.view());
+        assert_eq!(kept.mode(), rig.mode());
+        let view = ViewState {
+            target: Some(Selection::Object(ObjectId(9999))),
+            ..saved(&rig)
+        };
+        let (rig, restored) = restored_rig(&rig, Some(&view), |id| id == EARTH);
+        assert!(restored);
+        let (rig, _) = rig.update(&neutral_input(), &targets, &[], 0.0);
+        assert_eq!(rig.mode(), CameraMode::Free);
+        // Cible d'étoile (hors objets) : libre aussi, jamais d'invention.
+        let star = ViewState {
+            target: Some(Selection::Star(pandora_model::StarId(1))),
+            ..view
+        };
+        let (rig, _) = restored_rig(&rig, Some(&star), |_| true);
+        assert_eq!(rig.mode(), CameraMode::Free);
+        // Pose non finie : assainie par le rig, jamais de panique.
+        let broken = ViewState {
+            orientation_xyzw: [f64::NAN; 4],
+            ..view
+        };
+        let (rig, _) = restored_rig(&rig, Some(&broken), |_| true);
+        assert!(rig.view().orientation.is_finite());
     }
 
     fn neutral_input() -> pandora_navigation::NavInput {

@@ -248,7 +248,13 @@ fn assert_coherent(w: &World, at: f64, what: &str) {
         .unwrap_or_else(|e| panic!("{what} : publish a échoué : {e:?}"));
     let test_masses = ids_of_kind(w, "test_mass");
     assert_eq!(frame.test_mass_positions.len(), test_masses.len(), "{what}");
-    assert_eq!(frame.objects.len(), 14, "{what} : corps massifs");
+    // Les masses-tests créées par un événement figurent aussi dans `objects` (marqueur, sélection) : on compte les corps.
+    let massive = frame
+        .objects
+        .iter()
+        .filter(|o| o.category.0 != "test_mass")
+        .count();
+    assert_eq!(massive, 14, "{what} : corps massifs");
     for o in w.objects().iter() {
         assert!(
             w.state_at(o.id, at).is_some(),

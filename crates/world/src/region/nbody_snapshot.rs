@@ -6,6 +6,7 @@
 
 use std::any::Any;
 use std::collections::VecDeque;
+use std::sync::Arc;
 
 use pandora_model::Fidelity;
 use pandora_sim::{
@@ -14,7 +15,7 @@ use pandora_sim::{
 };
 use pandora_sim::{Ias15, Ias15Config};
 
-use super::{Local, NBodyRegion, sim};
+use super::{Local, NBodyRegion, ReplayBudget, sim};
 use crate::error::WorldError;
 use crate::region::{PropagatorSnapshot, RebuildContext, RegionPropagator};
 
@@ -73,6 +74,11 @@ pub struct NBodySnapshot<I: RebuildableIntegrator> {
     pub(super) retained_spans: usize,
     /// Entrées de Roche à rendre à l'instant du snapshot (lot P6e2, `nbody_tidal.rs`).
     pub(super) tidal: Vec<super::tidal::PendingEntry>,
+    /// Budget de rejeu de `restore`, partagé par toutes les sections du fichier d'où ce snapshot est décodé
+    /// (`nbody_replay.rs`) ; `None` : sans borne. Hors codec : `None` pour un snapshot pris dans ce processus (de
+    /// confiance : un retour arrière ne doit jamais être refusé), `Some` pour un snapshot décodé d'un fichier
+    /// (`decode_ias15`), dont le rejeu doit rester fini quoi que le fichier contienne.
+    pub(super) replay_budget: Option<Arc<ReplayBudget>>,
 }
 
 impl<I: RebuildableIntegrator> NBodySnapshot<I> {
@@ -131,6 +137,7 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
             propagator,
             resume: VecDeque::new(),
             massive_contact: None,
+            replay_budget: None,
             tidal: Vec::new(),
         };
         RegionPropagator::restore(&mut region, self)?;
@@ -164,5 +171,23 @@ where
 
     fn as_any(&self) -> &dyn Any {
         self
+    }
+
+    fn codec(&self) -> Option<(&'static str, u32)> {
+        self.as_ias15()
+            .map(|_| (super::codec::CODEC, super::codec::VERSION))
+    }
+
+    fn encode(&self, out: &mut Vec<u8>) {
+        if let Some(snapshot) = self.as_ias15() {
+            snapshot.encode_ias15(out);
+        }
+    }
+}
+
+impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
+    /// Ce snapshot s'il porte l'intégrateur IAS15 (le seul que les codecs savent écrire).
+    fn as_ias15(&self) -> Option<&NBodySnapshot<Ias15>> {
+        (self as &dyn Any).downcast_ref::<NBodySnapshot<Ias15>>()
     }
 }

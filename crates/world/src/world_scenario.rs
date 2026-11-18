@@ -32,7 +32,7 @@ pub struct ScenarioMeta {
     pub view: Option<ViewState>,
 }
 
-fn set_name(set: pandora_data::testmasses::TestMassSet) -> TestMassSetName {
+pub(crate) fn set_name(set: pandora_data::testmasses::TestMassSet) -> TestMassSetName {
     match set {
         pandora_data::testmasses::TestMassSet::Full => TestMassSetName::Full,
         pandora_data::testmasses::TestMassSet::Sample => TestMassSetName::Sample,
@@ -101,7 +101,7 @@ impl World {
     /// `ScenarioUnsupported` : monde qui n'a pas été construit depuis `data/` (empreintes vides) ou dont l'ancre n'a pas
     /// exactement une région solaire. Un nombre non fini n'est refusé qu'à l'écriture (`ExportError::NonFinite`).
     pub fn to_scenario(&self, meta: &ScenarioMeta) -> Result<Scenario, WorldError> {
-        let regions = self.snapshots.anchor_regions();
+        let regions = Arc::clone(&self.origin.regions);
         if self.data_digests.is_empty() || !is_single_solar_region(&regions) {
             return Err(WorldError::ScenarioUnsupported);
         }
@@ -116,7 +116,7 @@ impl World {
             version: CURRENT_VERSION,
             app_version: meta.app_version.clone(),
             build_id: meta.build_id.clone(),
-            t0_tdb_s: self.anchor_tdb_s(),
+            t0_tdb_s: self.origin.t0_tdb_s,
             present_tdb_s: meta.present_tdb_s,
             data_digests: self.data_digests.clone(),
             test_mass_set: self.test_mass_index.as_ref().map(|i| set_name(i.set)),

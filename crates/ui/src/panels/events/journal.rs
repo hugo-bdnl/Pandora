@@ -324,8 +324,12 @@ pub struct RowText {
     pub status: String,
     /// Motif brut d'un événement ignoré, précédé de son libellé traduit.
     pub detail: Option<String>,
-    /// D54, EF-15 : seuls les événements de l'utilisateur s'annulent.
+    /// D54, EF-15 : seuls les événements de l'utilisateur s'annulent ; D82 : pas un événement historique.
     pub can_cancel: bool,
+    /// EF-31b, A-44 : badge d'un événement antérieur à la partie chargée, qui remplace « Annuler ».
+    pub historical: Option<String>,
+    /// Aide du badge.
+    pub historical_hint: Option<String>,
     /// Bulle d'aide d'un événement de la simulation, qui renvoie à sa cause.
     pub cancel_hint: Option<String>,
 }
@@ -356,6 +360,7 @@ pub fn row_text(row: &Row, view: &UiView<'_>, catalog: &Catalog) -> RowText {
         Status::Skipped => skip_texts(row, view, catalog),
     };
     let user = row.origin == EventOrigin::User;
+    let historical = view.event_statuses.is_historical(row.key);
     RowText {
         number: row.number.to_string(),
         date: utc_text(view, row.epoch_tdb_s),
@@ -372,7 +377,9 @@ pub fn row_text(row: &Row, view: &UiView<'_>, catalog: &Catalog) -> RowText {
         ),
         status,
         detail,
-        can_cancel: user,
+        can_cancel: user && !historical,
+        historical: historical.then(|| catalog.tr(ui::EVENT_HISTORICAL, &[])),
+        historical_hint: historical.then(|| catalog.tr(ui::EVENT_HISTORICAL_HINT, &[])),
         cancel_hint: (!user).then(|| catalog.tr(ui::JOURNAL_CANCEL_CAUSE_HINT, &[])),
     }
 }
@@ -425,6 +432,12 @@ fn event_line(
                     .clicked()
             {
                 command = Some(UiCommand::Cancel(row.id));
+            }
+            if let Some(badge) = &text.historical {
+                let badge = ui.weak(badge);
+                if let Some(hint) = &text.historical_hint {
+                    badge.on_hover_text(hint);
+                }
             }
             report_button(ui, row.id, reports, catalog);
             if let Some(object) = row.goto.filter(|id| view.objects.get(*id).is_some())

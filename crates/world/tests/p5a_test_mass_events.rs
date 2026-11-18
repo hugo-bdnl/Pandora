@@ -531,10 +531,19 @@ fn q9_publish_and_state_at_omit_an_object_added_after_t() {
     // Avant l'apparition : objet absent, pas d'erreur.
     w.publish(t(5.0), &mut frame).expect("pas d'erreur");
     assert_eq!(frame.test_mass_positions.len(), 18);
+    assert!(frame.objects.iter().all(|o| o.category.0 != "test_mass"));
     assert!(w.state_at(added, t(5.0)).is_none());
     // Après : présent.
     w.publish(t(15.0), &mut frame).unwrap();
     assert_eq!(frame.test_mass_positions.len(), 19);
+    // La masse créée par l'événement (et elle seule) est aussi un objet de l'image : marqueur et sélection (U4).
+    let created: Vec<_> = frame
+        .objects
+        .iter()
+        .filter(|o| o.category.0 == "test_mass")
+        .map(|o| o.id)
+        .collect();
+    assert_eq!(created, vec![added]);
     assert!(w.state_at(added, t(15.0)).is_some());
     assert!(w.state_of(added).is_some());
 }

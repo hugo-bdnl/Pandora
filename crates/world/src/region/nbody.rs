@@ -31,6 +31,7 @@
 //! masses-tests), relevée après chaque bloc validé, chaque coupe et chaque événement, et portée par le snapshot.
 
 use std::collections::VecDeque;
+use std::sync::Arc;
 
 use pandora_events::Change;
 use pandora_model::{CategoryId, DynamicsRole, Fidelity, ModelId, StateVector};
@@ -52,10 +53,16 @@ use super::{
 use crate::error::WorldError;
 use crate::world::RegionBuild;
 
+#[path = "nbody_codec.rs"]
+mod codec;
 #[path = "nbody_contacts.rs"]
 mod contacts;
+#[path = "nbody_load_check.rs"]
+mod load_check;
 #[path = "nbody_massive.rs"]
 mod massive;
+#[path = "nbody_replay.rs"]
+mod replay;
 #[path = "nbody_snapshot.rs"]
 mod snapshot;
 #[cfg(test)]
@@ -83,7 +90,20 @@ pub fn default_step_params(grid_origin_tdb_s: f64, epsilon: f64) -> StepParams {
     }
 }
 
+pub use replay::ReplayBudget;
 pub use snapshot::{NBodySnapshot, RebuildableIntegrator};
+
+pub(crate) use codec::{CODEC, VERSION as CODEC_VERSION};
+
+/// Décode un `NBodySnapshot<Ias15>` (codec "nbody-ias15", version déjà contrôlée par l'appelant).
+pub(crate) fn decode_snapshot(
+    r: &mut pandora_sim::codec::ByteReader<'_>,
+    budget: &Arc<ReplayBudget>,
+) -> Result<Box<dyn PropagatorSnapshot>, SimError> {
+    Ok(Box::new(NBodySnapshot::<pandora_sim::Ias15>::decode_ias15(
+        r, budget,
+    )?))
+}
 
 /// Ce que désigne un indice local.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,7 +133,14 @@ pub struct NBodyRegion<I: Integrator> {
     /// Entrées sous la limite de Roche d'instant >= instant de la région, à rendre au monde (lot P6e2,
     /// `nbody_tidal.rs`). Hors hachage : aucune trajectoire n'en dépend.
     tidal: Vec<tidal::PendingEntry>,
+    /// Budget de rejeu du chargement d'un fichier, partagé par toutes les régions du fichier (`None` hors rejeu d'un
+    /// snapshot décodé : voir `nbody_replay.rs`).
+    replay_budget: Option<Arc<ReplayBudget>>,
 }
+
+/// Fils de l'intégrateur massif d'une région chargée d'un fichier : un, comme `solar_nbody_region` et les régions de
+/// `world_fidelity.rs` (`Ias15Config::default()`).
+const LOCAL_MASSIVE_THREADS: usize = 1;
 
 fn sim(e: SimError) -> WorldError {
     WorldError::Sim(e)
@@ -226,6 +253,7 @@ impl<I: Integrator> NBodyRegion<I> {
             propagator,
             resume,
             massive_contact: None,
+            replay_budget: None,
             tidal: Vec::new(),
         };
         // L'instant initial est une création pour les deux classes (ADR-0023 point 6, revue P6e2, M2) : les paires
@@ -305,7 +333,7 @@ impl<I: Integrator> NBodyRegion<I> {
                     self.sync_to_massive_contact(c.t_tdb_s, tidal_from_tdb_s)?;
                     return Ok(());
                 }
-                self.propagator.advance_validated_to(step_to).map_err(sim)?;
+                self.with_test_mass_work(|p| p.advance_validated_to(step_to))?;
                 self.harvest_tidal(tidal_from_tdb_s, None);
             }
             self.prune();
@@ -331,6 +359,7 @@ impl<I: Integrator> NBodyRegion<I> {
     /// Un pas massif naturel, copié dans l'anneau, avec l'état de reprise de son début. Le contact massif–massif le
     /// plus précoce du pas, s'il y en a un (au moins deux corps), arrête la production.
     fn produce_step(&mut self) -> Result<(), WorldError> {
+        self.charge_replay_massive_step()?;
         let before = (self.massive.time_tdb_s(), self.massive.snapshot());
         step_natural(&mut self.massive).map_err(sim)?;
         let step = self.massive.step_polynomial();
@@ -604,6 +633,7 @@ where
             shared_level_max: self.propagator.config().shared_level_max,
             retained_spans: self.propagator.config().retained_spans,
             tidal: self.tidal.clone(),
+            replay_budget: None,
         })
     }
 
@@ -629,6 +659,7 @@ where
         self.forces = snapshot.forces;
         self.massive_template.clone_from(&snapshot.massive_template);
         self.massive.restore(&snapshot.massive);
+        self.check_massive_matches_template()?;
         self.massive_contact = None;
         self.propagator.restore(&snapshot.test_masses);
         self.locals.clone_from(&snapshot.locals);
@@ -637,7 +668,12 @@ where
         // Entrées de Roche du snapshot (celles « à l'instant » ne se redétectent pas) ; le rejeu relève à nouveau
         // les autres, aux mêmes bits (sans doublon).
         self.tidal.clone_from(&snapshot.tidal);
-        self.advance_inner(snapshot.time_tdb_s)?;
+        self.replay_budget.clone_from(&snapshot.replay_budget);
+        let replayed = self
+            .advance_inner(snapshot.time_tdb_s)
+            .and_then(|()| self.replay_budget.as_ref().map_or(Ok(()), |b| b.check()));
+        self.replay_budget = None;
+        replayed?;
         self.time_tdb_s = snapshot.time_tdb_s;
         self.trim_tidal(snapshot.time_tdb_s);
         Ok(())
@@ -746,6 +782,24 @@ impl<I: RebuildableIntegrator> NBodyRegion<I> {
             ));
         }
         Ok(())
+    }
+
+    /// Les GM de l'intégrateur restauré sont ceux du gabarit (même ordre, mêmes bits) : un GM décodé qui diffère du
+    /// gabarit est une partie corrompue, refusée avant le rejeu (un GM aberrant ferait tendre le pas vers zéro).
+    fn check_massive_matches_template(&self) -> Result<(), WorldError> {
+        let bodies = &self.massive.state().bodies;
+        let same = bodies.len() == self.massive_template.len()
+            && bodies
+                .iter()
+                .zip(&self.massive_template)
+                .all(|(a, b)| a.gm_m3_per_s2.to_bits() == b.gm_m3_per_s2.to_bits());
+        if same {
+            Ok(())
+        } else {
+            Err(invalid(
+                "snapshot : GM de l'intégrateur massif différents du gabarit des corps",
+            ))
+        }
     }
 
     /// Gabarit des corps massifs (GM, rayons, et l'état à l'instant du dernier événement massif), dans l'ordre de

@@ -121,10 +121,11 @@ fn changes_events(notice: &HostNotice) -> bool {
         | HostNotice::EventSkipped { .. }
         | HostNotice::Rejected { .. }
         | HostNotice::Report(..)
-        | HostNotice::Imported(_) => true,
+        | HostNotice::Imported(_)
+        | HostNotice::GameLoaded(_) => true,
         HostNotice::Progress { replay_fraction } => *replay_fraction >= 1.0,
         HostNotice::Notice { key, .. } => key.0 == NOTICE_JUMP_CHANGES_DROPPED,
-        HostNotice::Fatal { .. } | HostNotice::Exported(_) => false,
+        HostNotice::Fatal { .. } | HostNotice::Exported(_) | HostNotice::GameSaved(_) => false,
     }
 }
 
@@ -132,6 +133,7 @@ fn changes_events(notice: &HostNotice) -> bool {
 fn statuses_of(
     applied: Option<EventKey>,
     skipped: BTreeMap<EventId, SkipReason>,
+    history_until: Option<EventKey>,
 ) -> EventStatusesView {
     EventStatusesView {
         applied,
@@ -145,6 +147,8 @@ fn statuses_of(
                 (id, view)
             })
             .collect(),
+        // A-44 : limite des événements d'une partie chargée, visibles mais non annulables.
+        history_until,
     }
 }
 
@@ -161,15 +165,20 @@ impl EventsCache {
     /// Rafraîchit la vue après les notices de l'image : relecture de `HostHandle::events` au plus 4 fois par seconde, et
     /// aussitôt après une notice qui change le journal ; limites et préréglages remplis à la première image.
     pub fn refreshed(self, host: &HostHandle, data: &DataSet, notices: &[HostNotice]) -> Self {
-        self.refreshed_with(Instant::now(), data, notices, || host.events())
+        self.refreshed_with(Instant::now(), data, notices, host.history_until(), || {
+            host.events()
+        })
     }
 
-    /// Comme [`Self::refreshed`], avec l'instant de l'image et la lecture injectés (test de cadence d5).
+    /// Comme [`Self::refreshed`], avec l'instant de l'image, la limite d'historique (`HostHandle::history_until`, relue
+    /// à chaque image : un verrou, et elle change au chargement d'une partie) et la lecture injectés (test de cadence
+    /// d5).
     pub fn refreshed_with(
         self,
         now: Instant,
         data: &DataSet,
         notices: &[HostNotice],
+        history_until: Option<EventKey>,
         read: impl FnOnce() -> EventsView,
     ) -> Self {
         let (limits, presets) = if self.limits == EventLimits::default() {
@@ -184,7 +193,10 @@ impl EventsCache {
         if !due {
             return Self {
                 log: self.log,
-                statuses: self.statuses,
+                statuses: EventStatusesView {
+                    history_until,
+                    ..self.statuses
+                },
                 limits,
                 presets,
                 last_read: self.last_read,
@@ -193,7 +205,7 @@ impl EventsCache {
         let view = read();
         Self {
             log: view.log,
-            statuses: statuses_of(view.applied, view.skipped),
+            statuses: statuses_of(view.applied, view.skipped, history_until),
             limits,
             presets,
             last_read: Some(now),
@@ -256,7 +268,7 @@ mod tests {
         let reads = Cell::new(0_u32);
         let mut cache = EventsCache::default();
         for k in 0..frames {
-            cache = cache.refreshed_with(base + FRAME * k, &data, &notices_at(k), || {
+            cache = cache.refreshed_with(base + FRAME * k, &data, &notices_at(k), None, || {
                 reads.set(reads.get() + 1);
                 empty_view()
             });
@@ -317,7 +329,7 @@ mod tests {
         let probe = |notice: HostNotice| {
             let base = Instant::now();
             let reads = Cell::new(0_u32);
-            let cache = EventsCache::default().refreshed_with(base, &data, &[], || {
+            let cache = EventsCache::default().refreshed_with(base, &data, &[], None, || {
                 reads.set(reads.get() + 1);
                 empty_view()
             });
@@ -326,6 +338,7 @@ mod tests {
                 base + Duration::from_millis(10),
                 &data,
                 std::slice::from_ref(&notice),
+                None,
                 || {
                     reads.set(reads.get() + 1);
                     empty_view()
@@ -356,7 +369,8 @@ mod tests {
                 args: vec![("event".to_owned(), "7".to_owned())],
             },
         );
-        let cache = EventsCache::default().refreshed_with(Instant::now(), &data, &[], || view);
+        let cache =
+            EventsCache::default().refreshed_with(Instant::now(), &data, &[], None, || view);
         assert_eq!(
             cache.statuses.applied,
             Some(EventKey {
@@ -370,12 +384,43 @@ mod tests {
     }
 
     #[test]
+    fn the_history_bound_reaches_the_statuses_even_between_two_reads() {
+        let data = data();
+        let bound = EventKey {
+            epoch_tdb_s: 9.0,
+            seq: 2,
+        };
+        let base = Instant::now();
+        let cache = EventsCache::default().refreshed_with(base, &data, &[], None, empty_view);
+        assert_eq!(cache.statuses.history_until, None);
+        // 10 ms plus tard : pas de relecture du journal, mais la limite nouvelle est reprise.
+        let cache = cache.refreshed_with(
+            base + Duration::from_millis(10),
+            &data,
+            &[],
+            Some(bound),
+            || panic!("aucune relecture"),
+        );
+        assert_eq!(cache.statuses.history_until, Some(bound));
+        // Une lecture ne l'efface pas non plus.
+        let cache = cache.refreshed_with(
+            base + Duration::from_secs(1),
+            &data,
+            &[],
+            Some(bound),
+            empty_view,
+        );
+        assert_eq!(cache.statuses.history_until, Some(bound));
+    }
+
+    #[test]
     fn limits_and_presets_are_filled_on_the_first_refresh_and_kept() {
         let data = data();
-        let cache = EventsCache::default().refreshed_with(Instant::now(), &data, &[], empty_view);
+        let cache =
+            EventsCache::default().refreshed_with(Instant::now(), &data, &[], None, empty_view);
         assert_eq!(cache.limits, event_limits());
         assert_eq!(cache.presets.len(), 4);
-        let again = cache.refreshed_with(Instant::now(), &data, &[], empty_view);
+        let again = cache.refreshed_with(Instant::now(), &data, &[], None, empty_view);
         assert_eq!(again.presets.len(), 4);
     }
 

@@ -30,3 +30,4 @@ Format : skill `writing-adr`. Un ADR accepté n'est jamais réécrit ; il est re
 | [0024](0024-provenance-grandeur-recalculee-par-evenement.md) | Provenance d'une grandeur recalculée par une loi lors d'un événement : `Modified { rule }` posé par le noyau (précise ADR-0012) | Accepté |
 | [0025](0025-catalogue-etoiles-binaire-versionne.md) | Catalogue d'étoiles en binaire versionné, généré par `tools/data/` (EF-43, lot R3) | Accepté |
 | [0026](0026-cible-hdr-rgba32float.md) | Cible HDR en `Rgba32Float` : Soleil et étoiles de G ≤ 10 dans la même image (lot R3) | Accepté |
+| [0027](0027-partie-instantanee-etat-complet.md) | Partie instantanée : état complet du monde à l'instant de la sauvegarde, reprise bit-identique (EF-31b, D82 ; complète ADR-0014, précise ADR-0021 règle 5) | Accepté |

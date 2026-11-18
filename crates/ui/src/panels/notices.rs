@@ -16,7 +16,7 @@ use pandora_model::{EventId, ObjectId};
 
 use crate::command::UiCommand;
 use crate::event_index::{EventIndex, Pair};
-use crate::format::{shown_date, utc_text};
+use crate::format::{shown_date, translate_if_known, utc_text};
 use crate::names::display_name;
 use crate::panels::events::{self, journal};
 use crate::ui::{HostNoticeView, NoticeSeverity, UiView};
@@ -25,6 +25,12 @@ use crate::ui::{HostNoticeView, NoticeSeverity, UiView};
 pub const MAX_VISIBLE: usize = 64;
 /// Suffixe d'un argument de notice qui est un instant TDB (secondes).
 const TDB_ARG_SUFFIX: &str = "_tdb_s";
+/// Longueur maximale, en caractères, d'un argument brut affiché et de la ligne de détail d'un refus (A-36).
+pub const DETAIL_MAX_CHARS: usize = 200;
+/// Nom de l'argument qui porte le détail brut d'une erreur d'entrée-sortie ou de syntaxe.
+const DETAIL_ARG: &str = "detail";
+/// Nom de l'argument qui désigne la partie incohérente d'un fichier ; traduit par `ui-what-<valeur>`.
+const WHAT_ARG: &str = "what";
 /// Séparateur de la liste d'avertissements d'un rapport.
 const WARNING_SEPARATOR: &str = " ; ";
 /// Durée d'affichage d'une notice `Info`, secondes réelles : au-delà, elle se ferme seule. Les avertissements et les
@@ -99,6 +105,9 @@ pub struct NoticeRow {
     pub severity_label: String,
     /// Texte traduit, arguments `*_tdb_s` en UTC.
     pub text: String,
+    /// Détail brut d'un refus de fichier, sur une seconde ligne (A-36) ; `None` s'il n'y en a pas ou si la phrase le
+    /// contient déjà.
+    pub detail: Option<String>,
     pub confirm: Option<ConfirmOffer>,
     pub report: Option<ReportOffer>,
 }
@@ -151,7 +160,9 @@ pub fn retired_by(
             UiCommand::JumpUtc(_)
                 | UiCommand::JumpUtcConfirmed(_)
                 | UiCommand::Rewind(_)
-                | UiCommand::Load(_)
+                | UiCommand::LoadGame
+                | UiCommand::ImportScenario
+                | UiCommand::PlayDemo
                 | UiCommand::Submit { .. }
                 | UiCommand::SubmitNow { .. }
                 | UiCommand::Cancel(_)
@@ -179,8 +190,37 @@ pub fn prune(dismissed: &[HostNoticeView], notices: &[HostNoticeView]) -> Vec<Ho
         .collect()
 }
 
-/// Valeur affichée d'un argument : un instant `*_tdb_s` lisible devient une date UTC, le reste reste tel quel.
+/// Texte d'un fichier tiers rendu inoffensif pour l'affichage : caractères de contrôle remplacés par une espace,
+/// `DETAIL_MAX_CHARS` caractères au plus (le dernier est « … » si le texte est coupé).
+fn cleaned(value: &str) -> String {
+    let mut text: String = value
+        .chars()
+        .take(DETAIL_MAX_CHARS + 1)
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    if text.chars().count() > DETAIL_MAX_CHARS {
+        text = text.chars().take(DETAIL_MAX_CHARS - 1).collect();
+        text.push('…');
+    }
+    text
+}
+
+/// A-36 : `what` d'un refus de fichier, traduit par `ui-what-<valeur>` quand la valeur est connue.
+fn translated_what(value: &str, catalog: &Catalog) -> Option<String> {
+    ui::WHAT_VALUES
+        .contains(&value)
+        .then(|| translate_if_known(catalog, &format!("ui-what-{value}")))
+        .flatten()
+}
+
+/// Valeur affichée d'un argument : un instant `*_tdb_s` lisible devient une date UTC, `what` est traduit, le reste
+/// reste tel quel, nettoyé et borné.
 fn shown_arg(name: &str, value: &str, view: &UiView<'_>, catalog: &Catalog) -> String {
+    if name == WHAT_ARG
+        && let Some(text) = translated_what(value, catalog)
+    {
+        return text;
+    }
     if name.ends_with(TDB_ARG_SUFFIX)
         && let Ok(t) = value.trim().parse::<f64>()
         && t.is_finite()
@@ -190,7 +230,7 @@ fn shown_arg(name: &str, value: &str, view: &UiView<'_>, catalog: &Catalog) -> S
             return date;
         }
     }
-    value.to_owned()
+    cleaned(value)
 }
 
 fn severity_label(severity: &NoticeSeverity, catalog: &Catalog) -> String {
@@ -249,15 +289,26 @@ fn plain_row(
         hint: catalog.tr(ui::TIME_CONFIRM_JUMP_HINT, &[]),
         command,
     });
+    let text = catalog.tr(&notice.key.0, &args);
+    let detail = detail_line(&shown, &text, catalog);
     NoticeRow {
         notice: notice.clone(),
         members: vec![notice.clone()],
         severity: notice.severity.clone(),
         severity_label: severity_label(&notice.severity, catalog),
-        text: catalog.tr(&notice.key.0, &args),
+        text,
+        detail,
         confirm,
         report: None,
     }
+}
+
+/// Ligne secondaire `ui-notice-detail` du détail brut ; rien si la phrase l'affiche déjà ou s'il est vide.
+fn detail_line(shown: &[(String, String)], text: &str, catalog: &Catalog) -> Option<String> {
+    let (_, detail) = shown.iter().find(|(name, _)| name == DETAIL_ARG)?;
+    let detail = detail.trim();
+    (!detail.is_empty() && !text.contains(detail))
+        .then(|| catalog.tr(ui::NOTICE_DETAIL, &[("detail", Arg::Str(detail))]))
 }
 
 fn event_number(id: EventId) -> i64 {
@@ -344,6 +395,7 @@ fn group_row(
                 ("date", Arg::Str(&date)),
             ],
         ),
+        detail: None,
         confirm: None,
         report: last.event.map(|event| ReportOffer {
             label: catalog.tr(ui::NOTICE_VIEW_REPORT, &[]),
@@ -446,36 +498,44 @@ pub struct NoticeOutput {
 pub fn show(ui: &mut egui::Ui, rows: &[NoticeRow], catalog: &Catalog) -> NoticeOutput {
     let mut out = NoticeOutput::default();
     for row in rows {
-        // Texte à gauche, tronqué par « … » si trop long (texte complet au survol) ; boutons à droite, toujours entiers.
-        egui::Sides::new().shrink_left().show(
-            ui,
-            |ui| {
-                ui.colored_label(severity_color(&row.severity), &row.severity_label);
-                ui.add(egui::Label::new(&row.text).truncate())
-                    .on_hover_text(&row.text);
-            },
-            |ui| {
-                if ui
-                    .small_button(catalog.tr(ui::NOTICE_DISMISS, &[]))
-                    .clicked()
-                {
-                    out.dismissed.extend(row.members.iter().cloned());
-                }
-                if let Some(offer) = &row.report
-                    && ui.button(&offer.label).clicked()
-                {
-                    events::request_report(ui.ctx(), offer.event);
-                }
-                if let Some(offer) = &row.confirm
-                    && ui.button(&offer.label).on_hover_text(&offer.hint).clicked()
-                {
-                    out.commands.push(offer.command.clone());
-                    out.dismissed.extend(row.members.iter().cloned());
-                }
-            },
-        );
+        ui.vertical(|ui| show_row(ui, row, catalog, &mut out));
     }
     out
+}
+
+fn show_row(ui: &mut egui::Ui, row: &NoticeRow, catalog: &Catalog, out: &mut NoticeOutput) {
+    // Texte à gauche, tronqué par « … » si trop long (texte complet au survol) ; boutons à droite, toujours entiers.
+    egui::Sides::new().shrink_left().show(
+        ui,
+        |ui| {
+            ui.colored_label(severity_color(&row.severity), &row.severity_label);
+            ui.add(egui::Label::new(&row.text).truncate())
+                .on_hover_text(&row.text);
+        },
+        |ui| {
+            if ui
+                .small_button(catalog.tr(ui::NOTICE_DISMISS, &[]))
+                .clicked()
+            {
+                out.dismissed.extend(row.members.iter().cloned());
+            }
+            if let Some(offer) = &row.report
+                && ui.button(&offer.label).clicked()
+            {
+                events::request_report(ui.ctx(), offer.event);
+            }
+            if let Some(offer) = &row.confirm
+                && ui.button(&offer.label).on_hover_text(&offer.hint).clicked()
+            {
+                out.commands.push(offer.command.clone());
+                out.dismissed.extend(row.members.iter().cloned());
+            }
+        },
+    );
+    if let Some(detail) = &row.detail {
+        ui.add(egui::Label::new(egui::RichText::new(detail).weak().small()).truncate())
+            .on_hover_text(detail);
+    }
 }
 
 #[cfg(test)]
@@ -497,6 +557,7 @@ mod clock_tests {
             severity,
             severity_label: String::new(),
             text: String::new(),
+            detail: None,
             confirm: None,
             report: None,
         }

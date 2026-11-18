@@ -282,3 +282,62 @@ ui-form-error-impact-parameter = The impact parameter must be between { $min } a
 ui-form-error-impact-window = The impact must fall after the departure, at most { $span } days later.
 ui-form-error-direction-zero = The arrival direction cannot be zero.
 ui-form-error-no-target = No body is selected.
+
+# Fichiers : menu, boîtes, confirmations (U4b)
+ui-file-menu = File
+ui-file-save-game = Save game…
+ui-file-load-game = Load game…
+ui-file-export-scenario = Export scenario…
+ui-file-import-scenario = Import scenario…
+ui-file-demo = Demonstration
+ui-file-save-game-title = Save the game
+ui-file-load-game-title = Load a game
+ui-file-export-scenario-title = Export the scenario
+ui-file-import-scenario-title = Import a scenario
+ui-file-filter-game = Pandora game (*.pandora-save)
+ui-file-filter-scenario = Pandora scenario (*.pandora.json)
+ui-file-confirm-discard = Your events have changed since the last save. Continue and lose these changes?
+ui-file-confirm-continue = Continue
+ui-file-confirm-cancel = Cancel
+ui-file-overwrite = The file { $file } already exists. Replace it?
+ui-file-path-protected = Files cannot be saved in the { $folder } folder of the application. Choose another folder.
+ui-file-busy = File operation in progress…
+ui-file-demo-missing = The demonstration game is missing: it ships with the application.
+
+# Notices de fichier (U4b)
+ui-notice-scenario-imported = Scenario { $file } imported.
+ui-notice-scenario-exported = Scenario saved as { $file }.
+ui-notice-game-saved = Game saved as { $file }.
+ui-notice-game-loaded = Game { $file } loaded.
+ui-notice-detail = { $detail }
+
+# Démonstration (U4b)
+ui-demo-label = Demonstration
+ui-demo-loading = Loading the demonstration…
+ui-demo-flying = Flying to the Moon
+ui-demo-firing = A meteoroid is launched at the Moon
+ui-demo-cruise = The meteoroid travels towards the Moon
+ui-demo-approach = Final approach, time slowed down
+ui-demo-report = Impact report
+ui-demo-done = End of the demonstration
+
+# Historique d'une partie chargée (U4b)
+ui-event-historical = Historical
+ui-event-historical-hint = This event predates the loaded game: it stays visible but can no longer be cancelled.
+
+# Valeurs de l'argument « what » des refus de fichier (U4b)
+ui-what-events = events
+ui-what-data-digests = data file fingerprints
+ui-what-generators = generators
+ui-what-regions = regions
+ui-what-text = text length
+ui-what-event-id = event identifier
+ui-what-event-seq = event sequence number
+ui-what-object-id = object identifier
+ui-what-solar-1pn = relativistic correction setting
+ui-what-test-mass-set = test-mass set
+ui-what-locals = local objects
+ui-what-counters = counters
+ui-what-length = section length
+ui-what-digest = section checksum
+ui-what-codec = section format

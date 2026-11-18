@@ -3,8 +3,9 @@
 //! l'action éventuelle sur la caméra (appliquée par `product.rs`, car `CameraRig` est immuable lui aussi) et les
 //! notices de refus local (date mal écrite ou hors plage, EF-07), traduites par l'UI.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
+use crate::product_file::DEMO_GAME_PATH;
 use pandora_events::EventKind;
 use pandora_i18n::Lang;
 use pandora_i18n::keys::{time as time_keys, ui as ui_keys};
@@ -168,25 +169,12 @@ pub fn parse_utc(text: &str) -> Option<UtcDateTime> {
     })
 }
 
-/// Nom de sauvegarde admis : lettres, chiffres, `-` et `_` (jamais de séparateur de chemin).
-fn scenario_path(user_dir: &Path, name: &str) -> Option<PathBuf> {
-    let valid = !name.is_empty()
-        && name.len() <= 64
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-    valid.then(|| {
-        user_dir
-            .join("scenarios")
-            .join(format!("{name}.pandora.json"))
-    })
-}
-
-/// Traite `command`. `user_dir` : dossier `user/` (EF-31). Une commande invalide est journalisée et ignorée.
+/// Traite `command`. `root` : racine des données (EF-30 : partie de démonstration livrée). Une commande invalide est
+/// journalisée et ignorée.
 pub fn dispatch(
     state: &DispatchState,
     command: UiCommand,
-    user_dir: &Path,
+    root: &Path,
     time: &TimeContext,
 ) -> Dispatched {
     let mut next = state.clone();
@@ -253,14 +241,13 @@ pub fn dispatch(
         UiCommand::SetLang(lang) => next.lang = lang,
         UiCommand::SetExposureBias(ev) if ev.is_finite() => next.exposure_bias_ev = ev,
         UiCommand::SetExposureBias(ev) => log::warn!("SetExposureBias ignoré : {ev}"),
-        UiCommand::Save(name) => match scenario_path(user_dir, &name) {
-            Some(path) => host.push(HostCommand::Export(path)),
-            None => log::warn!("Save : nom de fichier invalide `{name}`"),
-        },
-        UiCommand::Load(name) => match scenario_path(user_dir, &name) {
-            Some(path) => host.push(HostCommand::Import(path)),
-            None => log::warn!("Load : nom de fichier invalide `{name}`"),
-        },
+        // EF-30, D83 : la partie de démonstration livrée remplace le monde ; l'interface démarre son directeur.
+        UiCommand::PlayDemo => host.push(HostCommand::LoadGame(root.join(DEMO_GAME_PATH))),
+        // A-28 : ces quatre commandes ouvrent d'abord une boîte de fichier ; `product_file` les route (U4c).
+        UiCommand::SaveGame
+        | UiCommand::LoadGame
+        | UiCommand::ExportScenario
+        | UiCommand::ImportScenario => {}
         UiCommand::Quit => {
             next.quit = true;
             host.push(HostCommand::Shutdown);
@@ -644,35 +631,36 @@ mod tests {
     }
 
     #[test]
-    fn save_and_load_stay_inside_the_scenarios_folder() {
-        let s = DispatchState::default();
-        let expected = Path::new("user")
-            .join("scenarios")
-            .join("demo-1.pandora.json");
-        assert_eq!(
-            run(&s, UiCommand::Save("demo-1".into())).host,
-            vec![HostCommand::Export(expected.clone())]
+    fn play_demo_loads_the_shipped_game() {
+        let d = dispatch(
+            &DispatchState::default(),
+            UiCommand::PlayDemo,
+            Path::new("racine"),
+            &time(),
         );
         assert_eq!(
-            run(&s, UiCommand::Load("demo-1".into())).host,
-            vec![HostCommand::Import(expected)]
+            d.host,
+            vec![HostCommand::LoadGame(
+                Path::new("racine")
+                    .join("data")
+                    .join("saves")
+                    .join("demo-meteor-moon.pandora-save")
+            )]
         );
-        for bad in [
-            "",
-            "../x",
-            "a/b",
-            "a\\b",
-            "nom avec espace",
-            &"x".repeat(65),
+        assert!(d.notices.is_empty());
+    }
+
+    #[test]
+    fn file_menu_commands_wait_for_their_dialog_before_reaching_the_host() {
+        for command in [
+            UiCommand::SaveGame,
+            UiCommand::LoadGame,
+            UiCommand::ExportScenario,
+            UiCommand::ImportScenario,
         ] {
-            assert!(
-                run(&s, UiCommand::Save(bad.into())).host.is_empty(),
-                "{bad}"
-            );
-            assert!(
-                run(&s, UiCommand::Load(bad.into())).host.is_empty(),
-                "{bad}"
-            );
+            let d = run(&DispatchState::default(), command.clone());
+            assert!(d.host.is_empty(), "{command:?}");
+            assert!(d.notices.is_empty(), "{command:?}");
         }
     }
 

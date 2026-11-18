@@ -240,7 +240,9 @@ fn d57_every_state_changing_command_retires_pending_confirmations() {
         UiCommand::JumpUtc("x".to_owned()),
         UiCommand::JumpUtcConfirmed("x".to_owned()),
         UiCommand::Rewind(0.0),
-        UiCommand::Load("s".to_owned()),
+        UiCommand::LoadGame,
+        UiCommand::ImportScenario,
+        UiCommand::PlayDemo,
         UiCommand::Submit {
             kind: "k".to_owned(),
             epoch_tdb_s: 0.0,
@@ -252,7 +254,12 @@ fn d57_every_state_changing_command_retires_pending_confirmations() {
         let retired = notices::retired_by(std::slice::from_ref(&command), &list, &[]);
         assert_eq!(retired, vec![refusal.clone()], "{command:?}");
     }
-    for command in [UiCommand::Pause(true), UiCommand::SetWarp(1.0)] {
+    for command in [
+        UiCommand::Pause(true),
+        UiCommand::SetWarp(1.0),
+        UiCommand::SaveGame,
+        UiCommand::ExportScenario,
+    ] {
         assert!(notices::retired_by(&[command], &list, &[]).is_empty());
     }
 }

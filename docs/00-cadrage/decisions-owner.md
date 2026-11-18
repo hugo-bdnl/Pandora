@@ -78,6 +78,12 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D79 | 2026-11-15 | Coût de la passe GPU des étoiles (R3c : 0,44 à 0,52 ms pour 0,30 ms de sous-budget) | Catalogue complet gardé (482 408 étoiles), sous-budget `stars` relevé à 0,6 ms ; tri par tuiles possible plus tard | Option recommandée retenue |
 | D80 | 2026-11-15 | Références CA-60 4 à 6 après le vrai ciel (R3e) | Nouvelles captures validées ; elles remplacent `measurements/r2/4_*`, `5_*`, `6_*` | Option recommandée retenue |
 | D81 | 2026-11-15 | Sous-budget `stars` de 0,6 ms tenu au harnais (0,36 à 0,43 ms) mais ~1,0 ms dans le produit, où le GPU peu chargé baisse sa fréquence | 0,6 ms vérifié au harnais à fréquence GPU pleine (`r3_real_sky_cost`) ; dans le produit, seul le critère de fluidité ENF-01 s'applique (≥ 60 i/s, p99 ≤ 25 ms ; tenu : 166 i/s, p99 11,75 ms) | Option recommandée retenue |
+| D82 | 2026-11-15 | Sauvegarde (U4) : scénario rejouable seul (ADR-0014) ou partie | Les deux : le scénario rejouable (état de départ + événements, rejeu) est gardé, et on ajoute une **partie instantanée** (univers à l'instant de la sauvegarde, chargement immédiat ; événements passés en historique, non annulables) | Choix owner |
+| D83 | 2026-11-15 | Démo EF-30 (météore sur la Lune) | Une partie de démo est chargée, puis le météore est tiré en direct (apparition, impact, rapport) | Option recommandée retenue |
+| D84 | 2026-11-15 | Archivage de la vidéo CA-46 | Jointe à une release GitHub, hors git ; empreinte SHA-256 versionnée | Option recommandée retenue |
+| D85 | 2026-11-15 | Choix du fichier à ouvrir ou enregistrer | Boîte native Windows via `rfd` (MIT) | Option recommandée retenue |
+| D86 | 2026-11-18 | Effets visuels d'un impact (éclair, éjectas, cratère au sol) | Aucun en E1.1 : attendre l'étape 4 (surfaces), comme prévu (D39) ; un météore de 20 m reste invisible à l'échelle de la Lune, c'est attendu | Option recommandée retenue |
+| D87 | 2026-11-18 | Validation de CA-46 (vidéo de la démo, U4) et fusion d'U4 dans `main` | CA-46 validé (8 points OK, vidéo `ca46-demo-meteor-moon-4707a57.mp4`, SHA-256 `1dff9800…c98a`) ; contrôle à l'écran 8/8 ; fusion écrasée accordée | Choix owner |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

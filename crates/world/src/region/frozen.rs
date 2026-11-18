@@ -4,7 +4,8 @@
 
 use pandora_events::Change;
 use pandora_model::{Fidelity, ModelId, StateVector};
-use pandora_sim::Contact;
+use pandora_sim::codec::{ByteReader, put_bool, put_f64, put_f64s, put_usize};
+use pandora_sim::{Contact, SimError};
 use std::any::Any;
 
 use super::{
@@ -59,7 +60,56 @@ impl FrozenRegion {
 #[derive(Debug, Clone)]
 struct FrozenSnapshot(FrozenRegion);
 
+/// Codec ("frozen-region", VERSION 1) : `time_tdb_s` (`f64`), états (effectif `u64`, puis `position` et `velocity`, 6
+/// `f64` chacun), `readable_from_tdb_s` (option : `u8`, puis `f64`).
+pub(crate) const CODEC: &str = "frozen-region";
+pub(crate) const CODEC_VERSION: u32 = 1;
+
+/// Décode un snapshot de région figée (version déjà contrôlée par l'appelant).
+pub(crate) fn decode_snapshot(
+    r: &mut ByteReader<'_>,
+) -> Result<Box<dyn PropagatorSnapshot>, SimError> {
+    let time_tdb_s = r.f64("time_tdb_s")?;
+    let n = r.count(6 * 8, "états figés")?;
+    let states = (0..n)
+        .map(|_| {
+            Ok(StateVector {
+                position_m: r.f64_array::<3>("position")?,
+                velocity_m_per_s: r.f64_array::<3>("vitesse")?,
+            })
+        })
+        .collect::<Result<Vec<_>, SimError>>()?;
+    let readable_from_tdb_s = if r.bool("lisible depuis")? {
+        Some(r.f64("lisible depuis")?)
+    } else {
+        None
+    };
+    Ok(Box::new(FrozenSnapshot(FrozenRegion {
+        time_tdb_s,
+        states,
+        readable_from_tdb_s,
+    })))
+}
+
 impl PropagatorSnapshot for FrozenSnapshot {
+    fn codec(&self) -> Option<(&'static str, u32)> {
+        Some((CODEC, CODEC_VERSION))
+    }
+
+    fn encode(&self, out: &mut Vec<u8>) {
+        let r = &self.0;
+        put_f64(out, r.time_tdb_s);
+        put_usize(out, r.states.len());
+        for s in &r.states {
+            put_f64s(out, &s.position_m);
+            put_f64s(out, &s.velocity_m_per_s);
+        }
+        put_bool(out, r.readable_from_tdb_s.is_some());
+        if let Some(t) = r.readable_from_tdb_s {
+            put_f64(out, t);
+        }
+    }
+
     fn fidelity(&self) -> Option<Fidelity> {
         Some(Fidelity::Frozen)
     }

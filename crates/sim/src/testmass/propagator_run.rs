@@ -7,12 +7,14 @@ use super::blocks::Direction;
 use super::particle::{ParticleState, ShardScratch, ShardStats, StepContext, propagate_particle};
 use super::propagator::TestMassConfig;
 use super::ring::PolynomialRing;
+use super::work_meter::WorkMeter;
 
 pub(super) fn make_context<'a>(
     config: &'a TestMassConfig,
     ring: &'a PolynomialRing,
     prs_factor: f64,
     epoch: u64,
+    work: Option<&'a WorkMeter>,
 ) -> StepContext<'a> {
     let p = &config.params;
     StepContext {
@@ -31,6 +33,7 @@ pub(super) fn make_context<'a>(
         corrector_max_iterations: p.corrector_max_iterations,
         shared_level_max: config.shared_level_max,
         epoch,
+        work,
     }
 }
 

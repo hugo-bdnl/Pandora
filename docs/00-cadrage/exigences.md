@@ -1,6 +1,6 @@
 # Exigences : Pandora
 
-_Version : 2026-10-15 (pivot univers, D22 à D25). Référence pour toutes les specs. Exigences détaillées pour l'**étape 1** uniquement ; étapes 2 à 5 au niveau objectif. Feuille de route : [perimetre.md](perimetre.md). Décisions : [decisions-owner.md](decisions-owner.md)._
+_Version : 2026-10-15 (pivot univers, D22 à D25) ; 2026-11-15 : EF-31b ajoutée, EF-30 adaptée (D82 à D85). Référence pour toutes les specs. Exigences détaillées pour l'**étape 1** uniquement ; étapes 2 à 5 au niveau objectif. Feuille de route : [perimetre.md](perimetre.md). Décisions : [decisions-owner.md](decisions-owner.md)._
 
 ## Conventions
 
@@ -96,13 +96,14 @@ Extensibilité : ENF-09.
 | EF-28 | E1.1 | Conservée | Régime de collision (Leinhardt & Stewart 2012) affiché « régime estimé, non simulé » ; la dynamique fusionne toujours. | `TOL-32` à `TOL-34` ; cas A, B, C, C' d'impacts.md à `TOL-26` ; libellé présent (FR/EN). | T, R |
 | EF-29 | E1.1 | Conservée | Débris indicatifs affichés comme « estimation ». | Tout affichage de débris porte « estimation » / « estimate » (provenance « estimé », EF-44). | T |
 | EF-29b | E1.1 | Conservée | Avertissement « rupture par marée non simulée » sous la limite de Roche fluide (Q7, [impacts.md](../physics/impacts.md#limite-de-roche-ef-29b)), intégré au rapport d'impact si un impact suit. | Sous `a_fluide` sans impact → avertissement une fois par entrée ; au-dessus → aucun ; franchissement puis impact → pas d'alerte avant le contact, mention dans le rapport. | T |
-| EF-30 | E1.1 | Conservée | Démo scénarisée : météore sur la Lune (scénario livré). | Joué sans intervention : lancement → apparition → impact → bilan (énergie, cratère, régime) ; vidéo archivée. | D, T |
+| EF-30 | E1.1 | Adaptée (D83, 2026-11-15) | Démo : météore sur la Lune. Une **partie de démo** livrée (EF-31b ; fichier généré au packaging, hors git, ADR-0027 point 11) est chargée, puis le météore est tiré **en direct** par le directeur de démonstration, comme le ferait un joueur. | Après le seul clic « Démo », sans autre intervention : chargement de la partie → tir → apparition → impact → bilan (énergie, cratère, régime). Vidéo archivée : jointe à une release GitHub, hors git, empreinte SHA-256 versionnée (D84). | D, T |
 
 ### Sauvegarde, langue, crédits, provenance
 
 | ID | Étape | Statut | Exigence | Critère vérifiable | Vérif. |
 |---|---|---|---|---|---|
 | EF-31 | E1.1 | Adaptée | Export d'un scénario (état initial, T0, événements, réglages, objets créés, graine et version des générateurs) dans un format versionné (ADR). | Export → import → simulation sur la même durée : état final bit-identique (même machine, même binaire). | T |
+| EF-31b | E1.1 | Nouvelle (D82, 2026-11-15) | Partie instantanée, en plus du scénario rejouable (EF-31) : enregistrer l'univers tel qu'il est (état de tous les corps et des masses-tests, objets créés ou modifiés, provenance, date, réglages du temps, caméra) dans un format versionné (ADR-0027), puis le recharger sans rejeu. Fichier choisi par la boîte de dialogue native de Windows (D85). Après le chargement, l'instant chargé devient l'ancre : pas de retour arrière avant lui ; les événements passés restent visibles (journal, badges EF-44) mais ne sont plus annulables ; les suivants se créent en direct. Limite propre de 32 Mo (la limite de 5 Mo d'EF-32 reste celle des scénarios). | (1) Enregistrer à t, charger, avancer de Δ ≥ 1 an : hachage D7 égal à celui de la simulation non interrompue à chaque année, y compris avec des événements créés après le chargement (même binaire, 1 et 6 fils). (2) Enregistrer → charger → enregistrer : les deux fichiers sont identiques octet pour octet. (3) Avec le jeu complet de 10⁴ masses-tests : fichier ≤ 32 Mo, chargement ≤ 2 s sur la machine de référence (de la commande à la notice). (4) Fichier invalide, version inconnue ou > 32 Mo : refus avec message, état courant intact. (5) Annuler un événement antérieur au chargement : refus avec message ; un événement planifié reste annulable. (6) Retour arrière demandé jusqu'à une date antérieure à l'instant chargé : la simulation s'arrête à cet instant, jamais avant (ADR-0027 point 10). | T |
 | EF-32 | E1.1 | Conservée | Import d'un scénario, validé par schéma versionné. | Fichier invalide, version inconnue ou > 5 Mo → refus avec message, état courant intact. | T |
 | EF-33 | E1.1 | Conservée | Interface en anglais (défaut) et français, bascule à chaud (D09). | 100 % des chaînes UI ont une clé dans les deux langues (contrôle automatique) ; défaut EN. | T |
 | EF-34 | E1.1 | Conservée | Écran crédits : tous les assets et données, avec auteur, source, licence, lien. | Contenu égal à `assets/LICENSES.md` (contrôle automatique) ; accessible en ≤ 2 clics. | T |
@@ -189,10 +190,10 @@ IDs attribués à partir du prochain numéro libre. Jalons : [perimetre.md](peri
 
 | Statut | EF | ENF |
 |---|---|---|
-| Conservée | 30 : EF-02, EF-03, EF-05 à EF-07, EF-09, EF-10b, EF-11, EF-12, EF-14 à EF-30, EF-29b, EF-32 à EF-34 | 8 : ENF-05, ENF-06, ENF-07, ENF-10, ENF-12, ENF-13, ENF-14, ENF-19 |
-| Adaptée | 7 : EF-01, EF-08, EF-09b, EF-10, EF-13, EF-31, EF-34b | 11 : ENF-01, ENF-03, ENF-04, ENF-08, ENF-09, ENF-11, ENF-15, ENF-16, ENF-17, ENF-18, ENF-20 |
+| Conservée | 29 : EF-02, EF-03, EF-05 à EF-07, EF-09, EF-10b, EF-11, EF-12, EF-14 à EF-29, EF-29b, EF-32 à EF-34 | 8 : ENF-05, ENF-06, ENF-07, ENF-10, ENF-12, ENF-13, ENF-14, ENF-19 |
+| Adaptée | 8 : EF-01, EF-08, EF-09b, EF-10, EF-13, EF-30, EF-31, EF-34b | 11 : ENF-01, ENF-03, ENF-04, ENF-08, ENF-09, ENF-11, ENF-15, ENF-16, ENF-17, ENF-18, ENF-20 |
 | Déplacée | 9 : EF-04, EF-04b (E1.2) ; EF-35 à EF-39 (E2) ; EF-40, EF-41 (E3) | — |
-| Nouvelle | 2 : EF-43, EF-44 | 6 : ENF-21 à ENF-26 |
+| Nouvelle | 3 : EF-31b, EF-43, EF-44 | 6 : ENF-21 à ENF-26 |
 | Caduque | 1 : EF-42 | 1 : ENF-02 |
 
-Par étape : **E1.1** 39 EF + 25 ENF ; **E1.2** 2 EF ; **E2** 5 EF ; **E3** 2 EF ; caduques 2 (EF-42, ENF-02). Total : 49 EF, 26 ENF.
+Par étape : **E1.1** 40 EF + 25 ENF ; **E1.2** 2 EF ; **E2** 5 EF ; **E3** 2 EF ; caduques 2 (EF-42, ENF-02). Total : 50 EF, 26 ENF.

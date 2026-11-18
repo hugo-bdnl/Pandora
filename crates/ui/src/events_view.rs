@@ -11,6 +11,9 @@ use pandora_model::{EventId, MessageKey};
 pub struct EventStatusesView {
     /// Clé du dernier événement traité ; `None` : aucun. Clé <= curseur : traité.
     pub applied: Option<EventKey>,
+    /// A-44, EF-31b : clé du dernier événement antérieur à la partie chargée ; clé <= ce repère : historique, non
+    /// annulable. `None` : aucune partie chargée (ou aucun événement historique).
+    pub history_until: Option<EventKey>,
     pub skipped: BTreeMap<EventId, SkipView>,
 }
 
@@ -70,6 +73,13 @@ pub enum DateInput {
     },
     /// Date inexistante (30 février, ...).
     Invalid,
+}
+
+impl EventStatusesView {
+    /// L'événement de cette clé précède-t-il la partie chargée ?
+    pub fn is_historical(&self, key: EventKey) -> bool {
+        self.history_until.is_some_and(|until| key <= until)
+    }
 }
 
 #[cfg(test)]

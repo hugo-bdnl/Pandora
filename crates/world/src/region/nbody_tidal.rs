@@ -29,9 +29,9 @@ use crate::region::{MassiveApplied, Occurrence};
 /// Entrée à rendre : `primary` est un indice de l'état massif, `secondary` un corps massif ou une masse-test.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct PendingEntry {
-    t_tdb_s: f64,
-    primary: usize,
-    secondary: Local,
+    pub(super) t_tdb_s: f64,
+    pub(super) primary: usize,
+    pub(super) secondary: Local,
 }
 
 /// `t` ramené à `from_tdb_s` s'il en est à un ulp : l'instant d'une entrée « à l'instant » est recomposé par le
@@ -49,6 +49,7 @@ impl<I: Integrator> NBodyRegion<I> {
     /// Ajoute l'entrée si son instant n'est pas antérieur à `from_tdb_s` et qu'elle n'y est pas déjà.
     fn push_tidal(&mut self, mut entry: PendingEntry, from_tdb_s: f64) {
         entry.t_tdb_s = snapped(entry.t_tdb_s, from_tdb_s);
+        self.charge_replay_tidal_search(self.tidal.len());
         if entry.t_tdb_s >= from_tdb_s && !self.tidal.contains(&entry) {
             self.tidal.push(entry);
         }

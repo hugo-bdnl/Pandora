@@ -1,10 +1,11 @@
 //! U3g, protocole § 6.1 du plan U3 : coût par image de `Ui::frame` + `Context::tessellate`, sans fenêtre ni GPU, en
-//! 1920 x 1080 sur la scène de référence (14 corps), même cadre qu'`u2f_cost`. Quatre cas, 2 000 images chacun après
+//! 1920 x 1080 sur la scène de référence (14 corps), même cadre qu'`u2f_cost`. Cinq cas, 2 000 images chacun après
 //! une chauffe :
 //! - `create_aim` : panneau « Événements » ouvert (onglet « Créer ») et formulaire de tir visé sur la Lune ;
 //! - `journal_10k` : journal ouvert avec 10 000 événements, dont 9 000 avertissements de Roche sur 3 paires ;
 //! - `report_40` : fenêtre de rapport d'impact ouverte (40 lignes) ;
-//! - `notices_64` : 64 notices avec rapports.
+//! - `notices_64` : 64 notices avec rapports ;
+//! - `file_menu_open` : menu « Fichier » déroulé (U4, plan U4 § 2.10).
 //!
 //! `#[ignore]` : mesure à lancer en release, machine au repos. Écrit `measurements/u3/ui-cost.csv` et `ui-cost.md`.
 //! Critère : médiane <= 1,0 ms et p99 <= 1,5 ms par cas (budget `ui`, `docs/architecture/budget-performance.md` § 2.1).
@@ -275,6 +276,19 @@ fn case_notices() -> Stats {
     measure("notices_64", &mut h, &view)
 }
 
+fn case_file_menu_open() -> Stats {
+    let scene = Scene::reference();
+    let mut h = kit::harness(&scene, None, |_| {});
+    h.get_by_label("File").click();
+    h.run();
+    assert!(
+        h.query_by_label("Demonstration").is_some(),
+        "le menu « Fichier » est déroulé"
+    );
+    let view = scene.view(None, None, true);
+    measure("file_menu_open", &mut h, &view)
+}
+
 fn git(args: &[&str]) -> String {
     Command::new("git")
         .args(args)
@@ -354,6 +368,7 @@ fn u3g_cost_per_frame() {
         case_journal(),
         case_report(),
         case_notices(),
+        case_file_menu_open(),
     ];
     write_outputs(&rows);
     for r in &rows {

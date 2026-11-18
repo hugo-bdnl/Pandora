@@ -178,9 +178,7 @@ impl<I: Integrator> NBodyRegion<I> {
     ) -> Result<(), WorldError> {
         let validated = self.propagator.validated_time_tdb_s();
         if t_cm_tdb_s >= validated {
-            self.propagator
-                .propagate_exact_to(t_cm_tdb_s)
-                .map_err(sim)?;
+            self.with_test_mass_work(|p| p.propagate_exact_to(t_cm_tdb_s))?;
             if t_cm_tdb_s > validated {
                 self.harvest_tidal(tidal_from_tdb_s, None);
             }
