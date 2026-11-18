@@ -60,7 +60,7 @@ et `measurements/u3/` a été restauré à l'état versionné.
 | # | Point | Résultat | Capture / note |
 |---|---|---|---|
 | 1 | Enregistrer : boîte au premier plan, `user/saves/`, nom proposé, `essai.pandora-save`, écrasement (E8), rendu qui continue, fenêtre principale sans clic | OK (owner) | |
-| 2 | Masse de la Terre modifiée, tir sur la Lune, enregistrement avant l'impact, saut confirmé, chargement : date, badge « modifié », cadrage, aucun rejeu ; impact ensuite ; badge « historique » sans « Annuler » ; tir annulable | Partiel : chargement conforme ; Terre sans texture après baisse de masse (atmosphère à rayon fixe), corrigé en `4707a57`, à revoir | |
+| 2 | Masse de la Terre modifiée, tir sur la Lune, enregistrement avant l'impact, saut confirmé, chargement : date, badge « modifié », cadrage, aucun rejeu ; impact ensuite ; badge « historique » sans « Annuler » ; tir annulable | OK (owner, revu le 2026-11-18 sur `4707a57`) : chargement conforme ; Terre sans texture après baisse de masse (atmosphère à rayon fixe) au premier passage, corrigé en `4707a57`, texture conservée au second | |
 | 3 | Idem avec « Exporter le scénario… » puis « Importer un scénario… » : barre de rejeu, événements annulables | OK (owner) | |
 | 4 | Enregistrer dans `data/` : refus traduit, aucun fichier | OK (owner) | |
 | 5 | Partie tronquée, partie de 33 Mo, scénario de version 99 : notice traduite, détail, rien ne bouge | OK (owner) | |
