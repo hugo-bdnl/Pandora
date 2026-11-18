@@ -8,7 +8,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   ]date présentée ; instant du monde] ; panneau d'objet vide une image sous verrou ; `world-out-of-range` avec la borne
   UTC ; clic sur marqueur (CA-65) ; `non_gravitational` non affiché (EF-44) ; libellé d'époque depuis `SourceState`.
 - CA-80 : coût réel des masses-tests, 13 perturbateurs manquants (≥ 1,2 an/s), `time.rs:377` borne l'instant présenté.
-- CA-61 ouvert : banc B4 (métrique perceptuelle, licence et seuil à proposer à l'owner avant Q2).
+- D1 : contrôle à l'œil des textures (D92) : tuile de Cérès (2633, 3156), Soleil, océans de la Terre (canal bleu SSIM 0,938) ; seuil couleur si bandes visibles.
 
 - P5d / U2 : masse < 1 kg acceptée à `submit`, ignorée à `apply` (la validation ne lit pas le monde) : à signaler
   dans l'interface.

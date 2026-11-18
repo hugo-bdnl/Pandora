@@ -88,6 +88,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D89 | 2026-11-18 | CA-07 (relevé agents par lot, tenu seulement pour P1) | Écart accepté pour E1.1, consigné dans la recette Q2 ; relevé tenu automatiquement à partir d'E1.2 | Option recommandée retenue |
 | D90 | 2026-11-18 | CA-06 (tableau de reprise du prototype, absent) | Tableau reconstruit en Q2 accepté ; la revue des fichiers portés est celle de la passe `reviewer` de chaque lot | Option recommandée retenue |
 | D91 | 2026-11-18 | CA-61, banc B4 (qualité de compression des textures) | Mesure SSIM implémentée par le projet (aucun nouvel outil) entre chaque KTX2 livrée et son original ; seuil proposé par render-dev, validé par l'owner avant Q3 | Option recommandée retenue |
+| D92 | 2026-11-18 | Seuil du banc B4 de CA-61 | SSIM luma ≥ 0,98 (texture entière), pire tuile ≥ 0,95, alpha des anneaux ≥ 0,99 et écart ≤ 16/255 ; contrôle à l'œil en D1 (tuile de Cérès, Soleil, océans de la Terre) ; B4 porte sur la compression seule, comme le libellé de CA-61 | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

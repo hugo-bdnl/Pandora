@@ -64,7 +64,7 @@ Les tests sont cités au niveau du binaire de test (`crate::binaire`) ; tous son
 | CA-53 | ENF-24, EF-44 : badges, FR/EN | T, R | **PASS** | Rejoué : `pandora-ui::ca53_badges` (9), `pandora-world::p7_ca53_provenance` (6) |
 | CA-54 | ENF-25 : catégorie factice, 0 ligne de noyau modifiée | T, R | **PASS** | Rejoué : `pandora-world::{p7_ca54_extensible, p8f_ca54_scenario}` ; diff : `measurements/p8/ca54-diff.txt` |
 | CA-60 | EF-13 : 6 captures de référence, validées owner, test de différence d'image | D, T | **PASS** | D : D51 (captures 1 à 6), D80 (captures 4 à 6 remplacées) ; T rejoué : `pandora-render::{ca60_image_diff, ca60_framing}` PASS (GPU local) |
-| CA-61 | Textures ≥ 4 096 px (exceptions listées), compression sous le seuil B4 | T, R | **En attente** | Exceptions listées dans `assets/LICENSES.md` (Uranus, Neptune, Pallas) ; banc B4 non mesuré (`docs/SUIVIS.md` « CA-61 ouvert », `tools/textures/README.md`) ; KTX2 non régénérables ici (E3) |
+| CA-61 | Textures ≥ 4 096 px (exceptions listées), compression sous le seuil B4 | T, R | **PASS** (D92) | Exceptions listées dans `assets/LICENSES.md` (Uranus, Neptune, Pallas) ; banc B4 non mesuré (`docs/SUIVIS.md` « CA-61 ouvert », `tools/textures/README.md`) ; KTX2 non régénérables ici (E3) ; banc B4 mesuré le 2026-11-18 (`measurements/ca61-b4/`), seuil D92 tenu par les 15 textures ; contrôle à l'œil en D1 |
 | CA-62 | Soleil : disque ≥ 2 px, flux Soleil/Sirius ± 10 %, plus lumineux, pas de gain par classe | T, R | **PASS** | Rejoué : `pandora-render::ca62_photometry` (7) PASS ; (d) revue : `crates/render/src/photometry.rs`, `measurements/r3/README.md` |
 | CA-63 | EF-43 : Gaia DR3, 20 étoiles ≤ 1 px | T, R | **PASS** | Rejoué : `pandora-render::ca63_star_directions`, `pandora-data::stars_catalogue` ; `measurements/r3/README.md` § CA-63 (0,021 px) |
 | CA-64 | Ni `procgen` ni galaxie factice dans le rendu | T, R | **PASS** | Rejoué : `pandora-app::ca64_no_fake_galaxy` (2) ; capture `measurements/r3/captures/6_solar_system_1e5au.png` |
@@ -86,7 +86,7 @@ Les tests sont cités au niveau du binaire de test (`crate::binaire`) ; tous son
 | CA-85 | `path` contenu complet, ≤ 0,05 ms par décade ≥ 10⁸ m | M | **Q3** | |
 | CA-86 | ENF-18 : suite verte et démo EF-30 depuis la forme distribuée (dossier portable) | T, D | **En attente** (volet T non exécutable) ; **D1** (démo) | `make_portable.py` s'arrête à l'étape 2b : `erreur: jeu complet de masses-tests absent : …\data\testmasses\full\index.json` (`make-portable.log`, idem avec `--allow-missing-data`) ; génération documentée = ~31 000 requêtes Horizons, ≈ 14 h (`tools/data/README.md`), non lancée (E3). Tests du harnais `python -m unittest discover -s tools -t tools` : 246 tests OK (1 ignoré), `tools-unittest.log` |
 
-Décompte (après correctifs et décisions du 2026-11-18) : PASS 46, Écart accepté 1 (CA-07, D89), En attente 2 (CA-61 : banc B4, à mesurer avant Q3 (D91) ; CA-86 volet T : dossier portable à construire sur l'arbre complet), D1 1 (CA-71), Q3 6 (CA-80 à CA-85). Total 56. Parties D restant pour D1 : CA-71, CA-75 (réseau coupé), CA-86 (démo).
+Décompte (après correctifs et décisions du 2026-11-18) : PASS 47, Écart accepté 1 (CA-07, D89), En attente 1 (CA-86 volet T : dossier portable à construire sur l'arbre complet), D1 1 (CA-71), Q3 6 (CA-80 à CA-85). Total 56. Parties D restant pour D1 : CA-71, CA-75 (réseau coupé), CA-86 (démo).
 
 ## Écarts
 

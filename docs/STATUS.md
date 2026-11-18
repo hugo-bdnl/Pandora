@@ -1,12 +1,12 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-18 (Q2 : recette faite, 46 PASS ; reste banc B4 de CA-61 avant Q3)_
+_Mis à jour : 2026-11-18 (Q2 close ; CA-61 tenu, D92 ; reste CA-86 volet T sur l'arbre complet)_
 
 ## Phase
 
 **E1.1 : système solaire natif (Rust + wgpu)**, fusionnée dans `main` le 2026-11-15 (commit écrasé `e8b2db6`, historique
 sur `origin/feat/e1.1-systeme-solaire`), puis U4 le 2026-11-18 (commit écrasé, historique sur `origin/feat/e1.1-suite`). Branche de travail : `feat/e1.1-suite`. Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions owner : `docs/00-cadrage/decisions-owner.md`
-(D91 dernière). Preuves par lot : messages de commit et `measurements/`.
+(D92 dernière). Preuves par lot : messages de commit et `measurements/`.
 
 ## Cap
 
@@ -37,7 +37,7 @@ T-E1 à T-E4b ; R1, R2 (CA-60) ; Q4 ; CA-26 ; U1 (caméra), U2 (interface).
 
 ## En cours
 
-- **CA-61, banc B4** (D91) : mesuré (`measurements/ca61-b4/`, revue fusionnable) ; SSIM 0,983 à 0,999. Seuil proposé (0,98 global, 0,95 tuile) en attente de l'owner.
+- **CA-61** : banc B4 tenu (D92, `measurements/ca61-b4/`), contrôle à l'œil en D1.
 - CA-86 volet T : dossier portable (`make_portable.py`) à construire sur l'arbre complet (le clone n'a pas le jeu complet).
 - Mesures officielles U4 au repos avec `PANDORA_MACHINE` : en Q3.
 
@@ -48,7 +48,7 @@ T-E1 à T-E4b ; R1, R2 (CA-60) ; Q4 ; CA-26 ; U1 (caméra), U2 (interface).
 
 ## En attente owner
 
-Seuil de CA-61 B4 (A : 0,98 / 0,95 avec contrôle à l'œil en D1 ; B : seuil couleur, Terre à réencoder) ; B4 limité à la compression.
+Aucune décision en attente.
 
 ## Suivis
 
