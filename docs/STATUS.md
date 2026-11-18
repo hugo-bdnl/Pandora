@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-18 (Q2 close ; CA-61 tenu, D92 ; reste CA-86 volet T sur l'arbre complet)_
+_Mis à jour : 2026-11-18 (Q2 close, 48 PASS ; prochain lot Q3)_
 
 ## Phase
 
@@ -38,7 +38,7 @@ T-E1 à T-E4b ; R1, R2 (CA-60) ; Q4 ; CA-26 ; U1 (caméra), U2 (interface).
 ## En cours
 
 - **CA-61** : banc B4 tenu (D92, `measurements/ca61-b4/`), contrôle à l'œil en D1.
-- CA-86 volet T : dossier portable (`make_portable.py`) à construire sur l'arbre complet (le clone n'a pas le jeu complet).
+- CA-86 volet T fait : dossier portable construit et lancé (`D:\Projects\Pandora-portable`, hors dépôt) ; démo depuis ce dossier en D1.
 - Mesures officielles U4 au repos avec `PANDORA_MACHINE` : en Q3.
 
 ## Prochains lots
