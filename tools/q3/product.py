@@ -23,6 +23,8 @@ BASE_B_MS = 0.156                     # § 5.2 : base B (T-E1, measurements/t-e1
 PRODUCT_DECADE_LOW, PRODUCT_DECADE_HIGH = 8, 16   # CA-85 : 10^8 m jusqu'à 10^5 au = 1,5e16 m (EF-09b), limite du produit
 LAB_DECADE_HIGH = 25                  # `lab path` parcourt [10^0 ; 10^26[ ; la décade 10^26 n'est pas parcourue (décision T-E1)
 RANGE_MIN_TDB_S, RANGE_MAX_TDB_S = -757_425_600.0, 2_429_870_400.0   # plage D42 : 1976-01-01 à 2076-12-31 (crates/data/src/initial.rs, world/src/time.rs)
+JUMP_MIN_S = 0.25 * JULIAN_YEAR_S     # |écart de sim_t_tdb_s| entre deux images au-delà duquel c'est une discontinuité (saut ou recul de
+                                      # date) ; la gigue observée d'une image à l'autre reste sous 2,6e6 s (~0,08 an), à 1 an/s
 EXPECTED_RESOLUTION = [1920, 1080]    # ENF-01 : 1080p
 DEFAULT_PRESENT_MODE = "fifo"         # mode par défaut du produit (cli.rs)
 
@@ -41,15 +43,31 @@ class PassResult:
     sim_start_tdb_s: float | None = None   # instant simulé de la première et de la dernière image de la fenêtre
     sim_end_tdb_s: float | None = None
     stale_frames: int | None = None        # images `sim_stale` de la fenêtre ; None : colonne absente (anciennes sorties)
+    jumps: int = 0                         # discontinuités de date trouvées dans la fenêtre après chauffe (saut ou recul)
+    trimmed_s: float = 0.0                 # durée retirée du début de la fenêtre (jusqu'à la dernière discontinuité)
 
 
 def years_per_s(frames: dict[str, list[float]]) -> float:
-    """Débit physique présenté (ENF-05) : temps simulé avancé / temps mural, en années juliennes par seconde."""
+    """Débit physique présenté (ENF-05) : pente, par moindres carrés, du temps simulé affiché contre le temps mural, en
+    années juliennes par seconde. La pente, et non l'écart entre première et dernière image, rend le débit insensible
+    au retard ponctuel d'une image de bord (image périmée : jusqu'à ~25 j de retard, soit 0,1 % sur 60 s, la marge du seuil)."""
     t, sim = frames["t_wall_s"], frames["sim_t_tdb_s"]
-    wall = t[-1] - t[0]
-    if wall <= 0:
+    n = len(t)
+    if n < 2 or t[-1] - t[0] <= 0:
         return 0.0
-    return (sim[-1] - sim[0]) / wall / JULIAN_YEAR_S
+    t_mean, s_mean = sum(t) / n, sum(sim) / n
+    var = sum((x - t_mean) ** 2 for x in t)
+    if var <= 0:
+        return 0.0
+    cov = sum((x - t_mean) * (y - s_mean) for x, y in zip(t, sim))
+    return cov / var / JULIAN_YEAR_S
+
+
+def last_discontinuity(sim: list[float], limit_s: float = JUMP_MIN_S) -> tuple[int, int | None]:
+    """(nombre de discontinuités, indice de la première image qui suit la dernière). Une discontinuité est un écart
+    |sim[i] - sim[i-1]| > limit_s, dans les deux sens (saut de date ou recul) ; la gigue sub-annuelle n'en est pas une."""
+    idx = [i for i in range(1, len(sim)) if abs(sim[i] - sim[i - 1]) > limit_s]
+    return len(idx), (idx[-1] if idx else None)
 
 
 def frames_over(frames: dict[str, list[float]], limit_ms: float = FRAME_LIMIT_MS) -> int:
@@ -58,14 +76,15 @@ def frames_over(frames: dict[str, list[float]], limit_ms: float = FRAME_LIMIT_MS
     return sum(1 for a, b in zip(t, t[1:]) if (b - a) * 1000.0 > limit_ms)
 
 
-def stale_in_window(frames_csv: str | Path, warmup_s: float) -> int | None:
+def stale_in_window(frames_csv: str | Path, warmup_s: float, from_wall_s: float | None = None) -> int | None:
     """Nombre d'images `sim_stale` (= 1 : l'image affiche un instant différent de l'instant voulu) dans la fenêtre mesurée (même
-    coupe que `analysis.select_window`). None si la colonne est absente : les sorties d'avant son ajout restent lisibles."""
+    coupe que `analysis.select_window`, puis `from_wall_s` : début après la dernière discontinuité). None si la colonne est absente : les sorties d'avant son ajout restent lisibles."""
     header, rows = contracts.read_csv(frames_csv)
     if "sim_stale" not in header:
         return None
     t0 = float(rows[0]["t_wall_s"])
-    flags = [(r.get("sim_stale") or "").strip().lower() for r in rows if float(r["t_wall_s"]) >= t0 + warmup_s]
+    start = t0 + warmup_s if from_wall_s is None else max(t0 + warmup_s, from_wall_s)
+    flags = [(r.get("sim_stale") or "").strip().lower() for r in rows if float(r["t_wall_s"]) >= start]
     bad = [f for f in flags if f not in ("0", "1", "true", "false")]
     if bad:
         raise contracts.ContractViolation(f"frames.csv: sim_stale invalide ({bad[0]!r})")
@@ -73,12 +92,23 @@ def stale_in_window(frames_csv: str | Path, warmup_s: float) -> int | None:
 
 
 def analyze_pass(out_dir: str | Path, label: str, warmup_s: float = WARMUP_S) -> PassResult:
+    """Passe analysée. La fenêtre commence après la chauffe ET après la dernière discontinuité de `sim_t_tdb_s` (saut de date de la
+    scène) : le débit et la plage ne portent que sur la portion continue. Le nombre de discontinuités et la durée retirée sont
+    conservés (`jumps`, `trimmed_s`) pour que `ca80_checks` les signale ; rien n'est retiré en silence."""
     run, frames = contracts.load_outputs(out_dir)
     win = analysis.select_window(frames, warmup_s)
+    jumps, first = last_discontinuity(win["sim_t_tdb_s"])
+    trimmed_s, from_wall = 0.0, None
+    if first is not None:
+        from_wall = win["t_wall_s"][first]
+        trimmed_s = from_wall - win["t_wall_s"][0]
+        if len(win["t_wall_s"]) - first < 2:
+            raise contracts.ContractViolation("frames.csv: moins de 2 frames après la dernière discontinuité de date")
+        win = {k: v[first:] for k, v in win.items()}
     sim = win["sim_t_tdb_s"]
     return PassResult(label, run, analysis.frame_stats(win), years_per_s(win), frames_over(win),
                       analysis.gpu_by_decade(win), analysis.check_cpu_split(win), sim[0], sim[-1],
-                      stale_in_window(Path(out_dir) / "frames.csv", warmup_s))
+                      stale_in_window(Path(out_dir) / "frames.csv", warmup_s, from_wall), jumps, trimmed_s)
 
 
 def _median_of(passes: list[PassResult], key: str) -> float:
@@ -131,6 +161,7 @@ def ca80_checks(passes: list[PassResult], min_passes: int = 3, min_window_s: flo
               f"{DEFAULT_PRESENT_MODE} demandé"),
     ]
     out += [stale_frames_check(ca, passes)]
+    out += [c for c in [jump_check(ca, passes)] if c is not None]
     out += [c for c in [range_check(ca, passes)] if c is not None]
     return out + [p.split_check for p in passes if p.split_check.status == FAIL]
 
@@ -149,6 +180,19 @@ def range_check(ca: str, passes: list[PassResult]) -> Check | None:
     per = _per_pass(known, lambda p: f"{_year(p.sim_start_tdb_s)} à {_year(p.sim_end_tdb_s)}")
     return Check(ca, "fenêtre mesurée dans la plage de simulation (années, par passe)", verdict(ok), per, "[1976,0 ; 2076,99[", "D42",
                  "scène : saut de date avant le cran 1 an/s (tools/q3/gestures.py) ; hors plage, l'horloge borne et le débit chute")
+
+
+def jump_check(ca: str, passes: list[PassResult]) -> Check | None:
+    """Saut ou recul de date dans la fenêtre après chauffe : ALERT, jamais avalé. Le saut de la scène doit tomber pendant la chauffe ;
+    s'il tombe dans la fenêtre (chauffe trop courte), la fenêtre est tronquée après lui et la durée perdue est dite ici. None si
+    aucune passe n'en a."""
+    hit = [p for p in passes if p.jumps > 0]
+    if not hit:
+        return None
+    per = _per_pass(hit, lambda p: f"{p.label} : {p.jumps} discontinuité(s), {p.trimmed_s:.1f} s retirées")
+    return Check(ca, "discontinuité de date dans la fenêtre (saut ou recul)", ALERT, per, "0 après la chauffe", "spec 003 CA-80",
+                 "la fenêtre du débit et de la plage commence après la dernière discontinuité ; chauffe à allonger pour que le saut "
+                 "tombe avant la fenêtre ; la durée de fenêtre restante reste contrôlée (>= seuil)")
 
 
 def stale_frames_check(ca: str, passes: list[PassResult]) -> Check:

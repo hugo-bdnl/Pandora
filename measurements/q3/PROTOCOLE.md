@@ -94,6 +94,13 @@ par le débit physique mesuré (contrôle ENF-05) et par le contrôle « fenêtr
 1980-01-01 elle finit vers 2058 (marge de ~18 ans avant 2076, de 4 ans après 1976-01-01 ; les masses-tests couvrent 1976-2076). Le contrôle
 « fenêtre mesurée dans la plage de simulation » (par passe) échoue si la fenêtre sort de [1976 ; 2077[.
 
+**Fenêtre et discontinuité de date** : le saut tombe vers 4,6 s et le cran 1 an/s vers 6,0 s après la première image (répétition
+q3-jump) ; la chauffe officielle de 10 s les dépasse tous deux (marge de 4 s sur le cran). Par sécurité, le débit et la plage sont de
+toute façon calculés après la **dernière discontinuité** de `sim_t_tdb_s` de la fenêtre (écart d'image à image > 0,25 an, dans les deux sens ;
+la gigue observée reste sous ~0,08 an) ; une discontinuité dans la fenêtre donne une **ALERT** « discontinuité de date dans la fenêtre »
+(jamais silencieuse), et la durée de fenêtre restante reste contrôlée. Un clic manqué sur le cran reste un FAIL du débit. La répétition
+utilise une chauffe de 8 s (au lieu de 3 s : fenêtre avec saut et débit de -1,593 an/s).
+
 | CA | Mesure | Build | Scénario | Durée et échantillons | Seuil | Sortie |
 |---|---|---|---|---|---|---|
 | CA-80 | ENF-01 + ENF-05 + ENF-20 simultanés | portable (release, sans profilage, `fifo` par défaut) | scène de référence (départ 1980-01-01), 1 an/s | 3 passes de ~78 s, 30 s de repos ; fenêtre ≥ 60 s ; ~10 000 frames par passe | fps médian ≥ 60 (médiane des 3 passes) ; p99 du temps de frame ≤ 25 ms (médiane) ; **0 bornage d'horloge** (aucune passe) ; débit physique ≥ 0,999 an/s ; fenêtre dans la plage 1976-2077 ; frames > 25 ms : 0 (sinon À TRANCHER) ; temps GPU médian consigné ; part des images `sim_stale` **consignée (INFO, sans seuil : l'owner le décidera)** ; 1080p, jeu `Full`, arbre propre | `raw/ca80-scene/pass-N/`, `steps/ca80-scene/` |

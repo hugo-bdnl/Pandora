@@ -76,9 +76,11 @@ def official_config(root: Path, portable: Path, out: Path, machine: str, **over)
     return Config(**base)
 
 
+# Répétition : chauffe de 8 s (et non 3 s) : saut de date vers 4,6 s et clic sur le cran 1 an/s vers 6,0 s après la première image
+# (répétition q3-jump) ; avec 3 s la fenêtre contenait le saut et 1,4 s à l'arrêt avant le cran (débit -1,593 an/s).
 def rehearsal_config(root: Path, portable: Path, out: Path, machine: str, **over) -> Config:
     base = dict(root=root, portable=portable, out=out, official=False, rehearsal=True, machine=machine,
-                timing=gestures.REHEARSAL, warmup_s=3.0, min_window_s=8.0, scene_passes=1, memory_passes=1, startup_reps=2,
+                timing=gestures.REHEARSAL, warmup_s=8.0, min_window_s=8.0, scene_passes=1, memory_passes=1, startup_reps=2,
                 rest_s=2.0, idle_rest_s=3.0, lab_duration_s=8.0, path_duration_s=60.0, lab_warmup_s=2.0, lab_passes=1, bench_reps=1, bench_years=1.0,
                 fuzz_seconds=60)
     base.update(over)
