@@ -1,0 +1,30 @@
+{
+  "checks": [
+    {
+      "ca": "CA-76",
+      "name": "j12 (taille et chargement du jeu complet, release)",
+      "status": "FAIL",
+      "measured": "code 100",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "d::u4_game_resume_more j12_full_set_game_size_and_load_time\n  Cancelling due to test failure\n────────────\n     Summary [   1.160s] 1 test run: 0 passed, 1 failed, 513 skipped\n        FAIL [   1.157s] (1/1) pandora-world::u4_game_resume_more j12_full_set_game_size_and_load_time\nerror: test run failed",
+      "data": {}
+    },
+    {
+      "ca": "CA-76",
+      "name": "sortie de j12",
+      "status": "FAIL",
+      "measured": "",
+      "threshold": "",
+      "tol": "",
+      "detail": "ligne de synthèse introuvable (voir j12.log)",
+      "data": {}
+    }
+  ],
+  "failed": true,
+  "step": "u4-game",
+  "perf": {
+    "commit": "f4a984d3c38ff38c1e9f28a78bae44e4bae28f48",
+    "official": true
+  }
+}

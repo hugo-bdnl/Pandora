@@ -1,0 +1,92 @@
+{
+  "perf": {
+    "passes": [
+      {
+        "label": "passe 1",
+        "frames": 11307,
+        "windowS": 74.53254530000001,
+        "fpsMedian": 165.3493832467233,
+        "frameMsP99": 14.654799999998858,
+        "frameMsMax": 19.31290000000274,
+        "cpuActiveMsMedian": 2.274799999999999,
+        "cpuActiveMsP99": 9.9939,
+        "cpuWaitMsMedian": 3.3242000000000003,
+        "cpuFrameMsMedian": 5.9483,
+        "cpuSubmitMsMedian": 0.885,
+        "gpuTotalMsMedian": 3.10776,
+        "gpuPassMsMedian": {
+          "atmosphere_lut": 0.00644,
+          "atmosphere": 0.00868,
+          "overlay": 0.0478,
+          "planets": 0.05928,
+          "stars": 0.731,
+          "tonemap": 1.4502,
+          "ui": 0.05056
+        },
+        "clampCount": 0,
+        "altitudeMinM": 399999.99999546073,
+        "altitudeMaxM": 1.493995222457533e+16,
+        "yearsPerS": 0.999998637429626,
+        "longFrames": 0
+      },
+      {
+        "label": "passe 2",
+        "frames": 11274,
+        "windowS": 74.4385717,
+        "fpsMedian": 165.4560796836999,
+        "frameMsP99": 14.884399999999687,
+        "frameMsMax": 18.90159999999952,
+        "cpuActiveMsMedian": 2.2917500000000004,
+        "cpuActiveMsP99": 10.018,
+        "cpuWaitMsMedian": 3.356,
+        "cpuFrameMsMedian": 5.9551,
+        "cpuSubmitMsMedian": 0.8953500000000001,
+        "gpuTotalMsMedian": 3.10102,
+        "gpuPassMsMedian": {
+          "atmosphere_lut": 0.0062,
+          "atmosphere": 0.00868,
+          "overlay": 0.04816,
+          "planets": 0.06304,
+          "stars": 0.6935,
+          "tonemap": 1.4262,
+          "ui": 0.0483
+        },
+        "clampCount": 0,
+        "altitudeMinM": 399999.9999801796,
+        "altitudeMaxM": 1.4940426611134466e+16,
+        "yearsPerS": 1.0000010071168615,
+        "longFrames": 0
+      },
+      {
+        "label": "passe 3",
+        "frames": 10975,
+        "windowS": 74.4863094,
+        "fpsMedian": 164.9511744522346,
+        "frameMsP99": 14.866300000001331,
+        "frameMsMax": 19.191299999995692,
+        "cpuActiveMsMedian": 2.166499999999999,
+        "cpuActiveMsP99": 9.935099999999998,
+        "cpuWaitMsMedian": 3.6816999999999998,
+        "cpuFrameMsMedian": 5.9837,
+        "cpuSubmitMsMedian": 0.8859,
+        "gpuTotalMsMedian": 3.1312,
+        "gpuPassMsMedian": {
+          "atmosphere_lut": 0.00696,
+          "atmosphere": 0.009,
+          "overlay": 0.04916,
+          "planets": 0.0606,
+          "stars": 0.78332,
+          "tonemap": 1.59489,
+          "ui": 0.05556
+        },
+        "clampCount": 0,
+        "altitudeMinM": 399999.9999925094,
+        "altitudeMaxM": 1.4940129198073632e+16,
+        "yearsPerS": 1.0000001555341373,
+        "longFrames": 0
+      }
+    ],
+    "commit": "f4a984d3c38ff38c1e9f28a78bae44e4bae28f48",
+    "official": true
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "git": {
+    "commit": "f4a984d3c38ff38c1e9f28a78bae44e4bae28f48",
+    "branch": "feat/e1.1-suite",
+    "dirtyTracked": false,
+    "dirtyFiles": [],
+    "untrackedCount": 0
+  },
+  "machine": {
+    "gpus": [
+      {
+        "driverDate": "11/17/2026 01:00:00",
+        "name": "AMD Radeon RX 6700",
+        "driverVersion": "32.0.21045.29003"
+      }
+    ],
+    "threads": 12,
+    "cpu": "AMD Ryzen 5 5500                               ",
+    "ramGiB": 15.9,
+    "freeRamGiB": 8.7,
+    "build": "26300",
+    "cores": 6,
+    "os": "Microsoft Windows 11 Professionnel 10.0.26300",
+    "hostname": "DESKTOP-RCVTEH3",
+    "python": "3.12.10",
+    "power": {
+      "activeScheme": "GUID du mode de gestion de l'alimentation�: 381b4222-f694-41f0-9685-ff5bb260df2e  (Utilisation normale)",
+      "acOverlayGuid": "indisponible",
+      "bestPerformanceOverlay": null
+    },
+    "portableDisk": "KINGSTON SNV2S1000G / SSD / NVMe",
+    "cargoBuildJobs": "non posé"
+  },
+  "idleCpuPct": 5.886208704771889,
+  "notes": [
+    "processus consignés (non bloquants) : claude"
+  ],
+  "config": {
+    "root": "D:\\Projects\\Pandora",
+    "portable": "D:\\Projects\\Pandora-portable\\Pandora-0.0.0-q3",
+    "out": "D:\\Projects\\Pandora\\measurements\\q3\\official",
+    "official": "True",
+    "rehearsal": "False",
+    "machine": "hugo-desktop",
+    "timing": "SceneTiming(warmup_wait_ms=12000, notches_near=10, notches_far=100, notch_in_ms=120, notch_out_ms=150, drag_steps=60, search_wait_ms=7000, tail_wait_ms=20000, shot_at_warmup=True)",
+    "warmup_s": "10.0",
+    "min_window_s": "60.0",
+    "scene_passes": "3",
+    "memory_passes": "2",
+    "startup_reps": "5",
+    "rest_s": "30.0",
+    "idle_rest_s": "300.0",
+    "lab_duration_s": "60.0",
+    "path_duration_s": "60.0",
+    "lab_warmup_s": "10.0",
+    "lab_passes": "3",
+    "bench_reps": "3",
+    "bench_years": "10.0",
+    "fuzz_seconds": "600",
+    "skip": "frozenset()",
+    "only": "frozenset()",
+    "idle_cpu_max_pct": "10.0"
+  }
+}

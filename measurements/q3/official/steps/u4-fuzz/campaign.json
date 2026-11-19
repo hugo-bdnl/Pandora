@@ -1,0 +1,12 @@
+{
+  "perf": {
+    "fuzz": {
+      "presenterMaxMs": 0.237,
+      "loadMaxMs": 3296.6,
+      "violation": "aucune",
+      "measuredS": 600.0
+    },
+    "commit": "f4a984d3c38ff38c1e9f28a78bae44e4bae28f48",
+    "official": true
+  }
+}
