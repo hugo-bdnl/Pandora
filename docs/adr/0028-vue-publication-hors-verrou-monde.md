@@ -175,9 +175,9 @@ sequenceDiagram
     sur le fil physique) : mesuré à l'étape 1 ; si la copie dépasse 1 ms, on passe à `Arc` par particule.
   - (R3) mémoire : au plus une vue retirée en plus, consignée par I5 et CA-82.
 
-## Amendement 1, 2026-11-20 : sortir l'échantillonnage du fil de rendu (Proposé)
+## Amendement 1, 2026-11-20 : sortir l'échantillonnage du fil de rendu (Accepté, D95)
 
-Statut de l'ADR inchangé (Accepté). Cet amendement est **Proposé**. Il contient une décision owner (point A1-4).
+Statut de l'ADR inchangé (Accepté). Cet amendement est **Accepté** ; la décision owner du point A1-4 est D95 (option 4a, 2026-11-20).
 
 ### Contexte
 
