@@ -1,10 +1,11 @@
 //! Échantillonnage de la sortie dense du propagateur (usage visuel, jamais réinjecté dans la physique). Découpé de
-//! `propagator.rs` (lot P6b, étape 0, sans changement de comportement).
+//! `propagator.rs` (lot P6b, étape 0, sans changement de comportement). Le calcul lui-même est dans `read_view.rs`
+//! (`Window`), partagé avec `TestMassReadView` (ADR-0028).
 
 use crate::state::SimError;
 
-use super::particle::{RECORD_STRIDE, eval_record};
-use super::propagator::{SAMPLE_SLACK_S, Span, TestMassPropagator};
+use super::propagator::{Span, TestMassPropagator};
+use super::read_view::{ParticleTail, Window};
 
 impl TestMassPropagator {
     /// Positions des masses-tests à `t_tdb_s`, par sortie dense du sous-pas qui le couvre (au temps validé ou
@@ -31,40 +32,13 @@ impl TestMassPropagator {
         out_position_m: &mut [[f64; 3]],
         out_velocity_m_per_s: &mut [[f64; 3]],
     ) -> Result<(), SimError> {
-        let n = self.particles.len();
-        if out_position_m.len() != n || out_velocity_m_per_s.len() != n {
-            return Err(SimError::Invalid(format!(
-                "sample : {n} masses-tests, sorties de {} et {}",
-                out_position_m.len(),
-                out_velocity_m_per_s.len()
-            )));
-        }
-        let t = t_tdb_s - self.config.params.grid_origin_tdb_s;
-        let start = self
-            .spans
-            .front()
-            .map_or(self.t_common_rel_s, |s| s.start_rel_s);
-        if !(t >= start - SAMPLE_SLACK_S && t <= self.t_common_rel_s + SAMPLE_SLACK_S) {
-            return Err(SimError::Invalid(format!(
-                "sample : t = {t_tdb_s} hors des blocs gardés [{}, {}]",
-                self.config.params.grid_origin_tdb_s + start,
-                self.validated_time_tdb_s()
-            )));
-        }
-        if t >= self.t_common_rel_s {
-            for (i, p) in self.particles.iter().enumerate() {
-                out_position_m[i] = p.x;
-                out_velocity_m_per_s[i] = p.v;
-            }
-            return Ok(());
-        }
-        let span = self.span_containing(t)?;
-        for (i, rec) in span.records.iter().enumerate() {
-            let (x, v) = self.sample_one(i, rec, t)?;
-            out_position_m[i] = x;
-            out_velocity_m_per_s[i] = v;
-        }
-        Ok(())
+        self.window().sample_state_into(
+            t_tdb_s,
+            self.particles.len(),
+            |i| ParticleTail::of(&self.particles[i]),
+            out_position_m,
+            out_velocity_m_per_s,
+        )
     }
 
     /// Position et vitesse de la seule masse-test `i` à `t_tdb_s` (voir [`Self::sample_state_into`]) : coût
@@ -81,63 +55,15 @@ impl TestMassPropagator {
             .particles
             .get(i)
             .ok_or_else(|| SimError::Invalid(format!("masse-test {i} inconnue")))?;
-        let t = t_tdb_s - self.config.params.grid_origin_tdb_s;
-        let start = self
-            .spans
-            .front()
-            .map_or(self.t_common_rel_s, |s| s.start_rel_s);
-        if !(t >= start - SAMPLE_SLACK_S && t <= self.t_common_rel_s + SAMPLE_SLACK_S) {
-            return Err(SimError::Invalid(format!(
-                "sample : t = {t_tdb_s} hors des blocs gardés [{}, {}]",
-                self.config.params.grid_origin_tdb_s + start,
-                self.validated_time_tdb_s()
-            )));
-        }
-        if t >= self.t_common_rel_s {
-            return Ok((p.x, p.v));
-        }
-        self.sample_one(i, &self.span_containing(t)?.records[i], t)
+        self.window()
+            .sample_particle(t_tdb_s, i, ParticleTail::of(p))
     }
 
-    /// Échantillon de la particule `i` dans les enregistrements `rec` : une particule gelée est bornée à son instant
-    /// de contact (état au contact au-delà), les enregistrements d'un bloc postérieur à son contact étant vides.
-    fn sample_one(&self, i: usize, rec: &[f64], t: f64) -> Result<([f64; 3], [f64; 3]), SimError> {
-        let p = &self.particles[i];
-        match p.contact {
-            Some(c) if t >= c.t_rel_s => Ok((p.x, p.v)),
-            _ => sample_record(i, rec, t),
+    fn window(&self) -> Window<'_, Span> {
+        Window {
+            grid_origin_tdb_s: self.config.params.grid_origin_tdb_s,
+            t_common_rel_s: self.t_common_rel_s,
+            spans: &self.spans,
         }
     }
-
-    /// Le dernier bloc gardé qui commence à `t` ou avant.
-    pub(super) fn span_containing(&self, t: f64) -> Result<&Span, SimError> {
-        self.spans
-            .iter()
-            .rev()
-            .find(|s| s.start_rel_s - SAMPLE_SLACK_S <= t)
-            .ok_or_else(|| SimError::Invalid("sample : avant les blocs gardés".into()))
-    }
-}
-
-/// Position et vitesse à `t` (relatif) depuis les enregistrements de sous-pas de la particule `i` (sortie dense).
-fn sample_record(i: usize, rec: &[f64], t: f64) -> Result<([f64; 3], [f64; 3]), SimError> {
-    let count = rec.len() / RECORD_STRIDE;
-    if count == 0 {
-        return Err(SimError::Invalid(format!(
-            "sample : aucun sous-pas enregistré pour la masse-test {i} (apparue après)"
-        )));
-    }
-    // Dernier enregistrement de début <= t (recherche dichotomique).
-    let (mut lo, mut hi) = (0, count - 1);
-    while lo < hi {
-        let mid = (lo + hi).div_ceil(2);
-        if rec[mid * RECORD_STRIDE] <= t {
-            lo = mid;
-        } else {
-            hi = mid - 1;
-        }
-    }
-    let r = &rec[lo * RECORD_STRIDE..(lo + 1) * RECORD_STRIDE];
-    let h = ((t - r[0]) / r[1]).clamp(0.0, 1.0);
-    Ok(eval_record(r, h))
 }

@@ -4,7 +4,10 @@ pub mod analytic;
 pub(crate) mod codec;
 pub mod frozen;
 pub mod nbody;
+pub mod read_view;
 pub mod testmass_start;
+
+use std::sync::Arc;
 
 use pandora_events::Change;
 use pandora_model::{CategoryId, Fidelity, ModelId, Object, PropertyKey, StateVector, keys};
@@ -18,6 +21,7 @@ use crate::error::WorldError;
 pub use analytic::AnalyticRegion;
 pub use frozen::FrozenRegion;
 pub use nbody::{NBodyRegion, NBodySnapshot, RebuildableIntegrator, ReplayBudget};
+pub use read_view::RegionReadView;
 
 /// Un changement d'un corps massif d'une région N-corps (lot P5b, evenements-corps-massifs.md § 2), désigné par son
 /// indice local AVANT l'événement. Plusieurs changements d'un même événement forment UNE coupe.
@@ -238,6 +242,12 @@ pub trait RegionPropagator: Send {
         0
     }
     fn hash_into(&self, h: &mut sha2::Sha256);
+    /// Vue de lecture immuable de la région à son état présent (ADR-0028) : lisible sans le verrou du monde, depuis un
+    /// autre fil, et qui rend les bits que la région rend maintenant. `None` par défaut : une région sans vue (propagateur
+    /// de test) garde le chemin de lecture sous verrou.
+    fn read_view(&self) -> Option<Arc<dyn RegionReadView>> {
+        None
+    }
     /// Copies du champ massif, pour le contrôle de cohérence (T15) ; `None` hors région N-corps.
     fn field_report(&self) -> Option<FieldReport> {
         None

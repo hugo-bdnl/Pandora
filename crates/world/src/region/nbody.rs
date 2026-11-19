@@ -44,12 +44,12 @@ use pandora_sim::{
     BodyState, Contact, ForceModel, Integrator, SimError, State, StepParams, TestMassConfig,
     TestMassField, TestMassPropagator, TestMassSet, earliest_contact,
 };
-use rayon::prelude::*;
 
+use super::read_view;
 use super::{
     ContactResolution, FieldReport, MassiveApplied, MassiveEdit, Occurrence, OccurrenceScan,
-    PropagatorSnapshot, RegionPropagator, check_advance, check_finite_state, contact_props_of,
-    hash_f64, hash_state, hash_u64, invalid,
+    PropagatorSnapshot, RegionPropagator, RegionReadView, check_advance, check_finite_state,
+    contact_props_of, hash_f64, hash_state, hash_u64, invalid,
 };
 use crate::error::WorldError;
 use crate::world::RegionBuild;
@@ -106,12 +106,9 @@ pub(crate) fn decode_snapshot(
     )?))
 }
 
-/// Taille des plages de `positions_into` réparties sur le pool rayon.
-const POSITIONS_CHUNK: usize = 512;
-
 /// Ce que désigne un indice local.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Local {
+pub(super) enum Local {
     /// Indice dans l'état de l'intégrateur massif.
     Massive(usize),
     /// Indice dans le jeu du propagateur de masses-tests.
@@ -387,22 +384,16 @@ impl<I: Integrator> NBodyRegion<I> {
     }
 
     fn massive_state(&self, index: usize, t_tdb_s: f64) -> Result<StateVector, WorldError> {
-        if t_tdb_s == self.massive.time_tdb_s() {
-            let b = &self.massive.state().bodies[index];
-            return Ok(StateVector {
-                position_m: b.position_m,
-                velocity_m_per_s: b.velocity_m_per_s,
-            });
-        }
-        let (position_m, velocity_m_per_s) = self
-            .propagator
-            .ring()
-            .body_state_at(t_tdb_s, index)
-            .map_err(|_| WorldError::OutOfRange(t_tdb_s))?;
-        Ok(StateVector {
-            position_m,
-            velocity_m_per_s,
-        })
+        read_view::massive_state(
+            self.massive.time_tdb_s(),
+            || {
+                let b = &self.massive.state().bodies[index];
+                (b.position_m, b.velocity_m_per_s)
+            },
+            self.propagator.ring(),
+            index,
+            t_tdb_s,
+        )
     }
 }
 
@@ -440,60 +431,40 @@ where
     }
 
     fn state(&self, local: usize, t_tdb_s: f64) -> Result<StateVector, WorldError> {
-        if !t_tdb_s.is_finite() {
-            return Err(WorldError::OutOfRange(t_tdb_s));
-        }
-        match self.locals.get(local) {
-            Some(Local::Massive(i)) => self.massive_state(*i, t_tdb_s),
-            Some(Local::TestMass(j)) => {
-                let (position_m, velocity_m_per_s) =
-                    self.propagator
-                        .sample_particle(t_tdb_s, *j)
-                        .map_err(|_| WorldError::OutOfRange(t_tdb_s))?;
-                Ok(StateVector {
-                    position_m,
-                    velocity_m_per_s,
-                })
-            }
-            None => Err(invalid(format!(
-                "région N-corps : indice local {local} absent"
-            ))),
-        }
+        read_view::local_state(
+            &self.locals,
+            local,
+            t_tdb_s,
+            |i| self.massive_state(i, t_tdb_s),
+            |j| self.propagator.sample_particle(t_tdb_s, j),
+        )
     }
 
     /// Lot D93 : chaque objet est lu par le chemin de `state` (mêmes bits), les masses-tests réparties sur le pool rayon
-    /// global par plages contiguës (résultat indépendant du nombre de fils : chaque objet est une fonction pure de
-    /// `(t, indice)`, écrite à sa place). Un objet illisible donne `None` sans gêner les autres.
+    /// global par plages contiguës (voir `read_view::local_positions`, commun à la vue de lecture). Un objet illisible
+    /// donne `None` sans gêner les autres.
     fn positions_into(&self, t_tdb_s: f64, n_locals: usize) -> Vec<Option<[f64; 3]>> {
-        if !t_tdb_s.is_finite() || n_locals != self.locals.len() {
-            return vec![None; n_locals];
-        }
-        let (propagator, locals) = (&self.propagator, &self.locals);
-        let read = |first: usize, chunk: &mut [Option<[f64; 3]>]| {
-            for (slot, local) in chunk.iter_mut().zip(&locals[first..]) {
-                if let Local::TestMass(j) = local {
-                    *slot = propagator
-                        .sample_particle(t_tdb_s, *j)
-                        .ok()
-                        .map(|(position_m, _)| position_m);
-                }
-            }
-        };
-        let mut positions = vec![None; n_locals];
-        for (slot, local) in positions.iter_mut().zip(&self.locals) {
-            if let Local::Massive(i) = local {
-                *slot = self.massive_state(*i, t_tdb_s).ok().map(|s| s.position_m);
-            }
-        }
-        if n_locals >= crate::world::PARALLEL_MIN_OBJECTS {
-            positions
-                .par_chunks_mut(POSITIONS_CHUNK)
-                .enumerate()
-                .for_each(|(k, chunk)| read(k * POSITIONS_CHUNK, chunk));
-        } else {
-            read(0, &mut positions);
-        }
-        positions
+        let propagator = &self.propagator;
+        read_view::local_positions(
+            &self.locals,
+            t_tdb_s,
+            n_locals,
+            |i| self.massive_state(i, t_tdb_s),
+            |j| propagator.sample_particle(t_tdb_s, j),
+        )
+    }
+
+    /// Vue de lecture (ADR-0028) : état massif à l'instant du massif, anneau copié, indices locaux copiés, vue du
+    /// propagateur de masses-tests.
+    fn read_view(&self) -> Option<Arc<dyn RegionReadView>> {
+        Some(Arc::new(read_view::NBodyView {
+            time_tdb_s: self.time_tdb_s,
+            massive_time_tdb_s: self.massive.time_tdb_s(),
+            massive_bodies: self.massive.state().bodies,
+            ring: self.propagator.ring().clone(),
+            locals: Arc::new(self.locals.clone()),
+            test_masses: self.propagator.read_view(),
+        }))
     }
 
     fn apply_massive(

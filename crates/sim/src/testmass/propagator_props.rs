@@ -127,11 +127,13 @@ impl TestMassPropagator {
             p.tidal_entries.retain(|e| e.t_rel_s <= found.t_rel_s);
             entries.retain(|e| e.t_rel_s <= found.t_rel_s);
             if let Some(span) = self.spans.back_mut() {
-                let rec = &mut span.records[i];
+                let rec = &span.records[i];
                 let keep = (0..rec.len() / RECORD_STRIDE)
                     .take_while(|k| rec[k * RECORD_STRIDE] < found.t_rel_s)
                     .count();
-                rec.truncate(keep * RECORD_STRIDE);
+                if keep * RECORD_STRIDE < rec.len() {
+                    span.particle_records_mut(i).truncate(keep * RECORD_STRIDE);
+                }
             }
         }
         merge_entries(&mut p.tidal_entries, entries);

@@ -5,7 +5,8 @@
 //! - [`encounter`] : limiteur de rencontre généralisé (§ 2.5) ;
 //! - [`particle`] : IAS15 mono-particule sur la grille, tables de nœuds partagées, sortie dense ;
 //! - [`propagator`] : blocs, fragments, synchronisations ; `propagator_events` (événements sur les masses-tests),
-//!   `propagator_snapshot` (snapshots, restauration), `propagator_sample` (sortie dense), `propagator_run` (fragments).
+//!   `propagator_snapshot` (snapshots, restauration), `propagator_sample` (sortie dense), `propagator_run` (fragments) ;
+//! - [`read_view`] : vue de lecture immuable partagée entre fils (ADR-0028).
 //!
 //! Document de référence : `docs/physics/masses-tests-pas-decouples.md`.
 
@@ -21,6 +22,7 @@ mod propagator_props;
 mod propagator_run;
 mod propagator_sample;
 mod propagator_snapshot;
+pub mod read_view;
 pub mod ring;
 pub mod work_meter;
 
@@ -29,4 +31,5 @@ pub use dt_max::{is_test_mass_dt_max_s, test_mass_dt_max_s};
 pub use particle::{ParticleState, ShardStats};
 pub use propagator::{TestMassConfig, TestMassField, TestMassPropagator, TestMassSet};
 pub use propagator_snapshot::TestMassSnapshot;
+pub use read_view::{ParticleTail, TestMassReadView};
 pub use ring::PolynomialRing;
