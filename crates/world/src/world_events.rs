@@ -179,6 +179,7 @@ impl World {
         };
         self.statuses.retain(|id, _| processed(id));
         self.creations.retain(|_, event| processed(event));
+        self.invalidate_read_plan();
     }
 
     // ------------------------------------------------------------------------------------------------ saisie
@@ -565,6 +566,7 @@ impl World {
                     .next_runtime_object_id
                     .max(object.id.0.saturating_add(1));
                 self.creations.insert(object.id, envelope.id);
+                self.invalidate_read_plan();
             }
             Change::RemoveObject { id } => {
                 let (rank, local) = self.locate(*id)?;
@@ -593,6 +595,7 @@ impl World {
                 let store = self.store.with_state_provenance(*id, provenance)?;
                 self.engines[rank].propagator.apply(change, Some(local))?;
                 self.store = store;
+                self.invalidate_read_plan();
             }
             Change::SetProperty { id, key, quantity } => {
                 let (rank, local) = self.locate(*id)?;
@@ -604,6 +607,7 @@ impl World {
                 let view = self.region_view(rank, change);
                 self.engines[rank].propagator.apply(&view, Some(local))?;
                 self.store = store;
+                self.invalidate_read_plan();
                 // Rayon ou masse d'une masse-test : copie vers la détection de contact (C4 du plan P6).
                 self.sync_contact_props_of(*id)?;
             }

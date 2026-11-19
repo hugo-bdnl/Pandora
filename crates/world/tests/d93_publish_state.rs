@@ -7,6 +7,9 @@
 //!   recopiées ici : elles ne sortent pas du code corrigé.
 //! - `published_state_matches_the_per_object_reads` : même image, relue objet par objet par `state_at` (chemin public
 //!   indépendant de `publish_reporting`).
+//! - D94 (ADR-0028) : les trois premiers tests passent aussi par `PublishView` (`World::publication_view`) : mêmes
+//!   empreintes `GOLDEN`, mêmes lectures objet par objet, même cas avec objet créé. Le monde et la vue ne partagent que
+//!   le code de lecture (`publish_view.rs`), pas les données copiées.
 //! - `d93_publish_cost` (ignoré) : médiane et p99 de `publish_reporting`, profil release :
 //!   `cargo nextest run -p pandora-world --release --locked --run-ignored ignored-only -E 'test(d93_publish_cost)' --no-capture`
 
@@ -20,7 +23,7 @@ use pandora_model::DynamicsRole;
 use pandora_model::galactic::solar_system_origin;
 use pandora_sim::constants::DAY_S;
 use pandora_world::snapshots::SnapshotPolicy;
-use pandora_world::{FrameState, SolarBuild, World, WorldConfig};
+use pandora_world::{FrameState, PublishView, SolarBuild, World, WorldConfig};
 use sha2::{Digest, Sha256};
 
 const T0_TDB_S: f64 = 820_497_600.0;
@@ -113,67 +116,136 @@ fn empty_frame() -> FrameState {
 fn published_state_is_unchanged_by_d93() {
     let scene = full_world();
     let t_world = scene.world.time_tdb_s();
+    let view = scene.world.publication_view().expect("vue de publication");
     let mut frame = empty_frame();
-    let mut got = Vec::new();
-    for t in [T0_TDB_S + SAMPLE_S, t_world] {
-        scene.world.publish(t, &mut frame).expect("publication");
-        assert_eq!(frame.t_tdb_s, t);
-        got.push(digest(&frame));
+    for (source, label) in [
+        (Source::World(&scene.world), "monde"),
+        (Source::View(&view), "vue"),
+    ] {
+        let mut got = Vec::new();
+        for t in [T0_TDB_S + SAMPLE_S, t_world] {
+            source.publish(t, &mut frame);
+            assert_eq!(frame.t_tdb_s, t);
+            got.push(digest(&frame));
+        }
+        println!("EMPREINTES {label} {got:?}");
+        assert_eq!(got, GOLDEN, "{label}");
     }
-    println!("EMPREINTES {got:?}");
-    assert_eq!(got, GOLDEN);
+}
+
+/// Ce que l'on lit : le monde (sous verrou) ou la vue de publication (sans verrou).
+#[derive(Clone, Copy)]
+enum Source<'a> {
+    World(&'a World),
+    View(&'a PublishView),
+}
+
+impl Source<'_> {
+    fn publish(self, t: f64, frame: &mut FrameState) {
+        match self {
+            Source::World(w) => w.publish(t, frame),
+            Source::View(v) => v.publish(t, frame),
+        }
+        .expect("publication");
+    }
+
+    fn publish_reporting(
+        self,
+        t: f64,
+        frame: &mut FrameState,
+    ) -> Result<Vec<(pandora_model::ObjectId, pandora_world::WorldError)>, pandora_world::WorldError>
+    {
+        match self {
+            Source::World(w) => w.publish_reporting(t, frame),
+            Source::View(v) => v.publish_reporting(t, frame),
+        }
+    }
+
+    fn state_at(self, id: pandora_model::ObjectId, t: f64) -> Option<pandora_model::SelectedState> {
+        match self {
+            Source::World(w) => w.state_at(id, t),
+            Source::View(v) => v.state_at(id, t),
+        }
+    }
 }
 
 #[test]
 fn published_state_matches_the_per_object_reads() {
     let scene = full_world();
     let t = T0_TDB_S + SAMPLE_S;
-    let mut frame = empty_frame();
-    scene.world.publish(t, &mut frame).expect("publication");
-    let mut bodies = frame.objects.iter();
-    let mut points = frame.test_mass_positions.iter();
-    for object in scene.world.objects().iter() {
-        let state = scene.world.state_at(object.id, t).expect("état lisible");
-        let category = scene
-            .registries
-            .categories
-            .get(&object.category)
-            .expect("catégorie");
-        if category.dynamics_role() == DynamicsRole::TestMass {
-            assert_eq!(points.next(), Some(&state.position), "{:?}", object.id);
-        } else {
-            let sample = bodies.next().expect("corps publié");
-            assert_eq!(sample.id, object.id);
-            assert_eq!(sample.position, state.position);
+    let view = scene.world.publication_view().expect("vue de publication");
+    for source in [Source::World(&scene.world), Source::View(&view)] {
+        let mut frame = empty_frame();
+        source.publish(t, &mut frame);
+        let mut bodies = frame.objects.iter();
+        let mut points = frame.test_mass_positions.iter();
+        for object in scene.world.objects().iter() {
+            // Les lectures objet par objet viennent du monde : chemin public indépendant de `publish_reporting`.
+            let state = scene.world.state_at(object.id, t).expect("état lisible");
+            assert_eq!(source.state_at(object.id, t).as_ref(), Some(&state));
+            let category = scene
+                .registries
+                .categories
+                .get(&object.category)
+                .expect("catégorie");
+            if category.dynamics_role() == DynamicsRole::TestMass {
+                assert_eq!(points.next(), Some(&state.position), "{:?}", object.id);
+            } else {
+                let sample = bodies.next().expect("corps publié");
+                assert_eq!(sample.id, object.id);
+                assert_eq!(sample.position, state.position);
+            }
         }
+        assert!(bodies.next().is_none() && points.next().is_none());
     }
-    assert!(bodies.next().is_none() && points.next().is_none());
 }
 
+/// Médiane, p99 et minimum (ms) de `n` appels de `f`, après 20 appels de chauffe.
+fn timed_ms(n: usize, mut f: impl FnMut()) -> (f64, f64, f64) {
+    for _ in 0..20 {
+        f();
+    }
+    let mut ms: Vec<f64> = (0..n)
+        .map(|_| {
+            let begun = Instant::now();
+            f();
+            begun.elapsed().as_secs_f64() * 1000.0
+        })
+        .collect();
+    ms.sort_by(f64::total_cmp);
+    (ms[ms.len() / 2], ms[ms.len() * 99 / 100], ms[0])
+}
+
+/// Coût de `publish` (D93, D94) : sous verrou (`World::publish`), par la vue (`PublishView::publish`), et construction
+/// de la vue (`World::publication_view`, fil physique, sous verrou).
 #[test]
 #[ignore = "mesure : profil release, voir l'en-tête"]
 fn d93_publish_cost() {
     let scene = full_world();
     let t = T0_TDB_S + SAMPLE_S;
     let mut frame = empty_frame();
-    for _ in 0..20 {
-        scene.world.publish(t, &mut frame).expect("chauffe");
-    }
-    let mut ms: Vec<f64> = (0..400)
-        .map(|_| {
-            let begun = Instant::now();
-            scene.world.publish(t, &mut frame).expect("publication");
-            begun.elapsed().as_secs_f64() * 1000.0
-        })
-        .collect();
-    ms.sort_by(f64::total_cmp);
+    let (median, p99, min) = timed_ms(400, || {
+        scene.world.publish(t, &mut frame).expect("publication");
+    });
     println!(
-        "D93_PUBLISH objets={} masses_tests={} median_ms={:.3} p99_ms={:.3} min_ms={:.3}",
+        "D93_PUBLISH objets={} masses_tests={} median_ms={median:.3} p99_ms={p99:.3} min_ms={min:.3}",
         frame.objects.len(),
         frame.test_mass_positions.len(),
-        ms[ms.len() / 2],
-        ms[ms.len() * 99 / 100],
-        ms[0]
+    );
+    let view = scene.world.publication_view().expect("vue");
+    let (median, p99, min) = timed_ms(400, || {
+        view.publish(t, &mut frame).expect("publication");
+    });
+    println!("D94_VIEW_PUBLISH median_ms={median:.3} p99_ms={p99:.3} min_ms={min:.3}");
+    let (median, p99, min) = timed_ms(400, || {
+        std::hint::black_box(scene.world.publication_view().expect("vue"));
+    });
+    println!("D94_VIEW_BUILD median_ms={median:.3} p99_ms={p99:.3} min_ms={min:.3}");
+    println!(
+        "D94_VIEW_BYTES copiés={} plan_partagé={} sortie_dense_partagée={}",
+        view.bytes(),
+        view.plan_bytes(),
+        view.shared_bytes()
     );
 }
 
@@ -283,6 +355,11 @@ fn d93_host_presenter() {
             .unwrap_or(0.0),
         max_lag_days
     );
+    let d = host.view_diagnostics();
+    println!(
+        "D94_HOST_VIEWS retirées_max={} retirées_fin={} octets_copiés_par_vue={} octets_partagés_par_vue={}",
+        d.retired_peak, d.retired_now, d.view_bytes, d.view_shared_bytes
+    );
     host.stop().expect("arrêt");
 }
 
@@ -313,15 +390,23 @@ fn published_state_with_a_created_object_matches_the_per_object_reads() {
         .advance_to(T0_TDB_S + 60.0 * DAY_S)
         .expect("avance");
     let mut frame = empty_frame();
-    for (t, expect_created) in [
-        (T0_TDB_S + 30.0 * DAY_S, false),
-        (T0_TDB_S + 55.0 * DAY_S, true),
-    ] {
-        let omitted = scene
-            .world
-            .publish_reporting(t, &mut frame)
-            .expect("publication");
-        assert!(omitted.is_empty(), "{omitted:?}");
+    let view = scene.world.publication_view().expect("vue de publication");
+    for source in [Source::World(&scene.world), Source::View(&view)] {
+        for (t, expect_created) in [
+            (T0_TDB_S + 30.0 * DAY_S, false),
+            (T0_TDB_S + 55.0 * DAY_S, true),
+        ] {
+            let omitted = source
+                .publish_reporting(t, &mut frame)
+                .expect("publication");
+            assert!(omitted.is_empty(), "{omitted:?}");
+            check_created_frame(&scene, &frame, t, expect_created);
+        }
+    }
+}
+
+fn check_created_frame(scene: &Scene, frame: &FrameState, t: f64, expect_created: bool) {
+    {
         let (mut bodies, mut points, mut created_seen) = (0_usize, Vec::new(), false);
         for object in scene.world.objects().iter() {
             let Some(state) = scene.world.state_at(object.id, t) else {

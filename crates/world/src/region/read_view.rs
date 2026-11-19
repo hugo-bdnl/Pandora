@@ -47,6 +47,10 @@ pub trait RegionReadView: Send + Sync {
     /// Octets qu'occupe la vue elle-même (ce qu'elle copie ; ce qu'elle partage par `Arc` n'est compté qu'une fois
     /// côté propagateur : voir `TestMassReadView::dense_bytes`), ADR-0028 I5.
     fn bytes(&self) -> usize;
+    /// Octets de sortie dense des masses-tests que la vue partage avec le propagateur (ADR-0028 I5) ; 0 hors N-corps.
+    fn shared_bytes(&self) -> usize {
+        0
+    }
 }
 
 const fn assert_send_sync<T: Send + Sync + ?Sized>() {}
@@ -133,7 +137,7 @@ pub(super) fn local_positions(
             *slot = massive(*i).ok().map(|s| s.position_m);
         }
     }
-    if n_locals >= crate::world::PARALLEL_MIN_OBJECTS {
+    if n_locals >= crate::publish_view::PARALLEL_MIN_OBJECTS {
         positions
             .par_chunks_mut(POSITIONS_CHUNK)
             .enumerate()
@@ -217,6 +221,10 @@ impl RegionReadView for NBodyView {
             + self.massive_bodies.len() * std::mem::size_of::<BodyState>()
             + self.locals.len() * std::mem::size_of::<Local>()
             + ring_bytes(&self.ring)
+    }
+
+    fn shared_bytes(&self) -> usize {
+        self.test_masses.dense_bytes()
     }
 }
 

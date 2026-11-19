@@ -1,10 +1,19 @@
 //! Fil de simulation (ENF-20), jamais bloqué par la présentation (lot P4).
 //!
-//! Le monde vit derrière un `Mutex` partagé entre le fil de simulation et le fil de présentation. Le fil de simulation
-//! avance par tranches bornées en temps simulé (`SLICE_MAX_S`), en relâchant le verrou entre deux tranches, pour rester
-//! en avance de `LEAD_S` secondes murales sur l'horloge de simulation ([`SimClock`]) ; le fil de présentation
-//! échantillonne les polynômes avec `try_lock` : s'il trouve le verrou pris (retour arrière en cours), il reçoit la
-//! dernière image publiée par le fil de simulation et n'attend jamais.
+//! Le monde vit derrière un `Mutex` que seul le fil de simulation prend pour travailler. Il avance par tranches bornées
+//! en temps simulé (`SLICE_MAX_S`), pour rester en avance de `LEAD_S` secondes murales sur l'horloge de simulation
+//! ([`SimClock`]).
+//!
+//! D94 (ADR-0028) : à la fin de chaque tranche et de chaque commande, sous le verrou du monde, le fil de simulation publie
+//! une [`PublishView`] immuable (`Shared::view`). La présentation (`latest_into`, `state_of`, `objects`, `regions`,
+//! `snapshot_stats`) clone l'`Arc` de la vue (le verrou de la vue n'est tenu que le temps d'un clone) et échantillonne
+//! SANS le verrou du monde : elle n'attend jamais le fil de simulation, et l'image de secours, `refresh` et
+//! `PRESENTER_PATIENCE` ne servent plus. Les vues retirées restent dans `Worker::retired` jusqu'à ce que plus personne ne
+//! les tienne : c'est le fil de simulation qui les libère, jamais le fil de rendu.
+//!
+//! Sans vue (un monde dont une région n'a pas de `RegionPropagator::read_view`, doublures de test), le chemin d'avant
+//! D94 est gardé : la présentation échantillonne avec `try_lock` et, verrou pris, attend au plus `PRESENTER_PATIENCE`
+//! puis reçoit la dernière image publiée par le fil de simulation.
 //!
 //! L'horloge de simulation ([`SimClock`]) a UNE autorité : l'hôte. Il la publie à chaque changement et la présentation
 //! la lit à chaque image ([`HostHandle::present_tdb_s`]) au lieu de rejouer les ordres : un ordre refusé, en retard ou
@@ -22,7 +31,7 @@ mod scenario;
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::thread::JoinHandle;
@@ -36,6 +45,7 @@ use pandora_sim::runner::LEAD_S;
 
 use crate::error::WorldError;
 use crate::frame_state::FrameState;
+use crate::publish_view::PublishView;
 use crate::snapshots::SnapshotStats;
 use crate::time::{RANGE_MAX_TDB_S, SimClock, check_range_tdb_s};
 use crate::world::{AdvanceReport, World};
@@ -183,8 +193,28 @@ struct Cache {
     stats: SnapshotStats,
 }
 
+/// Mémoire des vues de publication (ADR-0028 I5), mesurée par l'hôte (diagnostic, bancs).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ViewDiagnostics {
+    /// Vues retirées encore tenues (par la présentation ou en attente de libération) à la dernière publication.
+    pub retired_now: usize,
+    /// Plus grand nombre de vues retirées tenues en même temps depuis le démarrage.
+    pub retired_peak: usize,
+    /// Octets que copie la dernière vue publiée (`PublishView::bytes`).
+    pub view_bytes: usize,
+    /// Octets de sortie dense qu'elle partage avec le propagateur (`PublishView::shared_bytes`).
+    pub view_shared_bytes: usize,
+}
+
 struct Shared {
     world: Mutex<World>,
+    retired_now: AtomicUsize,
+    retired_peak: AtomicUsize,
+    view_bytes: AtomicUsize,
+    view_shared_bytes: AtomicUsize,
+    /// Dernière vue de publication (D94), prise sous le verrou du monde ; `None` : le monde n'a pas de vue (doublures).
+    /// Verrou tenu le temps d'un clone d'`Arc` ou d'un remplacement.
+    view: Mutex<Option<Arc<PublishView>>>,
     cache: Mutex<Cache>,
     /// Vue du journal et des statuts (A-23), publiée à chaque changement ; verrou distinct du cache de l'image, que
     /// `refresh` garde le temps d'un échantillonnage : `events()` ne l'attend donc jamais.
@@ -277,10 +307,51 @@ fn report_publish_error(shared: &Shared, object: Option<ObjectId>, e: &WorldErro
     );
 }
 
-/// Échantillonne `world` à `t_present_tdb_s` dans `out`. Rend vrai si l'image est à cet instant exact ; sinon (instant
-/// pas encore produit, déjà élagué, non fini) l'image est celle de l'instant courant du monde. Les objets omis et
-/// l'échec total sont remontés en notice (`report_publish_error`).
-fn sample(shared: &Shared, world: &World, t_present_tdb_s: f64, out: &mut FrameState) -> bool {
+/// Ce que `sample` lit : le monde (sous son verrou) ou une vue de publication (sans verrou).
+trait Publisher {
+    fn time_tdb_s(&self) -> f64;
+    fn publish_reporting(
+        &self,
+        t_tdb_s: f64,
+        out: &mut FrameState,
+    ) -> Result<Vec<(ObjectId, WorldError)>, WorldError>;
+}
+
+impl Publisher for World {
+    fn time_tdb_s(&self) -> f64 {
+        World::time_tdb_s(self)
+    }
+    fn publish_reporting(
+        &self,
+        t_tdb_s: f64,
+        out: &mut FrameState,
+    ) -> Result<Vec<(ObjectId, WorldError)>, WorldError> {
+        World::publish_reporting(self, t_tdb_s, out)
+    }
+}
+
+impl Publisher for PublishView {
+    fn time_tdb_s(&self) -> f64 {
+        PublishView::time_tdb_s(self)
+    }
+    fn publish_reporting(
+        &self,
+        t_tdb_s: f64,
+        out: &mut FrameState,
+    ) -> Result<Vec<(ObjectId, WorldError)>, WorldError> {
+        PublishView::publish_reporting(self, t_tdb_s, out)
+    }
+}
+
+/// Échantillonne `world` (le monde ou une vue) à `t_present_tdb_s` dans `out`. Rend vrai si l'image est à cet instant
+/// exact ; sinon (instant pas encore produit, déjà élagué, non fini) l'image est celle de l'instant courant du monde.
+/// Les objets omis et l'échec total sont remontés en notice (`report_publish_error`).
+fn sample(
+    shared: &Shared,
+    world: &impl Publisher,
+    t_present_tdb_s: f64,
+    out: &mut FrameState,
+) -> bool {
     if t_present_tdb_s.is_finite() && t_present_tdb_s <= world.time_tdb_s() {
         match world.publish_reporting(t_present_tdb_s, out) {
             Ok(omitted) => {
@@ -326,7 +397,13 @@ pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandl
         stats: world.snapshot_stats(),
     };
     let history_until = world.history_until();
+    let view = world.publication_view();
     let shared = Arc::new(Shared {
+        retired_now: AtomicUsize::new(0),
+        retired_peak: AtomicUsize::new(0),
+        view_bytes: AtomicUsize::new(0),
+        view_shared_bytes: AtomicUsize::new(0),
+        view: Mutex::new(view),
         earliest_bits: AtomicU64::new(world.anchor_tdb_s().to_bits()),
         present_bits: AtomicU64::new(t0.to_bits()),
         world: Mutex::new(world),
@@ -349,6 +426,7 @@ pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandl
         ds,
         clock: SimClock::new(t0, 0.0),
         halted: false,
+        retired: Vec::new(),
         last_refresh: Instant::now(),
         scratch: FrameState {
             t_tdb_s: t0,
@@ -382,8 +460,12 @@ impl HostHandle {
         self.shared
             .present_bits
             .store(t_present_tdb_s.to_bits(), Ordering::Release);
+        if let Some(view) = self.view() {
+            // D94 : ni verrou du monde, ni attente, ni image de secours.
+            return sample(&self.shared, view.as_ref(), t_present_tdb_s, out);
+        }
         if let Some(world) = try_lock(&self.shared.world) {
-            return sample(&self.shared, &world, t_present_tdb_s, out);
+            return sample(&self.shared, &*world, t_present_tdb_s, out);
         }
         // Le fil de simulation tient le verrou entre deux tranches (à 5 ans/s il produit sans relâche) : on le prévient
         // et on lui laisse au plus PRESENTER_PATIENCE pour finir sa tranche, sans jamais attendre davantage.
@@ -398,10 +480,15 @@ impl HostHandle {
             .presenter_waiting
             .store(false, Ordering::Release);
         if let Some(world) = locked {
-            return sample(&self.shared, &world, t_present_tdb_s, out);
+            return sample(&self.shared, &*world, t_present_tdb_s, out);
         }
         out.clone_from(&lock(&self.shared.cache).frame);
         false
+    }
+
+    /// Dernière vue de publication (clone d'`Arc` sous un verrou bref) ; `None` : monde sans vue.
+    fn view(&self) -> Option<Arc<PublishView>> {
+        lock(&self.shared.view).clone()
     }
 
     /// Installe la configuration d'export et d'import (version, build, clés de message, générateurs), prise en compte à
@@ -428,6 +515,9 @@ impl HostHandle {
 
     /// Copie `Arc`, pour l'UI.
     pub fn objects(&self) -> ObjectStore {
+        if let Some(view) = self.view() {
+            return view.objects().clone();
+        }
         match try_lock(&self.shared.world) {
             Some(world) => world.objects().clone(),
             None => lock(&self.shared.cache).objects.clone(),
@@ -445,6 +535,9 @@ impl HostHandle {
     }
 
     pub fn regions(&self) -> Vec<Region> {
+        if let Some(view) = self.view() {
+            return view.regions().to_vec();
+        }
         match try_lock(&self.shared.world) {
             Some(world) => world.regions().to_vec(),
             None => lock(&self.shared.cache).regions.clone(),
@@ -465,8 +558,14 @@ impl HostHandle {
 
     /// État de l'objet pour le panneau (EF-10) à la date présentée `t_present_tdb_s`, lu dans les mêmes polynômes que
     /// l'image. Le booléen est vrai si c'est bien cet instant ; faux si l'instant n'est plus disponible (repli sur
-    /// l'instant courant du monde). `None` si le monde est occupé ou l'objet inconnu.
+    /// l'instant courant du monde). `None` si l'objet est inconnu (ou, sans vue de publication, si le monde est occupé).
     pub fn state_of(&self, id: ObjectId, t_present_tdb_s: f64) -> Option<(SelectedState, bool)> {
+        if let Some(view) = self.view() {
+            return match view.state_at(id, t_present_tdb_s) {
+                Some(state) => Some((state, true)),
+                None => view.state_of(id).map(|state| (state, false)),
+            };
+        }
         let world = try_lock(&self.shared.world)?;
         match world.state_at(id, t_present_tdb_s) {
             Some(state) => Some((state, true)),
@@ -476,9 +575,22 @@ impl HostHandle {
 
     /// `run.json`, CA-30.
     pub fn snapshot_stats(&self) -> SnapshotStats {
+        if let Some(view) = self.view() {
+            return view.snapshot_stats();
+        }
         match try_lock(&self.shared.world) {
             Some(world) => world.snapshot_stats(),
             None => lock(&self.shared.cache).stats,
+        }
+    }
+
+    /// Mémoire des vues de publication retenues (ADR-0028 I5) : diagnostic et bancs.
+    pub fn view_diagnostics(&self) -> ViewDiagnostics {
+        ViewDiagnostics {
+            retired_now: self.shared.retired_now.load(Ordering::Relaxed),
+            retired_peak: self.shared.retired_peak.load(Ordering::Relaxed),
+            view_bytes: self.shared.view_bytes.load(Ordering::Relaxed),
+            view_shared_bytes: self.shared.view_shared_bytes.load(Ordering::Relaxed),
         }
     }
 
@@ -538,6 +650,9 @@ struct Worker {
     clock: SimClock,
     /// Une avance a échoué : la production s'arrête jusqu'à un saut ou un retour accepté.
     halted: bool,
+    /// Vues de publication remplacées, gardées jusqu'à ce que plus aucun fil de rendu ne les tienne (`strong_count == 1`) :
+    /// la libération (10⁴ désallocations possibles) se fait donc ICI, jamais sur le fil de rendu.
+    retired: Vec<Arc<PublishView>>,
     last_refresh: Instant,
     /// Tampon d'échantillonnage de `refresh` (D93) : échangé avec l'image du cache, jamais lu par la présentation.
     scratch: FrameState,
@@ -562,6 +677,32 @@ impl Worker {
     fn publish_events(&self, world: &World) {
         *lock(&self.shared.events) = world.events_view();
         *lock(&self.shared.history_until) = world.history_until();
+    }
+
+    /// Publie la vue de publication du monde (D94), prise sous son verrou entre deux opérations complètes. Rend faux si
+    /// le monde n'a pas de vue (le chemin de l'image de secours reste alors le seul).
+    fn publish_view(&mut self, world: &World) -> bool {
+        let view = world.publication_view();
+        let published = view.is_some();
+        if let Some(v) = &view {
+            self.shared.view_bytes.store(v.bytes(), Ordering::Relaxed);
+            self.shared
+                .view_shared_bytes
+                .store(v.shared_bytes(), Ordering::Relaxed);
+        }
+        let old = std::mem::replace(&mut *lock(&self.shared.view), view);
+        self.retired.extend(old);
+        self.free_retired();
+        let held = self.retired.len();
+        self.shared.retired_now.store(held, Ordering::Relaxed);
+        self.shared.retired_peak.fetch_max(held, Ordering::Relaxed);
+        published
+    }
+
+    /// Libère les vues que plus personne ne tient. Une vue retirée n'est plus atteignable que par un clone déjà pris :
+    /// son compte ne peut que baisser, donc `== 1` (le nôtre) veut dire que nous sommes seuls.
+    fn free_retired(&mut self) {
+        self.retired.retain(|v| Arc::strong_count(v) > 1);
     }
 
     fn push(&self, notice: HostNotice) {
@@ -595,6 +736,7 @@ impl Worker {
             if self.shared.stop.load(Ordering::Acquire) {
                 return;
             }
+            self.free_retired();
             if self.produce() {
                 if self.shared.presenter_waiting.load(Ordering::Acquire) {
                     std::thread::sleep(YIELD_TO_PRESENTER);
@@ -633,7 +775,7 @@ impl Worker {
         }
         let slice_end_tdb_s = target_tdb_s.min(world.time_tdb_s() + SLICE_MAX_S);
         let begun = Instant::now();
-        match world.advance_to(slice_end_tdb_s) {
+        let viewed = match world.advance_to(slice_end_tdb_s) {
             Ok(report) => {
                 world.account_compute(begun.elapsed().as_secs_f64());
                 // Un événement massif vide l'anneau, tout comme un contact qui disparaît à la coupe (sans événement) :
@@ -645,18 +787,22 @@ impl Worker {
                     let wall_s = self.wall_s();
                     self.set_clock(self.clock.jumped_to(wall_s, earliest));
                 }
-                // La vue du journal d'abord : une notice annoncée ne doit jamais précéder le statut qu'elle décrit
-                // (l'interface lit la vue dès qu'elle voit la notice).
+                // La vue du journal et la vue de publication d'abord : une notice annoncée ne doit jamais précéder le
+                // statut ni l'état qu'elle décrit (l'interface les lit dès qu'elle voit la notice).
                 self.publish_events(&world);
+                let viewed = self.publish_view(&world);
                 self.announce(&report);
+                viewed
             }
             Err(e) => {
                 self.halted = true;
                 let (key, args) = notice_key(&e);
                 self.push(HostNotice::Fatal { key, args });
+                self.publish_view(&world)
             }
-        }
-        if self.last_refresh.elapsed() >= CACHE_REFRESH {
+        };
+        // Sans vue de publication, l'image de secours est rafraîchie à cadence bornée.
+        if !viewed && self.last_refresh.elapsed() >= CACHE_REFRESH {
             self.refresh(&world);
         }
         true
@@ -679,8 +825,12 @@ impl Worker {
         }
     }
 
-    /// Publie l'image de secours à l'instant demandé par la présentation.
+    /// Publie l'état du monde pour la présentation : la vue de publication s'il y en a une (D94 ; rien d'autre n'est
+    /// alors échantillonné), sinon l'image de secours à l'instant demandé par la présentation.
     fn refresh(&mut self, world: &World) {
+        if self.publish_view(world) {
+            return;
+        }
         self.last_refresh = Instant::now();
         let t_present = f64::from_bits(self.shared.present_bits.load(Ordering::Acquire));
         // D93 : l'échantillonnage (plusieurs ms avec le jeu complet) se fait HORS du verrou du cache, que la
@@ -695,6 +845,12 @@ impl Worker {
 
     fn handle(&mut self, command: HostCommand) -> Flow {
         let wall_s = self.wall_s();
+        // Les commandes qui touchent le monde sans passer par `refresh` (ajout au journal, annulation) publient la vue
+        // à leur fin ; saut, retour arrière, import et chargement l'ont déjà fait par `refresh`.
+        let republish = matches!(
+            command,
+            HostCommand::Submit { .. } | HostCommand::SubmitNow { .. } | HostCommand::Cancel(_)
+        );
         match command {
             HostCommand::Shutdown => return Flow::Stop,
             HostCommand::SetWarp(w) => match self.clock.set_warp(wall_s, w) {
@@ -721,7 +877,11 @@ impl Worker {
         // Journal et statuts après toute commande (ajout, annulation, retour arrière, saut, import, refus compris) : la
         // vue ne retarde jamais sur le monde, qui est libre ici.
         let shared = Arc::clone(&self.shared);
-        self.publish_events(&lock(&shared.world));
+        let world = lock(&shared.world);
+        self.publish_events(&world);
+        if republish {
+            self.publish_view(&world);
+        }
         Flow::Continue
     }
 

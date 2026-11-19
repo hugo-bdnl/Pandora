@@ -86,3 +86,87 @@ Environ 225 reculs de l'instant affiché par run (un par tranche de production),
 réglage du cache : plancher dû aux tranches de 32 j pendant lesquelles le monde est tenu et la présentation se replie sur
 l'image de secours. Correctif structurel : lire les polynômes hors du verrou du monde (partager les blocs du propagateur
 de masses-tests par `Arc` dans `sim`, vue de publication prise en microsecondes).
+
+# D94 : vue de publication immuable (ADR-0028, étapes 3 et 4)
+
+Arbre de travail non commité au-dessus de `4ca8578`. Date des mesures : 2026-11-19. Même machine et même méthode que
+D93 (profil `release`, jeu complet de 14 corps et 10 000 masses-tests, présentation à 165 Hz, 3 s de chauffe puis 20 s).
+
+## Commandes
+
+```
+cargo nextest run -p pandora-world --release --locked --run-ignored ignored-only -E 'test(d93_publish_cost)' --test-threads 1 --no-capture
+cargo nextest run -p pandora-world --release --locked --run-ignored ignored-only -E 'test(d93_host_presenter)' --test-threads 1 --no-capture
+PANDORA_D93_YEARS_PER_S=5 cargo nextest run ... -E 'test(d93_host_presenter)' ...   # 5 ans/s
+```
+
+`d93_publish_cost` mesure maintenant trois choses : `World::publish` (sous verrou), `PublishView::publish` et la
+construction de la vue (`World::publication_view`, sur le fil physique). `d93_host_presenter` imprime en plus
+`D94_HOST_VIEWS` (vues retirées tenues, octets copiés par vue, octets partagés avec le propagateur).
+
+## Coût de la publication et de la construction de la vue (hors hôte, machine au repos, boucle serrée)
+
+| Grandeur | Avant D93 | D93 | D94 |
+|---|---|---|---|
+| `World::publish`, médiane | 3,86 ms | 0,46 à 0,58 ms | 0,27 / 0,29 ms |
+| `World::publish`, p99 | 4,66 à 5,74 ms | 0,78 à 1,09 ms | 0,40 / 0,48 ms |
+| `PublishView::publish`, médiane (p99) | sans objet | sans objet | 0,257 / 0,259 ms (0,45 / 0,42) |
+| Construction d'une vue, médiane (p99) | sans objet | sans objet | 0,059 / 0,060 ms (0,08 / 0,10) |
+
+La construction (0,06 ms, cible 0,3 ms) comprend la copie de l'anneau et des indices locaux : pas besoin de partager
+`locals` par `Arc` (point b de l'étape 2), ni de mesurer l'anneau à part (point c : son clone est dans les 0,06 ms).
+
+## Hôte, `d93_host_presenter`, 1 an/s (3 runs) et 5 ans/s (1 run)
+
+| Grandeur | Avant D93 | D93 | D94, 1 an/s | D94, 5 ans/s |
+|---|---|---|---|---|
+| `latest_into`, médiane | 4,63 / 4,46 ms | 0,730 / 0,729 / 0,759 ms | **0,507 / 0,536 / 0,552 ms** | 0,381 ms |
+| `latest_into`, p99 | 11,25 / 9,99 ms | 4,83 / 4,65 / 4,73 ms | 1,77 / 1,97 / 1,80 ms | 2,61 ms |
+| images périmées | 28,8 / 27,0 % | 16,3 / 16,2 / 16,0 % | **0 / 0 / 0 %** | 41,2 % (physique trop lente) |
+| reculs de l'instant affiché | | 226 / 227 / 227 | **0 / 0 / 0** | 0 |
+| retard max sur l'instant voulu | | 22,6 / 24,5 / 24,6 j | 0 / 0 / 0 j | 1731 j (physique : 1,8 an/s) |
+| débit présenté | 1,000 an/s | 1,000 an/s | 1,000 / 1,000 / 1,000 an/s | 1,800 an/s |
+| vues retirées tenues (max) | | | 1 / 1 / 1 | 1 |
+| octets copiés par vue | | | 444 152 | 451 592 |
+| sortie dense partagée avec le propagateur | | | 12,2 Mo | 12,2 Mo |
+
+Cible de l'ADR : `latest_into` médiane <= 0,40 ms, p99 <= 1,0 ms. Seuil d'arrêt : 0,45 ms. **Non atteint** : 0,51 à
+0,55 ms et p99 de 1,8 à 2,0 ms à 1 an/s ; images périmées, reculs, retard et débit atteignent leur cible.
+
+## Ventilation du coût de `latest_into` (seuil d'arrêt dépassé)
+
+Mesurée par un chronométrage temporaire des trois phases de `Reading::publish_reporting` (retiré ensuite), hôte à
+1 an/s, 3797 appels, moyenne par appel :
+
+| Phase | Moyenne par appel |
+|---|---|
+| lot de région (`positions_into` : lecture des polynômes des 10 000 masses-tests, pool rayon global) | 391 µs |
+| conversion en position d'univers (parallèle, par entrée du plan) | 153 µs |
+| rassemblement dans l'image (série, 10 000 entrées) | 79 µs |
+| total des trois phases (la médiane de `latest_into` du même run est 0,543 ms) | 623 µs |
+
+Autres mesures qui situent la cause :
+
+| Condition | `latest_into` médiane | p99 |
+|---|---|---|
+| boucle serrée sans pause, machine au repos (`d93_publish_cost`, `PublishView::publish`) | 0,257 ms | 0,45 ms |
+| hôte, 1 an/s (physique par rafales de 25 à 50 ms) | 0,51 à 0,55 ms | 1,8 à 2,0 ms |
+| hôte, physique quasi arrêtée (`PANDORA_D93_YEARS_PER_S=0.001`) | 0,645 ms | 0,89 ms |
+| hôte, 5 ans/s (physique continue, cœurs occupés) | 0,381 ms | 2,61 ms |
+
+Lecture : la concurrence avec la physique (R1) n'est pas la cause, puisque le cas où la physique est arrêtée est le plus
+lent et celui où elle tourne sans relâche le plus rapide. Le travail utile est de 0,26 ms ; le reste (0,25 à 0,4 ms) vient
+de la présentation cadencée à 165 Hz : à chaque image les fils du pool rayon global ont dormi 6 ms et doivent être
+réveillés (et leurs cœurs relancés), ce que la boucle serrée et le cas à 5 ans/s n'ont pas. Pistes non essayées, pour
+l'architecte : lecture en série à partir du plan (R1, aucun réveil de fil, mais environ 12 fois plus de travail sur le fil
+de rendu) ; ou écriture parallèle directe dans `test_mass_positions` (retire la phase de conversion séparée et le
+rassemblement série, au plus 230 µs sur 620) ; ou pool dédié maintenu éveillé.
+
+## Équivalence de bits et invariants
+
+- `published_state_is_unchanged_by_d93` : les empreintes `GOLDEN` (T0 + 25 j et instant du monde) sont rendues par
+  `World::publish` ET par `PublishView::publish`.
+- `published_state_matches_the_per_object_reads`, `published_state_with_a_created_object_matches_the_per_object_reads` :
+  même cas par le monde et par la vue.
+- `d94_publish_view` (I1, I2, I4, I5), `d94_host_view` (publication par l'hôte, libération des vues par le `Worker`,
+  aucune attente pendant un rejeu de 10 ans sous le verrou).

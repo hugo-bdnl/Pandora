@@ -6,6 +6,7 @@ pub mod error;
 pub mod event_status;
 pub mod frame_state;
 pub mod host;
+pub mod publish_view;
 pub mod region;
 pub mod snapshots;
 pub mod solar_build;
@@ -26,7 +27,8 @@ pub use classify::EventClass;
 pub use error::{FidelityRefusal, WorldError};
 pub use event_status::{EventStatus, JumpLoss, MASSIVE_UNSUPPORTED_KEY, ReplaySlice, SkipReason};
 pub use frame_state::{FrameState, ObjectSample};
-pub use host::{HostCommand, HostHandle, HostNotice, spawn};
+pub use host::{HostCommand, HostHandle, HostNotice, ViewDiagnostics, spawn};
+pub use publish_view::PublishView;
 pub use region::{
     AnalyticRegion, ContactResolution, FrozenRegion, NBodyRegion, NBodySnapshot, Occurrence,
     PropagatorSnapshot, RegionPropagator,
