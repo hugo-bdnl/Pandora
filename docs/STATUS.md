@@ -1,12 +1,12 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-19 (Q3 n° 1 jouée, D93 corrigé ; campagne n° 2 à lancer par l'owner)_
+_Mis à jour : 2026-11-19 (Q3 n° 2 jouée ; D94 : correctif structurel de CA-84 en cadrage)_
 
 ## Phase
 
 **E1.1 : système solaire natif (Rust + wgpu)**, fusionnée dans `main` le 2026-11-15 (commit écrasé `e8b2db6`, historique
 sur `origin/feat/e1.1-systeme-solaire`), puis U4 le 2026-11-18 (commit écrasé, historique sur `origin/feat/e1.1-suite`). Branche de travail : `feat/e1.1-suite`. Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions owner : `docs/00-cadrage/decisions-owner.md`
-(D93 dernière). Preuves par lot : messages de commit et `measurements/`.
+(D94 dernière). Preuves par lot : messages de commit et `measurements/`.
 
 ## Cap
 
@@ -39,15 +39,16 @@ T-E1 à T-E4b ; R1, R2 (CA-60) ; Q4 ; CA-26 ; U1 (caméra), U2 (interface).
 
 ## En cours
 
-- **Q3** (qa-engineer, harnais) : campagne officielle n° 1 (`5d4568a`) : PASS CA-81, CA-82, CA-76, CA-03 ; FAIL CA-80
-  (fin de plage atteinte, protocole), CA-84 (corrigé par D93), CA-85 (contrôle produit hors spec), CA-72 (veille de la
-  machine). Harnais corrigé (`e08d0e1`). Bloquant : campagne complète n° 2 à lancer par l'owner, après archivage de
-  `official/` en `official-invalide-2026-11-19`.
+- **Q3** : campagne officielle n° 2 (`3e8441b`, commit `f4a984d`) : PASS CA-80 (165 i/s, 1,000 an/s, `sim_stale`
+  10,5 %), CA-81, CA-82, CA-85, CA-72, CA-03 ; CA-83 consigné. FAIL CA-84 (2,275 ms > 2,0 ms ; `lab path` 0,422 ms,
+  ALERT D30b) ; FAIL CA-76 = course du test j12, corrigée (`1b91574`), à rejouer.
+- **D94** (solution-architect) : ADR-0028, lecture des positions hors du verrou du monde ; puis physics-dev, revue,
+  rejeu officiel de CA-80, CA-84, CA-72, CA-76 (owner, machine au repos). Bloquant : ADR à rédiger.
 - **CA-61** : banc B4 tenu (D92), contrôle à l'œil en D1. CA-86 volet T fait ; démo depuis le portable en D1.
 
 ## Prochains lots
 
-- Analyse de la campagne n° 2 (B du `lab path` à remettre à jour), puis D1 (ergonomie : lignes SUIVIS « caméra » et « U4 démo ») ; R3s (D68).
+- Après D94 : B du `lab path` à remettre à jour (D30b), puis D1 (ergonomie : lignes SUIVIS « caméra » et « U4 démo ») ; R3s (D68).
 - Fusion dans `main` : feu vert owner à chaque fois, commit écrasé.
 
 ## En attente owner
