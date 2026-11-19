@@ -342,6 +342,33 @@ fn timed(host: &HostHandle, command: HostCommand, done: fn(&HostNotice) -> bool)
     }
 }
 
+/// Ramène le monde à la date présentée s'il est en avance sur l'horloge en pause (`SaveGame` puis `LoadGame`, qui
+/// reprend exactement à cette date) : sans cela, l'empreinte D7 du monde vivant est celle d'un instant postérieur à la
+/// partie (`d93_save_load_hash.rs`).
+fn bring_world_to_present(host: &HostHandle, path: &std::path::Path) {
+    if host.time_tdb_s() == host.present_tdb_s().0 {
+        return;
+    }
+    let path = path.to_path_buf();
+    timed(
+        host,
+        HostCommand::SaveGame {
+            path: path.clone(),
+            view: None,
+        },
+        |n| matches!(n, HostNotice::GameSaved(_)),
+    );
+    timed(host, HostCommand::LoadGame(path), |n| {
+        matches!(n, HostNotice::GameLoaded(_))
+    });
+    settle(host);
+    assert_eq!(
+        host.time_tdb_s(),
+        host.present_tdb_s().0,
+        "monde à la date présentée"
+    );
+}
+
 fn median(mut v: Vec<f64>) -> f64 {
     v.sort_by(f64::total_cmp);
     v[v.len() / 2]
@@ -415,8 +442,14 @@ fn j12_full_set_game_size_and_load_time() {
             }
             settle(&host);
             assert_eq!(host.event_log().len(), events, "journal");
-            let hash = host.state_hash();
             let path: PathBuf = dir.join(format!("{label}-{events}.pandora-save"));
+            // Q3 n° 2 : l'hôte démarre en marche, le monde peut avoir pris l'avance de `LEAD_S` avant la pause ; une
+            // partie reprend à la date PRÉSENTÉE (ADR-0027), donc l'empreinte de référence est prise à cette date.
+            bring_world_to_present(
+                &host,
+                &dir.join(format!("{label}-{events}-present.pandora-save")),
+            );
+            let hash = host.state_hash();
             let save_s = timed(
                 &host,
                 HostCommand::SaveGame {

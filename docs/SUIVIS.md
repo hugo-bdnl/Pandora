@@ -193,3 +193,4 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Produit en fin de plage (2076-12-31) : l'interface affiche « Simulation en retard » (`main.ftl:88`) au lieu d'un message « fin de plage » ; pas de pause à la borne.
 - Revue D93 (mineurs) : le cas `sim_stale = 1` n'est pas exercé par `read_host_frame` (`crates/app/tests/d93_sim_stale.rs`) ; le lot lit `0..engine.locals.len()`, objets absents compris.
 - Q3 : CA-83 non mesurable (ni le produit ni lab ne chargent la scène de charge complète) ; B du `lab path` (CA-84) à remettre à jour par l'orchestrateur après la campagne (hausse R1 et R2, D30b).
+- Barrière du 2026-11-19 : un échec intermittent non identifié (sortie tronquée), repassé vert sans changement ; garder `--no-fail-fast` et la sortie complète au prochain cas.

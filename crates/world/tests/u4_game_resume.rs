@@ -328,6 +328,20 @@ fn temp_path(name: &str) -> PathBuf {
 fn j6_host_save_and_load_round_trip() {
     let host = start(Env::load());
     let path = temp_path("j6");
+    // Le monde peut avoir pris de l'avance avant la pause : reprise à la date présentée d'abord (d93_save_load_hash.rs).
+    if host.time_tdb_s() != host.present_tdb_s().0 {
+        let norm = temp_path("j6-present");
+        host.send(HostCommand::SaveGame {
+            path: norm.clone(),
+            view: None,
+        })
+        .unwrap();
+        assert!(matches!(next_outcome(&host), HostNotice::GameSaved(_)));
+        host.send(HostCommand::LoadGame(norm.clone())).unwrap();
+        assert!(matches!(next_outcome(&host), HostNotice::GameLoaded(_)));
+        settle(&host);
+        let _ = std::fs::remove_file(&norm);
+    }
     let (hash, present) = (host.state_hash(), host.present_tdb_s().0);
     host.send(HostCommand::SaveGame {
         path: path.clone(),
