@@ -1,12 +1,12 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-18 (Q2 close, 48 PASS ; prochain lot Q3)_
+_Mis à jour : 2026-11-19 (Q3 n° 1 jouée, D93 corrigé ; campagne n° 2 à lancer par l'owner)_
 
 ## Phase
 
 **E1.1 : système solaire natif (Rust + wgpu)**, fusionnée dans `main` le 2026-11-15 (commit écrasé `e8b2db6`, historique
 sur `origin/feat/e1.1-systeme-solaire`), puis U4 le 2026-11-18 (commit écrasé, historique sur `origin/feat/e1.1-suite`). Branche de travail : `feat/e1.1-suite`. Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions owner : `docs/00-cadrage/decisions-owner.md`
-(D92 dernière). Preuves par lot : messages de commit et `measurements/`.
+(D93 dernière). Preuves par lot : messages de commit et `measurements/`.
 
 ## Cap
 
@@ -33,17 +33,21 @@ T-E1 à T-E4b ; R1, R2 (CA-60) ; Q4 ; CA-26 ; U1 (caméra), U2 (interface).
 - **Q2** (recette hors performance sur clone propre, `measurements/q2/README.md`), 2026-11-18 : 56 CA, 46 PASS, CA-07
   écart accepté (D89), CA-06 accepté (D90), 6 en Q3, CA-71 en D1. Corrigés : course du test de démo e5, tests des
   anneaux sans KTX2. Couverture (D88) : sim 91,6 %, events 87,9 %, coords 97,0 %, procgen 100 %. CA-24 relu.
-- Barrière 1877/1877, clippy ×2, fmt.
+- **D93** (CA-84 : lecture du monde par lot parallèle, tampon privé de l'hôte, colonne `sim_stale`), 2026-11-19. Deux
+  passes `reviewer`. Bancs : `latest_into` 4,5 → 0,73 ms, p99 → 4,7 ms, périmées 16 %. Preuves : `measurements/d93/`.
+- Barrière 1884/1884, clippy ×2, fmt.
 
 ## En cours
 
-- **CA-61** : banc B4 tenu (D92, `measurements/ca61-b4/`), contrôle à l'œil en D1.
-- CA-86 volet T fait : dossier portable construit et lancé (`D:\Projects\Pandora-portable`, hors dépôt) ; démo depuis ce dossier en D1.
-- Mesures officielles U4 au repos avec `PANDORA_MACHINE` : en Q3.
+- **Q3** (qa-engineer, harnais) : campagne officielle n° 1 (`5d4568a`) : PASS CA-81, CA-82, CA-76, CA-03 ; FAIL CA-80
+  (fin de plage atteinte, protocole), CA-84 (corrigé par D93), CA-85 (contrôle produit hors spec), CA-72 (veille de la
+  machine). Harnais corrigé (`e08d0e1`). Bloquant : campagne complète n° 2 à lancer par l'owner, après archivage de
+  `official/` en `official-invalide-2026-11-19`.
+- **CA-61** : banc B4 tenu (D92), contrôle à l'œil en D1. CA-86 volet T fait ; démo depuis le portable en D1.
 
 ## Prochains lots
 
-- Q3 (campagne de performance), puis D1 (ergonomie : lignes SUIVIS « caméra » et « U4 démo ») ; R3s (D68).
+- Analyse de la campagne n° 2 (B du `lab path` à remettre à jour), puis D1 (ergonomie : lignes SUIVIS « caméra » et « U4 démo ») ; R3s (D68).
 - Fusion dans `main` : feu vert owner à chaque fois, commit écrasé.
 
 ## En attente owner
