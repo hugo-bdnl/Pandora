@@ -22,6 +22,7 @@ RATE_MIN_YEARS_PER_S = 0.999          # ENF-05 : >= 1 an/s ; 0,1 % de marge d'ar
 BASE_B_MS = 0.156                     # § 5.2 : base B (T-E1, measurements/t-e1/official/summary.md)
 PRODUCT_DECADE_LOW, PRODUCT_DECADE_HIGH = 8, 16   # CA-85 : 10^8 m jusqu'à 10^5 au = 1,5e16 m (EF-09b), limite du produit
 LAB_DECADE_HIGH = 25                  # `lab path` parcourt [10^0 ; 10^26[ ; la décade 10^26 n'est pas parcourue (décision T-E1)
+RANGE_MIN_TDB_S, RANGE_MAX_TDB_S = -757_425_600.0, 2_429_870_400.0   # plage D42 : 1976-01-01 à 2076-12-31 (crates/data/src/initial.rs, world/src/time.rs)
 EXPECTED_RESOLUTION = [1920, 1080]    # ENF-01 : 1080p
 DEFAULT_PRESENT_MODE = "fifo"         # mode par défaut du produit (cli.rs)
 
@@ -37,6 +38,9 @@ class PassResult:
     long_frames: int            # frames dont l'intervalle dépasse FRAME_LIMIT_MS
     decades: dict[int, dict]
     split_check: Check          # cpu_active + cpu_wait <= cpu_frame
+    sim_start_tdb_s: float | None = None   # instant simulé de la première et de la dernière image de la fenêtre
+    sim_end_tdb_s: float | None = None
+    stale_frames: int | None = None        # images `sim_stale` de la fenêtre ; None : colonne absente (anciennes sorties)
 
 
 def years_per_s(frames: dict[str, list[float]]) -> float:
@@ -54,11 +58,27 @@ def frames_over(frames: dict[str, list[float]], limit_ms: float = FRAME_LIMIT_MS
     return sum(1 for a, b in zip(t, t[1:]) if (b - a) * 1000.0 > limit_ms)
 
 
+def stale_in_window(frames_csv: str | Path, warmup_s: float) -> int | None:
+    """Nombre d'images `sim_stale` (= 1 : l'image affiche un instant différent de l'instant voulu) dans la fenêtre mesurée (même
+    coupe que `analysis.select_window`). None si la colonne est absente : les sorties d'avant son ajout restent lisibles."""
+    header, rows = contracts.read_csv(frames_csv)
+    if "sim_stale" not in header:
+        return None
+    t0 = float(rows[0]["t_wall_s"])
+    flags = [(r.get("sim_stale") or "").strip().lower() for r in rows if float(r["t_wall_s"]) >= t0 + warmup_s]
+    bad = [f for f in flags if f not in ("0", "1", "true", "false")]
+    if bad:
+        raise contracts.ContractViolation(f"frames.csv: sim_stale invalide ({bad[0]!r})")
+    return sum(1 for f in flags if f in ("1", "true"))
+
+
 def analyze_pass(out_dir: str | Path, label: str, warmup_s: float = WARMUP_S) -> PassResult:
     run, frames = contracts.load_outputs(out_dir)
     win = analysis.select_window(frames, warmup_s)
+    sim = win["sim_t_tdb_s"]
     return PassResult(label, run, analysis.frame_stats(win), years_per_s(win), frames_over(win),
-                      analysis.gpu_by_decade(win), analysis.check_cpu_split(win))
+                      analysis.gpu_by_decade(win), analysis.check_cpu_split(win), sim[0], sim[-1],
+                      stale_in_window(Path(out_dir) / "frames.csv", warmup_s))
 
 
 def _median_of(passes: list[PassResult], key: str) -> float:
@@ -110,7 +130,36 @@ def ca80_checks(passes: list[PassResult], min_passes: int = 3, min_window_s: flo
               ", ".join(sorted({f"{p.run['presentModeRequested']} -> {p.run['presentModeObtained']}" for p in passes})),
               f"{DEFAULT_PRESENT_MODE} demandé"),
     ]
+    out += [stale_frames_check(ca, passes)]
+    out += [c for c in [range_check(ca, passes)] if c is not None]
     return out + [p.split_check for p in passes if p.split_check.status == FAIL]
+
+
+def _year(tdb_s: float) -> str:
+    return f"{2000.0 + tdb_s / JULIAN_YEAR_S:.1f}"
+
+
+def range_check(ca: str, passes: list[PassResult]) -> Check | None:
+    """La fenêtre de mesure à 1 an/s tient entièrement dans la plage de simulation (D42) : sinon l'horloge se fige à la borne
+    (campagne officielle n° 1 : départ 2026-01-01, borne atteinte à 52,85 s, débit 0,605 an/s). None si les instants manquent."""
+    known = [p for p in passes if p.sim_start_tdb_s is not None and p.sim_end_tdb_s is not None]
+    if not known:
+        return None
+    ok = all(RANGE_MIN_TDB_S <= p.sim_start_tdb_s and p.sim_end_tdb_s < RANGE_MAX_TDB_S for p in known)
+    per = _per_pass(known, lambda p: f"{_year(p.sim_start_tdb_s)} à {_year(p.sim_end_tdb_s)}")
+    return Check(ca, "fenêtre mesurée dans la plage de simulation (années, par passe)", verdict(ok), per, "[1976,0 ; 2076,99[", "D42",
+                 "scène : saut de date avant le cran 1 an/s (tools/q3/gestures.py) ; hors plage, l'horloge borne et le débit chute")
+
+
+def stale_frames_check(ca: str, passes: list[PassResult]) -> Check:
+    """Part des images `sim_stale` de la fenêtre : consignée (INFO), aucun seuil. « colonne absente » pour les anciennes sorties."""
+    def one(p: PassResult) -> str:
+        if p.stale_frames is None:
+            return "colonne absente"
+        n = p.stats["frames"]
+        return f"{p.stale_frames} / {n} ({100.0 * p.stale_frames / n:.2f} %)" if n else f"{p.stale_frames} / 0"
+    return Check(ca, "images sim_stale (consigné, aucun seuil)", INFO, _per_pass(passes, one), "consigné",
+                 detail="sim_stale = 1 : l'image affiche un instant différent de l'instant voulu ; seuil à décider par l'owner")
 
 
 def long_frames_check(ca: str, passes: list[PassResult]) -> Check:
@@ -150,6 +199,20 @@ def merge_decades(passes: list[PassResult]) -> dict[int, dict]:
 
 def ca85_checks(passes: list[PassResult], low: int, high: int, prefix: str) -> list[Check]:
     return [replace(c, name=f"{prefix} {c.name}") for c in analysis.check_decades(merge_decades(passes), "CA-85", low, high)]
+
+
+PRODUCT_CA85_NOTE = ("consigné, non comparable à CA-85 : la spec 003 (§ 8.8, l. 291 ; § 5.1 point 2) définit CA-85 sur le `path` seul ; "
+                     "cette mesure est un maintien de 27 s sur Saturne (anneaux plein écran) à ~2,5e8 m, pas une passe `path`")
+
+
+def ca85_product_info(passes: list[PassResult], low: int, high: int) -> list[Check]:
+    """Passe planètes du produit par décade : mêmes valeurs que `ca85_checks`, mais en INFO. Le verdict de CA-85 ne dépend que
+    du `path` ; ces lignes restent consignées (une décade « non parcourue » ou au-dessus de 0,05 ms n'y est jamais un FAIL)."""
+    out = []
+    for c in analysis.check_decades(merge_decades(passes), "CA-85", low, high):
+        shown = c.measured if c.status == PASS else f"{c.measured} ({c.status})"
+        out.append(replace(c, name=f"[produit] {c.name} (consigné)", status=INFO, measured=shown, detail=PRODUCT_CA85_NOTE))
+    return out
 
 
 def ca84_path_check(passes: list[PassResult], base_b_ms: float = BASE_B_MS) -> Check:

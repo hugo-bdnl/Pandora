@@ -1,7 +1,8 @@
 # Lot Q3 : protocole de la campagne de performance officielle
 
-Auteur : qa-engineer. Statut : **préparé, non exécuté** (aucune mesure officielle n'a été faite ; seule une répétition
-non officielle, voir § 9). Sources : spec 003 § 8.8 (CA-80 à CA-85) et lot Q3 (§ 6.1), spec 002 § 7.1 (conditions),
+Auteur : qa-engineer. Statut : **campagne n° 1 jouée (commit `5d4568a`) puis jugée partiellement invalide** (§ 10 : scène hors plage
+de temps, mise en veille pendant le fuzz) ; protocole corrigé (§ 10), campagne n° 2 à jouer après la correction de CA-84 dans le produit.
+Une répétition non officielle a précédé (§ 9). Sources : spec 003 § 8.8 (CA-80 à CA-85) et lot Q3 (§ 6.1), spec 002 § 7.1 (conditions),
 ADR-0017 point 6, `docs/architecture/budget-performance.md`, `measurements/q2/README.md` (CA-80 à CA-85 : « Q3 »),
 `measurements/u4/README.md` (mesures officielles d'U4 reportées en Q3), `measurements/r3/README.md` (méthode 1080p).
 
@@ -19,12 +20,14 @@ python tools/q3/run_q3.py
   le programme refuse (code 2) et ne lance rien.
 - Sortie : `measurements/q3/official/` (`summary.md` = verdict par CA ; `steps/<étape>/measure.md` = tous les contrôles ;
   `raw/<étape>/` = `frames.csv`, `run.json`, journaux, capture `warmup.png`, trace Tracy). Une étape déjà présente n'est
-  **jamais écrasée** : pour refaire une campagne, déplacer le dossier `official/` (ex. `official-invalide-AAAA-MM-JJ`).
+  **jamais écrasée** : pour refaire une campagne, déplacer le dossier `official/` (ex. `official-invalide-AAAA-MM-JJ`) ; règle de
+  reprise d'une étape invalidée : § 10.
 - `python tools/q3/run_q3.py --list` affiche les étapes et la durée estimée sans rien lancer.
 - Code de sortie : 0 aucun FAIL ni critère non mesuré ; 1 au moins un FAIL ou un critère non mesuré ; 2 refus.
 - Le programme **refuse** (code 2, avant toute mesure) si : `PANDORA_MACHINE` absente ; arbre git modifié (fichiers suivis) ;
   un processus de la liste § 3 tourne ; charge CPU moyenne > 10 % sur 10 s (et de nouveau après le repos de 5 min) ;
-  `tracy-capture` absent du `PATH` ; une étape à jouer existe déjà dans `official/`.
+  `tracy-capture` absent du `PATH` ; une étape à jouer existe déjà dans `official/` ; `official/` porte le marqueur
+  `NON-OFFICIELLE.txt` (§ 10) ; la veille ne peut pas être empêchée (§ 10).
 - `--rehearsal` : répétition courte (§ 9), sorties hors `official/`, marquées « NON OFFICIELLE ». `--allow-dirty` et
   `--ignore-processes` contournent les refus mais rendent la campagne non officielle (sortie dans `rehearsal/`).
 
@@ -57,7 +60,8 @@ Tout le reste est automatique. Le démarrage à froid est la seule mesure qui ex
 - [ ] OneDrive et SteelSeries : mettre en pause la synchronisation (ils étaient actifs lors de Q2).
 - [ ] Écran : un seul moniteur, 1920 × 1080 à 165 Hz, mise à l'échelle Windows 100 % (le produit est lancé avec
       `PANDORA_MEASURE_SIZE` : zone client 1920 × 1080 ; le pilote vérifie `client=1920x1080`, sinon la passe est refusée).
-- [ ] Veille et écran de verrouillage désactivés pour ~1 h 30 ; PC sur secteur, ventilation dégagée.
+- [ ] Veille et écran de verrouillage désactivés pour ~1 h 30 ; PC sur secteur, ventilation dégagée. Le programme empêche en plus la
+      veille (`SetThreadExecutionState`, § 10) et contrôle le journal système après coup, mais ne modifie aucun réglage : ceinture et bretelles.
 - [ ] Pilote GPU : **ne pas le mettre à jour**. Version à consigner dans le rapport : Windows indique `32.0.21045.16010`
       (Win32_VideoController), le produit consigne `26.10.1 (AMD proprietary shader compiler)` dans `run.json` ; les deux
       sont relevés automatiquement (`summary.md`, rubrique « GPU et pilote »).
@@ -77,20 +81,28 @@ nouveau dossier est `D:\Projects\Pandora-portable\Pandora-0.0.0-q3`). Le commit 
 
 **Scène de référence** (CA-80, 82, 84, 85) : le produit n'a pas de scénario de mesure (ADR-0017 : réservé à `lab`). Elle est
 jouée par des gestes (`tools/q3/gestures.py`, `tools/q3/drive.ps1`, gestes de R3 `run_1080p.sh manoeuvre`) : fenêtre client
-1920 × 1080 en (0, 0) ; clic sur le cran **1 an/s** de la barre du temps ; chauffe 12 s ; molette : zoom de 400 km à 10^5 au
+1920 × 1080 en (0, 0) ; **saut de date vers 1980-01-01 00:00:00 UTC** (clic dans le champ « Aller à la date (UTC) » de la barre du
+temps en (860, 1055), Ctrl+A, saisie, clic sur « Go » en (973, 1055), attente 1 s) ; clic sur le cran **1 an/s** de la barre du temps ;
+chauffe 12 s ; molette : zoom de 400 km à 10^5 au
 et retour (2 × 15 s) ; deux rotations ; recherche « Saturne » ; maintien 27 s. Fenêtre mesurée = frames après les **10 s de
-chauffe** (≈ 69 s utiles ≥ 60 s). Une capture `warmup.png` par passe montre le cran « 1 yr/s » actif. Un clic manqué est détecté
-par le débit physique mesuré (contrôle ENF-05).
+chauffe** (≈ 69 s utiles ≥ 60 s). Une capture `warmup.png` par passe montre le cran « 1 yr/s » actif et la date (1980). Un clic manqué est détecté
+par le débit physique mesuré (contrôle ENF-05) et par le contrôle « fenêtre dans la plage de simulation ».
+
+**Pourquoi le saut de date** : le produit démarre le 2026-01-01 (`crates/app/src/product.rs`) et la plage de simulation s'arrête au
+2076-12-31 (`crates/world/src/time.rs`, D42, EF-07) : à 1 an/s l'horloge atteint la borne à ~52,85 s et reste figée (campagne n° 1 : débit
+0,605 an/s, 41 % d'images bornées, alors que le débit est de 1,000 an/s entre 5 et 50 s). La scène dure ~78 s à 1 an/s ; partie de
+1980-01-01 elle finit vers 2058 (marge de ~18 ans avant 2076, de 4 ans après 1976-01-01 ; les masses-tests couvrent 1976-2076). Le contrôle
+« fenêtre mesurée dans la plage de simulation » (par passe) échoue si la fenêtre sort de [1976 ; 2077[.
 
 | CA | Mesure | Build | Scénario | Durée et échantillons | Seuil | Sortie |
 |---|---|---|---|---|---|---|
-| CA-80 | ENF-01 + ENF-05 + ENF-20 simultanés | portable (release, sans profilage, `fifo` par défaut) | scène de référence, 1 an/s | 3 passes de ~78 s, 30 s de repos ; fenêtre ≥ 60 s ; ~10 000 frames par passe | fps médian ≥ 60 (médiane des 3 passes) ; p99 du temps de frame ≤ 25 ms (médiane) ; **0 bornage d'horloge** (aucune passe) ; débit physique ≥ 0,999 an/s ; frames > 25 ms : 0 (sinon À TRANCHER) ; temps GPU médian consigné ; 1080p, jeu `Full`, arbre propre | `raw/ca80-scene/pass-N/`, `steps/ca80-scene/` |
+| CA-80 | ENF-01 + ENF-05 + ENF-20 simultanés | portable (release, sans profilage, `fifo` par défaut) | scène de référence (départ 1980-01-01), 1 an/s | 3 passes de ~78 s, 30 s de repos ; fenêtre ≥ 60 s ; ~10 000 frames par passe | fps médian ≥ 60 (médiane des 3 passes) ; p99 du temps de frame ≤ 25 ms (médiane) ; **0 bornage d'horloge** (aucune passe) ; débit physique ≥ 0,999 an/s ; fenêtre dans la plage 1976-2077 ; frames > 25 ms : 0 (sinon À TRANCHER) ; temps GPU médian consigné ; part des images `sim_stale` **consignée (INFO, sans seuil : l'owner le décidera)** ; 1080p, jeu `Full`, arbre propre | `raw/ca80-scene/pass-N/`, `steps/ca80-scene/` |
 | CA-80 (Tracy) | attribution des frames longues, fps avec / sans profilage (ADR-0017 pt 6) | `target\q3-profiling` (`--features profiling`) | même scène, 1 passe, `tracy-capture` | ~2 min | trace conservée ; fps avec profilage consigné contre fps sans | `raw/ca80-tracy/scene.tracy`, `steps/ca80-tracy/` |
 | CA-81 | ENF-03 démarrage | portable | lancement jusqu'à `PANDORA_FIRST_FRAME`, processus tué ensuite | 5 essais, 30 s de repos, médiane | médiane ≤ 5 s ; `testMassSet` = `Full` | `steps/ca81-startup/` |
 | CA-82 | ENF-04 pics RAM et VRAM | portable | même scène, **passes séparées** de CA-80 (l'échantillonneur lance `typeperf` chaque seconde) | 2 passes de ~85 s, 1 échantillon par seconde (≥ 60 échantillons ou ≥ 60 s) | RAM (Private Bytes) ≤ 4 Go et VRAM (Dedicated Usage) ≤ 4 Go, par passe ; VRAM illisible = FAIL | `steps/ca82-memory/` |
 | CA-83 | ENF-26 scène de charge | `target\release` : `pandora-sim bench`, `pandora-lab drawcalls` | débit : 300 massifs (`bench-massive.json`), 10 ans, 6 fils ×3 puis 1 fil ; rendu : `drawcalls` (10^4 corps), `immediate` | ~8 min | **consigné**, non bloquant : débit ≥ 1 an/s et fps ≥ 60 sont des objectifs (écart = À TRANCHER pour l'owner) | `steps/ca83-load/` |
 | CA-84 | CPU actif du fil de rendu | portable (produit) ; `target\release` (`lab path`) | produit : mêmes passes que CA-80 ; `path` : 3 passes de 60 s + 10 s de chauffe, `immediate` | idem | produit : médiane ≤ **2,0 ms** ; `path` ≤ 1,2 × B (B = 0,156 ms, T-E1) sinon À TRANCHER (« hausse justifiée consignée ») | `steps/ca80-scene/`, `steps/ca85-lab-path/` |
-| CA-85 | passe planètes par décade | idem | produit : décades 10^8 à 10^16 m (la manœuvre s'arrête à 10^5 au = 1,5·10^16 m, EF-09b) ; `lab path` : décades 10^8 à 10^25 m (contenu du prototype) | idem | médiane GPU `planets` ≤ 0,05 ms par décade (médiane des passes) ; décade non parcourue ou < 2 frames = FAIL | idem |
+| CA-85 | passe planètes par décade | `target\release` (`lab path`) ; produit : consigné seulement | **verdict : `lab path`**, décades 10^8 à 10^25 m (contenu du prototype). Produit : décades 10^8 à 10^16 m (la manœuvre s'arrête à 10^5 au = 1,5·10^16 m, EF-09b), **INFO** | idem | `path` : médiane GPU `planets` ≤ 0,05 ms par décade (médiane des passes) ; décade non parcourue ou < 2 frames = FAIL. Produit : valeurs consignées (INFO), jamais un FAIL ni un ALERT | `steps/ca85-lab-path/` (verdict) ; `steps/ca80-scene/` (INFO) |
 | CA-76 | EF-31b (3), mesure officielle d'U4 | `pandora-world`, test `j12_…`, release | jeu complet, 3 dates × (0 et 100 événements) | ~2 min | partie ≤ 32 000 000 o ; chargement (médiane de 5) ≤ 2 s | `raw/u4-game/j12.log` |
 | CA-72 | ENF-19, mesure officielle d'U4 | `pandora-world`, test `u4_host_load_fuzz_ten_minutes`, release | fuzz hostile du chargement (scénario et partie), graine 3, 600 s | 12 min | 0 violation ; attente du présentateur ≤ 1 000 ms ; chargement ≤ 10 s | `raw/u4-fuzz/*.md`, `*.csv` |
 | CA-03 | volet Q3 : 0 plantage, 0 panique | toutes les exécutions ci-dessus | marqueurs `PANDORA_FIRST_FRAME` / `PANDORA_DONE`, code 0, `stderr` vide | chaque passe | tous | dans chaque étape |
@@ -133,15 +145,16 @@ version de Python, `CARGO_BUILD_JOBS`, charge CPU avant mesure, étapes jouées 
 
 ## 8. Risques connus avant la mesure (d'après les mesures existantes)
 
-1. **CA-80 : bornage d'horloge probable.** R3 (`budget-performance.md` § 2.5) : horloge bridée sur 21 % des images à 1 an/s avec le
+1. **CA-80 : bornage d'horloge probable** (levé pour la partie « fin de plage » par le saut de date, § 4 ; reste celui de R3). R3 (`budget-performance.md` § 2.5) : horloge bridée sur 21 % des images à 1 an/s avec le
    jeu complet ; `docs/SUIVIS.md` « CA-80 » (13 perturbateurs manquants, `time.rs:377`). Le critère « 0 bornage » est donc
    susceptible de FAIL ; le fps et le p99 étaient tenus (166 i/s, p99 11 ms).
 2. **CA-84 produit : FAIL probable.** `cpu_active_ms` de la scène produit relevé en R3 au repos : médiane **4,5 à 4,7 ms**
    (`measurements/r3/1080p/{manoeuvre,static}/frames.csv`, fenêtre après 10 s) pour un seuil de 2,0 ms. Le seuil de 2,0 ms
    (spec 003 § 5.2, `[proposition PO]`) a été dérivé du `path` du `lab` (0,15 ms) ; le produit ajoute l'interface, le ciel et le
    pont du monde. À présenter à l'owner si confirmé.
-3. **CA-85 produit** : la manœuvre du produit s'arrête à 10^5 au ; les décades 10^17 à 10^25 ne sont mesurées que par `lab path`
-   (contenu du prototype, pas le contenu complet). Interprétation à valider.
+3. **CA-85 produit** : tranché après la campagne n° 1. La spec 003 (§ 8.8, l. 291 ; § 5.1 point 2) définit CA-85 sur le `path` seul. Le
+   contrôle produit mesurait en réalité 27 s de maintien sur Saturne (anneaux plein écran) à ~2,5·10^8 m d'altitude : non comparable.
+   Il reste consigné (INFO, note renvoyant à la spec) ; le verdict de CA-85 ne dépend plus que de `ca85-lab-path`.
 4. **CA-83** : la scène de charge complète (300 massifs + 10^4 masses-tests, rendu et physique simultanés) n'a pas de point
    d'entrée ; seules les deux moitiés sont mesurées, séparément.
 5. **ENF-20** : aucune zone Tracy sur le fil de la physique ; si des frames > 25 ms existent, l'imputation est manuelle.
@@ -168,3 +181,38 @@ au repos** (Discord, Brave, Radeon Software actifs ; les refus officiels sont to
 - Sorties : dossier de travail du lot (non versionné, hors dépôt).
 - Le dossier `D:\Projects\Pandora-portable\Pandora-0.0.0-q3` a été créé par la répétition (build sur arbre modifié) ; la campagne
   officielle le reconstruit. Le dossier `Pandora-0.0.0` n'a pas été touché.
+
+## 10. Corrections après la campagne n° 1 et règle de reprise
+
+Campagne n° 1 : commit `5d4568a`, `measurements/q3/official/`. Trois points de protocole ont faussé des verdicts ; quatre corrections
+du harnais (`tools/q3/`), aucun seuil n'a changé.
+
+1. **Fin de plage (CA-80)** : saut de date vers 1980-01-01 avant le cran 1 an/s (§ 4), contrôle « fenêtre dans la plage de simulation ».
+2. **Images en retard (CA-80)** : le produit écrit une colonne `sim_stale` dans `frames.csv` (1 : l'image affiche un instant différent de
+   l'instant voulu). Le programme consigne (INFO) la part d'images `sim_stale` de la fenêtre mesurée, par passe ; « colonne absente » pour
+   une sortie plus ancienne. Aucun seuil : décision de l'owner.
+3. **CA-85, contrôle produit** : INFO, avec note (§ 8, risque 3).
+4. **Mise en veille** : le fuzz de la campagne n° 1 a été invalidé par une veille de Windows (Kernel-Power 42 à 06:27:41).
+   - Pendant toute la campagne (pré-vérifications comprises), `run_q3.py` appelle `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED |
+     ES_DISPLAY_REQUIRED)` puis rétablit `ES_CONTINUOUS` en sortie, y compris sur exception. Si l'appel échoue : refus (code 2), rien n'est mesuré.
+   - Après coup, le programme interroge le journal `System` (fournisseur Microsoft-Windows-Kernel-Power, événement 42) sur l'intervalle
+     de l'exécution. Une veille y figurant, **ou un journal illisible** (absence de veille non prouvée), donne : contrôle FAIL
+     « aucune mise en veille pendant la campagne », `summary.md` et `summary.json` marqués NON OFFICIELLE, fichier `NON-OFFICIELLE.txt`
+     dans le dossier de sortie, code de sortie 1. Le marqueur n'est jamais effacé par le programme : une reprise dans ce dossier est refusée
+     (code 2) et ne peut pas le « blanchir ». Le résultat est consigné dans la rubrique « Veille système » de `summary.md`.
+
+### Règle de reprise d'une étape invalidée
+
+La règle codée dans le programme (`preflight`, inchangée) : une étape déjà présente n'est jamais écrasée, et **une campagne = un commit**
+(le commit enregistré par chaque étape présente doit être égal à `HEAD`). Conséquences :
+
+- **Toute correction commitée change `HEAD`** : les étapes restantes de l'ancien commit sont alors refusées. Une étape invalidée par une
+  correction du produit ou du harnais impose donc une **nouvelle campagne complète** : déplacer l'ancien `official/` entier vers
+  `measurements/q3/official-invalide-AAAA-MM-JJ/` (il garde sa valeur d'historique, aucune valeur de preuve), puis relancer la commande du § 1.
+- **Reprise partielle (`--only`)** : possible seulement si `HEAD` n'a pas changé depuis les étapes conservées (invalidation sans correction,
+  ex. étape plantée ou interrompue). Procédure : déplacer `steps/<étape>/` et `raw/<étape>/` vers `official-invalide-AAAA-MM-JJ/` (même
+  arborescence), puis `python tools/q3/run_q3.py --only <étapes>`. Une étape qui lance le portable exige la sonde dans la même exécution :
+  ajouter `probe` (et déplacer aussi `steps/probe` et `raw/probe`) ; `ca80-tracy` et `ca85-lab-path` exigent des binaires construits à `HEAD`.
+  `summary.md` est régénéré sur l'ensemble des étapes présentes.
+- Jamais de reprise dans un dossier portant `NON-OFFICIELLE.txt` : déplacer le dossier entier.
+- `--skip`, `--allow-dirty`, `--ignore-processes` et `--rehearsal` rendent la campagne non officielle (§ 1) et n'écrivent jamais sous `official/`.

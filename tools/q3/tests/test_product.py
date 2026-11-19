@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 from harness.results import ALERT, FAIL, INFO, PASS, Check
 from q3 import product
@@ -18,10 +20,24 @@ def run_json(**over):
     return d
 
 
-def a_pass(label="passe 1", fps=165.0, p99=11.0, clamps=0, window=62.0, rate=1.0, long_frames=0, cpu=0.3, decades=None, **run):
+def a_pass(label="passe 1", fps=165.0, p99=11.0, clamps=0, window=62.0, rate=1.0, long_frames=0, cpu=0.3, decades=None,
+           sim=None, stale=None, **run):
     stats = {"fpsMedian": fps, "frameMsP99": p99, "clampCount": clamps, "windowS": window, "frames": 10000,
              "gpuTotalMsMedian": 3.9, "cpuActiveMsMedian": cpu, "cpuActiveMsP99": cpu * 2}
-    return PassResult(label, run_json(**run), stats, rate, long_frames, decades or {}, Check("5.2", "cpu split", PASS))
+    a, b = sim if sim is not None else (None, None)
+    return PassResult(label, run_json(**run), stats, rate, long_frames, decades or {}, Check("5.2", "cpu split", PASS), a, b, stale)
+
+
+def tdb_of_year(year):
+    return (year - 2000.0) * product.JULIAN_YEAR_S
+
+
+def write_frames_csv(rows, with_stale=True):
+    d = Path(tempfile.mkdtemp(prefix="q3-frames-"))
+    head = "frame,t_wall_s,sim_clamped" + (",sim_stale" if with_stale else "")
+    lines = [head] + [f"{i},{t},0" + (f",{st}" if with_stale else "") for i, (t, st) in enumerate(rows)]
+    (d / "frames.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return d / "frames.csv"
 
 
 def by_name(checks, fragment):
@@ -104,6 +120,92 @@ class ProductTest(unittest.TestCase):
         d[9] = {"frames": 100, "planets": 0.051}
         cs = product.ca85_checks([a_pass(decades=d)], 8, 16, "[lab path]")
         self.assertEqual([c.status for c in cs if "10^9 " in c.name], [FAIL])
+
+
+class SimStaleTest(unittest.TestCase):
+    """CA-80 : part des images en retard (`sim_stale`), consignée sans seuil ; colonne absente tolérée."""
+
+    def test_stale_frames_are_counted_in_the_measured_window_only(self):
+        rows = [(0.0, 1), (5.0, 1), (10.0, 0), (11.0, 1), (12.0, 0), (13.0, 1)]    # chauffe de 10 s : les 2 premieres sont exclues
+        self.assertEqual(product.stale_in_window(write_frames_csv(rows), 10.0), 2)
+
+    def test_an_old_output_without_the_column_is_tolerated(self):
+        self.assertIsNone(product.stale_in_window(write_frames_csv([(0.0, 0), (11.0, 0)], with_stale=False), 10.0))
+
+    def test_an_invalid_value_is_a_contract_violation(self):
+        from harness import contracts
+        with self.assertRaises(contracts.ContractViolation):
+            product.stale_in_window(write_frames_csv([(0.0, 0), (11.0, "x")]), 10.0)
+
+    def test_the_share_is_logged_as_info_with_no_threshold(self):
+        c = product.stale_frames_check("CA-80", [a_pass(stale=250), a_pass(stale=0)])     # 10 000 frames par passe
+        self.assertEqual(c.status, INFO)
+        self.assertIn("250 / 10000 (2.50 %)", c.measured)
+        self.assertIn("0 / 10000 (0.00 %)", c.measured)
+        huge = product.stale_frames_check("CA-80", [a_pass(stale=10000)] * 3)
+        self.assertEqual(huge.status, INFO)                                                # jamais un FAIL : l'owner decidera du seuil
+
+    def test_a_missing_column_says_so(self):
+        c = product.stale_frames_check("CA-80", [a_pass(stale=None), a_pass(stale=3)])
+        self.assertEqual(c.status, INFO)
+        self.assertIn("colonne absente", c.measured)
+        self.assertIn("3 / 10000", c.measured)
+
+    def test_ca80_carries_the_check_and_its_verdict_ignores_it(self):
+        cs = product.ca80_checks([a_pass(stale=9000)] * 3)
+        self.assertEqual(by_name(cs, "sim_stale").status, INFO)
+        self.assertEqual({c.status for c in cs if c.status != INFO}, {PASS})
+        self.assertEqual(by_name(product.ca80_checks([a_pass()] * 3), "sim_stale").measured.count("colonne absente"), 3)
+
+
+class RangeWindowTest(unittest.TestCase):
+    def test_a_window_inside_1976_2076_passes(self):
+        cs = product.ca80_checks([a_pass(sim=(tdb_of_year(1980.2), tdb_of_year(2066.0)))] * 3)
+        self.assertEqual(by_name(cs, "plage de simulation").status, PASS)
+
+    def test_the_window_of_campaign_one_fails(self):
+        # depart 2026, borne 2076-12-31 : la fenetre se termine a la borne (horloge figee)
+        cs = product.ca80_checks([a_pass(sim=(tdb_of_year(2026.2), product.RANGE_MAX_TDB_S))] * 3)
+        self.assertEqual(by_name(cs, "plage de simulation").status, FAIL)
+
+    def test_a_window_before_1976_fails_and_unknown_instants_skip_the_check(self):
+        cs = product.ca80_checks([a_pass(sim=(product.RANGE_MIN_TDB_S - 1.0, tdb_of_year(1990.0)))] * 3)
+        self.assertEqual(by_name(cs, "plage de simulation").status, FAIL)
+        self.assertFalse(any("plage" in c.name for c in product.ca80_checks([a_pass()] * 3)))
+
+    def test_range_constants_are_the_d42_bounds(self):
+        self.assertAlmostEqual(2000.0 + product.RANGE_MIN_TDB_S / product.JULIAN_YEAR_S, 1976.0, delta=0.01)
+        self.assertAlmostEqual(2000.0 + product.RANGE_MAX_TDB_S / product.JULIAN_YEAR_S, 2077.0, delta=0.01)
+
+
+class Ca85ProductInfoTest(unittest.TestCase):
+    ROW = {"frames": 500, "planets": 0.02}
+
+    def passes(self, planets=0.02, decades=range(8, 17)):
+        return [a_pass(decades={d: {"frames": 500, "planets": planets} for d in decades})] * 3
+
+    def test_product_decades_are_info_even_above_the_threshold_or_missing(self):
+        for passes in (self.passes(), self.passes(planets=0.9), self.passes(decades=range(8, 12))):
+            cs = product.ca85_product_info(passes, 8, 16)
+            self.assertEqual(len(cs), 9)
+            self.assertEqual({c.status for c in cs}, {INFO})
+            self.assertTrue(all(c.ca == "CA-85" and "[produit]" in c.name and "consigné" in c.name for c in cs))
+
+    def test_the_note_points_to_the_spec_and_the_real_measurement(self):
+        c = product.ca85_product_info(self.passes(), 8, 16)[0]
+        self.assertIn("spec 003", c.detail)
+        self.assertIn("`path` seul", c.detail)
+        self.assertIn("Saturne", c.detail)
+
+    def test_the_measured_value_still_shows_what_the_threshold_would_say(self):
+        bad = product.ca85_product_info(self.passes(planets=0.9), 8, 16)[0]
+        self.assertIn("FAIL", bad.measured)
+        gap = product.ca85_product_info(self.passes(decades=range(8, 10)), 8, 16)[-1]
+        self.assertIn("non parcourue", gap.measured)
+
+    def test_the_path_checks_still_decide(self):
+        cs = product.ca85_checks(self.passes(planets=0.9), 8, 25, "[lab path]")
+        self.assertTrue(any(c.status == FAIL for c in cs))
 
 
 if __name__ == "__main__":

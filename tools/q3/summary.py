@@ -27,7 +27,7 @@ SCOPE: tuple[tuple[str, str, bool], ...] = (
 # CA-84 sans `path` ni B, CA-80 sans Tracy...). CA-03 : volet transverse, sans étape propre.
 REQUIRED_STEPS: dict[str, tuple[str, ...]] = {
     "CA-80": ("probe", "ca80-scene", "ca80-tracy"), "CA-81": ("probe", "ca81-startup"), "CA-82": ("probe", "ca82-memory"),
-    "CA-83": ("ca83-load",), "CA-84": ("ca80-scene", "ca85-lab-path"), "CA-85": ("ca80-scene", "ca85-lab-path"),
+    "CA-83": ("ca83-load",), "CA-84": ("ca80-scene", "ca85-lab-path"), "CA-85": ("ca85-lab-path",),   # CA-85 : le `path` seul (spec 003 § 8.8)
     "CA-76": ("u4-game",), "CA-72": ("u4-fuzz",),
 }
 
@@ -73,16 +73,16 @@ def verdicts(all_checks: list[Check], steps_present: list[str] | None = None) ->
     return out
 
 
-def render_summary(vs: list[CaVerdict], header: dict, checks: list[Check], official: bool, notes: list[str]) -> str:
+def render_summary(vs: list[CaVerdict], header: dict, checks: list[Check], official: bool, notes: list[str], reason: str = "") -> str:
     """summary.md : bandeau officiel ou non, relevé de configuration, verdicts, contrôles non PASS."""
     lines = []
     if official:
         lines.append("# Campagne de performance Q3 : mesures OFFICIELLES")
     else:
-        lines.append("# Campagne de performance Q3 : RÉPÉTITION, NON OFFICIELLE")
+        lines.append("# Campagne de performance Q3 : " + ("NON OFFICIELLE" if reason else "RÉPÉTITION, NON OFFICIELLE"))
         lines.append("")
-        lines.append("> **Ces résultats n'ont aucune valeur de preuve** : mode répétition ou contrôles de propreté contournés ; durées "
-                     "raccourcies, machine non au repos. Ne rien en citer dans un rapport de validation.")
+        why = reason or "mode répétition ou contrôles de propreté contournés ; durées raccourcies, machine non au repos"
+        lines.append(f"> **Ces résultats n'ont aucune valeur de preuve** : {why}. Ne rien en citer dans un rapport de validation.")
     lines += ["", "## Configuration", ""]
     for k, v in header.items():
         lines.append(f"- **{k}** : {v}")

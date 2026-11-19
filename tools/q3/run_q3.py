@@ -25,9 +25,9 @@ if __package__ in (None, ""):  # exécution directe : `python tools/q3/run_q3.py
 
 from harness import campaign  # noqa: E402
 from harness.errors import HarnessError  # noqa: E402
-from harness.results import FAIL, Check  # noqa: E402
+from harness.results import FAIL, PASS, Check  # noqa: E402
 
-from q3 import envinfo, procs, steps, summary  # noqa: E402
+from q3 import envinfo, power, procs, steps, summary  # noqa: E402
 from q3.config import COMPILE_STEPS, STEP_ORDER, Config, official_config, rehearsal_config  # noqa: E402
 
 DEFAULT_PORTABLE = Path(r"D:\Projects\Pandora-portable\Pandora-0.0.0-q3")   # reconstruit par l'étape portable
@@ -35,7 +35,9 @@ PORTABLE_USERS = ("probe", "ca81-startup", "ca80-scene", "ca82-memory")   # éta
 PERF_STEPS = tuple(s for s in STEP_ORDER if s not in COMPILE_STEPS)
 
 
-HARD_REFUSALS = ("dossier portable absent", "commit introuvable", "étapes déjà", "commit des étapes")   # refus même hors mode officiel
+HARD_REFUSALS = ("dossier portable absent", "commit introuvable", "étapes déjà", "commit des étapes",
+                 "campagne marquée")   # refus même hors mode officiel
+INVALID_MARKER = "NON-OFFICIELLE.txt"   # écrit dans le dossier de sortie quand une veille y a été détectée ; jamais effacé par le programme
 
 
 def estimate_s(cfg: Config) -> dict[str, float]:
@@ -60,7 +62,7 @@ def estimate_s(cfg: Config) -> dict[str, float]:
 
 
 def preflight(cfg: Config, git: dict, processes: list[str], idle_pct: float | None, tracy_tool: str | None,
-              existing_steps: list[str], step_commits: frozenset[str] = frozenset()) -> tuple[list[str], list[str]]:
+              existing_steps: list[str], step_commits: frozenset[str] = frozenset(), invalid_marker: str = "") -> tuple[list[str], list[str]]:
     """(refus, notes). En mode officiel, tout écart est un refus ; en répétition ou avec un contournement, une note."""
     problems: list[str] = []
     if not cfg.portable_exe.is_file() and not cfg.selected("portable") and any(cfg.selected(s) for s in PORTABLE_USERS):
@@ -84,6 +86,9 @@ def preflight(cfg: Config, git: dict, processes: list[str], idle_pct: float | No
     if step_commits and step_commits != {git.get("commit")}:
         problems.append(f"commit des étapes déjà présentes ({', '.join(sorted(c[:12] for c in step_commits))}) différent de HEAD "
                         f"({str(git.get('commit'))[:12]}) : une campagne = un commit (déplacer le dossier)")
+    if invalid_marker:
+        problems.append(f"campagne marquée NON OFFICIELLE ({INVALID_MARKER} : {invalid_marker}) : déplacer le dossier vers "
+                        "official-invalide-<date> (PROTOCOLE.md § 1, reprise d'une étape invalidée)")
     notes = [f"processus consignés (non bloquants) : {', '.join(warning)}"] if warning else []
     if cfg.official:
         return problems, notes
@@ -101,6 +106,12 @@ def step_commits(out: Path) -> frozenset[str]:
             c = None
         found.add(c or "inconnu")
     return frozenset(found)
+
+
+def invalid_marker_text(out: Path) -> str:
+    """Contenu du marqueur NON OFFICIELLE du dossier de sortie, chaîne vide s'il n'existe pas."""
+    f = out / INVALID_MARKER
+    return " ".join(f.read_text(encoding="utf-8").split())[:300] if f.is_file() else ""
 
 
 def existing_steps(cfg: Config) -> list[str]:
@@ -197,7 +208,8 @@ def main(argv: list[str] | None = None) -> int:
         print("refus : la variable d'environnement PANDORA_MACHINE n'est pas posée (description de la machine de référence, "
               "ex. valeur de measurements/q3/PROTOCOLE.md). Aucune mesure n'est lancée.", file=sys.stderr)
         return 2
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    started = datetime.now(timezone.utc)
+    stamp = started.strftime("%Y%m%dT%H%M%SZ")
     cfg = build_config(ns, machine, stamp)
     if ns.list:
         est = estimate_s(cfg)
@@ -209,12 +221,21 @@ def main(argv: list[str] | None = None) -> int:
         print("refus : une exécution non officielle (répétition, --skip, contournement) n'écrit jamais sous un dossier `official`.",
               file=sys.stderr)
         return 2
+    try:
+        return power.run_awake(lambda: run_campaign(cfg, stamp, started))
+    except power.PowerError as exc:
+        print(f"REFUS, aucune mesure lancée : {exc}", file=sys.stderr)
+        return 2
+
+
+def run_campaign(cfg: Config, stamp: str, started: datetime) -> int:
+    """Pré-vérifications, étapes, synthèse ; appelée avec la veille empêchée (`power.run_awake`) du début à la fin."""
     git = envinfo.git_state(cfg.root)
     print(f"Campagne Q3 ({'OFFICIELLE' if cfg.official else 'NON OFFICIELLE'}) : commit {git['commit'][:12]}, sortie {cfg.out}", flush=True)
     print("Relevé de la machine et pré-vérifications (~20 s)...", flush=True)
     idle = envinfo.idle_cpu_pct() if any(cfg.selected(s) for s in PERF_STEPS) else 0.0
     refusals, notes = preflight(cfg, git, envinfo.list_process_names(), idle, envinfo.find_tool("tracy-capture"), existing_steps(cfg),
-                                 step_commits(cfg.out))
+                                 step_commits(cfg.out), invalid_marker_text(cfg.out))
     if refusals:
         print("REFUS, aucune mesure lancée :", file=sys.stderr)
         for r in refusals:
@@ -247,27 +268,62 @@ def main(argv: list[str] | None = None) -> int:
         campaign.write_step(cfg.out, step, out.checks, {**out.perf, "commit": git["commit"], "official": cfg.official})
         bad = sum(1 for c in out.checks if c.status == FAIL)
         print(f"          {len(out.checks)} contrôles, {bad} FAIL", flush=True)
-    return finish(cfg, git, machine_info, idle, ctx, stamp, notes, time.perf_counter() - t0)
+    sleep = power.check_sleeps(started, datetime.now(timezone.utc))
+    print(f"Veille système : {sleep.describe()}", flush=True)
+    return finish(cfg, git, machine_info, idle, ctx, stamp, notes, time.perf_counter() - t0, sleep)
+
+
+def sleep_check_of(sleep: power.SleepCheck) -> Check:
+    """Contrôle hors périmètre des CA : une veille, ou un journal illisible, fait échouer la campagne (non prouvée)."""
+    return Check("Q3-campagne", "aucune mise en veille pendant la campagne (Kernel-Power 42/506)", PASS if sleep.clean else FAIL,
+                 f"{len(sleep.sleeps)} veille(s)" if sleep.proven else "journal illisible", "0", detail=sleep.describe())
+
+
+def downgrade_steps(out: Path, reason: str) -> None:
+    """Marque non officielles les mesures d'étape déjà écrites (`measure.json`, `campaign.json`) : `perf.official` passe à faux et
+    la raison est consignée. Idempotent ; ne touche à rien d'autre."""
+    for name in ("measure.json", "campaign.json"):
+        for f in sorted((out / "steps").glob(f"*/{name}")):
+            data = json.loads(f.read_text(encoding="utf-8"))
+            perf = data.get("perf")
+            if not isinstance(perf, dict):
+                perf = data["perf"] = {}
+            data["official"] = perf["official"] = False
+            data["officialInvalidReason"] = reason
+            f.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def finish(cfg: Config, git: dict, machine_info: dict, idle: float | None, ctx: steps.Context, stamp: str, notes: list[str],
-           wall_s: float) -> int:
+           wall_s: float, sleep: power.SleepCheck | None = None) -> int:
     try:
         loaded = campaign.load_campaign(cfg.out)
     except HarnessError as exc:
         print(f"erreur : {exc}", file=sys.stderr)
         return 2
-    checks = loaded["checks"]
+    checks = list(loaded["checks"])
+    reason = ""
+    if sleep is not None:
+        checks.append(sleep_check_of(sleep))
+        if cfg.official and not sleep.clean:
+            (cfg.out / INVALID_MARKER).write_text(f"{stamp} : {sleep.describe()}\n", encoding="utf-8")
+    marker = invalid_marker_text(cfg.out)
+    if marker:
+        reason = f"campagne marquée NON OFFICIELLE : {marker}"
+        downgrade_steps(cfg.out, reason.strip())
+    official = cfg.official and not marker
     vs = summary.verdicts(checks, loaded["steps"])
     if ctx.probe_run is None:   # reprise `--only` : relire la sonde déjà écrite
         probe = cfg.raw("probe") / "run.json"
         if probe.is_file():
             ctx.probe_run = json.loads(probe.read_text(encoding="utf-8"))
     header = header_of(cfg, git, machine_info, idle, ctx, stamp)
+    if not official and cfg.official:
+        header["Mode"] = "NON OFFICIELLE (veille détectée)"
     header["Durée de cette exécution"] = f"{wall_s / 60:.1f} min"
-    text = summary.render_summary(vs, header, checks, cfg.official, notes)
+    header["Veille système"] = sleep.describe() if sleep is not None else "non contrôlée"
+    text = summary.render_summary(vs, header, checks, official, notes, reason)
     (cfg.out / "summary.md").write_text(text, encoding="utf-8")
-    (cfg.out / "summary.json").write_text(json.dumps({"official": cfg.official, "header": header,
+    (cfg.out / "summary.json").write_text(json.dumps({"official": official, "header": header,
                                                        "verdicts": [v.__dict__ for v in vs]}, indent=2, ensure_ascii=False), encoding="utf-8")
     print()
     for v in vs:

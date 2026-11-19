@@ -3,7 +3,8 @@
 Le produit n'a pas de scénario de mesure (ADR-0017 : `lab` seul en a). La scène de référence E1 à 1 an/s (CA-80) est donc
 jouée par des gestes, comme en R3 (`measurements/r3/run_1080p.sh`, mode `manoeuvre`, mêmes coordonnées 1080p, zone client en
 (0, 0)) : sélection du cran « 1 an/s » de la barre du temps, chauffe, puis zoom de 400 km à 10^5 au et retour, deux
-rotations, recherche « Saturne ». Grammaire des étapes : voir `drive.ps1`.
+rotations, recherche « Saturne ». Avant le cran, un saut de date vers 1980-01-01 (champ de date de la barre du temps) place
+la fenêtre de mesure à 1 an/s à l'intérieur de la plage de simulation. Grammaire des étapes : voir `drive.ps1`.
 """
 from __future__ import annotations
 
@@ -13,9 +14,18 @@ from dataclasses import dataclass
 # la capture `warmup.png` de chaque passe montre le cran actif, et le débit mesuré (an/s) échoue si le clic a manqué.
 FOCUS_CLICK = (960, 540)
 SPEED_1Y_CLICK = (690, 1034)       # cran « 1 an/s » de la barre du temps
+DATE_FIELD_CLICK = (860, 1055)     # champ « Aller à la date (UTC) » de la barre du temps (relevé sur warmup.png de la campagne n° 1)
+DATE_GO_CLICK = (973, 1055)        # bouton « Go » à droite du champ
 CURSOR_OVER_VIEW = (1260, 340)
 SEARCH_BOX_CLICK = (155, 24)
 SEARCH_TEXT = "Saturne"
+# Saut de date AVANT le cran 1 an/s : le produit démarre le 2026-01-01 et la plage s'arrête au 2076-12-31 (D42) ; à 1 an/s
+# l'horloge atteindrait la borne en 52,85 s et resterait figée (campagne n° 1 : débit 0,605 an/s, 41 % d'images bornées).
+# Depuis 1980-01-01 la scène entière (~78 s à 1 an/s) finit vers 2058 : marge de ~18 ans en haut et de 4 ans en bas (1976-01-01) ;
+# 1990 laissait moins de 4 ans en haut. Les masses-tests couvrent 1976-2076.
+START_DATE_UTC = "1980-01-01 00:00:00"
+JUMP_WAIT_MS = 1_000               # attente après « Go » : le saut est appliqué avant le clic sur le cran 1 an/s
+START_YEAR = 1980
 
 
 @dataclass(frozen=True)
@@ -48,7 +58,10 @@ def reference_scene_script(t: SceneTiming, warmup_shot: str | None = None) -> st
     sx, sy = SPEED_1Y_CLICK
     vx, vy = CURSOR_OVER_VIEW
     bx, by = SEARCH_BOX_CLICK
-    steps = [f"click:{fx}:{fy}", f"click:{sx}:{sy}", f"move:{vx}:{vy}"]
+    dx, dy = DATE_FIELD_CLICK
+    gx, gy = DATE_GO_CLICK
+    steps = [f"click:{fx}:{fy}", f"click:{dx}:{dy}", "keys:^a", f"type:{START_DATE_UTC}", f"click:{gx}:{gy}", f"wait:{JUMP_WAIT_MS}",
+             f"click:{sx}:{sy}", f"move:{vx}:{vy}"]
     if warmup_shot and t.shot_at_warmup:
         steps.append(f"wait:{max(500, t.warmup_wait_ms // 3)}")
         steps.append(f"shot:{warmup_shot}")
@@ -72,7 +85,7 @@ def reference_scene_script(t: SceneTiming, warmup_shot: str | None = None) -> st
 
 def expected_duration_s(t: SceneTiming) -> float:
     """Durée du script (s), hors démarrage de PowerShell : sert à vérifier qu'il couvre chauffe + 60 s."""
-    ms = 3 * CLICK_MS + MOVE_MS + t.warmup_wait_ms
+    ms = 5 * CLICK_MS + MOVE_MS + KEYS_MS + TYPE_MS + JUMP_WAIT_MS + t.warmup_wait_ms
     ms += t.notches_near * t.notch_in_ms + 2 * t.notches_far * t.notch_out_ms
     ms += 2 * t.drag_steps * DRAG_STEP_MS + CLICK_MS + TYPE_MS + KEYS_MS + t.search_wait_ms + t.tail_wait_ms
     return ms / 1000.0

@@ -226,7 +226,7 @@ def analyze_dirs(dirs: list[Path], cfg: Config, out: StepOutput, ca: str) -> lis
 
 
 def step_scene(cfg: Config, ctx: Context) -> StepOutput:
-    """CA-80, CA-84 (produit), CA-85 (produit, décades 8 à 16) sur le dossier portable : mêmes passes, sans échantillonnage."""
+    """CA-80, CA-84 (produit), et CA-85 produit (décades 8 à 16, INFO seulement) sur le dossier portable : mêmes passes, sans échantillonnage."""
     if (c := need_probe(ctx, "CA-80")) is not None:
         return StepOutput([c])
     out = StepOutput()
@@ -238,7 +238,7 @@ def step_scene(cfg: Config, ctx: Context) -> StepOutput:
     out.checks += product.stability_checks("CA-80", passes, expect_profiling=False)
     out.checks += product.ca80_checks(passes, min_passes=cfg.scene_passes, min_window_s=cfg.min_window_s)
     out.checks += product.ca84_product_checks(passes)
-    out.checks += product.ca85_checks(passes, product.PRODUCT_DECADE_LOW, product.PRODUCT_DECADE_HIGH, "[produit]")
+    out.checks += product.ca85_product_info(passes, product.PRODUCT_DECADE_LOW, product.PRODUCT_DECADE_HIGH)   # INFO : CA-85 = `path` seul
     out.perf["passes"] = [{"label": p.label, **p.stats, "yearsPerS": p.years_per_s, "longFrames": p.long_frames} for p in passes]
     return out
 

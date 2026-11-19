@@ -62,6 +62,7 @@ la copie ; fichier absent ou rechargement en échec : **le packaging s'arrête**
 | `gpu_<passe>_ms` | ms | une colonne par passe, nom libre (`gpu_planets_ms` requise par CA-10/CA-85) |
 | `sim_t_tdb_s` | s | temps simulé TDB |
 | `sim_clamped` | 0/1 | bornage d'horloge sur cette frame |
+| `sim_stale` | 0/1 | 1 si l'instant de l'image reçue diffère bit à bit de l'instant voulu, `HostHandle::present_tdb_s()` ; un instant borné (`sim_clamped`) ou une pause ne comptent pas |
 | `cam_altitude_m` | m | altitude de la caméra (décades de CA-10/85) |
 
 `run.json` (`schema` = `"pandora-run/2"`) : `build` ("debug"|"release"), `profiling` (bool), `gitCommit` (se termine par
