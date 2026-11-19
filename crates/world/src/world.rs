@@ -22,6 +22,7 @@ use pandora_model::{
     CategoryId, CategoryRegistry, DynamicsRole, EventId, Fidelity, FileDigest, ModelError,
     ObjectId, ObjectStore, Region, RegionId, SelectedState, StateVector, keys,
 };
+use rayon::prelude::*;
 use sha2::{Digest, Sha256};
 
 use crate::error::WorldError;
@@ -150,6 +151,37 @@ pub struct AdvanceReport {
     /// Événements devenus inapplicables, avec leur raison (ADR-0021 règle 6) : ils restent au journal.
     pub skipped: Vec<(EventId, SkipReason)>,
 }
+
+/// Position d'une masse-test du jeu (point sans allocation) lue dans les lots de régions ; `None` pour tout autre cas
+/// (corps, objet absent du lot ou de l'index, catégorie inconnue) : l'appelant relit alors l'objet par le chemin général.
+/// Fonction des seuls arguments : appelée en parallèle, jamais sur `World` (ses propagateurs ne sont pas `Sync`).
+fn fast_point<'a>(
+    index: &BTreeMap<ObjectId, (usize, usize)>,
+    categories: &'a CategoryRegistry,
+    batches: &[Vec<Option<UniversePos>>],
+    object: &pandora_model::Object,
+    role_cache: &mut Option<RoleCache<'a>>,
+) -> Option<UniversePos> {
+    let &(rank, local) = index.get(&object.id)?;
+    let position = (*batches.get(rank)?.get(local)?)?;
+    let is_test_mass = match role_cache {
+        Some((id, _, is_test_mass)) if *id == object.category => *is_test_mass,
+        _ => {
+            let category = categories.get(&object.category)?;
+            let is_test_mass = category.dynamics_role() == DynamicsRole::TestMass;
+            *role_cache = Some((object.category.clone(), category, is_test_mass));
+            is_test_mass
+        }
+    };
+    is_test_mass.then_some(position)
+}
+
+/// Nombre d'objets d'une région à partir duquel `publish_reporting` répartit la lecture sur le pool rayon global (en deçà,
+/// le réveil des fils coûte plus que le calcul).
+pub(crate) const PARALLEL_MIN_OBJECTS: usize = 2048;
+
+/// Dernière catégorie lue par `publish_reporting` : identifiant, catégorie et rôle masse-test.
+type RoleCache<'a> = (CategoryId, &'a dyn pandora_model::Category, bool);
 
 /// Un objet échantillonné : point (masse-test, avec son échantillon d'objet si un événement l'a créée) ou corps dessiné.
 enum Sampled {
@@ -577,10 +609,10 @@ impl World {
     fn universe_position(
         &self,
         rank: usize,
-        state: &StateVector,
+        position_m: [f64; 3],
     ) -> Result<UniversePos, WorldError> {
         self.regions[rank]
-            .universe_position(state.position_m)
+            .universe_position(position_m)
             .map_err(|e| invalid(format!("position hors de la plage de l'univers : {e}")))
     }
 
@@ -627,7 +659,7 @@ impl World {
             None => (None, None),
         };
         Some(SelectedState {
-            position: self.universe_position(rank, &state).ok()?,
+            position: self.universe_position(rank, state.position_m).ok()?,
             local: state,
             heliocentric,
             distance_to_sun_m,
@@ -667,13 +699,43 @@ impl World {
         out.fidelity_by_region.clear();
         out.fidelity_by_region
             .extend(self.regions.iter().map(|r| (r.id, r.fidelity)));
+        // D93 : un objet est lu une fois, dans un lot par région (`RegionPropagator::positions_into`, puis conversion en
+        // position d'univers) ; une région dont le lot échoue (un seul objet illisible) retombe sur la lecture objet par
+        // objet, qui isole l'omission.
+        let batches = self.region_batches(t_tdb_s);
+        // Sans objet créé par un événement, ni `created_after` ni `creations.contains_key` ne peuvent être vrais.
+        let plain = self.creations.is_empty();
+        let mut role_cache: Option<RoleCache<'_>> = None;
+        out.test_mass_positions.reserve(self.store.len());
+        let objects: Vec<&pandora_model::Object> = self.store.iter().collect();
+        // Cas courant (aucun objet créé par un événement) : les masses-tests du jeu, des points sans allocation, sont
+        // résolues en parallèle (le coût est dans les accès mémoire, un objet par ligne de cache) ; `None` renvoie
+        // l'objet au chemin général ci-dessous, qui rend le corps ou l'erreur exacte.
+        let fast = if plain && objects.len() >= PARALLEL_MIN_OBJECTS {
+            let (index, categories, batches) = (&self.index, &self.categories, &batches);
+            objects
+                .par_iter()
+                .map_init(
+                    || None,
+                    |cache, object| fast_point(index, categories, batches, object, cache),
+                )
+                .collect()
+        } else {
+            Vec::new()
+        };
         let (mut sampled, mut omitted) = (0_usize, Vec::new());
-        for object in self.store.iter() {
-            // Un objet ajouté par un événement après `t_tdb_s` n'existe pas encore à cet instant (ADR-0022, preuve 9).
-            if self.created_after(object.id, t_tdb_s) {
+        for (rank_in_store, object) in objects.iter().copied().enumerate() {
+            if let Some(Some(position)) = fast.get(rank_in_store) {
+                out.test_mass_positions.push(*position);
+                sampled += 1;
                 continue;
             }
-            match self.sample_object(object, t_tdb_s) {
+            // Un objet ajouté par un événement après `t_tdb_s` n'existe pas encore à cet instant (ADR-0022, preuve 9).
+            if !plain && self.created_after(object.id, t_tdb_s) {
+                continue;
+            }
+            let located = self.index.get(&object.id).copied();
+            match self.sample_object(object, t_tdb_s, located, &batches, plain, &mut role_cache) {
                 Ok(Sampled::Point(position, created)) => {
                     out.test_mass_positions.push(position);
                     out.objects.extend(created);
@@ -692,21 +754,73 @@ impl World {
         Ok(omitted)
     }
 
-    fn sample_object(
+    /// Lot de chaque région à `t_tdb_s` : positions d'univers dans l'ordre des indices locaux. `None` : l'objet (ou sa
+    /// conversion) est illisible, `sample_object` relit alors l'objet seul et rend son erreur exacte.
+    fn region_batches(&self, t_tdb_s: f64) -> Vec<Vec<Option<UniversePos>>> {
+        self.engines
+            .iter()
+            .zip(self.regions.iter())
+            .map(|(engine, region)| {
+                let local = engine
+                    .propagator
+                    .positions_into(t_tdb_s, engine.locals.len());
+                let convert =
+                    |p: &Option<[f64; 3]>| p.and_then(|p| region.universe_position(p).ok());
+                if local.len() >= PARALLEL_MIN_OBJECTS {
+                    local.par_iter().map(convert).collect()
+                } else {
+                    local.iter().map(convert).collect()
+                }
+            })
+            .collect()
+    }
+
+    /// Position d'univers de l'objet : dans le lot de sa région s'il y est, sinon lecture individuelle (qui rend
+    /// l'erreur exacte de l'objet).
+    fn position_of(
         &self,
+        id: ObjectId,
+        t_tdb_s: f64,
+        located: Option<(usize, usize)>,
+        batches: &[Vec<Option<UniversePos>>],
+    ) -> Result<(usize, UniversePos), WorldError> {
+        if let Some((rank, local)) = located
+            && let Some(batch) = batches.get(rank)
+            && let Some(Some(position)) = batch.get(local)
+        {
+            return Ok((rank, *position));
+        }
+        let (rank, state) = self.local_state(id, t_tdb_s)?;
+        Ok((rank, self.universe_position(rank, state.position_m)?))
+    }
+
+    fn sample_object<'a>(
+        &'a self,
         object: &pandora_model::Object,
         t_tdb_s: f64,
+        located: Option<(usize, usize)>,
+        batches: &[Vec<Option<UniversePos>>],
+        plain: bool,
+        role_cache: &mut Option<RoleCache<'a>>,
     ) -> Result<Sampled, WorldError> {
-        let (rank, state) = self.local_state(object.id, t_tdb_s)?;
-        let position = self.universe_position(rank, &state)?;
-        let category = self
-            .categories
-            .get(&object.category)
-            .ok_or_else(|| model_error(ModelError::UnknownCategory(object.category.clone())))?;
-        let is_test_mass = category.dynamics_role() == DynamicsRole::TestMass;
+        let (_, position) = self.position_of(object.id, t_tdb_s, located, batches)?;
+        // Les objets se suivent par catégorie : la dernière recherche est réutilisée (même résultat que `get`).
+        let (category, is_test_mass) = match role_cache {
+            Some((id, category, is_test_mass)) if *id == object.category => {
+                (*category, *is_test_mass)
+            }
+            _ => {
+                let category = self.categories.get(&object.category).ok_or_else(|| {
+                    model_error(ModelError::UnknownCategory(object.category.clone()))
+                })?;
+                let is_test_mass = category.dynamics_role() == DynamicsRole::TestMass;
+                *role_cache = Some((object.category.clone(), category, is_test_mass));
+                (category, is_test_mass)
+            }
+        };
         // Une masse-test créée par un événement est aussi un objet de l'image (marqueur EF-11, sélection par clic) ;
         // celles du jeu de données restent de simples points (aucune allocation par objet).
-        if is_test_mass && !self.creations.contains_key(&object.id) {
+        if is_test_mass && (plain || !self.creations.contains_key(&object.id)) {
             return Ok(Sampled::Point(position, None));
         }
         let radius_m = object

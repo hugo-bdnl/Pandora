@@ -44,6 +44,7 @@ use pandora_sim::{
     BodyState, Contact, ForceModel, Integrator, SimError, State, StepParams, TestMassConfig,
     TestMassField, TestMassPropagator, TestMassSet, earliest_contact,
 };
+use rayon::prelude::*;
 
 use super::{
     ContactResolution, FieldReport, MassiveApplied, MassiveEdit, Occurrence, OccurrenceScan,
@@ -104,6 +105,9 @@ pub(crate) fn decode_snapshot(
         r, budget,
     )?))
 }
+
+/// Taille des plages de `positions_into` réparties sur le pool rayon.
+const POSITIONS_CHUNK: usize = 512;
 
 /// Ce que désigne un indice local.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -455,6 +459,41 @@ where
                 "région N-corps : indice local {local} absent"
             ))),
         }
+    }
+
+    /// Lot D93 : chaque objet est lu par le chemin de `state` (mêmes bits), les masses-tests réparties sur le pool rayon
+    /// global par plages contiguës (résultat indépendant du nombre de fils : chaque objet est une fonction pure de
+    /// `(t, indice)`, écrite à sa place). Un objet illisible donne `None` sans gêner les autres.
+    fn positions_into(&self, t_tdb_s: f64, n_locals: usize) -> Vec<Option<[f64; 3]>> {
+        if !t_tdb_s.is_finite() || n_locals != self.locals.len() {
+            return vec![None; n_locals];
+        }
+        let (propagator, locals) = (&self.propagator, &self.locals);
+        let read = |first: usize, chunk: &mut [Option<[f64; 3]>]| {
+            for (slot, local) in chunk.iter_mut().zip(&locals[first..]) {
+                if let Local::TestMass(j) = local {
+                    *slot = propagator
+                        .sample_particle(t_tdb_s, *j)
+                        .ok()
+                        .map(|(position_m, _)| position_m);
+                }
+            }
+        };
+        let mut positions = vec![None; n_locals];
+        for (slot, local) in positions.iter_mut().zip(&self.locals) {
+            if let Local::Massive(i) = local {
+                *slot = self.massive_state(*i, t_tdb_s).ok().map(|s| s.position_m);
+            }
+        }
+        if n_locals >= crate::world::PARALLEL_MIN_OBJECTS {
+            positions
+                .par_chunks_mut(POSITIONS_CHUNK)
+                .enumerate()
+                .for_each(|(k, chunk)| read(k * POSITIONS_CHUNK, chunk));
+        } else {
+            read(0, &mut positions);
+        }
+        positions
     }
 
     fn apply_massive(

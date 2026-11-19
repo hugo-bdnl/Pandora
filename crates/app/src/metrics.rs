@@ -5,7 +5,8 @@
 //! la frame (début de la frame jusqu'au retour de `present`, attentes comprises) ; `cpu_wait_ms` = attentes de
 //! synchronisation (acquisition, résultats GPU des timestamps, présentation) ; `cpu_active_ms` = `cpu_frame_ms` moins
 //! `cpu_wait_ms` ; `cpu_submit_ms` = préparation des instances, enregistrement et soumission des commandes (définition
-//! CA-28) ; les durées GPU viennent des timestamps (relues avec quelques frames de retard, jointes à leur frame).
+//! CA-28) ; `sim_clamped` = l'instant voulu a été borné à la plage (ou à l'avance du monde) ; `sim_stale` = l'image
+//! affiche un instant différent de l'instant voulu ([`is_stale`], D93) ; les durées GPU viennent des timestamps (relues avec quelques frames de retard, jointes à leur frame).
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -25,6 +26,16 @@ pub fn refresh_hz_from_millihertz(millihertz: Option<u32>) -> Option<f64> {
     millihertz.filter(|&m| m > 0).map(|m| f64::from(m) / 1000.0)
 }
 
+/// Colonne `sim_stale` (D93) : vrai si l'image affiche un instant différent de l'instant voulu. `wanted_tdb_s` est
+/// l'instant demandé à l'hôte (`HostHandle::present_tdb_s`, déjà borné : `sim_clamped` est une autre cause, voir
+/// `bounded_target_tdb_s`) et `shown_tdb_s` celui que porte l'image reçue (`FrameState::t_tdb_s`). Les deux causes sont
+/// le repli sur l'image de secours (monde occupé, patience épuisée) et la publication à l'instant du monde (instant voulu
+/// pas encore produit ou déjà élagué) : dans les deux cas `latest_into` rend faux et l'image porte un autre instant.
+/// Comparaison bit à bit : en pause, une image de secours prise au même instant n'est pas périmée.
+pub fn is_stale(wanted_tdb_s: f64, shown_tdb_s: f64) -> bool {
+    shown_tdb_s.to_bits() != wanted_tdb_s.to_bits()
+}
+
 /// Une ligne de `frames.csv`.
 #[derive(Debug, Clone)]
 pub struct FrameRow {
@@ -36,6 +47,8 @@ pub struct FrameRow {
     pub gpu: Option<GpuSample>,
     pub sim_t_tdb_s: f64,
     pub sim_clamped: bool,
+    /// Vrai si l'image n'affiche pas l'instant voulu (repli sur le cache, publication en retard) : voir [`is_stale`].
+    pub sim_stale: bool,
     pub cam_altitude_m: f64,
 }
 
@@ -54,7 +67,7 @@ pub fn csv_header() -> String {
     for name in PASS_NAMES {
         let _ = write!(header, ",gpu_{name}_ms");
     }
-    header.push_str(",sim_t_tdb_s,sim_clamped,cam_altitude_m");
+    header.push_str(",sim_t_tdb_s,sim_clamped,sim_stale,cam_altitude_m");
     header
 }
 
@@ -84,9 +97,10 @@ pub fn frames_csv(rows: &[FrameRow]) -> String {
         }
         let _ = writeln!(
             out,
-            ",{},{},{}",
+            ",{},{},{},{}",
             row.sim_t_tdb_s,
             u8::from(row.sim_clamped),
+            u8::from(row.sim_stale),
             row.cam_altitude_m
         );
     }
@@ -123,6 +137,7 @@ mod tests {
             gpu,
             sim_t_tdb_s: 10.0,
             sim_clamped: false,
+            sim_stale: false,
             cam_altitude_m: 0.0,
         }
     }
@@ -133,7 +148,7 @@ mod tests {
             csv_header(),
             "frame,t_wall_s,cpu_frame_ms,cpu_active_ms,cpu_wait_ms,cpu_submit_ms,gpu_total_ms,\
              gpu_atmosphere_lut_ms,gpu_planets_ms,gpu_atmosphere_ms,gpu_stars_ms,gpu_overlay_ms,gpu_tonemap_ms,gpu_ui_ms,\
-             sim_t_tdb_s,sim_clamped,cam_altitude_m"
+             sim_t_tdb_s,sim_clamped,sim_stale,cam_altitude_m"
         );
     }
 
@@ -150,6 +165,40 @@ mod tests {
             let line = csv.lines().nth(1).expect("une ligne de données");
             assert_eq!(line.split(',').count(), columns, "{line}");
         }
+    }
+
+    #[test]
+    fn sim_stale_is_written_next_to_sim_clamped_as_zero_or_one() {
+        let header = csv_header();
+        let names: Vec<&str> = header.split(',').collect();
+        let clamped = names.iter().position(|n| *n == "sim_clamped").unwrap();
+        assert_eq!(names[clamped + 1], "sim_stale");
+        for (clamped_row, stale_row) in [(false, false), (true, false), (false, true), (true, true)]
+        {
+            let r = FrameRow {
+                sim_clamped: clamped_row,
+                sim_stale: stale_row,
+                ..row(None)
+            };
+            let csv = frames_csv(&[r]);
+            let fields: Vec<&str> = csv.lines().nth(1).unwrap().split(',').collect();
+            assert_eq!(fields[clamped], u8::from(clamped_row).to_string());
+            assert_eq!(fields[clamped + 1], u8::from(stale_row).to_string());
+        }
+    }
+
+    #[test]
+    fn a_frame_is_stale_when_it_does_not_show_the_wanted_instant() {
+        // Image exacte à l'instant voulu.
+        assert!(!is_stale(100.0, 100.0));
+        // Repli sur le cache ou publication à l'instant du monde (en retard) : l'instant montré est ancien.
+        assert!(is_stale(100.0, 90.0));
+        // Instant montré en avance sur le voulu : différent, donc périmé aussi.
+        assert!(is_stale(100.0, 100.000_001));
+        // Un instant voulu borné n'est pas périmé : l'instant voulu est déjà le borné (`sim_clamped` le dit).
+        assert!(!is_stale(5.0e9, 5.0e9));
+        // Pause : une image de secours prise au même instant montre le bon instant.
+        assert!(!is_stale(0.0, 0.0));
     }
 
     #[test]

@@ -350,6 +350,12 @@ pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandl
         clock: SimClock::new(t0, 0.0),
         halted: false,
         last_refresh: Instant::now(),
+        scratch: FrameState {
+            t_tdb_s: t0,
+            objects: Vec::new(),
+            test_mass_positions: Vec::new(),
+            fidelity_by_region: Vec::new(),
+        },
     };
     let join = std::thread::Builder::new()
         .name("pandora-host".into())
@@ -533,6 +539,8 @@ struct Worker {
     /// Une avance a échoué : la production s'arrête jusqu'à un saut ou un retour accepté.
     halted: bool,
     last_refresh: Instant,
+    /// Tampon d'échantillonnage de `refresh` (D93) : échangé avec l'image du cache, jamais lu par la présentation.
+    scratch: FrameState,
 }
 
 fn notice_key(e: &WorldError) -> (MessageKey, Vec<(String, String)>) {
@@ -675,8 +683,11 @@ impl Worker {
     fn refresh(&mut self, world: &World) {
         self.last_refresh = Instant::now();
         let t_present = f64::from_bits(self.shared.present_bits.load(Ordering::Acquire));
+        // D93 : l'échantillonnage (plusieurs ms avec le jeu complet) se fait HORS du verrou du cache, que la
+        // présentation prend quand elle se replie : le cache change par un échange O(1), à contenu identique.
+        sample(&self.shared, world, t_present, &mut self.scratch);
         let mut cache = lock(&self.shared.cache);
-        sample(&self.shared, world, t_present, &mut cache.frame);
+        std::mem::swap(&mut cache.frame, &mut self.scratch);
         cache.objects = world.objects().clone();
         cache.regions = world.regions().to_vec();
         cache.stats = world.snapshot_stats();

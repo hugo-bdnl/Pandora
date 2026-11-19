@@ -133,6 +133,15 @@ pub trait RegionPropagator: Send {
     fn advance_to(&mut self, t_tdb_s: f64) -> Result<Vec<Contact>, WorldError>;
     /// Repère local de la région.
     fn state(&self, local: usize, t_tdb_s: f64) -> Result<StateVector, WorldError>;
+    /// Positions (repère local) des objets locaux `0..n_locals` à `t_tdb_s`, dans l'ordre des indices locaux : la lecture
+    /// par lot de `World::publish_reporting` (D93), qui évite de refaire par objet ce qui ne dépend que de l'instant.
+    /// Chaque `Some` est BIT À BIT `state(local, t).position_m` ; `None` : objet illisible (ou lot refusé), que
+    /// l'appelant relit seul par `state` pour obtenir l'erreur exacte. Par défaut : une lecture `state` par objet.
+    fn positions_into(&self, t_tdb_s: f64, n_locals: usize) -> Vec<Option<[f64; 3]>> {
+        (0..n_locals)
+            .map(|local| self.state(local, t_tdb_s).ok().map(|s| s.position_m))
+            .collect()
+    }
     fn apply(&mut self, change: &Change, local: Option<usize>) -> Result<(), WorldError>;
     /// Synchronisation dure à `t_e` (le monde y est déjà) et changements de corps massifs, en une seule coupe
     /// (evenements-corps-massifs.md § 2). Par défaut : refus (régions analytique et figée).
