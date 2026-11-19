@@ -1,0 +1,450 @@
+{
+  "checks": [
+    {
+      "ca": "CA-85",
+      "name": "[lab path passe 1] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path passe 1] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[lab path passe 1] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path passe 2] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path passe 2] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[lab path passe 2] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path passe 3] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path passe 3] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[lab path passe 3] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab passe 1] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "e56d51048d600d1afee5b32a07d1391b5c5e8469",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab passe 1] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab passe 1] build du run",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab passe 1] scénario du run",
+      "status": "PASS",
+      "measured": "path",
+      "threshold": "path | drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab passe 1] commit du binaire lab",
+      "status": "PASS",
+      "measured": "e56d51048d60",
+      "threshold": "= HEAD e56d51048d60",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab passe 2] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "e56d51048d600d1afee5b32a07d1391b5c5e8469",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab passe 2] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab passe 2] build du run",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab passe 2] scénario du run",
+      "status": "PASS",
+      "measured": "path",
+      "threshold": "path | drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab passe 2] commit du binaire lab",
+      "status": "PASS",
+      "measured": "e56d51048d60",
+      "threshold": "= HEAD e56d51048d60",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab passe 3] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "e56d51048d600d1afee5b32a07d1391b5c5e8469",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab passe 3] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab passe 3] build du run",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab passe 3] scénario du run",
+      "status": "PASS",
+      "measured": "path",
+      "threshold": "path | drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab passe 3] commit du binaire lab",
+      "status": "PASS",
+      "measured": "e56d51048d60",
+      "threshold": "= HEAD e56d51048d60",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^8 m",
+      "status": "PASS",
+      "measured": "0.0154 ms (1254 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^9 m",
+      "status": "PASS",
+      "measured": "0.0150 ms (1212 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^10 m",
+      "status": "PASS",
+      "measured": "0.0126 ms (1208 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^11 m",
+      "status": "PASS",
+      "measured": "0.0145 ms (1183 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^12 m",
+      "status": "PASS",
+      "measured": "0.0052 ms (1177 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^13 m",
+      "status": "PASS",
+      "measured": "0.0051 ms (1182 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^14 m",
+      "status": "PASS",
+      "measured": "0.0051 ms (1199 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^15 m",
+      "status": "PASS",
+      "measured": "0.0051 ms (1213 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^16 m",
+      "status": "PASS",
+      "measured": "0.0051 ms (1211 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^17 m",
+      "status": "PASS",
+      "measured": "0.0051 ms (1266 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^18 m",
+      "status": "PASS",
+      "measured": "0.0051 ms (1310 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^19 m",
+      "status": "PASS",
+      "measured": "0.0051 ms (1367 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^20 m",
+      "status": "PASS",
+      "measured": "0.0051 ms (1456 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^21 m",
+      "status": "PASS",
+      "measured": "0.0051 ms (1572 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^22 m",
+      "status": "PASS",
+      "measured": "0.0051 ms (1747 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^23 m",
+      "status": "PASS",
+      "measured": "0.0051 ms (2008 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^24 m",
+      "status": "PASS",
+      "measured": "0.0051 ms (2575 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décade 10^25 m",
+      "status": "PASS",
+      "measured": "0.0051 ms (6098 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path] passe planets, décades inférieures (consigné)",
+      "status": "INFO",
+      "measured": "10^0: 0.182 ms, 10^1: 0.176 ms, 10^2: 0.174 ms, 10^3: 0.174 ms, 10^4: 0.180 ms, 10^5: 0.149 ms, 10^6: 0.123 ms, 10^7: 0.024 ms",
+      "threshold": "sans seuil",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-84",
+      "name": "[lab path] CPU actif, médiane contre 1,2 x B",
+      "status": "ALERT",
+      "measured": "0.382 ms",
+      "threshold": "<= 0.187 ms (B = 0.156 ms)",
+      "tol": "spec 003 § 5.2",
+      "detail": "hausse à justifier (D30b) ; B mise à jour par l'orchestrateur",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "ca85-lab-path",
+  "perf": {
+    "commit": "e56d51048d600d1afee5b32a07d1391b5c5e8469",
+    "official": true
+  }
+}

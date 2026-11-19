@@ -1,0 +1,30 @@
+{
+  "checks": [
+    {
+      "ca": "CA-72",
+      "name": "fuzz de l'hôte, 600 s, graine 3 (release)",
+      "status": "FAIL",
+      "measured": "code 124",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "f2_u4_host_load_fuzz_ten_minutes\n           - with code 0xc0000409: Le système a détecté la saturation de la mémoire tampon dans cette application. Cette saturation pourrait permettre à un utilisateur mal intentionné de prendre le contrôle de cette application. (os error 1282)\nerror: test run failed",
+      "data": {}
+    },
+    {
+      "ca": "CA-72",
+      "name": "résumé du fuzz",
+      "status": "FAIL",
+      "measured": "",
+      "threshold": "",
+      "tol": "",
+      "detail": "aucun .md écrit (voir fuzz.log)",
+      "data": {}
+    }
+  ],
+  "failed": true,
+  "step": "u4-fuzz",
+  "perf": {
+    "commit": "e56d51048d600d1afee5b32a07d1391b5c5e8469",
+    "official": true
+  }
+}

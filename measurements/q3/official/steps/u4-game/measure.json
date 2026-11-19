@@ -1,0 +1,40 @@
+{
+  "checks": [
+    {
+      "ca": "CA-76",
+      "name": "j12 (taille et chargement du jeu complet, release)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-76",
+      "name": "taille maximale d'une partie",
+      "status": "PASS",
+      "measured": "7.94 Mo",
+      "threshold": "<= 32 Mo",
+      "tol": "EF-31b (3)",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-76",
+      "name": "chargement maximal, médiane de 5",
+      "status": "PASS",
+      "measured": "0.086 s",
+      "threshold": "<= 2 s",
+      "tol": "EF-31b (3)",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "u4-game",
+  "perf": {
+    "commit": "e56d51048d600d1afee5b32a07d1391b5c5e8469",
+    "official": true
+  }
+}

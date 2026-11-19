@@ -1,0 +1,130 @@
+{
+  "checks": [
+    {
+      "ca": "CA-82",
+      "name": "[passe 1] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-82",
+      "name": "[passe 1] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 1] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-82",
+      "name": "[passe 1] durée de la mesure",
+      "status": "PASS",
+      "measured": "32 échantillons, 83 s",
+      "threshold": ">= 60 échantillons ou >= 60 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-82",
+      "name": "[passe 1] pic RAM (Private Bytes)",
+      "status": "PASS",
+      "measured": "1627 Mo",
+      "threshold": "<= 4 Go",
+      "tol": "ENF-04",
+      "detail": "32 échantillons",
+      "data": {}
+    },
+    {
+      "ca": "CA-82",
+      "name": "[passe 1] pic VRAM (Dedicated Usage)",
+      "status": "PASS",
+      "measured": "1250 Mo",
+      "threshold": "<= 4 Go",
+      "tol": "ENF-04",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-82",
+      "name": "[passe 2] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-82",
+      "name": "[passe 2] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 2] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-82",
+      "name": "[passe 2] durée de la mesure",
+      "status": "PASS",
+      "measured": "32 échantillons, 82 s",
+      "threshold": ">= 60 échantillons ou >= 60 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-82",
+      "name": "[passe 2] pic RAM (Private Bytes)",
+      "status": "PASS",
+      "measured": "1618 Mo",
+      "threshold": "<= 4 Go",
+      "tol": "ENF-04",
+      "detail": "32 échantillons",
+      "data": {}
+    },
+    {
+      "ca": "CA-82",
+      "name": "[passe 2] pic VRAM (Dedicated Usage)",
+      "status": "PASS",
+      "measured": "1250 Mo",
+      "threshold": "<= 4 Go",
+      "tol": "ENF-04",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "ca82-memory",
+  "perf": {
+    "commit": "e56d51048d600d1afee5b32a07d1391b5c5e8469",
+    "official": true
+  }
+}
