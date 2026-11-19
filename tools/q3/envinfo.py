@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 # Processus à fermer avant la campagne (spec 002 § 7.1 : navigateurs, Discord, lanceurs de jeux, surcouches Adrenalin et
@@ -54,16 +55,40 @@ def list_process_names() -> list[str]:
     return names
 
 
-def idle_cpu_pct(samples: int = IDLE_SAMPLES) -> float | None:
-    """Charge CPU moyenne (%) sur `samples` secondes ; None si le compteur n'est pas lisible."""
-    script = ("$v=@(); 1..%d | ForEach-Object { $v += (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor "
-              "-Filter \"Name='_Total'\").PercentProcessorTime; Start-Sleep -Seconds 1 }; "
-              "($v | Measure-Object -Average).Average" % samples)
-    out = powershell(script, timeout_s=samples + 60.0)
-    try:
-        return float(out.replace(",", "."))
-    except ValueError:
+def cpu_busy_pct(before: tuple[int, int, int], after: tuple[int, int, int]) -> float | None:
+    """Charge (%) entre deux relevés (repos, noyau, utilisateur) de GetSystemTimes ; le temps noyau inclut le repos."""
+    idle = after[0] - before[0]
+    total = (after[1] - before[1]) + (after[2] - before[2])
+    if total <= 0 or idle < 0:
         return None
+    return max(0.0, min(100.0, 100.0 * (1.0 - idle / total)))
+
+
+def _system_times() -> tuple[int, int, int] | None:
+    """(repos, noyau, utilisateur) en unités de 100 ns, cumulés sur tous les cœurs ; None hors Windows."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        i, k, u = wintypes.FILETIME(), wintypes.FILETIME(), wintypes.FILETIME()
+        if not ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(i), ctypes.byref(k), ctypes.byref(u)):
+            return None
+    except (AttributeError, OSError):
+        return None
+    as_int = lambda f: (f.dwHighDateTime << 32) | f.dwLowDateTime
+    return as_int(i), as_int(k), as_int(u)
+
+
+def idle_cpu_pct(samples: int = IDLE_SAMPLES) -> float | None:
+    """Charge CPU moyenne (%) sur `samples` secondes ; None si le compteur n'est pas lisible.
+
+    Lue par GetSystemTimes en deux relevés, sans processus ni requête WMI pendant la fenêtre : l'ancienne sonde
+    (PowerShell + Get-CimInstance chaque seconde) ajoutait elle-même 3 à 5 points de charge (2026-11-19)."""
+    before = _system_times()
+    if before is None:
+        return None
+    time.sleep(samples)
+    after = _system_times()
+    return None if after is None else cpu_busy_pct(before, after)
 
 
 def git(root: Path, *args: str) -> str:

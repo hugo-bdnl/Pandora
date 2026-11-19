@@ -25,7 +25,7 @@ python tools/q3/run_q3.py
 - `python tools/q3/run_q3.py --list` affiche les étapes et la durée estimée sans rien lancer.
 - Code de sortie : 0 aucun FAIL ni critère non mesuré ; 1 au moins un FAIL ou un critère non mesuré ; 2 refus.
 - Le programme **refuse** (code 2, avant toute mesure) si : `PANDORA_MACHINE` absente ; arbre git modifié (fichiers suivis) ;
-  un processus de la liste § 3 tourne ; charge CPU moyenne > 10 % sur 10 s (et de nouveau après le repos de 5 min) ;
+  un processus de la liste § 3 tourne ; charge CPU moyenne > 10 % sur 10 s (`GetSystemTimes`, sans requête WMI pendant la fenêtre) (et de nouveau après le repos de 5 min) ;
   `tracy-capture` absent du `PATH` ; une étape à jouer existe déjà dans `official/` ; `official/` porte le marqueur
   `NON-OFFICIELLE.txt` (§ 10) ; la veille ne peut pas être empêchée (§ 10).
 - `--rehearsal` : répétition courte (§ 9), sorties hors `official/`, marquées « NON OFFICIELLE ». `--allow-dirty` et
