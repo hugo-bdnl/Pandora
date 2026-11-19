@@ -174,3 +174,143 @@ sequenceDiagram
   - (R2) un événement sur une masse-test pendant qu'une vue est retenue copie un bloc d'enregistrements (quelques Mo,
     sur le fil physique) : mesuré à l'étape 1 ; si la copie dépasse 1 ms, on passe à `Arc` par particule.
   - (R3) mémoire : au plus une vue retirée en plus, consignée par I5 et CA-82.
+
+## Amendement 1, 2026-11-20 : sortir l'échantillonnage du fil de rendu (Proposé)
+
+Statut de l'ADR inchangé (Accepté). Cet amendement est **Proposé**. Il contient une décision owner (point A1-4).
+
+### Contexte
+
+Les étapes 1 à 4 sont livrées (`821ce96`). Résultats : images périmées 0 %, reculs 0, débit 1,000 an/s, p99 de la
+répétition produit 5,4 ms (au lieu de 10). Mais **CA-84 échoue encore**.
+
+| Source | Mesure |
+|---|---|
+| Répétition produit (release, 1080p, 165 Hz, 1 an/s, environ 2290 images) | CA-84 médiane **2,241 ms** ; 167 i/s ; `sim_stale` 0 % |
+| Répétition Tracy (build de profilage), médianes par image | `next` 1,205 ms ; `next.latest_into` **0,746 ms** (p90 1,50, p99 4,09) ; `next.run_ui` 0,391 ; `bridge` 0,031 ; `update_camera` 0,010 |
+| Banc `d93_host_presenter` (`measurements/d93/README.md`, D94) | `latest_into` : 0,26 ms en boucle serrée, 0,51 à 0,55 ms à la cadence de l'hôte, 0,645 ms physique arrêtée ; ventilation 391 µs (polynômes, pool rayon) + 153 µs (conversion, parallèle) + 79 µs (rassemblement, série) |
+
+Le seuil d'arrêt de l'ADR (0,45 ms) est dépassé. La concurrence avec la physique (R1) n'en est pas la cause. Deux
+causes restent :
+
+- la cadence : à chaque image, les fils du pool rayon ont dormi environ 6 ms et leurs cœurs sont froids. Le surcoût
+  est de 0,25 à 0,4 ms. La cause précise (réveil des fils, état C, caches) est **NON VÉRIFIÉE** ;
+- un travail évitable, relevé à la lecture du code :
+  - deux passes parallèles par image, soit deux réveils du pool (`region/read_view.rs` `local_positions`, puis
+    `publish_view.rs` `converted`) ;
+  - deux lots temporaires, environ 0,9 Mo par image (`Vec<Option<[f64; 3]>>`, `Vec<Option<UniversePos>>`) ;
+  - une `FrameState` neuve par image dans `read_host_frame`, environ 0,5 Mo de `test_mass_positions`, alors que la
+    doc de `latest_into` parle d'un « tampon réutilisé » ;
+  - la vitesse calculée puis jetée (`eval_record`). La position n'en dépend pas : la calculer seule rend les mêmes
+    bits.
+
+Dans le fichier de mesures produit (`frames.csv`), le budget d'image est de 6,06 ms à 165 Hz, dont 2,24 ms de travail
+actif. Le reste est une attente de synchronisation : acquisition et présentation (`cpu_wait_ms`, `metrics.rs`). Le fil
+de rendu reste donc inactif environ 3,8 ms par image.
+
+### Options
+
+| Option | Gain sur le fil de rendu | CPU total (D30b) | Complexité, risque | Verdict |
+|---|---|---|---|---|
+| 1. Lecture en série depuis le plan | Négatif : environ 12 fois plus de travail sur le fil de rendu (estimation physics-dev, **NON VÉRIFIÉ**), donc plusieurs ms | Plus bas : aucun réveil | Faible | Rejetée : CA-84 empire |
+| 2. Une seule passe parallèle écrite directement dans `test_mass_positions`, sans lot temporaire, plus le tampon d'image réutilisé et la position calculée seule | 0,15 à 0,23 ms (au plus 230 µs sur 620 selon physics-dev ; le reste **NON VÉRIFIÉ**) | Plus bas | Faible : `world` (et `sim` pour la position seule) ; mêmes bits (même expression) | Retenue comme **étape A**. Seule, elle ne suffit pas : 2,241 − 0,23 = 2,01 ms |
+| 3. Pool dédié maintenu éveillé (attente active) | 0,25 à 0,4 ms | **Beaucoup plus haut** : N fils tournent à vide environ 4 ms par image, ce qui prend des cœurs à la physique (ENF-05) | Moyenne | Rejetée : contraire à D30b et à ENF-05 |
+| 4a. Pipeline d'une image : à la fin de `next` (image N), le produit lit l'horloge et demande l'image N+1 ; un fil `pandora-sampler` l'échantillonne sur la vue pendant l'attente de synchronisation de l'image N ; l'image N+1 la récupère par échange de tampons | Presque tout `latest_into` sort du fil de rendu : 0,51 à 0,75 ms, moins environ 0,03 ms de demande et de récupération (**NON VÉRIFIÉ**) | Neutre, plus bas avec l'étape A. Une image identique (même instant et même `Arc` de vue, par exemple en pause) n'est pas recalculée | Moyenne : un fil, un créneau `Mutex` + `Condvar`, deux tampons ; `world` et `app` changent, `render` non. L'horloge est lue environ une période plus tôt (point A1-4) | **Recommandée** |
+| 4b. Recouvrement dans l'image : demande au début de `next` avec l'instant lu comme aujourd'hui, échantillonnage pendant `update_camera`, `run_ui`, `apply_commands` et `bridge` des corps, attente juste avant les points | Fenêtre de recouvrement W ≈ 0,43 ms contre S ≈ 0,5 à 0,75 ms d'échantillonnage ; gain ≈ 0,40 ms | Neutre | Plus haute : il faut séparer les corps (14) des points dans `FrameState`, `bridge` et `RenderFrame`, donc toucher `render` pour une attente tardive. Marge mince | Repli si l'owner refuse 4a |
+| 5. Échantillonner les points sur le GPU (polynômes en tampon de stockage) | Toute la phase « polynômes » | Plus bas en CPU | Très haute : 12 Mo de sortie dense à envoyer et à tenir à jour, `f64` lent sur RDNA2 (**NON VÉRIFIÉ**), bits différents du CPU (I1 cassé) | Rejetée pour E1.1 ; à revoir en étape galaxie |
+
+### Arithmétique (médiane produit)
+
+M0 = 2,241 ms. Cible : ≤ 2,0 ms, avec une marge au moins égale à l'écart entre passes de la Q3 n° 2 (0,10 ms). Seuil
+visé : **≤ 1,85 ms**.
+
+- On note L la part de `latest_into` dans la médiane produit. Elle n'a pas été mesurée hors Tracy. On l'encadre entre
+  0,51 ms (banc à cadence, borne basse) et 0,746 ms (Tracy). On note C le coût de la demande et de la récupération :
+  verrou, échange O(1), lecture d'horloge, réveil d'un fil, au plus 0,03 ms (**NON VÉRIFIÉ**, mesuré à l'étape B).
+- **4a + A** : M ≈ M0 − L + C = 2,241 − 0,51 + 0,03 = **1,76 ms** (cas défavorable), ou 2,241 − 0,746 + 0,03 = 1,53 ms.
+  La marge sous 2,0 ms va donc de 0,24 à 0,47 ms.
+- Images en retard : le fil d'échantillonnage dispose d'environ 6,06 − 1,2 ≈ 4,8 ms. Le p99 de `latest_into` est de
+  4,09 ms (Tracy), donc au plus environ 1 % des images seraient en retard. Dans ce cas, le fil de rendu attend le reste.
+  Cette attente est comptée comme CPU actif : la définition de `metrics.rs` ne change pas. La médiane n'en est pas
+  touchée.
+- Pour comparaison :
+  - A seule : 2,241 − 0,23 = 2,01 ms (échec) ;
+  - 4b + A : 2,241 − 0,40 − 0,10 (étape A sur la part en attente) ≈ 1,74 à 1,85 ms (marge mince, et `render`
+    change).
+
+### Décision proposée
+
+**Étape A (option 2), puis option 4a.** Les deux étapes gardent les bits de l'image : mêmes fonctions, même vue,
+même instant demandé. Elles ne changent ni la physique, ni D1 à D7, ni le hachage D7, ni les fichiers.
+
+1. **Étape A, coût total réduit.** L'image est construite en **une seule** passe parallèle.
+   - Le plan donne à chaque entrée `Point` son rang dans `test_mass_positions`. Chaque plage écrit directement les
+     `UniversePos` (évaluation plus conversion).
+   - Les corps (14) sont lus en série.
+   - Il n'y a plus de lot temporaire.
+   - Chemin rapide seulement si `creations` est vide et que tout est lisible. Sinon, le chemin actuel garde les bits,
+     l'ordre des erreurs et les objets omis.
+   - La position est calculée seule, par la même expression qu'`eval_record`. La règle D4 s'applique : aucun `sum`
+     ni `reduce` dans un fichier `par_*`.
+2. **Pipeline (4a).**
+   - `HostHandle` reçoit deux méthodes :
+     - `request_frame(t_wanted_tdb_s, clamped)` ne bloque pas. Elle range la demande, met à jour `present_bits` et
+       réveille le fil ;
+     - `take_frame(&mut FrameState) -> TakenFrame { wanted_tdb_s, clamped, exact }` échange le tampon prêt avec
+       `out`. Si la demande est en cours, elle attend la fin. S'il n'y a ni demande ni vue (premier appel, doublures
+       de test), elle appelle `latest_into` en synchrone.
+   - Le fil `pandora-sampler` appartient à `HostHandle`, comme `pandora-host`. Il est arrêté dans `stop` et nommé dans
+     Tracy (ADR-0017).
+   - Il appelle `sample` (même fonction que `latest_into`) sur la vue courante. Le pool rayon global sert pour la passe
+     parallèle.
+   - Il garde deux `FrameState` qu'il réutilise : aucune allocation par image en régime établi.
+   - Si `t` (bits) et l'`Arc` de vue sont ceux du dernier calcul, il ne recalcule pas.
+   - `latest_into` reste tel quel : tests, banc, doublures.
+3. **Produit.**
+   - `next` récupère l'image demandée à l'image précédente (`take_frame`). L'instant affiché, `sim_stale` et
+     `sim_clamped` sont ceux de la demande.
+   - Après `bridge`, `next` lit `present_tdb_s` et demande l'image suivante.
+   - La `FrameState` devient un champ réutilisé de `ProductSource`.
+   - `sim_stale` garde sa définition : instant de l'image comparé à l'instant demandé.
+4. **Décision owner (A1-4).** Avec 4a, l'horloge de l'hôte est lue à la fin de la préparation de l'image précédente,
+   et non plus au début de l'image affichée. Effets :
+   - l'image et la date affichée restent cohérentes entre elles et à l'instant exact ;
+   - la latence entre horloge et image augmente d'une période : 6,1 ms à 165 Hz, 16,7 ms à 60 Hz, 33 ms à 30 i/s ;
+   - à 1 an/s, l'écart est constant (environ 2,2 j de simulation à 165 Hz), sans effet sur le débit ;
+   - pause, saut et événement deviennent visibles une image plus tard : CA-45 garde un budget de 0,5 s, et une image
+     de plus n'est pas mesurable à l'œil ;
+   - aucune perte de qualité au sens de D30b.
+
+   **Recommandation : accepter.** En cas de refus : option 4b, avec `render` dans le périmètre et une marge plus mince.
+
+### Conséquences, risques, critère d'arrêt
+
+- (R4) Les fils rayon de l'échantillonnage tournent pendant l'encodage du fil de rendu. Ils peuvent le préempter,
+  et le CPU actif est mesuré en temps réel écoulé. Suivi : Tracy `ca80-tracy`. Levier, mesuré avant adoption : borner
+  l'échantillonnage à un pool de N/2 fils.
+- (R5) Une commande appliquée entre la demande et la récupération : l'image montre la vue d'avant pendant une image.
+  C'est l'effet A1-4, pas une incohérence : la vue est prise entre deux opérations complètes (I2).
+- Mémoire : deux `FrameState` d'environ 0,5 Mo, négligeable devant ENF-04.
+- **Seuils** :
+  - étape A : le banc `d93_publish_cost` (`PublishView::publish`, boucle serrée) passe de 0,257 ms à **≤ 0,20 ms** en
+    médiane, avec les `GOLDEN` intactes ;
+  - étape B : au banc hôte, `take_frame` ≤ 0,05 ms en médiane et ≤ 2 % d'images en retard ;
+  - étape C : à la répétition produit `ca80-scene`, 3 passes, médiane **≤ 1,85 ms à chaque passe**, `sim_stale` 0 %,
+    débit ≥ 0,999 an/s.
+- **Arrêt et repli** :
+  - si une passe dépasse 2,0 ms, ou si plus de 5 % des images sont en retard : arrêt, trace Tracy (`next.take_frame`,
+    `sampler.publish`, encodage) et retour à l'architecte. Levier suivant : R4 ;
+  - si la médiane est entre 1,85 et 2,0 ms : on accepte, la marge est consignée, et la Q3 tranche ;
+  - si l'owner refuse A1-4 : 4b.
+
+### Brief d'implémentation (séquentiel ; un fichier = un propriétaire)
+
+| # | Agent | Fichiers | Sortie attendue |
+|---|---|---|---|
+| A | physics-dev | `crates/world/src/{publish_view.rs, region/read_view.rs, region/mod.rs}` ; facultatif `crates/sim/src/testmass/{particle.rs, read_view.rs}` (position seule, test d'égalité de bits avec `eval_record`) ; `crates/world/tests/{d93_publish_state.rs, d94_publish_view.rs}` | Une passe parallèle, aucun lot temporaire, chemin actuel en repli ; I1 (`GOLDEN`, cas avec objet créé, objets omis) ; seuil A |
+| B | physics-dev | `crates/world/src/host.rs`, `crates/world/src/host/sampler.rs` (neuf), `crates/world/tests/d94_host_prefetch.rs` (neuf), banc hôte de `crates/world/tests/d93_publish_state.rs` (mode pipeline) | `request_frame` et `take_frame`. Tests : bits de `take_frame` égaux à ceux de `latest_into` (même vue, même `t`) ; `take_frame` sans demande ; `stop` avec une demande en cours ; demande puis commande ; capacité des tampons stable. Bancs du seuil B |
+| C | ui-dev | `crates/app/src/product.rs` (`read_host_frame`, `fetch_frame`, `next`, champ `FrameState`), `crates/app/tests/d93_sim_stale.rs` | Demande en fin de `next`, récupération au début ; zones Tracy `next.take_frame` et `next.request_frame` ; cas `sim_stale` gardés. `shell.rs` et `render` ne changent pas |
+| D | qa-engineer | `measurements/q3/` | Répétition `ca80-scene` (3 passes) et `ca80-tracy`, seuil C, puis Q3 (CA-80, CA-84, CA-45, CA-72, CA-82) |
+
+B démarre seulement si l'owner accepte A1-4. A n'en dépend pas et peut commencer tout de suite. Chaque étape passe la
+commande de test unique, les deux clippy et `cargo fmt --check` de `CLAUDE.md`.
