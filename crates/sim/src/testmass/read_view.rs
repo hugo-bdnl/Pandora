@@ -26,7 +26,7 @@ use std::sync::Arc;
 
 use crate::state::SimError;
 
-use super::particle::{ParticleState, RECORD_STRIDE, eval_record};
+use super::particle::{ParticleState, RECORD_STRIDE, eval_record, eval_record_position};
 use super::propagator::{SAMPLE_SLACK_S, Span, TestMassPropagator};
 
 /// Ce que l'échantillonnage lit d'une particule : état commun et instant de contact (relatif à l'origine de grille).
@@ -89,7 +89,7 @@ pub(super) struct Window<'a, S> {
     pub(super) spans: &'a VecDeque<S>,
 }
 
-impl<S: SpanData> Window<'_, S> {
+impl<'a, S: SpanData> Window<'a, S> {
     /// Début de la sortie dense gardée, relatif (l'état commun s'il n'y a aucun bloc).
     fn start_rel_s(&self) -> f64 {
         self.spans
@@ -117,7 +117,7 @@ impl<S: SpanData> Window<'_, S> {
     }
 
     /// Le dernier bloc gardé qui commence à `t` ou avant.
-    fn span_containing(&self, t: f64) -> Result<&S, SimError> {
+    fn span_containing(&self, t: f64) -> Result<&'a S, SimError> {
         self.spans
             .iter()
             .rev()
@@ -211,6 +211,62 @@ fn sample_record(i: usize, rec: &[f64], t: f64) -> Result<([f64; 3], [f64; 3]), 
     Ok(eval_record(r, h))
 }
 
+/// Position seule de [`sample_record`] (mêmes bits : même recherche, même `h`, même expression).
+fn sample_record_position(i: usize, rec: &[f64], t: f64) -> Result<[f64; 3], SimError> {
+    let count = rec.len() / RECORD_STRIDE;
+    if count == 0 {
+        return Err(SimError::Invalid(format!(
+            "sample : aucun sous-pas enregistré pour la masse-test {i} (apparue après)"
+        )));
+    }
+    let (mut lo, mut hi) = (0, count - 1);
+    while lo < hi {
+        let mid = (lo + hi).div_ceil(2);
+        if rec[mid * RECORD_STRIDE] <= t {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    let r = &rec[lo * RECORD_STRIDE..(lo + 1) * RECORD_STRIDE];
+    let h = ((t - r[0]) / r[1]).clamp(0.0, 1.0);
+    Ok(eval_record_position(r, h))
+}
+
+/// Échantillonneur de positions à un instant fixé : l'instant relatif et le bloc qui le contient sont résolus une fois,
+/// puis [`Self::position`] lit une particule (D94, étape A). `Sync` : appelé depuis le pool rayon.
+pub struct PositionSampler<'a> {
+    t_rel_s: f64,
+    /// `None` : `t >= t_common` (l'état commun) ; sinon les enregistrements du bloc contenant `t`.
+    records: Option<&'a [Arc<Vec<f64>>]>,
+    tails: &'a [ParticleTail],
+}
+
+impl PositionSampler<'_> {
+    /// Position de la masse-test `i` : mêmes bits que `TestMassReadView::sample_particle(t, i).0`.
+    ///
+    /// # Errors
+    /// Indice inconnu, masse-test apparue après l'instant.
+    pub fn position(&self, i: usize) -> Result<[f64; 3], SimError> {
+        let tail = *self
+            .tails
+            .get(i)
+            .ok_or_else(|| SimError::Invalid(format!("masse-test {i} inconnue")))?;
+        let Some(records) = self.records else {
+            return Ok(tail.x);
+        };
+        match tail.contact_t_rel_s {
+            Some(c) if self.t_rel_s >= c => Ok(tail.x),
+            _ => {
+                let rec = records.get(i).ok_or_else(|| {
+                    SimError::Invalid(format!("masse-test {i} sans enregistrement"))
+                })?;
+                sample_record_position(i, rec, self.t_rel_s)
+            }
+        }
+    }
+}
+
 /// Vue immuable de la sortie dense d'un propagateur à un instant donné (voir le module).
 #[derive(Debug, Clone)]
 pub struct TestMassReadView {
@@ -267,6 +323,25 @@ impl TestMassReadView {
             .get(i)
             .ok_or_else(|| SimError::Invalid(format!("masse-test {i} inconnue")))?;
         self.window().sample_particle(t_tdb_s, i, tail)
+    }
+
+    /// Échantillonneur de positions à `t_tdb_s` (voir [`PositionSampler`]).
+    ///
+    /// # Errors
+    /// Instant hors des blocs gardés.
+    pub fn position_sampler(&self, t_tdb_s: f64) -> Result<PositionSampler<'_>, SimError> {
+        let window = self.window();
+        let t = window.relative_time(t_tdb_s)?;
+        let records = if t >= self.t_common_rel_s {
+            None
+        } else {
+            Some(window.span_containing(t)?.records())
+        };
+        Ok(PositionSampler {
+            t_rel_s: t,
+            records,
+            tails: &self.tails,
+        })
     }
 
     /// Positions et vitesses de toutes les masses-tests (voir [`TestMassPropagator::sample_state_into`]).

@@ -21,7 +21,7 @@ use crate::error::WorldError;
 pub use analytic::AnalyticRegion;
 pub use frozen::FrozenRegion;
 pub use nbody::{NBodyRegion, NBodySnapshot, RebuildableIntegrator, ReplayBudget};
-pub use read_view::RegionReadView;
+pub use read_view::{PositionReader, RegionReadView};
 
 /// Un changement d'un corps massif d'une région N-corps (lot P5b, evenements-corps-massifs.md § 2), désigné par son
 /// indice local AVANT l'événement. Plusieurs changements d'un même événement forment UNE coupe.

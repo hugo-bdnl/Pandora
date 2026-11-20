@@ -170,3 +170,21 @@ rassemblement série, au plus 230 µs sur 620) ; ou pool dédié maintenu éveil
   même cas par le monde et par la vue.
 - `d94_publish_view` (I1, I2, I4, I5), `d94_host_view` (publication par l'hôte, libération des vues par le `Worker`,
   aucune attente pendant un rejeu de 10 ans sous le verrou).
+
+## Étape A de l'amendement 1 (une passe, sans lot, position seule)
+
+Mesures `d93_publish_cost` (release, boucle serrée, 400 appels, tampon `FrameState` réutilisé) et `d93_host_presenter`
+(1 an/s, 3 runs), même machine.
+
+| Grandeur | Avant | Après |
+|---|---|---|
+| `PublishView::publish` médiane / p99 | 0,257 / 0,408 ms | **0,144 / 0,232 ms** (seuil 0,20) |
+| `World::publish` médiane | 0,267 ms | 0,281 ms (chemin du lot, inchangé) |
+| `latest_into` hôte, médiane | 0,51 à 0,55 ms | 0,331 / 0,313 / 0,319 ms |
+| `latest_into` hôte, p99 | environ 1,4 à 1,6 ms | 1,456 / 1,519 / 1,533 ms |
+| Images périmées, débit, reculs | 0 %, 1,000, 0 | 0 %, 1,000, 0 |
+| Plan de lecture partagé | 560 840 o | 692 344 o (plan direct : +131 504 o) |
+
+Bits : `GOLDEN` de `d93_publish_state.rs` inchangées (monde et vue), `d94_publish_view` vert,
+`eval_record_position` testé contre `eval_record` (2000 enregistrements, bits égaux). Le chemin direct ne sert que sans
+objet créé, tout localisé et lisible, sur les vues N-corps ; sinon le lot garde l'ordre des erreurs et les objets omis.

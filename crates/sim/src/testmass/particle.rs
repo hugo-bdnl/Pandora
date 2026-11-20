@@ -365,6 +365,25 @@ pub fn eval_record(rec: &[f64], h: f64) -> ([f64; 3], [f64; 3]) {
     (x, v)
 }
 
+/// Position seule de [`eval_record`] : même expression, donc mêmes bits, sans le calcul de la vitesse (D94, étape A).
+pub fn eval_record_position(rec: &[f64], h: f64) -> [f64; 3] {
+    let dth = rec[1] * h;
+    let mut x = [0.0; 3];
+    for c in 0..3 {
+        let (x0, v0, a) = (rec[2 + c], rec[5 + c], rec[8 + c]);
+        let bb = &rec[11..32];
+        let (b0, b1, b2, b3) = (bb[c], bb[3 + c], bb[6 + c], bb[9 + c]);
+        let (b4, b5, b6) = (bb[12 + c], bb[15 + c], bb[18 + c]);
+        let xs = a / 2.0
+            + h * (b0 / 6.0
+                + h * (b1 / 12.0
+                    + h * (b2 / 20.0
+                        + h * (b3 / 30.0 + h * (b4 / 42.0 + h * (b5 / 56.0 + h * (b6 / 72.0)))))));
+        x[c] = x0 + dth * (v0 + dth * xs);
+    }
+    x
+}
+
 /// Résultat d'un essai de pas : `Rejected(dt_proposé)` ou `Accepted` (l'enregistrement du sous-pas est alors dans le
 /// tampon `record` de l'appelant).
 enum Attempt {
@@ -755,4 +774,36 @@ pub fn propagate_particle(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod position_only_tests {
+    use super::{RECORD_STRIDE, eval_record, eval_record_position};
+
+    /// D94 étape A : la position seule rend les bits de `eval_record` (même expression), sur des enregistrements et des
+    /// `h` variés, y compris les bornes 0 et 1.
+    #[test]
+    fn position_only_is_bit_identical_to_eval_record() {
+        let mut s = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = || {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            (s >> 11) as f64 / (1_u64 << 53) as f64
+        };
+        for _ in 0..2000 {
+            let mut rec = [0.0; RECORD_STRIDE];
+            for r in &mut rec {
+                *r = (next() - 0.5) * 1e7;
+            }
+            rec[1] = 1.0 + next() * 1e5;
+            for h in [0.0, 1.0, next(), next(), next()] {
+                let (x, _) = eval_record(&rec, h);
+                let p = eval_record_position(&rec, h);
+                for c in 0..3 {
+                    assert_eq!(x[c].to_bits(), p[c].to_bits());
+                }
+            }
+        }
+    }
 }

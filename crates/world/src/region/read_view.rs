@@ -22,6 +22,9 @@ use crate::error::WorldError;
 /// Taille des plages de `positions_into` réparties sur le pool rayon.
 const POSITIONS_CHUNK: usize = 512;
 
+/// Lecteur de positions locales à un instant fixé (voir [`RegionReadView::position_reader`]).
+pub type PositionReader<'a> = Box<dyn Fn(usize) -> Option<[f64; 3]> + Send + Sync + 'a>;
+
 /// Lecture seule d'une région à un instant figé, sans le verrou du monde. `Send + Sync` : le fil de rendu la tient.
 ///
 /// Les noms sont ceux de [`super::RegionPropagator`] (mêmes contrats) ; aucune région n'implémente les deux traits
@@ -43,6 +46,14 @@ pub trait RegionReadView: Send + Sync {
         (0..n_locals)
             .map(|local| self.state(local, t_tdb_s).ok().map(|s| s.position_m))
             .collect()
+    }
+    /// Lecteur d'une position locale à `t_tdb_s` (D94, étape A) : `reader(local)` rend BIT À BIT
+    /// `positions_into(t, n_locals)[local]`, sans lot intermédiaire ni calcul de vitesse, et peut être appelé depuis
+    /// plusieurs fils. `None` : la région n'en offre pas (ou le lot serait refusé) ; l'appelant retombe sur
+    /// [`Self::positions_into`]. Par défaut : `None`.
+    fn position_reader(&self, t_tdb_s: f64, n_locals: usize) -> Option<PositionReader<'_>> {
+        let _ = (t_tdb_s, n_locals);
+        None
     }
     /// Octets qu'occupe la vue elle-même (ce qu'elle copie ; ce qu'elle partage par `Arc` n'est compté qu'une fois
     /// côté propagateur : voir `TestMassReadView::dense_bytes`), ADR-0028 I5.
@@ -214,6 +225,18 @@ impl RegionReadView for NBodyView {
             |i| self.massive_state(i, t_tdb_s),
             |j| self.test_masses.sample_particle(t_tdb_s, j),
         )
+    }
+
+    fn position_reader(&self, t_tdb_s: f64, n_locals: usize) -> Option<PositionReader<'_>> {
+        // Mêmes refus que `local_positions` : le lot entier est illisible.
+        if !t_tdb_s.is_finite() || n_locals != self.locals.len() {
+            return None;
+        }
+        let sampler = self.test_masses.position_sampler(t_tdb_s).ok()?;
+        Some(Box::new(move |local| match self.locals.get(local)? {
+            Local::TestMass(j) => sampler.position(*j).ok(),
+            Local::Massive(i) => self.massive_state(*i, t_tdb_s).ok().map(|s| s.position_m),
+        }))
     }
 
     fn bytes(&self) -> usize {

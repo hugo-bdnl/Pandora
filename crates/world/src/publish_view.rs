@@ -31,12 +31,15 @@ use rayon::prelude::*;
 
 use crate::error::WorldError;
 use crate::frame_state::{FrameState, ObjectSample};
-use crate::region::{RegionPropagator, RegionReadView, invalid};
+use crate::region::{PositionReader, RegionPropagator, RegionReadView, invalid};
 use crate::snapshots::SnapshotStats;
 
 /// Nombre d'objets à partir duquel la lecture est répartie sur le pool rayon global (en deçà, le réveil des fils coûte
 /// plus que le calcul).
 pub(crate) const PARALLEL_MIN_OBJECTS: usize = 2048;
+
+/// Taille des plages de points de la passe unique, réparties sur le pool rayon.
+const DIRECT_CHUNK: usize = 512;
 
 fn model_error(e: ModelError) -> WorldError {
     WorldError::Model(e)
@@ -50,6 +53,8 @@ pub(crate) trait RegionRead {
     fn state(&self, local: usize, t_tdb_s: f64) -> Result<StateVector, WorldError>;
     fn positions_into(&self, t_tdb_s: f64, n_locals: usize) -> Vec<Option<[f64; 3]>>;
     fn model(&self) -> ModelId;
+    /// Lecteur de position locale, une passe et sans lot (D94, étape A) ; `None` : lot habituel.
+    fn position_reader(&self, t_tdb_s: f64, n_locals: usize) -> Option<PositionReader<'_>>;
 }
 
 /// Lecture de la région vivante (sous le verrou du monde).
@@ -65,6 +70,11 @@ impl RegionRead for LiveRead<'_> {
     fn model(&self) -> ModelId {
         self.0.model()
     }
+    /// La région vivante garde le lot : le lecteur direct n'existe que sur les vues (`region/nbody.rs`, hors du
+    /// périmètre de l'étape A).
+    fn position_reader(&self, _t_tdb_s: f64, _n_locals: usize) -> Option<PositionReader<'_>> {
+        None
+    }
 }
 
 /// Lecture de la vue d'une région (sans verrou).
@@ -79,6 +89,9 @@ impl RegionRead for ViewRead<'_> {
     }
     fn model(&self) -> ModelId {
         self.0.model()
+    }
+    fn position_reader(&self, t_tdb_s: f64, n_locals: usize) -> Option<PositionReader<'_>> {
+        self.0.position_reader(t_tdb_s, n_locals)
     }
 }
 
@@ -112,6 +125,40 @@ pub(crate) struct ReadPlan {
     entries: Vec<Entry>,
     /// Nombre d'objets locaux de chaque région (taille du lot de `positions_into`).
     n_locals: Vec<usize>,
+    /// Chemin direct (une passe, sans lot) : seulement si tout objet est localisé, de catégorie connue, point du jeu
+    /// ou corps dessiné.
+    direct: Option<DirectPlan>,
+}
+
+/// Ce que la passe unique lit : les points dans l'ordre de `test_mass_positions`, les corps dans l'ordre de `objects`.
+#[derive(Debug, PartialEq)]
+struct DirectPlan {
+    /// `(rang de la région, indice local)` de chaque point.
+    points: Vec<(u32, u32)>,
+    /// `(indice de l'entrée, rang, indice local)` de chaque corps.
+    bodies: Vec<(usize, usize, usize)>,
+}
+
+impl DirectPlan {
+    fn of(entries: &[Entry]) -> Option<Self> {
+        let (mut points, mut bodies) = (Vec::new(), Vec::new());
+        for (k, entry) in entries.iter().enumerate() {
+            let (rank, local) = entry.located?;
+            match &entry.class {
+                Class::Point => {
+                    points.push((u32::try_from(rank).ok()?, u32::try_from(local).ok()?))
+                }
+                Class::Body(_) => bodies.push((k, rank, local)),
+                Class::CreatedPoint(_) | Class::UnknownCategory(_) => return None,
+            }
+        }
+        Some(Self { points, bodies })
+    }
+
+    fn bytes(&self) -> usize {
+        self.points.capacity() * std::mem::size_of::<(u32, u32)>()
+            + self.bodies.capacity() * std::mem::size_of::<(usize, usize, usize)>()
+    }
 }
 
 fn position_placeholder() -> UniversePos {
@@ -131,7 +178,7 @@ impl ReadPlan {
         n_locals: Vec<usize>,
         creations: impl Fn(ObjectId) -> bool,
     ) -> Self {
-        let entries = store
+        let entries: Vec<Entry> = store
             .iter()
             .map(|object| {
                 let class = match categories.get(&object.category) {
@@ -170,7 +217,12 @@ impl ReadPlan {
                 }
             })
             .collect();
-        Self { entries, n_locals }
+        let direct = DirectPlan::of(&entries);
+        Self {
+            entries,
+            n_locals,
+            direct,
+        }
     }
 
     /// `(rang, local)` de l'objet (recherche dichotomique : les entrées suivent l'ordre du magasin).
@@ -183,6 +235,7 @@ impl ReadPlan {
         std::mem::size_of::<Self>()
             + self.entries.capacity() * std::mem::size_of::<Entry>()
             + self.n_locals.capacity() * std::mem::size_of::<usize>()
+            + self.direct.as_ref().map_or(0, DirectPlan::bytes)
     }
 }
 
@@ -291,6 +344,62 @@ impl<R: RegionRead> Reading<'_, R> {
         self.universe_position(rank, state.position_m)
     }
 
+    /// Passe unique (D94, étape A) : les points sont évalués et convertis directement dans `test_mass_positions`
+    /// (tampon de l'appelant, réécrit en place : aucun lot temporaire), les corps lus en série. Chaque position est
+    /// calculée par la même expression que le lot, donc les mêmes bits. Rend `false`, sans rien garantir de `out`,
+    /// dès qu'un objet est illisible ou qu'une région n'offre pas de lecteur direct : l'appelant refait alors l'image
+    /// par le chemin du lot, qui garde l'ordre des erreurs et les objets omis.
+    fn publish_direct(&self, direct: &DirectPlan, t_tdb_s: f64, out: &mut FrameState) -> bool {
+        let Some(readers) = self
+            .readers
+            .iter()
+            .zip(&self.plan.n_locals)
+            .map(|(reader, n)| reader.position_reader(t_tdb_s, *n))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return false;
+        };
+        let regions = self.regions;
+        let read = |rank: usize, local: usize| -> Option<UniversePos> {
+            let position_m = (readers.get(rank)?)(local)?;
+            regions[rank].universe_position(position_m).ok()
+        };
+        for &(k, rank, local) in &direct.bodies {
+            let (Some(position), Class::Body(sample)) =
+                (read(rank, local), &self.plan.entries[k].class)
+            else {
+                return false;
+            };
+            out.objects.push(ObjectSample {
+                position,
+                ..ObjectSample::clone(sample)
+            });
+        }
+        let points = &direct.points;
+        let slots = &mut out.test_mass_positions;
+        // Réutilisation du tampon : au régime établi, la longueur est déjà bonne et rien n'est réécrit avant la passe.
+        if slots.len() != points.len() {
+            slots.resize(points.len(), position_placeholder());
+        }
+        let fill = |slots: &mut [UniversePos], points: &[(u32, u32)]| {
+            for (slot, &(rank, local)) in slots.iter_mut().zip(points) {
+                match read(rank as usize, local as usize) {
+                    Some(p) => *slot = p,
+                    None => return false,
+                }
+            }
+            true
+        };
+        if points.len() >= PARALLEL_MIN_OBJECTS {
+            slots
+                .par_chunks_mut(DIRECT_CHUNK)
+                .zip(points.par_chunks(DIRECT_CHUNK))
+                .all(|(slots, points)| fill(slots, points))
+        } else {
+            fill(slots, points)
+        }
+    }
+
     /// Échantillonne les polynômes, ne coupe aucun pas : voir `World::publish_reporting`.
     ///
     /// # Errors
@@ -306,6 +415,16 @@ impl<R: RegionRead> Reading<'_, R> {
         out.fidelity_by_region.clear();
         out.fidelity_by_region
             .extend(self.regions.iter().map(|r| (r.id, r.fidelity)));
+        // Sans objet créé, tout lisible : une seule passe (étape A) ; sinon, ou au premier échec, le lot.
+        if self.creations.is_empty()
+            && let Some(direct) = &self.plan.direct
+        {
+            if self.publish_direct(direct, t_tdb_s, out) {
+                return Ok(Vec::new());
+            }
+            out.objects.clear();
+            out.test_mass_positions.clear();
+        }
         let batches = self.region_batches(t_tdb_s);
         let positions = self.converted(&batches);
         // Sans objet créé par un événement, `created_after` ne peut pas être vrai.
