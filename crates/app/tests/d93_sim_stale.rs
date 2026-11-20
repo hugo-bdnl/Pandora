@@ -1,12 +1,12 @@
 //! D93 : la colonne `sim_stale` de `frames.csv` vaut 1 quand l'image affiche un instant différent de l'instant voulu.
-//! Hôte réel (14 corps, sans masses-tests). Le câblage du produit (`product::read_host_frame`, appelé par `fetch_frame`)
+//! Hôte réel (14 corps, sans masses-tests). Le câblage du produit (`product::read_host_frame` et `request_next_frame`, appelés par `next`)
 //! est exercé tel quel, sans fenêtre ni GPU ; seule la ligne du CSV est construite ici, comme `shell::redraw` la
 //! construit à partir de `SourceFrame::stale`.
 
 mod support;
 
 use pandora_app::metrics::{FrameRow, csv_header, frames_csv};
-use pandora_app::product::read_host_frame;
+use pandora_app::product::{read_host_frame, request_next_frame};
 use pandora_world::{FrameState, HostCommand};
 use support::Fixture;
 
@@ -50,36 +50,54 @@ fn the_product_reading_of_the_host_sets_sim_stale_and_the_csv_column() {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
-    // Le monde rattrape l'instant voulu (en pause, sans avance) : première image exacte, colonne à 0.
-    let begun = std::time::Instant::now();
-    let read = loop {
-        let read = read_host_frame(&host);
-        if read.published {
-            break read;
-        }
-        assert!(begun.elapsed().as_secs() < 10, "le monde ne rattrape pas");
-        std::thread::sleep(std::time::Duration::from_millis(1));
-    };
-    assert_eq!(read.frame_state.t_tdb_s, read.wanted_tdb_s);
-    assert!(!read.stale);
-    let csv = frames_csv(&[row_of(&read.frame_state, read.stale, read.clamped)]);
-    assert_eq!(cell(&csv, "sim_stale"), "0");
-
-    // Avance de l'horloge hors de l'hôte impossible en pause : on interroge l'hôte après le monde, comme le fait
-    // `read_host_frame` quand la présentation devance la production (publication à l'instant du monde).
+    // Pipeline d'une image : demande puis récupération, comme `next` (la première image se rabat sur le synchrone).
     let mut frame = FrameState {
         t_tdb_s: 0.0,
         objects: Vec::new(),
         test_mass_positions: Vec::new(),
         fidelity_by_region: Vec::new(),
     };
-    let wanted = read.wanted_tdb_s + 1.0e6;
-    assert!(!host.latest_into(wanted, &mut frame));
+    let begun = std::time::Instant::now();
+    let read = loop {
+        let read = read_host_frame(&host, &mut frame);
+        request_next_frame(&host);
+        if read.published {
+            break read;
+        }
+        assert!(begun.elapsed().as_secs() < 10, "le monde ne rattrape pas");
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    };
     assert_eq!(frame.t_tdb_s, read.wanted_tdb_s);
-    assert!(pandora_app::metrics::is_stale(wanted, frame.t_tdb_s));
-    let late = frames_csv(&[row_of(&frame, true, false)]);
+    assert!(!read.stale);
+    let csv = frames_csv(&[row_of(&frame, read.stale, read.clamped)]);
+    assert_eq!(cell(&csv, "sim_stale"), "0");
+
+    // Image suivante identique (pause) : tampon réutilisé, toujours exacte, colonne à 0.
+    let again = read_host_frame(&host, &mut frame);
+    assert!(!again.stale);
+    assert_eq!(frame.t_tdb_s, again.wanted_tdb_s);
+
+    // Cas `sim_stale = 1` : la demande devance le monde (instant voulu postérieur à ce que le monde a produit, en
+    // pause) ; `take_frame` rend l'image du monde courant, `exact` faux, l'instant affiché diffère du voulu.
+    request_next_frame(&host);
+    let _ = read_host_frame(&host, &mut frame);
+    let ahead = read.wanted_tdb_s + 1.0e6;
+    host.request_frame(ahead, false);
+    let stale = read_host_frame(&host, &mut frame);
+    assert!(!stale.published);
+    assert!(stale.stale);
+    assert_eq!(stale.wanted_tdb_s, ahead);
+    assert_eq!(frame.t_tdb_s, read.wanted_tdb_s);
+    let late = frames_csv(&[row_of(&frame, stale.stale, stale.clamped)]);
     assert_eq!(cell(&late, "sim_stale"), "1");
     assert_eq!(cell(&late, "sim_clamped"), "0");
+
+    // `sim_clamped` suit la demande : l'instant borné par l'hôte est reporté tel quel.
+    host.request_frame(ahead, true);
+    let clamped = read_host_frame(&host, &mut frame);
+    assert!(clamped.clamped);
+    let row = frames_csv(&[row_of(&frame, clamped.stale, clamped.clamped)]);
+    assert_eq!(cell(&row, "sim_clamped"), "1");
 
     host.stop().expect("arrêt");
 }
