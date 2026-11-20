@@ -10,6 +10,7 @@
 //! - D94 (ADR-0028) : les trois premiers tests passent aussi par `PublishView` (`World::publication_view`) : mêmes
 //!   empreintes `GOLDEN`, mêmes lectures objet par objet, même cas avec objet créé. Le monde et la vue ne partagent que
 //!   le code de lecture (`publish_view.rs`), pas les données copiées.
+//! - `d94_host_pipeline` (ignoré) : banc de `request_frame` / `take_frame` (amendement 1 d'ADR-0028, étape B), voir son doc.
 //! - `d93_publish_cost` (ignoré) : médiane et p99 de `publish_reporting`, profil release :
 //!   `cargo nextest run -p pandora-world --release --locked --run-ignored ignored-only -E 'test(d93_publish_cost)' --no-capture`
 
@@ -359,6 +360,196 @@ fn d93_host_presenter() {
     println!(
         "D94_HOST_VIEWS retirées_max={} retirées_fin={} octets_copiés_par_vue={} octets_partagés_par_vue={}",
         d.retired_peak, d.retired_now, d.view_bytes, d.view_shared_bytes
+    );
+    host.stop().expect("arrêt");
+}
+
+/// Hôte réel avec le jeu complet (banc « en situation »).
+fn full_host() -> pandora_world::HostHandle {
+    let (root, ds) = real();
+    let index = load_index_of(&root, &ds.sources, TestMassSet::Full).expect("jeu complet");
+    let build = SolarBuild {
+        root: &root,
+        ds: &ds,
+        test_masses: Some(Arc::new(index)),
+        origin: solar_system_origin(),
+        cfg: WorldConfig {
+            snapshot_policy: SnapshotPolicy::default(),
+            threads: std::thread::available_parallelism().map_or(1, usize::from),
+        },
+    };
+    let registries = Arc::new(pandora_content::builtin().expect("registres livrés"));
+    let world = World::new_solar(registries, &build, T0_TDB_S, &mut |_| {}).expect("monde");
+    pandora_world::host::spawn(world, root.clone(), Arc::new(ds)).expect("hôte")
+}
+
+/// Travail de calcul pur de `n` tours : modèle du travail du fil de rendu (préparation, encodage), pour mesurer ce que
+/// l'échantillonnage concurrent lui prend (R4, ADR-0028 amendement 1).
+fn spin_work(n: u64) -> u64 {
+    let mut x = 1_u64;
+    for i in 0..n {
+        x = x.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(i);
+    }
+    std::hint::black_box(x)
+}
+
+/// Nombre de tours de `spin_work` qui durent `target_ms` sur une machine au repos.
+fn calibrate_spin(target_ms: f64) -> u64 {
+    let probe = 2_000_000_u64;
+    let (median, _, _) = timed_ms(50, || {
+        spin_work(probe);
+    });
+    ((probe as f64) * target_ms / median) as u64
+}
+
+fn env_f64(name: &str, default: f64) -> f64 {
+    std::env::var(name)
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
+}
+
+fn percentile(sorted: &[f64], p: usize) -> f64 {
+    sorted[(sorted.len().saturating_sub(1) * p / 100).min(sorted.len() - 1)]
+}
+
+/// Banc du pipeline d'une image (ADR-0028 amendement 1, option 4a, étape B) : hôte réel, jeu complet, présentation à
+/// 165 Hz. Chaque image : `take_frame` (chronométré) ; travail de préparation jusqu'à `PANDORA_D94_REQUEST_AFTER_MS`
+/// après le début de l'image (défaut 2,06 ms, soit une demande environ 4 ms avant la récupération) ; lecture de
+/// l'horloge et `request_frame` ; travail d'encodage de `PANDORA_D94_ENCODE_MS` (défaut 1,0 ms) pendant que le fil
+/// d'échantillonnage travaille (mesure de R4 : durée de ce travail, comparée à celle sans échantillonnage) ; attente du
+/// prochain top. Réglages : `PANDORA_D93_YEARS_PER_S`, `PANDORA_D94_WARMUP_S`, `PANDORA_D94_WINDOW_S`,
+/// `PANDORA_D94_BASELINE_S` (0 : sans référence R4). Seuils (ADR) : `take_frame` <= 0,05 ms en médiane, <= 2 % d'images en retard à 1 an/s.
+#[test]
+#[ignore = "mesure : profil release, voir l'en-tête"]
+fn d94_host_pipeline() {
+    use pandora_sim::constants::JULIAN_YEAR_S;
+    use pandora_world::host::HostCommand;
+    let host = full_host();
+    let years_per_s = env_f64("PANDORA_D93_YEARS_PER_S", 1.0);
+    let request_after =
+        std::time::Duration::from_secs_f64(env_f64("PANDORA_D94_REQUEST_AFTER_MS", 2.06) / 1000.0);
+    let encode_ms = env_f64("PANDORA_D94_ENCODE_MS", 1.0);
+    let spin = calibrate_spin(encode_ms.max(0.01));
+    // La plage de l'horloge finit en 2076 (50 ans après T0) : à 5 ans/s, fenêtre courte et sans référence R4.
+    let warmup_s = env_f64("PANDORA_D94_WARMUP_S", HOST_WARMUP_S);
+    let window_s = env_f64("PANDORA_D94_WINDOW_S", HOST_WINDOW_S);
+    let baseline_s = env_f64("PANDORA_D94_BASELINE_S", 3.0);
+    host.send(HostCommand::SetWarp(years_per_s * JULIAN_YEAR_S))
+        .expect("facteur");
+    let period = std::time::Duration::from_secs_f64(1.0 / PRESENT_HZ);
+    // Référence de R4 : le même travail à la même cadence, physique en marche (facteur réglé), sans échantillonnage.
+    let mut baseline_ms = Vec::new();
+    let baseline_started = Instant::now();
+    let mut baseline_tick = baseline_started;
+    while baseline_started.elapsed().as_secs_f64() < warmup_s + baseline_s {
+        while Instant::now() < baseline_tick {
+            std::thread::sleep(std::time::Duration::from_micros(100));
+        }
+        baseline_tick += period;
+        let enc = Instant::now();
+        spin_work(spin);
+        if baseline_started.elapsed().as_secs_f64() >= warmup_s {
+            baseline_ms.push(enc.elapsed().as_secs_f64() * 1000.0);
+        }
+    }
+    baseline_ms.sort_by(f64::total_cmp);
+    let spin_alone_ms = if baseline_ms.is_empty() {
+        f64::NAN
+    } else {
+        percentile(&baseline_ms, 50)
+    };
+    let mut frame = empty_frame();
+    let started = Instant::now();
+    let mut next_tick = started;
+    let (mut take_ms, mut compute_ms, mut encode_loaded_ms) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut late_take_ms, mut stale, mut late, mut frames) =
+        (Vec::new(), 0_usize, 0_usize, 0_usize);
+    let mut t_begin = None;
+    let mut shown: Vec<f64> = Vec::new();
+    let mut requested = false;
+    while started.elapsed().as_secs_f64() < warmup_s + window_s {
+        while Instant::now() < next_tick {
+            std::thread::sleep(std::time::Duration::from_micros(100));
+        }
+        let tick = Instant::now();
+        next_tick += period;
+        let begun = Instant::now();
+        let info = host.take_frame(&mut frame);
+        let spent_ms = begun.elapsed().as_secs_f64() * 1000.0;
+        let measuring = started.elapsed().as_secs_f64() >= warmup_s;
+        if measuring {
+            t_begin.get_or_insert((Instant::now(), info.wanted_tdb_s));
+            frames += 1;
+            take_ms.push(spent_ms);
+            if info.late {
+                late += 1;
+                late_take_ms.push(spent_ms);
+            }
+            stale += usize::from(!info.exact || frame.t_tdb_s != info.wanted_tdb_s);
+            shown.push(frame.t_tdb_s);
+            if requested {
+                compute_ms.push(host.sampler_last_compute_us() as f64 / 1000.0);
+            }
+        }
+        // Préparation (fil de rendu actif), puis la demande de l'image suivante.
+        while tick.elapsed() < request_after {
+            std::hint::spin_loop();
+        }
+        let (t_wanted, clamped) = host.present_tdb_s();
+        host.request_frame(t_wanted, clamped);
+        requested = true;
+        // Encodage pendant que le fil d'échantillonnage travaille.
+        let enc = Instant::now();
+        spin_work(spin);
+        if measuring {
+            encode_loaded_ms.push(enc.elapsed().as_secs_f64() * 1000.0);
+        }
+    }
+    let (t0_wall, t0_sim) = t_begin.expect("fenêtre");
+    let wall_s = t0_wall.elapsed().as_secs_f64();
+    let t1_sim = host.present_tdb_s().0;
+    take_ms.sort_by(f64::total_cmp);
+    compute_ms.sort_by(f64::total_cmp);
+    encode_loaded_ms.sort_by(f64::total_cmp);
+    late_take_ms.sort_by(f64::total_cmp);
+    println!(
+        "D94_PIPELINE warp_an_par_s={years_per_s} images={frames} take_median_ms={:.4} take_p90_ms={:.4} take_p99_ms={:.4} retard={} ({:.2} %) retard_attente_median_ms={:.3} perimees={} ({:.2} %) debit_an_par_s={:.3}",
+        percentile(&take_ms, 50),
+        percentile(&take_ms, 90),
+        percentile(&take_ms, 99),
+        late,
+        100.0 * late as f64 / frames as f64,
+        late_take_ms
+            .get(late_take_ms.len() / 2)
+            .copied()
+            .unwrap_or(0.0),
+        stale,
+        100.0 * stale as f64 / frames as f64,
+        (t1_sim - t0_sim) / JULIAN_YEAR_S / wall_s
+    );
+    println!(
+        "D94_PIPELINE_SAMPLER calcul_median_ms={:.3} calcul_p90_ms={:.3} calcul_p99_ms={:.3} calcul_max_ms={:.3}",
+        percentile(&compute_ms, 50),
+        percentile(&compute_ms, 90),
+        percentile(&compute_ms, 99),
+        percentile(&compute_ms, 100)
+    );
+    println!(
+        "D94_PIPELINE_R4 encodage_cadence_sans_echantillonnage_median_ms={spin_alone_ms:.3} p99_ms={:.3} encodage_avec_echantillonnage_median_ms={:.3} p99_ms={:.3} rapport_median={:.3}",
+        if baseline_ms.is_empty() {
+            f64::NAN
+        } else {
+            percentile(&baseline_ms, 99)
+        },
+        percentile(&encode_loaded_ms, 50),
+        percentile(&encode_loaded_ms, 99),
+        percentile(&encode_loaded_ms, 50) / spin_alone_ms
+    );
+    let recoils = shown.windows(2).filter(|w| w[1] < w[0]).count();
+    println!(
+        "D94_PIPELINE_SMOOTH reculs={recoils} calculs={}",
+        host.sampler_computations()
     );
     host.stop().expect("arrêt");
 }

@@ -27,7 +27,7 @@ pub use classify::EventClass;
 pub use error::{FidelityRefusal, WorldError};
 pub use event_status::{EventStatus, JumpLoss, MASSIVE_UNSUPPORTED_KEY, ReplaySlice, SkipReason};
 pub use frame_state::{FrameState, ObjectSample};
-pub use host::{HostCommand, HostHandle, HostNotice, ViewDiagnostics, spawn};
+pub use host::{HostCommand, HostHandle, HostNotice, TakenFrame, ViewDiagnostics, spawn};
 pub use publish_view::PublishView;
 pub use region::{
     AnalyticRegion, ContactResolution, FrozenRegion, NBodyRegion, NBodySnapshot, Occurrence,

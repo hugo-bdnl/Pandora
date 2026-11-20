@@ -188,3 +188,36 @@ Mesures `d93_publish_cost` (release, boucle serrée, 400 appels, tampon `FrameSt
 Bits : `GOLDEN` de `d93_publish_state.rs` inchangées (monde et vue), `d94_publish_view` vert,
 `eval_record_position` testé contre `eval_record` (2000 enregistrements, bits égaux). Le chemin direct ne sert que sans
 objet créé, tout localisé et lisible, sur les vues N-corps ; sinon le lot garde l'ordre des erreurs et les objets omis.
+
+## Étape B de l'amendement 1 (pipeline d'une image : `request_frame` / `take_frame`, fil `pandora-sampler`)
+
+Date : 2026-11-20. Banc `d94_host_pipeline` (`crates/world/tests/d93_publish_state.rs`), release, jeu complet, hôte réel,
+présentation à 165 Hz (6,06 ms), 3 s de chauffe puis 20 s (3301 images). Par image : `take_frame` (chronométré), travail
+de préparation jusqu'à 2,06 ms après le début de l'image, lecture de l'horloge et `request_frame` (soit environ 4 ms
+avant la récupération suivante), travail d'encodage de 1,0 ms (calcul pur) pendant que le fil d'échantillonnage travaille.
+
+```
+cargo nextest run -p pandora-world --release --locked --run-ignored ignored-only -E 'test(d94_host_pipeline)' --no-capture
+PANDORA_D93_YEARS_PER_S=5 PANDORA_D94_WARMUP_S=1 PANDORA_D94_WINDOW_S=7 PANDORA_D94_BASELINE_S=0 cargo nextest run ... # 5 ans/s
+```
+
+| Grandeur | Seuil | 1 an/s, 3 runs | 5 ans/s (fenêtre de 7 s) |
+|---|---|---|---|
+| `take_frame`, médiane | <= 0,05 ms | **0,0006 / 0,0006 / 0,0006 ms** | 0,0003 ms |
+| `take_frame`, p99 | | 0,0015 / 0,0015 / 0,0014 ms | 0,32 ms (images en retard) |
+| images en retard (le fil de rendu a attendu) | <= 2 % | **0,39 / 0,39 / 0,61 %** (13 / 13 / 20 images) | 2,34 % |
+| attente médiane des images en retard | | 0,18 / 0,21 / 0,21 ms | 0,32 ms |
+| calcul du fil d'échantillonnage, médiane / p90 / p99 / max | | 0,335 / 0,42 / 1,52 à 1,59 / 5,2 à 5,6 ms | 0,36 / 1,07 / 4,5 / 5,6 ms |
+| images périmées (`sim_stale`) | 0 % | 0 / 0 / 0 % | 100 % (physique limitée à 1,8 ans/s, comme avant : l'horloge devance le monde) |
+| reculs de l'instant affiché | 0 | 0 / 0 / 0 | 0 |
+| débit présenté | >= 0,999 an/s | 1,000 / 1,000 / 1,000 an/s | 5,001 an/s |
+
+R4 (le fil d'échantillonnage préempte-t-il le fil de rendu ?) : durée du travail de 1,0 ms du fil de rendu à la cadence,
+avec et sans échantillonnage concurrent (physique en marche dans les deux cas), à 1 an/s : médiane 0,797 / 0,794 / 0,776
+ms sans, 0,763 / 0,746 / 0,738 ms avec (rapport 0,94 à 0,96) ; p99 0,89 à 0,98 ms sans, 1,11 à 1,13 ms avec. Aucune
+inflation de la médiane ; une queue un peu plus épaisse (+0,15 ms au p99, non attribuable avec ce banc : il n'y a pas de
+GPU ni de pilote). À 5 ans/s : médiane 0,73 ms avec (référence 0,70 ms mesurée dans un run antérieur), p99 1,73 ms.
+Pas de pool borné adopté : la décision revient à la trace Tracy du produit (`ca80-tracy`, étape D).
+
+Comparaison : coût du fil de rendu avant (`latest_into`, médiane 0,31 à 0,33 ms, p99 1,5 ms) et après (`take_frame`,
+0,0006 ms, p99 0,0015 ms) ; l'échantillonnage (0,335 ms) se fait pendant l'attente de synchronisation.

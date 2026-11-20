@@ -11,6 +11,11 @@
 //! `PRESENTER_PATIENCE` ne servent plus. Les vues retirées restent dans `Worker::retired` jusqu'à ce que plus personne ne
 //! les tienne : c'est le fil de simulation qui les libère, jamais le fil de rendu.
 //!
+//! Amendement 1 d'ADR-0028 (D95, pipeline d'une image) : `request_frame` (fin de l'image N) demande l'image de l'instant
+//! d'horloge voulu ; le fil `pandora-sampler` (`host/sampler.rs`) l'échantillonne sur la vue courante pendant l'attente de
+//! synchronisation ; `take_frame` (début de l'image N+1) la récupère par échange de tampons. Mêmes bits que `latest_into`.
+//! `latest_into` reste le chemin synchrone (repli, tests, bancs).
+//!
 //! Sans vue (un monde dont une région n'a pas de `RegionPropagator::read_view`, doublures de test), le chemin d'avant
 //! D94 est gardé : la présentation échantillonne avec `try_lock` et, verrou pris, attend au plus `PRESENTER_PATIENCE`
 //! puis reçoit la dernière image publiée par le fil de simulation.
@@ -25,8 +30,11 @@
 //! par la cible (ADR-0009).
 
 mod events;
+mod sampler;
 mod save;
 mod scenario;
+
+pub use sampler::TakenFrame;
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
@@ -215,6 +223,8 @@ struct Shared {
     /// Dernière vue de publication (D94), prise sous le verrou du monde ; `None` : le monde n'a pas de vue (doublures).
     /// Verrou tenu le temps d'un clone d'`Arc` ou d'un remplacement.
     view: Mutex<Option<Arc<PublishView>>>,
+    /// Créneau du fil `pandora-sampler` (amendement 1 d'ADR-0028) : demande, résultat et tampon échangé.
+    sampler: sampler::Slot,
     cache: Mutex<Cache>,
     /// Vue du journal et des statuts (A-23), publiée à chaque changement ; verrou distinct du cache de l'image, que
     /// `refresh` garde le temps d'un échantillonnage : `events()` ne l'attend donc jamais.
@@ -246,6 +256,8 @@ pub struct HostHandle {
     commands: Sender<HostCommand>,
     shared: Arc<Shared>,
     join: Option<JoinHandle<()>>,
+    /// Fil d'échantillonnage (`request_frame` / `take_frame`), joint à l'arrêt de l'hôte.
+    sampler_join: Option<JoinHandle<()>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -404,6 +416,7 @@ pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandl
         view_bytes: AtomicUsize::new(0),
         view_shared_bytes: AtomicUsize::new(0),
         view: Mutex::new(view),
+        sampler: sampler::Slot::new(),
         earliest_bits: AtomicU64::new(world.anchor_tdb_s().to_bits()),
         present_bits: AtomicU64::new(t0.to_bits()),
         world: Mutex::new(world),
@@ -439,11 +452,15 @@ pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandl
         .name("pandora-host".into())
         .spawn(move || worker.run(&receiver))
         .map_err(|_| WorldError::Channel)?;
-    Ok(HostHandle {
+    let mut host = HostHandle {
         commands,
         shared,
         join: Some(join),
-    })
+        sampler_join: None,
+    };
+    // Sur échec, `host` est abandonné : son `Drop` arrête et joint le fil de simulation.
+    host.sampler_join = Some(sampler::spawn_sampler(&host.shared)?);
+    Ok(host)
 }
 
 impl HostHandle {
@@ -623,11 +640,17 @@ impl HostHandle {
     /// Sans effet si le fil est déjà arrêté.
     pub fn shutdown(&mut self) -> Result<(), WorldError> {
         self.shared.stop.store(true, Ordering::Release);
+        self.shared.sampler.stop();
         let _ = self.commands.send(HostCommand::Shutdown);
-        match self.join.take() {
+        let sampler = match self.sampler_join.take() {
             Some(join) => join.join().map_err(|_| WorldError::Channel),
             None => Ok(()),
-        }
+        };
+        let host = match self.join.take() {
+            Some(join) => join.join().map_err(|_| WorldError::Channel),
+            None => Ok(()),
+        };
+        host.and(sampler)
     }
 }
 
