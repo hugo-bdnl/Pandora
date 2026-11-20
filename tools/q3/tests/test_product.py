@@ -96,8 +96,8 @@ class ProductTest(unittest.TestCase):
         self.assertEqual(product.ca84_product_checks([a_pass(cpu=2.1)] * 3)[0].status, FAIL)
 
     def test_ca84_path_above_1_2_b_is_an_alert_not_a_fail(self):
-        self.assertEqual(product.ca84_path_check([a_pass(cpu=0.18)]).status, PASS)    # 1,2 x 0,156 = 0,1872
-        self.assertEqual(product.ca84_path_check([a_pass(cpu=0.20)]).status, ALERT)
+        self.assertEqual(product.ca84_path_check([a_pass(cpu=0.44)]).status, PASS)    # 1,2 x 0,369 = 0,4428
+        self.assertEqual(product.ca84_path_check([a_pass(cpu=0.45)]).status, ALERT)
 
     def test_decades_are_merged_by_median_and_a_missing_decade_fails(self):
         def row(ms, n=500):

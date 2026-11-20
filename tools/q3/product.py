@@ -19,7 +19,8 @@ WARMUP_S = 10.0                       # spec 002 § 7.1 : 10 s de chauffe exclue
 MIN_WINDOW_S = 60.0                   # CA-80 : 60 s de scène de référence
 FRAME_LIMIT_MS = 25.0                 # ENF-20 : aucune frame > 25 ms imputable à la physique
 RATE_MIN_YEARS_PER_S = 0.999          # ENF-05 : >= 1 an/s ; 0,1 % de marge d'arrondi des bornes de la fenêtre
-BASE_B_MS = 0.156                     # § 5.2 : base B (T-E1, measurements/t-e1/official/summary.md)
+BASE_B_MS = 0.369                     # § 5.2 : base B, mise à jour 2026-11-20 (hausse R2 justifiée, D30b) :
+                                      # measurements/q3/official-n3-6110994/attribution.md ; T-E1 : 0,156 ms
 PRODUCT_DECADE_LOW, PRODUCT_DECADE_HIGH = 8, 16   # CA-85 : 10^8 m jusqu'à 10^5 au = 1,5e16 m (EF-09b), limite du produit
 LAB_DECADE_HIGH = 25                  # `lab path` parcourt [10^0 ; 10^26[ ; la décade 10^26 n'est pas parcourue (décision T-E1)
 RANGE_MIN_TDB_S, RANGE_MAX_TDB_S = -757_425_600.0, 2_429_870_400.0   # plage D42 : 1976-01-01 à 2076-12-31 (crates/data/src/initial.rs, world/src/time.rs)

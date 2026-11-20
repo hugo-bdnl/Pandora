@@ -1,0 +1,110 @@
+{
+  "checks": [
+    {
+      "ca": "CA-80",
+      "name": "[passe 1] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-80",
+      "name": "[passe 1] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 1] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-80",
+      "name": "trace Tracy conservée",
+      "status": "PASS",
+      "measured": "3.7 Mo",
+      "threshold": "> 0",
+      "tol": "",
+      "detail": "raw\\ca80-tracy\\scene.tracy",
+      "data": {}
+    },
+    {
+      "ca": "CA-80",
+      "name": "[tracy] [passe 1] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "6110994ca52b4b41cd172912912aa81185af010e",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-80",
+      "name": "[tracy] [passe 1] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=True",
+      "threshold": "profiling=True",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-80",
+      "name": "[tracy] [passe 1] jeu de masses-tests",
+      "status": "PASS",
+      "measured": "Full",
+      "threshold": "Full",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-80",
+      "name": "[tracy] commit du binaire profiling",
+      "status": "PASS",
+      "measured": "6110994ca52b",
+      "threshold": "= HEAD 6110994ca52b",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-80",
+      "name": "[tracy] frames > 25 ms",
+      "status": "PASS",
+      "measured": "0",
+      "threshold": "0",
+      "tol": "ENF-20",
+      "detail": "aucune frame longue : rien à imputer à la physique",
+      "data": {}
+    },
+    {
+      "ca": "CA-80",
+      "name": "[tracy] fps médian avec profilage (consigné)",
+      "status": "INFO",
+      "measured": "165.0 (sans profilage : 164.9)",
+      "threshold": "consigné",
+      "tol": "ADR-0017 pt 6",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "ca80-tracy",
+  "perf": {
+    "commit": "6110994ca52b4b41cd172912912aa81185af010e",
+    "official": true
+  }
+}

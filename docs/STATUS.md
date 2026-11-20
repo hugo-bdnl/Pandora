@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-20 (D94 et D95 faits, revus ; campagne officielle n° 3 à lancer par l'owner)_
+_Mis à jour : 2026-11-20 (campagne Q3 officielle n° 3 analysée : tous les CA PASS sauf CA-83 consigné)_
 
 ## Phase
 
@@ -26,24 +26,24 @@ A0, A1, Q0, L0, R0 ; P1 à P8 ; T-E1 à T-E4b ; R1, R2 ; Q4 ; CA-26 ; U1, U2.
 - **D94 / D95** (ADR-0028 et amendement 1 : vue de publication hors du verrou du monde, plan de lecture, écriture
   directe, fil `pandora-sampler`, pipeline d'une image), 2026-11-20. Revue `reviewer` fusionnable, 5 mineurs corrigés.
   Répétition : CA-84 1,744 ms (p99 2,6), `sim_stale` 0 %, 165 i/s, 1,000 an/s. Preuves : `measurements/d93/`.
-- Q3 campagne n° 2 (`measurements/q3/official-n2-f4a984d/`) ; j12 corrigé (course du test).
+- **Q3** campagne officielle n° 3 sur `6110994` (`measurements/q3/official-n3-6110994/`) : CA-80, 81, 82, 84 (produit
+  1,609 ms), 85, 76, 72, 03 PASS ; CA-83 consigné. ALERT tranchées dans `attribution.md` (frames longues hors physique ;
+  B du `lab path` portée à 0,369 ms, hausse R2 justifiée D30b).
 - Barrière 1921/1921, clippy ×2, fmt, outils 372.
 
 ## En cours
 
-- **Q3** : campagne officielle n° 3 complète sur le commit final, à lancer par l'owner (machine au repos, ~40 min).
-  Commits `wip:` de D94 à écraser à la clôture.
+- Commits `wip:` de D94 à écraser à la clôture.
 - **CA-61** : banc B4 tenu (D92), contrôle à l'œil en D1. CA-86 démo depuis le portable en D1.
 
 ## Prochains lots
 
-- Analyse de la campagne n° 3 ; B du `lab path` à remettre à jour (D30b, ALERT 0,422 contre 0,156 ms en n° 2).
 - D1 : démos owner (CA-71 vol, CA-75 réseau coupé, CA-86 portable, contrôle des textures, captures EF-13).
 - Clôture E1.1, fusion dans `main` (feu vert owner, commit écrasé).
 
 ## En attente owner
 
-Lancer la campagne n° 3.
+Jouer les démos D1 (liste ci-dessus), puis feu vert de clôture et de fusion d'E1.1.
 
 ## Suivis
 
