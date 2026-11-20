@@ -221,3 +221,8 @@ Pas de pool borné adopté : la décision revient à la trace Tracy du produit (
 
 Comparaison : coût du fil de rendu avant (`latest_into`, médiane 0,31 à 0,33 ms, p99 1,5 ms) et après (`take_frame`,
 0,0006 ms, p99 0,0015 ms) ; l'échantillonnage (0,335 ms) se fait pendant l'attente de synchronisation.
+
+## Revue D94/D95, cinq constats mineurs corrigés (2026-11-20)
+
+- `d93_publish_cost` (release) : `World::publish` 0,265 ms (p99 0,410), `PublishView::publish` 0,130 ms (p99 0,237), construction d'une vue 0,060 ms ; le tampon des points n'est plus vidé avant la passe directe (aucune réécriture série de 10^4 valeurs), bits inchangés.
+- `d94_host_pipeline` à 1 an/s (1 run) : `take_frame` médiane 0,0008 ms (p99 0,0017), images en retard 20 / 3301 (0,61 %), périmées 0 %, reculs 0, débit 1,000 an/s ; calcul du fil d'échantillonnage médiane 0,313 ms (p99 1,57). Sans régression par rapport à l'étape B.

@@ -804,16 +804,19 @@ impl Worker {
                 // Un événement massif vide l'anneau, tout comme un contact qui disparaît à la coupe (sans événement) :
                 // l'horloge de simulation, si elle est en retard sur le premier instant lisible, y est ramenée (saut de
                 // 32 j au plus, ADR-0022 « Effets », C15 du plan P6) ; sans cela la présentation ne lit plus rien.
-                if let Some(earliest) = world.earliest_readable_tdb_s()
-                    && wanted_tdb_s < earliest
-                {
-                    let wall_s = self.wall_s();
-                    self.set_clock(self.clock.jumped_to(wall_s, earliest));
-                }
+                let resume_at = world
+                    .earliest_readable_tdb_s()
+                    .filter(|earliest| wanted_tdb_s < *earliest);
                 // La vue du journal et la vue de publication d'abord : une notice annoncée ne doit jamais précéder le
                 // statut ni l'état qu'elle décrit (l'interface les lit dès qu'elle voit la notice).
                 self.publish_events(&world);
                 let viewed = self.publish_view(&world);
+                // L'horloge après la vue : une image demandée entre les deux n'échantillonnerait pas l'ancienne vue au
+                // nouvel instant.
+                if let Some(earliest) = resume_at {
+                    let wall_s = self.wall_s();
+                    self.set_clock(self.clock.jumped_to(wall_s, earliest));
+                }
                 self.announce(&report);
                 viewed
             }
@@ -952,6 +955,8 @@ impl Worker {
             .map(|dropped| (t_tdb_s, dropped));
         match result {
             Ok((t, dropped)) => {
+                // Vue d'abord, horloge ensuite, notice en dernier : chacune ne doit décrire que ce qui est déjà publié.
+                self.refresh(&world);
                 let wall_s = self.wall_s();
                 self.set_clock(self.clock.jumped_to(wall_s, t));
                 self.halted = false;
@@ -970,9 +975,12 @@ impl Worker {
                         args,
                     });
                 }
+            }
+            Err(e) => {
+                // Le monde a pu changer avant l'échec : la vue publiée doit le suivre.
+                self.reject(&e);
                 self.refresh(&world);
             }
-            Err(e) => self.reject(&e),
         }
         if announce {
             self.push(HostNotice::Progress {
@@ -999,12 +1007,16 @@ impl Worker {
         match result {
             Ok(()) => {
                 world.record_replay_wall_s(replay_s);
+                self.refresh(&world);
                 let wall_s = self.wall_s();
                 self.set_clock(self.clock.jumped_to(wall_s, t_tdb_s));
                 self.halted = false;
+            }
+            Err(e) => {
+                // Le retour arrière raté ramène le monde en S, pas en W : la vue publiée doit le suivre.
+                self.reject(&e);
                 self.refresh(&world);
             }
-            Err(e) => self.reject(&e),
         }
         self.push(HostNotice::Progress {
             replay_fraction: 1.0,

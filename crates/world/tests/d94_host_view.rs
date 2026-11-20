@@ -5,6 +5,7 @@
 //! | `the_presenter_reads_the_published_view_and_never_falls_back_to_the_stale_image` | à 128 j/s, toutes les images sont à l'instant voulu et l'instant affiché ne recule jamais |
 //! | `a_created_object_is_visible_in_the_next_view_and_the_view_matches_the_world` | un événement appliqué est visible dans la vue suivante, égale au monde |
 //! | `a_rewind_and_a_jump_publish_their_view_before_the_lock_is_released` | retour arrière et saut : la vue suivante est celle du monde d'après |
+//! | `a_jump_notice_never_precedes_the_view_and_the_clock_it_describes` | la notice de saut confirmé arrive après la vue et l'horloge : l'image demandée à l'instant du saut est exacte dès la notice |
 //! | `retired_views_are_freed_by_the_worker` | les vues retirées sont libérées par le `Worker` ; aucune n'est tenue à l'arrêt de la production |
 //! | `the_presenter_does_not_wait_for_a_long_operation_under_the_world_lock` | une opération longue sous le verrou ne retient pas `latest_into` |
 
@@ -193,6 +194,29 @@ fn a_rewind_and_a_jump_publish_their_view_before_the_lock_is_released() {
     );
     assert_eq!(frame.t_tdb_s, jump);
     assert!(t0() < jump);
+    host.stop().unwrap();
+}
+
+#[test]
+fn a_jump_notice_never_precedes_the_view_and_the_clock_it_describes() {
+    let fx = Fixture::load();
+    let mut w = new_world(&fx, 2, default_policy());
+    let tm = tm_ids(&w);
+    w.submit(kind("modify-body"), t(0.5), modify_state(tm[0], 0.0))
+        .unwrap();
+    w.advance_to(t(1.0)).unwrap();
+    let host = start(w);
+    settled_pause(&host);
+    let target = t(300.0);
+    host.send(HostCommand::JumpConfirmed(target)).unwrap();
+    let mut seen = Vec::new();
+    wait_notice(&host, &mut seen, |n| matches!(n, HostNotice::Notice { .. }));
+    // Dès la notice : la vue, l'horloge et la borne basse sont celles du saut (pas d'attente supplémentaire).
+    let mut frame = support::empty_frame();
+    assert!(host.latest_into(target, &mut frame), "vue du saut publiée");
+    assert_eq!(frame.t_tdb_s, target);
+    assert_eq!(host.earliest_tdb_s(), target);
+    assert_eq!(host.present_tdb_s().0, target, "horloge déjà au saut");
     host.stop().unwrap();
 }
 

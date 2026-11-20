@@ -154,10 +154,11 @@ impl Worker {
         if replays {
             world.record_replay_wall_s(begun.elapsed().as_secs_f64());
         }
-        self.announce(report);
+        // La vue avant la notice qui la décrit.
         if replays {
             self.refresh(world);
         }
+        self.announce(report);
     }
 
     /// Reprise à l'heure murale de la fin : date présentée d'avant, relevée au premier instant lisible du monde si un

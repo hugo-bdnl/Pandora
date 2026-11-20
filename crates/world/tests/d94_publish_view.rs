@@ -11,6 +11,7 @@
 //! | `a_world_with_a_region_without_a_view_has_no_publication_view` | doublures de test : `None` |
 //! | `a_view_reports_its_memory` | I5 |
 //! | `views_are_send_and_sync` | I4 |
+//! | `a_steady_state_frame_reuses_its_buffer_and_keeps_the_bits` | D94 : tampon des points non réalloué ni redimensionné au régime établi, bits égaux au monde |
 
 mod p5a_common;
 mod support;
@@ -391,4 +392,29 @@ fn views_are_send_and_sync() {
     fn is<T: Send + Sync + 'static>() {}
     is::<PublishView>();
     is::<Arc<PublishView>>();
+}
+
+#[test]
+fn a_steady_state_frame_reuses_its_buffer_and_keeps_the_bits() {
+    let fx = Fixture::load();
+    let mut w = new_world(&fx, 2, default_policy());
+    w.advance_to(t(40.0)).unwrap();
+    let v = w.publication_view().expect("vue");
+    let mut frame = empty_frame();
+    v.publish(t(10.0), &mut frame).unwrap();
+    let (ptr, cap, len) = (
+        frame.test_mass_positions.as_ptr(),
+        frame.test_mass_positions.capacity(),
+        frame.test_mass_positions.len(),
+    );
+    assert!(len > 0);
+    for instant in [t(11.0), t(25.0), t(10.0)] {
+        v.publish(instant, &mut frame).unwrap();
+        assert_eq!(frame.test_mass_positions.as_ptr(), ptr, "tampon réutilisé");
+        assert_eq!(frame.test_mass_positions.capacity(), cap);
+        assert_eq!(frame.test_mass_positions.len(), len);
+        let mut expected = empty_frame();
+        w.publish(instant, &mut expected).unwrap();
+        assert_eq!(frame, expected, "bits du monde");
+    }
 }

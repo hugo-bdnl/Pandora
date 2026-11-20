@@ -411,7 +411,6 @@ impl<R: RegionRead> Reading<'_, R> {
     ) -> Result<Vec<(ObjectId, WorldError)>, WorldError> {
         out.t_tdb_s = t_tdb_s;
         out.objects.clear();
-        out.test_mass_positions.clear();
         out.fidelity_by_region.clear();
         out.fidelity_by_region
             .extend(self.regions.iter().map(|r| (r.id, r.fidelity)));
@@ -423,8 +422,9 @@ impl<R: RegionRead> Reading<'_, R> {
                 return Ok(Vec::new());
             }
             out.objects.clear();
-            out.test_mass_positions.clear();
         }
+        // Chemin du lot : il repart d'un tampon vide (le chemin direct, lui, réécrit en place sans effacer).
+        out.test_mass_positions.clear();
         let batches = self.region_batches(t_tdb_s);
         let positions = self.converted(&batches);
         // Sans objet créé par un événement, `created_after` ne peut pas être vrai.

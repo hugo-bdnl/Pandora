@@ -176,6 +176,13 @@ struct ExitGuard(Arc<Shared>);
 impl Drop for ExitGuard {
     fn drop(&mut self) {
         self.0.sampler.stop();
+        // Une panique du fil ne doit pas laisser les images retomber en silence au synchrone : notice fatale (clé
+        // `world-channel`, déjà au catalogue : le canal de l'image préparée est rompu).
+        if std::thread::panicking() {
+            let e = WorldError::Channel;
+            let (key, args) = notice_key(&e);
+            push_shared(&self.0, HostNotice::Fatal { key, args });
+        }
     }
 }
 
