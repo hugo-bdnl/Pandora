@@ -38,7 +38,8 @@ A0, A1, Q0, L0, R0 ; P1 à P8 ; T-E1 à T-E4b ; R1, R2 ; Q4 ; CA-26 ; U1, U2.
 
 ## Prochains lots
 
-- D1 : démos owner (CA-71 vol, CA-75 réseau coupé, CA-86 portable, contrôle des textures, captures EF-13).
+- D1 : démos owner (CA-71 vol, CA-75 réseau coupé, CA-86 démo depuis le portable, contrôle des textures CA-61) ;
+  captures EF-13 déjà validées (D51, D80).
 - Clôture E1.1, fusion dans `main` (feu vert owner, commit écrasé).
 
 ## En attente owner
