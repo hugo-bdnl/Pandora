@@ -16,4 +16,4 @@
 - [Plan U4 rév. 2 2026-11-15](project_u4_plan.md) — D82-D85, ADR-0027 partie instantanée Proposé, 5,8 j-agent, A-28..A-45, W-9..W-14
 - [Lot R3 livré 2026-11-15](project_r3_plan.md) — 482 408 étoiles, stars 0,6 ms au harnais (D81), Hipparcos ESA, NVIDIA à vérifier, A-6 non inséré
 - [Diagnostic Q3 perf 2026-11-19](project_q3_perf_diagnosis.md) — CA-80 fin de plage 2076, CA-84 échantillonnage 10^4 masses-tests sous verrou, CA-85 Saturne
-- [ADR-0028 vue de publication 2026-11-19](project_adr0028_publish_view.md) — D94, Proposé, Arc hors verrou ; images fraîches déjà 2,2 ms, plan de lecture requis
+- [ADR-0028 vue de publication](project_adr0028_publish_view.md) — D94 accepté ; Amendement 1 (2026-11-20) pipeline pandora-sampler, décision owner A1-4
