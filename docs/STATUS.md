@@ -1,13 +1,14 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-23 (E1.1 close, D98)_
+_Mis à jour : 2026-11-23 (cadrage d'E1.2 terminé, D99 à D111 ; spec 004 à rédiger)_
 
 ## Phase
 
-**E1.1 close** le 2026-11-23 (D98) : commit unique `aea07f0` sur `main`, release GitHub `e1.1`. Spec :
-`docs/specs/003-e1.1-systeme-solaire-natif.md` ; rapport : `docs/specs/003-e1.1-systeme-solaire-natif.validation.md`
-(56 CA, 0 non tenu). Prochaine étape de la feuille de route : **E1.2** (EF-04 lunes majeures et J2, EF-04b ombres et
-éclipses), non cadrée. Décisions owner : `docs/00-cadrage/decisions-owner.md` (D98 dernière).
+**E1.2 : lunes, aplatissement, ombres et éclipses**, en conception. Branche : `feat/e1.2-cadrage`. Cadrage fait le
+2026-11-23 : `docs/00-cadrage/perimetre.md` § E1.2 (lots 0 à 4, clôture C0 à C7), exigences EF-02, EF-04, EF-04b,
+EF-45, EF-46, ENF-06 (`exigences.md`), succès S1.5 (`vision.md`), risques R12, R27 à R31. Architecture : ADR-0029
+(lunes en sous-systèmes planétocentriques), acceptée sous condition du banc B0 (D109). E1.1 close (D98, `aea07f0`,
+release `e1.1`). Décisions owner : `docs/00-cadrage/decisions-owner.md` (D111 dernière).
 
 ## Cap
 
@@ -17,32 +18,35 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## Fait (commité)
 
-- **E1.1** : A0, A1, Q0, L0, R0 ; P1 à P8 ; T-E1 à T-E4b ; R1 à R3 ; Q4 ; CA-26 ; U1 à U4 ; W1 ; Q2 ; D93 à D95
-  (ADR-0028) ; Q3 (campagne n° 3, `measurements/q3/official-n3-6110994/`) ; D1 (`measurements/d1/`) ; validation et
-  barrière finale 1921/1921 (`measurements/cloture/`).
+- **E1.1** close (D98) : rapport `docs/specs/003-e1.1-systeme-solaire-natif.validation.md`, barrière finale 1921/1921.
+- **Cadrage E1.2** (2026-11-23) : D99 11 lunes ; D100 sous-systèmes ; D101 éclipses M2 + Lune cuivrée ; D102 banc de
+  coût d'abord ; D103 précision en temps (±1 min, ±2 min à 10 ans) ; D104 aplatissement partout ; D105 zones non
+  cartographiées neutres ; D106 5 captures + vidéo ; D107 EF-45 ; D108 refus des fichiers E1.1 ; D109 ADR-0029 ;
+  D110 révision de D61 ; D111 masses-tests ≤ ×1,2. Points mineurs m1 à m13 consignés (orchestrateur).
 
 ## En cours
 
-Rien.
+Rien. ADR 0009, 0013, 0014, 0015, 0021, 0022, 0023, 0027, 0028 amendées par ADR-0029 (2026-11-23).
 
 ## Prochains lots
 
-- Cadrage d'E1.2 (`/cadrage` : entretien owner, puis spec 004 par `product-owner`, physique par `astrophysicist`).
-- À l'ouverture d'E1.2 : relevé agents automatique (D89, CA-07).
+- Spec 004 (`product-owner`, critères d'acceptation) ; physique des lunes dans `docs/physics/` (`astrophysicist` :
+  conditions initiales, J2/J4, tolérances `TOL-xx` de D103, seuils de rupture, `R_PB`, fonction d'ombre).
+- Lot 0 : relevé agents automatique (CA-07, D89) ; banc B0 d'ADR-0029 ; données des lunes (Horizons `500@b`).
+- Lots 1 à 4 : chaîne physique, chaîne de rendu (en parallèle), interface, recette.
 
 ## En attente owner
 
-Lancer le cadrage d'E1.2, ou fixer une autre priorité.
+Rien.
 
 ## Suivis
 
-`docs/SUIVIS.md`, une ligne par point. Notables : CA-83 non mesurable (crochet produit, D97), 5 ans/s plafonné à
-1,8 an/s par la physique, message de fin de plage faux (`main.ftl:88`), test `u4_demo_plays_without_intervention`
-intermittent (vu une fois).
+`docs/SUIVIS.md`, une ligne par point ; 9 suivis E1.1 absorbés par E1.2 (m9), points différés en section « E1.2 ».
+Hors E1.2 : 5 ans/s plafonné à 1,8 an/s par la physique, test `u4_demo_plays_without_intervention` intermittent.
 
 ## Règles d'équipe
 
-- Seul rédacteur de `assets/LICENSES.md` et `data/sources.json` : l'orchestrateur.
+- Seul rédacteur de `assets/LICENSES.md`, `data/sources.json` et `decisions-owner.md` : l'orchestrateur.
 - Revue : une passe `reviewer` Opus par lot ; `astrophysicist` seulement si physique, constante ou tolérance change.
 - Tests : agents par crate ; barrière complète par l'orchestrateur avant commit (`--no-fail-fast`, sortie gardée).
   Tests chronométrés en temps réel : exécutés seuls (`.config/nextest.toml`).

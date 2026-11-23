@@ -314,3 +314,7 @@ même instant demandé. Elles ne changent ni la physique, ni D1 à D7, ni le hac
 
 B démarre seulement si l'owner accepte A1-4. A n'en dépend pas et peut commencer tout de suite. Chaque étape passe la
 commande de test unique, les deux clippy et `cargo fmt --check` de `CLAUDE.md`.
+
+## Amendement 2 (2026-11-23, ADR-0029, D109)
+
+Point 2 (vue de `NBodyRegion`) complété ([ADR-0029](0029-sous-systemes-planetocentriques-lunes.md) point 7) : la vue contient aussi les anneaux des sous-systèmes de lunes, partagés par `Arc` en tronçons immuables (prise de vue en O(nombre de systèmes), aucune copie de polynômes). Le plan de lecture distingue un membre de sous-système : position = `r_B` (anneau global) + `ρ_i` (anneau du sous-système), bits identiques à `RegionPropagator::state`. Corps lus en série : 14 → 25. Seuil d'arrêt inchangé (`latest_into` ≤ 0,45 ms en médiane), mesuré au banc B0 (B0-7).

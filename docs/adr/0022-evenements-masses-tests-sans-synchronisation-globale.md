@@ -119,3 +119,7 @@ masse-test, à chiffrer pour P5b.
   le test 7 et le rejeu d'ADR-0021 le vérifient.
 - Risque : un futur `Change` non classé. La classification est un `match` exhaustif, sans bras par défaut : le compilateur
   l'impose. Le cas d'un `SetProperty` futur qui alimente une force est couvert par la table (colonne rôle).
+
+## Amendement (2026-11-23, ADR-0029, D109)
+
+Point 6 (points de synchronisation) complété ([ADR-0029](0029-sous-systemes-planetocentriques-lunes.md) points 2 et 4) : les sous-systèmes de lunes sont coupés à chaque point de synchronisation (et seulement là ; jamais par l'horloge ni par l'avance du global). L'instant d'une dissolution de sous-système est un point de synchronisation de plus. Ces instants restent des fonctions de l'état et du journal, jamais du nombre de masses-tests (EF-03).

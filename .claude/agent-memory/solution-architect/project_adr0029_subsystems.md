@@ -1,11 +1,11 @@
 ---
 name: adr0029-subsystems
-description: ADR-0029 (2026-11-23, Proposé) lunes E1.2 en sous-systèmes forcés en sens unique dans NBodyRegion, dissolution système entier, banc B0
+description: ADR-0029 (accepté D109 sous condition B0, D110 D61 global, D111 B0-5 ≤1,2) lunes E1.2 en sous-systèmes forcés en sens unique dans NBodyRegion, dissolution système entier, banc B0
 metadata:
   type: project
 ---
 
-ADR-0029 rédigé le 2026-11-23, statut Proposé, acceptation demandée sous condition du banc B0 (D102).
+ADR-0029 accepté 2026-11-23 (D109) sous condition du banc B0 ; D110 : D61 sur état global seul ; D111 : B0-5 ≤ ×1,2. Amendements datés posés le 2026-11-23 sur 0009, 0013, 0014, 0015, 0021, 0022, 0023, 0027, 0028.
 
 Choix clés : sous-système = structure interne à `NBodyRegion` (pas une région ADR-0013, qui interdit les forces entre
 régions) ; couplage sens unique global → systèmes (global voit un point barycentre, bit-identique avec/sans lunes) ;

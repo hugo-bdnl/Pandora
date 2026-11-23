@@ -161,3 +161,7 @@ monde garde hors snapshot, puis restauré dans un monde neuf.
   - `exigences.md` (EF-31b, EF-30) et la spec 003 (product-owner) ;
   - `contrat-api-e1.1.md` (A-38 à A-45 de plan-u4.md) et `workspace-e1.1.md` (W-12 à W-14) ;
   - ADR-0014 : une note « voir ADR-0027 ».
+
+## Amendement (2026-11-23, ADR-0029, D109)
+
+Changement de version seulement ([ADR-0029](0029-sous-systemes-planetocentriques-lunes.md) point 6) : nouvelle version du conteneur `pandora-save` et nouvelle `codec_version` de la section `NBodySnapshot` (sous-systèmes). Décision D108 : l'étape de migration « E1.1 → E1.2 » refuse toujours (point 7, cas « une migration qui ne peut pas produire un état exact »), avec la clé dédiée `save-pre-moons` (« fichier antérieur aux lunes »), état courant intact. La démo du météore est régénérée.

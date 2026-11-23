@@ -80,3 +80,7 @@ déjà dans la pile (option `float_roundtrip`).
 - Risque : un scénario n'est rejouable qu'avec les mêmes données ; l'empreinte rend l'écart visible, pas
   impossible. Si l'owner veut des scénarios autonomes (partage avec d'autres versions de données), il faudra
   inclure l'état initial (taille à mesurer contre 5 Mo).
+
+## Amendement (2026-11-23, ADR-0029, D109)
+
+Changement de version seulement ([ADR-0029](0029-sous-systemes-planetocentriques-lunes.md) point 6) : la `version` de `pandora-scenario` est incrémentée et les empreintes de `bodies.json` et des années d'éphémérides changent (lunes, planètes au lieu des barycentres). Décision D108 : l'étape de migration « E1.1 → E1.2 » de la chaîne `vN → vN+1` (point 2) **refuse toujours**, avec la clé `scenario-pre-moons` (« fichier antérieur aux lunes »), état courant intact. Aucune migration n'est écrite ; le scénario de démo est régénéré.

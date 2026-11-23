@@ -47,3 +47,7 @@ IAS15 global, le pas adaptatif dépend de tous les corps intégrés ensemble.
 - Plus difficile : un objet qui passe d'une région à l'autre (E3) demandera une primitive de transfert.
 - Risque : l'absence de couplage entre régions est une simplification physique ; elle est sans effet en E1.1
   (une seule région réelle) et doit être signalée « non modélisé » dès qu'une seconde région réelle existe.
+
+## Amendement (2026-11-23, ADR-0029, D109)
+
+Règle 2 précisée ([ADR-0029](0029-sous-systemes-planetocentriques-lunes.md) point 1) : une lune intégrée dans un sous-système n'est pas une région ; la région du système solaire reste unique, avec un seul niveau. Au niveau `Analytic`, le **primaire d'une lune est sa planète**, pas le primaire de la région ; le barycentre du système suit sa conique autour du Soleil. Formules et tolérance (analogue à `TOL-41`/`TOL-42`) : astrophysicist. Les règles 1, 3, 4 et 5 sont inchangées.

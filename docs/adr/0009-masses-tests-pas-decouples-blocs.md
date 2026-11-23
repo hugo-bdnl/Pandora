@@ -116,3 +116,11 @@ des niveaux partagés et des tolérances : `docs/physics/masses-tests-pas-decoup
 - Risques suivis : copie structurée de l'anneau vers k shards à n = 300 (≈ 72 Ko par polynôme et par shard, coût
   **NON VÉRIFIÉ**, repli : anneau en `SharedArrayBuffer`, ADR-0007) ; déséquilibre de charge entre shards (rencontres
   proches) ; latence d'événement (budget règle 6) ; 9 shards sur 6 cœurs physiques (SMT) faussant l'occupation.
+
+## Amendement (2026-11-23, ADR-0029, D109)
+
+Les lunes d'E1.2 sont intégrées en sous-systèmes internes à la région N-corps ([ADR-0029](0029-sous-systemes-planetocentriques-lunes.md) points 2 et 5). Ce qui change ici :
+- **Consommateurs de l'anneau** : chaque sous-système lit l'anneau de polynômes massifs comme une masse-test (sous-pas non coupés aux frontières des pas massifs, § 2.2 de `masses-tests-pas-decouples.md`). L'anneau retient les polynômes depuis l'instant le plus ancien requis par une masse-test **ou** un sous-système. Chaque sous-système a son propre anneau.
+- **Champ vu par une masse-test** : au-delà de `R_PB` d'un système (1,24 au pour Jupiter, 0,97 au pour Saturne ; autres valeurs : astrophysicist), la masse-test voit le barycentre du système ; en deçà, elle voit la planète et ses lunes, lues sur l'anneau du sous-système. Le choix est fait au début de chaque sous-pas, sur l'état de début, et ne bascule pas dans le sous-pas.
+- **Règle 7 (reprise)** : un sous-système reprend au même point de synchronisation que les masses-tests (début du bloc), où il est coupé.
+- `dt_max` après un événement massif : règle D61 appliquée à l'état global seul (D110).

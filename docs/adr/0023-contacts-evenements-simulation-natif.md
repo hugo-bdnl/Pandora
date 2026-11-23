@@ -78,3 +78,10 @@ continue et § Tir visé ; [impacts.md](../physics/impacts.md) § Limite de Roch
   en R1, impacts.md) ; un tir visé en dehors du domaine de `TOL-24` reste valide mais sans garantie de délai ; un
   événement de simulation change d'`EventId` après un retour arrière (le hachage D7 n'en dépend pas, les tests comparent
   époque, type, charge et rapport).
+
+## Amendement (2026-11-23, ADR-0029, D109)
+
+Complété par [ADR-0029](0029-sous-systemes-planetocentriques-lunes.md) points 2 et 4 :
+- **Point 1** : nouvelle survenue `HierarchyBreak { system, motif }` (lune non liée, sortie d'une fraction du rayon de Hill, intrusion d'un corps massif, planète retirée ; seuils : astrophysicist), rendue par la région avec les autres survenues et ordonnée de la même façon. Les contacts internes à un sous-système (forme aplatie, D104) suivent le point 2, avec coupe du global.
+- **Point 3** : « dissolution d'un sous-système » est un point de synchronisation ; les sous-systèmes sont coupés à chaque point de synchronisation.
+- **Point 4** : une `HierarchyBreak` produit l'événement de simulation `dissolve-subsystem` (même enveloppe, même bande `seq`) ; son rapport porte le motif et alimente la notification EF-45 (D107).

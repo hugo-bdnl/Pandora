@@ -172,3 +172,7 @@ sans gain réel d'attente pour ceux qui restent annulables.
   P4 déjà ouvert) ; `Cancel` n'a pas de « refaire » : un événement annulé disparaît du journal et de l'export.
 - Documents à aligner à l'acceptation, hors de `docs/adr/` : budget-performance.md § 4.1 (contenu, coût d'annulation),
   sequences.md § 3 et § 4, contrat-api-e1.1.md (`EventLog`, `World`), en-tête de `time_travel.rs`.
+
+## Amendement (2026-11-23, ADR-0029, D109)
+
+Règle 3 (contenu du snapshot) complétée ([ADR-0029](0029-sous-systemes-planetocentriques-lunes.md) point 4) : `locals` reflète la structure en sous-systèmes (indice local `Member { system, member }`), et le snapshot porte la liste des sous-systèmes non dissous. La dissolution d'un sous-système est un événement de simulation (`dissolve-subsystem`) : la règle 8 s'y applique (retirée par `Rewind` et `rebuild`, recalculée au rejeu). `can_restore` refuse une structure incohérente.

@@ -54,3 +54,7 @@ Hipparcos, A1 ; ≈ 136 o par `StarRecord` → ≈ 68 Mo) ≈ 1,67 Go, sous 4 ×
 - Plus difficile : ≈ 350 Mo résidents en usage prolongé ; à suivre en Q3 avec les textures (Terre ≥ 21 600 px).
 - Risque : si le pic RAM de CA-82 dépasse 4 Go, réduire `history_slots` d'abord (paramètre, pas de code).
   Chiffres à réviser après mesure en P4 (taille réelle d'un snapshot consignée).
+
+## Amendement (2026-11-23, ADR-0029, D109)
+
+§ 1 (contenu) complété ([ADR-0029](0029-sous-systemes-planetocentriques-lunes.md) point 4) : le snapshot d'une région N-corps porte aussi la liste des sous-systèmes non dissous et, pour chacun, son état exact au début du bloc courant (point de synchronisation, même instant de reprise que les masses-tests) avec l'état IAS15 complet. L'anneau d'un sous-système n'est pas sauvegardé (reconstruit). Le plafond de 512 Mio est inchangé ; la taille d'une place est remesurée au banc B0 (B0-7).
