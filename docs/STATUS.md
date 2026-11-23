@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-20 (campagne Q3 officielle n° 3 analysée : tous les CA PASS sauf CA-83 consigné)_
+_Mis à jour : 2026-11-23 (D1 : CA-75 PASS, vidéos CA-71 et CA-86 à refaire)_
 
 ## Phase
 
@@ -38,8 +38,8 @@ A0, A1, Q0, L0, R0 ; P1 à P8 ; T-E1 à T-E4b ; R1, R2 ; Q4 ; CA-26 ; U1, U2.
 
 ## Prochains lots
 
-- D1 : démos owner (CA-71 vol, CA-75 réseau coupé, CA-86 démo depuis le portable, contrôle des textures CA-61) ;
-  captures EF-13 déjà validées (D51, D80).
+- D1 (`measurements/d1/`) : CA-75 réseau coupé PASS le 2026-11-23 ; vidéos CA-71 et CA-86 à refaire (la vidéo
+  reçue ne montre qu'une image fixe) ; CA-61 à confirmer point par point. Captures EF-13 déjà validées (D51, D80).
 - Clôture E1.1, fusion dans `main` (feu vert owner, commit écrasé).
 
 ## En attente owner

@@ -20,6 +20,8 @@ $exe = Join-Path $Portable "pandora.exe"
 if (-not (Test-Path $exe)) { throw "pandora.exe introuvable : $exe" }
 $p = Start-Process -FilePath $exe -WorkingDirectory $Portable -PassThru `
      -RedirectStandardOutput "$out\stdout.txt" -RedirectStandardError "$out\stderr.txt"
+$null = $p.Handle   # sans ce cache, ExitCode reste vide après WaitForExit (Start-Process -PassThru)
+$inv = [System.Globalization.CultureInfo]::InvariantCulture
 "PID $($p.Id), relevé des connexions pendant $Seconds s : utilise Pandora normalement (recherche, vitesse du temps)."
 
 $rows = New-Object System.Collections.Generic.List[string]
@@ -28,7 +30,7 @@ $t0 = Get-Date
 while (((Get-Date) - $t0).TotalSeconds -lt $Seconds -and -not $p.HasExited) {
     $tcp = @(Get-NetTCPConnection -OwningProcess $p.Id -ErrorAction SilentlyContinue).Count
     $udp = @(Get-NetUDPEndpoint -OwningProcess $p.Id -ErrorAction SilentlyContinue).Count
-    $rows.Add(("{0:F1},{1},{2}" -f ((Get-Date) - $t0).TotalSeconds, $tcp, $udp))
+    $rows.Add([string]::Format($inv, "{0:F1},{1},{2}", ((Get-Date) - $t0).TotalSeconds, $tcp, $udp))   # point décimal : la virgule est le séparateur
     Start-Sleep -Milliseconds 500
 }
 $rows | Set-Content "$out\connexions.csv"
