@@ -112,6 +112,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D113 | 2026-11-23 | J2 terrestre sur les masses-tests (précise D104) | Appliqué aux masses-tests ; tolérances E1.1 des masses-tests (TOL-38 à TOL-40b et TOL-48, selon `tolerances.md` ; libellé précisé par l'orchestrateur le 2026-11-23) rejouées avec J2 actif et écarts sur les géocroiseurs présentés à l'owner. | Option recommandée retenue |
 | D114 | 2026-11-23 | Démarrage du rendu pendant B0 (dérogation à D102) | Le rendu des ombres Terre–Lune et Saturne–anneaux (lot 2, render-dev) démarre pendant le banc B0 ; tout le code des lunes (physique, sous-systèmes) attend le verdict de B0. | Option recommandée retenue |
 | D115 | 2026-11-23 | Défauts par sévérité dans le relevé agents (CA-98) | La définition de l'agent `reviewer` (`.claude/agents/reviewer.md`) impose en tête de chaque rapport la ligne `DEFAUTS : bloquants=N majeurs=N mineurs=N`, lue par `tools/agent_metrics`. | Option recommandée retenue (« oui ») |
+| D116 | 2026-11-23 | Ombres en mode d'affichage agrandi (EF-12) | Aucune ombre ni éclipse en mode agrandi : les corps agrandis restent éclairés ; les éclipses ne se voient qu'en échelle réelle (mode par défaut). Évite une fausse éclipse totale de Lune à chaque pleine Lune. | Option recommandée retenue (B) |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
