@@ -205,3 +205,5 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Test `u4_demo_plays_without_intervention` intermittent : un `Select(None)` après `Pause(true)` n'est pas toléré (seul l'ordre inverse l'est) ; vu une fois pendant D94 étape C.
 - Lot 2a (m5) : transmission aérosols `T_aer` = 1,0 non calée sur un degré de Danjon ; calage par l'`astrophysicist` avant le lot 4 (captures de la Lune cuivrée).
 - Lot 4 : captures d'éclipse à exposition fixée et consignée, pour qu'elles restent comparables d'une version à l'autre.
+- Lot 2a : surcoût CPU des ombres quadratique (4,4 ns par paire : +0,3 ms à 300 corps, +4,4 ms à 1 000 corps tous visibles). Rien à faire en E1.2 (26 corps) ; pré-filtrage spatial à prévoir quand les scènes dépasseront ~300 corps visibles (créations, galaxie). Décision orchestrateur, pas de plafond.
+- Lot 2a (m2) : TOL-70 (b) à resserrer de 5e-3 à 1e-4 dans `tolerances.md` (écart mesuré 3e-6 de bout en bout), à faire par l'`astrophysicist` avec le calage de T_aer.
