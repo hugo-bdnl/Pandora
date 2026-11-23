@@ -1,5 +1,5 @@
 - [Cadrage decisions (pivot 2026-10-15)](project_cadrage_decisions.md) — universe pivot D22-D25, stages E1-E5, ID rules, open Q-A..Q-D, valid 2026-10-11 decisions
 - [Spec 003 E1.1](project_spec003_e11.md) — PO thresholds E1/CPU, D35 visual treatment, owner questions OD-1..OD-5 (2026-10-20)
 - [E1.2 framing](project_e12_cadrage.md) — D99-D108 retained, EF-45/46, R27-R31, S1.5 written; m-list text gap (2026-11-23)
-- [Spec 004 E1.2](project_spec004_e12.md) — CA-90..166, provisional TOL-60..73, PO arbitrations (CA-01 cold build, Titan), QO-1..5 (2026-11-23)
+- [Spec 004 E1.2](project_spec004_e12.md) — accepted, 68 CA-90..166, TOL-60..79, D112 Miranda, D113 Earth J2, D114 render in B0 (2026-11-23)
 - [Owner profile](user_owner_profile.md) — Hugo: French, options+recommendation only, max ambition, perf accepted, realism, honest labels

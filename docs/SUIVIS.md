@@ -69,7 +69,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 
 ## E1.2 : points non retenus, pour plus tard (cadrage du 2026-11-23)
 
-- Miranda et lunes moyennes de Saturne (D99) : écarts contre Horizons inexpliqués ; à reprendre quand l'astrophysicist les explique.
+- Lunes moyennes de Saturne (D99) : écarts contre Horizons inexpliqués ; à reprendre quand l'astrophysicist les explique.
 - Phobos et Deimos (D99) : écart contre Horizons inexpliqué ; Mars reste au corps 499 sans lunes.
 - Effets secondaires d'éclairage, lumière renvoyée par les géantes sur leurs lunes (D101).
 - Vues d'éclipse prédéfinies dans l'interface (D106) : non prévues ; candidates après E1.2 si l'owner les demande.

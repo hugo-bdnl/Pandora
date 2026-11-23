@@ -1,6 +1,6 @@
 # Précision annoncée du produit (D59)
 
-_Version : 2026-11-04 ; 2026-11-23 (§ 8 : lunes, planètes au corps, Uranus et Neptune DE441/DE442, E1.2). Propriétaire : `astrophysicist`. Décision : D59 ([arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md)).
+_Version : 2026-11-04 ; 2026-11-23 (§ 8 : 12 lunes, D112 ; J2 terrestre sur les masses-tests, D113 ; planètes au corps, Uranus et Neptune DE441/DE442, E1.2). Propriétaire : `astrophysicist`. Décision : D59 ([arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md)).
 L'interface et la documentation utilisateur citent les § 1 et § 2 ; les § 3 à 7 en sont la justification. Chiffres astéroïdes
 **remesurés le 2026-11-04** après R3, R2 réservé au contrôle (D60), jeu `data/testmasses/full/` (10 000 objets, 101 années), journal
 `measurements/p4b/ca26-d60-closure-full-travail-f6f77f6.log`. Le texte de référence est en français ; la traduction se fait à l'enregistrement des clés i18n._
@@ -132,9 +132,9 @@ Pandora**, [tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e
 
 > **Lunes.** Les grandes lunes sont simulées avec leur planète, qui tient compte de son aplatissement. Après dix ans, la position
 > d'une lune galiléenne reste à moins d'une centaine de kilomètres de JPL, ce qui place ses passages devant Jupiter à quelques
-> secondes près ; la Lune reste à une cinquantaine de kilomètres, soit une éclipse à moins d'une minute près. Titan et Ariel
-> s'écartent davantage (de l'ordre de 1 500 et 2 300 km en dix ans) : la cause est identifiée pour Ariel (Miranda n'est pas
-> simulée), pas encore pour Titan.
+> secondes près ; la Lune reste à une cinquantaine de kilomètres, soit une éclipse à moins d'une minute près. Titan
+> s'écarte davantage (de l'ordre de 1 500 km en dix ans), pour une cause pas encore identifiée ; les lunes d'Uranus, Miranda
+> comprise, restent sous 150 km.
 
 **Uranus et Neptune : limite de la référence.** Pandora part des barycentres de système de DE441. Les éphémérides de satellites
 qu'Horizons utilise aujourd'hui pour Uranus et Neptune (URA184, NEP098) sont ajustées sur **DE442**, dont les barycentres diffèrent

@@ -1,14 +1,14 @@
 # Périmètre et feuille de route : Pandora
 
-_Version : 2026-10-15 (pivot univers, D22 à D25) ; 2026-11-23 : E1.1 close (D98), cadrage d'E1.2 (D99 à D111, points mineurs m1 à m13). IDs d'exigences : [exigences.md](exigences.md). Décisions : [decisions-owner.md](decisions-owner.md). Objectifs U-xx : [brief-v2-univers.md](brief-v2-univers.md)._
+_Version : 2026-10-15 (pivot univers, D22 à D25) ; 2026-11-23 : E1.1 close (D98), cadrage d'E1.2 (D99 à D114, points mineurs m1 à m13). IDs d'exigences : [exigences.md](exigences.md). Décisions : [decisions-owner.md](decisions-owner.md). Objectifs U-xx : [brief-v2-univers.md](brief-v2-univers.md)._
 
-Les anciennes **releases web** R1 / R1.1 / R2 / R3+ sont remplacées par **5 étapes** (D24). Une étape peut avoir des jalons internes (E1.1, E1.2). Une étape n'est close qu'avec preuves (tests, mesures, captures). Nommage : dans les documents de cadrage, « R1 », « R1.1 », « R2 », « R3+ » ne désignent que ces anciennes releases web (écrites « release web R1 » ou « ex-R1.1 ») ; les lots de rendu R1 à R3 de la spec 003 et les risques R01 à R31 de [risques.md](risques.md) sont des identifiants distincts.
+Les anciennes **releases web** R1 / R1.1 / R2 / R3+ sont remplacées par **5 étapes** (D24). Une étape peut avoir des jalons internes (E1.1, E1.2). Une étape n'est close qu'avec preuves (tests, mesures, captures). Nommage : dans les documents de cadrage, « R1 », « R1.1 », « R2 », « R3+ » ne désignent que ces anciennes releases web (écrites « release web R1 » ou « ex-R1.1 ») ; les lots de rendu R1 à R3 de la spec 003 et les risques R01 à R33 de [risques.md](risques.md) sont des identifiants distincts.
 
 ## Feuille de route
 
 | Étape | Objectif | Objectifs U | Contenu | Jalon de sortie (mesurable) |
 |---|---|---|---|---|
-| **E1 : système solaire natif + événements** | Retrouver nativement tout le produit R1, sur une architecture prévue pour l'univers | U-04, U-11 ; U-01 (système solaire) ; socle de U-02, U-03, U-07 | **E1.1** : corps réels (EF-02, EF-03), temps, caméra et vol vers un objet, rendu D15, fond de ciel réel (EF-43), les 4 événements dans l'ordre D08, rapport d'impact, sauvegarde, FR/EN, crédits, exigences transverses ENF-21 à ENF-25 (close, D98). **E1.2** : 11 lunes en N-corps réel, planètes au corps et aplaties (EF-02, EF-04), ombres et éclipses (EF-04b), notifications des lunes (EF-45), refus des fichiers E1.1 (EF-46) ; détail : [§ E1.2](#e12--lunes-aplatissement-ombres-et-éclipses) | **E1.1** : S1.1 à S1.4 de [vision.md](vision.md) ; toutes les exigences E1.1 vérifiées avec preuve. **E1.2** : S1.5 ; [critères de clôture d'E1.2](#critères-de-clôture-m11) |
+| **E1 : système solaire natif + événements** | Retrouver nativement tout le produit R1, sur une architecture prévue pour l'univers | U-04, U-11 ; U-01 (système solaire) ; socle de U-02, U-03, U-07 | **E1.1** : corps réels (EF-02, EF-03), temps, caméra et vol vers un objet, rendu D15, fond de ciel réel (EF-43), les 4 événements dans l'ordre D08, rapport d'impact, sauvegarde, FR/EN, crédits, exigences transverses ENF-21 à ENF-25 (close, D98). **E1.2** : 12 lunes en N-corps réel (D99, D112), planètes au corps et aplaties (EF-02, EF-04), ombres et éclipses (EF-04b), notifications des lunes (EF-45), refus des fichiers E1.1 (EF-46) ; détail : [§ E1.2](#e12--lunes-aplatissement-ombres-et-éclipses) | **E1.1** : S1.1 à S1.4 de [vision.md](vision.md) ; toutes les exigences E1.1 vérifiées avec preuve. **E1.2** : S1.5 ; [critères de clôture d'E1.2](#critères-de-clôture-m11) |
 | **E2 : création de planètes et d'étoiles** | Créer ce qu'on veut, où on veut, avec des conséquences physiques | U-05, U-06, U-07, U-10 ; U-04 étendu | Créateur de planète et d'étoile (liste fermée de paramètres définie dans la spec E2), apparition sur une orbite ou une position choisie dans un système existant ou dans l'espace libre proche, modèle stellaire évolutif (EF-35), vent stellaire (EF-36), effets sur les planètes (EF-37), objets interstellaires réels et inventés (EF-38, EF-39), aspect vu de l'orbite généré depuis les paramètres | S2.1 ; une étoile de 1 M☉ créée avec une planète à 1 au : température d'équilibre égale à la formule sourcée (tolérance `TOL-xx` à créer) ; système créé sauvegardé puis rechargé, état bit-identique (EF-31) ; toutes les EF de l'étape vérifiées |
 | **E3 : galaxie procédurale + exploration** | Explorer l'univers : réel là où il est catalogué, procédural ailleurs | U-02, U-03 ; U-07 (tout système) ; U-01 (étoiles, nébuleuses, galaxies) | Étoiles proches et exoplanètes réelles (EF-40, EF-41) depuis catalogues à licence vérifiée ; Voie lactée procédurale peuplée par graine ; autres galaxies (catalogue + procédural) ; vol continu à toutes les échelles ; recherche et vol vers n'importe quel objet ; temps accéléré par niveaux de fidélité (ENF-22) | S3.1 : vol continu de l'orbite terrestre à 1 Mpc, aucune pause de rendu > 100 ms `[proposition PO]`, tremblement ≤ 0,5 px ; S3.2 : un système procédural revisité après génération de 10⁴ autres est bit-identique ; 100 % des objets affichent leur provenance (EF-44) ; ENF-01 tenue (cible selon question owner Q-B) |
 | **E4 : surfaces et environnements** | Visiter et observer l'environnement de toute planète, réelle ou créée | U-08 ; U-03 (surface) ; U-01 (complet) ; U-04 étendu (conséquences au sol) | Relief réel (modèles numériques de terrain à licence vérifiée) et procédural, atmosphère vue du sol, nuages, océans, climat (modèle publié à choisir), cratère d'impact visible au sol | S4.1 : descente continue de l'orbite à 2 m du sol sur Terre, Lune, Mars et sur une planète créée, tremblement ≤ 0,5 px, ENF-01 tenue ; un impact produit au sol un cratère aux dimensions EF-27 ; température de surface d'une planète créée égale au modèle de référence (tolérance à créer) |
@@ -34,16 +34,16 @@ Règle d'ordre : aucune fonctionnalité d'une étape N+1 n'est développée avan
 
 ## E1.2 : lunes, aplatissement, ombres et éclipses
 
-Cadrage du 2026-11-23 (entretien owner, D99 à D111). Spec à venir : `docs/specs/004-*.md`, CA numérotés par dizaines, critères rattachés à EF-04 et EF-04b ; EF-45 existe (D107) ; prochain ENF libre : ENF-27 (m12, orchestrateur, 2026-11-23). Schéma d'intégration : ADR-0029, acceptée sous condition du banc d'entrée B0 (D109).
+Cadrage du 2026-11-23 (entretien owner, D99 à D111 ; puis D112 à D114). Spec : [004-e1.2-lunes-ombres-eclipses.md](../specs/004-e1.2-lunes-ombres-eclipses.md) (CA-90 à CA-166, par dizaines), critères rattachés à EF-04 et EF-04b ; EF-45 existe (D107) ; prochain ENF libre : ENF-27 (m12, orchestrateur, 2026-11-23). Schéma d'intégration : ADR-0029, acceptée sous condition du banc d'entrée B0 (D109).
 
 ### Dans le périmètre
 
 | Élément | Décision | Exigences |
 |---|---|---|
-| 11 lunes en N-corps réel : Io, Europe, Ganymède, Callisto, Titan, Triton, Charon, Ariel, Umbriel, Titania, Obéron | D99 | EF-04, ENF-06 |
+| 12 lunes en N-corps réel : Io, Europe, Ganymède, Callisto, Titan, Triton, Charon, Miranda, Ariel, Umbriel, Titania, Obéron ; Miranda dans le sous-système d'Uranus, sous réserve du banc B0 (sinon D102) | D99, D112 | EF-04, ENF-06 |
 | Planètes au centre du corps (Mars, géantes, Pluton) ; Mars au corps 499 sans lunes (m1) ; masse affichée = masse de la planète, nouvelle provenance | D99, D100 | EF-02 |
 | Sous-systèmes planétocentriques forcés par l'intégration globale ; retour en intégration d'un seul bloc quand un événement casse la hiérarchie | D100 | EF-04 (5) |
-| J2 partout (J4 pour Jupiter et Saturne) : dynamique, rendu aplati, ombres, collisions | D104 | EF-04 (3), (4) ; EF-04b (1) |
+| J2 partout (J4 pour Jupiter et Saturne) : dynamique, rendu aplati, ombres, collisions ; J2 terrestre appliqué aux masses-tests, tolérances de masses-tests d'E1.1 rejouées avec J2 actif, écarts sur les géocroiseurs présentés à l'owner | D104, D113 | EF-04 (3), (4) ; EF-04b (1) |
 | Ombres et éclipses « M2 + Lune cuivrée » entre tous les corps, anneaux ↔ Saturne, temps de lumière, ombre de la Lune dans l'atmosphère | D101 | EF-04b |
 | Précision des lunes en temps : éclipses Terre–Lune ±1 min, transits galiléens ±2 min à 10 ans | D103 | EF-04 (2), ENF-06 (2) |
 | Cartes partielles des lunes : zones neutres étiquetées « non cartographié » ; texture de Pluton mise en conformité | D105 | EF-04 (7), EF-44, ENF-24 |
@@ -53,7 +53,7 @@ Cadrage du 2026-11-23 (entretien owner, D99 à D111). Spec à venir : `docs/spec
 | Scène de référence E1.2 = scène E1.1 + lunes de D99 + ombres activées, qualité par défaut ; scène de charge inchangée (m3, orchestrateur, 2026-11-23) | — | [exigences.md](exigences.md) l. 17 |
 | Notifications : lune non liée, lune percutée (regroupées comme D75) | D107 | EF-45 |
 | Refus des parties et scénarios E1.1, sans migration ; démo EF-30 et `data/scenarios/demo-meteor-moon.pandora.json` régénérés avec leurs `data_digests` (m2, orchestrateur, 2026-11-23 ; couvert par D108) | D108 | EF-46 |
-| Tir visé sur une lune choisie parmi les 11 de D99, jugé par la vérification en marche avant (m7) | D99 | EF-04 (6), EF-23 |
+| Tir visé sur une lune choisie parmi les 12 de D99 et D112 (Titan, spec 004), jugé par la vérification en marche avant (m7) | D99 | EF-04 (6), EF-23 |
 | Lunes cherchables et rejoignables en vol, noms FR et EN (extension de D68) ; altitude minimale 0,1 rayon (D39) ; marqueurs libellés, regroupés quand ils se chevauchent près d'une planète (m6, orchestrateur, 2026-11-23) | D39, D68 | EF-04 (1), EF-09b, EF-10b, EF-11 |
 | Après changement de masse ou de rayon : J2, J4 (sans dimension) et R_ref conservés, marqués « non recalculé » (EF-44) ; pôle cinématique, insensible aux événements (m8, orchestrateur, 2026-11-23) | D104 | EF-04 (3) |
 | Textures des lunes : règle de CA-61 conservée (≥ 4 096 px, exceptions listées si aucune source libre) ; licences consignées par l'orchestrateur avant tout ajout (m13, orchestrateur, 2026-11-23) | D105 | EF-04 (7), ENF-14 |
@@ -64,7 +64,7 @@ Cadrage du 2026-11-23 (entretien owner, D99 à D111). Spec à venir : `docs/spec
 
 | Élément | Statut |
 |---|---|
-| Miranda, lunes moyennes de Saturne | Différé (D99) : écarts inexpliqués contre Horizons ; réexamen quand l'astrophysicist les explique. Non planifié |
+| Lunes moyennes de Saturne | Différé (D99) : écarts inexpliqués contre Horizons ; réexamen quand l'astrophysicist les explique. Non planifié. (Miranda, différée par D99, est entrée en E1.2 par D112 : l'écart venait d'un J2 d'Uranus erroné) |
 | Phobos et Deimos | Différé (D99) : écart inexpliqué contre Horizons. Mars reste sans lunes. Non planifié |
 | Effets secondaires d'éclairage (lumière renvoyée par les géantes sur leurs lunes) | Différé (D101). Non planifié |
 | Vues d'éclipse prédéfinies dans l'interface | Exclu d'E1.2 (D106) |
@@ -76,13 +76,13 @@ Cadrage du 2026-11-23 (entretien owner, D99 à D111). Spec à venir : `docs/spec
 
 ### Ordre des lots (m10, orchestrateur, 2026-11-23)
 
-Adapté à l'ADR-0029 acceptée sous condition (D109). **Deux agents en parallèle au maximum.**
+Adapté à l'ADR-0029 acceptée sous condition (D109). **Deux agents en parallèle au maximum.** D114 : le rendu des ombres Terre–Lune et Saturne–anneaux (lot 2) démarre pendant B0 ; tout le code des lunes (physique, sous-systèmes) attend le verdict de B0. Découpage détaillé : spec 004 § 5 à § 7.
 
 | # | Lot | Contenu | Parallélisme |
 |---|---|---|---|
 | 0 | Entrée | Relevé agents automatique CA-07 (D89) ; banc d'entrée B0 de l'ADR-0029 (D109, D110, D111 ; seuil raté → D102) | En parallèle des données des lunes (astrophysicist) |
 | 1 | Chaîne physique | Données, passage au corps (EF-02), J2 / J4 (D104), sous-systèmes (ADR-0029), précision D103 | En parallèle du lot 2 |
-| 2 | Chaîne de rendu | Ombres et éclipses sur Terre–Lune et Saturne–anneaux, puis textures des lunes et aplatissement | En parallèle du lot 1 |
+| 2 | Chaîne de rendu | Ombres et éclipses sur Terre–Lune et Saturne–anneaux (dès B0, D114), puis textures des lunes et aplatissement (après B0) | En parallèle de B0 puis du lot 1 |
 | 3 | Interface | Masse de la planète (EF-02), notifications (EF-45), recherche, vol et marqueurs des lunes (m6) | Après 1 et 2 |
 | 4 | Recette | Q3, Q4, démos (captures D106, vidéo, démo EF-30 régénérée) | Après 3 |
 
@@ -92,9 +92,9 @@ Orchestrateur, 2026-11-23.
 
 | # | Critère | Preuve |
 |---|---|---|
-| C1 | EF-02, EF-04, EF-04b, EF-45, EF-46 vérifiées, chaque critère numéroté | Tests, mesures, revue |
-| C2 | ENF-06 étendue : barycentres à `TOL-01` à `TOL-06`, décalages planétocentriques et lunes aux `TOL` fixées au banc | Rapport du banc Horizons |
-| C0 | Banc B0 de l'ADR-0029 passé (condition de D109), `TOL-53` rejoué avec D61 appliquée à l'état global seul (D110), coût des masses-tests ≤ ×1,2 d'E1.1 (D111) | Rapport B0 |
+| C0 | Banc B0 de l'ADR-0029 passé (condition de D109 ; Miranda comprise, D112), `TOL-53` rejoué avec D61 appliquée à l'état global seul (D110), coût des masses-tests ≤ ×1,2 d'E1.1 (D111) | Rapport B0 |
+| C1 | EF-02, EF-04, EF-04b, EF-45, EF-46 vérifiées, chaque critère numéroté ; tolérances de masses-tests rejouées avec J2 terrestre et écarts des géocroiseurs présentés à l'owner (D113) | Tests, mesures, revue |
+| C2 | ENF-06 étendue : barycentres à `TOL-01` à `TOL-06`, décalages planétocentriques (`TOL-62`), lunes (`TOL-63`) et Lune géocentrique (`TOL-74`), seuils d'alerte figés au banc | Rapport du banc Horizons |
 | C3 | Seuils m4 tenus sur la scène de référence E1.2, en 1080p : ENF-01, ENF-05 et ENF-20 mesurées simultanément, CA-84, CA-85 (ombres comprises), ENF-03, ENF-04, sous-budget GPU « ombres » consigné ; débit à 5 ans/s consigné pour information (m5) | `measurements/` |
 | C4 | S1.5 : 5 captures D106 validées par l'owner et tests de différence d'image verts | Captures + test |
 | C5 | Vidéo jouée par l'owner (vol vers trois lunes, un événement et ses conséquences), jointe à une release GitHub, SHA-256 versionnée (comme D84) | Release |

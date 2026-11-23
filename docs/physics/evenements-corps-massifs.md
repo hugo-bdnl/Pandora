@@ -457,7 +457,7 @@ Calibration de `ξ₀` (mêmes balayages, `dt` imposé) :
 **Rejeu de `TOL-53` en B0 (D110, CA-90 à CA-99).** Même protocole que la mesure du 2026-11-10 (40 masses-tests : 20 ceinture,
 8 Kuiper, 12 croiseuses de Mars ; 8 phases `t_e = T0 + 137,3 j + k Δ` ; écart max à + 20 ans contre `dt_max` = 1 j, ou une
 référence ≤ `dt_règle`/4 si la règle donne moins de 1 j), sur la **scène E1.2** (global à 14 corps avec les barycentres de
-sous-systèmes, 11 lunes en sous-systèmes, J2 terrestre, 1PN), T0 = 2026-01-01. Cas :
+sous-systèmes, 12 lunes en sous-systèmes (D99, D112), J2 terrestre, 1PN), T0 = 2026-01-01. Cas :
 
 1. Les 21 cas du tableau ci-dessus (témoin, retraits, Soleil, Mercure, Lune, Terre, Jupiter × 10), `dt_max` attendu identique à
    celui d'E1.1 (le global ne contient aucun membre) ; seuil 40 m.

@@ -14,7 +14,7 @@ evenements-corps-massifs.md (D110 text + TOL-53 replay), precision-annoncee § 8
   Io 140/1275 -> 6.7/9.4 km; Europa 2.4/18.9, Ganymede 1.8/14.1, Callisto 9.3/93.9. Same term for the Moon makes it worse (libration).
 - URA184 J2 4.036e-3 belongs to the inner-moon "rocks" fit; major moons use URA182.21 J2 3.509e-3. Miranda then 13.8 km/yr:
   D99 "unexplained" Miranda error was the wrong J2. Without Miranda Ariel 447/2296 km; folding Miranda as dJ2 makes it worse (570/3524)
-  -> fold dJn only if a_f <= 0.5 r_min. Owner question Q1: add Miranda.
+  -> fold dJn only if a_f <= 0.5 r_min. Owner decided D112 (2026-11-23): Miranda is the 12th moon (Uranus 9 275 steps/yr, then the most steps of any subsystem); D113: Earth J2 on test masses, R_app 4.79e6 km, TOL-38..40b/48 replayed.
 - Titan residual 161/1558 km unexplained (not Iapetus: 178; not SAT441 pole).
 - Planet GM must be the satellite-ephemeris GM (DE440 GM5 minus moons: Io ~100-200 km/10 yr). Global GM_B = sum of simulated GMs.
 - Io shadow transit 2026-01-13 03:11-05:27 TDB at Jupiter, cross-checked vs astronomy.com within 1 min. Charon shadow on Pluto 1988-01-07 01:20 TDB (not cross-checked).

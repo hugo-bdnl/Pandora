@@ -161,7 +161,7 @@ par corps pour toute la plage (`START_TIME=JD 2442778.5`, `STOP_TIME=JD 2479668.
 | Barycentres | `'500@0'` | `'5'`, `'6'`, `'7'`, `'8'`, `'9'` (inchangé, DE441) | — | `DE441` |
 | Jupiter | `'500@5'` | `'599'`, `'501'`, `'502'`, `'503'`, `'504'` | `'505'`, `'514'`, `'515'`, `'516'` | `jup365_merged` |
 | Saturne | `'500@6'` | `'699'`, `'606'` | `'601'` à `'605'`, `'612'` | `sat441l` |
-| Uranus | `'500@7'` | `'799'`, `'701'` à `'704'` | `'705'`, `'715'` | `ura184_merged` |
+| Uranus | `'500@7'` | `'799'`, `'705'` (D112), `'701'` à `'704'` | `'715'` | `ura184_merged` |
 | Neptune | `'500@8'` | `'899'`, `'801'` | `'803'` à `'808'` | `nep098_merged` |
 | Pluton | `'500@9'` | `'999'`, `'901'` | — | `plu060_merged` |
 | Mars | `'500@4'` | `'499'` (état absolu = DE441 `4` + ce vecteur) | — | `mar099` |
@@ -170,7 +170,7 @@ par corps pour toute la plage (`START_TIME=JD 2442778.5`, `STOP_TIME=JD 2479668.
 - **Interdit** : prendre l'état d'une planète ou d'une lune en `'500@0'` (`799@0`, `899@0` viennent de DE442 : 1 141 à 2 346 km
   et 336 à 540 km d'écart au barycentre DE441 entre 2026 et 2036, [lunes § 4.1](lunes-et-aplatissement.md#41-construction-par-système-s-à-chaque-époque-de-la-grille)).
 - Stockage dans les fichiers par année : barycentres (inchangés), puis par système la planète effective et les membres (`ρ_k`
-  déjà centrés, § 4.1 du modèle) ; les repliées ne sont pas stockées. Taille ajoutée : 16 corps × 6 f64 par jour, ~0,28 Mo par an
+  déjà centrés, § 4.1 du modèle) ; les repliées ne sont pas stockées. Taille ajoutée : 17 corps (5 planètes, 12 lunes) × 6 f64 par jour, ~0,30 Mo par an
   en binaire (calcul).
 - En-tête des fichiers et des fixtures : requête, date d'extraction, source déclarée **par corps et par centre**, liste des
   repliées et GM utilisés (ADR-0004, EF-01, ENF-12).

@@ -1,20 +1,23 @@
 ---
 name: project-spec004-e12
-description: Spec 004 (E1.2 moons/shadows) drafted 2026-11-23 — CA-90..166 by theme, provisional TOL-60..73, PO arbitrations (CA-01 cold build, Titan aimed shots, neutral hue), open QO-1..5
+description: Spec 004 (E1.2 moons/shadows) accepted 2026-11-23 (D99-D114) — 68 CA-90..166, TOL-60..79 final, D112 Miranda 12th moon, D113 Earth J2 on test masses (CA-114), D114 render during B0
 metadata:
   type: project
 ---
 
-Spec `docs/specs/004-e1.2-lunes-ombres-eclipses.md` written 2026-11-23, status "proposée" (orchestrator validates).
-66 CA: 90 B0/entry (10), 100 moon physics (10), 110 oblateness (4), 120 shadows (8), 130 UI (10), 140 files/demo (7),
-150 perf (10), 160 quality/non-regression (7). Sub-lots 0a-0d, 1a-1g (physics-dev), 2a-2e (render-dev), 3a-3f (ui-dev),
-4a-4f; ≈ 48 j-agent NON VÉRIFIÉ. Provisional TOL-60..73 (to reconcile with astrophysicist; 74-79 left free).
+Spec `docs/specs/004-e1.2-lunes-ombres-eclipses.md` accepted by orchestrator 2026-11-23 (D99 to D114). 68 CA:
+90 B0/entry (10), 100 moon physics (10), 110 oblateness/J2/conservation (6, incl. CA-114 D113, CA-115 TOL-79),
+120 shadows (8), 130 UI (10), 140 files/demo (7), 150 perf (10), 160 quality (7). ≈ 48,5 j-agent NON VÉRIFIÉ.
+TOL-60..79 kept with same objects by astrophysicist (tolerances.md § E1.2). Control events: ombres-eclipses.md § 5;
+capture instants: § 4 (not § 5).
 
-PO arbitrations (revisable): CA-01 split warm ≤ 5 min / cold ≤ 15 min (fixes E7); aimed shots on Titan, ≥ 10/20
-confirmed, Io consigned; unmapped texels R=G=B = mean of mapped zone; label in panel + anchored label ≥ 2 % of disk;
-min altitude from ellipsoid = 0.1 equatorial radius; pause at end of ephemeris range; shadow test reads GPU output;
-verdict vocabulary incl. "Écart accepté (Dxx)" for C7. Strict reading: rendering also waits for B0 verdict (QO-4).
+Owner decisions after first draft: D112 Miranda = 12th moon (26 massive bodies), D113 Earth J2 on test masses
+(TOL-38..40b, TOL-48 replayed, NEO gaps shown to owner), D114 rendering of Earth–Moon and Saturn–rings shadows starts
+during B0 (lots 2a, 2b); all moon code waits B0. QO-2: light time in the publication view (physics-dev 1e).
+All my PO-marked CAs validated; only CA-160 cold-build 15 min stays `[proposition PO]`. PO choices: Titan for aimed
+shots, Charon at 0.99 v_esc for EF-45 "just below", capture (e) = astrophysicist's 1988 instant if cross-checked.
+Cadrage docs updated the same day (exigences, perimetre, vision, risques R32 R33, SUIVIS Miranda line).
 
-**Why:** next steps (lot 0, validation report) will cite these numbers and choices.
-**How to apply:** when the validation of E1.2 or a spec revision comes, start from this spec; check tolerances.md for
-the final TOL numbering before quoting TOL-60..73. See [[project-e12-cadrage]], [[project-spec003-e11]].
+**Why:** next steps (lot 0, validation report) cite these numbers and choices.
+**How to apply:** for E1.2 validation or spec revision start from this spec; next risk ID R34. See
+[[project-e12-cadrage]], [[project-spec003-e11]].

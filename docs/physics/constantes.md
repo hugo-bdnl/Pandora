@@ -1,6 +1,6 @@
 # Constantes et paramètres des corps
 
-_Version : 2026-10-20 (lot A1 de la spec 003 : Soleil dans la Galaxie, magnitudes du Soleil), 2026-11-04 (photométrie du rendu, lot R2), 2026-11-23 (corps d'E1.2 : planètes au corps, 11 lunes, J2/J4, pôles, formes ; sources consultées le 2026-11-23). Toutes les sources ont été
+_Version : 2026-10-20 (lot A1 de la spec 003 : Soleil dans la Galaxie, magnitudes du Soleil), 2026-11-04 (photométrie du rendu, lot R2), 2026-11-23 (corps d'E1.2 : planètes au corps, 12 lunes (D99, D112), J2/J4, pôles, formes ; sources consultées le 2026-11-23). Toutes les sources ont été
 consultées le 2026-10-11 sauf mention contraire._
 
 Règles : (1) la dynamique utilise **GM**, jamais `G × M` ([README](README.md#unités)) ; (2) les GM viennent de l'en-tête
@@ -269,8 +269,9 @@ km³ s⁻² (× 10⁹ pour m³ s⁻²). « Repliées » : GM ajouté à la plan�
 | Umbriel | 702 | 85,40300422326412 | [URA182] | 85,1 ± 1,9 |
 | Titania | 703 | 222,8006351879754 | [URA182] | 226,9 ± 4,1 |
 | Obéron | 704 | 214,2098399407347 | [URA182] | 205,3 ± 5,8 |
-| Repliées d'Uranus | 705, 715 | 4,105527241181560 (Miranda) + 0,1275 (Puck) | [URA182] | Miranda [SATS] : 4,3 ± 0,2 |
-| Système simulé Uranus `μ_S` | 7 | 5,794560687594262 × 10⁶ (« System » d'URA182.21) ; DE440 `GM7` = 5,7945564 × 10⁶ | [URA182] | écart +7,4 × 10⁻⁷ |
+| Miranda (D112) | 705 | 4,105527241181560 | [URA182] | [SATS] (URA111) : 4,3 ± 0,2 |
+| Repliée d'Uranus | 715 | 0,1275 (Puck) | [URA182] | — |
+| Système simulé Uranus `μ_S` | 7 | 5,794560687594262 × 10⁶ (« System » d'URA182.21, inchangé par D112 : Miranda y était repliée) ; DE440 `GM7` = 5,7945564 × 10⁶ | [URA182] | écart +7,4 × 10⁻⁷ |
 | Neptune | 899 | 6,835099968446816 × 10⁶ | [NEP098] | — |
 | Triton | 801 | 1 428,495462910464 | [NEP098] | [SATS] (NEP097) : 1 428,49546 ± 0,61603 |
 | Repliées de Neptune | 803 à 808 | 0,008530281246540886 + 0,02358873197992170 + 0,1167318403814998 + 0,1898985039060690 + 0,2548437405693583 + 2,583422379120727 = 3,177011 | [NEP098] | — |
@@ -316,6 +317,7 @@ Incertitudes des GM des planètes : **NON VÉRIFIÉES** (comme en E1.1).
 | Uranus | 257,311 | −15,175 |
 | Neptune | 299,36 + 0,70 sin N | 43,46 − 0,51 cos N ; N = 357,85 + 52,316 T |
 | Pluton (et Charon) | 132,993 | −6,163 |
+| Miranda (rendu) | 257,43 | −15,08 (`BODY705_POLE_*`) |
 | Terre | 0,00 − 0,641 T | 90,00 − 0,557 T (précession seule) |
 | Mars | 317,269202 − 0,10927547 T + 0,000068 sin(198,991226 + 19139,4819985 T) + 0,000238 sin(226,292679 + 38280,8511281 T) + 0,000052 sin(249,663391 + 57420,7251593 T) + 0,000009 sin(266,183510 + 76560,6367950 T) + **0,419057 sin(79,398797 + 0,5042615 T)** | 54,432516 − 0,05827105 T + 0,000051 cos(122,433576 + 19139,9407476 T) + 0,000141 cos(43,058401 + 38280,8753272 T) + 0,000031 cos(57,663379 + 57420,7517205 T) + 0,000005 cos(79,476401 + 76560,6495004 T) + **1,591274 cos(166,325722 + 0,5042615 T)** |
 
@@ -327,12 +329,12 @@ termes longs, 1,5° d'écart. Pôles des lunes (rendu seulement) : `BODY5xx_POLE
 Ellipsoïdes de révolution (collision, rendu, ombres), [PCK11] `BODY*_RADII`, équatorial / polaire (km) : Terre 6 378,1366 /
 6 356,7519 ; Mars 3 396,19 / 3 376,20 ; Jupiter 71 492 / 66 854 ; Saturne 60 268 / 54 364 ; Uranus 25 559 / 24 973 ; Neptune
 24 764 / 24 341 (niveau 1 bar pour les géantes) ; Pluton 1 188,3 (sphère). Lunes : sphères de rayon moyen [SATS] : Io 1 821,49 ± 0,50 ;
-Europe 1 560,80 ± 0,30 ; Ganymède 2 631,20 ± 1,70 ; Callisto 2 410,30 ± 1,50 ; Titan 2 574,76 ± 0,02 ; Ariel 578,9 ± 0,6 ; Umbriel
+Europe 1 560,80 ± 0,30 ; Ganymède 2 631,20 ± 1,70 ; Callisto 2 410,30 ± 1,50 ; Titan 2 574,76 ± 0,02 ; Miranda 235,8 ± 0,7 ; Ariel 578,9 ± 0,6 ; Umbriel
 584,7 ± 2,8 ; Titania 788,9 ± 1,8 ; Obéron 761,4 ± 2,6 ; Triton 1 352,60 ± 2,40 ; Charon 606,0 ± 0,5. Triaxiaux de [PCK11] pour Io,
-Europe, Titan, Ariel : rendu seulement, au choix de render-dev.
+Europe, Titan, Ariel, Miranda (240,4 × 234,2 × 232,9 km) : rendu seulement, au choix de render-dev.
 
 Densités moyennes [SATS] (g cm⁻³ ; cratère et Roche) : Io 3,5276 ; Europe 3,0130 ; Ganymède 1,9416 ; Callisto 1,8340 ; Titan 1,8814 ;
-Ariel 1,539 ; Umbriel 1,523 ; Titania 1,653 ; Obéron 1,664 ; Triton 2,0649 ; Charon 1,853. Le code les recalcule depuis le GM et le
+Miranda 1,178 ; Ariel 1,539 ; Umbriel 1,523 ; Titania 1,653 ; Obéron 1,664 ; Triton 2,0649 ; Charon 1,853. Le code les recalcule depuis le GM et le
 rayon (comme en E1.1) ; écart attendu aux valeurs [SATS] ≤ 3 % (GM d'une autre éphéméride pour les lunes d'Uranus).
 
 ## Choix barycentre ou corps

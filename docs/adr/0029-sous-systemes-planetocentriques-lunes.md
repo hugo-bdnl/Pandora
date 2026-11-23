@@ -179,3 +179,43 @@ Prototype dans `pandora-lab` (ADR-0017), sur la machine de référence. L'ADR es
 Sources : D99 à D108 (`docs/00-cadrage/decisions-owner.md`, 2026-11-23) ; Park, Folkner, Williams, Boggs 2021, *The
 JPL Planetary and Lunar Ephemerides DE440 and DE441*, AJ 161:105, § 3.1 (cité par l'astrophysicist) ; mesures oracle
 REBOUND 5.2.2 de l'astrophysicist (hors dépôt, à reproduire en B0).
+
+## Amendement 1 (2026-11-23, spec 004, D112 à D114)
+
+Le texte ci-dessus est conservé ; ce bloc le précise et le corrige là où il est daté.
+
+1. **Lots.** Les « lot 1 / 2 / 3 » de la section « Conséquences, Ownership » sont une numérotation interne. Ils
+   correspondent aux sous-lots de la [spec 004 § 6](../specs/004-e1.2-lunes-ombres-eclipses.md#6-lots-1-à-4) : 1c
+   (`crates/sim/src/subsystem/`), 1d (`world::region` : sous-systèmes, hiérarchie, dissolution, codec, P-B), 1e (vue de
+   publication). J2/J4 sont livrés en 1b, les données en 0c et les formats en 1g. Le « lot 2 » du cadrage (m10) reste
+   la chaîne de rendu (render-dev).
+2. **EF-02.** La mention « EF-02 à reformuler par le product-owner » du § 1 est périmée : EF-02 a été reformulée dans
+   `docs/00-cadrage/exigences.md` (planètes au corps).
+3. **B0-2.** Le banc mesure le débit sur la scène E1 + lunes + 10⁴ masses-tests, sans J2 ni ombres. Le débit final
+   sur la scène de référence E1.2 (J2/J4 et ombres actives, mesure simultanée à ENF-01) est prouvé par CA-150 de la
+   spec 004 (voir aussi CA-91).
+4. **Miranda (D112).** Miranda devient la 12ᵉ lune, sous réserve de B0 (sinon procédure D102). Le sous-système
+   d'Uranus monte à environ 9 275 pas/an, contre 7 411 pour Jupiter (oracle de l'astrophysicist). B0-1 et B0-2 le
+   mesurent.
+5. **Ordre des travaux (D114, dérogation à D102).** Le rendu des ombres (lot 2, render-dev) démarre pendant B0. Tout
+   le code des lunes (physique, sous-systèmes : lots 1a à 1g) attend le verdict de B0.
+6. **Temps de lumière (QO-2, tranché par l'orchestrateur).** Le retard de lumière des occulteurs est calculé dans la
+   vue de publication (ADR-0028) par physics-dev, au lot 1e. Le rendu lit des positions d'occulteurs déjà retardées
+   (lot 2e) ; il ne recalcule rien. Modèle : [ombres-eclipses.md § 2](../physics/ombres-eclipses.md#2-temps-de-lumière-ef-04b-3).
+7. **Points laissés ouverts à l'astrophysicist : tranchés.** Synthèse :
+   [lunes-et-aplatissement.md § 1](../physics/lunes-et-aplatissement.md#1-points-ouverts-dadr-0029--décisions) ;
+   tolérances `TOL-60` à `TOL-79` dans [tolerances.md](../physics/tolerances.md). Détail :
+   - repère et équations internes : repère barycentrique du sous-système,
+     [§ 3](../physics/lunes-et-aplatissement.md#3-repère-et-équations-du-mouvement-dun-sous-système) ;
+   - critères de rupture et « lune non liée » :
+     [§ 6](../physics/lunes-et-aplatissement.md#6-hiérarchie--critères-de-rupture-et-lune-non-liée-ef-45) ;
+     dissolution : [§ 7](../physics/lunes-et-aplatissement.md#7-dissolution-repli-en-un-bloc) ;
+   - `R_PB` : [§ 5](../physics/lunes-et-aplatissement.md#5-masses-tests--règle-p-b-r_pb-et-j2). Les valeurs y
+     remplacent celles du § 5 ci-dessus : Jupiter 1,31 au, Saturne 0,98, Uranus 0,31, Neptune 0,33, Pluton 0,040 au,
+     sans hystérésis ;
+   - niveau `Analytic` d'un membre : [§ 8](../physics/lunes-et-aplatissement.md#8-niveau-analytic-dun-membre) ;
+   - Horizons : `CENTER='500@b'` pour les membres et les lunes repliées, barycentres DE441 en `500@0`,
+     [validation.md](../physics/validation.md#extraction-horizons-des-sous-systèmes) et
+     [§ 4](../physics/lunes-et-aplatissement.md#4-conditions-initiales-ef-02-2-r27) ;
+   - D61 → D110 : [evenements-corps-massifs.md § 6.3](../physics/evenements-corps-massifs.md#63-dt_max-après-un-événement)
+     (état global seul, rejeu de `TOL-53` en B0).

@@ -17,3 +17,8 @@ Ouverts : équations/repère interne, seuils de rupture, R_PB Uranus/Neptune/Plu
 
 **Why:** D100 owner ; coût ×36 du bloc refusé par D102.
 **How to apply:** à l'acceptation, poser les amendements datés sur ADR-0009, 0013 r2, 0015, 0021 r3, 0022 p6, 0023 p1/p3, 0028 p2. Lié : [[adr0028-publish-view]].
+
+Amendement 1 (2026-11-23, spec 004, D112-D114) : lots ADR = sous-lots 1c/1d/1e de la spec 004 ; Miranda 12e lune sous
+B0 (Uranus ≈ 9 275 pas/an) ; rendu (lot 2) démarre pendant B0, code lunes attend B0 ; temps de lumière dans la vue de
+publication (lot 1e, QO-2) ; points physiques tranchés dans docs/physics/lunes-et-aplatissement.md § 1 (R_PB révisés :
+Jupiter 1,31 au, Saturne 0,98, sans hystérésis).

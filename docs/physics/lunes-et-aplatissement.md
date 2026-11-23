@@ -1,6 +1,6 @@
 # Lunes, sous-systèmes et aplatissement (E1.2)
 
-_Version : 2026-11-23. Propriétaire : `astrophysicist`. Décisions : D99 à D111 ([decisions-owner.md](../00-cadrage/decisions-owner.md)),
+_Version : 2026-11-23 ; seconde passe le même jour (D112 : Miranda, 12ᵉ lune ; D113 : J2 terrestre sur les masses-tests ; J4 d'Uranus et de Neptune accepté par l'orchestrateur ; temps de lumière calculé dans la vue de publication, lot 1e). Propriétaire : `astrophysicist`. Décisions : D99 à D113 ([decisions-owner.md](../00-cadrage/decisions-owner.md)),
 ADR-0029 (points laissés ouverts à l'astrophysicist, tranchés ici). Constantes : [constantes.md § Corps d'E1.2](constantes.md#corps-de12--planètes-au-corps-lunes-aplatissement).
 Tolérances : `TOL-60` à `TOL-79` de [tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12). Ombres et éclipses :
 [ombres-eclipses.md](ombres-eclipses.md). Protocoles : [validation.md § E1.2](validation.md#e12--lunes-et-sous-systèmes)._
@@ -30,15 +30,16 @@ Deux constats nouveaux, mesurés sur l'oracle le 2026-11-23, changent le modèle
   d'Io venait donc du modèle de force, pas des données (cause : le renflement synchrone d'Io augmente l'attraction de
   `3 (R/r)² (J2/2 + 3 C22) = 1,45 × 10⁻⁷`, d'où un moyen mouvement faux de `2 × 1,45 × 10⁻⁷`, soit ~160 km par an).
 - **J2 d'Uranus tranché** (risque R28, § 4.3) : la valeur 4,036 × 10⁻³ de `ura184` appartient à la solution des petites lunes
-  intérieures, pas à celle des lunes majeures, qui utilise 3,509 × 10⁻³ (URA182.21).
+  intérieures, pas à celle des lunes majeures, qui utilise 3,509 × 10⁻³ (URA182.21). L'écart de Miranda en est expliqué : Miranda
+  entre comme 12ᵉ lune (D112, sous réserve de B0).
 
 ## 2. Ce qui est simulé
 
-| Système | Membres intégrés (D99) | Repliées dans la planète (GM et état) | Abandonnées (extérieures, non simulées) |
+| Système | Membres intégrés (D99, D112) | Repliées dans la planète (GM et état) | Abandonnées (extérieures, non simulées) |
 |---|---|---|---|
 | Jupiter (599) | Io, Europe, Ganymède, Callisto | Amalthée, Thébé, Adrastée, Métis | aucune dans JUP365 (les irrégulières n'y figurent pas) |
 | Saturne (699) | Titan | Mimas, Encelade, Téthys, Dioné, Rhéa, Hélène (Télesto, Calypso, Polydeucès, Méthone : GM nul) | Hypérion, Japet, Phœbé |
-| Uranus (799) | Ariel, Umbriel, Titania, Obéron | Miranda, Puck | aucune (GM nuls dans URA184 pour les autres) |
+| Uranus (799) | **Miranda** (D112), Ariel, Umbriel, Titania, Obéron | Puck | aucune (GM nuls dans URA184 pour les autres) |
 | Neptune (899) | Triton | Naïade, Thalassa, Despina, Galatée, Larissa, Protée | Néréide (GM nul) |
 | Pluton (999) | Charon | aucune | Nix, Hydra, Kerberos, Styx |
 | Terre (399) | — (la Lune reste dans le global, ADR-0029) | — | — |
@@ -86,7 +87,7 @@ $$\ddot{\boldsymbol\rho}_i = \sum_{k\ne i}\mu_k\frac{\boldsymbol\rho_k-\boldsymb
   point que le global applique à B est l'approximation « point barycentre » d'ADR-0029 (3,6 km à 10 ans pour Jupiter, `TOL-66`).
 - Le global n'est jamais lu en retour : couplage en sens unique (ADR-0029 § 2).
 - IAS15 du sous-système : ε = 10⁻⁹, critère PRS23 ([modele-dynamique.md § IAS15](modele-dynamique.md#intégrateur-ias15)), forces
-  dépendant de la vitesse (1PN). Oracle : 7 411 pas par an pour Jupiter (Io), 825 Saturne, 5 202 Uranus sans Miranda (9 275 avec),
+  dépendant de la vitesse (1PN). Oracle : 7 411 pas par an pour Jupiter (Io), 825 Saturne, 9 275 Uranus (Miranda ; 5 202 sans),
   2 491 Neptune, 2 058 Pluton.
 
 ### 3.3 Zonal J2, J4 de la planète
@@ -142,10 +143,11 @@ constant ensuite. Saturne, depuis les états du 2026-01-01 : `ΔJ2 = 2,076 × 10
 son effet sur Titan reste `(R/r)⁴ ΔJ4 ≈ 6 × 10⁻⁸`). Oracle, Titan seul : 483 → **161 km** à + 1 an, 4 764 → 1 558 km à + 10 ans.
 **Condition d'emploi** : une lune repliée n'entre dans `ΔJ_n` que si `a_f ≤ 0,5 r_min`, `r_min` = distance planétocentrique du
 membre le plus proche, distances du 2026-01-01 (le développement n'est utile que loin de l'anneau). Saturne : Rhea à 0,44 r_Titan,
-retenue. **Uranus : Miranda à 0,68 r_Ariel, exclue.** Lunes intérieures de Jupiter et de Neptune, Puck : condition évaluée au build
-sur les `a_f` calculés ; leur `ΔJ2` est ≤ 10⁻⁵ (estimation), sans effet mesurable. Mesure qui fixe la règle (oracle, Uranus sans Miranda) : sans `ΔJ2` de Miranda, Ariel 447 /
+retenue. Uranus : Puck, intérieure à Miranda (rapport ~0,66, estimation, évalué au build), **exclue** (GM replié, sans `ΔJ_n`). Lunes intérieures de Jupiter
+et de Neptune : condition évaluée au build sur les `a_f` calculés ; leur `ΔJ2` est ≤ 10⁻⁵ (estimation), sans effet mesurable.
+Mesure qui a fixé la règle (oracle, Uranus avec Miranda repliée, avant D112) : sans `ΔJ2` de Miranda, Ariel 447 /
 2 296 km, Umbriel 93 / 92, Titania 3,4 / 33, Obéron 1,2 / 11 à + 1 / + 10 ans ; avec : 570 / 3 524, 47 / 551, 8,5 / 85, 4,3 / 44.
-L'effet de Miranda sur Ariel n'est pas séculaire et le terme moyen le dégrade. Voir question Q1 (§ 12).
+L'effet de Miranda sur Ariel n'est pas séculaire et le terme moyen le dégrade ; d'où D112 (Miranda intégrée).
 
 Ce que le terme ignore : les termes non moyennés (résonances, courtes périodes).
 
@@ -205,10 +207,10 @@ Le fichier `ura184_part-1.cmt` (NAIF, 2025-09-25) fusionne deux solutions : les 
 lui-même tiré de `ura182.bsp` (résumé « URA182.21 », DE442, `J702 = 3,508966976546036 × 10⁻³`, `J704 = −3,579347133056984 × 10⁻⁵`,
 `RADIUS = 25 559 km`) ; le bloc « URA184 » (`J702 = 4,035987277058390 × 10⁻³`) est la solution des petites lunes 706 à 715
 (`ura184.rocks.bsp`, données d'imagerie Voyager), dont les lunes majeures ne sont pas des corps intégrés. **Retenu : URA182.21**
-(GM et zonaux) pour Uranus et ses 4 membres, cohérent avec les vecteurs servis par Horizons (`ura184_merged`). Oracle : Uranus
+(GM et zonaux) pour Uranus et ses 5 membres, cohérent avec les vecteurs servis par Horizons (`ura184_merged`). Oracle : Uranus
 5 lunes avec J2 URA182 : 0,4 à 14 km à + 1 an ; avec 4,036 × 10⁻³ : 300 à 12 700 km. Sens physique de 4,036 × 10⁻³ (J2 effectif
 des lunes majeures pour l'intégration des petites lunes ?) : **NON VÉRIFIÉ**, sans effet sur le choix. Conséquence pour D99 :
-l'écart « inexpliqué » de Miranda venait de ce J2 (13,8 km à + 1 an avec URA182) — question Q1.
+l'écart « inexpliqué » de Miranda venait de ce J2 (13,8 km à + 1 an avec URA182) ; Miranda entre comme 12ᵉ lune (D112).
 
 ## 5. Masses-tests : règle P-B, `R_PB` et J2
 
@@ -347,10 +349,11 @@ Autres lunes (pas de cible D103 ; seuils au banc, `TOL-63`) :
 | Titan | 161 | 1 558 | **Non identifiée** : avec Japet ajouté, 178 / 1 701 ; pôle SAT441 au lieu d'IAU, inchangé ; système complet (7 lunes) : 117 / 1 080 |
 | Triton | 6,8 | 71,4 | — |
 | Charon | 2,3 | 22,7 | — |
-| Ariel (sans Miranda, D99) | 447 | 2 296 | Miranda repliée (avec Miranda : 7,8 / 69) |
-| Umbriel | 93 | 92 | idem (avec : 6,3 / 62) |
-| Titania | 3,4 | 33 | idem (avec : 8,6 / 85) |
-| Obéron | 1,2 | 11 | idem (avec : 0,4 / 4,7) |
+| Miranda (D112) | 13,8 | 129 | — |
+| Ariel | 7,8 | 69 | — (Miranda repliée, avant D112 : 447 / 2 296) |
+| Umbriel | 6,3 | 62 | — (avant D112 : 93 / 92) |
+| Titania | 8,6 | 85 | — (avant D112 : 3,4 / 33) |
+| Obéron | 0,4 | 4,7 | — (avant D112 : 1,2 / 11) |
 
 Uranus et Neptune : les états du système viennent de DE441, Horizons sert DE442 pour 799/899 : ne comparer que des vecteurs
 `500@b` (§ 4.1, [precision-annoncee.md § 8](precision-annoncee.md#8-lunes-et-planètes-au-corps-e12)).
@@ -360,7 +363,7 @@ Uranus et Neptune : les états du système viennent de DE441, Horizons sert DE44
 **Roche** ([impacts.md § Roche](impacts.md#limite-de-roche-ef-29b), règles R-1 à R-4 inchangées) : s'applique aux paires internes
 d'un sous-système (lune–planète, lune–lune) et aux paires membre–global, positions absolues. `a_fluide = 2,456 R_S (μ_P/μ_S)^{1/3}`,
 rayons moyens [SATS], GM des éphémérides : Io 123 900 km, Europe 130 600, Ganymède 151 200, Callisto 154 100, Titan 102 200,
-Ariel 58 400, Umbriel 58 600, Titania 57 400, Obéron 56 100, Triton 56 000 km (calcul `calc_e12.py`) ; aucune lune réelle n'y est.
+Miranda 65 000, Ariel 58 400, Umbriel 58 600, Titania 57 400, Obéron 56 100, Triton 56 000 km (calcul `calc_e12.py`) ; aucune lune réelle n'y est.
 **Charon–Pluton** : `μ_C/μ_P = 0,122 > 0,1`, paire non éligible (R-1) : aucun avertissement, la formule suppose `m_S ≪ m_P`.
 
 **Impacts sur une cible glacée** (Europe, Ganymède, Callisto, Titan, Triton, lunes d'Uranus, Charon) : cratère de Collins et al. 2005
@@ -385,7 +388,7 @@ d'Uranus, Charon) — seuil existant. Une lune percutée déclenche la notificat
 
 ## 11. Ce que le modèle ignore
 
-- Lunes non listées (D99) ; Miranda et lunes moyennes de Saturne réduites à leur GM et à leurs J_n équivalents.
+- Lunes non listées (D99, D112) ; lunes moyennes de Saturne réduites à leur GM et à leurs J_n équivalents ; Puck à son GM.
 - Marées planète–lune (`k2`, retards) : Jupiter `k2 = 0,59` sans retard dans JUP365, effet `k2 (μ_s/μ_P)(R/a)⁵ ≈ 4 × 10⁻⁹` pour Io ;
   migration de Titan : ~0,01 km par an (estimation).
 - Figure des lunes autres que les Galiléennes, couples, libration, précession libre des pôles (pôles IAU cinématiques).
@@ -394,9 +397,9 @@ d'Uranus, Charon) — seuil existant. Une lune percutée déclenche la notificat
 - J2 du Soleil (`J2SUN` de DE440) : toujours ignoré ([constantes.md](constantes.md#ce-que-ces-paramètres-ignorent)).
 - Niveau `Analytic` : coniques pures.
 
-## 12. Questions pour l'owner (réalisme contre performance)
+## 12. Questions pour l'owner : tranchées
 
-| # | Question | Options et coûts | Recommandation |
+| # | Question | Décision | Conséquences ici |
 |---|---|---|---|
-| Q1 | **Miranda** (D99 l'a différée pour un écart « inexpliqué », expliqué ici : mauvais J2) | A. Garder D99 : Ariel 2 300 km à 10 ans, Umbriel 92. B. Ajouter Miranda (12ᵉ lune) : Ariel 69 km, Miranda 129 km à 10 ans ; Uranus passe de 5 202 à 9 275 pas par an (sous-système seul ; ×1,8 sur ce système, Jupiter reste le plus coûteux à 7 411) ; EF-04 à amender | **B**, après B0 |
-| Q2 | Rejouer les tolérances de masses-tests d'E1.1 avec J2 terrestre | A. J2 aux masses-tests (D104 « partout »), `TOL-38` à `TOL-48` rejoués, écarts présentés. B. J2 aux massifs seulement : E1.1 inchangé, D104 partiel | **A** |
+| Q1 | Miranda (D99 l'avait différée ; écart expliqué par le J2 d'URA184) | **D112** (owner, 2026-11-23) : Miranda entre comme 12ᵉ lune, sous réserve de B0 | Uranus à 5 membres (§ 2) ; oracle Ariel 447 → 7,8 km à + 1 an, 2 296 → 69 km à + 10 ans ; `TOL-63` figé avec Miranda. **Coût** : Uranus passe de 5 202 à 9 275 pas par an et devient le sous-système au plus grand nombre de pas (Jupiter : 7 411, avec 5 corps comme Uranus et des forces en plus) ; à mesurer en B0-1, B0-2. Correction de la première passe, qui disait Jupiter le plus coûteux |
+| Q2 | J2 terrestre sur les masses-tests | **D113** (owner, 2026-11-23) : appliqué ; `TOL-38` à `TOL-40b` et `TOL-48` rejouées, écarts des géocroiseurs présentés à l'owner | Rayon d'application `R_app,Terre = (3 μ⊕ J2 R⊕² / 10⁻¹³ m s⁻²)^{1/4}` = **4,79 × 10⁶ km (0,032 au)**, décision par sous-pas sur l'état de début (§ 5.2) |
