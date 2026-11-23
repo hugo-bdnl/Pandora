@@ -79,15 +79,21 @@ fn the_product_reading_of_the_host_sets_sim_stale_and_the_csv_column() {
 
     // Cas `sim_stale = 1` : la demande devance le monde (instant voulu postérieur à ce que le monde a produit, en
     // pause) ; `take_frame` rend l'image du monde courant, `exact` faux, l'instant affiché diffère du voulu.
+    // L'instant du monde n'est PAS l'instant figé de l'horloge : avant la pause, le fil de simulation a pu produire son
+    // avance (`LEAD_S`), et l'a fait ou non selon l'ordonnancement. En pause il ne produit plus (`produce`, avance
+    // nulle) et la pause est déjà prise en compte (boucle ci-dessus, même fil que `produce`) : `time_tdb_s` est stable.
     request_next_frame(&host);
     let _ = read_host_frame(&host, &mut frame);
-    let ahead = read.wanted_tdb_s + 1.0e6;
+    let world_tdb_s = host.time_tdb_s();
+    assert!(world_tdb_s >= read.wanted_tdb_s);
+    let ahead = world_tdb_s + 1.0e6;
     host.request_frame(ahead, false);
     let stale = read_host_frame(&host, &mut frame);
     assert!(!stale.published);
     assert!(stale.stale);
     assert_eq!(stale.wanted_tdb_s, ahead);
-    assert_eq!(frame.t_tdb_s, read.wanted_tdb_s);
+    assert_eq!(frame.t_tdb_s, world_tdb_s);
+    assert_ne!(frame.t_tdb_s, stale.wanted_tdb_s);
     let late = frames_csv(&[row_of(&frame, stale.stale, stale.clamped)]);
     assert_eq!(cell(&late, "sim_stale"), "1");
     assert_eq!(cell(&late, "sim_clamped"), "0");

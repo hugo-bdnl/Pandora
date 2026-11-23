@@ -1,12 +1,12 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-23 (D1 fait ; E1.1 prête à clore, feu vert owner attendu)_
+_Mis à jour : 2026-11-23 (E1.1 validée, barrière verte ; feu vert de clôture attendu)_
 
 ## Phase
 
 **E1.1 : système solaire natif (Rust + wgpu)**, fusionnée dans `main` le 2026-11-15 (`e8b2db6`), puis U4 le
 2026-11-18. Branche de travail : `feat/e1.1-suite`. Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions
-owner : `docs/00-cadrage/decisions-owner.md` (D96 dernière). Preuves par lot : messages de commit et `measurements/`.
+owner : `docs/00-cadrage/decisions-owner.md` (D97 dernière). Preuves par lot : messages de commit et `measurements/`.
 
 ## Cap
 
@@ -30,7 +30,8 @@ A0, A1, Q0, L0, R0 ; P1 à P8 ; T-E1 à T-E4b ; R1, R2 ; Q4 ; CA-26 ; U1, U2.
   1,609 ms), 85, 76, 72, 03 PASS ; CA-83 consigné. ALERT tranchées dans `attribution.md` (frames longues hors physique ;
   B du `lab path` portée à 0,369 ms, hausse R2 justifiée D30b).
 - **D1** (démos owner), 2026-11-23 : CA-75, CA-86, CA-61 PASS ; CA-71 PASS sur déclaration (D96). `measurements/d1/`.
-- Barrière 1921/1921, clippy ×2, fmt, outils 372.
+- **Rapport de validation** E1.1 (`docs/specs/003-e1.1-systeme-solaire-natif.validation.md`) : 56 CA, 0 non tenu ; CA-83
+  consigné (D97). Barrière finale 1921/1921, clippy ×2, fmt, outils 372 (`measurements/cloture/`).
 
 ## En cours
 
