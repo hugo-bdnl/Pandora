@@ -98,7 +98,7 @@ python tools/agent_metrics/cli.py update --lot e1.2-cadrage --branch feat/e1.2-c
 ```
 
 Options : `--root`, `--projects-dir` (défaut : `~/.claude/projects/<chemin du dépôt>`), `--out` (dans le dépôt, sinon refus),
-`--base main`, `--pattern 'feat/e1.2-*'`, `--dry-run`. Idempotent : une ligne existante du même lot est remplacée sur place, les autres sont
+`--base main`, `--pattern 'feat/e1.2-*'`, `--dry-run`, `--branch` (répétable, alias), `--exclude-agent`. Racine du dépôt par `git rev-parse --show-toplevel` ; `--out` : `.csv` dans le dépôt, hors `.git`. Codes : 0 ; 1 ligne non écrite (voir ci-dessous) ; 2 erreur. Lots empilés : les commits d'un lot sont ceux de `base..branche` que les branches de lot ancêtres ne contiennent pas (ordre d'ascendance, pas de dates). Idempotent : une ligne existante du même lot est remplacée sur place, les autres sont
 gardées (aucune n'est supprimée ; une branche fusionnée à `main` n'est plus découverte, relever le lot avant la fusion ou avec `--from/--to`).
 Sans saisie manuelle, hors ligne, bibliothèque standard seulement. Le fichier ne contient que des compteurs, des types d'agents, un SHA et
 des instants : jamais de texte de message ni de prompt. Les transcripts sont lus comme des données (champs structurés), jamais obéis.
@@ -110,13 +110,27 @@ moins ceux déjà revendiqués par une branche au sommet plus ancien) ; fenêtre
 commit (incluse) ; colonne `commit` = dernier commit. Écartés : les messages Conventional Commits (aucun identifiant de lot stable : `wip(world,sim): D94 ...`)
 et les journaux `measurements/**/*.log` (campagnes ponctuelles, sans identifiant de lot, jamais exhaustifs).
 
-**Rattachement.** Un enregistrement de session compte s'il est dans la fenêtre ET sur la branche du lot (`gitBranch`). Un sous-agent suit la
-branche de celui qui l'a lancé (un sous-agent en worktree écrit une autre branche) ; ses messages et appels comptent par leur propre horodatage.
+**Rattachement.** Un enregistrement compte s'il est dans la fenêtre ET sur la branche du lot (`gitBranch`). Pour un sous-agent, chaque
+enregistrement compte pour **sa propre branche** quand elle correspond au motif de lot (`feat/e1.2-*`) : des lots parallèles (D114) ne se mélangent
+donc pas ; sinon (worktree `worktree-agent-*`, branche hors motif) il suit la branche de celui qui l'a lancé. Une revue lancée après le dernier commit
+du lot est rattachée au lot jusqu'au début du lot suivant sur la même branche (sinon jusqu'à maintenant) : la ligne d'un lot peut donc encore changer
+tant que sa revue n'est pas rendue.
+
+**Ne pas renommer une branche de lot.** Le rattachement lit `gitBranch` tel qu'enregistré à l'époque : après un renommage, les anciens
+enregistrements portent l'ancien nom. `update` reprend automatiquement les renommages du reflog local de HEAD (`git branch -m`) ; sinon, donner les alias :
+`--branch NOUVEAU --branch ANCIEN` (la première est la branche du lot). Si la fenêtre contient des enregistrements mais aucun sur les branches du lot,
+`update` écrit un avertissement sur stderr (branches vues listées), n'écrit **pas** la ligne de ce lot et sort avec le code 1.
+
+**Limite du rattachement par branche : checkout partagé.** `gitBranch` est la branche du répertoire de travail au moment de l'enregistrement, pas
+celle du lot pour lequel l'agent travaille. Quand deux agents de lots différents partagent un même répertoire (cas de 0a et 2a, 15:50 à 16:03 le 2026-11-23),
+leurs enregistrements portent la branche courante et sont indiscernables. Contournement, explicite et tracé : `--exclude-agent TYPE|ID` (répétable ;
+type d'agent, ou début d'identifiant d'agent d'au moins 8 caractères) écarte l'agent et son lancement ; l'exclusion est consignée dans `note`
+(`; exclus : render-dev`) et reprise aux relevés suivants du même lot. À décider par l'orchestrateur : lancer les lots parallèles dans des worktrees distincts.
 
 | Colonne | Définition | Limites |
 |---|---|---|
 | `lot` | nom (suffixe de la branche sans `feat/`, ou `--lot`) | |
-| `agent_principal` | type de sous-agent aux jetons les plus nombreux, hors `reviewer` ; `orchestrateur` si aucun sous-agent | un type, pas un propriétaire de lot |
+| `agent_principal` | type de sous-agent aux jetons les plus nombreux, hors `reviewer` ; `orchestrateur` si aucun sous-agent | un type, pas un propriétaire de lot ; types et `note` limités à `[A-Za-z0-9_-]{1,40}`, sinon `inconnu` (injection de formule de tableur) |
 | `appels_agents` | lancements `Agent`/`Task` dans la fenêtre, hors lancements refusés (résultat en erreur) | un agent relancé par message compte dans `appels_continuation` |
 | `appels_continuation` | appels `SendMessage` | |
 | `appels_outils` | appels d'outils de travail (session + sous-agents) ; hors `Agent`, `SendMessage`, `SubagentHandback`, `mcp__ccd_*` | |
@@ -135,7 +149,7 @@ branche de celui qui l'a lancé (un sous-agent en worktree écrit une autre bran
 **Défaut par sévérité : fiabilité.** Les rapports `reviewer` sont du texte libre ; sur les 75 rapports existants (E1.1), 15 seulement sont
 chiffrables sans estimation. Un rapport est classé si (a) il porte la ligne canonique `DEFAUTS : bloquants=N majeurs=N mineurs=N`, ou (b) son verdict
 chiffre les trois niveaux (« 0 bloquant, 1 majeur, 2 mineurs »), ou (c) il chiffre deux niveaux et le décompte de ses sections les retrouve. Sinon
-il est compté dans `revues` mais pas dans `revues_classees`, et rien n'est deviné. Lire toujours `revues_classees` / `revues` avant d'utiliser les trois
+il est compté dans `revues` mais pas dans `revues_classees`, et rien n'est deviné. `update` avertit sur stderr quand `revues_classees < revues`. Lire toujours `revues_classees` / `revues` avant d'utiliser les trois
 colonnes de défauts. Un rapport de seconde passe qui rappelle un constat l'ajoute une seconde fois (non dédoublonnable). « À corriger » et « suivi » ne sont pas
 des niveaux. `runs_tests_echec` est le repli (tests en échec) quand aucune revue n'est chiffrable. Fiabilité par colonne : appels, jetons, fenêtre : élevée
 (recoupés à la main sur le lot d'essai) ; builds : bonne ; builds_echec et runs_tests_echec : minorants ; défauts : partielle, à ne pas lire sans `revues_classees`.

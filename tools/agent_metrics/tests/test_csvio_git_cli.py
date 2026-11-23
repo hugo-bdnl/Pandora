@@ -63,6 +63,31 @@ class GitLotsTest(unittest.TestCase):
         self.assertEqual([(s.name, s.first, s.last) for s in lots], [("e1.2-un", c1, c2), ("e1.2-deux", c3, c3)])
         self.assertEqual(empty, ["feat/e1.2-vide"])
 
+    def test_stacked_branches_by_ancestry_not_by_date(self):
+        """M3 : la branche du dessous, dont le sommet est plus RÉCENT que celui du dessus, garde son travail."""
+        h.run_git(self.root, "checkout", "-q", "-b", "feat/e1.2-bas")
+        c1 = h.commit(self.root, "f1", 30)
+        h.run_git(self.root, "checkout", "-q", "-b", "feat/e1.2-haut")
+        c2 = h.commit(self.root, "f2", 20)
+        lots, empty = gitlots.auto_lots(self.root, "main", "feat/e1.2-*")
+        self.assertEqual(sorted((s.name, s.first, s.last) for s in lots),
+                         sorted([("e1.2-bas", c1, c1), ("e1.2-haut", c2, c2)]))
+        self.assertEqual(empty, [])
+
+    def test_rename_aliases_from_reflog_are_chained(self):
+        h.run_git(self.root, "checkout", "-q", "-b", "feat/e1.2-v1")
+        h.run_git(self.root, "branch", "-m", "feat/e1.2-v2")
+        h.run_git(self.root, "branch", "-m", "feat/e1.2-v3")
+        self.assertEqual(gitlots.rename_aliases(self.root), {"feat/e1.2-v3": ("feat/e1.2-v2", "feat/e1.2-v1")})
+
+    def test_from_after_to_is_refused_and_single_commit_lot_allowed(self):
+        h.run_git(self.root, "checkout", "-q", "-b", "feat/e1.2-un")
+        c1 = h.commit(self.root, "f1", 10)
+        c2 = h.commit(self.root, "f2", 20)
+        with self.assertRaises(gitlots.GitError):
+            gitlots.explicit_lot(self.root, "n", "feat/e1.2-un", c2, c1)
+        self.assertEqual(gitlots.explicit_lot(self.root, "n", "feat/e1.2-un", c1, c1).last, c1)
+
     def test_window_runs_from_parent_commit_to_last_commit(self):
         h.run_git(self.root, "checkout", "-q", "-b", "feat/e1.2-un")
         c1 = h.commit(self.root, "f1", 10)
@@ -154,6 +179,65 @@ class CliTest(unittest.TestCase):
         code, _, err = self.run_cli("--pattern", "feat/rien-*")
         self.assertEqual(code, 2)
         self.assertIn("aucun lot", err)
+
+    def test_output_suffix_and_dot_git_refused(self):
+        for bad in ("measurements/x.txt", ".git/x.csv"):
+            code, _, err = self.run_cli("--out", bad)
+            self.assertEqual(code, 2, bad)
+            self.assertIn("--out", err)
+
+    def test_root_is_repository_toplevel_from_a_subdirectory(self):
+        sub = self.root / "measurements"
+        sub.mkdir()
+        argv = ["update", "--root", str(sub), "--projects-dir", str(self.projects)]
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(argv), 0)
+        self.assertTrue(self.out.exists())
+
+    def test_renamed_branch_warns_exits_1_and_alias_fixes_it(self):
+        # renommage hors reflog (copie puis suppression) : l'alias automatique est impossible
+        h.run_git(self.root, "checkout", "-q", "-b", "feat/e1.2-renomme")
+        h.run_git(self.root, "branch", "-D", "feat/e1.2-demo")
+        code, _, err = self.run_cli()
+        self.assertEqual(code, 1)
+        self.assertIn("feat/e1.2-demo", err)
+        self.assertFalse(self.out.exists())  # pas de ligne à zéro écrite
+        shas = h.run_git(self.root, "rev-list", "--reverse", "main..HEAD").split()
+        code, _, err = self.run_cli("--lot", "e1.2-demo", "--branch", "feat/e1.2-renomme", "--branch", "feat/e1.2-demo",
+                                    "--from", shas[0], "--to", shas[-1])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(csvio.read_rows(self.out)[0]["builds"], "1")
+
+    def test_renamed_branch_found_automatically_through_reflog(self):
+        h.run_git(self.root, "branch", "-m", "feat/e1.2-demo", "feat/e1.2-renomme")
+        code, _, err = self.run_cli()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(csvio.read_rows(self.out)[0]["builds"], "1")
+
+    def test_exclusion_is_noted_and_kept_on_rerun(self):
+        code, _, err = self.run_cli("--exclude-agent", "physics-dev")
+        self.assertEqual(code, 0, err)
+        first = csvio.read_rows(self.out)[0]
+        self.assertEqual((first["appels_agents"], first["jetons_agents"]), ("0", "0"))
+        self.assertTrue(first["note"].endswith("exclus : physics-dev"))
+        code, _, err = self.run_cli()  # sans l'option : l'exclusion consignée est reprise
+        self.assertEqual(code, 0, err)
+        self.assertEqual(csvio.read_rows(self.out)[0], first)
+
+    def test_oserror_gives_exit_2(self):
+        (self.root / "measurements").write_text("un fichier, pas un dossier", encoding="utf-8")
+        code, _, err = self.run_cli()
+        self.assertEqual(code, 2)
+        self.assertIn("erreur", err)
+
+    def test_unclassified_reviews_warn_without_failing(self):
+        h.write_agent(self.projects, "s", "rv", "reviewer", "R1", [
+            h.assistant(26, "feat/e1.2-demo", [h.tool_use("H", "SubagentHandback", message="texte libre")], "q", h.usage(1))])
+        h.write_jsonl(self.projects / "s2.jsonl", [
+            h.assistant(24, "feat/e1.2-demo", [h.tool_use("R1", "Agent", subagent_type="reviewer", prompt="p")], "m9", h.usage(1))])
+        code, _, err = self.run_cli()
+        self.assertEqual(code, 0, err)
+        self.assertIn("0 revue(s) chiffrée(s) sur 1", err)
 
     def test_default_projects_dir_encoding(self):
         p = cli.default_projects_dir(self.root)

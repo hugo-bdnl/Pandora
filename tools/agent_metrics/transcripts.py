@@ -188,6 +188,10 @@ class AgentFile:
     agent_type: str
     tool_use_id: str | None
 
+    @property
+    def agent_id(self) -> str:
+        return self.path.stem.removeprefix("agent-")
+
 
 def discover(projects_dir: Path, since: datetime | None = None) -> tuple[list[Path], list[AgentFile]]:
     """Sessions principales et fichiers de sous-agents. `since` : écarte les fichiers non modifiés depuis cet instant."""

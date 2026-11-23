@@ -3,17 +3,21 @@
     python tools/agent_metrics/cli.py update                                  tous les lots feat/e1.2-* -> measurements/agent-metrics-e1.2.csv
     python tools/agent_metrics/cli.py update --lot e1.2-cadrage --branch feat/e1.2-cadrage --from 1754160 --to eee6a06
                                                                                un lot nommé (plage de commits explicite)
+    --exclude-agent TYPE|ID (répétable) écarte un agent du lot (checkout partagé, voir tools/README.md).
+    --branch est répétable : la première est la branche du lot, les suivantes sont des alias (branche renommée).
     options : --root . --projects-dir DIR --out measurements/agent-metrics-e1.2.csv --base main
               --pattern 'feat/e1.2-*' --dry-run
 
 Le relevé ne contient que des compteurs. Rien n'est envoyé hors de la machine ; le fichier de sortie doit être dans le
-dépôt. Code de sortie : 0 écrit ; 2 usage invalide ou erreur (git, en-tête CSV, aucun transcript).
+dépôt (suffixe .csv, hors .git). Code de sortie : 0 écrit ; 1 fenêtre sans enregistrement sur les branches du
+lot (branche renommée ?) : la ligne de ce lot n'est pas écrite ; 2 usage invalide ou erreur (git, en-tête CSV, E/S, aucun transcript).
 """
 from __future__ import annotations
 
 import argparse
 import re
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 if __package__ in (None, ""):  # exécution directe
@@ -40,7 +44,9 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--base", default="main", help="branche de base pour la découverte automatique")
     u.add_argument("--pattern", default="feat/e1.2-*", help="branches locales prises pour des lots")
     u.add_argument("--lot")
-    u.add_argument("--branch")
+    u.add_argument("--branch", action="append", help="branche du lot, puis alias (répétable)")
+    u.add_argument("--exclude-agent", action="append", default=[], metavar="TYPE|ID",
+                   help="écarte un type d'agent ou un identifiant d'agent (>= 8 car.) du lot ; consigné dans la note")
     u.add_argument("--from", dest="first")
     u.add_argument("--to", dest="last")
     u.add_argument("--dry-run", action="store_true", help="affiche le CSV sans écrire")
@@ -51,32 +57,58 @@ def _check_out_inside(root: Path, out: Path) -> Path:
     resolved = (out if out.is_absolute() else root / out).resolve()
     if root.resolve() not in resolved.parents:
         raise ValueError(f"--out doit être dans le dépôt ({root.resolve()}), reçu {resolved}")
+    if ".git" in resolved.relative_to(root.resolve()).parts:
+        raise ValueError(f"--out ne peut pas être dans .git : {resolved}")
+    if resolved.suffix.lower() != ".csv":
+        raise ValueError(f"--out doit se terminer par .csv : {resolved}")
     return resolved
 
 
-def _lots(args, root: Path) -> list[gitlots.LotSpec]:
+def _lots(args, root: Path) -> list[tuple[gitlots.LotSpec, tuple[str, ...]]]:
     explicit = [args.lot, args.branch, args.first, args.last]
     if any(explicit):
         if not all(explicit):
             raise ValueError("--lot, --branch, --from et --to vont ensemble")
-        return [gitlots.explicit_lot(root, args.lot, args.branch, args.first, args.last)]
+        spec = gitlots.explicit_lot(root, args.lot, args.branch[0], args.first, args.last)
+        return [(spec, tuple(dict.fromkeys(args.branch)))]
     lots, empty = gitlots.auto_lots(root, args.base, args.pattern)
     for br in empty:
         print(f"ignoré : {br} n'a aucun commit propre (ligne existante conservée)", file=sys.stderr)
-    return lots
+    aliases = gitlots.rename_aliases(root)
+    return [(s, (s.branch, *aliases.get(s.branch, ()))) for s in lots]
+
+
+def _stored_exclusions(out: Path, lot: str) -> tuple[str, ...]:
+    """Exclusions déjà consignées dans la note de la ligne existante du lot (`; exclus : a, b`)."""
+    for row in csvio.read_rows(out):
+        if row["lot"] == lot and " ; exclus : " in row["note"]:
+            return tuple(x for x in row["note"].split(" ; exclus : ", 1)[1].split(", ") if metrics.SAFE_LABEL_RE.match(x))
+    return ()
+
+
+def _windows(root: Path, lots, pattern: str, exclude, out: Path) -> list[metrics.LotWindow]:
+    raw = []
+    for spec, branches in lots:
+        start, end = gitlots.window_of(root, spec)
+        raw.append((spec, branches, start, end))
+    now = datetime.now(timezone.utc)
+    result = []
+    for spec, branches, start, end in raw:
+        # revue lancée après le dernier commit : rattachée jusqu'au début du lot suivant de la même branche, sinon jusqu'à maintenant
+        later = [s2 for sp2, br2, s2, _ in raw if sp2 is not spec and set(br2) & set(branches) and s2 >= end]
+        result.append(metrics.LotWindow(spec.name, branches, start, end, gitlots.short_sha(root, spec.last),
+                                     pattern, min(later) if later else now,
+                                     tuple(dict.fromkeys([*exclude, *_stored_exclusions(out, spec.name)]))))
+    return result
 
 
 def run_update(args) -> int:
-    root = Path(args.root).resolve()
+    root = gitlots.toplevel(Path(args.root).resolve())
     out = _check_out_inside(root, Path(args.out))
-    specs = _lots(args, root)
-    if not specs:
+    windows = _windows(root, _lots(args, root), args.pattern, tuple(args.exclude_agent), out)
+    if not windows:
         print("aucun lot à relever", file=sys.stderr)
         return 2
-    windows = []
-    for s in specs:
-        start, end = gitlots.window_of(root, s)
-        windows.append(metrics.LotWindow(s.name, s.branch, start, end, gitlots.short_sha(root, s.last)))
     projects = Path(args.projects_dir) if args.projects_dir else default_projects_dir(root)
     if not projects.is_dir():
         print(f"dossier de transcripts introuvable : {projects}", file=sys.stderr)
@@ -87,19 +119,35 @@ def run_update(args) -> int:
         [(af, transcripts.parse_file(af.path)) for af in agents],
     )
     rows = [metrics.compute_row(w, corpus) for w in windows]
-    text = csvio.render(csvio.merge(csvio.read_rows(out), rows)) if args.dry_run else csvio.update(out, rows)
+    code = 0
+    kept = []
+    for w, r in zip(windows, rows):
+        warn = metrics.branch_warning(w, r)
+        if warn:
+            print(f"avertissement : {warn} ; ligne non écrite", file=sys.stderr)
+            code = 1
+            continue
+        kept.append(r)
+        if r["revues_classees"] < r["revues"]:
+            print(f"avertissement : lot {w.name} : {r['revues_classees']} revue(s) chiffrée(s) sur {r['revues']} ; "
+                  "les colonnes de défauts ne couvrent pas toutes les revues", file=sys.stderr)
+    rows = kept
     if args.dry_run:
-        sys.stdout.write(text)
-    else:
+        sys.stdout.write(csvio.render(csvio.merge(csvio.read_rows(out), rows)))
+    elif rows:
+        csvio.update(out, rows)
         print(f"{out} : {len(rows)} lot(s) relevé(s), {len(corpus.mains)} session(s), {len(corpus.agents)} sous-agent(s) lus")
-    return 0
+    return code
 
 
 def main(argv=None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     args = build_parser().parse_args(argv)
     try:
         return run_update(args)
-    except (gitlots.GitError, csvio.CsvError, ValueError) as exc:
+    except (gitlots.GitError, csvio.CsvError, ValueError, OSError) as exc:
         print(f"erreur : {exc}", file=sys.stderr)
         return 2
 

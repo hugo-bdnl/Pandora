@@ -47,7 +47,7 @@ def make_projects() -> Path:
     ]
     h.write_jsonl(p / "s1.jsonl", main)
     # sous-agent lancé depuis BR mais exécuté dans un worktree (autre branche dans ses propres enregistrements)
-    h.write_agent(p, "s1", "pd", "physics-dev", "A1", [
+    h.write_agent(p, "s1", "pd123456789", "physics-dev", "A1", [
         h.assistant(21, "worktree-agent-1", [h.tool_use("C1", "Bash", command="cargo test -p z"),
                                              h.tool_use("C2", "Read", file_path="f")], "p1", h.usage(100, 200, 300, 5000)),
         h.result(21.1, "worktree-agent-1", "C1", "test result: FAILED. 1 passed; 1 failed", is_error=True),
@@ -61,7 +61,7 @@ def make_projects() -> Path:
     return p
 
 
-WIN = metrics.LotWindow("e1.2-x", BR, h.at(10), h.at(60), "abc1234")
+WIN = metrics.LotWindow("e1.2-x", (BR,), h.at(10), h.at(60), "abc1234")
 
 
 class ComputeRowTest(unittest.TestCase):
@@ -89,10 +89,85 @@ class ComputeRowTest(unittest.TestCase):
         self.assertEqual(self.row["jetons_agents"], 600 + 100 + 30)
         self.assertEqual(self.row["jetons_cache_lecture_agents"], 12010)
 
-    def test_subagent_follows_launcher_branch_not_its_own(self):
-        other = metrics.LotWindow("autre", "feat/e1.2-autre", h.at(10), h.at(60), "x")
+    def test_worktree_subagent_follows_launcher_branch(self):
+        # branche « worktree-agent-* » hors motif : repli sur la branche du lanceur ; autre lot : rien
+        other = metrics.LotWindow("autre", ("feat/e1.2-autre",), h.at(10), h.at(60), "x")
         row = metrics.compute_row(other, build_corpus(make_projects()))
         self.assertEqual((row["appels_agents"], row["jetons_agents"], row["builds"]), (0, 0, 0))
+
+    def test_parallel_lots_subagent_counts_on_its_own_branch(self):
+        """B1 : un agent lancé depuis le lot A puis travaillant sur la branche du lot B compte pour B seulement."""
+        p = h.tmpdir()
+        A, B = "feat/e1.2-a", "feat/e1.2-b"
+        h.write_jsonl(p / "s.jsonl", [
+            h.assistant(20, A, [h.tool_use("L1", "Agent", subagent_type="render-dev", prompt="p")], "m1", h.usage(1, 1)),
+        ])
+        h.write_agent(p, "s", "rd", "render-dev", "L1", [
+            h.assistant(21, B, [h.tool_use("C1", "Bash", command="cargo build -p r")], "r1", h.usage(100, 100)),
+            h.assistant(22, A, [h.tool_use("C2", "Bash", command="cargo test -p q")], "r2", h.usage(10, 10)),
+        ])
+        corpus = build_corpus(p)
+        wa = metrics.LotWindow("a", (A,), h.at(10), h.at(60), "x")
+        wb = metrics.LotWindow("b", (B,), h.at(10), h.at(60), "x")
+        ra, rb = metrics.compute_row(wa, corpus), metrics.compute_row(wb, corpus)
+        self.assertEqual((ra["builds"], ra["jetons_agents"], ra["appels_agents"]), (1, 20, 1))
+        self.assertEqual((rb["builds"], rb["jetons_agents"], rb["appels_agents"]), (1, 200, 0))
+
+    def test_review_launched_after_last_commit_is_attached_until_review_end(self):
+        p = h.tmpdir()
+        h.write_jsonl(p / "s.jsonl", [
+            h.assistant(70, BR, [h.tool_use("R1", "Agent", subagent_type="reviewer", prompt="p")], "m1", h.usage(1)),
+        ])
+        h.write_agent(p, "s", "rv", "reviewer", "R1", [
+            h.assistant(75, BR, [h.tool_use("H", "SubagentHandback", message="Verdict : 0 bloquant, 0 majeur, 1 mineur")],
+                        "r", h.usage(1)),
+        ])
+        corpus = build_corpus(p)
+        self.assertEqual(metrics.compute_row(WIN, corpus)["revues"], 0)
+        late = metrics.LotWindow("e1.2-x", (BR,), h.at(10), h.at(60), "x", review_end=h.at(100))
+        self.assertEqual(metrics.compute_row(late, corpus)["revues"], 1)
+        early = metrics.LotWindow("e1.2-x", (BR,), h.at(10), h.at(60), "x", review_end=h.at(65))
+        self.assertEqual(metrics.compute_row(early, corpus)["revues"], 0)
+
+    def test_labels_are_sanitized_against_formula_injection(self):
+        p = h.tmpdir()
+        h.write_jsonl(p / "s.jsonl", [
+            h.assistant(20, BR, [h.tool_use("A", "Agent", subagent_type="=HYPERLINK(1)", prompt="p")], "m1", h.usage(1)),
+        ])
+        h.write_agent(p, "s", "x", "=cmd|calc", "A", [h.assistant(21, BR, [], "r", h.usage(5, 5))])
+        row = metrics.compute_row(WIN, build_corpus(p))
+        self.assertEqual(row["agent_principal"], "inconnu")
+        self.assertEqual(row["note"], "agents : inconnu x1")
+        self.assertEqual([metrics.safe_label(v) for v in ("a-b_9", "", "x" * 41, "a b", None)],
+                         ["a-b_9", "inconnu", "inconnu", "inconnu", "inconnu"])
+
+    def test_alias_branches_and_renamed_branch_warning(self):
+        corpus = build_corpus(make_projects())
+        renamed = metrics.LotWindow("e1.2-x", ("feat/e1.2-nouveau",), h.at(10), h.at(60), "x")
+        row = metrics.compute_row(renamed, corpus)
+        self.assertEqual(row["builds"], 0)
+        warn = metrics.branch_warning(renamed, row)
+        self.assertIn(BR, warn)
+        self.assertIn("feat/e1.2-nouveau", warn)
+        aliased = metrics.LotWindow("e1.2-x", ("feat/e1.2-nouveau", BR), h.at(10), h.at(60), "x")
+        row2 = metrics.compute_row(aliased, corpus)
+        self.assertEqual(row2["builds"], 4)
+        self.assertIsNone(metrics.branch_warning(aliased, row2))
+
+    def test_excluded_agent_type_and_id_are_dropped_with_their_launch(self):
+        corpus = build_corpus(make_projects())
+        by_type = metrics.LotWindow("e1.2-x", (BR,), h.at(10), h.at(60), "x", exclude=("physics-dev",))
+        r = metrics.compute_row(by_type, corpus)
+        self.assertEqual((r["appels_agents"], r["jetons_agents"], r["builds"]), (1, 30, 3))  # reste le reviewer
+        self.assertTrue(r["note"].endswith(" ; exclus : physics-dev"))
+        by_id = metrics.LotWindow("e1.2-x", (BR,), h.at(10), h.at(60), "x", exclude=("pd123456",))
+        self.assertEqual(metrics.compute_row(by_id, corpus)["appels_agents"], 1)
+        short = metrics.LotWindow("e1.2-x", (BR,), h.at(10), h.at(60), "x", exclude=("pd",))  # < 8 car. : type seulement
+        self.assertEqual(metrics.compute_row(short, corpus)["appels_agents"], 2)
+
+    def test_empty_window_gives_no_warning(self):
+        empty = metrics.LotWindow("v", (BR,), h.at(1000), h.at(1001), "x")
+        self.assertIsNone(metrics.branch_warning(empty, metrics.compute_row(empty, build_corpus(make_projects()))))
 
     def test_reviewer_declared_counts(self):
         r = self.row
