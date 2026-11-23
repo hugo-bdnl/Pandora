@@ -203,3 +203,5 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Q3 : CA-83 non mesurable (ni le produit ni lab ne chargent la scène de charge complète). (Crochet produit : absorbé par E1.2, m9.)
 - Barrière du 2026-11-19 : un échec intermittent non identifié (sortie tronquée), repassé vert sans changement ; garder `--no-fail-fast` et la sortie complète au prochain cas.
 - Test `u4_demo_plays_without_intervention` intermittent : un `Select(None)` après `Pause(true)` n'est pas toléré (seul l'ordre inverse l'est) ; vu une fois pendant D94 étape C.
+- Lot 2a (m5) : transmission aérosols `T_aer` = 1,0 non calée sur un degré de Danjon ; calage par l'`astrophysicist` avant le lot 4 (captures de la Lune cuivrée).
+- Lot 4 : captures d'éclipse à exposition fixée et consignée, pour qu'elles restent comparables d'une version à l'autre.
