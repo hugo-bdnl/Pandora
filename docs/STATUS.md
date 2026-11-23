@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-23 (conception d'E1.2 terminée ; lot 0 à lancer)_
+_Mis à jour : 2026-11-23 (lot 0a fait ; 2a et banc B0 en cours)_
 
 ## Phase
 
@@ -26,11 +26,14 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
   cartographiées neutres ; D106 5 captures + vidéo ; D107 EF-45 ; D108 refus des fichiers E1.1 ; D109 ADR-0029 ;
   D110 révision de D61 ; D111 masses-tests ≤ ×1,2 ; D112 Miranda sous réserve de B0 ; D113 J2 terrestre sur les
   masses-tests ; D114 rendu des ombres pendant B0. Points mineurs m1 à m13 consignés (orchestrateur).
+- **0a** relevé agents automatique (`tools/agent_metrics`, CA-98), 2026-11-23 : 2 revues, 458 tests ; ligne `DEFAUTS :`
+  imposée au `reviewer` (D115). Relevé : `python tools/agent_metrics/cli.py update`. Lots parallèles : un worktree chacun.
 - **Spec 004** acceptée (68 CA, CA-90 à CA-166) et **physique d'E1.2** rédigée (`astrophysicist`), 2026-11-23.
 
 ## En cours
 
-Rien. Conception d'E1.2 terminée ; physique figée à 12 lunes (TOL-63 avec Miranda), ADR-0029 amendée (amendement 1).
+- **2a** ombres Terre–Lune (`render-dev`, worktree, branche `feat/e1.2-lot2a`), pendant B0 (D114).
+- **0d** banc B0 d'ADR-0029, Miranda comprise (`physics-dev`, branche `feat/e1.2-0d`) ; mesure officielle machine au repos.
 
 ## Prochains lots
 
