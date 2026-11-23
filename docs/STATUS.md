@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-23 (conception d'E1.2 : spec 004 acceptée, physique rédigée, D99 à D114)_
+_Mis à jour : 2026-11-23 (conception d'E1.2 terminée ; lot 0 à lancer)_
 
 ## Phase
 
@@ -30,7 +30,7 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- TOL-63 et table des sous-systèmes à figer avec Miranda (`astrophysicist`). ADR-0029 amendée (amendement 1).
+Rien. Conception d'E1.2 terminée ; physique figée à 12 lunes (TOL-63 avec Miranda), ADR-0029 amendée (amendement 1).
 
 ## Prochains lots
 
