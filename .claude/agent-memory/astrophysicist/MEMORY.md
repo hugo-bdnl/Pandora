@@ -19,4 +19,5 @@
 - [Q4 long bench review](project_q4_review.md) — 2026-11-13 CA-24/22 TENU, CA-21 cells amendment proposed, 1PN proportionality test, TOL-10 ulp
 - [R3/U3 decisions](project_r3_u3_decisions.md) — 2026-11-15 A-1 0.745", PM13 colour both indices, Kang Δuv 3.9e-4, Hip distance bias fixed, U3 labels
 - [Obliquity E13](project_obliquity_e13.md) — 2026-11-13 eps0 .406 IERS-verified, Horizons ecliptic .448, pole vector OK
+- [E1.2 moons options](project_e12_moons_options.md) — 2026-11-23 steps/costs per moon set, J2/J4 effects, DE441/DE442 Uranus trap, IC/GM rules, D61 Io
 - [P6 Sun-Moon contact, Q2](project_p6_sun_moon_contact_q2_iterations.md) — 2026-11-11 Sun x2/x1.75 Earth-Moon contact real, T16(c) phase rule, TOL-54 margin 3.0, 1-3 iterations far

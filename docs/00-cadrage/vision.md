@@ -1,6 +1,6 @@
 # Vision : Pandora
 
-_Version : 2026-10-15 (pivot univers). Sources : [brief-v2-univers.md](brief-v2-univers.md) (objectifs U-01 à U-11, contraintes C-01 à C-05), [brief.md](brief.md), [decisions-owner.md](decisions-owner.md) (D22 à D25). Remplace la vision « simulateur web du système solaire » du 2026-10-11._
+_Version : 2026-10-15 (pivot univers). Sources : [brief-v2-univers.md](brief-v2-univers.md) (objectifs U-01 à U-11, contraintes C-01 à C-05), [brief.md](brief.md), [decisions-owner.md](decisions-owner.md) (D22 à D25). Remplace la vision « simulateur web du système solaire » du 2026-10-11. 2026-11-23 : stack tranchée (D36), critère S1.5 ajouté pour E1.2 (D101, D103, D106)._
 
 ## En une phrase
 
@@ -60,6 +60,7 @@ Détail des jalons : [perimetre.md § Feuille de route](perimetre.md#feuille-de-
 | S1.2 | 1 | Démo de bout en bout | Scénario « météore sur la Lune » joué sans intervention (EF-30) |
 | S1.3 | 1 | Fluidité sur la machine de l'owner | ENF-01 et ENF-05 : 60 fps médian à 1080p et ≥ 1 an simulé/s simultanément |
 | S1.4 | 1 | Architecture prête pour l'univers | ENF-21 à ENF-25 prouvés par tests synthétiques (objet à 10²⁶ m, système fictif hors du système solaire, générateur procédural de test) |
+| S1.5 | 1 (E1.2) | Éclipse réelle reproduite | Les 5 captures à date réelle de D106 (dont l'éclipse de Soleil du 2026-08-12 et l'éclipse de Lune du 2026-03-03) validées par l'owner, tests de différence d'image verts (EF-04b) ; instants des éclipses Terre–Lune à ±1 min et des transits galiléens à ±2 min, 10 ans après T0 (D103, EF-04) |
 | S2.1 | 2 | Création d'une étoile et d'une planète, apparition au lieu choisi | Étoile et planète créées, paramètres de la liste fermée de l'étape 2, orbite choisie ; conséquences dynamiques et thermiques calculées et sourcées |
 | S3.1 | 3 | Exploration continue | Vol de l'orbite terrestre jusqu'à une autre galaxie sans écran de chargement ni tremblement |
 | S3.2 | 3 | Univers stable | Un lieu procédural revisité est identique bit à bit |
@@ -68,4 +69,4 @@ Détail des jalons : [perimetre.md § Feuille de route](perimetre.md#feuille-de-
 
 ## Contraintes
 
-0 € ; assets et données libres, licence vérifiée (`assets/LICENSES.md`) ; code privé ; pas de deadline (C-05, D10). Application native (D22) ; langage en cours d'étude par le solution-architect (D23), non tranché ici. Machine de référence : Ryzen 5 5500, Radeon RX 6700, 16 Go, 1080p (D18). Exigences de performance élevées acceptées (C-02).
+0 € ; assets et données libres, licence vérifiée (`assets/LICENSES.md`) ; code privé ; pas de deadline (C-05, D10). Application native (D22) en Rust + wgpu (D36, ADR-0010). Machine de référence : Ryzen 5 5500, Radeon RX 6700, 16 Go, 1080p (D18). Exigences de performance élevées acceptées (C-02).
