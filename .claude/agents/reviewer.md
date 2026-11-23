@@ -26,6 +26,13 @@ the orchestrator runs the full suite once before the commit.
 
 ## Reporting
 
+Start every report with this exact line, on its own (read by `tools/agent_metrics`, CA-98 of spec 004):
+
+`DEFAUTS : bloquants=N majeurs=N mineurs=N`
+
+where N counts your findings by severity (blocker = bloquant, major = majeur, minor = mineur); write 0 when there
+are none. On a second pass that checks a fix, count only findings that are new or still not fixed.
+
 Report only issues that affect correctness, security, performance targets or the stated requirements.
 Style preferences are not findings. For each finding: severity (blocker / major / minor), file:line, the
 failure scenario, and the suggested fix. If you find nothing, say so; do not invent issues.

@@ -111,6 +111,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D112 | 2026-11-23 | Miranda (révision de D99) | Miranda entre en E1.2 comme 12ᵉ lune, sous réserve du banc B0 (sinon D102). Motif : l'écart attribué à Miranda venait d'un J2 d'Uranus erroné (4,036 × 10⁻³ de la solution des petites lunes ; 3,509 × 10⁻³ retenu, URA182) ; avec Miranda, Ariel passe de 2 300 à 69 km à 10 ans. Sous-système d'Uranus : 5 202 → 9 275 pas par an (Jupiter 7 411). | Option recommandée retenue |
 | D113 | 2026-11-23 | J2 terrestre sur les masses-tests (précise D104) | Appliqué aux masses-tests ; tolérances E1.1 des masses-tests (TOL-38 à TOL-40b et TOL-48, selon `tolerances.md` ; libellé précisé par l'orchestrateur le 2026-11-23) rejouées avec J2 actif et écarts sur les géocroiseurs présentés à l'owner. | Option recommandée retenue |
 | D114 | 2026-11-23 | Démarrage du rendu pendant B0 (dérogation à D102) | Le rendu des ombres Terre–Lune et Saturne–anneaux (lot 2, render-dev) démarre pendant le banc B0 ; tout le code des lunes (physique, sous-systèmes) attend le verdict de B0. | Option recommandée retenue |
+| D115 | 2026-11-23 | Défauts par sévérité dans le relevé agents (CA-98) | La définition de l'agent `reviewer` (`.claude/agents/reviewer.md`) impose en tête de chaque rapport la ligne `DEFAUTS : bloquants=N majeurs=N mineurs=N`, lue par `tools/agent_metrics`. | Option recommandée retenue (« oui ») |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
