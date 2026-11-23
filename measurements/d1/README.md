@@ -21,7 +21,8 @@ réseau actif, est déjà fait en Q2 (`measurements/q2/ca75-connections.csv`, 0 
 ## Vidéo du 2026-11-23
 
 `unknown_2026.11.23-10.24_clip_1.mp4` (Radeon ReLive, H.264, 1920 x 1080, 142 s), SHA-256
-`14fac5d462c6aec9b736731f2d58e80c31015e0890cc9f00fef42c3bbd4aacb3`. Hors git (`measurements/**/*.mp4`).
+`14fac5d462c6aec9b736731f2d58e80c31015e0890cc9f00fef42c3bbd4aacb3`. Hors git (`measurements/**/*.mp4`) ; archivée dans la
+release GitHub `e1.1` sous le nom `d1-demos-e1.1-2026-11-23.mp4` (même empreinte, vérifiée le 2026-11-23).
 
 | Temps | Contenu |
 |---|---|
