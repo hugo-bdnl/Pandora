@@ -1,6 +1,6 @@
 # Constantes et paramètres des corps
 
-_Version : 2026-10-20 (lot A1 de la spec 003 : Soleil dans la Galaxie, magnitudes du Soleil), 2026-11-04 (photométrie du rendu, lot R2). Toutes les sources ont été
+_Version : 2026-10-20 (lot A1 de la spec 003 : Soleil dans la Galaxie, magnitudes du Soleil), 2026-11-04 (photométrie du rendu, lot R2), 2026-11-23 (corps d'E1.2 : planètes au corps, 11 lunes, J2/J4, pôles, formes ; sources consultées le 2026-11-23). Toutes les sources ont été
 consultées le 2026-10-11 sauf mention contraire._
 
 Règles : (1) la dynamique utilise **GM**, jamais `G × M` ([README](README.md#unités)) ; (2) les GM viennent de l'en-tête
@@ -35,6 +35,13 @@ vérifie l'accord avec la table ci-dessous à 10⁻¹² relatif près.
 | [SF10] | Salo, H., French, R. G. 2010, « The opposition and tilt effects of Saturn's rings from HST observations », Icarus 210:785, doi:10.1016/j.icarus.2010.07.002 (DOI de la page arXiv ; volume et pages d'après ADS 2010Icar..210..785S) | arXiv:1007.0349, Tables 4 et 5, § III.1, § 4 (τ des régions, p. 17 de la prépublication) et V.1 relus le 2026-11-04 |
 | [CFM18] | Cuzzi, J. N., Filacchione, G., Marouf, E. A. 2018, « The Rings of Saturn », chap. 3 de *Planetary Ring Systems* (Tiscareno, M. S., Murray, C. D., éd.), Cambridge University Press | PDF NASA (nasa.gov/wp-content/uploads/2018/03/rings-of-saturn-2018-review-chapter.pdf) : éq. 3.5, 3.6 et texte attenant relus le 2026-11-04 |
 | [CR14] | Crumey, A. 2014, « Human contrast threshold and astronomical visibility », MNRAS 442:2600, doi:10.1093/mnras/stu992 | arXiv:1405.4209, § 2 (zéro de la magnitude V en lux) relu le 2026-11-04 |
+| [JUP365] | JPL SSD / NAIF, éphéméride de satellites JUP365.26 (DE440), commentaires `jup365.cmt` (BVS/NAIF 2021-03-14) | https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.cmt, consulté le 2026-11-23 |
+| [SAT441] | SAT441.24 (DE440), `sat441.cmt` | même dossier, consulté le 2026-11-23 |
+| [URA182] | URA182.21 (DE442), résumé inclus dans `ura184_part-1.cmt` (fusion URA184 du 2025-09-25 ; corps 701 à 705 et 799 issus de `ura183.bsp`, lui-même tiré de `ura182.bsp`) | même dossier, consulté le 2026-11-23 |
+| [NEP098] | NEP098 (DE442), `nep098_part-1.cmt` | même dossier, consulté le 2026-11-23 |
+| [PLU060] | PLU060 (DE440), `plu060.cmt` | même dossier, consulté le 2026-11-23 |
+| [MAR099] | MAR099.01 (DE440), `mar099.cmt` (BVS/NAIF 2025-06-02) | même dossier, consulté le 2026-11-23 |
+| [PCK11] | NAIF `pck00011.tpc` (2022-12-27), valeurs d'Archinal et al. 2018, « Report of the IAU WGCCRE: 2015 », CMDA 130:22, doi:10.1007/s10569-017-9805-5 | https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc, consulté le 2026-11-23 |
 | [IAU06] | Capitaine, N., Wallace, P. T., Chapront, J. 2003, « Expressions for IAU 2000 precession quantities », A&A 412(2):567-586, doi:10.1051/0004-6361:20031539 ; précession P03 adoptée par IAU 2006 Résolution B1 | IERS Conventions 2010 (TN 36), chap. 5, PDF iers-conventions.obspm.fr/content/chapter5/icc5.pdf, relu le 2026-11-13 : ε₀ = 84 381,406″ « IAU 2006 value for the obliquity of the ecliptic at J2000.0 » (texte sous l'éq. 5.22 et description de la précession IAU 2006, valeur issue de Chapront et al. 2002 ; IAU 2000 : 84 381,448″), référence bibliographique conforme |
 
 ## Constantes fondamentales
@@ -230,6 +237,104 @@ Modèles, domaines de validité et calculs : [rendu-photometrie.md](rendu-photom
 | Division de Cassini, ϖP et τ | ceux de C | — | **NON VÉRIFIÉ** (aucune mesure dans [SF10]) |
 | Élévation du Soleil sur les anneaux, 2026-01-01 TDB | 3,58° (face sud) | Calcul : pôle IAU de Saturne + positions de `measurements/r2/framing.txt` | Calculé |
 
+## Corps d'E1.2 : planètes au corps, lunes, aplatissement
+
+Règles (détail : [lunes-et-aplatissement.md](lunes-et-aplatissement.md)) : (1) **GM d'une planète à lunes et de ses lunes = GM de
+l'éphéméride de satellites** qui produit les vecteurs Horizons (sources déclarées `jup365_merged`, `sat441l`, `ura184_merged`,
+`nep098_merged`, `plu060_merged`), jamais `GM_système DE440 − Σ lunes` ; (2) le global porte, pour chaque système non dissous,
+`GM_B = μ_S`, somme des GM simulés (planète, lunes repliées, membres) ; (3) zonaux non normalisés, avec le rayon de référence de
+la même éphéméride ; (4) valeurs copiées des fichiers avec tous leurs chiffres ; le script de build les relit dans les fichiers
+`.cmt` et vérifie l'accord à 10⁻¹⁵ relatif.
+
+### GM des planètes au corps et des lunes
+
+km³ s⁻² (× 10⁹ pour m³ s⁻²). « Repliées » : GM ajouté à la planète (`μ_P' = μ_P + Σ`).
+
+| Corps | NAIF | GM | Source | Incertitude ([SATS] ; éphéméride parfois différente) |
+|---|---|---|---|---|
+| Jupiter | 599 | 1,266865319003704 × 10⁸ | [JUP365] | — |
+| Io | 501 | 5 959,915466180539 | [JUP365] | ± 0,00135 |
+| Europe | 502 | 3 202,712099607295 | [JUP365] | ± 0,00181 |
+| Ganymède | 503 | 9 887,832752719638 | [JUP365] | ± 0,00247 |
+| Callisto | 504 | 7 179,283402579837 | [JUP365] | ± 0,00324 |
+| Repliées de Jupiter | 505, 514, 515, 516 | 0,1645634534798259 + 0,030148 + 0,000139 + 0,002501 = 0,1973514535 | [JUP365] | — |
+| Système simulé Jupiter `μ_S` | 5 | 1,267127618414429 × 10⁸ (« System » de JUP365) ; DE440 `GM5` = 1,267127641 × 10⁸ | [JUP365], [DE440] | écart −1,8 × 10⁻⁸ |
+| Saturne | 699 | 3,793120623436167 × 10⁷ | [SAT441] | — |
+| Titan | 606 | 8 978,137095521046 | [SAT441] | ± 0,00025 |
+| Repliées de Saturne | 601 à 605, 612 | 2,503488768152587 + 7,210366688598896 + 41,21352885489587 + 73,11607172482067 + 153,9417519146563 + 0,0004757419551776972 = 277,9856826 | [SAT441] | — |
+| Abandonnées de Saturne | 607, 608, 609 | 0,3704913747932265 ; 120,5151060137642 ; 0,5547860052791678 | [SAT441] | — |
+| Système simulé Saturne `μ_S` | 6 | 3,794046235714 × 10⁷ (calcul) ; DE440 `GM6` = 3,79405848418 × 10⁷ | calcul | écart −3,2 × 10⁻⁶ |
+| Uranus | 799 | 5,793950610340896 × 10⁶ | [URA182] | — |
+| Ariel | 701 | 83,43074677282458 | [URA182] | [SATS] (URA111) : 83,5 ± 1,4 |
+| Umbriel | 702 | 85,40300422326412 | [URA182] | 85,1 ± 1,9 |
+| Titania | 703 | 222,8006351879754 | [URA182] | 226,9 ± 4,1 |
+| Obéron | 704 | 214,2098399407347 | [URA182] | 205,3 ± 5,8 |
+| Repliées d'Uranus | 705, 715 | 4,105527241181560 (Miranda) + 0,1275 (Puck) | [URA182] | Miranda [SATS] : 4,3 ± 0,2 |
+| Système simulé Uranus `μ_S` | 7 | 5,794560687594262 × 10⁶ (« System » d'URA182.21) ; DE440 `GM7` = 5,7945564 × 10⁶ | [URA182] | écart +7,4 × 10⁻⁷ |
+| Neptune | 899 | 6,835099968446816 × 10⁶ | [NEP098] | — |
+| Triton | 801 | 1 428,495462910464 | [NEP098] | [SATS] (NEP097) : 1 428,49546 ± 0,61603 |
+| Repliées de Neptune | 803 à 808 | 0,008530281246540886 + 0,02358873197992170 + 0,1167318403814998 + 0,1898985039060690 + 0,2548437405693583 + 2,583422379120727 = 3,177011 | [NEP098] | — |
+| Système simulé Neptune `μ_S` | 8 | 6,836531640925204 × 10⁶ (« System » de NEP098, Néréide de GM nul) ; DE440 `GM8` = 6,83652710058 × 10⁶ | [NEP098] | écart +6,6 × 10⁻⁷ |
+| Pluton | 999 | 869,3261226311508 | [PLU060] | — |
+| Charon | 901 | 106,1011388236118 | [PLU060] | ± 0,3 |
+| Abandonnées de Pluton | 902 à 905 | 1,496 × 10⁻³ ; 2,008 × 10⁻³ ; 6,04 × 10⁻⁵ ; 4,05 × 10⁻⁵ | [PLU060] | — |
+| Système simulé Pluton `μ_S` | 9 | 975,4272615 (calcul) ; DE440 `GM9` = 975,5 | calcul | écart −7,5 × 10⁻⁵ |
+| Mars (affichage) | 499 | 42 828,37485735626 | [MAR099] | — |
+| Mars (dynamique) | 499 | `GM4` de DE440, 42 828,375816 (Phobos et Déimos repliés ; reflet < 1 m, m1) | [DE440] | — |
+
+Incertitudes des GM des planètes : **NON VÉRIFIÉES** (comme en E1.1).
+
+### Zonaux et rayons de référence
+
+| Planète | `R_ref` (km) | J2 | J4 | Source |
+|---|---|---|---|---|
+| Jupiter | 71 492 | 1,46965063 × 10⁻² | −5,866085 × 10⁻⁴ | [JUP365] (`RADIUS`, `J502`, `J504`) |
+| Saturne | 60 330 | 1,629061510215236 × 10⁻² | −9,351185734877162 × 10⁻⁴ | [SAT441] (`RADIUS`, `J602`, `J604`) |
+| Uranus | 25 559 | 3,508966976546036 × 10⁻³ | −3,579347133056984 × 10⁻⁵ | [URA182] ; **pas** 4,035987277058390 × 10⁻³ du bloc URA184 (petites lunes) : [lunes-et-aplatissement.md § 4.3](lunes-et-aplatissement.md#43-uranus--j2-tranché-r28) |
+| Neptune | 24 764 | 3,536205996177839 × 10⁻³ | −3,595236402334314 × 10⁻⁵ | [NEP098] |
+| Terre | 6 378,1366 | 1,08262539 × 10⁻³ | non utilisé (−1,619898 × 10⁻⁶) | [DE440] `header.440` (`RE`, `J2E`, `J4E`), relu le 2026-11-23 |
+| Mars | 3 396,0 | 1,956608633534895 × 10⁻³ | non utilisé | [MAR099] |
+| Pluton | — | 0 | — | [PLU060] (`J902 = 0`) |
+
+### Figure des Galiléennes (JUP365)
+
+| Lune | `R_s` (km, `S#RADEQ`) | `J2_s` | `C22_s` |
+|---|---|---|---|
+| Io | 1 829,4 | 1,8236 × 10⁻³ | 5,497 × 10⁻⁴ |
+| Europe | 1 562,6 | 4,389 × 10⁻⁴ | 1,324 × 10⁻⁴ |
+| Ganymède | 2 631,2 | 1,335 × 10⁻⁴ | 4,0 × 10⁻⁵ |
+| Callisto | 2 410,3 | 3,66 × 10⁻⁵ | 1,0 × 10⁻⁵ |
+
+### Pôles (IAU 2015, pck00011)
+
+`T` en siècles juliens TDB depuis J2000 ; angles en degrés ; angles de précession-nutation en degrés et degrés par siècle.
+
+| Corps | α₀ | δ₀ |
+|---|---|---|
+| Jupiter | 268,056595 − 0,006499 T + termes `BODY599_NUT_PREC_RA` (amplitudes ≤ 0,0021°) | 64,495303 + 0,002413 T + termes `BODY599_NUT_PREC_DEC` (≤ 0,0009°) ; angles `BODY5_NUT_PREC_ANGLES` |
+| Saturne | 40,589 − 0,036 T | 83,537 − 0,004 T |
+| Uranus | 257,311 | −15,175 |
+| Neptune | 299,36 + 0,70 sin N | 43,46 − 0,51 cos N ; N = 357,85 + 52,316 T |
+| Pluton (et Charon) | 132,993 | −6,163 |
+| Terre | 0,00 − 0,641 T | 90,00 − 0,557 T (précession seule) |
+| Mars | 317,269202 − 0,10927547 T + 0,000068 sin(198,991226 + 19139,4819985 T) + 0,000238 sin(226,292679 + 38280,8511281 T) + 0,000052 sin(249,663391 + 57420,7251593 T) + 0,000009 sin(266,183510 + 76560,6367950 T) + **0,419057 sin(79,398797 + 0,5042615 T)** | 54,432516 − 0,05827105 T + 0,000051 cos(122,433576 + 19139,9407476 T) + 0,000141 cos(43,058401 + 38280,8753272 T) + 0,000031 cos(57,663379 + 57420,7517205 T) + 0,000005 cos(79,476401 + 76560,6495004 T) + **1,591274 cos(166,325722 + 0,5042615 T)** |
+
+Contrôle Mars : à J2000, α₀ = 317,681°, δ₀ = 52,886°, égaux au pôle de MAR099 (`ZACPL4` = 317,6809, `ZDEPL4` = 52,8864) ; sans les
+termes longs, 1,5° d'écart. Pôles des lunes (rendu seulement) : `BODY5xx_POLE_*` etc. de [PCK11].
+
+### Formes et rayons
+
+Ellipsoïdes de révolution (collision, rendu, ombres), [PCK11] `BODY*_RADII`, équatorial / polaire (km) : Terre 6 378,1366 /
+6 356,7519 ; Mars 3 396,19 / 3 376,20 ; Jupiter 71 492 / 66 854 ; Saturne 60 268 / 54 364 ; Uranus 25 559 / 24 973 ; Neptune
+24 764 / 24 341 (niveau 1 bar pour les géantes) ; Pluton 1 188,3 (sphère). Lunes : sphères de rayon moyen [SATS] : Io 1 821,49 ± 0,50 ;
+Europe 1 560,80 ± 0,30 ; Ganymède 2 631,20 ± 1,70 ; Callisto 2 410,30 ± 1,50 ; Titan 2 574,76 ± 0,02 ; Ariel 578,9 ± 0,6 ; Umbriel
+584,7 ± 2,8 ; Titania 788,9 ± 1,8 ; Obéron 761,4 ± 2,6 ; Triton 1 352,60 ± 2,40 ; Charon 606,0 ± 0,5. Triaxiaux de [PCK11] pour Io,
+Europe, Titan, Ariel : rendu seulement, au choix de render-dev.
+
+Densités moyennes [SATS] (g cm⁻³ ; cratère et Roche) : Io 3,5276 ; Europe 3,0130 ; Ganymède 1,9416 ; Callisto 1,8340 ; Titan 1,8814 ;
+Ariel 1,539 ; Umbriel 1,523 ; Titania 1,653 ; Obéron 1,664 ; Triton 2,0649 ; Charon 1,853. Le code les recalcule depuis le GM et le
+rayon (comme en E1.1) ; écart attendu aux valeurs [SATS] ≤ 3 % (GM d'une autre éphéméride pour les lunes d'Uranus).
+
 ## Choix barycentre ou corps
 
 Un corps simulé sans ses satellites doit être représenté par le **barycentre de son système** avec le **GM du système** :
@@ -244,11 +349,13 @@ Un corps simulé sans ses satellites doit être représenté par le **barycentre
 Choix R1 : Mercure 199, Vénus 299, Terre 399, Lune 301 (corps) ; Mars 4, Jupiter 5, Saturne 6, Uranus 7, Neptune 8,
 Pluton 9 (barycentres). Conséquence pour Pluton : sphère de collision et rendu centrés au barycentre, donc à
 ~2 100 km de la vraie position de Pluton (point ouvert P1 du [README](README.md#points-ouverts-décisions-à-présenter-pas-tranchées-ici)).
-En R1.1 (EF-04), chaque planète dont les lunes sont ajoutées repasse au corps (5 → 599, etc.).
+En R1.1 (EF-04), chaque planète dont les lunes sont ajoutées repasse au corps (5 → 599, etc.). **E1.2 (D99, D100)** : Mars au corps
+499 (GM `GM4`), Jupiter, Saturne, Uranus, Neptune et Pluton au corps dans leur sous-système, le global portant le barycentre
+([§ Corps d'E1.2](#corps-de12--planètes-au-corps-lunes-aplatissement)).
 
 ## Ce que ces paramètres ignorent
 
-- Aplatissement (J2) des planètes et du Soleil (`J2SUN` = 2,196 × 10⁻⁷ dans [DE440]) : hors R1 ; effet sur la
+- Aplatissement (J2) du Soleil (`J2SUN` = 2,196 × 10⁻⁷ dans [DE440]) : ignoré (celui des planètes entre en E1.2, D104) ; effet sur la
   précession de Mercure ≈ 42,98 × 3 × 10⁻⁴ × (J2/10⁻⁷) ″/siècle (Will 2014, Living Rev. Relativ. 17:4, éq. 65),
   soit ~0,03 ″/siècle pour J2 = 2,2 × 10⁻⁷, négligeable devant les 42,98 ″/siècle du terme 1PN.
 - Perte de masse du Soleil (`GMSDOT` = −9 × 10⁻¹⁴ dans [DE440], unité de l'en-tête non vérifiée) : ignorée en R1.

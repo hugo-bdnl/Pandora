@@ -118,6 +118,16 @@ $$\ddot{\mathbf r}_k = \sum_{j} \mu_j \frac{\mathbf r_j - \mathbf r_k}{|\mathbf 
 5. Les masses-tests n'interagissent qu'avec des corps massifs ; aucune donnée ne remonte vers l'intégrateur massif
    hors des impacts.
 
+### Lunes, sous-systèmes et aplatissement (E1.2)
+
+À partir d'E1.2 (D99 à D111, ADR-0029), les équations ci-dessus sont celles du **global** (Soleil, planètes telluriques, Lune,
+Cérès, Pallas, Vesta, Mars au corps 499, barycentres des 5 systèmes à lunes), complétées par le **J2 terrestre** sur la Lune et par
+le zonal des corps aplatis du global à moins de leur rayon d'application. Chaque système à lunes est intégré à part, dans son
+repère barycentrique, forcé en sens unique par le global : équations, conditions initiales, règle P-B des masses-tests, critères
+de rupture et dissolution dans [lunes-et-aplatissement.md](lunes-et-aplatissement.md) ; ombres dans
+[ombres-eclipses.md](ombres-eclipses.md) ; `dt_max` après un événement (D61 révisée par D110) dans
+[evenements-corps-massifs.md § 6.3](evenements-corps-massifs.md#63-dt_max-après-un-événement).
+
 ## Intégrateur IAS15
 
 **Référence d'implémentation** : Rein & Spiegel 2015, MNRAS 446:1424, arXiv:1409.4779 (schéma, itération, contrôle du

@@ -1,6 +1,6 @@
 # Modification et retrait d'un corps massif (lot P5b)
 
-_Version : 2026-11-04, décisions O-1 à O-5 et D55 reportées ; 2026-11-10, règle `dt_max` D61 (§ 6.3, § 10.1). Propriétaire : `astrophysicist`. Exigences : EF-16, EF-17, EF-20, CA-41, CA-42. Complète
+_Version : 2026-11-04, décisions O-1 à O-5 et D55 reportées ; 2026-11-10, règle `dt_max` D61 (§ 6.3, § 10.1) ; 2026-11-23, révision D110 (§ 6.3 : état global seul, rejeu de `TOL-53`). Propriétaire : `astrophysicist`. Exigences : EF-16, EF-17, EF-20, CA-41, CA-42. Complète
 [modele-dynamique.md § Application des événements](modele-dynamique.md#application-des-événements) et
 [masses-tests-pas-decouples.md § 3](masses-tests-pas-decouples.md#3-points-de-synchronisation). Aucune valeur de ce
 fichier ne vient d'une publication nouvelle : les nombres sont des mesures du 2026-11-04 (§ 9), les constantes et
@@ -302,7 +302,23 @@ elle lisait la période de Mercure sans son excentricité, que l'événement cha
 734,6 m au pire de 8 phases, contre 40 m) ; elle ignorait les paires liées sans le primaire (Lune × 81 : 32 j, 298 m).
 **Règle D61**, qui la remplace :
 
-**Entrées.** `S'` (positions, vitesses et GM juste après l'événement, à `t_e`) et l'indice `p` du primaire, ou aucun.
+**Révision D110 (owner, 2026-11-23), texte de l'astrophysicist.** La règle s'applique à l'**état global seul** : en E1.2, `S'`
+contient les corps du global, dont le **barycentre** de chaque sous-système non dissous (GM `μ_S`), et **jamais un membre** de
+sous-système (planète au corps, lune). Les couples planète–lune internes en sont donc exclus par construction ; la paire
+Jupiter–Io, qui imposerait 4 j (×8 sur le coût des masses-tests), n'y entre pas. Après une **dissolution** (ADR-0029 § 4), la
+planète et ses lunes sont des corps du global et entrent dans la règle (4 j possible : coût accepté par D110, mesuré en B0-6).
+
+Justification physique : vue d'une masse-test, l'effet d'un couple planète–lune est un quadripôle d'amplitude forcée
+`ξ(d) = (μ_m/μ_S) a⁵/d⁴` (même forme que ci-dessous). À 1 au de Jupiter, Io donne `ξ ≈ 1,3 × 10⁻⁶ m` et Callisto `≈ 2,7 × 10⁻³ m`
+(calcul) : l'erreur d'un pas qui ne résout pas leur période est bornée par cette amplitude, très en dessous du `ξ₀` = 10 m de la
+calibration. Au-delà de `R_PB`, la masse-test ne voit d'ailleurs que le barycentre ; en deçà, elle voit les membres, et les
+rencontres relèvent du limiteur (§ 2.5 de [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md#25-rencontres-proches--limiteur-de-rencontre-généralisé-obligatoire),
+membres candidats) : [lunes-et-aplatissement.md § 5.1](lunes-et-aplatissement.md#51-r_pb).
+
+Recalcul de `dt_max` : à chaque événement massif (inchangé) ; à un événement sur un **membre**, sur le nouvel état global (seul
+le GM du barycentre change) ; à chaque **dissolution** (événement de simulation), sur l'état global qui contient alors les lunes.
+
+**Entrées.** `S'` (positions, vitesses et GM juste après l'événement, à `t_e`, **état global seul**) et l'indice `p` du primaire, ou aucun.
 
 **Grandeurs osculatrices d'un couple `(i, k)`**, `μ_i > 0` et `μ_k > 0`, tirées de `S'` seul :
 
@@ -437,6 +453,22 @@ Calibration de `ξ₀` (mêmes balayages, `dt` imposé) :
 | Lune × 300 (réf. 1/8 j) | 524 m (réf. 1 j) | 270 m (réf. 1 j) | 128 m (réf. 1 j) | 33 m (réf. 1 j) | 11 m | 1,5 m |
 
 `TOL-53` vaut 40 m : `TOL-35` ramené de 100 à 20 ans en supposant une croissance en t².
+
+**Rejeu de `TOL-53` en B0 (D110, CA-90 à CA-99).** Même protocole que la mesure du 2026-11-10 (40 masses-tests : 20 ceinture,
+8 Kuiper, 12 croiseuses de Mars ; 8 phases `t_e = T0 + 137,3 j + k Δ` ; écart max à + 20 ans contre `dt_max` = 1 j, ou une
+référence ≤ `dt_règle`/4 si la règle donne moins de 1 j), sur la **scène E1.2** (global à 14 corps avec les barycentres de
+sous-systèmes, 11 lunes en sous-systèmes, J2 terrestre, 1PN), T0 = 2026-01-01. Cas :
+
+1. Les 21 cas du tableau ci-dessus (témoin, retraits, Soleil, Mercure, Lune, Terre, Jupiter × 10), `dt_max` attendu identique à
+   celui d'E1.1 (le global ne contient aucun membre) ; seuil 40 m.
+2. Événements sur un membre : Io × 10, Titan × 10, Charon retiré, Callisto × 0,1 : `dt_max` = 32 j attendu ; seuil 40 m.
+3. Masses-tests proches d'un système : 4 masses-tests synthétiques passant à 0,5 et 1,5 `R_PB` de Jupiter et de Saturne ;
+   seuil 40 m ; écart rapporté aussi contre une référence « membres toujours vus » (`TOL-72`).
+4. Après dissolution de Jupiter (Callisto portée à 1,02 `v_esc`) : `dt_max` de la règle consigné (4 j attendu) ; seuil 40 m ; coût
+   consigné (B0-6).
+
+Pass : tous les cas ≤ 40 m, et `dt_max` des cas 1 et 2 égal aux valeurs attendues. Rapport : une ligne par cas (`dt_max`, pire
+écart, sous-pas par an et par masse-test).
 
 ## 7. Prédicteurs IAS15
 

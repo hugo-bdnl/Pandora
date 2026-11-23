@@ -1,6 +1,6 @@
 # Précision annoncée du produit (D59)
 
-_Version : 2026-11-04. Propriétaire : `astrophysicist`. Décision : D59 ([arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md)).
+_Version : 2026-11-04 ; 2026-11-23 (§ 8 : lunes, planètes au corps, Uranus et Neptune DE441/DE442, E1.2). Propriétaire : `astrophysicist`. Décision : D59 ([arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md)).
 L'interface et la documentation utilisateur citent les § 1 et § 2 ; les § 3 à 7 en sont la justification. Chiffres astéroïdes
 **remesurés le 2026-11-04** après R3, R2 réservé au contrôle (D60), jeu `data/testmasses/full/` (10 000 objets, 101 années), journal
 `measurements/p4b/ca26-d60-closure-full-travail-f6f77f6.log`. Le texte de référence est en français ; la traduction se fait à l'enregistrement des clés i18n._
@@ -123,3 +123,29 @@ Ce que vaut cette référence ([arbitrage § 3.3](arbitrage-ca26-fermeture.md#33
 | Livraison de R2 et R3 (D59, D60) | **Fait le 2026-11-04** : R3 livrée, R2 réservé au contrôle, §§ 1 à 3 remesurés |
 | Ajout des 13 perturbateurs, redemandé à CA-80 (≥ 1,2 an/s, ENF-01 tenu) | Les chiffres changent : ~0,2 km à T0, ~1 km ceinture et ~3 km géocroiseurs à + 1 an ([arbitrage § 4](arbitrage-ca26-fermeture.md#4-options)) ; `TOL-38` à revoir |
 | Nouvelle version des données | Tout remesurer : les chiffres valent pour un jeu figé |
+| Banc des lunes (B0, puis recette d'E1.2) | § 8 : remplacer les chiffres d'oracle par les mesures de Pandora |
+
+## 8. Lunes et planètes au corps (E1.2)
+
+Proposition de texte (complément du § 2, à reprendre par le PO après le banc ; chiffres d'oracle, **à remplacer par les mesures de
+Pandora**, [tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12)) :
+
+> **Lunes.** Les grandes lunes sont simulées avec leur planète, qui tient compte de son aplatissement. Après dix ans, la position
+> d'une lune galiléenne reste à moins d'une centaine de kilomètres de JPL, ce qui place ses passages devant Jupiter à quelques
+> secondes près ; la Lune reste à une cinquantaine de kilomètres, soit une éclipse à moins d'une minute près. Titan et Ariel
+> s'écartent davantage (de l'ordre de 1 500 et 2 300 km en dix ans) : la cause est identifiée pour Ariel (Miranda n'est pas
+> simulée), pas encore pour Titan.
+
+**Uranus et Neptune : limite de la référence.** Pandora part des barycentres de système de DE441. Les éphémérides de satellites
+qu'Horizons utilise aujourd'hui pour Uranus et Neptune (URA184, NEP098) sont ajustées sur **DE442**, dont les barycentres diffèrent
+de ceux de DE441 de 1 141 km (2026) à 2 346 km (2036) pour Uranus et de 336 à 540 km pour Neptune (mesure du 2026-11-23, Horizons
+`799@0` contre `7` + `799@7`). Cet écart mesure l'incertitude actuelle des éphémérides d'Uranus et de Neptune, pas une erreur de
+Pandora ; il ne se voit qu'en comparant la position absolue de la planète à celle d'Horizons. Texte proposé :
+
+> **Uranus et Neptune.** Leur position vient de l'éphéméride JPL DE441. JPL a publié depuis une solution plus récente qui les
+> déplace de 1 000 à 2 400 km (Uranus) et de 300 à 550 km (Neptune) sur la période 2026–2036 : c'est l'ordre de grandeur de
+> l'incertitude actuelle sur ces deux planètes.
+
+Autres limites à annoncer : planètes affichées à leur centre réel à quelques kilomètres près (Saturne : jusqu'à ~15 km, Japet et
+lunes moyennes non simulées) ; niveau `Analytic` sans aplatissement ([lunes § 8](lunes-et-aplatissement.md#8-niveau-analytic-dun-membre)).
+

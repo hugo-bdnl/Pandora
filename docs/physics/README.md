@@ -1,6 +1,6 @@
 # Référence physique — Pandora
 
-_Version : 2026-10-11. Propriétaire : `astrophysicist`. Statut : **référence R1** (les valeurs marquées « provisoire » seront figées après le banc de précision)._
+_Version : 2026-10-11 ; 2026-11-23 (E1.2 : lunes, aplatissement, ombres, `TOL-60` à `TOL-79`). Propriétaire : `astrophysicist`. Statut : **référence R1** (les valeurs marquées « provisoire » seront figées après le banc de précision)._
 
 Ce dossier est la **seule référence** pour `physics-dev` (implémentation) et `qa-engineer` (tests). Toute constante,
 formule ou tolérance utilisée dans le code ou les tests doit renvoyer à une section de ces fichiers. Une valeur
@@ -22,6 +22,8 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | [arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md) | Fermeture des masses-tests sur le jeu complet : cause (13 perturbateurs SB441-N16 absents), erreur réelle en production, options et décision D59 pour CA-26 |
 | [masses-tests-donnees.md](masses-tests-donnees.md) | Liste des 10⁴ masses-tests réelles (P-3), comètes et forces non gravitationnelles, politique d'époques (K5) avec fenêtres de rencontre, contrôles au build, `TOL-38` à `TOL-40b`, `TOL-48` |
 | [rendu-photometrie.md](rendu-photometrie.md) | Rendu R2 : atmosphère (verdict sur la référence Monte-Carlo de B6, terme sol–ciel manquant), loi photométrique des anneaux de Saturne (Salo & French 2010), point zéro V en lux |
+| [lunes-et-aplatissement.md](lunes-et-aplatissement.md) | **E1.2** : sous-systèmes de lunes (repère, équations, J2/J4, figure des Galiléennes, 1PN planétaire), conditions initiales, `R_PB`, critères de rupture et « lune non liée » (EF-45), dissolution, niveau `Analytic`, cible D103 en km, Roche, forme aplatie, questions owner |
+| [ombres-eclipses.md](ombres-eclipses.md) | **E1.2** : fonction d'ombre M2 (Soleil étendu, assombrissement, ellipsoïdes, anneaux), temps de lumière, Lune cuivrée, références des 5 captures D106, événements de contrôle D103 |
 | [validation.md](validation.md) | Plage de T0, protocoles de test (Horizons, Kepler, conservation, collisions, déterminisme, REBOUND) |
 | [tolerances.md](tolerances.md) | **Toutes les tolérances numériques** (fichier cité par la skill `physics-validation`) |
 
@@ -101,12 +103,12 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | Sujet | Convention |
 |---|---|
 | Identité des corps | Identifiant stable (`bodyId`), jamais réutilisé ; l'ordre des boucles de force suit un index déterministe (voir [modele-dynamique.md](modele-dynamique.md#déterminisme)) |
-| Planètes à satellites non simulés | Mars, Jupiter, Saturne, Uranus, Neptune, Pluton = **barycentre du système** (Horizons 4, 5, 6, 7, 8, 9) avec **GM du système** (DE440). Voir [constantes.md](constantes.md#choix-barycentre-ou-corps) |
-| Rayon de collision | Rayon moyen volumétrique (sphère) ; le rayon équatorial ne sert qu'au rendu |
+| Planètes à satellites non simulés | E1.1 : Mars, Jupiter, Saturne, Uranus, Neptune, Pluton = **barycentre du système** (Horizons 4 à 9), GM du système (DE440). **E1.2** : Mars au corps 499 (GM `GM4`) ; les 5 autres au corps dans leur sous-système, le global portant le barycentre de GM `μ_S` ([lunes-et-aplatissement.md](lunes-et-aplatissement.md)) |
+| Rayon de collision | Rayon moyen volumétrique (sphère) ; **E1.2** : Terre, Mars et géantes en ellipsoïdes de révolution `pck00011` (collision, rendu, ombres, D104), lunes en sphères de rayon moyen |
 | Vitesse héliocentrique (EF-10) | `|v_corps − v_Soleil|` (vitesses barycentriques au même instant TDB) |
 | Distance au Soleil (EF-10) | `|r_corps − r_Soleil|`, centre à centre |
 | Énergie TNT | 1 tonne de TNT = 4,184 × 10⁹ J (NIST SP 811, annexe B.8, « ton of TNT (energy equivalent) ») |
-| Masse affichée des planètes géantes | « masse du système » (planète + satellites), puisque GM système est utilisé |
+| Masse affichée des planètes géantes | E1.1 : « masse du système ». **E1.2** : masse de la planète seule (GM de l'éphéméride de satellites / G) ; masse dynamique `μ_P'` (lunes repliées incluses) en provenance `Derived` |
 | « estimation » | Toute grandeur issue d'une loi d'échelle (cratère, régime, débris) est affichée comme estimation (EF-29) |
 
 ## Traçabilité des exigences R1
@@ -152,6 +154,8 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | EF-03 masses-tests réelles (E1.1, P-3, K5) | [masses-tests-donnees.md](masses-tests-donnees.md), [arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md) |
 | EF-43 fond de ciel (CA-63, K6) | [catalogue-etoiles.md](catalogue-etoiles.md) |
 | ENF-21 position galactique (CA-50) | [constantes.md § Soleil dans la Galaxie](constantes.md#soleil-dans-la-galaxie-enf-21-ca-50) |
+| EF-02, EF-04, EF-45, ENF-06 (E1.2) | [lunes-et-aplatissement.md](lunes-et-aplatissement.md), [constantes.md § Corps d'E1.2](constantes.md#corps-de12--planètes-au-corps-lunes-aplatissement), [validation.md § E1.2](validation.md#e12--lunes-et-sous-systèmes) |
+| EF-04b (E1.2) | [ombres-eclipses.md](ombres-eclipses.md) |
 | CA-62 photométrie du Soleil | [constantes.md § Magnitudes du Soleil](constantes.md#magnitudes-du-soleil-ca-62), [catalogue-etoiles.md § 4 bis](catalogue-etoiles.md#4-bis-bande-photométrique-commune) |
 
 ## Éléments NON VÉRIFIÉS
@@ -179,6 +183,14 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | Bandes passantes Gaia DR3 (couleur → T) | [catalogue-etoiles.md](catalogue-etoiles.md#6-couleur) | Couleur d'affichage |
 | Sens exact de `CAP` (Horizons, comètes), limites de l'API Horizons | [masses-tests-donnees.md](masses-tests-donnees.md#6-points-ouverts) | À tester en P2 |
 | Relation diamètre–H–albédo et valeurs par défaut | [masses-tests-donnees.md](masses-tests-donnees.md#22-masse-dune-masse-test-impacts-seulement-ef-25) | Masse d'impact estimée seulement |
+| Limite de stabilité ≈ 0,5 R_H (prograde), Hamilton & Burns 1991 (non relu) | [lunes-et-aplatissement.md § 6](lunes-et-aplatissement.md#6-hiérarchie--critères-de-rupture-et-lune-non-liée-ef-45) | Seuil `f_H` de bascule seulement |
+| Sens du J2 = 4,036 × 10⁻³ du bloc URA184 (petites lunes) | [lunes-et-aplatissement.md § 4.3](lunes-et-aplatissement.md#43-uranus--j2-tranché-r28) | Aucune : URA182.21 retenu |
+| Modèle de force d'Horizons pour les petits corps : J2 terrestre inclus ? | [lunes-et-aplatissement.md § 5.2](lunes-et-aplatissement.md#52-j2-des-masses-tests-rayon-dapplication) | Rejeu de `TOL-38` à `TOL-48` avec J2 |
+| Loi d'assombrissement 0,30 / 0,93 / −0,23 (Allen 2000, lue via Wikipédia) ; coefficients de Neckel & Labs 1994 | [ombres-eclipses.md § 1.2](ombres-eclipses.md#12-assombrissement-centre-bord) | Pénombre, `TOL-70` (a) |
+| Contenu de García-Muñoz & Pallé 2011 et 2012 (Lune cuivrée) ; indice de réfraction de l'air ; `T_aer` | [ombres-eclipses.md § 3](ombres-eclipses.md#3-lune-cuivrée-lumière-réfractée-dans-lombre-de-la-terre) | Couleur de la Lune éclipsée, `TOL-76` |
+| Ombre de Charon sur Pluton le 1988-01-07 (calcul Horizons seul) ; heure CET des tables de Grenade | [ombres-eclipses.md § 4](ombres-eclipses.md#4-références-des-cinq-captures-d106-ef-04b-4-ca-123) | Date de la capture (e) ; recoupement de (c) |
+| Méthode d'Eberly (distance point–ellipsoïde) ; densité de la glace de surface | [lunes-et-aplatissement.md § 10](lunes-et-aplatissement.md#10-roche-impacts-forme-aplatie) | Contact d'un corps massif ; cratère sur glace |
+| Dates des éclipses de Lune de 1986 (second T0 de D103) | [ombres-eclipses.md § 5](ombres-eclipses.md#5-événements-de-contrôle-d103-ef-04-2-ca-104) | T0 facultatif |
 | Statut des données JPL hors États-Unis | [masses-tests-donnees.md](masses-tests-donnees.md#1-sources) | Comme pour les éphémérides |
 
 ## Écarts et précisions vis-à-vis du cadrage

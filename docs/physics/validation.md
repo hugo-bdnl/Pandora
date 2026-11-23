@@ -1,6 +1,6 @@
 # Validation — protocoles
 
-_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1) et le 2026-11-04 (domaine intra-jour des masses-tests, `TOL-48` ; exactitude et fermeture des masses-tests après D59), puis le 2026-11-11 (lot P6 : cas des réponses A1 à A5, `TOL-54`) et le 2026-11-13 (relecture du lot Q4 ; amendement des cellules du banc ENF-06 **proposé, en attente d'accord owner**). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
+_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1) et le 2026-11-04 (domaine intra-jour des masses-tests, `TOL-48` ; exactitude et fermeture des masses-tests après D59), puis le 2026-11-11 (lot P6 : cas des réponses A1 à A5, `TOL-54`), le 2026-11-23 (E1.2 : extraction Horizons des sous-systèmes, bancs des lunes, `TOL-60` à `TOL-79`) et le 2026-11-13 (relecture du lot Q4 ; amendement des cellules du banc ENF-06 **proposé, en attente d'accord owner**). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
 décrit les configurations et la façon de mesurer. Format de rapport : une ligne par contrôle — contrôle, configuration,
 valeur mesurée, tolérance (`TOL-xx`), PASS/FAIL (skill `physics-validation`)._
 
@@ -143,6 +143,75 @@ Lecture :
   14 corps (~53 km/siècle, [README](README.md#repère)).
 - L'implémentation TypeScript doit reproduire REBOUND à `TOL-20` près ; les seuils `TOL-01` à `TOL-06` en découlent
   (valeurs mesurées × ~3, arrondies).
+
+## E1.2 : lunes et sous-systèmes
+
+Modèles : [lunes-et-aplatissement.md](lunes-et-aplatissement.md), [ombres-eclipses.md](ombres-eclipses.md). Seuils : `TOL-60` à
+`TOL-79`.
+
+### Extraction Horizons des sous-systèmes
+
+Mêmes paramètres que le [§ Extraction Horizons](#extraction-horizons) (`EPHEM_TYPE='VECTORS'`, `REF_SYSTEM='ICRF'`,
+`REF_PLANE='FRAME'`, `VEC_TABLE='2'`, `VEC_CORR='NONE'`, `OUT_UNITS='KM-S'`, `TIME_TYPE='TDB'`, `CSV_FORMAT='YES'`), une requête
+par corps pour toute la plage (`START_TIME=JD 2442778.5`, `STOP_TIME=JD 2479668.5`, `STEP_SIZE='1 d'`) ; seuls `COMMAND` et
+`CENTER` changent :
+
+| Système | `CENTER` | `COMMAND` (membres) | `COMMAND` (repliées, pour la planète effective) | Source déclarée attendue (2026-11-23) |
+|---|---|---|---|---|
+| Barycentres | `'500@0'` | `'5'`, `'6'`, `'7'`, `'8'`, `'9'` (inchangé, DE441) | — | `DE441` |
+| Jupiter | `'500@5'` | `'599'`, `'501'`, `'502'`, `'503'`, `'504'` | `'505'`, `'514'`, `'515'`, `'516'` | `jup365_merged` |
+| Saturne | `'500@6'` | `'699'`, `'606'` | `'601'` à `'605'`, `'612'` | `sat441l` |
+| Uranus | `'500@7'` | `'799'`, `'701'` à `'704'` | `'705'`, `'715'` | `ura184_merged` |
+| Neptune | `'500@8'` | `'899'`, `'801'` | `'803'` à `'808'` | `nep098_merged` |
+| Pluton | `'500@9'` | `'999'`, `'901'` | — | `plu060_merged` |
+| Mars | `'500@4'` | `'499'` (état absolu = DE441 `4` + ce vecteur) | — | `mar099` |
+
+- Couverture vérifiée le 2026-11-23 aux deux bornes (JD 2442778,5 et 2479668,5) pour 901, 801, 703, 715, 606, 504, 808, 499.
+- **Interdit** : prendre l'état d'une planète ou d'une lune en `'500@0'` (`799@0`, `899@0` viennent de DE442 : 1 141 à 2 346 km
+  et 336 à 540 km d'écart au barycentre DE441 entre 2026 et 2036, [lunes § 4.1](lunes-et-aplatissement.md#41-construction-par-système-s-à-chaque-époque-de-la-grille)).
+- Stockage dans les fichiers par année : barycentres (inchangés), puis par système la planète effective et les membres (`ρ_k`
+  déjà centrés, § 4.1 du modèle) ; les repliées ne sont pas stockées. Taille ajoutée : 16 corps × 6 f64 par jour, ~0,28 Mo par an
+  en binaire (calcul).
+- En-tête des fichiers et des fixtures : requête, date d'extraction, source déclarée **par corps et par centre**, liste des
+  repliées et GM utilisés (ADR-0004, EF-01, ENF-12).
+- Mars : GM `GM4` (DE440) à la position 499 (EF-02, m1).
+
+### Bancs des lunes (ENF-06 (1) et (2), CA-101 à CA-103)
+
+| Élément | Valeur |
+|---|---|
+| Modèle | Scène E1.2 : global (Newton + 1PN du Soleil + J2 terrestre), sous-systèmes ([lunes § 3](lunes-et-aplatissement.md#3-repère-et-équations-du-mouvement-dun-sous-système)), IAS15 ε = 10⁻⁹ |
+| T0 | 2026-01-01 et 1976-01-01 (cellules + 1 et + 10 ans) ; conditions initiales (`TOL-60`, `TOL-61`) aussi à 2076-12-30 (CA-101) |
+| Mesures | Barycentres : `TOL-01` à `TOL-06`, inchangés. Planètes : décalage `ρ_P'` contre `w_P` (`500@b`), `TOL-62`. Lunes : `|(ρ_m − ρ_P')_sim − (w_m − w_P)_Horizons|`, `TOL-63` ; Lune : géocentrique, `TOL-74` |
+| Lecture des horizons | Comme D70 (deux nœuds de la grille qui encadrent + 1 et + 10 ans, le pire retenu) |
+| Rapport | Une ligne par corps et par cellule, avec la valeur d'oracle de [tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12) en regard |
+
+### Événements de contrôle D103 (CA-104)
+
+Liste et T0 : [ombres-eclipses.md § 5](ombres-eclipses.md#5-événements-de-contrôle-d103-ef-04-2-ca-104). Méthode : un seul module de
+détection, appliqué à deux trajectoires : (1) Pandora depuis T0 ; (2) Horizons, vecteurs `500@b` et barycentres DE441, pas de
+1 min autour de chaque événement (fixture `tests/fixtures/horizons/`, ~30 h de données par événement), interpolés de la même
+façon. Racine par bissection sur la fonction géométrique (distance de l'axe de l'ombre au limbe), à 0,1 s. Temps de lumière du
+§ 2 d'ombres-eclipses.md dans les deux cas. Seuils `TOL-64`, `TOL-65`. Contrôle de l'algorithme : éclipses de 2026 contre NASA,
+`TOL-75`.
+
+### Banc B0-3 (sous-systèmes contre bloc, CA-92)
+
+Même scène, même état initial, deux schémas : sous-systèmes et un seul bloc (toutes les lunes dans le global, mêmes forces
+supplémentaires appliquées aux couples planète–lune). Écarts à + 1 et + 10 ans : barycentres, lunes planétocentriques, autres
+corps (`TOL-66`). Oracle : Jupiter 0,042 / 3,6 km, Saturne 0,55 km à 10 ans (barycentres).
+
+### Dissolution (CA-95, CA-106)
+
+Cas : Callisto portée à 1,02 `v_esc` (non liée) ; corps massif créé à 0,2 `R_H` de Jupiter (intrusion). À `t_d` : `TOL-69` ; puis
+comparaison bit à bit à une intégration d'un bloc démarrée de l'état exporté à `t_d` (`TOL-68`) ; hachages 1, 2, 3, 6 fils.
+
+### Ombres (CA-120 à CA-122)
+
+Points d'essai de `TOL-70` : géométrie Soleil–Lune–Terre synthétique, récepteur placé (1) hors de toute ombre ; (2) sur l'axe dans
+l'ombre ; (3), (4) à 25 % et 75 % de la pénombre ; (5) éclipse annulaire centrale (occultant de rayon apparent 0,9 R☉), puis les
+mêmes points avec Saturne (ellipsoïde) comme occultant, axe incliné de 30°. Temps de lumière (`TOL-71`) : Io à 4,2 × 10⁵ km de
+Jupiter, comparaison avec la solution itérée à 10⁻¹² s ; contrôle négatif sans retard.
 
 ## Domaine intra-jour des masses-tests
 
