@@ -3,7 +3,7 @@
 | CA | Volet | Résultat | Preuve |
 |---|---|---|---|
 | CA-75 | réseau coupé, application fonctionnelle | **PASS** (2026-11-23) | `ca75-20261123T091916Z/` |
-| CA-71 | vol « Saturne » puis « Saturn », vidéo | **partiel** : un seul vol, saisie « sa » puis suggestion « Saturn » (interface EN) ; le nom français n'est pas tapé | vidéo, 17,3 à 25 s |
+| CA-71 | vol « Saturne » puis « Saturn », vidéo | **PASS** (D96) : vidéo du vol vers « Saturn » (saisie « sa », suggestion) ; les deux noms essayés par l'owner, non filmés | vidéo, 17,3 à 25 s |
 | CA-86 | démo EF-30 depuis le dossier portable, vidéo | **PASS** (owner, 2026-11-23) | vidéo, 60 à 100 s |
 | CA-61 | contrôle à l'œil (Cérès, Soleil, océans de la Terre, D92) | **PASS** (owner, 2026-11-23) | vidéo, 110 à 140 s |
 

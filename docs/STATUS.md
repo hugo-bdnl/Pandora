@@ -1,12 +1,12 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-23 (D1 : CA-75, CA-86, CA-61 PASS ; CA-71 partiel)_
+_Mis à jour : 2026-11-23 (D1 fait ; E1.1 prête à clore, feu vert owner attendu)_
 
 ## Phase
 
 **E1.1 : système solaire natif (Rust + wgpu)**, fusionnée dans `main` le 2026-11-15 (`e8b2db6`), puis U4 le
 2026-11-18. Branche de travail : `feat/e1.1-suite`. Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions
-owner : `docs/00-cadrage/decisions-owner.md` (D95 dernière). Preuves par lot : messages de commit et `measurements/`.
+owner : `docs/00-cadrage/decisions-owner.md` (D96 dernière). Preuves par lot : messages de commit et `measurements/`.
 
 ## Cap
 
@@ -29,22 +29,20 @@ A0, A1, Q0, L0, R0 ; P1 à P8 ; T-E1 à T-E4b ; R1, R2 ; Q4 ; CA-26 ; U1, U2.
 - **Q3** campagne officielle n° 3 sur `6110994` (`measurements/q3/official-n3-6110994/`) : CA-80, 81, 82, 84 (produit
   1,609 ms), 85, 76, 72, 03 PASS ; CA-83 consigné. ALERT tranchées dans `attribution.md` (frames longues hors physique ;
   B du `lab path` portée à 0,369 ms, hausse R2 justifiée D30b).
+- **D1** (démos owner), 2026-11-23 : CA-75, CA-86, CA-61 PASS ; CA-71 PASS sur déclaration (D96). `measurements/d1/`.
 - Barrière 1921/1921, clippy ×2, fmt, outils 372.
 
 ## En cours
 
 - Commits `wip:` de D94 à écraser à la clôture.
-- **CA-61** : banc B4 tenu (D92), contrôle à l'œil en D1. CA-86 démo depuis le portable en D1.
 
 ## Prochains lots
 
-- D1 (`measurements/d1/`), 2026-11-23 : CA-75, CA-86 et CA-61 PASS ; CA-71 partiel (vol vers « Saturn » seulement,
-  « Saturne » non tapé), choix de l'owner attendu. Captures EF-13 déjà validées (D51, D80).
 - Clôture E1.1, fusion dans `main` (feu vert owner, commit écrasé).
 
 ## En attente owner
 
-Jouer les démos D1 (liste ci-dessus), puis feu vert de clôture et de fusion d'E1.1.
+Feu vert de clôture d'E1.1 : écrasement des commits `wip:` de D94, fusion dans `main`, vidéo D1 jointe à une release.
 
 ## Suivis
 
