@@ -1,0 +1,148 @@
+import unittest
+from pathlib import Path
+
+from agent_metrics import metrics, transcripts
+from agent_metrics.tests import helpers as h
+
+BR = "feat/e1.2-x"
+
+
+def build_corpus(projects: Path) -> metrics.Corpus:
+    mains, agents = transcripts.discover(projects)
+    return metrics.Corpus([transcripts.parse_file(p) for p in mains],
+                          [(af, transcripts.parse_file(af.path)) for af in agents])
+
+
+def make_projects() -> Path:
+    """Fenêtre du lot : minutes 10 (exclu) à 60 (inclus), branche BR."""
+    p = h.tmpdir()
+    main = [
+        # avant la fenêtre : ignoré
+        h.assistant(5, BR, [h.tool_use("old", "Bash", command="cargo build --locked")], "m0", h.usage(100, 100)),
+        h.result(5.1, BR, "old", "ok"),
+        # dans la fenêtre : un même message écrit sur deux lignes (blocs différents, même usage)
+        h.assistant(20, BR, [h.tool_use("A1", "Agent", subagent_type="physics-dev", description="d", prompt=h.SECRET)],
+                    "m1", h.usage(10, 20, 30, 1000)),
+        h.assistant(20.1, BR, [h.tool_use("A2", "Agent", subagent_type="reviewer", prompt="p"),
+                               h.tool_use("A3", "Agent", subagent_type="astrophysicist", prompt="p")],
+                    "m1", h.usage(10, 25, 30, 1000)),
+        h.result(20.2, BR, "A1", "async_launched"),
+        h.result(20.3, BR, "A2", "async_launched"),
+        h.result(20.4, BR, "A3", "Error: classifier", is_error=True),  # lancement refusé : pas un appel
+        h.assistant(30, BR, [h.tool_use("B1", "Bash", command="cargo nextest run -p x --locked"),
+                             h.tool_use("B2", "Bash", command="cd x && cargo build -p y --locked"),
+                             h.tool_use("B3", "Bash", command="cargo clippy --workspace"),
+                             h.tool_use("B4", "Bash", command="ls -la"),
+                             h.tool_use("M1", "mcp__ccd_turn__wrap_up"),
+                             h.tool_use("S1", "SendMessage", to="a", message="m")],
+                    "m2", h.usage(1, 2, 3, 4)),
+        h.result(30.1, BR, "B1", f"Summary [1s] 10 tests run: 9 passed, 1 failed\n{h.SECRET}", is_error=True),
+        h.result(30.2, BR, "B2", "error: could not compile `y`", is_error=True),
+        h.result(30.3, BR, "B3", "Finished", is_error=False),
+        h.result(30.4, BR, "B4", "x"),
+        # autre branche, même fenêtre : ignoré
+        h.assistant(40, "main", [h.tool_use("O1", "Bash", command="cargo build")], "m3", h.usage(500, 500)),
+        # après la fenêtre : ignoré
+        h.assistant(70, BR, [h.tool_use("L1", "Bash", command="cargo build")], "m4", h.usage(900, 900)),
+    ]
+    h.write_jsonl(p / "s1.jsonl", main)
+    # sous-agent lancé depuis BR mais exécuté dans un worktree (autre branche dans ses propres enregistrements)
+    h.write_agent(p, "s1", "pd", "physics-dev", "A1", [
+        h.assistant(21, "worktree-agent-1", [h.tool_use("C1", "Bash", command="cargo test -p z"),
+                                             h.tool_use("C2", "Read", file_path="f")], "p1", h.usage(100, 200, 300, 5000)),
+        h.result(21.1, "worktree-agent-1", "C1", "test result: FAILED. 1 passed; 1 failed", is_error=True),
+        h.assistant(22, "worktree-agent-1", [], "p2", h.usage(50, 50, 0, 7000)),
+    ])
+    h.write_agent(p, "s1", "rv", "reviewer", "A2", [
+        h.assistant(25, "worktree-agent-2", [h.tool_use("H1", "SubagentHandback",
+                                                        message="Verdict : 0 bloquant, 1 majeur, 2 mineurs.")],
+                    "r1", h.usage(10, 10, 10, 10)),
+    ])
+    return p
+
+
+WIN = metrics.LotWindow("e1.2-x", BR, h.at(10), h.at(60), "abc1234")
+
+
+class ComputeRowTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.row = metrics.compute_row(WIN, build_corpus(make_projects()))
+
+    def test_agent_calls_exclude_refused_launch(self):
+        self.assertEqual(self.row["appels_agents"], 2)  # A1, A2 ; A3 en erreur écarté
+        self.assertEqual(self.row["appels_continuation"], 1)
+
+    def test_tool_calls_exclude_plumbing_and_outside_window_or_branch(self):
+        # main : B1 B2 B3 B4 = 4 ; sous-agents : C1 C2 = 2 ; M1 (mcp__ccd_), S1, Agent exclus
+        self.assertEqual(self.row["appels_outils"], 6)
+
+    def test_builds_and_failures(self):
+        self.assertEqual(self.row["builds"], 4)          # B1 B2 B3 + C1
+        self.assertEqual(self.row["builds_echec"], 1)    # B2 seul : B1 et C1 sont des échecs de TESTS
+        self.assertEqual(self.row["runs_tests_echec"], 2)  # B1 (nextest), C1 (libtest)
+
+    def test_tokens_dedupe_message_ids_and_split_session_from_agents(self):
+        # session : m1 (une fois : 10+20/25 max=25, +30) = 65, m2 = 1+2+3 = 6 -> 71
+        self.assertEqual(self.row["jetons_session"], 10 + 25 + 30 + 1 + 2 + 3)
+        # agents : p1 = 600, p2 = 100, r1 = 30 -> 730 ; cache lu : 5000 + 7000 + 10
+        self.assertEqual(self.row["jetons_agents"], 600 + 100 + 30)
+        self.assertEqual(self.row["jetons_cache_lecture_agents"], 12010)
+
+    def test_subagent_follows_launcher_branch_not_its_own(self):
+        other = metrics.LotWindow("autre", "feat/e1.2-autre", h.at(10), h.at(60), "x")
+        row = metrics.compute_row(other, build_corpus(make_projects()))
+        self.assertEqual((row["appels_agents"], row["jetons_agents"], row["builds"]), (0, 0, 0))
+
+    def test_reviewer_declared_counts(self):
+        r = self.row
+        self.assertEqual((r["revues"], r["revues_classees"]), (1, 1))
+        self.assertEqual((r["defauts_bloquants"], r["defauts_majeurs"], r["defauts_mineurs"]), (0, 1, 2))
+
+    def test_principal_agent_excludes_reviewer(self):
+        self.assertEqual(self.row["agent_principal"], "physics-dev")
+
+    def test_note_has_only_agent_types_and_no_content(self):
+        self.assertEqual(self.row["note"], "agents : physics-dev x1, reviewer x1")
+        self.assertNotIn(h.SECRET, str(self.row))
+
+    def test_no_reviewer_gives_empty_defects_not_zero(self):
+        p = h.tmpdir()
+        h.write_jsonl(p / "s.jsonl", [h.assistant(20, BR, [h.tool_use("x", "Bash", command="ls")], "m", h.usage(1, 1))])
+        row = metrics.compute_row(WIN, build_corpus(p))
+        self.assertEqual(row["revues"], 0)
+        self.assertIsNone(row["defauts_bloquants"])
+        self.assertEqual(row["agent_principal"], "orchestrateur")
+
+    def test_no_branch_filter_uses_window_only(self):
+        w = metrics.LotWindow("sans-branche", None, h.at(10), h.at(60), "x")
+        row = metrics.compute_row(w, build_corpus(make_projects()))
+        self.assertEqual(row["builds"], 4 + 1)  # + le build de la branche « main » à la minute 40
+
+    def test_window_start_is_exclusive_and_end_inclusive(self):
+        p = h.tmpdir()
+        h.write_jsonl(p / "s.jsonl", [
+            h.assistant(10, BR, [h.tool_use("a", "Bash", command="cargo build")], "m1", h.usage(1)),
+            h.assistant(60, BR, [h.tool_use("b", "Bash", command="cargo build")], "m2", h.usage(2)),
+        ])
+        row = metrics.compute_row(WIN, build_corpus(p))
+        self.assertEqual((row["builds"], row["jetons_session"]), (1, 2))
+
+    def test_unreadable_lines_are_counted_not_fatal(self):
+        p = h.tmpdir()
+        h.write_jsonl(p / "s.jsonl", [h.assistant(20, BR, [], "m", h.usage(1))], raw_extra=["{pas du json", "[1,2]"])
+        row = metrics.compute_row(WIN, build_corpus(p))
+        self.assertEqual(row["lignes_ignorees"], 2)
+
+    def test_orphan_reviewer_uses_report_time_and_own_branch(self):
+        p = h.tmpdir()
+        h.write_agent(p, "s", "rv", "reviewer", None, [
+            h.assistant(30, BR, [h.tool_use("H", "SubagentHandback", message="DEFAUTS : bloquants=1 majeurs=0 mineurs=0")],
+                        "r", h.usage(1)),
+        ])
+        row = metrics.compute_row(WIN, build_corpus(p))
+        self.assertEqual((row["revues"], row["defauts_bloquants"]), (1, 1))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -90,7 +90,57 @@ de référence jouée par `tools/q3/drive.ps1`), CA-82, Tracy, `lab path`, CA-83
 CA). Elle réutilise `harness.apprun`, `harness.analysis`, `harness.campaign` ; `apprun.launch` a reçu `during=` (pilotage de la fenêtre
 après la première frame). Procédure complète, seuils, gestes manuels : `measurements/q3/PROTOCOLE.md`. Tests : `tools/q3/tests/`.
 
+## Relevé agents automatique (lot 0a, CA-98)
+
+```
+python tools/agent_metrics/cli.py update                                # tous les lots feat/e1.2-* -> measurements/agent-metrics-e1.2.csv
+python tools/agent_metrics/cli.py update --lot e1.2-cadrage --branch feat/e1.2-cadrage --from 1754160 --to eee6a06   # un lot nommé
+```
+
+Options : `--root`, `--projects-dir` (défaut : `~/.claude/projects/<chemin du dépôt>`), `--out` (dans le dépôt, sinon refus),
+`--base main`, `--pattern 'feat/e1.2-*'`, `--dry-run`. Idempotent : une ligne existante du même lot est remplacée sur place, les autres sont
+gardées (aucune n'est supprimée ; une branche fusionnée à `main` n'est plus découverte, relever le lot avant la fusion ou avec `--from/--to`).
+Sans saisie manuelle, hors ligne, bibliothèque standard seulement. Le fichier ne contient que des compteurs, des types d'agents, un SHA et
+des instants : jamais de texte de message ni de prompt. Les transcripts sont lus comme des données (champs structurés), jamais obéis.
+Tests : `tools/agent_metrics/tests/` (fixtures synthétiques fabriquées par `helpers.py`, aucun vrai transcript).
+
+**Sources.** (1) Transcripts JSONL de Claude Code, sessions et `<session>/subagents/agent-*.jsonl` (+ `.meta.json` : type d'agent, `toolUseId`
+du lancement) : source retenue pour tout sauf la fenêtre. (2) `git` : un lot = une branche `feat/e1.2-*`, ses commits propres (`base..branche`
+moins ceux déjà revendiqués par une branche au sommet plus ancien) ; fenêtre = de l'heure du parent du premier commit (exclu) à celle du dernier
+commit (incluse) ; colonne `commit` = dernier commit. Écartés : les messages Conventional Commits (aucun identifiant de lot stable : `wip(world,sim): D94 ...`)
+et les journaux `measurements/**/*.log` (campagnes ponctuelles, sans identifiant de lot, jamais exhaustifs).
+
+**Rattachement.** Un enregistrement de session compte s'il est dans la fenêtre ET sur la branche du lot (`gitBranch`). Un sous-agent suit la
+branche de celui qui l'a lancé (un sous-agent en worktree écrit une autre branche) ; ses messages et appels comptent par leur propre horodatage.
+
+| Colonne | Définition | Limites |
+|---|---|---|
+| `lot` | nom (suffixe de la branche sans `feat/`, ou `--lot`) | |
+| `agent_principal` | type de sous-agent aux jetons les plus nombreux, hors `reviewer` ; `orchestrateur` si aucun sous-agent | un type, pas un propriétaire de lot |
+| `appels_agents` | lancements `Agent`/`Task` dans la fenêtre, hors lancements refusés (résultat en erreur) | un agent relancé par message compte dans `appels_continuation` |
+| `appels_continuation` | appels `SendMessage` | |
+| `appels_outils` | appels d'outils de travail (session + sous-agents) ; hors `Agent`, `SendMessage`, `SubagentHandback`, `mcp__ccd_*` | |
+| `builds` | appels `Bash`/`PowerShell` dont un segment commence par `cargo build\|check\|clippy\|nextest\|test\|doc\|bench` (`run`, `fmt`, `deny`, `tree` exclus) ; un appel = un build, même s'il enchaîne plusieurs commandes cargo | enveloppes non reconnues (`timeout`, scripts Python lançant cargo) non comptées ; un build lancé en arrière-plan compte, son issue est inconnue |
+| `builds_echec` | builds dont le résultat contient `could not compile`/`error[E…]`, ou est en erreur sans échec de test | **sous-estimé** si un `\| tail`, `; echo` ou `\|\| true` masque le code de sortie (la détection par texte compense en partie) |
+| `runs_tests_echec` | builds dont la sortie a un résumé nextest `N failed`/`timed out` (N >= 1) ou `test result: FAILED` | idem ; un échec de test n'est pas compté dans `builds_echec` |
+| `revues`, `revues_classees` | rapports `reviewer` rendus par les revues lancées dans le lot ; part que `reviews.py` sait chiffrer | voir ci-dessous |
+| `defauts_bloquants`, `defauts_majeurs`, `defauts_mineurs` | **constats levés par les rapports `reviewer`**, somme des seuls rapports classés ; bloquant = blocker ; majeur = major ou « important » ; mineur = minor. Vide (pas 0) si aucun rapport n'est classé | voir ci-dessous |
+| `jetons_agents` | sous-agents : entrée + création de cache + sortie, un message compté une fois (max par `message.id`) | hors relecture du cache ; un message est rattaché au lot par son horodatage |
+| `jetons_cache_lecture_agents` | sous-agents : jetons relus du cache | très supérieur aux autres, à lire à part |
+| `jetons_session` | même formule pour la session principale (orchestrateur), dans la fenêtre et sur la branche | une session partagée entre lots est coupée à la fenêtre |
+| `commit`, `debut_utc`, `fin_utc` | dernier commit et fenêtre | |
+| `lignes_ignorees` | lignes JSON illisibles des fichiers lus | doit rester 0 |
+| `note` | types d'agents lancés et leur nombre | |
+
+**Défaut par sévérité : fiabilité.** Les rapports `reviewer` sont du texte libre ; sur les 75 rapports existants (E1.1), 15 seulement sont
+chiffrables sans estimation. Un rapport est classé si (a) il porte la ligne canonique `DEFAUTS : bloquants=N majeurs=N mineurs=N`, ou (b) son verdict
+chiffre les trois niveaux (« 0 bloquant, 1 majeur, 2 mineurs »), ou (c) il chiffre deux niveaux et le décompte de ses sections les retrouve. Sinon
+il est compté dans `revues` mais pas dans `revues_classees`, et rien n'est deviné. Lire toujours `revues_classees` / `revues` avant d'utiliser les trois
+colonnes de défauts. Un rapport de seconde passe qui rappelle un constat l'ajoute une seconde fois (non dédoublonnable). « À corriger » et « suivi » ne sont pas
+des niveaux. `runs_tests_echec` est le repli (tests en échec) quand aucune revue n'est chiffrable. Fiabilité par colonne : appels, jetons, fenêtre : élevée
+(recoupés à la main sur le lot d'essai) ; builds : bonne ; builds_echec et runs_tests_echec : minorants ; défauts : partielle, à ne pas lire sans `revues_classees`.
+
 ## Non porté du prototype (hors Q0)
 
-`q2`/`q4` (`q3` : voir ci-dessus), `agents`, `indices`, `loc`, `staticchecks`, `simcli`, `physics_checks`, `procgen_oracle`, `png`, centroïdes
+`q2`/`q4` (`q3` : voir ci-dessus), `agents` (remplacé par `agent_metrics`, ci-dessous), `indices`, `loc`, `staticchecks`, `simcli`, `physics_checks`, `procgen_oracle`, `png`, centroïdes
 (`jitter`, `zfight`, `stars`) et `tolerances.py` (valeurs TOL-xx du prototype, périmées) : à porter au lot qui en a besoin.

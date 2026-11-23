@@ -1,0 +1,2 @@
+lot,agent_principal,appels_agents,appels_continuation,appels_outils,builds,builds_echec,runs_tests_echec,revues,revues_classees,defauts_bloquants,defauts_majeurs,defauts_mineurs,jetons_agents,jetons_cache_lecture_agents,jetons_session,commit,debut_utc,fin_utc,lignes_ignorees,note
+e1.2-cadrage,astrophysicist,4,6,378,0,0,0,0,0,,,,2367289,43492295,512631,eee6a06,2026-11-23T10:27:10Z,2026-11-23T15:01:43Z,0,"agents : astrophysicist x1, product-owner x2, solution-architect x1"
