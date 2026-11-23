@@ -5,6 +5,7 @@ import json
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -39,8 +40,13 @@ class AppRun:
 
 def launch(exe: list[str], args: list[str], *, timeout_s: float, stop_after_first_frame: bool = False,
            sample_memory: bool = False, process_name: str = "pandora", sampler: memcounters.Sampler | None = None,
-           sample_period_s: float = 1.0, env: dict[str, str] | None = None) -> AppRun:
-    """Lance l'application, horodate PANDORA_FIRST_FRAME, échantillonne la mémoire chaque seconde si demandé."""
+           sample_period_s: float = 1.0, env: dict[str, str] | None = None,
+           during: Callable[[int], None] | None = None, on_exit: Callable[[], None] | None = None) -> AppRun:
+    """Lance l'application, horodate PANDORA_FIRST_FRAME, échantillonne la mémoire chaque seconde si demandé.
+
+    `during(pid)` (lot Q3) : appelé dans un fil dès PANDORA_FIRST_FRAME (pilotage de la fenêtre par un script externe) ;
+    `launch` attend sa fin avant de rendre la main. Une exception de `during` tue l'application et lève HarnessError.
+    `on_exit()` : appelé dès que l'application est terminée (ou tuée), avant d'attendre `during` : sert à tuer un pilote externe."""
     t_launch = time.perf_counter()
     try:
         proc = subprocess.Popen([*exe, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -83,6 +89,20 @@ def launch(exe: list[str], args: list[str], *, timeout_s: float, stop_after_firs
         threading.Thread(target=sample_loop, daemon=True).start()
     timed_out = killed = False
     deadline = t_launch + timeout_s
+    during_errors: list[BaseException] = []
+    during_thread: threading.Thread | None = None
+    if during is not None:
+        def run_during() -> None:
+            if not first_evt.wait(max(0.0, deadline - time.perf_counter())):
+                return   # jamais de première frame : rien à piloter (le délai ou la sortie du processus tranchent)
+            try:
+                during(proc.pid)
+            except BaseException as exc:  # noqa: BLE001 - relayé à l'appelant après l'arrêt du processus
+                during_errors.append(exc)
+                proc.kill()
+
+        during_thread = threading.Thread(target=run_during, daemon=True)
+        during_thread.start()
     if stop_after_first_frame:
         while time.perf_counter() < deadline and not first_evt.is_set() and proc.poll() is None:
             first_evt.wait(0.01)
@@ -96,11 +116,17 @@ def launch(exe: list[str], args: list[str], *, timeout_s: float, stop_after_firs
         proc.kill()
         proc.wait()
     stop_mem.set()
+    if on_exit is not None:
+        on_exit()
+    if during_thread is not None:
+        during_thread.join(timeout=60)
     for t in threads:
         t.join(timeout=5)
     for pipe in (proc.stdout, proc.stderr):
         if pipe is not None:
             pipe.close()
+    if during_errors:
+        raise HarnessError(f"pilotage (during) en échec : {during_errors[0]}") from during_errors[0]
     return AppRun(proc.returncode, marks.get(contracts.MARK_FIRST), counts[contracts.MARK_FIRST], counts[contracts.MARK_DONE],
                   lines, "".join(err_buf), time.perf_counter() - t_launch, killed, mem, timed_out)
 

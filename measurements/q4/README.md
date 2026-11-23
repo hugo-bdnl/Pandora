@@ -12,10 +12,10 @@ Les seuils sont ceux de `docs/physics/tolerances.md`, colonne « Seuil », statu
 | CA-22 (a) (ENF-07, `TOL-10` à `TOL-13`) | **TENU** | Pire rapport écart/seuil 8,1 × 10⁻⁴ (`TOL-10`, 8,1 × 10⁻¹⁶ contre 10⁻¹² ; corrigé à la relecture, valeur du tableau détaillé). |
 | CA-22 (b) (`TOL-14`) | **TENU** | Pire 2,49 × 10⁻⁹ contre 10⁻⁸ (marge 4,0), T0 = 1976-01-01. |
 | CA-22, CI (`TOL-15`) | **TENU** | 6,5 × 10⁻¹⁶ et 1,6 × 10⁻¹⁶ contre 10⁻¹³ (test déjà dans la barrière). |
-| CA-24 (ENF-15, `TOL-20`) | **TENU** (relecture en attente) | Pire écart Pandora - REBOUND : 1,6 mm à + 1 an (seuil 1 m), 5,0 m à + 100 ans (seuil 1 km). REBOUND 5.2.2, roue précompilée, hors dépôt. |
+| CA-24 (ENF-15, `TOL-20`) | **TENU**, relu (astrophysicist, `revue-astrophysicist.md`) | Pire écart Pandora - REBOUND : 1,6 mm à + 1 an (seuil 1 m), 5,0 m à + 100 ans (seuil 1 km). REBOUND 5.2.2, roue précompilée, hors dépôt. |
 
 La relecture par l'astrophysicist (spec 003 § 6.1, lot Q4 « astrophysicist relit ») n'est **pas** faite : le verdict
-CA-24 reste donc « mesuré, relecture en attente » (voir la liste de relecture prioritaire en fin de fichier).
+CA-24 : mesuré et relu (2026-11-13, revérifié le 2026-11-18 : `revue-astrophysicist.md`) ; à l'origine « mesuré, relecture en attente » (voir la liste de relecture prioritaire en fin de fichier).
 
 ## Fichiers
 

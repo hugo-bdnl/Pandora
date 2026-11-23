@@ -1,0 +1,80 @@
+{
+  "checks": [
+    {
+      "ca": "CA-83",
+      "name": "débit physique, 300 massifs, 6 fils (médiane de 3)",
+      "status": "INFO",
+      "measured": "1.67 an/s",
+      "threshold": ">= 1 an/s (objectif ENF-26, non bloquant)",
+      "tol": "ENF-26",
+      "detail": "massifs seuls (le banc n'a pas de masses-tests) ; durée du processus entier, chargement de la scène compris",
+      "data": {}
+    },
+    {
+      "ca": "CA-83",
+      "name": "débit physique, 300 massifs, 1 fil (consigné)",
+      "status": "INFO",
+      "measured": "0.45 an/s",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-83",
+      "name": "[lab drawcalls passe 1] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-83",
+      "name": "[lab drawcalls passe 1] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[lab drawcalls passe 1] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-83",
+      "name": "fps médian, 10^4 corps instanciés (lab drawcalls, immediate)",
+      "status": "INFO",
+      "measured": "167.9",
+      "threshold": ">= 60 (objectif ENF-26, non bloquant)",
+      "tol": "ENF-26",
+      "detail": "rendu seul, sans physique",
+      "data": {}
+    },
+    {
+      "ca": "CA-83",
+      "name": "scène de charge complète (300 massifs + 10^4 masses-tests, rendu et physique simultanés)",
+      "status": "SKIP",
+      "measured": "non mesurable",
+      "threshold": "consigné",
+      "tol": "ENF-26",
+      "detail": "crochet produit manquant : ni le produit ni lab ne chargent cette scène ; mesure partielle ci-dessus, non simultanée",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "ca83-load",
+  "perf": {
+    "commit": "6110994ca52b4b41cd172912912aa81185af010e",
+    "official": true
+  }
+}

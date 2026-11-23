@@ -253,10 +253,10 @@ fn region_means(h: &mut Harness, b_deg: f64) -> [f64; 3] {
 fn the_rendered_rings_with_the_delivered_strip_reproduce_salo_french_2010_table_5_tol_46() {
     // TOL-46 : bande livrée, six élévations de la Table 5 ([salo-french-2010], F555W, α = 6°, μ = μ0 = sin B_eff). Seuils :
     // C <= 3 %, A <= 3 %, B <= 23 % et <= 3 % à B_eff = 4,5°. Aucune marge ajoutée (elle est dans le seuil).
-    let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
-    if !assets.join("textures/saturn_rings.ktx2").exists() {
-        panic!("assets/textures/saturn_rings.ktx2 absent : TOL-46 ne peut pas être vérifié");
+    if !delivered_strip_present() {
+        return;
     }
+    let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
     let table = [
         (26.1, [0.0412, 0.4696, 0.2924]),
         (23.6, [0.0437, 0.4650, 0.2970]),
@@ -315,6 +315,22 @@ fn the_ring_opacity_is_one_minus_exp_minus_tau_over_mu() {
 /// Moyennes simples (luminance linéaire, alpha) de la bande LIVRÉE sur les régions C, B, A de la Table 5, mesurées par un
 /// calcul GPU (`textureLoad` décode le BC7) : à comparer aux `mean_luma` / `mean_alpha` de `SATURN_RINGS`, mesurées sur la copie
 /// WebP de la bande.
+/// Bande livrée présente ? Les KTX2 sont générés hors git (D48, `tools/textures/`) : absents d'un clone neuf, le test est
+/// ignoré, sauf si `PANDORA_REQUIRE_TEXTURES` est défini (même règle que `b7_earth_reduced_radius`, `ca60_image_diff`).
+fn delivered_strip_present() -> bool {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../assets/textures/saturn_rings.ktx2");
+    if path.exists() {
+        return true;
+    }
+    assert!(
+        std::env::var_os("PANDORA_REQUIRE_TEXTURES").is_none(),
+        "assets/textures/saturn_rings.ktx2 absent et PANDORA_REQUIRE_TEXTURES défini : TOL-46 non vérifiable"
+    );
+    eprintln!("assets/textures/saturn_rings.ktx2 absent (D48) : test ignoré");
+    false
+}
+
 fn delivered_strip_means(gpu: &pandora_render::device::GpuContext) -> [(f64, f64); 4] {
     use pandora_render::planet::texture::{from_ktx2, upload};
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -445,6 +461,9 @@ fn delivered_strip_means(gpu: &pandora_render::device::GpuContext) -> [(f64, f64
 fn the_ring_normalisation_constants_are_the_means_of_the_delivered_strip() {
     // `mean_luma` / `mean_alpha` de `SATURN_RINGS` normalisent la bande : ce sont les moyennes simples de la bande LIVRÉE
     // (KTX2 BC7) sur les régions de la Table 5 (Cassini : zone u 0,6708-0,7136), à 1,5 % près. Mesure : calcul GPU.
+    if !delivered_strip_present() {
+        return;
+    }
     let gpu = support::context();
     let means = delivered_strip_means(&gpu);
     for ((name, zone), (luma, alpha)) in [("C", 0), ("B", 1), ("A", 3), ("Cassini", 2)]

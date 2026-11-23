@@ -31,6 +31,7 @@ use crate::bridge::{bridge, radius_scale};
 use crate::dispatch::{CameraAction, DispatchState, TimeContext, dispatch};
 use crate::driver::DriverContext;
 use crate::file_dialog::{self, DialogKind};
+use crate::metrics::is_stale;
 use crate::nav_input::{InputAccumulator, from_winit};
 use crate::paths;
 use crate::product_camera::{
@@ -43,14 +44,82 @@ use crate::product_file::{
     file_name, file_notice_views, filter_key, is_file_command, replaces_world, scenario_config,
     title_key,
 };
-use crate::product_ui::{
-    STATE_PATIENCE, SelectedCache, progress_after, read_with_patience, utc_of,
-};
+use crate::product_ui::{SelectedCache, progress_after, utc_of};
 use crate::shell::{FrameSource, SourceFrame};
 
 /// 2026-01-01 00:00:00 TDB en secondes depuis J2000 TDB : date de départ (époque de la scène `r1` du prototype).
 const DEFAULT_T0_TDB_S: f64 = 820_497_600.0;
 const MAX_NOTICES: usize = 64;
+
+/// Zone Tracy d'une étape de `ProductSource::next` (D93) : même mécanisme que `pandora_render::profiling::zone`
+/// (fonctionnalité `profiling` seulement, sans effet sans client Tracy), mais nommée par étape, ce que l'énumération
+/// `Zone` du rendu ne permet pas. Se ferme à la destruction.
+struct StepZone {
+    #[cfg(feature = "profiling")]
+    _span: Option<tracy_client::Span>,
+}
+
+#[cfg(feature = "profiling")]
+fn step_zone(name: &'static str) -> StepZone {
+    StepZone {
+        _span: tracy_client::Client::running()
+            .map(|client| client.span_alloc(Some(name), "product", file!(), line!(), 0)),
+    }
+}
+
+#[cfg(not(feature = "profiling"))]
+fn step_zone(_name: &'static str) -> StepZone {
+    StepZone {}
+}
+
+/// Ce que le produit lit de l'hôte à chaque image (`fetch_frame`) : l'instant voulu et les colonnes `sim_clamped` et
+/// `sim_stale`. L'image elle-même est dans la `FrameState` du produit.
+pub struct HostFrame {
+    /// Instant voulu, celui de la demande de l'image précédente (déjà borné).
+    pub wanted_tdb_s: f64,
+    /// L'instant voulu a été borné (`sim_clamped`).
+    pub clamped: bool,
+    /// Retour de `TakenFrame::exact` : l'image est à l'instant voulu exact.
+    pub published: bool,
+    /// Le fil de rendu a attendu l'échantillonnage (ou l'a fait lui-même) : CPU actif.
+    pub late: bool,
+    /// Colonne `sim_stale` ([`is_stale`]) : l'instant de l'image diffère du voulu.
+    pub stale: bool,
+}
+
+/// Image vide : tampon de départ de `ProductSource::frame` (l'hôte l'échange à chaque `take_frame`).
+fn empty_frame() -> FrameState {
+    FrameState {
+        t_tdb_s: 0.0,
+        objects: Vec::new(),
+        test_mass_positions: Vec::new(),
+        fidelity_by_region: Vec::new(),
+    }
+}
+
+/// Lecture de l'image par le produit (pipeline d'une image, D95) : `take_frame` récupère l'image demandée à la fin de
+/// l'image précédente, d'où `sim_clamped` et `sim_stale`. Séparée de `fetch_frame` (qui exige une fenêtre) pour être
+/// testée sans GPU. `frame` est gardée d'une image à l'autre et n'est pas modifiée entre deux appels.
+pub fn read_host_frame(host: &HostHandle, frame: &mut FrameState) -> HostFrame {
+    let info = {
+        let _zone = step_zone("next.take_frame");
+        host.take_frame(frame)
+    };
+    HostFrame {
+        wanted_tdb_s: info.wanted_tdb_s,
+        clamped: info.clamped,
+        published: info.exact,
+        late: info.late,
+        stale: !info.exact || is_stale(info.wanted_tdb_s, frame.t_tdb_s),
+    }
+}
+
+/// Demande l'image de la suivante à l'instant présenté par l'hôte ; l'échantillonnage tourne pendant la synchronisation.
+pub fn request_next_frame(host: &HostHandle) {
+    let _zone = step_zone("next.request_frame");
+    let (t_tdb_s, clamped) = host.present_tdb_s();
+    host.request_frame(t_tdb_s, clamped);
+}
 
 pub struct ProductSource {
     host: Option<HostHandle>,
@@ -85,6 +154,8 @@ pub struct ProductSource {
     notices: Vec<HostNoticeView>,
     credits: String,
     t_present_tdb_s: f64,
+    /// Image courante, gardée d'une image à l'autre (tampon échangé par `take_frame`, jamais modifié entre deux).
+    frame: FrameState,
     /// Instant présenté borné par l'hôte (« simulation en retard »), relevé à chaque image.
     clamped: bool,
     /// Dernière fraction de recalcul (`HostNotice::Progress`), `None` hors recalcul.
@@ -191,6 +262,7 @@ impl ProductSource {
             notices,
             credits,
             t_present_tdb_s: DEFAULT_T0_TDB_S,
+            frame: empty_frame(),
             clamped: false,
             replay_fraction: None,
             selected_cache: SelectedCache::default(),
@@ -349,24 +421,29 @@ fn notice_view(notice: HostNotice) -> Option<HostNoticeView> {
 }
 
 impl ProductSource {
-    /// Dernier état publié par l'hôte pour l'instant présent, notices collectées. Rend l'état et `clamped`.
-    fn fetch_frame(&mut self) -> Result<(FrameState, bool), String> {
-        // Une seule autorité pour le temps : l'horloge de l'hôte (EF-05 à EF-08), lue à chaque image ; les ordres de
+    /// Image demandée à la fin de l'image précédente (`take_frame`), notices collectées. Rend l'image (sortie de
+    /// `self.frame`, à remettre avec `restore_frame`), `clamped` et `stale` (colonne `sim_stale`, voir
+    /// `metrics::is_stale`).
+    fn fetch_frame(&mut self) -> Result<(FrameState, bool, bool), String> {
+        // Une seule autorité pour le temps : l'horloge de l'hôte (EF-05 à EF-08), lue à la demande ; les ordres de
         // cette frame ne jouent qu'à la suivante.
         let host = self.host.take().ok_or("hôte de simulation arrêté")?;
-        let (t_present, clamped) = host.present_tdb_s();
-        let mut frame_state = FrameState {
-            t_tdb_s: t_present,
-            objects: Vec::new(),
-            test_mass_positions: Vec::new(),
-            fidelity_by_region: Vec::new(),
-        };
-        let published = host.latest_into(t_present, &mut frame_state);
+        let mut frame_state = std::mem::replace(&mut self.frame, empty_frame());
+        let HostFrame {
+            wanted_tdb_s: t_present,
+            clamped,
+            published,
+            stale,
+            ..
+        } = read_host_frame(&host, &mut frame_state);
         // Date réellement publiée : si l'instant voulu n'est pas disponible (hôte en retard, retour arrière en cours),
         // l'image porte l'instant publié et c'est celui que l'on affiche, pas la date voulue.
         self.t_present_tdb_s = frame_state.t_tdb_s;
         self.clamped = clamped;
-        self.collect_notices(&host);
+        {
+            let _zone = step_zone("next.collect_notices");
+            self.collect_notices(&host);
+        }
         self.host = Some(host);
         if !published {
             log::debug!(
@@ -374,7 +451,7 @@ impl ProductSource {
                 frame_state.t_tdb_s
             );
         }
-        Ok((frame_state, clamped))
+        Ok((frame_state, clamped, stale))
     }
 
     /// Entrées de la fenêtre, cibles, vue de départ puis mise à jour de la caméra.
@@ -407,9 +484,7 @@ impl ProductSource {
         let clock = host.clock();
         let earliest_tdb_s = host.earliest_tdb_s();
         let fetched = match next_state.selected {
-            Some(pandora_model::Selection::Object(id)) => {
-                read_with_patience(STATE_PATIENCE, || host.state_of(id, shown_tdb_s))
-            }
+            Some(pandora_model::Selection::Object(id)) => host.state_of(id, shown_tdb_s),
             _ => None,
         };
         let (cache, selected) =
@@ -514,26 +589,50 @@ impl FrameSource for ProductSource {
             .last_frame
             .replace(now)
             .map_or(0.0, |t| now.duration_since(t).as_secs_f64());
-        self.step_file_flow(window)?;
-        let (frame_state, clamped) = self.fetch_frame()?;
+        let _next = step_zone("next");
+        {
+            let _zone = step_zone("next.file_flow");
+            self.step_file_flow(window)?;
+        }
+        let (frame_state, clamped, stale) = {
+            let _zone = step_zone("next.fetch_frame");
+            self.fetch_frame()?
+        };
         let shown_tdb_s = frame_state.t_tdb_s;
-        let (rig, nav) = self.update_camera(&frame_state, ctx, dt_s);
+        let (rig, nav) = {
+            let _zone = step_zone("next.update_camera");
+            self.update_camera(&frame_state, ctx, dt_s)
+        };
         self.camera_arrived = nav.arrived;
         let next_state = DispatchState {
             selected: nav.picked.or(self.state.selected),
             ..self.state.clone()
         };
-        let (paint, commands) = self.run_ui(window, &next_state, shown_tdb_s)?;
-        let (mut next_state, rig) = self.apply_commands(window, commands, next_state, rig)?;
+        let (paint, commands) = {
+            let _zone = step_zone("next.run_ui");
+            self.run_ui(window, &next_state, shown_tdb_s)?
+        };
+        let (mut next_state, rig) = {
+            let _zone = step_zone("next.apply_commands");
+            self.apply_commands(window, commands, next_state, rig)?
+        };
         self.rig = rig;
         self.last_altitude_m = held_altitude_m(nav.altitude_m, self.last_altitude_m);
         next_state.camera_mode = shown_camera_mode(self.rig.mode(), next_state.camera_mode);
         self.state = next_state;
         let mut view = self.rig.view();
         view.exposure_bias_ev = self.state.exposure_bias_ev;
+        let bridged = {
+            let _zone = step_zone("next.bridge");
+            bridge(&frame_state)
+        };
+        // Pipeline d'une image : la suivante est demandée maintenant, l'échantillonnage tourne pendant la
+        // synchronisation. `frame_state` revient intacte dans `self.frame` (même tampons).
+        self.frame = frame_state;
+        request_next_frame(self.host()?);
         Ok(SourceFrame {
             camera: view,
-            bridged: bridge(&frame_state),
+            bridged,
             extra_bodies: Vec::new(),
             radius_scale: radius_scale(self.state.scale_mode),
             selected: match self.state.selected {
@@ -543,6 +642,7 @@ impl FrameSource for ProductSource {
             t_tdb_s: shown_tdb_s,
             cam_altitude_m: self.last_altitude_m,
             clamped,
+            stale,
             capture: None,
             ui: Some(paint),
             done: false,

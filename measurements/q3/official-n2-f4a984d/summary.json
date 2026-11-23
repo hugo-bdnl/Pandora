@@ -1,0 +1,83 @@
+{
+  "official": true,
+  "header": {
+    "Date (UTC)": "20261119T174543Z",
+    "Mode": "OFFICIEL",
+    "PANDORA_MACHINE": "hugo-desktop",
+    "Commit": "f4a984d3c38ff38c1e9f28a78bae44e4bae28f48 (feat/e1.1-suite)",
+    "Arbre": "propre (0 fichiers non suivis)",
+    "Dossier portable": "D:\\Projects\\Pandora-portable\\Pandora-0.0.0-q3",
+    "Commit embarqué du portable": "f4a984d3c38ff38c1e9f28a78bae44e4bae28f48",
+    "OS": "Microsoft Windows 11 Professionnel 10.0.26300 (build 26300)",
+    "CPU": "AMD Ryzen 5 5500                                (6 c / 12 t)",
+    "RAM": "15.9 Gio (libre au départ : 8.7 Gio)",
+    "GPU et pilote": "AMD Radeon RX 6700 (pilote Windows 32.0.21045.29003)",
+    "Pilote (run.json du produit)": "{'info': '26.11.2 (AMD proprietary shader compiler)', 'name': 'AMD proprietary driver'}",
+    "Écran": "165.0 Hz, résolution [1920, 1080]",
+    "Alimentation": "{\"activeScheme\": \"GUID du mode de gestion de l'alimentation�: 381b4222-f694-41f0-9685-ff5bb260df2e  (Utilisation normale)\", \"acOverlayGuid\": \"indisponible\", \"bestPerformanceOverlay\": null}",
+    "Disque du portable": "KINGSTON SNV2S1000G / SSD / NVMe",
+    "Charge CPU avant mesure": "2.7 %",
+    "Python": "3.12.10",
+    "CARGO_BUILD_JOBS": "non posé",
+    "Étapes jouées": "build, portable, probe, ca81-startup, ca80-scene, ca82-memory, ca80-tracy, ca85-lab-path, ca83-load, u4-game, u4-fuzz",
+    "Étapes sautées": "aucune",
+    "Durée de cette exécution": "38.6 min",
+    "Veille système": "aucune veille (Kernel-Power 42/506) sur 2026-11-19 17:45:43 à 2026-11-19 18:24:35 UTC"
+  },
+  "verdicts": [
+    {
+      "ca": "CA-80",
+      "label": "ENF-01 + ENF-05 + ENF-20, scène de référence, 1 an/s, 60 s",
+      "verdict": "PASS",
+      "counts": "PASS 38, INFO 3"
+    },
+    {
+      "ca": "CA-81",
+      "label": "ENF-03 démarrage <= 5 s (médiane de 5), dossier portable",
+      "verdict": "PASS",
+      "counts": "PASS 2, INFO 1"
+    },
+    {
+      "ca": "CA-82",
+      "label": "ENF-04 pics RAM et VRAM <= 4 Go sur 60 s",
+      "verdict": "PASS",
+      "counts": "PASS 10"
+    },
+    {
+      "ca": "CA-83",
+      "label": "ENF-26 scène de charge : consigné, non bloquant",
+      "verdict": "CONSIGNÉ",
+      "counts": "PASS 2, INFO 3, SKIP 1"
+    },
+    {
+      "ca": "CA-84",
+      "label": "CPU actif du fil de rendu <= 2,0 ms ; path <= 1,2 x B",
+      "verdict": "FAIL",
+      "counts": "FAIL 1, ALERT 1, INFO 1"
+    },
+    {
+      "ca": "CA-85",
+      "label": "path : passe planètes <= 0,05 ms par décade >= 10^8 m",
+      "verdict": "PASS",
+      "counts": "PASS 39, INFO 11"
+    },
+    {
+      "ca": "CA-76",
+      "label": "EF-31b (3) partie <= 32 Mo, chargement <= 2 s (U4, officiel)",
+      "verdict": "FAIL",
+      "counts": "FAIL 2"
+    },
+    {
+      "ca": "CA-72",
+      "label": "ENF-19 hôte : fuzz 10 min, entrée hostile refusée en temps borné (U4, officiel)",
+      "verdict": "PASS",
+      "counts": "PASS 5"
+    },
+    {
+      "ca": "CA-03",
+      "label": "volet Q3 : aucune panique ni plantage sur les exécutions",
+      "verdict": "PASS",
+      "counts": "PASS 11"
+    }
+  ]
+}

@@ -445,3 +445,23 @@ fn f5_a_corrupted_body_mass_does_not_hang_the_load() {
         Err(_) => panic!("World::from_game ne rend pas la main en 10 s (gm[2] corrompu)"),
     }
 }
+
+/// Entrée `game-m10352` de la campagne CA-72 officielle (graine 3, 33 299 octets), jouée par l'hôte réel. Le « blocage »
+/// de 5,5 h consigné alors n'était pas un défaut du chargement : la machine était en veille S3 (06:27:41 à 11:51:47) et
+/// le chien de garde (`Instant`) a vu 5,4 h d'un coup au réveil. Témoin de non-régression : cette entrée est refusée
+/// (`save-section`, JSON de l'en-tête incomplet) en moins de 2 s, état de l'hôte intact.
+#[test]
+fn f6_the_m10352_input_is_refused_quickly_by_the_host() {
+    let bytes = include_bytes!("fixtures/u4-game-m10352.pandora-save");
+    let rig = Rig::new("f6");
+    let outcome = rig
+        .submit(Format::Game, bytes, "m10352")
+        .expect("entrée traitée sans violation");
+    assert!(!outcome.accepted, "{}", outcome.key);
+    assert!(outcome.took < Duration::from_secs(2), "{:?}", outcome.took);
+    assert_eq!(
+        harness::observe(&rig.host).state_hash,
+        rig.baseline.state_hash
+    );
+    rig.finish();
+}

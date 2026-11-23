@@ -1,0 +1,90 @@
+{
+  "checks": [
+    {
+      "ca": "Q3-portable",
+      "name": "[sonde] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "Q3-portable",
+      "name": "[sonde] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[sonde] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "Q3-portable",
+      "name": "commit embarqué du dossier portable",
+      "status": "PASS",
+      "measured": "f4a984d3c38f",
+      "threshold": "= f4a984d3c38f",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "Q3-portable",
+      "name": "pandora.exe (SHA-256)",
+      "status": "INFO",
+      "measured": "b915bfc7f3413596...",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "Q3-portable",
+      "name": "GPU, pilote, écran",
+      "status": "INFO",
+      "measured": "AMD Radeon RX 6700  ; 26.11.2 (AMD proprietary shader compiler) ; 165.0 Hz ; 1920x1080",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "probe",
+  "perf": {
+    "probe": {
+      "gitCommit": "f4a984d3c38ff38c1e9f28a78bae44e4bae28f48",
+      "adapter": {
+        "backend": "Vulkan",
+        "device": 29663,
+        "deviceType": "DiscreteGpu",
+        "name": "AMD Radeon RX 6700 ",
+        "vendor": 4098
+      },
+      "driver": {
+        "info": "26.11.2 (AMD proprietary shader compiler)",
+        "name": "AMD proprietary driver"
+      },
+      "displayRefreshHz": 165.0,
+      "resolution": [
+        1920,
+        1080
+      ],
+      "testMassSet": "Full"
+    },
+    "commit": "f4a984d3c38ff38c1e9f28a78bae44e4bae28f48",
+    "official": true
+  }
+}

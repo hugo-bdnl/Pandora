@@ -121,6 +121,8 @@ pub struct SourceFrame {
     pub t_tdb_s: f64,
     pub cam_altitude_m: f64,
     pub clamped: bool,
+    /// Colonne `sim_stale` (D93) : l'image n'affiche pas l'instant voulu (voir `metrics::is_stale`).
+    pub stale: bool,
     pub capture: Option<String>,
     pub ui: Option<UiPaint>,
     pub done: bool,
@@ -158,6 +160,7 @@ impl FrameSource for DriverSource {
             t_tdb_s: self.driver.fixed_time_tdb_s().unwrap_or(state.t_tdb_s),
             cam_altitude_m: frame.cam_altitude_m,
             clamped: frame.clamped,
+            stale: false,
             capture: frame.capture,
             ui: None,
             done: frame.done,
@@ -551,6 +554,7 @@ impl App {
             gpu: None,
             sim_t_tdb_s: sf.t_tdb_s,
             sim_clamped: sf.clamped,
+            sim_stale: sf.stale,
             cam_altitude_m: sf.cam_altitude_m,
         });
         if frame_index == 0 {

@@ -1,12 +1,12 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-18 (U4 clos et fusionné dans `main`, D87)_
+_Mis à jour : 2026-11-23 (E1.1 validée, barrière verte ; feu vert de clôture attendu)_
 
 ## Phase
 
-**E1.1 : système solaire natif (Rust + wgpu)**, fusionnée dans `main` le 2026-11-15 (commit écrasé `e8b2db6`, historique
-sur `origin/feat/e1.1-systeme-solaire`), puis U4 le 2026-11-18 (commit écrasé, historique sur `origin/feat/e1.1-suite`). Branche de travail : `feat/e1.1-suite`. Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions owner : `docs/00-cadrage/decisions-owner.md`
-(D87 dernière). Preuves par lot : messages de commit et `measurements/`.
+**E1.1 : système solaire natif (Rust + wgpu)**, fusionnée dans `main` le 2026-11-15 (`e8b2db6`), puis U4 le
+2026-11-18. Branche de travail : `feat/e1.1-suite`. Spec : `docs/specs/003-e1.1-systeme-solaire-natif.md`. Décisions
+owner : `docs/00-cadrage/decisions-owner.md` (D97 dernière). Preuves par lot : messages de commit et `measurements/`.
 
 ## Cap
 
@@ -16,49 +16,45 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## Fait (commité)
 
-A0, A1, Q0, L0, R0 ; P1 à P8 (N-corps, éphémérides 1976-2076, masses-tests, temps, événements, impacts, scénarios) ;
-T-E1 à T-E4b ; R1, R2 (CA-60) ; Q4 ; CA-26 ; U1 (caméra), U2 (interface).
-- **U3** (événements depuis l'interface : formulaires, journal, rapport d'impact, badges « Modifié »), 2026-11-15.
-  D75, D76. Deux passes `reviewer` (bloquants corrigés : état daté puis « maintenant » en marche refusés).
-  Preuves : `measurements/u3/README.md`.
-- **R3** (vrai ciel : 482 408 étoiles Gaia DR3 + Hipparcos, parallaxe 3D sur GPU), 2026-11-15. D77 à D81,
-  ADR-0025, ADR-0026. Revue `reviewer` et `astrophysicist` sans bloquant. CA-63 0,021 px ; 1080p : 166 i/s, p99 11 ms ;
-  VRAM 1,25 Go. Références CA-60 4 à 6 remplacées (D80). Preuves : `measurements/r3/README.md`.
-- **U4** (sauvegarde : partie instantanée et scénario rejouable, démo météore sur la Lune), 2026-11-18. D82 à D87,
-  ADR-0027. Revue `reviewer` fusionnable (4 passes, budget de rejeu d'une partie hostile) ; contrôle à l'écran 8/8 ;
-  CA-46 validé (vidéo hors git, SHA-256 versionné) ; guide utilisateur. Preuves : `measurements/u4/README.md`.
-- Barrière 1865/1865, clippy ×2, fmt.
+A0, A1, Q0, L0, R0 ; P1 à P8 ; T-E1 à T-E4b ; R1, R2 ; Q4 ; CA-26 ; U1, U2.
+- **U3** (événements depuis l'interface), 2026-11-15, D75-D76.
+- **R3** (vrai ciel Gaia DR3 + Hipparcos), 2026-11-15, D77-D81, ADR-0025, ADR-0026.
+- **U4** (partie instantanée, scénario rejouable, démo météore), 2026-11-18, D82-D87, ADR-0027.
+- **W1** (registre des licences et écran de crédits, contrôle ENF-14), 2026-11-18.
+- **Q2** (recette hors performance), 2026-11-18, D88-D90.
+- **D93** (lecture du monde par lot parallèle, colonne `sim_stale`), 2026-11-19.
+- **D94 / D95** (ADR-0028 et amendement 1 : vue de publication hors du verrou du monde, plan de lecture, écriture
+  directe, fil `pandora-sampler`, pipeline d'une image), 2026-11-20. Revue `reviewer` fusionnable, 5 mineurs corrigés.
+  Répétition : CA-84 1,744 ms (p99 2,6), `sim_stale` 0 %, 165 i/s, 1,000 an/s. Preuves : `measurements/d93/`.
+- **Q3** campagne officielle n° 3 sur `6110994` (`measurements/q3/official-n3-6110994/`) : CA-80, 81, 82, 84 (produit
+  1,609 ms), 85, 76, 72, 03 PASS ; CA-83 consigné. ALERT tranchées dans `attribution.md` (frames longues hors physique ;
+  B du `lab path` portée à 0,369 ms, hausse R2 justifiée D30b).
+- **D1** (démos owner), 2026-11-23 : CA-75, CA-86, CA-61 PASS ; CA-71 PASS sur déclaration (D96). `measurements/d1/`.
+- **Rapport de validation** E1.1 (`docs/specs/003-e1.1-systeme-solaire-natif.validation.md`) : 56 CA, 0 non tenu ; CA-83
+  consigné (D97). Barrière finale 1921/1921, clippy ×2, fmt, outils 372 (`measurements/cloture/`).
 
 ## En cours
 
-Aucun lot ouvert. Mesures officielles U4 au repos avec `PANDORA_MACHINE` : à la release.
+- Commits `wip:` de D94 à écraser à la clôture.
 
 ## Prochains lots
 
-- R3s (sélection des étoiles, D68), W1, Q2, Q3, D1 (ergonomie : lignes SUIVIS « caméra » et « U4 démo »).
-- Fusion dans `main` : feu vert owner à chaque fois, commit écrasé.
+- Clôture E1.1, fusion dans `main` (feu vert owner, commit écrasé).
 
 ## En attente owner
 
-Aucune décision en attente.
+Feu vert de clôture d'E1.1 : écrasement des commits `wip:` de D94, fusion dans `main`, vidéo D1 jointe à une release.
 
 ## Suivis
 
-Dette et reports par lot : `docs/SUIVIS.md` (une ligne par point, à lire avant d'ouvrir le lot concerné). Notables :
-vérification NVIDIA d'ADR-0026, bandeau de notices parfois recouvert, glyphe `⁻` absent des polices egui.
+`docs/SUIVIS.md`, une ligne par point. Notables : CA-83 non mesurable (crochet produit), 5 ans/s plafonné à 1,8 an/s
+par la physique, message de fin de plage faux (`main.ftl:88`), deux tests intermittents à surveiller.
 
 ## Règles d'équipe
 
-- Seul rédacteur de `assets/LICENSES.md` et `data/sources.json` : l'orchestrateur. Tout changement de `sources.json`
-  impose de mettre à jour `data_digests` du scénario démo.
-- Revue (owner, 2026-11-10) : une passe `reviewer` Opus par lot ; `astrophysicist` seulement si `docs/physics/`, une
-  constante ou une tolérance change ; seconde passe uniquement sur le correctif d'un bloquant.
-- Tests : agents avec `cargo nextest run -p <crate> --locked` ; barrière complète une fois par l'orchestrateur avant commit.
-- Fin de session avec travail non vérifié : commit `wip:` sur la branche, squash à la clôture du lot.
-- 2 agents en parallèle max ; un seul agent compile l'application à la fois ; `CARGO_BUILD_JOBS=6`.
-- Mesures de performance : machine au repos, `PANDORA_MACHINE` et `PANDORA_MEASURE_SIZE` posées (1080p).
-- Git : l'orchestrateur pousse la branche de travail ; la fusion reste soumise au feu vert de l'owner.
-
-## Historique
-
-Prototype web `feat/perf-prototype` ; départage rs / cpp `feat/proto-departage` (`proto-departage-final`).
+- Seul rédacteur de `assets/LICENSES.md` et `data/sources.json` : l'orchestrateur.
+- Revue : une passe `reviewer` Opus par lot ; `astrophysicist` seulement si physique, constante ou tolérance change.
+- Tests : agents par crate ; barrière complète par l'orchestrateur avant commit (`--no-fail-fast`, sortie gardée).
+- 2 agents en parallèle max ; un seul compile ; `CARGO_BUILD_JOBS=6`.
+- Mesures : machine au repos, `PANDORA_MACHINE` posée ; une campagne = un commit.
+- Git : l'orchestrateur pousse la branche de travail ; fusion sur feu vert owner.

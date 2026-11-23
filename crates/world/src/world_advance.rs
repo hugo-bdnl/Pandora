@@ -158,6 +158,7 @@ impl World {
             self.statuses = saved.statuses;
             let restored = self.restore_snapshot(&saved.snapshot);
             self.creations = saved.creations;
+            self.invalidate_read_plan();
             self.snapshots.truncate_after(saved.snapshot.t_tdb_s);
             restored?;
         }

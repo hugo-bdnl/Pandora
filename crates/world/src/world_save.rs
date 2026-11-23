@@ -344,6 +344,7 @@ impl World {
         world.applied = applied;
         world.statuses = statuses;
         world.creations = h.creations.iter().map(|c| (c.object, c.event)).collect();
+        world.invalidate_read_plan();
         world.next_event_id = h.next_event_id;
         world.next_seq = h.next_seq;
         world.next_runtime_object_id = h.next_runtime_object_id;

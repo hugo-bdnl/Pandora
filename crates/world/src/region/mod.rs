@@ -4,7 +4,10 @@ pub mod analytic;
 pub(crate) mod codec;
 pub mod frozen;
 pub mod nbody;
+pub mod read_view;
 pub mod testmass_start;
+
+use std::sync::Arc;
 
 use pandora_events::Change;
 use pandora_model::{CategoryId, Fidelity, ModelId, Object, PropertyKey, StateVector, keys};
@@ -18,6 +21,7 @@ use crate::error::WorldError;
 pub use analytic::AnalyticRegion;
 pub use frozen::FrozenRegion;
 pub use nbody::{NBodyRegion, NBodySnapshot, RebuildableIntegrator, ReplayBudget};
+pub use read_view::{PositionReader, RegionReadView};
 
 /// Un changement d'un corps massif d'une région N-corps (lot P5b, evenements-corps-massifs.md § 2), désigné par son
 /// indice local AVANT l'événement. Plusieurs changements d'un même événement forment UNE coupe.
@@ -133,6 +137,15 @@ pub trait RegionPropagator: Send {
     fn advance_to(&mut self, t_tdb_s: f64) -> Result<Vec<Contact>, WorldError>;
     /// Repère local de la région.
     fn state(&self, local: usize, t_tdb_s: f64) -> Result<StateVector, WorldError>;
+    /// Positions (repère local) des objets locaux `0..n_locals` à `t_tdb_s`, dans l'ordre des indices locaux : la lecture
+    /// par lot de `World::publish_reporting` (D93), qui évite de refaire par objet ce qui ne dépend que de l'instant.
+    /// Chaque `Some` est BIT À BIT `state(local, t).position_m` ; `None` : objet illisible (ou lot refusé), que
+    /// l'appelant relit seul par `state` pour obtenir l'erreur exacte. Par défaut : une lecture `state` par objet.
+    fn positions_into(&self, t_tdb_s: f64, n_locals: usize) -> Vec<Option<[f64; 3]>> {
+        (0..n_locals)
+            .map(|local| self.state(local, t_tdb_s).ok().map(|s| s.position_m))
+            .collect()
+    }
     fn apply(&mut self, change: &Change, local: Option<usize>) -> Result<(), WorldError>;
     /// Synchronisation dure à `t_e` (le monde y est déjà) et changements de corps massifs, en une seule coupe
     /// (evenements-corps-massifs.md § 2). Par défaut : refus (régions analytique et figée).
@@ -229,6 +242,12 @@ pub trait RegionPropagator: Send {
         0
     }
     fn hash_into(&self, h: &mut sha2::Sha256);
+    /// Vue de lecture immuable de la région à son état présent (ADR-0028) : lisible sans le verrou du monde, depuis un
+    /// autre fil, et qui rend les bits que la région rend maintenant. `None` par défaut : une région sans vue (propagateur
+    /// de test) garde le chemin de lecture sous verrou.
+    fn read_view(&self) -> Option<Arc<dyn RegionReadView>> {
+        None
+    }
     /// Copies du champ massif, pour le contrôle de cohérence (T15) ; `None` hors région N-corps.
     fn field_report(&self) -> Option<FieldReport> {
         None

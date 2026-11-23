@@ -1,6 +1,8 @@
 //! Événements sur les masses-tests du propagateur : ajout, remplacement, retrait, journal du bloc et rejeu
 //! (ADR-0009 règle 6). Découpé de `propagator.rs` (lot P6b, étape 0, sans changement de comportement).
 
+use std::sync::Arc;
+
 use crate::state::SimError;
 
 use crate::tidal::TidalEntry;
@@ -148,14 +150,14 @@ impl TestMassPropagator {
         props.validate(index)?;
         self.particles.push(ParticleState::with_props(x, v, props));
         for s in &mut self.spans {
-            s.records.push(Vec::new());
+            s.push_particle_records();
         }
         self.catch_up(index, t_rel_s)
             .and_then(|()| self.examine_particle(index, t_rel_s, (x, v), None))
             .inspect_err(|_| {
                 self.particles.pop();
                 for s in &mut self.spans {
-                    s.records.pop();
+                    s.pop_particle_records();
                 }
             })?;
         Ok(index)
@@ -205,21 +207,28 @@ impl TestMassPropagator {
             .copied()
             .collect();
         let old_state = std::mem::replace(&mut self.particles[i], fresh);
-        let old_records: Vec<Vec<f64>> = self.spans.iter().map(|s| s.records[i].clone()).collect();
+        let old_records: Vec<Arc<Vec<f64>>> = self
+            .spans
+            .iter()
+            .map(|s| Arc::clone(&s.records[i]))
+            .collect();
         for s in &mut self.spans {
-            // L'ancienne trajectoire ne vaut plus à partir de l'événement.
-            let rec = &mut s.records[i];
+            // L'ancienne trajectoire ne vaut plus à partir de l'événement. Un bloc dont rien n'est coupé n'est pas
+            // écrit (donc pas copié si une vue le retient).
+            let rec = &s.records[i];
             let keep = (0..rec.len() / RECORD_STRIDE)
                 .take_while(|k| rec[k * RECORD_STRIDE] < t_rel_s)
                 .count();
-            rec.truncate(keep * RECORD_STRIDE);
+            if keep * RECORD_STRIDE < rec.len() {
+                s.particle_records_mut(i).truncate(keep * RECORD_STRIDE);
+            }
         }
         self.catch_up(i, t_rel_s)
             .and_then(|()| self.examine_particle(i, t_rel_s, (x, v), None))
             .inspect_err(|_| {
                 self.particles[i] = old_state.clone();
                 for (s, rec) in self.spans.iter_mut().zip(old_records.iter()) {
-                    s.records[i].clone_from(rec);
+                    s.restore_particle_records(i, Arc::clone(rec));
                 }
             })
     }
@@ -241,7 +250,7 @@ impl TestMassPropagator {
         }
         self.particles.remove(i);
         for s in &mut self.spans {
-            s.records.remove(i);
+            s.remove_particle_records(i);
         }
         // Les examens armés visent des particules par indice : retirer `i` et reculer les suivants (revue P6e2, M1).
         renumber_armed(&mut self.armed, |c| &mut c.particles, &[i]);
@@ -359,7 +368,7 @@ impl TestMassPropagator {
         let records = self
             .spans
             .back_mut()
-            .map_or(&mut sink, |s| &mut s.records[i]);
+            .map_or(&mut sink, |s| s.particle_records_mut(i));
         propagate_particle(
             &ctx,
             &mut self.scratch[0],
@@ -607,7 +616,7 @@ impl TestMassPropagator {
             let floats: u64 = self
                 .spans
                 .iter()
-                .map(|s| s.records.get(i).map_or(0, Vec::len) as u64)
+                .map(|s| s.records.get(i).map_or(0, |r| r.len()) as u64)
                 .sum();
             let entries = self
                 .particles

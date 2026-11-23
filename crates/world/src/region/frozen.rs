@@ -7,10 +7,12 @@ use pandora_model::{Fidelity, ModelId, StateVector};
 use pandora_sim::codec::{ByteReader, put_bool, put_f64, put_f64s, put_usize};
 use pandora_sim::{Contact, SimError};
 use std::any::Any;
+use std::sync::Arc;
 
+use super::read_view::CopyView;
 use super::{
-    PropagatorSnapshot, RebuildContext, RegionPropagator, check_advance, check_finite_state,
-    hash_f64, hash_state, hash_u64, invalid,
+    PropagatorSnapshot, RebuildContext, RegionPropagator, RegionReadView, check_advance,
+    check_finite_state, hash_f64, hash_state, hash_u64, invalid,
 };
 use crate::error::WorldError;
 
@@ -214,6 +216,14 @@ impl RegionPropagator for FrozenRegion {
             .ok_or_else(|| invalid("snapshot d'un autre propagateur que la région figée"))?;
         *self = snapshot.0.clone();
         Ok(())
+    }
+
+    fn read_view(&self) -> Option<Arc<dyn RegionReadView>> {
+        Some(Arc::new(CopyView {
+            bytes: std::mem::size_of::<Self>()
+                + self.states.len() * std::mem::size_of::<StateVector>(),
+            region: self.clone(),
+        }))
     }
 
     fn hash_into(&self, h: &mut sha2::Sha256) {

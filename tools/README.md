@@ -35,7 +35,7 @@ python tools/package/make_portable.py --version X.Y.Z --out <dossier> [--root .]
 
 Vérifie l'absence de `tracy-client` (`cargo tree -e features -p pandora-app --locked`, avec contrôle positif
 `--features profiling`), compile en release `--locked` sans profilage, copie `pandora.exe`, `data/`, `assets/`, vérifie que
-chaque fichier de `assets/` a une entrée `` `chemin` `` dans `assets/LICENSES.md` (CA-04), contrôle le contenu (aucun
+chaque fichier de `assets/` a une entrée `` `assets/chemin` `` (depuis la racine, `*` dans un segment, convention ENF-14) dans `assets/LICENSES.md` (CA-04), contrôle le contenu (aucun
 `pandora-lab`/`pandora-sim`), produit le zip. ADR-0019 : **échoue** (avant le build) si `data/sources.json`, `data/bodies/`
 `data/ephemeris/` manquent ou si `data/testmasses/full/` est absent ou diffère du manifeste versionné
 `tools/data/manifests/testmasses-full.json` (objets, années, SHA-256 de l'index et de chaque `.bin`, via
@@ -62,6 +62,7 @@ la copie ; fichier absent ou rechargement en échec : **le packaging s'arrête**
 | `gpu_<passe>_ms` | ms | une colonne par passe, nom libre (`gpu_planets_ms` requise par CA-10/CA-85) |
 | `sim_t_tdb_s` | s | temps simulé TDB |
 | `sim_clamped` | 0/1 | bornage d'horloge sur cette frame |
+| `sim_stale` | 0/1 | 1 si l'instant de l'image reçue diffère bit à bit de l'instant voulu, `HostHandle::present_tdb_s()` ; un instant borné (`sim_clamped`) ou une pause ne comptent pas |
 | `cam_altitude_m` | m | altitude de la caméra (décades de CA-10/85) |
 
 `run.json` (`schema` = `"pandora-run/2"`) : `build` ("debug"|"release"), `profiling` (bool), `gitCommit` (se termine par
@@ -77,7 +78,19 @@ ligne ; code de sortie 0.
 États (`compare`, `states.py`) : `{"tTdbS": f64, "bodies": [{"id", "positionM": [x,y,z], "velocityMPerS": [..]}], "stateSha256": hex}`.
 Hachage D7 : SHA-256 des octets LE de t puis, par corps dans l'ordre de la scène, x,y,z,vx,vy,vz,GM (f64).
 
+## Campagne de performance officielle (lot Q3)
+
+```
+set PANDORA_MACHINE=<machine>        (obligatoire : refus sinon)
+python tools/q3/run_q3.py            mesures officielles -> measurements/q3/official/ ; --rehearsal : répétition non officielle ; --list : durées
+```
+
+Une seule commande enchaîne : compilations (`build`, `portable`), repos de 5 min, sonde du dossier portable, CA-81, CA-80 / 84 / 85 (scène
+de référence jouée par `tools/q3/drive.ps1`), CA-82, Tracy, `lab path`, CA-83, mesures d'U4 (CA-76, CA-72), puis `summary.md` (un verdict par
+CA). Elle réutilise `harness.apprun`, `harness.analysis`, `harness.campaign` ; `apprun.launch` a reçu `during=` (pilotage de la fenêtre
+après la première frame). Procédure complète, seuils, gestes manuels : `measurements/q3/PROTOCOLE.md`. Tests : `tools/q3/tests/`.
+
 ## Non porté du prototype (hors Q0)
 
-`q2`/`q3`/`q4`, `agents`, `indices`, `loc`, `staticchecks`, `simcli`, `physics_checks`, `procgen_oracle`, `png`, centroïdes
+`q2`/`q4` (`q3` : voir ci-dessus), `agents`, `indices`, `loc`, `staticchecks`, `simcli`, `physics_checks`, `procgen_oracle`, `png`, centroïdes
 (`jitter`, `zfight`, `stars`) et `tolerances.py` (valeurs TOL-xx du prototype, périmées) : à porter au lot qui en a besoin.

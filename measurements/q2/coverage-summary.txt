@@ -1,0 +1,14 @@
+Commande : cargo llvm-cov nextest -p pandora-sim -p pandora-events -p pandora-coords -p pandora-procgen --locked --no-fail-fast --json --summary-only --output-path measurements/q2/coverage.json  (cargo-llvm-cov 0.9.1, nextest sous llvm-cov : sans probleme, 255 tests PASS, 7 ignores)
+Colonnes : crate, lignes couvertes, lignes totales, pourcentage (par somme des fichiers src/ du crate ; tests/ exclus par llvm-cov)
+coords 254 262 96.95
+events 386 439 87.93
+procgen 137 137 100.0
+sim 5990 6542 91.56
+totals {'count': 7380, 'covered': 6767, 'percent': 91.69376693766938}
+--- files < 80 in the 4 crates
+events/src/registry.rs 42.0 29 69
+sim/src/testmass/propagator_sample.rs 60.6 66 109
+sim/src/testmass/propagator_props.rs 65.0 115 177
+sim/src/testmass/propagator_snapshot.rs 66.2 94 142
+sim/src/testmass/propagator_events.rs 74.5 353 474
+sim/src/testmass/propagator.rs 78.0 397 509

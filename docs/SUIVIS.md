@@ -8,7 +8,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   ]date présentée ; instant du monde] ; panneau d'objet vide une image sous verrou ; `world-out-of-range` avec la borne
   UTC ; clic sur marqueur (CA-65) ; `non_gravitational` non affiché (EF-44) ; libellé d'époque depuis `SourceState`.
 - CA-80 : coût réel des masses-tests, 13 perturbateurs manquants (≥ 1,2 an/s), `time.rs:377` borne l'instant présenté.
-- CA-61 ouvert : banc B4 (métrique perceptuelle, licence et seuil à proposer à l'owner avant Q2).
+- D1 : contrôle à l'œil des textures (D92) : tuile de Cérès (2633, 3156), Soleil, océans de la Terre (canal bleu SSIM 0,938) ; seuil couleur si bandes visibles.
 
 - P5d / U2 : masse < 1 kg acceptée à `submit`, ignorée à `apply` (la validation ne lit pas le monde) : à signaler
   dans l'interface.
@@ -186,3 +186,11 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Marqueurs EF-11 sans libellé à l'écran (`MarkerDraw::label_px` non peint par `ui`), catalogue comme objets créés ; à poser en D1 ou au prochain lot `ui`.
 - Revue 4707a57 (mineurs) : test GPU b7 ne détecte pas le cas ×1,1 (vérifier le halo hors du limbe) ; pas de test monde du marqueur d'une masse créée après retrait et rechargement (prolonger q9) ; un marqueur devant un disque résolu n'est pas sélectionnable au clic (priorité du disque dans `pick.rs:97`), gênant pour un météore en approche finale.
 - U4 démo : clés `ui-demo-*` (étapes de la démonstration) définies mais jamais affichées ; libellé d'étape à l'écran, candidat D1 (remarque owner, vidéo CA-46).
+- W1 : points non vérifiés du registre (statut hors États-Unis des médias NASA et données JPL ; provenance amont des textures Solar System Scope ; licence du projet `LicenseRef-Pandora` sans texte dans le dépôt) ; fichiers transitoires du `.gitignore` (`full.tmp/`, `*.part`, `saves/*.tmp`) signalés par ENF-14 s'ils traînent.
+- CA-07 (D89) : relevé agents par lot à tenir automatiquement à partir d'E1.2 (outil ou hook à définir à l'ouverture d'E1.2).
+- D93 : à 5 ans/s, débit physique mesuré 1,8 an/s (banc `d93_host_presenter`) ; aucun critère à ce cran, à porter à l'owner avec les résultats Q3.
+- Produit en fin de plage (2076-12-31) : l'interface affiche « Simulation en retard » (`main.ftl:88`) au lieu d'un message « fin de plage » ; pas de pause à la borne.
+- Revue D93 (mineurs) : le cas `sim_stale = 1` n'est pas exercé par `read_host_frame` (`crates/app/tests/d93_sim_stale.rs`) ; le lot lit `0..engine.locals.len()`, objets absents compris.
+- Q3 : CA-83 non mesurable (ni le produit ni lab ne chargent la scène de charge complète).
+- Barrière du 2026-11-19 : un échec intermittent non identifié (sortie tronquée), repassé vert sans changement ; garder `--no-fail-fast` et la sortie complète au prochain cas.
+- Test `u4_demo_plays_without_intervention` intermittent : un `Select(None)` après `Pause(true)` n'est pas toléré (seul l'ordre inverse l'est) ; vu une fois pendant D94 étape C.

@@ -257,11 +257,43 @@ impl TestMassConfig {
 pub(super) struct Span {
     pub(super) start_rel_s: f64,
     /// Par particule : enregistrements de sous-pas (`RECORD_STRIDE` `f64` chacun), dans l'ordre du temps.
-    pub(super) records: Vec<Vec<f64>>,
+    ///
+    /// Deux niveaux d'`Arc` : une vue de lecture ([`super::read_view`]) partage le bloc, et un événement sur une
+    /// particule ne copie que la liste des `Arc` (O(n) incréments) et les enregistrements de CETTE particule (ADR-0028,
+    /// R2 : l'`Arc` d'un seul niveau copiait tout le bloc, 20 ms pour 10^3 particules). Toute mutation passe par les
+    /// méthodes `*_records*` de [`Span`], qui appliquent `Arc::make_mut`.
+    pub(super) records: Arc<Vec<Arc<Vec<f64>>>>,
     /// État commun au début ; `None` après une réinitialisation des prédicteurs (le snapshot n'y est plus possible).
     pub(super) start_state: Option<Vec<ParticleState>>,
     /// Événements sur des masses-tests survenus depuis la propagation de ce bloc, dans l'ordre.
     pub(super) events: Vec<Event>,
+}
+
+impl Span {
+    /// Enregistrements de la particule `i`, en écriture (copie sur écriture : liste, puis particule).
+    pub(super) fn particle_records_mut(&mut self, i: usize) -> &mut Vec<f64> {
+        Arc::make_mut(&mut Arc::make_mut(&mut self.records)[i])
+    }
+
+    /// Ajoute une particule sans enregistrement.
+    pub(super) fn push_particle_records(&mut self) {
+        Arc::make_mut(&mut self.records).push(Arc::new(Vec::new()));
+    }
+
+    /// Retire la dernière particule (annulation d'un ajout).
+    pub(super) fn pop_particle_records(&mut self) {
+        Arc::make_mut(&mut self.records).pop();
+    }
+
+    /// Retire les enregistrements de la particule `i` (les suivantes reculent d'un rang).
+    pub(super) fn remove_particle_records(&mut self, i: usize) {
+        Arc::make_mut(&mut self.records).remove(i);
+    }
+
+    /// Rétablit les enregistrements de la particule `i` (annulation d'une modification).
+    pub(super) fn restore_particle_records(&mut self, i: usize, rec: Arc<Vec<f64>>) {
+        Arc::make_mut(&mut self.records)[i] = rec;
+    }
 }
 
 /// Anneau, blocs dyadiques, `t_g` (voir le module).
@@ -818,7 +850,7 @@ impl TestMassPropagator {
             Direction::Forward => {
                 self.spans.push_back(Span {
                     start_rel_s,
-                    records,
+                    records: Arc::new(records.into_iter().map(Arc::new).collect()),
                     start_state,
                     events: Vec::new(),
                 });

@@ -1,0 +1,66 @@
+{
+  "checks": [
+    {
+      "ca": "CA-72",
+      "name": "fuzz de l'hôte, 600 s, graine 3 (release)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-72",
+      "name": "attente maximale du présentateur",
+      "status": "PASS",
+      "measured": "0.265 ms",
+      "threshold": "<= 1000 ms",
+      "tol": "ENF-19",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-72",
+      "name": "durée maximale d'un chargement hostile",
+      "status": "PASS",
+      "measured": "3301.8 ms",
+      "threshold": "<= 10000 ms",
+      "tol": "ENF-19",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-72",
+      "name": "durée mesurée du fuzz",
+      "status": "PASS",
+      "measured": "600.0 s",
+      "threshold": ">= 600 s",
+      "tol": "ENF-19",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-72",
+      "name": "violation (plantage, chargement > 10 s, blocage, état modifié)",
+      "status": "PASS",
+      "measured": "aucune",
+      "threshold": "aucune",
+      "tol": "ENF-19",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "u4-fuzz",
+  "perf": {
+    "fuzz": {
+      "presenterMaxMs": 0.265,
+      "loadMaxMs": 3301.8,
+      "violation": "aucune",
+      "measuredS": 600.0
+    },
+    "commit": "6110994ca52b4b41cd172912912aa81185af010e",
+    "official": true
+  }
+}
