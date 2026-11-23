@@ -32,3 +32,4 @@ Format : skill `writing-adr`. Un ADR accepté n'est jamais réécrit ; il est re
 | [0026](0026-cible-hdr-rgba32float.md) | Cible HDR en `Rgba32Float` : Soleil et étoiles de G ≤ 10 dans la même image (lot R3) | Accepté |
 | [0027](0027-partie-instantanee-etat-complet.md) | Partie instantanée : état complet du monde à l'instant de la sauvegarde, reprise bit-identique (EF-31b, D82 ; complète ADR-0014, précise ADR-0021 règle 5) | Accepté |
 | [0028](0028-vue-publication-hors-verrou-monde.md) | Vue de publication immuable : le fil de rendu lit les positions sans le verrou du monde, plan de lecture par vue (D94, CA-84) | Accepté |
+| [0029](0029-sous-systemes-planetocentriques-lunes.md) | Lunes d'E1.2 en sous-systèmes planétocentriques forcés par l'intégration globale, repli par dissolution du système (D100 ; précise ADR-0009, 0013, 0015, 0021, 0022, 0023, 0028) | Accepté sous condition de B0 (D109) |

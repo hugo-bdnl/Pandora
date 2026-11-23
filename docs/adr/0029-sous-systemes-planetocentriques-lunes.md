@@ -1,0 +1,181 @@
+# ADR-0029 : Lunes d'E1.2 en sous-systèmes planétocentriques forcés par l'intégration globale (D100)
+
+- Statut : Accepté sous condition du banc d'entrée B0 (owner, 2026-11-23, D109) : un seuil de B0 (§ 8) raté suit la
+  procédure D102 (optimisation sans perte D30b, puis retour à l'owner avec les mesures). Révision de D61 : D110 ;
+  seuil B0-5 (masses-tests ≤ ×1,2) : D111.
+- Décideurs : owner (Hugo) ; solution-architect (rédaction) ; consultés : astrophysicist (chiffres de l'oracle),
+  physics-dev (code de `sim` et `world::region`)
+
+## Contexte
+D99 : 11 lunes en N-corps réel (Io, Europe, Ganymède, Callisto, Titan, Triton, Charon, Ariel, Umbriel, Titania,
+Obéron) ; Mars passe au corps, sans lunes ; la Lune reste dans l'intégration globale comme en E1.1. D100 : chaque
+planète est intégrée avec ses lunes dans un sous-système forcé par l'intégration globale (schéma des éphémérides JPL :
+DE440 intègre les barycentres des systèmes, Park et al. 2021 § 3.1, vérifié par l'astrophysicist) ; repli en
+intégration d'un seul bloc quand un événement casse la hiérarchie. D102 : banc de coût avant tout code de production,
+aucune dégradation. D103 : éclipses ±1 min, transits galiléens ±2 min à 10 ans, en `TOL-xx` par lune. D104 : J2 (J4
+pour Jupiter et Saturne) dans la dynamique, forme aplatie pour la collision. D107 : notification EF-45 d'une lune non
+liée ou percutée. D108 : fichiers d'E1.1 refusés (« fichier antérieur aux lunes »), sans migration. D101, D105 et D106
+(rendu, textures, preuves) ne touchent pas cette décision.
+
+Chiffres de l'astrophysicist (oracle REBOUND IAS15, ε = 10⁻⁹, PRS23 ; **à remesurer sur Pandora**, B0) :
+
+| Grandeur | Valeur |
+|---|---|
+| Pas massifs par an | 290 en E1.1 ; 7 402 si les lunes sont dans le bloc (imposé par Io) |
+| Coût du massif | ×36 en un bloc ; ×10 à 15 en sous-systèmes |
+| Débit en sous-systèmes (estimé) | ≈ 1,5 an/s en série, jusqu'à 1,7 an/s en parallèle (ENF-05 : ≥ 1 an/s ; D73 borne l'interface à 1 an/s) |
+| Écart sous-système / bloc | Jupiter 0,042 km à 1 an, 3,6 km à 10 ans ; Saturne 0,55 km à 10 ans |
+| Règle P-B (masses-tests) | Au-delà de 1,24 au de Jupiter et 0,97 au de Saturne, le barycentre seul fait une erreur ≤ 10⁻¹³ m s⁻² |
+| D61 (`dt_max` après événement massif) | Tombe à 4 j par la paire Jupiter–Io si elle est vue : ×8 sur le coût des masses-tests |
+
+Contraintes : ADR-0010 règle 4 (D1 à D7, hachage identique pour 1, 2, 3, 6 fils) ; ADR-0013 (régions
+indépendantes, aucune force entre régions) ; ADR-0009 (anneau de polynômes massifs, sous-pas non coupés aux
+frontières) ; ADR-0015, ADR-0021, ADR-0027 (snapshot, annulation, reprise bit-identique) ; ADR-0023 (survenues,
+événements de simulation) ; ADR-0028 (vue de publication hors verrou, fil `pandora-sampler`) ; ADR-0018 (Horizons au
+build, ANISE différé).
+
+## Options considérées
+| Option | Pour | Contre | Sources |
+|---|---|---|---|
+| **A. Sous-systèmes dans la région N-corps : l'intégration globale porte le barycentre de chaque système ; chaque système (planète + lunes) a son IAS15, forcé en sens unique par la sortie dense globale** | Pas global inchangé (≈ 290 pas/an) ; coût ×10 à 15 ; schéma des éphémérides JPL ; trajectoire globale indépendante des lunes, donc testable bit à bit ; systèmes indépendants entre eux, donc parallèles sans réduction | Approximation : le global ne voit qu'un point au barycentre (3,6 km à 10 ans pour Jupiter) ; deux niveaux d'intégration, un repli à écrire | D100 ; Park et al. 2021 § 3.1 ; mesures de l'astrophysicist |
+| A'. Même schéma, chaque sous-système en **région** au sens d'ADR-0013 | Réutilise l'enveloppe de région (niveau, snapshot) | ADR-0013 interdit toute force entre régions (règle « aucune force entre régions ») et suppose une origine fixe : il faudrait remplacer ADR-0013 ; une lune qui s'échappe changerait de région (primitive de transfert, prévue en E3) ; le niveau de fidélité n'a pas de sens par système | ADR-0013 |
+| B. Intégration d'un seul bloc (lunes dans l'IAS15 global) | Exact au sens du modèle, aucun code nouveau | ×36 sur le massif (7 402 pas/an) : ENF-05 hors d'atteinte sans dégradation, refusé par D102 ; D61 à 4 j : ×8 sur les masses-tests | Mesures de l'astrophysicist |
+| C. Lunes sur éphémérides (vecteurs Horizons interpolés) | Coût quasi nul, précision des éphémérides | Pas de N-corps : aucune réponse à un événement (D99, EF-16) ; écarté par D100 | D100 |
+
+## Décision
+**Option A.** Les numéros ci-dessous suivent les 8 questions posées ; chacune est tranchée ou ouverte avec son
+propriétaire.
+
+### 1. Où vit un sous-système
+Une structure **interne à `NBodyRegion`**, pas une région : la région du système solaire reste unique, avec un seul
+niveau de fidélité (ADR-0013 inchangé, règles 1, 3, 4 et 5).
+
+- `pandora-sim` (physics-dev) : nouveau module `crates/sim/src/subsystem/` : IAS15 multi-corps forcé par un champ
+  externe, bâti sur `ias15_core` (aucune copie de l'algorithme) ; terme J2/J4 dans un fichier séparé de `forces.rs`
+  (D104). Le champ externe est lu par la même primitive de lecture de l'anneau que les masses-tests (ADR-0009 § 2.2) :
+  un sous-pas lit le polynôme global qui contient chaque nœud, sans coupe aux frontières des pas globaux.
+- `pandora-world` (physics-dev) : nouveaux fichiers `region/nbody_subsystems.rs` (avance, lecture des membres),
+  `region/nbody_hierarchy.rs` (critères de rupture, dissolution), `region/nbody_subsystem_codec.rs`. `Local` gagne
+  `Member { system, member }`. Le barycentre d'un système est un corps de l'état global **sans objet** dans le magasin ;
+  les objets Jupiter, Saturne, Uranus, Neptune et Pluton deviennent les planètes elles-mêmes (EF-02 à reformuler par
+  le product-owner).
+- Position d'un membre : `r_i(t) = r_B(t) + ρ_i(t)`, `r_B` lu sur le polynôme global, `ρ_i` sur le polynôme du
+  sous-système. Le repère et les équations internes (planétocentrique ou barycentrique du système, forme du terme de
+  marée, orientation des pôles pour J2) sont **ouverts : astrophysicist**, dans `docs/physics/`. Invariant fixé ici : le
+  global voit un point de GM égal à la somme des GM du système, et le sous-système garde son barycentre à l'origine.
+- Niveau `Analytic` (précise ADR-0013 règle 2) : le primaire d'un membre est sa planète, pas le Soleil ; le barycentre
+  suit sa conique autour du Soleil. Formules et tolérance analogue à `TOL-41`/`TOL-42` : astrophysicist.
+
+### 2. Forçage et ordre des pas
+Couplage **en sens unique** : le global ne lit jamais un sous-système. Par tranche de production :
+
+```text
+1. global      : pas naturels jusqu'à t_G ≥ horizon (fin du bloc de masses-tests en cours, comme en E1.1)
+2. sous-systèmes (un par système) : pas naturels dont la fin ≤ t_G ; coupe aux points de synchronisation ;
+                arrêt quand le pas suivant (dt connu avant le pas) dépasserait t_G ; reprise à la tranche suivante
+3. masses-tests : blocs ADR-0009, une fois l'anneau global ET les anneaux des sous-systèmes couvrant le bloc
+4. survenues   : global, sous-systèmes, masses-tests ; ruptures de hiérarchie (point 4) ; la plus précoce (ADR-0023)
+```
+
+- Les pas d'un sous-système ne sont jamais coupés par `t_G` ni par l'horloge : un arrêt ne fait que différer le pas
+  suivant, qui sera le même. Seuls les points de synchronisation coupent (point 4 d'ADR-0023, plus la dissolution) :
+  ce sont des fonctions de l'état et du journal, jamais du nombre de masses-tests (EF-03).
+- L'anneau global retient les polynômes depuis l'instant le plus ancien requis par un consommateur (masse-test ou
+  sous-système). Chaque sous-système a son anneau, consommé par la publication et par les masses-tests proches.
+
+### 3. Déterminisme et parallélisme
+- Le global est séquentiel et inchangé. Chaque sous-système lit des polynômes immuables (`Arc`) et n'écrit que son
+  état : `par_iter` sur les systèmes dans le pool rayon, sans aucune somme entre systèmes (D4). Dans un système,
+  noyau `Pairwise` en ordre d'indice (5 corps au plus). Transcendantes de J2/J4 et de l'orientation des pôles par
+  `libm` / `det_math` (D3).
+- Hachage D7 : état global, puis sous-systèmes par indice croissant, puis masses-tests.
+- Preuves exigées (extension de CA-14 et CA-15) : hachage identique pour 1, 2, 3, 6 fils, à 1 an et à 100 ans ;
+  hachage du **global seul** identique avec et sans avance des sous-systèmes (preuve du sens unique) ; hachage des
+  massifs identique avec et sans masses-tests (EF-03).
+
+### 4. Repli en intégration d'un bloc (dissolution)
+- **Granularité : le système entier.** À la rupture, le corps barycentre du global est remplacé par la planète (même
+  indice), les lunes sont ajoutées en fin d'état massif dans l'ordre `(système, membre)` ; états absolus
+  `r_B + ρ_i`, `v_B + v_i` à l'instant exact ; GM conservés. Pas de reformation d'un sous-système en E1.2 (seuls
+  `Cancel` et `Rewind` le rétablissent). Promotion d'une seule lune : optimisation possible plus tard, si B0 montre un
+  coût de repli gênant.
+- **Déclencheurs**, évalués en fin de pas du sous-système et à l'instant de tout événement massif : lune non liée
+  (énergie relative ≥ 0), lune au-delà d'une fraction du rayon de Hill (≈ 0,5 proposé), corps massif du global entré
+  dans le système, planète retirée. **Seuils et grandeurs exacts ouverts : astrophysicist** (`docs/physics/`).
+- **Chemin** : survenue `HierarchyBreak { system, motif }` (nouvelle variante d'`Occurrence`, ADR-0023 point 1), puis
+  événement de simulation `dissolve-subsystem` (origine `Simulation`, bande `seq` ≥ 2⁶³, ADR-0023 point 4) appliqué
+  par une coupe dure du global et du système, comme un événement massif. Son rapport porte le motif : c'est la source
+  de la notification EF-45 (D107), regroupée comme les avertissements de marée (D75, ui-dev).
+- **Événement utilisateur sur un membre** (masse, rayon, état, retrait) : coupe dure du global et du système ; les
+  membres gardent leurs états absolus, le barycentre et son GM sont recalculés (positions à l'arrondi près) ; puis
+  contrôle des déclencheurs à `t_e`. Un corps créé (EF-21) entre toujours dans le global ; s'il est dans un système,
+  c'est une intrusion. Contacts internes à un système (forme aplatie, D104) : même résolution qu'ADR-0023 point 2,
+  coupe comprise du global (masse éjectée = GM du barycentre changé).
+- **Annulation et snapshots** : la dissolution est une conséquence, retirée du journal par `Rewind` et `rebuild`
+  (ADR-0021 règle 8) et recalculée au rejeu. `NBodySnapshot` porte la liste des systèmes non dissous, et, pour chacun,
+  l'état exact au début du bloc courant (point de synchronisation, même instant de reprise que les masses-tests,
+  ADR-0009 règle 7) avec l'état IAS15 complet ; `locals` (ADR-0021 règle 3) reflète la structure. `can_restore`
+  refuse une structure incohérente. Plafond ADR-0015 inchangé (512 Mio), taille d'une place remesurée en B0.
+
+### 5. Masses-tests (P-B) et D61
+- Une masse-test voit le barycentre d'un système si, au début de son sous-pas, elle en est à plus de `R_PB` du
+  système ; sinon elle voit les membres (anneau du sous-système). Le choix est fait par sous-pas, sur l'état de début :
+  aucune bascule dans un sous-pas, résultat indépendant du nombre de fils. `R_PB` : 1,24 au (Jupiter), 0,97 au
+  (Saturne) ; **Uranus, Neptune, Pluton et l'éventuelle hystérésis : astrophysicist.**
+- D61 s'applique à l'**état global** : un membre de sous-système n'y entre jamais, la paire Jupiter–Io est donc exclue
+  par construction. Après dissolution, les membres y entrent et D61 peut tomber à 4 j : coût accepté dans ce seul cas,
+  mesuré en B0. Le texte révisé de § 6.3 et le rejeu de `TOL-53` : astrophysicist ; **D61 étant une décision owner, sa
+  révision est soumise à l'owner.**
+
+### 6. Format de sauvegarde
+- Nouvelle version de codec de `NBodySnapshot` (sections des sous-systèmes), nouvelle version du conteneur
+  `pandora-save` (ADR-0027) et du format `pandora-scenario` (ADR-0014) ; empreinte de `bodies.json` et des années
+  d'éphémérides nouvelle.
+- D108 sans dérogation aux ADR : l'étape de migration « E1.1 → E1.2 » existe et **refuse toujours**, avec la clé
+  `save-pre-moons` / `scenario-pre-moons` (« fichier antérieur aux lunes »), état courant intact (ADR-0027 point 7,
+  ADR-0014 point 2). Démo du météore et scénario de démo régénérés.
+- Conditions initiales (ADR-0004 et ADR-0018 maintenus) : barycentres DE441 inchangés ; membres placés par leurs
+  vecteurs relatifs au barycentre du système (Horizons, centre = barycentre du système, paramètres exacts dans
+  `validation.md` : astrophysicist) ; GM des lunes omises intérieures ajouté à la planète (`Provenance::Derived`,
+  ADR-0020). Les fichiers par année d'éphémérides portent ces vecteurs (taille à mesurer).
+
+### 7. Publication des positions (ADR-0028)
+- La vue de `NBodyRegion` gagne les anneaux des sous-systèmes, partagés par `Arc` en tronçons immuables : prise de vue
+  en O(nombre de systèmes), aucune copie de polynômes. Le plan de lecture distingue `Member` : deux évaluations
+  (`r_B`, `ρ_i`) et une addition, bits identiques à `RegionPropagator::state`. Corps lus en série : 14 → 25.
+- Seuil inchangé : `latest_into` ≤ 0,45 ms en médiane (seuil d'arrêt d'ADR-0028) ; mesuré en B0 puis en Q.
+
+### 8. Banc d'entrée B0 (D102), avant tout code de production
+Prototype dans `pandora-lab` (ADR-0017), sur la machine de référence. L'ADR est validé si :
+
+| # | Mesure | Seuil |
+|---|---|---|
+| B0-1 | Pas par an, global et par système, contre l'oracle (290 ; Io ≈ 7 402 dans son système) | Écart expliqué |
+| B0-2 | Débit physique, scène E1 + 11 lunes + 10⁴ masses-tests, 1 et 6 fils | ≥ 1 an/s (ENF-05), simultané au rendu ≥ 60 fps (ENF-01) dès que le produit le permet |
+| B0-3 | Écart sous-systèmes / bloc à 1 et 10 ans, par lune | ≤ chiffres de l'oracle (3,6 km Jupiter à 10 ans) ; `TOL-xx` D103 : astrophysicist |
+| B0-4 | Hachage 1, 2, 3, 6 fils ; global seul avec et sans sous-systèmes | Identiques |
+| B0-5 | Coût des masses-tests avec P-B et D61 sur l'état global, contre E1.1 | Rapport ≤ 1,2 `[proposition architecte]` |
+| B0-6 | Débit après dissolution de Jupiter ; saut à la dissolution | Mesuré et présenté (hors ENF-05) ; saut ≤ arrondi |
+| B0-7 | Coût de lecture d'un membre ; taille d'une place de snapshot | Projection `latest_into` ≤ 0,45 ms ; plafond 512 Mio tenu |
+
+## Conséquences
+- **Plus facile** : coût proche d'E1.1 pour le global ; parallélisme naturel entre systèmes ; le global reste
+  bit-identique au modèle « barycentres », ce qui isole les erreurs des lunes ; base pour les systèmes générés d'E3.
+- **Plus difficile** : deux niveaux d'intégration à garder cohérents (barycentre, GM, snapshot, codec) ; un chemin de
+  dissolution de plus à tester ; `NBodyRegion` grossit (nouveaux fichiers, aucun au-delà de 800 lignes).
+- **Risques** : (1) débit sous ENF-05 si l'estimation de 1,5 an/s ne tient pas (**NON VÉRIFIÉ** sur Pandora) → D102 ;
+  (2) après dissolution, coût ×36 et D61 à 4 j : scénarios lents, signalés par la notification ; (3) l'approximation du
+  point barycentre est consignée comme limite connue (`precision-annoncee.md`, astrophysicist).
+- **Ownership pour E1.2** : `crates/sim/src/subsystem/` et J2/J4 → physics-dev (lot 1) ; `world::region` sous-systèmes,
+  hiérarchie, codec → physics-dev (lot 2, après lot 1) ; vue de publication → physics-dev (lot 3) ; notification EF-45
+  → ui-dev ; données `tools/data/` → physics-dev ; `docs/physics/` → astrophysicist. Aucun fichier partagé entre lots
+  parallèles (ADR-0010 règle 7).
+- **ADR précisés** (amendements datés à poser à l'acceptation, sans réécriture) : ADR-0009 (sous-systèmes consommateurs
+  de l'anneau ; masses-tests lisant les membres sous `R_PB`), ADR-0013 règle 2 (primaire d'un membre), ADR-0015 § 1 et
+  ADR-0021 règle 3 (contenu du snapshot), ADR-0022 point 6 et ADR-0023 points 1 et 3 (coupe des sous-systèmes,
+  survenue `HierarchyBreak`, point de synchronisation « dissolution »), ADR-0028 point 2 (vue). Versions seulement :
+  ADR-0014, ADR-0027. Inchangés : ADR-0004, ADR-0018, ADR-0010.
+
+Sources : D99 à D108 (`docs/00-cadrage/decisions-owner.md`, 2026-11-23) ; Park, Folkner, Williams, Boggs 2021, *The
+JPL Planetary and Lunar Ephemerides DE440 and DE441*, AJ 161:105, § 3.1 (cité par l'astrophysicist) ; mesures oracle
+REBOUND 5.2.2 de l'astrophysicist (hors dépôt, à reproduire en B0).

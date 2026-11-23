@@ -105,6 +105,9 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D106 | 2026-11-23 | Preuves de clôture d'E1.2 | Cinq captures à cadrage fixé et date réelle (éclipse de Soleil 2026-08-12 vue de l'espace ; éclipse de Lune 2026-03-03 ; transit d'ombre d'Io sur Jupiter ; Saturne et ombres d'anneaux ; Pluton–Charon), validées par l'owner puis test de différence d'image ; vidéo jouée par l'owner : vol vers trois lunes et un événement avec ses conséquences. Pas de vues d'éclipse prédéfinies dans l'interface. | Option recommandée retenue |
 | D107 | 2026-11-23 | Conséquences propres aux lunes | Nouvelle exigence EF-45 (E1.2) : notification quand une lune devient non liée à sa planète ou percute un corps, regroupée comme les avertissements de marée (D75). Rapport de système complet différé (E2). | Option recommandée retenue |
 | D108 | 2026-11-23 | Sauvegardes et scénarios d'E1.1 | Refusés au chargement avec un message clair (« fichier antérieur aux lunes »), sans migration ; démo du météore et scénario de démo régénérés. | Option recommandée retenue |
+| D109 | 2026-11-23 | ADR-0029 (lunes en sous-systèmes planétocentriques) | Acceptée sous condition du banc d'entrée B0 (ADR-0029 § 8) ; un seuil raté suit D102. | Option recommandée retenue |
+| D110 | 2026-11-23 | Révision de D61 (`dt_max` des masses-tests après événement massif) | La règle s'applique à l'état global seul : les paires planète–lune internes aux sous-systèmes en sont exclues (sinon la paire Jupiter–Io impose 4 j et multiplie par 8 le coût des masses-tests) ; `TOL-53` rejoué en B0 pour le prouver. | Option recommandée retenue |
+| D111 | 2026-11-23 | Seuil de coût des masses-tests avec les lunes (B0-5) | Au plus ×1,2 par rapport à E1.1 ; au-delà, procédure D102. | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
