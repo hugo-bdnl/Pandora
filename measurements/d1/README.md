@@ -3,9 +3,9 @@
 | CA | Volet | Résultat | Preuve |
 |---|---|---|---|
 | CA-75 | réseau coupé, application fonctionnelle | **PASS** (2026-11-23) | `ca75-20261123T091916Z/` |
-| CA-71 | vol « Saturne » puis « Saturn », vidéo | en attente : vidéo à refaire | voir plus bas |
-| CA-86 | démo EF-30 depuis le dossier portable, vidéo | en attente : vidéo à refaire | voir plus bas |
-| CA-61 | contrôle à l'œil (Cérès, Soleil, océans de la Terre, D92) | en attente : confirmation de l'owner point par point | |
+| CA-71 | vol « Saturne » puis « Saturn », vidéo | **partiel** : un seul vol, saisie « sa » puis suggestion « Saturn » (interface EN) ; le nom français n'est pas tapé | vidéo, 17,3 à 25 s |
+| CA-86 | démo EF-30 depuis le dossier portable, vidéo | **PASS** (owner, 2026-11-23) | vidéo, 60 à 100 s |
+| CA-61 | contrôle à l'œil (Cérès, Soleil, océans de la Terre, D92) | **PASS** (owner, 2026-11-23) | vidéo, 110 à 140 s |
 
 ## CA-75 (2026-11-23, dossier portable `Pandora-0.0.0-q3`, commit `6110994`)
 
@@ -18,8 +18,19 @@ réseau actif, est déjà fait en Q2 (`measurements/q2/ca75-connections.csv`, 0 
   Le recomptage sur les deux dernières colonnes donne 0.
 - `code_sortie` = null : le handle du processus n'était pas mis en cache avant `WaitForExit`.
 
-## Vidéos du 2026-11-23
+## Vidéo du 2026-11-23
 
-Les enregistrements `unknown_2026.11.23-10.21.mp4` (6,5 s) et `unknown_2026.11.23-10.24_clip_1.mp4` (143 s) montrent
-une seule image fixe de la Terre (différence nulle entre les images, pas de 4 s sur toute la durée) : simulation en pause au 2026-01-20 23:58:51
-UTC, après l'impact de la démo. Ni le vol vers Saturne ni le déroulé de la démo n'y figurent. Ils ne servent pas de preuve.
+`unknown_2026.11.23-10.24_clip_1.mp4` (Radeon ReLive, H.264, 1920 x 1080, 142 s), SHA-256
+`14fac5d462c6aec9b736731f2d58e80c31015e0890cc9f00fef42c3bbd4aacb3`. Hors git (`measurements/**/*.mp4`).
+
+| Temps | Contenu |
+|---|---|
+| 0 à 15 s | Terre, interface en anglais (5 s : fenêtre de Claude visible) |
+| 17,3 à 25 s | recherche « sa », suggestion « Saturn », vol, arrivée en suivi sur Saturne |
+| 25 à 58 s | recherches de la Terre (dont « aerth » : « No matching body »), Soleil, Terre de près |
+| 60 à 100 s | « Démonstration » : confirmation de perte des événements, vol vers la Lune, tir, impact, rapport d'impact (95 s) |
+| 105 à 140 s | Soleil, Cérès de près, Soleil de près, Terre au ras des océans |
+
+Note de l'orchestrateur : le premier examen (navigateur intégré) avait conclu à une image fixe. C'était faux : ce
+lecteur ne rafraîchissait pas l'image au déplacement. Extraction refaite avec le décodeur Windows (WPF `MediaPlayer`) :
+29 images distinctes sur 29.
