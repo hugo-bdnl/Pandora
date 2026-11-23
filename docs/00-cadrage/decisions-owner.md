@@ -108,6 +108,9 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D109 | 2026-11-23 | ADR-0029 (lunes en sous-systèmes planétocentriques) | Acceptée sous condition du banc d'entrée B0 (ADR-0029 § 8) ; un seuil raté suit D102. | Option recommandée retenue |
 | D110 | 2026-11-23 | Révision de D61 (`dt_max` des masses-tests après événement massif) | La règle s'applique à l'état global seul : les paires planète–lune internes aux sous-systèmes en sont exclues (sinon la paire Jupiter–Io impose 4 j et multiplie par 8 le coût des masses-tests) ; `TOL-53` rejoué en B0 pour le prouver. | Option recommandée retenue |
 | D111 | 2026-11-23 | Seuil de coût des masses-tests avec les lunes (B0-5) | Au plus ×1,2 par rapport à E1.1 ; au-delà, procédure D102. | Option recommandée retenue |
+| D112 | 2026-11-23 | Miranda (révision de D99) | Miranda entre en E1.2 comme 12ᵉ lune, sous réserve du banc B0 (sinon D102). Motif : l'écart attribué à Miranda venait d'un J2 d'Uranus erroné (4,036 × 10⁻³ de la solution des petites lunes ; 3,509 × 10⁻³ retenu, URA182) ; avec Miranda, Ariel passe de 2 300 à 69 km à 10 ans. Sous-système d'Uranus : 5 202 → 9 275 pas par an (Jupiter 7 411). | Option recommandée retenue |
+| D113 | 2026-11-23 | J2 terrestre sur les masses-tests (précise D104) | Appliqué aux masses-tests ; tolérances E1.1 des masses-tests (TOL-38 à TOL-48) rejouées avec J2 actif et écarts sur les géocroiseurs présentés à l'owner. | Option recommandée retenue |
+| D114 | 2026-11-23 | Démarrage du rendu pendant B0 (dérogation à D102) | Le rendu des ombres Terre–Lune et Saturne–anneaux (lot 2, render-dev) démarre pendant le banc B0 ; tout le code des lunes (physique, sous-systèmes) attend le verdict de B0. | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
