@@ -36,6 +36,8 @@ class LotWindow:
     commit: str
     pattern: str = DEFAULT_PATTERN    # motif des branches de lot : un sous-agent qui y est reste sur sa propre branche
     review_end: datetime | None = None  # fin de rattachement des revues lancées après le dernier commit (défaut : end)
+    commits: frozenset[str] = frozenset()        # SHA complets des commits du lot
+    known_commits: frozenset[str] = frozenset()  # SHA complets de tous les lots relevÃ©s dans cette exÃ©cution
     exclude: tuple[str, ...] = ()     # types d'agents, ou débuts d'identifiant d'agent (>= 8 car.), écartés du lot
 
 
@@ -57,46 +59,99 @@ def _launches(corpus: Corpus):
     return out
 
 
-def _own_or(own: str | None, pattern: str, fallback: str | None) -> str | None:
-    """Branche propre d'un enregistrement si c'est une branche de lot ; sinon (worktree, hors motif) celle du lanceur."""
-    return own if own and fnmatchcase(own, pattern) else fallback
+def _norm(cwd: str | None) -> str | None:
+    return cwd.replace("\\", "/").rstrip("/").lower() if cwd else None
 
 
-def _launcher_branch(af: AgentFile, fd: FileData, launches, by_path, pattern, depth=0) -> str | None:
-    """Branche du lanceur à l'instant du lancement ; à défaut, la première branche vue dans le fichier."""
+def _pick(own_branch, own_cwd, launcher_branch, launcher_cwd, pattern) -> str | None:
+    """Lot d'un enregistrement de sous-agent : celui de son lanceur, sauf si l'agent travaille dans un autre répertoire
+    (worktree distinct) ET que sa branche est une branche de lot. Dans le même répertoire, un changement de checkout
+    pendant que l'agent tourne ne change pas son lot."""
+    if own_branch and fnmatchcase(own_branch, pattern) and _norm(own_cwd) and _norm(launcher_cwd) \
+            and _norm(own_cwd) != _norm(launcher_cwd):
+        return own_branch
+    return launcher_branch
+
+
+def _launcher_ctx(af: AgentFile, fd: FileData, launches, by_path, pattern, depth=0):
+    """(branche, répertoire) du lanceur à l'instant du lancement ; sans lancement connu, (première branche du fichier, None)."""
     launch = launches.get(af.tool_use_id) if af.tool_use_id else None
     if launch is None or depth >= MAX_LAUNCH_DEPTH:
-        return fd.first_branch
-    return _launch_call_branch(launch, by_path, launches, pattern, depth)
+        return fd.first_branch, None
+    return _launch_call_ctx(launch, by_path, launches, pattern, depth)
 
 
-def _launch_call_branch(launch, by_path, launches, pattern, depth=0) -> str | None:
+def _launch_call_ctx(launch, by_path, launches, pattern, depth=0):
     call, owner = launch
     parent = by_path.get(owner.path)
-    if parent is not None:  # le lanceur est lui-même un sous-agent
-        up = _launcher_branch(parent[0], parent[1], launches, by_path, pattern, depth + 1)
-        return _own_or(call.branch, pattern, up)
-    return call.branch
+    if parent is None:  # lancé par la session principale
+        return call.branch, call.cwd
+    up_branch, up_cwd = _launcher_ctx(parent[0], parent[1], launches, by_path, pattern, depth + 1)
+    return _pick(call.branch, call.cwd, up_branch, up_cwd, pattern), call.cwd
 
 
-def _excluded(af: AgentFile, exclude: tuple[str, ...]) -> bool:
-    return any(af.agent_type == x or (len(x) >= 8 and af.agent_id.startswith(x)) for x in exclude)
+def _review_lot(shas: tuple[str, ...], lot: LotWindow) -> bool | None:
+    """Le prompt d'une revue cite le commit relu : premier SHA qui dÃ©signe un commit d'un lot relevÃ©. True si c'est
+    un commit de CE lot, False si d'un autre, None si aucun SHA connu (repli sur la branche du lanceur)."""
+    for sha in shas:
+        if any(k.startswith(sha) for k in lot.known_commits):
+            return any(k.startswith(sha) for k in lot.commits)
+    return None
+
+
+def _match(af: AgentFile, exclude: tuple[str, ...]) -> str | None:
+    for x in exclude:
+        if af.agent_type == x or (len(x) >= 8 and af.agent_id.startswith(x)):
+            return x
+    return None
+
+
+def _tally(lot: LotWindow, fd: FileData, branch_of, hi, in_lo, branch_ok, seen, dropped_launch_ids, dropped_types, removed, out: Counter,
+           agents_called: Counter) -> None:
+    for c in fd.calls:
+        if not (in_lo < c.ts <= (lot.review_end or lot.end if c.agent_type == "reviewer" else hi)):
+            continue
+        br = branch_of(c.branch, c.cwd)
+        seen[br or "?"] += 1
+        decided = _review_lot(c.shas, lot) if c.agent_type == "reviewer" else None
+        if not (branch_ok(br) if decided is None else decided):  # une revue suit le commit relu, pas le checkout
+            continue
+        res = fd.results.get(c.id)
+        if c.agent_type is not None:
+            if res is not None and res.is_error:
+                continue
+            x = dropped_launch_ids.get(c.id) or (c.agent_type if c.agent_type in dropped_types else None)
+            if x:
+                removed[x][1] += 1
+                continue
+            out["agents"] += 1
+            agents_called[safe_label(c.agent_type)] += 1
+        elif c.name == "SendMessage":
+            out["continuation"] += 1
+        elif is_work_tool(c.name):
+            out["outils"] += 1
+            if c.is_build:
+                out["builds"] += 1
+                if res is not None and (res.compile_failed or (res.is_error and not res.tests_failed)):
+                    out["builds_echec"] += 1
+                if res is not None and res.tests_failed:
+                    out["tests_echec"] += 1
 
 
 def compute_row(lot: LotWindow, corpus: Corpus) -> dict:
     launches = _launches(corpus)
-    dropped = [af for af, _ in corpus.agents if _excluded(af, lot.exclude)]
-    dropped_launch_ids = {af.tool_use_id for af in dropped if af.tool_use_id}
-    dropped_types = {x for x in lot.exclude if not (len(x) >= 8 and any(af.agent_id.startswith(x) for af in dropped))}
     by_path = {fd.path: (af, fd) for af, fd in corpus.agents}
     pat = lot.pattern
     review_end = lot.review_end or lot.end
 
-    def in_win(ts) -> bool:
-        return lot.start < ts <= lot.end
-
     def branch_ok(b) -> bool:
         return lot.branches is None or b in lot.branches
+
+    dropped = {af.tool_use_id: _match(af, lot.exclude) for af, _ in corpus.agents
+               if af.tool_use_id and _match(af, lot.exclude)}
+    id_like = {x for x in lot.exclude if len(x) >= 8 and any(af.agent_id.startswith(x) for af, _ in corpus.agents)}
+    dropped_types = {x for x in lot.exclude if x not in id_like}
+    removed: dict[str, list[int]] = {x: [0, 0] for x in lot.exclude}  # x -> [jetons, appels]
 
     agents_called: Counter[str] = Counter()
     n: Counter[str] = Counter()
@@ -105,37 +160,11 @@ def compute_row(lot: LotWindow, corpus: Corpus) -> dict:
     skipped = 0
     seen: Counter[str] = Counter()  # branches effectives des enregistrements de la fenêtre (diagnostic)
 
-    def count_calls(fd: FileData, branch_of) -> None:
-        for c in fd.calls:
-            if not in_win(c.ts):
-                continue
-            br = branch_of(c.branch)
-            seen[br or "?"] += 1
-            if not branch_ok(br):
-                continue
-            res = fd.results.get(c.id)
-            if c.agent_type is not None:
-                if c.id in dropped_launch_ids or c.agent_type in dropped_types:
-                    continue
-                if res is None or not res.is_error:
-                    n["agents"] += 1
-                    agents_called[safe_label(c.agent_type)] += 1
-            elif c.name == "SendMessage":
-                n["continuation"] += 1
-            elif is_work_tool(c.name):
-                n["outils"] += 1
-                if c.is_build:
-                    n["builds"] += 1
-                    if res is not None and (res.compile_failed or (res.is_error and not res.tests_failed)):
-                        n["builds_echec"] += 1
-                    if res is not None and res.tests_failed:
-                        n["tests_echec"] += 1
-
     for fd in corpus.mains:
         skipped += fd.skipped_lines
-        count_calls(fd, lambda b: b)
+        _tally(lot, fd, lambda b, _c: b, lot.end, lot.start, branch_ok, seen, dropped, dropped_types, removed, n, agents_called)
         for u in fd.usages:
-            if in_win(u.ts):
+            if lot.start < u.ts <= lot.end:
                 seen[u.branch or "?"] += 1
                 if branch_ok(u.branch):
                     fresh_session += u.fresh
@@ -143,31 +172,42 @@ def compute_row(lot: LotWindow, corpus: Corpus) -> dict:
     reviewer_reports: list[str] = []
     for af, fd in corpus.agents:
         skipped += fd.skipped_lines
-        if _excluded(af, lot.exclude):
-            continue
-        fallback = _launcher_branch(af, fd, launches, by_path, pat)
+        lb, lcwd = _launcher_ctx(af, fd, launches, by_path, pat)
+        x = _match(af, lot.exclude)
+        is_review = af.agent_type == "reviewer"
+        hi = review_end if is_review else lot.end
 
-        def of(b, fb=fallback):
-            return _own_or(b, pat, fb)
+        launch = launches.get(af.tool_use_id) if af.tool_use_id else None
+        by_sha = _review_lot(launch[0].shas, lot) if (is_review and launch is not None) else None
 
-        count_calls(fd, of)
+        def of(b, c, lb=lb, lcwd=lcwd, by_sha=by_sha):
+            if by_sha is not None:  # revue rattachÃ©e par le commit qu'elle relit, pas par le checkout
+                return lot.branches[0] if by_sha and lot.branches else (None if by_sha else "<autre lot>")
+            return _pick(b, c, lb, lcwd, pat)
+
+        _tally(lot, fd, of, hi, lot.start, branch_ok, seen, dropped, dropped_types, removed, Counter() if x else n,
+               Counter() if x else agents_called)
         label = safe_label(af.agent_type)
         for u in fd.usages:
-            if in_win(u.ts):
-                br = of(u.branch)
+            if lot.start < u.ts <= hi:
+                br = of(u.branch, u.cwd)
                 seen[br or "?"] += 1
-                if branch_ok(br):
+                if not branch_ok(br):
+                    continue
+                if x:
+                    removed[x][0] += u.fresh
+                else:
                     fresh_agents += u.fresh
                     cache_agents += u.cache_read
                     tokens_agent[label] += u.fresh
-        if af.agent_type == "reviewer":
-            launch = launches.get(af.tool_use_id) if af.tool_use_id else None
+        if is_review and not x:
             if launch is not None:
-                lb = _launch_call_branch(launch, by_path, launches, pat)
-                launched_in_lot = lot.start < launch[0].ts <= review_end and branch_ok(lb)
+                launch_branch, _ = _launch_call_ctx(launch, by_path, launches, pat)
+                ok = branch_ok(launch_branch) if by_sha is None else by_sha
+                launched_in_lot = lot.start < launch[0].ts <= review_end and ok
                 reviewer_reports += [t for ts, t in fd.reports if launched_in_lot and ts > lot.start]
             else:  # lancement introuvable : rapports rendus avant la fin de rattachement, sur la branche du fichier
-                reviewer_reports += [t for ts, t in fd.reports if lot.start < ts <= review_end and branch_ok(fallback)]
+                reviewer_reports += [t for ts, t in fd.reports if lot.start < ts <= review_end and branch_ok(lb)]
 
     classified = [c for c in (reviews.classify(t) for t in reviewer_reports) if c is not None]
     total = None
@@ -178,8 +218,10 @@ def compute_row(lot: LotWindow, corpus: Corpus) -> dict:
     pool = working or {t: v for t, v in tokens_agent.items() if v > 0}
     principal = max(sorted(pool), key=lambda t: pool[t]) if pool else "orchestrateur"
     note = "agents : " + (", ".join(f"{t} x{k}" for t, k in sorted(agents_called.items())) or "aucun")
-    if lot.exclude:
-        note += " ; exclus : " + ", ".join(safe_label(x) for x in lot.exclude)
+    effective = {x: v for x, v in removed.items() if v[0] or v[1]}
+    if effective:
+        note += " ; exclus : " + ", ".join(
+            f"{safe_label(x)} ({t} jetons, {c} appel{'s' if c > 1 else ''})" for x, (t, c) in effective.items())
 
     return {
         "lot": lot.name, "agent_principal": principal,
@@ -193,6 +235,7 @@ def compute_row(lot: LotWindow, corpus: Corpus) -> dict:
         "commit": lot.commit, "debut_utc": _iso(lot.start), "fin_utc": _iso(lot.end),
         "lignes_ignorees": skipped, "note": note,
         "_branches_vues": dict(seen),  # diagnostic, jamais écrit dans le CSV
+        "_exclusions": {x: tuple(v) for x, v in removed.items()},  # diagnostic : (jetons, appels) retirés par exclusion
     }
 
 

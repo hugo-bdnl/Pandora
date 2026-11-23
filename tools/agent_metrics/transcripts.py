@@ -30,6 +30,9 @@ COMPILE_FAIL_RE = re.compile(r"could not compile|error: aborting due to|error\[E
 TESTS_FAIL_RE = re.compile(r"(?:Summary[^\n]*?\b[1-9]\d* (?:failed|timed out))|test result: FAILED")
 
 
+HEX_RE = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{7,40}(?![0-9A-Za-z])")
+
+
 def parse_ts(value) -> datetime | None:
     if not isinstance(value, str):
         return None
@@ -64,6 +67,8 @@ class ToolCall:
     branch: str | None
     is_build: bool = False
     agent_type: str | None = None  # pour Agent / Task
+    cwd: str | None = None
+    shas: tuple[str, ...] = ()  # jetons hexadÃ©cimaux (7 Ã  40) citÃ©s, dans l'ordre, par le prompt d'un lancement d'agent
 
 
 @dataclass(frozen=True)
@@ -77,6 +82,7 @@ class ToolResult:
 class Usage:
     ts: datetime
     branch: str | None
+    cwd: str | None = None
     input: int = 0
     cache_creation: int = 0
     cache_read: int = 0
@@ -127,6 +133,7 @@ def parse_file(path: Path) -> FileData:
                 continue
             ts = parse_ts(rec.get("timestamp"))
             branch = rec.get("gitBranch") if isinstance(rec.get("gitBranch"), str) else None
+            cwd = rec.get("cwd") if isinstance(rec.get("cwd"), str) else None
             if branch and data.first_branch is None:
                 data.first_branch = branch
             msg = rec.get("message")
@@ -135,7 +142,7 @@ def parse_file(path: Path) -> FileData:
             content = msg.get("content")
             blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
             if rec.get("type") == "assistant":
-                _absorb_assistant(data, msg, blocks, ts, branch, by_msg, call_ids, handbacks)
+                _absorb_assistant(data, msg, blocks, ts, branch, cwd, by_msg, call_ids, handbacks)
                 for b in blocks:
                     if b.get("type") == "text" and isinstance(b.get("text"), str):
                         last_text = (ts, b["text"])
@@ -153,13 +160,13 @@ def parse_file(path: Path) -> FileData:
     return data
 
 
-def _absorb_assistant(data, msg, blocks, ts, branch, by_msg, call_ids, handbacks) -> None:
+def _absorb_assistant(data, msg, blocks, ts, branch, cwd, by_msg, call_ids, handbacks) -> None:
     usage = msg.get("usage")
     if isinstance(usage, dict):
         key = msg.get("id") if isinstance(msg.get("id"), str) else f"line-{len(data.usages)}"
         entry = by_msg.get(key)
         if entry is None:
-            entry = Usage(ts=ts, branch=branch)
+            entry = Usage(ts=ts, branch=branch, cwd=cwd)
             by_msg[key] = entry
             data.usages.append(entry)
         entry.absorb(usage)
@@ -176,8 +183,12 @@ def _absorb_assistant(data, msg, blocks, ts, branch, by_msg, call_ids, handbacks
         if name in AGENT_TOOLS:
             st = inp.get("subagent_type")
             atype = st if isinstance(st, str) and st else "inconnu"
+            prompt = inp.get("prompt")
+            shas = tuple(HEX_RE.findall(prompt)) if isinstance(prompt, str) else ()
+        else:
+            shas = ()
         data.calls.append(ToolCall(
-            id=b["id"], name=name, ts=ts, branch=branch,
+            id=b["id"], name=name, ts=ts, branch=branch, cwd=cwd, shas=shas,
             is_build=isinstance(command, str) and is_build_command(command), agent_type=atype,
         ))
 

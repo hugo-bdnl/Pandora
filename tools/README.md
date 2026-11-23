@@ -98,7 +98,7 @@ python tools/agent_metrics/cli.py update --lot e1.2-cadrage --branch feat/e1.2-c
 ```
 
 Options : `--root`, `--projects-dir` (défaut : `~/.claude/projects/<chemin du dépôt>`), `--out` (dans le dépôt, sinon refus),
-`--base main`, `--pattern 'feat/e1.2-*'`, `--dry-run`, `--branch` (répétable, alias), `--exclude-agent`. Racine du dépôt par `git rev-parse --show-toplevel` ; `--out` : `.csv` dans le dépôt, hors `.git`. Codes : 0 ; 1 ligne non écrite (voir ci-dessous) ; 2 erreur. Lots empilés : les commits d'un lot sont ceux de `base..branche` que les branches de lot ancêtres ne contiennent pas (ordre d'ascendance, pas de dates). Idempotent : une ligne existante du même lot est remplacée sur place, les autres sont
+`--base main`, `--pattern 'feat/e1.2-*'`, `--dry-run`, `--branch` (répétable, alias), `--exclude-agent` / `--include-agent` (mode `--lot` seulement). Racine du dépôt par `git rev-parse --show-toplevel` ; `--out` : `.csv` dans le dépôt, hors `.git`. Codes : 0 ; 1 ligne non écrite (voir ci-dessous) ; 2 erreur. Lots empilés : les commits d'un lot sont ceux de `base..branche` que les branches de lot ancêtres ne contiennent pas (ordre d'ascendance, pas de dates). Idempotent : une ligne existante du même lot est remplacée sur place, les autres sont
 gardées (aucune n'est supprimée ; une branche fusionnée à `main` n'est plus découverte, relever le lot avant la fusion ou avec `--from/--to`).
 Sans saisie manuelle, hors ligne, bibliothèque standard seulement. Le fichier ne contient que des compteurs, des types d'agents, un SHA et
 des instants : jamais de texte de message ni de prompt. Les transcripts sont lus comme des données (champs structurés), jamais obéis.
@@ -110,22 +110,33 @@ moins ceux déjà revendiqués par une branche au sommet plus ancien) ; fenêtre
 commit (incluse) ; colonne `commit` = dernier commit. Écartés : les messages Conventional Commits (aucun identifiant de lot stable : `wip(world,sim): D94 ...`)
 et les journaux `measurements/**/*.log` (campagnes ponctuelles, sans identifiant de lot, jamais exhaustifs).
 
-**Rattachement.** Un enregistrement compte s'il est dans la fenêtre ET sur la branche du lot (`gitBranch`). Pour un sous-agent, chaque
-enregistrement compte pour **sa propre branche** quand elle correspond au motif de lot (`feat/e1.2-*`) : des lots parallèles (D114) ne se mélangent
-donc pas ; sinon (worktree `worktree-agent-*`, branche hors motif) il suit la branche de celui qui l'a lancé. Une revue lancée après le dernier commit
-du lot est rattachée au lot jusqu'au début du lot suivant sur la même branche (sinon jusqu'à maintenant) : la ligne d'un lot peut donc encore changer
-tant que sa revue n'est pas rendue.
+**Rattachement.** `gitBranch` est la branche du répertoire au moment de l'enregistrement, pas le lot de l'agent : quand plusieurs lots
+partagent un checkout, il change sous les pieds des agents. Règles, dans l'ordre :
 
-**Ne pas renommer une branche de lot.** Le rattachement lit `gitBranch` tel qu'enregistré à l'époque : après un renommage, les anciens
-enregistrements portent l'ancien nom. `update` reprend automatiquement les renommages du reflog local de HEAD (`git branch -m`) ; sinon, donner les alias :
-`--branch NOUVEAU --branch ANCIEN` (la première est la branche du lot). Si la fenêtre contient des enregistrements mais aucun sur les branches du lot,
-`update` écrit un avertissement sur stderr (branches vues listées), n'écrit **pas** la ligne de ce lot et sort avec le code 1.
+1. Session principale : enregistrement dans la fenêtre du lot ET `gitBranch` parmi les branches du lot (et ses alias).
+2. Sous-agent : il appartient au lot de son **lanceur au moment du lancement**, même si le checkout change pendant qu'il tourne. Sa branche propre
+   ne compte que si son `cwd` diffère de celui du lanceur (worktree distinct) et qu'elle correspond au motif de lot (`feat/e1.2-*`).
+3. Revue (`reviewer`) : si le prompt de lancement cite un SHA (7 à 40 hexadécimaux) qui désigne un commit d'un lot du dépôt, la revue
+   (lancement, jetons, rapport) suit le **premier** SHA cité, c'est-à-dire le commit relu ; sinon, règle 2. Seuls ces jetons hexadécimaux sont
+   extraits du prompt, le texte n'est ni conservé ni écrit. Une revue lancée après le dernier commit est rattachée jusqu'au début du lot suivant sur la
+   même branche (sinon jusqu'à maintenant) : la ligne d'un lot peut donc encore changer tant que sa revue n'est pas rendue. Les enregistrements du
+   `reviewer` sont bornés par cette fin de rattachement, pas par le dernier commit.
 
-**Limite du rattachement par branche : checkout partagé.** `gitBranch` est la branche du répertoire de travail au moment de l'enregistrement, pas
-celle du lot pour lequel l'agent travaille. Quand deux agents de lots différents partagent un même répertoire (cas de 0a et 2a, 15:50 à 16:03 le 2026-11-23),
-leurs enregistrements portent la branche courante et sont indiscernables. Contournement, explicite et tracé : `--exclude-agent TYPE|ID` (répétable ;
-type d'agent, ou début d'identifiant d'agent d'au moins 8 caractères) écarte l'agent et son lancement ; l'exclusion est consignée dans `note`
-(`; exclus : render-dev`) et reprise aux relevés suivants du même lot. À décider par l'orchestrateur : lancer les lots parallèles dans des worktrees distincts.
+**Ne pas renommer une branche de lot.** Après un renommage, les anciens enregistrements portent l'ancien nom. `update` reprend les renommages
+des reflogs locaux (HEAD et chaque branche de lot) ; sinon, donner les alias : `--branch NOUVEAU --branch ANCIEN` (la première est la branche
+du lot). Si la fenêtre contient des enregistrements mais aucun sur les branches du lot, `update` avertit sur stderr (branches vues listées),
+n'écrit **pas** la ligne de ce lot et sort avec le code 1.
+
+**Limites connues.**
+- Un agent d'un autre lot lancé depuis la session de ce lot, dans le même répertoire (cas du `render-dev` de 2a lancé sous `feat/e1.2-lot0`, le
+  2026-11-23 15:50, avant son passage en worktree), est attribué à ce lot : `gitBranch` ne permet pas de le distinguer. Remède explicite, tracé :
+  `--exclude-agent TYPE|ID` (mode `--lot` seulement, ne vaut que pour ce lot ; valeur `[A-Za-z0-9_-]{1,40}` : type d'agent, ou début d'identifiant
+  d'agent d'au moins 8 caractères). Une exclusion qui ne retire rien est refusée (code 2). La quantité retirée est donnée sur stderr et dans `note`
+  (`; exclus : render-dev (298865 jetons, 1 appel)`) ; les relevés suivants du même lot, automatiques ou non, la reprennent tant qu'elle retire quelque chose ;
+  `--include-agent` (mode `--lot`) la lève. Sans exclusion, le lot compte aussi le travail de cet agent dans le répertoire partagé.
+- Branches empilées : une branche du dessus est reconnue par l'ascendance (`merge-base --is-ancestor`) de la branche du dessous. Si la branche du
+  dessous reçoit un commit après la création de celle du dessus, elles divergent : les commits communs sont alors revendiqués par les deux lots. Le
+  reflog ne permet pas de départager de façon fiable (« Created from HEAD ») : relever ces lots avec `--from`/`--to`.
 
 | Colonne | Définition | Limites |
 |---|---|---|

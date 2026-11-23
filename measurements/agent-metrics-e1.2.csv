@@ -1,3 +1,3 @@
 lot,agent_principal,appels_agents,appels_continuation,appels_outils,builds,builds_echec,runs_tests_echec,revues,revues_classees,defauts_bloquants,defauts_majeurs,defauts_mineurs,jetons_agents,jetons_cache_lecture_agents,jetons_session,commit,debut_utc,fin_utc,lignes_ignorees,note
-e1.2-cadrage,astrophysicist,4,6,378,0,0,0,0,0,,,,2484121,43492295,512631,eee6a06,2026-11-23T10:27:10Z,2026-11-23T15:01:43Z,0,"agents : astrophysicist x1, product-owner x2, solution-architect x1"
-e1.2-0a,qa-engineer,1,0,53,0,0,0,0,0,,,,221671,3684528,14425,1f4a177,2026-11-23T15:01:43Z,2026-11-23T16:03:41Z,0,agents : qa-engineer x1 ; exclus : render-dev
+e1.2-cadrage,astrophysicist,4,6,378,0,0,0,0,0,,,,2367289,43492295,512631,eee6a06,2026-11-23T10:27:10Z,2026-11-23T15:01:43Z,0,"agents : astrophysicist x1, product-owner x2, solution-architect x1"
+e1.2-0a,qa-engineer,3,0,106,0,0,0,2,2,1,5,7,679475,8735496,15271,0719293,2026-11-23T15:01:43Z,2026-11-23T16:21:32Z,0,"agents : qa-engineer x1, reviewer x2 ; exclus : render-dev (298865 jetons, 1 appel)"

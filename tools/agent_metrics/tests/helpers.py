@@ -24,12 +24,17 @@ def tool_use(tid: str, name: str, **inp) -> dict:
     return {"type": "tool_use", "id": tid, "name": name, "input": inp}
 
 
-def assistant(minute: float, branch: str, blocks: list, msg_id: str, usage: dict | None = None, text: str | None = None) -> dict:
+MAIN_CWD = "D:/work/repo"
+WORKTREE_CWD = "D:/work/repo/.claude/worktrees/agent-x"
+
+
+def assistant(minute: float, branch: str, blocks: list, msg_id: str, usage: dict | None = None, text: str | None = None,
+              cwd: str = MAIN_CWD) -> dict:
     content = ([{"type": "text", "text": text}] if text is not None else []) + blocks
     msg = {"id": msg_id, "role": "assistant", "content": content}
     if usage is not None:
         msg["usage"] = usage
-    return {"type": "assistant", "timestamp": iso(at(minute)), "gitBranch": branch, "message": msg}
+    return {"type": "assistant", "timestamp": iso(at(minute)), "gitBranch": branch, "cwd": cwd, "message": msg}
 
 
 def result(minute: float, branch: str, tid: str, text: str = "ok", is_error: bool | None = None) -> dict:

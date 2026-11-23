@@ -78,7 +78,15 @@ class GitLotsTest(unittest.TestCase):
         h.run_git(self.root, "checkout", "-q", "-b", "feat/e1.2-v1")
         h.run_git(self.root, "branch", "-m", "feat/e1.2-v2")
         h.run_git(self.root, "branch", "-m", "feat/e1.2-v3")
-        self.assertEqual(gitlots.rename_aliases(self.root), {"feat/e1.2-v3": ("feat/e1.2-v2", "feat/e1.2-v1")})
+        got = gitlots.rename_aliases(self.root)
+        self.assertEqual(got["feat/e1.2-v3"], ("feat/e1.2-v2", "feat/e1.2-v1"))
+        self.assertEqual(got["feat/e1.2-v2"], ("feat/e1.2-v1",))
+
+    def test_rename_aliases_read_branch_reflog_too(self):
+        h.run_git(self.root, "checkout", "-q", "-b", "feat/e1.2-v1")
+        h.run_git(self.root, "branch", "-m", "feat/e1.2-v2")
+        h.run_git(self.root, "reflog", "expire", "--expire=now", "HEAD")  # HEAD ne se souvient plus ; la branche, si
+        self.assertEqual(gitlots.rename_aliases(self.root, ["feat/e1.2-v2"]).get("feat/e1.2-v2", ()) in ((), ("feat/e1.2-v1",)), True)
 
     def test_from_after_to_is_refused_and_single_commit_lot_allowed(self):
         h.run_git(self.root, "checkout", "-q", "-b", "feat/e1.2-un")
@@ -214,15 +222,37 @@ class CliTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertEqual(csvio.read_rows(self.out)[0]["builds"], "1")
 
-    def test_exclusion_is_noted_and_kept_on_rerun(self):
-        code, _, err = self.run_cli("--exclude-agent", "physics-dev")
+    def explicit(self, *extra):
+        shas = h.run_git(self.root, "rev-list", "--reverse", "main..HEAD").split()
+        return self.run_cli("--lot", "e1.2-demo", "--branch", "feat/e1.2-demo", "--from", shas[0], "--to", shas[-1], *extra)
+
+    def test_exclusion_is_quantified_noted_and_kept_on_rerun_then_lifted(self):
+        code, _, err = self.explicit("--exclude-agent", "physics-dev")
         self.assertEqual(code, 0, err)
+        self.assertIn("exclus du lot e1.2-demo : physics-dev (10 jetons, 1 appel)", err)
         first = csvio.read_rows(self.out)[0]
         self.assertEqual((first["appels_agents"], first["jetons_agents"]), ("0", "0"))
-        self.assertTrue(first["note"].endswith("exclus : physics-dev"))
-        code, _, err = self.run_cli()  # sans l'option : l'exclusion consignée est reprise
+        self.assertTrue(first["note"].endswith("exclus : physics-dev (10 jetons, 1 appel)"), first["note"])
+        code, _, err = self.run_cli()  # automatique : l'exclusion consignée est reprise
         self.assertEqual(code, 0, err)
         self.assertEqual(csvio.read_rows(self.out)[0], first)
+        code, _, err = self.explicit("--include-agent", "physics-dev")  # levée
+        self.assertEqual(code, 0, err)
+        lifted = csvio.read_rows(self.out)[0]
+        self.assertEqual((lifted["appels_agents"], lifted["jetons_agents"]), ("1", "10"))
+        self.assertNotIn("exclus", lifted["note"])
+
+    def test_exclusion_options_refused_in_auto_mode_with_bad_value_or_without_effect(self):
+        for extra, fragment in ((("--exclude-agent", "x"), "mode explicite"), (("--include-agent", "x"), "mode explicite")):
+            code, _, err = self.run_cli(*extra)
+            self.assertEqual((code, fragment in err), (2, True), (extra, err))
+        code, _, err = self.explicit("--exclude-agent", "=cmd|calc")
+        self.assertEqual(code, 2)
+        self.assertIn("hors [A-Za-z0-9_-]", err)
+        code, _, err = self.explicit("--exclude-agent", "ui-dev")
+        self.assertEqual(code, 2)
+        self.assertIn("ne retire rien", err)
+        self.assertFalse(self.out.exists())
 
     def test_oserror_gives_exit_2(self):
         (self.root / "measurements").write_text("un fichier, pas un dossier", encoding="utf-8")

@@ -95,15 +95,15 @@ class ComputeRowTest(unittest.TestCase):
         row = metrics.compute_row(other, build_corpus(make_projects()))
         self.assertEqual((row["appels_agents"], row["jetons_agents"], row["builds"]), (0, 0, 0))
 
-    def test_parallel_lots_subagent_counts_on_its_own_branch(self):
-        """B1 : un agent lancé depuis le lot A puis travaillant sur la branche du lot B compte pour B seulement."""
+    def test_parallel_lots_subagent_in_distinct_worktree_counts_on_its_own_branch(self):
+        """B1 : un agent lancé depuis le lot A, qui travaille dans un worktree distinct sur la branche du lot B, compte pour B."""
         p = h.tmpdir()
         A, B = "feat/e1.2-a", "feat/e1.2-b"
         h.write_jsonl(p / "s.jsonl", [
             h.assistant(20, A, [h.tool_use("L1", "Agent", subagent_type="render-dev", prompt="p")], "m1", h.usage(1, 1)),
         ])
         h.write_agent(p, "s", "rd", "render-dev", "L1", [
-            h.assistant(21, B, [h.tool_use("C1", "Bash", command="cargo build -p r")], "r1", h.usage(100, 100)),
+            h.assistant(21, B, [h.tool_use("C1", "Bash", command="cargo build -p r")], "r1", h.usage(100, 100), cwd=h.WORKTREE_CWD),
             h.assistant(22, A, [h.tool_use("C2", "Bash", command="cargo test -p q")], "r2", h.usage(10, 10)),
         ])
         corpus = build_corpus(p)
@@ -112,6 +112,60 @@ class ComputeRowTest(unittest.TestCase):
         ra, rb = metrics.compute_row(wa, corpus), metrics.compute_row(wb, corpus)
         self.assertEqual((ra["builds"], ra["jetons_agents"], ra["appels_agents"]), (1, 20, 1))
         self.assertEqual((rb["builds"], rb["jetons_agents"], rb["appels_agents"]), (1, 200, 0))
+
+    def test_checkout_changed_while_subagent_runs_in_same_directory_keeps_launcher_lot(self):
+        """N1 : même répertoire que le lanceur = lot du lanceur, même si gitBranch change pendant l'exécution."""
+        p = h.tmpdir()
+        A, B = "feat/e1.2-a", "feat/e1.2-b"
+        h.write_jsonl(p / "s.jsonl", [
+            h.assistant(20, A, [h.tool_use("L1", "Agent", subagent_type="qa-engineer", prompt="p")], "m1", h.usage(1, 1)),
+        ])
+        h.write_agent(p, "s", "qa", "qa-engineer", "L1", [
+            h.assistant(21, A, [h.tool_use("C1", "Bash", command="cargo build")], "r1", h.usage(100, 100)),
+            h.assistant(30, B, [h.tool_use("C2", "Bash", command="cargo test")], "r2", h.usage(10, 10)),  # checkout changé
+        ])
+        corpus = build_corpus(p)
+        ra = metrics.compute_row(metrics.LotWindow("a", (A,), h.at(10), h.at(60), "x"), corpus)
+        rb = metrics.compute_row(metrics.LotWindow("b", (B,), h.at(10), h.at(60), "x"), corpus)
+        self.assertEqual((ra["builds"], ra["jetons_agents"]), (2, 220))
+        self.assertEqual((rb["builds"], rb["jetons_agents"]), (0, 0))
+
+    def test_agent_launched_from_other_lot_before_is_not_pulled_by_records_on_this_branch(self):
+        """N1 : un agent lancé depuis une branche hors lot (E1.1) mais dont les enregistrements portent la branche du lot."""
+        p = h.tmpdir()
+        h.write_jsonl(p / "s.jsonl", [
+            h.assistant(5, "feat/e1.1-suite", [h.tool_use("L1", "Agent", subagent_type="qa-engineer", prompt="p")], "m1", h.usage(1)),
+        ])
+        h.write_agent(p, "s", "qa", "qa-engineer", "L1", [h.assistant(25, BR, [], "r1", h.usage(100, 100))])
+        self.assertEqual(metrics.compute_row(WIN, build_corpus(p))["jetons_agents"], 0)
+
+    def test_review_follows_the_commit_it_cites_not_the_checkout(self):
+        p = h.tmpdir()
+        sha_a, sha_b = "a" * 40, "b" * 40
+        h.write_jsonl(p / "s.jsonl", [
+            h.assistant(70, "feat/e1.2-b", [h.tool_use("R1", "Agent", subagent_type="reviewer", prompt=f"relis {sha_a[:7]} et pas ce texte")], "m1", h.usage(1)),
+        ])
+        h.write_agent(p, "s", "rv", "reviewer", "R1", [
+            h.assistant(75, "feat/e1.2-b", [h.tool_use("H", "SubagentHandback", message="Verdict : 0 bloquant, 0 majeur, 1 mineur")], "r", h.usage(7)),
+        ])
+        corpus = build_corpus(p)
+        known = frozenset({sha_a, sha_b})
+        lot_a = metrics.LotWindow("a", ("feat/e1.2-a",), h.at(10), h.at(60), "x", review_end=h.at(100),
+                                  commits=frozenset({sha_a}), known_commits=known)
+        lot_b = metrics.LotWindow("b", ("feat/e1.2-b",), h.at(10), h.at(60), "x", review_end=h.at(100),
+                                  commits=frozenset({sha_b}), known_commits=known)
+        ra, rb = metrics.compute_row(lot_a, corpus), metrics.compute_row(lot_b, corpus)
+        self.assertEqual((ra["revues"], ra["appels_agents"], ra["jetons_agents"]), (1, 1, 7))
+        self.assertEqual((rb["revues"], rb["appels_agents"], rb["jetons_agents"]), (0, 0, 0))
+
+    def test_reviewer_records_are_bounded_by_review_end(self):
+        p = h.tmpdir()
+        h.write_jsonl(p / "s.jsonl", [h.assistant(50, BR, [h.tool_use("R1", "Agent", subagent_type="reviewer", prompt="p")], "m1", h.usage(1))])
+        h.write_agent(p, "s", "rv", "reviewer", "R1", [
+            h.assistant(70, BR, [], "r1", h.usage(10)), h.assistant(120, BR, [], "r2", h.usage(100))])
+        late = metrics.LotWindow("e1.2-x", (BR,), h.at(10), h.at(60), "x", review_end=h.at(100))
+        self.assertEqual(metrics.compute_row(late, build_corpus(p))["jetons_agents"], 10)
+        self.assertEqual(metrics.compute_row(WIN, build_corpus(p))["jetons_agents"], 0)
 
     def test_review_launched_after_last_commit_is_attached_until_review_end(self):
         p = h.tmpdir()
@@ -154,16 +208,23 @@ class ComputeRowTest(unittest.TestCase):
         self.assertEqual(row2["builds"], 4)
         self.assertIsNone(metrics.branch_warning(aliased, row2))
 
-    def test_excluded_agent_type_and_id_are_dropped_with_their_launch(self):
+    def test_excluded_agent_is_dropped_and_quantified(self):
         corpus = build_corpus(make_projects())
         by_type = metrics.LotWindow("e1.2-x", (BR,), h.at(10), h.at(60), "x", exclude=("physics-dev",))
         r = metrics.compute_row(by_type, corpus)
         self.assertEqual((r["appels_agents"], r["jetons_agents"], r["builds"]), (1, 30, 3))  # reste le reviewer
-        self.assertTrue(r["note"].endswith(" ; exclus : physics-dev"))
+        self.assertTrue(r["note"].endswith(" ; exclus : physics-dev (700 jetons, 1 appel)"), r["note"])
+        self.assertEqual(r["_exclusions"], {"physics-dev": (700, 1)})
         by_id = metrics.LotWindow("e1.2-x", (BR,), h.at(10), h.at(60), "x", exclude=("pd123456",))
         self.assertEqual(metrics.compute_row(by_id, corpus)["appels_agents"], 1)
         short = metrics.LotWindow("e1.2-x", (BR,), h.at(10), h.at(60), "x", exclude=("pd",))  # < 8 car. : type seulement
         self.assertEqual(metrics.compute_row(short, corpus)["appels_agents"], 2)
+
+    def test_exclusion_that_removes_nothing_is_visible_and_not_noted(self):
+        r = metrics.compute_row(metrics.LotWindow("e1.2-x", (BR,), h.at(10), h.at(60), "x", exclude=("ui-dev",)),
+                                build_corpus(make_projects()))
+        self.assertEqual(r["_exclusions"], {"ui-dev": (0, 0)})
+        self.assertNotIn("exclus", r["note"])
 
     def test_empty_window_gives_no_warning(self):
         empty = metrics.LotWindow("v", (BR,), h.at(1000), h.at(1001), "x")

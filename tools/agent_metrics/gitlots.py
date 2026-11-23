@@ -45,19 +45,36 @@ def toplevel(path: Path) -> Path:
 RENAME_RE = re.compile(r"^Branch: renamed refs/heads/(\S+) to refs/heads/(\S+)$")
 
 
-def rename_aliases(root: Path) -> dict[str, tuple[str, ...]]:
-    """Anciens noms de branches renommées, d'après le reflog local de HEAD : {nom actuel: (anciens noms...)}."""
+def rename_aliases(root: Path, branches=()) -> dict[str, tuple[str, ...]]:
+    """Anciens noms de branches renommées, d'après les reflogs locaux de HEAD et de chaque branche donnée :
+    {nom actuel: (anciens noms...)} (transitif)."""
+    edges: dict[str, str] = {}  # nouveau -> ancien
+    for ref in ("HEAD", *branches):
+        try:
+            lines = git(root, "reflog", "show", ref, "--format=%gs").splitlines()
+        except GitError:
+            continue
+        for line in lines:
+            m = RENAME_RE.match(line.strip())
+            if m:
+                edges[m.group(2)] = m.group(1)
+    out: dict[str, tuple[str, ...]] = {}
+    for new in edges:
+        chain, cur = [], new
+        while cur in edges and edges[cur] not in chain and edges[cur] != new:
+            cur = edges[cur]
+            chain.append(cur)
+        out[new] = tuple(chain)
+    return out
+
+
+def lot_commits(root: Path, spec: LotSpec) -> frozenset[str]:
+    """SHA complets des commits `first..last` du lot (premier parent)."""
     try:
-        lines = git(root, "reflog", "show", "HEAD", "--format=%gs").splitlines()
-    except GitError:
-        return {}
-    olds: dict[str, list[str]] = {}
-    for line in reversed(lines):  # du plus ancien au plus récent
-        m = RENAME_RE.match(line.strip())
-        if m:
-            old, new = m.groups()
-            olds[new] = [old, *olds.pop(old, [])]
-    return {new: tuple(v) for new, v in olds.items()}
+        out = git(root, "rev-list", "--first-parent", f"{spec.first}^..{spec.last}")
+    except GitError:  # premier commit = commit racine
+        out = git(root, "rev-list", "--first-parent", spec.last)
+    return frozenset(out.split())
 
 
 def commit_time(root: Path, rev: str) -> datetime:
