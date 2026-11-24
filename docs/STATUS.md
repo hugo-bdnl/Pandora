@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-24 (2a prêt à fusionner ; banc B0 : campagne officielle faite, débit à 1 fil à optimiser)_
+_Mis à jour : 2026-11-24 (2a prêt à fusionner ; banc B0 : campagne officielle faite, débit à 1 fil optimisé, mesure officielle à refaire)_
 
 ## Phase
 
@@ -33,11 +33,11 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 ## En cours
 
 - **2a** ombres Terre–Lune : terminé et squashé (`aaba45e`, branche `feat/e1.2-lot2a`), barrière verte ; en attente de fusion.
-- **0d** banc B0 (branche `feat/e1.2-0d`, worktree `.claude/worktrees/agent-aeaf15a6640851620`, dernier `393747c`) :
+- **0d** banc B0 (branche `feat/e1.2-0d`, worktree `.claude/worktrees/agent-aeaf15a6640851620`, dernier `5e00f29`) :
   raccord C², TOL-53 PASS, D119, TOL-72 instantané PASS (marge ≥ 1,12). **Campagne officielle** (`measurements/b0/runs/official/`,
   2026-11-24) : B0-3, B0-4, B0-6 (saut), B0-7 PASS ; B0-5 ×1,09 / ×1,15 (D111 tenu) ; **B0-2 FAIL à 1 fil (0,954 an/s)**,
-  PASS à 6 fils (2,373). En cours : `physics-dev` optimise sous-systèmes et P-B sans changer un bit (D30b, cible
-  ≥ 1,10 an/s à 1 fil). Puis : mesure officielle B0-2 refaite, revue `reviewer`, verdicts D109 et D112 à l'owner,
+  PASS à 6 fils (2,373). Optimisation faite (`5e00f29`, cache de marée par pas) : 1,18 an/s à 1 fil en dev,
+  hachages B0-4 identiques (revérifiés). Reste : mesure officielle B0-2 refaite (PC au repos), revue `reviewer`, verdicts D109 et D112 à l'owner,
   barrière, squash. Si l'optimisation ne suffit pas : retour owner avec les mesures (EF-04 (8)).
 ## Prochains lots
 
