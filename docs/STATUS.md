@@ -32,9 +32,8 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- **2a** ombres Terre–Lune (`render-dev`, branche `feat/e1.2-lot2a`, `36a5de0`) : revues closes (dernière 0/0/1, corrigée), coût
-  pire cas 2,22 ms sous le sous-budget de 2,6 ms (D117), assertion release PASS. Reste : barrière complète et squash, après B0.
-- **0d** banc B0 (branche `feat/e1.2-0d`) : rejeu TOL-53 en échec (repliement sous `R_PB`) ; correctif D118 à faire
+- **2a** ombres Terre–Lune : terminé et squashé (`aaba45e`, branche `feat/e1.2-lot2a`), barrière verte ; en attente de fusion.
+- **0d** banc B0 (branche `feat/e1.2-0d`) : rejeu TOL-53 en échec (repliement sous `R_PB`) ; correctif D118 en cours
   (`astrophysicist` : doc ; `physics-dev` : code, 8 lints de `crates/sim`), puis mesure officielle machine au repos et revue.
 ## Prochains lots
 
