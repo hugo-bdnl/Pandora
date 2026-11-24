@@ -211,7 +211,6 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 0d → avant le code de production du lot 1d : contact EF-24 avec la planète et les lunes absent près d'un système retenu (`scan_encounters` retire le barycentre sans ajouter les membres ; seul le limiteur les voit).
 - Lot 0d → lot 1d : orbites des membres (`member_orbits`) jamais recalculées après un événement ; la spec § 5.1 demande un recalcul avec `dt_max` à chaque événement.
 - Lot 0d : ADR-0009 ligne 124 décrit encore la bascule par sous-pas et les anciens `R_PB` ; amendement daté à faire (`solution-architect`).
-- Lot 0d : en-tête de `crates/sim/src/testmass/pb.rs` périmé (bascule par sous-pas, limiteur sans membres) ; à corriger avant le squash (`physics-dev`).
 - Lot 0d : écarts mineurs code/spec à aligner dans la spec : 16 tours de rétention (spec 15), préfiltre `R_out + 10⁵ m/s × dt_max` non décrit, `R_far` figé au départ.
-- Lot 0d → avant la revue : TOL-72 sans preuve instantanée (`farcheck.rs` et `b0-far-accel.md` mesurent la force moyennée sur une période) ; test instantané `|a_barycentre − a_membres+J2|` à écrire (`physics-dev`).
+- Lot 0d : TOL-72 instantané prouvé par `crates/lab/tests/b0_tol72.rs` (marge 1,12 à 1,6, 3 époques Horizons seulement) ; `farcheck.rs` / `b0-far-accel.md` restent en force moyennée ; échantillonnage plus fin des phases des lunes (propagation) à faire au lot 1d.
 - Lot 0d : `evenements-corps-massifs.md` § 6.3 encore « en attendant la décision de l'owner », tableau d'avant le raccord (622 / 515 / 807 m) ; à aligner sur D119 (`astrophysicist`). Pas de numéro de tolérance pour l'erreur de modèle P-B (décision orchestrateur : publiée dans `precision-annoncee.md`, citée par TOL-72).
