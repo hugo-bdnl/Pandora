@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-24 (2a prêt à fusionner ; banc B0 : TOL-72 instantané fait, mesure officielle à lancer)_
+_Mis à jour : 2026-11-24 (2a prêt à fusionner ; banc B0 : campagne officielle faite, débit à 1 fil à optimiser)_
 
 ## Phase
 
@@ -33,12 +33,12 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 ## En cours
 
 - **2a** ombres Terre–Lune : terminé et squashé (`aaba45e`, branche `feat/e1.2-lot2a`), barrière verte ; en attente de fusion.
-- **0d** banc B0 (branche `feat/e1.2-0d`, worktree `.claude/worktrees/agent-aeaf15a6640851620`, dernier `2c873f9`) :
-  raccord C² codé, rejeu TOL-53 PASS (pire 5 m, dev), B0-5 ×1,09 à ×1,12 (D111 tenu, dev), D119 décidée et consignée
-  (précision annoncée, ADR-0029 amendement 2), test instantané TOL-72 PASS sur 5 systèmes (`2c873f9`, marge ≥ 1,12)
-  et en-tête de `pb.rs` à jour. Reste, dans l'ordre : (2) mesure officielle machine au repos (`PANDORA_MACHINE`, `pandora-b0 all`, prévenir
-  l'owner) ; (3) revue `reviewer` ; (4) verdicts D109 (ADR-0029) et D112 (Miranda) à l'owner ; (5) barrière, squash.
-  Le worktree a besoin de la jonction `data/testmasses/full`. Suivis du lot dans `SUIVIS.md` (lignes « Lot 0d »).
+- **0d** banc B0 (branche `feat/e1.2-0d`, worktree `.claude/worktrees/agent-aeaf15a6640851620`, dernier `393747c`) :
+  raccord C², TOL-53 PASS, D119, TOL-72 instantané PASS (marge ≥ 1,12). **Campagne officielle** (`measurements/b0/runs/official/`,
+  2026-11-24) : B0-3, B0-4, B0-6 (saut), B0-7 PASS ; B0-5 ×1,09 / ×1,15 (D111 tenu) ; **B0-2 FAIL à 1 fil (0,954 an/s)**,
+  PASS à 6 fils (2,373). En cours : `physics-dev` optimise sous-systèmes et P-B sans changer un bit (D30b, cible
+  ≥ 1,10 an/s à 1 fil). Puis : mesure officielle B0-2 refaite, revue `reviewer`, verdicts D109 et D112 à l'owner,
+  barrière, squash. Si l'optimisation ne suffit pas : retour owner avec les mesures (EF-04 (8)).
 ## Prochains lots
 
 - Lot 0 : relevé agents automatique (CA-07, D89) ; banc B0 d'ADR-0029 ; données des lunes (Horizons `500@b`).
