@@ -43,6 +43,8 @@ use self::library::MaterialLibrary;
 use self::view::{ViewBinding, ViewUniform};
 use crate::photometry;
 use crate::rings::RingsRenderer;
+use crate::shadows::{ShadowPlan, ShadowSet, ShadowSources, ShadowStats};
+use crate::tonemap::PostSettings;
 
 use crate::depth::DEPTH_COMPARE;
 use crate::device::{DEPTH_FORMAT, GpuContext};
@@ -53,7 +55,12 @@ use crate::pass::{
 };
 use crate::profiling::{Zone, zone};
 
-const SHADER: &str = include_str!("../../shaders/planet/sphere.wgsl");
+const SPHERE_SHADER: &str = include_str!("../../shaders/planet/sphere.wgsl");
+
+/// Source complète du shader des sphères : la fonction d'ombre (lot 2a) puis le shader proprement dit.
+fn shader_source() -> String {
+    [crate::shadows::SHADER_PART, SPHERE_SHADER].join("\n")
+}
 /// Éclairage par défaut des corps confondus avec le Soleil (même valeur que `geometry.rs`).
 const DEFAULT_LIGHT: Vec3 = Vec3::new(0.37, 0.74, 0.56);
 /// Rayon de la sphère englobante d'un cube de demi-arête `r` (demi-diagonale `r √3`).
@@ -64,6 +71,9 @@ const CUBE_BOUND_FACTOR: f64 = 1.732_050_807_568_877_2;
 const MESH_CULL_MAX_BODIES: usize = 256;
 /// Capacité initiale du tampon d'instances.
 const INITIAL_CAPACITY: usize = 32;
+/// Lignes (`vec4`) du profil de la Lune cuivrée dans le tampon uniforme (miroir de `umbra_profile` du shader).
+const UMBRA_PROFILE_ROWS: usize = 96;
+const UMBRA_PROFILE_BYTES: u64 = (UMBRA_PROFILE_ROWS * 16) as u64;
 
 /// Données par corps lues comme attributs d'instance (96 octets).
 #[repr(C)]
@@ -143,6 +153,20 @@ pub struct PlanetsPass {
     /// Corps à atmosphère dessinés SANS table d'éclairement du sol installée : leur sol n'est alors atténué par rien
     /// (la passe atmosphère n'atténue plus le sol). Compté et journalisé (garde-fou : jamais de dégradation silencieuse).
     unattenuated_atmosphere_bodies: std::sync::atomic::AtomicU64,
+    /// Ombres (lot 2a) : un ensemble d'occultants par sphère dessinée (même indice que `instances`), lu par le fragment
+    /// par `instance_index`, et le profil de la Lune cuivrée.
+    shadow_layout: wgpu::BindGroupLayout,
+    shadow_buffer: wgpu::Buffer,
+    shadow_profile: wgpu::Buffer,
+    shadow_group: wgpu::BindGroup,
+    shadow_capacity: usize,
+    shadow_sets: Vec<ShadowSet>,
+    shadow_stats: ShadowStats,
+    shadow_logged: bool,
+    /// Candidats d'ombre de la frame (construit une fois par frame, `shadows::ShadowPlan`).
+    shadow_plan: ShadowPlan,
+    /// Réglages partagés du graphe (interrupteur des ombres : mesure du coût, comparaisons). `None` : ombres actives.
+    settings: Option<std::sync::Arc<PostSettings>>,
 }
 
 /// Sort de l'atténuation atmosphérique du sol d'un corps.
@@ -191,7 +215,7 @@ impl PlanetsPass {
         let view = ViewBinding::new(device, "planets-view");
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("planets-sphere"),
-            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+            source: wgpu::ShaderSource::Wgsl(shader_source().into()),
         });
         let ground_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("planets-ground"),
@@ -242,12 +266,44 @@ impl PlanetsPass {
             &ground_sampler,
             &dummy.create_view(&wgpu::TextureViewDescriptor::default()),
         );
+        let shadow_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("planets-shadows"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: wgpu::BufferSize::new(
+                            std::mem::size_of::<ShadowSet>() as u64
+                        ),
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: wgpu::BufferSize::new(UMBRA_PROFILE_BYTES),
+                    },
+                    count: None,
+                },
+            ],
+        });
+        let shadow_buffer = Self::make_shadow_buffer(device, INITIAL_CAPACITY);
+        let shadow_profile = Self::make_profile_buffer(gpu);
+        let shadow_group =
+            Self::make_shadow_group(device, &shadow_layout, &shadow_buffer, &shadow_profile);
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("planets"),
             bind_group_layouts: &[
                 Some(&view.layout),
                 Some(&library.layout),
                 Some(&ground_layout),
+                Some(&shadow_layout),
             ],
             immediate_size: 0,
         });
@@ -311,7 +367,83 @@ impl PlanetsPass {
             ground_group,
             ground_installed: false,
             unattenuated_atmosphere_bodies: std::sync::atomic::AtomicU64::new(0),
+            shadow_layout,
+            shadow_buffer,
+            shadow_profile,
+            shadow_group,
+            shadow_capacity: INITIAL_CAPACITY,
+            shadow_sets: Vec::new(),
+            shadow_stats: ShadowStats::default(),
+            shadow_logged: false,
+            shadow_plan: ShadowPlan::default(),
+            settings: None,
         }
+    }
+
+    fn make_shadow_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
+        device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("planets-shadow-sets"),
+            size: (capacity * std::mem::size_of::<ShadowSet>()) as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
+    }
+
+    /// Profil de la Lune cuivrée (`shadows::umbra::render_table`) : 96 `vec4`, `ln e(q)` RVB, calculé une fois.
+    fn make_profile_buffer(gpu: &GpuContext) -> wgpu::Buffer {
+        let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("planets-umbra-profile"),
+            size: UMBRA_PROFILE_BYTES,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mut rows = [[0.0_f32; 4]; UMBRA_PROFILE_ROWS];
+        rows[..crate::shadows::umbra::Q_COUNT]
+            .copy_from_slice(crate::shadows::umbra::render_table());
+        gpu.queue
+            .write_buffer(&buffer, 0, bytemuck::cast_slice(&rows));
+        buffer
+    }
+
+    fn make_shadow_group(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        sets: &wgpu::Buffer,
+        profile: &wgpu::Buffer,
+    ) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("planets-shadows"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: sets.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: profile.as_entire_binding(),
+                },
+            ],
+        })
+    }
+
+    /// Partage les réglages du graphe (interrupteur des ombres, `PostSettings::set_shadows_enabled`).
+    pub fn set_settings(&mut self, settings: std::sync::Arc<PostSettings>) {
+        self.settings = Some(settings);
+    }
+
+    fn shadows_enabled(&self) -> bool {
+        self.settings.as_ref().is_none_or(|s| s.shadows_enabled())
+    }
+
+    /// Bilan de la construction des occultants de la dernière frame (occultants écartés, ombres coupées).
+    pub fn shadow_stats(&self) -> ShadowStats {
+        self.shadow_stats
+    }
+
+    /// Ensembles d'occultants des sphères dessinées cette frame (même ordre que `sphere_scissors`).
+    pub fn shadow_sets(&self) -> &[ShadowSet] {
+        &self.shadow_sets
     }
 
     fn make_ground_group(
@@ -433,6 +565,13 @@ impl PlanetsPass {
         ];
         self.draws.clear();
         self.instances.clear();
+        self.shadow_sets.clear();
+        self.shadow_stats = ShadowStats::default();
+        let shadows_on = self.shadows_enabled();
+        let sources = ShadowSources { frame: f };
+        if shadows_on {
+            self.shadow_plan.build(&sources);
+        }
         self.kept_meshes.clear();
         let cull_meshes = f.bodies.len() <= MESH_CULL_MAX_BODIES;
         for (index, body) in f.bodies.iter().enumerate() {
@@ -521,7 +660,28 @@ impl PlanetsPass {
                 photo,
             });
             self.draws.push(SphereDraw { scissor, texture });
+            let (set, stats) = if shadows_on {
+                self.shadow_plan.set_for(&sources, index, to_view, None)
+            } else {
+                (ShadowSet::EMPTY, ShadowStats::default())
+            };
+            self.shadow_stats.dropped_occluders += stats.dropped_occluders;
+            self.shadow_sets.push(set);
         }
+        self.log_shadow_degradation();
+    }
+
+    /// Jamais de dégradation silencieuse : un occultant écarté ou des ombres coupées sont journalisés (une fois par épisode).
+    fn log_shadow_degradation(&mut self) {
+        let degraded = self.shadow_stats.dropped_occluders > 0;
+        if degraded && !self.shadow_logged {
+            log::warn!(
+                "ombres : {} occultant(s) pertinent(s) écarté(s) (maximum {} par corps)",
+                self.shadow_stats.dropped_occluders,
+                crate::shadows::MAX_OCCLUDERS
+            );
+        }
+        self.shadow_logged = degraded;
     }
 
     /// Photométrie d'un corps (`SphereInstance::photo`).
@@ -609,6 +769,23 @@ impl PlanetsPass {
         if self.instances.len() > self.capacity {
             self.capacity = self.instances.len().next_power_of_two();
             self.instance_buffer = Self::make_instance_buffer(&gpu.device, self.capacity);
+        }
+        if self.shadow_sets.len() > self.shadow_capacity {
+            self.shadow_capacity = self.shadow_sets.len().next_power_of_two();
+            self.shadow_buffer = Self::make_shadow_buffer(&gpu.device, self.shadow_capacity);
+            self.shadow_group = Self::make_shadow_group(
+                &gpu.device,
+                &self.shadow_layout,
+                &self.shadow_buffer,
+                &self.shadow_profile,
+            );
+        }
+        if !self.shadow_sets.is_empty() {
+            gpu.queue.write_buffer(
+                &self.shadow_buffer,
+                0,
+                bytemuck::cast_slice(&self.shadow_sets),
+            );
         }
         self.view
             .write(&gpu.queue, &ViewUniform::new(&frame.camera, self.size_px));
@@ -717,6 +894,7 @@ impl RenderPass for PlanetsPass {
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.view.bind_group, &[]);
             pass.set_bind_group(2, &self.ground_group, &[]);
+            pass.set_bind_group(3, &self.shadow_group, &[]);
             pass.set_vertex_buffer(0, self.instance_buffer.slice(..));
             for (index, draw) in self.draws.iter().enumerate() {
                 let r = draw.scissor;
@@ -816,7 +994,8 @@ mod tests {
 
     #[test]
     fn the_sphere_shader_is_valid_wgsl() {
-        let module = naga::front::wgsl::parse_str(SHADER).expect("WGSL valide");
+        let source = shader_source();
+        let module = naga::front::wgsl::parse_str(&source).expect("WGSL valide");
         naga::valid::Validator::new(
             naga::valid::ValidationFlags::all(),
             naga::valid::Capabilities::all(),

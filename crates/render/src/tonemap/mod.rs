@@ -123,6 +123,9 @@ impl ExposureBuffer {
 pub struct PostSettings {
     bias_ev_bits: AtomicU32,
     bloom: AtomicBool,
+    shadows: AtomicBool,
+    shadow_spacing_bits: AtomicU32,
+    shadow_multi_weighted: AtomicBool,
 }
 
 impl Default for PostSettings {
@@ -130,6 +133,9 @@ impl Default for PostSettings {
         Self {
             bias_ev_bits: AtomicU32::new(0.0f32.to_bits()),
             bloom: AtomicBool::new(true),
+            shadows: AtomicBool::new(true),
+            shadow_spacing_bits: AtomicU32::new(DEFAULT_SHADOW_SPACING.to_bits()),
+            shadow_multi_weighted: AtomicBool::new(false),
         }
     }
 }
@@ -157,7 +163,46 @@ impl PostSettings {
     pub fn bloom_enabled(&self) -> bool {
         self.bloom.load(Ordering::Relaxed)
     }
+
+    /// Active ou coupe les ombres et éclipses (lot 2a) : mesure du sous-budget « ombres » (coût avec / sans), comparaisons.
+    pub fn set_shadows_enabled(&self, enabled: bool) {
+        self.shadows.store(enabled, Ordering::Relaxed);
+    }
+
+    pub fn shadows_enabled(&self) -> bool {
+        self.shadows.load(Ordering::Relaxed)
+    }
+
+    /// Espacement des points de contrôle de la fonction d'ombre dans l'atmosphère, en fraction de l'échelle de la pénombre
+    /// (`shadows::march_spacing_m`) ; 0 = évaluation exacte à chaque pas (référence des tests de l'optimisation). Non fini ou
+    /// négatif : 0.
+    pub fn set_shadow_spacing(&self, factor: f32) {
+        let factor = if factor.is_finite() {
+            factor.max(0.0)
+        } else {
+            0.0
+        };
+        self.shadow_spacing_bits
+            .store(factor.to_bits(), Ordering::Relaxed);
+    }
+
+    pub fn shadow_spacing(&self) -> f32 {
+        f32::from_bits(self.shadow_spacing_bits.load(Ordering::Relaxed))
+    }
+
+    /// Essai (mesure de l'erreur de la diffusion multiple, lot 2a) : pondère aussi la diffusion multiple par la fraction du
+    /// flux solaire au point de diffusion. Désactivé par défaut.
+    pub fn set_shadow_multi_weighted(&self, enabled: bool) {
+        self.shadow_multi_weighted.store(enabled, Ordering::Relaxed);
+    }
+
+    pub fn shadow_multi_weighted(&self) -> bool {
+        self.shadow_multi_weighted.load(Ordering::Relaxed)
+    }
 }
+
+/// Espacement par défaut des points de contrôle de la fonction d'ombre dans l'atmosphère (voir `PostSettings::set_shadow_spacing`).
+pub const DEFAULT_SHADOW_SPACING: f32 = 0.015;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]

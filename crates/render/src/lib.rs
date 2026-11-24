@@ -19,6 +19,7 @@ pub mod planet;
 pub mod points;
 pub mod profiling;
 pub mod rings;
+pub mod shadows;
 pub mod stars;
 pub mod submit;
 pub mod timestamps;

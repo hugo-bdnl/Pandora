@@ -48,7 +48,11 @@ fn every_wgsl_file_is_valid() {
     collect(&dir, &mut files);
     files.sort();
     for file in files {
-        let source = fs::read_to_string(&file).expect("shader lisible");
+        let mut source = fs::read_to_string(&file).expect("shader lisible");
+        // `sphere.wgsl` est assemblé avec la fonction d'ombre (lot 2a), comme `planet::shader_source`.
+        if file.file_name().is_some_and(|n| n == "sphere.wgsl") {
+            source = format!("{}\n{source}", pandora_render::shadows::SHADER_PART);
+        }
         if let Err(message) = validate(&source) {
             panic!("shader invalide {}: {message}", file.display());
         }

@@ -1,0 +1,3 @@
+128 corps visibles : cpu_record médian 2.921 ms (ombres actives) contre 2.611 ms (coupées) : surcoût des ombres +0.310 ms
+300 corps visibles : cpu_record médian 3.768 ms (ombres actives) contre 3.434 ms (coupées) : surcoût des ombres +0.334 ms
+1000 corps visibles : cpu_record médian 10.382 ms (ombres actives) contre 5.949 ms (coupées) : surcoût des ombres +4.434 ms
