@@ -208,3 +208,8 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 2a : surcoût CPU des ombres quadratique (4,4 ns par paire : +0,3 ms à 300 corps, +4,4 ms à 1 000 corps tous visibles). Rien à faire en E1.2 (26 corps) ; pré-filtrage spatial à prévoir quand les scènes dépasseront ~300 corps visibles (créations, galaxie). Décision orchestrateur, pas de plafond.
 - Lot 2a (m2) : TOL-70 (b) à resserrer de 5e-3 à 1e-4 dans `tolerances.md` (écart mesuré 3e-6 de bout en bout), à faire par l'`astrophysicist` avec le calage de T_aer.
 - Lot 0d (D119) : piste (b) quadripôle au-delà de `R_PB` codée et désactivée (`PbConfig.quadrupole_far`), erreur de modèle environ 30 fois plus faible mais coût ×1,19 à ×1,28 ; à optimiser sous ×1,2 (D102) si un besoin de précision apparaît.
+- Lot 0d → avant le code de production du lot 1d : contact EF-24 avec la planète et les lunes absent près d'un système retenu (`scan_encounters` retire le barycentre sans ajouter les membres ; seul le limiteur les voit).
+- Lot 0d → lot 1d : orbites des membres (`member_orbits`) jamais recalculées après un événement ; la spec § 5.1 demande un recalcul avec `dt_max` à chaque événement.
+- Lot 0d : ADR-0009 ligne 124 décrit encore la bascule par sous-pas et les anciens `R_PB` ; amendement daté à faire (`solution-architect`).
+- Lot 0d : en-tête de `crates/sim/src/testmass/pb.rs` périmé (bascule par sous-pas, limiteur sans membres) ; à corriger avant le squash (`physics-dev`).
+- Lot 0d : écarts mineurs code/spec à aligner dans la spec : 16 tours de rétention (spec 15), préfiltre `R_out + 10⁵ m/s × dt_max` non décrit, `R_far` figé au départ.
