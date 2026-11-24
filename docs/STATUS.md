@@ -10,7 +10,7 @@ EF-45, EF-46, ENF-06 (`exigences.md`), succès S1.5 (`vision.md`), risques R12, 
 (lunes en sous-systèmes planétocentriques), acceptée sous condition du banc B0 (D109). E1.1 close (D98, `aea07f0`,
 release `e1.1`). Spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (68 CA, acceptée). Physique :
 `docs/physics/lunes-et-aplatissement.md`, `ombres-eclipses.md`, TOL-60 à TOL-79. Décisions owner :
-`docs/00-cadrage/decisions-owner.md` (D117 dernière).
+`docs/00-cadrage/decisions-owner.md` (D118 dernière).
 
 ## Cap
 
@@ -25,7 +25,7 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
   coût d'abord ; D103 précision en temps (±1 min, ±2 min à 10 ans) ; D104 aplatissement partout ; D105 zones non
   cartographiées neutres ; D106 5 captures + vidéo ; D107 EF-45 ; D108 refus des fichiers E1.1 ; D109 ADR-0029 ;
   D110 révision de D61 ; D111 masses-tests ≤ ×1,2 ; D112 Miranda sous réserve de B0 ; D113 J2 terrestre sur les
-  masses-tests ; D114 rendu des ombres pendant B0 ; D116 pas d'ombres en mode agrandi ; D117 sous-budget ombres 2,6 ms. Points mineurs m1 à m13 consignés (orchestrateur).
+  masses-tests ; D114 rendu des ombres pendant B0 ; D116 pas d'ombres en mode agrandi ; D117 sous-budget ombres 2,6 ms ; D118 pas intérieur des masses-tests sous `R_PB`. Points mineurs m1 à m13 consignés (orchestrateur).
 - **0a** relevé agents automatique (`tools/agent_metrics`, CA-98), 2026-11-23 : 2 revues, 458 tests ; ligne `DEFAUTS :`
   imposée au `reviewer` (D115). Relevé : `python tools/agent_metrics/cli.py update`. Lots parallèles : un worktree chacun.
 - **Spec 004** acceptée (68 CA, CA-90 à CA-166) et **physique d'E1.2** rédigée (`astrophysicist`), 2026-11-23.
@@ -34,8 +34,8 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 - **2a** ombres Terre–Lune (`render-dev`, branche `feat/e1.2-lot2a`, `36a5de0`) : revues closes (dernière 0/0/1, corrigée), coût
   pire cas 2,22 ms sous le sous-budget de 2,6 ms (D117), assertion release PASS. Reste : barrière complète et squash, après B0.
-- **0d** banc B0 d'ADR-0029, Miranda comprise (`physics-dev`, branche `feat/e1.2-0d`) ; mesure officielle machine au repos.
-
+- **0d** banc B0 (branche `feat/e1.2-0d`) : rejeu TOL-53 en échec (repliement sous `R_PB`) ; correctif D118 à faire
+  (`astrophysicist` : doc ; `physics-dev` : code, 8 lints de `crates/sim`), puis mesure officielle machine au repos et revue.
 ## Prochains lots
 
 - Lot 0 : relevé agents automatique (CA-07, D89) ; banc B0 d'ADR-0029 ; données des lunes (Horizons `500@b`).
