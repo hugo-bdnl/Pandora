@@ -32,8 +32,8 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- **2a** ombres Terre–Lune (`render-dev`, worktree, branche `feat/e1.2-lot2a`), pendant B0 (D114). Revue faite (0/3/7) :
-  correctifs en cours (pire cas plein écran, coupure à 128 corps, D116, mineurs), puis 2e passe sur le correctif.
+- **2a** ombres Terre–Lune (`render-dev`, branche `feat/e1.2-lot2a`, `36a5de0`) : revues closes (dernière 0/0/1, corrigée), coût
+  pire cas 2,22 ms sous le sous-budget de 2,6 ms (D117), assertion release PASS. Reste : barrière complète et squash, après B0.
 - **0d** banc B0 d'ADR-0029, Miranda comprise (`physics-dev`, branche `feat/e1.2-0d`) ; mesure officielle machine au repos.
 
 ## Prochains lots
