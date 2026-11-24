@@ -213,3 +213,5 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 0d : ADR-0009 ligne 124 décrit encore la bascule par sous-pas et les anciens `R_PB` ; amendement daté à faire (`solution-architect`).
 - Lot 0d : en-tête de `crates/sim/src/testmass/pb.rs` périmé (bascule par sous-pas, limiteur sans membres) ; à corriger avant le squash (`physics-dev`).
 - Lot 0d : écarts mineurs code/spec à aligner dans la spec : 16 tours de rétention (spec 15), préfiltre `R_out + 10⁵ m/s × dt_max` non décrit, `R_far` figé au départ.
+- Lot 0d → avant la revue : TOL-72 sans preuve instantanée (`farcheck.rs` et `b0-far-accel.md` mesurent la force moyennée sur une période) ; test instantané `|a_barycentre − a_membres+J2|` à écrire (`physics-dev`).
+- Lot 0d : `evenements-corps-massifs.md` § 6.3 encore « en attendant la décision de l'owner », tableau d'avant le raccord (622 / 515 / 807 m) ; à aligner sur D119 (`astrophysicist`). Pas de numéro de tolérance pour l'erreur de modèle P-B (décision orchestrateur : publiée dans `precision-annoncee.md`, citée par TOL-72).

@@ -33,10 +33,12 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 ## En cours
 
 - **2a** ombres Terre–Lune : terminé et squashé (`aaba45e`, branche `feat/e1.2-lot2a`), barrière verte ; en attente de fusion.
-- **0d** banc B0 (branche `feat/e1.2-0d`, `08cb2ce`) : raccord C² codé, rejeu TOL-53 PASS (pire 5 m), B0-5 ×1,09 à ×1,12
-  (D111 tenu), D119 décidée. En cours : `astrophysicist` (précision annoncée, § 5.3, TOL-72) et `solution-architect`
-  (ADR-0029 § 5). Puis mesure officielle machine au repos, revue `reviewer`, verdicts D109 (ADR-0029) et D112 (Miranda),
-  barrière et squash.
+- **0d** banc B0 (branche `feat/e1.2-0d`, worktree `.claude/worktrees/agent-aeaf15a6640851620`, dernier `eb80ed0`) :
+  raccord C² codé, rejeu TOL-53 PASS (pire 5 m, dev), B0-5 ×1,09 à ×1,12 (D111 tenu, dev), D119 décidée et consignée
+  (précision annoncée, ADR-0029 amendement 2). Reste, dans l'ordre : (1) `physics-dev` : test instantané TOL-72,
+  en-tête de `pb.rs` ; (2) mesure officielle machine au repos (`PANDORA_MACHINE`, `pandora-b0 all`, prévenir
+  l'owner) ; (3) revue `reviewer` ; (4) verdicts D109 (ADR-0029) et D112 (Miranda) à l'owner ; (5) barrière, squash.
+  Le worktree a besoin de la jonction `data/testmasses/full`. Suivis du lot dans `SUIVIS.md` (lignes « Lot 0d »).
 ## Prochains lots
 
 - Lot 0 : relevé agents automatique (CA-07, D89) ; banc B0 d'ADR-0029 ; données des lunes (Horizons `500@b`).
