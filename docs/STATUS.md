@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-23 (lot 0a fait ; 2a et banc B0 en cours)_
+_Mis à jour : 2026-11-24 (lot 0a fait ; 2a prêt à fusionner ; banc B0 en finition)_
 
 ## Phase
 
@@ -10,7 +10,7 @@ EF-45, EF-46, ENF-06 (`exigences.md`), succès S1.5 (`vision.md`), risques R12, 
 (lunes en sous-systèmes planétocentriques), acceptée sous condition du banc B0 (D109). E1.1 close (D98, `aea07f0`,
 release `e1.1`). Spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (68 CA, acceptée). Physique :
 `docs/physics/lunes-et-aplatissement.md`, `ombres-eclipses.md`, TOL-60 à TOL-79. Décisions owner :
-`docs/00-cadrage/decisions-owner.md` (D118 dernière).
+`docs/00-cadrage/decisions-owner.md` (D119 dernière).
 
 ## Cap
 
@@ -25,7 +25,7 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
   coût d'abord ; D103 précision en temps (±1 min, ±2 min à 10 ans) ; D104 aplatissement partout ; D105 zones non
   cartographiées neutres ; D106 5 captures + vidéo ; D107 EF-45 ; D108 refus des fichiers E1.1 ; D109 ADR-0029 ;
   D110 révision de D61 ; D111 masses-tests ≤ ×1,2 ; D112 Miranda sous réserve de B0 ; D113 J2 terrestre sur les
-  masses-tests ; D114 rendu des ombres pendant B0 ; D116 pas d'ombres en mode agrandi ; D117 sous-budget ombres 2,6 ms ; D118 pas intérieur des masses-tests sous `R_PB`. Points mineurs m1 à m13 consignés (orchestrateur).
+  masses-tests ; D114 rendu des ombres pendant B0 ; D116 pas d'ombres en mode agrandi ; D117 sous-budget ombres 2,6 ms ; D118 pas intérieur des masses-tests sous `R_PB` ; D119 raccord C² seul, erreur de modèle publiée. Points mineurs m1 à m13 consignés (orchestrateur).
 - **0a** relevé agents automatique (`tools/agent_metrics`, CA-98), 2026-11-23 : 2 revues, 458 tests ; ligne `DEFAUTS :`
   imposée au `reviewer` (D115). Relevé : `python tools/agent_metrics/cli.py update`. Lots parallèles : un worktree chacun.
 - **Spec 004** acceptée (68 CA, CA-90 à CA-166) et **physique d'E1.2** rédigée (`astrophysicist`), 2026-11-23.
@@ -33,8 +33,10 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 ## En cours
 
 - **2a** ombres Terre–Lune : terminé et squashé (`aaba45e`, branche `feat/e1.2-lot2a`), barrière verte ; en attente de fusion.
-- **0d** banc B0 (branche `feat/e1.2-0d`) : rejeu TOL-53 en échec (repliement sous `R_PB`) ; correctif D118 en cours
-  (`astrophysicist` : doc ; `physics-dev` : code, 8 lints de `crates/sim`), puis mesure officielle machine au repos et revue.
+- **0d** banc B0 (branche `feat/e1.2-0d`, `08cb2ce`) : raccord C² codé, rejeu TOL-53 PASS (pire 5 m), B0-5 ×1,09 à ×1,12
+  (D111 tenu), D119 décidée. En cours : `astrophysicist` (précision annoncée, § 5.3, TOL-72) et `solution-architect`
+  (ADR-0029 § 5). Puis mesure officielle machine au repos, revue `reviewer`, verdicts D109 (ADR-0029) et D112 (Miranda),
+  barrière et squash.
 ## Prochains lots
 
 - Lot 0 : relevé agents automatique (CA-07, D89) ; banc B0 d'ADR-0029 ; données des lunes (Horizons `500@b`).
