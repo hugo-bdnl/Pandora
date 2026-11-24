@@ -113,6 +113,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D114 | 2026-11-23 | Démarrage du rendu pendant B0 (dérogation à D102) | Le rendu des ombres Terre–Lune et Saturne–anneaux (lot 2, render-dev) démarre pendant le banc B0 ; tout le code des lunes (physique, sous-systèmes) attend le verdict de B0. | Option recommandée retenue |
 | D115 | 2026-11-23 | Défauts par sévérité dans le relevé agents (CA-98) | La définition de l'agent `reviewer` (`.claude/agents/reviewer.md`) impose en tête de chaque rapport la ligne `DEFAUTS : bloquants=N majeurs=N mineurs=N`, lue par `tools/agent_metrics`. | Option recommandée retenue (« oui ») |
 | D116 | 2026-11-23 | Ombres en mode d'affichage agrandi (EF-12) | Aucune ombre ni éclipse en mode agrandi : les corps agrandis restent éclairés ; les éclipses ne se voient qu'en échelle réelle (mode par défaut). Évite une fausse éclipse totale de Lune à chaque pleine Lune. | Option recommandée retenue (B) |
+| D117 | 2026-11-24 | Coût GPU des ombres au-dessus du seuil de D102 (lot 2a, CA-127) | Surcoût accepté : sous-budget « ombres » de 2,6 ms. Mesure plein écran en orbite basse dans la pénombre de la Lune : +2,09 ms (+2,22 ms en oblique), image d'environ 5,9 ms sur 16,7 ms. Qualité exacte gardée (TOL-70) ; pas de retour à l'évaluation au pas 12 (erreur de 0,9 % au rayon rasant, contraire à D30b). | Option recommandée retenue (A) |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
