@@ -13,6 +13,8 @@ pub mod initial;
 pub mod root;
 pub mod sources;
 pub mod stars;
+pub mod subsystem_bodies;
+pub mod subsystems;
 pub mod testmasses;
 
 pub use bodies::BodyRecord;

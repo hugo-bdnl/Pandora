@@ -37,6 +37,47 @@ python -m unittest discover -s tools -t tools           # tests (sans réseau)
 - Non fait ici : fermeture par propagation (masses-tests-donnees.md § 3.4 point 2), qui exige l'intégrateur de production
   (lot P3) ; masse estimée des masses-tests (point ouvert O-3, jamais inventée : `gm_m3_per_s2` est `null` sans GM SBDB).
 
+## Lunes et sous-systèmes (lot 0c d'E1.2)
+
+```
+python tools/data/cli.py moons [--offline] [--sources PATH]   # = moons-bodies puis moons-ephemeris (35 requêtes Horizons, ~3 min)
+python tools/data/cli.py moons-bodies                         # data/bodies/subsystems.json (header.440 + pck00011.tpc, cache target/data-cache/)
+python tools/data/cli.py moons-ephemeris                      # data/ephemeris-subsystems/<année>.json (1976 à 2076) + manifest.json
+python tools/data/cli.py moons-check-b0                       # écart à measurements/b0/data/horizons-500b.json (lu seulement)
+```
+
+- **Recette** : `docs/physics/validation.md` § « Extraction Horizons des sous-systèmes » (mêmes paramètres qu'E1.1, une requête par
+  corps pour 1976-01-01 à 2076-12-31, `CENTER='500@b'`, jamais `500@0`) : 18 corps stockés (Mars 499, 5 planètes, 12 lunes) et 17
+  lunes repliées (requêtes faites, états non stockés). Construction de `lunes-et-aplatissement.md` § 4.1 (`moons.py`) : états `rho`
+  recentrés sur le centroïde du système simulé ; Mars : vecteur `w` depuis `500@4` à ajouter à l'état DE441 de `4`.
+- **Formats** (frères de ceux d'E1.1, **qui ne changent pas** : `bodies.json`, `data/ephemeris/` et le chargeur `load` sont intacts,
+  le comportement d'E1.1 à 14 corps est identique ; le passage à 26 corps chargés est le lot 1a) :
+  `pandora-ephemeris-subsystems` v1 (en-tête : requête, `systems` avec GM utilisés, `folded` (GM, source déclarée, date),
+  `bodies` avec `centre`, `centre_name`, `horizons_source`, `centre_source`, `source` (`jpl-horizons`), `extracted_utc`, `states`) ;
+  `manifest.json` (source déclarée par corps et centre, version d'API Horizons, SHA-256 des 101 fichiers) ;
+  `pandora-bodies-subsystems` v1 (`systems`, `earth`, `bodies` : GM, rayon, zonaux `r_ref_m`/`j2`/`j4`, ellipsoïde, figure des Galiléennes,
+  pôle IAU 2015 complet de `pck00011.tpc` : polynômes, angles du système, termes RA/DEC/PM). Chargeur Rust :
+  `crates/data/src/subsystems.rs` (`load_subsystem_year`) et `subsystem_bodies.rs` (`load_subsystem_bodies`), non branchés sur `load`.
+  Refus explicites (`DataError::Schema`) : corps en double dans une année, corps hors de la planète et des membres déclarés,
+  membre déclaré absent, planète ou membre absent de `bodies`, GM de la planète effective ou du système différent de la somme des GM
+  (8 epsilon relatifs), rayon équatorial < polaire, terme de pôle sans angle, centre `500@0`.
+- **Lunes repliées (constantes figées au 2026-01-01 00:00 TDB, JD 2461041,5)** : `moonfold.py` calcule, depuis les états `500@b` en cache,
+  `a_f` (demi-grand axe osculateur à deux corps), la condition `a_f <= 0,5 r_min`, `ΔJ2`/`ΔJ4` par lune retenue et par système, et stocke
+  `w_f - w_P` pour que le lot 1a puisse recalculer. Contrôle : `tools/data/tests/test_moons_fold.py` compare `subsystems.json` au tableau de
+  `constantes.md` (`a_f` à 1 m, `ΔJ_n` aux chiffres affichés). Mercure, Vénus (J2, `R_ref`, forme, pôle), Terre (zonaux, forme, pôle) et
+  Lune (pôle) : blocs `earth`, `mercury`, `venus`, `moon`. Clés de source en plus : `hgm008`, `mgnp180u`.
+- **Manifeste** : `inputs_sha256` (fins de ligne LF) de `data/bodies/subsystems.json`, `header.440` et `pck00011.tpc` ; `moons-bodies` le met à
+  jour s'il existe. Régression B0 versionnée : `test_moons_fold.py::B0RegressionTests` (ρ recalculés depuis `horizons-500b.json` = nœud 0 de 2026).
+- **Valeurs** : GM, rayons, zonaux et figure sont copiés de `docs/physics/constantes.md` (`moonspec.py`, chaînes décimales, une seule
+  conversion en SI ; un test relit le tableau du document) ; GM de Mars (`GM4`) et zonaux terrestres de `header.440` ; pôles lus dans
+  `pck00011.tpc` (pas recopiés de constantes.md) ; chaque grandeur porte `source` (`id` de `data/sources.json`) et `origin`.
+  Les clés de source `naif-jup365`, `naif-sat441`, `naif-ura182`, `naif-nep098`, `naif-plu060`, `naif-mar099`, `naif-pck00011`
+  doivent exister dans `data/sources.json` (rédacteur : l'orchestrateur) ; `--sources PATH` permet de générer avec une copie étendue.
+- **Taille** : 86,5 Mo de JSON ajoutés (855 ko par année, 18 corps ; ~0,39 Mo par année compressé, ~40 Mo dans l'historique git) ;
+  `data/bodies/subsystems.json` 40 ko. Cache brut ~242 Mo dans `target/data-cache/horizons/`.
+- **Reproductibilité** : `moons --offline` depuis le cache redonne les mêmes octets (SHA-256 dans `manifest.json`) ; sans cache, `moons`
+  refait les 35 requêtes (une par seconde au plus) et ne redonne les mêmes octets que si Horizons n'a pas changé de version de solution.
+
 ## Catalogue d'étoiles (lot R3a, ADR-0025)
 
 `python tools/data/cli.py stars` écrit `data/stars/stars.bin` (56 octets par étoile, en-tête de 128 octets, format :
