@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-24 (2a prêt à fusionner ; banc B0 : campagne officielle faite, débit à 1 fil optimisé, mesure officielle à refaire)_
+_Mis à jour : 2026-11-25 (2a prêt à fusionner ; banc B0 : correctifs de revue faits, campagne officielle finale à lancer)_
 
 ## Phase
 
@@ -33,12 +33,16 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 ## En cours
 
 - **2a** ombres Terre–Lune : terminé et squashé (`aaba45e`, branche `feat/e1.2-lot2a`), barrière verte ; en attente de fusion.
-- **0d** banc B0 (branche `feat/e1.2-0d`, worktree `.claude/worktrees/agent-aeaf15a6640851620`, dernier `5e00f29`) :
-  raccord C², TOL-53 PASS, D119, TOL-72 instantané PASS (marge ≥ 1,12). **Campagne officielle** (`measurements/b0/runs/official/`,
-  2026-11-24) : B0-3, B0-4, B0-6 (saut), B0-7 PASS ; B0-5 ×1,09 / ×1,15 (D111 tenu) ; **B0-2 FAIL à 1 fil (0,954 an/s)**,
-  PASS à 6 fils (2,373). Optimisation faite (`5e00f29`, cache de marée par pas) : 1,18 an/s à 1 fil en dev,
-  hachages B0-4 identiques (revérifiés). Reste : mesure officielle B0-2 refaite (PC au repos), revue `reviewer`, verdicts D109 et D112 à l'owner,
-  barrière, squash. Si l'optimisation ne suffit pas : retour owner avec les mesures (EF-04 (8)).
+- **0d** banc B0 (branche `feat/e1.2-0d`, worktree `.claude/worktrees/agent-aeaf15a6640851620`, dernier `505303a`) :
+  raccord C², TOL-53 PASS, D119, TOL-72 instantané PASS. Optimisation du débit (`5e00f29`, 1,18 an/s à 1 fil),
+  revue `reviewer` (0/4/7) et `astrophysicist` faites ; correctifs `5efc416`, `f8ff7e4`, `505303a` (anneaux partagés
+  sans copie, B0-5 calibré avec dispersion), hachages B0-4 inchangés. Dernière campagne officielle (`b3a6edf`, à
+  `5efc416`) : tout PASS sauf B0-5 à 6 fils ×1,207 ; en dev à `505303a` : ×1,09 à ×1,14. **Reprise** : (1) campagne
+  officielle finale `pandora-b0 all` (~17 min, PC au repos, arbre propre : mettre de côté `.claude/agent-memory/
+  astrophysicist/MEMORY.md`, une seule commande) ; (2) `astrophysicist` met ses docs aux chiffres officiels (liste
+  de sa revue : B0-1 accepté, Obéron/Puck, TOL-66/69/72, § 6.3, precision-annoncee) et README de `measurements/b0/`
+  à jour ; (3) verdicts D109 (oui, recommandé) et D112 (Miranda gardée, recommandé) + B0-7 à la cadence de l'hôte à
+  l'owner ; (4) rapatrier D116 à D119 sur la branche, barrière, squash.
 ## Prochains lots
 
 - Lot 0 : relevé agents automatique (CA-07, D89) ; banc B0 d'ADR-0029 ; données des lunes (Horizons `500@b`).
