@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-25 (B0 passé, D120 et D121 ; lots 0a, 0d et 2a fusionnés dans `feat/e1.2-cadrage`)_
+_Mis à jour : 2026-11-25 (CA-99 close ; lot 0c terminé, fusion en attente ; correctif 2a en cours)_
 
 ## Phase
 
@@ -32,19 +32,21 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- Rien. Lots **0d** (banc B0, `30a22ea`) et **2a** (ombres Terre–Lune, `aaba45e`) fusionnés dans `feat/e1.2-cadrage`
-  le 2026-11-25 ; barrière fusionnée 2051/2051, clippy ×2, fmt. Historique de 0d d'avant squash : tag local
-  `lot0d-avant-squash`. Worktrees des deux lots encore présents (jonction de données retirée), à nettoyer.
+- **0c** données des 12 lunes : terminé et squashé (`881bc23`, branche `feat/e1.2-0c`), revue 0/1/6 corrigée,
+  barrière verte ; en attente de fusion. Historique : tag local `lot0c-avant-squash`.
+- **CA-99** close (revue 0/4/8, corrections `f70b3b6` fusionnées) : Mercure et Vénus aplatis, pôles pck00011, Callisto
+  contrôlée en 2037 (CA-104 amendé), assombrissement Pierce & Slaughter 1977.
+- **Correctif 2a** (`render-dev`, branche `fix/e1.2-2a-limb`) : nouvel assombrissement centre-bord CPU et GPU, TOL-70/76.
+- 0d et 2a fusionnés et poussés (`feat/e1.2-cadrage`). Worktrees des lots finis à nettoyer.
 
 ## Prochains lots
 
-- Lot 0c : données des 12 lunes (Horizons `500@b`), débloqué par D120 ; puis lots 1 (chaîne physique, 1d reprend
-  le prototype B0 et ses suivis) et 2b à 2e (rendu, en parallèle), 3 (interface), 4 (recette).
-- Lot 2b : ombres Saturne–anneaux (`render-dev`, D114).
+- Lot 1a : passage au corps (26 corps chargés, données de 0c, Mercure/Vénus, `a_f`), puis 1b à 1g ; 2b (Saturne–anneaux)
+  et 2c à 2e en parallèle ; 3 (interface) ; 4 (recette).
 
 ## En attente owner
 
-- Rien.
+- Feu vert de fusion du lot 0c (et du correctif 2a quand il sera vérifié).
 
 ## Suivis
 
