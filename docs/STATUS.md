@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-25 (CA-99 close ; lot 0c terminé, fusion en attente ; correctif 2a en cours)_
+_Mis à jour : 2026-11-26 (lot 0 d'E1.2 terminé : 0a, 0b/CA-99, 0c, 0d, 2a fusionnés et poussés)_
 
 ## Phase
 
@@ -32,12 +32,11 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- **0c** données des 12 lunes : terminé et squashé (`881bc23`, branche `feat/e1.2-0c`), revue 0/1/6 corrigée,
-  barrière verte ; en attente de fusion. Historique : tag local `lot0c-avant-squash`.
-- **CA-99** close (revue 0/4/8, corrections `f70b3b6` fusionnées) : Mercure et Vénus aplatis, pôles pck00011, Callisto
-  contrôlée en 2037 (CA-104 amendé), assombrissement Pierce & Slaughter 1977.
-- **Correctif 2a** (`render-dev`, branche `fix/e1.2-2a-limb`) : nouvel assombrissement centre-bord CPU et GPU, TOL-70/76.
-- 0d et 2a fusionnés et poussés (`feat/e1.2-cadrage`). Worktrees des lots finis à nettoyer.
+- Rien. Fusionnés et poussés dans `feat/e1.2-cadrage` le 2026-11-26 : **0c** données des 12 lunes (`881bc23`, revue
+  0/1/6 corrigée), **correctif 2a** assombrissement Pierce & Slaughter 1977 (`7b9e7fd`, TOL-70/76 tenus), **CA-99**
+  close (`f70b3b6`, Mercure et Vénus aplatis, Callisto contrôlée en 2037). Barrière fusionnée 2066/2066, Python OK,
+  clippy ×2, fmt. 0d et 2a fusionnés le 2026-11-25. Tags locaux `lot0c-avant-squash`, `lot0d-avant-squash`.
+  Worktrees des lots finis à nettoyer.
 
 ## Prochains lots
 
@@ -46,7 +45,7 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En attente owner
 
-- Feu vert de fusion du lot 0c (et du correctif 2a quand il sera vérifié).
+Rien.
 
 ## Suivis
 
