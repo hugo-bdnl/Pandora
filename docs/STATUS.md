@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-25 (B0 passé, D120 et D121 ; lots 2a et 0d prêts à fusionner)_
+_Mis à jour : 2026-11-25 (B0 passé, D120 et D121 ; lots 0a, 0d et 2a fusionnés dans `feat/e1.2-cadrage`)_
 
 ## Phase
 
@@ -32,10 +32,10 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- **2a** ombres Terre–Lune : terminé et squashé (`aaba45e`, branche `feat/e1.2-lot2a`), barrière verte ; en attente de fusion.
-- **0d** banc B0 : terminé et squashé (`30a22ea`, branche `feat/e1.2-0d`, contient `feat/e1.2-0a`), campagne
-  officielle tout PASS, verdict owner D120 (ADR-0029 acceptée) et D121 (Miranda gardée) ; en attente de fusion.
-  Historique d'avant squash : tag local `lot0d-avant-squash`.
+- Rien. Lots **0d** (banc B0, `30a22ea`) et **2a** (ombres Terre–Lune, `aaba45e`) fusionnés dans `feat/e1.2-cadrage`
+  le 2026-11-25 ; barrière fusionnée 2051/2051, clippy ×2, fmt. Historique de 0d d'avant squash : tag local
+  `lot0d-avant-squash`. Worktrees des deux lots encore présents (jonction de données retirée), à nettoyer.
+
 ## Prochains lots
 
 - Lot 0c : données des 12 lunes (Horizons `500@b`), débloqué par D120 ; puis lots 1 (chaîne physique, 1d reprend
@@ -44,7 +44,7 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En attente owner
 
-- Feu vert de fusion des lots 2a (`feat/e1.2-lot2a`) et 0d (`feat/e1.2-0d`).
+- Poussée de `feat/e1.2-cadrage` (rien n'est poussé).
 
 ## Suivis
 
