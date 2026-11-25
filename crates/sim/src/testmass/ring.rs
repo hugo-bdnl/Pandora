@@ -13,6 +13,8 @@
 #![allow(clippy::needless_range_loop, clippy::neg_cmp_op_on_partial_ord)]
 
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use crate::state::SimError;
 use crate::step_polynomial::StepPolynomial;
@@ -28,13 +30,78 @@ pub struct RingEntry {
     pub poly: StepPolynomial,
     /// Par corps : `[q, Q, m]` (périhélie, aphélie osculateurs et marge, m), voir `encounter::body_shells`.
     pub shells: Vec<[f64; 3]>,
+    /// Quotients des séries de la sortie dense (`b_k / (k + 2)`, `b_k / ((k + 2)(k + 3))`), calculés à la première
+    /// lecture par [`eval_body_q`] ou [`eval_positions_q`] : les mêmes divisions qu'[`eval_body`], faites une fois par
+    /// entrée au lieu d'une fois par évaluation (mêmes bits). Pur calcul de l'entrée, identique quel que soit le fil.
+    quotients: OnceLock<Quotients>,
+}
+
+/// Quotients de la sortie dense d'une entrée (voir [`RingEntry`]).
+#[derive(Debug, Clone)]
+struct Quotients {
+    /// `x_series` : 8 jeux de `len` : `a0 / 2`, `b0 / 6`, `b1 / 12`, ..., `b6 / 72`.
+    x: Vec<f64>,
+    /// `v_series` : 7 jeux de `len` : `b0 / 2`, `b1 / 3`, ..., `b6 / 8` (le terme `a0` se lit dans le polynôme).
+    v: Vec<f64>,
+}
+
+impl Quotients {
+    fn of(p: &StepPolynomial) -> Self {
+        let m = p.len();
+        let b = &p.b;
+        let mut x = vec![0.0; 8 * m];
+        let mut v = vec![0.0; 7 * m];
+        for i in 0..m {
+            x[i] = p.acceleration_m_per_s2[i] / 2.0;
+            x[m + i] = b[i] / 6.0;
+            x[2 * m + i] = b[m + i] / 12.0;
+            x[3 * m + i] = b[2 * m + i] / 20.0;
+            x[4 * m + i] = b[3 * m + i] / 30.0;
+            x[5 * m + i] = b[4 * m + i] / 42.0;
+            x[6 * m + i] = b[5 * m + i] / 56.0;
+            x[7 * m + i] = b[6 * m + i] / 72.0;
+            v[i] = b[i] / 2.0;
+            v[m + i] = b[m + i] / 3.0;
+            v[2 * m + i] = b[2 * m + i] / 4.0;
+            v[3 * m + i] = b[3 * m + i] / 5.0;
+            v[4 * m + i] = b[4 * m + i] / 6.0;
+            v[5 * m + i] = b[5 * m + i] / 7.0;
+            v[6 * m + i] = b[6 * m + i] / 8.0;
+        }
+        Self { x, v }
+    }
+}
+
+impl RingEntry {
+    fn quotients(&self) -> &Quotients {
+        self.quotients.get_or_init(|| Quotients::of(&self.poly))
+    }
 }
 
 /// File ordonnée des polynômes produits (voir le module).
 #[derive(Debug, Clone)]
 pub struct PolynomialRing {
     bodies: usize,
-    entries: VecDeque<RingEntry>,
+    /// Entrées partagées (`Arc`) : un anneau annexe des masses-tests tient la MÊME entrée que l'anneau du sous-système
+    /// (pas de copie du polynôme ; les entrées sont immuables, seul le cache des quotients, pur, s'y remplit).
+    entries: VecDeque<Arc<RingEntry>>,
+    /// Anneaux annexes : un par sous-système (membres, règle P-B, prototype B0, ADR-0029 § 5). Vide hors sous-systèmes :
+    /// aucun comportement ne change.
+    attached: Vec<PolynomialRing>,
+    /// Indice de la dernière recherche réussie : les nœuds successifs d'une même lecture tombent presque toujours dans
+    /// la même entrée ou la suivante. Pur accélérateur : il n'est jamais cru sans vérification (voir
+    /// [`Self::index_at_rel`]), donc aucun résultat n'en dépend (les fils peuvent se le disputer).
+    search_hint: SearchHint,
+}
+
+/// Indice de recherche partagé entre fils ; un clone repart du même indice.
+#[derive(Debug, Default)]
+struct SearchHint(AtomicUsize);
+
+impl Clone for SearchHint {
+    fn clone(&self) -> Self {
+        Self(AtomicUsize::new(self.0.load(Ordering::Relaxed)))
+    }
 }
 
 impl PolynomialRing {
@@ -43,6 +110,60 @@ impl PolynomialRing {
         Self {
             bodies,
             entries: VecDeque::new(),
+            attached: Vec::new(),
+            search_hint: SearchHint::default(),
+        }
+    }
+
+    /// Anneau vide pour `bodies` corps massifs, avec un anneau annexe vide par élément de `member_counts` (nombre de
+    /// membres du sous-système).
+    pub fn with_attached(bodies: usize, member_counts: &[usize]) -> Self {
+        Self {
+            bodies,
+            entries: VecDeque::new(),
+            attached: member_counts.iter().map(|&n| Self::new(n)).collect(),
+            search_hint: SearchHint::default(),
+        }
+    }
+
+    /// Anneau annexe du sous-système `k`.
+    pub fn attached(&self, k: usize) -> Option<&PolynomialRing> {
+        self.attached.get(k)
+    }
+
+    /// Ajoute le polynôme `poly` du sous-système `k` à son anneau annexe (sans coquilles : jamais candidat).
+    ///
+    /// # Errors
+    /// Sous-système inexistant, ou refus de [`Self::push`].
+    pub fn push_attached(&mut self, k: usize, poly: &StepPolynomial) -> Result<(), SimError> {
+        let ring = self
+            .attached
+            .get_mut(k)
+            .ok_or_else(|| SimError::Invalid(format!("anneau annexe {k} inexistant")))?;
+        let shells = vec![[f64::INFINITY, f64::NEG_INFINITY, 0.0]; ring.bodies];
+        ring.push(poly, shells)
+    }
+
+    /// Ajoute l'entrée `entry` d'un anneau de sous-système à l'anneau annexe `k`, sans copie (ses coquilles, jamais lues
+    /// côté annexe, sont celles du sous-système).
+    ///
+    /// # Errors
+    /// Sous-système inexistant, ou refus de [`Self::push_shared`].
+    pub fn push_attached_shared(
+        &mut self,
+        k: usize,
+        entry: &Arc<RingEntry>,
+    ) -> Result<(), SimError> {
+        self.attached
+            .get_mut(k)
+            .ok_or_else(|| SimError::Invalid(format!("anneau annexe {k} inexistant")))?
+            .push_shared(entry)
+    }
+
+    /// Retire des anneaux annexes ce qui finit avant `t_tdb_s` (ne change aucun résultat).
+    pub fn drop_attached_before(&mut self, t_tdb_s: f64) {
+        for ring in &mut self.attached {
+            ring.drop_before(t_tdb_s);
         }
     }
 
@@ -73,6 +194,11 @@ impl PolynomialRing {
 
     /// Entrée d'indice `index`.
     pub fn entry(&self, index: usize) -> Option<&RingEntry> {
+        self.entries.get(index).map(|e| &**e)
+    }
+
+    /// Entrée partagée d'indice `index` (pour [`Self::push_attached_shared`]).
+    pub fn shared_entry(&self, index: usize) -> Option<&Arc<RingEntry>> {
         self.entries.get(index)
     }
 
@@ -81,6 +207,27 @@ impl PolynomialRing {
     /// # Errors
     /// Nombre de corps différent, pas non fini ou non positif, trou ou recouvrement avec l'entrée précédente.
     pub fn push(&mut self, poly: &StepPolynomial, shells: Vec<[f64; 3]>) -> Result<(), SimError> {
+        self.check_next(poly, shells.len())?;
+        self.entries.push_back(Arc::new(RingEntry {
+            poly: poly.clone(),
+            shells,
+            quotients: OnceLock::new(),
+        }));
+        Ok(())
+    }
+
+    /// Ajoute l'entrée `entry` d'un autre anneau SANS la copier (mêmes contrôles que [`Self::push`]).
+    ///
+    /// # Errors
+    /// Celles de [`Self::push`].
+    pub fn push_shared(&mut self, entry: &Arc<RingEntry>) -> Result<(), SimError> {
+        self.check_next(&entry.poly, entry.shells.len())?;
+        self.entries.push_back(Arc::clone(entry));
+        Ok(())
+    }
+
+    /// Contrôles d'une entrée candidate (composantes, pas, coquilles, contiguïté).
+    fn check_next(&self, poly: &StepPolynomial, shells: usize) -> Result<(), SimError> {
         if poly.len() != 3 * self.bodies {
             return Err(SimError::Invalid(format!(
                 "anneau : polynôme de {} composantes, {} attendues",
@@ -93,7 +240,7 @@ impl PolynomialRing {
                 "anneau : début ou durée de pas invalide".into(),
             ));
         }
-        if shells.len() != self.bodies {
+        if shells != self.bodies {
             return Err(SimError::Invalid(
                 "anneau : une coquille par corps massif est exigée".into(),
             ));
@@ -106,10 +253,6 @@ impl PolynomialRing {
                 poly.t0_tdb_s
             )));
         }
-        self.entries.push_back(RingEntry {
-            poly: poly.clone(),
-            shells,
-        });
         Ok(())
     }
 
@@ -119,9 +262,21 @@ impl PolynomialRing {
     /// # Errors
     /// Anneau vide, instant avant le début ou après la fin.
     pub fn index_at_rel(&self, t_rel_s: f64, t_g_tdb_s: f64) -> Result<usize, SimError> {
-        let count = self
-            .entries
-            .partition_point(|e| e.poly.t0_tdb_s - t_g_tdb_s <= t_rel_s);
+        let starts_by = |e: &Arc<RingEntry>| e.poly.t0_tdb_s - t_g_tdb_s <= t_rel_s;
+        // Entrée de la dernière recherche, ou la suivante : `count` est le nombre d'entrées qui commencent au plus tard à
+        // `t_rel_s` ; il vaut `k + 1` si l'entrée `k` commence avant et la suivante après (les débuts croissent).
+        let hint = self.search_hint.0.load(Ordering::Relaxed);
+        let near = [hint, hint + 1].into_iter().find(|&k| {
+            self.entries.get(k).is_some_and(starts_by)
+                && self.entries.get(k + 1).is_none_or(|e| !starts_by(e))
+        });
+        let count = match near {
+            Some(k) => k + 1,
+            None => self.entries.partition_point(starts_by),
+        };
+        if count > 0 {
+            self.search_hint.0.store(count - 1, Ordering::Relaxed);
+        }
         if count == 0 {
             return Err(SimError::Invalid(if self.entries.is_empty() {
                 "l'anneau de polynômes est vide".to_owned()
@@ -192,11 +347,17 @@ impl PolynomialRing {
         {
             self.entries.pop_back();
         }
+        for ring in &mut self.attached {
+            ring.truncate_from(t0_tdb_s);
+        }
     }
 
-    /// Vide l'anneau.
+    /// Vide l'anneau et les anneaux annexes (qui restent en place, vides).
     pub fn clear(&mut self) {
         self.entries.clear();
+        for ring in &mut self.attached {
+            ring.clear();
+        }
     }
 }
 
@@ -246,6 +407,78 @@ pub fn eval_body_position(p: &StepPolynomial, h: f64, body: usize) -> [f64; 3] {
         pos[c] = p.position_m[i] + dth * (p.velocity_m_per_s[i] + dth * xs);
     }
     pos
+}
+
+/// Positions de TOUS les corps de `entry` à `h`, dans `out` (`3 n` composantes entrelacées) : pour chaque composante, les
+/// mêmes opérations que [`eval_body_position`] (mêmes bits), sur les quotients de l'entrée ; boucle sans dépendance
+/// entre composantes (vectorisable).
+pub fn eval_positions_q(entry: &RingEntry, h: f64, out: &mut [f64]) {
+    let p = &entry.poly;
+    let m = p.len();
+    let q = &entry.quotients().x;
+    let dth = p.dt_s * h;
+    let (x0, v0) = (&p.position_m[..m], &p.velocity_m_per_s[..m]);
+    let (c0, c1, c2, c3) = (&q[..m], &q[m..2 * m], &q[2 * m..3 * m], &q[3 * m..4 * m]);
+    let (c4, c5, c6, c7) = (
+        &q[4 * m..5 * m],
+        &q[5 * m..6 * m],
+        &q[6 * m..7 * m],
+        &q[7 * m..8 * m],
+    );
+    for i in 0..m.min(out.len()) {
+        let xs = c0[i]
+            + h * (c1[i]
+                + h * (c2[i] + h * (c3[i] + h * (c4[i] + h * (c5[i] + h * (c6[i] + h * c7[i]))))));
+        out[i] = x0[i] + dth * (v0[i] + dth * xs);
+    }
+}
+
+/// Position du corps `body` de `entry` à `h` : comme [`eval_body_position`] (mêmes bits), sur les quotients de l'entrée.
+pub fn eval_body_position_q(entry: &RingEntry, h: f64, body: usize) -> [f64; 3] {
+    let p = &entry.poly;
+    let m = p.len();
+    let qx = &entry.quotients().x;
+    let dth = p.dt_s * h;
+    let mut pos = [0.0; 3];
+    for c in 0..3 {
+        let i = 3 * body + c;
+        let xs = qx[i]
+            + h * (qx[m + i]
+                + h * (qx[2 * m + i]
+                    + h * (qx[3 * m + i]
+                        + h * (qx[4 * m + i]
+                            + h * (qx[5 * m + i] + h * (qx[6 * m + i] + h * qx[7 * m + i]))))));
+        pos[c] = p.position_m[i] + dth * (p.velocity_m_per_s[i] + dth * xs);
+    }
+    pos
+}
+
+/// Position et vitesse du corps `body` de `entry` à `h` : comme [`eval_body`] (mêmes bits), sur les quotients de
+/// l'entrée.
+pub fn eval_body_q(entry: &RingEntry, h: f64, body: usize) -> ([f64; 3], [f64; 3]) {
+    let p = &entry.poly;
+    let m = p.len();
+    let Quotients { x: qx, v: qv } = entry.quotients();
+    let dth = p.dt_s * h;
+    let (mut pos, mut vel) = ([0.0; 3], [0.0; 3]);
+    for c in 0..3 {
+        let i = 3 * body + c;
+        let vs = p.acceleration_m_per_s2[i]
+            + h * (qv[i]
+                + h * (qv[m + i]
+                    + h * (qv[2 * m + i]
+                        + h * (qv[3 * m + i]
+                            + h * (qv[4 * m + i] + h * (qv[5 * m + i] + h * qv[6 * m + i]))))));
+        let xs = qx[i]
+            + h * (qx[m + i]
+                + h * (qx[2 * m + i]
+                    + h * (qx[3 * m + i]
+                        + h * (qx[4 * m + i]
+                            + h * (qx[5 * m + i] + h * (qx[6 * m + i] + h * qx[7 * m + i]))))));
+        vel[c] = p.velocity_m_per_s[i] + dth * vs;
+        pos[c] = p.position_m[i] + dth * (p.velocity_m_per_s[i] + dth * xs);
+    }
+    (pos, vel)
 }
 
 #[cfg(test)]
@@ -365,5 +598,64 @@ mod tests {
         assert_eq!(r.end_tdb_s(), Some(117.0));
         r.clear();
         assert!(r.is_empty());
+    }
+
+    #[test]
+    fn the_search_hint_never_changes_the_result() {
+        let shared = ring_of_three();
+        let tg = 90.0;
+        // Suite non monotone, bornes comprises : l'indice mémorisé ne doit jamais être cru sans vérification ; la
+        // référence est un anneau neuf (indice de départ) à chaque requête.
+        for t in [
+            10.0, 10.0, 19.999, 20.0, 40.0, 5.0, 25.0, 0.0, 44.0, 20.0, 19.0, 30.0, 30.0, 12.0,
+            45.0, 45.5, -1.0, 29.999,
+        ] {
+            let fresh = ring_of_three().index_at_rel(t, tg).ok();
+            assert_eq!(shared.index_at_rel(t, tg).ok(), fresh, "t = {t}");
+        }
+    }
+
+    #[test]
+    fn quotient_evaluations_are_bit_identical_to_the_direct_ones() {
+        let mut p = StepPolynomial::zeroed(9);
+        p.t0_tdb_s = 0.0;
+        p.dt_s = 3.7e5;
+        p.t1_tdb_s = p.dt_s;
+        let mut s = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut next = || {
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((s >> 11) as f64 / (1u64 << 53) as f64 - 0.5) * 2.0
+        };
+        for v in p.position_m.iter_mut() {
+            *v = next() * 1e11;
+        }
+        for v in p.velocity_m_per_s.iter_mut() {
+            *v = next() * 3e4;
+        }
+        for v in p.acceleration_m_per_s2.iter_mut() {
+            *v = next() * 1e-3;
+        }
+        for v in p.b.iter_mut() {
+            *v = next() * 1e-6;
+        }
+        let mut ring = PolynomialRing::new(3);
+        ring.push(&p, shells(3)).unwrap();
+        let entry = ring.entry(0).unwrap();
+        for h in [0.0, 0.0562625605369221, 0.31, 0.5, 0.9, 0.9775, 1.0] {
+            let mut all = [0.0; 9];
+            eval_positions_q(entry, h, &mut all);
+            for body in 0..3 {
+                let (x, v) = eval_body(&entry.poly, h, body);
+                let (xq, vq) = eval_body_q(entry, h, body);
+                let xp = eval_body_position(&entry.poly, h, body);
+                for c in 0..3 {
+                    assert_eq!(x[c].to_bits(), xq[c].to_bits());
+                    assert_eq!(v[c].to_bits(), vq[c].to_bits());
+                    assert_eq!(xp[c].to_bits(), all[3 * body + c].to_bits());
+                }
+            }
+        }
     }
 }

@@ -69,7 +69,7 @@ struct Osculating {
 
 /// Plus grande puissance de deux de jours `<= x_s`, plafonnée à 32 j et plancher [`DT_MAX_FLOOR_S`]. Les multiples
 /// de `2^k j` restent exacts en f64.
-fn floor_power_of_two_days(x_s: f64) -> f64 {
+pub(super) fn floor_power_of_two_days(x_s: f64) -> f64 {
     let mut d = TEST_MASS_DT_MAX_S;
     if !(x_s > 0.0) {
         return DT_MAX_FLOOR_S;
@@ -107,7 +107,7 @@ fn osc(bodies: &[BodyState], i: usize, k: usize) -> Option<Osculating> {
 }
 
 /// Facteur de péricentre `F(e) = min(1, (max(0, 1 - e)/(1 - e_M))^1,5)`.
-fn pericentre_factor(e: f64) -> f64 {
+pub(super) fn pericentre_factor(e: f64) -> f64 {
     let ratio = (1.0 - e).max(0.0) / (1.0 - DT_MAX_REFERENCE_ECCENTRICITY);
     det_math::pow(ratio, DT_MAX_PERICENTRE_EXPONENT).min(1.0)
 }

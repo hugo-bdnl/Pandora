@@ -21,7 +21,7 @@ use crate::tidal::{contact_predicted, fluid_roche_limit_m, roche_pair_eligible};
 
 use super::encounter::{osculating_shell, shells_overlap, step_limit_s};
 use super::particle::{ParticleState, RECORD_STRIDE, StepContext, eval_record};
-use super::ring::{PolynomialRing, RingEntry, eval_body, eval_body_position};
+use super::ring::{PolynomialRing, RingEntry, eval_body_position_q, eval_body_q};
 
 /// Propriétés d'une masse-test lues par la détection de contact : rayon et GM (0 = inconnu). Elles ne changent
 /// aucune trajectoire (la masse-test n'a pas de gravité propre) ; le GM ne sert qu'au rayon de capture du filtre.
@@ -153,7 +153,7 @@ fn primary_view(
     p: &ParticleState,
 ) -> Option<PrimaryView> {
     let index = ctx.primary?;
-    let (pp, pv) = eval_body(&entry.poly, h, index);
+    let (pp, pv) = eval_body_q(entry, h, index);
     let rel = [p.x[0] - pp[0], p.x[1] - pp[1], p.x[2] - pp[2]];
     let shell = osculating_shell(
         ctx.gm_m3_per_s2[index],
@@ -189,17 +189,22 @@ pub(super) fn scan_encounters(
         .ok_or_else(|| SimError::Invalid("anneau : entrée absente".into()))?;
     let h = PolynomialRing::h_in(entry, t_rel_s, ctx.grid_origin_tdb_s);
     let primary = primary_view(ctx, entry, h, p);
+    let retained = super::pb::retention(ctx, entry, h, p);
     let mut scan = EncounterScan {
-        limit_s: f64::INFINITY,
+        limit_s: retained.dt_in_s,
         contact_body: None,
     };
     for j in 0..ctx.gm_m3_per_s2.len() {
+        // Le barycentre d'un système retenu est remplacé par ses membres (D118, § 5.1).
+        if super::pb::is_skipped(retained.skip, j) {
+            continue;
+        }
         if !is_candidate(ctx, entry, primary.as_ref(), j) {
             continue;
         }
         let (bp, bv) = match primary {
             Some(view) if view.index == j => (view.position_m, view.velocity_m_per_s),
-            _ => eval_body(&entry.poly, h, j),
+            _ => eval_body_q(entry, h, j),
         };
         candidates.push(Candidate {
             body: j,
@@ -221,6 +226,16 @@ pub(super) fn scan_encounters(
             scan.contact_body = Some(j);
         }
     }
+    if retained.mask != 0 {
+        scan.limit_s = scan.limit_s.min(super::pb::member_encounter_limit_s(
+            ctx,
+            retained.mask,
+            entry,
+            h,
+            p,
+            t_rel_s,
+        )?);
+    }
     Ok(scan)
 }
 
@@ -240,7 +255,7 @@ fn body_position(ctx: &StepContext, t_rel_s: f64, body: usize) -> Result<[f64; 3
         .entry(index)
         .ok_or_else(|| SimError::Invalid("anneau : entrée absente".into()))?;
     let h = PolynomialRing::h_in(entry, t_rel_s, ctx.grid_origin_tdb_s);
-    Ok(eval_body_position(&entry.poly, h.min(1.0), body))
+    Ok(eval_body_position_q(entry, h.min(1.0), body))
 }
 
 fn gap(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -412,7 +427,7 @@ fn body_state(
         .entry(index)
         .ok_or_else(|| SimError::Invalid("anneau : entrée absente".into()))?;
     let h = PolynomialRing::h_in(entry, t_rel_s, ctx.grid_origin_tdb_s);
-    Ok(eval_body(&entry.poly, h.min(1.0), body))
+    Ok(eval_body_q(entry, h.min(1.0), body))
 }
 
 /// Ajoute l'entrée si `(t_rel_s, body)` n'y est pas déjà (un même examen peut être demandé deux fois).

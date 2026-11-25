@@ -1,6 +1,6 @@
 # Modification et retrait d'un corps massif (lot P5b)
 
-_Version : 2026-11-04, décisions O-1 à O-5 et D55 reportées ; 2026-11-10, règle `dt_max` D61 (§ 6.3, § 10.1) ; 2026-11-23, révision D110 (§ 6.3 : état global seul, rejeu de `TOL-53`). Propriétaire : `astrophysicist`. Exigences : EF-16, EF-17, EF-20, CA-41, CA-42. Complète
+_Version : 2026-11-04, décisions O-1 à O-5 et D55 reportées ; 2026-11-10, règle `dt_max` D61 (§ 6.3, § 10.1) ; 2026-11-23, révision D110 (§ 6.3 : état global seul, rejeu de `TOL-53`) ; 2026-11-24, D118 (§ 6.3 : justification de D110 corrigée, plafond intérieur sous `R_PB`, cas 3 et 4 du rejeu précisés ; § 5.3 : 1PN sans primaire ; seconde passe : raccord C², `TOL-53` = erreur de pas sur le modèle du produit, erreur de modèle rapportée à part) ; 2026-11-25 (§ 6.3 : D119 cité, résultat officiel du rejeu de `TOL-53` au banc B0). Propriétaire : `astrophysicist`. Exigences : EF-16, EF-17, EF-20, CA-41, CA-42. Complète
 [modele-dynamique.md § Application des événements](modele-dynamique.md#application-des-événements) et
 [masses-tests-pas-decouples.md § 3](masses-tests-pas-decouples.md#3-points-de-synchronisation). Aucune valeur de ce
 fichier ne vient d'une publication nouvelle : les nombres sont des mesures du 2026-11-04 (§ 9), les constantes et
@@ -194,7 +194,7 @@ retrait du Soleil n'invalide donc aucun état stocké. Ce qui dépend du primair
 
 | Dépendance | Comportement sans primaire |
 |---|---|
-| Terme 1PN (massifs et masses-tests) | Coupé (`solar_1pn = false`) |
+| Terme 1PN (massifs et masses-tests) | Coupé (`solar_1pn = false`) dès que le primaire n'a plus de masse (retrait, ou GM nul dans un état modifié : primaire « absent » au sens de la règle `dt_max`). Coupure exacte : tous les termes du 1PN solaire sont proportionnels à `μ☉`, donc nuls à `μ☉ = 0` ; couper évite de lire un primaire qui n'existe plus. En E1.2, le 1PN planète–lune des sous-systèmes ([lunes-et-aplatissement.md § 3.6](lunes-et-aplatissement.md#36-1pn-de-la-planète)) **reste actif** : il ne dépend pas du Soleil |
 | Coquilles et limiteur de rencontre | **À changer** : tout corps de GM > 0 devient candidat. Le code actuel désactive le limiteur (§ 8, E2) |
 | Pas d'essai des masses-tests | `dt_essai` = 0,01 j (déjà en place, `DEFAULT_TRIAL_STEP_S`) |
 | `dt_max` | Terme des paires liées seul (§ 6.3) : 32 j avec la Terre–Lune nominale ; aucun reflet solaire à résoudre |
@@ -308,12 +308,21 @@ sous-système (planète au corps, lune). Les couples planète–lune internes en
 Jupiter–Io, qui imposerait 4 j (×8 sur le coût des masses-tests), n'y entre pas. Après une **dissolution** (ADR-0029 § 4), la
 planète et ses lunes sont des corps du global et entrent dans la règle (4 j possible : coût accepté par D110, mesuré en B0-6).
 
-Justification physique : vue d'une masse-test, l'effet d'un couple planète–lune est un quadripôle d'amplitude forcée
-`ξ(d) = (μ_m/μ_S) a⁵/d⁴` (même forme que ci-dessous). À 1 au de Jupiter, Io donne `ξ ≈ 1,3 × 10⁻⁶ m` et Callisto `≈ 2,7 × 10⁻³ m`
-(calcul) : l'erreur d'un pas qui ne résout pas leur période est bornée par cette amplitude, très en dessous du `ξ₀` = 10 m de la
-calibration. Au-delà de `R_PB`, la masse-test ne voit d'ailleurs que le barycentre ; en deçà, elle voit les membres, et les
-rencontres relèvent du limiteur (§ 2.5 de [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md#25-rencontres-proches--limiteur-de-rencontre-généralisé-obligatoire),
-membres candidats) : [lunes-et-aplatissement.md § 5.1](lunes-et-aplatissement.md#51-r_pb).
+Justification physique (**corrigée le 2026-11-24, D118**). Au-delà de `R_PB`, la masse-test ne voit que le barycentre : son champ
+est lisse et les couples internes n'ont aucun effet sur le pas ; l'erreur de modèle est bornée par `TOL-72`. **En deçà de `R_PB`**,
+elle voit les membres et leur quadripôle oscillant. La version du 2026-11-23 bornait l'erreur d'un pas non résolu par l'amplitude
+forcée `ξ(d) = (μ_m/μ_S) a⁵/d⁴` (Io `1,3 × 10⁻⁶ m`, Callisto `2,7 × 10⁻³ m` à 1 au) et la jugeait « très en dessous de `ξ₀` » :
+**c'était faux**. `ξ₀` n'est pas une borne d'erreur mais l'échelle du terme des paires, et ce terme, évalué à la distance réelle,
+exige déjà 16 j pour Callisto à 1 au et 2 j pour Io à 0,65 au. Une quadrature qui ne résout pas un forçage fait une erreur d'ordre
+`a_q dt` à chaque pas, sans lien avec `a_q/ω²`. Mesure du banc B0 : 351 m (Jupiter, 0,5 `R_PB`), 2 382 m (Saturne), 1 881 à 5 838 m
+(Soleil × 1,5 à × 2, masses-tests qui entrent sous `R_PB`). D110 reste donc vrai **pour le `dt_max` global** (aucun membre dans
+`S'`), et D118 le complète par un plafond intérieur `dt_in(d)`, appliqué par sous-pas aux seules masses-tests qui voient des
+membres, plus les membres comme candidats du limiteur de rencontre (§ 2.5 de [masses-tests-pas-decouples.md](masses-tests-pas-decouples.md#25-rencontres-proches--limiteur-de-rencontre-généralisé-obligatoire)).
+Seconde passe du 2026-11-24 (décision technique de l'orchestrateur, amendement d'ADR-0029 § 5 par l'architecte) : la vue des
+membres passe au barycentre seul par un **raccord C²** sur la couronne [`R_PB`, 1,25 `R_PB`], poids `w(d)` calculé à chaque nœud ;
+`dt_in` s'applique jusqu'à 1,25 `R_PB` et se calcule sur la plus petite distance atteignable pendant le sous-pas candidat ; le
+limiteur voit les membres de tout système retenu par ce calcul. Formule, valeurs et mesure du repliement :
+[lunes-et-aplatissement.md § 5.1](lunes-et-aplatissement.md#51-r_pb).
 
 Recalcul de `dt_max` : à chaque événement massif (inchangé) ; à un événement sur un **membre**, sur le nouvel état global (seul
 le GM du barycentre change) ; à chaque **dissolution** (événement de simulation), sur l'état global qui contient alors les lunes.
@@ -401,7 +410,8 @@ calibration ; seul `F(e)` y entre.
 - La distance réelle des masses-tests aux corps : la calibration vaut pour la population de mesure (ceinture, Kuiper,
   croiseuses de Mars de périhélie 1,3 à 1,6 au, donc à plus de 0,28 au de l'orbite terrestre). Une masse-test qui passe
   plus près d'une paire lourde, ou plus près du Soleil, ressent un forçage plus fort (`∝ d⁻⁴`) : **non mesuré**, hors du
-  domaine de `TOL-53`, qui exclut déjà les rencontres proches.
+  domaine de `TOL-53`, qui exclut déjà les rencontres proches. Exception en E1.2 : sous `R_PB` d'un sous-système, la distance
+  réelle est prise en compte par le plafond intérieur `dt_in(d)` (D118).
 - Les paires non hiérarchiques : aucun test de sphère de Hill. Un couple lié au sens de `ε` mais non isolé (cas extrêmes
   à corps géants) est compté quand même : excès de prudence, sans risque.
 - Au-delà de `e` ≈ 0,9, `F` est trop prudent pour une paire : Lune × 1000 (`e` = 0,92) reçoit 1/8 j alors que 1 j suffit
@@ -454,21 +464,91 @@ Calibration de `ξ₀` (mêmes balayages, `dt` imposé) :
 
 `TOL-53` vaut 40 m : `TOL-35` ramené de 100 à 20 ans en supposant une croissance en t².
 
-**Rejeu de `TOL-53` en B0 (D110, CA-90 à CA-99).** Même protocole que la mesure du 2026-11-10 (40 masses-tests : 20 ceinture,
-8 Kuiper, 12 croiseuses de Mars ; 8 phases `t_e = T0 + 137,3 j + k Δ` ; écart max à + 20 ans contre `dt_max` = 1 j, ou une
-référence ≤ `dt_règle`/4 si la règle donne moins de 1 j), sur la **scène E1.2** (global à 14 corps avec les barycentres de
-sous-systèmes, 12 lunes en sous-systèmes (D99, D112), J2 terrestre, 1PN), T0 = 2026-01-01. Cas :
+**Rejeu de `TOL-53` en B0 (D110, D118, CA-90 à CA-99).** Même protocole que la mesure du 2026-11-10 (40 masses-tests : 20 ceinture,
+8 Kuiper, 12 croiseuses de Mars ; 8 phases `t_e = T0 + 137,3 j + k Δ` ; écart max à + 20 ans), sur la **scène E1.2** (global à
+14 corps avec les barycentres de sous-systèmes, 12 lunes en sous-systèmes (D99, D112), J2 terrestre, 1PN), T0 = 2026-01-01.
+**`TOL-53` mesure l'erreur de pas, sur le modèle de force du produit** : la règle et la référence intègrent exactement le même
+modèle (raccord C² des membres, zonal, limiteur des membres, [lunes-et-aplatissement.md § 5.1](lunes-et-aplatissement.md#51-r_pb)) ;
+seul le pas diffère. La **règle** est `dt_max` (D61 sur l'état global, D110) **plus** le plafond intérieur `dt_in` (D118, jusqu'à
+1,25 `R_PB`). La **référence** plafonne chaque sous-pas à 1 j, ou au quart du plafond de la règle pour ce sous-pas (`dt_max`, ou
+`dt_in` s'il est plus court) quand celui-ci est sous 1 j. L'erreur du **modèle** (barycentre seul au-delà de `R_PB`, contre les
+membres toujours vus) n'est pas une erreur de pas : elle est rapportée à part, sans seuil, et publiée (**D119**, owner, 2026-11-24 ;
+ADR-0029 amendement 2 ; [precision-annoncee.md § 8](precision-annoncee.md#8-lunes-et-planètes-au-corps-e12)) ; la piste (b) qui la
+réduisait est mesurée et non retenue ([lunes-et-aplatissement.md § 5.3](lunes-et-aplatissement.md#53-piste-b--champ-lointain-quadripolaire-moyen-mesurée-non-retenue-d119)). Cas :
 
 1. Les 21 cas du tableau ci-dessus (témoin, retraits, Soleil, Mercure, Lune, Terre, Jupiter × 10), `dt_max` attendu identique à
    celui d'E1.1 (le global ne contient aucun membre) ; seuil 40 m.
 2. Événements sur un membre : Io × 10, Titan × 10, Charon retiré, Callisto × 0,1 : `dt_max` = 32 j attendu ; seuil 40 m.
-3. Masses-tests proches d'un système : 4 masses-tests synthétiques passant à 0,5 et 1,5 `R_PB` de Jupiter et de Saturne ;
-   seuil 40 m ; écart rapporté aussi contre une référence « membres toujours vus » (`TOL-72`).
-4. Après dissolution de Jupiter (Callisto portée à 1,02 `v_esc`) : `dt_max` de la règle consigné (4 j attendu) ; seuil 40 m ; coût
-   consigné (B0-6).
+3. Masses-tests proches d'un système : 4 masses-tests synthétiques, sans événement, une seule phase (`k` = 0). **État initial**, à
+   T0 dans l'état de la scène (repère barycentrique ICRF), pour le système `S` ∈ {Jupiter, Saturne} et `f` ∈ {0,5 ; 1,5} :
+   `d = f R_PB(S)` ; `ê = −r_B/|r_B|` (vers l'origine, donc vers le Soleil à mieux que 0,01 au) ;
+   `t̂ = (−ê_y, ê_x, 0)/|(−ê_y, ê_x, 0)|` ; `x₀ = r_B + d ê`, `v₀ = v_B + √(μ_S/d) t̂`. Ces masses-tests ne sont pas liées à la
+   planète (`d > R_H`) : celle à 0,5 `R_PB` de Jupiter passe ~8 % des 20 ans sous `R_PB` (calcul), puis s'éloigne. Seuil 40 m,
+   règle contre référence. Colonnes rapportées en plus, **informatives, sans seuil** : (a) convergence de la référence (1 j contre
+   0,25 j) ; (b) P-B contre « membres toujours vus » (`R_PB` infini), **les deux à `dt` imposé de 1 j** : c'est une différence de
+   modèle (bornée en accélération par `TOL-72`), pas une erreur de pas. Mesurée au `dt` de la règle, elle mélange modèle et
+   repliement (jouet du 2026-11-24 à 32 j : 177 m P-B, 197 m toujours vus).
+4. Après dissolution de Jupiter (Callisto portée à 1,02 `v_esc`) : seuil 40 m ; coût consigné (B0-6). **`dt_max` attendu = valeur
+   exacte de la règle D61 sur `S'` à chaque phase** (état global juste après la dissolution, Callisto comprise), calculée par une
+   implémentation indépendante, comme en § 10.1 ; pas une constante. Le couple Jupiter–Io donne 4 j (`D` = 4,24 j), mais Callisto
+   lancée à 1,02 `v_esc` part sur une orbite héliocentrique qui dépend de sa phase : non liée au Soleil si elle part dans le sens
+   du mouvement de Jupiter, très excentrique sinon (`e` = 0,96 à 0,99 à 5,2 au, périhélie de quelques rayons solaires), et le terme
+   du primaire (`A` ≈ 21 à 24 km > 1 km) donne alors 4 j, 1 j ou 0,5 j (calcul, angle de 240°, 255°, 270° par rapport au mouvement
+   de Jupiter), jusqu'à 0,25 j mesuré au banc. C'est la règle qui fait son travail : le reflet solaire d'un corps de la masse de
+   Callisto au périhélie a une échelle de temps de ~0,1 j.
 
-Pass : tous les cas ≤ 40 m, et `dt_max` des cas 1 et 2 égal aux valeurs attendues. Rapport : une ligne par cas (`dt_max`, pire
-écart, sous-pas par an et par masse-test).
+Pass : tous les cas ≤ 40 m, et `dt_max` des cas 1, 2 et 4 égal aux valeurs attendues. Rapport : une ligne par cas (`dt_max`, pire
+écart, sous-pas par an et par masse-test, part des sous-pas faits sous `dt_in`).
+
+**Résultat de développement du 2026-11-24 (avant D118, mesure non officielle).** Échec : Soleil retiré 67 m, × 1,5 1 881 m,
+× 1,75 5 838 m, × 2 1 591 m ; cas 3 : 351 m (Jupiter, 0,5 `R_PB`) et 2 382 m (Saturne, 0,5 `R_PB`). La même scène sans
+sous-systèmes, ou avec P-B qui ne montre jamais les membres, donne 0,43 m à Soleil × 1,5 : cause isolée, repliement du forçage des
+lunes sous `R_PB` (justification ci-dessus). Soleil retiré : mécanisme présumé identique (traversées de `R_PB` en ligne droite),
+**à confirmer** par le même témoin.
+
+**Après D118, avant le raccord (2026-11-24, mesure non officielle).** Rapport de physics-dev (`7795aa5`) : Soleil retiré 14,3 m,
+× 1,5 37,0 m, × 1,75 149 m, × 2 66,5 m ; cas 3 : 2,7 m (Jupiter) et 3,6 m (Saturne). Sonde de l'astrophysicist sur une copie hors
+dépôt de `438b2a7` (quatre calculs par phase, pire masse-test à + 20 ans, « vérité » = membres toujours vus au pas de la
+référence) :
+
+| Cas | Règle P-B contre référence P-B | Produit contre vérité | Référence P-B contre vérité (modèle seul) | Règle « toujours vus » contre vérité (pas seul) | Vérité 1 j contre 0,25 j |
+|---|---|---|---|---|---|
+| Témoin | 0,40 m | 27 m | 27 m | 0,08 m | 0,003 m |
+| Soleil × 1,5 | 37 m | 622 m | 604 m | 0,81 m | 0,011 m |
+| Soleil × 1,75 | 149 m | 515 m | 664 m | 1,73 m | 0,025 m |
+| Soleil × 2 | 66,5 m | 807 m | 809 m | 1,31 m | 0,097 m |
+
+Lecture : à modèle égal, l'erreur de pas est ≤ 1,73 m ; l'écart « règle P-B contre référence P-B » est le bruit de la bascule par
+sous-pas, que le raccord supprime ; l'écart du produit à la vérité est l'erreur du modèle « barycentre seul » au-delà de `R_PB`,
+dans sa borne de conception (`a_lim` = 10⁻¹³ m s⁻², soit jusqu'à ~2 × 10⁴ m en 20 ans par `½ a t²`) mais au-dessus des 40 m de
+`TOL-53`. Suite : raccord C² (D118), puis D119 (erreur de modèle publiée, piste (b) non retenue).
+
+**Résultat officiel, raccord C² (campagne B0 du 2026-11-25, commit `505303a`, machine de référence au repos,
+`measurements/b0/runs/official/b0-5-tol53.md`) : PASS sur les cas 1 à 4.** Règle contre référence, pire masse-test à + 20 ans ;
+dernière colonne : produit contre « membres toujours vus » au pas de la référence (information, sans seuil, D119) :
+
+| Cas | `dt_max` de la règle (j) | Pire écart (m) | Sous-pas par an et par masse-test | Produit contre vérité (m) | Ligne du rapport |
+|---|---|---|---|---|---|
+| Témoin | 32 | 0,395 | 14,3 | 27,3 | 10 |
+| Retraits : Mercure, Jupiter, Terre, Lune | 32 | 0,021 ; 0,542 ; 0,386 ; 0,391 | 14,3 | — | 11 à 14 |
+| Retrait du Soleil | 32 | 0,140 | 12,4 à 12,6 | — | 15 |
+| Jupiter × 10 | 32 | 0,602 | 14,3 | — | 16 |
+| Soleil × 0,75 / × 1,25 | 32 / 16 | 0,235 / 0,678 | 12,1 à 12,2 / 26,8 à 26,9 | — | 17, 18 |
+| Soleil × 1,5 | 8 | 0,637 | 49,9 à 50,6 | 367,4 | 19 |
+| Soleil × 1,75 | 4 ; 8 (selon la phase) | 1,334 | 56,6 à 94,1 | 793,9 | 20 |
+| Soleil × 2 | 4 | 1,727 | 97,0 à 97,4 | 806,1 | 21 |
+| Mercure × 100 / × 1000 | 16 / 8 | 0,127 / 0,006 | 23,8 / 45,7 | — | 22, 23 |
+| Lune × 10 / × 30 / × 81 | 16 / 8 ; 16 / 4 | 0,108 / **5,080** / 0,952 | 23,8 / 23,8 à 45,7 / 91,3 | — | 24 à 26 |
+| Terre × 2 | 8 | 1,294 | 45,7 | — | 27 |
+| Lune × 300 / × 1000 (référence 1/8, 1/4 j / 1/32 j) | 0,5 ; 1 / 0,125 | 0,050 / 0,068 | 365,2 à 730,5 / 2 922,0 | — | 28, 29 |
+| Cas 2 : Io × 10, Titan × 10, Charon retiré, Callisto × 0,1 | 32 | 0,734 ; 0,547 ; 0,552 ; 0,546 | 14,3 à 14,4 | — | 30 à 33 |
+| Cas 4 : dissolution de Jupiter, Callisto à 1,02 `v_esc` | 0,25 ; 0,5 ; 1 ; 4 (règle exacte sur `S'`, par phase) | 0,006 | 91,3 à 1 461,0 | — | 34 |
+| Cas 3 : Jupiter 0,5 / 1,5 `R_PB` | 32 | 0,192 / 0,091 (référence 1 j contre 0,25 j : 0,000 / 0,001) | 18,2 | 160,8 / 42,4 | 42, 43, 47 |
+| Cas 3 : Saturne 0,5 / 1,5 `R_PB` | 32 | 0,052 / 0,000 (0,000 / 0,000) | 18,2 | 198,1 / 104,5 | 44, 45, 47 |
+
+`dt_max` égal à la valeur attendue dans tous les cas (colonne « attendu » du rapport). Pire écart 5,080 m (Lune × 30) contre
+40 m : marge 7,9. Avant le raccord, Soleil × 1,5 / × 1,75 / × 2 et retrait du Soleil donnaient 37,0 / 149 / 66,5 / 14,3 m ; le
+raccord les ramène à 0,637 / 1,334 / 1,727 / 0,140 m. Soleil × 10 (hors domaine) n'est pas rejoué (l. 36 du rapport).
 
 ## 7. Prédicteurs IAS15
 
