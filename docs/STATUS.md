@@ -44,7 +44,7 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En attente owner
 
-- Poussée de `feat/e1.2-cadrage` (rien n'est poussé).
+- Rien.
 
 ## Suivis
 
