@@ -3,6 +3,8 @@
     python tools/data/cli.py bodies    [--root .] [--cache DIR]        data/bodies/bodies.json (en-tête header.440)
     python tools/data/cli.py ephemeris [--root .] [--cache DIR] [--first-year 1976 --last-year 2076]
                                                                        data/ephemeris/<année>.json (14 corps, journalier)
+    python tools/data/cli.py moons [--offline] [--sources PATH]        lot 0c : data/bodies/subsystems.json + data/ephemeris-subsystems/
+    python tools/data/cli.py moons-bodies | moons-ephemeris            l'un ou l'autre ; moons-check-b0 : ecart au banc B0
     python tools/data/cli.py testmasses [--min-interval-s 1.0] [--offline]
                                                                        jeu complet : data/testmasses/full.tmp/ puis full/ + manifeste
     python tools/data/cli.py testmasses --sample [--per-population 2] [--include 99942,101955,433,65803]
@@ -29,6 +31,7 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from data import bodies as bodies_mod  # type: ignore[no-redef]
+    from data import moonbodies, moonfold, moons, moonscheck, pck  # type: ignore[no-redef]
     from data import ephemeris as ephemeris_mod  # type: ignore[no-redef]
     from data import starformat, tmdataset, tmformat  # type: ignore[no-redef]
     from data import stars as stars_mod  # type: ignore[no-redef]
@@ -36,6 +39,7 @@ if __package__ in (None, ""):
     from data.horizons import Client  # type: ignore[no-redef]
 else:
     from . import bodies as bodies_mod
+    from . import moonbodies, moonfold, moons, moonscheck, pck
     from . import ephemeris as ephemeris_mod
     from . import starformat, tmdataset, tmformat
     from . import stars as stars_mod
@@ -43,8 +47,8 @@ else:
     from .horizons import Client
 
 
-def load_sources(root: Path) -> list[dict]:
-    return json.loads((root / "data" / "sources.json").read_text(encoding="utf-8"))
+def load_sources(root: Path, path: str | None = None) -> list[dict]:
+    return json.loads((Path(path) if path else root / "data" / "sources.json").read_text(encoding="utf-8"))
 
 
 def cmd_bodies(args: argparse.Namespace) -> int:
@@ -67,16 +71,70 @@ def cmd_ephemeris(args: argparse.Namespace) -> int:
     return 0
 
 
-SAMPLE_PER_POPULATION = 2
-SAMPLE_INCLUDE = "99942,101955,433,65803"
-
-
 class OfflineMiss(RuntimeError):
-    """`--offline` : la requête n'est pas dans le cache."""
+    """`--offline` : la requête (ou le fichier) n'est pas dans le cache."""
 
 
 def _offline(url: str) -> str:
     raise OfflineMiss(f"requête absente du cache (--offline) : {url[:200]}")
+
+
+def _moons_client(args: argparse.Namespace) -> Client:
+    cache = Path(args.cache)
+    return Client(cache_dir=cache / "horizons", min_interval_s=args.min_interval_s,
+                  **({"transport": _offline} if args.offline else {}))
+
+
+def _cached_text(fetch, cache: Path, offline: bool) -> tuple[str, str]:
+    if offline and not (cache.is_file() and cache.with_name(cache.name + ".date").is_file()):
+        raise OfflineMiss(f"fichier absent du cache (--offline) : {cache}")
+    return fetch(cache)
+
+
+def cmd_moons_bodies(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    cache = Path(args.cache)
+    header, header_date = _cached_text(bodies_mod.fetch_header, cache / "header.440", args.offline)
+    tpc, pck_date = _cached_text(pck.fetch_pck, cache / "pck00011.tpc", args.offline)
+    # a_f et dJ_n figés : états 500@b du 2026-01-01 (JD 2461041,5), relus dans le cache Horizons des 35 requêtes
+    epoch_states = moons.states_at(_moons_client(args), moonfold.EPOCH_JD_TDB, args.first_year, args.last_year)
+    document = moonbodies.build_document(bodies_mod.parse_header(header), pck.parse_variables(tpc),
+                                         load_sources(root, args.sources), header_date, pck_date, epoch_states)
+    path = root / moonbodies.BODIES_PATH
+    moonbodies.write_document(document, path)
+    moons.update_manifest_inputs(root / moons.OUT_DIR / moons.MANIFEST_NAME, moons.input_hashes(root, Path(args.cache)))
+    print(f"{path} : {len(document['bodies'])} corps, header.440 du {header_date}, pck00011.tpc du {pck_date}")
+    return 0
+
+
+def cmd_moons_ephemeris(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    client = _moons_client(args)
+    source_id = bodies_mod.resolve_source(load_sources(root, args.sources), bodies_mod.KEY_STATES)
+    header, _ = _cached_text(bodies_mod.fetch_header, Path(args.cache) / "header.440", args.offline)
+    mars_gm = bodies_mod.to_si(bodies_mod.parse_header(header)["GM4"])
+    manifest = moons.build_all(client, root / moons.OUT_DIR, source_id, mars_gm, args.first_year, args.last_year,
+                               inputs=moons.input_hashes(root, Path(args.cache)))
+    print(f"{len(manifest['files_sha256'])} fichiers et manifeste dans {root / moons.OUT_DIR}, "
+          f"{client.network_requests} requêtes réseau")
+    return 0
+
+
+def cmd_moons(args: argparse.Namespace) -> int:
+    return cmd_moons_bodies(args) or cmd_moons_ephemeris(args)
+
+
+def cmd_moons_check_b0(args: argparse.Namespace) -> int:
+    report = moonscheck.run(_moons_client(args), Path(args.b0), args.first_year, args.last_year)
+    for hid, entry in report["bodies"].items():
+        print(f"{hid:>4} : {entry['epochs']} époque(s), position {entry['max_position_m']:.3e} m, "
+              f"vitesse {entry['max_velocity_m_per_s']:.3e} m/s")
+    print(f"écart maximal : position {report['max_position_m']:.3e} m, vitesse {report['max_velocity_m_per_s']:.3e} m/s")
+    return 0
+
+
+SAMPLE_PER_POPULATION = 2
+SAMPLE_INCLUDE = "99942,101955,433,65803"
 
 
 def cmd_testmasses(args: argparse.Namespace) -> int:
@@ -208,6 +266,20 @@ def main(argv: list[str] | None = None) -> int:
     eph.add_argument("--last-year", type=int, default=ephemeris_mod.LAST_YEAR)
     eph.add_argument("--min-interval-s", type=float, default=1.0)
     eph.set_defaults(run=cmd_ephemeris)
+    mo = argparse.ArgumentParser(add_help=False)
+    mo.add_argument("--root", default=".")
+    mo.add_argument("--cache", default="target/data-cache")
+    mo.add_argument("--offline", action="store_true", help="aucune requête réseau : tout vient du cache")
+    mo.add_argument("--sources", default=None, help="data/sources.json de remplacement (clés des lots E1.2 à ajouter)")
+    mo.add_argument("--first-year", type=int, default=ephemeris_mod.FIRST_YEAR)
+    mo.add_argument("--last-year", type=int, default=ephemeris_mod.LAST_YEAR)
+    mo.add_argument("--min-interval-s", type=float, default=1.0)
+    sub.add_parser("moons", parents=[mo]).set_defaults(run=cmd_moons)
+    sub.add_parser("moons-bodies", parents=[mo]).set_defaults(run=cmd_moons_bodies)
+    sub.add_parser("moons-ephemeris", parents=[mo]).set_defaults(run=cmd_moons_ephemeris)
+    cb = sub.add_parser("moons-check-b0", parents=[mo])
+    cb.add_argument("--b0", default="measurements/b0/data/horizons-500b.json")
+    cb.set_defaults(run=cmd_moons_check_b0)
     tm = sub.add_parser("testmasses", parents=[common])
     tm.add_argument("--sample", action="store_true", help="échantillon versionné de data/testmasses/ (18 objets)")
     tm.add_argument("--per-population", type=int, default=None, help=f"avec --sample : N par population ({SAMPLE_PER_POPULATION})")

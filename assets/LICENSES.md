@@ -93,6 +93,24 @@ resizing, BC7 sRGB encoding with mips (project encoder `tools/textures/bc7_mode6
 |---|---|---|
 | `data/ephemeris/*.json` | Yearly daily state vectors of the massive bodies, 1976 to 2076 (101 files) | JPL SSD data, no usage condition stated |
 
+## Moon subsystems (`data/ephemeris-subsystems/`, `data/bodies/subsystems.json`, lot 0c of E1.2)
+
+- **Origin**: NASA/JPL Solar System Dynamics, Horizons System API, https://ssd.jpl.nasa.gov/api/horizons.api (API v1.2),
+  extracted 2026-11-25, `CENTER='500@b'` per system (satellite ephemerides JUP365, SAT441, URA184 merged, NEP098, PLU060,
+  MAR099 as declared by Horizons); constants from NAIF satellite ephemeris comments and `pck00011.tpc`
+  (https://naif.jpl.nasa.gov/pub/naif/generic_kernels/), see `data/sources.json` ids 23 to 29.
+- **Licence**: NAIF/JPL data (US government), no usage condition displayed. No formal licence.
+- **Modifications**: daily state vectors 1976 to 2076 of 18 bodies (5 planets, 12 moons: relative to the centroid of the simulated
+  system, folded moons merged into the effective planet, docs/physics/lunes-et-aplatissement.md § 4.1; Mars: raw offset
+  from its barycentre 4); km and km/s × 1000 (m, m/s).
+  Regenerable with `python tools/data/cli.py moons --offline` from the cache.
+- **Not verified**: legal status outside the United States.
+
+| File | Content | Licence |
+|---|---|---|
+| `data/ephemeris-subsystems/*.json` | Yearly daily state vectors of the moon subsystems (relative to each system centroid) and Mars (offset from barycentre 4), 1976 to 2076 (101 files + `manifest.json`) | JPL SSD / NAIF data, no usage condition stated |
+| `data/bodies/subsystems.json` | GM, radii, J2/J4, poles of the 18 subsystem bodies; Earth, Moon, Mercury and Venus blocks (Mercury J2 from MESSENGER HgM008, Venus J2 from Magellan MGNP180U, PDS Geosciences; `data/sources.json` ids 30, 31); frozen `a_f` and ΔJ of folded moons | JPL / NAIF / PDS data, no usage condition stated |
+
 ## Test masses (`data/testmasses/`)
 
 - **Origin**: NASA/JPL Solar System Dynamics: SBDB Query API https://ssd-api.jpl.nasa.gov/sbdb_query.api (selection, queried

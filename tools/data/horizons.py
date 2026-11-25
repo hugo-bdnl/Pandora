@@ -76,17 +76,21 @@ def jd_to_tdb_s(jd_tdb: float) -> float:
     return (jd_tdb - J2000_JD) * SECONDS_PER_DAY
 
 
-def request_url(command: str, **time_params: str) -> str:
+def request_url(command: str, centre: str = "", **time_params: str) -> str:
+    """URL de requête ; `centre` (ex. « 500@5 ») remplace `CENTER` (défaut : « 500@0 », URL inchangée donc cache valide)."""
     params = dict(BASE_PARAMS)
     params["COMMAND"] = f"'{command}'"
+    if centre:
+        params["CENTER"] = f"'{centre}'"
     for key, value in time_params.items():
         params[key] = f"'{value}'"
     return API_URL + "?" + urllib.parse.urlencode(params)
 
 
-def url_for_range(command: str, first_jd: float, last_jd: float, step: str = "1 d") -> str:
+def url_for_range(command: str, first_jd: float, last_jd: float, step: str = "1 d", centre: str = "") -> str:
     return request_url(
         command,
+        centre,
         START_TIME=f"JD {first_jd:.1f}",
         STOP_TIME=f"JD {last_jd:.1f}",
         STEP_SIZE=step,
@@ -105,6 +109,15 @@ def url_for_list(command: str, jds: list[float]) -> str:
 
 
 _SOURCE = re.compile(r"Target body name:\s*(.*?)\s*\{source:\s*([^}]*)\}")
+_CENTRE = re.compile(r"Center body name:\s*(.*?)\s*\{source:\s*([^}]*)\}")
+
+
+def parse_centre(result: str) -> tuple[str, str]:
+    """Nom du centre et source déclarée par Horizons pour ce centre (« Center body name: ... {source: ...} »)."""
+    match = _CENTRE.search(result)
+    if match is None:
+        raise HorizonsError("ligne « Center body name ... {source: ...} » absente")
+    return match.group(1), match.group(2)
 
 
 def parse_result(result: str) -> tuple[str, str, tuple[Row, ...]]:
