@@ -1,16 +1,16 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-25 (2a prêt à fusionner ; banc B0 : correctifs de revue faits, campagne officielle finale à lancer)_
+_Mis à jour : 2026-11-25 (B0 passé, D120 et D121 ; lots 2a et 0d prêts à fusionner)_
 
 ## Phase
 
 **E1.2 : lunes, aplatissement, ombres et éclipses**, en conception. Branche : `feat/e1.2-cadrage`. Cadrage fait le
 2026-11-23 : `docs/00-cadrage/perimetre.md` § E1.2 (lots 0 à 4, clôture C0 à C7), exigences EF-02, EF-04, EF-04b,
 EF-45, EF-46, ENF-06 (`exigences.md`), succès S1.5 (`vision.md`), risques R12, R27 à R31. Architecture : ADR-0029
-(lunes en sous-systèmes planétocentriques), acceptée sous condition du banc B0 (D109). E1.1 close (D98, `aea07f0`,
+(lunes en sous-systèmes planétocentriques), acceptée sans condition après le banc B0 (D120). E1.1 close (D98, `aea07f0`,
 release `e1.1`). Spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (68 CA, acceptée). Physique :
 `docs/physics/lunes-et-aplatissement.md`, `ombres-eclipses.md`, TOL-60 à TOL-79. Décisions owner :
-`docs/00-cadrage/decisions-owner.md` (D119 dernière).
+`docs/00-cadrage/decisions-owner.md` (D121 dernière).
 
 ## Cap
 
@@ -33,25 +33,18 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 ## En cours
 
 - **2a** ombres Terre–Lune : terminé et squashé (`aaba45e`, branche `feat/e1.2-lot2a`), barrière verte ; en attente de fusion.
-- **0d** banc B0 (branche `feat/e1.2-0d`, worktree `.claude/worktrees/agent-aeaf15a6640851620`, dernier `505303a`) :
-  raccord C², TOL-53 PASS, D119, TOL-72 instantané PASS. Optimisation du débit (`5e00f29`, 1,18 an/s à 1 fil),
-  revue `reviewer` (0/4/7) et `astrophysicist` faites ; correctifs `5efc416`, `f8ff7e4`, `505303a` (anneaux partagés
-  sans copie, B0-5 calibré avec dispersion), hachages B0-4 inchangés. Dernière campagne officielle (`b3a6edf`, à
-  `5efc416`) : tout PASS sauf B0-5 à 6 fils ×1,207 ; en dev à `505303a` : ×1,09 à ×1,14. **Reprise** : (1) campagne
-  officielle finale `pandora-b0 all` (~17 min, PC au repos, arbre propre : mettre de côté `.claude/agent-memory/
-  astrophysicist/MEMORY.md`, une seule commande) ; (2) `astrophysicist` met ses docs aux chiffres officiels (liste
-  de sa revue : B0-1 accepté, Obéron/Puck, TOL-66/69/72, § 6.3, precision-annoncee) et README de `measurements/b0/`
-  à jour ; (3) verdicts D109 (oui, recommandé) et D112 (Miranda gardée, recommandé) + B0-7 à la cadence de l'hôte à
-  l'owner ; (4) rapatrier D116 à D119 sur la branche, barrière, squash.
+- **0d** banc B0 : terminé et squashé (`30a22ea`, branche `feat/e1.2-0d`, contient `feat/e1.2-0a`), campagne
+  officielle tout PASS, verdict owner D120 (ADR-0029 acceptée) et D121 (Miranda gardée) ; en attente de fusion.
+  Historique d'avant squash : tag local `lot0d-avant-squash`.
 ## Prochains lots
 
-- Lot 0 : relevé agents automatique (CA-07, D89) ; banc B0 d'ADR-0029 ; données des lunes (Horizons `500@b`).
-  En parallèle (D114) : lot 2a-2b, ombres Terre–Lune et Saturne–anneaux (`render-dev`).
-- Lots 1 à 4 : chaîne physique, chaîne de rendu (en parallèle), interface, recette.
+- Lot 0c : données des 12 lunes (Horizons `500@b`), débloqué par D120 ; puis lots 1 (chaîne physique, 1d reprend
+  le prototype B0 et ses suivis) et 2b à 2e (rendu, en parallèle), 3 (interface), 4 (recette).
+- Lot 2b : ombres Saturne–anneaux (`render-dev`, D114).
 
 ## En attente owner
 
-Rien.
+- Feu vert de fusion des lots 2a (`feat/e1.2-lot2a`) et 0d (`feat/e1.2-0d`).
 
 ## Suivis
 
