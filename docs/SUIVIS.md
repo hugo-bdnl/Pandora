@@ -3,6 +3,10 @@
 _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. Tenu à jour avec `STATUS.md`._
 
 ## Par lot à venir
+- CA-99 (revue close, `f70b3b6`) → lot 1a/1b : J2, `R_ref`, pôle et forme de Mercure et Vénus (constantes.md) absents des données de 0c ; table des `a_f` figés au 2026-01-01 (Thébé exclue) à charger ; raccord C² du J2 à `R_app` (aussi pour les corps massifs) au lot 1b.
+- CA-99 → lot 2a (déjà fusionné) : assombrissement centre-bord Pierce & Slaughter 1977 (0,29462 / 0,98032 / −0,27494) à reporter dans `photometry.rs:61`, `shadow.part.wgsl` (`SH_A*`, `SH_TOTAL` 0,405350), `sphere.wgsl:202`, tests `shadows/disc.rs:267` et `shadows/tests.rs:394` ; rejouer TOL-70 et TOL-76 (`render-dev`).
+- CA-99 → 4b : TOL-64 marge 1,04 seulement aux contacts U2/U3 (écart transverse) ; Callisto contrôlée en 2037 (banc jusqu'au 2037-06-14) ; TOL-79 à mesurer en 1c (CA-115) ; `T_aer` calé avant l'ouverture de 4d (TOL-76).
+- Lot 0c : grille des sous-systèmes en JSON (83 Mo, ~40 Mo compressés dans l'historique) ; fusion avec `bodies.json` / `data/ephemeris/` et identifiants d'objet (planètes 5 à 10, lunes 14 à 25) à trancher au lot 1a.
 
 - U2 (ui-dev) : clés i18n P4, P5a et P7 à enregistrer ; notice des dates refusées avant 1972 ; `Rewind` vers
   ]date présentée ; instant du monde] ; panneau d'objet vide une image sous verrou ; `world-out-of-range` avec la borne
