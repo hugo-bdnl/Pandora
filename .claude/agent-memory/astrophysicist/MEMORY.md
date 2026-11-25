@@ -25,3 +25,4 @@
 - [B0 TOL-53 analysis](project_b0_tol53_analysis.md) — 2026-11-24 aliasing inside R_PB (my A(d) bound wrong), option B inner dt, dissolution dt OK, oracle flat
 - [E1.2 physics written](project_e12_physics_written.md) — 2026-11-23 TOL-60..79, moon figure+planet 1PN (Io 9 km/10 yr), URA182 J2, Miranda Q1, open sources
 - [B0 official docs](project_b0_official_docs.md) — 2026-11-25 505303a all PASS; Oberon=Puck hypothesis, PRS23 frame B0-1, TOL-72 margin 1.05, sats/elem a
+- [CA-99 review closure](project_ca99_review_closure.md) — 2026-11-25 f70b3b6: Callisto 2037 events, PS77 limb darkening, Mercury/Venus J2, a_f frozen, contact S

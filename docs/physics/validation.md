@@ -170,7 +170,9 @@ par corps pour toute la plage (`START_TIME=JD 2442778.5`, `STOP_TIME=JD 2479668.
 - **Interdit** : prendre l'état d'une planète ou d'une lune en `'500@0'` (`799@0`, `899@0` viennent de DE442 : 1 141 à 2 346 km
   et 336 à 540 km d'écart au barycentre DE441 entre 2026 et 2036, [lunes § 4.1](lunes-et-aplatissement.md#41-construction-par-système-s-à-chaque-époque-de-la-grille)).
 - Stockage dans les fichiers par année : barycentres (inchangés), puis par système la planète effective et les membres (`ρ_k`
-  déjà centrés, § 4.1 du modèle) ; les repliées ne sont pas stockées. Taille ajoutée : 17 corps (5 planètes, 12 lunes) × 6 f64 par jour, ~0,30 Mo par an
+  déjà centrés, § 4.1 du modèle) ; les repliées ne sont pas stockées : leur GM entre dans `μ_P'`, leur état dans `w_P'` à chaque
+  époque, et leurs `a_f`, `ΔJ_n` sont des **constantes figées sur les états du 2026-01-01** (décision de l'orchestrateur, revue CA-99 ;
+  valeurs et contrôle du build : [constantes.md](constantes.md#lunes-repliées--a_f-et-δj_n-figés-états-du-2026-01-01)), quel que soit le T0. Taille ajoutée : 17 corps (5 planètes, 12 lunes) × 6 f64 par jour, ~0,30 Mo par an
   en binaire (calcul).
 - En-tête des fichiers et des fixtures : requête, date d'extraction, source déclarée **par corps et par centre**, liste des
   repliées et GM utilisés (ADR-0004, EF-01, ENF-12).
@@ -191,7 +193,9 @@ par corps pour toute la plage (`START_TIME=JD 2442778.5`, `STOP_TIME=JD 2479668.
 Liste et T0 : [ombres-eclipses.md § 5](ombres-eclipses.md#5-événements-de-contrôle-d103-ef-04-2-ca-104). Méthode : un seul module de
 détection, appliqué à deux trajectoires : (1) Pandora depuis T0 ; (2) Horizons, vecteurs `500@b` et barycentres DE441, pas de
 1 min autour de chaque événement (fixture `tests/fixtures/horizons/`, ~30 h de données par événement), interpolés de la même
-façon. Racine par bissection sur la fonction géométrique (distance de l'axe de l'ombre au limbe), à 0,1 s. Temps de lumière du
+façon. Racine par bissection sur la fonction géométrique (distance de l'axe de l'ombre au limbe), à 0,1 s. Les deux premiers transits
+d'ombre de Callisto de paramètre d'impact ≤ 0,95 tombent en 2037 (2037-05-27 et 2037-06-12/13, [ombres § 5.1](ombres-eclipses.md#51-transits-galiléens--instants-attendus-et-saison-de-callisto-revue-ca-99-2026-11-25)) :
+l'intégration depuis T0 = 2026-01-01 va jusqu'au 2037-06-14 (T0 + 11,45 ans). Temps de lumière du
 § 2 d'ombres-eclipses.md dans les deux cas. Seuils `TOL-64`, `TOL-65`. Contrôle de l'algorithme : éclipses de 2026 contre NASA,
 `TOL-75`.
 

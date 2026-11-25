@@ -1,6 +1,6 @@
 # Ombres et éclipses (EF-04b, D101, D104, D106)
 
-_Version : 2026-11-23. Propriétaire : `astrophysicist`. Fidélité « M2 + Lune cuivrée » (D101). Tolérances : `TOL-64`, `TOL-65`,
+_Version : 2026-11-23 ; 2026-11-25 (revue CA-99 : assombrissement centre-bord sourcé, § 1.2 ; Callisto, § 5). Propriétaire : `astrophysicist`. Fidélité « M2 + Lune cuivrée » (D101). Tolérances : `TOL-64`, `TOL-65`,
 `TOL-70`, `TOL-71`, `TOL-75` à `TOL-78` ([tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12)). Dynamique et formes :
 [lunes-et-aplatissement.md](lunes-et-aplatissement.md). Le rendu (GPU, échantillonnage) appartient à render-dev ; ce fichier fixe la
 grandeur physique à approcher et sa référence._
@@ -24,12 +24,32 @@ $$F(\mathbf x,t)=\frac{\displaystyle\int_{\rm disque} I(\mu(\mathbf s))\;V(\math
 
 ### 1.2 Assombrissement centre-bord
 
-Loi polynomiale `I(μ)/I(1) = a₀ + a₁ μ + a₂ μ²`, à 550 nm : `a₀ = 0,30`, `a₁ = 0,93`, `a₂ = −0,23` (Cox 2000, *Allen's Astrophysical
-Quantities*, 4ᵉ éd., Springer ; valeurs lues dans une source secondaire, Wikipédia « Limb darkening », consultée le 2026-11-23 :
-**source primaire à vérifier**). Contrôle : intensité moyenne du disque `2 (a₀/2 + a₁/3 + a₂/4) = 0,805` de l'intensité centrale
-(valeur citée par la même page). Loi grise (même loi pour R, G, B) : `[proposition astrophysicist]`. Lois par longueur d'onde :
-Neckel & Labs 1994, Solar Physics 153:91, doi:10.1007/BF00712494, polynômes d'ordre 5 de 303 à 1099 nm (référence vérifiée,
-**coefficients non relus**) ; à adopter si render-dev veut une pénombre colorée.
+Loi polynomiale `I(μ)/I(1) = a₀ + a₁ μ + a₂ μ²` : **`a₀ = 0,29462`, `a₁ = 0,98032`, `a₂ = −0,27494`** à λ = 552,200 nm
+(Pierce, A. K., Slaughter, C. D. 1977, « Solar Limb Darkening. I: λλ(3033-7297) », Solar Physics 51:25-41,
+doi:10.1007/BF00240442, éq. 10 et Table III, ligne 5522,00 Å, relues sur le scan ADS le 2026-11-25 ; [constantes.md](constantes.md#photométrie-du-rendu-r2)).
+Contrôles : `a₀ + a₁ + a₂ = 1,00000` ; intensité moyenne du disque `2 (a₀/2 + a₁/3 + a₂/4) = 0,81070` de l'intensité centrale.
+Domaine : les auteurs jugent leurs polynômes d'ordre 5 (Table IV) fiables jusqu'à `μ = 0,1` ; le quadratique a des résidus
+systématiques en `μ` (leur Fig. 6). Écart du quadratique au polynôme d'ordre 5 de la même ligne (`A`…`F` = 0,24092 ; 1,61047 ;
+−2,79815 ; 4,46819 ; −3,75831 ; 1,23687) : ≤ 0,012 de `I(1)` pour `μ ≥ 0,1`, 0,054 au bord (`μ = 0`) ; effet sur `F` : ≤ 9,1 × 10⁻⁴
+(annulaire centrale, forme fermée). Le quadratique est retenu pour sa forme fermée (référence de `TOL-70`). Loi grise (même loi
+pour R, G, B) : `[proposition astrophysicist]`. Lois par longueur d'onde : Pierce & Slaughter 1977 (Tables III et IV, 303 à
+730 nm) ou Neckel & Labs 1994, Solar Physics 153:91, doi:10.1007/BF00712494 (polynômes d'ordre 5, 303 à 1 099 nm ; **coefficients
+non relus**, article inaccessible le 2026-11-25) ; à adopter si render-dev veut une pénombre colorée.
+
+**Changement du 2026-11-25 (revue CA-99) et effet.** Les coefficients précédents (0,30 / 0,93 / −0,23, attribués à Cox 2000,
+*Allen's Astrophysical Quantities*, lus sur Wikipédia, **jamais vérifiés**) sont remplacés. Calcul (script de session `limb.py`) :
+profil `|ΔI/I(1)|` ≤ 0,0087 (maximum en `μ` = 0,56) ; intensité moyenne du disque 0,80500 → 0,81070 (+ 0,71 %) ; fraction reçue
+`F` : `|ΔF|` ≤ 1,6 × 10⁻³ (maximum en éclipse annulaire centrale, rayon apparent de l'occultant ~0,6 R☉ ; 1,4 × 10⁻³ à 0,5 R☉,
+≤ 8 × 10⁻⁴ pour un occultant de 0,9 à 1,2 R☉, cas Lune–Soleil). Conséquences : (1) `TOL-70` (a) et (b) comparent le modèle à une
+référence **avec la même loi** : ils ne dépendent pas de la valeur des coefficients, **à condition** que le modèle CPU, le shader et
+la référence utilisent les mêmes ; un mélange ancien/nouveau échoue (`1,6 × 10⁻³` > `10⁻⁴`).
+(2) Le lot 2a (fusionné) lit la constante `SUN_LIMB_DARKENING` de `crates/render/src/photometry.rs` côté CPU (`shadows/disc.rs`,
+`shadows/umbra.rs`, donc aussi le profil de la Lune cuivrée) ; les valeurs sont **écrites en dur** ailleurs, à changer ensemble :
+`shaders/shadows/shadow.part.wgsl` (`SH_A0`, `SH_A1`, `SH_A2` **et `SH_TOTAL`** = `a₀/2 + a₁/3 + a₂/4`, de 0,4025 à 0,405350),
+`shaders/planet/sphere.wgsl` (luminance du disque solaire), et deux tests qui figent l'ancienne loi (`shadows/disc.rs:267`,
+`0,805` à 10⁻³ près : échouerait de 5,7 × 10⁻³ ; `shadows/tests.rs:394`, `0,4025` à 10⁻¹² près) ; corriger aussi le commentaire de
+source de `photometry.rs`. Puis rejouer `TOL-70` et `TOL-76`. Effet visible : nul (≤ 0,9 % sur le disque, ≤ 0,16 % sur la
+fraction reçue) ; si la luminance du disque est normalisée par l'intensité moyenne, le centre baisse de 0,7 %.
 
 Forme fermée pour un occultant circulaire centré sur le disque (éclipse annulaire centrale, rayon apparent `ρ_o < 1` en rayons
 solaires) : flux masqué `∫₀^{ρ_o} I 2πρ dρ = 2π [a₀μ²/2 + a₁μ³/3 + a₂μ⁴/4]_{μ_o}^{1}`, `μ_o = √(1 − ρ_o²)`, sur le total
@@ -103,6 +123,11 @@ atmosphere », JQSRT 112(10):1609-1621, doi:10.1016/j.jqsrt.2011.03.017 (référ
 3. Validation : `TOL-76` (profil rendu contre profil de référence) ; critère produit d'EF-04b (5) (R > G > B, luminance > 0) vérifié
    sur la capture (b).
 
+**Calage de `T_aer`** (à faire ; astrophysicist ; **avant l'ouverture du lot 4d**, protocole et critère dans
+[tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12), paragraphe « Calage de `T_aer` ») : valeur, source et
+degré de Danjon visé seront consignés ici et dans [constantes.md § Photométrie](constantes.md#photométrie-du-rendu-r2). Valeur
+livrée par le lot 2a en attendant : `AEROSOL_TRANSMISSION` = 1,0 (atmosphère claire, non calée).
+
 **Ombre de la Lune dans l'atmosphère terrestre** (EF-04b (6)) : la diffusion simple de l'atmosphère de rendu est pondérée par `F`
 évaluée au point de diffusion (pas seulement au sol) ; l'ombre de la Lune assombrit donc la colonne d'air. Diffusion multiple dans
 l'ombre (lumière venant de l'air éclairé hors de l'ombre) : approximation de [HIL20], erreur non chiffrée, consignée.
@@ -136,9 +161,51 @@ référence de `TOL-64`.
 |---|---|---|
 | Éclipse totale de Lune du 2036-02-11 | Maximum (distance minimale de la Lune à l'axe de l'ombre, temps de lumière § 2) et contacts U1 à U4 avec l'ombre agrandie (§ 1.3) | NASA « Lunar Eclipses 2031-2040 » : maximum 22:13:06 TD, totale, magnitude 1,299, totalité 1 h 14 min |
 | Éclipse totale de Soleil du 2035-09-02 | Maximum (distance minimale de l'axe de l'ombre de la Lune au centre de la Terre) | NASA « Solar Eclipses 2031-2040 » : 01:56:46 TD, totale, magnitude 1,032 |
-| Transits d'ombre galiléens | Pour Io, Europe, Ganymède, Callisto : les deux premières entrées et sorties de l'ombre (axe de l'ombre sur le limbe de l'ellipsoïde de Jupiter) après 2036-01-01 00:00 TDB ; si l'ombre de Callisto manque Jupiter (hors saison), entrée et sortie de Callisto dans l'ombre de Jupiter | Aucun (calcul Horizons, méthode de `io_shadow.py`) |
+| Transits d'ombre galiléens | Io, Europe, Ganymède : les deux premières entrées et sorties de l'ombre (axe de l'ombre sur le limbe de l'ellipsoïde de Jupiter) après 2036-01-01 00:00 TDB. **Callisto** : les deux premières entrées et sorties après 2037-05-15 00:00 TDB (T0 + 11,4 ans), seule exception à « T0 + 10 ans » (§ 5.1) | Aucun (calcul Horizons, méthode de `io_shadow.py`) |
 
-Seuils : `TOL-64` (±60 s), `TOL-65` (±120 s). Second T0 facultatif : 1976-01-01 (éclipses de Lune du 1986-04-24 et du 1986-10-17 ;
+Seuils : `TOL-64` (±60 s), `TOL-65` (±120 s).
+
+### 5.1 Transits galiléens : instants attendus et saison de Callisto (revue CA-99, 2026-11-25)
+
+**Callisto n'a aucun événement en 2036.** En 2036, le Soleil est à 3,12° → 2,56° de l'équateur de Jupiter (latitude jovicentrique
+du Soleil, pôle IAU de Jupiter) : l'ombre de Callisto passe au mieux à 1,31 `R_eq` du centre de Jupiter (métrique aplatie, axe
+polaire étiré par `R_eq/R_pol`), et Callisto passe au mieux à 1,25 `R_eq` de l'axe de l'ombre de Jupiter : ni transit d'ombre ni
+éclipse de Callisto. Le repli « Callisto dans l'ombre de Jupiter » de la version du 2026-11-23 était donc vide aussi. Saison
+suivante (balayage 2036-01-01 à 2038-12-31, pas de 2 h, script de session `callisto_scan.py`, vecteurs Horizons `500@599`,
+Callisto `jup365_merged`, Soleil DE441 corrigé du temps de lumière) : premières éclipses de Callisto par Jupiter le 2037-03-29
+(rasante, 0,988 `R_eq`), premiers transits d'ombre le 2037-05-10 (rasant, 0,973 `R_eq`, Soleil à 2,16° de l'équateur) ; la saison
+dure jusqu'au-delà de fin 2038 (Soleil dans le plan de l'équateur le 2038-10-28).
+
+**Règle retenue pour Callisto** : deux premiers transits d'ombre de **paramètre d'impact ≤ 0,95** (`d_min/R_eq`, métrique
+aplatie) après 2037-05-15 00:00 TDB ; le transit rasant du 2037-05-10 est exclu, ses contacts sont trop sensibles à l'écart
+transverse (facteur `b/√(1 − b²)` = 4,1, ci-dessous) et à la définition du limbe. À T0 + 10 ans, Callisto est contrôlée en
+position par `TOL-63` (exigence 950 km).
+
+Instants de référence Horizons (méthode de `io_shadow.py` : axe de l'ombre contre l'ellipsoïde 71 492 / 66 854 km, Soleil corrigé
+du temps de lumière, pas de 1 min ; **le banc les recalcule** à 0,1 s par la méthode de [validation.md](validation.md#événements-de-contrôle-d103-ca-104)) :
+
+| Lune | Entrée (TDB) | Milieu | Sortie | Paramètre d'impact `b` (aplati) | `S = b/√(1 − b²)` |
+|---|---|---|---|---|---|
+| Io | 2036-01-01 17:29 | 18:33 | 19:38 | 0,35 | 0,37 |
+| Io | 2036-01-03 11:58 | 13:02 | 14:07 | 0,35 | 0,37 |
+| Europe | 2036-01-02 15:24 | 16:40 | 17:55 | 0,47 | 0,53 |
+| Europe | 2036-01-06 04:42 | 05:57 | 07:13 | 0,47 | 0,53 |
+| Ganymède | 2036-01-02 17:49 | 18:35 | 19:20 | 0,91 | 2,2 |
+| Ganymède | 2036-01-09 21:50 | 22:35 | 23:21 | 0,91 | 2,2 |
+| Callisto | 2037-05-27 04:20 | 05:23 | 06:27 | 0,93 | 2,6 |
+| Callisto | 2037-06-12 22:19 | 23:30 | 2037-06-13 00:42 | 0,89 | 2,0 |
+
+`b` : minimum de la distance aplatie sur le balayage au pas de 2 h (Io : 10 min), arrondi à 0,01 ; `S` : sensibilité d'un contact à
+l'écart transverse (ci-dessous).
+
+**Sensibilité d'un contact.** Pour une trajectoire rectiligne de vitesse `v` relative à l'occultant, de paramètre d'impact `b`
+(en unités du rayon de contact `D`), un contact a lieu à `t_max ± √(D² − b²)/v`. Un écart de position le long de la trajectoire
+`δs_∥` décale le contact de `δs_∥/v` ; un écart transverse `δs_⊥` (dans le plan du ciel vu du Soleil) de `S δs_⊥/v`,
+`S = b/√(1 − (b/D)²)` en unités de `D`. Majorant pour un écart de norme `δs` d'orientation inconnue : `√(1 + S²) δs/v`. Le
+maximum (milieu) ne dépend de `δs_⊥` qu'au second ordre. Attendu à + 10 ans (Pandora, B0 officiel, `TOL-63`) : Io 13,5 km × 1,07 /
+17,3 km s⁻¹ = 0,8 s ; Europe 16,6 × 1,13 / 13,7 = 1,4 s ; Ganymède 7,5 × 2,4 / 10,9 = 1,7 s ; Callisto à + 11,4 ans (écart
+extrapolé linéairement, 91,5 × 1,14 = 104 km) × 2,8 / 8,2 = 35 s ; seuil `TOL-65` 120 s, marge ≥ 3,4.
+ Second T0 facultatif : 1976-01-01 (éclipses de Lune du 1986-04-24 et du 1986-10-17 ;
 **dates à vérifier** dans le tableau NASA 1981-1990 avant usage).
 
 ## 6. Ce que le modèle ignore
