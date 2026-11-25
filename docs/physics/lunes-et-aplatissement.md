@@ -1,6 +1,6 @@
 # Lunes, sous-systèmes et aplatissement (E1.2)
 
-_Version : 2026-11-23 ; seconde passe le même jour (D112 : Miranda, 12ᵉ lune ; D113 : J2 terrestre sur les masses-tests ; J4 d'Uranus et de Neptune accepté par l'orchestrateur ; temps de lumière calculé dans la vue de publication, lot 1e) ; 2026-11-24 (D118 : plafond de pas intérieur `dt_in` sous `R_PB`, § 5.1, après le rejeu de `TOL-53` au banc B0 ; oracles de pas à plat, § 3.2 ; seconde passe : raccord C² entre `R_PB` et 1,25 `R_PB`, `dt_in` sur la distance minimale du sous-pas, limiteur sur les systèmes retenus, § 5.1 ; piste (b) à mesurer, non retenue, § 5.3 ; troisième passe, D119 : raccord C² seul retenu, erreur de modèle mesurée et publiée, § 5.1 ; piste (b) mesurée, non retenue, § 5.3) ; 2026-11-25 (campagne officielle B0, commit `505303a` : pas mesurés § 3.2, coût § 5.1, colonne « Pandora B0 officiel » § 9, coût de Miranda § 12). Propriétaire : `astrophysicist`. Décisions : D99 à D113 ([decisions-owner.md](../00-cadrage/decisions-owner.md)),
+_Version : 2026-11-23 ; seconde passe le même jour (D112 : Miranda, 12ᵉ lune ; D113 : J2 terrestre sur les masses-tests ; J4 d'Uranus et de Neptune accepté par l'orchestrateur ; temps de lumière calculé dans la vue de publication, lot 1e) ; 2026-11-24 (D118 : plafond de pas intérieur `dt_in` sous `R_PB`, § 5.1, après le rejeu de `TOL-53` au banc B0 ; oracles de pas à plat, § 3.2 ; seconde passe : raccord C² entre `R_PB` et 1,25 `R_PB`, `dt_in` sur la distance minimale du sous-pas, limiteur sur les systèmes retenus, § 5.1 ; piste (b) à mesurer, non retenue, § 5.3 ; troisième passe, D119 : raccord C² seul retenu, erreur de modèle mesurée et publiée, § 5.1 ; piste (b) mesurée, non retenue, § 5.3) ; 2026-11-25 (campagne officielle B0, commit `505303a` : pas mesurés § 3.2, coût § 5.1, colonne « Pandora B0 officiel » § 9, coût de Miranda § 12) ; 2026-11-25, revue CA-99 (Mercure et Vénus aplatis § 3.3 ; `a_f` figés au 2026-01-01 § 3.5 ; raccord C² du zonal des corps du global à `R_app` § 5.2 ; Charon rattaché à CA-134 § 6 ; sensibilité des contacts § 9). Propriétaire : `astrophysicist`. Décisions : D99 à D113 ([decisions-owner.md](../00-cadrage/decisions-owner.md)),
 ADR-0029 (points laissés ouverts à l'astrophysicist, tranchés ici). Constantes : [constantes.md § Corps d'E1.2](constantes.md#corps-de12--planètes-au-corps-lunes-aplatissement).
 Tolérances : `TOL-60` à `TOL-79` de [tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12). Ombres et éclipses :
 [ombres-eclipses.md](ombres-eclipses.md). Protocoles : [validation.md § E1.2](validation.md#e12--lunes-et-sous-systèmes)._
@@ -107,14 +107,15 @@ $$\mathbf a^{\rm Z}_i = \sum_{n\in\{2,4\}} \mu_P J_n \frac{R_{\rm ref}^n}{r^{n+2
 gravitational harmonics are unnormalized »). Contrôles de signe : équateur `a = −(3/2) μ J2 R²/r⁴ r̂` (attraction renforcée),
 pôle `a = +3 μ J2 R²/r⁴ r̂`. `μ_P` = GM de la planète seule (pas `μ_P'`). Réaction `a_P −= (μ_i/μ_P) a^Z_i`.
 
-- **Coefficients** : J2 et J4 pour Jupiter, Saturne, Uranus, Neptune ; J2 pour la Terre et Mars (D104) ; Pluton : aucun (`J902 = 0`
-  dans PLU060). J4 d'Uranus et de Neptune : appliqué (fourni par l'éphéméride, coût nul ; D104 n'impose J4 qu'à Jupiter et
+- **Coefficients** : J2 et J4 pour Jupiter, Saturne, Uranus, Neptune ; J2 pour la Terre, Mars, **Mercure et Vénus** (D104 ;
+  Mercure et Vénus ajoutés à la revue CA-99, décision de l'orchestrateur du 2026-11-25, valeurs, sources et effet chiffré :
+  [constantes.md](constantes.md#zonaux-et-rayons-de-référence)) ; Pluton : aucun (`J902 = 0` dans PLU060). J4 d'Uranus et de Neptune : appliqué (fourni par l'éphéméride, coût nul ; D104 n'impose J4 qu'à Jupiter et
   Saturne, il ne l'exclut pas ailleurs ; effet estimé ~10 km à 10 ans sur Ariel). J6 : non (oracle : aucun gain sur les
   Galiléennes et Titan).
 - **Après un événement** (m8) : J2, J4 et `R_ref` sont conservés tels quels, marqués « non recalculé » (EF-44) ; un nouveau GM
   entre dans `μ_P` ; le pôle ne change pas.
 - **Qui le ressent** : les membres du sous-système (toujours) ; les masses-tests qui voient les membres (§ 5) ; pour un corps
-  aplati du **global** (Terre, Mars, planète d'un système dissous) : tout corps massif du global et toute masse-test à moins de
+  aplati du **global** (Terre, Mars, Mercure, Vénus, planète d'un système dissous) : tout corps massif du global et toute masse-test à moins de
   `R_app` (§ 5.2). Le global ne voit jamais le J2 d'une planète de sous-système (il voit un point).
 
 **Terre et Lune** : J2 terrestre (`J2E`, `RE` de DE440) appliqué à la Lune dans le global, réaction sur la Terre. Oracle (T0 1976) :
@@ -144,13 +145,15 @@ Une lune repliée f, de GM `μ_f` et de demi-grand axe `a_f`, est remplacée par
 $$\Delta J_2 = \sum_f \frac{\mu_f}{2\mu_P}\Big(\frac{a_f}{R_{\rm ref}}\Big)^2,\qquad \Delta J_4 = -\sum_f \frac{3\mu_f}{8\mu_P}\Big(\frac{a_f}{R_{\rm ref}}\Big)^4$$
 
 ajoutés à J2, J4 de la planète **pour les membres seulement** (pas pour les masses-tests, qui peuvent passer à l'intérieur des
-anneaux). `a_f` : demi-grand axe osculateur à deux corps (`μ_P + μ_f`) calculé au build depuis l'état Horizons de T0 (`500@b`),
-constant ensuite. Saturne, depuis les états du 2026-01-01 : `ΔJ2 = 2,076 × 10⁻⁴`, `ΔJ4 = −1,024 × 10⁻²` (le ΔJ4 d'anneau dépasse J4 ;
+anneaux). `a_f` : demi-grand axe osculateur à deux corps (`μ_P + μ_f`), **figé sur les états Horizons du 2026-01-01 00:00 TDB**
+(`500@b`), quel que soit le T0 (décision de l'orchestrateur, revue CA-99, 2026-11-25), constant ensuite ; valeurs, `ΔJ_n` par lune
+et contrôle du build : [constantes.md](constantes.md#lunes-repliées--a_f-et-δj_n-figés-états-du-2026-01-01). Saturne : `ΔJ2 = 2,076 × 10⁻⁴`, `ΔJ4 = −1,024 × 10⁻²` (le ΔJ4 d'anneau dépasse J4 ;
 son effet sur Titan reste `(R/r)⁴ ΔJ4 ≈ 6 × 10⁻⁸`). Oracle, Titan seul : 483 → **161 km** à + 1 an, 4 764 → 1 558 km à + 10 ans.
 **Condition d'emploi** : une lune repliée n'entre dans `ΔJ_n` que si `a_f ≤ 0,5 r_min`, `r_min` = distance planétocentrique du
 membre le plus proche, distances du 2026-01-01 (le développement n'est utile que loin de l'anneau). Saturne : Rhea à 0,44 r_Titan,
-retenue. Uranus : Puck, intérieure à Miranda (rapport ~0,66, estimation, évalué au build), **exclue** (GM replié, sans `ΔJ_n`). Lunes intérieures de Jupiter
-et de Neptune : condition évaluée au build sur les `a_f` calculés ; leur `ΔJ2` est ≤ 10⁻⁵ (estimation), sans effet mesurable.
+retenue. Uranus : Puck à 0,6625 `r_min` (Miranda), **exclue** (GM replié, sans `ΔJ_n`). Jupiter : Amalthée, Adrastée, Métis
+retenues, **Thébé exclue** (0,5266) ; `ΔJ2` = 4,2 × 10⁻⁹. Neptune : les six retenues (≤ 0,332), `ΔJ2` = 4,6 × 10⁻⁶ (Protée surtout).
+Calcul du 2026-11-25 sur les états du 2026-01-01.
 Mesure qui a fixé la règle (oracle, Uranus avec Miranda repliée, avant D112) : sans `ΔJ2` de Miranda, Ariel 447 /
 2 296 km, Umbriel 93 / 92, Titania 3,4 / 33, Obéron 1,2 / 11 à + 1 / + 10 ans ; avec : 570 / 3 524, 47 / 551, 8,5 / 85, 4,3 / 44.
 L'effet de Miranda sur Ariel n'est pas séculaire et le terme moyen le dégrade ; d'où D112 (Miranda intégrée).
@@ -356,9 +359,22 @@ borné par `TOL-72` (test d'accélération).
 
 - Planète d'un sous-système : la masse-test ressent J2, J4 avec le même poids `w(d)` que les membres (§ 5.1, raccord). Cohérent
   car `R_PB > R_app` pour les 4 géantes.
-- Corps aplati du global (Terre, Mars, planète d'un système dissous) : la masse-test ressent son J2 (J4) si `|x − r_P| < R_app`
-  au début du sous-pas, avec `R_app = (3 μ_P |J2| R_ref² / a_lim)^{1/4}` : Terre 4,79 × 10⁶ km (0,032 au), Mars 2,32 × 10⁶ km.
-  Pour les corps massifs du global, même rayon, évalué à chaque évaluation de force (saut ≤ `a_lim`).
+- Corps aplati du global (Terre, Mars, Mercure, Vénus, planète d'un système dissous) : la masse-test ressent son J2 (J4) avec un
+  poids `w_app(d)`, `d = |x − r_P|`, `R_app = (3 μ_P |J2| R_ref² / a_lim)^{1/4}` : Terre 4,79 × 10⁶ km (0,032 au), Mars
+  2,32 × 10⁶ km, Mercure 6,67 × 10⁵ km, Vénus 1,12 × 10⁶ km.
+- **Raccord C² sur [`R_app`, 1,25 `R_app`] (revue CA-99, 2026-11-25 ; remplace la bascule au début du sous-pas)** :
+  `a = a_sans zonal + w_app(d) a^Z_P`, `w_app` = même quintique que § 5.1 avec `s = (d − R_app)/(0,25 R_app)` ; `w_app` calculé
+  **à chaque nœud** avec `d = |x_n − r_P(t_n)|` (position du nœud, planète au même instant), `a^Z_P` évalué seulement où
+  `w_app > 0`. Même règle pour les corps massifs du global (à chaque évaluation de force, réaction `(μ_i/μ_P)` comprise).
+  **Raison** : la bascule est le mécanisme que D118 a retiré pour `R_PB` (sonde du 2026-11-24 : 17 à 149 m à + 20 ans entre deux
+  calculs de même modèle, § 5.1). Ordre de grandeur pour `R_app` (estimation) : un saut de `a_lim` tenu un sous-pas `h` de plus ou
+  de moins change la vitesse de `a_lim h`, soit 6,9 × 10⁻⁸ m s⁻¹ pour `h` = 8 j, et la position, par la dérive le long de
+  l'orbite (~`3 δv t`), de ~130 m à + 20 ans **par traversée** ; un géocroiseur traverse `R_app,Terre` deux fois à chaque passage
+  à moins de 0,032 au. C'est du même ordre que `TOL-53` (40 m) et que l'écart que D118 a supprimé : la bascule ne suffit pas.
+  **Erreur de modèle** : nulle sous `R_app` ; `≤ (1 − w_app) |a^Z| ≤ a_lim` dans la couronne ; `≤ a_lim (R_app/d)⁴` au-delà
+  (inchangé). Coût : celui de la bascule (zonal évalué dans 1,25³ ≈ 2 fois le volume, une multiplication de plus). La force
+  devient une fonction de la seule position : la trajectoire converge quand le pas diminue (D2, D4 inchangés). Code concerné :
+  lot 1b (J2 terrestre des masses-tests, D113) ; `TOL-67` couvre la formule, le contrôle de `w_app` est celui du raccord de § 5.1.
 - **Effet attendu sur les masses-tests d'E1.1** : J2 terrestre pendant une rencontre proche (Apophis 2029 : `a_J2 ≈ 1,3 × 10⁻⁵ m s⁻²`
   à 38 000 km, estimation) change la trajectoire en aval. Le modèle de force des petits corps d'Horizons inclut-il J2 terrestre :
   **NON VÉRIFIÉ**. `TOL-38` à `TOL-40b` et `TOL-48` sont à **rejouer** en recette (Q) avec J2 actif ; un écart nouveau sur les
@@ -488,7 +504,7 @@ n'est pas déterministe au sens physique. Recommandation au PO :
 | Cas | Lune | `k` | Attendu |
 |---|---|---|---|
 | Au-dessus | Europe | 1,01 | `Unbound` au premier pas après l'événement |
-| Juste sous | **Charon** (seule lune de son système) | 0,99 | apocentre 49 r = 9,6 × 10⁵ km = 0,13 `R_H`, période ~2,2 ans : aucune notification sur 10 ans attendue (à confirmer en B0) |
+| Juste sous | **Charon** (seule lune de son système) | 0,99 | apocentre 49 r = 9,6 × 10⁵ km = 0,13 `R_H`, période ~2,2 ans : aucune notification sur 10 ans attendue (confirmation : CA-134 (b), lot 1d ; B0 est clos, D120) |
 | Juste sous, si Europe est imposée | Europe | 0,75 | apocentre 1,29 r = 8,6 × 10⁵ km, sous l'orbite de Ganymède (1,07 × 10⁶ km) ; marge 0,25 sous `k` = 1, pas « juste sous » |
 
 ## 7. Dissolution (repli en un bloc)
@@ -522,8 +538,21 @@ Règle 2 d'ADR-0013 précisée (ADR-0029 § 1) : le primaire d'un membre est sa 
 ## 9. Précision : cible D103 traduite en km
 
 **Traduction.** Une erreur de position le long de l'orbite `δs` décale un instant d'éclipse ou de transit de `δs / v`, `v` = vitesse
-relative à la direction du Soleil (l'erreur radiale change surtout la géométrie, pas l'instant). Bornes prises avec la plus petite
-vitesse de l'orbite :
+relative à la direction du Soleil. **Correction (revue CA-99, 2026-11-25)** : la version du 2026-11-23 ajoutait « l'erreur radiale
+change surtout la géométrie, pas l'instant » ; c'est vrai du **maximum** (second ordre), **faux des contacts**. Un écart transverse
+`δs_⊥` (perpendiculaire à la trajectoire relative, dans le plan du ciel vu du Soleil) décale un contact de `S δs_⊥ / v`, avec
+`S = b/√(D² − b²)` (`b` : paramètre d'impact, `D` : distance de contact) ; majorant pour un écart de norme `δs` d'orientation
+quelconque : `√(1 + S²) δs / v` ([ombres § 5.1](ombres-eclipses.md#51-transits-galiléens--instants-attendus-et-saison-de-callisto-revue-ca-99-2026-11-25)).
+Éclipse de Lune du 2036-02-11 (NASA : magnitude d'ombre 1,299, partielle 3 h 22 min, totale 1 h 14 min ; trajectoire rectiligne,
+estimation) : `R_ombre` = 2,70 `R_☾`, `b` = 1,10 `R_☾`, `v` = 1,01 km s⁻¹ ; **U2, U3 : `S` = 0,85** ; U1, U4 : `S` = 0,31 ;
+maximum : `S` = 0. Avec l'écart géocentrique de l'oracle à + 10 ans (38,8 km) : maximum 38 à 44 s (`v` = 1,01 ou 0,885 km s⁻¹) ;
+U2, U3 au pire de l'orientation `√(1 + 0,85²)` × 38,8 = 50,9 km, soit 50 à 58 s ; U1, U4 : 40 à 46 s. Seuil `TOL-64` (60 s)
+**inchangé** ; marge au pire 1,04 (U2, U3, `v` = 0,885), 1,2 avec la vitesse de cette éclipse. L'écart de la Lune est surtout le
+long de l'orbite (dérive de longitude moyenne), d'où ~44 s attendus. `TOL-74` (50 km) borne la norme de l'écart ; orientée au
+pire, une norme de 50 km donnerait 50 × 1,31 / 0,885 = 74 s aux contacts U2, U3 : `TOL-74` seul ne garantit pas `TOL-64` aux
+contacts, c'est `TOL-64` mesuré (CA-104) qui fait foi. Les écarts admissibles du tableau ci-dessous
+portent sur l'écart le long de l'orbite (et sur le maximum) ; pour un contact, les diviser par `√(1 + S²)`. Bornes prises avec la
+plus petite vitesse de l'orbite :
 
 | Corps | Cible D103 | `v` utilisée | Écart admissible à + 10 ans | Oracle + 1 an | Oracle + 10 ans | Pandora B0 officiel + 1 / + 10 ans |
 |---|---|---|---|---|---|---|
@@ -603,4 +632,4 @@ d'Uranus, Charon) — seuil existant. Une lune percutée déclenche la notificat
 | # | Question | Décision | Conséquences ici |
 |---|---|---|---|
 | Q1 | Miranda (D99 l'avait différée ; écart expliqué par le J2 d'URA184) | **D112** (owner, 2026-11-23) : Miranda entre comme 12ᵉ lune, sous réserve de B0 | Uranus à 5 membres (§ 2) ; oracle Ariel 447 → 7,8 km à + 1 an, 2 296 → 69 km à + 10 ans ; `TOL-63` figé avec Miranda. **Coût** : Uranus passe de 5 202 à 9 275 pas par an et devient le sous-système au plus grand nombre de pas (Jupiter : 7 411, avec 5 corps comme Uranus et des forces en plus) (oracles) ; correction de la première passe, qui disait Jupiter le plus coûteux. **Coût mesuré (B0 officiel, 2026-11-25)** : Uranus **9 478 pas par an** (`measurements/b0/runs/official/b0-1-steps.md` l. 14), le plus grand nombre de pas des sous-systèmes (Jupiter 7 880) ; l'ensemble des sous-systèmes coûte 0,330 s par an simulé à 1 fil et 0,178 s à 6 fils, pour un débit E1.2 de 1,205 et 3,180 an/s, PASS contre ENF-05 (`b0-2-throughput.md` l. 13, 15). **Gain sans Miranda : estimation, non mesurée.** Uranus à ~5 300 pas par an (rapport d'oracle 5 202 / 9 275 appliqué à 9 478), 5 corps au lieu de 6 ; coût par pas supposé proportionnel aux paires internes plus les évaluations de marée externe (13 corps du global par membre) : Uranus ferait ~55 % du temps des sous-systèmes avec Miranda, ~35 % sans, d'où ~− 30 % sur ce temps (0,330 → ~0,23 s par an à 1 fil) et un débit à 1 fil de ~1,37 an/s (~+ 14 %) ; à 6 fils (un système par tâche), Jupiter deviendrait le plus long, gain jusqu'à ~+ 20 %. Ordre de grandeur seulement : le coût d'un pas d'IAS15 n'est pas proportionnel aux seules forces ; une mesure demanderait un B0-2 sans Miranda |
-| Q2 | J2 terrestre sur les masses-tests | **D113** (owner, 2026-11-23) : appliqué ; `TOL-38` à `TOL-40b` et `TOL-48` rejouées, écarts des géocroiseurs présentés à l'owner | Rayon d'application `R_app,Terre = (3 μ⊕ J2 R⊕² / 10⁻¹³ m s⁻²)^{1/4}` = **4,79 × 10⁶ km (0,032 au)**, décision par sous-pas sur l'état de début (§ 5.2) |
+| Q2 | J2 terrestre sur les masses-tests | **D113** (owner, 2026-11-23) : appliqué ; `TOL-38` à `TOL-40b` et `TOL-48` rejouées, écarts des géocroiseurs présentés à l'owner | Rayon d'application `R_app,Terre = (3 μ⊕ J2 R⊕² / 10⁻¹³ m s⁻²)^{1/4}` = **4,79 × 10⁶ km (0,032 au)**, raccord C² par nœud sur [`R_app`, 1,25 `R_app`] (§ 5.2, revue CA-99 ; la décision par sous-pas d'origine est remplacée) |

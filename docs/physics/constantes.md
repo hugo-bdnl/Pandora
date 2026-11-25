@@ -1,6 +1,6 @@
 # Constantes et paramètres des corps
 
-_Version : 2026-10-20 (lot A1 de la spec 003 : Soleil dans la Galaxie, magnitudes du Soleil), 2026-11-04 (photométrie du rendu, lot R2), 2026-11-23 (corps d'E1.2 : planètes au corps, 12 lunes (D99, D112), J2/J4, pôles, formes ; sources consultées le 2026-11-23), 2026-11-25 (repli de Puck : demi-grand axe sourcé, renvoi à `TOL-63`). Toutes les sources ont été
+_Version : 2026-10-20 (lot A1 de la spec 003 : Soleil dans la Galaxie, magnitudes du Soleil), 2026-11-04 (photométrie du rendu, lot R2), 2026-11-23 (corps d'E1.2 : planètes au corps, 12 lunes (D99, D112), J2/J4, pôles, formes ; sources consultées le 2026-11-23), 2026-11-25 (repli de Puck : demi-grand axe sourcé, renvoi à `TOL-63` ; revue CA-99 : sommes des repliées corrigées, `a_f` et `ΔJ_n` figés au 2026-01-01, Mercure et Vénus (J2, `R_ref`, pôle, forme), pôles des lunes et de la Lune recopiés de pck00011, sources [HGM008], [MGN180], [PS77]). Toutes les sources ont été
 consultées le 2026-10-11 sauf mention contraire._
 
 Règles : (1) la dynamique utilise **GM**, jamais `G × M` ([README](README.md#unités)) ; (2) les GM viennent de l'en-tête
@@ -42,6 +42,9 @@ vérifie l'accord avec la table ci-dessous à 10⁻¹² relatif près.
 | [PLU060] | PLU060 (DE440), `plu060.cmt` | même dossier, consulté le 2026-11-23 |
 | [MAR099] | MAR099.01 (DE440), `mar099.cmt` (BVS/NAIF 2025-06-02) | même dossier, consulté le 2026-11-23 |
 | [PCK11] | NAIF `pck00011.tpc` (2022-12-27), valeurs d'Archinal et al. 2018, « Report of the IAU WGCCRE: 2015 », CMDA 130:22, doi:10.1007/s10569-017-9805-5 | https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc, consulté le 2026-11-23 |
+| [HGM008] | Champ de gravité de Mercure HgM008 (MESSENGER, degré et ordre 100), Genova, A., et al. 2019, « Geodetic Evidence That Mercury Has a Solid Inner Core », GRL 46(7):3625-3633, doi:10.1029/2018GL081135 (citation déclarée par l'étiquette : `GENOVAETAL2019`) | PDS Geosciences, `messrs_1001/data/shadr/ggmes_100v08_sha.tab` et `.lbl` (produit `HGM008.SHA`, 2019-03-15) : en-tête (rayon de référence, GM, drapeau de normalisation) et ligne (2, 0) relus le 2026-11-25 |
+| [MGN180] | Champ de gravité de Vénus MGNP180U (Magellan, degré et ordre 180), Konopliv, A. S., Banerdt, W. B., Sjogren, W. L. 1999, « Venus Gravity: 180th Degree and Order Model », Icarus 139(1):3-18, doi:10.1006/icar.1999.6086 | PDS Geosciences, `mgn-v-rss-5-gravity-l2-v1/mg_5201/gravity/shgj180u.a01` (produit `RS-SHGJ180U.A01`, 1997-12-17) : en-tête et ligne (2, 0) relus le 2026-11-25 ; référence bibliographique vérifiée par recherche (titre, volume, DOI) |
+| [PS77] | Pierce, A. K., Slaughter, C. D. 1977, « Solar Limb Darkening. I: λλ(3033-7297) », Solar Physics 51:25-41, doi:10.1007/BF00240442 | Scan ADS (`legacy.adsabs.harvard.edu/pdf/1977SoPh...51...25P`) : éq. 10 et 11, Tables III et IV relues le 2026-11-25 |
 | [IAU06] | Capitaine, N., Wallace, P. T., Chapront, J. 2003, « Expressions for IAU 2000 precession quantities », A&A 412(2):567-586, doi:10.1051/0004-6361:20031539 ; précession P03 adoptée par IAU 2006 Résolution B1 | IERS Conventions 2010 (TN 36), chap. 5, PDF iers-conventions.obspm.fr/content/chapter5/icc5.pdf, relu le 2026-11-13 : ε₀ = 84 381,406″ « IAU 2006 value for the obliquity of the ecliptic at J2000.0 » (texte sous l'éq. 5.22 et description de la précession IAU 2006, valeur issue de Chapront et al. 2002 ; IAU 2000 : 84 381,448″), référence bibliographique conforme |
 
 ## Constantes fondamentales
@@ -228,6 +231,7 @@ Modèles, domaines de validité et calculs : [rendu-photometrie.md](rendu-photom
 
 | Grandeur | Valeur | Source | Statut |
 |---|---|---|---|
+| Assombrissement centre-bord du Soleil, loi quadratique `I(μ)/I(1) = a₀ + a₁ μ + a₂ μ²` (`SUN_LIMB_DARKENING`, ombres M2) | `a₀` = 0,29462 ; `a₁` = 0,98032 ; `a₂` = −0,27494 (λ = 552,200 nm) | [PS77] Table III, ligne 5522,00 Å (éq. 10, moindres carrés sur les points normaux) | Vérifié (2026-11-25). Remplace 0,30 / 0,93 / −0,23 (Allen via Wikipédia, non vérifié) ; effet en [ombres-eclipses.md § 1.2](ombres-eclipses.md#12-assombrissement-centre-bord) |
 | Éclairement d'une source de magnitude V = 0 (`ZERO_MAGNITUDE_ILLUMINANCE_LUX`) | 2,54 × 10⁻⁶ lx, soit `m_V = −2,5 log₁₀ E − 13,99` | [CR14] § 2, qui cite *Allen's Astrophysical Quantities* 4ᵉ éd. (Cox) | Vérifié dans [CR14] ; source primaire non relue |
 | Atmosphère terrestre de rendu (`atmosphere::EARTH`) : Rayleigh, Mie, ozone, échelles, g | voir [rendu-photometrie.md § 1.1](rendu-photometrie.md#11-modèle) | [HIL20] (code) | Vérifié contre le code ; paramétrisation de rendu, pas une atmosphère mesurée |
 | Albédo du sol de l'atmosphère de test | 0,294 | Albédo de Bond de la Terre, fiche reprise par `atmosphere::EARTH` (source à citer par son auteur) | Entrée de banc ; ce n'est pas un albédo de surface |
@@ -261,7 +265,7 @@ km³ s⁻² (× 10⁹ pour m³ s⁻²). « Repliées » : GM ajouté à la plan�
 | Système simulé Jupiter `μ_S` | 5 | 1,267127618414429 × 10⁸ (« System » de JUP365) ; DE440 `GM5` = 1,267127641 × 10⁸ | [JUP365], [DE440] | écart −1,8 × 10⁻⁸ |
 | Saturne | 699 | 3,793120623436167 × 10⁷ | [SAT441] | — |
 | Titan | 606 | 8 978,137095521046 | [SAT441] | ± 0,00025 |
-| Repliées de Saturne | 601 à 605, 612 | 2,503488768152587 + 7,210366688598896 + 41,21352885489587 + 73,11607172482067 + 153,9417519146563 + 0,0004757419551776972 = 277,9856826 | [SAT441] | — |
+| Repliées de Saturne | 601 à 605, 612 | 2,503488768152587 + 7,210366688598896 + 41,21352885489587 + 73,11607172482067 + 153,9417519146563 + 0,0004757419551776972 = 277,9856837 | [SAT441] | — |
 | Abandonnées de Saturne | 607, 608, 609 | 0,3704913747932265 ; 120,5151060137642 ; 0,5547860052791678 | [SAT441] | — |
 | Système simulé Saturne `μ_S` | 6 | 3,794046235714 × 10⁷ (calcul) ; DE440 `GM6` = 3,79405848418 × 10⁷ | calcul | écart −3,2 × 10⁻⁶ |
 | Uranus | 799 | 5,793950610340896 × 10⁶ | [URA182] | — |
@@ -274,7 +278,7 @@ km³ s⁻² (× 10⁹ pour m³ s⁻²). « Repliées » : GM ajouté à la plan�
 | Système simulé Uranus `μ_S` | 7 | 5,794560687594262 × 10⁶ (« System » d'URA182.21, inchangé par D112 : Miranda y était repliée) ; DE440 `GM7` = 5,7945564 × 10⁶ | [URA182] | écart +7,4 × 10⁻⁷ |
 | Neptune | 899 | 6,835099968446816 × 10⁶ | [NEP098] | — |
 | Triton | 801 | 1 428,495462910464 | [NEP098] | [SATS] (NEP097) : 1 428,49546 ± 0,61603 |
-| Repliées de Neptune | 803 à 808 | 0,008530281246540886 + 0,02358873197992170 + 0,1167318403814998 + 0,1898985039060690 + 0,2548437405693583 + 2,583422379120727 = 3,177011 | [NEP098] | — |
+| Repliées de Neptune | 803 à 808 | 0,008530281246540886 + 0,02358873197992170 + 0,1167318403814998 + 0,1898985039060690 + 0,2548437405693583 + 2,583422379120727 = 3,1770155 | [NEP098] | — |
 | Système simulé Neptune `μ_S` | 8 | 6,836531640925204 × 10⁶ (« System » de NEP098, Néréide de GM nul) ; DE440 `GM8` = 6,83652710058 × 10⁶ | [NEP098] | écart +6,6 × 10⁻⁷ |
 | Pluton | 999 | 869,3261226311508 | [PLU060] | — |
 | Charon | 901 | 106,1011388236118 | [PLU060] | ± 0,3 |
@@ -284,6 +288,49 @@ km³ s⁻² (× 10⁹ pour m³ s⁻²). « Repliées » : GM ajouté à la plan�
 | Mars (dynamique) | 499 | `GM4` de DE440, 42 828,375816 (Phobos et Déimos repliés ; reflet < 1 m, m1) | [DE440] | — |
 
 Incertitudes des GM des planètes : **NON VÉRIFIÉES** (comme en E1.1).
+
+### Lunes repliées : `a_f` et `ΔJ_n` figés (états du 2026-01-01)
+
+**Décision de l'orchestrateur (revue CA-99, 2026-11-25)** : `a_f` est calculé **une seule fois**, sur les états Horizons du
+**2026-01-01 00:00 TDB** (JD 2461041,5), quel que soit le T0 de la simulation ou du banc (2026, 1976, grille annuelle), puis
+traité comme une constante ; la condition d'emploi `a_f ≤ 0,5 r_min` de
+[lunes § 3.5](lunes-et-aplatissement.md#35-lunes-repliées--j_n-équivalents-membres-seulement) se juge sur les distances de la même
+date. `a_f` = demi-grand axe osculateur à deux corps `1/a = 2/r − v²/(μ_P + μ_f)`, `μ_P` = GM de la planète seule, `μ_f` = GM de la
+lune (table ci-dessus), vecteur planétocentrique Horizons (`CENTER='500@599'` etc., `REF_SYSTEM='ICRF'`, `VEC_CORR='NONE'`,
+`TIME_TYPE='TDB'`), identique à `w_f − w_P` de `500@b` à l'arrondi. `ΔJ_n` avec le `R_ref` de la planète (table des zonaux).
+Calcul astrophysicist du 2026-11-25 (script de session `a_f.py`, sources déclarées par Horizons : `jup365_merged`, `sat441l`,
+`ura184_merged`, `nep098_merged`) ; le build recalcule ces valeurs et doit retrouver `a_f` à 1 m près et chaque `ΔJ_n` à 10⁻⁶
+relatif près (arrondi de l'affichage).
+
+| Système (`r_min` : membre le plus proche, 2026-01-01) | Lune repliée | `a_f` (km) | `a_f / r_min` | Dans `ΔJ_n` | `ΔJ2` | `ΔJ4` |
+|---|---|---|---|---|---|---|
+| Jupiter (Io, 422 255,6 km) | Amalthée (505) | 181 997,073 | 0,4310 | oui | 4,2091 × 10⁻⁹ | −2,0458 × 10⁻⁸ |
+| | Thébé (514) | 222 379,614 | **0,5266** | **non** (GM replié seul) | — | — |
+| | Adrastée (515) | 129 873,816 | 0,3076 | oui | 1,8104 × 10⁻¹² | −4,4810 × 10⁻¹² |
+| | Métis (516) | 128 879,614 | 0,3052 | oui | 3,2078 × 10⁻¹¹ | −7,8185 × 10⁻¹¹ |
+| | **Somme Jupiter** | | | | **4,242965 × 10⁻⁹** | **−2,054061 × 10⁻⁸** |
+| Saturne (Titan, 1 187 070,3 km) | Mimas (601) | 186 022,578 | 0,1567 | oui | 3,1375 × 10⁻⁷ | −2,2372 × 10⁻⁶ |
+| | Encelade (602) | 238 411,408 | 0,2008 | oui | 1,4843 × 10⁻⁶ | −1,7385 × 10⁻⁵ |
+| | Téthys (603) | 294 975,056 | 0,2485 | oui | 1,2987 × 10⁻⁵ | −2,3285 × 10⁻⁴ |
+| | Dioné (604) | 377 653,497 | 0,3181 | oui | 3,7766 × 10⁻⁵ | −1,1099 × 10⁻³ |
+| | Rhéa (605) | 527 213,652 | 0,4441 | oui | 1,5497 × 10⁻⁴ | −8,8757 × 10⁻³ |
+| | Hélène (612) | 377 411,049 | 0,3179 | oui | 2,4542 × 10⁻¹⁰ | −7,2033 × 10⁻⁹ |
+| | **Somme Saturne** | | | | **2,075180 × 10⁻⁴** | **−1,023813 × 10⁻²** |
+| Uranus (Miranda, 129 899,1 km) | Puck (715) | 86 051,657 | **0,6625** | **non** (GM replié seul) | — | — |
+| | **Somme Uranus** | | | | **0** | **0** |
+| Neptune (Triton, 354 736,4 km) | Naïade (803) | 48 294,071 | 0,1361 | oui | 2,3732 × 10⁻⁹ | −6,7693 × 10⁻⁹ |
+| | Thalassa (804) | 50 139,689 | 0,1413 | oui | 7,0738 × 10⁻⁹ | −2,1749 × 10⁻⁸ |
+| | Despina (805) | 52 588,086 | 0,1482 | oui | 3,8508 × 10⁻⁸ | −1,3024 × 10⁻⁷ |
+| | Galatée (806) | 62 005,190 | 0,1748 | oui | 8,7089 × 10⁻⁸ | −4,0948 × 10⁻⁷ |
+| | Larissa (807) | 73 592,494 | 0,2075 | oui | 1,6464 × 10⁻⁷ | −1,0905 × 10⁻⁶ |
+| | Protée (808) | 117 674,003 | 0,3317 | oui | 4,2672 × 10⁻⁶ | −7,2264 × 10⁻⁵ |
+| | **Somme Neptune** | | | | **4,566850 × 10⁻⁶** | **−7,392250 × 10⁻⁵** |
+
+Lecture : Thébé sort de la condition (0,527 > 0,5) : son GM reste replié, sans `ΔJ_n` (effet de son `ΔJ2` de 1,2 × 10⁻⁹ : nul en
+pratique). Le `ΔJ4` de Neptune (−7,4 × 10⁻⁵) dépasse en valeur absolue le J4 de la planète (−3,6 × 10⁻⁵), comme celui de Saturne ;
+effet sur Triton `(R_ref/r)⁴ ΔJ4` ≈ 1,8 × 10⁻⁹ (calcul). Puck : `a_f` osculateur 86 051,7 km contre 86 004 km de demi-grand
+axe moyen (JPL SSD), écart 0,05 %, sans effet sur la condition. La piste (b) de [lunes § 5.3](lunes-et-aplatissement.md#53-piste-b--champ-lointain-quadripolaire-moyen-piste-à-mesurer-non-retenue)
+(non retenue) utiliserait ces mêmes `a_f`, pour toutes les repliées.
 
 ### Zonaux et rayons de référence
 
@@ -295,7 +342,25 @@ Incertitudes des GM des planètes : **NON VÉRIFIÉES** (comme en E1.1).
 | Neptune | 24 764 | 3,536205996177839 × 10⁻³ | −3,595236402334314 × 10⁻⁵ | [NEP098] |
 | Terre | 6 378,1366 | 1,08262539 × 10⁻³ | non utilisé (−1,619898 × 10⁻⁶) | [DE440] `header.440` (`RE`, `J2E`, `J4E`), relu le 2026-11-23 |
 | Mars | 3 396,0 | 1,956608633534895 × 10⁻³ | non utilisé | [MAR099] |
+| Mercure | 2 440,0 | 5,029142693 × 10⁻⁵ (± 8,3 × 10⁻¹⁰, formelle) | non utilisé | [HGM008] : `C̄20` normalisé = −2,2491009859417 × 10⁻⁵ (± 3,72 × 10⁻¹⁰), `J2 = −√5 C̄20` (drapeau de normalisation = 1 dans l'en-tête) ; GM du modèle 22 031,863566 km³ s⁻² (la dynamique garde `GM1` de [DE440], écart 2,3 × 10⁻⁷ relatif, sans effet sur J2) |
+| Vénus | 6 051,0 | 4,404435325 × 10⁻⁶ (± 1,5 × 10⁻⁹, formelle) | non utilisé | [MGN180] : `C̄20` = −1,96972335776 × 10⁻⁶ (± 6,745 × 10⁻¹⁰), `J2 = −√5 C̄20` (drapeau = 1) ; GM du modèle 324 858,592079 km³ s⁻² (`GM2` de [DE440] : 324 858,592, écart 2,4 × 10⁻¹⁰ relatif) |
 | Pluton | — | 0 | — | [PLU060] (`J902 = 0`) |
+
+**Mercure et Vénus (D104, décision de l'orchestrateur du 2026-11-25 : « aplatissement partout », aucune exclusion).** Même terme
+que la Terre et Mars ([lunes § 3.3](lunes-et-aplatissement.md#33-zonal-j2-j4-de-la-planète)), J2 seul, ressenti à moins de
+`R_app` ([lunes § 5.2](lunes-et-aplatissement.md#52-j2-des-masses-tests-rayon-dapplication)) : `R_app` = 6,67 × 10⁵ km (0,00446 au)
+pour Mercure, 1,12 × 10⁶ km (0,00748 au) pour Vénus (calcul, `a_lim` = 10⁻¹³ m s⁻²). Les `R_ref` (2 440,0 et 6 051,0 km) sont
+ceux des modèles de gravité, **pas** les rayons de forme (2 440,53 et 6 051,8 km). Domaine : les deux champs sont non
+hydrostatiques (Vénus tourne en 243 j ; son J2 est 250 fois plus petit que celui de la Terre) ; les tesseraux, du même ordre que J2
+(`C̄22` = 1,2458 × 10⁻⁵ pour Mercure, 8,578 × 10⁻⁷ pour Vénus, mêmes fichiers), sont ignorés comme pour toutes les planètes.
+**Effet (information, calcul du 2026-11-25, script de session `mv_j2.py`)** : (1) sur l'orbite héliocentrique de la planète, le
+couple Soleil–planète reçoit `1,5 μ☉ J2 R_ref²/a⁴` = 5,3 × 10⁻¹⁵ m s⁻² (Mercure ; Vénus 2,3 × 10⁻¹⁶), sous `a_lim` :
+le Soleil est hors de `R_app`, le terme n'est **pas appliqué** (même règle que pour la Terre, 1,8 × 10⁻¹⁴ m s⁻²). S'il l'était,
+l'écart à état initial égal serait de 5,7 m à + 10 ans et 59 m à + 100 ans pour Mercure, 0,49 et 4,3 m pour Vénus (deux corps,
+orbite équatoriale, RK4 à pas fixe identique dans les deux calculs) ; comparaison : le J2 du Soleil, ignoré, ferait 2,1 et 22 km
+sur Mercure par le même calcul. (2) Le terme agit donc sur les masses-tests et les corps massifs placés à moins de `R_app`
+(survol, événement) : accélération relative `1,5 J2 (R_ref/r)²` de l'attraction, 7,5 × 10⁻⁵ (Mercure) et 6,6 × 10⁻⁶ (Vénus) au
+ras de la surface.
 
 ### Figure des Galiléennes (JUP365)
 
@@ -317,18 +382,52 @@ Incertitudes des GM des planètes : **NON VÉRIFIÉES** (comme en E1.1).
 | Uranus | 257,311 | −15,175 |
 | Neptune | 299,36 + 0,70 sin N | 43,46 − 0,51 cos N ; N = 357,85 + 52,316 T |
 | Pluton (et Charon) | 132,993 | −6,163 |
-| Miranda (rendu) | 257,43 | −15,08 (`BODY705_POLE_*`) |
 | Terre | 0,00 − 0,641 T | 90,00 − 0,557 T (précession seule) |
 | Mars | 317,269202 − 0,10927547 T + 0,000068 sin(198,991226 + 19139,4819985 T) + 0,000238 sin(226,292679 + 38280,8511281 T) + 0,000052 sin(249,663391 + 57420,7251593 T) + 0,000009 sin(266,183510 + 76560,6367950 T) + **0,419057 sin(79,398797 + 0,5042615 T)** | 54,432516 − 0,05827105 T + 0,000051 cos(122,433576 + 19139,9407476 T) + 0,000141 cos(43,058401 + 38280,8753272 T) + 0,000031 cos(57,663379 + 57420,7517205 T) + 0,000005 cos(79,476401 + 76560,6495004 T) + **1,591274 cos(166,325722 + 0,5042615 T)** |
+| Lune (301) | 269,9949 + 0,0031 T − 3,8787 sin E1 − 0,1204 sin E2 + 0,07 sin E3 − 0,0172 sin E4 + 0,0072 sin E6 − 0,0052 sin E10 + 0,0043 sin E13 | 66,5392 + 0,013 T + 1,5419 cos E1 + 0,0239 cos E2 − 0,0278 cos E3 + 0,0068 cos E4 − 0,0029 cos E6 + 0,0009 cos E7 + 0,0008 cos E10 − 0,0009 cos E13 |
+| Io (501) | 268,05 − 0,009 T + 0,094 sin J3 + 0,024 sin J4 | 64,5 + 0,003 T + 0,04 cos J3 + 0,011 cos J4 |
+| Europe (502) | 268,08 − 0,009 T + 1,086 sin J4 + 0,06 sin J5 + 0,015 sin J6 + 0,009 sin J7 | 64,51 + 0,003 T + 0,468 cos J4 + 0,026 cos J5 + 0,007 cos J6 + 0,002 cos J7 |
+| Ganymède (503) | 268,2 − 0,009 T − 0,037 sin J4 + 0,431 sin J5 + 0,091 sin J6 | 64,57 + 0,003 T − 0,016 cos J4 + 0,186 cos J5 + 0,039 cos J6 |
+| Callisto (504) | 268,72 − 0,009 T − 0,068 sin J5 + 0,59 sin J6 + 0,01 sin J8 | 64,83 + 0,003 T − 0,029 cos J5 + 0,254 cos J6 − 0,004 cos J8 |
+| Titan (606) | 39,4827 | 83,4279 |
+| Miranda (705) | 257,43 + 4,41 sin U11 − 0,04 sin U17 | −15,08 + 4,25 cos U11 − 0,02 cos U17 |
+| Ariel (701) | 257,43 + 0,29 sin U13 | −15,1 + 0,28 cos U13 |
+| Umbriel (702) | 257,43 + 0,21 sin U14 | −15,1 + 0,2 cos U14 |
+| Titania (703) | 257,43 + 0,29 sin U15 | −15,1 + 0,28 cos U15 |
+| Obéron (704) | 257,43 + 0,16 sin U16 | −15,1 + 0,16 cos U16 |
+| Triton (801) | 299,36 − 32,35 sin N8 − 6,28 sin N10 − 2,08 sin N11 − 0,74 sin N12 − 0,28 sin N13 − 0,11 sin N14 − 0,07 sin N15 − 0,02 sin N16 − 0,01 sin N17 | 41,17 + 22,55 cos N8 + 2,1 cos N10 + 0,55 cos N11 + 0,16 cos N12 + 0,05 cos N13 + 0,02 cos N14 + 0,01 cos N15 |
+| Mercure (199) | 281,0103 − 0,0328 T | 61,4155 − 0,0049 T |
+| Vénus (299) | 272,76 | 67,16 |
 
 Contrôle Mars : à J2000, α₀ = 317,681°, δ₀ = 52,886°, égaux au pôle de MAR099 (`ZACPL4` = 317,6809, `ZDEPL4` = 52,8864) ; sans les
-termes longs, 1,5° d'écart. Pôles des lunes (rendu seulement) : `BODY5xx_POLE_*` etc. de [PCK11].
+termes longs, 1,5° d'écart.
+
+**Lunes, Lune, Mercure et Vénus (revue CA-99, 2026-11-25)** : modèles recopiés de [PCK11] par programme (script de session
+`poles_md.py`, lecture des blocs `\begindata`), sans arrondi. Convention du fichier : `α₀ = α_c + α_t T + Σ_i A_i sin θ_i`,
+`δ₀ = δ_c + δ_t T + Σ_i D_i cos θ_i`, `A_i` = `BODYnnn_NUT_PREC_RA[i]`, `D_i` = `BODYnnn_NUT_PREC_DEC[i]`, `θ_i` = i-ième couple
+(constante, taux par siècle) de `BODYn_NUT_PREC_ANGLES` du système n (indices à partir de 1, termes nuls omis). Angles utilisés :
+
+- BODY3 : E1 = 125,045 − 1935,5364525 T ; E2 = 250,089 − 3871,072905 T ; E3 = 260,008 + 475263,3328725 T ; E4 = 176,625 + 487269,629985 T ; E6 = 311,589 + 964468,49931 T ; E7 = 134,963 + 477198,869325 T ; E10 = 15,134 − 5806,6093575 T ; E13 = 25,053 + 473327,79642 T
+- BODY5 : J3 = 283,9 + 4850,7 T ; J4 = 355,8 + 1191,3 T ; J5 = 119,9 + 262,1 T ; J6 = 229,8 + 64,3 T ; J7 = 352,25 + 2382,6 T ; J8 = 113,35 + 6070 T
+- BODY7 : U11 = 102,23 − 2024,22 T ; U13 = 304,01 − 51,94 T ; U14 = 308,71 − 93,17 T ; U15 = 340,82 − 75,32 T ; U16 = 259,14 − 504,81 T ; U17 = 204,46 − 4048,44 T
+- BODY8 : N8 = 177,85 + 52,316 T ; N10 = 355,7 + 104,632 T ; N11 = 533,55 + 156,948 T ; N12 = 711,4 + 209,264 T ; N13 = 889,25 + 261,58 T ; N14 = 1067,1 + 313,896 T ; N15 = 1244,95 + 366,212 T ; N16 = 1422,8 + 418,528 T ; N17 = 1600,65 + 470,844 T
+
+Contrôles : U17 = 2 U11 (204,46 = 2 × 102,23 ; −4 048,44 = 2 × −2 024,22), d'où les termes `−0,04 sin 2U11`, `−0,02 cos 2U11`
+de Miranda ; N10 à N17 = 2 N8 à 9 N8 (Triton). Charon : pôle de Pluton (`BODY901_POLE_*` = `BODY999_POLE_*`, aucun terme). Titan :
+`BODY606_NUT_PREC_*` tous nuls. **Ordres de grandeur des termes** : Triton 32° (précession autour du pôle de Neptune), Miranda
+4,4°, Lune 3,9° (α) et 1,5° (δ), Europe 1,1°, Callisto 0,59°, Ganymède 0,43°, autres ≤ 0,3° : un pôle tronqué aux termes
+constants est faux d'autant ; tous les termes non nuls sont obligatoires. Usage : rendu, ombres (`TOL-78`) et, pour Mercure et
+Vénus, le zonal (§ 3.3 de [lunes](lunes-et-aplatissement.md#33-zonal-j2-j4-de-la-planète)). Mercure : le pôle ajusté par
+[HGM008] (α = 281,0082°, δ = 61,4164° à J2000, étiquette du produit) diffère de celui de [PCK11] de moins de 0,002° : [PCK11] retenu,
+comme pour les autres corps. **Build** : les clés `BODY{301,501,502,503,504,606,701,702,703,704,705,801,901,199,299}_POLE_RA`,
+`_POLE_DEC`, `_NUT_PREC_RA`, `_NUT_PREC_DEC` et `BODY{3,5,6,7,8}_NUT_PREC_ANGLES` sont relues dans `pck00011.tpc` et comparées
+à cette table (égalité des décimales publiées).
 
 ### Formes et rayons
 
 Ellipsoïdes de révolution (collision, rendu, ombres), [PCK11] `BODY*_RADII`, équatorial / polaire (km) : Terre 6 378,1366 /
 6 356,7519 ; Mars 3 396,19 / 3 376,20 ; Jupiter 71 492 / 66 854 ; Saturne 60 268 / 54 364 ; Uranus 25 559 / 24 973 ; Neptune
-24 764 / 24 341 (niveau 1 bar pour les géantes) ; Pluton 1 188,3 (sphère). Lunes : sphères de rayon moyen [SATS] : Io 1 821,49 ± 0,50 ;
+24 764 / 24 341 (niveau 1 bar pour les géantes) ; Mercure 2 440,53 / 2 438,26 ; Vénus 6 051,8 (sphère) ; Pluton 1 188,3 (sphère). Lunes : sphères de rayon moyen [SATS] : Io 1 821,49 ± 0,50 ;
 Europe 1 560,80 ± 0,30 ; Ganymède 2 631,20 ± 1,70 ; Callisto 2 410,30 ± 1,50 ; Titan 2 574,76 ± 0,02 ; Miranda 235,8 ± 0,7 ; Ariel 578,9 ± 0,6 ; Umbriel
 584,7 ± 2,8 ; Titania 788,9 ± 1,8 ; Obéron 761,4 ± 2,6 ; Triton 1 352,60 ± 2,40 ; Charon 606,0 ± 0,5. Triaxiaux de [PCK11] pour Io,
 Europe, Titan, Ariel, Miranda (240,4 × 234,2 × 232,9 km) : rendu seulement, au choix de render-dev.

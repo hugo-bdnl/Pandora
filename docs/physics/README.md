@@ -1,6 +1,6 @@
 # Référence physique — Pandora
 
-_Version : 2026-10-11 ; 2026-11-23 (E1.2 : lunes, aplatissement, ombres, `TOL-60` à `TOL-79`). Propriétaire : `astrophysicist`. Statut : **référence R1** (les valeurs marquées « provisoire » seront figées après le banc de précision)._
+_Version : 2026-10-11 ; 2026-11-23 (E1.2 : lunes, aplatissement, ombres, `TOL-60` à `TOL-79`) ; 2026-11-25 (revue CA-99). Propriétaire : `astrophysicist`. Statut : **référence R1** (les valeurs marquées « provisoire » seront figées après le banc de précision)._
 
 Ce dossier est la **seule référence** pour `physics-dev` (implémentation) et `qa-engineer` (tests). Toute constante,
 formule ou tolérance utilisée dans le code ou les tests doit renvoyer à une section de ces fichiers. Une valeur
@@ -186,7 +186,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | Limite de stabilité ≈ 0,5 R_H (prograde), Hamilton & Burns 1991 (non relu) | [lunes-et-aplatissement.md § 6](lunes-et-aplatissement.md#6-hiérarchie--critères-de-rupture-et-lune-non-liée-ef-45) | Seuil `f_H` de bascule seulement |
 | Sens du J2 = 4,036 × 10⁻³ du bloc URA184 (petites lunes) | [lunes-et-aplatissement.md § 4.3](lunes-et-aplatissement.md#43-uranus--j2-tranché-r28) | Aucune : URA182.21 retenu |
 | Modèle de force d'Horizons pour les petits corps : J2 terrestre inclus ? | [lunes-et-aplatissement.md § 5.2](lunes-et-aplatissement.md#52-j2-des-masses-tests-rayon-dapplication) | Rejeu de `TOL-38` à `TOL-48` avec J2 |
-| Loi d'assombrissement 0,30 / 0,93 / −0,23 (Allen 2000, lue via Wikipédia) ; coefficients de Neckel & Labs 1994 | [ombres-eclipses.md § 1.2](ombres-eclipses.md#12-assombrissement-centre-bord) | Pénombre, `TOL-70` (a) |
+| Coefficients de Neckel & Labs 1994 (lois par longueur d'onde ; la loi grise vient de Pierce & Slaughter 1977, vérifiée le 2026-11-25) | [ombres-eclipses.md § 1.2](ombres-eclipses.md#12-assombrissement-centre-bord) | Pénombre colorée seulement (non retenue) |
 | Contenu de García-Muñoz & Pallé 2011 et 2012 (Lune cuivrée) ; indice de réfraction de l'air ; `T_aer` | [ombres-eclipses.md § 3](ombres-eclipses.md#3-lune-cuivrée-lumière-réfractée-dans-lombre-de-la-terre) | Couleur de la Lune éclipsée, `TOL-76` |
 | Ombre de Charon sur Pluton le 1988-01-07 (calcul Horizons seul) ; heure CET des tables de Grenade | [ombres-eclipses.md § 4](ombres-eclipses.md#4-références-des-cinq-captures-d106-ef-04b-4-ca-123) | Date de la capture (e) ; recoupement de (c) |
 | Méthode d'Eberly (distance point–ellipsoïde) ; densité de la glace de surface | [lunes-et-aplatissement.md § 10](lunes-et-aplatissement.md#10-roche-impacts-forme-aplatie) | Contact d'un corps massif ; cratère sur glace |
