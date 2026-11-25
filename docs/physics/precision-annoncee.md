@@ -1,6 +1,6 @@
 # Précision annoncée du produit (D59)
 
-_Version : 2026-11-04 ; 2026-11-23 (§ 8 : 12 lunes, D112 ; J2 terrestre sur les masses-tests, D113 ; planètes au corps, Uranus et Neptune DE441/DE442, E1.2). Propriétaire : `astrophysicist`. Décision : D59 ([arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md)).
+_Version : 2026-11-04 ; 2026-11-23 (§ 8 : 12 lunes, D112 ; J2 terrestre sur les masses-tests, D113 ; planètes au corps, Uranus et Neptune DE441/DE442, E1.2) ; 2026-11-24 (§ 3 et § 8 : erreur de modèle P-B des masses-tests, D119, information) ; 2026-11-25 (§ 3, § 7 et § 8 : mesures de la campagne officielle B0, `measurements/b0/runs/official/`, commit `505303a`). Propriétaire : `astrophysicist`. Décision : D59 ([arbitrage-ca26-fermeture.md](arbitrage-ca26-fermeture.md)).
 L'interface et la documentation utilisateur citent les § 1 et § 2 ; les § 3 à 7 en sont la justification. Chiffres astéroïdes
 **remesurés le 2026-11-04** après R3, R2 réservé au contrôle (D60), jeu `data/testmasses/full/` (10 000 objets, 101 années), journal
 `measurements/p4b/ca26-d60-closure-full-travail-f6f77f6.log`. Le texte de référence est en français ; la traduction se fait à l'enregistrement des clés i18n._
@@ -66,6 +66,7 @@ sans recalage du massif, contre la référence (27 corps) avec recalage. Journal
 | T0 dans un jour de fenêtre de rencontre | Moins d'un jour vers l'avant | — | — | — | 0,58 km (Apophis ; 7 181 paires) | `TOL-48` | [arbitrage § 1](arbitrage-ca26-fermeture.md#1-constat) |
 | 14 corps massifs | T0 | État Horizons | | | | `TOL-31` | [tolerances.md](tolerances.md#corps-étoiles-repères-temps) |
 | 14 corps massifs | + 1 an | Seuils : 1 km (planètes, Soleil), 3 km (Cérès, Pallas, Vesta), 60 km (Lune) | | | Oracle : 0,23 km ; 0,70 km ; 19 km | `TOL-01` à `TOL-06` | [tolerances.md](tolerances.md) |
+| Masses-tests, erreur du modèle P-B (E1.2, D119) : produit (membres sous `R_PB`, raccord C², barycentre seul au-delà de 1,25 `R_PB`) contre les membres toujours vus ; 40 masses-tests × 8 phases, pire cas ; cas 3 : 4 masses-tests synthétiques près de Jupiter et Saturne | + 20 ans, sans comparaison à JPL | — | — | — | 27,3 m sans événement ; 367 m (Soleil × 1,5), 794 m (× 1,75), **806 m** (× 2) ; cas 3 : 160,8 / 42,4 m (Jupiter, 0,5 / 1,5 `R_PB`), 198,1 / 104,5 m (Saturne) | Information, **pas un seuil de test** ; `TOL-72` borne l'accélération | `measurements/b0/runs/official/b0-5-tol53.md` l. 10, 19 à 21 (colonne « Produit contre vérité ») et l. 42 à 45 (cas 3), campagne officielle du 2026-11-25 ; [lunes § 5.3](lunes-et-aplatissement.md#53-piste-b--champ-lointain-quadripolaire-moyen-mesurée-non-retenue-d119) |
 
 La ligne « T0 dérivé » est le cas d'une date de départ ordinaire : produit et référence partent chacun de leur état de milieu, l'écart à T0 y est
 donc inclus. Son maximum (85,7 km) est plus bas que celui de la ligne précédente parce qu'elle ne porte que sur 1 milieu sur 10, vers l'avant : ce
@@ -123,18 +124,31 @@ Ce que vaut cette référence ([arbitrage § 3.3](arbitrage-ca26-fermeture.md#33
 | Livraison de R2 et R3 (D59, D60) | **Fait le 2026-11-04** : R3 livrée, R2 réservé au contrôle, §§ 1 à 3 remesurés |
 | Ajout des 13 perturbateurs, redemandé à CA-80 (≥ 1,2 an/s, ENF-01 tenu) | Les chiffres changent : ~0,2 km à T0, ~1 km ceinture et ~3 km géocroiseurs à + 1 an ([arbitrage § 4](arbitrage-ca26-fermeture.md#4-options)) ; `TOL-38` à revoir |
 | Nouvelle version des données | Tout remesurer : les chiffres valent pour un jeu figé |
-| Banc des lunes (B0, puis recette d'E1.2) | § 8 : remplacer les chiffres d'oracle par les mesures de Pandora |
+| Banc des lunes (B0, puis recette d'E1.2) | **B0 fait le 2026-11-25** (§ 8 : mesures officielles de Pandora) ; à refaire à la recette d'E1.2 et après le test « Puck = 0 » du lot 1 (`TOL-63`) |
+| Mesure officielle de B0-5 / `TOL-53`, ou activation de la piste (b) (`PbConfig.quadrupole_far`) | **Mesure officielle faite le 2026-11-25** : chiffres de développement confirmés (§ 3, § 8). À refaire si la piste (b) est activée (D119 la laisse inactive) |
 
 ## 8. Lunes et planètes au corps (E1.2)
 
-Proposition de texte (complément du § 2, à reprendre par le PO après le banc ; chiffres d'oracle, **à remplacer par les mesures de
-Pandora**, [tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12)) :
+Proposition de texte (complément du § 2, à reprendre par le PO ; chiffres de la **campagne officielle B0** du 2026-11-25,
+`measurements/b0/runs/official/b0-3-scheme.md` l. 41 à 52, écart planétocentrique à Horizons `500@b`, T0 = 2026-01-01 ;
+la Lune n'est pas dans B0 : oracle de `TOL-74`, [tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12)) :
+
+| Lune | + 1 an (km) | + 10 ans (km) | Lune | + 1 an (km) | + 10 ans (km) |
+|---|---|---|---|---|---|
+| Io | 6,70 | 13,46 | Triton | 5,58 | 55,68 |
+| Europe | 1,15 | 16,64 | Charon | 2,25 | 22,71 |
+| Ganymède | 0,88 | 7,49 | Miranda | 0,90 | 12,07 |
+| Callisto | 9,08 | 91,50 | Ariel | 2,87 | 37,03 |
+| Titan | 161,58 | 1 564,40 | Umbriel | 1,92 | 20,53 |
+| | | | Titania | 2,89 | 28,51 |
+| | | | Obéron | 5,84 | 59,09 |
+
 
 > **Lunes.** Les grandes lunes sont simulées avec leur planète, qui tient compte de son aplatissement. Après dix ans, la position
-> d'une lune galiléenne reste à moins d'une centaine de kilomètres de JPL, ce qui place ses passages devant Jupiter à quelques
-> secondes près ; la Lune reste à une cinquantaine de kilomètres, soit une éclipse à moins d'une minute près. Titan
-> s'écarte davantage (de l'ordre de 1 500 km en dix ans), pour une cause pas encore identifiée ; les lunes d'Uranus, Miranda
-> comprise, restent sous 150 km.
+> d'une lune galiléenne reste à moins d'une centaine de kilomètres de JPL, ce qui place ses passages devant Jupiter à une
+> dizaine de secondes près ; la Lune reste à une cinquantaine de kilomètres, soit une éclipse à moins d'une minute près. Titan
+> s'écarte davantage (de l'ordre de 1 500 km en dix ans), pour une cause pas encore identifiée ; les lunes d'Uranus, de Neptune
+> et de Pluton restent sous 60 km.
 
 **Uranus et Neptune : limite de la référence.** Pandora part des barycentres de système de DE441. Les éphémérides de satellites
 qu'Horizons utilise aujourd'hui pour Uranus et Neptune (URA184, NEP098) sont ajustées sur **DE442**, dont les barycentres diffèrent
@@ -149,3 +163,25 @@ Pandora ; il ne se voit qu'en comparant la position absolue de la planète à ce
 Autres limites à annoncer : planètes affichées à leur centre réel à quelques kilomètres près (Saturne : jusqu'à ~15 km, Japet et
 lunes moyennes non simulées) ; niveau `Analytic` sans aplatissement ([lunes § 8](lunes-et-aplatissement.md#8-niveau-analytic-dun-membre)).
 
+**Erreur de modèle des masses-tests près d'un système de lunes (D119, 2026-11-24).** Une masse-test voit les lunes et
+l'aplatissement de la planète sous `R_PB` (Jupiter 1,31 au, Saturne 0,98 au, Uranus 0,31 au, Neptune 0,33 au, Pluton 0,040 au), le
+barycentre du système seul au-delà de 1,25 `R_PB`, avec une transition quintique entre les deux
+([lunes § 5.1](lunes-et-aplatissement.md#51-r_pb)). Ce modèle est retenu seul et son erreur est publiée (D119) : elle est bornée
+à 10⁻¹³ m s⁻² en accélération (`TOL-72`) et vaut, en position à + 20 ans, contre une simulation qui voit toujours les lunes (ligne
+« Masses-tests, erreur du modèle P-B » du § 3) :
+
+| Cas (pire masse-test, 20 ans) | Écart |
+|---|---|
+| Sans événement | 27,3 m |
+| Soleil × 1,5 / × 1,75 / × 2 | 367 / 794 / 806 m |
+| Masse-test à 0,5 / 1,5 `R_PB` de Jupiter | 160,8 / 42,4 m |
+| Masse-test à 0,5 / 1,5 `R_PB` de Saturne | 198,1 / 104,5 m |
+
+Caractère : **information, pas un seuil de test** ; `TOL-53` mesure l'erreur de pas sur ce même modèle, séparément (PASS, pire
+5,08 m). Source : `measurements/b0/runs/official/b0-5-tol53.md` l. 10, 19 à 21 et 42 à 45 (campagne officielle B0 du 2026-11-25,
+commit `505303a` ; valeurs exactes 27,3 ; 367,4 ; 793,9 ; 806,1 ; 160,752 ; 42,395 ; 198,133 ; 104,452 m, identiques à la mesure
+de développement). Ces écarts comparent deux modèles de Pandora, pas Pandora et JPL. Sans événement, 27,3 m en
+20 ans reste très sous l'écart des astéroïdes à JPL après un an (§ 3 : p99 de 0,98 km) ; après un événement, la comparaison à JPL
+n'a plus de sens (§ 2). À l'écran, rien : 806 m vus à 1 au valent 1,1 milliseconde d'arc. La piste (b) (quadripôle moyen au-delà de `R_PB`) les ramène à 31,5 m au plus (2,0 à 31,5 m) mais
+coûte ×1,19 à ×1,28 sur les masses-tests (mesure de développement, hors campagne officielle), au-delà du ×1,2 de D111 : mesurée, non retenue
+([lunes § 5.3](lunes-et-aplatissement.md#53-piste-b--champ-lointain-quadripolaire-moyen-mesurée-non-retenue-d119)).

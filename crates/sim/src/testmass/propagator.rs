@@ -31,6 +31,7 @@ use super::blocks::{Direction, block_end_rel_s};
 use super::contact::{TestMassContact, TestMassProps};
 use super::encounter::body_shells;
 use super::particle::{ParticleState, ShardScratch, ShardStats};
+use super::pb::PbConfig;
 use super::propagator_events::{ArmedCheck, Event};
 use super::propagator_run::{make_context, run_shards};
 use super::ring::PolynomialRing;
@@ -184,6 +185,8 @@ pub struct TestMassConfig {
     pub shared_level_max: u32,
     /// Nombre de blocs dont la sortie dense est gardée.
     pub retained_spans: usize,
+    /// Règle P-B (ADR-0029 § 5, prototype B0) : systèmes dont les membres sont vus sous `R_PB`. `None` : E1.1, bit à bit.
+    pub pb: Option<PbConfig>,
 }
 
 impl TestMassConfig {
@@ -204,6 +207,7 @@ impl TestMassConfig {
             shards: 1,
             shared_level_max: 6,
             retained_spans: 3,
+            pb: None,
         }
     }
 
@@ -221,6 +225,9 @@ impl TestMassConfig {
         let p = &self.params;
         let bad = |m: &str| Err(SimError::Invalid(format!("TestMassConfig : {m}")));
         self.field().validate()?;
+        if let Some(pb) = &self.pb {
+            pb.validate(self.gm_m3_per_s2.len())?;
+        }
         if !(p.dt_max_test_mass_s.is_finite() && p.dt_max_test_mass_s > 0.0) {
             return bad("dt_max_test_mass_s fini et > 0 exigé");
         }
@@ -366,11 +373,15 @@ impl TestMassPropagator {
             None
         };
         let scratch = (0..config.shards)
-            .map(|_| ShardScratch::new(bodies, config.shared_level_max))
+            .map(|_| ShardScratch::with_pb(bodies, config.shared_level_max, config.pb.as_ref()))
             .collect();
+        let ring = match &config.pb {
+            Some(pb) => PolynomialRing::with_attached(bodies, &pb.member_counts()),
+            None => PolynomialRing::new(bodies),
+        };
         let prs_factor = det_math::pow(FACTORIAL_7 * config.params.epsilon, 1.0 / 7.0);
         Ok(Self {
-            ring: PolynomialRing::new(bodies),
+            ring,
             particles: set.particles,
             t_common_rel_s: 0.0,
             spans: VecDeque::new(),
@@ -511,6 +522,42 @@ impl TestMassPropagator {
         Ok(())
     }
 
+    /// Copie le polynôme du pas du sous-système `system` à la fin de son anneau annexe (règle P-B, prototype B0).
+    ///
+    /// # Errors
+    /// Sous-système inexistant, trou ou recouvrement avec l'anneau annexe.
+    pub fn push_member_polynomial(
+        &mut self,
+        system: usize,
+        p: &StepPolynomial,
+    ) -> Result<(), SimError> {
+        self.ring.push_attached(system, p)?;
+        self.epoch += 1;
+        Ok(())
+    }
+
+    /// Comme [`Self::push_member_polynomial`], sans copie : l'anneau annexe tient l'entrée de l'anneau du sous-système.
+    /// Mêmes bits lus ; les entrées sont immuables.
+    ///
+    /// # Errors
+    /// Celles de [`Self::push_member_polynomial`].
+    pub fn push_member_entry(
+        &mut self,
+        system: usize,
+        entry: &std::sync::Arc<super::ring::RingEntry>,
+    ) -> Result<(), SimError> {
+        self.ring.push_attached_shared(system, entry)?;
+        self.epoch += 1;
+        Ok(())
+    }
+
+    /// Fin de l'anneau annexe du sous-système `system`, s TDB (`None` : vide ou inexistant).
+    pub fn member_ring_end_tdb_s(&self, system: usize) -> Option<f64> {
+        self.ring
+            .attached(system)
+            .and_then(PolynomialRing::end_tdb_s)
+    }
+
     /// Garde le bloc qui contient `t_tdb_s` et tous les suivants, au-delà des `retained_spans` derniers (`None` :
     /// retour à la fenêtre glissante). Sert au balayage en avance qui ne déplace pas l'instant de la région : l'état à
     /// cet instant et la reprise de la règle 5 restent possibles. Coût : la sortie dense de tous les blocs entre `t` et
@@ -523,6 +570,7 @@ impl TestMassPropagator {
     /// Retire de l'anneau ce qui finit avant `t_tdb_s` (le pas qui le contient reste). Ne change aucun résultat.
     pub fn drop_ring_before(&mut self, t_tdb_s: f64) -> usize {
         self.epoch += 1;
+        self.ring.drop_attached_before(t_tdb_s);
         self.ring.drop_before(t_tdb_s)
     }
 
@@ -667,16 +715,34 @@ impl TestMassPropagator {
     pub fn set_field(&mut self, field: TestMassField) -> Result<(), SimError> {
         field.validate()?;
         let bodies = field.gm_m3_per_s2.len();
+        // Les indices de barycentre de P-B visent les corps massifs : un retrait ou une fusion les décale. Erreur
+        // explicite plutôt qu'un barycentre faux ou une lecture hors table (rien n'est modifié).
+        if let Some(pb) = &self.config.pb {
+            pb.validate(bodies).map_err(|e| {
+                SimError::Invalid(format!(
+                    "set_field : la règle P-B ne convient plus au champ ({e})"
+                ))
+            })?;
+        }
         let resize = bodies != self.ring.bodies();
         self.config.gm_m3_per_s2 = field.gm_m3_per_s2;
         self.config.radius_m = field.radius_m;
         self.config.primary = field.primary;
         self.config.solar_1pn = field.solar_1pn;
-        self.ring = PolynomialRing::new(bodies);
+        self.ring = match &self.config.pb {
+            Some(pb) => PolynomialRing::with_attached(bodies, &pb.member_counts()),
+            None => PolynomialRing::new(bodies),
+        };
         self.retain_from_tdb_s = None;
         if resize {
             self.scratch = (0..self.config.shards)
-                .map(|_| ShardScratch::new(bodies, self.config.shared_level_max))
+                .map(|_| {
+                    ShardScratch::with_pb(
+                        bodies,
+                        self.config.shared_level_max,
+                        self.config.pb.as_ref(),
+                    )
+                })
                 .collect();
         }
         self.spans.clear();

@@ -23,6 +23,7 @@ pub mod runner;
 pub mod state;
 pub mod state_hash;
 pub mod step_polynomial;
+pub mod subsystem;
 pub mod testmass;
 pub mod tidal;
 
@@ -32,7 +33,7 @@ pub use ias15::{Ias15, Ias15Config, Ias15Snapshot, StepResult};
 pub use integrator::{Integrator, StepParams};
 pub use kepler::{ConicElements, elements_from_state, state_from_elements};
 pub use state::{BodyState, SimError, State};
-pub use state_hash::{state_hash, to_hex};
+pub use state_hash::{combine_hashes, state_hash, to_hex};
 pub use step_polynomial::StepPolynomial;
 pub use testmass::{
     PolynomialRing, ShardStats, TestMassConfig, TestMassField, TestMassPropagator, TestMassSet,

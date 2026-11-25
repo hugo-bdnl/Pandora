@@ -32,6 +32,15 @@ const DT_MAX_S: f64 = JULIAN_YEAR_S;
 const FINITE_ERROR: &str =
     "valeur non finie dans l'itération du correcteur (corps confondus ou état invalide)";
 
+/// Accélération supplémentaire ajoutée à celle du noyau (`ForceModel`) : prototype B0 des sous-systèmes (ADR-0029 § 1,
+/// `subsystem/`). L'objet vit le temps d'un pas (il emprunte l'anneau global et fixe le pôle au début du pas) ; sans lui
+/// (`None`), le chemin est celui d'avant, bit à bit.
+pub(crate) trait ExtraForce {
+    /// Ajoute à `acc` (entrelacé, déjà rempli par le noyau) l'accélération supplémentaire des corps `pos`, `vel`
+    /// à l'instant `t_tdb_s`. Une valeur non finie dans `acc` fait échouer le correcteur (`FINITE_ERROR`).
+    fn add(&self, t_tdb_s: f64, gm: &[f64], pos: &[f64], vel: &[f64], acc: &mut [f64]);
+}
+
 /// État intégrateur complet et tampons de travail (clonable : c'est le contenu d'un `Ias15Snapshot`).
 #[derive(Debug, Clone)]
 pub(crate) struct Core {
@@ -146,6 +155,16 @@ impl Core {
     /// seuls les tableaux de travail ont changé) ; `Ok(true)` : accepté. `exact_end` : le pas accepté finit
     /// exactement là (dernier pas raccourci de `step_to`).
     pub(crate) fn attempt(&mut self, dt: f64, exact_end: Option<f64>) -> Result<bool, SimError> {
+        self.attempt_with(dt, exact_end, None)
+    }
+
+    /// [`Self::attempt`] avec une accélération supplémentaire (`extra`), évaluée au temps de chaque nœud.
+    pub(crate) fn attempt_with(
+        &mut self,
+        dt: f64,
+        exact_end: Option<f64>,
+        extra: Option<&dyn ExtraForce>,
+    ) -> Result<bool, SimError> {
         let len = self.len;
         if !self.a0_valid {
             self.poly.position_m.copy_from_slice(&self.pos);
@@ -160,6 +179,15 @@ impl Core {
                 &self.vel,
                 &mut self.poly.acceleration_m_per_s2,
             );
+            if let Some(extra) = extra {
+                extra.add(
+                    self.t_hi - self.t_lo,
+                    &self.gm,
+                    &self.pos,
+                    &self.vel,
+                    &mut self.poly.acceleration_m_per_s2,
+                );
+            }
             self.force_eval_count += 1;
             self.a0_valid = true;
         }
@@ -168,7 +196,7 @@ impl Core {
         let mut previous_error = f64::INFINITY;
         let mut iterations = 0;
         for iter in 1..=MAX_ITERATIONS {
-            let error = self.iterate(dt);
+            let error = self.iterate(dt, extra);
             iterations = iter;
             if !error.is_finite() {
                 return Err(SimError::Integration(FINITE_ERROR.into()));
@@ -311,7 +339,7 @@ impl Core {
 
     /// Une passe prédicteur-correcteur sur les 7 nœuds. Renvoie `max|db_6| / max|a|` (R&S éq. 8, estimateur
     /// global), la quantité comparée au seuil de convergence.
-    fn iterate(&mut self, dt: f64) -> f64 {
+    fn iterate(&mut self, dt: f64, extra: Option<&dyn ExtraForce>) -> f64 {
         let len = self.len;
         let mut max_db6 = 0.0_f64;
         let mut max_acc = 0.0_f64;
@@ -352,6 +380,15 @@ impl Core {
                 &self.vn,
                 &mut self.acc_n,
             );
+            if let Some(extra) = extra {
+                extra.add(
+                    (self.t_hi - self.t_lo) + dth,
+                    &self.gm,
+                    &self.xn,
+                    &self.vn,
+                    &mut self.acc_n,
+                );
+            }
             self.force_eval_count += 1;
             let h_inv = H_INV[n];
             let row = (n - 1) * len;

@@ -30,7 +30,8 @@ use super::contact::{
     Candidate, ParticleContact, ParticleTidalEntry, TestMassProps, detect_in_substep,
     detect_tidal_entries, freeze, freeze_in_place, scan_encounters,
 };
-use super::ring::{PolynomialRing, eval_body, eval_body_position};
+use super::pb::{PbConfig, fill_node, fill_poles, force_with_members, weights};
+use super::ring::{PolynomialRing, eval_body_position_q, eval_body_q, eval_positions_q};
 use super::work_meter::WorkMeter;
 
 /// Nombre de `f64` d'un enregistrement de sous-pas : `t0, dt, x0 (3), v0 (3), a0 (3), b (21)`.
@@ -109,15 +110,25 @@ impl ParticleState {
 #[derive(Debug, Clone)]
 pub struct NodeTable {
     /// `pos[24 * ... ]` : nœud `n`, corps `j`, composante `c` à `(n * bodies + j) * 3 + c`.
-    pos: Vec<f64>,
-    primary_vel: [[f64; 3]; 8],
+    pub(super) pos: Vec<f64>,
+    pub(super) primary_vel: [[f64; 3]; 8],
+    /// Règle P-B (prototype B0) : positions absolues des membres, nœud `n`, membre `m` (tous systèmes à la suite),
+    /// composante `c` à `(n * total + m) * 3 + c`. Vide sans système.
+    pub(super) members: Vec<f64>,
+    /// Pôle de chaque système au début du sous-pas.
+    pub(super) poles: [[f64; 3]; super::pb::MAX_PB_SYSTEMS],
+    /// Piste (b) : `[M00, M01, M02, M11, M12, M22, Q_tot]` de chaque système au début du sous-pas.
+    pub(super) quad: [[f64; 7]; super::pb::MAX_PB_SYSTEMS],
 }
 
 impl NodeTable {
-    fn new(bodies: usize) -> Self {
+    fn new(bodies: usize, pb_members: usize) -> Self {
         Self {
             pos: vec![0.0; 8 * 3 * bodies],
             primary_vel: [[0.0; 3]; 8],
+            members: vec![0.0; 8 * 3 * pb_members],
+            poles: [[0.0; 3]; super::pb::MAX_PB_SYSTEMS],
+            quad: [[0.0; 7]; super::pb::MAX_PB_SYSTEMS],
         }
     }
 }
@@ -184,12 +195,18 @@ pub struct ShardScratch {
 impl ShardScratch {
     /// Tampons pour `bodies` corps massifs et des tables partagées jusqu'au niveau `shared_level_max`.
     pub fn new(bodies: usize, shared_level_max: u32) -> Self {
+        Self::with_pb(bodies, shared_level_max, None)
+    }
+
+    /// Comme [`Self::new`], avec les tables de membres de la règle P-B (`pb`).
+    pub fn with_pb(bodies: usize, shared_level_max: u32, pb: Option<&PbConfig>) -> Self {
         let slots = 2_usize << shared_level_max;
+        let members = pb.map_or(0, PbConfig::total_members);
         Self {
-            tables: vec![NodeTable::new(bodies); slots],
+            tables: vec![NodeTable::new(bodies, members); slots],
             stamp: vec![u64::MAX; slots],
             block: vec![0; slots],
-            private: NodeTable::new(bodies),
+            private: NodeTable::new(bodies, members),
             candidates: Vec::with_capacity(bodies),
         }
     }
@@ -204,6 +221,8 @@ pub struct StepContext<'a> {
     pub radius_m: &'a [f64],
     pub primary: Option<usize>,
     pub solar_1pn: bool,
+    /// Règle P-B (prototype B0) ; `None` : chemin d'E1.1, bit à bit.
+    pub pb: Option<&'a PbConfig>,
     pub grid_origin_tdb_s: f64,
     pub dt_max_s: f64,
     pub level_max: u32,
@@ -243,15 +262,26 @@ fn fill_table(
             .entry(index)
             .ok_or_else(|| SimError::Invalid("anneau : entrée absente".into()))?;
         let h = PolynomialRing::h_in(entry, t_node, ctx.grid_origin_tdb_s);
-        for j in 0..bodies {
-            let p = eval_body_position(&entry.poly, h, j);
-            let base = (n * bodies + j) * 3;
-            table.pos[base..base + 3].copy_from_slice(&p);
+        // Tous les corps d'un coup, sur les quotients de l'entrée : mêmes bits que `eval_body_position` par corps.
+        if entry.poly.len() == 3 * bodies {
+            eval_positions_q(
+                entry,
+                h,
+                &mut table.pos[n * bodies * 3..(n + 1) * bodies * 3],
+            );
+        } else {
+            for j in 0..bodies {
+                let p = eval_body_position_q(entry, h, j);
+                let base = (n * bodies + j) * 3;
+                table.pos[base..base + 3].copy_from_slice(&p);
+            }
         }
         if let (true, Some(primary)) = (ctx.solar_1pn, ctx.primary) {
-            table.primary_vel[n] = eval_body(&entry.poly, h, primary).1;
+            table.primary_vel[n] = eval_body_q(entry, h, primary).1;
         }
+        fill_node(ctx, table, n, t_node)?;
     }
+    fill_poles(ctx, table, t_start_rel_s)?;
     Ok(())
 }
 
@@ -265,6 +295,9 @@ fn force(
     stats: &mut ShardStats,
 ) -> [f64; 3] {
     stats.force_evals += 1;
+    if let Some(w) = weights(ctx, table, n, x) {
+        return force_with_members(ctx, table, n, x, v, &w);
+    }
     let bodies = ctx.gm_m3_per_s2.len();
     let base = n * bodies * 3;
     let (mut ax, mut ay, mut az) = (0.0, 0.0, 0.0);
@@ -305,7 +338,7 @@ fn trial_step_s(ctx: &StepContext, p: &ParticleState, t_rel_s: f64) -> Result<f6
         .entry(index)
         .ok_or_else(|| SimError::Invalid("anneau : entrée absente".into()))?;
     let h = PolynomialRing::h_in(entry, t_rel_s, ctx.grid_origin_tdb_s);
-    let o = eval_body_position(&entry.poly, h, primary);
+    let o = eval_body_position_q(entry, h, primary);
     let (dx, dy, dz) = (p.x[0] - o[0], p.x[1] - o[1], p.x[2] - o[2]);
     let r = (dx * dx + dy * dy + dz * dz).sqrt();
     let mu = ctx.gm_m3_per_s2[primary];

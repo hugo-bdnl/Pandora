@@ -1,6 +1,6 @@
 # Constantes et paramètres des corps
 
-_Version : 2026-10-20 (lot A1 de la spec 003 : Soleil dans la Galaxie, magnitudes du Soleil), 2026-11-04 (photométrie du rendu, lot R2), 2026-11-23 (corps d'E1.2 : planètes au corps, 12 lunes (D99, D112), J2/J4, pôles, formes ; sources consultées le 2026-11-23). Toutes les sources ont été
+_Version : 2026-10-20 (lot A1 de la spec 003 : Soleil dans la Galaxie, magnitudes du Soleil), 2026-11-04 (photométrie du rendu, lot R2), 2026-11-23 (corps d'E1.2 : planètes au corps, 12 lunes (D99, D112), J2/J4, pôles, formes ; sources consultées le 2026-11-23), 2026-11-25 (repli de Puck : demi-grand axe sourcé, renvoi à `TOL-63`). Toutes les sources ont été
 consultées le 2026-10-11 sauf mention contraire._
 
 Règles : (1) la dynamique utilise **GM**, jamais `G × M` ([README](README.md#unités)) ; (2) les GM viennent de l'en-tête
@@ -270,7 +270,7 @@ km³ s⁻² (× 10⁹ pour m³ s⁻²). « Repliées » : GM ajouté à la plan�
 | Titania | 703 | 222,8006351879754 | [URA182] | 226,9 ± 4,1 |
 | Obéron | 704 | 214,2098399407347 | [URA182] | 205,3 ± 5,8 |
 | Miranda (D112) | 705 | 4,105527241181560 | [URA182] | [SATS] (URA111) : 4,3 ± 0,2 |
-| Repliée d'Uranus | 715 | 0,1275 (Puck) | [URA182] | — |
+| Repliée d'Uranus | 715 | 0,1275 (Puck) ; repliée en monopôle dans `μ_P'`, sans `ΔJ_n` ([lunes § 3.5](lunes-et-aplatissement.md#35-lunes-repliées--j_n-équivalents-membres-seulement)) ; `a` moyen 86 004 km (URA182, [JPL SSD sats/elem](https://ssd.jpl.nasa.gov/sats/elem/), consulté le 2026-11-25). Absente de l'oracle du 2026-11-23 (Uranus à son seul GM) : hypothèse de l'écart d'Obéron, [`TOL-63`](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12) | [URA182] | — |
 | Système simulé Uranus `μ_S` | 7 | 5,794560687594262 × 10⁶ (« System » d'URA182.21, inchangé par D112 : Miranda y était repliée) ; DE440 `GM7` = 5,7945564 × 10⁶ | [URA182] | écart +7,4 × 10⁻⁷ |
 | Neptune | 899 | 6,835099968446816 × 10⁶ | [NEP098] | — |
 | Triton | 801 | 1 428,495462910464 | [NEP098] | [SATS] (NEP097) : 1 428,49546 ± 0,61603 |

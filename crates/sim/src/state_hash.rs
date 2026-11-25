@@ -22,6 +22,16 @@ pub fn state_hash(state: &State) -> [u8; 32] {
     hasher.finalize().into()
 }
 
+/// SHA-256 de la concaténation de hachages D7, dans l'ordre donné : hachage d'une région composée (état global, puis
+/// sous-systèmes par indice croissant, puis masses-tests, ADR-0029 § 3). Ajout du banc B0 : `state_hash` est inchangé.
+pub fn combine_hashes(parts: &[[u8; 32]]) -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    for p in parts {
+        hasher.update(p);
+    }
+    hasher.finalize().into()
+}
+
 /// Représentation hexadécimale minuscule d'un hachage.
 pub fn to_hex(digest: [u8; 32]) -> String {
     digest.iter().map(|b| format!("{b:02x}")).collect()
@@ -66,6 +76,20 @@ mod tests {
         let mut later = state.clone();
         later.t_tdb_s = 0.75;
         assert_ne!(state_hash(&state), state_hash(&later));
+    }
+
+    #[test]
+    fn combined_hash_is_the_sha256_of_the_concatenation_and_depends_on_the_order() {
+        let (a, b) = (state_hash(&one_body_state()), [7u8; 32]);
+        let mut bytes = Vec::new();
+        bytes.extend(a);
+        bytes.extend(b);
+        assert_eq!(
+            combine_hashes(&[a, b]),
+            <[u8; 32]>::from(Sha256::digest(&bytes))
+        );
+        assert_ne!(combine_hashes(&[a, b]), combine_hashes(&[b, a]));
+        assert_eq!(combine_hashes(&[a]), <[u8; 32]>::from(Sha256::digest(a)));
     }
 
     #[test]

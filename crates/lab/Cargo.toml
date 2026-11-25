@@ -18,3 +18,7 @@ pandora-sim.workspace = true
 clap.workspace = true
 serde_json.workspace = true
 glam.workspace = true
+
+[[bin]]
+name = "pandora-b0"
+path = "src/b0/main.rs"

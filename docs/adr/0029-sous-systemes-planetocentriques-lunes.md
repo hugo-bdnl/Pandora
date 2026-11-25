@@ -1,8 +1,8 @@
 # ADR-0029 : Lunes d'E1.2 en sous-systèmes planétocentriques forcés par l'intégration globale (D100)
 
-- Statut : Accepté sous condition du banc d'entrée B0 (owner, 2026-11-23, D109) : un seuil de B0 (§ 8) raté suit la
-  procédure D102 (optimisation sans perte D30b, puis retour à l'owner avec les mesures). Révision de D61 : D110 ;
-  seuil B0-5 (masses-tests ≤ ×1,2) : D111.
+- Statut : Accepté (owner, 2026-11-25, D120) : condition du banc d'entrée B0 levée, campagne officielle PASS sur
+  B0-1 à B0-7 (`measurements/b0/runs/official/`, commit `505303a`). Historique : accepté sous condition de B0 le
+  2026-11-23 (D109). Révision de D61 : D110 ; seuil B0-5 (masses-tests ≤ ×1,2) : D111 ; Miranda : D112, D121.
 - Décideurs : owner (Hugo) ; solution-architect (rédaction) ; consultés : astrophysicist (chiffres de l'oracle),
   physics-dev (code de `sim` et `world::region`)
 
@@ -118,6 +118,9 @@ Couplage **en sens unique** : le global ne lit jamais un sous-système. Par tran
   refuse une structure incohérente. Plafond ADR-0015 inchangé (512 Mio), taille d'une place remesurée en B0.
 
 ### 5. Masses-tests (P-B) et D61
+> **Amendé le 2026-11-24 ([Amendement 2](#amendement-2-2026-11-24-d118-d119--modèle-des-masses-tests-près-des-systèmes)).**
+> Le choix par sous-pas, les valeurs de `R_PB` et les points ouverts ci-dessous sont remplacés. Texte d'origine conservé.
+
 - Une masse-test voit le barycentre d'un système si, au début de son sous-pas, elle en est à plus de `R_PB` du
   système ; sinon elle voit les membres (anneau du sous-système). Le choix est fait par sous-pas, sur l'état de début :
   aucune bascule dans un sous-pas, résultat indépendant du nombre de fils. `R_PB` : 1,24 au (Jupiter), 0,97 au
@@ -171,7 +174,7 @@ Prototype dans `pandora-lab` (ADR-0017), sur la machine de référence. L'ADR es
   → ui-dev ; données `tools/data/` → physics-dev ; `docs/physics/` → astrophysicist. Aucun fichier partagé entre lots
   parallèles (ADR-0010 règle 7).
 - **ADR précisés** (amendements datés à poser à l'acceptation, sans réécriture) : ADR-0009 (sous-systèmes consommateurs
-  de l'anneau ; masses-tests lisant les membres sous `R_PB`), ADR-0013 règle 2 (primaire d'un membre), ADR-0015 § 1 et
+  de l'anneau ; masses-tests lisant les membres sous `R_PB` ; *amendé : raccord C² et `dt_in`, voir Amendement 2*), ADR-0013 règle 2 (primaire d'un membre), ADR-0015 § 1 et
   ADR-0021 règle 3 (contenu du snapshot), ADR-0022 point 6 et ADR-0023 points 1 et 3 (coupe des sous-systèmes,
   survenue `HierarchyBreak`, point de synchronisation « dissolution »), ADR-0028 point 2 (vue). Versions seulement :
   ADR-0014, ADR-0027. Inchangés : ADR-0004, ADR-0018, ADR-0010.
@@ -219,3 +222,56 @@ Le texte ci-dessus est conservé ; ce bloc le précise et le corrige là où il 
      [§ 4](../physics/lunes-et-aplatissement.md#4-conditions-initiales-ef-02-2-r27) ;
    - D61 → D110 : [evenements-corps-massifs.md § 6.3](../physics/evenements-corps-massifs.md#63-dt_max-après-un-événement)
      (état global seul, rejeu de `TOL-53` en B0).
+
+## Amendement 2 (2026-11-24, D118, D119) : modèle des masses-tests près des systèmes
+
+Le statut de l'ADR est inchangé (verdict de B0 à venir, D109). Ce bloc remplace le § 5 ; le texte d'origine est conservé.
+Spécification : [lunes-et-aplatissement.md § 5.1 et § 5.2](../physics/lunes-et-aplatissement.md#51-r_pb). Implémentation
+du prototype B0 : `crates/sim/src/testmass/pb.rs` et `contact.rs` (`84ca9b7`). Mesures : `measurements/b0/README.md`.
+
+**Pourquoi le choix par sous-pas est abandonné.** La force dépendait de la grille de pas : la règle et une référence plus
+fine ne basculaient pas aux mêmes instants. Le saut, au plus `a_lim` = 10⁻¹³ m s⁻², s'accumulait d'une traversée à
+l'autre : 37 à 149 m à + 20 ans au rejeu de `TOL-53` après Soleil × 1,5 à × 2. Avec le raccord, on mesure 0,64 à 1,73 m.
+
+1. **Champ vu (D119) : raccord C² seul.** La force dépend de la seule position de la masse-test :
+   `a = a_E1.1 + w(d) (a_membres + a_Z − a_B)`, où :
+   - `a_E1.1` est la force d'E1.1, qui contient le point barycentre `a_B` ;
+   - `a_membres` est l'attraction de la planète effective et des lunes, lues sur l'anneau du sous-système ;
+   - `a_Z` est le zonal J2, J4 de la planète, avec le pôle du début du sous-pas (§ 5.2 de la spec) ;
+   - `d = |x_n − r_B(t_n)|` ;
+   - `w` est le poids quintique `1 − s³(10 − 15s + 6s²)`, avec `s = (d − R_PB)/(0,25 R_PB)` : `w` vaut 1 sous `R_PB`
+     et 0 au-delà de `R_out = 1,25 R_PB`.
+
+   `w` est calculé **à chaque nœud**. La masse-test ne garde aucun état et le modèle ne fait aucun choix par sous-pas :
+   déterministe et indépendant du nombre de fils (D2, D4). Où que le poids soit nul à tous les nœuds, la force est celle
+   d'E1.1, bit à bit. Le 1PN solaire s'ajoute ensuite, comme avant.
+
+   Les valeurs de `R_PB` sont des constantes, sans hystérésis (Amendement 1, point 7) : Jupiter 1,31 au, Saturne 0,98,
+   Uranus 0,31, Neptune 0,33, Pluton 0,040.
+2. **Pas sous `R_out` (D118).** Le plafond de pas intérieur `dt_in(d)` est le terme de paire de D61 évalué à la distance
+   réelle. Exemple pour Jupiter : 4 j de 1 à 1,31 au, 2 j de 0,3 à 0,65 au, 1 j sous 0,1 au.
+   - **Décision en début de sous-pas.** La distance est la plus petite atteignable en ligne droite pendant le pas candidat,
+     avec un plancher à 0,1 `R_H`. On itère jusqu'au point fixe sur une puissance de deux de jours.
+   - **Constantes figées avec `dt_max`.** Les orbites osculatrices des lunes sont recalculées avec `dt_max`, sur la
+     fonction `osc` de D61, et portées par le snapshot.
+   - **Grille inchangée.** Le pas reste ≤ `dt_max`, donc la grille d'ADR-0009 ne change pas.
+   - **Limiteur de rencontre.** Les membres des systèmes retenus remplacent leur barycentre comme candidats.
+
+   D61 sur l'état global (D110) et le seuil B0-5 ≤ ×1,2 (D111) sont inchangés.
+3. **Erreur de modèle publiée (D119).** L'erreur du barycentre seul au-delà de `R_PB` est publiée dans
+   `precision-annoncee.md` (astrophysicist). Elle est mesurée à + 20 ans contre les membres toujours vus : 27 m pour le
+   système réel, jusqu'à 0,8 km avec le Soleil × 2. Elle reste bornée par `TOL-72`.
+
+   `TOL-53` mesure l'erreur de pas, sur la même loi de force que le produit. Au rejeu de développement, il passe : pire
+   cas 5,08 m. Coût B0-5 sur le jeu d'E1.1 : ×1,09 à ×1,12 à 1 fil (marge faible), avec des séries jusqu'à 1,17 à 6 fils.
+4. **Piste (b) (§ 5.3 de la spec) : option désactivée, non retenue.** Elle ajoute le quadripôle moyen au-delà de `R_PB`
+   (`PbConfig::quadrupole_far`, `false` par défaut).
+   - **Gain** : environ 30 fois plus précis, moins de 32 m sur tous les cas.
+   - **Coût** : ×1,19 à ×1,24, au-dessus de D111 dans 3 séries sur 4.
+
+   Son optimisation est un suivi. Une adoption reviendrait à l'owner.
+5. **Reste à faire avant le code de production (lot 1d).**
+   - Détection de contact EF-24 sur les membres : le prototype ignore le barycentre retenu mais n'ajoute pas les membres
+     aux candidats de contact.
+   - Recalcul des orbites figées après un événement.
+   - Amendement daté d'ADR-0009 (ligne « Champ vu par une masse-test », qui décrit encore le choix par sous-pas).
