@@ -391,5 +391,17 @@ fn the_shadow_wgsl_is_valid_and_its_nodes_are_the_gauss_legendre_nodes() {
             .expect("nombre");
         assert!((parsed - value).abs() < 1e-12, "{name}");
     }
-    assert!((0.4025 - disc::total_flux()).abs() < 1e-12);
+    // `SH_TOTAL` recalculé depuis la loi, puis lu dans le shader (littéral f32 : 1e-7 près).
+    let from_law = a0 / 2.0 + a1 / 3.0 + a2 / 4.0;
+    assert!((from_law - disc::total_flux()).abs() < 1e-12);
+    let start = SHADER_PART.find("SH_TOTAL: f32 =").expect("SH_TOTAL") + "SH_TOTAL: f32 =".len();
+    let end = SHADER_PART[start..].find(';').expect(";");
+    let total: f64 = SHADER_PART[start..start + end]
+        .trim()
+        .parse()
+        .expect("nombre");
+    assert!(
+        (total - from_law).abs() < 1e-7,
+        "SH_TOTAL {total} / {from_law}"
+    );
 }

@@ -15,11 +15,12 @@
 // carrées des bornes), au-delà pas du tout.
 
 const SHADOW_MAX_OCCLUDERS: u32 = 4u;
-const SH_A0: f32 = 0.3;
-const SH_A1: f32 = 0.93;
-const SH_A2: f32 = -0.23;
-// Flux total du disque (a 2 pi près) : a0/2 + a1/3 + a2/4.
-const SH_TOTAL: f32 = 0.4025;
+// Assombrissement centre-bord, Pierce & Slaughter 1977 (5522 A) ; miroir de `photometry::SUN_LIMB_DARKENING` (test d'egalite).
+const SH_A0: f32 = 0.29462;
+const SH_A1: f32 = 0.98032;
+const SH_A2: f32 = -0.27494;
+// Flux total du disque (a 2 pi pres) : a0/2 + a1/3 + a2/4 = 0.405348333.
+const SH_TOTAL: f32 = 0.405348333;
 const SH_PI: f32 = 3.14159265358979;
 const SH_HALF_PI: f32 = 1.57079632679490;
 

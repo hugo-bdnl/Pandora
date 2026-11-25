@@ -263,8 +263,11 @@ mod tests {
 
     #[test]
     fn the_total_flux_matches_the_documented_mean_intensity() {
-        // ombres-eclipses.md § 1.2 : intensité moyenne du disque 2 (a0/2 + a1/3 + a2/4) = 0,805.
-        assert!((2.0 * total_flux() - 0.805).abs() < 1e-3);
+        // ombres-eclipses.md § 1.2 : intensité moyenne du disque 2 (a0/2 + a1/3 + a2/4) = 0,8107 (0,810 697 avec la loi de Pierce & Slaughter 1977).
+        let [a0, a1, a2] = crate::photometry::SUN_LIMB_DARKENING;
+        let mean = a0 + 2.0 * a1 / 3.0 + a2 / 2.0;
+        assert!((2.0 * total_flux() - 0.8107).abs() < 1e-3);
+        assert!((2.0 * total_flux() - mean).abs() < 1e-15);
         assert!((2.0 * total_flux() - crate::photometry::limb_darkening_disc_mean()).abs() < 1e-15);
     }
 

@@ -12,7 +12,7 @@
 // Photométrie (R2, chaîne unique, voir `photometry.rs`) : la couleur écrite est une luminance multipliée par la
 // pré-exposition. Surface lambertienne : albédo x (E x P / pi) x cos(incidence), `photo.x` = E x P / pi calculé par le CPU
 // à la distance du corps au Soleil. Soleil (`color_shade.a` >= 1,5) : luminance émise par le disque, `photo.y` = luminance
-// du centre x P, assombrissement centre-bord quadratique en mu (Allen, 550 nm). Lumières nocturnes : `photo.z` =
+// du centre x P, assombrissement centre-bord quadratique en mu (Pierce & Slaughter 1977, 5522 Å ; `SH_A0..2` de `shadow.part.wgsl`). Lumières nocturnes : `photo.z` =
 // luminance maximale x P, `photo.w` = nombre de tuiles de la texture (0 : aucune). Corps à atmosphère (`photo.y` = 1) :
 // l'éclairement du sol n'est plus albédo x cos(incidence) mais albédo x S(mu) (transmittance du Soleil et éclairement par le
 // ciel inclus, table de la passe `atmosphere_lut`), la passe `atmosphere` n'atténue plus le sol par la transmittance. Aucun
@@ -199,7 +199,7 @@ fn fs_main(in: VsOut) -> FsOut {
     if (in.color_shade.a > 1.5) {
         // Soleil : luminance émise, assombrissement centre-bord (mu = cosinus entre la normale et la direction de visée).
         let mu = clamp(dot(normal, -ray), 0.0, 1.0);
-        radiance = vec3<f32>(in.photo.y * (0.3 + mu * (0.93 - 0.23 * mu)));
+        radiance = vec3<f32>(in.photo.y * (SH_A0 + mu * (SH_A1 + SH_A2 * mu)));
     } else if (in.color_shade.a > 0.5) {
         var illumination = vec3<f32>(cos_incidence);
         if (in.photo.y > 0.5) {
