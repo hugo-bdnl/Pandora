@@ -318,10 +318,13 @@ impl FrameGraph {
             planets.load_textures(gpu, &assets.join("textures"));
         }
         planets.set_ground_illumination(gpu, atmosphere.ground_illumination_view());
+        planets.set_settings(Arc::clone(&settings));
+        let mut atmosphere_pass = AtmospherePass::new(gpu, &formats, Arc::clone(&atmosphere))?;
+        atmosphere_pass.set_settings(Arc::clone(&settings));
         let mut passes: Vec<Box<dyn RenderPass>> = vec![
             Box::new(AtmosphereLutPass::new(gpu, Arc::clone(&atmosphere))?),
             Box::new(planets),
-            Box::new(AtmospherePass::new(gpu, &formats, atmosphere)?),
+            Box::new(atmosphere_pass),
             Box::new(StarsPass::new(gpu, &formats, Arc::clone(&settings))?),
             Box::new(OverlayPass::new(gpu, &glyph_formats)?),
             Box::new(TonemapPass::new(

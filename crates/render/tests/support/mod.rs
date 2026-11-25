@@ -3,6 +3,8 @@
 
 #![allow(dead_code, clippy::disallowed_methods)]
 
+pub mod eclipse;
+pub mod eclipse_scene;
 pub mod imgdiff;
 pub mod png_ref;
 pub mod scene;

@@ -1,0 +1,7 @@
+bodies,shadows,frames,cpu_record_median_ms,cpu_record_p99_ms
+128,actives,270,2.9207,4.9510
+128,coupees,270,2.6109,4.5275
+300,actives,270,3.7678,6.2750
+300,coupees,270,3.4339,5.6989
+1000,actives,270,10.3822,15.6561
+1000,coupees,270,5.9486,10.1275

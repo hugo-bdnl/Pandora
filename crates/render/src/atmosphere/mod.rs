@@ -16,7 +16,7 @@
 //! (`tests/b6_atmosphere.rs`) compare le résultat à une référence Monte Carlo du même transfert radiatif (`reference.rs`, écart au modèle de Bruneton expliqué dans le rapport R2).
 //!
 //! Limites assumées (rapport R2) : pas de table de vue du ciel ni de volume de perspective aérienne (le rayon est intégré
-//! pour chaque pixel) ; pas de nuages ni d'ombre portée des anneaux ou de la Lune sur l'atmosphère (EF-04b).
+//! pour chaque pixel) ; pas de nuages ni d'ombre portée des anneaux sur l'atmosphère. L'ombre de la Lune sur la colonne d'air (lot 2a, `shadows`) pondère la diffusion simple ; limites : `measurements/2a/README.md`.
 
 pub mod reference;
 
@@ -35,6 +35,8 @@ use crate::photometry;
 use crate::planet::sphere_footprint;
 use crate::planet::view::ViewUniform;
 use crate::profiling::{Zone, zone};
+use crate::shadows::{ShadowPlan, ShadowSet, ShadowSources};
+use crate::tonemap::PostSettings;
 
 const COMMON: &str = include_str!("../../shaders/atmosphere/common.part.wgsl");
 const LUT: &str = include_str!("../../shaders/atmosphere/lut.part.wgsl");
@@ -240,7 +242,7 @@ pub fn lut_shader_source() -> String {
 
 /// Source complète du rendu.
 pub fn render_shader_source() -> String {
-    shader(&[COMMON, RENDER])
+    shader(&[crate::shadows::SHADER_PART, COMMON, RENDER])
 }
 
 fn uniform_entry(binding: u32, stages: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntry {
@@ -501,6 +503,8 @@ struct DrawUniform {
     center_scale: [f32; 4],
     /// xyz : direction du Soleil ; w : éclairement x pré-exposition.
     sun_dir_e: [f32; 4],
+    /// Ombres (lot 2a) : Soleil et occultants relatifs au centre de la planète (m, repère vue), `ShadowSet`.
+    shadow: ShadowSet,
 }
 
 struct Draw {
@@ -525,9 +529,18 @@ pub struct AtmospherePass {
     scratch: Option<(wgpu::Texture, wgpu::TextureView)>,
     size_px: [u32; 2],
     bindings_dirty: bool,
+    /// Réglages partagés du graphe (interrupteur des ombres). `None` : ombres actives.
+    settings: Option<std::sync::Arc<PostSettings>>,
+    /// Candidats d'ombre de la frame (construit au plus une fois par frame, au premier corps à atmosphère visible).
+    shadow_plan: ShadowPlan,
 }
 
 impl AtmospherePass {
+    /// Partage les réglages du graphe (interrupteur des ombres, `PostSettings::set_shadows_enabled`).
+    pub fn set_settings(&mut self, settings: std::sync::Arc<PostSettings>) {
+        self.settings = Some(settings);
+    }
+
     pub fn new(
         gpu: &GpuContext,
         formats: &TargetFormats,
@@ -613,6 +626,8 @@ impl AtmospherePass {
             scratch: None,
             size_px: [1, 1],
             bindings_dirty: true,
+            settings: None,
+            shadow_plan: ShadowPlan::default(),
         }
     }
 
@@ -690,7 +705,16 @@ impl RenderPass for AtmospherePass {
             tan_y * f64::from(self.size_px[0]) / f64::from(self.size_px[1].max(1)),
             tan_y,
         ];
-        for body in f.bodies {
+        let shadows_on = self.settings.as_ref().is_none_or(|s| s.shadows_enabled());
+        let sources = ShadowSources { frame: f };
+        let mut plan_built = false;
+        let (spacing, multi_weighted) = self
+            .settings
+            .as_ref()
+            .map_or((crate::tonemap::DEFAULT_SHADOW_SPACING, false), |s| {
+                (s.shadow_spacing(), s.shadow_multi_weighted())
+            });
+        for (index, body) in f.bodies.iter().enumerate() {
             let Some(def) = def_for(&body.material.0) else {
                 continue;
             };
@@ -710,6 +734,23 @@ impl RenderPass for AtmospherePass {
             let to_sun = UniversePos::delta_m(body.position, f.sun);
             let sun_distance = to_sun.length().max(1.0);
             let sun = (to_view * (to_sun / sun_distance)).as_vec3();
+            // Ombre des autres corps (la Lune) dans la colonne d'air : la diffusion simple est pondérée par la fraction du flux
+            // solaire reçue au point de diffusion. L'ombre de la planète elle-même est celle de `hits_ground`.
+            // Le récepteur est la coquille entière (sommet de l'atmosphère), pas le sol : la pénombre qui n'effleure que la
+            // colonne d'air compte.
+            let mut shadow = if shadows_on {
+                if !plan_built {
+                    self.shadow_plan.build(&sources);
+                    plan_built = true;
+                }
+                self.shadow_plan
+                    .set_for(&sources, index, to_view, Some(top_m))
+                    .0
+            } else {
+                ShadowSet::EMPTY
+            };
+            shadow.info[1] = u32::from(multi_weighted);
+            shadow.info[3] = crate::shadows::march_spacing_m(&shadow, spacing).to_bits();
             let uniform = DrawUniform {
                 center_scale: [
                     center.x as f32,
@@ -724,6 +765,7 @@ impl RenderPass for AtmospherePass {
                     (photometry::sun_illuminance_lux(sun_distance) * photometry::HDR_PRE_EXPOSURE)
                         as f32,
                 ],
+                shadow,
             };
             if self.draws.len() <= self.active {
                 let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
@@ -882,7 +924,7 @@ mod tests {
     #[test]
     fn the_uniform_mirrors_the_wgsl_struct() {
         assert_eq!(std::mem::size_of::<AtmosphereUniform>(), 96);
-        assert_eq!(std::mem::size_of::<DrawUniform>(), 32);
+        assert_eq!(std::mem::size_of::<DrawUniform>(), 32 + 160);
     }
 
     #[test]

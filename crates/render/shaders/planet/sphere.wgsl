@@ -17,6 +17,11 @@
 // l'éclairement du sol n'est plus albédo x cos(incidence) mais albédo x S(mu) (transmittance du Soleil et éclairement par le
 // ciel inclus, table de la passe `atmosphere_lut`), la passe `atmosphere` n'atténue plus le sol par la transmittance. Aucun
 // gain par classe d'objets.
+//
+// Ombres et éclipses (lot 2a, `shaders/shadows/shadow.part.wgsl`, concaténé avant ce fichier) : `shadow_sets[instance]` donne le
+// Soleil et les occultants du corps (relatifs à son centre, repère vue). L'éclairement direct est multiplié par la fraction
+// `F` du flux solaire reçue au point (Soleil étendu, assombrissement centre-bord) ; dans l'ombre agrandie de la Terre, la
+// lumière réfractée par son atmosphère (`umbra_profile`, Lune cuivrée) s'y ajoute.
 
 struct View {
     // Demi-ouverture : tan(fov_y / 2) * aspect, tan(fov_y / 2).
@@ -34,9 +39,19 @@ struct View {
 // Éclairement du sol d'un corps à atmosphère (R2, `hillaire-2020`) : facteur RVB S(mu_soleil), voir atmosphere/lut.part.wgsl.
 @group(2) @binding(0) var ground_lut: texture_2d<f32>;
 @group(2) @binding(1) var ground_sampler: sampler;
+// Ombres (lot 2a) : un ensemble d'occultants par instance, et le profil `ln e(q)` de la Lune cuivrée (`shadows::umbra`).
+@group(3) @binding(0) var<storage, read> shadow_sets: array<ShadowSet>;
+@group(3) @binding(1) var<uniform> umbra_profile: array<vec4<f32>, 96>;
+
+const UMBRA_COUNT: u32 = 91u;
+const UMBRA_Q_MAX: f32 = 1.8;
+// Domaine du profil : de 0,25 à 2 distances lunaires derrière la Terre (m), voir `shadows::COPPER_T_MIN_M`.
+const COPPER_T_MIN: f32 = 9.61e7;
+const COPPER_T_MAX: f32 = 7.688e8;
 
 struct VsIn {
     @builtin(vertex_index) vertex: u32,
+    @builtin(instance_index) instance: u32,
     // xyz : centre (m, repère vue) ; w : rayon (m).
     @location(0) center_radius: vec4<f32>,
     // rgb : teinte (blanc si texturé) ; a : 1 = ombrage lambertien, 0 = couleur unie.
@@ -59,6 +74,7 @@ struct VsOut {
     @location(3) @interpolate(flat) light: vec4<f32>,
     @location(4) @interpolate(flat) orientation: vec4<f32>,
     @location(5) @interpolate(flat) photo: vec4<f32>,
+    @location(6) @interpolate(flat) instance: u32,
 };
 
 @vertex
@@ -75,6 +91,7 @@ fn vs_main(in: VsIn) -> VsOut {
     out.light = in.light;
     out.orientation = in.orientation;
     out.photo = in.photo;
+    out.instance = in.instance;
     return out;
 }
 
@@ -89,6 +106,42 @@ const PI: f32 = 3.14159265358979;
 fn rotate(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> {
     let t = 2.0 * cross(q.xyz, v);
     return v + q.w * t + cross(q.xyz, t);
+}
+
+// Profil de la Lune cuivrée en `q` (distance à l'axe / rayon de l'ombre) : exponentielle de l'interpolation linéaire de `ln e`
+// (le profil varie de plusieurs ordres de grandeur). 0 au-delà de la table.
+fn umbra_profile_at(q: f32) -> vec3<f32> {
+    if (q >= UMBRA_Q_MAX) {
+        return vec3<f32>(0.0);
+    }
+    let f = q / UMBRA_Q_MAX * f32(UMBRA_COUNT - 1u);
+    let i = min(u32(f), UMBRA_COUNT - 2u);
+    let t = f - f32(i);
+    return exp(mix(umbra_profile[i].xyz, umbra_profile[i + 1u].xyz, vec3<f32>(t)));
+}
+
+// Lumière réfractée par l'atmosphère des occultants qui en ont une, au point `x` (relatif au récepteur) : `q` = distance à
+// l'axe de l'ombre / rayon de l'ombre au niveau de `x` (`shadows::copper_q`, miroir CPU).
+fn umbra_light(set_: ShadowSet, x: vec3<f32>) -> vec3<f32> {
+    var light = vec3<f32>(0.0);
+    let count = min(set_.info.x, SHADOW_MAX_OCCLUDERS);
+    for (var i = 0u; i < count; i++) {
+        if (set_.aux[i].x < 0.5) {
+            continue;
+        }
+        let occ = set_.occ[i];
+        let to_occ = occ.xyz - set_.sun.xyz;
+        let dist = length(to_occ);
+        let axis = to_occ / dist;
+        let rel = x - occ.xyz;
+        let t = dot(rel, axis);
+        let lateral = length(rel - axis * t);
+        let radius = occ.w - t * (set_.sun.w - occ.w) / dist;
+        if (t > COPPER_T_MIN && t < COPPER_T_MAX && radius > 0.0) {
+            light += umbra_profile_at(lateral / radius);
+        }
+    }
+    return light;
 }
 
 // Intersection rayon / sphère. La distance perpendiculaire est calculée par soustraction vectorielle (pas par
@@ -152,6 +205,12 @@ fn fs_main(in: VsOut) -> FsOut {
         if (in.photo.y > 0.5) {
             let mu_sun = clamp(dot(normal, in.light.xyz), -1.0, 1.0);
             illumination = textureSampleLevel(ground_lut, ground_sampler, vec2<f32>(mu_sun * 0.5 + 0.5, 0.5), 0.0).rgb;
+        }
+        // Ombres : fraction du flux solaire reçue au point (relatif au centre du corps), puis lumière cuivrée.
+        if (shadow_sets[in.instance].info.x > 0u) {
+            let set_ = shadow_sets[in.instance];
+            let x = normal * radius;
+            illumination = illumination * shadow_sun_fraction(set_, x) + vec3<f32>(cos_incidence) * umbra_light(set_, x);
         }
         radiance = surface * (in.photo.x * illumination) + night_texel.rgb * in.photo.z;
     } else {

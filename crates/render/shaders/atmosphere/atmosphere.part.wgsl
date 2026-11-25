@@ -24,6 +24,9 @@ struct Draw {
     // Direction du Soleil (repère vue, unitaire) ; éclairement solaire x pré-exposition.
     sun_dir: vec3<f32>,
     sun_e: f32,
+    // Ombres (lot 2a, `shadows/shadow.part.wgsl`, concaténé avant ce fichier) : Soleil et occultants relatifs au centre de la
+    // planète, en mètres d'affichage, repère vue.
+    shadow: ShadowSet,
 };
 
 @group(0) @binding(0) var<uniform> view: View;
@@ -54,6 +57,31 @@ fn multi_scattering_at(r: f32, mu_s: f32) -> vec3<f32> {
 
 // Intégrale du rayon sur [a, b] (m le long du rayon) avec `count` pas, resserrés du côté `dense_at_a` (altitude plus
 // basse). Accumule la diffusion `luminance` et le facteur `throughput` (transmittance déjà parcourue).
+// Milieu du pas `k` (m le long du rayon), même répartition que `march`.
+fn step_middle(a: f32, b: f32, dense_at_a: bool, count: i32, k: i32) -> f32 {
+    let u0 = f32(k) / f32(count);
+    let u1 = f32(k + 1) / f32(count);
+    if (dense_at_a) {
+        return 0.5 * (a + (b - a) * u0 * u0 + a + (b - a) * u1 * u1);
+    }
+    return 0.5 * (b - (b - a) * (1.0 - u0) * (1.0 - u0) + b - (b - a) * (1.0 - u1) * (1.0 - u1));
+}
+
+// Fraction du flux solaire reçue au milieu du pas `k` (ombres, lot 2a).
+fn step_visibility(ray: vec3<f32>, a: f32, b: f32, dense_at_a: bool, count: i32, k: i32) -> f32 {
+    return shadow_sun_fraction(draw.shadow, ray * step_middle(a, b, dense_at_a, count, k) - draw.center);
+}
+
+// Prochain point de contrôle après le pas `k` (milieu en `t_k`) : premier pas dont le milieu est à au moins `spacing` mètres, sinon
+// le dernier pas.
+fn next_control(a: f32, b: f32, dense_at_a: bool, count: i32, k: i32, t_k: f32, spacing: f32) -> i32 {
+    var next = min(k + 1, count - 1);
+    while (next < count - 1 && abs(step_middle(a, b, dense_at_a, count, next) - t_k) < spacing) {
+        next += 1;
+    }
+    return next;
+}
+
 fn march(
     ray: vec3<f32>, a: f32, b: f32, dense_at_a: bool, count: i32, unit_m: f32,
     luminance: ptr<function, vec3<f32>>, throughput: ptr<function, vec3<f32>>,
@@ -61,7 +89,35 @@ fn march(
     let cos_view_sun = dot(ray, draw.sun_dir);
     let phase_r = rayleigh_phase(cos_view_sun);
     let phase_m = mie_phase(atmo.mie_g, cos_view_sun);
+    // Ombres : `F` est évaluée en des points de contrôle espacés d'au moins `spacing` mètres le long du rayon (`info.w`, bits d'un
+    // f32, calculé par le CPU comme une fraction de l'échelle de la pénombre : `shadows::march_spacing_m`), puis interpolée
+    // linéairement EN DISTANCE entre deux points de contrôle. `spacing` = 0 : exacte à chaque pas. Un trajet court (vue au
+    // nadir, 100 km) n'a que quelques points, un trajet rasant (1 000 km) en garde un par pas : l'erreur reste bornée par
+    // l'échelle de la pénombre dans les deux cas. Hors du cône de pénombre une évaluation est un simple test.
+    let shadowed = draw.shadow.info.x > 0u;
+    let spacing = bitcast<f32>(draw.shadow.info.w);
+    var i_a = 0;
+    var i_b = 0;
+    var t_a = 0.0;
+    var t_b = 0.0;
+    var f_a = 1.0;
+    var f_b = 1.0;
+    if (shadowed) {
+        t_a = step_middle(a, b, dense_at_a, count, 0);
+        f_a = step_visibility(ray, a, b, dense_at_a, count, 0);
+        i_b = next_control(a, b, dense_at_a, count, 0, t_a, spacing);
+        t_b = step_middle(a, b, dense_at_a, count, i_b);
+        f_b = step_visibility(ray, a, b, dense_at_a, count, i_b);
+    }
     for (var i = 0; i < count; i++) {
+        if (shadowed && i > i_b) {
+            i_a = i_b;
+            t_a = t_b;
+            f_a = f_b;
+            i_b = next_control(a, b, dense_at_a, count, i_a, t_a, spacing);
+            t_b = step_middle(a, b, dense_at_a, count, i_b);
+            f_b = step_visibility(ray, a, b, dense_at_a, count, i_b);
+        }
         // Bornes du sous-intervalle : répartition quadratique (dense du côté choisi).
         let u0 = f32(i) / f32(count);
         let u1 = f32(i + 1) / f32(count);
@@ -84,9 +140,21 @@ fn march(
         if (!hits_ground(atmo, r, mu_s)) {
             sun_t = transmittance_at(r, mu_s);
         }
+        // Ombre portée sur la colonne d'air (EF-04b (6)) : la diffusion simple vient du Soleil, pondérée par la fraction du flux
+        // solaire qui atteint le point de diffusion ; la diffusion multiple (lumière de l'air éclairé hors de l'ombre) garde
+        // l'approximation de Hillaire (erreur chiffrée : `measurements/2a/README.md`, « Limites et erreurs » point 5). Option
+        // d'essai `info.y` : pondérer aussi la diffusion multiple par `F` (borne basse de l erreur).
+        var visible = 1.0;
+        if (shadowed) {
+            visible = mix(f_a, f_b, clamp((tm - t_a) / max(t_b - t_a, 1.0e-6), 0.0, 1.0));
+        }
+        var visible_multi = 1.0;
+        if (draw.shadow.info.y != 0u) {
+            visible_multi = visible;
+        }
         let rayleigh = atmo.rayleigh_scattering * exp(-h / atmo.rayleigh_scale_h) * phase_r;
         let mie = atmo.mie_scattering * exp(-h / atmo.mie_scale_h) * phase_m;
-        let source = sun_t * (rayleigh + mie) + multi_scattering_at(r, mu_s) * sigma_s;
+        let source = visible * sun_t * (rayleigh + mie) + visible_multi * multi_scattering_at(r, mu_s) * sigma_s;
         let step_t = exp(-sigma_t * dt_km);
         let inv_t = vec3<f32>(1.0) / max(sigma_t, vec3<f32>(1.0e-9));
         *luminance += *throughput * (source - source * step_t) * inv_t;
