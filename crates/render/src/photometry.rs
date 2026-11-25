@@ -54,11 +54,11 @@ pub const HDR_PRE_EXPOSURE: f64 = 1.5e-5;
 /// étalonnée en radiance : la constante fixe seulement la visibilité des villes face au jour (rapport ~ 1e-5).
 pub const NIGHT_LIGHTS_MAX_CD_M2: f64 = 0.1;
 
-/// Coefficients de l'assombrissement centre-bord du Soleil à 550 nm : `I(mu)/I(1) = a0 + a1 mu + a2 mu²`,
-/// `a = (0,3 ; 0,93 ; -0,23)` (Allen's Astrophysical Quantities, 14e éd., Cox 2000, d'après Wikipédia « Limb
-/// darkening », consultée le 2026-11-03 ; table de Neckel & Labs 1994 non consultée). `mu` = cosinus de l'angle entre
-/// la normale de surface et la direction de visée.
-pub const SUN_LIMB_DARKENING: [f64; 3] = [0.3, 0.93, -0.23];
+/// Coefficients de l'assombrissement centre-bord du Soleil à 5522 Å : `I(mu)/I(1) = a0 + a1 mu + a2 mu²`,
+/// `a = (0,29462 ; 0,98032 ; -0,27494)` (Pierce & Slaughter 1977, Solar Physics 51:25, doi:10.1007/BF00240442,
+/// table III, 5522 Å ; `docs/physics/ombres-eclipses.md` § 1). `mu` = cosinus de l'angle entre la normale de surface et
+/// la direction de visée. Le shader `shadow.part.wgsl` (`SH_A0..2`) en est le miroir f32 : un test vérifie l'égalité.
+pub const SUN_LIMB_DARKENING: [f64; 3] = [0.29462, 0.98032, -0.27494];
 
 /// Valeur de l'assombrissement en `mu` (1 au centre du disque).
 pub fn limb_darkening(mu: f64) -> f64 {
@@ -289,9 +289,9 @@ mod tests {
     }
 
     #[test]
-    fn the_limb_darkening_is_one_at_the_centre_and_a_third_at_the_edge() {
+    fn the_limb_darkening_is_one_at_the_centre_and_a0_at_the_edge() {
         assert!((limb_darkening(1.0) - 1.0).abs() < 1e-12);
-        assert!((limb_darkening(0.0) - 0.3).abs() < 1e-12);
+        assert!((limb_darkening(0.0) - SUN_LIMB_DARKENING[0]).abs() < 1e-12);
         // Moyenne par intégration numérique de 2 I(mu) mu dmu.
         let n = 100_000;
         let integral: f64 = (0..n)
