@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-26 (lot 0 d'E1.2 terminé : 0a, 0b/CA-99, 0c, 0d, 2a fusionnés et poussés)_
+_Mis à jour : 2026-11-26 (lot 1a livré sur sa branche, en revue)_
 
 ## Phase
 
@@ -32,15 +32,19 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- Rien. Fusionnés et poussés dans `feat/e1.2-cadrage` le 2026-11-26 : **0c** données des 12 lunes (`881bc23`, revue
-  0/1/6 corrigée), **correctif 2a** assombrissement Pierce & Slaughter 1977 (`7b9e7fd`, TOL-70/76 tenus), **CA-99**
-  close (`f70b3b6`, Mercure et Vénus aplatis, Callisto contrôlée en 2037). Barrière fusionnée 2066/2066, Python OK,
-  clippy ×2, fmt. 0d et 2a fusionnés le 2026-11-25. Tags locaux `lot0c-avant-squash`, `lot0d-avant-squash`.
-  Worktrees des lots finis à nettoyer.
+- **Lot 1a** passage au corps (`physics-dev`), branche `feat/e1.2-1a` (`b7f9246`, worktree
+  `.claude/worktrees/agent-a7e9131e9963e8548`), non fusionnée. 26 corps chargés (planètes ids 5 à 10, lunes 14 à 25,
+  barycentres sans objet), fusion au chargement (`solar_bodies.rs`), CA-100/CA-101 prouvés aux 3 T0 contre une fixture
+  Horizons brute, empreinte E1.1 `f6f77f6` inchangée (`load_e11_scene`). Tests agent 2077/2080 (3 échecs : jeu complet
+  absent). État transitoire accepté (orchestrateur) : intégration en un bloc, 0,57 an/s jusqu'à 1c/1d.
+  **Blocage** : revue `reviewer` lancée le 2026-11-26 ; à relancer si interrompue. Puis barrière complète (dans le
+  worktree, jonction `data/testmasses/full` le temps de la barrière), squash, go owner pour la fusion.
+- 0 (0a à 0d, 2a) fusionné et poussé dans `feat/e1.2-cadrage` (`33fe2a6`) ; worktrees des lots finis supprimés
+  (branches gardées) ; tags locaux `lot0c-avant-squash`, `lot0d-avant-squash`.
 
 ## Prochains lots
 
-- Lot 1a : passage au corps (26 corps chargés, données de 0c, Mercure/Vénus, `a_f`), puis 1b à 1g ; 2b (Saturne–anneaux)
+- Lots 1b à 1g ; 2b (Saturne–anneaux)
   et 2c à 2e en parallèle ; 3 (interface) ; 4 (recette).
 
 ## En attente owner
