@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-26 (lot 1a livré sur sa branche, en revue)_
+_Mis à jour : 2026-11-27 (lot 1a fusionné et poussé)_
 
 ## Phase
 
@@ -32,19 +32,15 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- **Lot 1a** passage au corps (`physics-dev`), branche `feat/e1.2-1a` (`b7f9246`, worktree
-  `.claude/worktrees/agent-a7e9131e9963e8548`), non fusionnée. 26 corps chargés (planètes ids 5 à 10, lunes 14 à 25,
-  barycentres sans objet), fusion au chargement (`solar_bodies.rs`), CA-100/CA-101 prouvés aux 3 T0 contre une fixture
-  Horizons brute, empreinte E1.1 `f6f77f6` inchangée (`load_e11_scene`). Tests agent 2077/2080 (3 échecs : jeu complet
-  absent). État transitoire accepté (orchestrateur) : intégration en un bloc, 0,57 an/s jusqu'à 1c/1d.
-  **Blocage** : revue `reviewer` lancée le 2026-11-26 ; à relancer si interrompue. Puis barrière complète (dans le
-  worktree, jonction `data/testmasses/full` le temps de la barrière), squash, go owner pour la fusion.
-- 0 (0a à 0d, 2a) fusionné et poussé dans `feat/e1.2-cadrage` (`33fe2a6`) ; worktrees des lots finis supprimés
-  (branches gardées) ; tags locaux `lot0c-avant-squash`, `lot0d-avant-squash`.
+- Rien. **Lot 1a** passage au corps fusionné et poussé le 2026-11-27 (`6662c6e`, fusion `1f14cab`) : 26 corps
+  (planètes ids 5 à 10, lunes 14 à 25, barycentres sans objet), CA-100/CA-101 aux 3 T0, intégration en un bloc
+  transitoire (0,57 an/s jusqu'à 1c/1d), correctif de la reprise à t_e (TOL-21b, défaut présent dès E1.1). Revue 0/2/6
+  puis 0/1/1, corrigées ; barrière 2086/2088 (faux échec de jonction, test temps réel désormais exécuté seul). Tags
+  locaux `lot1a-avant-squash`, `lot0c-avant-squash`, `lot0d-avant-squash`.
 
 ## Prochains lots
 
-- Lots 1b à 1g ; 2b (Saturne–anneaux)
+- Lot 1b (J2 dans la dynamique, raccord C² à `R_app`), puis 1c à 1g ; 2b (Saturne–anneaux)
   et 2c à 2e en parallèle ; 3 (interface) ; 4 (recette).
 
 ## En attente owner
