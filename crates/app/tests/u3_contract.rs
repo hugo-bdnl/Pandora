@@ -119,7 +119,7 @@ fn shifted(text: &str, delta: f64) -> String {
 fn u3_every_form_payload_is_accepted_by_content() {
     let fx = Fixture::load();
     let world = fx.world(false);
-    assert_eq!(world.objects().len(), 14, "scène des 14 corps");
+    assert_eq!(world.objects().len(), 26, "scène des 26 corps (E1.2)");
     let catalog = Catalog::new(Lang::En).expect("catalogue");
     let mut count = 0;
     let mut check = |label: &str, submission: Result<Submission, _>| {

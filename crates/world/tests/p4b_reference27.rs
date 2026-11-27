@@ -9,7 +9,10 @@ mod reference27;
 
 use std::path::{Path, PathBuf};
 
-use pandora_data::{DataRoot, DataSet, calendar, initial_conditions, load, locate_root};
+// Scène d'E1.1 (`load_e11_scene`, 14 corps) : la référence REBOUND à 27 corps est celle de la scène à 14 corps massifs.
+use pandora_data::{
+    DataRoot, DataSet, calendar, initial_conditions, load_e11_scene as load, locate_root,
+};
 use pandora_sim::constants::DAY_S;
 use pandora_sim::{BodyState, State};
 use pandora_world::region::testmass_start::MassiveExtension;

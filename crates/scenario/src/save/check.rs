@@ -48,8 +48,14 @@ fn provenance_finite(p: &Provenance) -> Result<(), SaveError> {
     match p {
         Provenance::Derived { inputs, .. } => {
             for input in inputs {
-                if let DerivedInput::SourceState { epoch_tdb_s, .. } = input {
-                    finite("store.provenance.epoch_tdb_s", *epoch_tdb_s)?;
+                match input {
+                    DerivedInput::SourceState { epoch_tdb_s, .. } => {
+                        finite("store.provenance.epoch_tdb_s", *epoch_tdb_s)?;
+                    }
+                    DerivedInput::SourceValue { value_si, .. } => {
+                        finite("store.provenance.source_value", *value_si)?;
+                    }
+                    _ => {}
                 }
             }
             Ok(())

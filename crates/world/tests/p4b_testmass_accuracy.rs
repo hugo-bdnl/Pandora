@@ -42,7 +42,10 @@ use std::sync::Arc;
 use pandora_data::testmasses::{
     TestMassEntry, TestMassIndex, TestMassKind, TestMassSet, load_index_of, load_year,
 };
-use pandora_data::{DataRoot, DataSet, calendar, initial_conditions, load, locate_root};
+// Scène d'E1.1 (`load_e11_scene`, 14 corps) : la précision des masses-tests est mesurée contre la scène à 14 corps (T16).
+use pandora_data::{
+    DataRoot, DataSet, calendar, initial_conditions, load_e11_scene as load, locate_root,
+};
 use pandora_model::galactic::solar_system_origin;
 use pandora_sim::constants::DAY_S;
 use pandora_world::SolarBuild;

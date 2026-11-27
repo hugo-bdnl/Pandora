@@ -1,4 +1,5 @@
-//! Les 14 corps d'EF-02 : GM, rayon, catégorie, source (lot P2).
+//! Les 14 corps d'EF-02 d'E1.1 : GM, rayon, catégorie, source (lot P2). `load_bodies` lit ce fichier tel quel ; les 26 corps
+//! d'E1.2 sont obtenus par la fusion de [`crate::solar_bodies`] (`DataSet::bodies`).
 //!
 //! Format `data/bodies/bodies.json` (généré par `tools/data/cli.py bodies`) : `{ format, version, primary,
 //! extracted_utc, gm_source_url, constants, bodies: [...] }`. Chaque corps : `id` (ObjectId, < `FIRST_TESTMASS_OBJECT_ID`),
@@ -29,7 +30,14 @@ pub struct BodyRecord {
     pub name: String,
     pub category: CategoryId,
     pub horizons_id: String,
+    /// `true` seulement pour un enregistrement de `bodies.json` qui est un barycentre de système (E1.1, `horizons_id` 4 à 9) :
+    /// la fusion de [`crate::solar_bodies`] le remplace par la planète. Toujours `false` dans `DataSet::bodies`.
+    pub system_barycentre: bool,
+    /// GM vu par la dynamique : celui de `bodies.json` ; pour une planète à lunes repliées, la planète effective `μ_P'`
+    /// (`Derived`, E1.2).
     pub gm_m3_per_s2: Quantity,
+    /// GM de la planète seule avec sa propre source (EF-02 (3), E1.2) quand il diffère du GM dynamique ; sinon `None`.
+    pub gm_display_m3_per_s2: Option<Quantity>,
     pub radius_m: Quantity,
 }
 
@@ -160,12 +168,13 @@ pub fn load_bodies(
                 format!("corps « {} » : id ou horizons_id en double", e.name),
             ));
         }
-        let _ = e.system_barycentre;
         records.push(BodyRecord {
             id: ObjectId(e.id),
             name: e.name.clone(),
             category: CategoryId::new(&e.category),
             horizons_id: e.horizons_id.clone(),
+            system_barycentre: e.system_barycentre,
+            gm_display_m3_per_s2: None,
             gm_m3_per_s2: quantity(
                 &e.gm_m3_per_s2,
                 Unit::M3PerS2,

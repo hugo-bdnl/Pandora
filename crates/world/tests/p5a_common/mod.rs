@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use pandora_data::testmasses::{TestMassIndex, TestMassSet, load_index_of};
-use pandora_data::{DataRoot, DataSet, calendar, load, locate_root};
+use pandora_data::{DataRoot, DataSet, calendar, load, load_e11_scene, locate_root};
 use pandora_events::{
     Change, EventContext, EventError, EventKind, EventLog, EventOutcome, EventRegistry, EventType,
     Registries,
@@ -32,10 +32,21 @@ pub struct Fixture {
 }
 
 impl Fixture {
+    /// Le monde du produit : les 26 corps massifs (E1.2 lot 1a).
     pub fn load() -> Self {
+        Self::with(load)
+    }
+
+    /// La scène d'E1.1 (14 corps, barycentres de système) pour les binaires dont le critère est celui d'E1.1 (REBOUND,
+    /// tables T16, nombres de corps figés) ; chaque binaire qui l'emploie en donne la raison.
+    pub fn load_e11() -> Self {
+        Self::with(load_e11_scene)
+    }
+
+    fn with(loader: fn(&DataRoot) -> Result<DataSet, pandora_data::DataError>) -> Self {
         let dir: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let root = locate_root(Some(&dir), Path::new(".")).expect("racine des données");
-        let ds = load(&root).expect("chargement");
+        let ds = loader(&root).expect("chargement");
         let index = load_index_of(&root, &ds.sources, TestMassSet::Sample).expect("échantillon");
         assert_eq!(index.entries.len(), 18, "l'échantillon versionné");
         Self {
@@ -203,6 +214,10 @@ fn fake_two(payload: &Value, _: &EventContext<'_>) -> Result<EventOutcome, Event
         report: None,
     })
 }
+
+/// Nombre de corps massifs du monde du produit (E1.2 lot 1a : 26) ; la scène d'E1.1 en a 14. Les masses-tests ont les
+/// identifiants `MASSIVE_BODIES..` et, dans la région, les indices locaux `MASSIVE_BODIES..`.
+pub const MASSIVE_BODIES: usize = 26;
 
 /// Corps massif utilisé par `fake-changes` (la Terre dans `bodies.json`).
 pub const MASSIVE: ObjectId = ObjectId(3);

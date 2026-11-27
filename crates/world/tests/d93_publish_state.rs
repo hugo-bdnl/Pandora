@@ -1,10 +1,14 @@
 //! D93 : le coût de `World::publish_reporting` sous le verrou (CA-84) et l'équivalence de l'état publié avant et après le
 //! correctif.
 //!
-//! - `published_state_is_unchanged_by_d93` : empreinte SHA-256 de l'image publiée (jeu COMPLET de 10 000 masses-tests,
-//!   14 corps massifs, 2026-01-01 + 40 j, image à +25 j et image à l'instant du monde). Les empreintes ont été calculées
-//!   avec CE fichier sur le code d'AVANT le correctif (commit `35e665d`, arbre propre côté `crates/world/src`), puis
-//!   recopiées ici : elles ne sortent pas du code corrigé.
+//! - `published_state_on_the_e11_scene_is_the_d93_reference` : la référence indépendante. Scène d'E1.1 (`load_e11_scene`,
+//!   14 corps massifs, jeu COMPLET de 10 000 masses-tests, 2026-01-01 + 40 j, image à +25 j et image à l'instant du
+//!   monde) : empreintes SHA-256 `GOLDEN_E11`, calculées avec ce fichier sur le code d'AVANT le correctif D93 (commit
+//!   `35e665d`, arbre propre côté `crates/world/src`), puis recopiées ici (`aea07f0`) : elles ne sortent pas du code
+//!   corrigé. Monde et vue.
+//! - `published_state_is_unchanged_by_d93` : mêmes lectures sur le monde du produit à 26 corps (E1.2 lot 1a) :
+//!   empreintes `GOLDEN`, mesurées avec le code actuel (elles changent avec le contenu du monde, pas avec le code de
+//!   publication, ce que prouve le test précédent).
 //! - `published_state_matches_the_per_object_reads` : même image, relue objet par objet par `state_at` (chemin public
 //!   indépendant de `publish_reporting`).
 //! - D94 (ADR-0028) : les trois premiers tests passent aussi par `PublishView` (`World::publication_view`) : mêmes
@@ -19,7 +23,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use pandora_data::testmasses::{TestMassSet, load_index_of};
-use pandora_data::{DataRoot, DataSet, load, locate_root};
+use pandora_data::{DataRoot, DataSet, load, load_e11_scene, locate_root};
 use pandora_model::DynamicsRole;
 use pandora_model::galactic::solar_system_origin;
 use pandora_sim::constants::DAY_S;
@@ -31,8 +35,21 @@ const T0_TDB_S: f64 = 820_497_600.0;
 const ADVANCE_S: f64 = 40.0 * DAY_S;
 const SAMPLE_S: f64 = 25.0 * DAY_S;
 
-/// Empreintes mesurées avant le correctif : image à `T0 + 25 j`, puis image à l'instant du monde.
+/// Empreintes : image à `T0 + 25 j`, puis image à l'instant du monde, monde à 26 corps massifs (E1.2 lot 1a).
+///
+/// Historique : les empreintes d'E1.1 (14 corps) sont `GOLDEN_E11`. Au lot 1a le monde publié a 26 corps (12 lunes de
+/// plus, planètes au corps) : les images changent. Le code de publication est inchangé, ce que `GOLDEN_E11` encode : le
+/// même code sur la scène d'E1.1 redonne bit à bit les anciennes empreintes, monde et vue. Les valeurs ci-dessous sont
+/// celles de ce fichier sur ce code (monde et vue égaux), contrôlées par `published_state_matches_the_per_object_reads`
+/// (chemin de lecture indépendant).
 const GOLDEN: [&str; 2] = [
+    "6d40544b720930e6147a5861e318c21091b2ae4e793842f184d01a693f9447d3",
+    "9e837c41112486786ac1ca82e52ec2226c3b52ac05c85f31efaaea3624176fb1",
+];
+
+/// Empreintes d'E1.1 (14 corps), mesurées avant le correctif D93 (`35e665d`), reprises de `aea07f0` : image à `T0 + 25 j`,
+/// puis image à l'instant du monde.
+const GOLDEN_E11: [&str; 2] = [
     "e79d039bd867c55b8ff03fc158f3b9074055b4f8f8df564cb9b85776f963b3ce",
     "8a48d7c833a2816d55475d4c5c8ba0f6226430777f5174e7d88e6918c8665b0e",
 ];
@@ -50,7 +67,17 @@ struct Scene {
 }
 
 fn full_world() -> Scene {
+    full_world_of(false)
+}
+
+/// `e11` : la scène d'E1.1 (14 corps, `load_e11_scene`) ; sinon le monde du produit (26 corps).
+fn full_world_of(e11: bool) -> Scene {
     let (root, ds) = real();
+    let ds = if e11 {
+        load_e11_scene(&root).expect("scène d'E1.1")
+    } else {
+        ds
+    };
     let index = load_index_of(&root, &ds.sources, TestMassSet::Full)
         .expect("jeu complet data/testmasses/full/ requis : jamais de repli sur l'échantillon");
     assert_eq!(index.entries.len(), 10_000);
@@ -114,8 +141,16 @@ fn empty_frame() -> FrameState {
 }
 
 #[test]
+fn published_state_on_the_e11_scene_is_the_d93_reference() {
+    assert_golden(&full_world_of(true), GOLDEN_E11);
+}
+
+#[test]
 fn published_state_is_unchanged_by_d93() {
-    let scene = full_world();
+    assert_golden(&full_world(), GOLDEN);
+}
+
+fn assert_golden(scene: &Scene, golden: [&str; 2]) {
     let t_world = scene.world.time_tdb_s();
     let view = scene.world.publication_view().expect("vue de publication");
     let mut frame = empty_frame();
@@ -130,7 +165,7 @@ fn published_state_is_unchanged_by_d93() {
             got.push(digest(&frame));
         }
         println!("EMPREINTES {label} {got:?}");
-        assert_eq!(got, GOLDEN, "{label}");
+        assert_eq!(got, golden, "{label}");
     }
 }
 

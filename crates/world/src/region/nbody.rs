@@ -626,9 +626,16 @@ where
             .snapshot_at(self.time_tdb_s)
             .unwrap_or_else(|_| self.propagator.snapshot());
         let t_s = test_masses.time_tdb_s();
-        let massive = match self.resume.iter().rev().find(|(t, _)| *t <= t_s) {
-            Some((_, s)) if t_s < self.massive.time_tdb_s() => s.clone(),
-            _ => self.massive.snapshot(),
+        // Même règle que `rewind_massive_to` : après des micro-pas (plus petits que l'ulp de `t`), `time_tdb_s()` reste
+        // égal à `t_s` alors que l'état est celui d'après le choc ; la première entrée d'instant exactement `t_s` est
+        // l'état d'avant. Sans micro-pas elle est l'état courant (reprise posée sans pas) : même résultat.
+        let first_at = self.resume.iter().find(|(t, _)| *t == t_s);
+        let massive = match first_at {
+            Some((_, s)) => s.clone(),
+            None => match self.resume.iter().rev().find(|(t, _)| *t <= t_s) {
+                Some((_, s)) if t_s < self.massive.time_tdb_s() => s.clone(),
+                _ => self.massive.snapshot(),
+            },
         };
         Box::new(NBodySnapshot::<I> {
             massive,

@@ -21,7 +21,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use pandora_data::testmasses::{TestMassSet, load_index_of};
-use pandora_data::{DataRoot, DataSet, calendar, load, locate_root};
+// Scène d'E1.1 (`load_e11_scene`, 14 corps) : le critère de saut complet est celui d'E1.1 (14 corps, `data/testmasses/full/`).
+use pandora_data::{DataRoot, DataSet, calendar, load_e11_scene as load, locate_root};
 use pandora_model::galactic::solar_system_origin;
 use pandora_sim::constants::DAY_S;
 use pandora_world::SolarBuild;

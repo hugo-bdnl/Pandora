@@ -102,9 +102,9 @@ fn massive_state_at(
     digests: &mut Vec<FileDigest>,
 ) -> Result<State, WorldError> {
     let ic = initial_conditions(root, ds, node_tdb_s).map_err(data)?;
-    if let Some(d) = ic.digests.last() {
-        digests.push(d.clone());
-    }
+    // Les deux fichiers d'année lus : sous-systèmes d'E1.2 puis éphémérides d'E1.1 (le dernier), ADR-0019 (P8b0).
+    let year_files = ic.digests.len().saturating_sub(2);
+    digests.extend(ic.digests[year_files..].iter().cloned());
     if ic.grid_epoch_tdb_s != node_tdb_s {
         return Err(invalid(format!(
             "l'instant {node_tdb_s} s TDB n'est pas un nœud de la grille Horizons des corps massifs"

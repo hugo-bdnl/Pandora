@@ -30,7 +30,7 @@ use pandora_model::{ObjectId, Provenance};
 use pandora_scenario::Settings;
 use pandora_scenario::save::{SaveFile, read_save, write_save};
 use pandora_sim::codec::{ByteReader, StateCodec};
-use pandora_sim::constants::DAY_S;
+use pandora_sim::constants::{DAY_S, JULIAN_YEAR_S};
 use pandora_sim::{Ias15Config, Ias15Snapshot, TestMassSnapshot};
 use pandora_world::host::{HostCommand, HostHandle, HostNotice, ScenarioConfig, spawn};
 use pandora_world::snapshots::SnapshotPolicy;
@@ -169,7 +169,7 @@ fn j8_every_object_keeps_its_serialized_provenance() {
 #[test]
 fn j9_analytic_and_frozen_regions_round_trip() {
     use pandora_model::Fidelity;
-    let env = Env::load();
+    let env = Env::load_e11();
     let mut live = env.world(2);
     for (day, level) in [(10.0, "Analytic"), (20.0, "Frozen"), (30.0, "NBody")] {
         live.submit(
@@ -218,7 +218,7 @@ fn assert_resumes(env: &Env, live: &mut World, years_after: f64, label: &str) ->
     let file = through_disk(&live.to_game(&game_meta()).expect("partie"), label);
     let saved_hash = live.state_hash();
     let t = live.time_tdb_s();
-    let cuts = [0.1, 0.5, 1.0].map(|f| t + f * years(years_after));
+    let cuts = [0.1, 0.5, 1.0].map(|f| t + f * years_after * JULIAN_YEAR_S);
     let reference: Vec<_> = cuts
         .iter()
         .map(|&c| {

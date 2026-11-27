@@ -66,6 +66,14 @@ fn p8f_demo_file_parses_with_one_user_event() {
     );
 }
 
+/// Fichiers lus par le monde d'E1.2 (lot 1a) que le fichier de démo, écrit en E1.1, ne liste pas : leur empreinte est
+/// signalée comme différente jusqu'à la régénération du scénario (lot 1g, qui exige le jeu complet de masses-tests).
+const E12_SUBSYSTEM_FILES: [&str; 3] = [
+    "data/bodies/subsystems.json",
+    "data/ephemeris-subsystems/2025.json",
+    "data/ephemeris-subsystems/2026.json",
+];
+
 /// f2
 #[test]
 fn p8f_demo_file_roundtrips_on_the_sample() {
@@ -85,14 +93,20 @@ fn p8f_demo_file_roundtrips_on_the_sample() {
             .collect();
         paths.sort_unstable();
         assert!(
-            !paths.is_empty() && paths.iter().all(|p| p.contains("testmasses/")),
-            "seuls les fichiers de masses-tests diffèrent : {paths:?}"
+            !paths.is_empty()
+                && paths
+                    .iter()
+                    .all(|p| p.contains("testmasses/") || E12_SUBSYSTEM_FILES.contains(p)),
+            "seuls les fichiers de masses-tests et de sous-systèmes d'E1.2 diffèrent : {paths:?}"
         );
         // Écart au plan (« exactement testmasses/full/* ») : la comparaison par chemin est symétrique, donc les deux
         // fichiers du jeu complet (absents du monde) ET les deux de l'échantillon (absents du fichier) sont signalés.
         assert_eq!(
             paths,
             [
+                "data/bodies/subsystems.json",
+                "data/ephemeris-subsystems/2025.json",
+                "data/ephemeris-subsystems/2026.json",
                 "data/testmasses/2026.bin",
                 "data/testmasses/full/2026.bin",
                 "data/testmasses/full/index.json",

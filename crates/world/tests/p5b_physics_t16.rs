@@ -1,5 +1,6 @@
 //! Lot P5b, physique d'un événement massif (suite de `p5b_physics.rs`) : T16, `dt_max` des masses-tests (`TOL-53`).
 
+// Scène d'E1.1 (`Fixture::load_e11`, 14 corps) : le critère est une référence figée à 14 corps (REBOUND, tables T16, `region_build` à 14 corps).
 mod p5a_common;
 mod p5b_physics_common;
 mod support;
@@ -121,7 +122,7 @@ fn cut_at(synthetic: &RegionBuild, te_s: f64) -> (State, Vec<StateVector>) {
 
 #[test]
 fn t16_b_the_real_scene_table_is_exact_and_the_event_path_agrees() {
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let build = region_build(&fx, t0());
     let synthetic = synthetic_build(&build);
     let cut = cut_massive(&build);
@@ -201,7 +202,7 @@ fn check_contact_phase(
 /// m. Une phase comparée n'a aucun contact massif sur 20 ans (`occurrences_until`, sinon le test échoue) ; les phases
 /// de `sc.contact_phases` sont vérifiées séparément (contact (3, 4) à 1 s près, aucune comparaison).
 fn sweep_worst_m(sc: &Sweep, phases: &[usize]) -> f64 {
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let build = region_build(&fx, t0());
     let synthetic = synthetic_build(&build);
     let mut worst = 0.0_f64;

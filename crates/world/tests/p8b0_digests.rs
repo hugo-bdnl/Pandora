@@ -115,13 +115,17 @@ fn the_world_keeps_the_digests_of_every_file_it_read() {
     let mut expected: BTreeSet<String> = [
         "data/sources.json".to_owned(),
         "data/bodies/bodies.json".to_owned(),
+        // E1.2 (lot 1a) : le fichier des sous-systèmes et l'année de ses états relatifs.
+        "data/bodies/subsystems.json".to_owned(),
         format!("data/ephemeris/{year}.json"),
+        format!("data/ephemeris-subsystems/{year}.json"),
         "data/testmasses/index.json".to_owned(),
         format!("data/testmasses/{year}.bin"),
     ]
     .into();
     for y in derivation_years(&root, &ds, &index, t0) {
         expected.insert(format!("data/ephemeris/{y}.json"));
+        expected.insert(format!("data/ephemeris-subsystems/{y}.json"));
     }
     let got: BTreeSet<String> = digests.iter().map(|d| d.path.clone()).collect();
     assert_eq!(got, expected);

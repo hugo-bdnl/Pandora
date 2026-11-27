@@ -139,7 +139,7 @@ fn file_of_identical_regions(good: &SaveFile, regions: usize, eps: f64) -> SaveF
 
 #[test]
 fn n3a_three_regions_at_sixty_percent_each_are_refused_fast() {
-    let env = Env::load();
+    let env = Env::load_e11();
     let good = good_file(&env);
     // Chaque région seule tient dans le budget : le fichier à une région est accepté (ce que faisait déjà le budget par
     // région, sans que 64 régions soient jamais refusées).

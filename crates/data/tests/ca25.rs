@@ -43,23 +43,27 @@ fn partial_copy(name: &str, years: &[i32]) -> PathBuf {
     let src = repo_root().join("data");
     fs::create_dir_all(dir.join("data/bodies")).unwrap();
     fs::create_dir_all(dir.join("data/ephemeris")).unwrap();
+    fs::create_dir_all(dir.join("data/ephemeris-subsystems")).unwrap();
     fs::copy(src.join("sources.json"), dir.join("data/sources.json")).unwrap();
-    fs::copy(
-        src.join("bodies/bodies.json"),
-        dir.join("data/bodies/bodies.json"),
-    )
-    .unwrap();
+    for file in ["bodies/bodies.json", "bodies/subsystems.json"] {
+        fs::copy(src.join(file), dir.join("data").join(file)).unwrap();
+    }
     for y in years {
-        let file = format!("ephemeris/{y}.json");
-        fs::copy(src.join(&file), dir.join("data").join(&file)).unwrap();
+        for folder in ["ephemeris", "ephemeris-subsystems"] {
+            let file = format!("{folder}/{y}.json");
+            fs::copy(src.join(&file), dir.join("data").join(&file)).unwrap();
+        }
     }
     dir
 }
 
 #[test]
-fn ef02_the_14_bodies_with_system_barycentres_and_sourced_gm_and_radius() {
-    let (_, ds) = real();
-    let names: Vec<&str> = ds.bodies.iter().map(|b| b.name.as_str()).collect();
+fn ef02_the_e11_bodies_file_is_unchanged_and_merged_into_26_bodies() {
+    // `bodies.json` d'E1.1 n'a pas changé : 14 enregistrements, dont 6 barycentres de système (horizons_id 4 à 9) que la
+    // fusion d'E1.2 remplace par les planètes au corps (lot 1a ; CA-100 : `ca100_ca101.rs`).
+    let (root, ds) = real();
+    let (legacy, _) = pandora_data::bodies::load_bodies(&root, &ds.sources).unwrap();
+    let names: Vec<&str> = legacy.iter().map(|b| b.name.as_str()).collect();
     assert_eq!(
         names,
         [
@@ -67,31 +71,42 @@ fn ef02_the_14_bodies_with_system_barycentres_and_sourced_gm_and_radius() {
             "Neptune", "Pluto", "Ceres", "Pallas", "Vesta"
         ]
     );
-    let ids: Vec<&str> = ds.bodies.iter().map(|b| b.horizons_id.as_str()).collect();
+    let ids: Vec<&str> = legacy.iter().map(|b| b.horizons_id.as_str()).collect();
     assert_eq!(
         ids,
         [
             "10", "199", "299", "399", "301", "4", "5", "6", "7", "8", "9", "1;", "2;", "4;"
         ]
     );
+    assert_eq!(legacy.iter().filter(|b| b.system_barycentre).count(), 6);
+    assert_eq!(ds.bodies.len(), 26);
     for b in &ds.bodies {
         assert!(b.gm_m3_per_s2.value_si.is_finite() && b.gm_m3_per_s2.value_si > 0.0);
         assert!(b.radius_m.value_si.is_finite() && b.radius_m.value_si > 0.0);
         for q in [&b.gm_m3_per_s2, &b.radius_m] {
             assert!(q.provenance.is_complete(&ds.sources), "{} : source", b.name);
-            assert!(matches!(q.provenance, Provenance::Real { .. }));
         }
     }
-    // GM de DE440 (constantes.md) : Soleil et système de Jupiter, à l'égalité float64 des valeurs vérifiées.
+    // GM de DE440 (constantes.md) : Soleil, à l'égalité float64 des valeurs vérifiées.
     assert_eq!(ds.bodies[0].gm_m3_per_s2.value_si, 1.3271244004127947e20);
     assert_eq!(ds.bodies[0].category, CategoryId::new("star"));
     assert!(!ds.sources.is_empty());
 }
 
 #[test]
-fn ef02_system_gm_exceeds_the_planet_alone() {
-    // Barycentre de système = GM du système : celui de Jupiter (GM5) vaut 1,267 127 641e17, pas le GM de la planète seule.
+fn ef02_the_system_gm_of_de440_is_kept_on_the_barycentre_and_not_on_the_planet() {
+    // E1.1 : le GM du barycentre est celui du système (GM5 = 1,267 127 641e17). E1.2 : il reste sur `SystemBarycentre`
+    // (`gm_de440`), et la planète porte son GM effectif (planète + lunes repliées).
     let (_, ds) = real();
+    let de440 = |n: &str| {
+        ds.systems
+            .iter()
+            .find(|s| s.name == n)
+            .map(|s| s.gm_de440_m3_per_s2.value_si)
+            .unwrap()
+    };
+    assert!((de440("Jupiter") - 1.267_127_641e17).abs() < 1e8);
+    assert!((de440("Pluto") - 9.755e11).abs() < 1e8);
     let gm = |n: &str| {
         ds.bodies
             .iter()
@@ -99,8 +114,7 @@ fn ef02_system_gm_exceeds_the_planet_alone() {
             .map(|b| b.gm_m3_per_s2.value_si)
             .unwrap()
     };
-    assert!((gm("Jupiter") - 1.267_127_641e17).abs() < 1e8);
-    assert!((gm("Pluto") - 9.755e11).abs() < 1e8);
+    assert!(gm("Jupiter") < de440("Jupiter"));
     // Terre / Lune = EMRAT de DE440 (header.440, 81,300 568 221 497 22).
     assert!((gm("Earth") / gm("Moon") / 81.300_568_221_497_22 - 1.0).abs() < 1e-12);
 }
@@ -120,13 +134,30 @@ fn tol31_initial_state_equals_the_json_to_the_bit() {
         let json = read_json(&format!("data/ephemeris/{year}.json"));
         let first = json["first_epoch_tdb_s"].as_f64().unwrap();
         let node = ((t0 - first) / DAY_S) as usize;
-        assert_eq!(init.objects.len(), 14);
-        for (k, (object, state)) in init.objects.iter().enumerate() {
-            let body = &json["bodies"][k];
-            assert_eq!(
-                body["horizons_id"].as_str().unwrap(),
-                object.horizons_id.as_deref().unwrap()
-            );
+        assert_eq!(init.objects.len(), 26);
+        // 8 corps lus tels quels de la grille, plus les 6 barycentres de système (états de `init.systems`).
+        let mut checked = Vec::new();
+        for (object, state) in &init.objects {
+            let hid = object.horizons_id.as_deref().unwrap();
+            if let Provenance::Real { .. } = object.state_provenance {
+                checked.push((object.name.clone(), hid.to_owned(), *state));
+            }
+        }
+        for s in &init.systems {
+            checked.push((
+                format!("barycentre {}", s.barycentre_horizons_id),
+                s.barycentre_horizons_id.clone(),
+                s.barycentre,
+            ));
+        }
+        assert_eq!(checked.len(), 14);
+        for (name, hid, state) in checked {
+            let body = json["bodies"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|b| b["horizons_id"].as_str() == Some(hid.as_str()))
+                .unwrap();
             let row = body["states"][node].as_array().unwrap();
             let raw: Vec<f64> = row.iter().map(|v| v.as_f64().unwrap()).collect();
             let loaded = [
@@ -141,8 +172,7 @@ fn tol31_initial_state_equals_the_json_to_the_bit() {
                 assert_eq!(
                     loaded[i].to_bits(),
                     raw[i].to_bits(),
-                    "{} t0={t0} composante {i}",
-                    object.name
+                    "{name} t0={t0} composante {i}"
                 );
             }
         }
@@ -165,11 +195,22 @@ fn tol31_the_json_equals_the_horizons_text_times_1000() {
         let jd: f64 = f[1].parse().unwrap();
         let t0 = (jd - 2_451_545.0) * DAY_S;
         let init = initial_conditions(&root, &ds, t0).unwrap();
-        let (object, state) = init
-            .objects
+        // Barycentres de système (4 à 9) : l'état de `init.systems` ; les 8 autres : l'objet.
+        let (name, state) = match init
+            .systems
             .iter()
-            .find(|(o, _)| o.horizons_id.as_deref() == Some(f[0]))
-            .expect("corps");
+            .find(|s| s.barycentre_horizons_id == f[0])
+        {
+            Some(s) => (format!("barycentre {}", f[0]), s.barycentre),
+            None => {
+                let (o, st) = init
+                    .objects
+                    .iter()
+                    .find(|(o, _)| o.horizons_id.as_deref() == Some(f[0]))
+                    .expect("corps");
+                (o.name.clone(), *st)
+            }
+        };
         let expected: Vec<f64> = f[2..8]
             .iter()
             .map(|s| s.parse::<f64>().unwrap() * 1000.0)
@@ -186,8 +227,7 @@ fn tol31_the_json_equals_the_horizons_text_times_1000() {
             assert_eq!(
                 loaded[i].to_bits(),
                 expected[i].to_bits(),
-                "{} JD {jd} composante {i}",
-                object.name
+                "{name} JD {jd} composante {i}"
             );
         }
         checked += 1;
@@ -200,18 +240,17 @@ fn ef01_every_body_carries_the_source_declared_by_horizons_and_the_extraction_da
     let (root, ds) = real();
     let year = pandora_data::ephemeris::load_year(&root, 2026, &ds.sources).unwrap();
     assert_eq!(year.bodies.len(), 14);
-    for (spec, body) in ds.bodies.iter().zip(&year.bodies) {
-        assert_eq!(spec.horizons_id, body.horizons_id);
+    for body in &year.bodies {
         let massive_planet = [
             "10", "199", "299", "399", "301", "4", "5", "6", "7", "8", "9",
         ];
         if massive_planet.contains(&body.horizons_id.as_str()) {
-            assert_eq!(body.horizons_source, "DE441", "{}", spec.name);
+            assert_eq!(body.horizons_source, "DE441", "{}", body.name);
         } else {
             assert!(
                 body.horizons_source.starts_with("JPL#"),
                 "{} : {}",
-                spec.name,
+                body.name,
                 body.horizons_source
             );
         }
@@ -223,16 +262,19 @@ fn ef01_every_body_carries_the_source_declared_by_horizons_and_the_extraction_da
         );
         assert!(ds.sources.get(body.source).is_some());
     }
-    // Chaque objet des conditions initiales renvoie à la source (SourceId) de l'état.
+    // Chaque objet des conditions initiales renvoie à la source (SourceId) de l'état : `Real` pour les 8 corps lus tels
+    // quels, `Derived` (B + rho) pour les planètes et les lunes ; toutes complètes.
     let init = initial_conditions(&root, &ds, T_2026_01_01).unwrap();
     for (object, _) in &init.objects {
-        assert!(matches!(
-            object.state_provenance,
-            Provenance::Real {
-                source: SourceId(_)
-            }
-        ));
         assert!(object.state_provenance.is_complete(&ds.sources));
+        assert!(object.provenance.is_complete(&ds.sources));
+        match object.state_provenance {
+            Provenance::Real {
+                source: SourceId(_),
+            } => {}
+            Provenance::Derived { .. } => {}
+            ref other => panic!("{} : {other:?}", object.name),
+        }
     }
 }
 
@@ -326,6 +368,8 @@ fn digests_are_the_sha256_of_the_files_read() {
     }
     let paths: Vec<&str> = init.digests.iter().map(|d| d.path.as_str()).collect();
     assert!(paths.contains(&"data/sources.json") && paths.contains(&"data/bodies/bodies.json"));
+    assert!(paths.contains(&"data/bodies/subsystems.json"));
+    assert!(paths.contains(&"data/ephemeris-subsystems/2026.json"));
 }
 
 #[test]
@@ -367,4 +411,44 @@ fn all_101_year_files_load_and_validate() {
         nodes += y.count;
     }
     assert_eq!(nodes, 36_891);
+}
+
+#[test]
+fn the_e11_scene_is_the_unchanged_14_body_scene_read_from_ephemeris_only() {
+    // `load_e11_scene` : bodies.json tel quel (barycentres 4 à 9 comme objets, GM de DE440), aucun système, aucune lecture de
+    // subsystems.json ni de data/ephemeris-subsystems/ : c'est la scène des bancs de non-régression d'E1.1.
+    let root = locate_root(Some(&repo_root()), Path::new(".")).expect("racine des données");
+    let ds = pandora_data::load_e11_scene(&root).expect("scène d'E1.1");
+    assert_eq!(ds.bodies.len(), 14);
+    assert!(ds.systems.is_empty() && ds.subsystems.is_none());
+    let init = initial_conditions(&root, &ds, T_2026_01_01).unwrap();
+    assert_eq!(init.objects.len(), 14);
+    assert!(init.systems.is_empty());
+    let json = read_json("data/ephemeris/2026.json");
+    for (k, (object, state)) in init.objects.iter().enumerate() {
+        let body = &json["bodies"][k];
+        assert_eq!(
+            body["horizons_id"].as_str().unwrap(),
+            object.horizons_id.as_deref().unwrap()
+        );
+        let row = body["states"][0].as_array().unwrap();
+        assert_eq!(
+            state.position_m[0].to_bits(),
+            row[0].as_f64().unwrap().to_bits()
+        );
+        assert_eq!(
+            state.velocity_m_per_s[2].to_bits(),
+            row[5].as_f64().unwrap().to_bits()
+        );
+        assert!(matches!(object.state_provenance, Provenance::Real { .. }));
+    }
+    let paths: Vec<&str> = init.digests.iter().map(|d| d.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "data/sources.json",
+            "data/bodies/bodies.json",
+            "data/ephemeris/2026.json"
+        ]
+    );
 }

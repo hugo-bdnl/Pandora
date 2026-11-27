@@ -45,6 +45,7 @@ fn initial(gm_sun: f64) -> InitialConditions {
                 state([2.28e11, 0.0, 0.0], [0.0, 2.4e4, 0.0]),
             ),
         ],
+        systems: Vec::new(),
         digests: Vec::new(),
     }
 }

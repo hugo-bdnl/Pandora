@@ -26,7 +26,10 @@ use std::sync::Arc;
 use pandora_data::testmasses::{
     TEST_MASS_CATEGORY, TestMassIndex, TestMassSet, load_index_of, load_year,
 };
-use pandora_data::{DataRoot, DataSet, InitialConditions, calendar, load, locate_root};
+// Scène d'E1.1 (`load_e11_scene`, 14 corps) : le critère (P3 : région N-corps contre la référence figée) est celui de la scène à 14 corps.
+use pandora_data::{
+    DataRoot, DataSet, InitialConditions, calendar, load_e11_scene as load, locate_root,
+};
 use pandora_events::Change;
 use pandora_model::galactic::solar_system_origin;
 use pandora_model::{
