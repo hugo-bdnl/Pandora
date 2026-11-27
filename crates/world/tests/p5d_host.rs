@@ -211,8 +211,22 @@ fn submit_now_while_paused_lands_on_the_presented_date_and_equals_the_direct_cal
 
 #[test]
 fn a_massive_event_brings_the_clock_back_to_te_within_32_days() {
-    let fx = Fixture::load();
-    let w = new_world(&fx, 2, default_policy());
+    // Scène d'E1.1 (14 corps) : l'horloge revient exactement à `t_e` (premier instant lisible = `t_e`).
+    massive_event_clock(&Fixture::load_e11(), true);
+}
+
+/// Les 26 corps (lot 1a d'E1.2) : l'horloge revient à `t_e` ou, si le premier instant lisible après l'événement massif
+/// est plus tard (`resume_clock`), à cet instant, jamais au-delà du monde ni à plus de 32 j de la date présentée.
+/// Le premier instant lisible est le début du plus ancien bloc de masses-tests gardé : à 26 corps la grille de `dt_max`
+/// varie d'un jour à l'autre (D61, suivi M2), il tombe de 0 à 8 j après `t_e` selon la date (balayage déterministe, aucune
+/// course de l'hôte : même date, même résultat) ; à 14 corps `dt_max` = 32 j et l'écart est toujours nul.
+#[test]
+fn a_massive_event_at_26_bodies_resumes_the_clock_within_the_adr_0022_bound() {
+    massive_event_clock(&Fixture::load(), false);
+}
+
+fn massive_event_clock(fx: &Fixture, exactly_te: bool) {
+    let w = new_world(fx, 2, default_policy());
     let payload = set_gm_payload(&w, JUPITER, 0.9);
     let host = start(w);
     let (present, world_time) = paused_ahead(&host, 4.0 * DAY_S);
@@ -227,10 +241,17 @@ fn a_massive_event_brings_the_clock_back_to_te_within_32_days() {
     wait_for(&host, &mut seen, &is_progress_end);
     assert!(rejected_key(&seen).is_none(), "{seen:?}");
     let (after, _) = host.present_tdb_s();
-    assert!(
-        (after - t_e).abs() < 1.0e-6,
-        "horloge à t_e : {after} / {t_e}"
-    );
+    if exactly_te {
+        assert!(
+            (after - t_e).abs() < 1.0e-6,
+            "horloge à t_e : {after} / {t_e}"
+        );
+    } else {
+        assert!(
+            after >= t_e - 1.0e-6 && after <= world_time,
+            "horloge entre t_e et le monde : {after} / {t_e} / {world_time}"
+        );
+    }
     assert!(
         after - present <= MAX_LEAD_S,
         "saut {} j",
@@ -245,8 +266,10 @@ fn a_massive_event_brings_the_clock_back_to_te_within_32_days() {
 }
 
 /// Monde du produit (registres livrés : `set-fidelity` y est connu).
+/// Scène d'E1.1 (14 corps) : à 26 corps un changement de fidélité `Analytic` de la région solaire est ignoré
+/// (`world-fidelity-unbound-orbit`, Io n'est pas liée au primaire) ; le niveau analytique avec sous-systèmes relève du lot 1d.
 fn real_world_for_host() -> World {
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let build = SolarBuild {
         root: &fx.root,
         ds: &fx.ds,

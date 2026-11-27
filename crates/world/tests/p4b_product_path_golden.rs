@@ -8,7 +8,8 @@
 use std::path::{Path, PathBuf};
 
 use pandora_data::testmasses::{TestMassSet, load_index_of, load_year};
-use pandora_data::{DataRoot, DataSet, calendar, load, locate_root};
+// Scène d'E1.1 (`load_e11_scene`, 14 corps) : l'or f6f77f6 est le hash de la scène à 14 corps (non-régression d'E1.1).
+use pandora_data::{DataRoot, DataSet, calendar, load_e11_scene as load, locate_root};
 use pandora_model::StateVector;
 use pandora_sim::constants::DAY_S;
 use pandora_world::region::testmass_start::{propagate_test_masses, propagate_test_masses_tracked};

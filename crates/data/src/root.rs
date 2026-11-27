@@ -8,8 +8,10 @@ use sha2::{Digest, Sha256};
 
 use crate::bodies::{self, BodyRecord};
 use crate::error::DataError;
+use crate::solar_bodies::{self, SystemBarycentre};
 use crate::sources;
 use crate::stars::StarCatalog;
+use crate::subsystem_bodies::{self, SubsystemBodies};
 
 /// Fichier dont la présence désigne une racine de données (même marqueur que `app::paths::ROOT_MARKER`).
 pub const ROOT_MARKER: &str = "data/sources.json";
@@ -108,20 +110,51 @@ pub(crate) fn parse_json<T: DeserializeOwned>(rel: &str, bytes: &[u8]) -> Result
 
 pub struct DataSet {
     pub sources: SourceTable,
+    /// Les 26 corps massifs d'E1.2, par `ObjectId` croissant (`bodies[0]` : le Soleil) : voir [`crate::solar_bodies`].
+    /// Dans la scène d'E1.1 ([`load_e11_scene`]) : les 14 enregistrements de `bodies.json`.
     pub bodies: Vec<BodyRecord>,
+    /// Les 6 barycentres de système (corps du global sans objet), dans l'ordre des planètes (Mars, Jupiter ... Pluton).
+    /// Vide dans la scène d'E1.1.
+    pub systems: Vec<SystemBarycentre>,
+    /// `data/bodies/subsystems.json` complet : zonaux, formes, pôles, lunes repliées (lots 1b à 1d). `None` dans la scène
+    /// d'E1.1, qui ne lit pas ce fichier.
+    pub subsystems: Option<SubsystemBodies>,
     pub stars: StarCatalog,
     pub digests: Vec<FileDigest>,
 }
 
-/// Charge et valide la table des sources et les 14 corps (ENF-12 : sources non vides, chaque grandeur cite une source
+/// Charge et valide la table des sources, les 14 corps d'E1.1 (`bodies.json`) et les données d'E1.2 (`subsystems.json`),
+/// puis les fusionne en 26 corps et 6 barycentres de système (ENF-12 : sources non vides, chaque grandeur cite une source
 /// de la table). Le catalogue d'étoiles est celui du lot R3 (vide tant qu'il n'est pas livré). Les éphémérides sont
 /// chargées à la demande par `initial_conditions`.
 pub fn load(root: &DataRoot) -> Result<DataSet, DataError> {
+    let (sources, sources_digest) = sources::load_sources(root)?;
+    let (legacy, bodies_digest) = bodies::load_bodies(root, &sources)?;
+    let subsystems = subsystem_bodies::load_subsystem_bodies(root, &sources)?;
+    let (bodies, systems) = solar_bodies::merge(legacy, &subsystems)?;
+    let subsystems_digest = subsystems.digest.clone();
+    Ok(DataSet {
+        sources,
+        bodies,
+        systems,
+        subsystems: Some(subsystems),
+        stars: StarCatalog::default(),
+        digests: vec![sources_digest, bodies_digest, subsystems_digest],
+    })
+}
+
+/// **La scène d'E1.1** : les 14 enregistrements de `bodies.json` tels quels, les 6 systèmes au barycentre (`horizons_id` 4 à
+/// 9, GM de DE440), sans planète au corps ni lune ; `initial_conditions` ne lit alors que `data/ephemeris/`. Cette scène
+/// n'est pas celle du produit (E1.2, [`load`]) : elle garde les bancs de non-régression et les modèles de référence
+/// d'E1.1 (REBOUND à 27 corps, empreintes figées, tables de `dt_max`) sur leurs données d'origine, sans les recalculer.
+pub fn load_e11_scene(root: &DataRoot) -> Result<DataSet, DataError> {
     let (sources, sources_digest) = sources::load_sources(root)?;
     let (bodies, bodies_digest) = bodies::load_bodies(root, &sources)?;
     Ok(DataSet {
         sources,
         bodies,
+        systems: Vec::new(),
+        subsystems: None,
         stars: StarCatalog::default(),
         digests: vec![sources_digest, bodies_digest],
     })

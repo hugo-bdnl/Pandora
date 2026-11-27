@@ -111,14 +111,27 @@ impl<I: Integrator> NBodyRegion<I> {
 
     /// Massif : reprise du pas naturel qui contient `t_e` si l'intégrateur est déjà au-delà.
     fn rewind_massive_to(&mut self, t_e_tdb_s: f64) -> Result<(), WorldError> {
-        if self.massive.time_tdb_s() <= t_e_tdb_s {
+        // `time_tdb_s()` est `t_hi` : un pas IAS15 plus petit que l'ulp de `t` (deux centres presque confondus,
+        // r ~ 1e-7 m, pas ~ 1e-20 s) n'avance que la compensation `t_lo`, donc `t_hi` reste égal à `t_e` alors que
+        // l'état est celui d'après le choc. Une entrée de reprise d'instant >= `t_e` n'est pas une preuve qu'un pas a été
+        // pris (`finish_cut`, `apply_massive` et le constructeur posent une entrée à `t_e` sans pas) ; mais restaurer
+        // depuis la première entrée d'instant `t_e` est toujours juste : sans pas elle EST l'état courant (même résultat),
+        // avec des micro-pas elle est l'état d'avant le choc.
+        let stepped_from_te = self.resume.iter().any(|(t, _)| *t >= t_e_tdb_s);
+        if self.massive.time_tdb_s() <= t_e_tdb_s && !stepped_from_te {
             return Ok(());
         }
-        let index = self
-            .resume
-            .iter()
-            .rposition(|(t, _)| *t <= t_e_tdb_s)
-            .ok_or(WorldError::OutOfRange(t_e_tdb_s))?;
+        // L'état à `t_e` est celui d'AVANT le premier pas parti de `t_e` (les micro-pas suivants portent tous le même
+        // `t_hi` et sont déjà après le choc) ; sinon le pas naturel qui contient `t_e`.
+        let first_from_te = self.resume.iter().position(|(t, _)| *t >= t_e_tdb_s);
+        let index = match first_from_te {
+            Some(i) if self.resume[i].0 == t_e_tdb_s => i,
+            _ => self
+                .resume
+                .iter()
+                .rposition(|(t, _)| *t <= t_e_tdb_s)
+                .ok_or(WorldError::OutOfRange(t_e_tdb_s))?,
+        };
         let (t_start, snapshot) = {
             let entry = &self.resume[index];
             (entry.0, entry.1.clone())

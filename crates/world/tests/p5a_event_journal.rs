@@ -29,8 +29,9 @@ mod p5a_common;
 mod support;
 
 use p5a_common::{
-    Fixture, advance_sliced, all_objects, anchor_only, assert_same, default_policy, id_of, kind,
-    modify_mass, modify_state, new_world, reference, state_json, t, t0, tight_policy, tm_ids,
+    Fixture, MASSIVE_BODIES, advance_sliced, all_objects, anchor_only, assert_same, default_policy,
+    id_of, kind, modify_mass, modify_state, new_world, reference, state_json, t, t0, tight_policy,
+    tm_ids,
 };
 use pandora_model::{ObjectId, Provenance};
 use pandora_sim::constants::{DAY_S, JULIAN_YEAR_S};
@@ -254,7 +255,7 @@ fn assert_coherent(w: &World, at: f64, what: &str) {
         .iter()
         .filter(|o| o.category.0 != "test_mass")
         .count();
-    assert_eq!(massive, 14, "{what} : corps massifs");
+    assert_eq!(massive, MASSIVE_BODIES, "{what} : corps massifs");
     for o in w.objects().iter() {
         assert!(
             w.state_at(o.id, at).is_some(),

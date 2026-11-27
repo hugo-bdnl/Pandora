@@ -233,6 +233,7 @@ pub fn world_with_registries(
         t0_tdb_s: 0.0,
         grid_epoch_tdb_s: 0.0,
         objects,
+        systems: Vec::new(),
         digests: Vec::new(),
     };
     World::new_with_factory(

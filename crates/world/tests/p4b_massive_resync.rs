@@ -12,7 +12,8 @@
 use std::path::{Path, PathBuf};
 
 use pandora_data::testmasses::{TestMassIndex, TestMassSet, load_index_of, load_year};
-use pandora_data::{DataRoot, DataSet, calendar, load, locate_root};
+// Scène d'E1.1 (`load_e11_scene`, 14 corps) : la resynchronisation est comparée à la référence figée à 14 corps.
+use pandora_data::{DataRoot, DataSet, calendar, load_e11_scene as load, locate_root};
 use pandora_model::StateVector;
 use pandora_sim::State;
 use pandora_sim::constants::DAY_S;

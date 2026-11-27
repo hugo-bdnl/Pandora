@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use pandora_data::testmasses::{TestMassIndex, TestMassSet, load_index_of};
-use pandora_data::{DataRoot, DataSet, FIRST_RUNTIME_OBJECT_ID, calendar, load, locate_root};
+use pandora_data::{
+    DataRoot, DataSet, FIRST_RUNTIME_OBJECT_ID, calendar, load, load_e11_scene, locate_root,
+};
 use pandora_events::{EventEnvelope, EventKind, EventOrigin, Registries};
 use pandora_model::EventId;
 use pandora_model::galactic::solar_system_origin;
@@ -26,10 +28,22 @@ pub struct Env {
 }
 
 impl Env {
+    /// Le monde du produit : les 26 corps massifs d'E1.2.
     pub fn load() -> Self {
+        Self::with(load)
+    }
+
+    /// La scène d'E1.1 (14 corps, barycentres : `pandora_data::load_e11_scene`), pour les tests dont le critère est celui
+    /// d'E1.1 : niveau analytique (refusé tant qu'une lune est dans le bloc : l'orbite d'Io autour du Soleil peut ne pas
+    /// être liée, remède au lot 1d), budget de rejeu du chargement calibré à 14 corps (R29, lot 1g).
+    pub fn load_e11() -> Self {
+        Self::with(load_e11_scene)
+    }
+
+    fn with(loader: fn(&DataRoot) -> Result<DataSet, pandora_data::DataError>) -> Self {
         let dir: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let root = locate_root(Some(&dir), Path::new(".")).expect("racine des données");
-        let ds = load(&root).expect("chargement");
+        let ds = loader(&root).expect("chargement");
         let index = load_index_of(&root, &ds.sources, TestMassSet::Sample).expect("échantillon");
         assert_eq!(index.entries.len(), 18, "l'échantillon versionné");
         Self {

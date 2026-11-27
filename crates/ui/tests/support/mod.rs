@@ -7,7 +7,7 @@ pub mod events;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use pandora_data::{DataSet, initial_conditions, load, locate_root};
+use pandora_data::{DataSet, initial_conditions, load_e11_scene, locate_root};
 use pandora_i18n::{Catalog, Lang};
 use pandora_model::{
     Category, CategoryId, CategoryRegistry, DynamicsRole, Fidelity, MessageKey, ModelId, Object,
@@ -125,10 +125,12 @@ pub struct Scene {
 }
 
 impl Scene {
-    /// Les 14 corps à J2000, états héliocentriques depuis la grille Horizons.
+    /// Les 14 corps à J2000, états héliocentriques depuis la grille Horizons. **Scène d'E1.1** (`load_e11_scene` : barycentres
+    /// de systèmes comme corps, étiquette « masse du système ») : le panneau de l'inspecteur passe à la planète au corps et
+    /// aux 26 corps au lot 3a (CA-130, ui-dev) ; jusque-là ces tests gardent la scène pour laquelle ils sont écrits.
     pub fn reference() -> Self {
         let root = locate_root(Some(&workspace_root()), Path::new(".")).expect("racine de data/");
-        let set: DataSet = load(&root).expect("data/");
+        let set: DataSet = load_e11_scene(&root).expect("data/");
         let initial = initial_conditions(&root, &set, 0.0).expect("conditions initiales");
         let categories = categories();
         let regions = vec![region(Fidelity::NBody)];

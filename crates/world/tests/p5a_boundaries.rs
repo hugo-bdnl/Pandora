@@ -167,7 +167,7 @@ fn c4_a_falling_particle_is_a_contact_and_leaves_the_other_particles_exact() {
     use pandora_world::RegionPropagator;
     let fx = Fixture::load();
     let build = region_build(&fx, p5a_common::t0());
-    let tm_locals = 14..32;
+    let tm_locals = p5a_common::MASSIVE_BODIES..p5a_common::MASSIVE_BODIES + 18;
     let states =
         |r: &pandora_world::NBodyRegion<pandora_sim::Ias15>, at: f64| -> Vec<StateVector> {
             tm_locals.clone().map(|i| r.state(i, at).unwrap()).collect()
@@ -387,7 +387,7 @@ fn c8b_publish_fails_only_when_the_instant_is_unreadable_for_every_object() {
     assert!(w.publish_reporting(t(35.0), &mut frame).unwrap().is_empty());
     assert_eq!(
         (frame.objects.len(), frame.test_mass_positions.len()),
-        (14, 18)
+        (p5a_common::MASSIVE_BODIES, 18)
     );
     // Instant illisible pour tous (avant l'ancre) : l'échec est rendu, l'hôte se replie sur l'instant du monde.
     assert!(w.publish(t(-1000.0), &mut frame).is_err());

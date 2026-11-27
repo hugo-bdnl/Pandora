@@ -13,6 +13,7 @@
 //! | `refusals_leave_the_region_untouched` | étape 0, T14 (niveau région) |
 //! | `without_a_primary_the_1pn_term_is_really_cut` | T13 (mutation 1PN) |
 
+// Scène d'E1.1 (`Fixture::load_e11`, 14 corps) : le critère est une référence figée à 14 corps (REBOUND, tables T16, `region_build` à 14 corps).
 mod p5a_common;
 mod support;
 
@@ -156,7 +157,7 @@ fn fresh_region(build: &RegionBuild, shards: usize) -> NBodyRegion<Ias15> {
 
 #[test]
 fn t1_a_removal_is_a_fresh_simulation_from_the_state_at_te() {
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let build = region_build(&fx, t0());
     for (removed, name) in [(6, "Jupiter"), (3, "Terre"), (4, "Lune"), (0, "Soleil")] {
         assert_eq!(build.bodies[removed].id.0, removed as u64, "{name}");
@@ -205,7 +206,7 @@ fn t1_a_removal_is_a_fresh_simulation_from_the_state_at_te() {
 
 #[test]
 fn t3_states_of_the_remaining_bodies_are_copied_bit_for_bit_at_te() {
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let build = region_build(&fx, t0());
     let (cut, tms) = cut_state(&build, t_e());
     let mut event = region_with(&build, 2, true);
@@ -244,7 +245,7 @@ fn t3_states_of_the_remaining_bodies_are_copied_bit_for_bit_at_te() {
 
 #[test]
 fn t10_massive_bits_do_not_depend_on_the_test_masses() {
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let with = region_build(&fx, t0());
     let without = RegionBuild {
         bodies: with
@@ -277,7 +278,7 @@ fn t10_massive_bits_do_not_depend_on_the_test_masses() {
 
 #[test]
 fn t11_the_advance_cadence_changes_nothing_even_with_a_remainder_in_dt_2dt() {
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let build = region_build(&fx, t0());
     // Pas massifs naturels : cherche des t_e dont le reste au pas naturel précédent est dans (dt, 2 dt), dans la région
     // sans événement ; on les trouve en parcourant les pas.
@@ -376,7 +377,7 @@ fn t11_the_advance_cadence_changes_nothing_even_with_a_remainder_in_dt_2dt() {
 
 #[test]
 fn t12_every_field_of_the_snapshot_is_restored() {
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let build = region_build(&fx, t0());
     let mut r = region_with(&build, 2, true);
     r.advance_to(t_e() - 10.0 * DAY_S).unwrap();
@@ -486,7 +487,7 @@ fn t12_every_field_of_the_snapshot_is_restored() {
 
 #[test]
 fn refusals_leave_the_region_untouched() {
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let build = region_build(&fx, t0());
     let mut r = region_with(&build, 1, true);
     r.advance_to(t_e()).unwrap();
@@ -548,7 +549,7 @@ fn refusals_leave_the_region_untouched() {
 
 #[test]
 fn without_a_primary_the_1pn_term_is_really_cut() {
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let build = region_build(&fx, t0());
     let mut with_1pn_cut = region_with(&build, 1, true);
     with_1pn_cut.advance_to(t_e()).unwrap();
@@ -583,7 +584,7 @@ fn without_a_primary_the_1pn_term_is_really_cut() {
 
 #[test]
 fn e4_the_region_hash_covers_the_radii_and_the_gabarit_follows_each_event() {
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let build = region_build(&fx, t0());
     // Témoin : la coupe seule (états EXACTS à t_e, ceux qu'un événement lit), sans changement de champ.
     let mut plain = region_with(&build, 1, true);
@@ -637,4 +638,69 @@ fn e4_the_region_hash_covers_the_radii_and_the_gabarit_follows_each_event() {
     assert_eq!(template.len(), 13);
     assert_eq!(template, state);
     assert_eq!(r.massive_bodies()[5].gm_m3_per_s2, 2.5e17);
+}
+
+/// Revue 1a (round 4) : deux corps massifs posés au même état à `t_e` (centres à quelques ulp) donnent des pas IAS15 plus
+/// petits que l'ulp de `t` : `time_tdb_s()` (`t_hi`) ne bouge pas, seul `t_lo` avance. La coupe exacte doit tout de même
+/// reprendre de l'état de `t_e` : à la résolution du contact, la vitesse relative des deux corps vaut ~0 (elle valait
+/// 1e11 m/s avant le correctif, états d'après le choc).
+#[test]
+fn t17_a_cut_at_te_resumes_from_the_te_state_when_the_steps_do_not_advance_t_hi() {
+    resolve_a_body_set_on_the_sun(false);
+}
+
+/// Même cas, avec un snapshot pris entre le balayage (micro-pas faits) et la résolution, puis restauré : `snapshot()`
+/// doit aussi garder l'état d'avant le choc, pas celui d'après étiqueté `t_e`.
+#[test]
+fn t17b_a_snapshot_taken_after_the_sweep_keeps_the_te_state() {
+    resolve_a_body_set_on_the_sun(true);
+}
+
+fn resolve_a_body_set_on_the_sun(through_snapshot: bool) {
+    let fx = Fixture::load_e11();
+    let build = region_build(&fx, t0());
+    let (sun, moon) = (0, 4);
+    assert_eq!(build.bodies[moon].id.0, 4, "la Lune");
+    let mut r = region_with(&build, 1, true);
+    r.advance_to(t_e()).unwrap();
+    let sun_state = r.state(sun, t_e()).unwrap();
+    r.apply_massive(
+        t_e(),
+        &[MassiveEdit::SetState {
+            local: moon,
+            state: sun_state,
+        }],
+    )
+    .unwrap();
+    let scan = r.scan_occurrences(t_e() + DAY_S).unwrap();
+    let contact = scan
+        .occurrences
+        .iter()
+        .find_map(|o| match o {
+            pandora_world::region::Occurrence::Contact(c) if (c.a, c.b) == (sun, moon) => Some(*c),
+            _ => None,
+        })
+        .expect("contact Soleil-Lune à t_e");
+    if through_snapshot {
+        let snapshot = r.snapshot();
+        r.restore(snapshot.as_ref()).unwrap();
+    }
+    let resolved = r.resolve_contact(contact.t_tdb_s).unwrap();
+    let (a, b) = (
+        r.state(sun, resolved.t_tdb_s).unwrap(),
+        r.state(moon, resolved.t_tdb_s).unwrap(),
+    );
+    let relative: f64 = (0..3)
+        .map(|k| {
+            let d = a.velocity_m_per_s[k] - b.velocity_m_per_s[k];
+            d * d
+        })
+        .sum::<f64>()
+        .sqrt();
+    let v: f64 = a.velocity_m_per_s.iter().map(|x| x * x).sum::<f64>().sqrt();
+    println!(
+        "t17 : vitesse relative à la résolution = {relative:.3e} m/s ({:.3e} relatif)",
+        relative / v
+    );
+    assert!(relative <= 1.0e-12 * v, "{relative:e} m/s");
 }

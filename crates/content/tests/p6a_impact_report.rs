@@ -38,7 +38,7 @@ use pandora_sim::tidal::{self, impact_mass_m3_per_s2 as sim_impact_mass};
 #[test]
 fn a5_crater_not_applicable_reasons() {
     // impacts.md § Cratère : cible sans surface solide, γ > 10⁻³, régime autre que fusion / accrétion, D_fr > R_t.
-    let jupiter = small_body_rocky(6, "planet", Some("5"), MU_JUPITER, R_JUPITER);
+    let jupiter = small_body_rocky(6, "planet", Some("599"), MU_JUPITER, R_JUPITER);
     let r = hit(&jupiter, MU_JUPITER, R_JUPITER, 10.0, 20_000.0, PI / 4.0);
     assert!(has_warning(
         &r,
@@ -48,7 +48,7 @@ fn a5_crater_not_applicable_reasons() {
     assert!(!keys(&r).iter().any(|k| k.starts_with("crater-")));
 
     let earth = small_body_rocky(3, "planet", Some("399"), MU_EARTH, R_EARTH);
-    let mars = small_body_rocky(5, "planet", Some("4"), MU_MARS, R_MARS);
+    let mars = small_body_rocky(5, "planet", Some("499"), MU_MARS, R_MARS);
     let r = Scenario {
         survivor: &earth,
         absorbed: &mars,
@@ -149,7 +149,7 @@ fn a5_mentions_grazing_atmosphere_ice_and_calibration() {
     for (id, horizons, mu, radius) in [
         (3, "399", MU_EARTH, R_EARTH),
         (2, "299", 324_858_592_000_000.1, 6_051_800.0),
-        (5, "4", MU_MARS, R_MARS),
+        (5, "499", MU_MARS, R_MARS),
     ] {
         let body = small_body_rocky(id, "planet", Some(horizons), mu, radius);
         let r = hit(&body, mu, radius, 100.0, 20_000.0, PI / 4.0);
@@ -161,7 +161,7 @@ fn a5_mentions_grazing_atmosphere_ice_and_calibration() {
     let pluto = small_body_rocky(
         10,
         "dwarf_planet",
-        Some("9"),
+        Some("999"),
         975_500_000_000.000_2,
         1_188_300.0,
     );
@@ -385,7 +385,7 @@ fn a9_heavier_test_mass_is_the_target_of_the_laws_and_the_survivor_is_lighter() 
     // Cas inverse : survivant le plus lourd, pas de mention.
     assert!(!has_warning(&case_a_report(), "impact-survivor-lighter"));
     // Les mentions de surface se lisent sur `t` : une masse-test plus lourde que Mars, sans atmosphère, sur Mars.
-    let mars = small_body_rocky(5, "planet", Some("4"), MU_MARS, R_MARS);
+    let mars = small_body_rocky(5, "planet", Some("499"), MU_MARS, R_MARS);
     let heavier = 1.0e25;
     let projectile = object(
         104,

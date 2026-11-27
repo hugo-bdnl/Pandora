@@ -118,7 +118,9 @@ fn c1_the_solar_stand_in_is_bit_identical_with_or_without_the_fictitious_event()
 
 #[test]
 fn c2_the_solar_region_jumps_at_most_tol_41_and_returns_bit_for_bit_from_frozen() {
-    let fx = Fixture::load();
+    // Scène d'E1.1 (14 corps) : à 26 corps un changement de fidélité `Analytic` de la région solaire est ignoré
+    // (`world-fidelity-unbound-orbit`, Io n'est pas liée au primaire) ; le niveau analytique avec sous-systèmes relève du lot 1d.
+    let fx = Fixture::load_e11();
     let mut w = real_world(&fx, 2, default_policy());
     let (t_analytic, t_frozen, t_nbody) = (t(40.0), t(60.0), t(80.0));
     let (e1, e2, e3) = (
@@ -224,7 +226,9 @@ fn c2_the_solar_region_jumps_at_most_tol_41_and_returns_bit_for_bit_from_frozen(
 
 #[test]
 fn c3_cancel_of_each_transition_gives_the_reference_hash_at_1_2_3_and_6_threads() {
-    let fx = Fixture::load();
+    // Scène d'E1.1 (14 corps) : à 26 corps un changement de fidélité `Analytic` de la région solaire est ignoré
+    // (`world-fidelity-unbound-orbit`, Io n'est pas liée au primaire) ; le niveau analytique avec sous-systèmes relève du lot 1d.
+    let fx = Fixture::load_e11();
     let mut direct_hash = None;
     for threads in [1, 2, 3, 6] {
         let mut direct = real_world(&fx, threads, default_policy());
@@ -281,7 +285,9 @@ fn c3_cancel_of_each_transition_gives_the_reference_hash_at_1_2_3_and_6_threads(
 
 #[test]
 fn c3_rewind_and_replay_gives_the_direct_hash_at_1_2_3_and_6_threads() {
-    let fx = Fixture::load();
+    // Scène d'E1.1 (14 corps) : à 26 corps un changement de fidélité `Analytic` de la région solaire est ignoré
+    // (`world-fidelity-unbound-orbit`, Io n'est pas liée au primaire) ; le niveau analytique avec sous-systèmes relève du lot 1d.
+    let fx = Fixture::load_e11();
     for threads in [1, 2, 3, 6] {
         let mut w = real_world(&fx, threads, default_policy());
         three_transitions(&mut w);
@@ -472,7 +478,9 @@ fn assert_readable_from(w: &pandora_world::World, sys: &Sys, t_e: f64, label: &s
 
 #[test]
 fn c6_a_confirmed_jump_after_a_level_change_is_the_single_constructor_world() {
-    let fx = Fixture::load();
+    // Scène d'E1.1 (14 corps) : à 26 corps un changement de fidélité `Analytic` de la région solaire est ignoré
+    // (`world-fidelity-unbound-orbit`, Io n'est pas liée au primaire) ; le niveau analytique avec sous-systèmes relève du lot 1d.
+    let fx = Fixture::load_e11();
     for level in [Fidelity::Analytic, Fidelity::Frozen] {
         let mut w = real_world(&fx, 2, default_policy());
         let e = submit_level(&mut w, 0, level, t(20.0));
@@ -531,7 +539,9 @@ fn ten_year_run(fx: &Fixture, threads: usize) -> ([u8; 32], Vec<&'static str>) {
 
 #[test]
 fn c7_two_ten_year_runs_with_level_changes_rewind_and_cancel_have_the_same_hash() {
-    let fx = Fixture::load();
+    // Scène d'E1.1 (14 corps) : à 26 corps un changement de fidélité `Analytic` de la région solaire est ignoré
+    // (`world-fidelity-unbound-orbit`, Io n'est pas liée au primaire) ; le niveau analytique avec sous-systèmes relève du lot 1d.
+    let fx = Fixture::load_e11();
     let started = Instant::now();
     let (first, statuses) = ten_year_run(&fx, 2);
     let (second, _) = ten_year_run(&fx, 2);

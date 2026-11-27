@@ -42,7 +42,8 @@ use closure_common::{
     distribution, exceeds, indices_of, run_all, run_job, run_mid_job, without, write_exceedances,
 };
 use pandora_data::testmasses::{TestMassIndex, TestMassKind, TestMassSet, load_index_of};
-use pandora_data::{DataRoot, DataSet, calendar, load, locate_root};
+// Scène d'E1.1 (`load_e11_scene`, 14 corps) : les tables de clôture des masses-tests (T16) sont figées sur la scène à 14 corps.
+use pandora_data::{DataRoot, DataSet, calendar, load_e11_scene as load, locate_root};
 use pandora_sim::constants::DAY_S;
 use pandora_world::region::testmass_start::{MassiveExtension, ProductModel};
 use reference27::{PERTURBERS, Reference27};

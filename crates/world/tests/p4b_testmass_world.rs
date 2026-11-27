@@ -1,6 +1,6 @@
 //! Lot P4b : constructeur de production unique des masses-tests dans le monde du produit (`SolarBuild`,
 //! `World::new_solar`, `solar_initial_conditions`), partagé par `ProductSource::new` et `World::jump_to`.
-//! Données réelles : 14 corps massifs et l'ÉCHANTILLON de 18 masses-tests (`TestMassSet::Sample`, jamais `full/`).
+//! Données réelles : 26 corps massifs (E1.2, un seul bloc) et l'ÉCHANTILLON de 18 masses-tests (`TestMassSet::Sample`, jamais `full/`).
 //!
 //! | Test | Critère |
 //! |---|---|
@@ -196,7 +196,7 @@ fn production_construction_equals_the_manual_p3_construction_bit_for_bit() {
         let manual = manual_initial(&root, &ds, &index, t0, 2);
         let production = solar_initial_conditions(&root, &ds, Some(&index), t0, 2, &mut |_| {})
             .expect("conditions de production");
-        assert_eq!(production.objects.len(), 14 + 18);
+        assert_eq!(production.objects.len(), 26 + 18);
         assert_eq!(production.t0_tdb_s.to_bits(), manual.t0_tdb_s.to_bits());
         assert_eq!(
             production.grid_epoch_tdb_s.to_bits(),
@@ -234,9 +234,11 @@ fn production_construction_equals_the_manual_p3_construction_bit_for_bit() {
         epochs.sort_by(f64::total_cmp);
         for e in epochs {
             let lo = initial_conditions(&root, &ds, e.min(anchor)).expect("nœud de départ");
-            let digest = lo.digests.last().expect("éphéméride").clone();
-            if !expected.iter().any(|d| d.path == digest.path) {
-                expected.push(digest);
+            // Les deux fichiers d'année lus : sous-systèmes d'E1.2, puis éphémérides d'E1.1 (le dernier).
+            for digest in &lo.digests[lo.digests.len() - 2..] {
+                if !expected.iter().any(|d| d.path == digest.path) {
+                    expected.push(digest.clone());
+                }
             }
         }
         assert_eq!(production.digests, expected, "empreintes, {t0}");
@@ -282,7 +284,7 @@ fn a_jump_rebuilds_the_test_masses_and_equals_a_direct_construction() {
         jumped
             .jump_to_with_progress(&root, &ds, t_to, &mut |f| stages.push(f))
             .expect("saut avec masses-tests");
-        assert_eq!(jumped.objects().iter().count(), 14 + 18);
+        assert_eq!(jumped.objects().iter().count(), 26 + 18);
         assert_eq!(jumped.time_tdb_s().to_bits(), t_to.to_bits());
         assert_eq!(jumped.anchor_tdb_s().to_bits(), t_to.to_bits());
         let mut direct = built(&root, &ds, &index, t_to, 2);
@@ -313,9 +315,9 @@ fn a_world_without_a_test_mass_index_still_refuses_to_jump_with_test_masses() {
     let mut bare =
         World::new_solar_with_categories(registry(), &solar(&root, &ds, None, 2), t0, &mut |_| {})
             .expect("monde nu");
-    assert_eq!(bare.objects().iter().count(), 14);
+    assert_eq!(bare.objects().iter().count(), 26);
     bare.jump_to(&root, &ds, tdb(2040, 0.0)).expect("saut nu");
-    assert_eq!(bare.objects().iter().count(), 14);
+    assert_eq!(bare.objects().iter().count(), 26);
 }
 
 #[test]
@@ -352,11 +354,14 @@ impl TempRoot {
         let _ = std::fs::remove_dir_all(&dir);
         let data = dir.join("data");
         std::fs::create_dir_all(data.join("ephemeris")).unwrap();
+        std::fs::create_dir_all(data.join("ephemeris-subsystems")).unwrap();
         std::fs::copy(repo.join("data/sources.json"), data.join("sources.json")).unwrap();
         copy_dir(&repo.join("data/bodies"), &data.join("bodies"));
         for year in 2029..=2031 {
-            let file = format!("ephemeris/{year}.json");
-            std::fs::copy(repo.join("data").join(&file), data.join(&file)).unwrap();
+            for folder in ["ephemeris", "ephemeris-subsystems"] {
+                let file = format!("{folder}/{year}.json");
+                std::fs::copy(repo.join("data").join(&file), data.join(&file)).unwrap();
+            }
         }
         let tm = data.join("testmasses");
         std::fs::create_dir_all(&tm).unwrap();
@@ -407,11 +412,11 @@ fn build_in(root: &DataRoot, ds: &DataSet, t0: f64) -> Result<World, WorldError>
 #[test]
 fn a_missing_or_corrupt_set_is_an_explicit_error_never_an_empty_world() {
     let t0 = tdb(2030, 73.5);
-    // Témoin : la racine temporaire minimale construit un monde de 14 + 18 objets.
+    // Témoin : la racine temporaire minimale construit un monde de 26 + 18 objets.
     let ok = TempRoot::new("ok");
     let (root, ds) = (ok.root(), load(&ok.root()).unwrap());
     let world = build_in(&root, &ds, t0).expect("racine témoin");
-    assert_eq!(world.objects().iter().count(), 14 + 18);
+    assert_eq!(world.objects().iter().count(), 26 + 18);
     // Jeu complet absent : `load_index` se replie sur l'échantillon AVEC avertissement (ADR-0019 point 4)...
     let fallback = load_index(&root, &ds.sources).expect("repli");
     assert_eq!(fallback.set, TestMassSet::Sample);
@@ -495,7 +500,7 @@ fn the_host_jump_rebuilds_the_test_masses_and_reports_progress() {
         .collect();
     assert_eq!(fractions.first(), Some(&0.0));
     assert!(fractions.windows(2).all(|w| w[0] <= w[1]), "{fractions:?}");
-    assert_eq!(host.objects().iter().count(), 14 + 18);
+    assert_eq!(host.objects().iter().count(), 26 + 18);
     assert_eq!(host.earliest_tdb_s().to_bits(), t_jump.to_bits());
     assert!(host.objects().get(ObjectId(1 << 20)).is_some());
     host.stop().unwrap();
@@ -656,7 +661,7 @@ fn a_rewind_after_a_jump_is_bit_identical_and_a_second_jump_restarts_the_timelin
         world.rewind_to(t_j),
         Err(WorldError::RewindBeforeAnchor { .. })
     ));
-    assert_eq!(world.objects().iter().count(), 14 + 18);
+    assert_eq!(world.objects().iter().count(), 26 + 18);
 }
 
 #[test]
@@ -667,7 +672,7 @@ fn the_jump_bounds_work_with_test_masses() {
         let mut world = built(&root, &ds, &index, tdb(2026, 0.0), 2);
         world.jump_to(&root, &ds, bound).expect("saut à la borne");
         let mut direct = built(&root, &ds, &index, bound, 2);
-        assert_eq!(world.objects().iter().count(), 14 + 18);
+        assert_eq!(world.objects().iter().count(), 26 + 18);
         assert_eq!(world.state_hash(), direct.state_hash(), "borne {bound}");
         if bound == T0_MIN_TDB_S {
             // Vers l'intérieur de la plage depuis la borne basse : avance sans erreur.
@@ -731,7 +736,7 @@ fn a_failed_host_jump_reports_zero_rejected_one() {
     assert!(rejected > 0 && rejected < kinds.len() - 1, "{kinds:?}");
     // L'ancre n'a pas bougé, le monde garde ses masses-tests.
     assert_eq!(host.earliest_tdb_s().to_bits(), t0.to_bits());
-    assert_eq!(host.objects().iter().count(), 14 + 18);
+    assert_eq!(host.objects().iter().count(), 26 + 18);
     host.stop().unwrap();
 }
 

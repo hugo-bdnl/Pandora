@@ -18,8 +18,8 @@ mod support;
 use std::sync::Arc;
 
 use p5a_common::{
-    Fixture, all_objects, assert_same, default_policy, kind, new_world, reference, state_bits, t,
-    tm_ids,
+    Fixture, MASSIVE_BODIES, all_objects, assert_same, default_policy, kind, new_world, reference,
+    state_bits, t, tm_ids,
 };
 use pandora_events::{EventKey, EventOrigin};
 use pandora_model::{EventId, ObjectId, PropertyKey, StateVector};
@@ -86,6 +86,7 @@ fn assert_merge_conserves(
     (gm_s, gm_a): (f64, f64),
     before: [StateVector; 2],
     survivor: ObjectId,
+    impact_speed_m_per_s: f64,
     name: &str,
 ) {
     /// `TOL-21` (tolerances.md).
@@ -113,6 +114,22 @@ fn assert_merge_conserves(
     let rel = dp2.sqrt() / scale2.sqrt();
     println!("{name} : |ΔP| / Σ|m v| = {rel:.3e} (TOL-21 : {TOL_21:e})");
     assert!(rel <= TOL_21, "{name} : |ΔP| / Σ|m v| = {rel:e}");
+    // Les deux corps posés au même état : la vitesse relative vraie à `t_e` est nulle, et TOL-21 est aveugle à un
+    // défaut d'état fusionné (impulsion interne à la paire). `impact-speed` du rapport le contrôle.
+    if before[0] == before[1] {
+        /// `TOL-21b` (tolerances.md) : états fusionnés à `t_e`.
+        const TOL_21B: f64 = 1.0e-12;
+        let v = before[0].velocity_m_per_s;
+        let norm = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        println!(
+            "{name} : impact-speed = {impact_speed_m_per_s:.3e} m/s ({:.3e} relatif, TOL-21b : {TOL_21B:e})",
+            impact_speed_m_per_s / norm
+        );
+        assert!(
+            impact_speed_m_per_s <= TOL_21B * norm,
+            "{name} : impact-speed = {impact_speed_m_per_s:e}"
+        );
+    }
 }
 
 fn digest_after(w: &mut World, to: f64) -> [u8; 32] {
@@ -139,7 +156,7 @@ fn t2_a_removed_body_is_gone_from_every_surface() {
         fidelity_by_region: Vec::new(),
     };
     w.publish(t(120.0), &mut frame).unwrap();
-    assert_eq!(frame.objects.len(), 13);
+    assert_eq!(frame.objects.len(), MASSIVE_BODIES - 1);
     assert!(frame.objects.iter().all(|o| o.id != JUPITER));
     assert_eq!(frame.test_mass_positions.len(), 18);
     w.check_field_consistency().unwrap();
@@ -149,37 +166,53 @@ fn t2_a_removed_body_is_gone_from_every_surface() {
 
 #[test]
 fn t12_undo_and_rewind_of_a_removal_or_a_gm_restore_every_field() {
-    let fx = Fixture::load();
-    type Case = (&'static str, &'static str, Box<dyn Fn(&World) -> Value>);
+    let (fx_26, fx_e11) = (Fixture::load(), Fixture::load_e11());
+    // Le dernier champ : vrai = scène d'E1.1. « GM de Jupiter x 2 » y reste : à 26 corps Io passe sous la limite de Roche
+    // (118 `tidal-warning` de simulation) et Ganymède fusionne avec Callisto (`impact-perfect-merge`, hachage égal au monde
+    // de référence) ; les identifiants des événements de simulation rejoués après les retours arrière (473) ne sont pas
+    // ceux d'un monde neuf (25) et figurent dans les provenances : l'égalité objet par objet y est fausse sans que l'état
+    // diffère.
+    type Case = (
+        &'static str,
+        &'static str,
+        Box<dyn Fn(&World) -> Value>,
+        bool,
+    );
     let cases: Vec<Case> = vec![
         (
             "retrait du Soleil",
             "remove-body",
             Box::new(|_| remove(SUN)),
+            false,
         ),
         (
             "retrait de Jupiter",
             "remove-body",
             Box::new(|_| remove(JUPITER)),
+            false,
         ),
         (
             "retrait de la Lune",
             "remove-body",
             Box::new(|_| remove(MOON)),
+            false,
         ),
         (
             "GM de Jupiter x 2",
             "modify-body",
             Box::new(|w| set_gm(w, JUPITER, 2.0)),
+            true,
         ),
         (
             "GM du Soleil x 1,5",
             "modify-body",
             Box::new(|w| set_gm(w, SUN, 1.5)),
+            false,
         ),
     ];
-    for (name, event_kind, payload) in cases {
-        let mut w = new_world(&fx, 2, default_policy());
+    for (name, event_kind, payload, e11) in cases {
+        let fx = if e11 { &fx_e11 } else { &fx_26 };
+        let mut w = new_world(fx, 2, default_policy());
         let p = payload(&w);
         let e = w.submit(kind(event_kind), t(50.0), p).unwrap();
         w.advance_to(t(130.0)).unwrap();
@@ -199,13 +232,22 @@ fn t12_undo_and_rewind_of_a_removal_or_a_gm_restore_every_field() {
             w.check_field_consistency().unwrap();
         }
         // Annulation : monde de référence construit avec le même journal privé de E.
-        let log = w.event_log().clone();
-        let mut canceled = reference(&fx, 2, default_policy(), log);
+        // Journal privé des conséquences : une conséquence ne s'importe pas, elle se redétecte (ADR-0021 règle 8). À 26 corps
+        // « GM de Jupiter x 2 » met Io sous la limite de Roche : ~118 `tidal-warning` de simulation par passage.
+        let log = pandora_events::EventLog::from_envelopes(
+            w.event_log()
+                .iter()
+                .filter(|e| e.origin == EventOrigin::User)
+                .cloned()
+                .collect(),
+        )
+        .unwrap();
+        let mut canceled = reference(fx, 2, default_policy(), log);
         canceled.advance_to(t(130.0)).unwrap();
         assert_same(&w, &canceled, name);
         w.cancel(e).unwrap();
         w.check_field_consistency().unwrap();
-        let mut plain = new_world(&fx, 2, default_policy());
+        let mut plain = new_world(fx, 2, default_policy());
         plain.advance_to(t(130.0)).unwrap();
         assert_eq!(
             w.state_hash(),
@@ -232,9 +274,9 @@ fn t12_undo_and_rewind_of_a_removal_or_a_gm_restore_every_field() {
 #[test]
 fn t14_the_last_massive_body_is_refused_and_overlaps_are_impacts_at_te() {
     let fx = Fixture::load();
-    // Dernier corps massif : on retire les 13 autres au même instant, puis le Soleil est refusé.
+    // Dernier corps massif : on retire tous les autres au même instant, puis le Soleil est refusé.
     let mut w = new_world(&fx, 2, default_policy());
-    for id in (1..=13).map(ObjectId) {
+    for id in (1..MASSIVE_BODIES as u64).map(ObjectId) {
         w.submit(kind("remove-body"), t(20.0), remove(id)).unwrap();
     }
     let last = w.submit(kind("remove-body"), t(20.0), remove(SUN)).unwrap();
@@ -251,8 +293,12 @@ fn t14_the_last_massive_body_is_refused_and_overlaps_are_impacts_at_te() {
     // Terre porté au-delà de la distance Terre-Lune ; Lune posée dans le Soleil. L'événement est appliqué et le contact
     // à `t_e` devient un impact de simulation : survivant = primaire, sinon le plus grand `μ` (Terre) ; fusion
     // parfaite (`μ` somme, quantité de mouvement et barycentre conservés, `TOL-21`).
+    // Le monde n'avance que de 5 j après `t_e` : après un événement massif la sortie dense gardée des masses-tests ne
+    // remonte qu'à une dizaine de jours (blocs de `dt_max` <= 4 j à 26 corps, 32 j à 14) ; à t(60) le premier instant
+    // lisible est à t(50) et l'état à `t_e` n'est plus lisible (mesuré : écart au premier lisible 0 j à t(38), 4 j à
+    // t(45), 20 j à t(60)).
     let mut base = new_world(&fx, 2, default_policy());
-    base.advance_to(t(60.0)).unwrap();
+    base.advance_to(t(35.0)).unwrap();
     let (earth_state, moon_state, sun_state) = {
         let mut probe = new_world(&fx, 2, default_policy());
         probe.advance_to(t(30.0)).unwrap();
@@ -302,7 +348,7 @@ fn t14_the_last_massive_body_is_refused_and_overlaps_are_impacts_at_te() {
         };
         let (gm_s, gm_a) = (gm(&w, survivor), gm(&w, absorbed));
         let e = w.submit(kind(event_kind), t(30.0), payload).unwrap();
-        w.advance_to(t(60.0)).unwrap();
+        let report = w.advance_to(t(35.0)).unwrap();
         assert_eq!(w.event_status(e), Some(EventStatus::Applied), "{name}");
         assert_one_impact(&w, e, t(30.0), (survivor, absorbed), name);
         assert!(
@@ -314,7 +360,19 @@ fn t14_the_last_massive_body_is_refused_and_overlaps_are_impacts_at_te() {
             gm_s + gm_a,
             "{name} : μ = somme, au bit près"
         );
-        assert_merge_conserves(&w, (gm_s, gm_a), before, survivor, name);
+        let impact = w
+            .event_log()
+            .iter()
+            .find(|e| e.origin == EventOrigin::Simulation)
+            .unwrap()
+            .id;
+        let impact_speed = report
+            .reports
+            .iter()
+            .find(|(id, _)| *id == impact)
+            .and_then(|(_, r)| r.items.iter().find(|(k, _)| k.0 == "impact-speed"))
+            .map_or(f64::NAN, |(_, q)| q.value_si);
+        assert_merge_conserves(&w, (gm_s, gm_a), before, survivor, impact_speed, name);
         assert_ne!(w.state_hash(), base.state_hash(), "{name}");
         w.check_field_consistency().unwrap();
     }

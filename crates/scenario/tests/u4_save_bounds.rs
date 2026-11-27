@@ -260,3 +260,37 @@ fn the_journal_bound_gives_a_translated_refusal_on_write() {
     assert_eq!(err.message_key(), "save-invalid");
     assert!(invalid_detail(Err::<(), _>(err)).contains("events"));
 }
+
+/// Lot 1a d'E1.2 : la valeur d'une entrée `SourceValue` d'une provenance `Derived` est contrôlée comme l'époque d'un
+/// `SourceState` : une valeur non finie est refusée à l'écriture (`save-invalid`), jamais écrite.
+#[test]
+fn a_non_finite_source_value_in_a_provenance_is_refused() {
+    use pandora_model::DerivedInput;
+    let derived = |value_si: f64| Provenance::Derived {
+        model: pandora_model::ModelId("effective-gm".into()),
+        inputs: vec![DerivedInput::SourceValue {
+            name: "folded:514".into(),
+            value_si,
+            unit: Unit::M3PerS2,
+            source: SourceId(1),
+        }],
+    };
+    let mut file = file_with_events(0);
+    file.header.store[0].state_provenance = derived(1.0e8);
+    to_bytes(&file).expect("valeur finie acceptée");
+    for bad in [f64::NAN, f64::INFINITY] {
+        let mut file = file_with_events(0);
+        file.header.store[0].state_provenance = derived(bad);
+        assert!(
+            invalid_detail(to_bytes(&file)).contains("source_value"),
+            "{bad}"
+        );
+        let mut file = file_with_events(0);
+        let q = file.header.store[0].properties.values_mut().next().unwrap();
+        q.provenance = derived(bad);
+        assert!(
+            invalid_detail(to_bytes(&file)).contains("source_value"),
+            "{bad}"
+        );
+    }
+}

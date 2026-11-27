@@ -1,4 +1,4 @@
-//! Tables de cibles par identifiant Horizons (`data/bodies`, constantes.md § Choix barycentre ou corps) : densité de
+//! Tables de cibles par identifiant Horizons du CORPS (`data/bodies`, E1.2 : 499, 599 ... 999 ; constantes.md § Choix barycentre ou corps) : densité de
 //! surface, surface solide, atmosphère non modélisée, cible glacée (impacts.md § Cratère, domaine de validité).
 
 use pandora_model::{Object, keys};
@@ -14,13 +14,13 @@ pub const EARTH_SURFACE_DENSITY_KG_M3: f64 = 2750.0;
 pub const PLUTO_SURFACE_DENSITY_KG_M3: f64 = 1853.0;
 
 const EARTH_ID: &str = "399";
-const PLUTO_ID: &str = "9";
+const PLUTO_ID: &str = "999";
 /// Jupiter, Saturne, Uranus, Neptune (systèmes) : sans surface solide.
-const GAS_GIANT_IDS: [&str; 4] = ["5", "6", "7", "8"];
+const GAS_GIANT_IDS: [&str; 4] = ["599", "699", "799", "899"];
 /// Vénus, Terre, Mars : atmosphère non modélisée.
-const ATMOSPHERE_IDS: [&str; 3] = ["299", "399", "4"];
+const ATMOSPHERE_IDS: [&str; 3] = ["299", "399", "499"];
 /// Pluton et Cérès : cibles glacées (extrapolation de la loi de cratère).
-const ICY_IDS: [&str; 2] = ["9", "1;"];
+const ICY_IDS: [&str; 2] = ["999", "1;"];
 
 /// Densité moyenne `3 μ / (4 π G R³)`, kg/m³.
 pub fn mean_density_kg_m3(gm_m3_per_s2: f64, radius_m: f64) -> f64 {

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::ids::{EventId, MessageKey, ModelId, ObjectId, SourceId};
-use crate::quantity::{Quantity, QuantityRef};
+use crate::quantity::{Quantity, QuantityRef, Unit};
 use crate::source::SourceTable;
 use crate::state_vector::StateVector;
 
@@ -32,6 +32,14 @@ pub enum DerivedInput {
         epoch_tdb_s: f64,
         source: SourceId,
     },
+    /// Une valeur nommée d'une source qui n'est la grandeur d'aucun objet du magasin (ADR-0029 § 6 : GM d'une lune
+    /// repliée dans sa planète, GM de la planète seule). Écrite par le chargement des données (lot 1a d'E1.2).
+    SourceValue {
+        name: String,
+        value_si: f64,
+        unit: Unit,
+        source: SourceId,
+    },
 }
 
 impl DerivedInput {
@@ -44,6 +52,12 @@ impl DerivedInput {
                 source,
                 ..
             } => epoch_tdb_s.is_finite() && sources.get(*source).is_some(),
+            Self::SourceValue {
+                name,
+                value_si,
+                source,
+                ..
+            } => !name.is_empty() && value_si.is_finite() && sources.get(*source).is_some(),
         }
     }
 }
@@ -152,6 +166,38 @@ impl Provenance {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn table_with(id: u32) -> SourceTable {
+        SourceTable::from_sources([crate::source::Source {
+            id: SourceId(id),
+            citation: "c".to_owned(),
+            url: "u".to_owned(),
+            retrieved_utc: "2026-10-20".to_owned(),
+            licence: "l".to_owned(),
+        }])
+        .expect("table")
+    }
+
+    #[test]
+    fn a_source_value_input_needs_a_name_a_finite_value_and_a_known_source() {
+        let sources = table_with(1);
+        let value = |name: &str, v: f64, source: u32| DerivedInput::SourceValue {
+            name: name.to_owned(),
+            value_si: v,
+            unit: Unit::M3PerS2,
+            source: SourceId(source),
+        };
+        assert!(value("folded:514", 1.0e8, 1).is_complete(&sources));
+        assert!(!value("", 1.0e8, 1).is_complete(&sources));
+        assert!(!value("n", f64::NAN, 1).is_complete(&sources));
+        assert!(!value("n", 1.0, 2).is_complete(&sources));
+        let derived = Provenance::Derived {
+            model: ModelId("effective-gm".to_owned()),
+            inputs: vec![value("host", 1.0e17, 1), value("folded:514", 1.0e8, 1)],
+        };
+        assert!(derived.is_complete(&sources));
+        assert_eq!(derived.badge(), BadgeKind::Derived);
+    }
 
     #[test]
     fn badge_kind_is_copy_and_comparable() {

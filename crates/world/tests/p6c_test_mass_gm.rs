@@ -55,7 +55,7 @@ fn a_test_mass_with_a_gm_is_accepted_and_changes_no_other_bit() {
         compared += 1;
     }
     println!("GM de masse-test : {compared} corps identiques bit à bit à t+40 j");
-    assert_eq!(compared, 32);
+    assert_eq!(compared, p5a_common::MASSIVE_BODIES + 18);
 }
 
 #[test]

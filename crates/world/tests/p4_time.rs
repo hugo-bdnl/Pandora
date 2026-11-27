@@ -35,8 +35,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use pandora_data::testmasses::FIRST_TESTMASS_OBJECT_ID;
+// Scène d'E1.1 (`load_e11_scene`, 14 corps) : EF-06 (1 an/s) est mesuré sur la région massive à 14 corps ; le bloc à 26 corps coûte ~60 fois plus (lot 1d : sous-systèmes).
 use pandora_data::{
-    DataRoot, DataSet, T0_MAX_TDB_S, T0_MIN_TDB_S, calendar, initial_conditions, load, locate_root,
+    DataRoot, DataSet, T0_MAX_TDB_S, T0_MIN_TDB_S, calendar, initial_conditions,
+    load_e11_scene as load, locate_root,
 };
 use pandora_model::galactic::solar_system_origin;
 use pandora_model::{

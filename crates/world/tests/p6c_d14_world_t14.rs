@@ -10,7 +10,9 @@
 mod p5a_common;
 mod support;
 
-use p5a_common::{Fixture, all_objects, default_policy, kind, new_world, state_json, t, tm_ids};
+use p5a_common::{
+    Fixture, MASSIVE_BODIES, all_objects, default_policy, kind, new_world, state_json, t, tm_ids,
+};
 use pandora_model::ObjectId;
 use pandora_world::{EventStatus, World, WorldError};
 use serde_json::{Value, json};
@@ -26,7 +28,7 @@ fn remove(id: ObjectId) -> Value {
 /// à la même époque (après les autres, ordre des `seq`). Rend le monde avancé à `t(60)` et l'événement du Soleil.
 fn world_without_planets(fx: &Fixture, with_sun: bool) -> (World, Option<pandora_model::EventId>) {
     let mut w = new_world(fx, 2, default_policy());
-    for id in (1..=13).map(ObjectId) {
+    for id in (1..MASSIVE_BODIES as u64).map(ObjectId) {
         w.submit(kind("remove-body"), t(20.0), remove(id)).unwrap();
     }
     let last = with_sun.then(|| w.submit(kind("remove-body"), t(20.0), remove(SUN)).unwrap());

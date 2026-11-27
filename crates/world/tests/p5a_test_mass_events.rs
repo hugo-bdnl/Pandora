@@ -28,8 +28,9 @@ mod support;
 use std::sync::Arc;
 
 use p5a_common::{
-    Fixture, MASSIVE, advance_sliced, all_objects, concrete_region, config, default_policy, kind,
-    modify_mass, modify_state, new_world, region_build, state_bits, state_json, t, t0, tm_ids,
+    Fixture, MASSIVE, MASSIVE_BODIES, advance_sliced, all_objects, concrete_region, config,
+    default_policy, kind, modify_mass, modify_state, new_world, region_build, state_bits,
+    state_json, t, t0, tm_ids,
 };
 use pandora_data::testmasses::TEST_MASS_CATEGORY;
 use pandora_events::Change;
@@ -47,7 +48,9 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 
 fn massive_bits(w: &World) -> Vec<u64> {
-    (0..14).flat_map(|i| state_bits(w, ObjectId(i))).collect()
+    (0..MASSIVE_BODIES as u64)
+        .flat_map(|i| state_bits(w, ObjectId(i)))
+        .collect()
 }
 
 /// Les événements `MasseTest` de la preuve 1 : ajout en milieu de bloc (+16 j), état à la borne (+32 j), retrait, propriété
@@ -198,7 +201,9 @@ fn q7_a_duplicated_massive_removal_is_one_removal() {
 
 #[test]
 fn q5_every_row_of_the_classification_table_and_the_mixed_event() {
-    let fx = Fixture::load();
+    // Scène d'E1.1 (14 corps) : la ligne `set-fidelity` `Analytic` de la table est ignorée à 26 corps
+    // (`world-fidelity-unbound-orbit`, Io n'est pas liée au primaire) ; l'analytique avec sous-systèmes relève du lot 1d.
+    let fx = Fixture::load_e11();
     let w = new_world(&fx, 2, default_policy());
     let tm = tm_ids(&w);
     let quantity = |value, unit| support::quantity(value, unit, support::SRC_EPHEMERIS);
@@ -703,7 +708,7 @@ fn the_builtin_registry_builds_the_world_and_applies_a_shipped_event() {
     };
     let mut w = World::new_solar(registries, &build, t0(), &mut |_| {})
         .expect("monde avec le vrai registre");
-    assert_eq!(w.objects().len(), 14 + 18);
+    assert_eq!(w.objects().len(), MASSIVE_BODIES + 18);
     let tm = tm_ids(&w);
     let e = w
         .submit(kind("modify-body"), t(10.0), modify_state(tm[0], 0.0))
@@ -717,7 +722,7 @@ fn the_builtin_registry_builds_the_world_and_applies_a_shipped_event() {
     assert!(w.objects().get(tm[1]).is_none());
     let mut frame = support::empty_frame();
     w.publish(t(40.0), &mut frame).unwrap();
-    assert_eq!(frame.objects.len(), 14);
+    assert_eq!(frame.objects.len(), MASSIVE_BODIES);
     assert_eq!(frame.test_mass_positions.len(), 17);
     // Les sphères massives portent leur nom en minuscules comme clé de matériau.
     assert!(frame.objects.iter().any(|o| matches!(
@@ -770,7 +775,7 @@ fn a_property_of_a_test_mass_is_store_only_for_the_region() {
         key: PropertyKey::new("mass"),
         quantity: support::quantity(1.0e12, Unit::Kg, support::SRC_EPHEMERIS),
     };
-    let first_test_mass = 14;
+    let first_test_mass = MASSIVE_BODIES;
     region
         .apply(&property, Some(first_test_mass))
         .expect("propriété d'une masse-test : magasin seul");

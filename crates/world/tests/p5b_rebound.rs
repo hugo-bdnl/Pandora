@@ -12,6 +12,7 @@
 //! | `jupx2` | `modify-body` GM de Jupiter x 2 | + 1 an, + 100 ans | idem |
 //! | `sunx15` | `modify-body` GM du Soleil x 1,5 | + 1 an seulement (chaotique au-delà de ~20 ans) | 1 m |
 
+// Scène d'E1.1 (`Fixture::load_e11`, 14 corps) : le critère est une référence figée à 14 corps (REBOUND, tables T16, `region_build` à 14 corps).
 mod p5a_common;
 mod support;
 
@@ -112,7 +113,7 @@ fn fixture_dir() -> PathBuf {
 #[ignore = "génère l'entrée de la fixture, une fois (voir tools/oracle/make_p5b_fixture.py)"]
 fn t9_dump_inputs() {
     let out = std::env::var("P5B_T9_DUMP").expect("P5B_T9_DUMP=<fichier de sortie>");
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let mut text = String::new();
     for (name, event_kind, payload) in cases(&newton_world(&fx)) {
         let mut w = newton_world(&fx);
@@ -211,7 +212,7 @@ fn t9_pandora_agrees_with_rebound_after_a_massive_event() {
     assert_eq!(get("integrator"), "ias15");
     assert_eq!(get("epsilon"), "1e-09");
     assert_eq!(get("adaptive_mode"), "PRS23");
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let template = newton_world(&fx);
     let planned = cases(&template);
     assert_eq!(fixture_cases.len(), planned.len());

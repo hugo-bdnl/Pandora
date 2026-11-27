@@ -44,6 +44,7 @@ python tools/data/cli.py moons [--offline] [--sources PATH]   # = moons-bodies p
 python tools/data/cli.py moons-bodies                         # data/bodies/subsystems.json (header.440 + pck00011.tpc, cache target/data-cache/)
 python tools/data/cli.py moons-ephemeris                      # data/ephemeris-subsystems/<année>.json (1976 à 2076) + manifest.json
 python tools/data/cli.py moons-check-b0                       # écart à measurements/b0/data/horizons-500b.json (lu seulement)
+python tools/data/make_fixture_subsystems.py                  # crates/data/tests/fixtures/horizons-500b-t0.csv : texte brut Horizons 500@b aux 3 T0 de CA-101 (36 requêtes TLIST)
 ```
 
 - **Recette** : `docs/physics/validation.md` § « Extraction Horizons des sous-systèmes » (mêmes paramètres qu'E1.1, une requête par
@@ -57,7 +58,9 @@ python tools/data/cli.py moons-check-b0                       # écart à measur
   `manifest.json` (source déclarée par corps et centre, version d'API Horizons, SHA-256 des 101 fichiers) ;
   `pandora-bodies-subsystems` v1 (`systems`, `earth`, `bodies` : GM, rayon, zonaux `r_ref_m`/`j2`/`j4`, ellipsoïde, figure des Galiléennes,
   pôle IAU 2015 complet de `pck00011.tpc` : polynômes, angles du système, termes RA/DEC/PM). Chargeur Rust :
-  `crates/data/src/subsystems.rs` (`load_subsystem_year`) et `subsystem_bodies.rs` (`load_subsystem_bodies`), non branchés sur `load`.
+  `crates/data/src/subsystems.rs` (`load_subsystem_year`) et `subsystem_bodies.rs` (`load_subsystem_bodies`). **Lot 1a : branchés sur `load` et `initial_conditions`**
+  par la fusion de `crates/data/src/solar_bodies.rs` (26 corps, 6 barycentres sans objet, état `B + rho`) ; `bodies.json` et `data/ephemeris/` restent
+  intacts (les planètes reprennent les `ObjectId` 5 à 10 des barycentres d'E1.1, les lunes 14 à 25), aucune régénération.
   Refus explicites (`DataError::Schema`) : corps en double dans une année, corps hors de la planète et des membres déclarés,
   membre déclaré absent, planète ou membre absent de `bodies`, GM de la planète effective ou du système différent de la somme des GM
   (8 epsilon relatifs), rayon équatorial < polaire, terme de pôle sans angle, centre `500@0`.

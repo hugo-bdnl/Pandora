@@ -13,6 +13,7 @@
 //!
 //! Suite : `p5b_physics_t16.rs`.
 
+// Scène d'E1.1 (`Fixture::load_e11`, 14 corps) : le critère est une référence figée à 14 corps (REBOUND, tables T16, `region_build` à 14 corps).
 mod p5a_common;
 mod p5b_physics_common;
 mod support;
@@ -21,7 +22,7 @@ use p5b_physics_common::*;
 
 #[test]
 fn t4_the_balance_at_te_matches_the_formula_for_seven_events() {
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let build = region_build(&fx, t0());
     let before = cut_massive(&build).bodies;
     let inv_before = invariants(&before);
@@ -108,7 +109,7 @@ fn drifts(
 
 #[test]
 fn t5_after_te_the_new_invariants_hold_for_100_years_newton() {
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let build = region_build(&fx, t0());
     for (name, ev) in seven() {
         let (de, dl, dp, dr, _) = drifts(&build, ev, false, 100.0);
@@ -123,7 +124,7 @@ fn t5_after_te_the_new_invariants_hold_for_100_years_newton() {
 
 #[test]
 fn t17_with_1pn_the_momentum_barycentre_and_newtonian_energy_hold() {
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let build = region_build(&fx, t0());
     for (name, ev) in [
         ("retrait de Jupiter", Event::Remove(6)),
@@ -309,7 +310,7 @@ fn t7_after_removing_the_only_attractor_the_motion_is_a_uniform_line() {
 
 #[test]
 fn t8_a_neutral_cut_matches_the_continuous_run() {
-    let fx = Fixture::load();
+    let fx = Fixture::load_e11();
     let build = synthetic_build(&region_build(&fx, t0()));
     let locals = build.bodies.len();
     // TOL-50 : 0,1 m à + 1 an, 5 m à + 10 ans, 100 m à + 100 ans.
