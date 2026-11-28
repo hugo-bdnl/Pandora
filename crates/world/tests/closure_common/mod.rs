@@ -17,10 +17,13 @@ use pandora_data::testmasses::{
 };
 use pandora_data::{DataRoot, DataSet};
 use pandora_model::StateVector;
+use pandora_sim::ZonalField;
 use pandora_sim::constants::{AU_M, DAY_S};
 use pandora_world::region::testmass_start::{
     MassiveExtension, ProductModel, propagate_test_masses_tracked_with, propagate_test_masses_with,
 };
+use std::sync::Arc;
+
 use sha2::{Digest, Sha256};
 
 use crate::tol39_common;
@@ -420,7 +423,8 @@ pub fn run_mid_job(
     let err = |what: &str, e: pandora_world::WorldError| {
         format!("{what} [{}, {}] : {e:?}", job.lo, job.hi)
     };
-    let prod = &ProductModel;
+    let prod_model = product_model();
+    let prod = &prod_model;
     let pf = propagate_test_masses_with(root, ds, job.lo, &from, mid, 1, prod)
         .map_err(|e| err("produit avant", e))?;
     let rf = propagate_test_masses_with(root, ds, job.lo, &from, mid, 1, reference)
@@ -722,4 +726,66 @@ pub fn write_exceedances(path: &std::ffi::OsStr, index: &TestMassIndex, over: &[
         );
     }
     std::fs::write(path, csv).expect("écriture du CSV de dépassements");
+}
+
+/// Lot 1b d'E1.2, CA-114 (b) : rejouer les tolérances de masses-tests AVEC le J2 terrestre actif (D113). Variable
+/// d'environnement `PANDORA_J2_EARTH=1` : les modèles de produit et de référence de ces contrôles prennent le champ zonal de
+/// la Terre seule (J2 de `constantes.md`, pôle IAU, rayon d'application de lunes § 5.2), sur la scène d'E1.1 (14 corps). Sans
+/// elle, rien ne change (E1.1, bit à bit).
+pub fn j2_earth_zonal() -> Option<Arc<ZonalField>> {
+    static CELL: std::sync::OnceLock<Option<Arc<ZonalField>>> = std::sync::OnceLock::new();
+    CELL.get_or_init(build_j2_earth_zonal).clone()
+}
+
+fn build_j2_earth_zonal() -> Option<Arc<ZonalField>> {
+    if std::env::var_os("PANDORA_J2_EARTH").is_none_or(|v| v != "1") {
+        return None;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = pandora_data::locate_root(Some(&dir), std::path::Path::new(".")).expect("racine");
+    let full = pandora_data::load(&root).expect("jeu de données d'E1.2");
+    let e11 = pandora_data::load_e11_scene(&root).expect("scène d'E1.1");
+    let earth: Vec<_> = pandora_data::oblate::oblate_bodies(&full)
+        .expect("corps aplatis")
+        .into_iter()
+        .filter(|b| b.horizons_id == "399")
+        .collect();
+    assert_eq!(earth.len(), 1, "la Terre est aplatie");
+    let ids: Vec<_> = e11.bodies.iter().map(|b| b.id).collect();
+    pandora_world::zonal::zonal_field_for_ids(&ids, &earth).expect("champ zonal")
+}
+
+/// Un modèle de massif auquel on impose le champ zonal du lot 1b (`PANDORA_J2_EARTH`) ; sans champ, il transmet l'original.
+pub struct Tuned<'a> {
+    inner: &'a dyn MassiveExtension,
+    zonal: Option<Arc<ZonalField>>,
+}
+
+impl MassiveExtension for Tuned<'_> {
+    fn extend(
+        &self,
+        node_tdb_s: f64,
+        massive: &mut pandora_sim::State,
+    ) -> Result<(), pandora_world::WorldError> {
+        self.inner.extend(node_tdb_s, massive)
+    }
+    fn resync_interval_d(&self) -> f64 {
+        self.inner.resync_interval_d()
+    }
+    fn zonal(&self) -> Option<Arc<ZonalField>> {
+        self.zonal.clone()
+    }
+}
+
+/// `inner` avec le J2 terrestre si `PANDORA_J2_EARTH=1`.
+pub fn tuned(inner: &dyn MassiveExtension) -> Tuned<'_> {
+    Tuned {
+        inner,
+        zonal: j2_earth_zonal(),
+    }
+}
+
+/// Le modèle du produit (14 corps, sans recalage) avec le J2 terrestre si `PANDORA_J2_EARTH=1`.
+pub fn product_model() -> Tuned<'static> {
+    tuned(&ProductModel)
 }

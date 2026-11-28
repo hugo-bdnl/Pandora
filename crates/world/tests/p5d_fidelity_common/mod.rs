@@ -196,6 +196,7 @@ pub fn test_registry() -> CategoryRegistry {
 
 pub fn build_of(sys: &Sys) -> RegionBuild {
     RegionBuild {
+        zonal: None,
         t0_tdb_s: T0_TDB_S,
         grid_epoch_tdb_s: T0_TDB_S,
         primary: sys.primary,

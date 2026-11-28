@@ -9,6 +9,7 @@ use crate::compensated_sum::{kahan_add, two_product_error};
 use crate::constants::{DAY_S, JULIAN_YEAR_S};
 use crate::det_math;
 use crate::forces::{ForceModel, ForceScratch, accelerations};
+use crate::forces_zonal::{MAX_ZONAL_BODIES, Poles, ZonalField};
 use std::sync::Arc;
 
 use crate::state::SimError;
@@ -80,6 +81,11 @@ pub(crate) struct Core {
     pub(crate) last_iterations: usize,
     pub(crate) proposed_dt: f64,
     pub(crate) predicted: bool,
+    /// Corps aplatis (J2 / J4, lot 1b d'E1.2) : `None` = chemin d'avant, bit à bit. Partagé par `Arc` avec l'`Ias15`
+    /// propriétaire et les snapshots (immuable). Pas dans le codec : voir `Ias15::set_zonal`.
+    pub(crate) zonal: Option<Arc<ZonalField>>,
+    /// Pôles du début du pas courant (recalculés à chaque `attempt_with`, fonction pure de l'instant de début : pas un état).
+    pub(crate) zonal_poles: Poles,
 }
 
 impl Core {
@@ -148,6 +154,8 @@ impl Core {
             last_iterations: 0,
             proposed_dt: 0.0,
             predicted: false,
+            zonal: None,
+            zonal_poles: [[0.0; 3]; MAX_ZONAL_BODIES],
         }
     }
 
@@ -166,6 +174,10 @@ impl Core {
         extra: Option<&dyn ExtraForce>,
     ) -> Result<bool, SimError> {
         let len = self.len;
+        if let Some(zonal) = &self.zonal {
+            // Pôles évalués UNE fois au début du pas (lunes § 3.7) : pur en l'instant de début, rejets compris.
+            self.zonal_poles = zonal.poles_at(self.t_hi - self.t_lo);
+        }
         if !self.a0_valid {
             self.poly.position_m.copy_from_slice(&self.pos);
             self.poly.velocity_m_per_s.copy_from_slice(&self.vel);
@@ -179,6 +191,14 @@ impl Core {
                 &self.vel,
                 &mut self.poly.acceleration_m_per_s2,
             );
+            if let Some(zonal) = &self.zonal {
+                zonal.add_to_massive(
+                    &self.zonal_poles,
+                    &self.gm,
+                    &self.pos,
+                    &mut self.poly.acceleration_m_per_s2,
+                );
+            }
             if let Some(extra) = extra {
                 extra.add(
                     self.t_hi - self.t_lo,
@@ -380,6 +400,9 @@ impl Core {
                 &self.vn,
                 &mut self.acc_n,
             );
+            if let Some(zonal) = &self.zonal {
+                zonal.add_to_massive(&self.zonal_poles, &self.gm, &self.xn, &mut self.acc_n);
+            }
             if let Some(extra) = extra {
                 extra.add(
                     (self.t_hi - self.t_lo) + dth,

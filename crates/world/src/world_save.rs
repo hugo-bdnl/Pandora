@@ -327,7 +327,7 @@ impl World {
         let log = check_journal(h, &reg, known_message_keys)?;
         let statuses = statuses_of(h, known_message_keys)?;
         let store = store_of(h, &reg, build, &log, known_message_keys)?;
-        let slots = slots_of(file, &reg, build)?;
+        let (slots, oblate) = slots_of(file, &reg, build)?;
         let mut world = World::from_restored_parts(
             reg.categories.clone(),
             store,
@@ -340,6 +340,7 @@ impl World {
             return Err(WorldError::SaveMismatch { what: "regions" });
         }
         let applied = h.applied.map(|k| EventKey::new(k.epoch_tdb_s, k.seq));
+        world.oblate = oblate;
         world.log = log;
         world.applied = applied;
         world.statuses = statuses;
@@ -561,9 +562,13 @@ fn slots_of(
     file: &SaveFile,
     reg: &Registries,
     build: &SolarBuild<'_>,
-) -> Result<Vec<RegionSlot>, WorldError> {
+) -> Result<(Vec<RegionSlot>, Arc<Vec<pandora_data::OblateBody>>), WorldError> {
     let h = &file.header;
+    // Corps aplatis du jeu de données : le fichier ne porte pas le champ zonal (formats : lot 1g), il est recomposé.
+    let oblate = Arc::new(pandora_data::oblate::oblate_bodies(build.ds).map_err(WorldError::Data)?);
     let ctx = RebuildContext {
+        oblate: Arc::clone(&oblate),
+        local_ids: Vec::new(),
         shards: build.cfg.threads,
         test_mass_categories: reg
             .categories
@@ -586,7 +591,11 @@ fn slots_of(
         if snapshot.fidelity() != Some(region.fidelity) {
             return Err(WorldError::SaveMismatch { what: "regions" });
         }
-        let propagator = snapshot.instantiate(&ctx)?;
+        let region_ctx = RebuildContext {
+            local_ids: locals.clone(),
+            ..ctx.clone()
+        };
+        let propagator = snapshot.instantiate(&region_ctx)?;
         // Aucun objet de plus dans la région que dans `locals` : l'indice suivant ne doit pas exister.
         if propagator.state(locals.len(), h.present_tdb_s).is_ok() {
             return Err(WorldError::SaveMismatch { what: "locals" });
@@ -597,7 +606,7 @@ fn slots_of(
             locals: locals.clone(),
         });
     }
-    Ok(slots)
+    Ok((slots, oblate))
 }
 
 /// Empreintes des fichiers de `data/` que la partie a lues et que ce build connaît (sources, corps, index du jeu) :

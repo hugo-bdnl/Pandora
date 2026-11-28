@@ -68,6 +68,8 @@ pub struct InitialConditions {
     pub objects: Vec<(Object, StateVector)>,
     /// Les 6 barycentres de système, dans l'ordre de [`crate::DataSet::systems`] (E1.2, ADR-0029).
     pub systems: Vec<SystemInitial>,
+    /// Corps aplatis (J2 / J4, lot 1b d'E1.2) : vide dans la scène d'E1.1, où aucun terme zonal n'agit.
+    pub oblate: Vec<crate::oblate::OblateBody>,
     /// Empreintes des fichiers lus : sources, corps, sous-systèmes, années d'éphémérides.
     pub digests: Vec<FileDigest>,
 }
@@ -323,6 +325,7 @@ pub fn initial_conditions(
         grid_epoch_tdb_s,
         objects,
         systems,
+        oblate: crate::oblate::oblate_bodies(ds)?,
         digests,
     })
 }

@@ -213,6 +213,7 @@ impl<I: Integrator> NBodyRegion<I> {
             t_tdb_s: t_grid,
             bodies: massive,
         };
+        integrator.set_zonal(build.zonal.clone()).map_err(sim)?;
         integrator.reset(&initial, forces).map_err(sim)?;
         let mut config = TestMassConfig::new(
             initial.bodies.iter().map(|b| b.gm_m3_per_s2).collect(),
@@ -225,6 +226,7 @@ impl<I: Integrator> NBodyRegion<I> {
             },
         );
         config.shards = shards.max(1);
+        config.zonal = integrator.zonal();
         let set = TestMassSet::from_states(&positions, &velocities).map_err(sim)?;
         let mut propagator = TestMassPropagator::new(set, config).map_err(sim)?;
         // De l'ancre à T0 : pas naturels, le dernier coupé à T0 exactement (EF-14).
@@ -647,6 +649,7 @@ where
             forces: self.forces,
             massive_template: self.massive_template.clone(),
             integrator: self.massive.rebuild_config(),
+            zonal: self.massive.zonal(),
             shared_level_max: self.propagator.config().shared_level_max,
             retained_spans: self.propagator.config().retained_spans,
             tidal: self.tidal.clone(),
@@ -670,9 +673,12 @@ where
         self.check_snapshot(snapshot)?;
         // Le champ d'abord (E3) : l'anneau et les tampons prennent la taille du snapshot, puis `restore` y remet les
         // états. `check_snapshot` a validé le champ : `set_field` ne peut pas échouer ici.
+        // Un snapshot décodé d'un fichier ne porte pas son champ zonal : celui de la région (posé à l'instanciation) reste.
+        let zonal = snapshot.zonal.clone().or_else(|| self.massive.zonal());
         self.propagator
-            .set_field(snapshot.field.clone())
+            .set_field_with_zonal(snapshot.field.clone(), zonal.clone())
             .map_err(sim)?;
+        self.massive.set_zonal(zonal).map_err(sim)?;
         self.forces = snapshot.forces;
         self.massive_template.clone_from(&snapshot.massive_template);
         self.massive.restore(&snapshot.massive);

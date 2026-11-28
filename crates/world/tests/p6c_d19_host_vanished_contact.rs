@@ -142,6 +142,7 @@ fn vanishing_world(cut_bits: Arc<AtomicU64>) -> World {
         grid_epoch_tdb_s: 0.0,
         objects,
         systems: Vec::new(),
+        oblate: Vec::new(),
         digests: Vec::new(),
     };
     World::new_with_factory(

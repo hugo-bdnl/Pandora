@@ -32,6 +32,7 @@ use std::sync::Arc;
 use crate::collision::massive_encounter_limit_s;
 use crate::constants::DEFAULT_EPS;
 use crate::forces::{ForceKernel, ForceModel};
+use crate::forces_zonal::ZonalField;
 use crate::fp_env;
 use crate::ias15_core::Core;
 use crate::integrator::Integrator;
@@ -113,6 +114,8 @@ pub struct Ias15 {
     radii_m: Vec<f64>,
     core: Core,
     pool: Option<Arc<rayon::ThreadPool>>,
+    /// Corps aplatis (lot 1b d'E1.2), persistants d'un `reset` à l'autre : configuration de l'instance, comme `config`.
+    zonal: Option<Arc<ZonalField>>,
 }
 
 /// Modèle de l'état de travail vide d'un intégrateur non initialisé.
@@ -188,6 +191,7 @@ impl Ias15 {
             radii_m: Vec::new(),
             core: Core::new(config.eps, UNINITIALISED_MODEL, 0, pool.clone()),
             pool,
+            zonal: None,
         })
     }
 
@@ -203,6 +207,21 @@ impl Ias15 {
     /// Modèle de forces en vigueur (celui du dernier `reset` ou `restore`).
     pub fn force_model(&self) -> ForceModel {
         self.core.model
+    }
+
+    /// Corps aplatis de l'instance (lot 1b d'E1.2) : appliqués à chaque `reset` suivant ; `None` = pas de J2 / J4.
+    /// Ne change pas l'état courant : à poser AVANT `reset` (qui valide les indices contre le nouvel état) ou `restore`.
+    ///
+    /// # Errors
+    /// Jamais pour cet intégrateur (la signature est celle de [`Integrator::set_zonal`]).
+    pub fn set_zonal_field(&mut self, zonal: Option<Arc<ZonalField>>) -> Result<(), SimError> {
+        self.zonal = zonal;
+        Ok(())
+    }
+
+    /// Corps aplatis de l'instance.
+    pub fn zonal_field(&self) -> Option<Arc<ZonalField>> {
+        self.zonal.clone()
     }
 
     /// Fils réellement utilisés par le noyau de forces : taille du pool + le fil appelant (1 sans pool).
@@ -352,7 +371,11 @@ impl Integrator for Ias15 {
             ));
         }
         let n = initial.bodies.len();
+        if let Some(zonal) = &self.zonal {
+            zonal.validate_for(n)?;
+        }
         let mut core = Core::new(self.config.eps, forces, 3 * n, self.pool.clone());
+        core.zonal.clone_from(&self.zonal);
         for (i, b) in initial.bodies.iter().enumerate() {
             core.gm[i] = b.gm_m3_per_s2;
             core.pos[3 * i..3 * i + 3].copy_from_slice(&b.position_m);
@@ -469,12 +492,27 @@ impl Integrator for Ias15 {
     fn restore(&mut self, s: &Ias15Snapshot) {
         let mut core = s.core.clone();
         core.pool = self.pool.clone();
+        // Le snapshot d'un intégrateur configuré porte ses corps aplatis (retour arrière, ADR-0015) ; un snapshot décodé
+        // d'un fichier n'en porte pas (formats : lot 1g) et garde ceux de cette instance.
+        if core.zonal.is_some() {
+            self.zonal.clone_from(&core.zonal);
+        } else {
+            core.zonal.clone_from(&self.zonal);
+        }
         self.core = core;
         self.radii_m = s.radii_m.clone();
     }
 
     fn snapshot_bytes(s: &Ias15Snapshot) -> usize {
         s.bytes()
+    }
+
+    fn set_zonal(&mut self, zonal: Option<Arc<ZonalField>>) -> Result<(), SimError> {
+        self.set_zonal_field(zonal)
+    }
+
+    fn zonal(&self) -> Option<Arc<ZonalField>> {
+        self.zonal_field()
     }
 }
 

@@ -453,6 +453,7 @@ pub fn region_build(fx: &Fixture, at: f64) -> RegionBuild {
             .map_or(0.0, |q| q.value_si)
     };
     RegionBuild {
+        zonal: None,
         t0_tdb_s: init.t0_tdb_s,
         grid_epoch_tdb_s: init.grid_epoch_tdb_s,
         primary: Some(init.objects[0].0.id),

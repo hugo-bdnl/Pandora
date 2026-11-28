@@ -188,11 +188,18 @@ impl<I: Integrator> NBodyRegion<I> {
             solar_1pn: self.forces.solar_1pn && primary_new.is_some(),
             ..self.forces
         };
+        // Corps aplatis (J2 / J4, lot 1b) : les retraits décalent les indices massifs ; J2, J4 et R_ref restent ceux de la
+        // source (« non recalculé », CA-111), le pôle est cinématique.
+        let zonal = self
+            .massive
+            .zonal()
+            .map(|z| std::sync::Arc::new(z.after_removal(&plan.remove_massive)));
         // Étape 4.
         let after = State {
             t_tdb_s: t_e_tdb_s,
             bodies,
         };
+        self.massive.set_zonal(zonal.clone()).map_err(super::sim)?;
         self.massive.reset(&after, forces).map_err(super::sim)?;
         // Étape 5.
         let field = pandora_sim::TestMassField {
@@ -202,6 +209,9 @@ impl<I: Integrator> NBodyRegion<I> {
             solar_1pn: forces.solar_1pn,
         };
         let dt_max_s = test_mass_dt_max_s(&after.bodies, primary_new);
+        self.propagator
+            .set_field_with_zonal(field.clone(), zonal)
+            .map_err(super::sim)?;
         self.propagator
             .rebuild_for_field(field, dt_max_s)
             .map_err(super::sim)?;

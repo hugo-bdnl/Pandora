@@ -70,6 +70,9 @@ pub struct NBodySnapshot<I: RebuildableIntegrator> {
     pub(super) forces: ForceModel,
     pub(super) massive_template: Vec<BodyState>,
     pub(super) integrator: I::Config,
+    /// Corps aplatis de la région à la prise du snapshot (J2 / J4, lot 1b d'E1.2) : en mémoire seulement. Le codec de fichier
+    /// ne l'écrit pas (formats : lot 1g) ; un snapshot décodé le porte `None`.
+    pub(super) zonal: Option<Arc<pandora_sim::ZonalField>>,
     pub(super) shared_level_max: u32,
     pub(super) retained_spans: usize,
     /// Entrées de Roche à rendre à l'instant du snapshot (lot P6e2, `nbody_tidal.rs`).
@@ -115,7 +118,27 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
     where
         I::Snapshot: Sync,
     {
-        let massive = I::rebuild(&self.integrator).map_err(sim)?;
+        let mut massive = I::rebuild(&self.integrator).map_err(sim)?;
+        // Champ zonal : celui du snapshot en mémoire ; sinon (snapshot décodé d'un fichier) recomposé des constantes du jeu de
+        // données pour les corps massifs du snapshot (lot 1b ; le codec de fichier ne le porte pas, formats : lot 1g).
+        // Un champ qui ne peut pas être recomposé est une erreur (D7), rendue APRÈS la restauration : le refus par le budget de
+        // rejeu d'un fichier hostile garde la priorité (il est le plus court et le plus précis).
+        let mut zonal_refusal: Option<WorldError> = None;
+        let zonal = match &self.zonal {
+            Some(z) => Some(Arc::clone(z)),
+            // Contexte de chargement de fichier (`local_ids` non vide).
+            None if !ctx.oblate.is_empty() && !ctx.local_ids.is_empty() => {
+                match self.recompose_zonal(ctx) {
+                    Ok(z) => z,
+                    Err(e) => {
+                        zonal_refusal = Some(e);
+                        None
+                    }
+                }
+            }
+            None => None,
+        };
+        massive.set_zonal(zonal.clone()).map_err(sim)?;
         let mut config = TestMassConfig::new(
             self.field.gm_m3_per_s2.clone(),
             self.field.radius_m.clone(),
@@ -126,6 +149,7 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
         config.shards = ctx.shards.max(1);
         config.shared_level_max = self.shared_level_max;
         config.retained_spans = self.retained_spans;
+        config.zonal.clone_from(&zonal);
         let propagator = TestMassPropagator::new(TestMassSet::empty(), config).map_err(sim)?;
         let mut region = NBodyRegion {
             massive,
@@ -141,7 +165,37 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
             tidal: Vec::new(),
         };
         RegionPropagator::restore(&mut region, self)?;
-        Ok(region)
+        match zonal_refusal {
+            Some(e) => Err(e),
+            None => Ok(region),
+        }
+    }
+
+    /// Champ zonal d'un snapshot décodé d'un fichier, recomposé des constantes du jeu de données et des identifiants locaux.
+    fn recompose_zonal(
+        &self,
+        ctx: &RebuildContext,
+    ) -> Result<Option<Arc<pandora_sim::ZonalField>>, WorldError> {
+        if ctx.local_ids.len() != self.locals.len() {
+            return Err(WorldError::SaveMismatch { what: "locals" });
+        }
+        let mut ids = vec![None; self.massive_template.len()];
+        for (local, id) in self.locals.iter().zip(&ctx.local_ids) {
+            if let Local::Massive(k) = local {
+                *ids.get_mut(*k).ok_or_else(|| {
+                    WorldError::Sim(SimError::Invalid(
+                        "snapshot : indice massif hors du gabarit".into(),
+                    ))
+                })? = Some(*id);
+            }
+        }
+        let ids: Vec<_> = ids.into_iter().flatten().collect();
+        if ids.len() != self.massive_template.len() {
+            return Err(WorldError::Sim(SimError::Invalid(
+                "snapshot : corps massif sans identifiant pour recomposer le champ zonal".into(),
+            )));
+        }
+        crate::zonal::zonal_field_for_ids(&ids, &ctx.oblate)
     }
 }
 

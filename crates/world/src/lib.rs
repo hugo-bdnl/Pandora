@@ -22,6 +22,7 @@ mod world_field;
 mod world_massive;
 mod world_save;
 mod world_scenario;
+pub mod zonal;
 
 pub use classify::EventClass;
 pub use error::{FidelityRefusal, WorldError};
@@ -43,6 +44,7 @@ pub use world_events::EventsView;
 pub use world_massive::{ChangedBody, massive_warnings, warning};
 pub use world_save::{GameMeta, GameSource};
 pub use world_scenario::ScenarioMeta;
+pub use zonal::{ZonalConstants, ZonalStatus};
 
 #[cfg(test)]
 mod tests {
