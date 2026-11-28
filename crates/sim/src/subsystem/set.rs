@@ -48,6 +48,36 @@ impl SubsystemSet {
         Ok(Self { systems, pool })
     }
 
+    /// Contrôle l'invariant d'ADR-0029 § 1 : pour chaque système, le GM de son barycentre dans le global est la somme des GM
+    /// de ses membres (`mu_S`), et deux systèmes n'ont jamais le même barycentre. Tolérance relative `8 EPSILON` : les
+    /// sommes de `pandora-data` sont faites de gauche à droite en binaire64 sur 7 termes au plus, soit 3,5 `EPSILON` au
+    /// plus (`subsystem_bodies.rs`, tolérance des sommes de GM).
+    ///
+    /// # Errors
+    /// Barycentre hors du global, barycentre partagé, GM du barycentre différent de la somme.
+    pub fn check_global_gm(&self, global_gm_m3_per_s2: &[f64]) -> Result<(), SimError> {
+        for (k, s) in self.systems.iter().enumerate() {
+            let b = s.barycentre();
+            let gm_b = global_gm_m3_per_s2.get(b).copied().ok_or_else(|| {
+                SimError::Invalid(format!("sous-système {k} : barycentre {b} hors du global"))
+            })?;
+            let mu_s: f64 = s.gm().iter().sum();
+            // Écart exprimé en positif : un NaN ne passe jamais le contrôle.
+            let within = (gm_b - mu_s).abs() <= 8.0 * f64::EPSILON * mu_s;
+            if !within {
+                return Err(SimError::Invalid(format!(
+                    "sous-système {k} : GM du barycentre {gm_b} différent de la somme des membres {mu_s}"
+                )));
+            }
+            if self.systems[..k].iter().any(|o| o.barycentre() == b) {
+                return Err(SimError::Invalid(format!(
+                    "sous-système {k} : barycentre {b} déjà porté par un autre système"
+                )));
+            }
+        }
+        Ok(())
+    }
+
     /// Les systèmes, dans l'ordre.
     pub fn systems(&self) -> &[SubsystemIntegrator] {
         &self.systems

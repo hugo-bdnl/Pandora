@@ -154,7 +154,7 @@ impl BlockIntegrator {
             poles: self
                 .systems
                 .iter()
-                .map(|s| s.model.pole.at(t_start))
+                .map(|s| s.model.pole.direction_at(t_start))
                 .collect(),
         };
         let mut rejections = 0;

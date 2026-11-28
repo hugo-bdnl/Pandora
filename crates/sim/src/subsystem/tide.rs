@@ -8,7 +8,9 @@
 //! en sens unique. La soustraction de la moyenne pondérée garantit `sum mu_i a_tide_i = 0` à l'arrondi : le barycentre
 //! du sous-système reste à l'origine.
 //!
-//! Prototype B0 (lot 0d). Pas de zonal des corps aplatis du global (Terre, Mars) : hors du périmètre du banc.
+//! Pas de zonal des corps aplatis du global (Terre, Mars, Mercure, Vénus) dans `a_ext` : la physique (§ 3.3, § 5.2) ne les
+//! applique qu'à moins de leur `R_app` (`a_lim` = 10^-13 m s^-2), ce qu'aucun membre des cinq systèmes n'atteint ; leur
+//! ajout serait un terme nul à `a_lim` près (limite consignée au rapport du lot 1c).
 
 use crate::forces::solar_post_newtonian_on_test_mass;
 use crate::testmass::ring::{PolynomialRing, eval_body_q, eval_positions_q};
@@ -28,7 +30,8 @@ pub struct TideField<'a> {
     pub ring_origin_tdb_s: f64,
     /// GM des corps du global, dans l'ordre de l'anneau.
     pub global_gm_m3_per_s2: &'a [f64],
-    /// Indice du barycentre B du système dans le global.
+    /// Indice du barycentre B du système dans le global. `SubsystemIntegrator::step` le remplace par celui du système qui
+    /// avance : un seul champ sert à tous les systèmes d'un `SubsystemSet`.
     pub barycentre: usize,
     /// Indice du primaire (1PN solaire), s'il est actif.
     pub primary_1pn: Option<usize>,
@@ -137,6 +140,10 @@ impl TideField<'_> {
         let n_global = self.global_gm_m3_per_s2.len();
         // Un anneau d'une autre taille que la liste des GM donnerait une accélération fausse sans bruit : NaN.
         if n_global * 3 != entry.poly.len() || n_global > cache.all.len() / 3 {
+            return None;
+        }
+        // Indice de barycentre ou de primaire hors du global : NaN plutôt qu'une panique d'indexation.
+        if self.barycentre >= n_global || self.primary_1pn.is_some_and(|p| p >= n_global) {
             return None;
         }
         eval_positions_q(entry, h, &mut cache.all[..3 * n_global]);

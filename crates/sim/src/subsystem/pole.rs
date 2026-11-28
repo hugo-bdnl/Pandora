@@ -11,6 +11,7 @@
 
 use crate::constants::JULIAN_YEAR_S;
 use crate::det_math;
+use crate::iau_pole::{IauPole, PoleAngle};
 
 /// Secondes dans un siècle julien.
 const JULIAN_CENTURY_S: f64 = 100.0 * JULIAN_YEAR_S;
@@ -82,6 +83,30 @@ impl PoleModel {
         (ra, dec)
     }
 
+    /// Le même pôle sous la forme de production ([`IauPole`]) : les mêmes angles, bit à bit (`accel` nul).
+    pub fn to_iau_pole(&self) -> IauPole {
+        let (angles, alpha_terms, delta_terms) = match self.periodic {
+            Some(p) => (
+                vec![PoleAngle {
+                    phase_deg: p.n0_deg,
+                    rate_deg_per_cy: p.n1_deg_per_century,
+                    accel_deg_per_cy2: 0.0,
+                }],
+                vec![(0, p.ra_amplitude_deg)],
+                vec![(0, p.dec_amplitude_deg)],
+            ),
+            None => (Vec::new(), Vec::new(), Vec::new()),
+        };
+        IauPole::new(
+            [self.ra0_deg, self.ra_rate_deg_per_century, 0.0],
+            [self.dec0_deg, self.dec_rate_deg_per_century, 0.0],
+            angles,
+            alpha_terms,
+            delta_terms,
+        )
+        .expect("un PoleModel est fini par construction")
+    }
+
     /// Pôle unitaire dans les axes ICRF à `t_tdb_s`.
     pub fn at(&self, t_tdb_s: f64) -> [f64; 3] {
         let (ra, dec) = self.angles_deg(t_tdb_s);
@@ -128,6 +153,25 @@ mod tests {
         let c = det_math::cos(357.85 * DEG_TO_RAD);
         assert!((ra - (299.36 + 0.70 * n)).abs() < 1e-12);
         assert!((dec - (43.46 - 0.51 * c)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn the_production_pole_is_bit_identical_to_the_prototype_pole() {
+        for m in [
+            PoleModel::JUPITER,
+            PoleModel::SATURN,
+            PoleModel::URANUS,
+            PoleModel::NEPTUNE,
+            PoleModel::PLUTO,
+        ] {
+            let iau = m.to_iau_pole();
+            for t in [-1.0e9, 0.0, 8.2e8, 1.5e9, 3.0e9] {
+                let (a, b) = (m.at(t), iau.direction_at(t));
+                for c in 0..3 {
+                    assert_eq!(a[c].to_bits(), b[c].to_bits(), "t = {t}, composante {c}");
+                }
+            }
+        }
     }
 
     #[test]
