@@ -27,3 +27,4 @@
 - [B0 official docs](project_b0_official_docs.md) — 2026-11-25 505303a all PASS; Oberon=Puck hypothesis, PRS23 frame B0-1, TOL-72 margin 1.05, sats/elem a
 - [E1.2 1a t14 merge kick](project_e12_1a_t14_merge_kick.md) — 2026-11-27 (c): sub-ulp micro-steps kick fused states at r~0; TOL-21 blind, check impact-speed
 - [CA-99 review closure](project_ca99_review_closure.md) — 2026-11-25 f70b3b6: Callisto 2037 events, PS77 limb darkening, Mercury/Venus J2, a_f frozen, contact S
+- [E1.2 1b J2 review](project_e12_1b_j2_review.md) — 2026-11-28 Horizons EOBL J2 (Apophis), Giorgini T8 18 887 km, Apophis direct 19 317/indirect 24 690 km, TOL-48 changed

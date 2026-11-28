@@ -3,16 +3,18 @@
 _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. Tenu à jour avec `STATUS.md`._
 
 ## Par lot à venir
-- CA-99 (revue close, `f70b3b6`) → lot 1a/1b : J2, `R_ref`, pôle et forme de Mercure et Vénus (constantes.md) absents des données de 0c ; table des `a_f` figés au 2026-01-01 (Thébé exclue) à charger ; raccord C² du J2 à `R_app` (aussi pour les corps massifs) au lot 1b.
 - CA-99 → lot 2a (déjà fusionné) : assombrissement centre-bord Pierce & Slaughter 1977 (0,29462 / 0,98032 / −0,27494) à reporter dans `photometry.rs:61`, `shadow.part.wgsl` (`SH_A*`, `SH_TOTAL` 0,405350), `sphere.wgsl:202`, tests `shadows/disc.rs:267` et `shadows/tests.rs:394` ; rejouer TOL-70 et TOL-76 (`render-dev`).
 - CA-99 → 4b : TOL-64 marge 1,04 seulement aux contacts U2/U3 (écart transverse) ; Callisto contrôlée en 2037 (banc jusqu'au 2037-06-14) ; TOL-79 à mesurer en 1c (CA-115) ; `T_aer` calé avant l'ouverture de 4d (TOL-76).
 - Lot 0c : grille des sous-systèmes en JSON (83 Mo, ~40 Mo compressés dans l'historique) ; fusion et ids tranchés au lot 1a (fusion au chargement, planètes 5 à 10, lunes 14 à 25).
 - Lot 1a → 1c/1d : bloc de 26 corps mesuré ×60 à ×92 (0,57 an/s) contre ×36 annoncé par ADR-0029 : expliquer l'écart à B0-6 ; Analytique refusé tant qu'une lune est dans le bloc (primaire d'un membre, physique § 8 ; `p5d_fidelity` c2/c3/c6/c7, `q5`, `p5d_host a_level_change` sur E1.1 en attendant).
 - Lot 1a → 1d (M2) : `dt_max` D61 des masses-tests jusqu'à 1 350 s après un événement massif (terme du primaire appliqué aux lunes) ; exclure les membres via `Local::Member` ; réactiver `e12_1a_dt_max` `the_26_body_dt_max_stays_at_or_above_4_days_over_2026`.
 - Lot 1a : `p5b_world t12` cas « GM de Jupiter ×2 » sur E1.1 (Io sous Roche, cascade de conséquences) ; `p5d_host` horloge après massif bornée par ADR-0022 à 26 corps (grille de `dt_max`, lié à M2).
-- Tests instables (hors lot 1a) : `the_clock_stays_frozen_during_a_long_cancel` 1/15 (fenêtre entre reprise d'horloge et `Progress(1.0)`, course hôte non écartée) ; `d94_host_prefetch` et `d93_save_load_hash` sensibles à la charge à 26 corps (exécutés seuls).
+- Tests instables (hors lot 1a) : `the_clock_stays_frozen_during_a_long_cancel` 1/15 (fenêtre entre reprise d'horloge et `Progress(1.0)`, course hôte non écartée) ; `d94_host_prefetch`, `d93_save_load_hash` et `p5a_event_journal p15b` sensibles à la charge à 26 corps (exécutés seuls).
 - Lot 1a → 1g : régénérer scénario et partie de démo avec le jeu complet (3 `DataDigestMismatch` d'ici là) ; budget de rejeu et `PRODUCT_MASSIVE_BODIES = 14` calibrés sur la scène E1.1.
 - Lot 1a → 3a : `inspector.rs` `BARYCENTRE_IDS = 1..=9` caduc ; masse affichée via `BodyRecord::gm_display_m3_per_s2` (CA-130/131) ; clés i18n des lunes absentes.
+- Lot 1b → 4e : tableau CA-114 (c) (`measurements/e12-1b/ca114c-geocroiseurs.md`) à présenter à l'owner, recommandation de garder le J2 terrestre (JPL l'applique à Apophis) ; section « Lecture » écrite à la main, écrasée si le test est relancé.
+- Lot 1b → 1c/1d : J2 des géantes sur les masses-tests en `w_app` (bloc transitoire), passer au poids P-B ; cumul P-B + zonal refusé en attendant ; `subsystem::terms::zonal_acceleration` duplique la formule de production.
+- Lot 1b → 1f : `world_aim` ignore le J2. → 1g : champ zonal recomposé au chargement, à stocker dans le format.
 - Lot 1a → ADR-0020 : amendement daté pour `DerivedInput::SourceValue` (`solution-architect`).
 
 - U2 (ui-dev) : clés i18n P4, P5a et P7 à enregistrer ; notice des dates refusées avant 1972 ; `Rewind` vers

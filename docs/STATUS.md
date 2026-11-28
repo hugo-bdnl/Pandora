@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-27 (lot 1a fusionné et poussé)_
+_Mis à jour : 2026-11-28 (lot 1b fusionné et poussé, lot 1c lancé)_
 
 ## Phase
 
@@ -32,15 +32,15 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- Rien. **Lot 1a** passage au corps fusionné et poussé le 2026-11-27 (`6662c6e`, fusion `1f14cab`) : 26 corps
-  (planètes ids 5 à 10, lunes 14 à 25, barycentres sans objet), CA-100/CA-101 aux 3 T0, intégration en un bloc
-  transitoire (0,57 an/s jusqu'à 1c/1d), correctif de la reprise à t_e (TOL-21b, défaut présent dès E1.1). Revue 0/2/6
-  puis 0/1/1, corrigées ; barrière 2086/2088 (faux échec de jonction, test temps réel désormais exécuté seul). Tags
-  locaux `lot1a-avant-squash`, `lot0c-avant-squash`, `lot0d-avant-squash`.
+- **Lot 1c** sous-systèmes (`physics-dev`) : IAS15 planétocentrique forcé par la sortie dense globale (ADR-0029 § 1-2),
+  CA-105 (volet `sim`), CA-115. Lancé le 2026-11-28.
+- Fusionnés et poussés : **1a** passage au corps (`6662c6e`, 2026-11-27 ; 26 corps, CA-100/101, correctif reprise à t_e,
+  TOL-21b) ; **1b** J2/J4 (`8cef880`, 2026-11-28 ; CA-110/111/114 (a)(b)(c), pôles IAU, J2 terrestre sur les
+  masses-tests, TOL-48 Apophis 580 m → 4,4 cm, +5,7 % de coût). Tags locaux `lot1a-avant-squash`, `lot1b-avant-squash`.
 
 ## Prochains lots
 
-- Lot 1b (J2 dans la dynamique, raccord C² à `R_app`), puis 1c à 1g ; 2b (Saturne–anneaux)
+- Lots 1d à 1g ; 2b (Saturne–anneaux)
   et 2c à 2e en parallèle ; 3 (interface) ; 4 (recette).
 
 ## En attente owner
