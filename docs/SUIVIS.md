@@ -4,7 +4,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 
 ## Par lot à venir
 - CA-99 → lot 2a (déjà fusionné) : assombrissement centre-bord Pierce & Slaughter 1977 (0,29462 / 0,98032 / −0,27494) à reporter dans `photometry.rs:61`, `shadow.part.wgsl` (`SH_A*`, `SH_TOTAL` 0,405350), `sphere.wgsl:202`, tests `shadows/disc.rs:267` et `shadows/tests.rs:394` ; rejouer TOL-70 et TOL-76 (`render-dev`).
-- CA-99 → 4b : TOL-64 marge 1,04 seulement aux contacts U2/U3 (écart transverse) ; Callisto contrôlée en 2037 (banc jusqu'au 2037-06-14) ; TOL-79 à mesurer en 1c (CA-115) ; `T_aer` calé avant l'ouverture de 4d (TOL-76).
+- CA-99 → 4b : TOL-64 marge 1,04 seulement aux contacts U2/U3 (écart transverse) ; Callisto contrôlée en 2037 (banc jusqu'au 2037-06-14) ; `T_aer` calé avant l'ouverture de 4d (TOL-76).
 - Lot 0c : grille des sous-systèmes en JSON (83 Mo, ~40 Mo compressés dans l'historique) ; fusion et ids tranchés au lot 1a (fusion au chargement, planètes 5 à 10, lunes 14 à 25).
 - Lot 1a → 1c/1d : bloc de 26 corps mesuré ×60 à ×92 (0,57 an/s) contre ×36 annoncé par ADR-0029 : expliquer l'écart à B0-6 ; Analytique refusé tant qu'une lune est dans le bloc (primaire d'un membre, physique § 8 ; `p5d_fidelity` c2/c3/c6/c7, `q5`, `p5d_host a_level_change` sur E1.1 en attendant).
 - Lot 1a → 1d (M2) : `dt_max` D61 des masses-tests jusqu'à 1 350 s après un événement massif (terme du primaire appliqué aux lunes) ; exclure les membres via `Local::Member` ; réactiver `e12_1a_dt_max` `the_26_body_dt_max_stays_at_or_above_4_days_over_2026`.
@@ -13,7 +13,9 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 1a → 1g : régénérer scénario et partie de démo avec le jeu complet (3 `DataDigestMismatch` d'ici là) ; budget de rejeu et `PRODUCT_MASSIVE_BODIES = 14` calibrés sur la scène E1.1.
 - Lot 1a → 3a : `inspector.rs` `BARYCENTRE_IDS = 1..=9` caduc ; masse affichée via `BodyRecord::gm_display_m3_per_s2` (CA-130/131) ; clés i18n des lunes absentes.
 - Lot 1b → 4e : tableau CA-114 (c) (`measurements/e12-1b/ca114c-geocroiseurs.md`) à présenter à l'owner, recommandation de garder le J2 terrestre (JPL l'applique à Apophis) ; section « Lecture » écrite à la main, écrasée si le test est relancé.
-- Lot 1b → 1c/1d : J2 des géantes sur les masses-tests en `w_app` (bloc transitoire), passer au poids P-B ; cumul P-B + zonal refusé en attendant ; `subsystem::terms::zonal_acceleration` duplique la formule de production.
+- Lot 1b → 1c/1d : J2 des géantes sur les masses-tests en `w_app` (bloc transitoire), passer au poids P-B ; cumul P-B + zonal refusé en attendant.
+- Lot 1c → 1d : `testmass/pb.rs` garde `PoleModel` (sans nutation de Jupiter), passer à `IauPole` avec le P-B de production ; brancher `drop_ring_before` des sous-systèmes sur le plus ancien consommateur ; reprendre l'ordre de `Montage::advance_to` ; figer l'ordre des membres d'Uranus (Miranda dernière) ; vraie preuve du sens unique au niveau `NBodyRegion` ; débit à mesurer au niveau monde (sim : 2,8 an/s à 1 fil) ; origine de grille constante requise par les lectures de `TideField`.
+- Lot 1c → 1d (astrophysicist) : Miranda dégradée (17,07 km à 10 ans contre 12,07 au B0), ablation pôle/1PN/forçage ; Jupiter : barycentre forcé à 1, 3, 10 ans pour distinguer √t de t (TOL-79) ; Obéron : test « Puck = 0 » toujours à faire.
 - Lot 1b → 1f : `world_aim` ignore le J2. → 1g : champ zonal recomposé au chargement, à stocker dans le format.
 - Lot 1a → ADR-0020 : amendement daté pour `DerivedInput::SourceValue` (`solution-architect`).
 

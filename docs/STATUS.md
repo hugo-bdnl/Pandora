@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-28 (lot 1b fusionné et poussé, lot 1c lancé)_
+_Mis à jour : 2026-11-28 (lot 1c fusionné et poussé, lot 1d lancé)_
 
 ## Phase
 
@@ -32,15 +32,15 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- **Lot 1c** sous-systèmes (`physics-dev`) : IAS15 planétocentrique forcé par la sortie dense globale (ADR-0029 § 1-2),
-  CA-105 (volet `sim`), CA-115. Lancé le 2026-11-28.
-- Fusionnés et poussés : **1a** passage au corps (`6662c6e`, 2026-11-27 ; 26 corps, CA-100/101, correctif reprise à t_e,
-  TOL-21b) ; **1b** J2/J4 (`8cef880`, 2026-11-28 ; CA-110/111/114 (a)(b)(c), pôles IAU, J2 terrestre sur les
-  masses-tests, TOL-48 Apophis 580 m → 4,4 cm, +5,7 % de coût). Tags locaux `lot1a-avant-squash`, `lot1b-avant-squash`.
+- **Lot 1d** sous-systèmes dans `world::region` (`physics-dev`) : hiérarchie, dissolution, codec et snapshot, masses-tests
+  P-B et D61 sur l'état global, niveau Analytique d'un membre ; CA-102 à CA-106, CA-109. Lancé le 2026-11-28.
+- Fusionnés et poussés : **1a** passage au corps (`6662c6e`) ; **1b** J2/J4 (`8cef880`) ; **1c** sous-systèmes niveau
+  `sim` (`85a8449`, 2026-11-28 ; CA-115, CA-105 volet sim, TOL-79 resserrée, 2,8 an/s à 1 fil au niveau sim). Tags
+  locaux `lot1a/1b/1c-avant-squash`.
 
 ## Prochains lots
 
-- Lots 1d à 1g ; 2b (Saturne–anneaux)
+- Lots 1e à 1g ; 2b (Saturne–anneaux)
   et 2c à 2e en parallèle ; 3 (interface) ; 4 (recette).
 
 ## En attente owner
