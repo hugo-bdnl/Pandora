@@ -64,7 +64,11 @@ impl Variant {
                 m.j4_members = 0.0;
             }
             Self::NoFigure => m.figure_k_m2 = vec![0.0; m.figure_k_m2.len()],
-            Self::PoleShifted => m.pole.dec0_deg += 0.05,
+            Self::PoleShifted => {
+                let mut pole = b.source.pole;
+                pole.dec0_deg += 0.05;
+                m.pole = pole.to_iau_pole();
+            }
         }
         Arc::new(m)
     }

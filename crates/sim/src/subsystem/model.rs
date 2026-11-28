@@ -2,6 +2,8 @@
 //! sur les lunes, figure propre des lunes, 1PN de la planète, avec leurs réactions sur la planète. Le Newton par paires
 //! et la marée externe ne sont pas ici (noyau d'`ias15_core`, `tide.rs`).
 //!
+//! Le zonal est celui de production (`forces_zonal::zonal_acceleration`, lot 1b) : une seule formule dans `sim`.
+//!
 //! Les mêmes termes servent au sous-système (indices 0..n) et à l'intégration d'un bloc (indices dispersés dans l'état
 //! global) : la fonction reçoit les indices des membres dans les tableaux entrelacés. `idx[0]` est la planète.
 //!
@@ -10,8 +12,10 @@
 //! sert à l'amplitude des termes zonal et de figure (§ 3.3, § 3.4). Écart d'un facteur 1 + 10^-9 au plus avec la
 //! notation du document, consigné au rapport.
 
-use super::pole::PoleModel;
-use super::terms::{figure_acceleration, planet_post_newtonian, zonal_acceleration};
+use crate::forces_zonal::zonal_acceleration;
+use crate::iau_pole::IauPole;
+
+use super::terms::{figure_acceleration, planet_post_newtonian};
 
 /// Paramètres d'un système planète + lunes.
 #[derive(Debug, Clone, PartialEq)]
@@ -22,16 +26,13 @@ pub struct SystemModel {
     pub mu_planet_alone_m3_per_s2: f64,
     /// Rayon de référence des harmoniques, m.
     pub r_ref_m: f64,
-    /// J2 vu par les MEMBRES : J2 de la planète + `Delta J2` des lunes repliées (§ 3.5).
+    /// J2 vu par les MEMBRES : J2 de la planète + `Delta J2` des lunes repliées (§ 3.5). Les masses-tests voient le J2 de la
+    /// planète seule (règle P-B du monde), pas ce champ.
     pub j2_members: f64,
     /// J4 vu par les membres.
     pub j4_members: f64,
-    /// J2 vu par les masses-tests (sans `Delta J2`).
-    pub j2_test_masses: f64,
-    /// J4 vu par les masses-tests.
-    pub j4_test_masses: f64,
-    /// Pôle de la planète.
-    pub pole: PoleModel,
+    /// Pôle de la planète (IAU 2015, évalué au début de chaque pas).
+    pub pole: IauPole,
     /// Par membre (planète en tête, valeur ignorée) : `K_s = R_s^2 (J2_s / 2 + 3 C22_s)` en m^2, 0 sans figure propre.
     pub figure_k_m2: Vec<f64>,
     /// 1PN de la planète sur ses lunes.
@@ -103,6 +104,7 @@ impl SystemModel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::subsystem::PoleModel;
 
     fn jovian() -> SystemModel {
         SystemModel {
@@ -111,9 +113,7 @@ mod tests {
             r_ref_m: 71_492_000.0,
             j2_members: 1.46965063e-2,
             j4_members: -5.866085e-4,
-            j2_test_masses: 1.46965063e-2,
-            j4_test_masses: -5.866085e-4,
-            pole: PoleModel::JUPITER,
+            pole: PoleModel::JUPITER.to_iau_pole(),
             figure_k_m2: vec![0.0, 5.0e9, 0.0],
             planet_1pn: true,
         }

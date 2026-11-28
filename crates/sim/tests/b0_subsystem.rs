@@ -78,9 +78,7 @@ fn jovian_model(planet_1pn: bool, j2: f64, j4: f64, figure: bool) -> Arc<SystemM
         r_ref_m: R_REF,
         j2_members: j2,
         j4_members: j4,
-        j2_test_masses: j2,
-        j4_test_masses: j4,
-        pole: FIXED_POLE,
+        pole: FIXED_POLE.to_iau_pole(),
         figure_k_m2: if figure {
             vec![
                 0.0,
@@ -128,7 +126,7 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
 fn total_energy(it: &SubsystemIntegrator, model: &SystemModel) -> f64 {
     let (pos, vel) = it.current_state();
     let gm = it.gm();
-    let pole = model.pole.at(it.time_tdb_s());
+    let pole = model.pole.direction_at(it.time_tdb_s());
     let mut e = 0.0;
     for i in 0..gm.len() {
         e += 0.5 * gm[i] * dot(vel[i], vel[i]);
@@ -170,9 +168,7 @@ fn zero_terms_subsystem_is_bit_identical_to_a_plain_two_body_ias15() {
         r_ref_m: R_REF,
         j2_members: 0.0,
         j4_members: 0.0,
-        j2_test_masses: 0.0,
-        j4_test_masses: 0.0,
-        pole: FIXED_POLE,
+        pole: FIXED_POLE.to_iau_pole(),
         figure_k_m2: vec![0.0; 2],
         planet_1pn: false,
     });
@@ -304,9 +300,7 @@ fn circular_two_body_orbit_matches_the_analytic_solution_after_ten_periods() {
         r_ref_m: R_REF,
         j2_members: 0.0,
         j4_members: 0.0,
-        j2_test_masses: 0.0,
-        j4_test_masses: 0.0,
-        pole: FIXED_POLE,
+        pole: FIXED_POLE.to_iau_pole(),
         figure_k_m2: vec![0.0; 2],
         planet_1pn: false,
     });

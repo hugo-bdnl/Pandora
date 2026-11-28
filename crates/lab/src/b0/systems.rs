@@ -310,9 +310,7 @@ pub fn build_system(src: &SystemSource, horizons: &Horizons) -> Result<SystemBui
         r_ref_m: src.r_ref_km * 1.0e3,
         j2_members: src.j2 + dj2,
         j4_members: src.j4 + dj4,
-        j2_test_masses: src.j2,
-        j4_test_masses: src.j4,
-        pole: src.pole,
+        pole: src.pole.to_iau_pole(),
         figure_k_m2: figure_k,
         planet_1pn: true,
     });

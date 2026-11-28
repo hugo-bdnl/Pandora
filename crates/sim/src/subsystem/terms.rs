@@ -1,50 +1,12 @@
 //! Termes de force propres aux sous-systèmes (lunes-et-aplatissement.md § 3.3 à 3.6) : zonal J2 et J4 de la planète,
 //! figure propre des Galiléennes, 1PN de la planète. Fonctions pures de nombres, sans tampon.
 //!
-//! Prototype B0 (lot 0d) : ce n'est pas le code de production du lot 1b (`crates/sim/src/forces_zonal.rs`).
+//! Le zonal est celui de production du lot 1b (`forces_zonal::zonal_acceleration`), ré-exporté ici : une seule formule
+//! dans `sim` (le doublon du banc B0 est supprimé, `docs/SUIVIS.md`). La figure et le 1PN sont propres aux membres.
 
 use crate::forces::solar_post_newtonian_on_test_mass;
 
-/// Accélération zonale (J2 et J4) d'une planète sur un corps à `r` (vecteur planète vers corps), pôle unitaire `pole` :
-///
-/// `a = sum_{n in {2, 4}} mu J_n R^n / r^(n+2) [ (n+1) P_n(z) r_hat - P_n'(z) (k - z r_hat) ]`, `z = r_hat . k`.
-///
-/// C'est `-grad` du potentiel perturbateur `+ mu J_n R^n P_n(z) / r^(n+1)` (harmoniques non normalisés). Contrôles de
-/// signe : équateur `a = -(3/2) mu J2 R^2 / r^4 r_hat` ; pôle `a = +3 mu J2 R^2 / r^4 r_hat`.
-pub fn zonal_acceleration(
-    r: [f64; 3],
-    pole: [f64; 3],
-    mu_m3_per_s2: f64,
-    r_ref_m: f64,
-    j2: f64,
-    j4: f64,
-) -> [f64; 3] {
-    let r2 = r[0] * r[0] + r[1] * r[1] + r[2] * r[2];
-    let rn = r2.sqrt();
-    let inv = 1.0 / rn;
-    let rh = [r[0] * inv, r[1] * inv, r[2] * inv];
-    let z = rh[0] * pole[0] + rh[1] * pole[1] + rh[2] * pole[2];
-    let z2 = z * z;
-    // n = 2 : P2 = (3 z^2 - 1) / 2, P2' = 3 z.
-    let p2 = 0.5 * (3.0 * z2 - 1.0);
-    let dp2 = 3.0 * z;
-    // n = 4 : P4 = (35 z^4 - 30 z^2 + 3) / 8, P4' = (140 z^3 - 60 z) / 8.
-    let p4 = (35.0 * z2 * z2 - 30.0 * z2 + 3.0) / 8.0;
-    let dp4 = (140.0 * z2 * z - 60.0 * z) / 8.0;
-    let r_ref2 = r_ref_m * r_ref_m;
-    let inv2 = inv * inv;
-    // mu J2 R^2 / r^4 et mu J4 R^4 / r^6.
-    let c2 = mu_m3_per_s2 * j2 * r_ref2 * inv2 * inv2;
-    let c4 = mu_m3_per_s2 * j4 * r_ref2 * r_ref2 * inv2 * inv2 * inv2;
-    let (radial, polar) = (3.0 * p2 * c2 + 5.0 * p4 * c4, dp2 * c2 + dp4 * c4);
-    // - P_n' (k - z r_hat) = -P_n' k + P_n' z r_hat.
-    let along_r = radial + polar * z;
-    [
-        along_r * rh[0] - polar * pole[0],
-        along_r * rh[1] - polar * pole[1],
-        along_r * rh[2] - polar * pole[2],
-    ]
-}
+pub use crate::forces_zonal::zonal_acceleration;
 
 /// Terme radial de la figure propre d'une lune synchrone (§ 3.4) : accélération de la LUNE,
 /// `a_s = -3 mu_P K_s r / r^5`, `r` = lune moins planète, `K_s = R_s^2 (J2_s / 2 + 3 C22_s)` en m^2. La réaction sur la
