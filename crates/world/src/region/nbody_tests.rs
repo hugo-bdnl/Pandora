@@ -32,6 +32,7 @@ fn small_build() -> RegionBuild {
         velocity_m_per_s: [0.0; 3],
     };
     RegionBuild {
+        zonal: None,
         t0_tdb_s: 0.0,
         grid_epoch_tdb_s: 0.0,
         primary: Some(ObjectId(0)),

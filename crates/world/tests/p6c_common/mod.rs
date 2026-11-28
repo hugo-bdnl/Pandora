@@ -234,6 +234,7 @@ pub fn world_with_registries(
         grid_epoch_tdb_s: 0.0,
         objects,
         systems: Vec::new(),
+        oblate: Vec::new(),
         digests: Vec::new(),
     };
     World::new_with_factory(
@@ -289,6 +290,7 @@ pub fn region_build(objects: &[(Object, StateVector)]) -> RegionBuild {
             .map_or(0.0, |q| q.value_si)
     };
     RegionBuild {
+        zonal: None,
         t0_tdb_s: 0.0,
         grid_epoch_tdb_s: 0.0,
         primary: Some(objects[0].0.id),

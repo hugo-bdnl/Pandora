@@ -84,6 +84,9 @@ pub struct RegionBuild {
     pub solar_1pn: bool,
     /// Catégories à rôle de masse-test du registre : celles d'un objet qu'un `AddObject` peut ajouter à la région.
     pub test_mass_categories: Vec<CategoryId>,
+    /// Corps aplatis de la région (J2 / J4, lot 1b d'E1.2), indices de l'état massif ; `None` : aucun terme zonal (scène
+    /// d'E1.1, régions de test). Construit par [`crate::zonal::zonal_field_for`].
+    pub zonal: Option<Arc<pandora_sim::ZonalField>>,
 }
 
 pub(crate) struct Engine {
@@ -112,6 +115,9 @@ pub struct World {
     /// Index du jeu de masses-tests dont le monde a été construit (`World::new_solar`) : `jump_to` recrée les
     /// masses-tests à la date cible depuis lui. `None` : monde construit sans index (pas de reconstruction possible).
     pub(crate) test_mass_index: Option<Arc<TestMassIndex>>,
+    /// Corps aplatis du jeu de données (J2 / J4, lot 1b d'E1.2) : vide dans la scène d'E1.1. Constantes sourcées, non
+    /// recalculées après un événement ; lues par `zonal_constants`, `zonal_pole` et les reconstructions de région.
+    pub(crate) oblate: Arc<Vec<pandora_data::OblateBody>>,
     /// Nœud de la grille Horizons auquel `state_provenance` décrit l'état (ADR-0020) : `init.grid_epoch_tdb_s`, posé à
     /// la construction (`t0_tdb_s` pour un monde assemblé par `from_parts`). Distinct de `anchor_tdb_s()` (T0, borne du
     /// retour arrière). Constant : un retour arrière ne le change pas, un `Jump` reconstruit le monde.
@@ -310,6 +316,7 @@ impl World {
             .with_min_next_id(FIRST_RUNTIME_OBJECT_ID)
             .with_objects(objects, &categories)
             .map_err(model_error)?;
+        let zonal = crate::zonal::zonal_field_for(&bodies, &init.oblate)?;
         let region_build = RegionBuild {
             t0_tdb_s: t0,
             grid_epoch_tdb_s: init.grid_epoch_tdb_s,
@@ -321,6 +328,7 @@ impl World {
                 .filter(|c| c.dynamics_role() == DynamicsRole::TestMass)
                 .map(|c| c.id())
                 .collect(),
+            zonal,
         };
         let propagator = build(&region_build)?;
         let slot = RegionSlot {
@@ -335,6 +343,7 @@ impl World {
             locals: region_build.bodies.iter().map(|b| b.id).collect(),
         };
         let mut world = Self::from_parts(categories, store, vec![slot], t0, cfg)?;
+        world.oblate = Arc::new(init.oblate);
         world.grid_epoch_tdb_s = init.grid_epoch_tdb_s;
         world.data_digests = init.digests;
         Ok(world)
@@ -491,6 +500,7 @@ impl World {
             cfg,
             snapshots,
             test_mass_index: None,
+            oblate: Arc::new(Vec::new()),
             grid_epoch_tdb_s: t0_tdb_s,
             data_digests: Vec::new(),
             log: EventLog::empty(),

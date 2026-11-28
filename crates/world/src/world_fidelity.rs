@@ -282,7 +282,9 @@ impl World {
             .collect();
         let mut params = default_step_params(t_e, DEFAULT_EPS);
         params.dt_max_test_mass_s = test_mass_dt_max_s(&massive, primary.map(|_| 0));
+        let zonal = crate::zonal::zonal_field_for(&bodies, &self.oblate)?;
         let build = RegionBuild {
+            zonal,
             t0_tdb_s: t_e,
             grid_epoch_tdb_s: t_e,
             primary,

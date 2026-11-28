@@ -1,6 +1,6 @@
 # Lunes, sous-systèmes et aplatissement (E1.2)
 
-_Version : 2026-11-23 ; seconde passe le même jour (D112 : Miranda, 12ᵉ lune ; D113 : J2 terrestre sur les masses-tests ; J4 d'Uranus et de Neptune accepté par l'orchestrateur ; temps de lumière calculé dans la vue de publication, lot 1e) ; 2026-11-24 (D118 : plafond de pas intérieur `dt_in` sous `R_PB`, § 5.1, après le rejeu de `TOL-53` au banc B0 ; oracles de pas à plat, § 3.2 ; seconde passe : raccord C² entre `R_PB` et 1,25 `R_PB`, `dt_in` sur la distance minimale du sous-pas, limiteur sur les systèmes retenus, § 5.1 ; piste (b) à mesurer, non retenue, § 5.3 ; troisième passe, D119 : raccord C² seul retenu, erreur de modèle mesurée et publiée, § 5.1 ; piste (b) mesurée, non retenue, § 5.3) ; 2026-11-25 (campagne officielle B0, commit `505303a` : pas mesurés § 3.2, coût § 5.1, colonne « Pandora B0 officiel » § 9, coût de Miranda § 12) ; 2026-11-25, revue CA-99 (Mercure et Vénus aplatis § 3.3 ; `a_f` figés au 2026-01-01 § 3.5 ; raccord C² du zonal des corps du global à `R_app` § 5.2 ; Charon rattaché à CA-134 § 6 ; sensibilité des contacts § 9). Propriétaire : `astrophysicist`. Décisions : D99 à D113 ([decisions-owner.md](../00-cadrage/decisions-owner.md)),
+_Version : 2026-11-23 ; seconde passe le même jour (D112 : Miranda, 12ᵉ lune ; D113 : J2 terrestre sur les masses-tests ; J4 d'Uranus et de Neptune accepté par l'orchestrateur ; temps de lumière calculé dans la vue de publication, lot 1e) ; 2026-11-24 (D118 : plafond de pas intérieur `dt_in` sous `R_PB`, § 5.1, après le rejeu de `TOL-53` au banc B0 ; oracles de pas à plat, § 3.2 ; seconde passe : raccord C² entre `R_PB` et 1,25 `R_PB`, `dt_in` sur la distance minimale du sous-pas, limiteur sur les systèmes retenus, § 5.1 ; piste (b) à mesurer, non retenue, § 5.3 ; troisième passe, D119 : raccord C² seul retenu, erreur de modèle mesurée et publiée, § 5.1 ; piste (b) mesurée, non retenue, § 5.3) ; 2026-11-25 (campagne officielle B0, commit `505303a` : pas mesurés § 3.2, coût § 5.1, colonne « Pandora B0 officiel » § 9, coût de Miranda § 12) ; 2026-11-25, revue CA-99 (Mercure et Vénus aplatis § 3.3 ; `a_f` figés au 2026-01-01 § 3.5 ; raccord C² du zonal des corps du global à `R_app` § 5.2 ; Charon rattaché à CA-134 § 6 ; sensibilité des contacts § 9) ; 2026-11-28, revue du lot 1b (réaction du zonal sur le GM intégré § 3.3 ; vitesse du pôle corrigée § 3.7 ; J2 terrestre du modèle Horizons des petits corps vérifié pour Apophis et confirmé empiriquement, rejeu de `TOL-38` à `TOL-40b` et `TOL-48`, § 5.2). Propriétaire : `astrophysicist`. Décisions : D99 à D113 ([decisions-owner.md](../00-cadrage/decisions-owner.md)),
 ADR-0029 (points laissés ouverts à l'astrophysicist, tranchés ici). Constantes : [constantes.md § Corps d'E1.2](constantes.md#corps-de12--planètes-au-corps-lunes-aplatissement).
 Tolérances : `TOL-60` à `TOL-79` de [tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12). Ombres et éclipses :
 [ombres-eclipses.md](ombres-eclipses.md). Protocoles : [validation.md § E1.2](validation.md#e12--lunes-et-sous-systèmes)._
@@ -105,7 +105,9 @@ $$\mathbf a^{\rm Z}_i = \sum_{n\in\{2,4\}} \mu_P J_n \frac{R_{\rm ref}^n}{r^{n+2
 `P₂ = (3z² − 1)/2`, `P₂' = 3z` ; `P₄ = (35z⁴ − 30z² + 3)/8`, `P₄' = (140z³ − 60z)/8`. C'est `∇U` du potentiel perturbateur
 `U = −(μ_P/r) Σ J_n (R_ref/r)^n P_n(z)` (harmoniques non normalisés, convention des fichiers de satellites JPL : « Planet
 gravitational harmonics are unnormalized »). Contrôles de signe : équateur `a = −(3/2) μ J2 R²/r⁴ r̂` (attraction renforcée),
-pôle `a = +3 μ J2 R²/r⁴ r̂`. `μ_P` = GM de la planète seule (pas `μ_P'`). Réaction `a_P −= (μ_i/μ_P) a^Z_i`.
+pôle `a = +3 μ J2 R²/r⁴ r̂`. `μ_P` = GM de la planète seule (pas `μ_P'`) dans `a^Z_i`. Réaction `a_P −= (μ_i/μ_P') a^Z_i`, avec le GM **intégré**
+du corps planète `μ_P'` (lunes repliées comprises) : c'est la masse du point qui encaisse la réaction, donc `Σ μ_k ρ̈_k` reste nul
+(code : `gm[i]/gm[P]`, revue du lot 1b, 2026-11-28). Même règle pour les réactions des § 3.2, § 3.4 et § 3.6.
 
 - **Coefficients** : J2 et J4 pour Jupiter, Saturne, Uranus, Neptune ; J2 pour la Terre, Mars, **Mercure et Vénus** (D104 ;
   Mercure et Vénus ajoutés à la revue CA-99, décision de l'orchestrateur du 2026-11-25, valeurs, sources et effet chiffré :
@@ -172,8 +174,13 @@ Appliqué aux 5 sous-systèmes (Neptune–Triton : ~1 km à 10 ans, estimation ;
 
 Pôle `k̂ = (cos δ₀ cos α₀, cos δ₀ sin α₀, sin δ₀)` dans les axes ICRF, `α₀(T)`, `δ₀(T)` du modèle IAU 2015 ([constantes.md](constantes.md#pôles-iau-2015-pck00011)),
 `T` en siècles juliens TDB depuis J2000. **Évalué une fois au début de chaque pas** du sous-système (ou du global pour la Terre et
-Mars), à l'instant de début : le pôle bouge de moins de 10⁻⁹ rad par jour, l'erreur est sans effet, et la force reste une fonction
-de l'état au sein du pas. Transcendantes par `det_math` (D3). **Pôle cinématique** (m8) : aucun événement ne le modifie. Mars : les
+Mars), à l'instant de début, et la force reste une fonction de l'état au sein du pas. Vitesse du pôle (calcul du 2026-11-28,
+modèle de [constantes.md](constantes.md#pôles-iau-2015-pck00011)) : Terre 2,7 × 10⁻⁷ rad par jour (précession 0,557° par siècle),
+Neptune ≤ 2,2 × 10⁻⁷ rad par jour (termes en `N`), Mars ~5 × 10⁻⁸, Saturne ~2 × 10⁻⁸, autres moins. Erreur sur la force :
+`≤ |a^Z| ω_pôle h` pour un pas `h`, soit 3 × 10⁻¹⁶ m s⁻² sur la Lune (J2 terrestre 1,2 × 10⁻⁹ m s⁻², `h` = 1 j) et
+5 × 10⁻¹⁴ m s⁻² au plus sur Triton (J2 de Neptune 1,4 × 10⁻⁶ m s⁻², `h` = 0,16 j, pas moyen B0), sous `a_lim` ; c'est un retard
+moyen de `h/2` sur une précession de plusieurs siècles, sans effet orbital mesurable.
+(Version antérieure : « moins de 10⁻⁹ rad par jour », faux pour la Terre et Neptune.) Transcendantes par `det_math` (D3). **Pôle cinématique** (m8) : aucun événement ne le modifie. Mars : les
 termes à longue période sont **obligatoires** (sans eux, pôle faux de 1,5°).
 
 ## 4. Conditions initiales (EF-02 (2), R27)
@@ -377,8 +384,28 @@ borné par `TOL-72` (test d'accélération).
   lot 1b (J2 terrestre des masses-tests, D113) ; `TOL-67` couvre la formule, le contrôle de `w_app` est celui du raccord de § 5.1.
 - **Effet attendu sur les masses-tests d'E1.1** : J2 terrestre pendant une rencontre proche (Apophis 2029 : `a_J2 ≈ 1,3 × 10⁻⁵ m s⁻²`
   à 38 000 km, estimation) change la trajectoire en aval. Le modèle de force des petits corps d'Horizons inclut-il J2 terrestre :
-  **NON VÉRIFIÉ**. `TOL-38` à `TOL-40b` et `TOL-48` sont à **rejouer** en recette (Q) avec J2 actif ; un écart nouveau sur les
-  géocroiseurs est attendu et sera présenté, pas absorbé.
+  **vérifié pour Apophis (en-tête EOBL), défaut non documenté, confirmé empiriquement** (revue du lot 1b, 2026-11-28) :
+  - **Apophis, vérifié** : l'en-tête Horizons de 99942 (API, requête du 2026-11-27, solution JPL#220, perturbateurs SB441-N16)
+    porte « Non-default Earth gravity model (EOBL_LIM= au): EOBL_LIM= 1.000, EOBL_MOD = 2x0 (J2 only) » : J2 terrestre seul, à
+    moins de 1 au de la Terre.
+  - **Défaut, non documenté** : les autres objets interrogés (153814, 308635, 3122) n'ont pas cette ligne, et le manuel Horizons
+    (https://ssd.jpl.nasa.gov/horizons/manual.html, relu le 2026-11-28) ne décrit ni EOBL ni le champ de la Terre du modèle par
+    défaut : **NON VÉRIFIÉ** par une source écrite.
+  - **Confirmé empiriquement** (Pandora contre états Horizons stockés) : jour du périgée d'Apophis 2029-04-13 → 04-14, 580 m sans
+    J2, 0,044 m avec ([`TOL-48`](tolerances.md#corps-étoiles-repères-temps), `measurements/e12-1b/tol48-fenetres-*.csv`) ; 308635, 16,9 m → 2 mm
+    sur la même paire ; 153814 (rencontre de 2028 à 249 000 km), écart à + 10 ans 265 → 42 km (`measurements/e12-1b/ca114c-geocroiseurs.csv`).
+    Contrôle indépendant : deux corps + J2 depuis l'état Horizons du 2029-04-13 00:00 TDB, effet du J2 sur ce jour 584 m.
+  - **Littérature** : Giorgini et al. 2008, « Predicting the Earth encounters of (99942) Apophis », Icarus 193:1-19,
+    doi:10.1016/j.icarus.2007.09.012, § 3.1.2.3 et Table 8 (PDF relu le 2026-11-28) : J2 seul contre point matériel, 18 887 km
+    sur la position d'Apophis au 2036-04-13 ; « Earth J2 oblateness is the minimum gravity-field model required ». Calcul de
+    l'astrophysicist (Soleil, Terre, Lune, Apophis, départ Horizons 2029-04-10) : 19 317 km au 2036-07-02 pour le J2 sur Apophis
+    seul ; avec aussi le J2 sur la Lune (Terre déplacée de 0,645 km au 2029-04-10), 5 379 km, contre 5 423 km mesurés par Pandora
+    (CA-114 (c)) : la position d'Apophis après 2029 dépend de celle de la Terre à mieux que le km, ce n'est pas un indicateur de
+    précision.
+
+  `TOL-38`, `TOL-40` et `TOL-40b` rejoués avec J2 actif : identiques aux valeurs publiées à tous les chiffres affichés (les
+  propagations de ces contrôles ne traversent pas de fenêtre à moins de 0,05 au) ; `TOL-48` amélioré (ci-dessus). Journaux
+  `measurements/e12-1b/closure-avec-j2.log` et `closure-sans-j2.log`.
 
 <a id="53-piste-b--champ-lointain-quadripolaire-moyen-piste-à-mesurer-non-retenue"></a>
 

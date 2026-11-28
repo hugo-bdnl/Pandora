@@ -22,6 +22,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use crate::det_math;
+use crate::forces_zonal::ZonalField;
 use crate::fp_env;
 use crate::integrator::StepParams;
 use crate::state::SimError;
@@ -187,6 +188,9 @@ pub struct TestMassConfig {
     pub retained_spans: usize,
     /// Règle P-B (ADR-0029 § 5, prototype B0) : systèmes dont les membres sont vus sous `R_PB`. `None` : E1.1, bit à bit.
     pub pb: Option<PbConfig>,
+    /// Corps aplatis (J2 / J4 des masses-tests, D113, lot 1b d'E1.2) ; `None` : E1.1, bit à bit. Indices : ceux des corps
+    /// massifs de l'anneau (même état que `gm_m3_per_s2`).
+    pub zonal: Option<Arc<ZonalField>>,
 }
 
 impl TestMassConfig {
@@ -208,6 +212,7 @@ impl TestMassConfig {
             shared_level_max: 6,
             retained_spans: 3,
             pb: None,
+            zonal: None,
         }
     }
 
@@ -227,6 +232,14 @@ impl TestMassConfig {
         self.field().validate()?;
         if let Some(pb) = &self.pb {
             pb.validate(self.gm_m3_per_s2.len())?;
+        }
+        if let Some(zonal) = &self.zonal {
+            zonal.validate_for(self.gm_m3_per_s2.len())?;
+            if self.pb.is_some() {
+                // `force_with_members` (P-B) porte déjà le J2 des corps aplatis : cumuler les deux le compterait deux fois. Le cumul
+                // propre est traité en 1c / 1d.
+                return bad("zonal et PbConfig ensemble refusés (J2 compté deux fois)");
+            }
         }
         if !(p.dt_max_test_mass_s.is_finite() && p.dt_max_test_mass_s > 0.0) {
             return bad("dt_max_test_mass_s fini et > 0 exigé");
@@ -724,6 +737,13 @@ impl TestMassPropagator {
                 ))
             })?;
         }
+        if let Some(zonal) = &self.config.zonal {
+            zonal.validate_for(bodies).map_err(|e| {
+                SimError::Invalid(format!(
+                    "set_field : les corps aplatis ne conviennent plus au champ ({e})"
+                ))
+            })?;
+        }
         let resize = bodies != self.ring.bodies();
         self.config.gm_m3_per_s2 = field.gm_m3_per_s2;
         self.config.radius_m = field.radius_m;
@@ -792,6 +812,47 @@ impl TestMassPropagator {
     /// `i` hors du jeu.
     pub fn particle_state(&self, i: usize) -> &ParticleState {
         &self.particles[i]
+    }
+
+    /// Pose les corps aplatis des masses-tests (J2 / J4, D113) : à appeler AVANT `set_field` / `rebuild_for_field` quand un
+    /// retrait décale les indices massifs (`ZonalField::after_removal`). Invalide les tables de nœuds.
+    ///
+    /// # Errors
+    /// Un indice hors de l'état massif courant (rien n'est modifié).
+    pub fn set_zonal(&mut self, zonal: Option<Arc<ZonalField>>) -> Result<(), SimError> {
+        if let Some(z) = &zonal {
+            z.validate_for(self.config.gm_m3_per_s2.len())?;
+        }
+        self.config.zonal = zonal;
+        self.epoch += 1;
+        Ok(())
+    }
+
+    /// `set_field` et corps aplatis ensemble : le champ des corps aplatis est validé contre le NOUVEAU champ massif (un
+    /// retrait ou un retour arrière change le nombre de corps ; `set_zonal` puis `set_field` séparés se valideraient contre
+    /// l'ancien). Rien n'est modifié en cas d'erreur.
+    ///
+    /// # Errors
+    /// Champ invalide ou indice zonal hors du nouveau champ.
+    pub fn set_field_with_zonal(
+        &mut self,
+        field: TestMassField,
+        zonal: Option<Arc<ZonalField>>,
+    ) -> Result<(), SimError> {
+        if let Some(z) = &zonal {
+            z.validate_for(field.gm_m3_per_s2.len())?;
+        }
+        let previous = std::mem::replace(&mut self.config.zonal, zonal);
+        if let Err(e) = self.set_field(field) {
+            self.config.zonal = previous;
+            return Err(e);
+        }
+        Ok(())
+    }
+
+    /// Corps aplatis en vigueur.
+    pub fn zonal(&self) -> Option<Arc<ZonalField>> {
+        self.config.zonal.clone()
     }
 
     /// Vrai si les tables de GM / rayons / primaire / 1PN sont celles de `field`.

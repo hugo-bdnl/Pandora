@@ -160,6 +160,7 @@ impl NBodySnapshot<Ias15> {
             forces,
             massive_template,
             integrator,
+            zonal: None,
             shared_level_max,
             retained_spans,
             tidal,

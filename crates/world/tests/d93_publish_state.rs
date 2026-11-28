@@ -42,7 +42,19 @@ const SAMPLE_S: f64 = 25.0 * DAY_S;
 /// même code sur la scène d'E1.1 redonne bit à bit les anciennes empreintes, monde et vue. Les valeurs ci-dessous sont
 /// celles de ce fichier sur ce code (monde et vue égaux), contrôlées par `published_state_matches_the_per_object_reads`
 /// (chemin de lecture indépendant).
+///
+/// Lot 1b d'E1.2 : le terme zonal J2 / J4 des 8 corps aplatis agit dans le monde à 26 corps ; les empreintes changent à
+/// cause de lui et de lui seul. Preuve indépendante : `published_state_without_the_zonal_term_is_the_lot_1a_reference`
+/// (le même code, le même monde, aucun corps aplati) redonne bit à bit les empreintes du lot 1a (`GOLDEN_1A`), et
+/// `GOLDEN_E11` (scène sans J2) est inchangé. Les valeurs ci-dessous sont celles de ce fichier avec le J2 actif (monde et
+/// vue égaux), contrôlées par `published_state_matches_the_per_object_reads`.
 const GOLDEN: [&str; 2] = [
+    "1a21337f0d7b1ad2490b05818c18fcd3d67d48a1723dcd4fec852063f8b77537",
+    "d83b713b2710589677790c4ff206a52614b79d831ac8a8a5245491f25f22cb4c",
+];
+
+/// Empreintes du lot 1a (26 corps, sans terme zonal), reprises de `6662c6e` : référence du monde sans corps aplati.
+const GOLDEN_1A: [&str; 2] = [
     "6d40544b720930e6147a5861e318c21091b2ae4e793842f184d01a693f9447d3",
     "9e837c41112486786ac1ca82e52ec2226c3b52ac05c85f31efaaea3624176fb1",
 ];
@@ -72,12 +84,27 @@ fn full_world() -> Scene {
 
 /// `e11` : la scène d'E1.1 (14 corps, `load_e11_scene`) ; sinon le monde du produit (26 corps).
 fn full_world_of(e11: bool) -> Scene {
+    full_world_with(e11, true)
+}
+
+/// `zonal` faux : les constantes zonales sont retirées du jeu de données chargé (aucun corps aplati) ; tout le reste du monde
+/// est identique, y compris les états initiaux.
+fn full_world_with(e11: bool, zonal: bool) -> Scene {
     let (root, ds) = real();
-    let ds = if e11 {
+    let mut ds = if e11 {
         load_e11_scene(&root).expect("scène d'E1.1")
     } else {
         ds
     };
+    if !zonal {
+        let subs = ds.subsystems.as_mut().expect("scène d'E1.2");
+        for b in &mut subs.bodies {
+            b.zonal = None;
+        }
+        for e in &mut subs.extras {
+            (e.r_ref_m, e.j2, e.j4) = (None, None, None);
+        }
+    }
     let index = load_index_of(&root, &ds.sources, TestMassSet::Full)
         .expect("jeu complet data/testmasses/full/ requis : jamais de repli sur l'échantillon");
     assert_eq!(index.entries.len(), 10_000);
@@ -148,6 +175,12 @@ fn published_state_on_the_e11_scene_is_the_d93_reference() {
 #[test]
 fn published_state_is_unchanged_by_d93() {
     assert_golden(&full_world(), GOLDEN);
+}
+
+/// Lot 1b : preuve que le changement de `GOLDEN` est le terme zonal et rien d'autre.
+#[test]
+fn published_state_without_the_zonal_term_is_the_lot_1a_reference() {
+    assert_golden(&full_world_with(false, false), GOLDEN_1A);
 }
 
 fn assert_golden(scene: &Scene, golden: [&str; 2]) {

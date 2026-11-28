@@ -23,6 +23,7 @@ use crate::coefficients::{B_TO_G, G_TO_B, H, H_INV, R_INV};
 use crate::compensated_sum::{kahan_add, two_product_error};
 use crate::constants::{DAY_S, TEST_MASS_TRIAL_STEP_OVER_INVERSE_MEAN_MOTION};
 use crate::forces::solar_post_newtonian_on_test_mass;
+use crate::forces_zonal::{MAX_ZONAL_BODIES, Poles, ZonalField};
 use crate::state::SimError;
 
 use super::blocks::{Direction, choose_level, level_step_s, step_end_rel_s};
@@ -119,6 +120,8 @@ pub struct NodeTable {
     pub(super) poles: [[f64; 3]; super::pb::MAX_PB_SYSTEMS],
     /// Piste (b) : `[M00, M01, M02, M11, M12, M22, Q_tot]` de chaque système au début du sous-pas.
     pub(super) quad: [[f64; 7]; super::pb::MAX_PB_SYSTEMS],
+    /// Pôles des corps aplatis (J2 / J4, lot 1b) au début du sous-pas : fonction pure de l'instant, comme `poles`.
+    pub(super) zonal_poles: Poles,
 }
 
 impl NodeTable {
@@ -129,6 +132,7 @@ impl NodeTable {
             members: vec![0.0; 8 * 3 * pb_members],
             poles: [[0.0; 3]; super::pb::MAX_PB_SYSTEMS],
             quad: [[0.0; 7]; super::pb::MAX_PB_SYSTEMS],
+            zonal_poles: [[0.0; 3]; MAX_ZONAL_BODIES],
         }
     }
 }
@@ -223,6 +227,8 @@ pub struct StepContext<'a> {
     pub solar_1pn: bool,
     /// Règle P-B (prototype B0) ; `None` : chemin d'E1.1, bit à bit.
     pub pb: Option<&'a PbConfig>,
+    /// Corps aplatis (J2 / J4 des masses-tests, D113, lunes § 5.2) ; `None` : chemin d'avant, bit à bit.
+    pub zonal: Option<&'a ZonalField>,
     pub grid_origin_tdb_s: f64,
     pub dt_max_s: f64,
     pub level_max: u32,
@@ -282,11 +288,41 @@ fn fill_table(
         fill_node(ctx, table, n, t_node)?;
     }
     fill_poles(ctx, table, t_start_rel_s)?;
+    if let Some(zonal) = ctx.zonal {
+        table.zonal_poles = zonal.poles_at(ctx.grid_origin_tdb_s + t_start_rel_s);
+    }
     Ok(())
 }
 
-/// Accélération (Newton des corps massifs, plus 1PN du primaire) d'une particule au nœud `n` de `table`.
+/// Accélération d'une particule au nœud `n` de `table` : Newton des corps massifs, 1PN du primaire (`force_base`), puis le
+/// zonal J2 / J4 des corps aplatis (D113) avec le poids `w_app` du raccord C² calculé à CE nœud (lunes § 5.2).
 fn force(
+    ctx: &StepContext,
+    table: &NodeTable,
+    n: usize,
+    x: [f64; 3],
+    v: [f64; 3],
+    stats: &mut ShardStats,
+) -> [f64; 3] {
+    let mut a = force_base(ctx, table, n, x, v, stats);
+    if let Some(zonal) = ctx.zonal {
+        let bodies = ctx.gm_m3_per_s2.len();
+        let base = n * bodies * 3;
+        let az = zonal.acceleration_on_test_mass(
+            &table.zonal_poles,
+            ctx.gm_m3_per_s2,
+            &table.pos[base..base + 3 * bodies],
+            x,
+        );
+        for c in 0..3 {
+            a[c] += az[c];
+        }
+    }
+    a
+}
+
+/// Accélération (Newton des corps massifs, plus 1PN du primaire) d'une particule au nœud `n` de `table`.
+fn force_base(
     ctx: &StepContext,
     table: &NodeTable,
     n: usize,

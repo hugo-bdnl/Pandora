@@ -78,7 +78,9 @@ fn seconds_for_one_year(mut w: World) -> f64 {
 #[ignore = "mesure du coût à la demande"]
 fn one_year_of_26_bodies_in_one_block_against_the_e11_scene() {
     let (root, ds) = real();
-    let full = initial_conditions(&root, &ds, T0_2026).unwrap();
+    let mut full = initial_conditions(&root, &ds, T0_2026).unwrap();
+    // Mesure du lot 1a : sans le terme zonal du lot 1b (voir `e12_1b_cost.rs` pour son coût).
+    full.oblate.clear();
     let e11 = e11_scene(&ds, full.clone());
     assert_eq!(e11.objects.len(), 14);
     for round in 0..3 {

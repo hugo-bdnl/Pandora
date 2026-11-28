@@ -127,6 +127,7 @@ fn spy_world(objects: Vec<(Object, StateVector)>) -> (World, Arc<AtomicUsize>) {
         grid_epoch_tdb_s: 0.0,
         objects,
         systems: Vec::new(),
+        oblate: Vec::new(),
         digests: Vec::new(),
     };
     let world = World::new_with_factory(

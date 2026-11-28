@@ -27,6 +27,8 @@
 //! `propagate_test_masses` sert aussi de contrôle de FERMETURE du § 3.4 (point 2) : propager l'état d'une époque stockée
 //! jusqu'à la suivante et comparer à l'état stocké.
 
+use std::sync::Arc;
+
 use pandora_data::testmasses::{TestMassIndex, TestMassYear, load_year, start_epoch};
 use pandora_data::{DataError, DataRoot, DataSet, InitialConditions, calendar, initial_conditions};
 use pandora_model::{FileDigest, ObjectId, PropertyKey, StateVector, keys};
@@ -34,7 +36,7 @@ use pandora_sim::constants::{DAY_S, DEFAULT_EPS};
 use pandora_sim::integrator::{Integrator, step_natural};
 use pandora_sim::{
     BodyState, ForceKernel, ForceModel, Ias15, Ias15Config, State, TestMassConfig,
-    TestMassPropagator, TestMassSet,
+    TestMassPropagator, TestMassSet, ZonalField,
 };
 
 use super::invalid;
@@ -60,6 +62,13 @@ pub trait MassiveExtension: Sync {
     /// Défaut : aucun recalage, le comportement du produit (D60).
     fn resync_interval_d(&self) -> f64 {
         f64::INFINITY
+    }
+
+    /// Corps aplatis imposés par le modèle (J2 terrestre, D113, lot 1b d'E1.2) : indices de l'état massif, corps ajoutés
+    /// par [`Self::extend`] à la suite. Défaut : `None` ; le produit prend alors ceux des conditions initiales du jeu de
+    /// données (vides dans la scène d'E1.1 : le chemin de `f6f77f6` reste bit-identique).
+    fn zonal(&self) -> Option<Arc<ZonalField>> {
+        None
     }
 }
 
@@ -100,7 +109,7 @@ fn massive_state_at(
     ds: &DataSet,
     node_tdb_s: f64,
     digests: &mut Vec<FileDigest>,
-) -> Result<State, WorldError> {
+) -> Result<(State, Option<Arc<ZonalField>>), WorldError> {
     let ic = initial_conditions(root, ds, node_tdb_s).map_err(data)?;
     // Les deux fichiers d'année lus : sous-systèmes d'E1.2 puis éphémérides d'E1.1 (le dernier), ADR-0019 (P8b0).
     let year_files = ic.digests.len().saturating_sub(2);
@@ -115,7 +124,10 @@ fn massive_state_at(
             .get(&PropertyKey::new(key))
             .map_or(0.0, |q| q.value_si)
     };
-    Ok(State {
+    // Corps aplatis des conditions initiales (vides dans la scène d'E1.1) : les corps de l'état sont ceux de `ic.objects`.
+    let ids: Vec<ObjectId> = ic.objects.iter().map(|(o, _)| o.id).collect();
+    let zonal = crate::zonal::zonal_field_for_ids(&ids, &ic.oblate)?;
+    let state = State {
         t_tdb_s: node_tdb_s,
         bodies: ic
             .objects
@@ -127,7 +139,8 @@ fn massive_state_at(
                 radius_m: property(o, keys::RADIUS),
             })
             .collect(),
-    })
+    };
+    Ok((state, zonal))
 }
 
 /// Intervalle de recalage minimal, jours : les bornes de tronçon sont des nœuds de la grille journalière.
@@ -443,8 +456,10 @@ fn ring_propagator(
     digests: &mut Vec<FileDigest>,
 ) -> Result<TestMassPropagator, WorldError> {
     let (lo, hi) = (from_tdb_s.min(to_tdb_s), from_tdb_s.max(to_tdb_s));
-    let mut massive = massive_state_at(root, ds, lo, digests)?;
+    let (mut massive, ic_zonal) = massive_state_at(root, ds, lo, digests)?;
     model.extend(lo, &mut massive)?;
+    // J2 des masses-tests : celui du modèle s'il en impose un, sinon celui de la scène (D113).
+    let zonal = model.zonal().or(ic_zonal);
     let forces = ForceModel {
         kernel: ForceKernel::Pairwise,
         solar_1pn: true,
@@ -455,6 +470,7 @@ fn ring_propagator(
         ..Ias15Config::default()
     })
     .map_err(sim)?;
+    integrator.set_zonal(zonal.clone()).map_err(sim)?;
     integrator.reset(&massive, forces).map_err(sim)?;
     let positions: Vec<_> = states.iter().map(|s| s.position_m).collect();
     let velocities: Vec<_> = states.iter().map(|s| s.velocity_m_per_s).collect();
@@ -468,6 +484,7 @@ fn ring_propagator(
     );
     config.shards = threads.max(1);
     config.retained_spans = 1;
+    config.zonal = zonal;
     let mut propagator = TestMassPropagator::new(set, config).map_err(sim)?;
     // Le massif est produit de `lo` jusqu'à couvrir `hi` (pas naturels) ; l'anneau couvre toute la propagation.
     while integrator.time_tdb_s() < hi {

@@ -4,7 +4,10 @@
 //! [`Integrator`] : brancher un second intégrateur = écrire un `impl Integrator`, sans toucher au reste (CA-28,
 //! preuve : `tests/second_integrator.rs`).
 
+use std::sync::Arc;
+
 use crate::forces::ForceModel;
+use crate::forces_zonal::ZonalField;
 use crate::ias15::StepResult;
 use crate::state::{SimError, State};
 use crate::step_polynomial::StepPolynomial;
@@ -30,6 +33,23 @@ pub trait Integrator: Send {
     /// intégrateur dont le snapshot possède des tampons doit surcharger.
     fn snapshot_bytes(_s: &Self::Snapshot) -> usize {
         std::mem::size_of::<Self::Snapshot>()
+    }
+    /// Corps aplatis (J2 / J4, lot 1b d'E1.2) appliqués à chaque `reset` suivant, à poser AVANT `reset`. Par défaut, un
+    /// intégrateur sans terme zonal refuse un champ non vide (jamais d'abandon silencieux) et accepte `None`.
+    ///
+    /// # Errors
+    /// Intégrateur sans terme zonal et champ donné, ou indice hors de l'état courant.
+    fn set_zonal(&mut self, zonal: Option<Arc<ZonalField>>) -> Result<(), SimError> {
+        match zonal {
+            None => Ok(()),
+            Some(_) => Err(SimError::Invalid(
+                "cet intégrateur ne porte pas de terme zonal".into(),
+            )),
+        }
+    }
+    /// Corps aplatis en vigueur (`None` par défaut).
+    fn zonal(&self) -> Option<Arc<ZonalField>> {
+        None
     }
 }
 

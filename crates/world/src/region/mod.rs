@@ -121,12 +121,18 @@ pub struct FieldReport {
 
 /// Ce que le monde fournit pour recréer un propagateur depuis un snapshot ([`PropagatorSnapshot::instantiate`]) : ce
 /// qui ne dépend pas de l'état sauvegardé mais de l'hôte (`WorldConfig::threads`, registre de catégories).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RebuildContext {
     /// Fragments de masses-tests (le résultat n'en dépend pas, D5).
     pub shards: usize,
     /// Catégories à rôle de masse-test, admises par `AddObject`.
     pub test_mass_categories: Vec<CategoryId>,
+    /// Corps aplatis du jeu de données (J2 / J4, lot 1b d'E1.2) : un snapshot décodé d'un fichier ne porte pas son champ
+    /// zonal (formats : lot 1g), il est recomposé de ces constantes et de `local_ids`. Vide : aucun terme zonal.
+    pub oblate: Arc<Vec<pandora_data::OblateBody>>,
+    /// Identifiant de chaque indice local du snapshot à instancier (même ordre que `NBodySnapshot::locals`) ; vide si
+    /// inconnu (le snapshot en mémoire porte alors son champ zonal).
+    pub local_ids: Vec<pandora_model::ObjectId>,
 }
 
 pub trait RegionPropagator: Send {

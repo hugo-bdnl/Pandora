@@ -14,6 +14,7 @@ pub mod calendar;
 pub mod ephemeris;
 pub mod error;
 pub mod initial;
+pub mod oblate;
 pub mod root;
 pub mod solar_bodies;
 pub mod sources;
@@ -28,6 +29,7 @@ pub use initial::{
     FIRST_RUNTIME_OBJECT_ID, InitialConditions, SystemInitial, T0_MAX_TDB_S, T0_MIN_TDB_S,
     initial_conditions,
 };
+pub use oblate::OblateBody;
 pub use root::{DataRoot, DataSet, load, load_e11_scene, locate_root};
 pub use solar_bodies::SystemBarycentre;
 pub use stars::{STAR_EPOCH_TDB_S, StarCatalog, StarColor, StarRecord};

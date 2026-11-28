@@ -46,6 +46,7 @@ fn initial(gm_sun: f64) -> InitialConditions {
             ),
         ],
         systems: Vec::new(),
+        oblate: Vec::new(),
         digests: Vec::new(),
     }
 }

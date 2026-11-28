@@ -45,7 +45,7 @@ use pandora_data::testmasses::{TestMassIndex, TestMassKind, TestMassSet, load_in
 // Scène d'E1.1 (`load_e11_scene`, 14 corps) : les tables de clôture des masses-tests (T16) sont figées sur la scène à 14 corps.
 use pandora_data::{DataRoot, DataSet, calendar, load_e11_scene as load, locate_root};
 use pandora_sim::constants::DAY_S;
-use pandora_world::region::testmass_start::{MassiveExtension, ProductModel};
+use pandora_world::region::testmass_start::MassiveExtension;
 use reference27::{PERTURBERS, Reference27};
 
 /// `TOL-38` : centiles et maximum de l'écart du produit à la référence (m).
@@ -372,7 +372,7 @@ fn mid_and_year(
     root: &DataRoot,
     ds: &DataSet,
     index: &TestMassIndex,
-    reference: &Reference27,
+    reference: &dyn MassiveExtension,
     jobs: &[&Job],
     threads: usize,
     label: Option<&str>,
@@ -479,7 +479,7 @@ fn closure_holds_on_the_full_set_for_every_object_and_pair() {
         &ds,
         &index,
         &closed,
-        &reference,
+        &closure_common::tuned(&reference),
         threads,
         "référence 27 corps",
     );
@@ -517,7 +517,7 @@ fn closure_holds_on_the_full_set_for_every_object_and_pair() {
         &ds,
         &index,
         &all,
-        &ProductModel,
+        &closure_common::product_model(),
         threads,
         "production 14 corps",
     );
@@ -532,6 +532,15 @@ fn closure_holds_on_the_full_set_for_every_object_and_pair() {
     summarise_exceedances("production", &index, &prod_over);
     if let Some(path) = std::env::var_os("PANDORA_CLOSURE_EXCEEDANCES") {
         write_exceedances(&path, &index, &prod_over);
+    }
+    // Lot 1b, CA-114 (b) : toutes les paires de fenêtre (TOL-48, TOL-48+39), pas seulement les dépassements, pour comparer
+    // objet par objet avec et sans le J2 terrestre (`PANDORA_J2_EARTH`).
+    if let Some(path) = std::env::var_os("PANDORA_CLOSURE_WINDOWS") {
+        let windows: Vec<&Rec> = prod_recs
+            .iter()
+            .filter(|r| matches!(r.tol, Tol::T48 | Tol::T48With39))
+            .collect();
+        write_exceedances(&path, &index, &windows);
     }
     let window_over: Vec<&Rec> = prod_recs
         .iter()
@@ -552,7 +561,7 @@ fn closure_holds_on_the_full_set_for_every_object_and_pair() {
         &root,
         &ds,
         &index,
-        &reference,
+        &closure_common::tuned(&reference),
         &closed,
         threads,
         Some("milieux"),
@@ -655,7 +664,7 @@ fn closure_is_deterministic_across_thread_counts() {
             &ds,
             &index,
             &subset,
-            &ProductModel,
+            &closure_common::product_model(),
             threads,
             "production",
         );
@@ -664,11 +673,19 @@ fn closure_is_deterministic_across_thread_counts() {
             &ds,
             &index,
             &closed,
-            &reference,
+            &closure_common::tuned(&reference),
             threads,
             "référence",
         );
-        let (mids, years) = mid_and_year(&root, &ds, &index, &reference, &closed, threads, None);
+        let (mids, years) = mid_and_year(
+            &root,
+            &ds,
+            &index,
+            &closure_common::tuned(&reference),
+            &closed,
+            threads,
+            None,
+        );
         Digests {
             production: digest(&prod),
             reference: digest(&refr),
