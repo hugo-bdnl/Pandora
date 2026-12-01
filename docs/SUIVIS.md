@@ -16,6 +16,10 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 1b → 1c/1d : J2 des géantes sur les masses-tests en `w_app` (bloc transitoire), passer au poids P-B ; cumul P-B + zonal refusé en attendant.
 - Lot 1c → 1d : `testmass/pb.rs` garde `PoleModel` (sans nutation de Jupiter), passer à `IauPole` avec le P-B de production ; brancher `drop_ring_before` des sous-systèmes sur le plus ancien consommateur ; reprendre l'ordre de `Montage::advance_to` ; figer l'ordre des membres d'Uranus (Miranda dernière) ; vraie preuve du sens unique au niveau `NBodyRegion` ; débit à mesurer au niveau monde (sim : 2,8 an/s à 1 fil) ; origine de grille constante requise par les lectures de `TideField`.
 - Lot 1c → 1d (astrophysicist) : Miranda dégradée (17,07 km à 10 ans contre 12,07 au B0), ablation pôle/1PN/forçage ; Jupiter : barycentre forcé à 1, 3, 10 ans pour distinguer √t de t (TOL-79) ; Obéron : test « Puck = 0 » toujours à faire.
+- Lot 1d → 1e : CA-134 (notification d'une lune arrachée) ; expédient « dissolution préalable » sur événement visant un membre (`// expédient lot 1d, à remplacer en 1e`) ; visée d'un membre ; Roche sur les membres.
+- Lot 1d : débit monde non mesuré officiellement (0,75 an/s à 1 fil sous charge, ~1,2 estimé au repos) : campagne ENF-05 PC au repos, accord owner.
+- Lot 1d : rejet de pas pendant la coupe de couverture (`step_to`) sans test dédié ; règle `t_c` appliquée, test unitaire forçant `dt_new < 0,25 dt` à écrire dans `pandora-sim`.
+- Lot 1d : `BlockIntegrator` (B0-3) sans champ zonal des planètes telluriques (1,4e-9 m/s² sur la Lune) ; sans effet sur TOL-68 (b).
 - Lot 1b → 1f : `world_aim` ignore le J2. → 1g : champ zonal recomposé au chargement, à stocker dans le format.
 - Lot 1a → ADR-0020 : amendement daté pour `DerivedInput::SourceValue` (`solution-architect`).
 
@@ -85,7 +89,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 ## E1.2 : points non retenus, pour plus tard (cadrage du 2026-11-23)
 
 - Lunes moyennes de Saturne (D99) : écarts contre Horizons inexpliqués ; à reprendre quand l'astrophysicist les explique.
-- Phobos et Deimos (D99) : écart contre Horizons inexpliqué ; Mars reste au corps 499 sans lunes.
+- Phobos et Deimos (D99) : non simulés ; Mars part de l'état DE441 du barycentre 4 (lot 1d, défaut `B + w` corrigé).
 - Effets secondaires d'éclairage, lumière renvoyée par les géantes sur leurs lunes (D101).
 - Vues d'éclipse prédéfinies dans l'interface (D106) : non prévues ; candidates après E1.2 si l'owner les demande.
 - Rapport de système complet après un événement (D107) : spec E2.

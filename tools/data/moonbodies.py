@@ -53,9 +53,9 @@ def _system_of(member: Member) -> System:
 
 
 def _gm_entry(member: Member, system: System, constants: dict, src: dict) -> dict:
-    if member is system.planet and system.offset_only:  # Mars : GM dynamique GM4 de DE440 (constantes.md, m1)
+    if member is system.planet and system.barycentre_state:  # Mars : GM dynamique GM4 de DE440 (constantes.md, m1)
         origin = (f"header.440 GM4 (au^3/j^2) converti en SI ; {CONST} (Mars dynamique : Phobos et Deimos replies, "
-                  f"reflet < 1 m)")
+                  f"etat initial = etat DE441 du barycentre 4, w_P' = 0, lunes-et-aplatissement.md 4.1)")
         return _value(bodies_mod.to_si(constants["GM4"]), src["de440-header"], origin)
     ephemeris = system.gm_key.removeprefix("naif-").upper()
     origin = f"{CONST}, GM de {ephemeris} (km^3/s^2 x 1e9, une conversion decimale exacte) : {member.gm_km3}"
@@ -122,7 +122,7 @@ def _body(member: Member, system: System, constants: dict, variables: dict, src:
         "zonal": _zonal(hid, src), "shape": _shape(hid, src), "figure": _figure(hid, src),
         "pole": _pole(variables, int(hid), int(system.barycentre), src),
     }
-    if system.offset_only:
+    if system.barycentre_state:
         entry["gm_display_m3_per_s2"] = _value(
             gm_si(MARS_GM_DISPLAY_KM3), src["naif-mar099"], f"{CONST} (Mars affichage, MAR099) : {MARS_GM_DISPLAY_KM3}")
     return entry
@@ -138,7 +138,7 @@ def _system_entry(system: System, src: dict, mars_gm: float, epoch_states: dict 
         mu_system += gms[m.horizons_id]
     key = src[system.gm_key]
     name = system.gm_key.removeprefix("naif-").upper()
-    derived_key = src["de440-header"] if system.offset_only else key  # Mars : GM4 de DE440 (m1)
+    derived_key = src["de440-header"] if system.barycentre_state else key  # Mars : GM4 de DE440 (m1)
 
     def lunes(items) -> list:
         return [{"horizons_id": f.horizons_id, "gm_m3_per_s2": _value(gm_si(f.gm_km3), key, f"{CONST}, {name} : {f.gm_km3}")}

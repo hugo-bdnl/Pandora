@@ -83,14 +83,15 @@ def circular_states(planet_radius_scale: float = 0.9) -> dict:
 
 
 class SpecTests(unittest.TestCase):
-    def test_the_recipe_has_18_stored_bodies_and_17_folded_ones(self) -> None:
+    def test_the_recipe_has_17_stored_bodies_and_17_folded_ones(self) -> None:
         stored = [h for s in moonspec.SYSTEMS for h in moons.stored_ids(s)]
         folded = [f.horizons_id for s in moonspec.SYSTEMS for f in s.folded]
-        self.assertEqual(len(stored), 18)
+        # Mars n'a plus d'état stocké : l'état de la planète effective est celui du barycentre DE441 (§ 4.1).
+        self.assertEqual(len(stored), 17)
         self.assertEqual(len(folded), 17)
         self.assertEqual(sum(1 for s in moonspec.SYSTEMS for _ in s.members), 12)
-        self.assertEqual(len(moonspec.all_requests()), 35)
-        self.assertEqual(len(set(stored + folded)), 35)
+        self.assertEqual(len(moonspec.all_requests()), 34)
+        self.assertEqual(len(set(stored + folded)), 34)
 
     def test_object_ids_are_unique_and_below_the_testmass_range(self) -> None:
         ids = [m.object_id for s in moonspec.SYSTEMS for m in (s.planet, *s.members)]
@@ -152,11 +153,11 @@ class RecentreTests(unittest.TestCase):
         w_p = [1.0e9, 2.0, 3.0, 4.0, 5.0, 6.0]
         self.assertEqual(moons.effective_planet(7.0e16, w_p, []), (7.0e16, w_p))
 
-    def test_mars_is_stored_as_the_raw_offset_from_the_barycentre(self) -> None:
-        mars = next(s for s in moonspec.SYSTEMS if s.offset_only)
-        w = [[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]]
-        series = {"499": moons.Series("499", "500@4", "member", "Mars (499)", "c", "mar099", "mar099", "1.2", "d", w)}
-        self.assertEqual(moons.build_frames(mars, series, 1), {"499": w})
+    def test_mars_stores_nothing_its_state_is_the_one_of_the_barycentre(self) -> None:
+        mars = next(s for s in moonspec.SYSTEMS if s.barycentre_state)
+        self.assertEqual(moons.stored_ids(mars), [])
+        self.assertEqual(moons.build_frames(mars, {}, 1), {})
+        self.assertNotIn("499", [command for command, _, _ in moonspec.all_requests()])
 
 
 class ExtractionTests(unittest.TestCase):
@@ -170,13 +171,13 @@ class ExtractionTests(unittest.TestCase):
         server = ServerBySystem()
         with tempfile.TemporaryDirectory() as tmp:
             _, _, client = self.build(tmp, server)
-        self.assertEqual(client.network_requests, 35)
+        self.assertEqual(client.network_requests, 34)
         centres = {(r["COMMAND"], r["CENTER"]) for r in server.requests}
-        self.assertEqual(len(centres), 35)
+        self.assertEqual(len(centres), 34)
         self.assertTrue(all(c != "500@0" and c.startswith("500@") for _, c in centres))
         self.assertIn(("501", "500@5"), centres)
         self.assertIn(("901", "500@9"), centres)
-        self.assertIn(("499", "500@4"), centres)
+        self.assertNotIn(("499", "500@4"), centres)  # Mars : état = barycentre 4, aucune requête
         self.assertIn(("715", "500@7"), centres)
         for r in server.requests:
             self.assertEqual((r["START_TIME"], r["STOP_TIME"], r["STEP_SIZE"]), ("JD 2451544.5", "JD 2452274.5", "1 d"))
@@ -188,7 +189,7 @@ class ExtractionTests(unittest.TestCase):
             out, manifest, _ = self.build(tmp, ServerBySystem())
             doc = json.loads((out / "2000.json").read_text(encoding="utf-8"))
         self.assertEqual((doc["format"], doc["version"], doc["year"], doc["count"]), ("pandora-ephemeris-subsystems", 1, 2000, 366))
-        self.assertEqual(len(doc["bodies"]), 18)
+        self.assertEqual(len(doc["bodies"]), 17)
         io = next(b for b in doc["bodies"] if b["horizons_id"] == "501")
         self.assertEqual((io["centre"], io["horizons_source"], io["centre_source"]), ("500@5", "fake_5", "fake_5"))
         self.assertEqual(len(io["states"]), 366)
@@ -196,7 +197,7 @@ class ExtractionTests(unittest.TestCase):
         jupiter_header = next(s for s in doc["systems"] if s["barycentre_horizons_id"] == "5")
         self.assertEqual([f["horizons_id"] for f in jupiter_header["folded"]], ["505", "514", "515", "516"])
         self.assertTrue(all(f["gm_m3_per_s2"] > 0 and f["horizons_source"] for f in jupiter_header["folded"]))
-        self.assertEqual(len(manifest["bodies"]), 35)
+        self.assertEqual(len(manifest["bodies"]), 34)
         self.assertEqual(set(manifest["files_sha256"]), {"2000", "2001"})
 
     def test_stored_states_are_rho_whose_momentum_sums_to_zero(self) -> None:

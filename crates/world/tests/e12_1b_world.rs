@@ -53,7 +53,9 @@ fn world(root: &DataRoot, ds: &DataSet) -> World {
         cfg: config(),
     };
     let registries = Arc::new(pandora_content::builtin().expect("registres livrés"));
-    World::new_solar(registries, &solar, T0_2026, &mut |_| {}).expect("monde à 26 corps")
+    // Lot 1d : ces tests portent sur le terme zonal du GLOBAL (lot 1b) : le bloc de 26 corps, référence conservée.
+    World::new_solar_single_block(registries, &solar, T0_2026, &mut |_| {})
+        .expect("monde à 26 corps")
 }
 
 /// Même monde SANS corps aplati (liste vidée avant la construction) : le témoin « sans J2 ».
@@ -428,7 +430,14 @@ fn reload(root: &DataRoot, ds: &DataSet, file: &pandora_scenario::save::SaveFile
 #[test]
 fn a_loaded_game_keeps_its_oblate_bodies_and_rebuilds_the_zonal_field_after_a_fidelity_change() {
     let (root, ds) = real();
-    let mut live = world(&root, &ds);
+    // Monde à UN SEUL bloc (référence du lot 1b) ; un monde rechargé (`from_game`) reçoit les constantes des sous-systèmes du jeu de
+    // données (lot 1d d'E1.2 : produit), donc reforme ses systèmes au passage figé -> N-corps. Le monde vivant les reçoit aussi,
+    // pour que la comparaison porte sur le champ zonal et non sur la structure de la région reconstruite.
+    let mut live = world(&root, &ds).with_systems_context(
+        pandora_world::solar_systems::systems_context(&ds)
+            .expect("contexte")
+            .expect("sous-systèmes"),
+    );
     let saturn = id_of(&live, "Saturn");
     let kg = gm_of(&live, saturn);
     let e = live

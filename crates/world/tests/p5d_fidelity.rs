@@ -118,9 +118,8 @@ fn c1_the_solar_stand_in_is_bit_identical_with_or_without_the_fictitious_event()
 
 #[test]
 fn c2_the_solar_region_jumps_at_most_tol_41_and_returns_bit_for_bit_from_frozen() {
-    // Scène d'E1.1 (14 corps) : à 26 corps un changement de fidélité `Analytic` de la région solaire est ignoré
-    // (`world-fidelity-unbound-orbit`, Io n'est pas liée au primaire) ; le niveau analytique avec sous-systèmes relève du lot 1d.
-    let fx = Fixture::load_e11();
+    // 26 corps (lot 1d d'E1.2) : le niveau analytique d'un membre est celui de § 8 (primaire d'une lune = sa planète).
+    let fx = Fixture::load();
     let mut w = real_world(&fx, 2, default_policy());
     let (t_analytic, t_frozen, t_nbody) = (t(40.0), t(60.0), t(80.0));
     let (e1, e2, e3) = (
@@ -128,16 +127,23 @@ fn c2_the_solar_region_jumps_at_most_tol_41_and_returns_bit_for_bit_from_frozen(
         submit_level(&mut w, 0, Fidelity::Frozen, t_frozen),
         submit_level(&mut w, 0, Fidelity::NBody, t_nbody),
     );
-    // Référence : une région identique, coupée à `t_e` exactement comme le fait le monde.
+    // Référence : un monde identique dont la région est figée à `t_e` (le figé est la recopie des états EXACTS de la coupe à
+    // `t_e`, les mêmes que ceux dont naît la région analytique : même coupe, même trajectoire).
     let init_build = p5a_common::region_build(&fx, t0());
-    let mut standalone = p5a_common::concrete_region(&init_build);
-    standalone.advance_to(t_analytic).unwrap();
-    let exact = standalone.exact_states_at(t_analytic).unwrap();
-    // N-corps -> analytique : saut de chaque objet <= TOL-41.
+    let mut reference = real_world(&fx, 2, default_policy());
+    submit_level(&mut reference, 0, Fidelity::Frozen, t_analytic);
+    reference.advance_to(t_analytic).unwrap();
+    let exact: Vec<StateVector> = init_build
+        .bodies
+        .iter()
+        .map(|b| reference.local_state_of(b.id, t_analytic).unwrap())
+        .collect();
+    // N-corps -> analytique : saut de chaque objet <= TOL-41 (TOL-73 (b) pour un membre de système).
     let report = w.advance_to(t_analytic).unwrap();
     assert_eq!(status(&w, e1), EventStatus::Applied, "{:?}", report.skipped);
     assert_eq!(w.regions()[0].fidelity, Fidelity::Analytic);
     let primary = &exact[0];
+    let gm: Vec<f64> = init_build.bodies.iter().map(|b| b.gm_m3_per_s2).collect();
     let (mut worst_ratio, mut worst_dv, mut worst_primary_dv) = (0.0_f64, 0.0_f64, 0.0_f64);
     for (i, body) in init_build.bodies.iter().enumerate() {
         let after = w.local_state_of(body.id, t_analytic).unwrap();
@@ -148,11 +154,75 @@ fn c2_the_solar_region_jumps_at_most_tol_41_and_returns_bit_for_bit_from_frozen(
             worst_primary_dv = norm(sub(after.velocity_m_per_s, before.velocity_m_per_s));
             continue;
         }
-        let mu = init_build.bodies[0].gm_m3_per_s2 + body.gm_m3_per_s2;
-        let rel_p = sub(before.position_m, primary.position_m);
+        let after_primary = w
+            .local_state_of(init_build.bodies[0].id, t_analytic)
+            .unwrap();
         let rel_v = sub(before.velocity_m_per_s, primary.velocity_m_per_s);
-        let el = elements_from_state(rel_p, rel_v, mu, t_analytic).expect("orbite liée");
-        let bound = tol_41_m(el.a_m, el.e);
+        let el = |parent: &StateVector, mu: f64| {
+            elements_from_state(
+                sub(before.position_m, parent.position_m),
+                sub(before.velocity_m_per_s, parent.velocity_m_per_s),
+                mu,
+                t_analytic,
+            )
+            .expect("orbite liée")
+        };
+        let bound = match fx.ds.systems.iter().find_map(|s| {
+            let k = s.members.iter().position(|m| *m == body.id);
+            (s.planet == body.id || k.is_some()).then_some((s, k))
+        }) {
+            None => {
+                let e = el(primary, gm[0] + body.gm_m3_per_s2);
+                tol_41_m(e.a_m, e.e)
+            }
+            Some((system, moon)) => {
+                // Membre d'un système (physique § 8) : la conique du barycentre autour du Soleil, plus pour une lune la conique
+                // planétocentrique, plus l'arrondi des additions `r_B + rho_P + d` de la lecture absolue (<= 4 ulp de |r|).
+                let index = |id| init_build.bodies.iter().position(|b| b.id == id).unwrap();
+                let members: Vec<usize> = std::iter::once(index(system.planet))
+                    .chain(system.members.iter().map(|m| index(*m)))
+                    .collect();
+                let mu_s: f64 = members.iter().map(|k| gm[*k]).sum();
+                let centre = |c: usize, velocity: bool| {
+                    members
+                        .iter()
+                        .map(|k| {
+                            gm[*k]
+                                * if velocity {
+                                    exact[*k].velocity_m_per_s[c]
+                                } else {
+                                    exact[*k].position_m[c]
+                                }
+                        })
+                        .sum::<f64>()
+                        / mu_s
+                };
+                let b = StateVector {
+                    position_m: [0, 1, 2].map(|c| centre(c, false)),
+                    velocity_m_per_s: [0, 1, 2].map(|c| centre(c, true)),
+                };
+                let e_b = elements_from_state(
+                    sub(b.position_m, primary.position_m),
+                    sub(b.velocity_m_per_s, primary.velocity_m_per_s),
+                    gm[0] + mu_s,
+                    t_analytic,
+                )
+                .expect("barycentre lié");
+                let mut bound = tol_41_m(e_b.a_m, e_b.e) + 4.0 * ulp(norm(before.position_m));
+                if let Some(k) = moon {
+                    let planet = &exact[members[0]];
+                    let e_m = elements_from_state(
+                        sub(before.position_m, planet.position_m),
+                        sub(before.velocity_m_per_s, planet.velocity_m_per_s),
+                        gm[members[0]] + gm[members[k + 1]],
+                        t_analytic,
+                    )
+                    .expect("lune liée");
+                    bound += tol_41_m(e_m.a_m, e_m.e);
+                }
+                bound
+            }
+        };
         let dr = norm(sub(after.position_m, before.position_m));
         assert!(
             dr <= bound,
@@ -160,9 +230,6 @@ fn c2_the_solar_region_jumps_at_most_tol_41_and_returns_bit_for_bit_from_frozen(
             body.id.0
         );
         worst_ratio = worst_ratio.max(dr / bound);
-        let after_primary = w
-            .local_state_of(init_build.bodies[0].id, t_analytic)
-            .unwrap();
         let dv = norm(sub(
             sub(after.velocity_m_per_s, after_primary.velocity_m_per_s),
             rel_v,
@@ -171,8 +238,7 @@ fn c2_the_solar_region_jumps_at_most_tol_41_and_returns_bit_for_bit_from_frozen(
         worst_dv = worst_dv.max(dv);
     }
     println!(
-        "région solaire, N-corps -> analytique : pire |dr| / borne TOL-41 = {worst_ratio:.3}, pire |dv|/|v| relatif = {worst_dv:.2e}, \
-         vitesse du primaire ramenée au barycentre : {worst_primary_dv:.2} m/s (reflet ignoré, documenté)"
+        "région solaire à 26 corps, N-corps -> analytique : pire |dr| / borne TOL-41 = {worst_ratio:.3}, pire |dv|/|v| relatif =          {worst_dv:.2e}, vitesse du primaire ramenée au barycentre : {worst_primary_dv:.2} m/s (reflet ignoré, documenté)"
     );
     // Analytique -> figé : recopie exacte de l'état à `t_e`.
     let analytic_states: Vec<StateVector> = init_build
@@ -192,7 +258,9 @@ fn c2_the_solar_region_jumps_at_most_tol_41_and_returns_bit_for_bit_from_frozen(
             b.id.0
         );
     }
-    // Figé -> N-corps : recopie bit à bit, champ cohérent.
+    // Figé -> N-corps : recopie, champ cohérent. Un corps hors système est repris bit à bit ; un membre de système (lot 1d : la
+    // région renaît en sous-systèmes, état `r_B + rho` avec `rho = r - r_B`) à quelques ulp près (TOL-69 : une soustraction et
+    // une addition arrondies, bornées ici à 4 ulp de `|r|` et de `|v|` augmentées de celles du barycentre).
     let frozen_states: Vec<StateVector> = init_build
         .bodies
         .iter()
@@ -201,15 +269,57 @@ fn c2_the_solar_region_jumps_at_most_tol_41_and_returns_bit_for_bit_from_frozen(
     w.advance_to(t_nbody).unwrap();
     assert_eq!(status(&w, e3), EventStatus::Applied);
     assert_eq!(w.regions()[0].fidelity, Fidelity::NBody);
+    assert_eq!(
+        w.live_subsystems(RegionId(0)),
+        Some(
+            fx.ds
+                .systems
+                .iter()
+                .filter(|s| !s.members.is_empty())
+                .count()
+        ),
+        "les systèmes sont reformés à la naissance de la région N-corps"
+    );
+    let mut worst_ulps = 0.0_f64;
     for (b, expected) in init_build.bodies.iter().zip(&frozen_states) {
         let got = w.local_state_of(b.id, t_nbody).unwrap();
-        assert_eq!(
-            bits(&got),
-            bits(expected),
-            "figé -> N-corps, objet {}",
-            b.id.0
+        let in_system = fx
+            .ds
+            .systems
+            .iter()
+            .any(|s| !s.members.is_empty() && (s.planet == b.id || s.members.contains(&b.id)));
+        if !in_system {
+            assert_eq!(
+                bits(&got),
+                bits(expected),
+                "figé -> N-corps, objet {}",
+                b.id.0
+            );
+            continue;
+        }
+        let (dr, dv) = (
+            norm(sub(got.position_m, expected.position_m)),
+            norm(sub(got.velocity_m_per_s, expected.velocity_m_per_s)),
+        );
+        let (ur, uv) = (
+            ulp(norm(expected.position_m)),
+            ulp(norm(expected.velocity_m_per_s)),
+        );
+        worst_ulps = worst_ulps.max(dr / ur).max(dv / uv);
+        assert!(
+            dr <= 8.0 * ur,
+            "figé -> N-corps, objet {} : {dr:e} m = {} ulp",
+            b.id.0,
+            dr / ur
+        );
+        assert!(
+            dv <= 8.0 * uv,
+            "figé -> N-corps, objet {} : {dv:e} m/s = {} ulp",
+            b.id.0,
+            dv / uv
         );
     }
+    println!("figé -> N-corps : pire écart d'un membre de système {worst_ulps:.2} ulp");
     w.check_field_consistency().unwrap();
     // Le monde continue : les masses-tests bougent de nouveau.
     let tm = tm_ids(&w)[0];
@@ -226,9 +336,8 @@ fn c2_the_solar_region_jumps_at_most_tol_41_and_returns_bit_for_bit_from_frozen(
 
 #[test]
 fn c3_cancel_of_each_transition_gives_the_reference_hash_at_1_2_3_and_6_threads() {
-    // Scène d'E1.1 (14 corps) : à 26 corps un changement de fidélité `Analytic` de la région solaire est ignoré
-    // (`world-fidelity-unbound-orbit`, Io n'est pas liée au primaire) ; le niveau analytique avec sous-systèmes relève du lot 1d.
-    let fx = Fixture::load_e11();
+    // 26 corps (lot 1d d'E1.2) : le niveau analytique d'un membre est celui de § 8 (primaire d'une lune = sa planète).
+    let fx = Fixture::load();
     let mut direct_hash = None;
     for threads in [1, 2, 3, 6] {
         let mut direct = real_world(&fx, threads, default_policy());
@@ -285,9 +394,8 @@ fn c3_cancel_of_each_transition_gives_the_reference_hash_at_1_2_3_and_6_threads(
 
 #[test]
 fn c3_rewind_and_replay_gives_the_direct_hash_at_1_2_3_and_6_threads() {
-    // Scène d'E1.1 (14 corps) : à 26 corps un changement de fidélité `Analytic` de la région solaire est ignoré
-    // (`world-fidelity-unbound-orbit`, Io n'est pas liée au primaire) ; le niveau analytique avec sous-systèmes relève du lot 1d.
-    let fx = Fixture::load_e11();
+    // 26 corps (lot 1d d'E1.2) : le niveau analytique d'un membre est celui de § 8 (primaire d'une lune = sa planète).
+    let fx = Fixture::load();
     for threads in [1, 2, 3, 6] {
         let mut w = real_world(&fx, threads, default_policy());
         three_transitions(&mut w);
@@ -478,9 +586,8 @@ fn assert_readable_from(w: &pandora_world::World, sys: &Sys, t_e: f64, label: &s
 
 #[test]
 fn c6_a_confirmed_jump_after_a_level_change_is_the_single_constructor_world() {
-    // Scène d'E1.1 (14 corps) : à 26 corps un changement de fidélité `Analytic` de la région solaire est ignoré
-    // (`world-fidelity-unbound-orbit`, Io n'est pas liée au primaire) ; le niveau analytique avec sous-systèmes relève du lot 1d.
-    let fx = Fixture::load_e11();
+    // 26 corps (lot 1d d'E1.2) : le niveau analytique d'un membre est celui de § 8 (primaire d'une lune = sa planète).
+    let fx = Fixture::load();
     for level in [Fidelity::Analytic, Fidelity::Frozen] {
         let mut w = real_world(&fx, 2, default_policy());
         let e = submit_level(&mut w, 0, level, t(20.0));
@@ -539,9 +646,8 @@ fn ten_year_run(fx: &Fixture, threads: usize) -> ([u8; 32], Vec<&'static str>) {
 
 #[test]
 fn c7_two_ten_year_runs_with_level_changes_rewind_and_cancel_have_the_same_hash() {
-    // Scène d'E1.1 (14 corps) : à 26 corps un changement de fidélité `Analytic` de la région solaire est ignoré
-    // (`world-fidelity-unbound-orbit`, Io n'est pas liée au primaire) ; le niveau analytique avec sous-systèmes relève du lot 1d.
-    let fx = Fixture::load_e11();
+    // 26 corps (lot 1d d'E1.2) : le niveau analytique d'un membre est celui de § 8 (primaire d'une lune = sa planète).
+    let fx = Fixture::load();
     let started = Instant::now();
     let (first, statuses) = ten_year_run(&fx, 2);
     let (second, _) = ten_year_run(&fx, 2);

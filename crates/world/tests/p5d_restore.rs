@@ -109,6 +109,7 @@ fn solar_bodies() -> Vec<RegionBody> {
 fn solar_build() -> RegionBuild {
     RegionBuild {
         zonal: None,
+        systems: None,
         t0_tdb_s: T0_TDB_S,
         grid_epoch_tdb_s: T0_TDB_S,
         primary: Some(ObjectId(0)),
@@ -159,6 +160,7 @@ fn context(shards: usize) -> RebuildContext {
         test_mass_categories: vec![CategoryId::new("speck")],
         oblate: Default::default(),
         local_ids: Vec::new(),
+        systems: None,
     }
 }
 

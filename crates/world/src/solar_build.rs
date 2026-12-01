@@ -100,7 +100,26 @@ pub fn solar_initial_conditions(
     threads: usize,
     progress: &mut dyn FnMut(f64),
 ) -> Result<InitialConditions, WorldError> {
+    solar_initial_conditions_tweaked(root, ds, index, t0_tdb_s, threads, progress, |_| {})
+}
+
+/// Comme [`solar_initial_conditions`], avec `tweak` appliqué aux conditions initiales des corps massifs AVANT la dérivation des
+/// masses-tests (qui lit leurs états). Sert aux preuves indépendantes des tests (une règle d'état initial remise à l'ancienne,
+/// par exemple pour montrer qu'une empreinte ne change que par elle) ; le produit passe par [`solar_initial_conditions`].
+///
+/// # Errors
+/// Celles de [`solar_initial_conditions`].
+pub fn solar_initial_conditions_tweaked(
+    root: &DataRoot,
+    ds: &DataSet,
+    index: Option<&TestMassIndex>,
+    t0_tdb_s: f64,
+    threads: usize,
+    progress: &mut dyn FnMut(f64),
+    tweak: impl FnOnce(&mut InitialConditions),
+) -> Result<InitialConditions, WorldError> {
     let mut init = initial_conditions(root, ds, t0_tdb_s).map_err(WorldError::Data)?;
+    tweak(&mut init);
     let Some(index) = index else {
         progress(0.0);
         progress(1.0);

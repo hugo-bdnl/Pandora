@@ -45,6 +45,12 @@ pub fn bits(s: &StateVector) -> [u64; 6] {
     [p[0], p[1], p[2], v[0], v[1], v[2]].map(f64::to_bits)
 }
 
+/// Un ulp de `x` (écart au flottant suivant, en valeur absolue).
+pub fn ulp(x: f64) -> f64 {
+    let x = x.abs();
+    f64::from_bits(x.to_bits() + 1) - x
+}
+
 pub fn norm(v: [f64; 3]) -> f64 {
     (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
 }
@@ -197,6 +203,7 @@ pub fn test_registry() -> CategoryRegistry {
 pub fn build_of(sys: &Sys) -> RegionBuild {
     RegionBuild {
         zonal: None,
+        systems: None,
         t0_tdb_s: T0_TDB_S,
         grid_epoch_tdb_s: T0_TDB_S,
         primary: sys.primary,

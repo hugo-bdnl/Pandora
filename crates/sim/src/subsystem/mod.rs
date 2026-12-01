@@ -13,6 +13,7 @@
 //! - [`block`] : intégration d'un seul bloc (référence de B0-3, côté massif d'un système dissous, B0-6).
 
 pub mod block;
+pub mod hierarchy;
 pub mod integrator;
 pub mod model;
 pub mod pole;
@@ -22,8 +23,9 @@ pub mod terms;
 pub mod tide;
 
 pub use block::{BlockIntegrator, BlockSystem};
+pub use hierarchy::{BreakMotif, HILL_FRACTION, HierarchyBreak, HierarchyWatch};
 pub use integrator::{
-    AbsoluteStates, RhoStates, SubsystemInit, SubsystemIntegrator, SubsystemSnapshot,
+    AbsoluteStates, RhoStates, SubsystemInit, SubsystemIntegrator, SubsystemSnapshot, ring_rho_at,
 };
 pub use model::SystemModel;
 pub use pole::PoleModel;

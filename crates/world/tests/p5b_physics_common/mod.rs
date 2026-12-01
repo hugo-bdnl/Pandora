@@ -40,6 +40,7 @@ pub fn region_with(build: &RegionBuild, solar_1pn: bool) -> NBodyRegion<Ias15> {
 pub fn massive_only(build: &RegionBuild) -> RegionBuild {
     RegionBuild {
         zonal: None,
+        systems: None,
         bodies: build
             .bodies
             .iter()

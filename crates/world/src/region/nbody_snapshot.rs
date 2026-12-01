@@ -73,6 +73,8 @@ pub struct NBodySnapshot<I: RebuildableIntegrator> {
     /// Corps aplatis de la région à la prise du snapshot (J2 / J4, lot 1b d'E1.2) : en mémoire seulement. Le codec de fichier
     /// ne l'écrit pas (formats : lot 1g) ; un snapshot décodé le porte `None`.
     pub(super) zonal: Option<Arc<pandora_sim::ZonalField>>,
+    /// Sous-systèmes à la prise du snapshot (lot 1d, ADR-0029 § 4) ; `None` : région d'un seul bloc.
+    pub(super) systems: Option<super::subsystems::SubsystemsSnapshot>,
     pub(super) shared_level_max: u32,
     pub(super) retained_spans: usize,
     /// Entrées de Roche à rendre à l'instant du snapshot (lot P6e2, `nbody_tidal.rs`).
@@ -118,6 +120,9 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
     where
         I::Snapshot: Sync,
     {
+        if let (Some(systems), Some(context)) = (&self.systems, &ctx.systems) {
+            systems.check_against(context).map_err(sim)?;
+        }
         let mut massive = I::rebuild(&self.integrator).map_err(sim)?;
         // Champ zonal : celui du snapshot en mémoire ; sinon (snapshot décodé d'un fichier) recomposé des constantes du jeu de
         // données pour les corps massifs du snapshot (lot 1b ; le codec de fichier ne le porte pas, formats : lot 1g).
@@ -163,6 +168,23 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
             massive_contact: None,
             replay_budget: None,
             tidal: Vec::new(),
+            subs: match (&self.systems, &ctx.systems) {
+                (Some(_), Some(context)) => Some(super::subsystems::Subsystems {
+                    context: Arc::clone(context),
+                    live: Vec::new(),
+                    set: pandora_sim::subsystem::SubsystemSet::new(Vec::new(), ctx.shards.max(1))
+                        .map_err(sim)?,
+                    dissolved: Vec::new(),
+                    threads: ctx.shards.max(1),
+                }),
+                (None, _) => None,
+                (Some(_), None) => {
+                    return Err(WorldError::Sim(SimError::Invalid(
+                        "snapshot : sous-systèmes sans constantes de système dans le contexte"
+                            .into(),
+                    )));
+                }
+            },
         };
         RegionPropagator::restore(&mut region, self)?;
         match zonal_refusal {
@@ -180,8 +202,22 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
             return Err(WorldError::SaveMismatch { what: "locals" });
         }
         let mut ids = vec![None; self.massive_template.len()];
+        if let Some(s) = &self.systems {
+            // Barycentres des systèmes vivants : des corps sans objet (hors du champ des corps aplatis).
+            for l in &s.live {
+                if let Some(slot) = ids.get_mut(l.barycentre) {
+                    *slot = Some(super::NO_OBJECT);
+                }
+            }
+        }
         for (local, id) in self.locals.iter().zip(&ctx.local_ids) {
             if let Local::Massive(k) = local {
+                // Planète et lunes d'un système dissous : leur champ vient de `zonal_with_dissolved`.
+                let dissolved = self
+                    .systems
+                    .as_ref()
+                    .is_some_and(|s| s.dissolved.iter().any(|d| d.members.contains(k)));
+                let id = if dissolved { &super::NO_OBJECT } else { id };
                 *ids.get_mut(*k).ok_or_else(|| {
                     WorldError::Sim(SimError::Invalid(
                         "snapshot : indice massif hors du gabarit".into(),
@@ -195,7 +231,13 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
                 "snapshot : corps massif sans identifiant pour recomposer le champ zonal".into(),
             )));
         }
-        crate::zonal::zonal_field_for_ids(&ids, &ctx.oblate)
+        let base = crate::zonal::zonal_field_for_ids(&ids, &ctx.oblate)?;
+        match (&self.systems, &ctx.systems) {
+            (Some(s), Some(context)) if !s.dissolved.is_empty() => {
+                NBodyRegion::<I>::zonal_with_dissolved(base.as_ref(), &s.dissolved, context)
+            }
+            _ => Ok(base),
+        }
     }
 }
 
@@ -221,6 +263,10 @@ where
             + (self.field.gm_m3_per_s2.capacity() + self.field.radius_m.capacity())
                 * std::mem::size_of::<f64>()
             + self.massive_template.capacity() * std::mem::size_of::<BodyState>()
+            + self
+                .systems
+                .as_ref()
+                .map_or(0, super::subsystems::SubsystemsSnapshot::bytes)
     }
 
     fn as_any(&self) -> &dyn Any {

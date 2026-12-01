@@ -48,15 +48,39 @@ const SAMPLE_S: f64 = 25.0 * DAY_S;
 /// (le même code, le même monde, aucun corps aplati) redonne bit à bit les empreintes du lot 1a (`GOLDEN_1A`), et
 /// `GOLDEN_E11` (scène sans J2) est inchangé. Les valeurs ci-dessous sont celles de ce fichier avec le J2 actif (monde et
 /// vue égaux), contrôlées par `published_state_matches_the_per_object_reads`.
+///
+/// Lot 1d d'E1.2 : le monde du produit porte les lunes en sous-systèmes (ADR-0029) ; les empreintes changent à cause d'eux et
+/// d'eux seuls. Preuve indépendante : `published_state_of_the_single_block_world_is_the_lot_1b_reference` (le même code, le
+/// même monde construit en UN bloc de 26 corps) redonne bit à bit les empreintes du lot 1b (`GOLDEN_BLOCK`), et `GOLDEN_E11`
+/// et `GOLDEN_1A` sont inchangés. Les valeurs ci-dessous sont celles de ce fichier avec les sous-systèmes (monde et vue
+/// égaux), contrôlées par `published_state_matches_the_per_object_reads`.
+///
+/// Revue du lot 1d (Mars) : l'état initial de Mars (499) est désormais celui du barycentre DE441 `4` (Phobos et Déimos repliés,
+/// `w_P' = 0`), et non plus `B + w` (le vecteur `w` de Horizons porte le reflet de Phobos, 3,3 km d'erreur à + 1 an). Les trois
+/// jeux d'empreintes des mondes à 26 corps changent par cela et par cela seul. Preuve indépendante :
+/// `the_old_mars_rule_reproduces_every_massive_object_from_before_the_correction` (le même code, par le constructeur public, avec
+/// Mars remis à `B + w` du texte brut de Horizons de la fixture de CA-101, redonne bit à bit les positions des 26 corps massifs
+/// mesurées sur le code d'avant, `BEFORE_MARS_OBJECTS`) ; `GOLDEN_E11` (barycentre 4 de la scène d'E1.1) est inchangé. Les
+/// masses-tests changent aussi (leur dérivation relit Mars à chaque époque de référence). Procédure de régénération : lancer les
+/// tests, recopier les lignes `EMPREINTES` affichées.
 const GOLDEN: [&str; 2] = [
-    "1a21337f0d7b1ad2490b05818c18fcd3d67d48a1723dcd4fec852063f8b77537",
-    "d83b713b2710589677790c4ff206a52614b79d831ac8a8a5245491f25f22cb4c",
+    "1be91167a8e9faac0d6e9aa02ae73cd4a5b93304bbb0b447cd97b5070672c4fe",
+    "024f35c7e93f070c2df0025c601601c65687cc38bff841cb425c849121f58549",
 ];
 
-/// Empreintes du lot 1a (26 corps, sans terme zonal), reprises de `6662c6e` : référence du monde sans corps aplati.
+/// Valeurs d'avant la correction de Mars (état `B + w`, commit `c986e5d`) : `GOLDEN` `ed53beed…` / `1130c979…`, `GOLDEN_BLOCK`
+/// `1a21337f…` / `d83b713b…`, `GOLDEN_1A` `6d40544b…` / `9e837c41…` (complètes dans l'historique git).
+/// (`full_world_block`) : preuve indépendante que `GOLDEN` ne change que par les sous-systèmes.
+const GOLDEN_BLOCK: [&str; 2] = [
+    "7301c7da3770d4ed84231e728e652dd8f592049770a1a4d7a2d5455f88ae2b34",
+    "849f1060264a9cb995dcc3f78c565547f29d19cdc4215725e1ed2e5122509560",
+];
+
+/// Empreintes du lot 1a (26 corps, sans terme zonal) : référence du monde sans corps aplati (valeurs d'avant la correction de
+/// Mars reprises de `6662c6e`).
 const GOLDEN_1A: [&str; 2] = [
-    "6d40544b720930e6147a5861e318c21091b2ae4e793842f184d01a693f9447d3",
-    "9e837c41112486786ac1ca82e52ec2226c3b52ac05c85f31efaaea3624176fb1",
+    "42019c22f2d28b5644fec7523d9fc0f8fd899f9d1cd1cb7e1cd67cfb3766b9c7",
+    "2b8585eeae9229224b0dd79c73d91ddd856d2da1d56a1f46cfd3d8a10ca5165d",
 ];
 
 /// Empreintes d'E1.1 (14 corps), mesurées avant le correctif D93 (`35e665d`), reprises de `aea07f0` : image à `T0 + 25 j`,
@@ -84,12 +108,17 @@ fn full_world() -> Scene {
 
 /// `e11` : la scène d'E1.1 (14 corps, `load_e11_scene`) ; sinon le monde du produit (26 corps).
 fn full_world_of(e11: bool) -> Scene {
-    full_world_with(e11, true)
+    full_world_with(e11, true, true)
+}
+
+/// Le monde du produit en UN SEUL bloc de 26 corps (chemin d'avant le lot 1d d'E1.2) : référence indépendante des sous-systèmes.
+fn full_world_block() -> Scene {
+    full_world_with(false, true, false)
 }
 
 /// `zonal` faux : les constantes zonales sont retirées du jeu de données chargé (aucun corps aplati) ; tout le reste du monde
 /// est identique, y compris les états initiaux.
-fn full_world_with(e11: bool, zonal: bool) -> Scene {
+fn full_world_with(e11: bool, zonal: bool, systems: bool) -> Scene {
     let (root, ds) = real();
     let mut ds = if e11 {
         load_e11_scene(&root).expect("scène d'E1.1")
@@ -119,10 +148,191 @@ fn full_world_with(e11: bool, zonal: bool) -> Scene {
         },
     };
     let registries = Arc::new(pandora_content::builtin().expect("registres livrés"));
-    let mut world =
-        World::new_solar(Arc::clone(&registries), &build, T0_TDB_S, &mut |_| {}).expect("monde");
+    let mut world = if systems {
+        World::new_solar(Arc::clone(&registries), &build, T0_TDB_S, &mut |_| {}).expect("monde")
+    } else {
+        World::new_solar_single_block(Arc::clone(&registries), &build, T0_TDB_S, &mut |_| {})
+            .expect("monde à un bloc")
+    };
     world.advance_to(T0_TDB_S + ADVANCE_S).expect("avance");
     Scene { world, registries }
+}
+
+/// Le monde du produit par le constructeur PUBLIC (`solar_initial_conditions`, `new_with_factory`), comme `World::new_solar`, avec
+/// `old_mars` : Mars remis à `B + w` (le vecteur `w` de Horizons, texte brut × 1000 de la fixture de CA-101 à 2026-01-01) : la règle
+/// d'avant la correction. Sans `old_mars`, le monde est celui du code actuel (preuve que ce chemin est équivalent à `new_solar`).
+fn manual_world(zonal: bool, systems: bool, old_mars: bool) -> Scene {
+    let (root, mut ds) = real();
+    if !zonal {
+        let subs = ds.subsystems.as_mut().expect("scène d'E1.2");
+        for b in &mut subs.bodies {
+            b.zonal = None;
+        }
+        for e in &mut subs.extras {
+            (e.r_ref_m, e.j2, e.j4) = (None, None, None);
+        }
+    }
+    let index = load_index_of(&root, &ds.sources, TestMassSet::Full)
+        .expect("jeu complet data/testmasses/full/ requis : jamais de repli sur l'échantillon");
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let old_w = old_mars.then(mars_w_from_the_horizons_text);
+    let init = pandora_world::solar_initial_conditions_tweaked(
+        &root,
+        &ds,
+        Some(&index),
+        T0_TDB_S,
+        threads,
+        &mut |_| {},
+        |init| {
+            // La règle d'avant la correction : Mars à `B + w`, avant la dérivation des masses-tests qui lit son état.
+            let Some(w) = old_w else { return };
+            let mars_system = init
+                .systems
+                .iter_mut()
+                .find(|s| s.barycentre_horizons_id == "4")
+                .expect("barycentre 4");
+            let b = mars_system.barycentre;
+            mars_system.state_is_barycentre = false;
+            mars_system.rho[0].1 = pandora_model::StateVector {
+                position_m: [w[0], w[1], w[2]],
+                velocity_m_per_s: [w[3], w[4], w[5]],
+            };
+            let mars = init
+                .objects
+                .iter_mut()
+                .find(|(o, _)| o.name == "Mars")
+                .expect("Mars");
+            mars.1 = pandora_model::StateVector {
+                position_m: std::array::from_fn(|c| b.position_m[c] + w[c]),
+                velocity_m_per_s: std::array::from_fn(|c| b.velocity_m_per_s[c] + w[3 + c]),
+            };
+        },
+    )
+    .expect("conditions initiales");
+    let ctx = if systems {
+        pandora_world::solar_systems::systems_context(&ds).expect("contexte")
+    } else {
+        None
+    };
+    let build = ctx.as_ref().map(|ctx| {
+        Arc::new(pandora_world::solar_systems::systems_build(ctx, &init).expect("construction"))
+    });
+    let registries = Arc::new(pandora_content::builtin().expect("registres livrés"));
+    let world = World::new_with_factory(
+        registries.categories.clone(),
+        init,
+        solar_system_origin(),
+        WorldConfig {
+            snapshot_policy: SnapshotPolicy::default(),
+            threads,
+        },
+        move |region| {
+            let mut with_systems = region.clone();
+            with_systems.systems.clone_from(&build);
+            pandora_world::world::solar_nbody_region(&with_systems, threads)
+        },
+    )
+    .expect("monde");
+    let mut world = world.with_registries(Arc::clone(&registries));
+    if let Some(ctx) = ctx {
+        world = world.with_systems_context(ctx);
+    }
+    world.advance_to(T0_TDB_S + ADVANCE_S).expect("avance");
+    Scene { world, registries }
+}
+
+/// `w` de Mars depuis `500@4` à 2026-01-01 (JD 2461041,5) : texte brut de Horizons de la fixture de CA-101 (km, km/s) × 1000.
+fn mars_w_from_the_horizons_text() -> [f64; 6] {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../data/tests/fixtures/horizons-500b-t0.csv");
+    let text = std::fs::read_to_string(&path).expect("fixture de CA-101");
+    let line = text
+        .lines()
+        .find(|l| l.starts_with("499,500@4,2461041.5,"))
+        .expect("Mars depuis 500@4 à JD 2461041,5");
+    let values: Vec<f64> = line
+        .split(',')
+        .skip(3)
+        .map(|v| v.trim().parse::<f64>().expect("nombre") * 1000.0)
+        .collect();
+    values.try_into().expect("six composantes")
+}
+
+#[test]
+fn the_manual_constructor_path_reproduces_the_references() {
+    // Un seul monde (le produit) : la charge de la barrière complète compte (le banc `u4_game_refusals_more` abandonne au-delà de 10 s
+    // par entrée sur une machine saturée).
+    assert_golden(&manual_world(true, true, false), GOLDEN);
+}
+
+/// Empreintes par objet (hachage `object_probe`) des 26 corps massifs à `T0 + 25 j` du monde à sous-systèmes AVANT la correction de
+/// Mars, mesurées sur le code du commit `c986e5d` (arbre propre) par `World::new_solar` : référence indépendante, jamais produite
+/// par le code corrigé.
+const BEFORE_MARS_OBJECTS: [&str; 26] = [
+    "c9fd89506fa28b6a",
+    "640853a05e354af3",
+    "fecdf9e61a1905b0",
+    "bb0cce9e6d027039",
+    "8c18da4f5d48e722",
+    "62807b1b90720835",
+    "a794490e5b00dfa9",
+    "afe3c9b9799be91f",
+    "6b94af6f16e0fc9e",
+    "3062982fc2abe48d",
+    "e060d0091d882224",
+    "7c693eb32d18c3f5",
+    "415a95c4549a678e",
+    "9fab980dc26b90ed",
+    "41bb467e9ccd7e28",
+    "08fc5a2f5ac84426",
+    "78eaf6a5f9a312b6",
+    "f744007626852aa5",
+    "c33220f98c194e25",
+    "90a4f8d5de4fdeee",
+    "ec7cd0195e2844d2",
+    "f8dbf79627a37608",
+    "01626f8fc84cfc62",
+    "17c3187db6222f4e",
+    "4eb65fb29d3b6af8",
+    "fcc7b94e49e4db62",
+];
+
+/// Hachage de la position publiée d'un objet (cellule et décalage, bit à bit).
+fn object_probe(o: &pandora_world::ObjectSample) -> String {
+    let mut h = 0_u64;
+    for c in o.position.cell {
+        h = h.wrapping_mul(1_000_003).wrapping_add(c as u64);
+    }
+    for v in o.position.offset_m.to_array() {
+        let bits = v.to_bits();
+        h = h
+            .wrapping_mul(1_000_003)
+            .wrapping_add(u64::from(bits as u32))
+            .wrapping_add(bits >> 32);
+    }
+    format!("{h:016x}")
+}
+
+/// Preuve indépendante du changement de `GOLDEN`, `GOLDEN_BLOCK` et `GOLDEN_1A` : avec Mars remis à `B + w` (la règle d'avant la
+/// correction), les 26 corps massifs du monde à sous-systèmes retrouvent bit à bit leurs positions d'avant, mesurées sur le code
+/// d'avant. Mars est donc la seule cause du changement des corps massifs. Les masses-tests, elles, ne sont pas reproduites par
+/// cette voie : leurs états de départ viennent d'une propagation depuis des époques de référence où la dérivation relit les 26 corps
+/// (`massive_state_at`, qui appelle `initial_conditions` à chaque époque) et lit donc Mars comme le code corrigé, B ; seul un jeu de
+/// données d'avant (Mars à `B + w` à chaque époque) les redonnerait. Le test des masses-tests est
+/// `published_state_matches_the_per_object_reads` (lecture indépendante) et la stabilité d'ENF-08.
+#[test]
+fn the_old_mars_rule_reproduces_every_massive_object_from_before_the_correction() {
+    let scene = manual_world(true, true, true);
+    let view = scene.world.publication_view().expect("vue de publication");
+    let mut frame = empty_frame();
+    for (source, label) in [
+        (Source::World(&scene.world), "monde"),
+        (Source::View(&view), "vue"),
+    ] {
+        source.publish(T0_TDB_S + SAMPLE_S, &mut frame);
+        let got: Vec<String> = frame.objects.iter().map(object_probe).collect();
+        assert_eq!(got, BEFORE_MARS_OBJECTS, "{label}");
+    }
 }
 
 fn digest(frame: &FrameState) -> String {
@@ -172,6 +382,13 @@ fn published_state_on_the_e11_scene_is_the_d93_reference() {
     assert_golden(&full_world_of(true), GOLDEN_E11);
 }
 
+/// Lot 1d d'E1.2 : le monde à 26 corps d'un seul bloc redonne bit à bit les empreintes d'avant (`GOLDEN_BLOCK`, celles de
+/// `GOLDEN` au lot 1b) : le code de publication et celui du bloc n'ont pas bougé, seul le contenu du monde du produit change.
+#[test]
+fn published_state_of_the_single_block_world_is_the_lot_1b_reference() {
+    assert_golden(&full_world_block(), GOLDEN_BLOCK);
+}
+
 #[test]
 fn published_state_is_unchanged_by_d93() {
     assert_golden(&full_world(), GOLDEN);
@@ -180,7 +397,7 @@ fn published_state_is_unchanged_by_d93() {
 /// Lot 1b : preuve que le changement de `GOLDEN` est le terme zonal et rien d'autre.
 #[test]
 fn published_state_without_the_zonal_term_is_the_lot_1a_reference() {
-    assert_golden(&full_world_with(false, false), GOLDEN_1A);
+    assert_golden(&full_world_with(false, false, false), GOLDEN_1A);
 }
 
 fn assert_golden(scene: &Scene, golden: [&str; 2]) {

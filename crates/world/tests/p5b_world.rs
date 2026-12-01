@@ -171,7 +171,10 @@ fn t12_undo_and_rewind_of_a_removal_or_a_gm_restore_every_field() {
     // (118 `tidal-warning` de simulation) et Ganymède fusionne avec Callisto (`impact-perfect-merge`, hachage égal au monde
     // de référence) ; les identifiants des événements de simulation rejoués après les retours arrière (473) ne sont pas
     // ceux d'un monde neuf (25) et figurent dans les provenances : l'égalité objet par objet y est fausse sans que l'état
-    // diffère.
+    // diffère. Réévalué au lot 1d d'E1.2 avec les sous-systèmes (Jupiter, membre de son système, y est dissoute à `t_e` par
+    // l'expédient d'un événement sur un membre) : même échec, `assert_same` compare les journaux et l'écart est celui des
+    // identifiants d'événements de simulation, qui ne dépend pas de la structure de la région ; le cas reste donc sur la scène
+    // d'E1.1. Il relève de l'identité des événements de simulation rejoués (ADR-0023 point 4), pas des sous-systèmes.
     type Case = (
         &'static str,
         &'static str,

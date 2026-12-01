@@ -449,9 +449,51 @@ impl World {
         Ok(())
     }
 
+    /// `dissolve-subsystem` (natif, lot 1d) : coupe dure à l'instant de l'événement puis repli du système en un bloc, dans
+    /// chaque région N-corps qui le porte. Un snapshot « événement » est pris avant (retour arrière, CA-106).
+    fn process_dissolve(&mut self, envelope: &EventEnvelope) -> Result<Processed, WorldError> {
+        let planet = envelope
+            .payload
+            .get("system")
+            .and_then(serde_json::Value::as_u64)
+            .map(ObjectId);
+        let rank = planet.and_then(|p| self.systems.as_ref().and_then(|s| s.system_of_planet(p)));
+        let Some(rank) = rank else {
+            return Ok(Processed::Skipped(SkipReason::of(&invalid(
+                "dissolve-subsystem : système inconnu",
+            ))));
+        };
+        let before = Arc::new(self.capture());
+        self.snapshots.record_event_shared(Arc::clone(&before));
+        let mut dissolved = false;
+        // Seules les régions N-corps qui portent ce système vivant le dissolvent : une autre région N-corps (sans sous-systèmes,
+        // ou qui l'a déjà replié) n'a rien à faire et ne doit pas refuser l'événement (revue m1).
+        for engine in &mut self.engines {
+            if engine.propagator.fidelity() == pandora_model::Fidelity::NBody
+                && engine.propagator.has_live_subsystem(rank)
+            {
+                engine
+                    .propagator
+                    .dissolve_subsystem(envelope.epoch_tdb_s, rank)?;
+                dissolved = true;
+            }
+        }
+        if !dissolved {
+            self.restore_snapshot(&before)?;
+            return Ok(Processed::Skipped(SkipReason::of(&invalid(
+                "dissolve-subsystem : aucune région N-corps",
+            ))));
+        }
+        self.time_tdb_s = self.time_tdb_s.max(envelope.epoch_tdb_s);
+        Ok(Processed::Applied(None))
+    }
+
     fn process_event(&mut self, envelope: &EventEnvelope) -> Result<Processed, WorldError> {
         fn skip(e: &WorldError) -> Result<Processed, WorldError> {
             Ok(Processed::Skipped(SkipReason::of(e)))
+        }
+        if envelope.kind.0 == crate::world_contacts::DISSOLVE_KIND {
+            return self.process_dissolve(envelope);
         }
         let Some(registries) = self.registries.clone() else {
             return skip(&WorldError::EventsUnavailable);

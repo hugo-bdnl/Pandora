@@ -253,7 +253,7 @@ fn zonal_together_with_a_pb_config_is_refused() {
             r_ref_m: R_REF,
             j2: J2,
             j4: 0.0,
-            pole: PoleModel::JUPITER,
+            pole: PoleModel::JUPITER.to_iau_pole(),
             member_orbits: vec![],
             d_floor_m: 0.0,
             folded_quadrupole_m5_per_s2: 0.0,

@@ -34,10 +34,26 @@ use crate::constants::DEFAULT_EPS;
 use crate::forces::{ForceKernel, ForceModel};
 use crate::forces_zonal::ZonalField;
 use crate::fp_env;
-use crate::ias15_core::Core;
+use crate::ias15_core::{Core, ExtraForce};
 use crate::integrator::Integrator;
 use crate::state::{BodyState, SimError, State};
 use crate::step_polynomial::StepPolynomial;
+use crate::subsystem::BlockSystem;
+
+/// Figure propre et 1PN de la planète des systèmes dissous (lunes-et-aplatissement.md § 7) : la force supplémentaire d'un pas
+/// de l'état global qui contient des anciens membres. Le zonal des mêmes systèmes passe par le champ des corps aplatis.
+struct DissolvedForce<'a> {
+    systems: &'a [BlockSystem],
+}
+
+impl ExtraForce for DissolvedForce<'_> {
+    fn add(&self, _t_tdb_s: f64, gm: &[f64], pos: &[f64], vel: &[f64], acc: &mut [f64]) {
+        for s in self.systems {
+            s.model
+                .add_figure_and_1pn_terms(&s.members, gm, pos, vel, acc);
+        }
+    }
+}
 
 /// Configuration de l'intégrateur (le modèle de forces est donné à `reset`).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -116,6 +132,9 @@ pub struct Ias15 {
     pool: Option<Arc<rayon::ThreadPool>>,
     /// Corps aplatis (lot 1b d'E1.2), persistants d'un `reset` à l'autre : configuration de l'instance, comme `config`.
     zonal: Option<Arc<ZonalField>>,
+    /// Systèmes dissous (lot 1d d'E1.2) : figure et 1PN de la planète sur les anciens membres, persistants d'un `reset` à
+    /// l'autre comme `zonal`. Vide : chemin d'avant, bit à bit.
+    dissolved: Arc<Vec<BlockSystem>>,
 }
 
 /// Modèle de l'état de travail vide d'un intégrateur non initialisé.
@@ -192,7 +211,33 @@ impl Ias15 {
             core: Core::new(config.eps, UNINITIALISED_MODEL, 0, pool.clone()),
             pool,
             zonal: None,
+            dissolved: Arc::new(Vec::new()),
         })
+    }
+
+    /// Systèmes dissous de l'instance (figure et 1PN de la planète sur ses anciens membres) : appliqués à chaque pas suivant ;
+    /// à poser AVANT `reset` ou `restore`.
+    ///
+    /// # Errors
+    /// Système de moins de deux membres, ou avec plus de membres que de constantes de figure dans son modèle (indexage hors
+    /// tableau à chaque pas). Les indices dans l'état sont contrôlés par `reset` : cette méthode se pose AVANT lui, l'état
+    /// n'a alors pas encore la taille qu'il aura.
+    pub fn set_dissolved_systems(&mut self, systems: Vec<BlockSystem>) -> Result<(), SimError> {
+        let bad = systems
+            .iter()
+            .any(|s| s.members.len() < 2 || s.members.len() > s.model.figure_k_m2.len());
+        if bad {
+            return Err(SimError::Invalid(
+                "systèmes dissous : système sans lune, ou plus de membres que de constantes de figure".into(),
+            ));
+        }
+        self.dissolved = Arc::new(systems);
+        Ok(())
+    }
+
+    /// Systèmes dissous de l'instance.
+    pub fn dissolved_systems(&self) -> Arc<Vec<BlockSystem>> {
+        Arc::clone(&self.dissolved)
     }
 
     /// Configuration courante (l'`eps` d'un snapshot restauré, le cas échéant).
@@ -374,6 +419,15 @@ impl Integrator for Ias15 {
         if let Some(zonal) = &self.zonal {
             zonal.validate_for(n)?;
         }
+        if self
+            .dissolved
+            .iter()
+            .any(|s| s.members.iter().any(|&i| i >= n))
+        {
+            return Err(SimError::Invalid(
+                "systèmes dissous : membre hors de l'état".into(),
+            ));
+        }
         let mut core = Core::new(self.config.eps, forces, 3 * n, self.pool.clone());
         core.zonal.clone_from(&self.zonal);
         for (i, b) in initial.bodies.iter().enumerate() {
@@ -414,6 +468,9 @@ impl Integrator for Ias15 {
             .config
             .encounter_limiter
             .then(|| massive_encounter_limit_s(&core.pos, &core.vel, &core.gm, &self.radii_m));
+        let dissolved_force = (!self.dissolved.is_empty()).then(|| DissolvedForce {
+            systems: &self.dissolved,
+        });
         loop {
             let mut dt = core.dt_next;
             if let Some(limit_s) = encounter_limit_s {
@@ -427,7 +484,10 @@ impl Integrator for Ias15 {
                 // Couper en deux plutôt que laisser un dernier pas minuscule qui freinerait le pas suivant.
                 dt = 0.5 * remaining;
             }
-            let accepted = core.attempt(dt, exact_target)?;
+            let accepted = match &dissolved_force {
+                Some(force) => core.attempt_with(dt, exact_target, Some(force))?,
+                None => core.attempt(dt, exact_target)?,
+            };
             iterations += core.last_iterations;
             if accepted {
                 break;
@@ -513,6 +573,14 @@ impl Integrator for Ias15 {
 
     fn zonal(&self) -> Option<Arc<ZonalField>> {
         self.zonal_field()
+    }
+
+    fn set_dissolved(&mut self, systems: Vec<BlockSystem>) -> Result<(), SimError> {
+        self.set_dissolved_systems(systems)
+    }
+
+    fn dissolved(&self) -> Arc<Vec<BlockSystem>> {
+        self.dissolved_systems()
     }
 }
 

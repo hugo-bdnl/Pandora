@@ -127,7 +127,7 @@ class B0RegressionTests(unittest.TestCase):
         stored = {b["horizons_id"]: b["states"][0] for b in year["bodies"]}
         checked = 0
         for sys_ in moonspec.SYSTEMS:
-            if sys_.offset_only:
+            if sys_.barycentre_state:
                 continue
             raw = {**b0["systems"][sys_.barycentre]["members"], **b0["systems"][sys_.barycentre]["folded"]}
             series = {}
@@ -139,9 +139,7 @@ class B0RegressionTests(unittest.TestCase):
                 self.assertEqual(state, stored[hid], hid)
                 checked += 1
         self.assertEqual(checked, 17)
-        mars = next(r for r in b0["systems"]["4"]["members"]["499"]["rows"] if r["jd_tdb"] == 2461041.5) if "4" in b0["systems"] else None
-        if mars is not None:
-            self.assertEqual(mars["state_m"], stored["499"])
+        self.assertNotIn("499", stored, "Mars : aucun état stocké (état = barycentre 4)")
 
 
 class ManifestTests(unittest.TestCase):

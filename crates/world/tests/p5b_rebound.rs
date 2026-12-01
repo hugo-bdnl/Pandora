@@ -46,6 +46,7 @@ fn newton_world(fx: &Fixture) -> World {
         |build| {
             let b = pandora_world::world::RegionBuild {
                 zonal: None,
+                systems: None,
                 solar_1pn: false,
                 ..build.clone()
             };

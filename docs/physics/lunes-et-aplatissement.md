@@ -43,7 +43,7 @@ Deux constats nouveaux, mesurés sur l'oracle le 2026-11-23, changent le modèle
 | Neptune (899) | Triton | Naïade, Thalassa, Despina, Galatée, Larissa, Protée | Néréide (GM nul) |
 | Pluton (999) | Charon | aucune | Nix, Hydra, Kerberos, Styx |
 | Terre (399) | — (la Lune reste dans le global, ADR-0029) | — | — |
-| Mars (499) | — (D99, m1) | Phobos, Déimos (GM système DE440 au centre de Mars) | — |
+| Mars (499) | — (D99, m1) | Phobos, Déimos (GM système DE440 au centre de Mars ; état = DE441 du barycentre `4`, § 4.1) | — |
 
 **Règle « repliée / abandonnée »** : une lune omise dont l'orbite est **intérieure** à celle du membre le plus proche de la planète
 est repliée dans la planète (somme des GM, état au barycentre de la planète et de ces lunes) ; une lune omise **extérieure** est
@@ -206,6 +206,12 @@ Conséquences :
   (URA184, NEP098 ajustés sur **DE442**) s'écartent des barycentres DE441 de 1 141 à 2 346 km (Uranus) et 336 à 540 km (Neptune)
   entre 2026 et 2036 (mesure du 2026-11-23). Toujours `500@b` + barycentre DE441. Construction fausse mesurée : Pluton 195 km à
   + 1 an au lieu de 2,3 ; Neptune sans le reflet de Protée, 94 km par an.
+- **Mars** (aucun membre, Phobos et Déimos repliés) : la règle 1 donne `w_P' = (μ_Mars w_Mars + μ_Phobos w_Phobos + μ_Déimos w_Déimos)
+  / μ_P' = 0` (la planète effective EST le barycentre `4`), donc `ρ = 0` : l'état de Mars (499) est l'état DE441 de `4` lui-même,
+  sans addition ni état stocké (`TOL-31` bit à bit), GM `GM4`. Le vecteur `w_Mars` de Horizons (`499` depuis `500@4`) ne doit **pas**
+  être ajouté : c'est le reflet de Phobos et Déimos (0,10 à 0,21 m, 3,3 à 3,9 × 10⁻⁵ m s⁻¹ aux trois T0 du banc, mesure du 2026-12-01),
+  qui devient une erreur de vitesse permanente pour un point de GM `GM4` : 3,28 km à + 1 an (construction fausse du lot 1a, corrigée
+  au commit `4a006af` ; contre 1 km pour `TOL-01`). Écart résiduel de Mars au vrai centre de 499 : ce reflet (< 1 m), ignoré.
 
 ### 4.2 GM du barycentre : invariant d'ADR-0029 tenu
 
@@ -545,7 +551,10 @@ n'est pas déterministe au sens physique. Recommandation au PO :
   planète–lune. **Même loi de force qu'avant la bascule**, aux termes de marée près (qui deviennent les forces mutuelles exactes).
 - Puis reconstruction fraîche de l'IAS15 global (comme après un événement massif, P5b) et recalcul de `dt_max` (D61 sur le nouvel
   état global, qui contient alors les lunes : 4 j possible avec Io, coût accepté par D110).
-- `TOL-68` : la suite est bit-identique à une intégration d'un bloc démarrée du même état avec la même reconstruction.
+- `TOL-68` (a) : la suite est bit-identique à une intégration d'un bloc démarrée du même état avec la même reconstruction. (b) Contre
+  la référence indépendante B0-3 (`BlockIntegrator`) : même loi pour les membres sous `R_app` (écart ≤ 6 × 10⁻²⁰ m s⁻², arrondi),
+  mais le bloc B0-3 applique le zonal à toute distance alors que le global l'éteint au-delà de `1,25 R_app` (§ 5.2) ; s'y ajoute la
+  troncature d'IAS15 (deux suites de pas). Seuils et analyse : [tolérances, note TOL-68 (b)](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12).
 
 ## 8. Niveau `Analytic` d'un membre
 

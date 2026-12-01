@@ -201,9 +201,8 @@ fn q7_a_duplicated_massive_removal_is_one_removal() {
 
 #[test]
 fn q5_every_row_of_the_classification_table_and_the_mixed_event() {
-    // Scène d'E1.1 (14 corps) : la ligne `set-fidelity` `Analytic` de la table est ignorée à 26 corps
-    // (`world-fidelity-unbound-orbit`, Io n'est pas liée au primaire) ; l'analytique avec sous-systèmes relève du lot 1d.
-    let fx = Fixture::load_e11();
+    // 26 corps (lot 1d d'E1.2) : la ligne `set-fidelity` `Analytic` est acceptée (le primaire d'une lune est sa planète).
+    let fx = Fixture::load();
     let w = new_world(&fx, 2, default_policy());
     let tm = tm_ids(&w);
     let quantity = |value, unit| support::quantity(value, unit, support::SRC_EPHEMERIS);

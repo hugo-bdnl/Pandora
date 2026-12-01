@@ -14,18 +14,18 @@ class FixtureSubsystemsTests(unittest.TestCase):
         # 1976-01-01, 2026-01-01 (T0 de la scène de référence), 2076-12-30 (JD TDB).
         self.assertEqual(make_fixture_subsystems.EPOCHS_JD, [2442778.5, 2461041.5, 2479667.5])
 
-    def test_the_request_list_is_18_stored_bodies_17_folded_and_mars_direct(self) -> None:
+    def test_the_request_list_is_17_stored_bodies_17_folded_and_mars_has_none(self) -> None:
         requests = moonspec.all_requests()
-        self.assertEqual(len(requests), 35)
-        self.assertEqual(sum(1 for _, _, role in requests if role == "member"), 18)
+        self.assertEqual(len(requests), 34)
+        self.assertEqual(sum(1 for _, _, role in requests if role == "member"), 17)
         self.assertEqual(sum(1 for _, _, role in requests if role == "folded"), 17)
-        self.assertIn(("499", "500@4", "member"), requests)
+        self.assertNotIn(("499", "500@4", "member"), requests)  # Mars : état = barycentre 4
         self.assertTrue(all(centre != "500@0" for _, centre, _ in requests))
 
     def test_the_committed_fixture_has_every_request_at_every_epoch(self) -> None:
         text = FIXTURE.read_text(encoding="utf-8")
         sources = [line.split(",") for line in text.splitlines() if line.startswith("source,")]
-        expected = {(c, centre) for c, centre, _ in moonspec.all_requests()} | {("499", "500@0")}
+        expected = {(c, centre) for c, centre, _ in moonspec.all_requests()} | {("499", "500@4"), ("499", "500@0")}
         self.assertEqual({(s[1], s[2]) for s in sources}, expected)
         rows = [line.split(",") for line in text.splitlines() if line and line[0] not in "#s"]
         self.assertEqual(len(rows), len(expected) * 3)

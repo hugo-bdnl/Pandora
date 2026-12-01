@@ -266,10 +266,9 @@ fn massive_event_clock(fx: &Fixture, exactly_te: bool) {
 }
 
 /// Monde du produit (registres livrés : `set-fidelity` y est connu).
-/// Scène d'E1.1 (14 corps) : à 26 corps un changement de fidélité `Analytic` de la région solaire est ignoré
-/// (`world-fidelity-unbound-orbit`, Io n'est pas liée au primaire) ; le niveau analytique avec sous-systèmes relève du lot 1d.
+/// Les 26 corps (lot 1d d'E1.2) : le niveau analytique d'un membre est celui de § 8.
 fn real_world_for_host() -> World {
-    let fx = Fixture::load_e11();
+    let fx = Fixture::load();
     let build = SolarBuild {
         root: &fx.root,
         ds: &fx.ds,

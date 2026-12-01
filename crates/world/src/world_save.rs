@@ -327,7 +327,7 @@ impl World {
         let log = check_journal(h, &reg, known_message_keys)?;
         let statuses = statuses_of(h, known_message_keys)?;
         let store = store_of(h, &reg, build, &log, known_message_keys)?;
-        let (slots, oblate) = slots_of(file, &reg, build)?;
+        let (slots, oblate, systems) = slots_of(file, &reg, build)?;
         let mut world = World::from_restored_parts(
             reg.categories.clone(),
             store,
@@ -341,6 +341,9 @@ impl World {
         }
         let applied = h.applied.map(|k| EventKey::new(k.epoch_tdb_s, k.seq));
         world.oblate = oblate;
+        // Constantes des sous-systèmes (lot 1d d'E1.2) : journalisation d'une dissolution, restauration des snapshots, niveau
+        // analytique d'un membre. Sans elles un monde rechargé ignorerait la hiérarchie de sa propre région.
+        world.systems = systems;
         world.log = log;
         world.applied = applied;
         world.statuses = statuses;
@@ -403,6 +406,14 @@ fn check_journal(
         }
         if e.origin == EventOrigin::Simulation && applied.is_none_or(|a| EventKey::from(e) > a) {
             return Err(WorldError::SaveSimulationEvent(e.id));
+        }
+        // `dissolve-subsystem` (lot 1d d'E1.2) est natif du monde et absent des registres : conséquence de simulation seulement,
+        // jamais un événement d'utilisateur (le contrôle d'origine d'au-dessus ne couvre que ceux d'après `applied`).
+        if e.kind.0 == crate::world_contacts::DISSOLVE_KIND {
+            if e.origin != EventOrigin::Simulation {
+                return Err(pandora_events::EventError::UnknownKind(e.kind.clone()).into());
+            }
+            continue;
         }
         let t = reg
             .events
@@ -556,20 +567,28 @@ fn store_of(
     Ok(store)
 }
 
-/// Une région par section : décodage, `instantiate` (propagateur neuf, déjà restauré à l'instant du snapshot), contrôles
-/// de cohérence avec la région et ses objets.
+type Restored = (
+    Vec<RegionSlot>,
+    Arc<Vec<pandora_data::OblateBody>>,
+    Option<Arc<crate::solar_systems::SystemsContext>>,
+);
+
+/// Une région par section : décodage, `instantiate` (propagateur neuf, déjà restauré à l'instant du snapshot), contrôles de
+/// cohérence avec la région et ses objets ; puis les corps aplatis et les constantes des sous-systèmes du jeu de données.
 fn slots_of(
     file: &SaveFile,
     reg: &Registries,
     build: &SolarBuild<'_>,
-) -> Result<(Vec<RegionSlot>, Arc<Vec<pandora_data::OblateBody>>), WorldError> {
+) -> Result<Restored, WorldError> {
     let h = &file.header;
     // Corps aplatis du jeu de données : le fichier ne porte pas le champ zonal (formats : lot 1g), il est recomposé.
     let oblate = Arc::new(pandora_data::oblate::oblate_bodies(build.ds).map_err(WorldError::Data)?);
+    let systems = crate::solar_systems::systems_context(build.ds)?;
     let ctx = RebuildContext {
         oblate: Arc::clone(&oblate),
         local_ids: Vec::new(),
         shards: build.cfg.threads,
+        systems: systems.clone(),
         test_mass_categories: reg
             .categories
             .iter()
@@ -606,7 +625,7 @@ fn slots_of(
             locals: locals.clone(),
         });
     }
-    Ok((slots, oblate))
+    Ok((slots, oblate, systems))
 }
 
 /// Empreintes des fichiers de `data/` que la partie a lues et que ce build connaît (sources, corps, index du jeu) :

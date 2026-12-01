@@ -40,6 +40,82 @@ pub struct SystemModel {
 }
 
 impl SystemModel {
+    /// Le modèle du système réduit aux membres de rang `ranks` (la planète, rang 0, d'abord ; rangs strictement croissants) :
+    /// `figure_k_m2[m]` du modèle réduit est la constante du membre de rang `ranks[m]`. Un système dissous dont une lune a
+    /// été retirée applique ainsi à chaque lune restante SA constante de figure, quelle que soit sa position dans la liste
+    /// (revue du lot 1d, M2).
+    ///
+    /// # Errors
+    /// Rang absent du modèle, rangs non croissants ou sans la planète en tête.
+    pub fn restricted_to(&self, ranks: &[usize]) -> Result<Self, crate::SimError> {
+        let ordered = ranks.first() == Some(&0) && ranks.windows(2).all(|w| w[0] < w[1]);
+        let k = ranks
+            .iter()
+            .map(|&r| self.figure_k_m2.get(r).copied())
+            .collect::<Option<Vec<f64>>>();
+        match (ordered, k) {
+            (true, Some(figure_k_m2)) => Ok(Self {
+                figure_k_m2,
+                ..self.clone()
+            }),
+            _ => Err(crate::SimError::Invalid(format!(
+                "modèle de système : rangs de membres {ranks:?} invalides pour {} membres",
+                self.figure_k_m2.len()
+            ))),
+        }
+    }
+
+    /// Ajoute à `acc` la figure propre des lunes et le 1PN de la planète (§ 3.4, § 3.6), SANS le zonal : un système dissous
+    /// (§ 7) garde ces deux termes sur ses couples planète–lune, tandis que son zonal passe par le champ des corps aplatis du
+    /// global (`ZonalField`, rayon d'application `R_app`). Mêmes réactions et même ordre de sommation que
+    /// [`Self::add_internal_terms`] pour ces deux termes.
+    pub fn add_figure_and_1pn_terms(
+        &self,
+        idx: &[usize],
+        gm: &[f64],
+        pos: &[f64],
+        vel: &[f64],
+        acc: &mut [f64],
+    ) {
+        let p = 3 * idx[0];
+        let mu_eff = gm[idx[0]];
+        let planet_pos = [pos[p], pos[p + 1], pos[p + 2]];
+        let planet_vel = [vel[p], vel[p + 1], vel[p + 2]];
+        let mut reaction = [0.0_f64; 3];
+        for (m, &i) in idx.iter().enumerate().skip(1) {
+            let q = 3 * i;
+            let r = [
+                pos[q] - planet_pos[0],
+                pos[q + 1] - planet_pos[1],
+                pos[q + 2] - planet_pos[2],
+            ];
+            let mut a = [0.0_f64; 3];
+            let k = self.figure_k_m2[m];
+            if k != 0.0 {
+                a = figure_acceleration(r, self.mu_planet_alone_m3_per_s2, k);
+            }
+            if self.planet_1pn {
+                let v = [
+                    vel[q] - planet_vel[0],
+                    vel[q + 1] - planet_vel[1],
+                    vel[q + 2] - planet_vel[2],
+                ];
+                let d = planet_post_newtonian(r, v, mu_eff);
+                for c in 0..3 {
+                    a[c] += d[c];
+                }
+            }
+            let ratio = gm[i] / mu_eff;
+            for c in 0..3 {
+                acc[q + c] += a[c];
+                reaction[c] += ratio * a[c];
+            }
+        }
+        for c in 0..3 {
+            acc[p + c] -= reaction[c];
+        }
+    }
+
     /// Ajoute à `acc` les termes internes de ce système. `idx` : indices des membres dans les tableaux entrelacés,
     /// la planète en premier ; `pole` : pôle unitaire évalué au début du pas.
     pub fn add_internal_terms(
@@ -116,6 +192,20 @@ mod tests {
             pole: PoleModel::JUPITER.to_iau_pole(),
             figure_k_m2: vec![0.0, 5.0e9, 0.0],
             planet_1pn: true,
+        }
+    }
+
+    /// Revue du lot 1d, M2 : un modèle réduit aux rangs restants donne à chaque lune SA constante de figure.
+    #[test]
+    fn a_restricted_model_keeps_the_figure_constant_of_each_remaining_rank() {
+        let mut model = jovian();
+        model.figure_k_m2 = vec![0.0, 1.0e9, 2.0e9, 3.0e9];
+        let reduced = model.restricted_to(&[0, 1, 3]).expect("rangs valides");
+        assert_eq!(reduced.figure_k_m2, vec![0.0, 1.0e9, 3.0e9]);
+        let full = model.restricted_to(&[0, 1, 2, 3]).expect("tous les rangs");
+        assert_eq!(full, model, "tous les rangs : le même modèle, bit pour bit");
+        for bad in [&[1_usize, 2][..], &[0, 2, 1], &[0, 4], &[]] {
+            assert!(model.restricted_to(bad).is_err(), "{bad:?}");
         }
     }
 

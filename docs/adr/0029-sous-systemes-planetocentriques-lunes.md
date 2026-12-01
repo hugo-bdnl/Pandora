@@ -94,6 +94,11 @@ Couplage **en sens unique** : le global ne lit jamais un sous-système. Par tran
   massifs identique avec et sans masses-tests (EF-03).
 
 ### 4. Repli en intégration d'un bloc (dissolution)
+> **Précisé le 2026-12-01 ([Amendement 3](#amendement-3-2026-12-01-lot-1d--contacts-des-masses-tests-et-événement-massif-sur-un-membre), point B).**
+> Au lot 1d, un événement massif sur un membre passe par un expédient transitoire. Texte d'origine conservé.
+> **Précisé le 2026-12-01 ([Amendement 4](#amendement-4-2026-12-01-lot-1d--reformation-dun-système-à-la-naissance-dune-région-n-corps)).**
+> « Pas de reformation » vaut pour une région qui continue ; une région N-corps qui naît peut reformer un système.
+
 - **Granularité : le système entier.** À la rupture, le corps barycentre du global est remplacé par la planète (même
   indice), les lunes sont ajoutées en fin d'état massif dans l'ordre `(système, membre)` ; états absolus
   `r_B + ρ_i`, `v_B + v_i` à l'instant exact ; GM conservés. Pas de reformation d'un sous-système en E1.2 (seuls
@@ -120,6 +125,7 @@ Couplage **en sens unique** : le global ne lit jamais un sous-système. Par tran
 ### 5. Masses-tests (P-B) et D61
 > **Amendé le 2026-11-24 ([Amendement 2](#amendement-2-2026-11-24-d118-d119--modèle-des-masses-tests-près-des-systèmes)).**
 > Le choix par sous-pas, les valeurs de `R_PB` et les points ouverts ci-dessous sont remplacés. Texte d'origine conservé.
+> **Précisé le 2026-12-01 ([Amendement 3](#amendement-3-2026-12-01-lot-1d--contacts-des-masses-tests-et-événement-massif-sur-un-membre), point A)** : contacts des masses-tests avec les membres.
 
 - Une masse-test voit le barycentre d'un système si, au début de son sous-pas, elle en est à plus de `R_PB` du
   système ; sinon elle voit les membres (anneau du sous-système). Le choix est fait par sous-pas, sur l'état de début :
@@ -275,3 +281,85 @@ l'autre : 37 à 149 m à + 20 ans au rejeu de `TOL-53` après Soleil × 1,5 à �
      aux candidats de contact.
    - Recalcul des orbites figées après un événement.
    - Amendement daté d'ADR-0009 (ligne « Champ vu par une masse-test », qui décrit encore le choix par sous-pas).
+
+## Amendement 3 (2026-12-01, lot 1d) : contacts des masses-tests et événement massif sur un membre
+
+Le statut de l'ADR est inchangé. Ce bloc consigne deux décisions de l'orchestrateur, prises pendant le lot 1d d'E1.2
+([spec 004 § 6](../specs/004-e1.2-lunes-ombres-eclipses.md#6-lots-1-à-4)), sur des cas que le texte ne couvrait pas.
+Il traite le premier point « reste à faire » de l'Amendement 2, point 5.
+
+**A. Contacts des masses-tests dans la zone P-B (EF-24).** Avant le lot 1d, une masse-test dans un système retenu
+ignorait la sphère du barycentre mais ne voyait aucun membre comme candidat de contact : le tir visé sur Jupiter
+échouait. Implémentation : `b60313c`, `crates/sim/src/testmass/contact.rs` ; côté monde `nbody_subsystems.rs`,
+`nbody_contacts.rs`, `nbody_codec.rs`.
+
+1. **Appartenance.** Une masse-test est « dans » un système retenu si sa distance au barycentre est ≤ `R_out`
+   (1,25 `R_PB`, Amendement 2 point 1) et si le bit du système est posé dans `retention.mask`.
+2. **Candidats.** Dans ce cas, la sphère du barycentre est ignorée. Chaque membre (planète en tête, puis les lunes)
+   devient un candidat de contact « corps virtuel » :
+   - indice : `n_massive` + rang dans la liste plate des membres de `PbConfig::systems` (ordre des systèmes, puis des
+     orbites) ;
+   - position et vitesse : `r_B(t) + ρ(t)`, lues dans l'anneau global et dans l'anneau annexe du membre ;
+   - rayon et GM : ceux du membre.
+3. **Critère.** Contact si `|x − r_membre| ≤ R_membre + R_particule`, détecté au début du sous-pas ou au premier
+   franchissement vers l'intérieur, par le même mécanisme `first_crossing` que pour les corps massifs.
+4. **Pas.** Le limiteur reste `member_encounter_limit_s` (Amendement 2, point 2). Pas d'entrée de Roche sur les membres
+   au lot 1d.
+5. **Hors zone retenue, rien ne change** : le barycentre a le rayon de la planète et correspond au local de la planète.
+6. **Monde.** Un indice ≥ `n_massive` correspond à `Local::Member { system, member }`. Le codec accepte des corps
+   référencés jusqu'à `n` + nombre de membres vivants.
+7. **Limite.** La visée automatique (`frame: aimed`) sur une lune ne voit pas les membres : suivi pour 1e/1f.
+
+Justification : cohérence avec la règle P-B (§ 5, Amendement 2). Une masse-test proche d'un système voit les membres et
+non le barycentre ; elle a donc les mêmes membres comme candidats de contact.
+
+**B. Événement massif sur un membre au lot 1d : expédient transitoire.** Le système est d'abord dissous (repli en un
+bloc, § 4) à `t_e`, puis l'édition est appliquée au bloc. La dissolution n'est pas journalisée séparément. Le code porte
+le marqueur `// expédient lot 1d, à remplacer en 1e` (`crates/world/src/region/nbody.rs`). Le chemin définitif du § 4
+(« Événement utilisateur sur un membre » : coupe dure, barycentre recalculé, système conservé) relève des lots 1e et 1f
+(événements sur les lunes).
+
+**Conséquences.**
+- **Plus facile** : le tir visé sur Jupiter aboutit ; un contact avec une lune est attribué au bon local, avec le même
+  détecteur que pour les corps massifs.
+- **Limites connues, à lever en 1e/1f** :
+  - visée automatique sur un membre (`frame: aimed`) : les membres ne sont pas des cibles ;
+  - entrée de Roche sur les membres : non détectée, seul le contact au rayon l'est ;
+  - journalisation de la dissolution de l'expédient B : absente (confirmé en revue). Après un événement sur un membre,
+    le journal ne montre ni survenue `HierarchyBreak`, ni événement `dissolve-subsystem`, ni notification EF-45. Le
+    système reste dissous jusqu'à `Cancel`, `Rewind` ou la reformation de l'[Amendement 4](#amendement-4-2026-12-01-lot-1d--reformation-dun-système-à-la-naissance-dune-région-n-corps),
+    avec le coût du bloc (risque 2 ci-dessus) ;
+  - CA-134 (a), notification d'une lune rendue non liée par un événement : ne peut pas passer par ce chemin avant le
+    lot 1e, **reporté au lot 1e**. Pour le cas (b) (lune juste sous le seuil), l'expédient dissout le système pour rien,
+    avec le coût du bloc.
+- **Suivi** : retrait du marqueur et de l'expédient au lot 1e, vérifié en revue.
+
+## Amendement 4 (2026-12-01, lot 1d) : reformation d'un système à la naissance d'une région N-corps
+
+Le statut de l'ADR est inchangé. Décision de l'orchestrateur après la revue du lot 1d, sur un cas que le § 4 ne couvrait
+pas. Implémentation : `crates/world/src/world_fidelity.rs` (lignes 334 à 446 à la date de l'amendement).
+
+**Règle.**
+- **Une région qui continue ne reforme jamais un système** : le § 4 (« pas de reformation, seuls `Cancel` et `Rewind`
+  le rétablissent ») est inchangé pour elle.
+- **Seule une région qui naît** (passage Analytique ou Figé vers N-corps, ADR-0013) peut reformer un système dissous,
+  à trois conditions, toutes requises :
+  1. le système existe dans le jeu de données, et sa planète et toutes ses lunes sont présentes dans le magasin et massives ;
+  2. les GM et rayons du magasin (planète et lunes) égalent, bit à bit, ceux du jeu de données ;
+  3. aucun critère de rupture de hiérarchie n'est vrai à `t_e`, contrôlé par le même `first_break` que la région en
+     cours.
+
+  Sinon, les membres naissent en un bloc dans le global, comme après une dissolution.
+
+**Justification (revue).**
+- **Rejeu identique** : la reformation ne dépend que de l'état du magasin à `t_e` et du journal (D1 à D7).
+- **Le blocage par une édition de GM ou de rayon est nécessaire** : `build_subsystems` lit les GM de `SystemDef` et non
+  du magasin. Sans la condition 2, il annulerait une édition en silence.
+- **Hiérarchie cohérente** : le même critère `first_break` garantit qu'un système reformé ne serait pas dissous de
+  nouveau au premier pas.
+
+**Conséquences.**
+- Un système dissous par l'expédient de l'Amendement 3 (point B) peut se reformer après un aller-retour de fidélité,
+  si l'édition n'a changé ni GM ni rayon. Sinon il reste dissous.
+- La reformation n'a pas d'événement propre au journal : elle est décidée à la construction de la région
+  (`formed_systems`), donc recalculée au rejeu.

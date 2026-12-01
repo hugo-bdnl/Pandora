@@ -38,8 +38,8 @@
 
 use crate::det_math;
 use crate::forces::solar_post_newtonian_on_test_mass;
+use crate::iau_pole::IauPole;
 use crate::state::SimError;
-use crate::subsystem::PoleModel;
 use crate::subsystem::terms::zonal_acceleration;
 
 use super::dt_max::{
@@ -81,7 +81,7 @@ pub struct PbSystem {
     /// J2 et J4 vus par une masse-test (sans `Delta J_n` des repliées).
     pub j2: f64,
     pub j4: f64,
-    pub pole: PoleModel,
+    pub pole: IauPole,
     /// Orbites des membres, dans l'ordre de `member_gm_m3_per_s2` (la planète effective en tête : entrée ignorée).
     /// Vide : pas de plafond de pas intérieur ni de limiteur de rencontre des membres.
     pub member_orbits: Vec<MemberOrbit>,
@@ -408,7 +408,7 @@ pub(super) fn fill_poles(
         return Ok(());
     };
     for (s, sys) in pb.systems.iter().enumerate() {
-        table.poles[s] = sys.pole.at(ctx.grid_origin_tdb_s + t_start_rel_s);
+        table.poles[s] = sys.pole.direction_at(ctx.grid_origin_tdb_s + t_start_rel_s);
         if pb.quadrupole_far {
             table.quad[s] = quadrupole_tensor(ctx, s, sys, table.poles[s], t_start_rel_s)?;
         }
@@ -724,7 +724,7 @@ mod tests {
             r_ref_m: 7.1e7,
             j2: 0.0,
             j4: 0.0,
-            pole: PoleModel::JUPITER,
+            pole: PoleModel::JUPITER.to_iau_pole(),
             member_orbits: orbits,
             d_floor_m: 0.0,
             folded_quadrupole_m5_per_s2: 0.0,

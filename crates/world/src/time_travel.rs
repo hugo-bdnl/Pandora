@@ -157,6 +157,7 @@ impl World {
                 .collect(),
             oblate: Arc::clone(&self.oblate),
             local_ids: Vec::new(),
+            systems: self.systems.clone(),
         }
     }
 
@@ -181,7 +182,10 @@ impl World {
         let mut fresh = Vec::with_capacity(self.engines.len());
         for (rank, (engine, saved)) in self.engines.iter().zip(&snapshot.propagators).enumerate() {
             let rebuilt = match saved.fidelity() {
-                Some(level) if level != engine.propagator.fidelity() => {
+                Some(level)
+                    if level != engine.propagator.fidelity()
+                        || engine.propagator.needs_instance_for(saved.as_ref()) =>
+                {
                     let instance = saved.instantiate(&ctx)?;
                     if instance.fidelity() != level || snapshot.regions[rank].fidelity != level {
                         return Err(invalid(format!(

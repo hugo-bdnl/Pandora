@@ -285,7 +285,7 @@ km³ s⁻² (× 10⁹ pour m³ s⁻²). « Repliées » : GM ajouté à la plan�
 | Abandonnées de Pluton | 902 à 905 | 1,496 × 10⁻³ ; 2,008 × 10⁻³ ; 6,04 × 10⁻⁵ ; 4,05 × 10⁻⁵ | [PLU060] | — |
 | Système simulé Pluton `μ_S` | 9 | 975,4272615 (calcul) ; DE440 `GM9` = 975,5 | calcul | écart −7,5 × 10⁻⁵ |
 | Mars (affichage) | 499 | 42 828,37485735626 | [MAR099] | — |
-| Mars (dynamique) | 499 | `GM4` de DE440, 42 828,375816 (Phobos et Déimos repliés ; reflet < 1 m, m1) | [DE440] | — |
+| Mars (dynamique) | 499 | `GM4` de DE440, 42 828,375816 (Phobos et Déimos repliés ; état = DE441 du barycentre `4`, reflet < 1 m ignoré, m1) | [DE440] | — |
 
 Incertitudes des GM des planètes : **NON VÉRIFIÉES** (comme en E1.1).
 
@@ -451,7 +451,7 @@ Choix R1 : Mercure 199, Vénus 299, Terre 399, Lune 301 (corps) ; Mars 4, Jupite
 Pluton 9 (barycentres). Conséquence pour Pluton : sphère de collision et rendu centrés au barycentre, donc à
 ~2 100 km de la vraie position de Pluton (point ouvert P1 du [README](README.md#points-ouverts-décisions-à-présenter-pas-tranchées-ici)).
 En R1.1 (EF-04), chaque planète dont les lunes sont ajoutées repasse au corps (5 → 599, etc.). **E1.2 (D99, D100)** : Mars au corps
-499 (GM `GM4`), Jupiter, Saturne, Uranus, Neptune et Pluton au corps dans leur sous-système, le global portant le barycentre
+499 (GM `GM4`, état DE441 de `4` : le décalage centre–barycentre < 1 m est ignoré), Jupiter, Saturne, Uranus, Neptune et Pluton au corps dans leur sous-système, le global portant le barycentre
 ([§ Corps d'E1.2](#corps-de12--planètes-au-corps-lunes-aplatissement)).
 
 ## Ce que ces paramètres ignorent

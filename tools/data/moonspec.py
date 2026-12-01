@@ -48,7 +48,7 @@ class System:
     gm_key: str  # source des GM (clé de sources.json)
     mu_system_km3: Optional[str]  # « Système simulé » de constantes.md (contrôle de la somme)
     mu_system_tolerance: float  # écart relatif admis entre la somme calculée et la valeur du document
-    offset_only: bool = False  # Mars : un seul corps, vecteur depuis le barycentre sans recentrage
+    barycentre_state: bool = False  # Mars : Phobos et Deimos replies, l'etat de la planete effective est celui du barycentre (w_P' = 0, § 4.1) : rien n'est stocke
 
     @property
     def centre(self) -> str:
@@ -119,7 +119,8 @@ SYSTEMS: tuple[System, ...] = (
         "naif-plu060", "975.4272615", 1e-9,  # « 975,4272615 (calcul) » : 10 chiffres
     ),
     # Mars : GM dynamique `GM4` de DE440 lu dans header.440 (constantes.md : Phobos et Déimos repliés, reflet < 1 m) ;
-    # GM d'affichage [MAR099] ci-dessous. Le vecteur 499 depuis 500@4 s'ajoute à l'état DE441 de `4`.
+    # GM d'affichage [MAR099] ci-dessous. Phobos et Déimos sont repliés (lunes-et-aplatissement.md § 2) : l'état de la planète
+    # effective est celui du barycentre DE441 `4` (§ 4.1, `w_P' = 0`), sans le vecteur 499 de Horizons (reflet de Phobos).
     System("4", "Mars", _planet("499", "Mars", 5, "42828.37485735626"), (), (), (), "naif-mar099", None, 0.0, True),
 )
 
@@ -179,7 +180,8 @@ def all_requests() -> list[tuple[str, str, str]]:
     """(COMMAND, CENTER, rôle) dans l'ordre d'extraction : par système, planète, membres, puis repliées."""
     out = []
     for system in SYSTEMS:
-        out.append((system.planet.horizons_id, system.centre, "member"))
+        if not system.barycentre_state:  # Mars : l'etat est celui du barycentre DE441, aucune requete 500@4
+            out.append((system.planet.horizons_id, system.centre, "member"))
         out += [(m.horizons_id, system.centre, "member") for m in system.members]
         out += [(f.horizons_id, system.centre, "folded") for f in system.folded]
     return out

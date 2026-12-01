@@ -175,6 +175,7 @@ fn conic_build(e0: f64, massive_companion: bool) -> RegionBuild {
     };
     RegionBuild {
         zonal: None,
+        systems: None,
         t0_tdb_s: 0.0,
         grid_epoch_tdb_s: 0.0,
         primary: Some(ObjectId(0)),

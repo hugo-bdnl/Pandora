@@ -79,6 +79,75 @@ pub(super) struct EncounterScan {
     pub contact_body: Option<usize>,
 }
 
+/// Contacts avec les MEMBRES d'un système (lot 1d d'E1.2, EF-24, règle P-B). Un indice de corps `j >= ctx.gm_m3_per_s2.len()`
+/// est un corps VIRTUEL : le membre `j - n` de la liste plate des membres des systèmes de `ctx.pb` (systèmes dans l'ordre de
+/// `PbConfig::systems`, membres dans l'ordre de leurs orbites, la planète en tête). Il n'existe que pour les contacts : sa
+/// position est `r_B(t) + rho(t)` (anneau annexe), son rayon celui de son orbite, son GM celui du membre.
+fn member_slot(ctx: &StepContext, j: usize) -> Option<(usize, usize)> {
+    let mut k = j.checked_sub(ctx.gm_m3_per_s2.len())?;
+    for (s, sys) in ctx.pb?.systems.iter().enumerate() {
+        let m = sys.member_orbits.len();
+        if k < m {
+            return Some((s, k));
+        }
+        k -= m;
+    }
+    None
+}
+
+/// GM du corps `j` (réel ou virtuel).
+fn body_gm(ctx: &StepContext, j: usize) -> f64 {
+    match member_slot(ctx, j) {
+        Some((s, m)) => ctx
+            .pb
+            .and_then(|pb| pb.systems.get(s))
+            .map_or(0.0, |sys| sys.member_gm_m3_per_s2[m]),
+        None => ctx.gm_m3_per_s2[j],
+    }
+}
+
+/// Rayon du corps `j` (réel ou virtuel).
+fn body_radius(ctx: &StepContext, j: usize) -> f64 {
+    match member_slot(ctx, j) {
+        Some((s, m)) => ctx
+            .pb
+            .and_then(|pb| pb.systems.get(s))
+            .map_or(0.0, |sys| sys.member_orbits[m].radius_m),
+        None => ctx.radius_m[j],
+    }
+}
+
+/// Position du membre `m` du système `s` à `t_rel_s` : `r_B + rho`.
+fn member_position(
+    ctx: &StepContext,
+    t_rel_s: f64,
+    s: usize,
+    m: usize,
+) -> Result<[f64; 3], SimError> {
+    let sys = ctx
+        .pb
+        .and_then(|pb| pb.systems.get(s))
+        .ok_or_else(|| SimError::Invalid("P-B : système absent".into()))?;
+    let index = ctx.ring.index_at_rel(t_rel_s, ctx.grid_origin_tdb_s)?;
+    let entry = ctx
+        .ring
+        .entry(index)
+        .ok_or_else(|| SimError::Invalid("anneau : entrée absente".into()))?;
+    let h = PolynomialRing::h_in(entry, t_rel_s, ctx.grid_origin_tdb_s);
+    let b = eval_body_position_q(entry, h.min(1.0), sys.barycentre);
+    let ring = ctx
+        .ring
+        .attached(s)
+        .ok_or_else(|| SimError::Invalid("P-B : anneau annexe absent".into()))?;
+    let sub_index = ring.index_at_rel(t_rel_s, ctx.grid_origin_tdb_s)?;
+    let sub = ring
+        .entry(sub_index)
+        .ok_or_else(|| SimError::Invalid("P-B : entrée annexe absente".into()))?;
+    let hs = PolynomialRing::h_in(sub, t_rel_s, ctx.grid_origin_tdb_s);
+    let rho = eval_body_position_q(sub, hs.min(1.0), m);
+    Ok(std::array::from_fn(|c| b[c] + rho[c]))
+}
+
 /// Corps candidat au contact pour le sous-pas qui commence : son état à cet instant (déjà lu par l'inspection, relu
 /// par la détection sans second accès à l'anneau).
 #[derive(Debug, Clone, Copy)]
@@ -226,6 +295,45 @@ pub(super) fn scan_encounters(
             scan.contact_body = Some(j);
         }
     }
+    // Membres des systèmes retenus : candidats de contact (corps virtuels). Leur limiteur de pas est celui de
+    // `member_encounter_limit_s` ci-dessous, pas celui des corps du global.
+    if retained.mask != 0
+        && let Some(pb) = ctx.pb
+    {
+        let mut virtual_index = ctx.gm_m3_per_s2.len();
+        for (s, sys) in pb.systems.iter().enumerate() {
+            let count = sys.member_orbits.len();
+            if (retained.mask >> s) & 1 == 1 {
+                let (b, bv) = eval_body_q(entry, h, sys.barycentre);
+                let ring = ctx
+                    .ring
+                    .attached(s)
+                    .ok_or_else(|| SimError::Invalid("P-B : anneau annexe absent".into()))?;
+                let index = ring.index_at_rel(t_rel_s, ctx.grid_origin_tdb_s)?;
+                let sub = ring
+                    .entry(index)
+                    .ok_or_else(|| SimError::Invalid("P-B : entrée annexe absente".into()))?;
+                let hs = PolynomialRing::h_in(sub, t_rel_s, ctx.grid_origin_tdb_s);
+                for (m, orbit) in sys.member_orbits.iter().enumerate() {
+                    let (rho, drho) = eval_body_q(sub, hs, m);
+                    let pos: [f64; 3] = std::array::from_fn(|c| b[c] + rho[c]);
+                    let vel: [f64; 3] = std::array::from_fn(|c| bv[c] + drho[c]);
+                    candidates.push(Candidate {
+                        body: virtual_index + m,
+                        position_m: pos,
+                        velocity_m_per_s: vel,
+                    });
+                    let touching_m = orbit.radius_m + p.props.radius_m;
+                    if scan.contact_body.is_none()
+                        && squared_distance(p, pos) <= touching_m * touching_m
+                    {
+                        scan.contact_body = Some(virtual_index + m);
+                    }
+                }
+            }
+            virtual_index += count;
+        }
+    }
     if retained.mask != 0 {
         scan.limit_s = scan.limit_s.min(super::pb::member_encounter_limit_s(
             ctx,
@@ -249,6 +357,9 @@ pub(super) struct FoundContact {
 
 /// Position du corps massif `body` à l'instant relatif `t_rel_s` (polynôme qui le contient).
 fn body_position(ctx: &StepContext, t_rel_s: f64, body: usize) -> Result<[f64; 3], SimError> {
+    if let Some((s, m)) = member_slot(ctx, body) {
+        return member_position(ctx, t_rel_s, s, m);
+    }
     let index = ctx.ring.index_at_rel(t_rel_s, ctx.grid_origin_tdb_s)?;
     let entry = ctx
         .ring
@@ -318,11 +429,11 @@ fn body_contact(
     c: &Candidate,
     from_rel_s: f64,
 ) -> Result<Option<FoundContact>, SimError> {
-    let r_sum = ctx.radius_m[c.body] + own.radius_m;
+    let r_sum = body_radius(ctx, c.body) + own.radius_m;
     if !(r_sum > 0.0) {
         return Ok(None);
     }
-    let mu_sum = ctx.gm_m3_per_s2[c.body] + own.gm_m3_per_s2;
+    let mu_sum = body_gm(ctx, c.body) + own.gm_m3_per_s2;
     first_crossing(ctx, rec, x_end_m, c, (r_sum, mu_sum), from_rel_s)
 }
 
@@ -471,6 +582,10 @@ pub(super) fn detect_tidal_entries_from(
         return Ok(());
     }
     for c in candidates {
+        // Pas d'entrée de Roche sur un membre (virtuel) au lot 1d.
+        if c.body >= ctx.gm_m3_per_s2.len() {
+            continue;
+        }
         let Some(limit) = roche_limit_m(ctx, c.body, own) else {
             continue;
         };

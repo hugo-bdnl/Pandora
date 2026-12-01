@@ -53,10 +53,11 @@ fn the_real_subsystem_files_load_and_are_consistent() {
     for year in [1976, 2000, 2024, 2026, 2076] {
         let y =
             load_subsystem_year(&root, year, &sources).unwrap_or_else(|e| panic!("{year} : {e:?}"));
-        assert_eq!(y.bodies.len(), 18, "{year}");
+        // 17 corps stockés : Mars (499) n'a aucun état stocké, il est à l'état DE441 de son barycentre.
+        assert_eq!(y.bodies.len(), 17, "{year}");
         assert_eq!(y.systems.len(), 6, "{year}");
         let ids: Vec<&str> = y.bodies.iter().map(|b| b.horizons_id.as_str()).collect();
-        for b in &bodies.bodies {
+        for b in bodies.bodies.iter().filter(|b| b.horizons_id != "499") {
             assert!(
                 ids.contains(&b.horizons_id.as_str()),
                 "{} absent de {year}",
@@ -77,7 +78,7 @@ fn momentum_of_the_stored_rho_vanishes_in_each_centroid_system() {
     let (sources, _) = pandora_data::sources::load_sources(&root).expect("sources");
     let bodies = load_subsystem_bodies(&root, &sources).expect("subsystems.json");
     let y = load_subsystem_year(&root, 2026, &sources).expect("2026");
-    for h in y.systems.iter().filter(|s| !s.offset_from_centre) {
+    for h in y.systems.iter().filter(|s| !s.barycentre_state) {
         let rec = bodies
             .systems
             .iter()

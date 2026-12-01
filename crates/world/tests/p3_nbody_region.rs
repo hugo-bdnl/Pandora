@@ -241,6 +241,7 @@ fn build_of(init: &InitialConditions) -> RegionBuild {
     };
     RegionBuild {
         zonal: None,
+        systems: None,
         t0_tdb_s: init.t0_tdb_s,
         grid_epoch_tdb_s: init.grid_epoch_tdb_s,
         primary: Some(init.objects[0].0.id),

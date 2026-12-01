@@ -29,3 +29,4 @@
 - [CA-99 review closure](project_ca99_review_closure.md) — 2026-11-25 f70b3b6: Callisto 2037 events, PS77 limb darkening, Mercury/Venus J2, a_f frozen, contact S
 - [E1.2 1b J2 review](project_e12_1b_j2_review.md) — 2026-11-28 Horizons EOBL J2 (Apophis), Giorgini T8 18 887 km, Apophis direct 19 317/indirect 24 690 km, TOL-48 changed
 - [E1.2 1c TOL-79](project_e12_1c_tol79.md) — 2026-11-28 TOL-79 tightened 1e-13/1e-13/1e-2 m; Io pole hypothesis, Miranda degraded, Oberon = B0
+- [E1.2 1d m3 + Mars](project_e12_1d_m3_mars.md) — 2026-12-01 TOL-68(b) = R_app cutoff + IAS15 truncation, 0.01/0.1/1/10 m; Mars=DE441 4 OK

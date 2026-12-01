@@ -22,12 +22,17 @@ use pandora_model::{
     DynamicsRole, Fidelity, MessageKey, ModelError, ObjectId, PropertyKey, StateVector, keys,
 };
 use pandora_sim::constants::DEFAULT_EPS;
+use pandora_sim::subsystem::hierarchy::first_break;
+use pandora_sim::subsystem::{HILL_FRACTION, HierarchyWatch};
 use pandora_sim::{BodyState, ForceKernel, ForceModel, Ias15, Ias15Config, test_mass_dt_max_s};
 
 use crate::error::{FidelityRefusal, WorldError};
 use crate::event_status::SkipReason;
 use crate::region::nbody::default_step_params;
-use crate::region::{AnalyticRegion, FrozenRegion, NBodyRegion, RegionPropagator, invalid};
+use crate::region::{
+    AnalyticGroup, AnalyticRegion, FrozenRegion, NBodyRegion, RegionPropagator, invalid,
+};
+use crate::solar_systems::{SystemBuild, SystemsBuild, SystemsContext};
 use crate::world::{RegionBody, RegionBuild, World};
 use crate::world_events::Processed;
 use crate::world_massive::warning;
@@ -45,14 +50,33 @@ fn refused(refusal: FidelityRefusal) -> WorldError {
     WorldError::FidelityRefused(refusal)
 }
 
-/// Premier orbiteur (hors primaire) dont l'orbite autour du primaire n'est pas liée : énergie spécifique du mouvement
-/// relatif `v^2 / 2 - mu / r >= 0` avec `mu = GM_primaire + GM_objet` (même `mu` que la région analytique).
+/// Énergie spécifique `v^2 / 2 - mu / r` du mouvement relatif `(position, vitesse)` de GM `mu`.
+fn relative_energy(position_m: [f64; 3], velocity_m_per_s: [f64; 3], mu: f64) -> f64 {
+    let (mut r2, mut v2) = (0.0_f64, 0.0_f64);
+    for k in 0..3 {
+        r2 += position_m[k] * position_m[k];
+        v2 += velocity_m_per_s[k] * velocity_m_per_s[k];
+    }
+    0.5 * v2 - mu / r2.sqrt()
+}
+
+fn minus(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+/// Premier orbiteur (hors primaire) dont l'orbite n'est pas liée : énergie spécifique du mouvement relatif
+/// `v^2 / 2 - mu / r >= 0`, avec `mu = GM_parent + GM_objet` (même `mu` que la région analytique). Le parent est le primaire,
+/// sauf pour un système de `groups` (lot 1d d'E1.2, `lunes-et-aplatissement.md` § 8) : une lune a sa planète pour parent, et
+/// la planète est jugée par le barycentre de son système (GM `GM_primaire + mu_S`).
 fn first_unbound(
     primary: usize,
     bodies: &[RegionBody],
     states: &[StateVector],
+    groups: &[AnalyticGroup],
 ) -> Option<ObjectId> {
     let (p_state, p_gm) = (states.get(primary)?, bodies.get(primary)?.gm_m3_per_s2);
+    let gm: Vec<f64> = bodies.iter().map(|b| b.gm_m3_per_s2).collect();
+    let bound = |energy: f64| matches!(energy.partial_cmp(&0.0), Some(std::cmp::Ordering::Less));
     bodies
         .iter()
         .zip(states)
@@ -61,18 +85,34 @@ fn first_unbound(
             if i == primary {
                 return None;
             }
-            let (mut r2, mut v2) = (0.0_f64, 0.0_f64);
-            for k in 0..3 {
-                let (dr, dv) = (
-                    s.position_m[k] - p_state.position_m[k],
-                    s.velocity_m_per_s[k] - p_state.velocity_m_per_s[k],
-                );
-                r2 += dr * dr;
-                v2 += dv * dv;
-            }
-            let energy = 0.5 * v2 - (p_gm + b.gm_m3_per_s2) / r2.sqrt();
+            let energy = match groups
+                .iter()
+                .find(|g| g.planet == i || g.moons.contains(&i))
+            {
+                Some(g) if g.planet != i => {
+                    let planet = &states[g.planet];
+                    relative_energy(
+                        minus(s.position_m, planet.position_m),
+                        minus(s.velocity_m_per_s, planet.velocity_m_per_s),
+                        gm[g.planet] + b.gm_m3_per_s2,
+                    )
+                }
+                Some(g) => {
+                    let (centre, mu_s) = crate::region::analytic_group_barycentre(&gm, states, g);
+                    relative_energy(
+                        minus(centre.position_m, p_state.position_m),
+                        minus(centre.velocity_m_per_s, p_state.velocity_m_per_s),
+                        p_gm + mu_s,
+                    )
+                }
+                None => relative_energy(
+                    minus(s.position_m, p_state.position_m),
+                    minus(s.velocity_m_per_s, p_state.velocity_m_per_s),
+                    p_gm + b.gm_m3_per_s2,
+                ),
+            };
             // Seule une énergie strictement négative est liée ; une énergie non finie est refusée aussi.
-            (!matches!(energy.partial_cmp(&0.0), Some(std::cmp::Ordering::Less))).then_some(b.id)
+            (!bound(energy)).then_some(b.id)
         })
 }
 
@@ -169,11 +209,35 @@ impl World {
             .ok_or_else(|| invalid("région : primaire absent de ses objets"))
     }
 
+    /// Les systèmes planète + lunes de `bodies` (indices locaux), d'après les constantes des sous-systèmes du monde
+    /// (`self.systems`, lot 1d d'E1.2) : la planète et au moins une lune, toutes massives. Une lune retirée n'y figure plus ;
+    /// sans planète, ses lunes restent des orbiteurs du primaire. Sans constantes (scène d'E1.1, un seul bloc) : aucun.
+    fn analytic_groups(&self, bodies: &[RegionBody]) -> Vec<AnalyticGroup> {
+        let Some(context) = &self.systems else {
+            return Vec::new();
+        };
+        let massive = |id: ObjectId| {
+            bodies
+                .iter()
+                .position(|b| b.id == id && b.role == DynamicsRole::Massive)
+        };
+        context
+            .defs
+            .iter()
+            .filter_map(|def| {
+                let planet = massive(def.planet)?;
+                let moons: Vec<usize> = def.members.iter().filter_map(|m| massive(*m)).collect();
+                (!moons.is_empty()).then_some(AnalyticGroup { planet, moons })
+            })
+            .collect()
+    }
+
     fn check_toward_analytic(&self, rank: usize, t_e: f64) -> Result<(), WorldError> {
         let primary = self.analytic_primary(rank)?;
         let states = self.read_region_states(rank, t_e)?;
         let bodies = self.region_bodies(rank, &states)?;
-        match first_unbound(primary, &bodies, &states) {
+        let groups = self.analytic_groups(&bodies);
+        match first_unbound(primary, &bodies, &states, &groups) {
             Some(object) => Err(refused(FidelityRefusal::UnboundOrbit(object))),
             None => Ok(()),
         }
@@ -252,12 +316,134 @@ impl World {
     ) -> Result<Box<dyn RegionPropagator>, WorldError> {
         let primary = self.analytic_primary(rank)?;
         // Sur l'état exact (la vérification d'avant écriture a lu la sortie dense) : un cas limite est refusé ici.
-        if let Some(object) = first_unbound(primary, bodies, states) {
+        let groups = self.analytic_groups(bodies);
+        if let Some(object) = first_unbound(primary, bodies, states, &groups) {
             return Err(refused(FidelityRefusal::UnboundOrbit(object)));
         }
         let gm = bodies.iter().map(|b| b.gm_m3_per_s2).collect();
-        let region = AnalyticRegion::with_masses(t_e, primary, gm, states.to_vec())?;
+        let region = AnalyticRegion::with_groups(t_e, primary, gm, states.to_vec(), &groups)?;
         Ok(Box::new(region.readable_from(t_e)))
+    }
+
+    /// Les systèmes à reformer dans une région N-corps née d'un changement de niveau (lot 1d d'E1.2, ADR-0029 § 4 : « pas de
+    /// reformation d'un sous-système » vaut pour la dissolution d'une région qui continue ; un propagateur neuf repart des états
+    /// absolus). Un système est formé si : ses constantes sont celles du magasin (GM et rayons de la planète et des lunes, sinon
+    /// un événement les a changés et le système resterait inexact), tous ses membres sont massifs et présents, et aucun critère
+    /// de rupture (`Unbound`, `HillExit`, `Intrusion`) n'est vrai à `t_e`. Les autres restent dans le bloc du global. `None`
+    /// sans constantes de sous-système (scène d'E1.1, un seul bloc) ou sans système formé.
+    fn formed_systems(&self, bodies: &[RegionBody]) -> Option<Arc<SystemsBuild>> {
+        let context = Arc::clone(self.systems.as_ref()?);
+        let find = |id: ObjectId| {
+            bodies
+                .iter()
+                .find(|b| b.id == id && b.role == DynamicsRole::Massive)
+        };
+        let mut candidates: Vec<SystemBuild> = Vec::new();
+        for (rank, def) in context.defs.iter().enumerate() {
+            let Some(planet) = find(def.planet) else {
+                continue;
+            };
+            let moons: Option<Vec<&RegionBody>> = def.members.iter().map(|m| find(*m)).collect();
+            let Some(moons) = moons else { continue };
+            let same = planet.gm_m3_per_s2.to_bits() == def.mu_planet_effective_m3_per_s2.to_bits()
+                && planet.radius_m.to_bits() == def.planet_radius_m.to_bits()
+                && moons.iter().enumerate().all(|(k, m)| {
+                    m.gm_m3_per_s2.to_bits() == def.member_gm_m3_per_s2[k].to_bits()
+                        && m.radius_m.to_bits() == def.member_radius_m[k].to_bits()
+                });
+            if !same {
+                continue;
+            }
+            let gm: Vec<f64> = std::iter::once(planet.gm_m3_per_s2)
+                .chain(moons.iter().map(|m| m.gm_m3_per_s2))
+                .collect();
+            let states: Vec<StateVector> = std::iter::once(planet.state)
+                .chain(moons.iter().map(|m| m.state))
+                .collect();
+            let layout = AnalyticGroup {
+                planet: 0,
+                moons: (1..gm.len()).collect(),
+            };
+            let (centre, mu_s) = crate::region::analytic_group_barycentre(&gm, &states, &layout);
+            candidates.push(SystemBuild {
+                system: rank,
+                barycentre: centre,
+                gm_m3_per_s2: mu_s,
+                rho: states
+                    .iter()
+                    .map(|s| StateVector {
+                        position_m: minus(s.position_m, centre.position_m),
+                        velocity_m_per_s: minus(s.velocity_m_per_s, centre.velocity_m_per_s),
+                    })
+                    .collect(),
+            });
+        }
+        let kept = self.hierarchy_holds(&context, bodies, &candidates);
+        (!kept.is_empty()).then(|| {
+            Arc::new(SystemsBuild {
+                context,
+                systems: kept,
+            })
+        })
+    }
+
+    /// Ceux des `candidates` dont aucune rupture de hiérarchie n'est vraie à l'état de `bodies` (mêmes critères et même code que
+    /// la surveillance d'un sous-système : `sim::subsystem::hierarchy::first_break`, global = non-membres et barycentres).
+    fn hierarchy_holds(
+        &self,
+        context: &SystemsContext,
+        bodies: &[RegionBody],
+        candidates: &[SystemBuild],
+    ) -> Vec<SystemBuild> {
+        let mut global_pos: Vec<f64> = Vec::new();
+        let mut global_gm: Vec<f64> = Vec::new();
+        let mut barycentre_index: Vec<(usize, usize)> = Vec::new();
+        for b in bodies.iter().filter(|b| b.role == DynamicsRole::Massive) {
+            let candidate = context.member_of(b.id).and_then(|(rank, member)| {
+                candidates
+                    .iter()
+                    .find(|c| c.system == rank)
+                    .map(|c| (c, member))
+            });
+            match candidate {
+                Some((_, member)) if member > 0 => {}
+                Some((c, _)) => {
+                    barycentre_index.push((c.system, global_gm.len()));
+                    global_pos.extend_from_slice(&c.barycentre.position_m);
+                    global_gm.push(c.gm_m3_per_s2);
+                }
+                None => {
+                    global_pos.extend_from_slice(&b.state.position_m);
+                    global_gm.push(b.gm_m3_per_s2);
+                }
+            }
+        }
+        // Le primaire de la région (indice local 0, massif et hors système) est le Soleil du critère de Hill.
+        let sun = bodies
+            .first()
+            .filter(|b| b.role == DynamicsRole::Massive && context.member_of(b.id).is_none())
+            .map(|_| 0);
+        let watch = HierarchyWatch {
+            hill_fraction: HILL_FRACTION,
+            sun,
+        };
+        candidates
+            .iter()
+            .filter(|c| {
+                let def = &context.defs[c.system];
+                let gm: Vec<f64> = std::iter::once(def.mu_planet_effective_m3_per_s2)
+                    .chain(def.member_gm_m3_per_s2.iter().copied())
+                    .collect();
+                let pos: Vec<f64> = c.rho.iter().flat_map(|s| s.position_m).collect();
+                let vel: Vec<f64> = c.rho.iter().flat_map(|s| s.velocity_m_per_s).collect();
+                let index = barycentre_index
+                    .iter()
+                    .find(|(rank, _)| *rank == c.system)
+                    .map_or(0, |(_, i)| *i);
+                first_break(&watch, &gm, &pos, &vel, &global_pos, &global_gm, index).is_none()
+            })
+            .cloned()
+            .collect()
     }
 
     /// Région N-corps née à `t_e` : `t0 = t_g = t_e`, rôles et GM du magasin, prédicteurs neufs, `dt_max` des
@@ -270,21 +456,16 @@ impl World {
         bodies: Vec<RegionBody>,
     ) -> Result<Box<dyn RegionPropagator>, WorldError> {
         let primary = self.regions[rank].primary;
-        let massive: Vec<BodyState> = bodies
-            .iter()
-            .filter(|b| b.role == DynamicsRole::Massive)
-            .map(|b| BodyState {
-                position_m: b.state.position_m,
-                velocity_m_per_s: b.state.velocity_m_per_s,
-                gm_m3_per_s2: b.gm_m3_per_s2,
-                radius_m: b.radius_m,
-            })
-            .collect();
+        // Sous-systèmes (lot 1d d'E1.2) : les systèmes dont la hiérarchie tient à `t_e` sont reformés ; D61 est évaluée sur l'état
+        // GLOBAL (un barycentre à la place de la planète, sans lune, D110), comme à la construction de la région du produit.
+        let systems = self.formed_systems(&bodies);
+        let massive = global_massive(&bodies, systems.as_deref());
         let mut params = default_step_params(t_e, DEFAULT_EPS);
         params.dt_max_test_mass_s = test_mass_dt_max_s(&massive, primary.map(|_| 0));
         let zonal = crate::zonal::zonal_field_for(&bodies, &self.oblate)?;
         let build = RegionBuild {
             zonal,
+            systems,
             t0_tdb_s: t_e,
             grid_epoch_tdb_s: t_e,
             primary,
@@ -309,6 +490,40 @@ impl World {
         let region = NBodyRegion::new(&build, integrator, forces, params, self.cfg.threads)?;
         Ok(Box::new(region))
     }
+}
+
+/// Les corps massifs du GLOBAL d'une région à construire : sans sous-système, les corps massifs de `bodies` ; avec, la planète
+/// d'un système formé est remplacée par son barycentre (GM `mu_S`, rayon de la planète) et ses lunes n'y sont pas.
+fn global_massive(bodies: &[RegionBody], systems: Option<&SystemsBuild>) -> Vec<BodyState> {
+    let formed = |id: ObjectId| {
+        systems.and_then(|s| {
+            s.context.member_of(id).and_then(|(rank, member)| {
+                s.systems
+                    .iter()
+                    .find(|b| b.system == rank)
+                    .map(|b| (b, member))
+            })
+        })
+    };
+    bodies
+        .iter()
+        .filter(|b| b.role == DynamicsRole::Massive)
+        .filter_map(|b| match formed(b.id) {
+            Some((_, member)) if member > 0 => None,
+            Some((sb, _)) => Some(BodyState {
+                position_m: sb.barycentre.position_m,
+                velocity_m_per_s: sb.barycentre.velocity_m_per_s,
+                gm_m3_per_s2: sb.gm_m3_per_s2,
+                radius_m: b.radius_m,
+            }),
+            None => Some(BodyState {
+                position_m: b.state.position_m,
+                velocity_m_per_s: b.state.velocity_m_per_s,
+                gm_m3_per_s2: b.gm_m3_per_s2,
+                radius_m: b.radius_m,
+            }),
+        })
+        .collect()
 }
 
 /// Rapport de l'événement : vers l'analytique ou le figé, l'avertissement « non modélisé » (limites de

@@ -3,8 +3,9 @@
 //! est inchangé ; le passage à 26 corps chargés est le lot 1a). Les corps ajoutés (GM, rayons, zonaux, pôles) sont dans
 //! [`crate::subsystem_bodies`].
 //!
-//! Par corps stocké : états `rho` du recentrage de `lunes-et-aplatissement.md` § 4.1 (m, m/s, ICRF, TDB) ; Mars : vecteur `w`
-//! depuis `500@4` (`representation = offset_from_centre`), à ajouter à l'état DE441 de `4`. L'en-tête de chaque système
+//! Par corps stocké : états `rho` du recentrage de `lunes-et-aplatissement.md` § 4.1 (m, m/s, ICRF, TDB) ; Mars : aucun état
+//! stocké (`representation = barycentre_state`) : Phobos et Déimos sont repliés, la planète effective est à l'état DE441 de `4`
+//! (`w_P' = 0`). L'en-tête de chaque système
 //! donne la planète, les membres stockés, les GM utilisés et les lunes repliées (non stockées).
 
 use pandora_model::{FileDigest, SourceId, SourceTable, StateVector};
@@ -98,8 +99,9 @@ pub struct SystemHeader {
     /// Planète effective et membres stockés (les seuls corps admis dans ce système).
     pub planet_horizons_id: String,
     pub member_horizons_ids: Vec<String>,
-    /// `true` : états `w` depuis le centre (Mars) ; `false` : états `rho` du centroïde.
-    pub offset_from_centre: bool,
+    /// `true` : aucun état stocké, la planète effective est à l'état DE441 du barycentre (Mars, `w_P' = 0`) ; `false` : états
+    /// `rho` du centroïde.
+    pub barycentre_state: bool,
     pub planet_gm_m3_per_s2: f64,
     pub planet_effective_gm_m3_per_s2: f64,
     pub system_gm_m3_per_s2: f64,
@@ -172,7 +174,7 @@ pub fn load_subsystem_year(
         .iter()
         .all(|g| g.is_finite() && *g > 0.0);
         let representation_ok =
-            s.representation == "centroid_rho" || s.representation == "offset_from_centre";
+            s.representation == "centroid_rho" || s.representation == "barycentre_state";
         if !gm_ok
             || !representation_ok
             || s.centre != format!("500@{}", s.barycentre_horizons_id)
@@ -200,7 +202,7 @@ pub fn load_subsystem_year(
             });
         }
         systems.push(SystemHeader {
-            offset_from_centre: s.representation == "offset_from_centre",
+            barycentre_state: s.representation == "barycentre_state",
             barycentre_horizons_id: s.barycentre_horizons_id,
             centre: s.centre,
             planet_horizons_id: s.planet_horizons_id,
@@ -279,7 +281,9 @@ pub fn load_subsystem_year(
         });
     }
     for s in &systems {
-        let declared = std::iter::once(&s.planet_horizons_id).chain(&s.member_horizons_ids);
+        // Une planète à l'état du barycentre (Mars) n'a aucun état stocké.
+        let stored_planet = (!s.barycentre_state).then_some(&s.planet_horizons_id);
+        let declared = stored_planet.into_iter().chain(&s.member_horizons_ids);
         for id in declared {
             if !bodies.iter().any(|b| &b.horizons_id == id) {
                 return bad(format!(
@@ -348,7 +352,7 @@ mod tests {
         assert_eq!(y.count, 366);
         assert_eq!(y.systems[0].folded[0].horizons_id, "505");
         assert_eq!(y.systems[0].member_horizons_ids, ["501"]);
-        assert!(!y.systems[0].offset_from_centre);
+        assert!(!y.systems[0].barycentre_state);
         assert_eq!(y.bodies[1].centre, "500@5");
         assert_eq!(y.bodies[1].centre_source, "jup365_merged");
         assert_eq!(y.bodies[1].states[0].velocity_m_per_s, [4.0, 5.0, 6.0]);

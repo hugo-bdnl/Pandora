@@ -390,7 +390,7 @@ pub fn build_system(src: &SystemSource, horizons: &Horizons) -> Result<SystemBui
         r_ref_m: src.r_ref_km * 1.0e3,
         j2: src.j2,
         j4: src.j4,
-        pole: src.pole,
+        pole: src.pole.to_iau_pole(),
         member_orbits,
         d_floor_m: src.d_floor_au * AU_M,
         folded_quadrupole_m5_per_s2: folded_quadrupole,
