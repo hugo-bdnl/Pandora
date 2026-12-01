@@ -395,7 +395,11 @@ fn a_radius_that_grows_into_a_neighbour_becomes_impacts_at_te() {
         let impacts: Vec<_> = w
             .event_log()
             .iter()
-            .filter(|x| x.origin == pandora_events::EventOrigin::Simulation)
+            // Hors `dissolve-subsystem` (lot 1d d'E1.2) : un Soleil de 10^33 kg défait des systèmes de lunes, ce n'est pas un impact.
+            .filter(|x| {
+                x.origin == pandora_events::EventOrigin::Simulation
+                    && x.kind.0 != "dissolve-subsystem"
+            })
             .collect();
         for x in &impacts {
             println!(

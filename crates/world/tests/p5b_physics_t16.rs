@@ -88,6 +88,7 @@ fn fresh_from(
     }
     let build = RegionBuild {
         zonal: None,
+        systems: None,
         t0_tdb_s: te_s,
         grid_epoch_tdb_s: te_s,
         primary: primary.map(|_| ObjectId(0)),

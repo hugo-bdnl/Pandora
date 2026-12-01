@@ -6,7 +6,11 @@
 //! - le primaire se déplace en ligne droite à la vitesse du **barycentre de la région** `Σ GMᵢ vᵢ / Σ GMᵢ` (calculée à
 //!   la construction), pas à sa vitesse instantanée, qui contient son mouvement de reflet : ce reflet est ignoré
 //!   (limite documentée) ;
-//! - orbites liées seulement (`sim::kepler`) : un état hyperbolique est refusé, jamais converti en silence.
+//! - orbites liées seulement (`sim::kepler`) : un état hyperbolique est refusé, jamais converti en silence ;
+//! - **systèmes planète + lunes** (lot 1d d'E1.2, ADR-0029 § 1, `lunes-et-aplatissement.md` § 8) : le primaire d'une lune est
+//!   sa planète, pas le Soleil. Le barycentre `B` du système suit sa conique autour du Soleil (GM `GM_☉ + mu_S`), chaque lune
+//!   sa conique planétocentrique (GM `mu_P' + mu_m`), et la planète `rho_P = - Somme (mu_m / mu_S) d_m` : `B` reste en
+//!   `r_B(t)` exactement (à l'arrondi). Ni J2, ni marée solaire, ni 1PN (limites à afficher « non modélisé »).
 //!
 //! Indices locaux : ceux du monde (un indice par objet de la région, dans l'ordre fourni). `AddObject` ajoute en fin ;
 //! `RemoveObject` décale les suivants comme `Vec::remove`. Tout changement (`SetState`, `SetProperty` de GM,
@@ -14,22 +18,29 @@
 //! objet est conservé, les éléments sont recalculés (saut <= TOL-41), erreur explicite et aucune modification si une
 //! orbite devient non liée.
 
-use std::any::Any;
 use std::sync::Arc;
 
 use pandora_events::Change;
 use pandora_model::{Fidelity, ModelId, StateVector, keys};
-use pandora_sim::codec::{ByteReader, put_bool, put_f64, put_f64s, put_u64, put_usize};
-use pandora_sim::{ConicElements, Contact, SimError, elements_from_state, state_from_elements};
+use pandora_sim::{ConicElements, Contact, elements_from_state, state_from_elements};
 
 use super::read_view::CopyView;
 use super::{
-    PropagatorSnapshot, RebuildContext, RegionPropagator, RegionReadView, check_advance,
-    check_finite_state, hash_f64, hash_state, hash_u64, invalid,
+    PropagatorSnapshot, RegionPropagator, RegionReadView, check_advance, check_finite_state,
+    hash_f64, hash_state, hash_u64, invalid,
 };
 use crate::error::WorldError;
 
 /// Identifiant de modèle publié dans `SelectedState::model` (badge « dérivé »).
+mod group;
+mod snapshot;
+
+pub use group::AnalyticGroup;
+pub(crate) use group::group_barycentre;
+use group::{GroupState, check_layout, group_mu, weighted_state};
+use snapshot::AnalyticSnapshot;
+pub(crate) use snapshot::{CODEC, CODEC_VERSION, decode_snapshot};
+
 pub const MODEL_ID: &str = "kepler-conic";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -41,6 +52,15 @@ enum Slot {
         epoch_tdb_s: f64,
     },
     Orbiter(ConicElements),
+    /// Planète d'un système (groupe `group`) : `r_B + rho_P`, sans éléments propres.
+    Planet {
+        group: usize,
+    },
+    /// Lune d'un système (groupe `group`) : conique planétocentrique de GM `mu_P' + mu_m`.
+    Moon {
+        group: usize,
+        elements: ConicElements,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -50,6 +70,8 @@ pub struct AnalyticRegion {
     /// GM de chaque objet local (m³/s²) ; celui du primaire est strictement positif.
     gm_m3_per_s2: Vec<f64>,
     slots: Vec<Slot>,
+    /// Systèmes planète + lunes (vide : aucune hiérarchie, bits d'avant le lot 1d d'E1.2).
+    groups: Vec<GroupState>,
     /// Instant avant lequel la région ne sait rien rendre (région née d'un changement de niveau à `t_e`, ADR-0013 :
     /// pas de lecture à rebours du nouveau modèle). Hors du hachage D7 ; fait partie de la valeur, donc du snapshot.
     readable_from_tdb_s: Option<f64>,
@@ -77,33 +99,71 @@ fn checked_gm(value: f64) -> Result<f64, WorldError> {
 }
 
 /// Nouveaux emplacements à partir des états absolus à l'instant `t` : primaire à `abs[primary]` avec la vitesse
-/// `drift_velocity`, orbiteurs en éléments relatifs de GM `GM_primaire + GM_objet`.
+/// `drift_velocity`, orbiteurs en éléments relatifs de GM `GM_primaire + GM_objet` ; pour chaque système de `layout`, le
+/// barycentre en conique autour du primaire (GM `GM_primaire + mu_S`) et chaque lune en conique planétocentrique
+/// (`mu_P' + mu_m`, éléments tirés de `r_m - r_P`).
 fn anchor(
     t_tdb_s: f64,
     primary: usize,
     gm: &[f64],
     abs: &[StateVector],
     drift_velocity: [f64; 3],
-) -> Result<Vec<Slot>, WorldError> {
+    layout: &[AnalyticGroup],
+) -> Result<(Vec<Slot>, Vec<GroupState>), WorldError> {
     let gm_primary = gm[primary];
     if !(gm_primary.is_finite() && gm_primary > 0.0) {
         return Err(invalid(
             "région analytique : GM du primaire non strictement positif",
         ));
     }
+    check_layout(primary, gm, layout)?;
     let primary_position = abs[primary].position_m;
+    let mut placed: Vec<Option<Slot>> = vec![None; abs.len()];
+    let mut groups = Vec::with_capacity(layout.len());
+    for (index, g) in layout.iter().enumerate() {
+        let mu_s = group_mu(gm, g);
+        let members: Vec<usize> = std::iter::once(g.planet)
+            .chain(g.moons.iter().copied())
+            .collect();
+        let b = weighted_state(gm, abs, &members, mu_s);
+        let barycentre = elements_from_state(
+            subtract(b.position_m, primary_position),
+            subtract(b.velocity_m_per_s, abs[primary].velocity_m_per_s),
+            gm_primary + mu_s,
+            t_tdb_s,
+        )
+        .map_err(sim_error)?;
+        placed[g.planet] = Some(Slot::Planet { group: index });
+        for m in &g.moons {
+            let elements = elements_from_state(
+                subtract(abs[*m].position_m, abs[g.planet].position_m),
+                subtract(abs[*m].velocity_m_per_s, abs[g.planet].velocity_m_per_s),
+                gm[g.planet] + gm[*m],
+                t_tdb_s,
+            )
+            .map_err(sim_error)?;
+            placed[*m] = Some(Slot::Moon {
+                group: index,
+                elements,
+            });
+        }
+        groups.push(GroupState {
+            layout: g.clone(),
+            barycentre,
+        });
+    }
     let mut slots = Vec::with_capacity(abs.len());
     for (i, s) in abs.iter().enumerate() {
-        slots.push(if i == primary {
-            Slot::Primary {
+        slots.push(match placed[i].take() {
+            Some(slot) => slot,
+            None if i == primary => Slot::Primary {
                 state: StateVector {
                     position_m: primary_position,
                     velocity_m_per_s: drift_velocity,
                 },
                 epoch_tdb_s: t_tdb_s,
-            }
-        } else {
-            Slot::Orbiter(
+            },
+            None => Slot::Orbiter(
                 elements_from_state(
                     subtract(s.position_m, primary_position),
                     subtract(s.velocity_m_per_s, abs[primary].velocity_m_per_s),
@@ -111,10 +171,10 @@ fn anchor(
                     t_tdb_s,
                 )
                 .map_err(sim_error)?,
-            )
+            ),
         });
     }
-    Ok(slots)
+    Ok((slots, groups))
 }
 
 impl AnalyticRegion {
@@ -142,6 +202,19 @@ impl AnalyticRegion {
         primary_local: usize,
         gm_m3_per_s2: Vec<f64>,
         states: Vec<StateVector>,
+    ) -> Result<Self, WorldError> {
+        Self::with_groups(t0_tdb_s, primary_local, gm_m3_per_s2, states, &[])
+    }
+
+    /// Comme [`Self::with_masses`], avec des systèmes planète + lunes (`groups`, indices locaux) : la conique d'une lune est
+    /// planétocentrique et celle du barycentre du système héliocentrique (voir le module). Erreur supplémentaire : structure
+    /// de système invalide (indice absent ou répété, planète sans GM, système sans lune).
+    pub fn with_groups(
+        t0_tdb_s: f64,
+        primary_local: usize,
+        gm_m3_per_s2: Vec<f64>,
+        states: Vec<StateVector>,
+        groups: &[AnalyticGroup],
     ) -> Result<Self, WorldError> {
         if !t0_tdb_s.is_finite() {
             return Err(WorldError::OutOfRange(t0_tdb_s));
@@ -171,12 +244,20 @@ impl AnalyticRegion {
             }
         }
         let drift = momentum.map(|p| p / total);
-        let slots = anchor(t0_tdb_s, primary_local, &gm_m3_per_s2, &states, drift)?;
+        let (slots, groups) = anchor(
+            t0_tdb_s,
+            primary_local,
+            &gm_m3_per_s2,
+            &states,
+            drift,
+            groups,
+        )?;
         Ok(Self {
             time_tdb_s: t0_tdb_s,
             primary: primary_local,
             gm_m3_per_s2,
             slots,
+            groups,
             readable_from_tdb_s: None,
         })
     }
@@ -199,7 +280,7 @@ impl AnalyticRegion {
                 }
             }
             // L'invariant « `slots[primary]` est `Primary` » est tenu par tous les constructeurs et `apply`.
-            Slot::Orbiter(_) => StateVector {
+            Slot::Orbiter(_) | Slot::Planet { .. } | Slot::Moon { .. } => StateVector {
                 position_m: [0.0; 3],
                 velocity_m_per_s: [0.0; 3],
             },
@@ -232,163 +313,150 @@ impl AnalyticRegion {
         gm: Vec<f64>,
         primary: usize,
         drift_velocity: [f64; 3],
+        layout: &[AnalyticGroup],
     ) -> Result<(), WorldError> {
-        let slots = anchor(self.time_tdb_s, primary, &gm, &abs, drift_velocity)?;
-        (self.slots, self.gm_m3_per_s2, self.primary) = (slots, gm, primary);
+        let (slots, groups) = anchor(self.time_tdb_s, primary, &gm, &abs, drift_velocity, layout)?;
+        (self.slots, self.groups, self.gm_m3_per_s2, self.primary) = (slots, groups, gm, primary);
         Ok(())
     }
 
     fn drift_velocity(&self) -> [f64; 3] {
         self.primary_state_at(self.time_tdb_s).velocity_m_per_s
     }
-}
 
-#[derive(Debug, Clone)]
-struct AnalyticSnapshot(AnalyticRegion);
-
-/// Codec ("analytic-region", VERSION 1) : `time_tdb_s` (`f64`), `primary` (`u64`), GM (effectif `u64`, puis les `f64`),
-/// emplacements (effectif `u64`, puis une étiquette `u64` : 0 primaire = `state` (6 `f64`) et `epoch_tdb_s`, 1 orbiteur =
-/// les 8 `f64` de `ConicElements`), `readable_from_tdb_s` (option : `u8`, puis `f64`).
-pub(crate) const CODEC: &str = "analytic-region";
-pub(crate) const CODEC_VERSION: u32 = 1;
-
-impl AnalyticSnapshot {
-    fn encode_into(&self, out: &mut Vec<u8>) {
-        let r = &self.0;
-        put_f64(out, r.time_tdb_s);
-        put_usize(out, r.primary);
-        put_usize(out, r.gm_m3_per_s2.len());
-        put_f64s(out, &r.gm_m3_per_s2);
-        put_usize(out, r.slots.len());
-        for slot in &r.slots {
-            match slot {
-                Slot::Primary { state, epoch_tdb_s } => {
-                    put_u64(out, 0);
-                    put_f64s(out, &state.position_m);
-                    put_f64s(out, &state.velocity_m_per_s);
-                    put_f64(out, *epoch_tdb_s);
-                }
-                Slot::Orbiter(e) => {
-                    put_u64(out, 1);
-                    put_f64s(
-                        out,
-                        &[
-                            e.a_m,
-                            e.e,
-                            e.i_rad,
-                            e.raan_rad,
-                            e.arg_periapsis_rad,
-                            e.mean_anomaly_at_epoch_rad,
-                            e.epoch_tdb_s,
-                            e.mu_m3_per_s2,
-                        ],
-                    );
-                }
-            }
-        }
-        put_bool(out, r.readable_from_tdb_s.is_some());
-        if let Some(t) = r.readable_from_tdb_s {
-            put_f64(out, t);
-        }
+    /// Les systèmes planète + lunes de la région (indices locaux).
+    #[must_use]
+    pub fn layout(&self) -> Vec<AnalyticGroup> {
+        self.groups.iter().map(|g| g.layout.clone()).collect()
     }
 
-    fn decode_from(r: &mut ByteReader<'_>) -> Result<Self, SimError> {
-        let time_tdb_s = r.f64("time_tdb_s")?;
-        let primary = r.index("primaire")?;
-        let n_gm = r.count(8, "GM")?;
-        let gm_m3_per_s2 = r.f64_vec(n_gm, "GM")?;
-        // Plus petit emplacement : le primaire, étiquette et 7 `f64` (l'orbiteur : étiquette et 8 `f64`).
-        let n_slots = r.count(8 + 7 * 8, "emplacements")?;
-        let mut slots = Vec::with_capacity(n_slots);
-        for _ in 0..n_slots {
-            slots.push(match r.u64("étiquette d'emplacement")? {
-                0 => Slot::Primary {
-                    state: StateVector {
-                        position_m: r.f64_array::<3>("primaire.position")?,
-                        velocity_m_per_s: r.f64_array::<3>("primaire.vitesse")?,
-                    },
-                    epoch_tdb_s: r.f64("primaire.epoch")?,
-                },
-                1 => {
-                    let v = r.f64_array::<8>("éléments")?;
-                    Slot::Orbiter(ConicElements {
-                        a_m: v[0],
-                        e: v[1],
-                        i_rad: v[2],
-                        raan_rad: v[3],
-                        arg_periapsis_rad: v[4],
-                        mean_anomaly_at_epoch_rad: v[5],
-                        epoch_tdb_s: v[6],
-                        mu_m3_per_s2: v[7],
-                    })
-                }
-                other => {
-                    return Err(SimError::Invalid(format!(
-                        "étiquette d'emplacement {other} inconnue"
-                    )));
-                }
+    /// État du barycentre du système `group` à `t_tdb_s` : le primaire en mouvement rectiligne plus la conique du barycentre.
+    ///
+    /// # Errors
+    /// Système absent, instant non lisible ou non fini, échec de la conique.
+    pub fn barycentre_state(&self, group: usize, t_tdb_s: f64) -> Result<StateVector, WorldError> {
+        self.check_readable(t_tdb_s)?;
+        self.barycentre_at(self.group(group)?, t_tdb_s)
+    }
+
+    fn group(&self, group: usize) -> Result<&GroupState, WorldError> {
+        self.groups
+            .get(group)
+            .ok_or_else(|| invalid(format!("région analytique : système {group} absent")))
+    }
+
+    fn check_readable(&self, t_tdb_s: f64) -> Result<(), WorldError> {
+        // Région née d'un changement de niveau : pas de lecture avant `t_e` (comme l'anneau d'une région N-corps).
+        if !t_tdb_s.is_finite() || self.readable_from_tdb_s.is_some_and(|from| t_tdb_s < from) {
+            return Err(WorldError::OutOfRange(t_tdb_s));
+        }
+        Ok(())
+    }
+
+    fn barycentre_at(&self, g: &GroupState, t_tdb_s: f64) -> Result<StateVector, WorldError> {
+        let primary = self.primary_state_at(t_tdb_s);
+        let (r, v) = state_from_elements(&g.barycentre, t_tdb_s).map_err(sim_error)?;
+        Ok(StateVector {
+            position_m: add(primary.position_m, r),
+            velocity_m_per_s: add(primary.velocity_m_per_s, v),
+        })
+    }
+
+    /// Positions et vitesses planétocentriques `d_m` des lunes du système, puis `rho_P = - Somme (mu_m / mu_S) d_m`
+    /// (lunes-et-aplatissement.md § 8), à `t_tdb_s`. Rend `(rho_P, d)` ; `d[k]` est la lune `layout.moons[k]`.
+    fn planetocentric(
+        &self,
+        g: &GroupState,
+        t_tdb_s: f64,
+    ) -> Result<(StateVector, Vec<StateVector>), WorldError> {
+        let mu_s = group_mu(&self.gm_m3_per_s2, &g.layout);
+        let mut rho_p = StateVector {
+            position_m: [0.0; 3],
+            velocity_m_per_s: [0.0; 3],
+        };
+        let mut d = Vec::with_capacity(g.layout.moons.len());
+        for m in &g.layout.moons {
+            let Slot::Moon { elements, .. } = self.slot(*m)? else {
+                return Err(invalid("région analytique : lune sans éléments"));
+            };
+            let (r, v) = state_from_elements(elements, t_tdb_s).map_err(sim_error)?;
+            let weight = self.gm_m3_per_s2[*m] / mu_s;
+            for k in 0..3 {
+                rho_p.position_m[k] -= weight * r[k];
+                rho_p.velocity_m_per_s[k] -= weight * v[k];
+            }
+            d.push(StateVector {
+                position_m: r,
+                velocity_m_per_s: v,
             });
         }
-        let readable_from_tdb_s = if r.bool("lisible depuis")? {
-            Some(r.f64("lisible depuis")?)
-        } else {
-            None
+        Ok((rho_p, d))
+    }
+
+    /// État absolu du membre `local` d'un système : `r_B + rho_P` (planète), `r_B + rho_P + d_m` (lune).
+    fn member_state(
+        &self,
+        group: usize,
+        local: usize,
+        t_tdb_s: f64,
+    ) -> Result<StateVector, WorldError> {
+        let g = self.group(group)?;
+        let b = self.barycentre_at(g, t_tdb_s)?;
+        let (rho_p, d) = self.planetocentric(g, t_tdb_s)?;
+        let planet = StateVector {
+            position_m: add(b.position_m, rho_p.position_m),
+            velocity_m_per_s: add(b.velocity_m_per_s, rho_p.velocity_m_per_s),
         };
-        let bad = |m: &str| Err(SimError::Invalid(format!("région analytique : {m}")));
-        if gm_m3_per_s2.len() != slots.len() || primary >= slots.len() {
-            return bad("GM, emplacements et primaire incohérents");
+        if local == g.layout.planet {
+            return Ok(planet);
         }
-        if gm_m3_per_s2.iter().any(|g| *g < 0.0) || gm_m3_per_s2[primary] <= 0.0 {
-            return bad("GM négatif ou primaire sans masse");
-        }
-        let consistent = slots
+        let k = g
+            .layout
+            .moons
             .iter()
-            .enumerate()
-            .all(|(i, s)| matches!(s, Slot::Primary { .. }) == (i == primary));
-        if !consistent {
-            return bad("un seul emplacement primaire, à l'indice du primaire");
-        }
-        Ok(Self(AnalyticRegion {
-            time_tdb_s,
-            primary,
-            gm_m3_per_s2,
-            slots,
-            readable_from_tdb_s,
-        }))
+            .position(|m| *m == local)
+            .ok_or_else(|| invalid("région analytique : lune absente de son système"))?;
+        Ok(StateVector {
+            position_m: add(planet.position_m, d[k].position_m),
+            velocity_m_per_s: add(planet.velocity_m_per_s, d[k].velocity_m_per_s),
+        })
+    }
+
+    /// Structure des systèmes après le retrait de l'objet local `removed` : un système dont la planète est retirée, ou qui n'a
+    /// plus de lune, disparaît (ses autres membres redeviennent des orbiteurs du primaire) ; les indices suivants reculent.
+    fn layout_without(&self, removed: usize) -> Vec<AnalyticGroup> {
+        let shift = |i: usize| if i > removed { i - 1 } else { i };
+        self.groups
+            .iter()
+            .filter_map(|g| {
+                let l = &g.layout;
+                let moons: Vec<usize> = l
+                    .moons
+                    .iter()
+                    .filter(|m| **m != removed)
+                    .map(|m| shift(*m))
+                    .collect();
+                (l.planet != removed && !moons.is_empty()).then(|| AnalyticGroup {
+                    planet: shift(l.planet),
+                    moons,
+                })
+            })
+            .collect()
     }
 }
 
-/// Décode un snapshot de région analytique (version déjà contrôlée par l'appelant).
-pub(crate) fn decode_snapshot(
-    r: &mut ByteReader<'_>,
-) -> Result<Box<dyn PropagatorSnapshot>, SimError> {
-    Ok(Box::new(AnalyticSnapshot::decode_from(r)?))
-}
-
-impl PropagatorSnapshot for AnalyticSnapshot {
-    fn codec(&self) -> Option<(&'static str, u32)> {
-        Some((CODEC, CODEC_VERSION))
-    }
-
-    fn encode(&self, out: &mut Vec<u8>) {
-        self.encode_into(out);
-    }
-
-    fn fidelity(&self) -> Option<Fidelity> {
-        Some(Fidelity::Analytic)
-    }
-
-    fn instantiate(&self, _ctx: &RebuildContext) -> Result<Box<dyn RegionPropagator>, WorldError> {
-        Ok(Box::new(self.0.clone()))
-    }
-
-    fn bytes(&self) -> usize {
-        std::mem::size_of::<AnalyticRegion>()
-            + self.0.slots.len() * (std::mem::size_of::<Slot>() + std::mem::size_of::<f64>())
-    }
-
-    fn as_any(&self) -> &dyn Any {
-        self
+fn hash_elements(h: &mut sha2::Sha256, el: &ConicElements) {
+    for v in [
+        el.a_m,
+        el.e,
+        el.i_rad,
+        el.raan_rad,
+        el.arg_periapsis_rad,
+        el.mean_anomaly_at_epoch_rad,
+        el.epoch_tdb_s,
+        el.mu_m3_per_s2,
+    ] {
+        hash_f64(h, v);
     }
 }
 
@@ -412,13 +480,13 @@ impl RegionPropagator for AnalyticRegion {
     }
 
     fn state(&self, local: usize, t_tdb_s: f64) -> Result<StateVector, WorldError> {
-        // Région née d'un changement de niveau : pas de lecture avant `t_e` (comme l'anneau d'une région N-corps).
-        if !t_tdb_s.is_finite() || self.readable_from_tdb_s.is_some_and(|from| t_tdb_s < from) {
-            return Err(WorldError::OutOfRange(t_tdb_s));
-        }
+        self.check_readable(t_tdb_s)?;
         let primary = self.primary_state_at(t_tdb_s);
         match self.slot(local)? {
             Slot::Primary { .. } => Ok(primary),
+            Slot::Planet { group } | Slot::Moon { group, .. } => {
+                self.member_state(*group, local, t_tdb_s)
+            }
             Slot::Orbiter(el) => {
                 let (r, v) = state_from_elements(el, t_tdb_s).map_err(sim_error)?;
                 Ok(StateVector {
@@ -439,6 +507,7 @@ impl RegionPropagator for AnalyticRegion {
         let mut gm = self.gm_m3_per_s2.clone();
         let mut primary = self.primary;
         let mut drift = self.drift_velocity();
+        let mut layout = self.layout();
         match change {
             Change::SetState { state, .. } => {
                 check_finite_state(state)?;
@@ -472,6 +541,7 @@ impl RegionPropagator for AnalyticRegion {
                         "région analytique : retrait du primaire non pris en charge",
                     ));
                 }
+                layout = self.layout_without(i);
                 abs.remove(i);
                 gm.remove(i);
                 if i < primary {
@@ -487,7 +557,7 @@ impl RegionPropagator for AnalyticRegion {
             }
             Change::SetFidelity { .. } => return Ok(()),
         }
-        self.reanchor(abs, gm, primary, drift)
+        self.reanchor(abs, gm, primary, drift, &layout)
     }
 
     fn primary_local(&self) -> Option<usize> {
@@ -528,6 +598,7 @@ impl RegionPropagator for AnalyticRegion {
         Some(Arc::new(CopyView {
             bytes: std::mem::size_of::<Self>()
                 + self.slots.len() * std::mem::size_of::<Slot>()
+                + self.groups.len() * std::mem::size_of::<GroupState>()
                 + self.gm_m3_per_s2.len() * std::mem::size_of::<f64>(),
             region: self.clone(),
         }))
@@ -550,20 +621,27 @@ impl RegionPropagator for AnalyticRegion {
                 }
                 Slot::Orbiter(el) => {
                     sha2::Digest::update(h, [1_u8]);
-                    for v in [
-                        el.a_m,
-                        el.e,
-                        el.i_rad,
-                        el.raan_rad,
-                        el.arg_periapsis_rad,
-                        el.mean_anomaly_at_epoch_rad,
-                        el.epoch_tdb_s,
-                        el.mu_m3_per_s2,
-                    ] {
-                        hash_f64(h, v);
-                    }
+                    hash_elements(h, el);
+                }
+                Slot::Planet { group } => {
+                    sha2::Digest::update(h, [2_u8]);
+                    hash_u64(h, *group as u64);
+                }
+                Slot::Moon { group, elements } => {
+                    sha2::Digest::update(h, [3_u8]);
+                    hash_u64(h, *group as u64);
+                    hash_elements(h, elements);
                 }
             }
+        }
+        // Systèmes : absents du hachage sans système (bits d'avant le lot 1d d'E1.2).
+        for g in &self.groups {
+            hash_u64(h, g.layout.planet as u64);
+            hash_u64(h, g.layout.moons.len() as u64);
+            for m in &g.layout.moons {
+                hash_u64(h, *m as u64);
+            }
+            hash_elements(h, &g.barycentre);
         }
     }
 }

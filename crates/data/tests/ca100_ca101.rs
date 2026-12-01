@@ -475,37 +475,42 @@ fn ca101_tol61_planet_and_moons_relative_to_the_barycentre_match_horizons() {
     }
 }
 
+/// Mars n'a pas de lune dans le simulateur : Phobos et Déimos sont repliés dans la planète effective (`lunes-et-aplatissement.md`
+/// § 2), dont l'état est celui du barycentre `4` (§ 4.1, `w_P' = 0`). L'état initial de Mars est donc l'état DE441 de `4`, bit à
+/// bit (`TOL-31`), SANS le vecteur `w` de Horizons : `w` porte le reflet de Phobos (7,65 h), qui deviendrait une erreur permanente
+/// de vitesse (revue du lot 1d : 3,28 km à + 1 an).
 #[test]
-fn ca101_mars_is_the_body_499_at_its_own_centre() {
+fn ca101_mars_starts_from_the_de441_state_of_its_barycentre() {
     let (root, ds) = real();
     let fx = fixture();
     for (jd, year) in T0_JD.iter().zip(T0_YEAR) {
         let init = conditions(&root, &ds, *jd);
         let json = year_json(year);
         let b4 = de441_state(&json, "4", t0_tdb_s(*jd));
-        let w = fx[&("499".to_owned(), "500@4".to_owned(), jd.to_bits())];
         let direct = fx[&("499".to_owned(), "500@0".to_owned(), jd.to_bits())];
         let (mars, state) = init.objects.iter().find(|(o, _)| o.name == "Mars").unwrap();
         assert_eq!(mars.horizons_id.as_deref(), Some("499"));
-        // TOL-31 : égalité f64 avec « barycentre DE441 + texte Horizons 500@4 × 1000 ».
+        // TOL-31 : égalité f64 avec l'état DE441 du barycentre 4 du fichier de l'année.
         for i in 0..3 {
-            assert_eq!(
-                state.position_m[i].to_bits(),
-                (b4.position_m[i] + w.position_m[i]).to_bits()
-            );
+            assert_eq!(state.position_m[i].to_bits(), b4.position_m[i].to_bits());
             assert_eq!(
                 state.velocity_m_per_s[i].to_bits(),
-                (b4.velocity_m_per_s[i] + w.velocity_m_per_s[i]).to_bits()
+                b4.velocity_m_per_s[i].to_bits()
             );
         }
-        // Contre le texte de Horizons `499` depuis `500@0` : même éphéméride, écart d'arrondi seul.
+        // Provenance : l'état DE441 du barycentre 4, rien d'ajouté.
+        assert!(matches!(
+            mars.state_provenance,
+            pandora_model::Provenance::Real { .. }
+        ));
+        assert!(mars.state_provenance.is_complete(&ds.sources));
+        // Contre le texte de Horizons `499` depuis `500@0` : l'écart est le reflet de Phobos et Déimos (position < 1 m, vitesse
+        // < 1e-4 m/s), seul terme que le simulateur ne porte pas.
         let gap = norm(sub(state.position_m, direct.position_m));
-        let rmax = direct.position_m.iter().fold(0.0f64, |m, c| m.max(c.abs()));
-        println!(
-            "Mars JD {jd} : |499(construit) - 499@0| = {gap:.3e} m = {:.2} ulp",
-            gap / ulp(rmax)
-        );
-        assert!(gap <= 8.0 * ulp(rmax), "Mars JD {jd} : {gap} m");
+        let gap_v = norm(sub(state.velocity_m_per_s, direct.velocity_m_per_s));
+        println!("Mars JD {jd} : |B4 - 499@0| = {gap:.3e} m, {gap_v:.3e} m/s");
+        assert!(gap < 1.0, "Mars JD {jd} : {gap} m");
+        assert!(gap_v < 1.0e-4, "Mars JD {jd} : {gap_v} m/s");
     }
 }
 
@@ -526,8 +531,9 @@ fn ca101_members_start_from_one_object_per_body_and_barycentre_gm_is_not_an_obje
         .filter(|(o, _)| matches!(o.state_provenance, Provenance::Derived { .. }))
         .map(|(o, _)| o.name.as_str())
         .collect();
-    assert_eq!(derived.len(), 18, "{derived:?}");
-    assert!(derived.contains(&"Mars") && derived.contains(&"Io") && !derived.contains(&"Earth"));
+    // Mars (499) est à l'état DE441 de son barycentre : `Real`, pas construit (Phobos et Déimos repliés, lot 1d).
+    assert_eq!(derived.len(), 17, "{derived:?}");
+    assert!(derived.contains(&"Io") && !derived.contains(&"Mars") && !derived.contains(&"Earth"));
 }
 
 /// Revue 1a (m3) : l'état d'un membre cite le barycentre `B` du système (`barycentre:<id>`, source `data/ephemeris/`)

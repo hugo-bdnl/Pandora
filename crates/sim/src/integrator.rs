@@ -11,6 +11,7 @@ use crate::forces_zonal::ZonalField;
 use crate::ias15::StepResult;
 use crate::state::{SimError, State};
 use crate::step_polynomial::StepPolynomial;
+use crate::subsystem::BlockSystem;
 
 /// Interface commune ENF-10 / CA-28.
 pub trait Integrator: Send {
@@ -50,6 +51,25 @@ pub trait Integrator: Send {
     /// Corps aplatis en vigueur (`None` par défaut).
     fn zonal(&self) -> Option<Arc<ZonalField>> {
         None
+    }
+    /// Systèmes dissous (lot 1d d'E1.2, lunes-et-aplatissement.md § 7) : figure propre et 1PN de la planète sur ses anciens
+    /// membres, à poser AVANT `reset` ou `restore`. Par défaut, un intégrateur qui ne porte pas ces termes refuse une liste non
+    /// vide (jamais d'abandon silencieux).
+    ///
+    /// # Errors
+    /// Intégrateur sans ces termes et liste non vide ; indice hors de l'état.
+    fn set_dissolved(&mut self, systems: Vec<BlockSystem>) -> Result<(), SimError> {
+        if systems.is_empty() {
+            Ok(())
+        } else {
+            Err(SimError::Invalid(
+                "cet intégrateur ne porte pas de système dissous".into(),
+            ))
+        }
+    }
+    /// Systèmes dissous en vigueur (vide par défaut).
+    fn dissolved(&self) -> Arc<Vec<BlockSystem>> {
+        Arc::new(Vec::new())
     }
 }
 

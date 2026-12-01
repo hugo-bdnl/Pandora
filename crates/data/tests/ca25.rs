@@ -135,12 +135,14 @@ fn tol31_initial_state_equals_the_json_to_the_bit() {
         let first = json["first_epoch_tdb_s"].as_f64().unwrap();
         let node = ((t0 - first) / DAY_S) as usize;
         assert_eq!(init.objects.len(), 26);
-        // 8 corps lus tels quels de la grille, plus les 6 barycentres de système (états de `init.systems`).
+        // 8 corps lus tels quels de la grille, Mars (état DE441 de son barycentre `4`, Phobos et Déimos repliés : lot 1d), plus les 6
+        // barycentres de système (états de `init.systems`).
         let mut checked = Vec::new();
         for (object, state) in &init.objects {
             let hid = object.horizons_id.as_deref().unwrap();
             if let Provenance::Real { .. } = object.state_provenance {
-                checked.push((object.name.clone(), hid.to_owned(), *state));
+                let json_id = if hid == "499" { "4" } else { hid };
+                checked.push((object.name.clone(), json_id.to_owned(), *state));
             }
         }
         for s in &init.systems {
@@ -150,7 +152,7 @@ fn tol31_initial_state_equals_the_json_to_the_bit() {
                 s.barycentre,
             ));
         }
-        assert_eq!(checked.len(), 14);
+        assert_eq!(checked.len(), 15);
         for (name, hid, state) in checked {
             let body = json["bodies"]
                 .as_array()

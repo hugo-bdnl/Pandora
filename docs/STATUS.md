@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-11-28 (lot 1c fusionné et poussé, lot 1d lancé)_
+_Mis à jour : 2026-12-01 (lot 1d vérifié et squashé, fusion en attente du go owner)_
 
 ## Phase
 
@@ -32,20 +32,20 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- **Lot 1d** sous-systèmes dans `world::region` (`physics-dev`) : hiérarchie, dissolution, codec et snapshot, masses-tests
-  P-B et D61 sur l'état global, niveau Analytique d'un membre ; CA-102 à CA-106, CA-109. Lancé le 2026-11-28.
+- **Lot 1d** sous-systèmes dans `world::region` : fini, vérifié (revue + 2e passe B1, astrophysicist, barrière 2208/2209
+  hors faux échec connu), squashé sur `feat/e1.2-1d`. Mars part de l'état DE441 du barycentre 4 (0,086 km à 1 an) ;
+  TOL-68 (b) propre (10 m à 1 an) ; ADR-0029 amendements 3 et 4. **Bloquant : go owner pour fusionner et pousser.**
 - Fusionnés et poussés : **1a** passage au corps (`6662c6e`) ; **1b** J2/J4 (`8cef880`) ; **1c** sous-systèmes niveau
-  `sim` (`85a8449`, 2026-11-28 ; CA-115, CA-105 volet sim, TOL-79 resserrée, 2,8 an/s à 1 fil au niveau sim). Tags
-  locaux `lot1a/1b/1c-avant-squash`.
+  `sim` (`85a8449`). Tags locaux `lot1a/1b/1c/1d-avant-squash`.
 
 ## Prochains lots
 
-- Lots 1e à 1g ; 2b (Saturne–anneaux)
-  et 2c à 2e en parallèle ; 3 (interface) ; 4 (recette).
+- Lots 1e à 1g ; 2b à 2e en parallèle ; 3 (interface) ; 4 (recette).
 
 ## En attente owner
 
-Rien.
+- Go de fusion et de push du lot 1d.
+- Plus tard : campagne de mesure officielle ENF-05 (débit à 26 corps), PC au repos.
 
 ## Suivis
 

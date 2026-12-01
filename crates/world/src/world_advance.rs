@@ -64,12 +64,25 @@ enum Advanced {
     Contact { rank: usize, contact: Contact },
     /// Entrées de Roche de l'instant le plus précoce, sans contact à cet instant ou avant ; les régions y sont.
     Tidal(Vec<TidalCandidate>),
+    /// Rupture de hiérarchie : le système se replie en un bloc à cet instant (ADR-0029 § 4) ; les régions y sont.
+    Hierarchy(HierarchyCandidate),
 }
 
 /// Survenue la plus précoce d'un balayage.
 enum Earliest {
     Contact(Candidate),
     Tidal(Vec<TidalCandidate>),
+    Hierarchy(HierarchyCandidate),
+}
+
+/// Une rupture de hiérarchie d'un sous-système de la région `rank` (lot 1d d'E1.2).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct HierarchyCandidate {
+    pub(crate) rank: usize,
+    pub(crate) t_tdb_s: f64,
+    /// Rang du système dans `SystemsContext::defs`.
+    pub(crate) system: usize,
+    pub(crate) motif: pandora_sim::subsystem::BreakMotif,
 }
 
 /// Résultat d'un balayage de toutes les régions.
@@ -209,6 +222,7 @@ impl World {
                     self.record_impact(rank, contact, &mut report)?;
                 }
                 Advanced::Tidal(entries) => self.record_tidal(&entries)?,
+                Advanced::Hierarchy(candidate) => self.record_hierarchy(&candidate)?,
             }
         }
     }
@@ -247,6 +261,11 @@ impl World {
                     self.ensure_backup(backup);
                     self.advance_all_to(entries[0].t_tdb_s)?;
                     return Ok(Advanced::Tidal(entries));
+                }
+                Some(Earliest::Hierarchy(candidate)) => {
+                    self.ensure_backup(backup);
+                    self.advance_all_to(candidate.t_tdb_s)?;
+                    return Ok(Advanced::Hierarchy(candidate));
                 }
                 Some(Earliest::Contact(candidate)) => candidate,
             };
@@ -363,6 +382,7 @@ impl World {
             .fold(scan_tdb_s, f64::min);
         let mut best: Option<Candidate> = None;
         let mut tidal: Vec<TidalCandidate> = Vec::new();
+        let mut breaks: Vec<HierarchyCandidate> = Vec::new();
         for (rank, scan) in scans.into_iter().enumerate() {
             for occurrence in scan.occurrences {
                 let t = occurrence.t_tdb_s();
@@ -388,6 +408,16 @@ impl World {
                             tidal.push(entry);
                         }
                     }
+                    Occurrence::HierarchyBreak {
+                        t_tdb_s,
+                        system,
+                        motif,
+                    } => breaks.push(HierarchyCandidate {
+                        rank,
+                        t_tdb_s,
+                        system,
+                        motif,
+                    }),
                 }
             }
         }
@@ -399,6 +429,24 @@ impl World {
             (_, Some(_)) => Some(Earliest::Tidal(tidal)),
             (Some(contact), None) => Some(Earliest::Contact(contact)),
             (None, None) => None,
+        };
+        // La rupture n'est retenue que si rien ne la précède strictement : contacts et entrées de Roche d'abord à instant
+        // égal (ADR-0029 § 4 : la dissolution est une coupe dure, elle vient après ce que l'instant contient déjà).
+        breaks.sort_by(|a, b| {
+            a.t_tdb_s
+                .total_cmp(&b.t_tdb_s)
+                .then(a.rank.cmp(&b.rank))
+                .then(a.system.cmp(&b.system))
+        });
+        let earliest = match (earliest, breaks.first().copied()) {
+            (None, Some(b)) => Some(Earliest::Hierarchy(b)),
+            (Some(Earliest::Contact(c)), Some(b)) if b.t_tdb_s < c.contact.t_tdb_s => {
+                Some(Earliest::Hierarchy(b))
+            }
+            (Some(Earliest::Tidal(t)), Some(b)) if b.t_tdb_s < t[0].t_tdb_s => {
+                Some(Earliest::Hierarchy(b))
+            }
+            (other, _) => other,
         };
         Ok(Scan {
             earliest,

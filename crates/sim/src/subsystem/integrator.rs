@@ -23,15 +23,18 @@
 //! l'intégrateur global ; tout ce qui sort (`state_at`, `hash_into`) est une copie ou un calcul.
 
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 use sha2::{Digest, Sha256};
 
 use crate::forces::{ForceKernel, ForceModel};
+use crate::ias15::Ias15Snapshot;
 use crate::ias15_core::{Core, ExtraForce};
 use crate::state::SimError;
-use crate::testmass::ring::{PolynomialRing, eval_body_q};
+use crate::testmass::ring::{PolynomialRing, eval_body_q, eval_positions_q};
 
+use super::hierarchy::{HierarchyBreak, HierarchyWatch, first_break};
 use super::model::SystemModel;
 use super::tide::{TideCache, TideField};
 
@@ -88,6 +91,43 @@ pub struct SubsystemSnapshot {
 }
 
 impl SubsystemSnapshot {
+    /// L'instantané sous la forme d'un [`Ias15Snapshot`] (mêmes champs, rayons nuls) : le codec de fichier est celui de
+    /// l'IAS15 (lot 1d, CA-105 : sauvegarde à travers les sous-systèmes).
+    pub fn to_ias15_snapshot(&self) -> Ias15Snapshot {
+        Ias15Snapshot {
+            core: self.core.clone(),
+            radii_m: vec![0.0; self.core.gm.len()],
+        }
+    }
+
+    /// Instantané d'un [`Ias15Snapshot`] décodé. Un sous-système a le noyau `Pairwise` sans 1PN solaire : tout autre modèle
+    /// est refusé (les forces propres viennent du modèle du système, jamais du fichier).
+    ///
+    /// # Errors
+    /// Modèle de forces d'un autre noyau, ou nombre de membres hors de `2..=8`.
+    pub fn from_ias15_snapshot(s: &Ias15Snapshot) -> Result<Self, SimError> {
+        let n = s.core.gm.len();
+        let model = s.core.model;
+        if !(2..=8).contains(&n)
+            || model.kernel != ForceKernel::Pairwise
+            || model.solar_1pn
+            || s.radii_m.len() != n
+        {
+            return Err(SimError::Invalid(
+                "sous-système : instantané d'un autre modèle que Pairwise sans 1PN solaire, ou de taille hors de 2 à 8"
+                    .into(),
+            ));
+        }
+        Ok(Self {
+            core: s.core.clone(),
+        })
+    }
+
+    /// Nombre de membres de l'instantané (planète comprise).
+    pub fn members(&self) -> usize {
+        self.core.gm.len()
+    }
+
     /// Instant exact de l'instantané, s TDB.
     pub fn time_tdb_s(&self) -> f64 {
         self.core.t_hi - self.core.t_lo
@@ -110,6 +150,15 @@ pub struct SubsystemIntegrator {
     keep_ring: bool,
     /// Tampon du cache de marée d'un pas (vidé au début de chaque pas).
     tide_cache: TideCache,
+    /// État de reprise de chaque pas : `(début du pas, état avant le pas)` (ADR-0009 règle 7 ; ADR-0029 § 4, snapshots).
+    /// Vide si `keep_resume` est faux. Mutation sur place : poussé en queue au début d'un pas, élagué en tête par
+    /// [`Self::drop_resume_before`], tronqué par [`Self::restore_resume_at`].
+    resume: VecDeque<(f64, Core)>,
+    keep_resume: bool,
+    /// Surveillance de la hiérarchie (lunes § 6) : réglage, première rupture constatée et tampon de lecture du global.
+    watch: Option<HierarchyWatch>,
+    broken: Option<HierarchyBreak>,
+    watch_buffer: Vec<f64>,
 }
 
 impl SubsystemIntegrator {
@@ -161,7 +210,81 @@ impl SubsystemIntegrator {
             ring: PolynomialRing::new(n),
             keep_ring,
             tide_cache: TideCache::new(),
+            resume: VecDeque::new(),
+            keep_resume: false,
+            watch: None,
+            broken: None,
+            watch_buffer: Vec::new(),
         })
+    }
+
+    /// Garde l'état de reprise de chaque pas (snapshots du monde, ADR-0029 § 4). Désactivé par défaut : un clone de
+    /// l'état par pas, que le banc B0 n'a pas à payer.
+    pub fn set_keep_resume(&mut self, on: bool) {
+        self.keep_resume = on;
+        if !on {
+            self.resume.clear();
+        }
+    }
+
+    /// Remplace l'indice du barycentre dans le global (un retrait de corps du global décale les indices).
+    pub fn set_barycentre(&mut self, barycentre: usize) {
+        self.barycentre = barycentre;
+    }
+
+    /// Début du plus ancien pas gardé pour la reprise (`None` : aucun).
+    pub fn oldest_resume_tdb_s(&self) -> Option<f64> {
+        self.resume.front().map(|(t, _)| *t)
+    }
+
+    /// Instantané d'avant le pas dont le début est le dernier `<= t_tdb_s` (le pas qui contient `t_tdb_s`), avec son début ;
+    /// l'état courant si `t_tdb_s` n'est pas avant l'instant courant (le prochain pas le contiendra).
+    pub fn resume_snapshot_at(&self, t_tdb_s: f64) -> Option<(f64, SubsystemSnapshot)> {
+        if t_tdb_s >= self.time_tdb_s() {
+            return Some((self.time_tdb_s(), self.snapshot()));
+        }
+        self.resume
+            .iter()
+            .rev()
+            .find(|(t, _)| *t <= t_tdb_s)
+            .map(|(t, core)| (*t, SubsystemSnapshot { core: core.clone() }))
+    }
+
+    /// Reprend l'état d'avant le pas qui contient `t_tdb_s` (le dernier début `<= t_tdb_s`) et retire de la liste de reprise
+    /// et de l'anneau tout ce qui est postérieur ; rend le début du pas. Sans effet si le sous-système n'est pas au-delà de
+    /// `t_tdb_s`.
+    ///
+    /// # Errors
+    /// `t_tdb_s` antérieur au plus ancien pas gardé (déjà élagué, ou reprise désactivée).
+    pub fn restore_resume_at(&mut self, t_tdb_s: f64) -> Result<f64, SimError> {
+        if t_tdb_s >= self.time_tdb_s() {
+            return Ok(self.time_tdb_s());
+        }
+        let index = self
+            .resume
+            .iter()
+            .rposition(|(t, _)| *t <= t_tdb_s)
+            .ok_or_else(|| {
+                SimError::Invalid(format!(
+                    "sous-système : aucun état de reprise au plus tard à {t_tdb_s} s TDB (élagué ou désactivé)"
+                ))
+            })?;
+        let (t_start, core) = {
+            let (t, core) = &self.resume[index];
+            (*t, core.clone())
+        };
+        self.resume.truncate(index);
+        self.core = core;
+        self.broken = None;
+        self.ring.truncate_from(t_start);
+        Ok(t_start)
+    }
+
+    /// Libère la liste de reprise de ce qui précède le pas qui contient `t_tdb_s` (celui-ci reste). Ne change aucun résultat.
+    pub fn drop_resume_before(&mut self, t_tdb_s: f64) {
+        while self.resume.len() > 1 && self.resume[1].0 <= t_tdb_s {
+            self.resume.pop_front();
+        }
     }
 
     /// Indice du barycentre dans le global.
@@ -241,6 +364,10 @@ impl SubsystemIntegrator {
             )));
         }
         let t_start = self.core.t_hi;
+        if self.keep_resume {
+            self.resume
+                .push_back((self.time_tdb_s(), self.core.clone()));
+        }
         let tide = TideField {
             barycentre: self.barycentre,
             ..*tide
@@ -283,7 +410,72 @@ impl SubsystemIntegrator {
             self.ring
                 .push(&self.core.poly, vec![[0.0; 3]; self.members()])?;
         }
+        if self.watch.is_some() && self.broken.is_none() {
+            self.check_hierarchy(&tide);
+        }
         Ok(())
+    }
+
+    /// Surveille la hiérarchie à la fin d'un pas accepté (lunes-et-aplatissement.md § 6) : la première rupture est gardée
+    /// (`broken`), les suivantes ignorées jusqu'à [`Self::clear_break`]. L'anneau du global ne couvre pas l'instant : rien n'est
+    /// évalué (le pas lui-même vient de le lire, cas défensif).
+    fn check_hierarchy(&mut self, tide: &TideField) {
+        let Some(watch) = self.watch else {
+            return;
+        };
+        let t = self.time_tdb_s();
+        let n_global = tide.ring.bodies();
+        let t_rel = t - tide.ring_origin_tdb_s;
+        let Ok(index) = tide.ring.index_at_rel(t_rel, tide.ring_origin_tdb_s) else {
+            return;
+        };
+        let Some(entry) = tide.ring.entry(index) else {
+            return;
+        };
+        if entry.poly.len() != 3 * n_global || tide.global_gm_m3_per_s2.len() != n_global {
+            return;
+        }
+        let h = PolynomialRing::h_in(entry, t_rel, tide.ring_origin_tdb_s);
+        self.watch_buffer.resize(3 * n_global, 0.0);
+        eval_positions_q(entry, h, &mut self.watch_buffer);
+        if let Some((motif, member)) = first_break(
+            &watch,
+            &self.core.gm,
+            &self.core.pos,
+            &self.core.vel,
+            &self.watch_buffer,
+            tide.global_gm_m3_per_s2,
+            self.barycentre,
+        ) {
+            self.broken = Some(HierarchyBreak {
+                t_tdb_s: t,
+                motif,
+                member,
+            });
+        }
+    }
+
+    /// Active (ou coupe, avec `None`) la surveillance de la hiérarchie. Efface une rupture déjà constatée.
+    pub fn set_hierarchy_watch(&mut self, watch: Option<HierarchyWatch>) {
+        self.watch = watch;
+        self.broken = None;
+    }
+
+    /// Première rupture de hiérarchie constatée depuis la dernière reprise ou le dernier effacement.
+    pub fn hierarchy_break(&self) -> Option<HierarchyBreak> {
+        self.broken
+    }
+
+    /// Efface la rupture constatée (la reprise d'un état antérieur à la rupture, ou son traitement).
+    pub fn clear_break(&mut self) {
+        self.broken = None;
+    }
+
+    /// Vide l'anneau et la liste de reprise (coupe dure : l'histoire d'avant n'est plus lue).
+    pub fn clear_history(&mut self) {
+        self.ring.clear();
+        self.resume.clear();
+        self.broken = None;
     }
 
     /// Coupe à un point de synchronisation (ADR-0029 § 2, étape 2) : des pas, le dernier raccourci, jusqu'à ce que
@@ -338,6 +530,8 @@ impl SubsystemIntegrator {
         }
         self.core = snapshot.core.clone();
         let t = self.time_tdb_s();
+        self.resume.retain(|(start, _)| *start < t);
+        self.broken = None;
         self.ring.truncate_from(t);
         // Un pas qui enjambe l'instant restauré n'existe plus non plus : l'anneau doit finir en `t` (à 1 ms près, comme
         // `PolynomialRing::push`) pour que le pas suivant s'y raccorde.
@@ -411,21 +605,7 @@ impl SubsystemIntegrator {
         if self.ring.is_empty() {
             return self.state_at(t_tdb_s);
         }
-        // Temps absolus (origine de recherche 0) et `h` depuis le début du pas : le résultat ne dépend ni de la
-        // première entrée gardée ni des purges (`drop_ring_before`) déjà faites.
-        let index = self.ring.index_at_rel(t_tdb_s, 0.0)?;
-        let entry = self
-            .ring
-            .entry(index)
-            .ok_or_else(|| SimError::Invalid("sous-système : entrée d'anneau absente".into()))?;
-        let h = (t_tdb_s - entry.poly.t0_tdb_s) / entry.poly.dt_s;
-        let (mut pos, mut vel) = (Vec::new(), Vec::new());
-        for i in 0..self.members() {
-            let (r, v) = eval_body_q(entry, h, i);
-            pos.push(r);
-            vel.push(v);
-        }
-        Ok((pos, vel))
+        ring_rho_at(&self.ring, self.members(), t_tdb_s)
     }
 
     /// États absolus des membres à `t_tdb_s` : `r_B(t) + rho_i(t)` et `v_B(t) + drho_i(t)`, `r_B` lu sur le polynôme du
@@ -488,4 +668,29 @@ impl SubsystemIntegrator {
 
 fn chunks3(v: &[f64]) -> Vec<[f64; 3]> {
     v.as_chunks::<3>().0.to_vec()
+}
+
+/// États `rho`, `drho` des `members` membres lus sur un anneau de sous-système à `t_tdb_s` (temps absolus, origine de recherche
+/// 0 : le résultat ne dépend ni de la première entrée gardée ni des purges). Une copie de l'anneau suffit à lire un membre
+/// (vue de lecture d'une région, sans le sous-système vivant).
+///
+/// # Errors
+/// Instant hors de l'anneau.
+pub fn ring_rho_at(
+    ring: &PolynomialRing,
+    members: usize,
+    t_tdb_s: f64,
+) -> Result<RhoStates, SimError> {
+    let index = ring.index_at_rel(t_tdb_s, 0.0)?;
+    let entry = ring
+        .entry(index)
+        .ok_or_else(|| SimError::Invalid("sous-système : entrée d'anneau absente".into()))?;
+    let h = (t_tdb_s - entry.poly.t0_tdb_s) / entry.poly.dt_s;
+    let (mut pos, mut vel) = (Vec::new(), Vec::new());
+    for i in 0..members {
+        let (r, v) = eval_body_q(entry, h, i);
+        pos.push(r);
+        vel.push(v);
+    }
+    Ok((pos, vel))
 }

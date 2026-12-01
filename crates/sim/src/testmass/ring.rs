@@ -352,6 +352,25 @@ impl PolynomialRing {
         }
     }
 
+    /// Comme [`Self::truncate_from`] pour l'anneau du global SEULEMENT : les anneaux annexes des sous-systèmes ont leur
+    /// propre reprise ([`Self::truncate_attached_from`]).
+    pub fn truncate_global_from(&mut self, t0_tdb_s: f64) {
+        while self
+            .entries
+            .back()
+            .is_some_and(|e| e.poly.t0_tdb_s >= t0_tdb_s)
+        {
+            self.entries.pop_back();
+        }
+    }
+
+    /// Retire de l'anneau annexe `k` les entrées qui commencent à `t0_tdb_s` ou après.
+    pub fn truncate_attached_from(&mut self, k: usize, t0_tdb_s: f64) {
+        if let Some(ring) = self.attached.get_mut(k) {
+            ring.truncate_from(t0_tdb_s);
+        }
+    }
+
     /// Vide l'anneau et les anneaux annexes (qui restent en place, vides).
     pub fn clear(&mut self) {
         self.entries.clear();

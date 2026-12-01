@@ -18,7 +18,8 @@ use sha2::Digest;
 
 use crate::error::WorldError;
 
-pub use analytic::AnalyticRegion;
+pub(crate) use analytic::group_barycentre as analytic_group_barycentre;
+pub use analytic::{AnalyticGroup, AnalyticRegion};
 pub use frozen::FrozenRegion;
 pub use nbody::{NBodyRegion, NBodySnapshot, RebuildableIntegrator, ReplayBudget};
 pub use read_view::{PositionReader, RegionReadView};
@@ -51,6 +52,13 @@ pub enum Occurrence {
         primary: usize,
         secondary: usize,
     },
+    /// Rupture de hiérarchie d'un sous-système (lot 1d d'E1.2, ADR-0029 § 4) : le système de rang `system` (rang dans
+    /// `SystemsContext::defs`) doit se replier en un bloc à `t_tdb_s`.
+    HierarchyBreak {
+        t_tdb_s: f64,
+        system: usize,
+        motif: pandora_sim::subsystem::BreakMotif,
+    },
 }
 
 impl Occurrence {
@@ -58,7 +66,7 @@ impl Occurrence {
     pub fn t_tdb_s(&self) -> f64 {
         match self {
             Self::Contact(c) => c.t_tdb_s,
-            Self::TidalEntry { t_tdb_s, .. } => *t_tdb_s,
+            Self::TidalEntry { t_tdb_s, .. } | Self::HierarchyBreak { t_tdb_s, .. } => *t_tdb_s,
         }
     }
 }
@@ -133,6 +141,9 @@ pub struct RebuildContext {
     /// Identifiant de chaque indice local du snapshot à instancier (même ordre que `NBodySnapshot::locals`) ; vide si
     /// inconnu (le snapshot en mémoire porte alors son champ zonal).
     pub local_ids: Vec<pandora_model::ObjectId>,
+    /// Constantes des sous-systèmes (lot 1d d'E1.2, ADR-0029) : requises pour instancier un snapshot qui en porte. `None` :
+    /// région d'un seul bloc.
+    pub systems: Option<Arc<crate::solar_systems::SystemsContext>>,
 }
 
 pub trait RegionPropagator: Send {
@@ -225,6 +236,21 @@ pub trait RegionPropagator: Send {
             "région sans détection de contact : résolution refusée",
         ))
     }
+    /// Vrai si `snapshot` n'a pas la STRUCTURE de cette région (sous-systèmes présents d'un côté seulement, lot 1d d'E1.2) :
+    /// la restauration en place est alors impossible, le monde remplace le propagateur par une instance neuve du snapshot.
+    /// Défaut : faux.
+    fn needs_instance_for(&self, snapshot: &dyn PropagatorSnapshot) -> bool {
+        let _ = snapshot;
+        false
+    }
+    /// Replie en un bloc le sous-système de rang `system` à `t_tdb_s` (coupe dure, ADR-0029 § 4). Défaut : refusé.
+    ///
+    /// # Errors
+    /// Région sans sous-système, instant non reprenable, échec numérique.
+    fn dissolve_subsystem(&mut self, t_tdb_s: f64, system: usize) -> Result<(), WorldError> {
+        let _ = (t_tdb_s, system);
+        Err(invalid("région sans sous-système : dissolution refusée"))
+    }
     /// Propriétés de contact (rayon, masse d'impact) d'une masse-test, copie du magasin (C4 de plan-p6.md) : aucune
     /// trajectoire ne change. Défaut : sans effet.
     ///
@@ -246,6 +272,16 @@ pub trait RegionPropagator: Send {
     /// mémoire de la longue avance). `0` hors région N-corps.
     fn retained_blocks(&self) -> usize {
         0
+    }
+    /// Nombre de sous-systèmes planétocentriques vivants (lot 1d d'E1.2, diagnostic en lecture seule) : `0` hors région N-corps
+    /// à sous-systèmes, et après la dissolution de chacun d'eux.
+    fn live_subsystems(&self) -> usize {
+        0
+    }
+    /// Le système de rang `system` (rang dans `SystemsContext::defs`) est un sous-système vivant de cette région (lot 1d d'E1.2,
+    /// revue m1) : `process_dissolve` ne dissout que dans les régions qui le portent. `false` par défaut.
+    fn has_live_subsystem(&self, _system: usize) -> bool {
+        false
     }
     fn hash_into(&self, h: &mut sha2::Sha256);
     /// Vue de lecture immuable de la région à son état présent (ADR-0028) : lisible sans le verrou du monde, depuis un

@@ -87,6 +87,9 @@ pub struct RegionBuild {
     /// Corps aplatis de la région (J2 / J4, lot 1b d'E1.2), indices de l'état massif ; `None` : aucun terme zonal (scène
     /// d'E1.1, régions de test). Construit par [`crate::zonal::zonal_field_for`].
     pub zonal: Option<Arc<pandora_sim::ZonalField>>,
+    /// Sous-systèmes planétocentriques (lot 1d d'E1.2, ADR-0029) : les barycentres remplacent les planètes à lunes dans
+    /// `bodies`. `None` : région d'un seul bloc (scène d'E1.1, régions de test, chemin de référence).
+    pub systems: Option<Arc<crate::solar_systems::SystemsBuild>>,
 }
 
 pub(crate) struct Engine {
@@ -118,6 +121,8 @@ pub struct World {
     /// Corps aplatis du jeu de données (J2 / J4, lot 1b d'E1.2) : vide dans la scène d'E1.1. Constantes sourcées, non
     /// recalculées après un événement ; lues par `zonal_constants`, `zonal_pole` et les reconstructions de région.
     pub(crate) oblate: Arc<Vec<pandora_data::OblateBody>>,
+    /// Constantes des sous-systèmes planétocentriques (lot 1d d'E1.2) ; `None` : un seul bloc (scène d'E1.1, tests).
+    pub(crate) systems: Option<Arc<crate::solar_systems::SystemsContext>>,
     /// Nœud de la grille Horizons auquel `state_provenance` décrit l'état (ADR-0020) : `init.grid_epoch_tdb_s`, posé à
     /// la construction (`t0_tdb_s` pour un monde assemblé par `from_parts`). Distinct de `anchor_tdb_s()` (T0, borne du
     /// retour arrière). Constant : un retour arrière ne le change pas, un `Jump` reconstruit le monde.
@@ -212,6 +217,47 @@ impl World {
         t0_tdb_s: f64,
         progress: &mut dyn FnMut(f64),
     ) -> Result<Self, WorldError> {
+        Self::new_solar_inner(categories, build, t0_tdb_s, progress, true)
+    }
+
+    /// Comme [`Self::new_solar`] mais en UN SEUL bloc de 26 corps (sans sous-système) : le chemin d'avant le lot 1d d'E1.2,
+    /// conservé comme référence indépendante (CA-106 : trajectoires comparées à celles d'un bloc parti du même état ;
+    /// ENF-05 : débit comparé à celui du bloc) et pour les tests qui ne portent pas sur les lunes.
+    ///
+    /// # Errors
+    /// Voir [`Self::new_solar`].
+    pub fn new_solar_single_block(
+        reg: Arc<Registries>,
+        build: &SolarBuild<'_>,
+        t0_tdb_s: f64,
+        progress: &mut dyn FnMut(f64),
+    ) -> Result<Self, WorldError> {
+        let mut world =
+            Self::new_solar_inner(reg.categories.clone(), build, t0_tdb_s, progress, false)?;
+        world.registries = Some(reg);
+        Ok(world)
+    }
+
+    /// [`Self::new_solar_single_block`] avec un registre de catégories seul (tests de la construction de référence).
+    ///
+    /// # Errors
+    /// Voir [`Self::new_solar`].
+    pub fn new_solar_single_block_with_categories(
+        categories: CategoryRegistry,
+        build: &SolarBuild<'_>,
+        t0_tdb_s: f64,
+        progress: &mut dyn FnMut(f64),
+    ) -> Result<Self, WorldError> {
+        Self::new_solar_inner(categories, build, t0_tdb_s, progress, false)
+    }
+
+    fn new_solar_inner(
+        categories: CategoryRegistry,
+        build: &SolarBuild<'_>,
+        t0_tdb_s: f64,
+        progress: &mut dyn FnMut(f64),
+        subsystems: bool,
+    ) -> Result<Self, WorldError> {
         let shards = build.cfg.threads;
         let init = solar_initial_conditions(
             build.root,
@@ -221,13 +267,29 @@ impl World {
             shards,
             progress,
         )?;
+        // Sous-systèmes (lot 1d, ADR-0029) : les planètes à lunes membres sont portées par leur barycentre. Absents du jeu de
+        // données (scène d'E1.1) : un seul bloc, comme avant.
+        let systems_ctx = if subsystems {
+            crate::solar_systems::systems_context(build.ds)?
+        } else {
+            None
+        };
+        let systems_build = systems_ctx
+            .as_ref()
+            .map(|ctx| crate::solar_systems::systems_build(ctx, &init).map(Arc::new))
+            .transpose()?;
         let mut world = Self::new_with_factory(
             categories,
             init,
             build.origin,
             build.cfg.clone(),
-            move |region| solar_nbody_region(region, shards),
+            move |region| {
+                let mut with_systems = region.clone();
+                with_systems.systems.clone_from(&systems_build);
+                solar_nbody_region(&with_systems, shards)
+            },
         )?;
+        world.systems = systems_ctx;
         world.test_mass_index = build.test_masses.clone();
         progress(1.0);
         Ok(world)
@@ -329,6 +391,7 @@ impl World {
                 .map(|c| c.id())
                 .collect(),
             zonal,
+            systems: None,
         };
         let propagator = build(&region_build)?;
         let slot = RegionSlot {
@@ -501,6 +564,7 @@ impl World {
             snapshots,
             test_mass_index: None,
             oblate: Arc::new(Vec::new()),
+            systems: None,
             grid_epoch_tdb_s: t0_tdb_s,
             data_digests: Vec::new(),
             log: EventLog::empty(),
@@ -528,6 +592,14 @@ impl World {
     #[must_use]
     pub fn with_registries(mut self, reg: Arc<Registries>) -> Self {
         self.registries = Some(reg);
+        self
+    }
+
+    /// Les constantes des sous-systèmes d'un monde construit par `new_with_factory` avec une région à sous-systèmes (lot 1d
+    /// d'E1.2) : requises pour journaliser une dissolution et pour restaurer les snapshots qui en portent.
+    #[must_use]
+    pub fn with_systems_context(mut self, ctx: Arc<crate::solar_systems::SystemsContext>) -> Self {
+        self.systems = Some(ctx);
         self
     }
 
@@ -718,6 +790,12 @@ impl World {
         self.with_reading(self.checked_read_plan(), |r| {
             r.publish_reporting(t_tdb_s, out)
         })
+    }
+
+    /// Nombre de sous-systèmes planétocentriques vivants de la région `id` (lot 1d d'E1.2, diagnostic) ; `None` : région inconnue.
+    pub fn live_subsystems(&self, id: RegionId) -> Option<usize> {
+        let rank = self.regions.iter().position(|r| r.id == id)?;
+        Some(self.engines[rank].propagator.live_subsystems())
     }
 
     /// Hachage d'une région : niveau, origine, primaire, objets et état du propagateur (ENF-22 : deux mondes dont

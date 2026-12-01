@@ -46,6 +46,9 @@ impl<I: Integrator> NBodyRegion<I> {
                 Some(Local::TestMass(_)) => Err(invalid(format!(
                     "région N-corps : l'indice local {local} est une masse-test, pas un corps massif"
                 ))),
+                Some(Local::Member { .. }) => Err(invalid(format!(
+                    "région N-corps : l'indice local {local} est un membre de sous-système : dissoudre le système d'abord"
+                ))),
                 None => Err(invalid(format!(
                     "région N-corps : indice local {local} absent"
                 ))),
@@ -137,6 +140,11 @@ impl<I: Integrator> NBodyRegion<I> {
         let plan = self.plan_massive(edits)?;
         // Étape 1.
         self.hard_sync(t_e_tdb_s, false)?;
+        // Sous-systèmes : indices décalés par les retraits, orbites des lunes recalculées (D118).
+        self.rebase_subsystems(&plan.remove_massive)?;
+        if let Some(subs) = self.subs.as_mut() {
+            subs.refresh_orbits();
+        }
         // Étape 2.
         let before = self.massive.state();
         if before.t_tdb_s != t_e_tdb_s {
@@ -200,8 +208,14 @@ impl<I: Integrator> NBodyRegion<I> {
             bodies,
         };
         self.massive.set_zonal(zonal.clone()).map_err(super::sim)?;
+        self.massive
+            .set_dissolved(self.block_systems()?)
+            .map_err(super::sim)?;
         self.massive.reset(&after, forces).map_err(super::sim)?;
         // Étape 5.
+        if let Some(subs) = self.subs.as_mut() {
+            subs.set_primary(primary_new);
+        }
         let field = pandora_sim::TestMassField {
             gm_m3_per_s2: after.bodies.iter().map(|b| b.gm_m3_per_s2).collect(),
             radius_m: after.bodies.iter().map(|b| b.radius_m).collect(),
@@ -209,12 +223,22 @@ impl<I: Integrator> NBodyRegion<I> {
             solar_1pn: forces.solar_1pn,
         };
         let dt_max_s = test_mass_dt_max_s(&after.bodies, primary_new);
-        self.propagator
-            .set_field_with_zonal(field.clone(), zonal)
-            .map_err(super::sim)?;
-        self.propagator
-            .rebuild_for_field(field, dt_max_s)
-            .map_err(super::sim)?;
+        if self.has_subsystems() {
+            let pb = self.pb_config();
+            self.propagator
+                .set_field_full(field.clone(), zonal.clone(), pb.clone())
+                .map_err(super::sim)?;
+            self.propagator
+                .rebuild_for_field_full(field, zonal, pb, dt_max_s)
+                .map_err(super::sim)?;
+        } else {
+            self.propagator
+                .set_field_with_zonal(field.clone(), zonal)
+                .map_err(super::sim)?;
+            self.propagator
+                .rebuild_for_field(field, dt_max_s)
+                .map_err(super::sim)?;
+        }
         // Étape 6 (côté région) : gabarit, modèle de forces, correspondance des indices, état de reprise.
         self.forces = forces;
         applied.bodies_after.clone_from(&after.bodies);

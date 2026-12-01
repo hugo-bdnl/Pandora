@@ -86,8 +86,12 @@ pub fn farcheck_report(
                 Ok::<_, String>((t, rho, drho))
             })
             .collect::<Result<_, _>>()?;
-        let moments =
-            quadrupole_moments(sys, sys.pole.at(samples[0].0), &samples[0].1, &samples[0].2);
+        let moments = quadrupole_moments(
+            sys,
+            sys.pole.direction_at(samples[0].0),
+            &samples[0].1,
+            &samples[0].2,
+        );
         let mu_s: f64 = sys.member_gm_m3_per_s2.iter().sum();
         for factor in [1.0, 2.0] {
             let d = factor * sys.r_pb_m;
@@ -96,7 +100,7 @@ pub fn farcheck_report(
                 let x = [d * dir[0], d * dir[1], d * dir[2]];
                 let mut mean = [0.0_f64; 3];
                 for (t, rho, _) in &samples {
-                    let pole = sys.pole.at(*t);
+                    let pole = sys.pole.direction_at(*t);
                     let mut a = zonal_acceleration(
                         [x[0] - rho[0][0], x[1] - rho[0][1], x[2] - rho[0][2]],
                         pole,

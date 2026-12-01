@@ -166,6 +166,35 @@ impl TestMassField {
     }
 }
 
+/// Cumul du zonal des corps aplatis et de la règle P-B (lot 1d d'E1.2, point 5 de `docs/SUIVIS.md`). `force_with_members` (P-B)
+/// porte déjà le J2, J4 de la planète de chaque système, au poids du raccord `w(d)` de `R_PB` (lunes-et-aplatissement.md § 5.2,
+/// premier point) ; le champ des corps aplatis y ajoute celui des corps du global (Terre, Mars, Mercure, Vénus, planète d'un
+/// système dissous) au poids `w_app`. Les deux ensemble sont corrects tant qu'un même corps (barycentre d'un système P-B, ou
+/// membre d'un champ zonal qui le cite) n'est pas dans les deux : sinon son J2 serait compté deux fois.
+///
+/// # Errors
+/// Un indice de barycentre P-B est aussi un corps aplati, ou un membre d'un corps aplati.
+fn check_zonal_pb_overlap(
+    zonal: Option<&ZonalField>,
+    pb: Option<&PbConfig>,
+) -> Result<(), SimError> {
+    let (Some(zonal), Some(pb)) = (zonal, pb) else {
+        return Ok(());
+    };
+    let in_pb = |i: usize| pb.systems.iter().any(|s| s.barycentre == i);
+    let overlap = zonal
+        .bodies()
+        .iter()
+        .any(|b| in_pb(b.index()) || b.members().iter().any(|m| in_pb(*m)));
+    if overlap {
+        return Err(SimError::Invalid(
+            "TestMassConfig : zonal et PbConfig sur le même corps refusés (J2 compté deux fois)"
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
 /// Configuration du propagateur.
 #[derive(Debug, Clone)]
 pub struct TestMassConfig {
@@ -235,12 +264,8 @@ impl TestMassConfig {
         }
         if let Some(zonal) = &self.zonal {
             zonal.validate_for(self.gm_m3_per_s2.len())?;
-            if self.pb.is_some() {
-                // `force_with_members` (P-B) porte déjà le J2 des corps aplatis : cumuler les deux le compterait deux fois. Le cumul
-                // propre est traité en 1c / 1d.
-                return bad("zonal et PbConfig ensemble refusés (J2 compté deux fois)");
-            }
         }
+        check_zonal_pb_overlap(self.zonal.as_deref(), self.pb.as_ref())?;
         if !(p.dt_max_test_mass_s.is_finite() && p.dt_max_test_mass_s > 0.0) {
             return bad("dt_max_test_mass_s fini et > 0 exigé");
         }
@@ -593,6 +618,19 @@ impl TestMassPropagator {
         self.ring.truncate_from(t0_tdb_s);
     }
 
+    /// Retire de l'anneau du global SEUL les pas qui commencent à `t0_tdb_s` ou après (les anneaux annexes des
+    /// sous-systèmes sont repris par [`Self::truncate_member_ring_from`]).
+    pub fn truncate_global_ring_from(&mut self, t0_tdb_s: f64) {
+        self.epoch += 1;
+        self.ring.truncate_global_from(t0_tdb_s);
+    }
+
+    /// Retire de l'anneau annexe du système `system` les pas qui commencent à `t0_tdb_s` ou après.
+    pub fn truncate_member_ring_from(&mut self, system: usize, t0_tdb_s: f64) {
+        self.epoch += 1;
+        self.ring.truncate_attached_from(system, t0_tdb_s);
+    }
+
     /// Valide toutes les masses-tests jusqu'à `t_tdb_s` : propage par blocs entiers tant que le temps validé le
     /// précède ; le temps validé final est la fin du bloc qui contient `t_tdb_s` (une frontière est sa propre fin).
     ///
@@ -726,6 +764,14 @@ impl TestMassPropagator {
     /// # Errors
     /// Champ invalide (rien n'est modifié).
     pub fn set_field(&mut self, field: TestMassField) -> Result<(), SimError> {
+        self.set_field_inner(field, false)
+    }
+
+    fn set_field_inner(
+        &mut self,
+        field: TestMassField,
+        force_scratch: bool,
+    ) -> Result<(), SimError> {
         field.validate()?;
         let bodies = field.gm_m3_per_s2.len();
         // Les indices de barycentre de P-B visent les corps massifs : un retrait ou une fusion les décale. Erreur
@@ -744,7 +790,7 @@ impl TestMassPropagator {
                 ))
             })?;
         }
-        let resize = bodies != self.ring.bodies();
+        let resize = force_scratch || bodies != self.ring.bodies();
         self.config.gm_m3_per_s2 = field.gm_m3_per_s2;
         self.config.radius_m = field.radius_m;
         self.config.primary = field.primary;
@@ -853,6 +899,66 @@ impl TestMassPropagator {
     /// Corps aplatis en vigueur.
     pub fn zonal(&self) -> Option<Arc<ZonalField>> {
         self.config.zonal.clone()
+    }
+
+    /// Règle P-B en vigueur (lot 1d d'E1.2).
+    pub fn pb(&self) -> Option<&PbConfig> {
+        self.config.pb.as_ref()
+    }
+
+    /// `set_field`, corps aplatis ET règle P-B ensemble (lot 1d) : les deux sont validés contre le NOUVEAU champ massif (un
+    /// retrait décale les indices ; une dissolution retire un système de la règle), sans cumul sur un même corps, et les tampons
+    /// des fragments sont recréés pour la nouvelle table des membres. Rien n'est modifié en cas d'erreur.
+    ///
+    /// # Errors
+    /// Champ invalide, indice zonal ou barycentre P-B hors du nouveau champ, J2 d'un même corps compté deux fois.
+    pub fn set_field_full(
+        &mut self,
+        field: TestMassField,
+        zonal: Option<Arc<ZonalField>>,
+        pb: Option<PbConfig>,
+    ) -> Result<(), SimError> {
+        check_zonal_pb_overlap(zonal.as_deref(), pb.as_ref())?;
+        let previous_zonal = std::mem::replace(&mut self.config.zonal, zonal);
+        let previous_pb = std::mem::replace(&mut self.config.pb, pb);
+        if let Err(e) = self.set_field_inner(field, true) {
+            self.config.zonal = previous_zonal;
+            self.config.pb = previous_pb;
+            return Err(e);
+        }
+        Ok(())
+    }
+
+    /// [`Self::rebuild_for_field`] avec les corps aplatis et la règle P-B (voir [`Self::set_field_full`]).
+    ///
+    /// # Errors
+    /// Celles de [`Self::rebuild_for_field`] et de [`Self::set_field_full`].
+    pub fn rebuild_for_field_full(
+        &mut self,
+        field: TestMassField,
+        zonal: Option<Arc<ZonalField>>,
+        pb: Option<PbConfig>,
+        dt_max_s: f64,
+    ) -> Result<(), SimError> {
+        if self.t_common_rel_s != 0.0 {
+            return Err(SimError::Invalid(
+                "rebuild_for_field_full : la grille doit être ré-ancrée à l'instant de l'événement"
+                    .into(),
+            ));
+        }
+        if !(dt_max_s.is_finite() && dt_max_s > 0.0) {
+            return Err(SimError::Invalid(
+                "rebuild_for_field_full : dt_max invalide".into(),
+            ));
+        }
+        self.set_field_full(field, zonal, pb)?;
+        self.config.params.dt_max_test_mass_s = dt_max_s;
+        for p in &mut self.particles {
+            let entries = std::mem::take(&mut p.tidal_entries);
+            *p = ParticleState::with_props(p.x, p.v, p.props);
+            p.tidal_entries = entries;
+        }
+        Ok(())
     }
 
     /// Vrai si les tables de GM / rayons / primaire / 1PN sont celles de `field`.

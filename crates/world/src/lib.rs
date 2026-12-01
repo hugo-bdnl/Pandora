@@ -10,6 +10,7 @@ pub mod publish_view;
 pub mod region;
 pub mod snapshots;
 pub mod solar_build;
+pub mod solar_systems;
 pub mod time;
 mod time_travel;
 pub mod world;
@@ -35,7 +36,9 @@ pub use region::{
     PropagatorSnapshot, RegionPropagator,
 };
 pub use snapshots::{SnapshotClass, SnapshotPolicy, SnapshotStats};
-pub use solar_build::{SolarBuild, solar_initial_conditions, test_mass_object};
+pub use solar_build::{
+    SolarBuild, solar_initial_conditions, solar_initial_conditions_tweaked, test_mass_object,
+};
 pub use time::{SimClock, TimeError, UtcDateTime, tdb_s_to_utc, utc_to_tdb_s};
 pub use world::Origin;
 pub use world::{AdvanceReport, World, WorldConfig};

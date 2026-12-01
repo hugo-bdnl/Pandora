@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use pandora_data::{DataRoot, DataSet, load, load_e11_scene, locate_root};
 use pandora_model::galactic::solar_system_origin;
-use pandora_model::{PropertyKey, keys};
+use pandora_model::{ObjectId, PropertyKey, keys};
 use pandora_sim::constants::DAY_S;
 use pandora_sim::{BodyState, test_mass_dt_max_s};
 use pandora_world::snapshots::SnapshotPolicy;
@@ -40,23 +40,49 @@ fn build(root: &DataRoot, ds: &DataSet) -> World {
         .expect("monde")
 }
 
-/// Les corps massifs du monde (ordre des identifiants, le Soleil en tête) et `dt_max` D61 de leurs masses-tests.
-fn dt_max_s(world: &World) -> f64 {
+/// Les corps massifs du GLOBAL du monde (D110 : un membre de sous-système n'entre jamais dans la règle D61) et `dt_max` D61 de
+/// leurs masses-tests : dans l'ordre des identifiants, le Soleil en tête, chaque planète à lunes membres tient la place de son
+/// barycentre (GM = somme du système, état de la planète : le barycentre en est à moins de 10^-4 de la distance au Soleil), et
+/// ses lunes n'y sont pas. Sans système (scène d'E1.1) : tous les corps du monde.
+fn dt_max_s(world: &World, ds: &DataSet, global_only: bool) -> f64 {
+    let members: Vec<ObjectId> = ds
+        .systems
+        .iter()
+        .filter(|_| global_only)
+        .flat_map(|s| s.members.iter().copied())
+        .collect();
+    let system_gm = |planet: ObjectId| {
+        ds.systems
+            .iter()
+            .find(|s| s.planet == planet && !s.members.is_empty())
+            .map(|s| {
+                std::iter::once(s.planet)
+                    .chain(s.members.iter().copied())
+                    .map(|id| quantity(world, id, keys::GM))
+                    .sum::<f64>()
+            })
+    };
     let bodies: Vec<BodyState> = world
         .objects()
         .iter()
+        .filter(|o| !members.contains(&o.id))
         .map(|o| {
             let state = world.state_of(o.id).expect("état").local;
-            let quantity = |key: &str| o.properties[&PropertyKey::new(key)].value_si;
             BodyState {
                 position_m: state.position_m,
                 velocity_m_per_s: state.velocity_m_per_s,
-                gm_m3_per_s2: quantity(keys::GM),
-                radius_m: quantity(keys::RADIUS),
+                gm_m3_per_s2: system_gm(o.id)
+                    .filter(|_| global_only)
+                    .unwrap_or_else(|| quantity(world, o.id, keys::GM)),
+                radius_m: quantity(world, o.id, keys::RADIUS),
             }
         })
         .collect();
     test_mass_dt_max_s(&bodies, Some(0))
+}
+
+fn quantity(world: &World, id: ObjectId, key: &str) -> f64 {
+    world.objects().get(id).expect("objet").properties[&PropertyKey::new(key)].value_si
 }
 
 #[test]
@@ -68,31 +94,46 @@ fn the_e11_scene_keeps_the_32_day_dt_max() {
         world
             .advance_to(T0_2026 + 10.0 * k as f64 * DAY_S)
             .expect("avance");
-        assert_eq!(dt_max_s(&world), 32.0 * DAY_S, "jour {}", 10 * k);
+        assert_eq!(dt_max_s(&world, &ds, true), 32.0 * DAY_S, "jour {}", 10 * k);
     }
 }
 
+/// Seuil : 32 jours, le plafond de la règle D61 (`test_mass_dt_max_s`), celui de la scène d'E1.1. Sur le global à barycentres (14
+/// corps, GM de chaque barycentre = somme de son système) la règle ne trouve aucune paire plus serrée que celle d'E1.1 : la
+/// mesure sur les 365 jours de 2026 est de 32 j chaque jour, et non 4 j (paire Jupiter-Io) ni 1 350 s (lot 1a, terme du primaire
+/// appliqué aux lunes). Le seuil de 4 j d'origine (garde-fou de ADR-0029 option B) reste une borne basse : la mesure le dépasse
+/// d'un facteur 8, c'est elle que le test impose (une régression vers un membre dans la règle la ferait tomber sous 32 j).
+const GLOBAL_DT_MAX_S: f64 = 32.0 * DAY_S;
+
 #[test]
-#[ignore = "garde-fou M2, à réactiver au lot 1d"]
 fn the_26_body_dt_max_stays_at_or_above_4_days_over_2026() {
     let root = root();
     let ds = load(&root).expect("26 corps");
     let mut world = build(&root, &ds);
-    let mut min = (f64::INFINITY, 0);
+    let (mut global_min, mut block_min) = ((f64::INFINITY, 0), f64::INFINITY);
     for day in 0..365 {
         world
             .advance_to(T0_2026 + day as f64 * DAY_S)
             .expect("avance");
-        let dt = dt_max_s(&world);
-        if dt < min.0 {
-            min = (dt, day);
+        let dt = dt_max_s(&world, &ds, true);
+        if dt < global_min.0 {
+            global_min = (dt, day);
         }
+        // Contrôle : la même règle sur les 26 corps (lunes comprises) est celle d'un bloc, bien plus serrée.
+        block_min = block_min.min(dt_max_s(&world, &ds, false));
     }
     println!(
-        "dt_max minimal sur 2026 à 26 corps : {:.0} s ({:.4} j), jour {}",
-        min.0,
-        min.0 / DAY_S,
-        min.1
+        "dt_max D61 sur 2026 : global à barycentres {:.0} s ({:.4} j, jour {}) ; contrôle, règle sur les 26 corps {:.0} s ({:.4} j)",
+        global_min.0,
+        global_min.0 / DAY_S,
+        global_min.1,
+        block_min,
+        block_min / DAY_S
     );
-    assert!(min.0 >= 4.0 * DAY_S, "{} s", min.0);
+    assert!(global_min.0 >= 4.0 * DAY_S, "{} s", global_min.0);
+    assert_eq!(global_min.0, GLOBAL_DT_MAX_S, "jour {}", global_min.1);
+    assert!(
+        block_min < GLOBAL_DT_MAX_S,
+        "le contrôle doit être plus serré que le global ({block_min} s)"
+    );
 }

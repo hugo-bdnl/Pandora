@@ -218,6 +218,11 @@ impl<I: Integrator> NBodyRegion<I> {
             let secondary = match e.secondary {
                 Local::Massive(i) => self.local_of_massive(i)?,
                 Local::TestMass(j) => self.local_of_test_mass(j)?,
+                Local::Member { .. } => {
+                    return Err(crate::region::invalid(
+                        "entrée de Roche d'un membre de sous-système (non supportée)",
+                    ));
+                }
             };
             out.push(Occurrence::TidalEntry {
                 t_tdb_s: e.t_tdb_s,

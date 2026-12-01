@@ -153,6 +153,7 @@ impl Scene {
     fn build(&self) -> RegionBuild {
         RegionBuild {
             zonal: None,
+            systems: None,
             t0_tdb_s: 0.0,
             grid_epoch_tdb_s: 0.0,
             primary: Some(ObjectId(0)),

@@ -101,6 +101,25 @@ fn built(root: &DataRoot, ds: &DataSet, index: &Arc<TestMassIndex>, t0: f64, th:
     .expect("monde de production")
 }
 
+/// Lot 1d d'E1.2 : le constructeur de production porte les lunes en sous-systèmes ; l'égalité à la construction manuelle (un
+/// seul bloc de 26 corps) est celle du chemin d'un bloc, conservé comme référence (`new_solar_single_block`). Le chemin à
+/// sous-systèmes a ses propres contrôles (`e12_1d_*`).
+fn built_single_block(
+    root: &DataRoot,
+    ds: &DataSet,
+    index: &Arc<TestMassIndex>,
+    t0: f64,
+    th: usize,
+) -> World {
+    World::new_solar_single_block_with_categories(
+        registry(),
+        &solar(root, ds, Some(index), th),
+        t0,
+        &mut |_| {},
+    )
+    .expect("monde à un bloc")
+}
+
 /// Référence INDÉPENDANTE du constructeur de production : la construction manuelle du test P3 d'origine, mais avec les
 /// états recalculés ici par `start_epoch` (époque de départ du § 3.2) et `propagate_test_masses`, groupés à la main par
 /// époque de départ, sans passer par `derive_test_mass_states` ni `derive_from_year`.
@@ -244,7 +263,7 @@ fn production_construction_equals_the_manual_p3_construction_bit_for_bit() {
         assert_eq!(production.digests, expected, "empreintes, {t0}");
 
         let mut a = manual_world(manual, 2);
-        let mut b = built(&root, &ds, &index, t0, 2);
+        let mut b = built_single_block(&root, &ds, &index, t0, 2);
         assert_eq!(a.state_hash(), b.state_hash(), "à T0 = {t0}");
         a.advance_to(t0 + 400.0 * DAY_S).unwrap();
         b.advance_to(t0 + 400.0 * DAY_S).unwrap();

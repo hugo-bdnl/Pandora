@@ -42,6 +42,9 @@ def main() -> int:
         "# source : ligne « {source: ...} » de chaque réponse, une ligne `source` par corps et centre",
     ]
     requests = [(c, centre, role) for c, centre, role in moonspec.all_requests()]
+    # Mars : plus de requête du simulateur (état = barycentre 4), mais le texte 500@4 reste dans la fixture comme preuve du reflet de
+    # Phobos (le vecteur w, non utilisé) et le texte 500@0 comme référence directe.
+    requests.append((MARS_BODY, "500@4", "member"))
     requests.append((MARS_BODY, "500@0", "direct"))
     count = 0
     for command, centre, role in requests:

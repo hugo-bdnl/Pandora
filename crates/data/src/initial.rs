@@ -8,8 +8,9 @@
 //!   aucune transformation** : les `f64` du fichier JSON (TOL-31, égalité float64) ;
 //! - les 6 planètes au corps et les 12 lunes : `état = B + ρ`, où `B` est l'état DE441 du barycentre du système lu dans
 //!   `data/ephemeris/` (ID 4 à 9, **jamais** modifié, `TOL-60` (a)) et `ρ` l'état relatif au centroïde du système simulé lu
-//!   dans `data/ephemeris-subsystems/` (Mars : le vecteur `w` depuis `500@4`, ajouté à `B`). Une addition `f64` par
-//!   composante, sans autre arrondi.
+//!   dans `data/ephemeris-subsystems/`. Une addition `f64` par composante, sans autre arrondi. **Mars** (499) n'a pas de lune
+//!   simulée : Phobos et Déimos sont repliés, la planète effective est à l'état DE441 de `4` lui-même (`w_P' = 0`, § 2 et § 4.1),
+//!   `ρ = 0` et aucun état n'est lu ni stocké (le vecteur `w` de Horizons porte le reflet de Phobos : revue du lot 1d).
 //!
 //! `objects` suit l'ordre des `ObjectId` de [`crate::DataSet::bodies`] : **`objects[0]` est le Soleil, primaire massif** de
 //! GM > 0 (règle 1 du primaire, `modele-dynamique.md`) ; les 25 autres sont massifs. Les barycentres de système ne sont
@@ -44,6 +45,12 @@ const STEP_S: f64 = 86_400.0;
 /// Modèle de la provenance de l'état d'une planète ou d'une lune : `B + ρ` (`lunes-et-aplatissement.md` § 4.1).
 pub const SUBSYSTEM_STATE_MODEL: &str = "subsystem-initial-state";
 
+/// État nul : le `ρ` d'une planète effective à l'état de son barycentre.
+const ZERO_STATE: StateVector = StateVector {
+    position_m: [0.0; 3],
+    velocity_m_per_s: [0.0; 3],
+};
+
 /// Un système à T0 : le barycentre DE441 (corps du global sans objet) et les états relatifs de ses membres.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SystemInitial {
@@ -56,8 +63,11 @@ pub struct SystemInitial {
     /// `μ_S` : GM du barycentre dans le global (somme des GM simulés, `Derived`).
     pub gm_m3_per_s2: Quantity,
     /// Planète effective d'abord, puis les lunes membres : état `ρ` relatif au centroïde du système simulé (m, m/s, axes
-    /// ICRF) ; Mars : le vecteur `w` depuis le centre, sans recentrage. L'état absolu d'un membre est `B + ρ`.
+    /// ICRF) ; Mars : `ρ = 0` (état de la planète effective = `B`, `state_is_barycentre`). L'état absolu d'un membre est `B + ρ`.
     pub rho: Vec<(ObjectId, StateVector)>,
+    /// La planète effective est à l'état DE441 du barycentre (Mars : Phobos et Déimos repliés, `w_P' = 0`) : son état est celui
+    /// de `B` bit à bit, sans addition.
+    pub state_is_barycentre: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -161,6 +171,16 @@ impl Grid {
         })
     }
 
+    /// L'en-tête de l'année déclare que la planète effective du système est à l'état du barycentre (Mars).
+    fn state_is_barycentre(&self, system: &SystemBarycentre) -> Result<bool, DataError> {
+        Ok(self
+            .subsystem_year()?
+            .systems
+            .iter()
+            .find(|h| h.barycentre_horizons_id == system.barycentre_horizons_id)
+            .is_some_and(|h| h.barycentre_state))
+    }
+
     fn rho(
         &self,
         horizons_id: &str,
@@ -252,11 +272,16 @@ pub fn initial_conditions(
     for system in &ds.systems {
         grid.check_header(ds, system)?;
         let (barycentre, barycentre_body) = grid.legacy_state(&system.barycentre_horizons_id)?;
+        let state_is_barycentre = grid.state_is_barycentre(system)?;
         let mut rho = Vec::with_capacity(1 + system.members.len());
         for id in std::iter::once(&system.planet).chain(&system.members) {
             let record = ds.bodies.iter().find(|b| b.id == *id).ok_or_else(|| {
                 DataError::schema(crate::bodies::BODIES_PATH, format!("objet {} absent", id.0))
             })?;
+            if state_is_barycentre && *id == system.planet {
+                rho.push((*id, ZERO_STATE));
+                continue;
+            }
             rho.push((*id, grid.rho(&record.horizons_id)?.0));
         }
         systems.push(SystemInitial {
@@ -265,6 +290,7 @@ pub fn initial_conditions(
             barycentre_source: barycentre_body.source,
             gm_m3_per_s2: system.gm_m3_per_s2.clone(),
             rho,
+            state_is_barycentre,
         });
     }
     let mut objects = Vec::with_capacity(ds.bodies.len());
@@ -276,6 +302,13 @@ pub fn initial_conditions(
                 .map(|(_, rho)| (s, rho))
         });
         let (state, provenance, state_provenance) = match member {
+            // Mars : l'état est celui du barycentre DE441 de `4`, sans addition ; la provenance est cet état (`Real`).
+            Some((system, _)) if system.state_is_barycentre => {
+                let provenance = Provenance::Real {
+                    source: system.barycentre_source,
+                };
+                (system.barycentre, provenance.clone(), provenance)
+            }
             Some((system, rho)) => {
                 let (_, body) = grid.rho(&record.horizons_id)?;
                 let derived = Provenance::Derived {

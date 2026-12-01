@@ -49,6 +49,7 @@ fn occurrence_order(a: &Occurrence, b: &Occurrence) -> Ordering {
         Occurrence::TidalEntry {
             primary, secondary, ..
         } => (1, *primary, *secondary),
+        Occurrence::HierarchyBreak { system, .. } => (2, *system, 0),
     };
     a.t_tdb_s()
         .total_cmp(&b.t_tdb_s())
@@ -100,9 +101,12 @@ impl<I: Integrator> NBodyRegion<I> {
             None => self.propagator.snapshot_at(t_e_tdb_s).map_err(sim)?,
         };
         self.rewind_massive_to(t_e_tdb_s)?;
+        // Sous-systèmes : repris du pas qui contient `t_e` (ADR-0029 § 2) ; le global les a gardés lisibles (`prune`).
+        self.rewind_subsystems_to(t_e_tdb_s)?;
         self.massive_contact = None;
         self.propagator.rewind_to(&tm_snapshot);
         let earliest = self.cut_massive_to(t_e_tdb_s, scan)?;
+        self.cut_subsystems_to(t_e_tdb_s)?;
         let propagated = self.propagator.validated_time_tdb_s() < t_e_tdb_s;
         self.propagator.propagate_exact_to(t_e_tdb_s).map_err(sim)?;
         self.cut_tidal(t_e_tdb_s, propagated);
@@ -138,7 +142,7 @@ impl<I: Integrator> NBodyRegion<I> {
         };
         self.resume.truncate(index);
         self.massive.restore(&snapshot);
-        self.propagator.truncate_ring_from(t_start);
+        self.propagator.truncate_global_ring_from(t_start);
         Ok(())
     }
 
@@ -174,6 +178,7 @@ impl<I: Integrator> NBodyRegion<I> {
         }
         self.propagator.reanchor(t_e_tdb_s).map_err(sim)?;
         self.propagator.truncate_ring_from(f64::NEG_INFINITY);
+        self.finish_subsystems_cut();
         self.resume.clear();
         self.resume
             .push_back((self.massive.time_tdb_s(), self.massive.snapshot()));
@@ -191,6 +196,10 @@ impl<I: Integrator> NBodyRegion<I> {
     ) -> Result<(), WorldError> {
         let validated = self.propagator.validated_time_tdb_s();
         if t_cm_tdb_s >= validated {
+            // Les masses-tests lisent les membres jusqu'à `t_cm` : les sous-systèmes sont coupés là (coupe dure, ADR-0029 § 2).
+            // La résolution du contact les reprendra du début de leur pas (`rewind_subsystems_to`) : le résultat ne dépend pas de
+            // cette coupe, qui n'a lieu que si des masses-tests la demandent.
+            self.cut_subsystems_to(t_cm_tdb_s)?;
             self.with_test_mass_work(|p| p.propagate_exact_to(t_cm_tdb_s))?;
             if t_cm_tdb_s > validated {
                 self.harvest_tidal(tidal_from_tdb_s, None);
@@ -209,9 +218,19 @@ impl<I: Integrator> NBodyRegion<I> {
     }
 
     pub(super) fn local_of_massive(&self, index: usize) -> Result<usize, WorldError> {
+        // Le barycentre d'un système vivant : la planète (membre 0), seul objet du système que le global voit.
+        let planet = self.subs.as_ref().and_then(|s| {
+            s.live
+                .iter()
+                .find(|l| l.barycentre == index)
+                .map(|l| Local::Member {
+                    system: l.system,
+                    member: 0,
+                })
+        });
         self.locals
             .iter()
-            .position(|l| *l == Local::Massive(index))
+            .position(|l| *l == planet.unwrap_or(Local::Massive(index)))
             .ok_or_else(|| {
                 invalid(format!(
                     "région N-corps : corps massif {index} sans indice local"
@@ -255,12 +274,21 @@ impl<I: Integrator> NBodyRegion<I> {
             if c.t_tdb_s >= self.time_tdb_s && c.t_tdb_s <= limit {
                 out.push(Occurrence::Contact(Contact {
                     t_tdb_s: c.t_tdb_s,
-                    a: self.local_of_massive(c.body)?,
+                    a: self.local_of_contact_body(c.body)?,
                     b: self.local_of_test_mass(c.particle)?,
                 }));
             }
         }
         self.tidal_occurrences(limit, &mut out)?;
+        for b in self.hierarchy_breaks() {
+            if b.t_tdb_s >= self.time_tdb_s && b.t_tdb_s <= limit {
+                out.push(Occurrence::HierarchyBreak {
+                    t_tdb_s: b.t_tdb_s,
+                    system: b.system,
+                    motif: b.motif,
+                });
+            }
+        }
         out.sort_by(occurrence_order);
         let examined_until_tdb_s = match self.massive_contact {
             Some(c) => limit.min(c.t_tdb_s.max(self.time_tdb_s)),
@@ -289,7 +317,7 @@ impl<I: Integrator> NBodyRegion<I> {
                 self.tidal_after_particle_event(j, true);
                 Ok(())
             }
-            Some(Local::Massive(_)) => Err(invalid(format!(
+            Some(Local::Massive(_) | Local::Member { .. }) => Err(invalid(format!(
                 "région N-corps : l'indice local {local} est un corps massif : ses propriétés passent par apply_massive"
             ))),
             None => Err(invalid(format!(
@@ -384,13 +412,13 @@ impl<I: Integrator> NBodyRegion<I> {
             if c.t_tdb_s < self.time_tdb_s {
                 continue;
             }
-            let body = &state.bodies[c.body];
-            let r_sum = body.radius_m + self.propagator.particle_props(c.particle).radius_m;
+            let (body_position_m, body_radius_m) = self.contact_body_geometry(&state, c.body)?;
+            let r_sum = body_radius_m + self.propagator.particle_props(c.particle).radius_m;
             let (x_m, _) = self.propagator.validated_state(c.particle);
-            if distance_m(x_m, body.position_m) <= confirmation_limit_m(r_sum) {
+            if distance_m(x_m, body_position_m) <= confirmation_limit_m(r_sum) {
                 out.push(Contact {
                     t_tdb_s,
-                    a: self.local_of_massive(c.body)?,
+                    a: self.local_of_contact_body(c.body)?,
                     b: self.local_of_test_mass(c.particle)?,
                 });
             }

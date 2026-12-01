@@ -133,6 +133,51 @@ pub const CORRECTOR_MAX_ITERATIONS: u32 = 12;
 /// modele-dynamique.md.
 pub const DEFAULT_EPS: f64 = 1e-9;
 
+/// Constantes de la règle P-B d'un système (masses-tests près d'un système planète + lunes) : numéro Horizons du barycentre,
+/// `R_PB` retenu et plancher de distance du plafond de pas intérieur `0,1 R_H`, tous deux en au.
+///
+/// Source : `docs/physics/lunes-et-aplatissement.md` § 5.1 (tableau « `R_PB` retenu » et « `R_H` (2026) » ; `R_PB = (3 Q / a_lim)^(1/4)`,
+/// `a_lim = 10^-13 m s^-2`, valeurs arrondies par le document) et § 5.1 « À l'intérieur de `R_PB` » (plancher `0,1 R_H`, valeurs 2026
+/// du tableau). Ce sont des constantes : elles ne sont pas recalculées après un événement (D118, D119).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PbConstants {
+    /// Numéro Horizons du barycentre du système (5 à 9).
+    pub barycentre_horizons_id: &'static str,
+    /// `R_PB` retenu, au.
+    pub r_pb_au: f64,
+    /// Plancher de distance de `dt_in`, `0,1 R_H`, au.
+    pub d_floor_au: f64,
+}
+
+/// Les cinq systèmes à lunes, dans l'ordre de `DataSet::systems` (Jupiter, Saturne, Uranus, Neptune, Pluton).
+pub const PB_CONSTANTS: [PbConstants; 5] = [
+    PbConstants {
+        barycentre_horizons_id: "5",
+        r_pb_au: 1.31,
+        d_floor_au: 0.0356,
+    },
+    PbConstants {
+        barycentre_horizons_id: "6",
+        r_pb_au: 0.98,
+        d_floor_au: 0.0435,
+    },
+    PbConstants {
+        barycentre_horizons_id: "7",
+        r_pb_au: 0.31,
+        d_floor_au: 0.0476,
+    },
+    PbConstants {
+        barycentre_horizons_id: "8",
+        r_pb_au: 0.33,
+        d_floor_au: 0.0771,
+    },
+    PbConstants {
+        barycentre_horizons_id: "9",
+        r_pb_au: 0.040,
+        d_floor_au: 0.0048,
+    },
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

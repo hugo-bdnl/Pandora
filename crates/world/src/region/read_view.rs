@@ -101,6 +101,7 @@ pub(super) fn local_state(
     local: usize,
     t_tdb_s: f64,
     massive: impl FnOnce(usize) -> Result<StateVector, WorldError>,
+    member: impl FnOnce(usize, usize) -> Result<StateVector, WorldError>,
     test: impl FnOnce(usize) -> Result<([f64; 3], [f64; 3]), SimError>,
 ) -> Result<StateVector, WorldError> {
     if !t_tdb_s.is_finite() {
@@ -108,6 +109,7 @@ pub(super) fn local_state(
     }
     match locals.get(local) {
         Some(Local::Massive(i)) => massive(*i),
+        Some(Local::Member { system, member: m }) => member(*system, *m),
         Some(Local::TestMass(j)) => {
             let (position_m, velocity_m_per_s) =
                 test(*j).map_err(|_| WorldError::OutOfRange(t_tdb_s))?;
@@ -130,6 +132,7 @@ pub(super) fn local_positions(
     t_tdb_s: f64,
     n_locals: usize,
     massive: impl Fn(usize) -> Result<StateVector, WorldError>,
+    member: impl Fn(usize, usize) -> Result<StateVector, WorldError>,
     test: impl Fn(usize) -> Result<([f64; 3], [f64; 3]), SimError> + Sync,
 ) -> Vec<Option<[f64; 3]>> {
     if !t_tdb_s.is_finite() || n_locals != locals.len() {
@@ -144,8 +147,12 @@ pub(super) fn local_positions(
     };
     let mut positions = vec![None; n_locals];
     for (slot, local) in positions.iter_mut().zip(locals) {
-        if let Local::Massive(i) = local {
-            *slot = massive(*i).ok().map(|s| s.position_m);
+        match local {
+            Local::Massive(i) => *slot = massive(*i).ok().map(|s| s.position_m),
+            Local::Member { system, member: m } => {
+                *slot = member(*system, *m).ok().map(|s| s.position_m);
+            }
+            Local::TestMass(_) => {}
         }
     }
     if n_locals >= crate::publish_view::PARALLEL_MIN_OBJECTS {
@@ -170,9 +177,46 @@ pub(super) struct NBodyView {
     pub(super) ring: PolynomialRing,
     pub(super) locals: Arc<Vec<Local>>,
     pub(super) test_masses: TestMassReadView,
+    /// Anneaux des sous-systèmes vivants (copies) : lecture des membres. Vide sans sous-système.
+    pub(super) member_rings: Vec<MemberRing>,
+}
+
+/// Copie de l'anneau d'un sous-système vivant, de quoi lire ses membres : `r_B(t) + rho(t)`.
+pub(super) struct MemberRing {
+    pub(super) system: usize,
+    pub(super) barycentre: usize,
+    pub(super) members: usize,
+    pub(super) ring: PolynomialRing,
 }
 
 impl NBodyView {
+    fn member_state(
+        &self,
+        system: usize,
+        member: usize,
+        t_tdb_s: f64,
+    ) -> Result<StateVector, WorldError> {
+        let ring = self
+            .member_rings
+            .iter()
+            .find(|r| r.system == system)
+            .ok_or_else(|| {
+                invalid(format!(
+                    "région N-corps : système {system} absent de la vue"
+                ))
+            })?;
+        let (rho, drho) = pandora_sim::subsystem::ring_rho_at(&ring.ring, ring.members, t_tdb_s)
+            .map_err(|_| WorldError::OutOfRange(t_tdb_s))?;
+        let b = self.massive_state(ring.barycentre, t_tdb_s)?;
+        let (Some(r), Some(v)) = (rho.get(member), drho.get(member)) else {
+            return Err(invalid("région N-corps : membre absent de la vue"));
+        };
+        Ok(StateVector {
+            position_m: std::array::from_fn(|c| b.position_m[c] + r[c]),
+            velocity_m_per_s: std::array::from_fn(|c| b.velocity_m_per_s[c] + v[c]),
+        })
+    }
+
     fn massive_state(&self, index: usize, t_tdb_s: f64) -> Result<StateVector, WorldError> {
         massive_state(
             self.massive_time_tdb_s,
@@ -213,6 +257,7 @@ impl RegionReadView for NBodyView {
             local,
             t_tdb_s,
             |i| self.massive_state(i, t_tdb_s),
+            |s, m| self.member_state(s, m, t_tdb_s),
             |j| self.test_masses.sample_particle(t_tdb_s, j),
         )
     }
@@ -223,6 +268,7 @@ impl RegionReadView for NBodyView {
             t_tdb_s,
             n_locals,
             |i| self.massive_state(i, t_tdb_s),
+            |s, m| self.member_state(s, m, t_tdb_s),
             |j| self.test_masses.sample_particle(t_tdb_s, j),
         )
     }
@@ -236,6 +282,10 @@ impl RegionReadView for NBodyView {
         Some(Box::new(move |local| match self.locals.get(local)? {
             Local::TestMass(j) => sampler.position(*j).ok(),
             Local::Massive(i) => self.massive_state(*i, t_tdb_s).ok().map(|s| s.position_m),
+            Local::Member { system, member } => self
+                .member_state(*system, *member, t_tdb_s)
+                .ok()
+                .map(|s| s.position_m),
         }))
     }
 
@@ -244,6 +294,10 @@ impl RegionReadView for NBodyView {
             + self.massive_bodies.len() * std::mem::size_of::<BodyState>()
             + self.locals.len() * std::mem::size_of::<Local>()
             + ring_bytes(&self.ring)
+            + self
+                .member_rings
+                .iter()
+                .fold(0, |acc, r| acc + r.ring.len() * (r.members * 33 + 3) * 8)
     }
 
     fn shared_bytes(&self) -> usize {

@@ -90,6 +90,7 @@ fn build(n: usize, m: usize, around_host: bool, host_gm: f64, orbit_m: f64) -> R
     }
     RegionBuild {
         zonal: None,
+        systems: None,
         t0_tdb_s: 0.0,
         grid_epoch_tdb_s: 0.0,
         primary: Some(ObjectId(0)),

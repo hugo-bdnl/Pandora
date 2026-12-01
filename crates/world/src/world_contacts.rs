@@ -30,6 +30,9 @@ const IMPACT_KIND: &str = "impact";
 const IMPACT_SCHEMA_VERSION_FALLBACK: u32 = 1;
 /// `EventKind` de l'avertissement de Roche (`pandora_content::events::tidal_warning::KIND`).
 const TIDAL_KIND: &str = "tidal-warning";
+/// Type de l'événement de simulation d'une dissolution de sous-système (lot 1d d'E1.2, ADR-0029 § 4) : natif du monde, absent
+/// des registres de contenu (rapport, notification EF-45 et clés i18n : lot 1f).
+pub(crate) const DISSOLVE_KIND: &str = "dissolve-subsystem";
 /// Version du schéma de sa charge utile quand aucun registre n'est branché.
 const TIDAL_SCHEMA_VERSION_FALLBACK: u32 = 1;
 
@@ -229,6 +232,40 @@ impl World {
             self.next_event_id = id.0.saturating_add(1);
             self.next_simulation_seq = self.next_simulation_seq.saturating_add(1);
         }
+        Ok(())
+    }
+
+    /// Journalise la dissolution d'un sous-système (`dissolve-subsystem`, origine Simulation) : un événement de simulation à
+    /// l'instant de la rupture, rendu par `apply_event` (qui replie le système). Charge : planète du système et motif.
+    ///
+    /// # Errors
+    /// Refus du journal, système sans définition.
+    pub(crate) fn record_hierarchy(
+        &mut self,
+        candidate: &crate::world_advance::HierarchyCandidate,
+    ) -> Result<(), WorldError> {
+        let planet = self
+            .systems
+            .as_ref()
+            .and_then(|s| s.defs.get(candidate.system))
+            .map(|d| d.planet)
+            .ok_or_else(|| invalid("rupture de hiérarchie : système sans définition"))?;
+        let id = EventId(self.next_event_id);
+        let envelope = EventEnvelope {
+            id,
+            seq: SIMULATION_SEQ_BASE.saturating_add(self.next_simulation_seq),
+            epoch_tdb_s: candidate.t_tdb_s + 0.0,
+            kind: EventKind(DISSOLVE_KIND.to_owned()),
+            schema_version: 1,
+            origin: EventOrigin::Simulation,
+            payload: serde_json::json!({
+                "system": planet.0,
+                "motif": candidate.motif.label(),
+            }),
+        };
+        self.log = self.log.with(envelope)?;
+        self.next_event_id = id.0.saturating_add(1);
+        self.next_simulation_seq = self.next_simulation_seq.saturating_add(1);
         Ok(())
     }
 

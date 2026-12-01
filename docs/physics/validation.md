@@ -164,7 +164,7 @@ par corps pour toute la plage (`START_TIME=JD 2442778.5`, `STOP_TIME=JD 2479668.
 | Uranus | `'500@7'` | `'799'`, `'705'` (D112), `'701'` à `'704'` | `'715'` | `ura184_merged` |
 | Neptune | `'500@8'` | `'899'`, `'801'` | `'803'` à `'808'` | `nep098_merged` |
 | Pluton | `'500@9'` | `'999'`, `'901'` | — | `plu060_merged` |
-| Mars | `'500@4'` | `'499'` (état absolu = DE441 `4` + ce vecteur) | — | `mar099` |
+| Mars | — (aucune requête de sous-système) | aucun : état de 499 = état DE441 de `4` (`w_P' = 0`, Phobos et Déimos repliés, [lunes § 4.1](lunes-et-aplatissement.md#41-construction-par-système-s-à-chaque-époque-de-la-grille)) ; contrôle seulement : `'499'` depuis `'500@0'`, écart < 1 m et < 10⁻⁴ m s⁻¹ (reflet de Phobos) | — | DE441 (`4`) |
 
 - Couverture vérifiée le 2026-11-23 aux deux bornes (JD 2442778,5 et 2479668,5) pour 901, 801, 703, 715, 606, 504, 808, 499.
 - **Interdit** : prendre l'état d'une planète ou d'une lune en `'500@0'` (`799@0`, `899@0` viennent de DE442 : 1 141 à 2 346 km
@@ -176,7 +176,8 @@ par corps pour toute la plage (`START_TIME=JD 2442778.5`, `STOP_TIME=JD 2479668.
   en binaire (calcul).
 - En-tête des fichiers et des fixtures : requête, date d'extraction, source déclarée **par corps et par centre**, liste des
   repliées et GM utilisés (ADR-0004, EF-01, ENF-12).
-- Mars : GM `GM4` (DE440) à la position 499 (EF-02, m1).
+- Mars : GM `GM4` (DE440) à l'état DE441 du barycentre `4`, sans vecteur `w` (EF-02, m1 ; revue du lot 1d, commit `4a006af`). Provenance
+  `Real`, source DE441 : l'état est celui de `4` bit à bit (`TOL-31`), aucune construction.
 
 ### Bancs des lunes (ENF-06 (1) et (2), CA-101 à CA-103)
 
@@ -208,7 +209,8 @@ corps (`TOL-66`). Oracle : Jupiter 0,042 / 3,6 km, Saturne 0,55 km à 10 ans (ba
 ### Dissolution (CA-95, CA-106)
 
 Cas : Callisto portée à 1,02 `v_esc` (non liée) ; corps massif créé à 0,2 `R_H` de Jupiter (intrusion). À `t_d` : `TOL-69` ; puis
-comparaison bit à bit à une intégration d'un bloc démarrée de l'état exporté à `t_d` (`TOL-68`) ; hachages 1, 2, 3, 6 fils.
+comparaison bit à bit à une intégration d'un bloc démarrée de l'état exporté à `t_d` (`TOL-68` (a)) ; hachages 1, 2, 3, 6 fils ; contre
+la référence indépendante B0-3 (`BlockIntegrator`), Io lancée à 2 × sa vitesse relative, écarts à + 1 / + 30 / + 100 / + 365 j (`TOL-68` (b)).
 
 ### Ombres (CA-120 à CA-122)
 

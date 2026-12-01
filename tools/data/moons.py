@@ -8,8 +8,9 @@ planète ou une lune). Construction de `docs/physics/lunes-et-aplatissement.md` 
 2. `mu_S = mu_P' + sum_m mu_m` et `c = (mu_P' w_P' + sum_m mu_m w_m) / mu_S` ;
 3. `rho_k = w_k - c` (position et vitesse) pour k = planète effective et membres ; ce sont les états stockés.
 
-Mars (`500@4`, un seul corps) : le vecteur `w` depuis le barycentre est stocké tel quel (`offset`), à ajouter à l'état DE441
-de `4` (validation.md). Arithmétique : flottants IEEE binaire64 de Python, ordre des opérations fixé ci-dessus
+Mars (`500@4`, Phobos et Déimos repliés) : aucun état n'est stocké (`representation = barycentre_state`) ; la planète
+effective est à l'état DE441 du barycentre `4` (§ 4.1 : `w_P' = 0`). Le vecteur `w` de Horizons porte le reflet de Phobos (7,65 h)
+et n'est pas utilisé (revue du lot 1d : il devenait une erreur permanente de vitesse, 3,3 km à + 1 an). Arithmétique : flottants IEEE binaire64 de Python, ordre des opérations fixé ci-dessus
 (reproductible bit à bit). Les repliées ne sont pas stockées : l'en-tête de chaque fichier en donne la liste, les GM, la
 source déclarée par Horizons et la date d'extraction.
 """
@@ -106,7 +107,7 @@ def system_gms(system: System, mars_gm_m3_per_s2: float | None = None) -> dict[s
     Mars : le GM dynamique est `GM4` de `header.440` (constantes.md, m1), passé par `mars_gm_m3_per_s2` ; le GM d'affichage
     [MAR099] de la spec n'est pas un GM dynamique."""
     gms = {system.planet.horizons_id: gm_si(system.planet.gm_km3)}
-    if system.offset_only and mars_gm_m3_per_s2 is not None:
+    if system.barycentre_state and mars_gm_m3_per_s2 is not None:
         gms[system.planet.horizons_id] = mars_gm_m3_per_s2
     gms.update({m.horizons_id: gm_si(m.gm_km3) for m in system.members})
     gms.update({f.horizons_id: gm_si(f.gm_km3) for f in system.folded})
@@ -114,10 +115,10 @@ def system_gms(system: System, mars_gm_m3_per_s2: float | None = None) -> dict[s
 
 
 def system_states(system: System, series: dict[str, Series], gms: dict[str, float], node: int) -> list[State]:
-    """États stockés au nœud `node` : `[rho_P', rho_m1, ...]` (Mars : `[w_499]`)."""
+    """États stockés au nœud `node` : `[rho_P', rho_m1, ...]` (Mars : aucun, l'état est celui du barycentre)."""
+    if system.barycentre_state:
+        return []
     w_p = series[system.planet.horizons_id].states[node]
-    if system.offset_only:
-        return [list(w_p)]
     folded = [(gms[f.horizons_id], series[f.horizons_id].states[node]) for f in system.folded]
     mu_eff, w_eff = effective_planet(gms[system.planet.horizons_id], w_p, folded)
     members = [(gms[m.horizons_id], series[m.horizons_id].states[node]) for m in system.members]
@@ -125,11 +126,13 @@ def system_states(system: System, series: dict[str, Series], gms: dict[str, floa
 
 
 def stored_ids(system: System) -> list[str]:
+    if system.barycentre_state:
+        return []
     return [system.planet.horizons_id] + [m.horizons_id for m in system.members]
 
 
 def build_frames(system: System, series: dict[str, Series], count: int) -> dict[str, list[State]]:
-    """`rho` (ou `w` pour Mars) de chaque corps stocké pour les `count` nœuds de la plage."""
+    """`rho` de chaque corps stocké pour les `count` nœuds de la plage."""
     gms = system_gms(system)
     ids = stored_ids(system)
     frames: dict[str, list[State]] = {hid: [] for hid in ids}
@@ -157,7 +160,7 @@ def _system_header(system: System, series: dict[str, Series], mars_gm: float) ->
         "centre": system.centre,
         "planet_horizons_id": system.planet.horizons_id,
         "member_horizons_ids": [m.horizons_id for m in system.members],
-        "representation": "offset_from_centre" if system.offset_only else "centroid_rho",
+        "representation": "barycentre_state" if system.barycentre_state else "centroid_rho",
         "planet_gm_m3_per_s2": gms[system.planet.horizons_id],
         "planet_effective_gm_m3_per_s2": mu_eff,
         "system_gm_m3_per_s2": mu_system,
@@ -182,7 +185,7 @@ def year_document(year: int, base_year: int, series: dict[str, Series], frames: 
         "format": FORMAT, "version": VERSION, "year": year, "frame": "ICRF", "time_scale": "TDB",
         "units": "m et m/s (km et km/s de Horizons multiplies par 1000)",
         "construction": "docs/physics/lunes-et-aplatissement.md 4.1 : rho_k = w_k - c (centroide du systeme simulé) ; "
-                        "Mars : w depuis le barycentre 500@4, a ajouter a l'etat DE441 de 4",
+                        "Mars : aucun etat stocke, la planete effective (Phobos et Deimos replies) est a l'etat DE441 du barycentre 4",
         "request": request, "first_epoch_tdb_s": jd_to_tdb_s(jd_of_jan_1(year)), "step_s": 86400.0, "count": count,
         "systems": headers, "bodies": entries,
     }

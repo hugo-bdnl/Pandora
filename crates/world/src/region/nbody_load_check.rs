@@ -207,6 +207,7 @@ mod tests {
         }
         RegionBuild {
             zonal: None,
+            systems: None,
             t0_tdb_s: 0.0,
             grid_epoch_tdb_s: 0.0,
             primary: Some(ObjectId(0)),
@@ -326,6 +327,7 @@ mod tests {
             test_mass_categories: Vec::new(),
             oblate: Default::default(),
             local_ids: Vec::new(),
+            systems: None,
         };
         snapshot.instantiate_region(&ctx).expect("rejeu de la démo");
         let used = RESTORE_REPLAY_MAX_PAIR_EVALS - budget.remaining_units();
