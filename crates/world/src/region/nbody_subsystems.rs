@@ -148,14 +148,20 @@ impl Subsystems {
         })
     }
 
-    /// Recalcule les orbites des lunes depuis l'état courant des sous-systèmes (après un événement, D118).
+    /// Recalcule les orbites des lunes depuis l'état courant des sous-systèmes (après un événement, D118). Le rayon de chaque
+    /// membre est conservé (`orbits[m].radius_m` est son rayon COURANT : un événement EF-16 l'a pu changer, lot 1e) : seuls les
+    /// éléments osculatoires sont recalculés.
     pub(super) fn refresh_orbits(&mut self) {
         let Self {
             live, set, context, ..
         } = self;
         for (l, sys) in live.iter_mut().zip(set.systems()) {
             let (rho, drho) = sys.current_state();
-            l.orbits = context.defs[l.system].member_orbits(sys.gm(), &rho, &drho);
+            let mut orbits = context.defs[l.system].member_orbits(sys.gm(), &rho, &drho);
+            for (new, old) in orbits.iter_mut().zip(&l.orbits) {
+                new.radius_m = old.radius_m;
+            }
+            l.orbits = orbits;
         }
     }
 
@@ -169,6 +175,22 @@ impl Subsystems {
     /// Définition du système `rank`.
     pub(super) fn def(&self, rank: usize) -> &SystemDef {
         &self.context.defs[rank]
+    }
+
+    /// Remet à chaque système vivant le modèle qui correspond à son GM de planète courant (A2 de la revue du lot 1e) : après une
+    /// restauration, l'état porte le GM d'avant ou d'après un événement sur la planète, le modèle doit le suivre.
+    pub(super) fn sync_models(&mut self) {
+        let Self {
+            context, live, set, ..
+        } = self;
+        for (l, sys) in live.iter().zip(set.systems_mut()) {
+            let def = &context.defs[l.system];
+            let gm = sys.gm()[0];
+            let alone = def.mu_planet_alone_for(gm);
+            if alone.to_bits() != sys.model().mu_planet_alone_m3_per_s2.to_bits() {
+                sys.set_model(def.model_for(gm));
+            }
+        }
     }
 
     /// Position du système `rank` parmi les vivants.
@@ -304,21 +326,16 @@ impl<I: Integrator> NBodyRegion<I> {
                     ));
                 }
                 Local::Member { system, member } => {
+                    // GM et rayon COURANTS du membre (lot 1e : un événement EF-16 les change) : le GM dans l'état du système, le
+                    // rayon dans `Live::orbits` (porté par le snapshot et le codec). La table P-B du propagateur est une copie
+                    // indépendante (`PbSystem`), celle que le contrôle compare ; le gabarit du membre est l'état du système.
                     let slot = subs.slot_of(system)?;
-                    let def = subs.def(system);
-                    let radius = if member == 0 {
-                        def.planet_radius_m
-                    } else {
-                        *def.member_radius_m.get(member - 1)?
-                    };
-                    state.push((*subs.set.systems()[slot].gm().get(member)?, radius));
+                    let radius = subs.live[slot].orbits.get(member)?.radius_m;
+                    let gm = *subs.set.systems()[slot].gm().get(member)?;
+                    state.push((gm, radius));
                     let pb = cfg.pb.as_ref()?.systems.get(slot)?;
-                    table.push((*pb.member_gm_m3_per_s2.get(member)?, radius));
-                    let gm = if member == 0 {
-                        def.mu_planet_effective_m3_per_s2
-                    } else {
-                        *def.member_gm_m3_per_s2.get(member - 1)?
-                    };
+                    let pb_radius = pb.member_orbits.get(member)?.radius_m;
+                    table.push((*pb.member_gm_m3_per_s2.get(member)?, pb_radius));
                     template.push((gm, radius));
                 }
                 Local::TestMass(_) => {}
@@ -334,20 +351,23 @@ impl<I: Integrator> NBodyRegion<I> {
         })
     }
 
-    /// Rangs des systèmes dont un membre est visé par `edits` (ordre croissant, sans doublon).
-    pub(super) fn member_systems_of(&self, edits: &[crate::region::MassiveEdit]) -> Vec<usize> {
+    /// Rangs des systèmes dont un membre est RETIRÉ par `edits` (ordre croissant, sans doublon). Un retrait (EF-20) change la
+    /// composition du système : tant que le lot 1f ne la prend pas en charge, le système est replié en un bloc à `t_e` avant le
+    /// retrait (`RegionPropagator::apply_massive`). Les autres éditions d'un membre (GM, rayon, état) gardent le système
+    /// (`nbody_member_edit.rs`).
+    pub(super) fn removed_member_systems(
+        &self,
+        edits: &[crate::region::MassiveEdit],
+    ) -> Vec<usize> {
         use crate::region::MassiveEdit;
         let mut out: Vec<usize> = edits
             .iter()
             .filter_map(|edit| match edit {
-                MassiveEdit::SetGm { local, .. }
-                | MassiveEdit::SetRadius { local, .. }
-                | MassiveEdit::SetState { local, .. }
-                | MassiveEdit::Remove { local } => match self.locals.get(*local) {
+                MassiveEdit::Remove { local } => match self.locals.get(*local) {
                     Some(Local::Member { system, .. }) => Some(*system),
                     _ => None,
                 },
-                MassiveEdit::Add { .. } => None,
+                _ => None,
             })
             .collect();
         out.sort_unstable();
@@ -391,16 +411,13 @@ impl<I: Integrator> NBodyRegion<I> {
         match self.virtual_member(body) {
             Some((system, member)) => {
                 let position = self.member_state(system, member, state.t_tdb_s)?.position_m;
-                let def = self
+                let radius = self
                     .subs
                     .as_ref()
-                    .map(|s| s.def(system))
+                    .and_then(|s| s.slot_of(system).map(|slot| &s.live[slot]))
+                    .and_then(|live| live.orbits.get(member))
+                    .map(|o| o.radius_m)
                     .ok_or_else(|| invalid("région N-corps : membre touché sans système"))?;
-                let radius = if member == 0 {
-                    def.planet_radius_m
-                } else {
-                    def.member_radius_m[member - 1]
-                };
                 Ok((position, radius))
             }
             None => {
@@ -703,6 +720,8 @@ impl<I: Integrator> NBodyRegion<I> {
                 barycentre: live.barycentre,
                 members: sys.members(),
                 ring: sys.ring().clone(),
+                time_tdb_s: sys.time_tdb_s(),
+                current: sys.current_state(),
             })
             .collect()
     }
@@ -771,6 +790,7 @@ impl<I: Integrator> NBodyRegion<I> {
                 l.orbits.clone_from(&ls.orbits);
             }
             subs.dissolved.clone_from(&snap.dissolved);
+            subs.sync_models();
             subs.set_primary(primary);
             return Ok(());
         }
@@ -818,6 +838,7 @@ impl<I: Integrator> NBodyRegion<I> {
         subs.set = SubsystemSet::new(integrators, subs.threads).map_err(sim)?;
         subs.live = live;
         subs.dissolved.clone_from(&snap.dissolved);
+        subs.sync_models();
         subs.set_primary(primary);
         Ok(())
     }

@@ -297,6 +297,12 @@ impl SubsystemIntegrator {
         &self.model
     }
 
+    /// Remplace le modèle de forces (GM de la planète seule d'un système dont la planète a changé de GM, puis restauré :
+    /// A2 de la revue du lot 1e). Hors de la boucle chaude ; ne touche ni l'état ni l'anneau.
+    pub fn set_model(&mut self, model: Arc<SystemModel>) {
+        self.model = model;
+    }
+
     /// Nombre de membres (planète comprise).
     pub fn members(&self) -> usize {
         self.core.gm.len()
@@ -449,6 +455,38 @@ impl SubsystemIntegrator {
         ) {
             self.broken = Some(HierarchyBreak {
                 t_tdb_s: t,
+                motif,
+                member,
+            });
+        }
+    }
+
+    /// Contrôle des déclencheurs à l'instant courant du sous-système (ADR-0029 § 4 : « contrôle des déclencheurs à `t_e` » après
+    /// un événement utilisateur sur un membre), sur l'état du global donné (`global_pos` entrelacé, `global_gm`) : le même
+    /// critère que celui de fin de pas ([`first_break`]), sans anneau du global (la coupe dure l'a vidé). Une rupture déjà
+    /// constatée est gardée ; sinon la première rupture vraie est consignée à l'instant courant. Sans surveillance, ou avec un
+    /// état de global de taille incohérente, rien n'est évalué.
+    pub fn check_hierarchy_now(&mut self, global_pos: &[f64], global_gm: &[f64]) {
+        let Some(watch) = self.watch else {
+            return;
+        };
+        if self.broken.is_some()
+            || global_pos.len() != 3 * global_gm.len()
+            || self.barycentre >= global_gm.len()
+        {
+            return;
+        }
+        if let Some((motif, member)) = first_break(
+            &watch,
+            &self.core.gm,
+            &self.core.pos,
+            &self.core.vel,
+            global_pos,
+            global_gm,
+            self.barycentre,
+        ) {
+            self.broken = Some(HierarchyBreak {
+                t_tdb_s: self.time_tdb_s(),
                 motif,
                 member,
             });
@@ -664,6 +702,30 @@ impl SubsystemIntegrator {
             hasher.update(self.core.gm[i].to_le_bytes());
         }
     }
+}
+
+/// Comme [`ring_rho_at`] pour UN membre, sans allocation : mêmes entrée d'anneau et polynôme, donc mêmes bits que
+/// `ring_rho_at(..)[member]`. Lecture du chemin chaud du temps de lumière (M2 de la revue du lot 1e).
+///
+/// # Errors
+/// Instant hors de l'anneau, membre hors de l'anneau.
+pub fn ring_member_rho_at(
+    ring: &PolynomialRing,
+    member: usize,
+    t_tdb_s: f64,
+) -> Result<([f64; 3], [f64; 3]), SimError> {
+    if member >= ring.bodies() {
+        return Err(SimError::Invalid(format!(
+            "sous-système : membre {member} hors de l'anneau ({} corps)",
+            ring.bodies()
+        )));
+    }
+    let index = ring.index_at_rel(t_tdb_s, 0.0)?;
+    let entry = ring
+        .entry(index)
+        .ok_or_else(|| SimError::Invalid("sous-système : entrée d'anneau absente".into()))?;
+    let h = (t_tdb_s - entry.poly.t0_tdb_s) / entry.poly.dt_s;
+    Ok(eval_body_q(entry, h, member))
 }
 
 fn chunks3(v: &[f64]) -> Vec<[f64; 3]> {

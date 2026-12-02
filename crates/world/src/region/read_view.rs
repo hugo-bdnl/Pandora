@@ -187,6 +187,10 @@ pub(super) struct MemberRing {
     pub(super) barycentre: usize,
     pub(super) members: usize,
     pub(super) ring: PolynomialRing,
+    /// Instant courant du sous-système et état de ses membres à cet instant (`rho`, `drho`) : comme `NBodyRegion::member_state`,
+    /// l'instant courant se lit sur l'état et non sur l'anneau (juste après une coupe dure l'anneau est vide : lot 1e).
+    pub(super) time_tdb_s: f64,
+    pub(super) current: (Vec<[f64; 3]>, Vec<[f64; 3]>),
 }
 
 impl NBodyView {
@@ -205,12 +209,21 @@ impl NBodyView {
                     "région N-corps : système {system} absent de la vue"
                 ))
             })?;
-        let (rho, drho) = pandora_sim::subsystem::ring_rho_at(&ring.ring, ring.members, t_tdb_s)
-            .map_err(|_| WorldError::OutOfRange(t_tdb_s))?;
-        let b = self.massive_state(ring.barycentre, t_tdb_s)?;
-        let (Some(r), Some(v)) = (rho.get(member), drho.get(member)) else {
+        // Même règle que `NBodyRegion::member_state` : à l'instant courant du système, son état ; sinon son anneau. Aucun `Vec`
+        // (lecture du chemin chaud du temps de lumière, M2 de la revue du lot 1e).
+        if member >= ring.members {
             return Err(invalid("région N-corps : membre absent de la vue"));
+        }
+        let (r, v) = if t_tdb_s == ring.time_tdb_s {
+            match (ring.current.0.get(member), ring.current.1.get(member)) {
+                (Some(r), Some(v)) => (*r, *v),
+                _ => return Err(invalid("région N-corps : membre absent de la vue")),
+            }
+        } else {
+            pandora_sim::subsystem::ring_member_rho_at(&ring.ring, member, t_tdb_s)
+                .map_err(|_| WorldError::OutOfRange(t_tdb_s))?
         };
+        let b = self.massive_state(ring.barycentre, t_tdb_s)?;
         Ok(StateVector {
             position_m: std::array::from_fn(|c| b.position_m[c] + r[c]),
             velocity_m_per_s: std::array::from_fn(|c| b.velocity_m_per_s[c] + v[c]),
@@ -294,10 +307,9 @@ impl RegionReadView for NBodyView {
             + self.massive_bodies.len() * std::mem::size_of::<BodyState>()
             + self.locals.len() * std::mem::size_of::<Local>()
             + ring_bytes(&self.ring)
-            + self
-                .member_rings
-                .iter()
-                .fold(0, |acc, r| acc + r.ring.len() * (r.members * 33 + 3) * 8)
+            + self.member_rings.iter().fold(0, |acc, r| {
+                acc + r.ring.len() * (r.members * 33 + 3) * 8 + r.members * 6 * 8
+            })
     }
 
     fn shared_bytes(&self) -> usize {

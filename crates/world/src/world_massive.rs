@@ -449,19 +449,30 @@ impl World {
             self.apply_change(change, envelope, t_e)?;
         }
         // Marquage « hors domaine ».
+        let massive_len = applied.bodies_after.len();
         let changed: Vec<ChangedBody> = applied
             .changed_after
             .iter()
-            .map(|&index| ChangedBody {
+            .copied()
+            .chain(
+                applied
+                    .changed_members_after
+                    .iter()
+                    .map(|k| massive_len + k),
+            )
+            .map(|index| ChangedBody {
                 index,
                 is_star: applied.primary_after == Some(index),
             })
             .collect();
-        Ok(massive_warnings(
-            &applied.bodies_after,
-            applied.primary_after,
-            &changed,
-        ))
+        // Les membres édités viennent derrière les corps massifs, pour les seuls avertissements (M1 de la revue du lot 1e).
+        let all: Vec<BodyState> = applied
+            .bodies_after
+            .iter()
+            .chain(&applied.members_after)
+            .cloned()
+            .collect();
+        Ok(massive_warnings(&all, applied.primary_after, &changed))
     }
 }
 

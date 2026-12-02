@@ -93,13 +93,21 @@ fn in_the_analytic_level_a_moon_stays_on_its_planetocentric_conic() {
 
 #[test]
 fn a_dissolved_system_goes_analytic_through_its_planet_and_is_not_reformed_with_edited_constants() {
-    // GM d'Io doublé à +1 j : Jupiter est dissous (événement sur un membre, expédient du lot 1d), ses lunes sont des corps du
-    // global. Analytique à +5 j : la hiérarchie est celle des données (Io autour de Jupiter), pas celle d'un Soleil primaire.
+    // Callisto retirée à +0,5 j : Jupiter est replié en un bloc (le retrait d'un membre replie son système, EF-20 : lot 1f), ses
+    // lunes sont des corps du global ; GM d'Io doublé à +1 j (le GM d'un membre d'un système VIVANT garde le système, lot 1e :
+    // `e12_1e_member_events.rs`). Analytique à +5 j : la hiérarchie est celle des données (Io autour de Jupiter), pas celle d'un Soleil primaire.
     // N-corps à +9 j : les constantes d'Io du magasin ne sont plus celles du jeu de données, Jupiter reste UN BLOC.
     let mut world = product_world(true, false, 1);
     let gm = world.objects().get(IO).expect("Io").properties
         [&pandora_model::PropertyKey::new("gm")]
         .value_si;
+    world
+        .submit(
+            EventKind("remove-body".to_owned()),
+            t(0.5),
+            json!({ "object": 17 }),
+        )
+        .expect("retrait de Callisto");
     world
         .submit(
             EventKind("modify-body".to_owned()),

@@ -363,3 +363,37 @@ pas. Implémentation : `crates/world/src/world_fidelity.rs` (lignes 334 à 446 �
   si l'édition n'a changé ni GM ni rayon. Sinon il reste dissous.
 - La reformation n'a pas d'événement propre au journal : elle est décidée à la construction de la région
   (`formed_systems`), donc recalculée au rejeu.
+
+## Amendement 5 (2026-12-02, lot 1e) : événement sur un membre, hiérarchie à `t_e`, temps de lumière
+
+Le statut de l'ADR est inchangé. Décisions de l'orchestrateur, après la revue du lot 1e (`reviewer`, `astrophysicist`).
+Physique : [lunes-et-aplatissement.md § 6 et § 6.1](../physics/lunes-et-aplatissement.md),
+[ombres-eclipses.md § 2](../physics/ombres-eclipses.md#2-temps-de-lumière-ef-04b-3).
+
+**A. Événement utilisateur sur un membre : chemin définitif du § 4.** L'expédient de l'Amendement 3 (point B) est retiré,
+avec son marqueur. Un changement de GM, de rayon ou d'état d'une planète ou d'une lune d'un système vivant fait une
+coupe dure à `t_e`. Le système est ensuite reconstruit sur les états absolus des membres : GM du système = somme
+ordonnée, barycentre = moyennes pondérées. Les constantes de figure et la table P-B suivent le `μ_P` courant. Le système
+reste vivant tant qu'il est lié.
+- **Exception, jusqu'au lot 1f** : le retrait d'un membre (EF-20) replie encore son système en un bloc à `t_e`, sans
+  survenue au journal.
+
+**B. Hiérarchie contrôlée à `t_e`.** Après tout événement massif, les critères de rupture du § 4 sont évalués à `t_e`
+sur l'état d'après l'événement, pour tous les systèmes vivants : édition d'un membre, corps créé ou déplacé dans la
+sphère de Hill, GM du Soleil. Avant, ils l'étaient seulement en fin de pas. Une rupture passe par `HierarchyBreak` puis
+`dissolve-subsystem`, datée de `t_e`, journalisée ; c'est la source de la notification EF-45 (CA-134 (a)).
+
+**C. Temps de lumière dans la vue de publication (QO-2, § 7).**
+- **Interface** : `pandora_world::light_time`, avec `PublishView::retarded_positions_into`.
+- **Calcul** : τ₀ = |x − r(t)|/c, puis deux applications du point fixe ; l'erreur vaut au plus (v/c)³·τ (TOL-71).
+- **Repères** : le récepteur et la caméra sont géométriques à `t`, seul l'éclairement est retardé.
+- **Contrat de lecture** : sans verrou et sans allocation en régime établi.
+- **Hors domaine**, la lecture rend une erreur, jamais une valeur approchée :
+  - instant retardé antérieur à `earliest_readable_tdb_s` ;
+  - objet pas encore créé à l'instant retardé.
+- **Repli** : il appartient au rendu (lot 2e).
+
+**Conséquences.**
+- CA-134 (b) : un système encore lié n'est plus dissous pour rien. Le coût en un bloc ne survient plus que pour une
+  vraie rupture ou pour un retrait.
+- Suivi au lot 1f : chemin définitif du retrait d'un membre, visée d'un membre, entrées de Roche sur les membres.

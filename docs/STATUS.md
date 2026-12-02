@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-02 (lot 1e livré, revue à faire)_
+_Mis à jour : 2026-12-02 (lot 1e fusionné et poussé)_
 
 ## Phase
 
@@ -32,12 +32,11 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- **Lot 1e** vue de publication avec les membres, temps de lumière, événement sur un membre (`physics-dev`) : livré
-  sur `feat/e1.2-1e` (worktree `lot-1e`, 4 commits, 924/924 world+sim). Reste : revue `reviewer`, astrophysicist
-  (« 2 itérations » de TOL-71), amendements ADR-0029, barrière, squash. Retrait EF-20 d'un membre replie encore (1f).
+- Aucun lot en cours. Prochain : lot 1f (événements sur les lunes, `physics-dev`).
 - Fusionnés et poussés : **1a** passage au corps (`6662c6e`) ; **1b** J2/J4 (`8cef880`) ; **1c** sous-systèmes niveau
   `sim` (`85a8449`) ; **1d** sous-systèmes dans `world::region` (`a3939fd`, 2026-12-01 ; Mars au barycentre 4,
-  TOL-68 (b), ADR-0029 amendements 3 et 4). Tags locaux `lot1a/1b/1c/1d-avant-squash`.
+  TOL-68 (b), ADR-0029 amendements 3 et 4) ; **1e** vue de publication avec les membres, temps de lumière,
+  événement sur un membre (`9e9be6f`, ADR-0029 amendement 5). Tags locaux `lot1a à lot1e-avant-squash`.
 
 ## Prochains lots
 

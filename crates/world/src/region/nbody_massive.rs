@@ -20,17 +20,27 @@ use std::collections::BTreeSet;
 use pandora_model::StateVector;
 use pandora_sim::{BodyState, ForceModel, Integrator, State, test_mass_dt_max_s};
 
+use super::member_edit::{MemberChange, MemberEdit};
 use super::{Local, NBodyRegion};
 use crate::error::WorldError;
 use crate::region::{MassiveApplied, MassiveEdit, check_finite_state, invalid};
+
+/// Cible d'une édition : un corps massif de l'état, ou un membre d'un système vivant (lot 1e).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Target {
+    Massive(usize),
+    Member { system: usize, member: usize },
+}
 
 /// Demande validée : indices dans l'état massif.
 #[derive(Debug, Default)]
 struct Plan {
     gm: Vec<(usize, f64)>,
     radius: Vec<(usize, f64)>,
-    /// `(indice local, indice massif, état)`.
-    state: Vec<(usize, usize, StateVector)>,
+    /// `(indice local, cible, état)`, dans l'ordre des changements.
+    state: Vec<(usize, Target, StateVector)>,
+    /// Éditions des membres de systèmes vivants (GM, rayon, état), dans l'ordre des changements.
+    members: Vec<MemberEdit>,
     remove_massive: BTreeSet<usize>,
     remove_locals: BTreeSet<usize>,
     /// Corps ajoutés, dans l'ordre des changements (lot P6c1).
@@ -40,17 +50,26 @@ struct Plan {
 impl<I: Integrator> NBodyRegion<I> {
     /// Étape 0 : résout les indices locaux et refuse ce qui ne peut pas s'appliquer. Ne touche à rien.
     fn plan_massive(&self, edits: &[MassiveEdit]) -> Result<Plan, WorldError> {
-        let massive_index = |local: usize| -> Result<usize, WorldError> {
+        let target = |local: usize| -> Result<Target, WorldError> {
             match self.locals.get(local) {
-                Some(Local::Massive(i)) => Ok(*i),
+                Some(Local::Massive(i)) => Ok(Target::Massive(*i)),
+                Some(Local::Member { system, member }) => Ok(Target::Member {
+                    system: *system,
+                    member: *member,
+                }),
                 Some(Local::TestMass(_)) => Err(invalid(format!(
                     "région N-corps : l'indice local {local} est une masse-test, pas un corps massif"
                 ))),
-                Some(Local::Member { .. }) => Err(invalid(format!(
-                    "région N-corps : l'indice local {local} est un membre de sous-système : dissoudre le système d'abord"
-                ))),
                 None => Err(invalid(format!(
                     "région N-corps : indice local {local} absent"
+                ))),
+            }
+        };
+        let massive_index = |local: usize| -> Result<usize, WorldError> {
+            match target(local)? {
+                Target::Massive(i) => Ok(i),
+                Target::Member { .. } => Err(invalid(format!(
+                    "région N-corps : l'indice local {local} est un membre de sous-système : son retrait replie d'abord le système"
                 ))),
             }
         };
@@ -66,17 +85,39 @@ impl<I: Integrator> NBodyRegion<I> {
                             "région N-corps : GM d'un corps massif fini et > 0 exigé",
                         ));
                     }
-                    plan.gm.push((massive_index(*local)?, *gm_m3_per_s2));
+                    match target(*local)? {
+                        Target::Massive(i) => plan.gm.push((i, *gm_m3_per_s2)),
+                        Target::Member { system, member } => plan.members.push(MemberEdit {
+                            system,
+                            member,
+                            change: MemberChange::Gm(*gm_m3_per_s2),
+                        }),
+                    }
                 }
                 MassiveEdit::SetRadius { local, radius_m } => {
                     if !(radius_m.is_finite() && *radius_m > 0.0) {
                         return Err(invalid("région N-corps : rayon fini et > 0 exigé"));
                     }
-                    plan.radius.push((massive_index(*local)?, *radius_m));
+                    match target(*local)? {
+                        Target::Massive(i) => plan.radius.push((i, *radius_m)),
+                        Target::Member { system, member } => plan.members.push(MemberEdit {
+                            system,
+                            member,
+                            change: MemberChange::Radius(*radius_m),
+                        }),
+                    }
                 }
                 MassiveEdit::SetState { local, state } => {
                     check_finite_state(state)?;
-                    plan.state.push((*local, massive_index(*local)?, *state));
+                    let target = target(*local)?;
+                    if let Target::Member { system, member } = target {
+                        plan.members.push(MemberEdit {
+                            system,
+                            member,
+                            change: MemberChange::State(*state),
+                        });
+                    }
+                    plan.state.push((*local, target, *state));
                 }
                 MassiveEdit::Remove { local } => {
                     plan.remove_massive.insert(massive_index(*local)?);
@@ -106,7 +147,10 @@ impl<I: Integrator> NBodyRegion<I> {
             .iter()
             .map(|(i, _)| *i)
             .chain(plan.radius.iter().map(|(i, _)| *i))
-            .chain(plan.state.iter().map(|(_, i, _)| *i));
+            .chain(plan.state.iter().filter_map(|(_, t, _)| match t {
+                Target::Massive(i) => Some(*i),
+                Target::Member { .. } => None,
+            }));
         for i in touched {
             if plan.remove_massive.contains(&i) {
                 return Err(invalid(
@@ -140,11 +184,6 @@ impl<I: Integrator> NBodyRegion<I> {
         let plan = self.plan_massive(edits)?;
         // Étape 1.
         self.hard_sync(t_e_tdb_s, false)?;
-        // Sous-systèmes : indices décalés par les retraits, orbites des lunes recalculées (D118).
-        self.rebase_subsystems(&plan.remove_massive)?;
-        if let Some(subs) = self.subs.as_mut() {
-            subs.refresh_orbits();
-        }
         // Étape 2.
         let before = self.massive.state();
         if before.t_tdb_s != t_e_tdb_s {
@@ -153,18 +192,34 @@ impl<I: Integrator> NBodyRegion<I> {
             ));
         }
         let mut bodies = before.bodies.clone();
+        // Membres de systèmes vivants (lot 1e, ADR-0029 § 4) : barycentre, GM et intégrateur du système recalculés. AVANT le
+        // décalage des indices par les retraits (les indices des barycentres sont ceux de `bodies`).
+        let members = self.apply_member_edits(t_e_tdb_s, &plan.members, &mut bodies)?;
+        // Sous-systèmes : indices décalés par les retraits, orbites des lunes recalculées (D118, rayons conservés).
+        self.rebase_subsystems(&plan.remove_massive)?;
+        if let Some(subs) = self.subs.as_mut() {
+            subs.refresh_orbits();
+        }
         let mut applied = MassiveApplied::default();
-        for (local, index, state) in &plan.state {
-            let b = &before.bodies[*index];
-            applied.previous_states.push((
-                *local,
-                StateVector {
-                    position_m: b.position_m,
-                    velocity_m_per_s: b.velocity_m_per_s,
-                },
-            ));
-            bodies[*index].position_m = state.position_m;
-            bodies[*index].velocity_m_per_s = state.velocity_m_per_s;
+        for (local, target, state) in &plan.state {
+            let previous = match *target {
+                Target::Massive(index) => {
+                    let b = &before.bodies[index];
+                    bodies[index].position_m = state.position_m;
+                    bodies[index].velocity_m_per_s = state.velocity_m_per_s;
+                    StateVector {
+                        position_m: b.position_m,
+                        velocity_m_per_s: b.velocity_m_per_s,
+                    }
+                }
+                // Le membre est déjà à son nouvel état (`apply_member_edits`) ; l'état d'avant est son état absolu.
+                Target::Member { system, member } => {
+                    *members.previous.get(&(system, member)).ok_or_else(|| {
+                        invalid("région N-corps : état d'un membre édité sans état précédent")
+                    })?
+                }
+            };
+            applied.previous_states.push((*local, previous));
         }
         for (index, gm) in &plan.gm {
             bodies[*index].gm_m3_per_s2 = *gm;
@@ -180,7 +235,10 @@ impl<I: Integrator> NBodyRegion<I> {
             .iter()
             .map(|(i, _)| *i)
             .chain(plan.radius.iter().map(|(i, _)| *i))
-            .chain(plan.state.iter().map(|(_, i, _)| *i))
+            .chain(plan.state.iter().filter_map(|(_, t, _)| match t {
+                Target::Massive(i) => Some(*i),
+                Target::Member { .. } => None,
+            }))
             .collect();
         let primary_new = match primary_old {
             Some(p) if !primary_removed => Some(p - plan.remove_massive.range(..p).count()),
@@ -216,6 +274,9 @@ impl<I: Integrator> NBodyRegion<I> {
         if let Some(subs) = self.subs.as_mut() {
             subs.set_primary(primary_new);
         }
+        // Contrôle des déclencheurs à `t_e` pour TOUS les systèmes vivants (A1 de la revue du lot 1e, ADR-0029 § 4 et § 6), après
+        // `set_primary` (qui réarme la surveillance).
+        self.check_hierarchy_at_event(&after.bodies);
         let field = pandora_sim::TestMassField {
             gm_m3_per_s2: after.bodies.iter().map(|b| b.gm_m3_per_s2).collect(),
             radius_m: after.bodies.iter().map(|b| b.radius_m).collect(),
@@ -247,6 +308,14 @@ impl<I: Integrator> NBodyRegion<I> {
             .iter()
             .map(|i| i - plan.remove_massive.range(..*i).count())
             .collect();
+        // Membres édités : corps virtuels dans `members_after` (marquage « hors domaine », D27), séparés de `bodies_after` : les
+        // entrées de Roche indexent l'état massif et ne voient que lui. `changed_members_after` indexe `members_after`.
+        for body in members.edited.values() {
+            applied
+                .changed_members_after
+                .push(applied.members_after.len());
+            applied.members_after.push(body.clone());
+        }
         self.massive_template = after.bodies;
         for local in plan.remove_locals.iter().rev() {
             self.locals.remove(*local);

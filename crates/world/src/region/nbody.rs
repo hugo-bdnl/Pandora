@@ -67,6 +67,8 @@ mod hierarchy;
 mod load_check;
 #[path = "nbody_massive.rs"]
 mod massive;
+#[path = "nbody_member_edit.rs"]
+mod member_edit;
 #[path = "nbody_replay.rs"]
 mod replay;
 #[path = "nbody_snapshot.rs"]
@@ -580,12 +582,12 @@ where
         t_e_tdb_s: f64,
         edits: &[MassiveEdit],
     ) -> Result<MassiveApplied, WorldError> {
-        // expédient lot 1d, à remplacer en 1e
-        // Événement sur un membre de sous-système (pas d'ADR pour ce cas au lot 1d ; 1e/1f le remplaceront) : le système est
-        // d'abord dissous à `t_e` (coupe dure, ADR-0029 § 4), l'édition s'applique ensuite au bloc replié.
-        let member_systems = self.member_systems_of(edits);
-        if !member_systems.is_empty() {
-            self.dissolve_systems(t_e_tdb_s, &member_systems)?;
+        // Retrait d'un membre de sous-système (EF-20) : la composition du système change, le lot 1f ne l'a pas encore prise en
+        // charge ; le système est replié en un bloc à `t_e` (ADR-0029 § 4, coupe dure) avant le retrait. Les éditions de GM, de
+        // rayon et d'état d'un membre n'y passent pas : le système est conservé (`nbody_member_edit.rs`, lot 1e).
+        let folded = self.removed_member_systems(edits);
+        if !folded.is_empty() {
+            self.dissolve_systems(t_e_tdb_s, &folded)?;
         }
         // Indices massifs retirés, lus avant l'événement (les entrées de Roche gardées par la coupe les suivent).
         let massive_of = |local: &usize| match self.locals.get(*local) {

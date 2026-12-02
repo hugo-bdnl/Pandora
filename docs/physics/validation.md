@@ -216,8 +216,9 @@ la référence indépendante B0-3 (`BlockIntegrator`), Io lancée à 2 × sa vit
 
 Points d'essai de `TOL-70` : géométrie Soleil–Lune–Terre synthétique, récepteur placé (1) hors de toute ombre ; (2) sur l'axe dans
 l'ombre ; (3), (4) à 25 % et 75 % de la pénombre ; (5) éclipse annulaire centrale (occultant de rayon apparent 0,9 R☉), puis les
-mêmes points avec Saturne (ellipsoïde) comme occultant, axe incliné de 30°. Temps de lumière (`TOL-71`) : Io à 4,2 × 10⁵ km de
-Jupiter, comparaison avec la solution itérée à 10⁻¹² s ; contrôle négatif sans retard.
+mêmes points avec Saturne (ellipsoïde) comme occultant, axe incliné de 30°. Temps de lumière (`TOL-71`) : Soleil et Galiléennes vus
+de la surface de Jupiter, puis les 650 paires de la scène à 26 corps, contre la solution itérée à convergence (40 applications) ;
+contrôle négatif sans retard, décalages attendus dépendant de la phase ([ombres § 2](ombres-eclipses.md#2-temps-de-lumière-ef-04b-3)).
 
 ## Domaine intra-jour des masses-tests
 

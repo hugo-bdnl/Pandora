@@ -78,9 +78,9 @@ impl RegionRead for LiveRead<'_> {
 }
 
 /// Lecture de la vue d'une région (sans verrou).
-pub(crate) struct ViewRead<'a>(pub(crate) &'a dyn RegionReadView);
+pub(crate) struct ViewRead(pub(crate) Arc<dyn RegionReadView>);
 
-impl RegionRead for ViewRead<'_> {
+impl RegionRead for ViewRead {
     fn state(&self, local: usize, t_tdb_s: f64) -> Result<StateVector, WorldError> {
         self.0.state(local, t_tdb_s)
     }
@@ -226,7 +226,7 @@ impl ReadPlan {
     }
 
     /// `(rang, local)` de l'objet (recherche dichotomique : les entrées suivent l'ordre du magasin).
-    fn locate(&self, id: ObjectId) -> Option<(usize, usize)> {
+    pub(crate) fn locate(&self, id: ObjectId) -> Option<(usize, usize)> {
         let k = self.entries.binary_search_by_key(&id, |e| e.id).ok()?;
         self.entries[k].located
     }
@@ -257,13 +257,17 @@ pub(crate) struct Reading<'a, R> {
 impl<R: RegionRead> Reading<'_, R> {
     /// Vrai si l'objet `id` a été créé par un événement d'époque postérieure à `t_tdb_s` : il n'existe pas encore à cet
     /// instant.
-    fn created_after(&self, id: ObjectId, t_tdb_s: f64) -> bool {
+    pub(crate) fn created_after(&self, id: ObjectId, t_tdb_s: f64) -> bool {
         self.creations
             .get(&id)
             .is_some_and(|epoch| epoch.is_some_and(|e| e > t_tdb_s))
     }
 
-    fn local_state(&self, id: ObjectId, t_tdb_s: f64) -> Result<(usize, StateVector), WorldError> {
+    pub(crate) fn local_state(
+        &self,
+        id: ObjectId,
+        t_tdb_s: f64,
+    ) -> Result<(usize, StateVector), WorldError> {
         let (rank, local) = self
             .plan
             .locate(id)
@@ -271,7 +275,7 @@ impl<R: RegionRead> Reading<'_, R> {
         Ok((rank, self.readers[rank].state(local, t_tdb_s)?))
     }
 
-    fn universe_position(
+    pub(crate) fn universe_position(
         &self,
         rank: usize,
         position_m: [f64; 3],
@@ -492,6 +496,8 @@ pub struct PublishView {
     store: ObjectStore,
     regions: Arc<Vec<Region>>,
     views: Vec<Arc<dyn RegionReadView>>,
+    /// Les mêmes lecteurs, prêts pour `Reading` (construits une fois : une lecture ne crée aucun tableau, M2 de la revue du lot 1e).
+    readers: Vec<ViewRead>,
     creations: BTreeMap<ObjectId, Option<f64>>,
     stats: SnapshotStats,
     plan: Arc<ReadPlan>,
@@ -522,6 +528,11 @@ impl PublishView {
             grid_epoch_tdb_s: parts.grid_epoch_tdb_s,
             store: parts.store,
             regions: parts.regions,
+            readers: parts
+                .views
+                .iter()
+                .map(|v| ViewRead(Arc::clone(v)))
+                .collect(),
             views: parts.views,
             creations: parts.creations,
             stats: parts.stats,
@@ -529,12 +540,11 @@ impl PublishView {
         }
     }
 
-    fn with_reading<T>(&self, f: impl FnOnce(&Reading<'_, ViewRead<'_>>) -> T) -> T {
-        let readers: Vec<ViewRead<'_>> = self.views.iter().map(|v| ViewRead(v.as_ref())).collect();
+    pub(crate) fn with_reading<T>(&self, f: impl FnOnce(&Reading<'_, ViewRead>) -> T) -> T {
         f(&Reading {
             store: &self.store,
             regions: &self.regions,
-            readers: &readers,
+            readers: &self.readers,
             plan: &self.plan,
             creations: &self.creations,
             grid_epoch_tdb_s: self.grid_epoch_tdb_s,

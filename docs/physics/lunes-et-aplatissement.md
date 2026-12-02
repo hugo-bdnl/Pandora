@@ -1,6 +1,6 @@
 # Lunes, sous-systèmes et aplatissement (E1.2)
 
-_Version : 2026-11-23 ; seconde passe le même jour (D112 : Miranda, 12ᵉ lune ; D113 : J2 terrestre sur les masses-tests ; J4 d'Uranus et de Neptune accepté par l'orchestrateur ; temps de lumière calculé dans la vue de publication, lot 1e) ; 2026-11-24 (D118 : plafond de pas intérieur `dt_in` sous `R_PB`, § 5.1, après le rejeu de `TOL-53` au banc B0 ; oracles de pas à plat, § 3.2 ; seconde passe : raccord C² entre `R_PB` et 1,25 `R_PB`, `dt_in` sur la distance minimale du sous-pas, limiteur sur les systèmes retenus, § 5.1 ; piste (b) à mesurer, non retenue, § 5.3 ; troisième passe, D119 : raccord C² seul retenu, erreur de modèle mesurée et publiée, § 5.1 ; piste (b) mesurée, non retenue, § 5.3) ; 2026-11-25 (campagne officielle B0, commit `505303a` : pas mesurés § 3.2, coût § 5.1, colonne « Pandora B0 officiel » § 9, coût de Miranda § 12) ; 2026-11-25, revue CA-99 (Mercure et Vénus aplatis § 3.3 ; `a_f` figés au 2026-01-01 § 3.5 ; raccord C² du zonal des corps du global à `R_app` § 5.2 ; Charon rattaché à CA-134 § 6 ; sensibilité des contacts § 9) ; 2026-11-28, revue du lot 1b (réaction du zonal sur le GM intégré § 3.3 ; vitesse du pôle corrigée § 3.7 ; J2 terrestre du modèle Horizons des petits corps vérifié pour Apophis et confirmé empiriquement, rejeu de `TOL-38` à `TOL-40b` et `TOL-48`, § 5.2). Propriétaire : `astrophysicist`. Décisions : D99 à D113 ([decisions-owner.md](../00-cadrage/decisions-owner.md)),
+_Version : 2026-11-23 ; seconde passe le même jour (D112 : Miranda, 12ᵉ lune ; D113 : J2 terrestre sur les masses-tests ; J4 d'Uranus et de Neptune accepté par l'orchestrateur ; temps de lumière calculé dans la vue de publication, lot 1e) ; 2026-11-24 (D118 : plafond de pas intérieur `dt_in` sous `R_PB`, § 5.1, après le rejeu de `TOL-53` au banc B0 ; oracles de pas à plat, § 3.2 ; seconde passe : raccord C² entre `R_PB` et 1,25 `R_PB`, `dt_in` sur la distance minimale du sous-pas, limiteur sur les systèmes retenus, § 5.1 ; piste (b) à mesurer, non retenue, § 5.3 ; troisième passe, D119 : raccord C² seul retenu, erreur de modèle mesurée et publiée, § 5.1 ; piste (b) mesurée, non retenue, § 5.3) ; 2026-11-25 (campagne officielle B0, commit `505303a` : pas mesurés § 3.2, coût § 5.1, colonne « Pandora B0 officiel » § 9, coût de Miranda § 12) ; 2026-11-25, revue CA-99 (Mercure et Vénus aplatis § 3.3 ; `a_f` figés au 2026-01-01 § 3.5 ; raccord C² du zonal des corps du global à `R_app` § 5.2 ; Charon rattaché à CA-134 § 6 ; sensibilité des contacts § 9) ; 2026-11-28, revue du lot 1b (réaction du zonal sur le GM intégré § 3.3 ; vitesse du pôle corrigée § 3.7 ; J2 terrestre du modèle Horizons des petits corps vérifié pour Apophis et confirmé empiriquement, rejeu de `TOL-38` à `TOL-40b` et `TOL-48`, § 5.2) ; 2026-12-02, revue du lot 1e (contrôle des déclencheurs à `t_e` pour tout système vivant, écart d'intrusion signalé, § 6). Propriétaire : `astrophysicist`. Décisions : D99 à D113 ([decisions-owner.md](../00-cadrage/decisions-owner.md)),
 ADR-0029 (points laissés ouverts à l'astrophysicist, tranchés ici). Constantes : [constantes.md § Corps d'E1.2](constantes.md#corps-de12--planètes-au-corps-lunes-aplatissement).
 Tolérances : `TOL-60` à `TOL-79` de [tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12). Ombres et éclipses :
 [ombres-eclipses.md](ombres-eclipses.md). Protocoles : [validation.md § E1.2](validation.md#e12--lunes-et-sous-systèmes)._
@@ -502,7 +502,7 @@ optimisation qui ramène B0-5 sous ×1,2 (à remesurer, jamais supposé).
 ## 6. Hiérarchie : critères de rupture et lune non liée (EF-45)
 
 Évalués en fin de pas du sous-système et à l'instant `t_e` de tout événement massif (ADR-0029 § 4), pour chaque lune i
-(pas la planète), sur l'état du sous-système et le polynôme global :
+(pas la planète), sur l'état du sous-système et le polynôme global (en fin de pas) ou l'état du global d'après l'événement (à `t_e`) :
 
 | Motif | Critère | Grandeurs |
 |---|---|---|
@@ -523,6 +523,24 @@ Justification des seuils :
   `3Q/d⁴ ≈ 4 × 10⁻¹¹ m s⁻²`, ~0,1 m sur un mois (estimation). Plus loin, le sous-système ressent l'intrus exactement (marée).
 - Localisation : l'instant consigné est la fin du pas où le critère est vrai pour la première fois (pas de recherche de racine) ;
   retard ≤ un pas du sous-système (Io : ~1,2 h). La dissolution qui suit est un événement de simulation à cet instant exact.
+- **Contrôle à `t_e` (précisé le 2026-12-02, revue du lot 1e).** Les critères sont des fonctions de l'état instantané : les évaluer
+  à `t_e`, sur l'état d'après l'événement (membres, barycentre recalculé, global coupé à `t_e`), localise la rupture **exactement**,
+  sans retard. C'est la règle pour **tous les systèmes vivants** après **tout** événement massif :
+  - membre édité (GM, rayon, état ; `SubsystemIntegrator::check_hierarchy_now`, lot 1e) : `Unbound` et `HillExit` du système
+    édité, rupture consignée à `t_e` (CA-134 (a) : Europe à 1,01 `v_esc`, rupture à `t_e`) ;
+  - membre retiré, planète comprise (`PlanetRemoved`) : le système est replié à `t_e` **avant** le retrait (lot 1e,
+    `removed_member_systems`) ; aucun retard ;
+  - corps du global créé (EF-21) ou déplacé (EF-22) à moins de `R_H` d'un barycentre (`Intrusion`), ou `R_H` réduit (GM du Soleil
+    augmenté, `HillExit`) : **à `t_e` aussi**. Avant la revue du lot 1e, ce cas n'était constaté qu'en fin du premier pas du sous-système ; **corrigé au lot 1e**
+    (`check_hierarchy_at_event`, rupture datée de `t_e`). Conséquence de l'ancien écart, pour mémoire : pendant ce pas `h`, l'intrus voit
+    le système comme un point au barycentre ; l'erreur d'accélération est dominée par le champ proche du membre le plus voisin,
+    `GM_m/d²`. Io (GM 5 959,9 km³ s⁻², [constantes](constantes.md)), `h` = 1,2 h : intrus à 10⁵ km d'Io, 6 × 10⁻⁴ m s⁻², soit
+    5,6 km et 2,6 m/s à la fin du pas ; à 10⁴ km et 10 km/s, visant Io, l'impact a lieu dans le pas (~1 000 s) sans la focalisation
+    d'Io : vitesse d'impact 10,00 au lieu de 10,26 km/s (−2,6 %, énergie −5 %) (estimations, `v_esc` d'Io 2,56 km/s). Inacceptable
+    pour le scénario « impact sur une lune » ; le coût du contrôle à `t_e` est négligeable (`O(systèmes × corps du global)` par
+    événement).
+  - `HillExit` par changement de `R_H` reste théorique pour les lunes réelles (Callisto à 0,035 `R_H` : il faudrait GM☉ × ~2 900) ;
+    il est couvert par la même règle.
 
 **Lune non liée (EF-45)** : notification au premier instant où `Unbound` ou `HillExit` est vrai pour une lune (les deux veulent
 dire « la planète ne la retient plus » ; le motif est porté). Après dissolution, le même critère reste évalué en fin de pas global
@@ -536,9 +554,36 @@ n'est pas déterministe au sens physique. Recommandation au PO :
 
 | Cas | Lune | `k` | Attendu |
 |---|---|---|---|
-| Au-dessus | Europe | 1,01 | `Unbound` au premier pas après l'événement |
+| Au-dessus | Europe | 1,01 | `Unbound` à `t_e` (contrôle à l'instant de l'événement ; mesuré au lot 1e : rupture à `t_e`) |
 | Juste sous | **Charon** (seule lune de son système) | 0,99 | apocentre 49 r = 9,6 × 10⁵ km = 0,13 `R_H`, période ~2,2 ans : aucune notification sur 10 ans attendue (confirmation : CA-134 (b), lot 1d ; B0 est clos, D120) |
 | Juste sous, si Europe est imposée | Europe | 0,75 | apocentre 1,29 r = 8,6 × 10⁵ km, sous l'orbite de Ganymède (1,07 × 10⁶ km) ; marge 0,25 sous `k` = 1, pas « juste sous » |
+
+### 6.1 Événement utilisateur sur un membre (EF-16, EF-22 ; lot 1e, revue du 2026-12-02)
+
+Coupe dure du global et du système à `t_e` (ADR-0029 § 4), puis, pour le système édité :
+
+- Les membres **gardent** leurs états absolus `r_B + ρ_i`, sauf celui dont l'état est saisi. `μ_S' = Σ μ_i'` (somme exacte des GM
+  à jour), `r_B' = r_B + Σ μ_i' d_i / μ_S'`, `v_B' = v_B + Σ μ_i' ḋ_i / μ_S'`, `d_i` = écart du membre à l'ancien barycentre ;
+  `ρ_i' = d_i − (r_B' − r_B)`. C'est la définition du centre de masse : exact.
+- **État saisi** d'un membre `m` (`Δr`, `Δv`) : `r_B` bouge de `μ_m Δr/μ_S'`, `v_B` de `μ_m Δv/μ_S'` (les autres `ρ̇_i` étant
+  barycentriques, `Σ μ_i ρ̇_i = 0`). La quantité de mouvement `Σ μ_i v_i` change de `μ_m Δv`, ce que l'événement apporte.
+- **GM** d'un membre (`μ_m → μ_m + δ`) : états absolus inchangés ; `r_B` bouge de `δ ρ_m/μ_S'`, `v_B` de `δ ρ̇_m/μ_S'` ;
+  `Σ μ_i v_i` change de `δ v_m` : même convention que pour un corps du global (vitesse gardée, [evenements-corps-massifs.md](evenements-corps-massifs.md)).
+  Pour la planète (membre 0), la valeur saisie est le GM **intégré** `μ_P'` (lunes repliées comprises), celui que porte l'objet.
+  Le GM de la planète seule à utiliser ensuite dans `a^Z`, la figure des lunes et le P-B est `μ_P = μ_P'(édité) − GM replié`,
+  comme dans le global (`ZonalBody::mu_alone_m3_per_s2`) : `J_n` et `R_ref` sont gardés, le champ zonal suit le GM. **Écart corrigé au lot 1e
+  (revue du 2026-12-02 ; `SystemDef::model_for`, Δa = 0 après le script CA-23)** : le sous-système reconstruit et la table P-B gardaient `μ_P` d'origine (`SystemDef::model()`,
+  `pb_from_orbits`), le global après dissolution prend `μ_P'(édité) − replié` : le champ zonal saute de `δ/μ_P` à la dissolution
+  (script CA-23, Jupiter +1,02 % : ~4,6 × 10⁻⁶ m s⁻² sur Io, pour `a^Z` ≈ 4,5 × 10⁻⁴ m s⁻², estimation). Reste au lot 1f : `block_systems` d'un système dissous garde `def.model()`.
+- **Rayon** : aucun effet dynamique (contacts, Roche, marquage D27, rendu). `R_ref` des harmoniques n'est **pas** le rayon affiché :
+  il reste inchangé, le champ de gravité aussi.
+- Arrondi de l'état saisi relu après l'événement (`r_B' + ρ_m'`) : trois additions arrondies (`r_B + s`, `d_m − s`, la somme),
+  soit `≤ ½ ulp(|r_B|) + ½ ulp(|r_m|) + ½ ulp(|ρ_m|)` ≈ 1 ulp par composante (≈ 1,2 × 10⁻⁴ m à 5,2 au), pas ½ ulp ; le test
+  du lot 1e tolère 10⁻³ m.
+- Puis contrôle des déclencheurs à `t_e` (§ 6). CA-134 vérifié (2026-12-02) : (a) Europe à 1,01 `v_esc` : `ε = (k² − 1) μ/r =
+  +0,020 μ/r`, très loin de l'arrondi, rupture `Unbound` à `t_e` ; (b) Charon à 0,99 `v_esc` : `a = r/(2(1 − k²))` = 4,9 × 10⁵ km,
+  période ~2,2 ans, apocentre 0,13 `R_H` (sous `f_H` = 0,5) ; marée solaire relative `(r/R_H)³` ≈ 2,6 × 10⁻³ à l'apocentre, travail
+  par orbite ~5 × 10⁻⁵ `μ/r` contre une énergie de liaison 0,020 `μ/r` (estimations) : aucune rupture attendue sur 10 ans.
 
 ## 7. Dissolution (repli en un bloc)
 

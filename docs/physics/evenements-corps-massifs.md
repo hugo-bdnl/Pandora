@@ -324,8 +324,8 @@ membres passe au barycentre seul par un **raccord C²** sur la couronne [`R_PB`,
 limiteur voit les membres de tout système retenu par ce calcul. Formule, valeurs et mesure du repliement :
 [lunes-et-aplatissement.md § 5.1](lunes-et-aplatissement.md#51-r_pb).
 
-Recalcul de `dt_max` : à chaque événement massif (inchangé) ; à un événement sur un **membre**, sur le nouvel état global (seul
-le GM du barycentre change) ; à chaque **dissolution** (événement de simulation), sur l'état global qui contient alors les lunes.
+Recalcul de `dt_max` : à chaque événement massif (inchangé) ; à un événement sur un **membre**, sur le nouvel état global (le GM,
+la position et la vitesse du barycentre changent : [lunes § 6.1](lunes-et-aplatissement.md#61-événement-utilisateur-sur-un-membre-ef-16-ef-22--lot-1e-revue-du-2026-12-02)) ; à chaque **dissolution** (événement de simulation), sur l'état global qui contient alors les lunes.
 
 **Entrées.** `S'` (positions, vitesses et GM juste après l'événement, à `t_e`, **état global seul**) et l'indice `p` du primaire, ou aucun.
 

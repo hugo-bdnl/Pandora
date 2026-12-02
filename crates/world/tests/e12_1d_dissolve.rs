@@ -4,7 +4,7 @@
 //! |---|---|
 //! | `an_unbound_moon_dissolves_its_system_once` | rupture `Unbound` : un événement de simulation `dissolve-subsystem`, le monde continue |
 //! | `rewind_before_the_dissolution_then_replay_is_bit_identical` | retour avant la bascule puis rejeu : mêmes bits, même journal (CA-106) |
-//! | `a_gm_edit_on_a_member_dissolves_the_system_first` | événement sur un membre : dissolution à `t_e` puis édition (lot 1d) |
+//! | `a_gm_edit_on_a_member_keeps_the_system_and_replays_bit_identically` | événement sur un membre : le système est conservé (lot 1e, `e12_1e_member_events.rs`), retours et rejeux bit-identiques |
 //! | `a_snapshot_taken_after_the_switch_is_restored_bit_identically` | TOL-68 : retour après la bascule, bit-identique |
 
 mod e12_1d_common;
@@ -70,7 +70,7 @@ fn rewind_before_the_dissolution_then_replay_is_bit_identical() {
 }
 
 #[test]
-fn a_gm_edit_on_a_member_dissolves_the_system_first() {
+fn a_gm_edit_on_a_member_keeps_the_system_and_replays_bit_identically() {
     let mut world = product_world(true, false, 1);
     let gm = world.objects().get(IO).expect("Io").properties[&PropertyKey::new("gm")].value_si;
     let payload = json!({ "object": IO.0, "properties": [{ "key": "gm", "value_si": 2.0 * gm, "unit": "M3PerS2" }] });
@@ -79,9 +79,9 @@ fn a_gm_edit_on_a_member_dissolves_the_system_first() {
         .expect("événement");
     world.advance_to(t(20.0)).expect("avance");
     assert_eq!(world.event_status(id), Some(EventStatus::Applied));
-    // Pas de `dissolve-subsystem` au journal : la dissolution est ici une étape de l'événement de l'utilisateur (lot 1d, voir
-    // `apply_massive`) ; sa trace est l'événement lui-même, rejoué par le journal.
+    // Lot 1e : le système est conservé (coupe dure, barycentre recalculé, ADR-0029 § 4) ; aucune dissolution au journal.
     assert!(dissolutions(&world).is_empty());
+    assert_eq!(world.live_subsystems(pandora_model::RegionId(0)), Some(5));
     let direct = hash_hex(&world);
     for back in [1.0, 5.0] {
         world.rewind_to(t(back)).expect("retour");

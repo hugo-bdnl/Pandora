@@ -110,6 +110,12 @@ pub struct MassiveApplied {
     pub changed_after: Vec<usize>,
     /// Indices locaux des corps ajoutés (`MassiveEdit::Add`), dans l'ordre des changements.
     pub added_locals: Vec<usize>,
+    /// Corps « virtuels » des membres de sous-systèmes édités (lot 1e) : état absolu, GM, rayon. Hors de `bodies_after` (ils ne
+    /// sont pas dans l'état massif : les entrées de Roche et les examens armés, qui indexent l'état massif, ne les voient pas :
+    /// lot 1f) ; le monde les concatène derrière `bodies_after` pour les seuls avertissements « hors domaine » (D27).
+    pub members_after: Vec<pandora_sim::BodyState>,
+    /// Indices dans `members_after` des membres édités, croissants.
+    pub changed_members_after: Vec<usize>,
 }
 
 /// Les copies du champ massif d'une région N-corps (evenements-corps-massifs.md § 6.2) : état de l'intégrateur,
