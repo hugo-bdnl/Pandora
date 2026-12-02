@@ -40,7 +40,7 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## Prochains lots
 
-- Lots 1e à 1g ; 2b à 2e en parallèle ; 3 (interface) ; 4 (recette).
+- Lots 1f et 1g ; 2b à 2e en parallèle ; 3 (interface) ; 4 (recette).
 
 ## En attente owner
 
