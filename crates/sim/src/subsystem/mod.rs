@@ -25,7 +25,8 @@ pub mod tide;
 pub use block::{BlockIntegrator, BlockSystem};
 pub use hierarchy::{BreakMotif, HILL_FRACTION, HierarchyBreak, HierarchyWatch};
 pub use integrator::{
-    AbsoluteStates, RhoStates, SubsystemInit, SubsystemIntegrator, SubsystemSnapshot, ring_rho_at,
+    AbsoluteStates, RhoStates, SubsystemInit, SubsystemIntegrator, SubsystemSnapshot,
+    ring_member_rho_at, ring_rho_at,
 };
 pub use model::SystemModel;
 pub use pole::PoleModel;

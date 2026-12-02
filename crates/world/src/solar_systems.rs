@@ -63,11 +63,30 @@ impl SystemDef {
         1 + self.members.len()
     }
 
-    /// Modèle de forces internes (zonal J_n + `Delta J_n`, figure, 1PN de la planète).
+    /// GM de la planète SEULE pour un GM de planète effective `gm_effective_m3_per_s2` (celui que porte le système vivant) :
+    /// `mu_P = gm_effective - (mu_eff,def - mu_alone,def)`, comme `ZonalBody::mu_alone_m3_per_s2` du global (coupé à 0 sous le
+    /// GM replié). Un GM effectif inchangé (mêmes bits que celui des données) rend `mu_alone` des données : aucun arrondi de
+    /// plus hors événement (hachages figés). A2 de la revue du lot 1e (lunes-et-aplatissement.md § 6.1).
+    pub fn mu_planet_alone_for(&self, gm_effective_m3_per_s2: f64) -> f64 {
+        if gm_effective_m3_per_s2.to_bits() == self.mu_planet_effective_m3_per_s2.to_bits() {
+            return self.mu_planet_alone_m3_per_s2;
+        }
+        let folded = self.mu_planet_effective_m3_per_s2 - self.mu_planet_alone_m3_per_s2;
+        let alone = gm_effective_m3_per_s2 - folded;
+        if alone > 0.0 { alone } else { 0.0 }
+    }
+
+    /// Modèle de forces internes (zonal J_n + `Delta J_n`, figure, 1PN de la planète) pour le GM des données.
     pub fn model(&self) -> Arc<SystemModel> {
+        self.model_for(self.mu_planet_effective_m3_per_s2)
+    }
+
+    /// Le modèle pour un GM de planète effective donné (le GM courant du système après un événement) : le champ zonal et la
+    /// figure des lunes suivent `mu_P` (voir [`Self::mu_planet_alone_for`]) ; `J_n` et `R_ref` restent ceux des données.
+    pub fn model_for(&self, gm_effective_m3_per_s2: f64) -> Arc<SystemModel> {
         Arc::new(SystemModel {
             name: self.name.clone(),
-            mu_planet_alone_m3_per_s2: self.mu_planet_alone_m3_per_s2,
+            mu_planet_alone_m3_per_s2: self.mu_planet_alone_for(gm_effective_m3_per_s2),
             r_ref_m: self.r_ref_m,
             j2_members: self.j2 + self.delta_j2,
             j4_members: self.j4 + self.delta_j4,
@@ -184,7 +203,7 @@ impl SystemDef {
             barycentre,
             r_pb_m: self.r_pb_m,
             member_gm_m3_per_s2: gm.to_vec(),
-            mu_planet_alone_m3_per_s2: self.mu_planet_alone_m3_per_s2,
+            mu_planet_alone_m3_per_s2: self.mu_planet_alone_for(gm[0]),
             r_ref_m: self.r_ref_m,
             j2: self.j2,
             j4: self.j4,

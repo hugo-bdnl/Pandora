@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-01 (lot 1d fusionné et poussé)_
+_Mis à jour : 2026-12-02 (lot 1e vérifié et squashé, fusion en attente du go owner)_
 
 ## Phase
 
@@ -32,7 +32,9 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- Aucun lot en cours. Prochain : lot 1e.
+- **Lot 1e** vue de publication avec les membres, temps de lumière (TOL-71), événement sur un membre (ADR-0029
+  amendement 5) : fini, vérifié (revue, astrophysicist, barrière 2244/2245 hors faux échec connu), squashé sur
+  `feat/e1.2-1e`. **Bloquant : go owner pour fusionner et pousser.**
 - Fusionnés et poussés : **1a** passage au corps (`6662c6e`) ; **1b** J2/J4 (`8cef880`) ; **1c** sous-systèmes niveau
   `sim` (`85a8449`) ; **1d** sous-systèmes dans `world::region` (`a3939fd`, 2026-12-01 ; Mars au barycentre 4,
   TOL-68 (b), ADR-0029 amendements 3 et 4). Tags locaux `lot1a/1b/1c/1d-avant-squash`.
@@ -43,6 +45,7 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En attente owner
 
+- Go de fusion et de push du lot 1e.
 - Plus tard : campagne de mesure officielle ENF-05 (débit à 26 corps), PC au repos.
 
 ## Suivis

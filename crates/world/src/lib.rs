@@ -6,6 +6,7 @@ pub mod error;
 pub mod event_status;
 pub mod frame_state;
 pub mod host;
+pub mod light_time;
 pub mod publish_view;
 pub mod region;
 pub mod snapshots;
@@ -30,6 +31,7 @@ pub use error::{FidelityRefusal, WorldError};
 pub use event_status::{EventStatus, JumpLoss, MASSIVE_UNSUPPORTED_KEY, ReplaySlice, SkipReason};
 pub use frame_state::{FrameState, ObjectSample};
 pub use host::{HostCommand, HostHandle, HostNotice, TakenFrame, ViewDiagnostics, spawn};
+pub use light_time::{LIGHT_TIME_ITERATIONS, LightTime, Retarded, solve_light_time};
 pub use publish_view::PublishView;
 pub use region::{
     AnalyticRegion, ContactResolution, FrozenRegion, NBodyRegion, NBodySnapshot, Occurrence,

@@ -1,6 +1,6 @@
 # Ombres et éclipses (EF-04b, D101, D104, D106)
 
-_Version : 2026-11-23 ; 2026-11-25 (revue CA-99 : assombrissement centre-bord sourcé, § 1.2 ; Callisto, § 5). Propriétaire : `astrophysicist`. Fidélité « M2 + Lune cuivrée » (D101). Tolérances : `TOL-64`, `TOL-65`,
+_Version : 2026-11-23 ; 2026-11-25 (revue CA-99 : assombrissement centre-bord sourcé, § 1.2 ; Callisto, § 5) ; 2026-12-02 (lot 1e : temps de lumière, § 2). Propriétaire : `astrophysicist`. Fidélité « M2 + Lune cuivrée » (D101). Tolérances : `TOL-64`, `TOL-65`,
 `TOL-70`, `TOL-71`, `TOL-75` à `TOL-78` ([tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12)). Dynamique et formes :
 [lunes-et-aplatissement.md](lunes-et-aplatissement.md). Le rendu (GPU, échantillonnage) appartient à render-dev ; ce fichier fixe la
 grandeur physique à approcher et sa référence._
@@ -90,14 +90,51 @@ l'éclairement d'un point (l'aberration n'apparaît qu'en changeant de repère v
 
 - Récepteur `x` à `t` (position géométrique à `t`).
 - Soleil : `r☉(t − τ☉)`, `τ☉ = |x − r☉(t − τ☉)|/c` ; occultant j : `r_j(t − τ_j)`, `τ_j = |x − r_j(t − τ_j)|/c`.
-- Résolution : point fixe à partir de `τ = |x − r(t)|/c`, **2 itérations** (contraction ~`v/c` ≤ 10⁻⁴ : erreur ≤ 10⁻⁸ τ). Positions
-  retardées lues sur les polynômes (global ou sous-système) qui contiennent l'instant retardé ; l'anneau des polynômes doit couvrir
-  `t − 0,1 j` (temps de lumière Soleil–Pluton ≤ 7 h).
-- Ordres de grandeur (estimation) : Io retardé de ~1,2 s, ombre déplacée de ~20 km (1,2 s sur l'instant) ; Lune, ~1,3 s, ~1,3 km ;
-  Soleil, quelques dizaines de km sur 7,8 × 10⁸ km (sans effet). L'effet le plus fort est donc celui de l'occultant ; c'est le cas
-  à tester (`TOL-71`, avec contrôle négatif : sans retard, l'écart sur Io dépasse le seuil).
+- **Résolution (précisée le 2026-12-02, lot 1e)** : `τ₀ = |x − r(t)|/c` est le point de départ, **pas** une itération ; on applique
+  ensuite **2 fois** `τ_k = |x − r(t − τ_{k−1})|/c`, puis la position est lue à `t − τ₂` (couple instant–position cohérent). La
+  contraction de l'application vaut `|n·v_j|/c ≤ v_j/c`, avec `v_j` la vitesse **barycentrique** du corps lu (le récepteur est fixé à
+  `t`, sa vitesse n'intervient pas) et `n` la direction récepteur–corps. Erreur : `|τ_k − τ| ≤ (v_j/c)^{k+1} τ`. Pour les corps de la
+  scène, `v_j/c ≤ 2 × 10⁻⁴` (Mercure : 47,6 km/s le 2026-01-31, Horizons ; ~59 km/s au périhélie, **NON VÉRIFIÉ**), d'où `|τ₂ − τ| ≤ 8 × 10⁻¹² τ`,
+  soit `≤ 1,4 × 10⁻⁷ s` pour `τ ≤ 1,8 × 10⁴ s` (Mercure–Pluton). Une seule application donne `(v/c)² τ ≤ 4 × 10⁻⁸ τ`, jusqu'à
+  `7 × 10⁻⁴ s` : hors `TOL-71`. L'ancien texte (« 2 itérations, ≤ 10⁻⁸ τ ») supposait `v/c ≤ 10⁻⁴` (faux pour Mercure et Vénus) ;
+  la lecture correcte est « `τ₀` puis 2 applications », celle du code (`crates/world/src/light_time.rs`, `LIGHT_TIME_ITERATIONS`).
+  Mesures (2026-12-02) : scène à 26 corps, 650 paires, `t` = T0 + 30 j (2026-01-31 TDB) : 2 applications, pire `|Δτ|` = 3,5 × 10⁻⁸ s ;
+  1 application, 318 paires hors `TOL-71`, pire 2,3 × 10⁻⁴ s. Reproduction indépendante (Horizons, mêmes instant et paires
+  Soleil, planètes, Lune, Galiléennes, Pluton, mouvement uniforme sur `τ`) : pire paire **Mercure vu d'Uranus**, 2,281 × 10⁻⁴ s
+  (1 application) et 3,497 × 10⁻⁸ s (2 applications) ; `n·v/c` = 1,3 × 10⁻⁴ pour cette paire.
+- Positions retardées lues sur les polynômes (global ou sous-système) qui contiennent l'instant retardé ; l'anneau des polynômes doit
+  couvrir `t − 0,1 j` (temps de lumière Soleil–Pluton ≤ 7 h).
+- **Instant retardé illisible** : si `t − τ` précède `earliest_readable_tdb_s` (juste après un événement massif, la sortie dense
+  d'avant la coupe est abandonnée, ADR-0021/0022 ; ou avant le début de la scène), la lecture est une **erreur**, jamais une valeur
+  approchée en silence. La valeur physiquement juste existe (la lumière est partie de l'état d'**avant** l'événement) mais n'est plus
+  lisible. Repli de l'appelant, au plus pendant `τ` après `t_e` : position géométrique à `t` (erreur `v_j τ_j` : Soleil vu de Jupiter
+  ~34 km, soit 4 × 10⁻⁸ rad, ombre d'Io déplacée de ~1,5 cm ; lune occultante, 5 à 130 km pendant ≤ 6 s) ou image précédente ; le
+  repli est consigné, jamais muet. Cas limite : un événement qui **déplace** le Soleil (EF-22) ; le repli montre le nouvel éclairement
+  `τ☉` trop tôt (≤ 5,5 h pour Pluton, estimation) : approximation acceptée, documentée.
+- **Domaine de `TOL-71`** : récepteur = tout point (centre ou surface) d'un corps de la scène, position géométrique à `t` ; source =
+  le Soleil ; occultants = tout corps massif lu par la vue, y compris les membres d'un sous-système (lus sur l'anneau du système).
+  `TOL-71` porte sur l'**erreur numérique** du point fixe (contre la solution itérée à convergence, même équation), pas sur le modèle.
+- **Ce que le modèle ignore** : retard de Shapiro (`2GM☉/c³` = 9,85 × 10⁻⁶ s, fois un logarithme de 1 à ~15 : ≤ ~1,5 × 10⁻⁴ s pour
+  un rayon rasant le Soleil, soit ≤ ~10 m sur la position de Mercure ; < 10⁻⁸ s et < 1 mm pour une paire planète–lune ; estimation),
+  réfraction atmosphérique (sauf § 3), aberration du récepteur (sans objet dans le repère barycentrique).
+- **Ordres de grandeur, corrigés le 2026-12-02** : le décalage de l'occultant sans retard est `|r_j(t) − r_j(t − τ_j)| ≈ |v_j| τ_j`,
+  avec `v_j` **barycentrique** = vitesse de la planète + vitesse planétocentrique de la lune (dans le repère de la planète, c'est
+  l'aberration de la lumière solaire, `v_planète/c`, plus le mouvement propre de la lune). Il dépend donc de la **phase** :
+  `|v_P − v_m| τ ≤ décalage ≤ (v_P + v_m) τ`. Le déplacement de l'ombre sur le récepteur est la composante perpendiculaire à la
+  direction du Soleil. Mesure de CA-122 (contrôle négatif, récepteur = point de Jupiter tourné vers Io, T0 + 30 j) : Io 9,8 km,
+  Europe 61 km, Ganymède 75 km, Callisto 92 km ; reproduit sur Horizons (DE441 + JUP365) à 9,74 / 61,4 / 75,3 / 92,3 km
+  (`|v|` barycentrique 8,3 / 25,9 / 20,9 / 15,1 km/s ; `v_Jupiter` = 13,0 km/s). Bornes de phase au même instant : Io 5 à 35 km,
+  Europe 2 à 64 km, Ganymède 8 à 86 km, Callisto 29 à 130 km. **Pendant un transit d'ombre** (lune entre le Soleil et la planète),
+  la vitesse planétocentrique d'une lune prograde s'oppose à celle de la planète : on est près de la borne **basse** (Europe : ~2 km,
+  peut descendre sous 1 km selon la phase orbitale de Jupiter et l'inclinaison ; à vérifier sur la date d'un test). Éclipse d'une lune
+  par sa planète (récepteur = lune, occultant = planète) : `v_P · a/c`, Io ~18 km (estimation). Lune vue de la Terre : **~37 km**
+  (Horizons, même instant : `τ` = 1,20 s depuis le point sublunaire, `|v|` = 31,2 km/s ; l'ancienne valeur « ~1,3 km » oubliait la
+  vitesse orbitale de la Terre) ; c'est l'ordre de l'aberration annuelle (20,5″) que les calculs d'éclipse appliquent au Soleil.
+  Soleil : `v☉ τ☉` ~34 km à 5,2 au, sans effet sur la direction (4 × 10⁻⁸ rad). Le contrôle négatif exige une géométrie où
+  `|v_j| τ_j ≫ 1 m`, à vérifier sur l'instant choisi (vrai pour les quatre Galiléennes à T0 + 30 j).
 - **Rendu** : la caméra montre les positions géométriques à `t` (pas de temps de lumière caméra–objet) ; seul l'éclairement est
-  retardé. Choix explicite, sans effet sur les captures (cadrage à `t`).
+  retardé. Choix explicite, sans effet sur les captures (cadrage à `t`). Le récepteur est lui aussi géométrique à `t` : c'est le
+  point éclairé à l'instant affiché, ce qui est exact dans le repère barycentrique.
 
 ## 3. Lune cuivrée (lumière réfractée dans l'ombre de la Terre)
 

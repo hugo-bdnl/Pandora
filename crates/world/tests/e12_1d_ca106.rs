@@ -91,16 +91,18 @@ fn rewind_and_cancel_before_the_switch_restore_the_subsystem_bit_for_bit() {
     let event = world.submit(kind, at, payload).expect("événement");
     world.advance_to(t(5.0)).expect("avance");
     assert_eq!(world.event_status(event), Some(EventStatus::Applied));
-    // Le pas du système est coupé à l'événement (point de synchronisation) : la bascule tombe après lui, plus tard que sans lui.
+    // Le critère (Io non lié) est vrai dès le début : l'événement le constate à `t_e`.
     let switch = *dissolutions(&world).first().expect("une bascule");
-    assert!(switch > at, "la bascule suit l'événement");
+    // Contrôle des déclencheurs à `t_e` pour tout événement massif (A1 de la revue du lot 1e, lunes-et-aplatissement.md § 6) : un
+    // critère déjà vrai à `t_e` est consigné À `t_e`, plus à la fin du pas suivant.
+    assert!(switch >= at, "la bascule ne précède pas l'événement");
     assert_eq!(world.live_subsystems(RegionId(0)), Some(4));
     let direct = hash_hex(&world);
 
-    // Rewind avant la bascule (mais après l'événement) : le système est vivant et l'état est celui d'un monde neuf, même journal
-    // utilisateur, amené au même instant.
-    let before_switch = switch - 300.0;
-    assert!(before_switch > at);
+    // Rewind avant la bascule, qui tombe à `t_e` (A1) : juste avant l'événement. Le système est vivant et l'état est celui d'un
+    // monde neuf, même journal utilisateur, amené au même instant.
+    let before_switch = at - 100.0;
+    assert!(before_switch > t(0.0));
     world.rewind_to(before_switch).expect("retour");
     assert_eq!(
         world.live_subsystems(RegionId(0)),
@@ -131,6 +133,11 @@ fn rewind_and_cancel_before_the_switch_restore_the_subsystem_bit_for_bit() {
         hash_hex(&world),
         hash_hex(&without),
         "annulé = jamais eu lieu"
+    );
+    // Sans l'événement, la bascule est celle de la fin du premier pas du système, strictement après l'instant de l'événement.
+    assert!(
+        dissolutions(&without)[0] > at,
+        "sans l'événement : bascule à la fin d'un pas"
     );
     assert_eq!(dissolutions(&world), dissolutions(&without));
     assert_eq!(world.live_subsystems(RegionId(0)), Some(4));
@@ -180,7 +187,14 @@ fn a_massive_body_created_inside_a_system_dissolves_it_through_the_event_path() 
     assert_eq!(found.len(), 1, "une dissolution : {found:?}");
     assert_eq!(found[0].1["motif"], json!("intrusion"));
     assert_eq!(found[0].1["system"], json!(JUPITER.0));
-    assert!(found[0].0 > t(3.0), "après la création");
+    // A1 (revue du lot 1e) : l'intrusion est consignée à `t_e` exactement (contrôle à l'instant de l'événement), plus à la fin du
+    // premier pas du système.
+    assert!(found[0].0 >= t(3.0), "pas avant la création");
+    assert!(
+        found[0].0 - t(3.0) <= 1.0,
+        "à t_e : {} s après",
+        found[0].0 - t(3.0)
+    );
     assert_eq!(reference.live_subsystems(RegionId(0)), Some(4));
     for threads in [2, 3, 6] {
         assert_eq!(

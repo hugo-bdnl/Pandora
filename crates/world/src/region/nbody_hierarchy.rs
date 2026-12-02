@@ -120,14 +120,20 @@ impl<I: Integrator> NBodyRegion<I> {
         let (rho, drho) = sys.current_state();
         let gm = sys.gm().to_vec();
         let absolute = absolute_members(&bodies[barycentre], &rho, &drho);
-        let def = subs.def(rank);
-        let planet_radius_m = def.planet_radius_m;
-        let member_radius_m = def.member_radius_m.clone();
+        // Rayons COURANTS des membres (`Live::orbits`, planète en tête) : un événement EF-16 a pu en changer un (lot 1e).
+        let radius_m: Vec<f64> = subs.live[slot].orbits.iter().map(|o| o.radius_m).collect();
+        if radius_m.len() != gm.len() {
+            return Err(invalid(format!(
+                "région N-corps : le système {rank} porte {} rayons pour {} membres",
+                radius_m.len(),
+                gm.len()
+            )));
+        }
         bodies[barycentre] = BodyState {
             position_m: absolute[0].0,
             velocity_m_per_s: absolute[0].1,
             gm_m3_per_s2: gm[0],
-            radius_m: planet_radius_m,
+            radius_m: radius_m[0],
         };
         let mut members = vec![barycentre];
         for (k, (position_m, velocity_m_per_s)) in absolute.iter().enumerate().skip(1) {
@@ -136,7 +142,7 @@ impl<I: Integrator> NBodyRegion<I> {
                 position_m: *position_m,
                 velocity_m_per_s: *velocity_m_per_s,
                 gm_m3_per_s2: gm[k],
-                radius_m: member_radius_m[k - 1],
+                radius_m: radius_m[k],
             });
         }
         for local in &mut self.locals {
