@@ -31,3 +31,4 @@
 - [E1.2 1c TOL-79](project_e12_1c_tol79.md) — 2026-11-28 TOL-79 tightened 1e-13/1e-13/1e-2 m; Io pole hypothesis, Miranda degraded, Oberon = B0
 - [E1.2 1d Mars TOL-01](project_e12_1d_mars_tol01.md) — 2026-12-01 Mars 3.28 km = 499 reflex velocity (Phobos) on moonless body, fix Mars=B, D61 dissolution OK
 - [E1.2 1d m3 + Mars](project_e12_1d_m3_mars.md) — 2026-12-01 TOL-68(b) = R_app cutoff + IAS15 truncation, 0.01/0.1/1/10 m; Mars=DE441 4 OK
+- [E1.2 1e review](project_e12_1e_review.md) — 2026-12-02 light-time Horizons repro (Mercury from Uranus), shifts by phase, Moon 37 km, intrusion t_e gap, zonal mu_P frozen
