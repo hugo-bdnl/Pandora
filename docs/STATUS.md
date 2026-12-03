@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-03 (lot 1f vérifié, en attente du go owner)_
+_Mis à jour : 2026-12-03 (lot 1f fusionné et poussé)_
 
 ## Phase
 
@@ -32,15 +32,16 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- Lot 1f (événements sur les lunes), branche `feat/e1.2-1f`, vérifié et squashé, en attente du go owner pour fusion et push : retrait EF-20 sans repli, CA-107/108/113 (oracle indépendant Titan), contact sur l'ellipsoïde (masses-tests, internes, massif), Roche sur les membres, ADR-0029 amendement 6. Gate 2308/2309 (faux échec connu de la jonction).
+- Aucun lot en cours. Prochain : lot 1g (formats : codec `nbody-ias15` à versionner, champ zonal stocké, scénario et démo régénérés).
 - Fusionnés et poussés : **1a** passage au corps (`6662c6e`) ; **1b** J2/J4 (`8cef880`) ; **1c** sous-systèmes niveau
   `sim` (`85a8449`) ; **1d** sous-systèmes dans `world::region` (`a3939fd`, 2026-12-01 ; Mars au barycentre 4,
   TOL-68 (b), ADR-0029 amendements 3 et 4) ; **1e** vue de publication avec les membres, temps de lumière,
-  événement sur un membre (`9e9be6f`, ADR-0029 amendement 5). Tags locaux `lot1a à lot1e-avant-squash`.
+  événement sur un membre (`9e9be6f`, ADR-0029 amendement 5) ; **1f** événements sur les lunes, contact sur l'ellipsoïde,
+  Roche sur les membres (`e77e32a`, 2026-12-03, ADR-0029 amendement 6). Tags locaux `lot1a à lot1f-avant-squash`.
 
 ## Prochains lots
 
-- Lots 1f et 1g ; 2b à 2e en parallèle ; 3 (interface) ; 4 (recette).
+- Lot 1g ; 2b à 2e en parallèle ; 3 (interface) ; 4 (recette).
 
 ## En attente owner
 
