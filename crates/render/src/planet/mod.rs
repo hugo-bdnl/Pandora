@@ -30,6 +30,7 @@ mod guard_tests;
 pub mod library;
 #[cfg(test)]
 mod r1_gpu_tests;
+pub mod ring_shadow;
 pub mod texture;
 pub mod view;
 
@@ -57,9 +58,14 @@ use crate::profiling::{Zone, zone};
 
 const SPHERE_SHADER: &str = include_str!("../../shaders/planet/sphere.wgsl");
 
-/// Source complète du shader des sphères : la fonction d'ombre (lot 2a) puis le shader proprement dit.
+/// Source complète du shader des sphères : la fonction d'ombre (lot 2a), l'ombre des anneaux (lot 2b) puis le shader proprement dit.
 fn shader_source() -> String {
-    [crate::shadows::SHADER_PART, SPHERE_SHADER].join("\n")
+    [
+        crate::shadows::SHADER_PART,
+        crate::shadows::RING_SHADER_PART,
+        SPHERE_SHADER,
+    ]
+    .join("\n")
 }
 /// Éclairage par défaut des corps confondus avec le Soleil (même valeur que `geometry.rs`).
 const DEFAULT_LIGHT: Vec3 = Vec3::new(0.37, 0.74, 0.56);
@@ -75,7 +81,7 @@ const INITIAL_CAPACITY: usize = 32;
 const UMBRA_PROFILE_ROWS: usize = 96;
 const UMBRA_PROFILE_BYTES: u64 = (UMBRA_PROFILE_ROWS * 16) as u64;
 
-/// Données par corps lues comme attributs d'instance (96 octets).
+/// Données par corps lues comme attributs d'instance (112 octets).
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct SphereInstance {
@@ -93,15 +99,19 @@ struct SphereInstance {
     /// x pré-exposition (Soleil), z = luminance maximale des lumières nocturnes x pré-exposition, w = tuiles de la
     /// texture nocturne (0 : aucune).
     photo: [f32; 4],
+    /// Forme (lot 2b) : x = rapport polaire / équatorial `c / a` (1 : sphère ; `shape::Spheroid`), le pôle étant +Y du repère
+    /// « sphère » ; yzw réservés. `center_radius.w` est alors le rayon ÉQUATORIAL affiché.
+    shape: [f32; 4],
 }
 
-const INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
+const INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 7] = wgpu::vertex_attr_array![
     0 => Float32x4,
     1 => Float32x4,
     2 => Float32x4,
     3 => Float32x4,
     4 => Float32x4,
     5 => Float32x4,
+    6 => Float32x4,
 ];
 
 /// Clé de matériau du Soleil : seul corps émissif (sa luminance vient de `photometry`, pas d'une texture).
@@ -158,13 +168,14 @@ pub struct PlanetsPass {
     shadow_layout: wgpu::BindGroupLayout,
     shadow_buffer: wgpu::Buffer,
     shadow_profile: wgpu::Buffer,
-    shadow_group: wgpu::BindGroup,
     shadow_capacity: usize,
     shadow_sets: Vec<ShadowSet>,
     shadow_stats: ShadowStats,
     shadow_logged: bool,
     /// Candidats d'ombre de la frame (construit une fois par frame, `shadows::ShadowPlan`).
     shadow_plan: ShadowPlan,
+    /// Ombre des anneaux sur la planète (lot 2b) : une instance par sphère, bande radiale des anneaux.
+    ring_shadows: ring_shadow::RingShadows,
     /// Réglages partagés du graphe (interrupteur des ombres : mesure du coût, comparaisons). `None` : ombres actives.
     settings: Option<std::sync::Arc<PostSettings>>,
 }
@@ -291,12 +302,13 @@ impl PlanetsPass {
                     },
                     count: None,
                 },
+                ring_shadow::RingShadows::layout_entries()[0],
+                ring_shadow::RingShadows::layout_entries()[1],
+                ring_shadow::RingShadows::layout_entries()[2],
             ],
         });
         let shadow_buffer = Self::make_shadow_buffer(device, INITIAL_CAPACITY);
         let shadow_profile = Self::make_profile_buffer(gpu);
-        let shadow_group =
-            Self::make_shadow_group(device, &shadow_layout, &shadow_buffer, &shadow_profile);
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("planets"),
             bind_group_layouts: &[
@@ -370,7 +382,7 @@ impl PlanetsPass {
             shadow_layout,
             shadow_buffer,
             shadow_profile,
-            shadow_group,
+            ring_shadows: ring_shadow::RingShadows::new(gpu, INITIAL_CAPACITY),
             shadow_capacity: INITIAL_CAPACITY,
             shadow_sets: Vec::new(),
             shadow_stats: ShadowStats::default(),
@@ -403,28 +415,6 @@ impl PlanetsPass {
         gpu.queue
             .write_buffer(&buffer, 0, bytemuck::cast_slice(&rows));
         buffer
-    }
-
-    fn make_shadow_group(
-        device: &wgpu::Device,
-        layout: &wgpu::BindGroupLayout,
-        sets: &wgpu::Buffer,
-        profile: &wgpu::Buffer,
-    ) -> wgpu::BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("planets-shadows"),
-            layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: sets.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: profile.as_entire_binding(),
-                },
-            ],
-        })
     }
 
     /// Partage les réglages du graphe (interrupteur des ombres, `PostSettings::set_shadows_enabled`).
@@ -493,6 +483,7 @@ impl PlanetsPass {
         dir: &std::path::Path,
     ) -> library::LoadReport {
         let report = self.library.load_dir(gpu, dir);
+        self.ring_shadows.invalidate();
         log::info!(
             "textures : {} chargée(s), {} refusée(s), {:.1} Mo de VRAM",
             report.loaded.len(),
@@ -520,6 +511,7 @@ impl PlanetsPass {
         spec: crate::rings::RingSpec,
         image: &texture::TextureImage,
     ) -> Result<(), texture::TextureError> {
+        self.ring_shadows.invalidate();
         self.library.add_rings(gpu, key, spec, image)
     }
 
@@ -566,6 +558,7 @@ impl PlanetsPass {
         self.draws.clear();
         self.instances.clear();
         self.shadow_sets.clear();
+        self.ring_shadows.begin_frame();
         self.shadow_stats = ShadowStats::default();
         let shadows_on = self.shadows_enabled();
         let sources = ShadowSources { frame: f };
@@ -598,6 +591,17 @@ impl PlanetsPass {
             let center = to_view * UniversePos::delta_m(camera.position, body.position);
             let radius_m =
                 crate::frame::displayed_radius_m(body.radius_m, f.radius_scale, center.length());
+            // Corps aplati (lot 2b) : `radius_m` est le rayon de même volume ; l'instance porte le rayon équatorial affiché (la
+            // caméra reste hors de l'ellipsoïde agrandi) et le rapport c / a.
+            let spheroid = crate::shape::spheroid_for(&body.material.0);
+            let drawn_radius_m = spheroid.map_or(radius_m, |s| {
+                let equatorial = s.equatorial_for_radius_m(radius_m);
+                if f.radius_scale > 1.0 {
+                    equatorial.min(0.99 * center.length()).max(radius_m)
+                } else {
+                    equatorial
+                }
+            });
             // Soleil de moins de 2 px : source ponctuelle de la passe `stars`, jamais les deux (CA-62 a).
             if body.material.0 == SUN_MATERIAL_KEY
                 && !photometry::sun_is_resolved(
@@ -609,7 +613,8 @@ impl PlanetsPass {
             {
                 continue;
             }
-            let Some(scissor) = sphere_footprint(center, radius_m, tan_half, self.size_px) else {
+            let Some(scissor) = sphere_footprint(center, drawn_radius_m, tan_half, self.size_px)
+            else {
                 continue;
             };
             let style = style.unwrap_or_else(|| parse_material(&body.material));
@@ -641,7 +646,7 @@ impl PlanetsPass {
                     center.x as f32,
                     center.y as f32,
                     center.z as f32,
-                    radius_m as f32,
+                    drawn_radius_m as f32,
                 ],
                 color_shade: [color[0], color[1], color[2], shade],
                 light: [
@@ -658,6 +663,12 @@ impl PlanetsPass {
                     orientation.w as f32,
                 ],
                 photo,
+                shape: [
+                    spheroid.map_or(1.0, |s| s.polar_ratio() as f32),
+                    0.0,
+                    0.0,
+                    0.0,
+                ],
             });
             self.draws.push(SphereDraw { scissor, texture });
             let (set, stats) = if shadows_on {
@@ -667,6 +678,14 @@ impl PlanetsPass {
             };
             self.shadow_stats.dropped_occluders += stats.dropped_occluders;
             self.shadow_sets.push(set);
+            // Ombre des anneaux sur la planète : échelle réelle seulement (D116).
+            self.ring_shadows.push(
+                &self.library,
+                body,
+                to_view,
+                f.sun,
+                shadows_on && f.radius_scale <= 1.0,
+            );
         }
         self.log_shadow_degradation();
     }
@@ -773,12 +792,7 @@ impl PlanetsPass {
         if self.shadow_sets.len() > self.shadow_capacity {
             self.shadow_capacity = self.shadow_sets.len().next_power_of_two();
             self.shadow_buffer = Self::make_shadow_buffer(&gpu.device, self.shadow_capacity);
-            self.shadow_group = Self::make_shadow_group(
-                &gpu.device,
-                &self.shadow_layout,
-                &self.shadow_buffer,
-                &self.shadow_profile,
-            );
+            self.ring_shadows.invalidate();
         }
         if !self.shadow_sets.is_empty() {
             gpu.queue.write_buffer(
@@ -787,6 +801,14 @@ impl PlanetsPass {
                 bytemuck::cast_slice(&self.shadow_sets),
             );
         }
+        self.ring_shadows.upload(gpu);
+        self.ring_shadows.prepare_groups(
+            gpu,
+            &self.shadow_layout,
+            &self.shadow_buffer,
+            &self.shadow_profile,
+            &self.library,
+        );
         self.view
             .write(&gpu.queue, &ViewUniform::new(&frame.camera, self.size_px));
         if !self.instances.is_empty() {
@@ -846,6 +868,7 @@ impl RenderPass for PlanetsPass {
                 &self.library,
                 self.size_px,
                 self.lambert_override,
+                self.shadows_enabled(),
             );
         }
     }
@@ -894,12 +917,12 @@ impl RenderPass for PlanetsPass {
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.view.bind_group, &[]);
             pass.set_bind_group(2, &self.ground_group, &[]);
-            pass.set_bind_group(3, &self.shadow_group, &[]);
             pass.set_vertex_buffer(0, self.instance_buffer.slice(..));
             for (index, draw) in self.draws.iter().enumerate() {
                 let r = draw.scissor;
                 pass.set_scissor_rect(r.x, r.y, r.width, r.height);
                 pass.set_bind_group(1, self.library.bind_group(draw.texture), &[]);
+                pass.set_bind_group(3, self.ring_shadows.group(index), &[]);
                 pass.draw(0..4, index as u32..index as u32 + 1);
             }
         }
@@ -931,8 +954,8 @@ mod tests {
     }
 
     #[test]
-    fn sphere_instance_is_96_bytes() {
-        assert_eq!(std::mem::size_of::<SphereInstance>(), 96);
+    fn sphere_instance_is_112_bytes() {
+        assert_eq!(std::mem::size_of::<SphereInstance>(), 112);
     }
 
     /// Miroir CPU de l'intersection du shader (mêmes opérations en f32) : normale de surface au point vu.

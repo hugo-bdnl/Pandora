@@ -6,7 +6,7 @@
 //! médiane des passes, la dispersion est (min, max). Les `SKIP_FRAMES` premières images de chaque bloc sont écartées (changement
 //! d'état, relectures en retard). `#[ignore]` : c'est une mesure.
 //! `PANDORA_2A_PERF=<dossier absolu> [PANDORA_2A_LABEL=<suffixe>] cargo nextest run -p pandora-render --locked --release --run-ignored only --no-capture shadows_pass_cost`
-//! (`PANDORA_2A_PERF_S` : secondes par état, passe et scène, défaut 4). Verdict (CA-127) : le surcoût de la scène plein écran,
+//! (`PANDORA_2B_ASSETS=<dossier d'assets>` : textures `.ktx2` réelles, sinon `assets/` du dépôt ; `PANDORA_2A_PERF_S` : secondes par état, passe et scène, défaut 4). Verdict (CA-127) : le surcoût de la scène plein écran,
 //! médiane des passes, tient dans `SUB_BUDGET_MS` (assertion en release).
 
 #![allow(clippy::disallowed_methods)]
@@ -36,8 +36,12 @@ fn percentile(sorted: &[f64], p: f64) -> f64 {
     sorted[((sorted.len() - 1) as f64 * p).round() as usize]
 }
 
+/// Dossier d'assets : `PANDORA_2B_ASSETS` (les `.ktx2` sont générés hors git, donc absents d'un worktree), sinon `assets/`.
 fn assets() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")
+    std::env::var_os("PANDORA_2B_ASSETS").map_or_else(
+        || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets"),
+        std::path::PathBuf::from,
+    )
 }
 
 struct Case {

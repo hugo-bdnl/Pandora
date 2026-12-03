@@ -17,6 +17,8 @@
 //! sur 6 repères (début C, fin B, début A, Encke, Keeler, fin A) : 71 137 à 141 149 km, résidus <= 1 795 km, soit 1,5 à 2 %
 //! d'écart (la division de Cassini de la texture est plus large que la réalité) ; constante conservée.
 
+pub mod shadow;
+
 use bytemuck::{Pod, Zeroable};
 use glam::DVec3;
 use pandora_coords::UniversePos;
@@ -30,6 +32,14 @@ use crate::planet::view::{ViewBinding, ViewUniform};
 use crate::planet::{PixelRect, sphere_footprint};
 
 const SHADER: &str = include_str!("../../shaders/rings/rings.wgsl");
+
+/// Source complète du shader des anneaux : la fonction d'ombre (lots 2a et 2b) puis le shader proprement dit.
+fn shader_source() -> String {
+    [crate::shadows::SHADER_PART, SHADER].join(
+        "
+",
+    )
+}
 const INITIAL_CAPACITY: usize = 4;
 
 /// Couche classique à diffusion simple d'une zone des anneaux (voir `ring_i_over_f`). `varpi_p` et `tau` sont les valeurs
@@ -164,9 +174,14 @@ struct RingInstance {
     rect: [f32; 4],
     /// Par zone : (ϖP / luminance moyenne de la bande, τ / alpha moyen de la bande, borne u, 0).
     layers: [[f32; 4]; RING_LAYERS],
+    /// Ombre de la planète sur les anneaux (lot 2b) : xyz = direction unitaire vers le Soleil (repère vue), w = distance (m).
+    sun: [f32; 4],
+    /// x = rayon équatorial de la planète (m), y = rapport polaire / équatorial, z = 1 si l'ombre est active (0 : coupée, ou
+    /// mode agrandi, D116), w = rayon du Soleil (m).
+    shape: [f32; 4],
 }
 
-const ATTRIBUTES: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
+const ATTRIBUTES: [wgpu::VertexAttribute; 10] = wgpu::vertex_attr_array![
     0 => Float32x4,
     1 => Float32x4,
     2 => Float32x4,
@@ -175,6 +190,8 @@ const ATTRIBUTES: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
     5 => Float32x4,
     6 => Float32x4,
     7 => Float32x4,
+    8 => Float32x4,
+    9 => Float32x4,
 ];
 
 /// Un disque dessiné : rectangle de ciseau et texture (indice dans la liste des matériaux d'anneaux de la frame).
@@ -206,7 +223,7 @@ impl RingsRenderer {
         let view = ViewBinding::new(device, "rings-view");
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("rings"),
-            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+            source: wgpu::ShaderSource::Wgsl(shader_source().into()),
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("rings"),
@@ -297,6 +314,7 @@ impl RingsRenderer {
         materials: &MaterialLibrary,
         size_px: [u32; 2],
         lambert_override: Option<f32>,
+        shadows: bool,
     ) {
         self.draws.clear();
         self.instances.clear();
@@ -307,13 +325,17 @@ impl RingsRenderer {
             tan_y * f64::from(size_px[0]) / f64::from(size_px[1].max(1)),
             tan_y,
         ];
+        let setup = RingSetup {
+            tan_half,
+            size_px,
+            lambert_override,
+            shadows,
+        };
         for body in f.bodies {
             let Some((spec, _)) = materials.rings(&body.material.0) else {
                 continue;
             };
-            if let Some((instance, draw)) =
-                ring_instance(body, spec, f, to_view, tan_half, size_px, lambert_override)
-            {
+            if let Some((instance, draw)) = ring_instance(body, spec, f, to_view, &setup) {
                 self.instances.push(instance);
                 self.draws.push(draw);
             }
@@ -352,16 +374,28 @@ impl RingsRenderer {
     }
 }
 
+/// Réglages de la frame communs à tous les disques.
+struct RingSetup {
+    tan_half: [f64; 2],
+    size_px: [u32; 2],
+    lambert_override: Option<f32>,
+    shadows: bool,
+}
+
 /// Instance et ciseau d'un disque, `None` s'il ne couvre aucun centre de pixel.
 fn ring_instance(
     body: &BodyDraw,
     spec: &RingSpec,
     f: &crate::frame::RenderFrame<'_>,
     to_view: glam::DQuat,
-    tan_half: [f64; 2],
-    size_px: [u32; 2],
-    lambert_override: Option<f32>,
+    setup: &RingSetup,
 ) -> Option<(RingInstance, RingDraw)> {
+    let RingSetup {
+        tan_half,
+        size_px,
+        lambert_override,
+        shadows,
+    } = *setup;
     let center = to_view * UniversePos::delta_m(f.camera.position, body.position);
     // Même échelle effective que la sphère du corps (bornée par la distance de la caméra, EF-12).
     let scale = crate::frame::displayed_radius_m(body.radius_m, f.radius_scale, center.length())
@@ -385,6 +419,28 @@ fn ring_instance(
     let axis_world = body.orientation * DVec3::Y;
     let axis = (to_view * axis_world).as_vec3();
     let light = (to_view * light_world).as_vec3();
+    // Ombre de la planète sur les anneaux : active à l'échelle réelle seulement (D116). Planète sans forme dans la table : sphère de
+    // rayon `radius_m` (c / a = 1) ; l'ombre n'est jamais coupée pour ce motif.
+    let shadow_on = shadows && f.radius_scale <= 1.0 && to_sun.length_squared() > 0.0;
+    let sun_distance_m = to_sun.length();
+    let sun_view = (to_view * (to_sun / sun_distance_m.max(f64::MIN_POSITIVE))).as_vec3();
+    let (equatorial_m, polar_ratio) = crate::shape::spheroid_for(&body.material.0)
+        .map_or((body.radius_m, 1.0), |s| {
+            (s.equatorial_for_radius_m(body.radius_m), s.polar_ratio())
+        });
+    let (sun, shape) = if shadow_on {
+        (
+            [sun_view.x, sun_view.y, sun_view.z, sun_distance_m as f32],
+            [
+                equatorial_m as f32,
+                polar_ratio as f32,
+                1.0,
+                crate::photometry::SUN_RADIUS_M as f32,
+            ],
+        )
+    } else {
+        ([0.0; 4], [1.0, 1.0, 0.0, 0.0])
+    };
     let instance = RingInstance {
         center_outer: [
             center.x as f32,
@@ -403,6 +459,8 @@ fn ring_instance(
                 0.0,
             ]
         }),
+        sun,
+        shape,
     };
     Some((
         instance,
@@ -418,8 +476,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn instance_is_128_bytes() {
-        assert_eq!(std::mem::size_of::<RingInstance>(), 128);
+    fn instance_is_160_bytes() {
+        assert_eq!(std::mem::size_of::<RingInstance>(), 160);
     }
 
     #[test]
@@ -445,7 +503,7 @@ mod tests {
 
     #[test]
     fn the_rings_shader_is_valid_wgsl() {
-        let module = naga::front::wgsl::parse_str(SHADER).expect("WGSL valide");
+        let module = naga::front::wgsl::parse_str(&shader_source()).expect("WGSL valide");
         naga::valid::Validator::new(
             naga::valid::ValidationFlags::all(),
             naga::valid::Capabilities::all(),

@@ -1,0 +1,105 @@
+lat    0.3 lon  -40.0 : modèle 1.00000 référence 1.00000 écart 0.0e0
+lat    0.3 lon    0.0 : modèle 1.00000 référence 1.00000 écart 0.0e0
+lat    0.3 lon   40.0 : modèle 1.00000 référence 1.00000 écart 0.0e0
+lat    1.0 lon  -40.0 : modèle 1.00000 référence 1.00000 écart 0.0e0
+lat    1.0 lon    0.0 : modèle 1.00000 référence 1.00000 écart 0.0e0
+lat    1.0 lon   40.0 : modèle 1.00000 référence 1.00000 écart 0.0e0
+lat    2.0 lon  -40.0 : modèle 0.06267 référence 0.06267 écart 3.3e-6
+lat    2.0 lon    0.0 : modèle 0.06267 référence 0.06267 écart 3.3e-6
+lat    2.0 lon   40.0 : modèle 0.06267 référence 0.06267 écart 3.3e-6
+lat    3.0 lon  -40.0 : modèle 0.06267 référence 0.06267 écart 3.3e-6
+lat    3.0 lon    0.0 : modèle 0.06267 référence 0.06268 écart 3.3e-6
+lat    3.0 lon   40.0 : modèle 0.06267 référence 0.06267 écart 3.3e-6
+lat    4.0 lon  -40.0 : modèle 0.00000 référence 0.00000 écart 9.6e-13
+lat    4.0 lon    0.0 : modèle 0.00000 référence 0.00000 écart 9.6e-13
+lat    4.0 lon   40.0 : modèle 0.00000 référence 0.00000 écart 9.6e-13
+lat    5.0 lon  -40.0 : modèle 0.00000 référence 0.00000 écart 9.6e-13
+lat    5.0 lon    0.0 : modèle 0.00000 référence 0.00000 écart 9.6e-13
+lat    5.0 lon   40.0 : modèle 0.00000 référence 0.00000 écart 9.6e-13
+        PASS [   0.751s] ( 1/17) pandora-render rings::shadow::tests::the_forty_eight_ray_model_matches_the_disc_quadrature_on_the_globe
+bord de C, F 0.9 : modèle 0.9034 référence 0.9133 écart 9.9e-3
+bord de C, F 0.7 : modèle 0.6893 référence 0.7128 écart 2.4e-2
+bord de C, F 0.5 : modèle 0.4949 référence 0.5121 écart 1.7e-2
+bord de C, F 0.3 : modèle 0.3022 référence 0.2756 écart 2.7e-2
+bord de C, F 0.15 : modèle 0.1428 référence 0.1504 écart 7.6e-3
+        PASS [   0.787s] ( 2/17) pandora-render rings::shadow::tests::the_forty_eight_ray_model_stays_within_a_few_percent_inside_the_ring_edge_penumbra
+        PASS [   0.092s] ( 3/17) pandora-render rings::shadow::tests::the_plane_hit_radius_is_exact_for_a_known_geometry
+pleine lumière                             a =  0.90 d =  2.50 : F = 1.0000000 (référence 1.0000000, écart 0.00e0)
+pleine ombre                               a =  3.00 d =  0.70 : F = 0.0000000 (référence 0.0000000, écart 0.00e0)
+pénombre (limbe)                           a =  1.00 d =  1.00 : F = 0.6022187 (référence 0.6022190, écart 2.70e-7)
+pénombre profonde, Terre vue de la Lune    a =  3.66 d =  3.00 : F = 0.1056225 (référence 0.1056216, écart 9.61e-7)
+pénombre extérieure, occultant plus petit  a =  0.60 d =  1.10 : F = 0.8894234 (référence 0.8894203, écart 3.06e-6)
+annulaire centrale                         a =  0.95 d =  0.00 : F = 0.0583639 (référence 0.0584303, écart 6.64e-5)
+annulaire décentrée                        a =  0.50 d =  0.30 : F = 0.7095246 (référence 0.7095242, écart 3.58e-7)
+croissant                                  a =  2.00 d =  2.40 : F = 0.7981155 (référence 0.7981150, écart 4.42e-7)
+TOL-70 (a) : écart maximal 6.64e-5 (seuil 1e-4)
+        PASS [   1.992s] ( 4/17) pandora-render shadows::disc::tests::the_model_matches_the_4096_by_4096_polar_quadrature_at_the_tol_70_points
+        PASS [   0.094s] ( 5/17) pandora-render shadows::ellipsoid::tests::full_light_and_full_shadow_are_exact
+annulaire d 1.5e11, décalage 0 : modèle 0.192463, référence 0.192463, écart 2.19e-7
+annulaire d 2.4e11, décalage 0 : modèle 0.617944, référence 0.617945, écart 8.93e-7
+annulaire d 2.4e11, décalage 0.5 : modèle 0.663986, référence 0.663976, écart 9.20e-6
+annulaire d 4e11, décalage 0.3 : modèle 0.834628, référence 0.834628, écart 8.93e-8
+        PASS [   2.332s] ( 6/17) pandora-render shadows::ellipsoid::tests::tol_70_a_annular_eclipse_behind_the_ellipsoid_matches_the_ray_quadrature
+B -6.29, r 1e8, F 0.2 : modèle 0.200000, référence 0.200002, écart 1.65e-6
+B -6.29, r 1e8, F 0.5 : modèle 0.500000, référence 0.499986, écart 1.38e-5
+B -6.29, r 1e8, F 0.8 : modèle 0.800000, référence 0.800000, écart 3.37e-7
+B -6.29, r 1.4e8, F 0.5 : modèle 0.500000, référence 0.499970, écart 3.03e-5
+B -6.29, r 7.3e7, F 0.5 : modèle 0.500000, référence 0.499990, écart 9.81e-6
+B -26.7, r 9e7, F 0.35 : modèle 0.350000, référence 0.350001, écart 9.85e-7
+B 3.58, r 1.2e8, F 0.65 : modèle 0.650000, référence 0.650004, écart 3.64e-6
+        PASS [   3.641s] ( 7/17) pandora-render shadows::ellipsoid::tests::tol_70_a_penumbra_on_the_ring_plane_matches_the_ray_quadrature
+pleine lumière : GPU 1.000000, CPU 1.000000, écart 0.00e0
+pleine ombre : GPU 0.000000, CPU 0.000000, écart 0.00e0
+pénombre F = 0,3 : GPU 0.300036, CPU 0.300021, écart 1.52e-5
+pénombre F = 0,7 : GPU 0.699993, CPU 0.699999, écart 5.13e-6
+annulaire (R_o = 0,5) : GPU 0.630220, CPU 0.630222, écart 2.09e-6
+        PASS [   0.614s] ( 8/17) pandora-render shadows::ellipsoid_gpu_tests::ca120_tol_70_b_the_gpu_ellipsoid_shadow_matches_the_cpu_model_at_the_five_points
+  point 0 : GPU 0.050049, CPU 0.049997, écart 5.21e-5
+  point 1 : GPU 0.250024, CPU 0.249943, écart 8.10e-5
+  point 3 : GPU 0.750079, CPU 0.750016, écart 6.36e-5
+  point 8 : GPU 0.749955, CPU 0.750008, écart 5.33e-5
+  point 12 : GPU 0.500027, CPU 0.499995, écart 3.22e-5
+  point 16 : GPU 0.249953, CPU 0.250044, écart 9.14e-5
+  point 17 : GPU 0.499905, CPU 0.499971, écart 6.63e-5
+  point 18 : GPU 0.749836, CPU 0.749961, écart 1.25e-4
+  point 19 : GPU 0.949958, CPU 0.950013, écart 5.49e-5
+  point 22 : GPU 0.500057, CPU 0.500015, écart 4.23e-5
+  point 23 : GPU 0.750011, CPU 0.749977, écart 3.49e-5
+  point 28 : GPU 0.749966, CPU 0.750025, écart 5.91e-5
+  point 37 : GPU 0.499884, CPU 0.499954, écart 6.97e-5
+  point 41 : GPU 0.250064, CPU 0.250021, écart 4.35e-5
+  point 42 : GPU 0.500045, CPU 0.499990, écart 5.41e-5
+  point 43 : GPU 0.750035, CPU 0.749987, écart 4.76e-5
+  point 46 : GPU 0.250005, CPU 0.249975, écart 3.00e-5
+balayage : pénombre 55 points, pire écart 1.25e-4 ; annulaire 15 points, pire écart 2.42e-5
+        PASS [   0.344s] ( 9/17) pandora-render shadows::ellipsoid_gpu_tests::tol_70_b_sweep_of_ring_plane_and_annular_configurations
+TOL-77 (c) : 4798 points hors bande (3068 dans l'ombre, 1730 éclairés), 0 classifications différentes
+        PASS [   0.339s] (10/17) pandora-render shadows::ellipsoid_gpu_tests::tol_77_c_ring_points_in_saturns_shadow_are_classified_like_the_f64_ray_test_outside_a_10_km_band
+pleine lumière (Terre, sans Lune dans l'axe)     GPU 1.000000  CPU 1.000000  (entrées f64 1.000000, quadrature 1.000000)  |GPU - CPU| = 0.00e0
+pleine ombre (Lune dans l'ombre de la Terre)     GPU 0.000000  CPU 0.000000  (entrées f64 0.000000, quadrature 0.000000)  |GPU - CPU| = 0.00e0
+pénombre 1 (Lune, bord de l'ombre)               GPU 0.140130  CPU 0.140130  (entrées f64 0.140130, quadrature 0.140131)  |GPU - CPU| = 1.52e-7
+pénombre 2 (Terre, ombre de la Lune)             GPU 0.015810  CPU 0.015810  (entrées f64 0.015810, quadrature 0.015810)  |GPU - CPU| = 1.57e-8
+annulaire centrale (Lune à l'apogée)             GPU 0.100077  CPU 0.100077  (entrées f64 0.100077, quadrature 0.100077)  |GPU - CPU| = 3.29e-8
+CA-120 (b) points TOL-70 : écart GPU / CPU maximal 1.52e-7 (seuil 1e-4)
+        PASS [   1.222s] (11/17) pandora-render shadows::gpu_tests::the_gpu_shadow_function_matches_the_cpu_model_at_the_tol_70_points
+balayage de 20000 configurations : écart GPU / CPU maximal 1.02e-6 (configuration 2558, seuil 1e-4)
+        PASS [   0.310s] (12/17) pandora-render shadows::gpu_tests::the_gpu_shadow_function_stays_within_tol_70_b_over_a_dense_sweep
+fraction des anneaux sur le globe : 55 points (36 dans l'ombre), pire écart GPU / CPU 4.75e-5
+        PASS [   0.339s] (13/17) pandora-render shadows::ring_gpu_tests::the_gpu_ring_shadow_factor_matches_the_cpu_model_on_the_globe
+TOL-77 (a) : CPU 0.00e0, GPU 7.23e-7 (relatif)
+        PASS [   0.323s] (14/17) pandora-render shadows::ring_gpu_tests::tol_77_a_transmission_matches_the_formula
+TOL-77 (b) : 72 rayons, pire écart du rayon d'intersection 76.3 m
+        PASS [   0.323s] (15/17) pandora-render shadows::ring_gpu_tests::tol_77_b_ring_plane_intersection_radius_matches_to_one_kilometre
+        PASS [   0.096s] (16/17) pandora-render shape::tests::the_drawn_ellipsoid_has_the_volume_of_the_simulation_sphere
+1048576 pixels d'anneaux comparés, 22294 en pénombre ; F rendu de 0.0000 à 1.0000 ; pire écart au modèle 0.0002
+        PASS [   2.225s] (17/17) pandora-render::e12_2b_ring_shadow ca120_ca121_the_rendered_ring_shadow_follows_the_ellipsoid_model_across_the_penumbra
+     Summary [  15.828s] 17 tests run: 17 passed, 258 skipped
+1048576 pixels d'anneaux comparés, 22294 en pénombre ; F rendu de 0.0000 à 1.0000 ; pire écart au modèle 0.0002
+        PASS [   0.781s] (1/4) pandora-render::e12_2b_ring_shadow ca120_ca121_the_rendered_ring_shadow_follows_the_ellipsoid_model_across_the_penumbra
+592912 pixels de globe, 67002 dans l'ombre des anneaux, 592447 à 0,01 du modèle ; pire écart 0.0580 ; F minimal rendu 0.0000
+        PASS [   1.864s] (2/4) pandora-render::e12_2b_ring_shadow ca121_the_rendered_ring_shadow_on_the_globe_follows_the_model
+        PASS [   0.599s] (3/4) pandora-render::e12_2b_ring_shadow d116_the_enlarged_display_mode_has_no_ring_or_planet_shadow
+pôle vertical : équatorial 603 px (attendu 603.35), polaire 544 px (attendu 544.25)
+pôle horizontal : polaire 544 px, équatorial 603 px
+        PASS [   1.976s] (4/4) pandora-render::e12_2b_saturn_shape ca112_tol_78_c_saturn_polar_and_equatorial_radii_match_the_reference_within_one_pixel
+     Summary [   5.221s] 4 tests run: 4 passed, 0 skipped

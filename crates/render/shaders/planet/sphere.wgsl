@@ -42,6 +42,10 @@ struct View {
 // Ombres (lot 2a) : un ensemble d'occultants par instance, et le profil `ln e(q)` de la Lune cuivrée (`shadows::umbra`).
 @group(3) @binding(0) var<storage, read> shadow_sets: array<ShadowSet>;
 @group(3) @binding(1) var<uniform> umbra_profile: array<vec4<f32>, 96>;
+// Ombre des anneaux sur la planète (lot 2b, `shaders/shadows/ring_shadow.part.wgsl`) : un anneau par instance, bande radiale.
+@group(3) @binding(2) var<storage, read> ring_shadows: array<RingShadow>;
+@group(3) @binding(3) var ring_strip: texture_2d_array<f32>;
+@group(3) @binding(4) var ring_sampler: sampler;
 
 const UMBRA_COUNT: u32 = 91u;
 const UMBRA_Q_MAX: f32 = 1.8;
@@ -64,6 +68,8 @@ struct VsIn {
     @location(4) orientation: vec4<f32>,
     // Photométrie : voir l'en-tête.
     @location(5) photo: vec4<f32>,
+    // x : rapport polaire / équatorial c / a (1 : sphère) ; le pôle est +Y du repère « sphère ». w du centre : rayon équatorial.
+    @location(6) shape: vec4<f32>,
 };
 
 struct VsOut {
@@ -75,6 +81,7 @@ struct VsOut {
     @location(4) @interpolate(flat) orientation: vec4<f32>,
     @location(5) @interpolate(flat) photo: vec4<f32>,
     @location(6) @interpolate(flat) instance: u32,
+    @location(7) @interpolate(flat) shape: vec4<f32>,
 };
 
 @vertex
@@ -92,6 +99,7 @@ fn vs_main(in: VsIn) -> VsOut {
     out.orientation = in.orientation;
     out.photo = in.photo;
     out.instance = in.instance;
+    out.shape = in.shape;
     return out;
 }
 
@@ -144,29 +152,43 @@ fn umbra_light(set_: ShadowSet, x: vec3<f32>) -> vec3<f32> {
     return light;
 }
 
-// Intersection rayon / sphère. La distance perpendiculaire est calculée par soustraction vectorielle (pas par
-// différence de carrés) pour limiter l'annulation en f32. Un dépassement (corps lointain, perp² infini) donne
-// h2 = -inf : le fragment est rejeté, ce qui est le résultat attendu. Toute la chaîne (normale, texture, dérivées)
-// est calculée AVANT le rejet : les dérivées exigent un flot de contrôle uniforme. Hors de la sphère, h2 est borné à
-// 0 : le point est alors sur le limbe, fini, et les voisins d'un pixel de bord restent cohérents.
+// Intersection rayon / sphère ou ellipsoïde de révolution (lot 2b). L'ellipsoïde de demi-axes (a, a, c), d'axe le pôle `k`
+// (vecteur unitaire, repère vue), devient la sphère de rayon `a` par la dilatation `A v = v + (a/c - 1) (v . k) k` (identité
+// pour une sphère) : le paramètre `t` du rayon est le même, la normale de l'ellipsoïde est `A n'` pour la normale `n'` de la
+// sphère dilatée, la position à l'ellipsoïde est `A^-1 (n' a)` avec `A^-1 v = v + (c/a - 1) (v . k) k`. La distance perpendiculaire est
+// calculée par soustraction vectorielle (pas par différence de carrés) pour limiter l'annulation en f32. Un dépassement
+// (corps lointain, perp² infini) donne h2 = -inf : le fragment est rejeté, ce qui est le résultat attendu. Toute la chaîne
+// (normale, texture, dérivées) est calculée AVANT le rejet : les dérivées exigent un flot de contrôle uniforme. Hors du
+// corps, h2 est borné à 0 : le point est alors sur le limbe, fini, et les voisins d'un pixel de bord restent cohérents.
 @fragment
 fn fs_main(in: VsOut) -> FsOut {
     let ray = normalize(vec3<f32>(in.ndc * view.tan_half, -1.0));
     let c = in.center_radius.xyz;
     let radius = in.center_radius.w;
-    let along = dot(c, ray);
-    let perp = c - along * ray;
-    let h2 = radius * radius - dot(perp, perp);
-    let t = along - sqrt(max(h2, 0.0));
-    let hit_ok = h2 >= 0.0 && along > 0.0 && t > 0.0;
+    let ratio = in.shape.x;
+    let pole = rotate(in.orientation, vec3<f32>(0.0, 1.0, 0.0));
+    let stretch = 1.0 / ratio - 1.0;
+    let ray_a = ray + stretch * dot(ray, pole) * pole;
+    let c_a = c + stretch * dot(c, pole) * pole;
+    let rr = dot(ray_a, ray_a);
+    let along_a = dot(c_a, ray_a) / rr;
+    let perp = c_a - along_a * ray_a;
+    let h2 = (radius * radius - dot(perp, perp)) / rr;
+    let t = along_a - sqrt(max(h2, 0.0));
+    let hit_ok = h2 >= 0.0 && along_a > 0.0 && t > 0.0;
     let hit = ray * t;
-    let normal = normalize(hit - c);
+    // Normale de la sphère dilatée (unitaire) : sert à la texture ; normale de l'ellipsoïde : éclairage.
+    let normal_a = normalize(ray_a * t - c_a);
+    let normal = normalize(normal_a + stretch * dot(normal_a, pole) * pole);
 
     // Normale dans le repère du corps (quaternion conjugué), puis coordonnées équirectangulaires.
     let q_inv = vec4<f32>(-in.orientation.xyz, in.orientation.w);
-    let n = rotate(q_inv, normal);
+    let n = rotate(q_inv, normal_a);
     let lon = atan2(-n.z, n.x);
-    let lat = asin(clamp(n.y, -1.0, 1.0));
+    // Latitude planétocentrique : angle du vecteur centre -> point de la surface avec l'équateur (et non la latitude réduite
+    // asin(n.y) de la sphère dilatée). Les dérivées de mip restent celles de normal_a (même paramétrage lisse).
+    let surface_body = vec3<f32>(n.x, n.y * ratio, n.z);
+    let lat = asin(clamp(surface_body.y / length(surface_body), -1.0, 1.0));
     let uv = vec2<f32>(0.5 + lon / (2.0 * PI), 0.5 - lat / PI);
     let u_alt = fract(uv.x + 0.5);
     let dx_a = vec2<f32>(dpdx(uv.x), dpdx(uv.y));
@@ -206,11 +228,15 @@ fn fs_main(in: VsOut) -> FsOut {
             let mu_sun = clamp(dot(normal, in.light.xyz), -1.0, 1.0);
             illumination = textureSampleLevel(ground_lut, ground_sampler, vec2<f32>(mu_sun * 0.5 + 0.5, 0.5), 0.0).rgb;
         }
-        // Ombres : fraction du flux solaire reçue au point (relatif au centre du corps), puis lumière cuivrée.
+        // Ombres : fraction du flux solaire reçue au point (relatif au centre du corps), puis lumière cuivrée ; ombre des anneaux
+        // (lot 2b) : transmission du plan des anneaux jusqu'au Soleil, multipliée à l'éclairement direct.
+        let x = (normal_a + (ratio - 1.0) * dot(normal_a, pole) * pole) * radius;
         if (shadow_sets[in.instance].info.x > 0u) {
             let set_ = shadow_sets[in.instance];
-            let x = normal * radius;
             illumination = illumination * shadow_sun_fraction(set_, x) + vec3<f32>(cos_incidence) * umbra_light(set_, x);
+        }
+        if (ring_shadows[in.instance].axis.w > 0.5 && cos_incidence > 0.0) {
+            illumination = illumination * ring_shadow_factor(ring_shadows[in.instance], x);
         }
         radiance = surface * (in.photo.x * illumination) + night_texel.rgb * in.photo.z;
     } else {

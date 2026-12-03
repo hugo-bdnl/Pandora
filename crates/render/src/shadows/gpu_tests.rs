@@ -25,7 +25,7 @@ pub(super) fn context() -> GpuContext {
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct Case {
+pub(super) struct Case {
     sun: [f32; 4],
     occ: [f32; 4],
     x: [f32; 4],
@@ -71,7 +71,7 @@ fn storage_buffer<T: Pod>(gpu: &GpuContext, data: &[T], read_write: bool) -> wgp
 }
 
 /// Lance le noyau `entry` avec `inputs` et relit `count` flottants.
-fn run_kernel(
+pub(super) fn run_kernel(
     gpu: &GpuContext,
     entry: &str,
     cases: &[Case],

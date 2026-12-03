@@ -49,9 +49,26 @@ fn every_wgsl_file_is_valid() {
     files.sort();
     for file in files {
         let mut source = fs::read_to_string(&file).expect("shader lisible");
-        // `sphere.wgsl` est assemblé avec la fonction d'ombre (lot 2a), comme `planet::shader_source`.
-        if file.file_name().is_some_and(|n| n == "sphere.wgsl") {
-            source = format!("{}\n{source}", pandora_render::shadows::SHADER_PART);
+        // `sphere.wgsl` (lot 2a) et `rings.wgsl` (lot 2b) sont assemblés avec la fonction d'ombre, comme `planet::shader_source`
+        // et `rings::shader_source`.
+        let name = file
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
+        if name == "sphere.wgsl" {
+            source = format!(
+                "{}
+{}
+{source}",
+                pandora_render::shadows::SHADER_PART,
+                pandora_render::shadows::RING_SHADER_PART
+            );
+        } else if name == "rings.wgsl" {
+            source = format!(
+                "{}
+{source}",
+                pandora_render::shadows::SHADER_PART
+            );
         }
         if let Err(message) = validate(&source) {
             panic!("shader invalide {}: {message}", file.display());

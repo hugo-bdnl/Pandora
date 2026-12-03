@@ -50,8 +50,8 @@ fn eclipse_bodies(lateral: f64) -> [BodyDraw; 2] {
 }
 
 #[test]
-fn the_shadow_set_is_160_bytes_like_the_wgsl_struct() {
-    assert_eq!(std::mem::size_of::<ShadowSet>(), 160);
+fn the_shadow_set_is_240_bytes_like_the_wgsl_struct() {
+    assert_eq!(std::mem::size_of::<ShadowSet>(), 240);
 }
 
 #[test]
