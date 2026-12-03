@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-03 (lot 1g vérifié, en attente du go owner)_
+_Mis à jour : 2026-12-03 (lot 1g fusionné et poussé)_
 
 ## Phase
 
@@ -32,16 +32,17 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- Lot 1g (formats), branche `feat/e1.2-1g`, vérifié et squashé, en attente du go owner : `pandora-save` et `pandora-scenario` v2, refus `save-pre-moons` / `scenario-pre-moons`, codec `nbody-ias15` v2, champ zonal stocké et haché (`pandora-nbody/3`), budget de rejeu 25 M, CA-140 à CA-143 (volet monde). ADR-0014, 0027, 0029 amendés.
+- Aucun lot en cours. Lots 1 terminés. Prochains : 2b à 2e (rendu, `render-dev`) puis 4b (banc physique long, `qa-engineer`) après 1g.
 - Fusionnés et poussés : **1a** passage au corps (`6662c6e`) ; **1b** J2/J4 (`8cef880`) ; **1c** sous-systèmes niveau
   `sim` (`85a8449`) ; **1d** sous-systèmes dans `world::region` (`a3939fd`, 2026-12-01 ; Mars au barycentre 4,
   TOL-68 (b), ADR-0029 amendements 3 et 4) ; **1e** vue de publication avec les membres, temps de lumière,
   événement sur un membre (`9e9be6f`, ADR-0029 amendement 5) ; **1f** événements sur les lunes, contact sur l'ellipsoïde,
-  Roche sur les membres (`e77e32a`, 2026-12-03, ADR-0029 amendement 6). Tags locaux `lot1a à lot1f-avant-squash`.
+  Roche sur les membres (`e77e32a`, 2026-12-03, ADR-0029 amendement 6) ; **1g** formats v2, refus
+  `pre-moons`, champ zonal stocké et haché, budget de rejeu 25 M (`f38276a`, 2026-12-03, ADR-0014 et 0027 amendés). Tags locaux `lot1a à lot1g-avant-squash`.
 
 ## Prochains lots
 
-- Lot 1g ; 2b à 2e en parallèle ; 3 (interface) ; 4 (recette).
+- 2b à 2e en parallèle ; 3 (interface) ; 4 (recette).
 
 ## En attente owner
 
