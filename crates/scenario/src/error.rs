@@ -14,6 +14,9 @@ pub enum ImportError {
     Syntax(String),
     UnknownFormat,
     UnsupportedVersion(u32),
+    /// Fichier d'E1.1, antérieur aux lunes (D108, ADR-0014 amendement) : l'étape de migration « E1.1 vers E1.2 » refuse
+    /// toujours ; l'argument est la version lue. Les textes FR et EN sont du lot 3f.
+    PreMoons(u32),
     Invalid(String),
     /// Identifiant en double : `event:<id>`, `seq:<n>` ou `object:<id>`.
     DuplicateId(String),
@@ -78,6 +81,7 @@ impl ImportError {
             Self::Io(_) => "scenario-io",
             Self::Syntax(_) => "scenario-syntax",
             Self::UnknownFormat => "scenario-unknown-format",
+            Self::PreMoons(_) => "scenario-pre-moons",
             Self::UnsupportedVersion(_) => "scenario-unsupported-version",
             Self::Invalid(_) => "scenario-invalid",
             Self::DuplicateId(_) => "scenario-duplicate-id",
@@ -103,6 +107,7 @@ impl ImportError {
                 arg("version", v),
                 arg("current", crate::format::CURRENT_VERSION),
             ],
+            Self::PreMoons(v) => vec![arg("version", v)],
             Self::DuplicateId(id) => vec![arg("id", id)],
             // Le plancher des identifiants d'exécution est connu de l'appelant (`ImportLimits`), pas de l'erreur.
             Self::IdCollision(id) | Self::SimulationEvent(id) => vec![arg("id", id)],

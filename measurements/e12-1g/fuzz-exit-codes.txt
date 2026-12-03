@@ -1,0 +1,2 @@
+f2g_game_only_ten_minutes exit 0
+f2s_scenario_only_ten_minutes exit 0

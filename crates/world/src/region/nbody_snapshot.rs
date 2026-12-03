@@ -70,8 +70,8 @@ pub struct NBodySnapshot<I: RebuildableIntegrator> {
     pub(super) forces: ForceModel,
     pub(super) massive_template: Vec<BodyState>,
     pub(super) integrator: I::Config,
-    /// Corps aplatis de la région à la prise du snapshot (J2 / J4, lot 1b d'E1.2) : en mémoire seulement. Le codec de fichier
-    /// ne l'écrit pas (formats : lot 1g) ; un snapshot décodé le porte `None`.
+    /// Corps aplatis de la région à la prise du snapshot (J2 / J4 courants, lot 1b d'E1.2) : écrits par le codec de fichier
+    /// (version 2, lot 1g), jamais recomposés des constantes de `data/` au chargement.
     pub(super) zonal: Option<Arc<pandora_sim::ZonalField>>,
     /// Sous-systèmes à la prise du snapshot (lot 1d, ADR-0029 § 4) ; `None` : région d'un seul bloc.
     pub(super) systems: Option<super::subsystems::SubsystemsSnapshot>,
@@ -123,26 +123,13 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
         if let (Some(systems), Some(context)) = (&self.systems, &ctx.systems) {
             systems.check_against(context).map_err(sim)?;
         }
+        // Fichier (`local_ids` connus) : le champ zonal ne doit différer de celui de la scène que par J2, J4 et leurs écarts.
+        if !ctx.local_ids.is_empty() {
+            self.check_zonal_against_scene(ctx)?;
+        }
         let mut massive = I::rebuild(&self.integrator).map_err(sim)?;
-        // Champ zonal : celui du snapshot en mémoire ; sinon (snapshot décodé d'un fichier) recomposé des constantes du jeu de
-        // données pour les corps massifs du snapshot (lot 1b ; le codec de fichier ne le porte pas, formats : lot 1g).
-        // Un champ qui ne peut pas être recomposé est une erreur (D7), rendue APRÈS la restauration : le refus par le budget de
-        // rejeu d'un fichier hostile garde la priorité (il est le plus court et le plus précis).
-        let mut zonal_refusal: Option<WorldError> = None;
-        let zonal = match &self.zonal {
-            Some(z) => Some(Arc::clone(z)),
-            // Contexte de chargement de fichier (`local_ids` non vide).
-            None if !ctx.oblate.is_empty() && !ctx.local_ids.is_empty() => {
-                match self.recompose_zonal(ctx) {
-                    Ok(z) => z,
-                    Err(e) => {
-                        zonal_refusal = Some(e);
-                        None
-                    }
-                }
-            }
-            None => None,
-        };
+        // Champ zonal : celui du snapshot, porté par le fichier (codec version 2, lot 1g) comme par un snapshot en mémoire.
+        let zonal = self.zonal.clone();
         massive.set_zonal(zonal.clone()).map_err(sim)?;
         let mut config = TestMassConfig::new(
             self.field.gm_m3_per_s2.clone(),
@@ -187,19 +174,22 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
             },
         };
         RegionPropagator::restore(&mut region, self)?;
-        match zonal_refusal {
-            Some(e) => Err(e),
-            None => Ok(region),
-        }
+        Ok(region)
     }
+}
 
-    /// Champ zonal d'un snapshot décodé d'un fichier, recomposé des constantes du jeu de données et des identifiants locaux.
-    fn recompose_zonal(
-        &self,
-        ctx: &RebuildContext,
-    ) -> Result<Option<Arc<pandora_sim::ZonalField>>, WorldError> {
+impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
+    /// Champ zonal que donnent les constantes du jeu de données pour l'état de ce snapshot (`zonal_field_for_ids` puis
+    /// `zonal_with_dissolved`), confronté à celui du fichier (revue du lot 1g, m1) : mêmes corps, mêmes indices, mêmes membres, mêmes
+    /// constantes sourcées (`R_ref`, GM de la planète seule, GM replié, pôle). Seuls J2, J4 et leurs écarts COURANTS peuvent différer.
+    ///
+    /// # Errors
+    /// `SaveMismatch { what: "zonal" }` si le champ ne correspond pas à la scène ; erreurs de recomposition.
+    fn check_zonal_against_scene(&self, ctx: &RebuildContext) -> Result<(), WorldError> {
         if ctx.local_ids.len() != self.locals.len() {
-            return Err(WorldError::SaveMismatch { what: "locals" });
+            // Fichier incohérent sur ses objets : `World::from_game` le refuse en « locals » après l'instanciation. Ici, rien à
+            // confronter (les identifiants ne correspondent pas aux indices), et le refus par le budget de rejeu reste premier.
+            return Ok(());
         }
         let mut ids = vec![None; self.massive_template.len()];
         if let Some(s) = &self.systems {
@@ -228,15 +218,35 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
         let ids: Vec<_> = ids.into_iter().flatten().collect();
         if ids.len() != self.massive_template.len() {
             return Err(WorldError::Sim(SimError::Invalid(
-                "snapshot : corps massif sans identifiant pour recomposer le champ zonal".into(),
+                "snapshot : corps massif sans identifiant pour contrôler le champ zonal".into(),
             )));
         }
         let base = crate::zonal::zonal_field_for_ids(&ids, &ctx.oblate)?;
-        match (&self.systems, &ctx.systems) {
+        let expected = match (&self.systems, &ctx.systems) {
             (Some(s), Some(context)) if !s.dissolved.is_empty() => {
-                NBodyRegion::<I>::zonal_with_dissolved(base.as_ref(), &s.dissolved, context)
+                NBodyRegion::<I>::zonal_with_dissolved(base.as_ref(), &s.dissolved, context)?
             }
-            _ => Ok(base),
+            _ => base,
+        };
+        let empty = pandora_sim::ZonalField::default();
+        let (got, want) = (
+            self.zonal.as_deref().unwrap_or(&empty),
+            expected.as_deref().unwrap_or(&empty),
+        );
+        let same_scene = got.bodies().len() == want.bodies().len()
+            && got.bodies().iter().zip(want.bodies()).all(|(a, b)| {
+                a.index() == b.index()
+                    && a.members() == b.members()
+                    && a.r_ref_m().to_bits() == b.r_ref_m().to_bits()
+                    && a.construction_mu_alone_m3_per_s2().to_bits()
+                        == b.construction_mu_alone_m3_per_s2().to_bits()
+                    && a.folded_gm_m3_per_s2().to_bits() == b.folded_gm_m3_per_s2().to_bits()
+                    && a.pole() == b.pole()
+            });
+        if same_scene {
+            Ok(())
+        } else {
+            Err(WorldError::SaveMismatch { what: "zonal" })
         }
     }
 }

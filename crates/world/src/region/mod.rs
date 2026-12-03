@@ -160,11 +160,10 @@ pub struct RebuildContext {
     pub shards: usize,
     /// Catégories à rôle de masse-test, admises par `AddObject`.
     pub test_mass_categories: Vec<CategoryId>,
-    /// Corps aplatis du jeu de données (J2 / J4, lot 1b d'E1.2) : un snapshot décodé d'un fichier ne porte pas son champ
-    /// zonal (formats : lot 1g), il est recomposé de ces constantes et de `local_ids`. Vide : aucun terme zonal.
+    /// Corps aplatis du jeu de données (J2 / J4, lot 1b) : la scène à laquelle le champ zonal d'un FICHIER est confronté au chargement
+    /// (revue du lot 1g, m1). Vide : aucun contrôle (snapshot en mémoire, tests).
     pub oblate: Arc<Vec<pandora_data::OblateBody>>,
-    /// Identifiant de chaque indice local du snapshot à instancier (même ordre que `NBodySnapshot::locals`) ; vide si
-    /// inconnu (le snapshot en mémoire porte alors son champ zonal).
+    /// Identifiant de chaque indice local du snapshot à instancier (même ordre que `NBodySnapshot::locals`) ; vide : aucun contrôle.
     pub local_ids: Vec<pandora_model::ObjectId>,
     /// Constantes des sous-systèmes (lot 1d d'E1.2, ADR-0029) : requises pour instancier un snapshot qui en porte. `None` :
     /// région d'un seul bloc.

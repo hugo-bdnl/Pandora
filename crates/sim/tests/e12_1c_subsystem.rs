@@ -356,3 +356,40 @@ fn a_barycentre_off_the_origin_is_refused_at_tol_60_b() {
     ok.rho_m[0][0] += 1.0e-7;
     assert!(ok.into_init().is_ok());
 }
+
+/// Lot 1g : `advance_within_limited` fait au plus `max_steps` pas et le dit ; avec `u64::MAX`, mêmes pas et mêmes bits que
+/// `advance_within` (la borne n'existe que pour le budget de rejeu d'un fichier).
+#[test]
+fn a_step_cap_stops_the_advance_and_leaves_the_unbounded_one_untouched() {
+    let init = synthetic_spec(T0).into_init().unwrap();
+    let ring = static_global_ring(T0, 40.0 * DAY, [[0.0; 3], [7.78e11, 1.0e9, -2.0e8]]);
+    let gm = [1.327e20, init.gm_m3_per_s2.iter().sum::<f64>()];
+    let tide = field(&ring, &gm, 1);
+    let until = T0 + 5.0 * DAY;
+    let mut free = SubsystemIntegrator::new(&init, false).unwrap();
+    let steps = free.advance_within(&tide, until).unwrap();
+    assert!(steps > 10, "assez de pas pour borner : {steps}");
+    let mut unbounded = SubsystemIntegrator::new(&init, false).unwrap();
+    assert_eq!(
+        unbounded
+            .advance_within_limited(&tide, until, u64::MAX)
+            .unwrap(),
+        (steps, false)
+    );
+    assert_eq!(
+        unbounded.time_tdb_s().to_bits(),
+        free.time_tdb_s().to_bits()
+    );
+    let mut capped = SubsystemIntegrator::new(&init, false).unwrap();
+    assert_eq!(
+        capped.advance_within_limited(&tide, until, 3).unwrap(),
+        (3, true)
+    );
+    assert!(capped.time_tdb_s() < free.time_tdb_s());
+    // Une borne qui suffit n'arrête rien : `capped` faux.
+    let mut enough = SubsystemIntegrator::new(&init, false).unwrap();
+    assert_eq!(
+        enough.advance_within_limited(&tide, until, steps).unwrap(),
+        (steps, false)
+    );
+}

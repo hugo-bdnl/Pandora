@@ -1,17 +1,22 @@
 //! Migrations de versions du format de scénario (plan P8 § 2.1, règle de migration).
 //!
 //! Une version ancienne `v` est lue en `serde_json::Value`, puis les fonctions `v_k_to_v_k+1` sont appliquées dans
-//! l'ordre jusqu'à `CURRENT_VERSION`, enfin la lecture typée a lieu. En v1 la table est vide : `CURRENT_VERSION` = 1 et
-//! la version 0 est refusée avant d'arriver ici. Chaque migration ajoutée vient avec un fichier figé
+//! l'ordre jusqu'à `CURRENT_VERSION`, enfin la lecture typée a lieu. En E1.2 la table n'a qu'une étape, « E1.1 vers E1.2 »
+//! (version 1 vers 2), et elle refuse toujours (`PreMoons`, D108, ADR-0014 amendement) ; `read_header` la devance par le même
+//! refus, avant toute lecture du corps. La version 0 est refusée avant d'arriver ici. Chaque migration ajoutée vient avec un fichier figé
 //! `tests/fixtures/v<k>.pandora.json`, gardé pour toujours, et un test qui l'importe.
 
 use serde_json::Value;
 
 use crate::error::ImportError;
-use crate::format::CURRENT_VERSION;
+use crate::format::{CURRENT_VERSION, E11_VERSION};
 
-/// Une étape : la version `from` vers `from + 1`. Aucune n'existe en v1.
+/// Une étape : la version `from` vers `from + 1`. Seule « E1.1 vers E1.2 » existe, et elle refuse : aucune migration exacte
+/// n'est possible (lunes, planètes au lieu des barycentres, empreintes de données différentes).
 fn step(from: u32, _v: Value) -> Result<Value, ImportError> {
+    if from == E11_VERSION {
+        return Err(ImportError::PreMoons(from));
+    }
     Err(ImportError::UnsupportedVersion(from))
 }
 
@@ -30,6 +35,14 @@ mod tests {
     fn the_current_version_is_returned_untouched() {
         let doc = json!({ "format": "pandora-scenario", "version": CURRENT_VERSION });
         assert_eq!(migrate(doc.clone(), CURRENT_VERSION), Ok(doc));
+    }
+
+    #[test]
+    fn the_e11_to_e12_step_refuses_as_pre_moons() {
+        assert_eq!(
+            migrate(Value::Null, E11_VERSION),
+            Err(ImportError::PreMoons(E11_VERSION))
+        );
     }
 
     #[test]

@@ -20,12 +20,13 @@ pub const UNREACHABLE_FROM_BYTES: [&str; 3] = [
     "scenario-unknown-message-key",
     "scenario-non-finite",
 ];
-pub const ALL_IMPORT_KEYS: [&str; 15] = [
+pub const ALL_IMPORT_KEYS: [&str; 16] = [
     "scenario-too-large",
     "scenario-io",
     "scenario-syntax",
     "scenario-unknown-format",
     "scenario-unsupported-version",
+    "scenario-pre-moons",
     "scenario-invalid",
     "scenario-duplicate-id",
     "scenario-id-collision",

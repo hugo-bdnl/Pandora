@@ -75,8 +75,8 @@ fn header_refusals() {
         ImportError::UnsupportedVersion(0)
     );
     assert_eq!(
-        err(header("pandora-scenario", "2").as_bytes()),
-        ImportError::UnsupportedVersion(2)
+        err(header("pandora-scenario", "3").as_bytes()),
+        ImportError::UnsupportedVersion(3)
     );
     for bad in [
         r#"{"format":"pandora-scenario"}"#,
@@ -98,7 +98,7 @@ fn header_refusals() {
     }
     // En-tête valide mais le reste est vide : refus typé, pas de panique.
     assert!(matches!(
-        err(header("pandora-scenario", "1").as_bytes()),
+        err(header("pandora-scenario", "2").as_bytes()),
         ImportError::Syntax(_)
     ));
     let mut trailing = support::compact(&valid_scenario());

@@ -84,3 +84,10 @@ déjà dans la pile (option `float_roundtrip`).
 ## Amendement (2026-11-23, ADR-0029, D109)
 
 Changement de version seulement ([ADR-0029](0029-sous-systemes-planetocentriques-lunes.md) point 6) : la `version` de `pandora-scenario` est incrémentée et les empreintes de `bodies.json` et des années d'éphémérides changent (lunes, planètes au lieu des barycentres). Décision D108 : l'étape de migration « E1.1 → E1.2 » de la chaîne `vN → vN+1` (point 2) **refuse toujours**, avec la clé `scenario-pre-moons` (« fichier antérieur aux lunes »), état courant intact. Aucune migration n'est écrite ; le scénario de démo est régénéré.
+
+## Amendement (2026-12-03, lot 1g d'E1.2)
+
+Livré (`fa949b6`) : `version` de `pandora-scenario` = **2**. Une version 1 est refusée par `scenario-pre-moons` (argument
+`version`) dès la lecture de `format` et `version` (`read_header`), **avant la lecture typée** ; l'étape de migration
+« 1 → 2 » refuse de même. Les textes FR et EN du message sont du lot 3f. Fuzz CA-143 : voir l'amendement du 2026-12-03
+d'[ADR-0027](0027-partie-instantanee-etat-complet.md).

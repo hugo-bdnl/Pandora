@@ -710,13 +710,35 @@ impl SubsystemIntegrator {
         tide: &TideField,
         t_limit_tdb_s: f64,
     ) -> Result<u64, SimError> {
+        self.advance_within_limited(tide, t_limit_tdb_s, u64::MAX)
+            .map(|(steps, _)| steps)
+    }
+
+    /// Comme [`Self::advance_within`], mais s'arrête après `max_steps` pas même si le pas suivant tiendrait encore avant
+    /// `t_limit_tdb_s` (lot 1g, budget de rejeu d'un fichier : un `eps` de 1e-100 dans un état décodé donnerait des pas de
+    /// l'ordre de l'ulp, sans fin). Renvoie le nombre de pas faits et si la borne a arrêté la boucle. Avec `u64::MAX`, mêmes
+    /// pas, mêmes bits que `advance_within`.
+    ///
+    /// # Errors
+    /// Celles de [`Self::step`].
+    pub fn advance_within_limited(
+        &mut self,
+        tide: &TideField,
+        t_limit_tdb_s: f64,
+        max_steps: u64,
+    ) -> Result<(u64, bool), SimError> {
         let before = self.core.step_count;
+        let mut capped = false;
         // Un contact interne constaté arrête le sous-système : le pas suivant traverserait les deux corps (force singulière) ; la
         // région résout le contact (coupe à `t_c`) avant toute suite.
         while self.contact.is_none() && self.time_tdb_s() + self.core.dt_next <= t_limit_tdb_s {
+            if self.core.step_count - before >= max_steps {
+                capped = true;
+                break;
+            }
             self.step(tide)?;
         }
-        Ok(self.core.step_count - before)
+        Ok((self.core.step_count - before, capped))
     }
 
     /// Pas naturels jusqu'à ce que l'instant courant atteigne `t_target_tdb_s`, qu'un contact interne soit constaté, ou que le
@@ -737,15 +759,34 @@ impl SubsystemIntegrator {
         tide: &TideField,
         t_target_tdb_s: f64,
     ) -> Result<u64, SimError> {
+        self.advance_covering_limited(tide, t_target_tdb_s, u64::MAX)
+            .map(|(steps, _)| steps)
+    }
+
+    /// Comme [`Self::advance_covering`], avec la borne de pas de [`Self::advance_within_limited`] (lot 1g).
+    ///
+    /// # Errors
+    /// Celles de [`Self::step`].
+    pub fn advance_covering_limited(
+        &mut self,
+        tide: &TideField,
+        t_target_tdb_s: f64,
+        max_steps: u64,
+    ) -> Result<(u64, bool), SimError> {
         let before = self.core.step_count;
+        let mut capped = false;
         let ring_end = tide.ring.end_tdb_s().unwrap_or(f64::NEG_INFINITY);
         while self.contact.is_none()
             && self.time_tdb_s() < t_target_tdb_s
             && self.time_tdb_s() + self.next_step_bound_s() <= ring_end
         {
+            if self.core.step_count - before >= max_steps {
+                capped = true;
+                break;
+            }
             self.step(tide)?;
         }
-        Ok(self.core.step_count - before)
+        Ok((self.core.step_count - before, capped))
     }
 
     /// Pas naturels jusqu'à ce que l'instant courant atteigne ou dépasse `t_tdb_s` (`t_tdb_s` est alors dans le dernier

@@ -139,9 +139,15 @@ fn p8e_valid_corpus_entries_build_or_refuse_cleanly() {
             built.push(c.name);
         }
     }
-    for name in ["real-export-sample", "real-demo-file"] {
+    // Le fichier de démo n'est un cas valide qu'une fois régénéré pour E1.2 (lot 3f) ; d'ici là il est refusé (`pre-moons`).
+    let required: &[&str] = if corpus::demo_is_pre_moons() {
+        &["real-export-sample"]
+    } else {
+        &["real-export-sample", "real-demo-file"]
+    };
+    for name in required {
         assert!(
-            built.contains(&name),
+            built.contains(name),
             "{name} doit donner un monde : {built:?}"
         );
     }

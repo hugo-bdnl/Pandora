@@ -165,3 +165,48 @@ monde garde hors snapshot, puis restauré dans un monde neuf.
 ## Amendement (2026-11-23, ADR-0029, D109)
 
 Changement de version seulement ([ADR-0029](0029-sous-systemes-planetocentriques-lunes.md) point 6) : nouvelle version du conteneur `pandora-save` et nouvelle `codec_version` de la section `NBodySnapshot` (sous-systèmes). Décision D108 : l'étape de migration « E1.1 → E1.2 » refuse toujours (point 7, cas « une migration qui ne peut pas produire un état exact »), avec la clé dédiée `save-pre-moons` (« fichier antérieur aux lunes »), état courant intact. La démo du météore est régénérée.
+
+## Amendement (2026-12-03, lot 1g d'E1.2) : conteneur v2, codec `nbody-ias15` v2, champ zonal stocké, budget de rejeu
+
+Le statut de l'ADR est inchangé. Implémentation : `fa949b6` (versions), `730209e` (codecs), `5fad80f` (budget),
+`69eddf1` et `090328a` (fuzz).
+
+**Versions et refus (points 2 et 7).**
+- Le conteneur `pandora-save` passe en **version 2**. La version 1 (E1.1) est refusée par `save-pre-moons` (argument
+  `version`), contrôle joué sur l'en-tête fixe, **avant la lecture de l'en-tête JSON**, dont les champs ont pu changer.
+- **Règle des versions de codec**, que le point 7 ne tranchait pas : toute paire (codec, `codec_version`) absente de
+  `KNOWN_CODECS` est refusée par `save-section` (`what = codec`). **Aucune migration de codec** : une nouvelle version de
+  codec n'existe qu'avec une nouvelle version du conteneur, dont l'étape de migration décide. La v1 de `nbody-ias15`
+  (E1.1 et lots 1a à 1f) n'est pas lue.
+
+**Codec `nbody-ias15` v2** (`crates/world/src/region/nbody_codec.rs`, en-tête). Plus aucune section facultative : chaque
+champ est écrit à chaque fois, une section tronquée ou allongée est refusée.
+- Présence du champ zonal, puis présence des sous-systèmes : deux booléens (`u8` 0 ou 1, point 3).
+- Rangs d'origine des membres : écrits pour **tous** les systèmes vivants, identité comprise.
+- Primaire d'une entrée de Roche : un indice local typé (étiquette puis indice, comme les `locals`). Le bit 62 n'existe
+  plus ; une masse-test primaire (R-1) est refusée.
+- Hachage D7 inchangé : il ne prend les rangs que système par système, et seulement hors identité. Le codec écrit tout,
+  donc la lecture rend les mêmes rangs et le même hachage (tests `e12_1g_game_formats`, `nbody_codec_v2_tests`).
+
+**Codec `zonal-field` v1** (`crates/sim/src/forces_zonal/codec.rs`), encodé dans la section `nbody-ias15` (il n'a pas
+d'entrée propre dans `sections`). Le champ zonal **courant** est stocké et relu au bit près : J2 et J4 courants et leurs
+écarts, `R_ref`, GM, membres, pôle IAU. Le rayon d'application n'est pas écrit : il est recalculé par la fonction de
+construction, au même bit. La recomposition depuis `data/` au chargement (`recompose_zonal`) est supprimée.
+
+**Budget de rejeu (R29) : 25 × 10⁶ unités** (17 × 10⁶ en E1.1), `nbody_replay.rs`.
+- Les pas des sous-systèmes sont prélevés sur le budget. Corrige un blocage de plus de 10 s au chargement d'un `eps` de
+  sous-système à 10⁻¹⁰⁰.
+- Mesures : une partie réelle consomme au plus 1,78 × 10⁶ unités ; le refus d'un fichier hostile prend de 4,8 à 5,9 s
+  (poste de test peu chargé), sous la borne de 10 s du chien de garde de U4f.
+- Marge sur le pire bloc légitime : 3,0 à 15 corps, 1,6 à 26 corps, environ 1,0 à 36 corps.
+- **Compromis retenu par l'orchestrateur** : tenir la borne de 10 s plutôt que la marge de 2,5 d'E1.1. Refusée à tort :
+  une partie qui cumule 26 corps au global, un corps ajouté en orbite rasante de la Terre et une sauvegarde en fin de
+  bloc de 32 j. Piste pour lever la limite : enregistrer à une frontière de bloc (aucun rejeu).
+
+**Preuves.**
+- CA-142 : partie typique (jeu complet, 10 corps ajoutés, une édition, une dissolution) de 7,95 Mo, chargée en 0,12 s
+  (limite 32 Mo et 2 s, point 8 et EF-31b (3)).
+- CA-143 : fuzz de 600 s par format, 0 violation (`measurements/e12-1g/`). Scénario : 3 283 entrées, attente maximale du
+  présentateur 1,6 ms. Partie : 14 071 entrées, attente
+  maximale 23 ms ; chargement le plus long 6,72 s (refus hostile par épuisement du
+  budget). Le fuzz tourne au profil `test` (`opt-level = 3`, sans LTO), pas en `release`.

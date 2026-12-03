@@ -275,23 +275,45 @@ mod tests {
         assert!(message.contains("budget"), "{message}");
     }
 
-    /// N du jeu complet du produit (démo `--set full`, mesuré sur `data/saves/demo-meteor-moon.pandora-save` : 14 corps
-    /// massifs), pas du pire bloc légitime (lune rasante autour de la Terre, 19 500 pas par bloc de 32 j) et rejeu des
-    /// 10 000 masses-tests de ce jeu (783 400 unités, mesuré par `n3_...` ci-dessous ; 513 500 à 524 100 aux douze autres
-    /// dates de 8 j en 8 j jusqu'à +96 j).
-    const PRODUCT_MASSIVE_BODIES: usize = 14;
+    /// Scène d'E1.2 (lot 1g, R29). Corps massifs du global : 14 avec les sous-systèmes vivants (le produit au départ), 15 avec le
+    /// système Terre–Lune dissous (la lune rasante du pire bloc entre dans le système et le dissout), 26 quand tous le sont, 36
+    /// avec 10 corps ajoutés. Pire bloc légitime (lune rasante autour de la Terre, 19 500 pas par bloc de 32 j) et rejeu des
+    /// 10 000 masses-tests du jeu complet dans le même fichier : au plus 1 780 000 unités sur les quatre scènes mesurées par
+    /// `replay_tests::replay_units_measure` (systèmes vivants : 0,75 à 1,03 million ; un bloc de 26 corps : 1,36 à 1,78 ;
+    /// avec 10 corps ajoutés : 0,79 à 1,40), à treize dates de 8 j en 8 j jusqu'à +104 j.
+    const LIVE_SYSTEMS_GLOBAL_BODIES: usize = 14;
+    const ONE_SYSTEM_DISSOLVED_BODIES: usize = 15;
+    const PRODUCT_MASSIVE_BODIES: usize = 26;
     const WORST_LEGITIMATE_STEPS_PER_BLOCK: u64 = 19_500;
-    const FULL_SET_TEST_MASS_UNITS: u64 = 783_400;
+    const FULL_SET_TEST_MASS_UNITS: u64 = 1_780_000;
 
-    /// Un monde légitime n'est jamais refusé : au N du produit le budget laisse au moins 2,5 fois le pire bloc connu
-    /// (ses pas massifs, plus le rejeu des masses-tests du jeu complet dans le même fichier).
+    fn worst_block_units(massive_bodies: usize) -> u64 {
+        WORST_LEGITIMATE_STEPS_PER_BLOCK * replay_step_cost(massive_bodies)
+            + FULL_SET_TEST_MASS_UNITS
+    }
+
+    /// Un monde légitime n'est jamais refusé. Le budget (25 millions, borné par les 10 s de refus d'EF-31b) laisse au moins 2,5
+    /// fois le pire bloc quand un seul système est dissous (N = 15, le cas où la lune rasante existe), et 1,5 fois quand les 26 corps
+    /// sont dans le global, cas extrême. Avec 36 corps il tombe à environ 1 : la marge de 2,5 de l'étape E1.1 n'est plus tenable
+    /// avec la borne de 10 s (R29, rapport du lot 1g).
     #[test]
     fn n2_the_budget_keeps_a_margin_over_the_worst_legitimate_block() {
-        let worst_units = WORST_LEGITIMATE_STEPS_PER_BLOCK
-            * replay_step_cost(PRODUCT_MASSIVE_BODIES)
-            + FULL_SET_TEST_MASS_UNITS;
-        let margin = RESTORE_REPLAY_MAX_PAIR_EVALS as f64 / worst_units as f64;
-        assert!(margin >= 2.5, "{worst_units} unités, marge {margin}");
+        let margin = |n| RESTORE_REPLAY_MAX_PAIR_EVALS as f64 / worst_block_units(n) as f64;
+        assert!(
+            margin(LIVE_SYSTEMS_GLOBAL_BODIES) >= 2.5,
+            "14 corps : {}",
+            margin(LIVE_SYSTEMS_GLOBAL_BODIES)
+        );
+        assert!(
+            margin(ONE_SYSTEM_DISSOLVED_BODIES) >= 2.5,
+            "15 corps : {}",
+            margin(ONE_SYSTEM_DISSOLVED_BODIES)
+        );
+        assert!(
+            margin(PRODUCT_MASSIVE_BODIES) >= 1.5,
+            "26 corps : {}",
+            margin(PRODUCT_MASSIVE_BODIES)
+        );
     }
 
     /// Une tentative de sous-pas de masse-test coûte plus avec plus de corps massifs, et le budget en laisse d'autant
@@ -306,9 +328,10 @@ mod tests {
         assert_eq!(replay_substep_cost(14), 12 + 14 + 7);
     }
 
-    /// Partie de démo livrée (jeu complet, 14 corps massifs, 10 000 masses-tests) : son rejeu consomme au plus
-    /// [`FULL_SET_TEST_MASS_UNITS`] (la valeur mesurée du calibrage ; un changement de coût la dépasserait) et laisse la
-    /// marge de 2,5 sur le pire bloc légitime. Fichier généré hors git : sans lui, le test ne joue pas.
+    /// Partie de démo livrée (jeu complet, 14 corps massifs au global avec les sous-systèmes vivants, 10 000 masses-tests) : son
+    /// rejeu consomme au plus [`FULL_SET_TEST_MASS_UNITS`] (la valeur mesurée du calibrage ; un changement de coût la dépasserait).
+    /// Fichier généré hors git (régénéré au lot 3f) : sans lui, ou tant qu'il est celui d'E1.1 (refusé : `save-pre-moons`), le
+    /// test ne joue pas.
     #[test]
     fn n3_the_full_demo_replay_stays_inside_the_calibration() {
         use crate::region::RebuildContext;
@@ -322,16 +345,25 @@ mod tests {
         let snapshot =
             NBodySnapshot::<Ias15>::decode_ias15(&mut ByteReader::new(&file.sections[0]), &budget)
                 .expect("section de la partie de démo");
+        let root = pandora_data::locate_root(
+            Some(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")),
+            std::path::Path::new("."),
+        )
+        .expect("racine des données");
+        let ds = pandora_data::load(&root).expect("chargement");
         let ctx = RebuildContext {
             shards: 1,
             test_mass_categories: Vec::new(),
             oblate: Default::default(),
             local_ids: Vec::new(),
-            systems: None,
+            systems: crate::solar_systems::systems_context(&ds).expect("contexte"),
         };
         snapshot.instantiate_region(&ctx).expect("rejeu de la démo");
         let used = RESTORE_REPLAY_MAX_PAIR_EVALS - budget.remaining_units();
-        assert_eq!(snapshot.massive_template().len(), PRODUCT_MASSIVE_BODIES);
+        assert_eq!(
+            snapshot.massive_template().len(),
+            LIVE_SYSTEMS_GLOBAL_BODIES
+        );
         assert!(
             snapshot.test_masses.final_len() > 1_000,
             "jeu complet attendu : {} masses-tests",

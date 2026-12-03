@@ -323,11 +323,19 @@ fn refusals() -> Vec<Refusal> {
             None,
         ),
         (
-            "version 2",
+            "version 3",
             edited(&base_scenario(1.0), "d3-version", |d| {
-                d["version"] = 2.into()
+                d["version"] = 3.into()
             }),
             "scenario-unsupported-version",
+            None,
+        ),
+        (
+            "version 1 (E1.1, antérieure aux lunes)",
+            edited(&base_scenario(1.0), "d3-version-1", |d| {
+                d["version"] = 1.into()
+            }),
+            "scenario-pre-moons",
             None,
         ),
         (

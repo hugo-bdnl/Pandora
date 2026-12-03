@@ -12,7 +12,9 @@ use pandora_events::{EventEnvelope, EventKey, EventOrigin};
 use pandora_model::{DerivedInput, EventId, Object, Original, Provenance, Quantity};
 
 use super::header::{SaveEventKey, SaveHeader};
-use super::{MAX_SAVE_EVENTS, MAX_SAVE_OBJECTS, SAVE_FORMAT_ID, SAVE_VERSION, SaveError};
+use super::{
+    MAX_SAVE_EVENTS, MAX_SAVE_OBJECTS, SAVE_FORMAT_ID, SAVE_VERSION, SAVE_VERSION_E11, SaveError,
+};
 use crate::format::{
     MAX_DIGESTS, MAX_EVENTS, MAX_REGIONS, MAX_TEXT_CHARS, QUATERNION_NORM_TOLERANCE, ViewState,
 };
@@ -174,12 +176,15 @@ fn check_texts_and_counts(h: &SaveHeader) -> Result<(), SaveError> {
 }
 
 /// Version d'un fichier : 0 et les versions futures sont refusées ; une version plus ancienne passerait par les
-/// migrations successives, et une migration qui ne peut pas produire un état exact refuse avec `StateObsolete`. Aucune
-/// migration n'existe pour la version 1.
+/// migrations successives, et une migration qui ne peut pas produire un état exact refuse avec `StateObsolete`.
+/// L'étape « E1.1 vers E1.2 » (version 1) refuse toujours, avec `PreMoons` (D108) : la disposition d'état d'E1.1 ne porte ni
+/// lunes, ni sous-systèmes, ni champ zonal, et aucune migration exacte n'existe. Elle est jouée avant la lecture de l'en-tête
+/// JSON, dont les champs ont pu changer.
 pub(super) fn check_version(version: u32) -> Result<(), SaveError> {
     match version {
         0 => Err(SaveError::VersionUnsupported(0)),
         v if v > SAVE_VERSION => Err(SaveError::VersionUnsupported(v)),
+        SAVE_VERSION_E11 => Err(SaveError::PreMoons(SAVE_VERSION_E11)),
         v if v < SAVE_VERSION => Err(SaveError::StateObsolete(v)),
         _ => Ok(()),
     }

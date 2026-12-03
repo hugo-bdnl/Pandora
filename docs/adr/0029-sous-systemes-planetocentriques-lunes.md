@@ -416,8 +416,8 @@ après les passes 2 à 4 du lot : points D à J, commits `e380a9d` à `bfe1dc5`.
   propre s'indexe par ce rang (`SystemDef::model_for_ranks`), jamais par la position ; les indices locaux
   (`Local::Member`) sont recalés sur les positions restantes.
 - **Hachage D7 et codec.** `Live::ranks` n'y entre que s'il n'est pas l'identité : les octets d'un monde sans retrait sont
-  inchangés. Le hachage le prend système par système ; le codec écrit la section des rangs pour tous les systèmes vivants
-  dès que l'un d'eux n'a plus l'identité (point E).
+  inchangés. Le hachage le prend système par système. Le codec v2 (lot 1g) écrit les rangs de tous les systèmes vivants,
+  identité comprise : la lecture rend les mêmes rangs, donc le même hachage (point E).
 - Puis contrôle des déclencheurs à `t_e` (Amendement 5, point B). Un retrait ne fait que réduire `μ_S`, donc `R_H`.
 
 **B. Planète ou dernière lune retirée : repli journalisé.** Le système est replié en un bloc à `t_e`, **avant** le
@@ -453,12 +453,9 @@ Io) et CA-113 : voir modele-dynamique.md. Lève la limite 7 de l'Amendement 3 (p
   global). Tir au pôle : |implicite − 1| = 3,5 × 10⁻¹⁰, pour `TOL-78` (a) = 10⁻⁹.
 - **Contacts internes à un système** : livrés, voir point F. **Forme de la planète** : voir point H.
 
-**E. Format.** Le codec `nbody-ias15` reste en version 1. Il ajoute en fin de section des sous-systèmes une section
-facultative de rangs d'origine des membres vivants, écrite seulement si un système vivant a perdu une lune ; le décodeur
-la lit si des octets restent. La section de Roche encode un primaire membre sous la forme `bit 62 | système << 8 | membre`
-(point I) ; sans primaire membre, ses octets sont inchangés. **Le lot 1g doit versionner ces deux ajouts**, section des
-rangs et primaire membre de Roche (`crates/world/src/region/nbody_codec.rs`, en-tête), avec la nouvelle version de format
-du § 6.
+**E. Format.** *Remplacé au lot 1g* : codec `nbody-ias15` v2, voir l'[amendement du 2026-12-03 d'ADR-0027](0027-partie-instantanee-etat-complet.md#amendement-2026-12-03-lot-1g-de12--conteneur-v2-codec-nbody-ias15-v2-champ-zonal-stocké-budget-de-rejeu).
+Les rangs d'origine y sont écrits pour tous les systèmes vivants et le primaire de Roche y est un indice local typé (le
+bit 62 du lot 1f n'existe plus).
 
 **F. Contacts internes à un système (CA-113, EF-24)** (`a483088`, `52a3723`, `bc53fd1`).
 - **Détection** sur le polynôme d'un pas naturel du sous-système :
@@ -511,7 +508,7 @@ annexe au-delà de sa fin.
   et notifiée ; une lune peut être visée, avec la même loi de force qu'en production ; le contact d'un météore, massif ou
   non, sur Saturne a lieu à la surface réelle (au lieu de 64,5 s trop tôt au pôle) ; une lune peut tomber sur sa planète
   ou sur une autre lune (CA-113 complet).
-- **Plus difficile** : deux ajouts de codec hors version (rangs, primaire membre de Roche), à reprendre en 1g ; la lecture
+- **Plus difficile** : la lecture
   de la figure par rang et le remappage des `Local` (contacts, Roche) sont des invariants de plus à tenir dans le
   sous-système, le bloc et le bac à sable.
 - **Limites connues** :

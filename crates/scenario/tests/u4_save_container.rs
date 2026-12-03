@@ -4,7 +4,7 @@
 //! |---|---|
 //! | i1 `size_bounds_are_exact` | `MAX_SAVE_BYTES` accepté, `+ 1` refusé (`save-too-large`), par `read_save`, `parse_save` et `to_bytes` ; en-tête de 16 x 10^6 accepté, + 1 refusé |
 //! | i2 `sections_must_match_the_header` | longueur, ordre, octet de reste, SHA-256 faux, codec inconnu : `save-section` avec le bon `what` |
-//! | i3 `unknown_fields_signature_and_versions_are_refused` | champ inconnu, signature fausse, version 2, version 0 |
+//! | i3 `unknown_fields_signature_and_versions_are_refused` | champ inconnu, signature fausse, version 1 (avant les lunes), version 3, version 0 |
 //! | i4 `writing_is_atomic_and_refuses_non_finite` | cible intacte quand l'écriture échoue ; nombre non fini refusé |
 //! | i5 `every_prefix_of_a_valid_file_is_refused_without_panic` | tous les préfixes d'un petit fichier valide |
 //! | i6 `a_file_round_trips_and_resaves_byte_for_byte` | lire puis réécrire : mêmes octets ; `f64` limites exacts |
@@ -251,7 +251,7 @@ fn a_valid_file_parses_to_what_was_written() {
     let file = sample();
     let bytes = to_bytes(&file).expect("écriture");
     assert_eq!(&bytes[..8], b"PNDRSAVE");
-    assert_eq!(bytes[8..12], 1_u32.to_le_bytes());
+    assert_eq!(bytes[8..12], SAVE_VERSION.to_le_bytes());
     assert_eq!(parse_save(&bytes).expect("lecture"), file);
 }
 
@@ -296,7 +296,7 @@ fn size_bounds_are_exact() {
         (MAX_SAVE_HEADER_BYTES as usize + 1, "save-too-large"),
     ] {
         let mut bytes = b"PNDRSAVE".to_vec();
-        bytes.extend_from_slice(&1_u32.to_le_bytes());
+        bytes.extend_from_slice(&SAVE_VERSION.to_le_bytes());
         bytes.extend_from_slice(&(padded_len as u32).to_le_bytes());
         bytes.extend_from_slice(&json);
         bytes.resize(16 + padded_len, b' ');
@@ -415,7 +415,8 @@ fn unknown_fields_signature_and_versions_are_refused() {
     }
     // Versions.
     for (version, expected) in [
-        (2, Err(SaveError::VersionUnsupported(2))),
+        (1, Err(SaveError::PreMoons(1))),
+        (3, Err(SaveError::VersionUnsupported(3))),
         (0, Err(SaveError::VersionUnsupported(0))),
         (u32::MAX, Err(SaveError::VersionUnsupported(u32::MAX))),
     ] {
@@ -426,7 +427,7 @@ fn unknown_fields_signature_and_versions_are_refused() {
             "conteneur v{version}"
         );
     }
-    for version in [2, 0] {
+    for version in [3, 0] {
         let bytes = mutated(|h| h["version"] = json!(version));
         assert_eq!(
             parse_save(&bytes).map(|_| ()),
@@ -442,10 +443,10 @@ fn unknown_fields_signature_and_versions_are_refused() {
     );
     // Un `write` d'une autre version est refusé.
     let mut other = file;
-    other.header.version = 2;
+    other.header.version = 3;
     assert_eq!(
         to_bytes(&other).map(|_| ()),
-        Err(SaveError::VersionUnsupported(2))
+        Err(SaveError::VersionUnsupported(3))
     );
 }
 

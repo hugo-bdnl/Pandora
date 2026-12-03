@@ -1,0 +1,94 @@
+{
+  "format": "pandora-scenario",
+  "version": 1,
+  "app_version": "0.0.0",
+  "build_id": "",
+  "t0_tdb_s": 820497600.0,
+  "present_tdb_s": 820497600.0,
+  "data_digests": [
+    {
+      "path": "data/sources.json",
+      "sha256": "83c67c30ec25503711dcad0633fc30508b1fe01f825225c3f0e2475de0bb00fd"
+    },
+    {
+      "path": "data/bodies/bodies.json",
+      "sha256": "f60152da9034fdd5b2b1e4c0f50702d93a09ede7dac33b6e4e56536252539285"
+    },
+    {
+      "path": "data/ephemeris/2026.json",
+      "sha256": "388adf3be54a6999206e0c618598ae1b55291183056947bb0a16bc45b549e554"
+    },
+    {
+      "path": "data/testmasses/full/index.json",
+      "sha256": "7078f396746a549d0f72ad6fcb655c11f4ff2ec4bec25ac0462c509ac49aa619"
+    },
+    {
+      "path": "data/testmasses/full/2026.bin",
+      "sha256": "0624e7bfeb6eb0730c6b36d36573d12e5d2a5e894596056952b1a0104b33968e"
+    },
+    {
+      "path": "data/ephemeris/2025.json",
+      "sha256": "d6d1048731d138db1f118dc935ec541fb6a2df6731a8f9b242b0481bd290fecb"
+    }
+  ],
+  "test_mass_set": "full",
+  "universe_seed": 0,
+  "generators": [],
+  "settings": {
+    "solar_1pn": true,
+    "warp_s_per_s": 1.0,
+    "paused": true
+  },
+  "regions": [
+    {
+      "id": 0,
+      "name": "solar-system",
+      "origin": {
+        "cell": [
+          12693044,
+          202700721,
+          112615089
+        ],
+        "offset_m": [
+          530127609856.0,
+          301921173504.0,
+          181470887936.0
+        ]
+      },
+      "fidelity": "NBody",
+      "primary": 0
+    }
+  ],
+  "events": [
+    {
+      "id": 0,
+      "seq": 0,
+      "epoch_tdb_s": 821361600.0,
+      "kind": "spawn-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "kind": "meteor",
+        "mass_kg": 12566370.614359172,
+        "name": "Demo meteor",
+        "object": 4294967296,
+        "radius_m": 10.0,
+        "region": 0,
+        "trajectory": {
+          "arrival_direction": [
+            0.3,
+            -0.5,
+            0.8
+          ],
+          "azimuth_rad": 1.0,
+          "frame": "aimed",
+          "impact_epoch_tdb_s": 822225600.0,
+          "impact_parameter": 0.7071,
+          "impact_speed_m_per_s": 20000.0,
+          "target": 4
+        }
+      }
+    }
+  ],
+  "view": null
+}

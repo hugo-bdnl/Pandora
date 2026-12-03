@@ -10,7 +10,11 @@ use serde::{Deserialize, Serialize};
 use crate::digest_hex;
 
 pub const FORMAT_ID: &str = "pandora-scenario";
-pub const CURRENT_VERSION: u32 = 1;
+/// Version du format : 2 en E1.2 (lunes, ADR-0014 amendement D108), 1 en E1.1. La version 1 est refusée par
+/// [`crate::ImportError::PreMoons`] (aucune migration).
+pub const CURRENT_VERSION: u32 = 2;
+/// Dernière version du format d'E1.1 : refusée comme « antérieure aux lunes » (D108).
+pub const E11_VERSION: u32 = 1;
 /// EF-32 « 5 Mo » = 5 x 10^6 octets.
 pub const MAX_BYTES: u64 = 5_000_000;
 /// Événements par fichier : à environ 500 octets par enveloppe, cela remplit `MAX_BYTES` (plan P8 § 2.4).

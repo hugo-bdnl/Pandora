@@ -17,7 +17,7 @@ Format : skill `writing-adr`. Un ADR accepté n'est jamais réécrit ; il est re
 | [0011](0011-modele-objets-extensible.md) | Modèle d'objets extensible : catégories enregistrées, grandeurs typées, magasin immuable (ENF-25) | Accepté |
 | [0012](0012-provenance-par-grandeur.md) | Provenance portée par chaque grandeur et chaque objet, sources dans une table (ENF-24), précisé par ADR-0020 | Accepté |
 | [0013](0013-regions-niveaux-fidelite.md) | Niveaux de fidélité : régions indépendantes, un propagateur par région (ENF-22) | Accepté ; amendée (ADR-0029) |
-| [0014](0014-format-scenario-json-versionne.md) | Format de scénario : JSON versionné, types serde stricts, validation à la frontière (EF-31, EF-32) | Accepté ; amendée (ADR-0029) |
+| [0014](0014-format-scenario-json-versionne.md) | Format de scénario : JSON versionné, types serde stricts, validation à la frontière (EF-31, EF-32) | Accepté ; amendée (ADR-0029 ; lot 1g, 2026-12-03) |
 | [0015](0015-politique-snapshots-natif.md) | Politique de snapshots du moteur natif : cache borné à 512 Mio (EF-08, ENF-04), précisé par ADR-0021 | Accepté ; amendée (ADR-0029) |
 | [0016](0016-i18n-fluent.md) | Internationalisation : Project Fluent (`fluent-bundle`), ressources intégrées (EF-33) | Accepté |
 | [0017](0017-scenarios-mesure-binaire-lab.md) | Scénarios de mesure dans un binaire séparé `pandora-lab` (P-4) ; profilage Tracy hors du build livré | Accepté |
@@ -30,6 +30,6 @@ Format : skill `writing-adr`. Un ADR accepté n'est jamais réécrit ; il est re
 | [0024](0024-provenance-grandeur-recalculee-par-evenement.md) | Provenance d'une grandeur recalculée par une loi lors d'un événement : `Modified { rule }` posé par le noyau (précise ADR-0012) | Accepté |
 | [0025](0025-catalogue-etoiles-binaire-versionne.md) | Catalogue d'étoiles en binaire versionné, généré par `tools/data/` (EF-43, lot R3) | Accepté |
 | [0026](0026-cible-hdr-rgba32float.md) | Cible HDR en `Rgba32Float` : Soleil et étoiles de G ≤ 10 dans la même image (lot R3) | Accepté |
-| [0027](0027-partie-instantanee-etat-complet.md) | Partie instantanée : état complet du monde à l'instant de la sauvegarde, reprise bit-identique (EF-31b, D82 ; complète ADR-0014, précise ADR-0021 règle 5) | Accepté ; amendée (ADR-0029) |
+| [0027](0027-partie-instantanee-etat-complet.md) | Partie instantanée : état complet du monde à l'instant de la sauvegarde, reprise bit-identique (EF-31b, D82 ; complète ADR-0014, précise ADR-0021 règle 5) | Accepté ; amendée (ADR-0029 ; lot 1g, 2026-12-03) |
 | [0028](0028-vue-publication-hors-verrou-monde.md) | Vue de publication immuable : le fil de rendu lit les positions sans le verrou du monde, plan de lecture par vue (D94, CA-84) | Accepté ; amendée (ADR-0029) |
 | [0029](0029-sous-systemes-planetocentriques-lunes.md) | Lunes d'E1.2 en sous-systèmes planétocentriques forcés par l'intégration globale, repli par dissolution du système (D100 ; précise ADR-0009, 0013, 0015, 0021, 0022, 0023, 0028) | Accepté sous condition de B0 (D109) |

@@ -155,7 +155,7 @@ impl World {
                 .filter(|c| c.dynamics_role() == DynamicsRole::TestMass)
                 .map(|c| c.id())
                 .collect(),
-            oblate: Arc::clone(&self.oblate),
+            oblate: Arc::default(),
             local_ids: Vec::new(),
             systems: self.systems.clone(),
         }

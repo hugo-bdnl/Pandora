@@ -581,7 +581,8 @@ fn slots_of(
     build: &SolarBuild<'_>,
 ) -> Result<Restored, WorldError> {
     let h = &file.header;
-    // Corps aplatis du jeu de données : le fichier ne porte pas le champ zonal (formats : lot 1g), il est recomposé.
+    // Corps aplatis du jeu de données : pour `zonal_constants` seulement (valeurs sourcées). Le champ zonal courant de chaque
+    // région vient du fichier (codec `nbody-ias15` version 2, lot 1g), non de ces constantes.
     let oblate = Arc::new(pandora_data::oblate::oblate_bodies(build.ds).map_err(WorldError::Data)?);
     let systems = crate::solar_systems::systems_context(build.ds)?;
     let ctx = RebuildContext {

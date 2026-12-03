@@ -43,9 +43,12 @@ use pandora_world::{GameMeta, World, WorldError};
 /// Délai de refus exigé (ADR-0027, EF-31b).
 const REFUSAL_LIMIT: Duration = Duration::from_secs(10);
 
-/// `epsilon` de l'intégrateur massif de la région de `n3a` : celui où le rejeu de la partie de référence consomme
-/// environ 60 % du budget (le pas croît comme `eps^(1/7)` : voir le calibrage de `nbody_replay.rs`).
-const EPS_SIXTY_PERCENT: f64 = 1.0e-31;
+/// `epsilon` de l'intégrateur massif de la région de `n3a` : celui où le rejeu de la partie de référence (14 corps massifs au
+/// global, comme le produit à systèmes vivants) consomme environ 60 % du budget. Lot 1g (R29, budget de 25 millions d'unités
+/// au lieu de 17) : 1e-31 ne donne plus que 41 % ou moins (trois régions tenaient dans le budget) ; 3e-34 donne de 13 à 19 millions
+/// d'unités (52 à 76 % ; bornes déduites des refus : une région tient, trois dépassent 25 millions, la consommation croît comme
+/// `eps^(-1/7)`, voir le calibrage de `nbody_replay.rs`).
+const EPS_SIXTY_PERCENT: f64 = 3.0e-34;
 fn game_meta() -> GameMeta {
     GameMeta {
         app_version: "0.0.0-test".to_owned(),
@@ -85,9 +88,15 @@ fn set_section(file: &mut SaveFile, k: usize, bytes: Vec<u8>) {
 /// Charge `file` sur un fil : `Some(message)` du refus, `None` si la partie est acceptée ; panique si l'appel ne rend pas
 /// la main en [`REFUSAL_LIMIT`] (le fil abandonné s'arrête avec le processus de test).
 fn refusal_in_time(file: SaveFile, what: &'static str) -> Option<String> {
+    refusal_in_time_on(Env::load, file, what)
+}
+
+/// Comme [`refusal_in_time`], sur la scène que construit `scene` : celle dont le fichier est tiré (le champ zonal du fichier est
+/// confronté à la scène chargée, revue du lot 1g, m1).
+fn refusal_in_time_on(scene: fn() -> Env, file: SaveFile, what: &'static str) -> Option<String> {
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
-        let env = Env::load();
+        let env = scene();
         let outcome = load(&env, &file).err().map(|e| format!("{e:?}"));
         let _ = tx.send(outcome);
     });
@@ -146,7 +155,8 @@ fn n3a_three_regions_at_sixty_percent_each_are_refused_fast() {
     let single = file_of_identical_regions(&good, 1, EPS_SIXTY_PERCENT);
     load(&env, &single).expect("une région à 60 % du budget : acceptée");
     let three = file_of_identical_regions(&good, 3, EPS_SIXTY_PERCENT);
-    let message = refusal_in_time(three, "3 régions à 60 %").expect("refus attendu");
+    let message =
+        refusal_in_time_on(Env::load_e11, three, "3 régions à 60 %").expect("refus attendu");
     assert!(message.contains("budget"), "{message}");
 }
 
@@ -495,5 +505,31 @@ fn n3d_the_legitimate_sixteen_day_block_variant_is_accepted() {
     assert!(
         loaded.to_game(&game_meta()).is_ok(),
         "la partie chargée se réenregistre"
+    );
+}
+
+/// Mesure manuelle (CA-143, lot 1g) : charge seule l'entrée de partie la plus lente d'une campagne de fuzz
+/// (`PANDORA_FUZZ_REPLAY_INPUT`) directement par `World::from_game` et écrit le refus complet et la durée.
+#[test]
+#[ignore = "mesure manuelle : PANDORA_FUZZ_REPLAY_INPUT=<fichier>"]
+fn n9_the_slowest_fuzz_input_loaded_alone() {
+    let Some(path) = std::env::var_os("PANDORA_FUZZ_REPLAY_INPUT") else {
+        eprintln!("PANDORA_FUZZ_REPLAY_INPUT absente : rien à charger");
+        return;
+    };
+    let file = match save::read_save(std::path::Path::new(&path)) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("SLOWEST lecture : {e:?}");
+            return;
+        }
+    };
+    let env = Env::load();
+    let begin = std::time::Instant::now();
+    let outcome = load(&env, &file);
+    eprintln!(
+        "SLOWEST {:.1} ms : {:?}",
+        begin.elapsed().as_secs_f64() * 1000.0,
+        outcome.err()
     );
 }
