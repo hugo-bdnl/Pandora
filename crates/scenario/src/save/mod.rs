@@ -22,7 +22,12 @@ pub use header::{
 };
 
 pub const SAVE_FORMAT_ID: &str = "pandora-save";
-pub const SAVE_VERSION: u32 = 1;
+/// Version du conteneur : 2 en E1.2 (lunes, ADR-0029 point 6 ; ADR-0027 amendement D108), 1 en E1.1. La version 1 est refusée
+/// par [`SaveError::PreMoons`] (aucune migration) ; la section `nbody-ias15` est en version 2 (champ zonal, rangs des
+/// membres, primaire de Roche typé : lot 1g).
+pub const SAVE_VERSION: u32 = 2;
+/// Dernière version du conteneur d'E1.1 : refusée comme « antérieure aux lunes » (D108).
+pub const SAVE_VERSION_E11: u32 = 1;
 /// Taille maximale d'un fichier de partie : 32 x 10^6 octets (ADR-0027 points 7 et 8), et non les 5 Mo d'EF-32.
 pub const MAX_SAVE_BYTES: u64 = 32_000_000;
 /// Taille maximale de l'en-tête JSON : 16 x 10^6 octets.

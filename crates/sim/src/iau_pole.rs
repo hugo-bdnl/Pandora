@@ -33,11 +33,12 @@ pub struct PoleAngle {
 /// Modèle de pôle IAU : polynômes de `alpha0` et `delta0` et termes périodiques `(indice d'angle, amplitude en degrés)`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct IauPole {
-    alpha0_deg: [f64; 3],
-    delta0_deg: [f64; 3],
-    angles: Vec<PoleAngle>,
-    alpha_sin_terms_deg: Vec<(usize, f64)>,
-    delta_cos_terms_deg: Vec<(usize, f64)>,
+    // `pub(crate)` : lus et reconstruits par le codec de fichier du champ zonal (`forces_zonal/codec.rs`, lot 1g).
+    pub(crate) alpha0_deg: [f64; 3],
+    pub(crate) delta0_deg: [f64; 3],
+    pub(crate) angles: Vec<PoleAngle>,
+    pub(crate) alpha_sin_terms_deg: Vec<(usize, f64)>,
+    pub(crate) delta_cos_terms_deg: Vec<(usize, f64)>,
 }
 
 impl IauPole {

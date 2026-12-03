@@ -61,6 +61,9 @@ mod codec;
 #[cfg(test)]
 #[path = "nbody_codec_tests.rs"]
 mod codec_tests;
+#[cfg(test)]
+#[path = "nbody_codec_v2_tests.rs"]
+mod codec_v2_tests;
 #[path = "nbody_contacts.rs"]
 mod contacts;
 #[path = "nbody_hierarchy.rs"]
@@ -76,6 +79,9 @@ mod massive;
 mod member_edit;
 #[path = "nbody_replay.rs"]
 mod replay;
+#[cfg(test)]
+#[path = "nbody_replay_tests.rs"]
+mod replay_tests;
 #[path = "nbody_snapshot.rs"]
 mod snapshot;
 #[path = "nbody_subsystems.rs"]
@@ -851,8 +857,9 @@ where
         self.check_snapshot(snapshot)?;
         // Le champ d'abord (E3) : l'anneau et les tampons prennent la taille du snapshot, puis `restore` y remet les
         // états. `check_snapshot` a validé le champ : `set_field` ne peut pas échouer ici.
-        // Un snapshot décodé d'un fichier ne porte pas son champ zonal : celui de la région (posé à l'instanciation) reste.
-        let zonal = snapshot.zonal.clone().or_else(|| self.massive.zonal());
+        // Le champ zonal est celui du snapshot, en mémoire comme décodé d'un fichier (codec version 2, lot 1g) : jamais un repli
+        // sur celui de la région.
+        let zonal = snapshot.zonal.clone();
         // Sous-systèmes d'abord : la règle P-B du champ vient de leurs orbites (celles du snapshot).
         self.restore_subsystems(snapshot.systems.as_ref(), snapshot.field.primary)?;
         self.refresh_shapes()?;
@@ -937,7 +944,7 @@ where
     }
 
     fn hash_into(&self, h: &mut sha2::Sha256) {
-        sha2::Digest::update(h, b"pandora-nbody/2");
+        sha2::Digest::update(h, b"pandora-nbody/3");
         hash_f64(h, self.time_tdb_s);
         // Champ massif (validation.md « Déterminisme », écart E4) : une table du propagateur désynchronisée du magasin
         // ou du gabarit ne doit pas passer inaperçue.
@@ -954,6 +961,17 @@ where
         for b in &self.massive_template {
             hash_f64(h, b.gm_m3_per_s2);
             hash_f64(h, b.radius_m);
+        }
+        // Champ zonal (revue du lot 1g, m2) : constantes et pôles tels que l'intégrateur les porte, via le codec du champ (tous les
+        // `f64` en bits). Deux mondes qui ne diffèrent que par J2 ne doivent pas avoir le même hachage.
+        match self.massive.zonal() {
+            Some(z) => {
+                let mut bytes = Vec::new();
+                pandora_sim::codec::StateCodec::encode(&*z, &mut bytes);
+                hash_u64(h, bytes.len() as u64);
+                sha2::Digest::update(h, &bytes);
+            }
+            None => hash_u64(h, u64::MAX),
         }
         hash_u64(h, self.locals.len() as u64);
         for local in 0..self.locals.len() {

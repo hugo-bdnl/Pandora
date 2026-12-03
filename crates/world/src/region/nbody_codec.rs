@@ -1,7 +1,9 @@
 //! Codec de `NBodySnapshot<Ias15>` (ADR-0027 point 3, A-43, lot U4j). Écriture explicite, sans `serde` ; les états de
 //! l'intégrateur et des masses-tests sont ceux des codecs de `pandora-sim` ([`pandora_sim::codec`]).
 //!
-//! Disposition ("nbody-ias15", VERSION 1), dans cet ordre :
+//! Disposition ("nbody-ias15", VERSION 2, lot 1g d'E1.2), dans cet ordre. Aucune section facultative : chaque champ est écrit à
+//! chaque fois, une section tronquée ou allongée est refusée. La version 1 (E1.1 et lots 1a à 1f) n'est pas lue : elle n'est
+//! pas dans `KNOWN_CODECS`, donc refusée par `save-section` (`codec`), et le conteneur d'E1.1 l'est déjà par `save-pre-moons`.
 //! 1. `time_tdb_s` (`f64`) : instant de la région à la prise du snapshot ;
 //! 2. `Ias15Config` de l'intégrateur, `Ias15Snapshot` du massif, `TestMassSnapshot`, `StepParams`, `TestMassField`,
 //!    `ForceModel` (chacun comme son codec) ;
@@ -9,25 +11,26 @@
 //!    (3 `f64` chacun) ;
 //! 4. `shared_level_max`, `retained_spans` (2 `u64`) ;
 //! 5. indices locaux : effectif (`u64`), puis pour chacun une étiquette `u64` (0 massif, 1 masse-test) et un indice `u64` ;
-//! 6. entrées de Roche à rendre : effectif (`u64`), puis pour chacune `t_tdb_s` (`f64`), `primary` (`u64`), un indice local
-//!    (étiquette et indice, comme au 5). `primary` est un indice massif ; lot 1f (passe 3), un membre de sous-système (la limite
-//!    d'une lune ou d'une planète) s'écrit `MEMBER_PRIMARY_FLAG | (système << 8) | membre` : les octets d'une entrée à primaire
-//!    massif sont inchangés ;
-//! 7. facultatif (lot 1d, ADR-0029) : sous-systèmes vivants (rang, barycentre, orbites P-B, `Ias15Snapshot`), dissous (rang,
-//!    indices massifs). Absent sans sous-système : les octets sont ceux de la version 1.
-//!    Lot 1f : si un système vivant a perdu une lune (EF-20), les rangs d'origine de ses membres suivent la liste des dissous
-//!    (effectif, rangs, pour chaque système vivant). Absents sinon : octets inchangés. Cette section est à reprendre par la
-//!    version de format du lot 1g.
+//! 6. entrées de Roche à rendre : effectif (`u64`), puis pour chacune `t_tdb_s` (`f64`), `primary` et `secondary`, deux
+//!    indices locaux (étiquette et indice, comme au 5). `primary` est un corps massif ou un membre de sous-système (la limite
+//!    d'une lune ou d'une planète, lot 1f) ; une masse-test n'est jamais primaire (R-1) et est refusée ;
+//! 7. champ zonal (lot 1g) : un booléen, puis si 1 le [`ZonalField`] (codec `zonal-field`) : le J2, le J4 et le reste des
+//!    constantes COURANTS des corps aplatis, au bit près, et non recomposés de `data/` au chargement ;
+//! 8. sous-systèmes (lot 1d, ADR-0029) : un booléen, puis si 1 les sous-systèmes vivants (rang, barycentre, orbites P-B, rangs
+//!    d'origine de leurs membres : effectif puis rangs, `Ias15Snapshot`), puis les dissous (rang, indices massifs, rangs).
+//!    Les rangs d'origine (lot 1f, EF-20) sont écrits pour TOUS les systèmes vivants, identité comprise. Le hachage D7 ne les
+//!    prend que système par système et seulement hors identité (il garde les octets d'avant le retrait d'une lune) : cela ne
+//!    se voit pas, la lecture rend les mêmes rangs, donc le même hachage.
 //!
 //! Le décodage contrôle la cohérence de ce que `restore` indexerait sans le vérifier : permutations des indices locaux,
 //! nombre de corps massifs de l'état, du gabarit et du champ, indices de corps cités par les masses-tests et les entrées.
 
 use std::sync::Arc;
 
-use pandora_sim::codec::{ByteReader, StateCodec, put_f64, put_f64s, put_u64, put_usize};
+use pandora_sim::codec::{ByteReader, StateCodec, put_bool, put_f64, put_f64s, put_u64, put_usize};
 use pandora_sim::{
     BodyState, ForceModel, Ias15, Ias15Config, Ias15Snapshot, SimError, StepParams, TestMassField,
-    TestMassSnapshot,
+    TestMassSnapshot, ZonalField,
 };
 
 use pandora_sim::subsystem::SubsystemSnapshot;
@@ -39,45 +42,28 @@ use super::tidal::PendingEntry;
 use super::{LOCAL_MASSIVE_THREADS, Local, ReplayBudget};
 
 pub(crate) const CODEC: &str = "nbody-ias15";
-pub(crate) const VERSION: u32 = 1;
+pub(crate) const VERSION: u32 = 2;
 
 /// Borne de santé (en plus de celle des octets restants) : la valeur de production est 3.
 const MAX_RETAINED_SPANS: usize = 1024;
 
 const LOCAL_BYTES: usize = 16;
 const BODY_BYTES: usize = 8 * 8;
-const ENTRY_BYTES: usize = 8 + 8 + LOCAL_BYTES;
-/// Bit 62 de `primary` : l'entrée de Roche a pour primaire un membre de sous-système (`système << 8 | membre`), pas un corps massif.
-const MEMBER_PRIMARY_FLAG: u64 = 1 << 62;
+const ENTRY_BYTES: usize = 8 + 2 * LOCAL_BYTES;
 
+/// Le primaire d'une entrée de Roche est un indice local comme un autre (version 2). Une masse-test n'est jamais primaire (R-1) :
+/// état impossible, écrit tel quel et refusé par [`get_primary`].
 fn put_primary(out: &mut Vec<u8>, l: Local) {
-    match l {
-        Local::Massive(i) => put_usize(out, i),
-        Local::Member { system, member } => {
-            put_u64(out, MEMBER_PRIMARY_FLAG | (((system << 8) | member) as u64));
-        }
-        // Une masse-test n'est jamais primaire (R-1) : état impossible, écrit comme un indice invalide que le décodeur refuse.
-        Local::TestMass(i) => put_u64(out, MEMBER_PRIMARY_FLAG | (1 << 61) | i as u64),
-    }
+    put_local(out, l);
 }
 
 fn get_primary(r: &mut ByteReader<'_>) -> Result<Local, SimError> {
-    let raw = r.u64("entrée.primary")?;
-    if raw & MEMBER_PRIMARY_FLAG == 0 {
-        let index =
-            usize::try_from(raw).map_err(|_| invalid("entrée.primary : indice trop grand"))?;
-        return Ok(Local::Massive(index));
+    match get_local(r)? {
+        Local::TestMass(_) => Err(invalid(
+            "entrée.primary : une masse-test n'est jamais primaire",
+        )),
+        other => Ok(other),
     }
-    let packed = raw & !MEMBER_PRIMARY_FLAG;
-    let index =
-        usize::try_from(packed).map_err(|_| invalid("entrée.primary : indice trop grand"))?;
-    if packed >> 40 != 0 || (index & 0xff) >= 8 {
-        return Err(invalid("entrée.primary : membre invalide"));
-    }
-    Ok(Local::Member {
-        system: index >> 8,
-        member: index & 0xff,
-    })
 }
 
 fn invalid(what: impl Into<String>) -> SimError {
@@ -129,8 +115,11 @@ fn decode_systems(r: &mut ByteReader<'_>) -> Result<SubsystemsSnapshot, SimError
                     })
                 })
                 .collect::<Result<Vec<_>, SimError>>()?;
+            let n_ranks = r.count(8, "rangs d'origine des membres")?;
+            let ranks = (0..n_ranks)
+                .map(|_| r.index("rang d'origine"))
+                .collect::<Result<Vec<_>, _>>()?;
             let state = SubsystemSnapshot::from_ias15_snapshot(&Ias15Snapshot::decode(r)?)?;
-            let ranks = (0..state.members()).collect();
             Ok(LiveSnapshot {
                 system,
                 barycentre,
@@ -140,7 +129,6 @@ fn decode_systems(r: &mut ByteReader<'_>) -> Result<SubsystemsSnapshot, SimError
             })
         })
         .collect::<Result<Vec<_>, SimError>>()?;
-    let mut live = live;
     let n_dissolved = r.count(16, "systèmes dissous")?;
     let dissolved = (0..n_dissolved)
         .map(|_| {
@@ -159,16 +147,6 @@ fn decode_systems(r: &mut ByteReader<'_>) -> Result<SubsystemsSnapshot, SimError
             })
         })
         .collect::<Result<Vec<_>, SimError>>()?;
-    // Rangs d'origine des membres des systèmes vivants (lot 1f) : section facultative, écrite seulement si une lune a été retirée
-    // d'un système vivant ; absente, chaque système a ses membres dans l'ordre des données (octets de la version 1 inchangés).
-    if r.remaining() > 0 {
-        for l in &mut live {
-            let n = r.count(8, "rangs d'origine des membres")?;
-            l.ranks = (0..n)
-                .map(|_| r.index("rang d'origine"))
-                .collect::<Result<Vec<_>, _>>()?;
-        }
-    }
     Ok(SubsystemsSnapshot { live, dissolved })
 }
 
@@ -213,7 +191,13 @@ impl NBodySnapshot<Ias15> {
             put_primary(out, e.primary);
             put_local(out, e.secondary);
         }
-        // Section des sous-systèmes (lot 1d, ADR-0029) : absente sans sous-système, donc octets de la version 1 inchangés.
+        // Champ zonal courant (lot 1g) : un booléen, puis le champ.
+        put_bool(out, self.zonal.is_some());
+        if let Some(z) = &self.zonal {
+            z.encode(out);
+        }
+        // Sous-systèmes (lot 1d, ADR-0029) : un booléen, puis la section.
+        put_bool(out, self.systems.is_some());
         if let Some(s) = &self.systems {
             put_usize(out, s.live.len());
             for l in &s.live {
@@ -224,6 +208,11 @@ impl NBodySnapshot<Ias15> {
                     put_f64s(out, &[o.a_m, o.eccentricity]);
                     put_u64(out, o.period_s.to_bits());
                     put_f64(out, o.radius_m);
+                }
+                // Rangs d'origine des membres vivants (lot 1f), toujours écrits (lot 1g).
+                put_usize(out, l.ranks.len());
+                for r in &l.ranks {
+                    put_usize(out, *r);
                 }
                 l.state.to_ias15_snapshot().encode(out);
             }
@@ -237,18 +226,6 @@ impl NBodySnapshot<Ias15> {
                 // Rang d'origine de chaque membre (un membre retiré laisse un trou : revue du lot 1d, M2).
                 for r in &d.ranks {
                     put_usize(out, *r);
-                }
-            }
-            // Rangs d'origine des membres vivants : seulement si l'un des systèmes n'a plus tous ses membres (lot 1f).
-            if s.live
-                .iter()
-                .any(|l| l.ranks.iter().copied().ne(0..l.ranks.len()))
-            {
-                for l in &s.live {
-                    put_usize(out, l.ranks.len());
-                    for r in &l.ranks {
-                        put_usize(out, *r);
-                    }
                 }
             }
         }
@@ -299,7 +276,12 @@ impl NBodySnapshot<Ias15> {
                 })
             })
             .collect::<Result<Vec<_>, SimError>>()?;
-        let systems = if r.remaining() > 0 {
+        let zonal = if r.bool("champ zonal présent")? {
+            Some(Arc::new(ZonalField::decode(r)?))
+        } else {
+            None
+        };
+        let systems = if r.bool("sous-systèmes présents")? {
             Some(decode_systems(r)?)
         } else {
             None
@@ -314,7 +296,7 @@ impl NBodySnapshot<Ias15> {
             forces,
             massive_template,
             integrator,
-            zonal: None,
+            zonal,
             systems,
             shared_level_max,
             retained_spans,
@@ -365,6 +347,9 @@ impl NBodySnapshot<Ias15> {
         {
             return Err(invalid("nombre de corps massifs incohérent"));
         }
+        if let Some(z) = &self.zonal {
+            z.validate_for(m)?;
+        }
         // Les contacts avec les membres citent des corps virtuels (indice >= m) : au plus un par membre vivant.
         let virtual_members = self
             .systems
@@ -408,12 +393,12 @@ mod primary_tests {
         get_primary(&mut ByteReader::new(&out))
     }
 
-    /// Un primaire massif s'écrit comme avant le lot 1f (un `u64` nu) ; un membre porte le bit 62.
+    /// Version 2 : un primaire s'écrit comme un indice local (étiquette puis indice), massif ou membre, sans bit 62.
     #[test]
-    fn a_member_primary_round_trips_and_a_massive_one_keeps_its_bytes() {
+    fn a_member_primary_round_trips_and_a_massive_one_is_a_typed_local() {
         let mut out = Vec::new();
         put_primary(&mut out, Local::Massive(7));
-        assert_eq!(out, 7_u64.to_le_bytes());
+        assert_eq!(out, [0_u64.to_le_bytes(), 7_u64.to_le_bytes()].concat());
         assert_eq!(round_trip(Local::Massive(7)).unwrap(), Local::Massive(7));
         let member = Local::Member {
             system: 3,

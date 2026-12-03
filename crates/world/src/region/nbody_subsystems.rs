@@ -550,9 +550,9 @@ impl<I: Integrator> NBodyRegion<I> {
     /// inférieur à la durée du pas), manqué sinon.
     pub(super) fn cover_subsystems_naturally(&mut self) -> Result<(), WorldError> {
         while let Some(t_c) = self.pending_contact_time() {
-            self.with_tide(|subs, tide| subs.set.advance_covering(tide, t_c))
-                .transpose()
-                .map_err(sim)?;
+            self.advance_subsystems_with(|set, tide, max_steps| {
+                set.advance_covering_limited(tide, t_c, max_steps)
+            })?;
             self.sync_member_rings()?;
             // Les entrées de Roche des pas pris ici : la reprise de la résolution vide celles du sous-système (`restore_resume_at`)
             // et `push_tidal` jette celles d'avant l'instant de coupe ; relevées maintenant, elles survivent (sans doublon : le
@@ -625,10 +625,62 @@ impl<I: Integrator> NBodyRegion<I> {
     /// polynômes rejoignent les anneaux annexes des masses-tests.
     pub(super) fn advance_subsystems(&mut self) -> Result<(), WorldError> {
         let t_g = self.massive.time_tdb_s();
-        self.with_tide(|subs, tide| subs.set.advance_within(tide, t_g))
-            .transpose()
-            .map_err(sim)?;
+        self.advance_subsystems_with(|set, tide, max_steps| {
+            set.advance_within_limited(tide, t_g, max_steps)
+        })?;
         self.sync_member_rings()
+    }
+
+    /// Fait avancer les sous-systèmes par `advance` (qui reçoit la borne de pas par système) et prélève leurs pas sur le budget de
+    /// rejeu du chargement d'un fichier, s'il y en a un (`nbody_replay.rs`, lot 1g). Sans budget (toute exécution normale, tout
+    /// retour arrière) la borne est `u64::MAX` et rien n'est prélevé : mêmes pas, mêmes bits. Avec un budget, un sous-système
+    /// arrêté par la borne vide le budget et refuse : sans elle, un `eps` de 1e-100 dans l'état d'un sous-système donnait des pas de
+    /// l'ordre de l'ulp, sans fin, qu'aucun budget ne comptait.
+    fn advance_subsystems_with(
+        &mut self,
+        advance: impl FnOnce(
+            &mut pandora_sim::subsystem::SubsystemSet,
+            &TideField,
+            u64,
+        ) -> Result<(u64, bool), SimError>,
+    ) -> Result<(), WorldError> {
+        let budget = self.replay_budget.clone();
+        let cost = self.subsystem_step_cost();
+        // La borne est par système : divisée par le nombre de systèmes vivants, la somme des pas permis reste dans ce qui reste du
+        // budget, quel que soit le nombre de fils (revue du lot 1g, M1). Fonction de l'état seul : le refus est reproductible.
+        let systems = self
+            .subs
+            .as_ref()
+            .map_or(1, |s| s.set.systems().len().max(1)) as u64;
+        let max_steps = budget
+            .as_ref()
+            .map_or(u64::MAX, |b| b.remaining_units() / cost.max(1) / systems);
+        let (steps, capped) = self
+            .with_tide(|subs, tide| advance(&mut subs.set, tide, max_steps))
+            .transpose()
+            .map_err(sim)?
+            .unwrap_or((0, false));
+        if let Some(budget) = budget {
+            if capped {
+                budget.drain();
+                return Err(super::replay::exhausted());
+            }
+            budget.charge(steps.saturating_mul(cost))?;
+        }
+        Ok(())
+    }
+
+    /// Unités de rejeu d'un pas de sous-système : celui du plus grand système vivant (`replay_step_cost`).
+    fn subsystem_step_cost(&self) -> u64 {
+        let members = self.subs.as_ref().map_or(0, |s| {
+            s.set
+                .systems()
+                .iter()
+                .map(|x| x.members())
+                .max()
+                .unwrap_or(0)
+        });
+        super::replay::replay_step_cost(members)
     }
 
     /// Les sous-systèmes couvrent `need` (leur temps l'atteint, à la tolérance des anneaux près).

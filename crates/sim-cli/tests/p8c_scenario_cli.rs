@@ -139,12 +139,20 @@ fn check_reports_keys() {
     assert_eq!(doc["ok"], false);
     assert_eq!(doc["key"], "scenario-too-large");
 
-    let v2 = Temp::new("c2-v2.pandora.json");
-    std::fs::write(&v2.0, r#"{"format":"pandora-scenario","version":2}"#).unwrap();
-    let (code, doc, _) = check(&v2.0);
+    let v3 = Temp::new("c2-v3.pandora.json");
+    std::fs::write(&v3.0, r#"{"format":"pandora-scenario","version":3}"#).unwrap();
+    let (code, doc, _) = check(&v3.0);
     assert_eq!(code, Some(1));
     assert_eq!(doc["key"], "scenario-unsupported-version");
-    assert_eq!(doc["args"]["version"], "2");
+    assert_eq!(doc["args"]["version"], "3");
+
+    // Lot 1g : la version 1 est celle d'E1.1, refusée comme antérieure aux lunes.
+    let v1 = Temp::new("c2-v1.pandora.json");
+    std::fs::write(&v1.0, r#"{"format":"pandora-scenario","version":1}"#).unwrap();
+    let (code, doc, _) = check(&v1.0);
+    assert_eq!(code, Some(1));
+    assert_eq!(doc["key"], "scenario-pre-moons");
+    assert_eq!(doc["args"]["version"], "1");
 }
 
 #[test]

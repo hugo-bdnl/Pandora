@@ -112,6 +112,28 @@ impl SubsystemSet {
         t_limit_tdb_s: f64,
     ) -> Result<u64, SimError> {
         self.for_each_system(|system| system.advance_within(tide, t_limit_tdb_s))
+            .map(|steps| steps.iter().sum())
+    }
+
+    /// Comme [`Self::advance_within`], chaque système s'arrêtant après `max_steps` pas
+    /// ([`SubsystemIntegrator::advance_within_limited`]). Renvoie le nombre total de pas faits et si l'un des systèmes a été
+    /// arrêté par la borne (lot 1g, budget de rejeu d'un fichier).
+    ///
+    /// # Errors
+    /// La première erreur dans l'ordre des systèmes.
+    pub fn advance_within_limited(
+        &mut self,
+        tide: &TideField,
+        t_limit_tdb_s: f64,
+        max_steps: u64,
+    ) -> Result<(u64, bool), SimError> {
+        let per_system = self.for_each_system(|system| {
+            system.advance_within_limited(tide, t_limit_tdb_s, max_steps)
+        })?;
+        Ok((
+            per_system.iter().map(|(steps, _)| steps).sum(),
+            per_system.iter().any(|(_, capped)| *capped),
+        ))
     }
 
     /// Avance chaque système par des pas naturels jusqu'à `t_target_tdb_s` ou son contact interne, tant que le pas tient dans
@@ -125,15 +147,35 @@ impl SubsystemSet {
         t_target_tdb_s: f64,
     ) -> Result<u64, SimError> {
         self.for_each_system(|system| system.advance_covering(tide, t_target_tdb_s))
+            .map(|steps| steps.iter().sum())
+    }
+
+    /// Comme [`Self::advance_covering`], avec la borne de pas de [`Self::advance_within_limited`] (lot 1g).
+    ///
+    /// # Errors
+    /// La première erreur dans l'ordre des systèmes.
+    pub fn advance_covering_limited(
+        &mut self,
+        tide: &TideField,
+        t_target_tdb_s: f64,
+        max_steps: u64,
+    ) -> Result<(u64, bool), SimError> {
+        let per_system = self.for_each_system(|system| {
+            system.advance_covering_limited(tide, t_target_tdb_s, max_steps)
+        })?;
+        Ok((
+            per_system.iter().map(|(steps, _)| steps).sum(),
+            per_system.iter().any(|(_, capped)| *capped),
+        ))
     }
 
     /// Exécute `run` sur chaque système (en parallèle si le jeu a un pool : les systèmes sont indépendants, chacun ne lit que le
-    /// global), somme les pas rendus, première erreur dans l'ordre des systèmes.
-    fn for_each_system(
+    /// global), rend les résultats dans l'ordre des systèmes, première erreur dans l'ordre des systèmes.
+    fn for_each_system<T: Send>(
         &mut self,
-        run: impl Fn(&mut SubsystemIntegrator) -> Result<u64, SimError> + Sync,
-    ) -> Result<u64, SimError> {
-        let mut results: Vec<Option<Result<u64, SimError>>> =
+        run: impl Fn(&mut SubsystemIntegrator) -> Result<T, SimError> + Sync,
+    ) -> Result<Vec<T>, SimError> {
+        let mut results: Vec<Option<Result<T, SimError>>> =
             (0..self.systems.len()).map(|_| None).collect();
         match self.pool.as_deref() {
             Some(pool) if self.systems.len() > 1 => {
@@ -152,10 +194,10 @@ impl SubsystemSet {
                 }
             }
         }
-        let mut total = 0;
+        let mut out = Vec::with_capacity(results.len());
         for r in results {
             match r {
-                Some(Ok(n)) => total += n,
+                Some(Ok(n)) => out.push(n),
                 Some(Err(e)) => return Err(e),
                 None => {
                     return Err(SimError::Integration(
@@ -164,7 +206,7 @@ impl SubsystemSet {
                 }
             }
         }
-        Ok(total)
+        Ok(out)
     }
 
     /// Libère des anneaux tout ce qui finit avant `t_tdb_s` (ne change aucun résultat).

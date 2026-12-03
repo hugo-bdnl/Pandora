@@ -10,7 +10,9 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 1a → 1d (M2) : `dt_max` D61 des masses-tests jusqu'à 1 350 s après un événement massif (terme du primaire appliqué aux lunes) ; exclure les membres via `Local::Member` ; réactiver `e12_1a_dt_max` `the_26_body_dt_max_stays_at_or_above_4_days_over_2026`.
 - Lot 1a : `p5b_world t12` cas « GM de Jupiter ×2 » sur E1.1 (Io sous Roche, cascade de conséquences) ; `p5d_host` horloge après massif bornée par ADR-0022 à 26 corps (grille de `dt_max`, lié à M2).
 - Tests instables (hors lot 1a) : `the_clock_stays_frozen_during_a_long_cancel` 1/15 (fenêtre entre reprise d'horloge et `Progress(1.0)`, course hôte non écartée) ; `d94_host_prefetch`, `d93_save_load_hash` et `p5a_event_journal p15b` sensibles à la charge à 26 corps (exécutés seuls).
-- Lot 1a → 1g : régénérer scénario et partie de démo avec le jeu complet (3 `DataDigestMismatch` d'ici là) ; budget de rejeu et `PRODUCT_MASSIVE_BODIES = 14` calibrés sur la scène E1.1.
+- Lot 1g → 3f : régénérer la partie de démo et `demo-meteor-moon.pandora.json` (v1, refusés `pre-moons`) ; 5 tests `#[ignore = "lot 3f : démo à régénérer"]` (`p8f_demo_scenario`, `u4_game_demo` k1 à k3) ; textes FR/EN de `save-pre-moons` et `scenario-pre-moons` puis retirer `KEYS_PENDING_LOT_3F`.
+- Lot 1g : budget de rejeu 25 M (refus hostile 6,7 s au repos, ~9,7 s sous charge, borne 10 s du chien de garde U4f) ; marge sur le pire bloc légitime 1,6 à 26 corps, 1,0 à 36 ; piste R29 « enregistrer à frontière de bloc » ; borne de 10 s à inscrire ou non dans EF-31b (`product-owner`).
+- Lot 1g : `ca143` scénarios cite `89ba96c` ; le harnais classe le refus par budget sous `sim-invalid`.
 - Lot 1a → 3a : `inspector.rs` `BARYCENTRE_IDS = 1..=9` caduc ; masse affichée via `BodyRecord::gm_display_m3_per_s2` (CA-130/131) ; clés i18n des lunes absentes.
 - Lot 1b → 4e : tableau CA-114 (c) (`measurements/e12-1b/ca114c-geocroiseurs.md`) à présenter à l'owner, recommandation de garder le J2 terrestre (JPL l'applique à Apophis) ; section « Lecture » écrite à la main, écrasée si le test est relancé.
 - Lot 1b → 1c/1d : J2 des géantes sur les masses-tests en `w_app` (bloc transitoire), passer au poids P-B ; cumul P-B + zonal refusé en attendant.
@@ -21,7 +23,6 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 1f : Terre et Mars sans forme de collision (sphère moyenne, 14,3 et 13,3 km au pôle) ni J2 dans le bac à sable de visée.
 - Lot 1f : examens armés non remappés lors d'une dissolution hors événement massif (rupture de hiérarchie) ; retrait de lune et dissolution au même instant sans test dédié (m-c).
 - Lot 1f : M1, m-a et m-b corrigés sans test rouge (défensifs) ; cas « deux contacts internes de deux systèmes » et pas non dépisté dépassant l'anneau sans test.
-- Lot 1f → 1g : codec `nbody-ias15` v1 porte deux sections facultatives à versionner (rangs d'origine des membres, primaire membre `bit 62` dans la section Roche).
 - Lot 1f → 3b : notification CA-135 de collision d'une lune et EF-45 (`dissolve-subsystem {system, motif, member}`, motifs `planet-removed`, `last-moon-removed`).
 - Lot 1e : preuve « 0 allocation » de la lecture retardée affaiblie (tampon stable seulement, CA-03 interdit un `GlobalAlloc` maison) ; `solution-architect` à saisir pour `stats_alloc` (MIT, dev) au catalogue D30 et à `workspace_graph`.
 - Lot 1e : CA-96 (0,15 ms) et CA-122 mesurés hors campagne officielle ; à remesurer PC au repos avec ENF-05.
@@ -29,7 +30,6 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 1d : débit monde non mesuré officiellement (0,75 an/s à 1 fil sous charge, ~1,2 estimé au repos) : campagne ENF-05 PC au repos, accord owner.
 - Lot 1d : rejet de pas pendant la coupe de couverture (`step_to`) sans test dédié ; règle `t_c` appliquée, test unitaire forçant `dt_new < 0,25 dt` à écrire dans `pandora-sim`.
 - Lot 1d : `BlockIntegrator` (B0-3) sans champ zonal des planètes telluriques (1,4e-9 m/s² sur la Lune) ; sans effet sur TOL-68 (b).
-- Lot 1b → 1g : champ zonal recomposé au chargement, à stocker dans le format (J2 de `world_aim` fait au lot 1f pour les planètes à système).
 - Lot 1a → ADR-0020 : amendement daté pour `DerivedInput::SourceValue` (`solution-architect`).
 
 - U2 (ui-dev) : clés i18n P4, P5a et P7 à enregistrer ; notice des dates refusées avant 1972 ; `Rewind` vers

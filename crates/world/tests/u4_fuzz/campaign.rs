@@ -25,6 +25,24 @@ const MAX_REPLAY_S: f64 = JULIAN_YEAR_S;
 /// Part des scénarios mutés produits par le générateur sémantique (le reste : octets et JSON de P8e).
 const SEMANTIC_PERCENT: usize = 30;
 
+/// Formats servis par une campagne : les deux à parts égales (CA-72), ou un seul pendant toute la durée (CA-143, lot 1g : au
+/// moins 10 minutes du scénario et au moins 10 minutes de la partie, séparément).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Formats {
+    Both,
+    Only(Format),
+}
+
+impl Formats {
+    fn slots(self) -> &'static [usize] {
+        match self {
+            Self::Both => &[0, 1],
+            Self::Only(Format::Scenario) => &[0],
+            Self::Only(Format::Game) => &[1],
+        }
+    }
+}
+
 pub enum Limit {
     /// Nombre d'entrées MUTÉES par format, après les corpus fixes.
     Mutated(u64),
@@ -32,8 +50,23 @@ pub enum Limit {
     Time(Duration),
 }
 
+/// L'entrée la plus lente d'un format (CA-143, lot 1g) : de quoi la rejouer seule. `index` est le rang de l'entrée dans la campagne
+/// (le suffixe de l'étiquette `m{index}` d'une entrée mutée) ; la graine et le rang suffisent à la régénérer, les octets sont
+/// gardés pour ne pas dépendre du générateur.
+#[derive(Clone)]
+pub struct Slowest {
+    pub seed: u64,
+    pub index: u64,
+    pub label: String,
+    pub key: String,
+    pub took: Duration,
+    pub bytes: Vec<u8>,
+}
+
 #[derive(Default)]
 pub struct Report {
+    /// Entrée la plus lente de chaque format (scénario, partie).
+    pub slowest: [Option<Slowest>; 2],
     pub scenario: Stats,
     pub game: Stats,
     pub scenario_mutated_accepted: u64,
@@ -119,12 +152,23 @@ impl Source {
         }
     }
 
-    fn queues_empty(&self) -> bool {
-        self.scenario_queue.is_empty() && self.game_queue.is_empty()
+    fn queues_empty(&self, formats: Formats) -> bool {
+        let scenario = self.scenario_queue.is_empty();
+        let game = self.game_queue.is_empty();
+        match formats {
+            Formats::Both => scenario && game,
+            Formats::Only(Format::Scenario) => scenario,
+            Formats::Only(Format::Game) => game,
+        }
     }
 }
 
 pub fn run_campaign(rig: &Rig, seed: u64, limit: &Limit) -> Report {
+    run_campaign_for(rig, seed, limit, Formats::Both)
+}
+
+/// Comme [`run_campaign`] pour les formats `formats` seulement : les entrées d'un format exclu ne sont jamais envoyées.
+pub fn run_campaign_for(rig: &Rig, seed: u64, limit: &Limit, formats: Formats) -> Report {
     let ctx = Ctx::new();
     let mut source = Source::new(rig, seed);
     let clock = Instant::now();
@@ -133,21 +177,23 @@ pub fn run_campaign(rig: &Rig, seed: u64, limit: &Limit) -> Report {
     let (mut mutated, mut turn) = ([0_u64; 2], 0_u64);
     loop {
         let done = match limit {
-            Limit::Mutated(n) => mutated.iter().all(|m| m >= n) && source.queues_empty(),
-            Limit::Time(d) => clock.elapsed() >= *d && source.queues_empty(),
+            Limit::Mutated(n) => {
+                formats.slots().iter().all(|s| mutated[*s] >= *n) && source.queues_empty(formats)
+            }
+            Limit::Time(d) => clock.elapsed() >= *d && source.queues_empty(formats),
         };
         if done || report.violation.is_some() {
             break;
         }
-        let (format, slot) = if turn % 2 == 0 {
-            (Format::Scenario, 0)
-        } else {
-            (Format::Game, 1)
+        let (format, slot) = match formats {
+            Formats::Only(format) => (format, usize::from(format == Format::Game)),
+            Formats::Both if turn % 2 == 0 => (Format::Scenario, 0),
+            Formats::Both => (Format::Game, 1),
         };
         turn += 1;
         if let Limit::Mutated(n) = limit
             && mutated[slot] >= *n
-            && source.queues_empty()
+            && source.queues_empty(formats)
         {
             continue;
         }
@@ -183,6 +229,19 @@ pub fn run_campaign(rig: &Rig, seed: u64, limit: &Limit) -> Report {
                     report.game_mutated_accepted += accepted_mutated;
                 }
                 report.presenter_max = report.presenter_max.max(o.presenter_max);
+                if report.slowest[slot]
+                    .as_ref()
+                    .is_none_or(|w| o.took > w.took)
+                {
+                    report.slowest[slot] = Some(Slowest {
+                        seed,
+                        index: turn,
+                        label: label.clone(),
+                        key: o.key.clone(),
+                        took: o.took,
+                        bytes: input.clone(),
+                    });
+                }
                 report.load_max[slot] = report.load_max[slot].max(o.took);
                 trackers[slot].observe(stats.entries, o.took, clock.elapsed().as_secs());
             }
@@ -210,8 +269,8 @@ pub fn seal_minutes(
     tracker.finish(entries)
 }
 
-/// Du calcul réel dans chaque minute, pour chaque format (une veille de la machine ne fait pas réussir la campagne).
-pub fn shortfalls(report: &Report, seconds: u64) -> Vec<String> {
+/// Du calcul réel dans chaque minute, pour chaque format servi (une veille de la machine ne fait pas réussir la campagne).
+pub fn shortfalls_for(report: &Report, seconds: u64, formats: Formats) -> Vec<String> {
     let with_elapsed = |stats: &Stats| {
         let mut copy = Stats {
             minutes: stats.minutes.clone(),
@@ -220,9 +279,11 @@ pub fn shortfalls(report: &Report, seconds: u64) -> Vec<String> {
         copy.elapsed = report.elapsed;
         compute_shortfall(&copy, seconds)
     };
-    [&report.scenario, &report.game]
-        .into_iter()
-        .filter_map(with_elapsed)
+    let all = [&report.scenario, &report.game];
+    formats
+        .slots()
+        .iter()
+        .filter_map(|s| with_elapsed(all[*s]))
         .collect()
 }
 
@@ -306,6 +367,24 @@ pub fn write_outputs(report: &Report, seed: u64, seconds: u64, label: &str) -> S
         report.load_max[1],
         secs,
     );
+    for (name, slowest) in [
+        ("scénario", &report.slowest[0]),
+        ("partie", &report.slowest[1]),
+    ] {
+        if let Some(w) = slowest {
+            let _ = writeln!(
+                md,
+                "\n## Entrée la plus lente ({name})\n\n- graine : {} ; rang : {} ; étiquette : `{}`\n\
+                 - durée : {:.1} ms ; issue : `{}`\n- taille : {} octets (partie : écrite dans `slowest-game-input.bin`)",
+                w.seed,
+                w.index,
+                w.label,
+                ms(w.took),
+                w.key,
+                w.bytes.len(),
+            );
+        }
+    }
     let mut csv = String::from("format,minute,entries\n");
     for (name, stats) in [("scenario", &report.scenario), ("game", &report.game)] {
         for (i, (n, _)) in stats.minutes.iter().enumerate() {
@@ -324,5 +403,9 @@ pub fn write_outputs(report: &Report, seed: u64, seconds: u64, label: &str) -> S
         csv,
     )
     .expect("csv");
+    // L'entrée de partie la plus lente, pour la rejouer seule (`slowest-game-input.bin`).
+    if let Some(w) = &report.slowest[1] {
+        std::fs::write(dir.join("slowest-game-input.bin"), &w.bytes).expect("entrée la plus lente");
+    }
     md
 }

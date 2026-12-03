@@ -117,7 +117,7 @@ impl ReplayBudget {
     }
 }
 
-fn exhausted() -> WorldError {
+pub(super) fn exhausted() -> WorldError {
     invalid("restore : rejeu au-delà du budget de calcul du chargement (partie corrompue)")
 }
 
@@ -127,37 +127,42 @@ fn exhausted() -> WorldError {
 /// Le rejeu va du pas massif qui contient le début du bloc de masses-tests à la fin de ce bloc : au plus 32 j
 /// (`TEST_MASS_DT_MAX_S`, les contrôles de `nbody_load_check.rs` l'exigent avant tout rejeu). Le coût d'un pas massif
 /// croît avec le nombre de corps (un budget en pas laissait 7 min à 300 corps massifs, revue U4 N2), celui d'un
-/// sous-pas de masse-test aussi (une particule voit tous les corps massifs).
+/// sous-pas de masse-test aussi (une particule voit tous les corps massifs). Depuis le lot 1g, les pas des sous-systèmes sont
+/// prélevés aussi ([`NBodyRegion::advance_subsystems_with`]) : un `eps` de 1e-100 dans l'état d'un sous-système ne rendait pas la
+/// main au chargement (test `a_tiny_subsystem_eps_does_not_hang_the_load`).
 ///
-/// Calibrage (mesuré, profil de test, poste chargé ; `u4_replay_budget_measure.rs` pour le sous-pas) :
+/// Calibrage d'E1.1 (poste chargé, `u4_replay_budget_measure.rs` pour le sous-pas), toujours valable :
 /// - pas massif : `0,19 us x paires + 2,75 us x corps + 1 us`, soit `paires + 15 x corps` unités ;
-/// - sous-pas de masse-test : 2,3 us à 2 corps, 5,1 us à 14, 15,7 us à 60, 29 us à 120 corps (orbite de 560 s autour
-///   d'un corps léger, tables privées, le cas le plus cher) ; mêmes coûts, à 15 % près, avec 400 particules en orbite
-///   solaire (tables partagées) : `10 + 1,2 x corps` unités de 0,19 us. La formule retenue, `12 + 1,5 x corps`, majore
-///   ces mesures de 0 à 25 % ;
-/// - jeu complet du produit (scénario de démo `--set full`, `data/saves/demo-meteor-moon.pandora-save`) : 14 corps
-///   massifs (301 unités par pas), 10 000 masses-tests, rejeu de 783 400 unités (513 500 à 524 100 aux douze autres
-///   dates, de 8 j en 8 j jusqu'à +96 j) : 4,6 % du budget, marge de 21 ;
-/// - pire bloc légitime : un corps massif léger sur une orbite rasante du corps le plus dense du produit, période
-///   `sqrt(3 pi / (G rho))` = 84,4 min pour la Terre (5 514 kg/m3). `dt_max` reste alors à 32 j et l'IAS15 fait 35,9 pas
-///   par orbite (mesuré sur deux corps, eps 1e-9, limiteur ou non) : environ 19 500 pas par bloc de 32 j, soit
-///   19 500 x 301 = 5 869 500 unités au N du produit, auxquelles s'ajoute, dans le même fichier, le rejeu des
-///   masses-tests du jeu complet : 6 652 900 unités ;
-/// - 17 000 000 / 6 652 900 = 2,56 : au-dessus du minimum de 2,5 exigé (test
-///   `n2_the_budget_keeps_a_margin_over_the_worst_legitimate_block`). Le budget précédent (15 000 000, pas massifs
-///   seuls) laissait 2,56 sans les masses-tests ; les compter exige 2 000 000 unités de plus ;
-/// - durée d'un refus : au pire le budget est consommé à environ 0,29 us par unité sur le poste chargé (pas massifs à
-///   14 corps : 50 000 pas de 85 us pour 15 000 000 unités, 4,3 s), soit 4,9 s pour 17 000 000 ; les sous-pas coûtent
-///   0,15 a 0,19 us par unité. Quelle que soit la répartition entre régions, pas massifs et sous-pas : c'est le même
-///   compteur. Un budget plus large ferait approcher les 10 s du chien de garde de U4f ;
-/// - la marge de 2,5 vaut au N du produit : à N plus grand le même budget laisse moins de pas (30 corps : 27 700 pas
-///   massifs au lieu de 56 000 à 14 corps, soit 1,4 fois le pire bloc) ;
-/// - ce que le budget ne permet pas, par construction : plus de 28 masses-tests légitimes en orbite basse (90 min,
-///   18 400 sous-pas par bloc, soit 0,6 million d'unités chacune au N du produit) dans un même fichier ; plus de
-///   500 000 tentatives de sous-pas à 14 corps. Un fichier au-delà est refusé (`sim-invalid`).
+/// - sous-pas de masse-test : `12 + 1,5 x corps` unités de 0,19 us, qui majore les mesures de 0 à 25 % (2,3 us à 2 corps, 5,1 us à
+///   14, 15,7 us à 60, 29 us à 120 corps).
+///
+/// Recalibrage d'E1.2 (lot 1g, R29, scène à 26 corps ; poste de test, `replay_tests::replay_units_measure`) :
+/// - corps massifs du global : 14 avec les sous-systèmes vivants (301 unités par pas), 15 avec un système dissous (330), 26 quand
+///   tous le sont (715), 36 avec 10 corps ajoutés (1 170) ;
+/// - rejeu d'une partie légitime avec le jeu complet de 10 000 masses-tests, à treize dates de 8 j en 8 j jusqu'à +104 j :
+///   0,75 à 1,03 million d'unités avec les systèmes vivants, 1,36 à 1,78 million en un bloc de 26 corps, 0,79 à 1,40 million avec
+///   10 corps ajoutés ; chargement complet (`World::from_game`, jeu complet, mesuré lors de ce calibrage) de 0,02 à 0,28 s ;
+/// - pire bloc légitime : un corps massif léger sur une orbite rasante du corps le plus dense (Terre, 5 514 kg/m3, période
+///   `sqrt(3 pi / (G rho))` = 84,4 min), 35,9 pas par orbite, soit environ 19 500 pas par bloc de 32 j, plus le rejeu des
+///   masses-tests dans le même fichier (1,78 million) : 8,2 millions d'unités à 15 corps (un système dissous : la lune rasante
+///   entre dans le système de la Terre et le dissout), 15,7 millions à 26 corps, 24,6 millions à 36 ;
+/// - **refus d'un fichier hostile** (EF-31b : jamais plus de 10 s) : mesuré à 0,19 us par unité à 26 corps et jusqu'à 0,23 us par
+///   unité à 2 corps (petit N : le terme constant du pas). Un budget de 39,5 millions donnait 9,2 s à 2 corps, 8,4 s pour un `eps`
+///   de sous-système à 1e-100 : sans marge sous charge. Avec 25 millions : 4,8 s (300 corps, `eps` massif à 1e-60), 5,5 s (2 corps),
+///   5,9 s (`eps` de sous-système), à poste de test peu chargé (sur un poste 1,4 fois plus lent : environ 8 s, extrapolé) ;
+/// - **compromis** : la marge de 2,5 de l'étape E1.1 sur le pire bloc légitime ne tient plus à 26 corps avec la borne de 10 s
+///   (2,5 x 15,7 millions = 39,3 millions : 9 s de refus). Le budget retenu, 25 millions, laisse 3,0 fois le pire bloc à 15 corps
+///   (2,5 exigés), 1,6 fois à 26 corps (1,5 exigés) et environ 1 à 36 corps ; une partie réelle en consomme au plus 1,78 million
+///   (14 fois moins), y compris avec 10 corps ajoutés aux 26. Ce qui est refusé à tort : une partie qui cumule les 26 corps au
+///   global, un corps ajouté sur une orbite rasante de la Terre et une sauvegarde à la fin d'un bloc de 32 j, soit quelques
+///   milliers de pas de plus que ne le permet le budget. Piste notée (R29) : enregistrer à frontière de bloc supprime le rejeu ;
+/// - quelle que soit la répartition entre régions, pas massifs, pas de sous-systèmes et sous-pas (0,15 à 0,19 us par unité) : c'est
+///   le même compteur ;
+/// - ce que le budget ne permet pas, par construction : plus de 26 masses-tests légitimes en orbite basse (90 min, 18 400 sous-pas
+///   par bloc, soit 0,94 million d'unités chacune à 26 corps) dans un même fichier. Un fichier au-delà est refusé (`sim-invalid`).
 ///
 /// `eps` du massif reste libre (`j3d`, `f4` : 1e-20 est lu) : il ne change que le nombre de pas massifs, compté ici.
-pub(super) const RESTORE_REPLAY_MAX_PAIR_EVALS: u64 = 17_000_000;
+pub(super) const RESTORE_REPLAY_MAX_PAIR_EVALS: u64 = 25_000_000;
 
 /// Unités d'évaluation de paire que coûte un pas IAS15 de `n_bodies` corps massifs au rejeu : `n (n - 1) / 2` paires
 /// du calcul des forces (les itérations du correcteur multiplient ce terme d'un facteur qui ne dépend pas de N) plus un

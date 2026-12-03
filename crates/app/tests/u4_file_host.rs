@@ -351,9 +351,9 @@ fn damaged(good: &Path, how: &str, dir: &Path) -> PathBuf {
                 bytes[8..12].copy_from_slice(&99_u32.to_le_bytes());
             } else {
                 let text = String::from_utf8(bytes).expect("JSON");
-                assert!(text.contains("\"version\": 1"), "{}", &text[..200]);
+                assert!(text.contains("\"version\": 2"), "{}", &text[..200]);
                 bytes = text
-                    .replacen("\"version\": 1", "\"version\": 99", 1)
+                    .replacen("\"version\": 2", "\"version\": 99", 1)
                     .into_bytes();
             }
             "version-99"

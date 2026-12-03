@@ -14,6 +14,9 @@ pub enum SaveError {
     VersionUnsupported(u32),
     /// Une migration ne peut pas produire un état exact (ADR-0027 point 7) ; l'argument est la version lue.
     StateObsolete(u32),
+    /// Fichier d'E1.1, antérieur aux lunes (D108, ADR-0027 amendement) : l'étape de migration « E1.1 vers E1.2 » refuse
+    /// toujours ; l'argument est la version lue. Les textes FR et EN sont du lot 3f.
+    PreMoons(u32),
     Syntax(String),
     Invalid(String),
     /// Section incohérente avec l'en-tête ; `what` : `length`, `digest` ou `codec`.
@@ -43,6 +46,7 @@ impl SaveError {
             Self::Signature => "save-signature",
             Self::VersionUnsupported(_) => "save-version-unsupported",
             Self::StateObsolete(_) => "save-state-obsolete",
+            Self::PreMoons(_) => "save-pre-moons",
             Self::Syntax(_) => "save-syntax",
             Self::Invalid(_) => "save-invalid",
             Self::Section { .. } => "save-section",
@@ -58,7 +62,7 @@ impl SaveError {
             Self::VersionUnsupported(v) => {
                 vec![arg("version", v), arg("current", SAVE_VERSION)]
             }
-            Self::StateObsolete(v) => vec![arg("version", v)],
+            Self::StateObsolete(v) | Self::PreMoons(v) => vec![arg("version", v)],
             Self::Section { what } => vec![arg("what", what)],
         }
     }

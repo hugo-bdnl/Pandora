@@ -9,10 +9,16 @@
 //! | `f0_the_last_minute_is_closed_by_the_end_clock_not_by_a_late_entry` | cas de bord de la comptabilité : dernière entrée avant 600,0 s, fin après ; une campagne trop courte ou endormie reste refusée |
 //! | `f1_u4_host_load_fuzz_smoke` | corpus fixes puis 300 scénarios et 300 parties mutés (graine fixe), au moins 5 acceptés par format : 0 `Fatal`, état intact après chaque refus, présentateur jamais bloqué plus de 1 s |
 //! | `f2_u4_host_load_fuzz_ten_minutes` | `#[ignore]` : campagne CA-72 (durée `PANDORA_FUZZ_SECONDS`, graine `PANDORA_FUZZ_SEED`) |
+//! | `f1s_a_single_format_campaign_sends_only_its_own_format` | lot 1g (CA-143) : campagne courte d'un seul format, l'autre n'est jamais envoyé |
+//! | `f2s_scenario_only_ten_minutes`, `f2g_game_only_ten_minutes` | `#[ignore]` : CA-143, 10 minutes du scénario seul, puis 10 minutes de la partie seule |
 //! | `f3_a_mutated_but_valid_file_replaces_the_world_completely` | scénario et partie mutés mais valides : `state_hash` égal à `World::from_scenario` (rejoué à la date) ou `World::from_game` directs, et différent de l'ancien monde |
 //!
 //! Générateur du scénario : celui de P8e (`p8e_fuzz/*`, par `#[path]`, non modifié). Générateur de la partie :
 //! `u4_fuzz/game_mutate.rs`. Sorties : `PANDORA_FUZZ_OUT_DIR` (défaut : dossier temporaire), résumé `.md` et `.csv`.
+//!
+//! Campagne CA-143 (lot 1g), un format à la fois, durée `PANDORA_FUZZ_SECONDS` (défaut 600) :
+//! `PANDORA_FUZZ_SEED=3 cargo nextest run -p pandora-world --locked --run-ignored ignored-only
+//! -E 'test(f2s_scenario_only_ten_minutes) | test(f2g_game_only_ten_minutes)' --no-capture`
 //!
 //! Campagne CA-72, profil release (plan § 6.2) :
 //! `PANDORA_FUZZ_SEED=3 PANDORA_FUZZ_SECONDS=600 cargo nextest run -p pandora-world --release --locked
@@ -48,7 +54,7 @@ mod p8b_common;
 #[path = "p8e_fuzz/campaign.rs"]
 mod p8e_campaign;
 
-use campaign::{Limit, run_campaign, shortfalls, write_outputs};
+use campaign::{Formats, Limit, run_campaign, run_campaign_for, shortfalls_for, write_outputs};
 use game_mutate::{GameSeed, Rng, mutated_game, with_header_edit};
 use harness::{Format, Rig};
 use p8b_common::{Env, advance, demo_path, import, limits, load_script, play, registries};
@@ -124,7 +130,12 @@ fn f0_game_corpus_is_refused_with_its_keys_and_leaves_the_host_intact() {
         let expected = match case.name {
             "truncated-empty" | "truncated-signature" | "bad-signature" => Some("save-signature"),
             "truncated-prefix" => Some("save-invalid"),
-            "container-version-99" | "header-version-99" => Some("save-version-unsupported"),
+            "container-version-99" | "header-version-99" | "container-version-3" => {
+                Some("save-version-unsupported")
+            }
+            "container-version-1-pre-moons" | "header-version-1-pre-moons" => {
+                Some("save-pre-moons")
+            }
             "over-32-mb" | "header-length-huge" => Some("save-too-large"),
             "wrong-section-sha" | "trailing-byte" | "truncated-half" | "truncated-last-byte" => {
                 Some("save-section")
@@ -202,13 +213,23 @@ fn print_report(report: &campaign::Report, label: &str, seed: u64, seconds: u64)
 }
 
 fn assert_report(report: &campaign::Report, seconds: u64) {
+    assert_report_for(report, seconds, Formats::Both);
+}
+
+fn assert_report_for(report: &campaign::Report, seconds: u64, formats: Formats) {
     assert_eq!(report.violation, None, "violation");
     assert!(
         report.presenter_max <= harness::SLOW_LIMIT,
         "{:?}",
         report.presenter_max
     );
-    for (name, stats) in [("scénario", &report.scenario), ("partie", &report.game)] {
+    let scenario = matches!(formats, Formats::Both | Formats::Only(Format::Scenario));
+    let game = matches!(formats, Formats::Both | Formats::Only(Format::Game));
+    let served = [
+        ("scénario", &report.scenario, scenario),
+        ("partie", &report.game, game),
+    ];
+    for (name, stats, _) in served.iter().filter(|(_, _, on)| *on) {
         assert!(
             stats.accepted >= MIN_ACCEPTED,
             "{name} : {} acceptées, {:?}",
@@ -222,16 +243,16 @@ fn assert_report(report: &campaign::Report, seconds: u64) {
         );
     }
     assert!(
-        report.scenario_mutated_accepted >= 1,
+        !scenario || report.scenario_mutated_accepted >= 1,
         "aucun scénario muté accepté"
     );
     assert!(
-        report.game_mutated_accepted >= MIN_ACCEPTED,
+        !game || report.game_mutated_accepted >= MIN_ACCEPTED,
         "{} parties mutées acceptées",
         report.game_mutated_accepted
     );
     assert_eq!(
-        shortfalls(report, seconds),
+        shortfalls_for(report, seconds, formats),
         Vec::<String>::new(),
         "calcul interrompu ?"
     );
@@ -260,6 +281,53 @@ fn f2_u4_host_load_fuzz_ten_minutes() {
     print_report(&report, "ten-minutes", seed, seconds);
     assert!(report.elapsed >= Duration::from_secs(seconds));
     assert_report(&report, seconds);
+}
+
+#[test]
+fn f1s_a_single_format_campaign_sends_only_its_own_format() {
+    let rig = Rig::new("f1s");
+    for formats in [Formats::Only(Format::Scenario), Formats::Only(Format::Game)] {
+        let report = run_campaign_for(&rig, SMOKE_SEED, &Limit::Mutated(40), formats);
+        assert_eq!(report.violation, None);
+        let (own, other) = match formats {
+            Formats::Only(Format::Scenario) => (&report.scenario, &report.game),
+            _ => (&report.game, &report.scenario),
+        };
+        assert!(own.entries >= 40, "{formats:?} : {} entrées", own.entries);
+        assert_eq!(other.entries, 0, "{formats:?} : l'autre format est envoyé");
+    }
+    rig.finish();
+}
+
+/// CA-143 : une campagne d'un seul format pendant toute la durée.
+fn single_format_campaign(formats: Formats, label: &str) {
+    let (seed, seconds) = (
+        env_u64("PANDORA_FUZZ_SEED", 3),
+        env_u64("PANDORA_FUZZ_SECONDS", 600),
+    );
+    let rig = Rig::new(label);
+    let report = run_campaign_for(
+        &rig,
+        seed,
+        &Limit::Time(Duration::from_secs(seconds)),
+        formats,
+    );
+    rig.finish();
+    print_report(&report, label, seed, seconds);
+    assert!(report.elapsed >= Duration::from_secs(seconds));
+    assert_report_for(&report, seconds, formats);
+}
+
+#[test]
+#[ignore = "campagne de 10 minutes (CA-143, ENF-19) ; voir la commande en tête du fichier"]
+fn f2s_scenario_only_ten_minutes() {
+    single_format_campaign(Formats::Only(Format::Scenario), "scenario-only-ten-minutes");
+}
+
+#[test]
+#[ignore = "campagne de 10 minutes (CA-143, ENF-19) ; voir la commande en tête du fichier"]
+fn f2g_game_only_ten_minutes() {
+    single_format_campaign(Formats::Only(Format::Game), "game-only-ten-minutes");
 }
 
 // ------------------------------------------------------------------------------------------------ f3
@@ -463,5 +531,35 @@ fn f6_the_m10352_input_is_refused_quickly_by_the_host() {
         harness::observe(&rig.host).state_hash,
         rig.baseline.state_hash
     );
+    rig.finish();
+}
+
+/// Rejoue seule l'entrée de partie la plus lente d'une campagne (CA-143, lot 1g) : `PANDORA_FUZZ_REPLAY_INPUT` désigne le fichier
+/// (`slowest-game-input.bin`), `PANDORA_FUZZ_REPLAY_TIMES` le nombre de passes (5 par défaut). Écrit la durée et l'issue de
+/// chaque passe ; sans la variable, ne fait rien. Lancé à la main sur une machine au repos.
+#[test]
+#[ignore = "mesure manuelle : PANDORA_FUZZ_REPLAY_INPUT=<fichier>"]
+fn f7_replay_the_slowest_game_input_alone() {
+    let Some(path) = std::env::var_os("PANDORA_FUZZ_REPLAY_INPUT") else {
+        eprintln!("PANDORA_FUZZ_REPLAY_INPUT absente : rien à rejouer");
+        return;
+    };
+    let times: usize = std::env::var("PANDORA_FUZZ_REPLAY_TIMES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(5);
+    let bytes = std::fs::read(&path).expect("entrée à rejouer");
+    let rig = Rig::new("f7");
+    for pass in 1..=times {
+        let outcome = rig
+            .submit(Format::Game, &bytes, "slowest")
+            .expect("entrée traitée sans violation");
+        eprintln!(
+            "REPLAY pass {pass} : {:.1} ms ; acceptée : {} ; issue : {}",
+            harness_ms(outcome.took),
+            outcome.accepted,
+            outcome.key
+        );
+    }
     rig.finish();
 }

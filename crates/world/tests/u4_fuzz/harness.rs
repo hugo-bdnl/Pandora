@@ -22,6 +22,10 @@ use pandora_world::host::{HostCommand, HostHandle, HostNotice, ScenarioConfig, s
 
 use crate::p8b_common::{Env, demo_path, load_script, play};
 
+/// Clés de refus que le catalogue de l'interface n'a pas encore : le lot 1g livre le motif typé (`save-pre-moons`,
+/// `scenario-pre-moons`), les textes FR et EN sont du lot 3f (ui-dev). À retirer de cette liste quand 3f les ajoute.
+const KEYS_PENDING_LOT_3F: [&str; 2] = ["save-pre-moons", "scenario-pre-moons"];
+
 pub const SLOW_LIMIT: Duration = Duration::from_secs(1);
 const HANG_LIMIT: Duration = Duration::from_secs(10);
 const BUILD: &str = "fuzz-build";
@@ -404,7 +408,7 @@ impl Rig {
             (Format::Scenario, HostNotice::Imported(_))
             | (Format::Game, HostNotice::GameLoaded(_)) => (true, "ok".to_owned()),
             (_, HostNotice::Rejected { key, .. }) => {
-                if !self.keys.contains(&*key.0) {
+                if !self.keys.contains(&*key.0) && !KEYS_PENDING_LOT_3F.contains(&&*key.0) {
                     return Err(format!("clé de refus hors de l'interface : {key:?}"));
                 }
                 (false, key.0.to_string())

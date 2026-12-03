@@ -140,6 +140,18 @@ pub fn corpus(seed: &GameSeed) -> Vec<GameCase> {
         with_header_edit(seed, |h| h["version"] = json!(99)),
         false,
     ));
+    // Lot 1g : la version 1 est celle d'E1.1, refusée comme antérieure aux lunes (`save-pre-moons`) ; la 3 est future.
+    let mut bad = good.clone();
+    bad[8..12].copy_from_slice(&1_u32.to_le_bytes());
+    cases.push(case("container-version-1-pre-moons", bad, false));
+    cases.push(case(
+        "header-version-1-pre-moons",
+        with_header_edit(seed, |h| h["version"] = json!(1)),
+        false,
+    ));
+    let mut bad = good.clone();
+    bad[8..12].copy_from_slice(&3_u32.to_le_bytes());
+    cases.push(case("container-version-3", bad, false));
     let mut bad = good.clone();
     let last = bad.len() - 1;
     bad[last] ^= 0xff;
@@ -383,8 +395,8 @@ fn overwrite(rng: &mut Rng, s: &mut [u8]) {
 fn mutate_structure(rng: &mut Rng, parts: &mut Parts) {
     let count = parts.sections.len();
     match rng.below(7) {
-        0 => parts.version = *rng.pick(&[0, 2, 99, u32::MAX]),
-        1 => parts.header["version"] = json!(*rng.pick(&[0_u64, 2, 99, 1 << 33])),
+        0 => parts.version = *rng.pick(&[0, 1, 3, 99, u32::MAX]),
+        1 => parts.header["version"] = json!(*rng.pick(&[0_u64, 1, 3, 99, 1 << 33])),
         2 if count > 1 => {
             let i = rng.below(count);
             let j = (i + 1) % count;

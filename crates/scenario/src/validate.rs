@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use crate::error::ImportError;
 use crate::format::{
-    CURRENT_VERSION, FORMAT_ID, ImportLimits, ImportWarning, MAX_DIGESTS, MAX_EVENTS,
+    CURRENT_VERSION, E11_VERSION, FORMAT_ID, ImportLimits, ImportWarning, MAX_DIGESTS, MAX_EVENTS,
     MAX_GENERATORS, MAX_REGIONS, MAX_TEXT_CHARS, MAX_USER_IDENTIFIER, QUATERNION_NORM_TOLERANCE,
     Scenario, ViewState,
 };
@@ -22,7 +22,9 @@ pub(crate) fn syntax(e: &serde_json::Error) -> ImportError {
     ImportError::Syntax(e.to_string())
 }
 
-/// Étape 2 : `Syntax`, `UnknownFormat`, `UnsupportedVersion`. Rend la version du fichier (1 à `CURRENT_VERSION`).
+/// Étape 2 : `Syntax`, `UnknownFormat`, `UnsupportedVersion`, `PreMoons`. Rend la version du fichier (de 2 à
+/// `CURRENT_VERSION`). La version 1 (E1.1) est refusée ici, avant toute lecture typée : l'étape de migration « E1.1 vers E1.2 »
+/// refuse toujours (D108).
 pub(crate) fn read_header(bytes: &[u8]) -> Result<u32, ImportError> {
     let header: Header = serde_json::from_slice(bytes).map_err(|e| syntax(&e))?;
     if header.format != FORMAT_ID {
@@ -30,6 +32,9 @@ pub(crate) fn read_header(bytes: &[u8]) -> Result<u32, ImportError> {
     }
     if header.version == 0 || header.version > CURRENT_VERSION {
         return Err(ImportError::UnsupportedVersion(header.version));
+    }
+    if header.version == E11_VERSION {
+        return Err(ImportError::PreMoons(header.version));
     }
     Ok(header.version)
 }
@@ -180,8 +185,8 @@ mod tests {
 
     #[test]
     fn the_header_ignores_every_other_field() {
-        let bytes = br#"{"format":"pandora-scenario","version":1,"anything":[1,{"a":null}]}"#;
-        assert_eq!(read_header(bytes), Ok(1));
+        let bytes = br#"{"format":"pandora-scenario","version":2,"anything":[1,{"a":null}]}"#;
+        assert_eq!(read_header(bytes), Ok(2));
     }
 
     #[test]

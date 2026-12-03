@@ -587,7 +587,8 @@ impl Integrator for Ias15 {
         let mut core = s.core.clone();
         core.pool = self.pool.clone();
         // Le snapshot d'un intégrateur configuré porte ses corps aplatis (retour arrière, ADR-0015) ; un snapshot décodé
-        // d'un fichier n'en porte pas (formats : lot 1g) et garde ceux de cette instance.
+        // d'un fichier n'en porte pas (le fichier le range dans le snapshot de la région, lot 1g) et garde ceux de cette instance, que
+        // `NBodyRegion::restore` a posés depuis ce champ juste avant.
         if core.zonal.is_some() {
             self.zonal.clone_from(&core.zonal);
         } else {

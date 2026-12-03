@@ -136,10 +136,38 @@ fn spawn_event(mass_kg: f64, radius_m: f64, at: [f64; 3], v: [f64; 3]) -> Value 
 fn the_zonal_term_acts_in_the_26_body_world_and_conserves_momentum() {
     let (root, ds) = real();
     let (mut with, mut without) = (world(&root, &ds), world_without_j2(&root, &ds));
+    // Même état de départ, bit à bit, pour tous les objets (le hachage D7 couvre le champ zonal depuis la revue du lot 1g,
+    // m2 : il ne peut plus servir de preuve d'égalité d'état).
+    let ids: Vec<ObjectId> = with.objects().iter().map(|o| o.id).collect();
     assert_eq!(
+        ids,
+        without.objects().iter().map(|o| o.id).collect::<Vec<_>>(),
+        "mêmes objets"
+    );
+    for &id in &ids {
+        let (a, b) = (with.state_of(id), without.state_of(id));
+        let bits = |s: Option<_>| {
+            s.map(|s: pandora_model::SelectedState| {
+                let v = s.local;
+                v.position_m
+                    .iter()
+                    .chain(v.velocity_m_per_s.iter())
+                    .map(|x| x.to_bits())
+                    .collect::<Vec<u64>>()
+            })
+        };
+        assert_eq!(bits(a), bits(b), "même état de départ (objet {})", id.0);
+        assert_eq!(
+            gm_of(&with, id).to_bits(),
+            gm_of(&without, id).to_bits(),
+            "même GM (objet {})",
+            id.0
+        );
+    }
+    assert_ne!(
         with.state_hash(),
         without.state_hash(),
-        "même état de départ"
+        "le champ zonal est dans le hachage"
     );
     with.advance_to(at(10.0)).unwrap();
     without.advance_to(at(10.0)).unwrap();

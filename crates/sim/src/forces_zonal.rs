@@ -49,12 +49,17 @@ use crate::det_math;
 use crate::iau_pole::IauPole;
 use crate::state::SimError;
 
+mod codec;
+
 /// Seuil d'accélération du modèle de force d'E1.2 (ADR-0029, D100, lunes § 5.1), m s^-2.
 pub const A_LIM_M_PER_S2: f64 = 1.0e-13;
 /// Rapport de la couronne du raccord : `R_out = 1,25 R_app`.
 pub const BLEND_RATIO: f64 = 1.25;
 /// Nombre maximal de corps aplatis d'un champ (largeur du tableau de pôles : pas d'allocation par pas).
 pub const MAX_ZONAL_BODIES: usize = 8;
+/// Nombre maximal de membres d'un corps aplati : un système compte au plus 8 membres, la planète comprise (codec de région,
+/// `Local::Member`), donc au plus 7 lunes. Borne la boucle de forces contre un fichier hostile (revue du lot 1g, B1).
+pub const MAX_ZONAL_MEMBERS: usize = 8;
 
 /// Pôles évalués au début d'un pas, dans l'ordre des corps du champ.
 pub type Poles = [[f64; 3]; MAX_ZONAL_BODIES];
@@ -121,6 +126,9 @@ pub fn zonal_acceleration(
 #[derive(Debug, Clone, PartialEq)]
 pub struct ZonalBody {
     index: usize,
+    /// GM de la planète seule à la construction, m³/s² : fixe `r_app_m`, gardé pour que le codec de fichier reconstruise le
+    /// même corps au bit près (lot 1g).
+    construction_mu_alone_m3_per_s2: f64,
     folded_gm_m3_per_s2: f64,
     r_ref_m: f64,
     j2: f64,
@@ -179,11 +187,16 @@ impl ZonalBody {
         if spec.j2 == 0.0 {
             return bad("J2 nul : un corps sans aplatissement n'entre pas dans le champ");
         }
+        let distinct: BTreeSet<usize> = spec.members.iter().copied().collect();
+        if spec.members.len() > MAX_ZONAL_MEMBERS || distinct.len() != spec.members.len() {
+            return bad("au plus 8 membres, sans doublon");
+        }
         if spec.members.contains(&spec.index) {
             return bad("un corps n'est pas membre de son propre système");
         }
         Ok(Self {
             r_app_m: application_radius_m(spec.mu_alone_m3_per_s2, spec.j2, spec.r_ref_m),
+            construction_mu_alone_m3_per_s2: spec.mu_alone_m3_per_s2,
             index: spec.index,
             folded_gm_m3_per_s2: spec.folded_gm_m3_per_s2,
             r_ref_m: spec.r_ref_m,
@@ -201,6 +214,14 @@ impl ZonalBody {
     }
     pub fn r_ref_m(&self) -> f64 {
         self.r_ref_m
+    }
+    /// GM de la planète seule à la construction, m³/s² (fixe `R_app`, constant ensuite).
+    pub fn construction_mu_alone_m3_per_s2(&self) -> f64 {
+        self.construction_mu_alone_m3_per_s2
+    }
+    /// GM des lunes repliées contenu dans le GM intégré du corps, m³/s².
+    pub fn folded_gm_m3_per_s2(&self) -> f64 {
+        self.folded_gm_m3_per_s2
     }
     pub fn j2(&self) -> f64 {
         self.j2

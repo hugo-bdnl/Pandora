@@ -194,10 +194,22 @@ fn demo_file() -> Vec<u8> {
     std::fs::read(&path).unwrap_or_else(|e| panic!("démo {} : {e}", path.display()))
 }
 
+/// Le fichier de démo livré est encore celui d'E1.1 (version 1) : lot 3f à venir (régénération avec le jeu E1.2). Tant que c'est
+/// le cas, il est refusé comme antérieur aux lunes ; régénéré, il redevient un cas valide, sans autre changement.
+pub fn demo_is_pre_moons() -> bool {
+    let doc: serde_json::Value = serde_json::from_slice(&demo_file()).expect("démo en JSON");
+    doc["version"] == json!(pandora_scenario::format::E11_VERSION)
+}
+
 fn real_cases() -> Vec<Case> {
+    let demo_key = if demo_is_pre_moons() {
+        "scenario-pre-moons"
+    } else {
+        "ok"
+    };
     vec![
         case("real-export-sample", "ok", real_export().to_vec()),
-        case("real-demo-file", "ok", demo_file()),
+        case("real-demo-file", demo_key, demo_file()),
     ]
 }
 
@@ -254,9 +266,14 @@ fn header_cases() -> Vec<Case> {
             edited(|v| v["version"] = json!(0)),
         ),
         case(
-            "version-2",
+            "version-1-pre-moons",
+            "scenario-pre-moons",
+            edited(|v| v["version"] = json!(1)),
+        ),
+        case(
+            "version-3",
             "scenario-unsupported-version",
-            edited(|v| v["version"] = json!(2)),
+            edited(|v| v["version"] = json!(3)),
         ),
         case(
             "version-u32-max",
@@ -271,7 +288,7 @@ fn header_cases() -> Vec<Case> {
         case(
             "header-then-garbage",
             "scenario-syntax",
-            br#"{"format":"pandora-scenario","version":1,"events":"x"}"#.to_vec(),
+            br#"{"format":"pandora-scenario","version":2,"events":"x"}"#.to_vec(),
         ),
         case(
             "max-bytes-plus-one",
