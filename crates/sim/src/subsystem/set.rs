@@ -111,21 +111,44 @@ impl SubsystemSet {
         tide: &TideField,
         t_limit_tdb_s: f64,
     ) -> Result<u64, SimError> {
+        self.for_each_system(|system| system.advance_within(tide, t_limit_tdb_s))
+    }
+
+    /// Avance chaque système par des pas naturels jusqu'à `t_target_tdb_s` ou son contact interne, tant que le pas tient dans
+    /// l'anneau du global ([`SubsystemIntegrator::advance_covering`]). Renvoie le nombre total de pas faits.
+    ///
+    /// # Errors
+    /// La première erreur dans l'ordre des systèmes.
+    pub fn advance_covering(
+        &mut self,
+        tide: &TideField,
+        t_target_tdb_s: f64,
+    ) -> Result<u64, SimError> {
+        self.for_each_system(|system| system.advance_covering(tide, t_target_tdb_s))
+    }
+
+    /// Exécute `run` sur chaque système (en parallèle si le jeu a un pool : les systèmes sont indépendants, chacun ne lit que le
+    /// global), somme les pas rendus, première erreur dans l'ordre des systèmes.
+    fn for_each_system(
+        &mut self,
+        run: impl Fn(&mut SubsystemIntegrator) -> Result<u64, SimError> + Sync,
+    ) -> Result<u64, SimError> {
         let mut results: Vec<Option<Result<u64, SimError>>> =
             (0..self.systems.len()).map(|_| None).collect();
         match self.pool.as_deref() {
             Some(pool) if self.systems.len() > 1 => {
+                let run = &run;
                 pool.scope(|scope| {
                     for (system, slot) in self.systems.iter_mut().zip(results.iter_mut()) {
                         scope.spawn(move |_| {
-                            *slot = Some(system.advance_within(tide, t_limit_tdb_s));
+                            *slot = Some(run(system));
                         });
                     }
                 });
             }
             _ => {
                 for (system, slot) in self.systems.iter_mut().zip(results.iter_mut()) {
-                    *slot = Some(system.advance_within(tide, t_limit_tdb_s));
+                    *slot = Some(run(system));
                 }
             }
         }

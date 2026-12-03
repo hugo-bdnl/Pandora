@@ -42,7 +42,7 @@ use pandora_sim::constants::{
 use pandora_sim::integrator::step_natural;
 use pandora_sim::{
     BodyState, Contact, ForceModel, Integrator, SimError, State, StepParams, TestMassConfig,
-    TestMassField, TestMassPropagator, TestMassSet, earliest_contact,
+    TestMassField, TestMassPropagator, TestMassSet, earliest_contact_with_shapes,
 };
 
 use super::read_view;
@@ -54,6 +54,8 @@ use super::{
 use crate::error::WorldError;
 use crate::world::RegionBuild;
 
+#[path = "nbody_aim.rs"]
+mod aim;
 #[path = "nbody_codec.rs"]
 mod codec;
 #[cfg(test)]
@@ -65,6 +67,9 @@ mod contacts;
 mod hierarchy;
 #[path = "nbody_load_check.rs"]
 mod load_check;
+#[path = "nbody_lot1f_tests.rs"]
+#[cfg(test)]
+mod lot1f_tests;
 #[path = "nbody_massive.rs"]
 mod massive;
 #[path = "nbody_member_edit.rs"]
@@ -325,6 +330,8 @@ impl<I: Integrator> NBodyRegion<I> {
             tidal: Vec::new(),
             subs,
         };
+        // Formes aplaties des planètes à systèmes (contacts sur l'ellipsoïde, lot 1f).
+        region.refresh_shapes()?;
         // De l'ancre à T0 : pas naturels, le dernier coupé à T0 exactement (EF-14) ; les sous-systèmes avancent dans le champ
         // du global puis sont coupés à T0 (point de synchronisation).
         let has_consumers = !region.propagator.is_empty() || region.subs.is_some();
@@ -352,6 +359,9 @@ impl<I: Integrator> NBodyRegion<I> {
             .resume
             .push_back((region.massive.time_tdb_s(), region.massive.snapshot()));
         region.time_tdb_s = t0;
+        // `cut_subsystems_to(t0)` a relevé les entrées de Roche des pas de l'ancre à T0 (l'instant de la région était encore
+        // `t_grid`) : celles d'avant T0 sont du passé de la région (invariant de `nbody_tidal.rs`), pas des entrées à rendre.
+        region.trim_tidal(t0);
         // L'instant initial est une création pour les deux classes (ADR-0023 point 6, revue P6e2, M2) : les paires
         // massives déjà sous `a_fluide` sont des entrées à T0, comme les masses-tests (examinées par le propagateur).
         region.initial_massive_tidal();
@@ -388,7 +398,17 @@ impl<I: Integrator> NBodyRegion<I> {
                 "région N-corps : contact massif (corps {} et {}) en attente à {} s TDB, avant la cible {t_tdb_s} s : le résoudre d'abord (lot P6c1)",
                 c.a, c.b, c.t_tdb_s
             ))),
-            _ => Ok(()),
+            _ => match self
+                .member_contacts()
+                .into_iter()
+                .find(|c| c.t_tdb_s < t_tdb_s)
+            {
+                Some(c) => Err(invalid(format!(
+                    "région N-corps : contact interne (corps locaux {} et {}) en attente à {} s TDB, avant la cible {t_tdb_s} s : le résoudre d'abord (lot 1f)",
+                    c.a, c.b, c.t_tdb_s
+                ))),
+                None => Ok(()),
+            },
         }
     }
 
@@ -417,7 +437,10 @@ impl<I: Integrator> NBodyRegion<I> {
     ) -> Result<(), WorldError> {
         loop {
             let step_to = t_tdb_s.min(self.propagator.next_block_end_tdb_s());
-            let need = if self.propagator.is_empty() {
+            // Sans masse-test, la couverture du bloc n'est pas requise, sauf si un snapshot restauré porte des événements à rejouer :
+            // `replay_pending` ajoute les masses-tests puis les propage jusqu'à la fin du bloc, sur les anneaux, dont ceux des
+            // sous-systèmes (rechargement d'une partie avec une masse-test dans la couronne d'un système).
+            let need = if self.propagator.is_empty() && !self.propagator.has_pending_events() {
                 step_to
             } else {
                 self.propagator.coverage_needed_tdb_s(step_to)
@@ -426,8 +449,8 @@ impl<I: Integrator> NBodyRegion<I> {
             self.cover_subsystems_at_contact(need)?;
             if step_to > self.propagator.validated_time_tdb_s() {
                 let block_end = self.propagator.next_block_end_tdb_s();
-                if let Some(c) = self.massive_contact.filter(|c| c.t_tdb_s <= block_end) {
-                    self.sync_to_massive_contact(c.t_tdb_s, tidal_from_tdb_s)?;
+                if let Some(t_c) = self.pending_contact_time().filter(|t| *t <= block_end) {
+                    self.sync_to_massive_contact(t_c, tidal_from_tdb_s)?;
                     return Ok(());
                 }
                 self.with_test_mass_work(|p| p.advance_validated_to(step_to))?;
@@ -439,7 +462,8 @@ impl<I: Integrator> NBodyRegion<I> {
                 || (stop_on_occurrence
                     && (self.has_tidal_to_render(t_tdb_s)
                         || self.has_test_contact_until(t_tdb_s)
-                        || self.has_hierarchy_break_until(t_tdb_s)))
+                        || self.has_hierarchy_break_until(t_tdb_s)
+                        || self.has_member_contact_until(t_tdb_s)))
             {
                 return Ok(());
             }
@@ -452,7 +476,7 @@ impl<I: Integrator> NBodyRegion<I> {
         // Avec des sous-systèmes, la production dure jusqu'à ce que le global ET chaque sous-système couvrent `t` : un
         // sous-système n'avance que par pas naturels finis avant le temps du global (ADR-0029 § 2).
         while (self.massive.time_tdb_s() < t_tdb_s || !self.subsystems_cover(t_tdb_s))
-            && self.massive_contact.is_none()
+            && self.pending_contact_time().is_none()
         {
             self.produce_step()?;
         }
@@ -470,10 +494,17 @@ impl<I: Integrator> NBodyRegion<I> {
         self.resume.push_back(before);
         let cfg = self.propagator.config();
         if cfg.gm_m3_per_s2.len() >= 2 {
-            self.massive_contact = earliest_contact(step, &cfg.gm_m3_per_s2, &cfg.radius_m);
+            // Planètes aplaties du global (hors systèmes vivants, dont la planète est le membre 0) : contact sur l'ellipsoïde.
+            self.massive_contact = earliest_contact_with_shapes(
+                step,
+                &cfg.gm_m3_per_s2,
+                &cfg.radius_m,
+                self.propagator.body_shapes(),
+            );
         }
         if self.has_subsystems() {
             self.advance_subsystems()?;
+            self.harvest_member_tidal(self.time_tdb_s);
         }
         self.scan_massive_step_tidal();
         Ok(())
@@ -582,11 +613,14 @@ where
         t_e_tdb_s: f64,
         edits: &[MassiveEdit],
     ) -> Result<MassiveApplied, WorldError> {
-        // Retrait d'un membre de sous-système (EF-20) : la composition du système change, le lot 1f ne l'a pas encore prise en
-        // charge ; le système est replié en un bloc à `t_e` (ADR-0029 § 4, coupe dure) avant le retrait. Les éditions de GM, de
-        // rayon et d'état d'un membre n'y passent pas : le système est conservé (`nbody_member_edit.rs`, lot 1e).
-        let folded = self.removed_member_systems(edits);
-        if !folded.is_empty() {
+        // Retrait de la planète ou de la dernière lune d'un système vivant (EF-20) : ce n'est plus un système. Il est replié en un
+        // bloc à `t_e` (coupe dure, ADR-0029 § 4) AVANT le retrait, et la dissolution est rendue au monde, qui la journalise à
+        // `t_e` avec son motif (source d'EF-45). Un retrait de lune qui en laisse au moins une garde le système vivant, comme les
+        // éditions de GM, de rayon et d'état d'un membre (`nbody_member_edit.rs`, lots 1e et 1f).
+        let before = self.armed_layout();
+        let dissolutions = self.removal_dissolutions(edits);
+        if !dissolutions.is_empty() {
+            let folded: Vec<usize> = dissolutions.iter().map(|d| d.system).collect();
             self.dissolve_systems(t_e_tdb_s, &folded)?;
         }
         // Indices massifs retirés, lus avant l'événement (les entrées de Roche gardées par la coupe les suivent).
@@ -601,9 +635,10 @@ where
                 _ => None,
             })
             .collect();
-        let applied = NBodyRegion::apply_massive(self, t_e_tdb_s, edits)?;
+        let mut applied = NBodyRegion::apply_massive(self, t_e_tdb_s, edits)?;
+        applied.dissolved = dissolutions;
         // R-2 b (C20) : un corps créé, déplacé ou dont le GM ou le rayon change compte comme une entrée.
-        self.tidal_after_massive(t_e_tdb_s, &removed, &applied)?;
+        self.tidal_after_massive(t_e_tdb_s, &removed, &before, &applied)?;
         Ok(applied)
     }
 
@@ -820,6 +855,7 @@ where
         let zonal = snapshot.zonal.clone().or_else(|| self.massive.zonal());
         // Sous-systèmes d'abord : la règle P-B du champ vient de leurs orbites (celles du snapshot).
         self.restore_subsystems(snapshot.systems.as_ref(), snapshot.field.primary)?;
+        self.refresh_shapes()?;
         if self.has_subsystems() {
             let pb = self.pb_config();
             self.propagator
@@ -832,7 +868,7 @@ where
         }
         self.massive.set_zonal(zonal).map_err(sim)?;
         self.massive
-            .set_dissolved(self.block_systems()?)
+            .set_dissolved(self.block_systems(&snapshot.massive_template)?)
             .map_err(sim)?;
         self.forces = snapshot.forces;
         self.massive_template.clone_from(&snapshot.massive_template);
@@ -855,6 +891,13 @@ where
         self.time_tdb_s = snapshot.time_tdb_s;
         self.trim_tidal(snapshot.time_tdb_s);
         Ok(())
+    }
+
+    fn aim_model(
+        &self,
+        locals: &[usize],
+    ) -> Result<Option<pandora_sim::aim::AimModel>, WorldError> {
+        NBodyRegion::aim_model(self, locals)
     }
 
     fn field_report(&self) -> Option<FieldReport> {
@@ -926,6 +969,12 @@ where
             for l in &subs.live {
                 hash_u64(h, l.system as u64);
                 hash_u64(h, l.barycentre as u64);
+                // Les rangs d'origine ne comptent que si une lune a été retirée (lot 1f ; sinon octets d'avant).
+                if l.ranks.iter().copied().ne(0..l.ranks.len()) {
+                    for r in &l.ranks {
+                        hash_u64(h, *r as u64);
+                    }
+                }
             }
             subs.set.hash_into(h);
             hash_u64(h, subs.dissolved.len() as u64);

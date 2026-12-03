@@ -60,6 +60,8 @@ pub struct BreakRecord {
     /// Rang du système dans `SystemsContext::defs`.
     pub system: usize,
     pub motif: BreakMotif,
+    /// Rang d'origine de la lune en cause (0 : aucune, intrusion).
+    pub member_rank: usize,
 }
 
 /// Un système encore en sous-système.
@@ -74,6 +76,11 @@ pub(super) struct Live {
     /// Orbites osculatrices des lunes à l'événement le plus récent (D118 : recalculées après chaque événement, constantes
     /// entre deux) : plafond de pas intérieur et limiteur de rencontre des masses-tests.
     pub orbits: Vec<MemberOrbit>,
+    /// Rang d'ORIGINE de chaque membre dans le système (0 : la planète ; 1.. : les lunes dans l'ordre du jeu de données), de
+    /// même longueur que les membres ; strictement croissant. Identité tant qu'aucune lune n'a été retirée (lot 1f, EF-20 :
+    /// le système reste vivant sans la lune retirée). Toute constante par membre (figure propre) s'indexe par ce rang,
+    /// jamais par la position (comme `Dissolved::ranks`).
+    pub ranks: Vec<usize>,
 }
 
 /// Un système dissous (repli en un bloc) : indices massifs de ses membres, la planète d'abord (celle de l'ancien barycentre).
@@ -179,7 +186,10 @@ impl Subsystems {
 
     /// Remet à chaque système vivant le modèle qui correspond à son GM de planète courant (A2 de la revue du lot 1e) : après une
     /// restauration, l'état porte le GM d'avant ou d'après un événement sur la planète, le modèle doit le suivre.
-    pub(super) fn sync_models(&mut self) {
+    ///
+    /// # Errors
+    /// Rangs d'origine incohérents avec le modèle du système.
+    pub(super) fn sync_models(&mut self) -> Result<(), SimError> {
         let Self {
             context, live, set, ..
         } = self;
@@ -187,10 +197,21 @@ impl Subsystems {
             let def = &context.defs[l.system];
             let gm = sys.gm()[0];
             let alone = def.mu_planet_alone_for(gm);
-            if alone.to_bits() != sys.model().mu_planet_alone_m3_per_s2.to_bits() {
-                sys.set_model(def.model_for(gm));
+            let figures_match = sys.model().figure_k_m2.len() == l.ranks.len()
+                && l.ranks.iter().enumerate().all(|(m, r)| {
+                    let k = if *r == 0 {
+                        0.0
+                    } else {
+                        def.figure_k_m2[*r - 1]
+                    };
+                    sys.model().figure_k_m2[m].to_bits() == k.to_bits()
+                });
+            if alone.to_bits() != sys.model().mu_planet_alone_m3_per_s2.to_bits() || !figures_match
+            {
+                sys.set_model(def.model_for_ranks(gm, &l.ranks)?);
             }
         }
+        Ok(())
     }
 
     /// Position du système `rank` parmi les vivants.
@@ -199,16 +220,25 @@ impl Subsystems {
     }
 
     /// Les systèmes dissous sous la forme que l'intégrateur global applique (figure propre et 1PN de la planète) : le modèle de
-    /// chacun est réduit aux membres restants, chaque lune gardant la constante de son rang d'origine.
-    pub(super) fn block_systems(&self) -> Result<Vec<BlockSystem>, SimError> {
+    /// chacun est réduit aux membres restants, chaque lune gardant la constante de son rang d'origine. Le modèle suit le GM
+    /// COURANT de la planète (`bodies[members[0]]`, GM effectif) comme [`SystemDef::model_for`] : `mu_P = mu_P' - GM replié`
+    /// (lunes-et-aplatissement.md § 6.1, suivi du lot 1e : un GM de planète édité après la dissolution). `bodies` est l'état
+    /// massif DONT les indices sont ceux de `Dissolved::members`.
+    pub(super) fn block_systems(&self, bodies: &[BodyState]) -> Result<Vec<BlockSystem>, SimError> {
         self.dissolved
             .iter()
             .map(|d| {
                 let def = self.context.defs.get(d.system).ok_or_else(|| {
                     SimError::Invalid(format!("système dissous de rang {} inconnu", d.system))
                 })?;
+                let planet = bodies.get(d.members[0]).ok_or_else(|| {
+                    SimError::Invalid(format!(
+                        "système dissous {} : planète hors de l'état massif",
+                        d.system
+                    ))
+                })?;
                 Ok(BlockSystem {
-                    model: Arc::new(def.model().restricted_to(&d.ranks)?),
+                    model: Arc::new(def.model_for(planet.gm_m3_per_s2).restricted_to(&d.ranks)?),
                     members: d.members.clone(),
                 })
             })
@@ -270,12 +300,14 @@ impl<I: Integrator> NBodyRegion<I> {
                 eps: spec.eps,
             };
             let orbits = def.member_orbits(&init.gm_m3_per_s2, &init.rho_m, &init.drho_m_per_s);
+            let ranks = (0..init.gm_m3_per_s2.len()).collect();
             integrators.push(Self::subsystem_integrator(&init, primary)?);
             live.push(Live {
                 system: sb.system,
                 barycentre,
                 pushed_end_s: t_grid_tdb_s,
                 orbits,
+                ranks,
             });
         }
         let set = SubsystemSet::new(integrators, shards.max(1)).map_err(sim)?;
@@ -300,10 +332,13 @@ impl<I: Integrator> NBodyRegion<I> {
     }
 
     /// Systèmes dissous, sous la forme que l'intégrateur global applique (vide sans sous-système).
-    pub(super) fn block_systems(&self) -> Result<Vec<BlockSystem>, WorldError> {
+    pub(super) fn block_systems(
+        &self,
+        bodies: &[BodyState],
+    ) -> Result<Vec<BlockSystem>, WorldError> {
         self.subs
             .as_ref()
-            .map_or_else(|| Ok(Vec::new()), Subsystems::block_systems)
+            .map_or_else(|| Ok(Vec::new()), |s| s.block_systems(bodies))
             .map_err(sim)
     }
 
@@ -351,33 +386,67 @@ impl<I: Integrator> NBodyRegion<I> {
         })
     }
 
-    /// Rangs des systèmes dont un membre est RETIRÉ par `edits` (ordre croissant, sans doublon). Un retrait (EF-20) change la
-    /// composition du système : tant que le lot 1f ne la prend pas en charge, le système est replié en un bloc à `t_e` avant le
-    /// retrait (`RegionPropagator::apply_massive`). Les autres éditions d'un membre (GM, rayon, état) gardent le système
-    /// (`nbody_member_edit.rs`).
-    pub(super) fn removed_member_systems(
+    /// Systèmes vivants que les retraits de `edits` (EF-20) font cesser d'être des systèmes, par rang croissant : la planète est
+    /// retirée (`PlanetRemoved`), ou il ne reste aucune lune (`LastMoonRemoved`). Ils sont repliés en un bloc à `t_e` AVANT le
+    /// retrait (`RegionPropagator::apply_massive`), puis la dissolution est journalisée à `t_e` avec ce motif (lot 1f, ADR-0029
+    /// § 4). Un retrait qui laisse au moins une lune ne figure pas ici : le système reste vivant, reconstruit sans la lune
+    /// (`nbody_member_edit.rs`). `member_local` : indice local de la lune retirée en dernier (`LastMoonRemoved`).
+    pub(super) fn removal_dissolutions(
         &self,
         edits: &[crate::region::MassiveEdit],
-    ) -> Vec<usize> {
-        use crate::region::MassiveEdit;
-        let mut out: Vec<usize> = edits
+    ) -> Vec<crate::region::SystemDissolution> {
+        use crate::region::{MassiveEdit, SystemDissolution};
+        let Some(subs) = self.subs.as_ref() else {
+            return Vec::new();
+        };
+        // `(système, membre, indice local)` des retraits de membres de systèmes vivants.
+        let mut removed: Vec<(usize, usize, usize)> = edits
             .iter()
             .filter_map(|edit| match edit {
                 MassiveEdit::Remove { local } => match self.locals.get(*local) {
-                    Some(Local::Member { system, .. }) => Some(*system),
+                    Some(Local::Member { system, member }) => Some((*system, *member, *local)),
                     _ => None,
                 },
                 _ => None,
             })
             .collect();
-        out.sort_unstable();
-        out.dedup();
+        removed.sort_unstable();
+        removed.dedup();
+        let mut out: Vec<SystemDissolution> = Vec::new();
+        for &(system, _, local) in &removed {
+            if out.iter().any(|d| d.system == system) {
+                continue;
+            }
+            let Some(slot) = subs.slot_of(system) else {
+                continue;
+            };
+            let members = subs.set.systems()[slot].members();
+            let of_system: Vec<&(usize, usize, usize)> =
+                removed.iter().filter(|r| r.0 == system).collect();
+            let planet = of_system.iter().any(|r| r.1 == 0);
+            let moons_removed = of_system.iter().filter(|r| r.1 > 0).count();
+            if planet {
+                out.push(SystemDissolution {
+                    system,
+                    motif: pandora_sim::subsystem::BreakMotif::PlanetRemoved,
+                    member_local: None,
+                });
+            } else if members - 1 <= moons_removed {
+                // La dernière lune retirée (par l'ordre des indices locaux) donne son nom à la dissolution.
+                let last = of_system.iter().map(|r| r.2).max().unwrap_or(local);
+                out.push(SystemDissolution {
+                    system,
+                    motif: pandora_sim::subsystem::BreakMotif::LastMoonRemoved,
+                    member_local: Some(last),
+                });
+            }
+        }
         out
     }
 
     /// Membre `(rang du système, rang du membre)` d'un corps de contact VIRTUEL (indice >= nombre de corps massifs : le membre
     /// `body - n` de la liste plate des membres des systèmes de la règle P-B, voir `sim::testmass::contact`).
-    fn virtual_member(&self, body: usize) -> Option<(usize, usize)> {
+    pub(super) fn virtual_member(&self, body: usize) -> Option<(usize, usize)> {
         let subs = self.subs.as_ref()?;
         let mut k = body.checked_sub(self.propagator.config().gm_m3_per_s2.len())?;
         for (live, sys) in subs.live.iter().zip(subs.set.systems()) {
@@ -466,6 +535,36 @@ impl<I: Integrator> NBodyRegion<I> {
         Ok(())
     }
 
+    /// Contact en attente (massif ou interne) : chaque sous-système sans contact interne avance par pas naturels jusqu'à son
+    /// instant `t_c`, tant que le pas tient dans l'anneau du global (fin du pas du contact massif). Un contact interne constaté plus tôt
+    /// devient le contact en attente et ramène `t_c` : les autres sous-systèmes sont alors couverts jusque-là (point fixe, `t_c`
+    /// ne fait que décroître). Sans contact en attente, rien n'est fait.
+    ///
+    /// Les pas pris sont ceux que le sous-système ferait de toute façon : la résolution reprend le sous-système du début du pas
+    /// qui contient son instant de coupe (`rewind_subsystems_to`), donc l'état à `t_c` ne dépend pas de ce que cette couverture
+    /// a déjà avancé. Un pas qui ne tient pas dans l'anneau reste à la coupe (`cover_subsystems_at_contact`), sans balayage. Il ne
+    /// contient en général aucun contact : il n'est pas borné par le limiteur, donc n'approche aucune paire dépistée. Deux cas y
+    /// échappent (`docs/physics/modele-dynamique.md`, « Couverture naturelle avant la coupe », limite résiduelle) : un pas non
+    /// dépisté à son début (`r . w >= 0` ou `b_lin >= 2 R_cap`, physiquement improbable), et un pas borné au plancher de 1 ms avec un
+    /// contact à moins de 1 ms de la fin de l'anneau. Le contact est alors daté à l'instant de la coupe s'il y a recouvrement (retard
+    /// inférieur à la durée du pas), manqué sinon.
+    pub(super) fn cover_subsystems_naturally(&mut self) -> Result<(), WorldError> {
+        while let Some(t_c) = self.pending_contact_time() {
+            self.with_tide(|subs, tide| subs.set.advance_covering(tide, t_c))
+                .transpose()
+                .map_err(sim)?;
+            self.sync_member_rings()?;
+            // Les entrées de Roche des pas pris ici : la reprise de la résolution vide celles du sous-système (`restore_resume_at`)
+            // et `push_tidal` jette celles d'avant l'instant de coupe ; relevées maintenant, elles survivent (sans doublon : le
+            // sous-système les rend une seule fois, `push_tidal` ignore une entrée déjà présente).
+            self.harvest_member_tidal(self.time_tdb_s);
+            if !self.pending_contact_time().is_some_and(|t| t < t_c) {
+                break;
+            }
+        }
+        Ok(())
+    }
+
     /// La production du global s'est arrêtée à un contact massif (son pas ne finit pas à `need`) et un sous-système ne couvre
     /// pas `need` : il est coupé pour que les masses-tests puissent lire ses membres.
     ///
@@ -480,23 +579,33 @@ impl<I: Integrator> NBodyRegion<I> {
         &mut self,
         need_tdb_s: f64,
     ) -> Result<(), WorldError> {
-        if let Some(contact) = self.massive_contact
+        // Avant toute coupe : chaque sous-système avance par pas NATURELS jusqu'au contact en attente, pour que ses propres contacts
+        // d'avant ce contact soient vus sur le polynôme d'un pas naturel (m-A). Un pas coupé n'est jamais balayé : le contact
+        // dépendrait de la cadence (D7) ; et le limiteur de rencontre ferait traverser la planète par pas d'une milliseconde.
+        self.cover_subsystems_naturally()?;
+        if let Some(t_pending) = self.pending_contact_time()
             && !self.subsystems_cover(need_tdb_s)
         {
-            let (t_c, t_g) = (contact.t_tdb_s, self.massive.time_tdb_s());
+            let (t_c, t_g) = (t_pending, self.massive.time_tdb_s());
             // Règle par sous-système, selon son instant `t_s` : avant le contact (`t_s < t_c`), la coupe est à `t_c` même si
             // `need > t_c` (le balayage s'arrête au contact, `sync_to_massive_contact`, les masses-tests ne lisent pas les
             // lunes au-delà de `t_c`). Une coupe à `need` ferait un pas `[t_s, need]` ; rejeté, `step_to` le remplace par un pas
             // intermédiaire `[t_s, t_s + x]` qui dépend de `need` donc de la cadence, et qui, s'il finit avant `t_c`, reste dans
             // l'histoire que la résolution restaure. Après le contact (`t_s >= t_c`), le pas qui le contient est un pas naturel
             // antérieur, que la résolution reprend : couper à `need` est sans risque.
-            self.cut_subsystems_by(|t_s| {
-                if t_s < t_c {
-                    t_c.min(t_g)
-                } else {
-                    need_tdb_s.min(t_g)
-                }
-            })?;
+            // Entrées de Roche des pas coupés : celles d'après `t_c` ne sont pas gardées. Le pas coupé à `need` (`t_s >= t_c`) dépend
+            // de la cible de l'`advance_to` : ses entrées d'après `t_c` ne seraient jamais rendues, mais elles entreraient dans le
+            // snapshot et la sauvegarde, et l'état dépendrait de la cadence (D7). La résolution les redétecte.
+            self.cut_subsystems_by(
+                |t_s| {
+                    if t_s < t_c {
+                        t_c.min(t_g)
+                    } else {
+                        need_tdb_s.min(t_g)
+                    }
+                },
+                t_c,
+            )?;
         }
         Ok(())
     }
@@ -634,13 +743,22 @@ impl<I: Integrator> NBodyRegion<I> {
     /// Coupe chaque sous-système à `t_e` exactement (`step_to`, ADR-0029 § 2) ; l'anneau global lu va jusqu'à `t_e` (coupe du
     /// global faite avant). Les polynômes rejoignent les anneaux annexes des masses-tests.
     pub(super) fn cut_subsystems_to(&mut self, t_e_tdb_s: f64) -> Result<(), WorldError> {
-        self.cut_subsystems_by(|_| t_e_tdb_s)
+        self.cut_subsystems_by(|_| t_e_tdb_s, t_e_tdb_s)
     }
 
     /// Comme [`Self::cut_subsystems_to`], l'instant de coupe de chaque sous-système étant fonction de son instant courant.
-    fn cut_subsystems_by(&mut self, target: impl Fn(f64) -> f64) -> Result<(), WorldError> {
+    fn cut_subsystems_by(
+        &mut self,
+        target: impl Fn(f64) -> f64,
+        tidal_until_tdb_s: f64,
+    ) -> Result<(), WorldError> {
         self.with_tide(|subs, tide| -> Result<(), SimError> {
             for sys in subs.set.systems_mut() {
+                // Un système au contact interne constaté est déjà au-delà de `t_c` : le couper plus loin traverserait les deux corps
+                // (force singulière). Les masses-tests ne lisent pas ses membres au-delà de `t_c`.
+                if sys.member_contact().is_some() {
+                    continue;
+                }
                 let t_e_tdb_s = target(sys.time_tdb_s());
                 if sys.time_tdb_s() < t_e_tdb_s {
                     sys.step_to(tide, t_e_tdb_s)?;
@@ -650,7 +768,10 @@ impl<I: Integrator> NBodyRegion<I> {
         })
         .transpose()
         .map_err(sim)?;
-        self.sync_member_rings()
+        self.sync_member_rings()?;
+        // Entrées de Roche des pas coupés (M1b) : relevées tout de suite, avant que la résolution ne reprenne le sous-système.
+        self.harvest_member_tidal_until(self.time_tdb_s, tidal_until_tdb_s);
+        Ok(())
     }
 
     /// Fin d'une coupe dure à `t_e` : l'anneau global est vidé, l'histoire des sous-systèmes d'avant `t_e` n'est plus lue.
@@ -742,6 +863,7 @@ impl<I: Integrator> NBodyRegion<I> {
                 barycentre: l.barycentre,
                 state,
                 orbits: l.orbits.clone(),
+                ranks: l.ranks.clone(),
             });
         }
         Some((
@@ -772,11 +894,9 @@ impl<I: Integrator> NBodyRegion<I> {
         };
         // Même structure : restauration sur place (pas de nouveau pool de fils).
         if subs.live.len() == snap.live.len()
-            && subs
-                .live
-                .iter()
-                .zip(&snap.live)
-                .all(|(l, s)| l.system == s.system && l.barycentre == s.barycentre)
+            && subs.live.iter().zip(&snap.live).all(|(l, s)| {
+                l.system == s.system && l.barycentre == s.barycentre && l.ranks == s.ranks
+            })
         {
             for ((l, sys), ls) in subs
                 .live
@@ -790,7 +910,7 @@ impl<I: Integrator> NBodyRegion<I> {
                 l.orbits.clone_from(&ls.orbits);
             }
             subs.dissolved.clone_from(&snap.dissolved);
-            subs.sync_models();
+            subs.sync_models().map_err(sim)?;
             subs.set_primary(primary);
             return Ok(());
         }
@@ -802,17 +922,36 @@ impl<I: Integrator> NBodyRegion<I> {
         let mut integrators = Vec::new();
         let mut live = Vec::new();
         for ls in &snap.live {
-            let mut sys = match old.iter().position(|(r, _)| *r == ls.system) {
+            // Un intégrateur de même rang n'est repris que s'il a les mêmes membres (lot 1f : une lune retirée change la taille
+            // et le modèle) ; sinon un neuf, de la taille de l'instantané, que `restore` remplit.
+            let reusable = old
+                .iter()
+                .position(|(r, s)| *r == ls.system && s.members() == ls.state.members());
+            let mut sys = match reusable {
                 Some(k) => old.remove(k).1,
                 None => {
                     let def = subs.def(ls.system);
-                    let n = def.member_count();
+                    let n = ls.state.members();
+                    let all_gm: Vec<f64> = std::iter::once(def.mu_planet_effective_m3_per_s2)
+                        .chain(def.member_gm_m3_per_s2.iter().copied())
+                        .collect();
                     let init = SubsystemInit {
-                        model: def.model(),
+                        model: def
+                            .model_for_ranks(def.mu_planet_effective_m3_per_s2, &ls.ranks)
+                            .map_err(sim)?,
                         barycentre: ls.barycentre,
-                        gm_m3_per_s2: std::iter::once(def.mu_planet_effective_m3_per_s2)
-                            .chain(def.member_gm_m3_per_s2.iter().copied())
-                            .collect(),
+                        gm_m3_per_s2: ls
+                            .ranks
+                            .iter()
+                            .map(|r| {
+                                all_gm.get(*r).copied().ok_or_else(|| {
+                                    invalid(format!(
+                                        "snapshot : rang de membre {r} hors du système {}",
+                                        ls.system
+                                    ))
+                                })
+                            })
+                            .collect::<Result<Vec<f64>, WorldError>>()?,
                         rho_m: (0..n)
                             .map(|i| [1.0e6 * (i as f64 + 1.0), 0.0, 0.0])
                             .collect(),
@@ -833,12 +972,13 @@ impl<I: Integrator> NBodyRegion<I> {
                 barycentre: ls.barycentre,
                 pushed_end_s: end,
                 orbits: ls.orbits.clone(),
+                ranks: ls.ranks.clone(),
             });
         }
         subs.set = SubsystemSet::new(integrators, subs.threads).map_err(sim)?;
         subs.live = live;
         subs.dissolved.clone_from(&snap.dissolved);
-        subs.sync_models();
+        subs.sync_models().map_err(sim)?;
         subs.set_primary(primary);
         Ok(())
     }
@@ -856,9 +996,52 @@ impl<I: Integrator> NBodyRegion<I> {
                     t_tdb_s: b.t_tdb_s,
                     system: live.system,
                     motif: b.motif,
+                    member_rank: live.ranks.get(b.member).copied().unwrap_or(0),
                 })
             })
             .collect()
+    }
+
+    /// Premiers contacts internes constatés (lot 1f, passe 2), un par système au plus, par rang de système croissant : instant et
+    /// indices LOCAUX `a < b` des deux membres.
+    pub(super) fn member_contacts(&self) -> Vec<pandora_sim::Contact> {
+        let Some(subs) = self.subs.as_ref() else {
+            return Vec::new();
+        };
+        let local_of = |system: usize, member: usize| {
+            self.locals
+                .iter()
+                .position(|l| *l == Local::Member { system, member })
+        };
+        subs.live
+            .iter()
+            .zip(subs.set.systems())
+            .filter_map(|(live, sys)| {
+                let c = sys.member_contact()?;
+                let (a, b) = (local_of(live.system, c.a)?, local_of(live.system, c.b)?);
+                Some(pandora_sim::Contact {
+                    t_tdb_s: c.t_tdb_s,
+                    a: a.min(b),
+                    b: a.max(b),
+                })
+            })
+            .collect()
+    }
+
+    /// Instant du contact en attente le plus précoce : contact massif–massif ou contact interne d'un système (lot 1f, passe 2).
+    /// La production s'arrête là et la résolution recoupe tout à cet instant.
+    pub(super) fn pending_contact_time(&self) -> Option<f64> {
+        let massive = self.massive_contact.map(|c| c.t_tdb_s);
+        self.member_contacts()
+            .into_iter()
+            .map(|c| c.t_tdb_s)
+            .chain(massive)
+            .min_by(f64::total_cmp)
+    }
+
+    /// Contact interne constaté d'instant `<= t_tdb_s` (le balayage s'arrête après le bloc qui le contient).
+    pub(super) fn has_member_contact_until(&self, t_tdb_s: f64) -> bool {
+        self.member_contacts().iter().any(|c| c.t_tdb_s <= t_tdb_s)
     }
 
     /// Rupture constatée d'instant `<= t_tdb_s` (le balayage s'arrête après le bloc qui la contient).
@@ -915,6 +1098,8 @@ pub(super) struct LiveSnapshot {
     pub barycentre: usize,
     pub state: SubsystemSnapshot,
     pub orbits: Vec<MemberOrbit>,
+    /// Rangs d'origine des membres (voir [`Live::ranks`]).
+    pub ranks: Vec<usize>,
 }
 
 /// Structure et états des sous-systèmes à la prise d'un snapshot (ADR-0029 § 4) : les systèmes vivants avec l'état exact IAS15

@@ -382,6 +382,21 @@ impl World {
         let applied = self.engines[rank]
             .propagator
             .apply_massive(t_e, &plan.edits)?;
+        // Dissolutions causées par l'événement (retrait de la planète ou de la dernière lune, lot 1f) : la lune en cause est lue
+        // AVANT le retrait des indices locaux.
+        let dissolutions: Vec<crate::world_advance::HierarchyCandidate> = applied
+            .dissolved
+            .iter()
+            .map(|d| crate::world_advance::HierarchyCandidate {
+                rank,
+                t_tdb_s: t_e,
+                system: d.system,
+                motif: d.motif,
+                moon: d
+                    .member_local
+                    .and_then(|local| self.engines[rank].locals.get(local).copied()),
+            })
+            .collect();
         // Étape 6 : magasin (états et grandeurs), `locals`, régions, index.
         let mut store = self.store.clone();
         for (id, (_, previous)) in plan.state_targets.iter().zip(&applied.previous_states) {
@@ -472,6 +487,12 @@ impl World {
             .chain(&applied.members_after)
             .cloned()
             .collect();
+        // Journal : « HierarchyBreak, puis dissolve-subsystem, datés de t_e » (ADR-0029 § 4). Le système est déjà replié par
+        // l'événement lui-même : l'événement de simulation journalisé le constate (`process_dissolve`). En dernier, pour qu'un
+        // échec plus haut ne laisse rien au journal.
+        for candidate in &dissolutions {
+            self.record_hierarchy(candidate)?;
+        }
         Ok(massive_warnings(&all, applied.primary_after, &changed))
     }
 }

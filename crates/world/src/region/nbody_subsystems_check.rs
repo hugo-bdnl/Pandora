@@ -40,6 +40,13 @@ impl SubsystemsSnapshot {
                     l.barycentre, l.system
                 )));
             }
+            let ordered = l.ranks.first() == Some(&0) && l.ranks.windows(2).all(|w| w[0] < w[1]);
+            if l.ranks.len() != l.state.members() || !ordered {
+                return Err(invalid(format!(
+                    "système {} : autant de rangs d'origine croissants que de membres (planète en tête) exigés",
+                    l.system
+                )));
+            }
             if l.orbits.len() != l.state.members() {
                 return Err(invalid(format!(
                     "système {} : {} orbites pour {} membres",
@@ -103,7 +110,10 @@ impl SubsystemsSnapshot {
                     l.system
                 ))
             })?;
-            if l.state.members() != def.member_count() {
+            // Un système vivant peut avoir perdu des lunes (lot 1f) : ses rangs d'origine restent dans le système.
+            if l.state.members() > def.member_count()
+                || l.ranks.last().is_some_and(|&r| r >= def.member_count())
+            {
                 return Err(invalid(format!(
                     "système {} : {} membres dans l'état, {} dans le jeu de données",
                     l.system,

@@ -15,6 +15,7 @@ use crate::constants::{
     CONTACT_ENDPOINT_DISTANCE_MULTIPLE, CONTACT_SAMPLES, CONTACT_TIME_TOLERANCE_S,
     MASSIVE_ENCOUNTER_DT_MIN_S, MASSIVE_ENCOUNTER_FRACTION,
 };
+use crate::ellipsoid::{BodyShape, ShapeBody};
 use crate::state::BodyState;
 use crate::step_polynomial::StepPolynomial;
 use crate::testmass::ring::eval_body;
@@ -80,6 +81,45 @@ pub fn first_inward_crossing(
     t0_tdb_s: f64,
     t1_tdb_s: f64,
 ) -> Option<f64> {
+    first_inward_crossing_with(
+        distance_m,
+        radius_m,
+        t0_tdb_s,
+        t1_tdb_s,
+        CrossingTolerance::STANDARD,
+    )
+}
+
+/// Arrêt de la bissection d'un contact : largeur de l'intervalle en temps (s) ou distance au rayon relative à `radius_m`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CrossingTolerance {
+    pub time_s: f64,
+    pub relative_distance: f64,
+}
+
+impl CrossingTolerance {
+    /// Celle du contact sphérique (`CONTACT_TIME_TOLERANCE_S`, `CONTACT_DISTANCE_RELATIVE_TOLERANCE`).
+    pub const STANDARD: Self = Self {
+        time_s: CONTACT_TIME_TOLERANCE_S,
+        relative_distance: CONTACT_DISTANCE_RELATIVE_TOLERANCE,
+    };
+    /// Contact sur l'ellipsoïde d'une planète (`TOL-78` (a) : l'écart à la surface doit rester sous `10^-9` en valeur de
+    /// l'équation implicite, soit `~ 0,03 m` sur Saturne à 60 km/s : `10^-6 s` ne suffit plus, la résolution de `t` (1,2e-7 s
+    /// à 8e8 s TDB) est la limite).
+    pub const SURFACE: Self = Self {
+        time_s: 1.0e-8,
+        relative_distance: 4.0e-10,
+    };
+}
+
+/// [`first_inward_crossing`] avec une tolérance d'arrêt donnée.
+pub fn first_inward_crossing_with(
+    distance_m: &dyn Fn(f64) -> f64,
+    radius_m: f64,
+    t0_tdb_s: f64,
+    t1_tdb_s: f64,
+    tolerance: CrossingTolerance,
+) -> Option<f64> {
     let n = CONTACT_SAMPLES;
     let t_of = |k: usize| {
         if k == n {
@@ -102,8 +142,9 @@ pub fn first_inward_crossing(
     };
     let dip_search = |k: usize| {
         let (lo, hi) = (t_of(k.saturating_sub(1)), t_of((k + 1).min(n)));
-        let (t_min, d_min) = golden_minimum(distance_m, lo, hi, (t_of(k), d[k]));
-        (d_min <= radius_m).then(|| bisect_inward(distance_m, radius_m, lo, t_min, d_min))
+        let (t_min, d_min) = golden_minimum(distance_m, lo, hi, (t_of(k), d[k]), tolerance);
+        (d_min <= radius_m)
+            .then(|| bisect_inward(distance_m, radius_m, lo, t_min, d_min, tolerance))
     };
     if is_dip(0)
         && let Some(t) = dip_search(0)
@@ -118,6 +159,7 @@ pub fn first_inward_crossing(
                 t_of(k - 1),
                 t_of(k),
                 d[k],
+                tolerance,
             ));
         }
         if is_dip(k)
@@ -136,10 +178,10 @@ fn bisect_inward(
     mut lo: f64,
     mut hi: f64,
     mut d_hi: f64,
+    tolerance: CrossingTolerance,
 ) -> f64 {
     for _ in 0..MAX_SEARCH_ITERATIONS {
-        if hi - lo <= CONTACT_TIME_TOLERANCE_S
-            || radius_m - d_hi <= CONTACT_DISTANCE_RELATIVE_TOLERANCE * radius_m
+        if hi - lo <= tolerance.time_s || radius_m - d_hi <= tolerance.relative_distance * radius_m
         {
             break;
         }
@@ -165,12 +207,13 @@ fn golden_minimum(
     mut a: f64,
     mut b: f64,
     fallback: (f64, f64),
+    tolerance: CrossingTolerance,
 ) -> (f64, f64) {
     let mut c = b - GOLDEN_RATIO_CONJUGATE * (b - a);
     let mut e = a + GOLDEN_RATIO_CONJUGATE * (b - a);
     let (mut dc, mut de) = (distance_m(c), distance_m(e));
     for _ in 0..MAX_SEARCH_ITERATIONS {
-        if b - a <= CONTACT_TIME_TOLERANCE_S || !(a < c && c < e && e < b) {
+        if b - a <= tolerance.time_s || !(a < c && c < e && e < b) {
             break;
         }
         if dc <= de {
@@ -201,6 +244,21 @@ pub fn earliest_contact(
     gm_m3_per_s2: &[f64],
     radii_m: &[f64],
 ) -> Option<Contact> {
+    earliest_contact_with_shapes(step, gm_m3_per_s2, radii_m, &[])
+}
+
+/// Comme [`earliest_contact`], avec les formes aplaties des planètes (lot 1f, passe 3, EF-04 (4), D104) : pour une paire dont un
+/// corps `p` porte une forme (`ShapeBody::Global(p)`, la même numérotation que le polynôme), le contact est celui de l'ELLIPSOÏDE
+/// de `p` (la distance signée du centre de l'autre corps à la surface atteint son rayon, [`CrossingTolerance::SURFACE`]), comme
+/// pour les masses-tests ; le dépistage prend le rayon équatorial (un sur-ensemble de l'ellipsoïde, le franchissement exact
+/// décide). Les autres paires sont des sphères de rayon moyen, bit à bit comme [`earliest_contact`] sans forme. Si les deux corps
+/// d'une paire portent une forme, celle du plus petit indice est utilisée et l'autre reste une sphère.
+pub fn earliest_contact_with_shapes(
+    step: &StepPolynomial,
+    gm_m3_per_s2: &[f64],
+    radii_m: &[f64],
+    shapes: &[BodyShape],
+) -> Option<Contact> {
     let n = step.len() / 3;
     let mut best: Option<Contact> = None;
     for a in 0..n {
@@ -210,7 +268,21 @@ pub fn earliest_contact(
                 continue;
             }
             let mu_sum = gm_m3_per_s2[a] + gm_m3_per_s2[b];
-            let Some(h) = pair_contact_t(step, a, b, r_sum, mu_sum) else {
+            let shaped = shapes
+                .iter()
+                .find(|s| s.body == ShapeBody::Global(a))
+                .map(|s| (s, a, b))
+                .or_else(|| {
+                    shapes
+                        .iter()
+                        .find(|s| s.body == ShapeBody::Global(b))
+                        .map(|s| (s, b, a))
+                });
+            let found = match shaped {
+                Some((shape, p, s)) => shaped_pair_contact_t(step, (shape, p, s), radii_m, mu_sum),
+                None => pair_contact_t(step, a, b, r_sum, mu_sum),
+            };
+            let Some(h) = found else {
                 continue;
             };
             let t = h;
@@ -242,6 +314,43 @@ fn pair_contact_t(
     }
     let at = |t: f64| norm(relative(((t - step.t0_tdb_s) / step.dt_s).min(1.0)).0);
     first_inward_crossing(&at, r_sum_m, step.t0_tdb_s, step.t0_tdb_s + step.dt_s)
+}
+
+/// Contact de la planète aplatie `p` (forme `shape`) avec le corps `s` dans le pas `step` : la distance signée du centre de `s` à
+/// la surface de l'ellipsoïde atteint `R_s` (`BodyShape::contact_distance_m` contre `R_p + R_s`).
+fn shaped_pair_contact_t(
+    step: &StepPolynomial,
+    (shape, p, s): (&BodyShape, usize, usize),
+    radii_m: &[f64],
+    mu_sum_m3_per_s2: f64,
+) -> Option<f64> {
+    let screening_m = shape.ellipsoid.equatorial_m() + radii_m[s];
+    if !(screening_m > 0.0 && radii_m[s] > 0.0) {
+        return None;
+    }
+    // Position et vitesse de `s` relatives à `p`.
+    let relative = |h: f64| {
+        let (pp, vp) = eval_body(step, h, p);
+        let (ps, vs) = eval_body(step, h, s);
+        (sub(ps, pp), sub(vs, vp))
+    };
+    let (r0, w0) = relative(0.0);
+    let (r1, _) = relative(1.0);
+    let near_ends = norm(r0).min(norm(r1)) < CONTACT_ENDPOINT_DISTANCE_MULTIPLE * screening_m;
+    if !(near_ends || is_encounter_candidate(r0, w0, screening_m, mu_sum_m3_per_s2)) {
+        return None;
+    }
+    let at = |t: f64| {
+        let rel = relative(((t - step.t0_tdb_s) / step.dt_s).min(1.0)).0;
+        shape.contact_distance_m(rel, t, radii_m[p])
+    };
+    first_inward_crossing_with(
+        &at,
+        radii_m[p] + radii_m[s],
+        step.t0_tdb_s,
+        step.t0_tdb_s + step.dt_s,
+        CrossingTolerance::SURFACE,
+    )
 }
 
 /// Limiteur de pas massif (étape 1) : la plus petite borne `max(f (|d| - R_i - R_j) / |v|, dt_min)` sur les paires en

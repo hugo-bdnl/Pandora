@@ -17,7 +17,9 @@
 //! calcul (`Sim`).
 
 use std::fmt;
+use std::sync::Arc;
 
+use crate::ZonalField;
 use crate::constants::JULIAN_YEAR_S;
 use crate::det_math::{cos, sin};
 use crate::forces::ForceModel;
@@ -25,9 +27,26 @@ use crate::ias15::{Ias15, Ias15Config};
 use crate::integrator::{Integrator, StepParams, step_natural};
 use crate::state::{SimError, State};
 use crate::step_polynomial::StepPolynomial;
+use crate::subsystem::BlockSystem;
 use crate::testmass::{
     TestMassConfig, TestMassContact, TestMassPropagator, TestMassProps, TestMassSet,
 };
+
+/// Forces propres des planètes aplaties et de leurs systèmes dans le bac à sable (lot 1f, suivi « Lot 1b → 1f » : le tir visé
+/// ignorait le J2). Les indices sont ceux de l'état `start` du bac à sable. Le projectile et les corps massifs ressentent les
+/// mêmes termes qu'en production (`ZonalField` ; figure propre et 1PN de la planète d'un système, `BlockSystem`) : sans eux, la
+/// cible (une lune, ou la Terre) s'écarte de plusieurs rayons de sa position réelle en quelques jours (Io : 1 900 km en 2 j,
+/// phase de la précession). Vide : le modèle d'avant (aucun aplatissement).
+#[derive(Debug, Clone, Default)]
+pub struct AimModel {
+    /// Corps aplatis (J2 / J4, `delta J_n` des membres de leur système).
+    pub zonal: Option<Arc<ZonalField>>,
+    /// Systèmes planète + lunes dont la figure propre et le 1PN de la planète s'appliquent (ceux d'un bloc).
+    pub dissolved: Vec<BlockSystem>,
+    /// Formes aplaties des corps (indices `ShapeBody::Global` de l'état `start`) : le contact du projectile avec une planète
+    /// est celui de son ellipsoïde (EF-04 (4), `TOL-78`), et le tir visé sur elle est posé à la surface de l'ellipsoïde.
+    pub shapes: Vec<crate::ellipsoid::BodyShape>,
+}
 
 /// Écart de départ relatif : le projectile part à `(1 + AIM_CLEARANCE)(R_T + R_p) n̂` (modele-dynamique.md § Point de
 /// départ ; évite un départ en recouvrement).
@@ -263,12 +282,15 @@ fn massive_polynomials(
     forces: ForceModel,
     params: &StepParams,
     t_end_tdb_s: f64,
+    model: &AimModel,
 ) -> Result<Vec<StepPolynomial>, SimError> {
     let mut massive = Ias15::new(Ias15Config {
         eps: params.epsilon,
         threads: 1,
         encounter_limiter: true,
     })?;
+    massive.set_zonal_field(model.zonal.clone())?;
+    massive.set_dissolved_systems(model.dissolved.clone())?;
     massive.reset(start, forces)?;
     let mut polynomials = Vec::new();
     while massive.time_tdb_s() < t_end_tdb_s {
@@ -279,6 +301,7 @@ fn massive_polynomials(
 }
 
 /// Propagateur de masses-tests de grille `grid_origin_tdb_s` dont l'anneau porte `polynomials`.
+#[allow(clippy::too_many_arguments)] // lot 1f : le modèle de forces propres s'ajoute aux sept entrées d'avant
 fn propagator_over(
     start: &State,
     forces: ForceModel,
@@ -287,8 +310,9 @@ fn propagator_over(
     grid_origin_tdb_s: f64,
     set: TestMassSet,
     polynomials: &[StepPolynomial],
+    model: &AimModel,
 ) -> Result<TestMassPropagator, SimError> {
-    let config = TestMassConfig::new(
+    let mut config = TestMassConfig::new(
         start.bodies.iter().map(|b| b.gm_m3_per_s2).collect(),
         start.bodies.iter().map(|b| b.radius_m).collect(),
         primary,
@@ -298,6 +322,11 @@ fn propagator_over(
             ..params.clone()
         },
     );
+    if let Some(zonal) = &model.zonal {
+        zonal.validate_for(start.bodies.len())?;
+    }
+    config.zonal = model.zonal.clone();
+    config.shapes = model.shapes.clone();
     let mut propagator = TestMassPropagator::new(set, config)?;
     for p in polynomials {
         propagator.push_polynomial(p)?;
@@ -346,11 +375,26 @@ fn launch_state(
     back: &TestMassPropagator,
     req: &AimRequest,
     radius_sum_m: f64,
+    model: &AimModel,
 ) -> Result<([f64; 3], [f64; 3]), AimError> {
     let g = aim_geometry(req.arrival_direction, req.impact_parameter, req.azimuth_rad)
         .ok_or_else(|| invalid("repère de visée"))?;
     let (r_t, v_t) = back.ring().body_state_at(req.t_impact_tdb_s, req.target)?;
-    let distance_m = (1.0 + AIM_CLEARANCE) * radius_sum_m;
+    // Cible aplatie : le projectile est posé à `(1 + AIM_CLEARANCE)` fois la distance de contact SUR LA DIRECTION `n̂` (rayon de
+    // l'ellipsoïde dans cette direction plus `R_p`), au lieu de la sphère de rayon moyen.
+    let contact_m = match model
+        .shapes
+        .iter()
+        .find(|s| s.body == crate::ellipsoid::ShapeBody::Global(req.target))
+    {
+        Some(shape) => {
+            let radius_p_m = req.projectile_radius_m;
+            let pole = shape.pole.direction_at(req.t_impact_tdb_s);
+            shape.ellipsoid.radius_along(g.normal, pole) + radius_p_m
+        }
+        None => radius_sum_m,
+    };
+    let distance_m = (1.0 + AIM_CLEARANCE) * contact_m;
     let x = std::array::from_fn(|k| r_t[k] + distance_m * g.normal[k]);
     let v = std::array::from_fn(|k| v_t[k] + req.impact_speed_m_per_s * g.arrival[k]);
     Ok((x, v))
@@ -373,6 +417,21 @@ pub fn aimed_initial_state(
     params: &StepParams,
     req: &AimRequest,
 ) -> Result<([f64; 3], [f64; 3]), AimError> {
+    aimed_initial_state_with(start, forces, primary, params, req, &AimModel::default())
+}
+
+/// Comme [`aimed_initial_state`], avec les forces propres des planètes aplaties et de leurs systèmes (`model`, lot 1f).
+///
+/// # Errors
+/// Celles de [`aimed_initial_state`] ; un champ zonal dont un indice sort de `start` est une erreur d'entrée.
+pub fn aimed_initial_state_with(
+    start: &State,
+    forces: ForceModel,
+    primary: Option<usize>,
+    params: &StepParams,
+    req: &AimRequest,
+    model: &AimModel,
+) -> Result<([f64; 3], [f64; 3]), AimError> {
     check_request(start, req)?;
     let target = &start.bodies[req.target];
     let radius_sum_m = target.radius_m + req.projectile_radius_m;
@@ -381,7 +440,7 @@ pub fn aimed_initial_state(
         return Err(AimError::Failed(AimFailure::BelowMutualEscapeSpeed));
     }
     let t_end_s = req.t_impact_tdb_s + AIM_TIME_TOLERANCE_S;
-    let polynomials = massive_polynomials(start, forces, params, t_end_s)?;
+    let polynomials = massive_polynomials(start, forces, params, t_end_s, model)?;
     let props = projectile_props(req);
 
     let mut back = propagator_over(
@@ -392,8 +451,9 @@ pub fn aimed_initial_state(
         req.t_impact_tdb_s,
         TestMassSet::empty(),
         &polynomials,
+        model,
     )?;
-    let (x_i, v_i) = launch_state(&back, req, radius_sum_m)?;
+    let (x_i, v_i) = launch_state(&back, req, radius_sum_m, model)?;
     back.add_particle_with(req.t_impact_tdb_s, x_i, v_i, props)?;
     if let Some(c) = back.contacts().first() {
         return Err(AimError::Failed(AimFailure::OtherBodyFirst {
@@ -413,6 +473,7 @@ pub fn aimed_initial_state(
         start.t_tdb_s,
         set,
         &polynomials,
+        model,
     )?;
     forward.propagate_exact_to(t_end_s)?;
     judge(&forward.contacts(), req.target, req.t_impact_tdb_s).map_err(AimError::Failed)?;

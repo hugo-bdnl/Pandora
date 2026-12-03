@@ -317,6 +317,24 @@ impl ZonalField {
         Self { bodies }
     }
 
+    /// Le champ dans une autre numérotation des corps (lot 1f, bac à sable du tir visé) : `map` rend le nouvel indice d'un
+    /// corps, ou `None` s'il n'y figure pas. Un corps aplati sans nouvel indice sort du champ ; un membre sans nouvel indice sort de
+    /// sa liste. Les constantes sont gardées telles quelles.
+    pub fn remapped(&self, map: &dyn Fn(usize) -> Option<usize>) -> Self {
+        let bodies = self
+            .bodies
+            .iter()
+            .filter_map(|b| {
+                Some(ZonalBody {
+                    index: map(b.index)?,
+                    members: b.members.iter().filter_map(|m| map(*m)).collect(),
+                    ..b.clone()
+                })
+            })
+            .collect();
+        Self { bodies }
+    }
+
     /// Ajoute à `acc` (entrelacé) l'accélération zonale des corps massifs `pos` (entrelacé, GM `gm`), réaction sur la planète
     /// comprise, avec les `poles` du début de pas. Corps hors de `1,25 R_app` : aucun calcul (distance au carré seulement).
     pub fn add_to_massive(&self, poles: &Poles, gm: &[f64], pos: &[f64], acc: &mut [f64]) {

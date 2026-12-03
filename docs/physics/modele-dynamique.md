@@ -1,6 +1,6 @@
 # Modèle dynamique
 
-_Version : 2026-10-11, complété le 2026-10-23 (indice du primaire dans `sim`, lot P1) et le 2026-11-04 (événements sur un corps massif, lot P5b ; bornes de GM, décisions O-1 et D55) et le 2026-11-11 (lot P6 : confirmation d'un contact après la coupe, domaine du tir visé, questions A1 et A4). Décisions d'entrée (non rediscutées) : Newton N-corps + correction 1PN du Soleil, IAS15 par défaut
+_Version : 2026-10-11, complété le 2026-10-23 (indice du primaire dans `sim`, lot P1) et le 2026-11-04 (événements sur un corps massif, lot P5b ; bornes de GM, décisions O-1 et D55) et le 2026-11-11 (lot P6 : confirmation d'un contact après la coupe, domaine du tir visé, questions A1 et A4) et le 2026-12-02 (lot 1f d'E1.2 : tir visé sur une planète aplatie ou sur une lune, bac à sable avec J2, figure et 1PN ; passes 2 et 3 : limiteur de rencontre d'un sous-système, contacts internes, oracle de la chute de Titan ; passe 4 : couverture des sous-systèmes par pas naturels avant la coupe d'un contact en attente) et le 2026-12-03 (passe 5 : pas naturel non refait, entrées de Roche sur le polynôme coupé, limiteur massif au rayon équatorial, tir massif accepté sur une planète aplatie). Décisions d'entrée (non rediscutées) : Newton N-corps + correction 1PN du Soleil, IAS15 par défaut
 derrière l'interface `Integrator` (ADR-0002, ENF-10), détection de collision continue, événements appliqués entre deux
 pas (ADR-0005), SI float64, TDB, ICRF barycentrique (ADR-0003)._
 
@@ -338,6 +338,99 @@ reste ≤ 10⁻⁶ s tant que `|t| < 2³³ s ≈ 8,6 × 10⁹ s` (vers l'an 2272
 `t ≈ 5,4 × 10⁹ s`), un ulp vaut 9,5 × 10⁻⁷ s : la bissection atteint encore 10⁻⁶ s, mais à un ulp près. D'où la règle
 d'arrêt `mid == lo || mid == hi`, qui évite une boucle infinie au-delà de cette borne.
 
+### Limiteur de rencontre d'un sous-système (lot 1f d'E1.2)
+
+Les contacts internes d'un système vivant (lune contre sa planète, lune contre lune ;
+[lunes § 10](lunes-et-aplatissement.md#10-roche-impacts-forme-aplatie)) sont détectés sur les pas **naturels** du sous-système,
+jamais coupés. L'étape 1 ci-dessus y a son équivalent, évalué au début de chaque pas sur les états `rho` :
+
+- paires en approche avec `b_lin < 2 R_cap`, `R_cap` calculé avec un **rayon de dépistage** : rayon équatorial `a` de la planète
+  aplatie plus le rayon de la lune (sur-ensemble de l'ellipsoïde), somme des rayons moyens sinon ;
+- borne `dt ≤ max(0,5 × espace / |w|, 1 ms)`, `w` la vitesse relative ; **espace** = distance signée du centre de la lune à
+  l'ellipsoïde (pôle au début du pas) moins le rayon de la lune pour une planète aplatie, `|r| − R_a − R_b` sinon. Le pas ne franchit
+  donc jamais plus de la moitié de l'espace restant avant le contact exact ;
+- la borne s'applique à **ce pas** seulement (l'état est constant pendant les rejets) ; sans paire en approche, aucune borne, et la
+  suite des pas est inchangée au bit près.
+
+Raison : sans limiteur, un pas naturel peut enjamber la planète d'un bout à l'autre (force singulière au centre, valeur non finie).
+Le contact, constaté sur le pas naturel qui le contient, **arrête le sous-système** (il est effacé par toute reprise ou coupe dure) ;
+le monde applique la fusion à `t_c` par les édits de membre. **Contrôle indépendant** (CA-113, Titan lancée à 3 km/s vers Saturne) : oracle RK4 hors
+du code Rust, même modèle de forces, `|t_c − t_ref|` = 1,05 × 10⁻⁷ s (< 1 ulp de `t`), trajectoires à 0,8 mm au contact
+([lunes § 10](lunes-et-aplatissement.md#10-roche-impacts-forme-aplatie), `TOL-24`).
+
+**Couverture naturelle avant la coupe** (passe 4, m-A, `447ffbb` ; ADR-0029 Amendement 6 G). Un contact interne n'est cherché que
+sur le polynôme d'un pas **naturel** du sous-système. Un pas coupé (`step_to`) n'est jamais balayé pour les contacts : l'instant
+trouvé dépendrait de la cadence des `advance_to` (D7), et un contact change la trajectoire. Les entrées de Roche, sans effet
+dynamique, sont relevées aussi sur un pas coupé (passe 5, ci-dessous). Défaut corrigé : un contact massif–massif est en attente à `t_m`, et le pas du sous-système
+qui contient un contact interne à `t_c < t_m` finit après `t_m`. Ce pas n'était pas fait (sa fin dépassait le temps du global),
+la coupe du sous-système à `t_m` traversait le contact sans balayage, et le contact n'était constaté qu'à la reprise, daté à `t_m`.
+Le limiteur de rencontre aurait par ailleurs fait traverser la planète par pas d'une milliseconde. Règle :
+
+1. Un contact est en attente à `t_c` (le plus précoce, massif ou interne). Chaque sous-système sans contact interne avance par
+   pas naturels tant que `t < t_c` et `t + min(dt_next, borne du limiteur) ≤` fin de l'anneau du global (fin du pas global qui
+   contient le contact massif). Un rejet ne fait que raccourcir le pas : la condition porte sur une borne supérieure de sa fin.
+2. Un contact interne trouvé plus tôt devient le contact en attente : `t_c` décroît, les autres sous-systèmes sont couverts
+   jusqu'au nouveau `t_c`, et la production du global s'arrête aussi à cet instant (`examined_until`, m-B). Point fixe, qui
+   termine car `t_c` ne fait que décroître.
+3. Les pas faits sont ceux que le sous-système ferait de toute façon (même état, même anneau, mêmes bits) : seule la décision de
+   les faire change. La résolution reprend chaque sous-système au début du pas qui contient `t_c` et **recoupe** à `t_c` : le pas
+   naturel d'origine n'est **pas refait** (il n'existe sous aucune autre forme). Cette coupe `step_to`, de ce début à `t_c`, n'est
+   pas balayée pour les contacts.
+4. **Entrées de Roche** (passe 5, `fd03970` et `283e312`). Les entrées des pas pris par la couverture sont relevées aussitôt
+   (la reprise de la résolution vide celles du sous-système). Celles du pas coupé à `t_c` sont relevées **sur le polynôme coupé**,
+   seul polynôme de cet intervalle. La coupe est à un instant fixé par l'historique (contact en attente, événement), jamais par la
+   cadence des `advance_to` : la date reste déterministe (1, 2 et 6 fils, rejeu au bit près). Une entrée de Roche est un
+   avertissement, elle ne change aucune trajectoire.
+
+**Limite résiduelle** (argument, non démontré par un test). Un pas qui ne tient pas dans l'anneau reste à la coupe, sans
+balayage. Il ne peut contenir un contact que dans deux cas :
+
+- **pas non borné par le limiteur** : aucune paire dépistée à son début (`r · w ≥ 0`, ou `b_lin ≥ 2 R_cap`). La détection sur un
+  pas naturel ne verrait alors ce contact que par sa clause des extrémités (distance en fin de pas `< 2 ×` rayon de dépistage).
+  Il faudrait qu'une paire qui s'éloigne, ou qui manque la cible de plus de `R_cap` en ligne droite, la touche en un seul pas : la
+  déviation à la ligne droite pendant le pas, `≈ ½ (μ/r²) dt²`, devrait atteindre `R_cap`, donc le pas couvrir une fraction
+  notable de la période orbitale locale. Un pas IAS15 à ε = 10⁻⁹ en est une petite fraction (ordre de grandeur, non mesuré ici) ;
+- **pas borné au plancher de 1 ms** : contact à moins de 1 ms de la fin de l'anneau.
+
+Conséquence : le contact interne est constaté à la reprise, daté à l'instant de la coupe s'il y a recouvrement à cet instant
+(retard inférieur à la durée du pas, donc < 1 ms dans le second cas, sous `TOL-24`), manqué sinon. Cette limite ne porte que sur
+les contacts : une entrée de Roche dans ce pas est relevée sur le polynôme coupé (règle 4).
+
+**Date d'une entrée de Roche sur un polynôme coupé** (`crates/world/tests/e12_1f_roche_cover.rs`, mesure du 2026-12-03 sur
+`283e312`, `--release`). Titan lancée à 3 km/s à `t_e` = T0 + 5 j, périastre à deux corps 8,5 × 10⁷ m (sous `a_fluide` = 102 200 km,
+sans contact prévu) ; astéroïde de 2 × 10¹⁶ kg visé sur la Terre à `t_w` + décalage, `t_w` étant le franchissement du monde
+sans astéroïde :
+
+- décalages 400, 800, 1 600 et 3 200 s (franchissement dans un pas de la couverture) : un avertissement, écart à `t_w` **0** (même
+  pas naturel, mêmes bits) ;
+- décalages 2, 5, 100, 200, 300 et 340 s (franchissement dans le pas coupé au contact en attente) : un avertissement, écarts
+  + 1,5 ; − 6,9 ; − 1,5 ; − 4,5 ; − 3,7 ; − 3,8 µs. Avant `283e312`, aucun avertissement (entrée perdue).
+
+Lecture physique : la vitesse radiale au franchissement vaut ≈ 10,4 km/s (deux corps, `μ_P'` de Saturne, calcul), donc 6,9 µs
+font ≈ 0,07 m sur `d`, soit 7 × 10⁻¹⁰ `a_fluide`. C'est l'ordre de la bande d'arrêt de la recherche de racine elle-même
+(`d − a_fluide` = − 0,075 m sur la scène de référence, [lunes § 10](lunes-et-aplatissement.md#10-roche-impacts-forme-aplatie)) et
+quatorze fois sous `TOL-37` (1 m, borne de la sortie dense). Le pas coupé est plus court que le pas naturel, donc d'erreur de
+troncature au plus égale. La limite elle-même est un modèle : fluide (2,456) contre rigide (1,442), écart relatif de
+41 % ([impacts.md § Roche](impacts.md#limite-de-roche-ef-29b)), neuf ordres de grandeur au-dessus de ces 7 × 10⁻¹⁰. **Retenu** : dater l'entrée sur le polynôme coupé est
+physiquement indiscernable de la date naturelle.
+
+**Mesure** (`crates/world/tests/e12_1f_pending_cover.rs`, scène produit, 1PN ; Titan lancée à 3 km/s vers Saturne à
+`t_e` = T0 + 5 j, comme CA-113 ; astéroïde de 2 × 10¹⁶ kg et 10 km de rayon visé sur la Terre à `t_ref + 20 s` et
+`t_ref + 50 s`, 20 km/s) : Titan à `t_c − t_ref` = 1,19 × 10⁻⁷ s de l'oracle indépendant, soit un ulp de `t` (l'écart vrai,
+1,05 × 10⁻⁷ s, est arrondi à la grille de `t` par la soustraction en f64) ; Terre touchée à `t_ref + décalage + 0,319 s`, l'écart
+de départ du tir visé `10⁻³ (R⊕ + R_p)/v` = 0,3190 s. Même test sur le code d'avant le correctif (`d21a085`, rejoué par
+l'astrophysicist le 2026-12-02) : Titan datée à + 20,319 s et + 50,319 s, c'est-à-dire à l'instant de l'impact sur la Terre, et
+journalisée après lui. Détails et déterminisme : [validation.md](validation.md#contact-sur-lellipsoïde-et-tir-visé-sur-une-lune-ca-107-ca-113-lot-1f).
+
+Le **limiteur massif** du global (étape 1) prend, pour une planète aplatie du global, le **rayon équatorial** (le plus grand de son
+rayon et de son rayon équatorial ; passe 5, `8db41cc`). Au rayon moyen, la borne était plus lâche que l'espace réel près de
+l'équateur (2 036 km au-dessus de la sphère pour Saturne). Le limiteur ne borne que le pas : une trajectoire ne change que si une
+paire est en approche d'un de ces corps. Le contact massif–massif sur l'ellipsoïde est détecté sur le polynôme du pas et mesuré dans
+`TOL-24` et `TOL-78` (a) (`crates/world/tests/e12_1f_massive_ellipsoid.rs`, rejoué le 2026-12-03 sur `283e312`, `--release` ;
+à ne pas confondre avec le météore de 1 mm de CA-113, 3,25 × 10⁻¹⁰ au pôle) : astéroïde de 2 × 10¹⁶ kg, `t_c − t_i` inchangé (pôle 0,905984 s, équateur 1,004377 s) ; `|F − 1|` passe
+de 1,55 × 10⁻¹¹ à 3,49 × 10⁻¹⁰ au pôle et de 4,05 × 10⁻¹⁰ à 1,88 × 10⁻¹⁰ à l'équateur. Ces variations viennent de la suite de pas,
+qui fait tomber l'arrêt ailleurs dans la bande de `CrossingTolerance::SURFACE` (borne ≈ 8,6 × 10⁻¹⁰ au pôle de Saturne, `TOL-78`).
+
 ## Application des événements
 
 Règles communes (EF-14, ADR-0005) ; pour un corps massif, procédure complète, cas limites et tests :
@@ -489,6 +582,42 @@ planètes, les coupes du massif du monde entre `t_s` et `t_i`. Les échantillons
 domaine (Lune à 20 km s⁻¹ = 8,4 `v_lib`). Un tirage refusé par `AimFailed` (probabilité estimée ~10⁻⁴ par tir à
 20 km s⁻¹, d'après l'angle solide de la Terre vu de la Lune, **estimation**) est consigné et remplacé par le tirage suivant
 du générateur. Le test reste déterministe.
+
+### Tir visé sur une planète aplatie ou sur une lune (lot 1f d'E1.2, 2026-12-02)
+
+Revue astrophysicist du lot 1f. Les règles du tableau ci-dessus restent ; trois points changent.
+
+| Élément | Règle |
+|---|---|
+| Forces du bac à sable (`AimModel`) | Les **mêmes termes qu'en production**, dans la numérotation du bac à sable : champ zonal du global (J2 terrestre, planètes dissoutes, J2/J4 et `ΔJ_n` des repliées) ; pour chaque système, vivant ou dissous, la loi de force du bloc (`BlockSystem` : figure propre des Galiléennes, 1PN planète–lune) avec le GM **courant** de la planète, et le zonal de la planète. Les systèmes vivants y sont présentés **en bloc** (même loi que la dissolution, [lunes § 7](lunes-et-aplatissement.md#7-dissolution-repli-en-un-bloc), `TOL-68`) : le bac à sable n'a pas de sous-système. Sans ces termes, une lune visée s'écarte de sa position réelle de plusieurs rayons en quelques jours (Io : 1 900 km en 2 j, chiffre de physics-dev, **non remesuré**) |
+| Cible | Un corps du global **ou un membre** d'un système (lune ou planète) |
+| Point de départ sur une cible aplatie | `r_p = r_T + (1 + 10⁻³)(r_e(n̂) + R_p) n̂`, `r_e(n̂) = 1/√((1 − u_z²)/a² + u_z²/c²)` le rayon de l'ellipsoïde dans la direction `n̂` (`u_z = n̂ · k̂`, pôle IAU à `t_i`) ; sphère de rayon moyen sinon |
+| Projectile massif sur une planète aplatie | **Accepté** depuis `b0423c6` (passe 3) : le contact massif–massif est cherché sur l'ellipsoïde de la planète (le refus provisoire `event-aim-failed`, posé tant que ce contact était sphérique au rayon moyen, à 3 868 km de la surface au pôle de Saturne, est levé). Le limiteur massif prend le rayon équatorial depuis `8db41cc` (passe 5, [§ Limiteur de rencontre d'un sous-système](#limiteur-de-rencontre-dun-sous-système-lot-1f-de12)). Mesures : `crates/world/tests/e12_1f_massive_ellipsoid.rs`, `TOL-24` et `TOL-78` (a) |
+
+**Écart de départ sur une cible aplatie.** `Δt₀ = 10⁻³ (r_e(n̂) + R_p)/(v_imp √(1 − b²))` : exact au pôle et à l'équateur (la normale
+est `n̂`) ; ailleurs, au cosinus de l'angle entre `n̂` et la normale près (≤ 5,9° pour Saturne, calcul). Pour une lune (sphère), c'est
+la formule ci-dessus avec le rayon moyen [SATS].
+
+**Mesures** (CA-107 et CA-113, `crates/world/tests/e12_1f_ca107.rs`, `e12_1f_ca113.rs`, scène produit ; R_p = 10 m pour CA-107) :
+
+| Cas | Tirs | Résultat | `Δt₀` prédit (pire tir, calcul) |
+|---|---|---|---|
+| Titan, 10 j à 1 an, 1,5 à 12 `v_lib`, `b` ∈ {0 ; 0,5 ; 0,9} | 20 | 20 confirmés, 0 refusé, 0 manqué ; pire `|t_c − t_i|` = 0,853 s | 0,851 s (tir à 6 941 m/s, `b` = 0,9) |
+| Io, 10 à 60 j, 1,5 à 20 `v_lib` | 20 | 20 confirmés, 0 refusé, 0 manqué ; pire 0,316 s | 0,315 s (13 253 m/s, `b` = 0,9) |
+| Saturne pôle, météore 1 mm, 60 km/s | 1 | `t_c − t_i` = 0,906 s ; `|F − 1|` = 3,25 × 10⁻¹⁰ | `10⁻³ c/v` = 0,906 s |
+| Saturne équateur, idem | 1 | 1,004 s ; 1,37 × 10⁻¹⁰ | `10⁻³ a/v` = 1,004 s |
+
+L'astrophysicist a rejoué le générateur des deux séries (même graine, même ordre de tirage) avec `Δt₀` : le pire tir prédit est le pire
+tir mesuré, à 2 × 10⁻³ s près (focalisation gravitationnelle et courbure, négligées dans `Δt₀`). L'écart de CA-107 est donc **entièrement**
+l'écart de départ de 10⁻³ ; la différence entre le bac à sable (systèmes en bloc) et le monde (sous-systèmes, P-B) ne se voit pas à
+ce niveau.
+
+**Io sur 60 jours.** La spec ne fixe pas la durée de la série d'Io ; le domaine de `TOL-24` est d'un an. 60 j d'Io font 33,9 orbites,
+plus que l'année de Titan (~23 orbites ; périodes de [lunes § 5.1](lunes-et-aplatissement.md#51-r_pb) : Io 2 × 0,885 j, Titan 2 × ~8 j) : en nombre de périodes, la série d'Io est la plus exigeante des deux. Sur un an, physics-dev
+signale ~18 s par tir et un refus (« rétropropagation singulière »), ce qui est un refus licite. Ce qui n'est pas mesuré : l'écart
+bac à sable (bloc) – monde (sous-système) sur 206 orbites d'Io. **Condition** : une série d'Io d'un an, 20 tirs, en mesure ignorée par
+défaut (`#[ignore]`, ~6 min), jouée une fois avant la clôture d'E1.2, nombres de confirmés, refusés et manqués consignés ici ; règle
+inchangée (0 confirmé qui manque).
 
 ## Régions analytiques et figées (ENF-22, ADR-0013, lot P7)
 

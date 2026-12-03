@@ -220,6 +220,9 @@ pub struct TestMassConfig {
     /// Corps aplatis (J2 / J4 des masses-tests, D113, lot 1b d'E1.2) ; `None` : E1.1, bit à bit. Indices : ceux des corps
     /// massifs de l'anneau (même état que `gm_m3_per_s2`).
     pub zonal: Option<Arc<ZonalField>>,
+    /// Formes aplaties pour les contacts (ellipsoïde de la planète, lot 1f d'E1.2, EF-04 (4)) ; vide : contacts sphériques,
+    /// bit à bit. Posées par le monde (`TestMassPropagator::set_body_shapes`), jamais par le champ massif.
+    pub shapes: Vec<crate::ellipsoid::BodyShape>,
 }
 
 impl TestMassConfig {
@@ -242,6 +245,7 @@ impl TestMassConfig {
             retained_spans: 3,
             pb: None,
             zonal: None,
+            shapes: Vec::new(),
         }
     }
 
@@ -449,6 +453,12 @@ impl TestMassPropagator {
 
     pub fn is_empty(&self) -> bool {
         self.particles.is_empty()
+    }
+
+    /// Des événements d'un snapshot restauré attendent leur rejeu (`replay_pending`, après le premier bloc propagé) : l'état
+    /// commun n'a pas encore les masses-tests qu'ils ajoutent, mais le rejeu les propage jusqu'à la fin du bloc.
+    pub fn has_pending_events(&self) -> bool {
+        !self.pending.is_empty()
     }
 
     /// L'anneau des polynômes massifs (lecture seule : état des corps massifs à tout instant couvert).
@@ -872,6 +882,16 @@ impl TestMassPropagator {
         self.config.zonal = zonal;
         self.epoch += 1;
         Ok(())
+    }
+
+    /// Formes aplaties à utiliser pour les contacts (lot 1f, voir [`TestMassConfig::shapes`]) : aucune trajectoire ne change.
+    pub fn set_body_shapes(&mut self, shapes: Vec<crate::ellipsoid::BodyShape>) {
+        self.config.shapes = shapes;
+    }
+
+    /// Formes aplaties en vigueur (voir [`TestMassConfig::shapes`]).
+    pub fn body_shapes(&self) -> &[crate::ellipsoid::BodyShape] {
+        &self.config.shapes
     }
 
     /// `set_field` et corps aplatis ensemble : le champ des corps aplatis est validé contre le NOUVEAU champ massif (un

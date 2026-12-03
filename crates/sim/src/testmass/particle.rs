@@ -229,6 +229,8 @@ pub struct StepContext<'a> {
     pub pb: Option<&'a PbConfig>,
     /// Corps aplatis (J2 / J4 des masses-tests, D113, lunes § 5.2) ; `None` : chemin d'avant, bit à bit.
     pub zonal: Option<&'a ZonalField>,
+    /// Formes aplaties des corps (ellipsoïde de contact, lot 1f) ; vide : contacts sphériques, bit à bit.
+    pub shapes: &'a [crate::ellipsoid::BodyShape],
     pub grid_origin_tdb_s: f64,
     pub dt_max_s: f64,
     pub level_max: u32,

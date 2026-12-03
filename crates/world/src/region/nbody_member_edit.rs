@@ -9,7 +9,9 @@
 //!    vitesse) ; la quantité de mouvement du système change donc exactement de ce que l'événement apporte ;
 //! 3. le sous-système est reconstruit à `t_e` (états `rho_i' = r_i - r_B'`, GM à jour) : un nouvel IAS15, dont le premier pas est
 //!    celui que fait toute construction (fonction de l'état seul) ;
-//! 4. le système est CONSERVÉ ; le contrôle des déclencheurs à `t_e` est fait en fin d'événement
+//! 4. le système est CONSERVÉ (lot 1f : un retrait de lune le laisse vivant tant qu'il lui reste une lune ; la lune retirée sort
+//!    des membres, des rangs d'origine, des orbites P-B et de la table des GM ; le GM du système et son barycentre sont recalculés
+//!    sur les membres restants, comme pour un GM édité) ; le contrôle des déclencheurs à `t_e` est fait en fin d'événement
 //!    ([`NBodyRegion::check_hierarchy_at_event`], pour tous les systèmes vivants) : une lune devenue non liée est une survenue `HierarchyBreak` à `t_e`, que le
 //!    monde journalise en `dissolve-subsystem` (source de la notification EF-45).
 //!
@@ -44,6 +46,9 @@ pub(super) enum MemberChange {
     Radius(f64),
     /// État absolu (repère de la région) à `t_e`.
     State(StateVector),
+    /// Retrait du membre (EF-20, lot 1f) : une lune d'un système qui en garde au moins une. Le système reste vivant, reconstruit
+    /// sans elle ; les autres membres gardent leurs états absolus.
+    Remove,
 }
 
 /// Une édition d'un membre de sous-système, résolue par le plan de l'événement.
@@ -64,6 +69,10 @@ pub(super) struct MembersApplied {
     /// Corps « virtuels » des membres édités après l'événement (état absolu, GM, rayon), par `(système, membre)` : le marquage
     /// « hors domaine » (D27) les lit comme les corps massifs qu'ils étaient avant les sous-systèmes.
     pub edited: BTreeMap<(usize, usize), BodyState>,
+    /// Rangs des systèmes dont des membres ont été édités ou retirés (lot 1f, passe 3 : entrées de Roche à recalculer, R-2 b).
+    pub systems: Vec<usize>,
+    /// `(système, rang COURANT du membre)` de chaque membre édité (hors retrait), après les retraits de l'événement.
+    pub changed: Vec<(usize, usize)>,
 }
 
 fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -134,6 +143,7 @@ impl<I: Integrator> NBodyRegion<I> {
             let mut gm = sys.gm().to_vec();
             let mut radius_m: Vec<f64> =
                 subs.live[slot].orbits.iter().map(|o| o.radius_m).collect();
+            let mut ranks = subs.live[slot].ranks.clone();
             let n = gm.len();
             if radius_m.len() != n || bodies.get(barycentre).is_none() {
                 return Err(invalid(format!(
@@ -148,6 +158,7 @@ impl<I: Integrator> NBodyRegion<I> {
             // Écarts à l'ancien barycentre : ceux des membres non édités sont leurs `rho` exacts.
             let (mut d, mut dv) = (rho.clone(), drho.clone());
             let mut edited: Vec<usize> = Vec::new();
+            let mut removed: Vec<usize> = Vec::new();
             for edit in &list {
                 let m = edit.member;
                 if m >= n {
@@ -156,6 +167,17 @@ impl<I: Integrator> NBodyRegion<I> {
                     )));
                 }
                 match edit.change {
+                    MemberChange::Remove => {
+                        if m == 0 {
+                            return Err(invalid(format!(
+                                "région N-corps : le retrait de la planète du système {rank} replie le système (dissolution)"
+                            )));
+                        }
+                        if !removed.contains(&m) {
+                            removed.push(m);
+                        }
+                        continue;
+                    }
                     MemberChange::Gm(value) => gm[m] = value,
                     MemberChange::Radius(value) => radius_m[m] = value,
                     MemberChange::State(state) => {
@@ -171,6 +193,20 @@ impl<I: Integrator> NBodyRegion<I> {
                     edited.push(m);
                 }
             }
+            // Retrait (lot 1f) : les membres restants gardent leurs états `rho` (écarts à l'ancien barycentre), GM, rayons et rangs.
+            // Une édition d'un membre retiré par le même événement est refusée par le plan.
+            if gm.len() - removed.len() < 2 {
+                return Err(invalid(format!(
+                    "région N-corps : le système {rank} n'aurait plus de lune (dissolution)"
+                )));
+            }
+            let kept: Vec<usize> = (0..n).filter(|m| !removed.contains(m)).collect();
+            let pick = |v: &[[f64; 3]]| -> Vec<[f64; 3]> { kept.iter().map(|m| v[*m]).collect() };
+            let (d, dv) = (pick(&d), pick(&dv));
+            let new_index = |m: usize| kept.iter().position(|k| *k == m);
+            let gm: Vec<f64> = kept.iter().map(|m| gm[*m]).collect();
+            let radius_m: Vec<f64> = kept.iter().map(|m| radius_m[*m]).collect();
+            ranks = kept.iter().map(|m| ranks[*m]).collect();
             let total: f64 = gm.iter().sum();
             // Écrit en positif : un GM total NaN ou nul est refusé.
             let usable = total.is_finite() && total > 0.0;
@@ -190,22 +226,24 @@ impl<I: Integrator> NBodyRegion<I> {
                 radius_m: radius_m[0],
             };
             for &m in &edited {
+                let Some(k) = new_index(m) else { continue };
                 let (position_m, velocity_m_per_s) =
-                    absolute_members(&b_new, &rho_new[m..=m], &drho_new[m..=m])[0];
+                    absolute_members(&b_new, &rho_new[k..=k], &drho_new[k..=k])[0];
+                applied.changed.push((rank, k));
                 applied.edited.insert(
                     (rank, m),
                     BodyState {
                         position_m,
                         velocity_m_per_s,
-                        gm_m3_per_s2: gm[m],
-                        radius_m: radius_m[m],
+                        gm_m3_per_s2: gm[k],
+                        radius_m: radius_m[k],
                     },
                 );
             }
             // Nouvel intégrateur à l'instant courant du système, qui est `t_e` (vérifié plus haut).
             let def = subs.def(rank);
             let init = SubsystemInit {
-                model: def.model_for(gm[0]),
+                model: def.model_for_ranks(gm[0], &ranks).map_err(sim)?,
                 barycentre,
                 gm_m3_per_s2: gm,
                 rho_m: rho_new,
@@ -217,10 +255,19 @@ impl<I: Integrator> NBodyRegion<I> {
             subs.set.systems_mut()[slot] = integrator;
             let live = &mut subs.live[slot];
             live.pushed_end_s = t_sys;
+            if !removed.is_empty() {
+                let mut index = 0;
+                live.orbits.retain(|_| {
+                    index += 1;
+                    !removed.contains(&(index - 1))
+                });
+            }
+            live.ranks = ranks;
             for (orbit, radius) in live.orbits.iter_mut().zip(&radius_m) {
                 orbit.radius_m = *radius;
             }
             bodies[barycentre] = b_new;
+            applied.systems.push(rank);
         }
         Ok(applied)
     }

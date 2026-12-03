@@ -463,6 +463,28 @@ impl World {
                 "dissolve-subsystem : système inconnu",
             ))));
         };
+        // Retrait de la planète ou de la dernière lune (EF-20, lot 1f) : le système a déjà été replié par l'événement utilisateur à
+        // cet instant, qui a journalisé celui-ci ; il n'y a plus rien à replier. L'événement n'est pas ignoré : il est la
+        // trace de la dissolution (source d'EF-45).
+        let removal_motif = envelope
+            .payload
+            .get("motif")
+            .and_then(serde_json::Value::as_str)
+            .and_then(pandora_sim::subsystem::BreakMotif::from_label)
+            .is_some_and(|m| {
+                matches!(
+                    m,
+                    pandora_sim::subsystem::BreakMotif::PlanetRemoved
+                        | pandora_sim::subsystem::BreakMotif::LastMoonRemoved
+                )
+            });
+        let alive = self.engines.iter().any(|e| {
+            e.propagator.fidelity() == pandora_model::Fidelity::NBody
+                && e.propagator.has_live_subsystem(rank)
+        });
+        if removal_motif && !alive {
+            return Ok(Processed::Applied(None));
+        }
         let before = Arc::new(self.capture());
         self.snapshots.record_event_shared(Arc::clone(&before));
         let mut dissolved = false;

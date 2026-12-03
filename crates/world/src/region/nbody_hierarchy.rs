@@ -64,7 +64,7 @@ impl<I: Integrator> NBodyRegion<I> {
         };
         self.massive.set_zonal(zonal.clone()).map_err(super::sim)?;
         self.massive
-            .set_dissolved(self.block_systems()?)
+            .set_dissolved(self.block_systems(&after.bodies)?)
             .map_err(super::sim)?;
         self.massive
             .reset(&after, self.forces)
@@ -91,6 +91,7 @@ impl<I: Integrator> NBodyRegion<I> {
             .push_back((self.massive.time_tdb_s(), self.massive.snapshot()));
         self.massive_contact = None;
         self.finish_subsystems_cut();
+        self.refresh_shapes()?;
         Ok(())
     }
 
@@ -153,8 +154,9 @@ impl<I: Integrator> NBodyRegion<I> {
             }
         }
         subs.set.remove(slot);
-        subs.live.remove(slot);
-        let ranks = (0..members.len()).collect();
+        let ranks = subs.live.remove(slot).ranks;
+        // Les entrées de Roche des membres suivent leurs corps massifs.
+        self.tidal_after_dissolution(rank, &members);
         Ok(Dissolved {
             system: rank,
             members,

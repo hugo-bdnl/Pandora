@@ -63,7 +63,7 @@ pub const MAX_BLOCK_EVENTS: usize = 170_000;
 pub const MAX_ARMED_CHECKS: usize = 65_536;
 /// Écart permis entre l'instant d'un examen armé et l'état commun, s : `arm_tidal_check` n'arme qu'au temps validé, à
 /// 1 ms près, et `examine_particle` qu'à l'état commun exactement.
-const ARMED_TIME_TOLERANCE_S: f64 = 1.0e-3;
+pub(super) const ARMED_TIME_TOLERANCE_S: f64 = 1.0e-3;
 
 fn invalid(message: impl Into<String>) -> SimError {
     SimError::Invalid(message.into())

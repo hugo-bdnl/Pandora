@@ -53,6 +53,9 @@ pub struct SystemDef {
     /// `R_PB` et plancher de `dt_in`, m (`pandora_sim::constants::PB_CONSTANTS`).
     pub r_pb_m: f64,
     pub d_floor_m: f64,
+    /// Ellipsoïde de révolution de la planète `(équatorial, polaire)`, m (`pck00011`) : forme de COLLISION (D104, lunes § 10), à ne
+    /// pas confondre avec `r_ref_m`. `None` : sphère de `planet_radius_m` (Pluton).
+    pub equatorial_polar_m: Option<(f64, f64)>,
     /// Corps aplati de la planète (J2 non nul) : sert à la dissolution (zonal du global). `None` pour Pluton.
     pub oblate: Option<OblateBody>,
 }
@@ -96,6 +99,25 @@ impl SystemDef {
                 .collect(),
             planet_1pn: true,
         })
+    }
+
+    /// Le modèle pour un GM de planète effective donné, réduit aux membres de rang d'origine `ranks` (la planète d'abord) : un
+    /// système VIVANT dont une lune a été retirée (lot 1f) applique à chaque lune restante SA constante de figure.
+    ///
+    /// # Errors
+    /// Rangs hors du système, non croissants ou sans la planète en tête.
+    pub fn model_for_ranks(
+        &self,
+        gm_effective_m3_per_s2: f64,
+        ranks: &[usize],
+    ) -> Result<Arc<SystemModel>, pandora_sim::SimError> {
+        let model = self.model_for(gm_effective_m3_per_s2);
+        let identity = ranks.iter().copied().eq(0..self.member_count());
+        if identity {
+            Ok(model)
+        } else {
+            model.restricted_to(ranks).map(Arc::new)
+        }
     }
 
     /// Spécification du sous-système à partir des états `rho` (planète effective d'abord) à `t0_tdb_s`.
@@ -387,6 +409,16 @@ pub fn systems_context(ds: &DataSet) -> Result<Option<Arc<SystemsContext>>, Worl
             pole: iau_pole(&pole_of(ds, &planet.horizons_id)?)?,
             r_pb_m: constants.r_pb_au * AU_M,
             d_floor_m: constants.d_floor_au * AU_M,
+            equatorial_polar_m: ds
+                .subsystems
+                .as_ref()
+                .and_then(|s| {
+                    s.bodies
+                        .iter()
+                        .find(|b| b.horizons_id == planet.horizons_id)
+                })
+                .and_then(|b| b.equatorial_polar_m.as_ref())
+                .map(|(eq, po)| (eq.value_si, po.value_si)),
             oblate: oblate_body,
         });
     }

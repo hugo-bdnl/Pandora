@@ -16,14 +16,20 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 1b → 1c/1d : J2 des géantes sur les masses-tests en `w_app` (bloc transitoire), passer au poids P-B ; cumul P-B + zonal refusé en attendant.
 - Lot 1c → 1d : `testmass/pb.rs` garde `PoleModel` (sans nutation de Jupiter), passer à `IauPole` avec le P-B de production ; brancher `drop_ring_before` des sous-systèmes sur le plus ancien consommateur ; reprendre l'ordre de `Montage::advance_to` ; figer l'ordre des membres d'Uranus (Miranda dernière) ; vraie preuve du sens unique au niveau `NBodyRegion` ; débit à mesurer au niveau monde (sim : 2,8 an/s à 1 fil) ; origine de grille constante requise par les lectures de `TideField`.
 - Lot 1c → 1d (astrophysicist) : Miranda dégradée (17,07 km à 10 ans contre 12,07 au B0), ablation pôle/1PN/forçage ; Jupiter : barycentre forcé à 1, 3, 10 ans pour distinguer √t de t (TOL-79) ; Obéron : test « Puck = 0 » toujours à faire.
-- Lot 1e → 1f : retrait d'un membre (EF-20) replie encore son système sans survenue au journal ; visée d'un membre (`frame: aimed`) ; Roche sur les membres ; `block_systems` d'un système dissous garde le `μ_P` d'origine après un GM de planète édité.
+- Lot 1f : ΔJ_n des lunes repliées appliqués sous leur orbite (r < a_f) : Titan touche Saturne 1,43 s trop tôt (sous TOL-24) ; couper les ΔJ_n pour r < 2 a_f (`physics-dev`, avis astrophysicist).
+- Lot 1f : Roche lune–lune non relevée (Miranda face à Ariel, Umbriel, Titania, Obéron éligible par R-1, rapports 0,018 à 0,049).
+- Lot 1f : Terre et Mars sans forme de collision (sphère moyenne, 14,3 et 13,3 km au pôle) ni J2 dans le bac à sable de visée.
+- Lot 1f : examens armés non remappés lors d'une dissolution hors événement massif (rupture de hiérarchie) ; retrait de lune et dissolution au même instant sans test dédié (m-c).
+- Lot 1f : M1, m-a et m-b corrigés sans test rouge (défensifs) ; cas « deux contacts internes de deux systèmes » et pas non dépisté dépassant l'anneau sans test.
+- Lot 1f → 1g : codec `nbody-ias15` v1 porte deux sections facultatives à versionner (rangs d'origine des membres, primaire membre `bit 62` dans la section Roche).
+- Lot 1f → 3b : notification CA-135 de collision d'une lune et EF-45 (`dissolve-subsystem {system, motif, member}`, motifs `planet-removed`, `last-moon-removed`).
 - Lot 1e : preuve « 0 allocation » de la lecture retardée affaiblie (tampon stable seulement, CA-03 interdit un `GlobalAlloc` maison) ; `solution-architect` à saisir pour `stats_alloc` (MIT, dev) au catalogue D30 et à `workspace_graph`.
 - Lot 1e : CA-96 (0,15 ms) et CA-122 mesurés hors campagne officielle ; à remesurer PC au repos avec ENF-05.
 - Lot 1e → 3b : CA-134 (a) de bout en bout (≤ 1 s réelle via l'hôte, notification visible).
 - Lot 1d : débit monde non mesuré officiellement (0,75 an/s à 1 fil sous charge, ~1,2 estimé au repos) : campagne ENF-05 PC au repos, accord owner.
 - Lot 1d : rejet de pas pendant la coupe de couverture (`step_to`) sans test dédié ; règle `t_c` appliquée, test unitaire forçant `dt_new < 0,25 dt` à écrire dans `pandora-sim`.
 - Lot 1d : `BlockIntegrator` (B0-3) sans champ zonal des planètes telluriques (1,4e-9 m/s² sur la Lune) ; sans effet sur TOL-68 (b).
-- Lot 1b → 1f : `world_aim` ignore le J2. → 1g : champ zonal recomposé au chargement, à stocker dans le format.
+- Lot 1b → 1g : champ zonal recomposé au chargement, à stocker dans le format (J2 de `world_aim` fait au lot 1f pour les planètes à système).
 - Lot 1a → ADR-0020 : amendement daté pour `DerivedInput::SourceValue` (`solution-architect`).
 
 - U2 (ui-dev) : clés i18n P4, P5a et P7 à enregistrer ; notice des dates refusées avant 1972 ; `Rewind` vers

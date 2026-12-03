@@ -25,6 +25,7 @@ pub(super) fn make_context<'a>(
         solar_1pn: config.solar_1pn,
         pb: config.pb.as_ref(),
         zonal: config.zonal.as_deref(),
+        shapes: &config.shapes,
         grid_origin_tdb_s: p.grid_origin_tdb_s,
         dt_max_s: p.dt_max_test_mass_s,
         level_max: p.level_max,

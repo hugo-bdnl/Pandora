@@ -267,6 +267,7 @@ fn unbound_io_dissolved() -> (RegionBuild, usize, f64, NBodyRegion<Ias15>) {
                 t_tdb_s,
                 system,
                 motif,
+                ..
             } => Some((*t_tdb_s, *system, *motif)),
             _ => None,
         })
@@ -453,6 +454,7 @@ fn a_massive_body_entering_a_system_leaves_the_global_identical_to_a_block_start
                 t_tdb_s,
                 system,
                 motif,
+                ..
             } => Some((*t_tdb_s, *system, *motif)),
             _ => None,
         })

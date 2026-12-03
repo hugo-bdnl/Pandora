@@ -8,15 +8,13 @@ use crate::state::SimError;
 use crate::tidal::TidalEntry;
 
 use super::blocks::Direction;
-use super::contact::{ParticleTidalEntry, TestMassProps, tidal_entries_at};
+use super::contact::{ParticleTidalEntry, TestMassProps, members_cover, tidal_entries_at};
 use super::particle::{
     ParticleState, RECORD_STRIDE, ShardStats, check_contact_at, propagate_particle,
 };
 use super::propagator::{TestMassPropagator, check_finite_state};
+use super::propagator_codec::ARMED_TIME_TOLERANCE_S;
 use super::propagator_run::make_context;
-
-/// Tolérance sur l'instant d'un examen armé, s : celle de `reanchor` (l'instant est le temps validé).
-const ARMED_TIME_TOLERANCE_S: f64 = 1.0e-3;
 
 /// Examen « à l'instant » de Roche (R-2 b) en attente d'un anneau qui couvre son instant : après un événement
 /// massif, l'anneau est vide jusqu'à la production des premiers polynômes. Exécuté avant la prochaine propagation.
@@ -257,6 +255,26 @@ impl TestMassPropagator {
         Ok(())
     }
 
+    /// Les indices de corps visés par les examens armés changent (`map` : ancien indice -> nouvel indice, `None` : le corps n'existe
+    /// plus). Indices massifs ET virtuels (membres, règle P-B) : un ajout de corps massif, un retrait de lune ou une dissolution au
+    /// même instant décalent les indices virtuels, que `bodies_removed` ne suit pas. Un examen dont tous les corps sont partis est
+    /// abandonné, il ne devient pas « tous les corps ». À appeler avec le nouveau champ.
+    pub fn remap_armed_bodies(&mut self, map: impl Fn(usize) -> Option<usize>) {
+        self.armed.retain_mut(|check| {
+            let Some(list) = check.bodies.as_mut() else {
+                return true;
+            };
+            let mut mapped: Vec<usize> = Vec::with_capacity(list.len());
+            for j in list.iter().filter_map(|&j| map(j)) {
+                if !mapped.contains(&j) {
+                    mapped.push(j);
+                }
+            }
+            *list = mapped;
+            !list.is_empty()
+        });
+    }
+
     /// Des corps massifs viennent d'être retirés (`removed` : indices d'AVANT le retrait) : les examens armés qui
     /// visent des corps par indice les suivent (corps retirés ôtés, suivants reculés ; un examen dont tous les corps
     /// sont partis est abandonné, il ne devient pas « tous les corps », revue P6e2, M1). À appeler avec le nouveau champ.
@@ -433,8 +451,16 @@ impl TestMassPropagator {
                 self.validated_time_tdb_s()
             )));
         }
+        // Corps visés : massifs, puis membres virtuels des systèmes de la règle P-B (lot 1f, passe 5).
+        let body_count = self.config.gm_m3_per_s2.len()
+            + self.config.pb.as_ref().map_or(0, |pb| {
+                pb.systems
+                    .iter()
+                    .map(|s| s.member_orbits.len())
+                    .sum::<usize>()
+            });
         if particles.is_some_and(|l| l.iter().any(|&i| i >= self.particles.len()))
-            || bodies.is_some_and(|l| l.iter().any(|&j| j >= self.config.gm_m3_per_s2.len()))
+            || bodies.is_some_and(|l| l.iter().any(|&j| j >= body_count))
         {
             return Err(SimError::Invalid(
                 "arm_tidal_check : indice de masse-test ou de corps inconnu".into(),
@@ -465,7 +491,17 @@ impl TestMassPropagator {
         {
             return Ok(());
         }
-        if self.ring.index_at_rel(t_rel_s, t_g).is_err() {
+        let covered = self.ring.index_at_rel(t_rel_s, t_g).is_ok() && {
+            let ctx = make_context(
+                &self.config,
+                &self.ring,
+                self.prs_factor,
+                self.epoch,
+                self.work.as_ref(),
+            );
+            members_cover(&ctx, state.0, t_rel_s)
+        };
+        if !covered {
             if t_rel_s != self.t_common_rel_s {
                 return Err(SimError::Invalid(format!(
                     "masse-test {i} : l'anneau ne couvre pas l'instant {t_rel_s} s de l'examen de Roche"
@@ -511,6 +547,24 @@ impl TestMassPropagator {
                 self.epoch,
                 self.work.as_ref(),
             );
+            // Un anneau de sous-système en retard sur le global (membres lus par l'examen) fait attendre l'examen.
+            let targeted: Vec<usize> = check
+                .particles
+                .clone()
+                .unwrap_or_else(|| (0..self.particles.len()).collect());
+            let members_ready = targeted.iter().all(|&i| {
+                self.particles
+                    .get(i)
+                    .is_none_or(|p| members_cover(&ctx, p.x, check.t_rel_s))
+            });
+            if !members_ready {
+                waiting.push(check);
+                continue;
+            }
+            // Garde-fou : l'examen lit l'état commun courant ; après une attente (anneau ou membres en retard) il ne vaut que si cet
+            // état est encore celui de l'instant de l'examen. Aucun chemin actuel n'y mène (la propagation exécute les examens avant
+            // d'avancer l'état commun) ; si un jour il y en a un, mieux vaut un refus qu'un examen sur un état périmé (m1).
+            check_armed_state_current(check.t_rel_s, self.t_common_rel_s)?;
             self.charge_armed_check(&check)?;
             let all: Vec<usize> = (0..self.particles.len()).collect();
             for &i in check.particles.as_ref().unwrap_or(&all) {
@@ -657,10 +711,39 @@ fn renumber_armed(
     });
 }
 
+/// L'état commun `t_common_rel_s` est celui de l'instant `t_rel_s` d'un examen armé, à `ARMED_TIME_TOLERANCE_S` près (la tolérance
+/// de `arm_tidal_check` et du codec).
+///
+/// # Errors
+/// L'état commun a avancé depuis l'armement : l'examen se ferait sur un état périmé.
+fn check_armed_state_current(t_rel_s: f64, t_common_rel_s: f64) -> Result<(), SimError> {
+    if (t_rel_s - t_common_rel_s).abs() > ARMED_TIME_TOLERANCE_S {
+        return Err(SimError::Invalid(format!(
+            "examen de Roche armé à {t_rel_s} s : l'état commun est à {t_common_rel_s} s (examen différé sur un état périmé)"
+        )));
+    }
+    Ok(())
+}
+
 pub(super) fn merge_entries(into: &mut Vec<ParticleTidalEntry>, found: Vec<ParticleTidalEntry>) {
     for e in found {
         if !into.contains(&e) {
             into.push(e);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// m1 : un examen armé ne s'exécute que sur l'état commun de son instant (à la tolérance des examens armés près) ; sinon refus.
+    #[test]
+    fn a_deferred_check_on_a_stale_common_state_is_refused() {
+        assert!(check_armed_state_current(10.0, 10.0).is_ok());
+        assert!(check_armed_state_current(10.0, 10.0 + 0.5 * ARMED_TIME_TOLERANCE_S).is_ok());
+        let stale = check_armed_state_current(10.0, 10.0 + 60.0).expect_err("état périmé");
+        assert!(format!("{stale}").contains("périmé"), "{stale}");
+        assert!(check_armed_state_current(10.0, 10.0 - 2.0 * ARMED_TIME_TOLERANCE_S).is_err());
     }
 }

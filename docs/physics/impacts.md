@@ -1,6 +1,6 @@
 # Impacts et conséquences
 
-_Version : 2026-10-11, complété le 2026-11-11 et le 2026-11-15 (préréglages U3, dernière section) (lot P6 : rôles survivant / cible des lois, masse d'impact d'une
+_Version : 2026-10-11, complété le 2026-11-11, le 2026-11-15 (préréglages U3, dernière section) et le 2026-12-03 (R-2 (b) sur les membres d'un système, lot 1f d'E1.2) (lot P6 : rôles survivant / cible des lois, masse d'impact d'une
 masse-test, règle de Roche sans état ; questions A2, A3, A5). Décision d'entrée (non rediscutée) : la **dynamique** fusionne toujours les deux corps (masse et
 quantité de mouvement conservées) ; énergie, cratère, régime et débris sont des **estimations affichées**, sans effet sur
 la dynamique en R1._
@@ -289,6 +289,29 @@ avertissement.
 Raison de R-2 (b) : une augmentation de masse de `P` peut placer un satellite sous sa limite (Lune : `a_fluide`
 dépasse 384 400 km pour `μ_Terre × 9 000`, calcul `(384 400 / 18 485,28)³` ≈ 8 993). C'est un scénario « et si »
 attendu, que la règle « créé ou déplacé » seule laissait muet.
+
+**R-2 (b) sur les membres d'un système** (lot 1f d'E1.2, passe 5, `fb852f4` ; règle P-B,
+[lunes § 10](lunes-et-aplatissement.md#10-roche-impacts-forme-aplatie)). L'édition d'un membre (planète ou lune d'un sous-système)
+à `t_e` est un événement de R-2 (b) pour ce membre :
+
+- les masses-tests sont réexaminées « à l'instant » face aux **membres édités**, vus comme corps virtuels (un membre n'est examiné
+  que si la masse-test est dans la couronne `R_out` de son système, où le système remplace son barycentre) ;
+- seules les entrées dont un membre édité est partie sont retirées et recalculées ; les autres gardent leur instant (paires de
+  membres non édités, entrées `(membre non édité, masse-test)`). Un membre retiré emporte ses entrées ;
+- le **barycentre d'un système vivant n'est jamais traité comme un corps du global** pour les entrées : le système y est représenté
+  par ses membres. Un événement qui touche le barycentre n'arme donc pas d'examen face à lui.
+
+Mesures (`crates/world/tests/e12_1f_member_edit_roche.rs`, 2026-12-03 sur `283e312`, `--release`) : météore de 10⁶ kg et 10 m
+de rayon. GM d'Io × 8 : `a_fluide` passe de 10 977 577 m à 21 955 154 m (× 8^{1/3} = 2) ; la masse-test, à `d` = 15 375 376 m,
+reçoit une entrée `(Io, masse-test)` à `t_e` exactement (aucune avant le correctif). Europe éditée puis Io au même instant :
+`a_fluide` d'Europe 17 849 624 m, `d` = 12 501 100 m, l'entrée `(Europe, masse-test)` de `t_e` reste après l'édition d'Io.
+Déterminisme 1, 2 et 6 fils, retours et annulation : identité. Valeurs recalculées par l'astrophysicist avec `a_fluide = 2,456 R_S
+(μ_P/μ_S)^{1/3}` et les GM de [constantes.md](constantes.md) : 1,098 × 10⁷ m (Io) et 8,92 × 10⁶ m (Europe) avant édition, cohérentes.
+
+**Limites déclarées** : deux événements au **même instant**, dont un retrait de membre après l'armement d'un examen virtuel, ne
+sont pas gérés (limite du code, aucun test). Un examen différé exécuté sur un état commun
+dont l'instant s'écarte de plus de 1 ms de celui de l'examen est **refusé** avec une erreur (`f210adb`, garde-fou ; aucun chemin
+actuel n'y mène) : jamais d'entrée datée sur un état périmé.
 
 **Domaine de la prédiction à deux corps.** La prédiction de `q` ignore l'attraction des autres corps sur la branche
 entrante. L'erreur relative est de l'ordre du rapport des accélérations de marée et centrale, `~3 (a_fluide / R_H,P)³`

@@ -65,14 +65,6 @@ impl<I: Integrator> NBodyRegion<I> {
                 ))),
             }
         };
-        let massive_index = |local: usize| -> Result<usize, WorldError> {
-            match target(local)? {
-                Target::Massive(i) => Ok(i),
-                Target::Member { .. } => Err(invalid(format!(
-                    "région N-corps : l'indice local {local} est un membre de sous-système : son retrait replie d'abord le système"
-                ))),
-            }
-        };
         let mut plan = Plan::default();
         for edit in edits {
             match edit {
@@ -120,7 +112,18 @@ impl<I: Integrator> NBodyRegion<I> {
                     plan.state.push((*local, target, *state));
                 }
                 MassiveEdit::Remove { local } => {
-                    plan.remove_massive.insert(massive_index(*local)?);
+                    match target(*local)? {
+                        Target::Massive(i) => {
+                            plan.remove_massive.insert(i);
+                        }
+                        // Lune d'un système vivant qui en garde au moins une (EF-20, lot 1f) : le système reste vivant. La
+                        // planète et la dernière lune sont repliées avant (`RegionPropagator::apply_massive`).
+                        Target::Member { system, member } => plan.members.push(MemberEdit {
+                            system,
+                            member,
+                            change: MemberChange::Remove,
+                        }),
+                    }
                     plan.remove_locals.insert(*local);
                 }
                 MassiveEdit::Add { body } => {
@@ -140,6 +143,18 @@ impl<I: Integrator> NBodyRegion<I> {
                     }
                     plan.add.push(body.clone());
                 }
+            }
+        }
+        for edit in &plan.members {
+            let removed_too = plan.members.iter().any(|r| {
+                r.change == MemberChange::Remove
+                    && r.system == edit.system
+                    && r.member == edit.member
+            });
+            if removed_too && edit.change != MemberChange::Remove {
+                return Err(invalid(
+                    "région N-corps : un membre retiré par l'événement ne peut pas être modifié",
+                ));
             }
         }
         let touched = plan
@@ -267,7 +282,7 @@ impl<I: Integrator> NBodyRegion<I> {
         };
         self.massive.set_zonal(zonal.clone()).map_err(super::sim)?;
         self.massive
-            .set_dissolved(self.block_systems()?)
+            .set_dissolved(self.block_systems(&after.bodies)?)
             .map_err(super::sim)?;
         self.massive.reset(&after, forces).map_err(super::sim)?;
         // Étape 5.
@@ -325,6 +340,24 @@ impl<I: Integrator> NBodyRegion<I> {
                 *k -= plan.remove_massive.range(..*k).count();
             }
         }
+        // Lunes retirées d'un système vivant (lot 1f) : les rangs des membres suivants reculent (du plus grand au plus petit).
+        let mut gone: Vec<(usize, usize)> = plan
+            .members
+            .iter()
+            .filter(|e| e.change == MemberChange::Remove)
+            .map(|e| (e.system, e.member))
+            .collect();
+        gone.sort_unstable_by(|a, b| b.cmp(a));
+        for &(system, removed) in &gone {
+            for l in &mut self.locals {
+                if let Local::Member { system: s, member } = l
+                    && *s == system
+                    && *member > removed
+                {
+                    *member -= 1;
+                }
+            }
+        }
         for offset in 0..plan.add.len() {
             applied.added_locals.push(self.locals.len());
             self.locals.push(Local::Massive(first_added + offset));
@@ -335,6 +368,10 @@ impl<I: Integrator> NBodyRegion<I> {
         self.massive_contact = None;
         applied.removed_locals = plan.remove_locals.into_iter().collect();
         applied.primary_removed = primary_removed;
+        self.refresh_shapes()?;
+        // R-2 b sur les membres édités (lot 1f, passe 3) : leurs entrées de Roche sont recalculées à l'état courant des systèmes.
+        self.tidal_after_members(t_e_tdb_s, &members.systems, &members.changed, &gone);
+        applied.changed_member_ranks = members.changed.clone();
         Ok(applied)
     }
 }
