@@ -10,9 +10,14 @@
 //! 4. `shared_level_max`, `retained_spans` (2 `u64`) ;
 //! 5. indices locaux : effectif (`u64`), puis pour chacun une étiquette `u64` (0 massif, 1 masse-test) et un indice `u64` ;
 //! 6. entrées de Roche à rendre : effectif (`u64`), puis pour chacune `t_tdb_s` (`f64`), `primary` (`u64`), un indice local
-//!    (étiquette et indice, comme au 5) ;
+//!    (étiquette et indice, comme au 5). `primary` est un indice massif ; lot 1f (passe 3), un membre de sous-système (la limite
+//!    d'une lune ou d'une planète) s'écrit `MEMBER_PRIMARY_FLAG | (système << 8) | membre` : les octets d'une entrée à primaire
+//!    massif sont inchangés ;
 //! 7. facultatif (lot 1d, ADR-0029) : sous-systèmes vivants (rang, barycentre, orbites P-B, `Ias15Snapshot`), dissous (rang,
 //!    indices massifs). Absent sans sous-système : les octets sont ceux de la version 1.
+//!    Lot 1f : si un système vivant a perdu une lune (EF-20), les rangs d'origine de ses membres suivent la liste des dissous
+//!    (effectif, rangs, pour chaque système vivant). Absents sinon : octets inchangés. Cette section est à reprendre par la
+//!    version de format du lot 1g.
 //!
 //! Le décodage contrôle la cohérence de ce que `restore` indexerait sans le vérifier : permutations des indices locaux,
 //! nombre de corps massifs de l'état, du gabarit et du champ, indices de corps cités par les masses-tests et les entrées.
@@ -42,6 +47,38 @@ const MAX_RETAINED_SPANS: usize = 1024;
 const LOCAL_BYTES: usize = 16;
 const BODY_BYTES: usize = 8 * 8;
 const ENTRY_BYTES: usize = 8 + 8 + LOCAL_BYTES;
+/// Bit 62 de `primary` : l'entrée de Roche a pour primaire un membre de sous-système (`système << 8 | membre`), pas un corps massif.
+const MEMBER_PRIMARY_FLAG: u64 = 1 << 62;
+
+fn put_primary(out: &mut Vec<u8>, l: Local) {
+    match l {
+        Local::Massive(i) => put_usize(out, i),
+        Local::Member { system, member } => {
+            put_u64(out, MEMBER_PRIMARY_FLAG | (((system << 8) | member) as u64));
+        }
+        // Une masse-test n'est jamais primaire (R-1) : état impossible, écrit comme un indice invalide que le décodeur refuse.
+        Local::TestMass(i) => put_u64(out, MEMBER_PRIMARY_FLAG | (1 << 61) | i as u64),
+    }
+}
+
+fn get_primary(r: &mut ByteReader<'_>) -> Result<Local, SimError> {
+    let raw = r.u64("entrée.primary")?;
+    if raw & MEMBER_PRIMARY_FLAG == 0 {
+        let index =
+            usize::try_from(raw).map_err(|_| invalid("entrée.primary : indice trop grand"))?;
+        return Ok(Local::Massive(index));
+    }
+    let packed = raw & !MEMBER_PRIMARY_FLAG;
+    let index =
+        usize::try_from(packed).map_err(|_| invalid("entrée.primary : indice trop grand"))?;
+    if packed >> 40 != 0 || (index & 0xff) >= 8 {
+        return Err(invalid("entrée.primary : membre invalide"));
+    }
+    Ok(Local::Member {
+        system: index >> 8,
+        member: index & 0xff,
+    })
+}
 
 fn invalid(what: impl Into<String>) -> SimError {
     SimError::Invalid(what.into())
@@ -93,14 +130,17 @@ fn decode_systems(r: &mut ByteReader<'_>) -> Result<SubsystemsSnapshot, SimError
                 })
                 .collect::<Result<Vec<_>, SimError>>()?;
             let state = SubsystemSnapshot::from_ias15_snapshot(&Ias15Snapshot::decode(r)?)?;
+            let ranks = (0..state.members()).collect();
             Ok(LiveSnapshot {
                 system,
                 barycentre,
                 state,
                 orbits,
+                ranks,
             })
         })
         .collect::<Result<Vec<_>, SimError>>()?;
+    let mut live = live;
     let n_dissolved = r.count(16, "systèmes dissous")?;
     let dissolved = (0..n_dissolved)
         .map(|_| {
@@ -119,6 +159,16 @@ fn decode_systems(r: &mut ByteReader<'_>) -> Result<SubsystemsSnapshot, SimError
             })
         })
         .collect::<Result<Vec<_>, SimError>>()?;
+    // Rangs d'origine des membres des systèmes vivants (lot 1f) : section facultative, écrite seulement si une lune a été retirée
+    // d'un système vivant ; absente, chaque système a ses membres dans l'ordre des données (octets de la version 1 inchangés).
+    if r.remaining() > 0 {
+        for l in &mut live {
+            let n = r.count(8, "rangs d'origine des membres")?;
+            l.ranks = (0..n)
+                .map(|_| r.index("rang d'origine"))
+                .collect::<Result<Vec<_>, _>>()?;
+        }
+    }
     Ok(SubsystemsSnapshot { live, dissolved })
 }
 
@@ -160,7 +210,7 @@ impl NBodySnapshot<Ias15> {
         put_usize(out, self.tidal.len());
         for e in &self.tidal {
             put_f64(out, e.t_tdb_s);
-            put_usize(out, e.primary);
+            put_primary(out, e.primary);
             put_local(out, e.secondary);
         }
         // Section des sous-systèmes (lot 1d, ADR-0029) : absente sans sous-système, donc octets de la version 1 inchangés.
@@ -187,6 +237,18 @@ impl NBodySnapshot<Ias15> {
                 // Rang d'origine de chaque membre (un membre retiré laisse un trou : revue du lot 1d, M2).
                 for r in &d.ranks {
                     put_usize(out, *r);
+                }
+            }
+            // Rangs d'origine des membres vivants : seulement si l'un des systèmes n'a plus tous ses membres (lot 1f).
+            if s.live
+                .iter()
+                .any(|l| l.ranks.iter().copied().ne(0..l.ranks.len()))
+            {
+                for l in &s.live {
+                    put_usize(out, l.ranks.len());
+                    for r in &l.ranks {
+                        put_usize(out, *r);
+                    }
                 }
             }
         }
@@ -232,7 +294,7 @@ impl NBodySnapshot<Ias15> {
             .map(|_| {
                 Ok(PendingEntry {
                     t_tdb_s: r.f64("entrée.t_tdb_s")?,
-                    primary: r.index("entrée.primary")?,
+                    primary: get_primary(r)?,
                     secondary: get_local(r)?,
                 })
             })
@@ -311,18 +373,54 @@ impl NBodySnapshot<Ias15> {
         if self.test_masses.referenced_bodies() > m + virtual_members {
             return Err(invalid("masse-test : corps massif cité hors de l'état"));
         }
+        // Un membre cité doit exister dans un système vivant du snapshot (rang de système et de membre).
+        let valid_member = |system: usize, member: usize| {
+            self.systems.as_ref().is_some_and(|s| {
+                s.live
+                    .iter()
+                    .any(|l| l.system == system && member < l.orbits.len())
+            })
+        };
         let valid_local = |l: &Local| match l {
             Local::Massive(i) => *i < m,
             Local::TestMass(i) => *i < t,
-            Local::Member { .. } => false,
+            Local::Member { system, member } => valid_member(*system, *member),
         };
+        let valid_primary = |l: &Local| !matches!(l, Local::TestMass(_)) && valid_local(l);
         if self
             .tidal
             .iter()
-            .any(|e| e.primary >= m || !valid_local(&e.secondary))
+            .any(|e| !valid_primary(&e.primary) || !valid_local(&e.secondary))
         {
             return Err(invalid("entrée de Roche : indice hors de la région"));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod primary_tests {
+    use super::*;
+
+    fn round_trip(l: Local) -> Result<Local, SimError> {
+        let mut out = Vec::new();
+        put_primary(&mut out, l);
+        get_primary(&mut ByteReader::new(&out))
+    }
+
+    /// Un primaire massif s'écrit comme avant le lot 1f (un `u64` nu) ; un membre porte le bit 62.
+    #[test]
+    fn a_member_primary_round_trips_and_a_massive_one_keeps_its_bytes() {
+        let mut out = Vec::new();
+        put_primary(&mut out, Local::Massive(7));
+        assert_eq!(out, 7_u64.to_le_bytes());
+        assert_eq!(round_trip(Local::Massive(7)).unwrap(), Local::Massive(7));
+        let member = Local::Member {
+            system: 3,
+            member: 4,
+        };
+        assert_eq!(round_trip(member).unwrap(), member);
+        // Une masse-test n'est jamais primaire : l'écriture est refusée au décodage.
+        assert!(round_trip(Local::TestMass(2)).is_err());
     }
 }

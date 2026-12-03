@@ -12,6 +12,7 @@ pub mod collision;
 pub mod compensated_sum;
 pub mod constants;
 pub mod det_math;
+pub mod ellipsoid;
 pub mod forces;
 pub mod forces_zonal;
 pub mod fp_env;
@@ -29,7 +30,7 @@ pub mod subsystem;
 pub mod testmass;
 pub mod tidal;
 
-pub use collision::{Contact, earliest_contact};
+pub use collision::{Contact, earliest_contact, earliest_contact_with_shapes};
 pub use forces::{ForceKernel, ForceModel, PRIMARY_BODY_INDEX};
 pub use forces_zonal::{ZonalBody, ZonalBodySpec, ZonalField};
 pub use ias15::{Ias15, Ias15Config, Ias15Snapshot, StepResult};

@@ -235,6 +235,12 @@ impl World {
         Ok(())
     }
 
+    /// La lune de rang d'origine `member_rank` (1..) du système `system` ; `None` pour le rang 0 ou un rang inconnu.
+    pub(crate) fn moon_of_system(&self, system: usize, member_rank: usize) -> Option<ObjectId> {
+        let def = self.systems.as_ref()?.defs.get(system)?;
+        def.members.get(member_rank.checked_sub(1)?).copied()
+    }
+
     /// Journalise la dissolution d'un sous-système (`dissolve-subsystem`, origine Simulation) : un événement de simulation à
     /// l'instant de la rupture, rendu par `apply_event` (qui replie le système). Charge : planète du système et motif.
     ///
@@ -258,9 +264,12 @@ impl World {
             kind: EventKind(DISSOLVE_KIND.to_owned()),
             schema_version: 1,
             origin: EventOrigin::Simulation,
+            // `member` : le membre en cause (lune non liée, ou dernière lune retirée), nul pour une intrusion ou une planète retirée ;
+            // la notification EF-45 (D75 : une ligne par membre et par type) en a besoin. Ajouté au lot 1f.
             payload: serde_json::json!({
                 "system": planet.0,
                 "motif": candidate.motif.label(),
+                "member": candidate.moon.map(|m| m.0),
             }),
         };
         self.log = self.log.with(envelope)?;

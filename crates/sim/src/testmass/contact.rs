@@ -14,7 +14,7 @@
 
 use std::cell::Cell;
 
-use crate::collision::{first_inward_crossing, is_encounter_candidate};
+use crate::collision::{CrossingTolerance, first_inward_crossing_with, is_encounter_candidate};
 use crate::constants::CONTACT_ENDPOINT_DISTANCE_MULTIPLE;
 use crate::state::SimError;
 use crate::tidal::{contact_predicted, fluid_roche_limit_m, roche_pair_eligible};
@@ -114,6 +114,32 @@ fn body_radius(ctx: &StepContext, j: usize) -> f64 {
             .and_then(|pb| pb.systems.get(s))
             .map_or(0.0, |sys| sys.member_orbits[m].radius_m),
         None => ctx.radius_m[j],
+    }
+}
+
+/// Forme aplatie du corps `j` (réel ou virtuel), s'il en a une (lot 1f d'E1.2, EF-04 (4)).
+fn shape_of<'a>(ctx: &'a StepContext, j: usize) -> Option<&'a crate::ellipsoid::BodyShape> {
+    if ctx.shapes.is_empty() {
+        return None;
+    }
+    let key = match member_slot(ctx, j) {
+        Some((system, member)) => crate::ellipsoid::ShapeBody::Member { system, member },
+        None => crate::ellipsoid::ShapeBody::Global(j),
+    };
+    ctx.shapes.iter().find(|s| s.body == key)
+}
+
+/// Distance « de contact » du point `rel` (du centre du corps `j` au point) à l'instant relatif `t_rel_s` : la distance au centre
+/// pour un corps sphérique ; pour un corps aplati, la distance signée à la SURFACE de l'ellipsoïde plus le rayon nominal, de sorte
+/// que `distance <= R_j + R_p` reste le critère (`distance signée <= R_p`). Un point à plus de `2 a` n'est jamais en contact : la
+/// forme n'est évaluée que dedans (le pôle IAU coûte des fonctions trigonométriques).
+fn contact_distance(ctx: &StepContext, j: usize, rel: [f64; 3], t_rel_s: f64) -> f64 {
+    let d = length(rel);
+    match shape_of(ctx, j) {
+        Some(shape) if d <= 2.0 * shape.ellipsoid.equatorial_m() => {
+            shape.contact_distance_m(rel, ctx.grid_origin_tdb_s + t_rel_s, body_radius(ctx, j))
+        }
+        _ => d,
     }
 }
 
@@ -289,7 +315,8 @@ pub(super) fn scan_encounters(
             scan.limit_s = scan
                 .limit_s
                 .min(step_limit_s(d, ctx.radius_m[j], w, ctx.limiter_eta));
-            d <= touching_m
+            let rel = gap(p.x, bp);
+            contact_distance(ctx, j, rel, t_rel_s) <= touching_m
         };
         if touching && scan.contact_body.is_none() {
             scan.contact_body = Some(j);
@@ -325,7 +352,8 @@ pub(super) fn scan_encounters(
                     });
                     let touching_m = orbit.radius_m + p.props.radius_m;
                     if scan.contact_body.is_none()
-                        && squared_distance(p, pos) <= touching_m * touching_m
+                        && contact_distance(ctx, virtual_index + m, gap(p.x, pos), t_rel_s)
+                            <= touching_m
                     {
                         scan.contact_body = Some(virtual_index + m);
                     }
@@ -434,7 +462,7 @@ fn body_contact(
         return Ok(None);
     }
     let mu_sum = body_gm(ctx, c.body) + own.gm_m3_per_s2;
-    first_crossing(ctx, rec, x_end_m, c, (r_sum, mu_sum), from_rel_s)
+    first_crossing(ctx, rec, x_end_m, c, (r_sum, mu_sum), from_rel_s, true)
 }
 
 /// Premier franchissement vers l'intérieur du rayon `radius_m` (> 0) autour du candidat `c` dans le sous-pas `rec` :
@@ -447,12 +475,26 @@ fn first_crossing(
     c: &Candidate,
     (radius_m, mu_m3_per_s2): (f64, f64),
     from_rel_s: f64,
+    surface: bool,
 ) -> Result<Option<FoundContact>, SimError> {
     let (t0, dt, j) = (rec[0], rec[1], c.body);
+    // `surface` : contact avec la SURFACE du corps (ellipsoïde pour un corps aplati) ; faux pour la limite de Roche, sphérique.
+    let distance_to = |rel: [f64; 3], t: f64| {
+        if surface {
+            contact_distance(ctx, j, rel, t)
+        } else {
+            length(rel)
+        }
+    };
     let r0 = gap([rec[2], rec[3], rec[4]], c.position_m);
     let w0 = gap([rec[5], rec[6], rec[7]], c.velocity_m_per_s);
     let approaching = is_encounter_candidate(r0, w0, radius_m, mu_m3_per_s2);
-    let end_distance = || Ok(length(gap(x_end_m, body_position(ctx, t0 + dt, j)?)));
+    let end_distance = || {
+        Ok(distance_to(
+            gap(x_end_m, body_position(ctx, t0 + dt, j)?),
+            t0 + dt,
+        ))
+    };
     let near_ends = || -> Result<bool, SimError> {
         Ok(length(r0).min(end_distance()?) < CONTACT_ENDPOINT_DISTANCE_MULTIPLE * radius_m)
     };
@@ -461,13 +503,20 @@ fn first_crossing(
     }
     let failure: Cell<Option<SimError>> = Cell::new(None);
     let distance = |t: f64| match body_position(ctx, t, j) {
-        Ok(bp) => length(gap(eval_record(rec, ((t - t0) / dt).min(1.0)).0, bp)),
+        Ok(bp) => distance_to(gap(eval_record(rec, ((t - t0) / dt).min(1.0)).0, bp), t),
         Err(e) => {
             failure.set(Some(e));
             f64::NAN
         }
     };
-    let crossing = first_inward_crossing(&distance, radius_m, t0.max(from_rel_s), t0 + dt);
+    // Corps aplati : tolérance d'arrêt resserrée (`TOL-78` (a)) ; sinon celle du contact sphérique, bit à bit.
+    let tolerance = if surface && shape_of(ctx, j).is_some() {
+        CrossingTolerance::SURFACE
+    } else {
+        CrossingTolerance::STANDARD
+    };
+    let crossing =
+        first_inward_crossing_with(&distance, radius_m, t0.max(from_rel_s), t0 + dt, tolerance);
     if let Some(e) = failure.take() {
         return Err(e);
     }
@@ -512,26 +561,63 @@ pub struct ParticleTidalEntry {
     pub body: usize,
 }
 
-/// `a_fluide` de la paire (corps `j`, particule `own`) si elle est éligible (R-1) : rayon et GM de la particule
-/// connus (sinon aucune limite), `mu_S <= 0,1 mu_P`, rayon du corps > 0.
+/// `a_fluide` de la paire (corps `j`, réel ou membre virtuel, particule `own`) si elle est éligible (R-1) : rayon et GM de la
+/// particule connus (sinon aucune limite), `mu_S <= 0,1 mu_P`, rayon du corps > 0.
 fn roche_limit_m(ctx: &StepContext, j: usize, own: &TestMassProps) -> Option<f64> {
     if !(own.radius_m > 0.0 && own.gm_m3_per_s2 > 0.0) {
         return None;
     }
-    let mu_p = ctx.gm_m3_per_s2[j];
-    if !roche_pair_eligible(mu_p, own.gm_m3_per_s2, ctx.radius_m[j], own.radius_m) {
+    let mu_p = body_gm(ctx, j);
+    if !roche_pair_eligible(mu_p, own.gm_m3_per_s2, body_radius(ctx, j), own.radius_m) {
         return None;
     }
     let limit = fluid_roche_limit_m(own.radius_m, mu_p, own.gm_m3_per_s2);
     (limit > 0.0).then_some(limit)
 }
 
-/// État du corps massif `body` à l'instant relatif `t_rel_s` (position, vitesse).
+/// État (position, vitesse) du membre `m` du système `s` à `t_rel_s` : `r_B + rho`, `v_B + drho` (une addition par composante).
+fn member_state(
+    ctx: &StepContext,
+    t_rel_s: f64,
+    s: usize,
+    m: usize,
+) -> Result<([f64; 3], [f64; 3]), SimError> {
+    let sys = ctx
+        .pb
+        .and_then(|pb| pb.systems.get(s))
+        .ok_or_else(|| SimError::Invalid("P-B : système absent".into()))?;
+    let index = ctx.ring.index_at_rel(t_rel_s, ctx.grid_origin_tdb_s)?;
+    let entry = ctx
+        .ring
+        .entry(index)
+        .ok_or_else(|| SimError::Invalid("anneau : entrée absente".into()))?;
+    let h = PolynomialRing::h_in(entry, t_rel_s, ctx.grid_origin_tdb_s);
+    let (b, bv) = eval_body_q(entry, h.min(1.0), sys.barycentre);
+    let ring = ctx
+        .ring
+        .attached(s)
+        .ok_or_else(|| SimError::Invalid("P-B : anneau annexe absent".into()))?;
+    let sub_index = ring.index_at_rel(t_rel_s, ctx.grid_origin_tdb_s)?;
+    let sub = ring
+        .entry(sub_index)
+        .ok_or_else(|| SimError::Invalid("P-B : entrée annexe absente".into()))?;
+    let hs = PolynomialRing::h_in(sub, t_rel_s, ctx.grid_origin_tdb_s);
+    let (rho, drho) = eval_body_q(sub, hs.min(1.0), m);
+    Ok((
+        std::array::from_fn(|c| b[c] + rho[c]),
+        std::array::from_fn(|c| bv[c] + drho[c]),
+    ))
+}
+
+/// État du corps `body` (massif, ou membre virtuel d'un système retenu) à l'instant relatif `t_rel_s` (position, vitesse).
 fn body_state(
     ctx: &StepContext,
     t_rel_s: f64,
     body: usize,
 ) -> Result<([f64; 3], [f64; 3]), SimError> {
+    if let Some((s, m)) = member_slot(ctx, body) {
+        return member_state(ctx, t_rel_s, s, m);
+    }
     let index = ctx.ring.index_at_rel(t_rel_s, ctx.grid_origin_tdb_s)?;
     let entry = ctx
         .ring
@@ -582,10 +668,7 @@ pub(super) fn detect_tidal_entries_from(
         return Ok(());
     }
     for c in candidates {
-        // Pas d'entrée de Roche sur un membre (virtuel) au lot 1d.
-        if c.body >= ctx.gm_m3_per_s2.len() {
-            continue;
-        }
+        // Un membre (corps virtuel) a sa limite comme un corps du global : GM et rayon du membre (lot 1f, passe 3).
         let Some(limit) = roche_limit_m(ctx, c.body, own) else {
             continue;
         };
@@ -593,12 +676,13 @@ pub(super) fn detect_tidal_entries_from(
         if length(start) <= limit {
             continue; // déjà dedans : pas de franchissement (R-4 : réarmé à la sortie)
         }
-        let mu_p = ctx.gm_m3_per_s2[c.body];
-        let Some(found) = first_crossing(ctx, rec, x_end_m, c, (limit, mu_p), from_rel_s)? else {
+        let mu_p = body_gm(ctx, c.body);
+        let Some(found) = first_crossing(ctx, rec, x_end_m, c, (limit, mu_p), from_rel_s, false)?
+        else {
             continue;
         };
         let (bp, bv) = body_state(ctx, found.t_rel_s, c.body)?;
-        let radius_sum = ctx.radius_m[c.body] + own.radius_m;
+        let radius_sum = body_radius(ctx, c.body) + own.radius_m;
         if !contact_predicted(mu_p, gap(found.x, bp), gap(found.v, bv), radius_sum) {
             let entry = ParticleTidalEntry {
                 t_rel_s: found.t_rel_s,
@@ -613,6 +697,11 @@ pub(super) fn detect_tidal_entries_from(
 /// Entrées (b) « à l'instant » `t_rel_s` pour la particule d'état `(x, v)` : chaque corps massif (ou ceux de
 /// `bodies`) dont elle est sous `a_fluide` recalculée, sans contact prévu (R-3). L'anneau doit couvrir `t_rel_s`.
 ///
+/// `bodies` peut porter des corps VIRTUELS (indice >= nombre de corps massifs : le membre `indice - n` de la liste plate des membres
+/// des systèmes, règle P-B) : l'examen d'une masse-test face aux membres d'un système dont un membre vient d'être édité (R-2 b,
+/// lot 1f, passe 5). Un membre n'est examiné que si la particule est dans la couronne `R_out` de son système (le système y
+/// remplace son barycentre) ; le barycentre d'un système retenu n'est jamais examiné comme un corps du global, listé ou non.
+///
 /// # Errors
 /// L'anneau ne couvre pas `t_rel_s`.
 pub(super) fn tidal_entries_at(
@@ -626,19 +715,85 @@ pub(super) fn tidal_entries_at(
     if !(own.radius_m > 0.0 && own.gm_m3_per_s2 > 0.0) {
         return Ok(());
     }
+    // Membres (lot 1f, passe 3) : un système dont la particule est dans la couronne `R_out` remplace son barycentre par ses
+    // membres, comme pour les contacts (règle P-B) ; une limite de Roche est toujours bien à l'intérieur de `R_out`.
+    let mut retained_barycentres: Vec<usize> = Vec::new();
+    let mut retained_systems: Vec<usize> = Vec::new();
+    if let Some(pb) = ctx.pb {
+        for (s, sys) in pb.systems.iter().enumerate() {
+            if sys.member_orbits.is_empty() {
+                continue;
+            }
+            let (b, _) = body_state(ctx, t_rel_s, sys.barycentre)?;
+            if length(gap(x, b)) <= sys.r_out_m() {
+                retained_barycentres.push(sys.barycentre);
+                retained_systems.push(s);
+            }
+        }
+    }
     for j in 0..ctx.gm_m3_per_s2.len() {
-        if bodies.is_some_and(|list| !list.contains(&j)) {
+        if bodies.is_some_and(|list| !list.contains(&j)) || retained_barycentres.contains(&j) {
             continue;
         }
-        let Some(limit) = roche_limit_m(ctx, j, own) else {
-            continue;
+        push_tidal_at(ctx, own, (x, v), t_rel_s, j, out)?;
+    }
+    if let Some(pb) = ctx.pb {
+        let mut virtual_index = ctx.gm_m3_per_s2.len();
+        for (s, sys) in pb.systems.iter().enumerate() {
+            if retained_systems.contains(&s) {
+                for m in 0..sys.member_orbits.len() {
+                    let j = virtual_index + m;
+                    if bodies.is_none_or(|list| list.contains(&j)) {
+                        push_tidal_at(ctx, own, (x, v), t_rel_s, j, out)?;
+                    }
+                }
+            }
+            virtual_index += sys.member_orbits.len();
+        }
+    }
+    Ok(())
+}
+
+/// Les anneaux des systèmes dont la couronne `R_out` contient la particule (position `x`) couvrent l'instant `t_rel_s` : l'examen
+/// « à l'instant » (R-2 b) lit alors leurs membres. Un anneau annexe en retard sur celui du global (pas naturels d'un
+/// sous-système qui s'arrêtent avant le temps du global) fait différer l'examen. Vrai sans règle P-B. Le global doit déjà couvrir
+/// `t_rel_s`.
+pub(super) fn members_cover(ctx: &StepContext, x: [f64; 3], t_rel_s: f64) -> bool {
+    let Some(pb) = ctx.pb else {
+        return true;
+    };
+    pb.systems.iter().enumerate().all(|(s, sys)| {
+        if sys.member_orbits.is_empty() {
+            return true;
+        }
+        let Ok((b, _)) = body_state(ctx, t_rel_s, sys.barycentre) else {
+            return false;
         };
-        let (bp, bv) = body_state(ctx, t_rel_s, j)?;
-        let (r, w) = (gap(x, bp), gap(v, bv));
-        let radius_sum = ctx.radius_m[j] + own.radius_m;
-        if length(r) <= limit && !contact_predicted(ctx.gm_m3_per_s2[j], r, w, radius_sum) {
-            push_entry(out, ParticleTidalEntry { t_rel_s, body: j });
-        }
+        length(gap(x, b)) > sys.r_out_m()
+            || ctx
+                .ring
+                .attached(s)
+                .is_some_and(|ring| ring.index_at_rel(t_rel_s, ctx.grid_origin_tdb_s).is_ok())
+    })
+}
+
+/// Entrée (b) de la particule face au corps `j` (réel ou membre virtuel) à `t_rel_s`, si elle est sous `a_fluide` sans contact prévu.
+fn push_tidal_at(
+    ctx: &StepContext,
+    own: &TestMassProps,
+    (x, v): ([f64; 3], [f64; 3]),
+    t_rel_s: f64,
+    j: usize,
+    out: &mut Vec<ParticleTidalEntry>,
+) -> Result<(), SimError> {
+    let Some(limit) = roche_limit_m(ctx, j, own) else {
+        return Ok(());
+    };
+    let (bp, bv) = body_state(ctx, t_rel_s, j)?;
+    let (r, w) = (gap(x, bp), gap(v, bv));
+    let radius_sum = body_radius(ctx, j) + own.radius_m;
+    if length(r) <= limit && !contact_predicted(body_gm(ctx, j), r, w, radius_sum) {
+        push_entry(out, ParticleTidalEntry { t_rel_s, body: j });
     }
     Ok(())
 }

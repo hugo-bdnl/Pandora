@@ -304,7 +304,7 @@ ignorait la sphère du barycentre mais ne voyait aucun membre comme candidat de 
 3. **Critère.** Contact si `|x − r_membre| ≤ R_membre + R_particule`, détecté au début du sous-pas ou au premier
    franchissement vers l'intérieur, par le même mécanisme `first_crossing` que pour les corps massifs.
 4. **Pas.** Le limiteur reste `member_encounter_limit_s` (Amendement 2, point 2). Pas d'entrée de Roche sur les membres
-   au lot 1d.
+   au lot 1d. *Levée par l'[Amendement 6](#amendement-6-2026-12-02-lot-1f--retrait-dun-membre-visée-dun-membre-contact-sur-lellipsoïde), point I.*
 5. **Hors zone retenue, rien ne change** : le barycentre a le rayon de la planète et correspond au local de la planète.
 6. **Monde.** Un indice ≥ `n_massive` correspond à `Local::Member { system, member }`. Le codec accepte des corps
    référencés jusqu'à `n` + nombre de membres vivants.
@@ -324,7 +324,8 @@ le marqueur `// expédient lot 1d, à remplacer en 1e` (`crates/world/src/region
   détecteur que pour les corps massifs.
 - **Limites connues, à lever en 1e/1f** :
   - visée automatique sur un membre (`frame: aimed`) : les membres ne sont pas des cibles ;
-  - entrée de Roche sur les membres : non détectée, seul le contact au rayon l'est ;
+  - entrée de Roche sur les membres : non détectée, seul le contact au rayon l'est (*levée par
+    l'[Amendement 6](#amendement-6-2026-12-02-lot-1f--retrait-dun-membre-visée-dun-membre-contact-sur-lellipsoïde), point I*) ;
   - journalisation de la dissolution de l'expédient B : absente (confirmé en revue). Après un événement sur un membre,
     le journal ne montre ni survenue `HierarchyBreak`, ni événement `dissolve-subsystem`, ni notification EF-45. Le
     système reste dissous jusqu'à `Cancel`, `Rewind` ou la reformation de l'[Amendement 4](#amendement-4-2026-12-01-lot-1d--reformation-dun-système-à-la-naissance-dune-région-n-corps),
@@ -376,7 +377,7 @@ coupe dure à `t_e`. Le système est ensuite reconstruit sur les états absolus 
 ordonnée, barycentre = moyennes pondérées. Les constantes de figure et la table P-B suivent le `μ_P` courant. Le système
 reste vivant tant qu'il est lié.
 - **Exception, jusqu'au lot 1f** : le retrait d'un membre (EF-20) replie encore son système en un bloc à `t_e`, sans
-  survenue au journal.
+  survenue au journal. *Levée par l'[Amendement 6](#amendement-6-2026-12-02-lot-1f--retrait-dun-membre-visée-dun-membre-contact-sur-lellipsoïde), point A.*
 
 **B. Hiérarchie contrôlée à `t_e`.** Après tout événement massif, les critères de rupture du § 4 sont évalués à `t_e`
 sur l'état d'après l'événement, pour tous les systèmes vivants : édition d'un membre, corps créé ou déplacé dans la
@@ -397,3 +398,125 @@ sphère de Hill, GM du Soleil. Avant, ils l'étaient seulement en fin de pas. Un
 - CA-134 (b) : un système encore lié n'est plus dissous pour rien. Le coût en un bloc ne survient plus que pour une
   vraie rupture ou pour un retrait.
 - Suivi au lot 1f : chemin définitif du retrait d'un membre, visée d'un membre, entrées de Roche sur les membres.
+
+## Amendement 6 (2026-12-02, lot 1f) : retrait d'un membre, visée d'un membre, contact sur l'ellipsoïde
+
+Le statut de l'ADR est inchangé. Décisions de l'orchestrateur pour le lot 1f d'E1.2, après la revue de l'astrophysicist.
+Physique : [lunes-et-aplatissement.md § 6, § 6.1 et § 10](../physics/lunes-et-aplatissement.md),
+[modele-dynamique.md, « Tir visé sur une planète aplatie ou sur une lune »](../physics/modele-dynamique.md#tir-visé-sur-une-planète-aplatie-ou-sur-une-lune-lot-1f-de12-2026-12-02).
+Implémentation : `b8f5586` (retrait), `344fb78` et `ca58307` (ellipsoïde, visée). Écrit au commit `b808b3c`, complété
+après les passes 2 à 4 du lot : points D à J, commits `e380a9d` à `bfe1dc5`. Passe 5 (points D, G, I) : commits
+`fd03970` à `283e312`.
+
+**A. Retrait d'une lune (EF-20) : chemin définitif du § 4.** L'exception de l'Amendement 5 (point A) est levée.
+- **Le système reste vivant tant qu'il garde au moins une lune.** Les membres restants gardent leurs états absolus ; GM
+  du système et barycentre sont recalculés comme pour une édition (Amendement 5, point A), la lune retirée comptant pour
+  un GM nul. Elle sort des membres, des orbites P-B et du modèle de force.
+- **Rangs d'origine.** `Live::ranks` porte le rang d'origine (ordre de `SystemDef`) de chaque membre restant. La figure
+  propre s'indexe par ce rang (`SystemDef::model_for_ranks`), jamais par la position ; les indices locaux
+  (`Local::Member`) sont recalés sur les positions restantes.
+- **Hachage D7 et codec.** `Live::ranks` n'y entre que s'il n'est pas l'identité : les octets d'un monde sans retrait sont
+  inchangés. Le hachage le prend système par système ; le codec écrit la section des rangs pour tous les systèmes vivants
+  dès que l'un d'eux n'a plus l'identité (point E).
+- Puis contrôle des déclencheurs à `t_e` (Amendement 5, point B). Un retrait ne fait que réduire `μ_S`, donc `R_H`.
+
+**B. Planète ou dernière lune retirée : repli journalisé.** Le système est replié en un bloc à `t_e`, **avant** le
+retrait. Un événement de simulation `dissolve-subsystem` est journalisé à `t_e`, charge `{system, motif, member}` :
+- `motif` : `planet-removed` ou `last-moon-removed`. Deux motifs distincts, car le message EF-45 diffère ;
+- `member` : l'objet du membre en cause (la dernière lune retirée), ou `null` (planète retirée, intrusion) ;
+- nom de clé `member` et non « moon » : ENF-25 interdit ce littéral dans `crates/world/src`.
+
+Au rejeu, l'événement trouve le système déjà replié par le retrait du même instant ; il est appliqué sans effet, et reste
+la trace de la dissolution (source d'EF-45). Ce point remplace « sans survenue au journal » de l'Amendement 5 (point A)
+et lève la limite « journalisation absente » de l'Amendement 3 (point B) pour le retrait.
+
+**C. Visée d'un membre (EF-23).** Les membres (lunes et planète) sont des cibles du tir visé. Le bac à sable de visée
+(`AimModel`) porte les mêmes termes que la production : zonal du global, et, pour chaque système vivant ou dissous, la loi
+de force du bloc (figure propre, 1PN planète–lune) avec le GM courant de la planète, plus le zonal J2/J4 de la planète.
+Le bac à sable n'a pas de sous-système : les systèmes vivants y sont présentés en bloc (même loi que la dissolution,
+`TOL-68`). Le point de départ sur une cible aplatie est posé sur l'ellipsoïde (rayon `r_e(n̂)`). Mesures CA-107 (Titan,
+Io) et CA-113 : voir modele-dynamique.md. Lève la limite 7 de l'Amendement 3 (point A).
+
+**D. Contact sur l'ellipsoïde de révolution (D104, EF-24).**
+- **Masses-tests contre les planètes à système** (Jupiter, Saturne, Uranus, Neptune ; Pluton reste une sphère) : contact
+  si la distance signée de leur centre à l'ellipsoïde (`a`, `c` de `pck00011`, axe = pôle IAU du zonal), calculée par la
+  méthode d'Eberly (`TOL-78` (b)), est ≤ `R_p`. La forme suit le rayon courant de la planète et existe quel que soit l'état
+  du système (membre 0 d'un système vivant, ou corps du global après dissolution).
+- **Arrêt de la recherche de l'instant** : `CrossingTolerance::SURFACE` (largeur 10⁻⁸ s ou profondeur ≤ 4 × 10⁻¹⁰ du
+  rayon), constante dérivée de `TOL-78` (a), pas une tolérance de plus.
+- **Contact massif–massif sur l'ellipsoïde, livré** (`b0423c6`) : même critère pour un corps massif du global contre une
+  planète aplatie du global, donc hors systèmes vivants (dont la planète est le membre 0) et après dissolution. Le
+  **garde-fou** qui refusait un projectile massif visé sur une planète aplatie (`event-aim-failed` ; 64 s d'écart au pôle
+  de Saturne à 60 km/s avec le contact sphérique) **est levé** : le tir massif est accepté.
+- **Limiteur de rencontre des corps massifs** (`8db41cc`, passe 5) : pour une planète aplatie du global, il prend le plus
+  grand du rayon et du rayon équatorial (`Integrator::set_equatorial_radii`, posé par la région depuis les formes du
+  global). Tir au pôle : |implicite − 1| = 3,5 × 10⁻¹⁰, pour `TOL-78` (a) = 10⁻⁹.
+- **Contacts internes à un système** : livrés, voir point F. **Forme de la planète** : voir point H.
+
+**E. Format.** Le codec `nbody-ias15` reste en version 1. Il ajoute en fin de section des sous-systèmes une section
+facultative de rangs d'origine des membres vivants, écrite seulement si un système vivant a perdu une lune ; le décodeur
+la lit si des octets restent. La section de Roche encode un primaire membre sous la forme `bit 62 | système << 8 | membre`
+(point I) ; sans primaire membre, ses octets sont inchangés. **Le lot 1g doit versionner ces deux ajouts**, section des
+rangs et primaire membre de Roche (`crates/world/src/region/nbody_codec.rs`, en-tête), avec la nouvelle version de format
+du § 6.
+
+**F. Contacts internes à un système (CA-113, EF-24)** (`a483088`, `52a3723`, `bc53fd1`).
+- **Détection** sur le polynôme d'un pas naturel du sous-système :
+  - planète–lune : distance signée du centre de la lune à l'ellipsoïde de la planète (point D, pôle à l'instant) ≤
+    `R_lune` ; une planète sans ellipsoïde (Pluton) est une sphère ;
+  - lune–lune : sphères, `|r_1 − r_2| ≤ R_1 + R_2`.
+- **Limiteur de rencontre du sous-système** : le pas est borné à la moitié de l'espace restant jusqu'à la surface ; sans
+  lui un pas enjambe la planète. Sans paire en approche, aucune borne : pas inchangés bit à bit.
+- **Arrêt** du sous-système au contact ; le contact est effacé par toute reprise ou coupe dure.
+- **Monde** : `Occurrence::Contact` avec des indices `Local::Member`. Fusion par `impact`, puis `apply_member_edits`
+  (chemin du point A) : le membre le plus massif survit ; GM, position et vitesse du centre de masse conservés (tests
+  `570f2b8`). Si la fusion laisse le système sans lune, la dissolution est journalisée avec le motif `last-moon-removed`
+  (point B).
+- **CA-113 bouclé** : Titan lancée sur Saturne touche l'ellipsoïde. L'instant concorde avec un oracle indépendant
+  (`tools/physics-lab/e12_1f_ca113_oracle.py`, RK4) à 1,05 × 10⁻⁷ s, pour `TOL-24` de 10 s (`d21a085`,
+  [validation.md](../physics/validation.md)). Contact et fusion Io–Europe en sphères : `437981a`.
+
+**G. Couverture naturelle avant la coupe** (`447ffbb`, `f2635d1`). Quand un contact est en attente à `t_c`, les
+sous-systèmes sont d'abord couverts par pas naturels, bornés par le limiteur, jusqu'à `t_c` (point fixe) : un contact
+interne plus précoce devient le contact en attente, et `examined_until` est ramené à lui. Puis la résolution reprend au
+début du pas naturel qui contient `t_c` et le **recoupe** à `t_c` : ce pas n'est pas refait en entier, il n'existe que
+sous sa forme coupée.
+- **Entrées de Roche** (passe 5) : celles des pas de couverture sont relevées (`fd03970`) ; celles du pas coupé à `t_c`
+  sont relevées sur le polynôme coupé, sans effet dynamique, car la coupe est fixée par l'historique (`283e312`, M1b).
+- **Contacts** : le balayage de contact reste réservé aux pas naturels ; aucun pas coupé n'est balayé pour le contact (D7).
+
+**H. Forme de la planète** (`e380a9d`). Les demi-axes sont mis à l'échelle de `R_courant / R_données` (inchangés bit à bit
+si le rayon est celui des données). Après `LastMoonRemoved`, la planète est retrouvée comme corps du global par son corps
+aplati du champ zonal (pôle, `R_ref`, J2). Pas de registre persistant des formes, donc codec et hachages D7 inchangés :
+choix de l'orchestrateur.
+
+**I. Limite de Roche sur les membres (EF-29b)** (`6adacdb`). Lève la limite 4 de l'Amendement 3 (point A).
+- Paires planète–lune relevées sur les pas naturels du sous-système ; masses-tests face aux membres, vus comme corps
+  virtuels (franchissement et examen à l'instant).
+- `PendingEntry` indexe des `Local` typés, remappés à la dissolution et à l'édition de membres (point A).
+- **Édition d'un membre** (`fb852f4`, passe 5) : seules les entrées dont un membre édité est partie sont retirées ; les
+  autres sont gardées. Les masses-tests face aux membres édités sont réexaminées à `t_e` (R-2 b), membres vus comme corps
+  virtuels. `MassiveApplied::changed_member_ranks` porte les membres édités ; `arm_tidal_check` et `tidal_entries_at`
+  acceptent les indices virtuels.
+- **Garde-fou** (`f210adb`) : un examen différé exécuté sur un état commun périmé de plus de 1 ms
+  (`ARMED_TIME_TOLERANCE_S`) est refusé. Aucun chemin actuel n'y mène.
+- Codec : point E.
+
+**J. Rechargement avec une masse-test dans la couronne** (`bfe1dc5`). Après restauration, une masse-test encore à rejouer
+est un événement en attente : `sweep_to` couvre alors le bloc par les sous-systèmes. Avant, la masse-test lisait l'anneau
+annexe au-delà de sa fin.
+
+**Conséquences.**
+- **Plus facile** : retirer une lune ne coûte plus le bloc ; chaque dissolution par retrait ou par fusion est au journal
+  et notifiée ; une lune peut être visée, avec la même loi de force qu'en production ; le contact d'un météore, massif ou
+  non, sur Saturne a lieu à la surface réelle (au lieu de 64,5 s trop tôt au pôle) ; une lune peut tomber sur sa planète
+  ou sur une autre lune (CA-113 complet).
+- **Plus difficile** : deux ajouts de codec hors version (rangs, primaire membre de Roche), à reprendre en 1g ; la lecture
+  de la figure par rang et le remappage des `Local` (contacts, Roche) sont des invariants de plus à tenir dans le
+  sous-système, le bloc et le bac à sable.
+- **Limites connues** :
+  - la Terre et Mars restent des sphères de rayon moyen (écart de surface ≤ 14,3 km, erreur de modèle publiée § 10) ;
+  - deux événements au même instant, dont un retrait de membre après l'armement d'un examen de Roche virtuel (point I) :
+    non gérés ;
+  - série d'Io d'un an (CA-107) : à jouer une fois avant la clôture d'E1.2 (condition de l'astrophysicist) ; le test
+    existe, ignoré par défaut (`17ec498`).

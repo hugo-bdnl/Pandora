@@ -34,9 +34,11 @@ use crate::ias15_core::{Core, ExtraForce};
 use crate::state::SimError;
 use crate::testmass::ring::{PolynomialRing, eval_body_q, eval_positions_q};
 
+use super::contact::{ContactWatch, MemberContact, earliest_member_contact, encounter_limit_s};
 use super::hierarchy::{HierarchyBreak, HierarchyWatch, first_break};
 use super::model::SystemModel;
 use super::tide::{TideCache, TideField};
+use crate::tidal::{TidalEntry, tidal_entries};
 
 /// Garde contre les boucles de rejet sans fin (NaN ou force cassée), comme `Ias15`.
 const MAX_REJECTIONS_PER_STEP: usize = 200;
@@ -159,6 +161,15 @@ pub struct SubsystemIntegrator {
     watch: Option<HierarchyWatch>,
     broken: Option<HierarchyBreak>,
     watch_buffer: Vec<f64>,
+    /// Contacts internes (lot 1f, passe 2) : géométrie de contact réglée par la région, et premier contact constaté sur un pas
+    /// NATUREL depuis la dernière reprise ou le dernier effacement (comme `broken` : jamais sur un pas coupé, dont le découpage
+    /// dépend de l'appelant).
+    contact_watch: Option<ContactWatch>,
+    contact: Option<MemberContact>,
+    /// Entrées sous la limite de Roche fluide (lot 1f, passe 3 ; impacts.md R-1 à R-3) des paires de membres, relevées sur chaque
+    /// pas NATUREL (jamais sur un pas coupé, comme `contact`) depuis le dernier [`Self::take_tidal_entries`]. Lecture seule pour la
+    /// dynamique : aucune trajectoire ni aucun hachage n'en dépend. Mutation sur place, hors boucle chaude (un `Vec` par pas).
+    tidal: Vec<TidalEntry>,
 }
 
 impl SubsystemIntegrator {
@@ -215,6 +226,9 @@ impl SubsystemIntegrator {
             watch: None,
             broken: None,
             watch_buffer: Vec::new(),
+            contact_watch: None,
+            contact: None,
+            tidal: Vec::new(),
         })
     }
 
@@ -276,6 +290,8 @@ impl SubsystemIntegrator {
         self.resume.truncate(index);
         self.core = core;
         self.broken = None;
+        self.contact = None;
+        self.tidal.clear();
         self.ring.truncate_from(t_start);
         Ok(t_start)
     }
@@ -370,6 +386,9 @@ impl SubsystemIntegrator {
             )));
         }
         let t_start = self.core.t_hi;
+        // Limiteur de rencontre (lot 1f, passe 2) : borne CE pas seulement ; l'état est constant pendant les rejets. Sans paire en
+        // approche, aucune borne : le pas est celui d'avant, bit à bit.
+        let encounter_limit_s = self.encounter_limit_now();
         if self.keep_resume {
             self.resume
                 .push_back((self.time_tdb_s(), self.core.clone()));
@@ -391,6 +410,9 @@ impl SubsystemIntegrator {
         let mut rejections = 0;
         loop {
             let mut dt = self.core.dt_next;
+            if let Some(limit_s) = encounter_limit_s {
+                dt = dt.min(limit_s);
+            }
             let mut exact_end = None;
             if let (Some(rest), Some(t)) = (remaining, target) {
                 if dt >= rest {
@@ -419,7 +441,90 @@ impl SubsystemIntegrator {
         if self.watch.is_some() && self.broken.is_none() {
             self.check_hierarchy(&tide);
         }
+        if target.is_none() && self.contact.is_none() {
+            self.scan_contact();
+        }
+        // Roche : aussi sur un pas coupé (M1b). Un pas naturel qui dépasse le contact en attente ne tient pas dans l'anneau : il est
+        // coupé à `t_c` et n'existe pas sous une autre forme (la résolution reprend du début de ce pas et recoupe à `t_c`). Une entrée
+        // de Roche qu'il contient n'est vue que là. L'entrée n'agit pas sur la dynamique : à la différence d'un contact, sa date
+        // (polynôme du pas coupé) ne change aucune trajectoire. Une coupe à `t_c` ou `t_e` est fixée par l'historique ; une coupe
+        // à la cible d'un `advance_to` (après le contact) ne l'est pas : l'appelant n'en garde que les entrées jusqu'à `t_c`
+        // (`cut_subsystems_by`), l'état sauvegardé ne dépend donc pas de la cadence.
+        self.scan_tidal();
         Ok(())
+    }
+
+    /// Borne du limiteur de rencontre à l'état courant (début du prochain pas) ; `None` sans réglage de contact ou sans paire en
+    /// approche. Le réglage dont le nombre de rayons ne suit pas celui des membres est ignoré (comme `scan_contact`).
+    fn encounter_limit_now(&self) -> Option<f64> {
+        self.contact_watch
+            .as_ref()
+            .filter(|w| w.radii_m.len() == self.core.gm.len())
+            .map(|w| {
+                encounter_limit_s(
+                    &self.core.pos,
+                    &self.core.vel,
+                    &self.core.gm,
+                    w,
+                    self.model.pole.direction_at(self.core.t_hi),
+                )
+            })
+    }
+
+    /// Borne supérieure de la durée du prochain pas naturel : le pas proposé, ramené par le limiteur de rencontre. Un rejet ne peut
+    /// que raccourcir le pas, jamais l'allonger.
+    fn next_step_bound_s(&self) -> f64 {
+        self.encounter_limit_now()
+            .map_or(self.core.dt_next, |limit_s| self.core.dt_next.min(limit_s))
+    }
+
+    /// Entrées de Roche des paires de membres dans le polynôme du pas qui vient d'être accepté (`tidal::tidal_entries` sur les
+    /// positions `rho` : une paire ne dépend que de sa position relative). Rayons : ceux du réglage de contact (sans lui, rien).
+    fn scan_tidal(&mut self) {
+        let Some(watch) = &self.contact_watch else {
+            return;
+        };
+        if watch.radii_m.len() != self.members() {
+            return;
+        }
+        self.tidal.extend(tidal_entries(
+            &self.core.poly,
+            &self.core.gm,
+            &watch.radii_m,
+        ));
+    }
+
+    /// Rend et vide les entrées de Roche relevées depuis le dernier appel (ordre des pas, puis des paires).
+    pub fn take_tidal_entries(&mut self) -> Vec<TidalEntry> {
+        std::mem::take(&mut self.tidal)
+    }
+
+    /// Cherche un contact entre deux membres dans le polynôme du pas qui vient d'être accepté.
+    fn scan_contact(&mut self) {
+        let Some(watch) = &self.contact_watch else {
+            return;
+        };
+        if watch.radii_m.len() != self.members() {
+            return;
+        }
+        self.contact =
+            earliest_member_contact(&self.core.poly, &self.core.gm, watch, &self.model.pole);
+    }
+
+    /// Règle la géométrie de contact (rayons des membres, ellipsoïde de la planète) ; `None` : aucune détection. Le contact déjà
+    /// constaté est gardé : une région qui change un rayon rebâtit l'intégrateur (reprise de l'état).
+    pub fn set_contact_watch(&mut self, watch: Option<ContactWatch>) {
+        self.contact_watch = watch;
+    }
+
+    /// Premier contact entre deux membres constaté depuis la dernière reprise ou le dernier effacement.
+    pub fn member_contact(&self) -> Option<MemberContact> {
+        self.contact
+    }
+
+    /// Efface le contact constaté (sa résolution).
+    pub fn clear_contact(&mut self) {
+        self.contact = None;
     }
 
     /// Surveille la hiérarchie à la fin d'un pas accepté (lunes-et-aplatissement.md § 6) : la première rupture est gardée
@@ -514,6 +619,8 @@ impl SubsystemIntegrator {
         self.ring.clear();
         self.resume.clear();
         self.broken = None;
+        self.contact = None;
+        self.tidal.clear();
     }
 
     /// Coupe à un point de synchronisation (ADR-0029 § 2, étape 2) : des pas, le dernier raccourci, jusqu'à ce que
@@ -570,6 +677,8 @@ impl SubsystemIntegrator {
         let t = self.time_tdb_s();
         self.resume.retain(|(start, _)| *start < t);
         self.broken = None;
+        self.contact = None;
+        self.tidal.clear();
         self.ring.truncate_from(t);
         // Un pas qui enjambe l'instant restauré n'existe plus non plus : l'anneau doit finir en `t` (à 1 ms près, comme
         // `PolynomialRing::push`) pour que le pas suivant s'y raccorde.
@@ -602,7 +711,38 @@ impl SubsystemIntegrator {
         t_limit_tdb_s: f64,
     ) -> Result<u64, SimError> {
         let before = self.core.step_count;
-        while self.time_tdb_s() + self.core.dt_next <= t_limit_tdb_s {
+        // Un contact interne constaté arrête le sous-système : le pas suivant traverserait les deux corps (force singulière) ; la
+        // région résout le contact (coupe à `t_c`) avant toute suite.
+        while self.contact.is_none() && self.time_tdb_s() + self.core.dt_next <= t_limit_tdb_s {
+            self.step(tide)?;
+        }
+        Ok(self.core.step_count - before)
+    }
+
+    /// Pas naturels jusqu'à ce que l'instant courant atteigne `t_target_tdb_s`, qu'un contact interne soit constaté, ou que le
+    /// prochain pas ne tienne plus dans l'anneau du global (fin de l'anneau `<` fin du pas). Contrairement à [`Self::advance_within`],
+    /// la fin du pas est bornée par le limiteur de rencontre : un pas qui contient un contact dépisté est borné par lui (fraction de
+    /// l'espace restant, avec un plancher d'une milliseconde), donc en général fini dans l'anneau. Deux cas y échappent
+    /// (`docs/physics/modele-dynamique.md`, « Couverture naturelle avant la coupe », limite résiduelle) : un pas non dépisté à son début
+    /// (`r . w >= 0` ou `b_lin >= 2 R_cap` dans `is_encounter_candidate`, physiquement improbable), et un pas borné au plancher de 1 ms
+    /// dont le contact est à moins de 1 ms de la fin de l'anneau. Un tel pas reste à la coupe, sans balayage : le contact est alors
+    /// daté à l'instant de la coupe s'il y a recouvrement (retard inférieur à la durée du pas), manqué sinon. Les pas sont ceux
+    /// que le sous-système ferait de toute façon (même état, même anneau, mêmes bits) : seule la décision de les faire change, et le
+    /// contact y est détecté sur le polynôme du pas naturel, jamais d'un pas coupé (D7). Renvoie le nombre de pas faits.
+    ///
+    /// # Errors
+    /// Celles de [`Self::step`].
+    pub fn advance_covering(
+        &mut self,
+        tide: &TideField,
+        t_target_tdb_s: f64,
+    ) -> Result<u64, SimError> {
+        let before = self.core.step_count;
+        let ring_end = tide.ring.end_tdb_s().unwrap_or(f64::NEG_INFINITY);
+        while self.contact.is_none()
+            && self.time_tdb_s() < t_target_tdb_s
+            && self.time_tdb_s() + self.next_step_bound_s() <= ring_end
+        {
             self.step(tide)?;
         }
         Ok(self.core.step_count - before)

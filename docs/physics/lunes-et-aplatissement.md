@@ -1,6 +1,6 @@
 # Lunes, sous-systèmes et aplatissement (E1.2)
 
-_Version : 2026-11-23 ; seconde passe le même jour (D112 : Miranda, 12ᵉ lune ; D113 : J2 terrestre sur les masses-tests ; J4 d'Uranus et de Neptune accepté par l'orchestrateur ; temps de lumière calculé dans la vue de publication, lot 1e) ; 2026-11-24 (D118 : plafond de pas intérieur `dt_in` sous `R_PB`, § 5.1, après le rejeu de `TOL-53` au banc B0 ; oracles de pas à plat, § 3.2 ; seconde passe : raccord C² entre `R_PB` et 1,25 `R_PB`, `dt_in` sur la distance minimale du sous-pas, limiteur sur les systèmes retenus, § 5.1 ; piste (b) à mesurer, non retenue, § 5.3 ; troisième passe, D119 : raccord C² seul retenu, erreur de modèle mesurée et publiée, § 5.1 ; piste (b) mesurée, non retenue, § 5.3) ; 2026-11-25 (campagne officielle B0, commit `505303a` : pas mesurés § 3.2, coût § 5.1, colonne « Pandora B0 officiel » § 9, coût de Miranda § 12) ; 2026-11-25, revue CA-99 (Mercure et Vénus aplatis § 3.3 ; `a_f` figés au 2026-01-01 § 3.5 ; raccord C² du zonal des corps du global à `R_app` § 5.2 ; Charon rattaché à CA-134 § 6 ; sensibilité des contacts § 9) ; 2026-11-28, revue du lot 1b (réaction du zonal sur le GM intégré § 3.3 ; vitesse du pôle corrigée § 3.7 ; J2 terrestre du modèle Horizons des petits corps vérifié pour Apophis et confirmé empiriquement, rejeu de `TOL-38` à `TOL-40b` et `TOL-48`, § 5.2) ; 2026-12-02, revue du lot 1e (contrôle des déclencheurs à `t_e` pour tout système vivant, écart d'intrusion signalé, § 6). Propriétaire : `astrophysicist`. Décisions : D99 à D113 ([decisions-owner.md](../00-cadrage/decisions-owner.md)),
+_Version : 2026-11-23 ; seconde passe le même jour (D112 : Miranda, 12ᵉ lune ; D113 : J2 terrestre sur les masses-tests ; J4 d'Uranus et de Neptune accepté par l'orchestrateur ; temps de lumière calculé dans la vue de publication, lot 1e) ; 2026-11-24 (D118 : plafond de pas intérieur `dt_in` sous `R_PB`, § 5.1, après le rejeu de `TOL-53` au banc B0 ; oracles de pas à plat, § 3.2 ; seconde passe : raccord C² entre `R_PB` et 1,25 `R_PB`, `dt_in` sur la distance minimale du sous-pas, limiteur sur les systèmes retenus, § 5.1 ; piste (b) à mesurer, non retenue, § 5.3 ; troisième passe, D119 : raccord C² seul retenu, erreur de modèle mesurée et publiée, § 5.1 ; piste (b) mesurée, non retenue, § 5.3) ; 2026-11-25 (campagne officielle B0, commit `505303a` : pas mesurés § 3.2, coût § 5.1, colonne « Pandora B0 officiel » § 9, coût de Miranda § 12) ; 2026-11-25, revue CA-99 (Mercure et Vénus aplatis § 3.3 ; `a_f` figés au 2026-01-01 § 3.5 ; raccord C² du zonal des corps du global à `R_app` § 5.2 ; Charon rattaché à CA-134 § 6 ; sensibilité des contacts § 9) ; 2026-11-28, revue du lot 1b (réaction du zonal sur le GM intégré § 3.3 ; vitesse du pôle corrigée § 3.7 ; J2 terrestre du modèle Horizons des petits corps vérifié pour Apophis et confirmé empiriquement, rejeu de `TOL-38` à `TOL-40b` et `TOL-48`, § 5.2) ; 2026-12-02, revue du lot 1e (contrôle des déclencheurs à `t_e` pour tout système vivant, écart d'intrusion signalé, § 6) ; 2026-12-02, revue du lot 1f (motifs `planet-removed` et `last-moon-removed`, § 6 ; retrait d'une lune sans repli et `block_systems` corrigé, § 6.1 ; périmètre réel du contact sur l'ellipsoïde, § 10) ; 2026-12-02, passes 2 et 3 du lot 1f (forme à l'échelle du rayon et conservée, confirmation au départ, contacts internes et limiteur de rencontre du sous-système, Roche sur les membres, contact massif–massif sur l'ellipsoïde, mesures ; oracle indépendant de la chute de Titan, domaine des `ΔJ_n`, § 3.5 et § 10) ; passe 4 (couverture naturelle avant la coupe d'un contact en attente, § 10). Propriétaire : `astrophysicist`. Décisions : D99 à D113 ([decisions-owner.md](../00-cadrage/decisions-owner.md)),
 ADR-0029 (points laissés ouverts à l'astrophysicist, tranchés ici). Constantes : [constantes.md § Corps d'E1.2](constantes.md#corps-de12--planètes-au-corps-lunes-aplatissement).
 Tolérances : `TOL-60` à `TOL-79` de [tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12). Ombres et éclipses :
 [ombres-eclipses.md](ombres-eclipses.md). Protocoles : [validation.md § E1.2](validation.md#e12--lunes-et-sous-systèmes)._
@@ -160,7 +160,12 @@ Mesure qui a fixé la règle (oracle, Uranus avec Miranda repliée, avant D112) 
 2 296 km, Umbriel 93 / 92, Titania 3,4 / 33, Obéron 1,2 / 11 à + 1 / + 10 ans ; avec : 570 / 3 524, 47 / 551, 8,5 / 85, 4,3 / 44.
 L'effet de Miranda sur Ariel n'est pas séculaire et le terme moyen le dégrade ; d'où D112 (Miranda intégrée).
 
-Ce que le terme ignore : les termes non moyennés (résonances, courtes périodes).
+Ce que le terme ignore : les termes non moyennés (résonances, courtes périodes). **Domaine** : le développement n'est valable
+que pour `r > a_f` ; le code l'applique aux membres quelle que soit leur distance. Un membre qui plonge vers la planète (lune lancée
+sur elle, CA-113) traverse les anneaux et ressent sous eux un `ΔJ4 (R/r)⁴` faux, qui croît vers la planète au lieu de s'effacer :
+chute de Titan sur Saturne, contact **avancé de 1,43 s** par rapport à des anneaux physiques (potentiel exact de l'anneau circulaire,
+oracle `tools/physics-lab/e12_1f_ca113_oracle.py`, 2026-12-02 ; sans `ΔJ_n` : 1,50 s). Erreur de modèle sous `TOL-24` (10 s),
+consignée, non corrigée (correction possible : `ΔJ_n` d'une repliée coupés pour `r < 2 a_f`, à arbitrer).
 
 ### 3.6 1PN de la planète
 
@@ -509,9 +514,10 @@ optimisation qui ramène B0-5 sous ×1,2 (à remesurer, jamais supposé).
 | `Unbound` | `ε_i = ½ |ρ̇_i − ρ̇_P|² − (μ_P' + μ_i)/|ρ_i − ρ_P| ≥ 0` (strict ≥ ; un `ε` NaN rompt) | énergie osculatrice à deux corps, même définition que l'`osc` de D61 |
 | `HillExit` | `|ρ_i − ρ_P| > f_H R_H`, `f_H = 0,5` | `R_H = |r_B − r_☉| (μ_S / 3μ☉)^{1/3}`, instantané |
 | `Intrusion` | un corps massif j du global (≠ B) avec `|r_j − r_B| < R_H` | même `R_H` |
-| `PlanetRemoved` | la planète est retirée (EF-20) | — |
+| `PlanetRemoved` (`planet-removed`) | la planète est retirée (EF-20) | — |
+| `LastMoonRemoved` (`last-moon-removed`) | la dernière lune du système est retirée (EF-20, lot 1f) ; la lune nommée dans la dissolution est la dernière retirée | — |
 
-Sans Soleil (retiré, ou GM nul) : `R_H` indéfini, seuls `Unbound` et `PlanetRemoved` s'appliquent. Un corps créé (EF-21) dans la
+Sans Soleil (retiré, ou GM nul) : `R_H` indéfini, seuls `Unbound`, `PlanetRemoved` et `LastMoonRemoved` s'appliquent. `PlanetRemoved` et `LastMoonRemoved` ne sont pas des critères de pas : ce sont des événements (EF-20), rupture à `t_e` exactement, journalisée `dissolve-subsystem` avec le motif (source d'EF-45). Un corps créé (EF-21) dans la
 sphère de Hill est une intrusion (ADR-0029 § 4).
 
 Justification des seuils :
@@ -528,8 +534,10 @@ Justification des seuils :
   sans retard. C'est la règle pour **tous les systèmes vivants** après **tout** événement massif :
   - membre édité (GM, rayon, état ; `SubsystemIntegrator::check_hierarchy_now`, lot 1e) : `Unbound` et `HillExit` du système
     édité, rupture consignée à `t_e` (CA-134 (a) : Europe à 1,01 `v_esc`, rupture à `t_e`) ;
-  - membre retiré, planète comprise (`PlanetRemoved`) : le système est replié à `t_e` **avant** le retrait (lot 1e,
-    `removed_member_systems`) ; aucun retard ;
+  - membre retiré (EF-20, chemin définitif du lot 1f) : une lune retirée d'un système qui en garde au moins une ne rompt
+    rien, le système reste vivant, reconstruit sans elle (§ 6.1) ; la planète retirée (`PlanetRemoved`) ou la dernière lune
+    retirée (`LastMoonRemoved`) : le système est replié à `t_e` **avant** le retrait, puis la dissolution est journalisée à
+    `t_e` avec ce motif (`e12_1f_remove.rs` : Jupiter retirée, Charon retirée) ; aucun retard ;
   - corps du global créé (EF-21) ou déplacé (EF-22) à moins de `R_H` d'un barycentre (`Intrusion`), ou `R_H` réduit (GM du Soleil
     augmenté, `HillExit`) : **à `t_e` aussi**. Avant la revue du lot 1e, ce cas n'était constaté qu'en fin du premier pas du sous-système ; **corrigé au lot 1e**
     (`check_hierarchy_at_event`, rupture datée de `t_e`). Conséquence de l'ancien écart, pour mémoire : pendant ce pas `h`, l'intrus voit
@@ -558,7 +566,7 @@ n'est pas déterministe au sens physique. Recommandation au PO :
 | Juste sous | **Charon** (seule lune de son système) | 0,99 | apocentre 49 r = 9,6 × 10⁵ km = 0,13 `R_H`, période ~2,2 ans : aucune notification sur 10 ans attendue (confirmation : CA-134 (b), lot 1d ; B0 est clos, D120) |
 | Juste sous, si Europe est imposée | Europe | 0,75 | apocentre 1,29 r = 8,6 × 10⁵ km, sous l'orbite de Ganymède (1,07 × 10⁶ km) ; marge 0,25 sous `k` = 1, pas « juste sous » |
 
-### 6.1 Événement utilisateur sur un membre (EF-16, EF-22 ; lot 1e, revue du 2026-12-02)
+### 6.1 Événement utilisateur sur un membre (EF-16, EF-20, EF-22 ; lots 1e et 1f, revues du 2026-12-02)
 
 Coupe dure du global et du système à `t_e` (ADR-0029 § 4), puis, pour le système édité :
 
@@ -574,7 +582,14 @@ Coupe dure du global et du système à `t_e` (ADR-0029 § 4), puis, pour le syst
   comme dans le global (`ZonalBody::mu_alone_m3_per_s2`) : `J_n` et `R_ref` sont gardés, le champ zonal suit le GM. **Écart corrigé au lot 1e
   (revue du 2026-12-02 ; `SystemDef::model_for`, Δa = 0 après le script CA-23)** : le sous-système reconstruit et la table P-B gardaient `μ_P` d'origine (`SystemDef::model()`,
   `pb_from_orbits`), le global après dissolution prend `μ_P'(édité) − replié` : le champ zonal saute de `δ/μ_P` à la dissolution
-  (script CA-23, Jupiter +1,02 % : ~4,6 × 10⁻⁶ m s⁻² sur Io, pour `a^Z` ≈ 4,5 × 10⁻⁴ m s⁻², estimation). Reste au lot 1f : `block_systems` d'un système dissous garde `def.model()`.
+  (script CA-23, Jupiter +1,02 % : ~4,6 × 10⁻⁶ m s⁻² sur Io, pour `a^Z` ≈ 4,5 × 10⁻⁴ m s⁻², estimation). **`block_systems` corrigé au lot 1f** : le modèle d'un système dissous (figure propre, 1PN planète–lune) suit lui aussi le GM courant de la planète (`def.model_for(μ_P')`, donc `μ_P = μ_P' − replié`) ; plus aucun chemin ne garde le `μ_P` d'origine après une édition du GM de la planète.
+- **Retrait d'une lune** (EF-20, lot 1f) : **ce n'est plus un repli.** Si le système garde au moins une lune, il reste vivant :
+  les membres restants gardent leurs états absolus (`d_i` inchangés), `μ_S' = Σ μ_i'` sur les restants, `r_B'` et `v_B'` par les
+  formules ci-dessus (la lune retirée compte pour `μ' = 0`), la lune sort des membres, des orbites P-B et du modèle (figure propre
+  indexée par le **rang d'origine** du membre, jamais par sa position). `Σ μ_i v_i` change de `−μ_m v_m` : ce que le retrait
+  enlève, rien d'autre. Planète retirée, ou dernière lune retirée : repli à `t_e` avant le retrait, motifs `planet-removed`,
+  `last-moon-removed` (§ 6). Le contrôle des déclencheurs à `t_e` suit (§ 6) : un retrait ne peut que réduire `μ_S`, donc `R_H`
+  (`R_H ∝ μ_S^{1/3}`) ; pour les lunes réelles la marge `HillExit` reste énorme (Callisto à 0,035 `R_H`).
 - **Rayon** : aucun effet dynamique (contacts, Roche, marquage D27, rendu). `R_ref` des harmoniques n'est **pas** le rayon affiché :
   il reste inchangé, le champ de gravité aussi.
 - Arrondi de l'état saisi relu après l'événement (`r_B' + ρ_m'`) : trois additions arrondies (`r_B + s`, `d_m − s`, la somme),
@@ -686,16 +701,99 @@ d'Uranus, Charon) — seuil existant. Une lune percutée déclenche la notificat
 
 **Forme aplatie (D104)**, collision et rendu : ellipsoïde de révolution d'axe `k̂`, rayons équatorial `a` et polaire `c` de
 `pck00011` ([constantes.md](constantes.md#formes-et-rayons)). **Ne pas confondre avec `R_ref`** des harmoniques (Saturne : forme
-60 268 km au niveau 1 bar, `R_ref` = 60 330 km). Contact :
+60 268 km au niveau 1 bar, `R_ref` = 60 330 km). Périmètre **livré au lot 1f** (revue astrophysicist du 2026-12-02) :
 
-- masse-test ou corps de rayon négligeable : point dans l'ellipsoïde, `(x² + y²)/a² + z²/c² ≤ 1` en coordonnées du pôle ;
-- corps massif de rayon `R_s` : distance du centre à la surface de l'ellipsoïde ≤ `R_s`, distance calculée par la méthode
-  itérative bornée de Eberly (bissection sur le paramètre de Lagrange, nombre d'itérations fixe, déterministe ; « Distance from a
-  point to an ellipse, an ellipsoid, or a hyperellipsoid », Geometric Tools, 2013 : **NON VÉRIFIÉ**, référence non relue). L'ellipsoïde
-  gonflé `(a + R_s, c + R_s)` n'est pas la surface parallèle : écart non chiffré, non retenu.
+- **Masse-test** (météore sans gravité, EF-03), de rayon `R_p` quelconque : contact si la **distance signée** de son centre à la
+  surface de l'ellipsoïde est `≤ R_p` (négative dedans). C'est le critère exact « sphère de rayon `R_p` contre ellipsoïde » (distance
+  minimale du centre à la surface), sans hypothèse sur `R_p` ; pour `R_p → 0`, c'est le point dans l'ellipsoïde
+  `(x² + y²)/a² + z²/c² ≤ 1`. L'ellipsoïde gonflé `(a + R_s, c + R_s)` n'est pas la surface parallèle : non utilisé.
+- **Pôle** : le pôle IAU cinématique du corps (§ 3.7, [Archinal et al. 2018](constantes.md)), le **même** que celui du zonal. Pour une
+  planète fluide l'axe de figure est l'axe de rotation. Une erreur de pôle `δ` déplace la surface d'au plus `(a − c) δ` (dérivée de
+  `r(φ) ≈ a − (a − c) sin² φ`), soit 0,59 km par 10⁻⁴ rad pour Saturne (calcul) ; à 60 km/s, ~10 ms, négligeable devant `TOL-24`.
+- **Distance point–ellipsoïde** : par symétrie de révolution, problème plan point–ellipse dans le méridien du point. Méthode de
+  Eberly (« Distance from a point to an ellipse, an ellipsoid, or a hyperellipsoid », Geometric Tools, 2013 : **NON VÉRIFIÉ**,
+  référence non relue ; l'algorithme est reconstruit et contrôlé) : racine de `G(s) = (r₀ z₀/(s + r₀))² + (z₁/(s + 1))² − 1`,
+  `r₀ = (a/c)²`, `s = t/c²` (`t` : multiplicateur de Lagrange), unique sur `s > −1`, bissection à **200 itérations fixes**
+  (déterministe) ; cas de l'axe polaire (pied au pôle) et du plan équatorial (pied hors de l'équateur à l'intérieur de la développée,
+  `a ρ < a² − c²`) traités à part. Contrôle `TOL-78` (b) : 40 points (Saturne, Jupiter ; dedans, dehors, axe, équateur, centre)
+  contre une référence `decimal` à 60 chiffres sur le paramètre `t`, pire écart 1,9 × 10⁻⁸ m (≈ 2,5 ulp de distances ~5 × 10⁷ m).
+  La référence elle-même a été recoupée (astrophysicist, 2026-12-02) par une minimisation directe sur l'angle paramétrique de
+  l'ellipse, sans aucune équation de Lagrange (`tools/physics-lab/e12_1f_ellipsoid_bruteforce.py`) : pire écart 1,5 × 10⁻⁸ m sur les
+  40 points. **Passe 2** (m1) : bissection sur `u = s + 1`, exacte près du plan équatorial à l'intérieur ; `TOL-78` (b) sur
+  **70 points**, dont 30 intérieurs avec `|z|` de 10⁻¹² à 0,1 m (branche « dedans la développée » désormais couverte) : pire écart
+  **1,86 × 10⁻⁸ m** (seuil 10⁻⁶ m).
+- **Arrêt de la recherche de l'instant** (`CrossingTolerance::SURFACE`) : largeur `10⁻⁸ s` ou profondeur sous la surface
+  `≤ 4 × 10⁻¹⁰ (R + R_p)` (`R` : rayon moyen du corps). La bissection rend toujours le côté « dedans » ; la profondeur au contact est
+  donc `≤ max(4 × 10⁻¹⁰ (R + R_p), v ulp(t))`, et `|F − 1| ≤ 2 × profondeur / c` (le gradient de `F` est maximal au pôle). Constante
+  **dérivée de `TOL-78` (a)**, pas une tolérance de plus : note de [tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12).
+- **Corps qui portent l'ellipsoïde** : les planètes qui ont un système (Jupiter, Saturne, Uranus, Neptune ; Pluton est une sphère),
+  membre 0 d'un système vivant ou corps du global après dissolution. **Forme à l'échelle du rayon édité** (passe 2, M1) : un rayon
+  modifié par un événement met `a` et `c` à l'échelle `R_courant / R_données` (aplatissement conservé ; inchangés au bit près sans
+  édit du rayon). **Forme conservée quel que soit l'état du système** (M2) : système vivant, dissous, ou sans lune après
+  `last-moon-removed`, la planète garde son ellipsoïde (même contact au pôle avec ou sans Titan, `e12_1f_review2.rs`).
+  **Confirmation au départ** (m2) : les recouvrements constatés à `t_e` (`confirm_start_overlaps`) sont jugés sur l'ellipsoïde, pas
+  sur la sphère de rayon moyen (un météore entre `c` et `R_moyen` au-dessus du pôle n'est pas un faux contact,
+  `e12_1f_start_overlap.rs`). **La Terre et Mars restent des sphères de rayon moyen** (non
+  livré) : la surface réelle est 14,26 km sous la sphère au pôle et 7,13 km au-dessus à l'équateur pour la Terre, 13,30 et 6,69 km
+  pour Mars (rayons de [constantes.md](constantes.md), [PHYS] et [PCK11]). L'instant de contact sur ces corps est donc celui de la
+  sphère, cohérent avec le tir visé (posé sur la même sphère) : `TOL-24` n'en est pas affecté ; l'écart à la surface réelle est une
+  erreur de modèle, ≤ 14,3 km en hauteur, soit ≤ 1,3 s à `v_lib` de la Terre et ≤ 2,7 s à celle de Mars en incidence normale
+  (calcul).
+- **Corps massif contre corps massif** (passe 3, livré) : une planète aplatie **corps du global** (hors système vivant : planète
+  d'un système dissous) est touchée sur son ellipsoïde par un corps massif (`earliest_contact_with_shapes`, tolérance `SURFACE` ; les
+  autres paires restent des sphères de rayon moyen). Le **refus du projectile massif visé** est **levé** : l'astéroïde dissout le
+  système à son intrusion dans la sphère de Hill (ADR-0029 § 4), puis touche l'ellipsoïde. Le **limiteur de rencontre massif reste
+  sphérique** (rayon moyen) : près de l'équateur, où la surface est 2 036 km au-dessus de la sphère (Saturne), la borne de pas est
+  plus lâche que l'espace réel ; le franchissement reste détecté sur le polynôme du pas (mesures ci-dessous, aucun écart visible).
+- **Contacts internes à un système vivant** (passes 2 et 3, livrés ; CA-113) : détectés sur le polynôme de chaque pas naturel du
+  sous-système. **Planète aplatie contre lune** : distance signée du centre de la lune à l'ellipsoïde (pôle à l'instant) = rayon de
+  la lune, tolérance `SURFACE` ; **lune contre lune** et planète sans ellipsoïde : sphères de rayon moyen, tolérance `STANDARD`.
+  **Limiteur de rencontre du sous-système** : voir [modele-dynamique.md](modele-dynamique.md#limiteur-de-rencontre-dun-sous-système-lot-1f-de12).
+  **Contact en attente** (passe 4) : avant toute coupe, chaque sous-système avance par pas naturels bornés par le limiteur
+  jusqu'au contact en attente, pour que ses contacts internes antérieurs soient vus sur un pas naturel et datés à leur instant
+  (même section de [modele-dynamique.md](modele-dynamique.md#limiteur-de-rencontre-dun-sous-système-lot-1f-de12), limite
+  résiduelle comprise).
+  **Arrêt** : le contact arrête le sous-système à `t_c` ; la fusion passe par les édits de membre (GM sommés, état au barycentre du
+  couple ; dissolution `last-moon-removed` si c'était la dernière lune).
+- **Roche sur les membres** (passe 3, livré ; [impacts.md R-1 à R-4](impacts.md#limite-de-roche-ef-29b)) : paires de membres relevées
+  sur les pas naturels du sous-système, membres vus comme corps virtuels par les masses-tests (règle P-B). GM du primaire planète :
+  le GM **effectif** du sous-système `μ_P'` (lunes repliées comprises ; écart à `μ_P` de 7,3 × 10⁻⁶ relatif, soit 0,25 m sur
+  `a_fluide` de Titan). Planète–lune : éligible. **Lune–lune** : relevée par le même code, éligible seulement si `μ_s ≤ 0,1 μ_P`
+  (R-1) : les paires galiléennes sont **inéligibles** (rapports 0,32 à 0,83) ; à Uranus, **Miranda face à Ariel, Umbriel, Titania et
+  Obéron est éligible** (0,018 à 0,049, GM du monde, calcul du 2026-12-02) : chemin non mesuré.
+  Passe 5 : l'édition d'un membre réexamine les masses-tests face à lui (R-2 (b), seules ses entrées sont retirées ; le
+  barycentre d'un système vivant n'est jamais un corps du global pour les entrées), [impacts.md](impacts.md#limite-de-roche-ef-29b) ;
+  entrées relevées aussi sur le pas coupé au contact en attente ([modele-dynamique.md](modele-dynamique.md#limiteur-de-rencontre-dun-sous-système-lot-1f-de12)).
 - Rayon de collision des lunes : sphère de rayon moyen [SATS] ; la convention « rayon moyen » du [README](README.md#conventions)
   reste pour les corps non aplatis.
-- `TOL-24` (instant de contact) s'applique tel quel ; `TOL-78` porte la géométrie.
+- `TOL-24` (instant de contact) s'applique tel quel ; `TOL-78` porte la géométrie. Mesures du lot 1f (CA-113, météore de 1 mm,
+  60 km/s) : pôle de Saturne `t_c − t_i` = 0,906 s, `|F − 1|` = 3,25 × 10⁻¹⁰ ; équateur 1,004 s, 1,37 × 10⁻¹⁰. Les instants sont
+  l'écart de départ `10⁻³ c/v` = 0,906 s et `10⁻³ a/v` = 1,004 s ([modele-dynamique.md](modele-dynamique.md#tir-visé-sur-une-planète-aplatie-ou-sur-une-lune-lot-1f-de12-2026-12-02)).
+  Avant le lot, le contact au rayon moyen avait lieu `(R − c)/v` = 64,5 s trop tôt au pôle.
+- **Mesures des passes 2 et 3** (2026-12-02) :
+
+  | Cas | Mesuré | Seuil |
+  |---|---|---|
+  | Distance point–ellipsoïde, 70 points | 1,86 × 10⁻⁸ m | `TOL-78` (b) 10⁻⁶ m |
+  | Tir visé, Io sur un an, 20 tirs | 20 confirmés sur 20, pire 0,500 s | `TOL-24` 10 s |
+  | Titan tombant sur Saturne (3 km/s vers la planète à `t_e`) : écart de surface à `t_c` | 1,10 × 10⁻³ m | `10⁻⁹ R_Titan` = 2,57 × 10⁻³ m (`TOL-78` (a)) |
+  | Idem, instant contre l'**oracle indépendant** | `|t_c − t_ref|` = 1,05 × 10⁻⁷ s (< 1 ulp de `t`, 1,19 × 10⁻⁷ s) | `TOL-24` 10 s |
+  | Idem, fusion | `ΔGM` = 0, `Δx` = 1,2 mm, `Δv` = 7,7 × 10⁻¹² m/s | — |
+  | Io contre Europe (sphères) : écart à `R_Io + R_Europe` | −1,9 × 10⁻³ m | arrêt `STANDARD` `10⁻⁹ (R_Io + R_Europe)` = 3,4 × 10⁻³ m |
+  | Roche, masse-test sous Io : `d − a_fluide` | −0,0045 m | `TOL-37` 1 m |
+  | Roche, Titan sous Saturne : `d − a_fluide` | −0,075 m | `TOL-37` 1 m |
+  | Astéroïde massif de 2 × 10¹⁶ kg visé au pôle de Saturne | `t_c − t_i` = 0,905984 s ; `|F − 1|` = 1,5 × 10⁻¹¹ | `TOL-24` ; `TOL-78` (a) 10⁻⁹ |
+  | Idem, équateur | 1,004377 s ; 4,0 × 10⁻¹⁰ | idem |
+
+  **Oracle de la chute de Titan** (`tools/physics-lab/e12_1f_ca113_oracle.py` ; état du monde à `t_e` extrait au bit près par
+  `crates/world/tests/e12_1f_ca113_oracle_extract.rs`, `tools/physics-lab/e12_1f_ca113_state.txt`) : RK4 à pas fixe en Python,
+  indépendant d'IAS15, sur le modèle de forces du sous-système (Newton `μ_P' + μ_T` ; zonal J2 + ΔJ2, J4 + ΔJ4 réécrit depuis le
+  potentiel, amplitude `μ_P`, réaction `1 + μ_T/μ_P'` ; 1PN de la planète ; marée différentielle des 13 corps du global) ; racine de
+  la distance signée calculée par minimisation directe sur l'angle de l'ellipse. `t_ref − t_e` = **162 963,16823019 s**, incertitude
+  ± 10⁻⁸ s (dispersion des pas de 8, 4, 2 et 1 s : 9 × 10⁻⁹ s, l'arrondi domine la troncature) ; monde 162 963,1682303 s ; trajectoires à 0,8 mm l'une de l'autre au contact
+  (34,18 km/s, latitude 0,38°). Effet de chaque terme sur `t_c` (avec moins sans) : marée − 0,058 s, 1PN + 0,0002 s, J4 + ΔJ4
+  − 1,44 s, ΔJ2 + ΔJ4 − 1,50 s. **Erreur de modèle** (hors `TOL-24`, qui compare au même modèle) : les `ΔJ_n` des repliées appliqués sous leurs orbites
+  avancent le contact de 1,43 s par rapport à des anneaux physiques (§ 3.5).
 
 ## 11. Ce que le modèle ignore
 

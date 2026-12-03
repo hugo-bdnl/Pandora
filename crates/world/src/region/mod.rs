@@ -58,6 +58,9 @@ pub enum Occurrence {
         t_tdb_s: f64,
         system: usize,
         motif: pandora_sim::subsystem::BreakMotif,
+        /// Rang d'ORIGINE de la lune qui cause la rupture dans son système (1.. : l'ordre du jeu de données) ; 0 : aucune
+        /// (intrusion). Le monde en fait l'objet nommé par la notification EF-45 (lot 1f).
+        member_rank: usize,
     },
 }
 
@@ -116,6 +119,22 @@ pub struct MassiveApplied {
     pub members_after: Vec<pandora_sim::BodyState>,
     /// Indices dans `members_after` des membres édités, croissants.
     pub changed_members_after: Vec<usize>,
+    /// `(système, rang COURANT)` des membres édités (hors retrait) : les masses-tests sont examinées face à eux à `t_e` (R-2 b, lot 1f,
+    /// passe 5, `tidal_after_massive`).
+    pub changed_member_ranks: Vec<(usize, usize)>,
+    /// Systèmes repliés à `t_e` par l'événement (retrait de la planète ou de la dernière lune, EF-20, lot 1f), par rang croissant :
+    /// le monde en journalise la dissolution à `t_e` (`dissolve-subsystem`, source d'EF-45).
+    pub dissolved: Vec<SystemDissolution>,
+}
+
+/// Dissolution causée par un événement utilisateur (retrait de la planète ou de la dernière lune d'un système, EF-20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SystemDissolution {
+    /// Rang du système dans `SystemsContext::defs`.
+    pub system: usize,
+    pub motif: pandora_sim::subsystem::BreakMotif,
+    /// Indice local (AVANT l'événement) de la lune retirée en dernier, pour `LastMoonRemoved`.
+    pub member_local: Option<usize>,
 }
 
 /// Les copies du champ massif d'une région N-corps (evenements-corps-massifs.md § 6.2) : état de l'intégrateur,
@@ -299,6 +318,17 @@ pub trait RegionPropagator: Send {
     /// Copies du champ massif, pour le contrôle de cohérence (T15) ; `None` hors région N-corps.
     fn field_report(&self) -> Option<FieldReport> {
         None
+    }
+    /// Forces propres des planètes aplaties et de leurs systèmes pour le bac à sable du tir visé (lot 1f), dans la numérotation
+    /// de `locals` (le corps `k` du bac à sable est `locals[k]`) ; `None` : aucune.
+    ///
+    /// # Errors
+    /// Constante de système invalide.
+    fn aim_model(
+        &self,
+        _locals: &[usize],
+    ) -> Result<Option<pandora_sim::aim::AimModel>, WorldError> {
+        Ok(None)
     }
     /// Plus ancien instant dont `state` sait rendre l'état (début des sorties denses retenues). Après une
     /// synchronisation dure l'anneau est vidé : c'est `t_e` (ADR-0022, « Effets » ; l'hôte y ramène l'horloge). `None` :

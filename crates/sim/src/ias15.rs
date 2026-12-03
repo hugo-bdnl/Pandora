@@ -132,6 +132,9 @@ pub struct Ias15 {
     pool: Option<Arc<rayon::ThreadPool>>,
     /// Corps aplatis (lot 1b d'E1.2), persistants d'un `reset` à l'autre : configuration de l'instance, comme `config`.
     zonal: Option<Arc<ZonalField>>,
+    /// Rayons équatoriaux `(indice, m)` des corps qui ont une forme (planètes aplaties du global) : le limiteur de rencontre les
+    /// prend à la place du rayon moyen (lot 1f, passe 5). Configuration de l'instance, comme `zonal` : persistants d'un `reset`.
+    equatorial_m: Vec<(usize, f64)>,
     /// Systèmes dissous (lot 1d d'E1.2) : figure et 1PN de la planète sur les anciens membres, persistants d'un `reset` à
     /// l'autre comme `zonal`. Vide : chemin d'avant, bit à bit.
     dissolved: Arc<Vec<BlockSystem>>,
@@ -197,6 +200,22 @@ fn check_initial_state(initial: &State) -> Result<(), SimError> {
     Ok(())
 }
 
+/// Limiteur de rencontre massif de l'état `core` : rayons de l'état, sauf les rayons équatoriaux `equatorial_m` plus grands.
+fn encounter_limit_for(core: &Core, radii_m: &[f64], equatorial_m: &[(usize, f64)]) -> f64 {
+    if equatorial_m.is_empty() {
+        return massive_encounter_limit_s(&core.pos, &core.vel, &core.gm, radii_m);
+    }
+    let mut radii = radii_m.to_vec();
+    for &(i, equatorial) in equatorial_m {
+        if let Some(r) = radii.get_mut(i)
+            && equatorial > *r
+        {
+            *r = equatorial;
+        }
+    }
+    massive_encounter_limit_s(&core.pos, &core.vel, &core.gm, &radii)
+}
+
 impl Ias15 {
     /// Crée un intégrateur (non initialisé : appeler `reset` ou `restore`).
     ///
@@ -211,6 +230,7 @@ impl Ias15 {
             core: Core::new(config.eps, UNINITIALISED_MODEL, 0, pool.clone()),
             pool,
             zonal: None,
+            equatorial_m: Vec::new(),
             dissolved: Arc::new(Vec::new()),
         })
     }
@@ -267,6 +287,20 @@ impl Ias15 {
     /// Corps aplatis de l'instance.
     pub fn zonal_field(&self) -> Option<Arc<ZonalField>> {
         self.zonal.clone()
+    }
+
+    /// Rayons équatoriaux des corps qui ont une forme, pour le limiteur de rencontre : `(indice du corps, rayon)`. Un rayon plus
+    /// petit que celui du corps, ou un indice hors de l'état, est ignoré. Aucune trajectoire ne change tant qu'aucune paire n'est en
+    /// approche d'un de ces corps (le limiteur ne borne que le pas).
+    pub fn set_equatorial_radii(&mut self, radii: Vec<(usize, f64)>) {
+        self.equatorial_m = radii;
+    }
+
+    /// Borne du limiteur de rencontre massif à l'état courant, s : les rayons sont ceux de l'état, sauf les rayons équatoriaux des
+    /// corps qui ont une forme ([`Self::set_equatorial_radii`]).
+    #[cfg(test)]
+    pub(crate) fn encounter_limit_now_s(&self) -> f64 {
+        encounter_limit_for(&self.core, &self.radii_m, &self.equatorial_m)
     }
 
     /// Fils réellement utilisés par le noyau de forces : taille du pool + le fil appelant (1 sans pool).
@@ -467,7 +501,7 @@ impl Integrator for Ias15 {
         let encounter_limit_s = self
             .config
             .encounter_limiter
-            .then(|| massive_encounter_limit_s(&core.pos, &core.vel, &core.gm, &self.radii_m));
+            .then(|| encounter_limit_for(core, &self.radii_m, &self.equatorial_m));
         let dissolved_force = (!self.dissolved.is_empty()).then(|| DissolvedForce {
             systems: &self.dissolved,
         });
@@ -577,6 +611,10 @@ impl Integrator for Ias15 {
 
     fn set_dissolved(&mut self, systems: Vec<BlockSystem>) -> Result<(), SimError> {
         self.set_dissolved_systems(systems)
+    }
+
+    fn set_equatorial_radii(&mut self, radii: Vec<(usize, f64)>) {
+        Self::set_equatorial_radii(self, radii);
     }
 
     fn dissolved(&self) -> Arc<Vec<BlockSystem>> {
@@ -893,5 +931,41 @@ mod tests {
         // Par pas : 1 évaluation au début + 7 par itération.
         assert!(it.force_eval_count() >= 30 * (1 + 7 * 2));
         assert!(it.next_dt_s() > 0.0);
+    }
+
+    /// m2 : le limiteur de rencontre massif prend le rayon ÉQUATORIAL d'un corps qui a une forme (lot 1f, passe 5) : un rayon moyen
+    /// plus petit laisserait un pas franchir la surface réelle d'une planète aplatie en approche équatoriale.
+    #[test]
+    fn the_encounter_limit_uses_the_equatorial_radius_of_a_shaped_body() {
+        use crate::constants::MASSIVE_ENCOUNTER_FRACTION;
+        let (r_mean, r_eq, r_probe, d, speed) = (1.0e6, 1.2e6, 1.0e3, 1.0e9, 1.0e3);
+        let body = |gm: f64, radius_m: f64, x: f64, vx: f64| BodyState {
+            gm_m3_per_s2: gm,
+            radius_m,
+            position_m: [x, 0.0, 0.0],
+            velocity_m_per_s: [vx, 0.0, 0.0],
+        };
+        let state = State {
+            t_tdb_s: 0.0,
+            bodies: vec![
+                body(1.0e12, r_mean, 0.0, 0.0),
+                body(0.0, r_probe, d, -speed),
+            ],
+        };
+        let mut it = Ias15::new(Ias15Config {
+            encounter_limiter: true,
+            ..Ias15Config::default()
+        })
+        .expect("config valide");
+        it.reset(&state, model(false)).expect("état initial fini");
+        let spherical = MASSIVE_ENCOUNTER_FRACTION * (d - r_mean - r_probe) / speed;
+        assert_eq!(it.encounter_limit_now_s(), spherical);
+        it.set_equatorial_radii(vec![(0, r_eq)]);
+        let shaped = MASSIVE_ENCOUNTER_FRACTION * (d - r_eq - r_probe) / speed;
+        assert_eq!(it.encounter_limit_now_s(), shaped);
+        assert!(shaped < spherical);
+        // Un rayon équatorial plus petit que le rayon du corps ne le réduit pas ; l'indice hors de l'état est ignoré.
+        it.set_equatorial_radii(vec![(0, 0.5 * r_mean), (7, 1.0e9)]);
+        assert_eq!(it.encounter_limit_now_s(), spherical);
     }
 }

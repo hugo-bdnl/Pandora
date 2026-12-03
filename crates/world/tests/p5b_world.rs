@@ -188,11 +188,14 @@ fn t12_undo_and_rewind_of_a_removal_or_a_gm_restore_every_field() {
             Box::new(|_| remove(SUN)),
             false,
         ),
+        // Lot 1f : à 26 corps, Jupiter est la planète d'un sous-système ; son retrait journalise la dissolution (événement de
+        // simulation `dissolve-subsystem`, motif `planet-removed`), dont l'identifiant ne se rejoue pas à l'identique (ADR-0021
+        // règle 7, même cas que l'impact ci-dessus) : le cas reste donc sur la scène d'E1.1, où Jupiter n'a pas de système.
         (
             "retrait de Jupiter",
             "remove-body",
             Box::new(|_| remove(JUPITER)),
-            false,
+            true,
         ),
         (
             "retrait de la Lune",

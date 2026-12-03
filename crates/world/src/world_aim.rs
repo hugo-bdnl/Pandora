@@ -17,7 +17,7 @@
 
 use pandora_events::{AimQuery, EventError};
 use pandora_model::{DynamicsRole, ModelError, ObjectId, PropertyKey, StateVector, keys};
-use pandora_sim::aim::{AimError, AimRequest, aimed_initial_state};
+use pandora_sim::aim::{AimError, AimRequest, aimed_initial_state_with};
 use pandora_sim::constants::DEFAULT_EPS;
 use pandora_sim::{BodyState, ForceKernel, ForceModel, State, test_mass_dt_max_s};
 
@@ -50,7 +50,11 @@ impl World {
             .propagator
             .field_report()
             .ok_or(WorldError::Event(EventError::AimUnavailable))?;
-        let (start, ids) = self.massive_start(rank, t_e_tdb_s)?;
+        let (start, ids, locals) = self.massive_start(rank, t_e_tdb_s)?;
+        let model = self.engines[rank]
+            .propagator
+            .aim_model(&locals)?
+            .unwrap_or_default();
         let target = ids
             .iter()
             .position(|id| *id == query.target)
@@ -71,7 +75,7 @@ impl World {
             projectile_radius_m: query.projectile_radius_m,
             projectile_gm_m3_per_s2: query.projectile_gm_m3_per_s2,
         };
-        match aimed_initial_state(&start, forces, report.primary, &params, &request) {
+        match aimed_initial_state_with(&start, forces, report.primary, &params, &request, &model) {
             Ok((position_m, velocity_m_per_s)) => Ok(StateVector {
                 position_m,
                 velocity_m_per_s,
@@ -87,7 +91,7 @@ impl World {
         &self,
         rank: usize,
         t_e_tdb_s: f64,
-    ) -> Result<(State, Vec<ObjectId>), WorldError> {
+    ) -> Result<(State, Vec<ObjectId>, Vec<usize>), WorldError> {
         let quantity = |object: &pandora_model::Object, key: &str| {
             object
                 .properties
@@ -95,7 +99,7 @@ impl World {
                 .map_or(0.0, |q| q.value_si)
         };
         let engine = &self.engines[rank];
-        let (mut bodies, mut ids) = (Vec::new(), Vec::new());
+        let (mut bodies, mut ids, mut locals) = (Vec::new(), Vec::new(), Vec::new());
         for (local, id) in engine.locals.iter().enumerate() {
             let object = self
                 .store
@@ -119,6 +123,7 @@ impl World {
                 radius_m: quantity(object, keys::RADIUS),
             });
             ids.push(*id);
+            locals.push(local);
         }
         Ok((
             State {
@@ -126,6 +131,7 @@ impl World {
                 bodies,
             },
             ids,
+            locals,
         ))
     }
 }

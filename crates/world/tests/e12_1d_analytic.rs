@@ -93,21 +93,24 @@ fn in_the_analytic_level_a_moon_stays_on_its_planetocentric_conic() {
 
 #[test]
 fn a_dissolved_system_goes_analytic_through_its_planet_and_is_not_reformed_with_edited_constants() {
-    // Callisto retirée à +0,5 j : Jupiter est replié en un bloc (le retrait d'un membre replie son système, EF-20 : lot 1f), ses
-    // lunes sont des corps du global ; GM d'Io doublé à +1 j (le GM d'un membre d'un système VIVANT garde le système, lot 1e :
+    // Un astéroïde massif créé sur une orbite circulaire de 3e9 m autour de Jupiter à +0,5 j : intrusion dans le système (EF-21,
+    // ADR-0029 § 4), Jupiter est replié en un bloc à `t_e` (lot 1f : un retrait de lune ne replie plus le système, ce test
+    // s'appuyait sur lui), ses lunes sont des corps du global ; GM d'Io doublé à +1 j (le GM d'un membre d'un système VIVANT garde le système, lot 1e :
     // `e12_1e_member_events.rs`). Analytique à +5 j : la hiérarchie est celle des données (Io autour de Jupiter), pas celle d'un Soleil primaire.
     // N-corps à +9 j : les constantes d'Io du magasin ne sont plus celles du jeu de données, Jupiter reste UN BLOC.
     let mut world = product_world(true, false, 1);
     let gm = world.objects().get(IO).expect("Io").properties
         [&pandora_model::PropertyKey::new("gm")]
         .value_si;
+    let asteroid = json!({
+        "object": 1_u64 << 32, "kind": "asteroid", "name": "Astéroïde", "region": 0,
+        "mass_kg": 2.0e16, "radius_m": 1.0e4,
+        "trajectory": { "frame": "relative", "reference": JUPITER.0, "state": {
+            "position_m": [3.0e9, 0.0, 0.0], "velocity_m_per_s": [0.0, 6.5e3, 0.0] } },
+    });
     world
-        .submit(
-            EventKind("remove-body".to_owned()),
-            t(0.5),
-            json!({ "object": 17 }),
-        )
-        .expect("retrait de Callisto");
+        .submit(EventKind("spawn-body".to_owned()), t(0.5), asteroid)
+        .expect("création de l'astéroïde");
     world
         .submit(
             EventKind("modify-body".to_owned()),

@@ -4,7 +4,9 @@
 //! vrai pour la première fois (pas de recherche de racine), donc une fonction de l'état seul, jamais de la cadence des
 //! demandes ni du nombre de masses-tests (EF-03, ENF-08).
 //!
-//! `PlanetRemoved` n'est pas un critère de pas : c'est un événement (EF-20), que la région traite à `t_e`.
+//! `PlanetRemoved` et `LastMoonRemoved` ne sont pas des critères de pas : ce sont des événements (EF-20), que la région traite à
+//! `t_e` (lot 1f : le système est replié à `t_e`, la dissolution est journalisée avec ce motif). [`first_break`] ne les rend
+//! jamais.
 //!
 //! Seuil de Hill : `f_H = 0,5` ([`HILL_FRACTION`], lunes-et-aplatissement.md § 6, « `f_H = 0,5` : ordre de grandeur classique de la
 //! limite de stabilité des orbites prograde (≈ 0,5 R_H) ; seuil de bascule de schéma, pas prédiction d'échappement »).
@@ -23,6 +25,11 @@ pub enum BreakMotif {
     HillExit,
     /// Un corps massif du global (hors B) à moins de `R_H` du barycentre.
     Intrusion,
+    /// La planète du système est retirée (EF-20, lot 1f) : événement, jamais un critère de pas.
+    PlanetRemoved,
+    /// La dernière lune du système est retirée (EF-20, lot 1f) : la planète seule n'est plus un système. Libellé provisoire,
+    /// question ouverte au lot 1f (lunes-et-aplatissement.md § 6 ne nomme que `PlanetRemoved`).
+    LastMoonRemoved,
 }
 
 impl BreakMotif {
@@ -32,6 +39,8 @@ impl BreakMotif {
             Self::Unbound => "unbound",
             Self::HillExit => "hill-exit",
             Self::Intrusion => "intrusion",
+            Self::PlanetRemoved => "planet-removed",
+            Self::LastMoonRemoved => "last-moon-removed",
         }
     }
 
@@ -41,6 +50,8 @@ impl BreakMotif {
             "unbound" => Some(Self::Unbound),
             "hill-exit" => Some(Self::HillExit),
             "intrusion" => Some(Self::Intrusion),
+            "planet-removed" => Some(Self::PlanetRemoved),
+            "last-moon-removed" => Some(Self::LastMoonRemoved),
             _ => None,
         }
     }
@@ -230,6 +241,8 @@ mod tests {
             BreakMotif::Unbound,
             BreakMotif::HillExit,
             BreakMotif::Intrusion,
+            BreakMotif::PlanetRemoved,
+            BreakMotif::LastMoonRemoved,
         ] {
             assert_eq!(BreakMotif::from_label(m.label()), Some(m));
         }

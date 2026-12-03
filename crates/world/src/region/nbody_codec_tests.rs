@@ -28,9 +28,9 @@ use crate::solar_systems::{systems_build, systems_context};
 use crate::world::RegionBuild;
 use crate::{WorldConfig, solar_initial_conditions};
 
-const T0_TDB_S: f64 = 820_497_600.0;
+pub(super) const T0_TDB_S: f64 = 820_497_600.0;
 
-fn region_build() -> RegionBuild {
+pub(super) fn region_build() -> RegionBuild {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let root = pandora_data::locate_root(Some(&dir), Path::new(".")).expect("racine des données");
     let ds = pandora_data::load(&root).expect("chargement");
@@ -61,7 +61,7 @@ fn region_build() -> RegionBuild {
     captured.into_inner().expect("entrée capturée")
 }
 
-fn concrete_region(build: &RegionBuild) -> NBodyRegion<Ias15> {
+pub(super) fn concrete_region(build: &RegionBuild) -> NBodyRegion<Ias15> {
     let integrator = Ias15::new(Ias15Config {
         encounter_limiter: true,
         ..Ias15Config::default()
@@ -76,7 +76,7 @@ fn concrete_region(build: &RegionBuild) -> NBodyRegion<Ias15> {
 }
 
 /// La région du produit à `T0 + 1 j` et son snapshot.
-fn region_and_snapshot(
+pub(super) fn region_and_snapshot(
     build: &RegionBuild,
     dissolve_jupiter: bool,
 ) -> (NBodyRegion<Ias15>, NBodySnapshot<Ias15>) {
@@ -96,7 +96,7 @@ fn region_and_snapshot(
     )
 }
 
-fn encode_decode(
+pub(super) fn encode_decode(
     snapshot: &NBodySnapshot<Ias15>,
 ) -> Result<NBodySnapshot<Ias15>, pandora_sim::SimError> {
     let mut bytes = Vec::new();
@@ -223,7 +223,9 @@ fn removing_a_moon_of_a_dissolved_system_keeps_the_figure_of_the_others() {
     region
         .apply_massive(T0_TDB_S + DAY_S, &[MassiveEdit::Remove { local: europe }])
         .expect("retrait");
-    let blocks = region.block_systems().expect("systèmes dissous");
+    let blocks = region
+        .block_systems(&region.massive_template)
+        .expect("systèmes dissous");
     assert_eq!(
         blocks.len(),
         1,
@@ -270,7 +272,9 @@ fn removing_a_moon_of_a_dissolved_system_keeps_the_figure_of_the_others() {
     );
     let mut fresh = concrete_region(&build);
     RegionPropagator::restore(&mut fresh, &decoded).expect("restauration");
-    let restored = fresh.block_systems().expect("systèmes dissous");
+    let restored = fresh
+        .block_systems(&fresh.massive_template)
+        .expect("systèmes dissous");
     assert_eq!(restored[0].model.figure_k_m2, blocks[0].model.figure_k_m2);
 }
 

@@ -1,6 +1,6 @@
 # Validation — protocoles
 
-_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1) et le 2026-11-04 (domaine intra-jour des masses-tests, `TOL-48` ; exactitude et fermeture des masses-tests après D59), puis le 2026-11-11 (lot P6 : cas des réponses A1 à A5, `TOL-54`), le 2026-11-23 (E1.2 : extraction Horizons des sous-systèmes, bancs des lunes, `TOL-60` à `TOL-79`) et le 2026-11-13 (relecture du lot Q4 ; amendement des cellules du banc ENF-06 **proposé, en attente d'accord owner**). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
+_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1) et le 2026-11-04 (domaine intra-jour des masses-tests, `TOL-48` ; exactitude et fermeture des masses-tests après D59), puis le 2026-11-11 (lot P6 : cas des réponses A1 à A5, `TOL-54`), le 2026-11-23 (E1.2 : extraction Horizons des sous-systèmes, bancs des lunes, `TOL-60` à `TOL-79`) et le 2026-11-13 (relecture du lot Q4 ; amendement des cellules du banc ENF-06 **proposé, en attente d'accord owner**), puis le 2026-12-02 (lot 1f d'E1.2, passes 2 et 3 : contacts internes d'un système, oracle indépendant de la chute de Titan, Roche des membres, contact massif–massif sur l'ellipsoïde ; passe 4 : contact interne avant un contact massif en attente, rechargement avec une masse-test dans la couronne d'un système) et le 2026-12-03 (passe 5 : Roche des pas couverts et du pas coupé au contact en attente, R-2 (b) sur les membres, tir massif après le limiteur au rayon équatorial). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
 décrit les configurations et la façon de mesurer. Format de rapport : une ligne par contrôle — contrôle, configuration,
 valeur mesurée, tolérance (`TOL-xx`), PASS/FAIL (skill `physics-validation`)._
 
@@ -219,6 +219,78 @@ l'ombre ; (3), (4) à 25 % et 75 % de la pénombre ; (5) éclipse annulaire cent
 mêmes points avec Saturne (ellipsoïde) comme occultant, axe incliné de 30°. Temps de lumière (`TOL-71`) : Soleil et Galiléennes vus
 de la surface de Jupiter, puis les 650 paires de la scène à 26 corps, contre la solution itérée à convergence (40 applications) ;
 contrôle négatif sans retard, décalages attendus dépendant de la phase ([ombres § 2](ombres-eclipses.md#2-temps-de-lumière-ef-04b-3)).
+
+### Contact sur l'ellipsoïde et tir visé sur une lune (CA-107, CA-113, lot 1f)
+
+| Contrôle | Configuration | Mesuré | Seuil | Résultat |
+|---|---|---|---|---|
+| Distance point–ellipsoïde | 40 points (Saturne, Jupiter ; dedans, dehors, axe, équateur, centre), référence `decimal` 60 chiffres sur le multiplicateur de Lagrange, recoupée par minimisation sur l'angle (`tools/physics-lab/e12_1f_ellipsoid_bruteforce.py`) | 1,9 × 10⁻⁸ m | `TOL-78` (b) `10⁻⁶ m` | PASS |
+| Distance point–ellipsoïde, passe 2 | 70 points, dont 30 intérieurs près du plan équatorial (`|z|` de 10⁻¹² à 0,1 m) | 1,86 × 10⁻⁸ m | `TOL-78` (b) | PASS |
+| Contact au pôle de Saturne | météore 1 mm, 60 km/s, `b` = 0 | `|F − 1|` 3,25 × 10⁻¹⁰ ; `t_c − t_i` 0,906 s | `TOL-78` (a) `10⁻⁹` ; `TOL-24` 10 s | PASS |
+| Contact à l'équateur de Saturne | idem | 1,37 × 10⁻¹⁰ ; 1,004 s | idem | PASS |
+| Tir visé, Titan | 20 tirs, 10 j à 1 an, 1,5 à 12 `v_lib` | 20 confirmés, 0 manqué, pire 0,853 s | `TOL-24` ; ≥ 10 confirmés | PASS |
+| Tir visé, Io | 20 tirs, 10 à 60 j, 1,5 à 20 `v_lib` | 20 confirmés, 0 refusé, pire 0,316 s | `TOL-24` | PASS |
+| Tir visé, Io sur un an | 20 tirs (`#[ignore]`, joué une fois, passe 2) | 20 confirmés sur 20, pire 0,500 s | `TOL-24` | PASS (condition levée) |
+| Astéroïde massif visé, pôle de Saturne | `e12_1f_massive_ellipsoid.rs` : 2 × 10¹⁶ kg, rayon 1 mm, `frame: aimed` ; le système se dissout à l'intrusion, contact massif–massif sur l'ellipsoïde | `t_c − t_i` 0,905984 s ; `|F − 1|` 1,5 × 10⁻¹¹ (passe 3) ; **3,49 × 10⁻¹⁰** après le limiteur au rayon équatorial (`8db41cc`, passe 5, rejoué le 2026-12-03 sur `283e312`) | `TOL-24` ; `TOL-78` (a) | PASS (refus du tir massif levé) |
+| Idem, équateur | idem | 1,004377 s ; 4,0 × 10⁻¹⁰ (passe 3) ; **1,88 × 10⁻¹⁰** (passe 5) | idem | PASS |
+| Titan tombant sur Saturne (contact interne) | 3 km/s vers Saturne à `t_e` = T0 + 5 j ; contact sur l'ellipsoïde ; écart de surface lu un ulp avant `t_c` | 1,10 × 10⁻³ m | `10⁻⁹ R_Titan` = 2,57 × 10⁻³ m (`TOL-78` (a)) | PASS |
+| Idem, instant contre oracle indépendant | `tools/physics-lab/e12_1f_ca113_oracle.py` (ci-dessous) : `t_ref − t_e` = 162 963,16823019 s ± 10⁻⁸ s ; monde 162 963,16823030 s | `|t_c − t_ref|` = 1,05 × 10⁻⁷ s | `TOL-24` 10 s | PASS |
+| Idem, fusion | GM, position et vitesse du corps fusionné contre le barycentre du couple un ulp avant `t_c` | `ΔGM` = 0 ; 1,2 mm ; 7,7 × 10⁻¹² m/s | `10⁻⁹` relatif ; 1 m ; 10⁻⁴ m/s (test) | PASS |
+| Io contre Europe (sphères) | Io posée à 10 000 km d'Europe, 2 km/s vers elle | écart à `R_Io + R_Europe` −1,9 × 10⁻³ m | arrêt `STANDARD` 10⁻⁹ (R_Io + R_Europe) = 3,4 × 10⁻³ m | PASS |
+| Roche, masse-test sous Io | météore poussé sous `a_fluide` d'Io | `d − a_fluide` = −0,0045 m | `TOL-37` 1 m | PASS |
+| Roche, Titan sous Saturne | périapse 85 000 km, sans contact prévu (R-3) | −0,075 m ; un avertissement | `TOL-37` 1 m | PASS |
+| Contact interne avant un contact massif en attente (passe 4, m-A) | `e12_1f_pending_cover.rs` : chute de Titan de CA-113 ; astéroïde de 2 × 10¹⁶ kg (rayon 10 km, 20 km/s) visé sur la Terre à `t_ref` + 20 s et + 50 s | Titan : `t_c − t_ref` = 1,19 × 10⁻⁷ s (1 ulp de `t`) aux deux décalages ; Terre : `t − t_ref − décalage` = 0,319 s (= `Δt₀` 0,3190 s) ; Titan avant la Terre | `TOL-24` 10 s (les deux impacts) | PASS (avant le correctif, sur `d21a085` : Titan à + 20,319 et + 50,319 s, FAIL) |
+| Idem, déterminisme et rejeu | décalage 50 s ; 1, 2 et 6 fils ; retours à T0 + 4 j, `t_e` + 1 s, un ulp avant et à chaque impact, 600 s après celui de la Terre ; annulation de l'événement de Titan | même hachage et mêmes instants au bit près ; après annulation, monde identique à celui sans la chute (un seul impact) | identité | PASS |
+| Rechargement, masse-test dans la couronne de Jupiter (passe 4) | `e12_1f_reload_corona.rs` : météore de 10⁶ kg à 2 × 10⁷ m d'Io (côté extérieur), vitesse d'Io, `t_e` = T0 + 5 j ; sauvegarde à `t_e` + 5 × 10³ s, + 0,5 j et + 1,5 j, rechargement à 1 et 6 fils, suite jusqu'à `t_e` + 2 j | même hachage que le monde jamais rechargé ; état du météore identique au bit près | identité | PASS (défaut préexistant à `437981a`, corrigé par `bfe1dc5`) |
+| Rechargement, Roche masse-test sous Io | `e12_1f_roche_members.rs`, rechargement réactivé | même hachage, un avertissement | identité | PASS |
+| Roche d'une lune franchie pendant la couverture (passe 5, M1, `fd03970`) | `e12_1f_roche_cover.rs` : Titan à 3 km/s à T0 + 5 j, périastre 8,5 × 10⁷ m (sous `a_fluide`, sans contact) ; astéroïde de 2 × 10¹⁶ kg visé sur la Terre à `t_w` + 400, 800, 1 600 et 3 200 s (`t_w` : franchissement du monde sans astéroïde) | un avertissement `(Saturne, Titan)` par décalage, écart à `t_w` 0 (mêmes bits) | un avertissement ; test 1 s | PASS |
+| Roche dans le pas coupé au contact en attente (passe 5, M1b, `283e312`) | idem, décalages 2, 5, 100, 200, 300 et 340 s | un avertissement par décalage ; écarts + 1,5 ; − 6,9 ; − 1,5 ; − 4,5 ; − 3,7 ; − 3,8 µs (≈ 0,07 m sur `d` au pire, vitesse radiale ≈ 10,4 km/s) | `TOL-37` 1 m sur `d` (≈ 96 µs) ; test 1 s | PASS (avant le correctif : aucun avertissement, FAIL) |
+| Idem, déterminisme et rejeu | décalages 400 s (M1) et pas coupé (M1b) ; 1, 2 et 6 fils ; retours à T0 + 4 j, `t_e` + 1 s, un ulp avant et à l'avertissement, à l'impact | même hachage et même instant au bit près | identité | PASS |
+| R-2 (b) sur un membre (passe 5, M2, `fb852f4`) | `e12_1f_member_edit_roche.rs` : météore de 10⁶ kg, 10 m, à 1,4 `a_fluide` d'Io ; GM d'Io × 8 à `t_e` | `a_fluide` 10 977 577 → 21 955 154 m ; `d` = 15 375 376 m ; une entrée `(Io, météore)` à `t_e` exactement | une entrée à `t_e` | PASS (avant le correctif : aucune entrée, FAIL) |
+| Idem, entrée d'un autre membre gardée | GM d'Europe × 8 puis d'Io × 8 au même `t_e` | `a_fluide` d'Europe 17 849 624 m, `d` = 12 501 100 m ; l'entrée `(Europe, météore)` de `t_e` reste | une entrée, `≤ 10⁻³ s` de `t_e` | PASS |
+| Idem, déterminisme et rejeu | 1, 2 et 6 fils ; retours avant, à et après `t_e` ; annulation de l'édition | même hachage, même instant au bit près ; aucune entrée après annulation | identité | PASS |
+
+Contrôle de cohérence : le pire `|t_c − t_i|` de chaque série est l'écart de départ `Δt₀` du pire tir du générateur, à 2 × 10⁻³ s
+près ([modele-dynamique.md](modele-dynamique.md#tir-visé-sur-une-planète-aplatie-ou-sur-une-lune-lot-1f-de12-2026-12-02)).
+
+**Oracle de la chute de Titan** (CA-113, `TOL-24` probant). Le contrôle du test (`e12_1f_ca113_members.rs`) cherche la racine de
+la distance signée sur la sortie dense du monde : il ne mesure que la recherche de racine. L'oracle la remplace par une référence
+indépendante :
+
+1. état exact à `t_e` (Saturne, Titan après l'événement, 24 autres corps, constantes du système, pôle) imprimé en hexadécimal par
+   `crates/world/tests/e12_1f_ca113_oracle_extract.rs` (`#[ignore]`), copié dans `tools/physics-lab/e12_1f_ca113_state.txt` ;
+2. intégration RK4 à pas fixe (Python, bibliothèque standard ; 8, 4, 2 et 1 s) de `r = Titan − Saturne`, modèle de
+   `SubsystemIntegrator` réécrit : Newton `μ_P' + μ_T`, zonal J2 + ΔJ2, J4 + ΔJ4 depuis le potentiel (amplitude `μ_P`, pôle IAU du
+   système), réaction `1 + μ_T/μ_P'`, 1PN de la planète, marée différentielle des 13 corps du global (barycentres des systèmes,
+   Taylor d'ordre 2 en temps, erreur relative ≤ 2 × 10⁻¹⁰ sur la marée) ;
+3. racine de `d_signée − R_Titan` par bissection sur un pas RK4 recoupé, distance par minimisation directe sur l'angle de l'ellipse.
+
+Résultat : dispersion des quatre pas 9 × 10⁻⁹ s (l'arrondi domine la troncature) ; écart de trajectoire au monde ≤ 0,8 mm sur toute
+la chute ; `|t_c − t_ref|` = 1,05 × 10⁻⁷ s, sous un ulp de `t` (1,19 × 10⁻⁷ s à 8,2 × 10⁸ s). Écarts de modèle chiffrés (effet sur
+`t_c`, avec moins sans) : marée − 0,058 s ; 1PN + 0,0002 s ; J4 + ΔJ4 − 1,44 s ; ΔJ2 + ΔJ4 − 1,50 s. Les `ΔJ_n` des repliées, hors
+de leur domaine (`r < a_f`) pendant la chute, avancent le contact de 1,43 s par rapport à des anneaux physiques : erreur de modèle
+du monde, sous `TOL-24`, consignée ([lunes § 3.5](lunes-et-aplatissement.md#35-lunes-repliées--j_n-équivalents-membres-seulement)).
+
+**Couverture naturelle avant la coupe** (m-A ; règle et limite résiduelle :
+[modele-dynamique.md](modele-dynamique.md#limiteur-de-rencontre-dun-sous-système-lot-1f-de12)). Les décalages de 20 et 50 s placent
+l'impact de la Terre dans le dernier pas du sous-système de Saturne ; à 100 et 500 s, ce pas finit avant et le défaut n'apparaît
+pas (selon le test, non rejoué ici). Le contrôle de la Terre compare à l'instant visé, pas à un oracle : il vérifie que la couverture ne déplace pas le contact
+massif. Mesures relevées le 2026-12-02 sur `bfe1dc5` (construction `--release`).
+
+**Rechargement avec une masse-test dans la couronne** (`bfe1dc5`). Après restauration, la masse-test est un événement à rejouer.
+La région, sans masse-test dans l'état commun, ne produisait les sous-systèmes que jusqu'à la cible, alors que le rejeu propage la
+masse-test jusqu'à la fin du bloc : il lisait l'anneau annexe au-delà de sa fin. La couverture du bloc est désormais requise dès
+qu'un événement attend son rejeu. Défaut de couverture, sans effet sur le modèle physique.
+
+**Date d'une entrée de Roche sur le pas coupé** (passe 5). Le pas naturel qui dépasse le contact en attente n'est pas refait : la
+résolution recoupe à `t_c`, et l'entrée est datée sur ce polynôme coupé. Pire écart mesuré 6,9 µs à la date naturelle, soit
+≈ 0,07 m sur `d` : l'ordre de la bande d'arrêt de la racine (`d − a_fluide` = − 0,075 m ci-dessus), 14 fois sous `TOL-37`.
+Justification : [modele-dynamique.md](modele-dynamique.md#limiteur-de-rencontre-dun-sous-système-lot-1f-de12). Mesures relevées le
+2026-12-03 sur `283e312` (construction `--release`).
+
+Non couvert : Roche lune–lune éligible (Miranda face aux autres lunes d'Uranus, R-1), aucune mesure. Limite résiduelle de la
+couverture naturelle (pas non dépisté qui dépasse l'anneau, contact à moins de 1 ms de sa fin) : aucun test. Deux événements au même
+instant dont un retrait de membre après l'armement d'un examen virtuel (R-2 (b)) : non géré, aucun test.
 
 ## Domaine intra-jour des masses-tests
 

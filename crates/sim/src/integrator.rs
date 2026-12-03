@@ -52,6 +52,9 @@ pub trait Integrator: Send {
     fn zonal(&self) -> Option<Arc<ZonalField>> {
         None
     }
+    /// Rayons équatoriaux `(indice, m)` des corps qui ont une forme, pour le limiteur de rencontre massif (lot 1f, passe 5). Par
+    /// défaut, un intégrateur sans limiteur les ignore.
+    fn set_equatorial_radii(&mut self, _radii: Vec<(usize, f64)>) {}
     /// Systèmes dissous (lot 1d d'E1.2, lunes-et-aplatissement.md § 7) : figure propre et 1PN de la planète sur ses anciens
     /// membres, à poser AVANT `reset` ou `restore`. Par défaut, un intégrateur qui ne porte pas ces termes refuse une liste non
     /// vide (jamais d'abandon silencieux).

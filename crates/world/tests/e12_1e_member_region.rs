@@ -4,7 +4,8 @@
 //! |---|---|
 //! | `a_state_edit_recomputes_the_barycentre_of_its_system` | GM du barycentre = somme (exacte), position et vitesse = moyennes pondérées, autres membres inchangés |
 //! | `a_gm_edit_changes_the_system_gm_and_the_barycentre_exactly` | `SetGm` d'une lune : GM du barycentre = nouvelle somme, tous les états absolus gardés |
-//! | `removing_a_member_still_folds_the_system_first` | retrait d'un membre : repli du système à `t_e` (EF-20 relève du lot 1f), puis retrait |
+//! | `removing_a_moon_keeps_the_system_alive` | retrait d'une lune d'un système qui en garde d'autres : le système reste vivant (EF-20, lot 1f), aucune dissolution |
+//! | `removing_the_planet_folds_the_system_and_reports_the_dissolution` | retrait de la planète : repli à `t_e`, dissolution rendue au monde avec le motif `PlanetRemoved` (lot 1f) |
 
 mod e12_1d_common;
 
@@ -220,12 +221,32 @@ fn a_gm_edit_changes_the_system_gm_and_the_barycentre_exactly() {
 }
 
 #[test]
-fn removing_a_member_still_folds_the_system_first() {
+fn removing_a_moon_keeps_the_system_alive() {
     let (build, mut region) = region_at_event();
     let io = local_of(&build, IO);
     let applied =
         RegionPropagator::apply_massive(&mut region, t(5.0), &[MassiveEdit::Remove { local: io }])
             .expect("retrait d'une lune");
     assert_eq!(applied.removed_locals, vec![io]);
+    assert_eq!(region.live_subsystems(), 5, "Jupiter reste un sous-système");
+    assert!(applied.dissolved.is_empty(), "aucune dissolution");
+}
+
+#[test]
+fn removing_the_planet_folds_the_system_and_reports_the_dissolution() {
+    let (build, mut region) = region_at_event();
+    let jupiter = local_of(&build, e12_1d_common::JUPITER);
+    let applied = RegionPropagator::apply_massive(
+        &mut region,
+        t(5.0),
+        &[MassiveEdit::Remove { local: jupiter }],
+    )
+    .expect("retrait de la planète");
     assert_eq!(region.live_subsystems(), 4, "Jupiter est replié en un bloc");
+    assert_eq!(applied.dissolved.len(), 1);
+    assert_eq!(
+        applied.dissolved[0].motif,
+        pandora_sim::subsystem::BreakMotif::PlanetRemoved
+    );
+    assert_eq!(applied.dissolved[0].member_local, None);
 }

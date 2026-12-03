@@ -22,8 +22,9 @@ use pandora_sim::constants::{
     CONTACT_CONFIRM_SLACK_M, CONTACT_DISTANCE_RELATIVE_TOLERANCE, CONTACT_TIME_TOLERANCE_S,
     MAX_CONTACT_ITERATIONS,
 };
+use pandora_sim::ellipsoid::ShapeBody;
 use pandora_sim::testmass::TestMassProps;
-use pandora_sim::{Contact, Integrator, TestMassSnapshot, earliest_contact};
+use pandora_sim::{Contact, Integrator, TestMassSnapshot, earliest_contact_with_shapes};
 
 use super::{Local, NBodyRegion, RebuildableIntegrator, sim};
 use crate::error::WorldError;
@@ -158,7 +159,12 @@ impl<I: Integrator> NBodyRegion<I> {
             self.resume.push_back(before);
             if scan {
                 let cfg = self.propagator.config();
-                let found = earliest_contact(step, &cfg.gm_m3_per_s2, &cfg.radius_m);
+                let found = earliest_contact_with_shapes(
+                    step,
+                    &cfg.gm_m3_per_s2,
+                    &cfg.radius_m,
+                    self.propagator.body_shapes(),
+                );
                 earliest = match (earliest, found) {
                     (Some(a), Some(c)) => Some(a.min(c.t_tdb_s)),
                     (a, c) => a.or(c.map(|c| c.t_tdb_s)),
@@ -279,6 +285,11 @@ impl<I: Integrator> NBodyRegion<I> {
                 }));
             }
         }
+        for c in self.member_contacts() {
+            if c.t_tdb_s >= self.time_tdb_s && c.t_tdb_s <= limit {
+                out.push(Occurrence::Contact(c));
+            }
+        }
         self.tidal_occurrences(limit, &mut out)?;
         for b in self.hierarchy_breaks() {
             if b.t_tdb_s >= self.time_tdb_s && b.t_tdb_s <= limit {
@@ -286,12 +297,14 @@ impl<I: Integrator> NBodyRegion<I> {
                     t_tdb_s: b.t_tdb_s,
                     system: b.system,
                     motif: b.motif,
+                    member_rank: b.member_rank,
                 });
             }
         }
         out.sort_by(occurrence_order);
-        let examined_until_tdb_s = match self.massive_contact {
-            Some(c) => limit.min(c.t_tdb_s.max(self.time_tdb_s)),
+        // La production s'arrête au premier contact en attente, massif ou interne à un système (m-B).
+        let examined_until_tdb_s = match self.pending_contact_time() {
+            Some(t_c) => limit.min(t_c.max(self.time_tdb_s)),
             None => limit,
         };
         Ok(OccurrenceScan {
@@ -370,8 +383,11 @@ impl<I: Integrator> NBodyRegion<I> {
             for (i, body) in state.bodies.iter().enumerate() {
                 let r_sum = body.radius_m + own;
                 let a = self.local_of_massive(i)?;
+                // Même critère que la détection : l'ellipsoïde d'une planète aplatie, la sphère sinon (m2, passe 2 du lot 1f).
+                let gap_m =
+                    self.contact_distance_m(i, x_m, body.position_m, state.t_tdb_s, body.radius_m);
                 if r_sum > 0.0
-                    && distance_m(x_m, body.position_m) <= confirmation_limit_m(r_sum)
+                    && gap_m <= confirmation_limit_m(r_sum)
                     && !out.iter().any(|c| c.a == a && c.b == local)
                 {
                     out.push(Contact {
@@ -383,6 +399,97 @@ impl<I: Integrator> NBodyRegion<I> {
             }
         }
         Ok(())
+    }
+
+    /// Contacts internes des systèmes vivants à `t` (lot 1f, passe 2, CA-113), même critère de confirmation : planète contre lune
+    /// sur l'ellipsoïde de la planète (distance signée du centre de la lune à la surface `<= R_lune`), lune contre lune et planète
+    /// sans ellipsoïde en sphères. Les sous-systèmes sont coupés à `t` : leur état courant est exact.
+    fn confirm_member_contacts(
+        &self,
+        t_tdb_s: f64,
+        out: &mut Vec<Contact>,
+    ) -> Result<(), WorldError> {
+        let Some(subs) = self.subs.as_ref() else {
+            return Ok(());
+        };
+        for (slot, (live, sys)) in subs.live.iter().zip(subs.set.systems()).enumerate() {
+            let (rho, _) = if t_tdb_s == sys.time_tdb_s() {
+                sys.current_state()
+            } else {
+                sys.rho_at(t_tdb_s)
+                    .map_err(|_| WorldError::OutOfRange(t_tdb_s))?
+            };
+            let shape = self.propagator.body_shapes().iter().find(|s| {
+                s.body
+                    == ShapeBody::Member {
+                        system: slot,
+                        member: 0,
+                    }
+            });
+            let local_of = |member: usize| {
+                self.locals
+                    .iter()
+                    .position(|l| {
+                        *l == Local::Member {
+                            system: live.system,
+                            member,
+                        }
+                    })
+                    .ok_or_else(|| invalid("région N-corps : membre sans indice local"))
+            };
+            for a in 0..rho.len() {
+                for b in (a + 1)..rho.len() {
+                    let (radius_a, radius_b) = (live.orbits[a].radius_m, live.orbits[b].radius_m);
+                    if !(radius_b > 0.0 && radius_a + radius_b > 0.0) {
+                        continue;
+                    }
+                    let rel: [f64; 3] = std::array::from_fn(|c| rho[b][c] - rho[a][c]);
+                    let (gap_m, r_m) = match (a, shape) {
+                        (0, Some(shape)) => (shape.contact_distance_m(rel, t_tdb_s, 0.0), radius_b),
+                        _ => (
+                            (rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2]).sqrt(),
+                            radius_a + radius_b,
+                        ),
+                    };
+                    if gap_m <= confirmation_limit_m(r_m) {
+                        let (la, lb) = (local_of(a)?, local_of(b)?);
+                        out.push(Contact {
+                            t_tdb_s,
+                            a: la.min(lb),
+                            b: la.max(lb),
+                        });
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Distance « de contact » de la paire massive `(i, a)`, `(j, b)` à `t` : celle de l'ellipsoïde si l'un des corps est une planète
+    /// aplatie du global (la distance signée du centre de l'autre à la surface, plus le rayon de la planète, comparable à
+    /// `R_i + R_j` ; `BodyShape::contact_distance_m`), la distance des centres sinon. Même critère que la détection
+    /// (`earliest_contact_with_shapes`) ; si les deux corps ont une forme, celle du plus petit indice.
+    fn massive_pair_gap_m(
+        &self,
+        (i, a): (usize, &pandora_sim::BodyState),
+        (j, b): (usize, &pandora_sim::BodyState),
+        t_tdb_s: f64,
+    ) -> f64 {
+        let shape_of = |k: usize| {
+            self.propagator
+                .body_shapes()
+                .iter()
+                .find(|s| s.body == ShapeBody::Global(k))
+        };
+        if let Some(shape) = shape_of(i) {
+            let rel = std::array::from_fn(|c| b.position_m[c] - a.position_m[c]);
+            return shape.contact_distance_m(rel, t_tdb_s, a.radius_m);
+        }
+        if let Some(shape) = shape_of(j) {
+            let rel = std::array::from_fn(|c| a.position_m[c] - b.position_m[c]);
+            return shape.contact_distance_m(rel, t_tdb_s, b.radius_m);
+        }
+        distance_m(a.position_m, b.position_m)
     }
 
     /// Paires en contact à `t` (état massif coupé à `t`) selon le critère de confirmation, triées `(a, b)`.
@@ -398,7 +505,8 @@ impl<I: Integrator> NBodyRegion<I> {
             for (j, b) in state.bodies.iter().enumerate().skip(i + 1) {
                 let r_sum = a.radius_m + b.radius_m;
                 if r_sum > 0.0
-                    && distance_m(a.position_m, b.position_m) <= confirmation_limit_m(r_sum)
+                    && self.massive_pair_gap_m((i, a), (j, b), t_tdb_s)
+                        <= confirmation_limit_m(r_sum)
                 {
                     out.push(Contact {
                         t_tdb_s,
@@ -415,7 +523,9 @@ impl<I: Integrator> NBodyRegion<I> {
             let (body_position_m, body_radius_m) = self.contact_body_geometry(&state, c.body)?;
             let r_sum = body_radius_m + self.propagator.particle_props(c.particle).radius_m;
             let (x_m, _) = self.propagator.validated_state(c.particle);
-            if distance_m(x_m, body_position_m) <= confirmation_limit_m(r_sum) {
+            let gap_m =
+                self.contact_distance_m(c.body, x_m, body_position_m, t_tdb_s, body_radius_m);
+            if gap_m <= confirmation_limit_m(r_sum) {
                 out.push(Contact {
                     t_tdb_s,
                     a: self.local_of_contact_body(c.body)?,
@@ -423,6 +533,7 @@ impl<I: Integrator> NBodyRegion<I> {
                 });
             }
         }
+        self.confirm_member_contacts(t_tdb_s, &mut out)?;
         if t_tdb_s == self.time_tdb_s {
             self.confirm_start_overlaps(&state, &mut out)?;
         }

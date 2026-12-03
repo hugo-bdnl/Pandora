@@ -769,6 +769,7 @@ mod tests {
             solar_1pn: false,
             pb: Some(&pb),
             zonal: None,
+            shapes: &[],
             grid_origin_tdb_s: 0.0,
             dt_max_s: crate::constants::TEST_MASS_DT_MAX_S,
             level_max: 31,

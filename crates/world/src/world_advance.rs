@@ -83,6 +83,8 @@ pub(crate) struct HierarchyCandidate {
     /// Rang du système dans `SystemsContext::defs`.
     pub(crate) system: usize,
     pub(crate) motif: pandora_sim::subsystem::BreakMotif,
+    /// Lune en cause (EF-45) : celle qui n'est plus liée, ou la dernière retirée ; `None` : intrusion ou planète retirée.
+    pub(crate) moon: Option<pandora_model::ObjectId>,
 }
 
 /// Résultat d'un balayage de toutes les régions.
@@ -412,11 +414,13 @@ impl World {
                         t_tdb_s,
                         system,
                         motif,
+                        member_rank,
                     } => breaks.push(HierarchyCandidate {
                         rank,
                         t_tdb_s,
                         system,
                         motif,
+                        moon: self.moon_of_system(system, member_rank),
                     }),
                 }
             }
