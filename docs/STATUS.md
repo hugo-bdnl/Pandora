@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-03 (lot 2b vérifié, en attente du go owner)_
+_Mis à jour : 2026-12-03 (lot 2b fusionné et poussé)_
 
 ## Phase
 
@@ -10,7 +10,7 @@ EF-45, EF-46, ENF-06 (`exigences.md`), succès S1.5 (`vision.md`), risques R12, 
 (lunes en sous-systèmes planétocentriques), acceptée sans condition après le banc B0 (D120). E1.1 close (D98, `aea07f0`,
 release `e1.1`). Spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (68 CA, acceptée). Physique :
 `docs/physics/lunes-et-aplatissement.md`, `ombres-eclipses.md`, TOL-60 à TOL-79. Décisions owner :
-`docs/00-cadrage/decisions-owner.md` (D121 dernière).
+`docs/00-cadrage/decisions-owner.md` (D122 dernière).
 
 ## Cap
 
@@ -32,17 +32,18 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- Lot 2b (Saturne aplatie au rendu, ombres Saturne ↔ anneaux), branche `feat/e1.2-2b`, vérifié et squashé, en attente du go owner ; arbitrage TOL-70 (b) au-delà de 9,5 au à trancher avant 2c. Lots 1 terminés.
+- Aucun lot en cours. Prochain : lot 2c (paires avec les lunes, aplatissement des autres planètes, `render-dev`).
 - Fusionnés et poussés : **1a** passage au corps (`6662c6e`) ; **1b** J2/J4 (`8cef880`) ; **1c** sous-systèmes niveau
   `sim` (`85a8449`) ; **1d** sous-systèmes dans `world::region` (`a3939fd`, 2026-12-01 ; Mars au barycentre 4,
   TOL-68 (b), ADR-0029 amendements 3 et 4) ; **1e** vue de publication avec les membres, temps de lumière,
   événement sur un membre (`9e9be6f`, ADR-0029 amendement 5) ; **1f** événements sur les lunes, contact sur l'ellipsoïde,
   Roche sur les membres (`e77e32a`, 2026-12-03, ADR-0029 amendement 6) ; **1g** formats v2, refus
-  `pre-moons`, champ zonal stocké et haché, budget de rejeu 25 M (`f38276a`, 2026-12-03, ADR-0014 et 0027 amendés). Tags locaux `lot1a à lot1g-avant-squash`.
+  `pre-moons`, champ zonal stocké et haché, budget de rejeu 25 M (`f38276a`, 2026-12-03, ADR-0014 et 0027 amendés) ; **2b** Saturne aplatie au rendu, ombres
+  Saturne ↔ anneaux (`65bfc06`, 2026-12-03). Tags locaux `lot1a à lot1g-avant-squash`, `lot2b-avant-squash`.
 
 ## Prochains lots
 
-- 2b à 2e en parallèle ; 3 (interface) ; 4 (recette).
+- 2c, 2d, 2e (enchaînés) ; 3 (interface) ; 4 (recette).
 
 ## En attente owner
 

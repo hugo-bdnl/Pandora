@@ -36,3 +36,4 @@
 - [CA-113 Titan oracle](project_ca113_titan_oracle.md) — 2026-12-02 t_ref 162963.16823019±1e-8 s, |Δ| 1.05e-7 s; ΔJ_n inside rings 1.43 s; Miranda Roche eligible
 - [E1.2 1f pass 5 Roche cut](project_e12_1f_pass5_roche_cut.md) — 2026-12-03 Roche on cut poly OK (6.9 us = 7 cm), R-2 b members, TOL-78(a) massive 3.49e-10
 - [E1.2 1f pass 4 cover](project_e12_1f_pass4_cover.md) — 2026-12-02 m-A residual routes (unscreened step, 1 ms floor), pre-fix +20.319 s reproduced, Earth 0.319 s = Δt0
+- [E1.2 2b review](project_e12_2b_review.md) — 2026-12-03 ring shadow NORTH (Horizons detic->centric), osculating ∝ f, TOL-70(b) f32 sun, exact a/c, centric lat

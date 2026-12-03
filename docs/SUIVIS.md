@@ -30,7 +30,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 1d : débit monde non mesuré officiellement (0,75 an/s à 1 fil sous charge, ~1,2 estimé au repos) : campagne ENF-05 PC au repos, accord owner.
 - Lot 1d : rejet de pas pendant la coupe de couverture (`step_to`) sans test dédié ; règle `t_c` appliquée, test unitaire forçant `dt_new < 0,25 dt` à écrire dans `pandora-sim`.
 - Lot 1d : `BlockIntegrator` (B0-3) sans champ zonal des planètes telluriques (1,4e-9 m/s² sur la Lune) ; sans effet sur TOL-68 (b).
-- Lot 2b → 2c (owner) : TOL-70 (b) au plancher f32 (9,94e-5 pour 1e-4 à Saturne) ; au-delà de 9,5 au (Uranus, Neptune, Pluton : 1,7 à 3,5e-4 estimés) choisir seuil en 1/θ☉ (recommandé) ou double-single dans `ShadowSet`.
+- Lot 2b → 2c (astrophysicist) : écrire le seuil TOL-70 (b) en 1/θ☉ au-delà de 9,5 au (D122) et le vérifier sur les ombres d'Uranus, Neptune et Pluton.
 - Lot 2b → 2c : forme du rendu par table (`shape.rs`, clé « saturn ») ; passer a et c par `BodyDraw` depuis la forme de la simulation ; point Terre–Lune avec Terre ellipsoïdale à ajouter à TOL-70 (a).
 - Lot 2b → 4c : coût des ombres à remesurer au repos (scène verdict 2a à 2,38 ms indicatif, pire cas 2b +0,78 ms) ; texture de Saturne sans convention documentée (latitude planétocentrique retenue, NON VÉRIFIÉ).
 - Lot 1a → ADR-0020 : amendement daté pour `DerivedInput::SourceValue` (`solution-architect`).
