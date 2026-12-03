@@ -29,6 +29,14 @@ pub struct BoundTexture {
 }
 
 impl BoundTexture {
+    /// Vue en tableau de couches de la texture (liaison de la bande des anneaux dans le groupe d'ombres de la passe `planets`).
+    pub fn array_view(&self) -> wgpu::TextureView {
+        self.texture.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        })
+    }
+
     /// Mémoire GPU occupée (octets).
     pub fn bytes(&self) -> usize {
         self.bytes

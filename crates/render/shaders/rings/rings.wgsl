@@ -14,7 +14,11 @@
 //   I/F = ϖP mu0 / (4 (mu0 - mu)) [exp(-τ/mu0) - exp(-τ/mu)]   (limite mu -> mu0 : ϖP τ exp(-τ/mu0) / (4 mu0)),
 // luminance L = (I/F) E / pi (E / pi x pré-exposition est `light.w`), opacité vue de la caméra 1 - exp(-τ/mu) : la couche
 // émet L et laisse passer exp(-τ/mu) du fond (mélange à alpha pré-multiplié, sans reproduire L par alpha). Domaine : α <= 6°.
-// Pas d'ombre de la planète sur les anneaux ni des anneaux sur la planète : ombres et éclipses relèvent d'EF-04b.
+// Ombre (lot 2b, `shaders/shadows/shadow.part.wgsl`, concaténé avant ce fichier) : la planète est l'ellipsoïde de pck00011 (axe
+// = normale du plan, `sun` = Soleil relatif au centre, `shape` = demi-axe équatorial et c / a) ; la fraction `F` du flux solaire
+// reçue au point des anneaux (Soleil étendu, assombrissement centre-bord, pénombre) multiplie la luminance (toute la lumière des
+// anneaux est du Soleil diffusé : la lumière renvoyée par Saturne est différée, D101). L'ombre des anneaux sur la planète est dans
+// `planet/sphere.wgsl`.
 
 struct View {
     tan_half: vec2<f32>,
@@ -43,6 +47,10 @@ struct VsIn {
     @location(5) layer1: vec4<f32>,
     @location(6) layer2: vec4<f32>,
     @location(7) layer3: vec4<f32>,
+    // Direction unitaire vers le Soleil (xyz, repère vue) et distance (w, m).
+    @location(8) sun: vec4<f32>,
+    // x : demi-axe équatorial (m) ; y : c / a ; z : 1 si l'ombre est active ; w : rayon du Soleil (m).
+    @location(9) shape: vec4<f32>,
 };
 
 struct VsOut {
@@ -55,6 +63,8 @@ struct VsOut {
     @location(5) @interpolate(flat) layer1: vec4<f32>,
     @location(6) @interpolate(flat) layer2: vec4<f32>,
     @location(7) @interpolate(flat) layer3: vec4<f32>,
+    @location(8) @interpolate(flat) sun: vec4<f32>,
+    @location(9) @interpolate(flat) shape: vec4<f32>,
 };
 
 @vertex
@@ -71,6 +81,8 @@ fn vs_main(in: VsIn) -> VsOut {
     out.layer1 = in.layer1;
     out.layer2 = in.layer2;
     out.layer3 = in.layer3;
+    out.sun = in.sun;
+    out.shape = in.shape;
     return out;
 }
 
@@ -134,7 +146,12 @@ fn fs_main(in: VsOut) -> FsOut {
     let k = layer_at(in, u);
     let varpi = sample.rgb * k.x;
     let tau = k.y * sample.a;
-    let radiance = ring_i_over_f(varpi, tau, mu0, mu, same_side) * in.light.w;
+    var radiance = ring_i_over_f(varpi, tau, mu0, mu, same_side) * in.light.w;
+    if (in.shape.z > 0.5) {
+        // Point des anneaux relatif au centre de la planète ; occultant : l'ellipsoïde de la planète (centre à l'origine).
+        let fraction = shadow_ellipsoid_fraction(hit - c, in.sun, in.shape.w, vec4<f32>(0.0, 0.0, 0.0, in.shape.x), vec4<f32>(n, in.shape.y));
+        radiance = radiance * fraction;
+    }
     let alpha = 1.0 - exp(-tau / mu);
     var out: FsOut;
     out.color = vec4<f32>(radiance, alpha);

@@ -1,6 +1,6 @@
 # Validation — protocoles
 
-_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1) et le 2026-11-04 (domaine intra-jour des masses-tests, `TOL-48` ; exactitude et fermeture des masses-tests après D59), puis le 2026-11-11 (lot P6 : cas des réponses A1 à A5, `TOL-54`), le 2026-11-23 (E1.2 : extraction Horizons des sous-systèmes, bancs des lunes, `TOL-60` à `TOL-79`) et le 2026-11-13 (relecture du lot Q4 ; amendement des cellules du banc ENF-06 **proposé, en attente d'accord owner**), puis le 2026-12-02 (lot 1f d'E1.2, passes 2 et 3 : contacts internes d'un système, oracle indépendant de la chute de Titan, Roche des membres, contact massif–massif sur l'ellipsoïde ; passe 4 : contact interne avant un contact massif en attente, rechargement avec une masse-test dans la couronne d'un système) et le 2026-12-03 (passe 5 : Roche des pas couverts et du pas coupé au contact en attente, R-2 (b) sur les membres, tir massif après le limiteur au rayon équatorial). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
+_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1) et le 2026-11-04 (domaine intra-jour des masses-tests, `TOL-48` ; exactitude et fermeture des masses-tests après D59), puis le 2026-11-11 (lot P6 : cas des réponses A1 à A5, `TOL-54`), le 2026-11-23 (E1.2 : extraction Horizons des sous-systèmes, bancs des lunes, `TOL-60` à `TOL-79`) et le 2026-11-13 (relecture du lot Q4 ; amendement des cellules du banc ENF-06 **proposé, en attente d'accord owner**), puis le 2026-12-02 (lot 1f d'E1.2, passes 2 et 3 : contacts internes d'un système, oracle indépendant de la chute de Titan, Roche des membres, contact massif–massif sur l'ellipsoïde ; passe 4 : contact interne avant un contact massif en attente, rechargement avec une masse-test dans la couronne d'un système) et le 2026-12-03 (passe 5 : Roche des pas couverts et du pas coupé au contact en attente, R-2 (b) sur les membres, tir massif après le limiteur au rayon équatorial) et le 2026-12-03 (lot 2b d'E1.2 : contrôles des ombres Saturne–anneaux). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
 décrit les configurations et la façon de mesurer. Format de rapport : une ligne par contrôle — contrôle, configuration,
 valeur mesurée, tolérance (`TOL-xx`), PASS/FAIL (skill `physics-validation`)._
 
@@ -219,6 +219,22 @@ l'ombre ; (3), (4) à 25 % et 75 % de la pénombre ; (5) éclipse annulaire cent
 mêmes points avec Saturne (ellipsoïde) comme occultant, axe incliné de 30°. Temps de lumière (`TOL-71`) : Soleil et Galiléennes vus
 de la surface de Jupiter, puis les 650 paires de la scène à 26 corps, contre la solution itérée à convergence (40 applications) ;
 contrôle négatif sans retard, décalages attendus dépendant de la phase ([ombres § 2](ombres-eclipses.md#2-temps-de-lumière-ef-04b-3)).
+
+Lot 2b d'E1.2 (Saturne aplatie, ombres Saturne–anneaux ; `measurements/e12-2b/README.md`, revue astrophysicist du 2026-12-03) :
+
+| Contrôle | Configuration | Mesuré | Seuil | Résultat |
+|---|---|---|---|---|
+| Rayons du disque de Saturne (CA-112) | capture 1 280², pôle vertical et horizontal | 603 / 544 px contre 603,35 / 544,25 | `TOL-78` (c) ±1 px | PASS ; `a`, `c` exacts depuis `c755c7e` |
+| `F` derrière l'ellipsoïde, CPU contre quadrature | 7 pénombres, 4 annulaires, 6 bornes | 3,0 × 10⁻⁵ ; 9,2 × 10⁻⁶ ; exact | `TOL-70` (a) | PASS |
+| `F`, GPU contre CPU, 5 points | CA-120 | 1,5 × 10⁻⁵ | `TOL-70` (b) 10⁻⁴ | PASS |
+| `F`, GPU contre CPU, balayage | 55 pénombres (3 élévations, 4 distances, 5 `F`) | 9,94 × 10⁻⁵ | `TOL-70` (b) 10⁻⁴ | PASS (domaine ≤ 9,5 au) |
+| Transmission | 30 couples τ, μ₀ | GPU 7,2 × 10⁻⁷ | `TOL-77` (a) 10⁻³ | PASS |
+| Rayon d'intersection | 72 rayons | 76 m | `TOL-77` (b) 1 km | PASS |
+| Classification ombre de Saturne | 4 798 points hors bande de 10 km | 0 différence | `TOL-77` (c) | PASS |
+| Ombre des anneaux sur le globe, GPU contre CPU | 55 points, bande de test ; bande livrée | 4,6 × 10⁻⁵ ; 3,7 × 10⁻⁶ | `TOL-77` (d) 10⁻⁴ | PASS |
+| Ombre des anneaux sur le globe, bout en bout, bande de 10 km (CA-121) | 2 464 pixels, enveloppe du modèle CPU à 50 m (`2e4b953`) | 0 dépassement (l'écart point à point de 5,8 × 10⁻² venait de la base du tournesol qui tournait de 90° entre repère vue et repère monde, corrigée par `70d6464`) | `TOL-77` (enveloppe ± 10⁻⁴) | PASS |
+| 48 rayons contre quadrature 2 048² | bande livrée, méridien subsolaire, 111 points | 7,7 × 10⁻³ dans la bande (10) ; 1,05 × 10⁻³ hors bande (101) | `TOL-77` (e) 6 × 10⁻² ; 2,5 × 10⁻³ | PASS |
+| Latitude de texture planétocentrique | repère à 44,91° | rangée 211 contre 211,1 (230 en latitude réduite) | [constantes, Formes et rayons](constantes.md#formes-et-rayons) | PASS |
 
 ### Contact sur l'ellipsoïde et tir visé sur une lune (CA-107, CA-113, lot 1f)
 

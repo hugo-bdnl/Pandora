@@ -20,6 +20,7 @@ pub mod points;
 pub mod profiling;
 pub mod rings;
 pub mod shadows;
+pub mod shape;
 pub mod stars;
 pub mod submit;
 pub mod timestamps;

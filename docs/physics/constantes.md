@@ -1,6 +1,6 @@
 # Constantes et paramètres des corps
 
-_Version : 2026-10-20 (lot A1 de la spec 003 : Soleil dans la Galaxie, magnitudes du Soleil), 2026-11-04 (photométrie du rendu, lot R2), 2026-11-23 (corps d'E1.2 : planètes au corps, 12 lunes (D99, D112), J2/J4, pôles, formes ; sources consultées le 2026-11-23), 2026-11-25 (repli de Puck : demi-grand axe sourcé, renvoi à `TOL-63` ; revue CA-99 : sommes des repliées corrigées, `a_f` et `ΔJ_n` figés au 2026-01-01, Mercure et Vénus (J2, `R_ref`, pôle, forme), pôles des lunes et de la Lune recopiés de pck00011, sources [HGM008], [MGN180], [PS77]). Toutes les sources ont été
+_Version : 2026-10-20 (lot A1 de la spec 003 : Soleil dans la Galaxie, magnitudes du Soleil), 2026-11-04 (photométrie du rendu, lot R2), 2026-11-23 (corps d'E1.2 : planètes au corps, 12 lunes (D99, D112), J2/J4, pôles, formes ; sources consultées le 2026-11-23), 2026-11-25 (repli de Puck : demi-grand axe sourcé, renvoi à `TOL-63` ; revue CA-99 : sommes des repliées corrigées, `a_f` et `ΔJ_n` figés au 2026-01-01, Mercure et Vénus (J2, `R_ref`, pôle, forme), pôles des lunes et de la Lune recopiés de pck00011, sources [HGM008], [MGN180], [PS77]) ; 2026-12-03 (revue du lot 2b : rendu des corps aplatis, `a` et `c` exacts, latitude de plaquage planétocentrique). Toutes les sources ont été
 consultées le 2026-10-11 sauf mention contraire._
 
 Règles : (1) la dynamique utilise **GM**, jamais `G × M` ([README](README.md#unités)) ; (2) les GM viennent de l'en-tête
@@ -431,6 +431,23 @@ Ellipsoïdes de révolution (collision, rendu, ombres), [PCK11] `BODY*_RADII`, �
 Europe 1 560,80 ± 0,30 ; Ganymède 2 631,20 ± 1,70 ; Callisto 2 410,30 ± 1,50 ; Titan 2 574,76 ± 0,02 ; Miranda 235,8 ± 0,7 ; Ariel 578,9 ± 0,6 ; Umbriel
 584,7 ± 2,8 ; Titania 788,9 ± 1,8 ; Obéron 761,4 ± 2,6 ; Triton 1 352,60 ± 2,40 ; Charon 606,0 ± 0,5. Triaxiaux de [PCK11] pour Io,
 Europe, Titan, Ariel, Miranda (240,4 × 234,2 × 232,9 km) : rendu seulement, au choix de render-dev.
+
+**Rendu des corps aplatis (revue du lot 2b, 2026-12-03).** (1) Le rendu dessine l'ellipsoïde avec **exactement** `a` et `c`
+ci-dessus, lus à la même source que la forme de collision (`equatorial_polar_m` des données des sous-systèmes, lot 1f) ; les ombres
+(ellipsoïde occultant) aussi. Si l'utilisateur change le rayon, `a` et `c` suivent l'échelle `k = radius_m / 58 232 km` (Saturne), comme la forme de contact
+(`nbody_aim.rs`) ; correctif `c755c7e`. L'ellipsoïde de même volume que `BodyDraw::radius_m` est **refusé** : pour Saturne il donne 60 272 /
+54 368 km, car 58 232 km ([PHYS], rayon moyen volumique) ≠ `(a²c)^(1/3)` = 58 228 km ([PCK11]) ; la surface dessinée est alors à 4 km
+de la surface de contact (2 px à 2 km/px) et CA-112 (±1 px) n'est plus tenu dès que le rayon du disque dépasse ~15 000 px.
+(2) **Latitude de plaquage des textures : planétocentrique**, `φc = asin(r̂·k̂)`, `r` = vecteur centre → point de surface dans le
+repère du pôle IAU (`k̂`). Ni la latitude réduite `β` (composante polaire du point ramené à la sphère, utilisée au premier passage du lot 2b, corrigée par
+`6958635` : jusqu'à
+2,95° de la planétocentrique vers 45°, ~20 px sur un disque de 600 px), ni la planétographique `φg = asin(n̂·k̂)` (normale ; jusqu'à
+5,90° de la planétocentrique pour Saturne). La convention de la texture livrée (Solar System Scope `8k_saturn.jpg`,
+`assets/LICENSES.md`) n'est **pas documentée par sa source (NON VÉRIFIÉ)**, et la carte ne porte aucun repère datable (pas
+d'hexagone polaire, bandes lissées et non centrées sur l'équateur ; examen de `assets/textures/saturn_4k.webp` le 2026-12-03). Choix :
+planétocentrique, comme les mosaïques de l'USGS (« Latitude Type: Planetocentric » des cartes de Japet et d'Encelade,
+astrogeology.usgs.gov, consultées le 2026-12-03) et le repère du corps de la simulation. À revoir si une carte sourcée de Saturne à
+latitude planétographique est adoptée : passer alors à `asin(n̂·k̂)`. Les ombres sont géométriques et ne dépendent pas de ce choix.
 
 Densités moyennes [SATS] (g cm⁻³ ; cratère et Roche) : Io 3,5276 ; Europe 3,0130 ; Ganymède 1,9416 ; Callisto 1,8340 ; Titan 1,8814 ;
 Miranda 1,178 ; Ariel 1,539 ; Umbriel 1,523 ; Titania 1,653 ; Obéron 1,664 ; Triton 2,0649 ; Charon 1,853. Le code les recalcule depuis le GM et le

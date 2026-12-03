@@ -423,10 +423,13 @@ fn rings_are_drawn_in_their_extent_and_hidden_by_the_planet() {
     assert_eq!(px(&with, x, y)[3], 0);
     // Derrière la planète (point de l'anneau à z = -2,2 R, projeté dans le disque) : la planète masque l'anneau.
     let (x, y) = at(DVec3::new(0.0, 0.0, -2200.0));
-    assert_eq!(
-        px(&with, x, y),
-        px(&without, x, y),
-        "anneau visible à travers la planète"
+    // Le globe porte désormais l'ombre des anneaux (lot 2b) : le pixel de la planète peut être plus sombre de quelques niveaux
+    // avec anneaux que sans, mais l'anneau lui-même ne doit pas se superposer (même alpha, écart de couleur borné).
+    let (a, b) = (px(&with, x, y), px(&without, x, y));
+    assert_eq!(a[3], b[3], "anneau visible à travers la planète");
+    assert!(
+        (0..3).all(|c| a[c] <= b[c] && b[c] - a[c] <= 3),
+        "anneau visible à travers la planète : {a:?} contre {b:?}"
     );
     // Devant la planète (z = +2,2 R, projeté lui aussi dans le disque) : l'anneau recouvre la planète.
     let (x, y) = at(DVec3::new(0.0, 0.0, 2200.0));

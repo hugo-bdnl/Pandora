@@ -1,6 +1,6 @@
 # Ombres et éclipses (EF-04b, D101, D104, D106)
 
-_Version : 2026-11-23 ; 2026-11-25 (revue CA-99 : assombrissement centre-bord sourcé, § 1.2 ; Callisto, § 5) ; 2026-12-02 (lot 1e : temps de lumière, § 2). Propriétaire : `astrophysicist`. Fidélité « M2 + Lune cuivrée » (D101). Tolérances : `TOL-64`, `TOL-65`,
+_Version : 2026-11-23 ; 2026-11-25 (revue CA-99 : assombrissement centre-bord sourcé, § 1.2 ; Callisto, § 5) ; 2026-12-02 (lot 1e : temps de lumière, § 2) ; 2026-12-03 (revue du lot 2b : évaluation et domaine de l'ellipsoïde, § 1.3 ; 48 rayons, sources et validité de la transmission, § 1.4 ; § 4 (d) corrigé, ombre des anneaux au NORD). Propriétaire : `astrophysicist`. Fidélité « M2 + Lune cuivrée » (D101). Tolérances : `TOL-64`, `TOL-65`,
 `TOL-70`, `TOL-71`, `TOL-75` à `TOL-78` ([tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12)). Dynamique et formes :
 [lunes-et-aplatissement.md](lunes-et-aplatissement.md). Le rendu (GPU, échantillonnage) appartient à render-dev ; ce fichier fixe la
 grandeur physique à approcher et sa référence._
@@ -68,6 +68,39 @@ Meeus, *Five Millennium Canon of Lunar Eclipses*, NASA, page « Enlargement of E
 géométrique ; la lumière réfractée à l'intérieur est traitée au § 3. Les autres atmosphères (Vénus, Titan, géantes) : pas
 d'agrandissement (non sourcé), ombre du corps solide ou du niveau 1 bar.
 
+**Évaluation retenue (lot 2b, `crates/render/src/shadows/ellipsoid.rs`, miroir `shadow.part.wgsl` ; revue astrophysicist du
+2026-12-03).** Vu de `x`, le disque solaire est ramené au plan tangent à la direction du Soleil (projection gnomonique, exacte pour le
+cône solaire), en coordonnées `p` exprimées en rayons solaires apparents ; l'affinité ellipsoïde → sphère donne la région masquée
+comme une conique `q(p) = q₀ + g·p + ½ pᵀHp > 0`. Trois régimes :
+
+1. **Bornes exactes** de `q` sur `|p| ≤ 1` : `F = 1` ou `F = 0`, sans erreur.
+2. **Grand occultant** (taille apparente `R_o` ≳ 10 rayons solaires ; pénombre de Saturne sur ses anneaux : `R_o` de 10² à 10³) :
+   la frontière de la conique est remplacée par son **cercle osculateur** au point le plus proche du centre du Soleil, puis `F` est la
+   fonction de deux disques du lot 2a. Erreur de forme estimée `~ 5 × 10⁻³ / R_o²` du flux (render-dev).
+3. **Centre de la silhouette dans le disque** (éclipse annulaire) : intégrale du flux sur l'ellipse, en polaire autour de son centre,
+   intégrale radiale **exacte** (forme fermée de § 1.2), trapèze à 64 secteurs en angle (périodique).
+
+Mesuré (`TOL-70` (a), quadrature de rayons 4 096 × 4 096, `measurements/e12-2b/README.md`) : pénombre ≤ 3,0 × 10⁻⁵ (7 points, Soleil
+à −26,7°, −6,29° et +3,58° du plan), annulaire ≤ 9,2 × 10⁻⁶ (`R_o` = 0,3 à 0,8).
+
+**Domaine non couvert à 10⁻⁴** : silhouette de `R_o` ~0,5 à ~8 rayons solaires **dont le centre est hors du disque** (recouvrement
+partiel par un bord). Le cercle osculateur y sort de son domaine ; render-dev mesure (Saturne) 2 à 3 × 10⁻⁴ à `R_o` = 4 à 6 et
+3,5 à 5,7 × 10⁻³ pour `R_o` = 0,5 à 2,5, centre à 1,5 rayon solaire. Contrôle astrophysicist
+(`tools/physics-lab/e12_2b_osculating_domain.py` : ellipse plane, intégrale radiale exacte, 6 000 secteurs, 3 orientations) :
+**l'erreur est proportionnelle à l'aplatissement de la silhouette** ; Saturne (`c/a` = 0,902) 1,4 × 10⁻³ à `R_o` = 1,5, 7 × 10⁻⁵ à
+4,1 ; Jupiter (0,935) 6,4 × 10⁻⁵ à 3,5 ; **Terre** (0,99665) **2,1 × 10⁻⁶ à `R_o` = 3,6**. Mes valeurs pour Saturne sont 4 à 14 fois
+plus petites que celles de render-dev (référence 1 024² bruitée, orientations, conique en perspective : non tranché, sans effet sur
+le verdict). Corps concernés :
+
+- **Saturne (lot 2b)** : aucun corps simulé. Titan voit Saturne à `R_o` ≈ 100 ; Hypérion, Japet et Phœbé, seules lunes assez
+  lointaines (`R_o` ≈ 9 pour Phœbé), sont abandonnées ([lunes § 2](lunes-et-aplatissement.md#2-ce-qui-est-simulé)). Les lunes
+  des lots 2c et 2e voient leur planète à `R_o` ≥ 30 (Galiléennes ≥ 42, Uranus et Neptune ≥ 100, Charon derrière Pluton, sphère).
+- **La Lune dans la pénombre de la Terre** (`R_o` ≈ 3,4 à 3,9, Terre agrandie de 1/85) **est dans ce domaine** dès que la Terre
+  sera un occultant ellipsoïdal (lot 2c) : écart attendu ~2 × 10⁻⁶. **Condition** : le lot 2c ajoute à `TOL-70` (a) un point de
+  pénombre Terre–Lune avec la Terre ellipsoïde.
+- **Corps créés par l'utilisateur** à 10⁷–10⁸ km derrière Saturne : accepté hors tolérance, écart ≤ 5,7 × 10⁻³ du flux
+  (≈ 1,5 niveau de 255 en tons moyens).
+
 ### 1.4 Anneaux de Saturne
 
 Transmission d'une traversée du plan des anneaux au rayon `r` : `T = exp(−τ_n(r)/|μ₀|)`, `μ₀` = cosinus de l'angle entre le rayon
@@ -77,6 +110,36 @@ livrée ([constantes.md § Photométrie](constantes.md#photométrie-du-rendu-r2)
 des anneaux est un `x` comme un autre (§ 1.1, Saturne ellipsoïde). Lumière diffusée par les anneaux vers le globe et lumière
 renvoyée par Saturne : **différées** (D101). Domaine : couche mince ; à `|μ₀|` → 0 (équinoxe), `T` → 0 et l'épaisseur réelle des
 anneaux (non modélisée) domine.
+
+**Évaluation retenue (lot 2b, `crates/render/src/rings/shadow.rs`, miroir `ring_shadow.part.wgsl`).** `F` est la moyenne de `T`
+sur **48 rayons** vers le disque solaire, disposés en **tournesol** (angle d'or) et pondérés par l'assombrissement centre-bord
+(§ 1.2) ; chaque rayon traverse le plan au rayon `r` et `τ_n(r)` est lu sur la bande livrée comme dans `rings.wgsl` (τ par zone ×
+`α_tex/⟨α_tex⟩`, [rendu-photometrie.md § 2.2](rendu-photometrie.md)). Un rayon pèse au plus `1/(48 × 0,81070)` = 0,0257. Contre une
+quadrature de 2 048 × 2 048 rayons, avec la bande livrée : 1,05 × 10⁻³ hors des bords (48 rayons échantillonnent le détail de la
+bande à l'échelle du texel, 25 à 35 texels dans l'empreinte du Soleil ; accepté, `TOL-77` (e) 2,5 × 10⁻³ ; 96 rayons doubleraient le
+coût, 0,78 → ~1,5 ms au pire, pour un gain non visible) ; 7,7 × 10⁻³ dans la bande ; pour un bord opaque → transparent rectiligne,
+**3,3 à 5,9 × 10⁻² selon l'orientation du bord** sur le disque (2,3 poids de rayon au pire, `tools/physics-lab/e12_2b_tournesol_orientation.py`).
+**Base du tournesol** (`70d6464`) : liée au plan des anneaux, `e₁ = n × ŝ`, `e₂ = ŝ × e₁` (repli sur une base fixe si `n × ŝ` ≈ 0,
+Soleil au pôle des anneaux, impossible pour Saturne, |B′| ≤ 27°). Le motif est arbitraire mais **indépendant du repère et de la caméra**
+(une base liée au repère de calcul le faisait tourner de 90° entre GPU et CPU). Pas de biais d'orientation notable : l'erreur dans la
+bande varie de 3,3 à 5,9 × 10⁻² sans direction privilégiée, et 0° (bord parallèle à `e₁`, cas du méridien subsolaire) donne 4,3 × 10⁻².
+Seul biais systématique : le barycentre pondéré des 48 rayons est à 5,0 × 10⁻³ rayon solaire du centre, ce qui décale le milieu de la
+pénombre d'un bord de 5 × 10⁻³ fois sa demi-largeur (~25 m pour 10 km), négligeable où le disque solaire, vu du point du
+globe, est coupé par la projection d'un bord d'anneau (pénombre propre du bord, ~10 km au sol). Accepté (`TOL-77` (e)) : ~1 poids
+de rayon, ≤ ~8 niveaux de 255 sur ~5 px à 2 km/px, 0,1 px à l'échelle du disque entier ; l'incertitude de position des bords de la
+bande de texture (résidus ≤ 1 795 km en `r`, `rings/mod.rs`) déplace les bords de l'ombre sur le globe de `Δr tan|B′| / cos φ`,
+~200 km à |B′| = 6,3°, vingt fois la largeur de la bande.
+
+**Sources et validité de `T = exp(−τ_n/|μ₀|)`.** Loi de Beer–Lambert sur le trajet oblique d'une couche « classique » (particules
+réparties au hasard, couche mince devant les échelles horizontales). C'est la définition même de la profondeur optique normale
+mesurée en occultation (`τ_n = −|μ| ln(I/I₀)`) et le facteur `exp(−τ/μ₀)` de [CFM18] éq. 3.5/3.6 (`data/sources.json` id 20), déjà
+retenu pour la photométrie des anneaux : ombre et photométrie sont cohérentes par construction, avec le même `τ_n(r)`. Ignoré :
+(1) l'épaisseur verticale (bords d'ombre décalés de `h / tan|B′|`, ~100 m pour `h` ~ 10 m à 6°, **`h` NON VÉRIFIÉ** ; domine près de
+l'équinoxe) ; (2) les sillages gravitationnels de A et B, qui rendent le τ apparent dépendant de l'azimut du trajet (ampleur **NON
+VÉRIFIÉE** ici) ; (3) la lumière diffractée et diffusée vers l'avant dans l'ombre (D101, différée). Sensibilité au 2026-07-01
+(|B′| = 6,28°, `μ₀` = 0,1095) : B (τ = 2) `T` = 1,2 × 10⁻⁸, A (0,438) 0,018, C (0,082) 0,47 ; seuls C et la division de Cassini
+donnent une ombre partielle, avec `ΔT/T = −Δτ/μ₀` (0,01 sur τ_C : 9 % sur `T`). Le profil τ(r) est celui de la bande de texture
+ajustée par zone (R2), dans les plages Voyager du NSSDC ; un profil d'occultation (Cassini UVIS/VIMS) n'est pas exigé pour E1.2.
 
 ### 1.5 Validation
 
@@ -179,7 +242,7 @@ Instants en **TDB** (temps de la simulation ; TT − TDB < 2 ms). UTC pour le ca
 | (a) | Éclipse totale de Soleil, vue de l'espace | **2026-08-12 17:47:05** (maximum) | Totale, magnitude 1,039, gamma 0,8976, Saros 126 ; point du maximum 65°13′N, 25°13′W, durée 2 min 18 s ; bande : Groenland, Islande, Espagne ; contacts de l'ombre U1 16:57:54, U4 18:33:57 UT (avec ΔT = 83,8 s) | NASA GSFC (Espenak), tableau « Solar Eclipses 2021-2030 » (instant TD) et carte SE2026Aug12T (gamma, point, contacts ; carte ancienne : éphémérides Newcomb/ILE, ΔT prédit 83,8 s, d'où 17:47:07,5 TD, écart de 2,5 s au tableau) |
 | (b) | Éclipse totale de Lune | **2026-03-03 11:34:52** (maximum) | Magnitude d'ombre 1,1507, de pénombre 2,1838, gamma −0,3765 ; rayons de l'ombre 0,6983°, de la pénombre 1,2361° (règle de Danjon) ; totalité 11:05:41 à 12:04:00 TD (U2 11:04:26, U3 12:02:45 UT avec ΔT = 75 s), durée 58 min 19 s | NASA GSFC (Espenak), carte LE2026Mar03T (VSOP87/ELP2000-85) ; tableau « Lunar Eclipses 2021-2030 » (11:34:52 TD) |
 | (c) | Transit de l'ombre d'Io sur Jupiter | **2026-01-13 04:19** (milieu ; ±1 min, pas de calcul 1 min) | Ombre (axe, centre) sur le disque de 03:11 à 05:27 TDB **à Jupiter** ; au milieu, axe de l'ombre à 10 580 km (0,148 R_eq) du centre ; Jupiter à l'opposition le 2026-01-10, l'ombre est donc vue de la Terre tout près d'Io. Vu de la Terre (temps de lumière 2 112,7 s) : 03:45 à 06:01 UTC | Calcul astrophysicist (`io_shadow.py`) sur vecteurs Horizons (`jup365_merged` ; Soleil corrigé du temps de lumière ; ellipsoïde 71 492 / 66 854 km). Recoupement : astronomy.com, « The Sky Today on Monday, January 12 » (2026) : début du transit de l'ombre « about four minutes » après 10:40 P.M. EST, soit ~03:44 UTC, fin peu après minuit CST (~06:0x UTC) : accord ≤ 1 min (source secondaire). Les tables de l'université de Grenade (janvier 2026) donnent les mêmes durées avec 61 min de plus (heure CET probable, **non vérifié**) |
-| (d) | Saturne et ombres des anneaux | **2026-07-01 00:00:00** | Soleil à −6,29° du plan des anneaux (face sud éclairée), Terre à −9,01°, Saturne à 9,4628 au du Soleil ; ombre des anneaux sur l'hémisphère sud, ombre de Saturne sur les anneaux visible depuis un point éloigné de la direction du Soleil (angle de phase ≥ ~30°, possible seulement depuis l'espace) | Calcul astrophysicist (`geom.py`) : pôle IAU 2015 de Saturne, vecteurs Horizons (DE441, `sat441l`). Cohérent avec 3,58° au 2026-01-01 ([constantes.md](constantes.md#photométrie-du-rendu-r2)) ; élévation croissante depuis l'équinoxe de Saturne de 2025 |
+| (d) | Saturne et ombres des anneaux | **2026-07-01 00:00:00** | Soleil à −6,29° du plan des anneaux (face sud éclairée), Terre à −9,01°, Saturne à 9,4628 au du Soleil ; **ombre des anneaux sur l'hémisphère NORD** (corrigé le 2026-12-03, était « sud » : le Soleil étant au sud du plan, le rayon d'un point du globe vers le Soleil descend vers le plan et ne traverse les anneaux que depuis l'hémisphère nord ; au méridien subsolaire, bord intérieur de B à +3,3°, bord extérieur de A à +8,1° de latitude planétocentrique, `tools/physics-lab/e12_2b_ring_shadow_latitudes.py`), ombre de Saturne sur les anneaux visible depuis un point éloigné de la direction du Soleil (angle de phase ≥ ~30°, possible seulement depuis l'espace) | Calcul astrophysicist (`geom.py`) : pôle IAU 2015 de Saturne, vecteurs Horizons (DE441, `sat441l`). Cohérent avec 3,58° au 2026-01-01 ([constantes.md](constantes.md#photométrie-du-rendu-r2)) ; élévation croissante depuis l'équinoxe de Saturne de 2025. **Recoupement du 2026-12-03** : Horizons (`sat441l`, centre `500@399`, quantités 14 et 15, 2026-07-01 00:00 TT) donne les latitudes planétodétiques du point subsolaire −7,7068° et du point sous l'observateur −11,0252°, soit en planétocentrique (`tan φc = (c/a)² tan φd`, pck00011) **−6,284°** et **−9,008°** : accord ; latitude subsolaire négative de 2025-05 (+0,10° le 2025-05-01) à 2026-07 |
 | (e) | Pluton–Charon | **Recommandé : 1988-01-07 01:20** (ombre de Charon centrée sur Pluton, axe à 58 km du centre ; ombre sur Pluton de 00:00 à 02:50 TDB, pas de 10 min) | Soleil à 0,15° du plan orbital de Charon : saison des événements mutuels 1985-1990 (Tholen, Buie & Binzel 1987, prédictions pour 1987 ; rapports Binzel, NASA NTRS : fin de saison en 1990) ; barycentre hors de Pluton visible | Calcul astrophysicist (`geom.py`) sur vecteurs Horizons `plu060_merged`. **Recoupement de cet événement précis : NON VÉRIFIÉ** (tables de 1988 non relues). **Variante** : 2026-01-01 00:00 TDB, aucune ombre mutuelle possible (Soleil à 59,8° du plan de Charon) ; choix final au PO |
 
 Cadrage suggéré (indicatif, CA-123 le fixe) : (a) caméra sur la ligne Soleil–Terre côté Soleil à ~1,5 × 10⁶ km (géométrie de

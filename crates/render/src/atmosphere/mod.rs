@@ -924,7 +924,7 @@ mod tests {
     #[test]
     fn the_uniform_mirrors_the_wgsl_struct() {
         assert_eq!(std::mem::size_of::<AtmosphereUniform>(), 96);
-        assert_eq!(std::mem::size_of::<DrawUniform>(), 32 + 160);
+        assert_eq!(std::mem::size_of::<DrawUniform>(), 32 + 240);
     }
 
     #[test]

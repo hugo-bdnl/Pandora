@@ -27,6 +27,7 @@
 //! Limites et erreurs : `measurements/2a/README.md`, section « Limites et erreurs ».
 
 pub mod disc;
+pub mod ellipsoid;
 pub mod umbra;
 
 use bytemuck::{Pod, Zeroable};
@@ -40,6 +41,10 @@ use crate::photometry::SUN_RADIUS_M;
 /// Source WGSL de la fonction d'ombre (sans liaison), à concaténer aux shaders des passes.
 pub const SHADER_PART: &str = include_str!("../../shaders/shadows/shadow.part.wgsl");
 
+/// Source WGSL de l'ombre des anneaux sur la planète (lot 2b), à concaténer APRÈS [`SHADER_PART`] ; l'inclusion déclare
+/// `ring_strip` et `ring_sampler` (voir l'en-tête du fichier).
+pub const RING_SHADER_PART: &str = include_str!("../../shaders/shadows/ring_shadow.part.wgsl");
+
 /// Nombre maximal d'occultants par récepteur (miroir de `SHADOW_MAX_OCCLUDERS`).
 pub const MAX_OCCLUDERS: usize = 4;
 
@@ -48,7 +53,7 @@ pub const MAX_OCCLUDERS: usize = 4;
 pub const COPPER_T_MIN_M: f64 = 0.25 * umbra::MOON_DISTANCE_M;
 pub const COPPER_T_MAX_M: f64 = 2.0 * umbra::MOON_DISTANCE_M;
 
-/// Occultants et Soleil d'un récepteur, en mètres, repère vue, relatifs au centre du récepteur (160 octets, miroir de
+/// Occultants et Soleil d'un récepteur, en mètres, repère vue, relatifs au centre du récepteur (240 octets, miroir de
 /// `ShadowSet` dans `shadow.part.wgsl`).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
@@ -62,6 +67,12 @@ pub struct ShadowSet {
     pub occ: [[f32; 4]; MAX_OCCLUDERS],
     /// x : 1 si l'occultant réfracte la lumière dans son ombre (Lune cuivrée).
     pub aux: [[f32; 4]; MAX_OCCLUDERS],
+    /// Forme (lot 2b) : xyz = pôle unitaire (repère vue), w = rapport polaire / équatorial `c / a` ; 1 : sphère de rayon `occ.w`,
+    /// `< 1` : ellipsoïde de révolution de demi-axe équatorial `occ.w` (`ellipsoid`).
+    pub pole: [[f32; 4]; MAX_OCCLUDERS],
+    /// Soleil en direction et distance (lot 2b, occultants ellipsoïdaux) : xyz = direction unitaire vers le Soleil, w = distance (m).
+    /// `sun.xyz - x` perd la direction à 9e-8 rad près (pas f32 de 1,3e5 m à 1,4e12 m) ; le shader forme `dir - x / D`.
+    pub sun_dir: [f32; 4],
 }
 
 impl ShadowSet {
@@ -71,6 +82,8 @@ impl ShadowSet {
         info: [0; 4],
         occ: [[0.0; 4]; MAX_OCCLUDERS],
         aux: [[0.0; 4]; MAX_OCCLUDERS],
+        pole: [[0.0, 0.0, 1.0, 1.0]; MAX_OCCLUDERS],
+        sun_dir: [0.0, 0.0, 1.0, 1.0],
     };
 
     pub fn count(&self) -> usize {
@@ -151,6 +164,9 @@ struct PlanBody {
     axis: DVec3,
     tan_gamma: f64,
     refracts: bool,
+    /// Pôle (monde, unitaire) et rapport polaire / équatorial (1 : sphère) ; `radius` et `shadow_radius` sont alors équatoriaux.
+    pole: DVec3,
+    polar_ratio: f64,
 }
 
 /// Candidats d'ombre d'une frame : construit une fois (`ShadowPlan::build`), lu par chaque récepteur (`set_for`).
@@ -181,9 +197,12 @@ impl ShadowPlan {
             }
             let position = UniversePos::delta_m(frame.sun, body.position);
             let sun_distance = position.length();
+            // Corps aplati (lot 2b) : le rayon du plan est le rayon équatorial (sphère englobante, test conservateur).
+            let spheroid = crate::shape::spheroid_for(&body.material.0);
+            let radius =
+                spheroid.map_or(body.radius_m, |s| s.equatorial_for_radius_m(body.radius_m));
+            let shadow_radius = radius * (1.0 + shadow_radius_enlargement(&body.material.0));
             let (axis, tan_gamma) = if sun_distance > 0.0 {
-                let shadow_radius =
-                    body.radius_m * (1.0 + shadow_radius_enlargement(&body.material.0));
                 let s = ((self.sun_radius + shadow_radius) / sun_distance).min(0.999_999);
                 (position / sun_distance, s / (1.0 - s * s).sqrt())
             } else {
@@ -193,12 +212,14 @@ impl ShadowPlan {
             self.bodies.push(PlanBody {
                 index,
                 position,
-                shadow_radius: body.radius_m * (1.0 + shadow_radius_enlargement(&body.material.0)),
-                radius: body.radius_m,
+                shadow_radius,
+                radius,
                 sun_distance,
                 axis,
                 tan_gamma,
                 refracts: def_for(&body.material.0).is_some(),
+                pole: body.orientation * DVec3::Y,
+                polar_ratio: spheroid.map_or(1.0, |s| s.polar_ratio()),
             });
         }
     }
@@ -262,6 +283,12 @@ impl ShadowPlan {
         let sun = to_f32(UniversePos::delta_m(recv_body.position, frame.sun));
         let mut set = ShadowSet::EMPTY;
         set.sun = [sun.x, sun.y, sun.z, self.sun_radius as f32];
+        let to_sun = UniversePos::delta_m(recv_body.position, frame.sun);
+        let distance = to_sun.length();
+        if distance > 0.0 {
+            let dir = to_f32(to_sun / distance);
+            set.sun_dir = [dir.x, dir.y, dir.z, distance as f32];
+        }
         set.info[0] = kept as u32;
         for (out, &(_, j)) in best.iter().take(kept).enumerate() {
             let occ = &self.bodies[j];
@@ -269,6 +296,8 @@ impl ShadowPlan {
             let c = to_f32(rel);
             set.occ[out] = [c.x, c.y, c.z, occ.shadow_radius as f32];
             set.aux[out][0] = f32::from(u8::from(occ.refracts));
+            let pole = to_f32(occ.pole);
+            set.pole[out] = [pole.x, pole.y, pole.z, occ.polar_ratio as f32];
         }
         (set, stats)
     }
@@ -306,25 +335,44 @@ pub fn shadow_set_for(
 /// Fraction du flux solaire reçue en `x` (relatif au récepteur, repère vue, m), à partir des données EXACTES du GPU (f32
 /// du `ShadowSet`) évaluées en f64 : référence CPU des tests GPU (CA-120 b, CA-125).
 pub fn cpu_sun_fraction(set: &ShadowSet, x: DVec3) -> f64 {
+    let v = |a: [f32; 4]| DVec3::new(f64::from(a[0]), f64::from(a[1]), f64::from(a[2]));
     let sun = disc::SphereM {
-        center: DVec3::new(
-            f64::from(set.sun[0]),
-            f64::from(set.sun[1]),
-            f64::from(set.sun[2]),
-        ),
+        center: v(set.sun),
         radius: f64::from(set.sun[3]),
     };
-    let occluders: Vec<disc::SphereM> = (0..set.count())
-        .map(|i| disc::SphereM {
-            center: DVec3::new(
-                f64::from(set.occ[i][0]),
-                f64::from(set.occ[i][1]),
-                f64::from(set.occ[i][2]),
-            ),
-            radius: f64::from(set.occ[i][3]),
+    let hidden: f64 = (0..set.count())
+        .map(|i| {
+            let radius = f64::from(set.occ[i][3]);
+            let ratio = f64::from(set.pole[i][3]);
+            1.0 - if ratio < 1.0 {
+                // Soleil des données du GPU : direction f32 x distance f32 (le shader forme `dir - x / D`).
+                let sun_dd = disc::SphereM {
+                    center: v(set.sun_dir) * f64::from(set.sun_dir[3]),
+                    radius: sun.radius,
+                };
+                ellipsoid::ellipsoid_fraction(
+                    x,
+                    sun_dd,
+                    ellipsoid::EllipsoidM {
+                        center: v(set.occ[i]),
+                        pole: v(set.pole[i]),
+                        equatorial_m: radius,
+                        polar_m: radius * ratio,
+                    },
+                )
+            } else {
+                disc::sphere_fraction(
+                    x,
+                    sun,
+                    disc::SphereM {
+                        center: v(set.occ[i]),
+                        radius,
+                    },
+                )
+            }
         })
-        .collect();
-    disc::sphere_fraction_many(x, sun, &occluders)
+        .sum();
+    (1.0 - hidden).max(0.0)
 }
 
 /// Position de `x` dans l'ombre de l'occultant `i` pour la Lune cuivrée : `q` = distance à l'axe / rayon de l'ombre au
@@ -352,3 +400,9 @@ mod tests;
 
 #[cfg(test)]
 mod gpu_tests;
+
+#[cfg(test)]
+mod ellipsoid_gpu_tests;
+
+#[cfg(test)]
+mod ring_gpu_tests;
