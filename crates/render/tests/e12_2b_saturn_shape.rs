@@ -14,7 +14,7 @@ use glam::{DQuat, DVec3};
 use pandora_render::frame::{BodyDraw, MaterialKey, RenderFrame};
 use pandora_render::photometry as ph;
 use pandora_render::planet::texture::rgba8_with_mips;
-use support::{Harness, Rendered, camera, pos};
+use support::{Harness, Rendered, camera, pos, saturn_shape};
 
 const SIZE: [u32; 2] = [1280, 1280];
 /// pck00011, `BODY699_RADII` (constantes.md, « Formes et rayons »).
@@ -39,6 +39,7 @@ fn render(h: &mut Harness, pole_rotation: DQuat) -> Rendered {
         radius_m: 58_232_000.0, // rayon de même volume de `bodies.json` : le rendu en tire les rayons de pck00011
         orientation: pole_rotation,
         material: MaterialKey("saturn".to_owned()),
+        shape: saturn_shape(58_232_000.0),
     };
     let bodies = [body];
     let cam = camera(DVec3::new(0.0, 0.0, DISTANCE_M), DVec3::ZERO, FOV_Y_RAD);
@@ -162,22 +163,27 @@ fn the_texture_latitude_is_planetocentric_on_the_flattened_body() {
 }
 
 #[test]
-fn the_saturn_reference_radius_is_the_one_of_the_data() {
-    // `reference_radius_m` (shape.rs) doit rester le rayon de Saturne de `data/bodies/bodies.json` (`horizons_id` 6), sinon
-    // l'échelle k = rayon / référence ne vaut plus 1 pour le rayon de la simulation.
+fn the_saturn_shape_constants_are_the_data_of_the_simulation() {
+    // Les constantes de `support::saturn_shape` doivent rester celles des données : rayon de Saturne (`horizons_id` 699 du jeu
+    // fusionné, `bodies.json`) pour k = 1, `a` et `c` de `subsystems.json` (pck00011).
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let data_root = pandora_data::locate_root(Some(&root), &root).expect("racine des données");
-    let (table, _) = pandora_data::sources::load_sources(&data_root).expect("table des sources");
-    let (bodies, _) = pandora_data::bodies::load_bodies(&data_root, &table).expect("bodies.json");
-    let saturn = bodies
+    let data = pandora_data::load(&data_root).expect("données");
+    let saturn = data
+        .bodies
         .iter()
-        .find(|b| b.horizons_id == "6")
-        .expect("Saturne (horizons_id 6) dans bodies.json");
+        .find(|b| b.horizons_id == "699")
+        .expect("Saturne dans les données");
     assert_eq!(
         saturn.radius_m.value_si.to_bits(),
-        pandora_render::shape::SATURN.reference_radius_m.to_bits(),
-        "{} contre {}",
-        saturn.radius_m.value_si,
-        pandora_render::shape::SATURN.reference_radius_m
+        58_232_000.0_f64.to_bits()
     );
+    let shape = data
+        .subsystems
+        .as_ref()
+        .and_then(|s| s.bodies.iter().find(|b| b.horizons_id == "699"))
+        .and_then(|b| b.equatorial_polar_m.as_ref())
+        .expect("forme de Saturne");
+    assert_eq!(shape.0.value_si.to_bits(), EQUATORIAL_M.to_bits());
+    assert_eq!(shape.1.value_si.to_bits(), POLAR_M.to_bits());
 }

@@ -99,7 +99,7 @@ struct SphereInstance {
     /// x pré-exposition (Soleil), z = luminance maximale des lumières nocturnes x pré-exposition, w = tuiles de la
     /// texture nocturne (0 : aucune).
     photo: [f32; 4],
-    /// Forme (lot 2b) : x = rapport polaire / équatorial `c / a` (1 : sphère ; `shape::Spheroid`), le pôle étant +Y du repère
+    /// Forme (lot 2b) : x = rapport polaire / équatorial `c / a` (1 : sphère ; `shape::BodyShape`), le pôle étant +Y du repère
     /// « sphère » ; yzw réservés. `center_radius.w` est alors le rayon ÉQUATORIAL affiché.
     shape: [f32; 4],
 }
@@ -591,11 +591,14 @@ impl PlanetsPass {
             let center = to_view * UniversePos::delta_m(camera.position, body.position);
             let radius_m =
                 crate::frame::displayed_radius_m(body.radius_m, f.radius_scale, center.length());
-            // Corps aplati (lot 2b) : `radius_m` est le rayon de même volume ; l'instance porte le rayon équatorial affiché (la
-            // caméra reste hors de l'ellipsoïde agrandi) et le rapport c / a.
-            let spheroid = crate::shape::spheroid_for(&body.material.0);
-            let drawn_radius_m = spheroid.map_or(radius_m, |s| {
-                let equatorial = s.equatorial_for_radius_m(radius_m);
+            // Corps aplati (lots 2b et 2c) : `body.shape` porte le demi-axe équatorial et le rapport c / a à l'échelle du rayon de la
+            // simulation ; l'instance porte le rayon équatorial AFFICHÉ (la caméra reste hors de l'ellipsoïde agrandi) et c / a.
+            let drawn_radius_m = body.shape.map_or(radius_m, |s| {
+                let equatorial = if radius_m.to_bits() == body.radius_m.to_bits() {
+                    s.equatorial_m
+                } else {
+                    s.equatorial_m * (radius_m / body.radius_m)
+                };
                 if f.radius_scale > 1.0 {
                     equatorial.min(0.99 * center.length()).max(radius_m)
                 } else {
@@ -664,7 +667,7 @@ impl PlanetsPass {
                 ],
                 photo,
                 shape: [
-                    spheroid.map_or(1.0, |s| s.polar_ratio() as f32),
+                    body.shape.map_or(1.0, |s| s.polar_ratio as f32),
                     0.0,
                     0.0,
                     0.0,

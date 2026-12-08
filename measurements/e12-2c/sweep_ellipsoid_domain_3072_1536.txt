@@ -1,0 +1,76 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 6.40s
+────────────
+ Nextest run ID 45d693f2-71cb-40ce-9cc3-4c32c2a68eb4 with nextest profile: default
+    Starting 2 tests across 1 binary (202 tests skipped)
+       START [         ] (1/2) pandora-render shadows::ellipsoid::tests::sweep_behind_saturn_prints_the_error_per_regime
+
+running 1 test
+d 3.0e9 R_o   40.88 décalage 0.0 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 3.0e9 R_o   40.88 décalage 0.3 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 3.0e9 R_o   40.88 décalage 0.8 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 3.0e9 R_o   40.88 décalage 1.5 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 3.0e9 R_o   40.88 décalage 3.0 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 3.0e9 R_o   40.88 décalage 6.0 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 1.0e10 R_o   12.26 décalage 0.0 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 1.0e10 R_o   12.26 décalage 0.3 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 1.0e10 R_o   12.26 décalage 0.8 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 1.0e10 R_o   12.26 décalage 1.5 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 1.0e10 R_o   12.26 décalage 3.0 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 1.0e10 R_o   12.26 décalage 6.0 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 2.0e10 R_o    6.13 décalage 0.0 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 2.0e10 R_o    6.13 décalage 0.3 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 2.0e10 R_o    6.13 décalage 0.8 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 2.0e10 R_o    6.13 décalage 1.5 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 2.0e10 R_o    6.13 décalage 3.0 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 2.0e10 R_o    6.13 décalage 6.0 : modèle 0.76611 réf 0.76610 écart 2.3e-6
+d 5.0e10 R_o    2.45 décalage 0.0 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 5.0e10 R_o    2.45 décalage 0.3 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 5.0e10 R_o    2.45 décalage 0.8 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 5.0e10 R_o    2.45 décalage 1.5 : modèle 0.04910 réf 0.04911 écart 1.5e-5
+d 5.0e10 R_o    2.45 décalage 3.0 : modèle 0.93531 réf 0.93531 écart 2.3e-6
+d 5.0e10 R_o    2.45 décalage 6.0 : modèle 1.00000 réf 1.00000 écart 0.0e0
+d 1.0e11 R_o    1.23 décalage 0.0 : modèle 0.00000 réf 0.00000 écart 0.0e0
+d 1.0e11 R_o    1.23 décalage 0.3 : modèle 0.02486 réf 0.02492 écart 5.8e-5
+d 1.0e11 R_o    1.23 décalage 0.8 : modèle 0.31034 réf 0.31034 écart 5.3e-6
+d 1.0e11 R_o    1.23 décalage 1.5 : modèle 0.76238 réf 0.76235 écart 2.7e-5
+d 1.0e11 R_o    1.23 décalage 3.0 : modèle 1.00000 réf 1.00000 écart 0.0e0
+d 1.0e11 R_o    1.23 décalage 6.0 : modèle 1.00000 réf 1.00000 écart 0.0e0
+d 1.5e11 R_o    0.82 décalage 0.0 : modèle 0.19246 réf 0.19246 écart 7.2e-6
+d 1.5e11 R_o    0.82 décalage 0.3 : modèle 0.28213 réf 0.28211 écart 1.8e-5
+d 1.5e11 R_o    0.82 décalage 0.8 : modèle 0.59573 réf 0.59569 écart 4.2e-5
+d 1.5e11 R_o    0.82 décalage 1.5 : modèle 0.93923 réf 0.93923 écart 3.1e-6
+d 1.5e11 R_o    0.82 décalage 3.0 : modèle 1.00000 réf 1.00000 écart 0.0e0
+d 1.5e11 R_o    0.82 décalage 6.0 : modèle 1.00000 réf 1.00000 écart 0.0e0
+d 2.4e11 R_o    0.51 décalage 0.0 : modèle 0.61794 réf 0.61794 écart 5.8e-6
+d 2.4e11 R_o    0.51 décalage 0.3 : modèle 0.63022 réf 0.63023 écart 9.1e-6
+d 2.4e11 R_o    0.51 décalage 0.8 : modèle 0.78982 réf 0.78979 écart 2.5e-5
+d 2.4e11 R_o    0.51 décalage 1.5 : modèle 0.99835 réf 0.99834 écart 2.1e-6
+d 2.4e11 R_o    0.51 décalage 3.0 : modèle 1.00000 réf 1.00000 écart 0.0e0
+d 2.4e11 R_o    0.51 décalage 6.0 : modèle 1.00000 réf 1.00000 écart 0.0e0
+d 4.0e11 R_o    0.31 décalage 0.0 : modèle 0.83048 réf 0.83047 écart 1.0e-5
+d 4.0e11 R_o    0.31 décalage 0.3 : modèle 0.83463 réf 0.83463 écart 1.7e-6
+d 4.0e11 R_o    0.31 décalage 0.8 : modèle 0.89317 réf 0.89319 écart 1.7e-5
+d 4.0e11 R_o    0.31 décalage 1.5 : modèle 1.00000 réf 1.00000 écart 0.0e0
+d 4.0e11 R_o    0.31 décalage 3.0 : modèle 1.00000 réf 1.00000 écart 0.0e0
+d 4.0e11 R_o    0.31 décalage 6.0 : modèle 1.00000 réf 1.00000 écart 0.0e0
+test shadows::ellipsoid::tests::sweep_behind_saturn_prints_the_error_per_regime ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 203 filtered out; finished in 3.72s
+
+        PASS [   3.835s] (1/2) pandora-render shadows::ellipsoid::tests::sweep_behind_saturn_prints_the_error_per_regime
+       START [         ] (2/2) pandora-render shadows::ellipsoid::tests::sweep_penumbra_edge_prints_the_worst_error_per_apparent_size
+
+running 1 test
+d 4.0e9 R_o  30.66 : pire écart 4.0e-6 (F 0.726)
+d 6.0e9 R_o  20.44 : pire écart 1.7e-5 (F 0.522)
+d 1.0e10 R_o  12.26 : pire écart 5.4e-6 (F 0.767)
+d 1.5e10 R_o   8.18 : pire écart 2.0e-5 (F 0.532)
+d 2.0e10 R_o   6.13 : pire écart 4.6e-5 (F 0.552)
+d 3.0e10 R_o   4.09 : pire écart 2.3e-5 (F 0.576)
+test shadows::ellipsoid::tests::sweep_penumbra_edge_prints_the_worst_error_per_apparent_size ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 203 filtered out; finished in 24.26s
+
+        PASS [  24.333s] (2/2) pandora-render shadows::ellipsoid::tests::sweep_penumbra_edge_prints_the_worst_error_per_apparent_size
+────────────
+     Summary [  28.187s] 2 tests run: 2 passed, 202 skipped

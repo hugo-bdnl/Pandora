@@ -49,6 +49,7 @@ fn body(key: u64, centre: DVec3, radius: f64, q: DQuat, material: &str) -> BodyD
         radius_m: radius,
         orientation: q,
         material: MaterialKey(material.to_owned()),
+        shape: None,
     }
 }
 

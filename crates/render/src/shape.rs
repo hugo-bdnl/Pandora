@@ -1,55 +1,66 @@
-//! Forme aplatie des corps au rendu (lot 2b d'E1.2, D104, EF-04 (4), `TOL-78` (c)).
+//! Forme aplatie des corps au rendu (lots 2b et 2c d'E1.2, D104, EF-04 (4), `TOL-78` (c)).
 //!
 //! Un corps aplati est dessiné comme l'ellipsoïde de révolution d'axe le pôle IAU (`BodyDraw::orientation` tourne +Y, le pôle
-//! nord, vers le repère monde) et de demi-axes équatorial `a` et polaire `c`. Les rayons sont ceux de `pck00011`
-//! (`docs/physics/constantes.md`, « Formes et rayons », colonne équatorial / polaire), les MÊMES que ceux de la détection de
-//! contact de la simulation (`pandora_sim::Ellipsoid`) : le rendu ne les calcule pas, il les lit dans cette table.
+//! nord, vers le repère monde) et de demi-axes équatorial `a` et polaire `c`. **Le rendu ne possède aucune table de formes** :
+//! la forme arrive par [`crate::frame::BodyDraw::shape`], construite par le pont de l'application depuis la simulation
+//! (`pck00011`, `docs/physics/constantes.md` « Formes et rayons », colonne équatorial / polaire), les MÊMES `a` et `c` que la
+//! détection de contact (`pandora_sim::Ellipsoid`, `crates/world/src/region/nbody_aim.rs`).
 //!
-//! Lot 2b : Saturne seule. Les autres planètes aplaties (Terre, Mars, Jupiter, Uranus, Neptune) viennent au lot 2c.
-//!
-//! `BodyDraw::radius_m` d'un corps aplati est le rayon de la simulation (58 232 km pour Saturne, `data/bodies/bodies.json`). Comme la
-//! forme de collision du lot 1f (`crates/world/src/region/nbody_aim.rs`, facteur `k = radius_m / planet_radius_m`), l'ellipsoïde dessiné
-//! est celui de pck00011 mis à l'échelle de `k` : `a k` et `c k`. À `radius_m` = rayon de référence, `k = 1` et les demi-axes sont
-//! exactement 60 268 et 54 364 km ; en mode agrandi (EF-12) `radius_m` est le rayon affiché et `k` le facteur d'agrandissement.
+//! `BodyDraw::radius_m` d'un corps aplati reste le rayon de la simulation (58 232 km pour Saturne, `data/bodies/bodies.json`).
+//! Comme la forme de collision du lot 1f (facteur `k = radius_m / planet_radius_m`), l'ellipsoïde dessiné est celui de pck00011
+//! mis à l'échelle de `k` : `a k` et `c k`. À `radius_m` = rayon de référence, `k = 1` et les demi-axes sont exactement ceux de
+//! pck00011 ; après une édition du rayon (`modify-body`) `k` change et la forme suit ; en mode agrandi (EF-12) le rendu applique
+//! en plus le facteur d'agrandissement. Un corps sans forme est une sphère de rayon `radius_m`.
 
-/// Ellipsoïde de révolution (m).
+/// Ellipsoïde de révolution dessiné pour un corps (`BodyDraw::shape`).
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Spheroid {
+pub struct BodyShape {
+    /// Demi-axe équatorial `a k` (m), à l'échelle du rayon courant de la simulation.
     pub equatorial_m: f64,
-    pub polar_m: f64,
-    /// Rayon de la simulation pour lequel `k = 1` (`planet_radius_m` de la forme de collision).
-    pub reference_radius_m: f64,
+    /// Rapport `c / a`, dans `]0, 1[` : la forme est aplatie (une sphère n'a pas de forme).
+    pub polar_ratio: f64,
 }
 
-impl Spheroid {
-    /// Rapport `c / a` (1 : sphère).
-    pub fn polar_ratio(&self) -> f64 {
-        self.polar_m / self.equatorial_m
-    }
-}
-
-/// Saturne : `BODY699_RADII` de `pck00011.tpc` (60 268 / 54 364 km, niveau 1 bar), constantes.md « Formes et rayons ». Le rayon de
-/// référence (58 232 km, rayon volumétrique moyen) est le `radius_m` de Saturne (`horizons_id` 6) de `data/bodies/bodies.json` (source :
-/// JPL SSD Planetary Physical Parameters, Archinal et al. 2018) ; `render` ne dépend pas de `data`, l'égalité est vérifiée par le test
-/// d'intégration `crates/render/tests/e12_2b_saturn_shape.rs::the_saturn_reference_radius_is_the_one_of_the_data`.
-pub const SATURN: Spheroid = Spheroid {
-    equatorial_m: 60_268.0e3,
-    polar_m: 54_364.0e3,
-    reference_radius_m: 58_232.0e3,
-};
-
-/// Forme aplatie d'une clé de matériau ; `None` : sphère de rayon `BodyDraw::radius_m`.
-pub fn spheroid_for(material: &str) -> Option<Spheroid> {
-    (material == "saturn").then_some(SATURN)
-}
-
-impl Spheroid {
-    /// Rayon équatorial dessiné pour le rayon `radius_m` du corps : `a k`, `k = radius_m / reference_radius_m` (1 exactement si égaux).
-    pub fn equatorial_for_radius_m(&self, radius_m: f64) -> f64 {
-        if radius_m.to_bits() == self.reference_radius_m.to_bits() {
-            self.equatorial_m
+impl BodyShape {
+    /// Forme d'un corps de rayon courant `radius_m` depuis les demi-axes de pck00011 `equatorial_m` (`a`) et `polar_m` (`c`) et le
+    /// rayon `reference_radius_m` des données pour lequel `k = 1`. Même règle que `nbody_aim.rs` : `k = radius_m /
+    /// reference_radius_m`, 1 exactement à rayon inchangé (mêmes bits : aucun arrondi de plus), demi-axes `a k` et `c k`.
+    ///
+    /// `None` : sphère (`a = c`), ou donnée invalide (non finie, non positive, `c > a`) : la sphère de rayon `radius_m` est le
+    /// repli sûr, jamais un ellipsoïde dégénéré.
+    pub fn from_pck(
+        equatorial_m: f64,
+        polar_m: f64,
+        reference_radius_m: f64,
+        radius_m: f64,
+    ) -> Option<Self> {
+        let valid = |v: f64| v.is_finite() && v > 0.0;
+        if !(valid(equatorial_m) && valid(polar_m) && valid(reference_radius_m) && valid(radius_m))
+            || polar_m >= equatorial_m
+        {
+            return None;
+        }
+        let equatorial = if radius_m.to_bits() == reference_radius_m.to_bits() {
+            equatorial_m
         } else {
-            self.equatorial_m * (radius_m / self.reference_radius_m)
+            equatorial_m * (radius_m / reference_radius_m)
+        };
+        Some(Self {
+            equatorial_m: equatorial,
+            polar_ratio: polar_m / equatorial_m,
+        })
+    }
+
+    /// Demi-axe polaire `c k` (m).
+    pub fn polar_m(&self) -> f64 {
+        self.equatorial_m * self.polar_ratio
+    }
+
+    /// La même forme à l'échelle `factor` (mode agrandi : le rapport `c / a` ne change pas).
+    pub fn scaled(&self, factor: f64) -> Self {
+        Self {
+            equatorial_m: self.equatorial_m * factor,
+            polar_ratio: self.polar_ratio,
         }
     }
 }
@@ -58,19 +69,30 @@ impl Spheroid {
 mod tests {
     use super::*;
 
+    const SATURN: (f64, f64, f64) = (60_268.0e3, 54_364.0e3, 58_232.0e3);
+
     #[test]
-    fn saturn_is_flattened_by_the_pck_radii() {
-        let s = spheroid_for("saturn").expect("Saturne aplatie");
-        assert!((s.polar_ratio() - 54_364.0 / 60_268.0).abs() < 1e-15);
-        assert!(spheroid_for("earth").is_none(), "autres planètes : lot 2c");
+    fn the_pck_radii_are_exact_at_the_reference_radius() {
+        let s = BodyShape::from_pck(SATURN.0, SATURN.1, SATURN.2, SATURN.2).expect("aplatie");
+        assert_eq!(s.equatorial_m, 60_268.0e3);
+        assert!((s.polar_ratio - 54_364.0 / 60_268.0).abs() < 1e-15);
+        assert!((s.polar_m() / 54_364.0e3 - 1.0).abs() < 1e-15);
     }
 
     #[test]
-    fn the_drawn_ellipsoid_is_the_pck_one_scaled_by_k_like_the_collision_shape() {
-        assert_eq!(SATURN.equatorial_for_radius_m(58_232.0e3), 60_268.0e3);
+    fn an_edited_radius_scales_both_axes_by_k_like_the_collision_shape() {
         let k = 20.0;
-        assert!(
-            (SATURN.equatorial_for_radius_m(58_232.0e3 * k) / (60_268.0e3 * k) - 1.0).abs() < 1e-15
-        );
+        let s = BodyShape::from_pck(SATURN.0, SATURN.1, SATURN.2, SATURN.2 * k).expect("aplatie");
+        assert!((s.equatorial_m / (60_268.0e3 * k) - 1.0).abs() < 1e-15);
+        assert!((s.polar_m() / (54_364.0e3 * k) - 1.0).abs() < 1e-15);
+    }
+
+    #[test]
+    fn a_sphere_or_an_invalid_shape_has_no_shape() {
+        assert!(BodyShape::from_pck(6_051.8e3, 6_051.8e3, 6_051.8e3, 6_051.8e3).is_none());
+        assert!(BodyShape::from_pck(1.0e6, 2.0e6, 1.0e6, 1.0e6).is_none());
+        assert!(BodyShape::from_pck(f64::NAN, 1.0, 1.0, 1.0).is_none());
+        assert!(BodyShape::from_pck(2.0, 1.0, 0.0, 1.0).is_none());
+        assert!(BodyShape::from_pck(2.0, 1.0, 1.0, -1.0).is_none());
     }
 }

@@ -14,8 +14,7 @@ use pandora_render::planet::texture::{TextureImage, rgba8_with_mips};
 use pandora_render::rings::SATURN_RINGS;
 use pandora_render::shadows::disc::SphereM;
 use pandora_render::shadows::ellipsoid::{EllipsoidM, ellipsoid_fraction};
-use pandora_render::shape::SATURN;
-use support::{Harness, Rendered, camera, pos};
+use support::{Harness, Rendered, camera, pos, saturn_shape};
 
 const SIZE: [u32; 2] = [1024, 1024];
 const VOLUMETRIC_RADIUS_M: f64 = 58_232_000.0;
@@ -34,12 +33,13 @@ fn sun_direction(b_deg: f64) -> DVec3 {
 }
 
 fn ellipsoid() -> EllipsoidM {
-    let a = SATURN.equatorial_for_radius_m(VOLUMETRIC_RADIUS_M);
+    let shape = saturn_shape(VOLUMETRIC_RADIUS_M).expect("Saturne aplatie");
+    let a = shape.equatorial_m;
     EllipsoidM {
         center: DVec3::ZERO,
         pole: DVec3::Z,
         equatorial_m: a,
-        polar_m: a * SATURN.polar_ratio(),
+        polar_m: a * shape.polar_ratio,
     }
 }
 
@@ -112,6 +112,7 @@ fn render_scaled(h: &mut Harness, view: &View, shadows: bool, radius_scale: f64)
         radius_m: VOLUMETRIC_RADIUS_M,
         orientation: saturn_orientation(),
         material: MaterialKey("saturn".to_owned()),
+        shape: saturn_shape(VOLUMETRIC_RADIUS_M),
     }];
     let frame = RenderFrame {
         camera: view.camera,
@@ -466,6 +467,7 @@ fn a_ringed_body_without_a_table_shape_still_shadows_its_rings_as_a_sphere() {
         radius_m: VOLUMETRIC_RADIUS_M,
         orientation: saturn_orientation(),
         material: MaterialKey("ringed_sphere".to_owned()),
+        shape: None,
     }];
     let frame = RenderFrame {
         camera: cam,

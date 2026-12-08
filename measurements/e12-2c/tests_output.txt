@@ -1,0 +1,454 @@
+   Compiling pandora-render v0.0.0 (D:\Projects\Pandora\.claude\worktrees\lot-2c\crates\render)
+   Compiling pandora-app v0.0.0 (D:\Projects\Pandora\.claude\worktrees\lot-2c\crates\app)
+    Finished `test` profile [optimized + debuginfo] target(s) in 20.35s
+────────────
+ Nextest run ID 0a2bd56f-83a3-4a1a-83d7-e16977d5c8f9 with nextest profile: default
+    Starting 445 tests across 43 binaries (18 tests skipped)
+        PASS [   0.088s] (  1/445) pandora-app bridge::tests::a_created_test_mass_has_a_selectable_marker_a_dataset_one_has_none_and_a_merged_one_no_longer
+        PASS [   0.088s] (  2/445) pandora-app bridge::tests::a_body_without_flattening_or_without_data_is_a_sphere
+        PASS [   0.089s] (  3/445) pandora-app bridge::tests::the_drawn_earth_has_the_pck_radii_scaled_like_the_planets_also_after_a_radius_edit
+        PASS [   0.089s] (  4/445) pandora-app bridge::tests::ef11_every_body_of_the_scene_is_visible_by_a_sphere_or_a_marker
+        PASS [   0.103s] (  5/445) pandora-app bridge::tests::the_drawn_shape_is_the_collision_shape_for_saturn_and_jupiter_also_after_a_radius_edit
+        PASS [   0.103s] (  6/445) pandora-app bridge::tests::behind_the_camera_there_is_no_marker
+        PASS [   0.119s] (  7/445) pandora-app bridge::tests::ef12_the_scale_is_real_at_launch_and_enlarged_only_on_request
+        PASS [   0.119s] (  8/445) pandora-app bridge::tests::the_bridge_hands_the_shape_to_the_body_draw
+        PASS [   0.119s] (  9/445) pandora-app bridge::tests::test_masses_pass_through_unchanged
+        PASS [   0.134s] ( 10/445) pandora-app bridge::tests::ef11_only_bodies_under_two_pixels_get_a_marker
+        PASS [   0.135s] ( 11/445) pandora-app bridge::tests::ef12_the_scale_toggle_changes_no_position
+        PASS [   0.135s] ( 12/445) pandora-app bridge::tests::spheres_become_bodies_and_the_first_star_is_the_sun
+        PASS [   0.077s] ( 13/445) pandora-app bridge::tests::without_a_star_the_light_comes_from_the_solar_system_origin_not_from_sgr_a_star
+        PASS [   0.092s] ( 14/445) pandora-app cli::tests::clap_errors_and_help_go_through_the_dialog
+        PASS [   0.092s] ( 15/445) pandora-app bridge::tests::the_selected_object_has_the_selected_marker
+        PASS [   0.092s] ( 16/445) pandora-app cli::tests::cli_definition_is_consistent
+        PASS [   0.092s] ( 17/445) pandora-app cli::tests::defaults_are_the_product_defaults
+        PASS [   0.092s] ( 18/445) pandora-app cli::tests::every_option_is_read
+        PASS [   0.092s] ( 19/445) pandora-app dispatch::tests::a_warp_outside_the_bounds_reaches_the_host_but_not_the_displayed_state
+        PASS [   0.092s] ( 20/445) pandora-app dispatch::tests::a_date_before_the_history_is_a_jump
+        PASS [   0.092s] ( 21/445) pandora-app dispatch::tests::a_submit_dated_before_the_present_is_refused_locally
+        PASS [   0.093s] ( 22/445) pandora-app dispatch::tests::ef07_a_date_before_1972_gives_the_range_not_the_leap_table
+        PASS [   0.093s] ( 23/445) pandora-app dispatch::tests::d57_a_confirmed_jump_becomes_jump_confirmed
+        PASS [   0.094s] ( 24/445) pandora-app dispatch::tests::camera_commands_become_camera_actions
+        PASS [   0.077s] ( 25/445) pandora-app dispatch::tests::ef07_a_nonexistent_date_gives_the_core_notice
+        PASS [   0.077s] ( 26/445) pandora-app dispatch::tests::ef07_the_displayed_bounds_are_accepted_and_one_second_beyond_is_refused
+        PASS [   0.077s] ( 27/445) pandora-app dispatch::tests::ef07_badly_formatted_date_gives_a_format_notice
+        PASS [   0.092s] ( 28/445) pandora-app dispatch::tests::ef07_date_outside_1976_2076_is_refused_with_the_utc_bounds
+        PASS [   0.078s] ( 29/445) pandora-app dispatch::tests::ef07_year_zero_or_beyond_9999_gives_the_range_notice
+        PASS [   0.093s] ( 30/445) pandora-app dispatch::tests::ef08_a_past_date_inside_the_history_is_a_rewind
+        PASS [   0.077s] ( 31/445) pandora-app dispatch::tests::ef08_a_rewind_is_bounded_like_a_typed_date
+        PASS [   0.092s] ( 32/445) pandora-app dispatch::tests::events_are_forwarded_to_the_host
+        PASS [   0.076s] ( 33/445) pandora-app dispatch::tests::file_menu_commands_wait_for_their_dialog_before_reaching_the_host
+        PASS [   0.092s] ( 34/445) pandora-app dispatch::tests::ef08_no_rewind_ever_targets_after_the_presented_date
+        PASS [   0.078s] ( 35/445) pandora-app dispatch::tests::play_demo_loads_the_shipped_game
+        PASS [   0.092s] ( 36/445) pandora-app dispatch::tests::jump_utc_with_out_of_bounds_fields_never_reaches_the_host
+        PASS [   0.092s] ( 37/445) pandora-app dispatch::tests::non_finite_numbers_are_ignored
+        PASS [   0.078s] ( 38/445) pandora-app dispatch::tests::submit_now_reaches_the_host
+        PASS [   0.078s] ( 39/445) pandora-app dispatch::tests::utc_dates_are_parsed_strictly
+        PASS [   0.079s] ( 40/445) pandora-app dispatch::tests::view_commands_change_the_state_without_touching_the_host
+        PASS [   0.079s] ( 41/445) pandora-app dispatch::tests::warp_pause_and_quit_reach_the_host_and_the_state
+        PASS [   0.078s] ( 42/445) pandora-app driver::tests::module_placeholder
+        PASS [   0.078s] ( 43/445) pandora-app file_dialog::tests::a_pending_dialog_reports_its_answer_once_ready
+        PASS [   0.078s] ( 44/445) pandora-app messages::tests::every_render_key_exists_in_both_languages
+        PASS [   0.077s] ( 45/445) pandora-app messages::tests::no_adapter_message_has_both_languages_and_the_reason
+        PASS [   0.094s] ( 46/445) pandora-app file_dialog::tests::c4_save_paths_get_the_suffix_of_their_kind
+        PASS [   0.094s] ( 47/445) pandora-app file_dialog::tests::c3_data_and_assets_are_protected_under_the_root_only
+        PASS [   0.094s] ( 48/445) pandora-app messages::tests::unknown_keys_do_not_panic
+        PASS [   0.094s] ( 49/445) pandora-app metrics::tests::a_frame_is_stale_when_it_does_not_show_the_wanted_instant
+        PASS [   0.078s] ( 50/445) pandora-app metrics::tests::active_plus_wait_never_exceeds_the_frame
+        PASS [   0.078s] ( 51/445) pandora-app metrics::tests::refresh_rate_converts_millihertz_and_rejects_unknown
+        PASS [   0.094s] ( 52/445) pandora-app metrics::tests::every_row_has_as_many_fields_as_the_header
+        PASS [   0.078s] ( 53/445) pandora-app metrics::tests::header_has_the_columns_of_the_harness
+        PASS [   0.078s] ( 54/445) pandora-app metrics::tests::sim_stale_is_written_next_to_sim_clamped_as_zero_or_one
+        PASS [   0.078s] ( 55/445) pandora-app metrics::tests::the_commit_is_embedded
+        PASS [   0.078s] ( 56/445) pandora-app nav_input::tests::events_consumed_by_the_ui_do_not_reach_navigation_but_releases_do
+        PASS [   0.079s] ( 57/445) pandora-app nav_input::tests::focus_lost_releases_everything
+        PASS [   0.079s] ( 58/445) pandora-app nav_input::tests::keys_map_by_physical_position
+        PASS [   0.094s] ( 59/445) pandora-app nav_input::tests::left_drag_accumulates_drag_px
+        PASS [   0.078s] ( 60/445) pandora-app nav_input::tests::right_or_middle_drag_accumulates_pan_px
+        PASS [   0.079s] ( 61/445) pandora-app orientation::tests::bodies_without_elements_stay_unrotated
+        PASS [   0.095s] ( 62/445) pandora-app nav_input::tests::short_left_click_becomes_click_px_and_a_drag_does_not
+        PASS [   0.095s] ( 63/445) pandora-app nav_input::tests::take_frame_resets_deltas_and_keeps_held_keys
+        PASS [   0.081s] ( 64/445) pandora-app orientation::tests::earth_pole_is_icrf_z_and_rotates_once_per_sidereal_day
+        PASS [   0.096s] ( 65/445) pandora-app nav_input::tests::wheel_lines_and_pixels_become_notches
+        PASS [   0.095s] ( 66/445) pandora-app orientation::tests::ceres_and_vesta_follow_the_iau_2015_elements
+        PASS [   0.097s] ( 67/445) pandora-app orientation::tests::local_y_axis_maps_to_the_pole
+        PASS [   0.079s] ( 68/445) pandora-app paths::tests::portable_form_uses_the_executable_directory
+        PASS [   0.112s] ( 69/445) pandora-app paths::tests::cargo_run_form_climbs_at_most_four_levels
+        PASS [   0.096s] ( 70/445) pandora-app paths::tests::explicit_root_wins_and_must_be_valid
+        PASS [   0.080s] ( 71/445) pandora-app paths::tests::user_dir_falls_back_to_local_app_data
+        PASS [   0.079s] ( 72/445) pandora-app phase_log::tests::a_snapshot_line_names_phase_frame_and_render_stage
+        PASS [   0.096s] ( 73/445) pandora-app paths::tests::user_dir_is_created_next_to_the_executable
+        PASS [   0.095s] ( 74/445) pandora-app phase_log::tests::the_journal_survives_without_a_flush
+        PASS [   0.095s] ( 75/445) pandora-app phase_log::tests::the_watchdog_path_never_blocks_on_held_locks
+        PASS [   0.093s] ( 76/445) pandora-app png::tests::crc_and_adler_match_known_values
+        PASS [   0.093s] ( 77/445) pandora-app png::tests::large_images_use_several_stored_blocks
+        PASS [   0.093s] ( 78/445) pandora-app png::tests::inconsistent_sizes_are_rejected
+        PASS [   0.092s] ( 79/445) pandora-app png::tests::png_has_signature_and_the_expected_chunks
+        PASS [   0.079s] ( 80/445) pandora-app product::tests::a_report_becomes_an_info_banner_titled_by_the_report_and_carrying_it
+        PASS [   0.077s] ( 81/445) pandora-app product::tests::notice_view_keeps_the_event_id
+        PASS [   0.077s] ( 82/445) pandora-app product::tests::keyed_host_notices_keep_their_key_and_arguments_with_the_right_severity
+        PASS [   0.077s] ( 83/445) pandora-app product::tests::progress_and_event_applied_reach_the_ui
+        PASS [   0.093s] ( 84/445) pandora-app product::tests::notices_without_a_key_to_show_are_not_converted
+        PASS [   0.092s] ( 85/445) pandora-app product::tests::the_sample_fallback_becomes_a_warning_banner_with_the_missing_path
+        PASS [   0.077s] ( 86/445) pandora-app product_camera::tests::a_request_received_during_the_provisional_view_is_kept
+        PASS [   0.077s] ( 87/445) pandora-app product_camera::tests::c6_without_a_view_the_camera_is_untouched_and_a_lost_target_gives_free_mode
+        PASS [   0.092s] ( 88/445) pandora-app product_camera::tests::c1_a_restored_camera_keeps_the_saved_pose_after_the_first_frame
+        PASS [   0.092s] ( 89/445) pandora-app product_camera::tests::enlarged_mode_scales_the_target_radii_but_not_the_d39_floor
+        PASS [   0.092s] ( 90/445) pandora-app product_camera::tests::camera_mode_shown_follows_the_rig
+        PASS [   0.077s] ( 91/445) pandora-app product_camera::tests::initial_rig_needs_a_usable_earth_radius
+        PASS [   0.077s] ( 92/445) pandora-app product_camera::tests::nav_targets_mark_the_star_as_light_source_and_apply_d39
+        PASS [   0.092s] ( 93/445) pandora-app product_camera::tests::initial_rig_orbits_earth_from_the_day_side
+        PASS [   0.077s] ( 94/445) pandora-app product_camera::tests::only_the_first_star_is_the_light_source
+        PASS [   0.077s] ( 95/445) pandora-app product_camera::tests::the_altitude_written_is_the_last_finite_one_and_zero_before_any
+        PASS [   0.077s] ( 96/445) pandora-app product_events::tests::limits_and_presets_are_filled_on_the_first_refresh_and_kept
+        PASS [   0.092s] ( 97/445) pandora-app product_camera::tests::the_saved_view_carries_the_pose_and_the_orbited_target
+        PASS [   0.076s] ( 98/445) pandora-app product_events::tests::tdb_of_text_follows_the_jump_rules
+        PASS [   0.092s] ( 99/445) pandora-app product_events::tests::every_event_notice_forces_a_read_and_other_notices_do_not
+        PASS [   0.091s] (100/445) pandora-app product_events::tests::the_cursor_and_skip_reasons_reach_the_ui_view_with_their_arguments
+        PASS [   0.076s] (101/445) pandora-app product_events::tests::the_events_view_is_read_at_most_four_times_per_second_and_after_event_notices
+        PASS [   0.092s] (102/445) pandora-app product_events::tests::the_history_bound_reaches_the_statuses_even_between_two_reads
+        PASS [   0.092s] (103/445) pandora-app product_events::tests::the_default_cache_is_an_empty_journal
+        PASS [   0.092s] (104/445) pandora-app product_file::tests::a_world_replacing_notice_is_an_import_or_a_loaded_game
+        PASS [   0.092s] (105/445) pandora-app product_file::tests::an_open_dialog_stays_open_until_answered
+        PASS [   0.092s] (106/445) pandora-app product_file::tests::a_cancelled_dialog_returns_to_idle_without_order_or_notice
+        PASS [   0.076s] (107/445) pandora-app product_file::tests::c4_saves_get_the_suffix_and_start_with_the_view
+        PASS [   0.091s] (108/445) pandora-app product_file::tests::c3_saving_under_data_or_assets_is_refused_locally
+        PASS [   0.077s] (109/445) pandora-app product_file::tests::commands_choose_their_dialog_and_proposed_name
+        PASS [   0.093s] (110/445) pandora-app product_file::tests::c5_no_second_dialog_or_demo_while_busy
+        PASS [   0.093s] (111/445) pandora-app product_file::tests::counters_never_depend_on_the_bandeau
+        PASS [   0.078s] (112/445) pandora-app product_file::tests::e8_a_normalised_name_that_exists_asks_before_replacing
+        PASS [   0.093s] (113/445) pandora-app product_file::tests::every_dialog_text_is_a_registered_key
+        PASS [   0.078s] (114/445) pandora-app product_file::tests::file_notices_become_info_and_warnings
+        PASS [   0.076s] (115/445) pandora-app product_file::tests::other_notices_give_no_file_notice
+        PASS [   0.092s] (116/445) pandora-app product_file::tests::open_dialogs_send_the_chosen_file_as_is_and_the_flow_works
+        PASS [   0.077s] (117/445) pandora-app product_file::tests::the_last_folder_of_each_kind_is_remembered
+        PASS [   0.092s] (118/445) pandora-app product_file::tests::the_flow_is_busy_from_the_dialog_to_the_final_notice
+        PASS [   0.092s] (119/445) pandora-app product_file::tests::the_demo_game_lives_under_data_saves
+        PASS [   0.091s] (120/445) pandora-app product_file::tests::the_scenario_config_matches_the_cli_limits
+        PASS [   0.076s] (121/445) pandora-app product_ui::tests::ef07_the_displayed_date_equals_the_jumped_date
+        PASS [   0.076s] (122/445) pandora-app product_ui::tests::pick_constants_equal_the_render_marker_constants
+        PASS [   0.077s] (123/445) pandora-app product_ui::tests::progress_reaches_the_ui_and_clears_at_one
+        PASS [   0.108s] (124/445) pandora-app product_ui::tests::a_busy_lock_is_retried_within_the_patience_then_given_up
+        PASS [   0.093s] (125/445) pandora-app product_ui::tests::pick_projection_matches_the_render_projection
+        PASS [   0.045s] (126/445) pandora-app::ca64_no_fake_galaxy ca64_no_procgen_or_galaxy_in_render_and_app_sources
+        PASS [   0.077s] (127/445) pandora-app shell::tests::an_unknown_or_degenerate_monitor_uses_the_fallback_size
+        PASS [   0.077s] (128/445) pandora-app shell::tests::a_driver_run_never_opens_a_modal_dialog
+        PASS [   0.091s] (129/445) pandora-app product_ui::tests::the_selected_state_survives_one_locked_frame
+        PASS [   0.077s] (130/445) pandora-app shell::tests::missing_data_shows_the_dialog_before_probing_the_adapter
+        PASS [   0.042s] (131/445) pandora-app::d93_sim_stale the_product_reading_of_the_host_sets_sim_stale_and_the_csv_column
+        PASS [   0.078s] (132/445) pandora-app shell::tests::the_product_window_keeps_its_bottom_visible_at_every_scale
+        PASS [   0.092s] (133/445) pandora-app shell::tests::ca66_no_compatible_adapter_shows_the_dialog_and_exits_cleanly
+        PASS [   0.093s] (134/445) pandora-app shell::tests::run_json_reports_the_present_mode_fallback_only_when_it_differs
+        PASS [   3.657s] (135/445) pandora-app::ca64_no_fake_galaxy ca64_product_world_has_no_generated_object
+        PASS [   8.525s] (136/445) pandora-app::host_state_exact at_one_second_per_second_the_selected_state_is_exact
+        PASS [   0.020s] (137/445) pandora-app::u3_contract ui_kinds_equal_content_kinds
+        PASS [   0.022s] (138/445) pandora-app::u3_contract event_limits_equal_content_bounds
+        PASS [   0.030s] (139/445) pandora-app::u3_contract presets_come_from_documented_values
+        PASS [   0.034s] (140/445) pandora-app::r3_sky render_and_data_agree_on_the_catalogue_epoch
+        PASS [   0.063s] (141/445) pandora-app::u3_contract u3_every_form_payload_is_accepted_by_content
+        PASS [   0.064s] (142/445) pandora-app::u3_contract every_registered_kind_has_a_label_in_both_languages
+        PASS [   0.082s] (143/445) pandora-app::u3_contract u3_the_content_check_refuses_a_bad_payload
+        PASS [   0.294s] (144/445) pandora-app::r3_sky sky_prefix_cut_keeps_the_brightest
+        PASS [   0.331s] (145/445) pandora-app::r3_sky sky_maps_every_record_once_with_epoch_direction_and_pm
+        PASS [   0.379s] (146/445) pandora-app::r3_sky sky_install_fails_cleanly_on_missing_or_corrupt_catalogue
+        PASS [   4.387s] (147/445) pandora-app::u3_host_events a_created_body_appears_in_the_journal_and_can_be_cancelled
+        PASS [   4.593s] (148/445) pandora-app::u3_host_events ef19_the_out_of_domain_warning_reaches_the_ui_within_one_second
+        PASS [   0.034s] (149/445) pandora-app::u3f_report_render ca44_a_real_impact_report_renders_every_item_in_both_languages
+        PASS [   4.984s] (150/445) pandora-app::u3g_meteor_moon u3g_meteor_on_the_moon_from_the_form_to_the_report
+        PASS [  35.052s] (151/445) pandora-app::u4_demo u4_demo_plays_without_intervention
+        PASS [   0.064s] (152/445) pandora-app::bin/pandora tests::str_and_string_payloads_are_shown_with_their_location
+        PASS [   0.091s] (153/445) pandora-app::bin/pandora tests::unknown_payloads_and_locations_have_a_fallback
+        PASS [   0.125s] (154/445) pandora-render atmosphere::tests::a_degenerate_radius_never_gives_a_non_finite_or_null_scale
+        PASS [   0.141s] (155/445) pandora-render assets::tests::module_placeholder
+        PASS [   0.141s] (156/445) pandora-render atmosphere::reference::tests::the_reference_gives_a_blue_sky_brighter_near_the_sun_and_black_without_atmosphere_on_the_path
+        PASS [   0.157s] (157/445) pandora-render atmosphere::reference::tests::mie_and_rayleigh_samplers_follow_their_phase_functions
+        PASS [   0.109s] (158/445) pandora-render atmosphere::tests::the_atmosphere_shaders_are_valid_wgsl
+        PASS [   0.083s] (159/445) pandora-render atmosphere::tests::the_earth_is_the_only_atmosphere_and_has_a_100_km_shell
+        PASS [   0.081s] (160/445) pandora-render atmosphere::tests::the_shell_ground_follows_the_drawn_radius_below_and_above_nominal
+        PASS [   0.079s] (161/445) pandora-render depth::tests::reverse_z_conventions
+        PASS [   0.079s] (162/445) pandora-render atmosphere::tests::the_uniform_mirrors_the_wgsl_struct
+        PASS [   0.079s] (163/445) pandora-render depth::tests::reverse_z_maps_near_to_one_and_infinity_to_zero
+        PASS [   0.078s] (164/445) pandora-render device::feature_tests::bc_textures_are_required
+        PASS [   0.093s] (165/445) pandora-render depth::tests::view_matrix_sends_the_forward_direction_to_minus_z
+        PASS [   0.076s] (166/445) pandora-render device::feature_tests::the_hdr_target_is_rgba32float_and_needs_float32_blendable
+        PASS [   0.076s] (167/445) pandora-render device::feature_tests::the_refusal_names_every_missing_feature
+        PASS [   0.076s] (168/445) pandora-render device::tests::a_sleeping_display_never_kills_the_application_it_only_reconfigures_and_keeps_going
+        PASS [   0.091s] (169/445) pandora-render device::feature_tests::the_refusal_for_missing_float32_blending_says_what_to_do
+        PASS [   0.076s] (170/445) pandora-render device::tests::a_stall_is_declared_only_after_the_limit_of_continuous_timeouts
+        PASS [   0.076s] (171/445) pandora-render device::tests::any_outcome_other_than_a_timeout_breaks_the_series
+        PASS [   0.359s] (172/445) pandora-render atmosphere::reference::tests::the_standard_error_shrinks_as_one_over_the_square_root_of_the_paths
+        PASS [   0.077s] (173/445) pandora-render device::tests::every_error_has_a_key_and_its_arguments
+        PASS [   0.077s] (174/445) pandora-render device::tests::forced_absence_of_adapter_is_a_typed_error
+        PASS [   0.076s] (175/445) pandora-render device::tests::requested_present_mode_is_kept_when_offered
+        PASS [   0.077s] (176/445) pandora-render device::tests::present_mode_names_match_the_cli
+        PASS [   0.076s] (177/445) pandora-render device::tests::timeout_then_a_minimised_window_for_30_s_then_timeout_declares_nothing
+        PASS [   0.076s] (178/445) pandora-render device::tests::unavailable_present_mode_falls_back_to_fifo_with_a_reason
+        PASS [   0.077s] (179/445) pandora-render frame::tests::the_enlarged_scale_keeps_the_earth_and_the_moon_apart
+        PASS [   0.093s] (180/445) pandora-render frame::tests::the_displayed_radius_never_swallows_the_camera
+        PASS [   0.078s] (181/445) pandora-render frame_graph::tests::an_overlay_with_nothing_to_draw_gets_no_barrier
+        PASS [   0.079s] (182/445) pandora-render frame_graph::tests::no_galaxy_slot
+        PASS [   0.079s] (183/445) pandora-render frame_graph::tests::the_barrier_before_overlay_is_emitted_at_the_end_of_the_previous_recording_pass
+        PASS [   0.079s] (184/445) pandora-render frame_graph::tests::ui_is_the_last_slot
+        PASS [   0.079s] (185/445) pandora-render geometry::tests::instance_struct_matches_the_shader_layout
+        PASS [   0.078s] (186/445) pandora-render geometry::tests::meshes_are_consistent
+        PASS [   0.077s] (187/445) pandora-render geometry::tests::test_materials_roundtrip
+        PASS [   0.078s] (188/445) pandora-render hal_trap::tests::embedded_spirv_has_the_magic_number
+        PASS [   0.094s] (189/445) pandora-render geometry::tests::unknown_materials_are_grey_spheres
+        PASS [   0.093s] (190/445) pandora-render hal_trap::tests::expected_values_follow_the_kernel_formula
+        PASS [   0.078s] (191/445) pandora-render markers::tests::a_marker_behind_a_nearer_disc_is_hidden_and_one_in_front_or_beside_is_not
+        PASS [   0.078s] (192/445) pandora-render markers::tests::a_marker_never_hides_behind_its_own_body_and_the_scale_is_the_displayed_one
+        PASS [   0.078s] (193/445) pandora-render markers::tests::a_moon_inside_the_enlarged_sphere_of_its_planet_is_not_hidden
+        PASS [   0.078s] (194/445) pandora-render markers::tests::apparent_diameter_matches_the_pinhole_formula
+        PASS [   0.077s] (195/445) pandora-render markers::tests::instance_is_16_bytes
+        PASS [   0.077s] (196/445) pandora-render markers::tests::occlusion_stays_exact_at_1e5_au
+        PASS [   0.093s] (197/445) pandora-render markers::tests::ef11_the_marker_threshold_is_two_pixels
+        PASS [   0.078s] (198/445) pandora-render markers::tests::projection_follows_screen_axes
+        PASS [   0.093s] (199/445) pandora-render markers::tests::picking_takes_the_nearest_marker_within_the_radius
+        PASS [   0.077s] (200/445) pandora-render markers::tests::the_boresight_projects_to_the_image_centre
+        PASS [   0.077s] (201/445) pandora-render markers::tests::the_markers_shader_is_valid_wgsl
+        PASS [   0.077s] (202/445) pandora-render pass::tests::camera_input_looks_down_minus_z_in_view_space
+        PASS [   0.078s] (203/445) pandora-render pass::tests::noop_pass_keeps_its_name
+        PASS [   0.078s] (204/445) pandora-render pass::tests::the_camera_carries_the_users_exposure_bias_to_the_passes
+        PASS [   0.077s] (205/445) pandora-render photometry::tests::a_sunlit_white_lambertian_surface_at_one_au_is_about_4e4_cd_per_m2
+        PASS [   0.077s] (206/445) pandora-render photometry::tests::the_exposure_maps_the_metered_luminance_to_middle_grey_and_obeys_the_bias
+        PASS [   0.092s] (207/445) pandora-render photometry::tests::the_effective_bias_adds_camera_and_manual_settings_and_is_bounded
+        PASS [   0.077s] (208/445) pandora-render photometry::tests::the_limb_darkening_is_one_at_the_centre_and_a0_at_the_edge
+        PASS [   0.076s] (209/445) pandora-render photometry::tests::the_parsec_matches_the_iau_value
+        PASS [   0.076s] (210/445) pandora-render photometry::tests::the_sun_at_one_au_is_minus_26_76_and_130_klux
+        PASS [   0.091s] (211/445) pandora-render photometry::tests::the_sun_disc_luminance_is_a_few_1e9_cd_per_m2_and_fits_in_half_float
+        PASS [   0.077s] (212/445) pandora-render photometry::tests::the_sun_is_resolved_exactly_from_2_px_and_the_choice_does_not_depend_on_the_float_width
+        PASS [   0.077s] (213/445) pandora-render photometry::tests::the_sun_to_sirius_flux_ratio_at_one_au_is_the_value_of_constantes_md
+        PASS [   0.078s] (214/445) pandora-render planet::footprint::tests::bodies_behind_outside_or_smaller_than_a_pixel_have_no_footprint
+        PASS [   0.093s] (215/445) pandora-render planet::footprint::tests::a_camera_inside_the_sphere_or_a_sphere_crossing_the_camera_plane_is_conservative
+        PASS [   0.088s] (216/445) pandora-render planet::footprint::tests::extreme_distances_do_not_overflow
+        PASS [   0.081s] (217/445) pandora-render planet::footprint::tests::ndc_corners_are_pixel_aligned
+        PASS [   0.251s] (218/445) pandora-render planet::footprint::tests::the_footprint_contains_every_covered_pixel_and_is_tight_on_a_grid_of_poses
+        PASS [   1.466s] (219/445) pandora-render planet::gpu_tests::a_sphere_cut_by_the_screen_edge_matches
+        PASS [   1.498s] (220/445) pandora-render planet::gpu_tests::a_centred_sphere_matches_the_r0_pass
+        PASS [   1.434s] (221/445) pandora-render planet::gpu_tests::a_tilted_camera_away_from_the_origin_lights_and_places_spheres_like_the_r0_pass
+        PASS [   1.278s] (222/445) pandora-render planet::gpu_tests::an_earth_sized_body_at_1e7_m_altitude_matches
+        PASS [   1.859s] (223/445) pandora-render planet::gpu_tests::a_frame_above_the_cull_limit_draws_every_mesh_and_still_matches
+        PASS [   1.846s] (224/445) pandora-render planet::gpu_tests::a_radius_scale_other_than_one_enlarges_spheres_but_not_cubes_like_the_r0_pass
+        PASS [   1.827s] (225/445) pandora-render planet::gpu_tests::a_sphere_larger_than_the_screen_and_a_camera_inside_one_match
+        PASS [   0.589s] (226/445) pandora-render planet::gpu_tests::each_visible_sphere_gets_its_own_scissor_rectangle
+        PASS [   0.606s] (227/445) pandora-render planet::gpu_tests::bodies_without_any_covered_pixel_record_no_render_pass
+        PASS [   0.076s] (228/445) pandora-render planet::guard_tests::the_ground_attenuation_state_is_explicit_for_every_case
+        PASS [   0.719s] (229/445) pandora-render planet::gpu_tests::no_render_pass_is_opened_when_no_body_covers_a_pixel_and_one_is_when_a_body_does
+        PASS [   0.695s] (230/445) pandora-render planet::gpu_tests::overlapping_spheres_keep_their_depth_order
+        PASS [   0.662s] (231/445) pandora-render planet::guard_tests::an_atmosphere_body_drawn_without_a_ground_table_is_counted_and_never_silent
+        PASS [   0.674s] (232/445) pandora-render planet::gpu_tests::spheres_and_cubes_share_one_pass_with_correct_depth
+        PASS [   0.695s] (233/445) pandora-render planet::gpu_tests::the_mesh_scratch_is_reused_between_frames_without_stale_cubes
+        PASS [   0.594s] (234/445) pandora-render planet::r1_gpu_tests::a_camera_inside_the_enlarged_sphere_still_sees_the_body
+        PASS [   0.091s] (235/445) pandora-render planet::r1_gpu_tests::generated_textures_in_assets_load_and_upload_when_present
+        PASS [   0.688s] (236/445) pandora-render planet::r1_gpu_tests::a_ktx2_claiming_more_mip_levels_than_its_size_allows_is_refused_and_the_next_frame_is_clean
+        PASS [   0.692s] (237/445) pandora-render planet::r1_gpu_tests::a_compressed_texture_whose_base_size_is_not_a_block_multiple_is_refused_cleanly
+        PASS [   0.364s] (238/445) pandora-render planet::r1_gpu_tests::a_tiled_earth_sized_layout_fits_the_reference_gpu_limits
+        PASS [   0.091s] (239/445) pandora-render planet::r1_gpu_tests::illustration_shots_when_requested
+        PASS [   0.709s] (240/445) pandora-render planet::r1_gpu_tests::a_texture_split_in_two_longitude_tiles_renders_like_the_whole_image
+        PASS [   0.706s] (241/445) pandora-render planet::r1_gpu_tests::ef12_enlarging_the_radius_keeps_the_centre_and_grows_the_disc
+        PASS [   0.607s] (242/445) pandora-render planet::r1_gpu_tests::markers_are_fixed_size_glyphs_drawn_over_nearer_surfaces_and_hidden_behind_them
+        PASS [   0.645s] (243/445) pandora-render planet::r1_gpu_tests::ktx2_files_in_the_textures_directory_are_loaded_and_bad_ones_skipped
+        PASS [   0.670s] (244/445) pandora-render planet::r1_gpu_tests::off_screen_and_behind_markers_are_skipped
+        PASS [   0.767s] (245/445) pandora-render planet::r1_gpu_tests::minified_textures_use_linear_light_mips
+        PASS [   0.602s] (246/445) pandora-render planet::r1_gpu_tests::points_and_markers_never_open_the_planets_pass
+        PASS [   0.703s] (247/445) pandora-render planet::r1_gpu_tests::rings_are_drawn_in_their_extent_and_hidden_by_the_planet
+        PASS [   0.560s] (248/445) pandora-render planet::r1_gpu_tests::rings_follow_the_enlarged_scale_and_the_body_orientation
+        PASS [   0.555s] (249/445) pandora-render planet::r1_gpu_tests::ten_thousand_points_are_one_draw_and_all_land_on_screen
+        PASS [   0.288s] (250/445) pandora-render planet::r1_gpu_tests::the_device_accepts_the_earth_texture_width_or_says_why_not
+        PASS [   0.565s] (251/445) pandora-render planet::r1_gpu_tests::test_masses_are_drawn_as_points_and_hidden_behind_planets
+        PASS [   0.586s] (252/445) pandora-render planet::r1_gpu_tests::textures_wider_than_the_device_limit_are_refused_without_panicking
+        PASS [   0.572s] (253/445) pandora-render planet::r1_gpu_tests::the_enlarged_earth_still_covers_the_screen_from_400_km
+        PASS [   0.548s] (254/445) pandora-render planet::r1_gpu_tests::the_longitude_seam_does_not_pick_a_blurry_mip
+        PASS [   0.097s] (255/445) pandora-render planet::ring_shadow::tests::the_ring_shadow_instance_is_112_bytes_like_the_wgsl_struct
+        PASS [   0.563s] (256/445) pandora-render planet::r1_gpu_tests::the_texture_is_oriented_like_a_globe_seen_from_outside
+        PASS [   0.084s] (257/445) pandora-render planet::tests::mesh_keys_are_recognised_by_prefix_only
+        PASS [   0.585s] (258/445) pandora-render planet::r1_gpu_tests::the_tile_junction_does_not_pick_a_blurry_mip
+        PASS [   0.099s] (259/445) pandora-render planet::tests::sphere_instance_is_112_bytes
+        PASS [   0.125s] (260/445) pandora-render planet::tests::the_f32_surface_normal_stays_far_below_one_earth_texel_near_the_surface
+        PASS [   0.709s] (261/445) pandora-render planet::r1_gpu_tests::untextured_materials_keep_their_flat_colour
+        PASS [   0.747s] (262/445) pandora-render planet::r1_gpu_tests::with_the_identity_orientation_the_camera_sees_longitude_minus_90
+        PASS [   0.424s] (263/445) pandora-render planet::tests::the_sphere_shader_is_valid_wgsl
+        PASS [   0.456s] (264/445) pandora-render planet::texture::tests::a_uniform_image_keeps_its_colour_in_every_mip
+        PASS [   0.477s] (265/445) pandora-render planet::texture::tests::a_full_mip_chain_ends_at_one_texel
+        PASS [   0.472s] (266/445) pandora-render planet::texture::tests::block_formats_size_their_levels_per_block
+        PASS [   0.424s] (267/445) pandora-render planet::texture::tests::garbage_is_not_a_ktx2_file
+        PASS [   0.368s] (268/445) pandora-render planet::texture::tests::generated_chains_have_the_expected_lengths
+        PASS [   0.225s] (269/445) pandora-render planet::texture::tests::ktx2_formats_map_to_wgpu_formats
+        PASS [   0.295s] (270/445) pandora-render planet::texture::tests::hostile_dimensions_are_refused_without_overflow
+        PASS [   0.177s] (271/445) pandora-render planet::texture::tests::srgb_mips_average_in_linear_light
+        PASS [   0.244s] (272/445) pandora-render planet::texture::tests::layered_images_store_their_layers_one_after_the_other
+        PASS [   0.137s] (273/445) pandora-render planet::texture::tests::the_earth_texture_with_mips_is_about_311_megabytes_in_bc7
+        PASS [   0.123s] (274/445) pandora-render planet::texture::tests::wrong_lengths_and_empty_images_are_rejected
+        PASS [   0.113s] (275/445) pandora-render points::tests::points_behind_the_camera_are_dropped
+        PASS [   0.132s] (276/445) pandora-render planet::view::tests::the_uniform_is_32_bytes
+        PASS [   0.102s] (277/445) pandora-render points::tests::view_space_is_relative_to_the_camera_and_rotated
+        PASS [   0.113s] (278/445) pandora-render points::tests::the_points_shader_is_valid_wgsl
+        PASS [   0.133s] (279/445) pandora-render points::tests::instance_is_16_bytes
+        PASS [   0.100s] (280/445) pandora-render profiling::tests::opening_a_zone_without_a_client_is_harmless
+        PASS [   0.091s] (281/445) pandora-render rings::shadow::tests::the_plane_hit_radius_is_exact_for_a_known_geometry
+        PASS [   0.140s] (282/445) pandora-render profiling::tests::the_three_zones_have_the_names_of_the_spec
+        PASS [   0.101s] (283/445) pandora-render rings::tests::the_rings_shader_is_valid_wgsl
+        PASS [   0.148s] (284/445) pandora-render rings::tests::instance_is_160_bytes
+        PASS [   0.117s] (285/445) pandora-render rings::tests::the_saturn_strip_maps_the_nssdc_ring_edges_within_one_edge_detection_error
+        PASS [   0.150s] (286/445) pandora-render shadows::disc::tests::full_light_and_full_shadow_are_exact
+        PASS [   0.149s] (287/445) pandora-render shadows::disc::tests::gauss_legendre_integrates_polynomials_exactly_and_matches_known_nodes
+        PASS [   0.142s] (288/445) pandora-render shadows::disc::tests::several_occluders_add_their_hidden_flux_and_a_point_inside_one_is_dark
+        PASS [   0.097s] (289/445) pandora-render shadows::disc::tests::six_nodes_are_converged_to_ten_millionths_of_the_flux
+        PASS [   0.143s] (290/445) pandora-render shadows::disc::tests::the_central_annular_eclipse_matches_the_closed_form
+        PASS [   0.158s] (291/445) pandora-render shadows::disc::tests::the_total_flux_matches_the_documented_mean_intensity
+        PASS [   0.103s] (292/445) pandora-render shadows::ellipsoid::chord_tests::the_exact_radial_reference_is_consistent
+        PASS [   0.165s] (293/445) pandora-render shadows::ellipsoid::chord_tests::the_polar_reference_agrees_with_the_exact_circle
+        PASS [   0.355s] (294/445) pandora-render shadows::disc::tests::the_planar_reduction_matches_exact_3d_rays_for_the_earth_moon_geometry
+        PASS [   0.145s] (295/445) pandora-render shadows::ellipsoid::chord_tests::tol_70_a_small_inclined_silhouette_near_full_light_from_the_review
+        PASS [   0.118s] (296/445) pandora-render shadows::ellipsoid::tests::full_light_and_full_shadow_are_exact
+        PASS [   1.186s] (297/445) pandora-render rings::shadow::tests::the_forty_eight_ray_model_matches_the_disc_quadrature_on_the_globe
+        PASS [   1.322s] (298/445) pandora-render rings::shadow::tests::the_forty_eight_ray_model_stays_within_a_few_percent_inside_the_ring_edge_penumbra
+        PASS [   5.097s] (299/445) pandora-render planet::guard_tests::atmospheres_beyond_max_draws_are_counted_and_never_silent
+        PASS [   8.443s] (300/445) pandora-app::u4_file_host a_refused_load_or_import_leaves_everything_intact
+        PASS [   8.482s] (301/445) pandora-app::u4_file_host the_history_bound_reaches_the_ui
+        PASS [   0.776s] (302/445) pandora-render shadows::ellipsoid_gpu_tests::ca120_tol_70_b_the_gpu_ellipsoid_shadow_matches_the_cpu_model_at_the_five_points
+        PASS [   0.371s] (303/445) pandora-render shadows::ellipsoid_gpu_tests::tol_70_b_sweep_of_ring_plane_and_annular_configurations
+        PASS [   0.329s] (304/445) pandora-render shadows::ellipsoid_gpu_tests::tol_77_c_ring_points_in_saturns_shadow_are_classified_like_the_f64_ray_test_outside_a_10_km_band
+        PASS [   0.366s] (305/445) pandora-render shadows::gpu_tests::the_gpu_reads_the_shadow_set_layout_and_adds_hidden_fractions
+        PASS [   0.367s] (306/445) pandora-render shadows::gpu_tests::the_gpu_shadow_function_stays_within_tol_70_b_over_a_dense_sweep
+        PASS [   2.955s] (307/445) pandora-render shadows::disc::tests::the_model_matches_the_4096_by_4096_polar_quadrature_at_the_tol_70_points
+        PASS [   0.345s] (308/445) pandora-render shadows::ring_gpu_tests::tol_77_a_transmission_matches_the_formula
+        PASS [   0.413s] (309/445) pandora-render shadows::ring_gpu_tests::tol_77_b_ring_plane_intersection_radius_matches_to_one_kilometre
+        PASS [   0.103s] (310/445) pandora-render shadows::ring_gpu_tests::tol_77_d_and_e_with_the_delivered_strip
+        PASS [   0.115s] (311/445) pandora-render shadows::tests::an_occluder_whose_penumbra_cannot_reach_the_receiver_is_not_kept
+        PASS [   0.101s] (312/445) pandora-render shadows::tests::d116_the_enlarged_display_mode_has_no_shadow_at_all
+        PASS [   0.092s] (313/445) pandora-render shadows::tests::penumbra_reach_follows_the_outer_cone
+        PASS [   0.091s] (314/445) pandora-render shadows::tests::the_cpu_fraction_of_a_set_matches_the_disc_model_for_the_moon_in_the_umbra_and_penumbra
+        PASS [   3.172s] (315/445) pandora-render shadows::ellipsoid::tests::tol_70_a_annular_eclipse_behind_the_ellipsoid_matches_the_ray_quadrature
+        PASS [   0.435s] (316/445) pandora-render shadows::ring_gpu_tests::tol_77_d_the_gpu_ring_shadow_factor_matches_the_cpu_model_on_the_globe
+        PASS [   0.076s] (317/445) pandora-render shadows::tests::the_earth_in_the_moons_shadow_gets_a_plain_occluder_without_refraction
+        PASS [   0.076s] (318/445) pandora-render shadows::tests::the_plan_filter_agrees_with_the_reference_penumbra_test
+        PASS [   0.090s] (319/445) pandora-render shadows::tests::the_moon_in_the_earth_shadow_gets_an_enlarged_refracting_occluder
+        PASS [   0.078s] (320/445) pandora-render shadows::tests::the_shadow_set_is_240_bytes_like_the_wgsl_struct
+        PASS [   0.093s] (321/445) pandora-render shadows::tests::the_sphere_shader_constants_are_the_rust_constants
+        PASS [   0.093s] (322/445) pandora-render shadows::tests::the_shadow_wgsl_is_valid_and_its_nodes_are_the_gauss_legendre_nodes
+        PASS [   0.077s] (323/445) pandora-render shadows::tests::the_sun_and_test_keys_never_take_part
+        PASS [   0.076s] (324/445) pandora-render shadows::tests::there_is_no_global_body_cap_and_the_eclipse_survives_a_thousand_bodies
+        PASS [   0.092s] (325/445) pandora-render shadows::tests::too_many_occluders_are_counted_and_the_closest_to_the_axis_are_kept
+        PASS [   0.078s] (326/445) pandora-render shadows::umbra::tests::edlen_gives_the_usual_refractivity_at_550_nm
+        PASS [   0.077s] (327/445) pandora-render shadows::umbra::tests::the_closed_form_deflection_matches_numerical_ray_integration
+        PASS [   0.076s] (328/445) pandora-render shadows::umbra::tests::the_ground_grazing_ray_is_deflected_by_about_one_degree
+        PASS [   1.730s] (329/445) pandora-render shadows::gpu_tests::the_gpu_shadow_function_matches_the_cpu_model_at_the_tol_70_points
+        PASS [   0.078s] (330/445) pandora-render shadows::umbra::tests::the_lunar_umbra_radius_matches_the_danjon_shadow_of_the_nasa_table
+        PASS [   0.186s] (331/445) pandora-render shadows::umbra::tests::the_copper_profile_is_red_then_green_then_blue_and_bounded
+        PASS [   0.094s] (332/445) pandora-render shadows::umbra::tests::the_optical_depth_of_a_grazing_path_decreases_with_altitude_and_reddens
+        PASS [   0.094s] (333/445) pandora-render shape::tests::a_sphere_or_an_invalid_shape_has_no_shape
+        PASS [   0.101s] (334/445) pandora-render shadows::umbra::tests::the_solar_disc_integral_is_normalised_to_the_unobstructed_irradiance
+        PASS [   0.106s] (335/445) pandora-render shape::tests::an_edited_radius_scales_both_axes_by_k_like_the_collision_shape
+        PASS [   0.099s] (336/445) pandora-render shape::tests::the_pck_radii_are_exact_at_the_reference_radius
+        PASS [   0.092s] (337/445) pandora-render stars::color::tests::planck_locus_bounds
+        PASS [   0.092s] (338/445) pandora-render stars::color::tests::blackbody_5772_k_is_the_sun_tint
+        PASS [   0.339s] (339/445) pandora-render shadows::umbra::tests::the_render_table_reproduces_the_solver
+        PASS [   0.426s] (340/445) pandora-render shadows::umbra::tests::the_refracted_flux_is_conserved_in_the_moon_plane
+        PASS [   0.092s] (341/445) pandora-render stars::color::tests::star_colour_keeps_luminance
+        PASS [   0.092s] (342/445) pandora-render stars::propagation::tests::gpu_proper_motion_matches_cpu_reference_1976_2076
+        PASS [   0.092s] (343/445) pandora-render stars::propagation::tests::parallax_moves_the_nearest_star_by_the_geometric_angle
+        PASS [   0.080s] (344/445) pandora-render stars::tests::gpu_structures_have_the_layout_the_shader_expects
+        PASS [   0.078s] (345/445) pandora-render submit::stage::tests::every_stage_round_trips_through_the_atomic
+        PASS [   0.093s] (346/445) pandora-render submit::stage::tests::names_are_distinct
+        PASS [   0.093s] (347/445) pandora-render stars::tests::the_stars_shader_is_valid_wgsl
+        PASS [   0.074s] (348/445) pandora-render tests::module_placeholder
+        PASS [   0.075s] (349/445) pandora-render timestamps::tests::decode_converts_ticks_to_milliseconds
+        PASS [   0.076s] (350/445) pandora-render timestamps::tests::query_layout_is_contiguous
+        PASS [   3.034s] (351/445) pandora-render shadows::ellipsoid_gpu_tests::tol_70_b_dense_sweep_of_the_chord_path_moon_in_the_penumbra_of_the_earth
+        PASS [   0.076s] (352/445) pandora-render tonemap::tests::the_bloom_chain_halves_each_level_down_to_one_texel
+        PASS [   0.092s] (353/445) pandora-render tonemap::tests::gpu_structures_have_the_layout_the_shaders_expect
+        PASS [   0.078s] (354/445) pandora-render tonemap::tests::the_exposure_bias_is_clamped_and_finite
+        PASS [   0.089s] (355/445) pandora-render validation::tests::only_wgpu_and_naga_targets_are_counted
+        PASS [   0.099s] (356/445) pandora-render tonemap::tests::the_three_shaders_are_valid_wgsl
+        PASS [   0.044s] (357/445) pandora-render::ca60_framing shot_1_is_taken_with_the_sun_between_30_and_40_degrees_above_the_horizon_under_the_camera
+        PASS [   0.017s] (358/445) pandora-render::ca60_framing shot_1_site_is_reported
+        PASS [   0.016s] (359/445) pandora-render::ca60_framing shot_2_has_the_earth_and_the_moon_in_the_field
+        PASS [   0.019s] (360/445) pandora-render::ca60_framing shot_2_shows_the_earth_at_first_quarter_phase_90_degrees
+        PASS [   0.118s] (361/445) pandora-render::b7_earth_reduced_radius the_earth_texture_stays_visible_at_0_9_and_1_1_times_the_radius
+        PASS [   0.122s] (362/445) pandora-render::ca60_image_diff metric_is_zero_on_identical_and_sees_a_local_change
+        PASS [   0.168s] (363/445) pandora-render::ca60_image_diff reference_pngs_decode_to_expected_size
+        PASS [   0.104s] (364/445) pandora-render::ca60_image_diff six_shots_match_owner_validated_references
+        PASS [   5.636s] (365/445) pandora-render shadows::ellipsoid::tests::tol_70_a_penumbra_on_the_ring_plane_matches_the_ray_quadrature
+        PASS [  13.451s] (366/445) pandora-app::u4_file_host a_file_without_a_view_keeps_the_camera
+        PASS [  13.771s] (367/445) pandora-app::u4_file_host export_then_import_scenario_restores_the_world_and_the_view
+        PASS [  14.733s] (368/445) pandora-app::u4_file_host save_game_then_load_restores_the_world_and_the_view
+        PASS [   6.744s] (369/445) pandora-render::ca62_photometry ca62_a_at_exactly_2_px_the_sun_is_drawn_once_not_by_both_passes
+        PASS [   6.921s] (370/445) pandora-render::ca62_photometry ca62_a_planets_and_stars_never_draw_the_sun_together
+        PASS [   5.698s] (371/445) pandora-render::ca62_photometry ca62_a_the_sun_is_a_resolved_disc_from_2_px_and_a_point_source_below
+        PASS [   5.889s] (372/445) pandora-render::ca62_photometry ca62_b_the_hdr_flux_ratio_sun_over_sirius_matches_the_magnitudes_at_1_103_and_105_au
+        PASS [   0.863s] (373/445) pandora-render::ca62_photometry ca62_d_the_point_sun_and_a_star_of_the_same_magnitude_give_the_same_flux
+        PASS [   5.892s] (374/445) pandora-render::ca62_photometry ca62_c_the_brightest_pixel_is_the_sun_at_1e13_m_and_1e5_au
+        PASS [   8.792s] (375/445) pandora-render::b6_atmosphere b6_tol_43_sky_from_the_ground_against_the_reference
+        PASS [   5.644s] (376/445) pandora-render::ca62_photometry ca62_c_the_point_sun_wing_is_not_cut_by_its_quad_at_the_exposure_floor
+        PASS [   0.108s] (377/445) pandora-render::e12_2b_saturn_shape the_saturn_shape_constants_are_the_data_of_the_simulation
+        PASS [   9.909s] (378/445) pandora-render::b6_atmosphere b6_tol_45_ground_through_the_atmosphere_against_the_reference
+        PASS [   6.042s] (379/445) pandora-render::e12_2b_ring_shadow a_ringed_body_without_a_table_shape_still_shadows_its_rings_as_a_sphere
+        PASS [   5.830s] (380/445) pandora-render::e12_2b_ring_shadow d116_the_enlarged_display_mode_has_no_ring_or_planet_shadow
+        PASS [   6.265s] (381/445) pandora-render::e12_2b_ring_shadow ca120_ca121_the_rendered_ring_shadow_follows_the_ellipsoid_model_across_the_penumbra
+        PASS [   6.031s] (382/445) pandora-render::e12_2b_saturn_shape ca112_tol_78_c_saturn_polar_and_equatorial_radii_match_the_reference_within_one_pixel
+        PASS [   5.878s] (383/445) pandora-render::e12_2b_saturn_shape the_texture_latitude_is_planetocentric_on_the_flattened_body
+        PASS [  19.519s] (384/445) pandora-render shadows::ellipsoid::chord_tests::tol_70_a_dense_sweep_of_the_chord_integral_against_the_exact_radial_integral
+        PASS [   0.101s] (385/445) pandora-render::e12_2c_pairs the_choice_of_occluders_does_not_depend_on_body_names
+        PASS [   8.010s] (386/445) pandora-render::ca63_star_directions ca63_twenty_brightest_within_one_pixel_from_earth
+        PASS [   1.015s] (387/445) pandora-render::e12_2c_pairs tol_70_b_d122_far_systems_uranus_neptune_pluto
+        PASS [   6.689s] (388/445) pandora-render::e12_2c_pairs ca121_earth_on_moon
+        PASS [   9.965s] (389/445) pandora-render::e12_2b_ring_shadow ca121_the_rendered_ring_shadow_on_the_globe_follows_the_model
+        PASS [  19.077s] (390/445) pandora-render::b6_atmosphere b6_tol_44_limb_from_400_km_against_the_reference
+        PASS [   0.120s] (391/445) pandora-render::e12_2c_planet_shape the_test_constants_are_the_data_of_the_simulation
+        PASS [   5.845s] (392/445) pandora-render::e12_2c_pairs ca121_moon_on_earth
+        PASS [   0.428s] (393/445) pandora-render::gpu_headless a_sphere_at_1e26_m_is_rendered_relative_to_the_camera
+        PASS [   0.419s] (394/445) pandora-render::gpu_headless a_sphere_covers_the_area_predicted_by_its_angular_size
+        PASS [   6.108s] (395/445) pandora-render::e12_2c_pairs ca121_moon_on_moon_europa_on_io
+        PASS [   5.996s] (396/445) pandora-render::e12_2c_pairs ca121_moon_on_planet_io_on_jupiter
+        PASS [   0.355s] (397/445) pandora-render::gpu_headless counter_counts_a_real_vulkan_validation_layer_error
+        PASS [   0.099s] (398/445) pandora-render::gpu_headless counter_counts_vulkan_style_log_records
+        PASS [   0.328s] (399/445) pandora-render::gpu_headless counter_counts_a_real_wgpu_validation_error
+        PASS [   0.386s] (400/445) pandora-render::gpu_headless depth_orders_spheres_and_cubes_in_both_draw_orders
+        PASS [   5.994s] (401/445) pandora-render::e12_2c_pairs ca121_planet_on_moon_jupiter_on_io
+        PASS [   0.431s] (402/445) pandora-render::gpu_headless layer_detection_is_false_without_validation_flag_effect
+        PASS [   0.381s] (403/445) pandora-render::gpu_headless startup_probe_is_received_then_removed_from_the_count
+        PASS [   0.099s] (404/445) pandora-render::hal_trap_ca29 vulkaninfo_parser_reads_sections_and_fields
+        PASS [   0.128s] (405/445) pandora-render::r2_exposure plus_one_ev_doubles_the_displayed_luminance_before_clipping
+        PASS [   0.105s] (406/445) pandora-render::r2_exposure the_displayed_pixel_value_follows_the_camera_bias_in_the_linear_range
+        PASS [   0.463s] (407/445) pandora-render::hal_trap_ca29 raw_vulkan_dispatch_is_read_back_by_wgpu
+        PASS [   6.401s] (408/445) pandora-render::e12_2c_planet_shape a_body_without_shape_is_drawn_as_a_sphere_of_its_radius
+        PASS [   0.092s] (409/445) pandora-render::r2_exposure the_sunlit_saturn_disc_is_not_burnt_and_keeps_its_ochre_hue
+        PASS [   0.088s] (410/445) pandora-render::r2_exposure the_tone_curve_keeps_the_chromaticity_of_unclipped_pixels
+        PASS [   0.665s] (411/445) pandora-render::hal_trap_ca29 raw_features_equal_vulkaninfo
+        PASS [   0.109s] (412/445) pandora-render::r2_rings the_rendered_rings_with_the_delivered_strip_reproduce_salo_french_2010_table_5_tol_46
+        PASS [   0.096s] (413/445) pandora-render::r2_rings the_ring_normalisation_constants_are_the_means_of_the_delivered_strip
+        PASS [   0.088s] (414/445) pandora-render::r2_rings the_ring_opacity_is_one_minus_exp_minus_tau_over_mu
+        PASS [   6.370s] (415/445) pandora-render::e12_2c_planet_shape ca112_tol_78_c_jupiter_after_a_radius_edit_follows_the_collision_scaling
+        PASS [   6.349s] (416/445) pandora-render::e12_2c_planet_shape ca112_tol_78_c_jupiter_in_the_enlarged_display_mode_keeps_its_flattening
+        PASS [   6.075s] (417/445) pandora-render::e12_2c_planet_shape ca112_tol_78_c_jupiter_polar_and_equatorial_radii_match_the_reference_within_one_pixel
+        PASS [   7.951s] (418/445) pandora-render::e12_2c_planet_shape ca112_tol_78_c_the_other_flattened_planets_match_the_reference_within_one_pixel
+        PASS [   6.366s] (419/445) pandora-render::gpu_headless an_abandoned_scene_leaves_no_sample_and_the_next_frames_still_measure
+        PASS [   6.390s] (420/445) pandora-render::gpu_headless frame_graph_renders_with_timestamps_and_no_validation_message
+        PASS [   0.085s] (421/445) pandora-render::shaders_valid every_wgsl_file_is_valid
+        PASS [   0.052s] (422/445) pandora-render::shaders_valid validator_accepts_a_valid_shader_and_rejects_an_invalid_one
+        PASS [   6.291s] (423/445) pandora-render::r3_stars parallax_of_a_star_at_1_3_pc_seen_from_1e5_au_matches_analytic
+        PASS [   6.919s] (424/445) pandora-render::r2_rings the_rendered_ring_if_matches_the_single_scattering_formula_on_both_faces
+        PASS [   6.842s] (425/445) pandora-render::r3_stars faint_v10_star_is_nonzero_in_hdr
+        PASS [   6.932s] (426/445) pandora-render::r3_stars illuminance_follows_camera_distance_constantes_table
+        PASS [   7.001s] (427/445) pandora-render::r3_stars off_screen_star_emits_no_fragment
+        PASS [   6.547s] (428/445) pandora-render::r3_stars proper_motion_moves_the_star_with_the_date_without_new_set_stars
+        PASS [   6.280s] (429/445) pandora-render::r3_stars small_quad_keeps_flux_within_2e_3
+        PASS [   5.771s] (430/445) pandora-render::r3_stars star_below_visibility_at_maximum_exposure_is_dropped
+        PASS [   5.785s] (431/445) pandora-render::r3_stars star_colour_reaches_the_hdr_buffer_without_changing_the_flux
+        PASS [   6.542s] (432/445) pandora-render::shadows_eclipse ca120_the_rendered_moon_in_a_partial_eclipse_matches_the_cpu_model_per_pixel
+        PASS [   6.283s] (433/445) pandora-render::shadows_eclipse ca124_the_totally_eclipsed_moon_is_lit_and_red
+        PASS [   5.895s] (434/445) pandora-render::shadows_eclipse d116_the_enlarged_display_mode_renders_exactly_like_no_shadows
+        PASS [   6.488s] (435/445) pandora-render::shadows_eclipse ca124_tol_76_rendered_irradiance_in_the_umbra_matches_the_reference_profile
+        PASS [   6.098s] (436/445) pandora-render::shadows_eclipse m1_spacing_on_the_distant_earth_view
+        PASS [   7.054s] (437/445) pandora-render::shadows_eclipse m1_spacing_on_a_ground_camera_in_the_shadow_centre_looking_at_the_horizon
+        PASS [   6.821s] (438/445) pandora-render::shadows_eclipse m1_spacing_on_a_limb_view_from_orbit_with_the_shadow_near_the_disc_edge
+        PASS [   4.893s] (439/445) pandora-render::shadows_eclipse m6_the_ground_in_the_moons_shadow_matches_the_cpu_fraction_per_pixel
+        PASS [  10.800s] (440/445) pandora-render::shadows_eclipse ca125_the_atmosphere_in_the_moons_shadow_is_darker_than_outside_it
+        PASS [   9.721s] (441/445) pandora-render::shadows_eclipse m4_multiple_scattering_error_bounds
+        PASS [  50.566s] (442/445) pandora-render shadows::ellipsoid::tests::tol_70_a_moon_in_the_penumbra_of_an_ellipsoidal_earth_matches_the_ray_quadrature
+        SLOW [> 60.000s] (───────) pandora-render shadows::ellipsoid::chord_tests::tol_70_a_ellipses_inclined_against_the_polar_quadrature
+        PASS [  92.320s] (443/445) pandora-render shadows::ellipsoid::chord_tests::tol_70_a_ellipses_inclined_against_the_polar_quadrature
+        PASS [   0.617s] (444/445) pandora-render::timestamps_alignment gpu_samples_describe_their_own_frame
+        PASS [   0.451s] (445/445) pandora-render::timestamps_alignment gpu_samples_stay_aligned_with_gaps_in_frame_indices
+────────────
+     Summary [ 162.946s] 445 tests run: 445 passed (1 slow), 18 skipped

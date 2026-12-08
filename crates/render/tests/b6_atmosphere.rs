@@ -183,6 +183,7 @@ fn evaluate(h: &mut Harness, def: &AtmosphereDef, case: &Case, albedo: f64) -> (
         radius_m: earth_r,
         orientation: DQuat::IDENTITY,
         material: MaterialKey("earth".to_owned()),
+        shape: None,
     };
     let cam = CameraView::looking_along(
         pos(case.camera_km * 1000.0),

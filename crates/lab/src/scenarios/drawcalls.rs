@@ -63,6 +63,7 @@ fn build_cubes() -> Result<Vec<BodyDraw>, String> {
                     ],
                     false,
                 ),
+                shape: None,
             });
         }
     }

@@ -32,6 +32,7 @@ fn sun_body() -> BodyDraw {
         radius_m: ph::SUN_RADIUS_M,
         orientation: glam::DQuat::IDENTITY,
         material: MaterialKey("sun".to_owned()),
+        shape: None,
     }
 }
 

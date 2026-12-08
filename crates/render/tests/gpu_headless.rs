@@ -36,6 +36,7 @@ fn body(position_m: DVec3, radius_m: f64, material: MaterialKey) -> BodyDraw {
         radius_m,
         orientation: glam::DQuat::IDENTITY,
         material,
+        shape: None,
     }
 }
 
@@ -394,6 +395,7 @@ fn a_sphere_at_1e26_m_is_rendered_relative_to_the_camera() {
         radius_m: 2.0,
         orientation: glam::DQuat::IDENTITY,
         material: test_material(MeshKind::Sphere, [255, 0, 0], true),
+        shape: None,
     };
     let image = target
         .render_and_read(&gpu, &mut renderer, &camera, &[sphere], wgpu::Color::BLACK)

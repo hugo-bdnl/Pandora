@@ -419,15 +419,14 @@ fn ring_instance(
     let axis_world = body.orientation * DVec3::Y;
     let axis = (to_view * axis_world).as_vec3();
     let light = (to_view * light_world).as_vec3();
-    // Ombre de la planète sur les anneaux : active à l'échelle réelle seulement (D116). Planète sans forme dans la table : sphère de
+    // Ombre de la planète sur les anneaux : active à l'échelle réelle seulement (D116). Planète sans forme (`BodyDraw::shape`) : sphère de
     // rayon `radius_m` (c / a = 1) ; l'ombre n'est jamais coupée pour ce motif.
     let shadow_on = shadows && f.radius_scale <= 1.0 && to_sun.length_squared() > 0.0;
     let sun_distance_m = to_sun.length();
     let sun_view = (to_view * (to_sun / sun_distance_m.max(f64::MIN_POSITIVE))).as_vec3();
-    let (equatorial_m, polar_ratio) = crate::shape::spheroid_for(&body.material.0)
-        .map_or((body.radius_m, 1.0), |s| {
-            (s.equatorial_for_radius_m(body.radius_m), s.polar_ratio())
-        });
+    let (equatorial_m, polar_ratio) = body
+        .shape
+        .map_or((body.radius_m, 1.0), |s| (s.equatorial_m, s.polar_ratio));
     let (sun, shape) = if shadow_on {
         (
             [sun_view.x, sun_view.y, sun_view.z, sun_distance_m as f32],

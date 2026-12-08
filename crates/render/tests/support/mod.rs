@@ -6,8 +6,10 @@
 pub mod eclipse;
 pub mod eclipse_scene;
 pub mod imgdiff;
+pub mod pairs;
 pub mod png_ref;
 pub mod scene;
+pub mod shadow_kernel;
 pub mod t0;
 
 use glam::DVec3;
@@ -20,6 +22,12 @@ use pandora_render::{RenderFrame, validation};
 pub fn context() -> GpuContext {
     validation::install();
     GpuContext::new(create_instance(true), None).expect("adaptateur Vulkan requis")
+}
+
+/// Forme de Saturne (lot 2c : la forme passe par `BodyDraw::shape`, plus de table dans le rendu) : pck00011 `BODY699_RADII`
+/// (60 268 / 54 364 km) et rayon des données (58 232 km, `bodies.json`) ; `radius_m` : rayon de la simulation.
+pub fn saturn_shape(radius_m: f64) -> Option<pandora_render::shape::BodyShape> {
+    pandora_render::shape::BodyShape::from_pck(60_268.0e3, 54_364.0e3, 58_232.0e3, radius_m)
 }
 
 pub fn pos(v: DVec3) -> UniversePos {

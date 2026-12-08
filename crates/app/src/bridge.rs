@@ -4,10 +4,14 @@
 //! échelle d'affichage EF-12. Les positions passent telles quelles de l'état au rendu : ni l'échelle ni les marqueurs
 //! n'en modifient une seule (EF-12 : positions bit-identiques avant et après la bascule).
 
+use std::collections::BTreeMap;
+
 use pandora_coords::{CameraView, UniversePos};
+use pandora_data::DataSet;
 use pandora_model::galactic::solar_system_origin;
-use pandora_model::{ObjectId, RenderHint};
+use pandora_model::{ObjectId, Quantity, RenderHint};
 use pandora_render::markers as render_markers;
+use pandora_render::shape::BodyShape;
 use pandora_render::{BodyDraw, ENLARGED_RADIUS_SCALE, MarkerDraw, MaterialKey};
 use pandora_ui::ScaleMode;
 use pandora_world::FrameState;
@@ -42,12 +46,82 @@ pub fn radius_scale(mode: ScaleMode) -> f64 {
     }
 }
 
-/// Traduit `state` (positions déjà hiérarchiques).
+/// Demi-axes pck00011 d'un corps aplati et rayon de référence des données (lot 2c d'E1.2).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct PckShape {
+    equatorial_m: f64,
+    polar_m: f64,
+    reference_radius_m: f64,
+}
+
+/// Formes aplaties des corps, lues dans les données (`subsystems.json`, pck00011 `BODY*_RADII`) : les MÊMES `a` et `c` et le même
+/// rayon de référence que la forme de collision de la simulation (`crates/world/src/region/nbody_aim.rs`, `planet_shapes`,
+/// `SystemDef::equatorial_polar_m` et `planet_radius_m`). Le rendu ne possède aucune table : chaque `BodyDraw` reçoit sa forme du pont.
+/// Un corps absent de la table (ou sans aplatissement, Vénus, Pluton) est une sphère.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ShapeTable {
+    by_object: BTreeMap<ObjectId, PckShape>,
+}
+
+impl ShapeTable {
+    /// Table des corps de `data` dont pck00011 donne `a != c` : planètes de `bodies` (Mars à Neptune), Terre et Mercure (`extras`).
+    pub fn from_data(data: &DataSet) -> Self {
+        let mut by_object = BTreeMap::new();
+        let Some(subs) = &data.subsystems else {
+            return Self { by_object };
+        };
+        // Rayon de référence : celui du corps massif (`SystemDef::planet_radius_m`, `nbody_aim.rs`), pour que `k = 1` à rayon inchangé.
+        let reference_of = |horizons_id: &str| {
+            data.bodies
+                .iter()
+                .find(|b| b.horizons_id == horizons_id)
+                .map(|b| (b.id, b.radius_m.value_si))
+        };
+        let mut insert = |horizons_id: &str, shape: &Option<(Quantity, Quantity)>| {
+            let (Some((equatorial, polar)), Some((id, reference_radius_m))) =
+                (shape, reference_of(horizons_id))
+            else {
+                return;
+            };
+            if equatorial.value_si != polar.value_si {
+                by_object.insert(
+                    id,
+                    PckShape {
+                        equatorial_m: equatorial.value_si,
+                        polar_m: polar.value_si,
+                        reference_radius_m,
+                    },
+                );
+            }
+        };
+        for body in &subs.bodies {
+            insert(&body.horizons_id, &body.equatorial_polar_m);
+        }
+        for extra in &subs.extras {
+            insert(&extra.horizons_id, &extra.equatorial_polar_m);
+        }
+        Self { by_object }
+    }
+
+    /// Forme dessinée de l'objet `id` au rayon courant `radius_m` de la simulation : `a k`, `c / a` (`BodyShape::from_pck`, règle de
+    /// `nbody_aim.rs`). `None` : sphère.
+    pub fn shape_of(&self, id: ObjectId, radius_m: f64) -> Option<BodyShape> {
+        let pck = self.by_object.get(&id)?;
+        BodyShape::from_pck(
+            pck.equatorial_m,
+            pck.polar_m,
+            pck.reference_radius_m,
+            radius_m,
+        )
+    }
+}
+
+/// Traduit `state` (positions déjà hiérarchiques) ; `shapes` donne la forme aplatie des corps (`ShapeTable::default()` : sphères).
 ///
 /// Sans étoile dans la frame (scènes de mesure du lab), la lumière vient de l'origine du système solaire
 /// (`solar_system_origin()`), pas de `UniversePos::ORIGIN` : l'origine de l'univers est Sgr A* (ADR-0013), à ~10²⁰ m
 /// du Soleil, et n'a aucune raison d'éclairer quoi que ce soit.
-pub fn bridge(state: &FrameState) -> Bridged {
+pub fn bridge(state: &FrameState, shapes: &ShapeTable) -> Bridged {
     let sun = state
         .objects
         .iter()
@@ -69,6 +143,7 @@ pub fn bridge(state: &FrameState) -> Bridged {
                 radius_m: o.radius_m,
                 orientation: o.orientation,
                 material: MaterialKey(material),
+                shape: shapes.shape_of(o.id, o.radius_m),
             })
         })
         .collect();
@@ -174,7 +249,7 @@ mod tests {
             test_mass_positions: Vec::new(),
             fidelity_by_region: Vec::new(),
         };
-        let b = bridge(&state);
+        let b = bridge(&state, &ShapeTable::default());
         assert_eq!(b.bodies.len(), 2);
         assert_eq!(b.bodies[0].material, MaterialKey("planet".into()));
         assert_eq!(b.bodies[1].material, MaterialKey("sun".into()));
@@ -185,7 +260,7 @@ mod tests {
 
     #[test]
     fn without_a_star_the_light_comes_from_the_solar_system_origin_not_from_sgr_a_star() {
-        let b = bridge(&state(Vec::new()));
+        let b = bridge(&state(Vec::new()), &ShapeTable::default());
         assert_eq!(b.sun, solar_system_origin());
         assert_ne!(b.sun, UniversePos::ORIGIN);
     }
@@ -195,7 +270,7 @@ mod tests {
         let p = UniversePos::try_from_meters(DVec3::new(1.0e11, 2.0e10, -3.0e9)).expect("finie");
         let mut s = state(Vec::new());
         s.test_mass_positions = vec![p, p];
-        assert_eq!(bridge(&s).points, vec![p, p]);
+        assert_eq!(bridge(&s, &ShapeTable::default()).points, vec![p, p]);
     }
 
     /// Caméra à 1e9 m du centre de l'origine, regardant vers -X ; champ 60 degrés ; hauteur 1080 px.
@@ -261,7 +336,7 @@ mod tests {
         let created = sample_sized(7, "test_mass", 0.0, 1.5, RenderHint::Point);
         let mut s = state(vec![created.clone()]);
         s.test_mass_positions = vec![created.position, created.position];
-        let b = bridge(&s);
+        let b = bridge(&s, &ShapeTable::default());
         // Pas de sphère : la masse reste un point dans le rendu, plus un marqueur.
         assert!(b.bodies.is_empty());
         assert_eq!(b.points.len(), 2);
@@ -285,7 +360,7 @@ mod tests {
         // Fusion : l'objet n'est plus dans l'image, son marqueur disparaît.
         let mut merged = state(Vec::new());
         merged.test_mass_positions = vec![created.position];
-        let b = bridge(&merged);
+        let b = bridge(&merged, &ShapeTable::default());
         let m = markers(
             &camera(),
             [1920, 1080],
@@ -331,7 +406,7 @@ mod tests {
                 RenderHint::Sphere { texture: None },
             ),
         ]);
-        let before = bridge(&s);
+        let before = bridge(&s, &ShapeTable::default());
         let sources = before.marker_sources.clone();
         let cam = camera();
         let real = markers(
@@ -348,12 +423,145 @@ mod tests {
             &sources,
             None,
         );
-        let after = bridge(&s);
+        let after = bridge(&s, &ShapeTable::default());
         assert_eq!(before, after);
         for m in real.iter().chain(&big) {
             assert!(sources.iter().any(|s| s.position == m.position));
         }
         // L'agrandissement ne peut que retirer des marqueurs (les corps grossissent).
         assert!(big.len() <= real.len());
+    }
+
+    // ---- Lot 2c d'E1.2 : la forme dessinée est la forme de collision (EF-04 (4), D104) -------------------------------------------
+
+    fn real_data() -> DataSet {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let root =
+            pandora_data::locate_root(Some(&dir), std::path::Path::new(".")).expect("racine");
+        pandora_data::load(&root).expect("données")
+    }
+
+    /// Forme de collision de la planète `id` au rayon `radius_m`, telle que `nbody_aim.rs::planet_shapes` la construit : demi-axes de
+    /// `SystemDef::equatorial_polar_m` mis à l'échelle de `k = radius_m / SystemDef::planet_radius_m` (1 exactement à rayon inchangé).
+    fn collision_shape(
+        data: &DataSet,
+        id: ObjectId,
+        radius_m: f64,
+    ) -> pandora_sim::ellipsoid::Ellipsoid {
+        let context = pandora_world::solar_systems::systems_context(data)
+            .expect("contexte")
+            .expect("systèmes");
+        let def = context
+            .defs
+            .iter()
+            .find(|d| d.planet == id)
+            .unwrap_or_else(|| panic!("{id:?} : pas de système (donc pas de forme de collision)"));
+        let (a_m, c_m) = def.equatorial_polar_m.expect("ellipsoïde de collision");
+        let k = if radius_m.to_bits() == def.planet_radius_m.to_bits() {
+            1.0
+        } else {
+            radius_m / def.planet_radius_m
+        };
+        if k == 1.0 {
+            pandora_sim::ellipsoid::Ellipsoid::new(a_m, c_m)
+        } else {
+            pandora_sim::ellipsoid::Ellipsoid::new(a_m * k, c_m * k)
+        }
+        .expect("ellipsoïde")
+    }
+
+    fn planet_id(data: &DataSet, horizons_id: &str) -> (ObjectId, f64) {
+        let record = data
+            .bodies
+            .iter()
+            .find(|b| b.horizons_id == horizons_id)
+            .expect("planète");
+        (record.id, record.radius_m.value_si)
+    }
+
+    fn rel(a: f64, b: f64) -> f64 {
+        (a / b - 1.0).abs()
+    }
+
+    #[test]
+    fn the_drawn_shape_is_the_collision_shape_for_saturn_and_jupiter_also_after_a_radius_edit() {
+        let data = real_data();
+        let table = ShapeTable::from_data(&data);
+        for horizons_id in ["699", "599", "799", "899"] {
+            let (id, data_radius_m) = planet_id(&data, horizons_id);
+            // Rayon des données, doublé, vingt fois (mode agrandi par édition) et réduit de moitié.
+            for factor in [1.0, 2.0, 20.0, 0.5] {
+                let radius_m = data_radius_m * factor;
+                let collision = collision_shape(&data, id, radius_m);
+                let drawn = table
+                    .shape_of(id, radius_m)
+                    .unwrap_or_else(|| panic!("{horizons_id} aplatie : pas de forme"));
+                assert!(
+                    rel(drawn.equatorial_m, collision.equatorial_m()) < 1e-15,
+                    "{horizons_id} x{factor} : a dessiné {} contre collision {}",
+                    drawn.equatorial_m,
+                    collision.equatorial_m()
+                );
+                assert!(
+                    rel(drawn.polar_m(), collision.polar_m()) < 1e-15,
+                    "{horizons_id} x{factor} : c dessiné {} contre collision {}",
+                    drawn.polar_m(),
+                    collision.polar_m()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_drawn_earth_has_the_pck_radii_scaled_like_the_planets_also_after_a_radius_edit() {
+        // La Terre n'a pas d'ellipsoïde de collision dans `planet_shapes` (aucun système à lunes) : référence = les données de
+        // `extras` (pck00011 `BODY399_RADII`, 6 378,1366 / 6 356,7519 km) et la règle de `nbody_aim.rs` (k = rayon / rayon des données).
+        let data = real_data();
+        let table = ShapeTable::from_data(&data);
+        let (id, data_radius_m) = planet_id(&data, "399");
+        for factor in [1.0, 3.0] {
+            let radius_m = data_radius_m * factor;
+            let drawn = table.shape_of(id, radius_m).expect("Terre aplatie");
+            assert!(rel(drawn.equatorial_m, 6_378_136.6 * factor) < 1e-15);
+            assert!(rel(drawn.polar_m(), 6_356_751.9 * factor) < 1e-15);
+        }
+        // À rayon inchangé : exactement les rayons de pck00011.
+        assert_eq!(
+            table.shape_of(id, data_radius_m).unwrap().equatorial_m,
+            6_378_136.6
+        );
+    }
+
+    #[test]
+    fn a_body_without_flattening_or_without_data_is_a_sphere() {
+        let data = real_data();
+        let table = ShapeTable::from_data(&data);
+        for horizons_id in ["299", "999", "301", "501", "10"] {
+            let (id, radius_m) = planet_id(&data, horizons_id);
+            assert!(table.shape_of(id, radius_m).is_none(), "{horizons_id}");
+        }
+        assert!(ShapeTable::default().shape_of(ObjectId(7), 5.8e7).is_none());
+    }
+
+    #[test]
+    fn the_bridge_hands_the_shape_to_the_body_draw() {
+        let data = real_data();
+        let table = ShapeTable::from_data(&data);
+        let (saturn, radius_m) = planet_id(&data, "699");
+        let mut sample = sample_sized(
+            saturn.0,
+            "planet",
+            1.0,
+            radius_m,
+            RenderHint::Sphere { texture: None },
+        );
+        sample.id = saturn;
+        let drawn = bridge(&state(vec![sample]), &table);
+        let shape = drawn.bodies[0].shape.expect("forme de Saturne");
+        assert_eq!(shape.equatorial_m, 60_268.0e3);
+        assert_eq!(
+            drawn.bodies[0].radius_m, radius_m,
+            "le rayon de la simulation reste celui du corps"
+        );
     }
 }

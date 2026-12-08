@@ -43,6 +43,7 @@ fn bodies(n: usize) -> Vec<BodyDraw> {
                 radius_m: 2.0e6 + 4.0e6 * next(),
                 orientation: DQuat::IDENTITY,
                 material: MaterialKey(if i == 0 { "earth" } else { "mars" }.to_owned()),
+                shape: None,
             }
         })
         .collect()
