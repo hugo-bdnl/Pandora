@@ -141,7 +141,7 @@ Lecture :
   **erreurs de modèle**. Causes identifiées : Lune — pas de J2 terrestre ni de marées (DE440 les modélise) ;
   Neptune, Pluton, Cérès, Pallas — astéroïdes et objets transneptuniens absents ; Soleil — dérive du barycentre des
   14 corps (~53 km/siècle, [README](README.md#repère)).
-- L'implémentation TypeScript doit reproduire REBOUND à `TOL-20` près ; les seuils `TOL-01` à `TOL-06` en découlent
+- L'implémentation Rust (`pandora-sim`) doit reproduire REBOUND à `TOL-20` près ; les seuils `TOL-01` à `TOL-06` en découlent
   (valeurs mesurées × ~3, arrondies).
 
 ## E1.2 : lunes et sous-systèmes

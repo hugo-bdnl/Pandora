@@ -1,5 +1,8 @@
 # C4 — Composants (niveau 3)
 
+> **Caduc (D22, D36, ADR-0010) : vue de l'ère web, conservée pour l'histoire.** L'architecture en vigueur est
+> décrite dans [workspace-e1.1.md](workspace-e1.1.md) et [contrat-api-e1.1.md](contrat-api-e1.1.md).
+
 _Version : 2026-10-11 (révision lot L1 de la spec 001). Index : [README.md](README.md). Conteneurs : [c4-contexte-conteneurs.md](c4-contexte-conteneurs.md)._
 
 Les interfaces sont décrites par **nom et responsabilité**, sans code : la signature exacte est fixée dans la

@@ -47,4 +47,4 @@ Les objectifs du brief initial restent valables ; ils deviennent un sous-ensembl
 | C-02 | Performances matérielles exigeantes acceptées : « tant pis s'il faut des performances » | Cible = PC haut de gamme (au minimum celui de l'owner, D18) |
 | C-03 | Web jugé insuffisant par l'owner ; natif (C++ comme SpaceEngine) envisagé | Remet en cause D01, ADR-0001, 0002, 0006, 0007 |
 | C-04 | Réécriture complète acceptée, physique comprise | Le code TypeScript et le prototype de perf deviennent jetables ; la doc physique reste réutilisable |
-| C-05 | Inchangées sauf avis contraire : 0 €, assets libres, code privé, pas de deadline, qualité avant délai | D10 |
+| C-05 | Inchangées sauf avis contraire : 0 €, assets libres, code privé (levée par D128), pas de deadline, qualité avant délai | D10 |

@@ -1,6 +1,6 @@
 # Exigences : Pandora
 
-_Version : 2026-10-15 (pivot univers, D22 à D25) ; 2026-11-15 : EF-31b ajoutée, EF-30 adaptée (D82 à D85) ; 2026-11-23 : cadrage d'E1.2 (D99 à D111, points mineurs m1 à m13), EF-02, EF-04, EF-04b et ENF-06 réécrites, EF-45 et EF-46 ajoutées ; puis D112 (Miranda, 12ᵉ lune), D113 (J2 terrestre sur les masses-tests), D114 (rendu pendant B0), renvois à `docs/physics/` et spec 004. Référence pour toutes les specs. Exigences détaillées pour l'**étape 1** uniquement ; étapes 2 à 5 au niveau objectif. Feuille de route : [perimetre.md](perimetre.md). Décisions : [decisions-owner.md](decisions-owner.md)._
+_Version : 2026-10-15 (pivot univers, D22 à D25) ; 2026-11-15 : EF-31b ajoutée, EF-30 adaptée (D82 à D85) ; 2026-11-23 : cadrage d'E1.2 (D99 à D111, points mineurs m1 à m13), EF-02, EF-04, EF-04b et ENF-06 réécrites, EF-45 et EF-46 ajoutées ; puis D112 (Miranda, 12ᵉ lune), D113 (J2 terrestre sur les masses-tests), D114 (rendu pendant B0), renvois à `docs/physics/` et spec 004 ; 2026-12-08 : vision v3 (D123 à D134), ENF-13 et ENF-16 adaptées (réseau et coût de l'IA), ENF-24 étendue aux provenances IA. Référence pour toutes les specs. Exigences détaillées pour l'**étape 1** uniquement ; étapes 2 à 10 au niveau objectif. Feuille de route : [perimetre.md](perimetre.md). Décisions : [decisions-owner.md](decisions-owner.md)._
 
 ## Conventions
 
@@ -136,7 +136,7 @@ Extensibilité : ENF-09.
 
 | ID | Étape | Statut | Exigence | Critère vérifiable | Vérif. |
 |---|---|---|---|---|---|
-| ENF-01 | E1.1 | Adaptée | 60 fps en 1080p sur la machine de référence (D18), qualité par défaut. | Scène de référence E1, 1 an/s, capture 60 s : fps médian ≥ 60 ; 99ᵉ centile du temps de frame ≤ 25 ms `[proposition PO]`. Cibles des étapes 3 à 5 : question owner Q-B. | M |
+| ENF-01 | E1.1 | Adaptée | 60 fps en 1080p sur la machine de référence (D18), qualité par défaut. | Scène de référence E1, 1 an/s, capture 60 s : fps médian ≥ 60 ; 99ᵉ centile du temps de frame ≤ 25 ms `[proposition PO]`. Cibles des étapes suivantes : 60 fps par défaut, « ultra » jusqu'à 30 fps (D26). | M |
 | ENF-02 | — | Caduque | 30 fps sur portable iGPU. | Sans objet (C-01). | — |
 | ENF-03 | E1.1 | Adaptée | Démarrage rapide. | Du lancement de l'exécutable à la première frame interactive, SSD, médiane de 5 essais : ≤ 5 s `[proposition PO]`. | M |
 | ENF-04 | E1.1 | Adaptée | Budget mémoire. | Pic mesuré sur la scène de référence E1 pendant 60 s : VRAM ≤ 4 Go et RAM du processus ≤ 4 Go `[proposition PO]`. Budgets des étapes suivantes fixés dans leur spec (disque : question owner Q-C). | M |
@@ -164,39 +164,39 @@ Extensibilité : ENF-09.
 | ENF-21 | E1.1 | Nouvelle | **Coordonnées multi-échelles** : tout objet est positionnable dans un volume de 10²⁷ m de côté, avec une précision locale adaptée du millimètre à la surface ; le système solaire est placé dans ce repère (position galactique du Soleil sourcée par l'astrophysicist). | Scène synthétique : deux objets distants de 10 km, placés successivement à 0, 10²¹ m et 10²⁶ m de l'origine → distance relative exacte à ≤ 1 mm ; caméra fixe à 1 m d'un objet de 1 m placé à 10²⁶ m → tremblement ≤ 0,5 px sur 60 s ; aucun Z-fighting entre deux surfaces séparées de 1 m vues à 10 m. | T, M |
 | ENF-22 | E1.1 | Nouvelle | **Simulation multi-niveaux de fidélité** : chaque région (système, groupe d'objets) a un niveau (au minimum : N-corps, orbites analytiques, figé), changeable à l'exécution ; le niveau est une donnée affichée (EF-44). | Système fictif de test à 1 pc en niveau « orbites analytiques » pendant que le système solaire est en N-corps : trajectoires du système solaire bit-identiques avec ou sans lui ; passage du système fictif d'analytique à N-corps : discontinuité de position ≤ 1 m `[proposition PO]` ; niveau affiché pour chaque région. | T |
 | ENF-23 | E1.1 | Nouvelle | **Procédural déterministe** : tout objet généré est une fonction pure de (graine de l'univers, identifiant de l'objet ou de la cellule, version du générateur) ; ordre de visite indifférent ; version enregistrée dans les sauvegardes. | Générateur de test : 10⁴ objets générés dans deux ordres de visite différents → paramètres bit-identiques ; deux lancements → bit-identiques ; sauvegarde d'une version de générateur différente → avertissement affiché à l'import, jamais de substitution silencieuse. | T |
-| ENF-24 | E1.1 | Nouvelle | **Provenance dans le modèle de données** : chaque objet et chaque grandeur physique portent une provenance (réel + source, dérivé + modèle et entrées, généré + graine et version, créé, modifié + événement, estimé, spéculatif) ; la valeur d'origine d'une grandeur modifiée reste consultable. | Contrôle automatique : 100 % des objets et grandeurs de la scène de référence ont une provenance non vide ; après une modification EF-16 puis annulation EF-15, provenance et valeur d'origine restaurées. | T, R |
+| ENF-24 | E1.1 | Nouvelle | **Provenance dans le modèle de données** : chaque objet et chaque grandeur physique portent une provenance (réel + source, dérivé + modèle et entrées, généré + graine et version, créé, modifié + événement, estimé, spéculatif) ; la valeur d'origine d'une grandeur modifiée reste consultable. À partir d'E5 (D134), trois provenances s'ajoutent pour les productions de l'IA, chacune avec modèle, version et fournisseur : **décidé (IA)** (action de civilisation), **raconté (IA)** (texte du fil d'actualité), **fiction (IA)** (théorie inventée, E10.2) ; une décision du décideur de référence porte sa propre provenance, distincte de « décidé (IA) ». Aucune grandeur physique ne porte une provenance IA (D127). | Contrôle automatique : 100 % des objets et grandeurs de la scène de référence ont une provenance non vide ; après une modification EF-16 puis annulation EF-15, provenance et valeur d'origine restaurées. À partir d'E5 : 100 % des sorties IA d'une partie de test portent une provenance IA avec modèle, version et fournisseur ; 0 grandeur physique à provenance IA `[proposition PO]`. | T, R |
 | ENF-25 | E1.1 | Nouvelle | **Modèle d'objets extensible** : une nouvelle catégorie d'objet (ex. galaxie, terrain, biosphère) s'ajoute par un module, sans modifier le noyau. | Catégorie factice ajoutée avec 0 ligne modifiée dans le noyau (diff) ; elle est sauvegardée, rechargée, sélectionnable et soumise aux événements (ENF-09). | T, R |
 
 ### Qualité, plateforme, contraintes projet
 
 | ID | Étape | Statut | Exigence | Critère vérifiable | Vérif. |
 |---|---|---|---|---|---|
-| ENF-13 | E1.1 | Conservée | Aucun appel réseau à l'exécution (données embarquées). | Réseau coupé : application pleinement fonctionnelle ; aucune requête réseau émise (capture du trafic). | T |
+| ENF-13 | E1.1 | Adaptée (D134) | Aucun appel réseau à l'exécution (données embarquées), **sauf** vers le fournisseur d'IA choisi, en mode API activé explicitement par l'utilisateur (dû à partir d'E5). Tout le reste fonctionne hors ligne ; sans réseau, le mode local ou le décideur de référence (étiqueté) prend le relais. | Mode API désactivé (défaut) : réseau coupé, application pleinement fonctionnelle ; aucune requête réseau émise (capture du trafic). À partir d'E5, mode API activé : 100 % des requêtes capturées vont vers l'hôte du fournisseur choisi `[proposition PO]`. | T |
 | ENF-14 | E1.1 | Conservée | Assets et données libres uniquement, licence consignée dans `assets/LICENSES.md` avant ajout. | Contrôle CI : tout fichier d'asset ou de données a une entrée dans `LICENSES.md`. | T |
-| ENF-16 | E1.1 | Adaptée | Coût 0 € : outils, dépendances et données gratuits ; aucun service payant ni hébergement requis ; code privé (D13). | Revue des dépendances et de la chaîne de build. | R |
+| ENF-16 | E1.1 | Adaptée (D134) | Coût 0 € pour le développement : outils, dépendances et données gratuits ; aucun service payant ni hébergement requis. Code public sous `MIT OR Apache-2.0` (D128, D132 ; remplace « code privé », D13). À partir d'E5, en mode IA par API : coût payant à l'usage, plafond fixé par l'utilisateur et consommation affichée (D126, D134). | Revue des dépendances et de la chaîne de build. À partir d'E5 : plafond atteint → plus aucune requête payante émise, message affiché ; consommation affichée à l'écran `[proposition PO]`. | R, T |
 | ENF-17 | E1.1 | Adaptée | Mode strict du langage retenu (ADR) : avertissements du compilateur traités comme erreurs, analyse statique sans erreur ; couverture de tests ≥ 80 % sur noyau physique, événements, coordonnées multi-échelles et procédural. | Rapport de compilation et de couverture en CI. | T |
 | ENF-18 | E1.1 | Adaptée | Plateforme supportée : Windows 11 x64 sur la machine de référence (Q11). | Suite de tests verte et démo EF-30 jouée sur la machine de référence. | T, D |
 | ENF-19 | E1.1 | Conservée | Import sûr : un fichier de scénario ne peut exécuter aucun code ni bloquer l'application. | Fichiers malformés, géants, à valeurs extrêmes (NaN, Infinity) → refus propre (fuzz). | T |
 
 ---
 
-## Étapes 2 à 5 : objectifs (exigences à créer dans la spec de chaque étape)
+## Étapes 2 à 10 : objectifs (exigences à créer dans la spec de chaque étape)
 
 IDs attribués à partir du prochain numéro libre. Jalons : [perimetre.md](perimetre.md#feuille-de-route).
 
 | Étape | Objectifs U | Exigences existantes | Thèmes d'exigences à créer |
 |---|---|---|---|
-| E2 | U-05, U-06, U-07, U-10 | EF-35 à EF-39 | Liste fermée des paramètres de création (planète, étoile) ; apparition sur orbite / position / système existant ; cohérence physique et traitement hors domaine (Q-A) ; aspect vu de l'orbite généré depuis les paramètres ; rupture par marée (Q7) |
-| E3 | U-02, U-03, U-07 | EF-40, EF-41 | Catalogues réels (étoiles, exoplanètes, galaxies) ; génération procédurale de la Voie lactée et des galaxies ; vol continu à toutes les échelles ; recherche universelle ; temps accéléré par niveaux de fidélité ; budgets fps et disque (Q-B, Q-C) |
+| E2 | U-05, U-06, U-07, U-10 | EF-35 à EF-39 | Liste fermée des paramètres de création (planète, étoile) ; apparition sur orbite / position / système existant ; cohérence physique et traitement hors domaine (D27) ; aspect vu de l'orbite généré depuis les paramètres ; rupture par marée (Q7) |
+| E3 | U-02, U-03, U-07 | EF-40, EF-41 | Catalogues réels (étoiles, exoplanètes, galaxies) ; génération procédurale de la Voie lactée et des galaxies ; vol continu à toutes les échelles ; recherche universelle ; temps accéléré par niveaux de fidélité ; budgets fps (D26) et disque (Q-C, ouverte) |
 | E4 | U-08, U-03, U-01 | — | Relief réel et procédural ; atmosphère au sol, nuages, océans ; modèle climatique publié ; entrée atmosphérique ; conséquences au sol des événements |
-| E5 | U-09, U-04, U-10 | — | Critères d'habitabilité publiés ; biosphère ; évolution ; civilisations ; réaction aux événements ; étiquetage « modèle spéculatif » ; niveau de simulation (Q-D) |
+| E5 à E10 | U-09, U-04, U-10, U-11 | ENF-13, ENF-16, ENF-24 (adaptées, D134) | Exigences créées au cadrage de chaque étape ; contenu, jalons et place de l'IA : [perimetre.md § Livrables](perimetre.md#livrables-autonomes-et-dépendances), [§ Place de l'IA](perimetre.md#place-de-lia-e5-à-e10) |
 
 ## Synthèse
 
 | Statut | EF | ENF |
 |---|---|---|
-| Conservée | 28 : EF-03, EF-05 à EF-07, EF-09, EF-10b, EF-11, EF-12, EF-14 à EF-29, EF-29b, EF-32 à EF-34 | 7 : ENF-05, ENF-07, ENF-10, ENF-12, ENF-13, ENF-14, ENF-19 |
-| Adaptée | 9 : EF-01, EF-02, EF-08, EF-09b, EF-10, EF-13, EF-30, EF-31, EF-34b | 12 : ENF-01, ENF-03, ENF-04, ENF-06, ENF-08, ENF-09, ENF-11, ENF-15, ENF-16, ENF-17, ENF-18, ENF-20 |
+| Conservée | 28 : EF-03, EF-05 à EF-07, EF-09, EF-10b, EF-11, EF-12, EF-14 à EF-29, EF-29b, EF-32 à EF-34 | 6 : ENF-05, ENF-07, ENF-10, ENF-12, ENF-14, ENF-19 |
+| Adaptée | 9 : EF-01, EF-02, EF-08, EF-09b, EF-10, EF-13, EF-30, EF-31, EF-34b | 13 : ENF-01, ENF-03, ENF-04, ENF-06, ENF-08, ENF-09, ENF-11, ENF-13, ENF-15, ENF-16, ENF-17, ENF-18, ENF-20 |
 | Déplacée | 9 : EF-04, EF-04b (E1.2) ; EF-35 à EF-39 (E2) ; EF-40, EF-41 (E3) | — |
 | Nouvelle | 5 : EF-31b, EF-43, EF-44, EF-45, EF-46 | 6 : ENF-21 à ENF-26 |
 | Caduque | 1 : EF-42 | 1 : ENF-02 |

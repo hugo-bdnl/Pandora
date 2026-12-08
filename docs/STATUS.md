@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-08 (enrichissement de l'idée en cours, lot 2c en correction)_
+_Mis à jour : 2026-12-08 (vision v3 adoptée, dépôt public nettoyé, lot 2c en correction)_
 
 ## Phase
 
@@ -10,13 +10,15 @@ EF-45, EF-46, ENF-06 (`exigences.md`), succès S1.5 (`vision.md`), risques R12, 
 (lunes en sous-systèmes planétocentriques), acceptée sans condition après le banc B0 (D120). E1.1 close (D98, `aea07f0`,
 release `e1.1`). Spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (68 CA, acceptée). Physique :
 `docs/physics/lunes-et-aplatissement.md`, `ombres-eclipses.md`, TOL-60 à TOL-79. Décisions owner :
-`docs/00-cadrage/decisions-owner.md` (D122 dernière).
+`docs/00-cadrage/decisions-owner.md` (D134 dernière).
 
 ## Cap
 
-Simulateur d'univers natif type SpaceEngine avec événements et conséquences (brief v2, D22 à D25). Ordre : (1) système
-solaire + événements, (2) création planètes / étoiles, (3) galaxie procédurale, (4) surfaces, (5) vie. 60 fps par défaut,
-≥ 30 fps « ultra » (D26). 0 €, assets libres, qualité avant délai. Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
+Vision v3 (D123 à D134, `vision.md`) : simulateur d'univers natif où l'utilisateur joue les dieux ; la physique calcule,
+une IA décide pour les civilisations et raconte. Ordre strict en livrables autonomes : E1 système solaire + événements,
+E2 création, E3 galaxie, E4 surfaces, E5 biosphère, E6 évolution, E7 civilisations et IA, E8 géopolitique, E9 expansion,
+E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ultra » (D26). Dépôt public, MIT OR Apache-2.0.
+0 € en développement, qualité avant délai. Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## Fait (commité)
 
@@ -34,9 +36,10 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 - **Lot 2c** (`render-dev`, worktree `lot-2c`) : revue avec un bloquant (TOL-70 (a) dépassée à 32 nœuds dans la pénombre
   Terre–Lune), correctif en cours, puis contre-revue, barrière et fusion. M2 de la revue → futur lot 1h (`physics-dev`).
-- **Enrichissement de l'idée** (orchestrateur avec l'owner, itératif) : D123 à D133 (vie autonome, IA décideuse de
-  civilisations, physique spéculative en option, dépôt public sous MIT OR Apache-2.0, candidature Claude for OSS).
-  Prochain : vision v3, découpage en livrables autonomes, puis description du projet pour ingénieurs et managers.
+- **Vision v3** adoptée (D134) et reportée dans le cadrage ; docs, agents et skills mis au jour ; branches et tags
+  périmés supprimés (archives `archive/*`). Prochain : README public et dossier de candidature Claude for OSS (D132),
+  puis description du projet pour ingénieurs et managers.
+- **Audit du dépôt** (2026-12-08) : constats 1 à 4 à corriger juste après le lot 2c (D134, `SUIVIS.md`).
 - Fusionnés et poussés : **1a** passage au corps (`6662c6e`) ; **1b** J2/J4 (`8cef880`) ; **1c** sous-systèmes niveau
   `sim` (`85a8449`) ; **1d** sous-systèmes dans `world::region` (`a3939fd`, 2026-12-01 ; Mars au barycentre 4,
   TOL-68 (b), ADR-0029 amendements 3 et 4) ; **1e** vue de publication avec les membres, temps de lumière,

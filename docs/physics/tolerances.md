@@ -5,7 +5,7 @@ jamais une valeur en dur sans référence. Protocoles : [validation.md](validati
 
 Statut : **« provisoire, à confirmer par banc »** pour toute ligne marquée P. Les valeurs P sont dérivées de mesures
 faites le 2026-10-11 avec l'oracle REBOUND (marge ~3 à 100 selon le cas) ; elles seront figées après le premier banc de
-l'implémentation TypeScript (qa-engineer + astrophysicist). Les lignes marquées F sont fixées (exigence, exactitude
+l'implémentation Rust (`pandora-sim`) (qa-engineer + astrophysicist). Les lignes marquées F sont fixées (exigence, exactitude
 mathématique ou précision de la publication).
 
 ## Précision contre Horizons (ENF-06) — Newton + 1PN, IAS15 ε = 10⁻⁹

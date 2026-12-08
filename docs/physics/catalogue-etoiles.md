@@ -11,7 +11,7 @@ de requêtes ADQL faites le 2026-10-20 ; les comptes du fichier livré (482 408 
 
 | Exigence | Ce qu'elle impose ici |
 |---|---|
-| EF-43, D31 | Étoiles réelles de Gaia DR3, sous-échantillonnées, créditées ; licence CC BY-NC 3.0 IGO acceptée par l'owner (projet personnel, code privé) |
+| EF-43, D31 | Étoiles réelles de Gaia DR3, sous-échantillonnées, créditées ; licence CC BY-NC 3.0 IGO acceptée par l'owner (dépôt public, usage non commercial des données) |
 | CA-63 | Magnitude limite G ≤ 10 proposée (ajustable par A1), nombre d'étoiles consigné ; complément pour les étoiles trop brillantes pour Gaia (K6) ; les 20 plus brillantes présentes ; direction à ≤ 1 px (1080p, champ 60°) |
 | CA-62 | Une seule chaîne photométrique Soleil / planètes / étoiles : bande commune (§ 4 bis), magnitude du Soleil de [constantes.md](constantes.md#magnitudes-du-soleil-ca-62) |
 | ENF-21 | Étoiles placées en 3D dans le repère multi-échelles (§ 5), pas sur une sphère |

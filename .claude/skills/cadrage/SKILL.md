@@ -12,17 +12,18 @@ Focus: $ARGUMENTS
 ## 1. Prepare (parallel, in one message)
 
 - `product-owner`: draft the list of framing questions grouped by theme, with your recommended answer for
-  each, from `CLAUDE.md` and the owner's initial brief in `docs/00-cadrage/brief.md`.
+  each, from `CLAUDE.md`, the owner's initial briefs in `docs/00-cadrage/brief.md` and
+  `docs/00-cadrage/brief-v2-univers.md`, and the current `docs/00-cadrage/vision.md`.
 - `astrophysicist`: list the physics scope options (bodies, forces, collision models, relativity, time
   span, accuracy targets) with cost and a recommendation.
-- `solution-architect`: list the platform and stack options (web vs desktop, engine, physics runtime)
+- `solution-architect`: list the stack options (engine, physics runtime)
   with trade-offs and a recommendation. No ADR yet.
 
 ## 2. Interview the owner
 
 Ask only what needs the owner (skill `decision-request`), at most 4 questions per AskUserQuestion call,
 hardest and most structuring first: target platform and hardware, first release scope, realism vs
-performance targets, events in release 1, extra-solar objects timing, constraints (budget, licences,
+performance targets, order and split of the stages E1-E10, constraints (budget, licences,
 deadline). Dig into the hard parts the owner may not have considered. Stop when the scope of release 1
 is unambiguous.
 

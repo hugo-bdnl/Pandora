@@ -4,7 +4,7 @@ Python 3.12, bibliothèque standard. Réseau **au build seulement** (jamais à l
 
 ```
 python tools/data/cli.py bodies                         # data/bodies/bodies.json (header.440 : GM ; rayons : constantes.md)
-python tools/data/cli.py ephemeris                      # data/ephemeris/<année>.json, 1976 à 2076, 14 corps, journalier
+python tools/data/cli.py ephemeris                      # data/ephemeris/<année>.json, 1976 à 2076, 14 corps (fichiers d'E1.1, inchangés ; 26 corps chargés depuis le lot 1a avec les sous-systèmes), journalier
 python tools/data/cli.py testmasses                     # jeu complet : data/testmasses/full.tmp/ -> vérification -> full/ + manifeste (~31 000 requêtes, ≈ 14 h)
 python tools/data/cli.py testmasses --sample            # échantillon versionné data/testmasses/ (18 objets ; 2 par population + 99942,101955,433,65803)
 python tools/data/cli.py testmasses --sample --offline  # reconversion depuis le cache seul, aucune requête réseau

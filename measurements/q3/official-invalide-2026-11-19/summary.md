@@ -4,7 +4,7 @@
 
 - **Date (UTC)** : 20261119T045530Z
 - **Mode** : OFFICIEL
-- **PANDORA_MACHINE** : hugo-desktop
+- **PANDORA_MACHINE** : <machine>
 - **Commit** : e56d51048d600d1afee5b32a07d1391b5c5e8469 (feat/e1.1-suite)
 - **Arbre** : propre (0 fichiers non suivis)
 - **Dossier portable** : D:\Projects\Pandora-portable\Pandora-0.0.0-q3

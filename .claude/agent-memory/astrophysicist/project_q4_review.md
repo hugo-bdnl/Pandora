@@ -16,7 +16,7 @@ Review of measurements/q4 (commit df5de2d). Verdicts: CA-24 TENU, CA-22 TENU, CA
 - Prelim 2026-10-11 table "max over 2 T0": the +100 yr column values exceed Pandora's 1976 values, so they come from
   T0 2026 (deduced; per-T0 detail never archived).
 - Missing cells could be covered by 5 TLIST epochs (JD 2479669.5, 2482955.5, 2482956.5, 2497566.5, 2515828.5), ~10 kB.
-- GPL: make_p5b_fixture.py imports rebound (no GPL code), repo licence LicenseRef-Pandora; literal breach of my rule;
+- GPL: make_p5b_fixture.py imports rebound (no GPL code), repo licence then LicenseRef-Pandora (now MIT OR Apache-2.0, D132); literal breach of my rule;
   FSF FAQ fetch got HTTP 429 (position NOT VERIFIED). Escalated as owner decision.
 
 **Why:** CA-24 closure depended on this review. **How to apply:** for any future oracle comparison with an added force,

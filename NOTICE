@@ -1,0 +1,20 @@
+Pandora
+
+Code: the source code of this repository is licensed under MIT OR Apache-2.0, at your
+option (see LICENSE-MIT and LICENSE-APACHE).
+
+Third-party data and assets: the files under `assets/` and `data/` are NOT covered by
+the licence of the code. They keep their own licences, listed file by file in
+`assets/LICENSES.md`. In particular:
+
+- NON-COMMERCIAL: the star catalogue in `data/stars/` (Gaia DR3 and Hipparcos, ESA) is
+  licensed CC BY-NC 3.0 IGO. It may be used and redistributed with attribution
+  ("Credit: ESA", Gaia DPAC wording in `assets/LICENSES.md`) for non-commercial
+  purposes only. Any product that embeds it inherits this restriction.
+- Attribution required (CC BY 4.0): planet and star textures from Solar System Scope
+  (`assets/textures/`).
+- No formal licence: NASA, USGS and JPL/NAIF imagery and data (textures of Earth, Moon,
+  Pluto, Ceres, Vesta; ephemerides, constants and small-body data). Public domain in the
+  United States; status elsewhere not verified. This application is not endorsed by NASA.
+
+Check `assets/LICENSES.md` before redistributing any file from `assets/` or `data/`.

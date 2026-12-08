@@ -1,6 +1,6 @@
 ---
 name: celestial-data-sources
-description: Where to get authoritative data and assets for the Solar System simulator - ephemerides, physical constants, rotation models, small bodies, star catalogues, planet textures - and the owner's local texture library to check first. Use before fetching any data, constant or texture.
+description: Where to get authoritative data and assets for Pandora - ephemerides, physical constants, rotation models, small bodies, star catalogues, planet textures - and the owner's local texture library to check first. Use before fetching any data, constant or texture.
 user-invocable: false
 ---
 
@@ -27,8 +27,8 @@ for assets record the licence in `assets/LICENSES.md`. Primary sources beat seco
 
 ## Textures and imagery
 
-**Check the owner's local library first**: `C:\Users\Hugo\Documents\TRIED\POO\Projet-POO\frontend\public\textures\`
-(Solar System Scope, CC BY 4.0, per that project's `docs/Plan-V2.md`; attribution required).
+**Check the owner's local library first**: the owner's local library (path in `CLAUDE.local.md`, not
+versioned). Content: Solar System Scope textures, CC BY 4.0, attribution required.
 
 | Available locally | Gaps to fill from the sources below |
 |---|---|

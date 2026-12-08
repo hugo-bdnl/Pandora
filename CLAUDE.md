@@ -1,6 +1,6 @@
-# Solar System — simulateur interactif
+# Pandora — simulateur d'univers natif (Rust + wgpu)
 
-Simulateur du système solaire réel (positions issues des éphémérides JPL à une date donnée), physique N-corps réelle, rendu réaliste type NASA Eyes. L'utilisateur peut modifier les paramètres physiques (masse, vitesse…), créer des événements (ex. impact de météore) et observer les conséquences. Extension prévue : objets hors système solaire.
+Simulateur d'univers natif et photoréaliste, parti du vrai ciel (éphémérides JPL, catalogues), où l'utilisateur joue les dieux et regarde un univers dont la physique calcule tout et dont les civilisations, décidées par une IA, écrivent leur propre histoire (vision v3, `docs/00-cadrage/vision.md`). Feuille de route par étapes E1 à E10 : `docs/00-cadrage/perimetre.md`.
 
 ## Rôles
 
@@ -10,6 +10,7 @@ Simulateur du système solaire réel (positions issues des éphémérides JPL à
 ## Sources de vérité
 
 - `docs/STATUS.md` : phase en cours, tâches, décisions en attente. À jour après chaque étape.
+- `docs/SUIVIS.md` : suivis et points à reprendre.
 - `docs/00-cadrage/` : vision, périmètre, exigences, critères d'acceptation.
 - `docs/adr/` : décisions d'architecture (format : skill `writing-adr`). Vérifier les ADR existants avant de proposer une option.
 - `docs/physics/` : modèles physiques, constantes, sources, tolérances de validation.

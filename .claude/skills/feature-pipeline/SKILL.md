@@ -1,6 +1,6 @@
 ---
 name: feature-pipeline
-description: End-to-end delivery pipeline for one feature of the Solar System simulator, from spec to validated merge request - which agent does what, in what order, with which gate. Use when the orchestrator starts a feature that spans more than one domain.
+description: End-to-end delivery pipeline for one feature of Pandora, from spec to validated merge request - which agent does what, in what order, with which gate. Use when the orchestrator starts a feature that spans more than one domain.
 argument-hint: "[feature description or spec path]"
 ---
 

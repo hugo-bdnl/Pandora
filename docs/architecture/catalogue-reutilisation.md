@@ -37,7 +37,7 @@ sauf s'il alimente la simulation (hauteurs de terrain utilisées pour les collis
 
 ### 0.3 Contraintes de licence (D10, D02)
 
-0 €, code privé, assets libres consignés dans `assets/LICENSES.md`. Pas de GPL dans le binaire ; REBOUND exclu
+0 €, code `MIT OR Apache-2.0` (D132), assets libres consignés dans `assets/LICENSES.md`. Pas de GPL dans le binaire ; REBOUND exclu
 comme dépendance (oracle hors ligne seulement). Copyleft faible (MPL-2.0 au fichier, LGPL) : signalé.
 
 ### 0.4 Légende maturité
@@ -229,7 +229,7 @@ scientifiques) reste sans perte (brut + zstd).
 
 | Donnée | Contenu | Licence (vérifiée) | Effet |
 |---|---|---|---|
-| **Gaia DR3** (ESA) | 1 811 709 771 sources ; 1 467 744 818 avec astrométrie complète (parallaxe) ; publié le 2022-06-13 ([ESA DR3](https://www.cosmos.esa.int/web/gaia/dr3)) | **CC BY-NC 3.0 IGO** ([licence Gaia](https://www.cosmos.esa.int/web/gaia-users/license)) | **Non commercial** : compatible avec un projet personnel à code privé (D10) ; bloquerait toute diffusion commerciale. Volume : sous-échantillonnage par magnitude à prévoir (budget disque Q-C) |
+| **Gaia DR3** (ESA) | 1 811 709 771 sources ; 1 467 744 818 avec astrométrie complète (parallaxe) ; publié le 2022-06-13 ([ESA DR3](https://www.cosmos.esa.int/web/gaia/dr3)) | **CC BY-NC 3.0 IGO** ([licence Gaia](https://www.cosmos.esa.int/web/gaia-users/license)) | **Non commercial** : compatible avec un projet personnel à code privé (D10 ; contrainte levée par D128 : dépôt public, données redistribuées sous attribution pour un usage non commercial) ; bloquerait toute diffusion commerciale. Volume : sous-échantillonnage par magnitude à prévoir (budget disque Q-C) |
 | **HYG** | ~10⁵ étoiles (déjà au prototype) | **CC BY-SA 4.0** (étude) | Partage à l'identique sur le fichier de données dérivé |
 | **LOLA (Lune)** | GDR (grilles) et SLDEM2015 sur le PDS ([PDS LOLA](https://pds-geosciences.wustl.edu/missions/lro/lola.htm)) ; résolutions **NON VÉRIFIÉES** | Données NASA : « generally are not subject to copyright in the United States » ([NASA](https://www.nasa.gov/nasa-brand-center/images-and-media/)) | Relief réel de la Lune (E4) |
 | **MOLA (Mars)** | MEGDR sur le PDS : produits et résolutions **NON VÉRIFIÉS** | idem | Relief de Mars |
@@ -371,7 +371,7 @@ C++, déjà comptés dans l'étude) ; elle ne passerait à 3 pour Rust que si l'
 
 | # | Question | Options | Recommandation |
 |---|---|---|---|
-| O1 | Catalogue d'étoiles réel au-delà de HYG | (A) Gaia DR3 sous CC BY-NC 3.0 IGO, sous-échantillonné, crédit ; (B) HYG seul ; (C) Gaia seulement pour calibrer la génération procédurale | **A** : projet personnel à code privé (D10), NC compatible ; à réexaminer seulement si une diffusion commerciale apparaît |
+| O1 | Catalogue d'étoiles réel au-delà de HYG | (A) Gaia DR3 sous CC BY-NC 3.0 IGO, sous-échantillonné, crédit ; (B) HYG seul ; (C) Gaia seulement pour calibrer la génération procédurale | **A** : projet personnel à code privé (D10, levé par D128 ; données NC redistribuées sous attribution), NC compatible ; à réexaminer seulement si une diffusion commerciale apparaît |
 | O2 | Composants binaires fermés (XeSS, FSR 4) | (A) refusés ; (B) admis comme options désactivables hors du cœur, après banc B5 | **B** ; aujourd'hui seul FSR 3.1 (MIT) ou XeSS AA seraient candidats, et seulement en mode natif sans dégradation mesurée (D30b) |
 | O3 | Bibliothèques C / C++ dans un moteur Rust (si Rust est retenu) | (A) admises par FFI dans des crates d'enveloppe isolés ; (B) Rust pur uniquement | **A** : ferme l'écart du § 7.2 (FastNoise2, meshoptimizer, KTX-Software, FSR 3.1) ; l'`unsafe` reste confiné aux enveloppes |
 | O4 | Compression des textures sous D30b | (A) BC7 / BC5 / BC6H avec seuil perceptuel mesuré (B4), données quantitatives sans perte ; (B) aucune compression avec perte | **A** : facteur 4 en VRAM pour une perte bornée et vérifiée ; (B) reste possible texture par texture si le seuil n'est pas tenu |

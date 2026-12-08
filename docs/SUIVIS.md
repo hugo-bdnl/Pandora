@@ -3,6 +3,11 @@
 _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. Tenu à jour avec `STATUS.md`._
 
 ## Par lot à venir
+- Audit 2026-12-08 (1, à corriger) : nombre de corps massifs illimité par scénario (10 000 `spawn-body`) ou partie (`MAX_MASSIVE_BODIES` 65 536) : forces O(N²), hôte et fermeture figés ; plafond par région à poser dans `plan_massive` et le décodeur.
+- Audit 2026-12-08 (2, à corriger) : import avec ≥ 255 événements ignorés : `Imported` évincée de la file de 256 notices, `FileFlow` bloqué en `Working` ; pousser `EventSkipped` avant `Imported` + test.
+- Audit 2026-12-08 (3) : `next_event_id`, `next_seq`, `next_runtime_object_id` d'une partie chargée non bornés (`save/check.rs`) ; borner à `MAX_USER_IDENTIFIER`, `next_simulation_seq` à 2^62.
+- Audit 2026-12-08 (4) : `rebuild` raté ne restaure pas `creations` (`world_events.rs:327`, vérifié) ; corps publié avant sa création.
+- Audit 2026-12-08 (5 et omis) : écriture atomique dupliquée (`write.rs`, `save/container.rs`) ; `EventLog` en O(n) par accès ; `FileFlow::after` ferme sur tout `Rejected` ; chemins `C:\Users\<prénom>` dans des fichiers versionnés.
 - Revue 2c (M2) → nouveau lot 1h (`physics-dev`) : Terre, Mars et Mercure dessinés aplatis mais collision sphérique (`nbody_aim.rs::planet_shapes` ne parcourt que les systèmes à lunes) ; contact à 14,3 km au-dessus du pôle terrestre, 13,3 km pour Mars ; contraire à D104.
 - Revue 2c (m1) : le test de forme de `bridge.rs` recopie la règle `k` de `nbody_aim.rs` ; exposer la forme de collision vivante en lecture seule et la comparer.
 - Revue 2c (m2) → 4c : coquille d'atmosphère terrestre sphérique sur Terre aplatie (altitude −14 km au pôle, +7 km à l'équateur) ; mesurer l'écart de luminance du limbe polaire.

@@ -1,6 +1,6 @@
 # Lot Q2 : recette E1.1 hors performance, sur clone propre
 
-- Date : 2026-11-18. Machine : `DESKTOP-RCVTEH3`, AMD Ryzen 5 5500 (6 c / 12 t), 15,9 Go, Windows 11 Pro 10.0.26300, poste de
+- Date : 2026-11-18. Machine : `<machine>`, AMD Ryzen 5 5500 (6 c / 12 t), 15,9 Go, Windows 11 Pro 10.0.26300, poste de
   dev **non mis au repos** (Discord, SteelSeries, OneDrive actifs ; 7,5 Go libres au départ). `CARGO_BUILD_JOBS=4`.
 - Clone : `D:\Projects\Pandora-q2` (`git clone D:/Projects/Pandora`, puis `git checkout eaa12e0`, tête détachée).
   Commit : `eaa12e0b4d50f313eab333344d385f887215d58e`. Rien d'ignoré par git n'a été copié.

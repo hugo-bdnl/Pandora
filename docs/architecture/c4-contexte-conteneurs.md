@@ -1,5 +1,8 @@
 # C4 — Contexte et conteneurs
 
+> **Caduc (D22, D36, ADR-0010) : vue de l'ère web, conservée pour l'histoire.** L'architecture en vigueur est
+> décrite dans [workspace-e1.1.md](workspace-e1.1.md) et [contrat-api-e1.1.md](contrat-api-e1.1.md).
+
 _Version : 2026-10-11. Index : [README.md](README.md). Décisions appliquées : ADR-0001 à ADR-0006._
 
 ## Niveau 1 — Contexte

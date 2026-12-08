@@ -1,6 +1,6 @@
 ---
 name: ui-dev
-description: Implements the user interface of the Solar System simulator - controls, body inspector, parameter editing (mass, velocity...), event creation (spawn meteor, impact), timeline and time warp, accessibility. Use for any code change in the UI module.
+description: Implements the user interface of the Pandora universe simulator - controls, body inspector, parameter editing (mass, velocity...), event creation (spawn meteor, impact), timeline and time warp, accessibility. Use for any code change in the UI module.
 tools: Read, Write, Edit, Glob, Grep, Bash, WebFetch
 model: sonnet
 ---

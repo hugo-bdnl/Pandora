@@ -1,6 +1,6 @@
 # ADR-0004 : Données initiales — vecteurs d'état pré-calculés au build depuis JPL Horizons
 
-- Statut : Accepté (2026-10-11)
+- Statut : Accepté (2026-10-11) ; remplacé en partie par ADR-0019 (états des masses-tests)
 - Décideurs : owner (Hugo), orchestrateur, solution-architect, astrophysicien (consulté)
 
 ## Contexte

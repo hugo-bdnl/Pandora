@@ -1,6 +1,6 @@
 ---
 name: physics-dev
-description: Implements the simulation core of the Solar System simulator - N-body integrators, initial conditions from ephemerides, collisions, impacts, user events, time control. Use for any code change inside the simulation module. Test-first.
+description: Implements the simulation core of the Pandora universe simulator - N-body integrators, initial conditions from ephemerides, collisions, impacts, user events, time control. Use for any code change inside the simulation module. Test-first.
 tools: Read, Write, Edit, Glob, Grep, Bash, WebFetch
 model: sonnet
 skills:

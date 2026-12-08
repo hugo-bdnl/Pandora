@@ -30,7 +30,7 @@ tolerance in a test without citing that file; if the file lacks the value you ne
 
 ## Reference data
 
-- Store Horizons exports under `tests/fixtures/horizons/` with the query parameters in the file header
+- Store Horizons exports under `crates/sim/tests/fixtures/horizons/` with the query parameters in the file header
   (target, centre, frame, epoch, step, units, date fetched).
 - Never regenerate reference data from the simulator itself.
 

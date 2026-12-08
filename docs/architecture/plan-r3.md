@@ -51,7 +51,7 @@ complément, CA-63 échoue.
 
 | Option | Ce que l'on obtient | Licence | Compromis |
 |---|---|---|---|
-| **A. Hipparcos 1997** (ESA SP-1200, `I/239/hip_main`) (recommandé) | Les 20 plus brillantes, et environ 1,7 × 10⁴ étoiles de Hp ≤ 10 absentes de Gaia ; V de Johnson fournie | **CC BY-NC 3.0 IGO**, « Credit: ESA » (page ESA vérifiée par astrophysicist le 2026-10-20) : **mêmes termes que Gaia (D31)** | Projet personnel à code privé : compatible. À réexaminer comme D31 si une diffusion commerciale apparaît |
+| **A. Hipparcos 1997** (ESA SP-1200, `I/239/hip_main`) (recommandé) | Les 20 plus brillantes, et environ 1,7 × 10⁴ étoiles de Hp ≤ 10 absentes de Gaia ; V de Johnson fournie | **CC BY-NC 3.0 IGO**, « Credit: ESA » (page ESA vérifiée par astrophysicist le 2026-10-20) : **mêmes termes que Gaia (D31)** | Projet personnel à code privé (levé par D128, données NC redistribuées sous attribution) : compatible. À réexaminer comme D31 si une diffusion commerciale apparaît |
 | B. Yale Bright Star Catalogue, 5ᵉ éd. | Environ 9 100 étoiles jusqu'à V ≈ 6,5 : ne couvre pas les 16 722 étoiles de Hp ≤ 10 sans contrepartie Gaia | **NON VÉRIFIÉE** | Trou entre V ≈ 6,5 et 10 ; une licence de plus à vérifier |
 | C. Aucun complément | Ciel sans Sirius, Canopus, Véga… | — | CA-63 échoue |
 

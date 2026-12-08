@@ -6,7 +6,7 @@ Partie **automatisable** d'U4g. Le contrôle à l'écran (§ 6.3) et la vidéo C
 - Commit mesuré : `dfd325f1f1b4fadd2cd9e65a7efbfae5339e665f` (branche `feat/e1.1-suite`) ; arbre propre au départ, puis seuls
   les fichiers de ce dossier et `crates/ui/tests/u3g_cost.rs` (un cas ajouté) sont modifiés.
 - `PANDORA_MACHINE` : **non posée**, donc toutes les mesures sont **non officielles** (le § 6 demande une machine de
-  référence au repos, D18). Machine réelle : `DESKTOP-RCVTEH3`, AMD Ryzen 5 5500 (6 c / 12 t), 15,9 Go, Windows 11 Pro
+  référence au repos, D18). Machine réelle : `<machine>`, AMD Ryzen 5 5500 (6 c / 12 t), 15,9 Go, Windows 11 Pro
   (10.0.26300), rustc 1.99.0, poste de dev (environ 5,8 Go libres avant la campagne de fuzz, soit plus de 5 Go).
   `CARGO_BUILD_JOBS=4`. Date : 2026-11-16.
 

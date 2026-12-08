@@ -64,7 +64,8 @@ resizing, BC7 sRGB encoding with mips (project encoder `tools/textures/bc7_mode6
   `data/stars/stars.json`; build tool: `tools/data/stars.py`.
 - **Licence**: CC BY-NC 3.0 IGO, https://creativecommons.org/licenses/by-nc/3.0/igo/ for both
   (Gaia: https://www.cosmos.esa.int/web/gaia-users/license, Hipparcos: https://www.cosmos.esa.int/web/hipparcos/catalogues).
-  Accepted for a personal project with private code (D31); to be re-examined if a commercial distribution appears.
+  Dépôt public (D128) : données sous CC BY-NC 3.0 IGO, redistribuées avec attribution pour un usage non commercial ;
+  non couvertes par la licence du code (`MIT OR Apache-2.0`, D132). Historique : acceptées par D31.
 - **Attribution to display**: see Credits (Gaia and Hipparcos wording above).
 - **Modifications**: Gaia subsample G <= 10; Hipparcos complement (V <= 10) merged by position at 3 arcsec (rules of
   `docs/physics/catalogue-etoiles.md` § 4); Hipparcos positions propagated from J1991.25 to J2016.0; Johnson V computed from G and
@@ -205,27 +206,16 @@ Prototype R0 textures, still tracked in git and not used by the native product.
 
 Material used only by the prototypes, kept for provenance. Not part of the product.
 
-### Prototype star subset and PNG textures (`proto/shared/assets/`)
+### Prototype PNG textures (`proto/shared/assets/textures/`, local, not versioned)
 
-Checked 2026-10-15. SHA-256, origin and transformation per file: `proto/shared/assets/MANIFEST.json`.
+These files exist only on the owner's disk (ignored by `.gitignore`); they are not in the public repository. The HYG star
+subset (CC BY-SA 4.0) and the prototype constants of `src/render/body-catalog.ts` were removed from the repository.
 
-- **HYG star database v4.4** (A. Nagy / astronexus), https://codeberg.org/astronexus/hyg , file `data/hyg/CURRENT/hyg_v44.csv.gz`
-  at commit `53e3df311869e813ace5f1ad2ec4ce909f13256c` (2026-07-12), SHA-256
-  `00b349893b9a53106dd488d8371e8d2fa586043e500bb3cdb8bff3931682197d` (equal to the Git LFS oid; the GitHub mirror
-  astronexus/HYG-Database is archived). Licence CC BY-SA 4.0,
-  http://creativecommons.org/licenses/by-sa/4.0/ (stated in the repository `README.md` and `data/hyg/CURRENT/LICENSE` at that
-  commit). Obligations: attribution (HYG Database, astronexus, v4.4; underlying Hipparcos, Yale Bright Star, Gliese-Jahreiss
-  as compiled by HYG), indication of changes, ShareAlike on the subset file and its derivatives. Modifications: columns reduced to
-  `id, x_pc, y_pc, z_pc, mag, ci, proper`; Sol (id 0) removed; `dist >= 100000` pc removed (missing or dubious parallax, 10 224 rows); `mag > 9.5` removed;
-  91 793 rows kept. Values copied as text, none recomputed.
-  Not verified: the ShareAlike scope for code or renders that merely use the data (legal question, to settle before any public
-  release); per-star accuracy; the upstream catalogues' own terms.
 - **Derived PNG textures**: lossless 8-bit PNG conversions of the legacy WebP textures above (same origin and CC BY 4.0
   licence, Solar System Scope); only the container changed; same resolution, pixel-for-pixel identical after decoding (checked at generation).
 
 | File | Content | Licence |
 |---|---|---|
-| `proto/shared/assets/catalog/hyg-subset.csv` | HYG v4.4 subset, mag <= 9.5, equatorial J2000 Cartesian (parsec) | CC BY-SA 4.0 (HYG) |
 | `proto/shared/assets/textures/earth_day_4k.png` | From `assets/textures/earth_day_4k.webp`, 4096x2048 px | CC BY 4.0 (Solar System Scope) |
 | `proto/shared/assets/textures/earth_night_4k.png` | From `assets/textures/earth_night_4k.webp`, 4096x2048 px | CC BY 4.0 (Solar System Scope) |
 | `proto/shared/assets/textures/earth_normal_2k.png` | From `assets/textures/earth_normal_2k.webp`, 2048x1024 px | CC BY 4.0 (Solar System Scope) |
@@ -233,13 +223,3 @@ Checked 2026-10-15. SHA-256, origin and transformation per file: `proto/shared/a
 | `proto/shared/assets/textures/moon_4k.png` | From `assets/textures/moon_4k.webp`, 4096x2048 px | CC BY 4.0 (Solar System Scope) |
 | `proto/shared/assets/textures/sun_2k.png` | From `assets/textures/sun_2k.webp`, 2048x1024 px | CC BY 4.0 (Solar System Scope) |
 
-### Constants in the prototype render code (`src/render/body-catalog.ts`)
-
-Not assets: sourced constants of the old TypeScript prototype (public NASA/JPL data, all retrieved 2026-10-11): JPL planetary
-physical parameters (mean radii, sidereal rotation periods), https://ssd.jpl.nasa.gov/planets/phys_par.html ; NASA NSSDC planetary
-fact sheet (obliquity to orbit), https://nssdc.gsfc.nasa.gov/planetary/factsheet/ ; JPL approximate positions Table 1 (Standish),
-https://ssd.jpl.nasa.gov/planets/approx_pos.html .
-
-| File | Content | Licence |
-|---|---|---|
-| `src/render/body-catalog.ts` | Prototype body constants | Public NASA/JPL data |

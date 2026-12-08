@@ -6,7 +6,7 @@
 - durée maximale par entrée : 31.253 ms ; p99 (majorant) : 0.048 ms
 - panique ou entrée > 1 s : aucune
 - commit : 5ecabe44069ebb1916e58c2dac7b1adbfba81dd8
-- machine : DESKTOP-RCVTEH3
+- machine : <machine>
 - profil : release
 - variantes manquantes : []
 

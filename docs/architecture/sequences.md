@@ -1,5 +1,7 @@
 # Séquences
 
+> **§ 1 à 5 : web, caducs (D22, D36, ADR-0010), conservés pour l'histoire. § 6 : moteur natif, en vigueur.**
+
 _Version : 2026-10-11 (révision lot L1 de la spec 001) ; § 6 ajouté le 2026-11-15 (moteur natif, lot U3). Index : [README.md](README.md). Composants : [c4-composants.md](c4-composants.md)._
 
 Noms de messages = ceux de `src/contracts/` (voir [c4-composants.md](c4-composants.md)). Les modèles physiques

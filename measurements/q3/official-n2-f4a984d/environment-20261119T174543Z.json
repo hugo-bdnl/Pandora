@@ -21,7 +21,7 @@
     "build": "26300",
     "cores": 6,
     "os": "Microsoft Windows 11 Professionnel 10.0.26300",
-    "hostname": "DESKTOP-RCVTEH3",
+    "hostname": "<machine>",
     "python": "3.12.10",
     "power": {
       "activeScheme": "GUID du mode de gestion de l'alimentation�: 381b4222-f694-41f0-9685-ff5bb260df2e  (Utilisation normale)",
@@ -41,7 +41,7 @@
     "out": "D:\\Projects\\Pandora\\measurements\\q3\\official",
     "official": "True",
     "rehearsal": "False",
-    "machine": "hugo-desktop",
+    "machine": "<machine>",
     "timing": "SceneTiming(warmup_wait_ms=12000, notches_near=10, notches_far=100, notch_in_ms=120, notch_out_ms=150, drag_steps=60, search_wait_ms=7000, tail_wait_ms=20000, shot_at_warmup=True)",
     "warmup_s": "10.0",
     "min_window_s": "60.0",

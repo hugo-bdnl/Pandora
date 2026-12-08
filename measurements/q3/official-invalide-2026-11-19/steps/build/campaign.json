@@ -1,0 +1,9 @@
+{
+  "perf": {
+    "build_lab-sim_s": 50.4,
+    "build_u4-tests_s": 9.4,
+    "build_profiling_s": 39.2,
+    "commit": "e56d51048d600d1afee5b32a07d1391b5c5e8469",
+    "official": true
+  }
+}

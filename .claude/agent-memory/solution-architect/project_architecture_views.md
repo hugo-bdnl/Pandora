@@ -13,7 +13,7 @@ Owner decisions ACCEPTED 2026-10-11 (via orchestrator):
 - Physics P4 -> decided by prototype (ADR-0008); P5 -> ephemeris one JSON file per year.
 
 Proposed (pending owner):
-- ADR-0007: transferable ArrayBuffers; hosting Cloudflare Pages. Why: repo hugo-bdnl/Pandora is PRIVATE; GitHub Free only gives Pages on public repos; Cloudflare Pages free supports private repos + `_headers` (keeps SAB / threaded WASM possible).
+- ADR-0007: transferable ArrayBuffers; hosting Cloudflare Pages. Why: repo hugo-bdnl/Pandora was PRIVATE at the time (public since D128, 2026-12-08); GitHub Free only gives Pages on public repos; Cloudflare Pages free supports private repos + `_headers` (keeps SAB / threaded WASM possible).
 - ADR-0008: simplest of A (global IAS15) / B (separate on dense output) / C (B over k Workers) passing D1-D5; expected B/C. Key finding: in A, PRS23 step min and encounter limiter include test particles => EF-03 bit-identity fails; flagged to astrophysicist.
 - Snapshot policy: anchor + 10 event + 40 recent (per 1 s of integration compute) + 30 history (per 10 s, halving thinning), ~1.2 MB each (B/C) => ~97 MB <= 100 MB. Snapshots are a cache over anchor + log; must include full integrator internal state.
 

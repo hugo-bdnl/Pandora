@@ -13,7 +13,7 @@ marqué **NON VÉRIFIÉ**. Les capacités GPU de la machine de référence ont �
 - Objectifs U-01 à U-11 et contraintes C-01 à C-05 : [brief-v2-univers.md](../00-cadrage/brief-v2-univers.md).
 - Décisions fermées : D22 (pivot natif), D23 (moteur maison ; candidats Rust et C++), D24 (ordre : système solaire
   + événements → création planètes / étoiles → galaxie procédurale → surfaces → vie), D25, D10 (0 €, assets libres,
-  code privé), D18 (machine de référence) : [decisions-owner.md](../00-cadrage/decisions-owner.md).
+  code privé, levé par D128), D18 (machine de référence) : [decisions-owner.md](../00-cadrage/decisions-owner.md).
 - Exigences numériques : float64, SI, TDB, ICRF barycentrique, IAS15 + 1PN, déterminisme, snapshots avec état
   complet de l'intégrateur : [docs/physics/README.md](../physics/README.md),
   [modele-dynamique.md](../physics/modele-dynamique.md).
@@ -66,7 +66,7 @@ Note de 1 (mauvais) à 5 (excellent). Score = Σ (note × poids) / 5, sur 100.
 | C5 | Écosystème | 10 | Maths, UI immédiate, fenêtrage, chargement d'assets (images, KTX2, glTF), éphémérides SPICE, temps TDB |
 | C6 | Tests et CI | 10 | Harnais intégré, tests de propriétés, instantanés, bancs, sanitizers, CI sur Windows |
 | C7 | Performance brute | 5 | Débit CPU de la physique, surcoût CPU de la couche graphique |
-| C8 | Licences (0 €, code privé) | 5 | Licences permissives ou à copyleft limité au fichier ; outils gratuits pour un particulier |
+| C8 | Licences (0 €, code privé, levé par D128) | 5 | Licences permissives ou à copyleft limité au fichier ; outils gratuits pour un particulier |
 | C9 | Pérennité | 10 | Stabilité des API, rythme des ruptures, maintenance active, normalisation |
 
 C1 pèse le plus : tout le code sera écrit par des agents travaillant en texte, sans IDE ni débogueur interactif ;
@@ -163,7 +163,7 @@ ne sont pas plus efficaces en Rust, ce que le prototype mesure.
 
 ### 2.6 Licences (C8)
 
-Toutes les dépendances envisagées sont MIT, Apache-2.0, BSD, Zlib ou BSL-1.0, compatibles avec un code privé.
+Toutes les dépendances envisagées sont MIT, Apache-2.0, BSD, Zlib ou BSL-1.0, compatibles avec un code privé (contrainte levée par D128 ; elles le restent avec le code public sous `MIT OR Apache-2.0`, D132).
 Points d'attention : ANISE et hifitime sont **MPL-2.0** (copyleft au niveau du fichier : seules nos modifications
 de leurs fichiers seraient à publier, en cas de distribution) ; `cspice-sys` est LGPL-3.0 (à éviter, préférer ANISE
 ou CSPICE lié directement) ; REBOUND et GRSS sont GPL-3.0 (oracle seulement) ; catalogue d'étoiles HYG :
@@ -345,7 +345,7 @@ Les deux variantes en parallèle : **≈ 2 semaines calendaires**, plus 1 à 2 j
 
 Déjà présents (aucune action) : Rust stable 1.99.0 msvc avec clippy, rustfmt, rust-analyzer, cargo-deny ; Visual
 Studio Build Tools 2026 avec MSVC 14.50, CMake 4.1.2 et Ninja intégrés, ASan, Windows 11 SDK 26100 ; Git 2.45.1 et
-Git LFS ; Python ; Node (référence TypeScript).
+Git LFS ; Python.
 
 | # | Outil | Version vérifiée (2026-10-15) | Pour | Commande ou source |
 |---|---|---|---|---|

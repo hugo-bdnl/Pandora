@@ -3,7 +3,7 @@
   "header": {
     "Date (UTC)": "20261119T174543Z",
     "Mode": "OFFICIEL",
-    "PANDORA_MACHINE": "hugo-desktop",
+    "PANDORA_MACHINE": "<machine>",
     "Commit": "f4a984d3c38ff38c1e9f28a78bae44e4bae28f48 (feat/e1.1-suite)",
     "Arbre": "propre (0 fichiers non suivis)",
     "Dossier portable": "D:\\Projects\\Pandora-portable\\Pandora-0.0.0-q3",

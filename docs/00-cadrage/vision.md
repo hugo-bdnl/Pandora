@@ -1,10 +1,14 @@
 # Vision : Pandora
 
-_Version : 2026-10-15 (pivot univers). Sources : [brief-v2-univers.md](brief-v2-univers.md) (objectifs U-01 à U-11, contraintes C-01 à C-05), [brief.md](brief.md), [decisions-owner.md](decisions-owner.md) (D22 à D25). Remplace la vision « simulateur web du système solaire » du 2026-10-11. 2026-11-23 : stack tranchée (D36), critère S1.5 ajouté pour E1.2 (D101, D103, D106)._
+_Version : **2026-12-08 (vision v3)** : mode « dieu », vivant autonome, civilisations décidées par une IA, ex-E5 éclatée en étapes E5 à E10 (D123 à D134 ; proposition d'origine : [vision-v3-proposition.md](vision-v3-proposition.md)). Versions précédentes : 2026-10-15 (pivot univers, D22 à D25), 2026-11-23 (stack D36, critère S1.5). Sources : [brief-v2-univers.md](brief-v2-univers.md) (objectifs U-01 à U-11, contraintes C-01 à C-05), [brief.md](brief.md), [decisions-owner.md](decisions-owner.md). Les critères marqués `[proposition PO]` ne sont pas des décisions owner._
 
 ## En une phrase
 
-Un simulateur d'univers **natif**, photoréaliste, partant du **vrai** ciel (système solaire, étoiles et galaxies cataloguées) et générant le reste de façon procédurale, où l'on **déclenche des événements, crée planètes et étoiles là où on le veut, explore à n'importe quelle échelle** et **observe les conséquences réelles**, de l'orbite jusqu'à la surface, puis jusqu'à la vie et aux civilisations.
+Un simulateur d'univers **natif** et photoréaliste, parti du **vrai** ciel, où l'utilisateur joue les dieux (il crée des astres et la vie, déclenche des événements) et regarde un univers dont **la physique calcule tout** et dont les civilisations, **décidées par une IA**, écrivent leur propre histoire.
+
+## En un paragraphe
+
+Pandora part de l'univers réel (éphémérides JPL, catalogues) et génère le reste de façon procédurale et déterministe. L'utilisateur y a des pouvoirs de dieu (D131) : modifier la physique d'un corps, provoquer des impacts, créer étoiles et planètes, explorer de la surface à l'univers, semer une biosphère primitive ou poser des êtres (des humains meurent si leur corps n'est pas adapté, sauf si l'utilisateur change la règle, marquée « non physique »). Il ne décide **jamais** à la place des civilisations (D123) : une IA choisit leurs actions (technologie, colonisation, commerce, guerre), d'abord au niveau des civilisations puis des États et des factions (D130). Le moteur vérifie chaque action (énergie, distance, delta-v, temps de lumière) et l'inscrit au journal d'événements ; l'évolution du vivant, la démographie, le climat et l'économie restent des modèles explicites et reproductibles (D127). Un fil d'actualité raconte l'univers sans qu'on ait à le chercher (D125). Tout est étiqueté : réel, calculé, décidé par l'IA, spéculatif, fiction.
 
 ## Problème
 
@@ -14,7 +18,7 @@ Un simulateur d'univers **natif**, photoréaliste, partant du **vrai** ciel (sys
 | SpaceEngine | Univers entier réel + procédural, photoréaliste, surfaces visitables | Planètes sur orbites képlériennes analytiques ([spaceengine.org, mise à jour « Ships »](https://spaceengine.org/?p=4922)) : pas de N-corps, pas d'événements à conséquences physiques, pas de simulation de la vie |
 | Universe Sandbox | Gravité N-corps, collisions, climat simple, matériaux ([page Steam](https://store.steampowered.com/app/230290/Universe_Sandbox/)) | Pas d'univers procédural explorable ; surfaces non visitables (non mentionnées par l'éditeur) |
 
-Aucun outil ne réunit les trois : l'univers explorable de SpaceEngine, la physique agissante d'Universe Sandbox et la rigueur sourcée de NASA Eyes.
+Aucun outil ne réunit les quatre : l'univers explorable de SpaceEngine, la physique agissante d'Universe Sandbox, la rigueur sourcée de NASA Eyes et des sociétés autonomes qui réagissent à ce que fait l'utilisateur.
 
 ## Différenciation
 
@@ -23,10 +27,10 @@ Aucun outil ne réunit les trois : l'univers explorable de SpaceEngine, la physi
 | État initial | Éphémérides réelles | Catalogues réels + procédural | Scénarios prédéfinis | Éphémérides JPL Horizons, catalogues réels, procédural déterministe ailleurs |
 | Dynamique | Lue dans les éphémérides | Orbites analytiques (Kepler) | N-corps | N-corps validé (IAS15, Newton + 1PN) là où l'on regarde, niveaux de fidélité affichés ailleurs |
 | Événements | Non | Non | Oui | Oui, système ouvert, conséquences chiffrées et sourcées |
-| Création | Non | Éditeur d'objets | Oui | Planètes, étoiles, systèmes, emplacement d'apparition choisi (D25) |
+| Création | Non | Éditeur d'objets | Oui | Planètes, étoiles, systèmes, emplacement d'apparition choisi (D25) ; biosphère semée, êtres posés (D131) |
 | Échelle | Système solaire | Surface → univers | Système → galaxie | Surface → univers (progressif, étapes 1 à 4) |
-| Vie, civilisations | Non | Non simulées | Non | Étape 5, étiquetée « modèle spéculatif » |
-| Honnêteté | Données NASA | Réel / procédural distingués | Variable | Chaque valeur porte sa provenance : réel (source), dérivé, généré (graine), créé, modifié, estimé, spéculatif |
+| Vie, civilisations | Non | Non simulées | Non | Étapes 5 à 10 : vivant par modèles publiés, civilisations décidées par une IA, actions vérifiées par le moteur (D127) |
+| Honnêteté | Données NASA | Réel / procédural distingués | Variable | Chaque valeur porte sa provenance : réel (source), dérivé, généré (graine), créé, modifié, estimé, spéculatif ; décidé, raconté ou fiction (IA) |
 
 Les colonnes concurrentes décrivent l'état connu au 2026-10-15, d'après les sources citées ; ce n'est pas une analyse exhaustive.
 
@@ -36,23 +40,26 @@ Le grand public n'est plus une cible (C-01, D22). Un seul utilisateur : l'owner,
 
 | Mode | Ce qu'il fait | Ce qui le satisfait | Ce qui le fait partir | Étapes |
 |---|---|---|---|---|
-| **Expérimentateur** | Modifie, supprime, fait apparaître, provoque des impacts | Conséquences visibles et chiffrées, physique réelle | Approximation non signalée, effet exagéré | 1 → 5 |
-| **Créateur** | Crée planètes, étoiles, systèmes, choisit où ils apparaissent | Liberté (« créer ce qu'on veut ») sans perdre la cohérence physique | Paramètre bridé sans explication | 2 → 5 |
+| **Expérimentateur** | Modifie, supprime, fait apparaître, provoque des impacts | Conséquences visibles et chiffrées, physique réelle | Approximation non signalée, effet exagéré | 1 → 10 |
+| **Créateur** | Crée planètes, étoiles, systèmes, choisit où ils apparaissent | Liberté (« créer ce qu'on veut ») sans perdre la cohérence physique | Paramètre bridé sans explication | 2 → 4 |
 | **Explorateur** | Voyage de la surface à l'univers, découvre des lieux jamais vus | Continuité visuelle à toute échelle, lieux procéduraux crédibles et stables | Écran de chargement, tremblements, lieu différent à chaque visite | 3 → 4 |
-| **Observateur du vivant** | Peuple une planète, regarde la vie et les civilisations évoluer | Évolution plausible, réactive aux événements | Résultat arbitraire présenté comme science | 5 |
+| **Dieu observateur** (ex-« Observateur du vivant ») | Sème la vie, pose des êtres, provoque des événements, lit le fil d'actualité ; ne gouverne jamais une civilisation (D123, D131) | Un vivant et des sociétés qui évoluent seuls, réagissent à ses actes et dont chaque conséquence est chiffrée | Résultat arbitraire présenté comme science ; IA qui invente un chiffre ; histoire qu'on ne peut pas rejouer | 5 → 10 |
 
 ## Principes produit
 
-1. **Vrai d'abord** (U-11) : le point de départ est l'univers réel là où il est connu ; toute valeur physique cite sa source.
-2. **Honnête** : réel, dérivé, généré, créé, modifié, estimé et spéculatif sont distingués à l'écran. Le niveau de fidélité de la simulation d'une région est affiché.
-3. **Conséquences visibles** : un événement produit un résultat observable et chiffré, même infime (le dire plutôt que l'exagérer).
-4. **Pensé pour l'univers dès l'étape 1** (D24) : coordonnées multi-échelles, simulation multi-niveaux, procédural déterministe, provenance, événements et objets extensibles. Aucune étape ne doit imposer une refonte du noyau.
-5. **Une étape = un produit utilisable** : chaque étape se termine sur un jalon mesuré, avec preuves.
-6. **Qualité avant délai** : pas de deadline, performance mesurée sur la machine de l'owner.
+1. **Vrai d'abord** (U-11) : le point de départ est l'univers réel là où il est connu ; toute valeur physique cite sa source. **L'IA ne produit aucune grandeur physique** : elle choisit parmi des actions que le moteur a jugées faisables, chiffrées et sourcées ; physique, biologie, démographie, climat et économie restent des modèles publiés (D127).
+2. **Honnête** : réel, dérivé, généré, créé, modifié, estimé et spéculatif sont distingués à l'écran ; le niveau de fidélité d'une région est affiché. Chaque décision porte « décidé (IA) » + modèle, version, fournisseur ; chaque récit « raconté (IA) » ; les modèles du vivant « modèle spéculatif » ; la physique spéculative « spéculatif » + référence ; les théories inventées « fiction (IA) » (ENF-24).
+3. **Conséquences visibles** : un événement produit un résultat observable et chiffré, même infime (le dire plutôt que l'exagérer). Toute action de civilisation produit une entrée du fil d'actualité liée à l'événement du journal et à ses chiffres (D125).
+4. **Reproductible** : deux régimes (D134). (1) Tout ce qui ne dépend pas de l'IA (physique, biosphère, évolution sans êtres intelligents, décideur de référence) reste une fonction pure de (graine, journal, version) : ENF-08 et ENF-23. (2) Les décisions de l'IA deviennent reproductibles **parce qu'elles sont inscrites au journal** : le rejeu (ADR-0021 : état = ancre + journal) relit les décisions et n'appelle jamais l'IA. Changer le passé avant une décision jette les décisions postérieures, les redemande à l'IA et marque l'histoire nouvelle comme une branche (D134).
+5. **Pensé pour l'univers dès l'étape 1** (D24) : coordonnées multi-échelles, simulation multi-niveaux, procédural déterministe, provenance, événements et objets extensibles. Aucune étape ne doit imposer une refonte du noyau.
+6. **Une étape = un produit utilisable** (D24, D124) : chaque étape et chaque livrable se terminent sur un jalon mesuré, avec preuves ; ordre strict, rien d'anticipé.
+7. **Qualité avant délai** : pas de deadline, performance mesurée sur la machine de l'owner.
+
+Place de l'IA, interdits et garde-fous : [perimetre.md § Place de l'IA](perimetre.md#place-de-lia-e5-à-e10).
 
 ## Critères de succès par étape
 
-Détail des jalons : [perimetre.md § Feuille de route](perimetre.md#feuille-de-route).
+Détail des jalons et des livrables : [perimetre.md § Feuille de route](perimetre.md#feuille-de-route). Les tolérances à créer seront des `TOL-xx` de `docs/physics/tolerances.md`.
 
 | # | Étape | Critère | Mesure |
 |---|---|---|---|
@@ -65,8 +72,25 @@ Détail des jalons : [perimetre.md § Feuille de route](perimetre.md#feuille-de-
 | S3.1 | 3 | Exploration continue | Vol de l'orbite terrestre jusqu'à une autre galaxie sans écran de chargement ni tremblement |
 | S3.2 | 3 | Univers stable | Un lieu procédural revisité est identique bit à bit |
 | S4.1 | 4 | Surfaces visitables | Descente continue de l'orbite à 2 m du sol, sur un corps réel et sur une planète créée |
-| S5.1 | 5 | Vie réactive et honnête | Biosphère peuplée, évolution déterministe par graine, modifiée de façon traçable par un événement ; 100 % des résultats étiquetés « modèle spéculatif » |
+| S5.1 | 5 | Biosphère reproductible et honnête | Vie sans intelligence : sur une planète déclarée habitable par un critère publié, biosphère simulée sur 10⁹ ans, bit-identique à graine et journal égaux ; modifiée de façon traçable par un événement ; 100 % des valeurs du vivant étiquetées « modèle spéculatif » |
+| S5.2 | 5 | Survie physiologique | Humains posés sur une planète hors des limites physiologiques publiées : morts, cause chiffrée affichée ; règle de survie modifiée (interrupteur ou limite réglée, D134) : survie, étiquette « non physique » présente `[proposition PO]` |
+| S5.3 | 5 | Fil d'actualité traçable | 100 % des entrées du fil liées à un événement du journal `[proposition PO]` |
+| S6.1 | 6 | Évolution réactive | Un impact donné produit une extinction mesurée et un rapport d'écart avec la même partie sans impact ; bit-identique à graine égale `[proposition PO]` |
+| S7.1 | 7 | Civilisations rejouables | Partie rejouée depuis le journal : bit-identique, **0 appel au fournisseur d'IA** pendant le rejeu (mesuré) ; deux parties neuves à même graine peuvent diverger dès la première décision, et l'écran l'indique (D134) |
+| S7.2 | 7 | Décideur de référence déterministe | Avec le décideur de référence sans IA, une civilisation est bit-identique à graine égale (test de non-régression du moteur) |
+| S7.3 | 7 | IA contrainte | ≥ 95 % des décisions IA valides au schéma du premier coup ; 100 % des actions invalides refusées et journalisées `[proposition PO]` |
+| S8.1 | 8 | Géopolitique bornée par la physique | Une civilisation scindée en ≥ 2 États ; aucune guerre entre États hors de portée (temps de transit calculé > durée de la décision : refus testé) `[proposition PO]` |
+| S9.1 | 9 | Expansion bornée par la physique | 100 % des lancements refusés si delta-v requis > delta-v disponible ; aucune information plus rapide que la lumière : délai de réaction ≥ distance / c (test) `[proposition PO]` |
+| S10.1 | 10 (optionnelle) | Physique spéculative étiquetée | Mode désactivé : 0 technologie spéculative ; activé : 100 % des technologies débloquées étiquetées « spéculatif » + référence (E10.1), ou « fiction (IA) » (E10.2) `[proposition PO]` |
 
 ## Contraintes
 
-0 € ; assets et données libres, licence vérifiée (`assets/LICENSES.md`) ; code privé ; pas de deadline (C-05, D10). Application native (D22) en Rust + wgpu (D36, ADR-0010). Machine de référence : Ryzen 5 5500, Radeon RX 6700, 16 Go, 1080p (D18). Exigences de performance élevées acceptées (C-02).
+| Contrainte | Règle | Source |
+|---|---|---|
+| Coût | 0 € pour le développement : outils, dépendances et données gratuits. En mode IA par API, coût payant à l'usage, plafond réglé par l'utilisateur et consommation affichée | D10, D126, D134, ENF-16 |
+| Réseau | Aucun appel réseau, sauf vers le fournisseur d'IA choisi, sur activation explicite ; tout le reste fonctionne hors ligne | D134, ENF-13 |
+| Code | Dépôt public, licence `MIT OR Apache-2.0` ; **C-05 « code privé » levée**. Distribution publique d'un binaire toujours exclue | D128, D132, D134 |
+| Assets et données | Libres, licence vérifiée (`assets/LICENSES.md`) | C-05, ENF-14 |
+| Délai | Pas de deadline ; la durée du projet n'est pas un frein | C-05, D10, D123 |
+| Plateforme | Application native (D22) en Rust + wgpu (D36, ADR-0010) ; machine de référence Ryzen 5 5500, Radeon RX 6700, 16 Go, 1080p (D18) | D18, D22, D36 |
+| Performance | Exigences élevées acceptées (C-02) ; 60 fps en qualité par défaut, ≥ 30 fps en « ultra » à toutes les étapes | C-02, D26 |

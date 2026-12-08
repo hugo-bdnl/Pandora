@@ -1,0 +1,43 @@
+{
+  "checks": [
+    {
+      "ca": "Q3-build",
+      "name": "cargo lab-sim",
+      "status": "PASS",
+      "measured": "code 0, 55 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "Q3-build",
+      "name": "cargo u4-tests",
+      "status": "PASS",
+      "measured": "code 0, 21 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "Q3-build",
+      "name": "cargo profiling",
+      "status": "PASS",
+      "measured": "code 0, 46 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "build",
+  "perf": {
+    "build_lab-sim_s": 54.9,
+    "build_u4-tests_s": 21.2,
+    "build_profiling_s": 46.5,
+    "commit": "6110994ca52b4b41cd172912912aa81185af010e",
+    "official": true
+  }
+}

@@ -3,7 +3,7 @@
 - graine : 3
 - durée demandée : 600 s ; mesurée : 600.5 s
 - commit : 89ba96c9e7b2e6598a47fb1b07fa7923af651c63 (arbre modifié)
-- machine : DESKTOP-RCVTEH3
+- machine : <machine>
 - attente maximale du présentateur : 2.353 ms (limite 1000 ms)
 - scénarios valides non envoyés (coût) : {}
 - violation (plantage, chargement > 10 s, blocage de l'hôte, état modifié, clé inconnue) : aucune

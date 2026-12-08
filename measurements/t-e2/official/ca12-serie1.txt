@@ -1,10 +1,10 @@
-C:\Users\Hugo\AppData\Local\Temp\claude\D--Projects-Pandora\5f1a8498-2a2e-4806-817e-43056703e543\scratchpad\clone\tools\harness\memcounters.py:120: SyntaxWarning: invalid escape sequence '\P'
+<tmp> SyntaxWarning: invalid escape sequence '\P'
   � \Processus(..)\Octets priv�s �, donc typeperf avec le chemin anglais �choue)."""
 | CA | Contrôle | Mesure | Seuil | TOL | Verdict | Détail |
 |---|---|---|---|---|---|---|
 | CA-12 | build incrémental, commentaire (médiane de 5) | 2.8 s | <= 15 s |  | PASS | runs: 3.6, 2.8, 2.8, 2.8, 2.9 |
 | CA-12 | build incrémental, instruction (médiane de 5) | 3.0 s | <= 15 s |  | PASS | runs: 3.0, 3.0, 2.9, 3.0, 2.9 |
 | CA-12 | arbre git propre après mesure | propre | propre |  | PASS |  |
-| CA-12 | binaire : gitCommit = HEAD, sans « -dirty » | HEAD présent, -dirty absent | HEAD présent, -dirty absent |  | PASS | C:\Users\Hugo\AppData\Local\Temp\claude\D--Projects-Pandora\5f1a8498-2a2e-4806-817e-43056703e543\scratchpad\tgt1\debug\pandora.exe |
+| CA-12 | binaire : gitCommit = HEAD, sans « -dirty » | HEAD présent, -dirty absent | HEAD présent, -dirty absent |  | PASS | <tmp> |
 
 exit 0

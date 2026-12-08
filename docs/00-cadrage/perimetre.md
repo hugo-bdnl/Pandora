@@ -1,20 +1,69 @@
 # Périmètre et feuille de route : Pandora
 
-_Version : 2026-10-15 (pivot univers, D22 à D25) ; 2026-11-23 : E1.1 close (D98), cadrage d'E1.2 (D99 à D114, points mineurs m1 à m13). IDs d'exigences : [exigences.md](exigences.md). Décisions : [decisions-owner.md](decisions-owner.md). Objectifs U-xx : [brief-v2-univers.md](brief-v2-univers.md)._
+_Version : 2026-10-15 (pivot univers, D22 à D25) ; 2026-11-23 : E1.1 close (D98), cadrage d'E1.2 (D99 à D114, points mineurs m1 à m13) ; 2026-12-08 : vision v3 (D123 à D134), feuille de route en livrables autonomes, étapes E5 à E10, place de l'IA, Q-D tranchée. IDs d'exigences : [exigences.md](exigences.md). Décisions : [decisions-owner.md](decisions-owner.md). Objectifs U-xx : [brief-v2-univers.md](brief-v2-univers.md)._
 
-Les anciennes **releases web** R1 / R1.1 / R2 / R3+ sont remplacées par **5 étapes** (D24). Une étape peut avoir des jalons internes (E1.1, E1.2). Une étape n'est close qu'avec preuves (tests, mesures, captures). Nommage : dans les documents de cadrage, « R1 », « R1.1 », « R2 », « R3+ » ne désignent que ces anciennes releases web (écrites « release web R1 » ou « ex-R1.1 ») ; les lots de rendu R1 à R3 de la spec 003 et les risques R01 à R33 de [risques.md](risques.md) sont des identifiants distincts.
+Les anciennes **releases web** R1 / R1.1 / R2 / R3+ sont remplacées par **5 étapes** (D24), portées à **10** par D134 (ex-E5 « vie et civilisations » éclatée en E5 à E10). Une étape peut avoir des jalons internes ou livrables (E1.1, E1.2 ; E2.1 à E4.3, E10.1, E10.2). Une étape ou un livrable n'est clos qu'avec preuves (tests, mesures, captures). Nommage : dans les documents de cadrage, « R1 », « R1.1 », « R2 », « R3+ » ne désignent que ces anciennes releases web (écrites « release web R1 » ou « ex-R1.1 ») ; les lots de rendu R1 à R3 de la spec 003 et les risques R01 à R42 de [risques.md](risques.md) sont des identifiants distincts.
 
 ## Feuille de route
 
 | Étape | Objectif | Objectifs U | Contenu | Jalon de sortie (mesurable) |
 |---|---|---|---|---|
 | **E1 : système solaire natif + événements** | Retrouver nativement tout le produit R1, sur une architecture prévue pour l'univers | U-04, U-11 ; U-01 (système solaire) ; socle de U-02, U-03, U-07 | **E1.1** : corps réels (EF-02, EF-03), temps, caméra et vol vers un objet, rendu D15, fond de ciel réel (EF-43), les 4 événements dans l'ordre D08, rapport d'impact, sauvegarde, FR/EN, crédits, exigences transverses ENF-21 à ENF-25 (close, D98). **E1.2** : 12 lunes en N-corps réel (D99, D112), planètes au corps et aplaties (EF-02, EF-04), ombres et éclipses (EF-04b), notifications des lunes (EF-45), refus des fichiers E1.1 (EF-46) ; détail : [§ E1.2](#e12--lunes-aplatissement-ombres-et-éclipses) | **E1.1** : S1.1 à S1.4 de [vision.md](vision.md) ; toutes les exigences E1.1 vérifiées avec preuve. **E1.2** : S1.5 ; [critères de clôture d'E1.2](#critères-de-clôture-m11) |
-| **E2 : création de planètes et d'étoiles** | Créer ce qu'on veut, où on veut, avec des conséquences physiques | U-05, U-06, U-07, U-10 ; U-04 étendu | Créateur de planète et d'étoile (liste fermée de paramètres définie dans la spec E2), apparition sur une orbite ou une position choisie dans un système existant ou dans l'espace libre proche, modèle stellaire évolutif (EF-35), vent stellaire (EF-36), effets sur les planètes (EF-37), objets interstellaires réels et inventés (EF-38, EF-39), aspect vu de l'orbite généré depuis les paramètres | S2.1 ; une étoile de 1 M☉ créée avec une planète à 1 au : température d'équilibre égale à la formule sourcée (tolérance `TOL-xx` à créer) ; système créé sauvegardé puis rechargé, état bit-identique (EF-31) ; toutes les EF de l'étape vérifiées |
-| **E3 : galaxie procédurale + exploration** | Explorer l'univers : réel là où il est catalogué, procédural ailleurs | U-02, U-03 ; U-07 (tout système) ; U-01 (étoiles, nébuleuses, galaxies) | Étoiles proches et exoplanètes réelles (EF-40, EF-41) depuis catalogues à licence vérifiée ; Voie lactée procédurale peuplée par graine ; autres galaxies (catalogue + procédural) ; vol continu à toutes les échelles ; recherche et vol vers n'importe quel objet ; temps accéléré par niveaux de fidélité (ENF-22) | S3.1 : vol continu de l'orbite terrestre à 1 Mpc, aucune pause de rendu > 100 ms `[proposition PO]`, tremblement ≤ 0,5 px ; S3.2 : un système procédural revisité après génération de 10⁴ autres est bit-identique ; 100 % des objets affichent leur provenance (EF-44) ; ENF-01 tenue (cible selon question owner Q-B) |
-| **E4 : surfaces et environnements** | Visiter et observer l'environnement de toute planète, réelle ou créée | U-08 ; U-03 (surface) ; U-01 (complet) ; U-04 étendu (conséquences au sol) | Relief réel (modèles numériques de terrain à licence vérifiée) et procédural, atmosphère vue du sol, nuages, océans, climat (modèle publié à choisir), cratère d'impact visible au sol | S4.1 : descente continue de l'orbite à 2 m du sol sur Terre, Lune, Mars et sur une planète créée, tremblement ≤ 0,5 px, ENF-01 tenue ; un impact produit au sol un cratère aux dimensions EF-27 ; température de surface d'une planète créée égale au modèle de référence (tolérance à créer) |
-| **E5 : vie et civilisations** | Peupler des planètes, faire émerger et évoluer vie et civilisations | U-09 ; U-04 étendu (événements → biosphères) ; U-10 | Critères d'habitabilité publiés, biosphère, évolution, civilisations ; niveau de modélisation à trancher avant l'étape (Q-D) | S5.1 : sur une planète déclarée habitable par un critère publié, biosphère peuplée et simulée sur 10⁹ ans, résultat bit-identique à graine égale ; un impact ou un changement de luminosité stellaire modifie le résultat, l'écart est expliqué dans un rapport ; 100 % des valeurs de vie et de civilisation étiquetées « modèle spéculatif » |
+| **E2 : création de planètes et d'étoiles** | Créer ce qu'on veut, où on veut, avec des conséquences physiques | U-05, U-06, U-07, U-10 ; U-04 étendu | Livrables E2.1, E2.2 ([§ Livrables](#livrables-autonomes-et-dépendances)). Créateur de planète et d'étoile (liste fermée de paramètres définie dans la spec E2), apparition sur une orbite ou une position choisie dans un système existant ou dans l'espace libre proche, modèle stellaire évolutif (EF-35), vent stellaire (EF-36), effets sur les planètes (EF-37), objets interstellaires réels et inventés (EF-38, EF-39), aspect vu de l'orbite généré depuis les paramètres | S2.1 ; une étoile de 1 M☉ créée avec une planète à 1 au : température d'équilibre égale à la formule sourcée (tolérance `TOL-xx` à créer) ; système créé sauvegardé puis rechargé, état bit-identique (EF-31) ; toutes les EF de l'étape vérifiées |
+| **E3 : galaxie procédurale + exploration** | Explorer l'univers : réel là où il est catalogué, procédural ailleurs | U-02, U-03 ; U-07 (tout système) ; U-01 (étoiles, nébuleuses, galaxies) | Livrables E3.1 à E3.3. Étoiles proches et exoplanètes réelles (EF-40, EF-41) depuis catalogues à licence vérifiée ; Voie lactée procédurale peuplée par graine ; autres galaxies (catalogue + procédural) ; vol continu à toutes les échelles ; recherche et vol vers n'importe quel objet ; temps accéléré par niveaux de fidélité (ENF-22) | S3.1 : vol continu de l'orbite terrestre à 1 Mpc, aucune pause de rendu > 100 ms `[proposition PO]`, tremblement ≤ 0,5 px ; S3.2 : un système procédural revisité après génération de 10⁴ autres est bit-identique ; 100 % des objets affichent leur provenance (EF-44) ; ENF-01 tenue (cible D26 : 60 fps en qualité par défaut, ≥ 30 fps en « ultra ») |
+| **E4 : surfaces et environnements** | Visiter et observer l'environnement de toute planète, réelle ou créée | U-08 ; U-03 (surface) ; U-01 (complet) ; U-04 étendu (conséquences au sol) | Livrables E4.1 à E4.3. Relief réel (modèles numériques de terrain à licence vérifiée) et procédural, atmosphère vue du sol, nuages, océans, climat (modèle publié à choisir), cratère d'impact visible au sol | S4.1 : descente continue de l'orbite à 2 m du sol sur Terre, Lune, Mars et sur une planète créée, tremblement ≤ 0,5 px, ENF-01 tenue ; un impact produit au sol un cratère aux dimensions EF-27 ; température de surface d'une planète créée égale au modèle de référence (tolérance à créer) |
+| **E5 : habitabilité et biosphère primitive** | Savoir où la vie est possible, la semer, poser des êtres (D131) | U-09 ; U-04 étendu (événements → biosphères) ; U-10 | Critères d'habitabilité publiés ; biosphère agrégée (D134) ; verdict de survie ; règle de survie modifiable (D134) ; fil d'actualité par gabarits ; socle IA, explicateur, scénario en langage naturel (D134) | S5.1, S5.2, S5.3 de [vision.md](vision.md) |
+| **E6 : évolution du vivant** | Regarder une biosphère évoluer et réagir | U-09 ; U-04 étendu | Évolution agrégée sur 10⁹ ans par modèles publiés (D127) | S6.1 ; S5.1 reste vert |
+| **E7 : civilisations et IA décideuse** | Voir des civilisations naître et décider seules (D123) | U-09 ; U-04 étendu | Démographie, économie, technologie bornée par la physique connue (D129) ; IA au niveau civilisation (D130) ; décideur de référence | S7.1, S7.2, S7.3 |
+| **E8 : géopolitique** | Suivre un monde multipolaire | U-09 | États et factions individualisés (D130, D134) | S8.1 |
+| **E9 : expansion spatiale** | Voir des civilisations quitter leur planète | U-09 ; U-03 (échelle des civilisations) | Lancements, colonies, commerce, contact | S9.1 |
+| **E10 : physique spéculative** (optionnelle) | Univers où la physique connue peut progresser (D129) | U-10 ; U-11 (écart étiqueté) | E10.1 catalogue d'hypothèses publiées (D133 A) ; E10.2 théories inventées par l'IA, plus tard (D133 B) | S10.1 |
 
-Règle d'ordre : aucune fonctionnalité d'une étape N+1 n'est développée avant le jalon de l'étape N, **sauf** les exigences transverses ci-dessous, qui sont dues dès E1.
+Règle d'ordre (D24, D124) : aucune fonctionnalité d'une étape N+1 n'est développée avant le jalon de l'étape N, **sauf** les exigences transverses ci-dessous, qui sont dues dès E1. Dans une étape, un livrable ne démarre qu'après le jalon des livrables dont il dépend. E10 est optionnelle : elle ne bloque pas la clôture d'E9 (D134).
+
+### Livrables autonomes et dépendances
+
+Chaque livrable est un produit utilisable seul, clos par un jalon mesuré avec preuves (D124). Le découpage d'E2 à E4 en livrables et les jalons des livrables sont des `[proposition PO]` ; l'existence des étapes E5 à E10 est décidée (D134). Les tolérances à créer seront des `TOL-xx` de `docs/physics/tolerances.md`.
+
+| Livrable | Contenu | Ce qu'on peut faire | Jalon | Dépend de |
+|---|---|---|---|---|
+| **E1.1** (clos, D98) | Système solaire natif, 4 événements, rapport d'impact | Modifier, supprimer, créer, percuter | S1.1 à S1.4 | — |
+| **E1.2** (en cours) | 12 lunes en N-corps, aplatissement, ombres, éclipses | Voir de vraies éclipses, frapper une lune | S1.5, [clôture C0 à C7](#critères-de-clôture-m11) | E1.1 |
+| **E2.1** Créateur | Étoile et planète créées (liste fermée), placées sur orbite ou position choisie | Construire un système, voir sa dynamique et sa température d'équilibre | S2.1 | E1.2 |
+| **E2.2** Astres vivants | Évolution stellaire (EF-35), vent (EF-36), effets sur les planètes (EF-37), rupture par marée, interstellaires (EF-38, EF-39) | Vieillir une étoile, voir ses planètes changer | Luminosité d'une étoile créée suivie sur sa vie, écart au modèle publié ≤ `TOL-xx` | E2.1 |
+| **E3.1** Voisinage réel | Étoiles proches et exoplanètes cataloguées (EF-40, EF-41) | Voler jusqu'aux systèmes réels proches | 100 % des objets avec provenance (EF-44), vol sans pause > 100 ms | E2.2 |
+| **E3.2** Voie lactée | Galaxie procédurale par graine | Explorer des systèmes jamais vus, stables | S3.2 | E3.1 |
+| **E3.3** Univers | Autres galaxies, vol à toute échelle | Aller jusqu'à 1 Mpc | S3.1 | E3.2 |
+| **E4.1** Sols nus | Relief réel puis procédural, corps sans atmosphère | Se poser sur la Lune, voir le cratère d'un impact | S4.1 sur la Lune ; cratère aux dimensions EF-27 | E3.3 |
+| **E4.2** Atmosphères | Atmosphère au sol, nuages, océans, climat (modèle publié), entrée atmosphérique | Se poser sur Terre et Mars | S4.1 sur Terre et Mars | E4.1 |
+| **E4.3** Mondes créés | Surfaces et climat des planètes créées et procédurales | Visiter sa propre planète | S4.1 sur une planète créée ; température de surface au modèle ≤ `TOL-xx` | E4.2 |
+| **E5** Habitabilité et biosphère primitive | Critères d'habitabilité publiés ; biosphère microbienne agrégée qui évolue seule ; êtres posés et verdict de survie par limites physiologiques publiées ; règle de survie : interrupteur « corps toujours adaptés » et limites réglables une à une, marqués « non physique » (D134) ; fil d'actualité par gabarits, sans IA ; socle IA, explicateur du créateur, scénario en langage naturel (D134) | Savoir où la vie est possible et pourquoi ; semer la vie ; poser des humains | S5.1, S5.2, S5.3 | E4.3 |
+| **E6** Évolution du vivant | Évolution agrégée sur 10⁹ ans (diversification, extinctions, oxygénation…) par modèles publiés ; réaction aux impacts et à la luminosité stellaire ; émergence possible de l'intelligence | Regarder une planète passer des microbes à une biosphère complexe ; provoquer une extinction | S6.1 ; S5.1 reste vert | E5 |
+| **E7** Civilisations et IA décideuse | Démographie, économie, technologie bornée par la physique connue (D129) ; IA au niveau civilisation, menu d'actions faisables (D127, D130) ; décideur de référence sans IA ; choix local ou API (D126) ; fil raconté par l'IA (D125) | Voir une civilisation naître, progresser et réagir à ce que fait le dieu | S7.1, S7.2, S7.3 | E6 |
+| **E8** Géopolitique | États et factions (D130), commerce, alliances, guerre, géopolitique liée aux avancées scientifiques | Suivre un monde multipolaire | S8.1 | E7 |
+| **E9** Expansion spatiale | Lancements, colonies, commerce interplanétaire puis interstellaire, contact entre civilisations | Voir une civilisation coloniser son système, puis une étoile voisine | S9.1 | E8 |
+| **E10** Physique spéculative (optionnelle) | **E10.1** catalogue d'hypothèses publiées et sourcées (ex. Alcubierre 1994, Morris-Thorne), chacune avec coût et probabilité de découverte (D133 A) ; **E10.2** théories inventées par l'IA, fiction étiquetée (D133 B, plus tard) | Activer un univers où une civilisation peut découvrir une propulsion spéculative | S10.1 | E9 |
+
+Socle IA (fournisseur local / API, contrat d'actions typées, validation, provenances IA, fournisseur bouchon de test) : livré en E5 avec l'explicateur et le scénario en langage naturel, pour le roder sur des usages sans enjeu (D134).
+
+### Place de l'IA (E5 à E10)
+
+Principe : « la physique calcule, l'IA décide et raconte » (D125, D127). Les garde-fous sont des `[proposition PO]`, à préciser dans la spec de l'étape concernée.
+
+| Sujet | Règle | Source |
+|---|---|---|
+| Où elle intervient | Décisions des civilisations, puis États et factions (E7 à E9) ; récit du fil (E7) ; théories inventées (E10.2) ; en E5 : scénario en langage naturel traduit en fichier ADR-0014 validé par schéma et montré avant application, explicateur du créateur contraint aux calculs et sources du moteur | D123, D125, D130, D133, D134 |
+| Où elle est interdite | Calculer ou estimer une grandeur physique, biologique, démographique, climatique ou économique ; écrire un résultat (elle choisit une action, le moteur calcule l'issue) ; modifier le journal autrement que par une action typée validée ; agir pendant le rejeu ; décider à la place de l'utilisateur, ou l'utilisateur à la place d'une civilisation | D123, D127 |
+| Menu d'actions | Le moteur fournit la liste des actions faisables, chiffrées (énergie, distance, delta-v, temps de lumière) ; l'IA en choisit une et donne sa raison | D127 ; détail `[proposition PO]` |
+| Validation | Schéma versionné, faisabilité revérifiée ; échec → action par défaut du décideur de référence, journalisée « refusée » | `[proposition PO]` |
+| Information causale | Une civilisation ne voit que ce que la lumière lui a apporté | `[proposition PO]` |
+| Attente | La simulation attend la décision par défaut ; option « flux continu » : délai dépassé → décideur de référence, journalisé | D134 |
+| Reproductibilité | Par le journal : le rejeu relit les décisions, 0 appel IA ; changer le passé jette et redemande les décisions postérieures (nouvelle branche marquée) | D134 |
+| Hors ligne, coût | Local, API (activation explicite, plafond de coût affiché) ou sans IA (décideur de référence, étiqueté), interchangeables | D126, D134, ENF-13, ENF-16 |
+| Tests | Fournisseur bouchon qui rejoue des réponses enregistrées ; aucune IA réelle en CI | `[proposition PO]` |
+| Secrets | Clé API dans le magasin d'identifiants de Windows, jamais dans une sauvegarde, un scénario ou le dépôt public | `[proposition PO]` |
+| Étiquetage | « décidé (IA) », « raconté (IA) », « fiction (IA) » + modèle et version | ENF-24 |
+| Niveau de simulation | Biosphère agrégée ; civilisations puis États individualisés ; individus visibles localement réévalués après E10 | D134 (Q-D) |
 
 ### Rattachement des objectifs U-01 à U-11
 
@@ -22,15 +71,15 @@ Règle d'ordre : aucune fonctionnalité d'une étape N+1 n'est développée avan
 |---|---|---|
 | U-01 Réalisme visuel type SpaceEngine | E4 (complet) | E1 système solaire (D15), E2 aspect des objets créés, E3 étoiles et galaxies |
 | U-02 Univers réel + procédural | E3 | E1 socle : ENF-21, ENF-23, ENF-24 |
-| U-03 Exploration à toute échelle | E3 | E1 socle ENF-21 ; E4 surface |
-| U-04 Événements et conséquences | E1 | Étendu à chaque étape (objets créés, procéduraux, surfaces, biosphères) |
+| U-03 Exploration à toute échelle | E3 | E1 socle ENF-21 ; E4 surface ; E9 civilisations à l'échelle interstellaire |
+| U-04 Événements et conséquences | E1 | Étendu à chaque étape (objets créés, procéduraux, surfaces, biosphères en E5 et E6, civilisations qui réagissent en E7 à E9) |
 | U-05 Créer des planètes | E2 | E4 environnement de la planète créée |
 | U-06 Créer des étoiles | E2 | E3 placement dans la galaxie |
 | U-07 Emplacement d'apparition (D25) | E2 (orbite, position, système existant) | E1 apparition par position / vitesse et tir visé (EF-21 à EF-23) ; E3 n'importe quel système |
 | U-08 Environnement d'une planète créée | E4 | E2 paramètres physiques qui le déterminent |
-| U-09 Vie et civilisations | E5 | E1 socle ENF-22, ENF-25 |
-| U-10 Liberté totale de création | E2 | E3 à E5 ; limite physique : question owner Q-A |
-| U-11 Physique réelle | E1 | Transverse, toutes étapes |
+| U-09 Vie et civilisations | E5 à E9 (E5 biosphère, E6 évolution, E7 civilisations, E8 géopolitique, E9 expansion) | E1 socle ENF-22, ENF-25 ; journal (ADR-0021), provenance ENF-24 |
+| U-10 Liberté totale de création | E2 | E3 à E5 (vie semée, êtres posés, D131) ; hors domaine autorisé et marqué (D27) ; E10 physique spéculative |
+| U-11 Physique réelle | E1 | Transverse, toutes étapes ; l'IA ne produit aucune grandeur physique (D127) ; E10 optionnelle, étiquetée « spéculatif » ou « fiction (IA) » |
 
 ## E1.2 : lunes, aplatissement, ombres et éclipses
 
@@ -119,7 +168,7 @@ Lignes de [SUIVIS.md](../SUIVIS.md) marquées « absorbé par E1.2 (m9) » ; ell
 
 ## Exigences architecturales transverses (dues dès E1)
 
-Elles ne livrent pas de fonctionnalité visible en E1 mais évitent une refonte aux étapes 2 à 5. Prouvées en E1 par des tests synthétiques.
+Elles ne livrent pas de fonctionnalité visible en E1 mais évitent une refonte aux étapes 2 à 10. Prouvées en E1 par des tests synthétiques.
 
 | Exigence | Pourquoi dès E1 | ID |
 |---|---|---|
@@ -127,8 +176,8 @@ Elles ne livrent pas de fonctionnalité visible en E1 mais évitent une refonte 
 | Simulation multi-niveaux de fidélité (N-corps, orbites analytiques, figé ; plus tard évolution lente, biosphère) | Impossible de simuler l'univers en N-corps ; le niveau doit être une propriété de chaque région, affichée | ENF-22, EF-44 |
 | Procédural déterministe par graine, indépendant de l'ordre de visite, versionné | Un univers qui change à chaque visite ou après une mise à jour casse l'exploration et les sauvegardes | ENF-23 |
 | Distinction réel / dérivé / généré / créé / modifié / estimé / spéculatif sur chaque objet et chaque valeur | Principe « honnête » ; impossible à rajouter après coup dans le modèle de données | ENF-24, EF-44 |
-| Système d'événements extensible, applicable à tout objet et toute échelle | Demande owner (D04) ; les étapes 2 à 5 ajoutent des événements sans toucher au noyau | ENF-09 (adaptée) |
-| Modèle d'objets extensible (nouvelle catégorie d'objet sans toucher au noyau) | Étoiles créées, galaxies, terrains, biosphères arrivent aux étapes 2 à 5 | ENF-25 |
+| Système d'événements extensible, applicable à tout objet et toute échelle | Demande owner (D04) ; les étapes 2 à 10 ajoutent des événements (dont les actions de civilisation journalisées) sans toucher au noyau | ENF-09 (adaptée) |
+| Modèle d'objets extensible (nouvelle catégorie d'objet sans toucher au noyau) | Étoiles créées, galaxies, terrains, biosphères, civilisations arrivent aux étapes 2 à 10 | ENF-25 |
 
 ## Liste fermée des paramètres modifiables en E1
 
@@ -140,7 +189,12 @@ Masse, rayon, position, vitesse, pour tout corps, Soleil compris (EF-16, inchang
 |---|---|
 | Version web, navigateur, hébergement, vitrine publique | Abandonné (D22) |
 | Accès grand public, machines modestes (iGPU, GTX 1660) | Abandonné (C-01, D22) |
-| Distribution publique (Steam, site), monétisation | Exclu |
+| Code privé (C-05) | Levé (D128) : dépôt public, licence `MIT OR Apache-2.0` (D132) |
+| Distribution publique d'un binaire (Steam, site, exécutable publié pour des tiers), monétisation | Exclu (D134) : dépôt public ≠ produit distribué |
+| Extraction de briques sur crates.io | Option non engagée (D132) |
+| Décisions des civilisations prises par l'utilisateur | Exclu (D123, D131) : l'utilisateur agit en dieu, l'IA décide pour les civilisations |
+| IA qui calcule une grandeur ou écrit un résultat | Exclu (D127) : voir [§ Place de l'IA](#place-de-lia-e5-à-e10) |
+| Individus visibles à la surface (agents individuels) | Réévalué après E10 (D134) |
 | Autres OS que Windows 11 x64 | Non ciblé (voir point tranché Q11) |
 | Multijoueur, réalité virtuelle, mobile, console | Exclu |
 | Pilotage de vaisseaux, missions spatiales réelles (type NASA Eyes) | Exclu ; la caméra libre suffit à l'exploration |
@@ -198,7 +252,7 @@ Choix majeurs ; à escalader par l'orchestrateur. Aucune ne bloque le démarrage
 
 | # | Question | Options | Recommandation PO | Bloque |
 |---|---|---|---|---|
-| Q-A | « Créer ce qu'on veut » (U-10) contre « physique réelle » (U-11) : que faire d'une création hors des lois connues (planète de densité 0,01 g/cm³, étoile de 1 000 M☉, changer G) ? | **A** refuser tout ce qui sort des domaines publiés ; **B** autoriser, simuler par extrapolation, afficher « hors domaine » (modèle d'EF-19) ; **C** B + un « mode libre » explicite qui permet de changer les constantes, marqué « non physique » partout | **B** pour E2, C réévalué après E2 : cohérent avec D05 / EF-19, garde « vrai d'abord » sans brider la création | Spec E2 |
-| Q-B | Cible de fluidité des étapes lourdes (E3 galaxie, E4 surfaces) sur la machine de référence | **A** 60 fps médian partout, la qualité s'adapte ; **B** 60 fps en E1–E2, ≥ 30 fps accepté en E3–E5 ; **C** 60 fps en qualité « par défaut », ≥ 30 fps en qualité « ultra » | **C** : garde la fluidité qui inquiétait l'owner, sans plafonner le réalisme visé (U-01) | Spec E3 ; oriente l'étude technique dès maintenant |
+| Q-A | **Tranchée (D27)** : option B, mode libre réévalué après E2. Énoncé d'origine : « Créer ce qu'on veut » (U-10) contre « physique réelle » (U-11) : que faire d'une création hors des lois connues (planète de densité 0,01 g/cm³, étoile de 1 000 M☉, changer G) ? | **A** refuser tout ce qui sort des domaines publiés ; **B** autoriser, simuler par extrapolation, afficher « hors domaine » (modèle d'EF-19) ; **C** B + un « mode libre » explicite qui permet de changer les constantes, marqué « non physique » partout | **B** pour E2, C réévalué après E2 : cohérent avec D05 / EF-19, garde « vrai d'abord » sans brider la création | Spec E2 |
+| Q-B | **Tranchée (D26)** : option C. Énoncé d'origine : cible de fluidité des étapes lourdes (E3 galaxie, E4 surfaces) sur la machine de référence | **A** 60 fps médian partout, la qualité s'adapte ; **B** 60 fps en E1–E2, ≥ 30 fps accepté en E3–E5 ; **C** 60 fps en qualité « par défaut », ≥ 30 fps en qualité « ultra » | **C** : garde la fluidité qui inquiétait l'owner, sans plafonner le réalisme visé (U-01) | Spec E3 ; oriente l'étude technique dès maintenant |
 | Q-C | Budget disque des données réelles (catalogues d'étoiles, relief réel de la Terre, de la Lune, de Mars) | **A** ≤ 10 Go installé ; **B** ≤ 50 Go ; **C** ≤ 200 Go | **B** : couvre des catalogues d'étoiles filtrés et des reliefs de résolution moyenne ; réévalué en E4 | Spec E3 |
-| Q-D | Niveau de simulation de la vie et des civilisations (E5) | **A** agrégé et statistique (biomasse, diversité, niveau technologique par planète) ; **B** A + espèces et civilisations individualisées ; **C** agents individuels visibles à la surface | **A** puis B : seul niveau tenable sur des milliards d'années et étiquetable honnêtement ; C seulement localement, plus tard | Avant E5 ; à trancher plus tard |
+| Q-D | **Tranchée (D127, D130, D134, via Q-V6)** : évolution par modèles explicites et reproductibles ; biosphère agrégée, civilisations puis États individualisés ; individus visibles localement réévalués après E10. Énoncé d'origine : niveau de simulation de la vie et des civilisations (E5) | **A** agrégé et statistique (biomasse, diversité, niveau technologique par planète) ; **B** A + espèces et civilisations individualisées ; **C** agents individuels visibles à la surface | **A** puis B : seul niveau tenable sur des milliards d'années et étiquetable honnêtement ; C seulement localement, plus tard | Plus rien (tranchée) |

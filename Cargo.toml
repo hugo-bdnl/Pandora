@@ -19,7 +19,7 @@ members = [
     "crates/app",
     "crates/lab",
 ]
-# Le prototype `proto/rs` garde son propre workspace (lecture seule, pas de fusion).
+# `proto/` : prototype de départage local, non versionné hormis `proto/results` (propre workspace).
 exclude = ["proto"]
 
 [workspace.package]
