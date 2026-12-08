@@ -164,7 +164,7 @@ resizing, BC7 sRGB encoding with mips (project encoder `tools/textures/bc7_mode6
   see `data/saves/README.md`). Original content derived from the ephemerides, test masses and constants above; the save
   contains the solar-system state at the demo date (impact instant minus 6 h) and no event.
 - **Licence**: project-original; the JPL-derived data it embeds keep the terms of the sections above.
-- **Not verified**: the licence under which the project itself is distributed (workspace manifest: `LicenseRef-Pandora`, no text in the repository).
+- **Project licence**: code under `MIT OR Apache-2.0` (D132, `LICENSE-MIT`, `LICENSE-APACHE`); third-party assets and data keep the licences recorded in this file.
 
 | File | Content | Licence |
 |---|---|---|

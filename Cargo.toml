@@ -26,7 +26,7 @@ exclude = ["proto"]
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.99"
-license = "LicenseRef-Pandora"
+license = "MIT OR Apache-2.0"
 publish = false
 
 # Versions figées au lot L0 de la spec 003 ; `Cargo.lock` est versionné ; toujours `--locked`.

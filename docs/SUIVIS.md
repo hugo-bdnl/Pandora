@@ -3,6 +3,9 @@
 _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. Tenu à jour avec `STATUS.md`._
 
 ## Par lot à venir
+- Revue 2c (M2) → nouveau lot 1h (`physics-dev`) : Terre, Mars et Mercure dessinés aplatis mais collision sphérique (`nbody_aim.rs::planet_shapes` ne parcourt que les systèmes à lunes) ; contact à 14,3 km au-dessus du pôle terrestre, 13,3 km pour Mars ; contraire à D104.
+- Revue 2c (m1) : le test de forme de `bridge.rs` recopie la règle `k` de `nbody_aim.rs` ; exposer la forme de collision vivante en lecture seule et la comparer.
+- Revue 2c (m2) → 4c : coquille d'atmosphère terrestre sphérique sur Terre aplatie (altitude −14 km au pôle, +7 km à l'équateur) ; mesurer l'écart de luminance du limbe polaire.
 - CA-99 → lot 2a (déjà fusionné) : assombrissement centre-bord Pierce & Slaughter 1977 (0,29462 / 0,98032 / −0,27494) à reporter dans `photometry.rs:61`, `shadow.part.wgsl` (`SH_A*`, `SH_TOTAL` 0,405350), `sphere.wgsl:202`, tests `shadows/disc.rs:267` et `shadows/tests.rs:394` ; rejouer TOL-70 et TOL-76 (`render-dev`).
 - CA-99 → 4b : TOL-64 marge 1,04 seulement aux contacts U2/U3 (écart transverse) ; Callisto contrôlée en 2037 (banc jusqu'au 2037-06-14) ; `T_aer` calé avant l'ouverture de 4d (TOL-76).
 - Lot 0c : grille des sous-systèmes en JSON (83 Mo, ~40 Mo compressés dans l'historique) ; fusion et ids tranchés au lot 1a (fusion au chargement, planètes 5 à 10, lunes 14 à 25).
@@ -226,7 +229,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Marqueurs EF-11 sans libellé à l'écran (`MarkerDraw::label_px` non peint par `ui`), catalogue comme objets créés ; à poser en D1 ou au prochain lot `ui`. (Absorbé par E1.2, m9, m6.)
 - Revue 4707a57 (mineurs) : test GPU b7 ne détecte pas le cas ×1,1 (vérifier le halo hors du limbe) ; pas de test monde du marqueur d'une masse créée après retrait et rechargement (prolonger q9) ; un marqueur devant un disque résolu n'est pas sélectionnable au clic (priorité du disque dans `pick.rs:97`), gênant pour un météore en approche finale. (Priorité du disque : absorbée par E1.2, m9.)
 - U4 démo : clés `ui-demo-*` (étapes de la démonstration) définies mais jamais affichées ; libellé d'étape à l'écran, candidat D1 (remarque owner, vidéo CA-46).
-- W1 : points non vérifiés du registre (statut hors États-Unis des médias NASA et données JPL ; provenance amont des textures Solar System Scope ; licence du projet `LicenseRef-Pandora` sans texte dans le dépôt) ; fichiers transitoires du `.gitignore` (`full.tmp/`, `*.part`, `saves/*.tmp`) signalés par ENF-14 s'ils traînent.
+- W1 : points non vérifiés du registre (statut hors États-Unis des médias NASA et données JPL ; provenance amont des textures Solar System Scope) ; fichiers transitoires du `.gitignore` (`full.tmp/`, `*.part`, `saves/*.tmp`) signalés par ENF-14 s'ils traînent.
 - CA-07 (D89) : relevé agents par lot à tenir automatiquement à partir d'E1.2 (outil ou hook à définir à l'ouverture d'E1.2). (Absorbé par E1.2, m9.)
 - D93 : à 5 ans/s, débit physique mesuré 1,8 an/s (banc `d93_host_presenter`) ; aucun critère à ce cran, à porter à l'owner avec les résultats Q3.
 - Produit en fin de plage (2076-12-31) : l'interface affiche « Simulation en retard » (`main.ftl:88`) au lieu d'un message « fin de plage » ; pas de pause à la borne. (Absorbé par E1.2, m9.)

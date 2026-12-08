@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-03 (lot 2b fusionné et poussé)_
+_Mis à jour : 2026-12-08 (enrichissement de l'idée en cours, lot 2c en correction)_
 
 ## Phase
 
@@ -32,7 +32,11 @@ solaire + événements, (2) création planètes / étoiles, (3) galaxie procédu
 
 ## En cours
 
-- Aucun lot en cours. Prochain : lot 2c (paires avec les lunes, aplatissement des autres planètes, `render-dev`).
+- **Lot 2c** (`render-dev`, worktree `lot-2c`) : revue avec un bloquant (TOL-70 (a) dépassée à 32 nœuds dans la pénombre
+  Terre–Lune), correctif en cours, puis contre-revue, barrière et fusion. M2 de la revue → futur lot 1h (`physics-dev`).
+- **Enrichissement de l'idée** (orchestrateur avec l'owner, itératif) : D123 à D133 (vie autonome, IA décideuse de
+  civilisations, physique spéculative en option, dépôt public sous MIT OR Apache-2.0, candidature Claude for OSS).
+  Prochain : vision v3, découpage en livrables autonomes, puis description du projet pour ingénieurs et managers.
 - Fusionnés et poussés : **1a** passage au corps (`6662c6e`) ; **1b** J2/J4 (`8cef880`) ; **1c** sous-systèmes niveau
   `sim` (`85a8449`) ; **1d** sous-systèmes dans `world::region` (`a3939fd`, 2026-12-01 ; Mars au barycentre 4,
   TOL-68 (b), ADR-0029 amendements 3 et 4) ; **1e** vue de publication avec les membres, temps de lumière,
