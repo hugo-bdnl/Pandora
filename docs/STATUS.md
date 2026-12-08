@@ -37,8 +37,8 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
 - **Lot 2c** (`render-dev`, worktree `lot-2c`) : revue avec un bloquant (TOL-70 (a) dépassée à 32 nœuds dans la pénombre
   Terre–Lune), correctif en cours, puis contre-revue, barrière et fusion. M2 de la revue → futur lot 1h (`physics-dev`).
 - **Vision v3** adoptée (D134) et reportée dans le cadrage ; docs, agents et skills mis au jour ; branches et tags
-  périmés supprimés (archives `archive/*`). Prochain : README public et dossier de candidature Claude for OSS (D132),
-  puis description du projet pour ingénieurs et managers.
+  périmés supprimés (archives `archive/*`). README public poussé sur `main` ; candidature Claude for OSS envoyée le
+  2026-12-08 (D132). Description longue du projet abandonnée (inutile).
 - **Audit du dépôt** (2026-12-08) : constats 1 à 4 à corriger juste après le lot 2c (D134, `SUIVIS.md`).
 - Fusionnés et poussés : **1a** passage au corps (`6662c6e`) ; **1b** J2/J4 (`8cef880`) ; **1c** sous-systèmes niveau
   `sim` (`85a8449`) ; **1d** sous-systèmes dans `world::region` (`a3939fd`, 2026-12-01 ; Mars au barycentre 4,
