@@ -1,0 +1,7 @@
+adaptateur : AMD Radeon RX 6700  (Vulkan), profil release
+plein_ecran_orbite_400km_dans_la_penombre_de_la_lune : 100.0 % des pixels traversent l'atmosphère, 100.0 % d'entre eux sont dans la pénombre
+plein_ecran_orbite_400km_dans_la_penombre_de_la_lune : surcoût médian des 3 passes +2.1383 ms (min +2.1362, max +2.1406)
+oblique_sol_au_centre_de_l_ombre_regard_a_l_horizon : surcoût médian des 3 passes +2.2600 ms (min +2.2574, max +2.2611)
+plein_ecran_orbite_400km_hors_penombre : surcoût médian des 3 passes +0.8660 ms (min +0.8640, max +0.8671)
+eclipse_soleil_terre_a_1500000km_36pct_des_pixels : surcoût médian des 3 passes +0.3168 ms (min +0.2810, max +0.3701)
+eclipse_lune_lune_pleine_image : surcoût médian des 3 passes +0.0500 ms (min +0.0494, max +0.0525)

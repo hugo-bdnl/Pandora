@@ -197,10 +197,8 @@ impl ShadowPlan {
             }
             let position = UniversePos::delta_m(frame.sun, body.position);
             let sun_distance = position.length();
-            // Corps aplati (lot 2b) : le rayon du plan est le rayon équatorial (sphère englobante, test conservateur).
-            let spheroid = crate::shape::spheroid_for(&body.material.0);
-            let radius =
-                spheroid.map_or(body.radius_m, |s| s.equatorial_for_radius_m(body.radius_m));
+            // Corps aplati (lots 2b et 2c, `BodyDraw::shape`) : le rayon du plan est le rayon équatorial (sphère englobante, test conservateur).
+            let radius = body.shape.map_or(body.radius_m, |s| s.equatorial_m);
             let shadow_radius = radius * (1.0 + shadow_radius_enlargement(&body.material.0));
             let (axis, tan_gamma) = if sun_distance > 0.0 {
                 let s = ((self.sun_radius + shadow_radius) / sun_distance).min(0.999_999);
@@ -219,7 +217,7 @@ impl ShadowPlan {
                 tan_gamma,
                 refracts: def_for(&body.material.0).is_some(),
                 pole: body.orientation * DVec3::Y,
-                polar_ratio: spheroid.map_or(1.0, |s| s.polar_ratio()),
+                polar_ratio: body.shape.map_or(1.0, |s| s.polar_ratio),
             });
         }
     }

@@ -102,6 +102,7 @@ fn measure(
         radius_m: SATURN_R_M,
         orientation: DQuat::IDENTITY,
         material: MaterialKey("saturn".to_owned()),
+        shape: None,
     };
     let bodies = [body];
     let frame = RenderFrame {
@@ -208,6 +209,7 @@ fn region_mean(h: &mut Harness, b_deg: f64, (lo, hi): (f64, f64)) -> f64 {
         radius_m: SATURN_R_M,
         orientation: DQuat::IDENTITY,
         material: MaterialKey("saturn".to_owned()),
+        shape: None,
     }];
     let frame = RenderFrame {
         camera: cam,

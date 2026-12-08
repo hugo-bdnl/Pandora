@@ -403,6 +403,7 @@ mod tests {
             radius_m,
             orientation: glam::DQuat::IDENTITY,
             material: crate::frame::MaterialKey("earth".to_owned()),
+            shape: None,
         }
     }
 

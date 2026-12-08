@@ -20,6 +20,7 @@ fn earth(key: u64, x: f64) -> BodyDraw {
         radius_m: 6.371e6,
         orientation: DQuat::IDENTITY,
         material: MaterialKey("earth".to_owned()),
+        shape: None,
     }
 }
 

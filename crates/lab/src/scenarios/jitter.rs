@@ -232,6 +232,7 @@ impl JitterDriver {
             radius_m: 0.5,
             orientation: DQuat::from_rotation_y(0.4) * DQuat::from_rotation_x(0.3),
             material: test_material(MeshKind::Cube, [255, 255, 255], true),
+            shape: None,
         };
         Ok((
             body,

@@ -1,0 +1,88 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.28s
+────────────
+ Nextest run ID 88d30b81-7551-4c80-85b8-d72453cb260f with nextest profile: default
+    Starting 7 tests across 1 binary
+       START [         ] (1/7) pandora-render::e12_2c_pairs ca121_earth_on_moon
+
+running 1 test
+earth sur moon : Soleil à 1.00 au, 7874 points (449 dans l'ombre, 7088 en pénombre), 1 occultant(s) ; GPU contre CPU 2.45e-6, CPU contre exact 3.14e-8 (seuil TOL-70 (b) 1.00e-4)
+earth_shape_test sur moon (image) : 49388 pixels, 2273 dans l'ombre, 45504 en pénombre, F rendu de 0.0004 à 0.9877, pire écart au modèle exact 2.96e-6
+test ca121_earth_on_moon ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 3.45s
+
+        PASS [   3.545s] (1/7) pandora-render::e12_2c_pairs ca121_earth_on_moon
+       START [         ] (2/7) pandora-render::e12_2c_pairs ca121_moon_on_earth
+
+running 1 test
+moon sur earth_shape_test : Soleil à 1.00 au, 15953 points (102 dans l'ombre, 5272 en pénombre), 1 occultant(s) ; GPU contre CPU 4.08e-7, CPU contre exact 1.05e-7 (seuil TOL-70 (b) 1.00e-4)
+moon sur earth_shape_test (image) : 99336 pixels, 92 dans l'ombre, 28442 en pénombre, F rendu de 0.0128 à 1.0000, pire écart au modèle exact 1.37e-5
+test ca121_moon_on_earth ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.59s
+
+        PASS [   0.688s] (2/7) pandora-render::e12_2c_pairs ca121_moon_on_earth
+       START [         ] (3/7) pandora-render::e12_2c_pairs ca121_moon_on_moon_europa_on_io
+
+running 1 test
+europa sur io : Soleil à 5.20 au, 9096 points (2905 dans l'ombre, 1570 en pénombre), 1 occultant(s) ; GPU contre CPU 1.48e-6, CPU contre exact 2.61e-7 (seuil TOL-70 (b) 1.00e-4)
+europa sur io (image) : 49388 pixels, 15371 dans l'ombre, 6701 en pénombre, F rendu de 0.0000 à 1.0000, pire écart au modèle exact 2.65e-5
+test ca121_moon_on_moon_europa_on_io ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.57s
+
+        PASS [   0.656s] (3/7) pandora-render::e12_2c_pairs ca121_moon_on_moon_europa_on_io
+       START [         ] (4/7) pandora-render::e12_2c_pairs ca121_moon_on_planet_io_on_jupiter
+
+running 1 test
+io sur jupiter : Soleil à 5.20 au, 18385 points (3589 dans l'ombre, 2800 en pénombre), 1 occultant(s) ; GPU contre CPU 1.44e-6, CPU contre exact 2.16e-6 (seuil TOL-70 (b) 1.00e-4)
+io sur jupiter (image) : 116964 pixels, 20868 dans l'ombre, 14912 en pénombre, F rendu de 0.0000 à 1.0000, pire écart au modèle exact 6.26e-5
+test ca121_moon_on_planet_io_on_jupiter ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.58s
+
+        PASS [   0.668s] (4/7) pandora-render::e12_2c_pairs ca121_moon_on_planet_io_on_jupiter
+       START [         ] (5/7) pandora-render::e12_2c_pairs ca121_planet_on_moon_jupiter_on_io
+
+running 1 test
+jupiter sur io : Soleil à 5.20 au, 9096 points (3524 dans l'ombre, 2176 en pénombre), 1 occultant(s) ; GPU contre CPU 2.20e-5, CPU contre exact 9.20e-8 (seuil TOL-70 (b) 1.00e-4)
+jupiter sur io (image) : 49388 pixels, 19903 dans l'ombre, 10684 en pénombre, F rendu de 0.0000 à 1.0000, pire écart au modèle exact 3.04e-5
+test ca121_planet_on_moon_jupiter_on_io ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.58s
+
+        PASS [   0.673s] (5/7) pandora-render::e12_2c_pairs ca121_planet_on_moon_jupiter_on_io
+       START [         ] (6/7) pandora-render::e12_2c_pairs the_choice_of_occluders_does_not_depend_on_body_names
+
+running 1 test
+test the_choice_of_occluders_does_not_depend_on_body_names ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+        PASS [   0.070s] (6/7) pandora-render::e12_2c_pairs the_choice_of_occluders_does_not_depend_on_body_names
+       START [         ] (7/7) pandora-render::e12_2c_pairs tol_70_b_d122_far_systems_uranus_neptune_pluto
+
+running 1 test
+Uranus-Miranda / miranda sur uranus : seuil D122 2.02e-4 (1e-4 x 2.02)
+miranda sur uranus : Soleil à 19.19 au, 18385 points (4322 dans l'ombre, 2155 en pénombre), 1 occultant(s) ; GPU contre CPU 2.23e-6, CPU contre exact 1.34e-5 (seuil TOL-70 (b) 2.02e-4)
+Uranus-Miranda / uranus sur miranda : seuil D122 2.02e-4 (1e-4 x 2.02)
+uranus sur miranda : Soleil à 19.19 au, 9096 points (3786 dans l'ombre, 1582 en pénombre), 1 occultant(s) ; GPU contre CPU 1.01e-4, CPU contre exact 1.52e-5 (seuil TOL-70 (b) 2.02e-4)
+Uranus-Ariel / ariel sur uranus : seuil D122 2.02e-4 (1e-4 x 2.02)
+ariel sur uranus : Soleil à 19.19 au, 18385 points (4857 dans l'ombre, 1701 en pénombre), 1 occultant(s) ; GPU contre CPU 2.26e-6, CPU contre exact 8.42e-6 (seuil TOL-70 (b) 2.02e-4)
+Uranus-Ariel / uranus sur ariel : seuil D122 2.02e-4 (1e-4 x 2.02)
+uranus sur ariel : Soleil à 19.19 au, 9096 points (3936 dans l'ombre, 1219 en pénombre), 1 occultant(s) ; GPU contre CPU 7.62e-5, CPU contre exact 6.28e-6 (seuil TOL-70 (b) 2.02e-4)
+Neptune-Triton / triton sur neptune : seuil D122 3.17e-4 (1e-4 x 3.17)
+triton sur neptune : Soleil à 30.07 au, 18385 points (5355 dans l'ombre, 1256 en pénombre), 1 occultant(s) ; GPU contre CPU 7.61e-6, CPU contre exact 6.25e-6 (seuil TOL-70 (b) 3.17e-4)
+Neptune-Triton / neptune sur triton : seuil D122 3.17e-4 (1e-4 x 3.17)
+neptune sur triton : Soleil à 30.07 au, 9096 points (4056 dans l'ombre, 904 en pénombre), 1 occultant(s) ; GPU contre CPU 3.71e-5, CPU contre exact 1.69e-5 (seuil TOL-70 (b) 3.17e-4)
+Pluton-Charon / charon sur pluto : seuil D122 4.16e-4 (1e-4 x 4.16)
+charon sur pluto : Soleil à 39.48 au, 16946 points (6060 dans l'ombre, 640 en pénombre), 1 occultant(s) ; GPU contre CPU 6.41e-5, CPU contre exact 7.79e-6 (seuil TOL-70 (b) 4.16e-4)
+Pluton-Charon / pluto sur charon : seuil D122 4.16e-4 (1e-4 x 4.16)
+pluto sur charon : Soleil à 39.48 au, 9096 points (3895 dans l'ombre, 631 en pénombre), 1 occultant(s) ; GPU contre CPU 1.30e-4, CPU contre exact 6.80e-6 (seuil TOL-70 (b) 4.16e-4)
+test tol_70_b_d122_far_systems_uranus_neptune_pluto ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.31s
+
+        PASS [   0.397s] (7/7) pandora-render::e12_2c_pairs tol_70_b_d122_far_systems_uranus_neptune_pluto
+────────────
+     Summary [   6.700s] 7 tests run: 7 passed, 0 skipped

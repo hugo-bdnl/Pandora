@@ -27,7 +27,7 @@ use pandora_world::{
 use winit::event::WindowEvent;
 use winit::window::Window;
 
-use crate::bridge::{bridge, radius_scale};
+use crate::bridge::{ShapeTable, bridge, radius_scale};
 use crate::dispatch::{CameraAction, DispatchState, TimeContext, dispatch};
 use crate::driver::DriverContext;
 use crate::file_dialog::{self, DialogKind};
@@ -124,6 +124,8 @@ pub fn request_next_frame(host: &HostHandle) {
 pub struct ProductSource {
     host: Option<HostHandle>,
     data: Arc<DataSet>,
+    /// Formes aplaties des corps (lot 2c d'E1.2), lues une fois dans les données.
+    shapes: ShapeTable,
     registries: Arc<Registries>,
     rig: CameraRig,
     /// Vrai une fois la vue de départ (Terre, D67) posée ; avant, la vue provisoire est gardée.
@@ -241,6 +243,7 @@ impl ProductSource {
             std::fs::read_to_string(root.join("assets").join("LICENSES.md")).unwrap_or_default();
         Ok(Self {
             host: Some(host),
+            shapes: ShapeTable::from_data(&data),
             data,
             registries,
             rig: CameraRig::new(initial),
@@ -624,7 +627,7 @@ impl FrameSource for ProductSource {
         view.exposure_bias_ev = self.state.exposure_bias_ev;
         let bridged = {
             let _zone = step_zone("next.bridge");
-            bridge(&frame_state)
+            bridge(&frame_state, &self.shapes)
         };
         // Pipeline d'une image : la suivante est demandée maintenant, l'échantillonnage tourne pendant la
         // synchronisation. `frame_state` revient intacte dans `self.frame` (même tampons).

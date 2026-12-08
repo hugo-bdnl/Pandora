@@ -21,7 +21,7 @@ use pandora_render::frame_graph::PASS_NAMES;
 use pandora_render::photometry as ph;
 use pandora_render::planet::texture::{TextureImage, rgba8_with_mips};
 use pandora_render::rings::SATURN_RINGS;
-use support::{Harness, pos};
+use support::{Harness, pos, saturn_shape};
 
 const SUB_BUDGET_MS: f64 = 2.6;
 const PASSES: usize = 3;
@@ -162,6 +162,7 @@ fn e12_2b_cost() {
             radius_m: VOLUMETRIC_RADIUS_M,
             orientation: DQuat::from_rotation_x(std::f64::consts::FRAC_PI_2),
             material: MaterialKey("saturn".to_owned()),
+            shape: saturn_shape(VOLUMETRIC_RADIUS_M),
         }];
         let frame = RenderFrame {
             camera: case.camera,

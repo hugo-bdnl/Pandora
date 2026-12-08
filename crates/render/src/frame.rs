@@ -13,6 +13,9 @@ pub struct BodyDraw {
     pub radius_m: f64,
     pub orientation: glam::DQuat,
     pub material: MaterialKey,
+    /// Forme aplatie (lot 2c d'E1.2) : demi-axe équatorial et rapport `c / a` à l'échelle du rayon courant, issus de la forme de la
+    /// simulation (`crate::shape`). `None` : sphère de rayon `radius_m`.
+    pub shape: Option<crate::shape::BodyShape>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

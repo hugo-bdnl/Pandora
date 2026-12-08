@@ -27,7 +27,7 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
-use crate::bridge::{Bridged, bridge};
+use crate::bridge::{Bridged, ShapeTable, bridge};
 use crate::driver::{Driver, DriverContext};
 use crate::messages;
 use crate::metrics::{self, FrameRow};
@@ -153,7 +153,7 @@ impl FrameSource for DriverSource {
         let frame = self.driver.update(ctx)?;
         Ok(SourceFrame {
             camera: frame.camera,
-            bridged: bridge(&state),
+            bridged: bridge(&state, &ShapeTable::default()),
             extra_bodies: frame.extra_bodies,
             radius_scale: 1.0,
             selected: None,

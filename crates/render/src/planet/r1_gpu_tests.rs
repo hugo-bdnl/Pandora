@@ -43,6 +43,7 @@ fn body(centre: DVec3, radius_m: f64, orientation: DQuat, key: &str) -> BodyDraw
         radius_m,
         orientation,
         material: MaterialKey(key.to_owned()),
+        shape: None,
     }
 }
 
@@ -324,6 +325,7 @@ fn untextured_materials_keep_their_flat_colour() {
             [255, 0, 0],
             true,
         ),
+        shape: None,
     }];
     let image =
         Scene::lit_from_camera(camera(DVec3::ZERO, DVec3::NEG_Z), &bodies).render(&gpu, &mut pass);

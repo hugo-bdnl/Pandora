@@ -97,6 +97,7 @@ impl PathDriver {
                 radius_m: half_edge_m,
                 orientation: rotation,
                 material: test_material(MeshKind::Cube, rgb, false),
+                shape: None,
             })
         };
         Ok(vec![
