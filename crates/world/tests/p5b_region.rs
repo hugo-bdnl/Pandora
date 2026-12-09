@@ -118,6 +118,7 @@ fn fresh_build(build: &RegionBuild, removed: usize) -> RegionBuild {
     }
     let primary_removed = build.primary == Some(build.bodies[removed].id);
     RegionBuild {
+        flat_planets: Default::default(),
         zonal: None,
         systems: None,
         t0_tdb_s: t_e(),
@@ -250,6 +251,7 @@ fn t10_massive_bits_do_not_depend_on_the_test_masses() {
     let fx = Fixture::load_e11();
     let with = region_build(&fx, t0());
     let without = RegionBuild {
+        flat_planets: Default::default(),
         zonal: None,
         systems: None,
         bodies: with
@@ -568,6 +570,7 @@ fn without_a_primary_the_1pn_term_is_really_cut() {
     // échoue si le 1PN reste actif.
     let fresh = fresh_build(&build, 0);
     let wrong = RegionBuild {
+        flat_planets: Default::default(),
         zonal: None,
         systems: None,
         solar_1pn: true,

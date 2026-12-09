@@ -17,6 +17,7 @@ use std::sync::Arc;
 use pandora_data::{DataSet, OblateBody, subsystem_bodies::Pole};
 use pandora_model::{ObjectId, StateVector};
 use pandora_sim::constants::{AU_M, PB_CONSTANTS};
+use pandora_sim::ellipsoid::Ellipsoid;
 use pandora_sim::subsystem::{SubsystemSpec, SystemModel};
 use pandora_sim::testmass::{MemberOrbit, PbSystem};
 use pandora_sim::{IauPole, ZonalBody, ZonalBodySpec};
@@ -268,18 +269,84 @@ impl SystemDef {
     }
 }
 
+/// Ellipsoïde de collision d'une planète de demi-axes `(a_m, c_m)` (`pck00011`) et de rayon de données `data_radius_m`, au rayon
+/// courant `radius_m` : demi-axes mis à l'échelle de `k = radius_m / data_radius_m` (M1 : `modify-body` du rayon). Rayon inchangé
+/// (mêmes bits que les données) : `k = 1` exactement et aucun arrondi de plus (hachages d'avant). La SEULE règle de mise à
+/// l'échelle : la région, le rendu et leurs tests la partagent (suivi « Revue 2c (m1) »).
+///
+/// # Errors
+/// Demi-axes invalides (`Ellipsoid::new`).
+pub fn scaled_collision_ellipsoid(
+    a_m: f64,
+    c_m: f64,
+    data_radius_m: f64,
+    radius_m: f64,
+) -> Result<Ellipsoid, pandora_sim::SimError> {
+    if radius_m.to_bits() == data_radius_m.to_bits() {
+        Ellipsoid::new(a_m, c_m)
+    } else {
+        let k = radius_m / data_radius_m;
+        Ellipsoid::new(a_m * k, c_m * k)
+    }
+}
+
+/// Planète aplatie SANS système à lunes membres (Terre, Mars, Mercure) : son ellipsoïde de collision `pck00011` (D104, lot 1h
+/// d'E1.2). Elle n'a pas de [`SystemDef`] ; la région la retrouve dans le zonal du global par `r_ref`, `J2` et pôle (corps
+/// aplati de [`SystemsContext::oblate`]), comme pour une planète dont le système a été dissous.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FlatPlanet {
+    pub planet: ObjectId,
+    /// Demi-axes équatorial et polaire, m (`pck00011` `BODY<n>99_RADII`, `subsystems.json`) : `a > c`.
+    pub equatorial_polar_m: (f64, f64),
+    /// Rayon de la planète dans les données (corps massif), m : référence de la mise à l'échelle.
+    pub planet_radius_m: f64,
+    /// `R_ref` et `J2` du corps aplati, m et sans dimension : clés de recherche dans le zonal du global.
+    pub r_ref_m: f64,
+    pub j2: f64,
+    pub pole: IauPole,
+}
+
 /// Ce que le monde garde pour reconstruire une région à sous-systèmes (snapshot, saut, chargement d'un fichier) : les
 /// constantes des systèmes et les corps aplatis du jeu de données.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SystemsContext {
     pub defs: Vec<SystemDef>,
     pub oblate: Arc<Vec<OblateBody>>,
+    /// Planètes aplaties sans système à lunes membres, par `ObjectId` croissant (lot 1h).
+    pub flat_planets: Arc<Vec<FlatPlanet>>,
 }
 
 impl SystemsContext {
     /// Rang du système dont la planète est `planet`.
     pub fn system_of_planet(&self, planet: ObjectId) -> Option<usize> {
         self.defs.iter().position(|d| d.planet == planet)
+    }
+
+    /// Ellipsoïde de collision de la planète `planet` à son rayon courant `radius_m` : celui de son système, ou celui d'une planète
+    /// aplatie sans système. `None` : pas d'ellipsoïde dans les données (sphère). Lecture seule : la forme que la région construit
+    /// et que le rendu dessine (voir [`scaled_collision_ellipsoid`]).
+    ///
+    /// # Errors
+    /// Demi-axes invalides.
+    pub fn collision_ellipsoid(
+        &self,
+        planet: ObjectId,
+        radius_m: f64,
+    ) -> Result<Option<Ellipsoid>, pandora_sim::SimError> {
+        if let Some(def) = self.defs.iter().find(|d| d.planet == planet) {
+            return def
+                .equatorial_polar_m
+                .map(|(a, c)| scaled_collision_ellipsoid(a, c, def.planet_radius_m, radius_m))
+                .transpose();
+        }
+        self.flat_planets
+            .iter()
+            .find(|f| f.planet == planet)
+            .map(|f| {
+                let (a, c) = f.equatorial_polar_m;
+                scaled_collision_ellipsoid(a, c, f.planet_radius_m, radius_m)
+            })
+            .transpose()
     }
 
     /// `(système, rang du membre)` de l'objet `id` ; le rang 0 est la planète.
@@ -422,7 +489,79 @@ pub fn systems_context(ds: &DataSet) -> Result<Option<Arc<SystemsContext>>, Worl
             oblate: oblate_body,
         });
     }
-    Ok(Some(Arc::new(SystemsContext { defs, oblate })))
+    let flat_planets = Arc::new(flat_planets(ds, &defs, &oblate)?);
+    Ok(Some(Arc::new(SystemsContext {
+        defs,
+        oblate,
+        flat_planets,
+    })))
+}
+
+/// Les planètes aplaties sans système d'un jeu de données, que des sous-systèmes existent ou non : `systems` rend les planètes à
+/// système (exclues), `None` : aucune n'a de système (monde d'un seul bloc, retour au niveau N-corps sans système reformé). La
+/// région garde ces formes indépendamment de `Subsystems` (revue du lot 1h, m1).
+///
+/// # Errors
+/// Donnée absente ou invalide.
+pub fn flat_planets_for(
+    ds: &DataSet,
+    systems: Option<&SystemsContext>,
+) -> Result<Arc<Vec<FlatPlanet>>, WorldError> {
+    if let Some(context) = systems {
+        return Ok(Arc::clone(&context.flat_planets));
+    }
+    let oblate = pandora_data::oblate::oblate_bodies(ds).map_err(WorldError::Data)?;
+    Ok(Arc::new(flat_planets(ds, &[], &oblate)?))
+}
+
+/// Planètes aplaties (`a != c`) sans définition de système : Mars (`bodies`), Terre et Mercure (`extras`). Vénus (`a = c`) et la
+/// Lune (pas d'ellipsoïde) n'y sont pas : sphères. Un corps sans corps aplati (J2 nul) n'a pas de clé de recherche : écarté.
+pub fn flat_planets(
+    ds: &DataSet,
+    defs: &[SystemDef],
+    oblate: &[OblateBody],
+) -> Result<Vec<FlatPlanet>, WorldError> {
+    let Some(subs) = &ds.subsystems else {
+        return Ok(Vec::new());
+    };
+    let candidates = subs
+        .bodies
+        .iter()
+        .map(|b| (&b.horizons_id, &b.equatorial_polar_m))
+        .chain(
+            subs.extras
+                .iter()
+                .map(|e| (&e.horizons_id, &e.equatorial_polar_m)),
+        );
+    let mut out = Vec::new();
+    for (horizons_id, shape) in candidates {
+        let Some((equatorial, polar)) = shape else {
+            continue;
+        };
+        let (a_m, c_m) = (equatorial.value_si, polar.value_si);
+        if a_m == c_m {
+            continue;
+        }
+        let Some(record) = ds.bodies.iter().find(|b| b.horizons_id == *horizons_id) else {
+            continue;
+        };
+        if defs.iter().any(|d| d.planet == record.id) {
+            continue;
+        }
+        let Some(body) = oblate.iter().find(|o| o.object == record.id) else {
+            continue;
+        };
+        out.push(FlatPlanet {
+            planet: record.id,
+            equatorial_polar_m: (a_m, c_m),
+            planet_radius_m: record.radius_m.value_si,
+            r_ref_m: body.r_ref_m.value_si,
+            j2: body.j2.value_si,
+            pole: iau_pole(&body.pole)?,
+        });
+    }
+    out.sort_by_key(|f| f.planet);
+    Ok(out)
 }
 
 /// Les systèmes à construire depuis les conditions initiales `init` : un [`SystemBuild`] par système à lunes.

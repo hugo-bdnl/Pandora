@@ -206,6 +206,7 @@ mod tests {
             ));
         }
         RegionBuild {
+            flat_planets: Default::default(),
             zonal: None,
             systems: None,
             t0_tdb_s: 0.0,
@@ -352,6 +353,7 @@ mod tests {
         .expect("racine des données");
         let ds = pandora_data::load(&root).expect("chargement");
         let ctx = RebuildContext {
+            flat_planets: Default::default(),
             shards: 1,
             test_mass_categories: Vec::new(),
             oblate: Default::default(),

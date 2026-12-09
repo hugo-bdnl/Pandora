@@ -464,6 +464,7 @@ impl World {
         params.dt_max_test_mass_s = test_mass_dt_max_s(&massive, primary.map(|_| 0));
         let zonal = crate::zonal::zonal_field_for(&bodies, &self.oblate)?;
         let build = RegionBuild {
+            flat_planets: Arc::clone(&self.flat_planets),
             zonal,
             systems,
             t0_tdb_s: t_e,

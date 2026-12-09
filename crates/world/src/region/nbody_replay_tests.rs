@@ -134,6 +134,7 @@ fn game_meta() -> GameMeta {
 /// Unités de rejeu qu'un chargement de `file` prélève (budget de mesure : jamais de refus).
 fn replay_units(env: &Env, file: &SaveFile) -> u64 {
     let ctx = RebuildContext {
+        flat_planets: Default::default(),
         shards: 1,
         test_mass_categories: pandora_content::builtin()
             .expect("registres livrés")

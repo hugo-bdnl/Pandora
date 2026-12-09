@@ -328,7 +328,7 @@ impl World {
         let log = check_journal(h, &reg, known_message_keys)?;
         let statuses = statuses_of(h, known_message_keys)?;
         let store = store_of(h, &reg, build, &log, known_message_keys)?;
-        let (slots, oblate, systems) = slots_of(file, &reg, build)?;
+        let (slots, oblate, systems, flat_planets) = slots_of(file, &reg, build)?;
         let mut world = World::from_restored_parts(
             reg.categories.clone(),
             store,
@@ -345,6 +345,7 @@ impl World {
         // Constantes des sous-systèmes (lot 1d d'E1.2) : journalisation d'une dissolution, restauration des snapshots, niveau
         // analytique d'un membre. Sans elles un monde rechargé ignorerait la hiérarchie de sa propre région.
         world.systems = systems;
+        world.flat_planets = flat_planets;
         world.log = log;
         world.applied = applied;
         world.statuses = statuses;
@@ -572,6 +573,7 @@ type Restored = (
     Vec<RegionSlot>,
     Arc<Vec<pandora_data::OblateBody>>,
     Option<Arc<crate::solar_systems::SystemsContext>>,
+    Arc<Vec<crate::solar_systems::FlatPlanet>>,
 );
 
 /// Une région par section : décodage, `instantiate` (propagateur neuf, déjà restauré à l'instant du snapshot), contrôles de
@@ -586,7 +588,9 @@ fn slots_of(
     // région vient du fichier (codec `nbody-ias15` version 2, lot 1g), non de ces constantes.
     let oblate = Arc::new(pandora_data::oblate::oblate_bodies(build.ds).map_err(WorldError::Data)?);
     let systems = crate::solar_systems::systems_context(build.ds)?;
+    let flat_planets = crate::solar_systems::flat_planets_for(build.ds, systems.as_deref())?;
     let ctx = RebuildContext {
+        flat_planets: Arc::clone(&flat_planets),
         oblate: Arc::clone(&oblate),
         local_ids: Vec::new(),
         shards: build.cfg.threads,
@@ -627,7 +631,7 @@ fn slots_of(
             locals: locals.clone(),
         });
     }
-    Ok((slots, oblate, systems))
+    Ok((slots, oblate, systems, flat_planets))
 }
 
 /// Empreintes des fichiers de `data/` que la partie a lues et que ce build connaît (sources, corps, index du jeu) :

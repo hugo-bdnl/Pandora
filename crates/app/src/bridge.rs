@@ -441,33 +441,18 @@ mod tests {
         pandora_data::load(&root).expect("données")
     }
 
-    /// Forme de collision de la planète `id` au rayon `radius_m`, telle que `nbody_aim.rs::planet_shapes` la construit : demi-axes de
-    /// `SystemDef::equatorial_polar_m` mis à l'échelle de `k = radius_m / SystemDef::planet_radius_m` (1 exactement à rayon inchangé).
+    /// Forme de collision de la planète `id` au rayon `radius_m`, lue à la source unique côté monde
+    /// (`SystemsContext::collision_ellipsoid`, qui couvre les systèmes et les planètes aplaties sans système). `None` : sphère.
     fn collision_shape(
         data: &DataSet,
         id: ObjectId,
         radius_m: f64,
-    ) -> pandora_sim::ellipsoid::Ellipsoid {
-        let context = pandora_world::solar_systems::systems_context(data)
+    ) -> Option<pandora_sim::ellipsoid::Ellipsoid> {
+        pandora_world::solar_systems::systems_context(data)
             .expect("contexte")
-            .expect("systèmes");
-        let def = context
-            .defs
-            .iter()
-            .find(|d| d.planet == id)
-            .unwrap_or_else(|| panic!("{id:?} : pas de système (donc pas de forme de collision)"));
-        let (a_m, c_m) = def.equatorial_polar_m.expect("ellipsoïde de collision");
-        let k = if radius_m.to_bits() == def.planet_radius_m.to_bits() {
-            1.0
-        } else {
-            radius_m / def.planet_radius_m
-        };
-        if k == 1.0 {
-            pandora_sim::ellipsoid::Ellipsoid::new(a_m, c_m)
-        } else {
-            pandora_sim::ellipsoid::Ellipsoid::new(a_m * k, c_m * k)
-        }
-        .expect("ellipsoïde")
+            .expect("systèmes")
+            .collision_ellipsoid(id, radius_m)
+            .expect("ellipsoïde")
     }
 
     fn planet_id(data: &DataSet, horizons_id: &str) -> (ObjectId, f64) {
@@ -484,15 +469,16 @@ mod tests {
     }
 
     #[test]
-    fn the_drawn_shape_is_the_collision_shape_for_saturn_and_jupiter_also_after_a_radius_edit() {
+    fn the_drawn_shape_is_the_collision_shape_for_every_flat_planet_after_a_radius_edit() {
         let data = real_data();
         let table = ShapeTable::from_data(&data);
-        for horizons_id in ["699", "599", "799", "899"] {
+        for horizons_id in ["199", "399", "499", "599", "699", "799", "899"] {
             let (id, data_radius_m) = planet_id(&data, horizons_id);
             // Rayon des données, doublé, vingt fois (mode agrandi par édition) et réduit de moitié.
             for factor in [1.0, 2.0, 20.0, 0.5] {
                 let radius_m = data_radius_m * factor;
-                let collision = collision_shape(&data, id, radius_m);
+                let collision = collision_shape(&data, id, radius_m)
+                    .unwrap_or_else(|| panic!("{horizons_id} aplatie : pas de collision"));
                 let drawn = table
                     .shape_of(id, radius_m)
                     .unwrap_or_else(|| panic!("{horizons_id} aplatie : pas de forme"));
@@ -514,8 +500,8 @@ mod tests {
 
     #[test]
     fn the_drawn_earth_has_the_pck_radii_scaled_like_the_planets_also_after_a_radius_edit() {
-        // La Terre n'a pas d'ellipsoïde de collision dans `planet_shapes` (aucun système à lunes) : référence = les données de
-        // `extras` (pck00011 `BODY399_RADII`, 6 378,1366 / 6 356,7519 km) et la règle de `nbody_aim.rs` (k = rayon / rayon des données).
+        // Valeurs absolues de pck00011 `BODY399_RADII` (6 378,1366 / 6 356,7519 km), en plus de l'égalité avec la collision
+        // (lot 1h : la Terre a un ellipsoïde de collision, `SystemsContext::collision_ellipsoid`) vérifiée ci-dessus.
         let data = real_data();
         let table = ShapeTable::from_data(&data);
         let (id, data_radius_m) = planet_id(&data, "399");
@@ -530,6 +516,18 @@ mod tests {
             table.shape_of(id, data_radius_m).unwrap().equatorial_m,
             6_378_136.6
         );
+    }
+
+    #[test]
+    fn venus_is_a_sphere_both_drawn_and_in_collision() {
+        let data = real_data();
+        let table = ShapeTable::from_data(&data);
+        let (id, data_radius_m) = planet_id(&data, "299");
+        for factor in [1.0, 2.0, 0.5] {
+            let radius_m = data_radius_m * factor;
+            assert!(table.shape_of(id, radius_m).is_none(), "x{factor}");
+            assert!(collision_shape(&data, id, radius_m).is_none(), "x{factor}");
+        }
     }
 
     #[test]
