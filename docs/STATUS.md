@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-09 (lot 1h commité sur `fix/e1.2-1h`, fusion en attente du feu vert owner)_
+_Mis à jour : 2026-12-09 (lot 1h fusionné et poussé ; prochains lots 2d, 2e)_
 
 ## Phase
 
@@ -50,11 +50,11 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
   Saturne ↔ anneaux (`65bfc06`, 2026-12-03) ; **2c** forme aplatie de toutes les planètes, ombres des paires avec les
   lunes (`cb919a0`, 2026-12-09 ; référence `measurements/r2/3_saturn_rings.png` revalidée par l'owner).
 - **1h** formes de collision aplaties de Mercure, la Terre et Mars, aussi sans sous-système ; TOL-78 (a′) ≤ 3 cm
-  (`astrophysicist`) ; test du rendu sur la forme de collision (`fix/e1.2-1h`, barrière 2414/2414, non fusionné).
+  (`astrophysicist`) ; test du rendu sur la forme de collision (`169f0a5`, barrière 2414/2414, fusionné et poussé).
 
 ## Prochains lots
 
-- Fusion de `fix/e1.2-1h` (feu vert owner) ; 2d, 2e ; 3 (interface, 3f régénère la démo) ; 4 (recette).
+- 2d, 2e ; 3 (interface, 3f régénère la démo) ; 4 (recette).
 
 ## En attente owner
 
