@@ -18,6 +18,7 @@
 use std::collections::BTreeSet;
 
 use pandora_model::StateVector;
+use pandora_sim::codec::MAX_MASSIVE_BODIES;
 use pandora_sim::{BodyState, ForceModel, Integrator, State, test_mass_dt_max_s};
 
 use super::member_edit::{MemberChange, MemberEdit};
@@ -48,6 +49,16 @@ struct Plan {
 }
 
 impl<I: Integrator> NBodyRegion<I> {
+    /// Majorant du nombre de corps massifs : `Local::Massive` et `Local::Member`. L'état IAS15 porte un corps par `Massive` et
+    /// un barycentre par système vivant (au plus un par groupe de membres) ; une dissolution (`fold_system`) remplace ce
+    /// barycentre par ses `k` membres. Ce compte majore donc l'état courant et l'état après toute dissolution.
+    pub(super) fn massive_bound(&self) -> usize {
+        self.locals
+            .iter()
+            .filter(|l| matches!(l, Local::Massive(_) | Local::Member { .. }))
+            .count()
+    }
+
     /// Étape 0 : résout les indices locaux et refuse ce qui ne peut pas s'appliquer. Ne touche à rien.
     fn plan_massive(&self, edits: &[MassiveEdit]) -> Result<Plan, WorldError> {
         let target = |local: usize| -> Result<Target, WorldError> {
@@ -182,6 +193,14 @@ impl<I: Integrator> NBodyRegion<I> {
             return Err(invalid(
                 "région N-corps : le dernier corps massif ne peut pas être retiré",
             ));
+        }
+        // Plafond par région (les forces sont en O(N²)) : refus avant toute coupe, le même que celui du décodeur. Pire cas
+        // après dissolution (les membres des sous-systèmes comptent, `massive_bound`).
+        let massive_after = self.massive_bound() - plan.remove_massive.len() + plan.add.len();
+        if massive_after > MAX_MASSIVE_BODIES {
+            return Err(invalid(format!(
+                "région N-corps : {massive_after} corps massifs, au plus {MAX_MASSIVE_BODIES}"
+            )));
         }
         Ok(plan)
     }

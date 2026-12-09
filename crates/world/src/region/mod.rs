@@ -188,6 +188,12 @@ pub trait RegionPropagator: Send {
             .collect()
     }
     fn apply(&mut self, change: &Change, local: Option<usize>) -> Result<(), WorldError>;
+    /// Majorant du nombre de corps massifs de la région, état courant comme état après toute dissolution de sous-système :
+    /// corps massifs et membres de sous-systèmes (audit 2026-12-08 (1), M1). Sert au plafond `MAX_MASSIVE_BODIES` posé
+    /// avant tout snapshot. Par défaut : 0 (régions sans corps massif dynamique).
+    fn massive_body_bound(&self) -> usize {
+        0
+    }
     /// Synchronisation dure à `t_e` (le monde y est déjà) et changements de corps massifs, en une seule coupe
     /// (evenements-corps-massifs.md § 2). Par défaut : refus (régions analytique et figée).
     ///
@@ -352,6 +358,15 @@ pub trait PropagatorSnapshot: Send + Sync {
     /// Ajoute l'encodage du snapshot à `out` ; sans effet quand [`Self::codec`] rend `None`.
     fn encode(&self, out: &mut Vec<u8>) {
         let _ = out;
+    }
+    /// Le snapshot est écrivable dans une partie : un état de plus de `MAX_MASSIVE_BODIES` corps massifs serait refusé au
+    /// chargement (`ias15_codec`), il l'est donc déjà à l'écriture (défense en profondeur, audit 2026-12-08 (1)). Par défaut :
+    /// toujours.
+    ///
+    /// # Errors
+    /// État non écrivable.
+    fn check_writable(&self) -> Result<(), WorldError> {
+        Ok(())
     }
     fn as_any(&self) -> &dyn std::any::Any;
     /// Niveau du propagateur qui a produit ce snapshot ; `None` : inconnu (snapshot de test), le monde restaure alors

@@ -614,6 +614,10 @@ where
         }))
     }
 
+    fn massive_body_bound(&self) -> usize {
+        self.massive_bound()
+    }
+
     fn apply_massive(
         &mut self,
         t_e_tdb_s: f64,

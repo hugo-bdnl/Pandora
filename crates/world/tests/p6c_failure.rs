@@ -268,6 +268,33 @@ fn a_failure_after_creations_restores_the_creations_too() {
     assert!(w.state_at(id(second), 20_000.0).is_some());
 }
 
+/// Audit 2026-12-08 (4) : un `rebuild` raté (rejeu arrêté) laisse la table des créations comme avant l'appel ; sinon
+/// l'objet est publié avant sa création.
+#[test]
+fn a_failed_rebuild_restores_the_creations() {
+    let (mut w, _limit) = failing_world(f64::INFINITY);
+    let first = 1u64 << 32;
+    let id = pandora_model::ObjectId(first);
+    let created = spawn_meteor(&mut w, first, 100.0);
+    w.advance_to(3000.0).unwrap();
+    assert!(w.state_at(id, 50.0).is_none(), "créé après 50 s");
+    let before = observed(&w);
+    // Annulation de la création, rejeu arrêté après la première tranche.
+    let err = w
+        .cancel_with_progress(created, &mut |_| pandora_world::ReplaySlice {
+            compute_s: 0.0,
+            stop: true,
+        })
+        .unwrap_err();
+    assert!(matches!(err, WorldError::ReplayStopped), "{err:?}");
+    assert!(observed(&w) == before, "état d'avant");
+    assert!(
+        w.state_at(id, 50.0).is_none(),
+        "entrée de la création conservée : l'objet reste absent avant sa création"
+    );
+    assert!(w.state_at(id, 2000.0).is_some());
+}
+
 /// MJ1 : une avance sans événement, sans contact et dans une fenêtre ne copie pas le monde. Son échec, même après une
 /// validation en avance de la région (un cache), laisse le monde comme avant : instant, hachage, journal, statuts,
 /// curseur, snapshots ; la ré-avance donne les bits d'un monde qui n'a jamais échoué.

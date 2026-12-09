@@ -294,3 +294,43 @@ fn a_non_finite_source_value_in_a_provenance_is_refused() {
         );
     }
 }
+
+/// Audit 2026-12-08 (3) : un compteur du monde au-delà de sa borne est refusé, à la lecture comme à l'écriture, jamais
+/// écrêté. `next_event_id`, `next_seq` et `next_runtime_object_id` : borne inclusive 2^62 (un import à 2^62 - 1 les y
+/// porte) ; `next_simulation_seq` : borne exclusive 2^62.
+#[test]
+fn a_counter_at_its_limit_is_refused() {
+    const LIMIT: u64 = 1 << 62;
+    type Set = fn(&mut SaveHeader, u64);
+    // (nom, écriture, plus grande valeur permise)
+    let counters: [(&str, Set, u64); 4] = [
+        // Marge des identifiants d'événements de simulation : jusqu'à 2^63 (`SIMULATION_SEQ_BASE`).
+        ("next_event_id", |h, v| h.next_event_id = v, 1 << 63),
+        ("next_seq", |h, v| h.next_seq = v, LIMIT),
+        (
+            "next_runtime_object_id",
+            |h, v| h.next_runtime_object_id = v,
+            LIMIT,
+        ),
+        (
+            "next_simulation_seq",
+            |h, v| h.next_simulation_seq = v,
+            LIMIT - 1,
+        ),
+    ];
+    for (name, set, last) in counters {
+        for ok in [last - 1, last] {
+            let mut file = file_with_events(1);
+            set(&mut file.header, ok);
+            to_bytes(&file).unwrap_or_else(|e| panic!("{name} = {ok} : {e:?}"));
+            parse_save(&raw_bytes(&file)).unwrap_or_else(|e| panic!("{name} = {ok} lu : {e:?}"));
+        }
+        for value in [last + 1, u64::MAX] {
+            let mut file = file_with_events(1);
+            set(&mut file.header, value);
+            let detail = invalid_detail(parse_save(&raw_bytes(&file)));
+            assert!(detail.contains(name), "{name} = {value} : {detail}");
+            assert!(to_bytes(&file).is_err(), "{name} = {value} écrit");
+        }
+    }
+}

@@ -3,10 +3,10 @@
 _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. Tenu à jour avec `STATUS.md`._
 
 ## Par lot à venir
-- Audit 2026-12-08 (1, à corriger) : nombre de corps massifs illimité par scénario (10 000 `spawn-body`) ou partie (`MAX_MASSIVE_BODIES` 65 536) : forces O(N²), hôte et fermeture figés ; plafond par région à poser dans `plan_massive` et le décodeur.
-- Audit 2026-12-08 (2, à corriger) : import avec ≥ 255 événements ignorés : `Imported` évincée de la file de 256 notices, `FileFlow` bloqué en `Working` ; pousser `EventSkipped` avant `Imported` + test.
-- Audit 2026-12-08 (3) : `next_event_id`, `next_seq`, `next_runtime_object_id` d'une partie chargée non bornés (`save/check.rs`) ; borner à `MAX_USER_IDENTIFIER`, `next_simulation_seq` à 2^62.
-- Audit 2026-12-08 (4) : `rebuild` raté ne restaure pas `creations` (`world_events.rs:327`, vérifié) ; corps publié avant sa création.
+- Audit 1-4 (R0) : refus « eps massif 1e-60 » et `n2` mesurés à 9,7 à 10,2 s et 8,0 à 8,4 s (contre 4,8 à 5,9 s dans ADR-0027) ; garde-fous de test passés à 15 s. Remesurer à poste au repos avant et après `cb919a0` (2c), puis recalibrer le budget de 25 M ou amender ADR-0027.
+- Audit 1-4 (hors lot) : avec des sous-systèmes vivants, P-B plafonne l'état à 64 corps (`pb.rs:176`) ; `process_dissolve` propage l'erreur sans restaurer : une dissolution franchissant 64 corps ferait échouer l'avance au lieu d'ignorer l'événement. À tracer (`physics-dev`).
+- Audit 1-4 (hors lot) : les refus au plafond P-B passent encore par `capture` puis `restore_snapshot` ; exposer le plafond effectif via le propagateur.
+- Build : `target/` à 76 Go (1 622 binaires de test, jusqu'à 12 variantes chacun) ; regrouper les tests d'intégration en un binaire par crate (`solution-architect`, `qa-engineer`). D'ici là, `cargo clean` périodique.
 - Audit 2026-12-08 (5 et omis) : écriture atomique dupliquée (`write.rs`, `save/container.rs`) ; `EventLog` en O(n) par accès ; `FileFlow::after` ferme sur tout `Rejected` ; chemins `C:\Users\<prénom>` dans des fichiers versionnés.
 - Revue 2c (M2) → nouveau lot 1h (`physics-dev`) : Terre, Mars et Mercure dessinés aplatis mais collision sphérique (`nbody_aim.rs::planet_shapes` ne parcourt que les systèmes à lunes) ; contact à 14,3 km au-dessus du pôle terrestre, 13,3 km pour Mars ; contraire à D104.
 - Revue 2c (m1) : le test de forme de `bridge.rs` recopie la règle `k` de `nbody_aim.rs` ; exposer la forme de collision vivante en lecture seule et la comparer.

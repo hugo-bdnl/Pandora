@@ -15,6 +15,7 @@ use pandora_events::{
 use pandora_model::{
     EventId, ObjectId, ObjectStore, Original, PropertyKey, Provenance, Quantity, StateVector,
 };
+use pandora_scenario::check_identifier;
 
 use crate::classify::{EventClass, classify};
 use crate::error::WorldError;
@@ -240,6 +241,13 @@ impl World {
         let (payload, next_free) = event_type
             .assign_object_ids(payload, first_free)
             .map_err(WorldError::Event)?;
+        // Bornes des identifiants de l'utilisateur (un import peut amener un compteur à 2^62 : `with_event_log`) : refus avant
+        // toute modification, les compteurs restent à 2^62 (borne inclusive du fichier, `save/check.rs`).
+        check_identifier("event-id", id.0).map_err(WorldError::Scenario)?;
+        check_identifier("event-seq", seq).map_err(WorldError::Scenario)?;
+        if next_free > first_free {
+            check_identifier("object-id", next_free - 1).map_err(WorldError::Scenario)?;
+        }
         {
             let states = WorldStates {
                 world: self,
@@ -335,12 +343,15 @@ impl World {
         let backup = self.capture();
         let old_log = self.log.clone();
         let old_statuses = self.statuses.clone();
+        let old_creations = self.creations.clone();
         match self.rebuild_from_snapshot(key, new_log, target_tdb_s, progress) {
             Ok(report) => Ok(report),
             Err(e) => {
                 self.log = old_log;
                 let restored = self.restore_snapshot(&backup);
                 self.statuses = old_statuses;
+                self.creations = old_creations;
+                self.invalidate_read_plan();
                 // Les snapshots pris pendant le rejeu raté supposaient le journal modifié.
                 self.snapshots.invalidate_from(key);
                 restored?;

@@ -118,6 +118,7 @@ fn file_from_parts(p: &Parts<'_>, meta: &GameMeta) -> Result<SaveFile, WorldErro
         let (codec, version) = propagator
             .codec()
             .ok_or(WorldError::SaveMismatch { what: "regions" })?;
+        propagator.check_writable()?;
         let mut bytes = Vec::new();
         propagator.encode(&mut bytes);
         descriptions.push(SaveSection::describe(region.id, codec, version, &bytes));
