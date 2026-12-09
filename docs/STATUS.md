@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-08 (vision v3 adoptée, dépôt public nettoyé, lot 2c en correction)_
+_Mis à jour : 2026-12-09 (lot 2c fusionné, référence Saturne revalidée, audit 1 à 4 ensuite)_
 
 ## Phase
 
@@ -34,23 +34,23 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
 
 ## En cours
 
-- **Lot 2c** (`render-dev`, worktree `lot-2c`) : revue avec un bloquant (TOL-70 (a) dépassée à 32 nœuds dans la pénombre
-  Terre–Lune), correctif en cours, puis contre-revue, barrière et fusion. M2 de la revue → futur lot 1h (`physics-dev`).
 - **Vision v3** adoptée (D134) et reportée dans le cadrage ; docs, agents et skills mis au jour ; branches et tags
   périmés supprimés (archives `archive/*`). README public poussé sur `main` ; candidature Claude for OSS envoyée le
   2026-12-08 (D132). Description longue du projet abandonnée (inutile).
-- **Audit du dépôt** (2026-12-08) : constats 1 à 4 à corriger juste après le lot 2c (D134, `SUIVIS.md`).
+- **Audit du dépôt** (2026-12-08) : constats 1 à 4 à corriger maintenant (D134, `SUIVIS.md`), orchestrateur puis `physics-dev`.
 - Fusionnés et poussés : **1a** passage au corps (`6662c6e`) ; **1b** J2/J4 (`8cef880`) ; **1c** sous-systèmes niveau
   `sim` (`85a8449`) ; **1d** sous-systèmes dans `world::region` (`a3939fd`, 2026-12-01 ; Mars au barycentre 4,
   TOL-68 (b), ADR-0029 amendements 3 et 4) ; **1e** vue de publication avec les membres, temps de lumière,
   événement sur un membre (`9e9be6f`, ADR-0029 amendement 5) ; **1f** événements sur les lunes, contact sur l'ellipsoïde,
   Roche sur les membres (`e77e32a`, 2026-12-03, ADR-0029 amendement 6) ; **1g** formats v2, refus
   `pre-moons`, champ zonal stocké et haché, budget de rejeu 25 M (`f38276a`, 2026-12-03, ADR-0014 et 0027 amendés) ; **2b** Saturne aplatie au rendu, ombres
-  Saturne ↔ anneaux (`65bfc06`, 2026-12-03). Tags locaux `lot1a à lot1g-avant-squash`, `lot2b-avant-squash`.
+  Saturne ↔ anneaux (`65bfc06`, 2026-12-03) ; **2c** forme aplatie de toutes les planètes, ombres des paires avec les
+  lunes (`cb919a0`, 2026-12-09, non poussé ; référence `measurements/r2/3_saturn_rings.png` revalidée par l'owner). M2 de la revue
+  2c → futur lot 1h (`physics-dev`).
 
 ## Prochains lots
 
-- 2c, 2d, 2e (enchaînés) ; 3 (interface) ; 4 (recette).
+- Audit 1 à 4 ; 1h (formes de collision Terre, Mars, Mercure) ; 2d, 2e ; 3 (interface, 3f régénère la démo) ; 4 (recette).
 
 ## En attente owner
 

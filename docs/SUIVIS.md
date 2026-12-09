@@ -242,6 +242,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Q3 : CA-83 non mesurable (ni le produit ni lab ne chargent la scène de charge complète). (Crochet produit : absorbé par E1.2, m9.)
 - Barrière du 2026-11-19 : un échec intermittent non identifié (sortie tronquée), repassé vert sans changement ; garder `--no-fail-fast` et la sortie complète au prochain cas.
 - Test `u4_demo_plays_without_intervention` intermittent : un `Select(None)` après `Pause(true)` n'est pas toléré (seul l'ordre inverse l'est) ; vu une fois pendant D94 étape C.
+- Barrière du 2026-12-09 : sous charge parallèle, 3 à 8 tests `pandora-world` et `pandora-app` échouent ou s'arrêtent en `0xc0000409` (p5b_*, d94_host_*, u4_*), jeu différent à chaque passe ; tous verts en série (`--no-capture`). Piste : pression mémoire ou pile ; limiter `test-threads` des binaires lourds dans `.config/nextest.toml` (qa-engineer).
 - Lot 2a (m5) : transmission aérosols `T_aer` = 1,0 non calée sur un degré de Danjon ; calage par l'`astrophysicist` avant le lot 4 (captures de la Lune cuivrée).
 - Lot 4 : captures d'éclipse à exposition fixée et consignée, pour qu'elles restent comparables d'une version à l'autre.
 - Lot 2a : surcoût CPU des ombres quadratique (4,4 ns par paire : +0,3 ms à 300 corps, +4,4 ms à 1 000 corps tous visibles). Rien à faire en E1.2 (26 corps) ; pré-filtrage spatial à prévoir quand les scènes dépasseront ~300 corps visibles (créations, galaxie). Décision orchestrateur, pas de plafond.
