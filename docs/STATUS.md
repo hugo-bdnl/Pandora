@@ -37,7 +37,8 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
 - **Vision v3** adoptée (D134) et reportée dans le cadrage ; docs, agents et skills mis au jour ; branches et tags
   périmés supprimés (archives `archive/*`). README public poussé sur `main` ; candidature Claude for OSS envoyée le
   2026-12-08 (D132). Description longue du projet abandonnée (inutile).
-- **Audit du dépôt** (2026-12-08) : constats 1 à 4 à corriger maintenant (D134, `SUIVIS.md`), orchestrateur puis `physics-dev`.
+- **Audit du dépôt** (2026-12-08) : constats 1 à 4 confiés à `physics-dev` le 2026-12-09, branche `fix/audit-1-4`
+  (non commitée). À la reprise : relire `git diff`, relancer les tests par crate, puis revue `reviewer`, barrière, commit.
 - Fusionnés et poussés : **1a** passage au corps (`6662c6e`) ; **1b** J2/J4 (`8cef880`) ; **1c** sous-systèmes niveau
   `sim` (`85a8449`) ; **1d** sous-systèmes dans `world::region` (`a3939fd`, 2026-12-01 ; Mars au barycentre 4,
   TOL-68 (b), ADR-0029 amendements 3 et 4) ; **1e** vue de publication avec les membres, temps de lumière,
