@@ -38,3 +38,4 @@
 - [E1.2 1f pass 4 cover](project_e12_1f_pass4_cover.md) — 2026-12-02 m-A residual routes (unscreened step, 1 ms floor), pre-fix +20.319 s reproduced, Earth 0.319 s = Δt0
 - [E1.2 2b review](project_e12_2b_review.md) — 2026-12-03 ring shadow NORTH (Horizons detic->centric), osculating ∝ f, TOL-70(b) f32 sun, exact a/c, centric lat
 - [E1.2 1h TOL-78 (a′)](project_e12_1h_tol78_prime.md) — 2026-12-09 tellurics ≤ 3 cm distance; floor = absolute epoch 1.5 v ulp(t_c), SURFACE OK, (a) giants kept
+- [E1.2 2d Triton GlobalFill](project_e12_2d_triton_globalfill.md) — 2026-12-09 fill = 30 deg graticule seams only (mask +-0.08/0.1 deg), no area fill, Bland facts
