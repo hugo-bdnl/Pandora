@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-09 (correctifs audit 1 à 4 fusionnés et poussés, prochain lot 1h)_
+_Mis à jour : 2026-12-09 (lot 1h commité sur `fix/e1.2-1h`, fusion en attente du feu vert owner)_
 
 ## Phase
 
@@ -48,12 +48,13 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
   Roche sur les membres (`e77e32a`, 2026-12-03, ADR-0029 amendement 6) ; **1g** formats v2, refus
   `pre-moons`, champ zonal stocké et haché, budget de rejeu 25 M (`f38276a`, 2026-12-03, ADR-0014 et 0027 amendés) ; **2b** Saturne aplatie au rendu, ombres
   Saturne ↔ anneaux (`65bfc06`, 2026-12-03) ; **2c** forme aplatie de toutes les planètes, ombres des paires avec les
-  lunes (`cb919a0`, 2026-12-09 ; référence `measurements/r2/3_saturn_rings.png` revalidée par l'owner). M2 de la revue
-  2c → futur lot 1h (`physics-dev`).
+  lunes (`cb919a0`, 2026-12-09 ; référence `measurements/r2/3_saturn_rings.png` revalidée par l'owner).
+- **1h** formes de collision aplaties de Mercure, la Terre et Mars, aussi sans sous-système ; TOL-78 (a′) ≤ 3 cm
+  (`astrophysicist`) ; test du rendu sur la forme de collision (`fix/e1.2-1h`, barrière 2414/2414, non fusionné).
 
 ## Prochains lots
 
-- 1h (formes de collision Terre, Mars, Mercure) ; 2d, 2e ; 3 (interface, 3f régénère la démo) ; 4 (recette).
+- Fusion de `fix/e1.2-1h` (feu vert owner) ; 2d, 2e ; 3 (interface, 3f régénère la démo) ; 4 (recette).
 
 ## En attente owner
 

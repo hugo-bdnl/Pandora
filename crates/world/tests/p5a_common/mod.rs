@@ -453,6 +453,7 @@ pub fn region_build(fx: &Fixture, at: f64) -> RegionBuild {
             .map_or(0.0, |q| q.value_si)
     };
     RegionBuild {
+        flat_planets: Default::default(),
         zonal: None,
         systems: None,
         t0_tdb_s: init.t0_tdb_s,

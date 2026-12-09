@@ -202,6 +202,7 @@ pub fn test_registry() -> CategoryRegistry {
 
 pub fn build_of(sys: &Sys) -> RegionBuild {
     RegionBuild {
+        flat_planets: Default::default(),
         zonal: None,
         systems: None,
         t0_tdb_s: T0_TDB_S,

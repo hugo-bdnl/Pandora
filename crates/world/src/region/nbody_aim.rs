@@ -13,12 +13,13 @@
 use std::sync::Arc;
 
 use pandora_sim::aim::AimModel;
-use pandora_sim::ellipsoid::{BodyShape, Ellipsoid, ShapeBody};
+use pandora_sim::ellipsoid::{BodyShape, ShapeBody};
 use pandora_sim::subsystem::{BlockSystem, ContactWatch};
 use pandora_sim::{Integrator, ZonalField};
 
 use super::{Local, NBodyRegion};
 use crate::error::WorldError;
+use crate::solar_systems::scaled_collision_ellipsoid;
 
 impl<I: Integrator> NBodyRegion<I> {
     /// Forces propres des planètes aplaties pour les corps massifs `locals` (indices locaux, dans l'ordre de l'état du bac à
@@ -80,21 +81,20 @@ impl<I: Integrator> NBodyRegion<I> {
         }
         // Formes aplaties (contact sur l'ellipsoïde), dans la numérotation du bac à sable : la planète y est un corps libre.
         let mut shapes: Vec<BodyShape> = Vec::new();
-        if let Some(subs) = &self.subs {
-            for shape in self.planet_shapes()? {
-                let start = match shape.body {
-                    ShapeBody::Member { system, member } => subs
-                        .live
+        for shape in self.planet_shapes()? {
+            let start = match shape.body {
+                ShapeBody::Member { system, member } => self.subs.as_ref().and_then(|subs| {
+                    subs.live
                         .get(system)
-                        .and_then(|live| start_of_member(live.system, member)),
-                    ShapeBody::Global(massive) => start_of_massive(massive),
-                };
-                if let Some(index) = start {
-                    shapes.push(BodyShape {
-                        body: ShapeBody::Global(index),
-                        ..shape
-                    });
-                }
+                        .and_then(|live| start_of_member(live.system, member))
+                }),
+                ShapeBody::Global(massive) => start_of_massive(massive),
+            };
+            if let Some(index) = start {
+                shapes.push(BodyShape {
+                    body: ShapeBody::Global(index),
+                    ..shape
+                });
             }
         }
         if bodies.is_empty() && dissolved.is_empty() && shapes.is_empty() {
@@ -114,10 +114,38 @@ impl<I: Integrator> NBodyRegion<I> {
     }
 }
 
+/// Indice massif du corps aplati du champ zonal `zonal` qui porte le rayon de référence `r_ref_m` (mêmes bits) et le pôle `pole` :
+/// la clé d'une planète. `J2` n'en fait PAS partie : un champ zonal restauré d'une partie peut avoir un `J2` courant différent des
+/// données (ADR-0027, `check_zonal_against_scene`), la planète garde alors sa forme (m2 de la revue du lot 1h). `None` : planète
+/// absente du champ (retirée).
+///
+/// # Errors
+/// Deux corps aplatis portent la même clé : refus explicite, jamais un choix arbitraire.
+fn zonal_index_of(
+    zonal: &ZonalField,
+    r_ref_m: f64,
+    pole: &pandora_sim::IauPole,
+) -> Result<Option<usize>, WorldError> {
+    let mut found = zonal
+        .bodies()
+        .iter()
+        .filter(|b| b.r_ref_m().to_bits() == r_ref_m.to_bits() && b.pole() == pole)
+        .map(pandora_sim::ZonalBody::index);
+    let first = found.next();
+    if found.next().is_some() {
+        return Err(super::invalid(format!(
+            "champ zonal : deux corps aplatis de même rayon de référence ({r_ref_m} m) et de même pôle, forme de collision ambiguë"
+        )));
+    }
+    Ok(first)
+}
+
 impl<I: Integrator> NBodyRegion<I> {
-    /// Formes aplaties des planètes qui ont un système, quel que soit l'état du système (vivant, dissous, ou sans lune après
-    /// `LastMoonRemoved`), pour la détection de contact des masses-tests (EF-04 (4), D104, lunes-et-aplatissement.md § 10). Les
-    /// corps sans ellipsoïde (Pluton, les lunes) restent des sphères.
+    /// Formes aplaties de TOUTES les planètes qui portent des demi-axes équatorial et polaire (`pck00011`), avec ou sans lunes,
+    /// quel que soit l'état du système (vivant, dissous, ou sans lune après `LastMoonRemoved`), pour la détection de contact des
+    /// masses-tests (EF-04 (4), D104, lunes-et-aplatissement.md § 10) : planètes à système (`SystemsContext::defs`) et planètes
+    /// sans lune membre (`SystemsContext::flat_planets` : Terre, Mars, Mercure, lot 1h). Les corps sans ellipsoïde (Vénus, `a = c`,
+    /// la Lune, les lunes) restent des sphères ; Pluton (`a = c`) garde la sphère de sa définition de système.
     ///
     /// - Planète d'un système VIVANT : membre 0 (règle P-B), rayon courant dans `Live::orbits[0]`.
     /// - Autre planète : son corps massif, retrouvé par son corps aplati du champ zonal du global (même pôle IAU, `R_ref` et `J2`
@@ -127,14 +155,13 @@ impl<I: Integrator> NBodyRegion<I> {
     ///
     /// Les demi-axes des données sont mis à l'échelle de `R_courant / R_données` (M1 : `modify-body` du rayon).
     fn planet_shapes(&self) -> Result<Vec<BodyShape>, WorldError> {
-        let Some(subs) = &self.subs else {
-            return Ok(Vec::new());
-        };
         let zonal = self.massive.zonal();
         let massive = self.massive.state();
         let mut out = Vec::new();
-        for (rank, def) in subs.context.defs.iter().enumerate() {
-            let Some((a_m, c_m)) = def.equatorial_polar_m else {
+        let defs = self.subs.as_ref().map_or(&[][..], |s| &s.context.defs[..]);
+        for (rank, def) in defs.iter().enumerate() {
+            let (Some((a_m, c_m)), Some(subs)) = (def.equatorial_polar_m, self.subs.as_ref())
+            else {
                 continue;
             };
             let (body, radius_m) = if let Some(slot) = subs.slot_of(rank) {
@@ -147,17 +174,10 @@ impl<I: Integrator> NBodyRegion<I> {
                     radius,
                 )
             } else {
-                let index = zonal.as_ref().and_then(|z| {
-                    z.bodies()
-                        .iter()
-                        .find(|b| {
-                            def.oblate.as_ref().is_some_and(|o| {
-                                b.r_ref_m().to_bits() == o.r_ref_m.value_si.to_bits()
-                                    && b.j2().to_bits() == o.j2.value_si.to_bits()
-                            }) && b.pole() == &def.pole
-                        })
-                        .map(pandora_sim::ZonalBody::index)
-                });
+                let index = match (&def.oblate, zonal.as_ref()) {
+                    (Some(o), Some(z)) => zonal_index_of(z, o.r_ref_m.value_si, &def.pole)?,
+                    _ => None,
+                };
                 match index {
                     Some(i) => (
                         ShapeBody::Global(i),
@@ -169,22 +189,37 @@ impl<I: Integrator> NBodyRegion<I> {
             let Some(radius_m) = radius_m.filter(|r| r.is_finite() && *r > 0.0) else {
                 continue;
             };
-            // Rayon inchangé (mêmes bits que les données) : aucun arrondi de plus, comportement et hachages d'avant.
-            let k = if radius_m.to_bits() == def.planet_radius_m.to_bits() {
-                1.0
-            } else {
-                radius_m / def.planet_radius_m
-            };
-            let ellipsoid = if k == 1.0 {
-                Ellipsoid::new(a_m, c_m)
-            } else {
-                Ellipsoid::new(a_m * k, c_m * k)
-            }
-            .map_err(super::sim)?;
+            let ellipsoid = scaled_collision_ellipsoid(a_m, c_m, def.planet_radius_m, radius_m)
+                .map_err(super::sim)?;
             out.push(BodyShape {
                 body,
                 ellipsoid,
                 pole: def.pole.clone(),
+            });
+        }
+        // Planètes aplaties sans système à lunes membres (Terre, Mars, Mercure ; lot 1h), avec ou sans sous-système dans la
+        // région : leur corps du global est retrouvé par son corps aplati du champ zonal, comme une planète dissoute ; absent
+        // (planète retirée) : sans forme.
+        for flat in self.flat_planets.iter() {
+            let Some(z) = zonal.as_ref() else { continue };
+            let Some(index) = zonal_index_of(z, flat.r_ref_m, &flat.pole)? else {
+                continue;
+            };
+            let Some(radius_m) = massive
+                .bodies
+                .get(index)
+                .map(|b| b.radius_m)
+                .filter(|r| r.is_finite() && *r > 0.0)
+            else {
+                continue;
+            };
+            let (a_m, c_m) = flat.equatorial_polar_m;
+            let ellipsoid = scaled_collision_ellipsoid(a_m, c_m, flat.planet_radius_m, radius_m)
+                .map_err(super::sim)?;
+            out.push(BodyShape {
+                body: ShapeBody::Global(index),
+                ellipsoid,
+                pole: flat.pole.clone(),
             });
         }
         Ok(out)

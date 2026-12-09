@@ -90,6 +90,9 @@ pub struct RegionBuild {
     /// Sous-systèmes planétocentriques (lot 1d d'E1.2, ADR-0029) : les barycentres remplacent les planètes à lunes dans
     /// `bodies`. `None` : région d'un seul bloc (scène d'E1.1, régions de test, chemin de référence).
     pub systems: Option<Arc<crate::solar_systems::SystemsBuild>>,
+    /// Planètes aplaties SANS système vivant (Terre, Mars, Mercure ; lot 1h) : leur ellipsoïde de collision, tenu par la région
+    /// que des sous-systèmes existent ou non. Vide : aucune forme (scène d'E1.1, régions de test).
+    pub flat_planets: Arc<Vec<crate::solar_systems::FlatPlanet>>,
 }
 
 pub(crate) struct Engine {
@@ -123,6 +126,8 @@ pub struct World {
     pub(crate) oblate: Arc<Vec<pandora_data::OblateBody>>,
     /// Constantes des sous-systèmes planétocentriques (lot 1d d'E1.2) ; `None` : un seul bloc (scène d'E1.1, tests).
     pub(crate) systems: Option<Arc<crate::solar_systems::SystemsContext>>,
+    /// Planètes aplaties sans système (lot 1h) : transmises aux régions reconstruites (niveau, saut, chargement).
+    pub(crate) flat_planets: Arc<Vec<crate::solar_systems::FlatPlanet>>,
     /// Nœud de la grille Horizons auquel `state_provenance` décrit l'état (ADR-0020) : `init.grid_epoch_tdb_s`, posé à
     /// la construction (`t0_tdb_s` pour un monde assemblé par `from_parts`). Distinct de `anchor_tdb_s()` (T0, borne du
     /// retour arrière). Constant : un retour arrière ne le change pas, un `Jump` reconstruit le monde.
@@ -274,6 +279,14 @@ impl World {
         } else {
             None
         };
+        // Formes des planètes aplaties sans système : celles du contexte COMPLET des données, que `subsystems` soit demandé ou non
+        // (un monde à un seul bloc garde la Terre, Mars et Mercure aplaties ; Jupiter à Neptune y restent sphériques, comme dans
+        // le monde rechargé de son fichier, qui lit le même contexte).
+        let flat_planets = crate::solar_systems::flat_planets_for(
+            build.ds,
+            crate::solar_systems::systems_context(build.ds)?.as_deref(),
+        )?;
+        let region_flat = Arc::clone(&flat_planets);
         let systems_build = systems_ctx
             .as_ref()
             .map(|ctx| crate::solar_systems::systems_build(ctx, &init).map(Arc::new))
@@ -286,10 +299,12 @@ impl World {
             move |region| {
                 let mut with_systems = region.clone();
                 with_systems.systems.clone_from(&systems_build);
+                with_systems.flat_planets = region_flat;
                 solar_nbody_region(&with_systems, shards)
             },
         )?;
         world.systems = systems_ctx;
+        world.flat_planets = flat_planets;
         world.test_mass_index = build.test_masses.clone();
         progress(1.0);
         Ok(world)
@@ -380,6 +395,7 @@ impl World {
             .map_err(model_error)?;
         let zonal = crate::zonal::zonal_field_for(&bodies, &init.oblate)?;
         let region_build = RegionBuild {
+            flat_planets: Default::default(),
             t0_tdb_s: t0,
             grid_epoch_tdb_s: init.grid_epoch_tdb_s,
             primary,
@@ -565,6 +581,7 @@ impl World {
             test_mass_index: None,
             oblate: Arc::new(Vec::new()),
             systems: None,
+            flat_planets: Arc::default(),
             grid_epoch_tdb_s: t0_tdb_s,
             data_digests: Vec::new(),
             log: EventLog::empty(),
@@ -599,6 +616,7 @@ impl World {
     /// d'E1.2) : requises pour journaliser une dissolution et pour restaurer les snapshots qui en portent.
     #[must_use]
     pub fn with_systems_context(mut self, ctx: Arc<crate::solar_systems::SystemsContext>) -> Self {
+        self.flat_planets = Arc::clone(&ctx.flat_planets);
         self.systems = Some(ctx);
         self
     }

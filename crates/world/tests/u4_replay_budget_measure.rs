@@ -89,6 +89,7 @@ fn build(n: usize, m: usize, around_host: bool, host_gm: f64, orbit_m: f64) -> R
         ));
     }
     RegionBuild {
+        flat_planets: Default::default(),
         zonal: None,
         systems: None,
         t0_tdb_s: 0.0,

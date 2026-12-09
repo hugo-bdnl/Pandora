@@ -32,6 +32,7 @@ fn small_build() -> RegionBuild {
         velocity_m_per_s: [0.0; 3],
     };
     RegionBuild {
+        flat_planets: Default::default(),
         zonal: None,
         systems: None,
         t0_tdb_s: 0.0,

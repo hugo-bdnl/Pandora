@@ -225,6 +225,7 @@ fn region_with(particles: usize, tight: bool) -> NBodyRegion<Ias15> {
         ));
     }
     let build = RegionBuild {
+        flat_planets: Default::default(),
         zonal: None,
         systems: None,
         t0_tdb_s: 0.0,

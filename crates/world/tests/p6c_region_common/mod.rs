@@ -173,6 +173,7 @@ impl Scene {
 
     pub fn build(&self) -> RegionBuild {
         RegionBuild {
+            flat_planets: Default::default(),
             zonal: None,
             systems: None,
             t0_tdb_s: 0.0,

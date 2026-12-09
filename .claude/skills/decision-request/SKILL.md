@@ -17,7 +17,7 @@ The owner only makes major decisions and expects to decide in under two minutes.
    - **Ce qui se passe ensuite** for the recommended option.
 3. **Ask** with AskUserQuestion: the recommended option first with "(Recommandé)", one question per
    decision, at most 4 questions in one call.
-4. **Record** the answer: an ADR for architecture (skill `writing-adr`, status `Accepted`), or the
+4. **Record** the answer: an ADR for architecture (skill `writing-adr`, status `Accepté` with the date), or the
    framing docs for scope; then update `docs/STATUS.md`.
 
 Never ask an open question ("what do you want?"). Never bundle a minor technical choice into the

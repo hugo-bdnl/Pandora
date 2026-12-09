@@ -73,6 +73,9 @@ mod load_check;
 #[path = "nbody_lot1f_tests.rs"]
 #[cfg(test)]
 mod lot1f_tests;
+#[path = "nbody_lot1h_tests.rs"]
+#[cfg(test)]
+mod lot1h_tests;
 #[path = "nbody_massive.rs"]
 mod massive;
 #[path = "nbody_member_edit.rs"]
@@ -170,6 +173,9 @@ pub struct NBodyRegion<I: Integrator> {
     /// Sous-systèmes planétocentriques (lot 1d d'E1.2, `nbody_subsystems.rs`) : `None` pour la scène d'E1.1 et pour les
     /// régions construites sans eux (chemin d'un seul bloc, bit à bit celui d'avant).
     subs: Option<subsystems::Subsystems>,
+    /// Planètes aplaties sans système vivant (Terre, Mars, Mercure ; lot 1h) : constantes de leur ellipsoïde de collision, tenues
+    /// indépendamment de `subs` (région sans sous-système, système non reformé, snapshot sans `systems`). Hors hachage.
+    flat_planets: Arc<Vec<crate::solar_systems::FlatPlanet>>,
 }
 
 /// Fils de l'intégrateur massif d'une région chargée d'un fichier : un, comme `solar_nbody_region` et les régions de
@@ -335,6 +341,7 @@ impl<I: Integrator> NBodyRegion<I> {
             replay_budget: None,
             tidal: Vec::new(),
             subs,
+            flat_planets: Arc::clone(&build.flat_planets),
         };
         // Formes aplaties des planètes à systèmes (contacts sur l'ellipsoïde, lot 1f).
         region.refresh_shapes()?;
@@ -866,7 +873,6 @@ where
         let zonal = snapshot.zonal.clone();
         // Sous-systèmes d'abord : la règle P-B du champ vient de leurs orbites (celles du snapshot).
         self.restore_subsystems(snapshot.systems.as_ref(), snapshot.field.primary)?;
-        self.refresh_shapes()?;
         if self.has_subsystems() {
             let pb = self.pb_config();
             self.propagator
@@ -885,6 +891,9 @@ where
         self.massive_template.clone_from(&snapshot.massive_template);
         self.massive.restore(&snapshot.massive);
         self.check_massive_matches_template()?;
+        // Les formes de contact dépendent du rayon courant du corps massif (planète sans système : lot 1h) : relues sur l'état
+        // RESTAURÉ, pas sur celui d'avant la restauration (une fusion a pu changer le rayon de la Terre depuis le snapshot).
+        self.refresh_shapes()?;
         self.massive_contact = None;
         self.propagator.restore(&snapshot.test_masses);
         self.locals.clone_from(&snapshot.locals);

@@ -168,6 +168,8 @@ pub struct RebuildContext {
     /// Constantes des sous-systèmes (lot 1d d'E1.2, ADR-0029) : requises pour instancier un snapshot qui en porte. `None` :
     /// région d'un seul bloc.
     pub systems: Option<Arc<crate::solar_systems::SystemsContext>>,
+    /// Planètes aplaties sans système (lot 1h) : leur ellipsoïde de collision, tenu par la région sans exiger de sous-système.
+    pub flat_planets: Arc<Vec<crate::solar_systems::FlatPlanet>>,
 }
 
 pub trait RegionPropagator: Send {
