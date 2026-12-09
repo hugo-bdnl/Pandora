@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-09 (correctifs audit 1 à 4 commités sur `fix/audit-1-4`, fusion en attente du feu vert owner)_
+_Mis à jour : 2026-12-09 (correctifs audit 1 à 4 fusionnés et poussés, prochain lot 1h)_
 
 ## Phase
 
@@ -37,8 +37,8 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
 - **Vision v3** adoptée (D134) et reportée dans le cadrage ; docs, agents et skills mis au jour ; branches et tags
   périmés supprimés (archives `archive/*`). README public poussé sur `main` ; candidature Claude for OSS envoyée le
   2026-12-08 (D132). Description longue du projet abandonnée (inutile).
-- **Audit du dépôt** (2026-12-08) : constats 1 à 4 corrigés sur `fix/audit-1-4` (`physics-dev`, revue et contre-revue
-  `reviewer`, barrière 2398/2398), non fusionné, non poussé. Plafond de 512 corps massifs par région (membres de
+- **Audit du dépôt** (2026-12-08) : constats 1 à 4 corrigés (`6817481`, fusionné et poussé ; `physics-dev`, revue et contre-revue
+  `reviewer`, barrière 2398/2398). Plafond de 512 corps massifs par région (membres de
   sous-systèmes comptés), compteurs bornés, `Imported` après les `EventSkipped`, `rebuild` raté restaure `creations`.
   Garde-fous de test du budget de rejeu passés à 15 s (suivi R0). Constat 5 et omis : `SUIVIS.md`.
 - Fusionnés et poussés : **1a** passage au corps (`6662c6e`) ; **1b** J2/J4 (`8cef880`) ; **1c** sous-systèmes niveau
@@ -48,12 +48,12 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
   Roche sur les membres (`e77e32a`, 2026-12-03, ADR-0029 amendement 6) ; **1g** formats v2, refus
   `pre-moons`, champ zonal stocké et haché, budget de rejeu 25 M (`f38276a`, 2026-12-03, ADR-0014 et 0027 amendés) ; **2b** Saturne aplatie au rendu, ombres
   Saturne ↔ anneaux (`65bfc06`, 2026-12-03) ; **2c** forme aplatie de toutes les planètes, ombres des paires avec les
-  lunes (`cb919a0`, 2026-12-09, non poussé ; référence `measurements/r2/3_saturn_rings.png` revalidée par l'owner). M2 de la revue
+  lunes (`cb919a0`, 2026-12-09 ; référence `measurements/r2/3_saturn_rings.png` revalidée par l'owner). M2 de la revue
   2c → futur lot 1h (`physics-dev`).
 
 ## Prochains lots
 
-- Fusion de `fix/audit-1-4` (feu vert owner) ; 1h (formes de collision Terre, Mars, Mercure) ; 2d, 2e ; 3 (interface, 3f régénère la démo) ; 4 (recette).
+- 1h (formes de collision Terre, Mars, Mercure) ; 2d, 2e ; 3 (interface, 3f régénère la démo) ; 4 (recette).
 
 ## En attente owner
 
