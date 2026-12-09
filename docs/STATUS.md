@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-09 (lot 2c fusionné, référence Saturne revalidée, audit 1 à 4 ensuite)_
+_Mis à jour : 2026-12-09 (correctifs audit 1 à 4 commités sur `fix/audit-1-4`, fusion en attente du feu vert owner)_
 
 ## Phase
 
@@ -37,7 +37,10 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
 - **Vision v3** adoptée (D134) et reportée dans le cadrage ; docs, agents et skills mis au jour ; branches et tags
   périmés supprimés (archives `archive/*`). README public poussé sur `main` ; candidature Claude for OSS envoyée le
   2026-12-08 (D132). Description longue du projet abandonnée (inutile).
-- **Audit du dépôt** (2026-12-08) : constats 1 à 4 à corriger maintenant (D134, `SUIVIS.md`), orchestrateur puis `physics-dev`.
+- **Audit du dépôt** (2026-12-08) : constats 1 à 4 corrigés sur `fix/audit-1-4` (`physics-dev`, revue et contre-revue
+  `reviewer`, barrière 2398/2398), non fusionné, non poussé. Plafond de 512 corps massifs par région (membres de
+  sous-systèmes comptés), compteurs bornés, `Imported` après les `EventSkipped`, `rebuild` raté restaure `creations`.
+  Garde-fous de test du budget de rejeu passés à 15 s (suivi R0). Constat 5 et omis : `SUIVIS.md`.
 - Fusionnés et poussés : **1a** passage au corps (`6662c6e`) ; **1b** J2/J4 (`8cef880`) ; **1c** sous-systèmes niveau
   `sim` (`85a8449`) ; **1d** sous-systèmes dans `world::region` (`a3939fd`, 2026-12-01 ; Mars au barycentre 4,
   TOL-68 (b), ADR-0029 amendements 3 et 4) ; **1e** vue de publication avec les membres, temps de lumière,
@@ -50,7 +53,7 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
 
 ## Prochains lots
 
-- Audit 1 à 4 ; 1h (formes de collision Terre, Mars, Mercure) ; 2d, 2e ; 3 (interface, 3f régénère la démo) ; 4 (recette).
+- Fusion de `fix/audit-1-4` (feu vert owner) ; 1h (formes de collision Terre, Mars, Mercure) ; 2d, 2e ; 3 (interface, 3f régénère la démo) ; 4 (recette).
 
 ## En attente owner
 
@@ -59,7 +62,7 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
 ## Suivis
 
 `docs/SUIVIS.md`, une ligne par point ; 9 suivis E1.1 absorbés par E1.2 (m9), points différés en section « E1.2 ».
-Hors E1.2 : 5 ans/s plafonné à 1,8 an/s par la physique, test `u4_demo_plays_without_intervention` intermittent.
+Hors E1.2 : `target/` à nettoyer périodiquement (76 Go le 2026-12-09) ; 5 ans/s plafonné à 1,8 an/s par la physique, test `u4_demo_plays_without_intervention` intermittent.
 
 ## Règles d'équipe
 

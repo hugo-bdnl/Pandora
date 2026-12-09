@@ -27,6 +27,7 @@ use pandora_model::{
     StateVector, keys,
 };
 use pandora_sim::BodyState;
+use pandora_sim::codec::MAX_MASSIVE_BODIES;
 use pandora_sim::constants::{
     GM_SUN_M3_PER_S2, GM_SUN_NOMINAL_M3_PER_S2, MASSIVE_GM_MIN_M3_PER_S2, SPEED_OF_LIGHT_M_PER_S,
 };
@@ -340,6 +341,19 @@ impl World {
             .count();
         if !plan.removed.is_empty() && plan.removed.len() >= massive_total {
             return Err(WorldError::EventRemovesLastMassive(plan.removed[0]));
+        }
+        // Plafond par région, avant tout snapshot (audit 2026-12-08 (1), m1) : un refus ne coûte ni `capture` ni
+        // `restore_snapshot`. Pire cas après dissolution (`massive_body_bound`).
+        // `saturating_sub` : une région qui garde le défaut du trait (0) ne fait pas déborder le calcul.
+        let after = self.engines[plan.rank]
+            .propagator
+            .massive_body_bound()
+            .saturating_sub(plan.removed.len())
+            + plan.added.len();
+        if after > MAX_MASSIVE_BODIES {
+            return Err(invalid(format!(
+                "région N-corps : {after} corps massifs, au plus {MAX_MASSIVE_BODIES}"
+            )));
         }
         Ok(Some(plan))
     }

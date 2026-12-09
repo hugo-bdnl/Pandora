@@ -288,6 +288,17 @@ where
             .map(|_| (super::codec::CODEC, super::codec::VERSION))
     }
 
+    fn check_writable(&self) -> Result<(), WorldError> {
+        let n = self.massive_template.len();
+        if n > pandora_sim::codec::MAX_MASSIVE_BODIES {
+            return Err(super::invalid(format!(
+                "région N-corps : {n} corps massifs à écrire, au plus {}",
+                pandora_sim::codec::MAX_MASSIVE_BODIES
+            )));
+        }
+        Ok(())
+    }
+
     fn encode(&self, out: &mut Vec<u8>) {
         if let Some(snapshot) = self.as_ias15() {
             snapshot.encode_ias15(out);

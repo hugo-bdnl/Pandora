@@ -913,3 +913,15 @@ fn hand_made_events_and_armed_len() -> usize {
     // examen 1 (8 + 1 + 8 + 3 x 8 + 1), examen 2 (8 + 1 + 1 + 8 + 8).
     8 + (8 + 72) + (16 + 56) + (16 + 24) + 16 + 8 + (8 + 1 + 24 + 1) + (8 + 1 + 1 + 8 + 8)
 }
+
+/// Audit 2026-12-08 (1) : un état de reprise qui annonce plus de `MAX_MASSIVE_BODIES` corps est refusé pour cette raison,
+/// même quand les octets restants suffiraient à les porter.
+#[test]
+fn an_integrator_snapshot_over_the_massive_body_cap_is_refused() {
+    assert_eq!(pandora_sim::codec::MAX_MASSIVE_BODIES, 512);
+    let n = 513;
+    let mut bytes = (n as u64).to_le_bytes().to_vec();
+    bytes.resize(8 + n * 86 * 8, 0);
+    let err = Ias15Snapshot::from_bytes(&bytes).expect_err("au-delà du plafond");
+    assert!(err.to_string().contains("au plus"), "{err}");
+}
