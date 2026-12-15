@@ -425,6 +425,30 @@ pub const WHAT_LENGTH: &str = "ui-what-length";
 pub const WHAT_DIGEST: &str = "ui-what-digest";
 pub const WHAT_CODEC: &str = "ui-what-codec";
 
+// Lunes (lot 3b d'E1.2, EF-45) : notifications regroupées et journal de la dissolution d'un système de lunes
+/// Arguments : moon, planet, count, date.
+pub const NOTICE_MOON_UNBOUND: &str = "ui-notice-moon-unbound";
+/// Arguments : moon, count, date.
+pub const NOTICE_MOON_COLLISION: &str = "ui-notice-moon-collision";
+pub const EVENT_KIND_DISSOLVE_SUBSYSTEM: &str = "ui-event-kind-dissolve-subsystem";
+/// Arguments : planet, motif (déjà traduit).
+pub const JOURNAL_DISSOLVE: &str = "ui-journal-dissolve";
+/// Arguments : planet, moon, motif (déjà traduit).
+pub const JOURNAL_DISSOLVE_MOON: &str = "ui-journal-dissolve-moon";
+/// Motifs de rupture de `dissolve-subsystem` (`BreakMotif::label`) ; chacun a la clé `ui-dissolve-motif-<valeur>`.
+pub const DISSOLVE_MOTIF_VALUES: [&str; 5] = [
+    "unbound",
+    "hill-exit",
+    "intrusion",
+    "planet-removed",
+    "last-moon-removed",
+];
+pub const DISSOLVE_MOTIF_UNBOUND: &str = "ui-dissolve-motif-unbound";
+pub const DISSOLVE_MOTIF_HILL_EXIT: &str = "ui-dissolve-motif-hill-exit";
+pub const DISSOLVE_MOTIF_INTRUSION: &str = "ui-dissolve-motif-intrusion";
+pub const DISSOLVE_MOTIF_PLANET_REMOVED: &str = "ui-dissolve-motif-planet-removed";
+pub const DISSOLVE_MOTIF_LAST_MOON_REMOVED: &str = "ui-dissolve-motif-last-moon-removed";
+
 pub const ALL: &[&str] = &[
     LANG_LABEL,
     LANG_EN,
@@ -721,6 +745,16 @@ pub const ALL: &[&str] = &[
     WHAT_LENGTH,
     WHAT_DIGEST,
     WHAT_CODEC,
+    NOTICE_MOON_UNBOUND,
+    NOTICE_MOON_COLLISION,
+    EVENT_KIND_DISSOLVE_SUBSYSTEM,
+    JOURNAL_DISSOLVE,
+    JOURNAL_DISSOLVE_MOON,
+    DISSOLVE_MOTIF_UNBOUND,
+    DISSOLVE_MOTIF_HILL_EXIT,
+    DISSOLVE_MOTIF_INTRUSION,
+    DISSOLVE_MOTIF_PLANET_REMOVED,
+    DISSOLVE_MOTIF_LAST_MOON_REMOVED,
 ];
 
 #[cfg(test)]

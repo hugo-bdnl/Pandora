@@ -344,3 +344,15 @@ ui-what-counters = compteurs
 ui-what-length = longueur de section
 ui-what-digest = somme de contrôle de section
 ui-what-codec = format de section
+
+# Lunes : notifications regroupées et journal de la dissolution d'un système (lot 3b d'E1.2, EF-45)
+ui-notice-moon-unbound = Lune non liée : { $moon } n'est plus retenue par { $planet } (nombre : { $count }, dernière le { $date } UTC)
+ui-notice-moon-collision = Collision d'une lune : { $moon } (nombre : { $count }, dernière le { $date } UTC)
+ui-event-kind-dissolve-subsystem = Système de lunes replié
+ui-journal-dissolve = { $planet } : { $motif }
+ui-journal-dissolve-moon = { $planet }, { $moon } : { $motif }
+ui-dissolve-motif-unbound = lune non liée
+ui-dissolve-motif-hill-exit = lune au-delà de la moitié du rayon de Hill (changement de schéma)
+ui-dissolve-motif-intrusion = corps massif dans la sphère de Hill (changement de schéma)
+ui-dissolve-motif-planet-removed = planète retirée
+ui-dissolve-motif-last-moon-removed = dernière lune retirée

@@ -344,3 +344,15 @@ ui-what-counters = counters
 ui-what-length = section length
 ui-what-digest = section checksum
 ui-what-codec = section format
+
+# Lunes : notifications regroupées et journal de la dissolution d'un système (lot 3b d'E1.2, EF-45)
+ui-notice-moon-unbound = Unbound moon: { $moon } is no longer held by { $planet } (count: { $count }, last on { $date } UTC)
+ui-notice-moon-collision = Moon collision: { $moon } (count: { $count }, last on { $date } UTC)
+ui-event-kind-dissolve-subsystem = Moon system folded
+ui-journal-dissolve = { $planet }: { $motif }
+ui-journal-dissolve-moon = { $planet }, { $moon }: { $motif }
+ui-dissolve-motif-unbound = moon no longer bound
+ui-dissolve-motif-hill-exit = moon beyond half the Hill radius (scheme change)
+ui-dissolve-motif-intrusion = massive body inside the Hill sphere (scheme change)
+ui-dissolve-motif-planet-removed = planet removed
+ui-dissolve-motif-last-moon-removed = last moon removed

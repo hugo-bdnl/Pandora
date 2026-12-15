@@ -3,6 +3,8 @@
 _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. Tenu à jour avec `STATUS.md`._
 
 ## Par lot à venir
+- Lot 3b : une planète ou un corps absorbé ou retiré s'affiche encore « #id » (ligne « n'est plus retenue par », `impact_report/model.rs:39`) ; élargir la table `MoonNames` à tous les corps des données.
+- Lot 3b (EF-45, à trancher par l'owner à la fin du lot 3) : lunes libérées que la simulation ne signale pas : Lune terrestre (pas de sous-système Terre–Lune, donc jamais de `dissolve-subsystem`) ; plusieurs lunes libérées au même instant (`first_break` n'en nomme qu'une) ; lune libérée après la dissolution de son système. Correction dans `world`/`sim` (`physics-dev`).
 - Lot 2e → 4a : `ProductSource::light_time` et la ligne `light_time` de `shell::redraw` sans test (fenêtre et GPU requis) ; les débrancher resterait muet. À couvrir par la recette.
 - Lot 2e : pré-filtre des ombres, borne de vitesse de l'image × 1,5 ; un corps qui accélère de plus de 50 % pendant `tau` peut perdre son ombre (rare, documenté dans `shadows/light_time.rs`).
 - Test instable : `timestamps_alignment gpu_samples_describe_their_own_frame` (frame légère 2,18 ms pour un seuil de 2 ms, barrière du lot 2d, 2026-12-15 ; seul : 6/6) ; seuil absolu à remplacer par un rapport lourde/légère (`render-dev`).
@@ -209,7 +211,6 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   (`inspector.rs:126`, 1 à 2 répétitions de `Select(None)`).
 - U3f : L☉ᴺ = 3,828 × 10²⁶ W (IAU 2015 B3) recopiée dans `ui/src/panels/inspector.rs` (`ui` ne dépend pas de `content`) :
   test d'égalité avec `content` à ajouter dans `app`.
-- U3 relecture 2 (3b) : la surveillance de tir est purgée après 180 images, pas sur un accusé de l'hôte. Un rejeu long, ou un affichage à 144 Hz, peut faire perdre la pause à l'impact. Purger sur la notice `Rejected` ou en fin de progression.
 - U3 relecture 2 (5) : pour `Submit` et `Cancel`, `finish_ok` annonce la notice avant le `publish_events` de fin de `handle`, si bien que la notice peut précéder la vue (`host/events.rs:150`, `host.rs:684`).
 - R3e : dans `measurements/r3/shots/plane.png`, les points blancs uniformes en bande horizontale autour de la Terre semblent être les petits corps (plan de l'écliptique), pas le plan galactique. Vérifier cette lecture et l'exposition de la face nocturne.
 - R3e : `sky::install` prend ~160 ms, au-dessus de l'estimation du plan (< 100 ms, non mesurée). Le démarrage reste à 1,43 s, pour une limite CA-81 de 5 s.

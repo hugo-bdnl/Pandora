@@ -17,6 +17,7 @@ pub use event_index::EventIndex;
 pub use events_view::{
     DateInput, EventLimits, EventStatusesView, SkipView, SpawnKindView, SpawnPreset,
 };
+pub use names::{MoonNames, moon_names};
 pub use planet_mass::{PlanetMass, PlanetMasses, planet_masses};
 pub use ui::{FileView, HostNoticeView, NoticeSeverity, StarView, Ui, UiView, UtcView};
 

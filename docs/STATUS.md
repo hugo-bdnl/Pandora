@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-15 (lot 3a fait, lot 3b lancé)_
+_Mis à jour : 2026-12-15 (lots 3a et 3b faits, lot 3c lancé)_
 
 ## Phase
 
@@ -57,14 +57,16 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
 - **2e** temps de lumière dans le rendu des ombres (CA-122) : fusionné et poussé le 2026-12-15 (`da5f05a`) ; barrière
   complète 2437/2437 ; récepteur pris au centre validé (`ombres-eclipses.md` § 2). Le lot 2 est terminé.
 - **3** interface (`ui-dev`, branche unique `feat/e1.2-3`, 3a à 3f à la suite, un commit, une revue et une barrière par
-  sous-lot) : 3a fait (panneau EF-10, CA-130, CA-131) ; **3b en cours** (notifications EF-45, CA-134, CA-135). Fusion du lot 3 entier sur feu vert owner.
+  sous-lot) : 3a (panneau EF-10) et 3b (notifications EF-45) faits ; **3c en cours** (recherche, sélection, marqueurs, CA-126, CA-132, CA-133). Fusion du lot 3 entier sur feu vert owner.
 
 ## Prochains lots
 
-- 3c à 3f (3f régénère la démo) ; 4 (recette).
+- 3d à 3f (3f régénère la démo) ; 4 (recette).
 
 ## En attente owner
 
+- Fin du lot 3 : signaler aussi la libération de la Lune terrestre et des lunes multiples (EF-45, `SUIVIS.md`) ? Recommandé,
+  avant la recette.
 - Plus tard : campagne de mesure officielle ENF-05 (débit à 26 corps), PC au repos.
 
 ## Suivis

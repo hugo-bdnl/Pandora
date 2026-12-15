@@ -87,6 +87,8 @@ pub struct UiView<'a> {
     pub g_m3_per_kg_s2: f64,
     /// Masse de la planète seule des planètes à lunes (lot 3a d'E1.2), lue une fois dans les données.
     pub planet_masses: &'a PlanetMasses,
+    /// Lunes des données (id, nom) : reconnaît et nomme une lune absorbée ou retirée (EF-45).
+    pub moon_names: &'a crate::names::MoonNames,
     /// A-21 : journal des événements (`HostHandle::events().log`).
     pub event_log: &'a EventLog,
     /// A-21 : curseur du journal et événements ignorés.
@@ -267,9 +269,12 @@ impl Ui {
             view.categories,
             &self.catalog,
         );
-        self.dismissed = notices::prune(&self.dismissed, view.notices);
         // U3f : les rapports sont rangés et annoncés avant le journal, qui n'offre « Voir le rapport » que pour eux.
         self.events = std::mem::take(&mut self.events).refreshed(view.event_log);
+        // Les lignes de lunes (3b) sont tirées du journal : leurs fermetures sont jugées contre elles aussi.
+        let mut known = view.notices.to_vec();
+        known.extend(notices::derived_notices(view, &self.events));
+        self.dismissed = notices::prune(&self.dismissed, &known);
         self.reports.update(view, &self.events);
         events::publish_report_ids(ctx, self.reports.released_ids(view, &self.events));
         let mut commands = self.top_bar(ctx, view);

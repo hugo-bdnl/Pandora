@@ -123,6 +123,7 @@ pub struct Scene {
     pub grid_epoch_tdb_s: f64,
     pub events: events::EventsFixture,
     pub planet_masses: PlanetMasses,
+    pub moon_names: pandora_ui::MoonNames,
 }
 
 impl Scene {
@@ -168,6 +169,7 @@ impl Scene {
             grid_epoch_tdb_s: initial.grid_epoch_tdb_s,
             events: events::EventsFixture::default(),
             planet_masses: planet_masses(&set),
+            moon_names: pandora_ui::moon_names(&set),
         }
     }
 
@@ -216,6 +218,7 @@ impl Scene {
             utc_of: fake_utc,
             g_m3_per_kg_s2: G,
             planet_masses: &self.planet_masses,
+            moon_names: &self.moon_names,
             event_log: &self.events.log,
             event_statuses: &self.events.statuses,
             event_limits: &self.events.limits,
