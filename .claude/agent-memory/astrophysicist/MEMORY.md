@@ -39,3 +39,4 @@
 - [E1.2 2b review](project_e12_2b_review.md) — 2026-12-03 ring shadow NORTH (Horizons detic->centric), osculating ∝ f, TOL-70(b) f32 sun, exact a/c, centric lat
 - [E1.2 1h TOL-78 (a′)](project_e12_1h_tol78_prime.md) — 2026-12-09 tellurics ≤ 3 cm distance; floor = absolute epoch 1.5 v ulp(t_c), SURFACE OK, (a) giants kept
 - [E1.2 2d Triton GlobalFill](project_e12_2d_triton_globalfill.md) — 2026-12-09 fill = 30 deg graticule seams only (mask +-0.08/0.1 deg), no area fill, Bland facts
+- [Orientation D136](project_orientation_d136.md) — 2026-12-15 pck00011 full model, TOL-80, Earth W 0.0855 deg, Horizons same elements, Vesta Claudia 146 E

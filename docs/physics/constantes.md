@@ -373,6 +373,9 @@ ras de la surface.
 
 ### Pôles (IAU 2015, pck00011)
 
+Rotation propre W, Soleil, Charon, Cérès, Pallas et Vesta : [orientation-corps.md § 3](orientation-corps.md#3-éléments). Terre et Lune : valeurs
+du rapport IAU 2009, reprises par [PCK11] (le rapport 2015 n'en donne pas).
+
 `T` en siècles juliens TDB depuis J2000 ; angles en degrés ; angles de précession-nutation en degrés et degrés par siècle.
 
 | Corps | α₀ | δ₀ |

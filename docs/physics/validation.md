@@ -236,6 +236,18 @@ Lot 2b d'E1.2 (Saturne aplatie, ombres Saturne–anneaux ; `measurements/e12-2b/
 | 48 rayons contre quadrature 2 048² | bande livrée, méridien subsolaire, 111 points | 7,7 × 10⁻³ dans la bande (10) ; 1,05 × 10⁻³ hors bande (101) | `TOL-77` (e) 6 × 10⁻² ; 2,5 × 10⁻³ | PASS |
 | Latitude de texture planétocentrique | repère à 44,91° | rangée 211 contre 211,1 (230 en latitude réduite) | [constantes, Formes et rayons](constantes.md#formes-et-rayons) | PASS |
 
+### Orientation des corps (CA-128, D136)
+
+Protocole : [orientation-corps.md § 8](orientation-corps.md#8-validation-contre-horizons). Rejouer la référence :
+`python -I tools/physics-lab/orientation_vs_horizons.py` (réseau nécessaire au premier passage).
+
+| Contrôle | Configuration | Mesuré (script, 2026-12-15) | Seuil | Résultat |
+|---|---|---|---|---|
+| Axe et point sous l'observateur, modèle contre Horizons | 21 corps `IAU_*`, 4 dates | axe ≤ 0,00001° ; longitude ≤ 0,0024° ; latitude < 0,00001° | `TOL-80` (a) | PASS |
+| Idem, Lune contre `MOON_ME` | 4 dates | 0,0027° ; 0,0020° ; 0,0015° | `TOL-80` (a) 0,01° | PASS |
+| Idem, Terre contre `ITRF93` | 4 dates | 0,0025° ; 0,2018° (0,0855° en 2026) ; 0,0023° | `TOL-80` (a) | PASS |
+| Produit Pandora, 12 cas ; pôle contre zonal ; contrôle négatif | lot 3g | à mesurer | `TOL-80` (a) à (d) | À faire |
+
 ### Contact sur l'ellipsoïde et tir visé sur une lune (CA-107, CA-113, lot 1f)
 
 | Contrôle | Configuration | Mesuré | Seuil | Résultat |
