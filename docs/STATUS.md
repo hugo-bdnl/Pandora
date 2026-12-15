@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-15 (lots 3a à 3c faits, lot 3d à lancer)_
+_Mis à jour : 2026-12-15 (lots 3a à 3d faits, atmosphère de la Terre en cours)_
 
 ## Phase
 
@@ -8,9 +8,9 @@ _Mis à jour : 2026-12-15 (lots 3a à 3c faits, lot 3d à lancer)_
 2026-11-23 : `docs/00-cadrage/perimetre.md` § E1.2 (lots 0 à 4, clôture C0 à C7), exigences EF-02, EF-04, EF-04b,
 EF-45, EF-46, ENF-06 (`exigences.md`), succès S1.5 (`vision.md`), risques R12, R27 à R31. Architecture : ADR-0029
 (lunes en sous-systèmes planétocentriques), acceptée sans condition après le banc B0 (D120). E1.1 close (D98, `aea07f0`,
-release `e1.1`). Spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (68 CA, acceptée). Physique :
-`docs/physics/lunes-et-aplatissement.md`, `ombres-eclipses.md`, TOL-60 à TOL-79. Décisions owner :
-`docs/00-cadrage/decisions-owner.md` (D134 dernière).
+release `e1.1`). Spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (69 CA, acceptée). Physique :
+`docs/physics/lunes-et-aplatissement.md`, `ombres-eclipses.md`, TOL-60 à TOL-80. Décisions owner :
+`docs/00-cadrage/decisions-owner.md` (D136 dernière).
 
 ## Cap
 
@@ -57,15 +57,15 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
 - **2e** temps de lumière dans le rendu des ombres (CA-122) : fusionné et poussé le 2026-12-15 (`da5f05a`) ; barrière
   complète 2437/2437 ; récepteur pris au centre validé (`ombres-eclipses.md` § 2). Le lot 2 est terminé.
 - **3** interface (`ui-dev`, branche unique `feat/e1.2-3`, 3a à 3f à la suite, un commit, une revue et une barrière par
-  sous-lot) : 3a (panneau EF-10), 3b (notifications EF-45) et 3c (recherche, sélection, libellés de marqueurs) faits ; **3d suivant** (CA-138, CA-139). Fusion du lot 3 entier sur feu vert owner.
+  sous-lot) : 3a (panneau EF-10), 3b (notifications EF-45) 3c (recherche, sélection, libellés de marqueurs) et 3d (fin de plage, balayage, CA-138, CA-139) faits ; **correctif de l'atmosphère terrestre en cours** (`render-dev`). Fusion du lot 3 entier sur feu vert owner.
 
 ## Prochains lots
 
-- 3d à 3f (3f régénère la démo) ; 4 (recette).
+- 3e, 3f (régénère la démo), **3g orientation des corps** (D136, CA-128 ; modèle fait, `docs/physics/orientation-corps.md`) ; 4 (recette).
 
 ## Défauts du produit à corriger avant la recette
 
-- Orientation des corps non appliquée (axes, rotation, anneaux, ombres d'anneaux) ; disque flou au pôle sud de la Terre ;
+- Orientation des corps non appliquée (lot 3g, D136) ; atmosphère sphérique sur la Terre aplatie (disque au pôle sud) ;
   build de développement figé après la première image (utiliser `--release`). Détail : `SUIVIS.md`.
 
 ## En attente owner

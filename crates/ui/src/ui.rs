@@ -75,8 +75,10 @@ pub struct UiView<'a> {
     pub credits_markdown: &'a str,
     /// `HostHandle::earliest_tdb_s` : plus ancien instant de `Rewind`.
     pub earliest_tdb_s: f64,
-    /// Instant présenté borné par l'hôte (simulation en retard).
+    /// Instant présenté borné par l'hôte parce que le monde est en retard (simulation en retard).
     pub clamped: bool,
+    /// L'instant présenté a atteint la fin de la plage des éphémérides (CA-138) : jamais avec `clamped`.
+    pub range_end: bool,
     /// Dernier `Progress`, `None` hors recalcul.
     pub replay_fraction: Option<f64>,
     /// `state_of` : état à la date présentée (`true`) ou dernier publié.

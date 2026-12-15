@@ -232,6 +232,7 @@ fn play(fx: &Fixture, host: &HostHandle, game: &Path) -> Played {
                 credits_markdown: "",
                 earliest_tdb_s: host.earliest_tdb_s(),
                 clamped,
+                range_end: false,
                 replay_fraction: None,
                 selected_state_exact: true,
                 utc_of,

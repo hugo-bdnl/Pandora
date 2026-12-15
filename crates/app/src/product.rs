@@ -21,6 +21,7 @@ use pandora_navigation::CameraRig;
 use pandora_render::{Renderer, UiPaint};
 use pandora_sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2;
 use pandora_ui::{HostNoticeView, NoticeSeverity, Ui, UiView};
+use pandora_world::time::RANGE_MAX_TDB_S;
 use pandora_world::{
     FrameState, HostHandle, HostNotice, SnapshotPolicy, SolarBuild, World, WorldConfig, spawn,
 };
@@ -86,6 +87,12 @@ pub struct HostFrame {
     pub late: bool,
     /// Colonne `sim_stale` ([`is_stale`]) : l'instant de l'image diffère du voulu.
     pub stale: bool,
+}
+
+/// CA-138 : fin de la plage des éphémérides, lue sur la date PUBLIÉE de l'image (jamais sur l'instant voulu : un monde en
+/// retard ou figé après un `Fatal` publie en deçà de la borne). La pause de l'horloge est faite par l'hôte (`Worker::produce`).
+pub fn at_range_end(published_tdb_s: f64) -> bool {
+    published_tdb_s >= RANGE_MAX_TDB_S
 }
 
 /// Image vide : tampon de départ de `ProductSource::frame` (l'hôte l'échange à chaque `take_frame`).
@@ -179,6 +186,8 @@ pub struct ProductSource {
     frame: FrameState,
     /// Instant présenté borné par l'hôte (« simulation en retard »), relevé à chaque image.
     clamped: bool,
+    /// Fin de la plage des éphémérides atteinte (CA-138) ; exclusif de `clamped`.
+    range_end: bool,
     /// Dernière fraction de recalcul (`HostNotice::Progress`), `None` hors recalcul.
     replay_fraction: Option<f64>,
     /// Dernier état de l'objet sélectionné (l'hôte rend `None` quand le fil physique tient le verrou).
@@ -289,6 +298,7 @@ impl ProductSource {
             t_present_tdb_s: DEFAULT_T0_TDB_S,
             frame: empty_frame(),
             clamped: false,
+            range_end: false,
             replay_fraction: None,
             selected_cache: SelectedCache::default(),
             last_frame: None,
@@ -464,7 +474,10 @@ impl ProductSource {
         // Date réellement publiée : si l'instant voulu n'est pas disponible (hôte en retard, retour arrière en cours),
         // l'image porte l'instant publié et c'est celui que l'on affiche, pas la date voulue.
         self.t_present_tdb_s = frame_state.t_tdb_s;
-        self.clamped = clamped;
+        // CA-138 : la fin de plage se lit sur l'image PUBLIÉE (l'hôte met l'horloge en pause lui-même, `Worker::produce`). Un
+        // instant voulu borné alors que l'image publiée n'a pas atteint la borne est un monde en retard.
+        self.range_end = at_range_end(frame_state.t_tdb_s);
+        self.clamped = clamped && !self.range_end;
         {
             let _zone = step_zone("next.collect_notices");
             self.collect_notices(&host);
@@ -530,7 +543,7 @@ impl ProductSource {
                 categories: &self.registries.categories,
                 t_tdb_s: self.t_present_tdb_s,
                 warp_s_per_s: clock.warp_s_per_s(),
-                paused: clock.is_paused(),
+                paused: clock.is_paused() || self.range_end,
                 scale_mode: next_state.scale_mode,
                 camera_mode: next_state.camera_mode,
                 selected: next_state.selected,
@@ -540,6 +553,7 @@ impl ProductSource {
                 credits_markdown: &self.credits,
                 earliest_tdb_s,
                 clamped: self.clamped,
+                range_end: self.range_end,
                 replay_fraction: self.replay_fraction,
                 selected_state_exact,
                 utc_of,

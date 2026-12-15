@@ -51,6 +51,11 @@ impl Fixture {
 
     /// Monde du produit (`ProductSource::new`) : 14 corps, et l'échantillon (ou le jeu) de masses-tests si demandé.
     pub fn world(&self, with_test_masses: bool) -> World {
+        self.world_at(with_test_masses, T0_TDB_S)
+    }
+
+    /// Comme [`Self::world`], départ à `t0_tdb_s`.
+    pub fn world_at(&self, with_test_masses: bool, t0_tdb_s: f64) -> World {
         let test_masses = with_test_masses.then(|| {
             Arc::new(
                 pandora_data::testmasses::load_index(&self.root, &self.data.sources)
@@ -67,7 +72,7 @@ impl Fixture {
                 threads: std::thread::available_parallelism().map_or(1, usize::from),
             },
         };
-        World::new_solar(Arc::clone(&self.registries), &build, T0_TDB_S, &mut |_| {})
+        World::new_solar(Arc::clone(&self.registries), &build, t0_tdb_s, &mut |_| {})
             .expect("monde")
     }
 
@@ -87,6 +92,16 @@ impl Fixture {
     pub fn host(&self, with_test_masses: bool) -> HostHandle {
         spawn(
             self.world(with_test_masses),
+            self.root.clone(),
+            Arc::clone(&self.data),
+        )
+        .expect("hôte")
+    }
+
+    /// Hôte réel sur un monde neuf commençant à `t0_tdb_s`.
+    pub fn host_at(&self, t0_tdb_s: f64) -> HostHandle {
+        spawn(
+            self.world_at(false, t0_tdb_s),
             self.root.clone(),
             Arc::clone(&self.data),
         )
@@ -159,6 +174,7 @@ impl<'a> Scene<'a> {
             credits_markdown: "",
             earliest_tdb_s: T0_TDB_S,
             clamped: false,
+            range_end: false,
             replay_fraction: None,
             selected_state_exact: true,
             utc_of,

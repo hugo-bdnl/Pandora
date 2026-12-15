@@ -113,6 +113,8 @@ pub const TIME_REWIND_HINT: &str = "ui-time-rewind-hint";
 pub const TIME_SHOWN: &str = "ui-time-shown";
 pub const TIME_CLAMPED: &str = "ui-time-clamped";
 pub const TIME_CLAMPED_HINT: &str = "ui-time-clamped-hint";
+pub const TIME_RANGE_END: &str = "ui-time-range-end";
+pub const TIME_RANGE_END_HINT: &str = "ui-time-range-end-hint";
 pub const TIME_CONFIRM_JUMP: &str = "ui-time-confirm-jump";
 pub const TIME_CONFIRM_JUMP_HINT: &str = "ui-time-confirm-jump-hint";
 /// Arguments : `value`.
@@ -535,6 +537,8 @@ pub const ALL: &[&str] = &[
     TIME_SHOWN,
     TIME_CLAMPED,
     TIME_CLAMPED_HINT,
+    TIME_RANGE_END,
+    TIME_RANGE_END_HINT,
     TIME_CONFIRM_JUMP,
     TIME_CONFIRM_JUMP_HINT,
     WARP_S,

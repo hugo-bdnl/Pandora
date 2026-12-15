@@ -213,6 +213,7 @@ impl Scene {
             credits_markdown: "",
             earliest_tdb_s: self.t_tdb_s,
             clamped: false,
+            range_end: false,
             replay_fraction: None,
             selected_state_exact: exact,
             utc_of: fake_utc,
