@@ -62,8 +62,14 @@ two physics models to compare). Never let two agents edit the same file in paral
   on the diff and its spec, asking for correctness, physics validity and stated requirements only.
   `astrophysicist` reviews only when `docs/physics/`, a constant or a tolerance is touched. A second pass
   happens only if the first found a blocker, and it checks the fix, not the whole diff.
-- Reviewers and dev agents run tests with a crate filter (`cargo nextest run -p <crate> --locked`). You run
-  the full gate once before the commit: `cargo nextest run --workspace --locked`, clippy ×2, `cargo fmt --check`.
+- Reviewers and dev agents run tests with a crate filter (`cargo nextest run -p <crate> --locked`).
+- Gate before a lot's commit, run once by you (owner, 2026-12-15):
+  - **Lot gate** (default): the changed crates and everything that depends on them,
+    `cargo nextest run --workspace --locked --no-fail-fast -E 'rdeps(<crate>) | package(pandora-lab)'` (`pandora-lab`
+    holds the static rules and `cargo deny`), clippy ×2, `cargo fmt --check`, and the Python tool tests if `tools/` changed.
+  - **Full gate** (`cargo nextest run --workspace --locked --no-fail-fast`, clippy ×2, fmt): when the lot touches `sim`,
+    `world`, `data/`, a `Cargo.toml` or `Cargo.lock`, and always before a merge into `main` or a stage closure.
+  - No rerun after a change limited to docs or comments, or after a squash that leaves the tree identical.
 
 ## How you work with the owner
 
