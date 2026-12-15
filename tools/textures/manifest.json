@@ -117,15 +117,18 @@
           0.9,
           0.78
         ],
-        "fill_zero_with_mean": true,
-        "longitude_offset_deg": 180.0
+        "longitude_offset_deg": 180.0,
+        "coverage": {
+          "nodata": 0,
+          "min_coverage": 0.5
+        }
       },
-      "notes": "Mosaïque monochrome, noire au sud de ~30°S (non éclairé au survol) : comblée par la valeur moyenne. TEINTE ET ALBÉDO NON SOURCÉS : teinte constante provisoire, à valider par l'astrophysicist ; aucune calibration d'albédo.",
+      "notes": "Mosaïque monochrome ; nodata GDAL = 0 (zone non éclairée au survol, 31,9 % des pixels, 23,1 % de la surface, sous -24 deg à -38 deg), jamais de 0 dans la zone cartographiée (vérifié). Zone non cartographiée : R = G = B = moyenne pondérée par la surface de la zone cartographiée de la texture finale, masque en alpha (D105, lot 2d). TEINTE ET ALBÉDO NON SOURCÉS : teinte constante provisoire sur les seuls texels cartographiés ; aucune calibration d'albédo.",
       "longitude": {
         "kind": "fixed",
         "left_edge_deg_east": 0.0,
         "source": "Étiquette PDS USGS https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Pluto_NewHorizons_Global_Mosaic_300m_Jul2017_8bit.lbl : CenterLongitude 180, Minimum 0, Maximum 360, LongitudeDirection PositiveEast. Constaté : Sputnik Planitia (178 E) au centre.",
-        "verified_on_image": "Constaté sur l'image 2026-11-03 (Sputnik Planitia au centre)."
+        "verified_on_image": "Constaté 2026-11-03 (Sputnik Planitia au centre de l'original) ; revérifié 2026-12-09 sur la texture finale contre le gazetteer IAU : Sputnik Planitia (19,5 N, 178,7 E) et Tombaugh Regio (7,6 N, 183,2 E) de part et d'autre de la couture (bord gauche -180 E), Wright Mons (21,4 S, 173,2 E)."
       }
     },
     {
@@ -489,6 +492,459 @@
         "kind": "arbitrary",
         "left_edge_deg_east": null,
         "source": "Sans objet : pas de repère de longitude fixe sur le corps (surface fluide ou nuageuse) ; la texture est posée telle que fournie par Solar System Scope (aucune doc de son méridien d'origine)."
+      }
+    },
+    {
+      "key": "io",
+      "role": "albedo",
+      "source": {
+        "name": "USGS Astropedia, Io Galileo SSI / Voyager Color Merged Global Mosaic 1km",
+        "url": "https://planetarymaps.usgs.gov/mosaic/Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif",
+        "page": "https://astrogeology.usgs.gov/search/map/io_galileo_ssi_voyager_color_merged_global_mosaic_1km",
+        "file": "Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif",
+        "bytes": 196637696,
+        "sha256": "135f88cb645bfdb4e045b380971ab2ba14e230590c96c9c86cfe7310fda881ac",
+        "licence": "USGS Astropedia : Access constraints public domain ; Use constraints None.",
+        "credit": "USGS Astrogeology Science Center ; NASA/JPL Galileo SSI et Voyager (PDS)",
+        "label": "https://planetarymaps.usgs.gov/mosaic/Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.lbl"
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          8192,
+          4096
+        ],
+        "longitude_offset_deg": 0.0,
+        "coverage": {
+          "nodata": 0,
+          "min_coverage": 0.5
+        }
+      },
+      "notes": "Carte couleur 11 445 x 5 723 (3 bandes, planar 2). Nodata GDAL = 0 (toutes bandes à 0).",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": -180.0,
+        "source": "Étiquette ISIS .lbl : CenterLongitude 0, PositiveWest, domaine -180..180.",
+        "verified_on_image": "Constaté 2026-12-09 sur la texture finale contre le gazetteer IAU (USGS, Est positif) : Pelé (18,7 S, 104,7 E, anneau rouge), Loki (18,4 N, 57,4 E, patera sombre), Prométhée (1,5 S, 206,1 E)."
+      }
+    },
+    {
+      "key": "europa",
+      "role": "albedo",
+      "source": {
+        "name": "USGS Astropedia, Europa Voyager - Galileo SSI Global Mosaic 500m",
+        "url": "https://planetarymaps.usgs.gov/mosaic/Europa_Voyager_GalileoSSI_global_mosaic_500m.tif",
+        "page": "https://astrogeology.usgs.gov/search/map/europa_voyager_galileo_ssi_global_mosaic_500m",
+        "file": "Europa_Voyager_GalileoSSI_global_mosaic_500m.tif",
+        "bytes": 192777263,
+        "sha256": "a323f0c9ccb47d5af9902ea8297fe81f9a9708795645b80801f103c3f7c9a624",
+        "licence": "USGS Astropedia : Access constraints None ; Use constraints None.",
+        "credit": "Tammy Becker ; B. Archinal, T. Colvin, M. Davies, A. Gitlin, R. Kirk, L. Weller (USGS Astrogeology Science Center) ; NASA/JPL Galileo SSI et Voyager",
+        "label": "https://planetarymaps.usgs.gov/mosaic/Europa_Voyager_GalileoSSI_global_mosaic_500m.lbl"
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          8192,
+          4096
+        ],
+        "grayscale_tint": [
+          1.0,
+          0.97,
+          0.93
+        ],
+        "longitude_offset_deg": 180.0,
+        "coverage": {
+          "nodata": 0,
+          "min_coverage": 0.5
+        }
+      },
+      "notes": "Monochrome 19 631 x 9 816. Teinte constante provisoire (NON SOURCÉE). Calotte sud sous -83 deg sans donnée.",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": 0.0,
+        "source": "Étiquette ISIS .lbl : CenterLongitude 180, PositiveWest, domaine 0..360 ; l'est est à droite (constaté sur Callisto, même chaîne ISIS).",
+        "verified_on_image": "Constaté 2026-12-09 contre le gazetteer IAU : Pwyll (25,2 S, 88,6 E, cratère clair rayonnant), Manannan (3,1 N, 120,3 E), Tyre (33,6 N, 213,4 E)."
+      }
+    },
+    {
+      "key": "ganymede",
+      "role": "albedo",
+      "source": {
+        "name": "USGS Astropedia, Ganymede Voyager - Galileo SSI Color Global Mosaic 1.4km",
+        "url": "https://planetarymaps.usgs.gov/mosaic/Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif",
+        "page": "https://astrogeology.usgs.gov/search/map/ganymede_voyager_galileo_ssi_color_global_mosaic_1_4km",
+        "file": "Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif",
+        "bytes": 199204541,
+        "sha256": "da47087e75bc530456d8206d5100ad3c687706353700b0cb44a8400957005a33",
+        "licence": "USGS Astropedia : Access constraints Public domain ; Use constraints None.",
+        "credit": "USGS Astrogeology Science Center ; NASA/JPL Galileo SSI et Voyager",
+        "label": "https://planetarymaps.usgs.gov/mosaic/Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.lbl"
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          8192,
+          4096
+        ],
+        "longitude_offset_deg": 180.0,
+        "coverage": {
+          "nodata": 0,
+          "min_coverage": 0.5
+        }
+      },
+      "notes": "Couleur 11 520 x 5 760 (3 bandes). Lacunes polaires (valeur 0).",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": 0.0,
+        "source": "Étiquette ISIS .lbl : CenterLongitude 180, PositiveEast, domaine 0..360.",
+        "verified_on_image": "Constaté 2026-12-09 contre le gazetteer IAU : Galileo Regio (45 N, 233 E, région sombre), Osiris (38 S, 193,7 E, cratère clair rayonnant), Anat (4,1 S, 232 E)."
+      }
+    },
+    {
+      "key": "callisto",
+      "role": "albedo",
+      "source": {
+        "name": "USGS Astropedia, Callisto Galileo/Voyager Global Mosaic 1km",
+        "url": "https://planetarymaps.usgs.gov/mosaic/Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif",
+        "page": "https://astrogeology.usgs.gov/search/map/callisto_galileo_voyager_global_mosaic_1km",
+        "file": "Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif",
+        "bytes": 114640717,
+        "sha256": "e1f0bd2e0e05de605d067d6b5f5ededddaf31ca6c064562a1ca770f15a7dbaa3",
+        "licence": "USGS Astropedia : Access constraints public domain ; Use constraints None.",
+        "credit": "USGS Astrogeology Science Center ; NASA/JPL Galileo SSI et Voyager",
+        "label": "https://planetarymaps.usgs.gov/mosaic/Callisto_Voyager_GalileoSSI_global_mosaic_1km.lbl"
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          8192,
+          4096
+        ],
+        "grayscale_tint": [
+          1.0,
+          0.97,
+          0.93
+        ],
+        "longitude_offset_deg": 180.0,
+        "coverage": {
+          "nodata": 0,
+          "min_coverage": 0.5
+        }
+      },
+      "notes": "Monochrome 15 138 x 7 569. Teinte constante provisoire (NON SOURCÉE). Lacunes polaires (valeur 0).",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": 0.0,
+        "source": "Étiquette ISIS .lbl : CenterLongitude 180, PositiveWest, domaine 0..360 ; Valhalla (56 W) constaté à u = 0,84 : l'est est à droite.",
+        "verified_on_image": "Constaté 2026-12-09 contre le gazetteer IAU : Valhalla (14,7 N, 304 E, structure multi-anneaux), Asgard (32,2 N, 220,1 E), Heimdall (63,5 S, 3 E)."
+      }
+    },
+    {
+      "key": "titan",
+      "role": "albedo",
+      "source": {
+        "name": "USGS data release doi:10.5066/P14FAEKS, Titan Cassini ISS controlled global mosaic 702 m (PNG)",
+        "url": "https://www.sciencebase.gov/catalog/file/get/68a5107ad4be02198e361c35?f=__disk__40%2Ffc%2F6b%2F40fc6b3d12f9356149245c46522fc4aca6cb9d5f",
+        "page": "https://www.sciencebase.gov/catalog/item/68a5107ad4be02198e361c35",
+        "file": "Titan_Controlled_GlobalEqui_V6NoArcEdgesClouds_702M_WeightedAverage_ComboIncV2Ema60_Sharpen31x31.png",
+        "bytes": 73480116,
+        "sha256": "5b17af4c230f5f2434497d77621dbe6503458ac15d54557a946c1e1ca9562cb2",
+        "licence": "CC0 1.0 (ScienceBase : « marked with the Creative Commons Zero v1.0 Universal (CC0-1.0) public domain dedication »).",
+        "credit": "L. A. Weller, B. A. Archinal, B. L. Redding, E. Karkoschka, M. T. Bland (USGS, 2025) ; Cassini ISS, NASA/JPL-Caltech/SSI",
+        "label": "https://www.sciencebase.gov/catalog/file/get/68a5107ad4be02198e361c35?f=__disk__d5%2F4a%2F74%2Fd54a743860579c91705ea68578005e7b5caf8bbe"
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          8192,
+          4096
+        ],
+        "grayscale_tint": [
+          1.0,
+          0.96,
+          0.9
+        ],
+        "longitude_offset_deg": 180.0,
+        "coverage": {
+          "nodata": 0,
+          "min_coverage": 0.5
+        }
+      },
+      "notes": "Monochrome 938 nm 23 048 x 11 524, filtre passe-haut 31 x 31 (pas un albédo étalonné). Teinte constante provisoire (NON SOURCÉE). Le PNG n'a pas d'étiquette nodata : 0 = nodata par convention (0,059 % des pixels, coin vers -65 deg).",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": 0.0,
+        "source": "Étiquette ISIS .lbl du produit : CenterLongitude 180, PositiveEast, UpperLeftCornerX = -pi R.",
+        "verified_on_image": "Constaté 2026-12-09 contre le gazetteer IAU : Xanadu (15 S, 260 E, région claire), Kraken Mare (68 N, 50 E, mer sombre), Menrva (20,1 N, 272,8 E)."
+      }
+    },
+    {
+      "key": "charon",
+      "role": "albedo",
+      "source": {
+        "name": "USGS Astropedia, Charon New Horizons LORRI MVIC Global Mosaic 300m",
+        "url": "https://planetarymaps.usgs.gov/mosaic/Charon_NewHorizons_Global_Mosaic_300m_Jul2017_8bit.tif",
+        "page": "https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_mosaic_300m",
+        "file": "Charon_NewHorizons_Global_Mosaic_300m_Jul2017_8bit.tif",
+        "bytes": 80613890,
+        "sha256": "4a874809e0a33a851cd026b8e4647f5875ed15807e677d413812367509564b00",
+        "licence": "USGS Astropedia : Access constraints None ; Use constraints « Please cite authors ».",
+        "credit": "NASA/JHUAPL/SwRI/LPI (New Horizons Team) ; USGS Astrogeology Science Center",
+        "label": "https://planetarymaps.usgs.gov/mosaic/Charon_NewHorizons_Global_Mosaic_300m_Jul2017_8bit.lbl"
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          8192,
+          4096
+        ],
+        "grayscale_tint": [
+          1.0,
+          0.97,
+          0.93
+        ],
+        "longitude_offset_deg": 0.0,
+        "coverage": {
+          "nodata": 0,
+          "min_coverage": 0.5
+        }
+      },
+      "notes": "Monochrome 12 693 x 6 347. Teinte constante provisoire (NON SOURCÉE). Sud non éclairé au survol (valeur 0).",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": -180.0,
+        "source": "Étiquettes ISIS et PDS3 : CenterLongitude 0, PositiveEast, -180..180 (la page dit 0..360 : incohérent).",
+        "verified_on_image": "Constaté 2026-12-09 contre le gazetteer IAU : Kubrick Mons (3,6 N, 30,8 E) et Clarke Montes (5,1 S, 7,05 E), montagnes dans leurs douves, Dorothy (58,5 N, 40,6 E). Les étiquettes (centre 0) l'emportent sur la page (0..360)."
+      }
+    },
+    {
+      "key": "miranda",
+      "role": "albedo",
+      "source": {
+        "name": "JPL Solar System Simulator, carte de Miranda (Voyager 2, USGS/Tammy Becker)",
+        "url": "https://space.jpl.nasa.gov/tmaps/pix/ura5vuu2.tif",
+        "page": "https://space.jpl.nasa.gov/tmaps/uranus.html",
+        "file": "ura5vuu2.tif",
+        "sha256": "3b0e3fdd7233511be7bb55537ce00641223a9f611ecd5b364bbac87de03ffb03",
+        "licence": "Pas de licence formelle : politique d'images JPL (https://www.jpl.nasa.gov/imagepolicy) ; NASA 3D Resources : « All of these assets are free to download and use ». Les cartes « should not be used for scientific analysis ».",
+        "credit": "Courtesy NASA/JPL-Caltech (USGS/Tammy Becker and JPL/Caltech)"
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          1440,
+          720
+        ],
+        "encoding": "rgba8",
+        "grayscale_tint": [
+          1.0,
+          0.97,
+          0.93
+        ],
+        "longitude_offset_deg": 0.0,
+        "coverage": {
+          "nodata": 0,
+          "min_coverage": 0.5,
+          "zero_rule": "largest_gap"
+        }
+      },
+      "notes": "Exception CA-61 (D135) : 1 440 x 720 natif, aucune source libre plus fine. TIFF sans tag nodata : 0 = nodata par convention (hémisphère nord). zero_rule largest_gap (revue du lot 2d) : seuls les 0 reliés à la grande lacune (connexité 8, bords gauche et droit raccordés) sont non cartographiés ; les autres 0 sont de la donnée sombre écrêtée, gardée à 0 (ni neutre ni interpolation). Teinte constante provisoire (NON SOURCÉE). Livrée en RGBA8 sRGB non compressé avec mips (~5,5 Mo) : la frange de bord de BC7 mode 6 (jusqu'à 89 niveaux sur 4 texels) se verrait de près à 1 440 px.",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": -180.0,
+        "source": "Convention non documentée par JPL : établie sur les repères IAU (gazetteer USGS, Est positif, https://planetarynames.wr.usgs.gov/GIS_Downloads) ; bord gauche -180 E.",
+        "verified_on_image": "Constaté 2026-12-09 contre le gazetteer IAU : Arden Corona (29,1 S, 73,7 E), Elsinore Corona (24,8 S, 257,1 E), Inverness Corona (66,9 S, 325,7 E), Verona Rupes (18,3 S, 347,8 E). Centre 0, est à droite, sans roulement."
+      }
+    },
+    {
+      "key": "ariel",
+      "role": "albedo",
+      "source": {
+        "name": "JPL Solar System Simulator, carte de Ariel (Voyager 2, USGS/Tammy Becker)",
+        "url": "https://space.jpl.nasa.gov/tmaps/pix/ura1vuu2.tif",
+        "page": "https://space.jpl.nasa.gov/tmaps/uranus.html",
+        "file": "ura1vuu2.tif",
+        "sha256": "c0062ef9b87921ad6ae7f52e79802857955f9d981177441812b860b8ea3b3820",
+        "licence": "Pas de licence formelle : politique d'images JPL (https://www.jpl.nasa.gov/imagepolicy) ; NASA 3D Resources : « All of these assets are free to download and use ». Les cartes « should not be used for scientific analysis ».",
+        "credit": "Courtesy NASA/JPL-Caltech (USGS/Tammy Becker and JPL/Caltech)"
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          1440,
+          720
+        ],
+        "encoding": "rgba8",
+        "grayscale_tint": [
+          1.0,
+          0.97,
+          0.93
+        ],
+        "longitude_offset_deg": 0.0,
+        "coverage": {
+          "nodata": 0,
+          "min_coverage": 0.5,
+          "zero_rule": "largest_gap"
+        }
+      },
+      "notes": "Exception CA-61 (D135) : 1 440 x 720 natif, aucune source libre plus fine. TIFF sans tag nodata : 0 = nodata par convention (hémisphère nord). zero_rule largest_gap (revue du lot 2d) : seuls les 0 reliés à la grande lacune (connexité 8, bords gauche et droit raccordés) sont non cartographiés ; les autres 0 sont de la donnée sombre écrêtée, gardée à 0 (ni neutre ni interpolation). Teinte constante provisoire (NON SOURCÉE). Livrée en RGBA8 sRGB non compressé avec mips (~5,5 Mo) : la frange de bord de BC7 mode 6 (jusqu'à 89 niveaux sur 4 texels) se verrait de près à 1 440 px.",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": -180.0,
+        "source": "Convention non documentée par JPL : établie sur les repères IAU (gazetteer USGS, Est positif, https://planetarynames.wr.usgs.gov/GIS_Downloads) ; bord gauche -180 E.",
+        "verified_on_image": "Constaté 2026-12-09 contre le gazetteer IAU : Kachina Chasmata (33,7 S, 246 E), Korrigan, Kewpie et Sylph Chasma (326 à 354 E). Centre 0, est à droite, sans roulement."
+      }
+    },
+    {
+      "key": "umbriel",
+      "role": "albedo",
+      "source": {
+        "name": "JPL Solar System Simulator, carte de Umbriel (Voyager 2, USGS/Tammy Becker)",
+        "url": "https://space.jpl.nasa.gov/tmaps/pix/ura2vuu2.tif",
+        "page": "https://space.jpl.nasa.gov/tmaps/uranus.html",
+        "file": "ura2vuu2.tif",
+        "sha256": "b9818d0ae7cccc69801f86eae99ddaf8736ced39f2a875d0e36ddac9e7588de3",
+        "licence": "Pas de licence formelle : politique d'images JPL (https://www.jpl.nasa.gov/imagepolicy) ; NASA 3D Resources : « All of these assets are free to download and use ». Les cartes « should not be used for scientific analysis ».",
+        "credit": "Courtesy NASA/JPL-Caltech (USGS/Tammy Becker and JPL/Caltech)"
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          1440,
+          720
+        ],
+        "encoding": "rgba8",
+        "grayscale_tint": [
+          1.0,
+          0.97,
+          0.93
+        ],
+        "longitude_offset_deg": 0.0,
+        "coverage": {
+          "nodata": 0,
+          "min_coverage": 0.5,
+          "zero_rule": "largest_gap"
+        }
+      },
+      "notes": "Exception CA-61 (D135) : 1 440 x 720 natif, aucune source libre plus fine. TIFF sans tag nodata : 0 = nodata par convention (hémisphère nord). zero_rule largest_gap (revue du lot 2d) : seuls les 0 reliés à la grande lacune (connexité 8, bords gauche et droit raccordés) sont non cartographiés ; les autres 0 sont de la donnée sombre écrêtée, gardée à 0 (ni neutre ni interpolation). Teinte constante provisoire (NON SOURCÉE). Livrée en RGBA8 sRGB non compressé avec mips (~5,5 Mo) : la frange de bord de BC7 mode 6 (jusqu'à 89 niveaux sur 4 texels) se verrait de près à 1 440 px.",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": -180.0,
+        "source": "Convention non documentée par JPL : établie sur les repères IAU (gazetteer USGS, Est positif, https://planetarynames.wr.usgs.gov/GIS_Downloads) ; bord gauche -180 E.",
+        "verified_on_image": "Constaté 2026-12-09 contre le gazetteer IAU : Wunda (7,9 S, 273,6 E, anneau clair), Vuver, Skynd, Malingee. Centre 0, est à droite, sans roulement."
+      }
+    },
+    {
+      "key": "titania",
+      "role": "albedo",
+      "source": {
+        "name": "JPL Solar System Simulator, carte de Titania (Voyager 2, USGS/Tammy Becker)",
+        "url": "https://space.jpl.nasa.gov/tmaps/pix/ura3vuu2.tif",
+        "page": "https://space.jpl.nasa.gov/tmaps/uranus.html",
+        "file": "ura3vuu2.tif",
+        "sha256": "7a99a4a12ecbf765ed3dc55d07fe62b795236d2a01bbd1171b4143cc9f8f922a",
+        "licence": "Pas de licence formelle : politique d'images JPL (https://www.jpl.nasa.gov/imagepolicy) ; NASA 3D Resources : « All of these assets are free to download and use ». Les cartes « should not be used for scientific analysis ».",
+        "credit": "Courtesy NASA/JPL-Caltech (USGS/Tammy Becker and JPL/Caltech)"
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          1440,
+          720
+        ],
+        "encoding": "rgba8",
+        "grayscale_tint": [
+          1.0,
+          0.97,
+          0.93
+        ],
+        "longitude_offset_deg": 0.0,
+        "coverage": {
+          "nodata": 0,
+          "min_coverage": 0.5,
+          "zero_rule": "largest_gap"
+        }
+      },
+      "notes": "Exception CA-61 (D135) : 1 440 x 720 natif, aucune source libre plus fine. TIFF sans tag nodata : 0 = nodata par convention (hémisphère nord). zero_rule largest_gap (revue du lot 2d) : seuls les 0 reliés à la grande lacune (connexité 8, bords gauche et droit raccordés) sont non cartographiés ; les autres 0 sont de la donnée sombre écrêtée, gardée à 0 (ni neutre ni interpolation). Teinte constante provisoire (NON SOURCÉE). Livrée en RGBA8 sRGB non compressé avec mips (~5,5 Mo) : la frange de bord de BC7 mode 6 (jusqu'à 89 niveaux sur 4 texels) se verrait de près à 1 440 px.",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": -180.0,
+        "source": "Convention non documentée par JPL : établie sur les repères IAU (gazetteer USGS, Est positif, https://planetarynames.wr.usgs.gov/GIS_Downloads) ; bord gauche -180 E.",
+        "verified_on_image": "Constaté 2026-12-09 contre le gazetteer IAU : Gertrude (15,8 S, 287,1 E), Ursula (12,4 S, 45,2 E), Messina Chasmata (33,3 S, 335 E). Centre 0, est à droite, sans roulement."
+      }
+    },
+    {
+      "key": "oberon",
+      "role": "albedo",
+      "source": {
+        "name": "JPL Solar System Simulator, carte de Oberon (Voyager 2, USGS/Tammy Becker)",
+        "url": "https://space.jpl.nasa.gov/tmaps/pix/ura4vuu2.tif",
+        "page": "https://space.jpl.nasa.gov/tmaps/uranus.html",
+        "file": "ura4vuu2.tif",
+        "sha256": "0d609cc834478c95be1078dff8527634b66bf58afaad8ea59a6c2d8bce64a4d0",
+        "licence": "Pas de licence formelle : politique d'images JPL (https://www.jpl.nasa.gov/imagepolicy) ; NASA 3D Resources : « All of these assets are free to download and use ». Les cartes « should not be used for scientific analysis ».",
+        "credit": "Courtesy NASA/JPL-Caltech (USGS/Tammy Becker and JPL/Caltech)"
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          1440,
+          720
+        ],
+        "encoding": "rgba8",
+        "grayscale_tint": [
+          1.0,
+          0.97,
+          0.93
+        ],
+        "longitude_offset_deg": 0.0,
+        "coverage": {
+          "nodata": 0,
+          "min_coverage": 0.5,
+          "zero_rule": "largest_gap"
+        }
+      },
+      "notes": "Exception CA-61 (D135) : 1 440 x 720 natif, aucune source libre plus fine. TIFF sans tag nodata : 0 = nodata par convention (hémisphère nord). zero_rule largest_gap (revue du lot 2d) : seuls les 0 reliés à la grande lacune (connexité 8, bords gauche et droit raccordés) sont non cartographiés ; les autres 0 sont de la donnée sombre écrêtée, gardée à 0 (ni neutre ni interpolation). Teinte constante provisoire (NON SOURCÉE). Livrée en RGBA8 sRGB non compressé avec mips (~5,5 Mo) : la frange de bord de BC7 mode 6 (jusqu'à 89 niveaux sur 4 texels) se verrait de près à 1 440 px.",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": -180.0,
+        "source": "Convention non documentée par JPL : établie sur les repères IAU (gazetteer USGS, Est positif, https://planetarynames.wr.usgs.gov/GIS_Downloads) ; bord gauche -180 E.",
+        "verified_on_image": "Constaté 2026-12-09 contre le gazetteer IAU : Hamlet (46,1 S, 44,4 E, plancher sombre), Macbeth (58,4 S, 112,5 E), Othello (66 S, 42,9 E). Centre 0, est à droite, sans roulement."
+      }
+    },
+    {
+      "key": "triton",
+      "role": "albedo",
+      "source": {
+        "name": "USGS Astropedia, Triton Voyager 2 Global Color Mosaic 600m (PIA18668, Schenk, LPI)",
+        "url": "https://planetarymaps.usgs.gov/mosaic/Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif",
+        "page": "https://astrogeology.usgs.gov/search/map/triton_voyager_2_global_color_mosaic_600m",
+        "file": "Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif",
+        "bytes": 299994887,
+        "sha256": "f20ed332e85df469725629b81d3a73ad026897fe561ec59d6245d249a09507db",
+        "licence": "USGS Astropedia : Access constraints public domain ; Use constraints « Please cite authors ».",
+        "credit": "Paul Schenk (Lunar and Planetary Institute) ; NASA/JPL-Caltech/LPI ; USGS Astrogeology Science Center",
+        "label": "https://planetarymaps.usgs.gov/mosaic/Triton_Voyager2_ClrMosaic_GlobalFill_600m.lbl"
+      },
+      "process": {
+        "tiles": 1,
+        "size": [
+          8192,
+          4096
+        ],
+        "longitude_offset_deg": 0.0,
+        "coverage": {
+          "nodata": 0,
+          "min_coverage": 0.5
+        }
+      },
+      "notes": "Couleur 14 138 x 7 069 (3 bandes, planar 2), couleurs rehaussées pour le contraste. Masque : toutes les bandes à 0 (nord, 33,1 % de la surface) ; aucun masque supplémentaire (décision astrophysicien, lot 2d). Seul comblement du fichier : quadrillage tous les 30 deg (méridiens multiples de 30, parallèles +30, 0, -30, -60), effacé par USGS en recopiant les pixels voisins, ~1,8 km de large, conservé et documenté dans assets/LICENSES.md. Flancs flous = vraies données d'approche.",
+      "longitude": {
+        "kind": "fixed",
+        "left_edge_deg_east": -180.0,
+        "source": "Étiquette PDS3 USGS : CenterLongitude 0, -180..180, PositiveEast, UpperLeftCornerX = -pi R.",
+        "verified_on_image": "Constaté 2026-12-09 contre le gazetteer IAU : Akupara Maculae (27,5 S, 63 E, taches sombres à bord clair), Doro Macula (27,5 S, 31,7 E), Leviathan Patera (17 N, 28,5 E), Mazomba (18,5 S, 63,5 E). Centre 0, est à droite, sans roulement."
       }
     }
   ]

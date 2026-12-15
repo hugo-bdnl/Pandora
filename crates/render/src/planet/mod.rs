@@ -22,6 +22,7 @@
 //! coût n'entre pas dans celui de `planets` (CA-10). Voir
 //! planètes dans les mesures CA-10 (voir le rapport du lot).
 
+pub mod body_textures;
 mod footprint;
 #[cfg(test)]
 mod gpu_tests;
@@ -484,6 +485,15 @@ impl PlanetsPass {
     ) -> library::LoadReport {
         let report = self.library.load_dir(gpu, dir);
         self.ring_shadows.invalidate();
+        // CA-137 : une texture de lune absente d'un clone (KTX2 hors git, D49) est signalée, jamais silencieuse.
+        let absent = body_textures::missing(dir, &body_textures::MOON_TEXTURES);
+        if !absent.is_empty() {
+            log::warn!(
+                "textures des lunes absentes de {} : {} (corps en gris uni ; `python -I tools/textures/build_textures.py all`)",
+                dir.display(),
+                absent.join(", ")
+            );
+        }
         log::info!(
             "textures : {} chargée(s), {} refusée(s), {:.1} Mo de VRAM",
             report.loaded.len(),

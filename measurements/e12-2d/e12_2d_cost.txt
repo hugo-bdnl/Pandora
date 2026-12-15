@@ -1,0 +1,17 @@
+adaptateur : AMD Radeon RX 6700  (Vulkan), profil release
+mémoire GPU allouée : sans textures 109.7 Mo, avec le dossier assets/textures 1232.8 Mo, écart 1123.1 Mo
+corps,frames,gpu_total_median_ms,gpu_total_p99_ms
+io,1356,1.2841,1.8178
+europa,1367,1.2831,1.7552
+ganymede,1222,1.3087,2.2020
+callisto,1150,1.3294,2.2026
+titan,1100,1.5635,2.2035
+triton,995,1.9052,2.2055
+charon,1225,1.3898,2.1968
+miranda,1206,1.4486,2.1803
+ariel,1053,2.0510,2.1876
+umbriel,1317,1.3615,2.1791
+titania,1415,1.3233,1.7700
+oberon,1405,1.3320,1.8961
+pluto,1257,1.3764,2.2047
+moon,1160,1.4718,2.2021

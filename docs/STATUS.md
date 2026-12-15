@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-09 (lot 1h fusionné et poussé ; prochains lots 2d, 2e)_
+_Mis à jour : 2026-12-09 soir (lot 2d en cours sur `feat/e1.2-2d`, reprise le 2026-12-10)_
 
 ## Phase
 
@@ -51,6 +51,13 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
   lunes (`cb919a0`, 2026-12-09 ; référence `measurements/r2/3_saturn_rings.png` revalidée par l'owner).
 - **1h** formes de collision aplaties de Mercure, la Terre et Mars, aussi sans sous-système ; TOL-78 (a′) ≤ 3 cm
   (`astrophysicist`) ; test du rendu sur la forme de collision (`169f0a5`, barrière 2414/2414, fusionné et poussé).
+
+- **2d** (`render-dev`, branche `feat/e1.2-2d`, wip `2ecc842`) : textures des 12 lunes et Pluton conforme (D105),
+  licences consignées avant ajout (`7477cc9`, `e5c0946`), D135 (lunes d'Uranus : cartes JPL 1 440 px). Triton : lignes de
+  grille comblées par USGS gardées (sous la résolution, astrophysicist). **À la reprise** : vérifier que `render-dev` a
+  appliqué les décisions (neutre en lumière linéaire ; lunes d'Uranus en RGBA8 non compressé ; frange BC7 ≤ 1 bloc testée,
+  sans `PANDORA_STRICT_EDGE_BLOCKS` ; mesures B4 dans `measurements/e12-2d/` ; relecture des captures), sinon les lui
+  redonner ; puis revue `reviewer`, barrière, commit, fusion sur feu vert.
 
 ## Prochains lots
 
