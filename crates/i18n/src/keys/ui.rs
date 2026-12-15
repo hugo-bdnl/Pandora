@@ -158,6 +158,12 @@ pub const SEARCH_LABEL: &str = "ui-search-label";
 pub const SEARCH_HINT: &str = "ui-search-hint";
 pub const SEARCH_NO_RESULT: &str = "ui-search-no-result";
 
+// Libellés des marqueurs (lot 3c d'E1.2, EF-11) : un groupe de marqueurs proches porte le nom du corps principal et le
+// nombre de corps masqués. Arguments : `name`, `count`.
+pub const MARKER_GROUP: &str = "ui-marker-group";
+/// Infobulle du groupe. Argument : `count` (nombre de corps du groupe, corps principal compris).
+pub const MARKER_GROUP_HINT: &str = "ui-marker-group-hint";
+
 // Crédits (EF-34)
 pub const CREDITS_BUTTON: &str = "ui-credits-button";
 pub const CREDITS_TITLE: &str = "ui-credits-title";
@@ -558,6 +564,8 @@ pub const ALL: &[&str] = &[
     SEARCH_LABEL,
     SEARCH_HINT,
     SEARCH_NO_RESULT,
+    MARKER_GROUP,
+    MARKER_GROUP_HINT,
     CREDITS_BUTTON,
     CREDITS_TITLE,
     CREDITS_MISSING,

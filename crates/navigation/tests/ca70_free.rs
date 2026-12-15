@@ -177,6 +177,7 @@ fn lone_body() -> NavTarget {
         radius_m: 1.0e6,
         min_altitude_m: 0.0,
         is_light_source: false,
+        shape: None,
     }
 }
 
@@ -190,6 +191,7 @@ fn earth_body() -> NavTarget {
         radius_m: 6_371_008.4,
         min_altitude_m: 400_000.0,
         is_light_source: false,
+        shape: None,
     }
 }
 

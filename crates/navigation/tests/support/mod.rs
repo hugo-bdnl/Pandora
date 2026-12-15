@@ -116,6 +116,7 @@ impl Sky {
                     radius_m: b.radius_m,
                     min_altitude_m: min_altitude_m(Some(b.horizons_id), b.radius_m),
                     is_light_source: b.is_light_source,
+                    shape: None,
                 }
             })
             .collect()

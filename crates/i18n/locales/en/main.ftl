@@ -125,6 +125,8 @@ ui-view-exposure = Exposure
 ui-search-label = Search
 ui-search-hint = Body name…
 ui-search-no-result = No matching body.
+ui-marker-group = { $name } +{ $count }
+ui-marker-group-hint = { $count } bodies close together on screen: click to list them
 
 # Crédits (EF-34)
 ui-credits-button = Credits

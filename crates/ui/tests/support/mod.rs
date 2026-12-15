@@ -226,6 +226,7 @@ impl Scene {
             tdb_of_text: events::no_date,
             file: pandora_ui::FileView::default(),
             camera_arrived: None,
+            marker_anchors: &[],
         }
     }
 

@@ -103,6 +103,8 @@ pub struct UiView<'a> {
     pub file: FileView,
     /// A-29 : objet que la caméra vient d'atteindre à cette image (`NavOutput::arrived`), lu par le directeur.
     pub camera_arrived: Option<ObjectId>,
+    /// Marqueurs EF-11 dessinés à cette image (devant la caméra, sous 2 px, non cachés) : l'interface les libelle (lot 3c).
+    pub marker_anchors: &'a [crate::marker_labels::MarkerAnchor],
 }
 
 /// A-29 : ce que le menu « Fichier » doit savoir de l'hôte.
@@ -191,6 +193,8 @@ pub struct Ui {
     events: EventIndex,
     /// D83 : directeur de la démonstration en cours (`PlayDemo`), `None` hors démonstration.
     demo: Option<DemoDirector>,
+    /// Libellés des marqueurs : couples groupés (hystérésis) et liste ouverte.
+    marker_labels: crate::marker_labels::LabelState,
 }
 
 /// Dessine `add` dans un cadre flottant ancré au bord de la fenêtre.
@@ -227,6 +231,7 @@ impl Ui {
             reports: ReportsState::default(),
             events: EventIndex::default(),
             demo: None,
+            marker_labels: crate::marker_labels::LabelState::default(),
         }
     }
 
@@ -249,6 +254,11 @@ impl Ui {
     /// Nombre de reconstructions de l'index partagé du journal depuis la création (test M1).
     pub fn event_index_builds(&self) -> u32 {
         self.events.builds()
+    }
+
+    /// Le pointeur en `pos` est-il sur un libellé de marqueur, sans panneau ni fenêtre au-dessus ? (la molette traverse alors)
+    pub fn pointer_over_marker_label(&self, ctx: &egui::Context, pos: egui::Pos2) -> bool {
+        self.marker_labels.pointer_over_label(ctx, pos)
     }
 
     /// Texte du champ de recherche (conservé à la bascule de langue).
@@ -282,6 +292,12 @@ impl Ui {
         commands.extend(self.inspector_panel(ctx, view));
         commands.extend(self.time_panel(ctx, view));
         commands.extend(self.view_panel(ctx, view));
+        commands.extend(crate::marker_labels::show(
+            ctx,
+            &mut self.marker_labels,
+            view,
+            &self.catalog,
+        ));
         commands.extend(events::show(
             ctx,
             &mut self.events_panel,

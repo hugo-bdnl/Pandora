@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-15 (lots 3a et 3b faits, lot 3c lancé)_
+_Mis à jour : 2026-12-15 (lots 3a à 3c faits, lot 3d à lancer)_
 
 ## Phase
 
@@ -57,11 +57,16 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
 - **2e** temps de lumière dans le rendu des ombres (CA-122) : fusionné et poussé le 2026-12-15 (`da5f05a`) ; barrière
   complète 2437/2437 ; récepteur pris au centre validé (`ombres-eclipses.md` § 2). Le lot 2 est terminé.
 - **3** interface (`ui-dev`, branche unique `feat/e1.2-3`, 3a à 3f à la suite, un commit, une revue et une barrière par
-  sous-lot) : 3a (panneau EF-10) et 3b (notifications EF-45) faits ; **3c en cours** (recherche, sélection, marqueurs, CA-126, CA-132, CA-133). Fusion du lot 3 entier sur feu vert owner.
+  sous-lot) : 3a (panneau EF-10), 3b (notifications EF-45) et 3c (recherche, sélection, libellés de marqueurs) faits ; **3d suivant** (CA-138, CA-139). Fusion du lot 3 entier sur feu vert owner.
 
 ## Prochains lots
 
 - 3d à 3f (3f régénère la démo) ; 4 (recette).
+
+## Défauts du produit à corriger avant la recette
+
+- Orientation des corps non appliquée (axes, rotation, anneaux, ombres d'anneaux) ; disque flou au pôle sud de la Terre ;
+  build de développement figé après la première image (utiliser `--release`). Détail : `SUIVIS.md`.
 
 ## En attente owner
 

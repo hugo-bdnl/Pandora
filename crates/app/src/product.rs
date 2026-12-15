@@ -27,17 +27,17 @@ use pandora_world::{
 use winit::event::WindowEvent;
 use winit::window::Window;
 
-use crate::bridge::{ShapeTable, bridge, radius_scale};
+use crate::bridge::{ShapeTable, bridge, label_anchors, radius_scale};
 use crate::dispatch::{CameraAction, DispatchState, TimeContext, dispatch};
 use crate::driver::DriverContext;
 use crate::file_dialog::{self, DialogKind};
 use crate::light_time::ViewLight;
 use crate::metrics::is_stale;
-use crate::nav_input::{InputAccumulator, from_winit};
+use crate::nav_input::{InputAccumulator, from_winit, ui_keeps};
 use crate::paths;
 use crate::product_camera::{
-    held_altitude_m, nav_targets, provisional_view, restored_rig, shown_camera_mode, start_view,
-    started_after, view_state_of, warn_invalid_once,
+    held_altitude_m, nav_targets_with, provisional_view, restored_rig, shown_camera_mode,
+    start_view, started_after, view_state_of, warn_invalid_once,
 };
 use crate::product_events::{EventsCache, tdb_of_text};
 use crate::product_file::{
@@ -489,7 +489,7 @@ impl ProductSource {
         let (input, accumulator) = self.input.take_frame(ctx.viewport_px);
         self.input = accumulator;
         let scale = radius_scale(self.state.scale_mode);
-        let (targets, invalid) = nav_targets(frame_state, scale);
+        let (targets, invalid) = nav_targets_with(frame_state, scale, &self.shapes);
         warn_invalid_once(&mut self.warned_invalid, &invalid);
         (self.started, self.rig) = start_view(self.started, frame_state, scale, &self.rig);
         self.rig.update(&input, &targets, &[], dt_s)
@@ -501,6 +501,7 @@ impl ProductSource {
         window: &Window,
         next_state: &DispatchState,
         shown_tdb_s: f64,
+        marker_anchors: &[pandora_ui::MarkerAnchor],
     ) -> Result<(UiPaint, Vec<pandora_ui::UiCommand>), String> {
         let host = self.host()?;
         let objects = host.objects();
@@ -554,6 +555,7 @@ impl ProductSource {
                     .file_counters
                     .view_of(&self.file_flow, self.demo_available),
                 camera_arrived: self.camera_arrived,
+                marker_anchors,
             };
             commands = self.ui.frame(ui.ctx(), &view);
         });
@@ -635,9 +637,24 @@ impl FrameSource for ProductSource {
             selected: nav.picked.or(self.state.selected),
             ..self.state.clone()
         };
+        let bridged = {
+            let _zone = step_zone("next.bridge");
+            bridge(&frame_state, &self.shapes)
+        };
+        // Libellés (lot 3c) : les marqueurs que le rendu dessinera, vus par la caméra de cette image.
+        let marker_anchors = {
+            let _zone = step_zone("next.marker_anchors");
+            label_anchors(
+                &rig.view(),
+                ctx.viewport_px,
+                radius_scale(next_state.scale_mode),
+                &bridged.marker_sources,
+                &bridged.bodies,
+            )
+        };
         let (paint, commands) = {
             let _zone = step_zone("next.run_ui");
-            self.run_ui(window, &next_state, shown_tdb_s)?
+            self.run_ui(window, &next_state, shown_tdb_s, &marker_anchors)?
         };
         let (mut next_state, rig) = {
             let _zone = step_zone("next.apply_commands");
@@ -649,10 +666,6 @@ impl FrameSource for ProductSource {
         self.state = next_state;
         let mut view = self.rig.view();
         view.exposure_bias_ev = self.state.exposure_bias_ev;
-        let bridged = {
-            let _zone = step_zone("next.bridge");
-            bridge(&frame_state, &self.shapes)
-        };
         // Pipeline d'une image : la suivante est demandée maintenant, l'échantillonnage tourne pendant la
         // synchronisation. `frame_state` revient intacte dans `self.frame` (même tampons).
         self.frame = frame_state;
@@ -685,7 +698,14 @@ impl FrameSource for ProductSource {
         // l'accumulateur applique toujours).
         let response = self.egui_state.on_window_event(window, event);
         if let Some(raw) = from_winit(event) {
-            self.input = self.input.apply(raw, response.consumed);
+            // La molette traverse les libellés de marqueurs (lot 3c, m3) : le pointeur est sur un libellé, rien au-dessus.
+            let over_label = self
+                .egui_ctx
+                .pointer_latest_pos()
+                .is_some_and(|p| self.ui.pointer_over_marker_label(&self.egui_ctx, p));
+            self.input = self
+                .input
+                .apply(raw, ui_keeps(&raw, response.consumed, over_label));
         }
     }
 

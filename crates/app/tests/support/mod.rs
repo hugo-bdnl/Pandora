@@ -71,6 +71,18 @@ impl Fixture {
             .expect("monde")
     }
 
+    /// Image publiée par `world` à `t_tdb_s` (comme `ProductSource` la lit de l'hôte) : 26 objets pour le monde du produit.
+    pub fn frame_of(&self, world: &World, t_tdb_s: f64) -> pandora_world::FrameState {
+        let mut frame = pandora_world::FrameState {
+            t_tdb_s,
+            objects: Vec::new(),
+            test_mass_positions: Vec::new(),
+            fidelity_by_region: Vec::new(),
+        };
+        world.publish(t_tdb_s, &mut frame).expect("image du monde");
+        frame
+    }
+
     /// Hôte réel sur un monde neuf (le fil de simulation tourne).
     pub fn host(&self, with_test_masses: bool) -> HostHandle {
         spawn(
@@ -160,6 +172,7 @@ impl<'a> Scene<'a> {
             tdb_of_text,
             file: pandora_ui::FileView::default(),
             camera_arrived: None,
+            marker_anchors: &[],
         }
     }
 }

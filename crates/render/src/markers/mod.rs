@@ -14,6 +14,7 @@
 pub mod overlay;
 
 use bytemuck::{Pod, Zeroable};
+use glam::DVec3;
 use pandora_coords::{CameraView, UniversePos};
 
 use crate::device::{DEPTH_FORMAT, GpuContext};
@@ -94,27 +95,40 @@ pub fn is_occluded(
     radius_scale: f64,
 ) -> bool {
     let to_point = UniversePos::delta_m(camera.position, position);
-    let distance = to_point.length();
-    if distance <= 0.0 {
-        return false;
-    }
-    let along = to_point / distance;
     bodies.iter().filter(|b| b.position != position).any(|b| {
         let to_body = UniversePos::delta_m(camera.position, b.position);
+        let radius = displayed_radius_m(b.radius_m, radius_scale, to_body.length());
+        // Corps aplati (lot 3c d'E1.2, m2) : l'ellipsoïde dessiné (demi-axe équatorial `a`, pôle `orientation * Y`, comme
+        // `sphere.wgsl`) devient une sphère de rayon `a` par l'étirement polaire ; l'application est affine, donc le segment
+        // caméra-point et son ordre se conservent, et le test droite-sphère s'y applique tel quel.
+        let (a, stretch, pole) = match b.shape {
+            Some(shape) => (
+                shape.equatorial_m * (radius / b.radius_m),
+                1.0 / shape.polar_ratio - 1.0,
+                b.orientation * DVec3::Y,
+            ),
+            None => (radius, 0.0, DVec3::Y),
+        };
+        let stretched = |v: DVec3| v + pole * (stretch * v.dot(pole));
+        let (to_body, to_point) = (stretched(to_body), stretched(to_point));
+        let distance = to_point.length();
+        if distance <= 0.0 {
+            return false;
+        }
+        let along = to_point / distance;
         let s = to_body.dot(along);
         if s <= 0.0 {
             return false;
         }
-        let radius = displayed_radius_m(b.radius_m, radius_scale, to_body.length());
-        // Un point dans la sphère affichée (lune sur une orbite plus petite que le rayon agrandi) n'est pas occulté.
-        if (to_point - to_body).length_squared() < radius * radius {
+        // Un point dans l'ellipsoïde affiché (lune sur une orbite plus petite que le rayon agrandi) n'est pas occulté.
+        if (to_point - to_body).length_squared() < a * a {
             return false;
         }
         let transverse_sq = (to_body - along * s).length_squared();
-        if transverse_sq >= radius * radius {
+        if transverse_sq >= a * a {
             return false;
         }
-        s - (radius * radius - transverse_sq).sqrt() < distance
+        s - (a * a - transverse_sq).sqrt() < distance
     })
 }
 

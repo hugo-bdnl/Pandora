@@ -125,6 +125,8 @@ ui-view-exposure = Exposition
 ui-search-label = Rechercher
 ui-search-hint = Nom d'un corps…
 ui-search-no-result = Aucun corps correspondant.
+ui-marker-group = { $name } +{ $count }
+ui-marker-group-hint = { $count } corps proches à l'écran : cliquer pour les lister
 
 # Crédits (EF-34)
 ui-credits-button = Crédits

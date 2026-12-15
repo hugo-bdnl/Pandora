@@ -135,6 +135,7 @@ fn invalid_targets_are_ignored() {
         radius_m,
         min_altitude_m,
         is_light_source: false,
+        shape: None,
     };
     let far = NavTarget {
         position: UniversePos {
@@ -380,6 +381,7 @@ fn oversized_radii_are_ignored() {
         radius_m,
         min_altitude_m,
         is_light_source: false,
+        shape: None,
     };
     let mut polluted = targets.clone();
     polluted.extend([
@@ -443,6 +445,7 @@ fn clamped_camera_next_to_the_outer_bound_keeps_a_consistent_offset() {
         radius_m: 6_371_008.4,
         min_altitude_m: 400_000.0,
         is_light_source: false,
+        shape: None,
     };
     let rig = camera_near(&target, DVec3::X, 1.0e7).with_mode(CameraModeRequest::Orbit);
     let (rig, _) = rig.update(&neutral_input(), &[target], &[], DT_S);
@@ -478,6 +481,7 @@ fn earth_and_sun(sun_dir: DVec3) -> Vec<NavTarget> {
         radius_m: 695_700_000.0,
         min_altitude_m: 69_570_000.0,
         is_light_source: true,
+        shape: None,
     };
     vec![earth, sun]
 }

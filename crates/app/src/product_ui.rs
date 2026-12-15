@@ -258,6 +258,7 @@ mod tests {
                 radius_m: 1.0,
                 min_altitude_m: 0.0,
                 is_light_source: false,
+                shape: None,
             };
             let Some(centre) = project_to_px(&camera, position, size) else {
                 continue;

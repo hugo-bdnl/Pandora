@@ -3,6 +3,11 @@
 _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. Tenu à jour avec `STATUS.md`._
 
 ## Par lot à venir
+- **Avant lot 4** (défaut E1.1, vu en image le 2026-12-15) : orientation des corps jamais appliquée dans le produit : `world/src/publish_view.rs:199` publie `DQuat::IDENTITY`, `app/src/orientation.rs` (éléments IAU) n'est appelé que par le `lab`. Axes, rotation, anneaux, aplatissement et ombres d'anneaux faux. Éléments de rotation sourcés des 12 lunes à ajouter (`astrophysicist`, puis `physics-dev` ou `render-dev`).
+- **Avant lot 4** (régression depuis E1.1, vue le 2026-12-15) : Terre vue vers son pôle sud, l'Antarctique est remplacé par un disque uniforme d'environ 45° de rayon, net en E1.1 (`measurements/u2/fr-earth-selected-fixed.png`) ; cause non trouvée (texture inchangée depuis le 2026-11-03).
+- **Avant lot 4** : build de développement du produit figé après la première image (aussi sur `e1.1`), build release sain ; cause non trouvée. `CLAUDE.md` documente `cargo run` sans `--release`.
+- Lot 3c : libellé ramené au bord de l'écran : il recouvre son propre marqueur au bord droit ; le placer à gauche du marqueur (à grouper avec 3e).
+- Lot 3c : glisser commencé sur un libellé gardé par l'interface ; libellés en retard d'une image à la bascule réel / agrandi ; test M5 (rang des boutons) non rouge avec des ids de rang.
 - Lot 3b : une planète ou un corps absorbé ou retiré s'affiche encore « #id » (ligne « n'est plus retenue par », `impact_report/model.rs:39`) ; élargir la table `MoonNames` à tous les corps des données.
 - Lot 3b (EF-45, à trancher par l'owner à la fin du lot 3) : lunes libérées que la simulation ne signale pas : Lune terrestre (pas de sous-système Terre–Lune, donc jamais de `dissolve-subsystem`) ; plusieurs lunes libérées au même instant (`first_break` n'en nomme qu'une) ; lune libérée après la dissolution de son système. Correction dans `world`/`sim` (`physics-dev`).
 - Lot 2e → 4a : `ProductSource::light_time` et la ligne `light_time` de `shell::redraw` sans test (fenêtre et GPU requis) ; les débrancher resterait muet. À couvrir par la recette.

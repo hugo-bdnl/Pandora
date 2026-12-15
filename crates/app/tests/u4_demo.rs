@@ -245,6 +245,7 @@ fn play(fx: &Fixture, host: &HostHandle, game: &Path) -> Played {
                 tdb_of_text,
                 file: pandora_ui::FileView::default(),
                 camera_arrived: moon_reached,
+                marker_anchors: &[],
             };
             commands = interface.frame(ui.ctx(), &view);
         });

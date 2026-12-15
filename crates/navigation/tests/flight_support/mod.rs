@@ -63,6 +63,7 @@ pub fn fixed_body(
         radius_m,
         min_altitude_m: min_altitude_m(horizons_id, radius_m),
         is_light_source: id == SUN,
+        shape: None,
     }
 }
 

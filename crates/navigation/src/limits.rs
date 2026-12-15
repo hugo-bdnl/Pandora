@@ -8,6 +8,7 @@ use pandora_coords::UniversePos;
 use pandora_model::ObjectId;
 use pandora_model::galactic::solar_system_origin;
 
+use crate::oblate::Oblate;
 use crate::rig::NavTarget;
 
 /// 1 au = 149 597 870 700 m exactement (IAU 2012, résolution B2) ; limite = 10^5 au (EF-09b), mesurée depuis
@@ -59,9 +60,56 @@ pub(crate) fn valid_targets(targets: &[NavTarget]) -> Vec<NavTarget> {
     targets.iter().copied().filter(is_valid_target).collect()
 }
 
-/// Sphère d'exclusion : rayon + altitude minimale (D39), frontière dure.
+/// La forme aplatie de `t` si elle est valide (§ 4.2) ; une forme invalide est ignorée : le corps reste une sphère.
+pub(crate) fn oblate_of(t: &NavTarget) -> Option<Oblate> {
+    t.shape.and_then(|s| s.normalized())
+}
+
+/// Vrai si `t` a une forme aplatie valide.
+pub(crate) fn is_oblate(t: &NavTarget) -> bool {
+    oblate_of(t).is_some()
+}
+
+/// Rayon (m) de la sphère d'exclusion CIRCONSCRITE : `radius_m + min_altitude_m` pour une sphère, `a + min_altitude_m` pour
+/// un corps aplati (la sphère contient la zone). Sert à PLANIFIER (détours du vol, plancher d'arrivée, bornes) : prudente,
+/// elle ne laisse jamais la caméra entrer dans la zone. La frontière dure est `radial_limit_m` / `zone_clearance_m`.
 pub(crate) fn exclusion_radius_m(t: &NavTarget) -> f64 {
-    t.radius_m + t.min_altitude_m
+    let body = oblate_of(t).map_or(t.radius_m, |s| s.equatorial_m.max(t.radius_m));
+    body + t.min_altitude_m
+}
+
+/// Altitude (m) de `pos` au-dessus de la surface de `t` : distance à l'ELLIPSOÏDE (§ 4.2, `TOL-78` (b)) pour un corps aplati,
+/// distance au centre moins `radius_m` pour une sphère. Négative à l'intérieur.
+pub(crate) fn surface_altitude_m(pos: UniversePos, t: &NavTarget) -> f64 {
+    let rel = UniversePos::delta_m(t.position, pos);
+    match oblate_of(t) {
+        Some(shape) => shape.signed_distance_m(rel),
+        None => rel.length() - t.radius_m,
+    }
+}
+
+/// Dégagement signé (m) de `pos` par rapport à la zone d'exclusion de `t` : altitude moins l'altitude minimale. Négatif dedans.
+pub(crate) fn zone_clearance_m(pos: UniversePos, t: &NavTarget) -> f64 {
+    match oblate_of(t) {
+        Some(_) => surface_altitude_m(pos, t) - t.min_altitude_m,
+        None => UniversePos::delta_m(t.position, pos).length() - exclusion_radius_m(t),
+    }
+}
+
+/// Distance (m) du centre de `t` à la frontière de sa zone d'exclusion le long de la direction unitaire `dir`.
+pub(crate) fn radial_limit_m(t: &NavTarget, dir: DVec3) -> f64 {
+    match oblate_of(t) {
+        Some(shape) => shape.radial_limit_m(dir, t.min_altitude_m),
+        None => exclusion_radius_m(t),
+    }
+}
+
+/// Plus petite distance centre-frontière de la zone d'exclusion : au pôle pour un corps aplati.
+pub(crate) fn min_radial_limit_m(t: &NavTarget) -> f64 {
+    match oblate_of(t) {
+        Some(shape) => shape.polar_m + t.min_altitude_m,
+        None => exclusion_radius_m(t),
+    }
 }
 
 /// Distance maximale caméra-cible en orbite : la caméra reste dans la sphère de 10^5 au autour de l'origine
@@ -111,6 +159,48 @@ fn segment_entry_fraction(p0: DVec3, v: DVec3, rho: f64) -> Option<f64> {
     (0.0..=1.0).contains(&s).then_some(s)
 }
 
+/// Itérations des recherches sur le segment (ternaire puis bissection) : `0,5^60` est sous la précision de `f64`.
+const SEGMENT_ITERATIONS: usize = 60;
+
+/// Fraction où le segment `p0 + s v` entre dans la zone d'un corps aplati (altitude < `altitude_m`), `p0` hors de la zone.
+/// L'altitude est convexe le long d'une droite (distance signée à un convexe) : minimum par recherche ternaire sur
+/// `[sphere ; 1]` (`sphere` : entrée dans la sphère circonscrite, avant laquelle la zone est hors d'atteinte), puis bissection.
+fn shaped_entry_fraction(
+    p0: DVec3,
+    v: DVec3,
+    shape: &Oblate,
+    altitude_m: f64,
+    sphere: f64,
+) -> Option<f64> {
+    let g = |s: f64| shape.signed_distance_m(p0 + v * s) - altitude_m;
+    if g(0.0) <= 0.0 {
+        return None;
+    }
+    let (mut lo, mut hi) = (sphere, 1.0);
+    for _ in 0..SEGMENT_ITERATIONS {
+        let (m1, m2) = (lo + (hi - lo) / 3.0, hi - (hi - lo) / 3.0);
+        if g(m1) < g(m2) {
+            hi = m2;
+        } else {
+            lo = m1;
+        }
+    }
+    let low = 0.5 * (lo + hi);
+    if g(low) >= 0.0 {
+        return None;
+    }
+    let (mut out, mut inside) = (0.0, low);
+    for _ in 0..SEGMENT_ITERATIONS {
+        let mid = 0.5 * (out + inside);
+        if g(mid) > 0.0 {
+            out = mid;
+        } else {
+            inside = mid;
+        }
+    }
+    Some(out)
+}
+
 /// Premier contact du segment `prev -> next` avec une sphère d'exclusion : un déplacement ne traverse jamais un
 /// corps entre deux images. `None` si aucun contact (ou si `prev` est déjà dans une sphère : `push_out_*`).
 pub(crate) fn first_contact(
@@ -123,8 +213,13 @@ pub(crate) fn first_contact(
         .iter()
         .filter_map(|t| {
             let p0 = UniversePos::delta_m(t.position, prev);
-            segment_entry_fraction(p0, v, exclusion_radius_m(t))
-                .map(|fraction| Contact { id: t.id, fraction })
+            let sphere = segment_entry_fraction(p0, v, exclusion_radius_m(t))?;
+            let fraction = match oblate_of(t) {
+                // La zone est dans la sphère circonscrite : un segment qui la manque manque la zone.
+                Some(shape) => shaped_entry_fraction(p0, v, &shape, t.min_altitude_m, sphere)?,
+                None => sphere,
+            };
+            Some(Contact { id: t.id, fraction })
         })
         .min_by(|x, y| x.fraction.total_cmp(&y.fraction).then(x.id.cmp(&y.id)))
 }
@@ -146,15 +241,12 @@ fn radial_direction(rel: DVec3, rho: f64, fallback_dir: DVec3) -> DVec3 {
 }
 
 /// Place `pos` à la distance radiale `distance_m` du centre de `t`. Erreur de position : `pos`.
-fn place_radially(
-    t: &NavTarget,
-    pos: UniversePos,
-    distance_m: f64,
-    fallback_dir: DVec3,
-) -> UniversePos {
+fn place_radially(t: &NavTarget, pos: UniversePos, fallback_dir: DVec3) -> UniversePos {
     let rel = UniversePos::delta_m(t.position, pos);
     let dir = radial_direction(rel, exclusion_radius_m(t), fallback_dir);
-    t.position.try_add(dir * distance_m).unwrap_or(pos)
+    t.position
+        .try_add(dir * radial_limit_m(t, dir))
+        .unwrap_or(pos)
 }
 
 /// Projection radiale hors de toute sphère d'exclusion (frontière dure). `fallback_dir` : direction à prendre si
@@ -165,9 +257,8 @@ pub(crate) fn push_out_hard(
     fallback_dir: DVec3,
 ) -> UniversePos {
     targets.iter().fold(pos, |p, t| {
-        let rho = exclusion_radius_m(t);
-        if UniversePos::delta_m(t.position, p).length() < rho {
-            place_radially(t, p, rho, fallback_dir)
+        if zone_clearance_m(p, t) < 0.0 {
+            place_radially(t, p, fallback_dir)
         } else {
             p
         }
@@ -183,8 +274,7 @@ fn clearance_m(pos: UniversePos, t: &NavTarget) -> f64 {
 /// d'exclusion est la plus proche ; `None` sans cible. Ce n'est pas le dégagement `clearance_m`, qui compte à
 /// partir de la sphère d'exclusion et ne sert qu'à désigner le corps.
 pub(crate) fn nearest_surface_altitude_m(pos: UniversePos, targets: &[NavTarget]) -> Option<f64> {
-    nearest_body(pos, targets)
-        .map(|t| (UniversePos::delta_m(t.position, pos).length() - t.radius_m).max(0.0))
+    nearest_body(pos, targets).map(|t| surface_altitude_m(pos, t).max(0.0))
 }
 
 /// Le corps dont la sphère d'exclusion est la plus proche de `pos` (égalité : plus petit `ObjectId`).
@@ -211,6 +301,7 @@ mod tests {
             radius_m,
             min_altitude_m: 0.1 * radius_m,
             is_light_source: false,
+            shape: None,
         }
     }
 

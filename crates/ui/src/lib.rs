@@ -7,6 +7,7 @@ pub mod demo;
 pub mod event_index;
 pub mod events_view;
 pub mod format;
+pub mod marker_labels;
 pub mod names;
 pub mod panels;
 pub mod planet_mass;
@@ -17,6 +18,7 @@ pub use event_index::EventIndex;
 pub use events_view::{
     DateInput, EventLimits, EventStatusesView, SkipView, SpawnKindView, SpawnPreset,
 };
+pub use marker_labels::MarkerAnchor;
 pub use names::{MoonNames, moon_names};
 pub use planet_mass::{PlanetMass, PlanetMasses, planet_masses};
 pub use ui::{FileView, HostNoticeView, NoticeSeverity, StarView, Ui, UiView, UtcView};

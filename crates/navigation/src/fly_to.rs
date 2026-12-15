@@ -581,6 +581,7 @@ mod tests {
             radius_m: 6.0e6,
             min_altitude_m: 4.0e5,
             is_light_source: false,
+            shape: None,
         };
         for fov in [0.5, std::f64::consts::FRAC_PI_3, 1.5] {
             let d = arrival_distance_m(&target, fov);
@@ -606,6 +607,7 @@ mod tests {
             radius_m: 1.0e6,
             min_altitude_m: 0.0, // rho = 1e6 m
             is_light_source: false,
+            shape: None,
         }
     }
 
