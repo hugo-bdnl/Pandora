@@ -56,6 +56,29 @@ impl BodyShape {
         self.equatorial_m * self.polar_ratio
     }
 
+    /// Demi-axe équatorial AFFICHÉ (m) d'un corps de rayon de simulation `body_radius_m` dessiné au rayon `displayed_m`
+    /// (`displayed_radius_m`, échelle d'affichage comprise) à `camera_distance_m` : celui de la passe `planets` et de l'atmosphère
+    /// (une seule règle, pour que la coquille suive l'ellipsoïde dessiné). Agrandi (`radius_scale` > 1), la caméra reste hors de
+    /// l'ellipsoïde.
+    pub fn drawn_equatorial_m(
+        &self,
+        body_radius_m: f64,
+        displayed_m: f64,
+        radius_scale: f64,
+        camera_distance_m: f64,
+    ) -> f64 {
+        let equatorial = if displayed_m.to_bits() == body_radius_m.to_bits() {
+            self.equatorial_m
+        } else {
+            self.equatorial_m * (displayed_m / body_radius_m)
+        };
+        if radius_scale > 1.0 {
+            equatorial.min(0.99 * camera_distance_m).max(displayed_m)
+        } else {
+            equatorial
+        }
+    }
+
     /// La même forme à l'échelle `factor` (mode agrandi : le rapport `c / a` ne change pas).
     pub fn scaled(&self, factor: f64) -> Self {
         Self {
@@ -85,6 +108,22 @@ mod tests {
         let s = BodyShape::from_pck(SATURN.0, SATURN.1, SATURN.2, SATURN.2 * k).expect("aplatie");
         assert!((s.equatorial_m / (60_268.0e3 * k) - 1.0).abs() < 1e-15);
         assert!((s.polar_m() / (54_364.0e3 * k) - 1.0).abs() < 1e-15);
+    }
+
+    #[test]
+    fn the_drawn_equatorial_radius_follows_the_scale_and_never_swallows_the_camera() {
+        let s = BodyShape::from_pck(SATURN.0, SATURN.1, SATURN.2, SATURN.2).expect("aplatie");
+        let r = SATURN.2;
+        // Échelle réelle : demi-axe de pck00011, aucun arrondi de plus.
+        assert_eq!(s.drawn_equatorial_m(r, r, 1.0, 1.0e9), SATURN.0);
+        // Agrandi x20, loin : demi-axe x20.
+        let d = s.drawn_equatorial_m(r, 20.0 * r, 20.0, 1.0e12);
+        assert!((d / (20.0 * SATURN.0) - 1.0).abs() < 1e-15);
+        // Agrandi, caméra proche : borné à 0,99 fois la distance (jamais sous le rayon affiché).
+        let near = 1.5 * SATURN.0;
+        let d = s.drawn_equatorial_m(r, 0.99 * near, 20.0, near);
+        assert!((d - 0.99 * near).abs() < 1e-6, "{d}");
+        assert!(d >= 0.99 * near);
     }
 
     #[test]

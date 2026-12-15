@@ -24,6 +24,10 @@ struct Draw {
     // Direction du Soleil (repère vue, unitaire) ; éclairement solaire x pré-exposition.
     sun_dir: vec3<f32>,
     sun_e: f32,
+    // Ellipsoïde dessiné (lot 3x) : xyz = pôle du corps (repère vue, unitaire), w = a / c - 1 (0 : sphère).
+    ellipsoid: vec4<f32>,
+    // x : rapport de la sphère de la coquille au demi-axe équatorial dessiné (1 : sphère).
+    dilation: vec4<f32>,
     // Ombres (lot 2a, `shadows/shadow.part.wgsl`, concaténé avant ce fichier) : Soleil et occultants relatifs au centre de la
     // planète, en mètres d'affichage, repère vue.
     shadow: ShadowSet,
@@ -43,6 +47,15 @@ fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
     let x = f32((index << 1u) & 2u);
     let y = f32(index & 2u);
     return vec4<f32>(x * 2.0 - 1.0, 1.0 - y * 2.0, 0.0, 1.0);
+}
+
+// Dilatation affine qui ramène l'ellipsoïde dessiné (demi-axes a, a, c, d'axe le pôle `k`) à la sphère de la coquille : `M v = e (v +
+// (a / c - 1) (v . k) k)`, avec `e` le rapport de la coquille au demi-axe équatorial (même dilatation que `sphere.wgsl`). L'altitude,
+// la verticale locale et l'intersection avec le sommet se calculent dans l'espace dilaté ; les longueurs de trajet et les ombres restent
+// dans l'espace réel. Sphère : `e = 1`, `a / c - 1 = 0`, identité exacte.
+fn dilate(v: vec3<f32>) -> vec3<f32> {
+    let k = draw.ellipsoid.xyz;
+    return draw.dilation.x * (v + draw.ellipsoid.w * dot(v, k) * k);
 }
 
 fn transmittance_at(r: f32, mu: f32) -> vec3<f32> {
@@ -83,7 +96,8 @@ fn next_control(a: f32, b: f32, dense_at_a: bool, count: i32, k: i32, t_k: f32, 
 }
 
 fn march(
-    ray: vec3<f32>, a: f32, b: f32, dense_at_a: bool, count: i32, unit_m: f32,
+    ray: vec3<f32>, ray_d: vec3<f32>, center_d: vec3<f32>, sun_a: vec3<f32>,
+    a: f32, b: f32, dense_at_a: bool, count: i32, unit_m: f32,
     luminance: ptr<function, vec3<f32>>, throughput: ptr<function, vec3<f32>>,
 ) {
     let cos_view_sun = dot(ray, draw.sun_dir);
@@ -129,11 +143,16 @@ fn march(
         }
         let dt_km = abs(t1 - t0) / unit_m;
         let tm = 0.5 * (t0 + t1);
-        let p = (ray * tm - draw.center) / unit_m; // km, relatif au centre, échelle réelle
+        // `dilate` est linéaire : `M (ray tm - centre) = ray_d tm - center_d` (calculés une fois dans `fs_main`).
+        let p = (ray_d * tm - center_d) / unit_m; // km, relatif au centre, espace dilaté (sphère de la coquille)
         let r = length(p);
         let h = r - atmo.ground_radius;
-        let up = p / r;
-        let mu_s = dot(up, draw.sun_dir);
+        // Verticale locale = normale de l'ellipsoïde `up = A n'` (n' = normale de la sphère dilatée, comme le sol, `sphere.wgsl`) :
+        // `up . s = n' . (A s)` avec `A s` = `sun_a` (une fois), et `|up|² = 1 + w (2 + w) (n' . k)²`. Sphère : w = 0, exact.
+        let up_sphere = p / r;
+        let w = draw.ellipsoid.w;
+        let nk = dot(up_sphere, draw.ellipsoid.xyz);
+        let mu_s = dot(up_sphere, sun_a) / sqrt(1.0 + w * (2.0 + w) * nk * nk);
         let sigma_s = scattering_total(atmo, h);
         let sigma_t = extinction(atmo, h);
         var sun_t = vec3<f32>(0.0);
@@ -172,9 +191,14 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let top_m = atmo.top_radius * unit_m;
 
     // Intersection avec la coquille externe (distance perpendiculaire par soustraction vectorielle : stable en f32).
-    let along = dot(draw.center, ray);
-    let perp = draw.center - along * ray;
-    let h2 = top_m * top_m - dot(perp, perp);
+    // Dans l'espace dilaté le rayon n'est plus unitaire (`rr`) ; son paramètre `t` reste celui de l'espace réel.
+    let ray_d = dilate(ray);
+    let sun_a = draw.sun_dir + draw.ellipsoid.w * dot(draw.sun_dir, draw.ellipsoid.xyz) * draw.ellipsoid.xyz;
+    let center_d = dilate(draw.center);
+    let rr = select(1.0, dot(ray_d, ray_d), draw.ellipsoid.w != 0.0);
+    let along = dot(center_d, ray_d) / rr;
+    let perp = center_d - along * ray_d;
+    let h2 = (top_m * top_m - dot(perp, perp)) / rr;
     if (h2 <= 0.0) {
         return background;
     }
@@ -200,12 +224,12 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     // Point de plus grande approche du centre : sépare un segment descendant d'un segment montant (altitude monotone).
     let t_c = clamp(along, t_in, t_end);
     if (t_c > t_in + 1.0 && t_c < t_end - 1.0) {
-        march(ray, t_in, t_c, false, 24, unit_m, &luminance, &throughput);
-        march(ray, t_c, t_end, true, 24, unit_m, &luminance, &throughput);
+        march(ray, ray_d, center_d, sun_a, t_in, t_c, false, 24, unit_m, &luminance, &throughput);
+        march(ray, ray_d, center_d, sun_a, t_c, t_end, true, 24, unit_m, &luminance, &throughput);
     } else {
         // Une seule branche, dense du côté de plus basse altitude : fin du segment si on descend (along > t_in), début sinon.
         let dense_at_start = along < t_in;
-        march(ray, t_in, t_end, dense_at_start, 48, unit_m, &luminance, &throughput);
+        march(ray, ray_d, center_d, sun_a, t_in, t_end, dense_at_start, 48, unit_m, &luminance, &throughput);
     }
 
     let colour = background.rgb * throughput + luminance * draw.sun_e;
