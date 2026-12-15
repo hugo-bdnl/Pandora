@@ -90,6 +90,7 @@ fn r3_real_sky_pass_cost() {
                 markers: &[],
                 radius_scale: 1.0,
                 t_tdb_s: t0::T0_TDB_S + t * 3.15576e7, // 1 an par seconde
+                light_time: None,
             };
             if pace_ms > 0 {
                 std::thread::sleep(std::time::Duration::from_millis(pace_ms));

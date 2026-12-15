@@ -209,6 +209,7 @@ fn ca124_tol_76_rendered_irradiance_in_the_umbra_matches_the_reference_profile()
             markers: &[],
             radius_scale: 1.0,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         let image = h.render(&frame);
         // Moyenne 2 x 2 symétrique autour du centre exact de l image (champ de 0,01 rad : 1,4 km par pixel sur la Lune).

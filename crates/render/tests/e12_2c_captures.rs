@@ -57,6 +57,7 @@ fn shoot(
         markers: &[],
         radius_scale: 1.0,
         t_tdb_s: 0.0,
+        light_time: None,
     };
     h.graph.settings().set_shadows_enabled(shadows);
     let _ = h.render(&frame);

@@ -89,6 +89,7 @@ impl<'a> Scene<'a> {
             markers: self.markers,
             radius_scale: self.scale,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         render_passes(gpu, &mut [pass, overlay], &frame, SIZE)
     }
@@ -1117,6 +1118,7 @@ fn illustration_shots_when_requested() {
             markers: &[],
             radius_scale: 1.0,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         shot(&mut planets, &mut overlay, name, &frame);
     }
@@ -1166,6 +1168,7 @@ fn illustration_shots_when_requested() {
             markers: &small,
             radius_scale: scale,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         shot(&mut planets, &mut overlay, name, &frame);
     }
@@ -1193,6 +1196,7 @@ fn illustration_shots_when_requested() {
             markers: &[],
             radius_scale: scale,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         shot(&mut planets, &mut overlay, name, &frame);
     }

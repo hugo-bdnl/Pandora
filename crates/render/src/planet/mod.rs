@@ -690,6 +690,7 @@ impl PlanetsPass {
                 (ShadowSet::EMPTY, ShadowStats::default())
             };
             self.shadow_stats.dropped_occluders += stats.dropped_occluders;
+            self.shadow_stats.light_time_fallbacks += stats.light_time_fallbacks;
             self.shadow_sets.push(set);
             // Ombre des anneaux sur la planète : échelle réelle seulement (D116).
             self.ring_shadows.push(
@@ -705,12 +706,15 @@ impl PlanetsPass {
 
     /// Jamais de dégradation silencieuse : un occultant écarté ou des ombres coupées sont journalisés (une fois par épisode).
     fn log_shadow_degradation(&mut self) {
-        let degraded = self.shadow_stats.dropped_occluders > 0;
+        let degraded =
+            self.shadow_stats.dropped_occluders > 0 || self.shadow_stats.light_time_fallbacks > 0;
         if degraded && !self.shadow_logged {
             log::warn!(
-                "ombres : {} occultant(s) pertinent(s) écarté(s) (maximum {} par corps)",
+                "ombres : {} occultant(s) pertinent(s) écarté(s) (maximum {} par corps), {} lecture(s) retardée(s) remplacée(s) par \
+                 la position géométrique",
                 self.shadow_stats.dropped_occluders,
-                crate::shadows::MAX_OCCLUDERS
+                crate::shadows::MAX_OCCLUDERS,
+                self.shadow_stats.light_time_fallbacks
             );
         }
         self.shadow_logged = degraded;

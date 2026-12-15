@@ -127,6 +127,7 @@ fn e12_2b_captures() {
             markers: &[],
             radius_scale: 1.0,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         h.graph.settings().set_shadows_enabled(shadows);
         // Deux rendus : l'exposition automatique converge à la deuxième image.

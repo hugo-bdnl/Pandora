@@ -3,6 +3,8 @@
 _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. Tenu à jour avec `STATUS.md`._
 
 ## Par lot à venir
+- Lot 2e → 4a : `ProductSource::light_time` et la ligne `light_time` de `shell::redraw` sans test (fenêtre et GPU requis) ; les débrancher resterait muet. À couvrir par la recette.
+- Lot 2e : pré-filtre des ombres, borne de vitesse de l'image × 1,5 ; un corps qui accélère de plus de 50 % pendant `tau` peut perdre son ombre (rare, documenté dans `shadows/light_time.rs`).
 - Test instable : `timestamps_alignment gpu_samples_describe_their_own_frame` (frame légère 2,18 ms pour un seuil de 2 ms, barrière du lot 2d, 2026-12-15 ; seul : 6/6) ; seuil absolu à remplacer par un rapport lourde/légère (`render-dev`).
 - Audit 1-4 (R0) : refus « eps massif 1e-60 » et `n2` mesurés à 9,7 à 10,2 s et 8,0 à 8,4 s (contre 4,8 à 5,9 s dans ADR-0027) ; garde-fous de test passés à 15 s. Remesurer à poste au repos avant et après `cb919a0` (2c), puis recalibrer le budget de 25 M ou amender ADR-0027.
 - Audit 1-4 (hors lot) : avec des sous-systèmes vivants, P-B plafonne l'état à 64 corps (`pb.rs:176`) ; `process_dissolve` propage l'erreur sans restaurer : une dissolution franchissant 64 corps ferait échouer l'avance au lieu d'ignorer l'événement. À tracer (`physics-dev`).

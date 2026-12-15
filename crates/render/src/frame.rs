@@ -70,6 +70,9 @@ pub struct RenderFrame<'a> {
     pub radius_scale: f64,
     /// Instant de la frame (TDB, s depuis J2000) : le mouvement propre des étoiles en dépend (lot R3).
     pub t_tdb_s: f64,
+    /// Positions retardées du Soleil et des occultants, lues pour chaque récepteur d'ombre (lot 2e d'E1.2, EF-04b (3)) ; `None` :
+    /// les positions de la frame servent telles quelles. Seul l'éclairement est retardé, jamais le dessin.
+    pub light_time: Option<&'a dyn crate::shadows::LightTimeSource>,
 }
 
 #[cfg(test)]

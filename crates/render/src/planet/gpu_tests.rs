@@ -76,6 +76,7 @@ fn render_scaled(
         markers: &[],
         radius_scale,
         t_tdb_s: 0.0,
+        light_time: None,
     };
     render_frame(gpu, pass, &frame)
 }

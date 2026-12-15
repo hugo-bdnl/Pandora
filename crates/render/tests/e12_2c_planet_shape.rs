@@ -128,6 +128,7 @@ fn render(
         markers: &[],
         radius_scale: 1.0,
         t_tdb_s: 0.0,
+        light_time: None,
     };
     h.render(&frame)
 }
@@ -201,6 +202,7 @@ fn check_displayed(
             markers: &[],
             radius_scale: display_scale,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         let image = h.render(&frame);
         let (horizontal, vertical) = (

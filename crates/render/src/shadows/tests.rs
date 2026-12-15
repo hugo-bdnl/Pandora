@@ -39,6 +39,7 @@ fn frame<'a>(bodies: &'a [BodyDraw], scale: f64) -> RenderFrame<'a> {
         markers: &[],
         radius_scale: scale,
         t_tdb_s: 0.0,
+        light_time: None,
     }
 }
 

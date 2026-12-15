@@ -16,8 +16,11 @@
 //! Tous les corps à rayon sont occultants, sans liste d'exclusion (EF-04b (2)), SAUF le Soleil et les clés de test
 //! (`test:`, bancs R0 / T-E1 qui comparent des images sans ombre). **D116 : aucune ombre ni éclipse en mode d'affichage
 //! agrandi** (`radius_scale > 1`) : `ShadowPlan::set_for` rend alors un ensemble vide (`F = 1` partout, Lune cuivrée
-//! comprise), l'image est celle d'un rendu sans ombres. Temps de lumière : les positions sont prises telles quelles (lot 2e) ;
-//! `ShadowSources` est le point d'injection des positions retardées de la vue de publication (lot 1e).
+//! comprise), l'image est celle d'un rendu sans ombres, et AUCUN temps de lumière n'est lu.
+//!
+//! Temps de lumière (lot 2e, `light_time`) : si `RenderFrame::light_time` est fourni, le Soleil et chaque occultant sont lus à
+//! leur position retardée pour CE récepteur (centre) ; le récepteur, la caméra et les corps dessinés restent géométriques. Sans
+//! source, les positions de la frame sont prises telles quelles (comportement du lot 2a).
 //!
 //! Travail CPU : `ShadowPlan` est construit UNE fois par frame et par passe (`O(n)`), en repère « centré sur le Soleil » ;
 //! chaque récepteur visible parcourt ensuite les candidats avec un pré-filtrage par cône de pénombre (quelques flottants par
@@ -28,7 +31,10 @@
 
 pub mod disc;
 pub mod ellipsoid;
+pub mod light_time;
 pub mod umbra;
+
+pub use light_time::{LightTimeSource, V_OVER_C_MAX, prefilter_margin_m};
 
 use bytemuck::{Pod, Zeroable};
 use glam::{DQuat, DVec3};
@@ -96,6 +102,9 @@ impl ShadowSet {
 pub struct ShadowStats {
     /// Occultants pertinents écartés faute de place (`MAX_OCCLUDERS`).
     pub dropped_occluders: u32,
+    /// Lectures retardées impossibles (`LightTimeSource` a rendu `None`) : la position géométrique à `t` a servi pour la paire
+    /// (lot 2e, jamais muet).
+    pub light_time_fallbacks: u32,
 }
 
 /// Un corps participe-t-il aux ombres (récepteur ET occultant) ? Pas le Soleil (EF-04b : « Soleil exclu »), pas les clés
@@ -114,8 +123,8 @@ pub fn shadow_radius_enlargement(material: &str) -> f64 {
     }
 }
 
-/// Positions des sources de lumière et des occultants d'une frame. Point d'injection du lot 2e : la vue de publication
-/// (lot 1e) fournira ici les positions retardées du temps de lumière ; en 2a, ce sont les positions de la frame, telles quelles.
+/// Positions des sources de lumière et des occultants d'une frame : celles de la frame, ou, si `frame.light_time` est fourni,
+/// leurs positions retardées lues pour chaque récepteur (lot 2e).
 #[derive(Debug, Clone, Copy)]
 pub struct ShadowSources<'a> {
     pub frame: &'a RenderFrame<'a>,
@@ -244,8 +253,18 @@ impl ShadowPlan {
         };
         let recv = &self.bodies[slot];
         let recv_radius = receiver_radius_m.unwrap_or(recv.radius);
+        let frame = sources.frame;
+        let recv_body = &frame.bodies[recv.index];
+        let t = frame.t_tdb_s;
+        // Temps de lumière (lot 2e) : Soleil lu à sa position retardée pour ce récepteur ; repli géométrique compté.
+        let sun_pos = frame.light_time.map_or(frame.sun, |light| {
+            light.sun(recv_body.position, t).unwrap_or_else(|| {
+                stats.light_time_fallbacks += 1;
+                frame.sun
+            })
+        });
         // Les `MAX_OCCLUDERS` meilleurs (score le plus petit), par insertion ; `hits` compte tous les occultants pertinents.
-        let mut best = [(f64::INFINITY, usize::MAX); MAX_OCCLUDERS];
+        let mut best = [(f64::INFINITY, usize::MAX, None::<UniversePos>); MAX_OCCLUDERS];
         let mut hits = 0usize;
         for (j, occ) in self.bodies.iter().enumerate() {
             if j == slot {
@@ -253,16 +272,50 @@ impl ShadowPlan {
             }
             let rel = recv.position - occ.position;
             let behind = rel.dot(occ.axis);
-            if behind + recv_radius <= 0.0 {
+            // Avec un temps de lumière, ce test sur les positions GÉOMÉTRIQUES n'est qu'un pré-filtre : sa portée est élargie du
+            // décalage maximal du retard (`prefilter_margin_m`) ; le test exact suit sur les positions lues.
+            let margin = if let Some(light) = frame.light_time {
+                prefilter_margin_m(
+                    rel.length(),
+                    recv.sun_distance,
+                    behind + recv_radius,
+                    occ.sun_distance,
+                    light.max_speed_over_c(),
+                )
+            } else {
+                0.0
+            };
+            if behind + recv_radius + margin <= 0.0 {
                 continue; // récepteur entièrement du côté du Soleil
             }
-            let reach = occ.shadow_radius + (behind + recv_radius) * occ.tan_gamma + recv_radius;
+            let reach =
+                occ.shadow_radius + (behind + recv_radius) * occ.tan_gamma + recv_radius + margin;
             let lateral2 = rel.length_squared() - behind * behind;
             if lateral2 >= reach * reach || occ.sun_distance <= self.sun_radius + occ.shadow_radius
             {
                 continue;
             }
-            let score = lateral2.max(0.0).sqrt() / reach;
+            let (score, retarded) = match frame.light_time {
+                None => (lateral2.max(0.0).sqrt() / reach, None),
+                Some(light) => {
+                    let geometric = frame.bodies[occ.index].position;
+                    let at = light.body(recv_body.position, t, frame.bodies[occ.index].key);
+                    if at.is_none() {
+                        stats.light_time_fallbacks += 1;
+                    }
+                    let at = at.unwrap_or(geometric);
+                    let Some(score) = penumbra_reach(
+                        UniversePos::delta_m(at, sun_pos),
+                        self.sun_radius,
+                        occ.shadow_radius,
+                        UniversePos::delta_m(at, recv_body.position),
+                        recv_radius,
+                    ) else {
+                        continue;
+                    };
+                    (score, Some(at))
+                }
+            };
             hits += 1;
             let mut k = MAX_OCCLUDERS;
             while k > 0 && score < best[k - 1].0 {
@@ -270,28 +323,26 @@ impl ShadowPlan {
             }
             if k < MAX_OCCLUDERS {
                 best.copy_within(k..MAX_OCCLUDERS - 1, k + 1);
-                best[k] = (score, j);
+                best[k] = (score, j, retarded);
             }
         }
         let kept = hits.min(MAX_OCCLUDERS);
         stats.dropped_occluders = (hits - kept) as u32;
-        let frame = sources.frame;
-        let recv_body = &frame.bodies[recv.index];
         let to_f32 = |v: DVec3| (to_view * v).as_vec3();
-        let sun = to_f32(UniversePos::delta_m(recv_body.position, frame.sun));
+        let sun = to_f32(UniversePos::delta_m(recv_body.position, sun_pos));
         let mut set = ShadowSet::EMPTY;
         set.sun = [sun.x, sun.y, sun.z, self.sun_radius as f32];
-        let to_sun = UniversePos::delta_m(recv_body.position, frame.sun);
+        let to_sun = UniversePos::delta_m(recv_body.position, sun_pos);
         let distance = to_sun.length();
         if distance > 0.0 {
             let dir = to_f32(to_sun / distance);
             set.sun_dir = [dir.x, dir.y, dir.z, distance as f32];
         }
         set.info[0] = kept as u32;
-        for (out, &(_, j)) in best.iter().take(kept).enumerate() {
+        for (out, &(_, j, retarded)) in best.iter().take(kept).enumerate() {
             let occ = &self.bodies[j];
-            let rel = UniversePos::delta_m(recv_body.position, frame.bodies[occ.index].position);
-            let c = to_f32(rel);
+            let at = retarded.unwrap_or(frame.bodies[occ.index].position);
+            let c = to_f32(UniversePos::delta_m(recv_body.position, at));
             set.occ[out] = [c.x, c.y, c.z, occ.shadow_radius as f32];
             set.aux[out][0] = f32::from(u8::from(occ.refracts));
             let pole = to_f32(occ.pole);
@@ -395,6 +446,9 @@ pub fn copper_q(set: &ShadowSet, i: usize, x: DVec3) -> Option<f64> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod light_time_tests;
 
 #[cfg(test)]
 mod gpu_tests;
