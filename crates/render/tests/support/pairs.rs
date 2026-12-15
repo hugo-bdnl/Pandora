@@ -254,6 +254,7 @@ impl Scenario {
             markers: &[],
             radius_scale: 1.0,
             t_tdb_s: 0.0,
+            light_time: None,
         }
     }
 

@@ -132,6 +132,10 @@ pub struct SourceFrame {
 pub trait FrameSource {
     fn next(&mut self, ctx: &DriverContext, window: &Window) -> Result<SourceFrame, String>;
     fn on_window_event(&mut self, _window: &Window, _event: &WindowEvent) {}
+    /// Positions retardées de la frame pour les ombres (lot 2e d'E1.2) ; `None` : positions géométriques (mesures du lab).
+    fn light_time(&self) -> Option<&dyn pandora_render::shadows::LightTimeSource> {
+        None
+    }
     fn finish(&mut self, out_dir: Option<&Path>) -> Result<(), String>;
     /// Vrai quand l'utilisateur a demandé à quitter (commande `Quit`).
     fn quit_requested(&self) -> bool {
@@ -522,6 +526,7 @@ impl App {
             markers: &markers,
             radius_scale: sf.radius_scale,
             t_tdb_s: sf.t_tdb_s,
+            light_time: running.source.light_time(),
         };
         let capture = sf
             .capture

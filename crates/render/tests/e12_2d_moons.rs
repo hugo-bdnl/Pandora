@@ -92,6 +92,7 @@ fn shoot(
         markers: &[],
         radius_scale: 1.0,
         t_tdb_s: 0.0,
+        light_time: None,
     };
     let _ = h.render(&frame);
     h.render(&frame)
@@ -214,6 +215,7 @@ fn e12_2d_cost() {
             markers: &[],
             radius_scale: 1.0,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         let mut samples = Vec::new();
         let started = std::time::Instant::now();

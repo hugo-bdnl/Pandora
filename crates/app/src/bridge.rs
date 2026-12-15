@@ -17,7 +17,7 @@ use pandora_ui::ScaleMode;
 use pandora_world::FrameState;
 
 /// Catégorie dont le premier objet éclaire la scène.
-const STAR_CATEGORY: &str = "star";
+pub(crate) const STAR_CATEGORY: &str = "star";
 
 /// Objet candidat à un marqueur : position et rayon RÉELS (l'échelle d'affichage est appliquée dans `markers`).
 #[derive(Debug, Clone, Copy, PartialEq)]

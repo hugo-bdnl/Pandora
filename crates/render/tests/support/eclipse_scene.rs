@@ -92,6 +92,7 @@ impl Scene {
             markers: &[],
             radius_scale: 1.0,
             t_tdb_s: self.t_tdb_s,
+            light_time: None,
         }
     }
 

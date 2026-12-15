@@ -434,6 +434,7 @@ fn render_with(
         markers: &[],
         radius_scale: 1.0,
         t_tdb_s,
+        light_time: None,
     })
 }
 

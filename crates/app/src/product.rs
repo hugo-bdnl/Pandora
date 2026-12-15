@@ -31,6 +31,7 @@ use crate::bridge::{ShapeTable, bridge, radius_scale};
 use crate::dispatch::{CameraAction, DispatchState, TimeContext, dispatch};
 use crate::driver::DriverContext;
 use crate::file_dialog::{self, DialogKind};
+use crate::light_time::ViewLight;
 use crate::metrics::is_stale;
 use crate::nav_input::{InputAccumulator, from_winit};
 use crate::paths;
@@ -114,6 +115,19 @@ pub fn read_host_frame(host: &HostHandle, frame: &mut FrameState) -> HostFrame {
     }
 }
 
+/// `read_host_frame`, puis la source des positions retardées de CETTE image (lot 2e d'E1.2) : la vue sur laquelle l'hôte l'a
+/// échantillonnée (`HostHandle::frame_view`), posée avant que la demande suivante ne la remplace. Séparée de `fetch_frame` pour
+/// être testée sans fenêtre, sur un hôte réel.
+pub fn read_host_frame_with_light(
+    host: &HostHandle,
+    frame: &mut FrameState,
+    light: &mut ViewLight,
+) -> HostFrame {
+    let read = read_host_frame(host, frame);
+    light.set_frame(host.frame_view(), frame);
+    read
+}
+
 /// Demande l'image de la suivante à l'instant présenté par l'hôte ; l'échantillonnage tourne pendant la synchronisation.
 pub fn request_next_frame(host: &HostHandle) {
     let _zone = step_zone("next.request_frame");
@@ -126,6 +140,8 @@ pub struct ProductSource {
     data: Arc<DataSet>,
     /// Formes aplaties des corps (lot 2c d'E1.2), lues une fois dans les données.
     shapes: ShapeTable,
+    /// Positions retardées de l'image courante pour les ombres (lot 2e d'E1.2) : vue et instant de l'image.
+    light: ViewLight,
     registries: Arc<Registries>,
     rig: CameraRig,
     /// Vrai une fois la vue de départ (Terre, D67) posée ; avant, la vue provisoire est gardée.
@@ -244,6 +260,7 @@ impl ProductSource {
         Ok(Self {
             host: Some(host),
             shapes: ShapeTable::from_data(&data),
+            light: ViewLight::default(),
             data,
             registries,
             rig: CameraRig::new(initial),
@@ -438,7 +455,7 @@ impl ProductSource {
             published,
             stale,
             ..
-        } = read_host_frame(&host, &mut frame_state);
+        } = read_host_frame_with_light(&host, &mut frame_state, &mut self.light);
         // Date réellement publiée : si l'instant voulu n'est pas disponible (hôte en retard, retour arrière en cours),
         // l'image porte l'instant publié et c'est celui que l'on affiche, pas la date voulue.
         self.t_present_tdb_s = frame_state.t_tdb_s;
@@ -650,6 +667,10 @@ impl FrameSource for ProductSource {
             ui: Some(paint),
             done: false,
         })
+    }
+
+    fn light_time(&self) -> Option<&dyn pandora_render::shadows::LightTimeSource> {
+        self.light.source()
     }
 
     fn on_window_event(&mut self, window: &Window, event: &WindowEvent) {

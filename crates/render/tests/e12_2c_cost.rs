@@ -196,6 +196,7 @@ fn e12_2c_cost() {
             markers: &[],
             radius_scale: 1.0,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         let mut deltas = Vec::new();
         for pass in 0..PASSES {

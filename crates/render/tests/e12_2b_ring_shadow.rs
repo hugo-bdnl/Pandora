@@ -122,6 +122,7 @@ fn render_scaled(h: &mut Harness, view: &View, shadows: bool, radius_scale: f64)
         markers: &[],
         radius_scale,
         t_tdb_s: 0.0,
+        light_time: None,
     };
     h.render(&frame)
 }
@@ -477,6 +478,7 @@ fn a_ringed_body_without_a_table_shape_still_shadows_its_rings_as_a_sphere() {
         markers: &[],
         radius_scale: 1.0,
         t_tdb_s: 0.0,
+        light_time: None,
     };
     h.graph.settings().set_shadows_enabled(false);
     let off = h.render(&frame);

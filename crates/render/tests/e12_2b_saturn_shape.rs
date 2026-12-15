@@ -51,6 +51,7 @@ fn render(h: &mut Harness, pole_rotation: DQuat) -> Rendered {
         markers: &[],
         radius_scale: 1.0,
         t_tdb_s: 0.0,
+        light_time: None,
     };
     h.render(&frame)
 }

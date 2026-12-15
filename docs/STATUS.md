@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-15 (lot 2d fusionné, lot 2e lancé)_
+_Mis à jour : 2026-12-15 (lot 2e fusionné, lot 3a lancé)_
 
 ## Phase
 
@@ -52,14 +52,16 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
 - **1h** formes de collision aplaties de Mercure, la Terre et Mars, aussi sans sous-système ; TOL-78 (a′) ≤ 3 cm
   (`astrophysicist`) ; test du rendu sur la forme de collision (`169f0a5`, barrière 2414/2414, fusionné et poussé).
 
-- **2d** textures des 12 lunes et Pluton conforme, zones non cartographiées neutres (D105, D135) : fusionné en local le
-  2026-12-15, non poussé. Barrière 2419/2420, le test GPU chronométré restant passe seul 6/6 (`SUIVIS.md`).
-- **2e** (`render-dev`, branche `feat/e1.2-2e`) : temps de lumière dans le rendu des ombres (CA-122, volet rendu), par
-  `PublishView::retarded_positions_into` (lot 1e). À faire : implémentation, revue `reviewer`, barrière de lot.
+- **2d** textures des 12 lunes et Pluton conforme, zones non cartographiées neutres (D105, D135) : fusionné et poussé le
+  2026-12-15 (`effcd63`).
+- **2e** temps de lumière dans le rendu des ombres (CA-122) : fusionné en local le 2026-12-15, **non poussé** ; barrière
+  complète 2437/2437 ; récepteur pris au centre validé (`ombres-eclipses.md` § 2). Le lot 2 est terminé.
+- **3** interface (`ui-dev`, branche unique `feat/e1.2-3`, 3a à 3f à la suite, un commit, une revue et une barrière par
+  sous-lot) : **3a en cours** (panneau EF-10, CA-130, CA-131). Fusion du lot 3 entier sur feu vert owner.
 
 ## Prochains lots
 
-- 3 (interface, 3f régénère la démo) ; 4 (recette).
+- 3b à 3f (3f régénère la démo) ; 4 (recette).
 
 ## En attente owner
 

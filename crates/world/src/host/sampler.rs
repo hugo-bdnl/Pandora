@@ -87,7 +87,12 @@ impl Identity {
 
 enum Outcome {
     /// Échantillonné dans le tampon du créneau.
-    Sampled { exact: bool, key: Key },
+    /// `view` : la vue sur laquelle l'image a été échantillonnée (lot 2e : les positions retardées se lisent sur CETTE vue).
+    Sampled {
+        exact: bool,
+        key: Key,
+        view: Arc<PublishView>,
+    },
     /// Identique à ce que l'appelant tient (`Held`) : rien à échanger.
     Unchanged { exact: bool },
     /// Pas de vue de publication (doublure de test) : l'appelant échantillonne par `latest_into`.
@@ -113,6 +118,9 @@ pub(super) struct SlotState {
     /// Tampon échangé avec le fil (résultat) puis avec l'appelant.
     ready: FrameState,
     held: Option<Held>,
+    /// Vue de l'image que `take_frame` a remise en dernier (`frame_view`) : un `Arc` porté avec l'image, jamais retrouvé par un
+    /// `Weak` (une vue retirée ne gagne ainsi aucun compte : invariant de `Worker::free_retired`). `None` : image sans vue.
+    frame_view: Option<Arc<PublishView>>,
     stop: bool,
     /// Durée du dernier calcul, µs (diagnostic).
     last_compute_us: u64,
@@ -147,6 +155,7 @@ impl Slot {
                 done: None,
                 ready: empty_frame(),
                 held: None,
+                frame_view: None,
                 stop: false,
                 last_compute_us: 0,
                 computed: 0,
@@ -261,7 +270,7 @@ fn compute(shared: &Shared, request: Request, work: &mut FrameState) -> Outcome 
         return Outcome::Unchanged { exact };
     }
     let exact = sample(shared, view.as_ref(), request.t_tdb_s, work);
-    Outcome::Sampled { exact, key }
+    Outcome::Sampled { exact, key, view }
 }
 
 impl HostHandle {
@@ -306,8 +315,9 @@ impl HostHandle {
         };
         let request = done.request;
         match done.outcome {
-            Outcome::Sampled { exact, key } => {
+            Outcome::Sampled { exact, key, view } => {
                 std::mem::swap(out, &mut g.ready);
+                g.frame_view = Some(view);
                 g.held = Some(Held {
                     key,
                     exact,
@@ -342,14 +352,25 @@ impl HostHandle {
         }
     }
 
+    /// Vue de publication de l'image que `take_frame` vient de remettre : celle sur laquelle elle a été échantillonnée (fil
+    /// d'échantillonnage ou repli synchrone), pour lire les positions retardées de CETTE image (lot 2e d'E1.2). `None` : image
+    /// tirée du monde ou du cache (pas de vue) ; l'appelant n'a alors pas de temps de lumière, jamais une autre vue.
+    pub fn frame_view(&self) -> Option<Arc<PublishView>> {
+        lock(&self.shared.sampler.state).frame_view.clone()
+    }
+
     /// Repli synchrone de `take_frame` : `latest_into` sur le fil appelant. L'image tenue n'est plus connue.
     fn take_sync(&self, out: &mut FrameState, request: Option<Request>) -> TakenFrame {
-        lock(&self.shared.sampler.state).held = None;
         let (wanted_tdb_s, clamped) = match request {
             Some(r) => (r.t_tdb_s, r.clamped),
             None => self.present_tdb_s(),
         };
-        let exact = self.latest_into(wanted_tdb_s, out);
+        let (exact, view) = self.latest_into_with_view(wanted_tdb_s, out);
+        {
+            let mut g = lock(&self.shared.sampler.state);
+            g.held = None;
+            g.frame_view = view;
+        }
         TakenFrame {
             wanted_tdb_s,
             clamped,

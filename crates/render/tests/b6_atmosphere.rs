@@ -201,6 +201,7 @@ fn evaluate(h: &mut Harness, def: &AtmosphereDef, case: &Case, albedo: f64) -> (
         markers: &[],
         radius_scale: 1.0,
         t_tdb_s: 0.0,
+        light_time: None,
     };
     let image = h.render(&frame);
     let sun_e = ph::sun_illuminance_lux(sun_distance) * ph::HDR_PRE_EXPOSURE;

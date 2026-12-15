@@ -87,6 +87,7 @@ fn r2_limb_perf() {
             markers: &[],
             radius_scale: 1.0,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         let begin = Instant::now();
         let report = h.submit_only(&frame, t);

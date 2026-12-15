@@ -1,6 +1,6 @@
 # Ombres et éclipses (EF-04b, D101, D104, D106)
 
-_Version : 2026-11-23 ; 2026-11-25 (revue CA-99 : assombrissement centre-bord sourcé, § 1.2 ; Callisto, § 5) ; 2026-12-02 (lot 1e : temps de lumière, § 2) ; 2026-12-03 (revue du lot 2b : évaluation et domaine de l'ellipsoïde, § 1.3 ; 48 rayons, sources et validité de la transmission, § 1.4 ; § 4 (d) corrigé, ombre des anneaux au NORD). Propriétaire : `astrophysicist`. Fidélité « M2 + Lune cuivrée » (D101). Tolérances : `TOL-64`, `TOL-65`,
+_Version : 2026-11-23 ; 2026-11-25 (revue CA-99 : assombrissement centre-bord sourcé, § 1.2 ; Callisto, § 5) ; 2026-12-02 (lot 1e : temps de lumière, § 2) ; 2026-12-03 (revue du lot 2b : évaluation et domaine de l'ellipsoïde, § 1.3 ; 48 rayons, sources et validité de la transmission, § 1.4 ; § 4 (d) corrigé, ombre des anneaux au NORD) ; 2026-12-15 (lot 2e : récepteur pris au centre, mouvement de la surface, § 2). Propriétaire : `astrophysicist`. Fidélité « M2 + Lune cuivrée » (D101). Tolérances : `TOL-64`, `TOL-65`,
 `TOL-70`, `TOL-71`, `TOL-75` à `TOL-78` ([tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12)). Dynamique et formes :
 [lunes-et-aplatissement.md](lunes-et-aplatissement.md). Le rendu (GPU, échantillonnage) appartient à render-dev ; ce fichier fixe la
 grandeur physique à approcher et sa référence._
@@ -149,7 +149,8 @@ fermée, ou quadrature f64 à 4 096 anneaux × 4 096 secteurs), mêmes points de
 ## 2. Temps de lumière (EF-04b (3))
 
 Dans le repère barycentrique (repère de la simulation), la lumière va en ligne droite ; aucune aberration n'intervient pour
-l'éclairement d'un point (l'aberration n'apparaît qu'en changeant de repère vers un observateur en mouvement).
+savoir si un **autre** corps cache le Soleil en un point (l'aberration n'apparaît qu'en changeant de repère vers un observateur en
+mouvement). Le mouvement de la surface éclairée elle-même donne un effet d'ordre `v/c` sur l'ombrage propre, négligé (« Rendu »).
 
 - Récepteur `x` à `t` (position géométrique à `t`).
 - Soleil : `r☉(t − τ☉)`, `τ☉ = |x − r☉(t − τ☉)|/c` ; occultant j : `r_j(t − τ_j)`, `τ_j = |x − r_j(t − τ_j)|/c`.
@@ -179,7 +180,8 @@ l'éclairement d'un point (l'aberration n'apparaît qu'en changeant de repère v
   `TOL-71` porte sur l'**erreur numérique** du point fixe (contre la solution itérée à convergence, même équation), pas sur le modèle.
 - **Ce que le modèle ignore** : retard de Shapiro (`2GM☉/c³` = 9,85 × 10⁻⁶ s, fois un logarithme de 1 à ~15 : ≤ ~1,5 × 10⁻⁴ s pour
   un rayon rasant le Soleil, soit ≤ ~10 m sur la position de Mercure ; < 10⁻⁸ s et < 1 mm pour une paire planète–lune ; estimation),
-  réfraction atmosphérique (sauf § 3), aberration du récepteur (sans objet dans le repère barycentrique).
+  réfraction atmosphérique (sauf § 3), aberration du récepteur (sans objet pour l'occultation par un autre corps ;
+  `v/c` sur l'ombrage propre, voir « Rendu »).
 - **Ordres de grandeur, corrigés le 2026-12-02** : le décalage de l'occultant sans retard est `|r_j(t) − r_j(t − τ_j)| ≈ |v_j| τ_j`,
   avec `v_j` **barycentrique** = vitesse de la planète + vitesse planétocentrique de la lune (dans le repère de la planète, c'est
   l'aberration de la lumière solaire, `v_planète/c`, plus le mouvement propre de la lune). Il dépend donc de la **phase** :
@@ -198,6 +200,21 @@ l'éclairement d'un point (l'aberration n'apparaît qu'en changeant de repère v
 - **Rendu** : la caméra montre les positions géométriques à `t` (pas de temps de lumière caméra–objet) ; seul l'éclairement est
   retardé. Choix explicite, sans effet sur les captures (cadrage à `t`). Le récepteur est lui aussi géométrique à `t` : c'est le
   point éclairé à l'instant affiché, ce qui est exact dans le repère barycentrique.
+- **Rendu, récepteur pris au centre (lot 2e, 2026-12-15 ; approximation acceptée)** : un seul jeu de positions retardées par corps
+  récepteur, calculé pour son **centre**, sert à tous ses points. `τ` est faux d'au plus `R/c`, la position de l'occultant d'au plus
+  `(v_j/c) R`, soit ≤ 0,05 px sur un disque de 1 000 px pour `v_j/c` = 10⁻⁴ (hors étirement au limbe). Calculé (vecteurs Horizons,
+  récepteur sphérique, `tools/physics-lab/e12_2e_receiver_centre.py`), erreur transverse maximale **pendant un transit d'ombre** : Io 1,04 km,
+  Europe 0,26, Ganymède 0,48, Callisto 0,99 (janvier-février 2026) ; Lune sur la Terre 0,27 (2026-08-12) et 0,56 (2035-09-02) ;
+  Charon sur Pluton 0,025 (1988-01-07) ; Titan 1,07, Mimas 1,47 sur Saturne (2025). Étirée au sol par l'incidence rasante : ≤ 9,2 km
+  (Io, au limbe), ≤ 0,07 px. La pénombre est au moins 30 fois plus large au même point (Mimas au limbe ; Io ≥ 80 fois, Lune
+  ≥ 5 000 fois). `TOL-71` s'applique au récepteur **transmis** (le centre) : elle ne garantit pas 1 m en chaque point éclairé. Un
+  récepteur de surface par paire ajouterait de la complexité pour un gain invisible : non retenu.
+- **Rendu, ombrage propre** : `N·L` garde la direction géométrique du Soleil. Écart à la direction retardée : `v☉/c` ≤ 4,1 × 10⁻⁸ rad
+  (calculé au 2026-01-31, `v☉` = 12,3 m/s). Effet distinct et plus grand : la surface avance pendant que la lumière arrive, la
+  direction effective est `ŝ + v_récepteur/c` (l'aberration, vue du corps) : 1,0 × 10⁻⁴ rad pour la Terre, 4,3 × 10⁻⁵ pour Jupiter,
+  1,6 × 10⁻⁴ pour Mercure (calculé, même date). Terminateur déplacé de 0,64 km (Terre) et 3,1 km (Jupiter), ≤ 0,08 px sur un disque
+  de 1 000 px : négligé. Même effet, négligé aussi, pour les ombres mutuelles de Saturne et de ses anneaux, lues sans retard :
+  ≤ ~4,4 km au bord extérieur de A (estimation, `v_⊥/c` = 3,2 × 10⁻⁵).
 
 ## 3. Lune cuivrée (lumière réfractée dans l'ombre de la Terre)
 
@@ -312,4 +329,4 @@ extrapolé linéairement, 91,5 × 1,14 = 104 km) × 2,8 / 8,2 = 35 s ; seuil `TO
 
 Lumière renvoyée par les géantes et par les anneaux (D101), diffusion de la lumière dans l'ombre de la Terre autre que le profil
 pré-calculé, réfraction des autres atmosphères, pénombre colorée (loi grise), épaisseur des anneaux, temps de lumière vers la
-caméra, aberration (sans objet pour l'éclairement).
+caméra, effet du mouvement de la surface sur l'ombrage propre (≤ 2 × 10⁻⁴ rad, § 2 « Rendu »).
