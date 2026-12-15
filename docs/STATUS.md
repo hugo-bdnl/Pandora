@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-09 soir (lot 2d en cours sur `feat/e1.2-2d`, reprise le 2026-12-10)_
+_Mis à jour : 2026-12-15 (lot 2d fusionné, lot 2e lancé)_
 
 ## Phase
 
@@ -52,16 +52,14 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
 - **1h** formes de collision aplaties de Mercure, la Terre et Mars, aussi sans sous-système ; TOL-78 (a′) ≤ 3 cm
   (`astrophysicist`) ; test du rendu sur la forme de collision (`169f0a5`, barrière 2414/2414, fusionné et poussé).
 
-- **2d** (`render-dev`, branche `feat/e1.2-2d`, wip `2ecc842`) : textures des 12 lunes et Pluton conforme (D105),
-  licences consignées avant ajout (`7477cc9`, `e5c0946`), D135 (lunes d'Uranus : cartes JPL 1 440 px). Triton : lignes de
-  grille comblées par USGS gardées (sous la résolution, astrophysicist). **À la reprise** : vérifier que `render-dev` a
-  appliqué les décisions (neutre en lumière linéaire ; lunes d'Uranus en RGBA8 non compressé ; frange BC7 ≤ 1 bloc testée,
-  sans `PANDORA_STRICT_EDGE_BLOCKS` ; mesures B4 dans `measurements/e12-2d/` ; relecture des captures), sinon les lui
-  redonner ; puis revue `reviewer`, barrière, commit, fusion sur feu vert.
+- **2d** textures des 12 lunes et Pluton conforme, zones non cartographiées neutres (D105, D135) : fusionné en local le
+  2026-12-15, non poussé. Barrière 2419/2420, le test GPU chronométré restant passe seul 6/6 (`SUIVIS.md`).
+- **2e** (`render-dev`, branche `feat/e1.2-2e`) : temps de lumière dans le rendu des ombres (CA-122, volet rendu), par
+  `PublishView::retarded_positions_into` (lot 1e). À faire : implémentation, revue `reviewer`, barrière de lot.
 
 ## Prochains lots
 
-- 2d, 2e ; 3 (interface, 3f régénère la démo) ; 4 (recette).
+- 3 (interface, 3f régénère la démo) ; 4 (recette).
 
 ## En attente owner
 
@@ -76,7 +74,8 @@ Hors E1.2 : `target/` à nettoyer périodiquement (76 Go le 2026-12-09) ; 5 ans/
 
 - Seul rédacteur de `assets/LICENSES.md`, `data/sources.json` et `decisions-owner.md` : l'orchestrateur.
 - Revue : une passe `reviewer` Opus par lot ; `astrophysicist` seulement si physique, constante ou tolérance change.
-- Tests : agents par crate ; barrière complète par l'orchestrateur avant commit (`--no-fail-fast`, sortie gardée).
+- Tests : agents par crate ; barrière de lot (crates touchées, dépendantes et `pandora-lab`) ou complète selon
+  `.claude/agents/orchestrator.md` (owner, 2026-12-15) ; `--no-fail-fast`, sortie gardée.
   Tests chronométrés en temps réel : exécutés seuls (`.config/nextest.toml`).
 - 2 agents en parallèle max ; un seul compile ; `CARGO_BUILD_JOBS=6`.
 - Mesures : machine au repos, `PANDORA_MACHINE` posée ; une campagne = un commit.
