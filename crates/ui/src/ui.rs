@@ -21,6 +21,7 @@ use crate::panels::impact_report::{self, ReportsState};
 use crate::panels::search::{self, SearchCache};
 use crate::panels::view as panel_view;
 use crate::panels::{credits, file_menu, inspector, notices, time};
+use crate::planet_mass::PlanetMasses;
 
 /// Étoile sélectionnée : source via `record.source` (EF-44).
 #[derive(Debug, Clone, Copy)]
@@ -84,6 +85,8 @@ pub struct UiView<'a> {
     pub utc_of: fn(f64) -> Option<UtcView>,
     /// `G` (m3 kg-1 s-2) : masse = GM / G.
     pub g_m3_per_kg_s2: f64,
+    /// Masse de la planète seule des planètes à lunes (lot 3a d'E1.2), lue une fois dans les données.
+    pub planet_masses: &'a PlanetMasses,
     /// A-21 : journal des événements (`HostHandle::events().log`).
     pub event_log: &'a EventLog,
     /// A-21 : curseur du journal et événements ignorés.

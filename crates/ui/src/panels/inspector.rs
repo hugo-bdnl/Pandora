@@ -16,13 +16,14 @@ use crate::format::{
 };
 use crate::names::display_name;
 use crate::panels::event_form::{FormRequest, request_open};
+use crate::planet_mass::PlanetMass;
 use crate::ui::UiView;
 
 /// Marque d'un état qui n'est pas celui de la date affichée.
 const APPROXIMATE_MARK: &str = "≈ ";
-/// Identifiants Horizons 1 à 9 : barycentres des systèmes (Mars à Pluton dans `bodies.json`).
-const BARYCENTRE_IDS: std::ops::RangeInclusive<u32> = 1..=9;
 const G_DIGITS: usize = 6;
+/// Chiffres de la masse effective : les lunes repliées pèsent moins de 10^-4 de la planète, 4 chiffres ne les montreraient pas.
+const EFFECTIVE_DIGITS: usize = 10;
 /// `L☉ᴺ`, W : luminosité solaire nominale (UAI 2015, résolution B3), pour lire une luminosité en L☉.
 const SOLAR_LUMINOSITY_NOMINAL_W: f64 = 3.828e26;
 const SOLAR_LUMINOSITY_SYMBOL: &str = "L☉";
@@ -109,7 +110,12 @@ pub fn rows(view: &UiView<'_>, catalog: &Catalog) -> Option<InspectorModel> {
         aim_label: catalog.tr(ui::INSPECTOR_AIM, &[]),
         rows: [
             Some(name_row(object, &ctx)),
-            Some(mass_row(object, view.g_m3_per_kg_s2, &ctx)),
+            Some(mass_row(
+                object,
+                view.g_m3_per_kg_s2,
+                view.planet_masses.get(&id),
+                &ctx,
+            )),
             Some(radius_row(object, &ctx)),
             Some(speed),
             Some(distance),
@@ -243,21 +249,15 @@ fn name_row(object: &Object, ctx: &DetailCtx<'_>) -> Row {
     )
 }
 
-/// Barycentre de système : le GM de `bodies.json` est celui du système entier (lunes comprises).
-fn is_system_barycentre(object: &Object) -> bool {
-    object
-        .horizons_id
-        .as_deref()
-        .and_then(|id| id.parse::<u32>().ok())
-        .is_some_and(|id| BARYCENTRE_IDS.contains(&id))
-}
-
 fn valid_g(g: f64) -> Option<f64> {
     (g.is_finite() && g > 0.0).then_some(g)
 }
 
-/// Masse : la propriété `mass`, sinon `GM / G` avec la provenance du GM.
-fn mass_row(object: &Object, g: f64, ctx: &DetailCtx<'_>) -> Row {
+/// Masse : la propriété `mass`, sinon `GM / G` avec la provenance du GM. Une planète intacte dont la dynamique emploie un
+/// GM effectif (lunes repliées) montre la planète seule, avec sa propre source, et dit ce que la dynamique emploie. Un GM
+/// modifié par un événement (EF-16) est montré tel quel : c'est la masse que la dynamique emploie désormais, avec son badge
+/// « modifié », la valeur et la source d'origine.
+fn mass_row(object: &Object, g: f64, planet: Option<&PlanetMass>, ctx: &DetailCtx<'_>) -> Row {
     let lang = ctx.catalog.lang();
     let mass = object
         .properties
@@ -265,16 +265,24 @@ fn mass_row(object: &Object, g: f64, ctx: &DetailCtx<'_>) -> Row {
     let gm = object
         .properties
         .get(&pandora_model::PropertyKey::new(keys::GM));
+    // Planète intacte : son GM est encore celui que la table connaît, et aucun événement ne l'a écrit (un événement qui remet la
+    // même valeur reste « modifié », EF-44).
+    let alone = match (mass, gm, planet) {
+        (None, Some(q), Some(p))
+            if q.value_si == p.effective_gm_m3_per_s2
+                && q.provenance.badge() != BadgeKind::Modified =>
+        {
+            Some(p)
+        }
+        _ => None,
+    };
     let (value_si, provenance, from_gm) = match (mass, gm, valid_g(g)) {
         (Some(q), _, _) => (Some(q.value_si), &q.provenance, false),
-        (None, Some(q), Some(g)) => (Some(q.value_si / g), &q.provenance, true),
+        (None, Some(q), Some(g)) => match alone {
+            Some(p) => (Some(p.alone.value_si / g), &p.alone.provenance, true),
+            None => (Some(q.value_si / g), &q.provenance, true),
+        },
         _ => (None, &object.provenance, false),
-    };
-    let system = from_gm && is_system_barycentre(object);
-    let label_key = if system {
-        ui::ROW_MASS_SYSTEM
-    } else {
-        ui::ROW_MASS
     };
     let inner = DetailCtx {
         g_m3_per_kg_s2: valid_g(g),
@@ -288,11 +296,16 @@ fn mass_row(object: &Object, g: f64, ctx: &DetailCtx<'_>) -> Row {
             &[("g", pandora_i18n::Arg::Str(&g_text))],
         ));
     }
-    if system {
-        parts.push(ctx.catalog.tr(ui::DETAIL_SYSTEM_GM, &[]));
+    if let (Some(p), Some(gm), Some(g)) = (alone, gm, valid_g(g)) {
+        parts.push(effective_text(p, gm.value_si / g, ctx));
+    }
+    if let (None, Some(p), Some(g)) = (mass, planet, valid_g(g))
+        && origin_hides_moons(provenance)
+    {
+        parts.push(original_effective_text(p, g, &inner));
     }
     make_row(
-        ctx.catalog.tr(label_key, &[]),
+        ctx.catalog.tr(ui::ROW_MASS, &[]),
         value_si.map_or_else(
             || MISSING.to_owned(),
             |v| format_value(v, DisplayUnit::Kg, lang),
@@ -301,6 +314,56 @@ fn mass_row(object: &Object, g: f64, ctx: &DetailCtx<'_>) -> Row {
         provenance,
         parts.join(" "),
         ctx,
+    )
+}
+
+/// Après un événement : la valeur d'origine est un GM effectif dont la provenance ne détaille pas les lunes (Mars, `Real`) ;
+/// celle des autres planètes (`Derived`) les cite déjà.
+fn origin_hides_moons(provenance: &Provenance) -> bool {
+    matches!(
+        provenance.origin(),
+        Some(pandora_model::Original::Quantity(q)) if q.provenance.badge() == BadgeKind::Real
+    )
+}
+
+fn moon_names(planet: &PlanetMass, ctx: &DetailCtx<'_>) -> String {
+    planet
+        .included_moons
+        .iter()
+        .map(|id| crate::format::folded_moon_name(ctx.catalog, id))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// « La valeur d'origine comprend les lunes A, B ; planète seule : M. » puis la source de la planète seule.
+fn original_effective_text(planet: &PlanetMass, g: f64, ctx: &DetailCtx<'_>) -> String {
+    let lang = ctx.catalog.lang();
+    let alone = format_value(planet.alone.value_si / g, DisplayUnit::Kg, lang);
+    let text = ctx.catalog.tr(
+        ui::DETAIL_MASS_ORIGINAL_EFFECTIVE,
+        &[
+            ("moons", pandora_i18n::Arg::Str(&moon_names(planet, ctx))),
+            ("mass", pandora_i18n::Arg::Str(&alone)),
+        ],
+    );
+    format!("{text} {}", detail(&planet.alone.provenance, ctx))
+}
+
+/// « La dynamique emploie la masse effective M : la planète plus les lunes A, B… » (CA-131) ; rien sans lune listée.
+fn effective_text(planet: &PlanetMass, effective_kg: f64, ctx: &DetailCtx<'_>) -> String {
+    let moons = moon_names(planet, ctx);
+    ctx.catalog.tr(
+        ui::DETAIL_MASS_EFFECTIVE,
+        &[
+            (
+                "mass",
+                pandora_i18n::Arg::Str(&format!(
+                    "{} kg",
+                    scientific(effective_kg, EFFECTIVE_DIGITS, ctx.catalog.lang())
+                )),
+            ),
+            ("moons", pandora_i18n::Arg::Str(&moons)),
+        ],
     )
 }
 

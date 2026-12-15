@@ -1,4 +1,4 @@
-//! Scène de référence des tests de l'interface (lot U2c) : les 14 corps de `data/`, des catégories de test, des
+//! Scène de référence des tests de l'interface (lot U2c, 26 corps depuis le lot 3a d'E1.2), des catégories de test, des
 //! régions et une conversion UTC factice exacte. Aucune dépendance nouvelle : la position de l'état sélectionné est
 //! l'origine d'une `Region` lue en JSON.
 
@@ -7,7 +7,7 @@ pub mod events;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use pandora_data::{DataSet, initial_conditions, load_e11_scene, locate_root};
+use pandora_data::{DataSet, initial_conditions, load, locate_root};
 use pandora_i18n::{Catalog, Lang};
 use pandora_model::{
     Category, CategoryId, CategoryRegistry, DynamicsRole, Fidelity, MessageKey, ModelId, Object,
@@ -15,7 +15,7 @@ use pandora_model::{
     StateVector,
 };
 use pandora_navigation::CameraModeRequest;
-use pandora_ui::{ScaleMode, UiView, UtcView};
+use pandora_ui::{PlanetMasses, ScaleMode, UiView, UtcView, planet_masses};
 
 /// G de CODATA 2022, m3 kg-1 s-2 (la valeur que l'hôte fournit dans `UiView`).
 pub const G: f64 = 6.674_30e-11;
@@ -122,15 +122,14 @@ pub struct Scene {
     pub t_tdb_s: f64,
     pub grid_epoch_tdb_s: f64,
     pub events: events::EventsFixture,
+    pub planet_masses: PlanetMasses,
 }
 
 impl Scene {
-    /// Les 14 corps à J2000, états héliocentriques depuis la grille Horizons. **Scène d'E1.1** (`load_e11_scene` : barycentres
-    /// de systèmes comme corps, étiquette « masse du système ») : le panneau de l'inspecteur passe à la planète au corps et
-    /// aux 26 corps au lot 3a (CA-130, ui-dev) ; jusque-là ces tests gardent la scène pour laquelle ils sont écrits.
+    /// Les 26 corps d'E1.2 à J2000 (planètes au corps, 12 lunes), états héliocentriques depuis la grille Horizons.
     pub fn reference() -> Self {
         let root = locate_root(Some(&workspace_root()), Path::new(".")).expect("racine de data/");
-        let set: DataSet = load_e11_scene(&root).expect("data/");
+        let set: DataSet = load(&root).expect("data/");
         let initial = initial_conditions(&root, &set, 0.0).expect("conditions initiales");
         let categories = categories();
         let regions = vec![region(Fidelity::NBody)];
@@ -162,12 +161,13 @@ impl Scene {
         Self {
             objects,
             regions,
-            sources: set.sources,
+            sources: set.sources.clone(),
             categories,
             states,
             t_tdb_s: initial.t0_tdb_s,
             grid_epoch_tdb_s: initial.grid_epoch_tdb_s,
             events: events::EventsFixture::default(),
+            planet_masses: planet_masses(&set),
         }
     }
 
@@ -215,6 +215,7 @@ impl Scene {
             selected_state_exact: exact,
             utc_of: fake_utc,
             g_m3_per_kg_s2: G,
+            planet_masses: &self.planet_masses,
             event_log: &self.events.log,
             event_statuses: &self.events.statuses,
             event_limits: &self.events.limits,

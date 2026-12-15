@@ -16,7 +16,6 @@ ui-row-category = Category
 ui-row-region = Region
 ui-row-fidelity = Fidelity
 ui-row-mass = Mass
-ui-row-mass-system = System mass (moons included)
 ui-row-radius = Radius
 ui-row-speed = Heliocentric speed
 ui-row-distance-sun = Distance to the Sun
@@ -45,7 +44,10 @@ ui-detail-modified-original = Original value: { $value } ({ $origin }).
 ui-detail-estimated = Estimated with { $model }.
 ui-detail-speculative = Outside the domain of validity of { $model }: { $reason }.
 ui-detail-mass-from-gm = Converted from GM with G = { $g } m³ kg^-1 s^-2.
-ui-detail-system-gm = GM of the whole system: the mass includes the moons.
+ui-detail-mass-original-effective = The original value includes the moons { $moons }, not simulated separately; planet alone: { $mass }.
+ui-detail-mass-effective = The dynamics uses the effective mass { $mass }: the planet plus the moons { $moons }, folded into it and not simulated separately.
+ui-detail-input-value = { $name }: { $value }
+ui-input-planet-alone = planet alone
 provenance-reason-star-mass-out-of-range = the mass is outside 0.179 to 31 solar masses, so the relation is extrapolated
 
 # Fidélités, catégories et modèles
@@ -61,6 +63,7 @@ category-test-mass = Test mass
 ui-model-kepler-conic = Keplerian conic (analytic)
 ui-model-frozen-state = Frozen state
 ui-model-ias15-nbody = IAS15 N-body integration
+ui-model-planet-effective-gm = Effective planet mass (planet plus folded moons)
 ui-model-radius-constant-density = Radius at constant density
 ui-model-stellar-eker-2018 = Stellar mass-radius relation (Eker et al. 2018)
 

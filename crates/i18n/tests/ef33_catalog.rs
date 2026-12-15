@@ -385,3 +385,57 @@ fn every_registered_key_is_unique() {
     sorted.dedup();
     assert_eq!(before, sorted.len(), "duplicate key in keys::ALL");
 }
+
+/// Lot 3a d'E1.2 (CA-130, EF-33) : les 12 lunes simulées ; la liste est confrontée aux données par `pandora-ui` (`e12_3a_planet_mass`).
+const SIMULATED_MOONS: [&str; 12] = [
+    "Io", "Europa", "Ganymede", "Callisto", "Titan", "Miranda", "Ariel", "Umbriel", "Titania",
+    "Oberon", "Triton", "Charon",
+];
+
+/// Lunes repliées dans une masse effective (`subsystems.json`, `folded`) et Phobos et Déimos (Mars).
+const FOLDED_MOONS: [&str; 19] = [
+    "401", "402", "505", "514", "515", "516", "601", "602", "603", "604", "605", "612", "715",
+    "803", "804", "805", "806", "807", "808",
+];
+
+#[test]
+fn the_twelve_moons_have_a_name_in_both_languages() {
+    for name in SIMULATED_MOONS {
+        let key = format!("body-{}", name.to_lowercase());
+        assert!(keys::ALL.contains(&key.as_str()), "{key} not registered");
+        assert_eq!(en().tr(&key, &[]), name, "EN name of {key}");
+        assert!(!fr().tr(&key, &[]).contains('⟦'), "{key}");
+    }
+    assert_eq!(fr().tr("body-europa", &[]), "Europe");
+    assert_eq!(en().tr("body-europa", &[]), "Europa");
+    assert_eq!(fr().tr("body-ganymede", &[]), "Ganymède");
+    assert_eq!(fr().tr("body-oberon", &[]), "Obéron");
+}
+
+#[test]
+fn every_folded_moon_has_a_name_in_both_languages() {
+    for id in FOLDED_MOONS {
+        let key = format!("body-folded-{id}");
+        assert!(keys::ALL.contains(&key.as_str()), "{key} not registered");
+        for catalog in [en(), fr()] {
+            assert!(!catalog.tr(&key, &[]).contains('⟦'), "{key}");
+        }
+    }
+    assert_eq!(fr().tr("body-folded-505", &[]), "Amalthée");
+    assert_eq!(en().tr("body-folded-402", &[]), "Deimos");
+}
+
+/// CA-130 : plus aucune « masse du système » dans les catalogues (la masse affichée est celle de la planète seule).
+#[test]
+fn no_catalog_speaks_of_the_system_mass() {
+    for lang in ["en", "fr"] {
+        let dir = crates_dir().join("i18n/locales").join(lang);
+        for entry in fs::read_dir(&dir).expect("locales") {
+            let path = entry.expect("entry").path();
+            let text = fs::read_to_string(&path).expect("read").to_lowercase();
+            for banned in ["masse du système", "system mass", "mass of the system"] {
+                assert!(!text.contains(banned), "{banned} in {}", path.display());
+            }
+        }
+    }
+}

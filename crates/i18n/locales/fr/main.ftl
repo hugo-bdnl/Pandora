@@ -16,7 +16,6 @@ ui-row-category = Catégorie
 ui-row-region = Région
 ui-row-fidelity = Fidélité
 ui-row-mass = Masse
-ui-row-mass-system = Masse du système (lunes comprises)
 ui-row-radius = Rayon
 ui-row-speed = Vitesse héliocentrique
 ui-row-distance-sun = Distance au Soleil
@@ -45,7 +44,10 @@ ui-detail-modified-original = Valeur d'origine : { $value } ({ $origin }).
 ui-detail-estimated = Estimé avec { $model }.
 ui-detail-speculative = Hors domaine de validité de { $model } : { $reason }.
 ui-detail-mass-from-gm = Convertie depuis GM avec G = { $g } m³ kg^-1 s^-2.
-ui-detail-system-gm = GM du système entier : la masse inclut les lunes.
+ui-detail-mass-original-effective = La valeur d'origine comprend les lunes { $moons }, non simulées à part ; planète seule : { $mass }.
+ui-detail-mass-effective = La dynamique emploie la masse effective { $mass } : la planète plus les lunes { $moons }, repliées en elle et non simulées à part.
+ui-detail-input-value = { $name } : { $value }
+ui-input-planet-alone = planète seule
 provenance-reason-star-mass-out-of-range = la masse est hors de 0,179 à 31 masses solaires : la relation est extrapolée
 
 # Fidélités, catégories et modèles
@@ -61,6 +63,7 @@ category-test-mass = Masse-test
 ui-model-kepler-conic = Conique képlérienne (analytique)
 ui-model-frozen-state = État figé
 ui-model-ias15-nbody = Intégration N-corps IAS15
+ui-model-planet-effective-gm = Masse effective de la planète (planète et lunes repliées)
 ui-model-radius-constant-density = Rayon à densité constante
 ui-model-stellar-eker-2018 = Relation masse-rayon stellaire (Eker et al. 2018)
 

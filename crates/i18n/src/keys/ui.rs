@@ -20,7 +20,6 @@ pub const ROW_CATEGORY: &str = "ui-row-category";
 pub const ROW_REGION: &str = "ui-row-region";
 pub const ROW_FIDELITY: &str = "ui-row-fidelity";
 pub const ROW_MASS: &str = "ui-row-mass";
-pub const ROW_MASS_SYSTEM: &str = "ui-row-mass-system";
 pub const ROW_RADIUS: &str = "ui-row-radius";
 pub const ROW_SPEED: &str = "ui-row-speed";
 pub const ROW_DISTANCE_SUN: &str = "ui-row-distance-sun";
@@ -63,7 +62,13 @@ pub const DETAIL_ESTIMATED: &str = "ui-detail-estimated";
 pub const DETAIL_SPECULATIVE: &str = "ui-detail-speculative";
 /// Arguments : `g`.
 pub const DETAIL_MASS_FROM_GM: &str = "ui-detail-mass-from-gm";
-pub const DETAIL_SYSTEM_GM: &str = "ui-detail-system-gm";
+/// Arguments : `mass`, `moons`.
+pub const DETAIL_MASS_EFFECTIVE: &str = "ui-detail-mass-effective";
+pub const DETAIL_MASS_ORIGINAL_EFFECTIVE: &str = "ui-detail-mass-original-effective";
+/// Arguments : `name`, `value`.
+pub const DETAIL_INPUT_VALUE: &str = "ui-detail-input-value";
+pub const INPUT_PLANET_ALONE: &str = "ui-input-planet-alone";
+pub const MODEL_PLANET_EFFECTIVE_GM: &str = "ui-model-planet-effective-gm";
 /// Motif de la provenance `Speculative` d'une étoile hors de 0,179 à 31 M☉ (`content::stellar::EXTRAPOLATED_REASON_KEY`).
 pub const PROVENANCE_REASON_STAR_MASS_OUT_OF_RANGE: &str =
     "provenance-reason-star-mass-out-of-range";
@@ -434,7 +439,6 @@ pub const ALL: &[&str] = &[
     ROW_REGION,
     ROW_FIDELITY,
     ROW_MASS,
-    ROW_MASS_SYSTEM,
     ROW_RADIUS,
     ROW_SPEED,
     ROW_DISTANCE_SUN,
@@ -461,7 +465,11 @@ pub const ALL: &[&str] = &[
     DETAIL_ESTIMATED,
     DETAIL_SPECULATIVE,
     DETAIL_MASS_FROM_GM,
-    DETAIL_SYSTEM_GM,
+    DETAIL_MASS_EFFECTIVE,
+    DETAIL_MASS_ORIGINAL_EFFECTIVE,
+    DETAIL_INPUT_VALUE,
+    INPUT_PLANET_ALONE,
+    MODEL_PLANET_EFFECTIVE_GM,
     PROVENANCE_REASON_STAR_MASS_OUT_OF_RANGE,
     FIDELITY_NBODY,
     FIDELITY_ANALYTIC,

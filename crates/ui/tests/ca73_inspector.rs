@@ -75,24 +75,16 @@ fn the_french_panel_uses_french_names_and_units() {
     assert_eq!(model.category, "Planète");
 }
 
+/// CA-130 : plus d'étiquette « masse du système » : les 26 corps portent la même étiquette « Masse ».
 #[test]
-fn mars_to_pluto_show_the_system_mass_and_the_others_the_mass() {
+fn every_body_shows_the_plain_mass_label() {
     let scene = Scene::reference();
     let c: Catalog = catalog(Lang::En);
-    for name in ["Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"] {
-        let model = inspector::rows(&scene.view_of(id_named(&scene, name)), &c).expect("panneau");
-        assert_eq!(
-            model.rows[MASS].label,
-            c.tr(ui::ROW_MASS_SYSTEM, &[]),
-            "{name}"
-        );
-        assert!(model.rows[MASS].detail.contains("moons"), "{name}");
-    }
-    for name in [
-        "Sun", "Mercury", "Venus", "Earth", "Moon", "Ceres", "Pallas", "Vesta",
-    ] {
-        let model = inspector::rows(&scene.view_of(id_named(&scene, name)), &c).expect("panneau");
-        assert_eq!(model.rows[MASS].label, c.tr(ui::ROW_MASS, &[]), "{name}");
+    assert_eq!(scene.ids().len(), 26);
+    for id in scene.ids() {
+        let model = inspector::rows(&scene.view_of(id), &c).expect("panneau");
+        assert_eq!(model.rows[MASS].label, c.tr(ui::ROW_MASS, &[]), "{id:?}");
+        assert!(!model.rows[MASS].detail.contains("whole system"), "{id:?}");
     }
 }
 

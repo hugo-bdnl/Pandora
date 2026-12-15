@@ -30,6 +30,7 @@ pub struct Fixture {
     pub root: DataRoot,
     pub data: Arc<DataSet>,
     pub registries: Arc<Registries>,
+    pub planet_masses: pandora_ui::PlanetMasses,
 }
 
 impl Fixture {
@@ -40,6 +41,7 @@ impl Fixture {
         let registries = Arc::new(builtin().expect("registres"));
         Self {
             root,
+            planet_masses: pandora_ui::planet_masses(&data),
             data,
             registries,
         }
@@ -147,6 +149,7 @@ impl<'a> Scene<'a> {
             selected_state_exact: true,
             utc_of,
             g_m3_per_kg_s2: GRAVITATIONAL_CONSTANT_M3_PER_KG_S2,
+            planet_masses: &self.fixture.planet_masses,
             event_log: &self.events.log,
             event_statuses: &self.events.statuses,
             event_limits: &self.events.limits,

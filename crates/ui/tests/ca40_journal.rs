@@ -219,7 +219,7 @@ fn q1_tidal_warnings_are_grouped_by_pair() {
 fn rows_name_targets_created_bodies_and_pairs() {
     let mut scene = Scene::reference();
     let bodies: Vec<_> = scene.objects.iter().cloned().collect();
-    assert_eq!(bodies.len(), 14);
+    assert_eq!(bodies.len(), 26);
     let mut events: Vec<_> = bodies
         .iter()
         .enumerate()
@@ -227,18 +227,18 @@ fn rows_name_targets_created_bodies_and_pairs() {
         .collect();
     events.push(envelope(
         100,
-        20.0 * DAY_S,
+        30.0 * DAY_S,
         "spawn-body",
         EventOrigin::User,
         json!({"object": 4_294_967_300_u64, "name": "Mon météore"}),
     ));
     let earth = scene.earth().0;
-    events.push(tidal(101, 21.0 * DAY_S, earth, 4_294_967_300));
+    events.push(tidal(101, 31.0 * DAY_S, earth, 4_294_967_300));
     scene.events.log = log_of(events);
     let cat = catalog(Lang::Fr);
     let view = scene.view(None, None, true);
     let index = JournalIndex::default().refreshed(&view, &cat);
-    assert_eq!(index.entries().len(), 16);
+    assert_eq!(index.entries().len(), 28);
     for (entry, body) in index.entries().iter().zip(&bodies) {
         let Entry::Single(row) = entry else {
             panic!("ligne simple")
@@ -250,11 +250,11 @@ fn rows_name_targets_created_bodies_and_pairs() {
             assert_eq!(text.object, "Terre");
         }
     }
-    let Entry::Single(spawn) = &index.entries()[14] else {
+    let Entry::Single(spawn) = &index.entries()[26] else {
         panic!()
     };
     assert_eq!(row_text(spawn, &view, &cat).object, "Mon météore");
-    let Entry::Group(group) = &index.entries()[15] else {
+    let Entry::Group(group) = &index.entries()[27] else {
         panic!("groupe")
     };
     let text = group.text(&view, &cat);

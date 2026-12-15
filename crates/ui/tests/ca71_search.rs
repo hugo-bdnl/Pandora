@@ -73,7 +73,7 @@ fn ca71_no_test_mass_is_indexed() {
         .expect("masse-test");
     let en = catalog(Lang::En);
     let entries = search_entries(&scene.objects, &scene.categories, &en);
-    assert_eq!(entries.len(), 14);
+    assert_eq!(entries.len(), 26);
     assert!(entries.iter().all(|e| e.id != ObjectId(1 << 32)));
     assert!(index_of(&scene, &en).query("TM-0001").is_empty());
     assert_eq!(display_name(&test_mass(), &catalog(Lang::Fr)), "TM-0001");

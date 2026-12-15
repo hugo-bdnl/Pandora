@@ -138,6 +138,8 @@ pub fn request_next_frame(host: &HostHandle) {
 pub struct ProductSource {
     host: Option<HostHandle>,
     data: Arc<DataSet>,
+    /// Masse de la planète seule des planètes à lunes (lot 3a d'E1.2), lue une fois dans les données.
+    planet_masses: pandora_ui::PlanetMasses,
     /// Formes aplaties des corps (lot 2c d'E1.2), lues une fois dans les données.
     shapes: ShapeTable,
     /// Positions retardées de l'image courante pour les ombres (lot 2e d'E1.2) : vue et instant de l'image.
@@ -260,6 +262,7 @@ impl ProductSource {
         Ok(Self {
             host: Some(host),
             shapes: ShapeTable::from_data(&data),
+            planet_masses: pandora_ui::planet_masses(&data),
             light: ViewLight::default(),
             data,
             registries,
@@ -538,6 +541,7 @@ impl ProductSource {
                 selected_state_exact,
                 utc_of,
                 g_m3_per_kg_s2: GRAVITATIONAL_CONSTANT_M3_PER_KG_S2,
+                planet_masses: &self.planet_masses,
                 event_log: &self.events.log,
                 event_statuses: &self.events.statuses,
                 event_limits: &self.events.limits,

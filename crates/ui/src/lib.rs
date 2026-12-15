@@ -9,6 +9,7 @@ pub mod events_view;
 pub mod format;
 pub mod names;
 pub mod panels;
+pub mod planet_mass;
 pub mod ui;
 
 pub use command::{ScaleMode, UiCommand};
@@ -16,6 +17,7 @@ pub use event_index::EventIndex;
 pub use events_view::{
     DateInput, EventLimits, EventStatusesView, SkipView, SpawnKindView, SpawnPreset,
 };
+pub use planet_mass::{PlanetMass, PlanetMasses, planet_masses};
 pub use ui::{FileView, HostNoticeView, NoticeSeverity, StarView, Ui, UiView, UtcView};
 
 #[cfg(test)]
