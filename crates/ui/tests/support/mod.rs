@@ -123,6 +123,7 @@ pub struct Scene {
     pub grid_epoch_tdb_s: f64,
     pub events: events::EventsFixture,
     pub planet_masses: PlanetMasses,
+    pub map_coverages: pandora_ui::MapCoverages,
     pub moon_names: pandora_ui::MoonNames,
 }
 
@@ -169,6 +170,7 @@ impl Scene {
             grid_epoch_tdb_s: initial.grid_epoch_tdb_s,
             events: events::EventsFixture::default(),
             planet_masses: planet_masses(&set),
+            map_coverages: pandora_ui::MapCoverages::new(),
             moon_names: pandora_ui::moon_names(&set),
         }
     }
@@ -228,6 +230,8 @@ impl Scene {
             file: pandora_ui::FileView::default(),
             camera_arrived: None,
             marker_anchors: &[],
+            map_coverages: &self.map_coverages,
+            unmapped_anchors: &[],
         }
     }
 

@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-15 (lots 3a à 3d et atmosphère de la Terre faits, lot 3e en cours)_
+_Mis à jour : 2026-12-16 (lots 3a à 3e et atmosphère de la Terre faits, lot 3f à lancer)_
 
 ## Phase
 
@@ -57,7 +57,7 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
 - **2e** temps de lumière dans le rendu des ombres (CA-122) : fusionné et poussé le 2026-12-15 (`da5f05a`) ; barrière
   complète 2437/2437 ; récepteur pris au centre validé (`ombres-eclipses.md` § 2). Le lot 2 est terminé.
 - **3** interface (`ui-dev`, branche unique `feat/e1.2-3`, 3a à 3f à la suite, un commit, une revue et une barrière par
-  sous-lot) : 3a (panneau EF-10), 3b (notifications EF-45) 3c (recherche, sélection, libellés de marqueurs) et 3d (fin de plage, balayage, CA-138, CA-139) faits ; atmosphère de la Terre alignée sur l'ellipsoïde (régression du 2c) corrigée ; **3e en cours** (CA-136, volet écran). Fusion du lot 3 entier sur feu vert owner.
+  sous-lot) : 3a (panneau EF-10), 3b (notifications EF-45) 3c (recherche, sélection, libellés de marqueurs) et 3d (fin de plage, balayage, CA-138, CA-139) faits ; atmosphère de la Terre alignée sur l'ellipsoïde (régression du 2c) corrigée ; 3e (étiquette « non cartographié », CA-136) fait ; **3f suivant**. Fusion du lot 3 entier sur feu vert owner.
 
 ## Prochains lots
 

@@ -131,8 +131,14 @@ impl Layout<'_> {
         let size = (self.size_of)(text);
         let min = anchor + self.params.offset - Vec2::new(0.0, size.y / 2.0);
         let screen = self.params.screen;
+        // Qui ne tient pas à droite du marqueur passe à sa gauche (même écart), au lieu d'être ramené sur lui.
+        let min_x = if min.x + size.x > screen.max.x {
+            anchor.x - self.params.offset.x - size.x
+        } else {
+            min.x
+        };
         // Ramené dans la fenêtre ; plus grand qu'elle, il reste collé au bord haut gauche.
-        let x = min.x.min(screen.max.x - size.x).max(screen.min.x);
+        let x = min_x.min(screen.max.x - size.x).max(screen.min.x);
         let y = min.y.min(screen.max.y - size.y).max(screen.min.y);
         Rect::from_min_size(Pos2::new(x, y), size)
     }
@@ -605,6 +611,36 @@ mod tests {
             .iter()
             .enumerate()
             .all(|(a, p)| placed[a + 1..].iter().all(|q| !p.rect.intersects(q.rect)))
+    }
+
+    #[test]
+    fn e12_3e_a_label_pushed_back_from_the_right_edge_does_not_cover_its_own_marker() {
+        // Fenêtre de 1000 pt de large : le libellé d'une ancre à 20 pt du bord droit ne tient pas à sa droite.
+        let screen = Rect::from_min_max(Pos2::ZERO, Pos2::new(1000.0, 600.0));
+        let params = LayoutParams { screen, ..PARAMS };
+        for x in [980.0, 995.0, 1000.0, 940.0, 500.0] {
+            let items = [item(1, "Ganymede", x, 300.0, true, 1.0)];
+            let (placed, _) = layout(&items, &GroupedPairs::new(), &params, &size_of, &group_text);
+            let rect = placed[0].rect;
+            let glyph = Rect::from_center_size(Pos2::new(x, 300.0), Vec2::splat(16.0));
+            assert!(
+                !rect.intersects(glyph),
+                "x = {x} : {rect:?} couvre le marqueur"
+            );
+            assert!(
+                screen.contains_rect(rect),
+                "x = {x} : hors fenêtre {rect:?}"
+            );
+        }
+        // Là où il tient, il reste à droite du marqueur.
+        let (placed, _) = layout(
+            &[item(1, "Io", 500.0, 300.0, true, 1.0)],
+            &GroupedPairs::new(),
+            &params,
+            &size_of,
+            &group_text,
+        );
+        assert_eq!(placed[0].rect.min.x, 515.0);
     }
 
     #[test]

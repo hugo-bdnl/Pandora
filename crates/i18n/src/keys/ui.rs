@@ -166,6 +166,16 @@ pub const MARKER_GROUP: &str = "ui-marker-group";
 /// Infobulle du groupe. Argument : `count` (nombre de corps du groupe, corps principal compris).
 pub const MARKER_GROUP_HINT: &str = "ui-marker-group-hint";
 
+// Cartes partielles (lot 3e d'E1.2, CA-136, D105) : ligne « Carte » du panneau et libellé sur le disque.
+/// Libellé de la ligne.
+pub const ROW_MAP: &str = "ui-row-map";
+/// Valeur de la ligne. Argument : `percent` (part cartographiée, texte déjà formaté).
+pub const MAP_MAPPED: &str = "ui-map-mapped";
+/// Détail de la ligne. Arguments : `source` (crédit de la carte), `percent`.
+pub const DETAIL_MAP_COVERAGE: &str = "ui-detail-map-coverage";
+/// Libellé ancré sur la plus grande zone non cartographiée visible.
+pub const UNMAPPED_LABEL: &str = "ui-unmapped-label";
+
 // Crédits (EF-34)
 pub const CREDITS_BUTTON: &str = "ui-credits-button";
 pub const CREDITS_TITLE: &str = "ui-credits-title";
@@ -570,6 +580,10 @@ pub const ALL: &[&str] = &[
     SEARCH_NO_RESULT,
     MARKER_GROUP,
     MARKER_GROUP_HINT,
+    ROW_MAP,
+    MAP_MAPPED,
+    DETAIL_MAP_COVERAGE,
+    UNMAPPED_LABEL,
     CREDITS_BUTTON,
     CREDITS_TITLE,
     CREDITS_MISSING,

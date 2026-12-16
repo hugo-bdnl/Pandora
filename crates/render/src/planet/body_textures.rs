@@ -115,6 +115,127 @@ pub fn has_unmapped_texel(format: wgpu::TextureFormat, level0: &[u8]) -> bool {
     }
 }
 
+/// Largeur maximale du niveau de mip lu pour le masque de couverture (lot 3e d'E1.2, CA-136) : un niveau grossier suffit à la
+/// part cartographiée et se lit sans décoder 8 192 x 4 096 texels.
+const COVERAGE_MAX_WIDTH_PX: u32 = 512;
+
+/// Masque de couverture d'une carte équirectangulaire (centre de l'image = longitude 0, est à droite, ligne 0 = pôle nord).
+/// Chaque cellule garde son alpha (0 à 255) lu au niveau de mip le plus fin d'au plus `COVERAGE_MAX_WIDTH_PX` de large : l'alpha
+/// d'un mip est la part cartographiée de la cellule, ce qui garde la part de surface exacte même pour une bande plus fine qu'une
+/// cellule (rangée polaire d'Io). Une cellule est « cartographiée » (`is_mapped`) à partir de 128 (D105). Un bloc BC7 qui n'est
+/// pas de mode 6 est refusé (`from_ktx2` rend une erreur) : aucune part fausse n'est annoncée en silence.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoverageMask {
+    width: u32,
+    height: u32,
+    alpha: Vec<u8>,
+}
+
+impl CoverageMask {
+    /// `None` si `mapped` n'a pas `width x height` éléments, ou si une dimension est nulle.
+    pub fn new(width: u32, height: u32, mapped: Vec<bool>) -> Option<Self> {
+        Self::from_alpha(
+            width,
+            height,
+            mapped.iter().map(|&m| if m { 255 } else { 0 }).collect(),
+        )
+    }
+
+    /// Masque d'alphas (0 à 255) ; `None` si la taille ne correspond pas ou si une dimension est nulle.
+    pub fn from_alpha(width: u32, height: u32, alpha: Vec<u8>) -> Option<Self> {
+        (width > 0 && height > 0 && alpha.len() == width as usize * height as usize).then_some(
+            Self {
+                width,
+                height,
+                alpha,
+            },
+        )
+    }
+
+    pub fn width(&self) -> u32 {
+        self.width
+    }
+
+    pub fn height(&self) -> u32 {
+        self.height
+    }
+
+    fn alpha_at(&self, col: u32, row: u32) -> u8 {
+        if col >= self.width || row >= self.height {
+            255
+        } else {
+            self.alpha[row as usize * self.width as usize + col as usize]
+        }
+    }
+
+    /// La cellule (`col`, `row`) est-elle cartographiée ? Hors image : `true` (rien n'est signalé non cartographié).
+    pub fn is_mapped(&self, col: u32, row: u32) -> bool {
+        self.alpha_at(col, row) >= 128
+    }
+
+    /// Part de la SURFACE cartographiée, dans [0 ; 1] : chaque cellule pèse `cos(latitude)` de sa rangée (aire sur la sphère) et
+    /// compte pour son alpha.
+    pub fn mapped_fraction(&self) -> f64 {
+        let (mut mapped, mut total) = (0.0, 0.0);
+        for row in 0..self.height {
+            let lat =
+                (0.5 - (f64::from(row) + 0.5) / f64::from(self.height)) * std::f64::consts::PI;
+            let sum: u64 = (0..self.width)
+                .map(|c| u64::from(self.alpha_at(c, row)))
+                .sum();
+            mapped += lat.cos() * sum as f64 / 255.0;
+            total += lat.cos() * f64::from(self.width);
+        }
+        mapped / total
+    }
+
+    /// Masque d'un KTX2 (une couche), lu au niveau de mip décrit plus haut.
+    pub fn from_ktx2(bytes: &[u8]) -> Result<Self, String> {
+        let image = texture::view_ktx2(bytes).map_err(|e| e.to_string())?;
+        if image.layers != 1 {
+            return Err("image en tuiles : pas de masque".to_owned());
+        }
+        let level = (0..image.levels.len() as u32)
+            .find(|&l| texture::level_size(image.width, image.height, l).0 <= COVERAGE_MAX_WIDTH_PX)
+            .unwrap_or(image.levels.len() as u32 - 1);
+        let (w, h) = texture::level_size(image.width, image.height, level);
+        let data = image.levels[level as usize];
+        let alpha: Vec<u8> = match image.format {
+            wgpu::TextureFormat::Rgba8UnormSrgb => {
+                data.as_chunks::<4>().0.iter().map(|t| t[3]).collect()
+            }
+            wgpu::TextureFormat::Bc7RgbaUnormSrgb => {
+                let blocks = data.as_chunks::<16>().0;
+                let per_row = w.div_ceil(4) as usize;
+                let mut alpha = Vec::with_capacity(w as usize * h as usize);
+                for y in 0..h as usize {
+                    for x in 0..w as usize {
+                        let block = blocks
+                            .get((y / 4) * per_row + x / 4)
+                            .ok_or("niveau de mip tronqué")?;
+                        let a = bc7_mode6_alpha(block, (y % 4) * 4 + x % 4)
+                            .ok_or("bloc BC7 d'un autre mode que 6 : alpha non lu")?;
+                        alpha.push(a.min(255) as u8);
+                    }
+                }
+                alpha
+            }
+            other => return Err(format!("format {other:?} sans masque")),
+        };
+        Self::from_alpha(w, h, alpha).ok_or_else(|| "niveau de mip tronqué".to_owned())
+    }
+}
+
+/// Masque de la texture `<dir>/<key>.ktx2` ; `None` (journalisé) si le fichier est absent ou illisible : aucune part n'est alors
+/// annoncée.
+pub fn load_coverage(dir: &Path, key: &str) -> Option<CoverageMask> {
+    let path = dir.join(format!("{key}.ktx2"));
+    let bytes = std::fs::read(&path).ok()?;
+    CoverageMask::from_ktx2(&bytes)
+        .map_err(|e| log::warn!("masque de couverture de {} : {e}", path.display()))
+        .ok()
+}
+
 /// Contrôle le KTX2 de `entry` dans `dir` : lisible, format attendu, largeur au moins égale à celle de la table, hauteur moitié de
 /// la largeur (équirectangulaire), chaîne de mips complète, et, pour une carte `partial`, présence du masque de couverture
 /// (au moins un alpha à 0 au niveau 0 : `has_unmapped_texel`). Ne contrôle PAS la teinte neutre des texels : c'est le rôle des

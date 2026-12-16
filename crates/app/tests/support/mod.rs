@@ -31,6 +31,7 @@ pub struct Fixture {
     pub data: Arc<DataSet>,
     pub registries: Arc<Registries>,
     pub planet_masses: pandora_ui::PlanetMasses,
+    pub map_coverages: pandora_ui::MapCoverages,
     pub moon_names: pandora_ui::MoonNames,
 }
 
@@ -43,6 +44,7 @@ impl Fixture {
         Self {
             root,
             planet_masses: pandora_ui::planet_masses(&data),
+            map_coverages: pandora_ui::MapCoverages::new(),
             moon_names: pandora_ui::moon_names(&data),
             data,
             registries,
@@ -189,6 +191,8 @@ impl<'a> Scene<'a> {
             file: pandora_ui::FileView::default(),
             camera_arrived: None,
             marker_anchors: &[],
+            map_coverages: &self.fixture.map_coverages,
+            unmapped_anchors: &[],
         }
     }
 }

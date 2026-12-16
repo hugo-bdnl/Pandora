@@ -7,6 +7,7 @@ pub mod demo;
 pub mod event_index;
 pub mod events_view;
 pub mod format;
+pub mod map_coverage;
 pub mod marker_labels;
 pub mod names;
 pub mod panels;
@@ -18,6 +19,7 @@ pub use event_index::EventIndex;
 pub use events_view::{
     DateInput, EventLimits, EventStatusesView, SkipView, SpawnKindView, SpawnPreset,
 };
+pub use map_coverage::{MapCoverage, MapCoverages};
 pub use marker_labels::MarkerAnchor;
 pub use names::{MoonNames, moon_names};
 pub use planet_mass::{PlanetMass, PlanetMasses, planet_masses};

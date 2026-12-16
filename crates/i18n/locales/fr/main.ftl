@@ -129,6 +129,10 @@ ui-search-hint = Nom d'un corps…
 ui-search-no-result = Aucun corps correspondant.
 ui-marker-group = { $name } +{ $count }
 ui-marker-group-hint = { $count } corps proches à l'écran : cliquer pour les lister
+ui-row-map = Carte
+ui-map-mapped = { $percent } % cartographié
+ui-detail-map-coverage = Source : { $source }. Part de la surface couverte par la carte, pondérée par l'aire, lue dans le masque de couverture de la texture ; le reste est dessiné en teinte neutre (non cartographié).
+ui-unmapped-label = non cartographié
 
 # Crédits (EF-34)
 ui-credits-button = Crédits

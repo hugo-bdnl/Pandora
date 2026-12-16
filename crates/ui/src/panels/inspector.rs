@@ -14,6 +14,7 @@ use crate::format::{
     DetailCtx, DisplayUnit, MISSING, badge, detail, format_value, model_label, scientific,
     translate_if_known,
 };
+use crate::map_coverage::{MapCoverage, percent_text};
 use crate::names::display_name;
 use crate::panels::event_form::{FormRequest, request_open};
 use crate::planet_mass::PlanetMass;
@@ -117,6 +118,7 @@ pub fn rows(view: &UiView<'_>, catalog: &Catalog) -> Option<InspectorModel> {
                 &ctx,
             )),
             Some(radius_row(object, &ctx)),
+            map_row(view.map_coverages.get(&id), &ctx),
             Some(speed),
             Some(distance),
             luminosity_row(object, &ctx),
@@ -189,6 +191,39 @@ fn temperature_row(object: &Object, ctx: &DetailCtx<'_>) -> Option<Row> {
         |_| None,
         ctx,
     )
+}
+
+/// Ligne « Carte » d'un corps à carte partielle : part cartographiée (valeur dérivée du masque de la texture, badge « dérivé »)
+/// et, dans le détail, la source de la carte. Absente pour un corps à carte complète ou sans texture.
+fn map_row(coverage: Option<&MapCoverage>, ctx: &DetailCtx<'_>) -> Option<Row> {
+    let coverage = coverage?;
+    let percent = percent_text(coverage.mapped_fraction, ctx.catalog.lang());
+    let source = if coverage.source.is_empty() {
+        MISSING
+    } else {
+        &coverage.source
+    };
+    let derived = Provenance::Derived {
+        model: pandora_model::ModelId("map-coverage-mask".to_owned()),
+        inputs: Vec::new(),
+    };
+    Some(make_row(
+        ctx.catalog.tr(ui::ROW_MAP, &[]),
+        ctx.catalog.tr(
+            ui::MAP_MAPPED,
+            &[("percent", pandora_i18n::Arg::Str(&percent))],
+        ),
+        Some(coverage.mapped_fraction),
+        &derived,
+        ctx.catalog.tr(
+            ui::DETAIL_MAP_COVERAGE,
+            &[
+                ("source", pandora_i18n::Arg::Str(source)),
+                ("percent", pandora_i18n::Arg::Str(&percent)),
+            ],
+        ),
+        ctx,
+    ))
 }
 
 fn category_text(view: &UiView<'_>, object: &Object, catalog: &Catalog) -> String {
@@ -493,8 +528,28 @@ fn event_buttons(ui: &mut egui::Ui, model: &InspectorModel) {
     });
 }
 
-/// Dessine le panneau ; rend `Select(None)` quand l'utilisateur clique « Fermer ».
-pub fn show(ui: &mut egui::Ui, model: &InspectorModel) -> Vec<UiCommand> {
+/// Hauteur réservée sous la zone défilante : séparateur, boutons d'événement, « Fermer » (points).
+const BUTTONS_BLOCK_HEIGHT: f32 = 96.0;
+/// Plus petite hauteur de la zone défilante, points.
+const MIN_SCROLL_HEIGHT: f32 = 60.0;
+
+/// Dessine le panneau dans `max_height` points au plus ; rend `Select(None)` quand l'utilisateur clique « Fermer ». Les lignes
+/// défilent seules : les boutons restent sous elles, visibles quelle que soit la hauteur de la fenêtre.
+pub fn show(ui: &mut egui::Ui, model: &InspectorModel, max_height: f32) -> Vec<UiCommand> {
+    egui::ScrollArea::vertical()
+        .max_height((max_height - BUTTONS_BLOCK_HEIGHT).max(MIN_SCROLL_HEIGHT))
+        .auto_shrink([false, true])
+        .show(ui, |ui| rows_ui(ui, model));
+    ui.separator();
+    event_buttons(ui, model);
+    if ui.button(&model.close_label).clicked() {
+        vec![UiCommand::Select(None)]
+    } else {
+        Vec::new()
+    }
+}
+
+fn rows_ui(ui: &mut egui::Ui, model: &InspectorModel) {
     ui.heading(&model.title);
     egui::Grid::new(("inspector-info", model.object))
         .num_columns(2)
@@ -527,12 +582,5 @@ pub fn show(ui: &mut egui::Ui, model: &InspectorModel) -> Vec<UiCommand> {
         .show(ui, |ui| {
             ui.label(&row.detail);
         });
-    }
-    ui.separator();
-    event_buttons(ui, model);
-    if ui.button(&model.close_label).clicked() {
-        vec![UiCommand::Select(None)]
-    } else {
-        Vec::new()
     }
 }

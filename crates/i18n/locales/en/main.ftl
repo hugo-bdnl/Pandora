@@ -129,6 +129,10 @@ ui-search-hint = Body name…
 ui-search-no-result = No matching body.
 ui-marker-group = { $name } +{ $count }
 ui-marker-group-hint = { $count } bodies close together on screen: click to list them
+ui-row-map = Map
+ui-map-mapped = { $percent } % mapped
+ui-detail-map-coverage = Source: { $source }. Share of the surface covered by the map, weighted by area, read from the coverage mask of the texture; the rest is drawn neutral (unmapped).
+ui-unmapped-label = unmapped
 
 # Crédits (EF-34)
 ui-credits-button = Credits

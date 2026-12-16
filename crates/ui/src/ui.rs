@@ -107,6 +107,11 @@ pub struct UiView<'a> {
     pub camera_arrived: Option<ObjectId>,
     /// Marqueurs EF-11 dessinés à cette image (devant la caméra, sous 2 px, non cachés) : l'interface les libelle (lot 3c).
     pub marker_anchors: &'a [crate::marker_labels::MarkerAnchor],
+    /// Corps à carte partielle : part cartographiée et source (lot 3e), calculées par `app` depuis le masque de la texture.
+    pub map_coverages: &'a crate::map_coverage::MapCoverages,
+    /// Ancres (pixels physiques) des libellés « non cartographié » de cette image : une par corps dont la plus grande zone
+    /// non cartographiée visible couvre assez du disque (lot 3e). Seule `app` en connaît la géométrie.
+    pub unmapped_anchors: &'a [crate::marker_labels::MarkerAnchor],
 }
 
 /// A-29 : ce que le menu « Fichier » doit savoir de l'hôte.
@@ -300,6 +305,7 @@ impl Ui {
             view,
             &self.catalog,
         ));
+        crate::map_coverage::show(ctx, view, &self.catalog);
         commands.extend(events::show(
             ctx,
             &mut self.events_panel,
@@ -492,10 +498,7 @@ impl Ui {
             [-MARGIN, TOP_BAR_HEIGHT + MARGIN],
             |ui| {
                 ui.set_width(INSPECTOR_WIDTH);
-                egui::ScrollArea::vertical()
-                    .max_height(height)
-                    .show(ui, |ui| inspector::show(ui, &model))
-                    .inner
+                inspector::show(ui, &model, height)
             },
         )
     }

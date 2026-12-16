@@ -147,6 +147,10 @@ pub struct ProductSource {
     data: Arc<DataSet>,
     /// Masse de la planète seule des planètes à lunes (lot 3a d'E1.2), lue une fois dans les données.
     planet_masses: pandora_ui::PlanetMasses,
+    /// Cartes partielles des lunes et de Pluton (lot 3e d'E1.2) : parts lues dans les masques des textures, une fois.
+    map_table: crate::unmapped::MapTable,
+    /// Libellés « non cartographié » affichés à l'image précédente (hystérésis).
+    unmapped: crate::unmapped::UnmappedTracker,
     moon_names: pandora_ui::MoonNames,
     /// Formes aplaties des corps (lot 2c d'E1.2), lues une fois dans les données.
     shapes: ShapeTable,
@@ -269,7 +273,11 @@ impl ProductSource {
         // Crédits (EF-34) : `assets/LICENSES.md`, lu tel quel ; absent, le panneau est vide.
         let credits =
             std::fs::read_to_string(root.join("assets").join("LICENSES.md")).unwrap_or_default();
+        let map_table =
+            crate::unmapped::MapTable::load(&root.join("assets").join("textures"), &credits);
         Ok(Self {
+            map_table,
+            unmapped: crate::unmapped::UnmappedTracker::default(),
             host: Some(host),
             shapes: ShapeTable::from_data(&data),
             planet_masses: pandora_ui::planet_masses(&data),
@@ -515,6 +523,7 @@ impl ProductSource {
         next_state: &DispatchState,
         shown_tdb_s: f64,
         marker_anchors: &[pandora_ui::MarkerAnchor],
+        unmapped_anchors: &[pandora_ui::MarkerAnchor],
     ) -> Result<(UiPaint, Vec<pandora_ui::UiCommand>), String> {
         let host = self.host()?;
         let objects = host.objects();
@@ -570,6 +579,8 @@ impl ProductSource {
                     .view_of(&self.file_flow, self.demo_available),
                 camera_arrived: self.camera_arrived,
                 marker_anchors,
+                map_coverages: self.map_table.coverages(),
+                unmapped_anchors,
             };
             commands = self.ui.frame(ui.ctx(), &view);
         });
@@ -666,9 +677,29 @@ impl FrameSource for ProductSource {
                 &bridged.bodies,
             )
         };
+        // Libellés « non cartographié » (lot 3e) : seulement pour un corps à carte partielle assez grand à l'écran.
+        let unmapped_anchors = {
+            let _zone = step_zone("next.unmapped");
+            self.map_table.note_bodies(&bridged.bodies);
+            let camera = rig.view();
+            let view = crate::unmapped::ScreenView {
+                camera: &camera,
+                viewport_px: ctx.viewport_px,
+                scale: radius_scale(next_state.scale_mode),
+                sun: bridged.sun,
+            };
+            self.unmapped
+                .update(&view, &bridged.bodies, &self.map_table)
+        };
         let (paint, commands) = {
             let _zone = step_zone("next.run_ui");
-            self.run_ui(window, &next_state, shown_tdb_s, &marker_anchors)?
+            self.run_ui(
+                window,
+                &next_state,
+                shown_tdb_s,
+                &marker_anchors,
+                &unmapped_anchors,
+            )?
         };
         let (mut next_state, rig) = {
             let _zone = step_zone("next.apply_commands");
