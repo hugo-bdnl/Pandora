@@ -9,11 +9,6 @@ use std::collections::BTreeMap;
 use pandora_data::DataSet;
 use pandora_model::{ObjectId, Quantity};
 
-/// Lunes comprises dans le GM effectif d'une planète sans enregistrement `folded` : Mars (Phobos et Déimos, GM système de
-/// DE440, `constantes.md` ligne « Mars (dynamique) »). shortcut: la liste n'est pas dans `subsystems.json`, à y
-/// porter (champ du système) pour supprimer cette table.
-const UNLISTED_INCLUDED_MOONS: &[(&str, &[&str])] = &[("499", &["401", "402"])];
-
 /// Masse d'une planète dont la dynamique emploie un GM différent de celui de la planète seule.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlanetMass {
@@ -40,10 +35,14 @@ pub fn planet_masses(ds: &DataSet) -> PlanetMasses {
                 .flat_map(|s| s.folded.iter().map(|f| f.horizons_id.clone()))
                 .collect();
             if included.is_empty() {
-                included = UNLISTED_INCLUDED_MOONS
+                // Lunes comprises sans enregistrement `folded` (Mars : Phobos et Déimos) : champ `gm_included_moons` du système
+                // de `subsystems.json`.
+                included = ds
+                    .subsystems
                     .iter()
-                    .filter(|(planet, _)| *planet == body.horizons_id)
-                    .flat_map(|(_, moons)| moons.iter().map(|m| (*m).to_owned()))
+                    .flat_map(|subs| &subs.systems)
+                    .filter(|s| s.planet_horizons_id == body.horizons_id)
+                    .flat_map(|s| s.gm_included_moon_horizons_ids.iter().cloned())
                     .collect();
             }
             Some((

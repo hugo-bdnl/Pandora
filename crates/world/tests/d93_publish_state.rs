@@ -351,7 +351,11 @@ fn digest(frame: &FrameState) -> String {
         h.update(o.id.0.to_le_bytes());
         pos(&mut h, &o.position);
         h.update(o.radius_m.to_bits().to_le_bytes());
-        for v in o.orientation.to_array() {
+        // Lot 3g (D136) : l'orientation publiée est une fonction pure du temps ajoutée à l'image (`publish_view.rs`), pas de l'état
+        // physique. Les empreintes ci-dessous sont celles d'AVANT le lot : l'orientation est donc neutralisée dans l'empreinte
+        // (identité, comme avant), ce qui prouve que positions, rayons, catégories et masses-tests n'ont pas bougé d'un bit. Les
+        // quaternions publiés sont contrôlés à part, contre Horizons (`e12_3g_orientation.rs`, `TOL-80`).
+        for v in pandora_coords::glam::DQuat::IDENTITY.to_array() {
             h.update(v.to_bits().to_le_bytes());
         }
         h.update(o.category.0.as_bytes());

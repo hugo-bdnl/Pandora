@@ -24,6 +24,9 @@ VERSION = 1
 BODIES_PATH = Path("data") / "bodies" / "subsystems.json"
 CONST = "docs/physics/constantes.md § Corps d'E1.2"
 SYSTEM_BARYCENTRE_IDS = {s.barycentre: s for s in SYSTEMS}
+# Corps dont le fichier ne porte que le pôle et W (lot 3g, orientation-corps.md § 3) : id Horizons, nom, numéro NAIF.
+ORIENTATION_ONLY = (("10", "Sun", 10), ("1;", "Ceres", 2000001), ("2;", "Pallas", 2000002), ("4;", "Vesta", 2000004))
+MARS_INCLUDED_MOONS = ("401", "402")
 E11_BY_HORIZONS = {b.horizons_id: b for b in bodies_mod.BODIES}
 
 SOURCE_KEYS = (
@@ -113,6 +116,15 @@ def _pole(variables: dict, naif_id: int, barycentre: int | None, src: dict) -> d
     return entry
 
 
+def _orientation_only(horizons_id: str, name: str, naif_id: int, variables: dict, src: dict) -> dict:
+    entry = pck.pole(variables, naif_id, None)
+    entry["source"] = src["naif-pck00011"]
+    entry["origin"] = (f"pck00011.tpc (Archinal et al. 2018, IAU 2015) BODY{naif_id}_POLE_RA/DEC et BODY{naif_id}_PM, sans terme de "
+                       "nutation ; T en siecles juliens TDB depuis J2000, W en degres et jours TDB ; "
+                       "docs/physics/orientation-corps.md § 3")
+    return {"horizons_id": horizons_id, "name": name, "pole": entry}
+
+
 def _body(member: Member, system: System, constants: dict, variables: dict, src: dict) -> dict:
     hid = member.horizons_id
     entry = {
@@ -154,6 +166,11 @@ def _system_entry(system: System, src: dict, mars_gm: float, epoch_states: dict 
     if system.mu_system_km3 is not None:
         doc["system_gm_reference_m3_per_s2"] = _value(
             gm_si(system.mu_system_km3), key, f"{CONST} : systeme simule {system.mu_system_km3} km^3/s^2 (controle)")
+    if system.barycentre_state:
+        doc["gm_included_moons"] = {
+            "horizons_ids": list(MARS_INCLUDED_MOONS), "source": derived_key,
+            "origin": ("header.440 GM4 est le GM du systeme de Mars : Phobos et Deimos y sont compris et ne sont pas simules a part ; "
+                       f"{CONST} (Mars dynamique : Phobos et Deimos replies)")}
     if system.folded:
         _add_fold(doc, system, epoch_states, key)
     return doc
@@ -240,6 +257,7 @@ def build_document(constants: dict, variables: dict, sources: list[dict], header
         "earth": _earth(constants, variables, src),
         "mercury": mercury, "venus": venus,
         "moon": {"horizons_id": "301", "name": "Moon", "pole": _pole(variables, 301, 3, src)},
+        "orientations": [_orientation_only(*o, variables, src) for o in ORIENTATION_ONLY],
         "bodies": bodies,
     }
 
@@ -248,11 +266,11 @@ def write_document(document: dict, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = ["{"]
     for key, value in document.items():
-        if key not in ("bodies", "systems"):
+        if key not in ("bodies", "systems", "orientations"):
             lines.append(f"  {json.dumps(key)}: {json.dumps(value, ensure_ascii=False)},")
-    for key in ("systems", "bodies"):
+    for key in ("orientations", "systems", "bodies"):
         lines.append(f"  {json.dumps(key)}: [")
         lines.append(",\n".join("    " + json.dumps(b, ensure_ascii=False) for b in document[key]))
-        lines.append("  ]" + ("," if key == "systems" else ""))
+        lines.append("  ]" + ("" if key == "bodies" else ","))
     lines.append("}")
     path.write_bytes(("\n".join(lines) + "\n").encode("utf-8"))  # LF, comme les fichiers versionnés

@@ -3,7 +3,6 @@
 _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. Tenu à jour avec `STATUS.md`._
 
 ## Par lot à venir
-- **Lot 3g (D136)** (défaut E1.1, vu en image le 2026-12-15) : orientation des corps jamais appliquée dans le produit : `world/src/publish_view.rs:199` publie `DQuat::IDENTITY`, `app/src/orientation.rs` (éléments IAU) n'est appelé que par le `lab`. Axes, rotation, anneaux, aplatissement et ombres d'anneaux faux. Éléments de rotation sourcés des 12 lunes à ajouter (`astrophysicist`, puis `physics-dev` ou `render-dev`).
 - **Avant lot 4** : build de développement du produit figé après la première image (aussi sur `e1.1`), build release sain ; cause non trouvée. `CLAUDE.md` documente `cargo run` sans `--release`.
 - Lot 3d : « Simulation en retard » ne signale un retard qu'à la borne de 2076 ; sous la borne, une physique qui ne suit pas la vitesse demandée n'est pas signalée (défaut antérieur : `clamped` n'a jamais mesuré un retard). À brancher sur un vrai écart publié / voulu, sans clignotement.
 - Lot 3d : le monde en retard à la borne est testé par fonction pure et par lecture d'image, pas par un hôte réellement débordé (40 s de test, abandonné).
@@ -29,9 +28,9 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 1a : `p5b_world t12` cas « GM de Jupiter ×2 » sur E1.1 (Io sous Roche, cascade de conséquences) ; `p5d_host` horloge après massif bornée par ADR-0022 à 26 corps (grille de `dt_max`, lié à M2).
 - Tests instables (hors lot 1a) : `the_clock_stays_frozen_during_a_long_cancel` 1/15 (fenêtre entre reprise d'horloge et `Progress(1.0)`, course hôte non écartée) ; `d94_host_prefetch`, `d93_save_load_hash` et `p5a_event_journal p15b` sensibles à la charge à 26 corps (exécutés seuls).
 - Lot 1g → 3f : régénérer la partie de démo et `demo-meteor-moon.pandora.json` (v1, refusés `pre-moons`) ; 5 tests `#[ignore = "lot 3f : démo à régénérer"]` (`p8f_demo_scenario`, `u4_game_demo` k1 à k3) ; textes FR/EN de `save-pre-moons` et `scenario-pre-moons` puis retirer `KEYS_PENDING_LOT_3F`.
+- Lot 3g : captures de référence du lab à refaire avec accord owner (axe de la Lune et de Mars corrigé d’environ 1,6°, Neptune 0,5°, Terre 0,14° ; `measurements/r2/`) ; `d94_host_view` (images périmées) sensible à la charge.
 - Lot 1g : budget de rejeu 25 M (refus hostile 6,7 s au repos, ~9,7 s sous charge, borne 10 s du chien de garde U4f) ; marge sur le pire bloc légitime 1,6 à 26 corps, 1,0 à 36 ; piste R29 « enregistrer à frontière de bloc » ; borne de 10 s à inscrire ou non dans EF-31b (`product-owner`).
 - Lot 1g : `ca143` scénarios cite `89ba96c` ; le harnais classe le refus par budget sous `sim-invalid`.
-- Lot 3a : Phobos et Déimos en dur (`UNLISTED_INCLUDED_MOONS`, `ui/src/planet_mass.rs`) ; porter la liste dans `subsystems.json` (à grouper avec 3f, qui touche `data/`).
 - Lot 1b → 4e : tableau CA-114 (c) (`measurements/e12-1b/ca114c-geocroiseurs.md`) à présenter à l'owner, recommandation de garder le J2 terrestre (JPL l'applique à Apophis) ; section « Lecture » écrite à la main, écrasée si le test est relancé.
 - Lot 1b → 1c/1d : J2 des géantes sur les masses-tests en `w_app` (bloc transitoire), passer au poids P-B ; cumul P-B + zonal refusé en attendant.
 - Lot 1c → 1d : `testmass/pb.rs` garde `PoleModel` (sans nutation de Jupiter), passer à `IauPole` avec le P-B de production ; brancher `drop_ring_before` des sous-systèmes sur le plus ancien consommateur ; reprendre l'ordre de `Montage::advance_to` ; figer l'ordre des membres d'Uranus (Miranda dernière) ; vraie preuve du sens unique au niveau `NBodyRegion` ; débit à mesurer au niveau monde (sim : 2,8 an/s à 1 fil) ; origine de grille constante requise par les lectures de `TideField`.

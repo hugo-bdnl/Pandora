@@ -246,7 +246,10 @@ Protocole : [orientation-corps.md § 8](orientation-corps.md#8-validation-contre
 | Axe et point sous l'observateur, modèle contre Horizons | 21 corps `IAU_*`, 4 dates | axe ≤ 0,00001° ; longitude ≤ 0,0024° ; latitude < 0,00001° | `TOL-80` (a) | PASS |
 | Idem, Lune contre `MOON_ME` | 4 dates | 0,0027° ; 0,0020° ; 0,0015° | `TOL-80` (a) 0,01° | PASS |
 | Idem, Terre contre `ITRF93` | 4 dates | 0,0025° ; 0,2018° (0,0855° en 2026) ; 0,0023° | `TOL-80` (a) | PASS |
-| Produit Pandora, 12 cas ; pôle contre zonal ; contrôle négatif | lot 3g | à mesurer | `TOL-80` (a) à (d) | À faire |
+| Produit Pandora, 12 cas contre Horizons (`World::publish`, `e12_3g_orientation`) | lot 3g, 2026-12-16 | Terre : axe ≤ 0,0025°, longitude ≤ 0,0855° ; Lune : axe 0,0004°, longitude 0,0020° ; 9 autres : axe ≤ 5 × 10⁻⁶°, longitude ≤ 0,0024° | `TOL-80` (a) | PASS |
+| Produit contre le modèle de référence, 12 cas | lot 3g | ≤ 7 × 10⁻⁶° | `TOL-80` (b) 3 × 10⁻⁵° | PASS |
+| Axe dessiné contre pôle du zonal | 26 corps, 3 dates | ≤ 10⁻¹² rad | `TOL-80` (c) | PASS |
+| Contrôle négatif (orientation identité) | 12 cas | 12 échecs, axe ≥ 85,8° | `TOL-80` (d) | PASS |
 
 ### Contact sur l'ellipsoïde et tir visé sur une lune (CA-107, CA-113, lot 1f)
 

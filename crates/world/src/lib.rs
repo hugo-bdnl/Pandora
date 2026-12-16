@@ -7,6 +7,7 @@ pub mod event_status;
 pub mod frame_state;
 pub mod host;
 pub mod light_time;
+pub mod orientation;
 pub mod publish_view;
 pub mod region;
 pub mod snapshots;

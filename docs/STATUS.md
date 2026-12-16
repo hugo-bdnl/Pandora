@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-16 (lots 3a à 3e, atmosphère de la Terre et exposition faits, lot 3f en cours)_
+_Mis à jour : 2026-12-16 (lots 3a à 3e, atmosphère de la Terre et exposition et 3g faits, lot 3f en cours)_
 
 ## Phase
 
@@ -57,16 +57,15 @@ E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ul
 - **2e** temps de lumière dans le rendu des ombres (CA-122) : fusionné et poussé le 2026-12-15 (`da5f05a`) ; barrière
   complète 2437/2437 ; récepteur pris au centre validé (`ombres-eclipses.md` § 2). Le lot 2 est terminé.
 - **3** interface (`ui-dev`, branche unique `feat/e1.2-3`, 3a à 3f à la suite, un commit, une revue et une barrière par
-  sous-lot) : 3a (panneau EF-10), 3b (notifications EF-45) 3c (recherche, sélection, libellés de marqueurs) et 3d (fin de plage, balayage, CA-138, CA-139) faits ; atmosphère de la Terre alignée sur l'ellipsoïde (régression du 2c) corrigée ; 3e (étiquette « non cartographié », CA-136) fait ; exposition des surfaces peu éclairées corrigée (écran blanc près de Miranda) ; **3f en cours** (`physics-dev`). Fusion du lot 3 entier sur feu vert owner.
+  sous-lot) : 3a (panneau EF-10), 3b (notifications EF-45) 3c (recherche, sélection, libellés de marqueurs) et 3d (fin de plage, balayage, CA-138, CA-139) faits ; atmosphère de la Terre alignée sur l'ellipsoïde (régression du 2c) corrigée ; 3e (étiquette « non cartographié », CA-136) fait ; exposition des surfaces peu éclairées corrigée (écran blanc près de Miranda) ; 3g (axes et rotation des corps, D136, CA-128) fait ; **3f en cours**, dernier sous-lot. Fusion du lot 3 entier sur feu vert owner.
 
 ## Prochains lots
 
-- 3f (régénère la démo), **3g orientation des corps** (D136, CA-128 ; modèle fait, `docs/physics/orientation-corps.md`) ; 4 (recette).
+- **3f** (message EF-46, régénère la démo), puis présentation du lot 3 ; 4 (recette).
 
 ## Défauts du produit à corriger avant la recette
 
-- Orientation des corps non appliquée (lot 3g, D136) ;
-  build de développement figé après la première image (utiliser `--release`). Détail : `SUIVIS.md`.
+- Build de développement figé après la première image (utiliser `--release`). Détail : `SUIVIS.md`.
 
 ## En attente owner
 
