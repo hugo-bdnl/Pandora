@@ -5,6 +5,7 @@ save-too-large = The game file exceeds the maximum size of { $max_bytes } bytes.
 save-signature = This file is not a Pandora game.
 save-version-unsupported = Game format version { $version } is not supported (current version: { $current }).
 save-state-obsolete = This game, saved with version { $version }, cannot be converted without losing accuracy: it cannot be loaded.
+save-pre-moons = File predates the moons: this game (format version { $version }) cannot be converted. Restart Pandora to begin again from the real sky, or open a file saved by a version with the moons.
 save-syntax = The game file is corrupt or does not follow the expected format.
 save-invalid = The game is invalid.
 save-section = A section of the game is corrupt ({ $what }).

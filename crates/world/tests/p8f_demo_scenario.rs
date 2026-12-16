@@ -2,7 +2,7 @@
 //!
 //! | Test | Critère |
 //! |---|---|
-//! | `p8f_demo_file_parses_with_one_user_event` | f1 : version 1, `t0` = 820 497 600, jeu `full`, un `spawn-body` visé, 0 `Simulation`, `build_id` vide |
+//! | `p8f_demo_file_parses_with_one_user_event` | f1 : `CURRENT_VERSION`, `t0` = 820 497 600, jeu `full`, un `spawn-body` visé, 0 `Simulation`, `build_id` vide |
 //! | `p8f_demo_file_roundtrips_on_the_sample` | f2 : jeu `sample` en mémoire, deux imports, 0,1 an, un impact, hachages égaux entre eux et à la lecture directe |
 //! | `p8f_import_size_indicative` | mesure indicative § 6.4 (`#[ignore]`, release) : `parse` d'un fichier de 10 000 événements et de 5 Mo, `from_envelopes`, `with_event_log`, médiane de 5 |
 //! | `p8f_demo_file_matches_its_regeneration_on_the_full_set` | f3 (`#[ignore]`, jeu complet) : octets du fichier = sortie de la commande `scenario export --neutral-build` ; import sans avertissement |
@@ -41,7 +41,6 @@ fn read_demo() -> (Scenario, Vec<ImportWarning>) {
 
 /// f1
 #[test]
-#[ignore = "lot 3f : démo à régénérer"]
 fn p8f_demo_file_parses_with_one_user_event() {
     let (s, warnings) = read_demo();
     assert!(warnings.is_empty(), "{warnings:?}");
@@ -67,17 +66,8 @@ fn p8f_demo_file_parses_with_one_user_event() {
     );
 }
 
-/// Fichiers lus par le monde d'E1.2 (lot 1a) que le fichier de démo, écrit en E1.1, ne liste pas : leur empreinte est
-/// signalée comme différente jusqu'à la régénération du scénario (lot 1g, qui exige le jeu complet de masses-tests).
-const E12_SUBSYSTEM_FILES: [&str; 3] = [
-    "data/bodies/subsystems.json",
-    "data/ephemeris-subsystems/2025.json",
-    "data/ephemeris-subsystems/2026.json",
-];
-
 /// f2
 #[test]
-#[ignore = "lot 3f : démo à régénérer"]
 fn p8f_demo_file_roundtrips_on_the_sample() {
     let env = Env::load();
     let (mut scenario, _) = read_demo();
@@ -95,20 +85,14 @@ fn p8f_demo_file_roundtrips_on_the_sample() {
             .collect();
         paths.sort_unstable();
         assert!(
-            !paths.is_empty()
-                && paths
-                    .iter()
-                    .all(|p| p.contains("testmasses/") || E12_SUBSYSTEM_FILES.contains(p)),
-            "seuls les fichiers de masses-tests et de sous-systèmes d'E1.2 diffèrent : {paths:?}"
+            !paths.is_empty() && paths.iter().all(|p| p.contains("testmasses/")),
+            "seuls les fichiers de masses-tests diffèrent (le fichier de démo liste ceux des sous-systèmes d'E1.2) : {paths:?}"
         );
         // Écart au plan (« exactement testmasses/full/* ») : la comparaison par chemin est symétrique, donc les deux
         // fichiers du jeu complet (absents du monde) ET les deux de l'échantillon (absents du fichier) sont signalés.
         assert_eq!(
             paths,
             [
-                "data/bodies/subsystems.json",
-                "data/ephemeris-subsystems/2025.json",
-                "data/ephemeris-subsystems/2026.json",
                 "data/testmasses/2026.bin",
                 "data/testmasses/full/2026.bin",
                 "data/testmasses/full/index.json",

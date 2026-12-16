@@ -1,6 +1,6 @@
 {
   "format": "pandora-scenario",
-  "version": 1,
+  "version": 2,
   "app_version": "0.0.0",
   "build_id": "",
   "t0_tdb_s": 820497600.0,
@@ -15,6 +15,14 @@
       "sha256": "f60152da9034fdd5b2b1e4c0f50702d93a09ede7dac33b6e4e56536252539285"
     },
     {
+      "path": "data/bodies/subsystems.json",
+      "sha256": "48deb345bfd5ac9580fdafed7d68e4bf99085581d9a922777829be449989495f"
+    },
+    {
+      "path": "data/ephemeris-subsystems/2026.json",
+      "sha256": "0852075de4be3f7ba3b03d9a2e618afa01fc1d404d12812d7cfd06395dc3d2b8"
+    },
+    {
       "path": "data/ephemeris/2026.json",
       "sha256": "388adf3be54a6999206e0c618598ae1b55291183056947bb0a16bc45b549e554"
     },
@@ -25,6 +33,10 @@
     {
       "path": "data/testmasses/full/2026.bin",
       "sha256": "0624e7bfeb6eb0730c6b36d36573d12e5d2a5e894596056952b1a0104b33968e"
+    },
+    {
+      "path": "data/ephemeris-subsystems/2025.json",
+      "sha256": "eba55117cda4d3d7350ccac74dd1cd15b354746579410d65db5c1b426921ccd7"
     },
     {
       "path": "data/ephemeris/2025.json",

@@ -22,10 +22,6 @@ use pandora_world::host::{HostCommand, HostHandle, HostNotice, ScenarioConfig, s
 
 use crate::p8b_common::{Env, demo_path, load_script, play};
 
-/// Clés de refus que le catalogue de l'interface n'a pas encore : le lot 1g livre le motif typé (`save-pre-moons`,
-/// `scenario-pre-moons`), les textes FR et EN sont du lot 3f (ui-dev). À retirer de cette liste quand 3f les ajoute.
-const KEYS_PENDING_LOT_3F: [&str; 2] = ["save-pre-moons", "scenario-pre-moons"];
-
 pub const SLOW_LIMIT: Duration = Duration::from_secs(1);
 /// Chien de garde : 15 s. Le refus d'un `eps` massif à 1e-60 (budget de rejeu de 25 M d'unités, ADR-0027) dure 9,7 à 10,2 s sur le
 /// poste de test du 2026-12-09 (3 mesures, `b1`, hôte complet ; n2 à 2 corps : 8,0 et 8,4 s contre 5,5 s documentés à poste peu
@@ -413,7 +409,7 @@ impl Rig {
             (Format::Scenario, HostNotice::Imported(_))
             | (Format::Game, HostNotice::GameLoaded(_)) => (true, "ok".to_owned()),
             (_, HostNotice::Rejected { key, .. }) => {
-                if !self.keys.contains(&*key.0) && !KEYS_PENDING_LOT_3F.contains(&&*key.0) {
+                if !self.keys.contains(&*key.0) {
                     return Err(format!("clé de refus hors de l'interface : {key:?}"));
                 }
                 (false, key.0.to_string())

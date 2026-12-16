@@ -15,7 +15,7 @@ pub enum ImportError {
     UnknownFormat,
     UnsupportedVersion(u32),
     /// Fichier d'E1.1, antérieur aux lunes (D108, ADR-0014 amendement) : l'étape de migration « E1.1 vers E1.2 » refuse
-    /// toujours ; l'argument est la version lue. Les textes FR et EN sont du lot 3f.
+    /// toujours ; l'argument est la version lue. Textes FR et EN : `scenario-pre-moons` et `save-pre-moons` de `i18n`.
     PreMoons(u32),
     Invalid(String),
     /// Identifiant en double : `event:<id>`, `seq:<n>` ou `object:<id>`.

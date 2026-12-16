@@ -224,6 +224,11 @@ fn every_error_has_a_key_and_its_arguments() {
             args(&["version", "current"]),
         ),
         (
+            ImportError::PreMoons(1),
+            "scenario-pre-moons",
+            args(&["version"]),
+        ),
+        (
             ImportError::Invalid("x".into()),
             "scenario-invalid",
             args(&["detail"]),

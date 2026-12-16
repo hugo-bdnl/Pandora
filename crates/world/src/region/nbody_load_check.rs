@@ -331,17 +331,22 @@ mod tests {
 
     /// Partie de démo livrée (jeu complet, 14 corps massifs au global avec les sous-systèmes vivants, 10 000 masses-tests) : son
     /// rejeu consomme au plus [`FULL_SET_TEST_MASS_UNITS`] (la valeur mesurée du calibrage ; un changement de coût la dépasserait).
-    /// Fichier généré hors git (régénéré au lot 3f) : sans lui, ou tant qu'il est celui d'E1.1 (refusé : `save-pre-moons`), le
-    /// test ne joue pas.
+    /// Fichier généré hors git (`sim-cli game demo --set full`) : sans lui le test ne joue pas (échec si
+    /// `PANDORA_REQUIRE_DEMO` est défini) ; présent mais illisible ou périmé, il échoue.
     #[test]
     fn n3_the_full_demo_replay_stays_inside_the_calibration() {
         use crate::region::RebuildContext;
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../data/saves/demo-meteor-moon.pandora-save");
-        let Ok(file) = pandora_scenario::save::read_save(&path) else {
+        if !path.is_file() {
+            assert!(
+                std::env::var_os("PANDORA_REQUIRE_DEMO").is_none(),
+                "partie de démo absente et PANDORA_REQUIRE_DEMO défini"
+            );
             eprintln!("n3 : partie de démo absente, mesure non jouée");
             return;
-        };
+        }
+        let file = pandora_scenario::save::read_save(&path).expect("partie de démo lisible");
         let budget = ReplayBudget::for_file_load();
         let snapshot =
             NBodySnapshot::<Ias15>::decode_ias15(&mut ByteReader::new(&file.sections[0]), &budget)
