@@ -314,9 +314,22 @@ pub struct SystemsContext {
     pub oblate: Arc<Vec<OblateBody>>,
     /// Planètes aplaties sans système à lunes membres, par `ObjectId` croissant (lot 1h).
     pub flat_planets: Arc<Vec<FlatPlanet>>,
+    /// Lunes qui ne sont membres d'aucun système (la Lune terrestre), `(planète, lune)` par `ObjectId` de lune croissant (D137,
+    /// EF-45) : leur couple est observé dans le global. Voir [`free_moons`].
+    pub free_moons: Vec<(ObjectId, ObjectId)>,
 }
 
 impl SystemsContext {
+    /// Tous les couples `(planète, lune)` dont la rupture d'attache est notifiée (D137, EF-45) : les membres de chaque système
+    /// (vivant ou dissous : la région n'évalue que ceux qui sont dans le global) puis les lunes libres.
+    pub fn moon_pairs(&self) -> Vec<(ObjectId, ObjectId)> {
+        self.defs
+            .iter()
+            .flat_map(|d| d.members.iter().map(|m| (d.planet, *m)))
+            .chain(self.free_moons.iter().copied())
+            .collect()
+    }
+
     /// Rang du système dont la planète est `planet`.
     pub fn system_of_planet(&self, planet: ObjectId) -> Option<usize> {
         self.defs.iter().position(|d| d.planet == planet)
@@ -490,11 +503,40 @@ pub fn systems_context(ds: &DataSet) -> Result<Option<Arc<SystemsContext>>, Worl
         });
     }
     let flat_planets = Arc::new(flat_planets(ds, &defs, &oblate)?);
+    let free_moons = free_moons(ds, &defs);
     Ok(Some(Arc::new(SystemsContext {
         defs,
         oblate,
         flat_planets,
+        free_moons,
     })))
+}
+
+/// Lunes du jeu de données qui ne sont membres d'aucun système, avec leur planète : `(planète, lune)` par `ObjectId` de lune
+/// croissant. Convention NAIF (numéros Horizons) : une lune est un corps `n01` à `n98` et sa planète le corps `n99` (la Lune `301` a
+/// la Terre `399` pour planète) ; une lune dont la planète n'est pas au jeu de données est écartée. Aucune catégorie n'est nommée
+/// (ENF-25).
+pub fn free_moons(ds: &DataSet, defs: &[SystemDef]) -> Vec<(ObjectId, ObjectId)> {
+    let mut out: Vec<(ObjectId, ObjectId)> = ds
+        .bodies
+        .iter()
+        .filter(|b| !defs.iter().any(|d| d.members.contains(&b.id)))
+        .filter_map(|b| {
+            let digits = b.horizons_id.as_bytes();
+            let is_moon = digits.len() == 3
+                && digits.iter().all(u8::is_ascii_digit)
+                && &digits[1..] != b"99"
+                && &digits[1..] != b"00";
+            if !is_moon {
+                return None;
+            }
+            let planet_id = format!("{}99", char::from(digits[0]));
+            let planet = ds.bodies.iter().find(|p| p.horizons_id == planet_id)?;
+            Some((planet.id, b.id))
+        })
+        .collect();
+    out.sort_by_key(|(_, m)| *m);
+    out
 }
 
 /// Les planètes aplaties sans système d'un jeu de données, que des sous-systèmes existent ou non : `systems` rend les planètes à

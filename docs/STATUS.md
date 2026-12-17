@@ -1,14 +1,14 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-16 (lot 3 d'E1.2 terminé, à présenter à l'owner)_
+_Mis à jour : 2026-12-17 (lot 3 fusionné et poussé ; lot 3h fait, non poussé)_
 
 ## Phase
 
 **E1.2 : lunes, aplatissement, ombres et éclipses**, lots 0 à 3 faits, reste le lot 4 (recette). Branche d'étape :
-`feat/e1.2-cadrage` (poussée) ; lot 3 sur `feat/e1.2-3` (non poussée). Cadrage : `docs/00-cadrage/perimetre.md` § E1.2 ;
-spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (69 CA) ; architecture : ADR-0029 ; physique :
+`feat/e1.2-cadrage` (poussée, lot 3 fusionné : `c515e40`). Cadrage : `docs/00-cadrage/perimetre.md` § E1.2 ;
+spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (70 CA) ; architecture : ADR-0029 ; physique :
 `docs/physics/lunes-et-aplatissement.md`, `ombres-eclipses.md`, `orientation-corps.md`, TOL-60 à TOL-80 ; décisions :
-`docs/00-cadrage/decisions-owner.md` (D136 dernière).
+`docs/00-cadrage/decisions-owner.md` (D137 dernière).
 
 ## Cap
 
@@ -24,25 +24,24 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 - **0a** relevé agents (`tools/agent_metrics`) ; **B0** banc de coût (D120).
 - **1a** à **1h** physique des lunes, J2/J4, événements, formats v2, formes de collision (`6662c6e` à `169f0a5`).
 - **2b** à **2e** rendu : aplatissement, ombres, textures des lunes, temps de lumière (`65bfc06` à `da5f05a`).
-- **3**, sur `feat/e1.2-3` : 3a panneau, 3b notifications, 3c recherche et marqueurs, 3d fin de plage, 3e « non
+- **3** (fusionné et poussé le 2026-12-17) : 3a panneau, 3b notifications, 3c recherche et marqueurs, 3d fin de plage, 3e « non
   cartographié », 3g axes et rotation des corps (D136), 3f refus des fichiers d'avant les lunes et démo régénérée ; plus
   deux correctifs : atmosphère de la Terre aplatie, écran blanc près des lunes peu éclairées.
+- **3h** (D137, CA-147), sur `feat/e1.2-3h` (non poussée) : lune libérée aussi signalée pour la Lune terrestre, plusieurs
+  lunes au même instant et une lune d'un système dissous.
 
 ## En cours
 
-Rien ; lot 3 à présenter.
+Rien.
 
 ## Prochaines étapes
 
-1. Fusion du lot 3 dans `feat/e1.2-cadrage` (accord owner).
+1. Fusion du 3h dans `feat/e1.2-cadrage` (accord owner).
 2. Build de développement figé après la première image (utiliser `--release` d'ici là).
-3. EF-45 étendu si l'owner l'accepte, puis **lot 4** (recette).
+3. **Lot 4** (recette).
 
 ## En attente owner
 
-- Fusionner et pousser le lot 3 ?
-- Signaler aussi la libération de la Lune terrestre et des lunes multiples (EF-45, `SUIVIS.md`) ? Recommandé, avant la
-  recette.
 - Accord avant de remplacer les images de référence touchées par les axes corrigés (`measurements/r2/`).
 - Plus tard : campagne de mesure officielle ENF-05 (débit à 26 corps), PC au repos.
 

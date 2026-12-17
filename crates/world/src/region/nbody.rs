@@ -80,6 +80,8 @@ mod lot1h_tests;
 mod massive;
 #[path = "nbody_member_edit.rs"]
 mod member_edit;
+#[path = "nbody_moons.rs"]
+mod moons;
 #[path = "nbody_replay.rs"]
 mod replay;
 #[cfg(test)]
@@ -176,6 +178,13 @@ pub struct NBodyRegion<I: Integrator> {
     /// Planètes aplaties sans système vivant (Terre, Mars, Mercure ; lot 1h) : constantes de leur ellipsoïde de collision, tenues
     /// indépendamment de `subs` (région sans sous-système, système non reformé, snapshot sans `systems`). Hors hachage.
     flat_planets: Arc<Vec<crate::solar_systems::FlatPlanet>>,
+    /// Couples (planète, lune) en indices locaux observés pour la notification « lune non liée » hors sous-système (D137, EF-45 ;
+    /// `nbody_moons.rs`), réglés par le monde avant chaque balayage et chaque événement massif. Hors hachage, hors snapshot :
+    /// observation seule, aucune trajectoire n'en dépend.
+    moon_watch: Vec<(usize, usize)>,
+    /// Franchissements constatés par une coupe dure avant que l'anneau ne soit vidé (`nbody_moons.rs`), rendus au balayage suivant
+    /// ou à l'événement massif. Hors hachage, hors snapshot : effacé par `restore`.
+    moon_cut: Vec<moons::MoonCrossing>,
 }
 
 /// Fils de l'intégrateur massif d'une région chargée d'un fichier : un, comme `solar_nbody_region` et les régions de
@@ -342,6 +351,8 @@ impl<I: Integrator> NBodyRegion<I> {
             tidal: Vec::new(),
             subs,
             flat_planets: Arc::clone(&build.flat_planets),
+            moon_watch: Vec::new(),
+            moon_cut: Vec::new(),
         };
         // Formes aplaties des planètes à systèmes (contacts sur l'ellipsoïde, lot 1f).
         region.refresh_shapes()?;
@@ -573,6 +584,7 @@ where
     /// (`Fatal`) et `rebuild` / `submit_with_progress` / `cancel_with_progress` restaurent leur capture de secours.
     fn advance_to(&mut self, t_tdb_s: f64) -> Result<Vec<Contact>, WorldError> {
         check_advance(self.time_tdb_s, t_tdb_s)?;
+        self.moon_cut.retain(|c| c.t_tdb_s >= t_tdb_s);
         // L'instant de la région va avancer : la fenêtre glissante reprend (mémoire bornée sur une longue avance).
         self.propagator.retain_from(None);
         self.advance_inner(t_tdb_s)?;
@@ -694,6 +706,11 @@ where
         self.subs.as_ref().map_or(0, |s| s.live.len())
     }
 
+    fn set_moon_watch(&mut self, pairs: &[(usize, usize)]) {
+        self.moon_watch.clear();
+        self.moon_watch.extend_from_slice(pairs);
+    }
+
     fn has_live_subsystem(&self, system: usize) -> bool {
         self.subs
             .as_ref()
@@ -764,6 +781,12 @@ where
                 self.propagator.remove_particle(j).map_err(sim)?;
                 self.tidal_after_particle_removal(j);
                 self.locals.remove(i);
+                self.moon_cut
+                    .retain(|c| c.planet_local != i && c.moon_local != i);
+                for c in &mut self.moon_cut {
+                    c.planet_local -= usize::from(c.planet_local > i);
+                    c.moon_local -= usize::from(c.moon_local > i);
+                }
                 for l in &mut self.locals {
                     if let Local::TestMass(k) = l
                         && *k > j
@@ -866,6 +889,7 @@ where
             .downcast_ref::<NBodySnapshot<I>>()
             .ok_or_else(|| invalid("snapshot d'un autre propagateur que la région N-corps"))?;
         self.check_snapshot(snapshot)?;
+        self.moon_cut.clear();
         // Le champ d'abord (E3) : l'anneau et les tampons prennent la taille du snapshot, puis `restore` y remet les
         // états. `check_snapshot` a validé le champ : `set_field` ne peut pas échouer ici.
         // Le champ zonal est celui du snapshot, en mémoire comme décodé d'un fichier (codec version 2, lot 1g) : jamais un repli

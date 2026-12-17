@@ -449,6 +449,8 @@ pub const NOTICE_MOON_UNBOUND: &str = "ui-notice-moon-unbound";
 /// Arguments : moon, count, date.
 pub const NOTICE_MOON_COLLISION: &str = "ui-notice-moon-collision";
 pub const EVENT_KIND_DISSOLVE_SUBSYSTEM: &str = "ui-event-kind-dissolve-subsystem";
+/// Notification de lune libérée sans repli (lot 3h, D137).
+pub const EVENT_KIND_MOON_UNBOUND: &str = "ui-event-kind-moon-unbound";
 /// Arguments : planet, motif (déjà traduit).
 pub const JOURNAL_DISSOLVE: &str = "ui-journal-dissolve";
 /// Arguments : planet, moon, motif (déjà traduit).
@@ -774,6 +776,7 @@ pub const ALL: &[&str] = &[
     NOTICE_MOON_UNBOUND,
     NOTICE_MOON_COLLISION,
     EVENT_KIND_DISSOLVE_SUBSYSTEM,
+    EVENT_KIND_MOON_UNBOUND,
     JOURNAL_DISSOLVE,
     JOURNAL_DISSOLVE_MOON,
     DISSOLVE_MOTIF_UNBOUND,

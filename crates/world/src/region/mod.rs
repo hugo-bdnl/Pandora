@@ -61,6 +61,19 @@ pub enum Occurrence {
         /// Rang d'ORIGINE de la lune qui cause la rupture dans son système (1.. : l'ordre du jeu de données) ; 0 : aucune
         /// (intrusion). Le monde en fait l'objet nommé par la notification EF-45 (lot 1f).
         member_rank: usize,
+        /// Autres lunes libérées au même instant (D137), rangs d'ORIGINE (bit `r`, `1 <= r < 64`), par motif : une notification
+        /// chacune, journalisée avec la rupture.
+        others_unbound_ranks: u64,
+        others_hill_exit_ranks: u64,
+    },
+    /// Lune devenue non liée à sa planète SANS sous-système (D137, EF-45) : le critère de § 6 (`Unbound` ou `HillExit`) du couple
+    /// planète–lune du global (Lune terrestre, ancien membre d'un système dissous), faux au début du pas et vrai à sa fin. Une
+    /// observation : aucune trajectoire ne change. Indices LOCAUX.
+    MoonUnbound {
+        t_tdb_s: f64,
+        planet: usize,
+        moon: usize,
+        motif: pandora_sim::subsystem::BreakMotif,
     },
 }
 
@@ -69,7 +82,9 @@ impl Occurrence {
     pub fn t_tdb_s(&self) -> f64 {
         match self {
             Self::Contact(c) => c.t_tdb_s,
-            Self::TidalEntry { t_tdb_s, .. } | Self::HierarchyBreak { t_tdb_s, .. } => *t_tdb_s,
+            Self::TidalEntry { t_tdb_s, .. }
+            | Self::HierarchyBreak { t_tdb_s, .. }
+            | Self::MoonUnbound { t_tdb_s, .. } => *t_tdb_s,
         }
     }
 }
@@ -125,6 +140,17 @@ pub struct MassiveApplied {
     /// Systèmes repliés à `t_e` par l'événement (retrait de la planète ou de la dernière lune, EF-20, lot 1f), par rang croissant :
     /// le monde en journalise la dissolution à `t_e` (`dissolve-subsystem`, source d'EF-45).
     pub dissolved: Vec<SystemDissolution>,
+    /// Lunes du global devenues non liées à leur planète PAR l'événement (faux avant, vrai après ; D137, EF-45), indices LOCAUX
+    /// d'AVANT l'événement : le monde les journalise à `t_e` (notification), comme les dissolutions.
+    pub moons_unbound: Vec<MoonUnbound>,
+}
+
+/// Une lune du global devenue non liée à sa planète à l'instant d'un événement (voir [`MassiveApplied::moons_unbound`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MoonUnbound {
+    pub planet_local: usize,
+    pub moon_local: usize,
+    pub motif: pandora_sim::subsystem::BreakMotif,
 }
 
 /// Dissolution causée par un événement utilisateur (retrait de la planète ou de la dernière lune d'un système, EF-20).
@@ -314,6 +340,12 @@ pub trait RegionPropagator: Send {
     /// revue m1) : `process_dissolve` ne dissout que dans les régions qui le portent. `false` par défaut.
     fn has_live_subsystem(&self, _system: usize) -> bool {
         false
+    }
+    /// Couples (planète, lune) en indices LOCAUX que la région observe pour la notification « lune non liée » (D137, EF-45), hors
+    /// sous-système : le monde les règle avant chaque balayage et chaque événement massif (les indices locaux changent avec les
+    /// retraits). Observation seule : aucune trajectoire n'en dépend. Défaut : sans effet.
+    fn set_moon_watch(&mut self, pairs: &[(usize, usize)]) {
+        let _ = pairs;
     }
     fn hash_into(&self, h: &mut sha2::Sha256);
     /// Vue de lecture immuable de la région à son état présent (ADR-0028) : lisible sans le verrou du monde, depuis un

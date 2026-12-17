@@ -66,6 +66,8 @@ enum Advanced {
     Tidal(Vec<TidalCandidate>),
     /// Rupture de hiérarchie : le système se replie en un bloc à cet instant (ADR-0029 § 4) ; les régions y sont.
     Hierarchy(HierarchyCandidate),
+    /// Lunes du global devenues non liées à l'instant le plus précoce (D137) ; les régions y sont. Observation seule.
+    Moons(Vec<MoonCandidate>),
 }
 
 /// Survenue la plus précoce d'un balayage.
@@ -73,6 +75,7 @@ enum Earliest {
     Contact(Candidate),
     Tidal(Vec<TidalCandidate>),
     Hierarchy(HierarchyCandidate),
+    Moons(Vec<MoonCandidate>),
 }
 
 /// Une rupture de hiérarchie d'un sous-système de la région `rank` (lot 1d d'E1.2).
@@ -85,6 +88,29 @@ pub(crate) struct HierarchyCandidate {
     pub(crate) motif: pandora_sim::subsystem::BreakMotif,
     /// Lune en cause (EF-45) : celle qui n'est plus liée, ou la dernière retirée ; `None` : intrusion ou planète retirée.
     pub(crate) moon: Option<pandora_model::ObjectId>,
+    /// Autres lunes libérées au même instant (D137), rangs d'origine (bit `r`) par motif : une notification chacune.
+    pub(crate) others_unbound_ranks: u64,
+    pub(crate) others_hill_exit_ranks: u64,
+}
+
+/// Une lune du global devenue non liée à sa planète (D137, EF-45), sans sous-système : région, instant, planète, lune et motif.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct MoonCandidate {
+    pub(crate) rank: usize,
+    pub(crate) t_tdb_s: f64,
+    pub(crate) planet: ObjectId,
+    pub(crate) moon: ObjectId,
+    pub(crate) motif: pandora_sim::subsystem::BreakMotif,
+}
+
+/// Garde les franchissements de l'instant le plus précoce, triés `(rang, planète, lune)`.
+fn earliest_moons(mut entries: Vec<MoonCandidate>) -> Vec<MoonCandidate> {
+    let Some(t) = entries.iter().map(|e| e.t_tdb_s).min_by(f64::total_cmp) else {
+        return entries;
+    };
+    entries.retain(|e| e.t_tdb_s == t);
+    entries.sort_by_key(|e| (e.rank, e.planet, e.moon));
+    entries
 }
 
 /// Résultat d'un balayage de toutes les régions.
@@ -225,6 +251,7 @@ impl World {
                 }
                 Advanced::Tidal(entries) => self.record_tidal(&entries)?,
                 Advanced::Hierarchy(candidate) => self.record_hierarchy(&candidate)?,
+                Advanced::Moons(candidates) => self.record_moons(&candidates)?,
             }
         }
     }
@@ -268,6 +295,11 @@ impl World {
                     self.ensure_backup(backup);
                     self.advance_all_to(candidate.t_tdb_s)?;
                     return Ok(Advanced::Hierarchy(candidate));
+                }
+                Some(Earliest::Moons(candidates)) => {
+                    self.ensure_backup(backup);
+                    self.advance_all_to(candidates[0].t_tdb_s)?;
+                    return Ok(Advanced::Moons(candidates));
                 }
                 Some(Earliest::Contact(candidate)) => candidate,
             };
@@ -374,6 +406,7 @@ impl World {
                 examined_until_tdb_s: horizon_tdb_s,
             });
         };
+        self.set_moon_watches();
         let mut scans = Vec::with_capacity(self.engines.len());
         for engine in &mut self.engines {
             scans.push(engine.propagator.scan_occurrences(scan_tdb_s)?);
@@ -385,6 +418,7 @@ impl World {
         let mut best: Option<Candidate> = None;
         let mut tidal: Vec<TidalCandidate> = Vec::new();
         let mut breaks: Vec<HierarchyCandidate> = Vec::new();
+        let mut moons: Vec<MoonCandidate> = Vec::new();
         for (rank, scan) in scans.into_iter().enumerate() {
             for occurrence in scan.occurrences {
                 let t = occurrence.t_tdb_s();
@@ -415,13 +449,37 @@ impl World {
                         system,
                         motif,
                         member_rank,
+                        others_unbound_ranks,
+                        others_hill_exit_ranks,
                     } => breaks.push(HierarchyCandidate {
                         rank,
                         t_tdb_s,
                         system,
                         motif,
                         moon: self.moon_of_system(system, member_rank),
+                        others_unbound_ranks,
+                        others_hill_exit_ranks,
                     }),
+                    Occurrence::MoonUnbound {
+                        t_tdb_s,
+                        planet,
+                        moon,
+                        motif,
+                    } => {
+                        let locals = &self.engines[rank].locals;
+                        if let (Some(planet), Some(moon)) = (locals.get(planet), locals.get(moon)) {
+                            let candidate = MoonCandidate {
+                                rank,
+                                t_tdb_s,
+                                planet: *planet,
+                                moon: *moon,
+                                motif,
+                            };
+                            if !self.moon_journaled(&candidate) {
+                                moons.push(candidate);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -451,6 +509,20 @@ impl World {
                 Some(Earliest::Hierarchy(b))
             }
             (other, _) => other,
+        };
+        // Lunes du global devenues non liées (D137) : une observation, qui passe après tout ce qui change une trajectoire à
+        // instant égal et avant ce qui vient strictement après.
+        let moons = earliest_moons(moons);
+        let earliest_t = match &earliest {
+            Some(Earliest::Contact(c)) => Some(c.contact.t_tdb_s),
+            Some(Earliest::Tidal(t)) => t.first().map(|e| e.t_tdb_s),
+            Some(Earliest::Hierarchy(b)) => Some(b.t_tdb_s),
+            Some(Earliest::Moons(_)) | None => None,
+        };
+        let earliest = match (moons.first().map(|m| m.t_tdb_s), earliest_t) {
+            (Some(_), None) => Some(Earliest::Moons(moons)),
+            (Some(t), Some(other)) if t < other => Some(Earliest::Moons(moons)),
+            _ => earliest,
         };
         Ok(Scan {
             earliest,

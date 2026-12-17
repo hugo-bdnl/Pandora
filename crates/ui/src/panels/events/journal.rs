@@ -15,7 +15,10 @@ use pandora_model::{EventId, ObjectId};
 use serde_json::Value;
 
 use crate::command::UiCommand;
-use crate::event_index::{KIND_DISSOLVE, KIND_IMPACT, KIND_TIDAL_WARNING, tidal_pair};
+use crate::event_index::{
+    KIND_DISSOLVE, KIND_IMPACT, KIND_MOON_UNBOUND_NOTICE, KIND_TIDAL_WARNING, is_moon_notice,
+    tidal_pair,
+};
 use crate::format::translate_if_known;
 use crate::panels::event_form::kinds;
 use crate::ui::UiView;
@@ -275,7 +278,12 @@ fn build(view: &UiView<'_>, catalog: &Catalog) -> Vec<Entry> {
             number: index + 1,
             epoch_tdb_s: env.epoch_tdb_s,
             key: EventKey::from(env),
-            kind: env.kind.0.clone(),
+            // Une notification de lune libérée (lot 3h) ne replie aucun système : son propre libellé.
+            kind: if is_moon_notice(env) {
+                KIND_MOON_UNBOUND_NOTICE.to_owned()
+            } else {
+                env.kind.0.clone()
+            },
             object: subject.object,
             origin: env.origin,
             goto: subject.goto,

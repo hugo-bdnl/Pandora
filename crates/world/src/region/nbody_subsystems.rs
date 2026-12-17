@@ -62,6 +62,19 @@ pub struct BreakRecord {
     pub motif: BreakMotif,
     /// Rang d'origine de la lune en cause (0 : aucune, intrusion).
     pub member_rank: usize,
+    /// Autres lunes libérées au même instant, rangs d'origine (bit `r`) par motif (D137).
+    pub others_unbound_ranks: u64,
+    pub others_hill_exit_ranks: u64,
+}
+
+/// Masque des rangs d'origine (bit `r`, `r < 64`) d'un masque d'indices COURANTS de membres (bit `m`) : `ranks[m]` est le rang
+/// d'origine du membre courant `m`.
+fn original_ranks(ranks: &[usize], current: u64) -> u64 {
+    ranks
+        .iter()
+        .enumerate()
+        .filter(|(m, r)| *m < 64 && **r < 64 && current >> m & 1 == 1)
+        .fold(0, |mask, (_, r)| mask | 1 << r)
 }
 
 /// Un système encore en sous-système.
@@ -1049,6 +1062,8 @@ impl<I: Integrator> NBodyRegion<I> {
                     system: live.system,
                     motif: b.motif,
                     member_rank: live.ranks.get(b.member).copied().unwrap_or(0),
+                    others_unbound_ranks: original_ranks(&live.ranks, b.others.unbound),
+                    others_hill_exit_ranks: original_ranks(&live.ranks, b.others.hill_exit),
                 })
             })
             .collect()

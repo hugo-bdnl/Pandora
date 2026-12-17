@@ -218,6 +218,8 @@ impl<I: Integrator> NBodyRegion<I> {
         let plan = self.plan_massive(edits)?;
         // Étape 1.
         self.hard_sync(t_e_tdb_s, false)?;
+        // Franchissements constatés par la coupe (D137), indices locaux d'avant l'événement.
+        let cut_crossings = self.take_cut_crossings();
         // Étape 2.
         let before = self.massive.state();
         if before.t_tdb_s != t_e_tdb_s {
@@ -299,6 +301,28 @@ impl<I: Integrator> NBodyRegion<I> {
             t_tdb_s: t_e_tdb_s,
             bodies,
         };
+        // Lunes du global rendues non liées par l'événement (D137, EF-45) : critère faux avant, vrai après (indices locaux d'AVANT).
+        applied.moons_unbound = cut_crossings
+            .iter()
+            .map(|c| crate::region::MoonUnbound {
+                planet_local: c.planet_local,
+                moon_local: c.moon_local,
+                motif: c.motif,
+            })
+            .collect();
+        for m in self.moons_unbound_at_event(
+            (&before.bodies, primary_old),
+            (&after.bodies, primary_new),
+            &plan.remove_massive,
+        ) {
+            if !applied
+                .moons_unbound
+                .iter()
+                .any(|k| (k.planet_local, k.moon_local) == (m.planet_local, m.moon_local))
+            {
+                applied.moons_unbound.push(m);
+            }
+        }
         self.massive.set_zonal(zonal.clone()).map_err(super::sim)?;
         self.massive
             .set_dissolved(self.block_systems(&after.bodies)?)

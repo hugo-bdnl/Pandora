@@ -19,7 +19,8 @@ use crate::error::WorldError;
 use crate::event_status::EventStatus;
 use crate::region::{contact_props_of, invalid};
 use crate::world::{AdvanceReport, World};
-use crate::world_advance::TidalCandidate;
+use crate::world_advance::{MoonCandidate, TidalCandidate};
+use pandora_sim::subsystem::BreakMotif;
 
 /// Début de la bande des `seq` des événements de simulation (ADR-0023 point 4) : l'utilisateur passe d'abord à époque
 /// égale (le `seq` de l'utilisateur part de 0 et reste sous cette borne).
@@ -33,6 +34,9 @@ const TIDAL_KIND: &str = "tidal-warning";
 /// Type de l'événement de simulation d'une dissolution de sous-système (lot 1d d'E1.2, ADR-0029 § 4) : natif du monde, absent
 /// des registres de contenu (rapport, notification EF-45 et clés i18n : lot 1f).
 pub(crate) const DISSOLVE_KIND: &str = "dissolve-subsystem";
+/// Champ de charge utile d'un `dissolve-subsystem` qui ne dissout rien : la notification « lune non liée » d'une lune du global
+/// (Lune terrestre, lune libérée au même instant qu'une autre, ancien membre d'un système dissous ; D137).
+pub(crate) const NOTICE_FIELD: &str = "notice";
 /// Version du schéma de sa charge utile quand aucun registre n'est branché.
 const TIDAL_SCHEMA_VERSION_FALLBACK: u32 = 1;
 
@@ -275,7 +279,114 @@ impl World {
         self.log = self.log.with(envelope)?;
         self.next_event_id = id.0.saturating_add(1);
         self.next_simulation_seq = self.next_simulation_seq.saturating_add(1);
+        // Les autres lunes libérées au même instant (D137, EF-45) : une notification chacune, sans autre effet que la trace.
+        let others = [
+            (candidate.others_unbound_ranks, BreakMotif::Unbound),
+            (candidate.others_hill_exit_ranks, BreakMotif::HillExit),
+        ];
+        let mut notices: Vec<(usize, BreakMotif)> = others
+            .iter()
+            .flat_map(|(mask, motif)| {
+                (1..64)
+                    .filter(move |r| mask >> r & 1 == 1)
+                    .map(move |r| (r, *motif))
+            })
+            .collect();
+        notices.sort_unstable_by_key(|(rank, _)| *rank);
+        for (rank, motif) in notices {
+            if let Some(moon) = self.moon_of_system(candidate.system, rank) {
+                self.record_moon_notice(candidate.t_tdb_s, planet, moon, motif)?;
+            }
+        }
         Ok(())
+    }
+
+    /// Journalise « lune non liée » (D137, EF-45) : un événement `dissolve-subsystem` de simulation à `charge.notice = true`, qui
+    /// ne dissout rien (`process_dissolve` le constate seulement) : même type, même charge (`system` = planète, `member` = lune,
+    /// `motif`), donc la notification, son regroupement (D75) et le journal de l'interface sont ceux d'une lune d'un système
+    /// dissous. Aucune trajectoire ne change.
+    ///
+    /// # Errors
+    /// Refus du journal (identifiant en double : jamais, par construction).
+    pub(crate) fn record_moon_notice(
+        &mut self,
+        t_tdb_s: f64,
+        planet: ObjectId,
+        moon: ObjectId,
+        motif: BreakMotif,
+    ) -> Result<(), WorldError> {
+        let id = EventId(self.next_event_id);
+        let envelope = EventEnvelope {
+            id,
+            seq: SIMULATION_SEQ_BASE.saturating_add(self.next_simulation_seq),
+            epoch_tdb_s: t_tdb_s + 0.0,
+            kind: EventKind(DISSOLVE_KIND.to_owned()),
+            schema_version: 1,
+            origin: EventOrigin::Simulation,
+            payload: serde_json::json!({
+                "system": planet.0,
+                "motif": motif.label(),
+                "member": moon.0,
+                NOTICE_FIELD: true,
+            }),
+        };
+        self.log = self.log.with(envelope)?;
+        self.next_event_id = id.0.saturating_add(1);
+        self.next_simulation_seq = self.next_simulation_seq.saturating_add(1);
+        Ok(())
+    }
+
+    /// Journalise les franchissements `candidates` (même instant, triés), un par lune.
+    ///
+    /// # Errors
+    /// Refus du journal.
+    pub(crate) fn record_moons(&mut self, candidates: &[MoonCandidate]) -> Result<(), WorldError> {
+        for c in candidates {
+            self.record_moon_notice(c.t_tdb_s, c.planet, c.moon, c.motif)?;
+        }
+        Ok(())
+    }
+
+    /// Vrai si le journal porte déjà la notification de ce franchissement (même instant au bit près, même couple). Seul un
+    /// franchissement de l'instant du monde peut y être : le monde ne dépasse jamais un franchissement sans le journaliser,
+    /// et la région le rend tant que son instant n'a pas avancé (comme [`Self::tidal_journaled`]).
+    pub(crate) fn moon_journaled(&self, candidate: &MoonCandidate) -> bool {
+        if candidate.t_tdb_s != self.time_tdb_s {
+            return false;
+        }
+        let epoch_bits = (candidate.t_tdb_s + 0.0).to_bits();
+        self.log.iter().any(|e| {
+            let read = |field: &str| e.payload.get(field).and_then(serde_json::Value::as_u64);
+            e.epoch_tdb_s.to_bits() == epoch_bits
+                && e.origin == EventOrigin::Simulation
+                && e.kind.0 == DISSOLVE_KIND
+                && is_moon_notice(&e.payload)
+                && read("system") == Some(candidate.planet.0)
+                && read("member") == Some(candidate.moon.0)
+        })
+    }
+
+    /// Règle, pour chaque région, les couples (planète, lune) en indices locaux que sa région N-corps observe (D137) : ceux de
+    /// `SystemsContext::moon_pairs` dont les deux corps sont dans la région. Observation seule.
+    pub(crate) fn set_moon_watches(&mut self) {
+        let Some(systems) = self.systems.clone() else {
+            return;
+        };
+        let pairs = systems.moon_pairs();
+        for rank in 0..self.engines.len() {
+            let local = pairs
+                .iter()
+                .filter_map(
+                    |(planet, moon)| match (self.index.get(planet), self.index.get(moon)) {
+                        (Some(&(rp, lp)), Some(&(rm, lm))) if rp == rank && rm == rank => {
+                            Some((lp, lm))
+                        }
+                        _ => None,
+                    },
+                )
+                .collect::<Vec<_>>();
+            self.engines[rank].propagator.set_moon_watch(&local);
+        }
     }
 
     /// Retire du journal les événements de simulation de clé > curseur (`rewind_to`, `rebuild_from_snapshot` ; jamais
@@ -382,4 +493,12 @@ impl World {
         let role = self.categories.get(&object.category)?.dynamics_role();
         (role == DynamicsRole::TestMass).then(|| contact_props_of(object))
     }
+}
+
+/// Vrai si la charge d'un `dissolve-subsystem` est une notification sans dissolution (voir [`NOTICE_FIELD`]).
+pub(crate) fn is_moon_notice(payload: &serde_json::Value) -> bool {
+    payload
+        .get(NOTICE_FIELD)
+        .and_then(serde_json::Value::as_bool)
+        == Some(true)
 }

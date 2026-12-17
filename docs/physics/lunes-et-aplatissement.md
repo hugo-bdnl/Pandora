@@ -556,6 +556,24 @@ dire « la planète ne la retient plus » ; le motif est porté). Après dissolu
 sur les anciens membres (couple planète–lune), pour les notifications suivantes (regroupement D75). Réarmement quand le critère
 redevient faux.
 
+**Couples du global (D137, lot 3h).** La même règle vaut pour la Lune terrestre (couple Terre–Lune, jamais en sous-système) et
+pour toute lune d'un système dissous. Pour un couple, `r_B` est le barycentre du couple (pondéré par les GM) et `μ_S = μ_P + μ_i`,
+GM des deux corps du global : `μ_P'` (lunes repliées comprises, § 7) pour la planète d'un système dissous, GM de la Terre seule
+(399, [DE440]) pour la Lune, de sorte que `μ_S` = `GMB` de DE440. Écart à l'ancien `μ_S` d'un système dissous : 6,1 × 10⁻⁵ relatif
+sur `R_H` au plus (Europe ; Uranus ≤ 3,5 × 10⁻⁵ ; nul pour Saturne, Neptune et Pluton, qui n'ont qu'un membre). Pour un couple,
+`HillExit` n'est plus un seuil de bascule de schéma, seulement un seuil de notification : une orbite liée rétrograde peut rester
+stable au-delà de 0,5 `R_H` (≈ 0,7 `R_H`, Hamilton & Burns 1991, **NON VÉRIFIÉ**) ; le motif porté distingue les deux cas.
+Lune non perturbée : 0,233 à 0,275 `R_H` (Horizons DE441, 2026-2056, pas de 3 h, consulté le 2026-12-17 ; `R_H` avec les GM de
+[DE440]), énergie osculatrice ≈ `−μ/2a`, loin de 0 : aucune notification attendue (CA-147 (a)).
+
+Une notification est un franchissement : critère faux au début d'un pas naturel du global et vrai à sa fin (retard ≤ un pas
+global ; une sortie transitoire à l'intérieur d'un même pas n'est pas vue), ou faux avant et vrai après un événement massif à `t_e` ;
+un pas coupé par un événement, un contact ou une dissolution est examiné jusqu'à la coupe, pour qu'aucun franchissement ne se perde.
+Sans état sauvegardé : une lune déjà non liée à l'ouverture n'est signalée qu'à un nouveau franchissement, et une orbite liée dont
+l'apocentre dépasse 0,5 `R_H` franchit à chaque orbite (regroupement D75). Quand plusieurs lunes franchissent au même instant,
+chacune est notifiée. Planète retirée par l'utilisateur (EF-20) ou absorbée : pas de notification pour ses lunes du global, comme
+pour un système vivant (le motif `planet-removed` n'en donne pas ; le journal porte le retrait ou l'impact).
+
 **Marge « juste sous le seuil » d'EF-45 (1)** (pour CA-134). Une lune à la distance `r` portée à `k v_esc` (vitesse tangentielle,
 `v_esc = √(2(μ_P' + μ_i)/r)`) a pour apocentre `r k²/(1 − k²)` (pour `k > 1/√2` ; en deçà, `r` est l'apocentre). Constat : **Europe à `k` < 1 croise les orbites de Ganymède
 (dès `k` ≈ 0,78) et de Callisto (dès `k` ≈ 0,86)** ; les rencontres peuvent l'éjecter légitimement en 10 ans : le test « aucune notification sur 10 ans »

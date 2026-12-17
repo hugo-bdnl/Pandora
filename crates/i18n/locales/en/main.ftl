@@ -357,6 +357,7 @@ ui-what-codec = section format
 ui-notice-moon-unbound = Unbound moon: { $moon } is no longer held by { $planet } (count: { $count }, last on { $date } UTC)
 ui-notice-moon-collision = Moon collision: { $moon } (count: { $count }, last on { $date } UTC)
 ui-event-kind-dissolve-subsystem = Moon system folded
+ui-event-kind-moon-unbound = Moon set free
 ui-journal-dissolve = { $planet }: { $motif }
 ui-journal-dissolve-moon = { $planet }, { $moon }: { $motif }
 ui-dissolve-motif-unbound = moon no longer bound

@@ -357,6 +357,7 @@ ui-what-codec = format de section
 ui-notice-moon-unbound = Lune non liée : { $moon } n'est plus retenue par { $planet } (nombre : { $count }, dernière le { $date } UTC)
 ui-notice-moon-collision = Collision d'une lune : { $moon } (nombre : { $count }, dernière le { $date } UTC)
 ui-event-kind-dissolve-subsystem = Système de lunes replié
+ui-event-kind-moon-unbound = Lune libérée
 ui-journal-dissolve = { $planet } : { $motif }
 ui-journal-dissolve-moon = { $planet }, { $moon } : { $motif }
 ui-dissolve-motif-unbound = lune non liée
