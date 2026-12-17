@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-17 (lot 3 fusionné et poussé ; lot 3h fait, non poussé)_
+_Mis à jour : 2026-12-17 (lots 3 et 3h fusionnés et poussés)_
 
 ## Phase
 
@@ -27,7 +27,7 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 - **3** (fusionné et poussé le 2026-12-17) : 3a panneau, 3b notifications, 3c recherche et marqueurs, 3d fin de plage, 3e « non
   cartographié », 3g axes et rotation des corps (D136), 3f refus des fichiers d'avant les lunes et démo régénérée ; plus
   deux correctifs : atmosphère de la Terre aplatie, écran blanc près des lunes peu éclairées.
-- **3h** (D137, CA-147), sur `feat/e1.2-3h` (non poussée) : lune libérée aussi signalée pour la Lune terrestre, plusieurs
+- **3h** (D137, CA-147, fusionné et poussé) : lune libérée aussi signalée pour la Lune terrestre, plusieurs
   lunes au même instant et une lune d'un système dissous.
 
 ## En cours
@@ -36,9 +36,8 @@ Rien.
 
 ## Prochaines étapes
 
-1. Fusion du 3h dans `feat/e1.2-cadrage` (accord owner).
-2. Build de développement figé après la première image (utiliser `--release` d'ici là).
-3. **Lot 4** (recette).
+1. Build de développement figé après la première image (utiliser `--release` d'ici là).
+2. **Lot 4** (recette).
 
 ## En attente owner
 
