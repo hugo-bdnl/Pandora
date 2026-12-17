@@ -34,8 +34,9 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 - **4a** recette hors performance faite au commit `66062a7` (`measurements/4a/verdicts.md`) : 47 PASS, 3 FAIL
   (CA-160 durée des tests → D138 ; CA-98 relevé agents incomplet ; CA-161 test ignoré `j12` : course dans le test, corrigé).
-- **4a-bis** (`qa-engineer`) : tests en deux niveaux (D138), tests qui salissent l'arbre (`ca114c`), tests Python sans
-  `.cache`, remesure CA-160.
+- **4a-bis** fait (D138) : tests en deux niveaux, courant 2608 tests en 4 min 13 s, lent 44 tests en 16 min 17 s ;
+  `ca114c` n'écrit plus dans l'arbre ; tests Python verts sur un clone neuf.
+- **Suite** : 4b banc physique long, puis 4c performance (PC au repos), 4d captures (accord owner), 4e démo, 4f rapport.
 - Version jouable pour l'owner : `D:\Projects\Pandora-jeu\Pandora-0.1.0\pandora.exe` (dossier portable, hors dépôt) ; zip en pré-version GitHub `e1.2-preview-0.1.0`.
 
 ## Prochaines étapes

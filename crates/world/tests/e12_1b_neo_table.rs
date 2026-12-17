@@ -9,8 +9,11 @@
 //! - modèle : chemin de production de la scène à 26 corps (massif intégré en un bloc, 1PN solaire, `ProductModel`), en trois
 //!   variantes : `sans` (aucun terme zonal), `J2T` (J2 de la Terre seule, D113), `prod` (les 8 corps aplatis de la scène,
 //!   ce que le produit applique) ;
-//! - sortie : `measurements/e12-1b/ca114c-geocroiseurs.csv` (une ligne par objet) et `ca114c-geocroiseurs.md` (distribution et
-//!   pires objets). Le dossier est dédié : il ne touche ni `measurements/b0/` ni aucune campagne officielle.
+//! - sortie : `ca114c-geocroiseurs.csv` (une ligne par objet) et `ca114c-geocroiseurs.md` (distribution et pires objets), écrits
+//!   **hors des fichiers suivis** : dans le dossier de la variable d'environnement `PANDORA_CA114C_OUT_DIR` si elle est posée,
+//!   sinon dans `target/ca114c/` (non versionné). Les fichiers suivis `measurements/e12-1b/ca114c-geocroiseurs.{csv,md}` sont
+//!   la référence archivée (avec la lecture écrite à la main) : le test ne les touche jamais (D5 de la recette 4a). Pour mettre
+//!   la référence à jour, copier la sortie à la main et refaire la « Lecture ».
 //!
 //! Lancement (jeu complet requis, voir `docs` du lot) :
 //! `cargo nextest run -p pandora-world --locked --release --run-ignored only -E 'test(ca114c)'`.
@@ -78,6 +81,8 @@ struct Row {
 #[test]
 #[ignore = "jeu complet data/testmasses/full/ : voir l'en-tête du fichier"]
 fn ca114c_near_earth_objects_with_and_without_the_earth_j2() {
+    // Validé d'abord : une variable d'environnement invalide doit échouer avant les 30 s de calcul.
+    let out_dir = output_dir();
     let (root, ds) = real();
     let index = load_index_of(&root, &ds.sources, TestMassSet::Full).expect("index de full/");
     assert_eq!(
@@ -204,12 +209,71 @@ fn ca114c_near_earth_objects_with_and_without_the_earth_j2() {
             }
         })
         .collect();
-    write_outputs(&rows, selected.len(), skipped);
+    write_outputs(&out_dir, &rows, selected.len(), skipped);
 }
 
-fn write_outputs(rows: &[Row], n: usize, skipped: usize) {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../measurements/e12-1b");
+/// Racine du dépôt, sans `..` (`crates/world` moins deux niveaux).
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .expect("racine du dépôt")
+        .to_path_buf()
+}
+
+fn normalized(p: &Path) -> String {
+    p.to_string_lossy().replace('\\', "/").to_lowercase()
+}
+
+/// Valide `PANDORA_CA114C_OUT_DIR` : non vide, absolu, sans `..`, et s'il est dans le dépôt, sous `target/`. Un dossier suivi
+/// (`measurements/`, `crates/`...) est refusé : D5 de la recette 4a.
+fn checked_out_dir(value: &std::ffi::OsStr, root: &Path) -> Result<PathBuf, String> {
+    if value.is_empty() {
+        return Err(
+            "PANDORA_CA114C_OUT_DIR est vide : poser un chemin absolu ou retirer la variable"
+                .into(),
+        );
+    }
+    let dir = PathBuf::from(value);
+    if !dir.is_absolute() {
+        return Err(format!(
+            "PANDORA_CA114C_OUT_DIR doit être absolu : {}",
+            dir.display()
+        ));
+    }
+    if dir
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(format!(
+            "PANDORA_CA114C_OUT_DIR ne doit pas contenir `..` : {}",
+            dir.display()
+        ));
+    }
+    let (d, r) = (normalized(&dir), normalized(root));
+    let inside_repo = d == r || d.starts_with(&format!("{r}/"));
+    let under_target = d == format!("{r}/target") || d.starts_with(&format!("{r}/target/"));
+    if inside_repo && !under_target {
+        return Err(format!(
+            "PANDORA_CA114C_OUT_DIR est dans le dépôt hors de `target/` (fichiers suivis) : {}",
+            dir.display()
+        ));
+    }
+    Ok(dir)
+}
+
+/// Dossier de sortie : `PANDORA_CA114C_OUT_DIR` (validé), sinon `target/ca114c/` de la racine du dépôt. Jamais un dossier suivi.
+fn output_dir() -> PathBuf {
+    match std::env::var_os("PANDORA_CA114C_OUT_DIR") {
+        Some(v) => checked_out_dir(&v, &repo_root()).unwrap_or_else(|e| panic!("{e}")),
+        None => repo_root().join("target/ca114c"),
+    }
+}
+
+fn write_outputs(dir: &Path, rows: &[Row], n: usize, skipped: usize) {
+    let dir = dir.to_path_buf();
     std::fs::create_dir_all(&dir).expect("dossier de mesure");
+    println!("sortie : {}", dir.display());
     let mut csv = String::from(
         "designation,population,q_au,j2_effect_1y_m,j2_effect_10y_m,prod_effect_1y_m,prod_effect_10y_m,\
          no_j2_vs_horizons_1y_m,j2earth_vs_horizons_1y_m,prod_vs_horizons_1y_m,\
@@ -347,4 +411,32 @@ fn write_outputs(rows: &[Row], n: usize, skipped: usize) {
     }
     std::fs::write(dir.join("ca114c-geocroiseurs.md"), &md).expect("md");
     println!("{md}");
+}
+
+#[cfg(test)]
+mod out_dir_tests {
+    use super::*;
+    use std::ffi::OsStr;
+
+    #[test]
+    fn the_output_dir_is_never_a_tracked_folder() {
+        let root = repo_root();
+        let bad = |v: &OsStr| checked_out_dir(v, &root).is_err();
+        assert!(bad(OsStr::new("")), "vide");
+        assert!(bad(OsStr::new("relatif/dossier")), "relatif");
+        assert!(
+            bad(root.join("measurements/e12-1b").as_os_str()),
+            "dossier suivi"
+        );
+        assert!(bad(root.as_os_str()), "racine du dépôt");
+        assert!(bad(root.join("crates/world").as_os_str()), "crate");
+        assert!(bad(root.join("target/../measurements").as_os_str()), "`..`");
+        assert!(!bad(root.join("target/ca114c").as_os_str()), "sous target/");
+        let outside = if cfg!(windows) {
+            "C:\\Temp\\ca114c"
+        } else {
+            "/tmp/ca114c"
+        };
+        assert!(!bad(OsStr::new(outside)), "hors du dépôt");
+    }
 }

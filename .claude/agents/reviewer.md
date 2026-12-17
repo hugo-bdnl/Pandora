@@ -20,7 +20,7 @@ its own terms.
 ## Running tests
 
 Run only the crates the diff touches: `cargo nextest run -p <crate> [-p <crate>] --locked`, optionally
-with `-E 'test(<pattern>)'`. Never run the full workspace suite, the ignored tests or the load-sensitive
+with `-E 'test(<pattern>)'` (a slow-tier test needs `--ignore-default-filter`, D138). Never run the full workspace suite, the ignored tests or the load-sensitive
 tests (`i2_at_five_years`, `gpu_samples_`, `runner_final_state_is_bit_identical`) unless the brief asks:
 the orchestrator runs the full suite once before the commit.
 

@@ -67,8 +67,12 @@ two physics models to compare). Never let two agents edit the same file in paral
   - **Lot gate** (default): the changed crates and everything that depends on them,
     `cargo nextest run --workspace --locked --no-fail-fast -E 'rdeps(<crate>) | package(pandora-lab)'` (`pandora-lab`
     holds the static rules and `cargo deny`), clippy ×2, `cargo fmt --check`, and the Python tool tests if `tools/` changed.
+    It runs the current tier only (D138: the default filter in `.config/nextest.toml` excludes the slow tier).
   - **Full gate** (`cargo nextest run --workspace --locked --no-fail-fast`, clippy ×2, fmt): when the lot touches `sim`,
     `world`, `data/`, a `Cargo.toml` or `Cargo.lock`, and always before a merge into `main` or a stage closure.
+  - **Slow tier** (D138, owner 2026-12-17): before a merge into `main` and at every acceptance, also run
+    `cargo nextest run --workspace --locked --no-fail-fast --ignore-default-filter -E "not default()"`. A test over 60 s
+    or that must run alone joins the `default-filter` list, never `#[ignore]`.
   - No rerun after a change limited to docs or comments, or after a squash that leaves the tree identical.
 - Disk hygiene (owner, 2026-12-17; cargo never deletes stale artifacts, `target/` grew to 50 GB in a week). At each lot
   closure: measure `target/`; above 30 GB, run `cargo clean` before the next gate (the gate rebuilds anyway). Remove the
