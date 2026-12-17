@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-17 (lots 3 et 3h fusionnés et poussés ; build de développement réparé, non poussé)_
+_Mis à jour : 2026-12-17 (lots 3 et 3h fusionnés et poussés ; build de développement réparé)_
 
 ## Phase
 
@@ -36,8 +36,7 @@ Rien.
 
 ## Prochaines étapes
 
-1. Fusion de `fix/e1.2-debug-freeze` (build de développement figé : textures egui jamais vidées) dans `feat/e1.2-cadrage`.
-2. **Lot 4** (recette).
+1. **Lot 4** (recette).
 
 ## En attente owner
 
