@@ -128,6 +128,16 @@ pub struct UiPaint {
     pub pixels_per_point: f32,
 }
 
+impl UiPaint {
+    /// Retire les textures à créer, mettre à jour ou libérer : le rendu en devient propriétaire jusqu'à les avoir
+    /// appliquées. `TexturesDelta` vérifie à sa destruction (profil avec assertions de débogage) qu'elle est vide : une
+    /// `UiPaint` détruite avec ses deltas non repris panique, ce qui, dans la boucle d'événements, figeait l'image après
+    /// la première frame en profil `dev` (le profil `release` ne vérifie pas).
+    pub fn take_textures(&mut self) -> egui::TexturesDelta {
+        std::mem::take(&mut self.textures_delta)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrameTimings {
     /// Durées GPU par passe de la dernière frame dont les timestamps sont revenus (en retard de quelques frames).
@@ -152,6 +162,8 @@ pub struct Capture {
 pub struct Renderer {
     screen: Option<ScreenCapture>,
     egui: egui_wgpu::Renderer,
+    /// Textures egui reprises des `UiPaint` et pas encore appliquées (une frame sautée les garde pour la suivante).
+    pending_textures: egui::TexturesDelta,
     graph: FrameGraph,
     device: DeviceState,
     window: Arc<winit::window::Window>,
@@ -214,6 +226,7 @@ impl Renderer {
             window,
             graph,
             egui,
+            pending_textures: egui::TexturesDelta::default(),
             screen: None,
             capture_requested: false,
             capture_ready: false,
@@ -273,8 +286,14 @@ impl Renderer {
     pub fn render(
         &mut self,
         frame: &RenderFrame<'_>,
-        ui: Option<&UiPaint>,
+        mut ui: Option<&mut UiPaint>,
     ) -> Result<FrameTimings, RenderError> {
+        // Les textures de l'UI sont reprises tout de suite : quelle que soit la sortie (frame sautée, erreur), la
+        // `UiPaint` de l'appelant peut être détruite sans perdre une mise à jour de texture.
+        if let Some(paint) = ui.as_deref_mut() {
+            self.pending_textures.append(paint.take_textures());
+        }
+        let ui = ui.as_deref();
         // Acquisition tardive (D46) : la scène (cibles HDR et profondeur) est enregistrée AVANT l'acquisition de la
         // swapchain, dont l'attente se recouvre ainsi avec du travail CPU utile ; `tonemap` et l'UI sont enregistrés
         // après, puis tout est soumis en une fois (soumettre la scène avant l'acquisition est plus lent, voir
@@ -336,6 +355,7 @@ impl Renderer {
                 device,
                 graph,
                 egui,
+                pending_textures,
                 screen,
                 ..
             } = self;
@@ -346,7 +366,7 @@ impl Renderer {
             };
             graph.record_final(&device.gpu, &inputs, &view, target, scene, &mut |slot| {
                 if let Some(paint) = ui {
-                    record_ui(egui, slot, paint);
+                    record_ui(egui, pending_textures, slot, paint);
                 }
             })
         };
@@ -501,6 +521,8 @@ impl Drop for Renderer {
     /// borne ; une attente bornée garde la fin de run sous le contrôle du chien de garde de l'application).
     fn drop(&mut self) {
         stage::enter(Stage::Shutdown);
+        // Deltas jamais appliqués (dernière frame sautée) : abandon voulu, sans l'assertion de `TexturesDelta`.
+        self.pending_textures.clear();
         let _ = self.device.gpu.device.poll(wgpu::PollType::Wait {
             submission_index: None,
             timeout: Some(crate::device::GPU_WAIT_TIMEOUT),
@@ -510,11 +532,16 @@ impl Drop for Renderer {
 }
 
 /// Enregistre le rendu egui sur la swapchain (emplacement `ui` du graphe).
-fn record_ui(egui: &mut egui_wgpu::Renderer, slot: &mut UiSlot<'_>, paint: &UiPaint) {
+fn record_ui(
+    egui: &mut egui_wgpu::Renderer,
+    textures: &mut egui::TexturesDelta,
+    slot: &mut UiSlot<'_>,
+    paint: &UiPaint,
+) {
     // Tout le corps est de l'egui-wgpu (mise à jour de textures et de tampons, passe) : appels wgpu.
     let _wgpu = zone(Zone::Wgpu);
     let (device, queue) = (&slot.gpu.device, &slot.gpu.queue);
-    for (id, deltas) in &paint.textures_delta.set {
+    for (id, deltas) in &textures.set {
         for delta in deltas {
             egui.update_texture(device, queue, *id, delta);
         }
@@ -547,7 +574,8 @@ fn record_ui(egui: &mut egui_wgpu::Renderer, slot: &mut UiSlot<'_>, paint: &UiPa
             .forget_lifetime();
         egui.render(&mut pass, &paint.primitives, &screen);
     }
-    for id in &paint.textures_delta.free {
+    for id in &textures.free {
         egui.free_texture(id);
     }
+    textures.clear();
 }

@@ -3,7 +3,6 @@
 _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. Tenu à jour avec `STATUS.md`._
 
 ## Par lot à venir
-- **Avant lot 4** : build de développement du produit figé après la première image (aussi sur `e1.1`), build release sain ; cause non trouvée. `CLAUDE.md` documente `cargo run` sans `--release`.
 - Lot 3d : « Simulation en retard » ne signale un retard qu'à la borne de 2076 ; sous la borne, une physique qui ne suit pas la vitesse demandée n'est pas signalée (défaut antérieur : `clamped` n'a jamais mesuré un retard). À brancher sur un vrai écart publié / voulu, sans clignotement.
 - Lot 3d : le monde en retard à la borne est testé par fonction pure et par lecture d'image, pas par un hôte réellement débordé (40 s de test, abandonné).
 - Lot 3c : glisser commencé sur un libellé gardé par l'interface ; libellés en retard d'une image à la bascule réel / agrandi ; test M5 (rang des boutons) non rouge avec des ids de rang.

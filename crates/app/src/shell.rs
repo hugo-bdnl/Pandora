@@ -500,7 +500,7 @@ impl App {
         let frame_index = running.renderer.frames_rendered();
         phase_log::frame(frame_index);
         let skipped_before = running.renderer.frames_skipped();
-        let sf = running.source.next(
+        let mut sf = running.source.next(
             &DriverContext {
                 frame_index,
                 wall_s,
@@ -537,7 +537,7 @@ impl App {
         }
         let timings = running
             .renderer
-            .render(&render_frame, sf.ui.as_ref())
+            .render(&render_frame, sf.ui.as_mut())
             .map_err(|e| e.to_string())?;
         if running.renderer.frames_skipped() != skipped_before {
             running.pending_capture = capture;
