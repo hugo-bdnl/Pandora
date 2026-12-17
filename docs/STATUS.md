@@ -45,7 +45,7 @@ Rien.
 
 ## Suivis
 
-`docs/SUIVIS.md`, une ligne par point. Hors E1.2 : `target/` à nettoyer périodiquement ; 5 ans/s plafonné à 1,8 an/s par
+`docs/SUIVIS.md`, une ligne par point. Hors E1.2 : `target/` vidé au-delà de 30 Go en fin de lot (règle d'hygiène disque, owner 2026-12-17) ; 5 ans/s plafonné à 1,8 an/s par
 la physique ; test `u4_demo_plays_without_intervention` intermittent.
 
 ## Règles d'équipe
