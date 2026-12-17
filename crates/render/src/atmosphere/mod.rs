@@ -24,6 +24,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use bytemuck::{Pod, Zeroable};
+use glam::DVec3;
 use pandora_coords::UniversePos;
 
 use crate::device::GpuContext;
@@ -503,6 +504,10 @@ struct DrawUniform {
     center_scale: [f32; 4],
     /// xyz : direction du Soleil ; w : éclairement x pré-exposition.
     sun_dir_e: [f32; 4],
+    /// Ellipsoïde dessiné (lot 3x) : xyz = pôle du corps (repère vue) ; w = `a / c - 1` (0 : sphère).
+    ellipsoid: [f32; 4],
+    /// x : rapport de la sphère de la coquille au demi-axe équatorial dessiné (1 : sphère).
+    dilation: [f32; 4],
     /// Ombres (lot 2a) : Soleil et occultants relatifs au centre de la planète (m, repère vue), `ShadowSet`.
     shadow: ShadowSet,
 }
@@ -724,7 +729,29 @@ impl RenderPass for AtmospherePass {
                 continue;
             };
             let top_m = f64::from(def.top_radius_km) * 1000.0 * scale;
-            let Some(scissor) = sphere_footprint(center, top_m, tan_half, self.size_px) else {
+            // Corps aplati (lot 2c) : la coquille suit l'ellipsoïde dessiné par la dilatation affine qui le ramène à la sphère de
+            // la coquille (`dilate`, atmosphere.part.wgsl). Sa dilatation équatoriale `e` est le rapport du sol de la coquille au
+            // demi-axe équatorial dessiné ; la coquille aplatie est contenue dans la sphère de rayon `top_m / e` (le rapport
+            // polaire est plus grand), qui sert d'empreinte et de récepteur d'ombre. Sphère : identité exacte.
+            let (pole, stretch, dilation) = match body.shape {
+                Some(shape) => {
+                    let a_m = shape.drawn_equatorial_m(
+                        body.radius_m,
+                        displayed,
+                        f.radius_scale,
+                        center.length(),
+                    );
+                    let pole = (to_view * body.orientation).normalize() * DVec3::Y;
+                    let ground_m = f64::from(def.ground_radius_km) * 1000.0 * scale;
+                    (pole, 1.0 / shape.polar_ratio - 1.0, ground_m / a_m)
+                }
+                None => (DVec3::Y, 0.0, 1.0),
+            };
+            let bound_m = top_m / dilation;
+            if !(bound_m.is_finite() && stretch.is_finite()) {
+                continue;
+            }
+            let Some(scissor) = sphere_footprint(center, bound_m, tan_half, self.size_px) else {
                 continue;
             };
             if self.active == MAX_DRAWS {
@@ -744,7 +771,7 @@ impl RenderPass for AtmospherePass {
                     plan_built = true;
                 }
                 self.shadow_plan
-                    .set_for(&sources, index, to_view, Some(top_m))
+                    .set_for(&sources, index, to_view, Some(bound_m))
                     .0
             } else {
                 ShadowSet::EMPTY
@@ -765,6 +792,8 @@ impl RenderPass for AtmospherePass {
                     (photometry::sun_illuminance_lux(sun_distance) * photometry::HDR_PRE_EXPOSURE)
                         as f32,
                 ],
+                ellipsoid: [pole.x as f32, pole.y as f32, pole.z as f32, stretch as f32],
+                dilation: [dilation as f32, 0.0, 0.0, 0.0],
                 shadow,
             };
             if self.draws.len() <= self.active {
@@ -924,7 +953,7 @@ mod tests {
     #[test]
     fn the_uniform_mirrors_the_wgsl_struct() {
         assert_eq!(std::mem::size_of::<AtmosphereUniform>(), 96);
-        assert_eq!(std::mem::size_of::<DrawUniform>(), 32 + 240);
+        assert_eq!(std::mem::size_of::<DrawUniform>(), 32 + 32 + 240);
     }
 
     #[test]

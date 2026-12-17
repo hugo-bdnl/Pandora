@@ -26,6 +26,7 @@ use sha2::{Digest, Sha256};
 use crate::error::WorldError;
 use crate::event_status::{EventStatus, SkipReason};
 use crate::frame_state::FrameState;
+use crate::orientation::OrientationTable;
 use crate::publish_view::{LiveRead, PublishView, ReadPlan, Reading, ViewParts};
 use crate::region::nbody::default_step_params;
 use crate::region::{NBodyRegion, RegionPropagator, invalid};
@@ -159,6 +160,10 @@ pub struct World {
     /// Plan de lecture du magasin et de l'index (ADR-0028) : calculé à la demande, effacé par `invalidate_read_plan`.
     /// Hors des snapshots et du hachage.
     pub(crate) read_plan: Mutex<Option<Arc<ReadPlan>>>,
+    /// Éléments de rotation de chaque corps du jeu de données (lot 3g d'E1.2, D136) : lus par le plan de lecture pour publier
+    /// l'orientation à l'instant de l'image. Constantes sourcées, hors des snapshots, du hachage et des événements ; vide pour
+    /// un monde assemblé sans jeu de données (tous les corps en identité).
+    pub(crate) orientations: Arc<OrientationTable>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -305,6 +310,7 @@ impl World {
         )?;
         world.systems = systems_ctx;
         world.flat_planets = flat_planets;
+        world.set_orientations(Arc::new(OrientationTable::from_dataset(build.ds)?));
         world.test_mass_index = build.test_masses.clone();
         progress(1.0);
         Ok(world)
@@ -594,6 +600,7 @@ impl World {
             next_simulation_seq: 0,
             origin,
             read_plan: Mutex::new(None),
+            orientations: Arc::default(),
         };
         // Les masses-tests déjà au magasin (rayon, masse d'impact) : le propagateur détecte leurs contacts (C4).
         if sync_props {
@@ -726,10 +733,17 @@ impl World {
         plan
     }
 
+    /// Pose les éléments de rotation du jeu de données (construction et chargement) ; le plan de lecture les porte.
+    pub(crate) fn set_orientations(&mut self, orientations: Arc<OrientationTable>) {
+        self.orientations = orientations;
+        self.invalidate_read_plan();
+    }
+
     fn build_read_plan(&self) -> ReadPlan {
         ReadPlan::build(
             &self.store,
             &self.categories,
+            &self.orientations,
             &self.index,
             self.engines.iter().map(|e| e.locals.len()).collect(),
             |id| self.creations.contains_key(&id),

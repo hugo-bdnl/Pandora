@@ -16,7 +16,6 @@ ui-row-category = Category
 ui-row-region = Region
 ui-row-fidelity = Fidelity
 ui-row-mass = Mass
-ui-row-mass-system = System mass (moons included)
 ui-row-radius = Radius
 ui-row-speed = Heliocentric speed
 ui-row-distance-sun = Distance to the Sun
@@ -45,7 +44,10 @@ ui-detail-modified-original = Original value: { $value } ({ $origin }).
 ui-detail-estimated = Estimated with { $model }.
 ui-detail-speculative = Outside the domain of validity of { $model }: { $reason }.
 ui-detail-mass-from-gm = Converted from GM with G = { $g } m³ kg^-1 s^-2.
-ui-detail-system-gm = GM of the whole system: the mass includes the moons.
+ui-detail-mass-original-effective = The original value includes the moons { $moons }, not simulated separately; planet alone: { $mass }.
+ui-detail-mass-effective = The dynamics uses the effective mass { $mass }: the planet plus the moons { $moons }, folded into it and not simulated separately.
+ui-detail-input-value = { $name }: { $value }
+ui-input-planet-alone = planet alone
 provenance-reason-star-mass-out-of-range = the mass is outside 0.179 to 31 solar masses, so the relation is extrapolated
 
 # Fidélités, catégories et modèles
@@ -61,6 +63,7 @@ category-test-mass = Test mass
 ui-model-kepler-conic = Keplerian conic (analytic)
 ui-model-frozen-state = Frozen state
 ui-model-ias15-nbody = IAS15 N-body integration
+ui-model-planet-effective-gm = Effective planet mass (planet plus folded moons)
 ui-model-radius-constant-density = Radius at constant density
 ui-model-stellar-eker-2018 = Stellar mass-radius relation (Eker et al. 2018)
 
@@ -87,6 +90,8 @@ ui-time-rewind-hint = Go back in the saved history; your events are kept.
 ui-time-shown = { $date } UTC
 ui-time-clamped = Simulation running late
 ui-time-clamped-hint = The displayed time is capped: the simulation cannot keep up with the requested speed.
+ui-time-range-end = End of the ephemeris range
+ui-time-range-end-hint = The simulation is paused at the last available date. Go back or jump to an earlier date to resume.
 ui-time-confirm-jump = Confirm the jump
 ui-time-confirm-jump-hint = The jump restarts from the ephemerides and discards your changes.
 ui-warp-s = { $value } s/s
@@ -122,6 +127,12 @@ ui-view-exposure = Exposure
 ui-search-label = Search
 ui-search-hint = Body name…
 ui-search-no-result = No matching body.
+ui-marker-group = { $name } +{ $count }
+ui-marker-group-hint = { $count } bodies close together on screen: click to list them
+ui-row-map = Map
+ui-map-mapped = { $percent } % mapped
+ui-detail-map-coverage = Source: { $source }. Share of the surface covered by the map, weighted by area, read from the coverage mask of the texture; the rest is drawn neutral (unmapped).
+ui-unmapped-label = unmapped
 
 # Crédits (EF-34)
 ui-credits-button = Credits
@@ -341,3 +352,15 @@ ui-what-counters = counters
 ui-what-length = section length
 ui-what-digest = section checksum
 ui-what-codec = section format
+
+# Lunes : notifications regroupées et journal de la dissolution d'un système (lot 3b d'E1.2, EF-45)
+ui-notice-moon-unbound = Unbound moon: { $moon } is no longer held by { $planet } (count: { $count }, last on { $date } UTC)
+ui-notice-moon-collision = Moon collision: { $moon } (count: { $count }, last on { $date } UTC)
+ui-event-kind-dissolve-subsystem = Moon system folded
+ui-journal-dissolve = { $planet }: { $motif }
+ui-journal-dissolve-moon = { $planet }, { $moon }: { $motif }
+ui-dissolve-motif-unbound = moon no longer bound
+ui-dissolve-motif-hill-exit = moon beyond half the Hill radius (scheme change)
+ui-dissolve-motif-intrusion = massive body inside the Hill sphere (scheme change)
+ui-dissolve-motif-planet-removed = planet removed
+ui-dissolve-motif-last-moon-removed = last moon removed

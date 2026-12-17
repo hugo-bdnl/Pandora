@@ -9,6 +9,7 @@ const SAVE_KEYS: &[(&str, &[&str])] = &[
     ("save-signature", &[]),
     ("save-version-unsupported", &["version", "current"]),
     ("save-state-obsolete", &["version"]),
+    ("save-pre-moons", &["version"]),
     ("save-syntax", &["detail"]),
     ("save-invalid", &["detail"]),
     ("save-section", &["what"]),

@@ -13,7 +13,7 @@ use pandora_model::{ObjectId, Quantity, RenderHint};
 use pandora_render::markers as render_markers;
 use pandora_render::shape::BodyShape;
 use pandora_render::{BodyDraw, ENLARGED_RADIUS_SCALE, MarkerDraw, MaterialKey};
-use pandora_ui::ScaleMode;
+use pandora_ui::{MarkerAnchor, ScaleMode};
 use pandora_world::FrameState;
 
 /// Catégorie dont le premier objet éclaire la scène.
@@ -187,6 +187,35 @@ pub fn markers(
             position: s.position,
             label_px: None,
             selected: selected == Some(s.id),
+        })
+        .collect()
+}
+
+/// Marqueurs à libeller (lot 3c d'E1.2, CA-133) : ceux que le rendu dessine, soit les marqueurs EF-11 (`markers`) qui ne
+/// sont cachés par aucun disque (`is_occluded`, mêmes rayons affichés que la passe `markers`), dans la fenêtre, avec leur
+/// pixel. Une seule définition du « marqueur visible » pour le glyphe et pour son libellé.
+pub fn label_anchors(
+    camera: &CameraView,
+    viewport_px: [u32; 2],
+    radius_scale: f64,
+    sources: &[MarkerSource],
+    bodies: &[BodyDraw],
+) -> Vec<MarkerAnchor> {
+    sources
+        .iter()
+        .filter(|s| {
+            render_markers::needs_marker(
+                camera,
+                s.position,
+                s.radius_m * radius_scale,
+                viewport_px[1],
+            ) && !render_markers::is_occluded(camera, s.position, bodies, radius_scale)
+        })
+        .filter_map(|s| {
+            let px = render_markers::project_to_px(camera, s.position, viewport_px)?;
+            let inside = (0.0..viewport_px[0] as f32).contains(&px[0])
+                && (0.0..viewport_px[1] as f32).contains(&px[1]);
+            inside.then_some(MarkerAnchor { id: s.id, px })
         })
         .collect()
 }

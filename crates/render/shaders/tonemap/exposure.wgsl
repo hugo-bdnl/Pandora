@@ -4,7 +4,11 @@
 //    pixel sur quatre. La classe 0 regroupe le noir (luminance < 2^-8 cd/m²).
 // 2. `resolve` : luminance moyenne mesurée = moyenne géométrique des pixels plus clairs que `floor_lum`, en écartant les
 //    émetteurs (au-delà de 2^18 cd/m² : le Soleil). Si aucune surface éclairée notable n'est dans l'image (voir `MIN_COVERAGE`), l'appareil reste à sa sensibilité maximale (`floor_lum`) : les étoiles restent
-//    visibles sans que la mesure monte avec elles. Facteur d'affichage = gris moyen / (luminance mesurée x pré-exposition),
+//    visibles sans que la mesure monte avec elles. Le passage de l'un à l'autre est CONTINU : le poids `w` de la mesure
+//    (0 : sensibilité maximale, 1 : mesure) croît avec la COUVERTURE PONDÉRÉE de l'image, où chaque pixel pèse
+//    min(luminance / `LIT_LUM`, 1) : une grande surface faiblement éclairée (Miranda à 19,5 ua, 1 à 10 cd/m² sur tout l'écran)
+//    pèse autant en aire qu'une petite surface plus claire, alors qu'une étoile (quelques pixels) ne pèse presque rien.
+//    Facteur d'affichage = gris moyen / (luminance mesurée x pré-exposition),
 //    BORNÉ PAR LES HAUTES LUMIÈRES : le centile `1 - highlight_tail` des pixels mesurés (99e par défaut) ne doit pas dépasser
 //    la valeur d'affichage `highlight_display`. Sans cette borne, une grande surface sombre (les anneaux de Saturne devant
 //    un disque 20 fois plus lumineux) tire la moyenne vers le bas et brûle la surface principale. Puis x 2^compensation,
@@ -50,6 +54,21 @@ const EMITTER_LUM: f32 = 262144.0;
 // étoile (Sirius sur un pixel : ~2 cd/m²) n'en est pas une, un corps éclairé par le Soleil jusqu'à Pluton (~13 cd/m²) en est un.
 const MIN_COVERAGE: f32 = 0.0005;
 const LIT_LUM: f32 = 10.0;
+// Réglages d'appareil (choix de réalisation, pas des mesures) : le poids de la mesure passe de 0 à 1 (lissé, en log2 du
+// nombre d'échantillons pondérés) quand la couverture pondérée va de `ramp_start` à `ramp_end = MIN_COVERAGE x total`.
+// `ramp_start = max(ramp_end / COVERAGE_RAMP, MIN_SAMPLES)`, plafonné à `ramp_end / MIN_RAMP_RATIO` (la rampe garde au moins
+// une octave : dans une très petite fenêtre le plancher absolu cède, pour ne pas réintroduire de saut). À `ramp_end` et
+// au-delà (et dès que la règle d'origine, `lit >= MIN_COVERAGE`, est vraie) le poids vaut exactement 1 : l'exposition des
+// surfaces déjà mesurées est inchangée.
+// `MIN_SAMPLES` est un nombre ABSOLU d'échantillons (pas une fraction de l'image) : le Soleil ponctuel (gaussienne de 0,75 px de
+// `stars.wgsl`) a des ailes entre 10 et 2^18 cd/m² qui forment un anneau de taille fixe en pixels, mesuré à 12 à 14 échantillons
+// pondérés au plus (fenêtres de 640x480 à 3840x2160, distances de 1,99 à 0,3 px de diamètre, décalages sous-pixel, mode
+// agrandi). Une fraction de l'image seule le ferait franchir le bas de la rampe dans une petite fenêtre (ciel étoilé assombri).
+// 48 laisse un facteur 3,4 sur ce maximum (le Soleil plus quelques planètes ponctuelles d'un pixel y tiennent encore).
+// Hors Soleil, le ciel du vrai catalogue pèse au plus 1e-6 de l'image pondérée (< 2 échantillons à 1080p).
+const COVERAGE_RAMP: f32 = 16.0;
+const MIN_SAMPLES: f32 = 48.0;
+const MIN_RAMP_RATIO: f32 = 2.0;
 
 var<workgroup> local_hist: array<atomic<u32>, 128>;
 
@@ -100,20 +119,33 @@ fn resolve() {
     }
     var n = 0.0;
     var s = 0.0;
+    var weighted = 0.0;
     for (var i = dark_bin; i < BINS; i++) {
         let c = f32(counts[i]);
+        let centre = LOG_MIN + (f32(i) - 0.5) * STEP;
         n += c;
-        s += c * (LOG_MIN + (f32(i) - 0.5) * STEP);
+        s += c * centre;
+        weighted += c * min(exp2(centre) / LIT_LUM, 1.0);
     }
-    var avg = p.floor_lum;
-    var metered = false;
-    if (n > 0.0 && lit >= MIN_COVERAGE * f32(max(total, 1u))) {
-        avg = exp2(s / n);
-        metered = true;
+    // Poids de la mesure : 1 si la règle d'origine est vraie (exposition inchangée), sinon rampe continue sur la couverture
+    // pondérée (un pixel au-dessus de `LIT_LUM` y pèse 1, donc elle vaut au moins le décompte d'origine).
+    var w = 0.0;
+    if (n > 0.0) {
+        if (lit >= MIN_COVERAGE * f32(max(total, 1u))) {
+            w = 1.0;
+        } else {
+            let ramp_end = MIN_COVERAGE * f32(max(total, 1u));
+            let ramp_start = min(max(ramp_end / COVERAGE_RAMP, MIN_SAMPLES), ramp_end / MIN_RAMP_RATIO);
+            let t = clamp(log2(max(weighted, 1e-6) / ramp_start) / log2(ramp_end / ramp_start), 0.0, 1.0);
+            w = t * t * (3.0 - 2.0 * t);
+        }
     }
-    avg = clamp(avg, p.floor_lum, p.ceil_lum);
+    // Sensibilité maximale (aucune surface notable) ; la mesure, si elle pèse, s'y mélange en log2.
+    var avg = clamp(p.floor_lum, p.floor_lum, p.ceil_lum);
     var target_log = log2(p.middle_grey / (avg * p.pre_exposure));
-    if (metered) {
+    if (w > 0.0) {
+        let avg_metered = clamp(exp2(s / n), p.floor_lum, p.ceil_lum);
+        var metered_log = log2(p.middle_grey / (avg_metered * p.pre_exposure));
         // Centile des hautes lumières : on descend de la classe la plus claire jusqu'à avoir compté `highlight_tail` des
         // pixels mesurés ; la borne supérieure de cette classe est la luminance retenue (côté prudent).
         let allowed = p.highlight_tail * n;
@@ -127,7 +159,14 @@ fn resolve() {
             }
         }
         let highlight_lum = exp2(LOG_MIN + f32(top) * STEP);
-        target_log = min(target_log, log2(p.highlight_display / (highlight_lum * p.pre_exposure)));
+        metered_log = min(metered_log, log2(p.highlight_display / (highlight_lum * p.pre_exposure)));
+        if (w >= 1.0) {
+            avg = avg_metered;
+            target_log = metered_log;
+        } else {
+            avg = exp2(mix(log2(avg), log2(avg_metered), w));
+            target_log = mix(target_log, metered_log, w);
+        }
     }
     target_log += p.bias_ev;
     var current_log = target_log;

@@ -102,6 +102,8 @@ pub struct TimeModel {
     pub rewinds: Vec<RewindButton>,
     /// « simulation en retard » quand l'hôte borne l'instant présenté.
     pub clamped: Option<String>,
+    /// « fin de la plage des éphémérides » (CA-138) ; exclusif de `clamped`.
+    pub range_end: Option<String>,
     pub progress: Option<ProgressBar>,
 }
 
@@ -199,7 +201,8 @@ pub fn model(view: &UiView<'_>, catalog: &Catalog) -> TimeModel {
         warp_label: warp_label(view.warp_s_per_s, catalog),
         presets: presets(view.warp_s_per_s, catalog),
         rewinds: rewinds(view, catalog),
-        clamped: view.clamped.then(|| catalog.tr(ui::TIME_CLAMPED, &[])),
+        clamped: (view.clamped && !view.range_end).then(|| catalog.tr(ui::TIME_CLAMPED, &[])),
+        range_end: view.range_end.then(|| catalog.tr(ui::TIME_RANGE_END, &[])),
         progress: progress(view.replay_fraction, catalog),
     }
 }
@@ -222,6 +225,10 @@ fn show_speed_row(
         if let Some(label) = &model.clamped {
             ui.colored_label(egui::Color32::from_rgb(240, 190, 100), label)
                 .on_hover_text(catalog.tr(ui::TIME_CLAMPED_HINT, &[]));
+        }
+        if let Some(label) = &model.range_end {
+            ui.colored_label(egui::Color32::from_rgb(240, 190, 100), label)
+                .on_hover_text(catalog.tr(ui::TIME_RANGE_END_HINT, &[]));
         }
         if pause_button(ui, model).clicked() {
             out.push(model.pause_command.clone());

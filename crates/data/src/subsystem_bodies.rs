@@ -5,6 +5,10 @@
 //! pôle IAU 2015 complet de `pck00011.tpc` ; par système, lunes repliées (GM, `a_f`, `ΔJ_n` figés sur les états du
 //! 2026-01-01 00:00 TDB, condition `a_f <= 0,5 r_min`) et abandonnées ; blocs Terre, Mercure, Vénus (J2, `R_ref`, forme, pôle)
 //! et Lune (pôle). Chaque grandeur porte une source de la table et son origine.
+//!
+//! Lot 3g (D136) : `orientations` (Soleil, Cérès, Pallas, Vesta : pôle et `W` seuls, sans zonal ni forme) complète les 22 pôles
+//! déjà présents ; tout corps massif du produit a ainsi ses éléments de rotation. `systems[..].gm_included_moons` porte les lunes
+//! comprises dans le GM d'une planète sans être repliées ni simulées (Phobos et Déimos pour Mars).
 
 use pandora_model::{
     CategoryId, FileDigest, ObjectId, Provenance, Quantity, SourceId, SourceTable, StateVector,
@@ -118,6 +122,15 @@ struct RawFolded {
     delta_j4: Option<Valued>,
 }
 
+/// Lunes dont le GM est compris dans celui du système sans enregistrement `folded` ni corps simulé (Mars : 401 et 402).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawIncludedMoons {
+    horizons_ids: Vec<String>,
+    source: u32,
+    origin: String,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawSystemEntry {
@@ -135,6 +148,9 @@ struct RawSystemEntry {
     r_min_m: Option<Valued>,
     delta_j2: Option<Valued>,
     delta_j4: Option<Valued>,
+    /// Absent : aucune lune comprise sans être repliée.
+    #[serde(default)]
+    gm_included_moons: Option<RawIncludedMoons>,
 }
 
 #[derive(Deserialize)]
@@ -147,6 +163,15 @@ struct RawExtra {
     j4: Option<Valued>,
     c20_normalized: Option<Valued>,
     shape: Option<RawShape>,
+    pole: Pole,
+}
+
+/// Corps dont le fichier ne porte que le pôle et `W` (lot 3g) : Soleil, Cérès, Pallas, Vesta.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawOrientation {
+    horizons_id: String,
+    name: String,
     pole: Pole,
 }
 
@@ -174,6 +199,7 @@ struct RawBodies {
     mercury: RawExtra,
     venus: RawExtra,
     moon: RawExtra,
+    orientations: Vec<RawOrientation>,
     bodies: Vec<RawBodyEntry>,
 }
 
@@ -235,6 +261,9 @@ pub struct SystemRecord {
     /// `ΔJ2`, `ΔJ4` du système (somme des repliées retenues ; 0 si aucune).
     pub delta_j2: Option<Quantity>,
     pub delta_j4: Option<Quantity>,
+    /// Numéros Horizons des lunes comprises dans le GM de la planète sans être repliées ni simulées (Mars : 401, 402) ; vide
+    /// sinon. Source du GM : celle de `planet_effective_gm_m3_per_s2`.
+    pub gm_included_moon_horizons_ids: Vec<String>,
 }
 
 /// Planète d'E1.1 ou Lune dont E1.2 ajoute des données (Terre 399, Mercure 199, Vénus 299, Lune 301).
@@ -249,13 +278,48 @@ pub struct ExtraBody {
     pub pole: Pole,
 }
 
+/// Corps dont le fichier ne porte que l'orientation (Soleil `10`, Cérès `1;`, Pallas `2;`, Vesta `4;` : les `horizons_id` de
+/// `bodies.json`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct OrientationBody {
+    pub horizons_id: String,
+    pub name: String,
+    pub pole: Pole,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct SubsystemBodies {
     pub bodies: Vec<MoonBodyRecord>,
     pub systems: Vec<SystemRecord>,
     /// Terre, Mercure, Vénus, Lune, dans cet ordre.
     pub extras: Vec<ExtraBody>,
+    /// Soleil, Cérès, Pallas, Vesta : orientation seule (lot 3g).
+    pub orientations: Vec<OrientationBody>,
     pub digest: FileDigest,
+}
+
+impl SubsystemBodies {
+    /// Le pôle de chaque corps du fichier qui en porte un, par numéro Horizons de l'objet : les 18 corps de `bodies`, les
+    /// `extras` (Terre, Mercure, Vénus, Lune) et les `orientations`. Un seul pôle par corps (identifiants uniques à la charge).
+    pub fn poles(&self) -> Vec<(&str, &Pole)> {
+        let mut out: Vec<(&str, &Pole)> = Vec::with_capacity(26);
+        out.extend(
+            self.bodies
+                .iter()
+                .map(|b| (b.horizons_id.as_str(), &b.pole)),
+        );
+        out.extend(
+            self.extras
+                .iter()
+                .map(|e| (e.horizons_id.as_str(), &e.pole)),
+        );
+        out.extend(
+            self.orientations
+                .iter()
+                .map(|o| (o.horizons_id.as_str(), &o.pole)),
+        );
+        out
+    }
 }
 
 type Loaded<T> = Result<T, DataError>;
@@ -304,10 +368,16 @@ fn optional(
         .transpose()
 }
 
+/// Pôle complet : source de la table, termes dans la table d'angles, polynômes finis et `W` (`pm_deg_poly`) PRÉSENT et fini
+/// (lot 3g : le méridien origine oriente le rendu ; un `W` absent ou non fini ne doit pas passer pour l'identité).
 fn pole_ok(p: &Pole, sources: &SourceTable) -> bool {
+    sources.get(SourceId(p.source)).is_some() && pole_complete(p)
+}
+
+/// [`pole_ok`] sans la table de sources : origine non vide, termes dans la table d'angles, valeurs finies, `W` présent.
+fn pole_complete(p: &Pole) -> bool {
     let n = p.angles.len();
-    sources.get(SourceId(p.source)).is_some()
-        && !p.origin.is_empty()
+    !p.origin.is_empty()
         && p.alpha_sin_terms_deg
             .iter()
             .chain(&p.delta_cos_terms_deg)
@@ -317,6 +387,13 @@ fn pole_ok(p: &Pole, sources: &SourceTable) -> bool {
             .iter()
             .chain(&p.delta0_deg_poly)
             .all(|v| v.is_finite())
+        && p.angles.iter().all(|a| {
+            a.phase_deg.is_finite()
+                && a.rate_deg_per_cy.is_finite()
+                && a.accel_deg_per_cy2.is_finite()
+        })
+        && p.pm_deg_poly
+            .is_some_and(|w| w.iter().all(|v| v.is_finite()))
 }
 
 /// Ellipsoïde `(équatorial, polaire)` : refuse un rayon équatorial inférieur au polaire (aplatissement négatif).
@@ -524,6 +601,30 @@ fn system(
             "système {id} : constantes des repliées incomplètes"
         ));
     }
+    let included = match &s.gm_included_moons {
+        None => Vec::new(),
+        Some(m) => {
+            let distinct = m
+                .horizons_ids
+                .iter()
+                .enumerate()
+                .all(|(i, h)| !h.is_empty() && !m.horizons_ids[..i].contains(h));
+            let overlaps = m.horizons_ids.iter().any(|h| {
+                s.member_horizons_ids.contains(h) || s.folded.iter().any(|f| &f.horizons_id == h)
+            });
+            if m.horizons_ids.is_empty()
+                || !distinct
+                || overlaps
+                || m.origin.trim().is_empty()
+                || sources.get(SourceId(m.source)).is_none()
+            {
+                return schema(format!(
+                    "système {id} : lunes comprises dans le GM vides, en double, déjà membres ou repliées, ou sans source"
+                ));
+            }
+            m.horizons_ids.clone()
+        }
+    };
     let omitted = s
         .omitted
         .iter()
@@ -545,6 +646,7 @@ fn system(
         name: s.name.clone(),
         planet_horizons_id: s.planet_horizons_id.clone(),
         member_horizons_ids: s.member_horizons_ids.clone(),
+        gm_included_moon_horizons_ids: included,
         folded: folded_records,
         omitted_gm: omitted,
         planet_effective_gm_m3_per_s2: quantity(
@@ -577,6 +679,42 @@ fn system(
             sources,
         )?,
     })
+}
+
+/// Les pôles (numéro Horizons de l'objet, éléments de rotation complets) d'un `subsystems.json` en mémoire, dans l'ordre de
+/// [`SubsystemBodies::poles`] : sans table de sources ni empreinte. Pour les outils qui embarquent le fichier (scène de mesure du
+/// lab) ; le produit passe par [`load_subsystem_bodies`].
+///
+/// # Errors
+/// JSON invalide, format ou version inattendus, pôle incomplet (`W` absent ou non fini, terme sans angle).
+pub fn poles_from_json(bytes: &[u8]) -> Loaded<Vec<(String, Pole)>> {
+    let file: RawBodies = parse_json(SUBSYSTEM_BODIES_PATH, bytes)?;
+    if file.format != FORMAT || file.version != VERSION {
+        return schema("format ou version inattendus");
+    }
+    let mut out: Vec<(String, Pole)> = Vec::new();
+    let all = file
+        .bodies
+        .into_iter()
+        .map(|b| (b.horizons_id, b.pole))
+        .chain([file.earth, file.mercury, file.venus, file.moon].map(|e| (e.horizons_id, e.pole)))
+        .chain(
+            file.orientations
+                .into_iter()
+                .map(|o| (o.horizons_id, o.pole)),
+        );
+    for (horizons_id, pole) in all {
+        if horizons_id.is_empty()
+            || !pole_complete(&pole)
+            || out.iter().any(|(h, _)| *h == horizons_id)
+        {
+            return schema(format!(
+                "pôle de « {horizons_id} » : identifiant vide ou en double, ou éléments incomplets"
+            ));
+        }
+        out.push((horizons_id, pole));
+    }
+    Ok(out)
 }
 
 /// Charge `data/bodies/subsystems.json` : format, version, identifiants uniques (< `FIRST_TESTMASS_OBJECT_ID`), GM et
@@ -627,10 +765,34 @@ pub fn load_subsystem_bodies(root: &DataRoot, sources: &SourceTable) -> Loaded<S
         extra(file.venus, "299", sources)?,
         extra(file.moon, "301", sources)?,
     ];
+    let mut orientations: Vec<OrientationBody> = Vec::with_capacity(file.orientations.len());
+    for o in file.orientations {
+        let known = |h: &str| {
+            bodies.iter().any(|b| b.horizons_id == h)
+                || extras.iter().any(|e| e.horizons_id == h)
+                || orientations.iter().any(|p| p.horizons_id == h)
+        };
+        if o.horizons_id.is_empty()
+            || o.name.is_empty()
+            || known(&o.horizons_id)
+            || !pole_ok(&o.pole, sources)
+        {
+            return schema(format!(
+                "orientation « {} » ({}) : identifiant vide ou en double, ou pôle invalide",
+                o.name, o.horizons_id
+            ));
+        }
+        orientations.push(OrientationBody {
+            horizons_id: o.horizons_id,
+            name: o.name,
+            pole: o.pole,
+        });
+    }
     Ok(SubsystemBodies {
         bodies,
         systems,
         extras,
+        orientations,
         digest,
     })
 }
@@ -650,7 +812,7 @@ mod tests {
 
     fn pole() -> Value {
         json!({"alpha0_deg_poly":[1.0,0.0,0.0],"delta0_deg_poly":[2.0,0.0,0.0],"angles":[],"alpha_sin_terms_deg":[],
-            "delta_cos_terms_deg":[],"pm_deg_poly":null,"pm_sin_terms_deg":[],"source":1,"origin":"o"})
+            "delta_cos_terms_deg":[],"pm_deg_poly":[3.0,4.0,0.0],"pm_sin_terms_deg":[],"source":1,"origin":"o"})
     }
 
     fn body_entry(id: u64, name: &str, hid: &str, gm: f64) -> Value {
@@ -674,6 +836,7 @@ mod tests {
                 "planet_effective_gm_m3_per_s2":q(1.0e17 + 1.0e8),"system_gm_m3_per_s2":q(1.0e17 + 1.0e8 + 5.0e12),
                 "folded_epoch_jd_tdb":2461041.5,"r_min_m":q(4.2e8),"delta_j2":q(4.2e-9),"delta_j4":q(-2.0e-8)}],
             "earth":extra_entry("399"),"mercury":extra_entry("199"),"venus":extra_entry("299"),"moon":extra_entry("301"),
+            "orientations":[{"horizons_id":"10","name":"Sun","pole":pole()}],
             "bodies":[body_entry(6,"Jupiter","599",1.0e17),body_entry(14,"Io","501",5.0e12)]})
     }
 
@@ -759,5 +922,108 @@ mod tests {
         d["bodies"][0]["gm_m3_per_s2"]["source"] = json!(9);
         let r = load("sb-src", &d);
         assert!(matches!(r, Err(DataError::MissingSource { .. })), "{r:?}");
+    }
+
+    #[test]
+    fn a_pole_needs_a_present_and_finite_prime_meridian() {
+        // Lot 3g : `W` oriente le rendu ; `null`, valeur non finie ou terme sans angle : fichier refusé, jamais l'identité.
+        for (name, edit) in [
+            ("sb-w-null", Value::Null),
+            ("sb-w-nan", json!([f64::MAX * 2.0, 0.0, 0.0])),
+        ] {
+            let mut d = valid();
+            d["bodies"][0]["pole"]["pm_deg_poly"] = edit.clone();
+            refused(name, &d);
+            let mut d = valid();
+            d["earth"]["pole"]["pm_deg_poly"] = edit.clone();
+            refused(&format!("{name}-extra"), &d);
+            let mut d = valid();
+            d["orientations"][0]["pole"]["pm_deg_poly"] = edit;
+            refused(&format!("{name}-orientation"), &d);
+        }
+        let mut d = valid();
+        d["bodies"][0]["pole"]["pm_sin_terms_deg"] = json!([[0, 0.1]]);
+        refused("sb-w-term", &d);
+    }
+
+    #[test]
+    fn orientation_only_bodies_load_and_are_listed_with_every_other_pole() {
+        let l = load("sb-orient", &valid()).unwrap();
+        assert_eq!(l.orientations.len(), 1);
+        assert_eq!(l.orientations[0].horizons_id, "10");
+        assert_eq!(l.orientations[0].pole.pm_deg_poly, Some([3.0, 4.0, 0.0]));
+        let ids: Vec<&str> = l.poles().iter().map(|(h, _)| *h).collect();
+        assert_eq!(ids, ["599", "501", "399", "199", "299", "301", "10"]);
+        let mut d = valid();
+        d["orientations"][0]["horizons_id"] = json!("501");
+        refused("sb-orient-dup", &d);
+        let mut d = valid();
+        d["orientations"] = json!([d["orientations"][0].clone(), d["orientations"][0].clone()]);
+        refused("sb-orient-dup2", &d);
+        let mut d = valid();
+        d["orientations"][0]["pole"]["source"] = json!(9);
+        refused("sb-orient-src", &d);
+        let mut d = valid();
+        d.as_object_mut().unwrap().remove("orientations");
+        refused("sb-orient-missing", &d);
+    }
+
+    #[test]
+    fn the_moons_included_in_a_planet_gm_are_data_and_are_checked() {
+        let mut d = valid();
+        assert!(
+            load("sb-inc-none", &d).unwrap().systems[0]
+                .gm_included_moon_horizons_ids
+                .is_empty()
+        );
+        d["systems"][0]["gm_included_moons"] =
+            json!({"horizons_ids": ["401", "402"], "source": 1, "origin": "o"});
+        let l = load("sb-inc", &d).unwrap();
+        assert_eq!(l.systems[0].gm_included_moon_horizons_ids, ["401", "402"]);
+        for (name, edit) in [
+            (
+                "sb-inc-empty",
+                json!({"horizons_ids": [], "source": 1, "origin": "o"}),
+            ),
+            (
+                "sb-inc-dup",
+                json!({"horizons_ids": ["401", "401"], "source": 1, "origin": "o"}),
+            ),
+            (
+                "sb-inc-member",
+                json!({"horizons_ids": ["501"], "source": 1, "origin": "o"}),
+            ),
+            (
+                "sb-inc-folded",
+                json!({"horizons_ids": ["505"], "source": 1, "origin": "o"}),
+            ),
+            (
+                "sb-inc-origin",
+                json!({"horizons_ids": ["401"], "source": 1, "origin": " "}),
+            ),
+            (
+                "sb-inc-source",
+                json!({"horizons_ids": ["401"], "source": 9, "origin": "o"}),
+            ),
+        ] {
+            let mut d = valid();
+            d["systems"][0]["gm_included_moons"] = edit;
+            refused(name, &d);
+        }
+    }
+
+    #[test]
+    fn poles_from_json_lists_every_pole_without_a_source_table() {
+        let text = serde_json::to_string(&valid()).unwrap();
+        let poles = poles_from_json(text.as_bytes()).unwrap();
+        let ids: Vec<&str> = poles.iter().map(|(h, _)| h.as_str()).collect();
+        assert_eq!(ids, ["599", "501", "399", "199", "299", "301", "10"]);
+        let mut d = valid();
+        d["orientations"][0]["pole"]["pm_deg_poly"] = Value::Null;
+        let text = serde_json::to_string(&d).unwrap();
+        assert!(poles_from_json(text.as_bytes()).is_err());
+        let mut d = valid();
+        d["version"] = json!(2);
+        assert!(poles_from_json(serde_json::to_string(&d).unwrap().as_bytes()).is_err());
     }
 }

@@ -97,7 +97,6 @@ fn load_sample(file: &pandora_scenario::save::SaveFile) -> World {
 }
 
 #[test]
-#[ignore = "lot 3f : démo à régénérer"]
 fn k1_game_demo_is_deterministic() {
     let (a, b) = (Temp::new("k1a.pandora-save"), Temp::new("k1b.pandora-save"));
     ok(&demo_cmd(&a.0, "2", &[]));
@@ -114,7 +113,6 @@ fn k1_game_demo_is_deterministic() {
 }
 
 #[test]
-#[ignore = "lot 3f : démo à régénérer"]
 fn k2_the_demo_game_reloads_and_accepts_the_aimed_shot() {
     let out = Temp::new("k2.pandora-save");
     let report = ok(&demo_cmd(&out.0, "2", &[]));
@@ -158,7 +156,6 @@ fn k2_the_demo_game_reloads_and_accepts_the_aimed_shot() {
 }
 
 #[test]
-#[ignore = "lot 3f : démo à régénérer"]
 fn k3_the_game_is_stopped_at_the_date_before_the_impact() {
     let out = Temp::new("k3.pandora-save");
     ok(&demo_cmd(&out.0, "2", &[]));

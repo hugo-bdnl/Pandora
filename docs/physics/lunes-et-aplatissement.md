@@ -186,7 +186,8 @@ Neptune ≤ 2,2 × 10⁻⁷ rad par jour (termes en `N`), Mars ~5 × 10⁻⁸, S
 5 × 10⁻¹⁴ m s⁻² au plus sur Triton (J2 de Neptune 1,4 × 10⁻⁶ m s⁻², `h` = 0,16 j, pas moyen B0), sous `a_lim` ; c'est un retard
 moyen de `h/2` sur une précession de plusieurs siècles, sans effet orbital mesurable.
 (Version antérieure : « moins de 10⁻⁹ rad par jour », faux pour la Terre et Neptune.) Transcendantes par `det_math` (D3). **Pôle cinématique** (m8) : aucun événement ne le modifie. Mars : les
-termes à longue période sont **obligatoires** (sans eux, pôle faux de 1,5°).
+termes à longue période sont **obligatoires** (sans eux, pôle faux de 1,5°). Le rendu utilise ce même pôle, plus la rotation propre W :
+[orientation-corps.md](orientation-corps.md) (D136).
 
 ## 4. Conditions initiales (EF-02 (2), R27)
 

@@ -47,6 +47,14 @@ pub enum RawInput {
     FocusLost,
 }
 
+/// L'événement reste-t-il à l'interface ? `consumed` : egui l'a consommé ; `over_label` : le pointeur est sur un libellé de
+/// marqueur (rien au-dessus). La molette traverse un libellé, qui ne sait pas la lire : elle zoome comme dans le vide. Appui
+/// et glissé restent à l'interface (le libellé est cliquable) ; sous un panneau, `over_label` est faux.
+pub fn ui_keeps(raw: &RawInput, consumed: bool, over_label: bool) -> bool {
+    let wheel = matches!(raw, RawInput::WheelLines(_) | RawInput::WheelPixels(_));
+    consumed && !(wheel && over_label)
+}
+
 /// Table des touches par position physique (`KeyW` = Z en AZERTY), Q2.
 pub fn nav_key(code: KeyCode) -> Option<NavKey> {
     match code {
@@ -486,5 +494,38 @@ mod tests {
             .apply(RawInput::CursorMoved([15.0, 10.0]), false)
             .take_frame(VIEWPORT);
         assert_eq!(third.drag_px, [5.0, 0.0]);
+    }
+}
+
+#[cfg(test)]
+mod ui_keeps_tests {
+    use super::*;
+
+    #[test]
+    fn the_wheel_crosses_a_marker_label_but_not_a_panel_and_the_buttons_stay_with_the_label() {
+        let wheel = RawInput::WheelLines(1.0);
+        let press = RawInput::Button {
+            button: Button::Left,
+            pressed: true,
+        };
+        assert!(
+            !ui_keeps(&wheel, true, true),
+            "molette sur un libellé : à la navigation"
+        );
+        assert!(
+            ui_keeps(&wheel, true, false),
+            "molette sur un panneau : à l'interface"
+        );
+        assert!(
+            ui_keeps(&press, true, true),
+            "appui sur un libellé : à l'interface"
+        );
+        assert!(
+            !ui_keeps(&wheel, false, false),
+            "non consommé : à la navigation"
+        );
+        // Et l'accumulateur applique bien la molette quand elle n'est plus consommée.
+        let scrolled = InputAccumulator::new().apply(wheel, ui_keeps(&wheel, true, true));
+        assert!(scrolled.take_frame([1920, 1080]).0.scroll > 0.0);
     }
 }

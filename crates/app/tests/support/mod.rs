@@ -30,6 +30,9 @@ pub struct Fixture {
     pub root: DataRoot,
     pub data: Arc<DataSet>,
     pub registries: Arc<Registries>,
+    pub planet_masses: pandora_ui::PlanetMasses,
+    pub map_coverages: pandora_ui::MapCoverages,
+    pub moon_names: pandora_ui::MoonNames,
 }
 
 impl Fixture {
@@ -40,6 +43,9 @@ impl Fixture {
         let registries = Arc::new(builtin().expect("registres"));
         Self {
             root,
+            planet_masses: pandora_ui::planet_masses(&data),
+            map_coverages: pandora_ui::MapCoverages::new(),
+            moon_names: pandora_ui::moon_names(&data),
             data,
             registries,
         }
@@ -47,6 +53,11 @@ impl Fixture {
 
     /// Monde du produit (`ProductSource::new`) : 14 corps, et l'échantillon (ou le jeu) de masses-tests si demandé.
     pub fn world(&self, with_test_masses: bool) -> World {
+        self.world_at(with_test_masses, T0_TDB_S)
+    }
+
+    /// Comme [`Self::world`], départ à `t0_tdb_s`.
+    pub fn world_at(&self, with_test_masses: bool, t0_tdb_s: f64) -> World {
         let test_masses = with_test_masses.then(|| {
             Arc::new(
                 pandora_data::testmasses::load_index(&self.root, &self.data.sources)
@@ -63,14 +74,36 @@ impl Fixture {
                 threads: std::thread::available_parallelism().map_or(1, usize::from),
             },
         };
-        World::new_solar(Arc::clone(&self.registries), &build, T0_TDB_S, &mut |_| {})
+        World::new_solar(Arc::clone(&self.registries), &build, t0_tdb_s, &mut |_| {})
             .expect("monde")
+    }
+
+    /// Image publiée par `world` à `t_tdb_s` (comme `ProductSource` la lit de l'hôte) : 26 objets pour le monde du produit.
+    pub fn frame_of(&self, world: &World, t_tdb_s: f64) -> pandora_world::FrameState {
+        let mut frame = pandora_world::FrameState {
+            t_tdb_s,
+            objects: Vec::new(),
+            test_mass_positions: Vec::new(),
+            fidelity_by_region: Vec::new(),
+        };
+        world.publish(t_tdb_s, &mut frame).expect("image du monde");
+        frame
     }
 
     /// Hôte réel sur un monde neuf (le fil de simulation tourne).
     pub fn host(&self, with_test_masses: bool) -> HostHandle {
         spawn(
             self.world(with_test_masses),
+            self.root.clone(),
+            Arc::clone(&self.data),
+        )
+        .expect("hôte")
+    }
+
+    /// Hôte réel sur un monde neuf commençant à `t0_tdb_s`.
+    pub fn host_at(&self, t0_tdb_s: f64) -> HostHandle {
+        spawn(
+            self.world_at(false, t0_tdb_s),
             self.root.clone(),
             Arc::clone(&self.data),
         )
@@ -143,10 +176,13 @@ impl<'a> Scene<'a> {
             credits_markdown: "",
             earliest_tdb_s: T0_TDB_S,
             clamped: false,
+            range_end: false,
             replay_fraction: None,
             selected_state_exact: true,
             utc_of,
             g_m3_per_kg_s2: GRAVITATIONAL_CONSTANT_M3_PER_KG_S2,
+            planet_masses: &self.fixture.planet_masses,
+            moon_names: &self.fixture.moon_names,
             event_log: &self.events.log,
             event_statuses: &self.events.statuses,
             event_limits: &self.events.limits,
@@ -154,6 +190,9 @@ impl<'a> Scene<'a> {
             tdb_of_text,
             file: pandora_ui::FileView::default(),
             camera_arrived: None,
+            marker_anchors: &[],
+            map_coverages: &self.fixture.map_coverages,
+            unmapped_anchors: &[],
         }
     }
 }

@@ -804,6 +804,17 @@ impl Worker {
         let target_tdb_s = (wanted_tdb_s + lead_tdb_s).min(RANGE_MAX_TDB_S);
         let shared = Arc::clone(&self.shared);
         let mut world = lock(&shared.world);
+        // CA-138 : horloge en marche, instant voulu à la borne ET monde arrivé à la borne : l'horloge est reposée sur la borne
+        // et mise en pause, sur CE fil (aucune commande, donc jamais d'empilement avec un retour arrière ou un chargement).
+        // Un monde en retard ou figé (`halted`, sortie plus haut) n'y arrive pas : la pause ne se déclenche jamais trop tôt.
+        if !self.clock.is_paused() && reached_range_end(wanted_tdb_s, world.time_tdb_s()) {
+            let wall_s = self.wall_s();
+            self.set_clock(
+                self.clock
+                    .paused(wall_s, true)
+                    .jumped_to(wall_s, RANGE_MAX_TDB_S),
+            );
+        }
         if world.time_tdb_s() >= target_tdb_s {
             return false;
         }
@@ -1035,9 +1046,21 @@ impl Worker {
     }
 }
 
+/// CA-138 : l'instant voulu ET le monde sont à la borne de la plage ; un monde en retard (voulu 2076, monde 2060) n'y est pas.
+fn reached_range_end(wanted_tdb_s: f64, world_tdb_s: f64) -> bool {
+    wanted_tdb_s >= RANGE_MAX_TDB_S && world_tdb_s >= RANGE_MAX_TDB_S
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ca138_a_late_world_has_not_reached_the_end_of_the_range() {
+        assert!(reached_range_end(RANGE_MAX_TDB_S, RANGE_MAX_TDB_S));
+        assert!(!reached_range_end(RANGE_MAX_TDB_S, RANGE_MAX_TDB_S - 5.0e8));
+        assert!(!reached_range_end(RANGE_MAX_TDB_S - 1.0, RANGE_MAX_TDB_S));
+    }
 
     #[test]
     fn the_slice_is_the_test_mass_block_and_the_lead_is_the_runner_lead() {

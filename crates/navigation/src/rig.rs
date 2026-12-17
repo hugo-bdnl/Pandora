@@ -23,6 +23,9 @@ pub struct NavTarget {
     pub min_altitude_m: f64,
     /// Repère du suivi (Q1 A, amendement A-1) : vrai pour une étoile (même règle que `bridge.rs`).
     pub is_light_source: bool,
+    /// Forme aplatie affichée (lot 3c, § 4.2) : l'altitude minimale se mesure alors depuis l'ellipsoïde ; `None` : sphère de
+    /// rayon `radius_m`.
+    pub shape: Option<crate::oblate::Oblate>,
 }
 
 /// Direction propagée à T0.
@@ -536,6 +539,7 @@ mod tests {
                 radius_m: 1.0e6,
                 min_altitude_m: 1.0e5,
                 is_light_source: false,
+                shape: None,
             };
             let input = NavInput {
                 drag_px: [0.0; 2],

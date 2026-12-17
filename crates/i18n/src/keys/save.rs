@@ -8,6 +8,8 @@ pub const TOO_LARGE: &str = "save-too-large";
 pub const SIGNATURE: &str = "save-signature";
 pub const VERSION_UNSUPPORTED: &str = "save-version-unsupported";
 pub const STATE_OBSOLETE: &str = "save-state-obsolete";
+/// Fichier d'E1.1, antérieur aux lunes (EF-46). Arguments : `version`.
+pub const PRE_MOONS: &str = "save-pre-moons";
 pub const SYNTAX: &str = "save-syntax";
 pub const INVALID: &str = "save-invalid";
 /// Arguments : `what` (`length`, `digest` ou `codec`).
@@ -19,6 +21,7 @@ pub const ALL: &[&str] = &[
     SIGNATURE,
     VERSION_UNSUPPORTED,
     STATE_OBSOLETE,
+    PRE_MOONS,
     SYNTAX,
     INVALID,
     SECTION,

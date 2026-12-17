@@ -103,6 +103,17 @@ Justification commune des seuils de TOL-43 à TOL-45 : erreur de modèle de l'ap
 | TOL-46 | Anneaux de Saturne, face éclairée, μ = μ₀ = sin B_eff, α = 6° : I/F rendu **avec la bande livrée** (KTX2 du produit), moyenné par aire sur les régions de [SF10] Table 5 (C 78-83 Mm, B 100-107 Mm, A 127-129 Mm), contre la Table 5 (F555W), aux 6 élévations 4,5° à 26,1° ([rendu-photometrie.md § 2.2](rendu-photometrie.md#22-loi-recommandée--couche-classique-à-diffusion-simple)) | C `≤ 3 %` ; A `≤ 3 %` ; B `≤ 23 %` et `≤ 3 %` à B_eff = 4,5° | P | Justification : résidu du modèle ajusté sur la bande réelle (C 2,0 %, A 1,2 %, B 22,0 % par l'effet d'inclinaison non classique, 0 % au point d'étalonnage 4,5°, le plus proche de |B′| = 3,58° à T0) + `TOL-47` + réencodage BC7 (< 1 %). **Non tenu par les constantes du 2026-11-04** (`rings/mod.rs:93`, normalisation pondérée par l'alpha) : C −24 à −30 %, B −15 à + 8,4 % (dont + 8,4 % à 4,5°), A −0,3 à + 3,4 % (`tools/physics-lab/r2_rings_texture_fit.py`, bande WebP 4 092 px). Avec les constantes révisées de § 2.2 : C ≤ 2,0 %, B 0 % à 4,5° / ≤ 22,0 %, A ≤ 1,2 % (même script) |
 | TOL-47 | Anneaux : I/F rendu (tampon HDR, graphe complet) contre la formule [CFM18] éq. 3.5/3.6 en f64 avec les mêmes ϖP et τ effectifs (bande uniforme par zone), faces éclairée et non éclairée, B = 3,58°, 10,2°, 26,1° | `≤ 1 %` | P | 2026-11-04, test `r2_rings` (reproduit) : pire + 0,47 % (A, face non éclairée, 3,58°), marge 2,1 ; les autres cas ≤ 0,28 % |
 
+## Orientation des corps (D136)
+
+Modèle, requêtes et cas chiffrés : [orientation-corps.md](orientation-corps.md#81-cas-chiffrés-de-tol-80). Les directions et instants des cas sont
+des entrées : seul le modèle d'orientation est testé.
+
+| ID | Grandeur | Seuil | Statut | Origine / mesuré |
+|---|---|---|---|---|
+| TOL-80 | Orientation publiée de chaque corps (CA-128), 12 cas : (a) angle entre l'axe et le pôle d'Horizons (quantité 32), et écart de longitude et de latitude du point sous l'observateur (quantité 14, est positif, latitude planétocentrique) ; (b) mêmes grandeurs contre les colonnes « Modèle » ; (c) axe du rendu contre le pôle du zonal (`IauPole::direction_at`) au même `t`, tous les corps qui ont les deux ; (d) contrôle négatif | (a) corps `IAU_*` : axe `≤ 0,001°`, longitude et latitude `≤ 0,005°` ; Lune : `≤ 0,01°` partout ; Terre : axe et latitude `≤ 0,005°`, longitude `≤ 0,25°`. (b) `≤ 3 × 10⁻⁵ °`. (c) `≤ 10⁻¹² rad`. (d) avec `DQuat::IDENTITY`, (a) échoue sur chaque cas | F | Script `tools/physics-lab/orientation_vs_horizons.py`, 2026-12-15, 4 dates de 1976 à 2076. Corps `IAU_*` : axe ≤ 0,00001°, longitude ≤ 0,0024° (Jupiter ; terme `Ẇ R/c`, surface contre centre), latitude < 0,00001°. Lune contre `MOON_ME` : 0,0027° ; 0,0020° ; 0,0015°. Terre contre `ITRF93` : axe 0,0025° (nutation), latitude 0,0023°, longitude 0,0625° (1976), 0,0855° (2026), 0,2018° (2076, ΔT prédit). (b) arrondi des cas publiés (5 décimales, 1 ms). **Les corps `IAU_*` ne valident pas les éléments** : Horizons utilise les mêmes. Cérès, Pallas et Vesta hors de (a) |
+
+Angles comparés modulo 360°. Pour la Terre, comparer les axes par leur angle, jamais par α seul.
+
 ## Lunes, sous-systèmes et aplatissement (E1.2)
 
 Modèles : [lunes-et-aplatissement.md](lunes-et-aplatissement.md), [ombres-eclipses.md](ombres-eclipses.md) ; protocoles :

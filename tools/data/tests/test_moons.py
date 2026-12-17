@@ -298,6 +298,30 @@ class BodiesDocumentTests(unittest.TestCase):
         jup = systems["Jupiter"]
         self.assertLess(abs(jup["system_gm_m3_per_s2"]["value"] / jup["system_gm_reference_m3_per_s2"]["value"] - 1), 1e-12)
 
+    def test_the_generator_writes_the_rotation_only_bodies_and_the_mars_moons_of_the_versioned_file(self) -> None:
+        """Lot 3g : régénérer le fichier ne doit perdre ni `orientations`, ni `gm_included_moons` (hors numéro de source)."""
+        versioned = json.loads((ROOT / "data" / "bodies" / "subsystems.json").read_text(encoding="utf-8"))
+        variables = {}
+        for (_, _, naif_id), o in zip(moonbodies.ORIENTATION_ONLY, versioned["orientations"], strict=True):
+            for name, key in (("POLE_RA", "alpha0_deg_poly"), ("POLE_DEC", "delta0_deg_poly"), ("PM", "pm_deg_poly")):
+                variables[f"BODY{naif_id}_{name}"] = o["pole"][key]
+        source = versioned["orientations"][0]["pole"]["source"]
+        mine = [moonbodies._orientation_only(*o, variables, {"naif-pck00011": source}) for o in moonbodies.ORIENTATION_ONLY]
+        self.assertEqual(mine, versioned["orientations"])
+        of_mars = lambda doc: next(s for s in doc["systems"] if s["name"] == "Mars")["gm_included_moons"]  # noqa: E731
+        generated, expected = of_mars(self.document()), of_mars(versioned)
+        self.assertEqual({**generated, "source": 0}, {**expected, "source": 0})
+        self.assertEqual(set(self.document()), set(versioned))
+
+    def test_the_versioned_file_is_byte_for_byte_what_the_writer_produces(self) -> None:
+        path = ROOT / "data" / "bodies" / "subsystems.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "subsystems.json"
+            moonbodies.write_document(json.loads(path.read_text(encoding="utf-8")), copy)
+            self.assertEqual(copy.read_bytes(), path.read_bytes())
+        manifest = json.loads((ROOT / moons.OUT_DIR / moons.MANIFEST_NAME).read_text(encoding="utf-8"))
+        self.assertEqual(manifest["inputs_sha256"]["data/bodies/subsystems.json"], hashlib.sha256(path.read_bytes()).hexdigest())
+
     def test_the_file_round_trips_through_json(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "subsystems.json"
@@ -319,9 +343,9 @@ class B0Tests(unittest.TestCase):
 PCK_SAMPLE_FULL = {
     **pck.parse_variables(PCK_SAMPLE),
     **{f"BODY{n}_POLE_RA": [1.0, 0.0, 0.0] for n in (199, 299, 301, 499, 699, 799, 899, 999, 502, 503, 504, 606, 701, 702, 703, 704,
-                                                      705, 801, 901)},
+                                                      705, 801, 901, 10, 2000001, 2000002, 2000004)},
     **{f"BODY{n}_POLE_DEC": [2.0, 0.0, 0.0] for n in (199, 299, 301, 499, 699, 799, 899, 999, 502, 503, 504, 606, 701, 702, 703, 704,
-                                                       705, 801, 901)},
+                                                       705, 801, 901, 10, 2000001, 2000002, 2000004)},
 }
 
 if __name__ == "__main__":

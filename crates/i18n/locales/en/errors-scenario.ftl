@@ -4,6 +4,7 @@ scenario-io = The scenario file could not be read.
 scenario-syntax = The scenario file is not valid JSON or does not follow the expected format.
 scenario-unknown-format = This file is not a Pandora scenario.
 scenario-unsupported-version = Scenario format version { $version } is not supported (current version: { $current }).
+scenario-pre-moons = File predates the moons: this scenario (format version { $version }) cannot be converted. Restart Pandora to begin again from the real sky, or open a file saved by a version with the moons.
 scenario-invalid = The scenario is invalid.
 scenario-duplicate-id = The scenario contains a duplicate identifier: { $id }.
 scenario-id-collision = An object created by the scenario uses identifier { $id }, which is reserved for the objects of the data files.

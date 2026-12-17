@@ -15,14 +15,11 @@ use pandora_model::{EventId, ObjectId};
 use serde_json::Value;
 
 use crate::command::UiCommand;
-use crate::event_index::{KIND_TIDAL_WARNING, tidal_pair};
+use crate::event_index::{KIND_DISSOLVE, KIND_IMPACT, KIND_TIDAL_WARNING, tidal_pair};
 use crate::format::translate_if_known;
-use crate::names::display_name;
 use crate::panels::event_form::kinds;
 use crate::ui::UiView;
 
-/// Types d'événement de `content` que les formulaires ne produisent pas (origine `Simulation`).
-const KIND_IMPACT: &str = "impact";
 /// Valeur affichée quand un champ n'existe pas.
 const MISSING: &str = "—";
 /// Hauteur d'une ligne : deux lignes de texte, en points d'interaction.
@@ -165,9 +162,7 @@ fn u64_field(payload: &Value, name: &str) -> Option<u64> {
 }
 
 fn object_name(view: &UiView<'_>, catalog: &Catalog, id: u64) -> String {
-    view.objects
-        .get(ObjectId(id))
-        .map_or_else(|| format!("#{id}"), |o| display_name(o, catalog))
+    crate::names::shown_name(view, catalog, id)
 }
 
 fn region_name(view: &UiView<'_>, id: u64) -> String {
@@ -201,6 +196,7 @@ fn subject(env: &EventEnvelope, view: &UiView<'_>, catalog: &Catalog) -> Subject
     match env.kind.0.as_str() {
         kinds::MODIFY_BODY | kinds::REMOVE_BODY => named(u64_field(p, "object")),
         KIND_IMPACT => named(u64_field(p, "target")),
+        KIND_DISSOLVE => dissolve_subject(p, view, catalog),
         kinds::SPAWN_BODY => Subject {
             object: p
                 .get("name")
@@ -231,6 +227,41 @@ fn subject(env: &EventEnvelope, view: &UiView<'_>, catalog: &Catalog) -> Subject
             None => named(None),
         },
         _ => named(None),
+    }
+}
+
+/// Dissolution d'un système de lunes : planète, lune en cause s'il y en a une, motif traduit (un motif inconnu reste brut).
+fn dissolve_subject(p: &Value, view: &UiView<'_>, catalog: &Catalog) -> Subject {
+    let planet_id = u64_field(p, "system");
+    let planet = planet_id.map_or_else(|| MISSING.to_owned(), |id| object_name(view, catalog, id));
+    let raw = p.get("motif").and_then(Value::as_str).unwrap_or(MISSING);
+    let motif = ui::DISSOLVE_MOTIF_VALUES
+        .contains(&raw)
+        .then(|| translate_if_known(catalog, &format!("ui-dissolve-motif-{raw}")))
+        .flatten()
+        .unwrap_or_else(|| raw.to_owned());
+    let motif = Arg::Str(&motif);
+    let object = match u64_field(p, "member") {
+        Some(moon) => {
+            let moon = object_name(view, catalog, moon);
+            catalog.tr(
+                ui::JOURNAL_DISSOLVE_MOON,
+                &[
+                    ("planet", Arg::Str(&planet)),
+                    ("moon", Arg::Str(&moon)),
+                    ("motif", motif),
+                ],
+            )
+        }
+        None => catalog.tr(
+            ui::JOURNAL_DISSOLVE,
+            &[("planet", Arg::Str(&planet)), ("motif", motif)],
+        ),
+    };
+    Subject {
+        object,
+        goto: planet_id.map(ObjectId),
+        pair: None,
     }
 }
 

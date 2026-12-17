@@ -254,6 +254,12 @@ pub(crate) fn model_label(catalog: &Catalog, model: &ModelId) -> String {
     translate_if_known(catalog, &format!("ui-model-{}", model.0)).unwrap_or_else(|| model.0.clone())
 }
 
+/// Nom d'une lune comprise dans une masse effective (`body-folded-<id Horizons>`), l'identifiant sinon.
+pub(crate) fn folded_moon_name(catalog: &Catalog, horizons_id: &str) -> String {
+    translate_if_known(catalog, &format!("body-folded-{horizons_id}"))
+        .unwrap_or_else(|| horizons_id.to_owned())
+}
+
 /// Contexte d'écriture d'un détail de provenance.
 #[derive(Clone, Copy)]
 pub(crate) struct DetailCtx<'a> {
@@ -402,6 +408,7 @@ fn derived_text(
     use pandora_model::DerivedInput;
     let mut quantities = Vec::new();
     let mut states = Vec::new();
+    let mut value_sources = Vec::new();
     for input in inputs {
         match input {
             DerivedInput::Quantity(q) => quantities.push(text(
@@ -427,6 +434,30 @@ fn derived_text(
                 );
                 states.push(format!("{derived} {}", source_text(*source, ctx)));
             }
+            DerivedInput::SourceValue {
+                name,
+                value_si,
+                unit,
+                source,
+            } => {
+                let label = match name.as_str() {
+                    "planet" => ctx.catalog.tr(ui::INPUT_PLANET_ALONE, &[]),
+                    other => other
+                        .strip_prefix("folded:")
+                        .map_or_else(|| other.to_owned(), |id| folded_moon_name(ctx.catalog, id)),
+                };
+                quantities.push(text(
+                    ctx.catalog,
+                    ui::DETAIL_INPUT_VALUE,
+                    &[
+                        ("name", &label),
+                        ("value", &quantity_text(*value_si, *unit, ctx)),
+                    ],
+                ));
+                if !value_sources.contains(source) {
+                    value_sources.push(*source);
+                }
+            }
             // Variante future (`DerivedInput` est non exhaustive) : rien de plus à dire que le modèle.
             _ => {}
         }
@@ -448,6 +479,7 @@ fn derived_text(
         ));
     }
     parts.extend(states);
+    parts.extend(value_sources.into_iter().map(|s| source_text(s, ctx)));
     parts.join(" ")
 }
 

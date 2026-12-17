@@ -9,6 +9,16 @@
 //! k = (cos delta0 cos alpha0, cos delta0 sin alpha0, sin delta0)
 //! ```
 //!
+//! Le même modèle porte, quand il est fourni, le méridien origine `W` (lot 3g d'E1.2, D136, `docs/physics/orientation-corps.md` § 2) :
+//!
+//! ```text
+//! W = w0 + w1 d + w2 d^2 + sum_j P_j sin(theta_j)           (degrés ; d en jours TDB depuis J2000, theta comme ci-dessus)
+//! ```
+//!
+//! [`IauPole::orientation_xyzw`] en tire la rotation « repère sphère du rendu » vers ICRF ; son axe `+Y` est EXACTEMENT
+//! [`IauPole::direction_at`] (mêmes `alpha0`, `delta0`, même code : [`IauPole::angles_deg`]). Le zonal, la collision et le rendu
+//! lisent donc un seul modèle de pôle.
+//!
 //! **Pôle cinématique** (EF-04 (3), CA-111) : ce modèle est une fonction PURE du temps. Aucun événement (EF-16, EF-20, EF-21 à
 //! EF-23) ne le lit ni ne l'écrit : le pôle d'un corps est donc bit-identique avant et après n'importe quel événement. Les
 //! transcendantes passent par `det_math` (D3, `libm`).
@@ -19,6 +29,8 @@ use crate::state::SimError;
 
 /// Secondes dans un siècle julien.
 const JULIAN_CENTURY_S: f64 = 100.0 * JULIAN_YEAR_S;
+/// Secondes dans un jour.
+const DAY_S: f64 = 86_400.0;
 /// Degrés vers radians.
 const DEG_TO_RAD: f64 = std::f64::consts::PI / 180.0;
 
@@ -30,7 +42,16 @@ pub struct PoleAngle {
     pub accel_deg_per_cy2: f64,
 }
 
-/// Modèle de pôle IAU : polynômes de `alpha0` et `delta0` et termes périodiques `(indice d'angle, amplitude en degrés)`.
+/// Méridien origine `W` : polynôme en jours (degrés, degrés par jour, degrés par jour²) et termes périodiques
+/// `(indice d'angle, amplitude en degrés)` sur les angles du pôle.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PrimeMeridian {
+    poly_deg: [f64; 3],
+    sin_terms_deg: Vec<(usize, f64)>,
+}
+
+/// Modèle de pôle IAU : polynômes de `alpha0` et `delta0` et termes périodiques `(indice d'angle, amplitude en degrés)`, et
+/// éventuellement le méridien origine ([`IauPole::with_prime_meridian`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct IauPole {
     // `pub(crate)` : lus et reconstruits par le codec de fichier du champ zonal (`forces_zonal/codec.rs`, lot 1g).
@@ -39,6 +60,8 @@ pub struct IauPole {
     pub(crate) angles: Vec<PoleAngle>,
     pub(crate) alpha_sin_terms_deg: Vec<(usize, f64)>,
     pub(crate) delta_cos_terms_deg: Vec<(usize, f64)>,
+    /// Absent : pôle seul (zonal, collision). Hors du codec de fichier du champ zonal (octets inchangés).
+    prime_meridian: Option<PrimeMeridian>,
 }
 
 impl IauPole {
@@ -82,17 +105,55 @@ impl IauPole {
             angles,
             alpha_sin_terms_deg,
             delta_cos_terms_deg,
+            prime_meridian: None,
         })
+    }
+
+    /// Le même pôle, avec le méridien origine `W` : polynôme `[w0, w1, w2]` (degrés, par jour, par jour²) et termes en `sin`
+    /// sur les angles du pôle (indices à partir de 0).
+    ///
+    /// # Errors
+    /// `SimError::Invalid` : valeur non finie ou indice d'angle hors de la table.
+    pub fn with_prime_meridian(
+        mut self,
+        poly_deg: [f64; 3],
+        sin_terms_deg: Vec<(usize, f64)>,
+    ) -> Result<Self, SimError> {
+        let finite = poly_deg.iter().all(|v| v.is_finite())
+            && sin_terms_deg
+                .iter()
+                .all(|(_, amplitude)| amplitude.is_finite());
+        if !finite {
+            return Err(SimError::Invalid("IauPole : W non fini".into()));
+        }
+        if sin_terms_deg.iter().any(|(i, _)| *i >= self.angles.len()) {
+            return Err(SimError::Invalid(
+                "IauPole : indice d'angle de W hors de la table".into(),
+            ));
+        }
+        self.prime_meridian = Some(PrimeMeridian {
+            poly_deg,
+            sin_terms_deg,
+        });
+        Ok(self)
+    }
+
+    /// Vrai si le modèle porte `W`.
+    pub fn has_prime_meridian(&self) -> bool {
+        self.prime_meridian.is_some()
+    }
+
+    /// Angle `theta_i` en radians au temps `t` en siècles julien.
+    fn theta_rad(&self, i: usize, t: f64) -> f64 {
+        let a = &self.angles[i];
+        (a.phase_deg + a.rate_deg_per_cy * t + a.accel_deg_per_cy2 * t * t) * DEG_TO_RAD
     }
 
     /// Ascension droite et déclinaison du pôle (degrés) à `t_tdb_s` (secondes TDB depuis J2000).
     pub fn angles_deg(&self, t_tdb_s: f64) -> (f64, f64) {
         let t = t_tdb_s / JULIAN_CENTURY_S;
         let poly = |c: &[f64; 3]| c[0] + c[1] * t + c[2] * t * t;
-        let theta_rad = |i: usize| {
-            let a = &self.angles[i];
-            (a.phase_deg + a.rate_deg_per_cy * t + a.accel_deg_per_cy2 * t * t) * DEG_TO_RAD
-        };
+        let theta_rad = |i: usize| self.theta_rad(i, t);
         let (mut alpha, mut delta) = (poly(&self.alpha0_deg), poly(&self.delta0_deg));
         for &(i, amplitude) in &self.alpha_sin_terms_deg {
             alpha += amplitude * det_math::sin(theta_rad(i));
@@ -114,4 +175,46 @@ impl IauPole {
             det_math::sin(delta),
         ]
     }
+
+    /// Méridien origine `W` (degrés, dans `[0 ; 360[`) à `t_tdb_s` ; `None` sans `W`. Réduit modulo 360 avant toute conversion.
+    pub fn prime_meridian_deg(&self, t_tdb_s: f64) -> Option<f64> {
+        let w = self.prime_meridian.as_ref()?;
+        let t = t_tdb_s / JULIAN_CENTURY_S;
+        let d = t_tdb_s / DAY_S;
+        let mut deg = w.poly_deg[0] + w.poly_deg[1] * d + w.poly_deg[2] * d * d;
+        for &(i, amplitude) in &w.sin_terms_deg {
+            deg += amplitude * det_math::sin(self.theta_rad(i, t));
+        }
+        Some(deg.rem_euclid(360.0))
+    }
+
+    /// Rotation du repère « sphère » du rendu (`+Y` = pôle nord, `+X` = longitude 0, longitude est vers `-Z`) vers l'ICRF à
+    /// `t_tdb_s`, en quaternion unitaire `[x, y, z, w]` ; `None` sans `W`.
+    ///
+    /// `R_z(alpha0 + 90) R_x(90 - delta0) R_z(W) R_x(+90)` (`orientation-corps.md` § 2). `delta0` n'est PAS borné à 90 degrés.
+    /// Transcendantes par `det_math`, produit de quaternions en arithmétique pure : fonction pure du temps (aucun état).
+    pub fn orientation_xyzw(&self, t_tdb_s: f64) -> Option<[f64; 4]> {
+        let w_deg = self.prime_meridian_deg(t_tdb_s)?;
+        let (alpha_deg, delta_deg) = self.angles_deg(t_tdb_s);
+        let rot_z = |deg: f64| {
+            let half = 0.5 * deg * DEG_TO_RAD;
+            [0.0, 0.0, det_math::sin(half), det_math::cos(half)]
+        };
+        let rot_x = |deg: f64| {
+            let half = 0.5 * deg * DEG_TO_RAD;
+            [det_math::sin(half), 0.0, 0.0, det_math::cos(half)]
+        };
+        let q = quat_mul(rot_z(alpha_deg + 90.0), rot_x(90.0 - delta_deg));
+        Some(quat_mul(quat_mul(q, rot_z(w_deg)), rot_x(90.0)))
+    }
+}
+
+/// Produit de quaternions `[x, y, z, w]` (`a` puis `b` appliqué en premier, comme `glam::DQuat::mul`).
+fn quat_mul(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
+    [
+        a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+        a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+        a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+        a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+    ]
 }

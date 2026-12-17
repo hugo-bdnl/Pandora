@@ -232,10 +232,13 @@ fn play(fx: &Fixture, host: &HostHandle, game: &Path) -> Played {
                 credits_markdown: "",
                 earliest_tdb_s: host.earliest_tdb_s(),
                 clamped,
+                range_end: false,
                 replay_fraction: None,
                 selected_state_exact: true,
                 utc_of,
                 g_m3_per_kg_s2: GRAVITATIONAL_CONSTANT_M3_PER_KG_S2,
+                planet_masses: &fx.planet_masses,
+                moon_names: &fx.moon_names,
                 event_log: &events_cache.log,
                 event_statuses: &events_cache.statuses,
                 event_limits: &events_cache.limits,
@@ -243,6 +246,9 @@ fn play(fx: &Fixture, host: &HostHandle, game: &Path) -> Played {
                 tdb_of_text,
                 file: pandora_ui::FileView::default(),
                 camera_arrived: moon_reached,
+                marker_anchors: &[],
+                map_coverages: &fx.map_coverages,
+                unmapped_anchors: &[],
             };
             commands = interface.frame(ui.ctx(), &view);
         });

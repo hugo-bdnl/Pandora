@@ -342,6 +342,10 @@ impl World {
         }
         let applied = h.applied.map(|k| EventKey::new(k.epoch_tdb_s, k.seq));
         world.oblate = oblate;
+        // Éléments de rotation du jeu de données (lot 3g) : l'orientation publiée ne dépend que de (corps, t), jamais du fichier.
+        world.set_orientations(Arc::new(
+            crate::orientation::OrientationTable::from_dataset(build.ds)?,
+        ));
         // Constantes des sous-systèmes (lot 1d d'E1.2) : journalisation d'une dissolution, restauration des snapshots, niveau
         // analytique d'un membre. Sans elles un monde rechargé ignorerait la hiérarchie de sa propre région.
         world.systems = systems;

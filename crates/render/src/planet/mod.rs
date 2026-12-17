@@ -604,16 +604,7 @@ impl PlanetsPass {
             // Corps aplati (lots 2b et 2c) : `body.shape` porte le demi-axe équatorial et le rapport c / a à l'échelle du rayon de la
             // simulation ; l'instance porte le rayon équatorial AFFICHÉ (la caméra reste hors de l'ellipsoïde agrandi) et c / a.
             let drawn_radius_m = body.shape.map_or(radius_m, |s| {
-                let equatorial = if radius_m.to_bits() == body.radius_m.to_bits() {
-                    s.equatorial_m
-                } else {
-                    s.equatorial_m * (radius_m / body.radius_m)
-                };
-                if f.radius_scale > 1.0 {
-                    equatorial.min(0.99 * center.length()).max(radius_m)
-                } else {
-                    equatorial
-                }
+                s.drawn_equatorial_m(body.radius_m, radius_m, f.radius_scale, center.length())
             });
             // Soleil de moins de 2 px : source ponctuelle de la passe `stars`, jamais les deux (CA-62 a).
             if body.material.0 == SUN_MATERIAL_KEY
