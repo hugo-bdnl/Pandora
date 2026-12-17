@@ -72,7 +72,9 @@ two physics models to compare). Never let two agents edit the same file in paral
   - No rerun after a change limited to docs or comments, or after a squash that leaves the tree identical.
 - Disk hygiene (owner, 2026-12-17; cargo never deletes stale artifacts, `target/` grew to 50 GB in a week). At each lot
   closure: measure `target/`; above 30 GB, run `cargo clean` before the next gate (the gate rebuilds anyway). Remove the
-  worktrees of merged branches (`git worktree remove`) and scratchpad files of closed lots. Never delete `.cache/`, `assets/`
+  worktrees of merged branches (`git worktree remove`), but FIRST delete the junctions inside them (`data/testmasses/full`
+  links to the main checkout: `cmd //c rmdir <wt>\\data\\testmasses\\full`), because removal follows a junction and deletes
+  its target (incident of 2026-12-17, restored from `.cache/testmasses-full-apres-r3`) and scratchpad files of closed lots. Never delete `.cache/`, `assets/`
   or `data/` (they must be downloaded again). Report free space on D: and C: to the owner when it drops below 15 %.
 
 ## How you work with the owner
