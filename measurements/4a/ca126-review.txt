@@ -1,0 +1,12 @@
+# CA-126 : occurrences de 'eclipse|éclipse' dans l'UI et les catalogues de chaînes
+# fichiers ftl :
+crates/i18n/locales/en/bodies.ftl
+crates/i18n/locales/en/errors-coords.ftl
+crates/i18n/locales/en/errors-data.ftl
+crates/i18n/locales/en/errors-events.ftl
+crates/i18n/locales/en/errors-model.ftl
+crates/i18n/locales/en/errors-render.ftl
+crates/i18n/locales/en/errors-save.ftl
+crates/i18n/locales/en/errors-scenario.ftl
+crates/i18n/locales/en/errors-sim.ftl
+crates/i18n/locales/en/errors-time.ftl

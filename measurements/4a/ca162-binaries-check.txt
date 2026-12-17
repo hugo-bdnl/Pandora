@@ -1,0 +1,65 @@
+CA-01: 
+CA-02: 
+CA-03: pandora-lab::static_rules=12
+CA-04: pandora-lab::enf14_licences=12
+CA-05: pandora-lab::static_rules=12, pandora-lab::fma_discriminating=1, pandora-sim::fma_guard=4
+CA-06: 
+CA-07: 
+CA-10: 
+CA-11: 
+CA-12: 
+CA-13: pandora-lab::static_rules=12
+CA-14: 
+CA-20: pandora-sim::conservation=3, pandora-sim::horizons=3, pandora-sim::kepler=6, pandora-sim::mercury_precession=2, pandora-sim::ts_reference=2, pandora-sim::fma_guard=4
+CA-21: 
+CA-22: 
+CA-23: 
+CA-24: 
+CA-25: pandora-data::ca25=15
+CA-26: pandora-sim::p3_testmass_kepler=4, pandora-sim::p3_testmass_scheme=8, pandora-world::p3_nbody_region=12, pandora-world::p4b_*=ABSENT
+CA-28: pandora-sim::second_integrator=3
+CA-29: pandora-world::p4_time=26, pandora-world::p7_ca53_provenance=6
+CA-30: pandora-ui::ca30_time=6, pandora-world::p4_time=26, pandora-world::p5d_restore=7
+CA-40: pandora-ui::ca40_journal=7, pandora-world::p5a_event_journal=16, pandora-world::p5a_boundaries=11
+CA-41: pandora-ui::u3c_forms=26, pandora-world::p5b_physics=6, pandora-world::p5b_world=11, pandora-world::p5c_world=11
+CA-42: pandora-world::p5a_event_journal=16, pandora-world::p5d_restore=7, pandora-app::u3_host_events=2
+CA-43: pandora-world::p6d_spawn_world=7, pandora-world::p6d_spawn_aim=2, pandora-sim::p6d_aim=8
+CA-44: pandora-ui::ca44_report=8, pandora-app::u3f_report_render=1, pandora-world::p6c_impacts=12, pandora-world::p6e_roche=10
+CA-45: 
+CA-46: 
+CA-50: pandora-world::p7_ca50_multiscale=3
+CA-51: pandora-world::p7_ca51_fidelity=14
+CA-52: pandora-world::p7_ca52_procgen=4, pandora-procgen::reference_values=10, pandora-sim-cli::procgen_cli=3
+CA-53: pandora-ui::ca53_badges=9, pandora-world::p7_ca53_provenance=6
+CA-54: pandora-world::p7_ca54_extensible=4, pandora-world::p8f_ca54_scenario=1
+CA-60: 
+CA-61: 
+CA-62: 
+CA-63: 
+CA-64: 
+CA-65: pandora-navigation::ca73_pick=8, pandora-world::p4b_product_path_golden=1
+CA-66: 
+CA-67: 
+CA-70: pandora-navigation::ca70_free=7, pandora-navigation::ca70_tracking=8
+CA-71: 
+CA-72: 
+CA-73: pandora-navigation::ca73_pick=8, pandora-ui::ca73_inspector=9
+CA-74: pandora-ui::ca74_credits=3
+CA-75: 
+CA-76: 
+CA-80: 
+CA-81: 
+CA-82: 
+CA-83: 
+CA-84: 
+CA-85: 
+CA-86: 
+CA-07: 
+CA-06: 
+CA-21: 
+CA-61: 
+CA-71: 
+CA-80: 
+CA-84: 
+CA-83: 
+CA-01: 

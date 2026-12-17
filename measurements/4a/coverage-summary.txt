@@ -1,0 +1,55 @@
+Commande : cargo llvm-cov nextest -p pandora-sim -p pandora-events -p pandora-coords -p pandora-procgen -p pandora-world --locked --no-fail-fast ; puis cargo llvm-cov report --json --summary-only (cargo-llvm-cov 0.9.1)
+Colonnes : crate, lignes couvertes, lignes totales, pourcentage (somme des fichiers src/)
+sim 10731 11359 94.47
+events 403 439 91.80
+coords 254 262 96.95
+procgen 137 137 100.00
+world 12737 13636 93.41
+sim/src/subsystem/**: 1883 2055 91.63
+sim J2/J4 (forces_zonal*, iau_pole, ellipsoid): 767 786 97.58
+world/src/region/** (hors *_tests.rs): 5749 6219 92.44
+world/src/region/nbody_subsystems*, nbody_moons, nbody_hierarchy, nbody_member_edit, nbody_tidal, nbody_snapshot (sous-systemes): 1853 2023 91.60
+--- fichiers < 80 % dans sim, events, coords, procgen, world/region (hors fichiers de tests *_tests.rs)
+crates/events/src/registry.rs 56.5 39 69
+crates/sim/src/subsystem/block.rs 60.7 74 122
+crates/sim/src/integrator.rs 70.0 56 80
+crates/sim/src/testmass/propagator_props.rs 70.4 126 179
+crates/world/src/region/nbody_subsystems_check.rs 74.3 81 109
+crates/world/src/region/mod.rs 77.3 167 216
+--- fichiers sim/src/subsystem et world/src/region (tous)
+crates/sim/src/ellipsoid.rs 97.3 143 147
+crates/sim/src/forces_zonal.rs 95.9 260 271
+crates/sim/src/forces_zonal/codec.rs 98.3 230 234
+crates/sim/src/iau_pole.rs 100.0 134 134
+crates/sim/src/subsystem/block.rs 60.7 74 122
+crates/sim/src/subsystem/contact.rs 97.2 105 108
+crates/sim/src/subsystem/hierarchy.rs 99.3 290 292
+crates/sim/src/subsystem/integrator.rs 88.1 542 615
+crates/sim/src/subsystem/model.rs 99.5 194 195
+crates/sim/src/subsystem/pole.rs 90.6 87 96
+crates/sim/src/subsystem/set.rs 82.5 132 160
+crates/sim/src/subsystem/system.rs 99.1 116 117
+crates/sim/src/subsystem/terms.rs 97.4 75 77
+crates/sim/src/subsystem/tide.rs 98.2 268 273
+crates/world/src/region/analytic.rs 95.0 475 500
+crates/world/src/region/analytic/group.rs 88.9 48 54
+crates/world/src/region/analytic/snapshot.rs 94.0 171 182
+crates/world/src/region/codec.rs 94.4 17 18
+crates/world/src/region/frozen.rs 90.8 167 184
+crates/world/src/region/mod.rs 77.3 167 216
+crates/world/src/region/nbody.rs 93.6 713 762
+crates/world/src/region/nbody_aim.rs 94.6 212 224
+crates/world/src/region/nbody_codec.rs 97.8 313 320
+crates/world/src/region/nbody_contacts.rs 93.9 414 441
+crates/world/src/region/nbody_hierarchy.rs 86.4 108 125
+crates/world/src/region/nbody_load_check.rs 95.2 256 269
+crates/world/src/region/nbody_massive.rs 89.0 282 317
+crates/world/src/region/nbody_member_edit.rs 89.2 174 195
+crates/world/src/region/nbody_moons.rs 94.5 154 163
+crates/world/src/region/nbody_replay.rs 100.0 86 86
+crates/world/src/region/nbody_snapshot.rs 93.1 163 175
+crates/world/src/region/nbody_subsystems.rs 95.4 830 870
+crates/world/src/region/nbody_subsystems_check.rs 74.3 81 109
+crates/world/src/region/nbody_tidal.rs 88.9 343 386
+crates/world/src/region/read_view.rs 93.6 205 219
+crates/world/src/region/testmass_start.rs 91.6 370 404

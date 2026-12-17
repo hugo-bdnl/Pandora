@@ -319,6 +319,20 @@ fn settle(host: &HostHandle) {
     }
 }
 
+/// Attend que le fil de l'hôte ait traité les `Submit` envoyés. `send` ne fait que mettre l'ordre en file : `settle`
+/// ne voit que l'horloge (en pause, instant stable) et peut rendre la main pendant que la file se vide (47 événements
+/// sur 100 vus à la première mesure de 4a). Le journal est la seule preuve que les ordres sont traités.
+fn wait_journal(host: &HostHandle, expected: usize) {
+    let begun = Instant::now();
+    while host.event_log().len() < expected {
+        assert!(
+            begun.elapsed() < TIMEOUT,
+            "le journal n'atteint pas {expected} événements"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 /// Envoie `command` et rend la durée jusqu'à la notice de fin `done` ; tout refus fait échouer le test.
 fn timed(host: &HostHandle, command: HostCommand, done: fn(&HostNotice) -> bool) -> Duration {
     let _ = host.notices();
@@ -431,6 +445,7 @@ fn j12_full_set_game_size_and_load_time() {
             });
             host.send(HostCommand::Pause(true)).expect("pause");
             settle(&host);
+            let sent_at = Instant::now();
             for k in 0..events {
                 host.send(HostCommand::Submit {
                     kind: kind("modify-body"),
@@ -440,6 +455,17 @@ fn j12_full_set_game_size_and_load_time() {
                 })
                 .expect("événement");
             }
+            // Les ordres sont traités dans l'ordre d'envoi par le fil de l'hôte : on attend le journal AVANT `settle`.
+            let queued_for = {
+                let sent = Instant::now();
+                wait_journal(&host, events);
+                sent.elapsed()
+            };
+            println!(
+                "j12 : {events} événements au journal {:.0} ms après la fin des envois (envois : {:.0} ms)",
+                queued_for.as_secs_f64() * 1e3,
+                sent_at.elapsed().as_secs_f64() * 1e3 - queued_for.as_secs_f64() * 1e3
+            );
             settle(&host);
             assert_eq!(host.event_log().len(), events, "journal");
             let path: PathBuf = dir.join(format!("{label}-{events}.pandora-save"));

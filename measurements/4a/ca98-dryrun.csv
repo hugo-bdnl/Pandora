@@ -1,0 +1,7 @@
+lot,agent_principal,appels_agents,appels_continuation,appels_outils,builds,builds_echec,runs_tests_echec,revues,revues_classees,defauts_bloquants,defauts_majeurs,defauts_mineurs,jetons_agents,jetons_cache_lecture_agents,jetons_session,commit,debut_utc,fin_utc,lignes_ignorees,note
+e1.2-cadrage,physics-dev,1,0,192,29,5,6,0,0,,,,842774,35431488,76328,66062a7,2026-12-17T10:21:12Z,2026-12-17T16:04:39Z,0,agents : physics-dev x1
+e1.2-0a,qa-engineer,3,0,106,0,0,0,2,2,1,5,7,679475,8735496,15271,0719293,2026-11-23T15:01:43Z,2026-11-23T16:21:32Z,0,"agents : qa-engineer x1, reviewer x2 ; exclus : render-dev (298865 jetons, 1 appel)"
+e1.2-2d,astrophysicist,2,4,105,2,0,0,1,1,0,1,5,277161,4214243,548051,951d879,2026-12-08T17:33:20Z,2026-12-15T09:16:40Z,0,"agents : astrophysicist x1, reviewer x1"
+e1.2-2e,render-dev,3,2,118,16,1,2,1,1,0,1,5,554899,9687787,110963,da5f05a,2026-12-09T20:30:55Z,2026-12-15T10:20:29Z,0,"agents : astrophysicist x1, render-dev x1, reviewer x1"
+e1.2-3,ui-dev,21,10,1309,283,31,69,10,10,1,13,25,6196978,160048741,2546776,fcfaef5,2026-12-15T09:16:40Z,2026-12-16T19:55:58Z,0,"agents : astrophysicist x1, physics-dev x2, render-dev x2, reviewer x9, ui-dev x6, web-fetch x1"
+e1.2-3h,astrophysicist,2,1,66,2,0,0,1,1,0,1,1,289338,4283240,69249,b7cb7a5,2026-12-15T10:20:29Z,2026-12-17T12:50:47Z,0,"agents : astrophysicist x1, reviewer x1"

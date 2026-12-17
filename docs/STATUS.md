@@ -8,7 +8,7 @@ _Mis à jour : 2026-12-17 (lots 3 et 3h fusionnés et poussés ; build de dével
 `feat/e1.2-cadrage` (poussée, lot 3 fusionné : `c515e40`). Cadrage : `docs/00-cadrage/perimetre.md` § E1.2 ;
 spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (70 CA) ; architecture : ADR-0029 ; physique :
 `docs/physics/lunes-et-aplatissement.md`, `ombres-eclipses.md`, `orientation-corps.md`, TOL-60 à TOL-80 ; décisions :
-`docs/00-cadrage/decisions-owner.md` (D137 dernière).
+`docs/00-cadrage/decisions-owner.md` (D138 dernière).
 
 ## Cap
 
@@ -32,7 +32,11 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-Rien.
+- **4a** recette hors performance faite au commit `66062a7` (`measurements/4a/verdicts.md`) : 47 PASS, 3 FAIL
+  (CA-160 durée des tests → D138 ; CA-98 relevé agents incomplet ; CA-161 test ignoré `j12` : course dans le test, corrigé).
+- **4a-bis** (`qa-engineer`) : tests en deux niveaux (D138), tests qui salissent l'arbre (`ca114c`), tests Python sans
+  `.cache`, remesure CA-160.
+- Version jouable pour l'owner : `D:\Projects\Pandora-jeu\Pandora-0.1.0\pandora.exe` (dossier portable, hors dépôt) ; zip en pré-version GitHub `e1.2-preview-0.1.0`.
 
 ## Prochaines étapes
 

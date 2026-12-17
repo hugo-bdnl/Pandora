@@ -1,0 +1,53 @@
+CA-90: pandora-lab:src/b0/ablation.rs
+CA-91: 
+CA-92: 
+CA-93: 
+CA-94: 
+CA-95: 
+CA-96: pandora-world::e12_1e_publish_members=3p
+CA-97: 
+CA-98: 
+CA-99: 
+CA-100: pandora-data::ca100_ca101=9p; pandora-data::ca25=15p; pandora-data::subsystems_real=3p
+CA-101: pandora-data::ca100_ca101=9p; pandora-data::ca25=15p; pandora-world::d93_publish_state=8p
+CA-102: pandora-world::e12_1d_ca102_104=3p
+CA-103: pandora-world::e12_1d_ca102_104=3p
+CA-104: pandora-world::e12_1d_ca102_104=3p
+CA-105: pandora-sim::e12_1c_scene=7p; pandora-sim:src/subsystem/integrator.rs; pandora-world::e12_1d_ca105=3p; pandora-world::e12_1d_ca105_events=1p
+CA-106: pandora-world::e12_1d_ca106=4p; pandora-world::e12_1d_dissolve=4p; pandora-world::e12_1d_tol68=4p; pandora-world::e12_1e_member_events=13p; pandora-world::e12_1f_remove=7p; pandora-world::e12_3h_moons=14p; pandora-world:src/world.rs; pandora-world:src/world_events.rs
+CA-107: pandora-world::e12_1f_ca107=2p
+CA-108: pandora-world::e12_1f_ca108=6p
+CA-109: pandora-lab::b0_tol72=15p; pandora-world::e12_1d_pb_threads=1p
+CA-110: pandora-data::e12_1b_oblate=4p; pandora-data:src/oblate.rs; pandora-sim::e12_1b_zonal=10p
+CA-111: pandora-sim:src/forces_zonal.rs; pandora-sim:src/iau_pole.rs; pandora-world::e12_1b_world=7p; pandora-world:src/region/nbody_massive.rs; pandora-world:src/zonal.rs
+CA-112: pandora-render::e12_2b_saturn_shape=3p; pandora-render::e12_2c_planet_shape=6p
+CA-113: pandora-sim::e12_1f_member_contact=6p; pandora-sim:src/subsystem/contact.rs; pandora-world::e12_1f_ca113=3p; pandora-world::e12_1f_ca113_members=3p; pandora-world::e12_1f_ca113_oracle_extract=0p; pandora-world::e12_1f_massive_ellipsoid=3p; pandora-world::e12_1h_planets_ellipsoid=11p; pandora-world:src/region/nbody_aim.rs; pandora-world:src/region/nbody_contacts.rs
+CA-114: pandora-sim::e12_1b_testmass=6p; pandora-sim::e12_1b_zonal=10p; pandora-world::e12_1b_neo_table=0p; pandora-world::p4b_closure_full=4p
+CA-115: pandora-sim::e12_1c_scene=7p
+CA-120: pandora-render::e12_2b_ring_shadow=4p; pandora-render::shadows_eclipse=10p; pandora-render:src/shadows/disc.rs; pandora-render:src/shadows/ellipsoid.rs; pandora-render:src/shadows/ellipsoid_gpu_tests.rs; pandora-render:src/shadows/gpu_tests.rs; pandora-render:src/shadows/mod.rs
+CA-121: pandora-render::e12_2b_ring_shadow=4p; pandora-render::e12_2c_pairs=7p; pandora-render:src/planet/ring_shadow.rs; pandora-render:src/rings/shadow.rs; pandora-render:src/shadows/ring_gpu_tests.rs
+CA-122: pandora-app::e12_2e_light_time=3p; pandora-app:src/light_time.rs; pandora-render:src/shadows/light_time.rs; pandora-render:src/shadows/light_time_tests.rs; pandora-world::e12_1e_alloc=1p; pandora-world::e12_1e_light_time=5p; pandora-world:src/light_time.rs
+CA-123: 
+CA-124: pandora-render::e12_2c_pairs=7p; pandora-render::shadows_eclipse=10p
+CA-125: pandora-render::shadows_eclipse=10p; pandora-render:src/shadows/mod.rs
+CA-126: pandora-app::e12_3c_no_eclipse_preset=2p
+CA-127: pandora-render::e12_2b_cost=0p; pandora-render::e12_2c_cost=0p; pandora-render::shadows_cost=0p
+CA-128: pandora-app::e12_3g_consumers=6p; pandora-data::e12_3g_orientations=4p; pandora-render::e12_3g_one_pole=3p; pandora-sim::e12_3g_pole=6p; pandora-world::e12_3g_orientation=13p; pandora-world:src/orientation.rs
+CA-130: pandora-i18n::ef33_catalog=16p; pandora-ui::ca73_inspector=9p; pandora-ui::e12_3a_planet_mass=9p; pandora-ui:src/planet_mass.rs
+CA-131: pandora-ui::e12_3a_planet_mass=9p; pandora-ui:src/panels/inspector.rs; pandora-ui:src/planet_mass.rs
+CA-132: pandora-app::e12_3c_moons=7p; pandora-app::e12_3c_pick=8p; pandora-ui::e12_3a_planet_mass=9p
+CA-133: pandora-app::e12_3c_labels=5p; pandora-app::e12_3c_pick=8p; pandora-app:src/bridge.rs; pandora-navigation:src/pick.rs; pandora-ui::e12_3c_labels=7p; pandora-ui:src/marker_labels.rs
+CA-134: pandora-app::e12_3b_moon_host=1p; pandora-app::e12_3h_moon_host=1p; pandora-ui::e12_3b_moon_notices=10p; pandora-world::e12_1e_member_events=13p
+CA-135: pandora-ui::e12_3b_moon_notices=10p
+CA-136: pandora-app::e12_3e_unmapped=18p; pandora-app:src/unmapped.rs; pandora-i18n:src/keys/ui.rs; pandora-render::e12_2d_moons=1p; pandora-render::e12_3e_coverage=2p; pandora-render:src/planet/body_textures.rs; pandora-ui::e12_3e_map_row=7p; pandora-ui:src/map_coverage.rs
+CA-137: pandora-render::e12_2d_moons=1p; pandora-render:src/planet/body_textures.rs; pandora-render:src/planet/mod.rs
+CA-138: pandora-app::e12_3d_range_end=5p; pandora-app:src/product.rs; pandora-ui::e12_3d_range_end=2p; pandora-ui:src/panels/time.rs; pandora-ui:src/ui.rs; pandora-world:src/host.rs
+CA-139: pandora-navigation::e12_3d_sweep=2p
+CA-147: pandora-app::e12_3h_moon_host=1p; pandora-app::e12_3h_moon_notices=3p; pandora-world::e12_3h_moons=14p
+CA-140: pandora-app::e12_3f_pre_moons_ui=2p; pandora-i18n::e12_3f_pre_moons_keys=3p; pandora-scenario::e12_1g_pre_moons=5p; pandora-world::e12_1g_pre_moons_files=3p
+CA-141: pandora-scenario::e12_1g_pre_moons=5p; pandora-world::e12_1g_pre_moons_files=3p
+CA-142: pandora-world::e12_1g_game_formats=3p; pandora-world:src/region/nbody_replay_tests.rs
+CA-143: pandora-world::u4_host_load_fuzz=10p; pandora-world::u4_replay_budget=8p
+CA-144: pandora-app::e12_3f_demo_plays=1p; pandora-world::e12_3f_demo_files=2p
+CA-145: 
+CA-146: 

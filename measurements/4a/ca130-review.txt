@@ -1,0 +1,6 @@
+# CA-130 : occurrences de 'masse du système' / 'system mass' dans les catalogues et le code
+crates/i18n/tests/ef33_catalog.rs:428:/// CA-130 : plus aucune « masse du système » dans les catalogues (la masse affichée est celle de la planète seule).
+crates/i18n/tests/ef33_catalog.rs:436:            for banned in ["masse du système", "system mass", "mass of the system"] {
+crates/ui/tests/ca73_inspector.rs:78:/// CA-130 : plus d'étiquette « masse du système » : les 26 corps portent la même étiquette « Masse ».
+crates/ui/tests/e12_3a_planet_mass.rs:3://! quand elles diffèrent ; plus de « masse du système ».
+# CA-130 : codes de choix par horizons_id 1..9
