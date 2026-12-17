@@ -156,6 +156,8 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
             replay_budget: None,
             tidal: Vec::new(),
             flat_planets: Arc::clone(&ctx.flat_planets),
+            moon_watch: Vec::new(),
+            moon_cut: Vec::new(),
             subs: match (&self.systems, &ctx.systems) {
                 (Some(_), Some(context)) => Some(super::subsystems::Subsystems {
                     context: Arc::clone(context),

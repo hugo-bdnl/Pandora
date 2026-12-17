@@ -463,6 +463,10 @@ impl World {
     /// `dissolve-subsystem` (natif, lot 1d) : coupe dure à l'instant de l'événement puis repli du système en un bloc, dans
     /// chaque région N-corps qui le porte. Un snapshot « événement » est pris avant (retour arrière, CA-106).
     fn process_dissolve(&mut self, envelope: &EventEnvelope) -> Result<Processed, WorldError> {
+        // Notification « lune non liée » sans dissolution (D137) : seule trace au journal, rien à replier.
+        if crate::world_contacts::is_moon_notice(&envelope.payload) {
+            return Ok(Processed::Applied(None));
+        }
         let planet = envelope
             .payload
             .get("system")

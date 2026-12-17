@@ -5,7 +5,9 @@
 //! | Test | Contrôle |
 //! |---|---|
 //! | `an_unbound_moon_is_announced_once_the_date_reaches_it` | rien avant la date, une ligne FR et EN après |
-//! | `the_four_other_motifs_give_no_notice_but_a_translated_journal_line` | `intrusion`, `hill-exit`, `planet-removed`, `last-moon-removed` |
+//! | `the_three_other_motifs_give_no_notice_but_a_translated_journal_line` | `intrusion`, `planet-removed`, `last-moon-removed` |
+//! | `a_hill_exit_is_announced_like_an_unbound_moon` | `hill-exit` : même ligne que `unbound` (`lunes-et-aplatissement.md` § 6, lot 3h) |
+//! | `a_moon_notice_has_its_own_journal_kind` | dissolution `notice` (lot 3h) : « Lune libérée », pas « Système de lunes replié » |
 //! | `a_collision_is_announced_for_the_moon_with_or_without_a_dissolution` | cible, projectile, avec et sans dissolution |
 //! | `repeated_cases_make_one_line_per_moon_and_type` | une ligne, compteur et date du dernier cas ; types non mélangés |
 //! | `a_rewind_a_cancellation_or_a_skip_removes_what_no_longer_happens` | date reculée, journal sans l'événement, impact ignoré |
@@ -117,16 +119,11 @@ fn an_unbound_moon_is_announced_once_the_date_reaches_it() {
 }
 
 #[test]
-fn the_four_other_motifs_give_no_notice_but_a_translated_journal_line() {
+fn the_three_other_motifs_give_no_notice_but_a_translated_journal_line() {
     let mut scene = Scene::reference();
     let (europa, jupiter) = (id_of(&scene, "Europa"), id_of(&scene, "Jupiter"));
     let cases = [
         ("intrusion", None, "massive body inside the Hill sphere"),
-        (
-            "hill-exit",
-            Some(europa),
-            "moon beyond half the Hill radius",
-        ),
         ("planet-removed", None, "planet removed"),
         ("last-moon-removed", Some(europa), "last moon removed"),
     ];
@@ -152,7 +149,7 @@ fn the_four_other_motifs_give_no_notice_but_a_translated_journal_line() {
                 Entry::Group(_) => panic!("pas de groupe"),
             })
             .collect();
-        assert_eq!(lines.len(), 4);
+        assert_eq!(lines.len(), 3);
         for (line, (motif, _, en_part)) in lines.iter().zip(&cases) {
             assert!(!line.kind.contains("dissolve-subsystem"), "{}", line.kind);
             assert!(!line.object.contains(motif), "motif brut : {}", line.object);
@@ -169,6 +166,53 @@ fn the_four_other_motifs_give_no_notice_but_a_translated_journal_line() {
                 .map(|l| (&l.kind, &l.object))
                 .collect::<Vec<_>>()
         );
+    }
+}
+
+#[test]
+fn a_hill_exit_is_announced_like_an_unbound_moon() {
+    let scene = Scene::reference();
+    let (europa, jupiter) = (id_of(&scene, "Europa"), id_of(&scene, "Jupiter"));
+    let scene = scene_with(
+        vec![dissolve(1, T_FIRST, jupiter, "hill-exit", Some(europa))],
+        T_FIRST,
+    );
+    assert_eq!(
+        texts(&scene, Lang::En),
+        [
+            "Unbound moon: Europa is no longer held by Jupiter (count: 1, last on 2000-01-01 12:16:40 UTC)"
+        ]
+    );
+}
+
+#[test]
+fn a_moon_notice_has_its_own_journal_kind() {
+    let scene = Scene::reference();
+    let (moon, earth) = (id_of(&scene, "Moon"), id_of(&scene, "Earth"));
+    let notice = envelope(
+        1,
+        T_FIRST,
+        "dissolve-subsystem",
+        json!({"system": earth, "motif": "unbound", "member": moon, "notice": true}),
+    );
+    let folded = dissolve(2, T_FIRST + 1.0, earth, "unbound", Some(moon));
+    let scene = scene_with(vec![notice, folded], T_SECOND);
+    let view = scene.view(None, None, true);
+    for (lang, expected) in [
+        (Lang::En, ["Moon set free", "Moon system folded"]),
+        (Lang::Fr, ["Lune libérée", "Système de lunes replié"]),
+    ] {
+        let c = catalog(lang);
+        let index = JournalIndex::default().refreshed(&view, &c);
+        let kinds: Vec<_> = index
+            .entries()
+            .iter()
+            .map(|e| match e {
+                Entry::Single(row) => row_text(row, &view, &c).kind,
+                Entry::Group(_) => panic!("pas de groupe"),
+            })
+            .collect();
+        assert_eq!(kinds, expected, "{lang:?}");
     }
 }
 

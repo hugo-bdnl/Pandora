@@ -51,6 +51,7 @@ fn occurrence_order(a: &Occurrence, b: &Occurrence) -> Ordering {
             primary, secondary, ..
         } => (1, *primary, *secondary),
         Occurrence::HierarchyBreak { system, .. } => (2, *system, 0),
+        Occurrence::MoonUnbound { planet, moon, .. } => (3, *planet, *moon),
     };
     a.t_tdb_s()
         .total_cmp(&b.t_tdb_s())
@@ -177,6 +178,8 @@ impl<I: Integrator> NBodyRegion<I> {
     /// Seconde moitié de la coupe : prédicteurs (option), grille ré-ancrée en `t_e`, anneau vidé, état de reprise
     /// unique, instant de la région.
     fn finish_cut(&mut self, t_e_tdb_s: f64, reset_predictors: bool) -> Result<(), WorldError> {
+        // Avant que l'anneau ne soit vidé : le franchissement d'une lune dans le pas coupé (D137).
+        self.note_cut_crossings(t_e_tdb_s);
         if reset_predictors {
             let state = self.massive.state();
             self.massive.reset(&state, self.forces).map_err(sim)?;
@@ -291,6 +294,7 @@ impl<I: Integrator> NBodyRegion<I> {
             }
         }
         self.tidal_occurrences(limit, &mut out)?;
+        self.moon_occurrences(limit, &mut out);
         for b in self.hierarchy_breaks() {
             if b.t_tdb_s >= self.time_tdb_s && b.t_tdb_s <= limit {
                 out.push(Occurrence::HierarchyBreak {
@@ -298,6 +302,8 @@ impl<I: Integrator> NBodyRegion<I> {
                     system: b.system,
                     motif: b.motif,
                     member_rank: b.member_rank,
+                    others_unbound_ranks: b.others_unbound_ranks,
+                    others_hill_exit_ranks: b.others_hill_exit_ranks,
                 });
             }
         }

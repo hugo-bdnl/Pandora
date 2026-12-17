@@ -21,8 +21,20 @@ pub const KIND_TIDAL_WARNING: &str = "tidal-warning";
 pub const KIND_IMPACT: &str = "impact";
 /// Type de l'événement de simulation d'une dissolution de sous-système (natif de `world`, lot 1d d'E1.2).
 pub const KIND_DISSOLVE: &str = "dissolve-subsystem";
-/// Motif de dissolution d'une lune non liée (`sim::subsystem::BreakMotif::label`) : le seul qui donne une notification.
+/// Motifs d'une lune que sa planète ne retient plus (`sim::subsystem::BreakMotif::label`) : `unbound` ou `hill-exit`
+/// (`lunes-et-aplatissement.md` § 6, « Lune non liée ») ; les seuls qui donnent une notification.
 pub const MOTIF_UNBOUND: &str = "unbound";
+pub const MOTIF_HILL_EXIT: &str = "hill-exit";
+/// Champ d'une dissolution qui n'est qu'une notification (lot 3h : lune du global, ou autre lune libérée au même instant).
+pub const FIELD_NOTICE: &str = "notice";
+/// Type affiché dans le journal pour une telle notification (`ui-event-kind-moon-unbound`).
+pub const KIND_MOON_UNBOUND_NOTICE: &str = "moon-unbound";
+
+/// Vrai pour une dissolution qui ne replie rien et signale seulement une lune libérée (lot 3h).
+pub fn is_moon_notice(envelope: &EventEnvelope) -> bool {
+    envelope.kind.0 == KIND_DISSOLVE
+        && envelope.payload.get(FIELD_NOTICE).and_then(Value::as_bool) == Some(true)
+}
 
 /// Paire (primaire, secondaire) d'un avertissement de marée.
 pub type Pair = (u64, u64);
@@ -30,7 +42,7 @@ pub type Pair = (u64, u64);
 /// Ce qui arrive à une lune et que l'interface annonce (EF-45).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum MoonEventKind {
-    /// Lune non liée à sa planète (dissolution de motif `unbound`).
+    /// Lune non liée à sa planète (motif `unbound` ou `hill-exit`).
     Unbound,
     /// Lune percutée, ou qui s'écrase sur un corps (événement d'impact, côté cible ou côté projectile).
     Collision,
@@ -67,7 +79,7 @@ pub struct EventFacts {
 }
 
 /// Ce qu'un événement de simulation fait aux lunes : `(type, identifiant de la lune, planète)`. Une dissolution de
-/// motif `unbound` nomme sa lune (`member`) ; un impact touche la cible et le projectile (la classification « lune »
+/// motif `unbound` ou `hill-exit` nomme sa lune (`member`) ; un impact touche la cible et le projectile (la classification « lune »
 /// se fait à l'affichage, sur la table d'objets). Les autres motifs et les événements de l'utilisateur : rien.
 fn moon_touches(envelope: &EventEnvelope) -> Vec<(MoonEventKind, u64, Option<u64>)> {
     if envelope.origin != EventOrigin::Simulation {
@@ -76,7 +88,10 @@ fn moon_touches(envelope: &EventEnvelope) -> Vec<(MoonEventKind, u64, Option<u64
     let field = |name: &str| envelope.payload.get(name).and_then(Value::as_u64);
     match envelope.kind.0.as_str() {
         KIND_DISSOLVE
-            if envelope.payload.get("motif").and_then(Value::as_str) == Some(MOTIF_UNBOUND) =>
+            if matches!(
+                envelope.payload.get("motif").and_then(Value::as_str),
+                Some(MOTIF_UNBOUND | MOTIF_HILL_EXIT)
+            ) =>
         {
             field("member")
                 .map(|moon| (MoonEventKind::Unbound, moon, field("system")))
