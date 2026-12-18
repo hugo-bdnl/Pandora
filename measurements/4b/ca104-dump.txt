@@ -1,0 +1,18 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.25s
+────────────
+ Nextest run ID 1219203e-6b2c-4702-a5d5-b2d7e4c79d55 with nextest profile: default
+    Starting 1 test across 1 binary (4 tests and 131 binaries skipped)
+       START [         ] (1/1) pandora-world::e12_4b_bench ca104_dump_trajectories
+
+running 1 test
+B4B-DUMP : 4408 instants, 13 fenêtres, 10 s
+B4B-CADENCE,2036-02-11 22:14,1139652840.0,écart maximal entre saut unique et échantillonnage 0.000000e0 m (8 corps)
+B4B-CADENCE,2037-06-13 00:00,1181736000.0,écart maximal entre saut unique et échantillonnage 0.000000e0 m (8 corps)
+test ca104_dump_trajectories ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 19.97s
+
+        PASS [  19.982s] (1/1) pandora-world::e12_4b_bench ca104_dump_trajectories
+────────────
+     Summary [  19.982s] 1 test run: 1 passed, 4 skipped
+exit=0

@@ -1,0 +1,185 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.38s
+────────────
+ Nextest run ID 513a273f-f224-4326-a216-0fbdc33ef385 with nextest profile: default
+    Starting 1 test across 1 binary (4 tests and 131 binaries skipped)
+       START [         ] (1/1) pandora-world::e12_4b_bench cell_1976_07_01
+
+running 1 test
+B4B,1976-07-01,1 an,365,global,Sun,TOL-06,0.044396,1,-
+B4B,1976-07-01,1 an,365,global,Mercury,TOL-01,0.232128,1,-
+B4B,1976-07-01,1 an,365,global,Venus,TOL-01,0.047756,1,-
+B4B,1976-07-01,1 an,365,global,Earth,TOL-01,0.027318,1,-
+B4B,1976-07-01,1 an,365,global,Moon,TOL-04,3.923645,60,-
+B4B,1976-07-01,1 an,365,global,Mars,TOL-01,0.067880,1,-
+B4B,1976-07-01,1 an,365,global,Ceres,TOL-05,0.507943,3,-
+B4B,1976-07-01,1 an,365,global,Pallas,TOL-05,0.142120,3,-
+B4B,1976-07-01,1 an,365,global,Vesta,TOL-05,0.114567,3,-
+B4B,1976-07-01,1 an,365,barycentre,Jupiter,TOL-02,0.085952,1,-
+B4B,1976-07-01,1 an,365,planete,Jupiter,TOL-62,0.000407,0.1,-
+B4B,1976-07-01,1 an,365,lune,Io,TOL-63,8.315948,20,2000
+B4B,1976-07-01,1 an,365,lune,Europa,TOL-63,13.384576,10,1600
+B4B-C7,1976-07-01,1 an,365,lune,Europa,TOL-63,13.384576,10,1600
+B4B,1976-07-01,1 an,365,lune,Ganymede,TOL-63,3.537431,6,1300
+B4B,1976-07-01,1 an,365,lune,Callisto,TOL-63,2.531312,30,950
+B4B,1976-07-01,1 an,365,barycentre,Saturn,TOL-02,0.011025,1,-
+B4B,1976-07-01,1 an,365,planete,Saturn,TOL-62,0.039287,15,-
+B4B,1976-07-01,1 an,365,lune,Titan,TOL-63,166.023582,500,-
+B4B,1976-07-01,1 an,365,barycentre,Uranus,TOL-02,0.017763,1,-
+B4B,1976-07-01,1 an,365,planete,Uranus,TOL-62,0.000169,0.2,-
+B4B,1976-07-01,1 an,365,lune,Ariel,TOL-63,11.352762,25,-
+B4B,1976-07-01,1 an,365,lune,Umbriel,TOL-63,3.616164,20,-
+B4B,1976-07-01,1 an,365,lune,Titania,TOL-63,3.871387,26,-
+B4B,1976-07-01,1 an,365,lune,Oberon,TOL-63,0.155578,2,-
+B4B,1976-07-01,1 an,365,lune,Miranda,TOL-63,14.772524,40,-
+B4B,1976-07-01,1 an,365,barycentre,Neptune,TOL-03,0.066292,1,-
+B4B,1976-07-01,1 an,365,planete,Neptune,TOL-62,0.002217,0.1,-
+B4B,1976-07-01,1 an,365,lune,Triton,TOL-63,10.608409,25,-
+B4B,1976-07-01,1 an,365,barycentre,Pluto,TOL-03,0.066610,1,-
+B4B,1976-07-01,1 an,365,planete,Pluto,TOL-62,0.233277,1,-
+B4B,1976-07-01,1 an,365,lune,Charon,TOL-63,2.144606,7,-
+B4B,1976-07-01,1 an,365,lune-geo,Moon,TOL-74,3.915856,12,-
+B4B,1976-07-01,1 an,366,global,Sun,TOL-06,0.044640,1,-
+B4B,1976-07-01,1 an,366,global,Mercury,TOL-01,0.229451,1,-
+B4B,1976-07-01,1 an,366,global,Venus,TOL-01,0.048234,1,-
+B4B,1976-07-01,1 an,366,global,Earth,TOL-01,0.038450,1,-
+B4B,1976-07-01,1 an,366,global,Moon,TOL-04,3.898653,60,-
+B4B,1976-07-01,1 an,366,global,Mars,TOL-01,0.067631,1,-
+B4B,1976-07-01,1 an,366,global,Ceres,TOL-05,0.510432,3,-
+B4B,1976-07-01,1 an,366,global,Pallas,TOL-05,0.143242,3,-
+B4B,1976-07-01,1 an,366,global,Vesta,TOL-05,0.115357,3,-
+B4B,1976-07-01,1 an,366,barycentre,Jupiter,TOL-02,0.086428,1,-
+B4B,1976-07-01,1 an,366,planete,Jupiter,TOL-62,0.000540,0.1,-
+B4B,1976-07-01,1 an,366,lune,Io,TOL-63,8.047554,20,2000
+B4B,1976-07-01,1 an,366,lune,Europa,TOL-63,13.504277,10,1600
+B4B-C7,1976-07-01,1 an,366,lune,Europa,TOL-63,13.504277,10,1600
+B4B,1976-07-01,1 an,366,lune,Ganymede,TOL-63,3.561631,6,1300
+B4B,1976-07-01,1 an,366,lune,Callisto,TOL-63,2.531396,30,950
+B4B,1976-07-01,1 an,366,barycentre,Saturn,TOL-02,0.011086,1,-
+B4B,1976-07-01,1 an,366,planete,Saturn,TOL-62,0.038905,15,-
+B4B,1976-07-01,1 an,366,lune,Titan,TOL-63,164.405718,500,-
+B4B,1976-07-01,1 an,366,barycentre,Uranus,TOL-02,0.017860,1,-
+B4B,1976-07-01,1 an,366,planete,Uranus,TOL-62,0.000303,0.2,-
+B4B,1976-07-01,1 an,366,lune,Ariel,TOL-63,11.412228,25,-
+B4B,1976-07-01,1 an,366,lune,Umbriel,TOL-63,3.633265,20,-
+B4B,1976-07-01,1 an,366,lune,Titania,TOL-63,3.875095,26,-
+B4B,1976-07-01,1 an,366,lune,Oberon,TOL-63,0.157752,2,-
+B4B,1976-07-01,1 an,366,lune,Miranda,TOL-63,14.972607,40,-
+B4B,1976-07-01,1 an,366,barycentre,Neptune,TOL-03,0.066655,1,-
+B4B,1976-07-01,1 an,366,planete,Neptune,TOL-62,0.002336,0.1,-
+B4B,1976-07-01,1 an,366,lune,Triton,TOL-63,11.176394,25,-
+B4B,1976-07-01,1 an,366,barycentre,Pluto,TOL-03,0.066975,1,-
+B4B,1976-07-01,1 an,366,planete,Pluto,TOL-62,0.234687,1,-
+B4B,1976-07-01,1 an,366,lune,Charon,TOL-63,2.157566,7,-
+B4B,1976-07-01,1 an,366,lune-geo,Moon,TOL-74,3.898153,12,-
+B4B,1976-07-01,10 ans,3652,global,Sun,TOL-06,2.794531,3,-
+B4B,1976-07-01,10 ans,3652,global,Mercury,TOL-01,1.420236,10,-
+B4B,1976-07-01,10 ans,3652,global,Venus,TOL-01,2.759278,10,-
+B4B,1976-07-01,10 ans,3652,global,Earth,TOL-01,3.324631,10,-
+B4B,1976-07-01,10 ans,3652,global,Moon,TOL-04,33.108410,600,-
+B4B,1976-07-01,10 ans,3652,global,Mars,TOL-01,4.078898,10,-
+B4B,1976-07-01,10 ans,3652,global,Ceres,TOL-05,11.030954,60,-
+B4B,1976-07-01,10 ans,3652,global,Pallas,TOL-05,4.476133,60,-
+B4B,1976-07-01,10 ans,3652,global,Vesta,TOL-05,19.076924,60,-
+B4B,1976-07-01,10 ans,3652,barycentre,Jupiter,TOL-02,6.658227,50,-
+B4B,1976-07-01,10 ans,3652,planete,Jupiter,TOL-62,0.003541,0.1,-
+B4B,1976-07-01,10 ans,3652,lune,Io,TOL-63,46.558933,30,2000
+B4B-C7,1976-07-01,10 ans,3652,lune,Io,TOL-63,46.558933,30,2000
+B4B,1976-07-01,10 ans,3652,lune,Europa,TOL-63,22.412768,60,1600
+B4B,1976-07-01,10 ans,3652,lune,Ganymede,TOL-63,50.309945,45,1300
+B4B-C7,1976-07-01,10 ans,3652,lune,Ganymede,TOL-63,50.309945,45,1300
+B4B,1976-07-01,10 ans,3652,lune,Callisto,TOL-63,21.234819,300,950
+B4B,1976-07-01,10 ans,3652,barycentre,Saturn,TOL-02,3.091227,50,-
+B4B,1976-07-01,10 ans,3652,planete,Saturn,TOL-62,0.401272,16,-
+B4B,1976-07-01,10 ans,3652,lune,Titan,TOL-63,1695.726975,5000,-
+B4B,1976-07-01,10 ans,3652,barycentre,Uranus,TOL-02,1.673076,50,-
+B4B,1976-07-01,10 ans,3652,planete,Uranus,TOL-62,0.001562,1,-
+B4B,1976-07-01,10 ans,3652,lune,Ariel,TOL-63,121.981233,210,-
+B4B,1976-07-01,10 ans,3652,lune,Umbriel,TOL-63,35.082580,190,-
+B4B,1976-07-01,10 ans,3652,lune,Titania,TOL-63,38.794923,260,-
+B4B,1976-07-01,10 ans,3652,lune,Oberon,TOL-63,1.434864,15,-
+B4B,1976-07-01,10 ans,3652,lune,Miranda,TOL-63,160.818390,400,-
+B4B,1976-07-01,10 ans,3652,barycentre,Neptune,TOL-03,6.666305,50,-
+B4B,1976-07-01,10 ans,3652,planete,Neptune,TOL-62,0.022663,0.2,-
+B4B,1976-07-01,10 ans,3652,lune,Triton,TOL-63,108.458974,220,-
+B4B,1976-07-01,10 ans,3652,barycentre,Pluto,TOL-03,6.442810,50,-
+B4B,1976-07-01,10 ans,3652,planete,Pluto,TOL-62,2.359868,5,-
+B4B,1976-07-01,10 ans,3652,lune,Charon,TOL-63,21.695144,70,-
+B4B,1976-07-01,10 ans,3652,lune-geo,Moon,TOL-74,35.267515,50,-
+B4B,1976-07-01,10 ans,3653,global,Sun,TOL-06,2.795701,3,-
+B4B,1976-07-01,10 ans,3653,global,Mercury,TOL-01,1.331607,10,-
+B4B,1976-07-01,10 ans,3653,global,Venus,TOL-01,2.758611,10,-
+B4B,1976-07-01,10 ans,3653,global,Earth,TOL-01,3.385217,10,-
+B4B,1976-07-01,10 ans,3653,global,Moon,TOL-04,32.392575,600,-
+B4B,1976-07-01,10 ans,3653,global,Mars,TOL-01,4.078489,10,-
+B4B,1976-07-01,10 ans,3653,global,Ceres,TOL-05,11.022113,60,-
+B4B,1976-07-01,10 ans,3653,global,Pallas,TOL-05,4.490711,60,-
+B4B,1976-07-01,10 ans,3653,global,Vesta,TOL-05,19.064375,60,-
+B4B,1976-07-01,10 ans,3653,barycentre,Jupiter,TOL-02,6.659133,50,-
+B4B,1976-07-01,10 ans,3653,planete,Jupiter,TOL-62,0.003097,0.1,-
+B4B,1976-07-01,10 ans,3653,lune,Io,TOL-63,46.679059,30,2000
+B4B-C7,1976-07-01,10 ans,3653,lune,Io,TOL-63,46.679059,30,2000
+B4B,1976-07-01,10 ans,3653,lune,Europa,TOL-63,22.496051,60,1600
+B4B,1976-07-01,10 ans,3653,lune,Ganymede,TOL-63,50.306803,45,1300
+B4B-C7,1976-07-01,10 ans,3653,lune,Ganymede,TOL-63,50.306803,45,1300
+B4B,1976-07-01,10 ans,3653,lune,Callisto,TOL-63,21.285648,300,950
+B4B,1976-07-01,10 ans,3653,barycentre,Saturn,TOL-02,3.093740,50,-
+B4B,1976-07-01,10 ans,3653,planete,Saturn,TOL-62,0.399364,16,-
+B4B,1976-07-01,10 ans,3653,lune,Titan,TOL-63,1687.662039,5000,-
+B4B,1976-07-01,10 ans,3653,barycentre,Uranus,TOL-02,1.673941,50,-
+B4B,1976-07-01,10 ans,3653,planete,Uranus,TOL-62,0.001372,1,-
+B4B,1976-07-01,10 ans,3653,lune,Ariel,TOL-63,122.623367,210,-
+B4B,1976-07-01,10 ans,3653,lune,Umbriel,TOL-63,35.044567,190,-
+B4B,1976-07-01,10 ans,3653,lune,Titania,TOL-63,38.960937,260,-
+B4B,1976-07-01,10 ans,3653,lune,Oberon,TOL-63,1.463210,15,-
+B4B,1976-07-01,10 ans,3653,lune,Miranda,TOL-63,160.975719,400,-
+B4B,1976-07-01,10 ans,3653,barycentre,Neptune,TOL-03,6.669990,50,-
+B4B,1976-07-01,10 ans,3653,planete,Neptune,TOL-62,0.022315,0.2,-
+B4B,1976-07-01,10 ans,3653,lune,Triton,TOL-63,106.794177,220,-
+B4B,1976-07-01,10 ans,3653,barycentre,Pluto,TOL-03,6.446266,50,-
+B4B,1976-07-01,10 ans,3653,planete,Pluto,TOL-62,2.358885,5,-
+B4B,1976-07-01,10 ans,3653,lune,Charon,TOL-63,21.686109,70,-
+B4B,1976-07-01,10 ans,3653,lune-geo,Moon,TOL-74,35.069878,50,-
+        SLOW [> 60.000s] (───) pandora-world::e12_4b_bench cell_1976_07_01
+test cell_1976_07_01 has been running for over 60 seconds
+        SLOW [>120.000s] (───) pandora-world::e12_4b_bench cell_1976_07_01
+B4B,1976-07-01,100 ans,36525,global,Sun,TOL-06,27.182170,100,-
+B4B,1976-07-01,100 ans,36525,global,Mercury,TOL-01,44.604703,100,-
+B4B,1976-07-01,100 ans,36525,global,Venus,TOL-01,27.271095,100,-
+B4B,1976-07-01,100 ans,36525,global,Earth,TOL-01,34.513967,100,-
+B4B,1976-07-01,100 ans,36525,global,Moon,TOL-04,344.988512,5000,-
+B4B,1976-07-01,100 ans,36525,global,Mars,TOL-01,41.613323,100,-
+B4B,1976-07-01,100 ans,36525,global,Ceres,TOL-05,695.502202,6000,-
+B4B,1976-07-01,100 ans,36525,global,Pallas,TOL-05,105.680824,6000,-
+B4B,1976-07-01,100 ans,36525,global,Vesta,TOL-05,237.556072,6000,-
+B4B,1976-07-01,100 ans,36525,barycentre,Jupiter,TOL-02,35.465256,500,-
+B4B,1976-07-01,100 ans,36525,planete,Jupiter,TOL-62,0.049649,-,-
+B4B,1976-07-01,100 ans,36525,lune,Io,TOL-63,484.984274,-,2000
+B4B,1976-07-01,100 ans,36525,lune,Europa,TOL-63,65.250868,-,1600
+B4B,1976-07-01,100 ans,36525,lune,Ganymede,TOL-63,495.633264,-,1300
+B4B,1976-07-01,100 ans,36525,lune,Callisto,TOL-63,219.863111,-,950
+B4B,1976-07-01,100 ans,36525,barycentre,Saturn,TOL-02,61.253770,500,-
+B4B,1976-07-01,100 ans,36525,planete,Saturn,TOL-62,3.937158,-,-
+B4B,1976-07-01,100 ans,36525,lune,Titan,TOL-63,16637.927774,-,-
+B4B,1976-07-01,100 ans,36525,barycentre,Uranus,TOL-02,92.072479,500,-
+B4B,1976-07-01,100 ans,36525,planete,Uranus,TOL-62,0.039972,-,-
+B4B,1976-07-01,100 ans,36525,lune,Ariel,TOL-63,2089.142542,-,-
+B4B,1976-07-01,100 ans,36525,lune,Umbriel,TOL-63,265.258383,-,-
+B4B,1976-07-01,100 ans,36525,lune,Titania,TOL-63,390.125980,-,-
+B4B,1976-07-01,100 ans,36525,lune,Oberon,TOL-63,11.947614,-,-
+B4B,1976-07-01,100 ans,36525,lune,Miranda,TOL-63,2281.218076,-,-
+B4B,1976-07-01,100 ans,36525,barycentre,Neptune,TOL-03,869.898613,3000,-
+B4B,1976-07-01,100 ans,36525,planete,Neptune,TOL-62,0.227779,-,-
+B4B,1976-07-01,100 ans,36525,lune,Triton,TOL-63,1090.114458,-,-
+B4B,1976-07-01,100 ans,36525,barycentre,Pluto,TOL-03,613.049508,3000,-
+B4B,1976-07-01,100 ans,36525,planete,Pluto,TOL-62,23.625038,-,-
+B4B,1976-07-01,100 ans,36525,lune,Charon,TOL-63,217.193775,-,-
+B4B,1976-07-01,100 ans,36525,lune-geo,Moon,TOL-74,376.304072,1200,-
+B4B-FIN,1976-07-01,0 dépassements fermes
+test cell_1976_07_01 ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 164.47s
+
+        PASS [ 164.542s] (1/1) pandora-world::e12_4b_bench cell_1976_07_01
+────────────
+     Summary [ 164.741s] 1 test run: 1 passed (1 slow), 4 skipped
+exit=0
