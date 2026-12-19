@@ -47,7 +47,7 @@ pub struct PathDriver {
 
 impl PathDriver {
     pub fn new(options: &Options) -> Result<Self, String> {
-        let scene = Scene::r1()?;
+        let scene = Scene::named(&options.scene)?;
         let earth = scene
             .index_of("earth")
             .ok_or("corps `earth` absent de la scène")?;
@@ -82,6 +82,13 @@ impl PathDriver {
         earth
             .try_add(self.direction * (self.earth_radius_m + altitude_m(t_s)))
             .map_err(|e| format!("caméra : {e}"))
+    }
+
+    /// Corps supplémentaires de la frame : les repères au sol, puis (scène `e12`) les corps aplatis à l'instant de la frame.
+    fn extra_bodies(&self, earth: UniversePos, t_tdb_s: f64) -> Result<Vec<BodyDraw>, String> {
+        let mut bodies = self.landmarks(earth)?;
+        bodies.extend(self.scene.shaped_draws(t_tdb_s)?);
+        Ok(bodies)
     }
 
     /// Repères visibles : un cube de 1 m et un cube de 100 km posés sur la surface, sous la caméra.
@@ -144,7 +151,7 @@ impl Driver for PathDriver {
         };
         Ok(DriverFrame {
             camera,
-            extra_bodies: self.landmarks(earth)?,
+            extra_bodies: self.extra_bodies(earth, self.t_tdb_s(ctx.wall_s))?,
             done: false,
             cam_altitude_m: distance_m - self.earth_radius_m,
             clamped: self.scene.take_clamped(),
@@ -152,8 +159,13 @@ impl Driver for PathDriver {
         })
     }
 
-    fn finish(&mut self, _out_dir: &Path) -> Result<(), String> {
-        Ok(())
+    /// Écrit `scene.json` : la scène réellement rendue (preuve lue par `tools/q4c`, CA-152). Les ombres, elles, sont prouvées par
+    /// `shadows.enabled` de `run.json` (valeur lue sur le rendu).
+    fn finish(&mut self, out_dir: &Path) -> Result<(), String> {
+        let text = serde_json::to_string_pretty(&self.scene.summary_json())
+            .map_err(|e| format!("scene.json : {e}"))?;
+        std::fs::write(out_dir.join("scene.json"), text + "\n")
+            .map_err(|e| format!("scene.json : {e}"))
     }
 }
 
@@ -235,6 +247,51 @@ mod tests {
             "{} contre {expected}",
             frame.cam_altitude_m
         );
+    }
+
+    /// `--scene e12` garde le trajet de caméra de `path` (même Terre, même altitude) et rend les 26 corps : 12 lunes, 7 corps
+    /// aplatis passés en corps supplémentaires (formes), les 2 repères au sol.
+    #[test]
+    fn the_e12_path_keeps_the_camera_path_and_draws_the_e12_content() {
+        let mut e12 = PathDriver::new(&Options::parse_from([
+            "pandora-lab",
+            "--scenario",
+            "path",
+            "--scene",
+            "e12",
+            "--out",
+            "o",
+        ]))
+        .expect("scène e12");
+        let mut r1 = driver();
+        assert_eq!(e12.scene.bodies().len(), 26);
+        assert_eq!(e12.scene.moon_count(), 12);
+        let ctx = DriverContext {
+            frame_index: 0,
+            wall_s: 12.3,
+            viewport_px: [1920, 1080],
+        };
+        let (a, b) = (e12.update(&ctx).expect("e12"), r1.update(&ctx).expect("r1"));
+        assert!((a.cam_altitude_m - b.cam_altitude_m).abs() < 1.0e-3);
+        assert_eq!(a.extra_bodies.len(), 2 + 7);
+        assert_eq!(b.extra_bodies.len(), 2);
+        let state = e12.frame_state(&ctx).expect("état");
+        assert_eq!(state.objects.len() + 7, 26);
+        let dir = std::env::temp_dir().join(format!("pandora-lab-scene-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dossier");
+        e12.finish(&dir).expect("scene.json");
+        let written: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("scene.json")).expect("lu"))
+                .expect("json");
+        assert_eq!(
+            (written["scene"].as_str(), written["bodies"].as_u64()),
+            (Some("e12"), Some(26))
+        );
+        assert_eq!(
+            (written["moons"].as_u64(), written["flattened"].as_u64()),
+            (Some(12), Some(7))
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

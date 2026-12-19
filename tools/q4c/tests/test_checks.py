@@ -180,8 +180,22 @@ class SceneTests(unittest.TestCase):
         self.assertEqual(checks.shadows_active_check(None, "x").status, ALERT)
         self.assertEqual(checks.shadows_active_check({"shadows": {"enabled": False}}, "x").status, FAIL)
 
-    def test_the_lab_path_always_alerts_until_it_carries_the_e12_content(self):
-        self.assertEqual((checks.lab_content_alert().ca, checks.lab_content_alert().status), ("CA-152", ALERT))
+    def test_the_lab_path_scene_is_proven_by_scene_json_and_the_shadows_flag(self):
+        on, good = {"shadows": {"enabled": True}}, {"scene": "e12", "bodies": 26, "moons": 12, "flattened": 7}
+        self.assertEqual(checks.lab_scene_check(good, on, "p1").status, PASS)
+        self.assertEqual(checks.lab_scene_check(None, on, "p1").status, ALERT)                       # lab ancien : preuve absente
+        self.assertEqual(checks.lab_scene_check({**good, "bodies": 14, "moons": 0, "flattened": 0}, on, "p1").status, FAIL)   # r1
+        self.assertEqual(checks.lab_scene_check(good, {"shadows": {"enabled": False}}, "p1").status, FAIL)
+        self.assertEqual(checks.lab_scene_check(good, {}, "p1").status, FAIL)
+        self.assertEqual(checks.lab_scene_check(good, on, "p1").ca, "CA-152")
+
+    def test_read_scene_json_tolerates_missing_or_broken_files(self):
+        with tempfile.TemporaryDirectory() as t:
+            self.assertIsNone(checks.read_scene_json(Path(t)))
+            (Path(t) / "scene.json").write_text("{pas du json", encoding="utf-8")
+            self.assertIsNone(checks.read_scene_json(Path(t)))
+            (Path(t) / "scene.json").write_text('{"bodies": 26}', encoding="utf-8")
+            self.assertEqual(checks.read_scene_json(Path(t)), {"bodies": 26})
 
 
 class ShotTests(unittest.TestCase):

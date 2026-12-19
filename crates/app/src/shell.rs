@@ -622,6 +622,7 @@ impl App {
         let resolution = renderer.size_px();
         let test_mass_set = source.test_mass_set();
         let load_scene = source.load_scene();
+        let shadows_enabled = renderer.shadows_enabled();
 
         // Destruction explicite, des ressources dérivées vers le device.
         phase_log::enter("finish.drop_source");
@@ -651,6 +652,7 @@ impl App {
                 skipped,
                 test_mass_set,
                 load_scene,
+                shadows_enabled,
             });
             metrics::write_outputs(&dir, &rows, &run_json)?;
         }
@@ -695,6 +697,8 @@ pub struct RunMeta<'a> {
     pub test_mass_set: Option<TestMassSet>,
     /// Scène de charge (`--load-scene`) : corps chargés et publiés. `None` : produit normal, `run.json` inchangé.
     pub load_scene: Option<LoadSceneCounts>,
+    /// Valeur réelle de `PostSettings::shadows_enabled` au moment de la mesure (`shadows.enabled`, CA-150, CA-152).
+    pub shadows_enabled: bool,
 }
 
 /// Décomptes de la scène de charge consignés dans `run.json` (`loadScene`) : `massive` et `test_masses` chargés dans le monde, les
@@ -749,6 +753,7 @@ pub fn run_json(m: &RunMeta<'_>) -> serde_json::Value {
         "skippedFrames": m.skipped,
         "framesWithGpuTimes": m.rows.iter().filter(|r| r.gpu.is_some()).count(),
         "lastPhase": phase_log::last(),
+        "shadows": { "enabled": m.shadows_enabled },
     });
     if let Some(set) = m.test_mass_set {
         json["testMassSet"] = serde_json::Value::from(test_mass_set_name(set));
@@ -963,6 +968,7 @@ mod tests {
             skipped: 0,
             test_mass_set: Some(TestMassSet::Full),
             load_scene: None,
+            shadows_enabled: true,
         };
         let same = run_json(&meta(PresentModeRequest::Immediate));
         assert_eq!(same["testMassSet"], "Full", "jeu chargé, ADR-0019 point 4");
@@ -985,6 +991,18 @@ mod tests {
         assert_eq!(loaded["loadScene"]["testMasses"], 10_000);
         assert_eq!(loaded["loadScene"]["publishedTestMasses"], 10_000);
         assert!(loaded.get("testMassSet").is_none());
+        assert_eq!(
+            same["shadows"]["enabled"], true,
+            "ombres actives : preuve CA-150"
+        );
+        let off = run_json(&RunMeta {
+            shadows_enabled: false,
+            ..meta(PresentModeRequest::Immediate)
+        });
+        assert_eq!(
+            off["shadows"]["enabled"], false,
+            "valeur réelle, jamais un défaut"
+        );
         assert_eq!(same["schema"], "pandora-run/2");
         assert_eq!(same["scenario"], "path");
         assert_eq!(same["displayRefreshHz"], 144.0);

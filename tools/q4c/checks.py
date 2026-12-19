@@ -211,11 +211,31 @@ def shadows_active_check(run: dict | None, label: str) -> Check:
                  "est « ombres actives » (PostSettings), à confirmer par les captures")
 
 
-def lab_content_alert() -> Check:
-    """`lab path` joue la scène r1 d'E1.1 (14 corps, sans lunes ni ombres) : un PASS de CA-152 ne prouve pas « ombres comprises »."""
-    return Check("CA-152", "`path` avec le contenu E1.2 (26 corps, lunes, ombres)", ALERT, "scène r1 d'E1.1 (14 corps, ni lunes ni ombres)",
-                 "contenu E1.2", "CA-152", "point d'instrumentation I-5 (crates/lab, measurements/4c/PROTOCOLE.md § 7) ; les décades du produit "
-                 "(scène de référence, ombres actives) sont consignées en INFO dans l'étape ca150-scene")
+LAB_E12_BODIES, LAB_E12_MOONS = 26, 12     # `lab path --scene e12` (crates/lab/src/bodies.rs, `Scene::e12`)
+
+
+def read_scene_json(pass_dir: Path) -> dict | None:
+    """`scene.json` écrit par `lab path` dans le dossier de la passe (corps, lunes, corps aplatis réellement rendus) ; `None` si absent."""
+    try:
+        data = json.loads((pass_dir / "scene.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def lab_scene_check(scene: dict | None, run: dict | None, label: str) -> Check:
+    """`lab path --scene e12` porte le contenu d'E1.2 (26 corps, 12 lunes, aplatissement) avec les ombres actives (`run.json`). Preuve
+    absente (`scene.json` d'un lab ancien) : ALERT, jamais un PASS par défaut ; contenu différent ou ombres coupées : FAIL."""
+    name = f"[{label}] `path` avec le contenu E1.2 (26 corps, 12 lunes, aplatissement, ombres)"
+    expected = f"{LAB_E12_BODIES} corps dont {LAB_E12_MOONS} lunes, corps aplatis > 0, shadows.enabled = true"
+    if not isinstance(scene, dict):
+        return Check("CA-152", name, ALERT, "scene.json absent", expected, "CA-152", "preuve absente : lab ancien (point I-5) ou passe sans scène")
+    bodies, moons, flat = scene.get("bodies"), scene.get("moons"), scene.get("flattened")
+    sh = (run or {}).get("shadows")
+    shadows_on = isinstance(sh, dict) and sh.get("enabled") is True
+    ok = bodies == LAB_E12_BODIES and moons == LAB_E12_MOONS and isinstance(flat, int) and flat > 0 and shadows_on
+    measured = f"{bodies} corps dont {moons} lunes, {flat} aplatis, ombres {'actives' if shadows_on else 'ABSENTES ou coupées'}"
+    return Check("CA-152", name, verdict(ok), measured, expected, "CA-152")
 
 
 def shot_checks(planet: str, stats: dict | None, capture: Path, run: dict | None) -> list[Check]:

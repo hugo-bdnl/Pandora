@@ -7,9 +7,9 @@ import os
 from dataclasses import replace
 from pathlib import Path
 
-from harness import contracts
+from harness import apprun, contracts
 from harness.errors import HarnessError
-from harness.results import FAIL, INFO, Check, verdict
+from harness.results import ALERT, FAIL, INFO, PASS, Check, verdict
 
 from q3 import procs, product
 from q3 import steps as q3steps
@@ -100,10 +100,55 @@ def step_tracy(cfg: Config, ctx: Context, head: str) -> StepOutput:
     return relabeled(q3steps.step_tracy(cfg, ctx, head, "ca150-tracy", "ca150-scene"), MAP_TRACY)
 
 
-def step_lab_path(cfg: Config, ctx: Context, head: str) -> StepOutput:
-    out = relabeled(q3steps.step_lab_path(cfg, ctx, head, "lab-path"), MAP_LAB)
-    out.checks.append(checks.lab_content_alert())
+LAB_E12_SCENE = "e12"       # `lab path --scene e12` : 26 corps dont 12 lunes, aplatissement, ombres actives (point I-5)
+
+
+def run_lab_e12(cfg: Config, step: str, out: StepOutput) -> list[Path]:
+    """Passes `lab path --scene e12` : mêmes durées, chauffe et repos que `q3.steps.run_lab` (trajet de caméra de `path` inchangé)."""
+    dirs = []
+    for k in range(1, cfg.lab_passes + 1):
+        d = cfg.raw(step) / f"pass-{k}"
+        d.mkdir(parents=True, exist_ok=True)
+        print(f"  {step} passe {k}/{cfg.lab_passes}", flush=True)
+        args = ["--scenario", "path", "--scene", LAB_E12_SCENE, "--out", str(d), "--duration-s", f"{cfg.path_duration_s:g}",
+                "--warmup-s", f"{cfg.lab_warmup_s:g}"]
+        run = apprun.launch([str(cfg.lab_exe)], args, timeout_s=cfg.path_duration_s + cfg.lab_warmup_s + 180)
+        (d / "stdout.txt").write_text("\n".join(run.stdout), encoding="utf-8")
+        (d / "stderr.txt").write_text(run.stderr, encoding="utf-8")
+        out.checks += product.process_checks("CA-152", f"lab path e12 passe {k}", run)
+        dirs.append(d)
+        if k < cfg.lab_passes:
+            procs.rest(cfg.rest_s)
+    return dirs
+
+
+def step_lab_path_e12(cfg: Config, head: str) -> StepOutput:
+    """CA-152 : `path` avec le contenu d'E1.2, passe planètes <= 0,05 ms dans chaque décade >= 10^8 m ; CPU actif consigné."""
+    out = StepOutput()
+    if not cfg.lab_exe.is_file():
+        return StepOutput([q3steps.fail("CA-152", "pandora-lab.exe", f"absent : {cfg.lab_exe} (étape build sautée ou en échec)")])
+    dirs = run_lab_e12(cfg, "lab-path-e12", out)
+    passes = q3steps.analyze_dirs(dirs, replace(cfg, warmup_s=cfg.lab_warmup_s), out, "CA-152")
+    if not passes:
+        out.checks.append(q3steps.fail("CA-152", "passes lab e12 analysables", "aucune passe exploitable"))
+        return out
+    out.checks += q3steps.lab_stability("CA-152", passes, head)
+    out.checks += product.ca85_checks(passes, product.PRODUCT_DECADE_LOW, product.LAB_DECADE_HIGH, "[lab path e12]")
+    for p, d in zip(passes, dirs):
+        out.checks.append(checks.lab_scene_check(checks.read_scene_json(d), p.run, p.label))
+    cpu = sorted(p.stats["cpuActiveMsMedian"] for p in passes)[len(passes) // 2]
+    out.checks.append(Check("CA-151", "[lab path e12] CPU actif, médiane (consigné)", INFO, f"{cpu:.3f} ms", "consigné",
+                            detail="la comparaison à 1,2 x B se fait sur `path` r1 (même scène que B) ; ici le contenu E1.2"))
     return out
+
+
+def step_lab_path(cfg: Config, ctx: Context, head: str) -> StepOutput:
+    """`path` r1 (E1.1) : seule scène comparable à B pour CA-151 ; ses décades sont consignées (INFO). `path` e12 : CA-152."""
+    out = relabeled(q3steps.step_lab_path(cfg, ctx, head, "lab-path"), MAP_LAB)
+    out.checks = [replace(c, name=f"[r1] {c.name}", status=INFO, detail=c.detail or "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12")
+                  if c.ca == "CA-152" and c.status in (PASS, ALERT, FAIL) and c.name.startswith("[lab path] ") else c for c in out.checks]
+    e12 = step_lab_path_e12(cfg, head)
+    return StepOutput(out.checks + e12.checks, {**out.perf, **e12.perf})
 
 
 def step_load(cfg: Config, ctx: Context, head: str) -> StepOutput:

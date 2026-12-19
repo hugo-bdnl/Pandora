@@ -139,14 +139,14 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(self.verdict("CA-127", [Check("CA-127", "a", PASS)], ["ca127-shadows"]), "PASS")
         self.assertEqual(self.verdict("CA-150", [Check("CA-150", "a", PASS)], ["probe", "ca150-scene"]), "NON MESURÉ")   # sans Tracy
 
-    def test_ca152_stays_to_decide_while_lab_path_has_no_e12_content(self):
+    def test_ca152_stays_to_decide_while_lab_path_has_no_scene_proof(self):
         c = [Check("CA-152", "a", PASS), q4c_alert()]
         self.assertEqual(self.verdict("CA-152", c, ["lab-path", "ca152-shots"]), "À TRANCHER")
 
 
 def q4c_alert():
     from q4c import checks
-    return checks.lab_content_alert()
+    return checks.lab_scene_check(None, {"shadows": {"enabled": True}}, "p1")
 
 
 class StepTest(unittest.TestCase):
@@ -262,10 +262,12 @@ class StepTest(unittest.TestCase):
             out = steps.step_scene(cfg(False), Context())
         self.assertEqual([c.ca for c in out.checks[:4]], ["CA-150", "CA-151", "CA-152", "CA-03"])
         self.assertEqual(out.checks[-1].status, ALERT)      # preuve des ombres absente de run.json
-        with mock.patch.object(q3steps, "step_lab_path", return_value=StepOutput([Check("CA-85", "a", PASS), Check("CA-84", "b", PASS)])):
+        r1 = StepOutput([Check("CA-85", "[lab path] décade 8", PASS), Check("CA-84", "b", PASS)])
+        with mock.patch.object(q3steps, "step_lab_path", return_value=r1), \
+                mock.patch.object(steps, "step_lab_path_e12", return_value=StepOutput([Check("CA-152", "e12", PASS)])):
             lab = steps.step_lab_path(cfg(False), Context(), "h")
         self.assertEqual([c.ca for c in lab.checks], ["CA-152", "CA-151", "CA-152"])
-        self.assertEqual(lab.checks[-1].status, ALERT)
+        self.assertEqual([c.status for c in lab.checks], [INFO, PASS, PASS])      # décades r1 consignées ; CA-152 se juge sur e12
         with mock.patch.object(q3steps, "step_load", return_value=StepOutput([Check("CA-83", "a", INFO)])):
             self.assertEqual(steps.step_load(cfg(False), Context(), "h").checks[0].ca, "CA-158")
 

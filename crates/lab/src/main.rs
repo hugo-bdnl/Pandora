@@ -53,7 +53,8 @@ pub struct Options {
     /// Dossier de sortie : `frames.csv`, `run.json`, fichiers du scénario, captures.
     #[arg(long, value_name = "DIR")]
     pub out: PathBuf,
-    /// Scène de la fixture embarquée (seule `r1` existe).
+    /// Scène de la fixture embarquée : `r1` (14 corps, E1.1, défaut) ou `e12` (contenu d'E1.2 : 26 corps dont 12 lunes,
+    /// aplatissement pck00011, ombres actives ; `path` seulement).
     #[arg(long, default_value = "r1")]
     pub scene: String,
     #[arg(long, default_value_t = 60.0)]
@@ -90,9 +91,16 @@ impl Options {
         {
             return Err(format!("--capture-s invalide : {c}"));
         }
-        if self.scene != "r1" {
+        if !bodies::SCENE_NAMES.contains(&self.scene.as_str()) {
             return Err(format!(
-                "scène inconnue : `{}` (seule `r1` existe)",
+                "scène inconnue : `{}` (parmi {:?})",
+                self.scene,
+                bodies::SCENE_NAMES
+            ));
+        }
+        if self.scene != "r1" && self.scenario != ScenarioKind::Path {
+            return Err(format!(
+                "la scène `{}` n'existe que pour le scénario `path`",
                 self.scene
             ));
         }
@@ -182,5 +190,16 @@ mod tests {
             assert!(o.validate().is_err(), "{bad}");
         }
         assert!(parse(&["--scenario", "path"]).validate().is_ok());
+        assert!(
+            parse(&["--scenario", "path", "--scene", "e12"])
+                .validate()
+                .is_ok()
+        );
+        assert!(
+            parse(&["--scenario", "jitter", "--scene", "e12"])
+                .validate()
+                .is_err(),
+            "e12 n'existe que pour path"
+        );
     }
 }
