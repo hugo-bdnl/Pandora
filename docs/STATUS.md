@@ -1,10 +1,10 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-17 (lots 3 et 3h fusionnés et poussés ; build de développement réparé)_
+_Mis à jour : 2026-12-19 (lot 4b fait : correctif option A, CA-102 PASS)_
 
 ## Phase
 
-**E1.2 : lunes, aplatissement, ombres et éclipses**, lots 0 à 3 faits, reste le lot 4 (recette). Branche d'étape :
+**E1.2 : lunes, aplatissement, ombres et éclipses**, lots 0 à 3 faits, lot 4 : 4a, 4b faits. Branche d'étape :
 `feat/e1.2-cadrage` (poussée, lot 3 fusionné : `c515e40`). Cadrage : `docs/00-cadrage/perimetre.md` § E1.2 ;
 spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (70 CA) ; architecture : ADR-0029 ; physique :
 `docs/physics/lunes-et-aplatissement.md`, `ombres-eclipses.md`, `orientation-corps.md`, TOL-60 à TOL-80 ; décisions :
@@ -36,11 +36,10 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
   (CA-160 durée des tests → D138 ; CA-98 relevé agents incomplet ; CA-161 test ignoré `j12` : course dans le test, corrigé).
 - **4a-bis** fait (D138) : tests en deux niveaux, courant 2608 tests en 4 min 13 s, lent 44 tests en 16 min 17 s ;
   `ca114c` n'écrit plus dans l'arbre ; tests Python verts sur un clone neuf.
-- **4b** banc physique long commité (`569b6f3`, `measurements/4b/verdicts.md`) : CA-104 et CA-114 (b) PASS, CA-103 PASS
-  (Obéron en écart C7), CA-102 FAIL (Soleil 3,04 km pour 3 km à + 10 ans) : masse des lunes non simulées absente du
-  global (Saturne −3,2e-6). Correctif « option A » (GM système DE440 au barycentre, résidu `δ_B`) : docs physiques et
-  ADR-0029 am. 7 écrits ; code de `physics-dev` **interrompu, non vérifié** (`419a885`, wip) : à reprendre, puis rejeu
-  des cellules du banc 4b, revue, barrière complète.
+- **4b** fait : banc physique long (`569b6f3`) puis correctif « option A » (`8ac8749` : GM système DE440 au barycentre,
+  résidu `δ_B` ; Soleil + 10 ans 3,04 → 0,39 km) : CA-102, CA-104, CA-114 (b) PASS, CA-103 PASS (Obéron C7)
+  (`measurements/4b/verdicts.md` § 8). Revue ×2 et astrophysicist faites ; barrière complète et niveau lent verts.
+  Parties d'avant 4b refusées (message traduit) ; démo locale régénérée.
 - **Suite** : 4c performance (PC au repos), 4d captures (accord owner), 4e démo, 4f rapport.
 - Version jouable pour l'owner : `D:\Projects\Pandora-jeu\Pandora-0.1.0\pandora.exe` (dossier portable, hors dépôt) ; zip en pré-version GitHub `e1.2-preview-0.1.0`.
 
