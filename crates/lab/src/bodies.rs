@@ -16,9 +16,10 @@ use std::time::{Duration, Instant};
 use pandora_app::{CategoryId, FrameState, ObjectId, ObjectSample, RenderHint};
 use pandora_coords::UniversePos;
 use pandora_coords::glam::DVec3;
-use pandora_render::BodyDraw;
 use pandora_render::geometry::{MeshKind, test_material};
+use pandora_render::shadows::{ShadowPlan, ShadowSources};
 use pandora_render::shape::BodyShape;
+use pandora_render::{BodyDraw, MaterialKey, RenderFrame};
 use pandora_sim::runner::{self, Handle, LEAD_S};
 use pandora_sim::{BodyState, ForceKernel, ForceModel, Ias15, Ias15Config, State};
 
@@ -255,7 +256,83 @@ impl Scene {
             "bodies": self.bodies.len(),
             "moons": self.moon_count(),
             "flattened": self.flattened_count(),
+            "rings": self.ring_body_count(),
         })
+    }
+
+    /// Vrai pour la scène `e12` : ses corps portent les clés de matériau du produit.
+    fn is_e12(&self) -> bool {
+        !self.moons.is_empty()
+    }
+
+    /// Clé de matériau du corps `id`. `r1` : clé de test (couleur unie, hors ombres), inchangée bit à bit : c'est la référence B de
+    /// CA-151. `e12` : la clé du produit, le nom du corps en minuscules (`content::categories::sphere_named`) : texture d'albédo
+    /// du corps, ombres (`shadows::takes_part`), anneaux de Saturne (`rings::spec_for`) et atmosphère de la Terre.
+    fn material_of(&self, id: &str, is_sun: bool) -> MaterialKey {
+        if self.is_e12() {
+            MaterialKey(id.to_lowercase())
+        } else {
+            test_material(MeshKind::Sphere, Self::rgb_of(id), is_sun)
+        }
+    }
+
+    /// Distance du centre du corps `index` à sa surface dans la direction unitaire `direction` (repère monde) à `t_tdb_s` : le
+    /// rayon pour une sphère, le rayon de l'ellipsoïde de révolution de pck00011 (pôle IAU du corps) pour un corps aplati.
+    pub fn surface_radius_toward_m(&self, index: usize, t_tdb_s: f64, direction: DVec3) -> f64 {
+        let Some(Some(shape)) = self.shapes.get(index) else {
+            return self.bodies[index].radius_m;
+        };
+        let pole =
+            pandora_app::orientation::body_orientation(&self.bodies[index].id, t_tdb_s) * DVec3::Y;
+        let k = direction.dot(pole);
+        let (a, c) = (shape.equatorial_m, shape.polar_m());
+        1.0 / ((1.0 - k * k) / (a * a) + k * k / (c * c)).sqrt()
+    }
+
+    /// Forme aplatie du corps `index`, `None` pour une sphère.
+    #[cfg(test)]
+    pub fn shapes_of(&self, index: usize) -> Option<BodyShape> {
+        self.shapes.get(index).copied().flatten()
+    }
+
+    /// Corps de la scène dessinés avec des anneaux (clé reconnue par `rings::spec_for`).
+    pub fn ring_body_count(&self) -> usize {
+        self.bodies
+            .iter()
+            .filter(|b| {
+                self.is_e12()
+                    && pandora_render::rings::spec_for(&self.material_of(&b.id, false).0).is_some()
+            })
+            .count()
+    }
+
+    /// Participants du plan d'ombres de la scène à `t_tdb_s` : `ShadowPlan::build` (celui de la passe `planets`) sur les corps
+    /// dessinés par le pilote, à l'échelle réelle (`radius_scale` 1). Le Soleil, les clés de test et les repères au sol n'y sont
+    /// pas.
+    pub fn shadow_participants(&self, t_tdb_s: f64) -> Result<usize, String> {
+        let state = self.frame_state(t_tdb_s)?;
+        let bridged =
+            pandora_app::bridge::bridge(&state, &pandora_app::bridge::ShapeTable::default());
+        let mut bodies = bridged.bodies;
+        bodies.extend(self.shaped_draws(t_tdb_s)?);
+        let frame = RenderFrame {
+            camera: pandora_coords::CameraView::looking_along(
+                bridged.sun,
+                DVec3::X,
+                DVec3::Z,
+                pandora_coords::DEFAULT_FOV_Y_RAD,
+            ),
+            sun: bridged.sun,
+            bodies: &bodies,
+            points: &[],
+            markers: &[],
+            radius_scale: 1.0,
+            t_tdb_s,
+            light_time: None,
+        };
+        let mut plan = ShadowPlan::default();
+        plan.build(&ShadowSources { frame: &frame });
+        Ok(plan.participants())
     }
 
     /// Couleur d'affichage provisoire du corps `id`.
@@ -284,7 +361,7 @@ impl Scene {
                     .map_err(|e| format!("{} : {e}", body.id))?,
                 radius_m: body.radius_m,
                 orientation: pandora_app::orientation::body_orientation(&body.id, t_tdb_s),
-                material: test_material(MeshKind::Sphere, Self::rgb_of(&body.id), false),
+                material: self.material_of(&body.id, false),
                 shape: Some(*shape),
             });
         }
@@ -346,6 +423,7 @@ impl Scene {
         self.epoch_tdb_s
     }
 
+    #[cfg(test)]
     pub fn bodies(&self) -> &[SceneBody] {
         &self.bodies
     }
@@ -443,7 +521,6 @@ impl Scene {
                 let position = UniversePos::try_from_meters(DVec3::from_array(*position_m))
                     .map_err(|e| format!("{} : {e}", body.id))?;
                 let is_sun = index == self.primary;
-                let rgb = Self::rgb_of(&body.id);
                 Ok(ObjectSample {
                     id: ObjectId(index as u64),
                     position,
@@ -461,7 +538,7 @@ impl Scene {
                     ),
                     horizons_id: None,
                     hint: RenderHint::Sphere {
-                        texture: Some(test_material(MeshKind::Sphere, rgb, is_sun).0),
+                        texture: Some(self.material_of(&body.id, is_sun).0),
                     },
                 })
             })
@@ -614,6 +691,43 @@ mod tests {
             Some(3),
             "la Terre garde son indice (path)"
         );
+    }
+
+    /// Ombres de la scène `e12` : le plan du produit retient les 25 corps non solaires (planètes, naines, astéroïdes, Lune et 12
+    /// lunes), le Soleil n'y est pas ; les anneaux de Saturne sont reconnus. `r1` (clés de test) : aucun participant.
+    #[test]
+    fn the_e12_scene_has_shadow_participants_and_the_saturn_rings_r1_has_none() {
+        let e12 = Scene::e12().expect("scène e12");
+        let t = e12.epoch_tdb_s() + 0.1 * JULIAN_YEAR_S;
+        wait_produced(&e12, t + 1.0);
+        assert_eq!(e12.shadow_participants(t).expect("plan"), 25);
+        assert_eq!(e12.ring_body_count(), 1);
+        let saturn = e12.index_of("saturn").expect("Saturne");
+        assert!(pandora_render::rings::spec_for(&e12.material_of("saturn", false).0).is_some());
+        assert!(e12.shapes_of(saturn).is_some(), "Saturne aplati");
+        // Terre, Lune, Jupiter et une lune : clés du produit (aucune clé de test).
+        for id in ["earth", "moon", "jupiter", "io", "saturn", "neptune"] {
+            let key = e12.material_of(id, false);
+            assert_eq!(key.0, id);
+            assert!(pandora_render::shadows::takes_part(&key.0), "{id}");
+        }
+        let r1 = Scene::r1().expect("scène r1");
+        wait_produced(&r1, t + 1.0);
+        assert_eq!(r1.shadow_participants(t).expect("plan"), 0);
+        assert_eq!(r1.ring_body_count(), 0);
+        // r1 : mêmes clés de test qu'avant (référence B de CA-151).
+        let state = r1.frame_state(t).expect("état");
+        for (o, b) in state.objects.iter().zip(r1.bodies()) {
+            let RenderHint::Sphere { texture } = &o.hint else {
+                panic!("sphère attendue")
+            };
+            let expected = test_material(MeshKind::Sphere, Scene::rgb_of(&b.id), o.id.0 == 0);
+            assert_eq!(texture.as_deref(), Some(expected.0.as_str()), "{}", b.id);
+        }
+        // Les anneaux sont livrés avec les textures du produit.
+        let rings = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/textures/saturn_rings.ktx2");
+        assert!(rings.is_file(), "{}", rings.display());
     }
 
     #[test]

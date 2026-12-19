@@ -126,6 +126,8 @@ pub struct PostSettings {
     shadows: AtomicBool,
     shadow_spacing_bits: AtomicU32,
     shadow_multi_weighted: AtomicBool,
+    /// Participants du dernier plan d'ombres construit par la passe `planets` (0 : plan inactif). Lu par `run.json`.
+    shadow_participants: AtomicU32,
 }
 
 impl Default for PostSettings {
@@ -136,6 +138,7 @@ impl Default for PostSettings {
             shadows: AtomicBool::new(true),
             shadow_spacing_bits: AtomicU32::new(DEFAULT_SHADOW_SPACING.to_bits()),
             shadow_multi_weighted: AtomicBool::new(false),
+            shadow_participants: AtomicU32::new(0),
         }
     }
 }
@@ -171,6 +174,18 @@ impl PostSettings {
 
     pub fn shadows_enabled(&self) -> bool {
         self.shadows.load(Ordering::Relaxed)
+    }
+
+    /// Enregistré par la passe `planets` à chaque frame : nombre de participants du plan d'ombres construit (0 : ombres coupées
+    /// ou plan inactif, `radius_scale > 1`).
+    pub fn record_shadow_participants(&self, count: usize) {
+        self.shadow_participants
+            .store(u32::try_from(count).unwrap_or(u32::MAX), Ordering::Relaxed);
+    }
+
+    /// Participants du plan d'ombres de la dernière frame préparée (`run.json`, `shadows.participants`).
+    pub fn shadow_participants(&self) -> usize {
+        self.shadow_participants.load(Ordering::Relaxed) as usize
     }
 
     /// Espacement des points de contrôle de la fonction d'ombre dans l'atmosphère, en fraction de l'échelle de la pénombre
@@ -961,6 +976,16 @@ impl RenderPass for TonemapPass {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_shadow_participants_are_recorded_for_the_run_report() {
+        let settings = PostSettings::default();
+        assert_eq!(settings.shadow_participants(), 0);
+        settings.record_shadow_participants(25);
+        assert_eq!(settings.shadow_participants(), 25);
+        settings.record_shadow_participants(0);
+        assert_eq!(settings.shadow_participants(), 0);
+    }
 
     #[test]
     fn gpu_structures_have_the_layout_the_shaders_expect() {

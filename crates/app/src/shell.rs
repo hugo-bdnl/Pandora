@@ -360,6 +360,8 @@ struct Running {
     t_start: Option<Instant>,
     /// Capture demandée par une frame qui a été sautée (fenêtre masquée) : reportée à la frame suivante.
     pending_capture: Option<String>,
+    /// Maximum, sur la fenêtre mesurée (après la chauffe), des participants du plan d'ombres construit (`shadows.participants`).
+    shadow_participants_max: usize,
 }
 
 impl ApplicationHandler for App {
@@ -493,6 +495,7 @@ impl App {
             gpu_samples: HashMap::new(),
             t_start: None,
             pending_capture: None,
+            shadow_participants_max: 0,
         })
     }
 
@@ -562,6 +565,11 @@ impl App {
         for sample in running.renderer.take_gpu_samples() {
             running.gpu_samples.insert(sample.frame, sample);
         }
+        if wall_s >= self.warmup_s {
+            running.shadow_participants_max = running
+                .shadow_participants_max
+                .max(running.renderer.shadow_participants());
+        }
         running.rows.push(FrameRow {
             frame: frame_index,
             t_wall_s: wall_s,
@@ -591,6 +599,7 @@ impl App {
             mut source,
             mut rows,
             mut gpu_samples,
+            shadow_participants_max,
             ..
         } = self.running.take().ok_or("fin de run sans fenêtre")?;
         phase_log::enter("finish.drain_gpu");
@@ -653,6 +662,7 @@ impl App {
                 test_mass_set,
                 load_scene,
                 shadows_enabled,
+                shadow_participants: shadow_participants_max,
             });
             metrics::write_outputs(&dir, &rows, &run_json)?;
         }
@@ -699,6 +709,8 @@ pub struct RunMeta<'a> {
     pub load_scene: Option<LoadSceneCounts>,
     /// Valeur réelle de `PostSettings::shadows_enabled` au moment de la mesure (`shadows.enabled`, CA-150, CA-152).
     pub shadows_enabled: bool,
+    /// Maximum, sur la fenêtre mesurée, des participants du plan d'ombres réellement construit (0 : plan inactif).
+    pub shadow_participants: usize,
 }
 
 /// Décomptes de la scène de charge consignés dans `run.json` (`loadScene`) : `massive` et `test_masses` chargés dans le monde, les
@@ -753,7 +765,7 @@ pub fn run_json(m: &RunMeta<'_>) -> serde_json::Value {
         "skippedFrames": m.skipped,
         "framesWithGpuTimes": m.rows.iter().filter(|r| r.gpu.is_some()).count(),
         "lastPhase": phase_log::last(),
-        "shadows": { "enabled": m.shadows_enabled },
+        "shadows": { "enabled": m.shadows_enabled, "participants": m.shadow_participants },
     });
     if let Some(set) = m.test_mass_set {
         json["testMassSet"] = serde_json::Value::from(test_mass_set_name(set));
@@ -969,6 +981,7 @@ mod tests {
             test_mass_set: Some(TestMassSet::Full),
             load_scene: None,
             shadows_enabled: true,
+            shadow_participants: 25,
         };
         let same = run_json(&meta(PresentModeRequest::Immediate));
         assert_eq!(same["testMassSet"], "Full", "jeu chargé, ADR-0019 point 4");
@@ -995,14 +1008,20 @@ mod tests {
             same["shadows"]["enabled"], true,
             "ombres actives : preuve CA-150"
         );
+        assert_eq!(
+            same["shadows"]["participants"], 25,
+            "participants du plan d'ombres, lus sur le rendu"
+        );
         let off = run_json(&RunMeta {
             shadows_enabled: false,
+            shadow_participants: 0,
             ..meta(PresentModeRequest::Immediate)
         });
         assert_eq!(
             off["shadows"]["enabled"], false,
             "valeur réelle, jamais un défaut"
         );
+        assert_eq!(off["shadows"]["participants"], 0);
         assert_eq!(same["schema"], "pandora-run/2");
         assert_eq!(same["scenario"], "path");
         assert_eq!(same["displayRefreshHz"], 144.0);

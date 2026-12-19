@@ -575,6 +575,13 @@ impl PlanetsPass {
         if shadows_on {
             self.shadow_plan.build(&sources);
         }
+        if let Some(settings) = &self.settings {
+            settings.record_shadow_participants(if shadows_on {
+                self.shadow_plan.participants()
+            } else {
+                0
+            });
+        }
         self.kept_meshes.clear();
         let cull_meshes = f.bodies.len() <= MESH_CULL_MAX_BODIES;
         for (index, body) in f.bodies.iter().enumerate() {
