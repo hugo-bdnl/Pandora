@@ -48,11 +48,20 @@ class NoJumpScriptTest(unittest.TestCase):
 
 class LoadSceneChecksTest(unittest.TestCase):
     def test_a_full_load_scene_run_is_proven_and_logged(self):
-        checks = product.load_scene_checks("CA-83", [load_pass(), load_pass()])
+        checks = product.load_scene_checks("CA-83", [load_pass(), load_pass(), load_pass()])
         self.assertEqual(by_name(checks, "scène de charge chargée").status, PASS)
         self.assertEqual(by_name(checks, "fps médian").status, INFO)
         self.assertEqual(by_name(checks, "débit physique").status, INFO)
         self.assertNotIn(FAIL, [c.status for c in checks])
+
+    def test_too_few_passes_or_too_short_a_window_fail_like_ca80(self):
+        three = [load_pass(), load_pass(), load_pass()]
+        self.assertEqual(by_name(product.load_scene_checks("CA-83", three), "nombre de passes").status, PASS)
+        self.assertEqual(by_name(product.load_scene_checks("CA-83", three[:2]), "nombre de passes").status, FAIL)
+        self.assertEqual(by_name(product.load_scene_checks("CA-83", three), "fenêtre mesurée").status, PASS)
+        short = [load_pass(window=30.0)] + three[1:]
+        self.assertEqual(by_name(product.load_scene_checks("CA-83", short), "fenêtre mesurée").status, FAIL)
+        self.assertEqual(by_name(product.load_scene_checks("CA-83", short[:1], 1, 8.0), "fenêtre mesurée").status, PASS)
 
     def test_missing_or_wrong_counts_fail(self):
         for load in (None, {**LOADED, "testMasses": 9_999}, {**LOADED, "publishedMassive": 26}, {**LOADED, "massive": 26}):

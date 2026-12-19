@@ -374,7 +374,7 @@ def step_load(cfg: Config, ctx: Context, head: str) -> StepOutput:
         scene_passes = analyze_dirs(dirs, cfg, out, ca)
         if scene_passes:
             out.checks += product.stability_checks(ca, scene_passes, expect_profiling=False, check_set=False)
-        out.checks += product.load_scene_checks(ca, scene_passes)
+        out.checks += product.load_scene_checks(ca, scene_passes, cfg.scene_passes, cfg.min_window_s)
         out.perf["loadScene"] = [{"label": p.label, **p.stats, "yearsPerS": p.years_per_s, "longFrames": p.long_frames} for p in scene_passes]
         procs.rest(cfg.rest_s)
     rates = []

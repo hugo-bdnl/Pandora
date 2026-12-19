@@ -158,7 +158,7 @@ def load_scene_counts_check(ca: str, passes: list[PassResult]) -> Check:
                  "; ".join(text for _, text in rows) or "aucune passe", f"{LOAD_MASSIVE} massifs, {LOAD_TEST_MASSES} masses-tests", "ENF-26")
 
 
-def load_scene_checks(ca: str, passes: list[PassResult]) -> list[Check]:
+def load_scene_checks(ca: str, passes: list[PassResult], min_passes: int = 3, min_window_s: float = MIN_WINDOW_S) -> list[Check]:
     """CA-83 / CA-158 : la scène de charge complète, rendu ET physique mesurés ensemble sur les mêmes images. Les objectifs (fps >= 60,
     débit >= 1 an/s) sont consignés, jamais bloquants : un écart est un ALERT à présenter à l'owner."""
     fps = [p.stats["fpsMedian"] for p in passes]
@@ -167,6 +167,13 @@ def load_scene_checks(ca: str, passes: list[PassResult]) -> list[Check]:
     out = [load_scene_counts_check(ca, passes)]
     if not passes:
         return out
+    # Mêmes contrôles que `ca80_checks` (qui les met en FAIL) : une mesure sur trop peu de passes ou une fenêtre trop courte ne prouve rien.
+    out += [
+        Check(ca, "nombre de passes, scène de charge", verdict(len(passes) >= min_passes), str(len(passes)), f">= {min_passes}",
+              "spec 003 § 8 : 3 passes"),
+        Check(ca, "fenêtre mesurée par passe, scène de charge (après chauffe)", verdict(all(p.stats["windowS"] >= min_window_s for p in passes)),
+              _per_pass(passes, lambda p: f"{p.stats['windowS']:.1f} s"), f">= {min_window_s:g} s"),
+    ]
     out += [
         Check(ca, "fps médian, scène de charge complète (médiane des passes)", INFO if median(fps) >= LOAD_FPS_TARGET else ALERT,
               f"{median(fps):.1f}", f">= {LOAD_FPS_TARGET:g} (objectif ENF-26, non bloquant)", "ENF-26",

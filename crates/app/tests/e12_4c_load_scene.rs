@@ -66,10 +66,12 @@ fn the_hook_loads_300_massive_bodies_and_10k_test_masses_and_publishes_them() {
 }
 
 #[test]
-fn without_the_hook_nothing_changes() {
-    // Le démarrage normal passe par `World::new_solar` (sous-systèmes) et n'appelle jamais `new_solar_with_extras` : son monde reste
-    // celui de 26 corps sans masse-test. Sans objet de plus, le chemin à un bloc de l'option est celui de `new_solar_single_block`,
-    // au hachage D7 identique (indépendant du nombre de fils, ENF-08).
+fn the_extras_path_without_extras_is_the_single_block_reference() {
+    // Ce test ne prouve PAS que le produit normal est inchangé : les deux côtés passent par `new_solar_inner`. Il prouve que
+    // `new_solar_with_extras(.., Vec::new())` redonne `new_solar_single_block` bit à bit (le refactor du constructeur n'a rien ajouté).
+    // Le démarrage normal, `World::new_solar`, n'appelle jamais le crochet ; il est couvert par les empreintes figées de
+    // `crates/world/tests/d93_publish_state.rs` (`GOLDEN`, monde à sous-systèmes par `new_solar` ; `GOLDEN_BLOCK`, un bloc), qui
+    // passent sur ce commit. Ici, `fx.world(false)` reste le monde de 26 corps sans masse-test.
     let fx = Fixture::load();
     let normal = fx.world(false);
     let t0 = support::T0_TDB_S;
