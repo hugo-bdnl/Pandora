@@ -30,8 +30,9 @@ PORTABLE_USERS = ("probe", "ca153-startup", "ca150-scene", "ca154-memory", "ca15
 DEFAULT_PORTABLE = Path(r"D:\Projects\Pandora-portable\Pandora-0.0.0-4c")   # reconstruit par l'étape portable (hook --load-scene compris)
 PERF_STEPS = tuple(s for s in STEP_ORDER if s not in COMPILE_STEPS)
 # Durées estimées des bancs cargo (min, mesurées sur les sorties de 2a, 2c, 1d, 1e et p6 ; à recaler à la première campagne)
-BENCH_ESTIMATE_S = {"ca127-shadows": 480.0, "suivis-render": 150.0, "ca96-publish": 90.0, "ca159-latency": 300.0, "ca157-rate": 360.0,
-                    "ca156-testmass": 60.0}
+BENCH_ESTIMATE_S = {"ca127-shadows": 480.0, "suivis-render": 150.0, "ca96-publish": 90.0, "ca159-latency": 360.0, "ca157-rate": 420.0,
+                    "ca156-testmass": 180.0}
+# ca159-latency : 60 essais (3 classes x 20) ; si le monde ne tient pas 1 an/s chaque essai attend son délai de 10 s : jusqu'à ~11 min.
 
 
 def estimate_s(cfg: Config) -> dict[str, float]:
@@ -44,7 +45,8 @@ def estimate_s(cfg: Config) -> dict[str, float]:
         "ca150-scene": cfg.scene_passes * scene_s + (cfg.scene_passes - 1) * cfg.rest_s,
         "ca154-memory": cfg.memory_passes * (scene_s + 10.0) + (cfg.memory_passes - 1) * cfg.rest_s,
         "ca150-tracy": scene_s + 30.0,
-        "lab-path": cfg.lab_passes * (cfg.path_duration_s + cfg.lab_warmup_s + 15.0) + (cfg.lab_passes - 1) * cfg.rest_s,
+        # `path` r1 (référence B de CA-151) puis `path --scene e12` (CA-152) : deux séries de passes, repos entre les passes et entre les séries
+        "lab-path": 2 * cfg.lab_passes * (cfg.path_duration_s + cfg.lab_warmup_s + 15.0) + (2 * cfg.lab_passes - 1) * cfg.rest_s,
         "ca152-shots": len(shots.PLANETS) * (shots.expected_duration_s(shot_timing) + 20.0) + (len(shots.PLANETS) - 1) * cfg.rest_s,
         "ca158-load": cfg.scene_passes * (q3gestures.expected_duration_s(cfg.timing, jump=False) + 15.0 + cfg.rest_s)
         + cfg.bench_reps * (cfg.bench_years * 3.0 + cfg.rest_s) + cfg.bench_years * 18.0 + cfg.lab_duration_s + cfg.lab_warmup_s + 30.0,

@@ -39,6 +39,16 @@ class BenchNamesTest(unittest.TestCase):
         text = source("crates/world/tests/p6f_ca45_latency.rs")
         for var in ("PANDORA_CA45_OUT_DIR", "PANDORA_CA45_MACHINE", "PANDORA_CA45_T0_YEAR"):
             self.assertIn(var, text)
+        self.assert_fn("crates/world/tests/p6f_ca45_latency.rs", "ca45_immediate_event_latency_at_one_year_per_second")
+        self.assertIn('Self::Moon => "Lune"', text)     # la classe lue par checks.KNOWN_CLASSES
+        # le filtre de CA-159 ne doit pas lancer la décomposition (même binaire)
+        from q4c import steps
+        self.assertIn("ca45_immediate_event_latency_at_one_year_per_second", steps.LATENCY_FILTER)
+
+    def test_the_four_c_benches_exist_and_are_ignored(self):
+        text = source("crates/world/tests/e12_4c_bench.rs")
+        for fn in ("ca156_test_mass_cost_e11_against_product", "ca157_rate_at_5_years_per_s_one_thread", "ca157_rate_at_5_years_per_s_six_threads"):
+            self.assertRegex(text, rf"#\[ignore[^\n]*\]\s*fn {fn}\b")
 
     def test_printed_formats_are_those_the_parsers_read(self):
         self.assertIn("surcoût médian des {} passes", re.sub(r"\{[^}]*\}", "{}", source("crates/render/tests/e12_2c_cost.rs")))
@@ -49,18 +59,21 @@ class BenchNamesTest(unittest.TestCase):
     def test_the_load_scene_option_exists_in_the_product_cli(self):
         self.assertIn("pub load_scene: bool", source("crates/app/src/cli.rs"))
 
-    def test_when_the_product_prints_the_contract_lines_they_match_the_parser(self):
-        """Points d'instrumentation I-2 et I-3 (PROTOCOLE.md § 7) : tant que les bancs n'existent pas ce test est vide ; dès qu'un banc imprime
-        `CA156 ...` ou `CA157 ...`, son format doit être celui que lit `parsers.parse_contract`."""
+    def test_the_contract_lines_printed_by_the_benches_match_the_parser(self):
+        """Points d'instrumentation I-2 et I-3 (livrés, e12_4c_bench.rs) : les bancs impriment `CA156 ...` et `CA157 ...` avec les clés que lit
+        `parsers.parse_contract` ; un fichier qui imprime ces lignes doit exister."""
         from q4c import parsers
         for tag, keys in (("CA156", ("threads", "e11_s_per_year", "e12_s_per_year", "j2_earth", "test_masses")),
                           ("CA157", ("threads", "warp_years_per_s", "achieved_years_per_s", "moons", "test_masses"))):
+            found = False
             for p in (ROOT / "crates/world/tests").glob("*.rs"):
                 text = p.read_text(encoding="utf-8")
                 if f"{tag} threads=" in text:
+                    found = True
                     for key in keys:
                         self.assertIn(f"{key}=", text, f"{p.name} : {tag} sans {key}")
                     self.assertTrue(parsers.CONTRACT_LINE.pattern)
+            self.assertTrue(found, f"aucun banc de crates/world/tests n'imprime {tag}")
 
 
 if __name__ == "__main__":

@@ -20,7 +20,8 @@ from . import checks, parsers, shots
 
 RENDER_PKG, WORLD_PKG, APP_PKG = "pandora-render", "pandora-world", "pandora-app"
 NEXTEST = ["cargo", "nextest", "run", "--release", "--locked", "--ignore-default-filter", "--no-capture", "--no-fail-fast"]
-NO_TESTS_EXIT = 4        # cargo nextest : « no tests to run » (filtre sans correspondance) : le banc n'existe pas encore
+LATENCY_FILTER = "binary(p6f_ca45_latency) & test(ca45_immediate_event_latency_at_one_year_per_second)"
+NO_TESTS_EXIT = 4        # cargo nextest : « no tests to run » (filtre sans correspondance) : banc renommé ou supprimé
 
 # CA de Q3 -> CA de 4c, par étape réutilisée
 MAP_SCENE = {"CA-80": "CA-150", "CA-84": "CA-151", "CA-85": "CA-152"}
@@ -242,10 +243,13 @@ def step_publish(cfg: Config, ctx: Context) -> StepOutput:
 
 
 def step_latency(cfg: Config, ctx: Context) -> StepOutput:
-    """CA-159 : banc CA-45 (`p6f_ca45_latency`), sorties dans le dossier de l'étape. Une classe `Lune` n'existe que si le banc a été étendu."""
+    """CA-159 : banc CA-45 (`p6f_ca45_latency`, monde du produit à 26 corps, classes `MasseTest`, `Massif` et `Lune`, 20 essais chacune), sorties
+    dans le dossier de l'étape. Le filtre vise le seul test de mesure : le même binaire porte `decomposition_of_event_cost_and_world_throughput`
+    (diagnostic, écrit ses propres fichiers dans le même dossier), qu'il ne faut pas lancer. Durée : ~5 min ; si le monde ne tient pas
+    1 an/s chaque essai attend son délai de 10 s (60 essais : jusqu'à ~11 min)."""
     d = cfg.raw("ca159-latency")
     d.mkdir(parents=True, exist_ok=True)
-    res = procs.run_logged(nextest_cmd(WORLD_PKG, "binary(p6f_ca45_latency)"), d / "ca45.log", cfg.root, timeout_s=3600,
+    res = procs.run_logged(nextest_cmd(WORLD_PKG, LATENCY_FILTER), d / "ca45.log", cfg.root, timeout_s=3600,
                            env=bench_env(PANDORA_CA45_OUT_DIR=str(d), PANDORA_CA45_MACHINE=cfg.machine, PANDORA_CA45_T0_YEAR="1976"))
     out = StepOutput([Check("CA-159", "banc p6f_ca45_latency", verdict(res.returncode == 0), f"code {res.returncode}, {res.elapsed_s:.0f} s",
                             "code 0", detail="" if res.returncode == 0 else res.text.strip()[-300:])])
@@ -261,10 +265,10 @@ def step_latency(cfg: Config, ctx: Context) -> StepOutput:
 
 
 def step_testmass(cfg: Config, ctx: Context) -> StepOutput:
-    """CA-156 : banc produit du coût des masses-tests (contrat `CA156`, point d'instrumentation I-2). Sans banc : ALERT, jamais PASS."""
+    """CA-156 : banc du coût des masses-tests (`ca156_test_mass_cost_e11_against_product`, contrat `CA156`, point I-2). Sans ligne lisible : FAIL."""
     d = cfg.raw("ca156-testmass")
     res = procs.run_logged(nextest_cmd(WORLD_PKG, "test(ca156)", test_threads=1), d / "ca156.log", cfg.root, timeout_s=3600)
-    hint = "banc `ca156` absent (nextest : aucun test)" if res.returncode == NO_TESTS_EXIT else ""
+    hint = "nextest : aucun test `ca156` (banc renommé ou supprimé)" if res.returncode == NO_TESTS_EXIT else ""
     out = StepOutput()
     if res.returncode not in (0, NO_TESTS_EXIT):
         out.checks.append(Check("CA-156", "banc ca156", FAIL, f"code {res.returncode}", "code 0", detail=res.text.strip()[-300:]))
@@ -273,8 +277,8 @@ def step_testmass(cfg: Config, ctx: Context) -> StepOutput:
 
 
 def step_rate(cfg: Config, ctx: Context) -> StepOutput:
-    """CA-157 : débit à 5 ans/s avec lunes, consigné. Mesure d'attente : banc e12_1d_throughput (débit maximal, 1 et 6 fils) ; mesure
-    demandée : contrat `CA157` (point d'instrumentation I-3)."""
+    """CA-157 : débit à 5 ans/s avec lunes, consigné. Mesure demandée : contrat `CA157` (bancs `ca157_rate_at_5_years_per_s_*`, point I-3) ;
+    en complément, débit maximal du banc e12_1d_throughput (1 et 6 fils)."""
     d = cfg.raw("ca157-rate")
     out, proxy_text = StepOutput(), ""
     for test in ("e12_1d_throughput_one_thread", "e12_1d_throughput_six_threads"):

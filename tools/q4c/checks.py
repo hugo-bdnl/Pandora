@@ -1,7 +1,8 @@
 """Contrôles du lot 4c (purs, testés) : chaque fonction rend des `Check` PASS / FAIL / ALERT / INFO.
 
-Règles du harnais Q3 conservées : une mesure non prouvée (ligne absente, instrumentation absente) n'est jamais un PASS ; elle est
-un FAIL (la mesure devait exister) ou un ALERT (le produit n'a pas encore le point d'instrumentation : le CA reste « À TRANCHER », même s'il est informatif).
+Règles du harnais Q3 conservées : une mesure non prouvée (ligne absente, sortie illisible) n'est jamais un PASS. Les cinq points
+d'instrumentation du produit (I-1 à I-5, PROTOCOLE.md § 7) sont livrés (9711115, c782801) : une ligne de banc absente est donc un FAIL
+(la mesure devait exister) ; une preuve de contenu absente d'un `run.json` ou d'un `scene.json` (binaire antérieur au lot 4c) reste un ALERT.
 """
 from __future__ import annotations
 
@@ -105,15 +106,18 @@ def _num(row: dict[str, str], key: str) -> float | None:
 def testmass_cost_checks(rows: list[dict[str, str]], no_test_hint: str = "") -> list[Check]:
     ca = "CA-156"
     if not rows:
-        return [Check(ca, "coût des masses-tests dans le produit, rapport à E1.1", ALERT, "aucune ligne `CA156`", f"<= {TM_COST_MAX_RATIO}",
-                      "D111, D113", "point d'instrumentation absent du produit (measurements/4c/PROTOCOLE.md § 7, point I-2). " + no_test_hint)]
+        return [Check(ca, "coût des masses-tests dans le produit, rapport à E1.1", FAIL, "aucune ligne `CA156`", f"<= {TM_COST_MAX_RATIO}",
+                      "D111, D113", "non prouvé : le banc ca156_test_mass_cost_e11_against_product (crates/world/tests/e12_4c_bench.rs, point I-2) "
+                      "n'a imprimé aucune ligne `CA156` lisible. " + no_test_hint)]
     out = []
     for r in rows:
         threads = r.get("threads", "?")
         e11, e12 = _num(r, "e11_s_per_year"), _num(r, "e12_s_per_year")
         tag = f"[{threads} fil(s)] "
-        if e11 is None or e12 is None or e11 <= 0:
-            out.append(Check(ca, tag + "rapport des coûts illisible", FAIL, str(r), "e11_s_per_year et e12_s_per_year > 0"))
+        if e11 is None or e12 is None or e11 <= 0 or e12 <= 0:
+            # le coût est une différence de médianes (avec - sans masses-tests) : négatif ou nul = mesure noyée dans le bruit, jamais un PASS
+            out.append(Check(ca, tag + "rapport des coûts illisible ou non positif", FAIL, str(r), "e11_s_per_year et e12_s_per_year > 0",
+                             detail="coût = t(avec) - t(sans) masses-tests ; une différence <= 0 est du bruit (machine non au repos ?)"))
             continue
         ratio = e12 / e11
         out.append(Check(ca, tag + "coût des masses-tests E1.2 / E1.1 (médiane)", verdict(ratio <= TM_COST_MAX_RATIO), f"x{ratio:.3f}",
@@ -134,12 +138,14 @@ def rate_checks(rows: list[dict[str, str]], proxy: dict[int, tuple[float, float]
     for threads, (block, subs) in sorted(proxy.items()):
         out.append(Check(ca, f"[banc e12_1d, {threads} fil(s)] débit maximal du monde du produit avec lunes et 10^4 masses-tests", INFO,
                          f"{subs:.3f} an/s (bloc unique : {block:.3f})", "consigné", "m5",
-                         "borne du débit tenable à 5 ans/s demandés ; sans rendu ; pas la mesure par l'hôte à 5 ans/s"))
+                         "borne complémentaire du débit tenable (monde seul, sans rendu) ; la mesure demandée est la ligne `CA157` du banc "
+                         "ca157_rate_at_5_years_per_s_*"))
     if not proxy:
         out.append(Check(ca, "banc e12_1d_throughput", FAIL, "aucune ligne `THROUGHPUT`", "consigné", detail="non prouvé"))
     if not rows:
-        out.append(Check(ca, "débit à 5 ans/s demandés, par l'hôte, avec lunes", ALERT, "aucune ligne `CA157`", "consigné (m5)", "m5",
-                         "point d'instrumentation absent (measurements/4c/PROTOCOLE.md § 7, point I-3) : l'interface plafonne à 1 an/s (D73)"))
+        out.append(Check(ca, "débit à 5 ans/s demandés, par l'hôte, avec lunes", FAIL, "aucune ligne `CA157`", "consigné (m5)", "m5",
+                         "non prouvé : les bancs ca157_rate_at_5_years_per_s_one_thread / _six_threads (crates/world/tests/e12_4c_bench.rs, point "
+                         "I-3) n'ont imprimé aucune ligne `CA157` lisible"))
     for r in rows:
         got, want = _num(r, "achieved_years_per_s"), _num(r, "warp_years_per_s")
         if got is None or want is None:
@@ -149,6 +155,8 @@ def rate_checks(rows: list[dict[str, str]], proxy: dict[int, tuple[float, float]
                          "consigné", "m5", f"{r.get('moons', '?')} lunes, {r.get('test_masses', '?')} masses-tests"))
         out.append(Check(ca, f"[{r.get('threads', '?')} fil(s)] monde avec les 12 lunes", verdict(r.get("moons") == str(EXPECTED_MOONS)),
                          r.get("moons", "absent"), str(EXPECTED_MOONS)))
+        out.append(Check(ca, f"[{r.get('threads', '?')} fil(s)] jeu de 10^4 masses-tests", verdict(_num(r, "test_masses") == 10_000),
+                         r.get("test_masses", "absent"), "10000"))
     return out
 
 
@@ -169,9 +177,9 @@ def latency_checks(by_class: dict[str, list[float]], threshold_s: float = LATENC
                          "infinie" if math.isinf(med) else f"{med:.3f} s", f"<= {threshold_s} s", "CA-45",
                          f"min {min(v):.3f} s, max {max(v):.3f} s, {n_inf} essai(s) sans image" if v else ""))
     if "Lune" not in by_class:
-        out.append(Check(ca, "événement sur une lune (coupe du sous-système)", ALERT, "classe `Lune` absente de la mesure", "présente",
-                         "CA-159", "le banc p6f_ca45_latency joue la scène d'E1.1 (14 corps) : ni lune, ni sous-système ; point "
-                         "d'instrumentation I-4 (measurements/4c/PROTOCOLE.md § 7)"))
+        out.append(Check(ca, "événement sur une lune (coupe du sous-système)", FAIL, "classe `Lune` absente de la mesure", "présente",
+                         "CA-159", "non prouvé : le banc p6f_ca45_latency joue le monde du produit (26 corps, 12 lunes) et 20 essais `Lune` "
+                         "(`modify-body` du GM d'Io, point I-4) ; ca45-latency.csv n'en porte aucun"))
     unknown = sorted(set(by_class) - set(KNOWN_CLASSES))
     if unknown:
         out.append(Check(ca, "classes d'événements inconnues du harnais", ALERT, ", ".join(unknown), ", ".join(KNOWN_CLASSES)))
@@ -199,16 +207,16 @@ def e12_content_check(data_dir: Path) -> Check:
 
 
 def shadows_active_check(run: dict | None, label: str) -> Check:
-    """Preuve que les ombres étaient actives pendant la passe : `run.json` doit porter `shadows.enabled`. Absent : ALERT (le produit
-    n'écrit pas encore ce champ : point d'instrumentation I-1), jamais un PASS par défaut."""
+    """Preuve que les ombres étaient actives pendant la passe : `run.json` doit porter `shadows.enabled` (écrit par `crates/app/src/shell.rs`
+    et par le lab depuis 9711115, point I-1). Absent : ALERT (binaire antérieur au lot 4c), jamais un PASS par défaut."""
     sh = (run or {}).get("shadows")
     if isinstance(sh, dict) and sh.get("enabled") is True:
         return Check("CA-150", f"[{label}] ombres actives (run.json)", PASS, "shadows.enabled = true", "true", "CA-150")
     if isinstance(sh, dict):
         return Check("CA-150", f"[{label}] ombres actives (run.json)", FAIL, f"shadows = {sh}", "shadows.enabled = true", "CA-150")
     return Check("CA-150", f"[{label}] ombres actives (run.json)", ALERT, "champ `shadows` absent de run.json", "shadows.enabled = true",
-                 "CA-150", "preuve absente : point d'instrumentation I-1 (measurements/4c/PROTOCOLE.md § 7) ; le réglage par défaut du produit "
-                 "est « ombres actives » (PostSettings), à confirmer par les captures")
+                 "CA-150", "preuve absente : `run.json` d'un binaire antérieur à 9711115 (point I-1 livré, PROTOCOLE.md § 7) ; le réglage par "
+                 "défaut du produit est « ombres actives » (PostSettings), à confirmer par les captures")
 
 
 LAB_E12_BODIES, LAB_E12_MOONS = 26, 12     # `lab path --scene e12` (crates/lab/src/bodies.rs, `Scene::e12`)
@@ -229,7 +237,7 @@ def lab_scene_check(scene: dict | None, run: dict | None, label: str) -> Check:
     name = f"[{label}] `path` avec le contenu E1.2 (26 corps, 12 lunes, aplatissement, ombres)"
     expected = f"{LAB_E12_BODIES} corps dont {LAB_E12_MOONS} lunes, corps aplatis > 0, shadows.enabled = true"
     if not isinstance(scene, dict):
-        return Check("CA-152", name, ALERT, "scene.json absent", expected, "CA-152", "preuve absente : lab ancien (point I-5) ou passe sans scène")
+        return Check("CA-152", name, ALERT, "scene.json absent", expected, "CA-152", "preuve absente : `scene.json` non écrit (lab antérieur à 9711115, point I-5 livré) ou passe sans scène")
     bodies, moons, flat = scene.get("bodies"), scene.get("moons"), scene.get("flattened")
     sh = (run or {}).get("shadows")
     shadows_on = isinstance(sh, dict) and sh.get("enabled") is True

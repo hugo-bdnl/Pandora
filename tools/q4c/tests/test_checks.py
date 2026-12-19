@@ -91,20 +91,24 @@ class TestMassCostTests(unittest.TestCase):
     def test_a_single_thread_count_fails_the_coverage(self):
         self.assertEqual(by_name(checks.testmass_cost_checks([self.row]), "fils mesurés").status, FAIL)
 
-    def test_no_bench_is_an_alert_never_a_pass(self):
-        (c,) = checks.testmass_cost_checks([], "banc `ca156` absent")
-        self.assertEqual(c.status, ALERT)
+    def test_no_line_is_a_fail_never_a_pass(self):
+        (c,) = checks.testmass_cost_checks([], "nextest : aucun test")
+        self.assertEqual(c.status, FAIL)
         self.assertIn("I-2", c.detail)
+
+    def test_a_non_positive_cost_is_noise_and_fails(self):
+        self.assertEqual(checks.testmass_cost_checks([{**self.row, "e12_s_per_year": "-0.02"}])[0].status, FAIL)
+        self.assertEqual(checks.testmass_cost_checks([{**self.row, "e12_s_per_year": "0"}])[0].status, FAIL)
 
     def test_unreadable_numbers_fail(self):
         self.assertEqual(checks.testmass_cost_checks([{**self.row, "e11_s_per_year": "nan"}])[0].status, FAIL)
 
 
 class RateTests(unittest.TestCase):
-    def test_proxy_is_recorded_and_the_missing_requested_measure_is_an_alert(self):
+    def test_proxy_is_recorded_and_the_missing_requested_measure_fails(self):
         cs = checks.rate_checks([], {6: (2.1, 3.18)})
         self.assertEqual(by_name(cs, "banc e12_1d, 6 fil").status, INFO)
-        self.assertEqual(by_name(cs, "par l'hôte").status, ALERT)
+        self.assertEqual(by_name(cs, "par l'hôte").status, FAIL)
 
     def test_contract_rows_are_recorded_and_the_moons_checked(self):
         row = {"threads": "6", "warp_years_per_s": "5", "achieved_years_per_s": "3.1", "moons": "12", "test_masses": "10000"}
@@ -127,12 +131,13 @@ class LatencyTests(unittest.TestCase):
         cs = checks.latency_checks(self.full())
         self.assertTrue(all(c.status == PASS for c in cs), [(c.name, c.status) for c in cs])
 
-    def test_missing_moon_class_is_an_alert(self):
+    def test_missing_moon_class_fails(self):
         d = self.full()
         del d["Lune"]
         cs = checks.latency_checks(d)
-        self.assertEqual(by_name(cs, "sur une lune").status, ALERT)
+        self.assertEqual(by_name(cs, "sur une lune").status, FAIL)
         self.assertIn("I-4", by_name(cs, "sur une lune").detail)
+        self.assertNotIn("E1.1", by_name(cs, "sur une lune").detail)
 
     def test_a_slow_moon_event_fails_and_the_threshold_is_inclusive(self):
         self.assertEqual(by_name(checks.latency_checks(self.full(Lune=[0.51] * 20)), "[Lune] latence").status, FAIL)

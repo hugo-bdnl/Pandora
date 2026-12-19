@@ -1,6 +1,6 @@
 # Lot 4c d'E1.2 : protocole de la campagne de performance officielle
 
-Auteur : qa-engineer. Statut : **harnais prêt, campagne non jouée** (contrôle à sec : § 10). Sources : spec 004 § 8.7 (CA-150 à CA-159), CA-127
+Auteur : qa-engineer. Statut : **harnais prêt, points d'instrumentation I-1 à I-5 livrés, campagne non jouée** (contrôle à sec : § 10). Sources : spec 004 § 8.7 (CA-150 à CA-159), CA-127
 (l. 291), ligne 4c (l. 173) ; `docs/00-cadrage/exigences.md` (ENF-01, 03, 04, 05, 20, 26) ; `docs/architecture/budget-performance.md` ;
 `docs/SUIVIS.md` (lignes 10, 20 et 52) ; protocole de la campagne d'E1.1 `measurements/q3/PROTOCOLE.md` (conditions, refus, reprise : **repris tels
 quels**, ce document ne répète que les différences).
@@ -33,7 +33,8 @@ python tools/q4c/run_q4c.py
 
 ## 2. Durée estimée et moments sans souris
 
-**Durée totale estimée : ≈ 1 h 30 (de 1 h 20 à 1 h 50)**, dont 15 à 25 min de compilation (`build`, `portable`) qui peuvent monter à 40 min à froid.
+**Durée totale estimée : ≈ 1 h 40 (98 min selon `--list` ; de 1 h 30 à 2 h 00)**, dont 15 à 25 min de compilation (`build`, `portable`) qui peuvent monter à 40 min à
+froid. Pire cas de `ca159-latency` : si le monde du produit à 26 corps ne tient pas 1 an/s, chaque essai attend son délai de 10 s (60 essais, ~11 min au lieu de 6) : +5 min.
 Chiffres de `--list` (compilation : ordre de grandeur) ; les durées des bancs `cargo` (`ca127-shadows`, `suivis-render`, `ca96-publish`,
 `ca159-latency`, `ca157-rate`) viennent des sorties archivées des lots 2a, 2c, 1d, 1e et p6 et sont **à recaler à la première campagne**.
 
@@ -47,15 +48,15 @@ Chiffres de `--list` (compilation : ordre de grandeur) ; les durées des bancs `
 | `ca150-scene` | 3 passes de la scène de référence E1.2 à 1 an/s | **oui** | 5,7 min |
 | `ca154-memory` | 2 passes avec échantillonnage RAM / VRAM | **oui** | 3,9 min |
 | `ca150-tracy` | 1 passe sur le build `profiling` avec `tracy-capture` | **oui** | 2,1 min |
-| `lab-path` | 3 passes `lab path` de 60 s | non (fenêtre `lab`) | 5,2 min |
+| `lab-path` | 3 passes `lab path` (r1, référence B de CA-151) puis 3 passes `lab path --scene e12` (CA-152), de 60 s | non (fenêtre `lab`) | 11,0 min |
 | `ca152-shots` | Saturne puis Jupiter, plein écran, capture, maintien | **oui** | 2,4 min |
 | `ca158-load` | scène de charge (crochet, 3 passes), bancs 300 massifs, `lab drawcalls` | **oui** (passes du produit) | 13,7 min |
 | `ca127-shadows` | trois bancs de coût GPU des ombres (un à la fois) | non, **GPU exclusif** | 8 min |
 | `suivis-render` | passe `atmosphere` au limbe ; coût CPU des libellés | non, GPU exclusif | 2,5 min |
 | `ca96-publish` | publication de la vue, 26 corps | non | 1,5 min |
-| `ca159-latency` | banc CA-45 (40 essais) | non | 5 min |
-| `ca157-rate` | débit maximal du monde avec lunes (1 et 6 fils) | non | 6 min |
-| `ca156-testmass` | banc du coût des masses-tests (point I-2 : absent) | non | 1 min |
+| `ca159-latency` | banc CA-45 sur le monde du produit (60 essais : `MasseTest`, `Massif`, `Lune`), seul le test de mesure (pas la décomposition) | non | 6 min (jusqu'à 11) |
+| `ca157-rate` | débit maximal du monde avec lunes (1 et 6 fils) puis banc à 5 ans/s (1 et 6 fils) | non | 7 min |
+| `ca156-testmass` | banc du coût des masses-tests, E1.1 contre produit, 1 et 6 fils | non | 3 min |
 
 **Ce que fait l'owner**
 
@@ -76,23 +77,23 @@ Chiffres de `--list` (compilation : ordre de grandeur) ; les durées des bancs `
 
 | CA | Étape | Scénario | Durée | Seuil, sortie |
 |---|---|---|---|---|
-| **CA-150** | `ca150-scene` (+ `ca150-tracy`) | scène de référence E1.2 : 26 corps, 12 lunes, 10^4 masses-tests, ombres actives (réglage par défaut du produit) ; départ 1980-01-01, saut de date puis cran 1 an/s, zoom de 400 km à 10^5 au et retour, rotations, recherche « Saturne » ; 3 passes, fenêtre ≥ 60 s après 10 s de chauffe | 5,7 + 2,1 min | **un seul processus, les trois exigences sur les mêmes images** : fps médian ≥ 60 ; p99 ≤ 25 ms ; 0 bornage d'horloge ; débit ≥ 0,999 an/s ; frames > 25 ms : 0 (sinon ALERT, attribution dans la trace Tracy) ; temps GPU médian consigné ; scène E1.2 présente dans les données du portable (contrôle de `probe`) ; **ombres actives prouvées par `run.json` : point I-1** (sinon ALERT) |
-| **CA-151** | `ca150-scene`, `lab-path` | produit : mêmes passes ; `lab path` : 3 passes de 60 s | idem, 5,2 min | produit : CPU actif du fil de rendu, médiane ≤ **2,0 ms** ; `path` ≤ 1,2 × B (B = 0,369 ms, soit 0,443 ms) sinon ALERT « hausse justifiée » (D30b) |
-| **CA-152** | `lab-path`, `ca152-shots`, `ca150-scene` | `path` : décades 10^8 à 10^25 m ; plein écran sur Saturne (anneaux, ombres) et Jupiter (départ 2036-01-02 16:44 UTC, transit d'une ombre de lune catalogué par le banc D103), recherche, capture, maintien 25 s ; produit en scène de référence : décades 10^8 à 10^16 | 5,2 + 2,4 min | `path` : médiane GPU `planets` ≤ 0,05 ms dans chaque décade ≥ 10^8 m (décade non parcourue = FAIL) ; **`path` n'a pas le contenu E1.2 : ALERT permanente, point I-5** ; plein écran Saturne et Jupiter : passe planètes, GPU total, fps, p99 **consignés** (INFO) et captures `raw/ca152-shots/<planète>/capture.png` à présenter ; décades du produit consignées (INFO) |
+| **CA-150** | `ca150-scene` (+ `ca150-tracy`) | scène de référence E1.2 : 26 corps, 12 lunes, 10^4 masses-tests, ombres actives (réglage par défaut du produit) ; départ 1980-01-01, saut de date puis cran 1 an/s, zoom de 400 km à 10^5 au et retour, rotations, recherche « Saturne » ; 3 passes, fenêtre ≥ 60 s après 10 s de chauffe | 5,7 + 2,1 min | **un seul processus, les trois exigences sur les mêmes images** : fps médian ≥ 60 ; p99 ≤ 25 ms ; 0 bornage d'horloge ; débit ≥ 0,999 an/s ; frames > 25 ms : 0 (sinon ALERT, attribution dans la trace Tracy) ; temps GPU médian consigné ; scène E1.2 présente dans les données du portable (contrôle de `probe`) ; **ombres actives prouvées par `run.json` (`shadows.enabled`, point I-1 livré)** (champ absent : ALERT, binaire antérieur à `9711115`) |
+| **CA-151** | `ca150-scene`, `lab-path` | produit : mêmes passes ; `lab path` r1 : 3 passes de 60 s, puis `lab path --scene e12` : 3 passes | idem, 11,0 min | produit : CPU actif du fil de rendu, médiane ≤ **2,0 ms** ; `path` r1 ≤ 1,2 × B (B = 0,369 ms, soit 0,443 ms ; même scène que B) sinon ALERT « hausse justifiée » (D30b) |
+| **CA-152** | `lab-path`, `ca152-shots`, `ca150-scene` | `path --scene e12` (26 corps, 12 lunes, aplatissements, ombres ; `scene.json` et `shadows.enabled` le prouvent) : décades 10^8 à 10^25 m ; plein écran sur Saturne (anneaux, ombres) et Jupiter (départ 2036-01-02 16:44 UTC, transit d'une ombre de lune catalogué par le banc D103), recherche, capture, maintien 25 s ; produit en scène de référence : décades 10^8 à 10^16 | 11,0 + 2,4 min | `path` : médiane GPU `planets` ≤ 0,05 ms dans chaque décade ≥ 10^8 m (décade non parcourue = FAIL) ; `path` r1 (E1.1) rejoué pour CA-151 : ses décades sont consignées (INFO) ; plein écran Saturne et Jupiter : passe planètes, GPU total, fps, p99 **consignés** (INFO) et captures `raw/ca152-shots/<planète>/capture.png` à présenter ; décades du produit consignées (INFO) |
 | **CA-153** | `ca153-startup` | 5 lancements du portable jusqu'à `PANDORA_FIRST_FRAME` (données des lunes comprises : le portable les embarque), 30 s de repos entre deux | 2,3 min | médiane ≤ 5 s ; `testMassSet` = `Full` |
 | **CA-154** | `ca154-memory` | scène de référence E1.2, 2 passes séparées, 1 échantillon par seconde (`typeperf`), ≥ 60 échantillons | 3,9 min | RAM (Private Bytes) ≤ 4 Go et VRAM (Dedicated Usage) ≤ 4 Go par passe ; VRAM illisible = FAIL |
 | **CA-155**, **CA-127** | `ca127-shadows` | bancs `shadows_pass_cost` (2a), `e12_2b_cost`, `e12_2c_cost` : surcoût médian de `planets` + `atmosphere`, ombres actives moins coupées, 1080p, GPU saturé, 3 passes de 4 s par scène, GPU exclusif, un test à la fois (`--test-threads 1`) | 8 min | CA-127 : pire scène ≤ **2,6 ms** (D117) ; CA-155 : toutes les scènes **consignées** (suivi ligne 52 : coût des ombres au repos) ; échec d'un banc (assertion de son propre sous-budget) = FAIL |
-| **CA-156** | `ca156-testmass` | banc du produit : coût des masses-tests (10^4) E1.2 contre E1.1, 1 et 6 fils, J2 terrestre actif | 1 min | rapport ≤ 1,2 (D111) ; `j2_earth=true` ; 10^4 masses-tests ; **banc absent : point I-2, ALERT** |
-| **CA-157** | `ca157-rate` | banc `e12_1d_throughput` à 1 et 6 fils (débit maximal du monde du produit, lunes et 10^4 masses-tests) = mesure d'attente ; banc `ca157` à 5 ans/s par l'hôte | 6 min | consigné (m5) ; **banc à 5 ans/s absent : point I-3, ALERT** |
+| **CA-156** | `ca156-testmass` | banc du produit : coût des masses-tests (10^4) E1.2 contre E1.1, 1 et 6 fils, J2 terrestre actif | 3 min | rapport ≤ 1,2 (D111) ; `j2_earth=true` ; 10^4 masses-tests ; coût ≤ 0 (bruit) = FAIL ; **aucune ligne `CA156` lue : FAIL** (banc `ca156_test_mass_cost_e11_against_product`, point I-2 livré) |
+| **CA-157** | `ca157-rate` | banc `e12_1d_throughput` à 1 et 6 fils (débit maximal du monde du produit, lunes et 10^4 masses-tests) = mesure d'attente ; bancs `ca157_rate_at_5_years_per_s_*` à 5 ans/s par l'hôte (point I-3 livré) | 7 min | consigné (m5) ; 12 lunes et 10^4 masses-tests contrôlés ; **aucune ligne `CA157` lue : FAIL** |
 | **CA-158** | `ca158-load` | `pandora.exe --load-scene` (300 massifs, 10^4 masses-tests, rendu et physique simultanés), 3 passes de 1 an/s ; pour comparaison banc 300 massifs et `lab drawcalls` | 13,7 min | consigné ; fps médian ≥ 60 et débit ≥ 1 an/s sont des objectifs (écart = ALERT présenté à l'owner, non bloquant) ; 300 massifs et 10^4 masses-tests chargés puis publiés (FAIL sinon) |
-| **CA-159** | `ca159-latency` | banc `p6f_ca45_latency` : `SubmitNow` à 1 an/s, 20 essais par classe, présentation à 60 Hz | 5 min | médiane ≤ 0,5 s par classe, essai sans image = infini ; **classe `Lune` (coupe du sous-système) et scène E1.2 : point I-4, ALERT** |
+| **CA-159** | `ca159-latency` | test `ca45_immediate_event_latency_at_one_year_per_second` de `p6f_ca45_latency` : monde du produit à 26 corps, `SubmitNow` à 1 an/s, 20 essais par classe (`MasseTest`, `Massif`, `Lune` = `modify-body` du GM d'Io, qui coupe le sous-système), présentation à 60 Hz | 6 min (jusqu'à 11) | médiane ≤ 0,5 s par classe, essai sans image = infini ; **classe `Lune` absente du CSV : FAIL** (point I-4 livré) |
 | CA-96 (remesure) | `ca96-publish` | `ca96_view_publish_median_with_26_bodies`, release, machine au repos | 1,5 min | médiane ≤ 0,45 ms ; vue de ≥ 26 objets et 10^4 masses-tests |
 | suivi ligne 20 | `suivis-render` | `e12_3x_cost` : passe `atmosphere`, limbe à 400 km et disque, RX 6700 | 2,5 min | **consigné** ; sous-budget à inscrire au § 2.5 de `budget-performance.md` par l'orchestrateur (valeur du suivi : 2,42 à 2,63 ms) |
 | suivi ligne 10 | `suivis-render` | `indicative_cpu_cost_of_labels_and_grouping_per_frame` (release) ; le coût dans le produit est dans CA-151 (`cpu_active_ms`) | idem | **consigné** ; le banc « corps plein écran, 0,09 ms » du suivi n'a pas de nom : question § 9 |
 | CA-03 (volet 4c) | toutes | marqueurs `PANDORA_FIRST_FRAME` / `PANDORA_DONE`, code 0, `stderr` vide | chaque passe | tous |
 
 Verdicts (mêmes règles que Q3, `measurements/q3/PROTOCOLE.md` § 7) : PASS ; FAIL (dont une mesure non prouvée : ligne absente, capture absente, étape plantée) ;
-À TRANCHER (un ALERT : écart non éliminatoire ou **instrumentation absente**) ; CONSIGNÉ (CA-155, CA-157, CA-158, suivis : valeur sans seuil, mais un ALERT l'emporte) ;
+À TRANCHER (un ALERT : écart non éliminatoire ou preuve de contenu absente) ; CONSIGNÉ (CA-155, CA-157, CA-158, suivis : valeur sans seuil, mais un ALERT l'emporte) ;
 NON MESURÉ (étape sautée ou interrompue). Un CA n'est jamais PASS faute de contrôle.
 
 ## 4. Mesures « simultanées » (CA-150, CA-158)
@@ -109,24 +110,27 @@ PNG plein écran (`drive.ps1`, `shot:`), maintien de 25 s ; fenêtre mesurée = 
 anneaux, toujours visibles. Jupiter : saut de date vers 2036-01-02 16:44 UTC, milieu de la fenêtre `jup-2036-01-02` du banc D103
 (`measurements/q4-e1.2/windows.csv`, transit d'ombre de lune galiléenne sur le disque, détecté sur Horizons) ; **la capture dit si l'ombre est visible** : sinon changer
 `SHOT_START_UTC` dans `tools/q4c/shots.py` (une autre fenêtre du même fichier) et rejouer `--only probe ca152-shots` (reprise : `measurements/q3/PROTOCOLE.md` § 10).
-Contrôles : capture écrite, caméra à moins de 10^10 m de la planète, fenêtre ≥ 8 s, ombres actives (I-1).
+Contrôles : capture écrite, caméra à moins de 10^10 m de la planète, fenêtre ≥ 8 s, ombres actives (`shadows.enabled`, I-1).
 
 ## 6. Sorties et reprise
 
-Identiques à Q3. Une correction commitée change `HEAD` : **toute reprise après un commit du produit impose une campagne complète**. Il faut donc faire livrer et commiter
-les points d'instrumentation du § 7 **avant** la campagne officielle, sinon CA-156, CA-157, CA-159 et CA-152 restent « À TRANCHER » et CA-150 aussi (preuve des ombres).
+Identiques à Q3. Une correction commitée change `HEAD` : **toute reprise après un commit du produit impose une campagne complète**. Les points d'instrumentation du § 7
+sont livrés (`9711115`, `c782801`) : la campagne officielle se joue sur un `HEAD` qui les contient (un binaire antérieur laisserait CA-150 et CA-152 « À TRANCHER » faute de
+preuve des ombres, et CA-156, CA-157, CA-159 en FAIL faute de ligne de mesure).
 
-## 7. Points d'instrumentation à ajouter au produit (hors périmètre du qa-engineer)
+## 7. Points d'instrumentation du produit : tous livrés
 
-Le harnais est prêt pour chacun : tant que le point manque, le CA concerné est « À TRANCHER » (ALERT), jamais PASS. Formats lus par `tools/q4c/parsers.py` (testés).
+Livrés par `9711115` (I-1, I-5, render-dev) et `c782801` (I-2, I-3, I-4, physics-dev). Formats lus par `tools/q4c/parsers.py` (testés) ; une ligne de banc absente
+est un FAIL (« non prouvé »), une preuve de contenu absente d'un `run.json` ou d'un `scene.json` (binaire ancien) un ALERT. Le harnais ne lance jamais `decomposition_of_event_cost_and_world_throughput`
+(même binaire que CA-159 : le filtre vise le seul test de mesure).
 
-| N° | CA | Propriétaire | À ajouter |
+| N° | CA | Livré | Où, ce que le harnais lit |
 |---|---|---|---|
-| **I-1** | CA-150, CA-152 | render-dev / app (`crates/app/src/metrics.rs`) | `run.json` : objet `"shadows": {"enabled": true}` = valeur de `PostSettings::shadows_enabled` à la fin de la passe (et `"maxOccluders": n` facultatif). Preuve que les ombres étaient actives pendant la mesure. |
-| **I-2** | CA-156 | physics-dev (`crates/world/tests/`, banc `#[ignore]`, nom contenant `ca156`) | coût **des masses-tests seules** par année simulée (phase des masses-tests de `NBodyRegion`, ou temps avec moins temps sans masses-tests, médiane d'au moins 5 rondes alternées), sur la scène d'E1.1 (14 corps) et sur le monde du produit (`e12_1d_common::product_world(true, true, n)`, 26 corps, sous-systèmes, **J2 terrestre actif sur les masses-tests**, D113), même jeu de 10^4 masses-tests, à 1 et 6 fils. Une ligne par nombre de fils : `CA156 threads=<1\|6> e11_s_per_year=<x> e12_s_per_year=<y> j2_earth=<true\|false> test_masses=10000`. Le banc B0 (`pandora-b0 tm-cost`) le fait sur le prototype sans J2 terrestre ; le monde n'expose pas de minuteur de phase. |
-| **I-3** | CA-157 | physics-dev (`crates/world/tests/`, banc `#[ignore]`, nom contenant `ca157`) | monde du produit (26 corps, 12 lunes, 10^4 masses-tests) mené par l'hôte (`host::spawn`, `HostCommand::SetWarp(5.0 * JULIAN_YEAR_S)`, comme `i2_at_five_years_per_second_the_presented_instant_stays_published`), départ 1976-01-01 (100 ans de plage : 20 s à 5 ans/s), débit de l'instant présenté mesuré sur ≥ 8 s après 3 s de chauffe. Une ligne par nombre de fils (1 et 6) : `CA157 threads=<n> warp_years_per_s=5 achieved_years_per_s=<x> moons=12 test_masses=10000`. L'interface reste à 1 an/s (D73). |
-| **I-4** | CA-159 | physics-dev (`crates/world/tests/p6f_ca45_latency.rs`) | jouer le banc CA-45 sur le **monde du produit à 26 corps** (aujourd'hui 14 corps) et ajouter une classe **`Lune`** : `SubmitNow` d'un événement sur un membre de sous-système (ex. `modify-body` du GM d'Io, ou `remove-body` d'une lune : coupe du sous-système), 20 essais, colonne `classe` = `Lune` dans `ca45-latency.csv` (mêmes colonnes). |
-| **I-5** | CA-152 | render-dev (`crates/lab`) | `lab path` avec le contenu E1.2 : option de scène (aujourd'hui seule `r1`, 14 corps sans lunes ni ombres) portant les 26 corps, les formes aplaties et les ombres actives ; la spec (§ 8.7) exige « `path` avec le contenu E1.2 ». Variante à décider par l'owner : accepter les décades du produit (INFO dans `ca150-scene`) comme mesure de CA-152. |
+| **I-1** | CA-150, CA-152 | `9711115` | `run.json` : `"shadows": {"enabled": bool}` (`crates/app/src/shell.rs`, valeur lue sur le rendu). Faux = FAIL ; absent = ALERT. |
+| **I-2** | CA-156 | `c782801` | `crates/world/tests/e12_4c_bench.rs`, `ca156_test_mass_cost_e11_against_product` : `CA156 threads=<1\|6> e11_s_per_year=.. e12_s_per_year=.. j2_earth=<bool> test_masses=10000` (+ `CA156-DETAIL`, ignorée). Coût = t(avec) - t(sans) masses-tests, médiane de 5 rondes alternées. |
+| **I-3** | CA-157 | `c782801` | même fichier, `ca157_rate_at_5_years_per_s_one_thread` et `..._six_threads` : `CA157 threads=<n> warp_years_per_s=5 achieved_years_per_s=.. moons=12 test_masses=10000` (hôte réel, sans rendu, départ 1976). |
+| **I-4** | CA-159 | `c782801` | `p6f_ca45_latency.rs` : monde du produit à 26 corps, classe `Lune` (`modify-body` du GM d'Io), 20 essais par classe, `ca45-latency.csv` aux mêmes colonnes. |
+| **I-5** | CA-152 | `9711115` | `pandora-lab --scenario path --scene e12` : 26 corps dont 12 lunes, aplatissements, ombres ; écrit `scene.json` (`scene`, `bodies`, `moons`, `flattened`). `lab-path` rejoue `path` r1 (référence B de CA-151) puis `path --scene e12` (`raw/lab-path-e12`). |
 
 ## 8. Risques connus avant la mesure
 
@@ -134,7 +138,7 @@ Le harnais est prêt pour chacun : tant que le point manque, le CA concerné est
    de lunes s'ajoutent. À présenter.
 2. **CA-150 : bornage d'horloge** et frames lentes avec 26 corps à 1 an/s : la physique des 26 corps coûte ~60 fois celle de 14 (suivi « lot 1a », ADR-0029) ; le débit tenu
    dépend du fil physique (6 fils). Un FAIL de ENF-05 est un résultat valide.
-3. **CA-152** : `path` ne peut pas être PASS tant que I-5 manque ; la passe planètes du produit plein écran n'a pas de seuil (consignée).
+3. **CA-152** : la passe planètes du produit plein écran n'a pas de seuil (consignée).
 4. Les bancs de coût GPU ne sont comparables qu'**entre eux dans la même exécution** (la ligne de base absolue d'une même scène a varié d'un facteur 2 entre sessions, 2a) :
    le verdict CA-127 n'utilise que les surcoûts appariés.
 5. Durées des bancs `cargo` : estimations (§ 2), à recaler.
@@ -144,7 +148,7 @@ Le harnais est prêt pour chacun : tant que le point manque, le CA concerné est
 
 - **CA-152** : deux captures plein écran (`raw/ca152-shots/saturne/capture.png`, `raw/ca152-shots/jupiter/capture.png`) avec le tableau « passe planètes, GPU total, fps, p99 »
   par planète ; question : l'ombre des anneaux (Saturne) et l'ombre d'une lune (Jupiter) y sont-elles visibles ? les valeurs du produit sont consignées sans seuil (la spec ne
-  fixe que celui de `path`) ; faut-il accepter les décades du produit à la place de `path` avec le contenu E1.2 (I-5) ?
+  fixe que celui de `path`) ; `path --scene e12` donne le verdict des décades (seuil 0,05 ms).
 - **CA-158** : écart de la scène de charge (fps, débit) aux objectifs d'ENF-26 (60 i/s, 1 an/s) ; non bloquant.
 - **CA-155** et **suivi ligne 20** : valeurs mesurées au repos du sous-budget « ombres » (2,6 ms, D117) et de la passe `atmosphere` au limbe, avec proposition de sous-budget pour le § 2.5.
 - **CA-157** : débit à 5 ans/s avec lunes, pour information.
@@ -152,10 +156,10 @@ Le harnais est prêt pour chacun : tant que le point manque, le CA concerné est
 
 ## 10. Contrôle à sec (2026-12-19, owner en train de jouer : aucune mesure du produit, aucune souris, aucun GPU, aucune compilation)
 
-- `python tools/q4c/run_q4c.py --list` : 16 étapes, total ≈ 88 min (`--rehearsal` : 36 min).
+- `python tools/q4c/run_q4c.py --list` : 16 étapes, total ≈ 98 min (mise à jour du 2026-12-19 après livraison de I-1 à I-5 ; première version : 88 min).
 - Refus réels vérifiés sur ce poste : `python tools/q4c/run_q4c.py --only ca96-publish` → code 2 (arbre modifié, processus `amdrsserv`, `gamebar`, `gamebarftserver`, `radeonsoftware`,
   CPU 26,9 %), aucun dossier de sortie créé.
-- Tests Python : `python -m unittest discover -s tools -t tools` : 644 tests, OK (2 ignorés, antérieurs) dont 84 de `tools/q4c/tests/` : lecture des sorties archivées réelles (2a, 2b, 2c), contrôles PASS / FAIL / ALERT de
+- Tests Python : `python -m unittest discover -s tools -t tools` : 649 tests, OK (2 ignorés, antérieurs) dont 89 de `tools/q4c/tests/` : lecture des sorties archivées réelles (2a, 2b, 2c), contrôles PASS / FAIL / ALERT de
   chaque CA, refus d'une machine non au repos (seuil 10 %, `main` refuse sans rien lancer), campagne simulée de bout en bout (étapes factices, `summary.md` de 4c), contrôle statique
   que chaque banc lancé par son nom existe dans les sources et lit les variables posées.
 - **Non jouées, faute de pouvoir le faire sans gêner l'owner** : `ca152-shots` et les passes du produit (elles prennent la souris et le premier plan), les bancs `cargo` (compilation

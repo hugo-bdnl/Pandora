@@ -76,5 +76,16 @@ class ParserTests(unittest.TestCase):
         self.assertTrue(math.isinf(parsers.median_inf([])))
 
 
+class BenchLinesTests(unittest.TestCase):
+    def test_lines_as_printed_by_e12_4c_bench_are_parsed_and_the_detail_line_is_ignored(self):
+        text = ("CA156-DETAIL threads=1 e11 avec=0.5000 sans=0.4000 ; e12 avec=3.1000 sans=3.0000 (s par an)\n"
+                "CA156 threads=1 e11_s_per_year=0.10000 e12_s_per_year=0.11000 j2_earth=true test_masses=10000\n"
+                "CA157 threads=6 warp_years_per_s=5 achieved_years_per_s=3.1234 moons=12 test_masses=10000\n")
+        (r,) = parsers.parse_contract(text, "CA156")
+        self.assertEqual((r["threads"], r["j2_earth"], r["e12_s_per_year"]), ("1", "true", "0.11000"))
+        (r,) = parsers.parse_contract(text, "CA157")
+        self.assertEqual((r["achieved_years_per_s"], r["moons"]), ("3.1234", "12"))
+
+
 if __name__ == "__main__":
     unittest.main()

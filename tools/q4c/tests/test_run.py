@@ -201,9 +201,9 @@ class StepTest(unittest.TestCase):
         out, _ = self.run_step("ca96-publish", cfg(False), [(0, line)])
         self.assertEqual([c.status for c in out.checks if "médiane" in c.name or "banc" in c.name], [PASS, FAIL])
 
-    def test_testmass_step_without_a_bench_is_an_alert_and_a_real_failure_is_a_fail(self):
+    def test_testmass_step_without_a_line_is_a_fail_and_a_real_failure_is_a_fail(self):
         out, calls = self.run_step("ca156-testmass", cfg(False), [(4, "error: no tests to run")])
-        self.assertEqual([c.status for c in out.checks], [ALERT])
+        self.assertEqual([c.status for c in out.checks], [FAIL])
         self.assertEqual(calls[0][0][calls[0][0].index("-E") + 1], "test(ca156)")
         out, _ = self.run_step("ca156-testmass", cfg(False), [(101, "panic")])
         self.assertEqual(out.checks[0].status, FAIL)
@@ -214,14 +214,26 @@ class StepTest(unittest.TestCase):
         out, _ = self.run_step("ca156-testmass", cfg(False), [(0, lines)])
         self.assertEqual(sorted(c.status for c in out.checks if "coût des masses-tests" in c.name), [FAIL, PASS])     # 1,25 sur 6 fils
 
-    def test_rate_step_records_the_proxy_and_flags_the_missing_five_years_per_second_bench(self):
+    def test_rate_step_records_the_proxy_and_fails_without_a_five_years_per_second_line(self):
         thr = "THROUGHPUT threads=6 bloc=2.1 an/s (rondes [2.1]) sous-systèmes=3.18 an/s (rondes [3.1])"
         out, calls = self.run_step("ca157-rate", cfg(False), [(0, ""), (0, thr), (4, "")])
         self.assertEqual(len(calls), 3)
-        self.assertIn(ALERT, [c.status for c in out.checks])
+        self.assertIn(FAIL, [c.status for c in out.checks])
         self.assertTrue(any(c.status == INFO and "6 fil" in c.name for c in out.checks))
 
-    def test_latency_step_reads_the_csv_written_by_the_bench_and_alerts_without_the_moon_class(self):
+    def test_latency_step_runs_only_the_measure_test_and_not_the_decomposition(self):
+        seen = []
+
+        def fake(cmd, log, cwd, timeout_s, env=None):
+            seen.append(cmd)
+            return logged(0, "ok")
+        with mock.patch.object(steps.procs, "run_logged", side_effect=fake):
+            steps.step_latency(cfg(False), Context())
+        expr = seen[0][seen[0].index("-E") + 1]
+        self.assertIn("test(ca45_immediate_event_latency_at_one_year_per_second)", expr)
+        self.assertNotIn("decomposition", expr)
+
+    def test_latency_step_reads_the_csv_written_by_the_bench_and_fails_without_the_moon_class(self):
         c = cfg(False)
         rows = "essai,classe,operation,t_e,latence_exacte_s\n" + "".join(f"{i},{k},spawn-body,0,0.1\n" for i in range(20) for k in ("MasseTest", "Massif"))
 
@@ -232,7 +244,7 @@ class StepTest(unittest.TestCase):
             out = steps.step_latency(c, Context())
         st = {x.name: x.status for x in out.checks}
         self.assertEqual(st["[Massif] latence (image exacte), médiane"], PASS)
-        self.assertEqual(st["événement sur une lune (coupe du sous-système)"], ALERT)
+        self.assertEqual(st["événement sur une lune (coupe du sous-système)"], FAIL)
 
     def test_latency_step_without_a_csv_fails(self):
         out, _ = self.run_step("ca159-latency", cfg(False), [(0, "")])

@@ -102,8 +102,8 @@ python tools/q4c/run_q4c.py          mesures officielles -> measurements/4c/offi
 de campagne, défaut = Q3) et couvre CA-150 à CA-159, CA-127 et CA-96 sur la scène de référence E1.2 (26 corps, 12 lunes, ombres actives) : scène (CA-150, CA-151), démarrage
 (CA-153), mémoire (CA-154), `lab path` (CA-151, CA-152), captures plein écran Saturne et Jupiter (CA-152), scène de charge (CA-158), bancs de coût des ombres (CA-127, CA-155),
 publication de la vue (CA-96), latence (CA-159), débit à 5 ans/s (CA-157), coût des masses-tests (CA-156), suivis de `docs/SUIVIS.md` (lignes 10 et 20). Les bancs `cargo` (`render`,
-`world`, `app`) sont lus par `tools/q4c/parsers.py` (formats imprimés par les tests) ; un banc absent (CA-156, CA-157 à 5 ans/s, classe `Lune` de CA-159) donne un ALERT, jamais un PASS.
-Procédure, durée (≈ 1 h 30), couverture, points d'instrumentation du produit : `measurements/4c/PROTOCOLE.md`. Tests : `tools/q4c/tests/`.
+`world`, `app`) sont lus par `tools/q4c/parsers.py` (formats imprimés par les tests) ; une ligne de banc absente (CA-156, CA-157 à 5 ans/s, classe `Lune` de CA-159) donne un FAIL, une preuve de contenu absente (`shadows` de `run.json`, `scene.json`) un ALERT, jamais un PASS.
+Procédure, durée (≈ 1 h 40), couverture (points d'instrumentation I-1 à I-5 livrés), couverture, points d'instrumentation du produit : `measurements/4c/PROTOCOLE.md`. Tests : `tools/q4c/tests/`.
 
 ## Relevé agents automatique (lot 0a, CA-98)
 
