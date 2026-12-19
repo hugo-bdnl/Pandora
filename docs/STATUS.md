@@ -1,10 +1,10 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-19 (lot 4b fait : correctif option A, CA-102 PASS)_
+_Mis à jour : 2026-12-19 (lot 4c prêt : campagne de performance à lancer par l'owner)_
 
 ## Phase
 
-**E1.2 : lunes, aplatissement, ombres et éclipses**, lots 0 à 3 faits, lot 4 : 4a, 4b faits. Branche d'étape :
+**E1.2 : lunes, aplatissement, ombres et éclipses**, lots 0 à 3 faits, lot 4 : 4a, 4b faits, 4c prêt. Branche d'étape :
 `feat/e1.2-cadrage` (poussée, lot 3 fusionné : `c515e40`). Cadrage : `docs/00-cadrage/perimetre.md` § E1.2 ;
 spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (70 CA) ; architecture : ADR-0029 ; physique :
 `docs/physics/lunes-et-aplatissement.md`, `ombres-eclipses.md`, `orientation-corps.md`, TOL-60 à TOL-80 ; décisions :
@@ -40,7 +40,12 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
   résidu `δ_B` ; Soleil + 10 ans 3,04 → 0,39 km) : CA-102, CA-104, CA-114 (b) PASS, CA-103 PASS (Obéron C7)
   (`measurements/4b/verdicts.md` § 8). Revue ×2 et astrophysicist faites ; barrière complète et niveau lent verts.
   Parties d'avant 4b refusées (message traduit) ; démo locale régénérée.
-- **Suite** : 4c performance (PC au repos), 4d captures (accord owner), 4e démo, 4f rapport.
+- **4c** (branche `feat/e1.2-4c`, non poussée) : crochet `--load-scene` (CA-158), campagne `tools/q4c` (CA-150 à
+  CA-159, CA-127, CA-96 ; protocole `measurements/4c/PROTOCOLE.md`), instrumentation I-1 à I-5 ; revue ×3 faite,
+  barrière complète verte (2650 tests). **Bloquant : campagne officielle à lancer par l'owner, PC au repos (~1 h 40).**
+  Indicatif (PC chargé) : monde à 26 corps + 10⁴ masses-tests ≈ 0,88 an/s (risque FAIL CA-150 / CA-159), CA-156
+  rapport 1,08 à 1,36 pour 1,2, CPU actif du rendu ~4,5 ms pour 2 ms (CA-151, FAIL probable).
+- **Suite** : 4d captures (accord owner), 4e démo, 4f rapport.
 - Version jouable pour l'owner : `D:\Projects\Pandora-jeu\Pandora-0.1.0\pandora.exe` (dossier portable, hors dépôt) ; zip en pré-version GitHub `e1.2-preview-0.1.0`.
 
 ## Prochaines étapes
