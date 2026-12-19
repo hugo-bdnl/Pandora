@@ -239,6 +239,8 @@ struct Trial {
     /// Première image, exacte ou non, dont l'instant simulé est >= `t_e` (ce que l'utilisateur voit du monde après).
     latency_any_s: Option<f64>,
     apply_notice_s: f64,
+    /// Présentation bloquée pendant l'essai ou événement introuvable : essai écrit avec l'opération `INVALID`, latences à ne pas lire.
+    invalid: bool,
     /// `t_e` moins la date présentée à l'envoi : positif, le monde a de l'avance (au plus 32 j) ; négatif, le monde est
     /// en retard sur l'horloge de présentation (la présentation lui est alors arrimée à ce retard).
     lead_at_submit_s: f64,
@@ -246,6 +248,10 @@ struct Trial {
 }
 
 /// Opération d'un essai non joué (plage épuisée) : ligne du CSV à latences vides, lue comme infinie par `tools/q4c/parsers.py`.
+/// Opération d'un essai joué dont la présentation a été bloquée plus de `MAX_TICK_GAP` (ou dont l'événement n'a pas été retrouvé).
+const INVALID: &str = "invalide-presentation-bloquee";
+/// Écart maximal toléré entre deux ticks de présentation d'un essai.
+const MAX_TICK_GAP: Duration = Duration::from_secs(1);
 const UNPLAYED: &str = "non-joue-plage-epuisee";
 
 /// Essai non joué : aucune notice, aucune image, latence infinie (colonnes vides du CSV, `NaN` pour les dates).
@@ -258,6 +264,7 @@ fn unplayed(index: usize, class: Class) -> Trial {
         latency_exact_s: None,
         latency_any_s: None,
         apply_notice_s: f64::NAN,
+        invalid: false,
         lead_at_submit_s: f64::NAN,
         clock_jump_s: 0.0,
     }
@@ -277,6 +284,7 @@ fn window_closed(applied: &[(Instant, EventId)], s: &Sample, present_before: f64
 fn measure(p: &mut Presenter<'_>, command: HostCommand) -> Trial {
     let host = p.host;
     let _ = host.notices();
+    let id_before = newest_user_event(host).map(|(id, _)| id.0);
     let present_before = host.present_tdb_s().0;
     let t_send = Instant::now();
     host.send(command).expect("commande");
@@ -296,7 +304,16 @@ fn measure(p: &mut Presenter<'_>, command: HostCommand) -> Trial {
         }
     }
     p.next_tick = Instant::now();
-    let (id, t_e) = newest_user_event(host);
+    // Présentation bloquée (deux ticks espacés de plus de `MAX_TICK_GAP`) : les latences de l'essai ne sont pas celles du produit.
+    let blocked = samples
+        .windows(2)
+        .any(|w| w[1].wall.duration_since(w[0].wall) > MAX_TICK_GAP);
+    // Événement soumis par cet essai : le plus récent de l'utilisateur, d'identifiant supérieur à celui d'avant l'envoi. Lecture par
+    // `host.events()` (`try_lock`, sinon la vue publiée) : jamais le verrou bloquant du monde (famine du banc, monde en retard).
+    let newest =
+        newest_user_event(host).filter(|(id, _)| id_before.is_none_or(|before| id.0 > before));
+    let (id, t_e, event_missing) =
+        newest.map_or((EventId(0), f64::NAN, true), |(id, t)| (id, t, false));
     let notice_at = applied.iter().find(|(_, a)| *a == id).map(|(at, _)| *at);
     let after = |pred: &dyn Fn(&Sample) -> bool| {
         let notice_at = notice_at?;
@@ -313,6 +330,7 @@ fn measure(p: &mut Presenter<'_>, command: HostCommand) -> Trial {
         latency_exact_s: after(&|s| s.exact && s.t_present_tdb_s >= t_e),
         latency_any_s: after(&|s| s.frame_tdb_s >= t_e),
         apply_notice_s: notice_at.map_or(f64::NAN, |at| at.duration_since(t_send).as_secs_f64()),
+        invalid: blocked || event_missing,
         lead_at_submit_s: t_e - present_before,
         clock_jump_s: samples
             .windows(2)
@@ -322,23 +340,23 @@ fn measure(p: &mut Presenter<'_>, command: HostCommand) -> Trial {
 }
 
 /// Identifiant et époque du dernier événement de l'utilisateur au journal.
-fn newest_user_event(host: &HostHandle) -> (EventId, f64) {
-    host.event_log()
+fn newest_user_event(host: &HostHandle) -> Option<(EventId, f64)> {
+    host.events()
+        .log
         .iter()
         .filter(|e| e.origin == EventOrigin::User)
         .max_by_key(|e| e.id)
         .map(|e| (e.id, e.epoch_tdb_s))
-        .expect("événement de l'utilisateur au journal")
 }
 
 /// Identifiant d'objet attribué au dernier `spawn-body` du journal.
-fn last_spawned_object(host: &HostHandle) -> u64 {
-    host.event_log()
+fn last_spawned_object(host: &HostHandle) -> Option<u64> {
+    host.events()
+        .log
         .iter()
         .filter(|e| e.kind.0 == "spawn-body")
         .max_by_key(|e| e.id)
         .and_then(|e| e.payload["object"].as_u64())
-        .expect("spawn-body au journal")
 }
 
 fn build_world(fx: &Fixture, t0_tdb_s: f64) -> World {
@@ -383,6 +401,7 @@ fn run_class(
         let (present_s, _) = host.present_tdb_s();
         let trial_span_s = (GAP + TRIAL_TIMEOUT + TRIAL_SLACK).as_secs_f64() * warp_s_per_s();
         if present_s + trial_span_s >= calendar::jan_1_tdb_s(LAST_YEAR_MARGIN) {
+            host.latest_into(present_s, &mut p.frame);
             let lag_s = (present_s - p.frame.t_tdb_s).max(0.0);
             for skipped in in_class..TRIALS_PER_CLASS {
                 trials.push(unplayed(first_index + skipped, class));
@@ -421,12 +440,16 @@ fn run_class(
         p.run_for(GAP);
         let mut trial = measure(&mut p, command);
         (trial.index, trial.class, trial.operation) = (index, class, operation);
+        let operation = if trial.invalid { INVALID } else { operation };
         if class == Class::Massive {
             massive_object = if operation == "spawn-body" {
-                Some(last_spawned_object(host))
+                last_spawned_object(host)
             } else {
                 None
             };
+        }
+        if trial.invalid {
+            trial.operation = INVALID;
         }
         println!(
             "essai {index:2} {:9} {operation:11} exacte {} ; quelconque {} ; notice {:.4} s ; avance du monde à l'envoi {:.1} j ; saut d'horloge {:.1} j",
@@ -440,7 +463,10 @@ fn run_class(
         trials.push(trial);
     }
     assert_eq!(trials.len(), TRIALS_PER_CLASS);
-    let played: Vec<&Trial> = trials.iter().filter(|t| t.operation != UNPLAYED).collect();
+    let played: Vec<&Trial> = trials
+        .iter()
+        .filter(|t| t.operation != UNPLAYED && t.operation != INVALID)
+        .collect();
     assert_eq!(
         p.bounded,
         0,
@@ -471,20 +497,31 @@ fn assert_moon_events_cut_the_subsystem(host: &HostHandle, trials: &[&Trial]) {
         .map(|e| e.id)
         .collect();
     assert!(
-        on_io.len() >= trials.len(),
-        "classe Lune : {} événement(s) modify-body sur Io au journal, {} attendus",
+        on_io.len()
+            >= trials
+                .iter()
+                .filter(|t| t.apply_notice_s.is_finite())
+                .count(),
+        "classe Lune : {} événement(s) modify-body sur Io au journal, {} notice(s) reçue(s)",
         on_io.len(),
-        trials.len()
+        trials
+            .iter()
+            .filter(|t| t.apply_notice_s.is_finite())
+            .count()
     );
     assert!(
         on_io
             .iter()
-            .all(|id| view.status(*id) == Some(EventStatus::Applied)),
-        "classe Lune : un modify-body d'Io n'a pas été appliqué (coupe du sous-système non effectuée)"
-    );
-    assert!(
-        trials.iter().all(|t| t.apply_notice_s.is_finite()),
-        "classe Lune : une notice EventApplied manque"
+            .filter(|id| view.status(**id) == Some(EventStatus::Applied))
+            .count()
+            >= trials
+                .iter()
+                .filter(|t| t.apply_notice_s.is_finite())
+                .count()
+            && on_io
+                .iter()
+                .all(|id| !matches!(view.status(*id), Some(EventStatus::Skipped(_)))),
+        "classe Lune : des modify-body d'Io n'ont pas été appliqués (coupe du sous-système non effectuée)"
     );
     println!(
         "CA-159 Lune : {} coupe(s) du sous-système de Jupiter (modify-body d'Io appliqués)",

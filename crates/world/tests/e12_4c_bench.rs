@@ -9,7 +9,7 @@
 //!
 //! | Test | CA | Sortie |
 //! |---|---|---|
-//! | `ca156_test_mass_cost_e11_against_product` | CA-156 (D111, D113) | une ligne `CA156 threads=<n> e11_s_per_year=.. e12_s_per_year=.. j2_earth=<bool> test_masses=10000 rounds=<k> ratio_min=.. ratio_max=..` par nombre de fils (1 et 6) |
+//! | `ca156_test_mass_cost_e11_against_product` | CA-156 (D111, D113) | une ligne `CA156 threads=<n> e11_s_per_year=.. e12_s_per_year=.. j2_earth=<bool> test_masses=10000 rounds=<k> ratio_min=.. ratio_max=.. invalid_rounds=<k>` par nombre de fils (1 et 6) |
 //! | `ca157_rate_at_5_years_per_s_one_thread`, `..._six_threads` | CA-157 (m5) | une ligne `CA157 threads=<n> warp_years_per_s=5 achieved_years_per_s=.. moons=12 test_masses=10000` |
 //!
 //! Le seuil de CA-156 (rapport `e12 / e11` <= 1,2) est contrôlé par le harnais (`tools/q4c/checks.py`), pas ici : ce banc mesure.
@@ -23,11 +23,11 @@
 //! deux scènes (E1.1 : 14 corps, un bloc, sans J2 ; produit : 26 corps, sous-systèmes, J2 terrestre actif, D113), quatre mondes (E1.1 et
 //! produit, avec et sans masses-tests) sont avancés ENTRELACÉS, ronde par ronde (l'ordre tourne à chaque ronde : la dérive thermique de
 //! la machine ne favorise personne), après 0,05 an de chauffe. Une ronde dure au moins 2 s pour le plus lent des quatre mondes : un
-//! essai de 0,25 an règle la durée simulée de la ronde (multiple de 0,25 an), la même pour les quatre ; 9 rondes. Chaque durée est ramenée
+//! essai de 0,25 an règle la durée simulée de la ronde (multiple de 0,25 an), la même pour les quatre ; 10 rondes, l'ordre est inversé une ronde sur deux. Une ronde dont un coût est <= 0 est invalide (comptée dans `invalid_rounds`, hors des rapports et des médianes). Chaque durée est ramenée
 //! à des secondes par an ; le coût d'une ronde est `avec - sans` pour chaque scène, le rapport `e12 / e11` est calculé APPARIÉ à chaque
 //! ronde ; la ligne imprimée donne les coûts médians des rondes et le min et le max des rapports (la dispersion). Départ en 1976 (plage
 //! des éphémérides jusqu'en 2076). Limites : le coût du couplage (p. ex. une tranche massive plus fine à cause des masses-tests) est
-//! attribué aux masses-tests, ce qui est voulu. Durée du banc : 9 rondes x (somme des quatre mondes, >= 2 s pour le plus lent) par
+//! attribué aux masses-tests, ce qui est voulu. Durée du banc : 10 rondes x (somme des quatre mondes, >= 2 s pour le plus lent) par
 //! nombre de fils, plus les constructions ; supérieure à 60 s, il est donc lancé par son nom (il est `#[ignore]`, hors `nextest` par défaut).
 //!
 //! # Méthode de CA-157
@@ -57,8 +57,8 @@ const PRODUCT_BODIES: usize = 26;
 const EARTH_HORIZONS_ID: &str = "399";
 
 const WARMUP_S: f64 = 0.05 * JULIAN_YEAR_S;
-/// Rondes de CA-156 : au moins 9, chacune d'au moins `MIN_ROUND_S` pour chacun des quatre mondes.
-const ROUNDS: usize = 9;
+/// Rondes de CA-156 : au moins 9, PAIRES (l'ordre avec/sans s'équilibre), chacune d'au moins `MIN_ROUND_S` pour chacun des quatre mondes.
+const ROUNDS: usize = 10;
 const MIN_ROUND_S: f64 = 2.0;
 /// Marge sur la durée minimale de ronde (l'essai de réglage est bruité).
 const PILOT_MARGIN: f64 = 1.15;
@@ -196,6 +196,7 @@ struct Ca156 {
     round_span_years: f64,
     rounds: usize,
     detail: [f64; 4],
+    invalid_rounds: usize,
 }
 
 /// Coût des masses-tests de chaque scène, en s par an, par ronde : `avec - sans` ; les quatre mondes avancent ENTRELACÉS dans chaque
@@ -211,8 +212,12 @@ fn ca156_measure(root: &DataRoot, e11: &DataSet, product: &DataSet, threads: usi
         span_s / JULIAN_YEAR_S
     );
     for round in 0..ROUNDS {
+        // Ordre inversé une ronde sur deux : chaque scène a autant de « avec d'abord » que de « sans d'abord » (ROUNDS pair), et
+        // la scène E1.1 autant de fois avant qu'après le produit.
         let mut order = [0_usize, 1, 2, 3];
-        order.rotate_left(round % 4);
+        if round % 2 == 1 {
+            order.reverse();
+        }
         let worlds = quad.worlds();
         for i in order {
             worlds[i].round(span_s);
@@ -227,11 +232,20 @@ fn ca156_measure(root: &DataRoot, e11: &DataSet, product: &DataSet, threads: usi
     let cost = |with: &[f64], without: &[f64]| -> Vec<f64> {
         with.iter().zip(without).map(|(a, b)| a - b).collect()
     };
-    let (c11, c12) = (cost(e11_with, e11_without), cost(e12_with, e12_without));
+    let (all11, all12) = (cost(e11_with, e11_without), cost(e12_with, e12_without));
+    // Une ronde dont un coût est <= 0 (bruit plus grand que le coût) est invalide : hors des rapports et des médianes, comptée.
+    let valid: Vec<usize> = (0..all11.len())
+        .filter(|&i| all11[i] > 0.0 && all12[i] > 0.0)
+        .collect();
+    let invalid_rounds = all11.len() - valid.len();
+    let c11: Vec<f64> = valid.iter().map(|&i| all11[i]).collect();
+    let c12: Vec<f64> = valid.iter().map(|&i| all12[i]).collect();
     let ratios: Vec<f64> = c12.iter().zip(&c11).map(|(a, b)| a / b).collect();
+    let med = |v: Vec<f64>| if v.is_empty() { f64::NAN } else { median(v) };
     Ca156 {
-        e11_cost: median(c11),
-        e12_cost: median(c12),
+        invalid_rounds,
+        e11_cost: med(c11),
+        e12_cost: med(c12),
         ratio_min: ratios.iter().copied().fold(f64::INFINITY, f64::min),
         ratio_max: ratios.iter().copied().fold(f64::NEG_INFINITY, f64::max),
         round_span_years: span_s / JULIAN_YEAR_S,
@@ -270,8 +284,8 @@ fn ca156_test_mass_cost_e11_against_product() {
             r.detail[0], r.detail[1], r.detail[2], r.detail[3], r.round_span_years
         );
         println!(
-            "CA156 threads={threads} e11_s_per_year={:.5} e12_s_per_year={:.5} j2_earth={j2_earth} test_masses={TEST_MASSES} rounds={} ratio_min={:.4} ratio_max={:.4}",
-            r.e11_cost, r.e12_cost, r.rounds, r.ratio_min, r.ratio_max
+            "CA156 threads={threads} e11_s_per_year={:.5} e12_s_per_year={:.5} j2_earth={j2_earth} test_masses={TEST_MASSES} rounds={} ratio_min={:.4} ratio_max={:.4} invalid_rounds={}",
+            r.e11_cost, r.e12_cost, r.rounds, r.ratio_min, r.ratio_max, r.invalid_rounds
         );
     }
 }
