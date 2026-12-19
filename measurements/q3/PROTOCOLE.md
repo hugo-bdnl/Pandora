@@ -6,6 +6,9 @@ Une répétition non officielle a précédé (§ 9). Sources : spec 003 § 8.8 (
 ADR-0017 point 6, `docs/architecture/budget-performance.md`, `measurements/q2/README.md` (CA-80 à CA-85 : « Q3 »),
 `measurements/u4/README.md` (mesures officielles d'U4 reportées en Q3), `measurements/r3/README.md` (méthode 1080p).
 
+> **Lot 4c d'E1.2** : la campagne de performance d'E1.2 (CA-150 à CA-159, CA-127, CA-96) a son protocole, `measurements/4c/PROTOCOLE.md`, et sa commande
+> `python tools/q4c/run_q4c.py`. Elle réutilise le moteur de ce protocole (refus, repos, veille, reprise : § 1, § 3, § 7, § 10) ; ce document-ci reste celui de la campagne d'E1.1 (CA-80 à CA-85).
+
 ## 1. La commande
 
 Une seule, depuis la racine du dépôt, dans PowerShell (le résultat de chaque ligne `set` ne vaut que pour la session) :

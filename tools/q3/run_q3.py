@@ -16,6 +16,8 @@ import os
 import sys
 import time
 import traceback
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -63,10 +65,12 @@ def estimate_s(cfg: Config) -> dict[str, float]:
 
 
 def preflight(cfg: Config, git: dict, processes: list[str], idle_pct: float | None, tracy_tool: str | None,
-              existing_steps: list[str], step_commits: frozenset[str] = frozenset(), invalid_marker: str = "") -> tuple[list[str], list[str]]:
-    """(refus, notes). En mode officiel, tout écart est un refus ; en répétition ou avec un contournement, une note."""
+              existing_steps: list[str], step_commits: frozenset[str] = frozenset(), invalid_marker: str = "",
+              portable_users: tuple[str, ...] = PORTABLE_USERS, tracy_step: str = "ca80-tracy") -> tuple[list[str], list[str]]:
+    """(refus, notes). En mode officiel, tout écart est un refus ; en répétition ou avec un contournement, une note.
+    `portable_users` et `tracy_step` : noms des étapes d'une autre campagne (lot 4c d'E1.2) ; défauts = ceux de Q3."""
     problems: list[str] = []
-    if not cfg.portable_exe.is_file() and not cfg.selected("portable") and any(cfg.selected(s) for s in PORTABLE_USERS):
+    if not cfg.portable_exe.is_file() and not cfg.selected("portable") and any(cfg.selected(s) for s in portable_users):
         problems.append(f"dossier portable absent : {cfg.portable_exe} (étape portable sautée : le construire avec make_portable.py)")
     if not git.get("commit"):
         problems.append("commit introuvable (git indisponible ?)")
@@ -80,8 +84,8 @@ def preflight(cfg: Config, git: dict, processes: list[str], idle_pct: float | No
         problems.append("charge CPU illisible")
     elif idle_pct > cfg.idle_cpu_max_pct:
         problems.append(f"machine non au repos : CPU moyen {idle_pct:.1f} % > {cfg.idle_cpu_max_pct:g} % sur {envinfo.IDLE_SAMPLES} s")
-    if cfg.selected("ca80-tracy") and tracy_tool is None:
-        problems.append("tracy-capture introuvable dans le PATH (étape ca80-tracy) ; --skip ca80-tracy pour la sauter")
+    if cfg.selected(tracy_step) and tracy_tool is None:
+        problems.append(f"tracy-capture introuvable dans le PATH (étape {tracy_step}) ; --skip {tracy_step} pour la sauter")
     if existing_steps:
         problems.append("étapes déjà présentes, jamais écrasées : " + ", ".join(existing_steps) + " (déplacer le dossier ou choisir --only)")
     if step_commits and step_commits != {git.get("commit")}:
@@ -115,38 +119,40 @@ def invalid_marker_text(out: Path) -> str:
     return " ".join(f.read_text(encoding="utf-8").split())[:300] if f.is_file() else ""
 
 
-def existing_steps(cfg: Config) -> list[str]:
+def existing_steps(cfg: Config, order: tuple[str, ...] = STEP_ORDER) -> list[str]:
     root = cfg.out / "steps"
-    return [s for s in STEP_ORDER if cfg.selected(s) and (root / s).exists()]
+    return [s for s in order if cfg.selected(s) and (root / s).exists()]
 
 
-def build_config(ns: argparse.Namespace, machine: str, stamp: str) -> Config:
+def build_config(ns: argparse.Namespace, machine: str, stamp: str, campaign_dir: tuple[str, ...] = ("measurements", "q3")) -> Config:
     """Mode répétition (durées courtes), officiel, ou officiel contourné (durées officielles, sorties NON OFFICIELLES) : tout
     contournement, dont `--skip`, rend la campagne non officielle (jamais de PASS sur données partielles)."""
     root = Path(ns.root).resolve()
     official = not (ns.rehearsal or ns.allow_dirty or ns.ignore_processes or ns.skip)
-    out = Path(ns.out).resolve() if ns.out else root / "measurements" / "q3" / ("official" if official else f"rehearsal/{stamp}")
+    out = Path(ns.out).resolve() if ns.out else root.joinpath(*campaign_dir) / ("official" if official else f"rehearsal/{stamp}")
     over: dict = {"skip": frozenset(ns.skip or []), "only": frozenset(ns.only or [])}
     if ns.rehearsal:
         return rehearsal_config(root, Path(ns.portable), out, machine, **over)
     return official_config(root, Path(ns.portable), out, machine, official=official, **over)
 
 
-def parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="run_q3", description=__doc__.split("\n")[0])
+def parser(order: tuple[str, ...] = STEP_ORDER, prog: str = "run_q3", default_portable: Path = DEFAULT_PORTABLE,
+           doc: str | None = None) -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog=prog, description=(doc or __doc__).split("\n")[0])
     p.add_argument("--rehearsal", action="store_true", help="répétition courte : sorties hors official/, marquées non officielles")
     p.add_argument("--out", help="dossier de sortie (défaut : measurements/q3/official, ou rehearsal/<horodatage>)")
     p.add_argument("--root", default=".", help="racine du dépôt")
-    p.add_argument("--portable", default=str(DEFAULT_PORTABLE), help="dossier portable (D37)")
-    p.add_argument("--only", nargs="+", choices=STEP_ORDER, help="ne jouer que ces étapes (reprise : une étape existante n'est jamais écrasée)")
-    p.add_argument("--skip", nargs="+", choices=STEP_ORDER, help="sauter ces étapes (leurs critères resteront NON MESURÉ)")
+    p.add_argument("--portable", default=str(default_portable), help="dossier portable (D37)")
+    p.add_argument("--only", nargs="+", choices=order, help="ne jouer que ces étapes (reprise : une étape existante n'est jamais écrasée)")
+    p.add_argument("--skip", nargs="+", choices=order, help="sauter ces étapes (leurs critères resteront NON MESURÉ)")
     p.add_argument("--allow-dirty", action="store_true", help="NON OFFICIEL : tolère un arbre modifié")
     p.add_argument("--ignore-processes", action="store_true", help="NON OFFICIEL : tolère les processus gênants et la charge CPU")
     p.add_argument("--list", action="store_true", help="affiche les étapes et la durée estimée, ne mesure rien")
     return p
 
 
-def header_of(cfg: Config, git: dict, machine_info: dict, idle_pct: float | None, ctx: steps.Context, stamp: str) -> dict:
+def header_of(cfg: Config, git: dict, machine_info: dict, idle_pct: float | None, ctx: steps.Context, stamp: str,
+              order: tuple[str, ...] = STEP_ORDER) -> dict:
     probe = (ctx.probe_run or {})
     gpus = machine_info.get("gpus") or []
     gpu = "; ".join(f"{g.get('name')} (pilote Windows {g.get('driverVersion')})" for g in gpus) if isinstance(gpus, list) else str(gpus)
@@ -169,7 +175,7 @@ def header_of(cfg: Config, git: dict, machine_info: dict, idle_pct: float | None
         "Charge CPU avant mesure": "non relevée" if idle_pct is None else f"{idle_pct:.1f} %",
         "Python": machine_info.get("python"),
         "CARGO_BUILD_JOBS": machine_info.get("cargoBuildJobs"),
-        "Étapes jouées": ", ".join(s for s in STEP_ORDER if cfg.selected(s)),
+        "Étapes jouées": ", ".join(s for s in order if cfg.selected(s)),
         "Étapes sautées": ", ".join(sorted(cfg.skip)) or "aucune",
     }
 
@@ -189,21 +195,40 @@ STEP_FUNCS = {
 }
 
 
-def execute(step: str, cfg: Config, ctx: steps.Context, head: str) -> steps.StepOutput:
+@dataclass(frozen=True)
+class Spec:
+    """Ce qui distingue une campagne (Q3, 4c d'E1.2...) : étapes, mesures, synthèse. Le défaut est Q3."""
+
+    label: str = "Q3"
+    prog: str = "run_q3"
+    order: tuple[str, ...] = STEP_ORDER
+    funcs: dict | None = None                   # None : STEP_FUNCS (lu à l'appel, pour que les tests puissent le remplacer)
+    portable_users: tuple[str, ...] = PORTABLE_USERS
+    tracy_step: str = "ca80-tracy"
+    compile_steps: tuple[str, ...] = COMPILE_STEPS
+    estimate: Callable[[Config], dict[str, float]] | None = None   # None : estimate_s
+    summ: object = summary                      # module (verdicts, render_summary, exit_code, SCOPE)
+    campaign_dir: tuple[str, ...] = ("measurements", "q3")
+    default_portable: Path = DEFAULT_PORTABLE
+    doc: str | None = None
+
+
+def execute(step: str, cfg: Config, ctx: steps.Context, head: str, funcs: dict | None = None) -> steps.StepOutput:
     """Joue une étape ; toute exception devient un contrôle FAIL (la campagne continue, le traceback est conservé)."""
     try:
-        return STEP_FUNCS[step](cfg, ctx, head)
+        return (STEP_FUNCS if funcs is None else funcs)[step](cfg, ctx, head)
     except Exception as exc:  # noqa: BLE001 - une étape en échec ne doit pas faire perdre les suivantes
         cfg.raw(step).mkdir(parents=True, exist_ok=True)
         (cfg.raw(step) / "exception.txt").write_text(traceback.format_exc(), encoding="utf-8")
         return steps.StepOutput([Check("Q3-" + step, "étape interrompue par une exception", FAIL, type(exc).__name__, "aucune", detail=str(exc)[:300])])
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, spec: Spec | None = None) -> int:
+    spec = spec or Spec()
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
-    ns = parser().parse_args(argv)
+    ns = parser(spec.order, spec.prog, spec.default_portable, spec.doc).parse_args(argv)
     machine = os.environ.get("PANDORA_MACHINE", "").strip()
     if not machine:
         print("refus : la variable d'environnement PANDORA_MACHINE n'est pas posée (description de la machine de référence, "
@@ -211,9 +236,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     started = datetime.now(timezone.utc)
     stamp = started.strftime("%Y%m%dT%H%M%SZ")
-    cfg = build_config(ns, machine, stamp)
+    cfg = build_config(ns, machine, stamp, spec.campaign_dir)
     if ns.list:
-        est = estimate_s(cfg)
+        est = (spec.estimate or estimate_s)(cfg)
         for k, v in est.items():
             print(f"{k:16s} ~{v / 60:5.1f} min")
         print(f"{'total':16s} ~{sum(est.values()) / 60:5.1f} min")
@@ -223,20 +248,23 @@ def main(argv: list[str] | None = None) -> int:
               file=sys.stderr)
         return 2
     try:
-        return power.run_awake(lambda: run_campaign(cfg, stamp, started))
+        return power.run_awake(lambda: run_campaign(cfg, stamp, started, spec))
     except power.PowerError as exc:
         print(f"REFUS, aucune mesure lancée : {exc}", file=sys.stderr)
         return 2
 
 
-def run_campaign(cfg: Config, stamp: str, started: datetime) -> int:
+def run_campaign(cfg: Config, stamp: str, started: datetime, spec: Spec | None = None) -> int:
     """Pré-vérifications, étapes, synthèse ; appelée avec la veille empêchée (`power.run_awake`) du début à la fin."""
+    spec = spec or Spec()
+    perf_steps = tuple(s for s in spec.order if s not in spec.compile_steps)
     git = envinfo.git_state(cfg.root)
-    print(f"Campagne Q3 ({'OFFICIELLE' if cfg.official else 'NON OFFICIELLE'}) : commit {git['commit'][:12]}, sortie {cfg.out}", flush=True)
+    print(f"Campagne {spec.label} ({'OFFICIELLE' if cfg.official else 'NON OFFICIELLE'}) : commit {git['commit'][:12]}, sortie {cfg.out}", flush=True)
     print("Relevé de la machine et pré-vérifications (~20 s)...", flush=True)
-    idle = envinfo.idle_cpu_pct() if any(cfg.selected(s) for s in PERF_STEPS) else 0.0
-    refusals, notes = preflight(cfg, git, envinfo.list_process_names(), idle, envinfo.find_tool("tracy-capture"), existing_steps(cfg),
-                                 step_commits(cfg.out), invalid_marker_text(cfg.out))
+    idle = envinfo.idle_cpu_pct() if any(cfg.selected(s) for s in perf_steps) else 0.0
+    refusals, notes = preflight(cfg, git, envinfo.list_process_names(), idle, envinfo.find_tool("tracy-capture"),
+                                 existing_steps(cfg, spec.order), step_commits(cfg.out), invalid_marker_text(cfg.out),
+                                 spec.portable_users, spec.tracy_step)
     if refusals:
         print("REFUS, aucune mesure lancée :", file=sys.stderr)
         for r in refusals:
@@ -247,16 +275,16 @@ def run_campaign(cfg: Config, stamp: str, started: datetime) -> int:
     (cfg.out / f"environment-{stamp}.json").write_text(json.dumps({"git": git, "machine": machine_info, "idleCpuPct": idle, "notes": notes,
                                                                     "config": {k: str(v) for k, v in vars(cfg).items()}},
                                                                    indent=2, ensure_ascii=False), encoding="utf-8")
-    est = estimate_s(cfg)
+    est = (spec.estimate or estimate_s)(cfg)
     print(f"Durée estimée : ~{sum(est.values()) / 60:.0f} min (compilation à froid en plus). Ne touchez plus au PC "
           f"(souris, clavier) avant la fin.", flush=True)
     ctx = steps.Context()
     t0 = time.perf_counter()
     rested = False
-    for step in STEP_ORDER:
+    for step in spec.order:
         if not cfg.selected(step):
             continue
-        if step not in COMPILE_STEPS and not rested:
+        if step not in spec.compile_steps and not rested:
             procs.rest(cfg.idle_rest_s, "(repos avant la première mesure)")
             rested = True
             idle = envinfo.idle_cpu_pct()
@@ -265,13 +293,13 @@ def run_campaign(cfg: Config, stamp: str, started: datetime) -> int:
                 print(f"REFUS : machine non au repos après le repos initial (CPU {idle}). Laisser la machine au repos puis relancer la même commande après avoir déplacé le dossier official/ (un --skip rendrait la campagne non officielle).", file=sys.stderr)
                 return 2
         print(f"[{(time.perf_counter() - t0) / 60:5.1f} min] étape {step}", flush=True)
-        out = execute(step, cfg, ctx, git["commit"])
+        out = execute(step, cfg, ctx, git["commit"], spec.funcs)
         campaign.write_step(cfg.out, step, out.checks, {**out.perf, "commit": git["commit"], "official": cfg.official})
         bad = sum(1 for c in out.checks if c.status == FAIL)
         print(f"          {len(out.checks)} contrôles, {bad} FAIL", flush=True)
     sleep = power.check_sleeps(started, datetime.now(timezone.utc))
     print(f"Veille système : {sleep.describe()}", flush=True)
-    return finish(cfg, git, machine_info, idle, ctx, stamp, notes, time.perf_counter() - t0, sleep)
+    return finish(cfg, git, machine_info, idle, ctx, stamp, notes, time.perf_counter() - t0, sleep, spec)
 
 
 def sleep_check_of(sleep: power.SleepCheck) -> Check:
@@ -295,7 +323,9 @@ def downgrade_steps(out: Path, reason: str) -> None:
 
 
 def finish(cfg: Config, git: dict, machine_info: dict, idle: float | None, ctx: steps.Context, stamp: str, notes: list[str],
-           wall_s: float, sleep: power.SleepCheck | None = None) -> int:
+           wall_s: float, sleep: power.SleepCheck | None = None, spec: Spec | None = None) -> int:
+    spec = spec or Spec()
+    summ = spec.summ
     try:
         loaded = campaign.load_campaign(cfg.out)
     except HarnessError as exc:
@@ -312,17 +342,17 @@ def finish(cfg: Config, git: dict, machine_info: dict, idle: float | None, ctx: 
         reason = f"campagne marquée NON OFFICIELLE : {marker}"
         downgrade_steps(cfg.out, reason.strip())
     official = cfg.official and not marker
-    vs = summary.verdicts(checks, loaded["steps"])
+    vs = summ.verdicts(checks, loaded["steps"])
     if ctx.probe_run is None:   # reprise `--only` : relire la sonde déjà écrite
         probe = cfg.raw("probe") / "run.json"
         if probe.is_file():
             ctx.probe_run = json.loads(probe.read_text(encoding="utf-8"))
-    header = header_of(cfg, git, machine_info, idle, ctx, stamp)
+    header = header_of(cfg, git, machine_info, idle, ctx, stamp, spec.order)
     if not official and cfg.official:
         header["Mode"] = "NON OFFICIELLE (veille détectée)"
     header["Durée de cette exécution"] = f"{wall_s / 60:.1f} min"
     header["Veille système"] = sleep.describe() if sleep is not None else "non contrôlée"
-    text = summary.render_summary(vs, header, checks, official, notes, reason)
+    text = summ.render_summary(vs, header, checks, official, notes, reason, spec.label)
     (cfg.out / "summary.md").write_text(text, encoding="utf-8")
     (cfg.out / "summary.json").write_text(json.dumps({"official": official, "header": header,
                                                        "verdicts": [v.__dict__ for v in vs]}, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -330,8 +360,8 @@ def finish(cfg: Config, git: dict, machine_info: dict, idle: float | None, ctx: 
     for v in vs:
         print(f"{v.ca:6s} {v.verdict:11s} {v.label}")
     print(f"\nSynthèse : {cfg.out / 'summary.md'}")
-    out_of_scope_fail = any(c.status == FAIL for c in checks if c.ca not in {s[0] for s in summary.SCOPE})
-    return 1 if (summary.exit_code(vs) or out_of_scope_fail) else 0
+    out_of_scope_fail = any(c.status == FAIL for c in checks if c.ca not in {s[0] for s in summ.SCOPE})
+    return 1 if (summ.exit_code(vs) or out_of_scope_fail) else 0
 
 
 if __name__ == "__main__":

@@ -63,23 +63,30 @@ def verdict_for(checks: list[Check], informative: bool = False) -> tuple[str, st
 
 def verdicts(all_checks: list[Check], steps_present: list[str] | None = None) -> list[CaVerdict]:
     """`steps_present` (noms des étapes jouées) : un CA dont une étape requise manque est NON MESURÉ, sauf s'il a déjà un FAIL."""
+    return verdicts_of(SCOPE, REQUIRED_STEPS, all_checks, steps_present)
+
+
+def verdicts_of(scope: tuple[tuple[str, str, bool], ...], required: dict[str, tuple[str, ...]], all_checks: list[Check],
+                steps_present: list[str] | None = None) -> list[CaVerdict]:
+    """Même règle pour une autre campagne (périmètre et étapes requises passés en paramètres : lot 4c d'E1.2)."""
     out = []
-    for ca, label, informative in SCOPE:
+    for ca, label, informative in scope:
         v, counts = verdict_for([c for c in all_checks if c.ca == ca], informative)
-        missing = [s for s in REQUIRED_STEPS.get(ca, ()) if steps_present is not None and s not in steps_present]
+        missing = [s for s in required.get(ca, ()) if steps_present is not None and s not in steps_present]
         if missing and v != FAIL_V:
             v, counts = MISSING_V, f"étape(s) absente(s) : {', '.join(missing)} ({counts})"
         out.append(CaVerdict(ca, label, v, counts))
     return out
 
 
-def render_summary(vs: list[CaVerdict], header: dict, checks: list[Check], official: bool, notes: list[str], reason: str = "") -> str:
+def render_summary(vs: list[CaVerdict], header: dict, checks: list[Check], official: bool, notes: list[str], reason: str = "",
+                   title: str = "Q3") -> str:
     """summary.md : bandeau officiel ou non, relevé de configuration, verdicts, contrôles non PASS."""
     lines = []
     if official:
-        lines.append("# Campagne de performance Q3 : mesures OFFICIELLES")
+        lines.append(f"# Campagne de performance {title} : mesures OFFICIELLES")
     else:
-        lines.append("# Campagne de performance Q3 : " + ("NON OFFICIELLE" if reason else "RÉPÉTITION, NON OFFICIELLE"))
+        lines.append(f"# Campagne de performance {title} : " + ("NON OFFICIELLE" if reason else "RÉPÉTITION, NON OFFICIELLE"))
         lines.append("")
         why = reason or "mode répétition ou contrôles de propreté contournés ; durées raccourcies, machine non au repos"
         lines.append(f"> **Ces résultats n'ont aucune valeur de preuve** : {why}. Ne rien en citer dans un rapport de validation.")

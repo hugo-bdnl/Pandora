@@ -225,12 +225,12 @@ def analyze_dirs(dirs: list[Path], cfg: Config, out: StepOutput, ca: str) -> lis
     return results
 
 
-def step_scene(cfg: Config, ctx: Context) -> StepOutput:
+def step_scene(cfg: Config, ctx: Context, step: str = "ca80-scene") -> StepOutput:
     """CA-80, CA-84 (produit), et CA-85 produit (décades 8 à 16, INFO seulement) sur le dossier portable : mêmes passes, sans échantillonnage."""
     if (c := need_probe(ctx, "CA-80")) is not None:
         return StepOutput([c])
     out = StepOutput()
-    dirs = run_passes(cfg, "ca80-scene", cfg.portable_exe, cfg.scene_passes, [], False, True, out.checks, "CA-80")
+    dirs = run_passes(cfg, step, cfg.portable_exe, cfg.scene_passes, [], False, True, out.checks, "CA-80")
     passes = analyze_dirs(dirs, cfg, out, "CA-80")
     if not passes:
         out.checks.append(fail("CA-80", "passes analysables", "aucune passe exploitable"))
@@ -243,12 +243,12 @@ def step_scene(cfg: Config, ctx: Context) -> StepOutput:
     return out
 
 
-def step_memory(cfg: Config, ctx: Context) -> StepOutput:
+def step_memory(cfg: Config, ctx: Context, step: str = "ca82-memory") -> StepOutput:
     """CA-82 : passes séparées de celles de fluidité (l'échantillonneur lance `typeperf` chaque seconde)."""
     if (c := need_probe(ctx, "CA-82")) is not None:
         return StepOutput([c])
     out = StepOutput()
-    run_passes(cfg, "ca82-memory", cfg.portable_exe, cfg.memory_passes, [], True, False, out.checks, "CA-82")
+    run_passes(cfg, step, cfg.portable_exe, cfg.memory_passes, [], True, False, out.checks, "CA-82")
     return out
 
 
@@ -257,12 +257,12 @@ def tracy_capture_cmd(trace: Path, seconds: int) -> list[str] | None:
     return None if tool is None else [tool, "-o", str(trace), "-f", "-s", str(seconds)]
 
 
-def step_tracy(cfg: Config, ctx: Context, head: str) -> StepOutput:
+def step_tracy(cfg: Config, ctx: Context, head: str, step: str = "ca80-tracy", scene_step: str = "ca80-scene") -> StepOutput:
     """CA-80 (ADR-0017 point 6) : même scène sur le build `profiling`, trace Tracy conservée, fps avec profilage consigné."""
     out = StepOutput()
     if not cfg.profiling_exe.is_file():
         return StepOutput([fail("CA-80", "build profiling pour Tracy", f"absent : {cfg.profiling_exe} (étape build sautée ou en échec)")])
-    d = cfg.raw("ca80-tracy")
+    d = cfg.raw(step)
     trace = d / "scene.tracy"
     cmd = tracy_capture_cmd(trace, int(pass_timeout_s(cfg)))
     if cmd is None:
@@ -272,7 +272,7 @@ def step_tracy(cfg: Config, ctx: Context, head: str) -> StepOutput:
         capture = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         try:
             time.sleep(2.0)
-            dirs = run_passes(cfg, "ca80-tracy", cfg.profiling_exe, 1, ["--root", str(cfg.root)], False, False, out.checks, "CA-80")
+            dirs = run_passes(cfg, step, cfg.profiling_exe, 1, ["--root", str(cfg.root)], False, False, out.checks, "CA-80")
         finally:
             try:
                 capture.wait(timeout=60)
@@ -291,13 +291,13 @@ def step_tracy(cfg: Config, ctx: Context, head: str) -> StepOutput:
                                 detail="binaire obsolète : relancer sans --skip build" if got != head else ""))
         out.checks.append(replace(product.long_frames_check("CA-80", [p]), name="[tracy] frames > 25 ms"))
         out.checks.append(Check("CA-80", "[tracy] fps médian avec profilage (consigné)", INFO,
-                                f"{p.stats['fpsMedian']:.1f} (sans profilage : {fps_without_profiling(cfg)})", "consigné", "ADR-0017 pt 6"))
+                                f"{p.stats['fpsMedian']:.1f} (sans profilage : {fps_without_profiling(cfg, scene_step)})", "consigné", "ADR-0017 pt 6"))
     return out
 
 
-def fps_without_profiling(cfg: Config) -> str:
+def fps_without_profiling(cfg: Config, scene_step: str = "ca80-scene") -> str:
     try:
-        vals = [product.analyze_pass(d, d.name, cfg.warmup_s).stats["fpsMedian"] for d in sorted(cfg.raw("ca80-scene").glob("pass-*"))]
+        vals = [product.analyze_pass(d, d.name, cfg.warmup_s).stats["fpsMedian"] for d in sorted(cfg.raw(scene_step).glob("pass-*"))]
     except (contracts.ContractViolation, HarnessError, OSError):
         return "indisponible"
     return f"{median(vals):.1f}" if vals else "indisponible"
@@ -335,11 +335,11 @@ def run_lab(cfg: Config, step: str, scenario: str, n: int, ca: str, out: StepOut
     return dirs
 
 
-def step_lab_path(cfg: Config, ctx: Context, head: str) -> StepOutput:
+def step_lab_path(cfg: Config, ctx: Context, head: str, step: str = "ca85-lab-path") -> StepOutput:
     out = StepOutput()
     if not cfg.lab_exe.is_file():
         return StepOutput([fail("CA-85", "pandora-lab.exe", f"absent : {cfg.lab_exe} (étape build sautée ou en échec)")])
-    dirs = run_lab(cfg, "ca85-lab-path", "path", cfg.lab_passes, "CA-85", out, cfg.path_duration_s)
+    dirs = run_lab(cfg, step, "path", cfg.lab_passes, "CA-85", out, cfg.path_duration_s)
     passes = analyze_dirs(dirs, replace(cfg, warmup_s=cfg.lab_warmup_s), out, "CA-85")
     if not passes:
         out.checks.append(fail("CA-85", "passes lab analysables", "aucune passe exploitable"))
@@ -359,7 +359,7 @@ def years_per_s_from_wall(years: float, wall_s: float) -> float:
     return years / wall_s if wall_s > 0 else 0.0
 
 
-def step_load(cfg: Config, ctx: Context, head: str) -> StepOutput:
+def step_load(cfg: Config, ctx: Context, head: str, step: str = "ca83-load") -> StepOutput:
     """CA-83 / CA-158 (ENF-26), consignés : la scène de charge complète (300 massifs + 10^4 masses-tests) par le crochet du produit
     `--load-scene`, rendu et physique simultanés ; puis, pour comparaison, les parties mesurées séparément (banc 300 massifs, `lab drawcalls`)."""
     out = StepOutput()
@@ -369,7 +369,7 @@ def step_load(cfg: Config, ctx: Context, head: str) -> StepOutput:
     if (c := need_probe(ctx, ca)) is not None:
         out.checks.append(c)
     else:
-        dirs = run_passes(cfg, "ca83-load-scene", cfg.portable_exe, cfg.scene_passes, [product.LOAD_SCENE_ARG], False, True, out.checks, ca,
+        dirs = run_passes(cfg, step + "-scene", cfg.portable_exe, cfg.scene_passes, [product.LOAD_SCENE_ARG], False, True, out.checks, ca,
                           jump=False)
         scene_passes = analyze_dirs(dirs, cfg, out, ca)
         if scene_passes:
@@ -379,8 +379,8 @@ def step_load(cfg: Config, ctx: Context, head: str) -> StepOutput:
         procs.rest(cfg.rest_s)
     rates = []
     for k in range(cfg.bench_reps):
-        res = procs.run_logged(bench_command(cfg, BENCH_THREADS, cfg.raw("ca83-load") / f"bench-{k + 1}.json"),
-                               cfg.raw("ca83-load") / f"bench-{k + 1}.log", cfg.root, timeout_s=1800)
+        res = procs.run_logged(bench_command(cfg, BENCH_THREADS, cfg.raw(step) / f"bench-{k + 1}.json"),
+                               cfg.raw(step) / f"bench-{k + 1}.log", cfg.root, timeout_s=1800)
         if res.returncode != 0:
             out.checks.append(fail(ca, f"bench 300 corps, essai {k + 1}", res.text.strip()[-200:], f"code {res.returncode}"))
             continue
@@ -392,13 +392,13 @@ def step_load(cfg: Config, ctx: Context, head: str) -> StepOutput:
         out.checks.append(Check(ca, f"débit physique, 300 massifs, {BENCH_THREADS} fils (médiane de {len(rates)})",
                                 INFO if r >= 1.0 else ALERT, f"{r:.2f} an/s", ">= 1 an/s (objectif ENF-26, non bloquant)", "ENF-26",
                                 "massifs seuls (le banc n'a pas de masses-tests) ; durée du processus entier, chargement de la scène compris"))
-    one = procs.run_logged(bench_command(cfg, 1, cfg.raw("ca83-load") / "bench-1thread.json"), cfg.raw("ca83-load") / "bench-1thread.log",
+    one = procs.run_logged(bench_command(cfg, 1, cfg.raw(step) / "bench-1thread.json"), cfg.raw(step) / "bench-1thread.log",
                            cfg.root, timeout_s=3600)
     if one.returncode == 0:
         out.checks.append(Check(ca, "débit physique, 300 massifs, 1 fil (consigné)", INFO,
                                 f"{years_per_s_from_wall(cfg.bench_years, one.elapsed_s):.2f} an/s", "consigné"))
     procs.rest(cfg.rest_s)
-    dirs = run_lab(cfg, "ca83-load", "drawcalls", 1, ca, out, cfg.lab_duration_s)
+    dirs = run_lab(cfg, step, "drawcalls", 1, ca, out, cfg.lab_duration_s)
     passes = analyze_dirs(dirs, replace(cfg, warmup_s=cfg.lab_warmup_s), out, ca)
     for p in passes:
         fps = p.stats["fpsMedian"]
