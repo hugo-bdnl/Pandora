@@ -3,15 +3,18 @@
 //! Scène : le monde du PRODUIT d'E1.2 (26 corps massifs dont 12 lunes en 5 sous-systèmes, `Fixture::load`) et le jeu COMPLET de 10^4 masses-tests (absent : échec explicite, jamais de repli sur
 //! l'échantillon), `WorldConfig::threads` = 6, `host::spawn`, `SetWarp(31 557 600)`, 3 s de chauffe. Date de départ :
 //! 1976-01-01 par défaut (`T0_YEAR_DEFAULT`, variable `PANDORA_CA45_T0_YEAR`), la date des mesures consignées, et non
-//! 2026 : 40 essais de ~2 s à 1 an/s consomment ~80 ans simulés, la plage du monde s'arrête en 2076 ; le coût du monde ne
+//! 2026 : 60 essais de ~1,7 an consomment ~100 ans simulés (d'où un hôte neuf par classe), la plage du monde s'arrête en 2076 ; le coût du monde ne
 //! dépend pas de la date (même scène, mêmes 10 000 masses-tests).
+//!
+//! Un hôte NEUF par classe (3 x 20 essais, ~1,7 an simulé chacun, ~34 ans par classe depuis 1976 : la dernière date reste avant 2070,
+//! assertion en fin de classe) ; le CSV garde son format, les essais sont rangés par classe.
 //!
 //! 20 essais `Lune` (lot 4c, CA-159) : `SubmitNow` d'un `modify-body` du GM d'Io (x 1,001 puis retour au GM d'origine, en alternance),
 //! événement sur un membre qui coupe le sous-système de Jupiter à `t_e` (ADR-0029 § 4) sans le dissoudre : le même essai se rejoue 20 fois.
 //!
 //! 20 essais `MasseTest` : `SubmitNow` d'un `spawn-body` de météore de 10^7 kg à 3 au du Soleil. 20 essais `Massif` :
 //! `SubmitNow` alternant `spawn-body` d'un astéroïde de 10^17 kg à 3 au et `remove-body` de ce même corps. Classes
-//! alternées (`MasseTest`, `Massif`, `Lune`), 1,5 s entre deux essais. Présentation simulée à 60 Hz (`present_tdb_s()` puis `latest_into`).
+//! jouées l'une après l'autre (`MasseTest`, `Massif`, `Lune`), 1,5 s entre deux essais (`GAP`, protocole CA-45). Présentation simulée à 60 Hz (`present_tdb_s()` puis `latest_into`).
 //!
 //! Latence : heure murale entre l'envoi de la commande et la première image exacte (`latest_into` vrai) dont l'instant est
 //! au moins `t_e`, reçue après la notice `EventApplied` de l'événement ; `t_e` est lu au journal (après la fenêtre de
@@ -47,7 +50,7 @@ use pandora_model::{EventId, ObjectId, PropertyKey, RegionId};
 use pandora_sim::constants::{AU_M, DAY_S, GM_SUN_M3_PER_S2, JULIAN_YEAR_S};
 use pandora_world::host::{HostCommand, HostHandle, HostNotice, spawn};
 use pandora_world::snapshots::SnapshotPolicy;
-use pandora_world::{FrameState, SolarBuild, World, WorldConfig};
+use pandora_world::{EventStatus, FrameState, SolarBuild, World, WorldConfig};
 use serde_json::{Value, json};
 
 const THREADS: usize = 6;
@@ -61,6 +64,8 @@ const TICK_PROTOCOL_US: u64 = 16_667;
 const TICK_1MS_US: u64 = 1000;
 /// Année de départ par défaut (1er janvier), celle des mesures consignées.
 const T0_YEAR_DEFAULT: i32 = 1976;
+/// Chaque classe (hôte neuf) doit finir avant le 1er janvier de cette année : marge sur la plage du monde (2076-12-31).
+const LAST_YEAR_MARGIN: i32 = 2070;
 const TRIAL_TIMEOUT: Duration = Duration::from_secs(10);
 /// Attente maximale après la notice quand aucune image exacte n'arrive (monde en retard sur l'horloge).
 const AFTER_NOTICE_MAX: Duration = Duration::from_millis(300);
@@ -73,7 +78,7 @@ const METEOR_MASS_KG: f64 = 1.0e7;
 const METEOR_RADIUS_M: f64 = 9.27;
 const ASTEROID_MASS_KG: f64 = 1.0e17;
 const ASTEROID_RADIUS_M: f64 = 30_000.0;
-/// Classes jouées, en alternance (essai `i` : classe `CLASSES[i % 3]`).
+/// Classes jouées, une par hôte neuf.
 const CLASSES: [Class; 3] = [Class::TestMass, Class::Massive, Class::Moon];
 /// Io (premier membre de sous-système du monde du produit, `data/bodies/`) : la lune des essais `Lune`.
 const IO: u64 = 14;
@@ -338,31 +343,30 @@ fn build_world(fx: &Fixture, t0_tdb_s: f64) -> World {
     world
 }
 
-fn run_trials(host: &HostHandle, gm_io_m3_per_s2: f64) -> Vec<Trial> {
+/// Les essais d'UNE classe sur un hôte neuf, démarré en `t0_year` : chaque classe repart de 1976, jamais d'enchaînement des 60 essais
+/// sur un même monde (~1,7 an simulé par essai : 60 essais dépasseraient la plage de 2076). Rend les essais et la date présentée finale.
+fn run_class(
+    host: &HostHandle,
+    class: Class,
+    first_index: usize,
+    gm_io_m3_per_s2: f64,
+) -> (Vec<Trial>, f64) {
     let mut p = Presenter::new(host);
     host.send(HostCommand::SetWarp(warp_s_per_s()))
         .expect("facteur");
     p.run_for(WARMUP);
     let (mut trials, mut massive_object): (Vec<Trial>, Option<u64>) = (Vec::new(), None);
-    let mut massive_count = 0;
-    for index in 0..CLASSES.len() * TRIALS_PER_CLASS {
-        let class = CLASSES[index % CLASSES.len()];
+    for in_class in 0..TRIALS_PER_CLASS {
+        let index = first_index + in_class;
         let (operation, command) = match (class, massive_object) {
             (Class::Moon, _) => (
                 "modify-body",
                 HostCommand::SubmitNow {
                     kind: kind("modify-body"),
-                    payload: moon_payload(gm_io_m3_per_s2, index / CLASSES.len()),
+                    payload: moon_payload(gm_io_m3_per_s2, in_class),
                 },
             ),
-            (Class::TestMass, _) => (
-                "spawn-body",
-                HostCommand::SubmitNow {
-                    kind: kind("spawn-body"),
-                    payload: spawn_payload(class, index),
-                },
-            ),
-            (Class::Massive, None) => (
+            (Class::TestMass, _) | (Class::Massive, None) => (
                 "spawn-body",
                 HostCommand::SubmitNow {
                     kind: kind("spawn-body"),
@@ -381,7 +385,6 @@ fn run_trials(host: &HostHandle, gm_io_m3_per_s2: f64) -> Vec<Trial> {
         let mut trial = measure(&mut p, command);
         (trial.index, trial.class, trial.operation) = (index, class, operation);
         if class == Class::Massive {
-            massive_count += 1;
             massive_object = if operation == "spawn-body" {
                 Some(last_spawned_object(host))
             } else {
@@ -399,12 +402,80 @@ fn run_trials(host: &HostHandle, gm_io_m3_per_s2: f64) -> Vec<Trial> {
         );
         trials.push(trial);
     }
-    assert_eq!(massive_count, TRIALS_PER_CLASS);
+    assert_eq!(trials.len(), TRIALS_PER_CLASS);
     assert_eq!(
-        p.bounded, 0,
-        "l'horloge a été bornée : date de départ trop tardive"
+        p.bounded,
+        0,
+        "l'horloge a été bornée (classe {}) : date de départ trop tardive",
+        class.label()
     );
-    trials
+    let last_present_tdb_s = host.present_tdb_s().0;
+    if class == Class::Moon {
+        assert_moon_events_cut_the_subsystem(host, &trials);
+    }
+    (trials, last_present_tdb_s)
+}
+
+/// Les 20 événements `Lune` sont des `modify-body` d'Io (membre du système de Jupiter) tous appliqués (statut `Applied`, notice
+/// `EventApplied` reçue) et aucun ignoré : or tout événement sur un membre coupe le sous-système à `t_e` (ADR-0029 § 4), et le monde
+/// n'expose pas de compteur de coupes. Le système n'est pas dissous (5 sous-systèmes vivants : `build_world`, inchangé par ces
+/// événements qui ne retirent rien).
+fn assert_moon_events_cut_the_subsystem(host: &HostHandle, trials: &[Trial]) {
+    let view = host.events();
+    let on_io: Vec<EventId> = view
+        .log
+        .iter()
+        .filter(|e| e.origin == EventOrigin::User && e.kind.0 == "modify-body")
+        .filter(|e| e.payload["object"].as_u64() == Some(IO))
+        .map(|e| e.id)
+        .collect();
+    assert!(
+        on_io.len() >= TRIALS_PER_CLASS,
+        "classe Lune : {} événement(s) modify-body sur Io au journal, {TRIALS_PER_CLASS} attendus",
+        on_io.len()
+    );
+    assert!(
+        on_io
+            .iter()
+            .all(|id| view.status(*id) == Some(EventStatus::Applied)),
+        "classe Lune : un modify-body d'Io n'a pas été appliqué (coupe du sous-système non effectuée)"
+    );
+    assert!(
+        trials.iter().all(|t| t.apply_notice_s.is_finite()),
+        "classe Lune : une notice EventApplied manque"
+    );
+    println!(
+        "CA-159 Lune : {} coupe(s) du sous-système de Jupiter (modify-body d'Io appliqués)",
+        on_io.len()
+    );
+}
+
+/// Les trois classes, chacune sur un hôte neuf. Rend les essais (dans l'ordre des classes) et la dernière date présentée atteinte.
+fn run_trials(t0_year: i32) -> (Vec<Trial>, f64) {
+    let (mut trials, mut last_s) = (Vec::new(), f64::NEG_INFINITY);
+    for (rank, class) in CLASSES.into_iter().enumerate() {
+        let fx = Fixture::load();
+        let world = build_world(&fx, calendar::jan_1_tdb_s(t0_year));
+        let gm_io = world.objects().get(ObjectId(IO)).expect("Io").properties
+            [&PropertyKey::new("gm")]
+            .value_si;
+        let host = spawn(world, fx.root, Arc::new(fx.ds)).expect("hôte");
+        let (mut done, last) = run_class(&host, class, rank * TRIALS_PER_CLASS, gm_io);
+        host.stop().expect("arrêt");
+        println!(
+            "classe {} : dernière date atteinte : année {:.2}",
+            class.label(),
+            2000.0 + last / JULIAN_YEAR_S
+        );
+        assert!(
+            last < calendar::jan_1_tdb_s(LAST_YEAR_MARGIN),
+            "classe {} : date finale trop tardive (plage du monde : 2076)",
+            class.label()
+        );
+        last_s = last_s.max(last);
+        trials.append(&mut done);
+    }
+    (trials, last_s)
 }
 
 fn show(v: Option<f64>) -> String {
@@ -587,14 +658,12 @@ fn summary(trials: &[Trial], t0_year: i32, commit: &str, dirty: usize) -> String
 #[test]
 #[ignore = "mesure CA-45 : jeu complet hors git, machine au repos, voir l'en-tête du fichier"]
 fn ca45_immediate_event_latency_at_one_year_per_second() {
-    let fx = Fixture::load();
     let t0_year = t0_year();
-    let world = build_world(&fx, calendar::jan_1_tdb_s(t0_year));
-    let gm_io =
-        world.objects().get(ObjectId(IO)).expect("Io").properties[&PropertyKey::new("gm")].value_si;
-    let host = spawn(world, fx.root, Arc::new(fx.ds)).expect("hôte");
-    let trials = run_trials(&host, gm_io);
-    host.stop().expect("arrêt");
+    let (trials, last_s) = run_trials(t0_year);
+    println!(
+        "CA-159 dernière date atteinte : année {:.2} (exigée avant {LAST_YEAR_MARGIN}, plage du monde 2076)",
+        2000.0 + last_s / JULIAN_YEAR_S
+    );
     for class in CLASSES {
         let (median, min, max) = statistics(&trials, class, exact);
         println!(
