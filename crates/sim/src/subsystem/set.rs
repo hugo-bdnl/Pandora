@@ -48,25 +48,41 @@ impl SubsystemSet {
         Ok(Self { systems, pool })
     }
 
-    /// Contrôle l'invariant d'ADR-0029 § 1 : pour chaque système, le GM de son barycentre dans le global est la somme des GM
-    /// de ses membres (`mu_S`), et deux systèmes n'ont jamais le même barycentre. Tolérance relative `8 EPSILON` : les
-    /// sommes de `pandora-data` sont faites de gauche à droite en binaire64 sur 7 termes au plus, soit 3,5 `EPSILON` au
-    /// plus (`subsystem_bodies.rs`, tolérance des sommes de GM).
+    /// Contrôle l'invariant d'ADR-0029 § 1 sans résidu : pour chaque système, le GM de son barycentre dans le global est la somme
+    /// des GM de ses membres (`mu_S`). Voir [`Self::check_global_gm_with_residual`] pour le global d'E1.2 (GM système de DE440).
     ///
     /// # Errors
     /// Barycentre hors du global, barycentre partagé, GM du barycentre différent de la somme.
     pub fn check_global_gm(&self, global_gm_m3_per_s2: &[f64]) -> Result<(), SimError> {
+        self.check_global_gm_with_residual(global_gm_m3_per_s2, &[])
+    }
+
+    /// Contrôle l'invariant de `lunes-et-aplatissement.md` § 4.2 (révisé le 2026-12-18) : pour chaque système `k`, le GM de son
+    /// barycentre dans le global vaut `mu_S + δ_B` (`residual_gm_m3_per_s2[k]`, 0 si la liste est plus courte), et deux systèmes
+    /// n'ont jamais le même barycentre. Tolérance relative `8 EPSILON` : les sommes de `pandora-data` sont faites de gauche à
+    /// droite en binaire64 sur 7 termes au plus, soit 3,5 `EPSILON` au plus (`subsystem_bodies.rs`, tolérance des sommes de GM) ;
+    /// pour le global de production, `mu_S + δ_B` est le GM de DE440 à un arrondi près.
+    ///
+    /// # Errors
+    /// Barycentre hors du global, barycentre partagé, GM du barycentre différent de `mu_S + δ_B`.
+    pub fn check_global_gm_with_residual(
+        &self,
+        global_gm_m3_per_s2: &[f64],
+        residual_gm_m3_per_s2: &[f64],
+    ) -> Result<(), SimError> {
         for (k, s) in self.systems.iter().enumerate() {
             let b = s.barycentre();
             let gm_b = global_gm_m3_per_s2.get(b).copied().ok_or_else(|| {
                 SimError::Invalid(format!("sous-système {k} : barycentre {b} hors du global"))
             })?;
             let mu_s: f64 = s.gm().iter().sum();
+            let want = mu_s + residual_gm_m3_per_s2.get(k).copied().unwrap_or(0.0);
             // Écart exprimé en positif : un NaN ne passe jamais le contrôle.
-            let within = (gm_b - mu_s).abs() <= 8.0 * f64::EPSILON * mu_s;
+            let within = (gm_b - want).abs() <= 8.0 * f64::EPSILON * mu_s;
             if !within {
                 return Err(SimError::Invalid(format!(
-                    "sous-système {k} : GM du barycentre {gm_b} différent de la somme des membres {mu_s}"
+                    "sous-système {k} : GM du barycentre {gm_b} différent de la somme des membres {mu_s} plus le résidu {}",
+                    want - mu_s
                 )));
             }
             if self.systems[..k].iter().any(|o| o.barycentre() == b) {

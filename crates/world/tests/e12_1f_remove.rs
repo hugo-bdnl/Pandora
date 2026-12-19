@@ -22,7 +22,7 @@ use std::sync::Arc;
 use e12_1d_common::{JUPITER, T0_TDB_S, hash_hex, product_world, real};
 use pandora_events::{EventKind, EventOrigin};
 use pandora_model::galactic::solar_system_origin;
-use pandora_model::{ObjectId, RegionId};
+use pandora_model::{ObjectId, RegionId, StateVector};
 use pandora_scenario::Settings;
 use pandora_sim::constants::DAY_S;
 use pandora_world::snapshots::SnapshotPolicy;
@@ -57,6 +57,12 @@ fn remove(world: &mut World, id: ObjectId, days: f64) -> pandora_model::EventId 
         )
         .expect("événement")
 }
+
+/// Marge de test sur la position (m) entre la lecture dense d'avant l'événement et l'état exact de la coupe (troncature de la sortie
+/// dense d'IAS15) : 10 fois la valeur mesurée la plus forte (1,56e-3 m), très en dessous d'un vrai défaut (2e4 m).
+const DENSE_POSITION_MARGIN_M: f64 = 1.0e-2;
+/// Idem sur la vitesse (m/s) : 3e-7 contre 3,3e-8 mesuré au pire.
+const DENSE_VELOCITY_MARGIN_M_PER_S: f64 = 3.0e-7;
 
 fn game_meta() -> GameMeta {
     GameMeta {
@@ -120,14 +126,21 @@ fn removing_a_moon_keeps_the_system_alive_without_a_dissolution() {
         "aucune dissolution : {:?}",
         dissolutions(&world)
     );
-    // Les membres gardent leurs états absolus à `t_e` (TOL-69 : environ 1 ulp, 1e-3 m).
+    // Les membres gardent leurs états absolus à `t_e`. La lecture d'avant est celle de la sortie dense, celle d'après l'état exact de
+    // la coupe : l'écart est la troncature de la sortie dense d'IAS15, marge de test (`DENSE_POSITION_MARGIN_M`,
+    // `DENSE_VELOCITY_MARGIN_M_PER_S`), pas TOL-69 (qui borne l'addition `r_B + rho` du repli). Mesuré : 1,56e-3 m et 3,3e-8 m/s au
+    // pire ; un vrai défaut (état perdu, membre déplacé) donnerait de l'ordre de 2e4 m.
     let planet = world.local_state_of(JUPITER, t(5.0)).expect("Jupiter");
     let europa = world.local_state_of(EUROPA, t(5.0)).expect("Europe");
     for c in 0..3 {
-        assert!((planet.position_m[c] - planet_before.position_m[c]).abs() <= 1.0e-3);
-        assert!((europa.position_m[c] - europa_before.position_m[c]).abs() <= 1.0e-3);
-        assert!((planet.velocity_m_per_s[c] - planet_before.velocity_m_per_s[c]).abs() <= 1.0e-9);
-        assert!((europa.velocity_m_per_s[c] - europa_before.velocity_m_per_s[c]).abs() <= 1.0e-9);
+        let dp = |a: &StateVector, b: &StateVector| (a.position_m[c] - b.position_m[c]).abs();
+        let dv = |a: &StateVector, b: &StateVector| {
+            (a.velocity_m_per_s[c] - b.velocity_m_per_s[c]).abs()
+        };
+        assert!(dp(&planet, &planet_before) <= DENSE_POSITION_MARGIN_M);
+        assert!(dp(&europa, &europa_before) <= DENSE_POSITION_MARGIN_M);
+        assert!(dv(&planet, &planet_before) <= DENSE_VELOCITY_MARGIN_M_PER_S);
+        assert!(dv(&europa, &europa_before) <= DENSE_VELOCITY_MARGIN_M_PER_S);
     }
     // Europe reste une lune de Jupiter douze jours plus tard (rayon d'orbite ~ 6,7e8 m).
     let e = world.local_state_of(EUROPA, t(12.0)).expect("Europe");
@@ -200,10 +213,13 @@ fn removing_a_planet_dissolves_and_journals_it_at_the_event_instant() {
     // Les lunes ne sont pas retirées : elles gardent leur état à `t_e` et deviennent des corps libres du global.
     let io = world.local_state_of(IO, t(5.0)).expect("Io");
     for c in 0..3 {
-        assert!((io.position_m[c] - io_before.position_m[c]).abs() <= 1.0e-3);
-        // La lecture d'avant est celle de la sortie dense, celle d'après l'état exact de la coupe : écart de troncature d'un pas
-        // (2e-9 m/s mesuré sur 4,9e3 m/s, soit 4e-13 en relatif), sans rapport avec l'arrondi d'une addition.
-        assert!((io.velocity_m_per_s[c] - io_before.velocity_m_per_s[c]).abs() <= 1.0e-8);
+        // Même marge de test (troncature de la sortie dense d'IAS15, pas TOL-69) : la lecture d'avant est la sortie dense, celle d'après
+        // l'état exact de la coupe. Mesuré : 1,56e-3 m et 7,1e-10 m/s (2,1e-9 m/s avec la règle d'avant le lot 4b).
+        assert!((io.position_m[c] - io_before.position_m[c]).abs() <= DENSE_POSITION_MARGIN_M);
+        assert!(
+            (io.velocity_m_per_s[c] - io_before.velocity_m_per_s[c]).abs()
+                <= DENSE_VELOCITY_MARGIN_M_PER_S
+        );
     }
     world.check_field_consistency().expect("champ cohérent");
 }

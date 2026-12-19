@@ -49,6 +49,9 @@ const SAMPLE_S: f64 = 25.0 * DAY_S;
 /// `GOLDEN_E11` (scène sans J2) est inchangé. Les valeurs ci-dessous sont celles de ce fichier avec le J2 actif (monde et
 /// vue égaux), contrôlées par `published_state_matches_the_per_object_reads`.
 ///
+/// Lot 4b d'E1.2 : le point B de chaque système porte le GM système de DE440 dans le global (§ 4.2) ; `GOLDEN` change par cela et
+/// par cela seul, preuve : `the_old_barycentre_gm_rule_reproduces_the_golden_from_before_lot_4b` (`GOLDEN_BEFORE_4B`).
+///
 /// Lot 1d d'E1.2 : le monde du produit porte les lunes en sous-systèmes (ADR-0029) ; les empreintes changent à cause d'eux et
 /// d'eux seuls. Preuve indépendante : `published_state_of_the_single_block_world_is_the_lot_1b_reference` (le même code, le
 /// même monde construit en UN bloc de 26 corps) redonne bit à bit les empreintes du lot 1b (`GOLDEN_BLOCK`), et `GOLDEN_E11`
@@ -64,6 +67,12 @@ const SAMPLE_S: f64 = 25.0 * DAY_S;
 /// masses-tests changent aussi (leur dérivation relit Mars à chaque époque de référence). Procédure de régénération : lancer les
 /// tests, recopier les lignes `EMPREINTES` affichées.
 const GOLDEN: [&str; 2] = [
+    "cf98127c41f9ac5698dcd90fbe1576bef37c748433b0ea087b22945d2c4fd392",
+    "5891605e0619ccb590144599e5e78375c520fcd1ad81e7bfb18aade1c9ef5b24",
+];
+
+/// Empreintes du monde du produit d'avant le lot 4b (GM du point B du global = `μ_S`), reprises de `GOLDEN` au commit `18c57d2`.
+const GOLDEN_BEFORE_4B: [&str; 2] = [
     "1be91167a8e9faac0d6e9aa02ae73cd4a5b93304bbb0b447cd97b5070672c4fe",
     "024f35c7e93f070c2df0025c601601c65687cc38bff841cb425c849121f58549",
 ];
@@ -71,16 +80,28 @@ const GOLDEN: [&str; 2] = [
 /// Valeurs d'avant la correction de Mars (état `B + w`, commit `c986e5d`) : `GOLDEN` `ed53beed…` / `1130c979…`, `GOLDEN_BLOCK`
 /// `1a21337f…` / `d83b713b…`, `GOLDEN_1A` `6d40544b…` / `9e837c41…` (complètes dans l'historique git).
 /// (`full_world_block`) : preuve indépendante que `GOLDEN` ne change que par les sous-systèmes.
-const GOLDEN_BLOCK: [&str; 2] = [
+/// Valeur d'avant le lot 4b (`delta_B = 0`).
+const GOLDEN_BLOCK_BEFORE_4B: [&str; 2] = [
     "7301c7da3770d4ed84231e728e652dd8f592049770a1a4d7a2d5455f88ae2b34",
     "849f1060264a9cb995dcc3f78c565547f29d19cdc4215725e1ed2e5122509560",
 ];
 
+const GOLDEN_BLOCK: [&str; 2] = [
+    "5d798842883979c0015a7410116d644fa57b7fcd724b875cb1d647d6cce6449f",
+    "bfe608ba5b0c3caea9b814ec2fbe1bb5a363bb07f070fdd709e3805ad2dff4a7",
+];
+
 /// Empreintes du lot 1a (26 corps, sans terme zonal) : référence du monde sans corps aplati (valeurs d'avant la correction de
 /// Mars reprises de `6662c6e`).
-const GOLDEN_1A: [&str; 2] = [
+/// Valeur d'avant le lot 4b (`delta_B = 0`).
+const GOLDEN_1A_BEFORE_4B: [&str; 2] = [
     "42019c22f2d28b5644fec7523d9fc0f8fd899f9d1cd1cb7e1cd67cfb3766b9c7",
     "2b8585eeae9229224b0dd79c73d91ddd856d2da1d56a1f46cfd3d8a10ca5165d",
+];
+
+const GOLDEN_1A: [&str; 2] = [
+    "d82949e6e80e069c234bf0a39721ace725d8a42bfa4eab953184faa8130f2f95",
+    "32e389026ff9484343e9612ed31f9d604873396b458a3ec8f7a843037c438945",
 ];
 
 /// Empreintes d'E1.1 (14 corps), mesurées avant le correctif D93 (`35e665d`), reprises de `aea07f0` : image à `T0 + 25 j`,
@@ -102,29 +123,43 @@ struct Scene {
     registries: Arc<pandora_events::Registries>,
 }
 
+/// Règle d'avant le lot 4b : le GM de DE440 du point B est remis à `mu_S` et `delta_B` à 0.
+fn zero_residuals(ds: &mut DataSet) {
+    for s in &mut ds.systems {
+        s.gm_de440_m3_per_s2.value_si = s.gm_m3_per_s2.value_si;
+        s.residual_gm_m3_per_s2 = 0.0;
+    }
+}
+
 fn full_world() -> Scene {
     full_world_of(false)
 }
 
 /// `e11` : la scène d'E1.1 (14 corps, `load_e11_scene`) ; sinon le monde du produit (26 corps).
 fn full_world_of(e11: bool) -> Scene {
-    full_world_with(e11, true, true)
+    full_world_with(e11, true, true, false)
 }
 
 /// Le monde du produit en UN SEUL bloc de 26 corps (chemin d'avant le lot 1d d'E1.2) : référence indépendante des sous-systèmes.
 fn full_world_block() -> Scene {
-    full_world_with(false, true, false)
+    full_world_with(false, true, false, false)
 }
 
 /// `zonal` faux : les constantes zonales sont retirées du jeu de données chargé (aucun corps aplati) ; tout le reste du monde
 /// est identique, y compris les états initiaux.
-fn full_world_with(e11: bool, zonal: bool, systems: bool) -> Scene {
+///
+/// `old_gm` : règle d'avant le lot 4b (§ 4.2 révisé le 2026-12-18) : `delta_B = 0` et GM du point B à `mu_S` (voir `manual_world`) ; la
+/// référence à un bloc (règle 8) ne porte alors aucun résidu non plus.
+fn full_world_with(e11: bool, zonal: bool, systems: bool, old_gm: bool) -> Scene {
     let (root, ds) = real();
     let mut ds = if e11 {
         load_e11_scene(&root).expect("scène d'E1.1")
     } else {
         ds
     };
+    if old_gm {
+        zero_residuals(&mut ds);
+    }
     if !zonal {
         let subs = ds.subsystems.as_mut().expect("scène d'E1.2");
         for b in &mut subs.bodies {
@@ -161,8 +196,14 @@ fn full_world_with(e11: bool, zonal: bool, systems: bool) -> Scene {
 /// Le monde du produit par le constructeur PUBLIC (`solar_initial_conditions`, `new_with_factory`), comme `World::new_solar`, avec
 /// `old_mars` : Mars remis à `B + w` (le vecteur `w` de Horizons, texte brut × 1000 de la fixture de CA-101 à 2026-01-01) : la règle
 /// d'avant la correction. Sans `old_mars`, le monde est celui du code actuel (preuve que ce chemin est équivalent à `new_solar`).
-fn manual_world(zonal: bool, systems: bool, old_mars: bool) -> Scene {
+///
+/// `old_gm` : règle d'avant le lot 4b (§ 4.2 révisé le 2026-12-18) : le point B de chaque système porte `μ_S` dans le global et
+/// `δ_B = 0` (le jeu de données chargé est modifié avant tout usage : `gm_de440` remis à `μ_S`, résidu nul).
+fn manual_world(zonal: bool, systems: bool, old_mars: bool, old_gm: bool) -> Scene {
     let (root, mut ds) = real();
+    if old_gm {
+        zero_residuals(&mut ds);
+    }
     if !zonal {
         let subs = ds.subsystems.as_mut().expect("scène d'E1.2");
         for b in &mut subs.bodies {
@@ -262,7 +303,15 @@ fn mars_w_from_the_horizons_text() -> [f64; 6] {
 fn the_manual_constructor_path_reproduces_the_references() {
     // Un seul monde (le produit) : la charge de la barrière complète compte (le banc `u4_game_refusals_more` abandonne au-delà de 10 s
     // par entrée sur une machine saturée).
-    assert_golden(&manual_world(true, true, false), GOLDEN);
+    assert_golden(&manual_world(true, true, false, false), GOLDEN);
+}
+
+/// Lot 4b : preuve indépendante que le changement de `GOLDEN` est le GM du point B du global (GM système de DE440 au lieu de
+/// `μ_S`) et rien d'autre : avec la règle d'avant (`old_gm`), le même code redonne bit à bit les empreintes d'avant
+/// (`GOLDEN_BEFORE_4B`, valeurs de `GOLDEN` au commit `18c57d2`).
+#[test]
+fn the_old_barycentre_gm_rule_reproduces_the_golden_from_before_lot_4b() {
+    assert_golden(&manual_world(true, true, false, true), GOLDEN_BEFORE_4B);
 }
 
 /// Empreintes par objet (hachage `object_probe`) des 26 corps massifs à `T0 + 25 j` du monde à sous-systèmes AVANT la correction de
@@ -314,7 +363,7 @@ fn object_probe(o: &pandora_world::ObjectSample) -> String {
 }
 
 /// Preuve indépendante du changement de `GOLDEN`, `GOLDEN_BLOCK` et `GOLDEN_1A` : avec Mars remis à `B + w` (la règle d'avant la
-/// correction), les 26 corps massifs du monde à sous-systèmes retrouvent bit à bit leurs positions d'avant, mesurées sur le code
+/// correction) et le GM du point B remis à `μ_S` (règle d'avant le lot 4b, `old_gm`), les 26 corps massifs du monde à sous-systèmes retrouvent bit à bit leurs positions d'avant, mesurées sur le code
 /// d'avant. Mars est donc la seule cause du changement des corps massifs. Les masses-tests, elles, ne sont pas reproduites par
 /// cette voie : leurs états de départ viennent d'une propagation depuis des époques de référence où la dérivation relit les 26 corps
 /// (`massive_state_at`, qui appelle `initial_conditions` à chaque époque) et lit donc Mars comme le code corrigé, B ; seul un jeu de
@@ -322,7 +371,7 @@ fn object_probe(o: &pandora_world::ObjectSample) -> String {
 /// `published_state_matches_the_per_object_reads` (lecture indépendante) et la stabilité d'ENF-08.
 #[test]
 fn the_old_mars_rule_reproduces_every_massive_object_from_before_the_correction() {
-    let scene = manual_world(true, true, true);
+    let scene = manual_world(true, true, true, true);
     let view = scene.world.publication_view().expect("vue de publication");
     let mut frame = empty_frame();
     for (source, label) in [
@@ -390,6 +439,16 @@ fn published_state_on_the_e11_scene_is_the_d93_reference() {
 /// `GOLDEN` au lot 1b) : le code de publication et celui du bloc n'ont pas bougé, seul le contenu du monde du produit change.
 #[test]
 fn published_state_of_the_single_block_world_is_the_lot_1b_reference() {
+    assert_golden(
+        &full_world_with(false, true, false, true),
+        GOLDEN_BLOCK_BEFORE_4B,
+    );
+}
+
+/// Lot 4b (règle 8 du § 4.2) : les masses-tests du monde à un bloc dérivent de la référence à un bloc, qui porte `delta_B` sur les
+/// planètes ; `GOLDEN_BLOCK` change par cela et par cela seul (preuve : le test précédent, `delta_B = 0`).
+#[test]
+fn published_state_of_the_single_block_world_carries_the_residual_on_its_planets() {
     assert_golden(&full_world_block(), GOLDEN_BLOCK);
 }
 
@@ -401,7 +460,16 @@ fn published_state_is_unchanged_by_d93() {
 /// Lot 1b : preuve que le changement de `GOLDEN` est le terme zonal et rien d'autre.
 #[test]
 fn published_state_without_the_zonal_term_is_the_lot_1a_reference() {
-    assert_golden(&full_world_with(false, false, false), GOLDEN_1A);
+    assert_golden(
+        &full_world_with(false, false, false, true),
+        GOLDEN_1A_BEFORE_4B,
+    );
+}
+
+/// Lot 4b : même monde sans terme zonal, `delta_B` porté par les planètes (règle 8) : `GOLDEN_1A` change par cela seul.
+#[test]
+fn published_state_without_the_zonal_term_carries_the_residual_on_its_planets() {
+    assert_golden(&full_world_with(false, false, false, false), GOLDEN_1A);
 }
 
 fn assert_golden(scene: &Scene, golden: [&str; 2]) {

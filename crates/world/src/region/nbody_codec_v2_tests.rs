@@ -76,9 +76,9 @@ fn with_scaled_j2(field: &ZonalField, factor: f64) -> ZonalField {
 }
 
 #[test]
-fn the_codec_is_version_two_and_version_one_is_refused() {
-    assert_eq!(super::codec::VERSION, 2);
-    assert!(KNOWN_CODECS.contains(&("nbody-ias15", 2)));
+fn the_codec_is_version_three_and_versions_one_and_two_are_refused() {
+    assert_eq!(super::codec::VERSION, 3);
+    assert!(KNOWN_CODECS.contains(&("nbody-ias15", 3)));
     assert!(!KNOWN_CODECS.contains(&("nbody-ias15", 1)));
     let build = region_build();
     let (_, snapshot) = region_and_snapshot(&build, false);
@@ -88,8 +88,17 @@ fn the_codec_is_version_two_and_version_one_is_refused() {
         refused,
         Err(WorldError::Save(SaveError::Section { what: "codec" }))
     ));
-    decode_snapshot("nbody-ias15", 2, &bytes, &ReplayBudget::for_file_load())
-        .expect("la version 2 est lue");
+    // Lot 4b : la version 2 (B à `mu_S` dans le global) est refusée avec un message clair, jamais lue.
+    assert!(matches!(
+        decode_snapshot("nbody-ias15", 2, &bytes, &ReplayBudget::for_file_load()),
+        Err(WorldError::Save(SaveError::PreBarycentreGm))
+    ));
+    assert!(matches!(
+        decode_snapshot("analytic-region", 1, &[], &ReplayBudget::for_file_load()),
+        Err(WorldError::Save(SaveError::PreBarycentreGm))
+    ));
+    decode_snapshot("nbody-ias15", 3, &bytes, &ReplayBudget::for_file_load())
+        .expect("la version 3 est lue");
 }
 
 #[test]
@@ -243,7 +252,35 @@ fn truncated_or_extended_sections_are_refused() {
         }
         let mut longer = bytes;
         longer.extend_from_slice(&0_u64.to_le_bytes());
-        let refused = decode_snapshot("nbody-ias15", 2, &longer, &ReplayBudget::for_file_load());
+        let refused = decode_snapshot("nbody-ias15", 3, &longer, &ReplayBudget::for_file_load());
         assert!(refused.is_err(), "octets de reste");
     }
+}
+
+/// Lot 4b (§ 4.2) : le GM du point B du global restauré est contrôlé. Un point B à `mu_S` (partie d'avant le lot, ou corrompue) est
+/// refusé ; le GM de production (`mu_S + delta_B`) passe.
+#[test]
+fn a_barycentre_without_its_residual_is_refused_at_restore() {
+    let build = region_build();
+    let (mut region, _) = region_and_snapshot(&build, false);
+    region
+        .check_barycentre_gm()
+        .expect("le GM de production passe");
+    let mut state = region.massive.state();
+    let (slot, residual) = {
+        let subs = region.subs.as_ref().expect("sous-systèmes");
+        let l = &subs.live[0];
+        (
+            l.barycentre,
+            subs.context.defs[l.system].residual_gm_m3_per_s2,
+        )
+    };
+    assert!(
+        residual.abs() > 1.0e8,
+        "Jupiter porte un résidu : {residual}"
+    );
+    state.bodies[slot].gm_m3_per_s2 -= residual;
+    region.massive.reset(&state, region.forces).expect("reset");
+    let refused = region.check_barycentre_gm();
+    assert!(refused.is_err(), "B à mu_S : refusé");
 }

@@ -386,6 +386,7 @@ pub fn build_system(src: &SystemSource, horizons: &Horizons) -> Result<SystemBui
         barycentre: src.global_index,
         r_pb_m: src.r_pb_au * AU_M,
         member_gm_m3_per_s2: gm.clone(),
+        residual_gm_m3_per_s2: 0.0,
         mu_planet_alone_m3_per_s2: mu_p,
         r_ref_m: src.r_ref_km * 1.0e3,
         j2: src.j2,

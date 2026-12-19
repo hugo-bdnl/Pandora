@@ -110,6 +110,7 @@ impl<I: Integrator> NBodyRegion<I> {
             zonal,
             dissolved,
             shapes,
+            projectile_residuals: Vec::new(),
         }))
     }
 }

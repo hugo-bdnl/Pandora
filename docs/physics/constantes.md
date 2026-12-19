@@ -1,6 +1,6 @@
 # Constantes et paramètres des corps
 
-_Version : 2026-10-20 (lot A1 de la spec 003 : Soleil dans la Galaxie, magnitudes du Soleil), 2026-11-04 (photométrie du rendu, lot R2), 2026-11-23 (corps d'E1.2 : planètes au corps, 12 lunes (D99, D112), J2/J4, pôles, formes ; sources consultées le 2026-11-23), 2026-11-25 (repli de Puck : demi-grand axe sourcé, renvoi à `TOL-63` ; revue CA-99 : sommes des repliées corrigées, `a_f` et `ΔJ_n` figés au 2026-01-01, Mercure et Vénus (J2, `R_ref`, pôle, forme), pôles des lunes et de la Lune recopiés de pck00011, sources [HGM008], [MGN180], [PS77]) ; 2026-12-03 (revue du lot 2b : rendu des corps aplatis, `a` et `c` exacts, latitude de plaquage planétocentrique). Toutes les sources ont été
+_Version : 2026-10-20 (lot A1 de la spec 003 : Soleil dans la Galaxie, magnitudes du Soleil), 2026-11-04 (photométrie du rendu, lot R2), 2026-11-23 (corps d'E1.2 : planètes au corps, 12 lunes (D99, D112), J2/J4, pôles, formes ; sources consultées le 2026-11-23), 2026-11-25 (repli de Puck : demi-grand axe sourcé, renvoi à `TOL-63` ; revue CA-99 : sommes des repliées corrigées, `a_f` et `ΔJ_n` figés au 2026-01-01, Mercure et Vénus (J2, `R_ref`, pôle, forme), pôles des lunes et de la Lune recopiés de pck00011, sources [HGM008], [MGN180], [PS77]) ; 2026-12-03 (revue du lot 2b : rendu des corps aplatis, `a` et `c` exacts, latitude de plaquage planétocentrique) ; 2026-12-18 (revue du lot 4b : règle (2) du § Corps d'E1.2, GM des points B du global = GM système de DE440). Toutes les sources ont été
 consultées le 2026-10-11 sauf mention contraire._
 
 Règles : (1) la dynamique utilise **GM**, jamais `G × M` ([README](README.md#unités)) ; (2) les GM viennent de l'en-tête
@@ -246,7 +246,8 @@ Modèles, domaines de validité et calculs : [rendu-photometrie.md](rendu-photom
 Règles (détail : [lunes-et-aplatissement.md](lunes-et-aplatissement.md)) : (1) **GM d'une planète à lunes et de ses lunes = GM de
 l'éphéméride de satellites** qui produit les vecteurs Horizons (sources déclarées `jup365_merged`, `sat441l`, `ura184_merged`,
 `nep098_merged`, `plu060_merged`), jamais `GM_système DE440 − Σ lunes` ; (2) le global porte, pour chaque système non dissous,
-`GM_B = μ_S`, somme des GM simulés (planète, lunes repliées, membres) ; (3) zonaux non normalisés, avec le rayon de référence de
+`GM_B^glob = GM_k`, GM système de DE440 (`header.440`), le sous-système gardant `μ_S`, somme des GM simulés (planète, lunes
+repliées, membres) ; résidu `δ_B = GM_k − μ_S` ([lunes § 4.2](lunes-et-aplatissement.md#42-gm-du-barycentre-dans-le-global--gm-système-de-de440-révisé-le-2026-12-18-lot-4b), révisé le 2026-12-18 ; était `GM_B = μ_S`) ; (3) zonaux non normalisés, avec le rayon de référence de
 la même éphéméride ; (4) valeurs copiées des fichiers avec tous leurs chiffres ; le script de build les relit dans les fichiers
 `.cmt` et vérifie l'accord à 10⁻¹⁵ relatif.
 

@@ -325,7 +325,13 @@ impl<I: Integrator> NBodyRegion<I> {
         }
         let set = SubsystemSet::new(integrators, shards.max(1)).map_err(sim)?;
         let gms: Vec<f64> = bodies.iter().map(|b| b.gm_m3_per_s2).collect();
-        set.check_global_gm(&gms).map_err(sim)?;
+        let residuals: Vec<f64> = build
+            .systems
+            .iter()
+            .map(|sb| build.context.defs[sb.system].residual_gm_m3_per_s2)
+            .collect();
+        set.check_global_gm_with_residual(&gms, &residuals)
+            .map_err(sim)?;
         let subs = Subsystems {
             context: Arc::clone(&build.context),
             live,
@@ -1046,6 +1052,37 @@ impl<I: Integrator> NBodyRegion<I> {
         subs.sync_models().map_err(sim)?;
         subs.set_primary(primary);
         Ok(())
+    }
+
+    /// Le GM du point B de chaque système vivant, dans le global restauré, vaut `mu_S + delta_B` (`lunes-et-aplatissement.md` § 4.2,
+    /// règles 2 et 6) : une partie d'avant le lot 4b (B à `mu_S`) ou corrompue est refusée, pas chargée avec une physique incohérente.
+    ///
+    /// # Errors
+    /// GM du barycentre différent de `mu_S + delta_B` (tolérance de `check_global_gm_with_residual`).
+    pub(super) fn check_barycentre_gm(&self) -> Result<(), WorldError> {
+        let Some(subs) = self.subs.as_ref() else {
+            return Ok(());
+        };
+        let gms: Vec<f64> = self
+            .massive
+            .state()
+            .bodies
+            .iter()
+            .map(|b| b.gm_m3_per_s2)
+            .collect();
+        let residuals: Vec<f64> = subs
+            .live
+            .iter()
+            .map(|l| {
+                subs.context
+                    .defs
+                    .get(l.system)
+                    .map_or(f64::NAN, |d| d.residual_gm_m3_per_s2)
+            })
+            .collect();
+        subs.set
+            .check_global_gm_with_residual(&gms, &residuals)
+            .map_err(sim)
     }
 
     /// Premières ruptures de hiérarchie constatées, par rang de système croissant.

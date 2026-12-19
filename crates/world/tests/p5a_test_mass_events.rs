@@ -466,7 +466,15 @@ fn q8_the_state_read_at_te_matches_an_exact_cut_and_the_written_state_is_exact()
         events.push((e, days, tm[k], payload));
     }
     w.advance_to(t(80.0)).unwrap();
-    let build = region_build(&fx, t0());
+    let mut build = region_build(&fx, t0());
+    // Le monde du produit porte `δ_B` au point B de chaque système (`lunes-et-aplatissement.md` § 4.2, lot 4b) ; la copie à un
+    // bloc n'a pas de point B : son résidu est porté par la planète (à quelques 10^5 m de B, effet sur une masse-test lointaine
+    // < 1 mm à + 70 j), faute de quoi la référence diffère du monde de `δ_B` (écart de 1,01 m à + 70 j mesuré sans cela).
+    for system in &fx.ds.systems {
+        if let Some(planet) = build.bodies.iter_mut().find(|b| b.id == system.planet) {
+            planet.gm_m3_per_s2 += system.residual_gm_m3_per_s2;
+        }
+    }
     for (e, days, id, payload) in &events {
         let t_e = t(*days);
         // État lu avant l'événement : dans la provenance, lu dans la sortie dense à `t_e`.

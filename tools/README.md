@@ -169,3 +169,10 @@ des niveaux. `runs_tests_echec` est le repli (tests en échec) quand aucune revu
 
 `q2`/`q4` (`q3` : voir ci-dessus), `agents` (remplacé par `agent_metrics`, ci-dessous), `indices`, `loc`, `staticchecks`, `simcli`, `physics_checks`, `procgen_oracle`, `png`, centroïdes
 (`jitter`, `zfight`, `stars`) et `tolerances.py` (valeurs TOL-xx du prototype, périmées) : à porter au lot qui en a besoin.
+
+## Banc des événements D103 (lot 4b d'E1.2, CA-104)
+
+`tools/event_bench/` (Python 3.12, bibliothèque standard) : détection d'éclipses Terre-Lune et de transits d'ombre galiléens, un seul module (`detect.py`, `geometry.py`) appliqué à la trajectoire Horizons
+(`fetch.py`) et à celle de Pandora (`crates/world/tests/e12_4b_bench.rs`, `ca104_dump_trajectories`), puis comparaison et contrôle NASA (`compare.py`). `cells_report.py` met en tableaux les lignes `B4B,...` des
+cellules de CA-102 / CA-103. Usage, sources et commandes : `measurements/q4-e1.2/README.md`. Tests : `python -m unittest discover -s tools -t tools` (dossier `tools/event_bench/tests/`, dont des
+contrôles négatifs sur les trajectoires archivées).

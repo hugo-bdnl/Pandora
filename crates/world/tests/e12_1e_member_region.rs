@@ -14,6 +14,8 @@ use e12_1d_common::{IO, T0_TDB_S};
 use pandora_model::StateVector;
 use pandora_sim::constants::DAY_S;
 use pandora_sim::{Ias15, Integrator};
+use std::sync::Arc;
+
 use pandora_world::region::{MassiveEdit, NBodyRegion, RegionPropagator};
 
 fn t(days: f64) -> f64 {
@@ -83,11 +85,22 @@ fn assert_close(a: [f64; 3], b: [f64; 3], tol: f64, what: &str) {
     }
 }
 
+/// `δ_B` du système de Jupiter (rang 0) : GM du point B dans le global moins `μ_S` (données, constant).
+fn residual_of(build: &pandora_world::world::RegionBuild) -> f64 {
+    let sb = &build.systems.as_ref().expect("sous-systèmes").systems[0];
+    sb.global_gm_m3_per_s2 - sb.gm_m3_per_s2
+}
+
 /// Le barycentre est la moyenne pondérée par le GM des états absolus des membres (invariant d'ADR-0029 § 1) et son GM est
-/// exactement la somme des GM (`SubsystemSet::check_global_gm`).
-fn assert_barycentre_invariant(j: &Jovian) {
+/// la somme des GM `μ_S` plus le résidu `δ_B` constant du système (`lunes-et-aplatissement.md` § 4.2, règles 2 et 6, lot 4b).
+fn assert_barycentre_invariant(j: &Jovian, residual_gm_m3_per_s2: f64) {
     let sum: f64 = j.gm.iter().sum();
-    assert_eq!(j.barycentre_gm.to_bits(), sum.to_bits(), "GM du barycentre");
+    assert!(
+        (j.barycentre_gm - (sum + residual_gm_m3_per_s2)).abs() <= 8.0 * f64::EPSILON * sum,
+        "GM du barycentre {} contre μ_S + δ_B = {}",
+        j.barycentre_gm,
+        sum + residual_gm_m3_per_s2
+    );
     let mean = |select: fn(&StateVector) -> [f64; 3]| -> [f64; 3] {
         std::array::from_fn(|c| {
             j.absolute
@@ -117,7 +130,7 @@ fn a_state_edit_recomputes_the_barycentre_of_its_system() {
     let (build, mut region) = region_at_event();
     let io = local_of(&build, IO);
     let before = jovian(&region);
-    assert_barycentre_invariant(&before);
+    assert_barycentre_invariant(&before, residual_of(&build));
     let target = StateVector {
         position_m: before.absolute[1].position_m,
         velocity_m_per_s: before.absolute[1].velocity_m_per_s.map(|v| 1.01 * v),
@@ -141,7 +154,7 @@ fn a_state_edit_recomputes_the_barycentre_of_its_system() {
         "état précédent",
     );
     let after = jovian(&region);
-    assert_barycentre_invariant(&after);
+    assert_barycentre_invariant(&after, residual_of(&build));
     assert_eq!(after.gm, before.gm, "aucun GM ne change");
     assert_close(
         after.absolute[1].position_m,
@@ -203,7 +216,7 @@ fn a_gm_edit_changes_the_system_gm_and_the_barycentre_exactly() {
     let after = jovian(&region);
     assert_eq!(after.gm[1], 2.0 * before.gm[1]);
     assert_eq!(after.gm[0], before.gm[0]);
-    assert_barycentre_invariant(&after);
+    assert_barycentre_invariant(&after, residual_of(&build));
     for m in 0..5 {
         assert_close(
             after.absolute[m].position_m,
@@ -249,4 +262,50 @@ fn removing_the_planet_folds_the_system_and_reports_the_dissolution() {
         pandora_sim::subsystem::BreakMotif::PlanetRemoved
     );
     assert_eq!(applied.dissolved[0].member_local, None);
+}
+
+/// Lot 4b (§ 4.2 règle 6) : un `δ_B` négatif (Uranus, Neptune) pourrait rendre le GM du point B, `μ_S' + δ_B`, nul ou négatif après
+/// un événement. Réel, `|δ_B|` est bien sous `μ_S'` ; ici `δ_B` est forcé à `-(μ_S - GM_Io / 2)` pour que l'événement le fasse
+/// passer sous zéro. Il est refusé avant toute mutation : les GM du sous-système et du global restent ceux d'avant.
+#[test]
+fn an_edit_that_makes_the_barycentre_gm_non_positive_is_refused_before_any_mutation() {
+    let mut build = product_region_build();
+    let io = local_of(&build, IO);
+    let gm_io = build.bodies[io].gm_m3_per_s2;
+    {
+        let systems = Arc::make_mut(build.systems.as_mut().expect("sous-systèmes"));
+        let k = systems
+            .systems
+            .iter()
+            .position(|s| systems.context.defs[s.system].member_count() == 5)
+            .expect("Jupiter");
+        let delta = -(systems.systems[k].gm_m3_per_s2 - 0.5 * gm_io);
+        let rank = systems.systems[k].system;
+        systems.systems[k].global_gm_m3_per_s2 = systems.systems[k].gm_m3_per_s2 + delta;
+        Arc::make_mut(&mut systems.context).defs[rank].residual_gm_m3_per_s2 = delta;
+    }
+    let mut region = concrete_region(&build);
+    region.advance_to(t(5.0)).expect("avance");
+    region.exact_states_at(t(5.0)).expect("coupe exacte");
+    let before = jovian(&region);
+    assert!(before.barycentre_gm > 0.0);
+    let refused = RegionPropagator::apply_massive(
+        &mut region,
+        t(5.0),
+        &[MassiveEdit::SetGm {
+            local: io,
+            gm_m3_per_s2: 0.1 * gm_io,
+        }],
+    );
+    let message = refused.err().map(|e| e.to_string()).unwrap_or_default();
+    assert!(
+        message.contains("GM du point B"),
+        "refus attendu : {message}"
+    );
+    let after = jovian(&region);
+    assert_eq!(after.gm, before.gm, "GM du sous-système inchangés");
+    assert_eq!(
+        after.barycentre_gm.to_bits(),
+        before.barycentre_gm.to_bits()
+    );
 }

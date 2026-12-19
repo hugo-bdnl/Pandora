@@ -1,0 +1,22 @@
+# CA-97 : revue de l'historique git (qa-engineer, 4a)
+Verdict B0 : f594c47 (2026-11-25 19:59) D120
+aaba45e 2026-11-24 14:44 feat(render): ombres et éclipses Terre–Lune (lot 2a, E1.2)
+f594c47 2026-11-25 19:59 docs(cadrage): D120 ADR-0029 acceptée sans condition (verdict B0), D121 Miranda gardée
+30a22ea 2026-11-25 20:18 feat(sim): banc B0 d'ADR-0029, lunes en sous-systèmes et règle P-B des masses-tests (lot 0d)
+9795b10 2026-11-25 20:18 docs(status): lot 0d terminé, B0 passé (D120, D121), fusion en attente
+9a0e6ef 2026-11-25 20:21 chore(agents): mémoire de l'astrophysicist, analyse TOL-53 du banc B0
+59497cf 2026-11-25 20:29 docs(status): lots 0d et 2a fusionnés, barrière verte
+f417206 2026-11-25 20:34 docs(status): feat/e1.2-cadrage poussée
+f70b3b6 2026-11-25 21:18 docs(physics): clôture de la revue CA-99 (lunes, aplatissement, ombres)
+0b9aa52 2026-11-25 21:19 docs(physics): mémoire astrophysicist, clôture de la revue CA-99
+3d59817 2026-11-25 21:21 docs(spec): CA-104 Callisto contrôlée en 2037, renvoi de CA-123 ; suivis de la revue CA-99
+881bc23 2026-11-25 21:53 feat(data): données des 12 lunes et des planètes au corps (lot 0c, E1.2)
+1a326ee 2026-11-25 21:54 docs(status): CA-99 close, lot 0c terminé, correctif 2a en cours
+7b9e7fd 2026-11-25 22:00 fix(render): assombrissement centre-bord de Pierce & Slaughter 1977 (CA-99)
+33fe2a6 2026-11-26 00:30 docs(status): lot 0 terminé, 0c et correctif 2a fusionnés
+
+Premiers commits de code des lunes (lots 0c, 1, 2c a 2e, 3) :
+data/bodies : e8b2db6 2026-11-15 18:56
+crates/world/src/region/nbody_subsystems.rs : a3939fd 2026-12-01 20:55
+2c cb919a0 : 2026-12-08 20:43
+Commits de code avant f594c47 hors 2a : voir ci-dessus (seul aaba45e, lot 2a, admis par D114)

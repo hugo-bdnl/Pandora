@@ -15,6 +15,7 @@
 //! | `ca107_titan_twenty_aimed_shots` | Titan : 20 tirs, >= 10 confirmés, 0 confirmé qui manque, `TOL-24` |
 //! | `ca107_io_twenty_aimed_shots` | Io : 20 tirs, 0 confirmé qui manque, `TOL-24`, refus consignés |
 //! | `ca107_io_twenty_one_year_shots` (`#[ignore]`) | Io : 20 tirs de 10 jours à un an, mêmes règles |
+//! | `ca107_titan_worst_case_of_the_domain`, `ca107_charon_worst_case_of_the_domain` | Titan, Charon : 4 tirs au pire cas de `TOL-24` (1,5 `v_lib`, `b` = 0,9, un an), `TOL-24`, écarts imprimés |
 
 mod e12_1d_common;
 
@@ -186,4 +187,85 @@ fn ca107_io_twenty_aimed_shots() {
 fn ca107_io_twenty_one_year_shots() {
     let tally = series("Io", 0x5EED_CA10_7003, 20.0, JULIAN_YEAR_S);
     assert_eq!(tally.confirmed + tally.refused.len(), shots());
+}
+
+/// Pire cas du domaine de `TOL-24` sur `moon` (lot 4b, `delta_B` du projectile dans le bac à sable de visée) : vitesse 1,5 `v_lib`,
+/// paramètre d'impact 0,9, création à impact d'une année julienne moins 1 jour, quatre directions d'arrivée. L'erreur de phase d'une
+/// trajectoire lente ou liée croît comme la durée : c'est le cas qui révèle un terme manquant au bac à sable. Rend `|t_c - t_i|` par
+/// direction (s) ; un tir refusé par la visée est imprimé et absent de la liste.
+fn worst_case_of_the_domain(moon: &str) -> Vec<f64> {
+    let probe = product_world(true, false, 1);
+    let target = id_of(&probe, moon);
+    let radius_p = 10.0;
+    let v_lib = (2.0 * quantity(&probe, target, "gm")
+        / (quantity(&probe, target, "radius") + radius_p))
+        .sqrt();
+    let mut errors = Vec::new();
+    for (shot, direction) in [
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [
+            -0.577_350_269_189_625_8,
+            0.577_350_269_189_625_8,
+            0.577_350_269_189_625_8,
+        ],
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let t_e = T0_TDB_S + 5.0 * DAY_S;
+        let t_i = t_e + JULIAN_YEAR_S - DAY_S;
+        let payload = json!({
+            "object": OBJECT_PLACEHOLDER, "kind": "meteor", "name": "Tir", "region": 0,
+            "mass_kg": 1.0e6, "radius_m": radius_p,
+            "trajectory": { "frame": "aimed", "target": target.0, "impact_epoch_tdb_s": t_i,
+                "impact_speed_m_per_s": 1.5 * v_lib, "arrival_direction": direction,
+                "impact_parameter": 0.9, "azimuth_rad": 1.0 },
+        });
+        let mut world = product_world(true, false, 2);
+        let spawn = world
+            .submit(EventKind("spawn-body".to_owned()), t_e, payload)
+            .expect("saisie du tir");
+        world.advance_to(t_i + 3600.0).expect("avance");
+        match world.event_status(spawn).expect("événement au journal") {
+            EventStatus::Applied => {
+                let first = world
+                    .event_log()
+                    .iter()
+                    .find(|e| e.origin == EventOrigin::Simulation && e.kind.0 == "impact")
+                    .unwrap_or_else(|| panic!("{moon} tir {shot} : confirmé mais sans impact"));
+                assert_eq!(
+                    first.payload["target"],
+                    json!(target.0),
+                    "{moon} tir {shot}"
+                );
+                let dt = (first.epoch_tdb_s - t_i).abs();
+                println!("CA-107 pire cas {moon} tir {shot} : |t_c - t_i| = {dt:.4} s");
+                assert!(dt <= TOL_24_S, "{moon} tir {shot} : TOL-24, {dt} s");
+                errors.push(dt);
+            }
+            EventStatus::Skipped(reason) => {
+                println!("CA-107 pire cas {moon} tir {shot} : refusé ({reason:?})");
+            }
+            EventStatus::Pending => panic!("{moon} tir {shot} : en attente"),
+        }
+    }
+    println!(
+        "CA-107 pire cas {moon} : pire |t_c - t_i| = {:.4} s (TOL-24 = {TOL_24_S} s)",
+        errors.iter().copied().fold(0.0, f64::max)
+    );
+    errors
+}
+
+#[test]
+fn ca107_titan_worst_case_of_the_domain() {
+    worst_case_of_the_domain("Titan");
+}
+
+/// Charon : système binaire à `rho_P` ~ 2,1e6 m, où placer `delta_B` en `r_planète` au lieu du centroïde ferait une erreur de 1,6e-5
+/// de l'attraction du système (§ 4.2 règle 4) ; le test mesure le pire cas du domaine avec le point au centroïde.
+#[test]
+fn ca107_charon_worst_case_of_the_domain() {
+    worst_case_of_the_domain("Charon");
 }

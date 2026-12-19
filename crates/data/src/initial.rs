@@ -60,8 +60,12 @@ pub struct SystemInitial {
     pub barycentre: StateVector,
     /// Source de l'état du barycentre (`data/ephemeris/`, DE441).
     pub barycentre_source: SourceId,
-    /// `μ_S` : GM du barycentre dans le global (somme des GM simulés, `Derived`).
+    /// `μ_S` : GM du sous-système (somme des GM simulés, `Derived`).
     pub gm_m3_per_s2: Quantity,
+    /// `GM_B^glob` : GM du point B dans le global = GM système de DE440 (lunes-et-aplatissement.md § 4.2).
+    pub global_gm_m3_per_s2: Quantity,
+    /// `δ_B = GM_B^glob - μ_S` (peut être négatif), m³ s⁻².
+    pub residual_gm_m3_per_s2: f64,
     /// Planète effective d'abord, puis les lunes membres : état `ρ` relatif au centroïde du système simulé (m, m/s, axes
     /// ICRF) ; Mars : `ρ = 0` (état de la planète effective = `B`, `state_is_barycentre`). L'état absolu d'un membre est `B + ρ`.
     pub rho: Vec<(ObjectId, StateVector)>,
@@ -289,6 +293,8 @@ pub fn initial_conditions(
             barycentre,
             barycentre_source: barycentre_body.source,
             gm_m3_per_s2: system.gm_m3_per_s2.clone(),
+            global_gm_m3_per_s2: system.gm_de440_m3_per_s2.clone(),
+            residual_gm_m3_per_s2: system.residual_gm_m3_per_s2,
             rho,
             state_is_barycentre,
         });

@@ -148,6 +148,16 @@ struct Backup {
     creations: BTreeMap<ObjectId, EventId>,
 }
 
+/// Nombre d'essais à `t_c.next_up()` faits par ce processus (diagnostic, sans effet sur la simulation) : les tests le lisent pour
+/// vérifier qu'un cas passe bien par cet essai.
+static CONTACT_NUDGES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Voir [`CONTACT_NUDGES`].
+#[doc(hidden)]
+pub fn contact_nudges() -> u64 {
+    CONTACT_NUDGES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Un contact candidat : région, contact, et clé d'ordre `(instant, rang, id massif ou plus petit id massif, autre id)`.
 struct Candidate {
     rank: usize,
@@ -311,6 +321,24 @@ impl World {
             // Le contact a disparu à la coupe : la région repart de la coupe. Le même contact qui disparaît deux fois de
             // suite ne se résoudra jamais : garde contre la boucle infinie.
             if vanished == Some((rank, t_c.to_bits())) {
+                // `t_c = fl(origine + t_rel)` est arrondi vers le bas (jusqu'à 1/2 ulp de `t`, ~2 mm à 40 km/s) : la coupe exacte s'arrête
+                // juste avant la surface, la particule n'est pas gelée, et le contact, redétecté depuis la coupe, retombe sur les mêmes
+                // bits (TOL-54 jamais appliqué ; mesuré : `frozen = 0` à `t_c` pour Ariel, lot 4b). Un seul essai à l'ulp suivant,
+                // s'il reste dans la fenêtre : la particule y est gelée et confirmée.
+                CONTACT_NUDGES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let t_next = t_c.next_up();
+                let in_window = if inclusive {
+                    t_next <= horizon_tdb_s
+                } else {
+                    t_next < horizon_tdb_s
+                };
+                if in_window {
+                    let mut nudged = candidate;
+                    nudged.contact.t_tdb_s = t_next;
+                    if let Some(contact) = self.resolve_candidate(&nudged)? {
+                        return Ok(Advanced::Contact { rank, contact });
+                    }
+                }
                 return Err(invalid(
                     "contact détecté puis infirmé deux fois de suite au même instant",
                 ));

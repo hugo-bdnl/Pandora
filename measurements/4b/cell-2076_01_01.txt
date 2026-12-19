@@ -1,0 +1,53 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.59s
+────────────
+ Nextest run ID d47e7c14-2b60-4c4f-acb4-93273cfbabd5 with nextest profile: default
+    Starting 1 test across 1 binary (4 tests and 131 binaries skipped)
+       START [         ] (1/1) pandora-world::e12_4b_bench cell_2076_01_01
+
+running 1 test
+B4B,2076-01-01,1 an,365,global,Sun,TOL-06,0.022173,1,-
+B4B,2076-01-01,1 an,365,global,Mercury,TOL-01,0.116634,1,-
+B4B,2076-01-01,1 an,365,global,Venus,TOL-01,0.065223,1,-
+B4B,2076-01-01,1 an,365,global,Earth,TOL-01,0.069186,1,-
+B4B,2076-01-01,1 an,365,global,Moon,TOL-04,3.787272,60,-
+B4B,2076-01-01,1 an,365,global,Mars,TOL-01,0.057780,1,-
+B4B,2076-01-01,1 an,365,global,Ceres,TOL-05,0.132645,3,-
+B4B,2076-01-01,1 an,365,global,Pallas,TOL-05,0.027706,3,-
+B4B,2076-01-01,1 an,365,global,Vesta,TOL-05,0.136848,3,-
+B4B,2076-01-01,1 an,365,barycentre,Jupiter,TOL-02,0.077094,1,-
+B4B,2076-01-01,1 an,365,planete,Jupiter,TOL-62,0.000786,0.1,-
+B4B,2076-01-01,1 an,365,lune,Io,TOL-63,0.765978,20,2000
+B4B,2076-01-01,1 an,365,lune,Europa,TOL-63,9.990307,10,1600
+B4B,2076-01-01,1 an,365,lune,Ganymede,TOL-63,1.804688,6,1300
+B4B,2076-01-01,1 an,365,lune,Callisto,TOL-63,8.771990,30,950
+B4B,2076-01-01,1 an,365,barycentre,Saturn,TOL-02,0.001656,1,-
+B4B,2076-01-01,1 an,365,planete,Saturn,TOL-62,0.043955,15,-
+B4B,2076-01-01,1 an,365,lune,Titan,TOL-63,185.747659,500,-
+B4B,2076-01-01,1 an,365,barycentre,Uranus,TOL-02,0.014548,1,-
+B4B,2076-01-01,1 an,365,planete,Uranus,TOL-62,0.000293,0.2,-
+B4B,2076-01-01,1 an,365,lune,Ariel,TOL-63,1.407961,25,-
+B4B,2076-01-01,1 an,365,lune,Umbriel,TOL-63,5.065642,20,-
+B4B,2076-01-01,1 an,365,lune,Titania,TOL-63,6.920572,26,-
+B4B,2076-01-01,1 an,365,lune,Oberon,TOL-63,2.218645,2,-
+B4B-C7,2076-01-01,1 an,365,lune,Oberon,TOL-63,2.218645,2,-
+B4B,2076-01-01,1 an,365,lune,Miranda,TOL-63,15.506098,40,-
+B4B,2076-01-01,1 an,365,barycentre,Neptune,TOL-03,0.065502,1,-
+B4B,2076-01-01,1 an,365,planete,Neptune,TOL-62,0.000544,0.1,-
+B4B,2076-01-01,1 an,365,lune,Triton,TOL-63,2.605355,25,-
+B4B,2076-01-01,1 an,365,barycentre,Pluto,TOL-03,0.123340,1,-
+B4B,2076-01-01,1 an,365,planete,Pluto,TOL-62,0.205196,1,-
+B4B,2076-01-01,1 an,365,lune,Charon,TOL-63,1.886441,7,-
+B4B,2076-01-01,1 an,365,lune-geo,Moon,TOL-74,3.856152,12,-
+B4B-HORS-PLAGE,2076-01-01,1 an,366
+B4B-HORS-PLAGE,2076-01-01,10 ans,3652
+B4B-HORS-PLAGE,2076-01-01,10 ans,3653
+B4B-HORS-PLAGE,2076-01-01,100 ans,36525
+B4B-FIN,2076-01-01,0 dépassements fermes
+test cell_2076_01_01 ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 5.39s
+
+        PASS [   5.539s] (1/1) pandora-world::e12_4b_bench cell_2076_01_01
+────────────
+     Summary [   5.571s] 1 test run: 1 passed, 4 skipped
+exit=0

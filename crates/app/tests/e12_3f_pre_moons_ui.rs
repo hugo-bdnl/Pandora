@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 use pandora_app::file_dialog::{DialogKind, FileKind, PendingDialog};
 use pandora_app::product_file::{FileFlow, replaces_world, scenario_config};
 use pandora_i18n::{Catalog, Lang};
+use pandora_scenario::save::SaveError;
 use pandora_ui::panels::notices::rows;
 use pandora_ui::{HostNoticeView, NoticeSeverity};
 use pandora_world::{HostCommand, HostHandle, HostNotice};
@@ -176,6 +177,39 @@ fn an_e11_scenario_is_refused_with_the_message_in_both_languages() {
         "e11-scenario-ca23.pandora.json",
     ] {
         assert_refused(&fx, &host, FileKind::Scenario, name, "scenario-pre-moons");
+    }
+    host.stop().expect("arrêt");
+}
+
+#[test]
+fn a_pre_barycentre_gm_game_is_refused_with_the_message_in_both_languages() {
+    let fx = Fixture::load();
+    let host = start(&fx);
+    let refused = HostNotice::Rejected {
+        key: pandora_model::MessageKey(SaveError::PreBarycentreGm.message_key().into()),
+        args: SaveError::PreBarycentreGm.message_args(),
+    };
+    for (lang, cause, remedy) in [
+        (
+            Lang::Fr,
+            "correction des masses des systèmes de lunes",
+            "recréer",
+        ),
+        (
+            Lang::En,
+            "correction of the masses of moon systems",
+            "recreated",
+        ),
+    ] {
+        let lines = banner(&fx, &host, &refused, lang);
+        let [(text, _, detail)] = lines.as_slice() else {
+            panic!("{lang:?} : une ligne attendue, reçu {lines:?}");
+        };
+        assert!(
+            !text.contains('⟦') && text.contains(cause) && text.contains(remedy),
+            "{lang:?} : {text}"
+        );
+        assert!(detail.is_none());
     }
     host.stop().expect("arrêt");
 }

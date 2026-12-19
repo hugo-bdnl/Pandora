@@ -316,6 +316,12 @@ class RealMapTests(unittest.TestCase):
             self.skipTest("aucun original présent")
 
     def test_decoded_ktx2_level_zero_is_neutral_outside_the_mask(self):
+        # `.cache/textures/BUILD.json` n'est pas versionné (D4 de la recette 4a) : sans lui, ignoré avec la raison, ou échec
+        # si PANDORA_REQUIRE_TEXTURES est défini (même convention que les KTX2 absents).
+        if not build_textures.BUILD_INFO.exists():
+            if REQUIRE:
+                self.fail(f"{build_textures.BUILD_INFO} absent et PANDORA_REQUIRE_TEXTURES défini")
+            self.skipTest(f"{build_textures.BUILD_INFO} absent (non versionné : lancer tools/textures/build_textures.py)")
         ran = 0
         for t in _heavy_keys():
             path = build_textures.OUT / f"{t['key']}.ktx2"
