@@ -14,7 +14,8 @@ PLANETS = (("Saturne", "saturne"), ("Jupiter", "jupiter"))     # (texte saisi da
 # Saturne : l'ombre des anneaux est toujours visible, pas de saut. Jupiter : une ombre de lune galiléenne sur le disque n'existe qu'à certains
 # instants ; candidat = milieu (UTC, TDB - 69,184 s) de la fenêtre `jup-2036-01-02` du banc D103 (measurements/q4-e1.2/windows.csv,
 # 1136160000 à 1136194200 s TDB depuis J2000, 9,5 h, fenêtre choisie par le détecteur sur Horizons). À valider sur la capture ; dans la
-# plage des masses-tests (1976-2076).
+# plage des masses-tests (1976-2076). Changer cette date impose une campagne officielle complète (PROTOCOLE.md § 5) : la valider avant,
+# par une répétition `--rehearsal` (non officielle).
 SHOT_START_UTC: dict[str, str | None] = {"Saturne": None, "Jupiter": "2036-01-02 16:44:00"}
 
 

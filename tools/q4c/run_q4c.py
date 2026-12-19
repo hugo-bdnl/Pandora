@@ -30,9 +30,10 @@ PORTABLE_USERS = ("probe", "ca153-startup", "ca150-scene", "ca154-memory", "ca15
 DEFAULT_PORTABLE = Path(r"D:\Projects\Pandora-portable\Pandora-0.0.0-4c")   # reconstruit par l'étape portable (hook --load-scene compris)
 PERF_STEPS = tuple(s for s in STEP_ORDER if s not in COMPILE_STEPS)
 # Durées estimées des bancs cargo (min, mesurées sur les sorties de 2a, 2c, 1d, 1e et p6 ; à recaler à la première campagne)
-BENCH_ESTIMATE_S = {"ca127-shadows": 480.0, "suivis-render": 150.0, "ca96-publish": 90.0, "ca159-latency": 360.0, "ca157-rate": 420.0,
+BENCH_ESTIMATE_S = {"ca127-shadows": 480.0, "suivis-render": 150.0, "ca96-publish": 90.0, "ca159-latency": 420.0, "ca157-rate": 420.0,
                     "ca156-testmass": 180.0}
-# ca159-latency : 60 essais (3 classes x 20) ; si le monde ne tient pas 1 an/s chaque essai attend son délai de 10 s : jusqu'à ~11 min.
+# ca159-latency : un hôte neuf par classe (3 x 20 essais ; ~6 min d'essais + 3 x ~20 s de monde et de chauffe = 7 min) ; si le monde ne tient pas
+# 1 an/s chaque essai attend son délai de 10 s : 60 x 10 s + 3 x 30 s, jusqu'à ~12 min.
 
 
 def estimate_s(cfg: Config) -> dict[str, float]:

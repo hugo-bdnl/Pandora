@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
 
 from harness.results import ALERT, FAIL, INFO, PASS, Check, verdict
@@ -20,7 +21,14 @@ LATENCY_MAX_S = 0.5             # CA-45, repris par CA-159
 LATENCY_TRIALS = 20             # « médiane de 20 »
 TM_COST_MAX_RATIO = 1.2         # D111 : CA-156
 EXPECTED_MOONS, EXPECTED_BODIES = 12, 26      # EF-04 : 14 corps d'E1.1 + 12 lunes
-ALTITUDE_MAX_M = 1.0e10         # un « plein écran » sur une planète géante est à moins de ~10^9 m ; au-delà la recherche n'a pas cadré
+WARP_YEARS_PER_S = 5.0          # m5 : débit demandé de CA-157
+# « Plein écran » : altitude de la caméra <= 10 rayons équatoriaux de la planète visée (altitude = distance à la surface, `cam_altitude_m`).
+# Un seuil en rayons suit la planète (Jupiter 71 492 km, Saturne 60 268 km : l'ancien 10^10 m valait 140 à 166 rayons, un disque de
+# 0,4 degré, donc n'importe quel cadrage raté passait) ; un diamètre apparent minimal exigerait le champ de vision, absent de `run.json`.
+# 10 rayons : disque d'environ 11 degrés de diamètre apparent, large marge sur un cadrage « planète entière » du produit, et exclut toute
+# recherche qui n'a pas quitté la vue du système. Rayons équatoriaux nominaux : IAU 2015, résolution B3 (NASA Planetary Fact Sheet).
+ALTITUDE_MAX_RADII = 10.0
+PLANET_RADIUS_M = {"Jupiter": 71_492_000.0, "Saturne": 60_268_000.0}
 KNOWN_CLASSES = ("MasseTest", "Massif", "Lune")
 
 
@@ -119,15 +127,28 @@ def testmass_cost_checks(rows: list[dict[str, str]], no_test_hint: str = "") -> 
             out.append(Check(ca, tag + "rapport des coûts illisible ou non positif", FAIL, str(r), "e11_s_per_year et e12_s_per_year > 0",
                              detail="coût = t(avec) - t(sans) masses-tests ; une différence <= 0 est du bruit (machine non au repos ?)"))
             continue
-        ratio = e12 / e11
-        out.append(Check(ca, tag + "coût des masses-tests E1.2 / E1.1 (médiane)", verdict(ratio <= TM_COST_MAX_RATIO), f"x{ratio:.3f}",
-                         f"<= x{TM_COST_MAX_RATIO}", "D111", f"E1.1 {e11:.4f} s/an, E1.2 {e12:.4f} s/an"))
+        out.append(ratio_interval_check(tag, e12 / e11, _num(r, "ratio_min"), _num(r, "ratio_max"), r.get("rounds", "?"), e11, e12))
         out.append(Check(ca, tag + "J2 terrestre actif sur les masses-tests (D113)", verdict(r.get("j2_earth") == "true"),
                          r.get("j2_earth", "absent"), "true", "D113"))
         out.append(Check(ca, tag + "jeu de 10^4 masses-tests", verdict(_num(r, "test_masses") == 10_000), r.get("test_masses", "absent"), "10000"))
     got = {r.get("threads") for r in rows}
     out.append(Check(ca, "fils mesurés", verdict({"1", "6"} <= got), ", ".join(sorted(map(str, got))), "1 et 6", "B0-5"))
     return out
+
+
+def ratio_interval_check(tag: str, median: float, rmin: float | None, rmax: float | None, rounds: str, e11: float, e12: float) -> Check:
+    """Rapport E1.2 / E1.1 jugé sur l'intervalle des rapports appariés ronde par ronde, pas sur la seule médiane (D111, seuil inclusif) :
+    PASS si `ratio_max <= 1,2` (toutes les rondes sous le seuil) ; FAIL si `ratio_min > 1,2` (toutes au-dessus) ; ALERT si l'intervalle
+    chevauche 1,2 (mesure trop dispersée pour trancher : à présenter). Bornes absentes ou incohérentes : FAIL (non prouvé)."""
+    ca, name, thr = "CA-156", tag + "coût des masses-tests E1.2 / E1.1 (rapports appariés par ronde)", f"ratio_max <= x{TM_COST_MAX_RATIO}"
+    if rmin is None or rmax is None or rmin <= 0 or rmin > rmax:
+        return Check(ca, name, FAIL, f"ratio_min={rmin}, ratio_max={rmax}", thr, "D111",
+                     "bornes `ratio_min` / `ratio_max` absentes, non positives ou incohérentes dans la ligne `CA156` : non prouvé")
+    status = PASS if rmax <= TM_COST_MAX_RATIO else FAIL if rmin > TM_COST_MAX_RATIO else ALERT
+    detail = f"{rounds} rondes ; coût des médianes E1.1 {e11:.4f} s/an, E1.2 {e12:.4f} s/an"
+    if status == ALERT:
+        detail += f" ; l'intervalle [x{rmin:.3f} ; x{rmax:.3f}] chevauche x{TM_COST_MAX_RATIO} : écart non tranché, à présenter à l'owner"
+    return Check(ca, name, status, f"min x{rmin:.3f}, médiane x{median:.3f}, max x{rmax:.3f}", thr, "D111", detail)
 
 
 def rate_checks(rows: list[dict[str, str]], proxy: dict[int, tuple[float, float]]) -> list[Check]:
@@ -153,6 +174,8 @@ def rate_checks(rows: list[dict[str, str]], proxy: dict[int, tuple[float, float]
             continue
         out.append(Check(ca, f"[{r.get('threads', '?')} fil(s)] débit atteint à {want:g} ans/s demandés (consigné)", INFO, f"{got:.3f} an/s",
                          "consigné", "m5", f"{r.get('moons', '?')} lunes, {r.get('test_masses', '?')} masses-tests"))
+        out.append(Check(ca, f"[{r.get('threads', '?')} fil(s)] débit demandé = {WARP_YEARS_PER_S:g} ans/s", verdict(want == WARP_YEARS_PER_S),
+                         f"{want:g} ans/s", f"{WARP_YEARS_PER_S:g} ans/s", "m5", "le débit atteint ne vaut que pour le débit demandé par le banc"))
         out.append(Check(ca, f"[{r.get('threads', '?')} fil(s)] monde avec les 12 lunes", verdict(r.get("moons") == str(EXPECTED_MOONS)),
                          r.get("moons", "absent"), str(EXPECTED_MOONS)))
         out.append(Check(ca, f"[{r.get('threads', '?')} fil(s)] jeu de 10^4 masses-tests", verdict(_num(r, "test_masses") == 10_000),
@@ -176,10 +199,16 @@ def latency_checks(by_class: dict[str, list[float]], threshold_s: float = LATENC
         out.append(Check(ca, f"[{cls}] latence (image exacte), médiane", verdict(med <= threshold_s),
                          "infinie" if math.isinf(med) else f"{med:.3f} s", f"<= {threshold_s} s", "CA-45",
                          f"min {min(v):.3f} s, max {max(v):.3f} s, {n_inf} essai(s) sans image" if v else ""))
-    if "Lune" not in by_class:
-        out.append(Check(ca, "événement sur une lune (coupe du sous-système)", FAIL, "classe `Lune` absente de la mesure", "présente",
-                         "CA-159", "non prouvé : le banc p6f_ca45_latency joue le monde du produit (26 corps, 12 lunes) et 20 essais `Lune` "
-                         "(`modify-body` du GM d'Io, point I-4) ; ca45-latency.csv n'en porte aucun"))
+    for cls in KNOWN_CLASSES:
+        if cls in by_class:
+            continue
+        if cls == "Lune":
+            out.append(Check(ca, "événement sur une lune (coupe du sous-système)", FAIL, "classe `Lune` absente de la mesure", "présente",
+                             "CA-159", "non prouvé : le banc p6f_ca45_latency joue le monde du produit (26 corps, 12 lunes) et 20 essais `Lune` "
+                             "(`modify-body` du GM d'Io, point I-4) ; ca45-latency.csv n'en porte aucun"))
+        else:
+            out.append(Check(ca, f"classe d'événements `{cls}` mesurée", FAIL, f"classe `{cls}` absente de la mesure", "présente", "CA-159",
+                             f"non prouvé : ca45-latency.csv ne porte aucun essai `{cls}` (les trois classes sont exigées)"))
     unknown = sorted(set(by_class) - set(KNOWN_CLASSES))
     if unknown:
         out.append(Check(ca, "classes d'événements inconnues du harnais", ALERT, ", ".join(unknown), ", ".join(KNOWN_CLASSES)))
@@ -206,17 +235,48 @@ def e12_content_check(data_dir: Path) -> Check:
                  f"{EXPECTED_BODIES} corps dont {EXPECTED_MOONS} lunes", "EF-04")
 
 
-def shadows_active_check(run: dict | None, label: str) -> Check:
-    """Preuve que les ombres étaient actives pendant la passe : `run.json` doit porter `shadows.enabled` (écrit par `crates/app/src/shell.rs`
-    et par le lab depuis 9711115, point I-1). Absent : ALERT (binaire antérieur au lot 4c), jamais un PASS par défaut."""
+def shadow_proof(run: dict | None) -> tuple[str, str]:
+    """(état, texte) des ombres d'un `run.json` : `ok` (actives, plan d'ombres avec participants > 0), `off` (coupées, ou plan sans aucun
+    participant : les ombres ne projettent rien), `unproven` (champ absent : binaire antérieur au lot 4c)."""
     sh = (run or {}).get("shadows")
-    if isinstance(sh, dict) and sh.get("enabled") is True:
-        return Check("CA-150", f"[{label}] ombres actives (run.json)", PASS, "shadows.enabled = true", "true", "CA-150")
-    if isinstance(sh, dict):
-        return Check("CA-150", f"[{label}] ombres actives (run.json)", FAIL, f"shadows = {sh}", "shadows.enabled = true", "CA-150")
-    return Check("CA-150", f"[{label}] ombres actives (run.json)", ALERT, "champ `shadows` absent de run.json", "shadows.enabled = true",
-                 "CA-150", "preuve absente : `run.json` d'un binaire antérieur à 9711115 (point I-1 livré, PROTOCOLE.md § 7) ; le réglage par "
-                 "défaut du produit est « ombres actives » (PostSettings), à confirmer par les captures")
+    if not isinstance(sh, dict):
+        return "unproven", "champ `shadows` absent de run.json"
+    if sh.get("enabled") is not True:
+        return "off", f"shadows = {sh}"
+    n = sh.get("participants")
+    if isinstance(n, bool) or not isinstance(n, int):
+        return "unproven", f"shadows = {sh} : champ `participants` absent"
+    if n <= 0:
+        return "off", f"shadows.enabled = true mais participants = {n} : plan d'ombres sans participant"
+    return "ok", f"shadows.enabled = true, participants = {n}"
+
+
+def shadows_active_check(run: dict | None, label: str) -> Check:
+    """Preuve que les ombres étaient actives pendant la passe : `run.json` doit porter `shadows.enabled` ET `shadows.participants > 0`
+    (maximum sur la fenêtre du nombre de participants au plan d'ombres construit ; 0 si le plan est inactif). Coupées ou 0 participant :
+    FAIL. Champ absent : ALERT (binaire antérieur au lot 4c), jamais un PASS par défaut."""
+    name, thr = f"[{label}] ombres actives (run.json)", "shadows.enabled = true et participants > 0"
+    state, text = shadow_proof(run)
+    if state == "ok":
+        return Check("CA-150", name, PASS, text, thr, "CA-150")
+    if state == "off":
+        return Check("CA-150", name, FAIL, text, thr, "CA-150")
+    return Check("CA-150", name, ALERT, text, thr, "CA-150", "preuve absente : `run.json` d'un binaire antérieur au lot 4c (PROTOCOLE.md § 7) ; "
+                 "le réglage par défaut du produit est « ombres actives » (PostSettings), à confirmer par les captures")
+
+
+def read_run_json(pass_dir: Path) -> dict | None:
+    try:
+        data = json.loads((pass_dir / "run.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def pass_shadow_checks(step_dir: Path, prefix: str = "") -> list[Check]:
+    """Une preuve des ombres par passe (`pass-*` de `step_dir`) : les trois passes de `ca150-scene`, la passe Tracy, pas seulement la sonde.
+    Aucun dossier de passe : aucun contrôle (l'étape a déjà échoué ailleurs)."""
+    return [shadows_active_check(read_run_json(d), f"{prefix}{d.name}") for d in sorted(step_dir.glob("pass-*")) if d.is_dir()]
 
 
 LAB_E12_BODIES, LAB_E12_MOONS = 26, 12     # `lab path --scene e12` (crates/lab/src/bodies.rs, `Scene::e12`)
@@ -232,18 +292,72 @@ def read_scene_json(pass_dir: Path) -> dict | None:
 
 
 def lab_scene_check(scene: dict | None, run: dict | None, label: str) -> Check:
-    """`lab path --scene e12` porte le contenu d'E1.2 (26 corps, 12 lunes, aplatissement) avec les ombres actives (`run.json`). Preuve
-    absente (`scene.json` d'un lab ancien) : ALERT, jamais un PASS par défaut ; contenu différent ou ombres coupées : FAIL."""
+    """`lab path --scene e12` porte le contenu d'E1.2 (26 corps, 12 lunes, aplatissement) avec les ombres actives et au moins un participant
+    (`run.json` : `shadows.enabled`, `shadows.participants` ; `scene.json` : `shadowParticipants`). Contenu différent, ombres coupées ou
+    zéro participant : FAIL. Preuve absente (`scene.json` ou champ d'un lab ancien) : ALERT, jamais un PASS par défaut."""
     name = f"[{label}] `path` avec le contenu E1.2 (26 corps, 12 lunes, aplatissement, ombres)"
-    expected = f"{LAB_E12_BODIES} corps dont {LAB_E12_MOONS} lunes, corps aplatis > 0, shadows.enabled = true"
+    expected = f"{LAB_E12_BODIES} corps dont {LAB_E12_MOONS} lunes, corps aplatis > 0, shadows.enabled = true, participants > 0"
     if not isinstance(scene, dict):
-        return Check("CA-152", name, ALERT, "scene.json absent", expected, "CA-152", "preuve absente : `scene.json` non écrit (lab antérieur à 9711115, point I-5 livré) ou passe sans scène")
+        return Check("CA-152", name, ALERT, "scene.json absent", expected, "CA-152", "preuve absente : `scene.json` non écrit (lab antérieur au lot 4c) ou passe sans scène")
     bodies, moons, flat = scene.get("bodies"), scene.get("moons"), scene.get("flattened")
-    sh = (run or {}).get("shadows")
-    shadows_on = isinstance(sh, dict) and sh.get("enabled") is True
-    ok = bodies == LAB_E12_BODIES and moons == LAB_E12_MOONS and isinstance(flat, int) and flat > 0 and shadows_on
-    measured = f"{bodies} corps dont {moons} lunes, {flat} aplatis, ombres {'actives' if shadows_on else 'ABSENTES ou coupées'}"
-    return Check("CA-152", name, verdict(ok), measured, expected, "CA-152")
+    sp = scene.get("shadowParticipants")
+    sp_known = isinstance(sp, int) and not isinstance(sp, bool)
+    state, text = shadow_proof(run)
+    content_ok = bodies == LAB_E12_BODIES and moons == LAB_E12_MOONS and isinstance(flat, int) and flat > 0
+    scene_shadows = "absent" if not sp_known else str(sp)
+    measured = (f"{bodies} corps dont {moons} lunes, {flat} aplatis, scene.shadowParticipants {scene_shadows} ; run.json : "
+                + ("ombres actives" if state == "ok" else text if state == "unproven" else "ombres ABSENTES ou coupées (" + text + ")"))
+    if not content_ok or state == "off" or (sp_known and sp <= 0):
+        return Check("CA-152", name, FAIL, measured, expected, "CA-152")
+    if state == "unproven" or not sp_known:
+        return Check("CA-152", name, ALERT, measured, expected, "CA-152", "preuve des ombres absente : binaire du lab antérieur au lot 4c")
+    return Check("CA-152", name, PASS, measured, expected, "CA-152")
+
+
+MOON_TEXTURES_SOURCE = Path("crates") / "render" / "src" / "planet" / "body_textures.rs"
+_MOON_TABLE = re.compile(r"pub const MOON_TEXTURES: \[BodyTexture; (?P<n>\d+)\] = \[(?P<body>.*?)\n\];", re.DOTALL)
+_MOON_KEY = re.compile(r'(?:standard|exception)\("(?P<key>[a-z0-9_]+)"')
+
+
+def moon_texture_keys(root: Path) -> list[str] | None:
+    """Clés de `MOON_TEXTURES` (crates/render/src/planet/body_textures.rs) : la liste que le produit attend (`<clé>.ktx2`). `None` si la
+    table est illisible ou si le nombre de clés ne répond pas à la taille déclarée du tableau."""
+    try:
+        m = _MOON_TABLE.search((root / MOON_TEXTURES_SOURCE).read_text(encoding="utf-8"))
+    except OSError:
+        return None
+    keys = _MOON_KEY.findall(m["body"]) if m else []
+    return keys if m and keys and len(keys) == int(m["n"]) else None
+
+
+def moon_texture_checks(root: Path, textures_dir: Path, sha256) -> list[Check]:
+    """CA-150, CA-152 : les textures de lunes que le produit attend sont dans `<portable>/assets/textures` (KTX2 hors git, D49 : un clone ou
+    un dossier portable construit sans elles rend les lunes en gris uni, sans autre signal que le journal). Manquante : FAIL ; SHA-256
+    consignés. `sha256` : fonction fichier -> hexadécimal (injectée)."""
+    ca, name = "CA-152", "textures des lunes dans le dossier portable"
+    keys = moon_texture_keys(root)
+    if keys is None:
+        return [Check(ca, name, FAIL, f"table MOON_TEXTURES illisible dans {MOON_TEXTURES_SOURCE.as_posix()}", "table lue", "CA-137",
+                      "non prouvé : la liste attendue vient du source du rendu")]
+    absent = [k for k in keys if not (textures_dir / f"{k}.ktx2").is_file()]
+    out = [Check(ca, name, verdict(not absent), f"{len(keys) - len(absent)}/{len(keys)} présentes" + (f", absentes : {', '.join(absent)}" if absent else ""),
+                 f"{len(keys)}/{len(keys)} (`<clé>.ktx2`)", "CA-137", str(textures_dir))]
+    sums = "; ".join(f"{k} {sha256(textures_dir / f'{k}.ktx2')[:16]}" for k in keys if k not in absent)
+    out.append(Check(ca, "textures des lunes (SHA-256, 16 premiers caractères)", INFO, f"{len(keys) - len(absent)} fichiers", "consigné", detail=sums))
+    return out
+
+
+def altitude_check(planet: str, stats: dict) -> Check:
+    """Caméra à moins de `ALTITUDE_MAX_RADII` rayons de la planète sur toute la fenêtre mesurée ; planète sans rayon connu : FAIL."""
+    name = f"[{planet}] la caméra est près de la planète (recherche réussie)"
+    radius = PLANET_RADIUS_M.get(planet)
+    if radius is None:
+        return Check("CA-152", name, FAIL, f"rayon de {planet} inconnu du harnais", f"<= {ALTITUDE_MAX_RADII:g} rayons")
+    limit = ALTITUDE_MAX_RADII * radius
+    alt_min, alt_max = stats["altitudeMinM"], stats["altitudeMaxM"]
+    return Check("CA-152", name, verdict(alt_max <= limit), f"altitude {alt_min:.3g} à {alt_max:.3g} m ({alt_min / radius:.1f} à {alt_max / radius:.1f} rayons)",
+                 f"<= {limit:.3g} m ({ALTITUDE_MAX_RADII:g} rayons)", "IAU 2015 B3",
+                 "altitude de la fenêtre mesurée ; sinon la recherche n'a pas cadré la planète : relire la capture")
 
 
 def shot_checks(planet: str, stats: dict | None, capture: Path, run: dict | None) -> list[Check]:
@@ -263,9 +377,7 @@ def shot_checks(planet: str, stats: dict | None, capture: Path, run: dict | None
         Check(ca, f"[{planet}] temps GPU total, médiane (consigné)", INFO, f"{stats['gpuTotalMsMedian']:.3f} ms", "consigné"),
         Check(ca, f"[{planet}] fps médian et p99 (consigné)", INFO, f"{stats['fpsMedian']:.1f} i/s ; p99 {stats['frameMsP99']:.2f} ms", "consigné"),
         Check(ca, f"[{planet}] fenêtre mesurée", verdict(stats["windowS"] >= 8.0), f"{stats['windowS']:.1f} s", ">= 8 s"),
-        Check(ca, f"[{planet}] la caméra est près de la planète (recherche réussie)", verdict(stats["altitudeMaxM"] < ALTITUDE_MAX_M),
-              f"altitude {stats['altitudeMinM']:.3g} à {stats['altitudeMaxM']:.3g} m", f"< {ALTITUDE_MAX_M:.0e} m",
-              detail="altitude de la fenêtre mesurée ; sinon la recherche n'a pas cadré la planète : relire la capture"),
+        altitude_check(planet, stats),
         shadows_active_check(run, planet),
     ]
     return out

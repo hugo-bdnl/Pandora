@@ -209,10 +209,10 @@ class StepTest(unittest.TestCase):
         self.assertEqual(out.checks[0].status, FAIL)
 
     def test_testmass_step_reads_the_contract_lines(self):
-        lines = ("CA156 threads=1 e11_s_per_year=0.461 e12_s_per_year=0.497 j2_earth=true test_masses=10000\n"
-                 "CA156 threads=6 e11_s_per_year=0.112 e12_s_per_year=0.140 j2_earth=true test_masses=10000\n")
+        lines = ("CA156 threads=1 e11_s_per_year=0.461 e12_s_per_year=0.497 j2_earth=true test_masses=10000 rounds=5 ratio_min=1.05 ratio_max=1.12\n"
+                 "CA156 threads=6 e11_s_per_year=0.112 e12_s_per_year=0.140 j2_earth=true test_masses=10000 rounds=5 ratio_min=1.22 ratio_max=1.31\n")
         out, _ = self.run_step("ca156-testmass", cfg(False), [(0, lines)])
-        self.assertEqual(sorted(c.status for c in out.checks if "coût des masses-tests" in c.name), [FAIL, PASS])     # 1,25 sur 6 fils
+        self.assertEqual(sorted(c.status for c in out.checks if "coût des masses-tests" in c.name), [FAIL, PASS])     # 6 fils : toutes les rondes au-dessus de 1,2
 
     def test_rate_step_records_the_proxy_and_fails_without_a_five_years_per_second_line(self):
         thr = "THROUGHPUT threads=6 bloc=2.1 an/s (rondes [2.1]) sous-systèmes=3.18 an/s (rondes [3.1])"
@@ -264,9 +264,51 @@ class StepTest(unittest.TestCase):
         with mock.patch.object(q3steps, "step_probe", return_value=StepOutput([Check("Q3-portable", "sonde", PASS)])):
             ctx.probe_ok = True
             out = steps.step_probe(c, ctx, "h")
-        self.assertEqual(out.checks[-1].ca, "CA-150")
-        self.assertEqual(out.checks[-1].status, FAIL)     # le dossier portable factice n'a pas de data/
+        self.assertEqual(out.checks[-3].ca, "CA-150")
+        self.assertEqual(out.checks[-3].status, FAIL)     # le dossier portable factice n'a pas de data/
         self.assertFalse(ctx.probe_ok)
+
+    def test_the_probe_checks_the_moon_textures_of_the_portable_and_fails_when_one_is_missing(self):
+        c = cfg(False)
+        ctx = Context()
+        with mock.patch.object(q3steps, "step_probe", return_value=StepOutput([Check("Q3-portable", "sonde", PASS)])):
+            ctx.probe_ok = True
+            out = steps.step_probe(c, ctx, "h")
+        tex = [x for x in out.checks if "textures des lunes" in x.name]
+        self.assertEqual(tex[0].status, FAIL)             # le dossier portable factice n'a pas assets/textures
+        self.assertIn("absentes", tex[0].measured)
+        full = c.portable / "assets" / "textures"
+        full.mkdir(parents=True)
+        from q4c import checks as q4checks
+        for k in q4checks.moon_texture_keys(ROOT):
+            (full / f"{k}.ktx2").write_bytes(b"k")
+        with mock.patch.object(q3steps, "step_probe", return_value=StepOutput([Check("Q3-portable", "sonde", PASS)])):
+            out = steps.step_probe(c, Context(), "h")
+        tex = [x for x in out.checks if "textures des lunes" in x.name]
+        self.assertEqual([x.status for x in tex], [PASS, INFO])
+
+    def test_the_scene_step_proves_the_shadows_on_each_of_the_three_passes(self):
+        c = cfg(False)
+        for k, run in ((1, {"shadows": {"enabled": True, "participants": 5}}), (2, {"shadows": {"enabled": True, "participants": 0}}),
+                       (3, {"shadows": {"enabled": True, "participants": 5}})):
+            d = c.raw("ca150-scene") / f"pass-{k}"
+            d.mkdir(parents=True)
+            (d / "run.json").write_text(__import__("json").dumps(run), encoding="utf-8")
+        with mock.patch.object(q3steps, "step_scene", return_value=StepOutput([])):
+            out = steps.step_scene(c, Context(probe_run={"shadows": {"enabled": True, "participants": 5}}))
+        got = {x.name.split("]")[0].lstrip("["): x.status for x in out.checks if "ombres actives" in x.name}
+        self.assertEqual(got, {"sonde": PASS, "pass-1": PASS, "pass-2": FAIL, "pass-3": PASS})
+
+    def test_the_tracy_step_proves_the_shadows_on_its_pass(self):
+        c = cfg(False)
+        d = c.raw("ca150-tracy") / "pass-1"
+        d.mkdir(parents=True)
+        (d / "run.json").write_text('{"shadows": {"enabled": false, "participants": 0}}', encoding="utf-8")
+        with mock.patch.object(q3steps, "step_tracy", return_value=StepOutput([])):
+            out = steps.step_tracy(c, Context(), "h")
+        (check,) = out.checks
+        self.assertEqual((check.ca, check.status), ("CA-150", FAIL))
+        self.assertIn("tracy pass-1", check.name)
 
     def test_reused_steps_are_relabeled_to_the_4c_criteria_and_keep_ca03(self):
         base = StepOutput([Check("CA-80", "a", PASS), Check("CA-84", "b", PASS), Check("CA-85", "c", INFO), Check("CA-03", "d", PASS)], {"k": 1})

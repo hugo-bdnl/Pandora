@@ -63,7 +63,7 @@ class BenchNamesTest(unittest.TestCase):
         """Points d'instrumentation I-2 et I-3 (livrés, e12_4c_bench.rs) : les bancs impriment `CA156 ...` et `CA157 ...` avec les clés que lit
         `parsers.parse_contract` ; un fichier qui imprime ces lignes doit exister."""
         from q4c import parsers
-        for tag, keys in (("CA156", ("threads", "e11_s_per_year", "e12_s_per_year", "j2_earth", "test_masses")),
+        for tag, keys in (("CA156", ("threads", "e11_s_per_year", "e12_s_per_year", "j2_earth", "test_masses", "rounds", "ratio_min", "ratio_max")),
                           ("CA157", ("threads", "warp_years_per_s", "achieved_years_per_s", "moons", "test_masses"))):
             found = False
             for p in (ROOT / "crates/world/tests").glob("*.rs"):

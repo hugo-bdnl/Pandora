@@ -78,6 +78,7 @@ def step_build(cfg: Config, ctx: Context) -> StepOutput:
 def step_probe(cfg: Config, ctx: Context, head: str) -> StepOutput:
     out = q3steps.step_probe(cfg, ctx, head)
     out.checks.append(checks.e12_content_check(cfg.portable / "data"))
+    out.checks += checks.moon_texture_checks(cfg.root, cfg.portable / "assets" / "textures", procs.sha256_file)
     ctx.probe_ok = ctx.probe_ok and all(c.status != FAIL for c in out.checks)
     return out
 
@@ -90,6 +91,7 @@ def step_scene(cfg: Config, ctx: Context) -> StepOutput:
     """CA-150 (ENF-01, 05, 20 simultanés), CA-151 (CPU actif, produit), décades du produit en INFO (CA-152), sur la scène d'E1.2."""
     out = relabeled(q3steps.step_scene(cfg, ctx, "ca150-scene"), MAP_SCENE)
     out.checks.append(checks.shadows_active_check(ctx.probe_run, "sonde"))
+    out.checks += checks.pass_shadow_checks(cfg.raw("ca150-scene"))      # chacune des 3 passes mesurées, pas seulement la sonde
     return out
 
 
@@ -98,7 +100,9 @@ def step_memory(cfg: Config, ctx: Context) -> StepOutput:
 
 
 def step_tracy(cfg: Config, ctx: Context, head: str) -> StepOutput:
-    return relabeled(q3steps.step_tracy(cfg, ctx, head, "ca150-tracy", "ca150-scene"), MAP_TRACY)
+    out = relabeled(q3steps.step_tracy(cfg, ctx, head, "ca150-tracy", "ca150-scene"), MAP_TRACY)
+    out.checks += checks.pass_shadow_checks(cfg.raw("ca150-tracy"), "tracy ")       # la passe du build `profiling`
+    return out
 
 
 LAB_E12_SCENE = "e12"       # `lab path --scene e12` : 26 corps dont 12 lunes, aplatissement, ombres actives (point I-5)
@@ -245,8 +249,8 @@ def step_publish(cfg: Config, ctx: Context) -> StepOutput:
 def step_latency(cfg: Config, ctx: Context) -> StepOutput:
     """CA-159 : banc CA-45 (`p6f_ca45_latency`, monde du produit à 26 corps, classes `MasseTest`, `Massif` et `Lune`, 20 essais chacune), sorties
     dans le dossier de l'étape. Le filtre vise le seul test de mesure : le même binaire porte `decomposition_of_event_cost_and_world_throughput`
-    (diagnostic, écrit ses propres fichiers dans le même dossier), qu'il ne faut pas lancer. Durée : ~5 min ; si le monde ne tient pas
-    1 an/s chaque essai attend son délai de 10 s (60 essais : jusqu'à ~11 min)."""
+    (diagnostic, écrit ses propres fichiers dans le même dossier), qu'il ne faut pas lancer. Le banc joue un hôte neuf par classe (3 x 20 essais : monde reconstruit, 3 s de
+    chauffe) : ~7 min ; si le monde ne tient pas 1 an/s chaque essai attend son délai de 10 s : jusqu'à ~12 min."""
     d = cfg.raw("ca159-latency")
     d.mkdir(parents=True, exist_ok=True)
     res = procs.run_logged(nextest_cmd(WORLD_PKG, LATENCY_FILTER), d / "ca45.log", cfg.root, timeout_s=3600,
