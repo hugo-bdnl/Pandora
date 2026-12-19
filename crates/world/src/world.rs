@@ -18,7 +18,7 @@ use pandora_data::testmasses::TestMassIndex;
 use pandora_data::{FIRST_RUNTIME_OBJECT_ID, InitialConditions};
 use pandora_events::{EventKey, EventLog, Registries, Report};
 use pandora_model::{
-    CategoryId, CategoryRegistry, DynamicsRole, EventId, Fidelity, FileDigest, ModelError,
+    CategoryId, CategoryRegistry, DynamicsRole, EventId, Fidelity, FileDigest, ModelError, Object,
     ObjectId, ObjectStore, Region, RegionId, SelectedState, StateVector, keys,
 };
 use sha2::{Digest, Sha256};
@@ -227,7 +227,36 @@ impl World {
         t0_tdb_s: f64,
         progress: &mut dyn FnMut(f64),
     ) -> Result<Self, WorldError> {
-        Self::new_solar_inner(categories, build, t0_tdb_s, progress, true)
+        Self::new_solar_inner(categories, build, t0_tdb_s, progress, true, Vec::new())
+    }
+
+    /// Comme [`Self::new_solar_single_block`] (UN SEUL bloc, sans sous-système) avec des objets de plus dans la région, ajoutés AUX
+    /// conditions initiales de `build` : mode de mesure « scène de charge » du produit (lot 4c d'E1.2, ENF-26), jamais le démarrage
+    /// normal. Un seul bloc parce que le schéma planétocentrique P-B des masses-tests refuse plus de 64 corps massifs
+    /// (`crates/sim/src/testmass/pb.rs`, `validate`) : 300 corps massifs et des sous-systèmes ne coexistent pas. `extras` suit l'ordre
+    /// exigé par la région :
+    /// les corps massifs d'abord, puis les masses-tests ; leurs identifiants ne doivent entrer en collision ni avec les corps de
+    /// `data/` ni avec ceux de `build.test_masses`. Un `jump_to` ultérieur reconstruit le monde SANS eux.
+    ///
+    /// # Errors
+    /// Voir [`Self::new_solar`] ; un objet de `extras` invalide ou en double est refusé comme à la construction.
+    pub fn new_solar_with_extras(
+        reg: Arc<Registries>,
+        build: &SolarBuild<'_>,
+        t0_tdb_s: f64,
+        progress: &mut dyn FnMut(f64),
+        extras: Vec<(Object, StateVector)>,
+    ) -> Result<Self, WorldError> {
+        let mut world = Self::new_solar_inner(
+            reg.categories.clone(),
+            build,
+            t0_tdb_s,
+            progress,
+            false,
+            extras,
+        )?;
+        world.registries = Some(reg);
+        Ok(world)
     }
 
     /// Comme [`Self::new_solar`] mais en UN SEUL bloc de 26 corps (sans sous-système) : le chemin d'avant le lot 1d d'E1.2,
@@ -242,8 +271,14 @@ impl World {
         t0_tdb_s: f64,
         progress: &mut dyn FnMut(f64),
     ) -> Result<Self, WorldError> {
-        let mut world =
-            Self::new_solar_inner(reg.categories.clone(), build, t0_tdb_s, progress, false)?;
+        let mut world = Self::new_solar_inner(
+            reg.categories.clone(),
+            build,
+            t0_tdb_s,
+            progress,
+            false,
+            Vec::new(),
+        )?;
         world.registries = Some(reg);
         Ok(world)
     }
@@ -258,7 +293,7 @@ impl World {
         t0_tdb_s: f64,
         progress: &mut dyn FnMut(f64),
     ) -> Result<Self, WorldError> {
-        Self::new_solar_inner(categories, build, t0_tdb_s, progress, false)
+        Self::new_solar_inner(categories, build, t0_tdb_s, progress, false, Vec::new())
     }
 
     fn new_solar_inner(
@@ -267,9 +302,10 @@ impl World {
         t0_tdb_s: f64,
         progress: &mut dyn FnMut(f64),
         subsystems: bool,
+        extras: Vec<(Object, StateVector)>,
     ) -> Result<Self, WorldError> {
         let shards = build.cfg.threads;
-        let init = solar_initial_conditions(
+        let mut init = solar_initial_conditions(
             build.root,
             build.ds,
             build.test_masses.as_deref(),
@@ -277,6 +313,7 @@ impl World {
             shards,
             progress,
         )?;
+        init.objects.extend(extras);
         // Sous-systèmes (lot 1d, ADR-0029) : les planètes à lunes membres sont portées par leur barycentre. Absents du jeu de
         // données (scène d'E1.1) : un seul bloc, comme avant.
         let systems_ctx = if subsystems {

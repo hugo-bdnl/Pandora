@@ -16,7 +16,7 @@ from pathlib import Path
 
 from harness import analysis, apprun, contracts
 from harness.errors import HarnessError
-from harness.results import ALERT, FAIL, INFO, PASS, SKIP, Check, verdict
+from harness.results import ALERT, FAIL, INFO, PASS, Check, verdict
 from harness.stats import median
 
 from . import envinfo, gestures, procs, product
@@ -188,16 +188,16 @@ def step_startup(cfg: Config, ctx: Context) -> StepOutput:
 # passes pilotées du produit : CA-80, 84, 85 (fluidité), CA-82 (mémoire), Tracy
 # --------------------------------------------------------------------------------------------------------------------
 def pass_timeout_s(cfg: Config) -> float:
-    return gestures.expected_duration_s(cfg.timing) + 150.0
+    return gestures.expected_duration_s(cfg.timing) + 150.0   # sans saut (scène de charge) le script est plus court : marge conservée
 
 
 def run_passes(cfg: Config, step: str, exe: Path, n: int, extra: list[str], sample_memory: bool, shot: bool,
-               out_checks: list[Check], ca_for_proc: str) -> list[Path]:
+               out_checks: list[Check], ca_for_proc: str, jump: bool = True) -> list[Path]:
     """Joue `n` passes (repos entre chacune) ; rend les dossiers de sortie des passes menées au bout."""
     dirs = []
     for k in range(1, n + 1):
         d = cfg.raw(step) / f"pass-{k}"
-        script = gestures.reference_scene_script(cfg.timing, str(d / "warmup.png") if shot else None)
+        script = gestures.reference_scene_script(cfg.timing, str(d / "warmup.png") if shot else None, jump)
         d.mkdir(parents=True, exist_ok=True)
         print(f"  {step} passe {k}/{n}", flush=True)
         try:
@@ -360,11 +360,23 @@ def years_per_s_from_wall(years: float, wall_s: float) -> float:
 
 
 def step_load(cfg: Config, ctx: Context, head: str) -> StepOutput:
-    """CA-83 (ENF-26) : parties mesurables séparément, consignées ; la scène de charge complète n'a pas de crochet."""
+    """CA-83 / CA-158 (ENF-26), consignés : la scène de charge complète (300 massifs + 10^4 masses-tests) par le crochet du produit
+    `--load-scene`, rendu et physique simultanés ; puis, pour comparaison, les parties mesurées séparément (banc 300 massifs, `lab drawcalls`)."""
     out = StepOutput()
     ca = "CA-83"
     if not cfg.sim_exe.is_file() or not cfg.lab_exe.is_file():
         return StepOutput([fail(ca, "binaires pandora-sim / pandora-lab", "absents (étape build sautée ou en échec)")])
+    if (c := need_probe(ctx, ca)) is not None:
+        out.checks.append(c)
+    else:
+        dirs = run_passes(cfg, "ca83-load-scene", cfg.portable_exe, cfg.scene_passes, [product.LOAD_SCENE_ARG], False, True, out.checks, ca,
+                          jump=False)
+        scene_passes = analyze_dirs(dirs, cfg, out, ca)
+        if scene_passes:
+            out.checks += product.stability_checks(ca, scene_passes, expect_profiling=False, check_set=False)
+        out.checks += product.load_scene_checks(ca, scene_passes)
+        out.perf["loadScene"] = [{"label": p.label, **p.stats, "yearsPerS": p.years_per_s, "longFrames": p.long_frames} for p in scene_passes]
+        procs.rest(cfg.rest_s)
     rates = []
     for k in range(cfg.bench_reps):
         res = procs.run_logged(bench_command(cfg, BENCH_THREADS, cfg.raw("ca83-load") / f"bench-{k + 1}.json"),
@@ -392,9 +404,6 @@ def step_load(cfg: Config, ctx: Context, head: str) -> StepOutput:
         fps = p.stats["fpsMedian"]
         out.checks.append(Check(ca, "fps médian, 10^4 corps instanciés (lab drawcalls, immediate)", INFO if fps >= 60 else ALERT, f"{fps:.1f}",
                                 ">= 60 (objectif ENF-26, non bloquant)", "ENF-26", "rendu seul, sans physique"))
-    out.checks.append(Check(ca, "scène de charge complète (300 massifs + 10^4 masses-tests, rendu et physique simultanés)", SKIP, "non mesurable",
-                            "consigné", "ENF-26", "crochet produit manquant : ni le produit ni lab ne chargent cette scène ; "
-                            "mesure partielle ci-dessus, non simultanée"))
     return out
 
 

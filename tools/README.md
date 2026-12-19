@@ -87,7 +87,8 @@ python tools/q3/run_q3.py            mesures officielles -> measurements/q3/offi
 
 Une seule commande enchaîne : compilations (`build`, `portable`), repos de 5 min, sonde du dossier portable, CA-81, CA-80 / 84 / 85 (scène
 de référence jouée par `tools/q3/drive.ps1`), CA-82, Tracy, `lab path`, CA-83, mesures d'U4 (CA-76, CA-72), puis `summary.md` (un verdict par
-CA). Elle réutilise `harness.apprun`, `harness.analysis`, `harness.campaign` ; `apprun.launch` a reçu `during=` (pilotage de la fenêtre
+CA). CA-83 (scène de charge, ENF-26) lance le produit avec le crochet `--load-scene` (`pandora.exe --load-scene --root <racine> --metrics <dossier>` ;
+300 corps massifs + 10^4 masses-tests, `run.json` porte `loadScene` ; mode de mesure, sans effet sans l'option). Elle réutilise `harness.apprun`, `harness.analysis`, `harness.campaign` ; `apprun.launch` a reçu `during=` (pilotage de la fenêtre
 après la première frame). Procédure complète, seuils, gestes manuels : `measurements/q3/PROTOCOLE.md`. Tests : `tools/q3/tests/`.
 
 ## Relevé agents automatique (lot 0a, CA-98)

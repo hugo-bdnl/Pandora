@@ -131,6 +131,7 @@ fn main() -> ExitCode {
         },
         force_no_adapter: false,
         validation: options.validation,
+        load_scene: false,
     };
     pandora_app::run(cfg, Some(driver))
 }

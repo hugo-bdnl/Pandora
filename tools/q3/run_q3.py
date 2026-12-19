@@ -31,7 +31,7 @@ from q3 import envinfo, power, procs, steps, summary  # noqa: E402
 from q3.config import COMPILE_STEPS, STEP_ORDER, Config, official_config, rehearsal_config  # noqa: E402
 
 DEFAULT_PORTABLE = Path(r"D:\Projects\Pandora-portable\Pandora-0.0.0-q3")   # reconstruit par l'étape portable
-PORTABLE_USERS = ("probe", "ca81-startup", "ca80-scene", "ca82-memory")   # étapes qui lancent le dossier portable
+PORTABLE_USERS = ("probe", "ca81-startup", "ca80-scene", "ca82-memory", "ca83-load")   # étapes qui lancent le dossier portable
 PERF_STEPS = tuple(s for s in STEP_ORDER if s not in COMPILE_STEPS)
 
 
@@ -52,7 +52,8 @@ def estimate_s(cfg: Config) -> dict[str, float]:
         "ca82-memory": cfg.memory_passes * (scene_s + 10.0) + (cfg.memory_passes - 1) * cfg.rest_s,
         "ca80-tracy": scene_s + 30.0,
         "ca85-lab-path": cfg.lab_passes * (cfg.path_duration_s + cfg.lab_warmup_s + 15.0) + (cfg.lab_passes - 1) * cfg.rest_s,
-        "ca83-load": cfg.bench_reps * (cfg.bench_years * 3.0 + cfg.rest_s) + cfg.bench_years * 18.0 + cfg.lab_duration_s + cfg.lab_warmup_s + 30.0,
+        "ca83-load": cfg.scene_passes * (steps.gestures.expected_duration_s(cfg.timing, jump=False) + 15.0 + cfg.rest_s)
+        + cfg.bench_reps * (cfg.bench_years * 3.0 + cfg.rest_s) + cfg.bench_years * 18.0 + cfg.lab_duration_s + cfg.lab_warmup_s + 30.0,
         "u4-game": 120.0,
         "u4-fuzz": cfg.fuzz_seconds + 120.0,
     }

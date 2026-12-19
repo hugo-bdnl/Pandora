@@ -107,7 +107,7 @@ utilise une chauffe de 8 s (au lieu de 3 s : fenêtre avec saut et débit de -1,
 | CA-80 (Tracy) | attribution des frames longues, fps avec / sans profilage (ADR-0017 pt 6) | `target\q3-profiling` (`--features profiling`) | même scène, 1 passe, `tracy-capture` | ~2 min | trace conservée ; fps avec profilage consigné contre fps sans | `raw/ca80-tracy/scene.tracy`, `steps/ca80-tracy/` |
 | CA-81 | ENF-03 démarrage | portable | lancement jusqu'à `PANDORA_FIRST_FRAME`, processus tué ensuite | 5 essais, 30 s de repos, médiane | médiane ≤ 5 s ; `testMassSet` = `Full` | `steps/ca81-startup/` |
 | CA-82 | ENF-04 pics RAM et VRAM | portable | même scène, **passes séparées** de CA-80 (l'échantillonneur lance `typeperf` chaque seconde) | 2 passes de ~85 s, 1 échantillon par seconde (≥ 60 échantillons ou ≥ 60 s) | RAM (Private Bytes) ≤ 4 Go et VRAM (Dedicated Usage) ≤ 4 Go, par passe ; VRAM illisible = FAIL | `steps/ca82-memory/` |
-| CA-83 | ENF-26 scène de charge | `target\release` : `pandora-sim bench`, `pandora-lab drawcalls` | débit : 300 massifs (`bench-massive.json`), 10 ans, 6 fils ×3 puis 1 fil ; rendu : `drawcalls` (10^4 corps), `immediate` | ~8 min | **consigné**, non bloquant : débit ≥ 1 an/s et fps ≥ 60 sont des objectifs (écart = À TRANCHER pour l'owner) | `steps/ca83-load/` |
+| CA-83 | ENF-26 scène de charge | **portable** (`pandora.exe --load-scene`, lot 4c d'E1.2) ; puis `target\release` : `pandora-sim bench`, `pandora-lab drawcalls` | **scène complète : 300 massifs + 10^4 masses-tests, rendu ET physique simultanés** (mêmes gestes que CA-80 sans le saut de date, départ 1980-01-01 ; `scene_passes` passes, 1 an/s) ; pour comparaison, débit : 300 massifs (`bench-massive.json`), 10 ans, 6 fils ×3 puis 1 fil ; rendu : `drawcalls` (10^4 corps), `immediate` | ~8 min | **consigné**, non bloquant : débit ≥ 1 an/s et fps ≥ 60 sont des objectifs (écart = À TRANCHER pour l'owner) | `steps/ca83-load/` |
 | CA-84 | CPU actif du fil de rendu | portable (produit) ; `target\release` (`lab path`) | produit : mêmes passes que CA-80 ; `path` : 3 passes de 60 s + 10 s de chauffe, `immediate` | idem | produit : médiane ≤ **2,0 ms** ; `path` ≤ 1,2 × B (B = 0,369 ms depuis le 2026-11-20, campagne n° 3 ; T-E1 : 0,156 ms) sinon À TRANCHER (« hausse justifiée consignée ») | `steps/ca80-scene/`, `steps/ca85-lab-path/` |
 | CA-85 | passe planètes par décade | `target\release` (`lab path`) ; produit : consigné seulement | **verdict : `lab path`**, décades 10^8 à 10^25 m (contenu du prototype). Produit : décades 10^8 à 10^16 m (la manœuvre s'arrête à 10^5 au = 1,5·10^16 m, EF-09b), **INFO** | idem | `path` : médiane GPU `planets` ≤ 0,05 ms par décade (médiane des passes) ; décade non parcourue ou < 2 frames = FAIL. Produit : valeurs consignées (INFO), jamais un FAIL ni un ALERT | `steps/ca85-lab-path/` (verdict) ; `steps/ca80-scene/` (INFO) |
 | CA-76 | EF-31b (3), mesure officielle d'U4 | `pandora-world`, test `j12_…`, release | jeu complet, 3 dates × (0 et 100 événements) | ~2 min | partie ≤ 32 000 000 o ; chargement (médiane de 5) ≤ 2 s | `raw/u4-game/j12.log` |
@@ -162,8 +162,13 @@ version de Python, `CARGO_BUILD_JOBS`, charge CPU avant mesure, étapes jouées 
 3. **CA-85 produit** : tranché après la campagne n° 1. La spec 003 (§ 8.8, l. 291 ; § 5.1 point 2) définit CA-85 sur le `path` seul. Le
    contrôle produit mesurait en réalité 27 s de maintien sur Saturne (anneaux plein écran) à ~2,5·10^8 m d'altitude : non comparable.
    Il reste consigné (INFO, note renvoyant à la spec) ; le verdict de CA-85 ne dépend plus que de `ca85-lab-path`.
-4. **CA-83** : la scène de charge complète (300 massifs + 10^4 masses-tests, rendu et physique simultanés) n'a pas de point
-   d'entrée ; seules les deux moitiés sont mesurées, séparément.
+4. **CA-83** : depuis le lot 4c d'E1.2 la scène de charge complète (300 massifs + 10^4 masses-tests, rendu et physique simultanés) a un
+   point d'entrée, `pandora --load-scene` (`crates/app/src/load_scene.rs`, mode de mesure, non une fonction utilisateur). Commande :
+   `pandora.exe --load-scene --root <racine> --metrics <dossier>` ; l'étape `ca83-load` la joue sur le dossier portable et vérifie dans
+   `run.json` (`loadScene`) que 300 massifs et 10^4 masses-tests sont chargés puis publiés (FAIL sinon). Composition : la scène d'E1.1
+   (14 corps réels) + 286 corps de la ceinture + 10^4 masses-tests synthétiques (8 000 ceinture, 2 000 Kuiper), graine du prototype, UN
+   bloc N-corps sans lunes (le schéma P-B des masses-tests refuse > 64 corps massifs). Départ 1980-01-01 (pas de saut de date : il
+   reconstruirait le monde sans la scène). Les deux moitiés restent mesurées séparément, pour comparaison.
 5. **ENF-20** : aucune zone Tracy sur le fil de la physique ; si des frames > 25 ms existent, l'imputation est manuelle.
 
 ## 9. Répétition du 2026-11-18 (non officielle)

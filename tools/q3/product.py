@@ -120,8 +120,10 @@ def _per_pass(passes: list[PassResult], fmt) -> str:
     return ", ".join(fmt(p) for p in passes)
 
 
-def stability_checks(ca: str, passes: list[PassResult], expect_profiling: bool, expect_build: str = "release") -> list[Check]:
-    """Le build mesuré est celui qu'on croit, sur chaque passe : arbre propre, profilage, release, 1080p, jeu Full."""
+def stability_checks(ca: str, passes: list[PassResult], expect_profiling: bool, expect_build: str = "release",
+                     check_set: bool = True) -> list[Check]:
+    """Le build mesuré est celui qu'on croit, sur chaque passe : arbre propre, profilage, release, 1080p, jeu Full.
+    `check_set=False` : scène de charge (`--load-scene`), dont les masses-tests sont synthétiques, sans jeu `Full` ni `Sample`."""
     out: list[Check] = []
     for p in passes:
         tag = f"[{p.label}] "
@@ -129,7 +131,56 @@ def stability_checks(ca: str, passes: list[PassResult], expect_profiling: bool, 
         out.append(Check(ca, tag + "build", verdict(p.run["build"] == expect_build), p.run["build"], expect_build))
         out.append(Check(ca, tag + "résolution", verdict(list(p.run["resolution"]) == EXPECTED_RESOLUTION),
                          "x".join(map(str, p.run["resolution"])), "1920x1080", "ENF-01"))
-        out.append(replace(analysis.check_test_mass_set(p.run, ca, "ENF-01"), name=tag + "jeu de masses-tests"))
+        if check_set:
+            out.append(replace(analysis.check_test_mass_set(p.run, ca, "ENF-01"), name=tag + "jeu de masses-tests"))
+    return out
+
+
+# ENF-26 / CA-83 / CA-158 : scène de charge chargée par le crochet du produit (`pandora --load-scene`, crates/app/src/load_scene.rs)
+LOAD_MASSIVE, LOAD_TEST_MASSES = 300, 10_000     # exigences.md ENF-26
+LOAD_FPS_TARGET, LOAD_RATE_TARGET = 60.0, 1.0    # objectifs ENF-26 (non bloquants : consignés, écart à présenter à l'owner)
+LOAD_SCENE_ARG = "--load-scene"
+
+
+def load_scene_counts_check(ca: str, passes: list[PassResult]) -> Check:
+    """Le produit a CHARGÉ puis PUBLIÉ 300 corps massifs et 10^4 masses-tests (`loadScene` de run.json) : sans cette preuve, un fps
+    ou un débit mesuré sur une autre scène ne serait pas celui de la scène de charge. Absent ou différent = FAIL."""
+    want = {"massive": LOAD_MASSIVE, "testMasses": LOAD_TEST_MASSES, "publishedMassive": LOAD_MASSIVE, "publishedTestMasses": LOAD_TEST_MASSES}
+
+    def one(p: PassResult) -> tuple[bool, str]:
+        got = p.run.get("loadScene")
+        if not isinstance(got, dict):
+            return False, "loadScene absent de run.json"
+        ok = all(got.get(k) == v for k, v in want.items())
+        return ok, f"{got.get('massive')} massifs, {got.get('testMasses')} masses-tests (publiés : {got.get('publishedMassive')}, {got.get('publishedTestMasses')})"
+    rows = [one(p) for p in passes]
+    return Check(ca, "scène de charge chargée (corps massifs, masses-tests : chargés puis publiés)", verdict(bool(rows) and all(ok for ok, _ in rows)),
+                 "; ".join(text for _, text in rows) or "aucune passe", f"{LOAD_MASSIVE} massifs, {LOAD_TEST_MASSES} masses-tests", "ENF-26")
+
+
+def load_scene_checks(ca: str, passes: list[PassResult]) -> list[Check]:
+    """CA-83 / CA-158 : la scène de charge complète, rendu ET physique mesurés ensemble sur les mêmes images. Les objectifs (fps >= 60,
+    débit >= 1 an/s) sont consignés, jamais bloquants : un écart est un ALERT à présenter à l'owner."""
+    fps = [p.stats["fpsMedian"] for p in passes]
+    rate = [p.years_per_s for p in passes]
+    note = "scène de charge complète, un seul processus produit : rendu et physique simultanés"
+    out = [load_scene_counts_check(ca, passes)]
+    if not passes:
+        return out
+    out += [
+        Check(ca, "fps médian, scène de charge complète (médiane des passes)", INFO if median(fps) >= LOAD_FPS_TARGET else ALERT,
+              f"{median(fps):.1f}", f">= {LOAD_FPS_TARGET:g} (objectif ENF-26, non bloquant)", "ENF-26",
+              note + " ; " + _per_pass(passes, lambda p: f"{p.stats['fpsMedian']:.1f}")),
+        Check(ca, "débit physique, scène de charge complète (médiane des passes)", INFO if median(rate) >= LOAD_RATE_TARGET else ALERT,
+              f"{median(rate):.3f} an/s", f">= {LOAD_RATE_TARGET:g} an/s (objectif ENF-26, non bloquant)", "ENF-26",
+              note + " ; " + _per_pass(passes, lambda p: f"{p.years_per_s:.3f}") + " ; un clic manqué sur le cran 1 an/s donne ~0 ici"),
+        Check(ca, "p99 du temps de frame, scène de charge (consigné)", INFO, f"{median([p.stats['frameMsP99'] for p in passes]):.2f} ms", "consigné"),
+        Check(ca, "bornages d'horloge, scène de charge (consigné)", INFO,
+              _per_pass(passes, lambda p: f"{p.stats['clampCount']} / {p.stats['frames']} frames"), "consigné",
+              detail="un bornage = la physique n'a pas suivi l'horloge demandée : débit réel inférieur au cran"),
+    ]
+    out += [c for c in [jump_check(ca, passes)] if c is not None]
+    out += [c for c in [range_check(ca, passes)] if c is not None]
     return out
 
 
