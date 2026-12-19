@@ -46,6 +46,11 @@ pub struct AimModel {
     /// Formes aplaties des corps (indices `ShapeBody::Global` de l'état `start`) : le contact du projectile avec une planète
     /// est celui de son ellipsoïde (EF-04 (4), `TOL-78`), et le tir visé sur elle est posé à la surface de l'ellipsoïde.
     pub shapes: Vec<crate::ellipsoid::BodyShape>,
+    /// `delta_B` du système de la cible (`lunes-et-aplatissement.md` § 4.2, règles 4 et 8) : un point de GM `delta_B` au centroïde courant
+    /// `Somme mu_i r_i / Somme mu_i` des corps du système (indices de l'état start, planète d'abord ; poids : leur GM), qui attire le
+    /// projectile seul (loi du produit : `delta_B` agit sur les masses-tests, jamais sur les membres, que l'intégrateur massif du bac à
+    /// sable laisse à `mu_S`). Vide : bit à bit comme avant.
+    pub projectile_residuals: Vec<crate::testmass::ResidualPoint>,
 }
 
 /// Écart de départ relatif : le projectile part à `(1 + AIM_CLEARANCE)(R_T + R_p) n̂` (modele-dynamique.md § Point de
@@ -325,6 +330,14 @@ fn propagator_over(
     if let Some(zonal) = &model.zonal {
         zonal.validate_for(start.bodies.len())?;
     }
+    for point in &model.projectile_residuals {
+        if point.bodies.is_empty() || point.bodies.iter().any(|&b| b >= start.bodies.len()) {
+            return Err(SimError::Invalid(
+                "résidu de GM du projectile : corps hors de l'état de départ".into(),
+            ));
+        }
+    }
+    config.residual_points = model.projectile_residuals.clone();
     config.zonal = model.zonal.clone();
     config.shapes = model.shapes.clone();
     let mut propagator = TestMassPropagator::new(set, config)?;

@@ -245,3 +245,18 @@ Les autres lignes de sortie (TOL-40 de production : 2 811 propagations au-delà 
 3. Obéron : écart C7 stable depuis B0 (5,84 / 59,09 -> 5,83 / 59,09 -> 5,83 / 59,08) ; l'hypothèse du pôle ou de Puck reste à vérifier.
 4. Contacts U1 à U3 du 2026-03-03 : 15 à 17 s plus tôt que NASA, maximum à 2 s et U4 à 2 s : ΔT, règle de Danjon (ombre 0,0007 degré plus petite) ou ellipsoïde au lieu de la sphère ?
 5. Pas de 2 min avec Hermite au lieu du pas de 1 min de `validation.md` : acceptable (erreur <= 0,011 m) ?
+
+## 8. Rejeu après le correctif « option A » (2026-12-19)
+
+Cause du FAIL de CA-102 établie (astrophysicist, ablation physics-dev) : le point B de Saturne dans le global portait `μ_S`,
+122,48 km³ s⁻² sous le GM système de DE440 (Japet non simulé). Correctif : `GM_B^glob = GM_k`, résidu `δ_B` à part
+(`docs/physics/lunes-et-aplatissement.md` § 4.2, ADR-0029 am. 7). Sorties : `cell-*-optA.txt`.
+
+| CA | Verdict | Preuve |
+|---|---|---|
+| CA-102 | **PASS** | Soleil + 10 ans : 3,037 → **0,390 km** (1976-01-01), 2,80 → 0,31 (1976-07-01), 1,99 → 0,73 (2026-01-01), seuil 3 km ; + 100 ans 28,9 → 10,4 (seuil 100). Aucune ligne ne franchit un seuil qu'elle ne franchissait déjà ; les lignes en hausse (Mars + 100 ans 21,8 km, barycentre de Jupiter + 10 ans 10,7 km, Pallas 2,19 km…) reproduisent la Q4 d'E1.1 à 0,27 m près sur 180 lignes (contrôle astrophysicist) |
+| CA-103 | inchangé (PASS, Obéron C7) | lignes `TOL-63` des lunes identiques à 1e-4 près |
+
+Les cellules 2026 et 2076 ont été rejouées après les correctifs suivants (`7a89b88` et au-delà) et sont identiques ligne
+à ligne ; les deux cellules 1976 ne l'ont pas été (positions des 26 corps massifs prouvées inchangées par
+`the_old_mars_rule_reproduces_every_massive_object_from_before_the_correction`).

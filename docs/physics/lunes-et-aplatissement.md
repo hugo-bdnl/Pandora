@@ -1,6 +1,6 @@
 # Lunes, sous-systèmes et aplatissement (E1.2)
 
-_Version : 2026-11-23 ; seconde passe le même jour (D112 : Miranda, 12ᵉ lune ; D113 : J2 terrestre sur les masses-tests ; J4 d'Uranus et de Neptune accepté par l'orchestrateur ; temps de lumière calculé dans la vue de publication, lot 1e) ; 2026-11-24 (D118 : plafond de pas intérieur `dt_in` sous `R_PB`, § 5.1, après le rejeu de `TOL-53` au banc B0 ; oracles de pas à plat, § 3.2 ; seconde passe : raccord C² entre `R_PB` et 1,25 `R_PB`, `dt_in` sur la distance minimale du sous-pas, limiteur sur les systèmes retenus, § 5.1 ; piste (b) à mesurer, non retenue, § 5.3 ; troisième passe, D119 : raccord C² seul retenu, erreur de modèle mesurée et publiée, § 5.1 ; piste (b) mesurée, non retenue, § 5.3) ; 2026-11-25 (campagne officielle B0, commit `505303a` : pas mesurés § 3.2, coût § 5.1, colonne « Pandora B0 officiel » § 9, coût de Miranda § 12) ; 2026-11-25, revue CA-99 (Mercure et Vénus aplatis § 3.3 ; `a_f` figés au 2026-01-01 § 3.5 ; raccord C² du zonal des corps du global à `R_app` § 5.2 ; Charon rattaché à CA-134 § 6 ; sensibilité des contacts § 9) ; 2026-11-28, revue du lot 1b (réaction du zonal sur le GM intégré § 3.3 ; vitesse du pôle corrigée § 3.7 ; J2 terrestre du modèle Horizons des petits corps vérifié pour Apophis et confirmé empiriquement, rejeu de `TOL-38` à `TOL-40b` et `TOL-48`, § 5.2) ; 2026-12-02, revue du lot 1e (contrôle des déclencheurs à `t_e` pour tout système vivant, écart d'intrusion signalé, § 6) ; 2026-12-02, revue du lot 1f (motifs `planet-removed` et `last-moon-removed`, § 6 ; retrait d'une lune sans repli et `block_systems` corrigé, § 6.1 ; périmètre réel du contact sur l'ellipsoïde, § 10) ; 2026-12-02, passes 2 et 3 du lot 1f (forme à l'échelle du rayon et conservée, confirmation au départ, contacts internes et limiteur de rencontre du sous-système, Roche sur les membres, contact massif–massif sur l'ellipsoïde, mesures ; oracle indépendant de la chute de Titan, domaine des `ΔJ_n`, § 3.5 et § 10) ; passe 4 (couverture naturelle avant la coupe d'un contact en attente, § 10) ; 2026-12-09, lot 1h (ellipsoïde de Mercure, de la Terre et de Mars ; plancher de l'époque absolue et `TOL-78` (a′), § 10). Propriétaire : `astrophysicist`. Décisions : D99 à D113 ([decisions-owner.md](../00-cadrage/decisions-owner.md)),
+_Version : 2026-11-23 ; seconde passe le même jour (D112 : Miranda, 12ᵉ lune ; D113 : J2 terrestre sur les masses-tests ; J4 d'Uranus et de Neptune accepté par l'orchestrateur ; temps de lumière calculé dans la vue de publication, lot 1e) ; 2026-11-24 (D118 : plafond de pas intérieur `dt_in` sous `R_PB`, § 5.1, après le rejeu de `TOL-53` au banc B0 ; oracles de pas à plat, § 3.2 ; seconde passe : raccord C² entre `R_PB` et 1,25 `R_PB`, `dt_in` sur la distance minimale du sous-pas, limiteur sur les systèmes retenus, § 5.1 ; piste (b) à mesurer, non retenue, § 5.3 ; troisième passe, D119 : raccord C² seul retenu, erreur de modèle mesurée et publiée, § 5.1 ; piste (b) mesurée, non retenue, § 5.3) ; 2026-11-25 (campagne officielle B0, commit `505303a` : pas mesurés § 3.2, coût § 5.1, colonne « Pandora B0 officiel » § 9, coût de Miranda § 12) ; 2026-11-25, revue CA-99 (Mercure et Vénus aplatis § 3.3 ; `a_f` figés au 2026-01-01 § 3.5 ; raccord C² du zonal des corps du global à `R_app` § 5.2 ; Charon rattaché à CA-134 § 6 ; sensibilité des contacts § 9) ; 2026-11-28, revue du lot 1b (réaction du zonal sur le GM intégré § 3.3 ; vitesse du pôle corrigée § 3.7 ; J2 terrestre du modèle Horizons des petits corps vérifié pour Apophis et confirmé empiriquement, rejeu de `TOL-38` à `TOL-40b` et `TOL-48`, § 5.2) ; 2026-12-02, revue du lot 1e (contrôle des déclencheurs à `t_e` pour tout système vivant, écart d'intrusion signalé, § 6) ; 2026-12-02, revue du lot 1f (motifs `planet-removed` et `last-moon-removed`, § 6 ; retrait d'une lune sans repli et `block_systems` corrigé, § 6.1 ; périmètre réel du contact sur l'ellipsoïde, § 10) ; 2026-12-02, passes 2 et 3 du lot 1f (forme à l'échelle du rayon et conservée, confirmation au départ, contacts internes et limiteur de rencontre du sous-système, Roche sur les membres, contact massif–massif sur l'ellipsoïde, mesures ; oracle indépendant de la chute de Titan, domaine des `ΔJ_n`, § 3.5 et § 10) ; passe 4 (couverture naturelle avant la coupe d'un contact en attente, § 10) ; 2026-12-09, lot 1h (ellipsoïde de Mercure, de la Terre et de Mars ; plancher de l'époque absolue et `TOL-78` (a′), § 10) ; 2026-12-18, lot 4b (**§ 4.2 révisé** : le global porte le GM système de DE440, `GM_B^glob = GM_k`, résidu `δ_B` ; § 2, § 4.1, § 5.1, § 7, § 8 alignés ; cause du FAIL de `TOL-06`) ; 2026-12-19 (§ 4.2 : règle 8, références de test à un bloc ; résultat du banc 4b rejoué après le correctif) ; seconde passe le même jour, après `7a89b88` et `37db97f` (§ 4.2 : règle 8 étendue aux deux chemins du produit qui calculent à un bloc, dérivation des états de départ des masses-tests et bac à sable de visée, écarts bornés ; règle 4 précisée). Propriétaire : `astrophysicist`. Décisions : D99 à D113 ([decisions-owner.md](../00-cadrage/decisions-owner.md)),
 ADR-0029 (points laissés ouverts à l'astrophysicist, tranchés ici). Constantes : [constantes.md § Corps d'E1.2](constantes.md#corps-de12--planètes-au-corps-lunes-aplatissement).
 Tolérances : `TOL-60` à `TOL-79` de [tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12). Ombres et éclipses :
 [ombres-eclipses.md](ombres-eclipses.md). Protocoles : [validation.md § E1.2](validation.md#e12--lunes-et-sous-systèmes)._
@@ -47,7 +47,7 @@ Deux constats nouveaux, mesurés sur l'oracle le 2026-11-23, changent le modèle
 
 **Règle « repliée / abandonnée »** : une lune omise dont l'orbite est **intérieure** à celle du membre le plus proche de la planète
 est repliée dans la planète (somme des GM, état au barycentre de la planète et de ces lunes) ; une lune omise **extérieure** est
-abandonnée (ni GM ni état). Raison : vue d'un membre extérieur, une masse intérieure agit en premier ordre comme une masse au
+abandonnée (ni GM ni état dans le sous-système ; sa masse reste dans le GM du point B du global, résidu `δ_B` du § 4.2). Raison : vue d'un membre extérieur, une masse intérieure agit en premier ordre comme une masse au
 centre (et son quadripôle moyen est repris par le terme du § 3.5) ; une masse extérieure ajoutée au centre fausserait le moyen
 mouvement des membres (Japet dans Saturne : `δμ/μ = 3,2 × 10⁻⁶`, soit ~1 100 km par an sur Titan, estimation).
 
@@ -198,7 +198,8 @@ de la planète, des lunes membres et des lunes repliées, requêtes Horizons `CE
 
 1. Planète effective : `μ_P' = μ_P + Σ_f μ_f`, `w_P' = (μ_P w_P + Σ_f μ_f w_f) / μ_P'` (somme dans l'ordre des numéros NAIF).
 2. Centroïde : `μ_S = μ_P' + Σ_m μ_m`, `c = (μ_P' w_P' + Σ_m μ_m w_m) / μ_S`.
-3. `ρ_k = w_k − c` pour k ∈ {P', membres} (positions et vitesses). Global : B garde l'état DE441 (`TOL-31`) et reçoit **`GM_B = μ_S`**.
+3. `ρ_k = w_k − c` pour k ∈ {P', membres} (positions et vitesses). Global : B garde l'état DE441 (`TOL-31`) et reçoit
+   **`GM_B^glob = GM_k` de DE440** (§ 4.2, révisé le 2026-12-18 ; était `μ_S`) ; le sous-système garde `μ_S`.
 
 Conséquences :
 
@@ -219,15 +220,137 @@ Conséquences :
   qui devient une erreur de vitesse permanente pour un point de GM `GM4` : 3,28 km à + 1 an (construction fausse du lot 1a, corrigée
   au commit `4a006af` ; contre 1 km pour `TOL-01`). Écart résiduel de Mars au vrai centre de 499 : ce reflet (< 1 m), ignoré.
 
-### 4.2 GM du barycentre : invariant d'ADR-0029 tenu
+### 4.2 GM du barycentre dans le global : GM système de DE440 (révisé le 2026-12-18, lot 4b)
 
-`GM_B = μ_S` (somme des GM simulés) remplace le `GM_k` de DE440 dans le global. Écart (`μ_S − GM_DE440`) : Jupiter
-−2,26 km³ s⁻² (−1,8 × 10⁻⁸), Saturne −122,5 (−3,2 × 10⁻⁶, Japet, Hypérion, Phœbé abandonnés), Uranus +4,29 (+7,4 × 10⁻⁷),
-Neptune +4,54 (+6,6 × 10⁻⁷), Pluton −0,073 (−7,5 × 10⁻⁵). Effet sur le mouvement héliocentrique d'un système : `δμ/(μ☉ + μ_S)`
-≤ 9,2 × 10⁻¹⁰ (Saturne), soit quelques km à 10 ans et quelques dizaines à 100 ans (estimation), sous `TOL-02`. **Conséquence** :
-le global d'E1.2 n'est plus bit-identique au global d'E1.1 (GM des barycentres et J2 terrestre). Le GM de DE440 ne peut pas
-rester dans le sous-système : avec `μ_P = GM5 − Σ lunes`, le moyen mouvement d'Io serait faux de ~1,8 × 10⁻⁸, soit 100 à 200 km
-à 10 ans (estimation). Règle : **GM des planètes et des lunes = GM de l'éphéméride de satellites qui produit les vecteurs Horizons**.
+**Deux GM par système, deux rôles.**
+
+- **Sous-système** (dynamique interne des membres, inchangée) : `μ_S = μ_P' + Σ_m μ_m` (§ 4.1), GM de l'éphéméride de satellites
+  qui produit les vecteurs Horizons. Règle maintenue : **GM des planètes et des lunes = GM de l'éphéméride de satellites**. Le GM de
+  DE440 ne peut pas entrer dans le sous-système : avec `μ_P = GM5 − Σ lunes`, le moyen mouvement d'Io serait faux de ~1,8 × 10⁻⁸,
+  soit 100 à 200 km à 10 ans (estimation) ; une lune abandonnée extérieure ajoutée au centre fausserait le moyen mouvement des
+  membres (Japet dans Saturne, § 2).
+- **Global** (point B vu par les autres corps massifs et par les masses-tests au-delà de `R_PB`) : **`GM_B^glob = GM_k`, GM du
+  système `k` de DE440** (`header.440`, GROUP 1041, `GM4` à `GM9` ; valeur SI déjà dans `data/bodies/bodies.json`, entrée
+  `system_barycentre: true` du système, conversion de [constantes.md § GM](constantes.md#gm-dynamique--source-de440--astro)).
+  Résidu `δ_B = GM_B^glob − μ_S` : masse du système que le sous-système ne simule pas (lunes abandonnées, écart entre l'ajustement
+  de DE440 et celui de l'éphéméride de satellites). `δ_B` n'est **pas un corps** : c'est la part du GM du point B qui n'est portée
+  par aucun membre. Il peut être négatif (Uranus, Neptune) : aucune lune repliée de GM négatif n'est créée, le chargeur n'est pas
+  concerné.
+
+**Pourquoi (erreur de la version du 2026-11-23, mesurée au lot 4b).** La version précédente donnait au global `GM_B = μ_S` et
+estimait l'effet « quelques km à 10 ans, sous `TOL-02` ». L'estimation ne regardait que le mouvement héliocentrique du système ;
+elle omettait **le Soleil**. Les états initiaux étant ceux de DE441 (qui contiennent Japet), un point B trop léger de `−δ_B` déplace
+le centre de masse simulé : le Soleil et les planètes telluriques, qui le suivent, glissent ensemble de
+`(−δ_B/M) [r_B(t) − r_B(0) − v_B(0) t]` (`M` : somme des GM du global). Pour Saturne (`δ_B` = +122,48 km³ s⁻²,
+`δ_B/M` = 9,22 × 10⁻¹⁰) : 0,03 km à + 1 an, **2,72 à 2,75 km à + 10 ans, 28,7 à 28,8 km à + 100 ans** (calcul astrophysicist du
+2026-12-18 sur les états Saturne de `data/ephemeris/`, T0 1976-01-01, 1976-07-01, 2026-01-01), contre `TOL-06` = 3 km et `TOL-01` =
+10 km à + 10 ans. Mesuré au banc 4b : Soleil 3,037 km à + 10 ans depuis 1976-01-01 (FAIL de `TOL-06`), 28,9 km à + 100 ans ;
+Vénus, Terre, Mars dégradés du même vecteur. **Ablation (physics-dev, 2026-12-18)** : avec `GM6` de DE440 dans le global, Soleil
+0,356 km à + 10 ans depuis 1976 (3,035 avant), Vénus 0,47, Terre 0,58, Mars 0,80 ; 0,0217 km à + 1 an (E1.1 : 0,0230). Mettre
+aussi Jupiter et Pluton au GM de DE440 ne change presque rien. Autres systèmes : `|δ_B|/M ≤ 3,4 × 10⁻¹¹`, effet sur le Soleil
+≤ 0,07 km à + 10 ans (calcul).
+
+**Règle (à implémenter dans `tools/data/moonbodies.py` et les données).** Pour chaque système `k` non dissous :
+
+1. Entrées : `GM_k` de DE440 (valeur SI de `data/bodies/bodies.json`, source `header.440`) ; `μ_S` (§ 4.1, GM de l'éphéméride de
+   satellites, inchangé).
+2. Global : `GM_B^glob = GM_k`, copie f64 bit à bit (comme `TOL-31` pour l'état) ; `δ_B = GM_k − μ_S` (une soustraction f64),
+   stocké pour information et pour le contrôle `TOL-60` (c). **Même règle pour tous les systèmes**, y compris quand `μ_S > GM_k`
+   (Uranus, Neptune) : les barycentres DE441 qui servent d'état initial et de référence (`TOL-01` à `TOL-06`) ont été intégrés avec
+   les `GM_k` de DE440 ; le global doit porter ces mêmes masses. L'écart de signe opposé (+7 × 10⁻⁷) vient de l'ajustement
+   des éphémérides de satellites ; son effet sur le Soleil est ≤ 0,03 km à + 10 ans dans les deux choix (calcul) : l'uniformité
+   l'emporte.
+3. Sous-système : inchangé (`μ_S`, `μ_P'`, `μ_m`, `ρ_k`, `TOL-60` (b)) ; les membres ne voient pas `δ_B`.
+4. Masses-tests (§ 5.1) : `a_B` utilise `GM_B^glob` ; `a_membres` inclut un point de GM `δ_B` placé en `r_B`. La différence
+   `a_membres + a^Z_P − a_B` est donc la même qu'avant (`δ_B` s'annule), le raccord reste continu et `TOL-72` ne change pas.
+   **Loi du produit** : `δ_B` agit sur les masses-tests (et les projectiles, qui en sont), jamais sur les membres ni sur la
+   planète. Un calcul qui ne représente pas le point B (règle 8) doit s'en approcher et borner son écart.
+5. Dissolution (§ 7) : `δ_B` est **abandonné** (le global perd `δ_B` ; aucune masse ajoutée à la planète, pour garder aux anciens
+   membres la même loi de force). `Σ GM` du global baisse de `δ_B` (Saturne : 122,48 km³ s⁻²) et la vitesse du centre de masse
+   change de `δ_B v_B / M` (Saturne : ~9 × 10⁻⁶ m s⁻¹) : un journal avec événement n'est pas comparé à Horizons
+   ([validation.md](validation.md), « La comparaison à Horizons ne s'applique qu'à un journal sans événement »).
+6. Événement sur un membre ou la planète (§ 6.1) : `μ_S'` suit la règle du § 6.1 ; `δ_B` est **constant** (fixé par les
+   données) et `GM_B^glob = μ_S' + δ_B`.
+7. Mars : `μ_S = GM4` (planète effective = barycentre `4`), `δ_B = 0`. Terre et Lune : corps du global de DE440, pas de
+   sous-système, aucun changement.
+8. **Calculs à un bloc** (ajoutée le 2026-12-19 pour les références de test, étendue le même jour aux deux chemins du produit
+   livrés par `7a89b88` et `37db97f`). Trois calculs intègrent planète et lunes comme corps d'un seul bloc, sans point B. Aucun
+   ne peut placer `δ_B` en `r_B` sans un corps de plus ; chacun l'approche comme suit. Après une dissolution, `δ_B` est abandonné
+   (règle 5) : un calcul à un bloc démarré après la dissolution ne le porte pas.
+
+   **Grandeurs** (`data/ephemeris-subsystems/1976.json`, 366 états, calcul `tools/physics-lab/e12_4b_deltab_dipole.py`) :
+   `|ρ_P|` max = 2,20 × 10⁵ m (Jupiter), 2,97 × 10⁵ m (Saturne), 4,4 × 10⁴ (Uranus), 7,4 × 10⁴ (Neptune), **2,13 × 10⁶ m
+   (Pluton)** ; `|v_P|` max = 2,32 / 1,36 / 0,40 / 0,92 / **24,3 m s⁻¹**. Écart d'un point `δ_B` en `r_P` au lieu de `r_B`, à la
+   distance `d ≫ |ρ_P|` de B : `|Δa| ≤ 2 |δ_B| |ρ_P| / d³` (dipôle ; le facteur 2 est l'incidence radiale, il manquait à la
+   première rédaction de cette règle).
+
+   (a) **Références de test** (q8 de `crates/world/tests/p5a_test_mass_events.rs`) : `δ_B` **ajouté au GM de la planète** de
+   chaque système non dissous, faute de quoi la référence diffère du monde par la masse `δ_B` (mesuré sur q8 sans cette
+   correction : 1,01 m à + 70 j sur une masse-test). Ce n'est pas une erreur du monde : la référence n'est pas le même modèle.
+   Écart restant pour une masse-test à `d` ≥ 1 au de Saturne : dipôle ≤ 2,2 × 10⁻¹⁷ m s⁻², ≤ 0,4 mm à + 70 j (`½ a t²`) ;
+   dérive du centroïde (ci-dessous) ≤ 4 mm à + 70 j (calcul).
+
+   (b) **Dérivation des états de départ des masses-tests** (`crates/world/src/region/testmass_start.rs`, chemin du produit :
+   le massif à un bloc ne sert que de champ aux masses-tests) : même règle que (a). Deux écarts, propres à ce chemin, sont
+   acceptés : 1) les lunes y sentent `δ_B` (le produit ne le fait pas) ; leur phase dérive (Titan : `Δn/n` ≈ `2 δ_B/μ_S` =
+   6,5 × 10⁻⁶ depuis un état fixé, ~1 100 km par an, calcul), mais une masse-test lointaine ne voit cette dérive que par la
+   lune elle-même, `≤ μ_m v_d t³ / (3 d³)` ≈ 1 m à 1 au sur un an sans tenir compte de la rotation de l'erreur à la période de
+   la lune, qui la ramène sous le millimètre ; 2) le centroïde du bloc (planète alourdie de `δ_B`) n'est plus `r_B` : écart
+   initial `δ_B |ρ_P| / GM_k` ≈ 1 m et dérive uniforme `δ_B |v_P| / GM_k` = 4,4 × 10⁻⁶ m s⁻¹ (Saturne, 138 m par an ; Pluton
+   1,8 × 10⁻³ m s⁻¹, 57 km par an ; autres ≤ 20 m par an). Effet sur une masse-test : `≤ GM_k Δv_c t³ / (3 d³)`, soit à 1 an
+   0,52 m (Saturne), 0,016 m (Jupiter), ≤ 0,013 m (autres) à `d` = 1 au, et 8 mm, 0,3 mm à `d` = 4 au ; dipôle ≤ 1,1 cm (Saturne,
+   1 au, 1 an). Sans `δ_B` du tout, le monopôle manquant `δ_B/d²` donne ~170 m par an à 4 au de Saturne : la correction est
+   nettement meilleure que l'omission. Domaine : masses-tests à `d` ≥ 1 au des barycentres des géantes pendant la dérivation ;
+   plus près (comète capturée, rencontre avec Jupiter), écart **non borné ici**.
+
+   (c) **Bac à sable de visée** (`crates/world/src/world_aim.rs`, `crates/sim/src/aim.rs`, `AimModel::projectile_extra_gm`).
+   Systèmes vivants autres que celui de la cible : `δ_B` ajouté au GM de la planète, comme (b) ; le projectile en est loin
+   (vol vers un autre système) : dipôle et dérive du centroïde sous le millimètre (même calcul que (b)). **Système de la
+   cible** : `δ_B` n'agit **que sur le projectile**, comme un supplément du GM de la planète, donc placé en `r_P` et non en
+   `r_B` ; les lunes du bac à sable gardent `μ_P'` (porté par la planète du bac à sable, `δ_B` décalerait leur moyen mouvement :
+   Titan à 23,6 s de `TOL-24`, mesuré par physics-dev). Écart au produit : le dipôle, qui agit ici près du système. Borne
+   instantanée à la distance de la lune cible : 4,0 × 10⁻¹¹ m s⁻² (Titan), 1,5 × 10⁻¹¹ (Triton), **4,1 × 10⁻⁸ (Charon)** ; à la
+   surface de la planète (valeur exacte, incidence la plus défavorable) : 3,7 × 10⁻⁷ m s⁻² (Saturne, 3 × 10⁻⁸ de `μ_S/R²`),
+   4,5 × 10⁻⁵ (Pluton). Effet intégré (équation variationnelle sur un an, modèle plan planète + lune dominante circulaire,
+   orbites de projectile de 0,6 à 3 fois le rayon orbital de la lune, `e` = 0 et 0,3, sans rencontre à moins de 0,1 rayon
+   orbital) : écart de position **≤ 4,2 km** pour Saturne (1,06 s à 1,5 `v_lib` de Titan), ≤ 0,23 km pour Neptune (0,10 s) ;
+   les orbites qui frôlent la lune donnent les plus grandes valeurs (amplification par les rencontres). Mesuré au pire cas du
+   domaine sur Titan (`TOL-24`, `ca107_titan_worst_case_of_the_domain`) : résidu au-delà de `Δt₀` ≤ 0,107 s ; `Δt₀` + borne
+   = 2,55 s < 10 s. Accepté pour Jupiter, Saturne, Uranus et Neptune. **Pluton–Charon n'est pas couvert** : le binaire rend
+   les orbites de projectile chaotiques, la linéarisation n'a pas de sens (écart de 4 × 10⁹ m dans le même calcul) et le
+   dipôle à la distance de Charon vaut 1,6 × 10⁻⁵ du champ `μ_S/d²`, contre 1,6 × 10⁻⁹ pour Saturne à celle de Titan ; aucun tir visé sur Charon ou Pluton n'est
+   mesuré. Un vrai point `δ_B` au centroïde `Σ μ_i r_i / μ_S` des corps du système dans le bac à sable supprimerait cet écart.
+   Hors de ces trois cas, ajouter `δ_B` à la planète n'est **pas** la loi du produit.
+
+**Résultat (banc 4b rejoué le 2026-12-18 / 19 après le correctif `bdfc2fb`, `measurements/4b/cell-*-optA.txt` ; relu par
+l'astrophysicist le 2026-12-19).** Soleil à + 10 ans : 3,037 → **0,390 km** (T0 1976-01-01), 2,796 → 0,314 (1976-07-01),
+1,990 → 0,731 (2026-01-01) ; à + 100 ans : 28,91 → 10,39 et 27,18 → 11,25 km. **Contrôle décisif** : hors Terre et Lune, le
+global d'E1.2 retrouve celui d'E1.1. Sur les 180 lignes communes (Soleil, Mercure, Vénus, Mars, Cérès, Pallas, Vesta et les 5
+barycentres ; 4 T0, + 1, + 10, + 100 ans), l'écart à la Q4 d'E1.1 (`measurements/4a/q4-ignored-sim.log`, 14 corps, GM de DE440)
+est d'au plus **0,27 m** (Mercure, 1976-07-01, + 100 ans : 17,7363 contre 17,7366 km). En relatif, il ne dépasse pas 10⁻⁴, sauf
+sur une valeur de 2 m (Saturne, 2076, + 1 an). Seules la Terre (J2 terrestre) et la Lune s'en écartent, et ce sont les deux
+différences voulues. Les « dégradations » sous seuil (Mars à + 100 ans 20,07 → 21,79 km ; Mercure à + 10 ans 1,33 → 1,97 km ;
+barycentre d'Uranus à + 10 ans 1,32 → 2,97 km ; barycentre de Jupiter à + 10 ans 6,59 → 10,66 km ; Pallas à + 10 ans 1,03 →
+2,19 km) sont exactement les valeurs d'E1.1 (21,79 ; 1,988 ; 2,972 ; 10,660 ; 2,187). L'erreur du point B trop léger, un vecteur
+de mode commun (voir plus haut), s'ajoutait à l'erreur propre de chaque corps et la compensait par endroits. Ce que montrent ces
+lignes, c'est l'erreur propre du modèle d'E1.1. Elles ne signalent aucun défaut du correctif.
+
+**Valeurs attendues** (km³ s⁻² ; `GM_k` lu dans `data/bodies/bodies.json`, `μ_S` = `system_gm_m3_per_s2` de
+`data/ephemeris-subsystems/1976.json`, relus le 2026-12-18 ; `δ_B` calculé) :
+
+| Système | `GM_B^glob` = `GM_k` DE440 | `μ_S` (éphéméride de satellites) | `δ_B` | `δ_B / GM_k` | Contenu de `δ_B` |
+|---|---|---|---|---|---|
+| Mars (4) | 42 828,37581575612 | 42 828,37581575612 (`GM4`) | 0 | 0 | — |
+| Jupiter (5) | 126 712 764,1000000 | 126 712 761,8414429 (JUP365) | +2,258557 | +1,78 × 10⁻⁸ | JUP365 contre DE440 (aucune abandonnée dans JUP365) |
+| Saturne (6) | 37 940 584,84180001 | 37 940 462,35714089 (SAT441) | **+122,484659** | +3,23 × 10⁻⁶ | Hypérion 0,3704914 + Japet 120,5151060 + Phœbé 0,5547860 = 121,4403834 (SAT441, [constantes.md](constantes.md#gm-des-planètes-au-corps-et-des-lunes)) ; reste +1,0442757 (SAT441 contre DE440) |
+| Uranus (7) | 5 794 556,4 | 5 794 560,687594262 (URA182) | −4,287594 | −7,40 × 10⁻⁷ | URA182 contre DE440 |
+| Neptune (8) | 6 836 527,100580402 | 6 836 531,640925203 (NEP098) | −4,540345 | −6,64 × 10⁻⁷ | NEP098 contre DE440 |
+| Pluton (9) | 975,5000000000002 | 975,4272614547626 (PLU060) | +0,0727385 | +7,46 × 10⁻⁵ | Nix, Hydra, Kerberos, Styx 0,0036050 (PLU060) ; reste +0,0691336 |
+
+Les incertitudes des `GM_k` de DE440 restent **NON VÉRIFIÉES** (table d'incertitudes de [DE440] non relue). **Conséquence
+d'ADR-0029** : l'invariant « le global voit un point de GM égal à la somme des GM du système » se lit désormais « GM du système
+physique (DE440) » ; le sous-système garde son barycentre à l'origine avec `μ_S`. Le global d'E1.2 n'est toujours pas
+bit-identique à celui d'E1.1 (J2 terrestre), mais ses GM de barycentre redeviennent ceux d'E1.1.
 
 ### 4.3 Uranus : J2 tranché (R28)
 
@@ -272,8 +395,8 @@ $$\mathbf a = \mathbf a_{\rm glob,\,sans\ B} + \mathbf a_B + w(d)\,\big(\mathbf 
 s = \frac{d - R_{PB}}{0{,}25\,R_{PB}},\quad
 w = \begin{cases}1 & s \le 0\\ 1 - s^3(10 - 15s + 6s^2) & 0 < s < 1\\ 0 & s \ge 1\end{cases}$$
 
-- `a_B` : attraction du point barycentre (GM `μ_S`) ; `a_membres` : somme des attractions des membres (planète effective
-  `μ_P'` et lunes, anneau du sous-système) ; `a^Z_P` : zonal J2, J4 de la planète (§ 3.3, `μ_P` seul, pôle de début de sous-pas
+- `a_B` : attraction du point barycentre (GM `GM_B^glob` = `μ_S + δ_B`, § 4.2) ; `a_membres` : somme des attractions des membres
+  (planète effective `μ_P'` et lunes, anneau du sous-système) et du point résiduel `δ_B` en `r_B` (§ 4.2, règle 4) ; `a^Z_P` : zonal J2, J4 de la planète (§ 3.3, `μ_P` seul, pôle de début de sous-pas
   comme aujourd'hui) ; `a_glob, sans B` : les autres corps du global ; 1PN solaire ensuite, inchangé.
 - **`w` est calculé à chaque nœud**, avec `d = |x_n − r_B(t_n)|` (position du nœud, barycentre au même instant). Membres et zonal
   ne sont évalués qu'aux nœuds où `w > 0`. Aucun état par masse-test, aucun choix par sous-pas : déterministe et indépendant du
@@ -624,7 +747,8 @@ Coupe dure du global et du système à `t_e` (ADR-0029 § 4), puis, pour le syst
 - Instant `t_d` = fin du pas du sous-système qui déclenche (ou `t_e`). Coupe dure du global à `t_d` (ADR-0029 § 4).
 - États absolus `r_k = r_B(t_d) + ρ_k(t_d)`, `v_k = v_B + ρ̇_k` en f64 (une addition, arrondi ≤ ½ ulp par composante :
   `TOL-69`). Le corps B est remplacé par la planète (même indice, `μ_P'`), lunes en fin d'état dans l'ordre `(système, membre)`.
-  `Σ GM` inchangé (exact par construction : `μ_S` était la somme).
+  `Σ GM` du global diminue exactement de `δ_B` (le résidu du § 4.2, règle 5, est abandonné ; la somme des GM des corps issus du
+  système vaut `μ_S`, exact par construction).
 - Forces dans le global après dissolution : la planète devient un corps aplati du global (zonal à `R_app`, J_n équivalents des
   repliées conservés pour ses anciens membres seulement), figure des Galiléennes et 1PN planète–lune conservés sur les couples
   planète–lune. **Même loi de force qu'avant la bascule**, aux termes de marée près (qui deviennent les forces mutuelles exactes).
@@ -639,7 +763,7 @@ Coupe dure du global et du système à `t_e` (ADR-0029 § 4), puis, pour le syst
 
 Règle 2 d'ADR-0013 précisée (ADR-0029 § 1) : le primaire d'un membre est sa planète.
 
-- Barycentre B : conique autour du Soleil (règles P7 : `μ☉ + μ_S`, primaire en mouvement rectiligne uniforme à la vitesse du
+- Barycentre B : conique autour du Soleil (règles P7 : `μ☉ + GM_B^glob`, § 4.2, primaire en mouvement rectiligne uniforme à la vitesse du
   barycentre de région).
 - Chaque lune m : conique **planétocentrique** de GM `μ_P' + μ_m`, éléments tirés de `ρ_m − ρ_P` à l'instant du passage.
 - Planète : `ρ_P(t) = −Σ_m (μ_m/μ_S) d_m(t)`, `d_m = ρ_m − ρ_P` (vecteurs coniques) ; lune `ρ_m = ρ_P + d_m`. Le barycentre reste en

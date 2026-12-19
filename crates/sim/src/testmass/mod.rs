@@ -31,7 +31,9 @@ pub use contact::{ParticleContact, TestMassContact, TestMassProps};
 pub use dt_max::{is_test_mass_dt_max_s, test_mass_dt_max_s};
 pub use particle::{ParticleState, ShardStats};
 pub use pb::{MemberOrbit, PbConfig, PbSystem, quadrupole_acceleration_delta, quadrupole_moments};
-pub use propagator::{TestMassConfig, TestMassField, TestMassPropagator, TestMassSet};
+pub use propagator::{
+    ResidualPoint, TestMassConfig, TestMassField, TestMassPropagator, TestMassSet,
+};
 pub use propagator_snapshot::TestMassSnapshot;
 pub use read_view::{ParticleTail, TestMassReadView};
 pub use ring::PolynomialRing;

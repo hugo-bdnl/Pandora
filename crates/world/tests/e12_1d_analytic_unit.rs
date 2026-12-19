@@ -138,6 +138,7 @@ fn region_of(s: &Scene) -> AnalyticRegion {
         &[AnalyticGroup {
             planet: 1,
             moons: vec![2, 3, 4],
+            residual_gm_m3_per_s2: 0.0,
         }],
     )
     .expect("région analytique")
@@ -276,6 +277,7 @@ fn a_two_body_system_is_exact() {
         &[AnalyticGroup {
             planet: 1,
             moons: vec![2],
+            residual_gm_m3_per_s2: 0.0,
         }],
     )
     .expect("région");
@@ -306,6 +308,7 @@ fn an_unbound_moon_is_refused_and_a_moon_of_its_planet_is_not_the_suns() {
         &[AnalyticGroup {
             planet: 1,
             moons: vec![2, 3, 4],
+            residual_gm_m3_per_s2: 0.0,
         }],
     );
     assert!(grouped.is_ok());
@@ -321,6 +324,7 @@ fn an_unbound_moon_is_refused_and_a_moon_of_its_planet_is_not_the_suns() {
         &[AnalyticGroup {
             planet: 1,
             moons: vec![2, 3, 4],
+            residual_gm_m3_per_s2: 0.0,
         }],
     );
     assert!(refused.is_err(), "orbite non liée acceptée");
@@ -378,4 +382,73 @@ fn a_change_re_anchors_keeping_the_absolute_states() {
         .expect("état");
     let read = region.state(2, t).expect("état");
     assert!(norm(sub(read.position_m, moved.position_m)) <= 1.0e-3 + slack(norm(moved.position_m)));
+}
+
+/// Lot 4b (`lunes-et-aplatissement.md` § 8) : la conique du barycentre porte `GM_primaire + mu_S + delta_B` ; celles des lunes ne
+/// changent pas. Le barycentre part de son état et suit la conique de ce GM, pas celle de `GM_primaire + mu_S`.
+#[test]
+fn the_barycentre_conic_carries_the_residual_and_the_moons_do_not() {
+    let s = scene();
+    let delta = 2.258_557e9; // Jupiter, m^3/s^2
+    let with = AnalyticRegion::with_groups(
+        T0,
+        0,
+        s.gm.clone(),
+        s.states.clone(),
+        &[AnalyticGroup {
+            planet: 1,
+            moons: vec![2, 3, 4],
+            residual_gm_m3_per_s2: delta,
+        }],
+    )
+    .expect("région avec résidu");
+    let without = region_of(&s);
+    let mu_s = GM_PLANET + GM_MOONS.iter().sum::<f64>();
+    // Le primaire (mouvement rectiligne) est le même des deux côtés : seule la différence des deux coniques du barycentre est
+    // comparée, à celle des deux coniques de Kepler de GM `GM_primaire + mu_S + delta_B` et `GM_primaire + mu_S`.
+    let b0 = without.barycentre_state(0, T0).expect("barycentre");
+    // Vitesse du primaire de la région : celle du centre de masse `Somme GM v / Somme GM` (documentée de `with_masses`).
+    let total: f64 = s.gm.iter().sum();
+    let primary_v: [f64; 3] = std::array::from_fn(|c| {
+        s.gm.iter()
+            .zip(&s.states)
+            .map(|(g, st)| g * st.velocity_m_per_s[c])
+            .sum::<f64>()
+            / total
+    });
+    let rel0 = (b0.position_m, sub(b0.velocity_m_per_s, primary_v));
+    let t = T0 + 4.0e8;
+    let kepler = |mu: f64| {
+        let el = elements_from_state(rel0.0, rel0.1, mu, T0).expect("éléments");
+        state_from_elements(&el, t).expect("état").0
+    };
+    let shift = sub(
+        with.barycentre_state(0, t).expect("barycentre").position_m,
+        without
+            .barycentre_state(0, t)
+            .expect("barycentre")
+            .position_m,
+    );
+    let want = sub(kepler(GM_SUN + mu_s + delta), kepler(GM_SUN + mu_s));
+    assert!(
+        norm(want) > 1.0,
+        "le résidu doit changer la conique : {:e} m",
+        norm(want)
+    );
+    assert!(
+        norm(sub(shift, want)) < 1.0e-2 * norm(want),
+        "décalage {:e} m contre {:e} m",
+        norm(shift),
+        norm(want)
+    );
+    // Les lunes : même position relative à la planète avec ou sans résidu.
+    for k in 2..5 {
+        let rel = |r: &AnalyticRegion| {
+            sub(
+                r.state(k, t).expect("lune").position_m,
+                r.state(1, t).expect("planète").position_m,
+            )
+        };
+        assert!(norm(sub(rel(&with), rel(&without))) < 1.0e-3, "lune {k}");
+    }
 }

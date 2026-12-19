@@ -236,10 +236,14 @@ fn check_pole_in(scene: &Scene, target: ObjectId, radii_m: (f64, f64), name: &st
         "{name} TOL-78 (a') : contact à {} m de l'ellipsoïde, borne {TOL_78_A_PRIME_M} m",
         s.gap_m
     );
+    // `gap_m` est la distance signée du CENTRE du projectile à l'ellipsoïde : au contact elle vaut `R_p`, pas 0. La profondeur de
+    // pénétration est donc `gap_m - R_p` (le même écart que TOL-78 (a') ci-dessus), à comparer à la borne de la tolérance de
+    // franchissement : l'ancien test, `gap_m.abs() <= borne`, comparait une distance de centre à une profondeur.
     assert!(
-        s.gap_m.abs() <= s.depth_bound_m,
-        "{name} : contact à {} m de l'ellipsoïde, borne {} m (|implicite - 1| = {:e})",
+        (s.gap_m - PROJECTILE_RADIUS_M).abs() <= s.depth_bound_m,
+        "{name} : contact à {} m du centre, profondeur {} m, borne {} m (|implicite - 1| = {:e})",
         s.gap_m,
+        s.gap_m - PROJECTILE_RADIUS_M,
         s.depth_bound_m,
         s.implicit
     );
@@ -263,10 +267,14 @@ fn check_equator(target: ObjectId, radii_m: (f64, f64), name: &str) {
         "{name} TOL-78 (a') : contact à {} m de l'ellipsoïde, borne {TOL_78_A_PRIME_M} m",
         s.gap_m
     );
+    // `gap_m` est la distance signée du CENTRE du projectile à l'ellipsoïde : au contact elle vaut `R_p`, pas 0. La profondeur de
+    // pénétration est donc `gap_m - R_p` (le même écart que TOL-78 (a') ci-dessus), à comparer à la borne de la tolérance de
+    // franchissement : l'ancien test, `gap_m.abs() <= borne`, comparait une distance de centre à une profondeur.
     assert!(
-        s.gap_m.abs() <= s.depth_bound_m,
-        "{name} : contact à {} m de l'ellipsoïde, borne {} m (|implicite - 1| = {:e})",
+        (s.gap_m - PROJECTILE_RADIUS_M).abs() <= s.depth_bound_m,
+        "{name} : contact à {} m du centre, profondeur {} m, borne {} m (|implicite - 1| = {:e})",
         s.gap_m,
+        s.gap_m - PROJECTILE_RADIUS_M,
         s.depth_bound_m,
         s.implicit
     );

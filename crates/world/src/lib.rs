@@ -45,6 +45,8 @@ pub use solar_build::{
 pub use time::{SimClock, TimeError, UtcDateTime, tdb_s_to_utc, utc_to_tdb_s};
 pub use world::Origin;
 pub use world::{AdvanceReport, World, WorldConfig};
+#[doc(hidden)]
+pub use world_advance::contact_nudges;
 pub use world_contacts::SIMULATION_SEQ_BASE;
 pub use world_events::EventsView;
 pub use world_massive::{ChangedBody, massive_warnings, warning};

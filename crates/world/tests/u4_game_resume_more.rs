@@ -246,6 +246,12 @@ fn assert_resumes(env: &Env, live: &mut World, years_after: f64, label: &str) ->
     file
 }
 
+/// Composante radiale sortante de la roche, m/s. Tangentielle pure, la roche est à l'apocentre d'une orbite qui coupe la Terre : `r.v`
+/// vaut alors 0 à l'arrondi près (4e-8 m/s d'écart entre la lecture dense de la Terre et son état coupé), et R-3 (contact prévu si
+/// `r.v < 0` et périastre <= R_P + R_S) supprime l'entrée de Roche ou non selon le signe de ce bruit. Mesuré : `r.v = -0,64 m^2/s`
+/// avec le GM de B de DE440, entrée supprimée. 1 m/s donne `r.v` = +1,5e7 m^2/s, sans rapport avec le bruit.
+const RADIAL_OUT_M_PER_S: f64 = 1.0;
+
 fn rock_payload(w: &World, around: ObjectId, t_e: f64, distance_m: f64) -> serde_json::Value {
     let radius_m = 1.0e3_f64;
     let mass_kg = 4.0 / 3.0 * std::f64::consts::PI * radius_m * radius_m * radius_m * 3000.0;
@@ -255,7 +261,7 @@ fn rock_payload(w: &World, around: ObjectId, t_e: f64, distance_m: f64) -> serde
         "mass_kg": mass_kg, "radius_m": radius_m,
         "trajectory": { "frame": "barycentric", "state": {
             "position_m": [s.position_m[0] + distance_m, s.position_m[1], s.position_m[2]],
-            "velocity_m_per_s": [s.velocity_m_per_s[0], s.velocity_m_per_s[1] + 3000.0, s.velocity_m_per_s[2]] } },
+            "velocity_m_per_s": [s.velocity_m_per_s[0] + RADIAL_OUT_M_PER_S, s.velocity_m_per_s[1] + 3000.0, s.velocity_m_per_s[2]] } },
     })
 }
 

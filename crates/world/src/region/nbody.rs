@@ -125,7 +125,7 @@ pub fn default_step_params(grid_origin_tdb_s: f64, epsilon: f64) -> StepParams {
 pub use replay::ReplayBudget;
 pub use snapshot::{NBodySnapshot, RebuildableIntegrator};
 
-pub(crate) use codec::{CODEC, VERSION as CODEC_VERSION};
+pub(crate) use codec::{CODEC, VERSION as CODEC_VERSION, VERSION_BEFORE_4B};
 
 /// Décode un `NBodySnapshot<Ias15>` (codec "nbody-ias15", version déjà contrôlée par l'appelant).
 pub(crate) fn decode_snapshot(
@@ -218,7 +218,7 @@ impl<I: Integrator> NBodyRegion<I> {
         let (mut locals, mut massive, mut positions, mut velocities) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         // Sous-systèmes (lot 1d) : la planète d'un système tient la place de son barycentre dans l'état massif (corps SANS
-        // objet, GM `mu_S`, rayon nul : un contact avec lui n'aurait pas d'objet), ses lunes n'y sont pas (ADR-0029 § 1).
+        // objet, GM `GM_B^glob` (GM système de DE440 = `mu_S + δ_B`, § 4.2), rayon nul : un contact avec lui n'aurait pas d'objet), ses lunes n'y sont pas (ADR-0029 § 1).
         let systems = build.systems.as_ref();
         let mut barycentres: Vec<(usize, usize)> = Vec::new(); // (rang du système, indice massif)
         // Identifiant de chaque indice massif ; `NO_OBJECT` pour un barycentre (champ des corps aplatis).
@@ -243,7 +243,7 @@ impl<I: Integrator> NBodyRegion<I> {
                         massive.push(BodyState {
                             position_m: sb.barycentre.position_m,
                             velocity_m_per_s: sb.barycentre.velocity_m_per_s,
-                            gm_m3_per_s2: sb.gm_m3_per_s2,
+                            gm_m3_per_s2: sb.global_gm_m3_per_s2,
                             // Rayon de la planète : le contact du global avec un système est le contact avec sa planète
                             // (le barycentre en est à moins de quelques 10^5 m, `local_of_massive` la désigne).
                             radius_m: systems
@@ -915,6 +915,7 @@ where
         self.massive_template.clone_from(&snapshot.massive_template);
         self.massive.restore(&snapshot.massive);
         self.check_massive_matches_template()?;
+        self.check_barycentre_gm()?;
         // Les formes de contact dépendent du rayon courant du corps massif (planète sans système : lot 1h) : relues sur l'état
         // RESTAURÉ, pas sur celui d'avant la restauration (une fusion a pu changer le rayon de la Terre depuis le snapshot).
         self.refresh_shapes()?;

@@ -231,6 +231,8 @@ pub struct StepContext<'a> {
     pub zonal: Option<&'a ZonalField>,
     /// Formes aplaties des corps (ellipsoïde de contact, lot 1f) ; vide : contacts sphériques, bit à bit.
     pub shapes: &'a [crate::ellipsoid::BodyShape],
+    /// Points `delta_B` des systèmes (bac à sable de visée) ; vide : bit à bit comme avant.
+    pub residual_points: &'a [super::propagator::ResidualPoint],
     pub grid_origin_tdb_s: f64,
     pub dt_max_s: f64,
     pub level_max: u32,
@@ -307,6 +309,24 @@ fn force(
     stats: &mut ShardStats,
 ) -> [f64; 3] {
     let mut a = force_base(ctx, table, n, x, v, stats);
+    for point in ctx.residual_points {
+        let bodies = ctx.gm_m3_per_s2.len();
+        let base = n * bodies * 3;
+        let (mut mu, mut c) = (0.0, [0.0; 3]);
+        for &j in &point.bodies {
+            let w = ctx.gm_m3_per_s2[j];
+            mu += w;
+            for k in 0..3 {
+                c[k] += w * table.pos[base + 3 * j + k];
+            }
+        }
+        let (dx, dy, dz) = (c[0] / mu - x[0], c[1] / mu - x[1], c[2] / mu - x[2]);
+        let r2 = dx * dx + dy * dy + dz * dz;
+        let f = point.gm_m3_per_s2 / (r2 * r2.sqrt());
+        a[0] += f * dx;
+        a[1] += f * dy;
+        a[2] += f * dz;
+    }
     if let Some(zonal) = ctx.zonal {
         let bodies = ctx.gm_m3_per_s2.len();
         let base = n * bodies * 3;

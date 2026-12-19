@@ -10,6 +10,8 @@ pub const VERSION_UNSUPPORTED: &str = "save-version-unsupported";
 pub const STATE_OBSOLETE: &str = "save-state-obsolete";
 /// Fichier d'E1.1, antérieur aux lunes (EF-46). Arguments : `version`.
 pub const PRE_MOONS: &str = "save-pre-moons";
+/// Partie d'avant le correctif des masses des systèmes de lunes (lot 4b). Sans argument.
+pub const PRE_BARYCENTRE_GM: &str = "save-pre-barycentre-gm";
 pub const SYNTAX: &str = "save-syntax";
 pub const INVALID: &str = "save-invalid";
 /// Arguments : `what` (`length`, `digest` ou `codec`).
@@ -22,6 +24,7 @@ pub const ALL: &[&str] = &[
     VERSION_UNSUPPORTED,
     STATE_OBSOLETE,
     PRE_MOONS,
+    PRE_BARYCENTRE_GM,
     SYNTAX,
     INVALID,
     SECTION,

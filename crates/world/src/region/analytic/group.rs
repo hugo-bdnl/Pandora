@@ -8,13 +8,17 @@ use crate::error::WorldError;
 use crate::region::invalid;
 
 /// Un système planète + lunes de la région analytique, en indices locaux (la planète d'abord, lunes dans l'ordre des données).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct AnalyticGroup {
     pub planet: usize,
     pub moons: Vec<usize>,
+    /// `delta_B` du système (m^3/s^2, `lunes-et-aplatissement.md` § 4.2 et § 8) : part du GM du point B du global que les membres ne
+    /// portent pas. Elle n'entre que dans la conique du barycentre (`GM_primaire + mu_S + delta_B`), jamais dans celles des lunes ;
+    /// 0 sans résidu (et pour une scène sans sous-systèmes).
+    pub residual_gm_m3_per_s2: f64,
 }
 
-/// Un système ancré : sa structure et la conique de son barycentre autour du primaire (GM `GM_primaire + mu_S`).
+/// Un système ancré : sa structure et la conique de son barycentre autour du primaire (GM `GM_primaire + mu_S + delta_B`).
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct GroupState {
     pub(super) layout: AnalyticGroup,

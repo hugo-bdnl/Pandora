@@ -14,14 +14,17 @@ use crate::region::{PropagatorSnapshot, RebuildContext, RegionPropagator};
 #[derive(Debug, Clone)]
 pub(super) struct AnalyticSnapshot(pub(super) AnalyticRegion);
 
-/// Codec ("analytic-region", VERSION 1) : `time_tdb_s` (`f64`), `primary` (`u64`), GM (effectif `u64`, puis les `f64`),
+/// Codec ("analytic-region", VERSION 2, lot 4b : le résidu `delta_B` de chaque système est écrit entre les lunes et la conique) : `time_tdb_s` (`f64`), `primary` (`u64`), GM (effectif `u64`, puis les `f64`),
 /// emplacements (effectif `u64`, puis une étiquette `u64` : 0 primaire = `state` (6 `f64`) et `epoch_tdb_s`, 1 orbiteur =
 /// les 8 `f64` de `ConicElements`, 2 planète d'un système = rang du système `u64`, 3 lune = rang du système `u64` et les 8
 /// `f64` de ses éléments), `readable_from_tdb_s` (option : `u8`, puis `f64`), puis, FACULTATIF (lot 1d d'E1.2, absent sans
-/// système) : effectif des systèmes `u64`, et pour chacun la planète `u64`, l'effectif des lunes `u64`, les lunes `u64` et
-/// les 8 `f64` de la conique du barycentre.
+/// système) : effectif des systèmes `u64`, et pour chacun la planète `u64`, l'effectif des lunes `u64`, les lunes `u64`, le résidu
+/// `delta_B` (`f64`) et les 8 `f64` de la conique du barycentre.
 pub(crate) const CODEC: &str = "analytic-region";
-pub(crate) const CODEC_VERSION: u32 = 1;
+pub(crate) const CODEC_VERSION: u32 = 2;
+
+/// Version d'avant le lot 4b (conique du barycentre sans `delta_B`) : refusée avec un message clair, jamais lue.
+pub(crate) const VERSION_BEFORE_4B: u32 = 1;
 
 fn put_elements(out: &mut Vec<u8>, e: &ConicElements) {
     put_f64s(
@@ -97,6 +100,7 @@ impl AnalyticSnapshot {
                 for m in &g.layout.moons {
                     put_usize(out, *m);
                 }
+                put_f64(out, g.layout.residual_gm_m3_per_s2);
                 put_elements(out, &g.barycentre);
             }
         }
@@ -141,15 +145,25 @@ impl AnalyticSnapshot {
         };
         let mut groups = Vec::new();
         if r.remaining() > 0 {
-            let n_groups = r.count(8 + 8 + 8 * 8, "systèmes")?;
+            let n_groups = r.count(8 + 8 + 8 + 8 * 8, "systèmes")?;
             for _ in 0..n_groups {
                 let planet = r.index("planète")?;
                 let n_moons = r.count(8, "lunes")?;
                 let moons = (0..n_moons)
                     .map(|_| r.index("lune"))
                     .collect::<Result<Vec<_>, _>>()?;
+                let residual_gm_m3_per_s2 = r.f64("résidu")?;
+                if !residual_gm_m3_per_s2.is_finite() {
+                    return Err(SimError::Invalid(
+                        "région analytique : résidu de GM non fini".into(),
+                    ));
+                }
                 groups.push(GroupState {
-                    layout: AnalyticGroup { planet, moons },
+                    layout: AnalyticGroup {
+                        planet,
+                        moons,
+                        residual_gm_m3_per_s2,
+                    },
                     barycentre: read_elements(r)?,
                 });
             }
@@ -205,6 +219,38 @@ pub(crate) fn decode_snapshot(
     Ok(Box::new(AnalyticSnapshot::decode_from(r)?))
 }
 
+impl AnalyticSnapshot {
+    /// Le résidu `delta_B` de chaque système est celui du jeu de données courant (`lunes-et-aplatissement.md` § 4.2, règle 6 : constant,
+    /// fixé par les données), au bit près : un fichier falsifié ou fait d'un autre jeu est refusé, comme `check_barycentre_gm` pour le
+    /// niveau N-corps. Sans `local_ids` (snapshot en mémoire, tests) : aucun contrôle ; avec, un système sans rang dans le jeu de
+    /// données ne peut porter qu'un résidu nul.
+    fn check_residuals(&self, ctx: &RebuildContext) -> Result<(), WorldError> {
+        if ctx.local_ids.is_empty() {
+            return Ok(());
+        }
+        for g in &self.0.groups {
+            let residual = g.layout.residual_gm_m3_per_s2;
+            let want = ctx
+                .local_ids
+                .get(g.layout.planet)
+                .and_then(|id| {
+                    let systems = ctx.systems.as_ref()?;
+                    systems
+                        .system_of_planet(*id)
+                        .map(|r| systems.defs[r].residual_gm_m3_per_s2)
+                })
+                .unwrap_or(0.0);
+            if residual.to_bits() != want.to_bits() {
+                return Err(WorldError::Sim(SimError::Invalid(format!(
+                    "région analytique : résidu de GM {residual} du système de la planète locale {} différent de celui du jeu de données ({want})",
+                    g.layout.planet
+                ))));
+            }
+        }
+        Ok(())
+    }
+}
+
 impl PropagatorSnapshot for AnalyticSnapshot {
     fn codec(&self) -> Option<(&'static str, u32)> {
         Some((CODEC, CODEC_VERSION))
@@ -218,7 +264,8 @@ impl PropagatorSnapshot for AnalyticSnapshot {
         Some(Fidelity::Analytic)
     }
 
-    fn instantiate(&self, _ctx: &RebuildContext) -> Result<Box<dyn RegionPropagator>, WorldError> {
+    fn instantiate(&self, ctx: &RebuildContext) -> Result<Box<dyn RegionPropagator>, WorldError> {
+        self.check_residuals(ctx)?;
         Ok(Box::new(self.0.clone()))
     }
 
@@ -232,3 +279,6 @@ impl PropagatorSnapshot for AnalyticSnapshot {
         self
     }
 }
+
+#[cfg(test)]
+mod residual_tests;

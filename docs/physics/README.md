@@ -104,7 +104,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | Sujet | Convention |
 |---|---|
 | Identité des corps | Identifiant stable (`bodyId`), jamais réutilisé ; l'ordre des boucles de force suit un index déterministe (voir [modele-dynamique.md](modele-dynamique.md#déterminisme)) |
-| Planètes à satellites non simulés | E1.1 : Mars, Jupiter, Saturne, Uranus, Neptune, Pluton = **barycentre du système** (Horizons 4 à 9), GM du système (DE440). **E1.2** : Mars au corps 499 (GM `GM4`) ; les 5 autres au corps dans leur sous-système, le global portant le barycentre de GM `μ_S` ([lunes-et-aplatissement.md](lunes-et-aplatissement.md)) |
+| Planètes à satellites non simulés | E1.1 : Mars, Jupiter, Saturne, Uranus, Neptune, Pluton = **barycentre du système** (Horizons 4 à 9), GM du système (DE440). **E1.2** : Mars au corps 499 (GM `GM4`) ; les 5 autres au corps dans leur sous-système, le global portant le barycentre au GM système de DE440 (`GM_B^glob`, depuis le 2026-12-18 ; le sous-système garde `μ_S`, [lunes § 4.2](lunes-et-aplatissement.md#42-gm-du-barycentre-dans-le-global--gm-système-de-de440-révisé-le-2026-12-18-lot-4b)) |
 | Rayon de collision | Rayon moyen volumétrique (sphère) ; **E1.2** : Terre, Mars et géantes en ellipsoïdes de révolution `pck00011` (collision, rendu, ombres, D104), lunes en sphères de rayon moyen |
 | Vitesse héliocentrique (EF-10) | `|v_corps − v_Soleil|` (vitesses barycentriques au même instant TDB) |
 | Distance au Soleil (EF-10) | `|r_corps − r_Soleil|`, centre à centre |

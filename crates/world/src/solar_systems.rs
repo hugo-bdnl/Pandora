@@ -39,6 +39,9 @@ pub struct SystemDef {
     pub mu_planet_alone_m3_per_s2: f64,
     pub mu_planet_effective_m3_per_s2: f64,
     pub member_gm_m3_per_s2: Vec<f64>,
+    /// Résidu `δ_B = GM_B^glob - μ_S` du système (m^3/s^2, lunes-et-aplatissement.md § 4.2) : constant, fixé par les données ;
+    /// le GM du point B dans le global est `μ_S + δ_B` (GM système de DE440 à l'état initial), le sous-système ne le voit pas.
+    pub residual_gm_m3_per_s2: f64,
     /// Rayons de la planète et des lunes, m (limiteur de rencontre des masses-tests sous `R_PB`).
     pub planet_radius_m: f64,
     pub member_radius_m: Vec<f64>,
@@ -62,6 +65,12 @@ pub struct SystemDef {
 }
 
 impl SystemDef {
+    /// GM du point B dans le global pour un GM de sous-système `mu_s_m3_per_s2` : `μ_S + δ_B` (règle 6 du § 4.2 après un
+    /// événement sur un membre, où `μ_S'` change et `δ_B` reste).
+    pub fn global_gm_for(&self, mu_s_m3_per_s2: f64) -> f64 {
+        mu_s_m3_per_s2 + self.residual_gm_m3_per_s2
+    }
+
     /// Nombre de membres, planète comprise.
     pub fn member_count(&self) -> usize {
         1 + self.members.len()
@@ -226,6 +235,7 @@ impl SystemDef {
             barycentre,
             r_pb_m: self.r_pb_m,
             member_gm_m3_per_s2: gm.to_vec(),
+            residual_gm_m3_per_s2: self.residual_gm_m3_per_s2,
             mu_planet_alone_m3_per_s2: self.mu_planet_alone_for(gm[0]),
             r_ref_m: self.r_ref_m,
             j2: self.j2,
@@ -381,8 +391,10 @@ pub struct SystemBuild {
     pub system: usize,
     /// État DE441 du barycentre à l'ancre (`InitialConditions::systems`).
     pub barycentre: StateVector,
-    /// GM du barycentre dans le global : `mu_S`.
+    /// GM du sous-système : `mu_S`.
     pub gm_m3_per_s2: f64,
+    /// GM du point B dans le global : le GM système de DE440 `GM_B^glob = mu_S + δ_B` (§ 4.2).
+    pub global_gm_m3_per_s2: f64,
     /// États `rho` relatifs au centroïde du système simulé, planète effective d'abord.
     pub rho: Vec<StateVector>,
 }
@@ -478,6 +490,7 @@ pub fn systems_context(ds: &DataSet) -> Result<Option<Arc<SystemsContext>>, Worl
             mu_planet_alone_m3_per_s2: mu_alone,
             mu_planet_effective_m3_per_s2: planet.gm_m3_per_s2.value_si,
             member_gm_m3_per_s2: member_gm,
+            residual_gm_m3_per_s2: system.residual_gm_m3_per_s2,
             planet_radius_m: planet.radius_m.value_si,
             member_radius_m: member_radius,
             r_ref_m,
@@ -643,6 +656,7 @@ pub fn systems_build(
             system: rank,
             barycentre: initial.barycentre,
             gm_m3_per_s2: initial.gm_m3_per_s2.value_si,
+            global_gm_m3_per_s2: initial.global_gm_m3_per_s2.value_si,
             rho: initial.rho.iter().map(|(_, s)| *s).collect(),
         });
     }

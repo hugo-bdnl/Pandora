@@ -39,7 +39,7 @@ pub use group::AnalyticGroup;
 pub(crate) use group::group_barycentre;
 use group::{GroupState, check_layout, group_mu, weighted_state};
 use snapshot::AnalyticSnapshot;
-pub(crate) use snapshot::{CODEC, CODEC_VERSION, decode_snapshot};
+pub(crate) use snapshot::{CODEC, CODEC_VERSION, VERSION_BEFORE_4B, decode_snapshot};
 
 pub const MODEL_ID: &str = "kepler-conic";
 
@@ -100,7 +100,7 @@ fn checked_gm(value: f64) -> Result<f64, WorldError> {
 
 /// Nouveaux emplacements à partir des états absolus à l'instant `t` : primaire à `abs[primary]` avec la vitesse
 /// `drift_velocity`, orbiteurs en éléments relatifs de GM `GM_primaire + GM_objet` ; pour chaque système de `layout`, le
-/// barycentre en conique autour du primaire (GM `GM_primaire + mu_S`) et chaque lune en conique planétocentrique
+/// barycentre en conique autour du primaire (GM `GM_primaire + mu_S + delta_B`, § 4.2 et § 8) et chaque lune en conique planétocentrique
 /// (`mu_P' + mu_m`, éléments tirés de `r_m - r_P`).
 fn anchor(
     t_tdb_s: f64,
@@ -129,7 +129,7 @@ fn anchor(
         let barycentre = elements_from_state(
             subtract(b.position_m, primary_position),
             subtract(b.velocity_m_per_s, abs[primary].velocity_m_per_s),
-            gm_primary + mu_s,
+            gm_primary + mu_s + g.residual_gm_m3_per_s2,
             t_tdb_s,
         )
         .map_err(sim_error)?;
@@ -439,6 +439,7 @@ impl AnalyticRegion {
                 (l.planet != removed && !moons.is_empty()).then(|| AnalyticGroup {
                     planet: shift(l.planet),
                     moons,
+                    residual_gm_m3_per_s2: l.residual_gm_m3_per_s2,
                 })
             })
             .collect()

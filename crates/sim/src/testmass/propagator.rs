@@ -223,6 +223,18 @@ pub struct TestMassConfig {
     /// Formes aplaties pour les contacts (ellipsoïde de la planète, lot 1f d'E1.2, EF-04 (4)) ; vide : contacts sphériques,
     /// bit à bit. Posées par le monde (`TestMassPropagator::set_body_shapes`), jamais par le champ massif.
     pub shapes: Vec<crate::ellipsoid::BodyShape>,
+    /// Points résiduels `delta_B` (`lunes-et-aplatissement.md` § 4.2, règle 4) du bac à sable de visée : jamais encodés, posés par
+    /// `aim`. Vide : bit à bit comme avant.
+    pub residual_points: Vec<ResidualPoint>,
+}
+
+/// Point de GM `delta_B` placé au centroïde courant `Somme mu_i r_i / Somme mu_i` des corps `bodies` (indices de l'anneau, poids : leur
+/// GM du champ) : il attire les masses-tests, jamais les corps massifs (les membres d'un système ne ressentent pas `delta_B`). Sert au
+/// bac à sable de visée, où le point B n'est pas un corps.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResidualPoint {
+    pub bodies: Vec<usize>,
+    pub gm_m3_per_s2: f64,
 }
 
 impl TestMassConfig {
@@ -246,6 +258,7 @@ impl TestMassConfig {
             pb: None,
             zonal: None,
             shapes: Vec::new(),
+            residual_points: Vec::new(),
         }
     }
 
