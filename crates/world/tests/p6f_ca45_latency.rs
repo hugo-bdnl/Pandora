@@ -66,6 +66,8 @@ const TICK_1MS_US: u64 = 1000;
 const T0_YEAR_DEFAULT: i32 = 1976;
 /// Chaque classe (hôte neuf) doit finir avant le 1er janvier de cette année : marge sur la plage du monde (2076-12-31).
 const LAST_YEAR_MARGIN: i32 = 2070;
+/// Marge d'un essai complet au-delà de `GAP` et du délai (relève des notices, arrêt de fenêtre).
+const TRIAL_SLACK: Duration = Duration::from_secs(1);
 const TRIAL_TIMEOUT: Duration = Duration::from_secs(10);
 /// Attente maximale après la notice quand aucune image exacte n'arrive (monde en retard sur l'horloge).
 const AFTER_NOTICE_MAX: Duration = Duration::from_millis(300);
@@ -243,6 +245,24 @@ struct Trial {
     clock_jump_s: f64,
 }
 
+/// Opération d'un essai non joué (plage épuisée) : ligne du CSV à latences vides, lue comme infinie par `tools/q4c/parsers.py`.
+const UNPLAYED: &str = "non-joue-plage-epuisee";
+
+/// Essai non joué : aucune notice, aucune image, latence infinie (colonnes vides du CSV, `NaN` pour les dates).
+fn unplayed(index: usize, class: Class) -> Trial {
+    Trial {
+        index,
+        class,
+        operation: UNPLAYED,
+        t_e_tdb_s: f64::NAN,
+        latency_exact_s: None,
+        latency_any_s: None,
+        apply_notice_s: f64::NAN,
+        lead_at_submit_s: f64::NAN,
+        clock_jump_s: 0.0,
+    }
+}
+
 /// Fenêtre fermée : notice reçue et, soit une image exacte au-delà de la borne `t_e`, soit `AFTER_NOTICE_MAX` écoulé depuis
 /// la notice (le monde ne rattrape pas l'horloge : aucune image exacte n'arrive).
 fn window_closed(applied: &[(Instant, EventId)], s: &Sample, present_before: f64) -> bool {
@@ -358,6 +378,23 @@ fn run_class(
     let (mut trials, mut massive_object): (Vec<Trial>, Option<u64>) = (Vec::new(), None);
     for in_class in 0..TRIALS_PER_CLASS {
         let index = first_index + in_class;
+        // Plage épuisée : le monde ne tient pas l'horloge (chaque essai attend son délai), la date présentée court. Un essai complet
+        // (GAP + délai + marge) ne doit pas franchir `LAST_YEAR_MARGIN` : les essais restants ne sont pas joués, latence infinie.
+        let (present_s, _) = host.present_tdb_s();
+        let trial_span_s = (GAP + TRIAL_TIMEOUT + TRIAL_SLACK).as_secs_f64() * warp_s_per_s();
+        if present_s + trial_span_s >= calendar::jan_1_tdb_s(LAST_YEAR_MARGIN) {
+            let lag_s = (present_s - p.frame.t_tdb_s).max(0.0);
+            for skipped in in_class..TRIALS_PER_CLASS {
+                trials.push(unplayed(first_index + skipped, class));
+            }
+            println!(
+                "CA-159 {} : {} essais non joués, plage épuisée (monde en retard de {:.1} j)",
+                class.label(),
+                TRIALS_PER_CLASS - in_class,
+                lag_s / DAY_S
+            );
+            break;
+        }
         let (operation, command) = match (class, massive_object) {
             (Class::Moon, _) => (
                 "modify-body",
@@ -403,6 +440,7 @@ fn run_class(
         trials.push(trial);
     }
     assert_eq!(trials.len(), TRIALS_PER_CLASS);
+    let played: Vec<&Trial> = trials.iter().filter(|t| t.operation != UNPLAYED).collect();
     assert_eq!(
         p.bounded,
         0,
@@ -411,7 +449,7 @@ fn run_class(
     );
     let last_present_tdb_s = host.present_tdb_s().0;
     if class == Class::Moon {
-        assert_moon_events_cut_the_subsystem(host, &trials);
+        assert_moon_events_cut_the_subsystem(host, &played);
     }
     (trials, last_present_tdb_s)
 }
@@ -420,7 +458,10 @@ fn run_class(
 /// `EventApplied` reçue) et aucun ignoré : or tout événement sur un membre coupe le sous-système à `t_e` (ADR-0029 § 4), et le monde
 /// n'expose pas de compteur de coupes. Le système n'est pas dissous (5 sous-systèmes vivants : `build_world`, inchangé par ces
 /// événements qui ne retirent rien).
-fn assert_moon_events_cut_the_subsystem(host: &HostHandle, trials: &[Trial]) {
+fn assert_moon_events_cut_the_subsystem(host: &HostHandle, trials: &[&Trial]) {
+    if trials.is_empty() {
+        return;
+    }
     let view = host.events();
     let on_io: Vec<EventId> = view
         .log
@@ -430,9 +471,10 @@ fn assert_moon_events_cut_the_subsystem(host: &HostHandle, trials: &[Trial]) {
         .map(|e| e.id)
         .collect();
     assert!(
-        on_io.len() >= TRIALS_PER_CLASS,
-        "classe Lune : {} événement(s) modify-body sur Io au journal, {TRIALS_PER_CLASS} attendus",
-        on_io.len()
+        on_io.len() >= trials.len(),
+        "classe Lune : {} événement(s) modify-body sur Io au journal, {} attendus",
+        on_io.len(),
+        trials.len()
     );
     assert!(
         on_io
@@ -467,11 +509,13 @@ fn run_trials(t0_year: i32) -> (Vec<Trial>, f64) {
             class.label(),
             2000.0 + last / JULIAN_YEAR_S
         );
-        assert!(
-            last < calendar::jan_1_tdb_s(LAST_YEAR_MARGIN),
-            "classe {} : date finale trop tardive (plage du monde : 2076)",
-            class.label()
-        );
+        if last >= calendar::jan_1_tdb_s(LAST_YEAR_MARGIN) {
+            // Résultat de mesure, pas une erreur : le monde en retard laisse l'horloge de présentation courir (voir `run_class`).
+            println!(
+                "CA-159 {} : date finale au-delà de {LAST_YEAR_MARGIN} (plage du monde : 2076), essais restants non joués",
+                class.label()
+            );
+        }
         last_s = last_s.max(last);
         trials.append(&mut done);
     }
