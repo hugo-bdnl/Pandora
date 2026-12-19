@@ -1,14 +1,17 @@
 //! P6f, CA-45 : latence d'un événement immédiat à 1 an/s sur la scène de référence (plan-p6.md § 6.1, ADR-0009 règle 6).
 //!
-//! Scène : 14 corps massifs et le jeu COMPLET de 10^4 masses-tests (absent : échec explicite, jamais de repli sur
+//! Scène : le monde du PRODUIT d'E1.2 (26 corps massifs dont 12 lunes en 5 sous-systèmes, `Fixture::load`) et le jeu COMPLET de 10^4 masses-tests (absent : échec explicite, jamais de repli sur
 //! l'échantillon), `WorldConfig::threads` = 6, `host::spawn`, `SetWarp(31 557 600)`, 3 s de chauffe. Date de départ :
 //! 1976-01-01 par défaut (`T0_YEAR_DEFAULT`, variable `PANDORA_CA45_T0_YEAR`), la date des mesures consignées, et non
 //! 2026 : 40 essais de ~2 s à 1 an/s consomment ~80 ans simulés, la plage du monde s'arrête en 2076 ; le coût du monde ne
 //! dépend pas de la date (même scène, mêmes 10 000 masses-tests).
 //!
+//! 20 essais `Lune` (lot 4c, CA-159) : `SubmitNow` d'un `modify-body` du GM d'Io (x 1,001 puis retour au GM d'origine, en alternance),
+//! événement sur un membre qui coupe le sous-système de Jupiter à `t_e` (ADR-0029 § 4) sans le dissoudre : le même essai se rejoue 20 fois.
+//!
 //! 20 essais `MasseTest` : `SubmitNow` d'un `spawn-body` de météore de 10^7 kg à 3 au du Soleil. 20 essais `Massif` :
 //! `SubmitNow` alternant `spawn-body` d'un astéroïde de 10^17 kg à 3 au et `remove-body` de ce même corps. Classes
-//! alternées, 1,5 s entre deux essais. Présentation simulée à 60 Hz (`present_tdb_s()` puis `latest_into`).
+//! alternées (`MasseTest`, `Massif`, `Lune`), 1,5 s entre deux essais. Présentation simulée à 60 Hz (`present_tdb_s()` puis `latest_into`).
 //!
 //! Latence : heure murale entre l'envoi de la commande et la première image exacte (`latest_into` vrai) dont l'instant est
 //! au moins `t_e`, reçue après la notice `EventApplied` de l'événement ; `t_e` est lu au journal (après la fenêtre de
@@ -39,8 +42,8 @@ use p5a_common::Fixture;
 use pandora_data::calendar;
 use pandora_data::testmasses::{TestMassSet, load_index_of};
 use pandora_events::{EventKind, EventOrigin};
-use pandora_model::EventId;
 use pandora_model::galactic::solar_system_origin;
+use pandora_model::{EventId, ObjectId, PropertyKey, RegionId};
 use pandora_sim::constants::{AU_M, DAY_S, GM_SUN_M3_PER_S2, JULIAN_YEAR_S};
 use pandora_world::host::{HostCommand, HostHandle, HostNotice, spawn};
 use pandora_world::snapshots::SnapshotPolicy;
@@ -70,11 +73,20 @@ const METEOR_MASS_KG: f64 = 1.0e7;
 const METEOR_RADIUS_M: f64 = 9.27;
 const ASTEROID_MASS_KG: f64 = 1.0e17;
 const ASTEROID_RADIUS_M: f64 = 30_000.0;
+/// Classes jouées, en alternance (essai `i` : classe `CLASSES[i % 3]`).
+const CLASSES: [Class; 3] = [Class::TestMass, Class::Massive, Class::Moon];
+/// Io (premier membre de sous-système du monde du produit, `data/bodies/`) : la lune des essais `Lune`.
+const IO: u64 = 14;
+/// Facteur de GM d'Io appliqué un essai `Lune` sur deux (l'autre le remet au GM d'origine) : un `modify-body` de propriété sur un
+/// membre, sans état saisi (la date `t_e` d'un `SubmitNow` n'est connue qu'à l'application), qui coupe le système de Jupiter.
+const MOON_GM_FACTOR: f64 = 1.001;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Class {
     TestMass,
     Massive,
+    /// Événement sur un membre de sous-système (une lune) : coupe dure du global et du système (CA-159, lot 4c d'E1.2).
+    Moon,
 }
 
 impl Class {
@@ -82,6 +94,7 @@ impl Class {
         match self {
             Self::TestMass => "MasseTest",
             Self::Massive => "Massif",
+            Self::Moon => "Lune",
         }
     }
 }
@@ -178,6 +191,7 @@ fn orbit_state(phase_rad: f64) -> Value {
 
 fn spawn_payload(class: Class, trial: usize) -> Value {
     let (kind, name, mass, radius) = match class {
+        Class::Moon => unreachable!("l'événement Lune est un modify-body, voir `moon_payload`"),
         Class::TestMass => ("meteor", "CA-45 météore", METEOR_MASS_KG, METEOR_RADIUS_M),
         Class::Massive => (
             "asteroid",
@@ -191,6 +205,16 @@ fn spawn_payload(class: Class, trial: usize) -> Value {
         "mass_kg": mass, "radius_m": radius,
         "trajectory": { "frame": "barycentric", "state": orbit_state(0.3 + 0.7 * trial as f64) },
     })
+}
+
+/// `modify-body` du GM d'Io : `gm_io_m3_per_s2 * MOON_GM_FACTOR` aux essais `Lune` pairs, le GM d'origine aux impairs.
+fn moon_payload(gm_io_m3_per_s2: f64, moon_trial: usize) -> Value {
+    let gm = if moon_trial.is_multiple_of(2) {
+        gm_io_m3_per_s2 * MOON_GM_FACTOR
+    } else {
+        gm_io_m3_per_s2
+    };
+    json!({ "object": IO, "properties": [{ "key": "gm", "value_si": gm, "unit": "M3PerS2" }] })
 }
 
 fn kind(k: &str) -> EventKind {
@@ -307,23 +331,30 @@ fn build_world(fx: &Fixture, t0_tdb_s: f64) -> World {
         },
     };
     let registries = Arc::new(pandora_content::builtin().expect("registres livrés"));
-    World::new_solar(registries, &build, t0_tdb_s, &mut |_| {}).expect("monde")
+    let world = World::new_solar(registries, &build, t0_tdb_s, &mut |_| {}).expect("monde");
+    // Le monde du produit (lot 4c d'E1.2, CA-159) : 26 corps massifs, 5 sous-systèmes vivants (donc des lunes à couper).
+    assert_eq!(fx.ds.bodies.len(), 26, "monde du produit à 26 corps");
+    assert_eq!(world.live_subsystems(RegionId(0)), Some(5));
+    world
 }
 
-fn run_trials(host: &HostHandle) -> Vec<Trial> {
+fn run_trials(host: &HostHandle, gm_io_m3_per_s2: f64) -> Vec<Trial> {
     let mut p = Presenter::new(host);
-    host.send(HostCommand::SetWarp(WARP_S_PER_S))
+    host.send(HostCommand::SetWarp(warp_s_per_s()))
         .expect("facteur");
     p.run_for(WARMUP);
     let (mut trials, mut massive_object): (Vec<Trial>, Option<u64>) = (Vec::new(), None);
     let mut massive_count = 0;
-    for index in 0..2 * TRIALS_PER_CLASS {
-        let class = if index % 2 == 0 {
-            Class::TestMass
-        } else {
-            Class::Massive
-        };
+    for index in 0..CLASSES.len() * TRIALS_PER_CLASS {
+        let class = CLASSES[index % CLASSES.len()];
         let (operation, command) = match (class, massive_object) {
+            (Class::Moon, _) => (
+                "modify-body",
+                HostCommand::SubmitNow {
+                    kind: kind("modify-body"),
+                    payload: moon_payload(gm_io_m3_per_s2, index / CLASSES.len()),
+                },
+            ),
             (Class::TestMass, _) => (
                 "spawn-body",
                 HostCommand::SubmitNow {
@@ -398,6 +429,15 @@ fn exact(t: &Trial) -> Option<f64> {
 
 fn any(t: &Trial) -> Option<f64> {
     t.latency_any_s
+}
+
+/// Facteur de temps : 1 an/s du critère, ou `PANDORA_CA45_WARP_YEARS_PER_S` (diagnostic d'une machine chargée : jamais posé par la
+/// campagne, sa mesure officielle reste à 1 an/s).
+fn warp_s_per_s() -> f64 {
+    std::env::var("PANDORA_CA45_WARP_YEARS_PER_S")
+        .ok()
+        .and_then(|v| v.parse::<f64>().ok())
+        .map_or(WARP_S_PER_S, |years| years * JULIAN_YEAR_S)
 }
 
 /// Période de présentation en us : `PANDORA_CA45_TICK_US` ou le protocole (60 Hz).
@@ -488,8 +528,9 @@ fn summary(trials: &[Trial], t0_year: i32, commit: &str, dirty: usize) -> String
         md,
         "- Commit : `{commit}`, {dirty} fichier(s) modifié(s) ou non suivi(s) dans l'arbre (fichiers de P6f non commités).\n\
          - Commande : `PANDORA_CA45_TICK_US={tick_us} PANDORA_CA45_T0_YEAR={t0_year} PANDORA_CA45_SUFFIX='{suffix_value}' cargo nextest run -p pandora-world --release --locked --run-ignored ignored-only -E 'test(ca45)' --no-capture`.\n\
-         - Scène : 14 corps massifs et jeu complet de 10 000 masses-tests, {THREADS} fils, départ au 1er janvier {t0_year} \
-         (plage du monde : voir l'en-tête du test), `SetWarp({WARP_S_PER_S})`, 3 s de chauffe, présentation toutes les {tick_us} us, 1,5 s entre essais.\n"
+         - Scène : monde du produit (26 corps massifs dont 12 lunes) et jeu complet de 10 000 masses-tests, {THREADS} fils, départ au 1er janvier {t0_year} \
+         (plage du monde : voir l'en-tête du test), `SetWarp({})`, 3 s de chauffe, présentation toutes les {tick_us} us, 1,5 s entre essais.\n",
+        warp_s_per_s()
     );
     md.push_str(
         "## Résultats (secondes ; un essai sans image compte comme infini)
@@ -498,7 +539,7 @@ fn summary(trials: &[Trial], t0_year: i32, commit: &str, dirty: usize) -> String
 |---|---|---|---|---|---|
 ",
     );
-    for class in [Class::TestMass, Class::Massive] {
+    for class in CLASSES {
         for (name, pick, criterion) in [
             (
                 "image EXACTE (protocole § 6.1)",
@@ -521,7 +562,7 @@ fn summary(trials: &[Trial], t0_year: i32, commit: &str, dirty: usize) -> String
         }
     }
     md.push_str("
-## Les 40 essais
+## Les 60 essais
 
 | Essai | Classe | Opération | Exacte | Quelconque | Notice | Avance du monde à l'envoi (j) | Saut d'horloge (j) |
 |---|---|---|---|---|---|---|---|
@@ -549,10 +590,12 @@ fn ca45_immediate_event_latency_at_one_year_per_second() {
     let fx = Fixture::load();
     let t0_year = t0_year();
     let world = build_world(&fx, calendar::jan_1_tdb_s(t0_year));
+    let gm_io =
+        world.objects().get(ObjectId(IO)).expect("Io").properties[&PropertyKey::new("gm")].value_si;
     let host = spawn(world, fx.root, Arc::new(fx.ds)).expect("hôte");
-    let trials = run_trials(&host);
+    let trials = run_trials(&host, gm_io);
     host.stop().expect("arrêt");
-    for class in [Class::TestMass, Class::Massive] {
+    for class in CLASSES {
         let (median, min, max) = statistics(&trials, class, exact);
         println!(
             "CA-45 {} (image exacte) : médiane {median:.4} s, min {min:.4} s, max {max:.4} s (critère {CRITERION_S} s)",
@@ -615,7 +658,7 @@ fn decomposition_of_event_cost_and_world_throughput() {
 - État de la machine : {note}.
 - Commit : `{}` ({} fichier(s) modifié(s) ou non suivi(s) : fichiers de P6f).
 - Commande : `cargo nextest run -p pandora-world --release --locked --run-ignored ignored-only -E 'test(decomposition_of_event)' --no-capture`.
-- Scène : 14 corps massifs et jeu complet de 10 000 masses-tests, {THREADS} fils, départ au 1er janvier {t0_year}.
+- Scène : monde du produit (26 corps massifs dont 12 lunes) et jeu complet de 10 000 masses-tests, {THREADS} fils, départ au 1er janvier {t0_year}.
 ",
         git(&["rev-parse", "HEAD"]),
         git(&["status", "--porcelain"]).lines().count()
