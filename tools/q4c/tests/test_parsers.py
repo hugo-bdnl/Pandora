@@ -69,6 +69,10 @@ class ParserTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parsers.latencies_by_class("a,b\n1,2\n")
 
+    def test_trials_keep_the_operation_of_each_trial(self):
+        text = "essai,classe,operation,latence_exacte_s\n0,Massif,spawn-body,0.1\n1,Massif,non-joue-plage-epuisee,\n"
+        self.assertEqual(parsers.trials_by_class(text), {"Massif": [("spawn-body", 0.1), ("non-joue-plage-epuisee", math.inf)]})
+
     def test_median_with_infinity_never_averages_it_away(self):
         self.assertEqual(parsers.median_inf([0.1, 0.3, 0.2]), 0.2)
         self.assertEqual(parsers.median_inf([0.1, 0.3]), 0.2)

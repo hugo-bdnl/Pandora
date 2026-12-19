@@ -209,8 +209,8 @@ class StepTest(unittest.TestCase):
         self.assertEqual(out.checks[0].status, FAIL)
 
     def test_testmass_step_reads_the_contract_lines(self):
-        lines = ("CA156 threads=1 e11_s_per_year=0.461 e12_s_per_year=0.497 j2_earth=true test_masses=10000 rounds=5 ratio_min=1.05 ratio_max=1.12\n"
-                 "CA156 threads=6 e11_s_per_year=0.112 e12_s_per_year=0.140 j2_earth=true test_masses=10000 rounds=5 ratio_min=1.22 ratio_max=1.31\n")
+        lines = ("CA156 threads=1 e11_s_per_year=0.461 e12_s_per_year=0.497 j2_earth=true test_masses=10000 rounds=5 ratio_min=1.05 ratio_max=1.12 invalid_rounds=0\n"
+                 "CA156 threads=6 e11_s_per_year=0.112 e12_s_per_year=0.140 j2_earth=true test_masses=10000 rounds=5 ratio_min=1.22 ratio_max=1.31 invalid_rounds=0\n")
         out, _ = self.run_step("ca156-testmass", cfg(False), [(0, lines)])
         self.assertEqual(sorted(c.status for c in out.checks if "coût des masses-tests" in c.name), [FAIL, PASS])     # 6 fils : toutes les rondes au-dessus de 1,2
 

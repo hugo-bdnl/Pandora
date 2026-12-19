@@ -128,12 +128,25 @@ def testmass_cost_checks(rows: list[dict[str, str]], no_test_hint: str = "") -> 
                              detail="coût = t(avec) - t(sans) masses-tests ; une différence <= 0 est du bruit (machine non au repos ?)"))
             continue
         out.append(ratio_interval_check(tag, e12 / e11, _num(r, "ratio_min"), _num(r, "ratio_max"), r.get("rounds", "?"), e11, e12))
+        out.append(invalid_rounds_check(tag, _num(r, "rounds"), _num(r, "invalid_rounds")))
         out.append(Check(ca, tag + "J2 terrestre actif sur les masses-tests (D113)", verdict(r.get("j2_earth") == "true"),
                          r.get("j2_earth", "absent"), "true", "D113"))
         out.append(Check(ca, tag + "jeu de 10^4 masses-tests", verdict(_num(r, "test_masses") == 10_000), r.get("test_masses", "absent"), "10000"))
     got = {r.get("threads") for r in rows}
     out.append(Check(ca, "fils mesurés", verdict({"1", "6"} <= got), ", ".join(sorted(map(str, got))), "1 et 6", "B0-5"))
     return out
+
+
+def invalid_rounds_check(tag: str, rounds: float | None, invalid: float | None) -> Check:
+    """Rondes au coût <= 0 (exclues des rapports) : aucune = PASS ; au plus un tiers des rondes = ALERT ; au-delà = FAIL ; champ absent = FAIL."""
+    name, thr = tag + "rondes exclues (coût <= 0)", "0 (ALERT jusqu'à rounds/3, FAIL au-delà)"
+    if invalid is None or invalid < 0 or invalid != int(invalid) or rounds is None or rounds <= 0:
+        return Check("CA-156", name, FAIL, f"invalid_rounds={invalid}, rounds={rounds}", thr, "D111", "champ `invalid_rounds` absent ou illisible : non prouvé")
+    k, n = int(invalid), int(rounds)
+    if k == 0:
+        return Check("CA-156", name, PASS, "0", thr, "D111")
+    status = ALERT if k <= n / 3 else FAIL
+    return Check("CA-156", name, status, f"{k} ronde(s) exclue(s) sur {n}", thr, "D111", f"{k} ronde(s) sur {n} au coût <= 0 exclue(s) des rapports (bruit)")
 
 
 def ratio_interval_check(tag: str, median: float, rmin: float | None, rmax: float | None, rounds: str, e11: float, e12: float) -> Check:
@@ -186,13 +199,26 @@ def rate_checks(rows: list[dict[str, str]], proxy: dict[int, tuple[float, float]
 # ---------------------------------------------------------------------------------------------------------------------
 # CA-159 : latence d'un événement immédiat
 # ---------------------------------------------------------------------------------------------------------------------
-def latency_checks(by_class: dict[str, list[float]], threshold_s: float = LATENCY_MAX_S, trials: int = LATENCY_TRIALS) -> list[Check]:
+def latency_checks(by_class: dict[str, list[float]], threshold_s: float = LATENCY_MAX_S, trials: int = LATENCY_TRIALS,
+                   operations: dict[str, list[str]] | None = None) -> list[Check]:
+    """`operations` : opération de chaque essai (même ordre que `by_class`). Les essais non joués ou invalides ne comptent ni dans le nombre
+    d'essais ni dans la médiane, et leur présence est un FAIL (jamais un PASS sur les seuls essais joués)."""
     ca = "CA-159"
     if not by_class:
         return [Check(ca, "latence d'un événement immédiat", FAIL, "ca45-latency.csv vide ou absent", f"<= {threshold_s} s", detail="non prouvé")]
     out = []
     for cls in sorted(by_class):
         v = by_class[cls]
+        ops = (operations or {}).get(cls)
+        if ops is not None and len(ops) == len(v):
+            bad = [o for o in ops if o in parsers.UNPLAYED_OPERATIONS]
+            v = [x for x, o in zip(v, ops) if o not in parsers.UNPLAYED_OPERATIONS]
+            for op in sorted(set(bad)):
+                out.append(Check(ca, f"[{cls}] essais non joués ou invalides (`{op}`)", FAIL, f"{bad.count(op)} essai(s)", "0", "CA-45",
+                                 f"{bad.count(op)} essai(s) sur {len(ops)} : {parsers.UNPLAYED_OPERATIONS[op]} ; mesure incomplète"))
+        if not v:
+            out.append(Check(ca, f"[{cls}] nombre d'essais", FAIL, "0 joué", f">= {trials}", "CA-45"))
+            continue
         med = parsers.median_inf(v)
         n_inf = sum(1 for x in v if math.isinf(x))
         out.append(Check(ca, f"[{cls}] nombre d'essais", verdict(len(v) >= trials), str(len(v)), f">= {trials}", "CA-45"))

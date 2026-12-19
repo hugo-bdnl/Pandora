@@ -75,7 +75,7 @@ class PublishTests(unittest.TestCase):
 
 class TestMassCostTests(unittest.TestCase):
     row = {"threads": "1", "e11_s_per_year": "0.461", "e12_s_per_year": "0.497", "j2_earth": "true", "test_masses": "10000", "rounds": "5",
-           "ratio_min": "1.05", "ratio_max": "1.12"}
+           "ratio_min": "1.05", "ratio_max": "1.12", "invalid_rounds": "0"}
 
     def rows(self, **over):
         return [{**self.row, **over}, {**self.row, **over, "threads": "6", "e11_s_per_year": "0.112", "e12_s_per_year": "0.126"}]
@@ -104,6 +104,22 @@ class TestMassCostTests(unittest.TestCase):
     def test_the_median_alone_no_longer_decides(self):
         # médiane 1,078 (sous le seuil) mais toutes les rondes au-dessus : FAIL ; avant M1 c'était un PASS
         self.assertEqual(self.verdict_of("1.25", "1.4"), FAIL)
+
+    def invalid(self, k, rounds="5"):
+        return by_name(checks.testmass_cost_checks([{**self.row, "invalid_rounds": k, "rounds": rounds}]), "[1 fil(s)] rondes exclues")
+
+    def test_invalid_rounds_alert_up_to_a_third_then_fail(self):
+        self.assertEqual(self.invalid("0").status, PASS)
+        self.assertEqual(self.invalid("1").status, ALERT)
+        self.assertIn("1 ronde(s) exclue(s) sur 5", self.invalid("1").measured)
+        self.assertEqual(self.invalid("1", "3").status, ALERT)       # 1 <= 3/3
+        self.assertEqual(self.invalid("2", "5").status, FAIL)        # 2 > 5/3
+        self.assertEqual(self.invalid("5").status, FAIL)
+
+    def test_absent_invalid_rounds_fails(self):
+        row = {k: v for k, v in self.row.items() if k != "invalid_rounds"}
+        self.assertEqual(by_name(checks.testmass_cost_checks([row]), "rondes exclues").status, FAIL)
+        self.assertEqual(self.invalid("x").status, FAIL)
 
     def test_missing_or_incoherent_bounds_fail_never_pass(self):
         row = {k: v for k, v in self.row.items() if not k.startswith("ratio_")}
@@ -190,6 +206,24 @@ class LatencyTests(unittest.TestCase):
         v = [0.1] * 9 + [math.inf] * 11
         c = by_name(checks.latency_checks(self.full(Massif=v)), "[Massif] latence")
         self.assertEqual((c.status, c.measured), (FAIL, "infinie"))
+
+    def test_unplayed_trials_do_not_count_and_fail(self):
+        # 11 joués et bons, 9 non joués : la médiane des 20 serait finie, ce n'est pas un PASS
+        v = [0.1] * 11 + [math.inf] * 9
+        ops = ["spawn-body"] * 11 + ["non-joue-plage-epuisee"] * 9
+        cs = checks.latency_checks(self.full(Massif=v), operations={"Massif": ops})
+        self.assertEqual(by_name(cs, "[Massif] nombre").status, FAIL)
+        self.assertEqual(by_name(cs, "[Massif] nombre").measured, "11")
+        c = by_name(cs, "essais non joués")
+        self.assertEqual((c.status, c.measured), (FAIL, "9 essai(s)"))
+        self.assertIn("plage", c.detail)
+
+    def test_invalid_presentation_trials_fail_and_a_clean_run_still_passes(self):
+        ops = ["spawn-body"] * 18 + ["invalide-presentation-bloquee"] * 2
+        cs = checks.latency_checks(self.full(Lune=[0.2] * 20), operations={"Lune": ops})
+        self.assertEqual(by_name(cs, "invalide-presentation-bloquee").status, FAIL)
+        clean = checks.latency_checks(self.full(), operations={c: ["modify-body"] * 20 for c in ("MasseTest", "Massif", "Lune")})
+        self.assertTrue(all(c.status == PASS for c in clean), [(c.name, c.status) for c in clean])
 
     def test_fewer_than_twenty_trials_fail(self):
         self.assertEqual(by_name(checks.latency_checks(self.full(Lune=[0.1] * 19)), "[Lune] nombre").status, FAIL)

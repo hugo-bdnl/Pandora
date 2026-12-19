@@ -258,13 +258,15 @@ def step_latency(cfg: Config, ctx: Context) -> StepOutput:
     out = StepOutput([Check("CA-159", "banc p6f_ca45_latency", verdict(res.returncode == 0), f"code {res.returncode}, {res.elapsed_s:.0f} s",
                             "code 0", detail="" if res.returncode == 0 else res.text.strip()[-300:])])
     csv_file = d / "ca45-latency.csv"
-    by_class = {}
+    by_class, operations = {}, {}
     if csv_file.is_file():
         try:
-            by_class = parsers.latencies_by_class(csv_file.read_text(encoding="utf-8"))
+            trials = parsers.trials_by_class(csv_file.read_text(encoding="utf-8"))
+            by_class = {c: [v for _, v in t] for c, t in trials.items()}
+            operations = {c: [o for o, _ in t] for c, t in trials.items()}
         except ValueError as exc:
             out.checks.append(q3steps.fail("CA-159", "ca45-latency.csv", str(exc)))
-    out.checks += checks.latency_checks(by_class)
+    out.checks += checks.latency_checks(by_class, operations=operations)
     return out
 
 

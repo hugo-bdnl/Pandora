@@ -75,6 +75,26 @@ def parse_contract(text: str, tag: str) -> list[dict[str, str]]:
     return out
 
 
+UNPLAYED_OPERATIONS = {"non-joue-plage-epuisee": "plage des éphémérides épuisée avant l'essai",
+                       "invalide-presentation-bloquee": "présentation bloquée pendant l'essai"}
+
+
+def trials_by_class(csv_text: str) -> dict[str, list[tuple[str, float]]]:
+    """(opération, latence « image exacte » en s) de chaque essai, par classe, dans l'ordre du CSV ; mêmes règles d'infini que
+    `latencies_by_class`. L'opération (`spawn-body`, `non-joue-plage-epuisee`...) dit si l'essai a été joué."""
+    rows = list(csv.DictReader(io.StringIO(csv_text)))
+    if rows and "classe" not in rows[0]:
+        raise ValueError("ca45-latency.csv : colonne `classe` absente")
+    out: dict[str, list[tuple[str, float]]] = {}
+    for r in rows:
+        try:
+            v = float((r.get("latence_exacte_s") or "").strip())
+        except ValueError:
+            v = math.inf
+        out.setdefault(r["classe"], []).append(((r.get("operation") or "").strip(), v if math.isfinite(v) else math.inf))
+    return out
+
+
 def latencies_by_class(csv_text: str) -> dict[str, list[float]]:
     """Latences « image exacte » (s) par classe depuis `ca45-latency.csv`. Une latence absente, vide ou infinie compte comme infinie
     (« un essai sans image compte comme infini », protocole CA-45) : jamais écartée en silence."""
