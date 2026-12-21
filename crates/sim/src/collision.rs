@@ -47,6 +47,78 @@ fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
+/// Interrupteur du pré-filtre des recherches de franchissement ([`step_cannot_reach`]) : vrai en production. Il n'existe que pour
+/// les tests de conformité (`d102_prefilter.rs`, `contact.rs`), qui comparent les événements et les hachages avec et sans filtre ;
+/// aucune commande, aucun fichier ni aucune variable d'environnement ne le touche.
+static MEMBER_PREFILTER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Active ou coupe le pré-filtre (tests de conformité seulement).
+#[doc(hidden)]
+pub fn set_member_prefilter_enabled(enabled: bool) {
+    MEMBER_PREFILTER.store(enabled, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Les tests qui basculent l'interrupteur le font un à la fois (un seul processus sous `cargo test`).
+#[cfg(test)]
+pub(crate) static PREFILTER_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Marge relative du pré-filtre sur le rayon visé : 1 %.
+const PREFILTER_RELATIVE_MARGIN: f64 = 0.01;
+/// Marge absolue du pré-filtre, m.
+const PREFILTER_ABSOLUTE_MARGIN_M: f64 = 1.0e3;
+
+/// Vrai si le pas `step` ne peut PAS amener la distance des corps `a` et `b` sous `target_m` (rayon cumulé, ou rayon de la lune
+/// face à une planète aplatie) : la recherche de franchissement (`first_inward_crossing_with`) rendrait alors `None`, sans qu'une
+/// seule de ses évaluations tombe sous le rayon. La sauter ne change donc aucun résultat. `d0` et `d1` sont les distances des
+/// centres aux deux extrémités du pas ; `surface_offset_m` est le rayon de la sphère qui contient la surface de `a` (0 pour une
+/// sphère déjà comptée dans `target_m`, le rayon équatorial pour une planète aplatie).
+///
+/// Rigueur de la borne.
+/// 1. Le polynôme de position est l'intégrale exacte de celui de vitesse (`eval_body` : `x = x0 + v0 dt h + dt^2 (a0 h^2/2 + b0
+///    h^3/6 + ...)`, `v = v0 + dt (a0 h + b0 h^2/2 + ...)`), donc `|r(t) - r(t0)| <= V (t - t0)`.
+/// 2. `V` majore `|w|` sur `h` dans `[0, 1]` : inégalité triangulaire sur les coefficients relatifs de `b` moins ceux de `a`,
+///    `|v0| + dt (|a0| + |b0|/2 + |b1|/3 + ... + |b6|/8)`, majorée de `1e-9` pour l'arrondi du calcul.
+/// 3. Le minimum de `|r|` sur le pas est au moins `(d0 + d1 - V dt) / 2` (intersection des deux cônes `d0 - V s` et `d1 - V (dt - s)`).
+/// 4. Planète aplatie : la surface est dans la sphère de son rayon équatorial `a_eq`, donc la distance signée à la surface vaut au
+///    moins `|r| - a_eq` (le calcul numérique de `signed_distance_icrf` a une erreur relative de l'ordre de `1e-9`).
+/// 5. Marge : on ne saute que si cette borne dépasse `1,01 target + 1 km`. Elle couvre l'erreur numérique du point 4 et les marges
+///    de confirmation d'un contact (`TOL-54`, `CONTACT_DISTANCE_RELATIVE_TOLERANCE` = `1e-9` relatif et `CONTACT_CONFIRM_SLACK_M`
+///    = 1 m, `TOL-78` (a) = `4e-10` relatif) : toutes sont bien plus petites que 1 % + 1 km. Ces tolérances ne servent qu'à ARRÊTER
+///    la recherche ; elle ne rend `Some` que si une évaluation tombe sous `target_m`, ce que la borne exclut.
+///
+/// Un pas non fini (NaN, infini) n'est jamais sauté.
+pub(crate) fn step_cannot_reach(
+    step: &StepPolynomial,
+    a: usize,
+    b: usize,
+    d0: f64,
+    d1: f64,
+    surface_offset_m: f64,
+    target_m: f64,
+) -> bool {
+    if !MEMBER_PREFILTER.load(std::sync::atomic::Ordering::Relaxed) {
+        return false;
+    }
+    let m = step.len();
+    let rel = |arr: &[f64], offset: usize| {
+        let mut sum = 0.0;
+        for c in 0..3 {
+            let d = arr[offset + 3 * b + c] - arr[offset + 3 * a + c];
+            sum += d * d;
+        }
+        sum.sqrt()
+    };
+    let dt = step.dt_s.abs();
+    let mut accel_bound = rel(&step.acceleration_m_per_s2, 0);
+    for k in 0..7 {
+        accel_bound += rel(&step.b, k * m) / (k as f64 + 2.0);
+    }
+    let v_max = (rel(&step.velocity_m_per_s, 0) + dt * accel_bound) * (1.0 + 1.0e-9);
+    let floor_m = 0.5 * (d0 + d1 - v_max * dt) - surface_offset_m;
+    // Écrit en positif : un NaN ne saute jamais la recherche.
+    floor_m > (1.0 + PREFILTER_RELATIVE_MARGIN) * target_m + PREFILTER_ABSOLUTE_MARGIN_M
+}
+
 /// Candidat du limiteur et du test intra-pas : la paire est en approche (`r.w < 0`) et son paramètre d'impact
 /// linéaire est inférieur à `2 R_cap`. `r` = position relative, `w` = vitesse relative, `r_sum_m` > 0.
 pub(crate) fn is_encounter_candidate(

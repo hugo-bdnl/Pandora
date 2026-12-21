@@ -175,6 +175,10 @@ fn pair_entry_t(
     if !(near_ends || is_encounter_candidate(r0, w0, limit_m, mu_rel)) {
         return None;
     }
+    // Pré-filtre rigoureux (voir `collision::step_cannot_reach`) : une recherche qui ne peut rien trouver est sautée.
+    if crate::collision::step_cannot_reach(step, s, p, norm(r0), norm(r1), 0.0, limit_m) {
+        return None;
+    }
     let h_of = |t: f64| ((t - step.t0_tdb_s) / step.dt_s).min(1.0);
     let distance = |t: f64| norm(relative(h_of(t)).0);
     let t = first_inward_crossing(&distance, limit_m, step.t0_tdb_s, step.t0_tdb_s + step.dt_s)?;
@@ -220,6 +224,62 @@ pub fn tidal_entry_at(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Conformité du pré-filtre (`collision::step_cannot_reach`) sur les entrées de Roche : mêmes entrées, mêmes bits, avec et sans
+    /// filtre, sur des passages rectilignes au-dessus et au-dessous de `a_fluide`, dont des frôlements à `1e-6` près.
+    #[test]
+    fn the_prefilter_never_changes_the_roche_entries_found() {
+        use crate::collision::{PREFILTER_TEST_LOCK, set_member_prefilter_enabled};
+        let _guard = PREFILTER_TEST_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (gm, radii) = ([1.0e15, 1.0e10], [1.0e6, 1.0e5]);
+        let limit = fluid_roche_limit_m(radii[1], gm[0], gm[1]);
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 11) as f64 / (1_u64 << 53) as f64
+        };
+        let (mut found, mut none) = (0, 0);
+        for k in 0..4_000 {
+            let speed = 1.0e2 * crate::det_math::pow(10.0, 2.5 * next());
+            let dt = 1000.0;
+            let offset = match k % 4 {
+                0 => limit * (1.0 + 1.0e-6),
+                1 => limit * (1.0 - 1.0e-6),
+                _ => limit * (0.2 + 3.0 * next()),
+            };
+            let mut step = StepPolynomial::zeroed(6);
+            step.dt_s = dt;
+            step.t1_tdb_s = dt;
+            step.position_m = vec![0.0, 0.0, 0.0, -0.5 * speed * dt, offset, 0.0];
+            step.velocity_m_per_s = vec![0.0, 0.0, 0.0, speed, 0.0, 0.0];
+            let scale = speed / dt;
+            for c in 0..6 {
+                step.acceleration_m_per_s2[c] = scale * (next() - 0.5);
+            }
+            for coefficient in &mut step.b {
+                *coefficient = 0.2 * scale * (next() - 0.5);
+            }
+            set_member_prefilter_enabled(true);
+            let with = tidal_entries(&step, &gm, &radii);
+            set_member_prefilter_enabled(false);
+            let without = tidal_entries(&step, &gm, &radii);
+            set_member_prefilter_enabled(true);
+            assert_eq!(with, without, "cas {k}");
+            for (a, b) in with.iter().zip(&without) {
+                assert_eq!(a.t_tdb_s.to_bits(), b.t_tdb_s.to_bits(), "cas {k}");
+            }
+            if with.is_empty() {
+                none += 1
+            } else {
+                found += 1
+            }
+        }
+        assert!(found > 300 && none > 300, "{found} / {none}");
+    }
 
     #[test]
     fn invalid_inputs_give_no_limit() {

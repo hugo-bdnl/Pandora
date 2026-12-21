@@ -10,7 +10,9 @@
 //! Le tri des candidats est celui de `earliest_contact` (paire en approche ou extrémité proche), avec pour la planète aplatie le
 //! rayon équatorial comme rayon de dépistage : un sur-ensemble de l'ellipsoïde, le franchissement exact décide.
 
-use crate::collision::{CrossingTolerance, first_inward_crossing_with, is_encounter_candidate};
+use crate::collision::{
+    CrossingTolerance, first_inward_crossing_with, is_encounter_candidate, step_cannot_reach,
+};
 use crate::constants::{
     CONTACT_ENDPOINT_DISTANCE_MULTIPLE, MASSIVE_ENCOUNTER_DT_MIN_S, MASSIVE_ENCOUNTER_FRACTION,
 };
@@ -96,6 +98,14 @@ fn pair_contact(
     if !(near_ends || is_encounter_candidate(r0, w0, screening_m, mu_sum)) {
         return None;
     }
+    // Pré-filtre rigoureux (voir `step_cannot_reach`) : une recherche qui ne peut rien trouver est sautée, mêmes résultats.
+    let (offset_m, target_m) = match &ellipsoid {
+        Some(e) => (e.equatorial_m(), watch.radii_m[b]),
+        None => (0.0, watch.radii_m[a] + watch.radii_m[b]),
+    };
+    if step_cannot_reach(step, a, b, norm(r0), norm(r1), offset_m, target_m) {
+        return None;
+    }
     let h_of = |t: f64| ((t - step.t0_tdb_s) / step.dt_s).min(1.0);
     match ellipsoid {
         Some(e) => {
@@ -164,4 +174,136 @@ pub fn encounter_limit_s(
         }
     }
     limit
+}
+
+#[cfg(test)]
+mod tests {
+    //! Conformité du pré-filtre (`collision::step_cannot_reach`) : mêmes contacts, mêmes bits, avec et sans filtre, dont une lune qui
+    //! frôle juste au-dessus du rayon (et juste en dessous).
+
+    use super::*;
+    use crate::collision::{PREFILTER_TEST_LOCK, set_member_prefilter_enabled};
+
+    const DT_S: f64 = 1000.0;
+    const GM: [f64; 2] = [1.0e15, 1.0e10];
+
+    fn pole() -> IauPole {
+        IauPole::new(
+            [0.0; 3],
+            [90.0, 0.0, 0.0],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )
+        .expect("pôle")
+    }
+
+    /// Pas rectiligne : le corps 0 au repos à l'origine, le corps 1 le long de `x` à la vitesse `speed`, à `y = offset`, qui passe
+    /// à `x = 0` au milieu du pas.
+    fn flyby(speed_m_per_s: f64, offset_m: f64) -> StepPolynomial {
+        let mut step = StepPolynomial::zeroed(6);
+        step.t0_tdb_s = 0.0;
+        step.dt_s = DT_S;
+        step.t1_tdb_s = DT_S;
+        step.position_m = vec![0.0, 0.0, 0.0, -0.5 * speed_m_per_s * DT_S, offset_m, 0.0];
+        step.velocity_m_per_s = vec![0.0, 0.0, 0.0, speed_m_per_s, 0.0, 0.0];
+        step
+    }
+
+    fn contact(step: &StepPolynomial, watch: &ContactWatch, filter: bool) -> Option<MemberContact> {
+        set_member_prefilter_enabled(filter);
+        let found = earliest_member_contact(step, &GM, watch, &pole());
+        set_member_prefilter_enabled(true);
+        found
+    }
+
+    fn spheres() -> ContactWatch {
+        ContactWatch {
+            radii_m: vec![1.0e6, 1.0e5],
+            planet: None,
+        }
+    }
+
+    fn oblate() -> ContactWatch {
+        ContactWatch {
+            radii_m: vec![1.0e6, 1.0e5],
+            planet: Some(Ellipsoid::new(1.2e6, 1.0e6).expect("ellipsoïde")),
+        }
+    }
+
+    /// Rayon de contact en `y` d'un passage au-dessus de l'équateur : `R_lune + a` (ellipsoïde) ou `R_planète + R_lune` (sphères).
+    const SPHERE_CONTACT_M: f64 = 1.1e6;
+    const OBLATE_CONTACT_M: f64 = 1.3e6;
+
+    #[test]
+    fn a_moon_grazing_just_above_the_radius_finds_no_contact_and_just_below_finds_one() {
+        let _guard = PREFILTER_TEST_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for (watch, radius) in [(spheres(), SPHERE_CONTACT_M), (oblate(), OBLATE_CONTACT_M)] {
+            for speed in [3.0e2, 3.0e3, 2.0e4] {
+                for (factor, touches) in [
+                    (1.0 + 1.0e-6, false),
+                    (1.0 + 1.0e-3, false),
+                    (1.0 - 1.0e-6, true),
+                    (1.0 - 1.0e-3, true),
+                ] {
+                    let step = flyby(speed, radius * factor);
+                    let (with, without) =
+                        (contact(&step, &watch, true), contact(&step, &watch, false));
+                    assert_eq!(with, without, "vitesse {speed}, facteur {factor}");
+                    assert_eq!(with.is_some(), touches, "vitesse {speed}, facteur {factor}");
+                    if let (Some(a), Some(b)) = (with, without) {
+                        assert_eq!(a.t_tdb_s.to_bits(), b.t_tdb_s.to_bits());
+                    }
+                }
+            }
+        }
+    }
+
+    /// 6 000 passages (rayon de dépistage, distance d'approche, vitesse, accélération et coefficients `b` tirés) : le filtre rend
+    /// exactement ce que rend la recherche seule, instants compris, et il saute bien des recherches (sinon le test ne dirait rien).
+    #[test]
+    fn the_prefilter_never_changes_the_contact_found_on_random_steps() {
+        let _guard = PREFILTER_TEST_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut state = 0x2545_F491_4F6C_DD1D_u64;
+        let mut next = || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 11) as f64 / (1_u64 << 53) as f64
+        };
+        let (mut found, mut skipped_candidates) = (0, 0);
+        for k in 0..6_000 {
+            let (watch, radius) = if k % 2 == 0 {
+                (spheres(), SPHERE_CONTACT_M)
+            } else {
+                (oblate(), OBLATE_CONTACT_M)
+            };
+            let speed = 1.0e2 * crate::det_math::pow(10.0, 2.5 * next());
+            let mut step = flyby(speed, radius * (0.2 + 3.0 * next()));
+            // Accélération et coefficients `b` : des courbures de l'ordre de la vitesse sur le pas.
+            let scale = speed / DT_S;
+            for c in 0..6 {
+                step.acceleration_m_per_s2[c] = scale * (next() - 0.5);
+            }
+            for coefficient in &mut step.b {
+                *coefficient = 0.2 * scale * (next() - 0.5);
+            }
+            let (with, without) = (contact(&step, &watch, true), contact(&step, &watch, false));
+            assert_eq!(with, without, "cas {k}");
+            if let (Some(a), Some(b)) = (with, without) {
+                assert_eq!(a.t_tdb_s.to_bits(), b.t_tdb_s.to_bits(), "cas {k}");
+                found += 1;
+            } else {
+                skipped_candidates += 1;
+            }
+        }
+        assert!(
+            found > 300 && skipped_candidates > 300,
+            "{found} / {skipped_candidates}"
+        );
+    }
 }
