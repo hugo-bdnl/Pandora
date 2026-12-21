@@ -386,6 +386,26 @@ pub struct TestMassPropagator {
     pub(super) work: Option<WorkMeter>,
 }
 
+/// Fragments de masses-tests par fil du pool (D102).
+///
+/// Le jeu réel est ordonné et le coût d'une particule varie d'un facteur 100 : en `fils` plages contiguës de même taille, la
+/// première portait 3,1 fois les sous-pas des autres à 6 fils (66 000 contre 21 000 à 28 000 par an) et fixait la durée de la phase.
+/// Avec `FRAGMENTS_PER_THREAD` fois plus de plages que de fils, le pool (rayon) vole les plages restantes : la phase suit la
+/// moyenne. Le résultat ne dépend pas du nombre de fragments (chaque particule ne lit que l'anneau et son propre état ; les tables de
+/// nœuds sont des fonctions pures de l'anneau ; les compteurs sont des sommes d'entiers et des extrema), voir
+/// `d102_fragments.rs` et le test de déterminisme à 1, 2, 3 et 6 fils. Mémoire : un `ShardScratch` porte `2 << shared_level_max` tables de nœuds (128 par défaut) ; le pic de mémoire
+/// de la scène du produit à 6 fils est consigné dans `measurements/4c/d102/`.
+const FRAGMENTS_PER_THREAD: usize = 4;
+
+/// Nombre de fragments (donc de tampons de travail) pour `threads` fils : un seul sans pool.
+fn fragment_count(threads: usize) -> usize {
+    if threads > 1 {
+        threads * FRAGMENTS_PER_THREAD
+    } else {
+        1
+    }
+}
+
 impl TestMassPropagator {
     /// Libère les plus anciens blocs au-delà de `retained_spans`, sauf celui qui contient l'instant épinglé
     /// ([`Self::retain_from`]) et ceux qui le suivent.
@@ -427,7 +447,7 @@ impl TestMassPropagator {
         } else {
             None
         };
-        let scratch = (0..config.shards)
+        let scratch = (0..fragment_count(config.shards))
             .map(|_| ShardScratch::with_pb(bodies, config.shared_level_max, config.pb.as_ref()))
             .collect();
         let ring = match &config.pb {
@@ -824,7 +844,7 @@ impl TestMassPropagator {
         };
         self.retain_from_tdb_s = None;
         if resize {
-            self.scratch = (0..self.config.shards)
+            self.scratch = (0..fragment_count(self.config.shards))
                 .map(|_| {
                     ShardScratch::with_pb(
                         bodies,
