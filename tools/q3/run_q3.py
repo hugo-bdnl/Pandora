@@ -297,6 +297,13 @@ def run_campaign(cfg: Config, stamp: str, started: datetime, spec: Spec | None =
         campaign.write_step(cfg.out, step, out.checks, {**out.perf, "commit": git["commit"], "official": cfg.official})
         bad = sum(1 for c in out.checks if c.status == FAIL)
         print(f"          {len(out.checks)} contrôles, {bad} FAIL", flush=True)
+        if out.abort:
+            # Geste raté : les passes suivantes (et les étapes pilotées qui suivent) échoueraient pareil. On s'arrête, on marque la campagne
+            # non officielle (le dossier est à déplacer avant de rejouer : PROTOCOLE.md § 1) et la synthèse dit INVALIDE.
+            print(f"ARRÊT : {out.abort}. Étapes suivantes non jouées (NON MESURÉ).", file=sys.stderr, flush=True)
+            if cfg.official:
+                (cfg.out / INVALID_MARKER).write_text(f"{stamp} : arrêt anticipé, {out.abort}\n", encoding="utf-8")
+            break
     sleep = power.check_sleeps(started, datetime.now(timezone.utc))
     print(f"Veille système : {sleep.describe()}", flush=True)
     return finish(cfg, git, machine_info, idle, ctx, stamp, notes, time.perf_counter() - t0, sleep, spec)

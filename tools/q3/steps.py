@@ -36,6 +36,7 @@ LOAD_FUZZ_LIMIT_MS = 10_000.0         # plan U4 § 6.2 : aucun chargement > 10 s
 class StepOutput:
     checks: list[Check] = field(default_factory=list)
     perf: dict = field(default_factory=dict)
+    abort: str = ""     # non vide : la campagne s'arrête après cette étape (passe invalide : geste raté), la raison est affichée et consignée
 
 
 @dataclass
@@ -192,8 +193,10 @@ def pass_timeout_s(cfg: Config) -> float:
 
 
 def run_passes(cfg: Config, step: str, exe: Path, n: int, extra: list[str], sample_memory: bool, shot: bool,
-               out_checks: list[Check], ca_for_proc: str, jump: bool = True) -> list[Path]:
-    """Joue `n` passes (repos entre chacune) ; rend les dossiers de sortie des passes menées au bout."""
+               out_checks: list[Check], ca_for_proc: str, jump: bool = True, abort: list[str] | None = None) -> list[Path]:
+    """Joue `n` passes (repos entre chacune) ; rend les dossiers de sortie des passes menées au bout.
+    `abort` (liste de sortie) : si la passe qui vient de finir n'a pas le cran 1 an/s actif (geste raté), les passes suivantes ne sont PAS
+    jouées (elles échoueraient pareil : 1 h 20 pour rien) et la raison est ajoutée à `abort`."""
     dirs = []
     for k in range(1, n + 1):
         d = cfg.raw(step) / f"pass-{k}"
@@ -210,16 +213,34 @@ def run_passes(cfg: Config, step: str, exe: Path, n: int, extra: list[str], samp
             out_checks += [replace(c, name=f"[passe {k}] {c.name}") for c in apprun.check_memory(
                 run.memory, wall_s=run.wall_s, min_samples=60 if cfg.official else 3, min_wall_s=60.0 if cfg.official else 5.0)]
         dirs.append(d)
+        if abort is not None and (reason := pass_not_valid(cfg, d, f"passe {k}")):
+            abort.append(f"{step} passe {k}/{n} : {reason}")
+            print(f"  {step} : {reason} ; passes suivantes non jouées, campagne arrêtée", flush=True)
+            break
         if k < n:
             procs.rest(cfg.rest_s)
     return dirs
 
 
-def analyze_dirs(dirs: list[Path], cfg: Config, out: StepOutput, ca: str) -> list[product.PassResult]:
+def pass_not_valid(cfg: Config, d: Path, label: str) -> str:
+    """Raison pour laquelle la passe pilotée `d` est invalide (cran 1 an/s non actif), chaîne vide si elle est valide ou illisible
+    (une sortie illisible est un FAIL de l'analyse, pas un arrêt)."""
+    try:
+        p = product.analyze_pass(d, label, cfg.warmup_s, cfg.cran_warmup_s)
+    except (contracts.ContractViolation, HarnessError):
+        return ""
+    if product.cran_active(p):
+        return ""
+    return ("cran 1 an/s non actif (horloge à " + f"{p.years_per_s * product.JULIAN_YEAR_S:.3g} s/s" + ", aucun changement de vitesse vu)"
+            if p.cran_wall_s is None else "cran 1 an/s non actif (horloge à " + f"{p.years_per_s * product.JULIAN_YEAR_S:.3g} s/s dans la fenêtre)")
+
+
+def analyze_dirs(dirs: list[Path], cfg: Config, out: StepOutput, ca: str, scene: bool = False) -> list[product.PassResult]:
+    """`scene` : passes pilotées (clic sur le cran 1 an/s) : la fenêtre commence aussi `cfg.cran_warmup_s` après le changement de vitesse."""
     results = []
     for i, d in enumerate(dirs, start=1):
         try:
-            results.append(product.analyze_pass(d, f"passe {i}", cfg.warmup_s))
+            results.append(product.analyze_pass(d, f"passe {i}", cfg.warmup_s, cfg.cran_warmup_s if scene else None))
         except (contracts.ContractViolation, HarnessError) as exc:
             out.checks.append(fail(ca, f"[passe {i}] frames.csv / run.json", str(exc)))
     return results
@@ -230,11 +251,14 @@ def step_scene(cfg: Config, ctx: Context, step: str = "ca80-scene") -> StepOutpu
     if (c := need_probe(ctx, "CA-80")) is not None:
         return StepOutput([c])
     out = StepOutput()
-    dirs = run_passes(cfg, step, cfg.portable_exe, cfg.scene_passes, [], False, True, out.checks, "CA-80")
-    passes = analyze_dirs(dirs, cfg, out, "CA-80")
+    stop: list[str] = []
+    dirs = run_passes(cfg, step, cfg.portable_exe, cfg.scene_passes, [], False, True, out.checks, "CA-80", abort=stop)
+    out.abort = "; ".join(stop)
+    passes = analyze_dirs(dirs, cfg, out, "CA-80", scene=True)
     if not passes:
         out.checks.append(fail("CA-80", "passes analysables", "aucune passe exploitable"))
         return out
+    out.checks += product.cran_checks(["CA-80", "CA-84"], passes)      # CA-84 (CPU actif du produit) est mesuré sur les mêmes passes
     out.checks += product.stability_checks("CA-80", passes, expect_profiling=False)
     out.checks += product.ca80_checks(passes, min_passes=cfg.scene_passes, min_window_s=cfg.min_window_s)
     out.checks += product.ca84_product_checks(passes)
@@ -248,7 +272,13 @@ def step_memory(cfg: Config, ctx: Context, step: str = "ca82-memory") -> StepOut
     if (c := need_probe(ctx, "CA-82")) is not None:
         return StepOutput([c])
     out = StepOutput()
-    run_passes(cfg, step, cfg.portable_exe, cfg.memory_passes, [], True, False, out.checks, "CA-82")
+    stop: list[str] = []
+    dirs = run_passes(cfg, step, cfg.portable_exe, cfg.memory_passes, [], True, False, out.checks, "CA-82", abort=stop)
+    out.abort = "; ".join(stop)
+    # Les images de ces passes servent ici à une seule chose : prouver que la scène a tourné à 1 an/s (une mémoire mesurée à 1 s/s est sans valeur).
+    passes = analyze_dirs(dirs, cfg, out, "CA-82", scene=True)
+    if passes:
+        out.checks += product.cran_checks(["CA-82"], passes)
     return out
 
 
@@ -263,6 +293,7 @@ def step_tracy(cfg: Config, ctx: Context, head: str, step: str = "ca80-tracy", s
     if not cfg.profiling_exe.is_file():
         return StepOutput([fail("CA-80", "build profiling pour Tracy", f"absent : {cfg.profiling_exe} (étape build sautée ou en échec)")])
     d = cfg.raw(step)
+    stop: list[str] = []
     trace = d / "scene.tracy"
     cmd = tracy_capture_cmd(trace, int(pass_timeout_s(cfg)))
     if cmd is None:
@@ -272,7 +303,7 @@ def step_tracy(cfg: Config, ctx: Context, head: str, step: str = "ca80-tracy", s
         capture = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         try:
             time.sleep(2.0)
-            dirs = run_passes(cfg, step, cfg.profiling_exe, 1, ["--root", str(cfg.root)], False, False, out.checks, "CA-80")
+            dirs = run_passes(cfg, step, cfg.profiling_exe, 1, ["--root", str(cfg.root)], False, False, out.checks, "CA-80", abort=stop)
         finally:
             try:
                 capture.wait(timeout=60)
@@ -282,7 +313,10 @@ def step_tracy(cfg: Config, ctx: Context, head: str, step: str = "ca80-tracy", s
     size = trace.stat().st_size if trace.is_file() else 0
     out.checks.append(Check("CA-80", "trace Tracy conservée", verdict(size > 0), f"{size / 1e6:.1f} Mo", "> 0",
                             detail=str(trace.relative_to(cfg.out)) if size else "tracy-capture n'a rien écrit"))
-    passes = analyze_dirs(dirs, cfg, out, "CA-80")
+    out.abort = "; ".join(stop)
+    passes = analyze_dirs(dirs, cfg, out, "CA-80", scene=True)
+    if passes:
+        out.checks += [replace(c, name="[tracy] " + c.name) for c in product.cran_checks(["CA-80"], passes)]
     for p in passes:
         out.checks += [replace(c, name="[tracy] " + c.name) for c in product.stability_checks("CA-80", [p], expect_profiling=True)
                        if "jeu de masses-tests" in c.name or "profiling" in c.name or "dirty" in c.name]
@@ -369,10 +403,13 @@ def step_load(cfg: Config, ctx: Context, head: str, step: str = "ca83-load") -> 
     if (c := need_probe(ctx, ca)) is not None:
         out.checks.append(c)
     else:
+        stop: list[str] = []
         dirs = run_passes(cfg, step + "-scene", cfg.portable_exe, cfg.scene_passes, [product.LOAD_SCENE_ARG], False, True, out.checks, ca,
-                          jump=False)
-        scene_passes = analyze_dirs(dirs, cfg, out, ca)
+                          jump=False, abort=stop)
+        out.abort = "; ".join(stop)
+        scene_passes = analyze_dirs(dirs, cfg, out, ca, scene=True)
         if scene_passes:
+            out.checks += product.cran_checks([ca], scene_passes)
             out.checks += product.stability_checks(ca, scene_passes, expect_profiling=False, check_set=False)
         out.checks += product.load_scene_checks(ca, scene_passes, cfg.scene_passes, cfg.min_window_s)
         out.perf["loadScene"] = [{"label": p.label, **p.stats, "yearsPerS": p.years_per_s, "longFrames": p.long_frames} for p in scene_passes]

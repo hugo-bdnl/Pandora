@@ -105,6 +105,14 @@ publication de la vue (CA-96), latence (CA-159), débit à 5 ans/s (CA-157), co�
 `world`, `app`) sont lus par `tools/q4c/parsers.py` (formats imprimés par les tests) ; une ligne de banc absente (CA-156, CA-157 à 5 ans/s, classe `Lune` de CA-159) donne un FAIL, une preuve de contenu absente (`shadows` de `run.json`, `scene.json`) un ALERT, jamais un PASS.
 Procédure, durée (≈ 1 h 40), couverture (points d'instrumentation I-1 à I-5 livrés), couverture, points d'instrumentation du produit : `measurements/4c/PROTOCOLE.md`. Tests : `tools/q4c/tests/`.
 
+**Validité des passes pilotées (Q3 et 4c).** Une passe jouée par `drive.ps1` (scène de référence, mémoire, Tracy, scène de charge) doit avoir le cran « 1 an/s » actif. `q3.product.cran_checks`
+émet, pour chaque CA que les passes servent (CA-80, CA-84, CA-82, CA-83 ; CA-150, CA-151, CA-154, CA-158 en 4c), un contrôle « cran 1 an/s actif sur chaque passe » : le changement de vitesse est lu dans
+`frames.csv` (`speed_step_index` : l'horloge affichée dépasse 10 s/s sur deux fenêtres de 0,5 s consécutives) ; s'il manque, ou si l'horloge de la fenêtre reste sous 10 s/s, le contrôle est FAIL
+avec `data.invalidates` et le verdict du CA est **INVALIDE** (avant FAIL, jamais PASS). Cran actif et débit < 1 an/s (scène de charge : 0,18 an/s) n'est PAS une passe invalide : le geste a réussi, le monde est
+en retard, et c'est le contrôle de débit (ENF-05) qui juge. La fenêtre mesurée commence 10 s (`Config.cran_warmup_s`) après le changement de vitesse. Si la première passe d'une étape a le cran non actif,
+`run_passes` ne joue pas les suivantes, l'étape rend `StepOutput.abort` et `run_campaign` s'arrête (code 1, `NON-OFFICIELLE.txt` écrit en mode officiel, étapes suivantes NON MESURÉ).
+Le geste attend `SCENE_JUMP_WAIT_MS` (4 s) après « Go » : le saut de date reconstruit le monde en 2,6 s (`tools/q3/gestures.py`). Tests : `tools/q3/tests/test_cran_gate.py` (fixtures : `tools/q3/tests/fixtures/campagne-4c-n1/`, réductions des vrais `frames.csv`).
+
 ## Relevé agents automatique (lot 0a, CA-98)
 
 ```

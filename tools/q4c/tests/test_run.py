@@ -381,6 +381,65 @@ class ShotStepTest(unittest.TestCase):
         self.assertEqual([c.status for c in out.checks], [FAIL])
 
 
+class AbortTest(unittest.TestCase):
+    """Un geste raté (cran 1 an/s non actif, `StepOutput.abort`) arrête la campagne au lieu de jouer 1 h 20 pour rien."""
+
+    def play(self, official):
+        from datetime import datetime, timezone
+        from q3 import product
+        root = Path(tempfile.mkdtemp(prefix="q4c-abort-"))
+        out = root / ("official" if official else "rehearsal")
+        invalid = product.cran_checks(["CA-80", "CA-84"], [product.analyze_pass(
+            ROOT / "tools" / "q3" / "tests" / "fixtures" / "campagne-4c-n1" / "ca150-scene-pass-1", "passe 1", 10.0, 10.0)])
+        later = mock.Mock(return_value=StepOutput([Check("CA-96", "m", PASS)]))
+        funcs = {"ca150-scene": lambda c, x, h: StepOutput(steps.relabel(invalid, steps.MAP_SCENE), abort="ca150-scene passe 1/3 : cran 1 an/s non actif"),
+                 "ca154-memory": later, "ca96-publish": later}
+        spec = run_q3.Spec(**{**run_q4c.SPEC.__dict__, "funcs": funcs})
+        sleep = power.SleepCheck(datetime.now(timezone.utc), datetime.now(timezone.utc))
+        err = io.StringIO()
+        args = ["--out", str(out), "--only", "ca150-scene", "ca154-memory", "ca96-publish", "--root", str(ROOT)] + ([] if official else ["--rehearsal"])
+        with mock.patch.dict(os.environ, {"PANDORA_MACHINE": "m"}), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err), \
+                mock.patch.object(envinfo, "git_state", return_value=CLEAN), mock.patch.object(envinfo, "idle_cpu_pct", return_value=1.0), \
+                mock.patch.object(envinfo, "list_process_names", return_value=[]), mock.patch.object(envinfo, "find_tool", return_value="t"), \
+                mock.patch.object(envinfo, "machine_info", return_value={}), mock.patch.object(power, "run_awake", side_effect=lambda f: f()), \
+                mock.patch.object(power, "check_sleeps", return_value=sleep), mock.patch.object(procs, "rest"):
+            code = run_q3.main(args, spec)
+        return code, out, later, err.getvalue()
+
+    def test_the_following_steps_are_not_played_and_the_verdicts_are_invalid(self):
+        code, out, later, err = self.play(official=False)
+        later.assert_not_called()
+        self.assertEqual(code, 1)
+        self.assertIn("ARRÊT", err)
+        text = (out / "summary.md").read_text(encoding="utf-8")
+        self.assertRegex(text, r"\| CA-150 \|.*\*\*INVALIDE\*\*")
+        self.assertRegex(text, r"\| CA-151 \|.*\*\*INVALIDE\*\*")
+        self.assertRegex(text, r"\| CA-154 \|.*\*\*NON MESURÉ\*\*")
+        self.assertFalse((out / "steps" / "ca154-memory").exists())
+
+    def test_an_official_campaign_that_stops_is_marked_unofficial_so_that_the_folder_must_be_moved(self):
+        code, out, _, _ = self.play(official=True)
+        marker = (out / run_q3.INVALID_MARKER).read_text(encoding="utf-8")
+        self.assertIn("arrêt anticipé", marker)
+        self.assertIn("cran 1 an/s non actif", marker)
+        self.assertIn("NON OFFICIELLE", (out / "summary.md").read_text(encoding="utf-8"))
+        self.assertEqual(code, 1)
+
+    def test_relabeling_keeps_the_stop_request_and_the_invalidating_marker(self):
+        out = steps.relabeled(StepOutput([Check("CA-80", "cran", FAIL, data={"invalidates": True})], abort="raison"), steps.MAP_SCENE)
+        self.assertEqual((out.abort, out.checks[0].ca, out.checks[0].data), ("raison", "CA-150", {"invalidates": True}))
+
+    def test_the_gate_reaches_the_four_gesture_steps_of_the_4c_campaign(self):
+        # CA-150 et CA-151 (scène), CA-150 (Tracy), CA-154 (mémoire), CA-158 (scène de charge) : mêmes CA que les contrôles émis par q3.steps
+        import inspect
+        self.assertEqual(steps.MAP_SCENE["CA-80"], "CA-150")
+        self.assertEqual(steps.MAP_SCENE["CA-84"], "CA-151")
+        self.assertEqual(steps.MAP_MEMORY["CA-82"], "CA-154")
+        self.assertEqual(steps.MAP_LOAD["CA-83"], "CA-158")
+        self.assertEqual(steps.MAP_TRACY["CA-80"], "CA-150")
+        self.assertIn("relabeled(q3steps.step_memory", inspect.getsource(steps.step_memory))
+
+
 if __name__ == "__main__":
     unittest.main()
 

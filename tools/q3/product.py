@@ -26,6 +26,11 @@ LAB_DECADE_HIGH = 25                  # `lab path` parcourt [10^0 ; 10^26[ ; la 
 RANGE_MIN_TDB_S, RANGE_MAX_TDB_S = -757_425_600.0, 2_429_870_400.0   # plage D42 : 1976-01-01 à 2076-12-31 (crates/data/src/initial.rs, world/src/time.rs)
 JUMP_MIN_S = 0.25 * JULIAN_YEAR_S     # |écart de sim_t_tdb_s| entre deux images au-delà duquel c'est une discontinuité (saut ou recul de
                                       # date) ; la gigue observée d'une image à l'autre reste sous 2,6e6 s (~0,08 an), à 1 an/s
+CRAN_ACTIVE_MIN_S_PER_S = 10.0        # horloge affichée plus rapide que 10 s/s : le cran 1 an/s est actif. Cran non pris : l'horloge cible court à
+                                      # 1 s/s (campagne 4c n° 1 : 0,99999 à 1,00002 s/s sur 7 passes) ; un monde en retard, cran actif, reste au-dessus
+                                      # de 10^5 s/s (scène de charge : 5,6e6 s/s)
+CRAN_MEDIAN_HALF = 4                 # demi-largeur (images) de la médiane qui borne chaque fenêtre
+CRAN_PROBE_S = 0.5                    # durée de chacune des deux fenêtres consécutives qui détectent le changement de vitesse
 EXPECTED_RESOLUTION = [1920, 1080]    # ENF-01 : 1080p
 DEFAULT_PRESENT_MODE = "fifo"         # mode par défaut du produit (cli.rs)
 
@@ -46,6 +51,8 @@ class PassResult:
     stale_frames: int | None = None        # images `sim_stale` de la fenêtre ; None : colonne absente (anciennes sorties)
     jumps: int = 0                         # discontinuités de date trouvées dans la fenêtre après chauffe (saut ou recul)
     trimmed_s: float = 0.0                 # durée retirée du début de la fenêtre (jusqu'à la dernière discontinuité)
+    cran_wall_s: float | None = None       # instant (s après la première image) où l'horloge affichée passe au-dessus de CRAN_ACTIVE_MIN_S_PER_S ;
+                                           # None : aucun changement de vitesse vu après la dernière discontinuité (cran non pris)
 
 
 def years_per_s(frames: dict[str, list[float]]) -> float:
@@ -71,6 +78,37 @@ def last_discontinuity(sim: list[float], limit_s: float = JUMP_MIN_S) -> tuple[i
     return len(idx), (idx[-1] if idx else None)
 
 
+def speed_step_index(t: list[float], sim: list[float], start: int = 0, min_rate: float = CRAN_ACTIVE_MIN_S_PER_S,
+                     span_s: float = CRAN_PROBE_S) -> int | None:
+    """Indice de la première image à partir de laquelle l'horloge affichée court à plus de `min_rate` s/s, ou None. Deux fenêtres
+    consécutives de `span_s` doivent toutes deux dépasser `min_rate`, et chaque borne est la médiane de 9 images voisines : une image
+    isolée à l'instant décalé (jusqu'à 2,6e6 s d'écart, D93 ; 1e5 s sur la trace synthétique des tests) ne déclenche rien. L'indice est celui du
+    début de la première fenêtre, au plus `span_s` avant le clic réel."""
+    n = len(t)
+
+    def at(k: int) -> float:
+        return median(sim[max(0, k - CRAN_MEDIAN_HALF):k + CRAN_MEDIAN_HALF + 1])
+
+    def end_of(i: int, from_j: int) -> int:
+        j = max(i, from_j)
+        while j < n and t[j] - t[i] < span_s:
+            j += 1
+        return j
+
+    j1 = j2 = start
+    for i in range(start, n):
+        j1 = end_of(i, j1)
+        if j1 >= n:
+            return None
+        j2 = end_of(j1, j2)
+        if j2 >= n:
+            return None
+        s0, s1, s2 = at(i), at(j1), at(j2)
+        if (s1 - s0) / (t[j1] - t[i]) > min_rate and (s2 - s1) / (t[j2] - t[j1]) > min_rate:
+            return i
+    return None
+
+
 def frames_over(frames: dict[str, list[float]], limit_ms: float = FRAME_LIMIT_MS) -> int:
     """Nombre d'intervalles de frame strictement supérieurs à `limit_ms`."""
     t = frames["t_wall_s"]
@@ -92,11 +130,19 @@ def stale_in_window(frames_csv: str | Path, warmup_s: float, from_wall_s: float 
     return sum(1 for f in flags if f in ("1", "true"))
 
 
-def analyze_pass(out_dir: str | Path, label: str, warmup_s: float = WARMUP_S) -> PassResult:
+def analyze_pass(out_dir: str | Path, label: str, warmup_s: float = WARMUP_S, cran_warmup_s: float | None = None) -> PassResult:
     """Passe analysée. La fenêtre commence après la chauffe ET après la dernière discontinuité de `sim_t_tdb_s` (saut de date de la
     scène) : le débit et la plage ne portent que sur la portion continue. Le nombre de discontinuités et la durée retirée sont
-    conservés (`jumps`, `trimmed_s`) pour que `ca80_checks` les signale ; rien n'est retiré en silence."""
+    conservés (`jumps`, `trimmed_s`) pour que `ca80_checks` les signale ; rien n'est retiré en silence.
+
+    `cran_warmup_s` (passes pilotées par la scène, qui sélectionnent le cran 1 an/s par un clic) : la fenêtre commence aussi
+    `cran_warmup_s` après le changement de vitesse observé dans `frames.csv` (`speed_step_index`), pour ne pas mêler la chauffe à
+    1 s/s au débit. Cran jamais vu : la fenêtre n'est pas coupée, `cran_wall_s` reste None et `cran_active` rend faux (passe invalide)."""
     run, frames = contracts.load_outputs(out_dir)
+    t_all, sim_all = frames["t_wall_s"], frames["sim_t_tdb_s"]
+    _, after_jump = last_discontinuity(sim_all)
+    step = speed_step_index(t_all, sim_all, after_jump or 0)
+    cran_wall_s = None if step is None else t_all[step]
     win = analysis.select_window(frames, warmup_s)
     jumps, first = last_discontinuity(win["sim_t_tdb_s"])
     trimmed_s, from_wall = 0.0, None
@@ -106,10 +152,46 @@ def analyze_pass(out_dir: str | Path, label: str, warmup_s: float = WARMUP_S) ->
         if len(win["t_wall_s"]) - first < 2:
             raise contracts.ContractViolation("frames.csv: moins de 2 frames après la dernière discontinuité de date")
         win = {k: v[first:] for k, v in win.items()}
+    if cran_warmup_s is not None and cran_wall_s is not None and cran_wall_s + cran_warmup_s > win["t_wall_s"][0]:
+        from_wall = cran_wall_s + cran_warmup_s
+        keep = [i for i, x in enumerate(win["t_wall_s"]) if x >= from_wall]
+        if len(keep) < 2:
+            raise contracts.ContractViolation("frames.csv: moins de 2 frames après le changement de vitesse et sa chauffe")
+        win = {k: [v[i] for i in keep] for k, v in win.items()}
     sim = win["sim_t_tdb_s"]
     return PassResult(label, run, analysis.frame_stats(win), years_per_s(win), frames_over(win),
                       analysis.gpu_by_decade(win), analysis.check_cpu_split(win), sim[0], sim[-1],
-                      stale_in_window(Path(out_dir) / "frames.csv", warmup_s, from_wall), jumps, trimmed_s)
+                      stale_in_window(Path(out_dir) / "frames.csv", warmup_s, from_wall), jumps, trimmed_s, cran_wall_s)
+
+
+def cran_active(p: PassResult) -> bool:
+    """Le cran 1 an/s a pris effet : un changement de vitesse est vu ET l'horloge de la fenêtre court à plus de CRAN_ACTIVE_MIN_S_PER_S.
+    Faux : l'horloge cible reste à 1 s/s, le geste a raté et la passe est INVALIDE pour tout CA qu'elle sert. Un cran actif avec un monde
+    en retard (débit sous 1 an/s) est vrai ici : c'est un FAIL réel d'ENF-05, jugé par le contrôle du débit."""
+    return p.cran_wall_s is not None and p.years_per_s * JULIAN_YEAR_S > CRAN_ACTIVE_MIN_S_PER_S
+
+
+INVALIDATES = "invalidates"     # clé de `Check.data` : un FAIL de ce contrôle rend la passe, donc le CA, INVALIDE (`q3.summary`)
+
+
+def cran_checks(cas: list[str], passes: list[PassResult]) -> list[Check]:
+    """Contrôle bloquant de validité, un par CA servi par les passes pilotées : le cran 1 an/s est actif sur CHAQUE passe. Sans lui, la
+    physique tourne presque à l'arrêt et tout ce que la passe mesure (fps, CPU actif, mémoire) est sans valeur : le FAIL rend le CA
+    INVALIDE (verdict propre, jamais un PASS sur une passe ratée). Distinct d'un monde en retard : cran actif et débit < 1 an/s est un FAIL
+    réel d'ENF-05, jugé par le contrôle de débit, pas ici."""
+    def one(p: PassResult) -> str:
+        rate = p.years_per_s * JULIAN_YEAR_S
+        if p.cran_wall_s is None:
+            return f"{p.label} : AUCUN changement de vitesse (horloge {rate:.3g} s/s)"
+        late = " (monde en retard sur 1 an/s : débit " + f"{p.years_per_s:.3f} an/s)" if p.years_per_s < RATE_MIN_YEARS_PER_S else ""
+        return f"{p.label} : cran pris à {p.cran_wall_s:.1f} s, horloge {rate:.3g} s/s{late}" if cran_active(p) else \
+            f"{p.label} : changement de vitesse à {p.cran_wall_s:.1f} s mais horloge {rate:.3g} s/s dans la fenêtre"
+    ok = bool(passes) and all(cran_active(p) for p in passes)
+    detail = ("" if ok else "PASSE INVALIDE : le cran 1 an/s n'est pas actif (geste raté : clic perdu pendant le saut de date ?), la physique tourne à "
+              "1 s/s ; tout ce que cette passe mesure est sans valeur. À rejouer après correction du geste (tools/q3/gestures.py).")
+    return [Check(ca, "cran 1 an/s actif sur chaque passe (validité de la passe)", verdict(ok),
+                  "; ".join(one(p) for p in passes) or "aucune passe", f"horloge > {CRAN_ACTIVE_MIN_S_PER_S:g} s/s après le geste",
+                  "validité", detail, {INVALIDATES: True}) for ca in cas]
 
 
 def _median_of(passes: list[PassResult], key: str) -> float:

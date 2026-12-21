@@ -37,7 +37,7 @@ def relabel(cs: list[Check], mapping: dict[str, str]) -> list[Check]:
 
 
 def relabeled(out: StepOutput, mapping: dict[str, str]) -> StepOutput:
-    return StepOutput(relabel(out.checks, mapping), out.perf)
+    return StepOutput(relabel(out.checks, mapping), out.perf, out.abort)
 
 
 # ---------------------------------------------------------------------------------------------------------------------

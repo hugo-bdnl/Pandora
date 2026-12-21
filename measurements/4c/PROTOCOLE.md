@@ -1,6 +1,6 @@
 # Lot 4c d'E1.2 : protocole de la campagne de performance officielle
 
-Auteur : qa-engineer. Statut : **harnais prêt, points d'instrumentation I-1 à I-5 livrés, campagne non jouée** (contrôle à sec : § 10). Sources : spec 004 § 8.7 (CA-150 à CA-159), CA-127
+Auteur : qa-engineer. Statut : **harnais prêt, points d'instrumentation I-1 à I-5 livrés ; campagne n° 1 jouée le 2026-12-21 et NON RECEVABLE (geste du cran 1 an/s, § 11) ; à rejouer** (contrôle à sec : § 10). Sources : spec 004 § 8.7 (CA-150 à CA-159), CA-127
 (l. 291), ligne 4c (l. 173) ; `docs/00-cadrage/exigences.md` (ENF-01, 03, 04, 05, 20, 26) ; `docs/architecture/budget-performance.md` ;
 `docs/SUIVIS.md` (lignes 10, 20 et 52) ; protocole de la campagne d'E1.1 `measurements/q3/PROTOCOLE.md` (conditions, refus, reprise : **repris tels
 quels**, ce document ne répète que les différences).
@@ -26,6 +26,9 @@ python tools/q4c/run_q4c.py
   mêmes refus, mêmes codes de sortie (0 / 1 / 2), mêmes options (`--list`, `--rehearsal`, `--only`, `--skip`, `--allow-dirty`,
   `--ignore-processes`) et mêmes règles d'invalidation que Q3 (`measurements/q3/PROTOCOLE.md` § 1 et § 10) ; **pas de reprise partielle d'une campagne officielle** : une étape à refaire impose une campagne complète sur un arbre propre (§ 5, § 6).
 - `python tools/q4c/run_q4c.py --list` : étapes et durées estimées, sans rien lancer.
+- **Fermer Radeon Software avant la commande.** Tuer le processus (`Stop-Process`, `taskkill`) ne suffit pas : il se relance aussitôt. La commande qui le ferme proprement
+  (vérifiée le 2026-12-21) est `& "C:\Program Files\AMD\CNext\CNext\cncmd.exe" exit` ; à lancer avec les droits administrateur. Vérifier ensuite
+  `Get-Process radeonsoftware, amdrsserv -ErrorAction SilentlyContinue` (aucune ligne attendue) ; le programme refuse (code 2) tant que l'un des deux tourne.
 - Refus (code 2, avant toute mesure) : `PANDORA_MACHINE` absente ; arbre git modifié ; processus gênant (jeu, navigateur, Radeon Software, Game Bar,
   `cargo`...) ; **CPU moyen > 10 % sur 10 s**, vérifié de nouveau après le repos de 5 min ; `tracy-capture` absent du `PATH` ; étape déjà présente ;
   veille impossible à empêcher. Vérifié sur ce poste, owner en train de jouer : `REFUS ... arbre modifié ... processus à fermer : amdrsserv, gamebar,
@@ -45,7 +48,7 @@ Chiffres de `--list` (compilation : ordre de grandeur) ; les durées des bancs `
 | repos | 5 min au repos puis contrôle de la charge CPU | non | 5 min |
 | `probe` | lance le portable 3 s : commit embarqué, pilote, écran ; vérifie que les données portent 26 corps dont 12 lunes et que les 13 textures de `MOON_TEXTURES` sont sous `assets/textures` (SHA-256 consignés ; une absente = FAIL) | oui | 0,5 min |
 | `ca153-startup` | 5 démarrages jusqu'à `PANDORA_FIRST_FRAME` | non (fenêtre visible) | 2,3 min |
-| `ca150-scene` | 3 passes de la scène de référence E1.2 à 1 an/s | **oui** | 5,7 min |
+| `ca150-scene` | 3 passes de la scène de référence E1.2 à 1 an/s (attente de 4 s après le saut de date, § 11) ; **s'arrête après la passe 1 si le cran 1 an/s n'est pas actif** | **oui** | 5,9 min (2,2 si arrêt) |
 | `ca154-memory` | 2 passes avec échantillonnage RAM / VRAM | **oui** | 3,9 min |
 | `ca150-tracy` | 1 passe sur le build `profiling` avec `tracy-capture` | **oui** | 2,1 min |
 | `lab-path` | 3 passes `lab path` (r1, référence B de CA-151) puis 3 passes `lab path --scene e12` (CA-152), de 60 s | non (fenêtre `lab`) | 11,0 min |
@@ -103,6 +106,14 @@ NON MESURÉ (étape sautée ou interrompue). Un CA n'est jamais PASS faute de co
 build `profiling` pour attribuer les frames > 25 ms (aucune zone Tracy sur le fil de la physique : attribution à la main si ALERT). Scène de charge : `ca158-load`,
 même principe sur `--load-scene`.
 
+**Validité des passes pilotées (contrôle bloquant, § 11).** Chaque passe jouée par la souris (`ca150-scene`, `ca150-tracy`, `ca154-memory`, scène de charge de `ca158-load`) doit avoir le cran
+« 1 an/s » actif : l'horloge affichée dépasse 10 s/s (lecture de `sim_t_tdb_s` dans `frames.csv`, `product.cran_checks`). Sinon le contrôle « cran 1 an/s actif sur chaque passe » est FAIL pour **chaque**
+CA que la passe sert (CA-150, CA-151 volet produit, CA-154, CA-158) et leur verdict est **INVALIDE** : fps, CPU actif, mémoire mesurés sur une physique presque à l'arrêt ne prouvent rien. Deux cas à ne pas confondre :
+**cran non actif** (l'horloge cible court à 1 s/s : geste raté, passe INVALIDE, à rejouer après correction) et **monde en retard** (cran actif, débit < 1 an/s : FAIL réel d'ENF-05 par le contrôle de débit ; la scène de charge est
+à 0,18 an/s). La fenêtre mesurée de ces passes commence 10 s après le changement de vitesse observé (`Config.cran_warmup_s`), en plus des 10 s de chauffe depuis la première image et de la dernière discontinuité de date.
+**Arrêt anticipé** : si la première passe d'une étape pilotée a le cran non actif, les passes suivantes ne sont pas jouées, la campagne s'arrête (message `ARRÊT`, code 1, `NON-OFFICIELLE.txt` écrit : déplacer le dossier avant de rejouer, § 6)
+et les étapes suivantes restent NON MESURÉ.
+
 ## 5. Captures plein écran (CA-152)
 
 `ca152-shots` lance le portable une fois par planète : recherche de la planète par la boîte de recherche (le produit vole vers elle et la cadre), 9 s de vol, capture
@@ -117,6 +128,9 @@ anneaux, toujours visibles. Jupiter : saut de date vers 2036-01-02 16:44 UTC, mi
 Identiques à Q3. Une correction commitée change `HEAD` : **toute reprise après un commit du produit ou du harnais impose une campagne complète** (c'est aussi le cas d'un changement de date de capture, § 5). Les points d'instrumentation du § 7
 sont livrés (`9711115`, `c782801`) : la campagne officielle se joue sur un `HEAD` qui les contient (un binaire antérieur laisserait CA-150 et CA-152 « À TRANCHER » faute de
 preuve des ombres, et CA-156, CA-157, CA-159 en FAIL faute de ligne de mesure).
+
+Une campagne **non recevable** (geste raté, veille, arrêt anticipé) n'est jamais effacée : son dossier est déplacé vers `measurements/4c/official-n<k>-<commit>/` avec un `LECTURE.md` qui dit pourquoi
+(campagne n° 1 : `official-n1-0ed72b7/`), puis la campagne est rejouée sur un `HEAD` propre.
 
 ## 7. Points d'instrumentation du produit : tous livrés
 
@@ -165,3 +179,34 @@ est un FAIL (« non prouvé »), une preuve de contenu absente d'un `run.json` o
 - **Non jouées, faute de pouvoir le faire sans gêner l'owner** : `ca152-shots` et les passes du produit (elles prennent la souris et le premier plan), les bancs `cargo` (compilation
   release de ~10 min de `pandora-render`, `pandora-world` et `pandora-app` : aucun binaire de test n'existe dans `target\release`, et les bancs GPU exigent un GPU libre), `portable`.
   Première exécution réelle : la campagne officielle ou une répétition `python tools/q4c/run_q4c.py --rehearsal` sur une machine libre.
+
+## 11. Campagne n° 1 (2026-12-21, `0ed72b7`) : geste du cran 1 an/s raté, correctif et vérification
+
+**Constat.** Dans `ca150-scene`, `ca150-tracy` et `ca154-memory` (6 passes sur 6), `sim_t_tdb_s` avance de 1 s par seconde (0,99999 à 1,00002 s/s) et `warmup.png` montre « 1 s/s » sélectionné : le clic sur le cran n'a pas pris.
+La scène de charge (3 passes, sans saut de date) a bien pris le cran (changement de vitesse à 2,1 s ; 0,17 à 0,18 an/s, monde en retard).
+
+**Cause (établie sur les sorties brutes).** Le saut de date reconstruit le monde (masses-tests et lunes du lot 4c) et dure **2,60 à 2,65 s** entre l'appui sur « Go » (première image `sim_stale` : 4,60 s après la première image,
+7 passes) et la première image à la nouvelle date (7,19 à 7,30 s). Le geste attendait 1,0 s après « Go » : l'appui sur le cran tombait ~1,1 à 1,2 s **avant** la fin du saut (0,06 + 0,40 + 1,0 + 0,15 = 1,61 s après l'appui sur « Go »
+contre 2,65 s). Le produit ne perd pas l'ordre de vitesse une fois émis : `dispatch` le met dans le canal de l'hôte, qui traite les ordres dans l'ordre d'envoi (`crates/world/src/host.rs:751-767`), et `SimClock::jumped_to`
+conserve le facteur (`crates/world/src/time.rs:409`). La cause précise de la perte (clic sur un élément déplacé par la barre du temps pendant la reconstruction : barre de progression du saut, `crates/ui/src/panels/time.rs:256-293`,
+barre ancrée en bas au centre `crates/ui/src/ui.rs:506`) reste une **hypothèse non vérifiée** : le geste vise (690, 1034), où le bouton « 1 yr/s » se trouve bien hors saut. Vérification : voir ci-dessous.
+
+**Correctif.** `gestures.SCENE_JUMP_WAIT_MS` = 4 000 ms (4,61 s entre « Go » et le cran : 1,96 s, soit 74 %, de marge sur le pire saut mesuré). Pas de condition observable depuis le pilote (`frames.csv` n'est écrit qu'à la sortie du
+produit, aucun canal vers le harnais pendant la passe) : délai justifié par la mesure, contrôle a posteriori par `product.cran_checks` et arrêt anticipé (§ 4). La recherche de Jupiter garde `JUMP_WAIT_MS` = 1 s : sa capture de la campagne n° 1
+montre Jupiter sélectionné et cadré à 2036-01-02 16:44:08 (le saut y dure 3,64 s ; la saisie dans la boîte de recherche, en haut à gauche, n'est pas déplacée par la barre du temps).
+
+**Verdicts de la campagne n° 1 invalides** (liste complète dans `official-n1-0ed72b7/LECTURE.md`, complétée par le relevé ci-dessus) : CA-150 (fps, p99, CPU, frames longues, bornages, débit : tout est mesuré à 1 s/s) ; CA-151 volet produit
+(`[produit] temps CPU actif`, `PASS` sans valeur ; le volet `path` contre B vient de `lab` et reste valable) ; CA-154 (RAM, VRAM) ; décades du produit consignées de `ca150-scene` (INFO, CA-152). **Valables** : CA-153, CA-155, CA-156 (FAIL réel),
+CA-157, CA-158 (3 passes à cran actif), CA-159 (FAIL réel), CA-127, CA-96, suivis 10 et 20, CA-03, les captures de `ca152-shots`, et les contrôles d'ombres de `run.json`.
+
+**Vérification du geste (PC au repos, après correction), sans rejouer la campagne :**
+
+```powershell
+cd D:\Projects\Pandora
+$env:PANDORA_MACHINE = "AMD Ryzen 5 5500, AMD Radeon RX 6700, 16 Go RAM, 1920x1080 (budget-performance.md s.1)"
+python tools/q4c/run_q4c.py --rehearsal --only probe ca150-scene
+```
+
+Répétition non officielle (1 passe, ~1 min, sous `measurements/4c/rehearsal/<horodatage>/`) : lire `steps/ca150-scene/measure.md`, ligne « cran 1 an/s actif sur chaque passe » (PASS, « cran pris à ~9 s, horloge ~3e7 s/s »)
+et `raw/ca150-scene/pass-1/warmup.png` (« 1 yr/s » surligné). **Cette vérification exige les binaires et le dossier portable à jour** (`--only probe ca150-scene` ne compile rien : dossier `D:\Projects\Pandora-portable\Pandora-0.0.0-4c`).
+En cas d'échec, relever sur le `warmup.png` ce que le clic a touché, puis compter les images `sim_stale` de `frames.csv` pour mesurer la durée du saut.
