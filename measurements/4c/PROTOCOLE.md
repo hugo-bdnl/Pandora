@@ -27,7 +27,7 @@ python tools/q4c/run_q4c.py
   `--ignore-processes`) et mêmes règles d'invalidation que Q3 (`measurements/q3/PROTOCOLE.md` § 1 et § 10) ; **pas de reprise partielle d'une campagne officielle** : une étape à refaire impose une campagne complète sur un arbre propre (§ 5, § 6).
 - `python tools/q4c/run_q4c.py --list` : étapes et durées estimées, sans rien lancer.
 - **Fermer Radeon Software avant la commande.** Tuer le processus (`Stop-Process`, `taskkill`) ne suffit pas : il se relance aussitôt. La commande qui le ferme proprement
-  (vérifiée le 2026-12-21) est `& "C:\Program Files\AMD\CNext\CNext\cncmd.exe" exit` ; à lancer avec les droits administrateur. Vérifier ensuite
+  (vérifiée le 2026-12-21) est `& "C:\Program Files\AMD\CNext\CNext\cncmd.exe" exit` ; elle a suffi sans droits administrateur. Vérifier ensuite
   `Get-Process radeonsoftware, amdrsserv -ErrorAction SilentlyContinue` (aucune ligne attendue) ; le programme refuse (code 2) tant que l'un des deux tourne.
 - Refus (code 2, avant toute mesure) : `PANDORA_MACHINE` absente ; arbre git modifié ; processus gênant (jeu, navigateur, Radeon Software, Game Bar,
   `cargo`...) ; **CPU moyen > 10 % sur 10 s**, vérifié de nouveau après le repos de 5 min ; `tracy-capture` absent du `PATH` ; étape déjà présente ;
