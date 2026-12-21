@@ -1,0 +1,43 @@
+## powercfg /getactivescheme
+GUID du mode de gestion de l'alimentationÿ: 381b4222-f694-41f0-9685-ff5bb260df2e  (Utilisation normale)## Charge CPU (5 echantillons a 1 s)
+6
+1
+3
+5
+3
+## Processus par CPU cumule (top 12)
+
+Name                     Id CPU_s WS_MiB
+----                     -- ----- ------
+SteelSeriesEngine      7476  6422     91
+SteelSeriesPrism      11096  5536     29
+SteelSeriesSonar       7564  1426    164
+claude                13232   800    315
+OneDrive.Sync.Service 19736   758     18
+ApCent                11160   648     79
+SteelSeriesGGEZ        2924   424    128
+claude                 9612   383    496
+ReflectMonitor         8196   334     31
+SteelSeriesGG         14168   297     52
+claude                10380   295    222
+claude                17072   161    105
+
+
+
+## Processus par CPU instantane (delta sur 5 s, top 8)
+
+Name                 Id CPU_pct_of_one_core
+----                 -- -------------------
+SteelSeriesEngine  7476                 3,4
+SteelSeriesPrism  11096                 3,1
+SteelSeriesSonar   7564                 2,2
+ReflectMonitor     8196                 0,6
+powershell        31472                 0,6
+claude            17072                 0,3
+RuntimeBroker     10680                   0
+sihost             7996                   0
+
+
+
+## Logiciel : date
+2026-12-22T00:06:08.2045321+01:00
