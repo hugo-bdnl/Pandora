@@ -1,0 +1,25 @@
+round=1 state=base load_before=[2 1 1 5 2 ]
+CA157 threads=6 warp_years_per_s=5 achieved_years_per_s=0.8555 moons=12 test_masses=10000
+round=1 state=new load_before=[4 13 28 1 4 ]
+CA157 threads=6 warp_years_per_s=5 achieved_years_per_s=0.9070 moons=12 test_masses=10000
+round=1 state=s1 load_before=[0 87 57 24 6 ]
+CA157 threads=6 warp_years_per_s=5 achieved_years_per_s=1.3811 moons=12 test_masses=10000
+round=1 state=s2 load_before=[1 2 0 7 1 ]
+CA157 threads=6 warp_years_per_s=5 achieved_years_per_s=1.6902 moons=12 test_masses=10000
+round=2 state=base load_before=[0 5 6 2 2 ]
+CA157 threads=6 warp_years_per_s=5 achieved_years_per_s=0.8452 moons=12 test_masses=10000
+round=2 state=new load_before=[6 4 6 2 6 ]
+CA157 threads=6 warp_years_per_s=5 achieved_years_per_s=0.9070 moons=12 test_masses=10000
+round=2 state=s1 load_before=[0 2 2 4 22 ]
+CA157 threads=6 warp_years_per_s=5 achieved_years_per_s=1.3708 moons=12 test_masses=10000
+round=2 state=s2 load_before=[23 2 4 1 2 ]
+CA157 threads=6 warp_years_per_s=5 achieved_years_per_s=1.6903 moons=12 test_masses=10000
+round=3 state=base load_before=[3 2 12 1 0 ]
+CA157 threads=6 warp_years_per_s=5 achieved_years_per_s=0.8451 moons=12 test_masses=10000
+round=3 state=new load_before=[0 7 4 10 2 ]
+CA157 threads=6 warp_years_per_s=5 achieved_years_per_s=0.9070 moons=12 test_masses=10000
+round=3 state=s1 load_before=[9 5 4 6 5 ]
+CA157 threads=6 warp_years_per_s=5 achieved_years_per_s=1.3708 moons=12 test_masses=10000
+round=3 state=s2 load_before=[3 4 3 1 8 ]
+CA157 threads=6 warp_years_per_s=5 achieved_years_per_s=1.6697 moons=12 test_masses=10000
+FINISHED

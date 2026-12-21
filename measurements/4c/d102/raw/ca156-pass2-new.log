@@ -1,0 +1,6 @@
+state=new load_before=[19 19 4 4 2 ] start=00:30:39
+CA156-DETAIL threads=1 e11 avec=0.6483 sans=0.0162 ; e12 avec=1.9121 sans=1.0587 (s par an, médianes) ; ronde de 1.25 an
+CA156 threads=1 e11_s_per_year=0.63213 e12_s_per_year=0.85664 j2_earth=true test_masses=10000 rounds=10 ratio_min=1.2357 ratio_max=1.8140 invalid_rounds=0
+CA156-DETAIL threads=6 e11 avec=0.3275 sans=0.0161 ; e12 avec=1.1031 sans=0.7010 (s par an, médianes) ; ronde de 2.25 an
+CA156 threads=6 e11_s_per_year=0.31118 e12_s_per_year=0.40603 j2_earth=true test_masses=10000 rounds=10 ratio_min=1.2260 ratio_max=1.3584 invalid_rounds=0
+end=00:32:20 load_after=[4 3 1 2 9 ]
