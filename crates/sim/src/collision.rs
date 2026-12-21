@@ -116,7 +116,24 @@ pub(crate) fn step_cannot_reach(
     let v_max = (rel(&step.velocity_m_per_s, 0) + dt * accel_bound) * (1.0 + 1.0e-9);
     let floor_m = 0.5 * (d0 + d1 - v_max * dt) - surface_offset_m;
     // Écrit en positif : un NaN ne saute jamais la recherche.
-    floor_m > (1.0 + PREFILTER_RELATIVE_MARGIN) * target_m + PREFILTER_ABSOLUTE_MARGIN_M
+    let skip = floor_m > (1.0 + PREFILTER_RELATIVE_MARGIN) * target_m + PREFILTER_ABSOLUTE_MARGIN_M;
+    #[cfg(test)]
+    if skip {
+        PREFILTER_TEST_SKIPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+    skip
+}
+
+/// Recherches sautées par le pré-filtre (tests de `sim` : sous le verrou [`PREFILTER_TEST_LOCK`], la différence avant / après prouve que
+/// le filtre saute des recherches et que la comparaison avec et sans filtre n'est pas vide).
+#[cfg(test)]
+pub(crate) static PREFILTER_TEST_SKIPS: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+/// Seuil du pré-filtre pour une borne `floor_m` donnée (frontière exacte de [`step_cannot_reach`]) : tests de frontière.
+#[cfg(test)]
+pub(crate) fn prefilter_threshold_m(target_m: f64) -> f64 {
+    (1.0 + PREFILTER_RELATIVE_MARGIN) * target_m + PREFILTER_ABSOLUTE_MARGIN_M
 }
 
 /// Candidat du limiteur et du test intra-pas : la paire est en approche (`r.w < 0`) et son paramètre d'impact

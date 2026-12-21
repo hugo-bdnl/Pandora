@@ -182,7 +182,11 @@ mod tests {
     //! frôle juste au-dessus du rayon (et juste en dessous).
 
     use super::*;
-    use crate::collision::{PREFILTER_TEST_LOCK, set_member_prefilter_enabled};
+    use crate::collision::{
+        PREFILTER_TEST_LOCK, PREFILTER_TEST_SKIPS, prefilter_threshold_m,
+        set_member_prefilter_enabled,
+    };
+    use std::sync::atomic::Ordering::Relaxed;
 
     const DT_S: f64 = 1000.0;
     const GM: [f64; 2] = [1.0e15, 1.0e10];
@@ -276,6 +280,7 @@ mod tests {
             (state >> 11) as f64 / (1_u64 << 53) as f64
         };
         let (mut found, mut skipped_candidates) = (0, 0);
+        let skips_before = PREFILTER_TEST_SKIPS.load(Relaxed);
         for k in 0..6_000 {
             let (watch, radius) = if k % 2 == 0 {
                 (spheres(), SPHERE_CONTACT_M)
@@ -301,9 +306,49 @@ mod tests {
                 skipped_candidates += 1;
             }
         }
+        // Le filtre saute réellement des recherches (sinon la comparaison avec et sans filtre ne dirait rien).
+        let skips = PREFILTER_TEST_SKIPS.load(Relaxed) - skips_before;
+        assert!(skips > 1_000, "recherches sautées : {skips}");
         assert!(
             found > 300 && skipped_candidates > 300,
             "{found} / {skipped_candidates}"
         );
+    }
+
+    /// Décalage `y` d'un passage rectiligne (vitesse `speed`, milieu du pas à `x = 0`) pour lequel la borne du pré-filtre vaut
+    /// exactement `lower_bound_m` : `d0 = d1 = sqrt(h^2 + y^2)` avec `h = v dt / 2`, borne `d - h (1 + 1e-9)`.
+    fn offset_for_bound(speed_m_per_s: f64, lower_bound_m: f64) -> f64 {
+        let half_path = 0.5 * speed_m_per_s * DT_S;
+        let d = lower_bound_m + half_path * (1.0 + 1.0e-9);
+        (d * d - half_path * half_path).sqrt()
+    }
+
+    /// Juste au-dessus et juste au-dessous de la VRAIE frontière du filtre (`1,01 cible + 1 km`, plus le rayon équatorial pour une
+    /// planète aplatie) : au-dessus la recherche est sautée, au-dessous elle a lieu ; dans les deux cas le résultat est celui de la
+    /// recherche seule (ici aucun contact : la distance minimale réelle, `y`, dépasse la cible).
+    #[test]
+    fn the_prefilter_switches_exactly_at_its_own_boundary() {
+        let _guard = PREFILTER_TEST_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for (watch, target, surface) in [(spheres(), 1.1e6, 0.0), (oblate(), 1.0e5, 1.2e6)] {
+            for speed in [1.0e2, 5.0e2, 2.0e3] {
+                let boundary = prefilter_threshold_m(target) + surface;
+                for (factor, skipped) in [(1.0 + 1.0e-6, true), (1.0 - 1.0e-6, false)] {
+                    let step = flyby(speed, offset_for_bound(speed, boundary * factor));
+                    let before = PREFILTER_TEST_SKIPS.load(Relaxed);
+                    let with = contact(&step, &watch, true);
+                    let jumped = PREFILTER_TEST_SKIPS.load(Relaxed) - before;
+                    let without = contact(&step, &watch, false);
+                    assert_eq!(
+                        jumped,
+                        u64::from(skipped),
+                        "vitesse {speed}, facteur {factor}"
+                    );
+                    assert_eq!(with, without, "vitesse {speed}, facteur {factor}");
+                    assert!(with.is_none(), "la distance minimale dépasse la cible");
+                }
+            }
+        }
     }
 }

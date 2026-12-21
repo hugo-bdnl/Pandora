@@ -229,7 +229,10 @@ mod tests {
     /// filtre, sur des passages rectilignes au-dessus et au-dessous de `a_fluide`, dont des frôlements à `1e-6` près.
     #[test]
     fn the_prefilter_never_changes_the_roche_entries_found() {
-        use crate::collision::{PREFILTER_TEST_LOCK, set_member_prefilter_enabled};
+        use crate::collision::{
+            PREFILTER_TEST_LOCK, PREFILTER_TEST_SKIPS, set_member_prefilter_enabled,
+        };
+        use std::sync::atomic::Ordering::Relaxed;
         let _guard = PREFILTER_TEST_LOCK
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -243,6 +246,7 @@ mod tests {
             (state >> 11) as f64 / (1_u64 << 53) as f64
         };
         let (mut found, mut none) = (0, 0);
+        let skips_before = PREFILTER_TEST_SKIPS.load(Relaxed);
         for k in 0..4_000 {
             let speed = 1.0e2 * crate::det_math::pow(10.0, 2.5 * next());
             let dt = 1000.0;
@@ -278,7 +282,52 @@ mod tests {
                 found += 1
             }
         }
+        let skips = PREFILTER_TEST_SKIPS.load(Relaxed) - skips_before;
+        assert!(skips > 500, "recherches sautées : {skips}");
         assert!(found > 300 && none > 300, "{found} / {none}");
+    }
+
+    /// Frontière exacte du filtre pour Roche (`1,01 a_fluide + 1 km`) : au-dessus la recherche est sautée, au-dessous elle a lieu, et
+    /// les entrées sont celles de la recherche seule (aucune : la distance minimale réelle dépasse `a_fluide`).
+    #[test]
+    fn the_roche_prefilter_switches_exactly_at_its_own_boundary() {
+        use crate::collision::{
+            PREFILTER_TEST_LOCK, PREFILTER_TEST_SKIPS, prefilter_threshold_m,
+            set_member_prefilter_enabled,
+        };
+        use std::sync::atomic::Ordering::Relaxed;
+        let _guard = PREFILTER_TEST_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (gm, radii) = ([1.0e15, 1.0e10], [1.0e6, 1.0e5]);
+        let limit = fluid_roche_limit_m(radii[1], gm[0], gm[1]);
+        let dt = 1000.0;
+        for speed in [1.0e2, 5.0e2, 2.0e3] {
+            let half_path = 0.5 * speed * dt;
+            for (factor, skipped) in [(1.0 + 1.0e-6, true), (1.0 - 1.0e-6, false)] {
+                let d = prefilter_threshold_m(limit) * factor + half_path * (1.0 + 1.0e-9);
+                let offset = (d * d - half_path * half_path).sqrt();
+                let mut step = StepPolynomial::zeroed(6);
+                step.dt_s = dt;
+                step.t1_tdb_s = dt;
+                step.position_m = vec![0.0, 0.0, 0.0, -half_path, offset, 0.0];
+                step.velocity_m_per_s = vec![0.0, 0.0, 0.0, speed, 0.0, 0.0];
+                let before = PREFILTER_TEST_SKIPS.load(Relaxed);
+                set_member_prefilter_enabled(true);
+                let with = tidal_entries(&step, &gm, &radii);
+                let jumped = PREFILTER_TEST_SKIPS.load(Relaxed) - before;
+                set_member_prefilter_enabled(false);
+                let without = tidal_entries(&step, &gm, &radii);
+                set_member_prefilter_enabled(true);
+                assert_eq!(
+                    jumped,
+                    u64::from(skipped),
+                    "vitesse {speed}, facteur {factor}"
+                );
+                assert_eq!(with, without);
+                assert!(with.is_empty());
+            }
+        }
     }
 
     #[test]
