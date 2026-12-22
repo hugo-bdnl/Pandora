@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-22 (lot 4d fusionné et poussé, lot 4e en préparation)_
+_Mis à jour : 2026-12-22 (lot 4d fusionné et poussé, lot 4e en cours)_
 
 ## Phase
 
@@ -8,7 +8,7 @@ _Mis à jour : 2026-12-22 (lot 4d fusionné et poussé, lot 4e en préparation)_
 `feat/e1.2-cadrage` (poussée, lots 3 à 4d fusionnés). Cadrage : `docs/00-cadrage/perimetre.md` § E1.2 ;
 spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (70 CA) ; architecture : ADR-0029 ; physique :
 `docs/physics/lunes-et-aplatissement.md`, `ombres-eclipses.md`, `orientation-corps.md`, TOL-60 à TOL-80 ; décisions :
-`docs/00-cadrage/decisions-owner.md` (D140 dernière).
+`docs/00-cadrage/decisions-owner.md` (D142 dernière).
 
 ## Cap
 
@@ -35,12 +35,13 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 - **4a** recette hors performance (`measurements/4a/verdicts.md`) ; **4a-bis** tests en deux niveaux (D138).
 - **4b** banc physique long et correctif « option A » (`measurements/4b/verdicts.md` § 8). Parties d'avant 4b refusées.
 - **4c** campagne de performance n° 2 (`measurements/4c/verdicts.md`), fusionné et poussé ; CA-156 écart accepté (D139) ;
-  CA-158 consigné (0,165 an/s), à présenter en 4e.
+  CA-158 consigné (0,165 an/s), écart accepté (D142).
 - **4d** captures (`measurements/4d/README.md`), fusionné et poussé : cinq captures validées (CA-123, D140),
   `T_aer` calé à 0,12, références CA-60 n° 1, 2, 3 et 5 remplacées (CA-162), test sur la scène du produit, faux liseré
   bleu des anneaux de Saturne corrigé. Une revue faite, défauts majeurs corrigés.
-- **Suite** : 4e démo (vidéo jouée par l'owner, CA-145), 4f rapport.
-- Version jouable pour l'owner : `D:\Projects\Pandora-jeu\Pandora-0.1.0\pandora.exe` (dossier portable, hors dépôt) ; zip en pré-version GitHub `e1.2-preview-0.1.0`.
+- **4e**, branche `feat/e1.2-4e`, non poussée (`measurements/4e/README.md`) : écarts présentés (D141, D142), version 0.1.1 construite ;
+  bloqué par la vidéo de l'owner (CA-145, CA-146). Suite : 4f rapport.
+- Version jouable pour l'owner : `D:\Projects\Pandora-jeu\Pandora-0.1.1\pandora.exe` (dossier portable, hors dépôt) ; zip de la 0.1.0 en pré-version GitHub `e1.2-preview-0.1.0`.
 
 ## Prochaines étapes
 
@@ -48,7 +49,7 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En attente owner
 
-- 4e : jouer et filmer la vidéo (CA-145), lire le tableau des géocroiseurs (CA-114 c) et le débit de la scène de charge (CA-158).
+- 4e : jouer et filmer la vidéo (CA-145, CA-146), déroulé dans `measurements/4e/README.md`.
 - Plus tard : campagne de mesure officielle ENF-05 (débit à 26 corps), PC au repos.
 
 ## Suivis
