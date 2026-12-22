@@ -3,10 +3,10 @@
 _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. Tenu à jour avec `STATUS.md`._
 
 ## Par lot à venir
-- Lot 4d : anneau F de Saturne non dessiné (la matière s'arrête à 136 780 km) ; il lui faut sa zone et ses paramètres sourcés. Bords en escalier (limbe, anneaux, ombre du globe) et luminosité anneaux / globe non validée au-delà de 6° de phase.
+- Lot 4d : anneau F de Saturne non dessiné (la matière s'arrête à 136 780 km) ; il lui faut sa zone et ses paramètres sourcés. Bords en escalier (limbe, anneaux, ombre du globe, pointillé d'un pixel sur l'horizon vu du sol) et luminosité anneaux / globe non validée au-delà de 6° de phase.
 - Lot 4d : calottes sud non cartographiées de Pluton et Charon grises et lisses, frontière franche très visible ; neige d'hiver figée sur la texture de la Terre.
 - Lot 4d : les scènes figées `measurements/4d/scenes/` ne sont reliées au monde du produit par aucun test (`gen/` hors workspace) : une régression d'orientation ou de temps de lumière resterait verte. Test côté `pandora-app` à ajouter (`ca60_t0`, `c_io_shadow`).
-- Lot 4d : `ca60_image_diff` rend des sphères à axes codés en dur, il ne protège pas la scène du produit ; TOL-76 ne voit pas un changement de `T_aer` (même constante des deux côtés).
+- Lot 4d : TOL-76 ne voit pas un changement de `T_aer` (même constante des deux côtés) ; `e12_4d_image_diff` le voit à +0,03 par la seule fraction de pixels (marge 7).
 - Recette : imposer `PANDORA_REQUIRE_TEXTURES=1`, sinon les tests d'image passent au vert sans textures (D48).
 - Lot 3d : « Simulation en retard » ne signale un retard qu'à la borne de 2076 ; sous la borne, une physique qui ne suit pas la vitesse demandée n'est pas signalée (défaut antérieur : `clamped` n'a jamais mesuré un retard). À brancher sur un vrai écart publié / voulu, sans clignotement.
 - Lot 3d : le monde en retard à la borne est testé par fonction pure et par lecture d'image, pas par un hôte réellement débordé (40 s de test, abandonné).
@@ -32,7 +32,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Tests instables (hors lot 1a) : `the_clock_stays_frozen_during_a_long_cancel` 1/15 (fenêtre entre reprise d'horloge et `Progress(1.0)`, course hôte non écartée) ; `d94_host_prefetch`, `d93_save_load_hash` et `p5a_event_journal p15b` sensibles à la charge à 26 corps (exécutés seuls).
 - Lot 3f → 4a : jouer la barrière de recette avec `PANDORA_REQUIRE_DEMO=1` (sinon les tests de la démo livrée passent sans rien vérifier sur un clone propre).
 - Lot 3f : avertissement « Limite de Roche franchie : rupture par marée non simulée » trompeur pour un météore de 10 m (déjà en E1.1, règle R-4 d'`impacts.md`) : formulation ou seuil à revoir (`astrophysicist`).
-- Lot 3g : captures de référence du lab à refaire avec accord owner (axe de la Lune et de Mars corrigé d’environ 1,6°, Neptune 0,5°, Terre 0,14° ; `measurements/r2/`) ; `d94_host_view` (images périmées) sensible à la charge.
+- Lot 3g : `d94_host_view` (images périmées) sensible à la charge.
 - Lot 3h (barrière 2026-12-17, machine chargée, 28 min) : `r2_exposure::the_tone_curve_keeps_the_chromaticity_of_unclipped_pixels` a échoué à la création du graphe (tampon GPU `exposure-histogram` invalide, ressource GPU sous charge) ; `u4_demo_plays_without_intervention`, `d94_host_prefetch` (3) et `d94_host_view` aussi ; les 6 passent seuls.
 - Lot 1g : budget de rejeu 25 M (refus hostile 6,7 s au repos, ~9,7 s sous charge, borne 10 s du chien de garde U4f) ; marge sur le pire bloc légitime 1,6 à 26 corps, 1,0 à 36 ; piste R29 « enregistrer à frontière de bloc » ; borne de 10 s à inscrire ou non dans EF-31b (`product-owner`).
 - Lot 1g : `ca143` scénarios cite `89ba96c` ; le harnais classe le refus par budget sous `sim-invalid`.
@@ -256,7 +256,6 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Barrière du 2026-11-19 : un échec intermittent non identifié (sortie tronquée), repassé vert sans changement ; garder `--no-fail-fast` et la sortie complète au prochain cas.
 - Test `u4_demo_plays_without_intervention` intermittent : un `Select(None)` après `Pause(true)` n'est pas toléré (seul l'ordre inverse l'est) ; vu une fois pendant D94 étape C.
 - Barrière du 2026-12-09 : sous charge parallèle, 3 à 8 tests `pandora-world` et `pandora-app` échouent ou s'arrêtent en `0xc0000409` (p5b_*, d94_host_*, u4_*), jeu différent à chaque passe ; tous verts en série (`--no-capture`). Piste : pression mémoire ou pile ; limiter `test-threads` des binaires lourds dans `.config/nextest.toml` (qa-engineer).
-- Lot 4 : captures d'éclipse à exposition fixée et consignée, pour qu'elles restent comparables d'une version à l'autre.
 - Lot 2a : surcoût CPU des ombres quadratique (4,4 ns par paire : +0,3 ms à 300 corps, +4,4 ms à 1 000 corps tous visibles). Rien à faire en E1.2 (26 corps) ; pré-filtrage spatial à prévoir quand les scènes dépasseront ~300 corps visibles (créations, galaxie). Décision orchestrateur, pas de plafond.
 - Lot 0d (D119) : piste (b) quadripôle au-delà de `R_PB` codée et désactivée (`PbConfig.quadrupole_far`), erreur de modèle environ 30 fois plus faible mais coût ×1,19 à ×1,28 ; à optimiser sous ×1,2 (D102) si un besoin de précision apparaît.
 - Lot 0d → avant le code de production du lot 1d : contact EF-24 avec la planète et les lunes absent près d'un système retenu (`scan_encounters` retire le barycentre sans ajouter les membres ; seul le limiteur les voit).

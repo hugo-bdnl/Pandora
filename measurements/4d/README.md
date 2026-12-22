@@ -1,7 +1,7 @@
 # Lot 4d d'E1.2 : cinq captures D106 (CA-123) et images E1.1 de CA-60 (CA-162)
 
-Statut : **les cinq captures (a) à (e) sont validées par l'owner (D140, 2026-12-22).** Les références CA-60 n° 1 à 3 de
-`measurements/r2/` sont remplacées ; la n° 5 recadrée attend d'être montrée à l'owner.
+Statut : **les cinq captures (a) à (e) sont validées par l'owner (D140, 2026-12-22).** Les références CA-60 n° 1, 2, 3 et 5 de
+`measurements/r2/` sont remplacées avec son accord (D140).
 
 ## Contenu
 
@@ -72,7 +72,7 @@ non mesuré). Valable sur la machine de référence seule (R03).
 
 `ca60_image_diff` rend la **scène du produit** (`scenes/ca60_t0.scene`, `e12_4d_common/ca60.rs`), un graphe neuf par capture.
 L'indice d'image du graphe neuf vaut le rang de la capture (0 à 5) : les références ont été rendues en série et le tramage en
-dépend. Mêmes seuils que CA-123. Les images 1, 2, 3, 4 et 6 sont identiques au bit près (MAE 0, max 0).
+dépend. Mêmes seuils que CA-123. Les six images sont identiques au bit près (MAE 0, max 0).
 
 | N° | Référence dans `r2/` | SHA-256 (début) |
 |---|---|---|
@@ -80,15 +80,15 @@ dépend. Mêmes seuils que CA-123. Les images 1, 2, 3, 4 et 6 sont identiques au
 | 2 | remplacée (= `2_..._head.png`) | `3d1890ba08774b39` |
 | 3 | remplacée (= `3_..._head.png`) | `0e2c65d8ebad4c93` |
 | 4, 6 | inchangées | `b737b28fb0bfc7c3`, `04ed58ee061e415d` |
-| 5 | **inchangée : le test échoue sur elle tant que l'owner n'a pas validé la candidate** (MAE 5,59, p99 15, fraction 5,2e-2) | `f9c5c8545ed539e9` |
+| 5 | remplacée (= `5_sky_from_earth_candidate.png`), validée par l'owner sur image | `9bc743e40be18414` |
 
-### N° 5 : candidate `ca60-head/5_sky_from_earth_candidate.png`
+### N° 5 : nouveau cadrage (`ca60-head/5_sky_from_earth_candidate.png`)
 
 Observateur à 2,000 m au-dessus de l'ellipsoïde (normale géodésique), 50,629° N, 108,850° O (lieu du cadrage d'origine) ;
 Soleil à -5,854° (-6° à l'origine : l'axe terrestre corrigé) ; visée à 25° dans l'azimut du Soleil, champ 60° ; horizon de
 niveau à la ligne 977 (abaissement 0,045°). Image proche de la référence d'origine. Défaut : 86 pixels de la ligne 977 prennent
 la couleur du ciel, en pointillé, tous à moins de 200 px des bords latéraux (crénelage d'un pixel, horizon au ras des centres de
-pixels ; cause exacte non vérifiée). Après accord : la copier sur `r2/5_sky_from_earth.png` et mettre `r2/framing.txt` à jour.
+pixels ; cause exacte non vérifiée).
 
 ### Écarts constatés avant re-référencement (`ca60-head/`)
 

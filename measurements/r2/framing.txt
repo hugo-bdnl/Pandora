@@ -1,6 +1,6 @@
 T0 = 2026-01-01T00:00:00 TDB (820497600 s après J2000 TDB) ; champ vertical 60.0° ; image 1920x1080
 # D140 (2026-12-22) : images 1 à 3 = rendu de la scène du produit (measurements/4d/scenes/ca60_t0.scene), validées par l'owner
-# (copie octet pour octet de measurements/4d/ca60-head/*_head.png). Images 4 à 6 inchangées.
+# (copie octet pour octet de measurements/4d/ca60-head/*_head.png). Images 4 et 6 inchangées.
 1_earth_limb_400km : Terre, 400 km d'altitude, nadir 62° vers le Soleil
   caméra ICRF (m) [-26535757784.563175, 132059829895.72145, 57267169975.33311]
   cible ICRF (m) [-26526208198.06052, 132057437690.72626, 57265414198.32868]
@@ -24,14 +24,13 @@ T0 = 2026-01-01T00:00:00 TDB (820497600 s après J2000 TDB) ; champ vertical 60.
   cible ICRF (m) [-458863967.4035421, -767304103.760174, -311195587.2581376]
   haut [0.0, 0.0, 1.0]
   exposition : luminance mesurée 1.5625e-2 cd/m², EV100 -3.00
-# 5 : entrée d'origine (image inchangée, observateur à 2 m au-dessus d'une SPHÈRE de 6 371 008 m). Recadrage D140 à 2 m au-dessus
-# de l'ellipsoïde : candidate measurements/4d/ca60-head/5_sky_from_earth_candidate.png, à montrer à l'owner avant de la figer.
-5_sky_from_earth : Ciel depuis la Terre, Soleil à -6°, champ 60° (étoiles : R3)
-  caméra ICRF (m) [-26527007817.965332, 132063786169.61765, 57273628487.406586]
-  cible ICRF (m) [-26522145605.34662, 132055058715.52094, 57274064874.207726]
-  haut [0.6269959314690109, -0.09627619530540688, 0.7730504486376182]
-  exposition : luminance mesurée 6.6738e0 cd/m², EV100 5.74
-  calculé : élévation solaire de l'observateur : -6.00°
+# 5 : recadrée à 2 m au-dessus de l'ellipsoïde, validée par l'owner (D140) ; rendu de la scène du produit.
+5_sky_from_earth : Ciel depuis la Terre, observateur à 2 m au-dessus de l'ellipsoïde, Soleil sous l'horizon, champ 60°, avec les étoiles du catalogue
+  caméra ICRF (m) [-26526984740.76117, 132063772562.22, 57273600672.67523]
+  cible ICRF (m) [-26522129190.238068, 132055040162.02864, 57274011544.93689]
+  haut [0.6286651726632156, -0.0981052474662446, 0.7714631949094635]
+  exposition : luminance mesurée 7.9218e0 cd/m², EV100 5.99
+  calculé : latitude géodésique 50.629°, longitude est -108.850° ; altitude 2.000 m ; élévation solaire -5.854° ; visée à 25° d'élévation ; horizon de niveau à la ligne 977.0 (abaissement 0.045°)
 6_solar_system_1e5au : Système solaire à 1e5 au (planètes sous le pixel)
   caméra ICRF (m) [2999615753929301.5, -4499425086494006.5, 1.3948215078293112e16]
   cible ICRF (m) [-458863967.4035421, -767304103.760174, -311195587.2581376]
