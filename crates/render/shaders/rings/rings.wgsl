@@ -42,7 +42,7 @@ struct VsIn {
     @location(2) light: vec4<f32>,
     // Rectangle NDC : xy = coin min, zw = coin max.
     @location(3) rect: vec4<f32>,
-    // Zones C, B, Cassini, A : (ϖP / <Y_tex>, τ / <alpha_tex>, borne u de la zone, 0).
+    // Zones C, B, Cassini, A : (ϖP / <Y_tex>, τ / <alpha_tex>, borne u de la zone, 0) ; layer3.w : bord de la matière (m).
     @location(4) layer0: vec4<f32>,
     @location(5) layer1: vec4<f32>,
     @location(6) layer2: vec4<f32>,
@@ -132,7 +132,7 @@ fn fs_main(in: VsOut) -> FsOut {
     // Coordonnée radiale bornée avant les dérivées : flot de contrôle uniforme.
     let u = clamp((radial - inner) / (outer - inner), 0.0, 1.0);
     let sample = textureSampleGrad(strip, strip_sampler, vec2<f32>(u, 0.5), 0, vec2<f32>(dpdx(u), 0.0), vec2<f32>(dpdy(u), 0.0));
-    let in_ring = abs(denom) >= 1.0e-12 && t > 0.0 && radial >= inner && radial <= outer;
+    let in_ring = abs(denom) >= 1.0e-12 && t > 0.0 && radial >= inner && radial <= in.layer3.w;
     if (!in_ring) {
         discard;
     }
