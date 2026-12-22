@@ -1,0 +1,20 @@
+# Générateur des scènes des captures du lot 4d (D106, CA-123) : HORS du workspace (table `[workspace]` vide), pour ne pas modifier le
+# `Cargo.toml` ni le `Cargo.lock` du dépôt. Il lit `data/`, construit le monde du produit (`World::new_solar`), l'avance par la
+# physique du produit jusqu'à l'instant de chaque capture, et écrit l'état publié (`../scenes/*.scene`). Voir `../README.md`.
+[package]
+name = "pandora-4d-scenes"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[workspace]
+
+[dependencies]
+pandora-app = { path = "../../../crates/app" }
+pandora-content = { path = "../../../crates/content" }
+pandora-coords = { path = "../../../crates/coords" }
+pandora-data = { path = "../../../crates/data" }
+pandora-model = { path = "../../../crates/model" }
+pandora-render = { path = "../../../crates/render" }
+pandora-world = { path = "../../../crates/world" }

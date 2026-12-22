@@ -1,0 +1,64 @@
+Captures D106 du lot 4d d'E1.2 (CA-123) : image 1920x1080 ; catalogue : 482408 étoiles ; sans interface ni marqueurs.
+Scènes : état publié par le monde du produit (états initiaux JPL à la date de départ, avancés par la physique du produit), temps de lumière des ombres de la vue de publication.
+Positions ICRF en m, relatives au barycentre du système solaire ; TDB = temps de la simulation, UTC = TDB - 69,184 s en 2026 (56,184 s en 1988).
+AEROSOL_TRANSMISSION = 0.12 (calé, ombres-eclipses.md § 3).
+
+a_solar_eclipse : Éclipse totale de Soleil du 2026-08-12 vue de l'espace : caméra à 1.50e9 m de la Terre, à 10° de la ligne Soleil-Terre vers le point de l'ombre, visée sur le centre de la Terre
+  instant TDB : 839828825.0 s depuis J2000 ; UTC 2026-08-12T17:45:55.817 ; départ du monde : 820497600.0 s TDB
+  caméra ICRF (m) [114184872290.698, -89982185924.46233, -38707469333.19529]
+  cible ICRF (m) [115327301567.15576, -90738615407.66638, -39317936191.61746]
+  haut [0.3401940385653746, -0.2233854283490545, 0.9134368979441819]
+  champ vertical 0.5935° (horizontal 1.0552°)
+  exposition : luminance mesurée 2.7325e3 cd/m², EV100 14.42
+  mesuré : tache : pixel (1114, 215), centre du disque (960, 540), rayon du disque 443 px ; tache à 0.812 rayon du centre (§ 4.1 : 0,76 à 0,86)
+  mesuré : luminance HDR à la tache 8.9130e-3 (RGB [0.004, 0.009, 0.026]), minimum local 2.1736e-3 en (1174, 155), point à 160 px vers le centre 4.6809e-2 : rapport tache/référence 0.190
+  calculé : point de l'axe de l'ombre sur la Terre : latitude 65.061°, longitude est -25.136° (NASA : 65°13′N, 25°13′O, soit 65.217°, -25.217°)
+  calculé : angle Soleil-Terre-caméra : 10.00° ; angle Terre-Lune vu de la caméra : 2.92°
+
+b_lunar_eclipse : Éclipse totale de Lune du 2026-03-03 : caméra à 7.0e6 m du centre de la Terre, vers la Lune, Lune à 42% de la hauteur
+  instant TDB : 825809692.0 s depuis J2000 ; UTC 2026-03-03T11:33:42.815 ; départ du monde : 820497600.0 s TDB
+  caméra ICRF (m) [-141861093222.46252, 40078558847.71543, 17394197689.15981]
+  cible ICRF (m) [-142219288366.8551, 40183161422.28253, 17436986424.304413]
+  haut [0.10955231840440509, -0.03125214680328687, 0.9934896037968419]
+  champ vertical 1.2621° (horizontal 2.2435°)
+  exposition : luminance mesurée 1.6575e-1 cd/m², EV100 0.41
+  mesuré : centre de l'ombre vu de la Lune : à 2401 km du centre de la Lune (1.38 rayon lunaire), direction 28.1° du haut de l'image (nord céleste) vers la gauche (est) ; § 4.1 : 30° à l'est du nord
+  mesuré : bord vers le centre de l'ombre (0,85 R) : luminance HDR 1.6760e-6, RGB [0.000, 0.000, 0.000] ; bord opposé : 8.4482e-6, RGB [0.000, 0.000, 0.000] ; rapport opposé/centre-ombre 5.04 (§ 4.1 : environ 4)
+  mesuré : disque : 151993/151993 pixels avec R > V > B ; luminance maximale 2.0070e-5 (moyenne 3.5190e-6)
+  calculé : distance de la Lune à l'axe de l'ombre : 2401 km (0.3596° vu de la Terre) ; profondeur derrière la Terre : 382594 km ; distance caméra-Lune : 3.7560e8 m
+
+c_io_shadow : Transit de l'ombre d'Io sur Jupiter : caméra à 3.0e9 m, à 20° du Soleil dans le plan équatorial, visée au milieu du segment Jupiter-Io, champ 4.0°
+  instant TDB : 821549940.0 s depuis J2000 ; UTC 2026-01-13T04:17:50.816 ; départ du monde : 820497600.0 s TDB
+  caméra ICRF (m) [-265073293860.828, 668842772539.8466, 293202012768.5415]
+  cible ICRF (m) [-266927870334.2886, 670781605524.4115, 294013544196.9255]
+  haut [-0.03225796779985347, -0.4120071440762359, 0.9106094315037415]
+  champ vertical 4.0000° (horizontal 7.1049°)
+  exposition : luminance mesurée 3.5564e2 cd/m², EV100 11.47
+  mesuré : Jupiter : centre (1358, 513) px, rayon équatorial 369 px (aplatissement 0.9351)
+  mesuré : ombre : géométrique (1230, 568) px ; mesurée (1229, 568) px, 238 px sombres, rayon 8.7 px = 0.0236 R_eq (§ 4.1 : 0,021) ; à 0.378 R_eq du centre du disque (§ 4.1 : ~0,38) ; luminance dedans 0.00e0
+  mesuré : Io : position dans l'image -2.16 R_eq à droite, -0.15 en haut du centre de Jupiter (norme 2.16 R_eq ; § 4.1 : 2,3 dans le plan du ciel de la scène, vu ici sous 20°)
+  calculé : axe de l'ombre d'Io sur Jupiter : latitude -7.10°, longitude -161.31° (repère du corps)
+  calculé : angle Soleil-Jupiter-caméra : 19.99°
+
+d_saturn_rings : Saturne et ses anneaux : caméra à 5.0e8 m, élévation -25° (face sud, éclairée), azimut 60° du Soleil
+  instant TDB : 836136000.0 s depuis J2000 ; UTC 2026-06-30T23:58:50.816 ; départ du monde : 820497600.0 s TDB
+  caméra ICRF (m) [1401273136349.008, 195465659616.1466, 20387743735.16405]
+  cible ICRF (m) [1401460714700.754, 195898932803.35535, 20552330208.49118]
+  haut [0.08550498225458442, 0.07323348275253866, 0.9936426696824049]
+  champ vertical 28.0000° (horizontal 47.8106°)
+  exposition : luminance mesurée 4.7017e1 cd/m², EV100 8.56
+  mesuré : géométrie (méridien subsolaire, ellipsoïde, Soleil retardé) : latitudes planétocentriques ombrées par les anneaux D à A : hémisphère nord 1.7° à 9.0° ; hémisphère sud aucune (§ 4.1 : +3° à +13°, jamais au sud)
+  calculé : élévation du Soleil sur le plan des anneaux : -6.29° (astrophysicist : -6.29°) ; élévation de la caméra : -25.00°
+  calculé : angle de phase (Soleil-Saturne-caméra) : 60.22°
+
+e_charon_shadow : Ombre de Charon sur Pluton : caméra à 4.0e7 m, à 15° du Soleil, visée au point situé à 40% de Pluton vers Charon
+  instant TDB : -378211200.0 s depuis J2000 ; UTC 1988-01-07T01:19:03.816 ; départ du monde : -378734400.0 s TDB
+  caméra ICRF (m) [-3240927377577.802, -3033268611318.0996, 29867328905.337948]
+  cible ICRF (m) [-3240956288869.216, -3033294161236.2837, 29877880630.767647]
+  haut [-0.679994820784277, 0.7254236271818895, -0.10661897032343788]
+  champ vertical 14.0000° (horizontal 24.6272°)
+  exposition : luminance mesurée 3.3091e0 cd/m², EV100 4.73
+  mesuré : Pluton : centre (1149, 538) px, rayon 110 px ; Charon à -4.29 R_P à droite, -0.04 en haut (rayon de Charon 0.51 R_P)
+  mesuré : ombre : axe projeté (1121, 543) px, centre mesuré (1131, 543) px, 10949 px noirs, rayon équivalent 59.0 px = 0.54 R_P (§ 4.1 : ~0,5) ; axe à 0.25 R_P du centre du disque (§ 4.1 : 0,2 à 0,4 ; le centroïde des pixels noirs, 0.16 R_P, est biaisé par le limbe)
+  calculé : axe de l'ombre de Charon sur Pluton : latitude -2.25°, longitude 0.11° (repère du corps)
+  calculé : distance Pluton-Charon : 19593 km ; axe de l'ombre de Charon à 58 km du centre de Pluton

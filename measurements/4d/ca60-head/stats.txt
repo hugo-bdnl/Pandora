@@ -1,0 +1,10 @@
+écart de position Soleil (monde du produit à T0 - support/t0.rs) : 0.000 m
+écart de position Terre (monde du produit à T0 - support/t0.rs) : 0.000 m
+écart de position Lune (monde du produit à T0 - support/t0.rs) : 0.000 m
+écart de position Saturne (monde du produit à T0 - support/t0.rs) : 280905.600 m
+1_earth_limb_400km : MAE 1.7814, p99 33, frac(> 8) 1.182e-1, max 69
+2_earth_moon_1e8m : MAE 0.0035, p99 0, frac(> 8) 1.259e-4, max 37
+3_saturn_rings : MAE 0.3693, p99 10, frac(> 8) 1.162e-2, max 167
+4_sun_1e13m : MAE 0.0000, p99 0, frac(> 8) 0.000e0, max 0
+5_sky_from_earth : MAE 27.0991, p99 203, frac(> 8) 9.978e-1, max 206
+6_solar_system_1e5au : MAE 0.0000, p99 0, frac(> 8) 0.000e0, max 0
