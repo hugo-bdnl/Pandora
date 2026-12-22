@@ -35,5 +35,6 @@ are none. On a second pass that checks a fix, count only findings that are new o
 
 Report only issues that affect correctness, security, performance targets or the stated requirements.
 Style preferences are not findings. For each finding: severity (blocker / major / minor), file:line, the
-failure scenario, and the suggested fix. If you find nothing, say so; do not invent issues.
+failure scenario, the suggested fix, and how you established it: `reproduced` (a test or command you ran, with its
+output) or `read` (deduced from the code). Try to reproduce every blocker and major. If you find nothing, say so; do not invent issues.
 You may run tests and read-only git commands with Bash; you never edit files.

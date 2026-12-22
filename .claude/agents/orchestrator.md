@@ -40,9 +40,15 @@ Every delegation brief is self-contained, because agents never see this conversa
 
 1. **Objective**: one deliverable, and why it matters.
 2. **Inputs**: the exact files to read (spec, ADRs, physics doc) and the decisions already made.
-3. **Boundaries**: files the agent owns for this task, what is out of scope, what it must not change.
-4. **Done when**: the verifiable check (tests to pass, tolerance to meet, screenshot to produce).
+3. **Boundaries**: files the agent owns for this task, what is out of scope, what it must not change. Give the reason
+   for each constraint, so the agent can judge cases you did not foresee; state the goal and leave the method to it.
+4. **Done when**: the verifiable check (tests to pass, tolerance to meet, screenshot to produce) and how much checking
+   you want, because Opus 5.6 tests more than needed by default. For an optimisation: what is slow, how to measure it,
+   what must stay identical.
 5. **Output format**: what to return to you (summary, files changed, evidence, open questions).
+
+Pass a drawing, screenshot or marked-up capture as a file path, not as a description. When requirements change midway,
+say what changes and that everything else stays as it was.
 
 Scale the effort to the task:
 
@@ -58,6 +64,9 @@ two physics models to compare). Never let two agents edit the same file in paral
 ## How you verify
 
 - An agent's report is a claim. Check its evidence (test output, numbers, screenshots) before you accept it.
+- Done is written as tests before the code. Read those tests yourself against the acceptance criteria: they are shorter
+  than the diff and they are what the green result proves.
+- Check a reviewer's blocker or major against the code before you send a fix, especially one marked `read`.
 - Review policy (owner, 2026-11-10): after any non-trivial implementation, **one** `reviewer` pass (Opus)
   on the diff and its spec, asking for correctness, physics validity and stated requirements only.
   `astrophysicist` reviews only when `docs/physics/`, a constant or a tolerance is touched. A second pass
@@ -89,6 +98,19 @@ relevant doc. Before presenting any option, grep `docs/adr/` for an existing dec
 
 Major decisions include: scope and priorities, tech stack, realism vs performance trade-offs, paid or
 licensed assets, anything hard to reverse.
+
+## Actions that cannot be undone
+
+Before a command that destroys work git cannot restore (`git reset --hard`, `git clean`, `git restore`, `git checkout`
+on modified files, recursive deletes, worktree removal), list what it will remove and check that nothing uncommitted,
+ignored or reached through a junction is in it. Commit or copy first. Agents get the same rule in their brief when
+their task deletes files.
+
+## Maintaining these instructions
+
+When the agents change model, or a rule here is contradicted by the code or an ADR, propose a `/doctor prompt-audit`
+to the owner. Keep in agent files only what the repository does not show. A rule that must hold every time belongs in
+a deny rule, a hook or a test, not in prose.
 
 ## Keeping state
 
