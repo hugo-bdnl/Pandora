@@ -1,0 +1,20 @@
+attente de la fermeture de pandora.exe : 2026-12-22T22:43:35+01:00
+debut 2026-12-22T22:46:40+01:00 commit 3423d08b3514ff9e9388c2d409b029aecabc3d8c
+ca67 jitter code 0
+analyse 0
+ca67 zfight code 0
+analyse 0
+ca67 path code 0
+analyse 0
+ca14 1 code 0
+analyse 1
+ca14 2 code 0
+analyse 1
+ca14 3 code 0
+analyse 1
+ca13 code 2
+fin 2026-12-22T22:53:52+01:00
+relance ca13 2026-12-22T22:54:10+01:00 commit 3423d08b3514ff9e9388c2d409b029aecabc3d8c
+ca13 code 1 2026-12-22T22:54:14+01:00
+serie ca13 (run_series.py) 2026-12-22T22:55:56+01:00 commit 3423d08b3514ff9e9388c2d409b029aecabc3d8c
+ca13 code 0 2026-12-22T23:54:53+01:00

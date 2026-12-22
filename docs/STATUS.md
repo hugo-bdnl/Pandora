@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-22 (recette rejouée, vidéo publiée ; restent trois mesures et la clôture)_
+_Mis à jour : 2026-12-22 (recette rejouée, vidéo publiée, mesures finales faites ; restent CA-14 et la clôture)_
 
 ## Phase
 
@@ -48,11 +48,11 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## Prochaines étapes
 
-1. Volets M de CA-13, CA-14 et CA-67 (CA-162, PC au repos), lignes 4e et 4f du relevé agents (CA-98, CA-165), rapport final, clôture.
+1. Décision sur CA-14, puis lignes 4e et 4f du relevé agents (CA-98, CA-165), rapport final, clôture.
 
 ## En attente owner
 
-- PC au repos pour les volets M de CA-13, CA-14 et CA-67 (CA-162).
+- CA-14 (CA-162) : 166 à 168 fps pour 181,5 en test de charge ; E1.1 au même niveau le même soir ; recommandation : accepter.
 - Plus tard : campagne de mesure officielle ENF-05 (débit à 26 corps), PC au repos.
 
 ## Suivis
