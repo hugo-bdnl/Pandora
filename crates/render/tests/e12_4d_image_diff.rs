@@ -1,8 +1,10 @@
 //! Lot 4d d'E1.2 (CA-123) : différence d'image des cinq captures D106 validées par l'owner, rendues avec les mêmes scènes et cadrages que
 //! `e12_4d_captures.rs` (un graphe neuf par capture), comparées pixel à pixel à `measurements/4d/refs/<id>.png`.
 //!
-//! Métrique et seuils : ceux de CA-60 (`ca60_image_diff.rs`, `support/imgdiff.rs`), proposés par le lot 4d sur la variabilité mesurée
-//! (zéro sur 3 processus et selon l'ordre de rendu, voir `measurements/4d/README.md`) ; qa-engineer les fixe. Sans textures (hors git,
+//! Métrique : `support/imgdiff.rs`. Seuils fixés par qa-engineer (références validées, D140), mêmes valeurs que CA-60 : bruit
+//! mesuré nul (MAE 0, max 0 sur 5 processus) ; mutations temporaires du produit toutes détectées : ombre d'Io absente (c : MAE
+//! 0,0223, fraction 1,5e-4), `AEROSOL_TRANSMISSION` 0,12 -> 0,15 (b : MAE 0,0098, fraction 3,5e-5, vu par la SEULE fraction),
+//! ombre des anneaux coupée (d : MAE 0,51, fraction 5,3e-3). Détail : `measurements/4d/README.md`. Sans textures (hors git,
 //! D48) : ignoré avec un message, sauf `PANDORA_REQUIRE_TEXTURES=1` (échec). Références absentes ou illisibles : échec.
 //! `PANDORA_4D_REFS=<dossier>` compare à des candidates. Le test n'écrit jamais dans `measurements/4d/refs`.
 //!
