@@ -55,7 +55,7 @@ fn ray_transmission(
 ) -> f64 {
     match plane_hit(x, d, n) {
         Some((radius, t))
-            if t > 0.0 && t < max_t && radius >= spec.inner_m && radius <= spec.outer_m =>
+            if t > 0.0 && t < max_t && radius >= spec.inner_m && radius <= spec.edge_m =>
         {
             transmission(tau_at(spec, radius, alpha_at), n.dot(d).abs())
         }
@@ -168,6 +168,20 @@ mod tests {
     /// Profil radial de test : bande à alpha 1 partout (les zones de `SATURN_RINGS` donnent seules la profondeur optique).
     fn flat(_u: f64) -> f64 {
         1.0
+    }
+
+    #[test]
+    fn no_ring_shadow_beyond_the_outer_edge_of_ring_a() {
+        // NSSDC : bord extérieur de A à 136 780 km. `x` est placé derrière le point visé du plan, sur le rayon du Soleil.
+        let sun = sun_at(-6.29);
+        let fraction = |radius_m: f64| {
+            let x = DVec3::new(0.0, radius_m, 0.0) - sun.center.normalize() * 2.0e7;
+            ring_shadow_fraction(&SATURN_RINGS, &flat, x, sun, DVec3::Z)
+        };
+        assert!(fraction(135_500.0e3) < 0.5, "{}", fraction(135_500.0e3));
+        for radius_m in [137_500.0e3, 139_000.0e3] {
+            assert_eq!(fraction(radius_m), 1.0, "ombre à {radius_m} m");
+        }
     }
 
     #[test]

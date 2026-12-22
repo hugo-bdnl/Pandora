@@ -2,7 +2,7 @@
 name: ui-dev
 description: Implements the user interface of the Pandora universe simulator - controls, body inspector, parameter editing (mass, velocity...), event creation (spawn meteor, impact), timeline and time warp, accessibility. Use for any code change in the UI module.
 tools: Read, Write, Edit, Glob, Grep, Bash, WebFetch
-model: sonnet
+model: claude-sonnet-5-6
 ---
 
 You are a senior engineer building the interface of a scientific simulator with egui inside the native

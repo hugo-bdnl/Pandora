@@ -1,6 +1,6 @@
-//! CA-60 (volet test automatisé) : différence d'image des six captures de référence validées par l'owner (D51), rendues
-//! avec les mêmes scènes et cadrages que `ca60_shots.rs` (`support/scene.rs`), comparées pixel à pixel à
-//! `measurements/r2/<nom>.png` (versionnées, exception dans `.gitignore`).
+//! CA-60 (volet test automatisé) : différence d'image des six captures de référence validées par l'owner (D51, D140), rendues
+//! avec la SCÈNE DU PRODUIT (`measurements/4d/scenes/ca60_t0.scene`) et les cadrages de `e12_4d_common/ca60.rs`, un graphe neuf
+//! par capture, comparées pixel à pixel à `measurements/r2/<nom>.png` (versionnées, exception dans `.gitignore`).
 //!
 //! Métrique : `support/imgdiff.rs` ; seuils : `MAX_*` ci-dessous (bruit mesuré : zéro, rendu identique au bit près d'un
 //! processus à l'autre sur la machine de référence ; marges choisies sur des régressions injectées). Comportement sans textures (hors git, D48) : le test est ignoré avec un message, sauf si
@@ -12,12 +12,13 @@
 
 #![allow(clippy::disallowed_methods)] // D3 concerne la physique ; ces tests construisent des poses et des mesures
 
+mod e12_4d_common;
 mod support;
 
-use support::Harness;
+use e12_4d_common::ca60::{self, NAMES};
 use support::imgdiff::{DiffStats, PIXEL_STEP, diff};
 use support::png_ref::decode_rgba8;
-use support::scene::{SIZE, catalogue_stars, reference, render_shot};
+use support::scene::{SIZE, catalogue_stars};
 
 fn assets() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")
@@ -31,15 +32,6 @@ fn refs_dir() -> std::path::PathBuf {
         std::path::PathBuf::from,
     )
 }
-
-const NAMES: [&str; 6] = [
-    "1_earth_limb_400km",
-    "2_earth_moon_1e8m",
-    "3_saturn_rings",
-    "4_sun_1e13m",
-    "5_sky_from_earth",
-    "6_solar_system_1e5au",
-];
 
 /// Seuils communs aux six captures (justification : bruit mesuré nul sur la machine de référence, régressions injectées
 /// détectées avec marge ; voir le rapport du lot). Une capture passe si les trois conditions tiennent.
@@ -55,20 +47,14 @@ fn exceeds(s: &DiffStats) -> bool {
     s.mae > MAX_MAE || s.p99 > MAX_P99 || s.frac_over > MAX_FRAC_OVER
 }
 
-/// Rend les six captures dans l'ordre et avec le même graphe que le générateur.
+/// Rend les six captures, chacune avec un graphe neuf.
 fn render_all() -> Vec<(&'static str, Vec<u8>)> {
-    let r = reference();
-    let mut h = Harness::new(SIZE, Some(&assets()));
+    let ca60 = ca60::load();
     let stars = catalogue_stars();
-    let mut stars_on = false;
-    r.shots
+    ca60.reference
+        .shots
         .iter()
-        .map(|shot| {
-            (
-                shot.name,
-                render_shot(&mut h, &r, shot, &stars, &mut stars_on).rgba,
-            )
-        })
+        .map(|shot| (shot.name, ca60::render(&ca60, shot, &stars).1.rgba))
         .collect()
 }
 

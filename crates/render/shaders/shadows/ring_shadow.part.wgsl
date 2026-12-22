@@ -5,7 +5,7 @@
 // (`planet/sphere.wgsl` et le noyau de test les déclarent ; l'ordre des déclarations est libre en WGSL).
 //
 // Un rayon `x -> point du disque solaire` traverse le plan des anneaux (normale `n`, passant par le centre) au rayon `r` ; si
-// `inner <= r <= outer` il est atténué de `T = exp(-tau_n(r) / |mu0|)`, `mu0 = n . d` (cosinus depuis la normale ; couche mince,
+// `inner <= r <= edge` il est atténué de `T = exp(-tau_n(r) / |mu0|)`, `mu0 = n . d` (cosinus depuis la normale ; couche mince,
 // `TOL-77` (a)). Le Soleil étendu est échantillonné par 48 rayons en tournesol (rayon `sqrt((i + 1/2) / 48)`, azimut `i` fois l'angle d'or :
 // densité uniforme en aire, projections toutes distinctes sur n'importe quel bord) pondérés par l'assombrissement centre-bord
 // `I(rho)` (`SH_*` de `shadow.part.wgsl`). `tau_n(r)` suit la bande de texture
@@ -15,7 +15,7 @@
 struct RingShadow {
     // xyz : normale du plan (repère vue, unitaire) ; w : 1 si l'ombre des anneaux est active.
     axis: vec4<f32>,
-    // x : rayon intérieur (m) ; y : rayon extérieur (m).
+    // x : rayon intérieur (m) ; y : rayon extérieur de la bande, u = 1 (m) ; z : bord de la matière (m).
     extent: vec4<f32>,
     // xyz : Soleil relatif au centre de la planète (m, repère vue) ; w : rayon du Soleil (m).
     sun: vec4<f32>,
@@ -90,7 +90,7 @@ fn ring_shadow_factor(rs: RingShadow, x: vec3<f32>) -> f32 {
         let d = normalize(point);
         let hit = ring_plane_hit(x, d, n);
         var transmitted = 1.0;
-        if (hit.y > 0.0 && hit.y < ds && hit.x >= rs.extent.x && hit.x <= rs.extent.y) {
+        if (hit.y > 0.0 && hit.y < ds && hit.x >= rs.extent.x && hit.x <= rs.extent.z) {
             transmitted = ring_transmission(ring_tau(rs, hit.x), abs(dot(n, d)));
         }
         total += weight * transmitted;

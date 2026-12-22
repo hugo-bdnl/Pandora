@@ -242,7 +242,7 @@ fn ring_in_front_of_globe(origin: DVec3, dir: DVec3, globe_point: DVec3) -> bool
     let radius = (origin + dir * t_ring).truncate().length();
     t_ring > 0.0
         && t_ring < t_globe
-        && (SATURN_RINGS.inner_m..=SATURN_RINGS.outer_m).contains(&radius)
+        && (SATURN_RINGS.inner_m..=SATURN_RINGS.edge_m).contains(&radius)
 }
 
 /// Vrai si les rayons vers le disque solaire depuis `point` passent a moins de `band_m` d'un bord net de l'ombre des anneaux
@@ -265,7 +265,7 @@ fn near_ring_edge(point: DVec3, sun: SphereM, band_m: f64) -> bool {
         }
     }
     let span = SATURN_RINGS.outer_m - SATURN_RINGS.inner_m;
-    let mut edges = vec![SATURN_RINGS.inner_m, SATURN_RINGS.outer_m];
+    let mut edges = vec![SATURN_RINGS.inner_m, SATURN_RINGS.edge_m];
     edges.extend(
         SATURN_RINGS.layers[..3]
             .iter()

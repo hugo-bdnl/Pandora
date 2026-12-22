@@ -429,6 +429,32 @@ fn globe_points() -> Vec<DVec3> {
     points
 }
 
+/// NSSDC : bord extérieur de l'anneau A à 136 780 km. Au-delà, le shader ne doit assombrir aucun point.
+#[test]
+fn the_gpu_ring_shadow_stops_at_the_outer_edge_of_ring_a() {
+    let gpu = context();
+    let (instance, sun) = instance(-6.29);
+    let radii_m = [135_500.0e3, 137_500.0e3, 139_000.0e3];
+    let a: Vec<[f32; 4]> = radii_m
+        .iter()
+        .map(|&r| {
+            v4(
+                DVec3::new(0.0, r, 0.0) - sun.center.normalize() * 2.0e7,
+                0.0,
+            )
+        })
+        .collect();
+    let b = vec![[0.0; 4]; a.len()];
+    let out = run(&gpu, "factor", &a, &b, &vec![instance; a.len()]);
+    println!(
+        "bord de A : facteur à 135 500 / 137 500 / 139 000 km = {} / {} / {}",
+        out[0][0], out[1][0], out[2][0]
+    );
+    assert!(out[0][0] < 0.5, "{}", out[0][0]);
+    assert_eq!(out[1][0], 1.0);
+    assert_eq!(out[2][0], 1.0);
+}
+
 /// `TOL-77` (d) : fraction du shader contre le modèle CPU f64 sur les mêmes données f32, avec la bande `texture` dont l'alpha
 /// vaut `alpha_at`. Renvoie (pire écart, points dans l'ombre).
 fn globe_gpu_vs_cpu(
@@ -492,7 +518,7 @@ fn lookup(alpha: &[f64], u: f64) -> f64 {
 fn edge_radii(alpha: &[f64]) -> Vec<f64> {
     let span = SATURN_RINGS.outer_m - SATURN_RINGS.inner_m;
     let at_u = |u: f64| SATURN_RINGS.inner_m + u * span;
-    let mut edges = vec![SATURN_RINGS.inner_m, SATURN_RINGS.outer_m];
+    let mut edges = vec![SATURN_RINGS.inner_m, SATURN_RINGS.edge_m];
     edges.extend(
         SATURN_RINGS.layers[..3]
             .iter()

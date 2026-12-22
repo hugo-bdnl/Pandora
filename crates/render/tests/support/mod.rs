@@ -166,6 +166,12 @@ impl Harness {
         }
     }
 
+    /// Fixe l'indice de la prochaine image. Il ne sert qu'à la phase du tramage : un graphe neuf reproduit ainsi au bit près
+    /// une capture faite au même rang d'une série.
+    pub fn start_at_frame(&mut self, frame_index: u64) {
+        self.frame_index = frame_index;
+    }
+
     /// Rend `frame` avec le graphe complet (temps mural constant : l'exposition saute à sa valeur) et relit le tampon HDR
     /// et l'image finale.
     pub fn render(&mut self, frame: &RenderFrame<'_>) -> Rendered {
