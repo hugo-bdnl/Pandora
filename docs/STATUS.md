@@ -1,11 +1,11 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-22 (lot 4d fait : captures d'éclipses validées, D140)_
+_Mis à jour : 2026-12-22 (lot 4d fusionné et poussé, lot 4e en préparation)_
 
 ## Phase
 
 **E1.2 : lunes, aplatissement, ombres et éclipses**, lots 0 à 3 faits, lot 4 : 4a à 4d faits. Branche d'étape :
-`feat/e1.2-cadrage` (poussée, lot 3 fusionné : `c515e40`). Cadrage : `docs/00-cadrage/perimetre.md` § E1.2 ;
+`feat/e1.2-cadrage` (poussée, lots 3 à 4d fusionnés). Cadrage : `docs/00-cadrage/perimetre.md` § E1.2 ;
 spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (70 CA) ; architecture : ADR-0029 ; physique :
 `docs/physics/lunes-et-aplatissement.md`, `ombres-eclipses.md`, `orientation-corps.md`, TOL-60 à TOL-80 ; décisions :
 `docs/00-cadrage/decisions-owner.md` (D140 dernière).
@@ -36,7 +36,7 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 - **4b** banc physique long et correctif « option A » (`measurements/4b/verdicts.md` § 8). Parties d'avant 4b refusées.
 - **4c** campagne de performance n° 2 (`measurements/4c/verdicts.md`), fusionné et poussé ; CA-156 écart accepté (D139) ;
   CA-158 consigné (0,165 an/s), à présenter en 4e.
-- **4d** captures (`measurements/4d/README.md`), branche `feat/e1.2-4d`, non poussée : cinq captures validées (CA-123, D140),
+- **4d** captures (`measurements/4d/README.md`), fusionné et poussé : cinq captures validées (CA-123, D140),
   `T_aer` calé à 0,12, références CA-60 n° 1, 2, 3 et 5 remplacées (CA-162), test sur la scène du produit, faux liseré
   bleu des anneaux de Saturne corrigé. Une revue faite, défauts majeurs corrigés.
 - **Suite** : 4e démo (vidéo jouée par l'owner, CA-145), 4f rapport.
@@ -48,7 +48,7 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En attente owner
 
-- Feu vert pour fusionner et pousser 4d dans `feat/e1.2-cadrage`.
+- 4e : jouer et filmer la vidéo (CA-145), lire le tableau des géocroiseurs (CA-114 c) et le débit de la scène de charge (CA-158).
 - Plus tard : campagne de mesure officielle ENF-05 (débit à 26 corps), PC au repos.
 
 ## Suivis
