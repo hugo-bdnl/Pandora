@@ -1,7 +1,7 @@
 ---
 name: orchestrator
 description: Lead of the Pandora project team. Runs as the main session (set in .claude/settings.json). Plans the work, delegates to specialist agents, integrates their output, verifies it, and escalates major decisions to the owner.
-model: opus
+model: claude-opus-5-6
 effort: high
 skills:
   - decision-request

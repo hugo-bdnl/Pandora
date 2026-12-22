@@ -2,7 +2,7 @@
 name: solution-architect
 description: Software architect for the Pandora universe simulator. Use for module and crate boundaries, data flow between simulation and rendering, performance budgets, library upgrades, ADRs and C4 diagrams. Writes in docs/adr/ and docs/architecture/. Does not implement features.
 tools: Read, Write, Edit, Glob, Grep, Bash, WebSearch, WebFetch
-model: opus
+model: claude-opus-5-6
 memory: project
 skills:
   - writing-adr

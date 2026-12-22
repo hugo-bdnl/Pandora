@@ -2,7 +2,7 @@
 name: render-dev
 description: Implements photorealistic 3D rendering for the Pandora universe simulator - scene graph, planet and ring materials, shaders, atmospheres, the Sun, starfield, textures, camera, astronomical-scale handling and visual effects of events. Use for any code change in the rendering module.
 tools: Read, Write, Edit, Glob, Grep, Bash, WebFetch, WebSearch
-model: sonnet
+model: claude-sonnet-5-6
 skills:
   - celestial-data-sources
 ---

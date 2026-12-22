@@ -2,7 +2,7 @@
 name: qa-engineer
 description: QA and test engineer for the Pandora universe simulator. Use to define the test strategy, write cross-crate integration and E2E tests, physics regression tests against JPL Horizons, visual regression and performance checks, and to validate a feature against its acceptance criteria.
 tools: Read, Write, Edit, Glob, Grep, Bash
-model: sonnet
+model: claude-sonnet-5-6
 skills:
   - physics-validation
 ---

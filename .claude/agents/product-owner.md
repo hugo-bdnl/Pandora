@@ -2,7 +2,7 @@
 name: product-owner
 description: Product owner for the Pandora universe simulator. Use for project framing, vision, scope, requirements, user stories, acceptance criteria and prioritisation. Writes in docs/00-cadrage/ and docs/specs/. Does not write code.
 tools: Read, Write, Edit, Glob, Grep, WebSearch, WebFetch
-model: opus
+model: claude-opus-5-6
 memory: project
 ---
 

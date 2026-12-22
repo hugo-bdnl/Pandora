@@ -2,7 +2,7 @@
 name: astrophysicist
 description: Domain expert in celestial mechanics and planetary science. Use for choosing physics models and integrators, constants and initial conditions, collision and impact models, validation tolerances, and for reviewing any change to the simulation core for physical validity. Writes in docs/physics/.
 tools: Read, Write, Edit, Glob, Grep, Bash, WebSearch, WebFetch
-model: opus
+model: claude-opus-5-6
 memory: project
 skills:
   - celestial-data-sources
