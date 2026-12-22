@@ -40,7 +40,7 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
   résidu `δ_B` ; Soleil + 10 ans 3,04 → 0,39 km) : CA-102, CA-104, CA-114 (b) PASS, CA-103 PASS (Obéron C7)
   (`measurements/4b/verdicts.md` § 8). Revue ×2 et astrophysicist faites ; barrière complète et niveau lent verts.
   Parties d'avant 4b refusées (message traduit) ; démo locale régénérée.
-- **4c** fait (branche `feat/e1.2-4c`, non fusionnée, non poussée) : crochet `--load-scene`, campagne `tools/q4c`,
+- **4c** fait (fusionné et poussé le 2026-12-22) : crochet `--load-scene`, campagne `tools/q4c`,
   optimisations D102 bit à bit (débit 0,845 → 1,69 an/s à 6 fils, `measurements/4c/d102/`). Campagne officielle n° 2
   (`measurements/4c/verdicts.md`) : CA-150 (165 fps, 1,000 an/s, 0 frame > 25 ms), 151, 152, 153 (4,98 s pour 5),
   154, 159, 127, 96 PASS ; CA-156 écart accepté (D139) ; CA-158 consigné (0,165 an/s), à présenter en 4e.
