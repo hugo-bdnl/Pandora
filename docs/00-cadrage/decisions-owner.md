@@ -140,6 +140,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D141 | 2026-12-22 | J2 terrestre sur les géocroiseurs (CA-114 (c), suite de D113) | Gardé, après présentation du tableau `measurements/e12-1b/ca114c-geocroiseurs.md` : écart médian à Horizons inchangé à + 10 ans, 3 des 4 objets sensibles se rapprochent ; Apophis s'éloigne (6,90e7 → 7,45e7 m), erreur dominée par le Yarkovsky non simulé. | Option recommandée retenue |
 | D142 | 2026-12-22 | Scène de charge (CA-158, ENF-26) | Écart accepté et consigné : 164,2 fps, 0,165 an/s pour 1 an/s visé (300 massifs + 10⁴ masses-tests, objectif non bloquant). Optimisation à reprendre avant E2. | Option recommandée retenue |
 | D143 | 2026-12-22 | Obéron au-delà du seuil d'alerte (CA-103, `TOL-63`) | Écart accepté et consigné : 5,83 km pour 2 (+ 1 an), 59,1 km pour 15 (+ 10 ans) à T0 2026. Aucune exigence D103 sur cette lune, écart stable depuis B0, invisible à l'écran. Cause non prouvée : test « Puck = 0 » en suivi ; le seuil d'alerte n'est pas modifié. | Option recommandée retenue |
+| D144 | 2026-12-22 | Saturne et Jupiter en plein écran avec ombres (CA-152) | Captures `measurements/4c/official/raw/ca152-shots/{saturne,jupiter}/capture.png` présentées et validées (0,594 et 0,116 ms, 165 fps). | Validées |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
