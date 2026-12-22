@@ -41,9 +41,10 @@ pub const D_AZIMUTH_DEG: f64 = 60.0;
 pub const D_FOV_DEG: f64 = 28.0;
 
 // (e) Pluton et Charon.
-pub const E_DISTANCE_M: f64 = 4.0e7;
+pub const E_DISTANCE_M: f64 = 1.0e8;
 pub const E_AZIMUTH_DEG: f64 = 15.0;
-pub const E_FOV_DEG: f64 = 14.0;
+/// Champ réduit avec la distance pour que Pluton garde la même taille à l'écran qu'à 4e7 m sous 14°.
+pub const E_FOV_DEG: f64 = 6.2;
 
 fn fov_for_fill(radius_m: f64, distance_m: f64, fill: f64) -> f64 {
     (2.0 * (radius_m / distance_m).asin() / fill).to_degrees()
@@ -220,6 +221,10 @@ fn d(scene: &Scene) -> Framing {
                 "angle de phase (Soleil-Saturne-caméra) : {:.2}°",
                 angle_deg(dir, to_sun)
             ),
+            format!(
+                "HORS DOMAINE de la loi photométrique des anneaux (alpha <= 6°, rendu-photometrie.md § 2.2) à {:.2}° de phase : la luminosité relative anneaux / globe n'est PAS validée",
+                angle_deg(dir, to_sun)
+            ),
         ],
     }
 }
@@ -243,6 +248,8 @@ fn e(scene: &Scene) -> Framing {
         },
     );
     let rel = charon.position - pluto.position;
+    let apparent = |b: &super::SceneBody| (b.radius_m / (b.position - eye).length()).asin();
+    let apparent_ratio = apparent(charon) / apparent(pluto);
     let sun_dir_r = unit(sun_r - ch_r);
     let miss = (pluto.position - ch_r) - sun_dir_r * (pluto.position - ch_r).dot(sun_dir_r);
     Framing {
@@ -261,6 +268,10 @@ fn e(scene: &Scene) -> Framing {
                 "distance Pluton-Charon : {:.0} km ; axe de l'ombre de Charon à {:.0} km du centre de Pluton",
                 rel.length() / 1.0e3,
                 miss.length() / 1.0e3
+            ),
+            format!(
+                "rapport APPARENT des rayons Charon / Pluton : {apparent_ratio:.3} (§ 4.1 : ~0,6) ; rapport physique : {:.3}",
+                charon.radius_m / pluto.radius_m
             ),
         ],
     }

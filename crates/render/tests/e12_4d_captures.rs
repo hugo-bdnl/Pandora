@@ -3,7 +3,7 @@
 //! le dossier `PANDORA_4D_OUT` et ne vérifie rien ; la géométrie est vérifiée par `e12_4d_framing.rs`, les images par
 //! `e12_4d_image_diff.rs`. Lancement :
 //! `PANDORA_4D_OUT=measurements/4d/refs cargo nextest run -p pandora-render --locked --run-ignored only --test e12_4d_captures`.
-//! `PANDORA_4D_ONLY=a_solar_eclipse,...` limite les captures.
+//! `PANDORA_4D_ONLY=a_solar_eclipse,...` limite les images ; `framing.txt` n'est alors pas écrit.
 
 #![allow(clippy::disallowed_methods)]
 
@@ -27,6 +27,26 @@ pub fn write_png(path: &std::path::Path, size: [u32; 2], rgba: &[u8]) {
         .expect("en-tête")
         .write_image_data(rgba)
         .expect("pixels");
+}
+
+/// Écrit `framing.txt` dans `out`. Refusé quand `PANDORA_4D_ONLY` est actif : le fichier consigne les cinq captures, une partie
+/// seulement le tronquerait.
+fn write_framing_log(out: &std::path::Path, log: &str, filtered: bool) -> Result<(), String> {
+    if filtered {
+        return Err("framing.txt NON écrit : PANDORA_4D_ONLY est actif et tronquerait le fichier ; relancer sans ce filtre".to_owned());
+    }
+    std::fs::write(out.join("framing.txt"), log).map_err(|e| format!("framing.txt : {e}"))
+}
+
+#[test]
+fn a_filtered_run_never_overwrites_framing_txt() {
+    let out = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("e12_4d_framing_log");
+    std::fs::create_dir_all(&out).expect("dossier");
+    write_framing_log(&out, "complet", false).expect("écriture");
+    let refused = write_framing_log(&out, "tronqué", true).expect_err("doit refuser");
+    assert!(refused.contains("PANDORA_4D_ONLY"), "{refused}");
+    let kept = std::fs::read_to_string(out.join("framing.txt")).expect("lecture");
+    assert_eq!(kept, "complet");
 }
 
 #[test]
@@ -93,5 +113,7 @@ fn e12_4d_captures() {
         }
         eprintln!("{id} écrit");
     }
-    std::fs::write(out.join("framing.txt"), log).expect("framing");
+    if let Err(message) = write_framing_log(&out, &log, only.is_some()) {
+        eprintln!("{message}");
+    }
 }

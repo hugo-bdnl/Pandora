@@ -36,6 +36,11 @@ fn patch(img: &Rendered, x: f64, y: f64, half: i32) -> (f64, [f64; 3]) {
     (l / n, c.map(|v| v / n))
 }
 
+/// RGB en notation scientifique (les luminances d'éclipse sont de l'ordre de 1e-6).
+fn sci(c: [f64; 3]) -> String {
+    format!("[{:.3e}, {:.3e}, {:.3e}]", c[0], c[1], c[2])
+}
+
 fn px_of(f: &Framing, p: DVec3) -> Option<[f64; 2]> {
     project_to_px(&f.camera(), pos(p), SIZE).map(|v| [f64::from(v[0]), f64::from(v[1])])
 }
@@ -118,11 +123,15 @@ fn a(scene: &Scene, f: &Framing, img: &Rendered) -> Vec<String> {
     let r_px = disc_radius_px(f, earth, earth.radius_m);
     let dist = ((sp[0] - ec[0]).powi(2) + (sp[1] - ec[1]).powi(2)).sqrt();
     let (l_spot, rgb) = patch(img, sp[0], sp[1], 2);
-    // Minimum de luminance (patch 5x5) dans un carré de 120 px autour de la tache.
+    // Minimum de luminance (patch 5x5) dans un carré de 120 px autour de la tache, à moins de 0,95 R du centre du disque (au-delà,
+    // le limbe assombri l'emporte sur la tache).
     let mut best = (f64::MAX, [0.0, 0.0]);
     for dy in -60..=60 {
         for dx in -60..=60 {
             let (x, y) = (sp[0] + f64::from(dx), sp[1] + f64::from(dy));
+            if (x - ec[0]).hypot(y - ec[1]) >= 0.95 * r_px {
+                continue;
+            }
             let (l, _) = patch(img, x, y, 2);
             if l < best.0 {
                 best = (l, [x, y]);
@@ -200,7 +209,9 @@ fn b(scene: &Scene, f: &Framing, img: &Rendered) -> Vec<String> {
             d.length() / moon.radius_m
         ),
         format!(
-            "bord vers le centre de l'ombre (0,85 R) : luminance HDR {l_ne:.4e}, RGB {c_ne:.3?} ; bord opposé : {l_sw:.4e}, RGB {c_sw:.3?} ; rapport opposé/centre-ombre {:.2} (§ 4.1 : environ 4)",
+            "bord vers le centre de l'ombre (0,85 R) : luminance HDR {l_ne:.4e}, RGB {} ; bord opposé : {l_sw:.4e}, RGB {} ; rapport opposé/centre-ombre {:.2} (§ 4.1 : environ 4)",
+            sci(c_ne),
+            sci(c_sw),
             l_sw / l_ne
         ),
         format!(

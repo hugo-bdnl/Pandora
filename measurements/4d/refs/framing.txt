@@ -11,7 +11,7 @@ a_solar_eclipse : Éclipse totale de Soleil du 2026-08-12 vue de l'espace : cam�
   champ vertical 0.5935° (horizontal 1.0552°)
   exposition : luminance mesurée 2.7325e3 cd/m², EV100 14.42
   mesuré : tache : pixel (1114, 215), centre du disque (960, 540), rayon du disque 443 px ; tache à 0.812 rayon du centre (§ 4.1 : 0,76 à 0,86)
-  mesuré : luminance HDR à la tache 8.9130e-3 (RGB [0.004, 0.009, 0.026]), minimum local 2.1736e-3 en (1174, 155), point à 160 px vers le centre 4.6809e-2 : rapport tache/référence 0.190
+  mesuré : luminance HDR à la tache 8.9130e-3 (RGB [0.004, 0.009, 0.026]), minimum local 8.8461e-3 en (1117, 210), point à 160 px vers le centre 4.6809e-2 : rapport tache/référence 0.190
   calculé : point de l'axe de l'ombre sur la Terre : latitude 65.061°, longitude est -25.136° (NASA : 65°13′N, 25°13′O, soit 65.217°, -25.217°)
   calculé : angle Soleil-Terre-caméra : 10.00° ; angle Terre-Lune vu de la caméra : 2.92°
 
@@ -23,7 +23,7 @@ b_lunar_eclipse : Éclipse totale de Lune du 2026-03-03 : caméra à 7.0e6 m du 
   champ vertical 1.2621° (horizontal 2.2435°)
   exposition : luminance mesurée 1.6575e-1 cd/m², EV100 0.41
   mesuré : centre de l'ombre vu de la Lune : à 2401 km du centre de la Lune (1.38 rayon lunaire), direction 28.1° du haut de l'image (nord céleste) vers la gauche (est) ; § 4.1 : 30° à l'est du nord
-  mesuré : bord vers le centre de l'ombre (0,85 R) : luminance HDR 1.6760e-6, RGB [0.000, 0.000, 0.000] ; bord opposé : 8.4482e-6, RGB [0.000, 0.000, 0.000] ; rapport opposé/centre-ombre 5.04 (§ 4.1 : environ 4)
+  mesuré : bord vers le centre de l'ombre (0,85 R) : luminance HDR 1.6760e-6, RGB [7.165e-6, 2.137e-7, 4.661e-10] ; bord opposé : 8.4482e-6, RGB [2.494e-5, 4.261e-6, 1.351e-6] ; rapport opposé/centre-ombre 5.04 (§ 4.1 : environ 4)
   mesuré : disque : 151993/151993 pixels avec R > V > B ; luminance maximale 2.0070e-5 (moyenne 3.5190e-6)
   calculé : distance de la Lune à l'axe de l'ombre : 2401 km (0.3596° vu de la Terre) ; profondeur derrière la Terre : 382594 km ; distance caméra-Lune : 3.7560e8 m
 
@@ -46,19 +46,21 @@ d_saturn_rings : Saturne et ses anneaux : caméra à 5.0e8 m, élévation -25° 
   cible ICRF (m) [1401460714700.754, 195898932803.35535, 20552330208.49118]
   haut [0.08550498225458442, 0.07323348275253866, 0.9936426696824049]
   champ vertical 28.0000° (horizontal 47.8106°)
-  exposition : luminance mesurée 4.7017e1 cd/m², EV100 8.56
+  exposition : luminance mesurée 5.9442e1 cd/m², EV100 8.89
   mesuré : géométrie (méridien subsolaire, ellipsoïde, Soleil retardé) : latitudes planétocentriques ombrées par les anneaux D à A : hémisphère nord 1.7° à 9.0° ; hémisphère sud aucune (§ 4.1 : +3° à +13°, jamais au sud)
   calculé : élévation du Soleil sur le plan des anneaux : -6.29° (astrophysicist : -6.29°) ; élévation de la caméra : -25.00°
   calculé : angle de phase (Soleil-Saturne-caméra) : 60.22°
+  calculé : HORS DOMAINE de la loi photométrique des anneaux (alpha <= 6°, rendu-photometrie.md § 2.2) à 60.22° de phase : la luminosité relative anneaux / globe n'est PAS validée
 
-e_charon_shadow : Ombre de Charon sur Pluton : caméra à 4.0e7 m, à 15° du Soleil, visée au point situé à 40% de Pluton vers Charon
+e_charon_shadow : Ombre de Charon sur Pluton : caméra à 1.0e8 m, à 15° du Soleil, visée au point situé à 40% de Pluton vers Charon
   instant TDB : -378211200.0 s depuis J2000 ; UTC 1988-01-07T01:19:03.816 ; départ du monde : -378734400.0 s TDB
-  caméra ICRF (m) [-3240927377577.802, -3033268611318.0996, 29867328905.337948]
+  caméra ICRF (m) [-3240884010640.68, -3033230286440.823, 29851501317.193398]
   cible ICRF (m) [-3240956288869.216, -3033294161236.2837, 29877880630.767647]
-  haut [-0.679994820784277, 0.7254236271818895, -0.10661897032343788]
-  champ vertical 14.0000° (horizontal 24.6272°)
-  exposition : luminance mesurée 3.3091e0 cd/m², EV100 4.73
+  haut [-0.6799948207831591, 0.7254236271828768, -0.10661897032384925]
+  champ vertical 6.2000° (horizontal 10.9991°)
+  exposition : luminance mesurée 2.8037e0 cd/m², EV100 4.49
   mesuré : Pluton : centre (1149, 538) px, rayon 110 px ; Charon à -4.29 R_P à droite, -0.04 en haut (rayon de Charon 0.51 R_P)
-  mesuré : ombre : axe projeté (1121, 543) px, centre mesuré (1131, 543) px, 10949 px noirs, rayon équivalent 59.0 px = 0.54 R_P (§ 4.1 : ~0,5) ; axe à 0.25 R_P du centre du disque (§ 4.1 : 0,2 à 0,4 ; le centroïde des pixels noirs, 0.16 R_P, est biaisé par le limbe)
+  mesuré : ombre : axe projeté (1120, 543) px, centre mesuré (1130, 543) px, 10765 px noirs, rayon équivalent 58.5 px = 0.53 R_P (§ 4.1 : ~0,5) ; axe à 0.27 R_P du centre du disque (§ 4.1 : 0,2 à 0,4 ; le centroïde des pixels noirs, 0.18 R_P, est biaisé par le limbe)
   calculé : axe de l'ombre de Charon sur Pluton : latitude -2.25°, longitude 0.11° (repère du corps)
   calculé : distance Pluton-Charon : 19593 km ; axe de l'ombre de Charon à 58 km du centre de Pluton
+  calculé : rapport APPARENT des rayons Charon / Pluton : 0.619 (§ 4.1 : ~0,6) ; rapport physique : 0.510

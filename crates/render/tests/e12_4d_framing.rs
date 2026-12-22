@@ -9,6 +9,7 @@
 //! | `c_io_shadow_axis_matches_the_reference_offset` | axe de l'ombre d'Io à 0,148 R_eq ± 0,02 du centre de Jupiter ; latitude -7° ± 1,5° |
 //! | `d_the_ring_shadow_is_north_only_and_the_camera_is_far_enough_south` | Soleil à -6,29° ± 0,05° ; caméra à -20° au moins ; ombre des anneaux au nord seulement |
 //! | `e_charon_shadow_axis_is_58_km_from_the_centre_of_pluto` | axe à 58 km ± 20 km ; caméra à 10 à 20° du Soleil |
+//! | `e_charon_looks_about_0_6_pluto_radius_and_both_discs_are_clear` | rayon apparent de Charon ~0,6 R_P ; disques entiers, disjoints |
 
 #![allow(clippy::disallowed_methods)]
 
@@ -19,6 +20,9 @@ use e12_4d_common::framings::{self, solar_umbra_point};
 use e12_4d_common::{
     CHARON, EARTH, IO, JUPITER, MOON, PLUTO, Scene, angle_deg, lat_lon_deg, ray_body, unit,
 };
+use pandora_render::markers::project_to_px;
+use support::pos;
+use support::scene::SIZE;
 
 /// 2026-08-12 17:47:05 TDB ; 2026-03-03 11:34:52 ; 2026-01-13 04:19 ; 2026-07-01 00:00 ; 1988-01-07 01:20 (secondes depuis J2000).
 const INSTANTS: [(&str, f64, &str); 5] = [
@@ -175,4 +179,56 @@ fn e_charon_shadow_axis_is_58_km_from_the_centre_of_pluto() {
         scene.sun - pluto.position,
     );
     assert!((10.0..=20.0).contains(&az), "caméra à {az}° du Soleil");
+}
+
+/// § 4.1 (e) : Charon de rayon APPARENT ~0,6 rayon de Pluton (le rapport physique est 0,51 ; la proximité de la caméra le grossit),
+/// les deux corps entiers dans l'image et Charon hors du disque de Pluton (ombre non masquée).
+#[test]
+fn e_charon_looks_about_0_6_pluto_radius_and_both_discs_are_clear() {
+    let scene = Scene::load("e_charon_shadow");
+    let f = framings::framing("e_charon_shadow", &scene);
+    let cam = f.camera();
+    let half_height_px = f64::from(SIZE[1]) * 0.5;
+    let px_per_tan = half_height_px / (f.fov_deg.to_radians() * 0.5).tan();
+    let disc = |key: u64| {
+        let b = scene.body(key);
+        let angle = (b.radius_m / (b.position - f.eye).length()).asin();
+        let c = project_to_px(&cam, pos(b.position), SIZE).expect("devant la caméra");
+        (
+            angle,
+            [f64::from(c[0]), f64::from(c[1])],
+            angle.tan() * px_per_tan,
+        )
+    };
+    let (pluto, charon) = (disc(PLUTO), disc(CHARON));
+    let ratio = charon.0 / pluto.0;
+    assert!(
+        (0.57..=0.66).contains(&ratio),
+        "rapport apparent Charon / Pluton {ratio:.3} (§ 4.1 : ~0,6)"
+    );
+    for (_, c, r) in [pluto, charon] {
+        for (k, size) in SIZE.iter().enumerate() {
+            assert!(
+                c[k] - r > 0.0 && c[k] + r < f64::from(*size),
+                "disque coupé : centre {c:?}, rayon {r:.0} px"
+            );
+        }
+    }
+    let gap = (pluto.1[0] - charon.1[0]).hypot(pluto.1[1] - charon.1[1]) - pluto.2 - charon.2;
+    assert!(
+        gap > 0.0,
+        "Charon recouvre le disque de Pluton : {gap:.0} px"
+    );
+    assert!(
+        pluto.2 > 95.0 && pluto.2 < 130.0,
+        "taille de Pluton à l'écran : rayon {:.0} px",
+        pluto.2
+    );
+    assert!(
+        f.computed.iter().any(|l| l.contains(&format!(
+            "rapport APPARENT des rayons Charon / Pluton : {ratio:.3}"
+        ))),
+        "rapport apparent absent de framing.txt : {:?}",
+        f.computed
+    );
 }
