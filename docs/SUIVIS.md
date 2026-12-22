@@ -271,4 +271,5 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 4e (D142) → avant E2 : débit de la scène de charge (300 massifs + 10⁴ masses-tests) à 0,165 an/s pour 1 an/s visé ; à optimiser (`physics-dev`).
 - Lot 4f (CA-103) : Obéron à 5,83 km (+ 1 an) et 59,1 km (+ 10 ans) pour une alerte `TOL-63` de 2 / 15 ; écart accepté (D143) ; test « Puck = 0 » à faire, cause non prouvée (`astrophysicist`).
 - Lot 4c (D139) : coût des masses-tests ×1,25 à ×1,33 pour ×1,2, écart accepté ; à revoir avec les optimisations restantes de D102.
-- Lot 4f (CA-128) : captures de la Terre, de Saturne et d'Uranus dans le produit à relire (axes et rotation).
+- Lot 4e (vidéo) : fenêtre blanche environ 7 s au lancement, zone de rendu plus petite que la fenêtre ; afficher un fond noir ou un écran de chargement dès l'ouverture, et mesurer le démarrage à froid (CA-153 n'est mesuré qu'à chaud, 4,98 s) (`render-dev`).
+- Lot 4e (vidéo) : la démo frappe la partie non éclairée de la Lune, l'impact ne se voit que par le rapport ; revoir la date ou le cadrage (`product-owner`).

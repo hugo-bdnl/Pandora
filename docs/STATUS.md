@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-22 (recette rejouée, rapport 4f rédigé ; E1.2 attend la vidéo)_
+_Mis à jour : 2026-12-22 (recette rejouée, vidéo jouée et relue ; reste sa publication et la clôture)_
 
 ## Phase
 
@@ -40,19 +40,19 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
   `T_aer` calé à 0,12, références CA-60 n° 1, 2, 3 et 5 remplacées (CA-162), test sur la scène du produit, faux liseré
   bleu des anneaux de Saturne corrigé. Une revue faite, défauts majeurs corrigés.
 - **4e**, branche `feat/e1.2-4e` (`measurements/4e/README.md`) : écarts présentés (D141, D142), version 0.1.1 construite ;
-  bloqué par la vidéo de l'owner (CA-145, CA-146, et Terre et Uranus pour CA-128).
-- **4f**, même branche : `docs/specs/004-e1.2-lunes-ombres-eclipses.validation.md`, 63 CA acquis sur 70 (CA-103 accepté, D143), 7 en
+  vidéo de l'owner jouée et relue (CA-128, CA-146 PASS), CA-145 attend la release.
+- **4f**, même branche : `docs/specs/004-e1.2-lunes-ombres-eclipses.validation.md`, 65 CA acquis sur 70 (CA-103 accepté, D143), 5 en
   attente. Jeu complet 2719/2719 à `22c9191`, tests longs, éclipses et fuzz rejoués (`measurements/4f/`) ; test `p5d_host` et
   débordement de mémoire GPU des tests corrigés ; relevé agents reconstruit (`--lots`).
 - Version jouable pour l'owner : `D:\Projects\Pandora-jeu\Pandora-0.1.1\pandora.exe` (dossier portable, hors dépôt) ; zip de la 0.1.0 en pré-version GitHub `e1.2-preview-0.1.0`.
 
 ## Prochaines étapes
 
-1. Vidéo, puis lignes 4e et 4f du relevé agents (CA-98, CA-165), volets M de CA-13, CA-14 et CA-67 (CA-162), rapport final, clôture.
+1. Release de la vidéo, puis lignes 4e et 4f du relevé agents (CA-98, CA-165), volets M de CA-13, CA-14 et CA-67 (CA-162), rapport final, clôture.
 
 ## En attente owner
 
-- 4e : jouer et filmer la vidéo (CA-145, CA-146), déroulé dans `measurements/4e/README.md`.
+- 4e : accord pour publier la vidéo dans une release GitHub (CA-145), et pour pousser `feat/e1.2-4e`.
 - Plus tard : campagne de mesure officielle ENF-05 (débit à 26 corps), PC au repos.
 
 ## Suivis
