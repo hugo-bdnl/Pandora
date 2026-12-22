@@ -29,7 +29,7 @@ class GesturesTest(unittest.TestCase):
         self.assertLess(field_click, s.index("type:1980-01-01 00:00:00"))
         self.assertLess(s.index("type:1980-01-01 00:00:00"), go)
         self.assertLess(go, speed)                                         # saut fait avant que l'horloge ne coure à 1 an/s
-        self.assertGreaterEqual(sum(int(x[5:]) for x in s[go:speed] if x.startswith("wait:")), 1000)   # saut appliqué avant le clic
+        self.assertGreaterEqual(sum(int(x[5:]) for x in s[go:speed] if x.startswith("wait:")), gestures.SCENE_JUMP_WAIT_MS)   # saut fini avant le clic (test_cran_gate)
 
     def test_the_whole_measurement_window_at_one_year_per_second_fits_in_the_simulation_range(self):
         # plage D42 : 1976-01-01 a 2076-12-31 ; a 1 an/s, 1 s = 1 an. L'horloge court du clic sur le cran jusqu'a la fermeture :

@@ -1,0 +1,26 @@
+{
+  "perf": {
+    "probe": {
+      "gitCommit": "9892b9a71f5564fe74bcb86d25a042e6a8fe04f3",
+      "adapter": {
+        "backend": "Vulkan",
+        "device": 29663,
+        "deviceType": "DiscreteGpu",
+        "name": "AMD Radeon RX 6700 ",
+        "vendor": 4098
+      },
+      "driver": {
+        "info": "26.12.1 (AMD proprietary shader compiler)",
+        "name": "AMD proprietary driver"
+      },
+      "displayRefreshHz": 165.0,
+      "resolution": [
+        1920,
+        1080
+      ],
+      "testMassSet": "Full"
+    },
+    "commit": "9892b9a71f5564fe74bcb86d25a042e6a8fe04f3",
+    "official": true
+  }
+}

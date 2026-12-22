@@ -33,6 +33,7 @@ use crate::dispatch::{CameraAction, DispatchState, TimeContext, dispatch};
 use crate::driver::DriverContext;
 use crate::file_dialog::{self, DialogKind};
 use crate::light_time::ViewLight;
+use crate::load_scene;
 use crate::metrics::is_stale;
 use crate::nav_input::{InputAccumulator, from_winit, ui_keeps};
 use crate::paths;
@@ -47,7 +48,7 @@ use crate::product_file::{
     title_key,
 };
 use crate::product_ui::{SelectedCache, progress_after, utc_of};
-use crate::shell::{FrameSource, SourceFrame};
+use crate::shell::{FrameSource, LoadSceneCounts, SourceFrame};
 
 /// 2026-01-01 00:00:00 TDB en secondes depuis J2000 TDB : date de départ (époque de la scène `r1` du prototype).
 const DEFAULT_T0_TDB_S: f64 = 820_497_600.0;
@@ -198,7 +199,9 @@ pub struct ProductSource {
     selected_cache: SelectedCache,
     last_frame: Option<Instant>,
     /// Jeu de masses-tests réellement chargé (ADR-0019 point 4), consigné dans `run.json`.
-    test_mass_set: TestMassSet,
+    test_mass_set: Option<TestMassSet>,
+    /// Scène de charge chargée (`--load-scene`) : décomptes du monde construit ; `None` hors de ce mode.
+    load_scene: Option<(usize, usize)>,
     /// Journal, statuts, limites et préréglages empruntés par `UiView` (lot U3).
     events: EventsCache,
 }
@@ -210,6 +213,7 @@ impl ProductSource {
         _renderer: &Renderer,
         root: PathBuf,
         exe_dir: &Path,
+        load_scene: bool,
     ) -> Result<Self, String> {
         let catalog = Catalog::new(Lang::En).map_err(|e| e.to_string())?;
         let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
@@ -222,17 +226,28 @@ impl ProductSource {
         let data = Arc::new(pandora_data::load(&data_root).map_err(|e| e.to_string())?);
         // ADR-0019 point 4 : jeu complet s'il existe, sinon l'échantillon AVEC avertissement, que l'on journalise et
         // affiche (bandeau) : le harnais refuse un `Sample` pour les mesures officielles (`run.json`, `testMassSet`).
-        let test_mass_index = pandora_data::testmasses::load_index(&data_root, &data.sources)
-            .map_err(|e| e.to_string())?;
+        // Mode de mesure `--load-scene` : ni jeu ni repli, les masses-tests sont celles de la scène de charge.
         let mut notices = Vec::new();
-        if let Some(fallback) = &test_mass_index.fallback {
-            log::warn!(
-                "masses-tests : jeu complet absent ({}), repli sur l'échantillon",
-                fallback.missing_path
-            );
-            notices.push(sample_fallback_notice(fallback));
-        }
-        let test_mass_set = test_mass_index.set;
+        let (test_masses, test_mass_set) = if load_scene {
+            (None, None)
+        } else {
+            let test_mass_index = pandora_data::testmasses::load_index(&data_root, &data.sources)
+                .map_err(|e| e.to_string())?;
+            if let Some(fallback) = &test_mass_index.fallback {
+                log::warn!(
+                    "masses-tests : jeu complet absent ({}), repli sur l'échantillon",
+                    fallback.missing_path
+                );
+                notices.push(sample_fallback_notice(fallback));
+            }
+            let set = test_mass_index.set;
+            (Some(Arc::new(test_mass_index)), Some(set))
+        };
+        let t0_tdb_s = if load_scene {
+            load_scene::T0_TDB_S
+        } else {
+            DEFAULT_T0_TDB_S
+        };
         let registries = Arc::new(pandora_content::builtin().map_err(|e| e.to_string())?);
         let threads = std::thread::available_parallelism().map_or(1, usize::from);
         let config = WorldConfig {
@@ -242,20 +257,37 @@ impl ProductSource {
         // Constructeur de production unique (lot P4b) : 14 corps massifs et masses-tests du jeu choisi ci-dessus, par le
         // même chemin que `World::jump_to`. Jeu illisible ou altéré : erreur de démarrage, jamais un monde sans
         // masse-test.
+        // `--load-scene` : le monde est construit sur la scène d'E1.1 (14 corps, planètes au barycentre de leur système), comme la scène
+        // du prototype ; l'interface et le rendu gardent le jeu de données complet.
+        let scene_ds = if load_scene {
+            Some(pandora_data::load_e11_scene(&data_root).map_err(|e| e.to_string())?)
+        } else {
+            None
+        };
+        let world_ds: &DataSet = scene_ds.as_ref().unwrap_or(&data);
         let build = SolarBuild {
             root: &data_root,
-            ds: &data,
-            test_masses: Some(Arc::new(test_mass_index)),
+            ds: world_ds,
+            test_masses,
             origin: solar_system_origin(),
             cfg: config,
         };
-        let world = World::new_solar(
-            Arc::clone(&registries),
-            &build,
-            DEFAULT_T0_TDB_S,
-            &mut |fraction| log::info!("construction du monde : {:.0} %", 100.0 * fraction),
-        )
+        let mut progress =
+            |fraction: f64| log::info!("construction du monde : {:.0} %", 100.0 * fraction);
+        let world = if load_scene {
+            let scene = load_scene::for_dataset(&data_root, world_ds, t0_tdb_s)?;
+            World::new_solar_with_extras(
+                Arc::clone(&registries),
+                &build,
+                t0_tdb_s,
+                &mut progress,
+                scene.extras,
+            )
+        } else {
+            World::new_solar(Arc::clone(&registries), &build, t0_tdb_s, &mut progress)
+        }
         .map_err(|e| format!("{e:?}"))?;
+        let load_scene_counts = load_scene.then(|| load_scene::count_in(&world));
         let host = spawn(world, data_root, Arc::clone(&data)).map_err(|e| format!("{e:?}"))?;
         // A-35 : avant toute commande, sinon un fichier citant une clé de message est refusé et `build_id` vaut
         // `unknown`.
@@ -303,7 +335,7 @@ impl ProductSource {
             camera_arrived: None,
             notices,
             credits,
-            t_present_tdb_s: DEFAULT_T0_TDB_S,
+            t_present_tdb_s: t0_tdb_s,
             frame: empty_frame(),
             clamped: false,
             range_end: false,
@@ -311,6 +343,7 @@ impl ProductSource {
             selected_cache: SelectedCache::default(),
             last_frame: None,
             test_mass_set,
+            load_scene: load_scene_counts,
             events: EventsCache::default(),
         })
     }
@@ -766,7 +799,17 @@ impl FrameSource for ProductSource {
     }
 
     fn test_mass_set(&self) -> Option<TestMassSet> {
-        Some(self.test_mass_set)
+        self.test_mass_set
+    }
+
+    fn load_scene(&self) -> Option<LoadSceneCounts> {
+        self.load_scene
+            .map(|(massive, test_masses)| LoadSceneCounts {
+                massive,
+                test_masses,
+                published_massive: self.frame.objects.len(),
+                published_test_masses: self.frame.test_mass_positions.len(),
+            })
     }
 }
 

@@ -1,0 +1,6 @@
+adaptateur : AMD Radeon RX 6700  (Vulkan), profil release
+jupiter_4_galileennes_disque_plein (Jupiter ellipsoïde, quatre lunes entre le Soleil et le disque : 4 ombres sur Jupiter, 20 couples candidats) : surcoût médian des 3 passes +0.1077 ms (min +0.0934, max +0.1088)
+lune_plein_ecran_penombre_de_la_terre_ellipsoide (pire cas de l'occultant ellipsoïdal : intégrale par cordes (R_o = 3,6) sur chaque pixel de la Lune) : surcoût médian des 3 passes +1.8007 ms (min +1.7980, max +1.8029)
+io_plein_ecran_bord_de_l_ombre_de_jupiter (occultant ellipsoïdal de grande taille apparente (cercle osculateur), Io pleine image) : surcoût médian des 3 passes +0.1705 ms (min +0.1561, max +0.1841)
+jupiter_plein_ecran_ombre_d_io (récepteur ellipsoïde plein écran, ombre et pénombre d'une lune) : surcoût médian des 3 passes +0.0981 ms (min +0.0899, max +0.1076)
+terre_plein_ecran_ombre_de_la_lune (Terre ellipsoïde plein écran, ombre de la Lune) : surcoût médian des 3 passes +0.1208 ms (min +0.1101, max +0.1349)

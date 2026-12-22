@@ -1,5 +1,5 @@
 //! Options de ligne de commande de `pandora` : `[--root DIR] [--metrics DIR] [--present-mode ...]
-//! [--force-no-adapter] [--validation]` (lot R0). L'exécutable n'a pas de console : toute erreur de clap et toute
+//! [--force-no-adapter] [--validation] [--load-scene]` (lot R0). L'exécutable n'a pas de console : toute erreur de clap et toute
 //! sortie `--help` / `--version` passent par la boîte de dialogue.
 
 use std::ffi::OsString;
@@ -49,6 +49,10 @@ pub struct Cli {
     /// Couches de validation Vulkan.
     #[arg(long)]
     pub validation: bool,
+    /// MODE DE MESURE (ENF-26, campagne de performance) : charge la scène de charge, 300 corps massifs et 10^4 masses-tests
+    /// synthétiques (`load_scene.rs`), au 1980-01-01. Pas une fonction utilisateur ; sans elle, le produit est inchangé.
+    #[arg(long)]
+    pub load_scene: bool,
 }
 
 impl From<Cli> for AppConfig {
@@ -59,6 +63,7 @@ impl From<Cli> for AppConfig {
             present_mode: cli.present_mode.into(),
             force_no_adapter: cli.force_no_adapter,
             validation: cli.validation,
+            load_scene: cli.load_scene,
         }
     }
 }
@@ -109,6 +114,7 @@ mod tests {
         assert!(
             !cfg.force_no_adapter
                 && !cfg.validation
+                && !cfg.load_scene
                 && cfg.root.is_none()
                 && cfg.metrics_dir.is_none()
         );
@@ -127,6 +133,7 @@ mod tests {
                 "mailbox",
                 "--force-no-adapter",
                 "--validation",
+                "--load-scene",
             ],
             &|_, _, _| panic!("aucune boîte attendue"),
         )
@@ -134,7 +141,7 @@ mod tests {
         assert_eq!(cfg.root, Some(PathBuf::from("d")));
         assert_eq!(cfg.metrics_dir, Some(PathBuf::from("m")));
         assert_eq!(cfg.present_mode, PresentModeRequest::Mailbox);
-        assert!(cfg.force_no_adapter && cfg.validation);
+        assert!(cfg.force_no_adapter && cfg.validation && cfg.load_scene);
     }
 
     #[test]

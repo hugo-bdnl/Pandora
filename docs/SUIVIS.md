@@ -277,3 +277,8 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 4b : `ef23_a_rounded_down_contact_time_goes_through_the_next_up_retry` vise Ariel à 45 480 m/s, cas qui dépend des bits de la visée ; à rebalayer si la visée change. À terme, confirmer aussi une masse-test candidate non gelée (`confirmed_contacts`), en gardant les tests de l'ellipsoïde.
 - Lot 4b : les codecs N-corps v2 et analytique v1 sont refusés même sans sous-système (physique non dépendante de `δ_B`) ; effet accepté.
 - Lot 4b : dérivation des masses-tests (règle 8 b) bornée pour d ≥ 1 au des géantes seulement ; rencontre proche d'une comète avec Jupiter non couverte (vérifier si le jeu de données en contient).
+- Lot 4c : CA-153 à 4,98 s pour 5 s (marge 0,4 %) : premier critère à céder ; `load_coverage` (ligne lot 3e) est une piste.
+- Lot 4c : clic de vitesse pendant un saut de date sans effet (campagne n° 1) : hypothèse d'un décalage de la barre du temps pendant la reconstruction (`crates/ui/src/panels/time.rs:256-293`), non vérifiée dans le produit (render-dev ou ui-dev).
+- Lot 4c : débit de base du PC à 6 fils −26 % depuis le 2026-11-25 (B0 rejoué, même code) ; cause environnementale non isolée (SteelSeries, plan d'alimentation).
+- Lot 4c (D102) : optimisations restantes non faites : recyclage des tampons (~0,1 s/an à 1 fil), recouvrement sous-systèmes / masses-tests ; à 1 fil le monde plafonne à 0,74 an/s.
+- Lot 4c : sous-budget `atmosphere` au limbe (2,42 → 2,63 ms) à inscrire dans `budget-performance.md` § 2.5.

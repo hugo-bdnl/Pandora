@@ -24,7 +24,15 @@ SEARCH_TEXT = "Saturne"
 # Depuis 1980-01-01 la scène entière (~78 s à 1 an/s) finit vers 2058 : marge de ~18 ans en haut et de 4 ans en bas (1976-01-01) ;
 # 1990 laissait moins de 4 ans en haut. Les masses-tests couvrent 1976-2076.
 START_DATE_UTC = "1980-01-01 00:00:00"
-JUMP_WAIT_MS = 1_000               # attente après « Go » : le saut est appliqué avant le clic sur le cran 1 an/s
+JUMP_WAIT_MS = 1_000               # attente après « Go » avant une recherche (Jupiter, `q4c.shots`) : la saisie dans la boîte de recherche ne dépend pas de la fin du saut
+# Attente après « Go » avant le clic sur le cran 1 an/s de la scène. Le saut reconstruit le monde (masses-tests et lunes de la 4c) et dure
+# 2,60 à 2,65 s entre l'appui sur « Go » et l'image de la nouvelle date (7 passes de la campagne n° 1 : 2,597 ; 2,604 ; 2,600 ; 2,608 ; 2,642 ; 2,649 s,
+# `sim_stale` de la première image périmée à la première image à la nouvelle date). Avec 1,0 s, le clic tombait 1,1 à 1,2 s AVANT la fin du saut et
+# le cran n'a pas pris (campagne n° 1 : horloge à 1 s/s sur toutes les passes). Entre l'appui sur « Go » et l'appui sur le cran il s'écoule
+# 0,06 + 0,40 (fin de clic) + attente + 0,15 (pointeur) s ; avec 4,0 s : 4,61 s, soit 1,96 s (74 %) de marge sur le pire saut mesuré.
+# Pas de condition observable depuis le pilote : `frames.csv` n'est écrit qu'à la sortie du produit, qui n'a pas de canal vers le harnais ;
+# le contrôle a posteriori est `product.cran_checks` (passe INVALIDE si l'horloge ne dépasse pas 10 s/s) et l'arrêt anticipé de la campagne.
+SCENE_JUMP_WAIT_MS = 4_000
 START_YEAR = 1980
 
 
@@ -52,16 +60,20 @@ REHEARSAL = SceneTiming(warmup_wait_ms=3_000, notches_near=10, notches_far=100, 
 CLICK_MS, MOVE_MS, TYPE_MS, KEYS_MS, DRAG_STEP_MS = 610, 300, 300, 300, 16
 
 
-def reference_scene_script(t: SceneTiming, warmup_shot: str | None = None) -> str:
-    """Script `drive.ps1 -Do` de la scène de référence. `warmup_shot` : chemin de la capture prise pendant la chauffe."""
+def reference_scene_script(t: SceneTiming, warmup_shot: str | None = None, jump: bool = True) -> str:
+    """Script `drive.ps1 -Do` de la scène de référence. `warmup_shot` : chemin de la capture prise pendant la chauffe.
+    `jump=False` : sans saut de date, pour la scène de charge (`--load-scene` démarre déjà en 1980 ; un saut reconstruirait le monde
+    du jeu de données SANS la scène de charge)."""
     fx, fy = FOCUS_CLICK
     sx, sy = SPEED_1Y_CLICK
     vx, vy = CURSOR_OVER_VIEW
     bx, by = SEARCH_BOX_CLICK
     dx, dy = DATE_FIELD_CLICK
     gx, gy = DATE_GO_CLICK
-    steps = [f"click:{fx}:{fy}", f"click:{dx}:{dy}", "keys:^a", f"type:{START_DATE_UTC}", f"click:{gx}:{gy}", f"wait:{JUMP_WAIT_MS}",
-             f"click:{sx}:{sy}", f"move:{vx}:{vy}"]
+    steps = [f"click:{fx}:{fy}"]
+    if jump:
+        steps += [f"click:{dx}:{dy}", "keys:^a", f"type:{START_DATE_UTC}", f"click:{gx}:{gy}", f"wait:{SCENE_JUMP_WAIT_MS}"]
+    steps += [f"click:{sx}:{sy}", f"move:{vx}:{vy}"]
     if warmup_shot and t.shot_at_warmup:
         steps.append(f"wait:{max(500, t.warmup_wait_ms // 3)}")
         steps.append(f"shot:{warmup_shot}")
@@ -83,9 +95,17 @@ def reference_scene_script(t: SceneTiming, warmup_shot: str | None = None) -> st
     return ";".join(steps)
 
 
-def expected_duration_s(t: SceneTiming) -> float:
+def seconds_before_notch(jump: bool = True) -> float:
+    """Durée (s) du script avant l'appui sur le cran 1 an/s : jusque-là l'horloge court à 1 s/s (pas à 1 an/s)."""
+    ms = CLICK_MS + (2 * CLICK_MS + KEYS_MS + TYPE_MS + SCENE_JUMP_WAIT_MS if jump else 0) + 150
+    return ms / 1000.0
+
+
+def expected_duration_s(t: SceneTiming, jump: bool = True) -> float:
     """Durée du script (s), hors démarrage de PowerShell : sert à vérifier qu'il couvre chauffe + 60 s."""
-    ms = 5 * CLICK_MS + MOVE_MS + KEYS_MS + TYPE_MS + JUMP_WAIT_MS + t.warmup_wait_ms
+    ms = 5 * CLICK_MS + MOVE_MS + KEYS_MS + TYPE_MS + SCENE_JUMP_WAIT_MS + t.warmup_wait_ms
+    if not jump:
+        ms -= 2 * CLICK_MS + KEYS_MS + TYPE_MS + SCENE_JUMP_WAIT_MS   # ni champ de date, ni « Go », ni saisie, ni attente
     ms += t.notches_near * t.notch_in_ms + 2 * t.notches_far * t.notch_out_ms
     ms += 2 * t.drag_steps * DRAG_STEP_MS + CLICK_MS + TYPE_MS + KEYS_MS + t.search_wait_ms + t.tail_wait_ms
     return ms / 1000.0

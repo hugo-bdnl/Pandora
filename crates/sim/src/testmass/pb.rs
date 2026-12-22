@@ -504,6 +504,21 @@ pub(super) struct Weights {
     pub skip: u64,
 }
 
+/// Vrai si `|x - center|^2 < reach^2` (le test complet : `d2 = dx^2 + dy^2 + dz^2`, arrondi à chaque opération), décidé par un seul axe
+/// quand c'est possible (D102). `|dx| >= reach` entraîne `d2 >= reach * reach` (`fl(dx * dx) >= fl(reach * reach)` par monotonie de
+/// l'arrondi, et ajouter des termes positifs ne diminue pas la somme arrondie) : le test complet est faux, sans `dy`, `dz` ni la
+/// somme. Pour un `dy` ou un `dz` NaN le test complet est faux aussi (comparaison avec un NaN) : même issue dans tous les cas. Un
+/// `dx` NaN ne rejette rien (comparaison fausse) et suit le test complet.
+#[inline]
+fn within_reach(x: [f64; 3], center: &[f64], reach: f64) -> bool {
+    let dx = x[0] - center[0];
+    if dx.abs() >= reach {
+        return false;
+    }
+    let (dy, dz) = (x[1] - center[1], x[2] - center[2]);
+    dx * dx + dy * dy + dz * dz < reach * reach
+}
+
 /// Poids des systèmes au nœud `n`. `None` quand aucun système n'a de poids : la force est alors celle d'E1.1, bit à bit.
 pub(super) fn weights(
     ctx: &StepContext,
@@ -518,18 +533,12 @@ pub(super) fn weights(
     let mut near = false;
     for sys in &pb.systems {
         let at = base + sys.barycentre * 3;
-        let (dx, dy, dz) = (
-            x[0] - table.pos[at],
-            x[1] - table.pos[at + 1],
-            x[2] - table.pos[at + 2],
-        );
-        let d2 = dx * dx + dy * dy + dz * dz;
         let reach = if pb.quadrupole_far {
             sys.r_out_m().max(BLEND_RATIO * sys.r_far_m)
         } else {
             sys.r_out_m()
         };
-        if d2 < reach * reach {
+        if within_reach(x, &table.pos[at..at + 3], reach) {
             near = true;
             break;
         }
@@ -736,6 +745,51 @@ pub(super) fn force_with_members(
 mod tests {
     use super::*;
     use crate::subsystem::PoleModel;
+
+    /// Le rejet d'un seul axe de `within_reach` rend l'issue du test complet `d2 < reach * reach` : points loin, à un ulp du bord sur
+    /// chaque axe, dedans, avec NaN et infinis sur chaque coordonnée.
+    #[test]
+    fn the_single_axis_rejection_gives_the_outcome_of_the_full_test() {
+        let center = [1.0e9, -2.0e9, 3.0e8];
+        let reach = 2.5e8;
+        let full = |x: [f64; 3]| {
+            let (dx, dy, dz) = (x[0] - center[0], x[1] - center[1], x[2] - center[2]);
+            dx * dx + dy * dy + dz * dz < reach * reach
+        };
+        let mut state = 0x1234_5678_9ABC_DEF1_u64;
+        let mut next = || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 11) as f64 / (1_u64 << 53) as f64 - 0.5
+        };
+        let mut inside = 0;
+        for k in 0..60_000 {
+            let scale = reach * crate::det_math::pow(10.0, 1.5 * next());
+            let mut x = [
+                center[0] + scale * next(),
+                center[1] + scale * next(),
+                center[2] + scale * next(),
+            ];
+            match k % 9 {
+                0 => x[0] = center[0] + reach,
+                1 => x[0] = center[0] - reach.next_down(),
+                2 => x[1] = center[1] + reach.next_up(),
+                3 => x[2] = f64::NAN,
+                4 => x[0] = f64::NAN,
+                5 => x[1] = f64::INFINITY,
+                6 => x[0] = f64::NEG_INFINITY,
+                _ => {}
+            }
+            assert_eq!(
+                within_reach(x, &center, reach),
+                full(x),
+                "cas {k}, x = {x:?}"
+            );
+            inside += usize::from(full(x));
+        }
+        assert!(inside > 1_000, "points dedans : {inside}");
+    }
 
     fn system(orbits: Vec<MemberOrbit>) -> PbSystem {
         PbSystem {

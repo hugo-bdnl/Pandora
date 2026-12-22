@@ -273,6 +273,18 @@ impl Renderer {
         self.graph.settings().set_bloom_enabled(enabled);
     }
 
+    /// Vrai si les ombres et éclipses sont actives (réglage `PostSettings` réellement lu par les passes) : consigné dans
+    /// `run.json` (`shadows.enabled`, CA-150, CA-152).
+    pub fn shadows_enabled(&self) -> bool {
+        self.graph.settings().shadows_enabled()
+    }
+
+    /// Participants du plan d'ombres de la dernière frame préparée (0 : ombres coupées ou plan inactif) : maximum sur la fenêtre
+    /// mesurée dans `run.json` (`shadows.participants`).
+    pub fn shadow_participants(&self) -> usize {
+        self.graph.settings().shadow_participants()
+    }
+
     /// État d'exposition de la dernière frame soumise (EV100, luminance mesurée) ; attente GPU : diagnostic seulement.
     pub fn read_exposure(&self) -> Result<crate::tonemap::ExposureReadout, RenderError> {
         self.graph

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from harness import analysis, apprun, contracts
 from harness.errors import HarnessError
-from harness.results import ALERT, FAIL, INFO, PASS, SKIP, Check, verdict
+from harness.results import ALERT, FAIL, INFO, PASS, Check, verdict
 from harness.stats import median
 
 from . import envinfo, gestures, procs, product
@@ -36,6 +36,7 @@ LOAD_FUZZ_LIMIT_MS = 10_000.0         # plan U4 § 6.2 : aucun chargement > 10 s
 class StepOutput:
     checks: list[Check] = field(default_factory=list)
     perf: dict = field(default_factory=dict)
+    abort: str = ""     # non vide : la campagne s'arrête après cette étape (passe invalide : geste raté), la raison est affichée et consignée
 
 
 @dataclass
@@ -188,16 +189,18 @@ def step_startup(cfg: Config, ctx: Context) -> StepOutput:
 # passes pilotées du produit : CA-80, 84, 85 (fluidité), CA-82 (mémoire), Tracy
 # --------------------------------------------------------------------------------------------------------------------
 def pass_timeout_s(cfg: Config) -> float:
-    return gestures.expected_duration_s(cfg.timing) + 150.0
+    return gestures.expected_duration_s(cfg.timing) + 150.0   # sans saut (scène de charge) le script est plus court : marge conservée
 
 
 def run_passes(cfg: Config, step: str, exe: Path, n: int, extra: list[str], sample_memory: bool, shot: bool,
-               out_checks: list[Check], ca_for_proc: str) -> list[Path]:
-    """Joue `n` passes (repos entre chacune) ; rend les dossiers de sortie des passes menées au bout."""
+               out_checks: list[Check], ca_for_proc: str, jump: bool = True, abort: list[str] | None = None) -> list[Path]:
+    """Joue `n` passes (repos entre chacune) ; rend les dossiers de sortie des passes menées au bout.
+    `abort` (liste de sortie) : si la passe qui vient de finir n'a pas le cran 1 an/s actif (geste raté), les passes suivantes ne sont PAS
+    jouées (elles échoueraient pareil : 1 h 20 pour rien) et la raison est ajoutée à `abort`."""
     dirs = []
     for k in range(1, n + 1):
         d = cfg.raw(step) / f"pass-{k}"
-        script = gestures.reference_scene_script(cfg.timing, str(d / "warmup.png") if shot else None)
+        script = gestures.reference_scene_script(cfg.timing, str(d / "warmup.png") if shot else None, jump)
         d.mkdir(parents=True, exist_ok=True)
         print(f"  {step} passe {k}/{n}", flush=True)
         try:
@@ -210,31 +213,52 @@ def run_passes(cfg: Config, step: str, exe: Path, n: int, extra: list[str], samp
             out_checks += [replace(c, name=f"[passe {k}] {c.name}") for c in apprun.check_memory(
                 run.memory, wall_s=run.wall_s, min_samples=60 if cfg.official else 3, min_wall_s=60.0 if cfg.official else 5.0)]
         dirs.append(d)
+        if abort is not None and (reason := pass_not_valid(cfg, d, f"passe {k}")):
+            abort.append(f"{step} passe {k}/{n} : {reason}")
+            print(f"  {step} : {reason} ; passes suivantes non jouées, campagne arrêtée", flush=True)
+            break
         if k < n:
             procs.rest(cfg.rest_s)
     return dirs
 
 
-def analyze_dirs(dirs: list[Path], cfg: Config, out: StepOutput, ca: str) -> list[product.PassResult]:
+def pass_not_valid(cfg: Config, d: Path, label: str) -> str:
+    """Raison pour laquelle la passe pilotée `d` est invalide (cran 1 an/s non actif), chaîne vide si elle est valide ou illisible
+    (une sortie illisible est un FAIL de l'analyse, pas un arrêt)."""
+    try:
+        p = product.analyze_pass(d, label, cfg.warmup_s, cfg.cran_warmup_s)
+    except (contracts.ContractViolation, HarnessError):
+        return ""
+    if product.cran_active(p):
+        return ""
+    return ("cran 1 an/s non actif (horloge à " + f"{p.years_per_s * product.JULIAN_YEAR_S:.3g} s/s" + ", aucun changement de vitesse vu)"
+            if p.cran_wall_s is None else "cran 1 an/s non actif (horloge à " + f"{p.years_per_s * product.JULIAN_YEAR_S:.3g} s/s dans la fenêtre)")
+
+
+def analyze_dirs(dirs: list[Path], cfg: Config, out: StepOutput, ca: str, scene: bool = False) -> list[product.PassResult]:
+    """`scene` : passes pilotées (clic sur le cran 1 an/s) : la fenêtre commence aussi `cfg.cran_warmup_s` après le changement de vitesse."""
     results = []
     for i, d in enumerate(dirs, start=1):
         try:
-            results.append(product.analyze_pass(d, f"passe {i}", cfg.warmup_s))
+            results.append(product.analyze_pass(d, f"passe {i}", cfg.warmup_s, cfg.cran_warmup_s if scene else None))
         except (contracts.ContractViolation, HarnessError) as exc:
             out.checks.append(fail(ca, f"[passe {i}] frames.csv / run.json", str(exc)))
     return results
 
 
-def step_scene(cfg: Config, ctx: Context) -> StepOutput:
+def step_scene(cfg: Config, ctx: Context, step: str = "ca80-scene") -> StepOutput:
     """CA-80, CA-84 (produit), et CA-85 produit (décades 8 à 16, INFO seulement) sur le dossier portable : mêmes passes, sans échantillonnage."""
     if (c := need_probe(ctx, "CA-80")) is not None:
         return StepOutput([c])
     out = StepOutput()
-    dirs = run_passes(cfg, "ca80-scene", cfg.portable_exe, cfg.scene_passes, [], False, True, out.checks, "CA-80")
-    passes = analyze_dirs(dirs, cfg, out, "CA-80")
+    stop: list[str] = []
+    dirs = run_passes(cfg, step, cfg.portable_exe, cfg.scene_passes, [], False, True, out.checks, "CA-80", abort=stop)
+    out.abort = "; ".join(stop)
+    passes = analyze_dirs(dirs, cfg, out, "CA-80", scene=True)
     if not passes:
         out.checks.append(fail("CA-80", "passes analysables", "aucune passe exploitable"))
         return out
+    out.checks += product.cran_checks(["CA-80", "CA-84"], passes)      # CA-84 (CPU actif du produit) est mesuré sur les mêmes passes
     out.checks += product.stability_checks("CA-80", passes, expect_profiling=False)
     out.checks += product.ca80_checks(passes, min_passes=cfg.scene_passes, min_window_s=cfg.min_window_s)
     out.checks += product.ca84_product_checks(passes)
@@ -243,12 +267,18 @@ def step_scene(cfg: Config, ctx: Context) -> StepOutput:
     return out
 
 
-def step_memory(cfg: Config, ctx: Context) -> StepOutput:
+def step_memory(cfg: Config, ctx: Context, step: str = "ca82-memory") -> StepOutput:
     """CA-82 : passes séparées de celles de fluidité (l'échantillonneur lance `typeperf` chaque seconde)."""
     if (c := need_probe(ctx, "CA-82")) is not None:
         return StepOutput([c])
     out = StepOutput()
-    run_passes(cfg, "ca82-memory", cfg.portable_exe, cfg.memory_passes, [], True, False, out.checks, "CA-82")
+    stop: list[str] = []
+    dirs = run_passes(cfg, step, cfg.portable_exe, cfg.memory_passes, [], True, False, out.checks, "CA-82", abort=stop)
+    out.abort = "; ".join(stop)
+    # Les images de ces passes servent ici à une seule chose : prouver que la scène a tourné à 1 an/s (une mémoire mesurée à 1 s/s est sans valeur).
+    passes = analyze_dirs(dirs, cfg, out, "CA-82", scene=True)
+    if passes:
+        out.checks += product.cran_checks(["CA-82"], passes)
     return out
 
 
@@ -257,12 +287,13 @@ def tracy_capture_cmd(trace: Path, seconds: int) -> list[str] | None:
     return None if tool is None else [tool, "-o", str(trace), "-f", "-s", str(seconds)]
 
 
-def step_tracy(cfg: Config, ctx: Context, head: str) -> StepOutput:
+def step_tracy(cfg: Config, ctx: Context, head: str, step: str = "ca80-tracy", scene_step: str = "ca80-scene") -> StepOutput:
     """CA-80 (ADR-0017 point 6) : même scène sur le build `profiling`, trace Tracy conservée, fps avec profilage consigné."""
     out = StepOutput()
     if not cfg.profiling_exe.is_file():
         return StepOutput([fail("CA-80", "build profiling pour Tracy", f"absent : {cfg.profiling_exe} (étape build sautée ou en échec)")])
-    d = cfg.raw("ca80-tracy")
+    d = cfg.raw(step)
+    stop: list[str] = []
     trace = d / "scene.tracy"
     cmd = tracy_capture_cmd(trace, int(pass_timeout_s(cfg)))
     if cmd is None:
@@ -272,7 +303,7 @@ def step_tracy(cfg: Config, ctx: Context, head: str) -> StepOutput:
         capture = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         try:
             time.sleep(2.0)
-            dirs = run_passes(cfg, "ca80-tracy", cfg.profiling_exe, 1, ["--root", str(cfg.root)], False, False, out.checks, "CA-80")
+            dirs = run_passes(cfg, step, cfg.profiling_exe, 1, ["--root", str(cfg.root)], False, False, out.checks, "CA-80", abort=stop)
         finally:
             try:
                 capture.wait(timeout=60)
@@ -282,7 +313,10 @@ def step_tracy(cfg: Config, ctx: Context, head: str) -> StepOutput:
     size = trace.stat().st_size if trace.is_file() else 0
     out.checks.append(Check("CA-80", "trace Tracy conservée", verdict(size > 0), f"{size / 1e6:.1f} Mo", "> 0",
                             detail=str(trace.relative_to(cfg.out)) if size else "tracy-capture n'a rien écrit"))
-    passes = analyze_dirs(dirs, cfg, out, "CA-80")
+    out.abort = "; ".join(stop)
+    passes = analyze_dirs(dirs, cfg, out, "CA-80", scene=True)
+    if passes:
+        out.checks += [replace(c, name="[tracy] " + c.name) for c in product.cran_checks(["CA-80"], passes)]
     for p in passes:
         out.checks += [replace(c, name="[tracy] " + c.name) for c in product.stability_checks("CA-80", [p], expect_profiling=True)
                        if "jeu de masses-tests" in c.name or "profiling" in c.name or "dirty" in c.name]
@@ -291,13 +325,13 @@ def step_tracy(cfg: Config, ctx: Context, head: str) -> StepOutput:
                                 detail="binaire obsolète : relancer sans --skip build" if got != head else ""))
         out.checks.append(replace(product.long_frames_check("CA-80", [p]), name="[tracy] frames > 25 ms"))
         out.checks.append(Check("CA-80", "[tracy] fps médian avec profilage (consigné)", INFO,
-                                f"{p.stats['fpsMedian']:.1f} (sans profilage : {fps_without_profiling(cfg)})", "consigné", "ADR-0017 pt 6"))
+                                f"{p.stats['fpsMedian']:.1f} (sans profilage : {fps_without_profiling(cfg, scene_step)})", "consigné", "ADR-0017 pt 6"))
     return out
 
 
-def fps_without_profiling(cfg: Config) -> str:
+def fps_without_profiling(cfg: Config, scene_step: str = "ca80-scene") -> str:
     try:
-        vals = [product.analyze_pass(d, d.name, cfg.warmup_s).stats["fpsMedian"] for d in sorted(cfg.raw("ca80-scene").glob("pass-*"))]
+        vals = [product.analyze_pass(d, d.name, cfg.warmup_s).stats["fpsMedian"] for d in sorted(cfg.raw(scene_step).glob("pass-*"))]
     except (contracts.ContractViolation, HarnessError, OSError):
         return "indisponible"
     return f"{median(vals):.1f}" if vals else "indisponible"
@@ -335,11 +369,11 @@ def run_lab(cfg: Config, step: str, scenario: str, n: int, ca: str, out: StepOut
     return dirs
 
 
-def step_lab_path(cfg: Config, ctx: Context, head: str) -> StepOutput:
+def step_lab_path(cfg: Config, ctx: Context, head: str, step: str = "ca85-lab-path") -> StepOutput:
     out = StepOutput()
     if not cfg.lab_exe.is_file():
         return StepOutput([fail("CA-85", "pandora-lab.exe", f"absent : {cfg.lab_exe} (étape build sautée ou en échec)")])
-    dirs = run_lab(cfg, "ca85-lab-path", "path", cfg.lab_passes, "CA-85", out, cfg.path_duration_s)
+    dirs = run_lab(cfg, step, "path", cfg.lab_passes, "CA-85", out, cfg.path_duration_s)
     passes = analyze_dirs(dirs, replace(cfg, warmup_s=cfg.lab_warmup_s), out, "CA-85")
     if not passes:
         out.checks.append(fail("CA-85", "passes lab analysables", "aucune passe exploitable"))
@@ -359,16 +393,31 @@ def years_per_s_from_wall(years: float, wall_s: float) -> float:
     return years / wall_s if wall_s > 0 else 0.0
 
 
-def step_load(cfg: Config, ctx: Context, head: str) -> StepOutput:
-    """CA-83 (ENF-26) : parties mesurables séparément, consignées ; la scène de charge complète n'a pas de crochet."""
+def step_load(cfg: Config, ctx: Context, head: str, step: str = "ca83-load") -> StepOutput:
+    """CA-83 / CA-158 (ENF-26), consignés : la scène de charge complète (300 massifs + 10^4 masses-tests) par le crochet du produit
+    `--load-scene`, rendu et physique simultanés ; puis, pour comparaison, les parties mesurées séparément (banc 300 massifs, `lab drawcalls`)."""
     out = StepOutput()
     ca = "CA-83"
     if not cfg.sim_exe.is_file() or not cfg.lab_exe.is_file():
         return StepOutput([fail(ca, "binaires pandora-sim / pandora-lab", "absents (étape build sautée ou en échec)")])
+    if (c := need_probe(ctx, ca)) is not None:
+        out.checks.append(c)
+    else:
+        stop: list[str] = []
+        dirs = run_passes(cfg, step + "-scene", cfg.portable_exe, cfg.scene_passes, [product.LOAD_SCENE_ARG], False, True, out.checks, ca,
+                          jump=False, abort=stop)
+        out.abort = "; ".join(stop)
+        scene_passes = analyze_dirs(dirs, cfg, out, ca, scene=True)
+        if scene_passes:
+            out.checks += product.cran_checks([ca], scene_passes)
+            out.checks += product.stability_checks(ca, scene_passes, expect_profiling=False, check_set=False)
+        out.checks += product.load_scene_checks(ca, scene_passes, cfg.scene_passes, cfg.min_window_s)
+        out.perf["loadScene"] = [{"label": p.label, **p.stats, "yearsPerS": p.years_per_s, "longFrames": p.long_frames} for p in scene_passes]
+        procs.rest(cfg.rest_s)
     rates = []
     for k in range(cfg.bench_reps):
-        res = procs.run_logged(bench_command(cfg, BENCH_THREADS, cfg.raw("ca83-load") / f"bench-{k + 1}.json"),
-                               cfg.raw("ca83-load") / f"bench-{k + 1}.log", cfg.root, timeout_s=1800)
+        res = procs.run_logged(bench_command(cfg, BENCH_THREADS, cfg.raw(step) / f"bench-{k + 1}.json"),
+                               cfg.raw(step) / f"bench-{k + 1}.log", cfg.root, timeout_s=1800)
         if res.returncode != 0:
             out.checks.append(fail(ca, f"bench 300 corps, essai {k + 1}", res.text.strip()[-200:], f"code {res.returncode}"))
             continue
@@ -380,21 +429,18 @@ def step_load(cfg: Config, ctx: Context, head: str) -> StepOutput:
         out.checks.append(Check(ca, f"débit physique, 300 massifs, {BENCH_THREADS} fils (médiane de {len(rates)})",
                                 INFO if r >= 1.0 else ALERT, f"{r:.2f} an/s", ">= 1 an/s (objectif ENF-26, non bloquant)", "ENF-26",
                                 "massifs seuls (le banc n'a pas de masses-tests) ; durée du processus entier, chargement de la scène compris"))
-    one = procs.run_logged(bench_command(cfg, 1, cfg.raw("ca83-load") / "bench-1thread.json"), cfg.raw("ca83-load") / "bench-1thread.log",
+    one = procs.run_logged(bench_command(cfg, 1, cfg.raw(step) / "bench-1thread.json"), cfg.raw(step) / "bench-1thread.log",
                            cfg.root, timeout_s=3600)
     if one.returncode == 0:
         out.checks.append(Check(ca, "débit physique, 300 massifs, 1 fil (consigné)", INFO,
                                 f"{years_per_s_from_wall(cfg.bench_years, one.elapsed_s):.2f} an/s", "consigné"))
     procs.rest(cfg.rest_s)
-    dirs = run_lab(cfg, "ca83-load", "drawcalls", 1, ca, out, cfg.lab_duration_s)
+    dirs = run_lab(cfg, step, "drawcalls", 1, ca, out, cfg.lab_duration_s)
     passes = analyze_dirs(dirs, replace(cfg, warmup_s=cfg.lab_warmup_s), out, ca)
     for p in passes:
         fps = p.stats["fpsMedian"]
         out.checks.append(Check(ca, "fps médian, 10^4 corps instanciés (lab drawcalls, immediate)", INFO if fps >= 60 else ALERT, f"{fps:.1f}",
                                 ">= 60 (objectif ENF-26, non bloquant)", "ENF-26", "rendu seul, sans physique"))
-    out.checks.append(Check(ca, "scène de charge complète (300 massifs + 10^4 masses-tests, rendu et physique simultanés)", SKIP, "non mesurable",
-                            "consigné", "ENF-26", "crochet produit manquant : ni le produit ni lab ne chargent cette scène ; "
-                            "mesure partielle ci-dessus, non simultanée"))
     return out
 
 

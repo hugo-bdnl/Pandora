@@ -179,11 +179,18 @@ fn root(r0: f64, z0: f64, z1: f64, g: f64) -> f64 {
         let t0 = n0 / (u + r0_minus_1);
         let t1 = z1 / u;
         let value = t0 * t0 + t1 * t1 - 1.0;
+        let before = (u0, u1);
         if value > 0.0 {
             u0 = u;
         } else if value < 0.0 {
             u1 = u;
         } else {
+            break;
+        }
+        // Point fixe : l'itération suivante repartirait des mêmes `(u0, u1)`, donc recalculerait le même `u`, la même valeur et la
+        // même mise à jour, jusqu'à la 200e : le résultat est déjà celui des 200 itérations (atteint vers la 60e, bits identiques,
+        // voir `the_early_exit_gives_the_bits_of_the_fixed_200_iterations`).
+        if (u0, u1) == before {
             break;
         }
     }
@@ -248,6 +255,79 @@ mod tests {
         let rel = [pole[0] * 1.0e8, pole[1] * 1.0e8, pole[2] * 1.0e8];
         let d = e.signed_distance_icrf(rel, pole);
         assert!((d - (1.0e8 - SATURN.1)).abs() < 1.0e-6, "{d}");
+    }
+
+    /// `root` tel qu'avant la sortie au point fixe : les 200 itérations, sans sortie anticipée (référence des bits).
+    fn root_200_iterations(r0: f64, z0: f64, z1: f64, g: f64) -> f64 {
+        let n0 = r0 * z0;
+        let r0_minus_1 = r0 - 1.0;
+        let mut u0 = z1;
+        let mut u1 = if g < 0.0 { 1.0 } else { norm2(n0, z1) };
+        let mut u = 1.0;
+        for _ in 0..BISECTION_ITERATIONS {
+            u = 0.5 * (u0 + u1);
+            let t0 = n0 / (u + r0_minus_1);
+            let t1 = z1 / u;
+            let value = t0 * t0 + t1 * t1 - 1.0;
+            if value > 0.0 {
+                u0 = u;
+            } else if value < 0.0 {
+                u1 = u;
+            } else {
+                break;
+            }
+        }
+        u
+    }
+
+    /// La sortie au point fixe de `root` rend les bits des 200 itérations, sur des ellipsoïdes de la scène (Terre, Jupiter, Saturne,
+    /// Uranus, Neptune, un très aplati) et des points dehors, dedans, près de l'équateur, de l'axe et de la surface.
+    #[test]
+    fn the_early_exit_gives_the_bits_of_the_fixed_200_iterations() {
+        let shapes = [
+            (6_378_137.0, 6_356_752.3),
+            (71_492.0e3, 66_854.0e3),
+            (60_268.0e3, 54_364.0e3),
+            (25_559.0e3, 24_973.0e3),
+            (24_764.0e3, 24_341.0e3),
+            (1.0e6, 2.0e5),
+        ];
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 11) as f64 / (1_u64 << 53) as f64
+        };
+        let mut checked = 0;
+        for (a, c) in shapes {
+            for k in 0..4_000 {
+                // Rayon `0,01 a` à `30 a` (échelle logarithmique) ; latitude de l'équateur à l'axe, avec des cas rasants.
+                let radius = a * crate::det_math::pow(10.0, -2.0 + 3.5 * next());
+                let lat = match k % 4 {
+                    0 => 1.0e-9 * next(),
+                    1 => std::f64::consts::FRAC_PI_2 - 1.0e-9 * next(),
+                    _ => std::f64::consts::FRAC_PI_2 * next(),
+                };
+                let (rho, z) = (
+                    radius * crate::det_math::cos(lat),
+                    radius * crate::det_math::sin(lat),
+                );
+                let (z0, z1) = (rho / a, z / c);
+                let g = z0 * z0 + z1 * z1 - 1.0;
+                if g == 0.0 || z0 <= 0.0 || z1 <= 0.0 {
+                    continue;
+                }
+                let r0 = (a / c) * (a / c);
+                assert_eq!(
+                    root(r0, z0, z1, g).to_bits(),
+                    root_200_iterations(r0, z0, z1, g).to_bits(),
+                    "a = {a}, c = {c}, rho = {rho}, z = {z}"
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked > 20_000, "{checked}");
     }
 
     #[test]

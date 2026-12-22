@@ -1,0 +1,170 @@
+{
+  "checks": [
+    {
+      "ca": "CA-127",
+      "name": "banc shadows_pass_cost (assertion du sous-budget comprise)",
+      "status": "PASS",
+      "measured": "code 0, 146 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-127",
+      "name": "banc e12_2b_cost (assertion du sous-budget comprise)",
+      "status": "PASS",
+      "measured": "code 0, 110 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-127",
+      "name": "banc e12_2c_cost (assertion du sous-budget comprise)",
+      "status": "PASS",
+      "measured": "code 0, 138 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-127",
+      "name": "sous-budget GPU « ombres » : pire scène, médiane des passes",
+      "status": "PASS",
+      "measured": "+2.339 ms (oblique_sol_au_centre_de_l_ombre_regard_a_l_horizon)",
+      "threshold": "<= 2.6 ms",
+      "tol": "D117, R31",
+      "detail": "surcoût médian de (planets + atmosphere) ombres actives moins coupées, 1080p, GPU saturé ; dans le produit seul ENF-01 s'applique (CA-150)",
+      "data": {}
+    },
+    {
+      "ca": "CA-127",
+      "name": "passes de mesure par scène",
+      "status": "PASS",
+      "measured": "14 scènes",
+      "threshold": "3 passes chacune",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-155",
+      "name": "sous-budget GPU « ombres » remesuré à la clôture (consigné)",
+      "status": "INFO",
+      "measured": "+2.339 ms au pire",
+      "threshold": "consigné",
+      "tol": "D117",
+      "detail": "plein_ecran_orbite_400km_dans_la_penombre_de_la_lune +2.196 (+2.195 ; +2.201); oblique_sol_au_centre_de_l_ombre_regard_a_l_horizon +2.339 (+2.339 ; +2.340); plein_ecran_orbite_400km_hors_penombre +0.901 (+0.900 ; +0.901); eclipse_soleil_terre_a_1500000km_36pct_des_pixels +0.358 (+0.210 ; +0.374); eclipse_lune_lune_pleine_image +0.034 (+0.034 ; +0.035); saturne_et_anneaux_plein_ecran_phase_30deg +0.075 (+0.072 ; +0.077); globe_plein_ecran_ombre_des_anneaux +0.634 (+0.628 ; +0.645); penombre_des_anneaux_plein_ecran_a_100km +0.042 (+0.041 ; +0.054); ombre_pleine_des_anneaux_plein_ecran_a_100km +0.039 (+0.038 ; +0.058); jupiter_4_galileennes_disque_plein +0.109 (+0.091 ; +0.118); lune_plein_ecran_penombre_de_la_terre_ellipsoide +1.783 (+1.738 ; +1.795); io_plein_ecran_bord_de_l_ombre_de_jupiter +0.176 (+0.174 ; +0.179); jupiter_plein_ecran_ombre_d_io +0.106 (+0.101 ; +0.107); terre_plein_ecran_ombre_de_la_lune +0.129 (+0.105 ; +0.137)",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "ca127-shadows",
+  "perf": {
+    "shadowCosts": [
+      {
+        "scene": "plein_ecran_orbite_400km_dans_la_penombre_de_la_lune",
+        "median_ms": 2.1965,
+        "min_ms": 2.1952,
+        "max_ms": 2.2012,
+        "passes": 3
+      },
+      {
+        "scene": "oblique_sol_au_centre_de_l_ombre_regard_a_l_horizon",
+        "median_ms": 2.3394,
+        "min_ms": 2.3392,
+        "max_ms": 2.3398,
+        "passes": 3
+      },
+      {
+        "scene": "plein_ecran_orbite_400km_hors_penombre",
+        "median_ms": 0.9007,
+        "min_ms": 0.9002,
+        "max_ms": 0.9012,
+        "passes": 3
+      },
+      {
+        "scene": "eclipse_soleil_terre_a_1500000km_36pct_des_pixels",
+        "median_ms": 0.3581,
+        "min_ms": 0.2098,
+        "max_ms": 0.374,
+        "passes": 3
+      },
+      {
+        "scene": "eclipse_lune_lune_pleine_image",
+        "median_ms": 0.0342,
+        "min_ms": 0.0339,
+        "max_ms": 0.0347,
+        "passes": 3
+      },
+      {
+        "scene": "saturne_et_anneaux_plein_ecran_phase_30deg",
+        "median_ms": 0.0752,
+        "min_ms": 0.072,
+        "max_ms": 0.0772,
+        "passes": 3
+      },
+      {
+        "scene": "globe_plein_ecran_ombre_des_anneaux",
+        "median_ms": 0.6338,
+        "min_ms": 0.6281,
+        "max_ms": 0.6448,
+        "passes": 3
+      },
+      {
+        "scene": "penombre_des_anneaux_plein_ecran_a_100km",
+        "median_ms": 0.0422,
+        "min_ms": 0.0412,
+        "max_ms": 0.0537,
+        "passes": 3
+      },
+      {
+        "scene": "ombre_pleine_des_anneaux_plein_ecran_a_100km",
+        "median_ms": 0.0394,
+        "min_ms": 0.038,
+        "max_ms": 0.0584,
+        "passes": 3
+      },
+      {
+        "scene": "jupiter_4_galileennes_disque_plein",
+        "median_ms": 0.1092,
+        "min_ms": 0.091,
+        "max_ms": 0.1184,
+        "passes": 3
+      },
+      {
+        "scene": "lune_plein_ecran_penombre_de_la_terre_ellipsoide",
+        "median_ms": 1.7834,
+        "min_ms": 1.738,
+        "max_ms": 1.7954,
+        "passes": 3
+      },
+      {
+        "scene": "io_plein_ecran_bord_de_l_ombre_de_jupiter",
+        "median_ms": 0.1764,
+        "min_ms": 0.1744,
+        "max_ms": 0.1791,
+        "passes": 3
+      },
+      {
+        "scene": "jupiter_plein_ecran_ombre_d_io",
+        "median_ms": 0.1056,
+        "min_ms": 0.1011,
+        "max_ms": 0.1071,
+        "passes": 3
+      },
+      {
+        "scene": "terre_plein_ecran_ombre_de_la_lune",
+        "median_ms": 0.1292,
+        "min_ms": 0.1052,
+        "max_ms": 0.1369,
+        "passes": 3
+      }
+    ],
+    "commit": "9892b9a71f5564fe74bcb86d25a042e6a8fe04f3",
+    "official": true
+  }
+}
