@@ -1,4 +1,5 @@
 import io
+import json
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 
@@ -160,6 +161,34 @@ class CliTest(unittest.TestCase):
         code, _, err = self.run_cli("--lot", "e1.2-demo", "--branch", "feat/e1.2-demo", "--from", shas[0], "--to", shas[-1])
         self.assertEqual(code, 0, err)
         self.assertEqual(self.out.read_text(encoding="utf-8"), auto)
+
+    def write_lots(self, entries):
+        path = self.root / "lots.json"
+        path.write_text(json.dumps(entries), encoding="utf-8")
+        return str(path)
+
+    def test_lots_file_bounds_the_reviews_of_a_lot_by_the_next_one(self):
+        branch = "feat/e1.2-demo"
+        h.commit(self.root, "f3", 90)
+        c1, c2, c3 = h.run_git(self.root, "rev-list", "--reverse", "main..HEAD").split()
+        h.write_jsonl(self.projects / "r.jsonl", [
+            h.assistant(70, branch, [h.tool_use("R1", "Agent", subagent_type="reviewer",
+                                             prompt=f"relis la branche, base {c2[:7]}")], "r1", h.usage(1))])
+        h.write_agent(self.projects, "r", "rv", "reviewer", "R1", [h.assistant(
+            75, branch, [h.tool_use("H", "SubagentHandback", message="Verdict : 0 bloquant, 0 majeur, 1 mineur")], "r", h.usage(7))])
+        entries = [{"lot": "e1.2-un", "branches": [branch], "from": c1, "to": c2},
+                   {"lot": "e1.2-deux", "branches": [branch], "from": c3, "to": c3}]
+        code, _, err = self.run_cli("--lots", self.write_lots(entries))
+        self.assertEqual(code, 0, err)
+        self.assertEqual({r["lot"]: r["revues"] for r in csvio.read_rows(self.out)}, {"e1.2-un": "0", "e1.2-deux": "1"})
+
+    def test_lots_file_is_validated(self):
+        c1 = h.run_git(self.root, "rev-list", "--reverse", "main..HEAD").split()[0]
+        good = {"lot": "x", "branches": ["feat/e1.2-demo"], "from": c1, "to": c1}
+        for bad in ([], {}, [{**good, "to": ""}], [{**good, "branches": []}], [{"lot": "x"}], [good, good]):
+            self.assertEqual(self.run_cli("--lots", self.write_lots(bad))[0], 2, bad)
+        self.assertEqual(self.run_cli("--lots", self.write_lots([good]), "--lot", "x")[0], 2)
+        self.assertFalse(self.out.exists())
 
     def test_dry_run_prints_and_writes_nothing(self):
         code, out, _ = self.run_cli("--dry-run")

@@ -118,7 +118,12 @@ Le geste attend `SCENE_JUMP_WAIT_MS` (4 s) après « Go » : le saut de date rec
 ```
 python tools/agent_metrics/cli.py update                                # tous les lots feat/e1.2-* -> measurements/agent-metrics-e1.2.csv
 python tools/agent_metrics/cli.py update --lot e1.2-cadrage --branch feat/e1.2-cadrage --from 1754160 --to eee6a06   # un lot nommé
+python tools/agent_metrics/cli.py update --lots measurements/agent-metrics-e1.2-lots.json   # relevé complet d'E1.2 (CA-98)
 ```
+
+`--lots` : liste JSON de `{lot, branches, from, to}`, relevée en un seul appel. Les fenêtres de temps d'une même branche ne doivent pas
+se recouvrir ; une revue est comptée dans le lot en cours à son lancement, une seule fois. Des lots menés en parallèle dans la même session
+(0a, 2a et 0d d'E1.2) sont donc séparés par date, pas par sujet.
 
 Options : `--root`, `--projects-dir` (défaut : `~/.claude/projects/<chemin du dépôt>`), `--out` (dans le dépôt, sinon refus),
 `--base main`, `--pattern 'feat/e1.2-*'`, `--dry-run`, `--branch` (répétable, alias), `--exclude-agent` / `--include-agent` (mode `--lot` seulement). Racine du dépôt par `git rev-parse --show-toplevel` ; `--out` : `.csv` dans le dépôt, hors `.git`. Codes : 0 ; 1 ligne non écrite (voir ci-dessous) ; 2 erreur. Lots empilés : les commits d'un lot sont ceux de `base..branche` que les branches de lot ancêtres ne contiennent pas (ordre d'ascendance, pas de dates). Idempotent : une ligne existante du même lot est remplacée sur place, les autres sont

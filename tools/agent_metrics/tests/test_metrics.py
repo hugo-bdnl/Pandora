@@ -158,6 +158,13 @@ class ComputeRowTest(unittest.TestCase):
         self.assertEqual((ra["revues"], ra["appels_agents"], ra["jetons_agents"]), (1, 1, 7))
         self.assertEqual((rb["revues"], rb["appels_agents"], rb["jetons_agents"]), (0, 0, 0))
 
+    def test_the_base_of_a_reviewed_range_is_not_the_reviewed_commit(self):
+        a, b = "a" * 40, "b" * 40
+        for sep in ("..", "..."):
+            self.assertEqual(transcripts.HEX_RE.findall(f"git diff {a[:7]}{sep}{b[:7]}`, une fois"), [b[:7]])
+        self.assertEqual(transcripts.HEX_RE.findall(f"relis {a[:7]}. Fin"), [a[:7]])
+        self.assertEqual(transcripts.HEX_RE.findall(f"git diff {a[:7]}...HEAD"), [])
+
     def test_reviewer_records_are_bounded_by_review_end(self):
         p = h.tmpdir()
         h.write_jsonl(p / "s.jsonl", [h.assistant(50, BR, [h.tool_use("R1", "Agent", subagent_type="reviewer", prompt="p")], "m1", h.usage(1))])

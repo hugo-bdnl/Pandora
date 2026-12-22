@@ -30,7 +30,8 @@ COMPILE_FAIL_RE = re.compile(r"could not compile|error: aborting due to|error\[E
 TESTS_FAIL_RE = re.compile(r"(?:Summary[^\n]*?\b[1-9]\d* (?:failed|timed out))|test result: FAILED")
 
 
-HEX_RE = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{7,40}(?![0-9A-Za-z])")
+# La base d'une plage `A..B` ou `A...B` est écartée : elle appartient au lot précédent, pas au commit relu.
+HEX_RE = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{7,40}(?![0-9A-Za-z]|\.\.)")
 
 
 def parse_ts(value) -> datetime | None:
