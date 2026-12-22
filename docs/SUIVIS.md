@@ -3,6 +3,11 @@
 _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. Tenu à jour avec `STATUS.md`._
 
 ## Par lot à venir
+- Lot 4d : anneau F de Saturne non dessiné (la matière s'arrête à 136 780 km) ; il lui faut sa zone et ses paramètres sourcés. Bords en escalier (limbe, anneaux, ombre du globe) et luminosité anneaux / globe non validée au-delà de 6° de phase.
+- Lot 4d : calottes sud non cartographiées de Pluton et Charon grises et lisses, frontière franche très visible ; neige d'hiver figée sur la texture de la Terre.
+- Lot 4d : les scènes figées `measurements/4d/scenes/` ne sont reliées au monde du produit par aucun test (`gen/` hors workspace) : une régression d'orientation ou de temps de lumière resterait verte. Test côté `pandora-app` à ajouter (`ca60_t0`, `c_io_shadow`).
+- Lot 4d : `ca60_image_diff` rend des sphères à axes codés en dur, il ne protège pas la scène du produit ; TOL-76 ne voit pas un changement de `T_aer` (même constante des deux côtés).
+- Recette : imposer `PANDORA_REQUIRE_TEXTURES=1`, sinon les tests d'image passent au vert sans textures (D48).
 - Lot 3d : « Simulation en retard » ne signale un retard qu'à la borne de 2076 ; sous la borne, une physique qui ne suit pas la vitesse demandée n'est pas signalée (défaut antérieur : `clamped` n'a jamais mesuré un retard). À brancher sur un vrai écart publié / voulu, sans clignotement.
 - Lot 3d : le monde en retard à la borne est testé par fonction pure et par lecture d'image, pas par un hôte réellement débordé (40 s de test, abandonné).
 - Lot 3c : glisser commencé sur un libellé gardé par l'interface ; libellés en retard d'une image à la bascule réel / agrandi ; test M5 (rang des boutons) non rouge avec des ids de rang.
@@ -19,7 +24,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Audit 2026-12-08 (5 et omis) : écriture atomique dupliquée (`write.rs`, `save/container.rs`) ; `EventLog` en O(n) par accès ; `FileFlow::after` ferme sur tout `Rejected` ; chemins `C:\Users\<prénom>` dans des fichiers versionnés.
 - Atmosphère ellipsoïdale (2026-12-15) → 4c : passe `atmosphere` au limbe à 400 km 2,42 → 2,63 ms sur RX 6700 (3 passes) ; l'indicatif de 1,2 ms de `budget-performance.md` § 2.2 date de la cible web, le § 2.5 natif ne fixe rien : y inscrire un sous-budget. `markers::is_occluded` n'applique pas la borne 0,99 × distance du mode agrandi (`BodyShape::drawn_equatorial_m`).
 - CA-99 → lot 2a (déjà fusionné) : assombrissement centre-bord Pierce & Slaughter 1977 (0,29462 / 0,98032 / −0,27494) à reporter dans `photometry.rs:61`, `shadow.part.wgsl` (`SH_A*`, `SH_TOTAL` 0,405350), `sphere.wgsl:202`, tests `shadows/disc.rs:267` et `shadows/tests.rs:394` ; rejouer TOL-70 et TOL-76 (`render-dev`).
-- CA-99 → 4b : TOL-64 marge 1,04 seulement aux contacts U2/U3 (écart transverse) ; Callisto contrôlée en 2037 (banc jusqu'au 2037-06-14) ; `T_aer` calé avant l'ouverture de 4d (TOL-76).
+- CA-99 → 4b : TOL-64 marge 1,04 seulement aux contacts U2/U3 (écart transverse) ; Callisto contrôlée en 2037 (banc jusqu'au 2037-06-14).
 - Lot 0c : grille des sous-systèmes en JSON (83 Mo, ~40 Mo compressés dans l'historique) ; fusion et ids tranchés au lot 1a (fusion au chargement, planètes 5 à 10, lunes 14 à 25).
 - Lot 1a → 1c/1d : bloc de 26 corps mesuré ×60 à ×92 (0,57 an/s) contre ×36 annoncé par ADR-0029 : expliquer l'écart à B0-6 ; Analytique refusé tant qu'une lune est dans le bloc (primaire d'un membre, physique § 8 ; `p5d_fidelity` c2/c3/c6/c7, `q5`, `p5d_host a_level_change` sur E1.1 en attendant).
 - Lot 1a → 1d (M2) : `dt_max` D61 des masses-tests jusqu'à 1 350 s après un événement massif (terme du primaire appliqué aux lunes) ; exclure les membres via `Local::Member` ; réactiver `e12_1a_dt_max` `the_26_body_dt_max_stays_at_or_above_4_days_over_2026`.
@@ -251,10 +256,8 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Barrière du 2026-11-19 : un échec intermittent non identifié (sortie tronquée), repassé vert sans changement ; garder `--no-fail-fast` et la sortie complète au prochain cas.
 - Test `u4_demo_plays_without_intervention` intermittent : un `Select(None)` après `Pause(true)` n'est pas toléré (seul l'ordre inverse l'est) ; vu une fois pendant D94 étape C.
 - Barrière du 2026-12-09 : sous charge parallèle, 3 à 8 tests `pandora-world` et `pandora-app` échouent ou s'arrêtent en `0xc0000409` (p5b_*, d94_host_*, u4_*), jeu différent à chaque passe ; tous verts en série (`--no-capture`). Piste : pression mémoire ou pile ; limiter `test-threads` des binaires lourds dans `.config/nextest.toml` (qa-engineer).
-- Lot 2a (m5) : transmission aérosols `T_aer` = 1,0 non calée sur un degré de Danjon ; calage par l'`astrophysicist` avant le lot 4 (captures de la Lune cuivrée).
 - Lot 4 : captures d'éclipse à exposition fixée et consignée, pour qu'elles restent comparables d'une version à l'autre.
 - Lot 2a : surcoût CPU des ombres quadratique (4,4 ns par paire : +0,3 ms à 300 corps, +4,4 ms à 1 000 corps tous visibles). Rien à faire en E1.2 (26 corps) ; pré-filtrage spatial à prévoir quand les scènes dépasseront ~300 corps visibles (créations, galaxie). Décision orchestrateur, pas de plafond.
-- Lot 2a (m2) : TOL-70 (b) à resserrer de 5e-3 à 1e-4 dans `tolerances.md` (écart mesuré 3e-6 de bout en bout), à faire par l'`astrophysicist` avec le calage de T_aer.
 - Lot 0d (D119) : piste (b) quadripôle au-delà de `R_PB` codée et désactivée (`PbConfig.quadrupole_far`), erreur de modèle environ 30 fois plus faible mais coût ×1,19 à ×1,28 ; à optimiser sous ×1,2 (D102) si un besoin de précision apparaît.
 - Lot 0d → avant le code de production du lot 1d : contact EF-24 avec la planète et les lunes absent près d'un système retenu (`scan_encounters` retire le barycentre sans ajouter les membres ; seul le limiteur les voit).
 - Lot 0d → lot 1d : orbites des membres (`member_orbits`) jamais recalculées après un événement ; la spec § 5.1 demande un recalcul avec `dt_max` à chaque événement.
