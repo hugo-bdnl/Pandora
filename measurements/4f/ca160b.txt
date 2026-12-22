@@ -1,0 +1,4 @@
+CA-160 (b), clone propre de 22c9191, target/ absent, cargo fetch fait avant, CARGO_BUILD_JOBS=6, niveau courant (D138)
+compilation : code 0, 595 s
+tests : code 100, 270 s ;     Summary [ 263.389s] 2675 tests run: 2673 passed, 2 failed, 143 skipped
+total : 865 s (seuil 900 s)

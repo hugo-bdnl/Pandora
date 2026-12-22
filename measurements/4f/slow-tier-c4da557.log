@@ -1,0 +1,86 @@
+   Compiling pandora-render v0.0.0 (D:\Projects\Pandora\crates\render)
+   Compiling pandora-app v0.0.0 (D:\Projects\Pandora\crates\app)
+   Compiling pandora-sim-cli v0.0.0 (D:\Projects\Pandora\crates\sim-cli)
+   Compiling pandora-lab v0.0.0 (D:\Projects\Pandora\crates\lab)
+    Finished `test` profile [optimized + debuginfo] target(s) in 50.85s
+────────────
+ Nextest run ID 95540d6d-0830-4de6-97ba-22208c448be4 with nextest profile: default
+    Starting 44 tests across 31 binaries (456 tests and 317 binaries skipped)
+        PASS [   0.618s] ( 1/44) pandora-app::e12_3b_moon_host ca134_a_an_unbound_europa_is_announced_within_one_second_at_one_year_per_second
+        PASS [  31.312s] ( 2/44) pandora-app::e12_3f_demo_plays u4_demo_plays_the_delivered_file_to_its_report
+        PASS [   0.473s] ( 3/44) pandora-app::e12_3h_moon_host e12_3h_an_unbound_moon_of_the_earth_is_announced_within_one_second_at_one_year_per_second
+        PASS [   8.655s] ( 4/44) pandora-app::host_state_exact at_one_second_per_second_the_selected_state_is_exact
+        PASS [   5.105s] ( 5/44) pandora-app::u3_host_events a_created_body_appears_in_the_journal_and_can_be_cancelled
+        PASS [   6.498s] ( 6/44) pandora-app::u3_host_events ef19_the_out_of_domain_warning_reaches_the_ui_within_one_second
+        PASS [   6.702s] ( 7/44) pandora-app::u3g_meteor_moon u3g_meteor_on_the_moon_from_the_form_to_the_report
+        PASS [  35.633s] ( 8/44) pandora-app::u4_demo u4_demo_plays_without_intervention
+        SLOW [> 60.000s] (─────) pandora-render shadows::ellipsoid::chord_tests::tol_70_a_ellipses_inclined_against_the_polar_quadrature
+        PASS [  72.163s] ( 9/44) pandora-render shadows::ellipsoid::chord_tests::tol_70_a_ellipses_inclined_against_the_polar_quadrature
+        PASS [   0.688s] (10/44) pandora-render::timestamps_alignment gpu_samples_describe_their_own_frame
+        PASS [   0.464s] (11/44) pandora-render::timestamps_alignment gpu_samples_stay_aligned_with_gaps_in_frame_indices
+        PASS [   0.099s] (12/44) pandora-sim::runner runner_final_state_is_bit_identical_to_a_free_integrator_after_the_same_steps
+        PASS [  23.803s] (13/44) pandora-sim-cli::p6f_events_cli ca23_p6_ten_years_with_every_event_type_is_bit_identical_for_1_2_3_and_6_threads
+        PASS [   4.854s] (14/44) pandora-world region::nbody::load_check::tests::n2_a_large_region_with_a_tiny_massive_eps_is_refused_fast
+        PASS [   6.006s] (15/44) pandora-world region::nbody::load_check::tests::n2_a_two_body_region_with_a_tiny_massive_eps_is_refused_fast
+        PASS [   4.145s] (16/44) pandora-world region::nbody::replay_tests::a_tiny_eps_in_every_subsystem_does_not_hang_the_load_on_one_thread
+        PASS [   1.442s] (17/44) pandora-world region::nbody::replay_tests::a_tiny_subsystem_eps_does_not_hang_the_load
+        PASS [   1.120s] (18/44) pandora-world::d93_save_load_hash host_save_load_is_bit_identical_once_the_world_is_at_the_presented_date
+        PASS [   1.367s] (19/44) pandora-world::d94_host_prefetch buffers_are_swapped_without_per_frame_allocation
+        PASS [  48.377s] (20/44) pandora-world::e12_1d_ca106 the_hash_through_the_switch_is_identical_for_1_2_3_and_6_threads
+        PASS [  52.063s] (21/44) pandora-world::e12_1g_game_formats a_game_saved_after_a_dissolution_reloads_and_resumes_at_the_same_hash
+        PASS [  53.962s] (22/44) pandora-world::e12_1d_ca105_events ten_years_with_every_event_type_and_a_dissolution_is_bit_identical_twice
+        PASS [  56.942s] (23/44) pandora-world::e12_1f_massive_ellipsoid a_massive_asteroid_aimed_at_the_pole_of_saturn_touches_the_ellipsoid
+        SLOW [> 60.000s] (─────) pandora-world::e12_1f_massive_ellipsoid the_massive_impact_is_deterministic_and_replays
+        SLOW [> 60.000s] (─────) pandora-world::e12_1f_pending_cover the_two_contacts_are_deterministic_and_replay
+        SLOW [> 60.000s] (─────) pandora-world::e12_1g_game_formats a_typical_e12_game_fits_the_size_and_load_limits
+        SLOW [> 60.000s] (─────) pandora-world::e12_1f_pending_cover the_moon_contact_is_dated_at_its_own_instant_before_a_pending_massive_contact
+        PASS [  60.599s] (24/44) pandora-world::e12_1g_game_formats a_typical_e12_game_fits_the_size_and_load_limits
+        PASS [  81.679s] (25/44) pandora-world::e12_1f_pending_cover the_moon_contact_is_dated_at_its_own_instant_before_a_pending_massive_contact
+        SLOW [>120.000s] (─────) pandora-world::e12_1f_massive_ellipsoid the_massive_impact_is_deterministic_and_replays
+        SLOW [>120.000s] (─────) pandora-world::e12_1f_pending_cover the_two_contacts_are_deterministic_and_replay
+        PASS [ 176.084s] (26/44) pandora-world::e12_1f_massive_ellipsoid the_massive_impact_is_deterministic_and_replays
+        SLOW [>180.000s] (─────) pandora-world::e12_1f_pending_cover the_two_contacts_are_deterministic_and_replay
+        PASS [ 228.002s] (27/44) pandora-world::e12_1f_pending_cover the_two_contacts_are_deterministic_and_replay
+        PASS [   1.863s] (28/44) pandora-world::p4_time i2_at_five_years_per_second_the_presented_instant_stays_published
+        PASS [  18.642s] (29/44) pandora-world::p5a_event_journal p14_two_ten_year_runs_with_events_rewind_and_cancel_hash_equal
+        PASS [   1.184s] (30/44) pandora-world::p5a_event_journal p15b_the_host_rejects_an_unconfirmed_jump_and_executes_a_confirmed_one
+        PASS [  46.315s] (31/44) pandora-world::p5b_physics_t16 t16_c_sweep_moon_300_representative_phases
+        PASS [  49.728s] (32/44) pandora-world::p5b_physics_t16 t16_c_sweep_moon_81
+        PASS [   5.280s] (33/44) pandora-world::p5b_world the_host_brings_the_clock_to_te_after_a_massive_event
+        PASS [  35.909s] (34/44) pandora-world::p5d_fidelity c3_cancel_of_each_transition_gives_the_reference_hash_at_1_2_3_and_6_threads
+        FAIL [   5.327s] (35/44) pandora-world::p5d_host stop_during_a_ten_year_cancel_returns_within_two_slices_with_the_world_of_before
+  stdout ───
+
+    running 1 test
+    test stop_during_a_ten_year_cancel_returns_within_two_slices_with_the_world_of_before ... FAILED
+
+    failures:
+
+    failures:
+        stop_during_a_ten_year_cancel_returns_within_two_slices_with_the_world_of_before
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 5.31s
+
+  stderr ───
+
+    thread 'stop_during_a_ten_year_cancel_returns_within_two_slices_with_the_world_of_before' (28492) panicked at crates\world\tests\p5d_host.rs:484:5:
+    assertion `left == right` failed: instant du monde d'avant
+      left: 1135857600.2504551
+     right: 1135857600.0
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+        PASS [   8.365s] (36/44) pandora-world::p5d_host the_clock_stays_frozen_during_a_long_cancel
+        PASS [  23.345s] (37/44) pandora-world::p8b_roundtrip ef31_export_after_rewind_and_cancel
+        SLOW [> 60.000s] (─────) pandora-world::p6f_determinism ca23_p6_ten_years_with_every_event_type_rewind_and_cancel_is_bit_identical
+        SLOW [> 60.000s] (─────) pandora-world::p6d_spawn_aim f2_one_hundred_meteors_on_the_moon_are_all_detected_bit_for_bit_across_cadences
+        PASS [  64.969s] (38/44) pandora-world::p6d_spawn_aim f2_one_hundred_meteors_on_the_moon_are_all_detected_bit_for_bit_across_cadences
+        PASS [  74.130s] (39/44) pandora-world::p6f_determinism ca23_p6_ten_years_with_every_event_type_rewind_and_cancel_is_bit_identical
+        PASS [   7.761s] (40/44) pandora-world::p8d_host_scenario shutdown_during_an_import_resume_returns_within_two_slices
+        PASS [  18.369s] (41/44) pandora-world::p8d_host_scenario the_presenter_is_never_blocked_during_an_import
+        PASS [   8.256s] (42/44) pandora-world::u4_game_refusals_more b1_each_block_parameter_of_the_file_is_checked_before_the_replay
+        PASS [  53.608s] (43/44) pandora-world::u4_host_load_fuzz f1_u4_host_load_fuzz_smoke
+        PASS [   7.240s] (44/44) pandora-world::u4_host_load_fuzz f4_a_tiny_integrator_eps_does_not_hang_the_load
+────────────
+     Summary [ 734.834s] 44 tests run: 43 passed (7 slow), 1 failed, 456 skipped
+        FAIL [   5.327s] (35/44) pandora-world::p5d_host stop_during_a_ten_year_cancel_returns_within_two_slices_with_the_world_of_before
+error: test run failed
