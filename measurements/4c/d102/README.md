@@ -71,3 +71,50 @@ Pic de l'ensemble de travail du banc CA-157 à 6 fils (`PeakWorkingSet64`, 2 mes
   sans filtre), `crates/world/tests/d102_fragments.rs` (hachage et journal identiques à 1, 2, 3, 6 et 24 fils).
 - GOLDEN (`d93_publish_state.rs`) inchangées ; `cargo nextest run --workspace --locked` : 2656 passés ; niveau lent
   (`-p pandora-sim -p pandora-world -p pandora-sim-cli --ignore-default-filter -E "not default()"`) : 33 passés.
+
+## Etat s3 et passe 3 de CA-156
+
+s3 = s2 + rejet sur un seul axe dans `weights()` (`within_reach`, `pb.rs`), identique bit a bit
+(test unitaire de 60 000 cas, NaN et infinis compris). Mesure alternee s2,s3,s3,s2
+(`raw/ca156-pass3-*.log`) : cout des masses-tests du monde e12 a 1 fil 0,825 -> 0,815 s/an
+(environ -1,3 %), aucun changement a 6 fils (0,265 -> 0,264). e11 inchange. Ratio e12/e11 :
+1,25 a 1 fil, 1,33 a 6 fils (dispersion par paire 1,17 a 1,42) : CA-156 reste au-dessus de x1,2.
+
+## Decomposition du surcout E1.2 (phase masses-tests, s par an simule, PC au repos)
+
+1 fil : e11 0,626-0,630 ; e12 0,795-0,800 (+0,174) ; pas de substeps en plus pour e11 : 173 694,
+e12 : 179 775 (+3,5 %, plafond `dt_in` D118) ; evaluations de force +3 %.
+
+| Part | s/an | Remarque |
+|---|---|---|
+| zonal J2/J4 | 0,059 | cout de la boucle par evaluation (~10 ns pour 3 corps), pas le rejet |
+| formes | 0 | sans effet |
+| P-B total | 0,115 | |
+| dont substeps en plus (plafond `dt_in`) | 0,022 | |
+| dont `retention()` | 0,036 | |
+| dont `weights()` | 0,025 | |
+| dont `fill_node` | 0,034 | 29 235 appels, 1,27 us |
+
+6 fils (24 fragments) : e11 0,192-0,197 ; e12 0,268-0,271 ; sans zonal -0,019 ; sans P-B -0,057 ;
+sans retention -0,029 ; sans weights -0,026. Les constructions de tables passent de 3 654 a
+9 544 par an (CPU `fill_node` 0,121 s/an, environ 0,02 en mur).
+Par substep : E1.1 3,62 us (= B0), E1.2 4,4 a 4,5 us.
+
+Essais rejetes : rejet mono-axe dans le zonal (pas identique bit a bit avec NaN, gain nul) ;
+`fill_node` groupe (-10 % de 0,037 s/an) ; `search_hint` conditionnel (aucun gain).
+
+## Options restantes pour CA-156 (decision owner)
+
+| Option | Gain | Effet | Decisions touchees |
+|---|---|---|---|
+| Garder `weights()` et zonal par le masque de retention | jusqu'a 0,058 s/an (1 fil), 0,011-0,026 (6 fils) | change les resultats dans des cas pathologiques | D118, D113 |
+| Tables de membres paresseuses | 0,034 CPU (1 fil), 0,11 CPU (6 fils, ~0,02 mur) | change le moment de report des erreurs | D118 |
+| Assouplir l'echelle du plafond `dt_in` | 0,022 | change les resultats et TOL-53 | D118 |
+| Relever le seuil D111 a ~x1,35 | n/a | decision de seuil | D111 |
+
+## Tests m2 et m3
+
+m2 : compteur `PREFILTER_TEST_SKIPS` (tests `sim` : > 1000 sauts en contact, > 500 en Roche) et
+frontiere exacte du filtre (au-dessus saute, au-dessous cherche, meme resultat). m3 :
+`crates/world/tests/d102_prefilter.rs` verifie l'issue par scenario (frolement au-dessus : ni
+impact ni `tidal-warning` en trop, ecart minimal 31,9 m ; au-dessous : impact, ecart ~0 m).
