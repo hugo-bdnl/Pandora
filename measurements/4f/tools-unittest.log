@@ -1,0 +1,46 @@
+...........................................................................................................................s.........................................................................................................................................................................................................erreur: --criteria inconnus ['nope'] (parmi ('ca10', 'ca11', 'ca14', 'ca67', 'ca80', 'ca84', 'ca85'))
+.........erreur: �tape d�j� pr�sente, refus d'�craser: C:\Users\<compte>\AppData\Local\Temp\harness-test-4z1avb8_\steps\p1 (choisir un autre --step-name)
+erreur: �tape d�j� pr�sente, refus d'�craser: C:\Users\<compte>\AppData\Local\Temp\harness-test-4z1avb8_\steps\compare (choisir un autre --step-name)
+.......................................s....  ca150-scene passe 1/3
+  ca150-scene : cran 1 an/s non actif (horloge à 1 s/s, aucun changement de vitesse vu) ; passes suivantes non jouées, campagne arrêtée
+.  ca150-scene passe 1/3
+  ca150-scene passe 2/3
+  ca150-scene passe 3/3
+..  x passe 1/2
+  x passe 2/2
+....................................................................................................................................................................................................................................  ca152-shots Saturne
+  ca152-shots Jupiter
+.  ca152-shots Saturne
+  ca152-shots Jupiter
+..............................................................................................
+----------------------------------------------------------------------
+Ran 704 tests in 165.255s
+
+OK (skipped=2)
+  pluto (KTX2 décodé) : {'level': 104, 'outside_max_dev': 0, 'fringe_texels': 10, 'fringe_max_dev': 3, 'outside_fringe_ok': True}
+  io (KTX2 décodé) : {'level': 140, 'outside_max_dev': 0, 'fringe_texels': 0, 'fringe_max_dev': 0, 'outside_fringe_ok': True}
+  europa (KTX2 décodé) : {'level': 148, 'outside_max_dev': 0, 'fringe_texels': 31, 'fringe_max_dev': 24, 'outside_fringe_ok': True}
+  ganymede (KTX2 décodé) : {'level': 117, 'outside_max_dev': 1, 'fringe_texels': 390, 'fringe_max_dev': 45, 'outside_fringe_ok': True}
+  callisto (KTX2 décodé) : {'level': 62, 'outside_max_dev': 0, 'fringe_texels': 419, 'fringe_max_dev': 42, 'outside_fringe_ok': True}
+  titan (KTX2 décodé) : {'level': 135, 'outside_max_dev': 1, 'fringe_texels': 64, 'fringe_max_dev': 13, 'outside_fringe_ok': True}
+  charon (KTX2 décodé) : {'level': 136, 'outside_max_dev': 0, 'fringe_texels': 13, 'fringe_max_dev': 6, 'outside_fringe_ok': True}
+  miranda (KTX2 décodé) : {'level': 107, 'outside_max_dev': 0, 'fringe_texels': 0, 'fringe_max_dev': 0, 'outside_fringe_ok': True}
+  ariel (KTX2 décodé) : {'level': 106, 'outside_max_dev': 0, 'fringe_texels': 0, 'fringe_max_dev': 0, 'outside_fringe_ok': True}
+  umbriel (KTX2 décodé) : {'level': 124, 'outside_max_dev': 0, 'fringe_texels': 0, 'fringe_max_dev': 0, 'outside_fringe_ok': True}
+  titania (KTX2 décodé) : {'level': 140, 'outside_max_dev': 0, 'fringe_texels': 0, 'fringe_max_dev': 0, 'outside_fringe_ok': True}
+  oberon (KTX2 décodé) : {'level': 126, 'outside_max_dev': 0, 'fringe_texels': 0, 'fringe_max_dev': 0, 'outside_fringe_ok': True}
+  triton (KTX2 décodé) : {'level': 157, 'outside_max_dev': 1, 'fringe_texels': 107, 'fringe_max_dev': 21, 'outside_fringe_ok': True}
+  couverture : 10709041 texels non cartographiés (23.14 % de la surface), niveau neutre 104 (lumière linéaire)
+  couverture : 8192 texels non cartographiés (0.00 % de la surface), niveau neutre 140 (lumière linéaire)
+  couverture : 1450020 texels non cartographiés (0.48 % de la surface), niveau neutre 148 (lumière linéaire)
+  couverture : 1215672 texels non cartographiés (0.41 % de la surface), niveau neutre 117 (lumière linéaire)
+  couverture : 1293275 texels non cartographiés (0.86 % de la surface), niveau neutre 62 (lumière linéaire)
+  couverture : 19803 texels non cartographiés (0.03 % de la surface), niveau neutre 135 (lumière linéaire)
+  couverture : 11407343 texels non cartographiés (26.00 % de la surface), niveau neutre 136 (lumière linéaire)
+  couverture : 585290 texels non cartographiés (60.01 % de la surface), niveau neutre 107 (lumière linéaire)
+  couverture : 633175 texels non cartographiés (66.20 % de la surface), niveau neutre 106 (lumière linéaire)
+  couverture : 608536 texels non cartographiés (63.09 % de la surface), niveau neutre 124 (lumière linéaire)
+  couverture : 644765 texels non cartographiés (68.12 % de la surface), niveau neutre 140 (lumière linéaire)
+  couverture : 632040 texels non cartographiés (65.90 % de la surface), niveau neutre 126 (lumière linéaire)
+  couverture : 12948600 texels non cartographiés (33.05 % de la surface), niveau neutre 157 (lumière linéaire)
+x : déjà présent

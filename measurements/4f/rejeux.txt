@@ -1,0 +1,12 @@
+commit 22c919115f23de6cc9472ccb89282dcafb597c83 ; début 2026-12-22T16:04:35+01:00
+gate-complet : code 0, 994 s ;      Summary [ 925.789s] 2719 tests run: 2719 passed (8 slow), 99 skipped
+clippy1 : code 0, 16 s ; 
+clippy2 : code 0, 7 s ; 
+fmt : code 0, 9 s ; 
+ignores-longs : code 0, 406 s ;      Summary [ 369.959s] 6 tests run: 6 passed (2 slow), 1186 skipped
+ca23-acceleration : code 0, 134 s ;      Summary [  49.459s] 1 test run: 1 passed, 365 skipped
+ca104-dump : code 0, 8 s ;      Summary [   7.682s] 1 test run: 1 passed, 5 skipped
+ca104-compare : code 0
+ca114b : code 0, 272 s ;      Summary [ 271.806s] 1 test run: 1 passed (1 slow), 5 skipped
+fuzz-ca143 : code 0, 1206 s ;      Summary [1202.961s] 2 tests run: 2 passed (2 slow), 824 skipped
+fin 2026-12-22T16:55:31+01:00

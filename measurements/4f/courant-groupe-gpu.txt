@@ -1,0 +1,3 @@
+passe 1 : code 0, 230 s, OOM 0 ;      Summary [ 221.773s] 2675 tests run: 2675 passed, 143 skipped
+passe 2 : code 0, 226 s, OOM 0 ;      Summary [ 220.534s] 2675 tests run: 2675 passed, 143 skipped
+passe 3 : code 0, 227 s, OOM 0 ;      Summary [ 220.772s] 2675 tests run: 2675 passed, 143 skipped

@@ -1,0 +1,19 @@
+   Compiling pandora-sim v0.0.0 (D:\Projects\Pandora\crates\sim)
+    Finished `release` profile [optimized] target(s) in 1m 20s
+────────────
+ Nextest run ID 15dde7f5-aa21-4cab-a5e7-a6bffa8633d4 with nextest profile: default
+    Starting 1 test across 36 binaries (365 tests skipped)
+       START [         ] (1/1) pandora-sim::parallel_kernel ca23_speedup_with_6_threads_is_at_least_3_on_bench
+
+running 1 test
+CA-23 bench 10 ans per-target 1 fil(s) : 22.202 s, accélération 1.00
+CA-23 bench 10 ans per-target 2 fil(s) : 12.092 s, accélération 1.84
+CA-23 bench 10 ans per-target 3 fil(s) : 8.778 s, accélération 2.53
+CA-23 bench 10 ans per-target 6 fil(s) : 6.369 s, accélération 3.49
+test ca23_speedup_with_6_threads_is_at_least_3_on_bench ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 49.44s
+
+        PASS [  49.456s] (1/1) pandora-sim::parallel_kernel ca23_speedup_with_6_threads_is_at_least_3_on_bench
+────────────
+     Summary [  49.459s] 1 test run: 1 passed, 365 skipped

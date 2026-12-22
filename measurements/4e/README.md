@@ -20,8 +20,9 @@ Une seule prise. Un point non filmé n'est pas validé (défaut D96).
 2. « Rechercher » : `Europe`, Entrée ; attendre l'arrivée (système de Jupiter).
 3. « Rechercher » : `Titan`, Entrée ; attendre l'arrivée (système de Saturne).
 4. « Rechercher » : `Charon`, Entrée ; attendre l'arrivée (système de Pluton).
-5. « Fichier », « Démonstration » ; ne plus rien toucher : vol vers la Lune, tir, impact, rapport d'impact.
-6. Laisser le rapport affiché 5 s, puis arrêter l'enregistrement.
+5. « Rechercher » : `Uranus`, puis `Terre`, en attendant chaque arrivée (CA-128 : axes et rotation relus à l'image).
+6. « Fichier », « Démonstration » ; ne plus rien toucher : vol vers la Lune, tir, impact, rapport d'impact.
+7. Laisser le rapport affiché 5 s, puis arrêter l'enregistrement.
 
 La vidéo reste hors git (`measurements/**/*.mp4`) ; elle est jointe à une release GitHub et son SHA-256 est consigné ici
 avant le verdict (D84).
