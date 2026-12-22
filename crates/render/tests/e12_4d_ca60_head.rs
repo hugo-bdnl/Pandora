@@ -1,5 +1,5 @@
-//! Lot 4d d'E1.2 (CA-162, volet CA-60) : les six captures E1.1 de CA-60 (mêmes cadrages que `ca60_shots.rs`, `support/scene.rs`) rendues
-//! avec les CORPS DU PRODUIT à T0 (scène `measurements/4d/scenes/ca60_t0.scene` : orientations des axes corrigés du lot 3g, formes
+//! Lot 4d d'E1.2 (CA-162, volet CA-60) : les six captures E1.1 de CA-60 (cadrages de `e12_4d_common/ca60.rs`, dont la 5 recadrée,
+//! D140) rendues avec les CORPS DU PRODUIT à T0 (scène `measurements/4d/scenes/ca60_t0.scene` : orientations des axes corrigés du lot 3g, formes
 //! aplaties pck00011, matériaux des lunes), comparées aux références versionnées `measurements/r2/*.png`.
 //! `#[ignore]` : produit des artefacts dans `PANDORA_4D_OUT` (`<nom>_head.png`, `<nom>_diff_x8.png`, `<nom>_old_new_diff.png`,
 //! `stats.txt`) ; ne remplace AUCUNE référence (le re-référencement est une décision de l'owner, CA-162). Lancement :
@@ -12,14 +12,12 @@ mod support;
 
 use std::fmt::Write as _;
 
-use e12_4d_common::{EARTH, MOON, SATURN, SUN, Scene};
+use e12_4d_common::{EARTH, MOON, SATURN, SUN, ca60};
 use glam::DVec3;
-use pandora_coords::{CameraView, UniversePos};
-use pandora_render::frame::RenderFrame;
 use support::imgdiff::{PIXEL_STEP, diff};
 use support::png_ref::decode_rgba8;
-use support::scene::{FOV, SIZE, catalogue_stars, reference, shot_has_stars};
-use support::{Harness, pos, t0};
+use support::scene::{SIZE, catalogue_stars};
+use support::t0;
 
 fn write_png(path: &std::path::Path, size: [u32; 2], rgba: &[u8]) {
     let file = std::fs::File::create(path).unwrap_or_else(|e| panic!("{} : {e}", path.display()));
@@ -58,10 +56,8 @@ fn e12_4d_ca60_head() {
     );
     std::fs::create_dir_all(&out).expect("dossier");
     let refs_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../measurements/r2");
-    let scene = Scene::load("ca60_t0");
-    let r = reference();
-    let bodies = scene.draws();
-    let light = scene.light();
+    let ca60 = ca60::load();
+    let scene = &ca60.scene;
     let mut log = String::new();
     // Écart entre les positions du monde du produit à T0 et celles de `support/t0.rs` (Horizons) dont les cadrages CA-60 sont tirés.
     for (name, key, horizons) in [
@@ -77,30 +73,9 @@ fn e12_4d_ca60_head() {
         )
         .unwrap();
     }
-    let mut h = Harness::new(SIZE, Some(&e12_4d_common::assets()));
     let stars = catalogue_stars();
-    let mut stars_on = false;
-    for shot in &r.shots {
-        let want = shot_has_stars(shot.name);
-        if want != stars_on {
-            h.graph
-                .set_stars(&h.gpu, UniversePos::ORIGIN, if want { &stars } else { &[] });
-            stars_on = want;
-        }
-        let cam =
-            CameraView::looking_along(pos(shot.camera), shot.target - shot.camera, shot.up, FOV);
-        let img = h
-            .render(&RenderFrame {
-                camera: cam,
-                sun: pos(scene.sun),
-                bodies: &bodies,
-                points: &[],
-                markers: &[],
-                radius_scale: 1.0,
-                t_tdb_s: scene.t_tdb_s,
-                light_time: Some(&light),
-            })
-            .rgba;
+    for shot in &ca60.reference.shots {
+        let img = ca60::render(&ca60, shot, &stars).1.rgba;
         let bytes = std::fs::read(refs_dir.join(format!("{}.png", shot.name))).expect("référence");
         let old = decode_rgba8(&bytes).expect("PNG").rgba;
         let s = diff(&old, &img);

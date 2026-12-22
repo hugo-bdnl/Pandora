@@ -9,6 +9,7 @@
 
 #![allow(dead_code, clippy::disallowed_methods)]
 
+pub mod ca60;
 pub mod framings;
 pub mod measures;
 

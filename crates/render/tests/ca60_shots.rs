@@ -1,4 +1,5 @@
-//! CA-60 (volet R2) : les six captures de référence EF-13 à cadrage fixé (voir `support/scene.rs`). Écrites dans le
+//! CA-60 (volet R2) : les six captures de référence EF-13 à cadrage fixé, rendues avec la scène du produit (D140,
+//! `e12_4d_common/ca60.rs` ; la capture 7 garde la scène de `support/scene.rs`). Écrites dans le
 //! dossier désigné par `PANDORA_R2_SHOTS` : `<nom>_<l>x<h>.rgba` (RGBA8 brut, converti en PNG par un script) et
 //! `framing.txt` (date T0, position, cible, champ, grandeurs calculées de chaque capture).
 //!
@@ -9,14 +10,14 @@
 
 #![allow(clippy::disallowed_methods)] // D3 concerne la physique ; ces tests construisent des poses et des mesures
 
+mod e12_4d_common;
 mod support;
 
 use std::fmt::Write as _;
 
-use pandora_coords::CameraView;
+use e12_4d_common::ca60;
 use support::scene::{
-    FOV, GalacticCentreShot, SIZE, Shot, catalogue_stars, reference, render_galactic_centre,
-    render_shot,
+    FOV, GalacticCentreShot, SIZE, Shot, catalogue_stars, render_galactic_centre,
 };
 use support::{Harness, pos, t0};
 
@@ -35,10 +36,9 @@ fn six_reference_shots_when_requested() {
         "assets/textures/earth.ktx2 absent : captures impossibles"
     );
     std::fs::create_dir_all(&dir).expect("dossier");
-    let r = reference();
-    let mut h = Harness::new(SIZE, Some(&assets()));
+    let ca60 = ca60::load();
+    let r = &ca60.reference;
     let stars = catalogue_stars();
-    let mut stars_on = false;
     let mut log = String::new();
     writeln!(
         log,
@@ -58,12 +58,18 @@ fn six_reference_shots_when_requested() {
         .chain([(&galactic.shot, Some(galactic))])
         .collect();
     for (shot, gc) in shots {
-        let image = match gc {
-            Some(g) => render_galactic_centre(&mut h, g, &stars, &mut stars_on),
-            None => render_shot(&mut h, &r, shot, &stars, &mut stars_on),
+        // Un graphe neuf par capture, comme le test d'image.
+        let (h, image) = match gc {
+            Some(g) => {
+                let mut h = Harness::new(SIZE, Some(&assets()));
+                // Septième capture de la série d'origine : même phase de tramage.
+                h.start_at_frame(6);
+                let image = render_galactic_centre(&mut h, g, &stars, &mut false);
+                (h, image)
+            }
+            None => ca60::render(&ca60, shot, &stars),
         };
-        let cam =
-            CameraView::looking_along(pos(shot.camera), shot.target - shot.camera, shot.up, FOV);
+        let cam = ca60::camera(shot);
         for (label, centre) in [("Terre", r.earth), ("Lune", r.moon)] {
             if gc.is_none()
                 && let Some(p) = pandora_render::markers::project_to_px(&cam, pos(centre), SIZE)
