@@ -1,0 +1,40 @@
+{
+  "checks": [
+    {
+      "ca": "CA-96",
+      "name": "banc ca96_view_publish_median_with_26_bodies (assertion comprise)",
+      "status": "PASS",
+      "measured": "code 0, 900 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-96",
+      "name": "publication de la vue, 26 corps lus (médiane)",
+      "status": "PASS",
+      "measured": "0.150 ms",
+      "threshold": "<= 0.45 ms",
+      "tol": "ADR-0028",
+      "detail": "p99 0.189 ms, min 0.118 ms",
+      "data": {}
+    },
+    {
+      "ca": "CA-96",
+      "name": "contenu de la vue publiée",
+      "status": "PASS",
+      "measured": "26 objets, 10000 masses-tests",
+      "threshold": ">= 26 objets, 10000 masses-tests",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "ca96-publish",
+  "perf": {
+    "commit": "9892b9a71f5564fe74bcb86d25a042e6a8fe04f3",
+    "official": true
+  }
+}

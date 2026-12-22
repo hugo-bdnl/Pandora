@@ -1,0 +1,458 @@
+{
+  "checks": [
+    {
+      "ca": "CA-158",
+      "name": "[passe 1] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 1] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 1] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 2] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 2] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 2] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 3] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 3] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 3] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "cran 1 an/s actif sur chaque passe (validité de la passe)",
+      "status": "PASS",
+      "measured": "passe 1 : cran pris à 2.2 s, horloge 5.17e+06 s/s (monde en retard sur 1 an/s : débit 0.164 an/s); passe 2 : cran pris à 2.2 s, horloge 5.2e+06 s/s (monde en retard sur 1 an/s : débit 0.165 an/s); passe 3 : cran pris à 2.2 s, horloge 5.66e+06 s/s (monde en retard sur 1 an/s : débit 0.179 an/s)",
+      "threshold": "horloge > 10 s/s après le geste",
+      "tol": "validité",
+      "detail": "",
+      "data": {
+        "invalidates": true
+      }
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 1] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "9892b9a71f5564fe74bcb86d25a042e6a8fe04f3",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 1] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 1] build",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 1] résolution",
+      "status": "PASS",
+      "measured": "1920x1080",
+      "threshold": "1920x1080",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 2] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "9892b9a71f5564fe74bcb86d25a042e6a8fe04f3",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 2] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 2] build",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 2] résolution",
+      "status": "PASS",
+      "measured": "1920x1080",
+      "threshold": "1920x1080",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 3] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "9892b9a71f5564fe74bcb86d25a042e6a8fe04f3",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 3] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 3] build",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[passe 3] résolution",
+      "status": "PASS",
+      "measured": "1920x1080",
+      "threshold": "1920x1080",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "scène de charge chargée (corps massifs, masses-tests : chargés puis publiés)",
+      "status": "PASS",
+      "measured": "300 massifs, 10000 masses-tests (publiés : 300, 10000); 300 massifs, 10000 masses-tests (publiés : 300, 10000); 300 massifs, 10000 masses-tests (publiés : 300, 10000)",
+      "threshold": "300 massifs, 10000 masses-tests",
+      "tol": "ENF-26",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "nombre de passes, scène de charge",
+      "status": "PASS",
+      "measured": "3",
+      "threshold": ">= 3",
+      "tol": "spec 003 § 8 : 3 passes",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "fenêtre mesurée par passe, scène de charge (après chauffe)",
+      "status": "PASS",
+      "measured": "71.8 s, 71.1 s, 70.6 s",
+      "threshold": ">= 60 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "fps médian, scène de charge complète (médiane des passes)",
+      "status": "INFO",
+      "measured": "164.2",
+      "threshold": ">= 60 (objectif ENF-26, non bloquant)",
+      "tol": "ENF-26",
+      "detail": "scène de charge complète, un seul processus produit : rendu et physique simultanés ; 164.0, 164.2, 164.4",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "débit physique, scène de charge complète (médiane des passes)",
+      "status": "ALERT",
+      "measured": "0.165 an/s",
+      "threshold": ">= 1 an/s (objectif ENF-26, non bloquant)",
+      "tol": "ENF-26",
+      "detail": "scène de charge complète, un seul processus produit : rendu et physique simultanés ; 0.164, 0.165, 0.179 ; un clic manqué sur le cran 1 an/s donne ~0 ici",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "p99 du temps de frame, scène de charge (consigné)",
+      "status": "INFO",
+      "measured": "37.87 ms",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "bornages d'horloge, scène de charge (consigné)",
+      "status": "INFO",
+      "measured": "0 / 8496 frames, 0 / 8705 frames, 0 / 8758 frames",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "un bornage = la physique n'a pas suivi l'horloge demandée : débit réel inférieur au cran",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "fenêtre mesurée dans la plage de simulation (années, par passe)",
+      "status": "PASS",
+      "measured": "1981.8 à 1993.5, 1981.8 à 1993.5, 1981.8 à 1994.4",
+      "threshold": "[1976,0 ; 2076,99[",
+      "tol": "D42",
+      "detail": "scène : saut de date avant le cran 1 an/s (tools/q3/gestures.py) ; hors plage, l'horloge borne et le débit chute",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "débit physique, 300 massifs, 6 fils (médiane de 3)",
+      "status": "INFO",
+      "measured": "1.78 an/s",
+      "threshold": ">= 1 an/s (objectif ENF-26, non bloquant)",
+      "tol": "ENF-26",
+      "detail": "massifs seuls (le banc n'a pas de masses-tests) ; durée du processus entier, chargement de la scène compris",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "débit physique, 300 massifs, 1 fil (consigné)",
+      "status": "INFO",
+      "measured": "0.48 an/s",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[lab drawcalls passe 1] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "[lab drawcalls passe 1] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[lab drawcalls passe 1] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-158",
+      "name": "fps médian, 10^4 corps instanciés (lab drawcalls, immediate)",
+      "status": "INFO",
+      "measured": "166.0",
+      "threshold": ">= 60 (objectif ENF-26, non bloquant)",
+      "tol": "ENF-26",
+      "detail": "rendu seul, sans physique",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "ca158-load",
+  "perf": {
+    "loadScene": [
+      {
+        "label": "passe 1",
+        "frames": 8496,
+        "windowS": 71.7835562,
+        "fpsMedian": 163.95861684510467,
+        "frameMsP99": 37.86739999999611,
+        "frameMsMax": 82.37000000000094,
+        "cpuActiveMsMedian": 3.44055,
+        "cpuActiveMsP99": 32.5934,
+        "cpuWaitMsMedian": 2.3916000000000004,
+        "cpuFrameMsMedian": 5.9946,
+        "cpuSubmitMsMedian": 1.63075,
+        "gpuTotalMsMedian": 3.824,
+        "gpuPassMsMedian": {
+          "atmosphere_lut": 0.00856,
+          "atmosphere": 0.009,
+          "overlay": 0.04904,
+          "planets": 0.1982,
+          "stars": 1.0338,
+          "tonemap": 1.79788,
+          "ui": 0.0738
+        },
+        "clampCount": 0,
+        "altitudeMinM": 399999.99996491784,
+        "altitudeMaxM": 1.495245663108411e+16,
+        "yearsPerS": 0.1638438132330602,
+        "longFrames": 186
+      },
+      {
+        "label": "passe 2",
+        "frames": 8705,
+        "windowS": 71.0805618,
+        "fpsMedian": 164.18069727523928,
+        "frameMsP99": 37.89330000000035,
+        "frameMsMax": 79.96469999999789,
+        "cpuActiveMsMedian": 3.6228999999999996,
+        "cpuActiveMsP99": 30.462100000000003,
+        "cpuWaitMsMedian": 2.2638999999999996,
+        "cpuFrameMsMedian": 5.9875,
+        "cpuSubmitMsMedian": 1.6749,
+        "gpuTotalMsMedian": 3.81596,
+        "gpuPassMsMedian": {
+          "atmosphere_lut": 0.00856,
+          "atmosphere": 0.009,
+          "overlay": 0.04892,
+          "planets": 0.19412,
+          "stars": 1.03384,
+          "tonemap": 1.79692,
+          "ui": 0.07368
+        },
+        "clampCount": 0,
+        "altitudeMinM": 399999.99997250177,
+        "altitudeMaxM": 1.4944185622126182e+16,
+        "yearsPerS": 0.16485402241496608,
+        "longFrames": 195
+      },
+      {
+        "label": "passe 3",
+        "frames": 8758,
+        "windowS": 70.5624105,
+        "fpsMedian": 164.43582069919873,
+        "frameMsP99": 37.2222000000022,
+        "frameMsMax": 79.8603,
+        "cpuActiveMsMedian": 3.3494,
+        "cpuActiveMsP99": 28.4582,
+        "cpuWaitMsMedian": 2.5756,
+        "cpuFrameMsMedian": 5.9868,
+        "cpuSubmitMsMedian": 1.64215,
+        "gpuTotalMsMedian": 3.76048,
+        "gpuPassMsMedian": {
+          "atmosphere_lut": 0.00856,
+          "atmosphere": 0.009,
+          "overlay": 0.04924,
+          "planets": 0.19308,
+          "stars": 1.03016,
+          "tonemap": 1.79884,
+          "ui": 0.07412
+        },
+        "clampCount": 0,
+        "altitudeMinM": 399999.9999631402,
+        "altitudeMaxM": 1.4945866422327196e+16,
+        "yearsPerS": 0.1792069738099922,
+        "longFrames": 215
+      }
+    ],
+    "commit": "9892b9a71f5564fe74bcb86d25a042e6a8fe04f3",
+    "official": true
+  }
+}

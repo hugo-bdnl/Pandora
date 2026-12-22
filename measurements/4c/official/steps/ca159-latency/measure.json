@@ -1,0 +1,80 @@
+{
+  "checks": [
+    {
+      "ca": "CA-159",
+      "name": "banc p6f_ca45_latency",
+      "status": "PASS",
+      "measured": "code 0, 120 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-159",
+      "name": "[Lune] nombre d'essais",
+      "status": "PASS",
+      "measured": "20",
+      "threshold": ">= 20",
+      "tol": "CA-45",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-159",
+      "name": "[Lune] latence (image exacte), médiane",
+      "status": "PASS",
+      "measured": "0.167 s",
+      "threshold": "<= 0.5 s",
+      "tol": "CA-45",
+      "detail": "min 0.134 s, max 0.200 s, 0 essai(s) sans image",
+      "data": {}
+    },
+    {
+      "ca": "CA-159",
+      "name": "[MasseTest] nombre d'essais",
+      "status": "PASS",
+      "measured": "20",
+      "threshold": ">= 20",
+      "tol": "CA-45",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-159",
+      "name": "[MasseTest] latence (image exacte), médiane",
+      "status": "PASS",
+      "measured": "0.092 s",
+      "threshold": "<= 0.5 s",
+      "tol": "CA-45",
+      "detail": "min 0.050 s, max 0.101 s, 0 essai(s) sans image",
+      "data": {}
+    },
+    {
+      "ca": "CA-159",
+      "name": "[Massif] nombre d'essais",
+      "status": "PASS",
+      "measured": "20",
+      "threshold": ">= 20",
+      "tol": "CA-45",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-159",
+      "name": "[Massif] latence (image exacte), médiane",
+      "status": "PASS",
+      "measured": "0.167 s",
+      "threshold": "<= 0.5 s",
+      "tol": "CA-45",
+      "detail": "min 0.134 s, max 0.201 s, 0 essai(s) sans image",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "ca159-latency",
+  "perf": {
+    "commit": "9892b9a71f5564fe74bcb86d25a042e6a8fe04f3",
+    "official": true
+  }
+}
