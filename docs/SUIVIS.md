@@ -272,4 +272,5 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 4f (CA-103) : Obéron à 5,83 km (+ 1 an) et 59,1 km (+ 10 ans) pour une alerte `TOL-63` de 2 / 15 ; écart accepté (D143) ; test « Puck = 0 » à faire, cause non prouvée (`astrophysicist`).
 - Lot 4c (D139) : coût des masses-tests ×1,25 à ×1,33 pour ×1,2, écart accepté ; à revoir avec les optimisations restantes de D102.
 - Lot 4e (vidéo) : fenêtre blanche environ 7 s au lancement, zone de rendu plus petite que la fenêtre ; afficher un fond noir ou un écran de chargement dès l'ouverture, et mesurer le démarrage à froid (CA-153 n'est mesuré qu'à chaud, 4,98 s) (`render-dev`).
+- Lot 4f (CA-14, D145) : `drawcalls` à 166-178 fps contre 198-203 le 28/10/2026, E1.1 comme E1.2 ; soumission CPU 3,7 → 4,4 ms ; chercher la cause sur le PC (pilote 26.10.1 → 26.12.1, Windows, programmes en fond), avec la baisse de 26 % du débit à 6 fils (4c).
 - Lot 4e (vidéo) : la démo frappe la partie non éclairée de la Lune, l'impact ne se voit que par le rapport ; revoir la date ou le cadrage (`product-owner`).

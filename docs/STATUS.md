@@ -8,7 +8,7 @@ _Mis à jour : 2026-12-22 (recette rejouée, vidéo publiée, mesures finales fa
 `feat/e1.2-cadrage` (poussée, lots 3 à 4d et l'avancement de 4e et 4f fusionnés). Cadrage : `docs/00-cadrage/perimetre.md` § E1.2 ;
 spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (70 CA) ; architecture : ADR-0029 ; physique :
 `docs/physics/lunes-et-aplatissement.md`, `ombres-eclipses.md`, `orientation-corps.md`, TOL-60 à TOL-80 ; décisions :
-`docs/00-cadrage/decisions-owner.md` (D144 dernière).
+`docs/00-cadrage/decisions-owner.md` (D145 dernière).
 
 ## Cap
 

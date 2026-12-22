@@ -141,6 +141,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D142 | 2026-12-22 | Scène de charge (CA-158, ENF-26) | Écart accepté et consigné : 164,2 fps, 0,165 an/s pour 1 an/s visé (300 massifs + 10⁴ masses-tests, objectif non bloquant). Optimisation à reprendre avant E2. | Option recommandée retenue |
 | D143 | 2026-12-22 | Obéron au-delà du seuil d'alerte (CA-103, `TOL-63`) | Écart accepté et consigné : 5,83 km pour 2 (+ 1 an), 59,1 km pour 15 (+ 10 ans) à T0 2026. Aucune exigence D103 sur cette lune, écart stable depuis B0, invisible à l'écran. Cause non prouvée : test « Puck = 0 » en suivi ; le seuil d'alerte n'est pas modifié. | Option recommandée retenue |
 | D144 | 2026-12-22 | Saturne et Jupiter en plein écran avec ombres (CA-152) | Captures `measurements/4c/official/raw/ca152-shots/{saturne,jupiter}/capture.png` présentées et validées (0,594 et 0,116 ms, 165 fps). | Validées |
+| D145 | 2026-12-23 | Débit d'images de `drawcalls` sans limite d'écran (CA-14, repris par CA-162) | Écart accepté et consigné : 165,7 à 167,6 fps pour plus de 181,5. E1.1 rejouée la même nuit en alternance donne 171,7 à 178,3 fps, E1.2 176,2 à 177,7 : pas de recul dû à E1.2. Cause côté PC non isolée, en suivi. | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
