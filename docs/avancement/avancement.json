@@ -1,17 +1,16 @@
 {
   "maj": "2026-12-23",
   "ici": ["E2", "E2.1", "Conception"],
-  "maintenant": "Cadrage d'E2.1 terminé. Rien n'est en cours de développement.",
+  "maintenant": "Le modèle physique d'E2.1 est en cours d'écriture.",
   "prochain": [
-    "Écrire le modèle physique d'E2.1, puis sa spec",
+    "Écrire la spec d'E2.1, une fois le modèle physique fini",
     "Lot 0 d'E2.1 : optimiser le noyau massif et passer le banc d'entrée"
   ],
   "attente": [
-    "Donner le feu vert pour fusionner docs/e2.1-cadrage dans main et la pousser",
     "Plus tard, PC au repos : campagne de performance officielle (ENF-05)"
   ],
   "journal": [
-    { "date": "2026-12-23", "texte": "Cadrage d'E2.1 terminé : 30 critères, trois ADR acceptées, nouveau livrable E2.4" },
+    { "date": "2026-12-23", "texte": "Cadrage d'E2.1 terminé : 30 critères, trois ADR acceptées, fusionné dans main" },
     { "date": "2026-12-23", "texte": "E1.2 close : lunes, ombres et éclipses fusionnées dans main" },
     { "date": "2026-12-08", "texte": "Vision v3 : feuille de route portée à dix étapes" },
     { "date": "2026-11-23", "texte": "E1.1 close : le système solaire natif est jouable" }
@@ -55,7 +54,7 @@
           "jalon": "Une étoile de 1 M☉ et une planète à 1 au créées par le formulaire se comportent comme le modèle.",
           "lots": [
             { "nom": "Cadrage", "etat": "fait", "taches": ["Entretien avec toi", "Périmètre et 30 critères", "Catalogue des événements", "ADR-0030 à 0032 acceptées"] },
-            { "nom": "Conception", "etat": "encours", "taches": [{ "nom": "Modèle physique d'E2.1", "etat": "prochain" }, "Spec d'E2.1"] },
+            { "nom": "Conception", "etat": "encours", "taches": [{ "nom": "Modèle physique d'E2.1", "etat": "encours" }, { "nom": "Spec d'E2.1", "etat": "prochain" }] },
             { "nom": "Lot 0 Entrée", "taches": ["Fichiers de test E1.2 figés", "Optimisation courte du noyau massif", "Banc d'entrée, planète à 0,05 au"] },
             { "nom": "Lot 1 Physique", "taches": ["Paramètres et valeurs liées", "Trajectoire orbitale", "Température d'équilibre"] },
             { "nom": "Lot 2 Lumière", "taches": ["Éclairage par plusieurs étoiles", "Étoile créée lumineuse"] },
