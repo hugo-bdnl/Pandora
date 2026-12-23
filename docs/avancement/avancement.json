@@ -1,11 +1,11 @@
 {
   "maj": "2026-12-23",
   "ici": ["E2", "E2.1", "Lot 1 Physique"],
-  "maintenant": "Lot 1 d'E2.1 : préparer les données communes au créateur, à la lumière et à l'interface.",
+  "maintenant": "Lots 1 et 2 d'E2.1 en parallèle : les lois physiques du créateur et l'éclairage par plusieurs étoiles.",
   "prochain": [
     "Lot 1 d'E2.1 : créer et modifier étoiles et planètes",
     "Lot 1 d'E2.1 : ralentir en douceur quand le calcul ne suit pas",
-    "Lot 2 d'E2.1 : éclairage par plusieurs étoiles"
+    "Lot 3 d'E2.1 : le formulaire de création et son aperçu 3D"
   ],
   "attente": [],
   "journal": [
@@ -56,8 +56,8 @@
             { "nom": "Cadrage", "etat": "fait", "taches": ["Entretien avec toi", "Périmètre et 30 critères", "Catalogue des événements", "ADR-0030 à 0032 acceptées"] },
             { "nom": "Conception", "etat": "fait", "taches": ["Modèle physique d'E2.1", "Spec d'E2.1"] },
             { "nom": "Lot 0 Entrée", "etat": "fait", "taches": [{ "nom": "Fichiers de test E1.2 figés", "etat": "fait" }, { "nom": "Optimisation courte du noyau massif", "etat": "fait" }, { "nom": "Banc d'entrée, planète à 0,05 au", "etat": "fait" }] },
-            { "nom": "Lot 1 Physique", "etat": "encours", "taches": [{ "nom": "Données communes aux lots", "etat": "encours" }, "Paramètres et valeurs liées", "Trajectoire orbitale", "Température d'équilibre", "Ralentir en douceur"] },
-            { "nom": "Lot 2 Lumière", "taches": ["Éclairage par plusieurs étoiles", "Étoile créée lumineuse"] },
+            { "nom": "Lot 1 Physique", "etat": "encours", "taches": [{ "nom": "Données communes aux lots", "etat": "fait" }, { "nom": "Paramètres et valeurs liées", "etat": "encours" }, "Trajectoire orbitale", "Température d'équilibre", "Ralentir en douceur"] },
+            { "nom": "Lot 2 Lumière", "etat": "encours", "taches": [{ "nom": "Éclairage par plusieurs étoiles", "etat": "encours" }, "Étoile créée lumineuse"] },
             { "nom": "Lot 3 Interface", "taches": ["Formulaire de création", "Aperçu 3D de l'orbite", "Avertissements"] },
             { "nom": "Lot 4 Surfaces", "note": "Peut glisser vers E2.2.", "taches": ["Surfaces générées : roche, glace, gaz"] },
             { "nom": "Lot 5 Système isolé", "note": "Peut glisser vers E3.1.", "taches": ["Créer un système loin du Soleil"] },

@@ -1,11 +1,11 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-23 (cadrage d'E2.1 terminé, D147 à D163)_
+_Mis à jour : 2026-12-23 (cadrage d'E2.1 terminé, D147 à D164)_
 
 ## Phase
 
 **E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : spec acceptée, phase **Développement**, lot 1 (`docs/00-cadrage/perimetre.md` § E2.1).
-Décisions : `docs/00-cadrage/decisions-owner.md` (D163 dernière).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D164 dernière).
 
 ## Cap
 
@@ -25,13 +25,13 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-**Lot 1 d'E2.1**, branche `feat/e2.1-0`, spec `docs/specs/005-e2.1-createur.md`. 1a contrats en cours (`physics-dev`) ; ensuite 1b physique du créateur, 1c horloge quand le calcul est en retard (D163, CA-202).
+**Lot 1 d'E2.1**, branche `feat/e2.1-0`, spec `docs/specs/005-e2.1-createur.md`. 1a contrats fait, relu, barrière 2709/2709. En parallèle : 1b physique du créateur (`physics-dev`) et **lot 2** lumière (`render-dev`, branche `feat/e2.1-2`, worktree `D:\\Projects\\Pandora-lumiere`). Ensuite 1c horloge quand le calcul est en retard (D163, CA-202).
 Lot 0 conclu (CA-167 à CA-169) : seuils D151 tenus dans les deux scènes (`measurements/e21-entree/official-n2-32fc241/LECTURE.md`).
 
 ## Prochaines étapes
 
-1. Lot 1b en parallèle du lot 2, dès que 1a est relu.
-2. Lot 2, lumière (`render-dev`) ; avant : droit de redistribuer la table de Pecaut et Mamajek (`docs/SUIVIS.md`).
+1. Revue et intégration de 1b et du lot 2 ; 1c ; puis lot 3, interface (`ui-dev`).
+2. Table de Pecaut et Mamajek utilisable avec citation (D164) : crédits au lot 3.
 
 ## En attente owner
 
