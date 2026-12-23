@@ -153,6 +153,9 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D154 | 2026-12-23 | E2.1 : liste fermée des paramètres | Planète : masse, rayon, orbite, composition, albédo, rotation, inclinaison. Étoile : masse, rayon, température, rotation. Valeurs liées calculées par défaut, déverrouillables, alors marquées « hors modèle ». Atmosphère, anneaux et champ magnétique d'une planète créée : étape 4 (anneaux et champ magnétique n'y étaient pas écrits, à ajouter). | Option recommandée retenue |
 | D155 | 2026-12-23 | E2.1 : placement d'un astre créé | Formulaire (orbite ou position) et aperçu 3D de l'orbite avant validation ; mention affichée : l'aperçu ignore les perturbations des autres astres. Pas de placement à la souris. | Option recommandée retenue |
 | D156 | 2026-12-23 | E2.1 : niveau de validation | Allégée, environ 30 critères : contrôle complet pour la physique, le déterminisme et la sauvegarde ; une campagne de performance finale, quelques captures et une vidéo. | Option recommandée retenue |
+| D157 | 2026-12-23 | ADR d'E2.1 | ADR-0030 (système isolé, aucune attraction avec le système solaire, affichée), ADR-0031 (ombres de l'étoile qui éclaire le plus chaque astre, vue de cet astre : lecture confirmée de D148) et ADR-0032 (astres créés, aspect indépendant du nom, parties E1.2 lisibles) acceptées. | Option recommandée retenue |
+| D158 | 2026-12-23 | E2.1 : modifier un astre créé | Tous les paramètres de D154 restent modifiables après la création ; les valeurs liées sont recalculées sans écraser une valeur déverrouillée. Corps réels : liste d'EF-16 inchangée. | Option recommandée retenue |
+| D159 | 2026-12-23 | Événements prévus nulle part (A1 à A14 du catalogue) | Tous placés par domaine, aucun en E2.1. Nouveau livrable E2.4 : A1 à A4, A7 à A11. Étape 4 : A5, A6, A12, A14. Étape 3 : A13. | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

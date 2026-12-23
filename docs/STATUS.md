@@ -1,11 +1,11 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-23 (cadrage d'E2.1, D147 à D156)_
+_Mis à jour : 2026-12-23 (cadrage d'E2.1 terminé, D147 à D159)_
 
 ## Phase
 
-**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** en cadrage (`docs/00-cadrage/perimetre.md`).
-Décisions : `docs/00-cadrage/decisions-owner.md` (D156 dernière).
+**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : cadrage terminé, phase **Conception** (`docs/00-cadrage/perimetre.md` § E2.1).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D159 dernière).
 
 ## Cap
 
@@ -25,16 +25,16 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-Cadrage d'E2.1 sur `docs/e2.1-cadrage` : entretien owner fait (D147 à D156), cadrage rédigé, ADR-0030 à 0032 `Proposé`, `catalogue-evenements.md` écrit.
+Rien. Cadrage d'E2.1 complet sur `docs/e2.1-cadrage` : 30 critères, lots 0 à 6, ADR-0030 à 0032 acceptées, `catalogue-evenements.md`.
 
 ## Prochaines étapes
 
-1. ADR d'E2.1 à faire accepter par l'owner, puis spec E2.1 et modèle physique (`astrophysicist`).
+1. Modèle physique d'E2.1 dans `docs/physics/` (`astrophysicist`), puis spec E2.1 (`product-owner`).
 2. Lot 0 d'E2.1 (D150) : optimisation courte du noyau massif, banc d'entrée avec une planète serrée, seuils D151.
 
 ## En attente owner
 
-- ADR-0030 à 0032 à accepter ; modification d'un astre après création ; événements A1 à A14 du catalogue à placer.
+- Fusion de `docs/e2.1-cadrage` dans `main` et poussée.
 - Plus tard, PC au repos : campagne officielle ENF-05.
 
 ## Suivis

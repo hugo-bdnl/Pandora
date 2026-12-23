@@ -1,6 +1,6 @@
 # ADR-0031 : Sources de lumière multiples, ombres de la source dominante de chaque astre (E2.1)
 
-- Statut : Proposé
+- Statut : Accepté (2026-12-23, D157)
 - Décideurs : owner (Hugo), solution-architect ; à relire : render-dev, astrophysicist, physics-dev
 - Portée : met en œuvre D148. Applique ADR-0011 règle 2 (le rendu ne connaît pas les catégories). Précise ADR-0028
   (contenu du plan de lecture). Ne change ni ADR-0026 (cible HDR) ni ADR-0029 (temps de lumière).
@@ -56,7 +56,7 @@ Calcul : un sol d'albédo 0,3 à 1 au du Soleil vaut environ 12 300 cd/m². À 0
 4. **Source dominante.** Pour chaque astre, celle qui lui donne le plus grand éclairement V **reçu**, calculé aux centres et
    sans occultation ; à égalité, le plus petit `ObjectId`. Sans mémoire d'une image à l'autre : même état, même image.
    Elle pilote ombres, temps de lumière, atmosphère, anneaux et leurs ombres, avec son propre rayon.
-   *Interprétation à confirmer : « la plus lumineuse » de D148 est lue comme « la plus lumineuse vue de l'astre ».*
+   « La plus lumineuse » de D148 veut dire « la plus lumineuse vue de l'astre » (confirmé par D157).
 5. **Autres sources.** Lambert simple, colorée, sans ombre portée ; la face nuit reste donc noire pour chaque
    source. Trois sources secondaires exactes par astre ; les suivantes sont fondues en une seule, de direction moyenne
    pondérée par l'éclairement : aucune étoile n'est ignorée. Sur un corps à atmosphère, leur lumière au sol passe par la

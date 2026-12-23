@@ -1,6 +1,6 @@
 # ADR-0032 : Astres créés : paramètres, valeurs liées, orbite, aspect et compatibilité (E2.1)
 
-- Statut : Proposé
+- Statut : Accepté (2026-12-23, D157)
 - Décideurs : owner (Hugo), solution-architect ; à relire : physics-dev, astrophysicist, render-dev, ui-dev
 - Portée : met en œuvre D149, D154 et D155. Précise ADR-0011 (indice de rendu), ADR-0012 (usage de `Speculative` et
   `Generated`) et ADR-0027 (journal d'une partie). Aucun ADR n'est remplacé.

@@ -1,6 +1,6 @@
 # ADR-0030 : Régions créées à l'exécution, pour un système isolé (E2.1, lot 5 détachable)
 
-- Statut : Proposé
+- Statut : Accepté (2026-12-23, D157)
 - Décideurs : owner (Hugo), solution-architect ; à relire : physics-dev, astrophysicist, qa-engineer
 - Portée : lot 5 d'E2.1 seulement (D147), reportable en E3.1. Les lots 1 à 4 n'en dépendent pas. Précise ADR-0013
   (règles 1 et 4), ADR-0021 (règles 3 et 7) et ADR-0027 (point 2). Aucun ADR n'est remplacé.

@@ -1,6 +1,6 @@
 # Vision : Pandora
 
-_Version : **2026-12-08 (vision v3)** : mode « dieu », vivant autonome, civilisations décidées par une IA, ex-E5 éclatée en étapes E5 à E10 (D123 à D134 ; proposition d'origine : [vision-v3-proposition.md](vision-v3-proposition.md)) ; 2026-12-23 : S2.1 chiffré (D147 à D156). Versions précédentes : 2026-10-15 (pivot univers, D22 à D25), 2026-11-23 (stack D36, critère S1.5). Sources : [brief-v2-univers.md](brief-v2-univers.md) (objectifs U-01 à U-11, contraintes C-01 à C-05), [brief.md](brief.md), [decisions-owner.md](decisions-owner.md). Les critères marqués `[proposition PO]` ne sont pas des décisions owner._
+_Version : **2026-12-08 (vision v3)** : mode « dieu », vivant autonome, civilisations décidées par une IA, ex-E5 éclatée en étapes E5 à E10 (D123 à D134 ; proposition d'origine : [vision-v3-proposition.md](vision-v3-proposition.md)) ; 2026-12-23 : S2.1 chiffré (D147 à D159). Versions précédentes : 2026-10-15 (pivot univers, D22 à D25), 2026-11-23 (stack D36, critère S1.5). Sources : [brief-v2-univers.md](brief-v2-univers.md) (objectifs U-01 à U-11, contraintes C-01 à C-05), [brief.md](brief.md), [decisions-owner.md](decisions-owner.md). Les critères marqués `[proposition PO]` ne sont pas des décisions owner._
 
 ## En une phrase
 
