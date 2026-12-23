@@ -25,7 +25,7 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-**Lot 1 d'E2.1**, branche `feat/e2.1-0`, spec `docs/specs/005-e2.1-createur.md`. 1a contrats fait, relu, barrière 2709/2709. En parallèle : 1b physique du créateur (`physics-dev`) et **lot 2** lumière (`render-dev`, branche `feat/e2.1-2`, worktree `D:\\Projects\\Pandora-lumiere`). Ensuite 1c horloge quand le calcul est en retard (D163, CA-202).
+**Lot 1 d'E2.1**, branche `feat/e2.1-0`, spec `docs/specs/005-e2.1-createur.md`. 1a contrats fait, relu, barrière 2709/2709. En parallèle : 1b physique du créateur (`physics-dev`) et **lot 2** lumière (`render-dev`, branche `feat/e2.1-2`, worktree `D:\Projects\Pandora-lumiere`). Ensuite 1c horloge quand le calcul est en retard (D163, CA-202).
 Lot 0 conclu (CA-167 à CA-169) : seuils D151 tenus dans les deux scènes (`measurements/e21-entree/official-n2-32fc241/LECTURE.md`).
 
 ## Prochaines étapes
