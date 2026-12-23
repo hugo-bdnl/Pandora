@@ -120,6 +120,9 @@ cap in five lines, what is done (one line per lot, no per-lot evidence: that liv
 next steps, open follow-ups as one line each. Target under 600 words; rewrite, never append. Open follow-ups live in `docs/SUIVIS.md`, one line each. Owner
 decisions go to `docs/00-cadrage/decisions-owner.md`, not to STATUS. This file is how the next session resumes.
 
+The owner follows the project from his phone on the progress map. Whenever `docs/STATUS.md` changes, update
+`docs/avancement/avancement.json` and republish it in the same turn, as `docs/avancement/README.md` describes.
+
 ## Git
 
 Work on a branch per feature. Conventional Commits. Commit only after verification passes. If a session

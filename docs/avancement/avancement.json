@@ -1,0 +1,145 @@
+{
+  "maj": "2026-12-23",
+  "ici": ["E2", "E2.1", "Conception"],
+  "maintenant": "Cadrage d'E2.1 terminé. Rien n'est en cours de développement.",
+  "prochain": [
+    "Écrire le modèle physique d'E2.1, puis sa spec",
+    "Lot 0 d'E2.1 : optimiser le noyau massif et passer le banc d'entrée"
+  ],
+  "attente": [
+    "Donner le feu vert pour fusionner docs/e2.1-cadrage dans main et la pousser",
+    "Plus tard, PC au repos : campagne de performance officielle (ENF-05)"
+  ],
+  "journal": [
+    { "date": "2026-12-23", "texte": "Cadrage d'E2.1 terminé : 30 critères, trois ADR acceptées, nouveau livrable E2.4" },
+    { "date": "2026-12-23", "texte": "E1.2 close : lunes, ombres et éclipses fusionnées dans main" },
+    { "date": "2026-12-08", "texte": "Vision v3 : feuille de route portée à dix étapes" },
+    { "date": "2026-11-23", "texte": "E1.1 close : le système solaire natif est jouable" }
+  ],
+  "etapes": [
+    {
+      "id": "E1", "nom": "Système solaire", "etat": "fait",
+      "but": "Le vrai système solaire en natif, avec des événements et leurs conséquences.",
+      "livrables": [
+        {
+          "id": "E1.1", "nom": "Système solaire natif", "etat": "fait", "date": "2026-11-23",
+          "faire": "Modifier, supprimer, créer et percuter des corps, avec un rapport d'impact.",
+          "lots": [
+            { "nom": "Fondations", "etat": "fait", "taches": ["A0 Architecture et ADR", "A1 Sources physiques et catalogues", "L0 Squelette du workspace", "Q0 Harnais de mesure", "R0 Socle de rendu", "T-E1 à T-E4 Points d'entrée techniques"] },
+            { "nom": "Physique", "etat": "fait", "taches": ["P1 Noyau de simulation", "P2 Données initiales", "P3 Masses-tests à pas découplé", "P4 Temps et dates", "P5 Modifier et supprimer un corps", "P6 Apparition, collisions et conséquences", "P7 Modèle d'objets et provenance", "P8 Export et import de scénario"] },
+            { "nom": "Rendu", "etat": "fait", "taches": ["R1 Corps texturés et anneaux de Saturne", "R2 Atmosphère, HDR et exposition", "R3 Ciel réel Gaia DR3"] },
+            { "nom": "Interface", "etat": "fait", "taches": ["U1 Caméra, recherche et vol", "U2 Sélection, panneau et temps", "U3 Formulaires et rapport d'impact", "U4 Sauvegarde, chargement et démo"] },
+            { "nom": "Recette", "etat": "fait", "taches": ["W1 Licences et crédits", "Q2 Recette hors performance", "Q3 Campagne de performance", "Q4 Banc physique long", "D1 Démonstrations"] }
+          ]
+        },
+        {
+          "id": "E1.2", "nom": "Lunes et éclipses", "etat": "fait", "date": "2026-12-23",
+          "faire": "Voir de vraies éclipses et frapper une lune parmi douze.",
+          "lots": [
+            { "nom": "Lot 0 Entrée", "etat": "fait", "taches": ["0a Relevé automatique des agents", "0b Physique des lunes et des ombres", "0c Données des 12 lunes", "0d Banc d'entrée B0"] },
+            { "nom": "Lot 1 Physique", "etat": "fait", "taches": ["1a Passage au corps des planètes", "1b Aplatissement J2 et J4", "1c Sous-systèmes de lunes", "1d Hiérarchie et dissolution", "1e Temps de lumière", "1f Événements sur les lunes", "1g Formats de sauvegarde"] },
+            { "nom": "Lot 2 Rendu", "etat": "fait", "taches": ["2a Éclipses Terre–Lune", "2b Saturne et ses anneaux", "2c Ombres entre lunes et planètes", "2d Textures des 12 lunes", "2e Temps de lumière dans les ombres"] },
+            { "nom": "Lot 3 Interface", "etat": "fait", "taches": ["3a Panneau des masses", "3b Notifications des lunes", "3c Recherche, vol et marqueurs", "3d Fin de plage et corps rapides", "3e Zones non cartographiées", "3f Refus des fichiers E1.1", "3g Orientation des corps", "3h Lunes libérées"] },
+            { "nom": "Lot 4 Recette", "etat": "fait", "taches": ["4a Recette hors performance", "4b Banc physique long", "4c Campagne de performance", "4d Captures de référence", "4e Démonstrations et vidéo", "4f Rapport de validation"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "E2", "nom": "Création", "etat": "encours",
+      "but": "Créer des planètes et des étoiles où on veut, avec des conséquences physiques.",
+      "livrables": [
+        {
+          "id": "E2.1", "nom": "Créateur", "etat": "encours",
+          "faire": "Construire un système, voir sa dynamique et sa température d'équilibre.",
+          "jalon": "Une étoile de 1 M☉ et une planète à 1 au créées par le formulaire se comportent comme le modèle.",
+          "lots": [
+            { "nom": "Cadrage", "etat": "fait", "taches": ["Entretien avec toi", "Périmètre et 30 critères", "Catalogue des événements", "ADR-0030 à 0032 acceptées"] },
+            { "nom": "Conception", "etat": "encours", "taches": [{ "nom": "Modèle physique d'E2.1", "etat": "prochain" }, "Spec d'E2.1"] },
+            { "nom": "Lot 0 Entrée", "taches": ["Fichiers de test E1.2 figés", "Optimisation courte du noyau massif", "Banc d'entrée, planète à 0,05 au"] },
+            { "nom": "Lot 1 Physique", "taches": ["Paramètres et valeurs liées", "Trajectoire orbitale", "Température d'équilibre"] },
+            { "nom": "Lot 2 Lumière", "taches": ["Éclairage par plusieurs étoiles", "Étoile créée lumineuse"] },
+            { "nom": "Lot 3 Interface", "taches": ["Formulaire de création", "Aperçu 3D de l'orbite", "Avertissements"] },
+            { "nom": "Lot 4 Surfaces", "note": "Peut glisser vers E2.2.", "taches": ["Surfaces générées : roche, glace, gaz"] },
+            { "nom": "Lot 5 Système isolé", "note": "Peut glisser vers E3.1.", "taches": ["Créer un système loin du Soleil"] },
+            { "nom": "Lot 6 Recette", "taches": ["Campagne de performance", "Captures à valider", "Vidéo à jouer"] }
+          ]
+        },
+        {
+          "id": "E2.2", "nom": "Astres vivants",
+          "faire": "Vieillir une étoile, voir ses planètes changer, la faire exploser.",
+          "jalon": "La luminosité d'une étoile créée suit le modèle publié sur toute sa vie.",
+          "contenu": ["Évolution des étoiles", "Vent stellaire", "Effets sur les planètes", "Rupture par marée", "Objets interstellaires", "Rapport de système", "Supernova"]
+        },
+        {
+          "id": "E2.3", "nom": "Vus de l'espace",
+          "faire": "Voir la destruction d'une planète et une supernova au lieu de les lire dans un rapport.",
+          "jalon": "Captures validées par toi, état physique inchangé par l'animation.",
+          "contenu": ["Planète détruite", "Supernova animée"]
+        },
+        {
+          "id": "E2.4", "nom": "Événements extrêmes",
+          "faire": "Provoquer et observer les événements les plus violents.",
+          "jalon": "À fixer au cadrage d'E2.4.",
+          "contenu": ["Fragmentation réelle", "Marées à long terme", "Pression de radiation", "Comètes actives", "Fusion d'étoiles", "Échange de masse et novae", "Fusion d'objets compacts", "Trou noir actif", "Sursaut gamma"]
+        }
+      ]
+    },
+    {
+      "id": "E3", "nom": "Galaxie",
+      "but": "Explorer l'univers : réel là où il est catalogué, procédural ailleurs.",
+      "livrables": [
+        { "id": "E3.1", "nom": "Voisinage réel", "faire": "Voler jusqu'aux systèmes réels proches.", "jalon": "Tous les objets affichent leur provenance, vol sans pause de plus de 100 ms.", "contenu": ["Étoiles proches", "Exoplanètes cataloguées"] },
+        { "id": "E3.2", "nom": "Voie lactée", "faire": "Explorer des systèmes jamais vus, stables d'une visite à l'autre.", "jalon": "Un système revisité après 10 000 autres est identique au bit près.", "contenu": ["Galaxie par graine"] },
+        { "id": "E3.3", "nom": "Univers", "faire": "Aller jusqu'à un mégaparsec.", "jalon": "Vol continu de l'orbite terrestre à 1 Mpc.", "contenu": ["Autres galaxies", "Vol à toute échelle"] }
+      ]
+    },
+    {
+      "id": "E4", "nom": "Surfaces",
+      "but": "Se poser sur toute planète, réelle ou créée, et observer son environnement.",
+      "livrables": [
+        { "id": "E4.1", "nom": "Sols nus", "faire": "Se poser sur la Lune, voir le cratère d'un impact.", "jalon": "Descente continue de l'orbite à 2 m du sol lunaire.", "contenu": ["Relief réel", "Relief procédural", "Éclair, éjectas, cratère"] },
+        { "id": "E4.2", "nom": "Atmosphères", "faire": "Se poser sur Terre et sur Mars.", "jalon": "Même descente continue sur Terre et Mars.", "contenu": ["Atmosphère au sol", "Nuages", "Océans", "Climat", "Entrée atmosphérique"] },
+        { "id": "E4.3", "nom": "Mondes créés", "faire": "Visiter sa propre planète et la façonner.", "jalon": "Même descente sur une planète créée, température conforme au modèle.", "contenu": ["Surfaces et climat", "Anneaux et champ magnétique", "Modeleur de planète"] }
+      ]
+    },
+    {
+      "id": "E5", "nom": "Habitabilité",
+      "but": "Savoir où la vie est possible et pourquoi, la semer, poser des humains.",
+      "jalon": "Une biosphère simulée sur un milliard d'années, reproductible au bit près.",
+      "contenu": ["Critères d'habitabilité", "Biosphère microbienne", "Verdict de survie", "Règle de survie réglable", "Fil d'actualité", "Socle IA"]
+    },
+    {
+      "id": "E6", "nom": "Évolution",
+      "but": "Regarder une planète passer des microbes à une biosphère complexe, provoquer une extinction.",
+      "jalon": "Un impact donné produit une extinction mesurée, comparée à la même partie sans impact.",
+      "contenu": ["Diversification", "Extinctions", "Oxygénation", "Émergence de l'intelligence"]
+    },
+    {
+      "id": "E7", "nom": "Civilisations",
+      "but": "Voir une civilisation naître, progresser et réagir à ce que fait le dieu.",
+      "jalon": "Une partie rejouée depuis son journal est identique, sans aucun appel à l'IA.",
+      "contenu": ["Démographie", "Économie", "Technologie", "IA décideuse", "Décideur sans IA", "Fil raconté"]
+    },
+    {
+      "id": "E8", "nom": "Géopolitique",
+      "but": "Suivre un monde multipolaire.",
+      "jalon": "Une civilisation scindée en deux États au moins, aucune guerre hors de portée physique.",
+      "contenu": ["États et factions", "Commerce", "Alliances", "Guerre"]
+    },
+    {
+      "id": "E9", "nom": "Expansion",
+      "but": "Voir une civilisation coloniser son système, puis une étoile voisine.",
+      "jalon": "Aucun lancement sans le delta-v nécessaire, aucune information plus rapide que la lumière.",
+      "contenu": ["Lancements", "Colonies", "Commerce spatial", "Contact"]
+    },
+    {
+      "id": "E10", "nom": "Physique spéculative", "optionnel": true,
+      "but": "Un univers où la physique connue peut progresser. Étape optionnelle.",
+      "livrables": [
+        { "id": "E10.1", "nom": "Hypothèses publiées", "faire": "Laisser une civilisation découvrir une propulsion spéculative.", "jalon": "Toute technologie débloquée est étiquetée spéculative, avec sa référence.", "contenu": ["Catalogue sourcé", "Coût et probabilité"] },
+        { "id": "E10.2", "nom": "Théories de l'IA", "faire": "Découvrir des théories inventées par l'IA.", "jalon": "Toute théorie est étiquetée fiction.", "contenu": ["Fiction étiquetée"] }
+      ]
+    }
+  ]
+}
