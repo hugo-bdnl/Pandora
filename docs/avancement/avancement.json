@@ -6,9 +6,7 @@
     "Relire la spécification d'E2.1 et te la présenter",
     "Lot 0 d'E2.1 : optimiser le noyau massif et passer le banc d'entrée, PC au repos"
   ],
-  "attente": [
-    "Choisir l'éclat des étoiles froides : corps noir ou mesures réelles"
-  ],
+  "attente": [],
   "journal": [
     { "date": "2026-12-23", "texte": "Modèle physique d'E2.1 écrit et recalculé" },
     { "date": "2026-12-23", "texte": "Campagne de performance rejouée sur le rendu final : aucun recul, 1 an par seconde tenu" },

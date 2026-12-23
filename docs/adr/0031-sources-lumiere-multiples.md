@@ -93,3 +93,10 @@ sources secondaires ≤ 0,3 ms ; ombres toujours ≤ 2,6 ms ; fil de rendu toujo
 | Étoile chaude et étoile froide, de près puis à moins de 2 px | Couleur et flux continus au raccord |
 | Planète à 0,05 au | Surface lisible, non saturée |
 | Campagne finale (D156) | Les trois budgets ci-dessus |
+
+## Amendement 1 (2026-12-23, D160)
+Remplace, au point 3, le rapport de luminances de corps noir. La luminance V du disque d'une étoile créée vaut celle du Soleil
+× le rapport tiré de la température et des corrections bolométriques mesurées de Pecaut & Mamajek 2013, selon
+`docs/physics/creation-astres.md` § 7 (formule, nœuds, comportement hors table ; `TOL-88`). Motif : le corps noir rendait une étoile de 0,3 M☉
+1,8 fois trop brillante, et 2,3 fois à 0,179 M☉. La table est évaluée sur le processeur. Inchangés : la couleur (`stars::color`),
+l'assombrissement du bord, le Soleil non modifié et tous les autres points.

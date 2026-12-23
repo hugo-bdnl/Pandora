@@ -156,6 +156,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D157 | 2026-12-23 | ADR d'E2.1 | ADR-0030 (système isolé, aucune attraction avec le système solaire, affichée), ADR-0031 (ombres de l'étoile qui éclaire le plus chaque astre, vue de cet astre : lecture confirmée de D148) et ADR-0032 (astres créés, aspect indépendant du nom, parties E1.2 lisibles) acceptées. | Option recommandée retenue |
 | D158 | 2026-12-23 | E2.1 : modifier un astre créé | Tous les paramètres de D154 restent modifiables après la création ; les valeurs liées sont recalculées sans écraser une valeur déverrouillée. Corps réels : liste d'EF-16 inchangée. | Option recommandée retenue |
 | D159 | 2026-12-23 | Événements prévus nulle part (A1 à A14 du catalogue) | Tous placés par domaine, aucun en E2.1. Nouveau livrable E2.4 : A1 à A4, A7 à A11. Étape 4 : A5, A6, A12, A14. Étape 3 : A13. | Option recommandée retenue |
+| D160 | 2026-12-23 | E2.1 : éclat visible des étoiles créées | Table mesurée de Pecaut & Mamajek (corrections bolométriques) au lieu du corps noir, qui rendait les étoiles froides 1,8 fois (0,3 M☉) à 2,3 fois (0,179 M☉) trop brillantes. Couleur inchangée (corps noir). Amende ADR-0031 point 3. | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

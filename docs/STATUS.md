@@ -1,11 +1,11 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-23 (cadrage d'E2.1 terminé, D147 à D159)_
+_Mis à jour : 2026-12-23 (cadrage d'E2.1 terminé, D147 à D160)_
 
 ## Phase
 
 **E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : cadrage terminé, phase **Conception** (`docs/00-cadrage/perimetre.md` § E2.1).
-Décisions : `docs/00-cadrage/decisions-owner.md` (D159 dernière).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D160 dernière).
 
 ## Cap
 
@@ -34,7 +34,6 @@ Spec E2.1 (`product-owner`, branche `docs/e2.1-physique`) ; modèle physique fai
 
 ## En attente owner
 
-- Éclat des étoiles froides : corps noir (ADR-0031) ou table mesurée (recommandée, amendement).
 - Prochaine campagne de performance : banc d'entrée du lot 0 d'E2.1, PC au repos.
 
 ## Suivis
