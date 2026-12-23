@@ -2,6 +2,8 @@
 //! rendu, après `planets`. Sorti de `planets` pour que le coût de cette passe reste celui des seuls corps (CA-10 : ~0,005
 //! ms hors champ) ; la passe n'est ouverte que s'il y a au moins un point ou un marqueur à dessiner.
 //!
+//! L'aperçu d'orbite (`preview`) est dessiné en premier, sous les points et les marqueurs.
+//!
 //! La profondeur est attachée en lecture seule : les points sont masqués par les planètes, les marqueurs l'ignorent.
 //!
 //! R2 : points et marqueurs sont des glyphes d'interface, pas des objets lumineux (aucune photométrie, CA-62 d). Dans le
@@ -15,11 +17,14 @@ use crate::pass::{
     FrameInputs, FrameTargets, PassResult, RenderPass, TargetFormats, with_validation_scope,
 };
 use crate::points::PointsRenderer;
+use crate::preview::PreviewDraw;
+use crate::preview::renderer::PreviewRenderer;
 use crate::profiling::{Zone, zone};
 
 pub struct OverlayPass {
     points: PointsRenderer,
     markers: MarkersRenderer,
+    preview: PreviewRenderer,
     size_px: [u32; 2],
     passes_opened: u64,
     /// Couche de glyphes (cible propre) ; `None` : cible partagée de la frame.
@@ -32,10 +37,12 @@ impl OverlayPass {
     pub fn new(gpu: &GpuContext, formats: &TargetFormats) -> PassResult<Self> {
         let points = PointsRenderer::new(gpu, formats)?;
         let markers = MarkersRenderer::new(gpu, formats)?;
+        let preview = PreviewRenderer::new(gpu, formats)?;
         with_validation_scope(&gpu.device, || ())?;
         Ok(Self {
             points,
             markers,
+            preview,
             size_px: [1, 1],
             passes_opened: 0,
             layer: None,
@@ -63,6 +70,20 @@ impl OverlayPass {
         self.markers.visible_count()
     }
 
+    /// Primitives de l'aperçu d'orbite de cette frame.
+    pub fn preview_count(&self) -> usize {
+        self.preview.instance_count()
+    }
+
+    /// Écritures du tampon de l'aperçu depuis la création (aucune tant que ni l'aperçu ni la vue ne changent).
+    pub fn preview_uploads(&self) -> u64 {
+        self.preview.uploads()
+    }
+
+    fn drawing(&self) -> bool {
+        self.visible_count() > 0 || self.preview_count() > 0
+    }
+
     /// Passes de rendu ouvertes depuis la création.
     pub fn render_passes_opened(&self) -> u64 {
         self.passes_opened
@@ -75,7 +96,7 @@ impl RenderPass for OverlayPass {
     }
 
     fn will_record(&self) -> bool {
-        self.visible_count() > 0 || (self.layer.is_some() && self.layer_dirty)
+        self.drawing() || (self.layer.is_some() && self.layer_dirty)
     }
 
     fn set_glyph_layer(&mut self, view: &wgpu::TextureView) {
@@ -86,10 +107,15 @@ impl RenderPass for OverlayPass {
         self.size_px = size;
     }
 
+    fn set_preview(&mut self, preview: Option<&PreviewDraw>) {
+        self.preview.set(preview);
+    }
+
     fn prepare(&mut self, gpu: &GpuContext, frame: &FrameInputs<'_>) {
         let _ours = zone(Zone::Ours);
         self.points.prepare(gpu, frame, self.size_px);
         self.markers.prepare(gpu, frame, self.size_px);
+        self.preview.prepare(gpu, frame, self.size_px);
     }
 
     fn record(
@@ -102,7 +128,7 @@ impl RenderPass for OverlayPass {
         if !self.will_record() {
             return;
         }
-        let drawing = self.visible_count() > 0;
+        let drawing = self.drawing();
         // Couche propre : effacée à chaque ouverture ; cible partagée : chargée.
         let (view, load) = match &self.layer {
             Some(layer) => (layer, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)),
@@ -131,6 +157,7 @@ impl RenderPass for OverlayPass {
             occlusion_query_set: None,
             multiview_mask: None,
         });
+        self.preview.draw(&mut pass);
         self.points.draw(&mut pass);
         self.markers.draw(&mut pass);
     }

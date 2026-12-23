@@ -24,6 +24,7 @@ pub mod orientation;
 pub mod paths;
 pub mod phase_log;
 pub mod png;
+pub mod preview_bridge;
 pub mod product;
 pub mod product_camera;
 pub mod product_events;

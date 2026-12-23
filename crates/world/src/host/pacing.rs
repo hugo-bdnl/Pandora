@@ -15,6 +15,8 @@ pub(super) trait PacedWorld {
     fn clock(&self) -> SimClock;
     fn set_clock(&mut self, clock: SimClock);
     fn time_tdb_s(&self) -> f64;
+    /// Un événement du journal attend-il à l'instant du monde ou avant ?
+    fn event_due(&self) -> bool;
     fn earliest_readable_tdb_s(&self) -> Option<f64>;
     /// Plus petite fenêtre de sortie dense des régions (`RegionPropagator::sweep_window_s`), s ; `None` : sans borne.
     fn sweep_window_s(&self) -> Option<f64>;
@@ -361,7 +363,10 @@ impl Pacer {
         let worth_it = lead_s <= 0.0
             || target_tdb_s - before_tdb_s >= smallest_s
             || target_tdb_s >= RANGE_MAX_TDB_S;
-        if before_tdb_s >= target_tdb_s || !worth_it {
+        // En pause sans avance (partie neuve, sautée ou chargée), un événement posé à la date présentée n'est ni rejoué ni
+        // atteint par une avance : la tranche vide l'applique.
+        let due = lead_s <= 0.0 && before_tdb_s == target_tdb_s && io.event_due();
+        if !due && (before_tdb_s >= target_tdb_s || !worth_it) {
             return false;
         }
         let begun_s = io.wall_s();

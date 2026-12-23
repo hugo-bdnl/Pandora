@@ -148,6 +148,14 @@ impl World {
         self.applied
     }
 
+    /// Un événement non traité attend-il à l'instant du monde ou avant ?
+    pub(crate) fn has_due_event(&self) -> bool {
+        self.log
+            .due_in(self.applied, self.time_tdb_s())
+            .next()
+            .is_some()
+    }
+
     /// Statut d'un événement du journal ; `None` s'il n'y est pas.
     pub fn event_status(&self, id: EventId) -> Option<EventStatus> {
         if !self.log.contains(id) {

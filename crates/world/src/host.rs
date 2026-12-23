@@ -1086,6 +1086,9 @@ impl pacing::PacedWorld for Live<'_> {
     fn time_tdb_s(&self) -> f64 {
         self.world.time_tdb_s()
     }
+    fn event_due(&self) -> bool {
+        self.world.has_due_event()
+    }
     fn earliest_readable_tdb_s(&self) -> Option<f64> {
         self.world.earliest_readable_tdb_s()
     }

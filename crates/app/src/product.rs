@@ -727,6 +727,11 @@ impl ProductSource {
 }
 
 impl FrameSource for ProductSource {
+    fn orbit_preview(&self) -> Option<crate::preview_bridge::PreviewSource<'_>> {
+        ProductSource::orbit_preview(self)
+            .map(|p| crate::preview_bridge::preview_source(p, self.host.as_ref()))
+    }
+
     fn next(&mut self, ctx: &DriverContext, window: &Window) -> Result<SourceFrame, String> {
         let now = Instant::now();
         let dt_s = self

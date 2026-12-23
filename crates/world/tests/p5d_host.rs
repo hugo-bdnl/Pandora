@@ -209,6 +209,43 @@ fn submit_now_while_paused_lands_on_the_presented_date_and_equals_the_direct_cal
     host.stop().unwrap();
 }
 
+/// Partie neuve, sautée ou chargée puis laissée en pause : le monde est exactement à la date présentée, sans avance.
+/// L'événement s'applique quand même tout de suite (E2.1 : créer un astre en pause, le voir).
+#[test]
+fn submit_now_while_paused_without_lead_is_applied_at_once() {
+    let fx = Fixture::load();
+    let w = new_world(&fx, 2, default_policy());
+    let tm = tm_ids(&w);
+    let payload = modify_state(tm[0], 1.0);
+    let host = start(w);
+    host.send(HostCommand::Pause(true)).unwrap();
+    host.send(HostCommand::Jump(t(1.0))).unwrap();
+    let begun = Instant::now();
+    while host.time_tdb_s() != t(1.0) || host.present_tdb_s().0 != t(1.0) {
+        assert!(begun.elapsed() < TIMEOUT, "saut");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    host.send(HostCommand::SubmitNow {
+        kind: kind("modify-body"),
+        payload: payload.clone(),
+    })
+    .unwrap();
+    let mut seen = Vec::new();
+    wait_for(&host, &mut seen, &|n| {
+        matches!(n, HostNotice::EventApplied(_))
+    });
+    assert!(rejected_key(&seen).is_none(), "{seen:?}");
+    assert_eq!(host.present_tdb_s().0, t(1.0), "date figée");
+    assert_eq!(host.time_tdb_s(), t(1.0), "le monde n'avance pas");
+    assert!(host.clock().is_paused());
+    let mut direct = new_world(&fx, 2, default_policy());
+    direct.jump_to(&fx.root, &fx.ds, t(1.0)).unwrap();
+    direct.submit(kind("modify-body"), t(1.0), payload).unwrap();
+    direct.advance_to(t(1.0)).unwrap();
+    assert_eq!(host.state_hash(), direct.state_hash());
+    host.stop().unwrap();
+}
+
 #[test]
 fn a_massive_event_brings_the_clock_back_to_te_within_32_days() {
     // Scène d'E1.1 (14 corps) : l'horloge revient exactement à `t_e` (premier instant lisible = `t_e`).

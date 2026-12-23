@@ -564,9 +564,7 @@ fn ca187_188_creator_bodies_open_every_field_and_keep_their_marks_after_reload()
             .any(|n| matches!(n, HostNotice::GameLoaded(_)))
     });
     let _ = std::fs::remove_file(&path);
-    // Une partie chargée en pause n'a pas d'avance de calcul : sans reprise, la modification suivante resterait au
-    // journal sans être appliquée.
-    run_ahead_then_pause(&product.host);
+    // Partie chargée en pause, sans reprise : la modification suivante s'applique tout de suite.
     let after = panel(&mut product, planet, Lang::En);
     for mark in [TX01, TX20] {
         assert_eq!(

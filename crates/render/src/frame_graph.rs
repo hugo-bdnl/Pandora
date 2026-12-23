@@ -411,6 +411,13 @@ impl FrameGraph {
         }
     }
 
+    /// Aperçu d'orbite du créateur (EF-49), valable jusqu'au prochain appel ; `None` : aucun.
+    pub fn set_preview(&mut self, preview: Option<&crate::preview::PreviewDraw>) {
+        for pass in &mut self.passes {
+            pass.set_preview(preview);
+        }
+    }
+
     /// Réserve l'emplacement de la frame et attend les résultats GPU de l'ancienne frame qui l'occupait (timestamps).
     /// C'est une ATTENTE de synchronisation (exclue de l'actif, § 5.2) : l'appelant l'exécute HORS de la zone « notre
     /// code » (`submit.rs`), puis passe le résultat à `record`.

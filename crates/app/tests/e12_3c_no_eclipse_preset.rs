@@ -57,6 +57,10 @@ fn ca126_no_eclipse_view_preset_or_shortcut_in_the_interface_or_the_catalogs() {
         let catalog = Catalog::new(lang).expect("catalogue");
         for key in pandora_i18n::keys::ALL {
             assert!(!mentions_eclipse(key), "clé « {key} »");
+            // Seule exception : TX-11 de la spec 005, qui dit ce que la simulation ne calcule PAS (deux étoiles).
+            if *key == "ui-creator-tx11" {
+                continue;
+            }
             let text = catalog.tr(key, &[]);
             assert!(!mentions_eclipse(&text), "{lang:?} {key} : {text}");
         }

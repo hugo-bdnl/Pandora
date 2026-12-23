@@ -32,6 +32,7 @@ use crate::driver::{Driver, DriverContext};
 use crate::e21_scene::E21Variant;
 use crate::messages;
 use crate::metrics::{self, FrameRow};
+use crate::preview_bridge::{PreviewSource, preview_draw};
 use crate::{AppConfig, paths, phase_log, product, sky};
 
 /// Zone client imposée aux runs de mesure (1920 x 1080).
@@ -135,6 +136,10 @@ pub trait FrameSource {
     fn on_window_event(&mut self, _window: &Window, _event: &WindowEvent) {}
     /// Positions retardées de la frame pour les ombres (lot 2e d'E1.2) ; `None` : positions géométriques (mesures du lab).
     fn light_time(&self) -> Option<&dyn pandora_render::shadows::LightTimeSource> {
+        None
+    }
+    /// Aperçu d'orbite du créateur (EF-49) à dessiner sur cette image ; `None` : aucun.
+    fn orbit_preview(&self) -> Option<PreviewSource<'_>> {
         None
     }
     fn finish(&mut self, out_dir: Option<&Path>) -> Result<(), String>;
@@ -552,6 +557,11 @@ impl App {
             t_tdb_s: sf.t_tdb_s,
             light_time: running.source.light_time(),
         };
+        let preview = running
+            .source
+            .orbit_preview()
+            .and_then(|source| preview_draw(&source, &sf.bridged.marker_sources));
+        running.renderer.set_orbit_preview(preview.as_ref());
         let capture = sf
             .capture
             .clone()

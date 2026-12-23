@@ -122,6 +122,9 @@ impl PacedWorld for Sim {
     fn clock(&self) -> SimClock {
         self.clock
     }
+    fn event_due(&self) -> bool {
+        false
+    }
     fn set_clock(&mut self, clock: SimClock) {
         self.clock = clock;
     }
