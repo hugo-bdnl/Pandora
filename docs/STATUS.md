@@ -34,7 +34,7 @@ Modèle physique d'E2.1 (`astrophysicist`, branche `docs/e2.1-physique`). Cadrag
 
 ## En attente owner
 
-- Plus tard, PC au repos : campagne officielle ENF-05.
+Rien. Prochaine campagne de performance : banc d'entrée du lot 0 d'E2.1, PC au repos.
 
 ## Suivis
 

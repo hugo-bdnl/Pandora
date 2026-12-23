@@ -45,9 +45,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 1f : M1, m-a et m-b corrigés sans test rouge (défensifs) ; cas « deux contacts internes de deux systèmes » et pas non dépisté dépassant l'anneau sans test.
 - Lot 1f → 3b : notification CA-135 de collision d'une lune et EF-45 (`dissolve-subsystem {system, motif, member}`, motifs `planet-removed`, `last-moon-removed`).
 - Lot 1e : preuve « 0 allocation » de la lecture retardée affaiblie (tampon stable seulement, CA-03 interdit un `GlobalAlloc` maison) ; `solution-architect` à saisir pour `stats_alloc` (MIT, dev) au catalogue D30 et à `workspace_graph`.
-- Lot 1e : CA-96 (0,15 ms) et CA-122 mesurés hors campagne officielle ; à remesurer PC au repos avec ENF-05.
 - Lot 1e → 3b : CA-134 (a) de bout en bout (≤ 1 s réelle via l'hôte, notification visible).
-- Lot 1d : débit monde non mesuré officiellement (0,75 an/s à 1 fil sous charge, ~1,2 estimé au repos) : campagne ENF-05 PC au repos, accord owner.
 - Lot 1d : rejet de pas pendant la coupe de couverture (`step_to`) sans test dédié ; règle `t_c` appliquée, test unitaire forçant `dt_new < 0,25 dt` à écrire dans `pandora-sim`.
 - Lot 1d : `BlockIntegrator` (B0-3) sans champ zonal des planètes telluriques (1,4e-9 m/s² sur la Lune) ; sans effet sur TOL-68 (b).
 - Lot 2b → 2c (astrophysicist) : écrire le seuil TOL-70 (b) en 1/θ☉ au-delà de 9,5 au (D122) et le vérifier sur les ombres d'Uranus, Neptune et Pluton.
