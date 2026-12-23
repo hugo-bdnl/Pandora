@@ -28,8 +28,8 @@ pub use planet::{
     planet_radius_in_domain,
 };
 pub use stability::{
-    Criterion, Stability, StabilityWarning, assess_stability, s3_hill_pair, s4_prograde_fraction,
-    s5_retrograde_fraction, s6_limit_m, s7_limit_m,
+    Criterion, Stability, StabilityWarning, assess_stability, s3_apsides, s3_hill_pair,
+    s4_prograde_fraction, s5_retrograde_fraction, s6_limit_m, s7_limit_m,
 };
 pub use star::{STAR_ROTATION_PERIOD_S, StarDefaults, star_defaults};
 pub use system::{Host, SystemBody, centre_of, is_moon};

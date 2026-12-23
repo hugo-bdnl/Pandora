@@ -25,19 +25,20 @@ fn comp(ice: f64, gas: f64) -> Composition {
 
 /// (m, x_i, x_g, tableau de CRA § 2.1 à 6 décimales, évaluation indépendante)
 #[rustfmt::skip]
-const RADII: [(f64, f64, f64, f64, f64); 12] = [
+const RADII: [(f64, f64, f64, f64, f64); 13] = [
     (1.0,    0.0,  0.0,   1.000000,  1.0),
     (1.0,    0.5,  0.0,   1.207228,  1.207_227_731_617_975_4),
     (1.0,    1.0,  0.0,   1.414455,  1.414_455_463_235_951),
     (0.1,    0.0,  0.0,   0.487367,  0.487_366_666_666_666_8),
-    (0.001,  0.0,  0.0,   0.115421,  0.115_420_842_329_171_17),
+    (0.001,  0.0,  0.0,   0.115_420_84, 0.115_420_842_329_171_17),
     (5.0,    0.25, 0.0,   1.685407,  1.68540678679977),
     (5.0,    0.0,  0.05,  2.971508,  2.971_507_951_054_311),
     (10.0,   0.3,  0.1,   3.911773,  3.911_772_664_207_072_5),
-    (18.5,   0.3,  0.1,   3.723387,  3.723_387_488_052_298),
-    (30.0,   0.2,  0.3,   5.855372,  5.855_372_331_503_349),
-    (95.16,  0.13, 0.737, 9.725590,  9.725_590_077_187_274),
-    (317.83, 0.04, 0.92,  11.502851, 11.502_851_458_913_245),
+    (18.5,   0.3,  0.1,   3.722883,  3.722_882_948_952_374_7),
+    (30.0,   0.2,  0.3,   5.854752,  5.854_752_144_201_314),
+    (95.16,  0.13, 0.737, 9.725029,  9.725_029_042_574_1),
+    (317.83, 0.04, 0.92,  11.502882, 11.502_881_565_150_332),
+    (0.1,    0.0,  0.05,  1.435233,  1.435_233_435_476_452_9),
 ];
 
 #[test]
@@ -45,17 +46,7 @@ fn planet_radius_tol_81() {
     let (mut worst_formula, mut worst_table) = (0.0_f64, 0.0_f64);
     for (m, ice, gas, table, formula) in RADII {
         let got = planet_radius_earths(m, &comp(ice, gas));
-        // Le tableau est à 6 décimales : l'arrondi de 0,115421 (1,4e-6 relatif) dépasse à lui seul TOL-81 ; pour ce seul
-        // cas, l'écart au tableau est compté au-delà d'une demi-unité du dernier chiffre.
-        let table_error = if m < 0.01 {
-            println!(
-                "TOL-81 : {m} M⊕, écart brut au tableau {:e}",
-                rel(got, table)
-            );
-            ((got - table).abs() - 5.0e-7).max(0.0) / table
-        } else {
-            rel(got, table)
-        };
+        let table_error = rel(got, table);
         worst_formula = worst_formula.max(rel(got, formula));
         worst_table = worst_table.max(table_error);
         assert!(
@@ -86,43 +77,69 @@ fn planet_radius_tol_81() {
 }
 
 #[test]
-fn planet_radius_is_continuous_at_17_and_20_and_at_zero_gas() {
+fn planet_radius_is_continuous_in_mass_tol_81() {
     let mut worst = 0.0_f64;
+    let mut at = |m: f64, c: Composition| {
+        let below = planet_radius_earths(m * (1.0 - 1.0e-14), &c);
+        let above = planet_radius_earths(m * (1.0 + 1.0e-14), &c);
+        worst = worst.max(rel(above, below));
+    };
     for (ice, gas) in [(0.0, 0.05), (0.3, 0.1), (0.2, 0.7), (0.0, 1.0)] {
-        for m in [17.0, 20.0] {
-            let c = comp(ice, gas);
-            let below = planet_radius_earths(m * (1.0 - 1.0e-14), &c);
-            let above = planet_radius_earths(m * (1.0 + 1.0e-14), &c);
-            worst = worst.max(rel(above, below));
+        // 1 (enveloppe), 17 et 20 M⊕ (mélange), puis les colonnes de [F07].
+        for m in [
+            1.0, 17.0, 20.0, 28.0, 46.0, 77.0, 129.0, 215.0, 318.0, 464.0, 774.0, 1292.0, 2154.0,
+            3594.0,
+        ] {
+            at(m, comp(ice, gas));
         }
     }
-    // x_g -> 0 : continu jusqu'à 17 M⊕ (branche N) et aux masses des colonnes de la table. Entre deux colonnes, la loi
-    // de CRA § 2.1 n'est PAS continue (voir `zero_gas_jump_between_the_columns`).
-    for m in [0.5, 1.0, 5.0, 17.0, 28.0, 46.0, 318.0] {
-        for ice in [0.0, 0.4] {
-            let solid = planet_radius_earths(m, &comp(ice, 0.0));
-            let trace = planet_radius_earths(m, &comp(ice, 1.0e-24));
-            worst = worst.max(rel(trace, solid));
-        }
-    }
-    println!("TOL-81 continuité : pire {worst:e} (<= {TOL_81_FORMULA:e})");
+    println!("TOL-81 continuité en masse : pire {worst:e} (<= {TOL_81_FORMULA:e})");
     assert!(worst <= TOL_81_FORMULA);
 }
 
-/// Constat consigné : entre les colonnes de la branche G, `x_g -> 0` interpole `r_c(m_j)` en `ln m` au lieu de `r_c(m)`.
+/// CRA § 2.1 étape 4 : quand `x_g -> 0` la loi rend le rayon sans gaz, sur les colonnes et entre elles.
 #[test]
-fn zero_gas_jump_between_the_columns() {
+fn planet_radius_is_continuous_at_zero_gas_from_half_to_4000_earths_tol_81() {
     let mut worst = 0.0_f64;
-    for k in 0..2990 {
-        let m = 17.0 + 0.1 * f64::from(k);
-        let solid = planet_radius_earths(m, &comp(0.0, 0.0));
-        let trace = planet_radius_earths(m, &comp(0.0, 1.0e-24));
-        worst = worst.max(rel(trace, solid));
+    let masses = (0..=4000).map(|k| 0.5 + 0.999_875 * f64::from(k));
+    for m in masses.chain([17.0, 18.5, 20.0, 28.0, 36.0, 316.0, 318.0, 3594.0]) {
+        for ice in [0.0, 0.5, 1.0] {
+            let solid = planet_radius_earths(m, &comp(ice, 0.0));
+            let trace = planet_radius_earths(m, &comp(ice * (1.0 - 1.0e-24), 1.0e-24));
+            worst = worst.max(rel(trace, solid));
+        }
     }
-    println!(
-        "saut à x_g -> 0 entre les colonnes, 17 à 316 M⊕ : {worst:e} (erreur publiée du rayon : 1,5e-1)"
-    );
-    assert!(worst > 1.0e-4 && worst < 1.1e-3);
+    println!("TOL-81 continuité à x_g -> 0 : pire {worst:e} (<= {TOL_81_FORMULA:e})");
+    assert!(worst <= TOL_81_FORMULA);
+}
+
+#[test]
+fn a_small_gas_planet_shrinks_with_its_mass() {
+    // CRA § 2.1 : sous 1 M⊕, enveloppe en `m^(1/3)`.
+    let got = planet_radius_earths(0.1, &comp(0.0, 0.05));
+    assert!(rel(got, 1.435_233_435_476_452_9) <= TOL_81_FORMULA, "{got}");
+    let mut last = 0.0;
+    for m in [0.001, 0.01, 0.1, 0.5, 0.999, 1.0] {
+        let r = planet_radius_earths(m, &comp(0.0, 0.1));
+        assert!(r > last, "{m} M⊕ : {r}");
+        last = r;
+    }
+}
+
+/// Les rayons de la scène du banc d'entrée d'E2.1 (`app::e21_scene`), au bit près : la mesure du lot 0 en dépend.
+#[test]
+fn the_radii_of_the_measured_scene_do_not_move() {
+    for (m, ice, gas, r) in [
+        (1.0, 0.0, 0.0, 1.0),
+        (1.0, 0.5, 0.0, 1.207_227_731_617_975_4),
+        (17.0, 0.3, 0.1, 3.962_777_171_575_899_3),
+    ] {
+        assert_eq!(
+            planet_radius_earths(m, &comp(ice, gas)),
+            r,
+            "({m}, {ice}, {gas})"
+        );
+    }
 }
 
 #[test]
@@ -138,7 +155,8 @@ fn planet_domain_marks_the_radius_extrapolated_ca_170() {
         (1.0, 0.0, 1.0e-4),
         (16.9, 0.0, 0.2),
         (3594.0, 0.0, 0.98),
-        (17.0, 0.0, 0.5),
+        (20.0, 0.0, 0.5),
+        (19.0, 0.0, 0.2),
     ] {
         assert_eq!(mark(m, ice, gas), ValueMark::Law, "({m}, {ice}, {gas})");
     }
@@ -150,6 +168,8 @@ fn planet_domain_marks_the_radius_extrapolated_ca_170() {
         (5.0, 0.0, 9.0e-5),
         (3600.0, 0.0, 0.99),
         (317.0, 0.0, 0.5),
+        (17.0, 0.0, 0.5),
+        (19.9, 0.0, 1.0),
     ] {
         assert_eq!(
             mark(m, ice, gas),

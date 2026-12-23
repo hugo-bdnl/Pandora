@@ -281,3 +281,5 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - **Exposition près d'une étoile (lot 2 d'E2.1)** : entre 2^16 et 2^18 cd/m², le plafond de mesure d'E1.2 reste actif ; une planète qui s'approche de son étoile paraît plus claire (vert 111 à 179 sur 255), puis revient à 111. À lisser, sans changer l'image d'E1.2.
 - **Lumière, 5 étoiles ou plus (lot 2 d'E2.1)** : les sources au-delà de 3 secondaires sont fondues en une direction moyenne (ADR-0031 point 5), ce qui surestime leur lumière (~15 % pour deux étoiles égales à 60°).
 - **Fil de rendu (lot 6 d'E2.1)** : correction de flux des étoiles créées de moins de 32 px, ~22 µs par étoile, pour 0,15 ms de marge ; à contrôler à la campagne finale.
+- **Stabilité (lot 1b d'E2.1)** : une planète rétrograde est jugée par les limites S-6 et S-7, publiées pour des orbites progrades ; ni CRA § 6 ni le code ne la marquent « non évaluée » (`astrophysicist`, à trancher avant le lot 3).
+- Test `u4_file_host::save_game_then_load_restores_the_world_and_the_view` : un échec sous charge le 2026-12-23, non reproduit (5/5 seul, 233/233 `pandora-app`), message perdu ; à surveiller.

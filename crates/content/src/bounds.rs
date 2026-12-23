@@ -36,6 +36,9 @@ pub const POSITION_MAX_M: f64 = 1.0e15;
 pub const VELOCITY_MAX_OVER_C: f64 = 0.1;
 /// Inclinaison maximale de l'axe : 180° (CRA § 5, spec 005 CA-174).
 pub const OBLIQUITY_MAX_RAD: f64 = std::f64::consts::PI;
+/// Période de rotation minimale, s (CRA § 5, convention technique) : sous elle l'orientation perd son sens, puis `Ẇ d`
+/// déborde et `W0` n'est plus un nombre. Pas de maximum.
+pub const ROTATION_PERIOD_MIN_S: f64 = 1.0;
 /// Tour complet : borne haute de l'ascension droite du pôle et de `W₀` (domaine d'un angle, CRA § 5).
 pub const FULL_TURN_RAD: f64 = std::f64::consts::TAU;
 /// Déclinaison du pôle : ±90° (CRA § 5).

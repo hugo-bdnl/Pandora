@@ -8,12 +8,15 @@ use pandora_sim::kepler::wrap_two_pi;
 use pandora_sim::{IauPole, SimError};
 
 use super::placement::{Centre, PlaneBasis, orbit_from_state};
+use crate::bounds::ROTATION_PERIOD_MIN_S;
 
 /// Sous cette valeur de `√(k_x² + k_y²)`, le pôle est à la verticale : `α0 = 0` (CRA § 5 étape 3).
 const POLE_VERTICAL_LIMIT: f64 = 1.0e-12;
-/// Sous cette valeur de `sin i`, le nœud d'une orbite OSCULATRICE n'est que de l'arrondi : l'origine du plan est reprise.
-/// Convention du code (CRA § 5 ne le dit pas) ; ne concerne pas la saisie, où `Ω` est pris tel quel.
+/// Sous cette valeur de `sin i`, le nœud d'une orbite OSCULATRICE n'est que de l'arrondi : l'origine du plan est reprise
+/// (CRA § 5 étape 5, secours seulement ; ne concerne pas la saisie, où `Ω` est pris tel quel).
 const FLAT_ORBIT_SIN_LIMIT: f64 = 1.0e-12;
+/// Sous cette norme de `k - (k.h) h`, l'axe actuel est sur la normale et n'a pas d'azimut (CRA § 5 étape 5).
+const AXIS_ON_NORMAL_LIMIT: f64 = 1.0e-12;
 
 /// Repère de l'orbite saisie, en ICRF : normale `h` et direction `n` du nœud ascendant.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,14 +46,23 @@ pub struct PoleRadec {
 
 /// Pôle `k = cos ε ĥ + sin ε (ĥ × n̂)` (CRA § 5 étapes 2 et 3 ; la direction de l'inclinaison est une convention).
 pub fn pole_from_obliquity(basis: &OrbitBasis, obliquity_rad: f64) -> PoleRadec {
+    pole_towards(basis.normal, across(basis), obliquity_rad)
+}
+
+/// `ĥ × n̂`.
+fn across(basis: &OrbitBasis) -> [f64; 3] {
     let (h, n) = (basis.normal, basis.node);
-    let across = [
+    [
         h[1] * n[2] - h[2] * n[1],
         h[2] * n[0] - h[0] * n[2],
         h[0] * n[1] - h[1] * n[0],
-    ];
+    ]
+}
+
+/// `cos ε ĥ + sin ε û` en ascension droite et déclinaison (`û` unitaire et perpendiculaire à `ĥ`).
+fn pole_towards(h: [f64; 3], u: [f64; 3], obliquity_rad: f64) -> PoleRadec {
     let (s, c) = (sin(obliquity_rad), cos(obliquity_rad));
-    let k: [f64; 3] = std::array::from_fn(|i| c * h[i] + s * across[i]);
+    let k: [f64; 3] = std::array::from_fn(|i| c * h[i] + s * u[i]);
     let horizontal = (k[0] * k[0] + k[1] * k[1]).sqrt();
     PoleRadec {
         alpha0_rad: if horizontal < POLE_VERTICAL_LIMIT {
@@ -77,7 +89,7 @@ pub fn prime_meridian_at_creation(period_s: f64, t_e_tdb_s: f64) -> f64 {
 /// `W0'` après un changement de période à `t_m`, sans saut d'image (CRA § 5 étape 5).
 ///
 /// # Errors
-/// Celles d'`IauPole::uniform_rotation` (période non strictement positive, `W0` non fini).
+/// Nouvelle période sous [`ROTATION_PERIOD_MIN_S`] ou non finie ; celles d'`IauPole::uniform_rotation` pour l'ancienne.
 pub fn prime_meridian_after_period_change(
     w0_rad: f64,
     old_period_s: f64,
@@ -88,21 +100,23 @@ pub fn prime_meridian_after_period_change(
     let w_deg = old
         .prime_meridian_deg(t_m_tdb_s)
         .ok_or_else(|| SimError::Invalid("orientation : méridien absent".into()))?;
-    if !(new_period_s.is_finite() && new_period_s > 0.0) {
+    if !(new_period_s.is_finite() && new_period_s >= ROTATION_PERIOD_MIN_S) {
         return Err(SimError::Invalid(
-            "orientation : période de rotation non strictement positive".into(),
+            "orientation : période de rotation sous la borne".into(),
         ));
     }
     Ok(meridian_at_j2000(w_deg, new_period_s, t_m_tdb_s))
 }
 
-/// Pôle après un changement d'inclinaison (CRA § 5 étape 5) : orbite osculatrice autour du même centre, ou plan de
-/// référence si le centre a disparu (`None`) ou si l'orbite n'est plus liée. `W0` ne change pas.
+/// Pôle après un changement d'inclinaison (CRA § 5 étape 5). La normale est celle de l'orbite osculatrice autour du même
+/// centre (du plan de référence si le centre a disparu, `None`, ou si l'orbite n'est plus liée) ; l'axe garde l'azimut de
+/// l'axe actuel `current` autour d'elle. Axe actuel sur la normale : `ĥ × n̂`. `W0` ne change pas.
 pub fn pole_after_obliquity_change(
     plane: &PlaneBasis,
     centre: Option<&Centre>,
     gm_body_m3_per_s2: f64,
     state: &StateVector,
+    current: PoleRadec,
     obliquity_rad: f64,
 ) -> PoleRadec {
     let osculating = centre.and_then(|c| {
@@ -117,7 +131,22 @@ pub fn pole_after_obliquity_change(
         Some(el) => orbit_basis(plane, el.inclination_rad, 0.0),
         None => orbit_basis(plane, 0.0, 0.0),
     };
-    pole_from_obliquity(&basis, obliquity_rad)
+    let h = basis.normal;
+    let cos_delta = cos(current.delta0_rad);
+    let k = [
+        cos_delta * cos(current.alpha0_rad),
+        cos_delta * sin(current.alpha0_rad),
+        sin(current.delta0_rad),
+    ];
+    let along = k[0] * h[0] + k[1] * h[1] + k[2] * h[2];
+    let off: [f64; 3] = std::array::from_fn(|i| k[i] - along * h[i]);
+    let length = (off[0] * off[0] + off[1] * off[1] + off[2] * off[2]).sqrt();
+    let u = if length < AXIS_ON_NORMAL_LIMIT {
+        across(&basis)
+    } else {
+        std::array::from_fn(|i| off[i] / length)
+    };
+    pole_towards(h, u, obliquity_rad)
 }
 
 /// Période de rotation sous laquelle l'équateur dépasse la vitesse orbitale : `2π √(R³/GM)`, s.

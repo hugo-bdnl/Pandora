@@ -58,10 +58,16 @@ fn solid_radius(core_earths: f64, ice_of_solid: f64) -> f64 {
     }
 }
 
-/// Branche N ([LF14] éq. 3), R⊕.
+/// Branche N ([LF14] éq. 3), R⊕. Sous 1 M⊕, hors du domaine publié : enveloppe à densité constante, `m^(1/3)`
+/// (convention, CRA § 2.1) ; prolonger `m^(-0,21)` ferait grossir la planète quand sa masse baisse.
 fn envelope_radius(m: f64, ice_of_solid: f64, gas: f64) -> f64 {
+    let mass_factor = if m < 1.0 {
+        det_math::cbrt(m)
+    } else {
+        det_math::pow(m, -0.21)
+    };
     solid_radius((1.0 - gas) * m, ice_of_solid)
-        + 2.06 * det_math::pow(m, -0.21) * det_math::pow(gas / 0.05, 0.59)
+        + 2.06 * mass_factor * det_math::pow(gas / 0.05, 0.59)
 }
 
 /// Une colonne de la Table 4, interpolée au noyau `(1 - x_g) m_j`, R⊕.
@@ -94,20 +100,24 @@ fn column_radius(column: usize, ice_of_solid: f64, gas: f64) -> f64 {
     bare.1
 }
 
-/// Branche G, R⊕ : linéaire en `ln m` entre les deux colonnes voisines, à `x_g` constant.
+/// Branche G, R⊕ : linéaire en `ln m` entre les deux colonnes voisines, à `x_g` constant, plus le terme de l'étape 4 de
+/// CRA § 2.1, nul sur une colonne, qui rend le rayon sans gaz quand `x_g -> 0`.
 fn table_radius(m: f64, ice_of_solid: f64, gas: f64) -> f64 {
     let last = COLUMN_EARTHS.len() - 1;
     if m >= COLUMN_EARTHS[last] {
         return column_radius(last, ice_of_solid, gas);
     }
     let j = COLUMN_EARTHS.iter().rposition(|c| *c <= m).unwrap_or(0);
+    let (below, above) = (COLUMN_EARTHS[j], COLUMN_EARTHS[j + 1]);
+    let w = det_math::ln(m / below) / det_math::ln(above / below);
     let (low, high) = (
         column_radius(j, ice_of_solid, gas),
         column_radius(j + 1, ice_of_solid, gas),
     );
-    low + (high - low)
-        * (det_math::ln(m / COLUMN_EARTHS[j])
-            / det_math::ln(COLUMN_EARTHS[j + 1] / COLUMN_EARTHS[j]))
+    let curvature = solid_radius(m, ice_of_solid)
+        - (1.0 - w) * solid_radius(below, ice_of_solid)
+        - w * solid_radius(above, ice_of_solid);
+    low + (high - low) * w + (1.0 - gas) * curvature
 }
 
 /// Rayon d'une planète de `mass_earths` M⊕, en R⊕ (CRA § 2.1). Fini et positif pour une masse finie > 0.
@@ -140,7 +150,7 @@ pub fn planet_radius_in_domain(mass_earths: f64, composition: &Composition) -> b
     let at_most = |x: f64, bound: f64| x <= bound * (1.0 + BOUND_SLACK);
     if gas <= 0.0 {
         at_least(m, 0.01) && at_most(m, 100.0)
-    } else if m < N_BRANCH_MAX_EARTHS {
+    } else if m < G_BRANCH_MIN_EARTHS * (1.0 - BOUND_SLACK) {
         at_least(m, 1.0) && at_least(gas, 1.0e-4) && at_most(gas, 0.20)
     } else {
         at_most(m, 3594.0) && at_most((1.0 - gas) * m, 100.0)

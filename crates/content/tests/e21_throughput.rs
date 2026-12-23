@@ -113,7 +113,12 @@ fn the_three_measured_scenes_within_a_factor_of_two_ca_194() {
 fn the_reference_and_tight_scenes_raise_no_stability_warning() {
     for system in [scene(false, false), scene(true, false), scene(false, true)] {
         let got = assess_stability(&system);
-        assert_eq!(got, Stability::default(), "{got:?}");
+        // L'étoile B (identifiant 2) forme avec A et le Soleil un système triple : non évaluée (CRA § 6).
+        let expected = Stability {
+            warnings: Vec::new(),
+            not_evaluated: vec![id(2)],
+        };
+        assert_eq!(got, expected, "{got:?}");
     }
 }
 

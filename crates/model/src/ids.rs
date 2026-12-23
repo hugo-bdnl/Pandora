@@ -84,7 +84,7 @@ pub mod keys {
     pub const ICE_FRACTION: &str = "ice_fraction";
     /// Fraction de gaz H/He en masse (`Unit::Dimensionless`) ; le reste après glace et gaz est de la roche.
     pub const GAS_FRACTION: &str = "gas_fraction";
-    /// Période de rotation sidérale (`Unit::S`), toujours > 0 ; rotation rétrograde : inclinaison > π/2.
+    /// Période de rotation sidérale (`Unit::S`), au moins 1 s (`content::bounds::ROTATION_PERIOD_MIN_S`) ; rotation rétrograde : inclinaison > π/2.
     pub const ROTATION_PERIOD: &str = "rotation_period";
     /// Inclinaison de l'axe à la création sur le plan de l'orbite ou, sans orbite, de référence (`Unit::Rad`). Le magasin
     /// ne garde ni le centre ni le plan : `modify-body` les porte dans sa charge utile quand l'inclinaison change (CRA § 5

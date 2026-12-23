@@ -3,9 +3,10 @@
 mod e21_support;
 
 use e21_support::*;
+use pandora_content::bounds::ROTATION_PERIOD_MIN_S;
 use pandora_content::creator::{
-    Centre, CentreKind, OrbitElements, PlaneBasis, ReferencePlane, default_plane, orbit_basis,
-    orbit_from_state, pole_after_obliquity_change, pole_from_obliquity,
+    Centre, CentreKind, OrbitElements, PlaneBasis, PoleRadec, ReferencePlane, default_plane,
+    orbit_basis, orbit_from_state, pole_after_obliquity_change, pole_from_obliquity,
     prime_meridian_after_period_change, prime_meridian_at_creation, reference_basis,
     state_from_orbit,
 };
@@ -303,48 +304,138 @@ fn prime_meridian_advance_and_period_change_tol_84_cd_ca_172() {
     assert!(worst_c <= TOL_84_CD_DEG && worst_d <= TOL_84_CD_DEG);
 }
 
+/// Angle entre deux axes, degrés.
+fn axis_angle_deg(a: PoleRadec, b: PoleRadec) -> f64 {
+    let k = |p: PoleRadec| {
+        [
+            cos(p.delta0_rad) * cos(p.alpha0_rad),
+            cos(p.delta0_rad) * sin(p.alpha0_rad),
+            sin(p.delta0_rad),
+        ]
+    };
+    let (a, b) = (k(a), k(b));
+    let cross = [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ];
+    atan2(norm(cross), a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / DEG
+}
+
+const OBLIQUITY_CENTRE: Centre = Centre {
+    position_m: [1.0e9, 2.0e9, 0.0],
+    velocity_m_per_s: [10.0, 0.0, 0.0],
+    gm_m3_per_s2: MSUN,
+};
+
 #[test]
-fn obliquity_change_uses_the_osculating_orbit_or_the_plane() {
+fn obliquity_change_keeps_the_azimuth_of_the_axis_tol_84_e() {
     let plane = reference_basis(ReferencePlane::EclipticJ2000, None).1;
-    let centre = Centre {
-        position_m: [1.0e9, 2.0e9, 0.0],
-        velocity_m_per_s: [10.0, 0.0, 0.0],
-        gm_m3_per_s2: MSUN,
+    let mut worst = 0.0_f64;
+    // Orbite plane puis inclinée ; l'axe est posé avec un nœud quelconque, sans rapport avec celui relu.
+    for (i, node) in [(0.0, 0.0), (10.0, 50.0), (175.0, 200.0)] {
+        for axis_node in [0.0, 173.0, 301.0] {
+            let el = OrbitElements {
+                ascending_node_rad: node * DEG,
+                ..orbit(AU, 0.2, i, 40.0)
+            };
+            let state =
+                state_from_orbit(&OBLIQUITY_CENTRE, MEARTH, &plane, &el, 0.0).expect("état");
+            let normal = orbit_basis(&plane, i * DEG, node * DEG).normal;
+            // Axe actuel à 23° de la normale, d'azimut donné par un autre nœud.
+            let flat = orbit_basis(&plane, 0.0, axis_node * DEG);
+            let old = pole_after_obliquity_change(
+                &plane,
+                Some(&OBLIQUITY_CENTRE),
+                MEARTH,
+                &state,
+                pole_from_obliquity(&flat, 90.0 * DEG),
+                23.0 * DEG,
+            );
+            for new_obliquity in [24.0, 23.0, 5.0, 160.0] {
+                let new = pole_after_obliquity_change(
+                    &plane,
+                    Some(&OBLIQUITY_CENTRE),
+                    MEARTH,
+                    &state,
+                    old,
+                    new_obliquity * DEG,
+                );
+                let delta: f64 = new_obliquity - 23.0;
+                worst = worst.max((axis_angle_deg(old, new) - delta.abs()).abs());
+                let upright = PoleRadec {
+                    alpha0_rad: atan2(normal[1], normal[0]),
+                    delta0_rad: atan2(
+                        normal[2],
+                        (normal[0] * normal[0] + normal[1] * normal[1]).sqrt(),
+                    ),
+                };
+                worst = worst.max((axis_angle_deg(upright, new) - new_obliquity).abs());
+            }
+        }
+    }
+    println!("TOL-84 (e) : pire {worst:e}° (<= {TOL_84_B_DEG:e}°)");
+    assert!(worst <= TOL_84_B_DEG);
+}
+
+/// Secours : axe sur la normale, sans azimut à garder.
+#[test]
+fn obliquity_change_from_an_upright_axis_uses_the_osculating_node_or_the_plane_origin() {
+    let plane = reference_basis(ReferencePlane::EclipticJ2000, None).1;
+    let centre = Some(&OBLIQUITY_CENTRE);
+    let change = |centre: Option<&Centre>, state: &StateVector, current: PoleRadec| {
+        pole_after_obliquity_change(&plane, centre, MEARTH, state, current, 30.0 * DEG)
     };
-    let same = |a: pandora_content::creator::PoleRadec, b: pandora_content::creator::PoleRadec| {
-        angle(a.alpha0_rad - b.alpha0_rad) <= 1.0e-12
-            && (a.delta0_rad - b.delta0_rad).abs() <= 1.0e-12
-    };
-    let el = orbit(AU, 0.2, 10.0, 40.0);
+    let same = |a: PoleRadec, b: PoleRadec| axis_angle_deg(a, b) <= 1.0e-9;
     let el = OrbitElements {
         ascending_node_rad: 50.0 * DEG,
-        ..el
+        ..orbit(AU, 0.2, 10.0, 40.0)
     };
-    let state = state_from_orbit(&centre, MEARTH, &plane, &el, 0.0).expect("état");
-    let expected = pole_from_obliquity(&orbit_basis(&plane, 10.0 * DEG, 50.0 * DEG), 30.0 * DEG);
+    let state = state_from_orbit(&OBLIQUITY_CENTRE, MEARTH, &plane, &el, 0.0).expect("état");
+    let inclined = orbit_basis(&plane, 10.0 * DEG, 50.0 * DEG);
+    let upright = pole_from_obliquity(&inclined, 0.0);
     assert!(same(
-        pole_after_obliquity_change(&plane, Some(&centre), MEARTH, &state, 30.0 * DEG),
-        expected
+        change(centre, &state, upright),
+        pole_from_obliquity(&inclined, 30.0 * DEG)
     ));
-    // Orbite dans le plan : Ω n'a pas de sens, l'origine du plan est reprise (et non un azimut dû à l'arrondi).
-    let flat =
-        state_from_orbit(&centre, MEARTH, &plane, &orbit(AU, 0.0, 0.0, 77.0), 0.0).expect("état");
-    let flat_pole = pole_from_obliquity(&orbit_basis(&plane, 0.0, 0.0), 30.0 * DEG);
+    // Orbite dans le plan : le nœud n'est que de l'arrondi, l'origine du plan est reprise.
+    let flat_state = state_from_orbit(
+        &OBLIQUITY_CENTRE,
+        MEARTH,
+        &plane,
+        &orbit(AU, 0.0, 0.0, 77.0),
+        0.0,
+    )
+    .expect("état");
+    let flat = orbit_basis(&plane, 0.0, 0.0);
+    let on_plane = pole_from_obliquity(&flat, 30.0 * DEG);
     assert!(same(
-        pole_after_obliquity_change(&plane, Some(&centre), MEARTH, &flat, 30.0 * DEG),
-        flat_pole
+        change(centre, &flat_state, pole_from_obliquity(&flat, 0.0)),
+        on_plane
     ));
     // Centre disparu ou orbite non liée : plan de référence.
     assert!(same(
-        pole_after_obliquity_change(&plane, None, MEARTH, &state, 30.0 * DEG),
-        flat_pole
+        change(None, &state, pole_from_obliquity(&flat, 0.0)),
+        on_plane
     ));
     let gone = StateVector {
         velocity_m_per_s: [1.0e6, 0.0, 0.0],
         ..state
     };
     assert!(same(
-        pole_after_obliquity_change(&plane, Some(&centre), MEARTH, &gone, 30.0 * DEG),
-        flat_pole
+        change(centre, &gone, pole_from_obliquity(&flat, 0.0)),
+        on_plane
     ));
+}
+
+#[test]
+fn a_rotation_period_under_one_second_is_refused() {
+    assert_eq!(ROTATION_PERIOD_MIN_S, 1.0);
+    assert!(prime_meridian_after_period_change(0.0, 3600.0, 1.0, 1.0e9).is_ok());
+    for bad in [0.999, 0.0, f64::MIN_POSITIVE, f64::NAN, f64::INFINITY] {
+        assert!(
+            prime_meridian_after_period_change(0.0, 3600.0, bad, 1.0e9).is_err(),
+            "{bad}"
+        );
+    }
 }

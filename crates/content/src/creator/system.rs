@@ -17,16 +17,28 @@ pub(super) const COMPANION_MIN_FRACTION: f64 = 0.1;
 /// Au-delà, le compagnon joue le rôle de l'étoile et l'hôte celui de la planète (S-4, S-5).
 pub(super) const COMPANION_MAX_FRACTION: f64 = 0.9;
 
-/// Centre d'une orbite.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Centre d'une orbite. Une paire n'a pas d'ordre : `Pair(a, b) == Pair(b, a)` (CRA § 6).
+#[derive(Debug, Clone, Copy)]
 pub enum Host {
     Body(ObjectId),
     /// Barycentre de deux corps.
     Pair(ObjectId, ObjectId),
 }
 
+impl PartialEq for Host {
+    fn eq(&self, other: &Self) -> bool {
+        match (*self, *other) {
+            (Self::Body(a), Self::Body(b)) => a == b,
+            (Self::Pair(a, b), Self::Pair(c, d)) => (a, b) == (c, d) || (a, b) == (d, c),
+            _ => false,
+        }
+    }
+}
+
+impl Eq for Host {}
+
 /// Un corps massif tel que les avertissements le lisent. La liste est le bloc massif à `t_e`, astre saisi compris ;
-/// identifiants distincts, ordre libre.
+/// identifiants distincts, le primaire de la région (le Soleil, ou l'étoile d'un système isolé) en tête.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SystemBody {
     pub id: ObjectId,
@@ -91,7 +103,7 @@ fn normalise(system: &[SystemBody], host: Host) -> Option<Host> {
             Some(if fraction < COMPANION_MIN_FRACTION {
                 Host::Body(heavy.id)
             } else {
-                host
+                Host::Pair(a.min(b), a.max(b))
             })
         }
     }
@@ -202,10 +214,12 @@ pub(super) fn hosts(system: &[SystemBody]) -> Vec<Option<Host>> {
     hosts
 }
 
-/// Le corps `id` est-il une lune : il tourne autour d'un corps qui tourne lui-même autour d'un corps bien plus lourd ?
+/// Le corps `id` est-il une lune : il tourne autour d'un corps plus lourd que lui, qui est lui-même une « planète » (moins
+/// de 0,1 de la masse commune) d'un autre corps ou d'une paire ?
 pub fn is_moon(system: &[SystemBody], id: ObjectId) -> bool {
     let hosts = hosts(system);
     let index = |id: ObjectId| system.iter().position(|b| b.id == id);
+    let gm = |id: ObjectId| index(id).map(|i| system[i].gm_m3_per_s2);
     let Some(j) = index(id) else {
         return false;
     };
@@ -215,14 +229,12 @@ pub fn is_moon(system: &[SystemBody], id: ObjectId) -> bool {
     let Some(p) = index(planet) else {
         return false;
     };
-    let Some(Host::Body(star)) = hosts[p] else {
-        return false;
+    let gm_planet = system[p].gm_m3_per_s2;
+    let centre_gm = match hosts[p] {
+        Some(Host::Body(star)) => gm(star),
+        Some(Host::Pair(a, b)) => gm(a).zip(gm(b)).map(|(a, b)| a + b),
+        None => None,
     };
-    let Some(s) = index(star) else {
-        return false;
-    };
-    let fraction = |light: usize, heavy: usize| {
-        system[light].gm_m3_per_s2 / (system[light].gm_m3_per_s2 + system[heavy].gm_m3_per_s2)
-    };
-    fraction(j, p) < COMPANION_MIN_FRACTION && fraction(s, p) > COMPANION_MAX_FRACTION
+    system[j].gm_m3_per_s2 < gm_planet
+        && centre_gm.is_some_and(|c| gm_planet / (c + gm_planet) < COMPANION_MIN_FRACTION)
 }
