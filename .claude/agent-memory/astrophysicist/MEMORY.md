@@ -44,3 +44,4 @@
 - [E1.2 4d captures](project_e12_4d_captures.md) — 2026-12-22 T_aer 0.12 (Danjon 2.5-3), Tholen 1987 confirms 1988-01-07 (-1/+2 min), framing traps a/d/e
 - [E2.1 creation model](project_e21_creation_model.md) — 2026-12-23 creation-astres.md, TOL-81..88, NSSDC 254 K solved, 1e15 m tight orbit, d_min isolated, blackbody V error
 - [E2.1 creator code review](project_e21_creator_code_review.md) — 2026-12-23 S-3 false alerts (Petrovich guard), inner star silent, apsis rule, sub-Earth gas, axis azimuth
+- [E2.1 retrograde stability](project_e21_retrograde_stability.md) — 2026-12-23 S-3..S-7 inclined/retrograde rules, Quarles 2020/21, Georgakarakos 2024, cases F-I

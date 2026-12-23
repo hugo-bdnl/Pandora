@@ -1,6 +1,6 @@
 # Création d'étoiles et de planètes (E2.1)
 
-_Version : 2026-12-23, révisée le même jour à la revue du lot 1b-1 (§ 2.1 continuité, masse < 1 M⊕ et domaine ; § 5 période et inclinaison ; § 6 centre d'une orbite, S-3, S-6, S-7, « non évaluée »). Propriétaire : `astrophysicist`. Tolérances : `TOL-81` à `TOL-88` ([tolerances.md](tolerances.md#création-dastres-e21)).
+_Version : 2026-12-23, révisée le même jour à la revue du lot 1b-1 (§ 2.1 continuité, masse < 1 M⊕ et domaine ; § 5 période et inclinaison ; § 6 centre d'une orbite, S-3, S-6, S-7, « non évaluée »), puis pour les orbites rétrogrades et inclinées (§ 6, cas F à I). Propriétaire : `astrophysicist`. Tolérances : `TOL-81` à `TOL-88` ([tolerances.md](tolerances.md#création-dastres-e21)).
 Exigences EF-47 à EF-55, ENF-28 ; décisions D147 à D158 ; ADR-0030, 0031, 0032. Sources consultées le 2026-12-23 sauf mention contraire._
 
 Hors de ce modèle, par décision (livrables suivants) : évolution stellaire, vent, rupture par marée, supernova (E2.2) ; marées à long
@@ -24,6 +24,12 @@ Pandora, sans loi publiée derrière.
 | [BG06] | Barnes, Greenberg 2006, ApJ 647:L163, doi:10.1086/507521 | arXiv:astro-ph/0607210, éq. 2, attribuée à Gladman 1993 |
 | [RF20] | Rosario-Franco et al. 2020, AJ 159:260, doi:10.3847/1538-3881/ab89a7 | arXiv:2005.06521, § 3.1.1, Table 1 |
 | [D06] | Domingos, Winter, Yokoyama 2006, MNRAS 373:1227, doi:10.1111/j.1365-2966.2006.11104.x | **Article non lu** (accès refusé). Ses deux formules sont recopiées par Cuntz et al. 2013, PASA 30:e033, doi:10.1017/pas.2013.011 (arXiv:1304.1157, éq. 4 et 5), lu ; les coefficients progrades sont aussi dans [RF20] Table 1 |
+| [Q20] | Quarles, Li, Kostov, Haghighipour 2020, AJ 159:80, doi:10.3847/1538-3881/ab64fa | arXiv:1912.11019, § 2 et 3, Tables 1 à 4. Sa Table 4 recopie [HW99] avec `0,650 e²` ; [HW99] éq. 1 écrit `0,150`, valeur gardée |
+| [Q21] | Quarles, Eggl, Rosario-Franco, Li 2021, AJ 162:58, doi:10.3847/1538-3881/ac042a | arXiv:2105.00034, § 3.2, éq. 9 |
+| [G24] | Georgakarakos, Eggl, Ali-Dib, Dobbs-Dixon 2024, AJ 168:224, doi:10.3847/1538-3881/ad7a78 | arXiv:2404.13746v2, § 2 à 4, éq. 10 à 12 |
+| [GR17] | Grishin, Perets, Zenati, Michaely 2017, MNRAS 466:276, doi:10.1093/mnras/stw3096 | arXiv:1609.05912v2, éq. 3, 6, 7, 16, Table 1 |
+| [BP24] | Bhaskar, Perets 2024, ApJ 973:108, doi:10.3847/1538-4357/ad62f9 | arXiv:2404.07264v1, § 1, 4, 5, 10 |
+| [MG12] | Morais, Giuppone 2012, MNRAS 424:52, doi:10.1111/j.1365-2966.2012.21151.x | arXiv:1204.4718v2, résumé, § 4, conclusions |
 | [G93] | Gladman 1993, Icarus 106:247, doi:10.1006/icar.1993.1169 | **Article non lu**. Utilisé par [BG06] éq. 2 |
 | [PM13] | Pecaut, Mamajek 2013, ApJS 208:9, doi:10.1088/0067-0049/208/1/9 | Table en ligne, version 2022.04.16, colonnes Teff et BCv (https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt) |
 | [HZN] | Manuel JPL Horizons, https://ssd.jpl.nasa.gov/horizons/manual.html | « fixed obliquity of 84381.448 arcsec at the J2000.0 standard epoch » |
@@ -267,10 +273,41 @@ Texte : « orbite probablement instable », avec le critère. L'absence d'averti
 | S-1 | Contact | `a(1 − e) ≤ R_centre + R_créé` | exact à deux corps |
 | S-2 | Roche | `a(1 − e) ≤ 2,456 R_S (μ_P/μ_S)^{1/3}`, règle R-1 d'[impacts.md](impacts.md#règle-sans-état-lot-p6-question-a2-2026-11-11--confirmé-avec-modification) (`μ_S ≤ 0,1 μ_P`) | satellite fluide |
 | S-3 | Deux planètes du même centre | `p/a ≤ crit` **et** `r_ap ≤ Y` (ci-dessous) | deux planètes, coplanaires, hors résonance ; `Y` : `μ` de 10⁻⁴ à 10⁻², inclinaison mutuelle ≤ 40° |
-| S-4 | Lune prograde (`i < 90°` sur l'orbite de la planète) | `a > 0,4031 (1 − 1,1230 e_p − 0,1862 e_s) R_H` ([RF20] Table 1) | simulations sur 10⁵ ans |
-| S-5 | Lune rétrograde | `a > 0,9309 (1 − 1,0764 e_p − 0,9812 e_s + 0,9446 e_p e_s) R_H` ([D06] via Cuntz et al. 2013) | rapport de masses 10⁻³ |
-| S-6 | Planète autour d'une étoile d'une paire | `a > a_b (0,464 − 0,380 μ − 0,631 e + 0,586 μe + 0,150 e² − 0,198 μe²)` ([HW99] éq. 1) | `0,1 ≤ μ ≤ 0,9`, `e ≤ 0,8`, planète circulaire et prograde ; 4 %, au pire 11 % |
-| S-7 | Planète autour des deux étoiles | `a < a_b (1,60 + 5,10 e − 2,22 e² + 4,12 μ − 4,27 eμ − 5,09 μ² + 4,61 e²μ²)` ([HW99] éq. 3) | `0,1 ≤ μ ≤ 0,9`, `e ≤ 0,7`, planète circulaire et prograde ; 3 %, au pire 6 % |
+| S-4 | Lune prograde | `a > 0,4031 (1 − 1,1230 e_p − 0,1862 e_s) R_H` ([RF20] Table 1) | coplanaire, `e_p`, `e_s` ≤ 0,5 ; 10⁵ ans |
+| S-5 | Lune rétrograde | `a > max(f_haut, f_bas) R_H` ; `f_haut = 0,9309 (1 − 1,0764 e_p − 0,9812 e_s + 0,9446 e_p e_s)` ([D06] via Cuntz et al. 2013), `f_bas = 0,6684 (1 − 1,236 e_p)` ([Q21] éq. 9) | coplanaire, `e_p ≤ 0,8` ; [Q21] : lune circulaire, rapport de masses 10⁻³ |
+| S-6 | Planète autour d'une étoile d'une paire | `a > a_b (0,464 − 0,380 μ − 0,631 e + 0,586 μe + 0,150 e² − 0,198 μe²)` ([HW99] éq. 1) | `0,1 ≤ μ ≤ 0,9`, `e ≤ 0,8`, planète circulaire et prograde ; 4 %, au pire 11 % ; hors prograde : ci-dessous |
+| S-7 | Planète autour des deux étoiles | `a < a_b (1,60 + 5,10 e − 2,22 e² + 4,12 μ − 4,27 eμ − 5,09 μ² + 4,61 e²μ²)` ([HW99] éq. 3) | `0,1 ≤ μ ≤ 0,9`, `e ≤ 0,7`, planète circulaire et prograde ; 3 %, au pire 6 % ; hors prograde : ci-dessous |
+
+**Inclinaison mutuelle `i`** : angle entre les moments cinétiques des deux orbites comparées (S-3 : les deux planètes ; S-4, S-5 : lune et planète ; S-6, S-7 : planète et paire). Trois zones :
+
+| Zone | Limites | Pourquoi |
+|---|---|---|
+| Prograde | `cos i > √(3/5)`, soit `i < 39,2°` | Seuil de Kozai-Lidov ([GR17] § 3.1) ; [P15] et [Q20] trouvent la limite coplanaire inchangée jusqu'à 40° |
+| Kozai | entre les deux | L'excentricité monte jusqu'à `√(1 − 5/3 cos² i)` ([GR17] éq. 6) : une orbite serrée peut finir au contact, ou survivre |
+| Rétrograde | `cos i ≤ −√(3/4)`, soit `i ≥ 150°` | Kozai-Lidov s'arrête à 140,8°, mais la limite reste abaissée jusque vers 150° ([GR17] § 2, [BP24] § 10) |
+
+| # | Prograde | Kozai | Rétrograde |
+|---|---|---|---|
+| S-1, S-2 | formule à deux corps : aucune dépendance en `i` | idem | idem |
+| S-3 | tableau | **non évaluée**, critère atteint ou non | critère atteint : **non évaluée** ; sinon rien |
+| S-4, S-5 | S-4 du tableau | `a > f_bas R_H` : S-4 si `i < 90°`, S-5 sinon ; en deçà : **non évaluée** | S-5 du tableau ; sinon `a(1 + e_s) > f_bas R_H` : **non évaluée** ; sinon rien |
+| S-6 | tableau | `a > L_r` : S-6 ; en deçà : **non évaluée** | `a > 1,5 L_r` : S-6 ; sinon `a(1 + e_p) > L_r` : **non évaluée** ; sinon rien |
+| S-7 | tableau | `a < 0,9 L_i` : S-7 ; `a < 1,1 L_e` : **non évaluée** ; sinon rien | comme Kozai |
+
+- **S-3** : [P15] n'est fiable que jusqu'à 40° et n'a simulé que `i ≤ 80°`. Les paires rétrogrades sont plus stables que les progrades ([BP24] : 1 M_J face à une particule, limite à 1,1 en rapport de demi-grands axes
+  contre 1,3) : la limite prograde, non atteinte, suffit donc à ne rien dire ; atteinte, elle ne prouve rien. Aucune formule publiée et lue ne couvre deux planètes massives rétrogrades.
+- **S-5** : [Q21] montre que [D06], une seule phase de départ, est la limite **haute** (au-delà, tout s'échappe) et `f_bas` la limite **basse** (en deçà, les 20 phases survivent). Entre les deux, l'issue dépend de la phase.
+  `f_haut` décroît trop vite avec `e_s` (à `e_s` = 0,8 et 0,25 `R_H`, 8 phases sur 8 survivent alors que `f_haut` = 0,20) : d'où le `max`.
+- **S-6 rétrograde**, `L_r = a_b (0,617 − 0,457 μ − 0,787 e + 0,586 μe + 0,163 e² − 0,128 μe²)` ([Q20] Table 4, 180° ; `0,01 ≤ μ ≤ 0,99`, `e ≤ 0,8`, planète circulaire ; toutes les phases survivent 5 × 10⁵ ans).
+  Au-delà, une partie des phases survit encore : le facteur **1,5 est une convention**, contrôlée par intégration et cohérente avec [MG12] (paire circulaire, `μ` > 0,15 : instable à partir de 0,6 `a_b`, contre 1,5 × 0,3885 = 0,583 à `μ` = 0,5).
+- **Kozai, S-4 à S-6** : la limite rétrograde est la plus grande de toutes les inclinaisons ([GR17] éq. 3 croissante, éq. 7 ne fait que la réduire ; [Q20] Table 4) : la dépasser suffit pour avertir. En deçà, [GR17] donne une limite en `i`,
+  mais ne compte pas la chute sur la planète, et sa Table 1 et son éq. 16 ne s'accordent pas sur un facteur `3^{1/3}` : non reprise.
+- **S-7 hors prograde** ([G24] éq. 10 à 12, `e_p ≤ 0,8`, `e ≤ 0,9`, `0,01 ≤ μ ≤ 0,5`, 10⁶ périodes de la planète) : `L = a_b 10^{B·X}`, avec `ℓ = log₁₀ μ`, `i` en radians, `e` de la paire, `p = e_p` de la planète. En deçà de `L_i` aucune phase ne survit, au-delà de `L_e` toutes.
+  - `L_i` : `0,20729 − 0,32875 ℓ + 0,10339 i + 0,58433 e + 0,36623 p − 0,25569 ℓ² − 0,06425 i² − 0,38387 e² + 1,01951 p² + 0,26910 ℓe + 0,38912 ℓp − 0,19863 ie − 0,25361 ℓe² − 0,30333 ℓp² + 0,09080 i²e − 0,05955 ℓ³`
+  - `L_e` : `0,23612 − 0,29377 ℓ + 0,22710 i + 1,06753 e + 0,62109 p − 0,21512 ℓ² − 0,06648 i² − 1,52936 e² − 0,4748 p² − 0,31329 ie − 0,00869 ip + 0,11846 i²e − 0,03932 ℓ³ − 0,00933 i³ + 0,87506 e³ + 1,25895 p³`
+  - Marge de 10 % : la majorité des écarts de l'ajustement est dans ± 10 % ([G24] § 3). L'excentricité de la planète est dans la formule : pas de règle des apsides ici. En prograde coplanaire circulaire cet ajustement est trop bas (2,02 `a_b`
+    contre 2,39 pour [HW99] ; à 1,9 `a_b` tout s'échappe) : [HW99] reste la règle sous 39,2°.
+- Conséquence connue : les lunes d'Uranus tournent à ~98° de son orbite. Modifier Uranus, ou lui créer une lune équatoriale, donne « non évaluée ». L'aplatissement peut y bloquer Kozai-Lidov, mais aucun critère retenu ici ne le juge.
 
 **Autour de quoi tourne un corps** (**convention**, lue à `t_e` ; aucune source ne la fixe). « Compagnon » : corps dont la masse vaut au moins 0,1 de la somme avec son hôte.
 
@@ -306,15 +343,20 @@ ne rend pas S-6 et S-7 muets : elle donne une orbite très allongée, prise par 
 
 | Cas | Raison |
 |---|---|
-| Excentricité de la paire hors du domaine de S-6 ou S-7 ; règle des apsides | Hors de [HW99] |
+| Excentricité de la paire hors du domaine de S-6 ou S-7 ; règle des apsides | Hors de [HW99] ou de [Q20] |
+| Inclinaison mutuelle dans la zone de Kozai sans dépassement de la limite rétrograde ; S-3 : aussi un critère atteint en rétrograde | Aucune limite publiée applicable |
+| Bande entre limite basse et limite haute (S-5, S-6 rétrogrades ; S-7 hors prograde) | L'issue dépend de la phase de départ |
+| `e_p > 0,8` : planète d'une lune non prograde ([Q21]), planète autour d'une paire hors prograde ([G24]) | Hors domaine |
 | Compagnon dont l'hôte est une paire, a un autre compagnon, ou tourne lui-même autour d'un autre corps | Système triple : aucun critère retenu ici |
 | Corps autour d'une paire qui a un troisième compagnon, ou qui tourne elle-même autour d'un autre corps | Idem |
 | Corps lié à rien, sauf la racine ; y compris un corps **non modifié** délié par la modification d'un corps plus lourd | Pas d'orbite à juger |
 
+Pour S-3, les deux planètes sont symétriques : « non évaluée » porte sur celles qui sont créées ou modifiées, sur les deux si seul leur centre l'est.
+
 Deux corps seuls, même de masses proches : rien à juger au-delà de S-1 et S-2.
 
 **Ce qu'aucun critère ne garantit** : trois planètes ou plus peuvent être instables alors que chaque paire passe S-3 ; S-3 interdit les
-rencontres proches, pas l'éjection de la planète extérieure ; inclinaisons mutuelles fortes, résonances et durées au-delà des simulations publiées
+rencontres proches, pas l'éjection de la planète extérieure ; résonances et durées au-delà des simulations publiées
 ne sont pas couvertes. **Fausses alertes** connues : corps co-orbitaux (troyens) et orbites croisées protégées par une résonance (type Neptune–Pluton).
 
 **Jeu de cas** (`TOL-87`). Étoile de 1 M☉ sauf mention, coplanaire. Colonne « Intégré » : `pandora-sim` (build `56056d4`), Newton pur, durée indiquée.
@@ -346,6 +388,36 @@ ne sont pas couvertes. **Fausses alertes** connues : corps co-orbitaux (troyens)
 | D4 | Même paire ; planète à 2,5 au | 3,603 au | S-7 | éjectée en 40 ans |
 | E1 | 1 M⊕ circulaire à 1 au, non modifiée ; étoile de 1 M☉ posée à 0,2 au, circulaire, à 180° de la planète | non liée à la paire | S-7 | éjectée en 9 ans |
 | E2 | Même cas, étoile à 90° | autour de la paire : a = 4,165 au, `a(1 − e)` = 0,35 < 0,4775 au | non évaluée | éjectée en 31 ans |
+
+**Orbites rétrogrades et inclinées** (`TOL-87`, ajoutées le 2026-12-23). `i` : inclinaison de l'orbite jugée sur l'autre. « Avant » : verdict sans la règle d'inclinaison. « Intégré » : 8 phases de départ, trois corps newtoniens, Dormand-Prince 5(4)
+(`tools/physics-lab/e21_retrograde_stability.py`), à l'échelle d'une paire à 1 au pour G et H.
+
+| Cas | Configuration | Seuils | Attendu | Avant | Intégré |
+|---|---|---|---|---|---|
+| F1 | Lune à 0,75 `R_H`, 180° | 0,6684 et 0,9309 | non évaluée | rien | 6/8 survivent 100 ans |
+| F2 | Lune à 0,25 `R_H`, `e_s` = 0,8, 180° | 0,6684 et 0,2002 | rien | S-5 | 8/8, 100 ans |
+| F3 | Lune à 0,3 `R_H`, 60° | 0,6684 | non évaluée | rien | 8/8, 100 ans, e jusqu'à 0,75 |
+| F4 | Lune à 0,2 `R_H`, 90° | 0,6684 | non évaluée | rien | 0/8 : contact en 9 à 11 ans |
+| F5 | Lune à 0,72 `R_H`, 60° | 0,6684 | S-4 | S-4 | 0/8, 2 ans |
+| F6 | Lune à 0,72 `R_H`, 120° | 0,6684 | S-5 | rien | 0/8, 2 ans |
+| G1 | 1 + 1 M☉ à 20 au, circulaire ; planète à 6,6 au, 180° | 7,770 et 11,655 au | rien | S-6 | 8/8, 1 000 périodes de la paire |
+| G2 | Même paire ; 9 au, 180° | idem | non évaluée | S-6 | 8/8 à 0,45 `a_b`, mais 6/8 à 0,42 et 4/8 à 0,50 ; 3 000 périodes |
+| G3 | Même paire ; 13 au, 180° | idem | S-6 | S-6 | 0/8 |
+| G4 | Même paire ; 2 au, 90° | 7,770 au | non évaluée | rien | 0/8 : contact |
+| G5 | Même paire ; 8,4 au, 90° | 7,770 au | S-6 | S-6 | 0/8 |
+| G6 | 1 + 1 M☉ à 20 au, e = 0,5 ; 2,8 au, 180° | 3,325 et 4,9875 au | rien | S-6 | 8/8, 1 000 périodes |
+| H1 | 1 + 1 M☉ à 1 au, circulaire ; planète à 1,45 au, 180° | 0,9 × 0,94492 et 1,1 × 1,18623 au | rien | S-7 | 8/8, 10 000 périodes de la paire |
+| H2 | Même paire ; 1,2 au, 180° | idem | non évaluée | S-7 | 6/8, 1 400 périodes |
+| H3 | 1 + 1 M☉ à 1 au, e = 0,5 ; 1,7 au, 180° | 0,9 × 1,93307 et 1,1 × 2,67570 au | S-7 | S-7 | 0/8 |
+| H4 | Même paire ; 3 au, 180° | idem | rien | S-7 | 8/8, 10 000 périodes de la paire |
+| H5 | Paire circulaire ; 2,3 au, 90° | 0,9 × 1,94349 et 1,1 × 2,90179 au | non évaluée | S-7 | 8/8, 1 400 périodes |
+| H6 | Paire circulaire ; 1,5 au, 90° | idem | S-7 | S-7 | 0/8 |
+| I1 | Jupiter à 5,2 et 5,8 au, 180° (A3 retourné) | S-3 atteint | non évaluée | S-3 | 8/8, 5 000 ans, a stable à 1 % |
+| I2 | Jupiter à 5,2 et 10,4 au, 90° | S-3 non atteint | non évaluée | rien | 8/8, 5 000 ans, trop court pour juger |
+| I3 | Jupiter à 5,2 et 10,4 au, 180° | S-3 non atteint | rien | rien | non intégré (plus écarté que 5,2 et 6,5 au, 8/8) |
+
+Limites publiées reproduites : S-5, 8/8 à 0,65 `R_H`, 6/8 à 0,75, 2/8 à 0,92, 0/8 à 1,0. Coefficient 1,5 de S-6 : à 1,2 `L_r`, 2 à 4 phases sur 8 survivent ; à 1,55 `L_r`, 0/8 pour `μ` = 0,1, 0,3 et 0,5 (e = 0,7), 1/8 et 4/8 pour `μ` = 0,9 (e = 0,4 et 0).
+Étoile posée à l'intérieur de l'orbite de la Terre, plans inclinés de 60° à 180° (4 distances, 8 phases) : aucun verdict « rien » sur une orbite perdue ; « S-7 » faux dans 4 cas sur 128 en 300 ans. Fausse alerte résiduelle connue : planète à 145°, `μ` = 0,1, 1,08 `L_r` (8/8 survivent 700 ans).
 
 A7, A8, E1, E2 : trois corps, DOP853 (Python, 2026-12-23), tolérance 10⁻⁹ ; A7 et A8 avec les éléments de 1980 (Jupiter e = 0,0479, Mars e = 0,0934).
 Planètes des séries C et D : 3 M⊕. Lunes de la série B : 1,23 × 10⁻⁴ M⊕. Le cas le plus proche d'un seuil (A4) en est à 4 % en rapport de demi-grands axes : la classification d'un cas plus proche n'est pas garantie.
@@ -463,7 +535,9 @@ dans un système isolé).
 
 | Élément | Ce qui manque | Conséquence |
 |---|---|---|
-| Domingos et al. 2006 | L'article ; formules lues dans deux articles qui les citent | S-5 seulement |
+| Domingos et al. 2006 | L'article ; formules lues dans deux articles qui les citent ; son domaine en `e_p` et `e_s` | S-5 seulement, borné par [Q21] |
+| Rétrograde et forte inclinaison | Hamilton et Burns 1991, Innanen 1980, Hong et van Putten 2021, Veras et Armitage 2004 : non lus, connus par [GR17], [G24] et [BP24] ; aucune valeur n'en est tirée | Aucun seuil ne repose sur eux |
+| Deux planètes massives rétrogrades ou très inclinées | Aucune formule trouvée | S-3 « non évaluée » |
 | Gladman 1993 | L'article ; formule lue dans [BG06] | S-3 ; contrôlée par les cas A |
 | Borne basse de [M24] | L'article n'en donne pas | Relation non utilisée |
 | Rayon d'une planète mixte roche, glace et gaz | Aucune loi publiée à trois composants trouvée ; assemblage contrôlé sur 10 corps | ± 15 % |
