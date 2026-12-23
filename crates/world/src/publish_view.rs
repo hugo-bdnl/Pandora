@@ -32,9 +32,10 @@ use rayon::prelude::*;
 
 use crate::error::WorldError;
 use crate::frame_state::{FrameState, ObjectSample};
-use crate::orientation::{OrientationTable, orientation_at};
+use crate::orientation::{OrientationTable, created_pole, orientation_at};
 use crate::region::{PositionReader, RegionPropagator, RegionReadView, invalid};
 use crate::snapshots::SnapshotStats;
+use crate::view_states::ViewStates;
 
 /// Nombre d'objets à partir duquel la lecture est répartie sur le pool rayon global (en deçà, le réveil des fils coûte
 /// plus que le calcul).
@@ -119,8 +120,8 @@ struct Entry {
     /// `(rang de la région, indice local)` ; `None` : objet absent de l'index.
     located: Option<(usize, usize)>,
     class: Class,
-    /// Éléments de rotation du corps dessiné (lot 3g, D136), par son numéro Horizons. `None` : objet créé par un événement ou
-    /// sans élément : orientation `IDENTITY` (`orientation-corps.md` § 7). Partagé avec le monde (`Arc`).
+    /// Éléments de rotation du corps dessiné : par son numéro Horizons (lot 3g, D136), ou tirés des grandeurs d'un astre de
+    /// `create-body` (E2.1). `None` : sans élément : orientation `IDENTITY` (`orientation-corps.md` § 7).
     pole: Option<Arc<IauPole>>,
     /// Modèle d'émission du corps dessiné, tiré de ses grandeurs (ADR-0031 point 2) ; `None` : il n'émet pas.
     emission: Option<EmissionModel>,
@@ -239,8 +240,12 @@ impl ReadPlan {
                         }
                     }
                 };
-                // Seul un corps dessiné du jeu de données a des éléments de rotation : jamais un objet créé (§ 7).
+                // Corps dessiné : éléments de rotation du jeu de données (jamais pour un objet créé, § 7), ou pôle et méridien
+                // du magasin d'un astre de `create-body` (CRA § 5).
                 let pole = match &class {
+                    Class::Body(_) if object.horizons_id.is_none() => {
+                        created_pole(object).map(Arc::new)
+                    }
                     Class::Body(_) if !creations(object.id) => object
                         .horizons_id
                         .as_deref()
@@ -541,6 +546,8 @@ pub struct PublishView {
     creations: BTreeMap<ObjectId, Option<f64>>,
     stats: SnapshotStats,
     plan: Arc<ReadPlan>,
+    /// Systèmes de lunes vivants `(planète, lunes)` à la prise (TX-10).
+    systems: Vec<(ObjectId, Vec<ObjectId>)>,
 }
 
 const fn assert_send_sync<T: Send + Sync>() {}
@@ -557,6 +564,7 @@ pub(crate) struct ViewParts {
     pub(crate) creations: BTreeMap<ObjectId, Option<f64>>,
     pub(crate) stats: SnapshotStats,
     pub(crate) plan: Arc<ReadPlan>,
+    pub(crate) systems: Vec<(ObjectId, Vec<ObjectId>)>,
 }
 
 impl PublishView {
@@ -577,7 +585,26 @@ impl PublishView {
             creations: parts.creations,
             stats: parts.stats,
             plan: parts.plan,
+            systems: parts.systems,
         }
+    }
+
+    /// Lecture des états à `t_tdb_s` pour l'aperçu et l'évaluation du créateur : le `states` d'un `EventContext`.
+    pub fn states_at(&self, t_tdb_s: f64) -> ViewStates<'_> {
+        ViewStates {
+            view: self,
+            t_tdb_s,
+        }
+    }
+
+    /// Modèle de pôle du corps dessiné.
+    pub(crate) fn pole_of(&self, id: ObjectId) -> Option<&IauPole> {
+        let k = self.plan.entries.binary_search_by_key(&id, |e| e.id).ok()?;
+        self.plan.entries[k].pole.as_deref()
+    }
+
+    pub(crate) fn live_systems(&self) -> &[(ObjectId, Vec<ObjectId>)] {
+        &self.systems
     }
 
     pub(crate) fn with_reading<T>(&self, f: impl FnOnce(&Reading<'_, ViewRead>) -> T) -> T {

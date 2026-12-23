@@ -220,6 +220,12 @@ pub trait RegionPropagator: Send {
             .collect()
     }
     fn apply(&mut self, change: &Change, local: Option<usize>) -> Result<(), WorldError>;
+    /// Indice dans l'état massif (celui de [`MassiveApplied::bodies_after`]) du corps d'indice local `local`. `None` :
+    /// pas un corps massif de l'état (masse-test, membre d'un sous-système) ou région sans état massif.
+    fn massive_index(&self, local: usize) -> Option<usize> {
+        let _ = local;
+        None
+    }
     /// Majorant du nombre de corps massifs de la région, état courant comme état après toute dissolution de sous-système :
     /// corps massifs et membres de sous-systèmes (audit 2026-12-08 (1), M1). Sert au plafond `MAX_MASSIVE_BODIES` posé
     /// avant tout snapshot. Par défaut : 0 (régions sans corps massif dynamique).

@@ -80,3 +80,14 @@ La décision est inchangée ; le code fait foi sur ces points (le texte ci-dessu
 - **Sérialisation** : `rule` est omise quand elle vaut `None` (`skip_serializing_if`), d'où des provenances
   sérialisées identiques pour une valeur saisie.
 - **Reste ouvert** (`docs/SUIVIS.md`) : après une fusion, `rule.inputs` désigne la valeur fusionnée elle-même.
+
+## Amendement 1 (2026-12-23) : la chaîne de modifications ne s'allonge pas
+Quand la valeur remplacée est déjà `Modified`, la nouvelle provenance porte l'événement en cours, sa `rule`, et l'original **premier** (celui
+que rend `Provenance::origin()`). Les étapes intermédiaires restent au journal ; le panneau n'affiche que la première valeur.
+- **Motif** : chaque modification ajoutait un niveau JSON, et `serde_json` refusait de relire la partie après 30 à 40 modifications du même
+  corps (défaut présent depuis E1.2). La limite de lecture n'est pas relevée : un fichier hostile ferait déborder la pile.
+- **Code** : une seule fonction construit un `Modified`, `Provenance::modified`. Une chaîne imbriquée déjà enregistrée se lit comme avant et
+  s'aplatit à la modification suivante. Hachage d'état, format de sauvegarde et versions inchangés.
+- **Limite** : une partie d'E1.2 déjà au-delà de la limite reste illisible.
+- **Preuves** : `review_a_…` dans `world/tests/e21_create_review.rs` (400 modifications, 60 fusions, partie relue, hachage égal) ;
+  `a_new_modification_keeps_the_first_original_and_flattens_a_nested_chain` dans `model/tests/store_and_provenance.rs`.

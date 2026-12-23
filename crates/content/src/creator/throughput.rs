@@ -41,7 +41,8 @@ const SLOWDOWN_YEARS_PER_S: f64 = 1.0;
 /// Ce que l'estimation lit.
 #[derive(Debug, Clone, Copy)]
 pub struct ThroughputInput<'a> {
-    /// Bloc massif à `t_e`, astre saisi compris (lunes repliées exclues ; lunes d'un système dissous comprises, marquées
+    /// Bloc massif à `t_e`, astre saisi compris (lunes repliées et lunes d'un système qui reste intégré à part exclues ;
+    /// lunes d'un système dissous comprises, marquées
     /// `changed`).
     pub system: &'a [SystemBody],
     /// Corps massifs en plus de ceux du système livré.

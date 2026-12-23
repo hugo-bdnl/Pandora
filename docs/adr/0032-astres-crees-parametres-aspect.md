@@ -120,3 +120,13 @@ Aspect :
 Précise le point 2. Une valeur déverrouillée porte `Speculative`, motif « hors modèle », seulement si une loi la prédit : rayon d'un astre,
 température d'une étoile. L'albédo, la période de rotation et l'inclinaison, qu'aucune loi ne prédit, portent `Created` avec l'événement et
 s'affichent « choisi par vous ». Tout le reste du point 2 est inchangé : valeur par défaut, recalcul, reverrouillage.
+
+## Amendement 2 (2026-12-23, livraison du lot 1b-2)
+Précise les points 1, 2 et 7, sans changer la décision.
+- **GM** : provenance `Created`, comme pour `spawn-body`. La masse saisie n'est pas au magasin, un `Derived` n'aurait aucune entrée consultable.
+- **`modify-body` reste en version 1** : il gagne trois champs facultatifs, `lock`, `orbit` et `tilt`, omis quand ils sont vides. Les parties
+  d'E1.2 se lisent et se rejouent sans migration ; E1.2 refuse une partie qui les emploie.
+- **Astre créé** : reconnu par l'absence de `horizons_id` et la présence de `rotation_period`. Une étoile ou une planète posée par `spawn-body`
+  garde les seuls paramètres d'EF-16 : elle n'a ni composition ni rotation enregistrées, et les inventer changerait la partie.
+- **Dissolution d'un système de lunes** : annoncée avant validation par le critère même du monde (`first_break`), y compris quand la saisie
+  modifie la planète ou une lune.

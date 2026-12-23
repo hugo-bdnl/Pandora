@@ -29,17 +29,35 @@
 //!   L'événement est de classe `Massif` : coupe exacte à `t_e`, nouvel état massif, masses-tests reconstruites.
 //! - Un objet statique est refusé (`NotATestMass`).
 //!
+//! # Astres du créateur (E2.1, `create-body` ; champs facultatifs, la version du schéma reste 1)
+//! Sur un astre créé (`creator::is_creator_body`), et lui seul : `properties` admet aussi `effective_temperature`,
+//! `bond_albedo`, `rotation_period`, `obliquity`, `ice_fraction` et `gas_fraction` (les saisir déverrouille la valeur
+//! liée), `lock` reverrouille, `orbit` pose l'orbite par ses éléments à `t_e`, `tilt` porte centre et plan quand
+//! l'inclinaison change (`orbit` en tient lieu) :
+//!
+//! ```json
+//! { "object": 4294967296, "lock": ["radius"],
+//!   "properties": [ { "key": "obliquity", "value_si": 0.4, "unit": "Rad" } ],
+//!   "tilt": { "center": { "body": 1 }, "plane": "ecliptic_j2000" } }
+//! ```
+//!
+//! Une charge utile sans ces champs a la forme et l'effet d'E1.2.
+//!
 //! `apply` est pur (ADR-0005) : il ne lit que la charge utile et le contexte.
 
 use std::collections::BTreeSet;
-use std::sync::Arc;
 
 use super::mass_laws::{self, RadiusLaw};
+use super::modify_creator::creator_changes;
 use crate::bounds;
+use crate::creator::{
+    CentreRef, OrbitInput, PLANET_LINKED_KEYS, ReferencePlane, STAR_LINKED_KEYS, TiltFrame,
+    check_elements, is_creator_body,
+};
 use pandora_events::{Change, EventContext, EventError, EventKind, EventOutcome, EventType};
 use pandora_model::{
-    DynamicsRole, ModelError, ObjectId, Original, PropertyKey, Provenance, Quantity, StateVector,
-    Unit, keys,
+    Composition, DynamicsRole, ModelError, ObjectId, Original, PropertyKey, Provenance, Quantity,
+    StateVector, Unit, keys,
 };
 use pandora_sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2;
 use serde::{Deserialize, Serialize};
@@ -71,13 +89,45 @@ pub struct Payload {
     /// Loi de rayon après un changement de masse (EF-17, lot P5c) ; absente : défaut de la cible.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radius_law: Option<RadiusLaw>,
+    /// Valeurs liées reverrouillées (astre créé).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lock: Vec<String>,
+    /// Orbite par ses éléments à `t_e` (astre créé).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub orbit: Option<OrbitInput>,
+    /// Centre et plan de l'inclinaison (astre créé).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tilt: Option<TiltFrame>,
+}
+
+impl Payload {
+    /// La charge utile porte-t-elle autre chose que les paramètres d'EF-16 et l'état ?
+    fn asks_for_the_creator(&self) -> bool {
+        !self.lock.is_empty()
+            || self.orbit.is_some()
+            || self.tilt.is_some()
+            || self
+                .properties
+                .iter()
+                .any(|q| ![keys::MASS, keys::RADIUS, keys::GM].contains(&q.key.as_str()))
+    }
+}
+
+/// Sur un corps réel (ou créé par `spawn-body`), les seuls paramètres d'EF-16.
+fn check_creator_fields(p: &Payload, creator: bool) -> Result<(), EventError> {
+    if !creator && p.asks_for_the_creator() {
+        return Err(EventError::InvalidPayload(
+            "grandeur hors liste : réservée aux astres créés".to_owned(),
+        ));
+    }
+    Ok(())
 }
 
 /// Lit et contrôle la forme de la charge utile (sans lire le monde).
 pub(crate) fn parse(payload: &serde_json::Value) -> Result<Payload, EventError> {
     let p: Payload = serde_json::from_value(payload.clone())
         .map_err(|e| EventError::InvalidPayload(e.to_string()))?;
-    if p.state.is_none() && p.properties.is_empty() {
+    if p.state.is_none() && p.properties.is_empty() && p.lock.is_empty() && p.orbit.is_none() {
         return Err(EventError::InvalidPayload(
             "ni état ni grandeur à modifier".to_owned(),
         ));
@@ -88,7 +138,7 @@ pub(crate) fn parse(payload: &serde_json::Value) -> Result<Payload, EventError> 
     }
     let mut seen = BTreeSet::new();
     for prop in &p.properties {
-        bounds::check_property(&prop.key, prop.value_si, prop.unit)?;
+        bounds::check_creator_property(&prop.key, prop.value_si, prop.unit)?;
         if !seen.insert(prop.key.as_str()) {
             return Err(EventError::InvalidPayload(format!(
                 "grandeur {} en double",
@@ -101,7 +151,71 @@ pub(crate) fn parse(payload: &serde_json::Value) -> Result<Payload, EventError> 
             "radius_law sans changement de masse (mass ou gm)".to_owned(),
         ));
     }
+    check_creator_form(&p)?;
     Ok(p)
+}
+
+/// Ce que les champs d'E2.1 permettent de juger sans le monde : refusé à la saisie, comme par `create-body`. Aucune
+/// charge utile d'E1.2 (sans `lock`, `orbit`, `tilt` ni fraction) n'est concernée.
+fn check_creator_form(p: &Payload) -> Result<(), EventError> {
+    let invalid = |reason: String| Err(EventError::InvalidPayload(reason));
+    if p.radius_law.is_some() && p.asks_for_the_creator() {
+        return invalid("radius_law : sans objet pour un astre créé".to_owned());
+    }
+    for key in &p.lock {
+        let k = key.as_str();
+        if !PLANET_LINKED_KEYS.contains(&k) && !STAR_LINKED_KEYS.contains(&k) {
+            return invalid(format!("grandeur hors liste : {key}"));
+        }
+        if p.properties.iter().any(|q| q.key == *key) {
+            return invalid(format!("grandeur {key} à la fois saisie et reverrouillée"));
+        }
+    }
+    let fraction = |key: &str| p.properties.iter().find(|q| q.key == key);
+    if let (Some(ice), Some(gas)) = (fraction(keys::ICE_FRACTION), fraction(keys::GAS_FRACTION))
+        && Composition::new(ice.value_si, gas.value_si).is_none()
+    {
+        return Err(EventError::Model(ModelError::OutOfRange {
+            key: PropertyKey::new(keys::GAS_FRACTION),
+            value_si: gas.value_si,
+        }));
+    }
+    if let Some(orbit) = &p.orbit {
+        if p.state.is_some() {
+            return invalid("state ou orbit, pas les deux".to_owned());
+        }
+        check_elements(&orbit.elements)?;
+        check_centre_form(orbit.center, orbit.plane, p.object)?;
+    }
+    match p.tilt {
+        Some(TiltFrame {
+            center: Some(center),
+            plane,
+        }) => check_centre_form(center, plane, p.object),
+        Some(TiltFrame {
+            center: None,
+            plane: ReferencePlane::CenterEquator,
+        }) => invalid("plan center_equator : sans centre".to_owned()),
+        _ => Ok(()),
+    }
+}
+
+/// Un corps n'est pas son propre centre, une paire a deux corps distincts et pas d'équateur.
+fn check_centre_form(
+    centre: CentreRef,
+    plane: ReferencePlane,
+    body: u64,
+) -> Result<(), EventError> {
+    let reason = match centre {
+        CentreRef::Body(a) if a == body => "un corps n'est pas son propre centre",
+        CentreRef::Pair(a, b) if a == b => "une paire a deux corps distincts",
+        CentreRef::Pair(a, b) if a == body || b == body => "un corps n'est pas son propre centre",
+        CentreRef::Pair(..) if plane == ReferencePlane::CenterEquator => {
+            "plan center_equator : ce centre n'a pas de pôle"
+        }
+        _ => return Ok(()),
+    };
+    Err(EventError::InvalidPayload(reason.to_owned()))
 }
 
 /// `mass` et `gm` désignent la même grandeur d'un corps massif.
@@ -194,8 +308,12 @@ impl EventType for ModifyBody {
         ctx: &EventContext<'_>,
     ) -> Result<(), EventError> {
         let p = parse(payload)?;
+        if let Some(object) = ctx.objects.get(ObjectId(p.object)) {
+            check_creator_fields(&p, is_creator_body(object))?;
+        }
         if dynamic_role(ctx, ObjectId(p.object)).is_ok_and(|role| role == DynamicsRole::Massive) {
-            for prop in &p.properties {
+            // Le plancher de 1 kg ne vise que la masse et le GM ; les autres grandeurs sont bornées par `parse`.
+            for prop in p.properties.iter().filter(|q| is_mass_key(&q.key)) {
                 bounds::check_property_for(true, &prop.key, prop.value_si, prop.unit)?;
             }
         }
@@ -214,6 +332,13 @@ impl EventType for ModifyBody {
             .objects
             .get(id)
             .ok_or(EventError::Model(ModelError::UnknownObject(id)))?;
+        check_creator_fields(&p, is_creator_body(object))?;
+        if is_creator_body(object) {
+            return Ok(EventOutcome {
+                changes: creator_changes(&p, object, ctx)?,
+                report: None,
+            });
+        }
         let mut changes = Vec::new();
         if let Some(state) = p.state {
             changes.push(Change::SetState { id, state });
@@ -253,11 +378,7 @@ impl EventType for ModifyBody {
                     if previous.unit != unit {
                         return Err(EventError::Model(ModelError::UnitMismatch(key)));
                     }
-                    Provenance::Modified {
-                        event: ctx.event,
-                        original: Arc::new(Original::Quantity(previous.clone())),
-                        rule: None,
-                    }
+                    Provenance::modified(ctx.event, Original::Quantity(previous.clone()), None)
                 }
                 // Grandeur nouvelle : rien à restituer, la valeur est créée par l'événement.
                 None => Provenance::Created { event: ctx.event },

@@ -29,7 +29,7 @@ Pandora, sans loi publiée derrière.
 | [HZN] | Manuel JPL Horizons, https://ssd.jpl.nasa.gov/horizons/manual.html | « fixed obliquity of 84381.448 arcsec at the J2000.0 standard epoch » |
 
 Constantes : [constantes.md](constantes.md). `M⊕ = 5,9722 × 10²⁴ kg` et `R⊕ = 6,371 × 10⁶ m` ([NSSDC], unités de conversion de ce fichier) ;
-`R_J = 7,1492 × 10⁷ m` ([F07] note 3). La masse saisie en kg donne `GM = G m` (`Derived`, incertitude relative de G : 2,2 × 10⁻⁵) ;
+`R_J = 7,1492 × 10⁷ m` ([F07] note 3). La masse saisie en kg donne `GM = G m` (provenance `Created`, ADR-0032 amendement 2 ; incertitude relative de G : 2,2 × 10⁻⁵) ;
 une étoile saisie en M☉ donne `GM = M (GM)☉ᴺ`, sans passer par G.
 
 ## 1. Étoile créée

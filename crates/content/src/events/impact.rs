@@ -39,6 +39,8 @@ use serde::{Deserialize, Serialize};
 use super::mass_laws;
 use crate::bounds;
 use crate::categories::star::STAR_ID;
+use crate::creator::is_creator_body;
+use crate::creator::values::{Update, recompute};
 use crate::impact::report::{ImpactInputs, impact_mass_m3_per_s2, impact_report};
 
 /// `EventKind` du type.
@@ -187,10 +189,19 @@ fn set_if_changed(
 
 /// Rayon du survivant après la fusion (règle de la cible) ; `Ok(None)` : résultat hors bornes (absorption).
 fn radius_changes(
+    ctx: &EventContext<'_>,
     t: &Party<'_>,
     p: &Party<'_>,
     mu: f64,
 ) -> Result<Option<Vec<Change>>, EventError> {
+    // G-11 : le survivant créé garde sa composition et ses valeurs déverrouillées ; les autres suivent sa nouvelle masse.
+    if is_creator_body(t.object) {
+        let update = Update {
+            gm: Some(mu),
+            ..Update::default()
+        };
+        return Ok(recompute(t.object, &update, None, ctx.t_tdb_s, ctx.event).ok());
+    }
     if t.object.category.0 == STAR_ID {
         let derived = mass_laws::derived_changes(t.object, mu, None, false);
         let Ok(changes) = derived else {
@@ -235,6 +246,7 @@ fn radius_changes(
 
 /// Les changements de la fusion ; `Ok(None)` : résultat hors des bornes de la catégorie, l'appelant absorbe.
 fn merge_changes(
+    ctx: &EventContext<'_>,
     t: &Party<'_>,
     p: &Party<'_>,
     mu_t: f64,
@@ -256,7 +268,7 @@ fn merge_changes(
     if bounds::check_state(&state).is_err() {
         return Ok(None);
     }
-    let Some(radius) = radius_changes(t, p, mu)? else {
+    let Some(radius) = radius_changes(ctx, t, p, mu)? else {
         return Ok(None);
     };
     let mut changes: Vec<Change> = set_if_changed(
@@ -326,7 +338,7 @@ impl EventType for Impact {
             event: ctx.event,
         });
         let merged = match (survivor.mu, absorbed.mu) {
-            (Some(mu_t), Some(mu_p)) => merge_changes(&survivor, &absorbed, mu_t, mu_p)?,
+            (Some(mu_t), Some(mu_p)) => merge_changes(ctx, &survivor, &absorbed, mu_t, mu_p)?,
             _ => None,
         };
         Ok(EventOutcome {

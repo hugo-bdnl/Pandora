@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use pandora_model::{CategoryRegistry, ObjectId, ObjectStore, StateVector};
+use pandora_model::{CategoryRegistry, ObjectId, ObjectStore, RegionId, StateVector};
 
 use crate::aim::AimQuery;
 use crate::change::EventOutcome;
@@ -32,6 +32,25 @@ pub trait StateLookup {
     fn aimed_state(&self, query: &AimQuery) -> Result<StateVector, EventError> {
         let _ = query;
         Err(EventError::AimUnavailable)
+    }
+
+    /// `(α0, δ0)` ICRF, rad, du pôle d'un corps RÉEL à `ctx.t_tdb_s` (plan `center_equator` d'E2.1) : ses éléments ne sont
+    /// pas au magasin. Un corps créé porte son pôle au magasin. `None` : sans élément.
+    fn pole_radec_rad(&self, id: ObjectId) -> Option<(f64, f64)> {
+        let _ = id;
+        None
+    }
+
+    /// Primaire de la région (le Soleil, ou l'étoile d'un système isolé). `None` : sans primaire, ou inconnu.
+    fn primary(&self, region: RegionId) -> Option<ObjectId> {
+        let _ = region;
+        None
+    }
+
+    /// Systèmes de lunes encore intégrés à part à `ctx.t_tdb_s` (ADR-0029) : `(planète, lunes)`. Ne sert qu'à
+    /// l'évaluation d'avant validation (TX-09, TX-10), jamais à `apply`.
+    fn live_moon_systems(&self) -> Vec<(ObjectId, Vec<ObjectId>)> {
+        Vec::new()
     }
 }
 

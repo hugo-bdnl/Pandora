@@ -49,6 +49,8 @@ ui-detail-mass-effective = The dynamics uses the effective mass { $mass }: the p
 ui-detail-input-value = { $name }: { $value }
 ui-input-planet-alone = planet alone
 provenance-reason-star-mass-out-of-range = the mass is outside 0.179 to 31 solar masses, so the relation is extrapolated
+provenance-reason-off-model = value set by you, off-model
+provenance-reason-planet-radius-extrapolated = outside the published domain of the relation: extrapolated radius
 
 # Fidélités, catégories et modèles
 ui-fidelity-nbody = N-body
@@ -152,6 +154,7 @@ ui-model-tidal-entry-geometry = Geometry at entry below the Roche limit
 # Types d'événement (U3b), un libellé par `EventKind` de `content`
 ui-event-kind-modify-body = Body change
 ui-event-kind-spawn-body = Body creation
+ui-event-kind-create-body = Star or planet creation
 ui-event-kind-remove-body = Body removal
 ui-event-kind-set-fidelity = Fidelity change
 ui-event-kind-impact = Impact

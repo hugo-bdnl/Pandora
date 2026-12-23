@@ -19,12 +19,13 @@
 //! `massive_warnings` (C8 : `spawn-body` émet ses propres avertissements). `SetFidelity` (lot P5d) a son propre chemin
 //! (`world_fidelity.rs`).
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use pandora_events::{Change, EventEnvelope, EventOutcome, Report};
 use pandora_model::{
-    DynamicsRole, Fidelity, MessageKey, Object, ObjectId, Original, PropertyKey, Provenance,
-    StateVector, keys,
+    DynamicsRole, EmissionModel, Fidelity, MessageKey, Object, ObjectId, Original, PropertyKey,
+    Provenance, StateVector, keys,
 };
 use pandora_sim::BodyState;
 use pandora_sim::codec::MAX_MASSIVE_BODIES;
@@ -165,8 +166,8 @@ struct MassivePlan {
 }
 
 /// Grandeur écrite sur un corps massif : `gm` et `radius` modifient le propagateur (et testent le recouvrement pour le
-/// rayon) ; `luminosity` et `effective_temperature` (EF-18, grandeurs d'affichage sans effet dynamique) vont au seul
-/// magasin. Toute autre clé est refusée.
+/// rayon) ; `luminosity`, `effective_temperature` (EF-18) et les grandeurs d'un astre créé (ADR-0032), sans effet
+/// dynamique, vont au seul magasin. Toute autre clé est refusée.
 fn plan_massive_property(
     plan: &mut MassivePlan,
     local: usize,
@@ -203,9 +204,22 @@ fn plan_massive_property(
                 return Err(out_of_bounds(&key.0));
             }
         }
+        // E2.1 : grandeurs d'un astre créé, sans effet dynamique ; leurs bornes sont celles de la catégorie.
+        keys::BOND_ALBEDO
+        | keys::ICE_FRACTION
+        | keys::GAS_FRACTION
+        | keys::ROTATION_PERIOD
+        | keys::OBLIQUITY
+        | keys::POLE_RIGHT_ASCENSION
+        | keys::POLE_DECLINATION
+        | keys::PRIME_MERIDIAN_J2000 => {
+            if !value.is_finite() {
+                return Err(out_of_bounds(&key.0));
+            }
+        }
         other => {
             return Err(invalid(format!(
-                "la grandeur {other} d'un corps massif n'est pas modifiable (gm, radius, luminosity, effective_temperature)"
+                "la grandeur {other} d'un corps massif n'est pas modifiable"
             )));
         }
     }
@@ -386,6 +400,25 @@ impl World {
         }
     }
 
+    /// Indices, dans l'état massif de la région `rank`, des étoiles du créateur (elles émettent).
+    fn created_stars(&self, rank: usize) -> BTreeSet<usize> {
+        self.store
+            .iter()
+            .filter(|o| {
+                o.horizons_id.is_none()
+                    && o.properties
+                        .contains_key(&PropertyKey::new(keys::ROTATION_PERIOD))
+                    && EmissionModel::of(o).is_some()
+            })
+            .filter_map(|o| {
+                let &(r, local) = self.index.get(&o.id)?;
+                (r == rank)
+                    .then(|| self.engines[r].propagator.massive_index(local))
+                    .flatten()
+            })
+            .collect()
+    }
+
     fn apply_plan(
         &mut self,
         plan: &MassivePlan,
@@ -435,15 +468,12 @@ impl World {
                 pandora_model::ModelError::UnknownObject(*id),
             ))?;
             // ADR-0020 : la provenance d'origine survit dans `Original::State` ; l'état lu est EXACT (coupe).
-            let provenance = Provenance::Modified {
-                event: envelope.id,
-                original: Arc::new(Original::State {
-                    state: StateVector { ..*previous },
-                    epoch_tdb_s: t_e,
-                    provenance: Box::new(object.state_provenance.clone()),
-                }),
-                rule: None,
+            let replaced = Original::State {
+                state: StateVector { ..*previous },
+                epoch_tdb_s: t_e,
+                provenance: Box::new(object.state_provenance.clone()),
             };
+            let provenance = Provenance::modified(envelope.id, replaced, None);
             store = store.with_state_provenance(*id, provenance)?;
         }
         for (id, change) in &plan.properties {
@@ -517,6 +547,15 @@ impl World {
             .iter()
             .chain(&applied.members_after)
             .cloned()
+            .collect();
+        // Une étoile créée n'est pas le primaire : sans cela elle serait « corps non stellaire géant ».
+        let created_stars = self.created_stars(rank);
+        let changed: Vec<ChangedBody> = changed
+            .into_iter()
+            .map(|c| ChangedBody {
+                is_star: c.is_star || created_stars.contains(&c.index),
+                ..c
+            })
             .collect();
         // Journal : « HierarchyBreak, puis dissolve-subsystem, datés de t_e » (ADR-0029 § 4). Le système est déjà replié par
         // l'événement lui-même : l'événement de simulation journalisé le constate (`process_dissolve`). En dernier, pour qu'un

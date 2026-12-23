@@ -139,7 +139,7 @@ fn u3_every_event_kind_has_a_label() {
             }
         }
     }
-    assert_eq!(kinds.len(), 6, "{kinds:?}");
+    assert_eq!(kinds.len(), 7, "{kinds:?}");
     for kind in &kinds {
         assert!(
             registered(&format!("ui-event-kind-{kind}")),

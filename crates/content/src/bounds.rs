@@ -115,6 +115,36 @@ pub fn check_property(key: &str, value_si: f64, unit: Unit) -> Result<(), EventE
     Ok(())
 }
 
+/// Grandeur saisie d'un astre créé (ADR-0032 point 1) : celles de [`check_property`], plus albédo de Bond, fractions,
+/// période de rotation, inclinaison et température effective.
+///
+/// # Errors
+/// Celles de [`check_property`].
+pub fn check_creator_property(key: &str, value_si: f64, unit: Unit) -> Result<(), EventError> {
+    let unit_interval = 0.0..=1.0;
+    let (expected, valid) = match key {
+        keys::BOND_ALBEDO | keys::ICE_FRACTION | keys::GAS_FRACTION => {
+            (Unit::Dimensionless, unit_interval.contains(&value_si))
+        }
+        keys::ROTATION_PERIOD => (
+            Unit::S,
+            value_si.is_finite() && value_si >= ROTATION_PERIOD_MIN_S,
+        ),
+        keys::OBLIQUITY => (Unit::Rad, (0.0..=OBLIQUITY_MAX_RAD).contains(&value_si)),
+        keys::EFFECTIVE_TEMPERATURE => (Unit::K, value_si.is_finite() && value_si > 0.0),
+        _ => return check_property(key, value_si, unit),
+    };
+    if unit != expected {
+        return Err(EventError::Model(pandora_model::ModelError::UnitMismatch(
+            pandora_model::PropertyKey::new(key),
+        )));
+    }
+    if !valid {
+        return Err(out_of_bounds(key, value_si));
+    }
+    Ok(())
+}
+
 /// Grandeur saisie pour un corps MASSIF (`massive`) : les bornes de [`check_property`], plus le plancher de 1 kg
 /// (décision O-1) pour la masse et `G × 1 kg` pour le GM, ce qui refuse un GM nul. Une masse-test garde les bornes
 /// générales (0 admis pour son GM, hors du champ).

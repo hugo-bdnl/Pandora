@@ -638,6 +638,13 @@ where
         }))
     }
 
+    fn massive_index(&self, local: usize) -> Option<usize> {
+        match self.locals.get(local) {
+            Some(Local::Massive(index)) => Some(*index),
+            _ => None,
+        }
+    }
+
     fn massive_body_bound(&self) -> usize {
         self.massive_bound()
     }

@@ -791,3 +791,32 @@ fn the_rule_changes_neither_the_badge_nor_the_origin() {
     assert_eq!(with_rule.origin(), Some(&Original::Quantity(original)));
     assert_eq!(with_rule.origin(), without.origin());
 }
+
+#[test]
+fn a_new_modification_keeps_the_first_original_and_flattens_a_nested_chain() {
+    let quantity = |value_si: f64, provenance: Provenance| Quantity {
+        value_si,
+        unit: Unit::M3PerS2,
+        provenance,
+    };
+    let first = Original::Quantity(quantity(1.0, real(1)));
+    // Chaîne imbriquée à deux niveaux, comme en enregistrait E1.2.
+    let nested = |event: u64, value_si: f64, earlier: Provenance| Provenance::Modified {
+        event: EventId(event),
+        original: Arc::new(Original::Quantity(quantity(value_si, earlier))),
+        rule: None,
+    };
+    let legacy = nested(2, 2.0, nested(1, 1.0, real(1)));
+    assert_eq!(legacy.origin(), Some(&first));
+    let next = Provenance::modified(EventId(3), Original::Quantity(quantity(3.0, legacy)), None);
+    let Provenance::Modified {
+        event, original, ..
+    } = &next
+    else {
+        panic!("modifiée");
+    };
+    assert_eq!((*event, original.as_ref()), (EventId(3), &first));
+    // Une valeur jamais modifiée est elle-même l'original.
+    let once = Provenance::modified(EventId(1), first.clone(), Some(Box::new(real(2))));
+    assert_eq!(once.origin(), Some(&first));
+}

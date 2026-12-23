@@ -283,3 +283,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - **Fil de rendu (lot 6 d'E2.1)** : correction de flux des étoiles créées de moins de 32 px, ~22 µs par étoile, pour 0,15 ms de marge ; à contrôler à la campagne finale.
 - **Stabilité (lot 1b d'E2.1)** : une planète rétrograde est jugée par les limites S-6 et S-7, publiées pour des orbites progrades ; ni CRA § 6 ni le code ne la marquent « non évaluée » (`astrophysicist`, à trancher avant le lot 3).
 - Test `u4_file_host::save_game_then_load_restores_the_world_and_the_view` : un échec sous charge le 2026-12-23, non reproduit (5/5 seul, 233/233 `pandora-app`), message perdu ; à surveiller.
+- **`modify-body` (lot 1b-2 d'E2.1)** : `mass` et `gm` dans la même charge utile passent la saisie puis sont ignorés à l'application ; les refuser à la saisie pourrait rejeter un journal d'E1.2. Le formulaire ne doit envoyer que l'un des deux (lot 3).
+- **`modify-body` (lot 1b-2 d'E2.1)** : changer le seul albédo coupe l'intégrateur massif, donc change les trajectoires à l'arrondi (déterministe).
+- **Code mort (lot 1b-2 d'E2.1)** : `sim::subsystem::intrudes_hill_sphere` n'a plus d'appelant dans le produit.
+- **`crates/world/src/host.rs`** : plus de 1 100 lignes, au-delà de la règle des 800 ; à découper hors d'un lot de comportement.

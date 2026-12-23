@@ -824,6 +824,7 @@ impl World {
             creations: self.creation_epochs(),
             stats: self.snapshots.stats(),
             plan: self.checked_read_plan(),
+            systems: self.live_moon_systems(),
         })))
     }
 

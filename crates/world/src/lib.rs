@@ -15,6 +15,7 @@ pub mod solar_build;
 pub mod solar_systems;
 pub mod time;
 mod time_travel;
+mod view_states;
 pub mod world;
 mod world_advance;
 mod world_aim;
@@ -43,6 +44,7 @@ pub use solar_build::{
     SolarBuild, solar_initial_conditions, solar_initial_conditions_tweaked, test_mass_object,
 };
 pub use time::{SimClock, TimeError, UtcDateTime, tdb_s_to_utc, utc_to_tdb_s};
+pub use view_states::ViewStates;
 pub use world::Origin;
 pub use world::{AdvanceReport, World, WorldConfig};
 #[doc(hidden)]

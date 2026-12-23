@@ -72,6 +72,11 @@ pub const MODEL_PLANET_EFFECTIVE_GM: &str = "ui-model-planet-effective-gm";
 /// Motif de la provenance `Speculative` d'une étoile hors de 0,179 à 31 M☉ (`content::stellar::EXTRAPOLATED_REASON_KEY`).
 pub const PROVENANCE_REASON_STAR_MASS_OUT_OF_RANGE: &str =
     "provenance-reason-star-mass-out-of-range";
+/// Motif d'une valeur déverrouillée hors modèle (TX-01, `content::creator::OFF_MODEL_REASON_KEY`).
+pub const PROVENANCE_REASON_OFF_MODEL: &str = "provenance-reason-off-model";
+/// Motif d'un rayon de planète extrapolé (TX-02, `content::creator::PLANET_EXTRAPOLATED_REASON_KEY`).
+pub const PROVENANCE_REASON_PLANET_RADIUS_EXTRAPOLATED: &str =
+    "provenance-reason-planet-radius-extrapolated";
 
 // Fidélités, catégories et modèles
 pub const FIDELITY_NBODY: &str = "ui-fidelity-nbody";
@@ -194,6 +199,7 @@ pub const MODEL_TIDAL_ENTRY_GEOMETRY: &str = "ui-model-tidal-entry-geometry";
 // Types d'événement (U3b), un libellé par `EventKind` de `content`
 pub const EVENT_KIND_MODIFY_BODY: &str = "ui-event-kind-modify-body";
 pub const EVENT_KIND_SPAWN_BODY: &str = "ui-event-kind-spawn-body";
+pub const EVENT_KIND_CREATE_BODY: &str = "ui-event-kind-create-body";
 pub const EVENT_KIND_REMOVE_BODY: &str = "ui-event-kind-remove-body";
 pub const EVENT_KIND_SET_FIDELITY: &str = "ui-event-kind-set-fidelity";
 pub const EVENT_KIND_IMPACT: &str = "ui-event-kind-impact";
@@ -515,6 +521,8 @@ pub const ALL: &[&str] = &[
     INPUT_PLANET_ALONE,
     MODEL_PLANET_EFFECTIVE_GM,
     PROVENANCE_REASON_STAR_MASS_OUT_OF_RANGE,
+    PROVENANCE_REASON_OFF_MODEL,
+    PROVENANCE_REASON_PLANET_RADIUS_EXTRAPOLATED,
     FIDELITY_NBODY,
     FIDELITY_ANALYTIC,
     FIDELITY_FROZEN,
@@ -599,6 +607,7 @@ pub const ALL: &[&str] = &[
     MODEL_TIDAL_ENTRY_GEOMETRY,
     EVENT_KIND_MODIFY_BODY,
     EVENT_KIND_SPAWN_BODY,
+    EVENT_KIND_CREATE_BODY,
     EVENT_KIND_REMOVE_BODY,
     EVENT_KIND_SET_FIDELITY,
     EVENT_KIND_IMPACT,

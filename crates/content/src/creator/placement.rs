@@ -151,19 +151,12 @@ fn norm(v: [f64; 3]) -> f64 {
     (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
 }
 
-/// État posé `r = r_c + Δr`, `v = v_c + Δv` à `t_e`, avec `μ = μ_centre + μ_créé`.
+/// Bornes des éléments saisis, sans le centre : `a > 0`, `0 ≤ e < 1`, `i` dans [0 ; π], angles finis, apoastre seul au
+/// plus à [`bounds::POSITION_MAX_M`].
 ///
 /// # Errors
-/// `OutOfBounds` : élément non fini, `a <= 0`, `e` hors de [0 ; 1[, inclinaison hors de [0 ; π], `|r_c| + a(1 + e)` au-delà
-/// de [`bounds::POSITION_MAX_M`] (EF-48 (2)), ou état hors bornes (`bounds::check_state`). `InvalidPayload` : GM ou instant
-/// inutilisable.
-pub fn state_from_orbit(
-    centre: &Centre,
-    gm_new_m3_per_s2: f64,
-    plane: &PlaneBasis,
-    elements: &OrbitElements,
-    t_e_tdb_s: f64,
-) -> Result<StateVector, EventError> {
+/// `OutOfBounds`, nommé par l'élément.
+pub fn check_elements(elements: &OrbitElements) -> Result<(), EventError> {
     let a = elements.semi_major_axis_m;
     let e = elements.eccentricity;
     let i = elements.inclination_rad;
@@ -185,6 +178,30 @@ pub fn state_from_orbit(
             return Err(out_of_bounds(name, value));
         }
     }
+    let apoapsis = a * (1.0 + e);
+    if apoapsis > bounds::POSITION_MAX_M {
+        return Err(out_of_bounds("position", apoapsis));
+    }
+    Ok(())
+}
+
+/// État posé `r = r_c + Δr`, `v = v_c + Δv` à `t_e`, avec `μ = μ_centre + μ_créé`.
+///
+/// # Errors
+/// `OutOfBounds` : élément non fini, `a <= 0`, `e` hors de [0 ; 1[, inclinaison hors de [0 ; π], `|r_c| + a(1 + e)` au-delà
+/// de [`bounds::POSITION_MAX_M`] (EF-48 (2)), ou état hors bornes (`bounds::check_state`). `InvalidPayload` : GM ou instant
+/// inutilisable.
+pub fn state_from_orbit(
+    centre: &Centre,
+    gm_new_m3_per_s2: f64,
+    plane: &PlaneBasis,
+    elements: &OrbitElements,
+    t_e_tdb_s: f64,
+) -> Result<StateVector, EventError> {
+    check_elements(elements)?;
+    let a = elements.semi_major_axis_m;
+    let e = elements.eccentricity;
+    let i = elements.inclination_rad;
     let reach = norm(centre.position_m) + a * (1.0 + e);
     if reach.is_nan() || reach > bounds::POSITION_MAX_M {
         return Err(out_of_bounds("position", reach));

@@ -79,7 +79,8 @@ pub enum Provenance {
     Created {
         event: EventId,
     },
-    /// Valeur modifiée par un événement (ADR-0012), d'avant et de source consultables.
+    /// Valeur modifiée par un événement (ADR-0012), d'avant et de source consultables. Construite par
+    /// [`Provenance::modified`] : `original` est la première valeur, la chaîne ne s'allonge pas.
     ///
     /// `rule` (ADR-0024) : comment la nouvelle valeur a été obtenue quand une loi l'a recalculée (`Derived` ou
     /// `Speculative`, dont la marque « hors domaine », D27). `None` : valeur saisie. Posée par le noyau, comme la
@@ -124,11 +125,38 @@ impl Provenance {
         }
     }
 
+    /// Provenance d'une valeur que l'événement `event` substitue à `replaced` : le SEUL constructeur d'un `Modified`
+    /// dans le produit.
+    ///
+    /// Si `replaced` est elle-même `Modified`, la nouvelle provenance porte son original PREMIER ([`Self::origin`]) :
+    /// les étapes intermédiaires restent au journal. La chaîne imbriquerait sinon un niveau par modification, et
+    /// `serde_json` refuse de relire au-delà de 128 niveaux (partie perdue). Une chaîne imbriquée déjà enregistrée
+    /// s'aplatit ainsi à la modification suivante.
+    pub fn modified(event: EventId, replaced: Original, rule: Option<Box<Provenance>>) -> Self {
+        let earlier = match &replaced {
+            Original::Quantity(q) => &q.provenance,
+            Original::State { provenance, .. } => provenance.as_ref(),
+        };
+        let original = match earlier.first_original() {
+            Some(first) => Arc::clone(first),
+            None => Arc::new(replaced),
+        };
+        Self::Modified {
+            event,
+            original,
+            rule,
+        }
+    }
+
     /// Première valeur de la chaîne de modifications : `None` si la provenance n'est pas `Modified`.
     ///
     /// Une modification chaînée (`Modified` dont l'original est lui-même `Modified`) est suivie jusqu'à la valeur
     /// qui n'a jamais été modifiée (ADR-0012).
     pub fn origin(&self) -> Option<&Original> {
+        self.first_original().map(Arc::as_ref)
+    }
+
+    fn first_original(&self) -> Option<&Arc<Original>> {
         let Self::Modified { original, .. } = self else {
             return None;
         };
@@ -136,7 +164,7 @@ impl Provenance {
             Original::Quantity(q) => &q.provenance,
             Original::State { provenance, .. } => provenance.as_ref(),
         };
-        earlier.origin().or(Some(original.as_ref()))
+        earlier.first_original().or(Some(original))
     }
 
     /// Contrôle de complétude (ENF-24, CA-53) : la provenance renvoie à quelque chose de consultable. `Real` cite une

@@ -13,7 +13,8 @@ use pandora_events::{
     EventOrigin, StateLookup,
 };
 use pandora_model::{
-    EventId, ObjectId, ObjectStore, Original, PropertyKey, Provenance, Quantity, StateVector,
+    EventId, ObjectId, ObjectStore, Original, PropertyKey, Provenance, Quantity, RegionId,
+    StateVector,
 };
 use pandora_scenario::check_identifier;
 
@@ -22,6 +23,7 @@ use crate::error::WorldError;
 use crate::event_status::{EventStatus, ReplaySlice, SkipReason};
 use crate::host::SLICE_MAX_S;
 use crate::region::invalid;
+use crate::view_states::pole_radec_rad;
 use crate::world::{AdvanceReport, World};
 use crate::world_scenario::check_log_identifiers;
 
@@ -44,11 +46,11 @@ pub(crate) fn recorded_quantity(
     }
     match store.get(id).and_then(|o| o.properties.get(key)) {
         Some(previous) => Quantity {
-            provenance: Provenance::Modified {
+            provenance: Provenance::modified(
                 event,
-                original: Arc::new(Original::Quantity(previous.clone())),
-                rule: Some(Box::new(received.provenance.clone())),
-            },
+                Original::Quantity(previous.clone()),
+                Some(Box::new(received.provenance.clone())),
+            ),
             ..received.clone()
         },
         None => received.clone(),
@@ -67,6 +69,16 @@ impl StateLookup for WorldStates<'_> {
             .local_state(id, self.t_tdb_s)
             .ok()
             .map(|(_, state)| state)
+    }
+
+    fn pole_radec_rad(&self, id: ObjectId) -> Option<(f64, f64)> {
+        let horizons_id = self.world.store.get(id)?.horizons_id.as_deref()?;
+        let pole = self.world.orientations.get(horizons_id)?;
+        Some(pole_radec_rad(pole, self.t_tdb_s))
+    }
+
+    fn primary(&self, region: RegionId) -> Option<ObjectId> {
+        self.world.regions.iter().find(|r| r.id == region)?.primary
     }
 
     /// Visée (lot P6d2, ADR-0023 point 5) : bac à sable de la région de la cible à `t_e`, voir `world_aim.rs`. Un
@@ -662,15 +674,12 @@ impl World {
                     pandora_model::ModelError::UnknownObject(*id),
                 ))?;
                 // ADR-0020 : la provenance d'origine (dont l'époque d'un état `Derived`) survit dans `Original::State`.
-                let provenance = Provenance::Modified {
-                    event: envelope.id,
-                    original: Arc::new(Original::State {
-                        state: previous,
-                        epoch_tdb_s: t_e,
-                        provenance: Box::new(object.state_provenance.clone()),
-                    }),
-                    rule: None,
+                let replaced = Original::State {
+                    state: previous,
+                    epoch_tdb_s: t_e,
+                    provenance: Box::new(object.state_provenance.clone()),
                 };
+                let provenance = Provenance::modified(envelope.id, replaced, None);
                 let store = self.store.with_state_provenance(*id, provenance)?;
                 self.engines[rank].propagator.apply(change, Some(local))?;
                 self.store = store;
