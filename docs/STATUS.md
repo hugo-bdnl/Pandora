@@ -25,11 +25,11 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-**Lot 0 d'E2.1**, branche `feat/e2.1-0` : fichiers E1.2 figés, faits (CA-167) ; noyau massif parallèle dès 48 corps et CA-168 faits, relus, corrections mineures en cours (`physics-dev`) ; puis banc d'entrée au PC au repos. Spec : `docs/specs/005-e2.1-createur.md`.
+**Lot 0 d'E2.1**, branche `feat/e2.1-0` : fichiers E1.2 figés, faits (CA-167) ; noyau massif parallèle dès 64 corps et CA-168 faits, relus, commités (`d2731cc` ; aucun gain à 36 corps) ; banc d'entrée CA-169 en préparation (`qa-engineer`), puis mesure au PC au repos. Spec : `docs/specs/005-e2.1-createur.md`.
 
 ## Prochaines étapes
 
-1. Lot 0 d'E2.1 (D150) : optimisation courte du noyau massif, banc d'entrée avec une planète serrée, seuils D151.
+1. Lot 0 d'E2.1 (D150) : banc d'entrée, avec et sans planète serrée, seuils D151. Tenus : lot 1. Sinon : mesures présentées à l'owner.
 
 ## En attente owner
 
