@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>Voyage de Pandora</title>
-<meta name="claude:search" content="Carte de l'avancement du projet Pandora, un simulateur d'univers. Un vaisseau suit une route en spirale à travers dix systèmes, les étapes E1 à E10. On touche un système pour zoomer vers ses livrables, ses lots et ses tâches. Affiche en aplats, fond pétrole, vaisseau vermillon. Tableau de bord, feuille de route, roadmap.">
+<meta name="claude:search" content="Carte de l'avancement du projet Pandora, un simulateur d'univers. Un vaisseau suit une route en spirale à travers dix systèmes, les étapes E1 à E10. On touche un système pour zoomer vers ses livrables, ses lots et ses tâches. Style futuriste, fond spatial noir, astres ombrés, tracés fins bleu glace, vaisseau à traînée orange. Tableau de bord, feuille de route, roadmap.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Saira:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:dark;--sky:#0a262c;--band:#0f3239;--band2:#154048;--ink:#f3ecdc;--soft:#a9c4c0;--line:#2b5a61;--hot:#ff6242;--sun:#f4c65d}
+:root{color-scheme:dark;--sky:#04070c;--band:#070c13;--band2:#0e1722;--ink:#eaf2f6;--soft:#90a8b6;--line:#1c2b38;--hot:#ff6a3d;--ice:#8fdcf0;--titre:Michroma,Eurostile,'Saira',sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--sky);color:var(--ink);font:17px/1.45 Jost,Futura,"Century Gothic",sans-serif;overflow-x:clip}
+body{margin:0;background:var(--sky);color:var(--ink);font:17px/1.45 Saira,"Segoe UI",sans-serif;overflow-x:clip}
 #map{position:relative;height:60svh;min-height:380px;overflow:hidden;background:var(--sky)}
 #map>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 #pins{position:absolute;inset:0}
@@ -18,49 +18,52 @@ body{margin:0;background:var(--sky);color:var(--ink);font:17px/1.45 Jost,Futura,
 .pin b{font-weight:600;display:block}
 .pin.prevu{color:var(--soft)}
 button.pin{cursor:pointer}
-#ship{position:absolute;left:0;top:0;width:46px;height:46px;margin:-23px;pointer-events:none}
-#ship svg{width:100%;height:100%;display:block;animation:bob 3.4s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(-4px)}}
+#ship{position:absolute;left:0;top:0;width:54px;height:54px;margin:-27px;pointer-events:none}
+#ship svg{width:100%;height:100%;display:block;overflow:visible}
+#jet{animation:jet 1.6s ease-in-out infinite}
+@keyframes jet{50%{opacity:.55}}
 header{position:absolute;left:16px;top:12px;z-index:2;pointer-events:none}
-h1{font-size:26px;line-height:1.05;margin:0;font-weight:600}
+h1{font:400 17px/1.2 var(--titre);margin:0}
 header p{margin:2px 0 0;font-size:14px;color:var(--soft)}
-#up{position:absolute;right:12px;top:12px;z-index:3;min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--ink);background:var(--sky);color:var(--ink);font-size:16px;font-weight:500;font-family:inherit;cursor:pointer}
+#up{position:absolute;right:12px;top:12px;z-index:3;min-height:44px;padding:0 16px;border-radius:3px;border:1px solid var(--ice);background:#04070ce0;color:var(--ink);font-size:16px;font-weight:500;font-family:inherit;cursor:pointer}
 #up[hidden]{display:none}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px}
-main{background:var(--band);padding:20px 16px 48px;min-height:40svh}
+main{background:var(--band);border-top:1px solid var(--line);padding:20px 16px 48px;min-height:40svh}
 nav{display:flex;flex-wrap:wrap;gap:0 8px;font-size:15px;color:var(--soft);margin-bottom:6px}
 nav a{color:var(--soft);padding:6px 0}nav a:hover{color:var(--ink)}
-h2{font-size:32px;line-height:1.05;margin:0 0 10px;font-weight:600;text-wrap:balance}
+h2{font:400 23px/1.25 var(--titre);margin:0 0 10px;text-wrap:balance}
 h3{font-size:19px;line-height:1.2;margin:28px 0 6px;font-weight:600}
 p{margin:0 0 10px;max-width:62ch}
 .soft{color:var(--soft)}
 ul{list-style:none;margin:0;padding:0}
-.you{background:var(--hot);color:#1d0803;margin:22px -16px 0;padding:16px}
+.you{--c:14px;margin:22px 0 0;padding:1px;background:var(--hot);clip-path:polygon(0 0,calc(100% - var(--c)) 0,100% var(--c),100% 100%,var(--c) 100%,0 calc(100% - var(--c)))}
+.you>div{padding:14px 16px;background:#1b0f0b;clip-path:inherit}.you h3{color:var(--hot)}
 .you h3{margin:0 0 4px}.you li{padding:5px 0;line-height:1.3}
-.you li+li{border-top:1px solid #1d080340}
+.you li+li{border-top:1px solid #ff6a3d40}
 .list>li>*{display:grid;grid-template-columns:18px 1fr auto;gap:12px;align-items:center;min-height:50px;padding:7px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;line-height:1.25}
 .list a:hover{background:var(--band2)}
 .list small{font-size:14px;color:var(--soft);white-space:nowrap}
-.dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--soft)}
-.fait .dot{background:var(--ink);border-color:var(--ink)}
+.dot{width:12px;height:12px;margin-left:3px;border:1.5px solid var(--soft);transform:rotate(45deg)}
+.fait .dot{background:var(--ice);border-color:var(--ice)}
 .encours .dot{border-color:var(--hot);background:var(--hot)}
 .prochain .dot{border-color:var(--hot)}
-.encours small,.prochain small{color:#ff8a70}
+.encours small,.prochain small{color:#ff8a66}
 .bar{display:flex;gap:7px;margin:8px 0 4px}
 .bar span{display:flex;gap:2px;flex:var(--n)}
-.bar i{flex:1;height:14px;background:var(--line)}
-.bar i.fait{background:var(--ink)}.bar i.encours{background:var(--hot)}.bar i.opt{background:none;border:1.5px solid var(--line)}
+.bar i{flex:1;height:10px;background:var(--line);transform:skewX(-20deg)}
+.bar i.fait{background:var(--ice)}.bar i.encours{background:var(--hot)}.bar i.opt{background:none;border:1.5px solid var(--line)}
 .log li{display:grid;grid-template-columns:64px 1fr;gap:10px;padding:6px 0;line-height:1.3}
 .log time{color:var(--soft)}
 @media(min-width:900px){
  body{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(360px,1fr)}
  #map{position:sticky;top:0;height:100svh}
- main{min-height:100svh;padding:28px 32px 56px}.you{margin-inline:-32px;padding-inline:32px}
- h1{font-size:40px}header{left:28px;top:22px}
+ main{min-height:100svh;padding:28px 32px 56px}
+ h1{font-size:26px}h2{font-size:28px}header{left:28px;top:22px}
 }
 .lots,.tasks{display:none}
+#sky:not([data-d="0"]) .vise{display:none}
 .fin{vector-effect:non-scaling-stroke}
-[data-d="0"] .orb{opacity:.22}
+[data-d="0"] .orb{opacity:.16}
 [data-d="2"] .lots,[data-d="3"] .lots,[data-d="3"] .tasks{display:inline}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
@@ -71,10 +74,12 @@ ul{list-style:none;margin:0;padding:0}
   <button id="up" hidden>Reculer</button>
   <svg id="sky" data-d="0" aria-hidden="true"></svg>
   <div id="pins"></div>
-  <div id="ship" aria-hidden="true"><svg viewBox="-23 -23 46 46"><g id="hull">
-    <path d="M-11-3-20 0l9 3z" fill="#f4c65d"/><path d="M-5-4-12-11l1 8zM-5 4l-7 7 1-8z" fill="#b93a20"/>
-    <path d="M-11-4C-3-8 9-7 18 0 9 7-3 8-11 4z" fill="#ff6242"/><path d="M-11 0H18C9 7-3 8-11 4z" fill="#d9452a"/>
-    <circle cx="6" cy="-1" r="2.8" fill="#f3ecdc"/><circle cx="6" cy="-1" r="1.6" fill="#0a262c"/></g></svg></div>
+  <div id="ship" aria-hidden="true"><svg viewBox="-23 -23 46 46"><defs>
+    <linearGradient id="coque" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".48" stop-color="#b9c9d3"/><stop offset=".52" stop-color="#566a78"/><stop offset="1" stop-color="#26343f"/></linearGradient>
+    <linearGradient id="feu"><stop offset="0" stop-color="#ff6a3d" stop-opacity="0"/><stop offset=".75" stop-color="#ff6a3d" stop-opacity=".8"/><stop offset="1" stop-color="#fff1e2"/></linearGradient></defs><g id="hull">
+    <path id="jet" d="M-14-2.6-40 0l26 2.6z" fill="url(#feu)"/>
+    <path d="M5-1.5-9-10l-5.5-.6L-11-2zM5 1.5-9 10l-5.5.6L-11 2z" fill="#6f8593"/><path d="M5-1.5-9-10l-2-.2L-6-2z" fill="#c9d7df"/>
+    <path d="M21 0 9-2.3-9-3.1l-5 1.2v3.8l5 1.2L9 2.3z" fill="url(#coque)"/><path d="M13 0 8-1H3v2h5z" fill="#0a141c"/><path d="M-13-1.5h1.6v3H-13z" fill="#ff6a3d"/></g></svg></div>
 </div>
 <main id="panel" aria-live="polite"><p>Chargement de la carte…</p></main>
 <script>
@@ -90,22 +95,29 @@ const K=17.5,A0=3.1,sp=t=>[K*t*Math.cos(t+A0),K*t*Math.sin(t+A0)];
 const TH=[2.6];while(TH.length<10){const t=TH.at(-1);TH.push(t+108/(K*Math.sqrt(1+t*t))) }
 const route=(a,b)=>{let s='';for(let t=a;t<=b+1e-6;t+=.04)s+=(s?'L':'M')+sp(t).map(v=>v.toFixed(1));return s};
 
-// Un astre dessiné par étape, rayon 14, lumière en haut à gauche.
-const ball=(c,d,extra='',r=14)=>`<circle r="${r}" fill="${c}"/>${extra}<path d="M${r*.5} ${-r*.866}A${r} ${r} 0 1 1 ${-r*.866} ${r*.5}A${r*1.25} ${r*1.25} 0 0 0 ${r*.5} ${-r*.866}z" fill="${d}" opacity=".55"/>`;
-const rays=(n,a,b,c)=>Array.from({length:n},(_,i)=>`<path d="M0 ${-a}L1.6 ${-b}H-1.6z" transform="rotate(${i*360/n}) scale(1 -1) translate(0 0)" fill="${c}"/>`).join('');
+// Un astre par étape, rayon 14 : sphère ombrée, lumière en haut à gauche, détails en traits fins.
+const DEFS=[],teinte=(n,a,b,c)=>{DEFS.push(`<radialGradient id="g${n}" cx=".33" cy=".28" r=".8"><stop offset="0" stop-color="${a}"/><stop offset=".38" stop-color="${b}"/><stop offset=".8" stop-color="${c}"/><stop offset="1" stop-color="#020408"/></radialGradient>`);return`url(#g${n})`};
+const lueur=(n,c,k=.6)=>{DEFS.push(`<radialGradient id="h${n}"><stop offset=".3" stop-color="${c}" stop-opacity="${k}"/><stop offset=".55" stop-color="${c}" stop-opacity="${k*.28}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`);return`url(#h${n})`};
+const etoile=(n,x,y,r,c,bord)=>{DEFS.push(`<radialGradient id="e${n}"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${bord}"/></radialGradient>`);return`<circle cx="${x}" cy="${y}" r="${r*2.5}" fill="${lueur('e'+n,bord,.75)}"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#e${n})"/>`};
+const globe=(n,a,b,c,detail='')=>`<circle r="20" fill="${lueur(n,b,.5)}"/><circle r="14" fill="${teinte(n,a,b,c)}"/>${detail}<circle r="13.9" fill="none" stroke="${a}" stroke-width=".3" opacity=".7"/>`;
+const trait=(d,c,w=.35,o=.8)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const pts=(l,c,r)=>l.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${c}"/>`).join('');
+const VILLES=[[-7,-4],[-4,-6],[-2,-2],[-5,1],[2,2],[6,0],[5,5],[9,3],[1,7],[-6,6],[4,-7],[8,-4]];
 const ART=[
- ()=>rays(16,17.5,13,'#f4c65d')+`<circle r="12" fill="#f4c65d"/><circle r="9" cx="-1.5" cy="-1.5" fill="#fbe19a"/>`,
- ()=>`<circle r="10" cx="-4" cy="2" fill="#ff9a5c"/><circle r="7" cx="-5.5" cy="0" fill="#ffc08a"/><circle r="5.5" cx="9" cy="-7" fill="#bfe3f2"/><circle r="3.5" cx="8.3" cy="-7.8" fill="#eefaff"/>`,
- ()=>{const arm=q=>{let s='';for(let t=.3;t<4.4;t+=.15)s+=(s?'L':'M')+(t*3.5*Math.cos(t+q)).toFixed(1)+' '+(t*2.1*Math.sin(t+q)).toFixed(1);return`<path d="${s}" fill="none" stroke="#bfe3f2" stroke-width="2.4" stroke-linecap="round"/>`};return`<g transform="rotate(-22)"><ellipse rx="16" ry="9.6" fill="#2a6b78"/>${arm(0)+arm(Math.PI)}<ellipse rx="4.4" ry="3.2" fill="#fbe19a"/></g>`},
- ()=>ball('#d98a5b','#7c3f2c','<path d="M-13.4 4-7-3-3 1 3-6l6 7 4.3-3A14 14 0 0 1-13.4 4z" fill="#a85a3c"/><path d="M-12 7.2-4 4l6 3 11-2A14 14 0 0 1-12 7.2z" fill="#8a4530"/>'),
- ()=>ball('#4fa3b0','#1c5663','<path d="M-9-9C-4-13 3-11 1-6S-6-3-8 1-13-1-12-5zM4 0c5-3 9 0 8 4s-5 8-8 6-5-8 0-10z" fill="#8fc46a"/>'),
- ()=>ball('#2f7f5f','#123f33','<path d="M-1 12V2M-1 5-7-2M-1 2 5-5M-7-2l-3-4M-7-2l1-5M5-5l-2-5M5-5l5-2" stroke="#d6ec9d" stroke-width="1.8" fill="none" stroke-linecap="round"/>'),
- ()=>ball('#33506e','#16283c','')+[[-6,-3],[-3,-5],[-1,-2],[-4,1],[3,3],[6,1],[5,5],[8,4],[2,7],[-7,5],[4,-7],[7,-4]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="1.15" fill="#f4c65d"/>`).join(''),
- ()=>ball('#c9b18a','#6e5a3f','<path d="M-14 0C-9-3-5 1-2-1V-13.9A14 14 0 0 0-14 0z" fill="#b5533c"/><path d="M-2-1C3-4 8 1 14 0A14 14 0 0 1 3 13.6C4 8-3 5-2-1z" fill="#4f8d8b"/>'),
- ()=>ball('#7fb4c9','#2c5c70')+`<g transform="rotate(-18)" fill="none"><path d="M-14-1.5C-24 3-14 7 0 7S24 3 14-1.5" stroke="#f3ecdc" stroke-width="1.6"/></g>`+[[-17,8],[1,8.6],[19,-3]].map(p=>`<rect x="${p[0]-1.8}" y="${p[1]-1.8}" width="3.6" height="3.6" fill="#ff6242"/>`).join(''),
- ()=>`<ellipse rx="19" ry="6" fill="#ff9a5c" transform="rotate(-14)"/><ellipse rx="15" ry="3.6" fill="#fbe19a" transform="rotate(-14)"/><circle r="9.5" fill="none" stroke="#ffc08a" stroke-width="2"/><circle r="8.4" fill="#041115"/><path d="M-18 4.6Q0 11 18-4.6" stroke="#ff9a5c" stroke-width="2.6" fill="none"/>`
+ ()=>etoile(0,0,0,10.5,'#ffe9a8','#ff9d3c')+trait('M0-15.5A15.5 15.5 0 0 1 15.5 0M0 15.5A15.5 15.5 0 0 1-15.5 0','#ffd48a',.3,.6),
+ ()=>etoile(1,-4,2.5,8,'#ffcf9a','#ff7a3c')+etoile('1b',9,-7,4,'#d9f3ff','#6cc3ff')+trait('M-4 2.5 9-7','#8fdcf0',.25,.5),
+ ()=>{let a='',b='';for(let i=0;i<150;i++){const t=.5+i/150*3.7,q=(i%2)*Math.PI,e=(i*.618%1-.5)*t*.75,u=(t*4+e)*Math.cos(t+q),v=(t*4+e)*Math.sin(t+q)*.6;const d=`M${u.toFixed(1)} ${v.toFixed(1)}h0`;i%3?a+=d:b+=d}
+  return`<g transform="rotate(-24)"><ellipse rx="19" ry="11" fill="${lueur(2,'#6cb7ff',.45)}"/>${trait(a,'#bfe6ff',.6,.95)+trait(b,'#ffd9b0',.45,.95)}<ellipse rx="6" ry="4" fill="${lueur('2c','#fff0d0',1)}"/></g>`},
+ ()=>globe(3,'#f0c3a0','#a8603f','#3a1a12',trait('M-10-2C-8-7-2-8 0-5S-3 2-6 2-11 1-10-2zM-8-2C-7-5-3-6-2-4S-4 0-6 0-9 0-8-2zM2 3C5 0 10 2 9 5S4 10 1 8 0 5 2 3zM4 4C6 3 8 4 7 5S4 8 3 7 3 5 4 4zM-6 8C-4 6-2 8-3 10M4-11C7-10 9-7 11-6','#ffd9bd',.3,.65)),
+ ()=>globe(4,'#d5f4ff','#2f86b8','#07253c','<path d="M-9-7C-5-12 1-11 0-7S-5-4-7-1-12-1-11-4zM4 0c5-3 8 0 7 4s-5 7-7 5-4-7 0-9z" fill="#7fc79a" opacity=".6"/>'+trait('M-12-1C-6-4 0 0 8-6M-10 6C-4 3 0 8 9 7','#fff',.7,.45)),
+ ()=>globe(5,'#c9f5dc','#2c8a68','#05281f',trait('M-1 12C-2 7-1 5-1 2M-1 6C-4 4-6 1-7-3M-1 2C1-1 4-3 5-7M-5 1C-8 0-10-1-11-3M-6-1C-5-4-5-6-6-9M3-3C6-3 8-4 10-3M4-5C3-7 3-9 2-11','#d8ffe4',.45,.9)+pts([[-7,-3],[-11,-3],[-6,-9],[5,-7],[10,-3],[2,-11]],'#fff',.6)),
+ ()=>globe(6,'#8fa9c9','#22344f','#060c18',trait('M-7-4-4-6-2-2-5 1-7-4M-2-2 2 2 6 0 5 5 9 3 6 0M2 2 1 7-6 6-5 1M4-7 8-4 6 0M-4-6 4-7','#ffcf8a',.22,.7)+pts(VILLES,'#ffe3b0',.75)),
+ ()=>globe(7,'#dfe3ea','#6b7890','#171d2b',trait('M-13-4-6-6-2-1-6 5-12 6M-6-6-4-13M-2-1 5-3 9-10M5-3 8 4 13 4M8 4 3 8-2 13M3 8-6 5','#8fdcf0',.45,.95)+pts([[-9,0],[1,-8],[10,-2]],'#ff6a3d',.9)+pts([[2,3],[-3,9]],'#fff',.8)),
+ ()=>globe(8,'#cdeaf5','#4f86a0','#0d2430')+`<g transform="rotate(-18)">${trait('M-14.5-1.5C-24 3-14 7 0 7S24 3 14.5-1.5','#eaf2f6',.7,.95)+trait('M-13 1C-20 5-12 10 0 10S21 6 17 1','#8fdcf0',.25,.7)}</g>`+trait('M10-10Q17-15 22-12M10-10Q13-18 19-20','#ff6a3d',.35,.9)+pts([[22,-12],[19,-20],[-15,8],[2,6.7]],'#fff',.8),
+ ()=>{DEFS.push('<linearGradient id="disque"><stop offset="0" stop-color="#ff6a3d" stop-opacity="0"/><stop offset=".25" stop-color="#ff9d5c"/><stop offset=".45" stop-color="#fff2dc"/><stop offset=".8" stop-color="#ff7a3c"/><stop offset="1" stop-color="#ff6a3d" stop-opacity="0"/></linearGradient>');
+  return`<circle r="22" fill="${lueur(9,'#ff8a4c',.45)}"/><g transform="rotate(-12)"><circle r="10" fill="none" stroke="url(#disque)" stroke-width="2.6"/><circle r="8.6" fill="#000"/><circle r="8.7" fill="none" stroke="#fff2dc" stroke-width=".35"/><path d="M-21 0C-12 3.6 12 3.6 21 0 12 1.2-12 1.2-21 0z" fill="url(#disque)"/></g>`}
 ];
-const TEINTE=['#d98a5b','#bfe3f2','#8fc46a','#c9b18a','#7fb4c9','#e07a5f','#a7c7a0','#d8c46a','#9db7d6'];
+const TEINTE=[['#f3cbb0','#a86546','#2e140d'],['#d9f2ff','#5a9fc4','#0c2738'],['#d6f0d2','#5b9a72','#0d2a1c'],['#f0e2c6','#a58c62','#2b2113'],['#d3dcf5','#6478ad','#121a34'],['#ffd0bf','#b9553f','#33100b'],['#d2f3ee','#47948c','#0a2826'],['#f7ecc0','#b39a45','#2e260c'],['#e3e8ee','#7d8b99','#1a222a']];
 
 let D,root,byId={},at,cam,raf,trip=null;
 const kids=n=>n.enfants||[];
@@ -130,30 +142,40 @@ const nomC=e=>(e.id?e.id+' ':'')+e.nom;
 function draw(){
   let r=7;const rnd=()=>(r=r*16807%2147483647)/2147483647,last=TH[9]+.5;
   const cur=root.enfants.findIndex(e=>e.id===D.ici[0]),tc=TH[Math.max(cur,0)];
-  let s=`<path d="${route(0,last)}" fill="none" stroke="#0f3239" stroke-width="74" stroke-linecap="round"/><path d="${route(0,last)}" fill="none" stroke="#154048" stroke-width="30" stroke-linecap="round"/>`;
-  for(let i=0;i<230;i++){const t=rnd()*(last+1.2),[x,y]=sp(t),j=()=>(rnd()-.5)*(i%3?56:150);s+=`<circle cx="${(x+j()).toFixed(1)}" cy="${(y+j()).toFixed(1)}" r="${(.35+rnd()*rnd()*1.3).toFixed(2)}" fill="${['#f3ecdc','#bfe3f2','#ffc08a'][i%3]}" opacity="${(.35+rnd()*.6).toFixed(2)}"/>`}
-  s+=`<path d="${route(TH[0],tc)}" fill="none" stroke="#ff6242" stroke-width="3" class="fin"/><path d="${route(tc,TH[9])}" fill="none" stroke="#a9c4c0" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" class="fin"/>`;
+  // Étoiles : segments nuls à épaisseur fixe, elles restent des points à tout zoom.
+  const ciel=['','','',''],dot=(k,x,y)=>ciel[k]+=`M${x.toFixed(1)} ${y.toFixed(1)}h0`;
+  for(let i=0;i<1500;i++){const t=Math.sqrt(rnd())*(last+.6),[x,y]=sp(t),g=()=>(rnd()+rnd()+rnd()-1.5)*34;dot(i%23?i%6?0:1:2,x+g(),y+g())}
+  for(let i=0;i<420;i++)dot(i%9?3:1,(rnd()-.5)*1100,(rnd()-.5)*1100);
+  let s=`<circle r="250" fill="${lueur('ciel','#2b6f96',.3)}"/>`;
+  s+=[60,120,180,240].map(q=>`<circle r="${q}" fill="none" stroke="#8fdcf0" stroke-width="1" opacity=".07" class="fin"/>`).join('')+Array.from({length:12},(_,i)=>`<path d="M60 0H240" transform="rotate(${i*30})" stroke="#8fdcf0" stroke-width="1" opacity=".06" class="fin"/>`).join('');
+  s+=ciel.map((d,i)=>`<path d="${d}" class="fin" fill="none" stroke-linecap="round" stroke="${['#9cc9e6','#fff','#ffc79a','#c8d6e0'][i]}" stroke-width="${[1,1.8,2.4,1][i]}" opacity="${[.5,.85,.9,.45][i]}"/>`).join('');
+  const fait=route(TH[0],tc);
+  s+=`<path d="${fait}" fill="none" stroke="#8fdcf0" stroke-width="9" opacity=".16" class="fin"/><path d="${fait}" fill="none" stroke="#c9f1fb" stroke-width="1.8" class="fin"/><path d="${route(tc,TH[9])}" fill="none" stroke="#8fdcf0" stroke-width="1.2" stroke-dasharray="1 7" stroke-linecap="round" opacity=".8" class="fin"/>`;
   root.enfants.forEach((e,i)=>{
     const fade=e.etat==='prevu'?.8:1;
-    s+=`<circle cx="${e.x}" cy="${e.y}" r="13" fill="#0a262c"/><g opacity="${fade}">`;
-    kids(e).forEach(k=>s+=`<circle cx="${e.x}" cy="${e.y}" r="${k.r}" fill="none" stroke="#a9c4c0" stroke-width="1.2" opacity=".55" class="fin orb"/>`);
-    s+=`<g transform="translate(${e.x} ${e.y})"><circle r="19" fill="#0a262c" opacity=".55"/>${ART[i%ART.length]()}</g>`;
+    s+=`${i>2&&i<9?`<circle cx="${e.x}" cy="${e.y}" r="13" fill="#04070c"/>`:''}<g opacity="${fade}">`;
+    kids(e).forEach(k=>s+=`<circle cx="${e.x}" cy="${e.y}" r="${k.r}" fill="none" stroke="#8fdcf0" stroke-width="1" opacity=".4" class="fin orb"/>`);
+    s+=`<g transform="translate(${e.x} ${e.y})">${ART[i%ART.length]()}</g>`;
+    if(e.etat==='encours')s+=`<g transform="translate(${e.x} ${e.y})" fill="none" stroke="#ff6a3d" stroke-width="1.6" class="vise">${[0,90,180,270].map(a=>`<path d="M-21-15V-21H-15" transform="rotate(${a})" class="fin"/>`).join('')}</g>`;
     kids(e).forEach((k,j)=>{
-      const c=TEINTE[(i*2+j)%TEINTE.length],ring=k.etat==='encours'?`<circle r="4.6" fill="none" stroke="#ff6242" stroke-width="2.5" class="fin"/>`:'';
-      s+=`<g transform="translate(${k.x} ${k.y})"><circle r="3.4" fill="#0a262c"/><g transform="scale(.236)">${k.etat==='prevu'?`<circle r="13" fill="${c}" opacity=".6"/>`:ball(c,'#0a262c','<path d="M-13.6-3Q0 1 13.6-3L13 4Q0 8-13.4 4z" fill="#fff" opacity=".22"/>')}</g>${ring}</g>`;
+      // Livré ou en cours : sphère pleine. À venir : hologramme filaire.
+      const c=TEINTE[(i*2+j)%TEINTE.length],n=`k${i}-${j}`,plein=k.etat!=='prevu';
+      const fil=`<circle r="13" fill="#04070c"/><circle r="13" fill="${c[1]}" opacity=".16"/><g fill="none" stroke="${c[0]}" stroke-width=".45" opacity=".75"><circle r="13" stroke-width=".8"/><ellipse rx="5" ry="13"/><ellipse rx="10" ry="13"/><path d="M-13 0H13M-11.3-6.5H11.3M-11.3 6.5H11.3"/></g>`;
+      s+=`<g transform="translate(${k.x} ${k.y})"><g transform="scale(.25)">${plein?globe(n,...c,trait('M-13-4C-6 0 6-1 13-4M-13.5 2C-6 6 6 5 13.5 2M-11 8C-5 11 5 10 11 8',c[0],.5,.35)):fil}</g>${k.etat==='encours'?'<circle r="4.5" fill="none" stroke="#ff6a3d" stroke-width="1.6" stroke-dasharray="14 5" class="fin"/>':''}</g>`;
       if(!kids(k).length)return;
-      s+=`<g class="lots"><circle cx="${k.x}" cy="${k.y}" r="5.6" fill="none" stroke="#a9c4c0" stroke-width=".05"/>`;
+      s+=`<g class="lots"><circle cx="${k.x}" cy="${k.y}" r="5.6" fill="none" stroke="#8fdcf0" stroke-width="1" opacity=".5" class="fin"/>`;
       kids(k).forEach(l=>{
         s+=lune(l,.62);
-        if(kids(l).length)s+=`<g class="tasks"><circle cx="${l.x}" cy="${l.y}" r="1.5" fill="none" stroke="#a9c4c0" stroke-width=".015"/>${kids(l).map(t=>lune(t,.17)).join('')}</g>`;
+        if(kids(l).length)s+=`<g class="tasks"><circle cx="${l.x}" cy="${l.y}" r="1.5" fill="none" stroke="#8fdcf0" stroke-width="1" opacity=".5" class="fin"/>${kids(l).map(t=>lune(t,.17)).join('')}</g>`;
       });
       s+='</g>';
     });
     s+='</g>';
   });
-  $('sky').innerHTML=s;
+  teinte('fait','#fff','#8fdcf0','#1f5a70');teinte('encours','#ffe3d3','#ff6a3d','#6e1f08');
+  $('sky').innerHTML=`<defs>${DEFS.join('')}</defs>`+s;
 }
-const lune=(e,r)=>{const c={fait:['#f3ecdc','#f3ecdc'],encours:['#ff6242','#ff6242'],prochain:['#0a262c','#ff6242'],prevu:['#0a262c','#a9c4c0']}[e.etat];return`<circle cx="${e.x}" cy="${e.y}" r="${r}" fill="${c[0]}" stroke="${c[1]}" stroke-width="${r*.14}"/>`};
+const lune=(e,r)=>{const c={fait:['url(#gfait)','#c9f1fb'],encours:['url(#gencours)','#ffb296'],prochain:['#1b0f0b','#ff6a3d'],prevu:['#04070c','#7f9bab']}[e.etat];return`<circle cx="${e.x}" cy="${e.y}" r="${r}" fill="${c[0]}" stroke="${c[1]}" stroke-width="1.4" class="fin"/>`};
 
 // Caméra : x, y au centre, s = largeur vue en unités.
 const VUE=[430,122,17.5,5];
@@ -217,7 +239,7 @@ function panneau(e){
   if(!e.d){
     const g=root.enfants.map(s=>({s,l:s.o.livrables?s.enfants:[s]})),tous=g.filter(x=>!x.s.o.optionnel).flatMap(x=>x.l),ok=tous.filter(x=>x.etat==='fait').length;
     h=`<h2>On est à ${esc(nomC(ici.d>1?chemin(ici)[2]:ici))}</h2><p>${esc(D.maintenant)}</p>
-    ${D.attente.length?`<section class="you"><h3>En attente de toi</h3>${puces(D.attente)}</section>`:''}
+    ${D.attente.length?`<section class="you"><div><h3>En attente de toi</h3>${puces(D.attente)}</div></section>`:''}
     <h3>Ensuite</h3>${puces(D.prochain)}
     <h3>${ok} livrables clos sur ${tous.length}</h3><div class="bar" aria-hidden="true">${g.map(x=>`<span style="--n:${x.l.length}">${x.l.map(l=>`<i class="${l.etat} ${x.s.o.optionnel?'opt':''}"></i>`).join('')}</span>`).join('')}</div><p class="soft">Un bloc par livrable, groupés de E1 à E10. L'étape E10, optionnelle, n'est pas comptée.</p>
     <h3>Les dix étapes</h3>${liste(e.enfants)}
