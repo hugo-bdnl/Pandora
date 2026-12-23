@@ -251,6 +251,8 @@ mod tests {
             category: CategoryId(category.to_owned()),
             horizons_id: horizons.map(str::to_owned),
             hint: RenderHint::Point,
+            emission: None,
+            tint: None,
         }
     }
 

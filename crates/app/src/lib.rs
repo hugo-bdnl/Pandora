@@ -31,7 +31,8 @@ pub mod sky;
 pub mod unmapped;
 
 pub use driver::{Driver, DriverContext, DriverFrame, DriverInfo};
-pub use pandora_model::{CategoryId, ObjectId, RenderHint};
+pub use pandora_model::emission::{TEMPERATURE_SUN_NOMINAL_K, luminosity_w};
+pub use pandora_model::{CategoryId, Emission, ObjectId, RenderHint};
 pub use pandora_render::PresentModeRequest;
 pub use pandora_world::{FrameState, ObjectSample};
 

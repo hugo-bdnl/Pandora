@@ -1,7 +1,7 @@
 //! Seule sortie vers `app` et le rendu ; constructible hors de `World` (lab, ADR-0017). Contrat figé en L0.
 
 use pandora_coords::UniversePos;
-use pandora_model::{CategoryId, Fidelity, ObjectId, RegionId, RenderHint};
+use pandora_model::{CategoryId, Emission, Fidelity, ObjectId, RegionId, RenderHint, UniformTint};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ObjectSample {
@@ -12,6 +12,10 @@ pub struct ObjectSample {
     pub category: CategoryId,
     pub horizons_id: Option<String>,
     pub hint: RenderHint,
+    /// Ce que le corps émet à `t_tdb_s` (ADR-0031) ; `None` : il n'éclaire pas. Ni le nom ni la catégorie n'y changent rien.
+    pub emission: Option<Emission>,
+    /// Teinte unie d'un corps créé qui a une composition et un albédo de Bond (ADR-0032 point 4) ; `None` sinon.
+    pub tint: Option<UniformTint>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

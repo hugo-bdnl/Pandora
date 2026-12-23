@@ -13,7 +13,10 @@
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use pandora_app::{CategoryId, FrameState, ObjectId, ObjectSample, RenderHint};
+use pandora_app::{
+    CategoryId, Emission, FrameState, ObjectId, ObjectSample, RenderHint,
+    TEMPERATURE_SUN_NOMINAL_K, luminosity_w,
+};
 use pandora_coords::UniversePos;
 use pandora_coords::glam::DVec3;
 use pandora_render::geometry::{MeshKind, test_material};
@@ -540,6 +543,13 @@ impl Scene {
                     hint: RenderHint::Sphere {
                         texture: Some(self.material_of(&body.id, is_sun).0),
                     },
+                    // Seul le Soleil émet (ADR-0031), aux valeurs nominales comme dans le produit.
+                    emission: is_sun.then_some(Emission {
+                        radius_m: body.radius_m,
+                        effective_temperature_k: TEMPERATURE_SUN_NOMINAL_K,
+                        luminosity_w: luminosity_w(body.radius_m, TEMPERATURE_SUN_NOMINAL_K),
+                    }),
+                    tint: None,
                 })
             })
             .collect::<Result<Vec<_>, String>>()?;

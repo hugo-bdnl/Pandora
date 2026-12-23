@@ -20,12 +20,11 @@
 use pandora_sim::constants::{GM_SUN_M3_PER_S2, GM_SUN_NOMINAL_M3_PER_S2};
 use pandora_sim::det_math;
 
-/// `L☉ᴺ`, W : 3,828 × 10²⁶ (nominale exacte, IAU 2015 B3, constantes.md).
-pub const LUMINOSITY_SUN_NOMINAL_W: f64 = 3.828e26;
-/// `R☉ᴺ`, m : 6,957 × 10⁸ (nominale exacte, IAU 2015 B3, constantes.md).
-pub const RADIUS_SUN_NOMINAL_M: f64 = 6.957e8;
-/// `T☉ᴺ`, K : 5772 (nominale exacte, IAU 2015 B3, constantes.md). Valeur de conversion Stefan-Boltzmann d'etoiles.md.
-pub const TEMPERATURE_SUN_NOMINAL_K: f64 = 5772.0;
+/// Valeurs nominales du Soleil (IAU 2015 B3), définies une fois dans `model` (l'émission les lit aussi) ; `T☉ᴺ` est la
+/// valeur de conversion Stefan-Boltzmann d'etoiles.md.
+pub use pandora_model::emission::{
+    LUMINOSITY_SUN_NOMINAL_W, RADIUS_SUN_NOMINAL_M, TEMPERATURE_SUN_NOMINAL_K,
+};
 
 /// Borne basse du domaine, M☉ (Eker et al. 2018 : 0,179 ≤ M).
 pub const DOMAIN_MIN_SOLAR: f64 = 0.179;
@@ -34,8 +33,8 @@ pub const DOMAIN_MAX_SOLAR: f64 = 31.0;
 
 /// Identifiant Horizons (`COMMAND`) du Soleil, seule étoile à valeurs réelles de référence : elle est ancrée sur
 /// [`SUN_ANCHOR`] (etoiles.md « Ancrage sur le Soleil »). Les données du Soleil ne portent ni L ni T : la référence est
-/// ici, et non dans les données, jusqu'à ce que `data/bodies/` les fournisse.
-pub const SUN_HORIZONS_ID: &str = "10";
+/// dans `model`, et non dans les données, jusqu'à ce que `data/bodies/` les fournisse.
+pub use pandora_model::emission::SUN_HORIZONS_ID;
 
 /// Identifiant du modèle dans les provenances `Derived` et `Speculative` (ADR-0012).
 pub const MODEL_ID: &str = "stellar-eker-2018";

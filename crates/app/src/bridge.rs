@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 
+use pandora_content::categories::appearance;
 use pandora_coords::{CameraView, UniversePos};
 use pandora_data::DataSet;
 use pandora_model::galactic::solar_system_origin;
@@ -116,6 +117,16 @@ impl ShapeTable {
     }
 }
 
+/// Clé de matériau d'un corps sans texture : sa catégorie, sauf si elle est aussi la clé d'un corps réel (`moon`), pour
+/// qu'aucun corps créé n'en prenne l'aspect (ADR-0032 point 4).
+fn untextured_key(category: &str) -> String {
+    if appearance::is_texture_key(category) {
+        format!("category:{category}")
+    } else {
+        category.to_owned()
+    }
+}
+
 /// Traduit `state` (positions déjà hiérarchiques) ; `shapes` donne la forme aplatie des corps (`ShapeTable::default()` : sphères).
 ///
 /// Sans étoile dans la frame (scènes de mesure du lab), la lumière vient de l'origine du système solaire
@@ -132,9 +143,9 @@ pub fn bridge(state: &FrameState, shapes: &ShapeTable) -> Bridged {
         .iter()
         .filter_map(|o| {
             let material = match &o.hint {
-                RenderHint::Sphere { texture } => {
-                    texture.clone().unwrap_or_else(|| o.category.0.clone())
-                }
+                RenderHint::Sphere { texture } => texture
+                    .clone()
+                    .unwrap_or_else(|| untextured_key(&o.category.0)),
                 _ => return None,
             };
             Some(BodyDraw {
@@ -247,6 +258,8 @@ mod tests {
             category: CategoryId(category.to_owned()),
             horizons_id: None,
             hint,
+            emission: None,
+            tint: None,
         }
     }
 
@@ -285,6 +298,20 @@ mod tests {
         assert_eq!(b.sun, state.objects[1].position);
         // Tous les objets, y compris les points, sont candidats à un marqueur.
         assert_eq!(b.marker_sources.len(), 3);
+    }
+
+    #[test]
+    fn an_untextured_body_never_takes_the_key_of_a_real_one() {
+        let b = bridge(
+            &state(vec![sample(
+                1,
+                "moon",
+                5.0,
+                RenderHint::Sphere { texture: None },
+            )]),
+            &ShapeTable::default(),
+        );
+        assert_eq!(b.bodies[0].material, MaterialKey("category:moon".into()));
     }
 
     #[test]

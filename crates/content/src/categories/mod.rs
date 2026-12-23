@@ -1,5 +1,6 @@
 //! Catégories livrées (ADR-0011) ; une ligne d'enregistrement par catégorie dans `builtin.rs` (chaîne P7, P5, P6).
 
+pub mod appearance;
 pub mod asteroid;
 pub mod dwarf_planet;
 pub mod moon;
@@ -19,36 +20,65 @@ pub use star::Star;
 pub use test_mass::TestMass;
 
 /// Grandeurs des catégories à corps massif (étoile, planète, lune, planète naine, astéroïde) : le GM est obligatoire (il
-/// fait la gravité, EF-02), le rayon facultatif. Bornes de [`crate::bounds`] (lot P5b) : GM dans
-/// `[G × 1 kg, 10²³]` m³/s² (un GM nul, donc une masse nulle, est refusé : decision O-1), rayon dans `]0, 10¹²]` m.
+/// fait la gravité, EF-02), tout le reste est facultatif (un objet d'E1.2 reste valide). Bornes de [`crate::bounds`] : GM
+/// dans `[G × 1 kg, 10²³]` m³/s² (un GM nul, donc une masse nulle, est refusé : decision O-1), rayon dans `]0, 10¹²]` m ;
+/// grandeurs de la liste fermée d'ADR-0032 point 1 : voir `bounds`.
 pub(crate) fn massive_specs() -> &'static [PropertySpec] {
     static SPECS: OnceLock<Vec<PropertySpec>> = OnceLock::new();
-    SPECS.get_or_init(|| {
-        vec![
-            PropertySpec {
-                key: PropertyKey::new(keys::GM),
-                unit: Unit::M3PerS2,
-                required: true,
-                editable: true,
-                min_si: crate::bounds::MASSIVE_GM_MIN_M3_PER_S2,
-                max_si: crate::bounds::GM_MAX_M3_PER_S2,
-            },
-            PropertySpec {
-                key: PropertyKey::new(keys::RADIUS),
-                unit: Unit::M,
-                required: false,
-                editable: true,
-                min_si: f64::MIN_POSITIVE,
-                max_si: crate::bounds::RADIUS_MAX_M,
-            },
-        ]
-    })
+    SPECS.get_or_init(build_massive_specs)
 }
 
-/// Sphère dont le matériau est le nom de l'objet en minuscules (clé de scène : `earth`, `sun`, `ceres`...).
-pub(crate) fn sphere_named(object: &Object) -> RenderHint {
+fn build_massive_specs() -> Vec<PropertySpec> {
+    use crate::bounds::*;
+    let spec = |key: &str, unit, min_si, max_si| PropertySpec {
+        key: PropertyKey::new(key),
+        unit,
+        required: false,
+        editable: true,
+        min_si,
+        max_si,
+    };
+    let gm = PropertySpec {
+        required: true,
+        ..spec(
+            keys::GM,
+            Unit::M3PerS2,
+            MASSIVE_GM_MIN_M3_PER_S2,
+            GM_MAX_M3_PER_S2,
+        )
+    };
+    let positive = |key, unit| spec(key, unit, f64::MIN_POSITIVE, f64::MAX);
+    let fraction = |key| spec(key, Unit::Dimensionless, 0.0, 1.0);
+    let angle = |key, min_si, max_si| spec(key, Unit::Rad, min_si, max_si);
+    vec![
+        gm,
+        spec(keys::RADIUS, Unit::M, f64::MIN_POSITIVE, RADIUS_MAX_M),
+        positive(keys::LUMINOSITY, Unit::W),
+        positive(keys::EFFECTIVE_TEMPERATURE, Unit::K),
+        fraction(keys::BOND_ALBEDO),
+        fraction(keys::ICE_FRACTION),
+        fraction(keys::GAS_FRACTION),
+        positive(keys::ROTATION_PERIOD, Unit::S),
+        angle(keys::OBLIQUITY, 0.0, OBLIQUITY_MAX_RAD),
+        angle(keys::POLE_RIGHT_ASCENSION, 0.0, FULL_TURN_RAD),
+        angle(
+            keys::POLE_DECLINATION,
+            -POLE_DECLINATION_MAX_RAD,
+            POLE_DECLINATION_MAX_RAD,
+        ),
+        angle(keys::PRIME_MERIDIAN_J2000, 0.0, FULL_TURN_RAD),
+    ]
+}
+
+/// Sphère d'un corps massif : la texture d'un corps réel vient de son `horizons_id`, jamais de son nom (ADR-0032
+/// point 4). Sans `horizons_id` (corps créé) : aucune texture.
+pub(crate) fn sphere_of(object: &Object) -> RenderHint {
     RenderHint::Sphere {
-        texture: Some(object.name.to_lowercase()),
+        texture: object
+            .horizons_id
+            .as_deref()
+            .and_then(appearance::texture_key)
+            .map(str::to_owned),
     }
 }
 
@@ -76,7 +106,7 @@ macro_rules! massive_category {
             }
 
             fn render_hint(&self, object: &pandora_model::Object) -> pandora_model::RenderHint {
-                $crate::categories::sphere_named(object)
+                $crate::categories::sphere_of(object)
             }
         }
     };
@@ -85,7 +115,7 @@ pub(crate) use massive_category;
 
 #[cfg(test)]
 mod tests {
-    use pandora_model::{Category, CategoryId, DynamicsRole, Object, Provenance};
+    use pandora_model::{Category, CategoryId, DynamicsRole, ModelError, Object, Provenance};
 
     use super::*;
 
@@ -141,12 +171,160 @@ mod tests {
     }
 
     #[test]
-    fn a_massive_sphere_is_keyed_by_its_lowercase_name() {
+    fn a_massive_sphere_is_keyed_by_its_horizons_id_never_by_its_name() {
         assert_eq!(
             Planet.render_hint(&named("Earth")),
+            RenderHint::Sphere { texture: None }
+        );
+        let real = Object {
+            horizons_id: Some("399".to_owned()),
+            ..named("Renamed")
+        };
+        assert_eq!(
+            Planet.render_hint(&real),
             RenderHint::Sphere {
                 texture: Some("earth".into())
             }
         );
+    }
+
+    fn with(values: &[(&str, f64, Unit)]) -> Object {
+        let mut object = named("p");
+        let provenance = object.provenance.clone();
+        for (key, value_si, unit) in [(keys::GM, 4.0e14, Unit::M3PerS2)].iter().chain(values) {
+            let quantity = pandora_model::Quantity {
+                value_si: *value_si,
+                unit: *unit,
+                provenance: provenance.clone(),
+            };
+            object.properties.insert(PropertyKey::new(key), quantity);
+        }
+        object
+    }
+
+    #[test]
+    fn an_e12_object_without_the_e21_quantities_is_valid() {
+        assert_eq!(Planet.validate(&with(&[])), Ok(()));
+    }
+
+    #[test]
+    fn the_e21_quantities_are_accepted_at_their_bounds_and_refused_beyond() {
+        use std::f64::consts::{FRAC_PI_2, PI, TAU};
+        const D: Unit = Unit::Dimensionless;
+        let accepted: [(&str, f64, Unit); 17] = [
+            (keys::BOND_ALBEDO, 0.0, D),
+            (keys::BOND_ALBEDO, 1.0, D),
+            (keys::ICE_FRACTION, 1.0, D),
+            (keys::GAS_FRACTION, 1.0, D),
+            (keys::ROTATION_PERIOD, f64::MIN_POSITIVE, Unit::S),
+            (keys::OBLIQUITY, 0.0, Unit::Rad),
+            (keys::OBLIQUITY, PI, Unit::Rad),
+            (keys::POLE_RIGHT_ASCENSION, 0.0, Unit::Rad),
+            (keys::POLE_RIGHT_ASCENSION, TAU, Unit::Rad),
+            (keys::POLE_DECLINATION, -FRAC_PI_2, Unit::Rad),
+            (keys::POLE_DECLINATION, FRAC_PI_2, Unit::Rad),
+            (keys::PRIME_MERIDIAN_J2000, 0.0, Unit::Rad),
+            (keys::PRIME_MERIDIAN_J2000, TAU, Unit::Rad),
+            (keys::LUMINOSITY, 1.0e-30, Unit::W),
+            (keys::EFFECTIVE_TEMPERATURE, 3000.0, Unit::K),
+            (keys::RADIUS, 6.0e6, Unit::M),
+            (keys::ROTATION_PERIOD, 1.0e9, Unit::S),
+        ];
+        for value in accepted {
+            assert_eq!(Planet.validate(&with(&[value])), Ok(()), "{value:?}");
+        }
+        for value in [
+            (keys::BOND_ALBEDO, -0.01, D),
+            (keys::BOND_ALBEDO, 1.01, D),
+            (keys::ICE_FRACTION, -0.01, D),
+            (keys::GAS_FRACTION, 1.01, D),
+            (keys::ROTATION_PERIOD, 0.0, Unit::S),
+            (keys::OBLIQUITY, -0.01, Unit::Rad),
+            (keys::OBLIQUITY, 3.15, Unit::Rad),
+            (keys::POLE_RIGHT_ASCENSION, -0.01, Unit::Rad),
+            (keys::POLE_DECLINATION, 1.58, Unit::Rad),
+            (keys::PRIME_MERIDIAN_J2000, 6.29, Unit::Rad),
+            (keys::EFFECTIVE_TEMPERATURE, 0.0, Unit::K),
+        ] {
+            assert!(
+                matches!(
+                    Planet.validate(&with(&[value])),
+                    Err(ModelError::OutOfRange { .. })
+                ),
+                "{value:?}"
+            );
+        }
+        assert!(matches!(
+            Planet.validate(&with(&[(keys::OBLIQUITY, 0.1, D)])),
+            Err(ModelError::UnitMismatch(_))
+        ));
+    }
+
+    fn fraction(value_si: f64) -> pandora_model::Quantity {
+        pandora_model::Quantity {
+            value_si,
+            unit: Unit::Dimensionless,
+            provenance: named("p").provenance,
+        }
+    }
+
+    /// Passer de glace 0,9 / gaz 0 à glace 0 / gaz 0,95 : les états intermédiaires d'un événement ne sont pas contrôlés,
+    /// l'ordre des écritures est indifférent.
+    #[test]
+    fn the_two_fractions_can_be_rewritten_in_either_order() {
+        const D: Unit = Unit::Dimensionless;
+        let categories = crate::builtin().expect("registres").categories;
+        let start = with(&[(keys::ICE_FRACTION, 0.9, D), (keys::GAS_FRACTION, 0.0, D)]);
+        let id = start.id;
+        let store = pandora_model::ObjectStore::empty()
+            .with_object(start, &categories)
+            .expect("objet");
+        let ice = (keys::ICE_FRACTION, 0.0);
+        let gas = (keys::GAS_FRACTION, 0.95);
+        for order in [[ice, gas], [gas, ice]] {
+            let mut next = store.clone();
+            for (key, value) in order {
+                next = next
+                    .with_property(id, PropertyKey::new(key), fraction(value), &categories)
+                    .unwrap_or_else(|e| panic!("{order:?} : {e:?}"));
+            }
+            let object = next.get(id).expect("objet");
+            assert_eq!(pandora_model::Composition::check_object(object), Ok(()));
+        }
+    }
+
+    /// L'état final d'un événement et un objet entier (ajout, chargement) sont contrôlés, à quelques ulp près.
+    #[test]
+    fn a_whole_object_whose_fractions_exceed_one_is_refused() {
+        const D: Unit = Unit::Dimensionless;
+        let categories = crate::builtin().expect("registres").categories;
+        let add = |ice, gas| {
+            let object = with(&[(keys::ICE_FRACTION, ice, D), (keys::GAS_FRACTION, gas, D)]);
+            pandora_model::ObjectStore::empty().with_object(object, &categories)
+        };
+        assert!(matches!(add(0.6, 0.5), Err(ModelError::OutOfRange { .. })));
+        assert!(matches!(
+            add(0.5, 0.5 + 1.0e-12),
+            Err(ModelError::OutOfRange { .. })
+        ));
+        // 0,71 % de glace et 99,29 % de gaz font 1,0000000000000002 : saisie légitime, sans roche négative.
+        let (ice, gas) = (0.71 / 100.0, 99.29 / 100.0);
+        assert!(ice + gas > 1.0);
+        assert!(add(ice, gas).is_ok());
+        let composition = pandora_model::Composition::new(ice, gas).expect("composition");
+        assert_eq!(composition.rock_fraction(), 0.0);
+    }
+
+    /// `atan2` rend ]-pi ; pi] : l'ascension droite du cas sans inclinaison (CRA § 5) vaut -90 degrés, refusée telle quelle,
+    /// acceptée une fois ramenée dans [0 ; 2 pi[.
+    #[test]
+    fn a_right_ascension_from_atan2_is_normalised_before_it_is_stored() {
+        use std::f64::consts::{FRAC_PI_2, PI};
+        let raw = -FRAC_PI_2;
+        let key = |v| with(&[(keys::POLE_RIGHT_ASCENSION, v, Unit::Rad)]);
+        assert!(Planet.validate(&key(raw)).is_err());
+        let stored = pandora_sim::kepler::wrap_two_pi(raw);
+        assert_eq!(stored, PI + FRAC_PI_2);
+        assert_eq!(Planet.validate(&key(stored)), Ok(()));
     }
 }

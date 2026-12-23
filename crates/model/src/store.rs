@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::category::CategoryRegistry;
+use crate::composition::Composition;
 use crate::error::ModelError;
 use crate::ids::{ObjectId, PropertyKey, keys};
 use crate::object::Object;
@@ -61,6 +62,13 @@ impl ObjectStore {
             .validate(o)
     }
 
+    /// Objet entier (ajout, chargement) : sa catégorie, puis les contrôles entre grandeurs, qui ne s'appliquent pas aux
+    /// états intermédiaires d'un événement.
+    fn validated_whole(o: &Object, reg: &CategoryRegistry) -> Result<(), ModelError> {
+        Self::validated(o, reg)?;
+        Composition::check_object(o)
+    }
+
     fn with_table(&self, objects: BTreeMap<ObjectId, Arc<Object>>, next_id: u64) -> Self {
         Self {
             objects: Arc::new(objects),
@@ -73,7 +81,7 @@ impl ObjectStore {
         if self.objects.contains_key(&o.id) {
             return Err(ModelError::DuplicateObject(o.id));
         }
-        Self::validated(&o, reg)?;
+        Self::validated_whole(&o, reg)?;
         let next_id = self.next_id.max(Self::successor(o.id)?);
         let mut table = (*self.objects).clone();
         table.insert(o.id, Arc::new(o));
@@ -94,7 +102,7 @@ impl ObjectStore {
             if table.contains_key(&o.id) {
                 return Err(ModelError::DuplicateObject(o.id));
             }
-            Self::validated(&o, reg)?;
+            Self::validated_whole(&o, reg)?;
             next_id = next_id.max(Self::successor(o.id)?);
             table.insert(o.id, Arc::new(o));
         }

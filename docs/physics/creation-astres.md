@@ -162,7 +162,7 @@ $$T_{eq} = \Big[\frac{(1-A)}{4\,\sigma}\sum_k \frac{L_k}{4\pi d_k^2}\Big]^{1/4}$
 
 - Facteur 1/4 : chaleur répartie sur toute la sphère, émissivité 1 ([CA11]). C'est une température de corps noir moyenne, pas celle du
   sol. Sans redistribution, l'hémisphère de jour monterait à `(8/3)^{1/4}` = 1,278 fois cette valeur ([CA11], facteur 2/3).
-- Les flux s'ajoutent, jamais les températures. `L_k` de l'étoile telle qu'au magasin ; Soleil non modifié : `L☉ᴺ`.
+- Les flux s'ajoutent, jamais les températures. `L_k` calculée à la lecture par la forme normalisée du § 1, depuis le rayon et la température en vigueur (la même que celle publiée au rendu, `Emission`), jamais lue au magasin : une étoile d'E1.2 dont seul le rayon a changé y garde une valeur périmée. Soleil non modifié : `L☉ᴺ`.
 - Mention affichée : « Température d'équilibre, sans atmosphère ». Aucune étoile, ou `A = 1` : afficher « — » ou 0 K, sans erreur.
 - Instantanée : sur une orbite excentrique elle varie comme `r^{−1/2}` ; l'inertie thermique est ignorée.
 - Ignoré : effet de serre, chaleur interne (Jupiter émet plus qu'il n'absorbe, [LI18]), éclipses, lumière d'une planète voisine, marées,
@@ -223,7 +223,7 @@ une fois à `t_e`.
    référence, `n̂` = son origine des longitudes.
 2. Pôle (sens de la rotation) : **`k = cos ε ĥ + sin ε (ĥ × n̂)`**. D154 ne donne pas de direction à l'inclinaison : ce choix est une
    **convention**, qui redonne la Terre (`ε` = 23,44°, `i = 0`, `Ω = 0` : pôle vers la longitude écliptique 90°).
-3. `α₀ = atan2(k_y, k_x)`, `δ₀ = atan2(k_z, √(k_x² + k_y²))` ; si `√(k_x² + k_y²) < 10⁻¹²`, `α₀ = 0`. Pas de terme en T ni périodique.
+3. `α₀ = atan2(k_y, k_x)`, `δ₀ = atan2(k_z, √(k_x² + k_y²))` ; si `√(k_x² + k_y²) < 10⁻¹²`, `α₀ = 0`. `α₀` est ramenée dans [0 ; 360°[ avant d'être écrite au magasin. Pas de terme en T ni périodique.
 4. `W = W₀ + Ẇ d`, `Ẇ = 360 × 86 400/P` (degrés par jour, toujours > 0), `W₀ = −Ẇ d(t_e)` modulo 360 : méridien origine au nœud à `t_e`. Rotation
    rétrograde : `ε > 90°`, jamais `P < 0`.
 5. **Modifier la période** à `t_m` : `W₀' = W(t_m) − Ẇ' d(t_m)`, sans saut d'image. **Modifier l'inclinaison** : étapes 1 à 3 avec l'orbite osculatrice autour
@@ -340,7 +340,7 @@ Contrôles hors des nœuds : `ρ_V(2000)` = 3,095715 × 10⁻⁵ ; `ρ_V(60 000)
 
 Comparaison : un corps noir pur serait 2,4 fois trop brillant à 0,179 M☉, 1,8 fois à 0,3 M☉ et 1,2 fois à 5 M☉ ; raison du choix de D160.
 
-**Conditions d'usage de la table** : la page n'indique aucune licence. Elle demande de citer Pecaut & Mamajek 2013. Droit de redistribution : **NON VÉRIFIÉ**.
+**Conditions d'usage de la table** : la page n'indique aucune licence. Elle demande de citer Pecaut & Mamajek 2013. Droit de redistribution : aucune licence ni interdiction trouvée ; usage avec citation accepté par l'owner (D164).
 Dispersion entre étoiles réelles de même température : non chiffrée.
 
 Aussi ignoré : assombrissement du bord propre à l'étoile (celui du Soleil pour toutes, ADR-0031), bandes V et `ȳ` assimilées ([rendu-photometrie.md § 3](rendu-photometrie.md#3-point-zéro-photométrique)).

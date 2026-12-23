@@ -59,7 +59,7 @@ fn invalid(what: &str) -> SimError {
 }
 
 /// Angle ramené dans `[0 ; 2π)`.
-fn wrap_two_pi(angle: f64) -> f64 {
+pub fn wrap_two_pi(angle: f64) -> f64 {
     let wrapped = angle - TWO_PI * (angle / TWO_PI).floor();
     if wrapped >= TWO_PI { 0.0 } else { wrapped }
 }

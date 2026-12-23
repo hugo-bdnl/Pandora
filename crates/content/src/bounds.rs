@@ -34,6 +34,12 @@ pub const GM_MAX_M3_PER_S2: f64 = 1.0e23;
 pub const POSITION_MAX_M: f64 = 1.0e15;
 /// Vitesse maximale, en fraction de c.
 pub const VELOCITY_MAX_OVER_C: f64 = 0.1;
+/// Inclinaison maximale de l'axe : 180° (CRA § 5, spec 005 CA-174).
+pub const OBLIQUITY_MAX_RAD: f64 = std::f64::consts::PI;
+/// Tour complet : borne haute de l'ascension droite du pôle et de `W₀` (domaine d'un angle, CRA § 5).
+pub const FULL_TURN_RAD: f64 = std::f64::consts::TAU;
+/// Déclinaison du pôle : ±90° (CRA § 5).
+pub const POLE_DECLINATION_MAX_RAD: f64 = std::f64::consts::FRAC_PI_2;
 
 fn out_of_bounds(quantity: &str, value: f64) -> EventError {
     EventError::OutOfBounds {

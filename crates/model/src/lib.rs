@@ -2,6 +2,8 @@
 #![forbid(unsafe_code)]
 
 pub mod category;
+pub mod composition;
+pub mod emission;
 pub mod error;
 pub mod galactic;
 pub mod ids;
@@ -14,6 +16,8 @@ pub mod state_vector;
 pub mod store;
 
 pub use category::{Category, CategoryRegistry, PropertySpec, validate_against_specs};
+pub use composition::{Composition, CompositionClass, UniformTint};
+pub use emission::{Emission, EmissionModel};
 pub use error::ModelError;
 pub use ids::{
     CategoryId, EventId, FileDigest, MessageKey, ModelId, ObjectId, PropertyKey, RegionId,

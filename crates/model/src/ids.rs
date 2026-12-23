@@ -76,6 +76,28 @@ pub mod keys {
     pub const LUMINOSITY: &str = "luminosity";
     /// Température effective d'une étoile (`Unit::K`), dérivée de la masse (EF-18, lot P5c).
     pub const EFFECTIVE_TEMPERATURE: &str = "effective_temperature";
+    // Liste fermée d'ADR-0032 point 1 (E2.1) : toutes facultatives au magasin (bornes : `content::bounds`).
+    /// Albédo de Bond (`Unit::Dimensionless`).
+    pub const BOND_ALBEDO: &str = "bond_albedo";
+    /// Fraction de glace en masse (`Unit::Dimensionless`). `create-body` écrit TOUJOURS les deux fractions, zéros compris.
+    /// Somme glace + gaz : `Composition::check_object`.
+    pub const ICE_FRACTION: &str = "ice_fraction";
+    /// Fraction de gaz H/He en masse (`Unit::Dimensionless`) ; le reste après glace et gaz est de la roche.
+    pub const GAS_FRACTION: &str = "gas_fraction";
+    /// Période de rotation sidérale (`Unit::S`), toujours > 0 ; rotation rétrograde : inclinaison > π/2.
+    pub const ROTATION_PERIOD: &str = "rotation_period";
+    /// Inclinaison de l'axe à la création sur le plan de l'orbite ou, sans orbite, de référence (`Unit::Rad`). Le magasin
+    /// ne garde ni le centre ni le plan : `modify-body` les porte dans sa charge utile quand l'inclinaison change (CRA § 5
+    /// étape 5).
+    pub const OBLIQUITY: &str = "obliquity";
+    /// Ascension droite ICRF du pôle de rotation (`Unit::Rad`), dans [0 ; 2π[ : ramener le résultat d'`atan2` (`]-π ; π]`)
+    /// par `pandora_sim::kepler::wrap_two_pi` avant de l'écrire.
+    pub const POLE_RIGHT_ASCENSION: &str = "pole_right_ascension";
+    /// Déclinaison ICRF du pôle de rotation (`Unit::Rad`).
+    pub const POLE_DECLINATION: &str = "pole_declination";
+    /// `W₀` : angle du méridien origine à J2000 TDB (`Unit::Rad`), CRA § 5 étape 4, dans [0 ; 2π[ : ramené par
+    /// `pandora_sim::kepler::wrap_two_pi` avant d'être écrit.
+    pub const PRIME_MERIDIAN_J2000: &str = "prime_meridian_j2000";
     /// Clé réservée désignant l'état dynamique d'un objet dans les rapports de provenance (`state_provenance`).
     pub const STATE: &str = "state";
 }

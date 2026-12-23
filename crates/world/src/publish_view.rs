@@ -24,8 +24,8 @@ use std::sync::Arc;
 use pandora_coords::UniversePos;
 use pandora_coords::glam::{DQuat, DVec3};
 use pandora_model::{
-    CategoryId, CategoryRegistry, DynamicsRole, ModelError, ModelId, ObjectId, ObjectStore, Region,
-    SelectedState, StateVector, keys,
+    CategoryId, CategoryRegistry, DynamicsRole, EmissionModel, ModelError, ModelId, ObjectId,
+    ObjectStore, Region, SelectedState, StateVector, UniformTint, keys,
 };
 use pandora_sim::IauPole;
 use rayon::prelude::*;
@@ -122,19 +122,25 @@ struct Entry {
     /// Éléments de rotation du corps dessiné (lot 3g, D136), par son numéro Horizons. `None` : objet créé par un événement ou
     /// sans élément : orientation `IDENTITY` (`orientation-corps.md` § 7). Partagé avec le monde (`Arc`).
     pole: Option<Arc<IauPole>>,
+    /// Modèle d'émission du corps dessiné, tiré de ses grandeurs (ADR-0031 point 2) ; `None` : il n'émet pas.
+    emission: Option<EmissionModel>,
 }
 
-/// L'échantillon d'un corps dessiné à `position` et à l'instant `t_tdb_s` : orientation par [`orientation_at`] (fonction
-/// pure de `t`, sans état ni allocation), l'identité sans éléments.
+/// L'échantillon d'un corps dessiné à `position` et à l'instant `t_tdb_s` : orientation par [`orientation_at`] (l'identité
+/// sans éléments) et émission par [`EmissionModel::at`], fonctions pures de `t`, sans état ni allocation.
 fn body_sample(
     sample: &ObjectSample,
-    pole: Option<&Arc<IauPole>>,
+    entry: &Entry,
     position: UniversePos,
     t_tdb_s: f64,
 ) -> ObjectSample {
     ObjectSample {
         position,
-        orientation: pole.map_or(DQuat::IDENTITY, |p| orientation_at(p, t_tdb_s)),
+        orientation: entry
+            .pole
+            .as_ref()
+            .map_or(DQuat::IDENTITY, |p| orientation_at(p, t_tdb_s)),
+        emission: entry.emission.map(|m| m.at(t_tdb_s)),
         ..ObjectSample::clone(sample)
     }
 }
@@ -221,6 +227,8 @@ impl ReadPlan {
                                 category: object.category.clone(),
                                 horizons_id: object.horizons_id.clone(),
                                 hint: category.render_hint(object),
+                                emission: None,
+                                tint: UniformTint::of(object),
                             };
                             // Boîté : une entrée reste petite, le parcours d'une image lit 10⁴ entrées de suite.
                             if is_test_mass {
@@ -240,11 +248,16 @@ impl ReadPlan {
                         .cloned(),
                     _ => None,
                 };
+                let emission = match &class {
+                    Class::Body(_) => EmissionModel::of(object),
+                    _ => None,
+                };
                 Entry {
                     id: object.id,
                     located: index.get(&object.id).copied(),
                     class,
                     pole,
+                    emission,
                 }
             })
             .collect();
@@ -405,7 +418,7 @@ impl<R: RegionRead> Reading<'_, R> {
                 return false;
             };
             out.objects
-                .push(body_sample(sample, entry.pole.as_ref(), position, t_tdb_s));
+                .push(body_sample(sample, entry, position, t_tdb_s));
         }
         let points = &direct.points;
         let slots = &mut out.test_mass_positions;
@@ -487,10 +500,9 @@ impl<R: RegionRead> Reading<'_, R> {
                         ..ObjectSample::clone(sample)
                     });
                 }
-                Class::Body(sample) => {
-                    out.objects
-                        .push(body_sample(sample, entry.pole.as_ref(), position, t_tdb_s))
-                }
+                Class::Body(sample) => out
+                    .objects
+                    .push(body_sample(sample, entry, position, t_tdb_s)),
                 Class::UnknownCategory(category) => {
                     omitted.push((
                         entry.id,
