@@ -1,7 +1,7 @@
 {
   "maj": "2026-12-23",
   "ici": ["E2", "E2.1", "Lot 0 Entrée"],
-  "maintenant": "Le développement d'E2.1 a commencé : lot 0, l'entrée.",
+  "maintenant": "Lot 0 d'E2.1 : tes parties E1.2 sont protégées par un test, l'optimisation du calcul est en cours.",
   "prochain": [
     "Lot 0 d'E2.1 : optimiser le noyau massif et passer le banc d'entrée, PC au repos"
   ],
@@ -53,7 +53,7 @@
           "lots": [
             { "nom": "Cadrage", "etat": "fait", "taches": ["Entretien avec toi", "Périmètre et 30 critères", "Catalogue des événements", "ADR-0030 à 0032 acceptées"] },
             { "nom": "Conception", "etat": "fait", "taches": ["Modèle physique d'E2.1", "Spec d'E2.1"] },
-            { "nom": "Lot 0 Entrée", "etat": "encours", "taches": [{ "nom": "Fichiers de test E1.2 figés", "etat": "encours" }, "Optimisation courte du noyau massif", "Banc d'entrée, planète à 0,05 au"] },
+            { "nom": "Lot 0 Entrée", "etat": "encours", "taches": [{ "nom": "Fichiers de test E1.2 figés", "etat": "fait" }, { "nom": "Optimisation courte du noyau massif", "etat": "encours" }, "Banc d'entrée, planète à 0,05 au"] },
             { "nom": "Lot 1 Physique", "taches": ["Paramètres et valeurs liées", "Trajectoire orbitale", "Température d'équilibre"] },
             { "nom": "Lot 2 Lumière", "taches": ["Éclairage par plusieurs étoiles", "Étoile créée lumineuse"] },
             { "nom": "Lot 3 Interface", "taches": ["Formulaire de création", "Aperçu 3D de l'orbite", "Avertissements"] },

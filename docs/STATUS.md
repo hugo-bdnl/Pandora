@@ -25,7 +25,7 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-**Lot 0 d'E2.1**, branche `feat/e2.1-0` : fichiers E1.2 figés (`qa-engineer`), puis optimisation courte du noyau massif (`physics-dev`), puis banc d'entrée au PC au repos. Spec : `docs/specs/005-e2.1-createur.md`.
+**Lot 0 d'E2.1**, branche `feat/e2.1-0` : fichiers E1.2 figés, faits (CA-167) ; en cours : optimisation courte du noyau massif et précision des orbites serrées (`physics-dev`) ; puis banc d'entrée au PC au repos. Spec : `docs/specs/005-e2.1-createur.md`.
 
 ## Prochaines étapes
 
