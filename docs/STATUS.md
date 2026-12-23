@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-22 (recette rejouée, vidéo publiée, mesures finales faites ; restent CA-14 et la clôture)_
+_Mis à jour : 2026-12-23 (70 CA sur 70 conclus ; E1.2 attend la barrière finale et l'accord de clôture)_
 
 ## Phase
 
@@ -41,18 +41,18 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
   bleu des anneaux de Saturne corrigé. Une revue faite, défauts majeurs corrigés.
 - **4e**, branche `feat/e1.2-4e` (`measurements/4e/README.md`) : écarts présentés (D141, D142), version 0.1.1 construite ;
   vidéo de l'owner relue et publiée (release `e1.2-video-0.1.1` ; CA-128, CA-145, CA-146 PASS).
-- **4f**, même branche : `docs/specs/004-e1.2-lunes-ombres-eclipses.validation.md`, 66 CA acquis sur 70 (CA-103 accepté, D143), 4 en
-  attente. Jeu complet 2719/2719 à `22c9191`, tests longs, éclipses et fuzz rejoués (`measurements/4f/`) ; test `p5d_host` et
+- **4f**, même branche : `docs/specs/004-e1.2-lunes-ombres-eclipses.validation.md`, 70 CA conclus (61 PASS, 3 PASS sur
+  décision, 3 consignés, 3 écarts acceptés : D139, D143, D145). Jeu complet 2719/2719 à `22c9191`, tests longs, éclipses et fuzz rejoués (`measurements/4f/`) ; test `p5d_host` et
   débordement de mémoire GPU des tests corrigés ; relevé agents reconstruit (`--lots`).
 - Version jouable pour l'owner : `D:\Projects\Pandora-jeu\Pandora-0.1.1\pandora.exe` (dossier portable, hors dépôt) ; zip de la 0.1.0 en pré-version GitHub `e1.2-preview-0.1.0`.
 
 ## Prochaines étapes
 
-1. Décision sur CA-14, puis lignes 4e et 4f du relevé agents (CA-98, CA-165), rapport final, clôture.
+1. Barrière finale (deux niveaux de tests), accord owner, clôture d'E1.2, fusion dans `main`.
 
 ## En attente owner
 
-- CA-14 (CA-162) : 166 à 168 fps pour 181,5 en test de charge ; E1.1 au même niveau le même soir ; recommandation : accepter.
+- Clôture d'E1.2 et fusion de `feat/e1.2-cadrage` dans `main`.
 - Plus tard : campagne de mesure officielle ENF-05 (débit à 26 corps), PC au repos.
 
 ## Suivis

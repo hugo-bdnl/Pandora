@@ -235,7 +235,6 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Revue 4707a57 (mineurs) : test GPU b7 ne détecte pas le cas ×1,1 (vérifier le halo hors du limbe) ; pas de test monde du marqueur d'une masse créée après retrait et rechargement (prolonger q9).
 - U4 démo : clés `ui-demo-*` (étapes de la démonstration) définies mais jamais affichées ; libellé d'étape à l'écran, candidat D1 (remarque owner, vidéo CA-46).
 - W1 : points non vérifiés du registre (statut hors États-Unis des médias NASA et données JPL ; provenance amont des textures Solar System Scope) ; fichiers transitoires du `.gitignore` (`full.tmp/`, `*.part`, `saves/*.tmp`) signalés par ENF-14 s'ils traînent.
-- CA-07 (D89) : relevé agents par lot à tenir automatiquement à partir d'E1.2 (outil ou hook à définir à l'ouverture d'E1.2). (Absorbé par E1.2, m9.)
 - D93 : à 5 ans/s, débit physique mesuré 1,8 an/s (banc `d93_host_presenter`) ; aucun critère à ce cran, à porter à l'owner avec les résultats Q3.
 - Revue D93 (mineurs) : le cas `sim_stale = 1` n'est pas exercé par `read_host_frame` (`crates/app/tests/d93_sim_stale.rs`) ; le lot lit `0..engine.locals.len()`, objets absents compris.
 - Barrière du 2026-11-19 : un échec intermittent non identifié (sortie tronquée), repassé vert sans changement ; garder `--no-fail-fast` et la sortie complète au prochain cas.

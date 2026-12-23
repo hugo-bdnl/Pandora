@@ -27,5 +27,7 @@
   {"lot": "e1.2-4a-bis", "branches": ["feat/e1.2-4a"], "from": "8b3d5ef", "to": "8b3d5ef"},
   {"lot": "e1.2-4b", "branches": ["feat/e1.2-4a"], "from": "569b6f3", "to": "e4ef167"},
   {"lot": "e1.2-4c", "branches": ["feat/e1.2-4c"], "from": "958887b", "to": "5a7f2d8"},
-  {"lot": "e1.2-4d", "branches": ["feat/e1.2-4d"], "from": "dd83f09", "to": "b29a0fe"}
+  {"lot": "e1.2-4d", "branches": ["feat/e1.2-4d"], "from": "dd83f09", "to": "b29a0fe"},
+  {"lot": "e1.2-4e", "branches": ["feat/e1.2-4e", "feat/e1.2-cadrage"], "from": "c4da557", "to": "c4da557"},
+  {"lot": "e1.2-4f", "branches": ["feat/e1.2-4e"], "from": "0af76db", "to": "d1aaa36"}
 ]
