@@ -1,11 +1,11 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-23 (cadrage d'E2.1 terminé, D147 à D162)_
+_Mis à jour : 2026-12-23 (cadrage d'E2.1 terminé, D147 à D163)_
 
 ## Phase
 
 **E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : spec acceptée, phase **Développement**, lot 0 (`docs/00-cadrage/perimetre.md` § E2.1).
-Décisions : `docs/00-cadrage/decisions-owner.md` (D162 dernière).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D163 dernière).
 
 ## Cap
 
@@ -25,16 +25,17 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-**Lot 0 d'E2.1**, branche `feat/e2.1-0` : fichiers E1.2 figés, faits (CA-167) ; noyau massif parallèle dès 64 corps et CA-168 faits, relus, commités (`d2731cc` ; aucun gain à 36 corps) ; banc d'entrée CA-169 conclu, **seuils D151 tenus dans les deux scènes** (`measurements/e21-entree/official-n2-32fc241/LECTURE.md`). Spec : `docs/specs/005-e2.1-createur.md`.
+**Lot 1 d'E2.1**, branche `feat/e2.1-0`, spec `docs/specs/005-e2.1-createur.md`. 1a contrats en cours (`physics-dev`) ; ensuite 1b physique du créateur, 1c horloge quand le calcul est en retard (D163, CA-202).
+Lot 0 conclu (CA-167 à CA-169) : seuils D151 tenus dans les deux scènes (`measurements/e21-entree/official-n2-32fc241/LECTURE.md`).
 
 ## Prochaines étapes
 
-1. Lot 1 d'E2.1, physique (`physics-dev`), dès la réponse de l'owner sur la fluidité.
+1. Lot 1b en parallèle du lot 2, dès que 1a est relu.
 2. Lot 2, lumière (`render-dev`) ; avant : droit de redistribuer la table de Pecaut et Mamajek (`docs/SUIVIS.md`).
 
 ## En attente owner
 
-Mouvement affiché quand le calcul ne suit pas (planète très serrée) : ~15 mises à jour par seconde et reculs de la date. PC au repos jusqu'au 2026-12-28 au moins.
+Rien. PC au repos jusqu'au 2026-12-28 au moins.
 
 ## Suivis
 

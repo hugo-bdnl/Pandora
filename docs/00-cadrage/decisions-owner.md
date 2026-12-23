@@ -159,6 +159,7 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D160 | 2026-12-23 | E2.1 : éclat visible des étoiles créées | Table mesurée de Pecaut & Mamajek (corrections bolométriques) au lieu du corps noir, qui rendait les étoiles froides 1,8 fois (0,3 M☉) à 2,3 fois (0,179 M☉) trop brillantes. Couleur inchangée (corps noir). Amende ADR-0031 point 3. | Option recommandée retenue |
 | D161 | 2026-12-23 | Spec 005 (E2.1) | Acceptée : 35 CA (CA-167 à CA-201), lots 0 à 6. Lot 0 lancé ; le lot 1 attend le verdict du banc d'entrée (CA-169). | Option recommandée retenue |
 | D162 | 2026-12-23 | Marque des valeurs réglées par l'utilisateur (QO-1, précise D154) | Albédo, rotation et inclinaison, que la physique ne prédit pas : « choisi par vous » / « set by you ». « hors modèle » réservé au rayon d'un astre et à la température d'une étoile. | Option recommandée retenue |
+| D163 | 2026-12-23 | Mouvement affiché quand le calcul ne suit pas la vitesse demandée (banc d'entrée CA-169 : variante serrée, ~15 mises à jour par seconde, 210 à 226 reculs de la date par passe) | **Ralentir en douceur** : le temps présenté avance à la vitesse que le calcul tient, mouvement continu, jamais de recul, vitesse réelle affichée à côté de la vitesse demandée. Fait avec le lot 1 d'E2.1 (1c), critère CA-202 | Option recommandée retenue ; autres options : corriger seulement les reculs, reporter |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
