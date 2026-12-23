@@ -1,0 +1,16 @@
+[
+  { "offset_days": 2, "kind": "modify-body", "payload": { "object": 6, "properties": [ { "key": "gm", "value_si": 1.5202383828044448e17, "unit": "M3PerS2" } ] } },
+  { "offset_days": 3, "kind": "remove-body", "payload": { "object": 15 } },
+  { "offset_days": 5, "kind": "spawn-body", "payload": { "object": 4294967296, "kind": "asteroid", "name": "Intruder", "region": 0, "mass_kg": 2.0e16, "radius_m": 1.0e4,
+      "trajectory": { "frame": "relative", "reference": 18, "state": { "position_m": [51495200.0, 0.0, 0.0], "velocity_m_per_s": [0.0, 0.0, 0.0] } } } },
+  { "offset_days": 8, "kind": "spawn-body", "payload": { "object": 4294967296, "kind": "meteor", "name": "Aimed meteor", "region": 0, "mass_kg": 12566370.614359172, "radius_m": 10.0,
+      "trajectory": { "frame": "aimed", "target": 4, "impact_epoch_tdb_s": 821793600.0, "impact_speed_m_per_s": 20000.0, "arrival_direction": [0.3, -0.5, 0.8], "impact_parameter": 0.7071, "azimuth_rad": 1.0 } } },
+  { "offset_days": 9, "kind": "modify-body", "payload": { "object": 1048576, "properties": [ { "key": "mass", "value_si": 5000000000.0, "unit": "Kg" } ] } },
+  { "offset_days": 10, "kind": "remove-body", "payload": { "object": 15 } },
+  { "offset_days": 12, "kind": "spawn-body", "payload": { "object": 4294967296, "kind": "asteroid", "name": "Heavy asteroid", "region": 0, "mass_kg": 1.0e17, "radius_m": 25000.0,
+      "trajectory": { "frame": "barycentric", "state": { "position_m": [448793612100.0, 0.0, 0.0], "velocity_m_per_s": [0.0, 17196.0, 0.0] } } } },
+  { "offset_days": 35, "kind": "spawn-body", "payload": { "object": 4294967296, "kind": "meteor", "name": "Pending rock", "region": 0, "mass_kg": 10000000.0, "radius_m": 10.0,
+      "trajectory": { "frame": "barycentric", "state": { "position_m": [0.0, 373994676750.0, 44879361210.0], "velocity_m_per_s": [-18500.0, 0.0, 0.0] } } } },
+  { "offset_days": 40, "kind": "modify-body", "payload": { "object": 6, "properties": [ { "key": "gm", "value_si": 1.266865319003704e17, "unit": "M3PerS2" } ] } },
+  { "offset_days": 45, "kind": "remove-body", "payload": { "object": 4294967298 } }
+]

@@ -1,0 +1,287 @@
+{
+  "format": "pandora-scenario",
+  "version": 2,
+  "app_version": "0.0.0",
+  "build_id": "",
+  "t0_tdb_s": 820497600.0,
+  "present_tdb_s": 823089600.0,
+  "data_digests": [
+    {
+      "path": "data/sources.json",
+      "sha256": "83c67c30ec25503711dcad0633fc30508b1fe01f825225c3f0e2475de0bb00fd"
+    },
+    {
+      "path": "data/bodies/bodies.json",
+      "sha256": "f60152da9034fdd5b2b1e4c0f50702d93a09ede7dac33b6e4e56536252539285"
+    },
+    {
+      "path": "data/bodies/subsystems.json",
+      "sha256": "48deb345bfd5ac9580fdafed7d68e4bf99085581d9a922777829be449989495f"
+    },
+    {
+      "path": "data/ephemeris-subsystems/2026.json",
+      "sha256": "0852075de4be3f7ba3b03d9a2e618afa01fc1d404d12812d7cfd06395dc3d2b8"
+    },
+    {
+      "path": "data/ephemeris/2026.json",
+      "sha256": "388adf3be54a6999206e0c618598ae1b55291183056947bb0a16bc45b549e554"
+    },
+    {
+      "path": "data/testmasses/index.json",
+      "sha256": "320e354154e5473b60aabde5a535339cb19aa1850c047bed677e4d0e36c76901"
+    },
+    {
+      "path": "data/testmasses/2026.bin",
+      "sha256": "dd3989c114dcc5d8d971f3a0cbfbbc43e2dd44c3e23583ae4fc17f2bc7180291"
+    },
+    {
+      "path": "data/ephemeris-subsystems/2025.json",
+      "sha256": "eba55117cda4d3d7350ccac74dd1cd15b354746579410d65db5c1b426921ccd7"
+    },
+    {
+      "path": "data/ephemeris/2025.json",
+      "sha256": "d6d1048731d138db1f118dc935ec541fb6a2df6731a8f9b242b0481bd290fecb"
+    }
+  ],
+  "test_mass_set": "sample",
+  "universe_seed": 0,
+  "generators": [],
+  "settings": {
+    "solar_1pn": true,
+    "warp_s_per_s": 1.0,
+    "paused": true
+  },
+  "regions": [
+    {
+      "id": 0,
+      "name": "solar-system",
+      "origin": {
+        "cell": [
+          12693044,
+          202700721,
+          112615089
+        ],
+        "offset_m": [
+          530127609856.0,
+          301921173504.0,
+          181470887936.0
+        ]
+      },
+      "fidelity": "NBody",
+      "primary": 0
+    }
+  ],
+  "events": [
+    {
+      "id": 0,
+      "seq": 0,
+      "epoch_tdb_s": 820670400.0,
+      "kind": "modify-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "object": 6,
+        "properties": [
+          {
+            "key": "gm",
+            "unit": "M3PerS2",
+            "value_si": 1.5202383828044448e+17
+          }
+        ]
+      }
+    },
+    {
+      "id": 1,
+      "seq": 1,
+      "epoch_tdb_s": 820756800.0,
+      "kind": "remove-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "object": 15
+      }
+    },
+    {
+      "id": 2,
+      "seq": 2,
+      "epoch_tdb_s": 820929600.0,
+      "kind": "spawn-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "kind": "asteroid",
+        "mass_kg": 2e+16,
+        "name": "Intruder",
+        "object": 4294967296,
+        "radius_m": 10000.0,
+        "region": 0,
+        "trajectory": {
+          "frame": "relative",
+          "reference": 18,
+          "state": {
+            "position_m": [
+              51495200.0,
+              0.0,
+              0.0
+            ],
+            "velocity_m_per_s": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "seq": 3,
+      "epoch_tdb_s": 821188800.0,
+      "kind": "spawn-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "kind": "meteor",
+        "mass_kg": 12566370.614359172,
+        "name": "Aimed meteor",
+        "object": 4294967297,
+        "radius_m": 10.0,
+        "region": 0,
+        "trajectory": {
+          "arrival_direction": [
+            0.3,
+            -0.5,
+            0.8
+          ],
+          "azimuth_rad": 1.0,
+          "frame": "aimed",
+          "impact_epoch_tdb_s": 821793600.0,
+          "impact_parameter": 0.7071,
+          "impact_speed_m_per_s": 20000.0,
+          "target": 4
+        }
+      }
+    },
+    {
+      "id": 4,
+      "seq": 4,
+      "epoch_tdb_s": 821275200.0,
+      "kind": "modify-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "object": 1048576,
+        "properties": [
+          {
+            "key": "mass",
+            "unit": "Kg",
+            "value_si": 5000000000.0
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "seq": 5,
+      "epoch_tdb_s": 821361600.0,
+      "kind": "remove-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "object": 15
+      }
+    },
+    {
+      "id": 6,
+      "seq": 6,
+      "epoch_tdb_s": 821534400.0,
+      "kind": "spawn-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "kind": "asteroid",
+        "mass_kg": 1e+17,
+        "name": "Heavy asteroid",
+        "object": 4294967298,
+        "radius_m": 25000.0,
+        "region": 0,
+        "trajectory": {
+          "frame": "barycentric",
+          "state": {
+            "position_m": [
+              448793612100.0,
+              0.0,
+              0.0
+            ],
+            "velocity_m_per_s": [
+              0.0,
+              17196.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 7,
+      "seq": 7,
+      "epoch_tdb_s": 823521600.0,
+      "kind": "spawn-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "kind": "meteor",
+        "mass_kg": 10000000.0,
+        "name": "Pending rock",
+        "object": 4294967299,
+        "radius_m": 10.0,
+        "region": 0,
+        "trajectory": {
+          "frame": "barycentric",
+          "state": {
+            "position_m": [
+              0.0,
+              373994676750.0,
+              44879361210.0
+            ],
+            "velocity_m_per_s": [
+              -18500.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 8,
+      "seq": 8,
+      "epoch_tdb_s": 823953600.0,
+      "kind": "modify-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "object": 6,
+        "properties": [
+          {
+            "key": "gm",
+            "unit": "M3PerS2",
+            "value_si": 1.266865319003704e+17
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "seq": 9,
+      "epoch_tdb_s": 824385600.0,
+      "kind": "remove-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "object": 4294967298
+      }
+    }
+  ],
+  "view": null
+}
