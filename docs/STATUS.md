@@ -1,11 +1,11 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-23 (campagne de performance n° 3, réserve R3 levée)_
+_Mis à jour : 2026-12-23 (cadrage d'E2.1, D147 à D156)_
 
 ## Phase
 
-**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. Prochaine étape : **E2.1 Créateur**, à cadrer (`docs/00-cadrage/perimetre.md`).
-Décisions : `docs/00-cadrage/decisions-owner.md` (D146 dernière).
+**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** en cadrage (`docs/00-cadrage/perimetre.md`).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D156 dernière).
 
 ## Cap
 
@@ -25,17 +25,16 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-Cadrage d'E2.1 : avis `product-owner` et `astrophysicist` reçus ; reste l'avis `solution-architect`, puis l'entretien owner.
+Cadrage d'E2.1 sur `docs/e2.1-cadrage` : entretien owner fait (D147 à D156) ; rédaction en cours, `product-owner` (`docs/00-cadrage/`) et `solution-architect` (ADR `Proposé`).
 
 ## Prochaines étapes
 
-1. Cadrage d'E2.1 (`/cadrage`), avec l'allègement éventuel des validations par lot.
-2. Avant E2 : débit de la scène de charge (D142, 0,164 an/s pour 1 visé).
+1. ADR d'E2.1 à faire accepter par l'owner, puis spec E2.1 et modèle physique (`astrophysicist`).
+2. Lot 0 d'E2.1 (D150) : optimisation courte du noyau massif, banc d'entrée avec une planète serrée, seuils D151.
 
 ## En attente owner
 
-- Fusion de `docs/4c-campagne-n3` dans `main`.
-- Entretien de cadrage d'E2.1 (à venir).
+- ADR d'E2.1 à accepter (à venir).
 - Plus tard, PC au repos : campagne officielle ENF-05.
 
 ## Suivis
