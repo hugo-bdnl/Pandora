@@ -61,6 +61,8 @@ const HISTORY_EXCEPTIONS: &[(&str, &str)] = &[
     ("frame_graph.rs", "la galaxie factice du prototype est"),
     ("frame_graph.rs", "fn no_galaxy_slot"),
     ("frame_graph.rs", "PASS_NAMES.contains(&\"galaxy\")"),
+    // EF-54 : surfaces générées des planètes créées, pas des galaxies.
+    ("surfaces.rs", "use pandora_procgen::surface as generator;"),
 ];
 
 fn collect(dir: &Path, out: &mut Vec<PathBuf>) {

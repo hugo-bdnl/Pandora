@@ -125,6 +125,13 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Rapport de système complet après un événement (D107) : livrable E2.2.
 - Comblement procédural des zones non cartographiées des lunes (D105) : spec E4.
 
+## Surfaces générées (E2.1, lot 4)
+
+- Une carte compte comme prête avant la fin de sa copie, et les calculs en cours ne comptent pas dans le budget de 384 Mio : dépassement
+  passager possible (`app/src/surfaces.rs`).
+- Finesse refusée faute de mémoire : mémorisée jusqu'au prochain recalcul du corps, même si la mémoire se libère.
+- Carte de 1 024 en 3 à 11 s depuis le partage des fils ; à comparer si l'attente gêne.
+
 ## Transverses
 
 - Avant E3 : ADR chargement / niveau de détail selon la caméra ; propagation f, g en variables universelles ;

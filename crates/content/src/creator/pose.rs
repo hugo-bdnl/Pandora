@@ -10,10 +10,12 @@ use pandora_model::{
 };
 use pandora_sim::constants::{GM_SUN_NOMINAL_M3_PER_S2, GRAVITATIONAL_CONSTANT_M3_PER_KG_S2 as G};
 
+use super::evaluate::equilibrium_at;
 use super::input::{BodyKind, NewBody, Placement};
 use super::orientation::{orbit_basis, pole_from_obliquity, prime_meridian_at_creation};
 use super::placement::{ReferencePlane, check_elements, state_from_orbit};
 use super::scene::{plane_basis, resolve_centre};
+use super::surface::{default_surface_seed, surface_quantity};
 use super::system::Host;
 use super::values::{
     Laws, default_quantity, defaults, luminosity_quantity, orientation_quantity, user_quantity,
@@ -133,6 +135,11 @@ pub fn check_new_body(input: &NewBody) -> Result<(), EventError> {
     gm_of(input)?;
     composition_of(input)?;
     unlocked(input)?;
+    if input.body == BodyKind::Star && input.surface_seed.is_some() {
+        return Err(EventError::InvalidPayload(
+            "surface_seed : planète seulement".to_owned(),
+        ));
+    }
     match &input.trajectory {
         Placement::Barycentric { state, plane } | Placement::Relative { state, plane, .. } => {
             check_state_plane(*plane)?;
@@ -300,6 +307,25 @@ pub fn pose_new_body(input: &NewBody, ctx: &EventContext<'_>) -> Result<PosedBod
         BodyKind::Planet => Planet.id(),
         BodyKind::Star => Star.id(),
     };
+    let mut properties = properties_of(input, &laws, &placed.axis, ctx)?;
+    if input.body == BodyKind::Planet {
+        // Température figée à la création : elle ne suit ensuite ni l'orbite ni l'albédo (ADR-0032 point 5).
+        let albedo = properties
+            .get(&PropertyKey::new(keys::BOND_ALBEDO))
+            .map_or(0.0, |q| q.value_si);
+        let region = RegionId(input.region);
+        let temperature = equilibrium_at(ctx, id, region, albedo, placed.state.position_m)
+            .filter(|t| t.is_finite())
+            .unwrap_or(0.0);
+        let seed = input
+            .surface_seed
+            .unwrap_or_else(|| default_surface_seed(input.object));
+        insert(
+            &mut properties,
+            keys::SURFACE,
+            surface_quantity(seed, temperature),
+        );
+    }
     let object = Object {
         id,
         category,
@@ -308,7 +334,7 @@ pub fn pose_new_body(input: &NewBody, ctx: &EventContext<'_>) -> Result<PosedBod
         region: RegionId(input.region),
         provenance: Provenance::Created { event: ctx.event },
         state_provenance: Provenance::Created { event: ctx.event },
-        properties: properties_of(input, &laws, &placed.axis, ctx)?,
+        properties,
     };
     Composition::check_object(&object)?;
     Ok(PosedBody {

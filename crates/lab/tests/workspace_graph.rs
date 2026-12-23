@@ -117,6 +117,7 @@ const TABLE: &[Row] = &[
         &[
             "pandora-coords",
             "pandora-sim",
+            "pandora-procgen",
             "pandora-model",
             "pandora-events",
             "pandora-content",

@@ -15,10 +15,21 @@ pub enum DynamicsRole {
     Static,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum RenderHint {
-    Sphere { texture: Option<String> },
+    Sphere {
+        texture: Option<String>,
+    },
+    /// Sphère à surface générée (ADR-0032 point 5) : les entrées du générateur que la teinte unie ne porte pas. La
+    /// composition et l'albédo sont lus à part (`UniformTint`), et la teinte unie reste l'aspect d'attente ou de repli.
+    GeneratedSurface {
+        generator: String,
+        version: u32,
+        seed: u64,
+        /// Température figée à la création (K).
+        temperature_k: f64,
+    },
     Point,
     Marker,
 }

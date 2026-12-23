@@ -340,3 +340,11 @@ machine, JSON bruts et captures archivés).
 | Q-B | ~~P2 échoue sur 300 corps mais passe sur la scène R1~~ | **Tranché (owner, 2026-10-11)** : go partiel, WASM obligatoire avant R1.1 (§ 6.4) |
 | Q-D | Facteur GPU F = 1,65 tiré d'un banc synthétique | Mesure sur une GTX 1660 ou RTX 3050 avant mise en ligne R1, si une machine est accessible |
 | Q-C | Latence réseau de mesure du chargement | 50 ms de RTT ; à confirmer par le product-owner (complète Q5) |
+
+## Surfaces générées (E2.1, lot 4)
+384 Mio au plus en service, plus les remplaçantes en cours de calcul ou de copie (dépassement passager). Chaque planète visible a au moins la première finesse, puis les plus
+grandes à l'écran montent aussi haut que le reste du budget le permet (`crates/app/src/surfaces.rs`, `plan_faces`).
+
+Copie vers la carte graphique : 2 Mio par image au plus, par bandes de lignes. Mesuré (passe `planets`, 2 048 avec relief, 1080p, RX 6700,
+3 séries) : +0,14 ms en médiane pendant 144 images (+1,73 ms pendant 12 images avant l'étalement), +0,27 à +0,35 ms sur une image isolée.
+La réserve de 0,15 ms tient en médiane, pas au maximum.

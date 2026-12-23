@@ -5,6 +5,7 @@
 pub mod generator;
 pub mod hash;
 pub mod order;
+pub mod surface;
 
 pub use generator::{GalaxyObject, generate, generate_table};
 pub use hash::params_hash;

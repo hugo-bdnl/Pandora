@@ -2143,6 +2143,7 @@ dependencies = [
  "pandora-i18n",
  "pandora-model",
  "pandora-navigation",
+ "pandora-procgen",
  "pandora-render",
  "pandora-scenario",
  "pandora-sim",

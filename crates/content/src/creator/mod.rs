@@ -16,6 +16,7 @@ mod pose;
 pub(crate) mod scene;
 mod stability;
 mod star;
+pub(crate) mod surface;
 mod system;
 mod temperature;
 mod throughput;
@@ -47,6 +48,7 @@ pub use stability::{
     s7_inclined_limits_m, s7_limit_m,
 };
 pub use star::{STAR_ROTATION_PERIOD_S, StarDefaults, star_defaults};
+pub use surface::{SURFACE_GENERATOR_ID, SURFACE_VERSION, default_surface_seed};
 pub use system::{Host, SystemBody, centre_of, is_moon};
 pub use temperature::equilibrium_temperature_k;
 pub use throughput::{ThroughputInput, estimate_years_per_s, warns_slowdown};

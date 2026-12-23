@@ -263,6 +263,11 @@ impl Renderer {
         self.graph.set_preview(preview);
     }
 
+    /// Point d'entrée des surfaces générées des planètes créées, utilisable depuis un autre fil.
+    pub fn surface_hub(&self) -> crate::planet::surface::SurfaceHub {
+        self.graph.surface_hub()
+    }
+
     /// Compensation d'exposition manuelle en EV (OD-2 A), ajoutée à l'exposition automatique ; bornée à +-8 EV.
     pub fn set_exposure_bias_ev(&self, ev: f32) {
         self.graph.settings().set_exposure_bias_ev(ev);

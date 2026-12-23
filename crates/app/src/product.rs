@@ -51,6 +51,7 @@ use crate::product_file::{
 };
 use crate::product_ui::{SelectedCache, progress_after, utc_of};
 use crate::shell::{E21SceneCounts, FrameSource, LoadSceneCounts, SourceFrame};
+use crate::surfaces::{self, SurfaceManager};
 
 /// 2026-01-01 00:00:00 TDB en secondes depuis J2000 TDB : date de départ (époque de la scène `r1` du prototype).
 const DEFAULT_T0_TDB_S: f64 = 820_497_600.0;
@@ -157,6 +158,8 @@ pub struct ProductSource {
     moon_names: pandora_ui::MoonNames,
     /// Formes aplaties des corps (lot 2c d'E1.2), lues une fois dans les données.
     shapes: ShapeTable,
+    /// Surfaces générées des planètes créées (lot 4 d'E2.1).
+    surfaces: SurfaceManager,
     /// Positions retardées de l'image courante pour les ombres (lot 2e d'E1.2) : vue et instant de l'image.
     light: ViewLight,
     registries: Arc<Registries>,
@@ -226,7 +229,7 @@ impl ProductSource {
     /// Étape 5 du démarrage, sans `Driver` : données, `World`, hôte.
     pub fn new(
         window: &Window,
-        _renderer: &Renderer,
+        renderer: &Renderer,
         root: PathBuf,
         exe_dir: &Path,
         load_scene: bool,
@@ -347,6 +350,7 @@ impl ProductSource {
             unmapped: crate::unmapped::UnmappedTracker::default(),
             host: Some(host),
             shapes: ShapeTable::from_data(&data),
+            surfaces: SurfaceManager::new(renderer.surface_hub(), surfaces::MEMORY_BUDGET_BYTES),
             planet_masses: pandora_ui::planet_masses(&data),
             moon_names: pandora_ui::moon_names(&data),
             light: ViewLight::default(),
@@ -761,6 +765,13 @@ impl FrameSource for ProductSource {
             let _zone = step_zone("next.bridge");
             bridge(&frame_state, &self.shapes)
         };
+        // Surfaces générées : décidées ici, calculées sur leurs fils.
+        self.surfaces.update(
+            &bridged.surfaces,
+            &rig.view(),
+            ctx.viewport_px[1],
+            radius_scale(next_state.scale_mode),
+        );
         // Libellés (lot 3c) : les marqueurs que le rendu dessinera, vus par la caméra de cette image.
         let marker_anchors = {
             let _zone = step_zone("next.marker_anchors");

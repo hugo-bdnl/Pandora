@@ -72,12 +72,20 @@ fn build_massive_specs() -> Vec<PropertySpec> {
             POLE_DECLINATION_MAX_RAD,
         ),
         angle(keys::PRIME_MERIDIAN_J2000, 0.0, FULL_TURN_RAD),
+        // Surface générée : écrite à la création, jamais modifiée.
+        PropertySpec {
+            editable: false,
+            ..spec(keys::SURFACE, Unit::K, 0.0, f64::MAX)
+        },
     ]
 }
 
 /// Sphère d'un corps massif : la texture d'un corps réel vient de son `horizons_id`, jamais de son nom (ADR-0032
 /// point 4). Sans `horizons_id` (corps créé) : aucune texture.
 pub(crate) fn sphere_of(object: &Object) -> RenderHint {
+    if let Some(hint) = crate::creator::surface::surface_hint(object) {
+        return hint;
+    }
     RenderHint::Sphere {
         texture: object
             .horizons_id

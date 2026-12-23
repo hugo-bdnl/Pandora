@@ -267,6 +267,7 @@ fn make_glyph_layer(device: &wgpu::Device, size: [u32; 2]) -> (wgpu::Texture, wg
 
 pub struct FrameGraph {
     passes: Vec<Box<dyn RenderPass>>,
+    surfaces: crate::planet::surface::SurfaceHub,
     targets: RenderTargets,
     settings: Arc<PostSettings>,
     exposure: ExposureBuffer,
@@ -319,6 +320,7 @@ impl FrameGraph {
         }
         planets.set_ground_illumination(gpu, atmosphere.ground_illumination_view());
         planets.set_settings(Arc::clone(&settings));
+        let surfaces = planets.surface_hub();
         let mut atmosphere_pass = AtmospherePass::new(gpu, &formats, Arc::clone(&atmosphere))?;
         atmosphere_pass.set_settings(Arc::clone(&settings));
         let mut passes: Vec<Box<dyn RenderPass>> = vec![
@@ -344,6 +346,7 @@ impl FrameGraph {
         let blit = BlitPass::new(gpu, &formats)?;
         Ok(Self {
             passes,
+            surfaces,
             targets,
             settings,
             exposure,
@@ -366,6 +369,11 @@ impl FrameGraph {
             pass.resize(gpu, self.targets.size(), &self.formats);
             pass.set_glyph_layer(&self.glyph_layer.1);
         }
+    }
+
+    /// Point d'entrée des surfaces générées (passe `planets`).
+    pub fn surface_hub(&self) -> crate::planet::surface::SurfaceHub {
+        self.surfaces.clone()
     }
 
     /// Réglages de l'appareil (compensation d'exposition, bloom), modifiables depuis un autre fil.

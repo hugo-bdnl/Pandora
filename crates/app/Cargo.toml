@@ -18,6 +18,7 @@ path = "src/main.rs"
 pandora-coords.workspace = true
 pandora-sim.workspace = true
 pandora-model.workspace = true
+pandora-procgen.workspace = true
 pandora-events.workspace = true
 pandora-content.workspace = true
 pandora-data.workspace = true

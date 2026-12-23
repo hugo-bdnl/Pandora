@@ -100,5 +100,8 @@ pub struct NewBody {
     pub rotation_period_s: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub obliquity_rad: Option<f64>,
+    /// Graine de la surface générée, planète seulement ; absente : tirée de l'identifiant de l'objet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface_seed: Option<u64>,
     pub trajectory: Placement,
 }

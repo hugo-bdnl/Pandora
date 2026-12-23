@@ -19,6 +19,7 @@ Pandora, sans loi publiée derrière.
 | [LI18] | Li et al. 2018, Nat. Commun. 9:3709, doi:10.1038/s41467-018-06107-2 | Résumé et texte : albédo de Bond de Jupiter 0,503 ± 0,012 |
 | [BU17] | Buratti et al. 2017, Icarus 287:207, doi:10.1016/j.icarus.2016.11.012 | arXiv:1604.06129 : Bond 0,72 ± 0,07 (Pluton), 0,25 ± 0,03 (Charon), « preliminary » |
 | [CA11] | Cowan, Agol 2011, ApJ 729:54, doi:10.1088/0004-637X/729/1/54 | arXiv:1001.0012 : facteurs 1/4 et 2/3 |
+| [SU00] | Sudarsky, Burrows, Pinto 2000, ApJ 538:885, doi:10.1086/309160 | arXiv:astro-ph/9910504, résumé : classes I (≤ 150 K), II (~250 K), III (≥ 350 K), IV (900 à 1 500 K) |
 | [HW99] | Holman, Wiegert 1999, AJ 117:621, doi:10.1086/300695 | arXiv:astro-ph/9809315, éq. 1 et 3, domaines ; particules « on initially circular, prograde orbits in the plane of the binary » |
 | [P15] | Petrovich 2015, ApJ 808:120, doi:10.1088/0004-637X/808/2/120 | arXiv:1506.05464, résumé, éq. 1, § 5.1 |
 | [BG06] | Barnes, Greenberg 2006, ApJ 647:L163, doi:10.1086/507521 | arXiv:astro-ph/0607210, éq. 2, attribuée à Gladman 1993 |
@@ -543,4 +544,5 @@ dans un système isolé).
 | Rayon d'une planète mixte roche, glace et gaz | Aucune loi publiée à trois composants trouvée ; assemblage contrôlé sur 10 corps | ± 15 % |
 | Rayon des planètes de moins de 17 M⊕ à plus de 20 % de gaz | Hors de [LF14] éq. 3 | Marqué « extrapolé » |
 | Table [PM13] | Aucune licence sur la page ; `ρ_V` au-dessus de 44 900 K | 22 nœuds repris dans le code, avec citation ; valeur « extrapolé » |
+| Aspect des surfaces générées | Seuils de 70, 170 et 900 K pour les glaces et les roches : aucune source, conventions d'aspect ; l'ordre des teintes des gazeuses suit les classes I à IV de [SU00] | Affichage |
 | Rotation des étoiles selon leur masse | Pas de loi retenue | Affichage |

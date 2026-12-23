@@ -19,6 +19,8 @@ use pandora_render::{
 use pandora_ui::{MarkerAnchor, ScaleMode};
 use pandora_world::{FrameState, ObjectSample};
 
+use crate::surfaces::SurfaceBody;
+
 /// Objet candidat à un marqueur : position et rayon RÉELS (l'échelle d'affichage est appliquée dans `markers`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MarkerSource {
@@ -37,6 +39,8 @@ pub struct Bridged {
     /// Position du Soleil s'il éclaire, sinon de la première source : repère jour / nuit des zones non cartographiées
     /// (lot 3e d'E1.2). `None` sans aucune source.
     pub sun: Option<UniversePos>,
+    /// Planètes créées à surface générée : ce que le gestionnaire des surfaces suit (`surfaces.rs`).
+    pub surfaces: Vec<SurfaceBody>,
     /// Tous les objets de la frame : le choix de ceux qui reçoivent un marqueur dépend de la caméra (`markers`).
     pub marker_sources: Vec<MarkerSource>,
 }
@@ -171,6 +175,8 @@ pub fn bridge(state: &FrameState, shapes: &ShapeTable) -> Bridged {
                 RenderHint::Sphere { texture } => texture
                     .clone()
                     .unwrap_or_else(|| untextured_key(&o.category.0)),
+                // La teinte unie reste l'aspect tant que la surface n'est pas calculée.
+                RenderHint::GeneratedSurface { .. } => untextured_key(&o.category.0),
                 _ => return None,
             };
             Some(BodyDraw {
@@ -217,6 +223,7 @@ pub fn bridge(state: &FrameState, shapes: &ShapeTable) -> Bridged {
         points: state.test_mass_positions.clone(),
         lights,
         sun,
+        surfaces: state.objects.iter().filter_map(SurfaceBody::of).collect(),
         marker_sources,
     }
 }

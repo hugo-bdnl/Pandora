@@ -79,6 +79,9 @@ pub mod keys {
     // Liste fermée d'ADR-0032 point 1 (E2.1) : toutes facultatives au magasin (bornes : `content::bounds`).
     /// Albédo de Bond (`Unit::Dimensionless`).
     pub const BOND_ALBEDO: &str = "bond_albedo";
+    /// Surface générée d'une planète créée (ADR-0032 point 5) : provenance `Generated` (générateur, version, graine) ;
+    /// valeur = température d'équilibre figée à la création (`Unit::K`, 0 sans étoile). Jamais les pixels.
+    pub const SURFACE: &str = "surface";
     /// Fraction de glace en masse (`Unit::Dimensionless`). `create-body` écrit TOUJOURS les deux fractions, zéros compris.
     /// Somme glace + gaz : `Composition::check_object`.
     pub const ICE_FRACTION: &str = "ice_fraction";

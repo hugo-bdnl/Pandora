@@ -33,6 +33,7 @@ pub mod library;
 #[cfg(test)]
 mod r1_gpu_tests;
 pub mod ring_shadow;
+pub mod surface;
 pub mod texture;
 pub mod view;
 
@@ -60,6 +61,8 @@ use crate::pass::{
 use crate::profiling::{Zone, zone};
 
 const SPHERE_SHADER: &str = include_str!("../../shaders/planet/sphere.wgsl");
+/// Point d'entrée `fs_generated` des surfaces générées, assemblé après `sphere.wgsl`.
+const GENERATED_SHADER: &str = include_str!("../../shaders/planet/generated.part.wgsl");
 
 /// Source complète du shader des sphères : la fonction d'ombre (lot 2a), l'ombre des anneaux (lot 2b) puis le shader proprement dit.
 fn shader_source() -> String {
@@ -67,6 +70,7 @@ fn shader_source() -> String {
         crate::shadows::SHADER_PART,
         crate::shadows::RING_SHADER_PART,
         SPHERE_SHADER,
+        GENERATED_SHADER,
     ]
     .join("\n")
 }
@@ -126,6 +130,8 @@ struct SphereDraw {
     scissor: PixelRect,
     /// Indice de la texture d'albédo dans `MaterialLibrary` ; `None` : texture blanche.
     texture: Option<usize>,
+    /// Surface générée en service : clé du corps.
+    surface: Option<u64>,
 }
 
 /// `true` si la clé a la forme d'un cube ou d'un quadrilatère de test : préfixe EXACT `test:cube:` ou `test:quad:`
@@ -138,6 +144,9 @@ fn has_mesh_prefix(key: &str) -> bool {
 /// Passe `planets`.
 pub struct PlanetsPass {
     pipeline: wgpu::RenderPipeline,
+    /// Sphères à surface générée (`fs_generated`), et leurs textures.
+    generated_pipeline: wgpu::RenderPipeline,
+    surfaces: surface::SurfaceStore,
     view: ViewBinding,
     library: MaterialLibrary,
     rings: RingsRenderer,
@@ -338,47 +347,65 @@ impl PlanetsPass {
             ],
             immediate_size: 0,
         });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("planets-sphere"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_main"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<SphereInstance>() as u64,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &INSTANCE_ATTRIBUTES,
-                })],
-            },
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleStrip,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(DEPTH_COMPARE),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_main"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: formats.hdr,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
+        let sphere_pipeline = |label, layout: &wgpu::PipelineLayout, entry| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs_main"),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    buffers: &[Some(wgpu::VertexBufferLayout {
+                        array_stride: std::mem::size_of::<SphereInstance>() as u64,
+                        step_mode: wgpu::VertexStepMode::Instance,
+                        attributes: &INSTANCE_ATTRIBUTES,
+                    })],
+                },
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleStrip,
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(DEPTH_COMPARE),
+                    stencil: wgpu::StencilState::default(),
+                    bias: wgpu::DepthBiasState::default(),
+                }),
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some(entry),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: formats.hdr,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let pipeline = sphere_pipeline("planets-sphere", &pipeline_layout, "fs_main");
+        let surfaces = surface::SurfaceStore::new(device);
+        let generated_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("planets-generated"),
+            bind_group_layouts: &[
+                Some(&view.layout),
+                Some(&surfaces.layout),
+                Some(&ground_layout),
+                Some(&shadow_layout),
+            ],
+            immediate_size: 0,
         });
+        let generated_pipeline =
+            sphere_pipeline("planets-generated", &generated_layout, "fs_generated");
         Self {
             pipeline,
+            generated_pipeline,
+            surfaces,
             view,
             library,
             rings,
@@ -506,6 +533,11 @@ impl PlanetsPass {
     /// Impose la valeur stockée `E x P / pi` de tous les corps lambertiens (tests : `Some(1.0)` = albédo x cosinus).
     pub fn set_lambert_override(&mut self, value: Option<f32>) {
         self.lambert_override = value;
+    }
+
+    /// Point d'entrée des surfaces générées, pour le fil qui les calcule.
+    pub fn surface_hub(&self) -> surface::SurfaceHub {
+        self.surfaces.hub()
     }
 
     /// Table des matériaux (textures d'albédo et anneaux).
@@ -705,6 +737,12 @@ impl PlanetsPass {
             };
             let light = (to_view * light_world).as_vec3();
             let orientation = (to_view * body.orientation).normalize();
+            // Surface générée en service (corps créé à teinte unie) : le motif remplace la teinte, de même moyenne.
+            let generated = body
+                .tint
+                .filter(|_| body.emission.is_none())
+                .and_then(|tint| self.surfaces.terms(body.key, tint.bond_albedo));
+            let color = generated.map_or(color, |(mul, _)| [mul; 3]);
             self.instances.push(SphereInstance {
                 center_radius: [
                     center.x as f32,
@@ -729,12 +767,16 @@ impl PlanetsPass {
                 photo,
                 shape: [
                     body.shape.map_or(1.0, |s| s.polar_ratio as f32),
-                    0.0,
+                    generated.map_or(0.0, |(_, add)| add),
                     0.0,
                     0.0,
                 ],
             });
-            self.draws.push(SphereDraw { scissor, texture });
+            self.draws.push(SphereDraw {
+                scissor,
+                texture,
+                surface: generated.map(|_| body.key),
+            });
             self.light_sets.push(lights);
             let (set, stats) = match light_source {
                 Some(source) if shadows_on && body.emission.is_none() => self
@@ -940,6 +982,10 @@ impl RenderPass for PlanetsPass {
 
     fn prepare(&mut self, gpu: &GpuContext, frame: &FrameInputs<'_>) {
         {
+            let _wgpu = zone(Zone::Wgpu);
+            self.surfaces.prepare(gpu);
+        }
+        {
             let _ours = zone(Zone::Ours);
             self.collect_visible(frame);
         }
@@ -966,11 +1012,12 @@ impl RenderPass for PlanetsPass {
 
     fn record(
         &mut self,
-        _gpu: &GpuContext,
+        gpu: &GpuContext,
         _frame: &FrameInputs<'_>,
         targets: &FrameTargets<'_>,
         encoder: &mut wgpu::CommandEncoder,
     ) {
+        self.surfaces.record_copies(gpu, encoder);
         if self.visible_count() == 0 && self.overlay_count() == 0 {
             return; // rien à dessiner (aucun centre de pixel couvert, aucun anneau, point ni marqueur) : coût GPU nul
         }
@@ -1012,7 +1059,16 @@ impl RenderPass for PlanetsPass {
             for (index, draw) in self.draws.iter().enumerate() {
                 let r = draw.scissor;
                 pass.set_scissor_rect(r.x, r.y, r.width, r.height);
-                pass.set_bind_group(1, self.library.bind_group(draw.texture), &[]);
+                match draw.surface.and_then(|key| self.surfaces.group(key)) {
+                    Some(group) => {
+                        pass.set_pipeline(&self.generated_pipeline);
+                        pass.set_bind_group(1, group, &[]);
+                    }
+                    None => {
+                        pass.set_pipeline(&self.pipeline);
+                        pass.set_bind_group(1, self.library.bind_group(draw.texture), &[]);
+                    }
+                }
                 pass.set_bind_group(3, self.ring_shadows.group(index), &[]);
                 pass.draw(0..4, index as u32..index as u32 + 1);
             }

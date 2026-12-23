@@ -2,8 +2,8 @@
 //! création, température d'équilibre, marques des valeurs liées et limites du modèle. La luminosité affichée est
 //! calculée depuis le rayon et la température en vigueur, comme le rendu (`pandora_model::emission`).
 
-use pandora_i18n::Arg;
 use pandora_i18n::keys::{creator as tx, ui};
+use pandora_i18n::{Arg, Catalog};
 use pandora_model::emission::EmissionModel;
 use pandora_model::{BadgeKind, ModelId, Object, PropertyKey, Provenance, keys};
 
@@ -169,6 +169,21 @@ fn equilibrium_row(view: &UiView<'_>, info: &BodyInfo, ctx: &DetailCtx<'_>) -> O
     })
 }
 
+/// TX-04 : badge « généré » d'une surface, avec sa graine et sa version (grandeur `surface`, ADR-0032 point 5).
+fn surface_note(object: &Object, catalog: &Catalog) -> Option<String> {
+    let Provenance::Generated { version, seed, .. } =
+        effective(&quantity(object, keys::SURFACE)?.provenance)
+    else {
+        return None;
+    };
+    // En texte : une graine de 64 bits ne tient pas dans un nombre Fluent, et ne se groupe pas par milliers.
+    let (seed, version) = (seed.to_string(), version.to_string());
+    Some(catalog.tr(
+        tx::TX04_GENERATED,
+        &[("seed", Arg::Str(&seed)), ("version", Arg::Str(&version))],
+    ))
+}
+
 /// Ajoute au modèle du panneau ce qui est propre au créateur et aux étoiles multiples.
 pub(crate) fn complete(
     model: InspectorModel,
@@ -221,9 +236,59 @@ pub(crate) fn complete(
         tx::TX16_LIMITS_ISOLATED
     };
     notes.insert(0, ctx.catalog.tr(limits, &[]));
+    notes.extend(surface_note(object, ctx.catalog));
     InspectorModel {
         rows,
         notes,
         ..model
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pandora_i18n::Lang;
+    use pandora_model::{CategoryId, ObjectId, Quantity, RegionId, Unit};
+
+    use super::*;
+
+    fn planet(provenance: Option<Provenance>) -> Object {
+        let created = Provenance::Created {
+            event: pandora_model::EventId(1),
+        };
+        let mut object = Object {
+            id: ObjectId(1),
+            category: CategoryId::new("planet"),
+            name: "p".to_owned(),
+            horizons_id: None,
+            region: RegionId(0),
+            provenance: created.clone(),
+            state_provenance: created,
+            properties: Default::default(),
+        };
+        if let Some(provenance) = provenance {
+            let surface = Quantity {
+                value_si: 210.0,
+                unit: Unit::K,
+                provenance,
+            };
+            object
+                .properties
+                .insert(PropertyKey::new(keys::SURFACE), surface);
+        }
+        object
+    }
+
+    #[test]
+    fn tx04_shows_the_seed_and_the_version_of_a_generated_surface_only() {
+        let catalog = Catalog::new(Lang::Fr).expect("catalogue");
+        let generated = Provenance::Generated {
+            generator: "pandora-surface".to_owned(),
+            version: 1,
+            seed: u64::MAX,
+        };
+        let note = surface_note(&planet(Some(generated)), &catalog).expect("TX-04");
+        assert!(note.contains("18446744073709551615"), "{note}");
+        assert!(note.starts_with("généré"), "{note}");
+        assert_eq!(surface_note(&planet(None), &catalog), None);
     }
 }

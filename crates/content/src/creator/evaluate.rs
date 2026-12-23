@@ -43,7 +43,7 @@ pub struct Evaluation {
 }
 
 /// Température d'équilibre d'un corps d'albédo `bond_albedo` à `position_m`, éclairé par les étoiles de sa région.
-fn equilibrium_at(
+pub(super) fn equilibrium_at(
     ctx: &EventContext<'_>,
     skip: ObjectId,
     region: pandora_model::RegionId,

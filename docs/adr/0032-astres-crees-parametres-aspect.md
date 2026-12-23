@@ -130,3 +130,15 @@ Précise les points 1, 2 et 7, sans changer la décision.
   garde les seuls paramètres d'EF-16 : elle n'a ni composition ni rotation enregistrées, et les inventer changerait la partie.
 - **Dissolution d'un système de lunes** : annoncée avant validation par le critère même du monde (`first_break`), y compris quand la saisie
   modifie la planète ou une lune.
+
+## Amendement 3 (2026-12-23, livraison du lot 4)
+Précise le point sur l'aspect, sans changer la décision.
+- **La surface est la grandeur `surface`** : valeur = température figée à la création (K), provenance `Generated` (générateur
+  `pandora-surface`, version, graine). La graine est le champ facultatif `surface_seed` de `create-body`. Une partie
+  enregistrée sans surface se charge à l'identique ; rejouer un `create-body` sans graine (retour avant la création) lui donne une surface,
+  ce qui change l'aspect et le hachage. Seules des parties de développement des lots 1 à 3, jamais livrées, sont concernées.
+- **L'albédo n'entre pas dans le générateur** : la carte est un motif relatif de moyenne 1, mis à l'échelle à l'affichage. Changer
+  l'albédo ne redessine pas la planète.
+- **Version de générateur inconnue** : teinte unie, avec un message au journal.
+- **Finesse et mémoire** : projection en cube, faces de 128 à 2 048 texels selon le diamètre apparent, 384 Mio au plus
+  (`docs/architecture/budget-performance.md`).

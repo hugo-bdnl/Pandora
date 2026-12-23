@@ -203,7 +203,7 @@ Internes (ligne → peut dépendre de) ; toute arête absente est interdite (vé
 | `navigation` | `coords`, `model` | `glam` |
 | `i18n` | — | `fluent-bundle`, `unic-langid` |
 | `ui` | `model`, `events`, `data`, `navigation`, `i18n` | `egui`, `serde_json`, `egui_commonmark` 0.25 (`default-features = false`, `pulldown_cmark` ; crédits EF-34, U2, W-3) ; dev : `egui_kittest` =0.36.2 (`default-features = false` ; tests d'interface sans fenêtre ni GPU, U2, W-3) |
-| `app` | tous sauf `sim-cli`, `lab`, `procgen` | `winit`, `egui-winit`, `clap`, `log`, `serde_json` ; optionnel : `tracy-client` (`profiling`) |
+| `app` | tous sauf `sim-cli`, `lab` (`procgen` depuis E2.1, surfaces générées, EF-54) | `winit`, `egui-winit`, `clap`, `log`, `serde_json` ; optionnel : `tracy-client` (`profiling`) |
 | `lab` | `app` (ré-exporte `FrameState`, `ObjectSample`, `ObjectId`, `CategoryId`, `RenderHint`), `render`, `coords`, `sim` (`runner`, `State`) | `clap`, `serde_json`, `glam` |
 
 Externes nouveaux par rapport au prototype, à vérifier par L0 (version, licence avec `cargo deny`) : `fluent-bundle`,
