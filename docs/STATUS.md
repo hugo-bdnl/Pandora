@@ -1,11 +1,11 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-23 (cadrage d'E2.1 terminé, D147 à D164)_
+_Mis à jour : 2026-12-23 (cadrage d'E2.1 terminé, D147 à D165)_
 
 ## Phase
 
 **E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : spec acceptée, phase **Développement**, lot 1 (`docs/00-cadrage/perimetre.md` § E2.1).
-Décisions : `docs/00-cadrage/decisions-owner.md` (D164 dernière).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D165 dernière).
 
 ## Cap
 
@@ -25,15 +25,15 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-**E2.1**, branche `feat/e2.1-0`, spec `docs/specs/005-e2.1-createur.md`. Faits et relus : lots 0, 1 (physique), 2 (lumière). Barrière complète
-2823/2823, niveau lent 46/46 (`3260e20`). CA-202 en répétition (1 passe) : variante serrée 0 recul, arrêt 0,02 s, 0,345 an/s contre 0,368 avant (94 %).
-En parallèle : **lot 3** interface (`ui-dev`, dossier principal) ; **tracé 3D de l'aperçu d'orbite** (`render-dev`, `feat/e2.1-3t`,
-dossier `D:/Projects/Pandora-lumiere`).
+**E2.1**, branche `feat/e2.1-0`, spec `docs/specs/005-e2.1-createur.md`. Faits et relus : lots 0, 1, 2. **Lot 3** (interface et aperçu 3D) codé,
+relu une fois, corrigé, essayé dans le produit ; nextest 2912/2912. Restent : deux détails de texte, essai final.
+En parallèle : **D165**, pas des astéroïdes avec une étoile proche (`astrophysicist`, puis `physics-dev`) ; **lot 4** surfaces générées
+(`render-dev`, `feat/e2.1-4`, dossier `D:/Projects/Pandora-lumiere`).
 
 ## Prochaines étapes
 
-1. Réunion du lot 3 et du tracé, revue ; orbites rétrogrades S-6/S-7 (`astrophysicist`) ; puis lots 4 (surfaces) et 5 (système isolé).
-2. Lot 6 : recette et campagne finale.
+1. D165 : règle, code, essai à l'écran avec une étoile à 2 au ; clôture du lot 3.
+2. Lot 4 : captures à valider par l'owner (CA-198) ; puis lot 5 (système isolé), lot 6 (recette, campagne finale).
 
 ## En attente owner
 
