@@ -2,6 +2,7 @@
 
 mod e21_support;
 
+use e21_support::stability_cases::*;
 use e21_support::*;
 use pandora_content::creator::{
     Criterion, Host, OrbitElements, Stability, SystemBody, assess_stability, is_moon, s3_apsides,
@@ -12,10 +13,6 @@ use pandora_sim::tidal::fluid_roche_limit_m;
 
 const TOL_87_RELATIVE: f64 = 5.0e-4;
 const TOL_87_S3: f64 = 1.0e-6;
-const R_STAR: f64 = 6.901_344e8;
-const P3: f64 = 3.0 * MEARTH;
-const MOON: f64 = 1.23e-4 * MEARTH;
-const R_MOON: f64 = 3.0e5;
 
 #[test]
 fn thresholds_match_the_table_tol_87_a() {
@@ -90,154 +87,6 @@ fn criteria(s: &Stability) -> Vec<Criterion> {
     s.warnings.iter().map(|w| w.criterion).collect()
 }
 
-fn planets(list: &[(f64, f64, f64)]) -> Vec<SystemBody> {
-    let mut system = vec![root_star()];
-    for (n, (gm, a, e)) in list.iter().enumerate() {
-        place(
-            &mut system,
-            1 + n as u64,
-            *gm,
-            RE,
-            Host::Body(id(0)),
-            orbit(a * AU, *e, 0.0, 45.0 * n as f64),
-        );
-    }
-    system
-}
-
-/// Planète (1 M⊕ autour de 1 M☉ à 1 au, excentricité `e_p`) et une lune à `fraction` de `R_H`.
-fn moon(fraction: f64, e_planet: f64, inclination_deg: f64) -> Vec<SystemBody> {
-    let mut system = planets(&[(MEARTH, 1.0, e_planet)]);
-    let r_h = AU * pandora_sim::det_math::cbrt(MEARTH / (3.0 * MSUN));
-    place(
-        &mut system,
-        2,
-        MOON,
-        R_MOON,
-        Host::Body(id(1)),
-        orbit(fraction * r_h, 0.0, inclination_deg, 0.0),
-    );
-    system
-}
-
-/// Deux étoiles, puis une planète de 3 M⊕ autour de la première (série C) ou de la paire (série D).
-fn binary(m_b: f64, a_b: f64, e_b: f64, a_planet: f64, around_pair: bool) -> Vec<SystemBody> {
-    let mut system = vec![root_star()];
-    place(
-        &mut system,
-        1,
-        m_b * MSUN,
-        R_STAR,
-        Host::Body(id(0)),
-        orbit(a_b * AU, e_b, 0.0, 0.0),
-    );
-    let host = if around_pair {
-        Host::Pair(id(0), id(1))
-    } else {
-        Host::Body(id(0))
-    };
-    place(
-        &mut system,
-        2,
-        P3,
-        RE,
-        host,
-        orbit(a_planet * AU, 0.0, 0.0, 90.0),
-    );
-    system
-}
-
-/// Étoile de 1 M☉ posée à 0,2 au autour du Soleil, à `phase_deg` d'une Terre circulaire non modifiée à 1 au.
-fn star_inside(phase_deg: f64) -> Vec<SystemBody> {
-    let mut system = planets(&[(MEARTH, 1.0, 0.0)]);
-    system[1] = SystemBody {
-        changed: false,
-        centre: None,
-        ..system[1]
-    };
-    place(
-        &mut system,
-        2,
-        MSUN,
-        R_STAR,
-        Host::Body(id(0)),
-        orbit(0.2 * AU, 0.0, 0.0, phase_deg),
-    );
-    system
-}
-
-/// Ce que le tableau de CRA § 6 attend d'un cas.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Expected {
-    Nothing,
-    Warns(Criterion),
-    NotEvaluated(u64),
-}
-
-fn case_set() -> Vec<(&'static str, Vec<SystemBody>, Expected)> {
-    use Criterion::{S3, S4, S5, S6, S7};
-    let e = MEARTH;
-    let j = MJUPITER;
-    vec![
-        (
-            "A1",
-            planets(&[(0.815 * e, 0.7233, 0.0), (e, 1.0, 0.0)]),
-            Expected::Nothing,
-        ),
-        (
-            "A6",
-            planets(&[(e, 1.0, 0.0), (e, 1.1, 0.0)]),
-            Expected::Nothing,
-        ),
-        (
-            "A2",
-            planets(&[(j, 5.2, 0.05), (j, 9.6, 0.05)]),
-            Expected::Nothing,
-        ),
-        (
-            "A3",
-            planets(&[(j, 5.2, 0.0), (j, 5.8, 0.0)]),
-            Expected::Warns(S3),
-        ),
-        (
-            "A4",
-            planets(&[(10.0 * e, 1.0, 0.0), (10.0 * e, 1.05, 0.0)]),
-            Expected::Warns(S3),
-        ),
-        (
-            "A5",
-            planets(&[(j, 1.0, 0.0), (j, 1.3, 0.4)]),
-            Expected::Warns(S3),
-        ),
-        ("B1", moon(0.257, 0.0, 0.0), Expected::Nothing),
-        ("B2", moon(0.35, 0.0, 0.0), Expected::Nothing),
-        ("B3", moon(0.55, 0.0, 0.0), Expected::Warns(S4)),
-        ("B7", moon(0.15, 0.5, 0.0), Expected::Nothing),
-        ("B4", moon(0.25, 0.5, 0.0), Expected::Warns(S4)),
-        ("B5", moon(0.6, 0.0, 180.0), Expected::Nothing),
-        ("B6", moon(1.1, 0.0, 180.0), Expected::Warns(S5)),
-        ("C1", binary(1.0, 20.0, 0.5, 1.0, false), Expected::Nothing),
-        (
-            "C2",
-            binary(1.0, 20.0, 0.5, 4.0, false),
-            Expected::Warns(S6),
-        ),
-        ("C3", binary(1.0, 10.0, 0.0, 1.0, false), Expected::Nothing),
-        (
-            "C4",
-            binary(1.0, 10.0, 0.0, 5.2, false),
-            Expected::Warns(S6),
-        ),
-        ("C5", binary(0.3, 40.0, 0.2, 5.2, false), Expected::Nothing),
-        ("D1", binary(1.0, 0.2, 0.0, 1.0, true), Expected::Nothing),
-        ("D2", binary(1.0, 0.2, 0.0, 0.36, true), Expected::Warns(S7)),
-        ("D3", binary(1.0, 1.0, 0.5, 5.0, true), Expected::Nothing),
-        ("D4", binary(1.0, 1.0, 0.5, 2.5, true), Expected::Warns(S7)),
-        ("E1", star_inside(180.0), Expected::Warns(S7)),
-        ("E2", star_inside(90.0), Expected::NotEvaluated(1)),
-    ]
-}
-
 /// Le même système sans les centres déclarés : la hiérarchie est retrouvée dans les états (position et vitesse).
 fn undeclared(system: &[SystemBody]) -> Vec<SystemBody> {
     system
@@ -269,7 +118,9 @@ fn case_set_is_classified_tol_87_b_ca_177() {
                 }
                 Expected::Warns(_) => !got.warnings.is_empty(),
                 Expected::NotEvaluated(n) => {
-                    got.warnings.is_empty() && got.not_evaluated == vec![id(n)]
+                    got.warnings.is_empty()
+                        && sorted(got.not_evaluated.clone())
+                            == n.iter().copied().map(id).collect::<Vec<_>>()
                 }
             };
             if !ok {
