@@ -4,7 +4,7 @@ _Mis à jour : 2026-12-23 (cadrage d'E2.1 terminé, D147 à D163)_
 
 ## Phase
 
-**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : spec acceptée, phase **Développement**, lot 0 (`docs/00-cadrage/perimetre.md` § E2.1).
+**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : spec acceptée, phase **Développement**, lot 1 (`docs/00-cadrage/perimetre.md` § E2.1).
 Décisions : `docs/00-cadrage/decisions-owner.md` (D163 dernière).
 
 ## Cap
