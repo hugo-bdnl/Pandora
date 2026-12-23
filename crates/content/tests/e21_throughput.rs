@@ -78,6 +78,7 @@ fn scene(tight: bool, moon: bool) -> Vec<SystemBody> {
 fn estimate(system: &[SystemBody], added: usize, test_masses: usize) -> f64 {
     estimate_years_per_s(&ThroughputInput {
         system,
+        primary: Some(system[0].id),
         added_bodies: added,
         test_masses,
     })
@@ -134,4 +135,47 @@ fn building_the_reference_scene_never_warns_and_the_variants_do_ca_194() {
     let moon = estimate(&scene(false, true), 11, 10_000);
     println!("débit variante lune (non mesurée) : {moon:.4} an/s");
     assert!(warns_slowdown(moon, true));
+}
+
+/// Étoile créée près du système solaire (spec 005 P4) : débits mesurés par
+/// `crates/app/tests/e21_close_star_cost.rs` (monde sans rendu, 12 fils, 10^4 masses-tests, 2026-12-23). La planète
+/// (a = 2,5 au, e = 0,4) et l'étoile (1 M☉, circulaire à 2 au) forment un couple « lié » très excentrique : la règle
+/// D61 met `dt_max` à son plancher (84 s).
+#[test]
+fn a_star_created_near_the_solar_system_within_a_factor_of_two_ca_194() {
+    let star = |a_au: f64| {
+        let mut system = vec![root_star()];
+        place(
+            &mut system,
+            2,
+            MSUN,
+            6.957e8,
+            Host::Body(id(0)),
+            orbit(a_au * AU, 0.0, 0.0, 0.0),
+        );
+        system
+    };
+    let mut planet_and_star = star(2.0);
+    place(
+        &mut planet_and_star,
+        1,
+        MEARTH,
+        RE,
+        Host::Body(id(0)),
+        orbit(2.5 * AU, 0.4, 0.0, 0.0),
+    );
+    for (name, system, added, measured) in [
+        ("planète et étoile à 2 au", &planet_and_star, 2, 3.5e-4),
+        // Débit dominé par les impacts de masses-tests sur l'étoile (128 premiers jours).
+        ("étoile à 2 au", &star(2.0), 1, 0.041),
+        ("étoile à 1 au", &star(1.0), 1, 0.033),
+        ("étoile à 1 000 au", &star(1000.0), 1, 1.87),
+    ] {
+        let got = estimate(system, added, 10_000);
+        let factor = (got / measured).max(measured / got);
+        println!(
+            "débit {name} : estimé {got:.6} an/s, mesuré {measured} an/s, facteur {factor:.3}"
+        );
+        assert!(factor <= FACTOR, "{name} : facteur {factor}");
+    }
 }
