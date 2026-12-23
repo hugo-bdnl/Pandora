@@ -294,11 +294,6 @@ pub fn buttons(
     ui.separator();
     if let Some(message) = refusal {
         ui.colored_label(ui.visuals().error_fg_color, message);
-        if let Some(label) = pause_label
-            && ui.button(label).clicked()
-        {
-            pane.set(Action::Pause);
-        }
     }
     ui.horizontal(|ui| {
         if ui.button(primary_label).clicked() {
@@ -306,6 +301,11 @@ pub fn buttons(
         }
         if ui.button(cancel_label).clicked() {
             pane.set(Action::Cancel);
+        }
+        if let Some(label) = pause_label
+            && ui.button(label).clicked()
+        {
+            pane.set(Action::Pause);
         }
     });
 }
@@ -319,12 +319,15 @@ pub fn window(
     refusal: Option<&str>,
     offer_pause: bool,
 ) -> Action {
+    if let Form::Creator(state) = form {
+        return creator::draw::window(ctx, state, view, catalog, refusal, offer_pause);
+    }
     let title = match form {
         Form::Modify(s) => super::modify::model(s, view, catalog).title,
         Form::Spawn(_) => catalog.tr(ui::FORM_TITLE_SPAWN, &[]),
         Form::Remove(s) => remove::model(s, view, catalog).title,
         Form::Fidelity(_) => catalog.tr(ui::FORM_TITLE_FIDELITY, &[]),
-        Form::Creator(s) => creator::model::title(s, view, catalog),
+        Form::Creator(_) => return Action::None,
     };
     // Un refus déjà affiché sous son champ n'est pas répété au-dessus des boutons.
     let refusal =
@@ -353,9 +356,7 @@ pub fn window(
                         Form::Spawn(s) => draw_body::spawn(ui, &mut pane, s, view, catalog),
                         Form::Remove(s) => draw_remove(ui, &mut pane, s, view, catalog),
                         Form::Fidelity(s) => draw_fidelity(ui, &mut pane, s, view, catalog),
-                        Form::Creator(s) => {
-                            creator::draw::body(ui, &mut pane, s, view, catalog);
-                        }
+                        Form::Creator(_) => {}
                     }
                 });
             // Les boutons restent hors de la zone défilante : toujours entiers et atteignables (constat d'U3g).
@@ -395,7 +396,6 @@ fn labels(form: &Form, view: &UiView<'_>, catalog: &Catalog) -> (String, String)
         Form::Modify(_) | Form::Fidelity(_) => catalog.tr(ui::FORM_APPLY, &[]),
         Form::Spawn(_) => catalog.tr(ui::FORM_CREATE, &[]),
         Form::Remove(s) => remove::model(s, view, catalog).remove_label,
-        Form::Creator(s) if s.modify.is_some() => catalog.tr(ui::FORM_APPLY, &[]),
         Form::Creator(_) => catalog.tr(ui::FORM_CREATE, &[]),
     };
     (primary, cancel)

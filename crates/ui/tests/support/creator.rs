@@ -207,6 +207,7 @@ pub fn answer(form: &mut FormState, view: &UiView<'_>, tweak: impl FnOnce(&mut A
         evaluation: Some(CreatorEvaluation {
             revision,
             result: Ok(assessed),
+            current_orbit: None,
         }),
         ..form.feed().clone()
     });

@@ -3,16 +3,18 @@
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
 use pandora_events::{EventLog, Registries};
-use pandora_model::{EventId, ObjectId, PropertyKey, Selection, keys};
+use pandora_model::{EventId, ObjectId, Selection};
 use pandora_ui::creator::{BodyInfo, CreatorEvaluation, Draft, HostFeed};
 use pandora_ui::{EventStatusesView, Ui};
 use pandora_world::PublishView;
 
-use crate::creator_eval::{Equilibrium, body_info, equilibrium_of, evaluate_draft, with_context};
+use crate::creator_eval::{
+    Equilibrium, body_info, equilibrium_of, evaluate_draft, lit_by_two_stars, with_context,
+};
 use crate::creator_preview::OrbitPreview;
 
 /// Quand le temps défile ou que le monde avance, une saisie inchangée est réévaluée au plus à cette période.
@@ -22,13 +24,15 @@ struct Job {
     view: Arc<PublishView>,
     t_tdb_s: f64,
     draft: Option<Draft>,
-    equilibrium_of: Option<ObjectId>,
+    /// Corps sélectionné, pour le panneau.
+    selected: Option<ObjectId>,
 }
 
 #[derive(Default)]
 struct Done {
     evaluation: Option<(CreatorEvaluation, Option<OrbitPreview>)>,
     equilibrium: Option<Equilibrium>,
+    lit: Option<(ObjectId, bool)>,
 }
 
 /// Ce qui déclenche une évaluation immédiate, et ce qui n'en déclenche qu'une par période.
@@ -48,7 +52,8 @@ fn run(registries: Arc<Registries>, jobs: Receiver<Job>, done: Sender<Done>) {
         }
         let out = with_context(&job.view, &registries, job.t_tdb_s, |ctx| Done {
             evaluation: job.draft.as_ref().map(|d| evaluate_draft(d, ctx)),
-            equilibrium: job.equilibrium_of.and_then(|id| equilibrium_of(id, ctx)),
+            equilibrium: job.selected.and_then(|id| equilibrium_of(id, ctx)),
+            lit: job.selected.map(|id| (id, lit_by_two_stars(id, ctx))),
         });
         if done.send(out).is_err() {
             return;
@@ -84,6 +89,9 @@ pub struct CreatorHost {
     equilibrium: Option<Equilibrium>,
     preview: Option<OrbitPreview>,
     revisions: u64,
+    lit: Option<(ObjectId, bool)>,
+    /// Le fil de calcul a disparu : plus aucune réponse ne viendra.
+    lost: bool,
 }
 
 impl CreatorHost {
@@ -105,6 +113,26 @@ impl CreatorHost {
             equilibrium: None,
             preview: None,
             revisions: 0,
+            lit: None,
+            lost: false,
+        }
+    }
+
+    /// Pour les tests : un créateur dont le fil de calcul a disparu.
+    pub fn without_worker() -> Self {
+        let (jobs, _) = channel();
+        let (_, done) = channel();
+        Self {
+            jobs,
+            done,
+            sent: Sent::default(),
+            sent_at: None,
+            evaluation: None,
+            equilibrium: None,
+            preview: None,
+            revisions: 0,
+            lit: None,
+            lost: false,
         }
     }
 
@@ -131,9 +159,23 @@ impl CreatorHost {
         });
     }
 
+    fn lose(&mut self) {
+        if !self.lost {
+            log::error!("le fil d'évaluation du créateur ne répond plus");
+        }
+        self.lost = true;
+        self.set_preview(None);
+    }
+
     fn receive(&mut self) {
-        while let Ok(done) = self.done.try_recv() {
+        loop {
+            let done = match self.done.try_recv() {
+                Ok(done) => done,
+                Err(TryRecvError::Empty) => return,
+                Err(TryRecvError::Disconnected) => return self.lose(),
+            };
             self.equilibrium = done.equilibrium.or(self.equilibrium.take());
+            self.lit = done.lit.or(self.lit);
             let Some((evaluation, preview)) = done.evaluation else {
                 continue;
             };
@@ -152,6 +194,7 @@ impl CreatorHost {
             evaluation: self.evaluation.clone(),
             body: self.body(input),
             actual_warp_s_per_s: actual_warp,
+            evaluator_lost: self.lost,
         });
     }
 
@@ -167,18 +210,15 @@ impl CreatorHost {
         let Some(view) = &input.view else {
             return;
         };
-        let wants_equilibrium = input.selected_object().filter(|id| {
-            view.objects().get(*id).is_some_and(|o| {
-                o.properties
-                    .contains_key(&PropertyKey::new(keys::BOND_ALBEDO))
-            })
-        });
-        if draft.is_none() && wants_equilibrium.is_none() {
+        let selected = input
+            .selected_object()
+            .filter(|id| view.objects().get(*id).is_some());
+        if draft.is_none() && selected.is_none() {
             return;
         }
         let next = Sent {
             revision: draft.map(|d| d.revision),
-            selected: wants_equilibrium,
+            selected,
             view: Arc::as_ptr(view) as usize,
             t_bits: input.t_tdb_s.to_bits(),
         };
@@ -191,11 +231,13 @@ impl CreatorHost {
             view: Arc::clone(view),
             t_tdb_s: input.t_tdb_s,
             draft: draft.cloned(),
-            equilibrium_of: wants_equilibrium,
+            selected,
         };
         if self.jobs.send(job).is_ok() {
             self.sent = next;
             self.sent_at = Some(Instant::now());
+        } else {
+            self.lose();
         }
     }
 
@@ -210,6 +252,7 @@ impl CreatorHost {
             .as_ref()
             .filter(|e| e.object == info.object);
         Some(BodyInfo {
+            lit_by_two_stars: self.lit == Some((info.object, true)),
             equilibrium_temperature_k: equilibrium.map(|e| e.temperature_k),
             off_model_inputs: equilibrium.map_or_else(Vec::new, |e| e.off_model_inputs.clone()),
             ..info

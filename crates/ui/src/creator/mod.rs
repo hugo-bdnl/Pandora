@@ -133,6 +133,14 @@ pub struct CurrentOrbit {
     pub mean_anomaly_rad: f64,
 }
 
+/// Orbite actuelle de l'astre modifié autour du centre demandé, ou son absence.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CurrentAnswer {
+    Bound(CurrentOrbit),
+    /// L'astre n'est pas lié à ce centre : aucun élément ne décrit sa trajectoire.
+    Unbound(CentreChoice),
+}
+
 /// Ce que le formulaire affiche avant validation : des données, aucun texte.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Assessed {
@@ -155,8 +163,8 @@ pub struct Assessed {
     pub temperature_outside_photometry_table: bool,
     /// Un aperçu 3D existe pour cette saisie (TX-06).
     pub preview: bool,
-    /// Orbite actuelle autour du centre demandé par [`Draft::current_orbit_of`].
-    pub current_orbit: Option<CurrentOrbit>,
+    /// Identifiant de l'astre évalué : celui qu'il aurait, pour une création.
+    pub body: Option<ObjectId>,
 }
 
 impl Assessed {
@@ -183,6 +191,8 @@ pub enum CoreRefusal {
 pub struct CreatorEvaluation {
     pub revision: u64,
     pub result: Result<Assessed, CoreRefusal>,
+    /// Réponse à [`Draft::current_orbit_of`], même quand la saisie est refusée.
+    pub current_orbit: Option<CurrentAnswer>,
 }
 
 /// Saisie à évaluer.
@@ -196,6 +206,10 @@ pub struct Draft {
     pub payload: Value,
     /// Centre autour duquel rendre l'orbite actuelle de l'astre modifié.
     pub current_orbit_of: Option<CentreChoice>,
+    /// Plan choisi par l'utilisateur, dans lequel rendre cette orbite ; `None` : plan par défaut.
+    pub current_orbit_plane: Option<PlaneChoice>,
+    /// Modification sans rien de changé : rien à évaluer ni à envoyer.
+    pub unchanged: bool,
 }
 
 /// Ce que l'hôte sait du corps sélectionné, pour le panneau et le formulaire de modification.
@@ -216,6 +230,8 @@ pub struct BodyInfo {
     pub temperature_outside_photometry_table: bool,
     /// Centre déclaré de l'orbite (journal), s'il y en a un.
     pub centre: Option<CentreChoice>,
+    /// Corps éclairé par deux étoiles ou plus de sa région (TX-11).
+    pub lit_by_two_stars: bool,
 }
 
 impl BodyInfo {
@@ -231,6 +247,7 @@ impl BodyInfo {
             exceeds_cohesion_limit: false,
             temperature_outside_photometry_table: false,
             centre: None,
+            lit_by_two_stars: false,
         }
     }
 }
@@ -242,6 +259,8 @@ pub struct HostFeed {
     pub body: Option<BodyInfo>,
     /// Vitesse que le temps présenté tient (D163), `None` en pause.
     pub actual_warp_s_per_s: Option<f64>,
+    /// Le calcul du créateur ne répondra plus.
+    pub evaluator_lost: bool,
 }
 
 /// Valeurs d'un formulaire, par grandeur.

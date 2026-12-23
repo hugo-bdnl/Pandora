@@ -109,3 +109,10 @@ ui-creator-rule-other = une saisie que le simulateur accepte à cet instant
 ui-creator-input-of = { $field } de { $name }
 ui-creator-unit-earth-mass = M Terre
 ui-creator-unit-earth-radius = R Terre
+
+ui-creator-default = par défaut
+ui-creator-default-hint = { $field } : valeur par défaut. Cliquer pour la fixer vous-même
+ui-creator-unbound = Orbite non liée : aucun élément actuel. Saisissez une orbite pour déplacer l'astre.
+ui-creator-no-centre = Choisissez le centre de l'orbite
+ui-creator-new-warning = Nouvel avertissement : lisez-le, puis validez à nouveau
+ui-creator-evaluator-lost = Le calcul du créateur s'est arrêté : redémarrez Pandora.

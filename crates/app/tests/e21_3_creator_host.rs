@@ -162,6 +162,10 @@ impl<'a> Product<'a> {
         self.frame();
     }
 
+    fn form_set_orbit(&mut self, view: &UiView<'_>) {
+        self.form().set_placement(view, PlacementChoice::Orbit);
+    }
+
     fn form(&mut self) -> &mut CreatorState {
         match self.ui.event_form_mut().form_mut() {
             Some(Form::Creator(state)) => state,
@@ -318,7 +322,7 @@ fn ca189_the_posed_state_equals_the_preview_bit_for_bit() {
         .value_si;
     assert_eq!(preview.body_radius_m.to_bits(), radius.to_bits());
 
-    // Position et vitesse : sans ligne, l'origine pour centre, la position au bit près.
+    // Position et vitesse : sans ligne, le corps de référence pour centre (l'aperçu le suit).
     product.open(FormRequest::Create(CreatorKind::Planet));
     let state = product.form();
     state.name = "Gamma".to_owned();
@@ -328,12 +332,13 @@ fn ca189_the_posed_state_equals_the_preview_bit_for_bit() {
     state.velocity = ["0".into(), "19".into(), "0".into()];
     product.settle();
     let preview = product.creator.preview().expect("aperçu").clone();
-    assert_eq!(preview.centre, PreviewCentre::Fixed([0.0; 3]));
+    assert_eq!(preview.centre, PreviewCentre::Body(SUN));
     assert!(preview.points_from_centre_m.is_empty());
+    let sun = product.state_of(SUN);
     product.submit();
     let gamma = product.id_of("Gamma");
     assert_eq!(
-        bits(preview.body_from_centre_m),
+        bits(add(sun.position_m, preview.body_from_centre_m)),
         bits(product.state_of(gamma).position_m)
     );
 }
@@ -473,6 +478,7 @@ fn panel(product: &mut Product<'_>, id: ObjectId, lang: Lang) -> Vec<String> {
             for r in model.rows {
                 out.extend([r.label, r.value, r.badge, r.detail]);
                 out.extend(r.marks);
+                out.extend(r.quiet);
             }
             return out;
         }
@@ -846,6 +852,32 @@ fn creator_cost_measure() {
         product.settle();
         latencies.push(begun.elapsed());
     }
+    // Panneau, sur le fil de rendu : un astre créé parmi 10⁴ objets, deux étoiles dans la région.
+    let _ = product.ui.event_form_mut().close();
+    let _ = panel(&mut product, EARTH, Lang::En);
+    let body = product.ui.event_form_mut().feed().body.clone();
+    let scene = product.scene();
+    let shown = scene.view(Some(EARTH));
+    let catalog = Catalog::new(Lang::En).expect("catalogue");
+    let mut panels: Vec<_> = (0..200)
+        .map(|_| {
+            let begun = Instant::now();
+            let model = inspector::rows_with(&shown, &catalog, body.as_ref()).expect("panneau");
+            let spent = begun.elapsed();
+            assert!(!model.rows.is_empty());
+            spent
+        })
+        .collect();
+    panels.sort();
+    eprintln!(
+        "panneau : modèle médiane {:?}, 99e {:?}, max {:?}",
+        panels[panels.len() / 2],
+        panels[panels.len() * 99 / 100],
+        panels[panels.len() - 1]
+    );
+    drop(scene);
+    product.open(FormRequest::Create(CreatorKind::Planet));
+    product.settle();
     let view = product.host.view().expect("vue");
     let draft = product.form().draft().expect("saisie").clone();
     let t = product.host.present_tdb_s().0;
@@ -891,4 +923,149 @@ fn the_units_of_the_form_equal_the_core_constants() {
     for (ui, expected) in pairs {
         assert_eq!(ui.to_bits(), expected.to_bits(), "{ui} contre {expected}");
     }
+}
+
+/// Lignes TX-07 et noms cités, tels que le formulaire les affiche.
+fn unstable_lines(product: &mut Product<'_>) -> Vec<String> {
+    product.settle();
+    let scene = product.scene();
+    let view = scene.view(None);
+    let catalog = Catalog::new(Lang::En).expect("catalogue");
+    let m = pandora_ui::panels::event_form::creator::model::model(
+        product_form(&mut product.ui),
+        &view,
+        &catalog,
+    );
+    m.warnings
+        .into_iter()
+        .filter(|w| w.starts_with("Orbit probably unstable"))
+        .collect()
+}
+
+#[test]
+fn m4_v2_warnings_name_the_typed_body_and_only_what_the_input_causes() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    product.open(FormRequest::Create(CreatorKind::Planet));
+    product.form().name = "Vulcan".into();
+    product.settle();
+    let lines = unstable_lines(&mut product);
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("Earth") && l.contains("Vulcan")),
+        "{lines:?}"
+    );
+    assert!(lines.iter().all(|l| !l.contains('#')), "{lines:?}");
+    let _ = product.ui.event_form_mut().close();
+
+    // Une planète instable déjà créée ne revient pas quand on saisit un astre qui n'y est pour rien.
+    product.create(CreatorKind::Planet, "First", |s| {
+        s.orbit.semi_major = "2,5".into();
+        s.orbit.eccentricity = "0,4".into();
+    });
+    product.open(FormRequest::Create(CreatorKind::Star));
+    product.form().name = "Far".into();
+    product.settle();
+    let lines = unstable_lines(&mut product);
+    assert!(
+        lines
+            .iter()
+            .all(|l| !l.contains("First") || l.contains("Far")),
+        "{lines:?}"
+    );
+    // P4 : l'étoile trop proche cite toujours la Terre.
+    product.form().orbit.semi_major = "2".into();
+    product.settle();
+    let lines = unstable_lines(&mut product);
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("Earth") && l.contains("Far")),
+        "{lines:?}"
+    );
+}
+
+#[test]
+fn m2_a_new_centre_keeps_the_body_where_it_is() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    let moon = product.create(CreatorKind::Planet, "Selene", |s| {
+        s.mass = "0,0001".into();
+        s.centre = Some(EARTH);
+        s.orbit.semi_major = "400000".into();
+    });
+    let before = product.state_of(moon);
+    let _ = panel(&mut product, moon, Lang::En);
+    product.open(FormRequest::Modify(moon));
+    let scene = product.scene();
+    let view = scene.view(Some(moon));
+    product.form_set_orbit(&view);
+    drop(scene);
+    product.settle();
+    product.form().centre = Some(SUN);
+    product.settle();
+    product.settle();
+    let payload = product.form().draft().expect("saisie").payload.clone();
+    assert_eq!(payload["orbit"]["center"]["body"], SUN.0, "{payload}");
+    let a = payload["orbit"]["elements"]["semi_major_axis_m"]
+        .as_f64()
+        .expect("demi-grand axe");
+    assert!((a / AU_M - 1.0).abs() < 0.1, "{a}");
+    product.submit();
+    let after = product.state_of(moon);
+    let moved = (0..3)
+        .map(|i| (after.position_m[i] - before.position_m[i]).abs())
+        .fold(0.0, f64::max);
+    assert!(moved < 1.0e-6 * AU_M, "{moved} m");
+}
+
+#[test]
+fn minor2_an_unbound_body_has_no_current_orbit() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    let id = product.create(CreatorKind::Planet, "Runaway", |s| {
+        s.placement = PlacementChoice::State;
+        s.reference = Some(SUN);
+        s.position = ["3".into(), "0".into(), "0".into()];
+        s.velocity = ["0".into(), "100".into(), "0".into()];
+    });
+    let _ = panel(&mut product, id, Lang::En);
+    product.open(FormRequest::Modify(id));
+    product.form().centre = Some(SUN);
+    let scene = product.scene();
+    let view = scene.view(Some(id));
+    product.form_set_orbit(&view);
+    drop(scene);
+    product.settle();
+    product.settle();
+    assert_eq!(product.form().orbit.semi_major, "");
+    let payload = product.form().draft().expect("saisie").payload.clone();
+    assert!(payload.get("orbit").is_none(), "{payload}");
+}
+
+#[test]
+fn minor3_two_stars_are_read_by_the_host() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    let lit = |p: &mut Product<'_>| {
+        panel(p, EARTH, Lang::En)
+            .iter()
+            .any(|t| t.contains("eclipses of the other star"))
+    };
+    assert!(!lit(&mut product));
+    product.create(CreatorKind::Star, "Second", |_| {});
+    let begun = Instant::now();
+    while !lit(&mut product) {
+        assert!(begun.elapsed() < TIMEOUT, "TX-11 jamais affiché");
+    }
+}
+
+#[test]
+fn minor4_a_dead_computation_is_reported_to_the_form() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    product.creator = CreatorHost::without_worker();
+    product.open(FormRequest::Create(CreatorKind::Planet));
+    assert!(product.ui.event_form_mut().feed().evaluator_lost);
 }

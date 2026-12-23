@@ -16,14 +16,17 @@ use crate::creator::units::{
     SOLAR_RADIUS_M,
 };
 use crate::creator::{
-    BodyInfo, CentreChoice, CreatorEvaluation, CreatorKind, CurrentOrbit, Draft, Linked, LinkedMap,
-    PlaneChoice,
+    BodyInfo, CentreChoice, CreatorEvaluation, CreatorKind, CurrentAnswer, Draft, Linked,
+    LinkedMap, PlaneChoice,
 };
 use crate::ui::UiView;
 
 use super::modify::FrameChoice;
 use super::number::parse_number;
+use super::refusal::Reason;
 use super::when::WhenState;
+
+pub use self::model::Alert;
 
 /// Catégorie des étoiles (`content::categories::Star`).
 const STAR_CATEGORY: &str = "star";
@@ -116,8 +119,20 @@ pub struct CreatorState {
     pub when: WhenState,
     /// Dernière réponse de l'hôte.
     pub assessment: Option<CreatorEvaluation>,
-    /// « Créer » demandé avant la réponse : envoyé à son arrivée.
-    pub submit_pending: bool,
+    /// « Créer » demandé avant la réponse : la saisie et la date d'alors. Toute autre saisie l'annule.
+    pub(crate) pending: Option<(u64, WhenState)>,
+    /// Avertissements dessinés par la dernière image, et par celle d'avant (ceux que l'utilisateur a pu lire).
+    pub(crate) shown: Vec<Alert>,
+    pub(crate) seen: Vec<Alert>,
+    /// Le calcul de l'hôte ne répondra plus.
+    pub(crate) evaluator_lost: bool,
+    /// L'astre modifié n'est pas lié au centre choisi.
+    pub(crate) unbound: bool,
+    /// Centre à l'ouverture : un autre centre change l'orbite.
+    opened_centre: Option<CentreChoice>,
+    /// Valeurs actuelles d'un astre modifié, affichées tant que rien n'est changé.
+    pub(crate) extrapolated: std::collections::BTreeSet<String>,
+    pub(crate) equilibrium: Option<Option<f64>>,
     pub(crate) draft: Option<Draft>,
     initial: Initial,
     /// Centre déclaré de l'astre modifié.
@@ -143,6 +158,12 @@ pub(crate) fn input_text(value: f64) -> String {
 pub(crate) fn rounded_text(value: f64) -> String {
     let rounded = format!("{value:.5e}").parse::<f64>().unwrap_or(value);
     input_text(rounded)
+}
+
+/// Douze chiffres significatifs : une fraction en % se relit comme elle a été saisie (7 et non 7,000000000000001).
+fn percent_text(fraction: f64) -> String {
+    let value = fraction * PERCENT;
+    input_text(format!("{value:.11e}").parse::<f64>().unwrap_or(value))
 }
 
 /// Dix chiffres significatifs : un élément d'orbite repris déplace l'astre de moins de 10⁻⁹ de sa distance.
@@ -272,7 +293,14 @@ impl CreatorState {
             velocity: [zero(), zero(), zero()],
             when: WhenState::default(),
             assessment: None,
-            submit_pending: false,
+            pending: None,
+            shown: Vec::new(),
+            seen: Vec::new(),
+            evaluator_lost: false,
+            unbound: false,
+            opened_centre: None,
+            extrapolated: Default::default(),
+            equilibrium: None,
             draft: None,
             initial: Initial::default(),
             declared_centre: None,
@@ -295,7 +323,7 @@ impl CreatorState {
             CreatorKind::Star => gm / GM_SUN_M3_PER_S2,
             CreatorKind::Planet => gm / view.g_m3_per_kg_s2 / EARTH_MASS_KG,
         };
-        let fraction = |key: &str| input_text(value_of(object, key).unwrap_or(0.0) * PERCENT);
+        let fraction = |key: &str| percent_text(value_of(object, key).unwrap_or(0.0));
         state.modify = Some(info.object);
         state.name = object.name.clone();
         state.mass = rounded_text(mass);
@@ -327,6 +355,9 @@ impl CreatorState {
             }
         }
         state.in_km = state.wants_km(view);
+        state.opened_centre = state.centre_choice();
+        state.extrapolated = info.extrapolated.clone();
+        state.equilibrium = info.equilibrium_temperature_k;
         state.initial = Initial {
             mass: state.mass.clone(),
             ice: state.ice.clone(),
@@ -346,7 +377,10 @@ impl CreatorState {
         }
         self.sync_distance_unit(view);
         // Après la conversion d'unité : les éléments sont « intacts » tels qu'ils sont affichés.
-        if placement == PlacementChoice::Orbit && self.modify.is_some() {
+        if placement == PlacementChoice::Orbit
+            && self.modify.is_some()
+            && self.orbit_prefilled.is_none()
+        {
             self.orbit_prefilled = Some(self.orbit.clone());
         }
     }
@@ -442,38 +476,70 @@ impl CreatorState {
         }
     }
 
-    /// Préremplit les éléments avec l'orbite actuelle rendue par l'hôte, tant que l'utilisateur n'a touché ni les
-    /// éléments ni le plan.
-    pub fn apply_current_orbit(&mut self, current: &CurrentOrbit) {
+    /// Préremplit les éléments avec l'orbite actuelle rendue par l'hôte, tant que l'utilisateur ne les a pas touchés.
+    /// Le plan reste un choix de l'utilisateur : `None` tant qu'il n'en a pas fait.
+    pub fn apply_current_orbit(&mut self, current: &CurrentAnswer) {
         if self.placement != PlacementChoice::Orbit
             || self.orbit_prefilled.as_ref() != Some(&self.orbit)
-            || self.centre_choice() != Some(current.centre)
-            || self.plane.is_some_and(|p| p != current.plane)
         {
             return;
         }
-        let (_, unit) = self.distance_unit();
-        let degrees = |rad: f64| element_text(rad / DEG_RAD);
-        self.orbit = OrbitTexts {
-            semi_major: element_text(current.semi_major_axis_m / unit),
-            eccentricity: element_text(current.eccentricity),
-            inclination: degrees(current.inclination_rad),
-            node: degrees(current.ascending_node_rad),
-            periapsis: degrees(current.arg_periapsis_rad),
-            anomaly: degrees(current.mean_anomaly_rad),
-        };
-        self.plane = Some(current.plane);
+        match current {
+            CurrentAnswer::Bound(current) => {
+                if self.centre_choice() != Some(current.centre)
+                    || self.plane.is_some_and(|p| p != current.plane)
+                {
+                    return;
+                }
+                let (_, unit) = self.distance_unit();
+                let degrees = |rad: f64| element_text(rad / DEG_RAD);
+                self.orbit = OrbitTexts {
+                    semi_major: element_text(current.semi_major_axis_m / unit),
+                    eccentricity: element_text(current.eccentricity),
+                    inclination: degrees(current.inclination_rad),
+                    node: degrees(current.ascending_node_rad),
+                    periapsis: degrees(current.arg_periapsis_rad),
+                    anomaly: degrees(current.mean_anomaly_rad),
+                };
+                self.unbound = false;
+            }
+            CurrentAnswer::Unbound(centre) => {
+                if self.centre_choice() != Some(*centre) {
+                    return;
+                }
+                // Aucun élément à montrer comme actuel : le demi-grand axe reste à saisir.
+                self.orbit = OrbitTexts {
+                    semi_major: String::new(),
+                    ..OrbitTexts::default()
+                };
+                self.unbound = true;
+            }
+        }
         // Tant qu'ils restent intacts, les éléments suivent l'orbite (autre centre, temps qui passe).
         self.orbit_prefilled = Some(self.orbit.clone());
     }
 
     /// Demande-t-on encore l'orbite actuelle à l'hôte ?
-    fn wanted_current_orbit(&self) -> Option<CentreChoice> {
+    pub(crate) fn wanted_current_orbit(&self) -> Option<CentreChoice> {
         (self.modify.is_some()
             && self.placement == PlacementChoice::Orbit
             && self.orbit_prefilled.as_ref() == Some(&self.orbit))
         .then(|| self.centre_choice())
         .flatten()
+    }
+
+    /// Modification : l'orbite est envoyée si l'utilisateur a saisi des éléments, ou choisi un autre centre ou un plan.
+    pub(crate) fn orbit_changed(&self) -> bool {
+        if self.placement != PlacementChoice::Orbit {
+            return false;
+        }
+        let typed = self
+            .orbit_prefilled
+            .as_ref()
+            .is_some_and(|p| *p != self.orbit);
+        typed
+            || (!self.unbound
+                && (self.plane.is_some() || self.centre_choice() != self.opened_centre))
     }
 
     /// Saisie courante à évaluer ; `None` tant qu'un champ est illisible.
@@ -483,15 +549,26 @@ impl CreatorState {
 
     /// Recalcule la saisie ; un changement prend le numéro suivant de `counter`.
     pub fn refresh(&mut self, view: &UiView<'_>, counter: &mut u64) {
-        let Ok(payload) = payload::build(self, view) else {
-            self.draft = None;
-            return;
+        let (payload, unchanged) = match payload::build(self, view) {
+            Ok(payload) => (payload, false),
+            // Rien de changé : la saisie reste lisible, et l'hôte peut encore rendre l'orbite actuelle.
+            Err(refusal) if refusal.reason == Reason::NothingChanged => {
+                let object = self.modify.map(|id| id.0);
+                (serde_json::json!({ "object": object }), true)
+            }
+            Err(_) => {
+                self.draft = None;
+                return;
+            }
         };
         let current_orbit_of = self.wanted_current_orbit();
-        let same = self
-            .draft
-            .as_ref()
-            .is_some_and(|d| d.payload == payload && d.current_orbit_of == current_orbit_of);
+        let current_orbit_plane = self.plane.filter(|_| current_orbit_of.is_some());
+        let same = self.draft.as_ref().is_some_and(|d| {
+            d.payload == payload
+                && d.unchanged == unchanged
+                && d.current_orbit_of == current_orbit_of
+                && d.current_orbit_plane == current_orbit_plane
+        });
         if !same {
             *counter += 1;
             self.draft = Some(Draft {
@@ -499,14 +576,26 @@ impl CreatorState {
                 modify: self.modify,
                 payload,
                 current_orbit_of,
+                current_orbit_plane,
+                unchanged,
             });
         }
+    }
+
+    /// La saisie ne change rien à l'astre modifié.
+    pub(crate) fn unchanged(&self) -> bool {
+        self.draft.as_ref().is_some_and(|d| d.unchanged)
     }
 
     /// La réponse de l'hôte à la saisie courante, si elle est arrivée.
     pub fn current_assessment(&self) -> Option<&CreatorEvaluation> {
         let revision = self.draft.as_ref()?.revision;
         self.assessment.as_ref().filter(|a| a.revision == revision)
+    }
+
+    /// Une validation attend-elle la réponse ?
+    pub fn submit_pending(&self) -> bool {
+        self.pending.is_some()
     }
 
     pub(crate) fn declared_centre(&self) -> Option<CentreChoice> {

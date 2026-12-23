@@ -3,12 +3,14 @@
 
 use pandora_i18n::keys::{creator as tx, ui};
 use pandora_i18n::{Arg, Catalog};
+use pandora_model::{ObjectId, PropertyKey, keys};
 
 use crate::creator::texts::{self, value_text};
 use crate::creator::units::{PERCENT, SOLAR_LUMINOSITY_W};
 use crate::creator::{Assessed, CreatorKind, DefaultMark, Linked};
 use crate::events_view::DateInput;
 use crate::format::{MISSING, plain_number};
+use crate::panels::inspector_creator::{is_convention, luminosity};
 use crate::ui::UiView;
 
 use super::super::number::parse_number;
@@ -16,7 +18,7 @@ use super::super::refusal::Reason;
 use super::super::when::WhenMode;
 use super::payload;
 use super::refusal::from_core;
-use super::{CreatorState, is_massive};
+use super::{CreatorState, PlacementChoice, is_massive};
 
 /// Décimales du domaine d'étoile (même écriture que le formulaire d'E1).
 const DOMAIN_DECIMALS: usize = 3;
@@ -35,6 +37,8 @@ pub struct LinkedRow {
     /// Infobulle et nom accessible du cadenas.
     pub lock_hint: String,
     pub marks: Vec<String>,
+    /// Indications discrètes (convention) : ni avertissement, ni marque « hors modèle ».
+    pub quiet: Vec<String>,
 }
 
 /// Une valeur toujours calculée, avec son origine.
@@ -87,8 +91,45 @@ pub fn bodies(
         .collect()
 }
 
+/// Corps proposés en paire avec le centre : les autres.
+pub fn pair_bodies(
+    state: &CreatorState,
+    view: &UiView<'_>,
+    catalog: &Catalog,
+) -> Vec<(ObjectId, String)> {
+    let mut out = bodies(state, view, catalog);
+    out.retain(|(id, _)| Some(*id) != state.centre);
+    out
+}
+
+/// Valeur en vigueur d'une grandeur liée et sa marque : celle de l'évaluation, sinon celle de l'astre modifié.
+fn value_now(
+    state: &CreatorState,
+    view: &UiView<'_>,
+    linked: Linked,
+    assessed: Option<&Assessed>,
+) -> Option<(f64, DefaultMark)> {
+    if let Some(value) = assessed.and_then(|a| a.value(linked)) {
+        return Some((value.value_si, value.mark));
+    }
+    let quantity = view
+        .objects
+        .get(state.modify?)?
+        .properties
+        .get(&PropertyKey::new(linked.key()))?;
+    let mark = if state.extrapolated.contains(linked.key()) {
+        DefaultMark::Extrapolated
+    } else if is_convention(&quantity.provenance) {
+        DefaultMark::Convention
+    } else {
+        DefaultMark::Law
+    };
+    Some((quantity.value_si, mark))
+}
+
 fn row(
     state: &CreatorState,
+    view: &UiView<'_>,
     linked: Linked,
     assessed: Option<&Assessed>,
     catalog: &Catalog,
@@ -96,12 +137,14 @@ fn row(
     let input = state.linked.get(&linked).cloned().unwrap_or_default();
     let (unit, factor) = state.kind.unit(linked, catalog);
     let label = super::refusal::field_label(super::refusal::CreatorField::Linked(linked), catalog);
-    let value = assessed.and_then(|a| a.value(linked));
+    let value = value_now(state, view, linked, assessed);
     let computed = match value {
-        Some(v) if !input.unlocked => value_text(v.value_si / factor, catalog.lang()),
+        Some((v, _)) if !input.unlocked => value_text(v / factor, catalog.lang()),
         _ => MISSING.to_owned(),
     };
+    let convention = !input.unlocked && matches!(value, Some((_, DefaultMark::Convention)));
     let mut marks = Vec::new();
+    let mut quiet = Vec::new();
     if input.unlocked {
         let key = if linked.has_law() {
             tx::TX01_OFF_MODEL
@@ -109,12 +152,10 @@ fn row(
             tx::TX20_USER_SET
         };
         marks.push(catalog.tr(key, &[]));
-    } else {
-        match value.map(|v| v.mark) {
-            Some(DefaultMark::Extrapolated) => marks.push(catalog.tr(tx::TX02_EXTRAPOLATED, &[])),
-            Some(DefaultMark::Convention) => marks.push(catalog.tr(tx::TX05_CONVENTION, &[])),
-            _ => {}
-        }
+    } else if matches!(value, Some((_, DefaultMark::Extrapolated))) {
+        marks.push(catalog.tr(tx::TX02_EXTRAPOLATED, &[]));
+    } else if convention {
+        quiet.push(catalog.tr(tx::TX05_CONVENTION, &[]));
     }
     if let Some(a) = assessed {
         if linked == Linked::Temperature && a.temperature_outside_photometry_table {
@@ -126,6 +167,8 @@ fn row(
     }
     let (lock_label, hint_key) = if input.unlocked {
         (tx::UNLOCKED, tx::LOCK_HINT)
+    } else if convention {
+        (tx::DEFAULT_VALUE, tx::DEFAULT_HINT)
     } else {
         (tx::LOCKED, tx::UNLOCK_HINT)
     };
@@ -138,6 +181,7 @@ fn row(
         unlocked: input.unlocked,
         computed,
         marks,
+        quiet,
     }
 }
 
@@ -190,15 +234,99 @@ fn equilibrium_row(assessed: &Assessed, view: &UiView<'_>, catalog: &Catalog) ->
     }
 }
 
-/// Avertissements avant validation, dans l'ordre : stabilité, débit, dissolution.
-fn warnings(assessed: &Assessed, view: &UiView<'_>, catalog: &Catalog) -> Vec<String> {
-    let mut out: Vec<String> = assessed
+/// Avertissement que la validation suppose lu : comparé sans sa mise en forme (un débit arrondi autrement n'est pas
+/// un nouvel avertissement).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Alert {
+    Unstable(u8, ObjectId),
+    NotEvaluated,
+    Slowdown,
+    Dissolution(ObjectId),
+    Cohesion,
+    Brightness,
+    Extrapolated(Linked),
+}
+
+/// La réponse à montrer : la dernière, sauf quand la saisie ne change plus rien.
+fn displayed(state: &CreatorState) -> Option<&Assessed> {
+    if state.unchanged() {
+        return None;
+    }
+    state.assessment.as_ref()?.result.as_ref().ok()
+}
+
+/// Avertissements que le formulaire affiche.
+pub(crate) fn alerts(state: &CreatorState) -> Vec<Alert> {
+    let Some(a) = displayed(state) else {
+        return Vec::new();
+    };
+    let unstable = a
         .warnings
+        .iter()
+        .flat_map(|(criterion, bodies)| bodies.iter().map(|id| Alert::Unstable(*criterion, *id)));
+    let extrapolated = a
+        .values
+        .iter()
+        .filter(|v| v.mark == DefaultMark::Extrapolated)
+        .filter(|v| state.linked.get(&v.linked).is_some_and(|i| !i.unlocked))
+        .map(|v| Alert::Extrapolated(v.linked));
+    unstable
+        .chain((!a.not_evaluated.is_empty()).then_some(Alert::NotEvaluated))
+        .chain(a.warns_slowdown.then_some(Alert::Slowdown))
+        .chain(a.intruded_systems.iter().map(|id| Alert::Dissolution(*id)))
+        .chain(a.exceeds_cohesion_limit.then_some(Alert::Cohesion))
+        .chain(
+            a.temperature_outside_photometry_table
+                .then_some(Alert::Brightness),
+        )
+        .chain(extrapolated)
+        .collect()
+}
+
+/// Nom d'un astre cité : celui qui est saisi pour l'astre en cours de création, qui n'existe pas encore.
+fn cited_name(
+    state: &CreatorState,
+    assessed: &Assessed,
+    view: &UiView<'_>,
+    catalog: &Catalog,
+    id: ObjectId,
+) -> String {
+    if state.modify.is_none() && assessed.body == Some(id) {
+        state.name.trim().to_owned()
+    } else {
+        texts::name_of(view, catalog, id)
+    }
+}
+
+/// Avertissements avant validation, dans l'ordre : stabilité (une ligne par critère), débit, dissolution.
+fn warnings(
+    state: &CreatorState,
+    assessed: &Assessed,
+    view: &UiView<'_>,
+    catalog: &Catalog,
+) -> Vec<String> {
+    let mut by_criterion: Vec<(u8, Vec<ObjectId>)> = Vec::new();
+    for (criterion, bodies) in &assessed.warnings {
+        let at = by_criterion
+            .iter()
+            .position(|(c, _)| c == criterion)
+            .unwrap_or_else(|| {
+                by_criterion.push((*criterion, Vec::new()));
+                by_criterion.len() - 1
+            });
+        let listed = &mut by_criterion[at].1;
+        for id in bodies {
+            if !listed.contains(id) {
+                listed.push(*id);
+            }
+        }
+    }
+    let mut out: Vec<String> = by_criterion
         .iter()
         .map(|(criterion, bodies)| {
             let names = bodies
                 .iter()
-                .map(|id| texts::name_of(view, catalog, *id))
+                .map(|id| cited_name(state, assessed, view, catalog, *id))
                 .collect::<Vec<_>>()
                 .join(", ");
             let criterion = catalog.tr(criterion_key(*criterion), &[]);
@@ -260,6 +388,9 @@ fn star_domain(state: &CreatorState, view: &UiView<'_>, catalog: &Catalog) -> Op
 
 /// Refus affiché à la saisie : champ illisible, ou refus du noyau pour la saisie courante.
 fn refusal(state: &CreatorState, view: &UiView<'_>, catalog: &Catalog) -> Option<String> {
+    if state.evaluator_lost {
+        return Some(catalog.tr(tx::EVALUATOR_LOST, &[]));
+    }
     match payload::build(state, view) {
         Err(local) => (local.reason != Reason::NothingChanged).then(|| local.message(catalog)),
         Ok(_) => match &state.current_assessment()?.result {
@@ -282,21 +413,53 @@ fn rock(state: &CreatorState, catalog: &Catalog) -> Option<String> {
     Some(catalog.tr(tx::ROCK, &[("value", Arg::Str(&rock))]))
 }
 
+/// Valeurs calculées d'une modification où rien n'est encore changé : celles de l'astre tel qu'il est.
+fn current_rows(state: &CreatorState, view: &UiView<'_>, catalog: &Catalog) -> Vec<ComputedRow> {
+    let Some(object) = state.modify.and_then(|id| view.objects.get(id)) else {
+        return Vec::new();
+    };
+    match state.kind {
+        CreatorKind::Star => object
+            .properties
+            .get(&PropertyKey::new(keys::LUMINOSITY))
+            .map(|stored| {
+                let watts = luminosity(object).map_or(stored.value_si, |(watts, _)| watts);
+                luminosity_row(state, watts, catalog)
+            })
+            .into_iter()
+            .collect(),
+        CreatorKind::Planet => state
+            .equilibrium
+            .map(|temperature| {
+                let (badge, detail) = texts::equilibrium_origin(catalog);
+                ComputedRow {
+                    label: String::new(),
+                    value: texts::equilibrium(temperature, catalog),
+                    badge,
+                    detail,
+                    marks: Vec::new(),
+                }
+            })
+            .into_iter()
+            .collect(),
+    }
+}
+
 pub fn model(state: &CreatorState, view: &UiView<'_>, catalog: &Catalog) -> CreatorModel {
     // La dernière réponse reste affichée pendant qu'une nouvelle se calcule : pas de clignotement.
-    let assessed = state
-        .assessment
-        .as_ref()
-        .and_then(|a| a.result.as_ref().ok());
+    let assessed = displayed(state);
     let rows = state
         .kind
         .linked()
         .iter()
-        .map(|l| row(state, *l, assessed, catalog))
+        .map(|l| row(state, view, *l, assessed, catalog))
         .collect();
     let mut computed = Vec::new();
     let mut notes = Vec::new();
     notes.extend(star_domain(state, view, catalog));
+    if state.unbound && state.placement == PlacementChoice::Orbit {
+        notes.push(catalog.tr(tx::UNBOUND, &[]));
+    }
     let mut list = Vec::new();
     if let Some(a) = assessed {
         match state.kind {
@@ -305,14 +468,21 @@ pub fn model(state: &CreatorState, view: &UiView<'_>, catalog: &Catalog) -> Crea
             }
             CreatorKind::Planet => computed.push(equilibrium_row(a, view, catalog)),
         }
-        list = warnings(a, view, catalog);
+        list = warnings(state, a, view, catalog);
         if a.preview {
             notes.push(catalog.tr(tx::TX06_PREVIEW, &[]));
         }
+    } else if state.unchanged() {
+        computed = current_rows(state, view, catalog);
     }
     if dated_elsewhere(state, view) {
         notes.push(catalog.tr(tx::INSTANT_NOTE, &[]));
     }
+    // En attente seulement pendant un vrai calcul : ni refus, ni saisie sans changement.
+    let waiting = !state.evaluator_lost
+        && !state.unchanged()
+        && state.draft().is_some()
+        && state.current_assessment().is_none();
     CreatorModel {
         rows,
         rock: rock(state, catalog),
@@ -320,6 +490,6 @@ pub fn model(state: &CreatorState, view: &UiView<'_>, catalog: &Catalog) -> Crea
         warnings: list,
         notes,
         refusal: refusal(state, view, catalog),
-        pending: assessed.is_none().then(|| catalog.tr(tx::PENDING, &[])),
+        pending: waiting.then(|| catalog.tr(tx::PENDING, &[])),
     }
 }

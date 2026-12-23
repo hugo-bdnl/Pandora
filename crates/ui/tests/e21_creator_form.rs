@@ -269,13 +269,13 @@ fn a_distance_around_a_planet_is_in_kilometres() {
 }
 
 #[test]
-fn a_submission_asked_before_the_answer_leaves_with_it() {
+fn a_submission_asked_before_the_answer_leaves_with_a_quiet_answer() {
     let scene = scene();
     let view = scene.view(None, None, true);
     let mut form = open(&view, FormRequest::Create(CreatorKind::Star), Lang::En);
     assert!(form.submit(&view).is_err());
     assert!(form.refusal().is_none(), "une attente n'est pas un refus");
-    assert!(state(&form).submit_pending);
+    assert!(state(&form).submit_pending());
     answer(&mut form, &view, |a| {
         a.payload["plane_written"] = true.into()
     });
@@ -344,8 +344,13 @@ fn a_modification_sends_only_what_changed() {
     assert_eq!(p["properties"].as_array().map(Vec::len), Some(1));
     assert_eq!(p["properties"][0]["key"], "obliquity");
 
-    // Avec une orbite, `orbit` tient lieu de `tilt`.
+    // « Orbite » choisie sans rien saisir : pas d'orbite, l'inclinaison garde son repère `tilt`.
     state_mut(&mut form).set_placement(&view, PlacementChoice::Orbit);
+    form.refresh_creator(&view);
+    let p = state(&form).draft().expect("saisie").payload.clone();
+    assert!(p.get("orbit").is_none() && p.get("tilt").is_some());
+    // Avec une orbite saisie, `orbit` tient lieu de `tilt`.
+    state_mut(&mut form).orbit.eccentricity = "0,2".into();
     form.refresh_creator(&view);
     let p = state(&form).draft().expect("saisie").payload.clone();
     assert!(p.get("orbit").is_some() && p.get("tilt").is_none());

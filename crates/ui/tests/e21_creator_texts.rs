@@ -68,7 +68,11 @@ fn pick(text: [&str; 2], lang: Lang) -> &str {
 /// Tous les textes du formulaire à cet instant.
 fn form_texts(form: &FormState, view: &UiView<'_>, lang: Lang) -> Vec<String> {
     let m = model(state(form), view, &catalog(lang));
-    let mut out: Vec<String> = m.rows.iter().flat_map(|r| r.marks.clone()).collect();
+    let mut out: Vec<String> = m
+        .rows
+        .iter()
+        .flat_map(|r| r.marks.iter().chain(&r.quiet).cloned())
+        .collect();
     for c in m.computed {
         out.push(c.value);
         out.push(c.badge);
@@ -92,6 +96,7 @@ fn panel_texts(scene: &Scene, id: ObjectId, info: Option<&BodyInfo>, lang: Lang)
         out.push(r.badge);
         out.push(r.detail);
         out.extend(r.marks);
+        out.extend(r.quiet);
     }
     out
 }
@@ -461,10 +466,14 @@ fn tx11_when_two_stars_light_the_observed_body() {
     for lang in LANGS {
         let tx = pick(TX11, lang);
         let earth = one.earth();
+        // « Deux étoiles » est lu dans le monde par l'hôte (test d'`app`) ; le panneau affiche ce qu'il dit.
+        let lit = BodyInfo {
+            lit_by_two_stars: true,
+            ..BodyInfo::unknown(earth)
+        };
         assert!(!has(&panel_texts(&one, earth, None, lang), tx));
-        assert!(has(&panel_texts(&two, earth, None, lang), tx));
-        // Une étoile observée n'est pas « éclairée ».
-        assert!(!has(&panel_texts(&two, STAR, None, lang), tx));
+        assert!(has(&panel_texts(&two, earth, Some(&lit), lang), tx));
+        assert!(!has(&panel_texts(&two, STAR, Some(&lit), lang), tx));
     }
 }
 
@@ -734,6 +743,7 @@ fn tx19_every_core_bound_names_its_field_and_rule() {
             evaluation: Some(CreatorEvaluation {
                 revision,
                 result: Err(core),
+                current_orbit: None,
             }),
             ..HostFeed::default()
         });

@@ -320,20 +320,47 @@ impl FormState {
                 .is_some_and(|d| d.revision == evaluation.revision)
         {
             state.assessment = Some(evaluation.clone());
-            if let Ok(assessed) = &evaluation.result
-                && let Some(current) = &assessed.current_orbit
-            {
+            if let Some(current) = &evaluation.current_orbit {
                 state.apply_current_orbit(current);
             }
         }
+        state.evaluator_lost = self.feed.evaluator_lost;
         state.sync_distance_unit(view);
+        let before = state.draft().map(|d| d.revision);
         state.refresh(view, &mut self.revisions);
+        let new_input = before != state.draft().map(|d| d.revision);
+        if new_input && self.refusal.as_ref().map(|r| &r.reason) == Some(&Reason::NewWarning) {
+            self.refusal = None;
+        }
     }
 
-    /// Une demande de validation attend-elle la réponse, désormais arrivée ?
-    fn pending_submit_ready(&self) -> bool {
+    /// Une demande de validation attend-elle la réponse, désormais arrivée ? Une saisie ou une date différente de
+    /// celle de l'appui l'annule.
+    fn pending_submit_ready(&mut self) -> bool {
+        let Some(Form::Creator(state)) = &mut self.form else {
+            return false;
+        };
+        let Some((revision, when)) = &state.pending else {
+            return false;
+        };
+        if state.draft().map(|d| d.revision) != Some(*revision) || *when != state.when {
+            state.pending = None;
+            return false;
+        }
+        state.evaluator_lost || state.current_assessment().is_some()
+    }
+
+    /// Début d'image : les avertissements dessinés jusqu'ici sont ceux que l'utilisateur a pu lire.
+    fn note_seen(&mut self) {
+        if let Some(Form::Creator(state)) = &mut self.form {
+            state.seen.clone_from(&state.shown);
+        }
+    }
+
+    /// La validation apporterait-elle un avertissement jamais affiché ?
+    fn unseen_warning(&self) -> bool {
         matches!(&self.form, Some(Form::Creator(s))
-            if s.submit_pending && s.current_assessment().is_some())
+            if creator::model::alerts(s).iter().any(|a| !s.seen.contains(a)))
     }
 
     /// Lit la demande déposée par `request_open` et ouvre le formulaire.
@@ -452,12 +479,21 @@ impl FormState {
     /// Succès : commandes du § 2.4 (reprise du temps comprise), formulaire fermé.
     pub fn submit(&mut self, view: &UiView<'_>) -> Result<Vec<UiCommand>, FormRefusal> {
         self.refresh_creator(view);
-        let submission = match self.submission(view) {
+        let submission = match self.submission(view).and_then(|s| {
+            if self.unseen_warning() {
+                Err(FormRefusal::new(Field::Form, Reason::NewWarning))
+            } else {
+                Ok(s)
+            }
+        }) {
             Ok(submission) => submission,
             Err(refusal) => {
                 let pending = refusal.reason == Reason::Pending;
                 if let Some(Form::Creator(state)) = &mut self.form {
-                    state.submit_pending = pending;
+                    state.pending = state
+                        .draft()
+                        .filter(|_| pending)
+                        .map(|d| (d.revision, state.when.clone()));
                 }
                 // En attente de l'hôte : rien à dire, la commande partira avec sa réponse.
                 self.refusal = (!pending).then(|| refusal.clone());
@@ -548,6 +584,7 @@ pub fn show(
     let mut commands = state.take_request(ctx, view, catalog);
     // `observe` d'abord : un objet disparu ferme le formulaire, et la reprise ne doit se faire que si l'utilisateur
     // n'a pas déjà relancé le temps dans cette image (revue U3, mineur 4).
+    state.note_seen();
     state.observe(view);
     commands.extend(state.drop_if_target_gone(view));
     state.refresh_creator(view);

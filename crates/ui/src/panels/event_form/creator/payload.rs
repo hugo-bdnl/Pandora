@@ -43,7 +43,7 @@ fn centre_json(centre: CentreChoice) -> Value {
 fn centre(state: &CreatorState) -> Result<CentreChoice, FormRefusal> {
     state
         .centre_choice()
-        .ok_or_else(|| FormRefusal::new(Field::Form, Reason::NoTarget))
+        .ok_or_else(|| FormRefusal::new(Field::Form, Reason::NoCentre))
 }
 
 fn orbit_json(state: &CreatorState) -> Result<Value, FormRefusal> {
@@ -288,7 +288,7 @@ fn modification(state: &CreatorState, view: &UiView<'_>) -> Result<Value, FormRe
     if !lock.is_empty() {
         payload["lock"] = json!(lock);
     }
-    if state.placement == PlacementChoice::Orbit {
+    if state.orbit_changed() {
         payload["orbit"] = orbit_json(state)?;
     } else {
         if let Some(value) = state_change(state, view)? {
@@ -319,19 +319,29 @@ pub fn build(state: &CreatorState, view: &UiView<'_>) -> Result<Value, FormRefus
 /// Commande à envoyer : la charge utile évaluée par l'hôte, à la date choisie.
 ///
 /// # Errors
-/// Refus local, refus du noyau (TX-19), ou `Pending` tant que la réponse n'est pas arrivée.
+/// Refus local, pause requise, calcul perdu, `Pending` tant que la réponse n'est pas arrivée, ou refus du noyau (TX-19).
 pub fn submission(state: &CreatorState, view: &UiView<'_>) -> Result<Submission, FormRefusal> {
-    build(state, view)?;
+    let payload = build(state, view)?;
+    let timing = when::resolve(&state.when, view)?;
+    // Avant toute attente : le temps qui défile changerait la saisie à chaque réponse.
+    if state.modify.is_some() {
+        if payload.get("state").is_some() {
+            when::require_paused(timing, view)?;
+        }
+        let follows = payload.get("orbit").is_some() && state.wanted_current_orbit().is_some();
+        if follows && !view.paused {
+            return Err(FormRefusal::new(Field::Form, Reason::PauseForState));
+        }
+    }
+    if state.evaluator_lost {
+        return Err(FormRefusal::new(Field::Form, Reason::EvaluatorLost));
+    }
     let pending = || FormRefusal::new(Field::Form, Reason::Pending);
     let assessment = state.current_assessment().ok_or_else(pending)?;
     let assessed = match &assessment.result {
         Ok(assessed) => assessed,
         Err(core) => return Err(rejected(from_core(state, view, core))),
     };
-    let timing = when::resolve(&state.when, view)?;
-    if assessed.payload.get("state").is_some() && state.modify.is_some() {
-        when::require_paused(timing, view)?;
-    }
     Ok(Submission {
         kind: if state.modify.is_some() {
             kinds::MODIFY_BODY

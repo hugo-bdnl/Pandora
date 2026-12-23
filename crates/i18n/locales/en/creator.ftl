@@ -109,3 +109,10 @@ ui-creator-rule-other = an input the simulator accepts at this instant
 ui-creator-input-of = { $field } of { $name }
 ui-creator-unit-earth-mass = M Earth
 ui-creator-unit-earth-radius = R Earth
+
+ui-creator-default = default
+ui-creator-default-hint = { $field }: default value. Click to set it yourself
+ui-creator-unbound = Unbound orbit: no current elements. Enter a new orbit to move the body.
+ui-creator-no-centre = Choose the centre of the orbit
+ui-creator-new-warning = New warning: read it, then confirm again
+ui-creator-evaluator-lost = The creator computation has stopped: restart Pandora.

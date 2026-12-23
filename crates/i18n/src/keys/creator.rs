@@ -148,6 +148,12 @@ pub const RULE_OTHER: &str = "ui-creator-rule-other";
 
 /// Arguments : `field`, `name`.
 pub const INPUT_OF: &str = "ui-creator-input-of";
+pub const DEFAULT_VALUE: &str = "ui-creator-default";
+pub const DEFAULT_HINT: &str = "ui-creator-default-hint";
+pub const UNBOUND: &str = "ui-creator-unbound";
+pub const NO_CENTRE: &str = "ui-creator-no-centre";
+pub const NEW_WARNING: &str = "ui-creator-new-warning";
+pub const EVALUATOR_LOST: &str = "ui-creator-evaluator-lost";
 
 pub const UNIT_EARTH_MASS: &str = "ui-creator-unit-earth-mass";
 pub const UNIT_EARTH_RADIUS: &str = "ui-creator-unit-earth-radius";
@@ -156,6 +162,12 @@ pub const ALL: &[&str] = &[
     UNIT_EARTH_MASS,
     UNIT_EARTH_RADIUS,
     INPUT_OF,
+    DEFAULT_VALUE,
+    DEFAULT_HINT,
+    UNBOUND,
+    NO_CENTRE,
+    NEW_WARNING,
+    EVALUATOR_LOST,
     TX01_OFF_MODEL,
     TX02_EXTRAPOLATED,
     TX03_FROM_OFF_MODEL,

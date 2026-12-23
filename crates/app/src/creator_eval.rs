@@ -21,8 +21,8 @@ use pandora_model::{
     EventId, ModelError, Object, ObjectId, PropertyKey, Provenance, StateVector, keys,
 };
 use pandora_ui::creator::{
-    Assessed, BodyInfo, CentreChoice, CoreRefusal, CreatorEvaluation, CurrentOrbit, DefaultMark,
-    Draft, Linked, LinkedValue, PlaneChoice,
+    Assessed, BodyInfo, CentreChoice, CoreRefusal, CreatorEvaluation, CurrentAnswer, CurrentOrbit,
+    DefaultMark, Draft, Linked, LinkedValue, PlaneChoice,
 };
 use pandora_world::PublishView;
 use serde_json::{Value, json};
@@ -237,8 +237,35 @@ fn centre_state(ctx: &EventContext<'_>, centre: CentreRef) -> Option<Centre> {
     }
 }
 
+/// Corps que suit l'aperçu d'un placement par position et vitesse : le corps de référence d'une création, le primaire
+/// de la région pour une modification.
+fn state_reference(
+    draft: &Draft,
+    body: &PosedBody,
+    payload: &Value,
+    ctx: &EventContext<'_>,
+) -> Option<ObjectId> {
+    if draft.modify.is_some() {
+        payload.get("state").filter(|s| !s.is_null())?;
+        ctx.states
+            .primary(body.object.region)
+            .filter(|id| *id != body.object.id)
+    } else {
+        payload
+            .get("trajectory")?
+            .get("reference")?
+            .as_u64()
+            .map(ObjectId)
+    }
+}
+
 /// Géométrie de l'aperçu : la ligne des éléments saisis, ou l'astre seul sans orbite.
-fn preview_of(body: &PosedBody, payload: &Value, ctx: &EventContext<'_>) -> OrbitPreview {
+fn preview_of(
+    draft: &Draft,
+    body: &PosedBody,
+    payload: &Value,
+    ctx: &EventContext<'_>,
+) -> OrbitPreview {
     let orbit = payload
         .get("orbit")
         .or_else(|| payload.get("trajectory"))
@@ -256,54 +283,155 @@ fn preview_of(body: &PosedBody, payload: &Value, ctx: &EventContext<'_>) -> Orbi
             Some((centre, shape, shape.body(ctx.t_tdb_s)?))
         });
     let body_radius_m = value(&body.object, keys::RADIUS).unwrap_or(0.0);
-    match orbit {
-        Some((centre, shape, offset)) => OrbitPreview {
-            revision: 0,
-            centre: match centre {
-                CentreRef::Body(a) => PreviewCentre::Body(ObjectId(a)),
-                CentreRef::Pair(a, b) => PreviewCentre::Pair(ObjectId(a), ObjectId(b)),
-            },
+    let without_line = |centre, body_from_centre_m| OrbitPreview {
+        revision: 0,
+        centre,
+        points_from_centre_m: Vec::new().into(),
+        body_from_centre_m,
+        body_radius_m,
+    };
+    if let Some((centre, shape, offset)) = orbit {
+        return OrbitPreview {
             points_from_centre_m: shape.points(ctx.t_tdb_s).into(),
-            body_from_centre_m: offset,
-            body_radius_m,
-        },
-        // Sans orbite : l'origine de la région comme centre garde la position posée au bit près.
-        None => OrbitPreview {
-            revision: 0,
-            centre: PreviewCentre::Fixed([0.0; 3]),
-            points_from_centre_m: Vec::new().into(),
-            body_from_centre_m: body.state.position_m,
-            body_radius_m,
-        },
+            ..without_line(
+                match centre {
+                    CentreRef::Body(a) => PreviewCentre::Body(ObjectId(a)),
+                    CentreRef::Pair(a, b) => PreviewCentre::Pair(ObjectId(a), ObjectId(b)),
+                },
+                offset,
+            )
+        };
+    }
+    let followed = state_reference(draft, body, payload, ctx)
+        .and_then(|id| Some((id, ctx.states.state(id)?.position_m)));
+    match followed {
+        Some((id, at)) => without_line(
+            PreviewCentre::Body(id),
+            std::array::from_fn(|k| body.state.position_m[k] - at[k]),
+        ),
+        // Sans corps à suivre : l'origine de la région comme centre garde la position posée au bit près.
+        None => without_line(PreviewCentre::Fixed([0.0; 3]), body.state.position_m),
     }
 }
 
-/// Orbite actuelle de `id` autour de `centre`, dans le plan par défaut.
+/// Orbite actuelle de `id` autour de `centre`, dans le plan choisi ou le plan par défaut ; « non liée » sinon.
 fn current_orbit(
     id: ObjectId,
     centre: CentreChoice,
+    plane: Option<PlaneChoice>,
     ctx: &EventContext<'_>,
-) -> Option<CurrentOrbit> {
+) -> CurrentAnswer {
     let reference = centre_ref(centre);
-    let plane = default_reference_plane(ctx, reference);
-    let elements = orbit_from_state(
-        &centre_state(ctx, reference)?,
-        value(ctx.objects.get(id)?, keys::GM)?,
-        &basis_of(ctx, reference, plane),
-        &ctx.states.state(id)?,
-        ctx.t_tdb_s,
-    )
+    let plane = plane.map_or_else(
+        || default_reference_plane(ctx, reference),
+        |choice| match choice {
+            PlaneChoice::EclipticJ2000 => ReferencePlane::EclipticJ2000,
+            PlaneChoice::CenterEquator => ReferencePlane::CenterEquator,
+            PlaneChoice::Icrf => ReferencePlane::Icrf,
+        },
+    );
+    let bound = || {
+        let elements = orbit_from_state(
+            &centre_state(ctx, reference)?,
+            value(ctx.objects.get(id)?, keys::GM)?,
+            &basis_of(ctx, reference, plane),
+            &ctx.states.state(id)?,
+            ctx.t_tdb_s,
+        )
+        .ok()?;
+        Some(CurrentOrbit {
+            centre,
+            plane: plane_of(plane),
+            semi_major_axis_m: elements.semi_major_axis_m,
+            eccentricity: elements.eccentricity,
+            inclination_rad: elements.inclination_rad,
+            ascending_node_rad: elements.ascending_node_rad,
+            arg_periapsis_rad: elements.arg_periapsis_rad,
+            mean_anomaly_rad: elements.mean_anomaly_rad,
+        })
+    };
+    bound()
+        .filter(|o| o.eccentricity < 1.0 && o.semi_major_axis_m > 0.0)
+        .map_or(CurrentAnswer::Unbound(centre), CurrentAnswer::Bound)
+}
+
+/// Avertissements qui existeraient sans la saisie : ceux d'un monde où l'on ajoute, très loin, un corps de 1 kg. Le
+/// noyau lit le système comme pour l'événement ; ce corps témoin ne perturbe rien et ses propres lignes sont écartées.
+struct Baseline {
+    warnings: Vec<(u8, Vec<ObjectId>)>,
+    not_evaluated: Vec<ObjectId>,
+}
+
+/// Position du corps témoin, m : au bout du domaine admis.
+const WITNESS_DISTANCE_M: f64 = 9.0e14;
+
+fn sorted(mut ids: Vec<ObjectId>) -> Vec<ObjectId> {
+    ids.sort();
+    ids
+}
+
+fn baseline(region: u32, ctx: &EventContext<'_>) -> Option<Baseline> {
+    let witness: NewBody = serde_json::from_value(json!({
+        "object": FIRST_RUNTIME_OBJECT_ID,
+        "region": region,
+        "name": "witness",
+        "body": "planet",
+        "mass_kg": 1.0,
+        "ice_fraction": 0.0,
+        "gas_fraction": 0.0,
+        "trajectory": {
+            "frame": "barycentric",
+            "state": {
+                "position_m": [0.0, 0.0, WITNESS_DISTANCE_M],
+                "velocity_m_per_s": [0.0, 0.0, 0.0],
+            },
+        },
+    }))
     .ok()?;
-    Some(CurrentOrbit {
-        centre,
-        plane: plane_of(plane),
-        semi_major_axis_m: elements.semi_major_axis_m,
-        eccentricity: elements.eccentricity,
-        inclination_rad: elements.inclination_rad,
-        ascending_node_rad: elements.ascending_node_rad,
-        arg_periapsis_rad: elements.arg_periapsis_rad,
-        mean_anomaly_rad: elements.mean_anomaly_rad,
+    let evaluation = evaluate_new_body(&witness, ctx).ok()?;
+    Some(Baseline {
+        warnings: evaluation
+            .stability
+            .warnings
+            .iter()
+            .map(|w| (w.criterion as u8 + 1, sorted(w.bodies.clone())))
+            .collect(),
+        not_evaluated: evaluation.stability.not_evaluated,
     })
+}
+
+/// Ne garde que ce que la saisie cause : les lignes qui citent l'astre saisi, et celles qui n'existaient pas sans lui.
+fn caused_by_input(out: Assessed, region: u32, ctx: &EventContext<'_>) -> Assessed {
+    let Some(posed) = out.body else {
+        return out;
+    };
+    let foreign = out.warnings.iter().any(|(_, b)| !b.contains(&posed))
+        || out.not_evaluated.iter().any(|id| *id != posed);
+    let Some(before) = foreign.then(|| baseline(region, ctx)).flatten() else {
+        return out;
+    };
+    let warnings = out
+        .warnings
+        .iter()
+        .filter(|(criterion, bodies)| {
+            bodies.contains(&posed)
+                || !before
+                    .warnings
+                    .contains(&(*criterion, sorted(bodies.clone())))
+        })
+        .cloned()
+        .collect();
+    let not_evaluated = out
+        .not_evaluated
+        .iter()
+        .copied()
+        .filter(|id| *id == posed || !before.not_evaluated.contains(id))
+        .collect();
+    Assessed {
+        warnings,
+        not_evaluated,
+        ..out
+    }
 }
 
 fn assessed(
@@ -314,7 +442,7 @@ fn assessed(
 ) -> (Assessed, OrbitPreview) {
     let body = &evaluation.body;
     let object = &body.object;
-    let preview = preview_of(body, &payload, ctx);
+    let preview = preview_of(draft, body, &payload, ctx);
     let luminosity = (object.category.0 == STAR_CATEGORY)
         .then(|| {
             Some(luminosity_w(
@@ -333,10 +461,6 @@ fn assessed(
     } else {
         Vec::new()
     };
-    let current = draft
-        .modify
-        .zip(draft.current_orbit_of)
-        .and_then(|(id, centre)| current_orbit(id, centre, ctx));
     let out = Assessed {
         plane: body.plane.map(plane_of),
         values: linked_values(body),
@@ -356,10 +480,10 @@ fn assessed(
         exceeds_cohesion_limit: evaluation.exceeds_cohesion_limit,
         temperature_outside_photometry_table: evaluation.temperature_outside_photometry_table,
         preview: true,
-        current_orbit: current,
+        body: Some(object.id),
         payload,
     };
-    (out, preview)
+    (caused_by_input(out, object.region.0, ctx), preview)
 }
 
 /// Évalue la saisie à l'instant du contexte : la réponse, et l'aperçu si la saisie est admise.
@@ -367,19 +491,33 @@ pub fn evaluate_draft(
     draft: &Draft,
     ctx: &EventContext<'_>,
 ) -> (CreatorEvaluation, Option<OrbitPreview>) {
-    let payload = completed(draft, ctx);
-    let (result, preview) = match evaluate(draft, &payload, ctx) {
-        Ok(evaluation) => {
-            let (assessed, preview) = assessed(draft, payload, evaluation, ctx);
-            (Ok(assessed), Some(preview))
+    let current_orbit = draft
+        .modify
+        .zip(draft.current_orbit_of)
+        .map(|(id, centre)| current_orbit(id, centre, draft.current_orbit_plane, ctx));
+    let (result, preview) = if draft.unchanged {
+        // Rien n'est changé : ni conséquence à calculer, ni aperçu.
+        let quiet = Assessed {
+            payload: draft.payload.clone(),
+            ..Assessed::default()
+        };
+        (Ok(quiet), None)
+    } else {
+        let payload = completed(draft, ctx);
+        match evaluate(draft, &payload, ctx) {
+            Ok(evaluation) => {
+                let (assessed, preview) = assessed(draft, payload, evaluation, ctx);
+                (Ok(assessed), Some(preview))
+            }
+            Err(error) => (Err(refusal_of(error)), None),
         }
-        // L'orbite actuelle reste servie : elle préremplit le formulaire avant toute saisie.
-        Err(error) => (Err(refusal_of(error)), None),
     };
     (
         CreatorEvaluation {
             revision: draft.revision,
             result,
+            // L'orbite actuelle est servie même quand la saisie est refusée : elle préremplit le formulaire.
+            current_orbit,
         },
         preview,
     )
@@ -465,6 +603,20 @@ pub fn body_info(
         centre: declared_centre(object.id, log, skipped, t_tdb_s),
         ..unknown
     }
+}
+
+/// Deux étoiles ou plus dans la région d'un corps éclairé (TX-11), lues dans le monde.
+pub fn lit_by_two_stars(id: ObjectId, ctx: &EventContext<'_>) -> bool {
+    ctx.objects.get(id).is_some_and(|object| {
+        EmissionModel::of(object).is_none()
+            && ctx
+                .objects
+                .iter()
+                .filter(|o| o.region == object.region && EmissionModel::of(o).is_some())
+                .take(2)
+                .count()
+                == 2
+    })
 }
 
 /// Température d'équilibre d'un corps et ses entrées hors modèle.

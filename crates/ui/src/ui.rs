@@ -334,12 +334,15 @@ impl Ui {
             &self.catalog,
         ));
         crate::map_coverage::show(ctx, view, &self.catalog);
-        commands.extend(events::show(
-            ctx,
-            &mut self.events_panel,
-            view,
-            &self.catalog,
-        ));
+        // Le formulaire du créateur prend la place du choix de type (le centre reste libre pour l'aperçu).
+        if !self.creator_open() {
+            commands.extend(events::show(
+                ctx,
+                &mut self.events_panel,
+                view,
+                &self.catalog,
+            ));
+        }
         // D76 : une action de l'utilisateur sur le temps retire la reprise automatique du formulaire.
         self.form.note_time_commands(&commands);
         self.form.track_watches(view, &self.events);

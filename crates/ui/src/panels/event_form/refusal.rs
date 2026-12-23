@@ -77,6 +77,12 @@ pub enum Reason {
     StateNowOnly,
     /// Position, vitesse ou tir visé « maintenant » alors que le temps défile : à appliquer en pause.
     PauseForState,
+    /// Orbite sans centre choisi.
+    NoCentre,
+    /// La réponse attendue apporte un avertissement jamais affiché : un nouvel appui est demandé.
+    NewWarning,
+    /// Le calcul du créateur ne répondra plus.
+    EvaluatorLost,
     /// Saisie du créateur refusée (TX-19).
     Creator(CreatorRefusal),
     /// La réponse de l'hôte à la saisie n'est pas arrivée : la commande partira avec elle.
@@ -186,6 +192,9 @@ fn reason_text(reason: &Reason, catalog: &Catalog) -> String {
         Reason::NothingChanged => catalog.tr(ui::FORM_NOTHING_CHANGED, &[]),
         Reason::StateNowOnly => catalog.tr(ui::FORM_STATE_NOW_ONLY, &[]),
         Reason::PauseForState => catalog.tr(ui::FORM_PAUSE_FOR_STATE, &[]),
+        Reason::NoCentre => catalog.tr(pandora_i18n::keys::creator::NO_CENTRE, &[]),
+        Reason::NewWarning => catalog.tr(pandora_i18n::keys::creator::NEW_WARNING, &[]),
+        Reason::EvaluatorLost => catalog.tr(pandora_i18n::keys::creator::EVALUATOR_LOST, &[]),
         Reason::Creator(refusal) => refusal.message(catalog),
         Reason::Pending => catalog.tr(pandora_i18n::keys::creator::PENDING, &[]),
         Reason::DatePast => catalog.tr(ui::EVENT_DATE_PAST, &[]),

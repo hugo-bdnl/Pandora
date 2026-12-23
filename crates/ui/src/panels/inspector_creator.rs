@@ -55,8 +55,13 @@ pub(crate) fn luminosity(object: &Object) -> Option<(f64, Option<Provenance>)> {
     Some((computed, provenance))
 }
 
-/// Marques d'une grandeur du magasin : TX-01 ou TX-20, TX-02, TX-05, TX-14, TX-18.
-fn marks_of(object: &Object, key: &str, info: &BodyInfo, ctx: &DetailCtx<'_>) -> Vec<String> {
+/// Marques d'une grandeur du magasin : TX-01 ou TX-20, TX-02, TX-14, TX-18 ; puis l'indication discrète TX-05.
+fn marks_of(
+    object: &Object,
+    key: &str,
+    info: &BodyInfo,
+    ctx: &DetailCtx<'_>,
+) -> (Vec<String>, Vec<String>) {
     let mut out = Vec::new();
     let mut push = |key: &str| out.push(ctx.catalog.tr(key, &[]));
     let linked_with_law = key == keys::RADIUS || key == keys::EFFECTIVE_TEMPERATURE;
@@ -70,20 +75,21 @@ fn marks_of(object: &Object, key: &str, info: &BodyInfo, ctx: &DetailCtx<'_>) ->
     if info.extrapolated.contains(key) {
         push(tx::TX02_EXTRAPOLATED);
     }
-    let convention = quantity(object, key).is_some_and(|q| {
-        matches!(effective(&q.provenance),
-            Provenance::Derived { model, .. } if model.0 == "creator-convention")
-    });
-    if convention {
-        push(tx::TX05_CONVENTION);
-    }
     if key == keys::EFFECTIVE_TEMPERATURE && info.temperature_outside_photometry_table {
         push(tx::TX14_BRIGHTNESS);
     }
     if key == keys::ROTATION_PERIOD && info.exceeds_cohesion_limit {
         push(tx::TX18_COHESION);
     }
-    out
+    let quiet = quantity(object, key)
+        .filter(|q| is_convention(&q.provenance))
+        .map(|_| ctx.catalog.tr(tx::TX05_CONVENTION, &[]));
+    (out, quiet.into_iter().collect())
+}
+
+/// Valeur issue d'une convention de Pandora, qu'aucune loi ne prédit.
+pub(crate) fn is_convention(p: &Provenance) -> bool {
+    matches!(effective(p), Provenance::Derived { model, .. } if model.0 == "creator-convention")
 }
 
 fn row(label: String, value: String, value_si: f64, p: &Provenance, ctx: &DetailCtx<'_>) -> Row {
@@ -95,6 +101,7 @@ fn row(label: String, value: String, value_si: f64, p: &Provenance, ctx: &Detail
         badge: ctx.catalog.tr(badge(p), &[]),
         detail: detail(p, ctx),
         marks: Vec::new(),
+        quiet: Vec::new(),
     }
 }
 
@@ -158,19 +165,8 @@ fn equilibrium_row(view: &UiView<'_>, info: &BodyInfo, ctx: &DetailCtx<'_>) -> O
         marks: texts::from_off_model_inputs(&info.off_model_inputs, view, ctx.catalog)
             .into_iter()
             .collect(),
+        quiet: Vec::new(),
     })
-}
-
-/// Deux étoiles ou plus dans la région d'un corps éclairé, lues dans le monde.
-fn lit_by_two_stars(view: &UiView<'_>, object: &Object) -> bool {
-    EmissionModel::of(object).is_none()
-        && view
-            .objects
-            .iter()
-            .filter(|o| o.region == object.region && EmissionModel::of(o).is_some())
-            .take(2)
-            .count()
-            == 2
 }
 
 /// Ajoute au modèle du panneau ce qui est propre au créateur et aux étoiles multiples.
@@ -182,7 +178,8 @@ pub(crate) fn complete(
     ctx: &DetailCtx<'_>,
 ) -> InspectorModel {
     let mut notes = Vec::new();
-    if lit_by_two_stars(view, object) {
+    // Lu par l'hôte hors du fil de rendu : parcourir le monde à chaque image coûterait trop.
+    if info.is_some_and(|i| i.object == object.id && i.lit_by_two_stars) {
         notes.push(ctx.catalog.tr(tx::TX11_SECOND_STAR, &[]));
     }
     let Some(info) = info.filter(|i| i.creator && i.object == object.id) else {
@@ -199,9 +196,9 @@ pub(crate) fn complete(
         .collect();
     for r in &mut rows {
         if r.label == radius_label {
-            r.marks = marks_of(object, keys::RADIUS, info, ctx);
+            (r.marks, r.quiet) = marks_of(object, keys::RADIUS, info, ctx);
         } else if r.label == temperature_label {
-            r.marks = marks_of(object, keys::EFFECTIVE_TEMPERATURE, info, ctx);
+            (r.marks, r.quiet) = marks_of(object, keys::EFFECTIVE_TEMPERATURE, info, ctx);
         } else if r.label == luminosity_label && !off_model.is_empty() {
             r.marks = vec![texts::from_off_model(&off_model.join(", "), ctx.catalog)];
         }
@@ -212,9 +209,9 @@ pub(crate) fn complete(
         (keys::ICE_FRACTION, composition_row(object, ctx)),
         (keys::OBLIQUITY, obliquity_row(object, ctx)),
     ] {
-        rows.extend(extra.map(|r| Row {
-            marks: marks_of(object, key, info, ctx),
-            ..r
+        rows.extend(extra.map(|r| {
+            let (marks, quiet) = marks_of(object, key, info, ctx);
+            Row { marks, quiet, ..r }
         }));
     }
     rows.extend(equilibrium_row(view, info, ctx));

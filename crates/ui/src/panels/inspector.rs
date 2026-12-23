@@ -44,6 +44,8 @@ pub struct Row {
     pub detail: String,
     /// Marques visibles sans déplier (spec 005 § 6 : « hors modèle », « choisi par vous », extrapolé...).
     pub marks: Vec<String>,
+    /// Indications discrètes (convention).
+    pub quiet: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -308,6 +310,7 @@ fn make_row(
         badge: ctx.catalog.tr(badge(provenance), &[]),
         detail: detail_text,
         marks: Vec::new(),
+        quiet: Vec::new(),
     }
 }
 
@@ -613,6 +616,9 @@ fn rows_ui(ui: &mut egui::Ui, model: &InspectorModel) {
         });
         for mark in &row.marks {
             ui.label(egui::RichText::new(mark).color(badge_color(BadgeKind::Modified)));
+        }
+        for note in &row.quiet {
+            ui.weak(note);
         }
         egui::CollapsingHeader::new(
             egui::RichText::new(&row.badge)
