@@ -21,10 +21,30 @@ use crate::constants::{PN_COEFF_MU_OVER_R, PN_COEFF_RDOTV, PN_COEFF_V2, SPEED_OF
 /// pas, l'appelant (`world`) place donc l'étoile primaire en tête.
 pub const PRIMARY_BODY_INDEX: usize = 0;
 
+/// Effectif à partir duquel le noyau `Pairwise`, s'il dispose d'un pool, calcule les mêmes sommes par corps cible en
+/// parallèle (D4 : identiques au bit près). En dessous, le réveil des fils mange le gain.
+///
+/// Mesure du lot 0 d'E2.1 (banc `e21_parallel_threshold`, Ryzen 5 5500 à 6 cœurs, PC au repos, µs par pas) :
+///
+/// | corps | 1 fil | 6 fils | 12 fils |
+/// |---|---|---|---|
+/// | 36 | 107 | 124 | 150 |
+/// | 48 | 168 | 174 | 219 |
+/// | 64 | 267 | 236 | 350 |
+/// | 100 | 581 | 522 | 535 |
+/// | 300 | 4680 | 2677 | 2470 |
+///
+/// Au seuil, 6 fils gagnent environ 12 % ; 12 fils y perdent 30 %, d'où [`MAX_FORCE_THREADS`].
+pub const PARALLEL_MIN_BODIES: usize = 64;
+
+/// Plafond des fils d'appoint du noyau `Pairwise` (fil appelant compris) : réglage d'exécution, sans effet sur un bit.
+pub const MAX_FORCE_THREADS: usize = 6;
+
 /// Noyau de force.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ForceKernel {
-    /// Paires i < j (séquentiel).
+    /// Paires i < j (séquentiel ; par corps cible à partir de [`PARALLEL_MIN_BODIES`] corps si un pool est fourni,
+    /// même résultat bit à bit).
     Pairwise,
     /// Somme par corps cible sur j croissant, parallélisable (D4) : résultat identique bit à bit pour tout nombre
     /// de fils, et identique à `Pairwise`.
@@ -148,31 +168,70 @@ pub fn newton_pairwise_with(sc: &mut ForceScratch, pos: &[f64], gm: &[f64], out:
 /// L'ordre de sommation par corps (sources 0..i-1 puis i+1..n-1, croissant) et chaque terme (au signe exact près,
 /// car `r2` est symétrique) sont ceux de [`newton_pairwise`] : le résultat est identique bit à bit. Chaque cible
 /// ne dépend que de ses propres sommes : le calcul se partitionne par cibles sans changer un bit, quel que soit
-/// le nombre de fils (D4). Comme pour le noyau par paires, `s_j = 1 / (r2_j sqrt(r2_j))` est calculé dans une
-/// boucle élémentaire vectorisable (SSE2), puis les sommes restent séquentielles en j croissant.
+/// le nombre de fils (D4). Les cibles sont traitées par blocs de [`TARGET_BLOCK`] : une voie par cible, ce qui
+/// vectorise les sommes elles-mêmes (SSE2) sans en changer l'ordre.
 fn per_target_chunk(cols: [&[f64]; 3], gm: &[f64], start: usize, out: &mut [f64]) {
-    let [xs, ys, zs] = cols;
+    let (blocks, rest) = out.as_chunks_mut::<{ 3 * TARGET_BLOCK }>();
+    let mut first = start;
+    for acc in blocks {
+        target_block::<TARGET_BLOCK>(cols, gm, first, acc);
+        first += TARGET_BLOCK;
+    }
+    for acc in rest.as_chunks_mut::<3>().0 {
+        target_block::<1>(cols, gm, first, acc);
+        first += 1;
+    }
+}
+
+/// Cibles par bloc du noyau par corps cible (nombre pair : des voies SSE2 entières).
+const TARGET_BLOCK: usize = 4;
+
+/// Cibles `first .. first + N` ; `acc` en reçoit les `3 N` composantes (mutation sur place, boucle chaude).
+#[inline(never)]
+fn target_block<const N: usize>(cols: [&[f64]; 3], gm: &[f64], first: usize, acc: &mut [f64]) {
     let n = gm.len();
-    let mut s = vec![0.0; n];
-    let (targets, _) = out.as_chunks_mut::<3>();
-    for (local, acc) in targets.iter_mut().enumerate() {
-        let i = start + local;
-        let (xi, yi, zi) = (xs[i], ys[i], zs[i]);
-        for (((sj, &x), &y), &z) in s.iter_mut().zip(xs).zip(ys).zip(zs) {
-            let (dx, dy, dz) = (x - xi, y - yi, z - zi);
+    let [xs, ys, zs] = cols.map(|c| &c[..n]);
+    let px: [f64; N] = std::array::from_fn(|k| xs[first + k]);
+    let py: [f64; N] = std::array::from_fn(|k| ys[first + k]);
+    let pz: [f64; N] = std::array::from_fn(|k| zs[first + k]);
+    let (mut ax, mut ay, mut az) = ([0.0; N], [0.0; N], [0.0; N]);
+    // Sources hors du bloc : toutes les voies les prennent.
+    let outside =
+        |range: std::ops::Range<usize>, ax: &mut [f64; N], ay: &mut [f64; N], az: &mut [f64; N]| {
+            for (((&x, &y), &z), &g) in xs[range.clone()]
+                .iter()
+                .zip(&ys[range.clone()])
+                .zip(&zs[range.clone()])
+                .zip(&gm[range])
+            {
+                for k in 0..N {
+                    let (dx, dy, dz) = (x - px[k], y - py[k], z - pz[k]);
+                    let r2 = dx * dx + dy * dy + dz * dz;
+                    let f = g * (1.0 / (r2 * r2.sqrt()));
+                    ax[k] += f * dx;
+                    ay[k] += f * dy;
+                    az[k] += f * dz;
+                }
+            }
+        };
+    outside(0..first, &mut ax, &mut ay, &mut az);
+    // Sources du bloc : la voie de la source elle-même la saute.
+    for j in first..first + N {
+        for k in 0..N {
+            if first + k == j {
+                continue;
+            }
+            let (dx, dy, dz) = (xs[j] - px[k], ys[j] - py[k], zs[j] - pz[k]);
             let r2 = dx * dx + dy * dy + dz * dz;
-            *sj = 1.0 / (r2 * r2.sqrt());
+            let f = gm[j] * (1.0 / (r2 * r2.sqrt()));
+            ax[k] += f * dx;
+            ay[k] += f * dy;
+            az[k] += f * dz;
         }
-        let (mut ax, mut ay, mut az) = (0.0, 0.0, 0.0);
-        for j in (0..i).chain(i + 1..n) {
-            let f = gm[j] * s[j];
-            ax += f * (xs[j] - xi);
-            ay += f * (ys[j] - yi);
-            az += f * (zs[j] - zi);
-        }
-        acc[0] = ax;
-        acc[1] = ay;
-        acc[2] = az;
+    }
+    outside(first + N..n, &mut ax, &mut ay, &mut az);
+    for (k, a) in acc.as_chunks_mut::<3>().0.iter_mut().enumerate() {
+        *a = [ax[k], ay[k], az[k]];
     }
 }
 
@@ -198,7 +257,7 @@ pub fn newton_per_target_with(
             // Le fil appelant participe au calcul (premier bloc) ; les autres blocs partent sur les fils du pool,
             // qui compte `threads - 1` fils. Évite un aller-retour bloquant du fil appelant à chaque évaluation.
             let blocks = pool.current_num_threads() + 1;
-            let bodies_per_block = n.div_ceil(blocks).max(1);
+            let bodies_per_block = n.div_ceil(blocks).max(1).next_multiple_of(TARGET_BLOCK);
             let mut chunks = out[..3 * n].chunks_mut(3 * bodies_per_block).enumerate();
             let first = chunks.next();
             pool.in_place_scope(|scope| {
@@ -284,9 +343,10 @@ pub fn accelerations(
     vel: &[f64],
     out: &mut [f64],
 ) {
+    let parallel_pairwise = pool.is_some() && gm.len() >= PARALLEL_MIN_BODIES;
     match model.kernel {
-        ForceKernel::Pairwise => newton_pairwise_with(scratch, pos, gm, out),
-        ForceKernel::PerTarget => newton_per_target_with(scratch, pool, pos, gm, out),
+        ForceKernel::Pairwise if !parallel_pairwise => newton_pairwise_with(scratch, pos, gm, out),
+        _ => newton_per_target_with(scratch, pool, pos, gm, out),
     }
     if model.solar_1pn {
         add_solar_post_newtonian(pos, vel, gm, PRIMARY_BODY_INDEX, out);
@@ -322,6 +382,37 @@ mod tests {
         newton_per_target_with(&mut ForceScratch::new(3), None, &pos, &gm, &mut b);
         for (x, y) in a.iter().zip(&b) {
             assert_eq!(x.to_bits(), y.to_bits());
+        }
+    }
+
+    /// Effectifs autour du seuil et restes de bloc, à 1 et 6 fils : mêmes bits que le noyau par paires.
+    #[test]
+    fn per_target_blocks_and_threads_are_bit_identical_to_pairwise() {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(5)
+            .build()
+            .expect("pool");
+        for n in [1, 2, 3, 5, 9, 26, 36, 63, 64, 65, 300] {
+            // Positions dispersées et dissymétriques, GM sur huit ordres de grandeur, un corps sans masse sur sept.
+            let pos: Vec<f64> = (0..3 * n)
+                .map(|k| ((k * 7919 % 1009) as f64 - 500.0) * 1.3e9 + k as f64 * 0.1)
+                .collect();
+            let gm: Vec<f64> = (0..n)
+                .map(|i| (i % 7) as f64 * 1.0e9 * (1 + i * 31 % 97) as f64 * (1.0 + i as f64))
+                .collect();
+            let mut reference = vec![0.0; 3 * n];
+            newton_pairwise(&pos, &gm, &mut reference);
+            for p in [None, Some(&pool)] {
+                let mut out = vec![f64::NAN; 3 * n];
+                newton_per_target_with(&mut ForceScratch::new(n), p, &pos, &gm, &mut out);
+                assert!(
+                    out.iter()
+                        .zip(&reference)
+                        .all(|(a, b)| a.to_bits() == b.to_bits()),
+                    "n={n}, pool={}",
+                    p.is_some()
+                );
+            }
         }
     }
 

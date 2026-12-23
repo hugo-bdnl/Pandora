@@ -35,6 +35,18 @@ pub trait Integrator: Send {
     fn snapshot_bytes(_s: &Self::Snapshot) -> usize {
         std::mem::size_of::<Self::Snapshot>()
     }
+    /// Fils de calcul des forces offerts par l'appelant (lot 0 d'E2.1), sans effet sur un seul bit du résultat : réglage
+    /// d'exécution, ni dans la configuration ni dans un snapshot. Par défaut, ignoré.
+    ///
+    /// # Errors
+    /// Zéro fil, échec de création du pool ou environnement flottant D6 violé sur un de ses fils.
+    fn set_force_threads(&mut self, _threads: usize) -> Result<(), SimError> {
+        Ok(())
+    }
+    /// Fils que le noyau de forces emploie réellement pour l'effectif courant (1 : séquentiel) : diagnostic et tests.
+    fn active_force_threads(&self) -> usize {
+        1
+    }
     /// Corps aplatis (J2 / J4, lot 1b d'E1.2) appliqués à chaque `reset` suivant, à poser AVANT `reset`. Par défaut, un
     /// intégrateur sans terme zonal refuse un champ non vide (jamais d'abandon silencieux) et accepte `None`.
     ///

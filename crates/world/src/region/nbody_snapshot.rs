@@ -128,6 +128,7 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
             self.check_zonal_against_scene(ctx)?;
         }
         let mut massive = I::rebuild(&self.integrator).map_err(sim)?;
+        massive.set_force_threads(ctx.shards.max(1)).map_err(sim)?;
         // Champ zonal : celui du snapshot, porté par le fichier (codec version 2, lot 1g) comme par un snapshot en mémoire.
         let zonal = self.zonal.clone();
         massive.set_zonal(zonal.clone()).map_err(sim)?;

@@ -31,7 +31,7 @@ use std::sync::Arc;
 
 use crate::collision::massive_encounter_limit_s;
 use crate::constants::DEFAULT_EPS;
-use crate::forces::{ForceKernel, ForceModel};
+use crate::forces::{ForceKernel, ForceModel, MAX_FORCE_THREADS, PARALLEL_MIN_BODIES};
 use crate::forces_zonal::ZonalField;
 use crate::fp_env;
 use crate::ias15_core::{Core, ExtraForce};
@@ -130,6 +130,12 @@ pub struct Ias15 {
     radii_m: Vec<f64>,
     core: Core,
     pool: Option<Arc<rayon::ThreadPool>>,
+    /// Fils demandés pour le noyau `Pairwise` (plafonnés à [`MAX_FORCE_THREADS`]) à partir de [`PARALLEL_MIN_BODIES`]
+    /// corps (lot 0 d'E2.1) : réglage d'exécution de l'instance, ni dans [`Ias15Config`], ni dans un snapshot, ni dans un
+    /// fichier, sans effet sur un seul bit.
+    force_threads: usize,
+    /// Pool de ces fils, créé au premier pas qui atteint le seuil, puis gardé.
+    force_helpers: Option<Arc<rayon::ThreadPool>>,
     /// Corps aplatis (lot 1b d'E1.2), persistants d'un `reset` à l'autre : configuration de l'instance, comme `config`.
     zonal: Option<Arc<ZonalField>>,
     /// Rayons équatoriaux `(indice, m)` des corps qui ont une forme (planètes aplaties du global) : le limiteur de rencontre les
@@ -229,6 +235,8 @@ impl Ias15 {
             radii_m: Vec::new(),
             core: Core::new(config.eps, UNINITIALISED_MODEL, 0, pool.clone()),
             pool,
+            force_threads: 1,
+            force_helpers: None,
             zonal: None,
             equatorial_m: Vec::new(),
             dissolved: Arc::new(Vec::new()),
@@ -380,6 +388,28 @@ impl Ias15 {
         Ok(())
     }
 
+    /// Pool du noyau de forces : celui de la configuration (noyau `PerTarget`), sinon les fils d'appoint.
+    fn force_pool(&self) -> Option<Arc<rayon::ThreadPool>> {
+        self.pool.clone().or_else(|| self.force_helpers.clone())
+    }
+
+    /// Crée le pool d'appoint au premier pas dont l'effectif le justifie : `reset`, `restore`, ajout d'un corps en cours
+    /// de partie passent tous par ici, et un échec remonte par le pas.
+    fn ensure_force_helpers(&mut self) -> Result<(), SimError> {
+        if self.force_helpers.is_none()
+            && self.pool.is_none()
+            && self.force_threads > 1
+            && self.core.len / 3 >= PARALLEL_MIN_BODIES
+        {
+            self.force_helpers = build_pool(&Ias15Config {
+                threads: self.force_threads,
+                ..self.config
+            })?;
+            self.core.pool = self.force_pool();
+        }
+        Ok(())
+    }
+
     /// Pas acceptés depuis le dernier `reset`.
     pub fn accepted_step_count(&self) -> u64 {
         self.core.step_count
@@ -462,7 +492,7 @@ impl Integrator for Ias15 {
                 "systèmes dissous : membre hors de l'état".into(),
             ));
         }
-        let mut core = Core::new(self.config.eps, forces, 3 * n, self.pool.clone());
+        let mut core = Core::new(self.config.eps, forces, 3 * n, self.force_pool());
         core.zonal.clone_from(&self.zonal);
         for (i, b) in initial.bodies.iter().enumerate() {
             core.gm[i] = b.gm_m3_per_s2;
@@ -485,6 +515,7 @@ impl Integrator for Ias15 {
     fn step_toward(&mut self, t_tdb_s: f64) -> Result<StepResult, SimError> {
         self.require_initialised()?;
         // qa-touch
+        self.ensure_force_helpers()?;
         let core = &mut self.core;
         // Temps compensé : l'instant exact courant est t_hi - t_lo.
         let remaining = t_tdb_s - core.t_hi + core.t_lo;
@@ -574,8 +605,11 @@ impl Integrator for Ias15 {
     /// État de reprise : au DÉBUT du pas courant au sens d'ADR-0009 règle 7, c'est-à-dire l'état complet à
     /// l'instant courant, d'où la suite de pas est bit-identique à l'exécution continue.
     fn snapshot(&self) -> Ias15Snapshot {
+        // Un snapshot ne porte aucun pool (il garderait des fils vivants) : `restore` repose celui de l'instance.
+        let mut core = self.core.clone();
+        core.pool = None;
         Ias15Snapshot {
-            core: self.core.clone(),
+            core,
             radii_m: self.radii_m.clone(),
         }
     }
@@ -585,7 +619,7 @@ impl Integrator for Ias15 {
     /// dépend pas du nombre de fils).
     fn restore(&mut self, s: &Ias15Snapshot) {
         let mut core = s.core.clone();
-        core.pool = self.pool.clone();
+        core.pool = self.force_pool();
         // Le snapshot d'un intégrateur configuré porte ses corps aplatis (retour arrière, ADR-0015) ; un snapshot décodé
         // d'un fichier n'en porte pas (le fichier le range dans le snapshot de la région, lot 1g) et garde ceux de cette instance, que
         // `NBodyRegion::restore` a posés depuis ce champ juste avant.
@@ -600,6 +634,28 @@ impl Integrator for Ias15 {
 
     fn snapshot_bytes(s: &Ias15Snapshot) -> usize {
         s.bytes()
+    }
+
+    fn set_force_threads(&mut self, threads: usize) -> Result<(), SimError> {
+        if threads == 0 {
+            return Err(SimError::Invalid("threads doit être >= 1".into()));
+        }
+        let threads = threads.min(MAX_FORCE_THREADS);
+        if threads != self.force_threads {
+            self.force_threads = threads;
+            self.force_helpers = None;
+            self.core.pool = self.force_pool();
+        }
+        Ok(())
+    }
+
+    fn active_force_threads(&self) -> usize {
+        match &self.core.pool {
+            Some(pool) if self.core.len / 3 >= PARALLEL_MIN_BODIES => {
+                pool.current_num_threads() + 1
+            }
+            _ => 1,
+        }
     }
 
     fn set_zonal(&mut self, zonal: Option<Arc<ZonalField>>) -> Result<(), SimError> {
@@ -968,5 +1024,71 @@ mod tests {
         // Un rayon équatorial plus petit que le rayon du corps ne le réduit pas ; l'indice hors de l'état est ignoré.
         it.set_equatorial_radii(vec![(0, 0.5 * r_mean), (7, 1.0e9)]);
         assert_eq!(it.encounter_limit_now_s(), spherical);
+    }
+
+    /// `n` corps de masse faible sur des orbites circulaires autour du Soleil.
+    fn ring(n: usize) -> State {
+        let bodies = (0..n)
+            .map(|i| {
+                let (gm, r) = if i == 0 {
+                    (GM_SUN_M3_PER_S2, 0.0)
+                } else {
+                    (1.0e9, AU_M * (1.0 + 0.05 * i as f64))
+                };
+                let v = if i == 0 {
+                    0.0
+                } else {
+                    (GM_SUN_M3_PER_S2 / r).sqrt()
+                };
+                BodyState {
+                    gm_m3_per_s2: gm,
+                    radius_m: 0.0,
+                    position_m: [r, 0.0, 0.0],
+                    velocity_m_per_s: [0.0, v, 0.0],
+                }
+            })
+            .collect();
+        State {
+            t_tdb_s: 0.0,
+            bodies,
+        }
+    }
+
+    /// Le réglage des fils survit à `reset` et `restore`, le pool naît au franchissement du seuil (63 puis 64 corps),
+    /// est plafonné, et un snapshot n'en porte aucun. Les bits ne montrent rien de tout cela.
+    #[test]
+    fn force_threads_survive_reset_and_restore_and_snapshots_carry_no_pool() {
+        let model = ForceModel {
+            kernel: ForceKernel::Pairwise,
+            solar_1pn: false,
+        };
+        let mut it = Ias15::new(Ias15Config::default()).unwrap();
+        it.set_force_threads(12).unwrap();
+        it.reset(&ring(PARALLEL_MIN_BODIES - 1), model).unwrap();
+        it.step().unwrap();
+        assert!(it.force_helpers.is_none(), "sous le seuil : aucun fil créé");
+        assert_eq!(it.active_force_threads(), 1);
+        let below = it.snapshot();
+
+        it.reset(&ring(PARALLEL_MIN_BODIES), model).unwrap();
+        it.step().unwrap();
+        assert_eq!(it.active_force_threads(), MAX_FORCE_THREADS);
+        let above = it.snapshot();
+        assert!(above.core.pool.is_none(), "snapshot sans pool");
+
+        it.restore(&below);
+        it.step().unwrap();
+        assert_eq!(it.active_force_threads(), 1);
+        it.restore(&above);
+        it.step().unwrap();
+        assert_eq!(it.active_force_threads(), MAX_FORCE_THREADS);
+
+        // Instance neuve (chargement) : réglage posé avant `restore`.
+        let mut fresh = Ias15::new(Ias15Config::default()).unwrap();
+        fresh.set_force_threads(3).unwrap();
+        fresh.restore(&above);
+        fresh.step().unwrap();
+        assert_eq!(fresh.active_force_threads(), 3);
+        assert!(fresh.set_force_threads(0).is_err());
     }
 }

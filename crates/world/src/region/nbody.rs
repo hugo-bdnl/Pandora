@@ -308,6 +308,7 @@ impl<I: Integrator> NBodyRegion<I> {
             None => build.zonal.clone(),
         };
         integrator.set_zonal(zonal).map_err(sim)?;
+        integrator.set_force_threads(shards.max(1)).map_err(sim)?;
         integrator.reset(&initial, forces).map_err(sim)?;
         let mut config = TestMassConfig::new(
             initial.bodies.iter().map(|b| b.gm_m3_per_s2).collect(),
@@ -582,6 +583,10 @@ where
     /// NON atomique : en cas d'erreur, les blocs déjà validés restent acquis (massif et masses-tests avancés au-delà de
     /// `time_tdb_s`, qui reste l'ancien instant). Les appelants ne supposent pas « tout ou rien » : l'hôte s'arrête
     /// (`Fatal`) et `rebuild` / `submit_with_progress` / `cancel_with_progress` restaurent leur capture de secours.
+    fn massive_force_threads(&self) -> usize {
+        self.massive.active_force_threads()
+    }
+
     fn advance_to(&mut self, t_tdb_s: f64) -> Result<Vec<Contact>, WorldError> {
         check_advance(self.time_tdb_s, t_tdb_s)?;
         self.moon_cut.retain(|c| c.t_tdb_s >= t_tdb_s);

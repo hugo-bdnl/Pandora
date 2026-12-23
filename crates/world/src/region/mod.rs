@@ -204,6 +204,10 @@ pub trait RegionPropagator: Send {
     fn model(&self) -> ModelId;
     fn time_tdb_s(&self) -> f64;
     fn advance_to(&mut self, t_tdb_s: f64) -> Result<Vec<Contact>, WorldError>;
+    /// Fils que le noyau massif emploie réellement (1 : séquentiel, ou région sans noyau parallèle) : diagnostic et tests.
+    fn massive_force_threads(&self) -> usize {
+        1
+    }
     /// Repère local de la région.
     fn state(&self, local: usize, t_tdb_s: f64) -> Result<StateVector, WorldError>;
     /// Positions (repère local) des objets locaux `0..n_locals` à `t_tdb_s`, dans l'ordre des indices locaux : la lecture

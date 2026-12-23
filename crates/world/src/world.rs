@@ -700,6 +700,16 @@ impl World {
         &self.store
     }
 
+    /// Fils réellement employés par le noyau massif, maximum sur les régions (1 : séquentiel) : diagnostic et tests, sans
+    /// effet sur la simulation (lot 0 d'E2.1).
+    pub fn massive_force_threads(&self) -> usize {
+        self.engines
+            .iter()
+            .map(|e| e.propagator.massive_force_threads())
+            .max()
+            .unwrap_or(1)
+    }
+
     pub fn regions(&self) -> &[Region] {
         &self.regions
     }
