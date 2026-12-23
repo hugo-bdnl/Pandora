@@ -175,6 +175,9 @@ pub trait RenderPass {
     ) {
     }
 
+    /// Aperçu d'orbite des images suivantes (passe `overlay` seulement) ; `None` : aucun.
+    fn set_preview(&mut self, _preview: Option<&crate::preview::PreviewDraw>) {}
+
     /// Préparation CPU de la frame (mises à jour de tampons).
     fn prepare(&mut self, _gpu: &GpuContext, _frame: &FrameInputs<'_>) {}
 

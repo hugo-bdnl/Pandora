@@ -8,6 +8,7 @@ use std::process::ExitCode;
 
 pub mod bridge;
 pub mod cli;
+pub mod creator_preview;
 pub mod dispatch;
 pub mod driver;
 pub mod e21_scene;
@@ -21,6 +22,7 @@ pub mod orientation;
 pub mod paths;
 pub mod phase_log;
 pub mod png;
+pub mod preview_bridge;
 pub mod product;
 pub mod product_camera;
 pub mod product_events;

@@ -18,6 +18,7 @@ pub mod pass;
 pub mod photometry;
 pub mod planet;
 pub mod points;
+pub mod preview;
 pub mod profiling;
 pub mod rings;
 pub mod shadows;
@@ -32,6 +33,7 @@ pub use device::{AdapterInfo, PresentModeRequest, RenderError, RendererConfig, p
 pub use frame::{BodyDraw, ENLARGED_RADIUS_SCALE, MarkerDraw, MaterialKey, RenderFrame, StarDraw};
 pub use light::{Emission, LightSource, Tint, TintClass};
 pub use pandora_coords::CameraView;
+pub use preview::PreviewDraw;
 pub use submit::{Capture, FrameTimings, Renderer, UiPaint};
 
 #[cfg(test)]
