@@ -1,18 +1,18 @@
 {
   "maj": "2026-12-23",
   "ici": ["E2", "E2.1", "Lot 1 Physique"],
-  "maintenant": "Lot 1 d'E2.1 : créer et modifier vraiment des étoiles et des planètes, et ralentir en douceur quand le calcul ne suit pas.",
+  "maintenant": "Lot 1 d'E2.1 : ralentir en douceur quand le calcul ne suit pas. Créer et modifier des astres est fait.",
   "prochain": [
     "Lot 3 d'E2.1 : le formulaire de création et son aperçu 3D",
     "Lot 4 d'E2.1 : surfaces générées, roche, glace et gaz"
   ],
   "attente": [],
   "journal": [
+    { "date": "2026-12-23", "texte": "Créer et modifier une étoile ou une planète fonctionne dans le monde simulé" },
     { "date": "2026-12-23", "texte": "Vitesse mesurée avec un système créé : tous les seuils tenus" },
     { "date": "2026-12-23", "texte": "Spécification d'E2.1 acceptée, lot 0 lancé" },
     { "date": "2026-12-23", "texte": "Campagne de performance rejouée sur le rendu final : aucun recul, 1 an par seconde tenu" },
-    { "date": "2026-12-23", "texte": "Cadrage d'E2.1 terminé : 30 critères, trois ADR acceptées, fusionné dans main" },
-    { "date": "2026-12-23", "texte": "E1.2 close : lunes, ombres et éclipses fusionnées dans main" }
+    { "date": "2026-12-23", "texte": "Cadrage d'E2.1 terminé : 30 critères, trois ADR acceptées, fusionné dans main" }
       ],
   "etapes": [
     {
@@ -55,7 +55,7 @@
             { "nom": "Cadrage", "etat": "fait", "taches": ["Entretien avec toi", "Périmètre et 30 critères", "Catalogue des événements", "ADR-0030 à 0032 acceptées"] },
             { "nom": "Conception", "etat": "fait", "taches": ["Modèle physique d'E2.1", "Spec d'E2.1"] },
             { "nom": "Lot 0 Entrée", "etat": "fait", "taches": [{ "nom": "Fichiers de test E1.2 figés", "etat": "fait" }, { "nom": "Optimisation courte du noyau massif", "etat": "fait" }, { "nom": "Banc d'entrée, planète à 0,05 au", "etat": "fait" }] },
-            { "nom": "Lot 1 Physique", "etat": "encours", "taches": [{ "nom": "Données communes aux lots", "etat": "fait" }, { "nom": "Paramètres et valeurs liées", "etat": "encours" }, { "nom": "Trajectoire orbitale", "etat": "encours" }, { "nom": "Température d'équilibre", "etat": "fait" }, { "nom": "Ralentir en douceur", "etat": "encours" }] },
+            { "nom": "Lot 1 Physique", "etat": "encours", "taches": [{ "nom": "Données communes aux lots", "etat": "fait" }, { "nom": "Paramètres et valeurs liées", "etat": "fait" }, { "nom": "Trajectoire orbitale", "etat": "fait" }, { "nom": "Température d'équilibre", "etat": "fait" }, { "nom": "Ralentir en douceur", "etat": "encours" }] },
             { "nom": "Lot 2 Lumière", "etat": "fait", "taches": ["Éclairage par plusieurs étoiles", "Étoile créée lumineuse"] },
             { "nom": "Lot 3 Interface", "taches": ["Formulaire de création", "Aperçu 3D de l'orbite", "Avertissements"] },
             { "nom": "Lot 4 Surfaces", "note": "Peut glisser vers E2.2.", "taches": ["Surfaces générées : roche, glace, gaz"] },

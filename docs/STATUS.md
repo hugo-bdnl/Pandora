@@ -25,12 +25,12 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-**E2.1**, branche `feat/e2.1-0`, spec `docs/specs/005-e2.1-createur.md`. Faits et relus : lots 0, 1a, 1b-1 (lois), 2 (lumière) ; barrière 2775/2775.
-En parallèle : **1b-2** création et modification d'astres (`physics-dev`) ; **1c** horloge quand le calcul est en retard, D163 (`physics-dev`, branche `feat/e2.1-1c`, dossier `D:/Projects/Pandora-lumiere`).
+**E2.1**, branche `feat/e2.1-0`, spec `docs/specs/005-e2.1-createur.md`. Faits et relus : lots 0, 1a, 1b (lois, création et modification d'astres), 2 (lumière) ; barrière 2804/2804, niveau lent à jouer.
+En cours : **1c**, corrections après revue : horloge quand le calcul est en retard, D163 (`physics-dev`, branche `feat/e2.1-1c`, dossier `D:/Projects/Pandora-lumiere`).
 
 ## Prochaines étapes
 
-1. Revue et intégration de 1b-2 et 1c ; puis lot 3, interface (`ui-dev`), avec le lot 4 ou 5a en parallèle.
+1. Intégration de 1c et mesure réelle de fluidité (CA-202, PC au calme) ; puis lot 3, interface (`ui-dev`), avec le lot 4 ou 5a en parallèle.
 2. Table de Pecaut et Mamajek utilisable avec citation (D164) : crédits au lot 3.
 
 ## En attente owner
