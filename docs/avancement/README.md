@@ -4,9 +4,7 @@ Page en lecture seule pour l'owner, consultable sur téléphone : <https://claud
 (artefact privé, slug `9c7a8a97-2b50-4ffc-9c0e-4c12cf021fcd`). Elle résume `STATUS.md` et `perimetre.md`, qui font foi.
 
 - `avancement.json` : les données, seul fichier à modifier en temps normal.
-- `index.html` : la page, qui lit ce fichier et les images de `img/`.
-- `images.py` : calcule `img/` à partir des textures du dépôt (numpy, Pillow, environ 4 minutes). À relancer seulement si on change un astre.
-- `sauvegarde/da-2-futuriste.html` : direction artistique précédente. Pour y revenir, la copier sur `index.html` et republier.
+- `index.html` : la page, qui lit ce fichier.
 
 ## Mettre à jour, à chaque changement de `docs/STATUS.md`
 
