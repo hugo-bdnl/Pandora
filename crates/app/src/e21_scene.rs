@@ -12,16 +12,22 @@
 //!
 //! Masses et rayons : M⊕ = 5,9722e24 kg et R⊕ = 6,371e6 m (NSSDC, creation-astres.md « Constantes ») ; étoile saisie en M☉ :
 //! GM = M x GM☉ nominal (IAU 2015 B3) ; rayon des étoiles par la loi brute (`content::stellar`, sans ancrage) ; rayon des
-//! planètes par la loi de composition (creation-astres.md § 2.1, seules les deux branches utiles ici).
+//! planètes par la loi de composition (`content::creator`, creation-astres.md § 2.1).
 //!
 //! Limite de la mesure : les étoiles créées n'éclairent pas (lot 2 d'E2.1).
 
 use std::f64::consts::{FRAC_PI_4, PI};
 
 use clap::ValueEnum;
+use pandora_content::creator::planet_radius_earths;
 use pandora_events::EventKind;
-use pandora_model::{ObjectId, PropertyKey, StateVector, keys};
-use pandora_sim::constants::{AU_M, GM_SUN_NOMINAL_M3_PER_S2, GRAVITATIONAL_CONSTANT_M3_PER_KG_S2};
+use pandora_model::{Composition, ObjectId, PropertyKey, StateVector, keys};
+use pandora_sim::constants::{
+    AU_M, ECLIPTIC_J2000_OBLIQUITY_ARCSEC, GM_SUN_NOMINAL_M3_PER_S2,
+    GRAVITATIONAL_CONSTANT_M3_PER_KG_S2,
+};
+/// Unités `M⊕` et `R⊕` de la table (creation-astres.md « Constantes »).
+pub use pandora_sim::constants::{EARTH_MASS_KG, EARTH_RADIUS_M};
 use pandora_world::World;
 use serde_json::json;
 
@@ -29,14 +35,10 @@ use crate::load_scene;
 
 /// 1980-01-01 00:00 TDB, comme la scène de charge : à 1 an/s la mesure finit avant 2076 (D42) sans saut de date.
 pub const T0_TDB_S: f64 = load_scene::T0_TDB_S;
-/// Masse de la Terre, kg (NSSDC, creation-astres.md).
-pub const EARTH_MASS_KG: f64 = 5.972_2e24;
-/// Rayon de la Terre, m (NSSDC, creation-astres.md).
-pub const EARTH_RADIUS_M: f64 = 6.371e6;
 /// Corps massifs du monde du produit (14 corps et 12 lunes).
 pub const PRODUCT_MASSIVE: usize = 26;
 /// Obliquité du plan `ecliptic_j2000` du placement (creation-astres.md § 4, manuel Horizons).
-pub const OBLIQUITY_RAD: f64 = 84_381.448 / 3600.0 * PI / 180.0;
+pub const OBLIQUITY_RAD: f64 = ECLIPTIC_J2000_OBLIQUITY_ARCSEC / 3600.0 * PI / 180.0;
 
 /// Les deux scènes mesurées par CA-169.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -100,33 +102,14 @@ impl Astre {
                     .radius_m
             }
             Kind::Planet { earths, ice, gas } => {
-                planet_radius_earths(earths, ice, gas) * EARTH_RADIUS_M
+                let composition = Composition::new(ice, gas).expect("table de la spec");
+                planet_radius_earths(earths, &composition) * EARTH_RADIUS_M
             }
         }
     }
 
     pub fn mean_anomaly_rad(&self) -> f64 {
         f64::from(self.eighths) * FRAC_PI_4
-    }
-}
-
-/// Rayon en R⊕ (creation-astres.md § 2.1) : partie solide [F07], puis enveloppe de gaz de la branche N [LF14] (`m <= 17`).
-/// La branche G (`m >= 20`) n'est pas codée : aucun astre de la scène ne l'emploie.
-pub fn planet_radius_earths(m: f64, ice: f64, gas: f64) -> f64 {
-    debug_assert!(m > 0.0 && m <= 17.0, "branche N seulement : {m} M⊕");
-    let solid_mass = (1.0 - gas) * m;
-    let x = ice / (1.0 - gas);
-    let l = solid_mass.log10();
-    let q8 = (0.0592 * (2.0 / 3.0) + 0.0975) * l * l
-        + (0.2337 * (2.0 / 3.0) + 0.4938) * l
-        + (0.3102 * (2.0 / 3.0) + 0.7932);
-    let q7 =
-        |x: f64| (0.0912 * x + 0.1603) * l * l + (0.3330 * x + 0.7387) * l + (0.4639 * x + 1.1193);
-    let solid = q8 * q7(x) / q7(0.0);
-    if gas > 0.0 {
-        solid + 2.06 * m.powf(-0.21) * (gas / 0.05).powf(0.59)
-    } else {
-        solid
     }
 }
 
@@ -280,24 +263,6 @@ pub fn place(world: &mut World, variant: E21Variant) -> Result<usize, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn planet_radii_match_the_control_values_of_the_physics_doc() {
-        // creation-astres.md § 2.1, « Valeurs de contrôle » ; TOL-81 : 1e-6 relatif contre le tableau.
-        for (m, ice, gas, expected) in [
-            (1.0, 0.0, 0.0, 1.000_000),
-            (1.0, 0.5, 0.0, 1.207_228),
-            (1.0, 1.0, 0.0, 1.414_455),
-            (5.0, 0.0, 0.05, 2.971_508),
-            (10.0, 0.3, 0.1, 3.911_773),
-        ] {
-            let got = planet_radius_earths(m, ice, gas);
-            assert!(
-                (got / expected - 1.0).abs() <= 1e-6,
-                "({m}, {ice}, {gas}) : {got} contre {expected}"
-            );
-        }
-    }
 
     #[test]
     fn the_table_is_the_one_of_the_spec() {

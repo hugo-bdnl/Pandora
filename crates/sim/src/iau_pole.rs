@@ -138,6 +138,33 @@ impl IauPole {
         Ok(self)
     }
 
+    /// Pôle constant et `W` linéaire d'un corps créé (creation-astres.md § 5), depuis les grandeurs du magasin : radians,
+    /// `W0` à J2000 TDB, période de rotation sidérale en s. `W = w0 + (360 x 86 400 / P) d` (degrés, `d` en jours).
+    ///
+    /// # Errors
+    /// `SimError::Invalid` : angle non fini, période non finie ou non strictement positive.
+    pub fn uniform_rotation(
+        alpha0_rad: f64,
+        delta0_rad: f64,
+        w0_rad: f64,
+        period_s: f64,
+    ) -> Result<Self, SimError> {
+        if !(period_s.is_finite() && period_s > 0.0) {
+            return Err(SimError::Invalid(
+                "IauPole : période de rotation non strictement positive".into(),
+            ));
+        }
+        let deg = |rad: f64| rad / DEG_TO_RAD;
+        Self::new(
+            [deg(alpha0_rad), 0.0, 0.0],
+            [deg(delta0_rad), 0.0, 0.0],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )?
+        .with_prime_meridian([deg(w0_rad), 360.0 * DAY_S / period_s, 0.0], Vec::new())
+    }
+
     /// Vrai si le modèle porte `W`.
     pub fn has_prime_meridian(&self) -> bool {
         self.prime_meridian.is_some()

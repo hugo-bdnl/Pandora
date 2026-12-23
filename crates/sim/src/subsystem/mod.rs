@@ -27,6 +27,7 @@ pub use block::{BlockIntegrator, BlockSystem};
 pub use contact::{ContactWatch, MemberContact, earliest_member_contact, encounter_limit_s};
 pub use hierarchy::{
     BreakMotif, HILL_FRACTION, HierarchyBreak, HierarchyWatch, OtherBreaks, couple_break,
+    intrudes_hill_sphere,
 };
 pub use integrator::{
     AbsoluteStates, RhoStates, SubsystemInit, SubsystemIntegrator, SubsystemSnapshot,

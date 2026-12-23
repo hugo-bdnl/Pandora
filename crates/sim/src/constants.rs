@@ -42,6 +42,24 @@ pub const MASSIVE_MASS_MIN_KG: f64 = 1.0;
 /// équivaut à une masse nulle, refusée.
 pub const MASSIVE_GM_MIN_M3_PER_S2: f64 = GRAVITATIONAL_CONSTANT_M3_PER_KG_S2 * MASSIVE_MASS_MIN_KG;
 
+/// Masse de la Terre, kg : 5,9722e24. NASA NSSDC, *Earth Fact Sheet* ; unité de conversion `M⊕` des astres créés
+/// (creation-astres.md « Constantes »). La dynamique n'utilise que GM.
+pub const EARTH_MASS_KG: f64 = 5.972_2e24;
+
+/// Rayon moyen de la Terre, m : 6,371e6. NASA NSSDC ; unité `R⊕` (creation-astres.md « Constantes »).
+pub const EARTH_RADIUS_M: f64 = 6.371e6;
+
+/// Rayon `R_J`, m : 7,1492e7. Fortney, Marley, Barnes 2007, note 3 ; unité de la Table 4 (creation-astres.md « Constantes »).
+pub const JUPITER_RADIUS_F07_M: f64 = 7.149_2e7;
+
+/// Constante de Stefan-Boltzmann, W m^-2 K^-4 : 5,670 374 419e-8. CODATA, exacte (constantes.md « Constantes
+/// fondamentales », chiffres imprimés).
+pub const STEFAN_BOLTZMANN_W_PER_M2_K4: f64 = 5.670_374_419e-8;
+
+/// Obliquité du plan `ecliptic_j2000` des éléments saisis, secondes d'arc : 84 381,448 (IAU 1976/80, manuel JPL
+/// Horizons ; creation-astres.md § 4). Distincte de l'obliquité IAU 2006 d'affichage (84 381,406).
+pub const ECLIPTIC_J2000_OBLIQUITY_ARCSEC: f64 = 84_381.448;
+
 /// Paramètres PPN beta et gamma. Relativité générale (BETA, GAMMA de DE440, constantes.md).
 pub const PPN_BETA: f64 = 1.0;
 /// Voir [`PPN_BETA`].

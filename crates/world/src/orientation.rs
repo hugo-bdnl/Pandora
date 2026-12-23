@@ -13,6 +13,7 @@ use std::sync::Arc;
 use glam::DQuat;
 use pandora_data::DataSet;
 use pandora_data::subsystem_bodies::Pole;
+use pandora_model::{Object, PropertyKey, keys};
 use pandora_sim::IauPole;
 
 use crate::error::WorldError;
@@ -37,6 +38,28 @@ pub fn orientation_pole(pole: &Pole) -> Result<IauPole, WorldError> {
 pub fn orientation_at(pole: &IauPole, t_tdb_s: f64) -> DQuat {
     pole.orientation_xyzw(t_tdb_s)
         .map_or(DQuat::IDENTITY, |[x, y, z, w]| DQuat::from_xyzw(x, y, z, w))
+}
+
+/// Pôle et méridien d'un corps créé par `create-body` (creation-astres.md § 5), depuis les grandeurs du magasin :
+/// période, `alpha0`, `delta0`, `W0`. `None` pour un corps réel, ou si une des quatre manque ou est inutilisable (corps
+/// d'E1.2 : identité).
+pub fn created_pole(object: &Object) -> Option<IauPole> {
+    if object.horizons_id.is_some() {
+        return None;
+    }
+    let value = |key: &str| {
+        object
+            .properties
+            .get(&PropertyKey::new(key))
+            .map(|q| q.value_si)
+    };
+    IauPole::uniform_rotation(
+        value(keys::POLE_RIGHT_ASCENSION)?,
+        value(keys::POLE_DECLINATION)?,
+        value(keys::PRIME_MERIDIAN_J2000)?,
+        value(keys::ROTATION_PERIOD)?,
+    )
+    .ok()
 }
 
 /// Les modèles d'orientation du monde, par numéro Horizons de l'objet. Immuable, partagé par `Arc` avec les plans de lecture.
@@ -96,5 +119,62 @@ impl OrientationTable {
 
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use pandora_model::{CategoryId, EventId, ObjectId, Provenance, Quantity, RegionId, Unit};
+
+    use super::*;
+
+    fn object(horizons_id: Option<&str>, values: &[(&str, f64)]) -> Object {
+        let provenance = Provenance::Created { event: EventId(0) };
+        let properties: BTreeMap<_, _> = values
+            .iter()
+            .map(|(key, value_si)| {
+                let quantity = Quantity {
+                    value_si: *value_si,
+                    unit: Unit::Dimensionless,
+                    provenance: provenance.clone(),
+                };
+                (PropertyKey::new(key), quantity)
+            })
+            .collect();
+        Object {
+            id: ObjectId(1),
+            category: CategoryId::new("any"),
+            name: "Earth".to_owned(),
+            horizons_id: horizons_id.map(str::to_owned),
+            region: RegionId(0),
+            provenance: provenance.clone(),
+            state_provenance: provenance,
+            properties,
+        }
+    }
+
+    #[test]
+    fn a_created_body_turns_from_its_stored_quantities_only() {
+        let values = [
+            (keys::POLE_RIGHT_ASCENSION, 1.0),
+            (keys::POLE_DECLINATION, 0.5),
+            (keys::PRIME_MERIDIAN_J2000, 2.0),
+            (keys::ROTATION_PERIOD, 86_400.0),
+        ];
+        let pole = created_pole(&object(None, &values)).expect("pôle");
+        let (alpha, delta) = pole.angles_deg(1.0e9);
+        assert!((alpha.to_radians() - 1.0).abs() < 1.0e-12);
+        assert!((delta.to_radians() - 0.5).abs() < 1.0e-12);
+        // Un tour par jour : W avance de 90° en un quart de jour.
+        let w = |t: f64| pole.prime_meridian_deg(t).expect("W");
+        assert!((w(21_600.0) - w(0.0) - 90.0).abs() < 1.0e-9);
+        assert_eq!(created_pole(&object(Some("399"), &values)), None);
+        for missing in 0..values.len() {
+            let mut partial = values.to_vec();
+            partial.remove(missing);
+            assert_eq!(created_pole(&object(None, &partial)), None, "{missing}");
+        }
     }
 }

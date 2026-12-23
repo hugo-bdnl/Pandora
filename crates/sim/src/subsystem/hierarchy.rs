@@ -189,6 +189,27 @@ fn hill_radius_m(
         .map(|r| distance_to_sun_m * det_math::pow(r, 1.0 / 3.0))
 }
 
+/// Critère `Intrusion` pour un corps que l'on veut placer (E2.1, avertissement TX-10) : le même que [`first_break`], à
+/// moins de `R_H` du barycentre du système. `false` si `R_H` est indéfini.
+pub fn intrudes_hill_sphere(
+    body_m: [f64; 3],
+    barycentre_m: [f64; 3],
+    system_gm_m3_per_s2: f64,
+    sun_m: [f64; 3],
+    sun_gm_m3_per_s2: f64,
+) -> bool {
+    let distance = |a: [f64; 3], b: [f64; 3]| {
+        let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+        (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+    };
+    hill_radius_m(
+        distance(barycentre_m, sun_m),
+        system_gm_m3_per_s2,
+        sun_gm_m3_per_s2,
+    )
+    .is_some_and(|rh| distance(body_m, barycentre_m) < rh)
+}
+
 /// Critère de la lune `m` (`Unbound` puis `HillExit`) pour l'état `(pos, vel)` des membres (planète en tête).
 fn member_motif(
     watch: &HierarchyWatch,
