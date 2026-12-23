@@ -1,11 +1,11 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-23 (cadrage d'E2.1 terminé, D147 à D160)_
+_Mis à jour : 2026-12-23 (cadrage d'E2.1 terminé, D147 à D162)_
 
 ## Phase
 
-**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : cadrage terminé, phase **Conception** (`docs/00-cadrage/perimetre.md` § E2.1).
-Décisions : `docs/00-cadrage/decisions-owner.md` (D160 dernière).
+**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : spec acceptée, phase **Développement**, lot 0 (`docs/00-cadrage/perimetre.md` § E2.1).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D162 dernière).
 
 ## Cap
 
@@ -25,16 +25,14 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-Rien. Sur `docs/e2.1-physique` : modèle physique recalculé (`docs/physics/creation-astres.md`, `TOL-81` à `TOL-88`) et spec proposée et relue (`docs/specs/005-e2.1-createur.md`, CA-167 à CA-201, 35 CA dont 5 détachables). Cadrage d'E2.1 fusionné dans `main` : 30 critères, lots 0 à 6, ADR-0030 à 0032 acceptées, `catalogue-evenements.md`.
+**Lot 0 d'E2.1**, branche `feat/e2.1-0` : fichiers E1.2 figés (`qa-engineer`), puis optimisation courte du noyau massif (`physics-dev`), puis banc d'entrée au PC au repos. Spec : `docs/specs/005-e2.1-createur.md`.
 
 ## Prochaines étapes
 
-1. Spec E2.1 à accepter par l'owner.
-2. Lot 0 d'E2.1 (D150) : optimisation courte du noyau massif, banc d'entrée avec une planète serrée, seuils D151.
+1. Lot 0 d'E2.1 (D150) : optimisation courte du noyau massif, banc d'entrée avec une planète serrée, seuils D151.
 
 ## En attente owner
 
-- Spec E2.1 à accepter, QO-1 (marque de l'albédo, de la rotation et de l'inclinaison) ; fusion de `docs/e2.1-physique`.
 - Prochaine campagne de performance : banc d'entrée du lot 0 d'E2.1, PC au repos.
 
 ## Suivis

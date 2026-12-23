@@ -115,3 +115,8 @@ Aspect :
 | Valeur déverrouillée, enregistrée, rechargée, annulée | Marque « hors modèle » conservée, puis valeur d'avant rétablie |
 | Même graine et même version, deux exécutions | Même surface sur la même machine |
 | Création, retour arrière, rejeu, 1 et 6 fils | Hachages égaux |
+
+## Amendement 1 (2026-12-23, D162)
+Précise le point 2. Une valeur déverrouillée porte `Speculative`, motif « hors modèle », seulement si une loi la prédit : rayon d'un astre,
+température d'une étoile. L'albédo, la période de rotation et l'inclinaison, qu'aucune loi ne prédit, portent `Created` avec l'événement et
+s'affichent « choisi par vous ». Tout le reste du point 2 est inchangé : valeur par défaut, recalcul, reverrouillage.

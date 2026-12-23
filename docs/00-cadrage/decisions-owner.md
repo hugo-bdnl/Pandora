@@ -157,6 +157,8 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D158 | 2026-12-23 | E2.1 : modifier un astre créé | Tous les paramètres de D154 restent modifiables après la création ; les valeurs liées sont recalculées sans écraser une valeur déverrouillée. Corps réels : liste d'EF-16 inchangée. | Option recommandée retenue |
 | D159 | 2026-12-23 | Événements prévus nulle part (A1 à A14 du catalogue) | Tous placés par domaine, aucun en E2.1. Nouveau livrable E2.4 : A1 à A4, A7 à A11. Étape 4 : A5, A6, A12, A14. Étape 3 : A13. | Option recommandée retenue |
 | D160 | 2026-12-23 | E2.1 : éclat visible des étoiles créées | Table mesurée de Pecaut & Mamajek (corrections bolométriques) au lieu du corps noir, qui rendait les étoiles froides 1,8 fois (0,3 M☉) à 2,3 fois (0,179 M☉) trop brillantes. Couleur inchangée (corps noir). Amende ADR-0031 point 3. | Option recommandée retenue |
+| D161 | 2026-12-23 | Spec 005 (E2.1) | Acceptée : 35 CA (CA-167 à CA-201), lots 0 à 6. Lot 0 lancé ; le lot 1 attend le verdict du banc d'entrée (CA-169). | Option recommandée retenue |
+| D162 | 2026-12-23 | Marque des valeurs réglées par l'utilisateur (QO-1, précise D154) | Albédo, rotation et inclinaison, que la physique ne prédit pas : « choisi par vous » / « set by you ». « hors modèle » réservé au rayon d'un astre et à la température d'une étoile. | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 
