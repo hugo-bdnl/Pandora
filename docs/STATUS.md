@@ -25,15 +25,16 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-Spec E2.1 (`product-owner`, branche `docs/e2.1-physique`) ; modèle physique fait et recalculé (`docs/physics/creation-astres.md`, `TOL-81` à `TOL-88`). Cadrage d'E2.1 fusionné dans `main` : 30 critères, lots 0 à 6, ADR-0030 à 0032 acceptées, `catalogue-evenements.md`.
+Rien. Sur `docs/e2.1-physique` : modèle physique recalculé (`docs/physics/creation-astres.md`, `TOL-81` à `TOL-88`) et spec proposée et relue (`docs/specs/005-e2.1-createur.md`, CA-167 à CA-201, 35 CA dont 5 détachables). Cadrage d'E2.1 fusionné dans `main` : 30 critères, lots 0 à 6, ADR-0030 à 0032 acceptées, `catalogue-evenements.md`.
 
 ## Prochaines étapes
 
-1. Relire la spec E2.1, puis la faire accepter par l'owner.
+1. Spec E2.1 à accepter par l'owner.
 2. Lot 0 d'E2.1 (D150) : optimisation courte du noyau massif, banc d'entrée avec une planète serrée, seuils D151.
 
 ## En attente owner
 
+- Spec E2.1 à accepter, QO-1 (marque de l'albédo, de la rotation et de l'inclinaison) ; fusion de `docs/e2.1-physique`.
 - Prochaine campagne de performance : banc d'entrée du lot 0 d'E2.1, PC au repos.
 
 ## Suivis

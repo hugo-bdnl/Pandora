@@ -1,14 +1,16 @@
 {
   "maj": "2026-12-23",
   "ici": ["E2", "E2.1", "Conception"],
-  "maintenant": "La spécification d'E2.1 est en cours d'écriture.",
+  "maintenant": "La spécification d'E2.1 est prête et relue.",
   "prochain": [
-    "Relire la spécification d'E2.1 et te la présenter",
+    "Accepter la spécification d'E2.1",
     "Lot 0 d'E2.1 : optimiser le noyau massif et passer le banc d'entrée, PC au repos"
   ],
-  "attente": [],
+  "attente": [
+    "Accepter la spécification d'E2.1 et une question d'affichage"
+  ],
   "journal": [
-    { "date": "2026-12-23", "texte": "Modèle physique d'E2.1 écrit et recalculé" },
+    { "date": "2026-12-23", "texte": "Modèle physique et spécification d'E2.1 écrits et relus" },
     { "date": "2026-12-23", "texte": "Campagne de performance rejouée sur le rendu final : aucun recul, 1 an par seconde tenu" },
     { "date": "2026-12-23", "texte": "Cadrage d'E2.1 terminé : 30 critères, trois ADR acceptées, fusionné dans main" },
     { "date": "2026-12-23", "texte": "E1.2 close : lunes, ombres et éclipses fusionnées dans main" },
