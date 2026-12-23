@@ -31,6 +31,7 @@ use winit::window::Window;
 use crate::bridge::{ShapeTable, bridge, label_anchors, radius_scale};
 use crate::dispatch::{CameraAction, DispatchState, TimeContext, dispatch};
 use crate::driver::DriverContext;
+use crate::e21_scene::{self, E21Variant};
 use crate::file_dialog::{self, DialogKind};
 use crate::light_time::ViewLight;
 use crate::load_scene;
@@ -48,7 +49,7 @@ use crate::product_file::{
     title_key,
 };
 use crate::product_ui::{SelectedCache, progress_after, utc_of};
-use crate::shell::{FrameSource, LoadSceneCounts, SourceFrame};
+use crate::shell::{E21SceneCounts, FrameSource, LoadSceneCounts, SourceFrame};
 
 /// 2026-01-01 00:00:00 TDB en secondes depuis J2000 TDB : date de départ (époque de la scène `r1` du prototype).
 const DEFAULT_T0_TDB_S: f64 = 820_497_600.0;
@@ -202,8 +203,20 @@ pub struct ProductSource {
     test_mass_set: Option<TestMassSet>,
     /// Scène de charge chargée (`--load-scene`) : décomptes du monde construit ; `None` hors de ce mode.
     load_scene: Option<(usize, usize)>,
+    /// Banc d'entrée d'E2.1 (`--e21-scene`) ; `None` hors de ce mode.
+    e21_scene: Option<E21Loaded>,
     /// Journal, statuts, limites et préréglages empruntés par `UiView` (lot U3).
     events: EventsCache,
+}
+
+/// Ce que le banc d'entrée d'E2.1 a chargé ; `journal_events` est relu à la fin du run.
+#[derive(Debug, Clone, Copy)]
+struct E21Loaded {
+    variant: E21Variant,
+    massive: usize,
+    test_masses: usize,
+    created: usize,
+    journal_events: usize,
 }
 
 impl ProductSource {
@@ -214,6 +227,7 @@ impl ProductSource {
         root: PathBuf,
         exe_dir: &Path,
         load_scene: bool,
+        e21: Option<E21Variant>,
     ) -> Result<Self, String> {
         let catalog = Catalog::new(Lang::En).map_err(|e| e.to_string())?;
         let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
@@ -245,6 +259,8 @@ impl ProductSource {
         };
         let t0_tdb_s = if load_scene {
             load_scene::T0_TDB_S
+        } else if e21.is_some() {
+            e21_scene::T0_TDB_S
         } else {
             DEFAULT_T0_TDB_S
         };
@@ -274,7 +290,7 @@ impl ProductSource {
         };
         let mut progress =
             |fraction: f64| log::info!("construction du monde : {:.0} %", 100.0 * fraction);
-        let world = if load_scene {
+        let mut world = if load_scene {
             let scene = load_scene::for_dataset(&data_root, world_ds, t0_tdb_s)?;
             World::new_solar_with_extras(
                 Arc::clone(&registries),
@@ -288,6 +304,21 @@ impl ProductSource {
         }
         .map_err(|e| format!("{e:?}"))?;
         let load_scene_counts = load_scene.then(|| load_scene::count_in(&world));
+        // `--e21-scene` : le monde du produit, construit ci-dessus, reçoit les astres AVANT que l'hôte ne démarre.
+        let e21_loaded = match e21 {
+            Some(variant) => {
+                let created = e21_scene::place(&mut world, variant)?;
+                let (massive, test_masses) = load_scene::count_in(&world);
+                Some(E21Loaded {
+                    variant,
+                    massive,
+                    test_masses,
+                    created,
+                    journal_events: world.event_log().len(),
+                })
+            }
+            None => None,
+        };
         let host = spawn(world, data_root, Arc::clone(&data)).map_err(|e| format!("{e:?}"))?;
         // A-35 : avant toute commande, sinon un fichier citant une clé de message est refusé et `build_id` vaut
         // `unknown`.
@@ -344,6 +375,7 @@ impl ProductSource {
             last_frame: None,
             test_mass_set,
             load_scene: load_scene_counts,
+            e21_scene: e21_loaded,
             events: EventsCache::default(),
         })
     }
@@ -788,6 +820,9 @@ impl FrameSource for ProductSource {
     }
 
     fn finish(&mut self, _out_dir: Option<&Path>) -> Result<(), String> {
+        if let (Some(e21), Some(host)) = (self.e21_scene.as_mut(), self.host.as_ref()) {
+            e21.journal_events = host.event_log().len();
+        }
         match self.host.take() {
             Some(host) => host.stop().map_err(|e| format!("{e:?}")),
             None => Ok(()),
@@ -810,6 +845,20 @@ impl FrameSource for ProductSource {
                 published_massive: self.frame.objects.len(),
                 published_test_masses: self.frame.test_mass_positions.len(),
             })
+    }
+
+    fn e21_scene(&self) -> Option<E21SceneCounts> {
+        self.e21_scene.map(|e| E21SceneCounts {
+            variant: e.variant,
+            counts: LoadSceneCounts {
+                massive: e.massive,
+                test_masses: e.test_masses,
+                published_massive: self.frame.objects.len(),
+                published_test_masses: self.frame.test_mass_positions.len(),
+            },
+            created: e.created,
+            journal_events: e.journal_events,
+        })
     }
 }
 

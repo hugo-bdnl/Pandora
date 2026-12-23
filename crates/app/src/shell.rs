@@ -29,6 +29,7 @@ use winit::window::{Window, WindowId};
 
 use crate::bridge::{Bridged, ShapeTable, bridge};
 use crate::driver::{Driver, DriverContext};
+use crate::e21_scene::E21Variant;
 use crate::messages;
 use crate::metrics::{self, FrameRow};
 use crate::{AppConfig, paths, phase_log, product, sky};
@@ -149,6 +150,10 @@ pub trait FrameSource {
     fn load_scene(&self) -> Option<LoadSceneCounts> {
         None
     }
+    /// Scène du banc d'entrée d'E2.1 (`--e21-scene`) : décomptes pour `run.json` ; `None` hors de ce mode.
+    fn e21_scene(&self) -> Option<E21SceneCounts> {
+        None
+    }
 }
 
 struct DriverSource {
@@ -263,6 +268,7 @@ pub fn run_with(
         duration_s,
         deadline,
         load_scene: cfg.load_scene,
+        e21_scene: cfg.e21_scene,
         running: None,
         outcome: None,
     };
@@ -346,6 +352,8 @@ struct App {
     deadline: Option<Instant>,
     /// `--load-scene` : le produit charge la scène de charge (ENF-26).
     load_scene: bool,
+    /// `--e21-scene` : banc d'entrée d'E2.1 (CA-169).
+    e21_scene: Option<E21Variant>,
     running: Option<Running>,
     /// `Some(Err(texte))` : échec à afficher ; `Some(Ok(()))` : fin normale.
     outcome: Option<Result<(), String>>,
@@ -479,6 +487,7 @@ impl App {
                     root.clone(),
                     &self.exe_dir,
                     self.load_scene,
+                    self.e21_scene,
                 )
                 .map_err(|e| messages::startup_failure(&e))?;
                 // R3 : le ciel réel, téléversé une seule fois ; un catalogue absent ou corrompu est une erreur de démarrage.
@@ -631,6 +640,7 @@ impl App {
         let resolution = renderer.size_px();
         let test_mass_set = source.test_mass_set();
         let load_scene = source.load_scene();
+        let e21_scene = source.e21_scene();
         let shadows_enabled = renderer.shadows_enabled();
 
         // Destruction explicite, des ressources dérivées vers le device.
@@ -661,6 +671,7 @@ impl App {
                 skipped,
                 test_mass_set,
                 load_scene,
+                e21_scene,
                 shadows_enabled,
                 shadow_participants: shadow_participants_max,
             });
@@ -707,6 +718,8 @@ pub struct RunMeta<'a> {
     pub test_mass_set: Option<TestMassSet>,
     /// Scène de charge (`--load-scene`) : corps chargés et publiés. `None` : produit normal, `run.json` inchangé.
     pub load_scene: Option<LoadSceneCounts>,
+    /// Banc d'entrée d'E2.1 (`--e21-scene`). `None` : `run.json` inchangé.
+    pub e21_scene: Option<E21SceneCounts>,
     /// Valeur réelle de `PostSettings::shadows_enabled` au moment de la mesure (`shadows.enabled`, CA-150, CA-152).
     pub shadows_enabled: bool,
     /// Maximum, sur la fenêtre mesurée, des participants du plan d'ombres réellement construit (0 : plan inactif).
@@ -721,6 +734,17 @@ pub struct LoadSceneCounts {
     pub test_masses: usize,
     pub published_massive: usize,
     pub published_test_masses: usize,
+}
+
+/// Banc d'entrée d'E2.1 dans `run.json` (`e21Scene`) : décomptes chargés puis publiés, comme `loadScene`, plus le nombre
+/// d'astres posés et la longueur du journal à la fin du run (un événement de simulation en plus des poses est un parasite :
+/// collision, dissolution de sous-système...).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct E21SceneCounts {
+    pub variant: E21Variant,
+    pub counts: LoadSceneCounts,
+    pub created: usize,
+    pub journal_events: usize,
 }
 
 /// Valeur de `testMassSet` dans `run.json` (`tools/README.md`) : `"Full"` ou `"Sample"`.
@@ -776,6 +800,17 @@ pub fn run_json(m: &RunMeta<'_>) -> serde_json::Value {
             "testMasses": c.test_masses,
             "publishedMassive": c.published_massive,
             "publishedTestMasses": c.published_test_masses,
+        });
+    }
+    if let Some(e) = m.e21_scene {
+        json["e21Scene"] = serde_json::json!({
+            "scene": e.variant.name(),
+            "massive": e.counts.massive,
+            "testMasses": e.counts.test_masses,
+            "publishedMassive": e.counts.published_massive,
+            "publishedTestMasses": e.counts.published_test_masses,
+            "created": e.created,
+            "journalEvents": e.journal_events,
         });
     }
     if m.requested != m.obtained {
@@ -843,6 +878,7 @@ mod tests {
             force_no_adapter,
             validation: false,
             load_scene: false,
+            e21_scene: None,
         }
     }
 
@@ -980,6 +1016,7 @@ mod tests {
             skipped: 0,
             test_mass_set: Some(TestMassSet::Full),
             load_scene: None,
+            e21_scene: None,
             shadows_enabled: true,
             shadow_participants: 25,
         };
@@ -1000,6 +1037,28 @@ mod tests {
             }),
             ..meta(PresentModeRequest::Immediate)
         });
+        assert!(
+            same.get("e21Scene").is_none(),
+            "sans --e21-scene, run.json est inchangé"
+        );
+        let e21 = run_json(&RunMeta {
+            e21_scene: Some(E21SceneCounts {
+                variant: E21Variant::Tight,
+                counts: LoadSceneCounts {
+                    massive: 37,
+                    test_masses: 10_000,
+                    published_massive: 37,
+                    published_test_masses: 10_000,
+                },
+                created: 11,
+                journal_events: 11,
+            }),
+            ..meta(PresentModeRequest::Immediate)
+        });
+        assert_eq!(e21["e21Scene"]["scene"], "tight");
+        assert_eq!(e21["e21Scene"]["publishedMassive"], 37);
+        assert_eq!(e21["e21Scene"]["journalEvents"], 11);
+        assert_eq!(e21["testMassSet"], "Full", "monde du produit");
         assert_eq!(loaded["loadScene"]["massive"], 300);
         assert_eq!(loaded["loadScene"]["testMasses"], 10_000);
         assert_eq!(loaded["loadScene"]["publishedTestMasses"], 10_000);

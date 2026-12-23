@@ -113,6 +113,19 @@ en retard, et c'est le contrôle de débit (ENF-05) qui juge. La fenêtre mesur�
 `run_passes` ne joue pas les suivantes, l'étape rend `StepOutput.abort` et `run_campaign` s'arrête (code 1, `NON-OFFICIELLE.txt` écrit en mode officiel, étapes suivantes NON MESURÉ).
 Le geste attend `SCENE_JUMP_WAIT_MS` (4 s) après « Go » : le saut de date reconstruit le monde en 2,6 s (`tools/q3/gestures.py`). Tests : `tools/q3/tests/test_cran_gate.py` (fixtures : `tools/q3/tests/fixtures/campagne-4c-n1/`, réductions des vrais `frames.csv`).
 
+## Banc d'entrée d'E2.1 (CA-169)
+
+`python tools/e21/run_e21.py` (mêmes refus, options et codes de sortie que Q3) ; protocole : `measurements/e21-entree/PROTOCOLE.md`.
+`tools/e21/` réutilise le moteur de `tools/q3/` et des contrôles de `tools/q4c/`. Refus en plus : fichiers non suivis sous `crates/`,
+`data/`, `assets/`, `tools/`. `summary.md` porte aussi la fluidité de la date affichée par passe (`169-FLUIDITE`, hors D151) et le coût
+marginal par pas dans le monde (`us_per_step` du banc est celui du noyau seul).
+
+- `pandora --e21-scene reference|tight` (mode de mesure) : monde du produit plus les astres de la spec 005 § 5, au 1980-01-01.
+  `run.json` porte alors `e21Scene` : `scene`, `massive`, `testMasses`, `publishedMassive`, `publishedTestMasses`, `created`,
+  `journalEvents` (= `created` si aucun événement parasite). Sans l'option, `run.json` est inchangé.
+- Lignes du banc `e21_step_cost` : `E21COST-BLOCK scene= bodies= steps= span_years= steps_per_year= us_per_step=` et
+  `E21COST-WORLD scene= threads= massive= test_masses= rounds= years= s_per_year= years_per_s= min_s_per_year= max_s_per_year=`.
+
 ## Relevé agents automatique (lot 0a, CA-98)
 
 ```

@@ -10,6 +10,7 @@ pub mod bridge;
 pub mod cli;
 pub mod dispatch;
 pub mod driver;
+pub mod e21_scene;
 pub mod file_dialog;
 pub mod light_time;
 pub mod load_scene;
@@ -43,6 +44,8 @@ pub struct AppConfig {
     pub validation: bool,
     /// `--load-scene` : mode de mesure ENF-26 (300 corps massifs et 10^4 masses-tests, `load_scene.rs`). Faux : produit inchangé.
     pub load_scene: bool,
+    /// `--e21-scene` : banc d'entrée d'E2.1 (CA-169, `e21_scene.rs`). `None` : produit inchangé.
+    pub e21_scene: Option<e21_scene::E21Variant>,
 }
 
 /// Avec un `Driver`, `run` ne charge pas `data/`, ne crée ni `World` ni host (lot R0). Code de sortie : 0 si le run

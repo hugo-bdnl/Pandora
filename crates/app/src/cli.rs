@@ -10,6 +10,7 @@ use pandora_render::PresentModeRequest;
 use pandora_win_dialog::DialogKind;
 
 use crate::AppConfig;
+use crate::e21_scene::E21Variant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum PresentModeArg {
@@ -53,6 +54,10 @@ pub struct Cli {
     /// synthétiques (`load_scene.rs`), au 1980-01-01. Pas une fonction utilisateur ; sans elle, le produit est inchangé.
     #[arg(long)]
     pub load_scene: bool,
+    /// MODE DE MESURE (CA-169, banc d'entrée d'E2.1) : ajoute au monde du produit les astres de la scène de référence E2.1
+    /// (`reference`) ou de sa variante serrée (`tight`), au 1980-01-01 (`e21_scene.rs`). Pas une fonction utilisateur.
+    #[arg(long, value_enum, value_name = "SCENE", conflicts_with = "load_scene")]
+    pub e21_scene: Option<E21Variant>,
 }
 
 impl From<Cli> for AppConfig {
@@ -64,6 +69,7 @@ impl From<Cli> for AppConfig {
             force_no_adapter: cli.force_no_adapter,
             validation: cli.validation,
             load_scene: cli.load_scene,
+            e21_scene: cli.e21_scene,
         }
     }
 }
@@ -115,6 +121,7 @@ mod tests {
             !cfg.force_no_adapter
                 && !cfg.validation
                 && !cfg.load_scene
+                && cfg.e21_scene.is_none()
                 && cfg.root.is_none()
                 && cfg.metrics_dir.is_none()
         );
@@ -142,6 +149,26 @@ mod tests {
         assert_eq!(cfg.metrics_dir, Some(PathBuf::from("m")));
         assert_eq!(cfg.present_mode, PresentModeRequest::Mailbox);
         assert!(cfg.force_no_adapter && cfg.validation && cfg.load_scene);
+    }
+
+    #[test]
+    fn the_e21_scene_is_read_and_excludes_the_load_scene() {
+        let silent = |_: DialogKind, _: &str, _: &str| {};
+        for (text, variant) in [
+            ("reference", E21Variant::Reference),
+            ("tight", E21Variant::Tight),
+        ] {
+            let cfg = parse_args(["pandora", "--e21-scene", text], &silent).expect("valide");
+            assert_eq!(cfg.e21_scene, Some(variant));
+            assert!(!cfg.load_scene);
+        }
+        for args in [
+            vec!["pandora", "--e21-scene"],
+            vec!["pandora", "--e21-scene", "other"],
+            vec!["pandora", "--e21-scene", "tight", "--load-scene"],
+        ] {
+            assert_eq!(parse_args(args, &silent).map(|_| ()), Err(2));
+        }
     }
 
     #[test]

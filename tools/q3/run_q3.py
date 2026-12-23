@@ -68,7 +68,7 @@ def preflight(cfg: Config, git: dict, processes: list[str], idle_pct: float | No
               existing_steps: list[str], step_commits: frozenset[str] = frozenset(), invalid_marker: str = "",
               portable_users: tuple[str, ...] = PORTABLE_USERS, tracy_step: str = "ca80-tracy") -> tuple[list[str], list[str]]:
     """(refus, notes). En mode officiel, tout écart est un refus ; en répétition ou avec un contournement, une note.
-    `portable_users` et `tracy_step` : noms des étapes d'une autre campagne (lot 4c d'E1.2) ; défauts = ceux de Q3."""
+    `portable_users` et `tracy_step` : noms des étapes d'une autre campagne (lot 4c d'E1.2) ; défauts = ceux de Q3 ; `tracy_step` vide : campagne sans Tracy."""
     problems: list[str] = []
     if not cfg.portable_exe.is_file() and not cfg.selected("portable") and any(cfg.selected(s) for s in portable_users):
         problems.append(f"dossier portable absent : {cfg.portable_exe} (étape portable sautée : le construire avec make_portable.py)")
@@ -84,7 +84,7 @@ def preflight(cfg: Config, git: dict, processes: list[str], idle_pct: float | No
         problems.append("charge CPU illisible")
     elif idle_pct > cfg.idle_cpu_max_pct:
         problems.append(f"machine non au repos : CPU moyen {idle_pct:.1f} % > {cfg.idle_cpu_max_pct:g} % sur {envinfo.IDLE_SAMPLES} s")
-    if cfg.selected(tracy_step) and tracy_tool is None:
+    if tracy_step and cfg.selected(tracy_step) and tracy_tool is None:
         problems.append(f"tracy-capture introuvable dans le PATH (étape {tracy_step}) ; --skip {tracy_step} pour la sauter")
     if existing_steps:
         problems.append("étapes déjà présentes, jamais écrasées : " + ", ".join(existing_steps) + " (déplacer le dossier ou choisir --only)")
@@ -211,6 +211,7 @@ class Spec:
     campaign_dir: tuple[str, ...] = ("measurements", "q3")
     default_portable: Path = DEFAULT_PORTABLE
     doc: str | None = None
+    extra_refusals: Callable[[Config], list[str]] | None = None    # refus propres à une campagne (mode officiel) ; None : aucun
 
 
 def execute(step: str, cfg: Config, ctx: steps.Context, head: str, funcs: dict | None = None) -> steps.StepOutput:
@@ -265,6 +266,9 @@ def run_campaign(cfg: Config, stamp: str, started: datetime, spec: Spec | None =
     refusals, notes = preflight(cfg, git, envinfo.list_process_names(), idle, envinfo.find_tool("tracy-capture"),
                                  existing_steps(cfg, spec.order), step_commits(cfg.out), invalid_marker_text(cfg.out),
                                  spec.portable_users, spec.tracy_step)
+    extra = spec.extra_refusals(cfg) if spec.extra_refusals else []
+    refusals = refusals + extra if cfg.official else refusals
+    notes = notes if cfg.official else notes + [f"écart toléré hors mode officiel : {p}" for p in extra]
     if refusals:
         print("REFUS, aucune mesure lancée :", file=sys.stderr)
         for r in refusals:
