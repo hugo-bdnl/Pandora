@@ -154,6 +154,7 @@ fn reference_block(
         })
         .collect();
     let reference_build = RegionBuild {
+        flat_planets: Default::default(),
         t0_tdb_s: t_d,
         grid_epoch_tdb_s: t_d,
         bodies,

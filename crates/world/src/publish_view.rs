@@ -14,7 +14,7 @@
 //!
 //! Ce qui ne change qu'avec le magasin et l'index ([`ReadPlan`]) est calculé une fois : ordre de sortie (`ObjectId`
 //! croissant), `(rang, local)` de chaque objet, rôle (point ou corps dessiné), échantillon statique des corps (rayon,
-//! catégorie, indice de rendu). Le monde le garde (`World::read_plan`, invalidé là où le magasin, l'index ou les
+//! catégorie, indice de rendu, modèle d'orientation). Le monde le garde (`World::read_plan`, invalidé là où le magasin, l'index ou les
 //! objets créés changent) ; chaque vue en porte un `Arc`. Une image ne fait donc ni recherche d'index ni recherche de
 //! catégorie.
 
@@ -27,10 +27,12 @@ use pandora_model::{
     CategoryId, CategoryRegistry, DynamicsRole, ModelError, ModelId, ObjectId, ObjectStore, Region,
     SelectedState, StateVector, keys,
 };
+use pandora_sim::IauPole;
 use rayon::prelude::*;
 
 use crate::error::WorldError;
 use crate::frame_state::{FrameState, ObjectSample};
+use crate::orientation::{OrientationTable, orientation_at};
 use crate::region::{PositionReader, RegionPropagator, RegionReadView, invalid};
 use crate::snapshots::SnapshotStats;
 
@@ -117,6 +119,24 @@ struct Entry {
     /// `(rang de la région, indice local)` ; `None` : objet absent de l'index.
     located: Option<(usize, usize)>,
     class: Class,
+    /// Éléments de rotation du corps dessiné (lot 3g, D136), par son numéro Horizons. `None` : objet créé par un événement ou
+    /// sans élément : orientation `IDENTITY` (`orientation-corps.md` § 7). Partagé avec le monde (`Arc`).
+    pole: Option<Arc<IauPole>>,
+}
+
+/// L'échantillon d'un corps dessiné à `position` et à l'instant `t_tdb_s` : orientation par [`orientation_at`] (fonction
+/// pure de `t`, sans état ni allocation), l'identité sans éléments.
+fn body_sample(
+    sample: &ObjectSample,
+    pole: Option<&Arc<IauPole>>,
+    position: UniversePos,
+    t_tdb_s: f64,
+) -> ObjectSample {
+    ObjectSample {
+        position,
+        orientation: pole.map_or(DQuat::IDENTITY, |p| orientation_at(p, t_tdb_s)),
+        ..ObjectSample::clone(sample)
+    }
 }
 
 /// Plan de lecture : une entrée par objet du magasin, par `ObjectId` croissant (l'ordre de sortie).
@@ -170,10 +190,11 @@ fn position_placeholder() -> UniversePos {
 
 impl ReadPlan {
     /// Plan du magasin `store` : `index` (objet -> rang, local), `n_locals` par région, `creations` (objets créés par un
-    /// événement), `categories` pour le rôle et l'indice de rendu.
+    /// événement), `categories` pour le rôle et l'indice de rendu, `orientations` pour l'orientation des corps réels.
     pub(crate) fn build(
         store: &ObjectStore,
         categories: &CategoryRegistry,
+        orientations: &OrientationTable,
         index: &BTreeMap<ObjectId, (usize, usize)>,
         n_locals: Vec<usize>,
         creations: impl Fn(ObjectId) -> bool,
@@ -210,10 +231,20 @@ impl ReadPlan {
                         }
                     }
                 };
+                // Seul un corps dessiné du jeu de données a des éléments de rotation : jamais un objet créé (§ 7).
+                let pole = match &class {
+                    Class::Body(_) if !creations(object.id) => object
+                        .horizons_id
+                        .as_deref()
+                        .and_then(|h| orientations.get(h))
+                        .cloned(),
+                    _ => None,
+                };
                 Entry {
                     id: object.id,
                     located: index.get(&object.id).copied(),
                     class,
+                    pole,
                 }
             })
             .collect();
@@ -369,15 +400,12 @@ impl<R: RegionRead> Reading<'_, R> {
             regions[rank].universe_position(position_m).ok()
         };
         for &(k, rank, local) in &direct.bodies {
-            let (Some(position), Class::Body(sample)) =
-                (read(rank, local), &self.plan.entries[k].class)
-            else {
+            let entry = &self.plan.entries[k];
+            let (Some(position), Class::Body(sample)) = (read(rank, local), &entry.class) else {
                 return false;
             };
-            out.objects.push(ObjectSample {
-                position,
-                ..ObjectSample::clone(sample)
-            });
+            out.objects
+                .push(body_sample(sample, entry.pole.as_ref(), position, t_tdb_s));
         }
         let points = &direct.points;
         let slots = &mut out.test_mass_positions;
@@ -459,10 +487,10 @@ impl<R: RegionRead> Reading<'_, R> {
                         ..ObjectSample::clone(sample)
                     });
                 }
-                Class::Body(sample) => out.objects.push(ObjectSample {
-                    position,
-                    ..ObjectSample::clone(sample)
-                }),
+                Class::Body(sample) => {
+                    out.objects
+                        .push(body_sample(sample, entry.pole.as_ref(), position, t_tdb_s))
+                }
                 Class::UnknownCategory(category) => {
                     omitted.push((
                         entry.id,
@@ -631,5 +659,95 @@ impl PublishView {
             bytes += view.shared_bytes();
         }
         bytes
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pandora_data::subsystem_bodies::Pole;
+    use pandora_model::{
+        Category, EventId, MessageKey, Object, PropertySpec, Provenance, RegionId, RenderHint,
+    };
+
+    struct Massive;
+
+    impl Category for Massive {
+        fn id(&self) -> CategoryId {
+            CategoryId::new("massive-test")
+        }
+        fn label(&self) -> MessageKey {
+            MessageKey::from_static("massive-test")
+        }
+        fn properties(&self) -> &[PropertySpec] {
+            &[]
+        }
+        fn dynamics_role(&self) -> DynamicsRole {
+            DynamicsRole::Massive
+        }
+        fn render_hint(&self, _: &Object) -> RenderHint {
+            RenderHint::Sphere { texture: None }
+        }
+    }
+
+    fn object(id: u64, horizons_id: Option<&str>) -> Object {
+        Object {
+            id: ObjectId(id),
+            category: CategoryId::new("massive-test"),
+            name: "Earth".into(),
+            horizons_id: horizons_id.map(str::to_owned),
+            region: RegionId(0),
+            provenance: Provenance::Created { event: EventId(0) },
+            state_provenance: Provenance::Created { event: EventId(0) },
+            properties: Default::default(),
+        }
+    }
+
+    /// Lot 3g : seul un corps NON créé, dont le numéro Horizons a des éléments, reçoit un modèle d'orientation ; un objet créé
+    /// (même s'il portait le numéro de la Terre, par un fichier de scénario ou de partie) et un objet sans élément n'en ont pas.
+    #[test]
+    fn only_a_real_body_with_elements_gets_an_orientation_model() {
+        let categories = CategoryRegistry::new().register(Arc::new(Massive)).unwrap();
+        let store = ObjectStore::empty()
+            .with_objects(
+                vec![
+                    object(1, Some("399")),
+                    object(2, Some("399")),
+                    object(3, Some("1234")),
+                    object(4, None),
+                ],
+                &categories,
+            )
+            .unwrap();
+        let earth = Pole {
+            alpha0_deg_poly: [0.0; 3],
+            delta0_deg_poly: [90.0, 0.0, 0.0],
+            angles: Vec::new(),
+            alpha_sin_terms_deg: Vec::new(),
+            delta_cos_terms_deg: Vec::new(),
+            pm_deg_poly: Some([190.147, 360.985_623_5, 0.0]),
+            pm_sin_terms_deg: Vec::new(),
+            source: 1,
+            origin: "test".into(),
+        };
+        let table = OrientationTable::from_poles([("399", &earth)]).unwrap();
+        let index: BTreeMap<ObjectId, (usize, usize)> = (1..=4)
+            .map(|i| (ObjectId(i), (0, usize::try_from(i).unwrap() - 1)))
+            .collect();
+        let plan = ReadPlan::build(&store, &categories, &table, &index, vec![4], |id| {
+            id == ObjectId(2)
+        });
+        let has_pole: Vec<bool> = plan.entries.iter().map(|e| e.pole.is_some()).collect();
+        assert_eq!(has_pole, [true, false, false, false]);
+        // Sans table : personne.
+        let bare = ReadPlan::build(
+            &store,
+            &categories,
+            &OrientationTable::empty(),
+            &index,
+            vec![4],
+            |_| false,
+        );
+        assert!(bare.entries.iter().all(|e| e.pole.is_none()));
     }
 }

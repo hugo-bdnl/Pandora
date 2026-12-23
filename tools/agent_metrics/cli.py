@@ -3,6 +3,9 @@
     python tools/agent_metrics/cli.py update                                  tous les lots feat/e1.2-* -> measurements/agent-metrics-e1.2.csv
     python tools/agent_metrics/cli.py update --lot e1.2-cadrage --branch feat/e1.2-cadrage --from 1754160 --to eee6a06
                                                                                un lot nommé (plage de commits explicite)
+    python tools/agent_metrics/cli.py update --lots measurements/agent-metrics-e1.2-lots.json
+                                                                               plusieurs lots nommés, relevés ensemble (les
+                                                                               revues d'un lot s'arrêtent au début du suivant)
     --exclude-agent TYPE|ID / --include-agent TYPE|ID (répétables, mode explicite seulement) : voir tools/README.md.
     --branch est répétable : la première est la branche du lot, les suivantes sont des alias (branche renommée).
     options : --root . --projects-dir DIR --out measurements/agent-metrics-e1.2.csv --base main
@@ -15,6 +18,7 @@ lot (branche renommée ?) : la ligne de ce lot n'est pas écrite ; 2 usage inval
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from datetime import datetime, timezone
@@ -44,6 +48,8 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--base", default="main", help="branche de base pour la découverte automatique")
     u.add_argument("--pattern", default="feat/e1.2-*", help="branches locales prises pour des lots")
     u.add_argument("--lot")
+    u.add_argument("--lots", metavar="FICHIER",
+                   help="JSON : liste de {lot, branches, from, to}, relevés ensemble ; exclut --lot, --branch, --from et --to")
     u.add_argument("--branch", action="append", help="branche du lot, puis alias (répétable)")
     u.add_argument("--exclude-agent", action="append", default=[], metavar="TYPE|ID",
                    help="mode explicite seulement : écarte de CE lot un type d'agent ou un identifiant d'agent (>= 8 car.) ;\n"
@@ -67,8 +73,32 @@ def _check_out_inside(root: Path, out: Path) -> Path:
     return resolved
 
 
+def _lots_from_file(root: Path, path: Path) -> list[tuple[gitlots.LotSpec, tuple[str, ...]]]:
+    """Lots nommés d'un fichier JSON. Relevés en un seul appel : la fenêtre des revues de chacun s'arrête au lot suivant."""
+    data = json.loads((path if path.is_absolute() else root / path).read_text(encoding="utf-8"))
+    if not isinstance(data, list) or not data:
+        raise ValueError(f"{path} : liste non vide attendue")
+    lots = []
+    for i, e in enumerate(data):
+        if not isinstance(e, dict) or set(e) != {"lot", "branches", "from", "to"}:
+            raise ValueError(f"{path}, entrée {i} : clés lot, branches, from et to attendues")
+        branches = e["branches"]
+        if not isinstance(branches, list) or not branches or not all(
+                isinstance(v, str) and v for v in (e["lot"], e["from"], e["to"], *branches)):
+            raise ValueError(f"{path}, entrée {i} : chaînes non vides attendues, branches en liste")
+        spec = gitlots.explicit_lot(root, e["lot"], branches[0], e["from"], e["to"])
+        lots.append((spec, tuple(dict.fromkeys(branches))))
+    if len({spec.name for spec, _ in lots}) != len(lots):
+        raise ValueError(f"{path} : lot en double")
+    return lots
+
+
 def _lots(args, root: Path) -> list[tuple[gitlots.LotSpec, tuple[str, ...]]]:
     explicit = [args.lot, args.branch, args.first, args.last]
+    if args.lots:
+        if any(explicit):
+            raise ValueError("--lots exclut --lot, --branch, --from et --to")
+        return _lots_from_file(root, Path(args.lots))
     if any(explicit):
         if not all(explicit):
             raise ValueError("--lot, --branch, --from et --to vont ensemble")
@@ -101,7 +131,8 @@ def _check_agent_options(args) -> None:
                 raise ValueError(f"{opt} {v!r} : valeur hors [A-Za-z0-9_-]{{1,40}}")
 
 
-def _windows(root: Path, lots, pattern: str, exclude, include, out: Path, base: str = "main") -> list[metrics.LotWindow]:
+def _windows(root: Path, lots, pattern: str, exclude, include, out: Path, base: str = "main",
+             by_time: bool = False) -> list[metrics.LotWindow]:
     raw = []
     for spec, branches in lots:
         start, end = gitlots.window_of(root, spec)
@@ -113,6 +144,8 @@ def _windows(root: Path, lots, pattern: str, exclude, include, out: Path, base: 
         known = known.union(*(gitlots.lot_commits(root, sp) for sp in gitlots.auto_lots(root, base, pattern)[0]))
     except gitlots.GitError:
         pass
+    if by_time:  # --lots : fenêtres disjointes, une revue va au lot en cours à son lancement (son prompt cite souvent aussi la base)
+        own, known = dict.fromkeys(own, frozenset()), frozenset()
     result = []
     for spec, branches, start, end in raw:
         # revue lancée après le dernier commit : rattachée jusqu'au début du lot suivant de la même branche, sinon jusqu'à maintenant
@@ -129,7 +162,7 @@ def run_update(args) -> int:
     out = _check_out_inside(root, Path(args.out))
     _check_agent_options(args)
     windows = _windows(root, _lots(args, root), args.pattern, tuple(args.exclude_agent),
-                       tuple(args.include_agent), out, args.base)
+                       tuple(args.include_agent), out, args.base, by_time=bool(args.lots))
     if not windows:
         print("aucun lot à relever", file=sys.stderr)
         return 2

@@ -21,22 +21,25 @@ use pandora_navigation::CameraRig;
 use pandora_render::{Renderer, UiPaint};
 use pandora_sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2;
 use pandora_ui::{HostNoticeView, NoticeSeverity, Ui, UiView};
+use pandora_world::time::RANGE_MAX_TDB_S;
 use pandora_world::{
     FrameState, HostHandle, HostNotice, SnapshotPolicy, SolarBuild, World, WorldConfig, spawn,
 };
 use winit::event::WindowEvent;
 use winit::window::Window;
 
-use crate::bridge::{bridge, radius_scale};
+use crate::bridge::{ShapeTable, bridge, label_anchors, radius_scale};
 use crate::dispatch::{CameraAction, DispatchState, TimeContext, dispatch};
 use crate::driver::DriverContext;
 use crate::file_dialog::{self, DialogKind};
+use crate::light_time::ViewLight;
+use crate::load_scene;
 use crate::metrics::is_stale;
-use crate::nav_input::{InputAccumulator, from_winit};
+use crate::nav_input::{InputAccumulator, from_winit, ui_keeps};
 use crate::paths;
 use crate::product_camera::{
-    held_altitude_m, nav_targets, provisional_view, restored_rig, shown_camera_mode, start_view,
-    started_after, view_state_of, warn_invalid_once,
+    held_altitude_m, nav_targets_with, provisional_view, restored_rig, shown_camera_mode,
+    start_view, started_after, view_state_of, warn_invalid_once,
 };
 use crate::product_events::{EventsCache, tdb_of_text};
 use crate::product_file::{
@@ -45,7 +48,7 @@ use crate::product_file::{
     title_key,
 };
 use crate::product_ui::{SelectedCache, progress_after, utc_of};
-use crate::shell::{FrameSource, SourceFrame};
+use crate::shell::{FrameSource, LoadSceneCounts, SourceFrame};
 
 /// 2026-01-01 00:00:00 TDB en secondes depuis J2000 TDB : date de départ (époque de la scène `r1` du prototype).
 const DEFAULT_T0_TDB_S: f64 = 820_497_600.0;
@@ -87,6 +90,12 @@ pub struct HostFrame {
     pub stale: bool,
 }
 
+/// CA-138 : fin de la plage des éphémérides, lue sur la date PUBLIÉE de l'image (jamais sur l'instant voulu : un monde en
+/// retard ou figé après un `Fatal` publie en deçà de la borne). La pause de l'horloge est faite par l'hôte (`Worker::produce`).
+pub fn at_range_end(published_tdb_s: f64) -> bool {
+    published_tdb_s >= RANGE_MAX_TDB_S
+}
+
 /// Image vide : tampon de départ de `ProductSource::frame` (l'hôte l'échange à chaque `take_frame`).
 fn empty_frame() -> FrameState {
     FrameState {
@@ -114,6 +123,19 @@ pub fn read_host_frame(host: &HostHandle, frame: &mut FrameState) -> HostFrame {
     }
 }
 
+/// `read_host_frame`, puis la source des positions retardées de CETTE image (lot 2e d'E1.2) : la vue sur laquelle l'hôte l'a
+/// échantillonnée (`HostHandle::frame_view`), posée avant que la demande suivante ne la remplace. Séparée de `fetch_frame` pour
+/// être testée sans fenêtre, sur un hôte réel.
+pub fn read_host_frame_with_light(
+    host: &HostHandle,
+    frame: &mut FrameState,
+    light: &mut ViewLight,
+) -> HostFrame {
+    let read = read_host_frame(host, frame);
+    light.set_frame(host.frame_view(), frame);
+    read
+}
+
 /// Demande l'image de la suivante à l'instant présenté par l'hôte ; l'échantillonnage tourne pendant la synchronisation.
 pub fn request_next_frame(host: &HostHandle) {
     let _zone = step_zone("next.request_frame");
@@ -124,6 +146,17 @@ pub fn request_next_frame(host: &HostHandle) {
 pub struct ProductSource {
     host: Option<HostHandle>,
     data: Arc<DataSet>,
+    /// Masse de la planète seule des planètes à lunes (lot 3a d'E1.2), lue une fois dans les données.
+    planet_masses: pandora_ui::PlanetMasses,
+    /// Cartes partielles des lunes et de Pluton (lot 3e d'E1.2) : parts lues dans les masques des textures, une fois.
+    map_table: crate::unmapped::MapTable,
+    /// Libellés « non cartographié » affichés à l'image précédente (hystérésis).
+    unmapped: crate::unmapped::UnmappedTracker,
+    moon_names: pandora_ui::MoonNames,
+    /// Formes aplaties des corps (lot 2c d'E1.2), lues une fois dans les données.
+    shapes: ShapeTable,
+    /// Positions retardées de l'image courante pour les ombres (lot 2e d'E1.2) : vue et instant de l'image.
+    light: ViewLight,
     registries: Arc<Registries>,
     rig: CameraRig,
     /// Vrai une fois la vue de départ (Terre, D67) posée ; avant, la vue provisoire est gardée.
@@ -158,13 +191,17 @@ pub struct ProductSource {
     frame: FrameState,
     /// Instant présenté borné par l'hôte (« simulation en retard »), relevé à chaque image.
     clamped: bool,
+    /// Fin de la plage des éphémérides atteinte (CA-138) ; exclusif de `clamped`.
+    range_end: bool,
     /// Dernière fraction de recalcul (`HostNotice::Progress`), `None` hors recalcul.
     replay_fraction: Option<f64>,
     /// Dernier état de l'objet sélectionné (l'hôte rend `None` quand le fil physique tient le verrou).
     selected_cache: SelectedCache,
     last_frame: Option<Instant>,
     /// Jeu de masses-tests réellement chargé (ADR-0019 point 4), consigné dans `run.json`.
-    test_mass_set: TestMassSet,
+    test_mass_set: Option<TestMassSet>,
+    /// Scène de charge chargée (`--load-scene`) : décomptes du monde construit ; `None` hors de ce mode.
+    load_scene: Option<(usize, usize)>,
     /// Journal, statuts, limites et préréglages empruntés par `UiView` (lot U3).
     events: EventsCache,
 }
@@ -176,6 +213,7 @@ impl ProductSource {
         _renderer: &Renderer,
         root: PathBuf,
         exe_dir: &Path,
+        load_scene: bool,
     ) -> Result<Self, String> {
         let catalog = Catalog::new(Lang::En).map_err(|e| e.to_string())?;
         let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
@@ -188,17 +226,28 @@ impl ProductSource {
         let data = Arc::new(pandora_data::load(&data_root).map_err(|e| e.to_string())?);
         // ADR-0019 point 4 : jeu complet s'il existe, sinon l'échantillon AVEC avertissement, que l'on journalise et
         // affiche (bandeau) : le harnais refuse un `Sample` pour les mesures officielles (`run.json`, `testMassSet`).
-        let test_mass_index = pandora_data::testmasses::load_index(&data_root, &data.sources)
-            .map_err(|e| e.to_string())?;
+        // Mode de mesure `--load-scene` : ni jeu ni repli, les masses-tests sont celles de la scène de charge.
         let mut notices = Vec::new();
-        if let Some(fallback) = &test_mass_index.fallback {
-            log::warn!(
-                "masses-tests : jeu complet absent ({}), repli sur l'échantillon",
-                fallback.missing_path
-            );
-            notices.push(sample_fallback_notice(fallback));
-        }
-        let test_mass_set = test_mass_index.set;
+        let (test_masses, test_mass_set) = if load_scene {
+            (None, None)
+        } else {
+            let test_mass_index = pandora_data::testmasses::load_index(&data_root, &data.sources)
+                .map_err(|e| e.to_string())?;
+            if let Some(fallback) = &test_mass_index.fallback {
+                log::warn!(
+                    "masses-tests : jeu complet absent ({}), repli sur l'échantillon",
+                    fallback.missing_path
+                );
+                notices.push(sample_fallback_notice(fallback));
+            }
+            let set = test_mass_index.set;
+            (Some(Arc::new(test_mass_index)), Some(set))
+        };
+        let t0_tdb_s = if load_scene {
+            load_scene::T0_TDB_S
+        } else {
+            DEFAULT_T0_TDB_S
+        };
         let registries = Arc::new(pandora_content::builtin().map_err(|e| e.to_string())?);
         let threads = std::thread::available_parallelism().map_or(1, usize::from);
         let config = WorldConfig {
@@ -208,20 +257,37 @@ impl ProductSource {
         // Constructeur de production unique (lot P4b) : 14 corps massifs et masses-tests du jeu choisi ci-dessus, par le
         // même chemin que `World::jump_to`. Jeu illisible ou altéré : erreur de démarrage, jamais un monde sans
         // masse-test.
+        // `--load-scene` : le monde est construit sur la scène d'E1.1 (14 corps, planètes au barycentre de leur système), comme la scène
+        // du prototype ; l'interface et le rendu gardent le jeu de données complet.
+        let scene_ds = if load_scene {
+            Some(pandora_data::load_e11_scene(&data_root).map_err(|e| e.to_string())?)
+        } else {
+            None
+        };
+        let world_ds: &DataSet = scene_ds.as_ref().unwrap_or(&data);
         let build = SolarBuild {
             root: &data_root,
-            ds: &data,
-            test_masses: Some(Arc::new(test_mass_index)),
+            ds: world_ds,
+            test_masses,
             origin: solar_system_origin(),
             cfg: config,
         };
-        let world = World::new_solar(
-            Arc::clone(&registries),
-            &build,
-            DEFAULT_T0_TDB_S,
-            &mut |fraction| log::info!("construction du monde : {:.0} %", 100.0 * fraction),
-        )
+        let mut progress =
+            |fraction: f64| log::info!("construction du monde : {:.0} %", 100.0 * fraction);
+        let world = if load_scene {
+            let scene = load_scene::for_dataset(&data_root, world_ds, t0_tdb_s)?;
+            World::new_solar_with_extras(
+                Arc::clone(&registries),
+                &build,
+                t0_tdb_s,
+                &mut progress,
+                scene.extras,
+            )
+        } else {
+            World::new_solar(Arc::clone(&registries), &build, t0_tdb_s, &mut progress)
+        }
         .map_err(|e| format!("{e:?}"))?;
+        let load_scene_counts = load_scene.then(|| load_scene::count_in(&world));
         let host = spawn(world, data_root, Arc::clone(&data)).map_err(|e| format!("{e:?}"))?;
         // A-35 : avant toute commande, sinon un fichier citant une clé de message est refusé et `build_id` vaut
         // `unknown`.
@@ -239,8 +305,16 @@ impl ProductSource {
         // Crédits (EF-34) : `assets/LICENSES.md`, lu tel quel ; absent, le panneau est vide.
         let credits =
             std::fs::read_to_string(root.join("assets").join("LICENSES.md")).unwrap_or_default();
+        let map_table =
+            crate::unmapped::MapTable::load(&root.join("assets").join("textures"), &credits);
         Ok(Self {
+            map_table,
+            unmapped: crate::unmapped::UnmappedTracker::default(),
             host: Some(host),
+            shapes: ShapeTable::from_data(&data),
+            planet_masses: pandora_ui::planet_masses(&data),
+            moon_names: pandora_ui::moon_names(&data),
+            light: ViewLight::default(),
             data,
             registries,
             rig: CameraRig::new(initial),
@@ -261,13 +335,15 @@ impl ProductSource {
             camera_arrived: None,
             notices,
             credits,
-            t_present_tdb_s: DEFAULT_T0_TDB_S,
+            t_present_tdb_s: t0_tdb_s,
             frame: empty_frame(),
             clamped: false,
+            range_end: false,
             replay_fraction: None,
             selected_cache: SelectedCache::default(),
             last_frame: None,
             test_mass_set,
+            load_scene: load_scene_counts,
             events: EventsCache::default(),
         })
     }
@@ -435,11 +511,14 @@ impl ProductSource {
             published,
             stale,
             ..
-        } = read_host_frame(&host, &mut frame_state);
+        } = read_host_frame_with_light(&host, &mut frame_state, &mut self.light);
         // Date réellement publiée : si l'instant voulu n'est pas disponible (hôte en retard, retour arrière en cours),
         // l'image porte l'instant publié et c'est celui que l'on affiche, pas la date voulue.
         self.t_present_tdb_s = frame_state.t_tdb_s;
-        self.clamped = clamped;
+        // CA-138 : la fin de plage se lit sur l'image PUBLIÉE (l'hôte met l'horloge en pause lui-même, `Worker::produce`). Un
+        // instant voulu borné alors que l'image publiée n'a pas atteint la borne est un monde en retard.
+        self.range_end = at_range_end(frame_state.t_tdb_s);
+        self.clamped = clamped && !self.range_end;
         {
             let _zone = step_zone("next.collect_notices");
             self.collect_notices(&host);
@@ -464,7 +543,7 @@ impl ProductSource {
         let (input, accumulator) = self.input.take_frame(ctx.viewport_px);
         self.input = accumulator;
         let scale = radius_scale(self.state.scale_mode);
-        let (targets, invalid) = nav_targets(frame_state, scale);
+        let (targets, invalid) = nav_targets_with(frame_state, scale, &self.shapes);
         warn_invalid_once(&mut self.warned_invalid, &invalid);
         (self.started, self.rig) = start_view(self.started, frame_state, scale, &self.rig);
         self.rig.update(&input, &targets, &[], dt_s)
@@ -476,6 +555,8 @@ impl ProductSource {
         window: &Window,
         next_state: &DispatchState,
         shown_tdb_s: f64,
+        marker_anchors: &[pandora_ui::MarkerAnchor],
+        unmapped_anchors: &[pandora_ui::MarkerAnchor],
     ) -> Result<(UiPaint, Vec<pandora_ui::UiCommand>), String> {
         let host = self.host()?;
         let objects = host.objects();
@@ -504,7 +585,7 @@ impl ProductSource {
                 categories: &self.registries.categories,
                 t_tdb_s: self.t_present_tdb_s,
                 warp_s_per_s: clock.warp_s_per_s(),
-                paused: clock.is_paused(),
+                paused: clock.is_paused() || self.range_end,
                 scale_mode: next_state.scale_mode,
                 camera_mode: next_state.camera_mode,
                 selected: next_state.selected,
@@ -514,10 +595,13 @@ impl ProductSource {
                 credits_markdown: &self.credits,
                 earliest_tdb_s,
                 clamped: self.clamped,
+                range_end: self.range_end,
                 replay_fraction: self.replay_fraction,
                 selected_state_exact,
                 utc_of,
                 g_m3_per_kg_s2: GRAVITATIONAL_CONSTANT_M3_PER_KG_S2,
+                planet_masses: &self.planet_masses,
+                moon_names: &self.moon_names,
                 event_log: &self.events.log,
                 event_statuses: &self.events.statuses,
                 event_limits: &self.events.limits,
@@ -527,6 +611,9 @@ impl ProductSource {
                     .file_counters
                     .view_of(&self.file_flow, self.demo_available),
                 camera_arrived: self.camera_arrived,
+                marker_anchors,
+                map_coverages: self.map_table.coverages(),
+                unmapped_anchors,
             };
             commands = self.ui.frame(ui.ctx(), &view);
         });
@@ -608,9 +695,44 @@ impl FrameSource for ProductSource {
             selected: nav.picked.or(self.state.selected),
             ..self.state.clone()
         };
+        let bridged = {
+            let _zone = step_zone("next.bridge");
+            bridge(&frame_state, &self.shapes)
+        };
+        // Libellés (lot 3c) : les marqueurs que le rendu dessinera, vus par la caméra de cette image.
+        let marker_anchors = {
+            let _zone = step_zone("next.marker_anchors");
+            label_anchors(
+                &rig.view(),
+                ctx.viewport_px,
+                radius_scale(next_state.scale_mode),
+                &bridged.marker_sources,
+                &bridged.bodies,
+            )
+        };
+        // Libellés « non cartographié » (lot 3e) : seulement pour un corps à carte partielle assez grand à l'écran.
+        let unmapped_anchors = {
+            let _zone = step_zone("next.unmapped");
+            self.map_table.note_bodies(&bridged.bodies);
+            let camera = rig.view();
+            let view = crate::unmapped::ScreenView {
+                camera: &camera,
+                viewport_px: ctx.viewport_px,
+                scale: radius_scale(next_state.scale_mode),
+                sun: bridged.sun,
+            };
+            self.unmapped
+                .update(&view, &bridged.bodies, &self.map_table)
+        };
         let (paint, commands) = {
             let _zone = step_zone("next.run_ui");
-            self.run_ui(window, &next_state, shown_tdb_s)?
+            self.run_ui(
+                window,
+                &next_state,
+                shown_tdb_s,
+                &marker_anchors,
+                &unmapped_anchors,
+            )?
         };
         let (mut next_state, rig) = {
             let _zone = step_zone("next.apply_commands");
@@ -622,10 +744,6 @@ impl FrameSource for ProductSource {
         self.state = next_state;
         let mut view = self.rig.view();
         view.exposure_bias_ev = self.state.exposure_bias_ev;
-        let bridged = {
-            let _zone = step_zone("next.bridge");
-            bridge(&frame_state)
-        };
         // Pipeline d'une image : la suivante est demandée maintenant, l'échantillonnage tourne pendant la
         // synchronisation. `frame_state` revient intacte dans `self.frame` (même tampons).
         self.frame = frame_state;
@@ -649,12 +767,23 @@ impl FrameSource for ProductSource {
         })
     }
 
+    fn light_time(&self) -> Option<&dyn pandora_render::shadows::LightTimeSource> {
+        self.light.source()
+    }
+
     fn on_window_event(&mut self, window: &Window, event: &WindowEvent) {
         // Priorité à egui : l'événement qu'il consomme n'atteint pas la navigation (sauf les relâchements, que
         // l'accumulateur applique toujours).
         let response = self.egui_state.on_window_event(window, event);
         if let Some(raw) = from_winit(event) {
-            self.input = self.input.apply(raw, response.consumed);
+            // La molette traverse les libellés de marqueurs (lot 3c, m3) : le pointeur est sur un libellé, rien au-dessus.
+            let over_label = self
+                .egui_ctx
+                .pointer_latest_pos()
+                .is_some_and(|p| self.ui.pointer_over_marker_label(&self.egui_ctx, p));
+            self.input = self
+                .input
+                .apply(raw, ui_keeps(&raw, response.consumed, over_label));
         }
     }
 
@@ -670,7 +799,17 @@ impl FrameSource for ProductSource {
     }
 
     fn test_mass_set(&self) -> Option<TestMassSet> {
-        Some(self.test_mass_set)
+        self.test_mass_set
+    }
+
+    fn load_scene(&self) -> Option<LoadSceneCounts> {
+        self.load_scene
+            .map(|(massive, test_masses)| LoadSceneCounts {
+                massive,
+                test_masses,
+                published_massive: self.frame.objects.len(),
+                published_test_masses: self.frame.test_mass_positions.len(),
+            })
     }
 }
 

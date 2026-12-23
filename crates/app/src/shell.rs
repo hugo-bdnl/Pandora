@@ -27,7 +27,7 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
-use crate::bridge::{Bridged, bridge};
+use crate::bridge::{Bridged, ShapeTable, bridge};
 use crate::driver::{Driver, DriverContext};
 use crate::messages;
 use crate::metrics::{self, FrameRow};
@@ -132,6 +132,10 @@ pub struct SourceFrame {
 pub trait FrameSource {
     fn next(&mut self, ctx: &DriverContext, window: &Window) -> Result<SourceFrame, String>;
     fn on_window_event(&mut self, _window: &Window, _event: &WindowEvent) {}
+    /// Positions retardées de la frame pour les ombres (lot 2e d'E1.2) ; `None` : positions géométriques (mesures du lab).
+    fn light_time(&self) -> Option<&dyn pandora_render::shadows::LightTimeSource> {
+        None
+    }
     fn finish(&mut self, out_dir: Option<&Path>) -> Result<(), String>;
     /// Vrai quand l'utilisateur a demandé à quitter (commande `Quit`).
     fn quit_requested(&self) -> bool {
@@ -139,6 +143,10 @@ pub trait FrameSource {
     }
     /// Jeu de masses-tests réellement chargé (ADR-0019 point 4) ; `None` pour une source sans masses-tests (lab).
     fn test_mass_set(&self) -> Option<TestMassSet> {
+        None
+    }
+    /// Scène de charge chargée (`--load-scene`) : décomptes pour `run.json` ; `None` hors de ce mode.
+    fn load_scene(&self) -> Option<LoadSceneCounts> {
         None
     }
 }
@@ -153,7 +161,7 @@ impl FrameSource for DriverSource {
         let frame = self.driver.update(ctx)?;
         Ok(SourceFrame {
             camera: frame.camera,
-            bridged: bridge(&state),
+            bridged: bridge(&state, &ShapeTable::default()),
             extra_bodies: frame.extra_bodies,
             radius_scale: 1.0,
             selected: None,
@@ -254,6 +262,7 @@ pub fn run_with(
         warmup_s,
         duration_s,
         deadline,
+        load_scene: cfg.load_scene,
         running: None,
         outcome: None,
     };
@@ -335,6 +344,8 @@ struct App {
     warmup_s: f64,
     duration_s: f64,
     deadline: Option<Instant>,
+    /// `--load-scene` : le produit charge la scène de charge (ENF-26).
+    load_scene: bool,
     running: Option<Running>,
     /// `Some(Err(texte))` : échec à afficher ; `Some(Ok(()))` : fin normale.
     outcome: Option<Result<(), String>>,
@@ -349,6 +360,8 @@ struct Running {
     t_start: Option<Instant>,
     /// Capture demandée par une frame qui a été sautée (fenêtre masquée) : reportée à la frame suivante.
     pending_capture: Option<String>,
+    /// Maximum, sur la fenêtre mesurée (après la chauffe), des participants du plan d'ombres construit (`shadows.participants`).
+    shadow_participants_max: usize,
 }
 
 impl ApplicationHandler for App {
@@ -460,9 +473,14 @@ impl App {
             Some(driver) => Box::new(DriverSource { driver }),
             None => {
                 let root = self.root.clone().ok_or("racine des données absente")?;
-                let source =
-                    product::ProductSource::new(&window, &renderer, root.clone(), &self.exe_dir)
-                        .map_err(|e| messages::startup_failure(&e))?;
+                let source = product::ProductSource::new(
+                    &window,
+                    &renderer,
+                    root.clone(),
+                    &self.exe_dir,
+                    self.load_scene,
+                )
+                .map_err(|e| messages::startup_failure(&e))?;
                 // R3 : le ciel réel, téléversé une seule fois ; un catalogue absent ou corrompu est une erreur de démarrage.
                 phase_log::enter("sky");
                 sky::install(&mut renderer, &root).map_err(|e| messages::startup_failure(&e))?;
@@ -477,6 +495,7 @@ impl App {
             gpu_samples: HashMap::new(),
             t_start: None,
             pending_capture: None,
+            shadow_participants_max: 0,
         })
     }
 
@@ -496,7 +515,7 @@ impl App {
         let frame_index = running.renderer.frames_rendered();
         phase_log::frame(frame_index);
         let skipped_before = running.renderer.frames_skipped();
-        let sf = running.source.next(
+        let mut sf = running.source.next(
             &DriverContext {
                 frame_index,
                 wall_s,
@@ -522,6 +541,7 @@ impl App {
             markers: &markers,
             radius_scale: sf.radius_scale,
             t_tdb_s: sf.t_tdb_s,
+            light_time: running.source.light_time(),
         };
         let capture = sf
             .capture
@@ -532,7 +552,7 @@ impl App {
         }
         let timings = running
             .renderer
-            .render(&render_frame, sf.ui.as_ref())
+            .render(&render_frame, sf.ui.as_mut())
             .map_err(|e| e.to_string())?;
         if running.renderer.frames_skipped() != skipped_before {
             running.pending_capture = capture;
@@ -544,6 +564,11 @@ impl App {
         let cpu_frame_ms = frame_start.elapsed().as_secs_f64() * 1000.0;
         for sample in running.renderer.take_gpu_samples() {
             running.gpu_samples.insert(sample.frame, sample);
+        }
+        if wall_s >= self.warmup_s {
+            running.shadow_participants_max = running
+                .shadow_participants_max
+                .max(running.renderer.shadow_participants());
         }
         running.rows.push(FrameRow {
             frame: frame_index,
@@ -574,6 +599,7 @@ impl App {
             mut source,
             mut rows,
             mut gpu_samples,
+            shadow_participants_max,
             ..
         } = self.running.take().ok_or("fin de run sans fenêtre")?;
         phase_log::enter("finish.drain_gpu");
@@ -604,6 +630,8 @@ impl App {
         let skipped = renderer.frames_skipped();
         let resolution = renderer.size_px();
         let test_mass_set = source.test_mass_set();
+        let load_scene = source.load_scene();
+        let shadows_enabled = renderer.shadows_enabled();
 
         // Destruction explicite, des ressources dérivées vers le device.
         phase_log::enter("finish.drop_source");
@@ -632,6 +660,9 @@ impl App {
                 rows: &rows,
                 skipped,
                 test_mass_set,
+                load_scene,
+                shadows_enabled,
+                shadow_participants: shadow_participants_max,
             });
             metrics::write_outputs(&dir, &rows, &run_json)?;
         }
@@ -674,6 +705,22 @@ pub struct RunMeta<'a> {
     pub skipped: u64,
     /// Jeu de masses-tests chargé : exigé `Full` par le harnais pour ENF-01 / ENF-03.
     pub test_mass_set: Option<TestMassSet>,
+    /// Scène de charge (`--load-scene`) : corps chargés et publiés. `None` : produit normal, `run.json` inchangé.
+    pub load_scene: Option<LoadSceneCounts>,
+    /// Valeur réelle de `PostSettings::shadows_enabled` au moment de la mesure (`shadows.enabled`, CA-150, CA-152).
+    pub shadows_enabled: bool,
+    /// Maximum, sur la fenêtre mesurée, des participants du plan d'ombres réellement construit (0 : plan inactif).
+    pub shadow_participants: usize,
+}
+
+/// Décomptes de la scène de charge consignés dans `run.json` (`loadScene`) : `massive` et `test_masses` chargés dans le monde, les
+/// deux suivants lus dans la dernière image publiée (preuve que le monde publie bien tout).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoadSceneCounts {
+    pub massive: usize,
+    pub test_masses: usize,
+    pub published_massive: usize,
+    pub published_test_masses: usize,
 }
 
 /// Valeur de `testMassSet` dans `run.json` (`tools/README.md`) : `"Full"` ou `"Sample"`.
@@ -718,9 +765,18 @@ pub fn run_json(m: &RunMeta<'_>) -> serde_json::Value {
         "skippedFrames": m.skipped,
         "framesWithGpuTimes": m.rows.iter().filter(|r| r.gpu.is_some()).count(),
         "lastPhase": phase_log::last(),
+        "shadows": { "enabled": m.shadows_enabled, "participants": m.shadow_participants },
     });
     if let Some(set) = m.test_mass_set {
         json["testMassSet"] = serde_json::Value::from(test_mass_set_name(set));
+    }
+    if let Some(c) = m.load_scene {
+        json["loadScene"] = serde_json::json!({
+            "massive": c.massive,
+            "testMasses": c.test_masses,
+            "publishedMassive": c.published_massive,
+            "publishedTestMasses": c.published_test_masses,
+        });
     }
     if m.requested != m.obtained {
         json["presentFallbackReason"] = serde_json::Value::from(
@@ -786,6 +842,7 @@ mod tests {
             present_mode: PresentModeRequest::Fifo,
             force_no_adapter,
             validation: false,
+            load_scene: false,
         }
     }
 
@@ -922,10 +979,49 @@ mod tests {
             rows: &[],
             skipped: 0,
             test_mass_set: Some(TestMassSet::Full),
+            load_scene: None,
+            shadows_enabled: true,
+            shadow_participants: 25,
         };
         let same = run_json(&meta(PresentModeRequest::Immediate));
         assert_eq!(same["testMassSet"], "Full", "jeu chargé, ADR-0019 point 4");
         assert!(same.get("presentFallbackReason").is_none());
+        assert!(
+            same.get("loadScene").is_none(),
+            "sans --load-scene, run.json est inchangé"
+        );
+        let loaded = run_json(&RunMeta {
+            test_mass_set: None,
+            load_scene: Some(LoadSceneCounts {
+                massive: 300,
+                test_masses: 10_000,
+                published_massive: 300,
+                published_test_masses: 10_000,
+            }),
+            ..meta(PresentModeRequest::Immediate)
+        });
+        assert_eq!(loaded["loadScene"]["massive"], 300);
+        assert_eq!(loaded["loadScene"]["testMasses"], 10_000);
+        assert_eq!(loaded["loadScene"]["publishedTestMasses"], 10_000);
+        assert!(loaded.get("testMassSet").is_none());
+        assert_eq!(
+            same["shadows"]["enabled"], true,
+            "ombres actives : preuve CA-150"
+        );
+        assert_eq!(
+            same["shadows"]["participants"], 25,
+            "participants du plan d'ombres, lus sur le rendu"
+        );
+        let off = run_json(&RunMeta {
+            shadows_enabled: false,
+            shadow_participants: 0,
+            ..meta(PresentModeRequest::Immediate)
+        });
+        assert_eq!(
+            off["shadows"]["enabled"], false,
+            "valeur réelle, jamais un défaut"
+        );
+        assert_eq!(off["shadows"]["participants"], 0);
         assert_eq!(same["schema"], "pandora-run/2");
         assert_eq!(same["scenario"], "path");
         assert_eq!(same["displayRefreshHz"], 144.0);

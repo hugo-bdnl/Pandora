@@ -37,3 +37,8 @@
 - [E1.2 1f pass 5 Roche cut](project_e12_1f_pass5_roche_cut.md) — 2026-12-03 Roche on cut poly OK (6.9 us = 7 cm), R-2 b members, TOL-78(a) massive 3.49e-10
 - [E1.2 1f pass 4 cover](project_e12_1f_pass4_cover.md) — 2026-12-02 m-A residual routes (unscreened step, 1 ms floor), pre-fix +20.319 s reproduced, Earth 0.319 s = Δt0
 - [E1.2 2b review](project_e12_2b_review.md) — 2026-12-03 ring shadow NORTH (Horizons detic->centric), osculating ∝ f, TOL-70(b) f32 sun, exact a/c, centric lat
+- [E1.2 1h TOL-78 (a′)](project_e12_1h_tol78_prime.md) — 2026-12-09 tellurics ≤ 3 cm distance; floor = absolute epoch 1.5 v ulp(t_c), SURFACE OK, (a) giants kept
+- [E1.2 2d Triton GlobalFill](project_e12_2d_triton_globalfill.md) — 2026-12-09 fill = 30 deg graticule seams only (mask +-0.08/0.1 deg), no area fill, Bland facts
+- [Orientation D136](project_orientation_d136.md) — 2026-12-15 pck00011 full model, TOL-80, Earth W 0.0855 deg, Horizons same elements, Vesta Claudia 146 E
+- [E1.2 4b bench review](project_e12_4b_bench_review.md) — 2026-12-18/19 Sun TOL-06 = Saturn GM_B (Iapetus); optA = E1.1 to 0.27 m; 5 test verdicts
+- [E1.2 4d captures](project_e12_4d_captures.md) — 2026-12-22 T_aer 0.12 (Danjon 2.5-3), Tholen 1987 confirms 1988-01-07 (-1/+2 min), framing traps a/d/e

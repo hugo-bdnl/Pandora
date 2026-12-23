@@ -87,15 +87,43 @@ python tools/q3/run_q3.py            mesures officielles -> measurements/q3/offi
 
 Une seule commande enchaîne : compilations (`build`, `portable`), repos de 5 min, sonde du dossier portable, CA-81, CA-80 / 84 / 85 (scène
 de référence jouée par `tools/q3/drive.ps1`), CA-82, Tracy, `lab path`, CA-83, mesures d'U4 (CA-76, CA-72), puis `summary.md` (un verdict par
-CA). Elle réutilise `harness.apprun`, `harness.analysis`, `harness.campaign` ; `apprun.launch` a reçu `during=` (pilotage de la fenêtre
+CA). CA-83 (scène de charge, ENF-26) lance le produit avec le crochet `--load-scene` (`pandora.exe --load-scene --root <racine> --metrics <dossier>` ;
+300 corps massifs + 10^4 masses-tests, `run.json` porte `loadScene` ; mode de mesure, sans effet sans l'option). Elle réutilise `harness.apprun`, `harness.analysis`, `harness.campaign` ; `apprun.launch` a reçu `during=` (pilotage de la fenêtre
 après la première frame). Procédure complète, seuils, gestes manuels : `measurements/q3/PROTOCOLE.md`. Tests : `tools/q3/tests/`.
+
+## Campagne de performance d'E1.2 (lot 4c)
+
+```
+set PANDORA_MACHINE=<machine>        (obligatoire : refus sinon)
+python tools/q4c/run_q4c.py          mesures officielles -> measurements/4c/official/ ; --rehearsal : répétition non officielle ; --list : durées
+```
+
+`tools/q4c/` réutilise le moteur de Q3 (refus, repos, veille, pilotage de la souris, Tracy, analyse de `frames.csv`, synthèse ; `tools/q3/run_q3.py` accepte une `Spec`
+de campagne, défaut = Q3) et couvre CA-150 à CA-159, CA-127 et CA-96 sur la scène de référence E1.2 (26 corps, 12 lunes, ombres actives) : scène (CA-150, CA-151), démarrage
+(CA-153), mémoire (CA-154), `lab path` (CA-151, CA-152), captures plein écran Saturne et Jupiter (CA-152), scène de charge (CA-158), bancs de coût des ombres (CA-127, CA-155),
+publication de la vue (CA-96), latence (CA-159), débit à 5 ans/s (CA-157), coût des masses-tests (CA-156), suivis de `docs/SUIVIS.md` (lignes 10 et 20). Les bancs `cargo` (`render`,
+`world`, `app`) sont lus par `tools/q4c/parsers.py` (formats imprimés par les tests) ; une ligne de banc absente (CA-156, CA-157 à 5 ans/s, classe `Lune` de CA-159) donne un FAIL, une preuve de contenu absente (`shadows` de `run.json`, `scene.json`) un ALERT, jamais un PASS.
+Procédure, durée (≈ 1 h 40), couverture (points d'instrumentation I-1 à I-5 livrés), couverture, points d'instrumentation du produit : `measurements/4c/PROTOCOLE.md`. Tests : `tools/q4c/tests/`.
+
+**Validité des passes pilotées (Q3 et 4c).** Une passe jouée par `drive.ps1` (scène de référence, mémoire, Tracy, scène de charge) doit avoir le cran « 1 an/s » actif. `q3.product.cran_checks`
+émet, pour chaque CA que les passes servent (CA-80, CA-84, CA-82, CA-83 ; CA-150, CA-151, CA-154, CA-158 en 4c), un contrôle « cran 1 an/s actif sur chaque passe » : le changement de vitesse est lu dans
+`frames.csv` (`speed_step_index` : l'horloge affichée dépasse 10 s/s sur deux fenêtres de 0,5 s consécutives) ; s'il manque, ou si l'horloge de la fenêtre reste sous 10 s/s, le contrôle est FAIL
+avec `data.invalidates` et le verdict du CA est **INVALIDE** (avant FAIL, jamais PASS). Cran actif et débit < 1 an/s (scène de charge : 0,18 an/s) n'est PAS une passe invalide : le geste a réussi, le monde est
+en retard, et c'est le contrôle de débit (ENF-05) qui juge. La fenêtre mesurée commence 10 s (`Config.cran_warmup_s`) après le changement de vitesse. Si la première passe d'une étape a le cran non actif,
+`run_passes` ne joue pas les suivantes, l'étape rend `StepOutput.abort` et `run_campaign` s'arrête (code 1, `NON-OFFICIELLE.txt` écrit en mode officiel, étapes suivantes NON MESURÉ).
+Le geste attend `SCENE_JUMP_WAIT_MS` (4 s) après « Go » : le saut de date reconstruit le monde en 2,6 s (`tools/q3/gestures.py`). Tests : `tools/q3/tests/test_cran_gate.py` (fixtures : `tools/q3/tests/fixtures/campagne-4c-n1/`, réductions des vrais `frames.csv`).
 
 ## Relevé agents automatique (lot 0a, CA-98)
 
 ```
 python tools/agent_metrics/cli.py update                                # tous les lots feat/e1.2-* -> measurements/agent-metrics-e1.2.csv
 python tools/agent_metrics/cli.py update --lot e1.2-cadrage --branch feat/e1.2-cadrage --from 1754160 --to eee6a06   # un lot nommé
+python tools/agent_metrics/cli.py update --lots measurements/agent-metrics-e1.2-lots.json   # relevé complet d'E1.2 (CA-98)
 ```
+
+`--lots` : liste JSON de `{lot, branches, from, to}`, relevée en un seul appel. Les fenêtres de temps d'une même branche ne doivent pas
+se recouvrir ; une revue est comptée dans le lot en cours à son lancement, une seule fois. Des lots menés en parallèle dans la même session
+(0a, 2a et 0d d'E1.2) sont donc séparés par date, pas par sujet.
 
 Options : `--root`, `--projects-dir` (défaut : `~/.claude/projects/<chemin du dépôt>`), `--out` (dans le dépôt, sinon refus),
 `--base main`, `--pattern 'feat/e1.2-*'`, `--dry-run`, `--branch` (répétable, alias), `--exclude-agent` / `--include-agent` (mode `--lot` seulement). Racine du dépôt par `git rev-parse --show-toplevel` ; `--out` : `.csv` dans le dépôt, hors `.git`. Codes : 0 ; 1 ligne non écrite (voir ci-dessous) ; 2 erreur. Lots empilés : les commits d'un lot sont ceux de `base..branche` que les branches de lot ancêtres ne contiennent pas (ordre d'ascendance, pas de dates). Idempotent : une ligne existante du même lot est remplacée sur place, les autres sont
@@ -169,3 +197,10 @@ des niveaux. `runs_tests_echec` est le repli (tests en échec) quand aucune revu
 
 `q2`/`q4` (`q3` : voir ci-dessus), `agents` (remplacé par `agent_metrics`, ci-dessous), `indices`, `loc`, `staticchecks`, `simcli`, `physics_checks`, `procgen_oracle`, `png`, centroïdes
 (`jitter`, `zfight`, `stars`) et `tolerances.py` (valeurs TOL-xx du prototype, périmées) : à porter au lot qui en a besoin.
+
+## Banc des événements D103 (lot 4b d'E1.2, CA-104)
+
+`tools/event_bench/` (Python 3.12, bibliothèque standard) : détection d'éclipses Terre-Lune et de transits d'ombre galiléens, un seul module (`detect.py`, `geometry.py`) appliqué à la trajectoire Horizons
+(`fetch.py`) et à celle de Pandora (`crates/world/tests/e12_4b_bench.rs`, `ca104_dump_trajectories`), puis comparaison et contrôle NASA (`compare.py`). `cells_report.py` met en tableaux les lignes `B4B,...` des
+cellules de CA-102 / CA-103. Usage, sources et commandes : `measurements/q4-e1.2/README.md`. Tests : `python -m unittest discover -s tools -t tools` (dossier `tools/event_bench/tests/`, dont des
+contrôles négatifs sur les trajectoires archivées).

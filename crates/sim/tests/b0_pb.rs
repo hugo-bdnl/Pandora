@@ -54,6 +54,7 @@ fn system(j2: f64) -> PbSystem {
         barycentre: 1,
         r_pb_m: 0.5 * AU,
         member_gm_m3_per_s2: vec![MU_PLANET, MU_MOON],
+        residual_gm_m3_per_s2: 0.0,
         mu_planet_alone_m3_per_s2: MU_PLANET,
         r_ref_m: 71_492_000.0,
         j2,

@@ -12,6 +12,7 @@ use pandora_navigation::{
 use pandora_scenario::ViewState;
 use pandora_world::{FrameState, ObjectSample};
 
+use crate::bridge::ShapeTable;
 use crate::dispatch::CameraAction;
 
 /// Distance de la vue provisoire à l'origine (m), regard vers l'origine : gardée jusqu'à la première image qui
@@ -57,6 +58,19 @@ const INITIAL_EARTH_ANGLE_RAD: f64 = DEFAULT_FOV_Y_RAD / 6.0;
 /// son centre, `displayed_radius_m`). `min_altitude_m` (D39) reste calculé sur le rayon réel. Seule la première étoile,
 /// dans l'ordre de `bridge.rs`, est source de lumière : le suivi (D66) et l'éclairage partent de la même étoile.
 pub fn nav_targets(state: &FrameState, radius_scale: f64) -> (Vec<NavTarget>, Vec<ObjectId>) {
+    nav_targets_with(state, radius_scale, &ShapeTable::default())
+}
+
+/// Comme `nav_targets`, avec la forme aplatie des corps (lot 3c d'E1.2, § 4.2, `TOL-78` (b)). Un corps aplati porte son
+/// ellipsoïde AFFICHÉ (demi-axes de la table de formes, échelle d'affichage comprise ; pôle du rendu `orientation * Y`) : la
+/// caméra mesure son altitude depuis cet ellipsoïde, et l'altitude minimale est 0,1 rayon ÉQUATORIAL réel (la Terre : 400 km,
+/// D39), au pôle comme à l'équateur. Le rayon de la cible reste le rayon affiché du rendu (`radius_m × radius_scale`) :
+/// la sélection et l'occultation voient les mêmes disques que lui (les ellipses : `pick`).
+pub fn nav_targets_with(
+    state: &FrameState,
+    radius_scale: f64,
+    shapes: &ShapeTable,
+) -> (Vec<NavTarget>, Vec<ObjectId>) {
     let (valid, invalid): (Vec<&ObjectSample>, Vec<&ObjectSample>) = state
         .objects
         .iter()
@@ -68,12 +82,24 @@ pub fn nav_targets(state: &FrameState, radius_scale: f64) -> (Vec<NavTarget>, Ve
         .map(|o| o.id);
     let targets = valid
         .into_iter()
-        .map(|o| NavTarget {
-            id: o.id,
-            position: o.position,
-            radius_m: o.radius_m * radius_scale,
-            min_altitude_m: min_altitude_m(o.horizons_id.as_deref(), o.radius_m),
-            is_light_source: Some(o.id) == first_star,
+        .map(|o| {
+            let real = shapes.shape_of(o.id, o.radius_m);
+            let drawn = real.map(|s| s.scaled(radius_scale));
+            NavTarget {
+                id: o.id,
+                position: o.position,
+                radius_m: o.radius_m * radius_scale,
+                min_altitude_m: min_altitude_m(
+                    o.horizons_id.as_deref(),
+                    real.map_or(o.radius_m, |s| s.equatorial_m),
+                ),
+                is_light_source: Some(o.id) == first_star,
+                shape: drawn.map(|s| pandora_navigation::Oblate {
+                    equatorial_m: s.equatorial_m,
+                    polar_m: s.polar_m(),
+                    pole: o.orientation * DVec3::Y,
+                }),
+            }
         })
         .collect();
     (targets, invalid.into_iter().map(|o| o.id).collect())

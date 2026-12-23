@@ -183,6 +183,7 @@ fn evaluate(h: &mut Harness, def: &AtmosphereDef, case: &Case, albedo: f64) -> (
         radius_m: earth_r,
         orientation: DQuat::IDENTITY,
         material: MaterialKey("earth".to_owned()),
+        shape: None,
     };
     let cam = CameraView::looking_along(
         pos(case.camera_km * 1000.0),
@@ -200,6 +201,7 @@ fn evaluate(h: &mut Harness, def: &AtmosphereDef, case: &Case, albedo: f64) -> (
         markers: &[],
         radius_scale: 1.0,
         t_tdb_s: 0.0,
+        light_time: None,
     };
     let image = h.render(&frame);
     let sun_e = ph::sun_illuminance_lux(sun_distance) * ph::HDR_PRE_EXPOSURE;

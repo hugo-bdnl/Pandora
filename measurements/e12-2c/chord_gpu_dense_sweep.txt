@@ -1,0 +1,2 @@
+chemin des cordes, balayage dense : pire écart GPU / CPU 2.37e-6 (F CPU 0.7689, d 4.0670e8)
+        PASS [   2.170s] (1/1) pandora-render shadows::ellipsoid_gpu_tests::tol_70_b_dense_sweep_of_the_chord_path_moon_in_the_penumbra_of_the_earth

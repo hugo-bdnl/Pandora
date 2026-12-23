@@ -148,6 +148,7 @@ impl World {
     /// Contexte de reconstruction d'un propagateur depuis un snapshot : ce qui vient de l'hôte (fils, catégories).
     fn rebuild_context(&self) -> RebuildContext {
         RebuildContext {
+            flat_planets: Arc::clone(&self.flat_planets),
             shards: self.cfg.threads,
             test_mass_categories: self
                 .categories

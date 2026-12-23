@@ -75,6 +75,10 @@ pub struct PbSystem {
     pub r_pb_m: f64,
     /// GM des membres, planète effective en tête.
     pub member_gm_m3_per_s2: Vec<f64>,
+    /// Résidu `δ_B = GM_B^glob - μ_S`, m^3/s^2 (lunes-et-aplatissement.md § 4.2, lot 4b ; peut être négatif) : le global donne au
+    /// barycentre le GM système de DE440 `GM_B^glob`, `a_B` l'utilise, et `a_membres` inclut un point de GM `δ_B` en `r_B`, de sorte
+    /// que `a_membres + a_Z - a_B` ne dépend pas de `δ_B` et que le raccord reste continu. 0 : sans résidu, bit à bit comme avant.
+    pub residual_gm_m3_per_s2: f64,
     /// GM de la planète seule (zonal).
     pub mu_planet_alone_m3_per_s2: f64,
     pub r_ref_m: f64,
@@ -500,6 +504,21 @@ pub(super) struct Weights {
     pub skip: u64,
 }
 
+/// Vrai si `|x - center|^2 < reach^2` (le test complet : `d2 = dx^2 + dy^2 + dz^2`, arrondi à chaque opération), décidé par un seul axe
+/// quand c'est possible (D102). `|dx| >= reach` entraîne `d2 >= reach * reach` (`fl(dx * dx) >= fl(reach * reach)` par monotonie de
+/// l'arrondi, et ajouter des termes positifs ne diminue pas la somme arrondie) : le test complet est faux, sans `dy`, `dz` ni la
+/// somme. Pour un `dy` ou un `dz` NaN le test complet est faux aussi (comparaison avec un NaN) : même issue dans tous les cas. Un
+/// `dx` NaN ne rejette rien (comparaison fausse) et suit le test complet.
+#[inline]
+fn within_reach(x: [f64; 3], center: &[f64], reach: f64) -> bool {
+    let dx = x[0] - center[0];
+    if dx.abs() >= reach {
+        return false;
+    }
+    let (dy, dz) = (x[1] - center[1], x[2] - center[2]);
+    dx * dx + dy * dy + dz * dz < reach * reach
+}
+
 /// Poids des systèmes au nœud `n`. `None` quand aucun système n'a de poids : la force est alors celle d'E1.1, bit à bit.
 pub(super) fn weights(
     ctx: &StepContext,
@@ -514,18 +533,12 @@ pub(super) fn weights(
     let mut near = false;
     for sys in &pb.systems {
         let at = base + sys.barycentre * 3;
-        let (dx, dy, dz) = (
-            x[0] - table.pos[at],
-            x[1] - table.pos[at + 1],
-            x[2] - table.pos[at + 2],
-        );
-        let d2 = dx * dx + dy * dy + dz * dz;
         let reach = if pb.quadrupole_far {
             sys.r_out_m().max(BLEND_RATIO * sys.r_far_m)
         } else {
             sys.r_out_m()
         };
-        if d2 < reach * reach {
+        if within_reach(x, &table.pos[at..at + 3], reach) {
             near = true;
             break;
         }
@@ -630,6 +643,17 @@ pub(super) fn force_with_members(
                 ay += f * dy;
                 az += f * dz;
             }
+            if sys.residual_gm_m3_per_s2 != 0.0 {
+                // `δ_B` : point de GM `δ_B` en `r_B`, après les membres (§ 4.2 règle 4).
+                let at_b = (n * bodies + sys.barycentre) * 3;
+                let p = &table.pos[at_b..at_b + 3];
+                let (dx, dy, dz) = (p[0] - x[0], p[1] - x[1], p[2] - x[2]);
+                let r2 = dx * dx + dy * dy + dz * dz;
+                let f = sys.residual_gm_m3_per_s2 / (r2 * r2.sqrt());
+                ax += f * dx;
+                ay += f * dy;
+                az += f * dz;
+            }
             let at = (n * total + offset) * 3;
             let planet = &table.members[at..at + 3];
             let z = zonal_acceleration(
@@ -668,6 +692,13 @@ pub(super) fn force_with_members(
                     mem[0] += f * dx;
                     mem[1] += f * dy;
                     mem[2] += f * dz;
+                }
+                if sys.residual_gm_m3_per_s2 != 0.0 {
+                    // `δ_B` en `r_B` (= `-r`), comme au bloc de `w = 1` ; `a_B` porte `GM_B^glob = μ_S + δ_B`.
+                    let f = sys.residual_gm_m3_per_s2 / (r2 * r2.sqrt());
+                    mem[0] -= f * r[0];
+                    mem[1] -= f * r[1];
+                    mem[2] -= f * r[2];
                 }
                 let at = (n * total + offset) * 3;
                 let planet = &table.members[at..at + 3];
@@ -715,11 +746,57 @@ mod tests {
     use super::*;
     use crate::subsystem::PoleModel;
 
+    /// Le rejet d'un seul axe de `within_reach` rend l'issue du test complet `d2 < reach * reach` : points loin, à un ulp du bord sur
+    /// chaque axe, dedans, avec NaN et infinis sur chaque coordonnée.
+    #[test]
+    fn the_single_axis_rejection_gives_the_outcome_of_the_full_test() {
+        let center = [1.0e9, -2.0e9, 3.0e8];
+        let reach = 2.5e8;
+        let full = |x: [f64; 3]| {
+            let (dx, dy, dz) = (x[0] - center[0], x[1] - center[1], x[2] - center[2]);
+            dx * dx + dy * dy + dz * dz < reach * reach
+        };
+        let mut state = 0x1234_5678_9ABC_DEF1_u64;
+        let mut next = || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 11) as f64 / (1_u64 << 53) as f64 - 0.5
+        };
+        let mut inside = 0;
+        for k in 0..60_000 {
+            let scale = reach * crate::det_math::pow(10.0, 1.5 * next());
+            let mut x = [
+                center[0] + scale * next(),
+                center[1] + scale * next(),
+                center[2] + scale * next(),
+            ];
+            match k % 9 {
+                0 => x[0] = center[0] + reach,
+                1 => x[0] = center[0] - reach.next_down(),
+                2 => x[1] = center[1] + reach.next_up(),
+                3 => x[2] = f64::NAN,
+                4 => x[0] = f64::NAN,
+                5 => x[1] = f64::INFINITY,
+                6 => x[0] = f64::NEG_INFINITY,
+                _ => {}
+            }
+            assert_eq!(
+                within_reach(x, &center, reach),
+                full(x),
+                "cas {k}, x = {x:?}"
+            );
+            inside += usize::from(full(x));
+        }
+        assert!(inside > 1_000, "points dedans : {inside}");
+    }
+
     fn system(orbits: Vec<MemberOrbit>) -> PbSystem {
         PbSystem {
             barycentre: 0,
             r_pb_m: 2.0e11,
             member_gm_m3_per_s2: vec![1.26e17, 5.96e12, 3.2e12],
+            residual_gm_m3_per_s2: 0.0,
             mu_planet_alone_m3_per_s2: 1.26e17,
             r_ref_m: 7.1e7,
             j2: 0.0,
@@ -770,6 +847,7 @@ mod tests {
             pb: Some(&pb),
             zonal: None,
             shapes: &[],
+            residual_points: &[],
             grid_origin_tdb_s: 0.0,
             dt_max_s: crate::constants::TEST_MASS_DT_MAX_S,
             level_max: 31,
@@ -826,6 +904,111 @@ mod tests {
         assert_eq!(
             bound.inner_step_cap_s(5.0e10),
             only_io.inner_step_cap_s(5.0e10)
+        );
+    }
+
+    /// Force d'une masse-test en `x` pour un système `[planète, lune]` autour du barycentre B (origine, indice massif 0) de GM
+    /// global `gm_b`, résidu `residual` : `force_with_members` au nœud 0, poids `w` imposé (hors du calcul de position).
+    fn force_at(x: [f64; 3], gm_b: f64, residual: f64, w: f64) -> [f64; 3] {
+        use crate::step_polynomial::StepPolynomial;
+        let mut poly = StepPolynomial::zeroed(3);
+        poly.dt_s = 1.0e8;
+        poly.t1_tdb_s = 1.0e8;
+        let mut ring = PolynomialRing::new(1);
+        ring.push(&poly, vec![[0.0; 3]]).unwrap();
+        let sys = PbSystem {
+            member_gm_m3_per_s2: vec![1.26e17, 5.96e12],
+            residual_gm_m3_per_s2: residual,
+            ..system(Vec::new())
+        };
+        let pb = PbConfig {
+            systems: vec![sys],
+            ..PbConfig::default()
+        };
+        let gm = [gm_b];
+        let ctx = StepContext {
+            ring: &ring,
+            gm_m3_per_s2: &gm,
+            radius_m: &[7.1e7],
+            primary: None,
+            solar_1pn: false,
+            pb: Some(&pb),
+            zonal: None,
+            shapes: &[],
+            residual_points: &[],
+            grid_origin_tdb_s: 0.0,
+            dt_max_s: crate::constants::TEST_MASS_DT_MAX_S,
+            level_max: 31,
+            limiter_eta: 0.1,
+            prs_factor: 1.0,
+            safety_factor: 0.5,
+            corrector_threshold: 1.0e-6,
+            corrector_max_iterations: 10,
+            shared_level_max: 6,
+            epoch: 0,
+            work: None,
+        };
+        let mut members = vec![0.0; 8 * 3 * 2];
+        members[..6].copy_from_slice(&[-1.0e5, 2.0e4, 0.0, 4.2e8, 0.0, 1.0e6]);
+        let table = NodeTable {
+            pos: vec![0.0; 8 * 3],
+            primary_vel: [[0.0; 3]; 8],
+            members,
+            poles: [PoleModel::JUPITER.to_iau_pole().direction_at(0.0); MAX_PB_SYSTEMS],
+            quad: [[0.0; 7]; MAX_PB_SYSTEMS],
+            zonal_poles: [[0.0; 3]; crate::forces_zonal::MAX_ZONAL_BODIES],
+        };
+        let mut wts = Weights {
+            w: [0.0; MAX_PB_SYSTEMS],
+            w_far: [0.0; MAX_PB_SYSTEMS],
+            skip: 0,
+        };
+        wts.w[0] = w;
+        if w >= 1.0 {
+            wts.skip = 1;
+        }
+        force_with_members(&ctx, &table, 0, x, [0.0; 3], &wts)
+    }
+
+    fn point_pull(gm: f64, x: [f64; 3]) -> [f64; 3] {
+        let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
+        let k = -gm / (r2 * r2.sqrt());
+        [k * x[0], k * x[1], k * x[2]]
+    }
+
+    /// Lot 4b (§ 4.2 règle 4) : à `w = 1`, `a_membres` contient un point de GM `δ_B` en `r_B` ; dans la couronne, le global porte
+    /// `GM_B^glob = μ_S + δ_B` et `a_membres + a_Z - a_B` ne dépend pas de `δ_B` : la force totale ne change que de l'attraction
+    /// directe de `δ_B` en `r_B`, quel que soit le poids (raccord continu).
+    #[test]
+    fn the_residual_point_is_in_the_members_sum_and_the_handover_stays_continuous() {
+        let mu_s = 1.26e17 + 5.96e12;
+        let delta = 3.0e12;
+        let x = [4.0e10, -2.0e10, 5.0e9];
+        for w in [1.0, 0.75, 0.3] {
+            let with = force_at(x, mu_s + delta, delta, w);
+            let without = force_at(x, mu_s, 0.0, w);
+            let want = point_pull(delta, x);
+            for c in 0..3 {
+                let got = with[c] - without[c];
+                assert!(
+                    (got - want[c]).abs() <= 1.0e-8 * want[c].abs(),
+                    "w = {w}, composante {c} : {got:e} contre {:e}",
+                    want[c]
+                );
+            }
+        }
+    }
+
+    /// Un résidu négatif (Uranus, Neptune) se comporte de même : le point de GM `δ_B < 0` repousse.
+    #[test]
+    fn a_negative_residual_acts_the_same_way() {
+        let mu_s = 1.26e17 + 5.96e12;
+        let delta = -4.0e12;
+        let x = [4.0e10, -2.0e10, 5.0e9];
+        let diff = force_at(x, mu_s + delta, delta, 1.0)[0] - force_at(x, mu_s, 0.0, 1.0)[0];
+        assert!(
+            (diff / point_pull(delta, x)[0] - 1.0).abs() < 1.0e-8,
+            "{diff:e}"
         );
     }
 

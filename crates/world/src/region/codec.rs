@@ -12,7 +12,10 @@ use crate::error::WorldError;
 /// Les (nom, version) de codec que `decode_snapshot` connaît : `scenario::save::check_known_codecs`.
 pub(crate) const KNOWN_CODECS: &[(&str, u32)] = &[
     (nbody::CODEC, nbody::CODEC_VERSION),
+    // Connue pour être refusée avec un message clair (lot 4b), voir `decode_snapshot`.
+    (nbody::CODEC, nbody::VERSION_BEFORE_4B),
     (analytic::CODEC, analytic::CODEC_VERSION),
+    (analytic::CODEC, analytic::VERSION_BEFORE_4B),
     (frozen::CODEC, frozen::CODEC_VERSION),
 ];
 
@@ -30,6 +33,10 @@ pub(crate) fn decode_snapshot(
     let mut r = ByteReader::new(bytes);
     let snapshot = if (codec, version) == (nbody::CODEC, nbody::CODEC_VERSION) {
         nbody::decode_snapshot(&mut r, budget)
+    } else if (codec, version) == (nbody::CODEC, nbody::VERSION_BEFORE_4B)
+        || (codec, version) == (analytic::CODEC, analytic::VERSION_BEFORE_4B)
+    {
+        return Err(WorldError::Save(SaveError::PreBarycentreGm));
     } else if (codec, version) == (analytic::CODEC, analytic::CODEC_VERSION) {
         analytic::decode_snapshot(&mut r)
     } else if (codec, version) == (frozen::CODEC, frozen::CODEC_VERSION) {

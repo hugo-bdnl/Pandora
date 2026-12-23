@@ -172,6 +172,7 @@ fn ca63_twenty_brightest_within_one_pixel_from_earth() {
                 markers: &[],
                 radius_scale: 1.0,
                 t_tdb_s: T0_TDB_S,
+                light_time: None,
             };
             let image = h.render(&frame);
             let got = centroid(&image, expected)

@@ -30,6 +30,7 @@ fn every_error_has_a_save_key_and_its_arguments() {
             vec!["version"],
         ),
         (SaveError::PreMoons(1), "save-pre-moons", vec!["version"]),
+        (SaveError::PreBarycentreGm, "save-pre-barycentre-gm", vec![]),
         (SaveError::Syntax("x".into()), "save-syntax", vec!["detail"]),
         (
             SaveError::Invalid("x".into()),

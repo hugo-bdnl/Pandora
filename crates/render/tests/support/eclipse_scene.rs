@@ -62,6 +62,7 @@ impl Scene {
             radius_m: r,
             orientation: q,
             material: MaterialKey(m.to_owned()),
+            shape: None,
         };
         [
             make(1, self.sun, SUN_RADIUS_M, DQuat::IDENTITY, "sun"),
@@ -91,6 +92,7 @@ impl Scene {
             markers: &[],
             radius_scale: 1.0,
             t_tdb_s: self.t_tdb_s,
+            light_time: None,
         }
     }
 

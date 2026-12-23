@@ -26,7 +26,8 @@ class Config:
     rehearsal: bool
     machine: str                        # PANDORA_MACHINE
     timing: gestures.SceneTiming
-    warmup_s: float                     # chauffe retirée des statistiques du produit
+    warmup_s: float                     # chauffe retirée des statistiques du produit (depuis la première image)
+    cran_warmup_s: float                # chauffe retirée APRÈS le changement de vitesse du cran 1 an/s (observé dans frames.csv, product.speed_step_index)
     min_window_s: float
     scene_passes: int                   # passes CA-80 / 84 / 85 (spec 003 § 8 : 3)
     memory_passes: int                  # passes CA-82 avec échantillonnage (séparées des passes de fluidité)
@@ -69,7 +70,7 @@ class Config:
 
 def official_config(root: Path, portable: Path, out: Path, machine: str, **over) -> Config:
     base = dict(root=root, portable=portable, out=out, official=True, rehearsal=False, machine=machine,
-                timing=gestures.OFFICIAL, warmup_s=10.0, min_window_s=60.0, scene_passes=3, memory_passes=2, startup_reps=5,
+                timing=gestures.OFFICIAL, warmup_s=10.0, cran_warmup_s=10.0, min_window_s=60.0, scene_passes=3, memory_passes=2, startup_reps=5,
                 rest_s=30.0, idle_rest_s=300.0, lab_duration_s=60.0, path_duration_s=60.0, lab_warmup_s=10.0, lab_passes=3, bench_reps=3, bench_years=BENCH_YEARS,
                 fuzz_seconds=FUZZ_SECONDS_OFFICIAL)
     base.update(over)
@@ -80,7 +81,7 @@ def official_config(root: Path, portable: Path, out: Path, machine: str, **over)
 # (répétition q3-jump) ; avec 3 s la fenêtre contenait le saut et 1,4 s à l'arrêt avant le cran (débit -1,593 an/s).
 def rehearsal_config(root: Path, portable: Path, out: Path, machine: str, **over) -> Config:
     base = dict(root=root, portable=portable, out=out, official=False, rehearsal=True, machine=machine,
-                timing=gestures.REHEARSAL, warmup_s=8.0, min_window_s=8.0, scene_passes=1, memory_passes=1, startup_reps=2,
+                timing=gestures.REHEARSAL, warmup_s=8.0, cran_warmup_s=2.0, min_window_s=8.0, scene_passes=1, memory_passes=1, startup_reps=2,
                 rest_s=2.0, idle_rest_s=3.0, lab_duration_s=8.0, path_duration_s=60.0, lab_warmup_s=2.0, lab_passes=1, bench_reps=1, bench_years=1.0,
                 fuzz_seconds=60)
     base.update(over)

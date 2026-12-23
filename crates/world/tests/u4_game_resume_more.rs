@@ -246,6 +246,12 @@ fn assert_resumes(env: &Env, live: &mut World, years_after: f64, label: &str) ->
     file
 }
 
+/// Composante radiale sortante de la roche, m/s. Tangentielle pure, la roche est à l'apocentre d'une orbite qui coupe la Terre : `r.v`
+/// vaut alors 0 à l'arrondi près (4e-8 m/s d'écart entre la lecture dense de la Terre et son état coupé), et R-3 (contact prévu si
+/// `r.v < 0` et périastre <= R_P + R_S) supprime l'entrée de Roche ou non selon le signe de ce bruit. Mesuré : `r.v = -0,64 m^2/s`
+/// avec le GM de B de DE440, entrée supprimée. 1 m/s donne `r.v` = +1,5e7 m^2/s, sans rapport avec le bruit.
+const RADIAL_OUT_M_PER_S: f64 = 1.0;
+
 fn rock_payload(w: &World, around: ObjectId, t_e: f64, distance_m: f64) -> serde_json::Value {
     let radius_m = 1.0e3_f64;
     let mass_kg = 4.0 / 3.0 * std::f64::consts::PI * radius_m * radius_m * radius_m * 3000.0;
@@ -255,7 +261,7 @@ fn rock_payload(w: &World, around: ObjectId, t_e: f64, distance_m: f64) -> serde
         "mass_kg": mass_kg, "radius_m": radius_m,
         "trajectory": { "frame": "barycentric", "state": {
             "position_m": [s.position_m[0] + distance_m, s.position_m[1], s.position_m[2]],
-            "velocity_m_per_s": [s.velocity_m_per_s[0], s.velocity_m_per_s[1] + 3000.0, s.velocity_m_per_s[2]] } },
+            "velocity_m_per_s": [s.velocity_m_per_s[0] + RADIAL_OUT_M_PER_S, s.velocity_m_per_s[1] + 3000.0, s.velocity_m_per_s[2]] } },
     })
 }
 
@@ -316,6 +322,20 @@ fn settle(host: &HostHandle) {
             return;
         }
         last = time;
+    }
+}
+
+/// Attend que le fil de l'hôte ait traité les `Submit` envoyés. `send` ne fait que mettre l'ordre en file : `settle`
+/// ne voit que l'horloge (en pause, instant stable) et peut rendre la main pendant que la file se vide (47 événements
+/// sur 100 vus à la première mesure de 4a). Le journal est la seule preuve que les ordres sont traités.
+fn wait_journal(host: &HostHandle, expected: usize) {
+    let begun = Instant::now();
+    while host.event_log().len() < expected {
+        assert!(
+            begun.elapsed() < TIMEOUT,
+            "le journal n'atteint pas {expected} événements"
+        );
+        std::thread::sleep(Duration::from_millis(5));
     }
 }
 
@@ -431,6 +451,7 @@ fn j12_full_set_game_size_and_load_time() {
             });
             host.send(HostCommand::Pause(true)).expect("pause");
             settle(&host);
+            let sent_at = Instant::now();
             for k in 0..events {
                 host.send(HostCommand::Submit {
                     kind: kind("modify-body"),
@@ -440,6 +461,17 @@ fn j12_full_set_game_size_and_load_time() {
                 })
                 .expect("événement");
             }
+            // Les ordres sont traités dans l'ordre d'envoi par le fil de l'hôte : on attend le journal AVANT `settle`.
+            let queued_for = {
+                let sent = Instant::now();
+                wait_journal(&host, events);
+                sent.elapsed()
+            };
+            println!(
+                "j12 : {events} événements au journal {:.0} ms après la fin des envois (envois : {:.0} ms)",
+                queued_for.as_secs_f64() * 1e3,
+                sent_at.elapsed().as_secs_f64() * 1e3 - queued_for.as_secs_f64() * 1e3
+            );
             settle(&host);
             assert_eq!(host.event_log().len(), events, "journal");
             let path: PathBuf = dir.join(format!("{label}-{events}.pandora-save"));

@@ -27,6 +27,7 @@ use pandora_model::{
     StateVector, keys,
 };
 use pandora_sim::BodyState;
+use pandora_sim::codec::MAX_MASSIVE_BODIES;
 use pandora_sim::constants::{
     GM_SUN_M3_PER_S2, GM_SUN_NOMINAL_M3_PER_S2, MASSIVE_GM_MIN_M3_PER_S2, SPEED_OF_LIGHT_M_PER_S,
 };
@@ -341,6 +342,19 @@ impl World {
         if !plan.removed.is_empty() && plan.removed.len() >= massive_total {
             return Err(WorldError::EventRemovesLastMassive(plan.removed[0]));
         }
+        // Plafond par région, avant tout snapshot (audit 2026-12-08 (1), m1) : un refus ne coûte ni `capture` ni
+        // `restore_snapshot`. Pire cas après dissolution (`massive_body_bound`).
+        // `saturating_sub` : une région qui garde le défaut du trait (0) ne fait pas déborder le calcul.
+        let after = self.engines[plan.rank]
+            .propagator
+            .massive_body_bound()
+            .saturating_sub(plan.removed.len())
+            + plan.added.len();
+        if after > MAX_MASSIVE_BODIES {
+            return Err(invalid(format!(
+                "région N-corps : {after} corps massifs, au plus {MAX_MASSIVE_BODIES}"
+            )));
+        }
         Ok(Some(plan))
     }
 
@@ -379,6 +393,8 @@ impl World {
         t_e: f64,
     ) -> Result<Vec<&'static str>, WorldError> {
         let rank = plan.rank;
+        // Les indices locaux de la région sont ceux d'avant l'événement : le couple de chaque lune observée en dépend (D137).
+        self.set_moon_watches();
         let applied = self.engines[rank]
             .propagator
             .apply_massive(t_e, &plan.edits)?;
@@ -395,6 +411,21 @@ impl World {
                 moon: d
                     .member_local
                     .and_then(|local| self.engines[rank].locals.get(local).copied()),
+                others_unbound_ranks: 0,
+                others_hill_exit_ranks: 0,
+            })
+            .collect();
+        // Lunes du global rendues non liées par l'événement (D137) : lues AVANT le retrait des indices locaux.
+        let moons_unbound: Vec<(ObjectId, ObjectId, pandora_sim::subsystem::BreakMotif)> = applied
+            .moons_unbound
+            .iter()
+            .filter_map(|m| {
+                let locals = &self.engines[rank].locals;
+                Some((
+                    *locals.get(m.planet_local)?,
+                    *locals.get(m.moon_local)?,
+                    m.motif,
+                ))
             })
             .collect();
         // Étape 6 : magasin (états et grandeurs), `locals`, régions, index.
@@ -492,6 +523,19 @@ impl World {
         // échec plus haut ne laisse rien au journal.
         for candidate in &dissolutions {
             self.record_hierarchy(candidate)?;
+        }
+        for (planet, moon, motif) in moons_unbound {
+            // Déjà au journal à cet instant (un balayage inclusif qui s'est arrêté à `t_e`) : pas de doublon.
+            let known = crate::world_advance::MoonCandidate {
+                rank,
+                t_tdb_s: t_e,
+                planet,
+                moon,
+                motif,
+            };
+            if !self.moon_journaled(&known) {
+                self.record_moon_notice(t_e, planet, moon, motif)?;
+            }
         }
         Ok(massive_warnings(&all, applied.primary_after, &changed))
     }

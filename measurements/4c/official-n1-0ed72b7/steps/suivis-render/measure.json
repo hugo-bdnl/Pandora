@@ -1,0 +1,70 @@
+{
+  "checks": [
+    {
+      "ca": "SUIVI-20",
+      "name": "banc e12_3x_cost",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "SUIVI-20",
+      "name": "passe `atmosphere`, limbe 400 km (médiane)",
+      "status": "INFO",
+      "measured": "2.647 ms (1791 images)",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "valeur de référence du suivi : limbe à 400 km 2,42 -> 2,63 ms (3 passes, RX 6700)",
+      "data": {}
+    },
+    {
+      "ca": "SUIVI-20",
+      "name": "passe `atmosphere`, disque, pôle vers la caméra (médiane)",
+      "status": "INFO",
+      "measured": "2.089 ms (1012 images)",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "valeur de référence du suivi : limbe à 400 km 2,42 -> 2,63 ms (3 passes, RX 6700)",
+      "data": {}
+    },
+    {
+      "ca": "SUIVI-20",
+      "name": "sous-budget à inscrire (budget-performance.md § 2.5)",
+      "status": "INFO",
+      "measured": "2.647 ms au limbe",
+      "threshold": "décision de l'orchestrateur",
+      "tol": "",
+      "detail": "le § 2.5 natif ne fixe rien : une valeur mesurée au repos y est à inscrire",
+      "data": {}
+    },
+    {
+      "ca": "SUIVI-10",
+      "name": "banc des libellés",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "SUIVI-10",
+      "name": "coût CPU des libellés par image (médiane, consigné)",
+      "status": "INFO",
+      "measured": "20.3 us (p99 34.2 us)",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "22 marqueurs, 8 libellés ; test e12_3c_labels (release) ; le coût DANS le produit est dans CA-151 (cpu_active_ms) ; le « corps plein écran » du suivi (0,09 ms, build de test) n'a pas de banc nommé",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "suivis-render",
+  "perf": {
+    "commit": "0ed72b74da27555144b840f5140c6bb0bd0d242c",
+    "official": true
+  }
+}

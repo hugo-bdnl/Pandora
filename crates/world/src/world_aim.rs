@@ -19,6 +19,7 @@ use pandora_events::{AimQuery, EventError};
 use pandora_model::{DynamicsRole, ModelError, ObjectId, PropertyKey, StateVector, keys};
 use pandora_sim::aim::{AimError, AimRequest, aimed_initial_state_with};
 use pandora_sim::constants::DEFAULT_EPS;
+use pandora_sim::testmass::ResidualPoint;
 use pandora_sim::{BodyState, ForceKernel, ForceModel, State, test_mass_dt_max_s};
 
 use crate::error::WorldError;
@@ -50,8 +51,8 @@ impl World {
             .propagator
             .field_report()
             .ok_or(WorldError::Event(EventError::AimUnavailable))?;
-        let (start, ids, locals) = self.massive_start(rank, t_e_tdb_s)?;
-        let model = self.engines[rank]
+        let (start, ids, locals) = self.massive_start(rank, t_e_tdb_s, query.target)?;
+        let mut model = self.engines[rank]
             .propagator
             .aim_model(&locals)?
             .unwrap_or_default();
@@ -59,6 +60,29 @@ impl World {
             .iter()
             .position(|id| *id == query.target)
             .ok_or_else(|| aim_failed("la cible n'est pas un corps massif de sa région"))?;
+        // `delta_B` du système de la cible : sur le projectile seul (règle 4), jamais sur les lunes du bac à sable (voir `massive_start`).
+        if let Some(context) = &self.systems {
+            for (system, def) in context.defs.iter().enumerate() {
+                let of_target = def.planet == query.target || def.members.contains(&query.target);
+                if def.residual_gm_m3_per_s2 == 0.0
+                    || !of_target
+                    || !self.engines[rank].propagator.has_live_subsystem(system)
+                {
+                    continue;
+                }
+                // Point au centroïde courant `Somme mu_i r_i / mu_S` des corps du système présents dans le bac à sable (§ 4.2 règle 4).
+                let bodies: Vec<usize> = std::iter::once(def.planet)
+                    .chain(def.members.iter().copied())
+                    .filter_map(|id| ids.iter().position(|i| *i == id))
+                    .collect();
+                if !bodies.is_empty() {
+                    model.projectile_residuals.push(ResidualPoint {
+                        bodies,
+                        gm_m3_per_s2: def.residual_gm_m3_per_s2,
+                    });
+                }
+            }
+        }
         let mut params = default_step_params(t_e_tdb_s, DEFAULT_EPS);
         params.dt_max_test_mass_s = test_mass_dt_max_s(&start.bodies, report.primary);
         let forces = ForceModel {
@@ -91,6 +115,7 @@ impl World {
         &self,
         rank: usize,
         t_e_tdb_s: f64,
+        target: ObjectId,
     ) -> Result<(State, Vec<ObjectId>, Vec<usize>), WorldError> {
         let quantity = |object: &pandora_model::Object, key: &str| {
             object
@@ -124,6 +149,25 @@ impl World {
             });
             ids.push(*id);
             locals.push(local);
+        }
+        // Bac à sable à un bloc, sans point B : `delta_B` des systèmes vivants autres que celui de la cible est porté par la planète
+        // (règle 8 du § 4.2 ; pour un corps extérieur l'écart est dipolaire, négligeable). Celui du système de la cible n'agit que sur
+        // le projectile (`AimModel::projectile_residuals`, au centroïde courant du système) : porté par la planète du bac à sable, il ferait
+        // dériver les lunes de `2 delta_B / mu_S` pour un état initial fixé (6,4e-6 pour Saturne : Titan à 23,6 s de `TOL-24`, mesuré), ce
+        // que le produit ne fait pas.
+        if let Some(context) = &self.systems {
+            for (rank, def) in context.defs.iter().enumerate() {
+                let of_target = def.planet == target || def.members.contains(&target);
+                if def.residual_gm_m3_per_s2 == 0.0
+                    || of_target
+                    || !engine.propagator.has_live_subsystem(rank)
+                {
+                    continue;
+                }
+                if let Some(at) = ids.iter().position(|id| *id == def.planet) {
+                    bodies[at].gm_m3_per_s2 += def.residual_gm_m3_per_s2;
+                }
+            }
         }
         Ok((
             State {

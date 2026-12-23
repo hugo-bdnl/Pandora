@@ -14,8 +14,7 @@ use pandora_render::planet::texture::{TextureImage, rgba8_with_mips};
 use pandora_render::rings::SATURN_RINGS;
 use pandora_render::shadows::disc::SphereM;
 use pandora_render::shadows::ellipsoid::{EllipsoidM, ellipsoid_fraction};
-use pandora_render::shape::SATURN;
-use support::{Harness, Rendered, camera, pos};
+use support::{Harness, Rendered, camera, pos, saturn_shape};
 
 const SIZE: [u32; 2] = [1024, 1024];
 const VOLUMETRIC_RADIUS_M: f64 = 58_232_000.0;
@@ -34,12 +33,13 @@ fn sun_direction(b_deg: f64) -> DVec3 {
 }
 
 fn ellipsoid() -> EllipsoidM {
-    let a = SATURN.equatorial_for_radius_m(VOLUMETRIC_RADIUS_M);
+    let shape = saturn_shape(VOLUMETRIC_RADIUS_M).expect("Saturne aplatie");
+    let a = shape.equatorial_m;
     EllipsoidM {
         center: DVec3::ZERO,
         pole: DVec3::Z,
         equatorial_m: a,
-        polar_m: a * SATURN.polar_ratio(),
+        polar_m: a * shape.polar_ratio,
     }
 }
 
@@ -112,6 +112,7 @@ fn render_scaled(h: &mut Harness, view: &View, shadows: bool, radius_scale: f64)
         radius_m: VOLUMETRIC_RADIUS_M,
         orientation: saturn_orientation(),
         material: MaterialKey("saturn".to_owned()),
+        shape: saturn_shape(VOLUMETRIC_RADIUS_M),
     }];
     let frame = RenderFrame {
         camera: view.camera,
@@ -121,6 +122,7 @@ fn render_scaled(h: &mut Harness, view: &View, shadows: bool, radius_scale: f64)
         markers: &[],
         radius_scale,
         t_tdb_s: 0.0,
+        light_time: None,
     };
     h.render(&frame)
 }
@@ -240,7 +242,7 @@ fn ring_in_front_of_globe(origin: DVec3, dir: DVec3, globe_point: DVec3) -> bool
     let radius = (origin + dir * t_ring).truncate().length();
     t_ring > 0.0
         && t_ring < t_globe
-        && (SATURN_RINGS.inner_m..=SATURN_RINGS.outer_m).contains(&radius)
+        && (SATURN_RINGS.inner_m..=SATURN_RINGS.edge_m).contains(&radius)
 }
 
 /// Vrai si les rayons vers le disque solaire depuis `point` passent a moins de `band_m` d'un bord net de l'ombre des anneaux
@@ -263,7 +265,7 @@ fn near_ring_edge(point: DVec3, sun: SphereM, band_m: f64) -> bool {
         }
     }
     let span = SATURN_RINGS.outer_m - SATURN_RINGS.inner_m;
-    let mut edges = vec![SATURN_RINGS.inner_m, SATURN_RINGS.outer_m];
+    let mut edges = vec![SATURN_RINGS.inner_m, SATURN_RINGS.edge_m];
     edges.extend(
         SATURN_RINGS.layers[..3]
             .iter()
@@ -466,6 +468,7 @@ fn a_ringed_body_without_a_table_shape_still_shadows_its_rings_as_a_sphere() {
         radius_m: VOLUMETRIC_RADIUS_M,
         orientation: saturn_orientation(),
         material: MaterialKey("ringed_sphere".to_owned()),
+        shape: None,
     }];
     let frame = RenderFrame {
         camera: cam,
@@ -475,6 +478,7 @@ fn a_ringed_body_without_a_table_shape_still_shadows_its_rings_as_a_sphere() {
         markers: &[],
         radius_scale: 1.0,
         t_tdb_s: 0.0,
+        light_time: None,
     };
     h.graph.settings().set_shadows_enabled(false);
     let off = h.render(&frame);

@@ -43,6 +43,7 @@ fn body(centre: DVec3, radius_m: f64, orientation: DQuat, key: &str) -> BodyDraw
         radius_m,
         orientation,
         material: MaterialKey(key.to_owned()),
+        shape: None,
     }
 }
 
@@ -88,6 +89,7 @@ impl<'a> Scene<'a> {
             markers: self.markers,
             radius_scale: self.scale,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         render_passes(gpu, &mut [pass, overlay], &frame, SIZE)
     }
@@ -324,6 +326,7 @@ fn untextured_materials_keep_their_flat_colour() {
             [255, 0, 0],
             true,
         ),
+        shape: None,
     }];
     let image =
         Scene::lit_from_camera(camera(DVec3::ZERO, DVec3::NEG_Z), &bodies).render(&gpu, &mut pass);
@@ -1115,6 +1118,7 @@ fn illustration_shots_when_requested() {
             markers: &[],
             radius_scale: 1.0,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         shot(&mut planets, &mut overlay, name, &frame);
     }
@@ -1164,6 +1168,7 @@ fn illustration_shots_when_requested() {
             markers: &small,
             radius_scale: scale,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         shot(&mut planets, &mut overlay, name, &frame);
     }
@@ -1191,6 +1196,7 @@ fn illustration_shots_when_requested() {
             markers: &[],
             radius_scale: scale,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         shot(&mut planets, &mut overlay, name, &frame);
     }

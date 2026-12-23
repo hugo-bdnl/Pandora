@@ -87,6 +87,7 @@ fn fresh_from(
         });
     }
     let build = RegionBuild {
+        flat_planets: Default::default(),
         zonal: None,
         systems: None,
         t0_tdb_s: te_s,

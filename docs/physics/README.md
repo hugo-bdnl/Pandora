@@ -24,6 +24,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | [rendu-photometrie.md](rendu-photometrie.md) | Rendu R2 : atmosphère (verdict sur la référence Monte-Carlo de B6, terme sol–ciel manquant), loi photométrique des anneaux de Saturne (Salo & French 2010), point zéro V en lux |
 | [lunes-et-aplatissement.md](lunes-et-aplatissement.md) | **E1.2** : sous-systèmes des 12 lunes (D99, D112 ; repère, équations, J2/J4, figure des Galiléennes, 1PN planétaire), conditions initiales, `R_PB`, critères de rupture et « lune non liée » (EF-45), dissolution, niveau `Analytic`, cible D103 en km, Roche, forme aplatie, questions owner |
 | [ombres-eclipses.md](ombres-eclipses.md) | **E1.2** : fonction d'ombre M2 (Soleil étendu, assombrissement, ellipsoïdes, anneaux), temps de lumière, Lune cuivrée, références des 5 captures D106, événements de contrôle D103 |
+| [orientation-corps.md](orientation-corps.md) | **E1.2** (D136) : axe et rotation propre de chaque corps (éléments IAU, formules, instant, cas tranchés), validation Horizons, méridien des cartes |
 | [validation.md](validation.md) | Plage de T0, protocoles de test (Horizons, Kepler, conservation, collisions, déterminisme, REBOUND) |
 | [tolerances.md](tolerances.md) | **Toutes les tolérances numériques** (fichier cité par la skill `physics-validation`) |
 
@@ -103,7 +104,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | Sujet | Convention |
 |---|---|
 | Identité des corps | Identifiant stable (`bodyId`), jamais réutilisé ; l'ordre des boucles de force suit un index déterministe (voir [modele-dynamique.md](modele-dynamique.md#déterminisme)) |
-| Planètes à satellites non simulés | E1.1 : Mars, Jupiter, Saturne, Uranus, Neptune, Pluton = **barycentre du système** (Horizons 4 à 9), GM du système (DE440). **E1.2** : Mars au corps 499 (GM `GM4`) ; les 5 autres au corps dans leur sous-système, le global portant le barycentre de GM `μ_S` ([lunes-et-aplatissement.md](lunes-et-aplatissement.md)) |
+| Planètes à satellites non simulés | E1.1 : Mars, Jupiter, Saturne, Uranus, Neptune, Pluton = **barycentre du système** (Horizons 4 à 9), GM du système (DE440). **E1.2** : Mars au corps 499 (GM `GM4`) ; les 5 autres au corps dans leur sous-système, le global portant le barycentre au GM système de DE440 (`GM_B^glob`, depuis le 2026-12-18 ; le sous-système garde `μ_S`, [lunes § 4.2](lunes-et-aplatissement.md#42-gm-du-barycentre-dans-le-global--gm-système-de-de440-révisé-le-2026-12-18-lot-4b)) |
 | Rayon de collision | Rayon moyen volumétrique (sphère) ; **E1.2** : Terre, Mars et géantes en ellipsoïdes de révolution `pck00011` (collision, rendu, ombres, D104), lunes en sphères de rayon moyen |
 | Vitesse héliocentrique (EF-10) | `|v_corps − v_Soleil|` (vitesses barycentriques au même instant TDB) |
 | Distance au Soleil (EF-10) | `|r_corps − r_Soleil|`, centre à centre |
@@ -156,6 +157,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | ENF-21 position galactique (CA-50) | [constantes.md § Soleil dans la Galaxie](constantes.md#soleil-dans-la-galaxie-enf-21-ca-50) |
 | EF-02, EF-04, EF-45, ENF-06 (E1.2) | [lunes-et-aplatissement.md](lunes-et-aplatissement.md), [constantes.md § Corps d'E1.2](constantes.md#corps-de12--planètes-au-corps-lunes-aplatissement), [validation.md § E1.2](validation.md#e12--lunes-et-sous-systèmes) |
 | EF-04b (E1.2) | [ombres-eclipses.md](ombres-eclipses.md) |
+| CA-128, D136 (orientation, E1.2) | [orientation-corps.md](orientation-corps.md), [tolerances.md](tolerances.md#orientation-des-corps-d136) (`TOL-80`) |
 | CA-62 photométrie du Soleil | [constantes.md § Magnitudes du Soleil](constantes.md#magnitudes-du-soleil-ca-62), [catalogue-etoiles.md § 4 bis](catalogue-etoiles.md#4-bis-bande-photométrique-commune) |
 
 ## Éléments NON VÉRIFIÉS
@@ -187,10 +189,11 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | Sens du J2 = 4,036 × 10⁻³ du bloc URA184 (petites lunes) | [lunes-et-aplatissement.md § 4.3](lunes-et-aplatissement.md#43-uranus--j2-tranché-r28) | Aucune : URA182.21 retenu |
 | Modèle de force d'Horizons pour les petits corps : J2 terrestre inclus ? | [lunes-et-aplatissement.md § 5.2](lunes-et-aplatissement.md#52-j2-des-masses-tests-rayon-dapplication) | Rejeu de `TOL-38` à `TOL-48` avec J2 |
 | Coefficients de Neckel & Labs 1994 (lois par longueur d'onde ; la loi grise vient de Pierce & Slaughter 1977, vérifiée le 2026-11-25) | [ombres-eclipses.md § 1.2](ombres-eclipses.md#12-assombrissement-centre-bord) | Pénombre colorée seulement (non retenue) |
-| Contenu de García-Muñoz & Pallé 2011 et 2012 (Lune cuivrée) ; indice de réfraction de l'air ; `T_aer` | [ombres-eclipses.md § 3](ombres-eclipses.md#3-lune-cuivrée-lumière-réfractée-dans-lombre-de-la-terre) | Couleur de la Lune éclipsée, `TOL-76` |
+| Contenu de García-Muñoz & Pallé 2011 (Lune cuivrée) ; indice de réfraction de l'air (`T_aer` : calé le 2026-12-22, à un facteur ~1,5 près) | [ombres-eclipses.md § 3](ombres-eclipses.md#3-lune-cuivrée-lumière-réfractée-dans-lombre-de-la-terre) | Couleur de la Lune éclipsée, `TOL-76` |
 | Ombre de Charon sur Pluton le 1988-01-07 (calcul Horizons seul) ; heure CET des tables de Grenade | [ombres-eclipses.md § 4](ombres-eclipses.md#4-références-des-cinq-captures-d106-ef-04b-4-ca-123) | Date de la capture (e) ; recoupement de (c) |
 | Méthode d'Eberly (distance point–ellipsoïde) ; densité de la glace de surface | [lunes-et-aplatissement.md § 10](lunes-et-aplatissement.md#10-roche-impacts-forme-aplatie) | Contact d'un corps massif ; cratère sur glace |
 | Dates des éclipses de Lune de 1986 (second T0 de D103) | [ombres-eclipses.md § 5](ombres-eclipses.md#5-événements-de-contrôle-d103-ef-04-2-ca-104) | T0 facultatif |
+| Modèle de rotation d'Horizons pour Cérès et Vesta ; méridien et date des cartes Solar System Scope (géantes, Soleil, Vénus) | [orientation-corps.md § 8](orientation-corps.md#8-validation-contre-horizons) | Longitude de Cérès et de Vesta : jusqu'à 1,4° et 4,4° d'écart en 2076 ; longitude des détails des géantes non prédictive |
 | Statut des données JPL hors États-Unis | [masses-tests-donnees.md](masses-tests-donnees.md#1-sources) | Comme pour les éphémérides |
 
 ## Écarts et précisions vis-à-vis du cadrage

@@ -6,23 +6,29 @@
 //! U3f : une notice de rapport porte « Voir le rapport » et, si le rapport a des avertissements, les liste ; elle reste
 //! cachée tant que la date affichée n'a pas atteint son événement ; les rapports de marée d'une même paire sont
 //! regroupés (D75) ; l'`EventApplied` d'un événement de la simulation n'a pas de notice.
+//!
+//! Lot 3b (EF-45) : les lunes non liées et les collisions de lune sont tirées du journal, une ligne par lune et par type
+//! (nombre de cas et date du dernier cas jusqu'à la date affichée). Elles viennent APRÈS les notices de l'hôte (une erreur
+//! récente reste en haut), la plus récente d'abord ; `MOON_RESERVE` places leur sont gardées sous le plafond.
 
 use std::collections::BTreeMap;
 
 use pandora_events::EventOrigin;
 use pandora_i18n::keys::{ui, world};
 use pandora_i18n::{Arg, Catalog};
-use pandora_model::{EventId, ObjectId};
+use pandora_model::EventId;
 
 use crate::command::UiCommand;
-use crate::event_index::{EventIndex, Pair};
+use crate::event_index::{EventIndex, MoonEvent, MoonEventKind, Pair};
 use crate::format::{shown_date, translate_if_known, utc_text};
-use crate::names::display_name;
+use crate::names::{is_moon, shown_name};
 use crate::panels::events::{self, journal};
 use crate::ui::{HostNoticeView, NoticeSeverity, UiView};
 
 /// Nombre maximal de notices affichées.
 pub const MAX_VISIBLE: usize = 64;
+/// Places gardées aux lignes de lunes quand les notices de l'hôte remplissent le bandeau (13 lunes, 2 types).
+const MOON_RESERVE: usize = 26;
 /// Suffixe d'un argument de notice qui est un instant TDB (secondes).
 const TDB_ARG_SUFFIX: &str = "_tdb_s";
 /// Longueur maximale, en caractères, d'un argument brut affiché et de la ligne de détail d'un refus (A-36).
@@ -358,9 +364,7 @@ fn pair_of(notice: &HostNoticeView, index: &EventIndex) -> Option<Pair> {
 }
 
 fn object_name(view: &UiView<'_>, catalog: &Catalog, id: u64) -> String {
-    view.objects
-        .get(ObjectId(id))
-        .map_or_else(|| format!("#{id}"), |o| display_name(o, catalog))
+    shown_name(view, catalog, id)
 }
 
 /// Ligne groupée d'une paire de marée (Q1 option B, D75) : mêmes arguments que `ui-journal-tidal-group`.
@@ -401,6 +405,118 @@ fn group_row(
             label: catalog.tr(ui::NOTICE_VIEW_REPORT, &[]),
             event,
         }),
+    }
+}
+
+/// Une ligne par lune et par type (D75) : nombre de cas et dernier cas jusqu'à la date affichée.
+struct MoonGroup {
+    kind: MoonEventKind,
+    moon: u64,
+    count: usize,
+    last: MoonEvent,
+}
+
+impl MoonGroup {
+    /// Identité de la ligne pour la fermeture : une nouvelle occurrence (nombre, dernier cas) la fait revenir.
+    fn notice(&self) -> HostNoticeView {
+        let key = match self.kind {
+            MoonEventKind::Unbound => ui::NOTICE_MOON_UNBOUND,
+            MoonEventKind::Collision => ui::NOTICE_MOON_COLLISION,
+        };
+        HostNoticeView {
+            key: pandora_model::MessageKey::from_static(key),
+            args: vec![
+                ("moon".to_owned(), self.moon.to_string()),
+                ("count".to_owned(), self.count.to_string()),
+                ("last_tdb_s".to_owned(), self.last.epoch_tdb_s.to_string()),
+            ],
+            severity: NoticeSeverity::Warning,
+            report: None,
+            // Ni identifiant d'événement : un rejeu redétecte le même cas sous un autre, la fermeture doit tenir.
+            event: None,
+        }
+    }
+}
+
+/// Lunes annoncées à la date affichée (EF-45) : seuls les événements d'époque `<=` la date affichée comptent (un retour
+/// arrière ou une annulation retire donc ce qui n'a plus lieu), sans ceux que l'hôte a ignorés. Les groupes sont triés
+/// du plus ancien au plus récent dernier cas.
+fn moon_groups(view: &UiView<'_>, index: &EventIndex) -> Vec<MoonGroup> {
+    let mut groups = Vec::new();
+    for kind in [MoonEventKind::Unbound, MoonEventKind::Collision] {
+        for moon in index.moons_with(kind) {
+            // Une dissolution nomme sa lune ; un impact nomme deux corps, dont il faut reconnaître la lune.
+            if kind == MoonEventKind::Collision && !is_moon(view, moon) {
+                continue;
+            }
+            let events = index.moon_events(kind, moon);
+            let until = events.partition_point(|e| e.epoch_tdb_s <= view.t_tdb_s);
+            let mut kept = events[..until]
+                .iter()
+                .filter(|e| !view.event_statuses.skipped.contains_key(&e.id));
+            let count = kept.clone().count();
+            if let Some(last) = kept.next_back().copied() {
+                groups.push(MoonGroup {
+                    kind,
+                    moon,
+                    count,
+                    last,
+                });
+            }
+        }
+    }
+    groups.sort_by(|a, b| a.last.epoch_tdb_s.total_cmp(&b.last.epoch_tdb_s));
+    groups
+}
+
+/// Notices que le bandeau tire du journal (lunes annoncées) : à joindre à celles de l'hôte pour savoir quelles
+/// fermetures sont encore utiles (`prune`).
+pub fn derived_notices(view: &UiView<'_>, event_index: &EventIndex) -> Vec<HostNoticeView> {
+    moon_groups(view, event_index)
+        .iter()
+        .map(MoonGroup::notice)
+        .collect()
+}
+
+fn moon_row(group: &MoonGroup, view: &UiView<'_>, catalog: &Catalog) -> NoticeRow {
+    let notice = group.notice();
+    let moon = object_name(view, catalog, group.moon);
+    let date = journal::utc_text(view, group.last.epoch_tdb_s);
+    let count = i64::try_from(group.count).unwrap_or(i64::MAX);
+    let text = match group.kind {
+        MoonEventKind::Unbound => {
+            let planet = group
+                .last
+                .planet
+                .map_or_else(|| "—".to_owned(), |p| object_name(view, catalog, p));
+            catalog.tr(
+                ui::NOTICE_MOON_UNBOUND,
+                &[
+                    ("moon", Arg::Str(&moon)),
+                    ("planet", Arg::Str(&planet)),
+                    ("count", Arg::Int(count)),
+                    ("date", Arg::Str(&date)),
+                ],
+            )
+        }
+        MoonEventKind::Collision => catalog.tr(
+            ui::NOTICE_MOON_COLLISION,
+            &[
+                ("moon", Arg::Str(&moon)),
+                ("count", Arg::Int(count)),
+                ("date", Arg::Str(&date)),
+            ],
+        ),
+    };
+    NoticeRow {
+        members: vec![notice.clone()],
+        notice,
+        severity: NoticeSeverity::Warning,
+        severity_label: severity_label(&NoticeSeverity::Warning, catalog),
+        text,
+        detail: None,
+        confirm: None,
+        report: None,
     }
 }
 
@@ -475,7 +591,21 @@ pub fn rows_indexed(
             },
         }
     }
-    out.into_iter().rev().take(MAX_VISIBLE).collect()
+    // Lunes (EF-45) : lignes tirées du journal, sous les notices de l'hôte (une erreur récente reste en haut). Le plafond
+    // ne les masque pas : une réserve leur est gardée.
+    let mut closed = dismissed.to_vec();
+    let mut moons: Vec<NoticeRow> = moon_groups(view, event_index)
+        .into_iter()
+        .filter(|g| !take_equal(&mut closed, &g.notice()))
+        .map(|g| moon_row(&g, view, catalog))
+        .collect();
+    moons.reverse();
+    moons.truncate(MAX_VISIBLE);
+    let reserved = moons.len().min(MOON_RESERVE);
+    let mut shown: Vec<NoticeRow> = out.into_iter().rev().take(MAX_VISIBLE - reserved).collect();
+    moons.truncate(MAX_VISIBLE - shown.len());
+    shown.extend(moons);
+    shown
 }
 
 fn severity_color(severity: &NoticeSeverity) -> egui::Color32 {

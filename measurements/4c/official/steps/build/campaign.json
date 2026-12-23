@@ -1,0 +1,9 @@
+{
+  "perf": {
+    "build_lab-sim_s": 79.0,
+    "build_bancs_s": 1240.2,
+    "build_profiling_s": 58.4,
+    "commit": "9892b9a71f5564fe74bcb86d25a042e6a8fe04f3",
+    "official": true
+  }
+}

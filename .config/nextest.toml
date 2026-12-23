@@ -1,5 +1,61 @@
+# Version minimale : celle qui a servi à mesurer D138 ; une version sans `default-filter` lancerait tout en silence.
+nextest-version = { required = "0.9.148" }
+
+# Deux niveaux de tests (D138, docs/00-cadrage/decisions-owner.md).
+#
+# - Niveau COURANT (profil par défaut) : tout sauf le niveau lent. `cargo nextest run --workspace --locked`, à chaud en 5 min
+#   au plus (CA-160 (a)).
+# - Niveau LENT : les tests qui durent plus de 60 s (mesure à chaud, `measurements/4a/ca160a-warm-nextest.log`) et les tests
+#   qui doivent tourner seuls (`threads-required = "num-cpus"`, plus bas). Rejoué en entier à chaque fusion dans `main` et à
+#   chaque recette :
+#       cargo nextest run --workspace --locked --ignore-default-filter -E "not default()"
+#   Tout le jeu (courant + lent) : `cargo nextest run --workspace --locked --ignore-default-filter`.
+#
+# La liste du niveau lent est ICI, et nulle part ailleurs : le `default-filter` ci-dessous. Le niveau lent est son complément
+# (`not default()`), donc aucun test ne peut être dans les deux niveaux ni dans aucun. Aucun test n'est supprimé ni affaibli,
+# et `#[ignore]` garde son sens (mesure longue manuelle, rejouée à part par CA-161).
+#
+# Règle d'entrée : un test entre dans la liste s'il dure plus de 60 s, ou s'il doit tourner seul (liste `threads-required`
+# ci-dessous, à recopier à l'identique dans la dernière ligne du `default-filter`, celle des tests seuls, en noms exacts : un motif par sous-chaîne attraperait aussi des tests `#[ignore]`). Format des tests longs : un par ligne, `binary_id(=...) & test(=...)`
+# (nom exact, pour qu'un test homonyme d'un autre binaire ne soit pas écarté par mégarde). Garde : `crates/lab/tests/test_tiers.rs`
+# (liste non vide, tests existants, dernière ligne identique à l'override, profil par défaut qui exclut la liste).
+[profile.default]
+default-filter = '''
+not (
+    (binary_id(=pandora-render) & test(=shadows::ellipsoid::chord_tests::tol_70_a_ellipses_inclined_against_the_polar_quadrature))
+  | (binary_id(=pandora-sim-cli::p6f_events_cli) & test(=ca23_p6_ten_years_with_every_event_type_is_bit_identical_for_1_2_3_and_6_threads))
+  | (binary_id(=pandora-world::e12_1d_ca105_events) & test(=ten_years_with_every_event_type_and_a_dissolution_is_bit_identical_twice))
+  | (binary_id(=pandora-world::e12_1d_ca106) & test(=the_hash_through_the_switch_is_identical_for_1_2_3_and_6_threads))
+  | (binary_id(=pandora-world::e12_1f_massive_ellipsoid) & test(=a_massive_asteroid_aimed_at_the_pole_of_saturn_touches_the_ellipsoid))
+  | (binary_id(=pandora-world::e12_1f_massive_ellipsoid) & test(=the_massive_impact_is_deterministic_and_replays))
+  | (binary_id(=pandora-world::e12_1f_pending_cover) & test(=the_moon_contact_is_dated_at_its_own_instant_before_a_pending_massive_contact))
+  | (binary_id(=pandora-world::e12_1f_pending_cover) & test(=the_two_contacts_are_deterministic_and_replay))
+  | (binary_id(=pandora-world::e12_1g_game_formats) & test(=a_game_saved_after_a_dissolution_reloads_and_resumes_at_the_same_hash))
+  | (binary_id(=pandora-world::e12_1g_game_formats) & test(=a_typical_e12_game_fits_the_size_and_load_limits))
+  | (binary_id(=pandora-world::p5a_event_journal) & test(=p14_two_ten_year_runs_with_events_rewind_and_cancel_hash_equal))
+  | (binary_id(=pandora-world::p5b_physics_t16) & test(=t16_c_sweep_moon_300_representative_phases))
+  | (binary_id(=pandora-world::p5b_physics_t16) & test(=t16_c_sweep_moon_81))
+  | (binary_id(=pandora-world::p5d_fidelity) & test(=c3_cancel_of_each_transition_gives_the_reference_hash_at_1_2_3_and_6_threads))
+  | (binary_id(=pandora-world::p6d_spawn_aim) & test(=f2_one_hundred_meteors_on_the_moon_are_all_detected_bit_for_bit_across_cadences))
+  | (binary_id(=pandora-world::p6f_determinism) & test(=ca23_p6_ten_years_with_every_event_type_rewind_and_cancel_is_bit_identical))
+  | (binary_id(=pandora-world::p8b_roundtrip) & test(=ef31_export_after_rewind_and_cancel))
+  | (binary_id(=pandora-world::u4_host_load_fuzz) & test(=f1_u4_host_load_fuzz_smoke))
+  | (binary_id(=pandora-app::e12_3b_moon_host) & test(=ca134_a_an_unbound_europa_is_announced_within_one_second_at_one_year_per_second)) | (binary_id(=pandora-app::e12_3f_demo_plays) & test(=u4_demo_plays_the_delivered_file_to_its_report)) | (binary_id(=pandora-app::e12_3h_moon_host) & test(=e12_3h_an_unbound_moon_of_the_earth_is_announced_within_one_second_at_one_year_per_second)) | (binary_id(=pandora-app::host_state_exact) & test(=at_one_second_per_second_the_selected_state_is_exact)) | (binary_id(=pandora-app::u3_host_events) & test(=a_created_body_appears_in_the_journal_and_can_be_cancelled)) | (binary_id(=pandora-app::u3_host_events) & test(=ef19_the_out_of_domain_warning_reaches_the_ui_within_one_second)) | (binary_id(=pandora-app::u3g_meteor_moon) & test(=u3g_meteor_on_the_moon_from_the_form_to_the_report)) | (binary_id(=pandora-app::u4_demo) & test(=u4_demo_plays_without_intervention)) | (binary_id(=pandora-render::timestamps_alignment) & test(=gpu_samples_describe_their_own_frame)) | (binary_id(=pandora-render::timestamps_alignment) & test(=gpu_samples_stay_aligned_with_gaps_in_frame_indices)) | (binary_id(=pandora-sim::runner) & test(=runner_final_state_is_bit_identical_to_a_free_integrator_after_the_same_steps)) | (binary_id(=pandora-world) & test(=region::nbody::load_check::tests::n2_a_large_region_with_a_tiny_massive_eps_is_refused_fast)) | (binary_id(=pandora-world) & test(=region::nbody::load_check::tests::n2_a_two_body_region_with_a_tiny_massive_eps_is_refused_fast)) | (binary_id(=pandora-world) & test(=region::nbody::replay_tests::a_tiny_eps_in_every_subsystem_does_not_hang_the_load_on_one_thread)) | (binary_id(=pandora-world) & test(=region::nbody::replay_tests::a_tiny_subsystem_eps_does_not_hang_the_load)) | (binary_id(=pandora-world::d93_save_load_hash) & test(=host_save_load_is_bit_identical_once_the_world_is_at_the_presented_date)) | (binary_id(=pandora-world::d94_host_prefetch) & test(=buffers_are_swapped_without_per_frame_allocation)) | (binary_id(=pandora-world::p4_time) & test(=i2_at_five_years_per_second_the_presented_instant_stays_published)) | (binary_id(=pandora-world::p5a_event_journal) & test(=p15b_the_host_rejects_an_unconfirmed_jump_and_executes_a_confirmed_one)) | (binary_id(=pandora-world::p5b_world) & test(=the_host_brings_the_clock_to_te_after_a_massive_event)) | (binary_id(=pandora-world::p5d_host) & test(=stop_during_a_ten_year_cancel_returns_within_two_slices_with_the_world_of_before)) | (binary_id(=pandora-world::p5d_host) & test(=the_clock_stays_frozen_during_a_long_cancel)) | (binary_id(=pandora-world::p8d_host_scenario) & test(=shutdown_during_an_import_resume_returns_within_two_slices)) | (binary_id(=pandora-world::p8d_host_scenario) & test(=the_presenter_is_never_blocked_during_an_import)) | (binary_id(=pandora-world::u4_game_refusals_more) & test(=b1_each_block_parameter_of_the_file_is_checked_before_the_replay)) | (binary_id(=pandora-world::u4_host_load_fuzz) & test(=f4_a_tiny_integrator_eps_does_not_hang_the_load))
+)
+'''
+
 # Tests sensibles à la charge du processeur : ils mesurent du temps réel ou attendent le GPU.
-# Exécutés seuls, sans autre test en parallèle.
+# Exécutés seuls, sans autre test en parallèle. Ils sont dans le niveau lent (dernière ligne du default-filter ci-dessus,
+# identique au filtre qui suit).
 [[profile.default.overrides]]
-filter = 'test(i2_at_five_years) | test(gpu_samples_) | test(runner_final_state_is_bit_identical) | test(the_clock_stays_frozen_during_a_long_cancel) | test(stop_during_a_ten_year_cancel_returns_within_two_slices_) | test(the_presenter_is_never_blocked_during_an_import) | test(shutdown_during_an_import_resume_returns_within_two_slices) | test(at_one_second_per_second_the_selected_state_is_exact) | test(the_host_brings_the_clock_to_te_after_a_massive_event) | test(ef19_the_out_of_domain_warning_reaches_the_ui_within_one_second) | test(a_created_body_appears_in_the_journal_and_can_be_cancelled) | test(u3g_meteor_on_the_moon_from_the_form_to_the_report) | test(u4_demo_plays_) | test(_is_refused_fast) | test(buffers_are_swapped_without_per_frame_allocation) | test(host_save_load_is_bit_identical_once_the_world_is_at_the_presented_date) | test(p15b_the_host_rejects_an_unconfirmed_jump_and_executes_a_confirmed_one) | test(b1_each_block_parameter_of_the_file_is_checked_before_the_replay) | test(f4_a_tiny_integrator_eps_does_not_hang_the_load) | test(a_tiny_subsystem_eps_does_not_hang_the_load) | test(a_tiny_eps_in_every_subsystem_does_not_hang_the_load_on_one_thread)'
+filter = '(binary_id(=pandora-app::e12_3b_moon_host) & test(=ca134_a_an_unbound_europa_is_announced_within_one_second_at_one_year_per_second)) | (binary_id(=pandora-app::e12_3f_demo_plays) & test(=u4_demo_plays_the_delivered_file_to_its_report)) | (binary_id(=pandora-app::e12_3h_moon_host) & test(=e12_3h_an_unbound_moon_of_the_earth_is_announced_within_one_second_at_one_year_per_second)) | (binary_id(=pandora-app::host_state_exact) & test(=at_one_second_per_second_the_selected_state_is_exact)) | (binary_id(=pandora-app::u3_host_events) & test(=a_created_body_appears_in_the_journal_and_can_be_cancelled)) | (binary_id(=pandora-app::u3_host_events) & test(=ef19_the_out_of_domain_warning_reaches_the_ui_within_one_second)) | (binary_id(=pandora-app::u3g_meteor_moon) & test(=u3g_meteor_on_the_moon_from_the_form_to_the_report)) | (binary_id(=pandora-app::u4_demo) & test(=u4_demo_plays_without_intervention)) | (binary_id(=pandora-render::timestamps_alignment) & test(=gpu_samples_describe_their_own_frame)) | (binary_id(=pandora-render::timestamps_alignment) & test(=gpu_samples_stay_aligned_with_gaps_in_frame_indices)) | (binary_id(=pandora-sim::runner) & test(=runner_final_state_is_bit_identical_to_a_free_integrator_after_the_same_steps)) | (binary_id(=pandora-world) & test(=region::nbody::load_check::tests::n2_a_large_region_with_a_tiny_massive_eps_is_refused_fast)) | (binary_id(=pandora-world) & test(=region::nbody::load_check::tests::n2_a_two_body_region_with_a_tiny_massive_eps_is_refused_fast)) | (binary_id(=pandora-world) & test(=region::nbody::replay_tests::a_tiny_eps_in_every_subsystem_does_not_hang_the_load_on_one_thread)) | (binary_id(=pandora-world) & test(=region::nbody::replay_tests::a_tiny_subsystem_eps_does_not_hang_the_load)) | (binary_id(=pandora-world::d93_save_load_hash) & test(=host_save_load_is_bit_identical_once_the_world_is_at_the_presented_date)) | (binary_id(=pandora-world::d94_host_prefetch) & test(=buffers_are_swapped_without_per_frame_allocation)) | (binary_id(=pandora-world::p4_time) & test(=i2_at_five_years_per_second_the_presented_instant_stays_published)) | (binary_id(=pandora-world::p5a_event_journal) & test(=p15b_the_host_rejects_an_unconfirmed_jump_and_executes_a_confirmed_one)) | (binary_id(=pandora-world::p5b_world) & test(=the_host_brings_the_clock_to_te_after_a_massive_event)) | (binary_id(=pandora-world::p5d_host) & test(=stop_during_a_ten_year_cancel_returns_within_two_slices_with_the_world_of_before)) | (binary_id(=pandora-world::p5d_host) & test(=the_clock_stays_frozen_during_a_long_cancel)) | (binary_id(=pandora-world::p8d_host_scenario) & test(=shutdown_during_an_import_resume_returns_within_two_slices)) | (binary_id(=pandora-world::p8d_host_scenario) & test(=the_presenter_is_never_blocked_during_an_import)) | (binary_id(=pandora-world::u4_game_refusals_more) & test(=b1_each_block_parameter_of_the_file_is_checked_before_the_replay)) | (binary_id(=pandora-world::u4_host_load_fuzz) & test(=f4_a_tiny_integrator_eps_does_not_hang_the_load))'
 threads-required = "num-cpus"
+
+# Tests d'intégration du rendu : chacun ouvre un contexte GPU, plusieurs chargent les textures du produit. Trop nombreux en même
+# temps, ils épuisent la mémoire de la carte (« wgpu: Out of Memory », lots 3h et 4f) et échouent au hasard.
+[test-groups]
+gpu = { max-threads = 3 }
+
+[[profile.default.overrides]]
+filter = 'package(=pandora-render) & kind(test)'
+test-group = 'gpu'

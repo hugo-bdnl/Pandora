@@ -1,0 +1,80 @@
+{
+  "checks": [
+    {
+      "ca": "CA-159",
+      "name": "banc p6f_ca45_latency",
+      "status": "PASS",
+      "measured": "code 0, 138 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-159",
+      "name": "[Lune] nombre d'essais",
+      "status": "PASS",
+      "measured": "20",
+      "threshold": ">= 20",
+      "tol": "CA-45",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-159",
+      "name": "[Lune] latence (image exacte), médiane",
+      "status": "FAIL",
+      "measured": "infinie",
+      "threshold": "<= 0.5 s",
+      "tol": "CA-45",
+      "detail": "min inf s, max inf s, 20 essai(s) sans image",
+      "data": {}
+    },
+    {
+      "ca": "CA-159",
+      "name": "[MasseTest] nombre d'essais",
+      "status": "PASS",
+      "measured": "20",
+      "threshold": ">= 20",
+      "tol": "CA-45",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-159",
+      "name": "[MasseTest] latence (image exacte), médiane",
+      "status": "FAIL",
+      "measured": "infinie",
+      "threshold": "<= 0.5 s",
+      "tol": "CA-45",
+      "detail": "min inf s, max inf s, 20 essai(s) sans image",
+      "data": {}
+    },
+    {
+      "ca": "CA-159",
+      "name": "[Massif] nombre d'essais",
+      "status": "PASS",
+      "measured": "20",
+      "threshold": ">= 20",
+      "tol": "CA-45",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-159",
+      "name": "[Massif] latence (image exacte), médiane",
+      "status": "FAIL",
+      "measured": "infinie",
+      "threshold": "<= 0.5 s",
+      "tol": "CA-45",
+      "detail": "min inf s, max inf s, 20 essai(s) sans image",
+      "data": {}
+    }
+  ],
+  "failed": true,
+  "step": "ca159-latency",
+  "perf": {
+    "commit": "0ed72b74da27555144b840f5140c6bb0bd0d242c",
+    "official": true
+  }
+}

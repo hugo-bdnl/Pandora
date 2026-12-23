@@ -22,12 +22,13 @@ use pandora_world::host::{HostCommand, HostHandle, HostNotice, ScenarioConfig, s
 
 use crate::p8b_common::{Env, demo_path, load_script, play};
 
-/// Clés de refus que le catalogue de l'interface n'a pas encore : le lot 1g livre le motif typé (`save-pre-moons`,
-/// `scenario-pre-moons`), les textes FR et EN sont du lot 3f (ui-dev). À retirer de cette liste quand 3f les ajoute.
-const KEYS_PENDING_LOT_3F: [&str; 2] = ["save-pre-moons", "scenario-pre-moons"];
-
 pub const SLOW_LIMIT: Duration = Duration::from_secs(1);
-const HANG_LIMIT: Duration = Duration::from_secs(10);
+/// Chien de garde : 15 s. Le refus d'un `eps` massif à 1e-60 (budget de rejeu de 25 M d'unités, ADR-0027) dure 9,7 à 10,2 s sur le
+/// poste de test du 2026-12-09 (3 mesures, `b1`, hôte complet ; n2 à 2 corps : 8,0 et 8,4 s contre 5,5 s documentés à poste peu
+/// chargé) : la borne de 10 s du produit (EF-31b) se mesure à poste peu chargé, ce garde-fou ne doit pas tuer le processus sur une
+/// lenteur du poste. Un vrai blocage ne se termine jamais : 15 s le détecte aussi bien. Le parent de `fd0e542` (`0f0a0ba`) abandonnait
+/// à 10 s dans les mêmes conditions (2 essais sur 2).
+const HANG_LIMIT: Duration = Duration::from_secs(15);
 const BUILD: &str = "fuzz-build";
 const PRESENTER_PERIOD: Duration = Duration::from_micros(16_667);
 
@@ -190,7 +191,7 @@ fn spawn_watchdog(watch: Arc<Watch>, clock: Instant) -> std::thread::JoinHandle<
                 let label = watch.label.lock().map(|g| g.clone()).unwrap_or_default();
                 let input = watch.input.lock().map(|g| g.clone()).unwrap_or_default();
                 let path = write_failure(&format!("{label}-hang"), &input);
-                eprintln!("BLOCAGE > 10 s : entrée écrite dans {}", path.display());
+                eprintln!("BLOCAGE > 15 s : entrée écrite dans {}", path.display());
                 std::process::abort();
             }
         }
@@ -408,7 +409,7 @@ impl Rig {
             (Format::Scenario, HostNotice::Imported(_))
             | (Format::Game, HostNotice::GameLoaded(_)) => (true, "ok".to_owned()),
             (_, HostNotice::Rejected { key, .. }) => {
-                if !self.keys.contains(&*key.0) && !KEYS_PENDING_LOT_3F.contains(&&*key.0) {
+                if !self.keys.contains(&*key.0) {
                     return Err(format!("clé de refus hors de l'interface : {key:?}"));
                 }
                 (false, key.0.to_string())

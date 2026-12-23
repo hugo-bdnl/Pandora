@@ -18,6 +18,7 @@
 use std::collections::BTreeSet;
 
 use pandora_model::StateVector;
+use pandora_sim::codec::MAX_MASSIVE_BODIES;
 use pandora_sim::{BodyState, ForceModel, Integrator, State, test_mass_dt_max_s};
 
 use super::member_edit::{MemberChange, MemberEdit};
@@ -48,6 +49,16 @@ struct Plan {
 }
 
 impl<I: Integrator> NBodyRegion<I> {
+    /// Majorant du nombre de corps massifs : `Local::Massive` et `Local::Member`. L'état IAS15 porte un corps par `Massive` et
+    /// un barycentre par système vivant (au plus un par groupe de membres) ; une dissolution (`fold_system`) remplace ce
+    /// barycentre par ses `k` membres. Ce compte majore donc l'état courant et l'état après toute dissolution.
+    pub(super) fn massive_bound(&self) -> usize {
+        self.locals
+            .iter()
+            .filter(|l| matches!(l, Local::Massive(_) | Local::Member { .. }))
+            .count()
+    }
+
     /// Étape 0 : résout les indices locaux et refuse ce qui ne peut pas s'appliquer. Ne touche à rien.
     fn plan_massive(&self, edits: &[MassiveEdit]) -> Result<Plan, WorldError> {
         let target = |local: usize| -> Result<Target, WorldError> {
@@ -183,6 +194,14 @@ impl<I: Integrator> NBodyRegion<I> {
                 "région N-corps : le dernier corps massif ne peut pas être retiré",
             ));
         }
+        // Plafond par région (les forces sont en O(N²)) : refus avant toute coupe, le même que celui du décodeur. Pire cas
+        // après dissolution (les membres des sous-systèmes comptent, `massive_bound`).
+        let massive_after = self.massive_bound() - plan.remove_massive.len() + plan.add.len();
+        if massive_after > MAX_MASSIVE_BODIES {
+            return Err(invalid(format!(
+                "région N-corps : {massive_after} corps massifs, au plus {MAX_MASSIVE_BODIES}"
+            )));
+        }
         Ok(plan)
     }
 
@@ -199,6 +218,8 @@ impl<I: Integrator> NBodyRegion<I> {
         let plan = self.plan_massive(edits)?;
         // Étape 1.
         self.hard_sync(t_e_tdb_s, false)?;
+        // Franchissements constatés par la coupe (D137), indices locaux d'avant l'événement.
+        let cut_crossings = self.take_cut_crossings();
         // Étape 2.
         let before = self.massive.state();
         if before.t_tdb_s != t_e_tdb_s {
@@ -280,6 +301,28 @@ impl<I: Integrator> NBodyRegion<I> {
             t_tdb_s: t_e_tdb_s,
             bodies,
         };
+        // Lunes du global rendues non liées par l'événement (D137, EF-45) : critère faux avant, vrai après (indices locaux d'AVANT).
+        applied.moons_unbound = cut_crossings
+            .iter()
+            .map(|c| crate::region::MoonUnbound {
+                planet_local: c.planet_local,
+                moon_local: c.moon_local,
+                motif: c.motif,
+            })
+            .collect();
+        for m in self.moons_unbound_at_event(
+            (&before.bodies, primary_old),
+            (&after.bodies, primary_new),
+            &plan.remove_massive,
+        ) {
+            if !applied
+                .moons_unbound
+                .iter()
+                .any(|k| (k.planet_local, k.moon_local) == (m.planet_local, m.moon_local))
+            {
+                applied.moons_unbound.push(m);
+            }
+        }
         self.massive.set_zonal(zonal.clone()).map_err(super::sim)?;
         self.massive
             .set_dissolved(self.block_systems(&after.bodies)?)

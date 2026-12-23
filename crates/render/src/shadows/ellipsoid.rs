@@ -20,14 +20,27 @@
 //! - **Occultant de grande taille apparente (pénombre de Saturne sur les anneaux, `R_o` de 10² à 10³ rayons solaires)** : la
 //!   frontière de la conique dans le disque est remplacée par son CERCLE OSCULATEUR au point le plus proche du centre du
 //!   Soleil ; `F` est la fonction de deux disques de [`super::disc`] pour ce cercle. Écart de la frontière au cercle sur le
-//!   disque : `~ 5e-3 / R_o²` du flux (`R_o` en rayons solaires), soit moins de `5e-5` dès `R_o >= 10`.
+//!   disque : `~ 5e-3 / R²` du flux (`R` rayon de courbure de la frontière en rayons solaires), soit moins de `1,2e-5` dès
+//!   `R >= 20` ([`CHORD_RADIUS_MAX`]).
+//! - **Rayon de courbure de la frontière inférieur à 20 rayons solaires, centre de la silhouette hors du disque (lot 2c : la Lune
+//!   dans la pénombre de la Terre, `R_o` de 3,4 à 3,9 ; lunes de Saturne éloignées)** : intégrale EXACTE de la conique par cordes
+//!   parallèles ([`chord_covered`]), sans approximation circulaire. Le cercle osculateur y donnait `1,6e-4` pour la Terre
+//!   ellipsoïdale. Le flux de la corde, fonction de la position `x`, a des points anguleux (croisements de la frontière avec le limbe
+//!   solaire) : l'intégrale est découpée à ces points (et aux cordes tangentes), les morceaux de cordes entières sont intégrés en forme
+//!   fermée, les morceaux coupés par la frontière par [`CHORD_NODES`] = 8 nœuds de Gauss-Legendre. Pire écart contre l'intégrale radiale
+//!   exacte d'un occultant circulaire, `F` de 1e-5 à 1 - 1e-5 et `R_o` de 0,1 à 19,9 : `9,8e-6` (`2,7e-6` pour `R_o` >= 3,37)
+//!   (`ellipsoid_chord_tests.rs` ; une intégrale de Gauss-Legendre sur [-1, 1] sans découpage donnait `2,5e-4` à 32 nœuds, `1,15e-4` à 48).
+//!   **Domaine des cordes** : au plus un croisement frontière-limbe par signe de `s` et par cellule de `pi / 8` est détecté (deux croisements
+//!   dans la même cellule, silhouette de `R_o` de 1 ou moins très aplatie, sont manqués) ; mesuré : B/A >= 0,9 (tous les corps réels :
+//!   Saturne 0,902, Terre 0,9966) tient `TOL-70` (a) à 1e-5 près pour `R_o` de 0,1 à 19,9 ; B/A = 0,75 donne jusqu'à 2,6e-4 (hors domaine).
+//!   Si un corps plus aplati apparaît : cellules plus fines (`CHORD_SCAN`, tables du shader).
 //! - **Silhouette dont le centre est dans le disque (éclipse annulaire de Saturne, ellipse de quelques rayons solaires au
 //!   plus)** : intégrale du flux sur l'ellipse, en polaire autour du centre de l'ellipse (périodique, trapèze à
 //!   [`ELLIPSE_SECTORS`] secteurs), intégrale radiale EXACTE (forme fermée, assombrissement quadratique en `mu`).
 //!
-//! **Domaine non couvert à `10⁻⁴`** : silhouette de `1` à `~10` rayons solaires dont le centre est HORS du disque solaire
-//! (recouvrement partiel par un bord) : le cercle osculateur y est utilisé, écart mesuré dans `measurements/e12-2b/README.md`.
-//! Aucun corps du système solaire n'y est (ombre de Saturne entre 10⁷ et 10⁸ km derrière lui).
+//! **Domaine** : mesuré dans `measurements/e12-2c/README.md` (`sweep_ellipsoid_domain_3072_1536.txt` : bord de la pénombre de Saturne,
+//! `R_o` de 4 à 31, référence de 3 072² rayons, pire écart 4,6e-5 à `R_o` = 6,1 ; silhouette de 0,3 à 41 rayons solaires, référence de
+//! 1 536² rayons, pire écart 5,8e-5 (éclipse annulaire, chemin de l'ellipse)).
 
 use glam::{DVec2, DVec3};
 
@@ -187,6 +200,270 @@ pub fn ellipsoid_fraction(x: DVec3, sun: SphereM, ell: EllipsoidM) -> f64 {
     osculating_fraction(&conic)
 }
 
+/// Rayon de courbure (en rayons solaires) au-dessous duquel la frontière de la conique n'est plus assimilée à son cercle osculateur :
+/// l'écart de la frontière au cercle sur le disque vaut `~5e-3 / R²` du flux (`R` rayon de courbure), 1,2e-5 à `R = 20`.
+pub const CHORD_RADIUS_MAX: f64 = 20.0;
+
+/// Nœuds de Gauss-Legendre par intervalle (en `theta`, `x = sin theta`) de l'intégrale par cordes : l'intégrale est découpée aux
+/// points anguleux de la fonction « flux masqué de la corde `x` ».
+pub const CHORD_NODES: usize = 8;
+
+/// Points d'échantillonnage du signe de `q` sur chaque demi-limbe pour trouver les croisements frontière-limbe.
+pub const CHORD_SCAN: usize = 8;
+
+/// Itérations de fausse position d'Illinois (la fausse position simple stagne : une borne reste fixe) qui raffinent chaque croisement.
+pub const CHORD_REFINE: usize = 10;
+
+/// Nombre maximal de bornes d'intégration : 2 extrémités, au plus 4 croisements du limbe et 2 tangences.
+pub const CHORD_MAX_BREAKS: usize = 8;
+
+/// `integrale de 0 a s de I(sqrt(x² + sigma²)) d sigma` pour une corde de demi-longueur `l = sqrt(1 - x²)` (forme fermée,
+/// `I = a0 + a1 mu + a2 mu²`, `mu = sqrt(l² - sigma²)`).
+fn chord_flux(l: f64, s: f64) -> f64 {
+    let [a0, a1, a2] = SUN_LIMB_DARKENING;
+    let s = s.clamp(-l, l);
+    let root = (l * l - s * s).max(0.0).sqrt();
+    let asin = if l > 0.0 {
+        (s / l).clamp(-1.0, 1.0).asin()
+    } else {
+        0.0
+    };
+    a0 * s + a1 * (0.5 * s * root + 0.5 * l * l * asin) + a2 * (l * l * s - s * s * s / 3.0)
+}
+
+/// `chord_flux(l, l)` : demi-corde entière (`asin(1) = pi / 2`, ni racine ni arc sinus).
+fn chord_flux_half(l: f64) -> f64 {
+    let [a0, a1, a2] = SUN_LIMB_DARKENING;
+    a0 * l + a1 * 0.25 * std::f64::consts::PI * l * l + a2 * (2.0 / 3.0) * l * l * l
+}
+
+/// Coefficients de `q` dans le repère des cordes : `q(x t + s n) = qa s² + (gn + h_tn x) s + q0 + h_tt x² / 2`.
+#[derive(Debug, Clone, Copy)]
+struct ChordFrame {
+    qa: f64,
+    gn: f64,
+    h_nn: f64,
+    h_tn: f64,
+    h_tt: f64,
+    q0: f64,
+}
+
+impl ChordFrame {
+    fn new(conic: &Conic) -> Self {
+        let gn = conic.g.length();
+        let n = if gn > 1e-300 { conic.g / gn } else { DVec2::X };
+        let t = DVec2::new(-n.y, n.x);
+        let hn = DVec2::new(
+            conic.h[0] * n.x + conic.h[1] * n.y,
+            conic.h[1] * n.x + conic.h[2] * n.y,
+        );
+        let h_nn = conic.hess_quad(n);
+        Self {
+            qa: 0.5 * h_nn,
+            gn,
+            h_nn,
+            h_tn: hn.dot(t),
+            h_tt: conic.hess_quad(t),
+            q0: conic.q0,
+        }
+    }
+
+    /// `q` sur le limbe au point `(x, s) = (sin theta, sigma cos theta)`.
+    fn on_limb(&self, theta: f64, sigma: f64) -> f64 {
+        let (x, l) = (theta.sin(), theta.cos());
+        self.q0
+            + 0.5 * self.h_tt * x * x
+            + 0.5 * self.h_nn * l * l
+            + sigma * l * (self.gn + self.h_tn * x)
+    }
+
+    /// Bornes (angles `theta`, croissantes, de `-pi/2` à `pi/2`) où le flux masqué de la corde n'est plus analytique en `theta` :
+    /// croisements de la frontière `q = 0` avec le limbe (changements de signe de `q` sur le limbe, raffinés par fausse position) et
+    /// cordes tangentes à la frontière (discriminant nul, quadratique en `x`). Retourne la table et le nombre de bornes.
+    fn breaks(&self) -> ([f64; CHORD_MAX_BREAKS], usize) {
+        let half_pi = std::f64::consts::FRAC_PI_2;
+        let mut out = [0.0; CHORD_MAX_BREAKS];
+        let mut count = 1;
+        out[0] = -half_pi;
+        let mut push = |theta: f64, out: &mut [f64; CHORD_MAX_BREAKS]| {
+            if count < CHORD_MAX_BREAKS - 1 {
+                out[count] = theta;
+                count += 1;
+            }
+        };
+        let step = std::f64::consts::PI / CHORD_SCAN as f64;
+        for sigma in [1.0, -1.0] {
+            let mut prev = self.on_limb(-half_pi, sigma);
+            for i in 0..CHORD_SCAN {
+                let (lo, hi) = (-half_pi + step * i as f64, -half_pi + step * (i + 1) as f64);
+                let next = self.on_limb(hi, sigma);
+                if (prev < 0.0) != (next < 0.0) {
+                    let (mut a, mut b, mut fa, mut fb) = (lo, hi, prev, next);
+                    let (mut c, mut side) = (lo, 0);
+                    for _ in 0..CHORD_REFINE {
+                        c = (a * fb - b * fa) / (fb - fa);
+                        let fc = self.on_limb(c, sigma);
+                        if fc == 0.0 {
+                            break;
+                        }
+                        // Illinois : la valeur de la borne conservée deux fois de suite est divisée par deux.
+                        if (fc < 0.0) == (fb < 0.0) {
+                            (b, fb) = (c, fc);
+                            if side == -1 {
+                                fa *= 0.5;
+                            }
+                            side = -1;
+                        } else {
+                            (a, fa) = (c, fc);
+                            if side == 1 {
+                                fb *= 0.5;
+                            }
+                            side = 1;
+                        }
+                    }
+                    push(c, &mut out);
+                }
+                prev = next;
+            }
+        }
+        // Discriminant `(gn + h_tn x)² - 2 h_nn (q0 + h_tt x² / 2)` : `A x² + B x + C`.
+        let qa2 = self.h_tn * self.h_tn - self.h_nn * self.h_tt;
+        let (qb2, qc2) = (
+            2.0 * self.gn * self.h_tn,
+            self.gn * self.gn - 2.0 * self.h_nn * self.q0,
+        );
+        if qa2.abs() > 1e-14 * (qb2.abs() + qc2.abs()).max(1e-300) {
+            let disc = qb2 * qb2 - 4.0 * qa2 * qc2;
+            if disc > 0.0 {
+                let big = -0.5 * (qb2 + qb2.signum() * disc.sqrt());
+                for x in [big / qa2, if big != 0.0 { qc2 / big } else { 0.0 }] {
+                    if x.abs() < 1.0 {
+                        push(x.asin(), &mut out);
+                    }
+                }
+            }
+        }
+        out[count] = half_pi;
+        count += 1;
+        // Tri par insertion (au plus 8 valeurs).
+        for i in 1..count {
+            let mut j = i;
+            while j > 0 && out[j - 1] > out[j] {
+                out.swap(j - 1, j);
+                j -= 1;
+            }
+        }
+        (out, count)
+    }
+
+    /// `(qb, qc, l, x)` de la corde `theta`.
+    fn chord_terms(&self, theta: f64) -> (f64, f64, f64) {
+        let (x, l) = (theta.sin(), theta.cos());
+        (
+            self.gn + self.h_tn * x,
+            self.q0 + 0.5 * self.h_tt * x * x,
+            l,
+        )
+    }
+
+    /// Racines de `q` sur la corde (`qa s² + qb s + qc`), triées ; sans racine : toutes deux en `l`.
+    fn roots(&self, qb: f64, qc: f64, l: f64) -> (f64, f64) {
+        let qa = self.qa;
+        let (mut r1, mut r2) = (l, l);
+        if qa.abs() > 1e-14 * (qb.abs() + qc.abs()).max(1e-300) {
+            let disc = qb * qb - 4.0 * qa * qc;
+            if disc > 0.0 {
+                // Racines sans annulation : `big / A` et `C / big`.
+                let big = -0.5 * (qb + qb.signum() * disc.sqrt());
+                let (u1, u2) = (big / qa, if big != 0.0 { qc / big } else { big / qa });
+                (r1, r2) = (u1.min(u2), u1.max(u2));
+            }
+        } else if qb != 0.0 {
+            (r1, r2) = (-qc / qb, -qc / qb);
+        }
+        (r1, r2)
+    }
+
+    /// Entre deux bornes consécutives, aucune racine ne franchit une extrémité de la corde ni ne devient double : la corde du milieu
+    /// dit si toutes les cordes de l'intervalle sont entièrement masquées (`Some(true)`), entièrement éclairées (`Some(false)`) ou
+    /// coupées par la frontière (`None`).
+    fn interval_kind(&self, theta_mid: f64) -> Option<bool> {
+        let (qb, qc, l) = self.chord_terms(theta_mid);
+        let (r1, r2) = self.roots(qb, qc, l);
+        if (r1 > -l && r1 < l) || (r2 > -l && r2 < l) {
+            None
+        } else {
+            Some(qc > 0.0)
+        }
+    }
+
+    /// Flux masqué par la corde `x = sin theta` de demi-longueur `l = cos theta`, multiplié par `l` (`dx = l d theta`).
+    fn slice(&self, theta: f64) -> f64 {
+        let (qb, qc, l) = self.chord_terms(theta);
+        let qa = self.qa;
+        let (r1, r2) = self.roots(qb, qc, l);
+        // `chord_flux` est impaire en `s` : `Psi(-l) = -Psi(l)` ; seules les deux racines coûtent une racine carrée et un arc sinus.
+        let (c1, c2) = (r1.clamp(-l, l), r2.clamp(-l, l));
+        let half = chord_flux_half(l);
+        let psi = [-half, chord_flux(l, c1), chord_flux(l, c2), half];
+        let cuts = [-l, c1, c2, l];
+        let mut covered = 0.0;
+        for i in 0..3 {
+            let mid = 0.5 * (cuts[i] + cuts[i + 1]);
+            if qa * mid * mid + qb * mid + qc > 0.0 {
+                covered += psi[i + 1] - psi[i];
+            }
+        }
+        covered * l
+    }
+}
+
+/// Flux (à `1` près) du disque solaire entier dans la bande `theta` de `a` à `b` (cordes entières, forme fermée) :
+/// `2 integrale de half(cos theta) cos theta d theta`.
+fn full_strip_flux(a: f64, b: f64) -> f64 {
+    let [a0, a1, a2] = SUN_LIMB_DARKENING;
+    let c2 = |t: f64| 0.5 * t + 0.25 * (2.0 * t).sin();
+    let c3 = |t: f64| t.sin() - t.sin().powi(3) / 3.0;
+    let c4 = |t: f64| 0.375 * t + 0.25 * (2.0 * t).sin() + (4.0 * t).sin() / 32.0;
+    let pi = std::f64::consts::PI;
+    2.0 * (a0 * (c2(b) - c2(a))
+        + a1 * 0.25 * pi * (c3(b) - c3(a))
+        + a2 * (2.0 / 3.0) * (c4(b) - c4(a)))
+}
+
+/// Flux (à `1` près) du disque solaire masqué par la région `q > 0` de la conique, par intégration sur les cordes parallèles à la
+/// normale de la frontière au centre du Soleil : pour chaque corde `x`, `q(s) = A s² + B s + C` est un trinôme dont les racines
+/// bornent la partie masquée, intégrée en forme fermée ([`chord_flux`]). Le flux de la corde, fonction de `x`, a des points
+/// anguleux (croisements frontière-limbe) et des tangences (racine carrée) : l'intégrale en `theta` est découpée à ces bornes
+/// ([`ChordFrame::breaks`]). Un morceau dont toutes les cordes sont entières (masquées : [`full_strip_flux`] ; éclairées : 0)
+/// est exact en forme fermée ; un morceau coupé par la frontière, analytique, est intégré par [`CHORD_NODES`] nœuds. Exact pour la
+/// conique (pas d'approximation circulaire).
+fn chord_covered(conic: &Conic) -> f64 {
+    static NODES: std::sync::OnceLock<Vec<(f64, f64)>> = std::sync::OnceLock::new();
+    let nodes = NODES.get_or_init(|| super::disc::gauss_legendre_unit(CHORD_NODES));
+    let frame = ChordFrame::new(conic);
+    let (breaks, count) = frame.breaks();
+    let mut total = 0.0;
+    for pair in breaks[..count].windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        if b - a < 1e-12 {
+            continue;
+        }
+        match frame.interval_kind(0.5 * (a + b)) {
+            Some(true) => total += full_strip_flux(a, b),
+            Some(false) => {}
+            None => {
+                let mut piece = 0.0;
+                for &(u, w) in nodes {
+                    piece += w * frame.slice(a + (b - a) * u);
+                }
+                total += piece * (b - a);
+            }
+        }
+    }
+    total
+}
+
 /// Flux (à `1` près, intégrale de `I dA`) masqué par l'ellipse `q > 0` de centre `centre` (dans le disque unité).
 fn ellipse_covered(conic: &Conic, centre: DVec2) -> f64 {
     let qc = conic.value(centre);
@@ -248,6 +525,9 @@ fn osculating_fraction(conic: &Conic) -> f64 {
     let t = DVec2::new(-n.y, n.x);
     let kappa = (-conic.hess_quad(t) / gn).max(1e-12);
     let a = 1.0 / kappa;
+    if a < CHORD_RADIUS_MAX {
+        return 1.0 - chord_covered(conic) / (std::f64::consts::TAU * total_flux());
+    }
     // Cercle de centre `p + a n` et de rayon `a` : `d² - a²` calculé sans différence de grands carrés.
     let d2ma = p.length_squared() + 2.0 * a * p.dot(n);
     let d = (a * a + d2ma).max(0.0).sqrt();
@@ -348,3 +628,7 @@ pub fn reference_rays_ellipsoid(
 #[cfg(test)]
 #[path = "ellipsoid_tests.rs"]
 pub(super) mod tests;
+
+#[cfg(test)]
+#[path = "ellipsoid_chord_tests.rs"]
+mod chord_tests;

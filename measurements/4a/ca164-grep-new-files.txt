@@ -1,0 +1,3 @@
+# grep des fonctions interdites (D3) et unsafe dans ces fichiers
+crates/sim/src/subsystem/tide.rs:325:        let absolute = 1.327e20 / (7.78e11_f64 * 7.78e11) * mu.iter().sum::<f64>();
+# fin

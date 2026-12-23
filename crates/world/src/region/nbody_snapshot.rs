@@ -155,6 +155,9 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
             massive_contact: None,
             replay_budget: None,
             tidal: Vec::new(),
+            flat_planets: Arc::clone(&ctx.flat_planets),
+            moon_watch: Vec::new(),
+            moon_cut: Vec::new(),
             subs: match (&self.systems, &ctx.systems) {
                 (Some(_), Some(context)) => Some(super::subsystems::Subsystems {
                     context: Arc::clone(context),
@@ -286,6 +289,17 @@ where
     fn codec(&self) -> Option<(&'static str, u32)> {
         self.as_ias15()
             .map(|_| (super::codec::CODEC, super::codec::VERSION))
+    }
+
+    fn check_writable(&self) -> Result<(), WorldError> {
+        let n = self.massive_template.len();
+        if n > pandora_sim::codec::MAX_MASSIVE_BODIES {
+            return Err(super::invalid(format!(
+                "région N-corps : {n} corps massifs à écrire, au plus {}",
+                pandora_sim::codec::MAX_MASSIVE_BODIES
+            )));
+        }
+        Ok(())
     }
 
     fn encode(&self, out: &mut Vec<u8>) {

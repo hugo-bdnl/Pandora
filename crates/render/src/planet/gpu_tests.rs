@@ -38,6 +38,7 @@ fn body(key: u64, center: DVec3, radius_m: f64, material: crate::frame::Material
         radius_m,
         orientation: DQuat::from_rotation_y(0.4) * DQuat::from_rotation_x(0.3),
         material,
+        shape: None,
     }
 }
 
@@ -75,6 +76,7 @@ fn render_scaled(
         markers: &[],
         radius_scale,
         t_tdb_s: 0.0,
+        light_time: None,
     };
     render_frame(gpu, pass, &frame)
 }

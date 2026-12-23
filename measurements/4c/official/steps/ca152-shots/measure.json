@@ -1,0 +1,370 @@
+{
+  "checks": [
+    {
+      "ca": "CA-152",
+      "name": "[Saturne] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Saturne] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[Saturne] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Saturne] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "9892b9a71f5564fe74bcb86d25a042e6a8fe04f3",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Saturne] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Saturne] build",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Saturne] résolution",
+      "status": "PASS",
+      "measured": "1920x1080",
+      "threshold": "1920x1080",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Saturne] jeu de masses-tests",
+      "status": "PASS",
+      "measured": "Full",
+      "threshold": "Full",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Saturne] capture plein écran conservée",
+      "status": "PASS",
+      "measured": "651 ko",
+      "threshold": "> 0",
+      "tol": "",
+      "detail": "D:\\Projects\\Pandora\\measurements\\4c\\official\\raw\\ca152-shots\\saturne\\capture.png",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Saturne] passe planètes, médiane GPU, plein écran avec ombres (consigné)",
+      "status": "INFO",
+      "measured": "0.5944 ms",
+      "threshold": "consigné",
+      "tol": "défaut de la validation 003 § 7",
+      "detail": "mesure « produit » à présenter à l'owner (la spec ne fixe pas de seuil au produit)",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Saturne] temps GPU total, médiane (consigné)",
+      "status": "INFO",
+      "measured": "3.577 ms",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Saturne] fps médian et p99 (consigné)",
+      "status": "INFO",
+      "measured": "165.0 i/s ; p99 6.22 ms",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Saturne] fenêtre mesurée",
+      "status": "PASS",
+      "measured": "25.4 s",
+      "threshold": ">= 8 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Saturne] la caméra est près de la planète (recherche réussie)",
+      "status": "PASS",
+      "measured": "altitude 2.48e+08 à 2.48e+08 m (4.1 à 4.1 rayons)",
+      "threshold": "<= 6.03e+08 m (10 rayons)",
+      "tol": "IAU 2015 B3",
+      "detail": "altitude de la fenêtre mesurée ; sinon la recherche n'a pas cadré la planète : relire la capture",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[Saturne] ombres actives (run.json)",
+      "status": "PASS",
+      "measured": "shadows.enabled = true, participants = 25",
+      "threshold": "shadows.enabled = true et participants > 0",
+      "tol": "CA-150",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Jupiter] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Jupiter] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[Jupiter] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Jupiter] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "9892b9a71f5564fe74bcb86d25a042e6a8fe04f3",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Jupiter] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Jupiter] build",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Jupiter] résolution",
+      "status": "PASS",
+      "measured": "1920x1080",
+      "threshold": "1920x1080",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Jupiter] jeu de masses-tests",
+      "status": "PASS",
+      "measured": "Full",
+      "threshold": "Full",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Jupiter] capture plein écran conservée",
+      "status": "PASS",
+      "measured": "661 ko",
+      "threshold": "> 0",
+      "tol": "",
+      "detail": "D:\\Projects\\Pandora\\measurements\\4c\\official\\raw\\ca152-shots\\jupiter\\capture.png",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Jupiter] passe planètes, médiane GPU, plein écran avec ombres (consigné)",
+      "status": "INFO",
+      "measured": "0.1157 ms",
+      "threshold": "consigné",
+      "tol": "défaut de la validation 003 § 7",
+      "detail": "mesure « produit » à présenter à l'owner (la spec ne fixe pas de seuil au produit)",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Jupiter] temps GPU total, médiane (consigné)",
+      "status": "INFO",
+      "measured": "3.188 ms",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Jupiter] fps médian et p99 (consigné)",
+      "status": "INFO",
+      "measured": "165.1 i/s ; p99 6.23 ms",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Jupiter] fenêtre mesurée",
+      "status": "PASS",
+      "measured": "29.3 s",
+      "threshold": ">= 8 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[Jupiter] la caméra est près de la planète (recherche réussie)",
+      "status": "PASS",
+      "measured": "altitude 2.98e+08 à 2.98e+08 m (4.2 à 4.2 rayons)",
+      "threshold": "<= 7.15e+08 m (10 rayons)",
+      "tol": "IAU 2015 B3",
+      "detail": "altitude de la fenêtre mesurée ; sinon la recherche n'a pas cadré la planète : relire la capture",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[Jupiter] ombres actives (run.json)",
+      "status": "PASS",
+      "measured": "shadows.enabled = true, participants = 25",
+      "threshold": "shadows.enabled = true et participants > 0",
+      "tol": "CA-150",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "captures à présenter à l'owner",
+      "status": "INFO",
+      "measured": "raw/ca152-shots/<planète>/capture.png",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "la capture montre-t-elle les ombres (anneaux sur Saturne ; lunes sur Jupiter selon la date) ?",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "ca152-shots",
+  "perf": {
+    "shot_saturne": {
+      "frames": 4188,
+      "windowS": 25.375296499999997,
+      "fpsMedian": 165.04918465688482,
+      "frameMsP99": 6.220700000000079,
+      "frameMsMax": 6.692199999996262,
+      "cpuActiveMsMedian": 1.6086,
+      "cpuActiveMsP99": 1.9801000000000002,
+      "cpuWaitMsMedian": 4.3511500000000005,
+      "cpuFrameMsMedian": 5.9624,
+      "cpuSubmitMsMedian": 1.1084,
+      "gpuTotalMsMedian": 3.5774,
+      "gpuPassMsMedian": {
+        "atmosphere_lut": 0.00864,
+        "atmosphere": 0.00896,
+        "overlay": 0.04744,
+        "planets": 0.59444,
+        "stars": 0.94148,
+        "tonemap": 1.80648,
+        "ui": 0.07288
+      },
+      "clampCount": 0,
+      "altitudeMinM": 247868392.70326844,
+      "altitudeMaxM": 247868392.70328784
+    },
+    "shot_jupiter": {
+      "frames": 4841,
+      "windowS": 29.332737700000003,
+      "fpsMedian": 165.05463308351972,
+      "frameMsP99": 6.232199999999466,
+      "frameMsMax": 6.634800000000496,
+      "cpuActiveMsMedian": 1.6534000000000004,
+      "cpuActiveMsP99": 1.9623999999999997,
+      "cpuWaitMsMedian": 4.294,
+      "cpuFrameMsMedian": 5.9508,
+      "cpuSubmitMsMedian": 1.1309,
+      "gpuTotalMsMedian": 3.18788,
+      "gpuPassMsMedian": {
+        "atmosphere_lut": 0.00856,
+        "atmosphere": 0.00888,
+        "overlay": 0.0478,
+        "planets": 0.11568,
+        "stars": 1.0422,
+        "tonemap": 1.79492,
+        "ui": 0.0728
+      },
+      "clampCount": 0,
+      "altitudeMinM": 298444902.74564606,
+      "altitudeMaxM": 298444902.7456464
+    },
+    "commit": "9892b9a71f5564fe74bcb86d25a042e6a8fe04f3",
+    "official": true
+  }
+}

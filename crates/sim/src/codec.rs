@@ -19,9 +19,10 @@
 
 use crate::state::SimError;
 
-/// Plus grand nombre de corps massifs qu'un état de reprise IAS15 peut annoncer (borne de santé, en plus de celle de la
-/// longueur restante) : les 14 corps de E1.1 laissent une marge de plusieurs ordres de grandeur.
-pub const MAX_MASSIVE_BODIES: usize = 1 << 16;
+/// Plus grand nombre de corps massifs d'une région (état de reprise IAS15 décodé, ajouts d'événements) : 512, soit la scène
+/// `bench` de 300 corps, la plus grande mesurée au budget de rejeu de 25 M d'unités (R29, ADR-0027, `nbody_replay.rs`, refus en
+/// 4,8 s), avec une marge de 1,7, et près de 20 fois les 26 corps d'E1.2 (forces en O(N²), ENF-05).
+pub const MAX_MASSIVE_BODIES: usize = 512;
 
 fn invalid(what: impl Into<String>) -> SimError {
     SimError::Invalid(what.into())

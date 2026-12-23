@@ -1,0 +1,188 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.20s
+────────────
+ Nextest run ID 515cc6b2-fad8-4173-98ea-601da2c147f2 with nextest profile: default
+    Starting 1 test across 1 binary (5 tests and 130 binaries skipped)
+       START [         ] (1/1) pandora-world::p4b_closure_full closure_holds_on_the_full_set_for_every_object_and_pair
+
+running 1 test
+objets à AMRAT non nul dans full/ : 0 []
+10000 objets, dont 457 avec paramètres non gravitationnels (TOL-39) et 9543 sans (TOL-40)
+perturbateurs de SB441-N16 du modèle de référence, sortis du contrôle : 13 sur 13 présents dans full/ : ["3", "15", "10", "7", "16", "704", "511", "52", "31", "65", "87", "107", "88"] (10 Hygiea, 511 Davida, 704 Interamnia, 52 Europa, 87 Sylvia, 15 Eunomia, 3 Juno, 16 Psyche, 107 Camilla, 88 Thisbe, 7 Iris, 31 Euphrosyne, 65 Cybele)
+paires : 1615684 de fermeture (hors fenêtre), 7181 de jours consécutifs de fenêtre ; 12322 groupes d'époques ; 0 anomalies de données ; construction 1 s
+calcul sur 12 fils
+        SLOW [> 60.000s] (───) pandora-world::p4b_closure_full closure_holds_on_the_full_set_for_every_object_and_pair
+test closure_holds_on_the_full_set_for_every_object_and_pair has been running for over 60 seconds
+  référence 27 corps : 2000/5816 groupes, 99 s
+        SLOW [>120.000s] (───) pandora-world::p4b_closure_full closure_holds_on_the_full_set_for_every_object_and_pair
+  référence 27 corps : 4000/5816 groupes, 128 s
+  référence 27 corps : 5816/5816 groupes, 137 s
+référence 27 corps : 3228768 propagations en 138 s ; retard DT : 29 objets, 33408 paires (33273 lues sur les voisins, 135 avec repli par la conique) ; empreinte SHA-256 4a71080495d87fed2fb932a99b7518bec416adcecd6217b28702a79264eaefa2
+[référence]    TOL-40   avant : 1316400 propagations, 9530 objets ; rapport écart/seuil médian 0.0026, p99 0.0179, max 0.8068
+    pire rapport : 322P (comet, TOL-40) [2451402.5 -> 2451433.5] JD, 31 j, sens avant, JPL#10 : 2.4204 km pour 3.0000 km (rapport 0.807)
+    pire écart   : 322P (comet, TOL-40) [2451402.5 -> 2451433.5] JD, 31 j, sens avant, JPL#10 : 2.4204 km pour 3.0000 km (rapport 0.807)
+[référence]    TOL-40 arrière : 1316400 propagations, 9530 objets ; rapport écart/seuil médian 0.0026, p99 0.0177, max 0.7937
+    pire rapport : 177651 (neo, TOL-40) [2458666.5 -> 2459032.5] JD, 366 j, sens arrière, JPL#152 : 2.3812 km pour 3.0000 km (rapport 0.794)
+    pire écart   : 177651 (neo, TOL-40) [2458666.5 -> 2459032.5] JD, 366 j, sens arrière, JPL#152 : 2.3812 km pour 3.0000 km (rapport 0.794)
+[référence]    TOL-39   avant : 297984 propagations, 457 objets ; rapport écart/seuil médian 0.0000, p99 0.4029, max 1.0793
+    pire rapport : 137052 (neo, TOL-39) [2458301.5 -> 2458666.5] JD, 365 j, sens avant, JPL#318 : 1.3268 km pour 1.2293 km (rapport 1.079, r_min 1.067 au)
+    pire écart   : 205P-B (comet, TOL-39) [2464810.5 -> 2464842.5] JD, 32 j, sens avant, JPL#3 : 223594.3004 km pour 797139.7846 km (rapport 0.280, r_min 1.478 au)
+[référence]    TOL-39 arrière : 297984 propagations, 457 objets ; rapport écart/seuil médian 0.0000, p99 0.4040, max 0.8056
+    pire rapport : 1566 (pha, TOL-39) [2457571.5 -> 2457936.5] JD, 365 j, sens arrière, JPL#196 : 1.1535 km pour 1.4319 km (rapport 0.806, r_min 0.510 au)
+    pire écart   : 205P-B (comet, TOL-39) [2464810.5 -> 2464842.5] JD, 32 j, sens arrière, JPL#3 : 224797.2593 km pour 797139.7846 km (rapport 0.282, r_min 1.478 au)
+[référence] TOL-40, pire écart de la population centaur : 606357 (centaur, TOL-40) [2459397.5 -> 2459762.5] JD, 365 j, sens arrière, JPL#22 : 0.7367 km pour 3.0000 km (rapport 0.246)
+[référence] TOL-40, pire écart de la population comet : 322P (comet, TOL-40) [2451402.5 -> 2451433.5] JD, 31 j, sens avant, JPL#10 : 2.4204 km pour 3.0000 km (rapport 0.807)
+[référence] TOL-40, pire écart de la population jupiter-trojan : 36279 (jupiter-trojan, TOL-40) [2458666.5 -> 2459032.5] JD, 366 j, sens avant, JPL#50 : 0.2391 km pour 3.0000 km (rapport 0.080)
+[référence] TOL-40, pire écart de la population main-belt : 898 (main-belt, TOL-40) [2458301.5 -> 2458666.5] JD, 365 j, sens arrière, JPL#72 : 1.2422 km pour 3.0000 km (rapport 0.414)
+[référence] TOL-40, pire écart de la population mars-crosser : 4205 (mars-crosser, TOL-40) [2458301.5 -> 2458666.5] JD, 365 j, sens avant, JPL#55 : 1.1264 km pour 3.0000 km (rapport 0.375)
+[référence] TOL-40, pire écart de la population neo : 177651 (neo, TOL-40) [2458666.5 -> 2459032.5] JD, 366 j, sens arrière, JPL#152 : 2.3812 km pour 3.0000 km (rapport 0.794)
+[référence] TOL-40, pire écart de la population pha : 374158 (pha, TOL-40) [2458301.5 -> 2458666.5] JD, 365 j, sens avant, JPL#96 : 2.1348 km pour 3.0000 km (rapport 0.712)
+[référence] TOL-40, pire écart de la population tno : 517717 (tno, TOL-40) [2458301.5 -> 2458666.5] JD, 365 j, sens avant, JPL#49 : 0.4637 km pour 3.0000 km (rapport 0.155)
+[référence] référence 433 : pire paire de fermeture : 433 (neo, TOL-40) [2477659.5 -> 2478025.5] JD, 366 j, sens avant, JPL#659 : 0.0859 km pour 3.0000 km (rapport 0.029)
+[référence] référence 3122 : pire paire de fermeture : 3122 (pha, TOL-40) [2478390.5 -> 2478755.5] JD, 365 j, sens avant, JPL#1063 : 0.0736 km pour 3.0000 km (rapport 0.025)
+[référence] référence 65803 : pire paire de fermeture : 65803 (pha, TOL-40) [2476564.5 -> 2476929.5] JD, 365 j, sens arrière, JPL#240 : 0.0753 km pour 3.0000 km (rapport 0.025)
+[référence] référence 99942 : pire paire de fermeture : 99942 (pha, TOL-39) [2464876.5 -> 2465241.5] JD, 365 j, sens arrière, JPL#220 : 6.1291 km pour 19.0825 km (rapport 0.321, r_min 0.910 au)
+[référence] référence 1P : pire paire de fermeture : 1P (comet, TOL-39) [2474026.5 -> 2474058.5] JD, 32 j, sens avant, JPL#75 : 127.5649 km pour 372.5134 km (rapport 0.342, r_min 0.593 au)
+[référence] référence 67P : pire paire de fermeture : 67P (comet, TOL-39) [2461898.5 -> 2461930.5] JD, 32 j, sens arrière, JPL#K284/1 : 53.0672 km pour 169.6723 km (rapport 0.313, r_min 1.261 au)
+[référence] référence 7P : pire paire de fermeture : 7P (comet, TOL-39) [2478538.5 -> 2478570.5] JD, 32 j, sens avant, JPL#33 : 13.1712 km pour 41.9328 km (rapport 0.314, r_min 2.071 au)
+[référence] dépassements sans le retard DT : 43 ; avec : 1
+[référence] DÉPASSEMENTS : 1 propagations, 1 objets (TOL-40 0, TOL-39 1, TOL-48 0, TOL-48+39 0)
+    1 paires en dépassement pour 137052 ; pire : 137052 (neo, TOL-39) [2458301.5 -> 2458666.5] JD, 365 j, sens avant, JPL#318 : 1.3268 km pour 1.2293 km (rapport 1.079, r_min 1.067 au)
+[référence] SIGNALÉ : 137052 (neo, TOL-39) [2458301.5 -> 2458666.5] JD, 365 j, sens avant, JPL#318 : 1.3268 km pour 1.2293 km (rapport 1.079, r_min 1.067 au) ; solution JPL#318 stockée, JPL#319 servie depuis le 2026-11-03 : pas de re-requête ; cause de l'écart non établie
+[référence] dépassements : 1 signalés, 0 à corriger
+  production 14 corps : 2000/12322 groupes, 34 s
+  production 14 corps : 4000/12322 groupes, 39 s
+        SLOW [>180.000s] (───) pandora-world::p4b_closure_full closure_holds_on_the_full_set_for_every_object_and_pair
+  production 14 corps : 6000/12322 groupes, 42 s
+  production 14 corps : 8000/12322 groupes, 43 s
+  production 14 corps : 10000/12322 groupes, 43 s
+  production 14 corps : 12000/12322 groupes, 44 s
+  production 14 corps : 12322/12322 groupes, 44 s
+production 14 corps : 3238549 propagations en 45 s ; retard DT : 29 objets, 33408 paires (33273 lues sur les voisins, 135 avec repli par la conique) ; empreinte SHA-256 c9b1837a3d91aaf4c905c3d476726e84217d106a831ef105094382f6fbd4bc5b
+[production]    TOL-40   avant : 1317700 propagations, 9543 objets ; rapport écart/seuil médian 0.0096, p99 0.2406, max 45.5339
+    pire rapport : 2005 (main-belt, TOL-40) [2474737.5 -> 2475103.5] JD, 366 j, sens avant, JPL#66 : 136.6017 km pour 3.0000 km (rapport 45.534)
+    pire écart   : 2005 (main-belt, TOL-40) [2474737.5 -> 2475103.5] JD, 366 j, sens avant, JPL#66 : 136.6017 km pour 3.0000 km (rapport 45.534)
+[production]    TOL-40 arrière : 1317700 propagations, 9543 objets ; rapport écart/seuil médian 0.0108, p99 0.2847, max 50.4078
+    pire rapport : 3946 (main-belt, TOL-40) [2450631.5 -> 2450996.5] JD, 365 j, sens arrière, JPL#101 : 151.2233 km pour 3.0000 km (rapport 50.408)
+    pire écart   : 3946 (main-belt, TOL-40) [2450631.5 -> 2450996.5] JD, 365 j, sens arrière, JPL#101 : 151.2233 km pour 3.0000 km (rapport 50.408)
+[production]    TOL-39   avant : 297984 propagations, 457 objets ; rapport écart/seuil médian 0.0001, p99 0.4072, max 19.5485
+    pire rapport : 11054 (neo, TOL-39) [2453553.5 -> 2453918.5] JD, 365 j, sens avant, JPL#337 : 20.7580 km pour 1.0619 km (rapport 19.548, r_min 2.439 au)
+    pire écart   : 205P-B (comet, TOL-39) [2464810.5 -> 2464842.5] JD, 32 j, sens avant, JPL#3 : 223594.3003 km pour 797139.7846 km (rapport 0.280, r_min 1.478 au)
+[production]    TOL-39 arrière : 297984 propagations, 457 objets ; rapport écart/seuil médian 0.0001, p99 0.4741, max 27.9900
+    pire rapport : 11054 (neo, TOL-39) [2455379.5 -> 2455744.5] JD, 365 j, sens arrière, JPL#337 : 33.7389 km pour 1.2054 km (rapport 27.990, r_min 1.339 au)
+    pire écart   : 205P-B (comet, TOL-39) [2464810.5 -> 2464842.5] JD, 32 j, sens arrière, JPL#3 : 224797.2592 km pour 797139.7846 km (rapport 0.282, r_min 1.478 au)
+[production]    TOL-48   avant : 4595 propagations, 644 objets ; rapport écart/seuil médian 0.0000, p99 0.0000, max 0.0169
+    pire rapport : 308635 (pha, TOL-48) [2479249.5 -> 2479250.5] JD, 1 j, sens avant, JPL#137 : 0.0169 km pour 1.0000 km (rapport 0.017)
+    pire écart   : 308635 (pha, TOL-48) [2479249.5 -> 2479250.5] JD, 1 j, sens avant, JPL#137 : 0.0169 km pour 1.0000 km (rapport 0.017)
+[production] TOL-48+39   avant : 2586 propagations, 176 objets ; rapport écart/seuil médian 0.0000, p99 0.0005, max 0.5801
+    pire rapport : 99942 (pha, TOL-48+39) [2462239.5 -> 2462240.5] JD, 1 j, sens avant, JPL#220 : 0.5801 km pour 1.0001 km (rapport 0.580, r_min 1.003 au)
+    pire écart   : 252P (comet, TOL-48+39) [2457467.5 -> 2457468.5] JD, 1 j, sens avant, JPL#K212/2 : 0.9766 km pour 4.0024 km (rapport 0.244, r_min 0.998 au)
+[production] TOL-40, pire écart de la population centaur : 944 (centaur, TOL-40) [2448074.5 -> 2448439.5] JD, 365 j, sens avant, JPL#64 : 5.9057 km pour 3.0000 km (rapport 1.969)
+[production] TOL-40, pire écart de la population comet : 322P (comet, TOL-40) [2451402.5 -> 2451433.5] JD, 31 j, sens avant, JPL#10 : 2.4203 km pour 3.0000 km (rapport 0.807)
+[production] TOL-40, pire écart de la population jupiter-trojan : 4835 (jupiter-trojan, TOL-40) [2451727.5 -> 2452092.5] JD, 365 j, sens arrière, JPL#64 : 0.4499 km pour 3.0000 km (rapport 0.150)
+[production] TOL-40, pire écart de la population main-belt : 3946 (main-belt, TOL-40) [2450631.5 -> 2450996.5] JD, 365 j, sens arrière, JPL#101 : 151.2233 km pour 3.0000 km (rapport 50.408)
+[production] TOL-40, pire écart de la population mars-crosser : 22601 (mars-crosser, TOL-40) [2461223.5 -> 2461588.5] JD, 365 j, sens arrière, JPL#66 : 10.6185 km pour 3.0000 km (rapport 3.540)
+[production] TOL-40, pire écart de la population neo : 1917 (neo, TOL-40) [2475833.5 -> 2476198.5] JD, 365 j, sens avant, JPL#679 : 33.5576 km pour 3.0000 km (rapport 11.186)
+[production] TOL-40, pire écart de la population pha : 184266 (pha, TOL-40) [2458301.5 -> 2458666.5] JD, 365 j, sens arrière, JPL#76 : 55.2707 km pour 3.0000 km (rapport 18.424)
+[production] TOL-40, pire écart de la population tno : 517717 (tno, TOL-40) [2458301.5 -> 2458666.5] JD, 365 j, sens avant, JPL#49 : 0.4596 km pour 3.0000 km (rapport 0.153)
+[production] référence 10 : pire paire de fermeture : 10 (main-belt, TOL-40) [2459397.5 -> 2459762.5] JD, 365 j, sens arrière, JPL#129 : 2.3012 km pour 3.0000 km (rapport 0.767)
+[production] référence 433 : pire paire de fermeture : 433 (neo, TOL-40) [2478755.5 -> 2479120.5] JD, 365 j, sens arrière, JPL#659 : 0.8233 km pour 3.0000 km (rapport 0.274)
+[production] référence 3122 : pire paire de fermeture : 3122 (pha, TOL-40) [2476929.5 -> 2477294.5] JD, 365 j, sens arrière, JPL#1063 : 0.7988 km pour 3.0000 km (rapport 0.266)
+[production] référence 65803 : pire paire de fermeture : 65803 (pha, TOL-40) [2449535.5 -> 2449900.5] JD, 365 j, sens arrière, JPL#240 : 0.5834 km pour 3.0000 km (rapport 0.194)
+[production] référence 99942 : pire paire de fermeture : 99942 (pha, TOL-39) [2459397.5 -> 2459762.5] JD, 365 j, sens arrière, JPL#220 : 7.7883 km pour 27.9008 km (rapport 0.279, r_min 0.746 au)
+[production] référence 1P : pire paire de fermeture : 1P (comet, TOL-39) [2474026.5 -> 2474058.5] JD, 32 j, sens avant, JPL#75 : 127.5651 km pour 372.5134 km (rapport 0.342, r_min 0.593 au)
+[production] référence 67P : pire paire de fermeture : 67P (comet, TOL-39) [2461898.5 -> 2461930.5] JD, 32 j, sens arrière, JPL#K284/1 : 53.0670 km pour 169.6723 km (rapport 0.313, r_min 1.261 au)
+[production] référence 7P : pire paire de fermeture : 7P (comet, TOL-39) [2478538.5 -> 2478570.5] JD, 32 j, sens avant, JPL#33 : 13.1711 km pour 41.9328 km (rapport 0.314, r_min 2.071 au)
+[production] fermeture au seuil de TOL-40 / TOL-39 (information : ce n'est plus le contrôle des données) : 2853 dépassements sans DT, 2811 avec DT
+[production] DÉPASSEMENTS : 2811 propagations, 1500 objets (TOL-40 2626, TOL-39 185, TOL-48 0, TOL-48+39 0)
+    2 paires en dépassement pour 3200 ; pire : 3200 (pha, TOL-39) [2458301.5 -> 2458666.5] JD, 365 j, sens arrière, JPL#1029 : 21.2304 km pour 9.7988 km (rapport 2.167, r_min 0.146 au)
+    1 paires en dépassement pour 242450 ; pire : 242450 (pha, TOL-40) [2477659.5 -> 2478025.5] JD, 366 j, sens arrière, JPL#297 : 3.1402 km pour 3.0000 km (rapport 1.047)
+    2 paires en dépassement pour 1620 ; pire : 1620 (pha, TOL-39) [2460858.5 -> 2461223.5] JD, 365 j, sens arrière, JPL#965 : 1.5028 km pour 1.1604 km (rapport 1.295, r_min 0.828 au)
+    1 paires en dépassement pour 159857 ; pire : 159857 (pha, TOL-40) [2464145.5 -> 2464510.5] JD, 365 j, sens avant, JPL#408 : 10.4861 km pour 3.0000 km (rapport 3.495)
+    1 paires en dépassement pour 1862 ; pire : 1862 (pha, TOL-39) [2459762.5 -> 2460127.5] JD, 365 j, sens arrière, JPL#579 : 1.6258 km pour 1.2281 km (rapport 1.324, r_min 0.692 au)
+    1 paires en dépassement pour 164121 ; pire : 164121 (pha, TOL-39) [2478755.5 -> 2479120.5] JD, 365 j, sens arrière, JPL#356 : 1.6690 km pour 1.3102 km (rapport 1.274, r_min 0.787 au)
+    3 paires en dépassement pour 4015 ; pire : 4015 (pha, TOL-40) [2449170.5 -> 2449535.5] JD, 365 j, sens avant, JPL#334 : 12.7125 km pour 3.0000 km (rapport 4.238)
+    7 paires en dépassement pour 68950 ; pire : 68950 (pha, TOL-39) [2459762.5 -> 2460127.5] JD, 365 j, sens arrière, JPL#530 : 3.1006 km pour 1.3750 km (rapport 2.255, r_min 0.719 au)
+    3 paires en dépassement pour 1566 ; pire : 1566 (pha, TOL-39) [2478025.5 -> 2478390.5] JD, 365 j, sens arrière, JPL#196 : 4.7999 km pour 1.5228 km (rapport 3.152, r_min 0.463 au)
+    5 paires en dépassement pour 66391 ; pire : 66391 (pha, TOL-39) [2449170.5 -> 2449535.5] JD, 365 j, sens arrière, JPL#368 : 11.4496 km pour 5.5512 km (rapport 2.063, r_min 0.200 au)
+    1 paires en dépassement pour 35107 ; pire : 35107 (pha, TOL-39) [2476929.5 -> 2477294.5] JD, 365 j, sens arrière, JPL#788 : 1.3635 km pour 1.0825 km (rapport 1.260, r_min 0.974 au)
+    1 paires en dépassement pour 251346 ; pire : 251346 (pha, TOL-40) [2449900.5 -> 2450266.5] JD, 366 j, sens avant, JPL#194 : 3.3471 km pour 3.0000 km (rapport 1.116)
+    3 paires en dépassement pour 7341 ; pire : 7341 (pha, TOL-39) [2466337.5 -> 2466702.5] JD, 365 j, sens avant, JPL#495 : 1.8243 km pour 1.0392 km (rapport 1.755, r_min 2.054 au)
+    3 paires en dépassement pour 85989 ; pire : 85989 (pha, TOL-39) [2478755.5 -> 2479120.5] JD, 365 j, sens arrière, JPL#530 : 4.0613 km pour 2.7748 km (rapport 1.464, r_min 0.324 au)
+    4 paires en dépassement pour 138127 ; pire : 138127 (pha, TOL-40) [2451727.5 -> 2452092.5] JD, 365 j, sens arrière, JPL#167 : 4.6047 km pour 3.0000 km (rapport 1.535)
+    1 paires en dépassement pour 85182 ; pire : 85182 (pha, TOL-40) [2464876.5 -> 2465241.5] JD, 365 j, sens avant, JPL#164 : 3.1924 km pour 3.0000 km (rapport 1.064)
+    1 paires en dépassement pour 89958 ; pire : 89958 (pha, TOL-40) [2458301.5 -> 2458666.5] JD, 365 j, sens arrière, JPL#190 : 9.2638 km pour 3.0000 km (rapport 3.088)
+    1 paires en dépassement pour 161989 ; pire : 161989 (pha, TOL-39) [2477659.5 -> 2478025.5] JD, 366 j, sens arrière, JPL#290 : 1.7855 km pour 1.3562 km (rapport 1.317, r_min 0.883 au)
+    5 paires en dépassement pour 5604 ; pire : 5604 (pha, TOL-39) [2477659.5 -> 2478025.5] JD, 366 j, sens arrière, JPL#302 : 2.7159 km pour 1.6729 km (rapport 1.624, r_min 0.552 au)
+    1 paires en dépassement pour 7822 ; pire : 7822 (pha, TOL-39) [2476564.5 -> 2476929.5] JD, 365 j, sens arrière, JPL#316 : 1.3336 km pour 1.2883 km (rapport 1.035, r_min 0.938 au)
+    4 paires en dépassement pour 4769 ; pire : 4769 (pha, TOL-39) [2458666.5 -> 2459032.5] JD, 366 j, sens arrière, JPL#187 : 2.6169 km pour 1.8310 km (rapport 1.429, r_min 0.559 au)
+    1 paires en dépassement pour 290772 ; pire : 290772 (pha, TOL-40) [2449900.5 -> 2450266.5] JD, 366 j, sens arrière, JPL#44 : 5.2051 km pour 3.0000 km (rapport 1.735)
+    2 paires en dépassement pour 22753 ; pire : 22753 (pha, TOL-39) [2459032.5 -> 2459397.5] JD, 365 j, sens arrière, JPL#329 : 3.6202 km pour 2.4784 km (rapport 1.461, r_min 0.524 au)
+    1 paires en dépassement pour 212546 ; pire : 212546 (pha, TOL-40) [2450996.5 -> 2451361.5] JD, 365 j, sens avant, JPL#110 : 4.5659 km pour 3.0000 km (rapport 1.522)
+    3 paires en dépassement pour 88254 ; pire : 88254 (pha, TOL-40) [2476929.5 -> 2477294.5] JD, 365 j, sens arrière, JPL#214 : 4.3593 km pour 3.0000 km (rapport 1.453)
+    1 paires en dépassement pour 90403 ; pire : 90403 (pha, TOL-39) [2477294.5 -> 2477659.5] JD, 365 j, sens arrière, JPL#285 : 1.7829 km pour 1.4942 km (rapport 1.193, r_min 0.889 au)
+    1 paires en dépassement pour 310560 ; pire : 310560 (pha, TOL-40) [2457571.5 -> 2457936.5] JD, 365 j, sens arrière, JPL#81 : 3.3070 km pour 3.0000 km (rapport 1.102)
+    2 paires en dépassement pour 141851 ; pire : 141851 (pha, TOL-40) [2442961.5 -> 2443326.5] JD, 365 j, sens arrière, JPL#180 : 7.2027 km pour 3.0000 km (rapport 2.401)
+    1 paires en dépassement pour 13651 ; pire : 13651 (pha, TOL-39) [2477294.5 -> 2477659.5] JD, 365 j, sens arrière, JPL#193 : 1.2929 km pour 1.2540 km (rapport 1.031, r_min 0.944 au)
+    1 paires en dépassement pour 366774 ; pire : 366774 (pha, TOL-40) [2474007.5 -> 2474372.5] JD, 365 j, sens arrière, JPL#170 : 4.0427 km pour 3.0000 km (rapport 1.348)
+    2 paires en dépassement pour 671294 ; pire : 671294 (pha, TOL-40) [2444422.5 -> 2444787.5] JD, 365 j, sens arrière, JPL#108 : 3.3247 km pour 3.0000 km (rapport 1.108)
+    1 paires en dépassement pour 405212 ; pire : 405212 (pha, TOL-40) [2459032.5 -> 2459397.5] JD, 365 j, sens arrière, JPL#102 : 4.5303 km pour 3.0000 km (rapport 1.510)
+    4 paires en dépassement pour 141525 ; pire : 141525 (pha, TOL-40) [2476929.5 -> 2477294.5] JD, 365 j, sens arrière, JPL#140 : 6.0630 km pour 3.0000 km (rapport 2.021)
+    3 paires en dépassement pour 137126 ; pire : 137126 (pha, TOL-39) [2474737.5 -> 2475103.5] JD, 366 j, sens arrière, JPL#215 : 2.9043 km pour 1.1178 km (rapport 2.598, r_min 2.122 au)
+    1 paires en dépassement pour 26663 ; pire : 26663 (pha, TOL-40) [2463415.5 -> 2463780.5] JD, 365 j, sens avant, JPL#187 : 7.9213 km pour 3.0000 km (rapport 2.640)
+    4 paires en dépassement pour 162998 ; pire : 162998 (pha, TOL-40) [2472181.5 -> 2472546.5] JD, 365 j, sens avant, JPL#229 : 10.7616 km pour 3.0000 km (rapport 3.587)
+    1 paires en dépassement pour 450894 ; pire : 450894 (pha, TOL-40) [2454663.5 -> 2455014.5] JD, 351 j, sens arrière, JPL#113 : 3.4722 km pour 3.0000 km (rapport 1.157)
+    1 paires en dépassement pour 612522 ; pire : 612522 (pha, TOL-40) [2447709.5 -> 2448074.5] JD, 365 j, sens arrière, JPL#131 : 3.2014 km pour 3.0000 km (rapport 1.067)
+    5 paires en dépassement pour 144900 ; pire : 144900 (pha, TOL-40) [2476929.5 -> 2477294.5] JD, 365 j, sens arrière, JPL#135 : 6.4833 km pour 3.0000 km (rapport 2.161)
+    1 paires en dépassement pour 153002 ; pire : 153002 (pha, TOL-40) [2476198.5 -> 2476564.5] JD, 366 j, sens arrière, JPL#84 : 3.8556 km pour 3.0000 km (rapport 1.285)
+    3 paires en dépassement pour 175706 ; pire : 175706 (pha, TOL-39) [2459397.5 -> 2459762.5] JD, 365 j, sens arrière, JPL#243 : 2.0359 km pour 1.7506 km (rapport 1.163, r_min 0.699 au)
+    2 paires en dépassement pour 11500 ; pire : 11500 (pha, TOL-39) [2458666.5 -> 2459032.5] JD, 366 j, sens arrière, JPL#264 : 2.2334 km pour 2.0693 km (rapport 1.079, r_min 0.696 au)
+    2 paires en dépassement pour 141495 ; pire : 141495 (pha, TOL-39) [2460858.5 -> 2461223.5] JD, 365 j, sens arrière, JPL#246 : 11.8896 km pour 7.4345 km (rapport 1.599, r_min 0.249 au)
+    1 paires en dépassement pour 363505 ; pire : 363505 (pha, TOL-39) [2476929.5 -> 2477294.5] JD, 365 j, sens arrière, JPL#317 : 2.1057 km pour 1.8994 km (rapport 1.109, r_min 0.518 au)
+    10 paires en dépassement pour 434326 ; pire : 434326 (pha, TOL-40) [2465606.5 -> 2465971.5] JD, 365 j, sens arrière, JPL#36 : 7.5090 km pour 3.0000 km (rapport 2.503)
+    1 paires en dépassement pour 3362 ; pire : 3362 (pha, TOL-40) [2444056.5 -> 2444422.5] JD, 366 j, sens arrière, JPL#24 : 3.3226 km pour 3.0000 km (rapport 1.108)
+    2 paires en dépassement pour 882845 ; pire : 882845 (pha, TOL-40) [2458666.5 -> 2459032.5] JD, 366 j, sens arrière, JPL#31 : 4.5899 km pour 3.0000 km (rapport 1.530)
+    2 paires en dépassement pour 6239 ; pire : 6239 (pha, TOL-39) [2476564.5 -> 2476929.5] JD, 365 j, sens arrière, JPL#334 : 2.2894 km pour 1.7959 km (rapport 1.275, r_min 0.675 au)
+    2 paires en dépassement pour 471926 ; pire : 471926 (pha, TOL-40) [2469624.5 -> 2469989.5] JD, 365 j, sens arrière, JPL#48 : 4.3598 km pour 3.0000 km (rapport 1.453)
+    2 paires en dépassement pour 374158 ; pire : 374158 (pha, TOL-40) [2463415.5 -> 2463780.5] JD, 365 j, sens arrière, JPL#96 : 6.2445 km pour 3.0000 km (rapport 2.081)
+    1 paires en dépassement pour 171576 ; pire : 171576 (pha, TOL-40) [2460493.5 -> 2460858.5] JD, 365 j, sens arrière, JPL#134 : 3.0405 km pour 3.0000 km (rapport 1.014)
+    1 paires en dépassement pour 85236 ; pire : 85236 (pha, TOL-39) [2459397.5 -> 2459762.5] JD, 365 j, sens arrière, JPL#172 : 2.1251 km pour 1.7367 km (rapport 1.224, r_min 0.850 au)
+    2 paires en dépassement pour 387505 ; pire : 387505 (pha, TOL-40) [2451361.5 -> 2451727.5] JD, 366 j, sens arrière, JPL#76 : 7.3092 km pour 3.0000 km (rapport 2.436)
+    2 paires en dépassement pour 162882 ; pire : 162882 (pha, TOL-39) [2459397.5 -> 2459762.5] JD, 365 j, sens arrière, JPL#158 : 4.5068 km pour 3.1198 km (rapport 1.445, r_min 0.565 au)
+    1 paires en dépassement pour 761121 ; pire : 761121 (pha, TOL-40) [2446978.5 -> 2447344.5] JD, 366 j, sens arrière, JPL#62 : 3.7979 km pour 3.0000 km (rapport 1.266)
+    3 paires en dépassement pour 756064 ; pire : 756064 (pha, TOL-40) [2451361.5 -> 2451727.5] JD, 366 j, sens arrière, JPL#26 : 3.7386 km pour 3.0000 km (rapport 1.246)
+    1 paires en dépassement pour 267720 ; pire : 267720 (pha, TOL-40) [2457571.5 -> 2457936.5] JD, 365 j, sens arrière, JPL#85 : 3.1439 km pour 3.0000 km (rapport 1.048)
+    3 paires en dépassement pour 439437 ; pire : 439437 (pha, TOL-40) [2475468.5 -> 2475833.5] JD, 365 j, sens arrière, JPL#107 : 3.8408 km pour 3.0000 km (rapport 1.280)
+    1 paires en dépassement pour 504256 ; pire : 504256 (pha, TOL-40) [2469624.5 -> 2469989.5] JD, 365 j, sens avant, JPL#120 : 5.0421 km pour 3.0000 km (rapport 1.681)
+    1 paires en dépassement pour 612050 ; pire : 612050 (pha, TOL-40) [2465606.5 -> 2465971.5] JD, 365 j, sens arrière, JPL#61 : 5.4862 km pour 3.0000 km (rapport 1.829)
+[TOL-40b écart à + 1 an depuis un état JPL, astéroïdes sans paramètres, production] 1842808 mesures ; médiane 0.0575 km ; p99 0.9783 km (PASS), p99,9 3.6588 km (PASS), max 151.2233 km (PASS) ; seuils 1.5 / 5 / 200 km
+        SLOW [>240.000s] (───) pandora-world::p4b_closure_full closure_holds_on_the_full_set_for_every_object_and_pair
+  milieux : 2000/5816 groupes, 81 s
+  milieux : 4000/5816 groupes, 101 s
+  milieux : 5816/5816 groupes, 109 s
+1614366 milieux et 92066 départs à + 1 an en 109 s ; empreinte SHA-256 aa2f7efec9757c22f5ded80bff5b2bac4e4a0a3282244a67e8d0e3cc5278af66
+    pire écart à T0 : 2005 (JD 2474737.5) 64.101 km
+    pire écart à T0 : 3946 (JD 2450631.5) 44.480 km
+    pire écart à T0 : 8330 (JD 2462684.5) 39.508 km
+    pire écart à T0 : 2907 (JD 2477659.5) 39.180 km
+    pire écart à T0 : 765 (JD 2455014.5) 38.188 km
+    pire écart à T0 : 2005 (JD 2474372.5) 36.475 km
+    pire écart à T0 : 3342 (JD 2465971.5) 27.717 km
+    pire écart à T0 : 4803 (JD 2457571.5) 24.627 km
+    pire écart à T0 : 5433 (JD 2475468.5) 24.000 km
+    pire écart à T0 : 5199 (JD 2456840.5) 23.669 km
+    pire écart à T0 : 7999 (JD 2476564.5) 21.974 km
+    pire écart à T0 : 1227 (JD 2459032.5) 21.784 km
+[exactitude à T0] TOL-38 astéroïdes sans paramètres : 920091 milieux ; médiane 0.0167 km, p99 0.3531 km, p99,9 1.5301 km, max 64.1008 km (seuils 1 / 3 / 100 km)
+[exactitude à T0] TOL-38 comètes sans paramètres : 396296 milieux ; médiane 0.0001 km, p99 0.0010 km, p99,9 0.0047 km, max 0.3350 km (seuils 1 / 3 / 100 km)
+[exactitude à T0] TOL-39 (b) avec paramètres, écart brut : 297979 milieux ; médiane 0.0001 km, p99 0.0661 km, p99,9 0.2572 km, max 16.0844 km (seuils 1 / 3 / 100 km)
+[exactitude à T0] TOL-39 (b) avec paramètres, écart - B : 297979 milieux ; médiane 0.0000 km, p99 0.0000 km, p99,9 0.0365 km, max 16.0328 km (seuils 1 / 3 / 100 km)
+[TOL-40b écart à + 1 an depuis un T0 dérivé à mi-paire, production contre référence] 92066 mesures ; médiane 0.1209 km ; p99 2.0316 km (FAIL (information)), p99,9 7.2127 km (FAIL (information)), max 85.7279 km (PASS) ; seuils 1.5 / 5 / 200 km
+durée totale 295 s
+test closure_holds_on_the_full_set_for_every_object_and_pair ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 295.21s
+
+        PASS [ 295.226s] (1/1) pandora-world::p4b_closure_full closure_holds_on_the_full_set_for_every_object_and_pair
+────────────
+     Summary [ 295.227s] 1 test run: 1 passed (1 slow), 5 skipped
+exit=0

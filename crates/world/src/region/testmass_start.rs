@@ -127,18 +127,29 @@ fn massive_state_at(
     // Corps aplatis des conditions initiales (vides dans la scène d'E1.1) : les corps de l'état sont ceux de `ic.objects`.
     let ids: Vec<ObjectId> = ic.objects.iter().map(|(o, _)| o.id).collect();
     let zonal = crate::zonal::zonal_field_for_ids(&ids, &ic.oblate)?;
+    let mut bodies: Vec<BodyState> = ic
+        .objects
+        .iter()
+        .map(|(o, s)| BodyState {
+            position_m: s.position_m,
+            velocity_m_per_s: s.velocity_m_per_s,
+            gm_m3_per_s2: property(o, keys::GM),
+            radius_m: property(o, keys::RADIUS),
+        })
+        .collect();
+    // Référence à un seul bloc, sans point B : `delta_B` de chaque système est porté par sa planète (règle 8 du § 4.2, lot 4b), comme
+    // le monde du produit le porte au point B. Écart résiduel sur une masse-test lointaine : dipolaire, `delta_B |rho_P| / d^3`.
+    for system in &ic.systems {
+        let Some((planet, _)) = system.rho.first() else {
+            continue;
+        };
+        if let Some(at) = ids.iter().position(|id| id == planet) {
+            bodies[at].gm_m3_per_s2 += system.residual_gm_m3_per_s2;
+        }
+    }
     let state = State {
         t_tdb_s: node_tdb_s,
-        bodies: ic
-            .objects
-            .iter()
-            .map(|(o, s)| BodyState {
-                position_m: s.position_m,
-                velocity_m_per_s: s.velocity_m_per_s,
-                gm_m3_per_s2: property(o, keys::GM),
-                radius_m: property(o, keys::RADIUS),
-            })
-            .collect(),
+        bodies,
     };
     Ok((state, zonal))
 }

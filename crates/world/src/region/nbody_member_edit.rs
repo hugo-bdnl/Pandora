@@ -215,14 +215,24 @@ impl<I: Integrator> NBodyRegion<I> {
                     "région N-corps : GM total du système {rank} invalide ({total})"
                 )));
             }
+            // Le point B du global porte `μ_S' + δ_B` (règle 6 du § 4.2) : avec `δ_B < 0` (Uranus, Neptune), un `μ_S'` petit le rendrait
+            // nul ou négatif ; l'événement est refusé avant toute mutation (le GM d'un corps du global est strictement positif).
+            let global = subs.def(rank).global_gm_for(total);
+            if !(global.is_finite() && global > 0.0) {
+                return Err(invalid(format!(
+                    "région N-corps : GM du point B du système {rank} invalide ({global}) après l'événement (μ_S' = {total}, δ_B = {})",
+                    subs.def(rank).residual_gm_m3_per_s2
+                )));
+            }
             let shift_pos = weighted_mean(&gm, &d, total);
             let shift_vel = weighted_mean(&gm, &dv, total);
             let rho_new: Vec<[f64; 3]> = d.iter().map(|x| sub3(*x, shift_pos)).collect();
             let drho_new: Vec<[f64; 3]> = dv.iter().map(|x| sub3(*x, shift_vel)).collect();
+            // Le point B du global porte `μ_S' + δ_B` : le résidu est constant (lunes-et-aplatissement.md § 4.2 règle 6).
             let b_new = BodyState {
                 position_m: add3(b_old.position_m, shift_pos),
                 velocity_m_per_s: add3(b_old.velocity_m_per_s, shift_vel),
-                gm_m3_per_s2: total,
+                gm_m3_per_s2: global,
                 radius_m: radius_m[0],
             };
             for &m in &edited {

@@ -15,8 +15,11 @@ pub enum SaveError {
     /// Une migration ne peut pas produire un état exact (ADR-0027 point 7) ; l'argument est la version lue.
     StateObsolete(u32),
     /// Fichier d'E1.1, antérieur aux lunes (D108, ADR-0027 amendement) : l'étape de migration « E1.1 vers E1.2 » refuse
-    /// toujours ; l'argument est la version lue. Les textes FR et EN sont du lot 3f.
+    /// toujours ; l'argument est la version lue. Textes FR et EN : `scenario-pre-moons` et `save-pre-moons` de `i18n`.
     PreMoons(u32),
+    /// Partie d'avant le correctif des masses des systèmes de lunes (lot 4b : version 2 du codec N-corps ou 1 du codec
+    /// analytique) : jamais lue, à recréer. Texte FR et EN : `save-pre-barycentre-gm` de `i18n`.
+    PreBarycentreGm,
     Syntax(String),
     Invalid(String),
     /// Section incohérente avec l'en-tête ; `what` : `length`, `digest` ou `codec`.
@@ -47,6 +50,7 @@ impl SaveError {
             Self::VersionUnsupported(_) => "save-version-unsupported",
             Self::StateObsolete(_) => "save-state-obsolete",
             Self::PreMoons(_) => "save-pre-moons",
+            Self::PreBarycentreGm => "save-pre-barycentre-gm",
             Self::Syntax(_) => "save-syntax",
             Self::Invalid(_) => "save-invalid",
             Self::Section { .. } => "save-section",
@@ -58,7 +62,7 @@ impl SaveError {
         match self {
             Self::Io(d) | Self::Syntax(d) | Self::Invalid(d) => vec![arg("detail", d)],
             Self::TooLarge => vec![arg("max_bytes", MAX_SAVE_BYTES)],
-            Self::Signature => Vec::new(),
+            Self::Signature | Self::PreBarycentreGm => Vec::new(),
             Self::VersionUnsupported(v) => {
                 vec![arg("version", v), arg("current", SAVE_VERSION)]
             }

@@ -1,0 +1,4 @@
+# CA-108 (revue du diff) : crates/events entre aea07f0 (E1.1) et 66062a7
+(vide = aucune modification du registre d'événements)
+# grep moon/lune/member dans crates/events/src :
+# grep branches propres aux lunes dans world/src/world_events.rs, content :

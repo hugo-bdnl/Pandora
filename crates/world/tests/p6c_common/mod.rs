@@ -290,6 +290,7 @@ pub fn region_build(objects: &[(Object, StateVector)]) -> RegionBuild {
             .map_or(0.0, |q| q.value_si)
     };
     RegionBuild {
+        flat_planets: Default::default(),
         zonal: None,
         systems: None,
         t0_tdb_s: 0.0,

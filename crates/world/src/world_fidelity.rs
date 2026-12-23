@@ -102,7 +102,7 @@ fn first_unbound(
                     relative_energy(
                         minus(centre.position_m, p_state.position_m),
                         minus(centre.velocity_m_per_s, p_state.velocity_m_per_s),
-                        p_gm + mu_s,
+                        p_gm + mu_s + g.residual_gm_m3_per_s2,
                     )
                 }
                 None => relative_energy(
@@ -227,7 +227,11 @@ impl World {
             .filter_map(|def| {
                 let planet = massive(def.planet)?;
                 let moons: Vec<usize> = def.members.iter().filter_map(|m| massive(*m)).collect();
-                (!moons.is_empty()).then_some(AnalyticGroup { planet, moons })
+                (!moons.is_empty()).then_some(AnalyticGroup {
+                    planet,
+                    moons,
+                    residual_gm_m3_per_s2: def.residual_gm_m3_per_s2,
+                })
             })
             .collect()
     }
@@ -363,12 +367,15 @@ impl World {
             let layout = AnalyticGroup {
                 planet: 0,
                 moons: (1..gm.len()).collect(),
+                residual_gm_m3_per_s2: def.residual_gm_m3_per_s2,
             };
             let (centre, mu_s) = crate::region::analytic_group_barycentre(&gm, &states, &layout);
             candidates.push(SystemBuild {
                 system: rank,
                 barycentre: centre,
                 gm_m3_per_s2: mu_s,
+                // Constantes du magasin = celles des données : le point B porte `μ_S + δ_B` comme à la construction (§ 4.2).
+                global_gm_m3_per_s2: def.global_gm_for(mu_s),
                 rho: states
                     .iter()
                     .map(|s| StateVector {
@@ -464,6 +471,7 @@ impl World {
         params.dt_max_test_mass_s = test_mass_dt_max_s(&massive, primary.map(|_| 0));
         let zonal = crate::zonal::zonal_field_for(&bodies, &self.oblate)?;
         let build = RegionBuild {
+            flat_planets: Arc::clone(&self.flat_planets),
             zonal,
             systems,
             t0_tdb_s: t_e,
@@ -493,7 +501,7 @@ impl World {
 }
 
 /// Les corps massifs du GLOBAL d'une région à construire : sans sous-système, les corps massifs de `bodies` ; avec, la planète
-/// d'un système formé est remplacée par son barycentre (GM `mu_S`, rayon de la planète) et ses lunes n'y sont pas.
+/// d'un système formé est remplacée par son barycentre (GM `GM_B^glob = mu_S + delta_B`, § 4.2 ; rayon de la planète) et ses lunes n'y sont pas.
 fn global_massive(bodies: &[RegionBody], systems: Option<&SystemsBuild>) -> Vec<BodyState> {
     let formed = |id: ObjectId| {
         systems.and_then(|s| {
@@ -513,7 +521,7 @@ fn global_massive(bodies: &[RegionBody], systems: Option<&SystemsBuild>) -> Vec<
             Some((sb, _)) => Some(BodyState {
                 position_m: sb.barycentre.position_m,
                 velocity_m_per_s: sb.barycentre.velocity_m_per_s,
-                gm_m3_per_s2: sb.gm_m3_per_s2,
+                gm_m3_per_s2: sb.global_gm_m3_per_s2,
                 radius_m: b.radius_m,
             }),
             None => Some(BodyState {

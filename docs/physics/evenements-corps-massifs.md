@@ -303,7 +303,7 @@ elle lisait la période de Mercure sans son excentricité, que l'événement cha
 **Règle D61**, qui la remplace :
 
 **Révision D110 (owner, 2026-11-23), texte de l'astrophysicist.** La règle s'applique à l'**état global seul** : en E1.2, `S'`
-contient les corps du global, dont le **barycentre** de chaque sous-système non dissous (GM `μ_S`), et **jamais un membre** de
+contient les corps du global, dont le **barycentre** de chaque sous-système non dissous (GM système de DE440 `GM_B^glob` depuis le 2026-12-18, [lunes § 4.2](lunes-et-aplatissement.md#42-gm-du-barycentre-dans-le-global--gm-système-de-de440-révisé-le-2026-12-18-lot-4b) ; `μ_S` avant), et **jamais un membre** de
 sous-système (planète au corps, lune). Les couples planète–lune internes en sont donc exclus par construction ; la paire
 Jupiter–Io, qui imposerait 4 j (×8 sur le coût des masses-tests), n'y entre pas. Après une **dissolution** (ADR-0029 § 4), la
 planète et ses lunes sont des corps du global et entrent dans la règle (4 j possible : coût accepté par D110, mesuré en B0-6).

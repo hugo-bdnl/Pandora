@@ -1,0 +1,14 @@
+== apres revue 4a-bis (tests seuls en noms exacts)
+courant (non ignores) 2608
+lent (non ignores) 44
+tout (non ignores) 2652
+intersection courant/lent : 0
+union == tout : oui
+ignores, sans filtre par defaut : 87
+ignores, avec filtre par defaut (--run-ignored ignored-only) : 87
+ignores exclus par le filtre par defaut : 0
+--run-ignored all --ignore-default-filter : 2739
+--run-ignored all (filtre par defaut) : 2695 ; partie lente (run-ignored all) : 44
+tout(non ignores) + ignores = 2739
+courant(run-ignored all) + lent(run-ignored all) = 2739
+ignores dans le niveau lent : 0

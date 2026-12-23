@@ -230,42 +230,65 @@ fn ef21_a_massive_body_created_inside_a_system_is_an_intrusion() {
 #[test]
 fn ef23_aimed_shot_applies_on_each_of_the_twelve_moons() {
     for (moon, _) in MOONS {
-        let mut world = product_world(true, false, 1);
-        let id = id_of(&world, moon);
-        let (gm, radius) = (quantity(&world, id, "gm"), quantity(&world, id, "radius"));
-        let v_lib = (2.0 * gm / (radius + 10.0)).sqrt();
-        let (t_e, t_i) = (t(5.0), t(5.0) + 2.0 * DAY_S);
-        let payload = json!({
-            "object": OBJECT_PLACEHOLDER, "kind": "meteor", "name": "Tir", "region": 0,
-            "mass_kg": 1.0e6, "radius_m": 10.0,
-            "trajectory": { "frame": "aimed", "target": id.0, "impact_epoch_tdb_s": t_i,
-                "impact_speed_m_per_s": 40_000.0_f64.max(3.0 * v_lib),
-                "arrival_direction": [0.3, -0.5, 0.8], "impact_parameter": 0.3, "azimuth_rad": 1.0 },
-        });
-        let spawn = world
-            .submit(EventKind("spawn-body".to_owned()), t_e, payload)
-            .expect("saisie");
-        world.advance_to(t_i + 3600.0).expect("avance");
-        assert_eq!(
-            world.event_status(spawn),
-            Some(EventStatus::Applied),
-            "{moon}"
-        );
-        let impacts: Vec<_> = world
-            .event_log()
-            .iter()
-            .filter(|e| e.origin == EventOrigin::Simulation && e.kind.0 == "impact")
-            .cloned()
-            .collect();
-        assert_eq!(impacts.len(), 1, "{moon} : un impact");
-        assert_eq!(
-            impacts[0].payload["target"],
-            json!(id.0),
-            "{moon} : la lune est touchée"
-        );
-        let dt = (impacts[0].epoch_tdb_s - t_i).abs();
-        assert!(dt <= 10.0, "{moon} : TOL-24, {dt} s");
+        aimed_shot_on(moon, None);
     }
+}
+
+/// Tir visé sur `moon` à 2 jours (vitesse `speed_m_per_s`, 40 km/s ou 3 `v_lib` par défaut) : appliqué, un impact sur la lune, à
+/// `TOL-24` de l'instant visé ; rend l'instant de l'impact.
+fn aimed_shot_on(moon: &str, speed_m_per_s: Option<f64>) -> f64 {
+    let mut world = product_world(true, false, 1);
+    let id = id_of(&world, moon);
+    let (gm, radius) = (quantity(&world, id, "gm"), quantity(&world, id, "radius"));
+    let v_lib = (2.0 * gm / (radius + 10.0)).sqrt();
+    let (t_e, t_i) = (t(5.0), t(5.0) + 2.0 * DAY_S);
+    let payload = json!({
+        "object": OBJECT_PLACEHOLDER, "kind": "meteor", "name": "Tir", "region": 0,
+        "mass_kg": 1.0e6, "radius_m": 10.0,
+        "trajectory": { "frame": "aimed", "target": id.0, "impact_epoch_tdb_s": t_i,
+            "impact_speed_m_per_s": speed_m_per_s.unwrap_or_else(|| 40_000.0_f64.max(3.0 * v_lib)),
+            "arrival_direction": [0.3, -0.5, 0.8], "impact_parameter": 0.3, "azimuth_rad": 1.0 },
+    });
+    let spawn = world
+        .submit(EventKind("spawn-body".to_owned()), t_e, payload)
+        .expect("saisie");
+    world.advance_to(t_i + 3600.0).expect("avance");
+    assert_eq!(
+        world.event_status(spawn),
+        Some(EventStatus::Applied),
+        "{moon}"
+    );
+    let impacts: Vec<_> = world
+        .event_log()
+        .iter()
+        .filter(|e| e.origin == EventOrigin::Simulation && e.kind.0 == "impact")
+        .cloned()
+        .collect();
+    assert_eq!(impacts.len(), 1, "{moon} : un impact");
+    assert_eq!(
+        impacts[0].payload["target"],
+        json!(id.0),
+        "{moon} : la lune est touchée"
+    );
+    let dt = (impacts[0].epoch_tdb_s - t_i).abs();
+    assert!(dt <= 10.0, "{moon} : TOL-24, {dt} s");
+    impacts[0].epoch_tdb_s
+}
+
+/// Lot 4b : quand `t_c = fl(origine + t_rel)` est arrondi vers le bas, la coupe exacte s'arrête avant la surface (particule non gelée)
+/// et le contact redétecté retombe sur les mêmes bits : seul l'essai à `t_c.next_up()` de `advance_regions` le résout (Ariel, à
+/// `569b6f3` puis au lot 4b avant le correctif : « contact détecté puis infirmé deux fois de suite »). Cas isolé par balayage de la
+/// vitesse sur les lunes d'Uranus (Ariel, 45 480 m/s ; Titania à 43 836 m/s avant le point `delta_B` au centroïde : le cas dépend des bits de la visée, à rebalayer si elle change) : le compteur d'essais du processus prouve que le chemin est pris, l'impact tombe à `TOL-24` de
+/// l'instant visé et à moins de 1 s de l'instant sans arrondi (un ulp de `t` vaut 1,2e-7 s).
+#[test]
+fn ef23_a_rounded_down_contact_time_goes_through_the_next_up_retry() {
+    let before = pandora_world::contact_nudges();
+    let epoch = aimed_shot_on("Ariel", Some(45_480.0));
+    assert!(
+        pandora_world::contact_nudges() > before,
+        "le tir doit passer par l'essai à l'ulp suivant"
+    );
+    assert!(epoch.is_finite() && (epoch - (t(5.0) + 2.0 * DAY_S)).abs() < 1.0);
 }
 
 #[test]

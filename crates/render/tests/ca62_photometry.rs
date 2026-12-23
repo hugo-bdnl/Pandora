@@ -32,6 +32,7 @@ fn sun_body() -> BodyDraw {
         radius_m: ph::SUN_RADIUS_M,
         orientation: glam::DQuat::IDENTITY,
         material: MaterialKey("sun".to_owned()),
+        shape: None,
     }
 }
 
@@ -44,6 +45,7 @@ fn frame<'a>(cam: pandora_coords::CameraView, bodies: &'a [BodyDraw]) -> RenderF
         markers: &[],
         radius_scale: 1.0,
         t_tdb_s: 0.0,
+        light_time: None,
     }
 }
 

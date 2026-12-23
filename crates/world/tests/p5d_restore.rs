@@ -108,6 +108,7 @@ fn solar_bodies() -> Vec<RegionBody> {
 
 fn solar_build() -> RegionBuild {
     RegionBuild {
+        flat_planets: Default::default(),
         zonal: None,
         systems: None,
         t0_tdb_s: T0_TDB_S,
@@ -156,6 +157,7 @@ fn digest(p: &dyn RegionPropagator) -> [u8; 32] {
 
 fn context(shards: usize) -> RebuildContext {
     RebuildContext {
+        flat_planets: Default::default(),
         shards,
         test_mass_categories: vec![CategoryId::new("speck")],
         oblate: Default::default(),

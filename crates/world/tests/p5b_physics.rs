@@ -174,6 +174,7 @@ fn conic_build(e0: f64, massive_companion: bool) -> RegionBuild {
         DynamicsRole::TestMass
     };
     RegionBuild {
+        flat_planets: Default::default(),
         zonal: None,
         systems: None,
         t0_tdb_s: 0.0,

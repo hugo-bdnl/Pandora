@@ -1,0 +1,7 @@
+# CA-121 (revue) : listes d'exclusion de corps dans le code des ombres
+crates/render/src/shadows/light_time.rs:32://! # Exclusions
+crates/render/src/shadows/mod.rs:16://! Tous les corps à rayon sont occultants, sans liste d'exclusion (EF-04b (2)), SAUF le Soleil et les clés de test
+crates/render/src/shadows/mod.rs:110:/// Un corps participe-t-il aux ombres (récepteur ET occultant) ? Pas le Soleil (EF-04b : « Soleil exclu »), pas les clés
+crates/render/src/shadows/tests.rs:124:    // Le Soleil occulterait la Terre s'il comptait : il est exclu ; la sphère de test aussi.
+(fin)
+# bodies cites par nom dans crates/render/src/shadows (hors tests)

@@ -50,18 +50,21 @@ def read_ktx2(path):
     if data[:12] != KTX2_ID:
         raise ValueError(f"{path} : pas un KTX2")
     fmt, _ts, w, h, _d, layers, _faces, levels, supercompression = struct.unpack_from("<9I", data, 12)
-    if fmt != build_textures.VK_FORMAT_BC7_SRGB_BLOCK or supercompression != 0:
+    if fmt not in (build_textures.VK_FORMAT_BC7_SRGB_BLOCK, build_textures.VK_FORMAT_R8G8B8A8_SRGB) or supercompression != 0:
         raise ValueError(f"{path} : format {fmt} / supercompression {supercompression} non pris en charge")
     off, length, _ulen = struct.unpack_from("<3Q", data, 80)  # niveau 0 = premier de l'index
     layers = max(layers, 1)
     return SimpleNamespace(
-        width=w, height=h, layers=layers, levels=levels, data=memoryview(data)[off : off + length], layer_bytes=length // layers
-    )
+        width=w, height=h, layers=layers, levels=levels, data=memoryview(data)[off : off + length], layer_bytes=length // layers,
+        lossless=fmt == build_textures.VK_FORMAT_R8G8B8A8_SRGB,
+    )  # fmt: skip
 
 
 def decode_layer(info, layer):
     """Couche `layer` du niveau 0 -> RGBA uint8 (h, w, 4), décodée par blocs de lignes."""
     w, h = info.width, info.height
+    if info.lossless:  # RGBA8 non compressé (lunes d'Uranus) : les octets sont les texels
+        return np.frombuffer(info.data[layer * info.layer_bytes : (layer + 1) * info.layer_bytes], np.uint8).reshape(h, w, 4)
     bw, bh = (w + 3) // 4, (h + 3) // 4
     raw = info.data[layer * info.layer_bytes : (layer + 1) * info.layer_bytes]
     rows = max(1, DECODE_BLOCKS // bw)

@@ -63,6 +63,8 @@ niveau de fidélité (ADR-0013 inchangé, règles 1, 3, 4 et 5).
   sous-système. Le repère et les équations internes (planétocentrique ou barycentrique du système, forme du terme de
   marée, orientation des pôles pour J2) sont **ouverts : astrophysicist**, dans `docs/physics/`. Invariant fixé ici : le
   global voit un point de GM égal à la somme des GM du système, et le sous-système garde son barycentre à l'origine.
+  > **Précisé le 2026-12-18 ([Amendement 7](#amendement-7-2026-12-18-lot-4b--gm-du-barycentre-dans-le-global))** : le GM
+  > du point du global est celui du système physique de DE440, lunes non simulées comprises.
 - Niveau `Analytic` (précise ADR-0013 règle 2) : le primaire d'un membre est sa planète, pas le Soleil ; le barycentre
   suit sa conique autour du Soleil. Formules et tolérance analogue à `TOL-41`/`TOL-42` : astrophysicist.
 
@@ -517,3 +519,17 @@ annexe au-delà de sa fin.
     non gérés ;
   - série d'Io d'un an (CA-107) : à jouer une fois avant la clôture d'E1.2 (condition de l'astrophysicist) ; le test
     existe, ignoré par défaut (`17ec498`).
+
+## Amendement 7 (2026-12-18, lot 4b) : GM du barycentre dans le global
+
+Le banc 4b a mesuré le Soleil à 3,04 km de Horizons à + 10 ans (`TOL-06`, 3 km), contre 0,39 km en E1.1. Cause :
+le global portait `μ_S`, la somme des GM simulés, et perdait les lunes non simulées. Pour Saturne, Japet, Hypérion et
+Phœbé manquent, soit −3,2 × 10⁻⁶ du système. Décision (orchestrateur, sur la revue de l'astrophysicist ;
+`lunes-et-aplatissement.md` § 4.2) :
+
+- le point du global porte le GM système de DE440 ;
+- le résidu `δ_B = GM_k − μ_S` est tenu à part. Les masses-tests le voient au barycentre sous `R_PB`, et il est
+  abandonné à la dissolution (`TOL-69` amendé) ;
+- la dynamique interne des sous-systèmes ne change pas.
+
+Simuler Japet (option B) toucherait D112 : suivi, décision de l'owner.

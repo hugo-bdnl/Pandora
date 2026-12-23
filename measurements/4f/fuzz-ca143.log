@@ -1,0 +1,142 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.19s
+────────────
+ Nextest run ID 0046758c-432f-4cb1-985e-00dfa73cc382 with nextest profile: default
+    Starting 2 tests across 136 binaries (824 tests skipped)
+       START [         ] (1/2) pandora-world::u4_host_load_fuzz f2g_game_only_ten_minutes
+
+running 1 test
+test f2g_game_only_ten_minutes has been running for over 60 seconds
+        SLOW [> 60.000s] (───) pandora-world::u4_host_load_fuzz f2g_game_only_ten_minutes
+        SLOW [>120.000s] (───) pandora-world::u4_host_load_fuzz f2g_game_only_ten_minutes
+        SLOW [>180.000s] (───) pandora-world::u4_host_load_fuzz f2g_game_only_ten_minutes
+        SLOW [>240.000s] (───) pandora-world::u4_host_load_fuzz f2g_game_only_ten_minutes
+        SLOW [>300.000s] (───) pandora-world::u4_host_load_fuzz f2g_game_only_ten_minutes
+        SLOW [>360.000s] (───) pandora-world::u4_host_load_fuzz f2g_game_only_ten_minutes
+        SLOW [>420.000s] (───) pandora-world::u4_host_load_fuzz f2g_game_only_ten_minutes
+        SLOW [>480.000s] (───) pandora-world::u4_host_load_fuzz f2g_game_only_ten_minutes
+        SLOW [>540.000s] (───) pandora-world::u4_host_load_fuzz f2g_game_only_ten_minutes
+        SLOW [>600.000s] (───) pandora-world::u4_host_load_fuzz f2g_game_only_ten_minutes
+# Fuzz du chargement par l'hôte, scénario et partie (CA-72, ENF-19) : game-only-ten-minutes, profil test
+
+- graine : 3
+- durée demandée : 600 s ; mesurée : 600.0 s
+- commit : 22c919115f23de6cc9472ccb89282dcafb597c83
+- machine : DESKTOP-RCVTEH3
+- attente maximale du présentateur : 0.122 ms (limite 1000 ms)
+- scénarios valides non envoyés (coût) : {}
+- violation (plantage, chargement > 10 s, blocage de l'hôte, état modifié, clé inconnue) : aucune
+
+## Scénarios (`Import`)
+
+- entrées : 0 (0 par minute) ; acceptées : 0 (dont mutées : 0)
+- durée maximale d'un chargement : 0.0 ms ; p99 (majorant) : 0.0 ms
+
+### Refus par clé
+
+
+## Parties (`LoadGame`)
+
+- entrées : 19724 (1972 par minute) ; acceptées : 2887 (dont mutées : 2886)
+- durée maximale d'un chargement : 6507.0 ms ; p99 (majorant) : 49.2 ms
+
+### Refus par clé
+
+- `event-invalid-payload` : 19
+- `event-unknown-kind` : 4
+- `event-unsupported-version` : 1
+- `model-missing-property` : 1
+- `model-out-of-range` : 3
+- `model-unknown-category` : 4
+- `ok` : 2887
+- `save-invalid` : 2296
+- `save-pre-moons` : 250
+- `save-section` : 3007
+- `save-signature` : 343
+- `save-syntax` : 8430
+- `save-too-large` : 180
+- `save-version-unsupported` : 1135
+- `scenario-epoch-out-of-range` : 17
+- `sim-integration` : 28
+- `sim-invalid` : 1092
+- `time-invalid-warp` : 1
+- `world-save-mismatch` : 25
+- `world-save-provenance` : 1
+
+## Entrée la plus lente (partie)
+
+- graine : 3 ; rang : 11633 ; étiquette : `m11633`
+- durée : 6507.0 ms ; issue : `sim-invalid`
+- taille : 57873 octets (partie : écrite dans `slowest-game-input.bin`)
+
+test f2g_game_only_ten_minutes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 601.39s
+
+        PASS [ 601.414s] (1/2) pandora-world::u4_host_load_fuzz f2g_game_only_ten_minutes
+       START [         ] (2/2) pandora-world::u4_host_load_fuzz f2s_scenario_only_ten_minutes
+
+running 1 test
+test f2s_scenario_only_ten_minutes has been running for over 60 seconds
+        SLOW [> 60.000s] (───) pandora-world::u4_host_load_fuzz f2s_scenario_only_ten_minutes
+        SLOW [>120.000s] (───) pandora-world::u4_host_load_fuzz f2s_scenario_only_ten_minutes
+        SLOW [>180.000s] (───) pandora-world::u4_host_load_fuzz f2s_scenario_only_ten_minutes
+        SLOW [>240.000s] (───) pandora-world::u4_host_load_fuzz f2s_scenario_only_ten_minutes
+        SLOW [>300.000s] (───) pandora-world::u4_host_load_fuzz f2s_scenario_only_ten_minutes
+        SLOW [>360.000s] (───) pandora-world::u4_host_load_fuzz f2s_scenario_only_ten_minutes
+        SLOW [>420.000s] (───) pandora-world::u4_host_load_fuzz f2s_scenario_only_ten_minutes
+        SLOW [>480.000s] (───) pandora-world::u4_host_load_fuzz f2s_scenario_only_ten_minutes
+        SLOW [>540.000s] (───) pandora-world::u4_host_load_fuzz f2s_scenario_only_ten_minutes
+        SLOW [>600.000s] (───) pandora-world::u4_host_load_fuzz f2s_scenario_only_ten_minutes
+# Fuzz du chargement par l'hôte, scénario et partie (CA-72, ENF-19) : scenario-only-ten-minutes, profil test
+
+- graine : 3
+- durée demandée : 600 s ; mesurée : 600.0 s
+- commit : 22c919115f23de6cc9472ccb89282dcafb597c83
+- machine : DESKTOP-RCVTEH3
+- attente maximale du présentateur : 1.005 ms (limite 1000 ms)
+- scénarios valides non envoyés (coût) : {"full-set": 10}
+- violation (plantage, chargement > 10 s, blocage de l'hôte, état modifié, clé inconnue) : aucune
+
+## Scénarios (`Import`)
+
+- entrées : 3996 (400 par minute) ; acceptées : 1021 (dont mutées : 1020)
+- durée maximale d'un chargement : 498.8 ms ; p99 (majorant) : 524.3 ms
+
+### Refus par clé
+
+- `ok` : 1021
+- `scenario-duplicate-id` : 31
+- `scenario-epoch-out-of-range` : 56
+- `scenario-event-invalid` : 122
+- `scenario-invalid` : 36
+- `scenario-limit-exceeded` : 73
+- `scenario-pre-moons` : 25
+- `scenario-simulation-event` : 19
+- `scenario-syntax` : 2360
+- `scenario-too-large` : 1
+- `scenario-unknown-format` : 104
+- `scenario-unknown-generator` : 60
+- `scenario-unsupported-version` : 79
+- `world-scenario-mismatch` : 9
+
+## Parties (`LoadGame`)
+
+- entrées : 0 (0 par minute) ; acceptées : 0 (dont mutées : 0)
+- durée maximale d'un chargement : 0.0 ms ; p99 (majorant) : 0.0 ms
+
+### Refus par clé
+
+
+## Entrée la plus lente (scénario)
+
+- graine : 3 ; rang : 257 ; étiquette : `m257`
+- durée : 498.8 ms ; issue : `ok`
+- taille : 1928 octets (partie : écrite dans `slowest-game-input.bin`)
+
+test f2s_scenario_only_ten_minutes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 601.53s
+
+        PASS [ 601.541s] (2/2) pandora-world::u4_host_load_fuzz f2s_scenario_only_ten_minutes
+────────────
+     Summary [1202.961s] 2 tests run: 2 passed (2 slow), 824 skipped

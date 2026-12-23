@@ -53,6 +53,7 @@ pub(super) fn region_build() -> RegionBuild {
         |region| {
             let mut with_systems = region.clone();
             with_systems.systems = Some(Arc::clone(&systems));
+            with_systems.flat_planets = Arc::clone(&ctx.flat_planets);
             *captured.borrow_mut() = Some(with_systems.clone());
             crate::world::solar_nbody_region(&with_systems, 1)
         },

@@ -23,7 +23,7 @@ use crate::rings::{RING_LAYERS, RingSpec};
 pub struct RingShadowInstance {
     /// xyz : normale du plan des anneaux (repère vue) ; w : 1 si actif.
     pub axis: [f32; 4],
-    /// x : rayon intérieur (m) ; y : rayon extérieur (m).
+    /// x : rayon intérieur (m) ; y : rayon extérieur de la bande, u = 1 (m) ; z : bord de la matière (m).
     pub extent: [f32; 4],
     /// xyz : Soleil relatif au centre du corps (repère vue, m) ; w : rayon du Soleil (m).
     pub sun: [f32; 4],
@@ -47,7 +47,12 @@ impl RingShadowInstance {
         let sun = to_sun_view.as_vec3();
         Self {
             axis: [axis.x, axis.y, axis.z, 1.0],
-            extent: [spec.inner_m as f32, spec.outer_m as f32, 0.0, 0.0],
+            extent: [
+                spec.inner_m as f32,
+                spec.outer_m as f32,
+                spec.edge_m as f32,
+                0.0,
+            ],
             sun: [sun.x, sun.y, sun.z, SUN_RADIUS_M as f32],
             layers: spec
                 .layers

@@ -25,3 +25,32 @@ python -I tools/textures/measure_b4.py [--keys k] [--channels]  # banc B4 (CA-61
   `measure_b4.py` (`ssim.py`), résultats et seuil proposé dans `measurements/ca61-b4/README.md`.
 - Mips : boîte 2 x 2 en lumière linéaire, par tuile. Format : KTX2 sans supercompression (décodeur zstd non choisi),
   niveaux du plus petit au plus grand dans le fichier, alignés sur 16 octets, DFD de BC7 sRGB.
+
+## Cartes partielles (D105, CA-136, lot 2d)
+
+Une carte dont une partie n'a jamais été imagée (Pluton, Charon, Triton, Europe, Ganymède, Callisto, Titan, les cinq lunes d'Uranus,
+la rangée polaire d'Io) déclare `process.coverage` dans le manifeste. La chaîne (`coverage.py`) :
+
+1. masque à la résolution native : pixel cartographié si une bande diffère de `nodata` (0 : tag GDAL_NODATA des GeoTIFF USGS, convention
+   pour les PNG et les TIFF JPL), hors des `extra_mask` éventuels (bornes `{"lat": [min, max], "lon_east": [de, a], "max_level": n}`
+   dans le repère de l'original, ou critère sur les pixels) ;
+1 bis. `coverage.zero_rule = "largest_gap"` (lunes d'Uranus, TIFF sans tag nodata) : seuls les 0 reliés à la plus grande lacune (connexité 8,
+   bords gauche et droit raccordés) sont non cartographiés ; les autres 0 sont de la donnée sombre écrêtée à 0 (4 à 7 de médiane
+   alentour), gardée telle quelle (ni neutre ni interpolation). Règle fausse pour une carte à plusieurs lacunes réelles (pôles nord
+   et sud de Ganymède et Callisto, rangée polaire de Charon) : elle n'y est pas déclarée ;
+2. réduction par moyenne de boîte pondérée par le masque, bornes de bande FRACTIONNAIRES (pas de décalage) (pas de liséré sombre) ; texel cartographié si couverture >= `min_coverage` (0,5) ;
+3. teinte provisoire (`grayscale_tint`) sur les seuls texels cartographiés ;
+4. texels non cartographiés : R = G = B = N, N = moyenne de la zone cartographiée de la texture FINALE (teinte comprise), pondérée par la
+   surface (cos de la latitude), EN LUMIÈRE LINÉAIRE : valeurs sRGB décodées, luminance Rec. 709, moyenne, réencodée en sRGB, arrondie.
+   Elle conserve le flux moyen de la carte (décision de l'owner, lot 2d) ;
+5. masque de couverture dans l'alpha (255 cartographié, 0 non cartographié) ; roulement de longitude ensuite ;
+6. `verify_neutral` contrôle la texture finale RGBA8 avant encodage (R = G = B, N à ± 1 de la moyenne recalculée, alpha binaire) : refus
+   de générer sinon. Le résultat par carte (niveau N, part non cartographiée) est affiché et consigné dans `.cache/textures/BUILD.json`.
+
+BC7 mode 6 et le bord : les blocs 4 x 4 entièrement hors masque sont restitués à ± 1 niveau de N ; les blocs à cheval sur le bord n'ont
+qu'une paire de points d'extrémité et leurs texels neutres dérivent (frange d'au plus un bloc, artefact de compression et non
+comblement : accepté pour les cartes de 8 192 px, l'écart maximal mesuré est consigné par carte dans `BUILD.json`, `coverage.decoded`).
+Les cartes de 1 440 px (lunes d'Uranus, `process.encoding = "rgba8"`) sont livrées en RGBA8 sRGB non compressé avec mips (~5,5 Mo) : aucune
+frange. L'alpha est informatif (le shader l'ignore) ; un usage futur du masque au texel doit prendre le masque avant encodage.
+
+Longitude : chaque carte consigne dans le manifeste le repère IAU (gazetteer USGS, Est positif) sur lequel son roulement a été vérifié.

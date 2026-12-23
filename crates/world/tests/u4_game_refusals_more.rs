@@ -33,7 +33,8 @@ use pandora_world::snapshots::SnapshotPolicy;
 use pandora_world::{GameMeta, World};
 
 const REFUSAL_KEYS: [&str; 3] = ["sim-invalid", "save-invalid", "world-save-mismatch"];
-const REFUSAL_LIMIT: Duration = Duration::from_secs(10);
+/// Délai maximal d'un refus, aligné sur le chien de garde de `u4_fuzz/harness.rs` (15 s : voir `HANG_LIMIT`, mesures de `b1`).
+const REFUSAL_LIMIT: Duration = Duration::from_secs(15);
 
 /// Positions (octets) des champs de la section `nbody-ias15` que les tests modifient.
 struct Layout {

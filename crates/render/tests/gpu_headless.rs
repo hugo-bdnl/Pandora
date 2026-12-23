@@ -36,6 +36,7 @@ fn body(position_m: DVec3, radius_m: f64, material: MaterialKey) -> BodyDraw {
         radius_m,
         orientation: glam::DQuat::IDENTITY,
         material,
+        shape: None,
     }
 }
 
@@ -115,6 +116,7 @@ fn frame_graph_renders_with_timestamps_and_no_validation_message() {
         markers: &[],
         radius_scale: 1.0,
         t_tdb_s: 0.0,
+        light_time: None,
     };
     let camera_input = CameraInput::from_view(&camera, 2.0);
     let frames = 12u64;
@@ -184,6 +186,7 @@ fn an_abandoned_scene_leaves_no_sample_and_the_next_frames_still_measure() {
         markers: &[],
         radius_scale: 1.0,
         t_tdb_s: 0.0,
+        light_time: None,
     };
     let camera_input = CameraInput::from_view(&camera, 2.0);
     let mut samples = Vec::new();
@@ -394,6 +397,7 @@ fn a_sphere_at_1e26_m_is_rendered_relative_to_the_camera() {
         radius_m: 2.0,
         orientation: glam::DQuat::IDENTITY,
         material: test_material(MeshKind::Sphere, [255, 0, 0], true),
+        shape: None,
     };
     let image = target
         .render_and_read(&gpu, &mut renderer, &camera, &[sphere], wgpu::Color::BLACK)

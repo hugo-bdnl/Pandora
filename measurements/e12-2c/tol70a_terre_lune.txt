@@ -1,0 +1,88 @@
+   Compiling pandora-render v0.0.0 (D:\Projects\Pandora\.claude\worktrees\lot-2c\crates\render)
+    Finished `test` profile [optimized + debuginfo] target(s) in 9.58s
+────────────
+ Nextest run ID 175ce7e1-c574-453c-8bbe-4158b63e52ad with nextest profile: default
+    Starting 1 test across 29 binaries (301 tests skipped)
+       START [         ] (1/1) pandora-render shadows::ellipsoid::tests::tol_70_a_moon_in_the_penumbra_of_an_ellipsoidal_earth_matches_the_ray_quadrature
+
+running 1 test
+Terre x1 inclinée de 0 deg, d 3.5650e8, R_o 3.85, décalage pôle, F 0.2 : modèle 0.200000, référence 0.200001, écart 8.59e-7
+Terre x1 inclinée de 0 deg, d 3.5650e8, R_o 3.85, décalage pôle, F 0.5 : modèle 0.500000, référence 0.500000, écart 8.11e-8
+Terre x1 inclinée de 0 deg, d 3.5650e8, R_o 3.85, décalage pôle, F 0.8 : modèle 0.800000, référence 0.799998, écart 2.43e-6
+Terre x1 inclinée de 0 deg, d 3.5650e8, R_o 3.85, décalage équateur, F 0.2 : modèle 0.200000, référence 0.199998, écart 1.55e-6
+Terre x1 inclinée de 0 deg, d 3.5650e8, R_o 3.85, décalage équateur, F 0.5 : modèle 0.500000, référence 0.500001, écart 7.21e-7
+Terre x1 inclinée de 0 deg, d 3.5650e8, R_o 3.85, décalage équateur, F 0.8 : modèle 0.800000, référence 0.799998, écart 1.85e-6
+Terre x1 inclinée de 0 deg, d 3.8440e8, R_o 3.57, décalage pôle, F 0.2 : modèle 0.200000, référence 0.200002, écart 1.55e-6
+Terre x1 inclinée de 0 deg, d 3.8440e8, R_o 3.57, décalage pôle, F 0.5 : modèle 0.500000, référence 0.499999, écart 5.77e-7
+Terre x1 inclinée de 0 deg, d 3.8440e8, R_o 3.57, décalage pôle, F 0.8 : modèle 0.800000, référence 0.799997, écart 2.60e-6
+Terre x1 inclinée de 0 deg, d 3.8440e8, R_o 3.57, décalage équateur, F 0.2 : modèle 0.200000, référence 0.199999, écart 1.47e-6
+Terre x1 inclinée de 0 deg, d 3.8440e8, R_o 3.57, décalage équateur, F 0.5 : modèle 0.500000, référence 0.499999, écart 1.08e-6
+Terre x1 inclinée de 0 deg, d 3.8440e8, R_o 3.57, décalage équateur, F 0.8 : modèle 0.800000, référence 0.800000, écart 2.41e-7
+Terre x1 inclinée de 0 deg, d 4.0670e8, R_o 3.37, décalage pôle, F 0.2 : modèle 0.200000, référence 0.200000, écart 4.26e-7
+Terre x1 inclinée de 0 deg, d 4.0670e8, R_o 3.37, décalage pôle, F 0.5 : modèle 0.500000, référence 0.500000, écart 1.83e-7
+Terre x1 inclinée de 0 deg, d 4.0670e8, R_o 3.37, décalage pôle, F 0.8 : modèle 0.800000, référence 0.799999, écart 7.86e-7
+Terre x1 inclinée de 0 deg, d 4.0670e8, R_o 3.37, décalage équateur, F 0.2 : modèle 0.200000, référence 0.200001, écart 1.41e-6
+Terre x1 inclinée de 0 deg, d 4.0670e8, R_o 3.37, décalage équateur, F 0.5 : modèle 0.500000, référence 0.500001, écart 8.69e-7
+Terre x1 inclinée de 0 deg, d 4.0670e8, R_o 3.37, décalage équateur, F 0.8 : modèle 0.800000, référence 0.799999, écart 1.12e-6
+Terre x1 inclinée de 23.44 deg, d 3.5650e8, R_o 3.85, décalage pôle, F 0.2 : modèle 0.200000, référence 0.200000, écart 2.08e-8
+Terre x1 inclinée de 23.44 deg, d 3.5650e8, R_o 3.85, décalage pôle, F 0.5 : modèle 0.500000, référence 0.499999, écart 6.75e-7
+Terre x1 inclinée de 23.44 deg, d 3.5650e8, R_o 3.85, décalage pôle, F 0.8 : modèle 0.800000, référence 0.799998, écart 2.41e-6
+Terre x1 inclinée de 23.44 deg, d 3.5650e8, R_o 3.85, décalage équateur, F 0.2 : modèle 0.200000, référence 0.200001, écart 7.32e-7
+Terre x1 inclinée de 23.44 deg, d 3.5650e8, R_o 3.85, décalage équateur, F 0.5 : modèle 0.500000, référence 0.500000, écart 2.10e-7
+Terre x1 inclinée de 23.44 deg, d 3.5650e8, R_o 3.85, décalage équateur, F 0.8 : modèle 0.800000, référence 0.799998, écart 1.95e-6
+Terre x1 inclinée de 23.44 deg, d 3.8440e8, R_o 3.57, décalage pôle, F 0.2 : modèle 0.200000, référence 0.200001, écart 1.16e-6
+Terre x1 inclinée de 23.44 deg, d 3.8440e8, R_o 3.57, décalage pôle, F 0.5 : modèle 0.500000, référence 0.499998, écart 1.52e-6
+Terre x1 inclinée de 23.44 deg, d 3.8440e8, R_o 3.57, décalage pôle, F 0.8 : modèle 0.800000, référence 0.799996, écart 3.66e-6
+Terre x1 inclinée de 23.44 deg, d 3.8440e8, R_o 3.57, décalage équateur, F 0.2 : modèle 0.200000, référence 0.200000, écart 1.42e-7
+Terre x1 inclinée de 23.44 deg, d 3.8440e8, R_o 3.57, décalage équateur, F 0.5 : modèle 0.500000, référence 0.500000, écart 2.44e-7
+Terre x1 inclinée de 23.44 deg, d 3.8440e8, R_o 3.57, décalage équateur, F 0.8 : modèle 0.800000, référence 0.799999, écart 1.14e-6
+Terre x1 inclinée de 23.44 deg, d 4.0670e8, R_o 3.37, décalage pôle, F 0.2 : modèle 0.200000, référence 0.199999, écart 9.06e-7
+Terre x1 inclinée de 23.44 deg, d 4.0670e8, R_o 3.37, décalage pôle, F 0.5 : modèle 0.500000, référence 0.499999, écart 7.50e-7
+Terre x1 inclinée de 23.44 deg, d 4.0670e8, R_o 3.37, décalage pôle, F 0.8 : modèle 0.800000, référence 0.799998, écart 1.58e-6
+Terre x1 inclinée de 23.44 deg, d 4.0670e8, R_o 3.37, décalage équateur, F 0.2 : modèle 0.200000, référence 0.200001, écart 1.38e-6
+Terre x1 inclinée de 23.44 deg, d 4.0670e8, R_o 3.37, décalage équateur, F 0.5 : modèle 0.500000, référence 0.499999, écart 7.60e-7
+Terre x1 inclinée de 23.44 deg, d 4.0670e8, R_o 3.37, décalage équateur, F 0.8 : modèle 0.800000, référence 0.799998, écart 1.77e-6
+Terre x1.02 inclinée de 0 deg, d 3.5650e8, R_o 3.92, décalage pôle, F 0.2 : modèle 0.200000, référence 0.200001, écart 1.01e-6
+Terre x1.02 inclinée de 0 deg, d 3.5650e8, R_o 3.92, décalage pôle, F 0.5 : modèle 0.500000, référence 0.499998, écart 1.52e-6
+Terre x1.02 inclinée de 0 deg, d 3.5650e8, R_o 3.92, décalage pôle, F 0.8 : modèle 0.800000, référence 0.799998, écart 2.18e-6
+Terre x1.02 inclinée de 0 deg, d 3.5650e8, R_o 3.92, décalage équateur, F 0.2 : modèle 0.200000, référence 0.200000, écart 3.16e-7
+Terre x1.02 inclinée de 0 deg, d 3.5650e8, R_o 3.92, décalage équateur, F 0.5 : modèle 0.500000, référence 0.500001, écart 5.74e-7
+Terre x1.02 inclinée de 0 deg, d 3.5650e8, R_o 3.92, décalage équateur, F 0.8 : modèle 0.800000, référence 0.799998, écart 2.37e-6
+Terre x1.02 inclinée de 0 deg, d 3.8440e8, R_o 3.64, décalage pôle, F 0.2 : modèle 0.200000, référence 0.199999, écart 5.25e-7
+Terre x1.02 inclinée de 0 deg, d 3.8440e8, R_o 3.64, décalage pôle, F 0.5 : modèle 0.500000, référence 0.500000, écart 1.13e-7
+Terre x1.02 inclinée de 0 deg, d 3.8440e8, R_o 3.64, décalage pôle, F 0.8 : modèle 0.800000, référence 0.799998, écart 1.97e-6
+Terre x1.02 inclinée de 0 deg, d 3.8440e8, R_o 3.64, décalage équateur, F 0.2 : modèle 0.200000, référence 0.200001, écart 9.62e-7
+Terre x1.02 inclinée de 0 deg, d 3.8440e8, R_o 3.64, décalage équateur, F 0.5 : modèle 0.500000, référence 0.500000, écart 6.89e-8
+Terre x1.02 inclinée de 0 deg, d 3.8440e8, R_o 3.64, décalage équateur, F 0.8 : modèle 0.800000, référence 0.799997, écart 2.59e-6
+Terre x1.02 inclinée de 0 deg, d 4.0670e8, R_o 3.44, décalage pôle, F 0.2 : modèle 0.200000, référence 0.199998, écart 1.52e-6
+Terre x1.02 inclinée de 0 deg, d 4.0670e8, R_o 3.44, décalage pôle, F 0.5 : modèle 0.500000, référence 0.500001, écart 5.47e-7
+Terre x1.02 inclinée de 0 deg, d 4.0670e8, R_o 3.44, décalage pôle, F 0.8 : modèle 0.800000, référence 0.799997, écart 3.02e-6
+Terre x1.02 inclinée de 0 deg, d 4.0670e8, R_o 3.44, décalage équateur, F 0.2 : modèle 0.200000, référence 0.200001, écart 8.84e-7
+Terre x1.02 inclinée de 0 deg, d 4.0670e8, R_o 3.44, décalage équateur, F 0.5 : modèle 0.500000, référence 0.499999, écart 8.83e-7
+Terre x1.02 inclinée de 0 deg, d 4.0670e8, R_o 3.44, décalage équateur, F 0.8 : modèle 0.800000, référence 0.799997, écart 2.73e-6
+Terre x1.02 inclinée de 23.44 deg, d 3.5650e8, R_o 3.92, décalage pôle, F 0.2 : modèle 0.200000, référence 0.200002, écart 2.05e-6
+Terre x1.02 inclinée de 23.44 deg, d 3.5650e8, R_o 3.92, décalage pôle, F 0.5 : modèle 0.500000, référence 0.500000, écart 1.88e-7
+Terre x1.02 inclinée de 23.44 deg, d 3.5650e8, R_o 3.92, décalage pôle, F 0.8 : modèle 0.800000, référence 0.799999, écart 1.47e-6
+Terre x1.02 inclinée de 23.44 deg, d 3.5650e8, R_o 3.92, décalage équateur, F 0.2 : modèle 0.200000, référence 0.199999, écart 6.24e-7
+Terre x1.02 inclinée de 23.44 deg, d 3.5650e8, R_o 3.92, décalage équateur, F 0.5 : modèle 0.500000, référence 0.500001, écart 6.64e-7
+Terre x1.02 inclinée de 23.44 deg, d 3.5650e8, R_o 3.92, décalage équateur, F 0.8 : modèle 0.800000, référence 0.799998, écart 2.13e-6
+Terre x1.02 inclinée de 23.44 deg, d 3.8440e8, R_o 3.64, décalage pôle, F 0.2 : modèle 0.200000, référence 0.199999, écart 8.68e-7
+Terre x1.02 inclinée de 23.44 deg, d 3.8440e8, R_o 3.64, décalage pôle, F 0.5 : modèle 0.500000, référence 0.500000, écart 3.42e-7
+Terre x1.02 inclinée de 23.44 deg, d 3.8440e8, R_o 3.64, décalage pôle, F 0.8 : modèle 0.800000, référence 0.799998, écart 2.19e-6
+Terre x1.02 inclinée de 23.44 deg, d 3.8440e8, R_o 3.64, décalage équateur, F 0.2 : modèle 0.200000, référence 0.199998, écart 1.60e-6
+Terre x1.02 inclinée de 23.44 deg, d 3.8440e8, R_o 3.64, décalage équateur, F 0.5 : modèle 0.500000, référence 0.499999, écart 1.15e-6
+Terre x1.02 inclinée de 23.44 deg, d 3.8440e8, R_o 3.64, décalage équateur, F 0.8 : modèle 0.800000, référence 0.799997, écart 2.84e-6
+Terre x1.02 inclinée de 23.44 deg, d 4.0670e8, R_o 3.44, décalage pôle, F 0.2 : modèle 0.200000, référence 0.199997, écart 2.60e-6
+Terre x1.02 inclinée de 23.44 deg, d 4.0670e8, R_o 3.44, décalage pôle, F 0.5 : modèle 0.500000, référence 0.499999, écart 7.25e-7
+Terre x1.02 inclinée de 23.44 deg, d 4.0670e8, R_o 3.44, décalage pôle, F 0.8 : modèle 0.800000, référence 0.799997, écart 3.09e-6
+Terre x1.02 inclinée de 23.44 deg, d 4.0670e8, R_o 3.44, décalage équateur, F 0.2 : modèle 0.200000, référence 0.200003, écart 2.99e-6
+Terre x1.02 inclinée de 23.44 deg, d 4.0670e8, R_o 3.44, décalage équateur, F 0.5 : modèle 0.500000, référence 0.499999, écart 5.23e-7
+Terre x1.02 inclinée de 23.44 deg, d 4.0670e8, R_o 3.44, décalage équateur, F 0.8 : modèle 0.800000, référence 0.799998, écart 1.51e-6
+Terre ellipsoïdale, Lune dans la pénombre : 72 points, pire écart 3.66e-6
+test shadows::ellipsoid::tests::tol_70_a_moon_in_the_penumbra_of_an_ellipsoidal_earth_matches_the_ray_quadrature ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 207 filtered out; finished in 30.71s
+
+        PASS [  30.781s] (1/1) pandora-render shadows::ellipsoid::tests::tol_70_a_moon_in_the_penumbra_of_an_ellipsoidal_earth_matches_the_ray_quadrature
+────────────
+     Summary [  30.783s] 1 test run: 1 passed, 301 skipped

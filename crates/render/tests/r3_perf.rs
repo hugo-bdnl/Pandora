@@ -106,6 +106,7 @@ fn measure(h: &mut Harness, forward: DVec3, seconds: f64) -> (f64, f64, usize) {
             markers: &[],
             radius_scale: 1.0,
             t_tdb_s: STAR_EPOCH_TDB_S + t * 3.15576e7, // 1 an par seconde
+            light_time: None,
         };
         let report = h.submit_only(&frame, t);
         for s in report.gpu_samples {

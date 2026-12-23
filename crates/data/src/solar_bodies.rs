@@ -31,7 +31,8 @@ pub const SYSTEM_GM_MODEL: &str = "system-gm-sum";
 const GM_FILE_TOLERANCE: f64 = 8.0 * f64::EPSILON;
 
 /// Barycentre d'un système : corps du global **sans objet** dans le magasin (ADR-0029 § 1). Son état est celui de DE441
-/// (`InitialConditions::systems`), son GM la somme des GM simulés (`lunes-et-aplatissement.md` § 4.2).
+/// (`InitialConditions::systems`). Deux GM (`lunes-et-aplatissement.md` § 4.2, révisé le 2026-12-18) : `μ_S` pour le
+/// sous-système, le GM système de DE440 pour le point B du global (`gm_de440_m3_per_s2`), de résidu `δ_B`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SystemBarycentre {
     /// Numéro Horizons du barycentre (`4` à `9`, `CENTER='500@0'` dans `data/ephemeris/`).
@@ -42,8 +43,12 @@ pub struct SystemBarycentre {
     pub members: Vec<ObjectId>,
     /// `μ_S = μ_P' + Σ μ_m` (`Derived`, même somme et même ordre que le fichier).
     pub gm_m3_per_s2: Quantity,
-    /// GM du système de DE440 que `bodies.json` donnait au barycentre d'E1.1 (remplacé par `gm_m3_per_s2`).
+    /// GM du système de DE440 (`header.440`, `bodies.json`) : `GM_B^glob`, la masse du point B dans le global (copie bit à bit).
     pub gm_de440_m3_per_s2: Quantity,
+    /// `δ_B = GM_k - μ_S` (une soustraction f64, lunes-et-aplatissement.md § 4.2 règle 2) : part du GM du point B du global que
+    /// le sous-système ne porte pas. Peut être négatif (Uranus, Neptune) ; ce n'est pas un corps. Dérivé au chargement des deux
+    /// GM déjà présents dans `bodies.json` et `subsystems.json` : aucun fichier de données ne le stocke. Nul pour Mars.
+    pub residual_gm_m3_per_s2: f64,
     /// Lunes repliées dans la planète effective (GM, `a_f`, `ΔJ_n` figés).
     pub folded: Vec<FoldedRecord>,
 }
@@ -233,6 +238,7 @@ pub(crate) fn merge(
             name: system.name.clone(),
             planet: planet_body.id,
             members: members.iter().map(|m| m.id).collect(),
+            residual_gm_m3_per_s2: record.gm_m3_per_s2.value_si - gm.value_si,
             gm_m3_per_s2: gm,
             gm_de440_m3_per_s2: record.gm_m3_per_s2.clone(),
             folded: system.folded.clone(),

@@ -28,7 +28,7 @@ Chaque livrable est un produit utilisable seul, clos par un jalon mesuré avec p
 | Livrable | Contenu | Ce qu'on peut faire | Jalon | Dépend de |
 |---|---|---|---|---|
 | **E1.1** (clos, D98) | Système solaire natif, 4 événements, rapport d'impact | Modifier, supprimer, créer, percuter | S1.1 à S1.4 | — |
-| **E1.2** (en cours) | 12 lunes en N-corps, aplatissement, ombres, éclipses | Voir de vraies éclipses, frapper une lune | S1.5, [clôture C0 à C7](#critères-de-clôture-m11) | E1.1 |
+| **E1.2** (clos, D146) | 12 lunes en N-corps, aplatissement, ombres, éclipses | Voir de vraies éclipses, frapper une lune | S1.5, [clôture C0 à C7](#critères-de-clôture-m11) | E1.1 |
 | **E2.1** Créateur | Étoile et planète créées (liste fermée), placées sur orbite ou position choisie | Construire un système, voir sa dynamique et sa température d'équilibre | S2.1 | E1.2 |
 | **E2.2** Astres vivants | Évolution stellaire (EF-35), vent (EF-36), effets sur les planètes (EF-37), rupture par marée, interstellaires (EF-38, EF-39) | Vieillir une étoile, voir ses planètes changer | Luminosité d'une étoile créée suivie sur sa vie, écart au modèle publié ≤ `TOL-xx` | E2.1 |
 | **E3.1** Voisinage réel | Étoiles proches et exoplanètes cataloguées (EF-40, EF-41) | Voler jusqu'aux systèmes réels proches | 100 % des objets avec provenance (EF-44), vol sans pause > 100 ms | E2.2 |

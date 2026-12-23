@@ -1,6 +1,6 @@
 # Validation — protocoles
 
-_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1) et le 2026-11-04 (domaine intra-jour des masses-tests, `TOL-48` ; exactitude et fermeture des masses-tests après D59), puis le 2026-11-11 (lot P6 : cas des réponses A1 à A5, `TOL-54`), le 2026-11-23 (E1.2 : extraction Horizons des sous-systèmes, bancs des lunes, `TOL-60` à `TOL-79`) et le 2026-11-13 (relecture du lot Q4 ; amendement des cellules du banc ENF-06 **proposé, en attente d'accord owner**), puis le 2026-12-02 (lot 1f d'E1.2, passes 2 et 3 : contacts internes d'un système, oracle indépendant de la chute de Titan, Roche des membres, contact massif–massif sur l'ellipsoïde ; passe 4 : contact interne avant un contact massif en attente, rechargement avec une masse-test dans la couronne d'un système) et le 2026-12-03 (passe 5 : Roche des pas couverts et du pas coupé au contact en attente, R-2 (b) sur les membres, tir massif après le limiteur au rayon équatorial) et le 2026-12-03 (lot 2b d'E1.2 : contrôles des ombres Saturne–anneaux). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
+_Version : 2026-10-11, complété le 2026-10-23 (notes TOL-16/17 et TOL-20, lot P1) et le 2026-11-04 (domaine intra-jour des masses-tests, `TOL-48` ; exactitude et fermeture des masses-tests après D59), puis le 2026-11-11 (lot P6 : cas des réponses A1 à A5, `TOL-54`), le 2026-11-23 (E1.2 : extraction Horizons des sous-systèmes, bancs des lunes, `TOL-60` à `TOL-79`) et le 2026-11-13 (relecture du lot Q4 ; amendement des cellules du banc ENF-06 **proposé, en attente d'accord owner**), puis le 2026-12-02 (lot 1f d'E1.2, passes 2 et 3 : contacts internes d'un système, oracle indépendant de la chute de Titan, Roche des membres, contact massif–massif sur l'ellipsoïde ; passe 4 : contact interne avant un contact massif en attente, rechargement avec une masse-test dans la couronne d'un système) et le 2026-12-03 (passe 5 : Roche des pas couverts et du pas coupé au contact en attente, R-2 (b) sur les membres, tir massif après le limiteur au rayon équatorial) et le 2026-12-03 (lot 2b d'E1.2 : contrôles des ombres Saturne–anneaux). 2026-12-18 (revue du lot 4b d'E1.2 : T0 opposable de `TOL-63`, GM des points B du global) ; 2026-12-19 (banc 4b rejoué après le correctif des points B : chiffres « après », référence à un bloc). Les seuils chiffrés sont dans [tolerances.md](tolerances.md) (identifiants `TOL-xx`) ; ce fichier
 décrit les configurations et la façon de mesurer. Format de rapport : une ligne par contrôle — contrôle, configuration,
 valeur mesurée, tolérance (`TOL-xx`), PASS/FAIL (skill `physics-validation`)._
 
@@ -183,11 +183,14 @@ par corps pour toute la plage (`START_TIME=JD 2442778.5`, `STOP_TIME=JD 2479668.
 
 | Élément | Valeur |
 |---|---|
-| Modèle | Scène E1.2 : global (Newton + 1PN du Soleil + J2 terrestre), sous-systèmes ([lunes § 3](lunes-et-aplatissement.md#3-repère-et-équations-du-mouvement-dun-sous-système)), IAS15 ε = 10⁻⁹ |
+| Modèle | Scène E1.2 : global (Newton + 1PN du Soleil + J2 terrestre ; point B de chaque système au GM système de DE440, [lunes § 4.2](lunes-et-aplatissement.md#42-gm-du-barycentre-dans-le-global--gm-système-de-de440-révisé-le-2026-12-18-lot-4b)), sous-systèmes ([lunes § 3](lunes-et-aplatissement.md#3-repère-et-équations-du-mouvement-dun-sous-système)), IAS15 ε = 10⁻⁹ |
 | T0 | 2026-01-01 et 1976-01-01 (cellules + 1 et + 10 ans) ; conditions initiales (`TOL-60`, `TOL-61`) aussi à 2076-12-30 (CA-101) |
 | Mesures | Barycentres : `TOL-01` à `TOL-06`, inchangés. Planètes : décalage `ρ_P'` contre `w_P` (`500@b`), `TOL-62`. Lunes : `|(ρ_m − ρ_P')_sim − (w_m − w_P)_Horizons|`, `TOL-63` ; Lune : géocentrique, `TOL-74` |
 | Lecture des horizons | Comme D70 (deux nœuds de la grille qui encadrent + 1 et + 10 ans, le pire retenu) |
 | Rapport | Une ligne par corps et par cellule, avec la valeur d'oracle de [tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12) en regard |
+| T0 opposable (`TOL-63`, 2026-12-18) | Les seuils d'alerte de `TOL-63` sont calés sur l'oracle à T0 2026-01-01 et ne sont opposables qu'à ce T0. Aux autres T0 (1976-01-01, 1976-07-01, 2076-01-01), l'écart est rapporté en regard de l'alerte, à titre d'information. La colonne « exigence » (D103) est opposable à tout T0 ; `TOL-74` (Lune) a un oracle à 1976 et s'applique aux deux T0. Un seuil d'alerte à un autre T0 demande un oracle à ce T0 |
+| Résultat du banc 4b, global (2026-12-19, après le correctif `bdfc2fb` du GM des points B ; `measurements/4b/cell-*-optA.txt` contre `cell-*.txt`) | Soleil (`TOL-06`) à + 10 ans : **0,390 km** (T0 1976-01-01, était 3,037, FAIL), 0,314 (1976-07-01, était 2,796), 0,731 (2026-01-01, était 1,990) ; à + 100 ans : 10,39 et 11,25 km (étaient 28,91 et 27,18). Aucune ligne au-delà de son seuil. Hors Terre et Lune, les 180 lignes communes avec la Q4 d'E1.1 (`measurements/4a/q4-ignored-sim.log`) sont reproduites à 0,27 m près. Les hausses sous seuil (Mars à + 100 ans 21,79 km, Mercure à + 10 ans 1,97 km depuis 1976-07-01, barycentre d'Uranus 2,97 km et de Jupiter 10,66 km à + 10 ans depuis 2026, Pallas 2,19 km) sont les valeurs d'E1.1 : le mode commun de l'ancien point B trop léger en compensait une partie. Analyse : [lunes § 4.2](lunes-et-aplatissement.md#42-gm-du-barycentre-dans-le-global--gm-système-de-de440-révisé-le-2026-12-18-lot-4b), « Résultat » |
+| Référence à un bloc (tests de régression) | Une référence intégrée sans point B ajoute `δ_B` au GM de la planète ([lunes § 4.2](lunes-et-aplatissement.md#42-gm-du-barycentre-dans-le-global--gm-système-de-de440-révisé-le-2026-12-18-lot-4b), règle 8) |
 
 ### Événements de contrôle D103 (CA-104)
 
@@ -235,6 +238,21 @@ Lot 2b d'E1.2 (Saturne aplatie, ombres Saturne–anneaux ; `measurements/e12-2b/
 | Ombre des anneaux sur le globe, bout en bout, bande de 10 km (CA-121) | 2 464 pixels, enveloppe du modèle CPU à 50 m (`2e4b953`) | 0 dépassement (l'écart point à point de 5,8 × 10⁻² venait de la base du tournesol qui tournait de 90° entre repère vue et repère monde, corrigée par `70d6464`) | `TOL-77` (enveloppe ± 10⁻⁴) | PASS |
 | 48 rayons contre quadrature 2 048² | bande livrée, méridien subsolaire, 111 points | 7,7 × 10⁻³ dans la bande (10) ; 1,05 × 10⁻³ hors bande (101) | `TOL-77` (e) 6 × 10⁻² ; 2,5 × 10⁻³ | PASS |
 | Latitude de texture planétocentrique | repère à 44,91° | rangée 211 contre 211,1 (230 en latitude réduite) | [constantes, Formes et rayons](constantes.md#formes-et-rayons) | PASS |
+
+### Orientation des corps (CA-128, D136)
+
+Protocole : [orientation-corps.md § 8](orientation-corps.md#8-validation-contre-horizons). Rejouer la référence :
+`python -I tools/physics-lab/orientation_vs_horizons.py` (réseau nécessaire au premier passage).
+
+| Contrôle | Configuration | Mesuré (script, 2026-12-15) | Seuil | Résultat |
+|---|---|---|---|---|
+| Axe et point sous l'observateur, modèle contre Horizons | 21 corps `IAU_*`, 4 dates | axe ≤ 0,00001° ; longitude ≤ 0,0024° ; latitude < 0,00001° | `TOL-80` (a) | PASS |
+| Idem, Lune contre `MOON_ME` | 4 dates | 0,0027° ; 0,0020° ; 0,0015° | `TOL-80` (a) 0,01° | PASS |
+| Idem, Terre contre `ITRF93` | 4 dates | 0,0025° ; 0,2018° (0,0855° en 2026) ; 0,0023° | `TOL-80` (a) | PASS |
+| Produit Pandora, 12 cas contre Horizons (`World::publish`, `e12_3g_orientation`) | lot 3g, 2026-12-16 | Terre : axe ≤ 0,0025°, longitude ≤ 0,0855° ; Lune : axe 0,0004°, longitude 0,0020° ; 9 autres : axe ≤ 5 × 10⁻⁶°, longitude ≤ 0,0024° | `TOL-80` (a) | PASS |
+| Produit contre le modèle de référence, 12 cas | lot 3g | ≤ 7 × 10⁻⁶° | `TOL-80` (b) 3 × 10⁻⁵° | PASS |
+| Axe dessiné contre pôle du zonal | 26 corps, 3 dates | ≤ 10⁻¹² rad | `TOL-80` (c) | PASS |
+| Contrôle négatif (orientation identité) | 12 cas | 12 échecs, axe ≥ 85,8° | `TOL-80` (d) | PASS |
 
 ### Contact sur l'ellipsoïde et tir visé sur une lune (CA-107, CA-113, lot 1f)
 

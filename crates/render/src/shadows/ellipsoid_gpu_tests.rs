@@ -7,7 +7,8 @@
 use glam::DVec3;
 
 use super::ellipsoid::tests::{
-    SATURN_A, SATURN_C, ring_point_with_fraction, scene, try_ring_point_with_fraction,
+    EARTH_A, EARTH_C, SATURN_A, SATURN_C, earth_scene, ring_point_with_fraction, scene,
+    try_ring_point_with_fraction,
 };
 use super::gpu_tests::{context, run_kernel};
 use super::{MAX_OCCLUDERS, ShadowSet, cpu_sun_fraction};
@@ -197,4 +198,39 @@ fn tol_77_c_ring_points_in_saturns_shadow_are_classified_like_the_f64_ray_test_o
         "les deux classes doivent être représentées"
     );
     assert_eq!(mismatches, 0, "TOL-77 (c)");
+}
+
+/// `TOL-70` (b), chemin des cordes (lot 2c) : la Lune dans la pénombre de la Terre ellipsoïdale, balayage DENSE (400 positions
+/// transversales couvrant toute la pénombre, soit F de 0 à 1), GPU contre modèle CPU sur les données f32 du `ShadowSet`.
+#[test]
+fn tol_70_b_dense_sweep_of_the_chord_path_moon_in_the_penumbra_of_the_earth() {
+    let mut worst = (0.0_f64, 0.0_f64, 0.0_f64);
+    for tilt_deg in [0.0, 23.44] {
+        let (sun, ell, along_pole, equatorial) = earth_scene(tilt_deg, 1.0);
+        let mut set = ShadowSet::EMPTY;
+        set.sun = vec4(sun.center, sun.radius);
+        let distance = sun.center.length();
+        set.sun_dir = vec4(sun.center / distance, distance);
+        set.info[0] = 1;
+        set.occ[0] = vec4(DVec3::ZERO, EARTH_A);
+        set.pole[0] = vec4(ell.pole, EARTH_C / EARTH_A);
+        for d in [356_500.0e3, 384_400.0e3, 406_700.0e3] {
+            for dir in [along_pole, equatorial] {
+                let points: Vec<DVec3> = (0..400)
+                    .map(|i| -DVec3::X * d + dir * (EARTH_A * (0.6 + 0.8 * f64::from(i) / 399.0)))
+                    .collect();
+                let results = gpu_and_cpu(&vec![set; points.len()], &points);
+                for (gpu, cpu) in results {
+                    if (gpu - cpu).abs() > worst.0 {
+                        worst = ((gpu - cpu).abs(), cpu, d);
+                    }
+                }
+            }
+        }
+    }
+    println!(
+        "chemin des cordes, balayage dense : pire écart GPU / CPU {:.2e} (F CPU {:.4}, d {:.4e})",
+        worst.0, worst.1, worst.2
+    );
+    assert!(worst.0 <= TOL_70_B, "TOL-70 (b), cordes : {:.2e}", worst.0);
 }

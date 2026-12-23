@@ -218,3 +218,34 @@ fn c12_a_contact_that_is_not_there_disappears_and_the_region_restarts_from_the_c
     let res = r.resolve_contact(c2.t_tdb_s).unwrap();
     assert_eq!(res.contacts.len(), 1);
 }
+
+/// Audit 2026-12-08 (1) : le nombre de corps massifs d'une région est plafonné ; un ajout au-delà est refusé avant toute
+/// coupe (région inchangée), un ajout qui atteint le plafond passe.
+#[test]
+fn c13_adding_bodies_beyond_the_per_region_cap_is_refused_and_changes_nothing() {
+    use pandora_sim::codec::MAX_MASSIVE_BODIES;
+    let mut sc = scene([0.0; 3], true);
+    sc.add_quiet_tm(10);
+    let mut r = region(&sc.build(), 1);
+    r.advance_to(T_E_S).unwrap();
+    let massive_before = r.massive().state().bodies.len();
+    let body = |k: usize| BodyState {
+        position_m: [1.0e12 + 1.0e9 * k as f64, 0.0, 0.0],
+        velocity_m_per_s: [0.0, 1.0e3, 0.0],
+        gm_m3_per_s2: 1.0e10,
+        radius_m: 1.0,
+    };
+    let adds = |n: usize| {
+        (0..n)
+            .map(|k| MassiveEdit::Add { body: body(k) })
+            .collect::<Vec<_>>()
+    };
+    let state_before = r.massive().state();
+    let err = r
+        .apply_massive(T_E_S, &adds(MAX_MASSIVE_BODIES - massive_before + 1))
+        .expect_err("un corps de trop");
+    assert!(format!("{err:?}").contains("au plus"), "{err:?}");
+    assert_eq!(r.massive().state(), state_before, "région inchangée");
+    r.apply_massive(T_E_S, &adds(MAX_MASSIVE_BODIES - massive_before))
+        .expect("au plafond");
+}

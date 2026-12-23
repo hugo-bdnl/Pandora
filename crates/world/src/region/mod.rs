@@ -61,6 +61,19 @@ pub enum Occurrence {
         /// Rang d'ORIGINE de la lune qui cause la rupture dans son système (1.. : l'ordre du jeu de données) ; 0 : aucune
         /// (intrusion). Le monde en fait l'objet nommé par la notification EF-45 (lot 1f).
         member_rank: usize,
+        /// Autres lunes libérées au même instant (D137), rangs d'ORIGINE (bit `r`, `1 <= r < 64`), par motif : une notification
+        /// chacune, journalisée avec la rupture.
+        others_unbound_ranks: u64,
+        others_hill_exit_ranks: u64,
+    },
+    /// Lune devenue non liée à sa planète SANS sous-système (D137, EF-45) : le critère de § 6 (`Unbound` ou `HillExit`) du couple
+    /// planète–lune du global (Lune terrestre, ancien membre d'un système dissous), faux au début du pas et vrai à sa fin. Une
+    /// observation : aucune trajectoire ne change. Indices LOCAUX.
+    MoonUnbound {
+        t_tdb_s: f64,
+        planet: usize,
+        moon: usize,
+        motif: pandora_sim::subsystem::BreakMotif,
     },
 }
 
@@ -69,7 +82,9 @@ impl Occurrence {
     pub fn t_tdb_s(&self) -> f64 {
         match self {
             Self::Contact(c) => c.t_tdb_s,
-            Self::TidalEntry { t_tdb_s, .. } | Self::HierarchyBreak { t_tdb_s, .. } => *t_tdb_s,
+            Self::TidalEntry { t_tdb_s, .. }
+            | Self::HierarchyBreak { t_tdb_s, .. }
+            | Self::MoonUnbound { t_tdb_s, .. } => *t_tdb_s,
         }
     }
 }
@@ -125,6 +140,17 @@ pub struct MassiveApplied {
     /// Systèmes repliés à `t_e` par l'événement (retrait de la planète ou de la dernière lune, EF-20, lot 1f), par rang croissant :
     /// le monde en journalise la dissolution à `t_e` (`dissolve-subsystem`, source d'EF-45).
     pub dissolved: Vec<SystemDissolution>,
+    /// Lunes du global devenues non liées à leur planète PAR l'événement (faux avant, vrai après ; D137, EF-45), indices LOCAUX
+    /// d'AVANT l'événement : le monde les journalise à `t_e` (notification), comme les dissolutions.
+    pub moons_unbound: Vec<MoonUnbound>,
+}
+
+/// Une lune du global devenue non liée à sa planète à l'instant d'un événement (voir [`MassiveApplied::moons_unbound`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MoonUnbound {
+    pub planet_local: usize,
+    pub moon_local: usize,
+    pub motif: pandora_sim::subsystem::BreakMotif,
 }
 
 /// Dissolution causée par un événement utilisateur (retrait de la planète ou de la dernière lune d'un système, EF-20).
@@ -168,6 +194,8 @@ pub struct RebuildContext {
     /// Constantes des sous-systèmes (lot 1d d'E1.2, ADR-0029) : requises pour instancier un snapshot qui en porte. `None` :
     /// région d'un seul bloc.
     pub systems: Option<Arc<crate::solar_systems::SystemsContext>>,
+    /// Planètes aplaties sans système (lot 1h) : leur ellipsoïde de collision, tenu par la région sans exiger de sous-système.
+    pub flat_planets: Arc<Vec<crate::solar_systems::FlatPlanet>>,
 }
 
 pub trait RegionPropagator: Send {
@@ -188,6 +216,12 @@ pub trait RegionPropagator: Send {
             .collect()
     }
     fn apply(&mut self, change: &Change, local: Option<usize>) -> Result<(), WorldError>;
+    /// Majorant du nombre de corps massifs de la région, état courant comme état après toute dissolution de sous-système :
+    /// corps massifs et membres de sous-systèmes (audit 2026-12-08 (1), M1). Sert au plafond `MAX_MASSIVE_BODIES` posé
+    /// avant tout snapshot. Par défaut : 0 (régions sans corps massif dynamique).
+    fn massive_body_bound(&self) -> usize {
+        0
+    }
     /// Synchronisation dure à `t_e` (le monde y est déjà) et changements de corps massifs, en une seule coupe
     /// (evenements-corps-massifs.md § 2). Par défaut : refus (régions analytique et figée).
     ///
@@ -307,6 +341,12 @@ pub trait RegionPropagator: Send {
     fn has_live_subsystem(&self, _system: usize) -> bool {
         false
     }
+    /// Couples (planète, lune) en indices LOCAUX que la région observe pour la notification « lune non liée » (D137, EF-45), hors
+    /// sous-système : le monde les règle avant chaque balayage et chaque événement massif (les indices locaux changent avec les
+    /// retraits). Observation seule : aucune trajectoire n'en dépend. Défaut : sans effet.
+    fn set_moon_watch(&mut self, pairs: &[(usize, usize)]) {
+        let _ = pairs;
+    }
     fn hash_into(&self, h: &mut sha2::Sha256);
     /// Vue de lecture immuable de la région à son état présent (ADR-0028) : lisible sans le verrou du monde, depuis un
     /// autre fil, et qui rend les bits que la région rend maintenant. `None` par défaut : une région sans vue (propagateur
@@ -352,6 +392,15 @@ pub trait PropagatorSnapshot: Send + Sync {
     /// Ajoute l'encodage du snapshot à `out` ; sans effet quand [`Self::codec`] rend `None`.
     fn encode(&self, out: &mut Vec<u8>) {
         let _ = out;
+    }
+    /// Le snapshot est écrivable dans une partie : un état de plus de `MAX_MASSIVE_BODIES` corps massifs serait refusé au
+    /// chargement (`ias15_codec`), il l'est donc déjà à l'écriture (défense en profondeur, audit 2026-12-08 (1)). Par défaut :
+    /// toujours.
+    ///
+    /// # Errors
+    /// État non écrivable.
+    fn check_writable(&self) -> Result<(), WorldError> {
+        Ok(())
     }
     fn as_any(&self) -> &dyn std::any::Any;
     /// Niveau du propagateur qui a produit ce snapshot ; `None` : inconnu (snapshot de test), le monde restaure alors

@@ -1,72 +1,50 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-08 (vision v3 adoptée, dépôt public nettoyé, lot 2c en correction)_
+_Mis à jour : 2026-12-23 (E1.2 close, D146)_
 
 ## Phase
 
-**E1.2 : lunes, aplatissement, ombres et éclipses**, en conception. Branche : `feat/e1.2-cadrage`. Cadrage fait le
-2026-11-23 : `docs/00-cadrage/perimetre.md` § E1.2 (lots 0 à 4, clôture C0 à C7), exigences EF-02, EF-04, EF-04b,
-EF-45, EF-46, ENF-06 (`exigences.md`), succès S1.5 (`vision.md`), risques R12, R27 à R31. Architecture : ADR-0029
-(lunes en sous-systèmes planétocentriques), acceptée sans condition après le banc B0 (D120). E1.1 close (D98, `aea07f0`,
-release `e1.1`). Spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (68 CA, acceptée). Physique :
-`docs/physics/lunes-et-aplatissement.md`, `ombres-eclipses.md`, TOL-60 à TOL-79. Décisions owner :
-`docs/00-cadrage/decisions-owner.md` (D134 dernière).
+**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. Prochaine étape : **E2.1 Créateur**, à cadrer (`docs/00-cadrage/perimetre.md`).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D146 dernière).
 
 ## Cap
 
-Vision v3 (D123 à D134, `vision.md`) : simulateur d'univers natif où l'utilisateur joue les dieux ; la physique calcule,
-une IA décide pour les civilisations et raconte. Ordre strict en livrables autonomes : E1 système solaire + événements,
-E2 création, E3 galaxie, E4 surfaces, E5 biosphère, E6 évolution, E7 civilisations et IA, E8 géopolitique, E9 expansion,
-E10 physique spéculative (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ultra » (D26). Dépôt public, MIT OR Apache-2.0.
-0 € en développement, qualité avant délai. Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
+Vision v3 (D123 à D134) : l'utilisateur joue les dieux, la physique calcule, une IA décide pour les civilisations.
+Livrables dans l'ordre E1 à E10 (`perimetre.md`). 60 fps par défaut, ≥ 30 fps « ultra » (D26).
+Dépôt public, MIT OR Apache-2.0. 0 € en développement, qualité avant délai.
+Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
-## Fait (commité)
+## Fait
 
-- **E1.1** close (D98) : rapport `docs/specs/003-e1.1-systeme-solaire-natif.validation.md`, barrière finale 1921/1921.
-- **Cadrage E1.2** (2026-11-23) : D99 11 lunes (12 avec Miranda, D112) ; D100 sous-systèmes ; D101 éclipses M2 + Lune cuivrée ; D102 banc de
-  coût d'abord ; D103 précision en temps (±1 min, ±2 min à 10 ans) ; D104 aplatissement partout ; D105 zones non
-  cartographiées neutres ; D106 5 captures + vidéo ; D107 EF-45 ; D108 refus des fichiers E1.1 ; D109 ADR-0029 ;
-  D110 révision de D61 ; D111 masses-tests ≤ ×1,2 ; D112 Miranda sous réserve de B0 ; D113 J2 terrestre sur les
-  masses-tests ; D114 rendu des ombres pendant B0 ; D116 pas d'ombres en mode agrandi ; D117 sous-budget ombres 2,6 ms ; D118 pas intérieur des masses-tests sous `R_PB` ; D119 raccord C² seul, erreur de modèle publiée. Points mineurs m1 à m13 consignés (orchestrateur).
-- **0a** relevé agents automatique (`tools/agent_metrics`, CA-98), 2026-11-23 : 2 revues, 458 tests ; ligne `DEFAUTS :`
-  imposée au `reviewer` (D115). Relevé : `python tools/agent_metrics/cli.py update`. Lots parallèles : un worktree chacun.
-- **Spec 004** acceptée (68 CA, CA-90 à CA-166) et **physique d'E1.2** rédigée (`astrophysicist`), 2026-11-23.
+- **E1.1** système solaire natif : `docs/specs/003-e1.1-systeme-solaire-natif.validation.md`, release `e1.1`.
+- **E1.2** lunes, aplatissement, ombres et éclipses : spec `docs/specs/004-e1.2-lunes-ombres-eclipses.md`, rapport
+  `004-e1.2-lunes-ombres-eclipses.validation.md` (70 CA : 64 PASS dont 3 sur décision, 3 consignés, 3 écarts acceptés), ADR-0029,
+  physique `lunes-et-aplatissement.md`, `ombres-eclipses.md`, `orientation-corps.md`. Barrière finale 2719/2719.
+- Vidéo de recette : release `e1.2-video-0.1.1`. Version jouable : `D:\Projects\Pandora-jeu\Pandora-0.1.1\pandora.exe` (hors dépôt).
 
 ## En cours
 
-- **Lot 2c** (`render-dev`, worktree `lot-2c`) : revue avec un bloquant (TOL-70 (a) dépassée à 32 nœuds dans la pénombre
-  Terre–Lune), correctif en cours, puis contre-revue, barrière et fusion. M2 de la revue → futur lot 1h (`physics-dev`).
-- **Vision v3** adoptée (D134) et reportée dans le cadrage ; docs, agents et skills mis au jour ; branches et tags
-  périmés supprimés (archives `archive/*`). Prochain : README public et dossier de candidature Claude for OSS (D132),
-  puis description du projet pour ingénieurs et managers.
-- **Audit du dépôt** (2026-12-08) : constats 1 à 4 à corriger juste après le lot 2c (D134, `SUIVIS.md`).
-- Fusionnés et poussés : **1a** passage au corps (`6662c6e`) ; **1b** J2/J4 (`8cef880`) ; **1c** sous-systèmes niveau
-  `sim` (`85a8449`) ; **1d** sous-systèmes dans `world::region` (`a3939fd`, 2026-12-01 ; Mars au barycentre 4,
-  TOL-68 (b), ADR-0029 amendements 3 et 4) ; **1e** vue de publication avec les membres, temps de lumière,
-  événement sur un membre (`9e9be6f`, ADR-0029 amendement 5) ; **1f** événements sur les lunes, contact sur l'ellipsoïde,
-  Roche sur les membres (`e77e32a`, 2026-12-03, ADR-0029 amendement 6) ; **1g** formats v2, refus
-  `pre-moons`, champ zonal stocké et haché, budget de rejeu 25 M (`f38276a`, 2026-12-03, ADR-0014 et 0027 amendés) ; **2b** Saturne aplatie au rendu, ombres
-  Saturne ↔ anneaux (`65bfc06`, 2026-12-03). Tags locaux `lot1a à lot1g-avant-squash`, `lot2b-avant-squash`.
+Rien.
 
-## Prochains lots
+## Prochaines étapes
 
-- 2c, 2d, 2e (enchaînés) ; 3 (interface) ; 4 (recette).
+1. Cadrage d'E2.1 (`/cadrage`), avec l'allègement éventuel des validations par lot.
+2. Avant E2 : débit de la scène de charge (D142), puis campagne de performance 4c à rejouer (réserve R3).
 
 ## En attente owner
 
-- Plus tard : campagne de mesure officielle ENF-05 (débit à 26 corps), PC au repos.
+- Lancer le cadrage d'E2.1.
+- PC au repos (environ 1 h 40) pour la campagne de performance ; plus tard, campagne officielle ENF-05.
 
 ## Suivis
 
-`docs/SUIVIS.md`, une ligne par point ; 9 suivis E1.1 absorbés par E1.2 (m9), points différés en section « E1.2 ».
-Hors E1.2 : 5 ans/s plafonné à 1,8 an/s par la physique, test `u4_demo_plays_without_intervention` intermittent.
+`docs/SUIVIS.md`, une ligne par point. À retenir : fenêtre blanche au lancement ; impact de la démo du côté sombre de la Lune ; baisse de
+débit du PC à expliquer (D145) ; Obéron (D143) ; test `u4_demo_plays_without_intervention` intermittent.
 
 ## Règles d'équipe
 
 - Seul rédacteur de `assets/LICENSES.md`, `data/sources.json` et `decisions-owner.md` : l'orchestrateur.
-- Revue : une passe `reviewer` Opus par lot ; `astrophysicist` seulement si physique, constante ou tolérance change.
-- Tests : agents par crate ; barrière complète par l'orchestrateur avant commit (`--no-fail-fast`, sortie gardée).
-  Tests chronométrés en temps réel : exécutés seuls (`.config/nextest.toml`).
-- 2 agents en parallèle max ; un seul compile ; `CARGO_BUILD_JOBS=6`.
+- Revue, barrières et délégation : `.claude/agents/orchestrator.md` (owner, 2026-12-15).
+- 2 agents en parallèle max ; un seul compile ; `CARGO_BUILD_JOBS=6`. Tests chronométrés : exécutés seuls.
 - Mesures : machine au repos, `PANDORA_MACHINE` posée ; une campagne = un commit.
-- Git : une branche par lot ; l'orchestrateur pousse la branche ; fusion sur feu vert owner.
+- Git : une branche par lot ; fusion et poussée sur feu vert owner.

@@ -8,10 +8,9 @@
 //! - `e11-demo-meteor-moon.pandora-save` : `pandora-sim game demo --set sample` (l'ancienne partie de démo) ;
 //! - `e11-game-ca23.pandora-save` : partie à +45 j du script `ca23-p6-script.json` (11 événements de l'utilisateur) ;
 //! - `e11-scenario-ca23.pandora.json` : `pandora-sim scenario export` du même script, présent à +30 j ;
-//! - `e11-demo-meteor-moon.pandora.json` : copie du scénario de démo livré (`data/scenarios/`) avant le lot 3f.
+//! - `e11-demo-meteor-moon.pandora.json` : copie du scénario de démo livré (`data/scenarios/`) avant sa régénération (le fichier livré est désormais celui d'E1.2).
 //!
-//! Les clés i18n `save-pre-moons` et `scenario-pre-moons` n'ont pas encore de texte (lot 3f) : le banc de l'hôte les tolère
-//! (`KEYS_PENDING_LOT_3F`).
+//! Les textes FR et EN des clés `save-pre-moons` et `scenario-pre-moons` sont testés par `crates/app/tests/e12_3f_pre_moons_ui.rs`.
 //!
 //! | Test | Contrôle |
 //! |---|---|

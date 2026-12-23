@@ -27,8 +27,8 @@ for assets record the licence in `assets/LICENSES.md`. Primary sources beat seco
 
 ## Textures and imagery
 
-**Check the owner's local library first**: the owner's local library (path in `CLAUDE.local.md`, not
-versioned). Content: Solar System Scope textures, CC BY 4.0, attribution required.
+**Check the owner's local library first** (not versioned; its path is not in the repository, so ask the
+orchestrator for it). Content: Solar System Scope textures, CC BY 4.0, attribution required.
 
 | Available locally | Gaps to fill from the sources below |
 |---|---|

@@ -1,0 +1,11 @@
+commit 25a327c106da34eea3b041c11fe5828d40167e7d debut 2026-12-23T01:00:26+01:00
+fmt 0
+tests (deux niveaux) 0
+     Summary [ 926.859s] 2719 tests run: 2719 passed (8 slow), 99 skipped
+clippy 1 0
+clippy 2 0
+tools 0
+  couverture : 632040 texels non cartographiés (65.90 % de la surface), niveau neutre 126 (lumière linéaire)
+  couverture : 12948600 texels non cartographiés (33.05 % de la surface), niveau neutre 157 (lumière linéaire)
+x : déjà présent
+fin 2026-12-23T01:29:56+01:00

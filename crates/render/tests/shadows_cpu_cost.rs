@@ -43,6 +43,7 @@ fn bodies(n: usize) -> Vec<BodyDraw> {
                 radius_m: 2.0e6 + 4.0e6 * next(),
                 orientation: DQuat::IDENTITY,
                 material: MaterialKey(if i == 0 { "earth" } else { "mars" }.to_owned()),
+                shape: None,
             }
         })
         .collect()
@@ -68,6 +69,7 @@ fn shadows_cpu_cost() {
             markers: &[],
             radius_scale: 1.0,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         let mut samples: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
         for round in 0..(2 * FRAMES_PER_STATE / 50 + 2) {

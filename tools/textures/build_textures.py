@@ -51,6 +51,7 @@ def user_agent():
 
 POLITE_DELAY_S = 5.0
 VK_FORMAT_BC7_SRGB_BLOCK = 146
+VK_FORMAT_R8G8B8A8_SRGB = 43
 
 
 def load_manifest():
@@ -232,6 +233,8 @@ def load_pixels(t):
     verify_sha256(src, expected, kind)
     img = Image.open(src)
     img.load()
+    if proc.get("coverage"):
+        return load_covered(t, img), stopgap
     if t["role"] == "rings":
         return img.convert("RGBA"), stopgap
     tint = proc.get("grayscale_tint")
@@ -254,19 +257,59 @@ def load_pixels(t):
     return apply_longitude_offset(rgb, proc.get("longitude_offset_deg", 0.0)), stopgap
 
 
+COVERAGE_REPORTS = {}  # clé -> rapport de la dernière chaîne de couverture (affichage et BUILD.json)
+
+
+def load_covered(t, img):
+    """Carte partielle (D105, CA-136) : RGBA avec masque de couverture en alpha, teinte neutre hors masque, roulement de
+    longitude. Voir `coverage.py` pour la chaîne ; le rapport (niveau neutre, part non cartographiée) est affiché."""
+    import numpy as np
+    from PIL import Image
+
+    try:
+        from . import coverage
+    except ImportError:
+        import coverage
+
+    proc = t["process"]
+    if img.mode not in ("L", "RGB"):
+        raise IntegrityError(f"{t['key']} : mode {img.mode} non pris en charge par la chaîne de couverture (L ou RGB)")
+    left_edge = (t.get("longitude") or {}).get("left_edge_deg_east")
+    rgba, report = coverage.build_rgba(
+        np.asarray(img), proc.get("size"), proc["coverage"], proc.get("grayscale_tint"), left_edge
+    )
+    COVERAGE_REPORTS[t["key"]] = report
+    print(
+        f"  couverture : {report['unmapped_texels']} texels non cartographiés "
+        f"({100 * report['unmapped_area_fraction']:.2f} % de la surface), niveau neutre {report['level']} (lumière linéaire)"
+    )
+    coverage.verify_neutral(rgba)  # CA-136 sur la texture finale avant encodage : refus de générer sinon
+    return apply_longitude_offset(Image.fromarray(rgba, "RGBA"), proc.get("longitude_offset_deg", 0.0))
+
+
 def bc7_dfd():
     sample = struct.pack("<IIII", 127 << 16, 0, 0, 0xFFFFFFFF)
     block = struct.pack("<IIIIII", 0, 2 | (40 << 16), 134 | (1 << 8) | (2 << 16), 3 | (3 << 8), 16, 0)
     return struct.pack("<I", 44) + block + sample
 
 
-def write_ktx2(path, width, height, tile_levels):
-    """KTX2 BC7 sRGB : `tile_levels[tuile][niveau]` ; couches contiguës dans chaque niveau, niveaux du plus petit au plus
+def rgba8_dfd():
+    """Descripteur de format DFD de R8G8B8A8 sRGB (4 échantillons de 8 bits ; alpha linéaire, non prémultiplié)."""
+    block = struct.pack("<IIIIII", 0, 2 | (88 << 16), 1 | (1 << 8) | (2 << 16), 0, 4, 0)
+    samples = b""
+    for channel, offset in ((0, 0), (1, 8), (2, 16), (15, 24)):
+        qualifiers = 0x10 if channel == 15 else 0  # alpha : transfert linéaire
+        samples += struct.pack("<IIII", offset | (7 << 16) | (channel << 24) | (qualifiers << 24), 0, 0, 255)
+    return struct.pack("<I", 92) + block + samples
+
+
+def write_ktx2(path, width, height, tile_levels, rgba8=False):
+    """KTX2 BC7 sRGB (ou R8G8B8A8 sRGB non compressé si `rgba8`) : `tile_levels[tuile][niveau]` ; couches contiguës dans chaque niveau, niveaux du plus petit au plus
     grand dans le fichier (ordre recommandé), alignés sur 16 octets."""
     layers = len(tile_levels)
     count = len(tile_levels[0])
     datas = [b"".join(tile[level] for tile in tile_levels) for level in range(count)]
-    dfd = bc7_dfd()
+    dfd = rgba8_dfd() if rgba8 else bc7_dfd()
     header_end = 80 + 24 * count
     dfd_offset = header_end
     cursor = dfd_offset + len(dfd)
@@ -277,7 +320,16 @@ def write_ktx2(path, width, height, tile_levels):
         cursor += len(datas[level])
     out = bytearray(b"\xabKTX 20\xbb\r\n\x1a\n")
     out += struct.pack(
-        "<9I", VK_FORMAT_BC7_SRGB_BLOCK, 1, width, height, 0, layers if layers > 1 else 0, 1, count, 0
+        "<9I",
+        VK_FORMAT_R8G8B8A8_SRGB if rgba8 else VK_FORMAT_BC7_SRGB_BLOCK,
+        1,
+        width,
+        height,
+        0,
+        layers if layers > 1 else 0,
+        1,
+        count,
+        0,
     )
     out += struct.pack("<4I2Q", dfd_offset, len(dfd), 0, 0, 0, 0)
     for level in range(count):
@@ -291,6 +343,44 @@ def write_ktx2(path, width, height, tile_levels):
     tmp.write_bytes(bytes(out))
     tmp.replace(path)
     return len(out)
+
+
+def rgba8_chain(rgba, bc7_mode6):
+    """(largeur, hauteur, [niveaux RGBA8 bruts]) : chaîne de mips complète, boîte 2 x 2 en lumière linéaire (même réduction que
+    BC7), pour les cartes livrées non compressées (lunes d'Uranus : leur frange BC7 se verrait de près)."""
+    h, w, _ = rgba.shape
+    levels, cur = [], rgba
+    while True:
+        levels.append(np_bytes(cur))
+        if cur.shape[0] == 1 and cur.shape[1] == 1:
+            break
+        cur = bc7_mode6.downsample(cur)
+    return w, h, levels
+
+
+def np_bytes(arr):
+    return arr.tobytes()
+
+
+def decoded_level_zero_stats(level0, width, height, lossless, bc7_mode6):
+    """Écart du niveau 0 ÉCRIT au neutre (`coverage.decoded_stats`) : relit les octets que le moteur va charger."""
+    import numpy as np
+
+    try:
+        from . import coverage
+    except ImportError:
+        import coverage
+
+    if lossless:
+        dec = np.frombuffer(level0, np.uint8).reshape(height, width, 4)
+    else:
+        bw, bh = width // 4, height // 4
+        rows = max(1, 200_000 // bw)  # blocs décodés d'un coup (borne la mémoire du décodeur)
+        dec = np.empty((height, width, 4), np.uint8)
+        for r in range(0, bh, rows):
+            r2 = min(bh, r + rows)
+            dec[r * 4 : r2 * 4] = bc7_mode6.decode(bytes(level0[r * bw * 16 : r2 * bw * 16]), width, (r2 - r) * 4)
+    return coverage.decoded_stats(dec)
 
 
 def cmd_build(manifest, args):
@@ -331,6 +421,7 @@ def cmd_build(manifest, args):
         tiles = t["process"].get("tiles", 1)
         parts = [img] if tiles == 1 else [img.crop((i * w // tiles, 0, (i + 1) * w // tiles, h)) for i in range(tiles)]
         tile_levels = []
+        lossless = t["process"].get("encoding", "bc7") == "rgba8"
         for i, part in enumerate(parts):
             started = time.time()
             # BC7 : le niveau de base doit être un multiple de 4 px (wgpu le refuse sinon) ; étirement de <= 3 px.
@@ -338,12 +429,18 @@ def cmd_build(manifest, args):
             if (pw, ph) != part.size:
                 print(f"  {part.width} x {part.height} -> {pw} x {ph} (multiple de 4)")
                 part = part.resize((pw, ph), Image.LANCZOS)
-            tw, th, levels = bc7_mode6.encode_chain(
-                np.asarray(part.convert("RGBA")), premultiplied=t["role"] == "rings"
-            )
+            if lossless:
+                tw, th, levels = rgba8_chain(np.asarray(part.convert("RGBA")), bc7_mode6)
+            else:
+                tw, th, levels = bc7_mode6.encode_chain(
+                    np.asarray(part.convert("RGBA")), premultiplied=t["role"] == "rings"
+                )
             tile_levels.append(levels)
             print(f"  tuile {i} : {tw} x {th}, {len(levels)} niveaux, {time.time() - started:.0f} s")
-        size = write_ktx2(OUT / f"{key}.ktx2", tw, th, tile_levels)
+        size = write_ktx2(OUT / f"{key}.ktx2", tw, th, tile_levels, rgba8=lossless)
+        if key in COVERAGE_REPORTS:
+            COVERAGE_REPORTS[key]["decoded"] = decoded_level_zero_stats(tile_levels[0][0], tw, th, lossless, bc7_mode6)
+            print(f"  niveau 0 décodé : {COVERAGE_REPORTS[key]['decoded']}")
         path, _, kind = source_file(t)
         info["textures"][key] = {
             "ktx2_sha256": sha256_of(OUT / f"{key}.ktx2"),
@@ -355,6 +452,8 @@ def cmd_build(manifest, args):
             "source_sha256": sha256_of(path),
             "longitude_offset_deg": t["process"].get("longitude_offset_deg", 0.0),
         }
+        if key in COVERAGE_REPORTS:
+            info["textures"][key]["coverage"] = COVERAGE_REPORTS[key]
         if t["role"] == "rings":
             info["textures"][key]["ring_extent_m"] = (t.get("ring_extent_m") or {}).get(
                 "original" if kind == "original" else "stopgap"

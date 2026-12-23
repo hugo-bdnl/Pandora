@@ -13,7 +13,9 @@ use pandora_model::ObjectId;
 
 use crate::free::FreeState;
 use crate::input::SafeInput;
-use crate::limits::{exclusion_radius_m, max_zoom_distance_m};
+use crate::limits::{
+    exclusion_radius_m, is_oblate, max_zoom_distance_m, min_radial_limit_m, radial_limit_m,
+};
 use crate::rig::{ModeState, NavTarget, Pose, Scene, Step};
 
 /// Nord de l'écliptique en ICRF : `(0, -sin ε, cos ε)`, ε = 84 381,406″ (obliquité moyenne J2000, IAU 2006 ;
@@ -88,7 +90,10 @@ pub(crate) fn enter_tracking(
     } else {
         pose.orientation * DVec3::Z
     };
-    let distance_m = d.max(rho).min(max_zoom_distance_m(target));
+    // Frontière de la zone d'exclusion dans CETTE direction (aplati : plus basse au pôle qu'à l'équateur).
+    let distance_m = d
+        .max(radial_limit_m(target, dir))
+        .min(max_zoom_distance_m(target));
     let offset_m = dir * distance_m;
     let position = target.position.try_add(offset_m).ok()?;
     let orientation = look_orientation(-dir, pose.orientation * DVec3::Y);
@@ -119,11 +124,23 @@ fn lost_target(pose: &Pose) -> Step {
 
 /// Consigne de zoom après la molette, bornée **avant** filtrage : `ln ρ ≤ consigne ≤ ln d_max`.
 fn next_zoom_goal(goal: f64, scroll_notches: f64, target: &NavTarget) -> f64 {
-    let lowest = exclusion_radius_m(target).ln();
+    let lowest = min_radial_limit_m(target).ln();
     let highest = max_zoom_distance_m(target).ln();
     (goal - scroll_notches * ZOOM_STEP.ln())
         .max(lowest)
         .min(highest)
+}
+
+/// Ramène `offset` sur la frontière de la zone d'exclusion de `target` s'il la franchit, et relève la consigne `goal` au
+/// moins à cette distance.
+fn keep_outside_zone(offset: DVec3, goal: f64, target: &NavTarget) -> (DVec3, f64) {
+    let d = offset.length();
+    // Une sphère garde son comportement : sa borne est la consigne seule (la caméra peut y être ramenée par la borne extérieure).
+    if !is_oblate(target) || !(d.is_finite() && d > 0.0) {
+        return (offset, goal);
+    }
+    let limit = radial_limit_m(target, offset / d);
+    (offset * (d.max(limit) / d), goal.max(limit.ln()))
 }
 
 /// Rapproche `ln |offset|` de la consigne par un filtre exponentiel en temps mural.
@@ -229,6 +246,9 @@ pub(crate) fn step_tracking(
     let light = t.follow.then(|| light_direction(target, scene)).flatten();
     let (offset, orientation) = follow_rotation(t, light, offset, orientation);
     let offset = apply_zoom(offset, goal, dt_s);
+    // Hors de la zone d'exclusion dans la direction courante (frontière continue en latitude pour un corps aplati) ; la
+    // consigne suit, pour que la molette ressorte tout de suite après un glissé vers l'équateur.
+    let (offset, goal) = keep_outside_zone(offset, goal, target);
     let orientation = apply_roll(offset, orientation, input, dt_s);
     let next = Tracking {
         offset_m: offset,
@@ -294,6 +314,7 @@ mod tests {
             radius_m: 1.0e6,
             min_altitude_m: 1.0e5,
             is_light_source: false,
+            shape: None,
         };
         let t = Tracking {
             target: target.id,

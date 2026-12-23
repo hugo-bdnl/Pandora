@@ -449,11 +449,13 @@ fn slowest_slice_s() -> f64 {
 fn stop_during_a_ten_year_cancel_returns_within_two_slices_with_the_world_of_before() {
     let slice_s = slowest_slice_s();
     let (w, id) = world_with_one_event(3_650.0);
-    let hash = w.state_hash();
-    let time = w.time_tdb_s();
-    let log = w.event_log().clone();
     let mut host = start(w);
-    host.send(HostCommand::Pause(true)).unwrap();
+    // L'hôte démarre à 1 s/s : le monde peut avancer avant que la pause soit traitée (0,25 s vue au lot 4f, machine chargée).
+    // « Le monde d'avant » se lit donc une fois la pause posée.
+    settled_pause(&host);
+    let hash = host.state_hash();
+    let time = host.time_tdb_s();
+    let log = host.event_log();
     host.send(HostCommand::Cancel(id)).unwrap();
     let mut seen = Vec::new();
     wait_for(

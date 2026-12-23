@@ -3,29 +3,41 @@
 _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. Tenu à jour avec `STATUS.md`._
 
 ## Par lot à venir
-- Audit 2026-12-08 (1, à corriger) : nombre de corps massifs illimité par scénario (10 000 `spawn-body`) ou partie (`MAX_MASSIVE_BODIES` 65 536) : forces O(N²), hôte et fermeture figés ; plafond par région à poser dans `plan_massive` et le décodeur.
-- Audit 2026-12-08 (2, à corriger) : import avec ≥ 255 événements ignorés : `Imported` évincée de la file de 256 notices, `FileFlow` bloqué en `Working` ; pousser `EventSkipped` avant `Imported` + test.
-- Audit 2026-12-08 (3) : `next_event_id`, `next_seq`, `next_runtime_object_id` d'une partie chargée non bornés (`save/check.rs`) ; borner à `MAX_USER_IDENTIFIER`, `next_simulation_seq` à 2^62.
-- Audit 2026-12-08 (4) : `rebuild` raté ne restaure pas `creations` (`world_events.rs:327`, vérifié) ; corps publié avant sa création.
+- Lot 4d : anneau F de Saturne non dessiné (la matière s'arrête à 136 780 km) ; il lui faut sa zone et ses paramètres sourcés. Bords en escalier (limbe, anneaux, ombre du globe, pointillé d'un pixel sur l'horizon vu du sol) et luminosité anneaux / globe non validée au-delà de 6° de phase.
+- Lot 4d : calottes sud non cartographiées de Pluton et Charon grises et lisses, frontière franche très visible ; neige d'hiver figée sur la texture de la Terre.
+- Lot 4d : les scènes figées `measurements/4d/scenes/` ne sont reliées au monde du produit par aucun test (`gen/` hors workspace) : une régression d'orientation ou de temps de lumière resterait verte. Test côté `pandora-app` à ajouter (`ca60_t0`, `c_io_shadow`).
+- Lot 4d : TOL-76 ne voit pas un changement de `T_aer` (même constante des deux côtés) ; `e12_4d_image_diff` le voit à +0,03 par la seule fraction de pixels (marge 7).
+- Recette : imposer `PANDORA_REQUIRE_TEXTURES=1`, sinon les tests d'image passent au vert sans textures (D48).
+- Lot 3d : « Simulation en retard » ne signale un retard qu'à la borne de 2076 ; sous la borne, une physique qui ne suit pas la vitesse demandée n'est pas signalée (défaut antérieur : `clamped` n'a jamais mesuré un retard). À brancher sur un vrai écart publié / voulu, sans clignotement.
+- Lot 3d : le monde en retard à la borne est testé par fonction pure et par lecture d'image, pas par un hôte réellement débordé (40 s de test, abandonné).
+- Lot 3c : glisser commencé sur un libellé gardé par l'interface ; libellés en retard d'une image à la bascule réel / agrandi ; test M5 (rang des boutons) non rouge avec des ids de rang.
+- Exposition (2026-12-16) : une surface étendue pesant moins de 48 échantillons pondérés (ex. 1 % d'un écran 1080p sous 0,09 cd/m²) reste à la sensibilité maximale ; marge face au Soleil ponctuel réduite à 1,6 en 640 x 480 ; face nuit de la Terre testée à une seule longitude.
+- Lot 3e : `load_coverage` relit 386 Mo de textures au démarrage pour un seul petit mip (0,11 s cache chaud, froid non mesuré) : lire l'en-tête et le niveau utile. Coût de l'étiquette 0,09 ms pour un corps plein écran (build de test), à remesurer en 4c.
+- Lot 3b : une planète ou un corps absorbé ou retiré s'affiche encore « #id » (ligne « n'est plus retenue par », `impact_report/model.rs:39`) ; élargir la table `MoonNames` à tous les corps des données.
+- Lot 2e → 4a : `ProductSource::light_time` et la ligne `light_time` de `shell::redraw` sans test (fenêtre et GPU requis) ; les débrancher resterait muet. À couvrir par la recette.
+- Lot 2e : pré-filtre des ombres, borne de vitesse de l'image × 1,5 ; un corps qui accélère de plus de 50 % pendant `tau` peut perdre son ombre (rare, documenté dans `shadows/light_time.rs`).
+- Test instable : `timestamps_alignment gpu_samples_describe_their_own_frame` (frame légère 2,18 ms pour un seuil de 2 ms, barrière du lot 2d, 2026-12-15 ; seul : 6/6) ; seuil absolu à remplacer par un rapport lourde/légère (`render-dev`).
+- Audit 1-4 (R0) : refus « eps massif 1e-60 » et `n2` mesurés à 9,7 à 10,2 s et 8,0 à 8,4 s (contre 4,8 à 5,9 s dans ADR-0027) ; garde-fous de test passés à 15 s. Remesurer à poste au repos avant et après `cb919a0` (2c), puis recalibrer le budget de 25 M ou amender ADR-0027.
+- Audit 1-4 (hors lot) : avec des sous-systèmes vivants, P-B plafonne l'état à 64 corps (`pb.rs:176`) ; `process_dissolve` propage l'erreur sans restaurer : une dissolution franchissant 64 corps ferait échouer l'avance au lieu d'ignorer l'événement. À tracer (`physics-dev`).
+- Audit 1-4 (hors lot) : les refus au plafond P-B passent encore par `capture` puis `restore_snapshot` ; exposer le plafond effectif via le propagateur.
+- Build : `target/` à 76 Go (1 622 binaires de test, jusqu'à 12 variantes chacun) ; regrouper les tests d'intégration en un binaire par crate (`solution-architect`, `qa-engineer`). D'ici là, `cargo clean` périodique.
 - Audit 2026-12-08 (5 et omis) : écriture atomique dupliquée (`write.rs`, `save/container.rs`) ; `EventLog` en O(n) par accès ; `FileFlow::after` ferme sur tout `Rejected` ; chemins `C:\Users\<prénom>` dans des fichiers versionnés.
-- Revue 2c (M2) → nouveau lot 1h (`physics-dev`) : Terre, Mars et Mercure dessinés aplatis mais collision sphérique (`nbody_aim.rs::planet_shapes` ne parcourt que les systèmes à lunes) ; contact à 14,3 km au-dessus du pôle terrestre, 13,3 km pour Mars ; contraire à D104.
-- Revue 2c (m1) : le test de forme de `bridge.rs` recopie la règle `k` de `nbody_aim.rs` ; exposer la forme de collision vivante en lecture seule et la comparer.
-- Revue 2c (m2) → 4c : coquille d'atmosphère terrestre sphérique sur Terre aplatie (altitude −14 km au pôle, +7 km à l'équateur) ; mesurer l'écart de luminance du limbe polaire.
+- Atmosphère ellipsoïdale (2026-12-15) → 4c : passe `atmosphere` au limbe à 400 km 2,42 → 2,63 ms sur RX 6700 (3 passes) ; l'indicatif de 1,2 ms de `budget-performance.md` § 2.2 date de la cible web, le § 2.5 natif ne fixe rien : y inscrire un sous-budget. `markers::is_occluded` n'applique pas la borne 0,99 × distance du mode agrandi (`BodyShape::drawn_equatorial_m`).
 - CA-99 → lot 2a (déjà fusionné) : assombrissement centre-bord Pierce & Slaughter 1977 (0,29462 / 0,98032 / −0,27494) à reporter dans `photometry.rs:61`, `shadow.part.wgsl` (`SH_A*`, `SH_TOTAL` 0,405350), `sphere.wgsl:202`, tests `shadows/disc.rs:267` et `shadows/tests.rs:394` ; rejouer TOL-70 et TOL-76 (`render-dev`).
-- CA-99 → 4b : TOL-64 marge 1,04 seulement aux contacts U2/U3 (écart transverse) ; Callisto contrôlée en 2037 (banc jusqu'au 2037-06-14) ; `T_aer` calé avant l'ouverture de 4d (TOL-76).
+- CA-99 → 4b : TOL-64 marge 1,04 seulement aux contacts U2/U3 (écart transverse) ; Callisto contrôlée en 2037 (banc jusqu'au 2037-06-14).
 - Lot 0c : grille des sous-systèmes en JSON (83 Mo, ~40 Mo compressés dans l'historique) ; fusion et ids tranchés au lot 1a (fusion au chargement, planètes 5 à 10, lunes 14 à 25).
 - Lot 1a → 1c/1d : bloc de 26 corps mesuré ×60 à ×92 (0,57 an/s) contre ×36 annoncé par ADR-0029 : expliquer l'écart à B0-6 ; Analytique refusé tant qu'une lune est dans le bloc (primaire d'un membre, physique § 8 ; `p5d_fidelity` c2/c3/c6/c7, `q5`, `p5d_host a_level_change` sur E1.1 en attendant).
 - Lot 1a → 1d (M2) : `dt_max` D61 des masses-tests jusqu'à 1 350 s après un événement massif (terme du primaire appliqué aux lunes) ; exclure les membres via `Local::Member` ; réactiver `e12_1a_dt_max` `the_26_body_dt_max_stays_at_or_above_4_days_over_2026`.
 - Lot 1a : `p5b_world t12` cas « GM de Jupiter ×2 » sur E1.1 (Io sous Roche, cascade de conséquences) ; `p5d_host` horloge après massif bornée par ADR-0022 à 26 corps (grille de `dt_max`, lié à M2).
 - Tests instables (hors lot 1a) : `the_clock_stays_frozen_during_a_long_cancel` 1/15 (fenêtre entre reprise d'horloge et `Progress(1.0)`, course hôte non écartée) ; `d94_host_prefetch`, `d93_save_load_hash` et `p5a_event_journal p15b` sensibles à la charge à 26 corps (exécutés seuls).
-- Lot 1g → 3f : régénérer la partie de démo et `demo-meteor-moon.pandora.json` (v1, refusés `pre-moons`) ; 5 tests `#[ignore = "lot 3f : démo à régénérer"]` (`p8f_demo_scenario`, `u4_game_demo` k1 à k3) ; textes FR/EN de `save-pre-moons` et `scenario-pre-moons` puis retirer `KEYS_PENDING_LOT_3F`.
+- Lot 3f : avertissement « Limite de Roche franchie : rupture par marée non simulée » trompeur pour un météore de 10 m (déjà en E1.1, règle R-4 d'`impacts.md`) : formulation ou seuil à revoir (`astrophysicist`).
+- Lot 3g : `d94_host_view` (images périmées) sensible à la charge.
+- Lot 3h (barrière 2026-12-17, machine chargée, 28 min) : `r2_exposure::the_tone_curve_keeps_the_chromaticity_of_unclipped_pixels` a échoué à la création du graphe (tampon GPU `exposure-histogram` invalide, ressource GPU sous charge) ; `u4_demo_plays_without_intervention`, `d94_host_prefetch` (3) et `d94_host_view` aussi ; les 6 passent seuls.
 - Lot 1g : budget de rejeu 25 M (refus hostile 6,7 s au repos, ~9,7 s sous charge, borne 10 s du chien de garde U4f) ; marge sur le pire bloc légitime 1,6 à 26 corps, 1,0 à 36 ; piste R29 « enregistrer à frontière de bloc » ; borne de 10 s à inscrire ou non dans EF-31b (`product-owner`).
 - Lot 1g : `ca143` scénarios cite `89ba96c` ; le harnais classe le refus par budget sous `sim-invalid`.
-- Lot 1a → 3a : `inspector.rs` `BARYCENTRE_IDS = 1..=9` caduc ; masse affichée via `BodyRecord::gm_display_m3_per_s2` (CA-130/131) ; clés i18n des lunes absentes.
-- Lot 1b → 4e : tableau CA-114 (c) (`measurements/e12-1b/ca114c-geocroiseurs.md`) à présenter à l'owner, recommandation de garder le J2 terrestre (JPL l'applique à Apophis) ; section « Lecture » écrite à la main, écrasée si le test est relancé.
 - Lot 1b → 1c/1d : J2 des géantes sur les masses-tests en `w_app` (bloc transitoire), passer au poids P-B ; cumul P-B + zonal refusé en attendant.
 - Lot 1c → 1d : `testmass/pb.rs` garde `PoleModel` (sans nutation de Jupiter), passer à `IauPole` avec le P-B de production ; brancher `drop_ring_before` des sous-systèmes sur le plus ancien consommateur ; reprendre l'ordre de `Montage::advance_to` ; figer l'ordre des membres d'Uranus (Miranda dernière) ; vraie preuve du sens unique au niveau `NBodyRegion` ; débit à mesurer au niveau monde (sim : 2,8 an/s à 1 fil) ; origine de grille constante requise par les lectures de `TideField`.
-- Lot 1c → 1d (astrophysicist) : Miranda dégradée (17,07 km à 10 ans contre 12,07 au B0), ablation pôle/1PN/forçage ; Jupiter : barycentre forcé à 1, 3, 10 ans pour distinguer √t de t (TOL-79) ; Obéron : test « Puck = 0 » toujours à faire.
+- Lot 1c → 1d (astrophysicist) : Miranda dégradée (17,07 km à 10 ans contre 12,07 au B0), ablation pôle/1PN/forçage ; Jupiter : barycentre forcé à 1, 3, 10 ans pour distinguer √t de t (TOL-79) ; Obéron : voir lot 4f.
 - Lot 1f : ΔJ_n des lunes repliées appliqués sous leur orbite (r < a_f) : Titan touche Saturne 1,43 s trop tôt (sous TOL-24) ; couper les ΔJ_n pour r < 2 a_f (`physics-dev`, avis astrophysicist).
 - Lot 1f : Roche lune–lune non relevée (Miranda face à Ariel, Umbriel, Titania, Obéron éligible par R-1, rapports 0,018 à 0,049).
 - Lot 1f : Terre et Mars sans forme de collision (sphère moyenne, 14,3 et 13,3 km au pôle) ni J2 dans le bac à sable de visée.
@@ -133,8 +145,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   l'éditeur de liens échoue ; supprimer les worktrees d'agents à chaque intégration.
 - Avant Q3 (render-dev) : `"testMassSet"` à la racine de `run.json`.
 - R3 : pré-exposition adaptative, Soleil ponctuel derrière le limbe, phase des anneaux > 6°, nuages et spéculaire
-  océan, aplatissement de Saturne, Soleil à 5772 K, liseré des anneaux, gel de r2-run1 à rejouer. (Aplatissement de
-  Saturne : absorbé par E1.2, m9, D104.)
+  océan, Soleil à 5772 K, liseré des anneaux, gel de r2-run1 à rejouer.
 - Physique : O-3, O-5, banc ENF-06 ; `TOL-39` (b) sur l'écart brut ; test unitaire `is_signalled` ; écart 137052
   (1,33 km) cause non établie ; 2P `K273/26` chez JPL : un clone sans cache diverge (copier `.cache/`).
 - Tests instables sous charge exécutés seuls (`.config/nextest.toml`) ; `wait_indefinitely` dans `gpu_headless.rs`.
@@ -149,10 +160,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   `FreeState::travel_goal_m`, tête de `zoom_pan.rs`).
 - U1c (décisions orchestrateur, revue vague 1) : interruption d'un vol par l'utilisateur = départ de la dernière pose de
   vol rendue (f4) ; `with_mode(Orbit | Follow)` pendant un vol = libre à la pose courante, sans pivot (plan § 2.3).
-- U1 (orchestrateur, revue vague 2) : en mode libre à facteur de temps élevé, un corps peut balayer une caméra immobile entre
-  deux images (la Terre avance de 1,6e10 m par image à 1 an/s) ; mouvement du corps, hors b1 ; à revoir avec D1.
-  (Corps rapide qui balaie la caméra : absorbé par E1.2, m9.)
-  Plan § 2.1 à amender : vitesse libre ∝ altitude de surface ; arrivée de vol `d = R·√(1 + 9/tan²(fov/2))`.
+- U1 : plan § 2.1 à amender : vitesse libre ∝ altitude de surface ; arrivée de vol `d = R·√(1 + 9/tan²(fov/2))`.
 - U1c : coût des détours ≈ 4,6 µs par cible et par image (0,07 ms pour 14 corps) ; filtrage spatial requis si Q4 B (10⁴
   objets). Non vérifié : détours quand un corps rapide (Lune à 1 an/s) croise le chemin ; repli `deflect_chord` jamais
   observé (possible discontinuité si images très espacées).
@@ -166,15 +174,12 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   (caméra web Three.js), `sequences.md` (séquence entrée → `NavInput` → `CameraRig::update` → rendu absente),
   `workspace-e1.1.md` § 2 (fichiers U1 manquants).
 - U2a : clé absente affichée `⟦clé⟧` sans `log::warn!` (`log` absent des dépendances d'`i18n`) ; clé
-  `provenance-reason-star-mass-out-of-range` non enregistrée (à ajouter par U2c si c4 l'affiche) ; libellés « masse du
-  système » à relire par l'astrophysicist à la revue du lot.
+  `provenance-reason-star-mass-out-of-range` non enregistrée (à ajouter par U2c si c4 l'affiche).
 - U2b : égalité de `pick::MARKER_THRESHOLD_PX` / `MARKER_PICK_RADIUS_PX` avec `render::markers` à tester dans `app` (U2d).
 - U2c → U2e : retirer l'`allow(dead_code, unused_variables)` sur `pub mod ui;` (`ui/src/lib.rs`) ; vérifier à l'écran les
   exposants (10²⁴) et U+202F dans la police egui (repli ASCII si carrés) ; `Ui` doit basculer sa langue et mémoriser le
   texte de date pour `JumpUtcConfirmed` (e5, e10).
-- U2c : « masse du système » décidé par `horizons_id` 1 à 9 (fragile ; `system_barycentre` de `BodyRecord` serait plus
-  sûr) ; valeurs non finies « — » sans journal (`log` absent d'`ui`) ; unités en constantes de code (clés `ui-unit-*` inutilisées).
-  (« Masse du système » : absorbé par E1.2, m9, EF-02.)
+- U2c : valeurs non finies « — » sans journal (`log` absent d'`ui`) ; unités en constantes de code (clés `ui-unit-*` inutilisées).
 - U2d : bornes de date affichées en UTC exact de la plage TDB (« 1975-12-31 23:59:14 » à « 2076-12-30 23:58:50 »),
   gardées telles quelles (orchestrateur).
 - Revue U2 vague 2 (constat 5) : après `SetScaleMode`, le premier clic utilise les rayons de l'ancienne échelle
@@ -195,8 +200,6 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   (étiquettes non affichées, `pick` donne déjà la priorité au disque) : à brancher avec les étiquettes.
 - R3 : aucune étoile dans le produit (catalogue non branché ; les points blancs sont les masses-tests). À décider à
   l'ouverture de R3 : parallaxe des étoiles proches au-delà de ~10³ au (Proxima à 1,3 pc, 10⁵ au = 1,5 pc).
-- Revue U2 (seconde passe) : un marqueur caché juste derrière le limbe reste cliquable à moins de 8 px hors du disque
-  (`navigation/src/pick.rs:98-101`) ; appliquer `is_occluded` aux candidats marqueurs de `pick`. (Absorbé par E1.2, m9.)
 - Docs après U2 (plan § 9) : `budget-performance.md` § 2.1 (ligne `ui` : 0,53 / 1,01 ms mesurés), README des ADR
   (ADR-0012 précisé par ADR-0024), `c4-*.md` et `sequences.md` ; contrat : `HostHandle::{time_tdb_s, state_hash,
   set_scenario_config, imported_view}`, `World::jump_to_confirmed`, `render::markers::is_occluded` absents.
@@ -208,7 +211,6 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   (`inspector.rs:126`, 1 à 2 répétitions de `Select(None)`).
 - U3f : L☉ᴺ = 3,828 × 10²⁶ W (IAU 2015 B3) recopiée dans `ui/src/panels/inspector.rs` (`ui` ne dépend pas de `content`) :
   test d'égalité avec `content` à ajouter dans `app`.
-- U3 relecture 2 (3b) : la surveillance de tir est purgée après 180 images, pas sur un accusé de l'hôte. Un rejeu long, ou un affichage à 144 Hz, peut faire perdre la pause à l'impact. Purger sur la notice `Rejected` ou en fin de progression.
 - U3 relecture 2 (5) : pour `Submit` et `Cancel`, `finish_ok` annonce la notice avant le `publish_events` de fin de `handle`, si bien que la notice peut précéder la vue (`host/events.rs:150`, `host.rs:684`).
 - R3e : dans `measurements/r3/shots/plane.png`, les points blancs uniformes en bande horizontale autour de la Terre semblent être les petits corps (plan de l'écliptique), pas le plan galactique. Vérifier cette lecture et l'exposition de la face nocturne.
 - R3e : `sky::install` prend ~160 ms, au-dessus de l'estimation du plan (< 100 ms, non mesurée). Le démarrage reste à 1,43 s, pour une limite CA-81 de 5 s.
@@ -226,26 +228,19 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - U4g : une partie porte 3,0 Mo hors section (journal, magasin JSON) sur 7,9 Mo ; à compacter si la taille devient un enjeu.
 - Revue U4 (7) : cohérences physiques d'une partie non recoupées au chargement (GM de `field` contre gabarit, rôle de catégorie contre `Local`, rayon et GM d'impact des particules, `forces` et 1PN) ; non exigé par ADR-0027 point 9, à reprendre si l'édition de fichiers à la main devient un usage.
 - Revue U4 (5) : `HostNotice::Rejected` ne porte pas la commande d'origine ; le directeur de démo attribue les refus par compteur (`refused_ops`). Faire porter l'origine côté `world` au prochain lot qui touche les notices.
-- Revue U4 (N2) : budget de rejeu en évaluations de paires (15 × 10⁶) calibré au jeu complet (14 corps massifs, marge 2,56) ; à 30 corps la marge tombe à 1,4, une partie légitime riche en corps ajoutés pourrait être refusée. À recalibrer au lot « création de planètes » (refus ~2,5 à 4,3 s ici, facteur 2 selon le poste). Absorbé par E1.2 (m9) : recalibrage au lot 1, risque R29.
 - Revue U4 (budget unique) : plafond de rejeu par fichier 17 × 10⁶ unités (~5 s) ; une partie légitime portant plus d'environ 28 masses-tests en orbite basse (période ~90 min) serait refusée au rechargement. Décision orchestrateur : accepté pour E1.1 ; à reprendre si les débris d'impact ou les satellites créés par l'utilisateur deviennent nombreux (enregistrer à frontière de bloc pour supprimer le rejeu, ou chargement annulable).
 - Contrôle U4 (owner) : ergonomie caméra, sans changement demandé (expliqué dans `guide-utilisateur.md` § 3) ; candidats pour D1 : recadrage à la bascule d'échelle (distance × R'/R), Orbite / Suivi sur l'objet sélectionné, double-clic = vol.
 - E4 (surfaces) : effets visuels d'un impact (éclair, éjectas, cratère au sol), D86.
 - Guide utilisateur : 11 points « à vérifier » à l'écran avant la release (langue mémorisée, format des crans de vitesse, repère de « Direction d'arrivée », ordre du rapport d'impact, etc.) ; libellé `ui-view-exposure` sans contrôle dans le panneau Vue.
-- Marqueurs EF-11 sans libellé à l'écran (`MarkerDraw::label_px` non peint par `ui`), catalogue comme objets créés ; à poser en D1 ou au prochain lot `ui`. (Absorbé par E1.2, m9, m6.)
-- Revue 4707a57 (mineurs) : test GPU b7 ne détecte pas le cas ×1,1 (vérifier le halo hors du limbe) ; pas de test monde du marqueur d'une masse créée après retrait et rechargement (prolonger q9) ; un marqueur devant un disque résolu n'est pas sélectionnable au clic (priorité du disque dans `pick.rs:97`), gênant pour un météore en approche finale. (Priorité du disque : absorbée par E1.2, m9.)
+- Revue 4707a57 (mineurs) : test GPU b7 ne détecte pas le cas ×1,1 (vérifier le halo hors du limbe) ; pas de test monde du marqueur d'une masse créée après retrait et rechargement (prolonger q9).
 - U4 démo : clés `ui-demo-*` (étapes de la démonstration) définies mais jamais affichées ; libellé d'étape à l'écran, candidat D1 (remarque owner, vidéo CA-46).
 - W1 : points non vérifiés du registre (statut hors États-Unis des médias NASA et données JPL ; provenance amont des textures Solar System Scope) ; fichiers transitoires du `.gitignore` (`full.tmp/`, `*.part`, `saves/*.tmp`) signalés par ENF-14 s'ils traînent.
-- CA-07 (D89) : relevé agents par lot à tenir automatiquement à partir d'E1.2 (outil ou hook à définir à l'ouverture d'E1.2). (Absorbé par E1.2, m9.)
 - D93 : à 5 ans/s, débit physique mesuré 1,8 an/s (banc `d93_host_presenter`) ; aucun critère à ce cran, à porter à l'owner avec les résultats Q3.
-- Produit en fin de plage (2076-12-31) : l'interface affiche « Simulation en retard » (`main.ftl:88`) au lieu d'un message « fin de plage » ; pas de pause à la borne. (Absorbé par E1.2, m9.)
 - Revue D93 (mineurs) : le cas `sim_stale = 1` n'est pas exercé par `read_host_frame` (`crates/app/tests/d93_sim_stale.rs`) ; le lot lit `0..engine.locals.len()`, objets absents compris.
-- Q3 : CA-83 non mesurable (ni le produit ni lab ne chargent la scène de charge complète). (Crochet produit : absorbé par E1.2, m9.)
 - Barrière du 2026-11-19 : un échec intermittent non identifié (sortie tronquée), repassé vert sans changement ; garder `--no-fail-fast` et la sortie complète au prochain cas.
 - Test `u4_demo_plays_without_intervention` intermittent : un `Select(None)` après `Pause(true)` n'est pas toléré (seul l'ordre inverse l'est) ; vu une fois pendant D94 étape C.
-- Lot 2a (m5) : transmission aérosols `T_aer` = 1,0 non calée sur un degré de Danjon ; calage par l'`astrophysicist` avant le lot 4 (captures de la Lune cuivrée).
-- Lot 4 : captures d'éclipse à exposition fixée et consignée, pour qu'elles restent comparables d'une version à l'autre.
+- Barrière du 2026-12-09 : sous charge parallèle, 3 à 8 tests `pandora-world` et `pandora-app` échouent ou s'arrêtent en `0xc0000409` (p5b_*, d94_host_*, u4_*), jeu différent à chaque passe ; tous verts en série (`--no-capture`). Piste : pression mémoire ou pile ; limiter `test-threads` des binaires lourds dans `.config/nextest.toml` (qa-engineer).
 - Lot 2a : surcoût CPU des ombres quadratique (4,4 ns par paire : +0,3 ms à 300 corps, +4,4 ms à 1 000 corps tous visibles). Rien à faire en E1.2 (26 corps) ; pré-filtrage spatial à prévoir quand les scènes dépasseront ~300 corps visibles (créations, galaxie). Décision orchestrateur, pas de plafond.
-- Lot 2a (m2) : TOL-70 (b) à resserrer de 5e-3 à 1e-4 dans `tolerances.md` (écart mesuré 3e-6 de bout en bout), à faire par l'`astrophysicist` avec le calage de T_aer.
 - Lot 0d (D119) : piste (b) quadripôle au-delà de `R_PB` codée et désactivée (`PbConfig.quadrupole_far`), erreur de modèle environ 30 fois plus faible mais coût ×1,19 à ×1,28 ; à optimiser sous ×1,2 (D102) si un besoin de précision apparaît.
 - Lot 0d → avant le code de production du lot 1d : contact EF-24 avec la planète et les lunes absent près d'un système retenu (`scan_encounters` retire le barycentre sans ajouter les membres ; seul le limiteur les voit).
 - Lot 0d → lot 1d : orbites des membres (`member_orbits`) jamais recalculées après un événement ; la spec § 5.1 demande un recalcul avec `dt_max` à chaque événement.
@@ -261,3 +256,21 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 0d (`505303a`) : anneaux annexes partagés par `Arc<RingEntry>` ; coquilles de l'entrée partagée à 0 au lieu de ±inf (seul `contact.rs` lit les coquilles, sur l'anneau principal) : à reprendre si le contact EF-24 lit les membres (lot 1d). B0-5 à 6 fils : dispersion appariée ±5 à 10 %, verdict proche du bruit.
 - Lot 0d (astrophysicist) : colonne « part des sous-pas sous `dt_in` » demandée par § 6.3 absente de `b0-5-tol53.md` ; `far-check` hors de `all` (`b0-far-accel.md` reste de dev) ; `validation.md` (banc B0-3) non relu ; Σ GM du global à 1 ulp près après dissolution (ordre de sommation, information) ; alerte Obéron proposée 18 / 180 km après le test « Puck = 0 ».
 - Lot 0d : `evenements-corps-massifs.md` § 6.3 encore « en attendant la décision de l'owner », tableau d'avant le raccord (622 / 515 / 807 m) ; à aligner sur D119 (`astrophysicist`). Pas de numéro de tolérance pour l'erreur de modèle P-B (décision orchestrateur : publiée dans `precision-annoncee.md`, citée par TOL-72).
+- Lot 4a (CA-163, décision orchestrateur) : seuil de 80 % lu par périmètre (`sim`, `subsystem/`, J2/J4, événements, `coords`, `procgen`, `world::region`), tous ≥ 91 %, PASS. Fichiers sous 80 % à renforcer hors recette : `sim/subsystem/block.rs` 60,7 %, `events/registry.rs` 56,5 %, `sim/integrator.rs` 70 %, `testmass/propagator_props.rs` 70,4 %, `region/nbody_subsystems_check.rs` 74,3 %, `region/mod.rs` 77,3 %.
+- Lot 4a : tests ignorés en échec sous charge lors du rejeu de j12 : `d93_host_presenter` (indice hors bornes, d93_publish_state.rs:616, mesure prévue en release) et `f2g_game_only_ten_minutes` (non analysé) ; à vérifier au rejeu du groupe lent (4a-bis).
+- Lot 4a : barrière commune possible pour les tests de l'hôte (compteur de commandes traitées dans `HostHandle`), au lieu de sonder l'horloge (`settle`) : même fragilité théorique dans u4_file_host, d93_save_load_hash, p8d_host_scenario, u4_game_resume.
+- Lot 4b : `ef23_a_rounded_down_contact_time_goes_through_the_next_up_retry` vise Ariel à 45 480 m/s, cas qui dépend des bits de la visée ; à rebalayer si la visée change. À terme, confirmer aussi une masse-test candidate non gelée (`confirmed_contacts`), en gardant les tests de l'ellipsoïde.
+- Lot 4b : les codecs N-corps v2 et analytique v1 sont refusés même sans sous-système (physique non dépendante de `δ_B`) ; effet accepté.
+- Lot 4b : dérivation des masses-tests (règle 8 b) bornée pour d ≥ 1 au des géantes seulement ; rencontre proche d'une comète avec Jupiter non couverte (vérifier si le jeu de données en contient).
+- Lot 4c : CA-153 à 4,98 s pour 5 s (marge 0,4 %) : premier critère à céder ; `load_coverage` (ligne lot 3e) est une piste.
+- Lot 4c : clic de vitesse pendant un saut de date sans effet (campagne n° 1) : hypothèse d'un décalage de la barre du temps pendant la reconstruction (`crates/ui/src/panels/time.rs:256-293`), non vérifiée dans le produit (render-dev ou ui-dev).
+- Lot 4c : débit de base du PC à 6 fils −26 % depuis le 2026-11-25 (B0 rejoué, même code) ; cause environnementale non isolée (SteelSeries, plan d'alimentation).
+- Lot 4c (D102) : optimisations restantes non faites : recyclage des tampons (~0,1 s/an à 1 fil), recouvrement sous-systèmes / masses-tests ; à 1 fil le monde plafonne à 0,74 an/s.
+- Lot 4c : sous-budget `atmosphere` au limbe (2,42 → 2,63 ms) à inscrire dans `budget-performance.md` § 2.5.
+- Lot 4e (D142) → avant E2 : débit de la scène de charge (300 massifs + 10⁴ masses-tests) à 0,165 an/s pour 1 an/s visé ; à optimiser (`physics-dev`).
+- Lot 4f (CA-103) : Obéron à 5,83 km (+ 1 an) et 59,1 km (+ 10 ans) pour une alerte `TOL-63` de 2 / 15 ; écart accepté (D143) ; test « Puck = 0 » à faire, cause non prouvée (`astrophysicist`).
+- Lot 4c (D139) : coût des masses-tests ×1,25 à ×1,33 pour ×1,2, écart accepté ; à revoir avec les optimisations restantes de D102.
+- Lot 4e (vidéo) : fenêtre blanche environ 7 s au lancement, zone de rendu plus petite que la fenêtre ; afficher un fond noir ou un écran de chargement dès l'ouverture, et mesurer le démarrage à froid (CA-153 n'est mesuré qu'à chaud, 4,98 s) (`render-dev`).
+- Lot 4f (CA-14, D145) : `drawcalls` à 166-178 fps contre 198-203 le 28/10/2026, E1.1 comme E1.2 ; soumission CPU 3,7 → 4,4 ms ; chercher la cause sur le PC (pilote 26.10.1 → 26.12.1, Windows, programmes en fond), avec la baisse de 26 % du débit à 6 fils (4c).
+- Lot 4e (vidéo) : la démo frappe la partie non éclairée de la Lune, l'impact ne se voit que par le rapport ; revoir la date ou le cadrage (`product-owner`).
+- Clôture E1.2 (R3) : campagne de performance 4c à rejouer sur le rendu du lot 4d (anneaux de Saturne, `T_aer`) : `python tools/q4c/run_q4c.py`, PC au repos, environ 1 h 40.

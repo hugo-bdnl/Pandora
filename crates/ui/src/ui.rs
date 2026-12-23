@@ -21,6 +21,7 @@ use crate::panels::impact_report::{self, ReportsState};
 use crate::panels::search::{self, SearchCache};
 use crate::panels::view as panel_view;
 use crate::panels::{credits, file_menu, inspector, notices, time};
+use crate::planet_mass::PlanetMasses;
 
 /// Étoile sélectionnée : source via `record.source` (EF-44).
 #[derive(Debug, Clone, Copy)]
@@ -74,8 +75,10 @@ pub struct UiView<'a> {
     pub credits_markdown: &'a str,
     /// `HostHandle::earliest_tdb_s` : plus ancien instant de `Rewind`.
     pub earliest_tdb_s: f64,
-    /// Instant présenté borné par l'hôte (simulation en retard).
+    /// Instant présenté borné par l'hôte parce que le monde est en retard (simulation en retard).
     pub clamped: bool,
+    /// L'instant présenté a atteint la fin de la plage des éphémérides (CA-138) : jamais avec `clamped`.
+    pub range_end: bool,
     /// Dernier `Progress`, `None` hors recalcul.
     pub replay_fraction: Option<f64>,
     /// `state_of` : état à la date présentée (`true`) ou dernier publié.
@@ -84,6 +87,10 @@ pub struct UiView<'a> {
     pub utc_of: fn(f64) -> Option<UtcView>,
     /// `G` (m3 kg-1 s-2) : masse = GM / G.
     pub g_m3_per_kg_s2: f64,
+    /// Masse de la planète seule des planètes à lunes (lot 3a d'E1.2), lue une fois dans les données.
+    pub planet_masses: &'a PlanetMasses,
+    /// Lunes des données (id, nom) : reconnaît et nomme une lune absorbée ou retirée (EF-45).
+    pub moon_names: &'a crate::names::MoonNames,
     /// A-21 : journal des événements (`HostHandle::events().log`).
     pub event_log: &'a EventLog,
     /// A-21 : curseur du journal et événements ignorés.
@@ -98,6 +105,13 @@ pub struct UiView<'a> {
     pub file: FileView,
     /// A-29 : objet que la caméra vient d'atteindre à cette image (`NavOutput::arrived`), lu par le directeur.
     pub camera_arrived: Option<ObjectId>,
+    /// Marqueurs EF-11 dessinés à cette image (devant la caméra, sous 2 px, non cachés) : l'interface les libelle (lot 3c).
+    pub marker_anchors: &'a [crate::marker_labels::MarkerAnchor],
+    /// Corps à carte partielle : part cartographiée et source (lot 3e), calculées par `app` depuis le masque de la texture.
+    pub map_coverages: &'a crate::map_coverage::MapCoverages,
+    /// Ancres (pixels physiques) des libellés « non cartographié » de cette image : une par corps dont la plus grande zone
+    /// non cartographiée visible couvre assez du disque (lot 3e). Seule `app` en connaît la géométrie.
+    pub unmapped_anchors: &'a [crate::marker_labels::MarkerAnchor],
 }
 
 /// A-29 : ce que le menu « Fichier » doit savoir de l'hôte.
@@ -186,6 +200,8 @@ pub struct Ui {
     events: EventIndex,
     /// D83 : directeur de la démonstration en cours (`PlayDemo`), `None` hors démonstration.
     demo: Option<DemoDirector>,
+    /// Libellés des marqueurs : couples groupés (hystérésis) et liste ouverte.
+    marker_labels: crate::marker_labels::LabelState,
 }
 
 /// Dessine `add` dans un cadre flottant ancré au bord de la fenêtre.
@@ -222,6 +238,7 @@ impl Ui {
             reports: ReportsState::default(),
             events: EventIndex::default(),
             demo: None,
+            marker_labels: crate::marker_labels::LabelState::default(),
         }
     }
 
@@ -246,6 +263,11 @@ impl Ui {
         self.events.builds()
     }
 
+    /// Le pointeur en `pos` est-il sur un libellé de marqueur, sans panneau ni fenêtre au-dessus ? (la molette traverse alors)
+    pub fn pointer_over_marker_label(&self, ctx: &egui::Context, pos: egui::Pos2) -> bool {
+        self.marker_labels.pointer_over_label(ctx, pos)
+    }
+
     /// Texte du champ de recherche (conservé à la bascule de langue).
     pub fn search_text(&self) -> &str {
         &self.search_query
@@ -264,9 +286,12 @@ impl Ui {
             view.categories,
             &self.catalog,
         );
-        self.dismissed = notices::prune(&self.dismissed, view.notices);
         // U3f : les rapports sont rangés et annoncés avant le journal, qui n'offre « Voir le rapport » que pour eux.
         self.events = std::mem::take(&mut self.events).refreshed(view.event_log);
+        // Les lignes de lunes (3b) sont tirées du journal : leurs fermetures sont jugées contre elles aussi.
+        let mut known = view.notices.to_vec();
+        known.extend(notices::derived_notices(view, &self.events));
+        self.dismissed = notices::prune(&self.dismissed, &known);
         self.reports.update(view, &self.events);
         events::publish_report_ids(ctx, self.reports.released_ids(view, &self.events));
         let mut commands = self.top_bar(ctx, view);
@@ -274,6 +299,13 @@ impl Ui {
         commands.extend(self.inspector_panel(ctx, view));
         commands.extend(self.time_panel(ctx, view));
         commands.extend(self.view_panel(ctx, view));
+        commands.extend(crate::marker_labels::show(
+            ctx,
+            &mut self.marker_labels,
+            view,
+            &self.catalog,
+        ));
+        crate::map_coverage::show(ctx, view, &self.catalog);
         commands.extend(events::show(
             ctx,
             &mut self.events_panel,
@@ -466,10 +498,7 @@ impl Ui {
             [-MARGIN, TOP_BAR_HEIGHT + MARGIN],
             |ui| {
                 ui.set_width(INSPECTOR_WIDTH);
-                egui::ScrollArea::vertical()
-                    .max_height(height)
-                    .show(ui, |ui| inspector::show(ui, &model))
-                    .inner
+                inspector::show(ui, &model, height)
             },
         )
     }

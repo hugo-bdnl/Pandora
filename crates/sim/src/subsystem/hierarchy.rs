@@ -64,6 +64,19 @@ pub struct HierarchyBreak {
     pub t_tdb_s: f64,
     pub motif: BreakMotif,
     pub member: usize,
+    /// Autres lunes (indices de membre `member + 1..`, bit `m` pour le membre `m`, `m < 64`) dont le critère est vrai au même
+    /// instant, par motif (D137, EF-45 : une notification par lune libérée). [`first_break`] ne rend que la première ; ces
+    /// masques ne changent ni l'instant ni le motif de la rupture, donc aucune trajectoire.
+    pub others: OtherBreaks,
+}
+
+/// Lunes, autres que celle de [`HierarchyBreak::member`], dont `Unbound` ou `HillExit` est vrai au même instant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct OtherBreaks {
+    /// Bit `m` : le membre `m` est `Unbound`.
+    pub unbound: u64,
+    /// Bit `m` : le membre `m` est `HillExit` (et lié).
+    pub hill_exit: u64,
 }
 
 /// Réglage de la surveillance d'un sous-système.
@@ -87,48 +100,10 @@ pub fn first_break(
     global_gm: &[f64],
     barycentre: usize,
 ) -> Option<(BreakMotif, usize)> {
-    let hill_radius = watch.sun.and_then(|s| {
-        let (b, o) = (3 * barycentre, 3 * s);
-        if global_pos.len() < b.max(o) + 3 || s >= global_gm.len() {
-            return None;
-        }
-        let d = [
-            global_pos[b] - global_pos[o],
-            global_pos[b + 1] - global_pos[o + 1],
-            global_pos[b + 2] - global_pos[o + 2],
-        ];
-        let distance = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
-        let mu_s: f64 = gm.iter().sum();
-        let ratio = mu_s / (3.0 * global_gm[s]);
-        // `!(x > 0)` : un GM nul ou NaN rend R_H indéfini (pas de critère de Hill).
-        ratio
-            .is_finite()
-            .then_some(ratio)
-            .filter(|r| *r > 0.0)
-            .map(|r| distance * det_math::pow(r, 1.0 / 3.0))
-    });
-    let mu_planet = gm[0];
+    let hill_radius = system_hill_radius(watch, gm, global_pos, global_gm, barycentre);
     for m in 1..gm.len() {
-        let r = [
-            pos[3 * m] - pos[0],
-            pos[3 * m + 1] - pos[1],
-            pos[3 * m + 2] - pos[2],
-        ];
-        let v = [
-            vel[3 * m] - vel[0],
-            vel[3 * m + 1] - vel[1],
-            vel[3 * m + 2] - vel[2],
-        ];
-        let distance = (r[0] * r[0] + r[1] * r[1] + r[2] * r[2]).sqrt();
-        let energy =
-            0.5 * (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) - (mu_planet + gm[m]) / distance;
-        // Écrit en positif : un `eps` NaN rompt (lunes-et-aplatissement.md § 6).
-        let bound = energy < 0.0;
-        if !bound {
-            return Some((BreakMotif::Unbound, m));
-        }
-        if hill_radius.is_some_and(|rh| distance > watch.hill_fraction * rh) {
-            return Some((BreakMotif::HillExit, m));
+        if let Some(motif) = member_motif(watch, hill_radius, gm, pos, vel, m) {
+            return Some((motif, m));
         }
     }
     if let Some(rh) = hill_radius {
@@ -147,6 +122,139 @@ pub fn first_break(
         }
     }
     None
+}
+
+/// Les lunes `member + 1..` dont `Unbound` ou `HillExit` est vrai, pour le même état que [`first_break`] (mêmes arguments, même
+/// critère, même code) : D137, une notification par lune libérée au même instant. Lecture seule.
+#[allow(clippy::too_many_arguments)]
+pub fn other_breaks(
+    watch: &HierarchyWatch,
+    gm: &[f64],
+    pos: &[f64],
+    vel: &[f64],
+    global_pos: &[f64],
+    global_gm: &[f64],
+    barycentre: usize,
+    member: usize,
+) -> OtherBreaks {
+    let hill_radius = system_hill_radius(watch, gm, global_pos, global_gm, barycentre);
+    let mut others = OtherBreaks::default();
+    for m in (member + 1)..gm.len().min(64) {
+        match member_motif(watch, hill_radius, gm, pos, vel, m) {
+            Some(BreakMotif::Unbound) => others.unbound |= 1 << m,
+            Some(BreakMotif::HillExit) => others.hill_exit |= 1 << m,
+            _ => {}
+        }
+    }
+    others
+}
+
+/// `R_H = |r_B - r_sun| (mu_S / 3 mu_sun)^(1/3)` du système (`mu_S` = somme des GM de `gm`), `None` sans Soleil, hors du global ou
+/// pour un rapport de GM nul, négatif ou non fini.
+fn system_hill_radius(
+    watch: &HierarchyWatch,
+    gm: &[f64],
+    global_pos: &[f64],
+    global_gm: &[f64],
+    barycentre: usize,
+) -> Option<f64> {
+    watch.sun.and_then(|s| {
+        let (b, o) = (3 * barycentre, 3 * s);
+        if global_pos.len() < b.max(o) + 3 || s >= global_gm.len() {
+            return None;
+        }
+        let d = [
+            global_pos[b] - global_pos[o],
+            global_pos[b + 1] - global_pos[o + 1],
+            global_pos[b + 2] - global_pos[o + 2],
+        ];
+        let distance = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        let mu_s: f64 = gm.iter().sum();
+        hill_radius_m(distance, mu_s, global_gm[s])
+    })
+}
+
+/// `distance (mu_s / 3 mu_sun)^(1/3)` ; `None` si le rapport n'est pas fini et > 0 (un GM nul ou NaN rend `R_H` indéfini).
+fn hill_radius_m(
+    distance_to_sun_m: f64,
+    mu_system_m3_per_s2: f64,
+    mu_sun_m3_per_s2: f64,
+) -> Option<f64> {
+    let ratio = mu_system_m3_per_s2 / (3.0 * mu_sun_m3_per_s2);
+    // `!(x > 0)` : un GM nul ou NaN rend R_H indéfini (pas de critère de Hill).
+    ratio
+        .is_finite()
+        .then_some(ratio)
+        .filter(|r| *r > 0.0)
+        .map(|r| distance_to_sun_m * det_math::pow(r, 1.0 / 3.0))
+}
+
+/// Critère de la lune `m` (`Unbound` puis `HillExit`) pour l'état `(pos, vel)` des membres (planète en tête).
+fn member_motif(
+    watch: &HierarchyWatch,
+    hill_radius: Option<f64>,
+    gm: &[f64],
+    pos: &[f64],
+    vel: &[f64],
+    m: usize,
+) -> Option<BreakMotif> {
+    let r = [
+        pos[3 * m] - pos[0],
+        pos[3 * m + 1] - pos[1],
+        pos[3 * m + 2] - pos[2],
+    ];
+    let v = [
+        vel[3 * m] - vel[0],
+        vel[3 * m + 1] - vel[1],
+        vel[3 * m + 2] - vel[2],
+    ];
+    couple_motif(watch.hill_fraction, hill_radius, gm[0], gm[m], r, v)
+}
+
+/// Le critère de § 6 pour une lune de position `r` et de vitesse `v` relatives à sa planète : énergie osculatrice à deux corps
+/// `eps = |v|^2 / 2 - (mu_p + mu_m) / |r|` (un `eps` NaN rompt), puis sortie de la sphère de Hill.
+fn couple_motif(
+    hill_fraction: f64,
+    hill_radius: Option<f64>,
+    mu_planet: f64,
+    mu_moon: f64,
+    r: [f64; 3],
+    v: [f64; 3],
+) -> Option<BreakMotif> {
+    let distance = (r[0] * r[0] + r[1] * r[1] + r[2] * r[2]).sqrt();
+    let energy = 0.5 * (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) - (mu_planet + mu_moon) / distance;
+    // Écrit en positif : un `eps` NaN rompt (lunes-et-aplatissement.md § 6).
+    let bound = energy < 0.0;
+    if !bound {
+        return Some(BreakMotif::Unbound);
+    }
+    if hill_radius.is_some_and(|rh| distance > hill_fraction * rh) {
+        return Some(BreakMotif::HillExit);
+    }
+    None
+}
+
+/// Critère de lune non liée (EF-45, D137) d'un COUPLE planète–lune du global, hors sous-système : celui de § 6 ([`couple_motif`]),
+/// sur les états absolus `(position, vitesse, GM)` de la planète et de la lune. `R_H` est celui du couple : `r_B` est son
+/// barycentre (pondéré par les GM), `mu_S = mu_p + mu_m` ; `sun` = `(position, GM)` du Soleil (`None` : pas de critère de Hill).
+pub fn couple_break(
+    hill_fraction: f64,
+    sun: Option<([f64; 3], f64)>,
+    planet: ([f64; 3], [f64; 3], f64),
+    moon: ([f64; 3], [f64; 3], f64),
+) -> Option<BreakMotif> {
+    let (rp, vp, mu_p) = planet;
+    let (rm, vm, mu_m) = moon;
+    let mu_s = mu_p + mu_m;
+    let hill_radius = sun.and_then(|(r_sun, mu_sun)| {
+        let b: [f64; 3] = std::array::from_fn(|c| (mu_p * rp[c] + mu_m * rm[c]) / mu_s);
+        let d = [b[0] - r_sun[0], b[1] - r_sun[1], b[2] - r_sun[2]];
+        let distance = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        hill_radius_m(distance, mu_s, mu_sun)
+    });
+    let r = [rm[0] - rp[0], rm[1] - rp[1], rm[2] - rp[2]];
+    let v = [vm[0] - vp[0], vm[1] - vp[1], vm[2] - vp[2]];
+    couple_motif(hill_fraction, hill_radius, mu_p, mu_m, r, v)
 }
 
 #[cfg(test)]
@@ -233,6 +341,99 @@ mod tests {
             first_break(&watch(), &gm, &pos, &vel, &gpos, &global_gm, 1),
             Some((BreakMotif::Intrusion, 0))
         );
+    }
+
+    #[test]
+    fn the_other_moons_freed_at_the_same_state_are_listed_by_motif() {
+        // Planète + trois lunes : la 1 et la 3 à la vitesse de libération, la 2 liée sur orbite circulaire.
+        let gm = [MU_JUPITER, MU_IO, MU_IO, MU_IO];
+        let d = 4.2e8;
+        let v_circ = (MU_JUPITER / d).sqrt();
+        let au = 1.495978707e11;
+        let pos = vec![0.0, 0.0, 0.0, d, 0.0, 0.0, 0.0, d, 0.0, -d, 0.0, 0.0];
+        let vel = vec![
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            2.0 * v_circ,
+            0.0,
+            -v_circ,
+            0.0,
+            0.0,
+            0.0,
+            -2.0 * v_circ,
+            0.0,
+        ];
+        let global_pos = [0.0, 0.0, 0.0, 5.2 * au, 0.0, 0.0];
+        let global_gm = [MU_SUN, MU_JUPITER + 3.0 * MU_IO];
+        let args = (&gm[..], &pos[..], &vel[..], &global_pos[..], &global_gm[..]);
+        assert_eq!(
+            first_break(&watch(), args.0, args.1, args.2, args.3, args.4, 1),
+            Some((BreakMotif::Unbound, 1))
+        );
+        let others = other_breaks(&watch(), args.0, args.1, args.2, args.3, args.4, 1, 1);
+        assert_eq!(
+            others.unbound,
+            1 << 3,
+            "la lune 3 est libérée, la 2 est liée"
+        );
+        assert_eq!(others.hill_exit, 0);
+        // Aucune autre lune après la dernière.
+        let none = other_breaks(&watch(), args.0, args.1, args.2, args.3, args.4, 1, 3);
+        assert_eq!(none, OtherBreaks::default());
+    }
+
+    #[test]
+    fn a_couple_uses_the_same_criterion_as_a_system_member() {
+        // Terre-Lune : orbite circulaire à 3,844e8 m, Soleil à 1 au (GM de DE440, ordre de grandeur de la scène).
+        let (mu_e, mu_m): (f64, f64) = (3.986004e14, 4.9028e12);
+        let d: f64 = 3.844e8;
+        let au = 1.495978707e11;
+        let v_rel = ((mu_e + mu_m) / d).sqrt();
+        let sun = Some(([0.0; 3], MU_SUN));
+        let earth = ([au, 0.0, 0.0], [0.0, 29_780.0, 0.0], mu_e);
+        let moon_at = |factor: f64| {
+            (
+                [au + d, 0.0, 0.0],
+                [0.0, 29_780.0 + factor * v_rel, 0.0],
+                mu_m,
+            )
+        };
+        let call = |factor: f64, sun| couple_break(HILL_FRACTION, sun, earth, moon_at(factor));
+        assert_eq!(call(1.0, sun), None, "orbite liée, à 0,26 R_H");
+        assert_eq!(
+            call(2.0_f64.sqrt() * 1.0001, sun),
+            Some(BreakMotif::Unbound)
+        );
+        assert_eq!(
+            call(f64::NAN, sun),
+            Some(BreakMotif::Unbound),
+            "eps NaN rompt"
+        );
+        // Même résultat que `first_break` sur le même état relatif (même énergie).
+        let gm = vec![mu_e, mu_m];
+        let pos = vec![au, 0.0, 0.0, au + d, 0.0, 0.0];
+        let vel = vec![0.0, 29_780.0, 0.0, 0.0, 29_780.0 + 1.5 * v_rel, 0.0];
+        let global_pos = vec![0.0, 0.0, 0.0, au, 0.0, 0.0];
+        let global_gm = [MU_SUN, mu_e + mu_m];
+        assert_eq!(
+            first_break(&watch(), &gm, &pos, &vel, &global_pos, &global_gm, 1),
+            call(1.5, sun).map(|m| (m, 1))
+        );
+        // Orbite liée mais au-delà de 0,5 R_H (R_H = 1,5e9 m) : sortie de la sphère de Hill, sans Soleil elle reste liée.
+        let far = |sun| {
+            let d_far = 9.0e8;
+            let v = ((mu_e + mu_m) / d_far).sqrt();
+            couple_break(
+                HILL_FRACTION,
+                sun,
+                earth,
+                ([au + d_far, 0.0, 0.0], [0.0, 29_780.0 + v, 0.0], mu_m),
+            )
+        };
+        assert_eq!(far(sun), Some(BreakMotif::HillExit));
+        assert_eq!(far(None), None);
     }
 
     #[test]

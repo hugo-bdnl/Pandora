@@ -20,6 +20,7 @@ fn earth(key: u64, x: f64) -> BodyDraw {
         radius_m: 6.371e6,
         orientation: DQuat::IDENTITY,
         material: MaterialKey("earth".to_owned()),
+        shape: None,
     }
 }
 
@@ -88,6 +89,7 @@ fn atmospheres_beyond_max_draws_are_counted_and_never_silent() {
             markers: &[],
             radius_scale: 1.0,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         let inputs = FrameInputs {
             frame_index: 0,

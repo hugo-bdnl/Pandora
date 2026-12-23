@@ -37,8 +37,9 @@ pub const MOON_DISTANCE_M: f64 = 384_400.0e3;
 pub const DANJON_ENLARGEMENT: f64 = 1.0 / 85.0;
 
 /// Facteur de transmission global des nuages et aérosols restants (paramètre de rendu, `ombres-eclipses.md` § 3 point 2) :
-/// 1,0 = atmosphère de `EARTH` seule. **Non calé** sur un degré de Danjon (sources non relues), voir `measurements/2a/README.md`, « Limites et erreurs » point 2.
-pub const AEROSOL_TRANSMISSION: f64 = 1.0;
+/// 1,0 = atmosphère de `EARTH` seule. 0,12 : calé sur des mesures publiées (Danjon L ≈ 2,5 à 3, plage admise 0,07 à 0,15), voir
+/// `ombres-eclipses.md` § 3 « Calage de `T_aer` » (astrophysicist, 2026-12-22).
+pub const AEROSOL_TRANSMISSION: f64 = 0.12;
 
 /// Pas et étendue de la table du profil (en rayons de l'ombre) : `Q_COUNT` entrées de `0` à `Q_MAX`.
 pub const Q_COUNT: usize = 91;

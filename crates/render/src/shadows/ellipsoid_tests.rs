@@ -180,7 +180,7 @@ fn sweep_penumbra_edge_prints_the_worst_error_per_apparent_size() {
             if model <= 1e-9 || model >= 1.0 - 1e-9 {
                 continue;
             }
-            let reference = reference_rays_ellipsoid(x, sun, ell, 1024, 1024);
+            let reference = reference_rays_ellipsoid(x, sun, ell, 3072, 3072);
             if (model - reference).abs() > worst {
                 worst = (model - reference).abs();
                 worst_f = reference;
@@ -188,4 +188,90 @@ fn sweep_penumbra_edge_prints_the_worst_error_per_apparent_size() {
         }
         println!("d {distance:.1e} R_o {r_o:6.2} : pire écart {worst:.1e} (F {worst_f:.3})");
     }
+}
+
+// ---- Lot 2c : la Lune dans la pénombre d'une Terre ELLIPSOÏDALE (condition de l'astrophysicien sur `TOL-70` (a)) -----------------
+//
+// Terre : pck00011 `BODY399_RADII` (6 378,1366 / 6 356,7519 km, constantes.md « Formes et rayons »), Soleil à 1 au, Lune à son périgée
+// moyen (356 500 km), sa distance moyenne (384 400 km) et son apogée moyen (406 700 km) : silhouette de `R_o` = 3,4 à 3,9 rayons solaires,
+// centre HORS du disque solaire dans la pénombre (domaine du cercle osculateur, `ombres-eclipses.md` § 1.3). Écart attendu ~2e-6 (la
+// silhouette de la Terre est presque un cercle : aplatissement 3,4e-3).
+
+pub(crate) const EARTH_A: f64 = 6_378_136.6;
+pub(crate) const EARTH_C: f64 = 6_356_751.9;
+
+pub(crate) fn earth_scene(tilt_deg: f64, enlargement: f64) -> (SphereM, EllipsoidM, DVec3, DVec3) {
+    // Soleil sur +X ; pôle de la Terre incliné de `tilt_deg` sur le plan perpendiculaire à la direction du Soleil (obliquité de ±23,44° aux
+    // solstices), dans le plan XZ.
+    let tilt = tilt_deg.to_radians();
+    let pole = DVec3::new(tilt.sin(), 0.0, tilt.cos()).normalize();
+    let sun = SphereM {
+        center: DVec3::X * AU_M,
+        radius: SUN_RADIUS_M,
+    };
+    let ell = EllipsoidM {
+        center: DVec3::ZERO,
+        pole,
+        equatorial_m: EARTH_A * enlargement,
+        polar_m: EARTH_C * enlargement,
+    };
+    // Direction transversale : le long de la projection du pôle sur le plan de l'ombre, et le long de l'équateur (Y).
+    let along_pole = (pole - DVec3::X * pole.dot(DVec3::X)).normalize();
+    (sun, ell, along_pole, DVec3::Y)
+}
+
+/// Point à la distance `d` derrière la Terre, décalé le long de `dir`, où le modèle donne `F = target` (bissection).
+fn moon_point_with_fraction(
+    sun: SphereM,
+    ell: EllipsoidM,
+    d: f64,
+    dir: DVec3,
+    target: f64,
+) -> DVec3 {
+    let at = |lam: f64| -DVec3::X * d + dir * lam;
+    let f = |lam: f64| ellipsoid_fraction(at(lam), sun, ell);
+    let (mut lo, mut hi) = (0.0, 2.0 * ell.equatorial_m);
+    assert!(f(lo) < target && f(hi) > target);
+    for _ in 0..80 {
+        let mid = 0.5 * (lo + hi);
+        if f(mid) < target {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    at(0.5 * (lo + hi))
+}
+
+#[test]
+fn tol_70_a_moon_in_the_penumbra_of_an_ellipsoidal_earth_matches_the_ray_quadrature() {
+    let sun_alpha = SUN_RADIUS_M / AU_M;
+    let mut worst: f64 = 0.0;
+    let mut count = 0;
+    // `enlargement` : 1 (pck00011) et 1,02 (règle de Danjon, ombre agrandie de la Terre à atmosphère).
+    for enlargement in [1.0, 1.02] {
+        for tilt_deg in [0.0, 23.44] {
+            let (sun, ell, along_pole, equatorial) = earth_scene(tilt_deg, enlargement);
+            for d in [356_500.0e3, 384_400.0e3, 406_700.0e3] {
+                let r_o = ell.equatorial_m / d / sun_alpha;
+                for (name, dir) in [("pôle", along_pole), ("équateur", equatorial)] {
+                    for target in [0.2, 0.5, 0.8] {
+                        let x = moon_point_with_fraction(sun, ell, d, dir, target);
+                        let error = compare(
+                            &format!(
+                                "Terre x{enlargement} inclinée de {tilt_deg} deg, d {d:.4e}, R_o {r_o:.2}, décalage {name}, F {target}"
+                            ),
+                            x,
+                            sun,
+                            ell,
+                        );
+                        worst = worst.max(error);
+                        count += 1;
+                    }
+                }
+            }
+        }
+    }
+    println!("Terre ellipsoïdale, Lune dans la pénombre : {count} points, pire écart {worst:.2e}");
+    assert!(worst <= 1.0e-4, "TOL-70 (a), Terre-Lune : {worst:.2e}");
 }

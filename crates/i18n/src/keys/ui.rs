@@ -20,7 +20,6 @@ pub const ROW_CATEGORY: &str = "ui-row-category";
 pub const ROW_REGION: &str = "ui-row-region";
 pub const ROW_FIDELITY: &str = "ui-row-fidelity";
 pub const ROW_MASS: &str = "ui-row-mass";
-pub const ROW_MASS_SYSTEM: &str = "ui-row-mass-system";
 pub const ROW_RADIUS: &str = "ui-row-radius";
 pub const ROW_SPEED: &str = "ui-row-speed";
 pub const ROW_DISTANCE_SUN: &str = "ui-row-distance-sun";
@@ -63,7 +62,13 @@ pub const DETAIL_ESTIMATED: &str = "ui-detail-estimated";
 pub const DETAIL_SPECULATIVE: &str = "ui-detail-speculative";
 /// Arguments : `g`.
 pub const DETAIL_MASS_FROM_GM: &str = "ui-detail-mass-from-gm";
-pub const DETAIL_SYSTEM_GM: &str = "ui-detail-system-gm";
+/// Arguments : `mass`, `moons`.
+pub const DETAIL_MASS_EFFECTIVE: &str = "ui-detail-mass-effective";
+pub const DETAIL_MASS_ORIGINAL_EFFECTIVE: &str = "ui-detail-mass-original-effective";
+/// Arguments : `name`, `value`.
+pub const DETAIL_INPUT_VALUE: &str = "ui-detail-input-value";
+pub const INPUT_PLANET_ALONE: &str = "ui-input-planet-alone";
+pub const MODEL_PLANET_EFFECTIVE_GM: &str = "ui-model-planet-effective-gm";
 /// Motif de la provenance `Speculative` d'une étoile hors de 0,179 à 31 M☉ (`content::stellar::EXTRAPOLATED_REASON_KEY`).
 pub const PROVENANCE_REASON_STAR_MASS_OUT_OF_RANGE: &str =
     "provenance-reason-star-mass-out-of-range";
@@ -108,6 +113,8 @@ pub const TIME_REWIND_HINT: &str = "ui-time-rewind-hint";
 pub const TIME_SHOWN: &str = "ui-time-shown";
 pub const TIME_CLAMPED: &str = "ui-time-clamped";
 pub const TIME_CLAMPED_HINT: &str = "ui-time-clamped-hint";
+pub const TIME_RANGE_END: &str = "ui-time-range-end";
+pub const TIME_RANGE_END_HINT: &str = "ui-time-range-end-hint";
 pub const TIME_CONFIRM_JUMP: &str = "ui-time-confirm-jump";
 pub const TIME_CONFIRM_JUMP_HINT: &str = "ui-time-confirm-jump-hint";
 /// Arguments : `value`.
@@ -152,6 +159,22 @@ pub const VIEW_EXPOSURE: &str = "ui-view-exposure";
 pub const SEARCH_LABEL: &str = "ui-search-label";
 pub const SEARCH_HINT: &str = "ui-search-hint";
 pub const SEARCH_NO_RESULT: &str = "ui-search-no-result";
+
+// Libellés des marqueurs (lot 3c d'E1.2, EF-11) : un groupe de marqueurs proches porte le nom du corps principal et le
+// nombre de corps masqués. Arguments : `name`, `count`.
+pub const MARKER_GROUP: &str = "ui-marker-group";
+/// Infobulle du groupe. Argument : `count` (nombre de corps du groupe, corps principal compris).
+pub const MARKER_GROUP_HINT: &str = "ui-marker-group-hint";
+
+// Cartes partielles (lot 3e d'E1.2, CA-136, D105) : ligne « Carte » du panneau et libellé sur le disque.
+/// Libellé de la ligne.
+pub const ROW_MAP: &str = "ui-row-map";
+/// Valeur de la ligne. Argument : `percent` (part cartographiée, texte déjà formaté).
+pub const MAP_MAPPED: &str = "ui-map-mapped";
+/// Détail de la ligne. Arguments : `source` (crédit de la carte), `percent`.
+pub const DETAIL_MAP_COVERAGE: &str = "ui-detail-map-coverage";
+/// Libellé ancré sur la plus grande zone non cartographiée visible.
+pub const UNMAPPED_LABEL: &str = "ui-unmapped-label";
 
 // Crédits (EF-34)
 pub const CREDITS_BUTTON: &str = "ui-credits-button";
@@ -420,6 +443,32 @@ pub const WHAT_LENGTH: &str = "ui-what-length";
 pub const WHAT_DIGEST: &str = "ui-what-digest";
 pub const WHAT_CODEC: &str = "ui-what-codec";
 
+// Lunes (lot 3b d'E1.2, EF-45) : notifications regroupées et journal de la dissolution d'un système de lunes
+/// Arguments : moon, planet, count, date.
+pub const NOTICE_MOON_UNBOUND: &str = "ui-notice-moon-unbound";
+/// Arguments : moon, count, date.
+pub const NOTICE_MOON_COLLISION: &str = "ui-notice-moon-collision";
+pub const EVENT_KIND_DISSOLVE_SUBSYSTEM: &str = "ui-event-kind-dissolve-subsystem";
+/// Notification de lune libérée sans repli (lot 3h, D137).
+pub const EVENT_KIND_MOON_UNBOUND: &str = "ui-event-kind-moon-unbound";
+/// Arguments : planet, motif (déjà traduit).
+pub const JOURNAL_DISSOLVE: &str = "ui-journal-dissolve";
+/// Arguments : planet, moon, motif (déjà traduit).
+pub const JOURNAL_DISSOLVE_MOON: &str = "ui-journal-dissolve-moon";
+/// Motifs de rupture de `dissolve-subsystem` (`BreakMotif::label`) ; chacun a la clé `ui-dissolve-motif-<valeur>`.
+pub const DISSOLVE_MOTIF_VALUES: [&str; 5] = [
+    "unbound",
+    "hill-exit",
+    "intrusion",
+    "planet-removed",
+    "last-moon-removed",
+];
+pub const DISSOLVE_MOTIF_UNBOUND: &str = "ui-dissolve-motif-unbound";
+pub const DISSOLVE_MOTIF_HILL_EXIT: &str = "ui-dissolve-motif-hill-exit";
+pub const DISSOLVE_MOTIF_INTRUSION: &str = "ui-dissolve-motif-intrusion";
+pub const DISSOLVE_MOTIF_PLANET_REMOVED: &str = "ui-dissolve-motif-planet-removed";
+pub const DISSOLVE_MOTIF_LAST_MOON_REMOVED: &str = "ui-dissolve-motif-last-moon-removed";
+
 pub const ALL: &[&str] = &[
     LANG_LABEL,
     LANG_EN,
@@ -434,7 +483,6 @@ pub const ALL: &[&str] = &[
     ROW_REGION,
     ROW_FIDELITY,
     ROW_MASS,
-    ROW_MASS_SYSTEM,
     ROW_RADIUS,
     ROW_SPEED,
     ROW_DISTANCE_SUN,
@@ -461,7 +509,11 @@ pub const ALL: &[&str] = &[
     DETAIL_ESTIMATED,
     DETAIL_SPECULATIVE,
     DETAIL_MASS_FROM_GM,
-    DETAIL_SYSTEM_GM,
+    DETAIL_MASS_EFFECTIVE,
+    DETAIL_MASS_ORIGINAL_EFFECTIVE,
+    DETAIL_INPUT_VALUE,
+    INPUT_PLANET_ALONE,
+    MODEL_PLANET_EFFECTIVE_GM,
     PROVENANCE_REASON_STAR_MASS_OUT_OF_RANGE,
     FIDELITY_NBODY,
     FIDELITY_ANALYTIC,
@@ -497,6 +549,8 @@ pub const ALL: &[&str] = &[
     TIME_SHOWN,
     TIME_CLAMPED,
     TIME_CLAMPED_HINT,
+    TIME_RANGE_END,
+    TIME_RANGE_END_HINT,
     TIME_CONFIRM_JUMP,
     TIME_CONFIRM_JUMP_HINT,
     WARP_S,
@@ -526,6 +580,12 @@ pub const ALL: &[&str] = &[
     SEARCH_LABEL,
     SEARCH_HINT,
     SEARCH_NO_RESULT,
+    MARKER_GROUP,
+    MARKER_GROUP_HINT,
+    ROW_MAP,
+    MAP_MAPPED,
+    DETAIL_MAP_COVERAGE,
+    UNMAPPED_LABEL,
     CREDITS_BUTTON,
     CREDITS_TITLE,
     CREDITS_MISSING,
@@ -713,6 +773,17 @@ pub const ALL: &[&str] = &[
     WHAT_LENGTH,
     WHAT_DIGEST,
     WHAT_CODEC,
+    NOTICE_MOON_UNBOUND,
+    NOTICE_MOON_COLLISION,
+    EVENT_KIND_DISSOLVE_SUBSYSTEM,
+    EVENT_KIND_MOON_UNBOUND,
+    JOURNAL_DISSOLVE,
+    JOURNAL_DISSOLVE_MOON,
+    DISSOLVE_MOTIF_UNBOUND,
+    DISSOLVE_MOTIF_HILL_EXIT,
+    DISSOLVE_MOTIF_INTRUSION,
+    DISSOLVE_MOTIF_PLANET_REMOVED,
+    DISSOLVE_MOTIF_LAST_MOON_REMOVED,
 ];
 
 #[cfg(test)]

@@ -45,6 +45,7 @@ fn newton_world(fx: &Fixture) -> World {
         config(1, default_policy()),
         |build| {
             let b = pandora_world::world::RegionBuild {
+                flat_planets: Default::default(),
                 zonal: None,
                 systems: None,
                 solar_1pn: false,

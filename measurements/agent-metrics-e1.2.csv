@@ -1,3 +1,34 @@
 lot,agent_principal,appels_agents,appels_continuation,appels_outils,builds,builds_echec,runs_tests_echec,revues,revues_classees,defauts_bloquants,defauts_majeurs,defauts_mineurs,jetons_agents,jetons_cache_lecture_agents,jetons_session,commit,debut_utc,fin_utc,lignes_ignorees,note
 e1.2-cadrage,astrophysicist,4,6,378,0,0,0,0,0,,,,2367289,43492295,512631,eee6a06,2026-11-23T10:27:10Z,2026-11-23T15:01:43Z,0,"agents : astrophysicist x1, product-owner x2, solution-architect x1"
 e1.2-0a,qa-engineer,3,0,106,0,0,0,2,2,1,5,7,679475,8735496,15271,0719293,2026-11-23T15:01:43Z,2026-11-23T16:21:32Z,0,"agents : qa-engineer x1, reviewer x2 ; exclus : render-dev (298865 jetons, 1 appel)"
+e1.2-2a,render-dev,7,11,598,89,19,8,3,3,0,4,10,3549584,95308394,1592690,a637dea,2026-11-23T16:21:32Z,2026-11-24T13:44:48Z,0,"agents : astrophysicist x1, physics-dev x2, render-dev x1, reviewer x3"
+e1.2-0d,physics-dev,10,4,703,113,14,8,1,1,0,4,7,3051965,100976708,924169,30a22ea,2026-11-24T13:44:48Z,2026-11-25T19:18:23Z,0,"agents : astrophysicist x3, physics-dev x5, reviewer x1, solution-architect x1"
+e1.2-0b,astrophysicist,4,1,286,14,6,3,2,2,0,5,14,990339,44439970,47619,0b9aa52,2026-11-25T19:34:57Z,2026-11-25T20:19:01Z,0,"agents : astrophysicist x1, physics-dev x1, reviewer x2"
+e1.2-0c,physics-dev,1,1,120,18,2,2,0,0,,,,644885,19509466,384721,33fe2a6,2026-11-25T20:20:56Z,2026-11-25T23:30:29Z,0,agents : render-dev x1
+e1.2-1a,physics-dev,5,6,781,27,2,1,3,2,0,3,7,3131491,147239309,494147,22ab694,2026-11-25T23:30:29Z,2026-11-27T22:42:54Z,0,"agents : astrophysicist x1, physics-dev x1, reviewer x3"
+e1.2-1b,physics-dev,3,2,486,64,15,6,1,1,0,1,3,1973657,91860392,748660,051d88b,2026-11-27T22:42:54Z,2026-11-28T13:05:24Z,0,"agents : astrophysicist x1, physics-dev x1, reviewer x1"
+e1.2-1c,physics-dev,3,1,175,15,3,0,1,1,0,2,3,1032058,29933092,59580,9306e31,2026-11-28T13:05:24Z,2026-11-28T14:21:56Z,0,"agents : astrophysicist x1, physics-dev x1, reviewer x1"
+e1.2-1d,physics-dev,8,6,1039,114,21,13,2,2,1,2,5,4495028,244096340,1039718,eea8de3,2026-11-28T14:21:56Z,2026-12-01T23:18:21Z,0,"agents : astrophysicist x2, physics-dev x3, reviewer x2, solution-architect x1"
+e1.2-1e,physics-dev,5,0,397,22,2,2,1,1,0,2,3,1321706,67628832,552992,3c9f840,2026-12-01T23:18:21Z,2026-12-02T14:54:05Z,0,"agents : astrophysicist x1, physics-dev x3, reviewer x1"
+e1.2-1f,physics-dev,16,13,1098,128,14,15,4,4,0,4,13,4660620,170734151,921637,c93751e,2026-12-02T14:54:05Z,2026-12-03T08:22:10Z,0,"agents : astrophysicist x4, physics-dev x5, reviewer x4, solution-architect x3"
+e1.2-1g,physics-dev,4,4,444,48,8,8,2,2,1,1,3,2497231,87191731,1001395,e574eba,2026-12-03T08:22:10Z,2026-12-03T15:21:29Z,0,"agents : physics-dev x1, reviewer x2, solution-architect x1"
+e1.2-2b,render-dev,4,8,416,131,10,22,2,2,0,2,8,2808407,79916768,468256,a307684,2026-12-03T15:21:29Z,2026-12-03T19:06:19Z,0,"agents : astrophysicist x1, render-dev x1, reviewer x2"
+e1.2-2c,render-dev,11,2,821,97,8,11,3,3,1,5,9,3456394,84519195,491973,cb919a0,2026-12-03T19:06:19Z,2026-12-08T19:43:17Z,0,"agents : Explore x1, product-owner x2, render-dev x2, reviewer x3, tech-writer x2, web-fetch x1"
+e1.2-1h,astrophysicist,3,1,140,6,0,0,1,1,0,0,3,311793,4916274,289076,169f0a5,2026-12-09T18:09:22Z,2026-12-09T20:17:47Z,0,"agents : astrophysicist x1, render-dev x1, reviewer x1"
+e1.2-2d,render-dev,3,4,442,20,0,3,1,1,0,1,5,1589605,78188374,559204,951d879,2026-12-09T20:30:55Z,2026-12-15T09:16:40Z,0,"agents : astrophysicist x1, render-dev x1, reviewer x1"
+e1.2-2e,render-dev,3,2,118,16,1,2,1,1,0,1,5,554899,9687787,110963,da5f05a,2026-12-15T09:16:40Z,2026-12-15T10:20:29Z,0,"agents : astrophysicist x1, render-dev x1, reviewer x1"
+e1.2-3a,ui-dev,2,0,81,10,0,1,1,1,0,1,1,375687,5369815,70195,4a3c235,2026-12-15T10:20:29Z,2026-12-15T10:40:43Z,0,"agents : reviewer x1, ui-dev x1"
+e1.2-3b,ui-dev,3,2,132,19,2,4,2,2,1,1,3,693841,11769376,75930,104e27b,2026-12-15T10:40:43Z,2026-12-15T11:12:28Z,0,"agents : reviewer x1, ui-dev x2"
+e1.2-3c,ui-dev,1,2,246,87,10,23,1,1,0,5,4,1254681,45895827,1059801,e21f916,2026-12-15T11:12:28Z,2026-12-15T15:09:05Z,0,agents : reviewer x1
+e1.2-3d,astrophysicist,4,0,184,13,1,5,1,1,0,3,3,773707,9365640,135366,30ce6a8,2026-12-15T15:09:05Z,2026-12-15T16:22:36Z,0,"agents : astrophysicist x1, physics-dev x1, reviewer x1, ui-dev x1"
+e1.2-3e,ui-dev,5,4,250,64,9,18,3,3,0,3,8,1615004,29715149,844514,109368a,2026-12-15T16:22:37Z,2026-12-16T15:18:01Z,0,"agents : render-dev x1, reviewer x3, ui-dev x1"
+e1.2-3g,physics-dev,4,0,222,29,2,3,1,1,0,0,3,832214,41637608,236699,042cf13,2026-12-16T16:07:12Z,2026-12-16T18:03:54Z,0,"agents : physics-dev x1, reviewer x1, ui-dev x1, web-fetch x1"
+e1.2-3f,ui-dev,1,1,109,22,3,5,1,1,0,0,3,369658,7657421,62359,fcfaef5,2026-12-16T18:03:54Z,2026-12-16T19:55:58Z,0,agents : reviewer x1
+e1.2-3h,astrophysicist,2,1,66,2,0,0,1,1,0,1,1,289338,4283240,69249,b7cb7a5,2026-12-17T10:21:12Z,2026-12-17T12:50:47Z,0,"agents : astrophysicist x1, reviewer x1"
+e1.2-4a,qa-engineer,2,0,275,16,0,1,0,0,,,,464082,32414473,260990,ae58a26,2026-12-17T16:04:39Z,2026-12-17T22:26:33Z,0,"agents : physics-dev x1, qa-engineer x1"
+e1.2-4a-bis,qa-engineer,1,1,98,32,2,5,1,1,0,1,4,203710,7947656,37312,8b3d5ef,2026-12-17T22:26:33Z,2026-12-17T23:30:26Z,0,agents : reviewer x1
+e1.2-4b,physics-dev,10,5,782,101,7,15,2,2,0,4,6,3848830,119195229,644017,e4ef167,2026-12-17T23:30:26Z,2026-12-19T02:01:36Z,0,"agents : astrophysicist x3, physics-dev x3, qa-engineer x1, reviewer x2, ui-dev x1"
+e1.2-4c,qa-engineer,15,6,1033,119,17,3,4,4,2,3,13,3908756,149886762,3215356,5a7f2d8,2026-12-19T02:05:00Z,2026-12-22T02:20:21Z,0,"agents : physics-dev x3, qa-engineer x4, render-dev x3, reviewer x4, web-fetch x1"
+e1.2-4d,render-dev,9,1,305,34,5,8,1,1,0,2,4,1500645,19771382,408360,b29a0fe,2026-12-22T12:01:38Z,2026-12-22T13:29:00Z,0,"agents : astrophysicist x1, qa-engineer x1, render-dev x2, reviewer x1, tech-writer x2, web-fetch x2"
+e1.2-4f,qa-engineer,2,0,146,6,0,0,0,0,,,,352571,2222873,824119,d1aaa36,2026-12-22T14:34:22Z,2026-12-22T23:58:23Z,0,"agents : qa-engineer x1, web-fetch x1"
+e1.2-4e,orchestrateur,0,0,17,0,0,0,0,0,,,,0,0,67456,c4da557,2026-12-22T13:56:50Z,2026-12-22T14:34:22Z,0,agents : aucun

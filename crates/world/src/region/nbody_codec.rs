@@ -1,7 +1,8 @@
 //! Codec de `NBodySnapshot<Ias15>` (ADR-0027 point 3, A-43, lot U4j). Écriture explicite, sans `serde` ; les états de
 //! l'intégrateur et des masses-tests sont ceux des codecs de `pandora-sim` ([`pandora_sim::codec`]).
 //!
-//! Disposition ("nbody-ias15", VERSION 2, lot 1g d'E1.2), dans cet ordre. Aucune section facultative : chaque champ est écrit à
+//! Disposition ("nbody-ias15", VERSION 3, lot 4b d'E1.2 ; la disposition est celle de la version 2, lot 1g, seul le GM du point B du
+//! global change : `mu_S + delta_B`, § 4.2, que la version 2 ne portait pas ; la version 2 est refusée, aucune migration), dans cet ordre. Aucune section facultative : chaque champ est écrit à
 //! chaque fois, une section tronquée ou allongée est refusée. La version 1 (E1.1 et lots 1a à 1f) n'est pas lue : elle n'est
 //! pas dans `KNOWN_CODECS`, donc refusée par `save-section` (`codec`), et le conteneur d'E1.1 l'est déjà par `save-pre-moons`.
 //! 1. `time_tdb_s` (`f64`) : instant de la région à la prise du snapshot ;
@@ -42,7 +43,11 @@ use super::tidal::PendingEntry;
 use super::{LOCAL_MASSIVE_THREADS, Local, ReplayBudget};
 
 pub(crate) const CODEC: &str = "nbody-ias15";
-pub(crate) const VERSION: u32 = 2;
+pub(crate) const VERSION: u32 = 3;
+
+/// Dernière version d'avant le lot 4b (le point B du global portait `mu_S`, `lunes-et-aplatissement.md` § 4.2 avant le 2026-12-18) :
+/// connue de l'en-tête pour être refusée avec `SaveError::PreBarycentreGm` par `decode_snapshot`, jamais lue (aucune migration).
+pub(crate) const VERSION_BEFORE_4B: u32 = 2;
 
 /// Borne de santé (en plus de celle des octets restants) : la valeur de production est 3.
 const MAX_RETAINED_SPANS: usize = 1024;

@@ -249,6 +249,7 @@ fn zonal_together_with_a_pb_config_is_refused() {
             barycentre: 0,
             r_pb_m: 2.0e8,
             member_gm_m3_per_s2: vec![MU, 1.0e12],
+            residual_gm_m3_per_s2: 0.0,
             mu_planet_alone_m3_per_s2: MU,
             r_ref_m: R_REF,
             j2: J2,

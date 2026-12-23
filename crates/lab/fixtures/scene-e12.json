@@ -1,0 +1,275 @@
+{
+ "formatVersion": 1,
+ "name": "e12 (r1 + 12 lunes + aplatissements pck00011)",
+ "epochTdbS": 820497600.0,
+ "moons": [
+  {
+   "id": "io",
+   "name": "Io",
+   "horizonsId": "501",
+   "parent": "jupiter",
+   "gmM3PerS2": 5959915466180.539,
+   "radiusM": 1821490.0,
+   "relPositionM": [
+    371182963.6438595,
+    -183899950.68067014,
+    -81876648.42557462
+   ],
+   "relVelocityMPerS": [
+    8312.024000448286,
+    13661.731659290546,
+    6644.077075000213
+   ]
+  },
+  {
+   "id": "europa",
+   "name": "Europa",
+   "horizonsId": "502",
+   "parent": "jupiter",
+   "gmM3PerS2": 3202712099607.295,
+   "radiusM": 1560800.0,
+   "relPositionM": [
+    82550145.06949043,
+    -606685545.8972654,
+    -283837669.8099859
+   ],
+   "relVelocityMPerS": [
+    13546.14588770285,
+    1484.6722261287657,
+    1014.0791137390167
+   ]
+  },
+  {
+   "id": "ganymede",
+   "name": "Ganymede",
+   "horizonsId": "503",
+   "parent": "jupiter",
+   "gmM3PerS2": 9887832752719.639,
+   "radiusM": 2631200.0,
+   "relPositionM": [
+    1011876358.848081,
+    -316087052.5983443,
+    -135379431.43947297
+   ],
+   "relVelocityMPerS": [
+    3512.205741814372,
+    9280.609865093773,
+    4508.181322113156
+   ]
+  },
+  {
+   "id": "callisto",
+   "name": "Callisto",
+   "horizonsId": "504",
+   "parent": "jupiter",
+   "gmM3PerS2": 7179283402579.837,
+   "radiusM": 2410300.0,
+   "relPositionM": [
+    10390976.938766083,
+    1700617151.83759,
+    801560999.5152024
+   ],
+   "relVelocityMPerS": [
+    -8213.142231175694,
+    141.88234871947952,
+    -55.4402065571077
+   ]
+  },
+  {
+   "id": "titan",
+   "name": "Titan",
+   "horizonsId": "606",
+   "parent": "saturn",
+   "gmM3PerS2": 8978137095521.047,
+   "radiusM": 2574760.0,
+   "relPositionM": [
+    1111853149.5742176,
+    -409721137.9776064,
+    -71058402.16500145
+   ],
+   "relVelocityMPerS": [
+    1922.5623336767396,
+    5375.412358224476,
+    -531.3042586284106
+   ]
+  },
+  {
+   "id": "ariel",
+   "name": "Ariel",
+   "horizonsId": "701",
+   "parent": "uranus",
+   "gmM3PerS2": 83430746772.82458,
+   "radiusM": 578900.0,
+   "relPositionM": [
+    173540312.36719924,
+    -55002747.21440868,
+    57468460.656538464
+   ],
+   "relVelocityMPerS": [
+    1974.574659786269,
+    961.5541809013755,
+    -5053.014263518363
+   ]
+  },
+  {
+   "id": "umbriel",
+   "name": "Umbriel",
+   "horizonsId": "702",
+   "parent": "uranus",
+   "gmM3PerS2": 85403004223.26411,
+   "radiusM": 584700.0,
+   "relPositionM": [
+    -52480297.461267896,
+    -58662731.72977059,
+    253016585.69399175
+   ],
+   "relVelocityMPerS": [
+    4483.597297391583,
+    -1187.3157649806985,
+    662.1038495208494
+   ]
+  },
+  {
+   "id": "titania",
+   "name": "Titania",
+   "horizonsId": "703",
+   "parent": "uranus",
+   "gmM3PerS2": 222800635187.9754,
+   "radiusM": 788900.0,
+   "relPositionM": [
+    362308027.7795665,
+    -14664726.467069564,
+    -241389292.94475287
+   ],
+   "relVelocityMPerS": [
+    -1878.53455950377,
+    1221.6581398726485,
+    -2881.0332002621226
+   ]
+  },
+  {
+   "id": "oberon",
+   "name": "Oberon",
+   "horizonsId": "704",
+   "parent": "uranus",
+   "gmM3PerS2": 214209839940.7347,
+   "radiusM": 761400.0,
+   "relPositionM": [
+    289669881.204391,
+    -193050060.5209055,
+    467214373.96620154
+   ],
+   "relVelocityMPerS": [
+    2654.339272679349,
+    -126.21906139696141,
+    -1702.8804636689965
+   ]
+  },
+  {
+   "id": "miranda",
+   "name": "Miranda",
+   "horizonsId": "705",
+   "parent": "uranus",
+   "gmM3PerS2": 4105527241.18156,
+   "radiusM": 235800.0,
+   "relPositionM": [
+    113206354.13123813,
+    -45282814.976274796,
+    44805769.61048437
+   ],
+   "relVelocityMPerS": [
+    2688.69521077534,
+    686.0874804368297,
+    -6074.280417976726
+   ]
+  },
+  {
+   "id": "triton",
+   "name": "Triton",
+   "horizonsId": "801",
+   "parent": "neptune",
+   "gmM3PerS2": 1428495462910.464,
+   "radiusM": 1352600.0,
+   "relPositionM": [
+    -284586617.18698967,
+    -111100900.78652237,
+    180291234.043256
+   ],
+   "relVelocityMPerS": [
+    1243.6643843654751,
+    2413.894840359423,
+    3449.665150204649
+   ]
+  },
+  {
+   "id": "charon",
+   "name": "Charon",
+   "horizonsId": "901",
+   "parent": "pluto",
+   "gmM3PerS2": 106101138823.6118,
+   "radiusM": 606000.0,
+   "relPositionM": [
+    10162772.783275513,
+    7217943.524974856,
+    -15118945.630722849
+   ],
+   "relVelocityMPerS": [
+    -116.18243522917254,
+    -129.30214946569473,
+    -139.87149332246656
+   ]
+  }
+ ],
+ "shapes": [
+  {
+   "id": "mars",
+   "equatorialM": 3396190.0,
+   "polarM": 3376200.0,
+   "referenceRadiusM": 3389500
+  },
+  {
+   "id": "jupiter",
+   "equatorialM": 71492000.0,
+   "polarM": 66854000.0,
+   "referenceRadiusM": 69911000
+  },
+  {
+   "id": "saturn",
+   "equatorialM": 60268000.0,
+   "polarM": 54364000.0,
+   "referenceRadiusM": 58232000
+  },
+  {
+   "id": "uranus",
+   "equatorialM": 25559000.0,
+   "polarM": 24973000.0,
+   "referenceRadiusM": 25362000
+  },
+  {
+   "id": "neptune",
+   "equatorialM": 24764000.0,
+   "polarM": 24341000.0,
+   "referenceRadiusM": 24622000
+  },
+  {
+   "id": "earth",
+   "equatorialM": 6378136.6,
+   "polarM": 6356751.9,
+   "referenceRadiusM": 6371008.4
+  },
+  {
+   "id": "mercury",
+   "equatorialM": 2440530.0,
+   "polarM": 2438260.0,
+   "referenceRadiusM": 2439400
+  }
+ ],
+ "provenance": {
+  "generator": "crates/lab/fixtures/gen_e12.py",
+  "sources": [
+   "data/bodies/subsystems.json (GM, rayons, pck00011 BODY*_RADII)",
+   "data/ephemeris-subsystems/2026.json (Horizons, rho_lune - rho_plan\u00e8te au premier n\u0153ud)"
+  ],
+  "note": "\u00e9tats relatifs \u00e0 la plan\u00e8te \u00e0 l'\u00e9poque ; le lab propage chaque lune sur une orbite circulaire de substitution (vitesse angulaire de l'\u00e9poque), suffisante pour mesurer le CO\u00dbT de rendu, pas une \u00e9ph\u00e9m\u00e9ride."
+ }
+}

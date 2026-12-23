@@ -3,8 +3,11 @@
 
 #![allow(clippy::disallowed_methods)] // D3 concerne la physique ; ces tests construisent des poses et des mesures
 
+mod e12_4d_common;
 mod support;
 
+use e12_4d_common::ca60::{self, SHOT5_ALTITUDE_M, geodetic_altitude_m};
+use e12_4d_common::{EARTH, angle_deg};
 use support::scene::reference;
 
 #[test]
@@ -70,4 +73,36 @@ fn shot_1_site_is_reported() {
     let r = reference();
     eprintln!("site capture 1 : {:?}", r.shot1_site_lat_lon_deg);
     assert!(r.shot1_site_lat_lon_deg[0].abs() <= 90.0);
+}
+
+/// D140 : capture 5 à 2 m au-dessus de l'ellipsoïde, horizon de niveau, Soleil au crépuscule civil.
+#[test]
+fn shot_5_stands_two_metres_above_the_ellipsoid_with_a_level_horizon() {
+    let c = ca60::load();
+    let earth = c.scene.body(EARTH);
+    let shot = &c.reference.shots[4];
+    let altitude = geodetic_altitude_m(earth, shot.camera);
+    assert!((altitude - SHOT5_ALTITUDE_M).abs() < 1e-3, "{altitude}");
+    // Contrôle indépendant de la verticale : le gradient de l'équation de l'ellipsoïde au pied de la normale.
+    let shape = earth.shape.expect("Terre aplatie");
+    let foot = earth.orientation.conjugate() * (shot.camera - shot.up * 2.0 - earth.position);
+    let (a, b) = (shape.equatorial_m, shape.equatorial_m * shape.polar_ratio);
+    let level = (foot.x * foot.x + foot.z * foot.z) / (a * a) + foot.y * foot.y / (b * b);
+    assert!(
+        (level - 1.0).abs() < 1e-9,
+        "pied hors de l'ellipsoïde : {level}"
+    );
+    let gradient = glam::DVec3::new(foot.x / (a * a), foot.y / (b * b), foot.z / (a * a));
+    assert!(angle_deg(earth.orientation * gradient, shot.up) < 1e-4);
+    // Visée à 25° au-dessus de l'horizontale, sans roulis, dans l'azimut du Soleil.
+    let look = (shot.target - shot.camera).normalize();
+    assert!((look.dot(shot.up).asin().to_degrees() - 25.0).abs() < 1e-6);
+    let sun = (c.scene.sun - shot.camera).normalize();
+    assert!(look.cross(shot.up).dot(sun).abs() < 1e-9);
+    let elevation = sun.dot(shot.up).asin().to_degrees();
+    assert!(
+        (elevation + 6.0).abs() < 0.2,
+        "élévation solaire {elevation:.3}°"
+    );
+    eprintln!("{}", shot.computed);
 }

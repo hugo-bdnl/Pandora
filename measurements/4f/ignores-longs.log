@@ -1,0 +1,20 @@
+   Compiling pandora-sim v0.0.0 (D:\Projects\Pandora\crates\sim)
+    Finished `test` profile [optimized + debuginfo] target(s) in 16.02s
+────────────
+ Nextest run ID a32ca823-4c9a-409d-a195-7a7e741289ad with nextest profile: default
+    Starting 6 tests across 172 binaries (1186 tests skipped)
+        PASS [   4.950s] (1/6) pandora-sim::e12_1c_scene throughput_forced_subsystems_against_the_26_body_block
+        PASS [  13.937s] (2/6) pandora-world::e12_1f_ca107 ca107_io_twenty_one_year_shots
+        PASS [  29.299s] (3/6) pandora-world::u4_game_resume_more j12_full_set_game_size_and_load_time
+        PASS [  43.978s] (4/6) pandora-sim::e12_1c_scene ca105_global_is_bit_identical_with_and_without_subsystems_at_100_years
+        SLOW [> 60.000s] (───) pandora-world::e12_1d_ca105 the_d7_hash_is_identical_for_1_2_3_and_6_threads_at_100_years
+        SLOW [> 60.000s] (───) pandora-sim::e12_1c_scene ca105_hash_is_identical_for_1_2_3_and_6_threads_at_100_years
+        PASS [ 111.967s] (5/6) pandora-sim::e12_1c_scene ca105_hash_is_identical_for_1_2_3_and_6_threads_at_100_years
+        SLOW [>120.000s] (───) pandora-world::e12_1d_ca105 the_d7_hash_is_identical_for_1_2_3_and_6_threads_at_100_years
+        SLOW [>180.000s] (───) pandora-world::e12_1d_ca105 the_d7_hash_is_identical_for_1_2_3_and_6_threads_at_100_years
+        SLOW [>240.000s] (───) pandora-world::e12_1d_ca105 the_d7_hash_is_identical_for_1_2_3_and_6_threads_at_100_years
+        SLOW [>300.000s] (───) pandora-world::e12_1d_ca105 the_d7_hash_is_identical_for_1_2_3_and_6_threads_at_100_years
+        SLOW [>360.000s] (───) pandora-world::e12_1d_ca105 the_d7_hash_is_identical_for_1_2_3_and_6_threads_at_100_years
+        PASS [ 369.951s] (6/6) pandora-world::e12_1d_ca105 the_d7_hash_is_identical_for_1_2_3_and_6_threads_at_100_years
+────────────
+     Summary [ 369.959s] 6 tests run: 6 passed (2 slow), 1186 skipped

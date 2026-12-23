@@ -35,7 +35,9 @@ use crate::state::SimError;
 use crate::testmass::ring::{PolynomialRing, eval_body_q, eval_positions_q};
 
 use super::contact::{ContactWatch, MemberContact, earliest_member_contact, encounter_limit_s};
-use super::hierarchy::{HierarchyBreak, HierarchyWatch, first_break};
+use super::hierarchy::{
+    BreakMotif, HierarchyBreak, HierarchyWatch, OtherBreaks, first_break, other_breaks,
+};
 use super::model::SystemModel;
 use super::tide::{TideCache, TideField};
 use crate::tidal::{TidalEntry, tidal_entries};
@@ -558,12 +560,43 @@ impl SubsystemIntegrator {
             tide.global_gm_m3_per_s2,
             self.barycentre,
         ) {
+            let others = self.other_moon_breaks(
+                &watch,
+                (motif, member),
+                &self.watch_buffer,
+                tide.global_gm_m3_per_s2,
+            );
             self.broken = Some(HierarchyBreak {
                 t_tdb_s: t,
                 motif,
                 member,
+                others,
             });
         }
+    }
+
+    /// Les autres lunes libérées au même état que la rupture `(motif, member)` (D137) : vide pour une intrusion, dont les lunes sont
+    /// toutes liées. Lecture seule, hors de toute trajectoire.
+    fn other_moon_breaks(
+        &self,
+        watch: &HierarchyWatch,
+        (motif, member): (BreakMotif, usize),
+        global_pos: &[f64],
+        global_gm: &[f64],
+    ) -> OtherBreaks {
+        if !matches!(motif, BreakMotif::Unbound | BreakMotif::HillExit) {
+            return OtherBreaks::default();
+        }
+        other_breaks(
+            watch,
+            &self.core.gm,
+            &self.core.pos,
+            &self.core.vel,
+            global_pos,
+            global_gm,
+            self.barycentre,
+            member,
+        )
     }
 
     /// Contrôle des déclencheurs à l'instant courant du sous-système (ADR-0029 § 4 : « contrôle des déclencheurs à `t_e` » après
@@ -590,10 +623,12 @@ impl SubsystemIntegrator {
             global_gm,
             self.barycentre,
         ) {
+            let others = self.other_moon_breaks(&watch, (motif, member), global_pos, global_gm);
             self.broken = Some(HierarchyBreak {
                 t_tdb_s: self.time_tdb_s(),
                 motif,
                 member,
+                others,
             });
         }
     }

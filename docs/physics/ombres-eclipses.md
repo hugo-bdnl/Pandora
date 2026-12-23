@@ -1,6 +1,6 @@
 # Ombres et éclipses (EF-04b, D101, D104, D106)
 
-_Version : 2026-11-23 ; 2026-11-25 (revue CA-99 : assombrissement centre-bord sourcé, § 1.2 ; Callisto, § 5) ; 2026-12-02 (lot 1e : temps de lumière, § 2) ; 2026-12-03 (revue du lot 2b : évaluation et domaine de l'ellipsoïde, § 1.3 ; 48 rayons, sources et validité de la transmission, § 1.4 ; § 4 (d) corrigé, ombre des anneaux au NORD). Propriétaire : `astrophysicist`. Fidélité « M2 + Lune cuivrée » (D101). Tolérances : `TOL-64`, `TOL-65`,
+_Version : 2026-11-23 ; 2026-11-25 (revue CA-99 : assombrissement centre-bord sourcé, § 1.2 ; Callisto, § 5) ; 2026-12-02 (lot 1e : temps de lumière, § 2) ; 2026-12-03 (revue du lot 2b : évaluation et domaine de l'ellipsoïde, § 1.3 ; 48 rayons, sources et validité de la transmission, § 1.4 ; § 4 (d) corrigé, ombre des anneaux au NORD) ; 2026-12-15 (lot 2e : récepteur pris au centre, mouvement de la surface, § 2) ; 2026-12-22 (lot 4d : `T_aer` calé, § 3 ; événement Pluton–Charon recoupé, cadrages et contrôles, § 4). Propriétaire : `astrophysicist`. Fidélité « M2 + Lune cuivrée » (D101). Tolérances : `TOL-64`, `TOL-65`,
 `TOL-70`, `TOL-71`, `TOL-75` à `TOL-78` ([tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12)). Dynamique et formes :
 [lunes-et-aplatissement.md](lunes-et-aplatissement.md). Le rendu (GPU, échantillonnage) appartient à render-dev ; ce fichier fixe la
 grandeur physique à approcher et sa référence._
@@ -149,7 +149,8 @@ fermée, ou quadrature f64 à 4 096 anneaux × 4 096 secteurs), mêmes points de
 ## 2. Temps de lumière (EF-04b (3))
 
 Dans le repère barycentrique (repère de la simulation), la lumière va en ligne droite ; aucune aberration n'intervient pour
-l'éclairement d'un point (l'aberration n'apparaît qu'en changeant de repère vers un observateur en mouvement).
+savoir si un **autre** corps cache le Soleil en un point (l'aberration n'apparaît qu'en changeant de repère vers un observateur en
+mouvement). Le mouvement de la surface éclairée elle-même donne un effet d'ordre `v/c` sur l'ombrage propre, négligé (« Rendu »).
 
 - Récepteur `x` à `t` (position géométrique à `t`).
 - Soleil : `r☉(t − τ☉)`, `τ☉ = |x − r☉(t − τ☉)|/c` ; occultant j : `r_j(t − τ_j)`, `τ_j = |x − r_j(t − τ_j)|/c`.
@@ -179,7 +180,8 @@ l'éclairement d'un point (l'aberration n'apparaît qu'en changeant de repère v
   `TOL-71` porte sur l'**erreur numérique** du point fixe (contre la solution itérée à convergence, même équation), pas sur le modèle.
 - **Ce que le modèle ignore** : retard de Shapiro (`2GM☉/c³` = 9,85 × 10⁻⁶ s, fois un logarithme de 1 à ~15 : ≤ ~1,5 × 10⁻⁴ s pour
   un rayon rasant le Soleil, soit ≤ ~10 m sur la position de Mercure ; < 10⁻⁸ s et < 1 mm pour une paire planète–lune ; estimation),
-  réfraction atmosphérique (sauf § 3), aberration du récepteur (sans objet dans le repère barycentrique).
+  réfraction atmosphérique (sauf § 3), aberration du récepteur (sans objet pour l'occultation par un autre corps ;
+  `v/c` sur l'ombrage propre, voir « Rendu »).
 - **Ordres de grandeur, corrigés le 2026-12-02** : le décalage de l'occultant sans retard est `|r_j(t) − r_j(t − τ_j)| ≈ |v_j| τ_j`,
   avec `v_j` **barycentrique** = vitesse de la planète + vitesse planétocentrique de la lune (dans le repère de la planète, c'est
   l'aberration de la lumière solaire, `v_planète/c`, plus le mouvement propre de la lune). Il dépend donc de la **phase** :
@@ -198,6 +200,21 @@ l'éclairement d'un point (l'aberration n'apparaît qu'en changeant de repère v
 - **Rendu** : la caméra montre les positions géométriques à `t` (pas de temps de lumière caméra–objet) ; seul l'éclairement est
   retardé. Choix explicite, sans effet sur les captures (cadrage à `t`). Le récepteur est lui aussi géométrique à `t` : c'est le
   point éclairé à l'instant affiché, ce qui est exact dans le repère barycentrique.
+- **Rendu, récepteur pris au centre (lot 2e, 2026-12-15 ; approximation acceptée)** : un seul jeu de positions retardées par corps
+  récepteur, calculé pour son **centre**, sert à tous ses points. `τ` est faux d'au plus `R/c`, la position de l'occultant d'au plus
+  `(v_j/c) R`, soit ≤ 0,05 px sur un disque de 1 000 px pour `v_j/c` = 10⁻⁴ (hors étirement au limbe). Calculé (vecteurs Horizons,
+  récepteur sphérique, `tools/physics-lab/e12_2e_receiver_centre.py`), erreur transverse maximale **pendant un transit d'ombre** : Io 1,04 km,
+  Europe 0,26, Ganymède 0,48, Callisto 0,99 (janvier-février 2026) ; Lune sur la Terre 0,27 (2026-08-12) et 0,56 (2035-09-02) ;
+  Charon sur Pluton 0,025 (1988-01-07) ; Titan 1,07, Mimas 1,47 sur Saturne (2025). Étirée au sol par l'incidence rasante : ≤ 9,2 km
+  (Io, au limbe), ≤ 0,07 px. La pénombre est au moins 30 fois plus large au même point (Mimas au limbe ; Io ≥ 80 fois, Lune
+  ≥ 5 000 fois). `TOL-71` s'applique au récepteur **transmis** (le centre) : elle ne garantit pas 1 m en chaque point éclairé. Un
+  récepteur de surface par paire ajouterait de la complexité pour un gain invisible : non retenu.
+- **Rendu, ombrage propre** : `N·L` garde la direction géométrique du Soleil. Écart à la direction retardée : `v☉/c` ≤ 4,1 × 10⁻⁸ rad
+  (calculé au 2026-01-31, `v☉` = 12,3 m/s). Effet distinct et plus grand : la surface avance pendant que la lumière arrive, la
+  direction effective est `ŝ + v_récepteur/c` (l'aberration, vue du corps) : 1,0 × 10⁻⁴ rad pour la Terre, 4,3 × 10⁻⁵ pour Jupiter,
+  1,6 × 10⁻⁴ pour Mercure (calculé, même date). Terminateur déplacé de 0,64 km (Terre) et 3,1 km (Jupiter), ≤ 0,08 px sur un disque
+  de 1 000 px : négligé. Même effet, négligé aussi, pour les ombres mutuelles de Saturne et de ses anneaux, lues sans retard :
+  ≤ ~4,4 km au bord extérieur de A (estimation, `v_⊥/c` = 3,2 × 10⁻⁵).
 
 ## 3. Lune cuivrée (lumière réfractée dans l'ombre de la Terre)
 
@@ -219,14 +236,60 @@ atmosphere », JQSRT 112(10):1609-1621, doi:10.1016/j.jqsrt.2011.03.017 (référ
    d'Edlén) et un sol opaque, intégration sur tout le limbe (anneau d'atmosphère vu depuis la Lune), disque solaire étendu.
 2. À l'exécution : dans l'ombre géométrique de la Terre agrandie (§ 1.3), éclairement = `F × E☉ + E_umbra(q)`, aucun lancer de
    rayons en ligne. Nuages et aérosols : un facteur de transmission global `T_aer` (paramètre de rendu), valeur par défaut choisie
-   pour un Danjon L ≈ 2 à 3 (**à vérifier** contre les mesures de la source).
+   pour un Danjon L ≈ 2 à 3 (0,12, calage ci-dessous).
 3. Validation : `TOL-76` (profil rendu contre profil de référence) ; critère produit d'EF-04b (5) (R > G > B, luminance > 0) vérifié
    sur la capture (b).
 
-**Calage de `T_aer`** (à faire ; astrophysicist ; **avant l'ouverture du lot 4d**, protocole et critère dans
-[tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12), paragraphe « Calage de `T_aer` ») : valeur, source et
-degré de Danjon visé seront consignés ici et dans [constantes.md § Photométrie](constantes.md#photométrie-du-rendu-r2). Valeur
-livrée par le lot 2a en attendant : `AEROSOL_TRANSMISSION` = 1,0 (atmosphère claire, non calée).
+**Calage de `T_aer`** (astrophysicist, 2026-12-22, lot 4d) : **`T_aer` = 0,12**, facteur **unique** pour les trois canaux
+(`AEROSOL_TRANSMISSION`, `f64`, multiplie le poids R, V et B de la même façon). Degré de Danjon visé : L ≈ 2,5 à 3. Statut :
+**calé sur des mesures publiées**, à un facteur ~1,5 près. Script : `tools/physics-lab/e12_4d_t_aer_calibration.py` (réplique du
+profil de `umbra.rs`).
+
+- **Profil clair, premier contrôle externe.** À `T_aer` = 1 le modèle donne `e_R(0)` = 8,8 × 10⁻⁴ (680 nm) ; la courbe théorique
+  « atmosphère gazeuse » de [UMK11] (fig. 2, 677 nm) vaut ~8,7 × 10⁻⁴ au centre (lue sur la figure, ± 5 %). Géométrie et réfraction
+  du modèle sont donc cohérentes avec un calcul indépendant.
+- **Ancre 1, photométrie.** Chute de magnitude de la Lune entière, pleine Lune → mi-totalité, contre la luminance intégrée du modèle
+  (poids Rec. 709, albédo uniforme, `gamma` du catalogue d'Espenak) :
+
+  | Éclipse | Chute mesurée (mag) | Source | Modèle, `T_aer` = 1 | `T_aer` déduit |
+  |---|---|---|---|---|
+  | 1990-02-09 | 9,6 ± 0,1 | [HSV08], Table 2 | 8,67 | 0,42 |
+  | 2003-05-16 | 10,73 ± 0,07 | [SCH04], résumé | 8,68 | 0,15 |
+  | 2004-10-28 | 10,61 ± 0,15 | [SCH04], résumé | 9,06 | 0,24 |
+  | 2007-03-03 | 11,15 ± 0,35 | [HSV08], Table 2 | 8,99 | 0,14 |
+
+  Moyenne géométrique 0,21, dispersion d'une éclipse à l'autre ×/÷ 1,7 (×/÷ 1,3 sur la moyenne) ; sans l'éclipse de 1990, isolée, 0,17 (L = 3 : 0,12). Recoupement au centre de l'ombre :
+  [UMK11] mesure à 677 nm ~1,75 × 10⁻⁴ à 0,13° de l'axe (2011-06-15), soit 0,2 fois la courbe claire.
+- **Ancre 2, modèle de Mallama** [MAL21], atmosphère claire : −2 à mi-éclipse le 2026-03-03 (appendice C, pas de 0,5 mag), pleine
+  Lune −12,7, soit `T_aer` = 0,18 pour la limite claire.
+- **Correspondance avec Danjon.** [STO04] (§ 3, d'après Keen 1983) : profondeur optique stratosphérique en excès 0,10 ou plus ; 0,04 ;
+  0,02 ; 0,01 ; 0,00 pour L = 0 ; 1 ; 2 ; 3 ; 4. [KEE19] : une demi-magnitude sous la prédiction claire ↔ ~0,01, et moyenne 0,002 sur
+  1996-2018 (fond des éclipses de 2003, 2004 et 2007 ; appliqué aussi, faute de mieux, à celle de 1990). D'où `T_aer` (ancre 1 / ancre 2) : L = 4 : 0,21 / 0,18 ; **L = 3 : 0,15 / 0,11 ;
+  L = 2,5 : 0,12 / 0,09 ; L = 2 : 0,09 / 0,07**.
+
+La valeur 0,12 correspond à L = 2,5 avec l'ancre 1 (L = 3 sans 1990) et à L ≈ 3,2 avec l'ancre 2 (0,1 mag au-dessus de L = 3, sous le
+pas de 0,5 mag de [MAL21]). La plage admise, 0,07 à 0,15, est la réunion des deux ancres pour L = 2 à 3. À 0,12 : luminance au centre de l'ombre 2,5 × 10⁻⁵ de la Lune non éclipsée
+(critère de [tolerances.md](tolerances.md#lunes-sous-systèmes-et-aplatissement-e12) : plage L = 2 à 3 = 1,4 à 3,0 × 10⁻⁵, **satisfait**) ;
+Lune entière le 2026-03-03 : chute 11,1 mag, `m_V` ≈ −1,6. Contrôle absolu : 11,3 mag pour l'éclipse de 2007, soit
+0,13 cd m⁻², contre 0,14 ± 0,04 mesuré par [HSV08].
+
+- **Incertitude** : plage admise pour L = 2 à 3, 0,07 à 0,15 (−0,2 à +0,6 mag). **Sensibilité** : la luminance est proportionnelle
+  à `T_aer` (0,01 de plus = +8 %, −0,09 mag) ; la teinte ne change pas. `TOL-76` est insensible à la valeur (rapport au même profil).
+- **Limites du facteur unique.** L'extinction réelle dépend de l'altitude du rayon : à 677 nm, le rapport mesure / clair de [UMK11] passe
+  de ~0,2 près de l'axe à ~1 vers 0,6° (`q` ≈ 0,8) ; un facteur constant calé au centre rend donc le **bord de l'ombre trop sombre**, jusqu'à
+  ~5 à 8 fois. Il absorbe aussi l'écart entre la luminance Rec. 709 (canal R à 680 nm, 92 % de la luminance au centre) et la réponse
+  visuelle V : ce n'est pas une transmission mesurée de l'atmosphère. Le canal B au centre (~3 × 10⁻⁹) est sous la lumière diffusée,
+  ignorée ici : ~10⁻⁷ à 503 nm, notable sous 400-450 nm (García-Muñoz et Pallé 2011, **cités par** [UMK11]).
+- **Exposition automatique** : pendant la totalité la Lune entière est dans l'ombre ; l'exposition compense l'essentiel de `T_aer`, qui se
+  voit surtout par rapport aux étoiles et à l'arc terrestre. Consigner l'exposition de la capture (b) avec son cadrage.
+- **NON VÉRIFIÉ** : texte de García-Muñoz et Pallé 2011 (non accessible) et de Keen 1983 (cité par [STO04] et [KEE19]) ; [SCH04] lu par
+  le résumé seul (résultat de recherche) ; aucun degré de Danjon observé trouvé pour l'éclipse du 2026-03-03 ni pour celles de l'ancre 1.
+
+Sources : [HSV08] Hernitschek, N., Schmidt, E., Vollmer, M. 2008, « Lunar eclipse photometry: absolute luminance measurements and
+modeling », Applied Optics 47(34):H62-H71 (page Optica, Table 2) ; [SCH04] Schmude, R. W. 2004, Georgia J. of Science 62(2) ; [UMK11]
+Ugolnikov, O. S., Maslov, I. A., Korotkiy, S. A. 2011, arXiv:1106.6178 ; [MAL21] Mallama, A. 2021, arXiv:2112.08966v3 ; [STO04] Stothers,
+R. B. 2004, PASP 116:886-893, doi:10.1086/425537 ; [KEE19] Keen, R. A. 2019, affiche GMAC 2019 (NOAA GML, 41-Keen) ; `gamma` : NASA GSFC,
+*Five Millennium Catalog of Lunar Eclipses* (LEcat5). Toutes consultées le 2026-12-22.
 
 **Ombre de la Lune dans l'atmosphère terrestre** (EF-04b (6)) : la diffusion simple de l'atmosphère de rendu est pondérée par `F`
 évaluée au point de diffusion (pas seulement au sol) ; l'ombre de la Lune assombrit donc la colonne d'air. Diffusion multiple dans
@@ -243,13 +306,47 @@ Instants en **TDB** (temps de la simulation ; TT − TDB < 2 ms). UTC pour le ca
 | (b) | Éclipse totale de Lune | **2026-03-03 11:34:52** (maximum) | Magnitude d'ombre 1,1507, de pénombre 2,1838, gamma −0,3765 ; rayons de l'ombre 0,6983°, de la pénombre 1,2361° (règle de Danjon) ; totalité 11:05:41 à 12:04:00 TD (U2 11:04:26, U3 12:02:45 UT avec ΔT = 75 s), durée 58 min 19 s | NASA GSFC (Espenak), carte LE2026Mar03T (VSOP87/ELP2000-85) ; tableau « Lunar Eclipses 2021-2030 » (11:34:52 TD) |
 | (c) | Transit de l'ombre d'Io sur Jupiter | **2026-01-13 04:19** (milieu ; ±1 min, pas de calcul 1 min) | Ombre (axe, centre) sur le disque de 03:11 à 05:27 TDB **à Jupiter** ; au milieu, axe de l'ombre à 10 580 km (0,148 R_eq) du centre ; Jupiter à l'opposition le 2026-01-10, l'ombre est donc vue de la Terre tout près d'Io. Vu de la Terre (temps de lumière 2 112,7 s) : 03:45 à 06:01 UTC | Calcul astrophysicist (`io_shadow.py`) sur vecteurs Horizons (`jup365_merged` ; Soleil corrigé du temps de lumière ; ellipsoïde 71 492 / 66 854 km). Recoupement : astronomy.com, « The Sky Today on Monday, January 12 » (2026) : début du transit de l'ombre « about four minutes » après 10:40 P.M. EST, soit ~03:44 UTC, fin peu après minuit CST (~06:0x UTC) : accord ≤ 1 min (source secondaire). Les tables de l'université de Grenade (janvier 2026) donnent les mêmes durées avec 61 min de plus (heure CET probable, **non vérifié**) |
 | (d) | Saturne et ombres des anneaux | **2026-07-01 00:00:00** | Soleil à −6,29° du plan des anneaux (face sud éclairée), Terre à −9,01°, Saturne à 9,4628 au du Soleil ; **ombre des anneaux sur l'hémisphère NORD** (corrigé le 2026-12-03, était « sud » : le Soleil étant au sud du plan, le rayon d'un point du globe vers le Soleil descend vers le plan et ne traverse les anneaux que depuis l'hémisphère nord ; au méridien subsolaire, bord intérieur de B à +3,3°, bord extérieur de A à +8,1° de latitude planétocentrique, `tools/physics-lab/e12_2b_ring_shadow_latitudes.py`), ombre de Saturne sur les anneaux visible depuis un point éloigné de la direction du Soleil (angle de phase ≥ ~30°, possible seulement depuis l'espace) | Calcul astrophysicist (`geom.py`) : pôle IAU 2015 de Saturne, vecteurs Horizons (DE441, `sat441l`). Cohérent avec 3,58° au 2026-01-01 ([constantes.md](constantes.md#photométrie-du-rendu-r2)) ; élévation croissante depuis l'équinoxe de Saturne de 2025. **Recoupement du 2026-12-03** : Horizons (`sat441l`, centre `500@399`, quantités 14 et 15, 2026-07-01 00:00 TT) donne les latitudes planétodétiques du point subsolaire −7,7068° et du point sous l'observateur −11,0252°, soit en planétocentrique (`tan φc = (c/a)² tan φd`, pck00011) **−6,284°** et **−9,008°** : accord ; latitude subsolaire négative de 2025-05 (+0,10° le 2025-05-01) à 2026-07 |
-| (e) | Pluton–Charon | **Recommandé : 1988-01-07 01:20** (ombre de Charon centrée sur Pluton, axe à 58 km du centre ; ombre sur Pluton de 00:00 à 02:50 TDB, pas de 10 min) | Soleil à 0,15° du plan orbital de Charon : saison des événements mutuels 1985-1990 (Tholen, Buie & Binzel 1987, prédictions pour 1987 ; rapports Binzel, NASA NTRS : fin de saison en 1990) ; barycentre hors de Pluton visible | Calcul astrophysicist (`geom.py`) sur vecteurs Horizons `plu060_merged`. **Recoupement de cet événement précis : NON VÉRIFIÉ** (tables de 1988 non relues). **Variante** : 2026-01-01 00:00 TDB, aucune ombre mutuelle possible (Soleil à 59,8° du plan de Charon) ; choix final au PO |
+| (e) | Pluton–Charon | **Recommandé : 1988-01-07 01:20** (ombre de Charon centrée sur Pluton, axe à 58 km du centre ; ombre sur Pluton de 00:00 à 02:50 TDB, pas de 10 min) | Soleil à 0,15° du plan orbital de Charon : saison des événements mutuels 1985-1990 (Tholen, Buie & Binzel 1987, prédictions pour 1987 ; rapports Binzel, NASA NTRS : fin de saison en 1990) ; barycentre hors de Pluton visible | Calcul astrophysicist (`geom.py`) sur vecteurs Horizons `plu060_merged`. **Recoupé le 2026-12-22** (`tools/physics-lab/e12_4d_pluto_charon_1988.py`) avec Tholen, Buie & Swift 1987, AJ 94:1681, Table I, événement « Inf » (Charon et son ombre devant Pluton) du 1988-01-07, en UT vu de la Terre, précision annoncée 5 min : contact 1 (Charon) 03:02, contact 4 (**sortie de l'ombre**) 07:43. Horizons, avec 250,1 min de temps de lumière et TDB − UTC = 56 s : 03:01 et 07:45, **écarts −1 et +2 min** (rayons du projet ; +5 et −4 min avec les rayons de l'article, 1 122,7 et 600 km ; milieu à 0,5 min près). Maximum de lumière perdue : 05:17 contre 05:06, écart de 11 min, moins probant (maximum plat, dépendant de l'albédo supposé). Ombre centrée à 01:22 (50 km de l'axe), 2 min après l'instant retenu ; contacts extérieurs de l'ombre 23:08 (le 6) et 03:36. Une observation de cet événement précis n'a pas été cherchée dans les courbes de lumière publiées. **Variante**, non nécessaire : 2026-01-01 00:00 TDB, aucune ombre mutuelle possible (Soleil à 59,8° du plan de Charon) ; choix final au PO |
 
-Cadrage suggéré (indicatif, CA-123 le fixe) : (a) caméra sur la ligne Soleil–Terre côté Soleil à ~1,5 × 10⁶ km (géométrie de
-DSCOVR), Terre entière dans le champ ; (b) caméra près de la Terre, Lune entière ; (c) caméra à ~3 × 10⁶ km de Jupiter, côté Soleil
-décalé de 20° ; (d) caméra à angle de phase ~60°, au-dessus de la face sud ; (e) caméra à ~10⁵ km, Pluton et Charon dans le champ.
+Cadrage suggéré (indicatif, CA-123 le fixe ; **(a), (d) et (e) corrigés le 2026-12-22**, calcul
+`tools/physics-lab/e12_4d_framing_checks.py`) :
+
+- (a) caméra à ~1,5 × 10⁶ km côté Soleil, **écartée de 5 à 15° de la ligne Soleil–Terre, vers le nord** (côté de l'ombre). **Pas sur la
+  ligne même** (ancien texte) : la Lune, à 1,18 rayon terrestre du centre du disque et large de 0,36 rayon, y cache toute la tache d'ombre ;
+- (b) caméra près de la Terre, côté Lune, Lune entière (diamètre 0,52° vu du centre de la Terre) ;
+- (c) caméra à ~3 × 10⁶ km de Jupiter, côté Soleil, décalée de 20° ; pour garder Io dans le champ, viser entre les deux : Io est à
+  2,3 rayons de Jupiter du centre du disque ;
+- (d) angle de phase ~60°, **caméra à 20° ou plus au sud du plan des anneaux** : à 9°, les anneaux A et B cachent ~60 % de leur propre
+  ombre sur le globe, à 15° ~20 %, à 20° rien ;
+- (e) caméra à ~10⁵ km, **écartée de 10 à 20° de la direction du Soleil** : dans l'axe, Charon cache son ombre ; à 20°, Charon est à
+  4,7° de Pluton.
+
 Pour (c) et (e), les instants viennent d'Horizons : Pandora, partie de T0 = 2026-01-01 (resp. 1988-01-01), y arrive à l'écart de
 `TOL-63` près (Io à + 12 jours : quelques km, soit < 1 s ; Charon à + 6 jours : < 1 km).
+
+### 4.1 Ce qui doit être visible et vrai sur chaque image (contrôle CA-123)
+
+Un point faux = capture non figée. Rayons en rayons apparents du corps ; calculs des deux scripts ci-dessus.
+
+- **(a)** Terre presque pleine. Une tache sombre et petite **entre le Groenland et l'Islande** (65° N, 25° O), à 0,76-0,86 rayon du centre pour
+  une caméra écartée de 15 à 5° vers le nord, allongée par la perspective (Soleil à 26° de hauteur à cet endroit). Autour, pénombre large et
+  graduelle : ~17 % de l'hémisphère éclairé. Une seule tache, bord sans arête nette. Pôle nord éclairé (août). La Lune, si elle est dans
+  le champ, est nettement hors du disque terrestre.
+- **(b)** Lune entière, **sans aucune zone en lumière directe** (`q` de 0,14 à 0,89). Teinte rouge cuivré, R > V > B partout. Le disque
+  n'est pas uniforme : le bord **nord-est** (30° à l'est du nord céleste, vers le centre de l'ombre) est le plus sombre et le plus rouge, le
+  bord **sud-ouest** ~4 fois plus lumineux et plus orangé. Face visible habituelle (mers reconnaissables). Pas de bord d'ombre courbe
+  visible sur le disque : ce serait une phase partielle.
+- **(c)** Ombre d'Io : disque noir, rond, petit (rayon ~0,021 rayon de Jupiter, liseré de pénombre jusqu'à ~0,03), dans l'hémisphère **sud**
+  (−7° de latitude planétocentrique), à ~0,38 rayon du centre du disque. Io hors du disque, du côté opposé à la direction où la caméra s'est
+  écartée. Un terminateur étroit est visible (phase 20°). Une seule ombre d'Io ; l'ombre n'est pas teintée.
+- **(d)** Anneaux vus par leur face **sud, éclairée**. Ombre des anneaux sur le globe : bande étroite dans l'hémisphère **nord**
+  (B et A : de +3° à +13° selon le méridien ; l'anneau C, ténu, assombrit à peine sous cette bande), jamais au sud. Ombre du globe sur les anneaux, du côté opposé au Soleil : coupure nette, qui
+  traverse B et A jusqu'au bord extérieur. Phase ~60° : globe gibbeux, terminateur visible. Globe aplati.
+- **(e)** Ombre de Charon : disque noir à bord net (umbra 603 km, pénombre 609 km), de **la moitié du rayon de Pluton**, centrée près du
+  point subsolaire, à ~0,2-0,4 rayon du centre du disque pour une caméra à 10-20°. Aucune lumière dans l'ombre. Charon entier, éclairé, hors
+  du disque de Pluton, du côté du Soleil, de rayon ~0,6 rayon de Pluton (plus proche de la caméra). Pluton montre sa face
+  **tournée vers Charon** (longitude ~1°) : Sputnik Planitia (« le cœur », 25° N, 175° E, Hamilton et al. 2016, Nature 540:97) est derrière et
+  **ne doit pas être visible**. Le sud (au-delà de ~24-38° S) est la zone non cartographiée, gris neutre : lacune des données (D105), pas une ombre.
 
 ## 5. Événements de contrôle D103 (EF-04 (2), CA-104)
 
@@ -312,4 +409,4 @@ extrapolé linéairement, 91,5 × 1,14 = 104 km) × 2,8 / 8,2 = 35 s ; seuil `TO
 
 Lumière renvoyée par les géantes et par les anneaux (D101), diffusion de la lumière dans l'ombre de la Terre autre que le profil
 pré-calculé, réfraction des autres atmosphères, pénombre colorée (loi grise), épaisseur des anneaux, temps de lumière vers la
-caméra, aberration (sans objet pour l'éclairement).
+caméra, effet du mouvement de la surface sur l'ombrage propre (≤ 2 × 10⁻⁴ rad, § 2 « Rendu »).

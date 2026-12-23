@@ -16,7 +16,8 @@ use super::{
     MAX_SAVE_EVENTS, MAX_SAVE_OBJECTS, SAVE_FORMAT_ID, SAVE_VERSION, SAVE_VERSION_E11, SaveError,
 };
 use crate::format::{
-    MAX_DIGESTS, MAX_EVENTS, MAX_REGIONS, MAX_TEXT_CHARS, QUATERNION_NORM_TOLERANCE, ViewState,
+    MAX_DIGESTS, MAX_EVENTS, MAX_REGIONS, MAX_TEXT_CHARS, MAX_USER_IDENTIFIER,
+    QUATERNION_NORM_TOLERANCE, ViewState,
 };
 
 /// Base des `seq` des événements de simulation (ADR-0023 point 4, `world::SIMULATION_SEQ_BASE` = 2^63) : `scenario`
@@ -24,6 +25,9 @@ use crate::format::{
 const SIMULATION_SEQ_BASE: u64 = 1 << 63;
 /// Longueur maximale du nom d'un codec de section.
 const MAX_CODEC_CHARS: usize = 64;
+/// Borne exclusive de `next_simulation_seq` : 2^62, comme `MAX_USER_IDENTIFIER`, pour que `SIMULATION_SEQ_BASE + n`
+/// (2^63 + n) ne sature jamais.
+const MAX_SIMULATION_COUNTER: u64 = 1 << 62;
 
 fn invalid(message: impl Into<String>) -> SaveError {
     SaveError::Invalid(message.into())
@@ -271,7 +275,39 @@ fn applied_key(h: &SaveHeader) -> Option<EventKey> {
 /// parcours du journal par élément serait quadratique).
 type EventIndex = BTreeMap<EventId, EventKey>;
 
+/// Les compteurs du monde sont sous leur borne (un compteur à `u64::MAX` ferait saturer, donc répéter, les identifiants).
+/// Refus, jamais écrêtage. `next_seq` et `next_runtime_object_id` valent au plus `MAX_USER_IDENTIFIER`
+/// (borne INCLUSIVE : un identifiant importé à `MAX_USER_IDENTIFIER - 1`, légal, porte le compteur à 2^62 ; `World::submit`
+/// refuse ensuite toute attribution) ; `next_event_id` va jusqu'à 2^63 inclus (marge des identifiants d'événements de
+/// simulation, voir ci-dessous) ; `next_simulation_seq` reste sous 2^62 (borne exclusive).
+fn check_counters(h: &SaveHeader) -> Result<(), SaveError> {
+    for (name, value, last) in [
+        // Les événements de simulation tirent leur identifiant du même compteur que ceux de l'utilisateur, sans jamais être
+        // refusés (la physique ne dépend pas du compteur) : après un import à 2^62 - 1, un impact porte le compteur à 2^62 + 1.
+        // Le compteur monte donc jusqu'à `SIMULATION_SEQ_BASE` (2^63, 2^62 identifiants de simulation de marge, inatteignable) ;
+        // `World::submit` refuse l'utilisateur dès 2^62.
+        ("next_event_id", h.next_event_id, SIMULATION_SEQ_BASE),
+        ("next_seq", h.next_seq, MAX_USER_IDENTIFIER),
+        (
+            "next_runtime_object_id",
+            h.next_runtime_object_id,
+            MAX_USER_IDENTIFIER,
+        ),
+        (
+            "next_simulation_seq",
+            h.next_simulation_seq,
+            MAX_SIMULATION_COUNTER - 1,
+        ),
+    ] {
+        if value > last {
+            return Err(invalid(format!("{name} {value} : au plus {last}")));
+        }
+    }
+    Ok(())
+}
+
 fn check_events(h: &SaveHeader) -> Result<EventIndex, SaveError> {
+    check_counters(h)?;
     let applied = applied_key(h);
     if !strictly_increasing(&h.events, key_of) {
         return Err(invalid("events : clés strictement croissantes attendues"));

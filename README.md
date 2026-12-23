@@ -32,7 +32,7 @@ Principles (from [the vision](docs/00-cadrage/vision.md)):
 
 ## Current status
 
-Phase: **E1.2 in progress** (branch `feat/e1.2-cadrage`); **E1.1 closed**. Live status: [docs/STATUS.md](docs/STATUS.md).
+Phase: **E1 closed** (E1.1 and E1.2); next is E2.1, not started. Live status: [docs/STATUS.md](docs/STATUS.md).
 
 Working today (E1.1, see the [validation report](docs/specs/003-e1.1-systeme-solaire-natif.validation.md)):
 
@@ -45,11 +45,14 @@ Working today (E1.1, see the [validation report](docs/specs/003-e1.1-systeme-sol
 - E1.1 acceptance: 56 criteria, 54 PASS, 1 accepted deviation (CA-07), 1 recorded (CA-83); full test gate 1921/1921
   ([STATUS](docs/STATUS.md)).
 
-In progress (E1.2, [spec 004](docs/specs/004-e1.2-lunes-ombres-eclipses.md)): 12 moons in real N-body (Io, Europe,
-Ganymede, Callisto, Titan, Triton, Charon, Miranda, Ariel, Umbriel, Titania, Oberon), oblate planets, shadows and
-eclipses. Target: Earth-Moon eclipse times within 1 minute and Galilean transits within 2 minutes, 10 years after
-the start date. Merged so far: planet-centred bodies, J2/J4 flattening, moon subsystems, events on moons, oblate
-Saturn with ring shadows. Not yet done: lots 2c to 4 (UI, acceptance captures).
+Added by E1.2 (see the [validation report](docs/specs/004-e1.2-lunes-ombres-eclipses.validation.md)):
+
+- 12 moons in real N-body (Io, Europa, Ganymede, Callisto, Titan, Triton, Charon, Miranda, Ariel, Umbriel, Titania,
+  Oberon), oblate planets (J2/J4), body axes and rotation, shadows and eclipses.
+- 10 years after the start date, against JPL Horizons: Earth-Moon eclipse times within 44.1 s (target 60 s) and Galilean
+  shadow transits within 12.8 s (target 120 s).
+- E1.2 acceptance: 70 criteria, 64 PASS, 3 recorded, 3 accepted deviations; full test gate 2719/2719.
+- [Acceptance video](https://github.com/hugo-bdnl/Pandora/releases/tag/e1.2-video-0.1.1).
 
 ### Roadmap
 
@@ -58,7 +61,7 @@ One deliverable at a time, in strict order; each ends on a measured milestone
 
 | Stage | Goal |
 |---|---|
-| E1 | Native solar system and events (E1.1 closed, E1.2 in progress) |
+| E1 | Native solar system and events (closed) |
 | E2 | Create planets and stars, with physical consequences |
 | E3 | Procedural galaxy and exploration at all scales |
 | E4 | Surfaces and environments |

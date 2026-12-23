@@ -194,22 +194,10 @@ fn demo_file() -> Vec<u8> {
     std::fs::read(&path).unwrap_or_else(|e| panic!("démo {} : {e}", path.display()))
 }
 
-/// Le fichier de démo livré est encore celui d'E1.1 (version 1) : lot 3f à venir (régénération avec le jeu E1.2). Tant que c'est
-/// le cas, il est refusé comme antérieur aux lunes ; régénéré, il redevient un cas valide, sans autre changement.
-pub fn demo_is_pre_moons() -> bool {
-    let doc: serde_json::Value = serde_json::from_slice(&demo_file()).expect("démo en JSON");
-    doc["version"] == json!(pandora_scenario::format::E11_VERSION)
-}
-
 fn real_cases() -> Vec<Case> {
-    let demo_key = if demo_is_pre_moons() {
-        "scenario-pre-moons"
-    } else {
-        "ok"
-    };
     vec![
         case("real-export-sample", "ok", real_export().to_vec()),
-        case("real-demo-file", demo_key, demo_file()),
+        case("real-demo-file", "ok", demo_file()),
     ]
 }
 

@@ -25,7 +25,9 @@ pub mod tide;
 
 pub use block::{BlockIntegrator, BlockSystem};
 pub use contact::{ContactWatch, MemberContact, earliest_member_contact, encounter_limit_s};
-pub use hierarchy::{BreakMotif, HILL_FRACTION, HierarchyBreak, HierarchyWatch};
+pub use hierarchy::{
+    BreakMotif, HILL_FRACTION, HierarchyBreak, HierarchyWatch, OtherBreaks, couple_break,
+};
 pub use integrator::{
     AbsoluteStates, RhoStates, SubsystemInit, SubsystemIntegrator, SubsystemSnapshot,
     ring_member_rho_at, ring_rho_at,

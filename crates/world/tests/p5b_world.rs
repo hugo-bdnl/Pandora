@@ -18,8 +18,8 @@ mod support;
 use std::sync::Arc;
 
 use p5a_common::{
-    Fixture, MASSIVE_BODIES, all_objects, assert_same, default_policy, kind, new_world, reference,
-    state_bits, t, tm_ids,
+    Fixture, MASSIVE_BODIES, all_objects, default_policy, kind, new_world, reference, state_bits,
+    t, tm_ids,
 };
 use pandora_events::{EventKey, EventOrigin};
 use pandora_model::{EventId, ObjectId, PropertyKey, StateVector};
@@ -54,7 +54,10 @@ fn assert_one_impact(
     let impacts: Vec<_> = w
         .event_log()
         .iter()
-        .filter(|e| e.origin == EventOrigin::Simulation)
+        // Hors notifications « lune non liée » sans repli (lot 3h, D137) : la Lune posée dans le Soleil est aussi non liée à la Terre.
+        .filter(|e| {
+            e.origin == EventOrigin::Simulation && e.payload.get("notice") != Some(&json!(true))
+        })
         .cloned()
         .collect();
     assert_eq!(impacts.len(), 1, "{name} : un seul impact, {impacts:?}");
@@ -130,6 +133,35 @@ fn assert_merge_conserves(
             "{name} : impact-speed = {impact_speed_m_per_s:e}"
         );
     }
+}
+
+/// Comme `p5a_common::assert_same` (instant, hachage D7, objets, journal), sauf que les événements de SIMULATION du journal se
+/// comparent sans leur identifiant ni leur `seq` (ADR-0021 règle 7, ADR-0023 point 4 : les compteurs ne reculent jamais, un rejeu
+/// numérote autrement) ; époque, type, origine et charge utile, dans l'ordre, restent exigés. Les événements de l'utilisateur
+/// sont comparés en entier.
+fn assert_same_modulo_simulation_ids(a: &World, b: &World, what: &str) {
+    assert_eq!(
+        a.time_tdb_s().to_bits(),
+        b.time_tdb_s().to_bits(),
+        "{what} : instant"
+    );
+    assert_eq!(a.state_hash(), b.state_hash(), "{what} : hachage D7");
+    assert_eq!(all_objects(a), all_objects(b), "{what} : objets");
+    let journal = |w: &World| -> Vec<(u64, String, Value, Option<u64>)> {
+        w.event_log()
+            .iter()
+            .map(|e| {
+                let user = e.origin == EventOrigin::User;
+                (
+                    e.epoch_tdb_s.to_bits(),
+                    format!("{:?}/{}", e.origin, e.kind.0),
+                    e.payload.clone(),
+                    user.then_some(e.id.0),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(journal(a), journal(b), "{what} : journal");
 }
 
 fn digest_after(w: &mut World, to: f64) -> [u8; 32] {
@@ -209,6 +241,9 @@ fn t12_undo_and_rewind_of_a_removal_or_a_gm_restore_every_field() {
             Box::new(|w| set_gm(w, JUPITER, 2.0)),
             true,
         ),
+        // Lot 3h (D137, EF-45) : à 26 corps, `R_H` de la Terre rétrécit avec le GM du Soleil et la Lune sort de `0,5 R_H` après
+        // l'événement : notification `dissolve-subsystem` de simulation (`hill-exit`, `notice`). Les identifiants de ces événements
+        // ne se rejouent pas à l'identique (ADR-0023 point 4) : `assert_same_modulo_simulation_ids` les écarte, le reste est strict.
         (
             "GM du Soleil x 1,5",
             "modify-body",
@@ -250,7 +285,7 @@ fn t12_undo_and_rewind_of_a_removal_or_a_gm_restore_every_field() {
         .unwrap();
         let mut canceled = reference(fx, 2, default_policy(), log);
         canceled.advance_to(t(130.0)).unwrap();
-        assert_same(&w, &canceled, name);
+        assert_same_modulo_simulation_ids(&w, &canceled, name);
         w.cancel(e).unwrap();
         w.check_field_consistency().unwrap();
         let mut plain = new_world(fx, 2, default_policy());
@@ -369,7 +404,7 @@ fn t14_the_last_massive_body_is_refused_and_overlaps_are_impacts_at_te() {
         let impact = w
             .event_log()
             .iter()
-            .find(|e| e.origin == EventOrigin::Simulation)
+            .find(|e| e.origin == EventOrigin::Simulation && e.kind.0 == "impact")
             .unwrap()
             .id;
         let impact_speed = report

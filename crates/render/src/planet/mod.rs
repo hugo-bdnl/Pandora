@@ -22,6 +22,7 @@
 //! coût n'entre pas dans celui de `planets` (CA-10). Voir
 //! planètes dans les mesures CA-10 (voir le rapport du lot).
 
+pub mod body_textures;
 mod footprint;
 #[cfg(test)]
 mod gpu_tests;
@@ -99,7 +100,7 @@ struct SphereInstance {
     /// x pré-exposition (Soleil), z = luminance maximale des lumières nocturnes x pré-exposition, w = tuiles de la
     /// texture nocturne (0 : aucune).
     photo: [f32; 4],
-    /// Forme (lot 2b) : x = rapport polaire / équatorial `c / a` (1 : sphère ; `shape::Spheroid`), le pôle étant +Y du repère
+    /// Forme (lot 2b) : x = rapport polaire / équatorial `c / a` (1 : sphère ; `shape::BodyShape`), le pôle étant +Y du repère
     /// « sphère » ; yzw réservés. `center_radius.w` est alors le rayon ÉQUATORIAL affiché.
     shape: [f32; 4],
 }
@@ -484,6 +485,15 @@ impl PlanetsPass {
     ) -> library::LoadReport {
         let report = self.library.load_dir(gpu, dir);
         self.ring_shadows.invalidate();
+        // CA-137 : une texture de lune absente d'un clone (KTX2 hors git, D49) est signalée, jamais silencieuse.
+        let absent = body_textures::missing(dir, &body_textures::MOON_TEXTURES);
+        if !absent.is_empty() {
+            log::warn!(
+                "textures des lunes absentes de {} : {} (corps en gris uni ; `python -I tools/textures/build_textures.py all`)",
+                dir.display(),
+                absent.join(", ")
+            );
+        }
         log::info!(
             "textures : {} chargée(s), {} refusée(s), {:.1} Mo de VRAM",
             report.loaded.len(),
@@ -565,6 +575,13 @@ impl PlanetsPass {
         if shadows_on {
             self.shadow_plan.build(&sources);
         }
+        if let Some(settings) = &self.settings {
+            settings.record_shadow_participants(if shadows_on {
+                self.shadow_plan.participants()
+            } else {
+                0
+            });
+        }
         self.kept_meshes.clear();
         let cull_meshes = f.bodies.len() <= MESH_CULL_MAX_BODIES;
         for (index, body) in f.bodies.iter().enumerate() {
@@ -591,16 +608,10 @@ impl PlanetsPass {
             let center = to_view * UniversePos::delta_m(camera.position, body.position);
             let radius_m =
                 crate::frame::displayed_radius_m(body.radius_m, f.radius_scale, center.length());
-            // Corps aplati (lot 2b) : `radius_m` est le rayon de même volume ; l'instance porte le rayon équatorial affiché (la
-            // caméra reste hors de l'ellipsoïde agrandi) et le rapport c / a.
-            let spheroid = crate::shape::spheroid_for(&body.material.0);
-            let drawn_radius_m = spheroid.map_or(radius_m, |s| {
-                let equatorial = s.equatorial_for_radius_m(radius_m);
-                if f.radius_scale > 1.0 {
-                    equatorial.min(0.99 * center.length()).max(radius_m)
-                } else {
-                    equatorial
-                }
+            // Corps aplati (lots 2b et 2c) : `body.shape` porte le demi-axe équatorial et le rapport c / a à l'échelle du rayon de la
+            // simulation ; l'instance porte le rayon équatorial AFFICHÉ (la caméra reste hors de l'ellipsoïde agrandi) et c / a.
+            let drawn_radius_m = body.shape.map_or(radius_m, |s| {
+                s.drawn_equatorial_m(body.radius_m, radius_m, f.radius_scale, center.length())
             });
             // Soleil de moins de 2 px : source ponctuelle de la passe `stars`, jamais les deux (CA-62 a).
             if body.material.0 == SUN_MATERIAL_KEY
@@ -664,7 +675,7 @@ impl PlanetsPass {
                 ],
                 photo,
                 shape: [
-                    spheroid.map_or(1.0, |s| s.polar_ratio() as f32),
+                    body.shape.map_or(1.0, |s| s.polar_ratio as f32),
                     0.0,
                     0.0,
                     0.0,
@@ -677,6 +688,7 @@ impl PlanetsPass {
                 (ShadowSet::EMPTY, ShadowStats::default())
             };
             self.shadow_stats.dropped_occluders += stats.dropped_occluders;
+            self.shadow_stats.light_time_fallbacks += stats.light_time_fallbacks;
             self.shadow_sets.push(set);
             // Ombre des anneaux sur la planète : échelle réelle seulement (D116).
             self.ring_shadows.push(
@@ -692,12 +704,15 @@ impl PlanetsPass {
 
     /// Jamais de dégradation silencieuse : un occultant écarté ou des ombres coupées sont journalisés (une fois par épisode).
     fn log_shadow_degradation(&mut self) {
-        let degraded = self.shadow_stats.dropped_occluders > 0;
+        let degraded =
+            self.shadow_stats.dropped_occluders > 0 || self.shadow_stats.light_time_fallbacks > 0;
         if degraded && !self.shadow_logged {
             log::warn!(
-                "ombres : {} occultant(s) pertinent(s) écarté(s) (maximum {} par corps)",
+                "ombres : {} occultant(s) pertinent(s) écarté(s) (maximum {} par corps), {} lecture(s) retardée(s) remplacée(s) par \
+                 la position géométrique",
                 self.shadow_stats.dropped_occluders,
-                crate::shadows::MAX_OCCLUDERS
+                crate::shadows::MAX_OCCLUDERS,
+                self.shadow_stats.light_time_fallbacks
             );
         }
         self.shadow_logged = degraded;

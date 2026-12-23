@@ -3,11 +3,12 @@
 //! | Test | Critère |
 //! |---|---|
 //! | `extreme_identifiers_are_refused_by_the_host_and_the_world_is_intact` | M1 : `seq`, `EventId`, `ObjectId` créé hors borne : refus, monde intact |
-//! | `a_file_at_the_identifier_limit_survives_an_impact_and_further_submissions` | M1 : fichier à la borne, impact, saisie ensuite, jamais `Fatal` |
+//! | `a_file_at_the_identifier_limit_survives_an_impact_and_further_submissions` | M1 : fichier à la borne, impact, saisie ensuite refusée (`scenario-limit-exceeded`), jamais `Fatal` |
 //! | `from_scenario_and_with_event_log_refuse_extreme_identifiers` | M1 : défense en profondeur (les deux sont publics) |
 //! | `from_scenario_refuses_an_event_type_missing_from_the_registries` | d9 : type inconnu refusé sans dépendre de `parse` |
 //! | `an_interrupted_import_announces_no_skipped_event` | m1 : aucun `EventSkipped` d'un monde jamais installé |
-//! | `a_completed_import_announces_skipped_events_after_imported` | m1 : les `EventSkipped` du rejeu suivent `Imported` |
+//! | `a_completed_import_announces_skipped_events_before_imported` | m1 : les `EventSkipped` du rejeu précèdent `Imported` |
+//! | `imported_survives_a_flood_of_skipped_events` | audit 2026-12-08 (2) : 300 événements ignorés n'évincent pas `Imported` de la file de notices |
 
 use super::*;
 
@@ -90,7 +91,8 @@ fn a_file_at_the_identifier_limit_survives_an_impact_and_further_submissions() {
     seen.extend(host.notices());
     assert!(!seen.iter().any(is_fatal), "{seen:?}");
     assert!(sim_count(&host.event_log()) >= 1, "impact attendu");
-    // Une saisie après l'impact est acceptée : les compteurs n'ont pas saturé.
+    // Les compteurs sont à 2^62 (identifiant importé à 2^62 - 1) : une saisie après l'impact est refusée proprement
+    // (`LimitExceeded`, notice `Rejected`), jamais `Fatal`, et le journal de l'utilisateur ne change pas.
     let script = load_script(&ca23_path());
     host.send(HostCommand::Submit {
         kind: kind(&script[0].kind),
@@ -99,18 +101,23 @@ fn a_file_at_the_identifier_limit_survives_an_impact_and_further_submissions() {
     })
     .unwrap();
     let begun = Instant::now();
-    while user_of(&host.event_log()).len() < 2 {
-        assert!(begun.elapsed() < TIMEOUT, "saisie refusée : {seen:?}");
+    let mut refused = None;
+    while refused.is_none() {
+        assert!(
+            begun.elapsed() < TIMEOUT,
+            "aucune réponse à la saisie : {seen:?}"
+        );
         seen.extend(host.notices());
+        refused = rejection(&seen);
         std::thread::sleep(Duration::from_millis(5));
     }
-    seen.extend(host.notices());
-    assert!(
-        !seen
-            .iter()
-            .any(|n| is_fatal(n) || matches!(n, HostNotice::Rejected { .. })),
+    assert_eq!(
+        refused.map(|r| r.0).as_deref(),
+        Some("scenario-limit-exceeded"),
         "{seen:?}"
     );
+    assert!(!seen.iter().any(is_fatal), "{seen:?}");
+    assert_eq!(user_of(&host.event_log()).len(), 1, "journal inchangé");
     host.stop().unwrap();
 }
 
@@ -173,26 +180,33 @@ fn from_scenario_refuses_an_event_type_missing_from_the_registries() {
 /// Fichier dont un événement porte sur un objet inconnu : il est ignoré (`Skipped`) à son époque, T0 + 1 j, dès la
 /// première tranche du rejeu. La date enregistrée est `present_tdb_s`.
 fn file_with_a_skipped_event(present_tdb_s: f64, name: &str) -> TempFile {
+    file_with_skipped_events(1, present_tdb_s, name)
+}
+
+/// Comme `file_with_a_skipped_event`, avec `count` événements ignorés.
+fn file_with_skipped_events(count: usize, present_tdb_s: f64, name: &str) -> TempFile {
     let mut w = Env::load().world(2);
-    w.submit(
-        kind("modify-body"),
-        t0() + DAY_S,
-        json!({
-            "object": 987_654_321_u64,
-            "state": {
-                "position_m": [2.0e11, 1.0e11, 6.0e10],
-                "velocity_m_per_s": [-5.0e3, 2.5e4, 1.0e3],
-            },
-        }),
-    )
-    .expect("saisie");
+    for _ in 0..count {
+        w.submit(
+            kind("modify-body"),
+            t0() + DAY_S,
+            json!({
+                "object": 987_654_321_u64,
+                "state": {
+                    "position_m": [2.0e11, 1.0e11, 6.0e10],
+                    "velocity_m_per_s": [-5.0e3, 2.5e4, 1.0e3],
+                },
+            }),
+        )
+        .expect("saisie");
+    }
     let mut m = meta(present_tdb_s);
     m.settings.paused = true;
     write(&w.to_scenario(&m).unwrap(), name)
 }
 
 #[test]
-fn a_completed_import_announces_skipped_events_after_imported() {
+fn a_completed_import_announces_skipped_events_before_imported() {
     let file = file_with_a_skipped_event(t0() + 3.0 * DAY_S, "m1-completed");
     let host = start();
     let seen = import_and_wait(&host, &file.0);
@@ -200,7 +214,25 @@ fn a_completed_import_announces_skipped_events_after_imported() {
     let imported = position(&is_imported).unwrap_or_else(|| panic!("{seen:?}"));
     let skipped = position(&|n| matches!(n, HostNotice::EventSkipped { .. }))
         .unwrap_or_else(|| panic!("{seen:?}"));
-    assert!(imported < skipped, "{seen:?}");
+    assert!(skipped < imported, "{seen:?}");
+    host.stop().unwrap();
+}
+
+/// Audit 2026-12-08 (2) : `Imported` ferme le flux de fichier ; 300 `EventSkipped` poussés après lui l'évinçaient de la
+/// file bornée à 256 notices. Poussés avant, ils ne l'évincent pas : `Imported` suit tous les `EventSkipped` rendus.
+#[test]
+fn imported_survives_a_flood_of_skipped_events() {
+    let file = file_with_skipped_events(300, t0() + 3.0 * DAY_S, "audit-flood");
+    let host = start();
+    let seen = import_and_wait(&host, &file.0);
+    let imported = seen
+        .iter()
+        .position(is_imported)
+        .unwrap_or_else(|| panic!("Imported évincée : {} notices", seen.len()));
+    let last_skipped = seen
+        .iter()
+        .rposition(|n| matches!(n, HostNotice::EventSkipped { .. }));
+    assert!(last_skipped.is_some_and(|i| i < imported), "{seen:?}");
     host.stop().unwrap();
 }
 

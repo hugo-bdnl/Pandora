@@ -11,7 +11,7 @@
 //!
 //! Rejeu (D64) : le monde importé est à son ancre `t0` ; l'hôte l'avance jusqu'à `present_tdb_s` (les événements
 //! `Skipped` du rejeu sont signalés, les événements appliqués et leurs rapports ne le sont pas : ils appartiennent à un
-//! passé déjà vu ; les notices `EventSkipped` sont gardées dans un tampon et poussées après `Imported`, jamais si
+//! passé déjà vu ; les notices `EventSkipped` sont gardées dans un tampon et poussées avant `Imported` (la file évince les plus anciennes), jamais si
 //! l'import échoue : un monde jamais installé n'annonce rien), puis restaure vitesse du temps et pause du fichier. Aucune variante de `HostNotice` n'est ajoutée.
 
 use std::path::Path;
@@ -39,7 +39,7 @@ use crate::world_scenario::ScenarioMeta;
 /// Sans rejeu (date enregistrée = ancre), la construction occupe tout l'intervalle.
 const BUILD_SHARE: f64 = 0.25;
 
-/// Résultat d'un import réussi : avertissements, et notices `EventSkipped` du rejeu à pousser après `Imported`.
+/// Résultat d'un import réussi : avertissements, et notices `EventSkipped` du rejeu à pousser avant `Imported`.
 struct Imported {
     warnings: Vec<ImportWarning>,
     skipped: Vec<HostNotice>,
@@ -92,8 +92,9 @@ impl Worker {
         let mut announced = false;
         match self.try_import(path, &mut announced) {
             Ok(done) => {
-                self.push(HostNotice::Imported(done.warnings));
+                // `Imported` en dernier : la file bornée évince les plus anciennes notices, jamais celle qui ferme le flux.
                 done.skipped.into_iter().for_each(|n| self.push(n));
+                self.push(HostNotice::Imported(done.warnings));
             }
             Err(e) => self.reject(&e),
         }
@@ -254,7 +255,7 @@ impl Worker {
 }
 
 /// Un événement devenu inapplicable pendant le rejeu reste au journal : il est signalé comme en production, mais
-/// seulement une fois le monde installé (`import` pousse ces notices après `Imported`).
+/// seulement une fois le monde installé (`import` pousse ces notices avant `Imported`).
 fn skipped_notices(report: &AdvanceReport) -> impl Iterator<Item = HostNotice> + '_ {
     report
         .skipped

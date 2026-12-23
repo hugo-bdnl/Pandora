@@ -11,6 +11,8 @@ pub mod cli;
 pub mod dispatch;
 pub mod driver;
 pub mod file_dialog;
+pub mod light_time;
+pub mod load_scene;
 pub mod messages;
 pub mod metrics;
 pub mod nav_input;
@@ -25,6 +27,7 @@ pub mod product_file;
 pub mod product_ui;
 pub mod shell;
 pub mod sky;
+pub mod unmapped;
 
 pub use driver::{Driver, DriverContext, DriverFrame, DriverInfo};
 pub use pandora_model::{CategoryId, ObjectId, RenderHint};
@@ -38,6 +41,8 @@ pub struct AppConfig {
     pub present_mode: PresentModeRequest,
     pub force_no_adapter: bool,
     pub validation: bool,
+    /// `--load-scene` : mode de mesure ENF-26 (300 corps massifs et 10^4 masses-tests, `load_scene.rs`). Faux : produit inchangé.
+    pub load_scene: bool,
 }
 
 /// Avec un `Driver`, `run` ne charge pas `data/`, ne crée ni `World` ni host (lot R0). Code de sortie : 0 si le run

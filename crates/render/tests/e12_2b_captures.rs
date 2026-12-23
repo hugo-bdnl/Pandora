@@ -12,7 +12,7 @@ use glam::{DQuat, DVec3};
 use pandora_render::CameraView;
 use pandora_render::frame::{BodyDraw, MaterialKey, RenderFrame};
 use pandora_render::photometry as ph;
-use support::{Harness, pos};
+use support::{Harness, pos, saturn_shape};
 
 const VOLUMETRIC_RADIUS_M: f64 = 58_232_000.0;
 
@@ -114,6 +114,7 @@ fn e12_2b_captures() {
             radius_m: VOLUMETRIC_RADIUS_M,
             orientation: DQuat::from_rotation_x(std::f64::consts::FRAC_PI_2),
             material: MaterialKey("saturn".to_owned()),
+            shape: saturn_shape(VOLUMETRIC_RADIUS_M),
         }];
         // Pôle (+Z) vers le haut de l'image ; exposition automatique (pas de compensation).
         let from = eye(distance, azimuth, elevation);
@@ -126,6 +127,7 @@ fn e12_2b_captures() {
             markers: &[],
             radius_scale: 1.0,
             t_tdb_s: 0.0,
+            light_time: None,
         };
         h.graph.settings().set_shadows_enabled(shadows);
         // Deux rendus : l'exposition automatique converge à la deuxième image.

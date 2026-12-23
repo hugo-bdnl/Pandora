@@ -6,6 +6,8 @@ pub const IO: &str = "scenario-io";
 pub const SYNTAX: &str = "scenario-syntax";
 pub const UNKNOWN_FORMAT: &str = "scenario-unknown-format";
 pub const UNSUPPORTED_VERSION: &str = "scenario-unsupported-version";
+/// Fichier d'E1.1, antérieur aux lunes (EF-46). Arguments : `version`.
+pub const PRE_MOONS: &str = "scenario-pre-moons";
 pub const INVALID: &str = "scenario-invalid";
 pub const DUPLICATE_ID: &str = "scenario-duplicate-id";
 pub const ID_COLLISION: &str = "scenario-id-collision";
@@ -30,6 +32,7 @@ pub const ALL: &[&str] = &[
     SYNTAX,
     UNKNOWN_FORMAT,
     UNSUPPORTED_VERSION,
+    PRE_MOONS,
     INVALID,
     DUPLICATE_ID,
     ID_COLLISION,

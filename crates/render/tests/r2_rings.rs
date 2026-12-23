@@ -76,6 +76,25 @@ fn measure(
     zone: usize,
     sun_below: bool,
 ) -> (f64, f64) {
+    let layers = &SATURN_RINGS.layers;
+    let lo = if zone == 0 {
+        0.0
+    } else {
+        f64::from(layers[zone - 1].u_max)
+    };
+    let u = 0.5 * (lo + f64::from(layers[zone].u_max));
+    let r = SATURN_RINGS.inner_m + u * (SATURN_RINGS.outer_m - SATURN_RINGS.inner_m);
+    measure_radius(h, b_deg, alpha_deg, r, sun_below)
+}
+
+/// Comme `measure`, au rayon `r` (m) dans le plan des anneaux.
+fn measure_radius(
+    h: &mut Harness,
+    b_deg: f64,
+    alpha_deg: f64,
+    r: f64,
+    sun_below: bool,
+) -> (f64, f64) {
     let b = b_deg.to_radians();
     let cos_phi = (alpha_deg.to_radians().cos() - b.sin() * b.sin()) / (b.cos() * b.cos());
     let phi = cos_phi.acos();
@@ -85,14 +104,6 @@ fn measure(
     let distance = 4.0e9;
     let sun_distance = 9.5 * ph::AU_M;
     let eye = cam_dir * distance;
-    let layers = &SATURN_RINGS.layers;
-    let lo = if zone == 0 {
-        0.0
-    } else {
-        f64::from(layers[zone - 1].u_max)
-    };
-    let u = 0.5 * (lo + f64::from(layers[zone].u_max));
-    let r = SATURN_RINGS.inner_m + u * (SATURN_RINGS.outer_m - SATURN_RINGS.inner_m);
     let side = DVec3::new(-phi.sin(), 0.0, phi.cos());
     let target = side * r;
     let cam = CameraView::looking_along(pos(eye), -cam_dir, DVec3::Y, 0.1);
@@ -102,6 +113,7 @@ fn measure(
         radius_m: SATURN_R_M,
         orientation: DQuat::IDENTITY,
         material: MaterialKey("saturn".to_owned()),
+        shape: None,
     };
     let bodies = [body];
     let frame = RenderFrame {
@@ -112,6 +124,7 @@ fn measure(
         markers: &[],
         radius_scale: 1.0,
         t_tdb_s: 0.0,
+        light_time: None,
     };
     let image = h.render(&frame);
     let p =
@@ -187,6 +200,21 @@ fn the_rendered_ring_if_matches_the_single_scattering_formula_on_both_faces() {
     eprintln!("écart maximal rendu / formule : {:.2} %", worst * 100.0);
 }
 
+/// Bord extérieur de l'anneau A (NSSDC, *Saturnian Rings Fact Sheet*,
+/// https://nssdc.gsfc.nasa.gov/planetary/factsheet/satringfact.html) : 136 780 km. La bande de texture garde au-delà un
+/// alpha faible à couleur bleue résiduelle, que la normalisation de l'anneau A amplifiait en un liseré bleu.
+#[test]
+fn nothing_is_drawn_beyond_the_outer_edge_of_ring_a() {
+    let (mut h, _) = harness();
+    let (inside, _) = measure_radius(&mut h, 26.1, 6.0, 135_500.0e3, false);
+    assert!(inside > 0.01, "anneau A absent à 135 500 km : {inside}");
+    for r_km in [137_200.0, 138_500.0, 140_500.0] {
+        let (got, _) = measure_radius(&mut h, 26.1, 6.0, r_km * 1.0e3, false);
+        eprintln!("I/F à {r_km} km : {got:.3e} (à 135 500 km : {inside:.3e})");
+        assert!(got < 1.0e-6, "anneau dessiné à {r_km} km : I/F {got:.3e}");
+    }
+}
+
 /// I/F moyen (moyenne simple sur les pixels) des régions C, B, A de la Table 5 avec la BANDE LIVRÉE (KTX2 du produit,
 /// chargée par le graphe depuis `assets/`), Soleil et caméra à l'élévation `b_deg`, α = 6°. Une image par région, la caméra
 /// (lointaine, champ étroit de 16 Mm de large) visant le milieu de la région sur le côté de l'anneau : environ 1,4 texel de
@@ -208,6 +236,7 @@ fn region_mean(h: &mut Harness, b_deg: f64, (lo, hi): (f64, f64)) -> f64 {
         radius_m: SATURN_R_M,
         orientation: DQuat::IDENTITY,
         material: MaterialKey("saturn".to_owned()),
+        shape: None,
     }];
     let frame = RenderFrame {
         camera: cam,
@@ -217,6 +246,7 @@ fn region_mean(h: &mut Harness, b_deg: f64, (lo, hi): (f64, f64)) -> f64 {
         markers: &[],
         radius_scale: 1.0,
         t_tdb_s: 0.0,
+        light_time: None,
     };
     let image = h.render(&frame);
     let [w, hgt] = h.size;

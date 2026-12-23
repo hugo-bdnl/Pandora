@@ -31,7 +31,7 @@ fn ca53_every_panel_value_has_a_badge_in_both_languages() {
     let scene = Scene::reference();
     for lang in [Lang::En, Lang::Fr] {
         let c = catalog(lang);
-        assert_eq!(scene.ids().len(), 14);
+        assert_eq!(scene.ids().len(), 26);
         for id in scene.ids() {
             let rows = rows_of(&scene, id, &c);
             assert_eq!(rows.len(), 5, "{id:?} {lang:?}");

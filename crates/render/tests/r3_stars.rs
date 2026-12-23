@@ -40,6 +40,7 @@ fn frame(cam: CameraView, t_tdb_s: f64) -> RenderFrame<'static> {
         markers: &[],
         radius_scale: 1.0,
         t_tdb_s,
+        light_time: None,
     }
 }
 

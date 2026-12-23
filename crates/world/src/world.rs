@@ -18,7 +18,7 @@ use pandora_data::testmasses::TestMassIndex;
 use pandora_data::{FIRST_RUNTIME_OBJECT_ID, InitialConditions};
 use pandora_events::{EventKey, EventLog, Registries, Report};
 use pandora_model::{
-    CategoryId, CategoryRegistry, DynamicsRole, EventId, Fidelity, FileDigest, ModelError,
+    CategoryId, CategoryRegistry, DynamicsRole, EventId, Fidelity, FileDigest, ModelError, Object,
     ObjectId, ObjectStore, Region, RegionId, SelectedState, StateVector, keys,
 };
 use sha2::{Digest, Sha256};
@@ -26,6 +26,7 @@ use sha2::{Digest, Sha256};
 use crate::error::WorldError;
 use crate::event_status::{EventStatus, SkipReason};
 use crate::frame_state::FrameState;
+use crate::orientation::OrientationTable;
 use crate::publish_view::{LiveRead, PublishView, ReadPlan, Reading, ViewParts};
 use crate::region::nbody::default_step_params;
 use crate::region::{NBodyRegion, RegionPropagator, invalid};
@@ -90,6 +91,9 @@ pub struct RegionBuild {
     /// Sous-systèmes planétocentriques (lot 1d d'E1.2, ADR-0029) : les barycentres remplacent les planètes à lunes dans
     /// `bodies`. `None` : région d'un seul bloc (scène d'E1.1, régions de test, chemin de référence).
     pub systems: Option<Arc<crate::solar_systems::SystemsBuild>>,
+    /// Planètes aplaties SANS système vivant (Terre, Mars, Mercure ; lot 1h) : leur ellipsoïde de collision, tenu par la région
+    /// que des sous-systèmes existent ou non. Vide : aucune forme (scène d'E1.1, régions de test).
+    pub flat_planets: Arc<Vec<crate::solar_systems::FlatPlanet>>,
 }
 
 pub(crate) struct Engine {
@@ -123,6 +127,8 @@ pub struct World {
     pub(crate) oblate: Arc<Vec<pandora_data::OblateBody>>,
     /// Constantes des sous-systèmes planétocentriques (lot 1d d'E1.2) ; `None` : un seul bloc (scène d'E1.1, tests).
     pub(crate) systems: Option<Arc<crate::solar_systems::SystemsContext>>,
+    /// Planètes aplaties sans système (lot 1h) : transmises aux régions reconstruites (niveau, saut, chargement).
+    pub(crate) flat_planets: Arc<Vec<crate::solar_systems::FlatPlanet>>,
     /// Nœud de la grille Horizons auquel `state_provenance` décrit l'état (ADR-0020) : `init.grid_epoch_tdb_s`, posé à
     /// la construction (`t0_tdb_s` pour un monde assemblé par `from_parts`). Distinct de `anchor_tdb_s()` (T0, borne du
     /// retour arrière). Constant : un retour arrière ne le change pas, un `Jump` reconstruit le monde.
@@ -154,6 +160,10 @@ pub struct World {
     /// Plan de lecture du magasin et de l'index (ADR-0028) : calculé à la demande, effacé par `invalidate_read_plan`.
     /// Hors des snapshots et du hachage.
     pub(crate) read_plan: Mutex<Option<Arc<ReadPlan>>>,
+    /// Éléments de rotation de chaque corps du jeu de données (lot 3g d'E1.2, D136) : lus par le plan de lecture pour publier
+    /// l'orientation à l'instant de l'image. Constantes sourcées, hors des snapshots, du hachage et des événements ; vide pour
+    /// un monde assemblé sans jeu de données (tous les corps en identité).
+    pub(crate) orientations: Arc<OrientationTable>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -217,7 +227,36 @@ impl World {
         t0_tdb_s: f64,
         progress: &mut dyn FnMut(f64),
     ) -> Result<Self, WorldError> {
-        Self::new_solar_inner(categories, build, t0_tdb_s, progress, true)
+        Self::new_solar_inner(categories, build, t0_tdb_s, progress, true, Vec::new())
+    }
+
+    /// Comme [`Self::new_solar_single_block`] (UN SEUL bloc, sans sous-système) avec des objets de plus dans la région, ajoutés AUX
+    /// conditions initiales de `build` : mode de mesure « scène de charge » du produit (lot 4c d'E1.2, ENF-26), jamais le démarrage
+    /// normal. Un seul bloc parce que le schéma planétocentrique P-B des masses-tests refuse plus de 64 corps massifs
+    /// (`crates/sim/src/testmass/pb.rs`, `validate`) : 300 corps massifs et des sous-systèmes ne coexistent pas. `extras` suit l'ordre
+    /// exigé par la région :
+    /// les corps massifs d'abord, puis les masses-tests ; leurs identifiants ne doivent entrer en collision ni avec les corps de
+    /// `data/` ni avec ceux de `build.test_masses`. Un `jump_to` ultérieur reconstruit le monde SANS eux.
+    ///
+    /// # Errors
+    /// Voir [`Self::new_solar`] ; un objet de `extras` invalide ou en double est refusé comme à la construction.
+    pub fn new_solar_with_extras(
+        reg: Arc<Registries>,
+        build: &SolarBuild<'_>,
+        t0_tdb_s: f64,
+        progress: &mut dyn FnMut(f64),
+        extras: Vec<(Object, StateVector)>,
+    ) -> Result<Self, WorldError> {
+        let mut world = Self::new_solar_inner(
+            reg.categories.clone(),
+            build,
+            t0_tdb_s,
+            progress,
+            false,
+            extras,
+        )?;
+        world.registries = Some(reg);
+        Ok(world)
     }
 
     /// Comme [`Self::new_solar`] mais en UN SEUL bloc de 26 corps (sans sous-système) : le chemin d'avant le lot 1d d'E1.2,
@@ -232,8 +271,14 @@ impl World {
         t0_tdb_s: f64,
         progress: &mut dyn FnMut(f64),
     ) -> Result<Self, WorldError> {
-        let mut world =
-            Self::new_solar_inner(reg.categories.clone(), build, t0_tdb_s, progress, false)?;
+        let mut world = Self::new_solar_inner(
+            reg.categories.clone(),
+            build,
+            t0_tdb_s,
+            progress,
+            false,
+            Vec::new(),
+        )?;
         world.registries = Some(reg);
         Ok(world)
     }
@@ -248,7 +293,7 @@ impl World {
         t0_tdb_s: f64,
         progress: &mut dyn FnMut(f64),
     ) -> Result<Self, WorldError> {
-        Self::new_solar_inner(categories, build, t0_tdb_s, progress, false)
+        Self::new_solar_inner(categories, build, t0_tdb_s, progress, false, Vec::new())
     }
 
     fn new_solar_inner(
@@ -257,9 +302,10 @@ impl World {
         t0_tdb_s: f64,
         progress: &mut dyn FnMut(f64),
         subsystems: bool,
+        extras: Vec<(Object, StateVector)>,
     ) -> Result<Self, WorldError> {
         let shards = build.cfg.threads;
-        let init = solar_initial_conditions(
+        let mut init = solar_initial_conditions(
             build.root,
             build.ds,
             build.test_masses.as_deref(),
@@ -267,6 +313,7 @@ impl World {
             shards,
             progress,
         )?;
+        init.objects.extend(extras);
         // Sous-systèmes (lot 1d, ADR-0029) : les planètes à lunes membres sont portées par leur barycentre. Absents du jeu de
         // données (scène d'E1.1) : un seul bloc, comme avant.
         let systems_ctx = if subsystems {
@@ -274,6 +321,14 @@ impl World {
         } else {
             None
         };
+        // Formes des planètes aplaties sans système : celles du contexte COMPLET des données, que `subsystems` soit demandé ou non
+        // (un monde à un seul bloc garde la Terre, Mars et Mercure aplaties ; Jupiter à Neptune y restent sphériques, comme dans
+        // le monde rechargé de son fichier, qui lit le même contexte).
+        let flat_planets = crate::solar_systems::flat_planets_for(
+            build.ds,
+            crate::solar_systems::systems_context(build.ds)?.as_deref(),
+        )?;
+        let region_flat = Arc::clone(&flat_planets);
         let systems_build = systems_ctx
             .as_ref()
             .map(|ctx| crate::solar_systems::systems_build(ctx, &init).map(Arc::new))
@@ -286,10 +341,13 @@ impl World {
             move |region| {
                 let mut with_systems = region.clone();
                 with_systems.systems.clone_from(&systems_build);
+                with_systems.flat_planets = region_flat;
                 solar_nbody_region(&with_systems, shards)
             },
         )?;
         world.systems = systems_ctx;
+        world.flat_planets = flat_planets;
+        world.set_orientations(Arc::new(OrientationTable::from_dataset(build.ds)?));
         world.test_mass_index = build.test_masses.clone();
         progress(1.0);
         Ok(world)
@@ -380,6 +438,7 @@ impl World {
             .map_err(model_error)?;
         let zonal = crate::zonal::zonal_field_for(&bodies, &init.oblate)?;
         let region_build = RegionBuild {
+            flat_planets: Default::default(),
             t0_tdb_s: t0,
             grid_epoch_tdb_s: init.grid_epoch_tdb_s,
             primary,
@@ -565,6 +624,7 @@ impl World {
             test_mass_index: None,
             oblate: Arc::new(Vec::new()),
             systems: None,
+            flat_planets: Arc::default(),
             grid_epoch_tdb_s: t0_tdb_s,
             data_digests: Vec::new(),
             log: EventLog::empty(),
@@ -577,6 +637,7 @@ impl World {
             next_simulation_seq: 0,
             origin,
             read_plan: Mutex::new(None),
+            orientations: Arc::default(),
         };
         // Les masses-tests déjà au magasin (rayon, masse d'impact) : le propagateur détecte leurs contacts (C4).
         if sync_props {
@@ -599,6 +660,7 @@ impl World {
     /// d'E1.2) : requises pour journaliser une dissolution et pour restaurer les snapshots qui en portent.
     #[must_use]
     pub fn with_systems_context(mut self, ctx: Arc<crate::solar_systems::SystemsContext>) -> Self {
+        self.flat_planets = Arc::clone(&ctx.flat_planets);
         self.systems = Some(ctx);
         self
     }
@@ -708,10 +770,17 @@ impl World {
         plan
     }
 
+    /// Pose les éléments de rotation du jeu de données (construction et chargement) ; le plan de lecture les porte.
+    pub(crate) fn set_orientations(&mut self, orientations: Arc<OrientationTable>) {
+        self.orientations = orientations;
+        self.invalidate_read_plan();
+    }
+
     fn build_read_plan(&self) -> ReadPlan {
         ReadPlan::build(
             &self.store,
             &self.categories,
+            &self.orientations,
             &self.index,
             self.engines.iter().map(|e| e.locals.len()).collect(),
             |id| self.creations.contains_key(&id),

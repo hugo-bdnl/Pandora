@@ -98,6 +98,25 @@ fn the_global_gm_of_the_barycentre_must_be_the_system_gm() {
     );
 }
 
+/// Lot 4b (`lunes-et-aplatissement.md` § 4.2) : le global porte `mu_S + δ_B` (GM système de DE440), `δ_B` de l'un ou l'autre signe.
+#[test]
+fn the_global_gm_of_the_barycentre_is_the_system_gm_plus_the_residual() {
+    let spec = synthetic_spec(T0);
+    let mu_s = spec.system_gm_m3_per_s2();
+    let sys = SubsystemIntegrator::new(&spec.into_init().unwrap(), false).unwrap();
+    let set = SubsystemSet::new(vec![sys], 1).unwrap();
+    for delta in [1.0e12, -4.0e12] {
+        let gm = [1.0e20, mu_s + delta];
+        assert!(set.check_global_gm_with_residual(&gm, &[delta]).is_ok());
+        assert!(set.check_global_gm(&gm).is_err(), "sans résidu : refusé");
+        assert!(
+            set.check_global_gm_with_residual(&gm, &[0.5 * delta])
+                .is_err(),
+            "un autre résidu"
+        );
+    }
+}
+
 #[test]
 fn absolute_states_are_the_global_barycentre_plus_rho() {
     let spec = synthetic_spec(T0);

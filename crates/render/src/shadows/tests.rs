@@ -26,6 +26,7 @@ pub(super) fn body(key: u64, center: DVec3, radius: f64, material: &str) -> Body
         radius_m: radius,
         orientation: DQuat::IDENTITY,
         material: MaterialKey(material.to_owned()),
+        shape: None,
     }
 }
 
@@ -38,6 +39,7 @@ fn frame<'a>(bodies: &'a [BodyDraw], scale: f64) -> RenderFrame<'a> {
         markers: &[],
         radius_scale: scale,
         t_tdb_s: 0.0,
+        light_time: None,
     }
 }
 

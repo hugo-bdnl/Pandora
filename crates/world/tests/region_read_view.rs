@@ -70,6 +70,7 @@ fn nbody(test_masses: usize) -> NBodyRegion<Ias15> {
         ));
     }
     let build = RegionBuild {
+        flat_planets: Default::default(),
         zonal: None,
         systems: None,
         t0_tdb_s: 0.0,

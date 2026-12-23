@@ -474,15 +474,26 @@ impl HostHandle {
     /// produit, plus disponible, ou si le monde est occupé (retour arrière) : l'image est alors la dernière publiée ou
     /// celle de l'instant produit le plus récent.
     pub fn latest_into(&self, t_present_tdb_s: f64, out: &mut FrameState) -> bool {
+        self.latest_into_with_view(t_present_tdb_s, out).0
+    }
+
+    /// Comme [`Self::latest_into`], et rend aussi la vue de publication sur laquelle l'image a été échantillonnée (`None` : image
+    /// tirée du monde ou du cache).
+    pub(crate) fn latest_into_with_view(
+        &self,
+        t_present_tdb_s: f64,
+        out: &mut FrameState,
+    ) -> (bool, Option<Arc<PublishView>>) {
         self.shared
             .present_bits
             .store(t_present_tdb_s.to_bits(), Ordering::Release);
         if let Some(view) = self.view() {
             // D94 : ni verrou du monde, ni attente, ni image de secours.
-            return sample(&self.shared, view.as_ref(), t_present_tdb_s, out);
+            let exact = sample(&self.shared, view.as_ref(), t_present_tdb_s, out);
+            return (exact, Some(view));
         }
         if let Some(world) = try_lock(&self.shared.world) {
-            return sample(&self.shared, &*world, t_present_tdb_s, out);
+            return (sample(&self.shared, &*world, t_present_tdb_s, out), None);
         }
         // Le fil de simulation tient le verrou entre deux tranches (à 5 ans/s il produit sans relâche) : on le prévient
         // et on lui laisse au plus PRESENTER_PATIENCE pour finir sa tranche, sans jamais attendre davantage.
@@ -497,10 +508,10 @@ impl HostHandle {
             .presenter_waiting
             .store(false, Ordering::Release);
         if let Some(world) = locked {
-            return sample(&self.shared, &*world, t_present_tdb_s, out);
+            return (sample(&self.shared, &*world, t_present_tdb_s, out), None);
         }
         out.clone_from(&lock(&self.shared.cache).frame);
-        false
+        (false, None)
     }
 
     /// Dernière vue de publication (clone d'`Arc` sous un verrou bref) ; `None` : monde sans vue.
@@ -793,6 +804,17 @@ impl Worker {
         let target_tdb_s = (wanted_tdb_s + lead_tdb_s).min(RANGE_MAX_TDB_S);
         let shared = Arc::clone(&self.shared);
         let mut world = lock(&shared.world);
+        // CA-138 : horloge en marche, instant voulu à la borne ET monde arrivé à la borne : l'horloge est reposée sur la borne
+        // et mise en pause, sur CE fil (aucune commande, donc jamais d'empilement avec un retour arrière ou un chargement).
+        // Un monde en retard ou figé (`halted`, sortie plus haut) n'y arrive pas : la pause ne se déclenche jamais trop tôt.
+        if !self.clock.is_paused() && reached_range_end(wanted_tdb_s, world.time_tdb_s()) {
+            let wall_s = self.wall_s();
+            self.set_clock(
+                self.clock
+                    .paused(wall_s, true)
+                    .jumped_to(wall_s, RANGE_MAX_TDB_S),
+            );
+        }
         if world.time_tdb_s() >= target_tdb_s {
             return false;
         }
@@ -1024,9 +1046,21 @@ impl Worker {
     }
 }
 
+/// CA-138 : l'instant voulu ET le monde sont à la borne de la plage ; un monde en retard (voulu 2076, monde 2060) n'y est pas.
+fn reached_range_end(wanted_tdb_s: f64, world_tdb_s: f64) -> bool {
+    wanted_tdb_s >= RANGE_MAX_TDB_S && world_tdb_s >= RANGE_MAX_TDB_S
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ca138_a_late_world_has_not_reached_the_end_of_the_range() {
+        assert!(reached_range_end(RANGE_MAX_TDB_S, RANGE_MAX_TDB_S));
+        assert!(!reached_range_end(RANGE_MAX_TDB_S, RANGE_MAX_TDB_S - 5.0e8));
+        assert!(!reached_range_end(RANGE_MAX_TDB_S - 1.0, RANGE_MAX_TDB_S));
+    }
 
     #[test]
     fn the_slice_is_the_test_mass_block_and_the_lead_is_the_runner_lead() {

@@ -16,7 +16,6 @@ ui-row-category = Catégorie
 ui-row-region = Région
 ui-row-fidelity = Fidélité
 ui-row-mass = Masse
-ui-row-mass-system = Masse du système (lunes comprises)
 ui-row-radius = Rayon
 ui-row-speed = Vitesse héliocentrique
 ui-row-distance-sun = Distance au Soleil
@@ -45,7 +44,10 @@ ui-detail-modified-original = Valeur d'origine : { $value } ({ $origin }).
 ui-detail-estimated = Estimé avec { $model }.
 ui-detail-speculative = Hors domaine de validité de { $model } : { $reason }.
 ui-detail-mass-from-gm = Convertie depuis GM avec G = { $g } m³ kg^-1 s^-2.
-ui-detail-system-gm = GM du système entier : la masse inclut les lunes.
+ui-detail-mass-original-effective = La valeur d'origine comprend les lunes { $moons }, non simulées à part ; planète seule : { $mass }.
+ui-detail-mass-effective = La dynamique emploie la masse effective { $mass } : la planète plus les lunes { $moons }, repliées en elle et non simulées à part.
+ui-detail-input-value = { $name } : { $value }
+ui-input-planet-alone = planète seule
 provenance-reason-star-mass-out-of-range = la masse est hors de 0,179 à 31 masses solaires : la relation est extrapolée
 
 # Fidélités, catégories et modèles
@@ -61,6 +63,7 @@ category-test-mass = Masse-test
 ui-model-kepler-conic = Conique képlérienne (analytique)
 ui-model-frozen-state = État figé
 ui-model-ias15-nbody = Intégration N-corps IAS15
+ui-model-planet-effective-gm = Masse effective de la planète (planète et lunes repliées)
 ui-model-radius-constant-density = Rayon à densité constante
 ui-model-stellar-eker-2018 = Relation masse-rayon stellaire (Eker et al. 2018)
 
@@ -87,6 +90,8 @@ ui-time-rewind-hint = Revenir dans l'historique enregistré ; vos événements s
 ui-time-shown = { $date } UTC
 ui-time-clamped = Simulation en retard
 ui-time-clamped-hint = L'instant affiché est borné : la simulation ne suit pas la vitesse demandée.
+ui-time-range-end = Fin de la plage des éphémérides
+ui-time-range-end-hint = La simulation est en pause à la dernière date disponible. Revenez en arrière ou allez à une date antérieure pour reprendre.
 ui-time-confirm-jump = Confirmer le saut
 ui-time-confirm-jump-hint = Le saut repart des éphémérides et efface vos modifications.
 ui-warp-s = { $value } s/s
@@ -122,6 +127,12 @@ ui-view-exposure = Exposition
 ui-search-label = Rechercher
 ui-search-hint = Nom d'un corps…
 ui-search-no-result = Aucun corps correspondant.
+ui-marker-group = { $name } +{ $count }
+ui-marker-group-hint = { $count } corps proches à l'écran : cliquer pour les lister
+ui-row-map = Carte
+ui-map-mapped = { $percent } % cartographié
+ui-detail-map-coverage = Source : { $source }. Part de la surface couverte par la carte, pondérée par l'aire, lue dans le masque de couverture de la texture ; le reste est dessiné en teinte neutre (non cartographié).
+ui-unmapped-label = non cartographié
 
 # Crédits (EF-34)
 ui-credits-button = Crédits
@@ -341,3 +352,16 @@ ui-what-counters = compteurs
 ui-what-length = longueur de section
 ui-what-digest = somme de contrôle de section
 ui-what-codec = format de section
+
+# Lunes : notifications regroupées et journal de la dissolution d'un système (lot 3b d'E1.2, EF-45)
+ui-notice-moon-unbound = Lune non liée : { $moon } n'est plus retenue par { $planet } (nombre : { $count }, dernière le { $date } UTC)
+ui-notice-moon-collision = Collision d'une lune : { $moon } (nombre : { $count }, dernière le { $date } UTC)
+ui-event-kind-dissolve-subsystem = Système de lunes replié
+ui-event-kind-moon-unbound = Lune libérée
+ui-journal-dissolve = { $planet } : { $motif }
+ui-journal-dissolve-moon = { $planet }, { $moon } : { $motif }
+ui-dissolve-motif-unbound = lune non liée
+ui-dissolve-motif-hill-exit = lune au-delà de la moitié du rayon de Hill (changement de schéma)
+ui-dissolve-motif-intrusion = corps massif dans la sphère de Hill (changement de schéma)
+ui-dissolve-motif-planet-removed = planète retirée
+ui-dissolve-motif-last-moon-removed = dernière lune retirée

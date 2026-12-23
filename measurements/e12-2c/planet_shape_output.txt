@@ -1,0 +1,13 @@
+        PASS [   0.656s] (1/6) pandora-render::e12_2c_planet_shape a_body_without_shape_is_drawn_as_a_sphere_of_its_radius
+jupiter (x2) : pôle vertical équatorial 604 px (attendu 604.46), polaire 565 px (attendu 565.24) ; pôle horizontal équatorial 604 px, polaire 565 px ; sphère de même volume : 590.97 px
+        PASS [   0.609s] (2/6) pandora-render::e12_2c_planet_shape ca112_tol_78_c_jupiter_after_a_radius_edit_follows_the_collision_scaling
+jupiter (x1) : pôle vertical équatorial 604 px (attendu 604.46), polaire 565 px (attendu 565.24) ; pôle horizontal équatorial 604 px, polaire 565 px ; sphère de même volume : 29.42 px
+        PASS [   0.617s] (3/6) pandora-render::e12_2c_planet_shape ca112_tol_78_c_jupiter_in_the_enlarged_display_mode_keeps_its_flattening
+jupiter (x1) : pôle vertical équatorial 604 px (attendu 604.46), polaire 565 px (attendu 565.24) ; pôle horizontal équatorial 604 px, polaire 565 px ; sphère de même volume : 590.97 px
+        PASS [   0.583s] (4/6) pandora-render::e12_2c_planet_shape ca112_tol_78_c_jupiter_polar_and_equatorial_radii_match_the_reference_within_one_pixel
+uranus (x1) : pôle vertical équatorial 604 px (attendu 604.46), polaire 591 px (attendu 590.60) ; pôle horizontal équatorial 604 px, polaire 591 px ; sphère de même volume : 599.76 px
+neptune (x1) : pôle vertical équatorial 604 px (attendu 604.46), polaire 594 px (attendu 594.13) ; pôle horizontal équatorial 604 px, polaire 594 px ; sphère de même volume : 600.96 px
+mars (x1) : pôle vertical équatorial 604 px (attendu 604.46), polaire 601 px (attendu 600.90) ; pôle horizontal équatorial 604 px, polaire 601 px ; sphère de même volume : 603.25 px
+earth_shape_test (x1) : pôle vertical équatorial 604 px (attendu 604.46), polaire 602 px (attendu 602.43) ; pôle horizontal équatorial 604 px, polaire 602 px ; sphère de même volume : 603.77 px
+        PASS [   1.497s] (5/6) pandora-render::e12_2c_planet_shape ca112_tol_78_c_the_other_flattened_planets_match_the_reference_within_one_pixel
+        PASS [   0.111s] (6/6) pandora-render::e12_2c_planet_shape the_test_constants_are_the_data_of_the_simulation

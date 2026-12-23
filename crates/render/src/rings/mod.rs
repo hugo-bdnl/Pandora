@@ -16,6 +16,11 @@
 //! (corrélation 0,99994, échelle/décalage optimaux 1,000 / 0,000) : la correspondance est inchangée. Contrôle indépendant
 //! sur 6 repères (début C, fin B, début A, Encke, Keeler, fin A) : 71 137 à 141 149 km, résidus <= 1 795 km, soit 1,5 à 2 %
 //! d'écart (la division de Cassini de la texture est plus large que la réalité) ; constante conservée.
+//!
+//! Au-delà du bord extérieur de l'anneau A (136 780 km, même table), la bande garde un alpha faible (7 à 36 / 255) à couleur
+//! bleue résiduelle, que la normalisation de l'anneau A amplifiait en un liseré bleu : la matière s'arrête à
+//! `RingSpec::edge_m` (anneaux visibles et ombre sur le globe), la correspondance u -> rayon restant celle ci-dessus. L'anneau F
+//! (au-delà de ce bord) n'est donc pas dessiné.
 
 pub mod shadow;
 
@@ -65,7 +70,10 @@ pub const RING_LAYERS: usize = 4;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RingSpec {
     pub inner_m: f64,
+    /// Rayon correspondant à u = 1 de la bande : fixe la correspondance u -> rayon.
     pub outer_m: f64,
+    /// Bord extérieur de la matière (`<= outer_m`) : profondeur optique nulle au-delà, quel que soit le contenu de la bande.
+    pub edge_m: f64,
     pub layers: [RingLayer; RING_LAYERS],
 }
 
@@ -82,6 +90,7 @@ impl RingSpec {
         Self {
             inner_m,
             outer_m,
+            edge_m: outer_m,
             layers: [layer; RING_LAYERS],
         }
     }
@@ -108,6 +117,7 @@ impl RingSpec {
 pub const SATURN_RINGS: RingSpec = RingSpec {
     inner_m: 72_633.0e3,
     outer_m: 140_886.0e3,
+    edge_m: 136_780.0e3,
     layers: [
         RingLayer {
             u_max: 0.2830,
@@ -172,7 +182,8 @@ struct RingInstance {
     axis_inner: [f32; 4],
     light: [f32; 4],
     rect: [f32; 4],
-    /// Par zone : (ϖP / luminance moyenne de la bande, τ / alpha moyen de la bande, borne u, 0).
+    /// Par zone : (ϖP / luminance moyenne de la bande, τ / alpha moyen de la bande, borne u, 0) ; `layers[3].w` : rayon du
+    /// bord extérieur de la matière (m, à l'échelle affichée).
     layers: [[f32; 4]; RING_LAYERS],
     /// Ombre de la planète sur les anneaux (lot 2b) : xyz = direction unitaire vers le Soleil (repère vue), w = distance (m).
     sun: [f32; 4],
@@ -419,15 +430,14 @@ fn ring_instance(
     let axis_world = body.orientation * DVec3::Y;
     let axis = (to_view * axis_world).as_vec3();
     let light = (to_view * light_world).as_vec3();
-    // Ombre de la planète sur les anneaux : active à l'échelle réelle seulement (D116). Planète sans forme dans la table : sphère de
+    // Ombre de la planète sur les anneaux : active à l'échelle réelle seulement (D116). Planète sans forme (`BodyDraw::shape`) : sphère de
     // rayon `radius_m` (c / a = 1) ; l'ombre n'est jamais coupée pour ce motif.
     let shadow_on = shadows && f.radius_scale <= 1.0 && to_sun.length_squared() > 0.0;
     let sun_distance_m = to_sun.length();
     let sun_view = (to_view * (to_sun / sun_distance_m.max(f64::MIN_POSITIVE))).as_vec3();
-    let (equatorial_m, polar_ratio) = crate::shape::spheroid_for(&body.material.0)
-        .map_or((body.radius_m, 1.0), |s| {
-            (s.equatorial_for_radius_m(body.radius_m), s.polar_ratio())
-        });
+    let (equatorial_m, polar_ratio) = body
+        .shape
+        .map_or((body.radius_m, 1.0), |s| (s.equatorial_m, s.polar_ratio));
     let (sun, shape) = if shadow_on {
         (
             [sun_view.x, sun_view.y, sun_view.z, sun_distance_m as f32],
@@ -441,6 +451,15 @@ fn ring_instance(
     } else {
         ([0.0; 4], [1.0, 1.0, 0.0, 0.0])
     };
+    let mut layers = spec.layers.map(|l| {
+        [
+            l.varpi_p / l.mean_luma.max(1.0e-6),
+            l.tau / l.mean_alpha.max(1.0e-6),
+            l.u_max,
+            0.0,
+        ]
+    });
+    layers[RING_LAYERS - 1][3] = (spec.edge_m * scale) as f32;
     let instance = RingInstance {
         center_outer: [
             center.x as f32,
@@ -451,14 +470,7 @@ fn ring_instance(
         axis_inner: [axis.x, axis.y, axis.z, inner as f32],
         light: [light.x, light.y, light.z, illumination],
         rect: scissor.ndc(size_px),
-        layers: spec.layers.map(|l| {
-            [
-                l.varpi_p / l.mean_luma.max(1.0e-6),
-                l.tau / l.mean_alpha.max(1.0e-6),
-                l.u_max,
-                0.0,
-            ]
-        }),
+        layers,
         sun,
         shape,
     };
