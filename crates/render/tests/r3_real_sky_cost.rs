@@ -84,7 +84,7 @@ fn r3_real_sky_pass_cost() {
             let cam = CameraView::looking_along(UniversePos::ORIGIN, sway * forward, up, FOV);
             let frame = RenderFrame {
                 camera: cam,
-                sun: UniversePos::ORIGIN,
+                lights: &[pandora_render::LightSource::sun(UniversePos::ORIGIN)],
                 bodies: &[],
                 points: &[],
                 markers: &[],

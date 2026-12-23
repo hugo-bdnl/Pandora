@@ -185,6 +185,10 @@ pub const POINT_SOURCE_INVISIBLE_DISPLAY: f64 = 0.5 / 255.0 / 12.92;
 /// Luminance moyenne mesurée maximale (cd/m²) : `2^16`, `EV100 = 19` ; au-delà l'image est sous-exposée.
 pub const METER_CEILING_CD_M2: f64 = 65_536.0;
 
+/// Plafond relevé (ADR-0031 point 8), appliqué seulement quand l'image contient une surface éclairée au-delà de 2^18 cd/m² :
+/// une planète à 0,05 au d'une étoile de 1 M☉ vaut ~4e6 cd/m², et ~1e9 à 0,05 au d'une étoile de 5 M☉.
+pub const METER_CEILING_BRIGHT_CD_M2: f64 = 1_073_741_824.0;
+
 /// Valeur d'exposition `EV100` (ISO 100) d'une luminance moyenne `l_avg` (cd/m²) : `log2(l_avg · S / K)`, `S = 100`,
 /// `K = 12,5` (ISO 2720 ; Lagarde & de Rousiers 2014, « Moving Frostbite to PBR », SIGGRAPH).
 pub fn ev100_of_luminance(l_avg_cd_m2: f64) -> f64 {

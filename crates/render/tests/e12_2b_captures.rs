@@ -115,13 +115,15 @@ fn e12_2b_captures() {
             orientation: DQuat::from_rotation_x(std::f64::consts::FRAC_PI_2),
             material: MaterialKey("saturn".to_owned()),
             shape: saturn_shape(VOLUMETRIC_RADIUS_M),
+            emission: None,
+            tint: None,
         }];
         // Pôle (+Z) vers le haut de l'image ; exposition automatique (pas de compensation).
         let from = eye(distance, azimuth, elevation);
         let cam = CameraView::looking_along(pos(from), -from, DVec3::Z, fov_deg.to_radians());
         let frame = RenderFrame {
             camera: cam,
-            sun,
+            lights: &[pandora_render::LightSource::sun(sun)],
             bodies: &bodies,
             points: &[],
             markers: &[],

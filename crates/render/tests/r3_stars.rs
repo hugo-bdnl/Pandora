@@ -34,7 +34,7 @@ fn star(direction: DVec3, distance_pc: f64, v_mag: f64, temperature_k: f32) -> S
 fn frame(cam: CameraView, t_tdb_s: f64) -> RenderFrame<'static> {
     RenderFrame {
         camera: cam,
-        sun: UniversePos::ORIGIN,
+        lights: vec![pandora_render::LightSource::sun(UniversePos::ORIGIN)].leak(),
         bodies: &[],
         points: &[],
         markers: &[],

@@ -145,3 +145,14 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let l = in.flux_per_sr * w;
     return vec4<f32>(l * in.colour, 0.0);
 }
+
+// Étoile créée réduite à un point (lot 2 d'E2.1) : même lumière, et la marque d'émetteur (alpha 2) sur tout le
+// quadrilatère, dimensionné par la portée visible de l'aile. L'exposition écarte ces pixels et le tonemapping garde leur
+// teinte.
+@fragment
+fn fs_emitter(in: VsOut) -> @location(0) vec4<f32> {
+    let d = in.clip.xy - in.centre_px;
+    let w = exp(-dot(d, d) / (2.0 * SIGMA_PX * SIGMA_PX)) / (6.2831853 * SIGMA_PX * SIGMA_PX);
+    let l = in.flux_per_sr * w;
+    return vec4<f32>(l * in.colour, 2.0);
+}

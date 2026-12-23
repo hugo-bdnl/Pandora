@@ -51,7 +51,7 @@ fn shoot(
 ) -> Rendered {
     let frame = RenderFrame {
         camera,
-        sun: pos(sun),
+        lights: &[pandora_render::LightSource::sun(pos(sun))],
         bodies,
         points: &[],
         markers: &[],

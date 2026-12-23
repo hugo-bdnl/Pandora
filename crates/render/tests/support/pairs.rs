@@ -51,6 +51,8 @@ impl Spec {
             shape: self
                 .pck
                 .and_then(|(a, c)| BodyShape::from_pck(a, c, self.radius_m, self.radius_m)),
+            emission: None,
+            tint: None,
         }
     }
 }
@@ -248,7 +250,8 @@ impl Scenario {
     pub fn frame<'a>(&'a self, camera: CameraView) -> RenderFrame<'a> {
         RenderFrame {
             camera,
-            sun: pos(self.sun),
+            // Fuite bornée et assumée (outil de test) : la frame emprunte ses sources.
+            lights: vec![pandora_render::LightSource::sun(pos(self.sun))].leak(),
             bodies: &self.bodies,
             points: &[],
             markers: &[],

@@ -18,8 +18,6 @@ use pandora_render::shadows::{LightTimeSource, V_OVER_C_MAX};
 use pandora_world::light_time::Retarded;
 use pandora_world::{FrameState, PublishView};
 
-use crate::bridge::STAR_CATEGORY;
-
 /// Réserve sur la vitesse des objets de l'image pour la borne du pré-filtre : la vitesse à `t` ne borne pas exactement celle sur
 /// `[t - tau, t]` (un corps rapide peut accélérer pendant la traversée de la lumière). Un facteur 1,5 couvre une variation de 50 %
 /// de la vitesse sur `tau` (au plus quelques heures pour Pluton, quelques secondes pour une lune) ; ce n'est pas une garantie,
@@ -29,12 +27,13 @@ pub const SPEED_RESERVE: f64 = 1.5;
 /// Intervalle minimal entre deux messages de repli.
 pub const LOG_PERIOD: Duration = Duration::from_secs(5);
 
-/// Source des positions retardées d'une image : une vue, la clé de la source de lumière, un tampon réutilisé (aucune allocation
+/// Source des positions retardées d'une image : une vue, un tampon réutilisé (aucune allocation
 /// par image au régime établi).
 #[derive(Default)]
 pub struct ViewLight {
     view: Option<Arc<PublishView>>,
-    sun: Option<ObjectId>,
+    /// L'image a au moins un corps émissif.
+    has_star: bool,
     /// Borne `|v| / c` des objets de l'image, réserve comprise, plancher `V_OVER_C_MAX`.
     speed_bound: f64,
     no_star_logged: bool,
@@ -47,14 +46,14 @@ impl std::fmt::Debug for ViewLight {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ViewLight")
             .field("view", &self.view.is_some())
-            .field("sun", &self.sun)
+            .field("has_star", &self.has_star)
             .field("fallbacks", &self.fallbacks.get())
             .finish()
     }
 }
 
 impl ViewLight {
-    /// Pose la vue et la source de lumière (première étoile de `state`, comme `bridge`) de l'image qui suit.
+    /// Pose la vue de l'image qui suit ; les sources de lumière sont désignées par le rendu (`LightSource::key`).
     pub fn set_frame(&mut self, view: Option<Arc<PublishView>>, state: &FrameState) {
         self.speed_bound = view.as_ref().map_or(V_OVER_C_MAX, |v| {
             let fastest = state
@@ -66,14 +65,10 @@ impl ViewLight {
             speed_bound_over_c(fastest)
         });
         self.view = view;
-        self.sun = state
-            .objects
-            .iter()
-            .find(|o| o.category.0 == STAR_CATEGORY)
-            .map(|o| o.id);
+        self.has_star = state.objects.iter().any(|o| o.emission.is_some());
         // Scène sans étoile (légitime : mesures du lab) : pas de source de lumière à retarder, donc pas de temps de lumière ; dit
         // UNE fois, jamais un repli par image.
-        if self.view.is_some() && self.sun.is_none() && !self.no_star_logged {
+        if self.view.is_some() && !self.has_star && !self.no_star_logged {
             self.no_star_logged = true;
             log::warn!(
                 "temps de lumière : aucune étoile dans l'image, ombres à positions géométriques"
@@ -83,7 +78,7 @@ impl ViewLight {
 
     /// Vrai si le rendu peut demander des positions retardées : une vue ET une source de lumière.
     pub fn is_ready(&self) -> bool {
-        self.view.is_some() && self.sun.is_some()
+        self.view.is_some() && self.has_star
     }
 
     /// La source à donner à `RenderFrame::light_time`, ou `None` si elle n'est pas prête.
@@ -146,8 +141,8 @@ impl LightTimeSource for ViewLight {
         self.speed_bound.max(V_OVER_C_MAX)
     }
 
-    fn sun(&self, receiver: UniversePos, t_tdb_s: f64) -> Option<UniversePos> {
-        self.read(receiver, t_tdb_s, self.sun?)
+    fn light(&self, receiver: UniversePos, t_tdb_s: f64, key: u64) -> Option<UniversePos> {
+        self.read(receiver, t_tdb_s, ObjectId(key))
     }
 
     fn body(&self, receiver: UniversePos, t_tdb_s: f64, key: u64) -> Option<UniversePos> {

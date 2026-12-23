@@ -64,6 +64,8 @@ fn earth(radius_m: f64, shaped: bool, orientation: DQuat) -> BodyDraw {
         } else {
             None
         },
+        emission: None,
+        tint: None,
     }
 }
 
@@ -76,7 +78,9 @@ fn render_scaled(h: &mut Harness, body: BodyDraw, cam: CameraView, radius_scale:
     let bodies = [body];
     h.render(&RenderFrame {
         camera: cam,
-        sun: pos(SUN_DIR.normalize() * ph::AU_M),
+        lights: &[pandora_render::LightSource::sun(pos(
+            SUN_DIR.normalize() * ph::AU_M
+        ))],
         bodies: &bodies,
         points: &[],
         markers: &[],
@@ -355,7 +359,7 @@ fn captures_with_the_real_texture() {
         let bodies = [earth(MEAN_M, true, orientation)];
         let image = h.render(&RenderFrame {
             camera: cam,
-            sun,
+            lights: &[pandora_render::LightSource::sun(sun)],
             bodies: &bodies,
             points: &[],
             markers: &[],
@@ -425,7 +429,7 @@ fn e12_3x_cost() {
             let t = started.elapsed().as_secs_f64();
             let frame = RenderFrame {
                 camera: cam,
-                sun: pos(r.sun),
+                lights: &[pandora_render::LightSource::sun(pos(r.sun))],
                 bodies,
                 points: &[],
                 markers: &[],

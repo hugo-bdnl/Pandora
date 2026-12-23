@@ -170,6 +170,8 @@ impl Scene {
                 orientation: b.orientation,
                 material: MaterialKey(b.material.clone()),
                 shape: b.shape,
+                emission: (b.material == "sun").then(pandora_render::Emission::sun),
+                tint: None,
             })
             .collect()
     }
@@ -215,7 +217,7 @@ impl SceneLight<'_> {
 }
 
 impl LightTimeSource for SceneLight<'_> {
-    fn sun(&self, receiver: UniversePos, _t: f64) -> Option<UniversePos> {
+    fn light(&self, receiver: UniversePos, _t: f64, _key: u64) -> Option<UniversePos> {
         let key = self.receiver(receiver)?;
         self.scene.lt_sun.get(&key).map(|p| pos(*p))
     }
@@ -257,7 +259,7 @@ pub fn render(h: &mut Harness, scene: &Scene, framing: &Framing, _stars: &[StarD
     let light = scene.light();
     h.render(&RenderFrame {
         camera: framing.camera(),
-        sun: pos(scene.sun),
+        lights: &[pandora_render::LightSource::sun(pos(scene.sun))],
         bodies: &bodies,
         points: &[],
         markers: &[],

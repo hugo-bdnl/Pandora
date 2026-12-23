@@ -23,6 +23,7 @@
 //! planètes dans les mesures CA-10 (voir le rapport du lot).
 
 pub mod body_textures;
+mod emitter;
 mod footprint;
 #[cfg(test)]
 mod gpu_tests;
@@ -43,9 +44,10 @@ use pandora_coords::UniversePos;
 
 use self::library::MaterialLibrary;
 use self::view::{ViewBinding, ViewUniform};
+use crate::light::{BodyLights, LightSource, ReceivedLights};
 use crate::photometry;
 use crate::rings::RingsRenderer;
-use crate::shadows::{ShadowPlan, ShadowSet, ShadowSources, ShadowStats};
+use crate::shadows::{ShadowPlans, ShadowSet, ShadowSources, ShadowStats, participant_count};
 use crate::tonemap::PostSettings;
 
 use crate::depth::DEPTH_COMPARE;
@@ -115,7 +117,7 @@ const INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 7] = wgpu::vertex_attr_array!
     6 => Float32x4,
 ];
 
-/// Clé de matériau du Soleil : seul corps émissif (sa luminance vient de `photometry`, pas d'une texture).
+/// Clé de texture du Soleil. Elle ne le rend PAS émissif : seul `BodyDraw::emission` le fait (ADR-0031 point 1).
 pub const SUN_MATERIAL_KEY: &str = "sun";
 
 /// Un corps dessiné : son rectangle de ciseau et sa texture (l'instance a le même indice).
@@ -173,8 +175,12 @@ pub struct PlanetsPass {
     shadow_sets: Vec<ShadowSet>,
     shadow_stats: ShadowStats,
     shadow_logged: bool,
-    /// Candidats d'ombre de la frame (construit une fois par frame, `shadows::ShadowPlan`).
-    shadow_plan: ShadowPlan,
+    /// Candidats d'ombre de la frame, un plan par source dominante (`shadows::ShadowPlans`).
+    shadow_plans: ShadowPlans,
+    /// Lumière reçue par chaque sphère (même indice que `instances`) et tampon de tri des sources.
+    light_sets: Vec<BodyLights>,
+    received: ReceivedLights,
+    light_buffer: wgpu::Buffer,
     /// Ombre des anneaux sur la planète (lot 2b) : une instance par sphère, bande radiale des anneaux.
     ring_shadows: ring_shadow::RingShadows,
     /// Réglages partagés du graphe (interrupteur des ombres : mesure du coût, comparaisons). `None` : ombres actives.
@@ -306,6 +312,18 @@ impl PlanetsPass {
                 ring_shadow::RingShadows::layout_entries()[0],
                 ring_shadow::RingShadows::layout_entries()[1],
                 ring_shadow::RingShadows::layout_entries()[2],
+                wgpu::BindGroupLayoutEntry {
+                    binding: 5,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: wgpu::BufferSize::new(
+                            std::mem::size_of::<BodyLights>() as u64
+                        ),
+                    },
+                    count: None,
+                },
             ],
         });
         let shadow_buffer = Self::make_shadow_buffer(device, INITIAL_CAPACITY);
@@ -388,7 +406,10 @@ impl PlanetsPass {
             shadow_sets: Vec::new(),
             shadow_stats: ShadowStats::default(),
             shadow_logged: false,
-            shadow_plan: ShadowPlan::default(),
+            shadow_plans: ShadowPlans::default(),
+            light_sets: Vec::new(),
+            received: ReceivedLights::default(),
+            light_buffer: Self::make_light_buffer(device, INITIAL_CAPACITY),
             settings: None,
         }
     }
@@ -397,6 +418,15 @@ impl PlanetsPass {
         device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("planets-shadow-sets"),
             size: (capacity * std::mem::size_of::<ShadowSet>()) as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
+    }
+
+    fn make_light_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
+        device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("planets-body-lights"),
+            size: (capacity * std::mem::size_of::<BodyLights>()) as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         })
@@ -430,6 +460,12 @@ impl PlanetsPass {
     /// Bilan de la construction des occultants de la dernière frame (occultants écartés, ombres coupées).
     pub fn shadow_stats(&self) -> ShadowStats {
         self.shadow_stats
+    }
+
+    /// Sources pour lesquelles un plan d'ombres a été construit à la dernière frame.
+    #[cfg(test)]
+    pub(crate) fn shadow_plan_sources(&self) -> Vec<u64> {
+        self.shadow_plans.source_keys().collect()
     }
 
     /// Ensembles d'occultants des sphères dessinées cette frame (même ordre que `sphere_scissors`).
@@ -568,19 +604,14 @@ impl PlanetsPass {
         self.draws.clear();
         self.instances.clear();
         self.shadow_sets.clear();
+        self.light_sets.clear();
         self.ring_shadows.begin_frame();
         self.shadow_stats = ShadowStats::default();
         let shadows_on = self.shadows_enabled();
         let sources = ShadowSources { frame: f };
-        if shadows_on {
-            self.shadow_plan.build(&sources);
-        }
+        self.shadow_plans.begin_frame();
         if let Some(settings) = &self.settings {
-            settings.record_shadow_participants(if shadows_on {
-                self.shadow_plan.participants()
-            } else {
-                0
-            });
+            settings.record_shadow_participants(if shadows_on { participant_count(f) } else { 0 });
         }
         self.kept_meshes.clear();
         let cull_meshes = f.bodies.len() <= MESH_CULL_MAX_BODIES;
@@ -613,8 +644,8 @@ impl PlanetsPass {
             let drawn_radius_m = body.shape.map_or(radius_m, |s| {
                 s.drawn_equatorial_m(body.radius_m, radius_m, f.radius_scale, center.length())
             });
-            // Soleil de moins de 2 px : source ponctuelle de la passe `stars`, jamais les deux (CA-62 a).
-            if body.material.0 == SUN_MATERIAL_KEY
+            // Étoile de moins de 2 px : source ponctuelle de la passe `stars`, jamais les deux (CA-62 a).
+            if body.emission.is_some()
                 && !photometry::sun_is_resolved(
                     radius_m,
                     center.length(),
@@ -629,22 +660,44 @@ impl PlanetsPass {
                 continue;
             };
             let style = style.unwrap_or_else(|| parse_material(&body.material));
-            // Texture d'albédo : les clés de test n'en ont jamais (pas de recherche par chaîne pour elles). Texturé :
-            // teinte blanche, ombrage lambertien ; sinon la couleur de la clé.
-            let texture = if body.material.0.starts_with("test:") {
+            // Texture d'albédo : les clés de test n'en ont jamais (pas de recherche par chaîne pour elles), ni un corps à
+            // teinte unie ni une étoile. Texturé : teinte blanche, ombrage lambertien ; sinon la couleur de la clé.
+            let plain = body.tint.is_some() || body.emission.is_some();
+            let texture = if plain || body.material.0.starts_with("test:") {
                 None
             } else {
                 self.library.slot(&body.material.0)
             };
-            let (color, shade) = if texture.is_some() {
+            // Ombrage 3 : le Soleil de référence, dessiné sans marque d'émetteur (image d'E1.2) ; 2 : étoile colorée.
+            let (color, shade) = if let Some(emission) = &body.emission {
+                let shade = if emission.reference_white { 3.0 } else { 2.0 };
+                (emission.rgb(), shade)
+            } else if let Some(tint) = &body.tint {
+                (tint.reflectance(), 1.0)
+            } else if texture.is_some() {
                 ([1.0, 1.0, 1.0], 1.0)
             } else {
                 (style.color, f32::from(u8::from(!style.flat)))
             };
-            let is_sun = body.material.0 == SUN_MATERIAL_KEY;
-            let shade = if is_sun { 2.0 } else { shade };
-            let to_sun = UniversePos::delta_m(body.position, f.sun);
-            let photo = self.photometry(&body.material.0, texture, to_sun.length(), is_sun);
+            let (dominant, lights) = self.received.for_body(f.lights, body.position, to_view);
+            let light_source = dominant.map(|i| &f.lights[i]);
+            let mut photo = self.photometry(body, texture, light_source);
+            // Petit disque d'une étoile créée : flux exact, continu avec la source ponctuelle (le Soleil de référence reste
+            // tel quel, image d'E1.2).
+            if body.emission.is_some_and(|e| !e.reference_white)
+                && photometry::apparent_diameter_px(
+                    radius_m,
+                    center.length(),
+                    camera.fov_y_rad,
+                    self.size_px[1],
+                ) < emitter::CORRECTED_BELOW_PX
+            {
+                photo[1] *=
+                    emitter::flux_correction(center, drawn_radius_m, tan_half, self.size_px) as f32;
+            }
+            let to_sun = light_source.map_or(DVec3::ZERO, |l| {
+                UniversePos::delta_m(body.position, l.position)
+            });
             let light_world = if to_sun.length_squared() > 0.0 {
                 to_sun.normalize()
             } else {
@@ -682,10 +735,13 @@ impl PlanetsPass {
                 ],
             });
             self.draws.push(SphereDraw { scissor, texture });
-            let (set, stats) = if shadows_on {
-                self.shadow_plan.set_for(&sources, index, to_view, None)
-            } else {
-                (ShadowSet::EMPTY, ShadowStats::default())
+            self.light_sets.push(lights);
+            let (set, stats) = match light_source {
+                Some(source) if shadows_on && body.emission.is_none() => self
+                    .shadow_plans
+                    .plan_for(&sources, source)
+                    .set_for(&sources, index, to_view, None),
+                _ => (ShadowSet::EMPTY, ShadowStats::default()),
             };
             self.shadow_stats.dropped_occluders += stats.dropped_occluders;
             self.shadow_stats.light_time_fallbacks += stats.light_time_fallbacks;
@@ -695,7 +751,7 @@ impl PlanetsPass {
                 &self.library,
                 body,
                 to_view,
-                f.sun,
+                light_source,
                 shadows_on && f.radius_scale <= 1.0,
             );
         }
@@ -718,26 +774,32 @@ impl PlanetsPass {
         self.shadow_logged = degraded;
     }
 
-    /// Photométrie d'un corps (`SphereInstance::photo`).
+    /// Photométrie d'un corps (`SphereInstance::photo`). `light` : sa source dominante.
     fn photometry(
         &self,
-        key: &str,
+        body: &BodyDraw,
         texture: Option<usize>,
-        sun_distance_m: f64,
-        is_sun: bool,
+        light: Option<&LightSource>,
     ) -> [f32; 4] {
-        if is_sun {
-            let centre = photometry::sun_disc_center_luminance() * photometry::HDR_PRE_EXPOSURE;
+        if let Some(emission) = &body.emission {
+            let centre = emission.luminance_cd_m2 / photometry::limb_darkening_disc_mean()
+                * photometry::HDR_PRE_EXPOSURE;
             return [0.0, centre as f32, 0.0, 0.0];
         }
-        let distance = if sun_distance_m > 0.0 {
-            sun_distance_m
-        } else {
-            photometry::AU_M
-        };
-        let lambert = self
-            .lambert_override
-            .unwrap_or_else(|| photometry::lambert_hdr_scale(distance) as f32);
+        let key = body.material.0.as_str();
+        // Sans source : aucune lumière (le corps reste noir).
+        let lambert = self.lambert_override.unwrap_or_else(|| {
+            light.map_or(0.0, |l| {
+                let distance = UniversePos::delta_m(body.position, l.position).length();
+                let distance = if distance > 0.0 {
+                    distance
+                } else {
+                    photometry::AU_M
+                };
+                (l.illuminance_lux(distance) * photometry::HDR_PRE_EXPOSURE / std::f64::consts::PI)
+                    as f32
+            })
+        });
         let night_tiles = if texture.is_some() {
             self.library.night_tiles(key)
         } else {
@@ -772,8 +834,13 @@ impl PlanetsPass {
         let f = frame.frame;
         self.mesh_count = self.kept_meshes.len();
         if self.kept_meshes.len() == f.bodies.len() {
-            self.meshes
-                .prepare(gpu, &frame.camera, f.sun, f.bodies, f.radius_scale);
+            self.meshes.prepare(
+                gpu,
+                &frame.camera,
+                f.first_light_position(),
+                f.bodies,
+                f.radius_scale,
+            );
             return;
         }
         self.mesh_scratch.truncate(self.kept_meshes.len());
@@ -785,6 +852,8 @@ impl PlanetsPass {
                 copy.radius_m = source.radius_m;
                 copy.orientation = source.orientation;
                 copy.material.0.clone_from(&source.material.0);
+                copy.emission = source.emission;
+                copy.tint = source.tint;
             } else {
                 self.mesh_scratch.push(source.clone());
             }
@@ -792,7 +861,7 @@ impl PlanetsPass {
         self.meshes.prepare(
             gpu,
             &frame.camera,
-            f.sun,
+            f.first_light_position(),
             &self.mesh_scratch,
             f.radius_scale,
         );
@@ -807,6 +876,7 @@ impl PlanetsPass {
         if self.shadow_sets.len() > self.shadow_capacity {
             self.shadow_capacity = self.shadow_sets.len().next_power_of_two();
             self.shadow_buffer = Self::make_shadow_buffer(&gpu.device, self.shadow_capacity);
+            self.light_buffer = Self::make_light_buffer(&gpu.device, self.shadow_capacity);
             self.ring_shadows.invalidate();
         }
         if !self.shadow_sets.is_empty() {
@@ -815,6 +885,11 @@ impl PlanetsPass {
                 0,
                 bytemuck::cast_slice(&self.shadow_sets),
             );
+            gpu.queue.write_buffer(
+                &self.light_buffer,
+                0,
+                bytemuck::cast_slice(&self.light_sets),
+            );
         }
         self.ring_shadows.upload(gpu);
         self.ring_shadows.prepare_groups(
@@ -822,6 +897,7 @@ impl PlanetsPass {
             &self.shadow_layout,
             &self.shadow_buffer,
             &self.shadow_profile,
+            &self.light_buffer,
             &self.library,
         );
         self.view

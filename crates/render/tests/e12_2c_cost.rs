@@ -190,7 +190,7 @@ fn e12_2c_cost() {
     for case in all {
         let frame = RenderFrame {
             camera: case.camera,
-            sun: pos(case.sun),
+            lights: &[pandora_render::LightSource::sun(pos(case.sun))],
             bodies: &case.bodies,
             points: &[],
             markers: &[],

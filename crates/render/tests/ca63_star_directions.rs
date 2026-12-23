@@ -166,7 +166,7 @@ fn ca63_twenty_brightest_within_one_pixel_from_earth() {
             }
             let frame = RenderFrame {
                 camera: cam,
-                sun: UniversePos::ORIGIN,
+                lights: &[pandora_render::LightSource::sun(UniversePos::ORIGIN)],
                 bodies: &[],
                 points: &[],
                 markers: &[],

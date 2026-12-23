@@ -348,7 +348,7 @@ fn instance(b_deg: f64) -> (RingShadowInstance, SphereM) {
     };
     let orientation = DQuat::from_rotation_x(std::f64::consts::FRAC_PI_2);
     (
-        RingShadowInstance::new(&SATURN_RINGS, orientation, sun.center),
+        RingShadowInstance::new(&SATURN_RINGS, orientation, sun.center, sun.radius),
         sun,
     )
 }

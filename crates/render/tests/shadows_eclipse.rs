@@ -189,6 +189,8 @@ fn ca124_tol_76_rendered_irradiance_in_the_umbra_matches_the_reference_profile()
                 orientation: DQuat::IDENTITY,
                 material: MaterialKey("earth".to_owned()),
                 shape: None,
+                emission: None,
+                tint: None,
             },
             BodyDraw {
                 key: 2,
@@ -197,13 +199,15 @@ fn ca124_tol_76_rendered_irradiance_in_the_umbra_matches_the_reference_profile()
                 orientation: DQuat::IDENTITY,
                 material: MaterialKey("moon".to_owned()),
                 shape: None,
+                emission: None,
+                tint: None,
             },
         ];
         let eye = moon + DVec3::new(2.0e7, 0.0, 0.0);
         let camera = CameraView::looking_along(pos(eye), -DVec3::X, DVec3::Y, 0.01);
         let frame = pandora_render::RenderFrame {
             camera,
-            sun: pos(sun),
+            lights: &[pandora_render::LightSource::sun(pos(sun))],
             bodies: &bodies,
             points: &[],
             markers: &[],

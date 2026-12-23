@@ -14,7 +14,7 @@ use pandora_coords::UniversePos;
 use super::library::MaterialLibrary;
 use crate::device::GpuContext;
 use crate::frame::BodyDraw;
-use crate::photometry::SUN_RADIUS_M;
+use crate::light::LightSource;
 use crate::rings::{RING_LAYERS, RingSpec};
 
 /// Miroir de `RingShadow` de `ring_shadow.part.wgsl` (112 octets).
@@ -42,7 +42,12 @@ impl RingShadowInstance {
 
     /// Instance d'un corps à anneaux : `orientation` (monde -> vue incluse) tourne +Y (le pôle, normale du plan) ; `to_sun_view` :
     /// Soleil relatif au centre du corps, repère vue (m). L'échelle est réelle (D116 : aucune ombre en mode agrandi).
-    pub fn new(spec: &RingSpec, orientation: DQuat, to_sun_view: glam::DVec3) -> Self {
+    pub fn new(
+        spec: &RingSpec,
+        orientation: DQuat,
+        to_sun_view: glam::DVec3,
+        sun_radius_m: f64,
+    ) -> Self {
         let axis = (orientation * glam::DVec3::Y).as_vec3();
         let sun = to_sun_view.as_vec3();
         Self {
@@ -53,7 +58,7 @@ impl RingShadowInstance {
                 spec.edge_m as f32,
                 0.0,
             ],
-            sun: [sun.x, sun.y, sun.z, SUN_RADIUS_M as f32],
+            sun: [sun.x, sun.y, sun.z, sun_radius_m as f32],
             layers: spec
                 .layers
                 .map(|l| [0.0, l.tau / l.mean_alpha.max(1.0e-6), l.u_max, 0.0]),
@@ -169,15 +174,21 @@ impl RingShadows {
         library: &MaterialLibrary,
         body: &BodyDraw,
         to_view: DQuat,
-        sun: UniversePos,
+        light: Option<&LightSource>,
         enabled: bool,
     ) {
         let rings = library.rings(&body.material.0);
-        let to_sun = UniversePos::delta_m(body.position, sun);
-        match rings {
-            Some((spec, _)) if enabled && to_sun.length_squared() > 0.0 => {
-                let instance =
-                    RingShadowInstance::new(spec, to_view * body.orientation, to_view * to_sun);
+        let to_sun = light.map(|l| (UniversePos::delta_m(body.position, l.position), l.radius_m));
+        match (rings, to_sun) {
+            (Some((spec, _)), Some((to_sun, radius_m)))
+                if enabled && to_sun.length_squared() > 0.0 =>
+            {
+                let instance = RingShadowInstance::new(
+                    spec,
+                    to_view * body.orientation,
+                    to_view * to_sun,
+                    radius_m,
+                );
                 self.instances.push(instance);
                 self.keys.push(Some(body.material.0.clone()));
             }
@@ -215,6 +226,7 @@ impl RingShadows {
         layout: &wgpu::BindGroupLayout,
         sets: &wgpu::Buffer,
         profile: &wgpu::Buffer,
+        lights: &wgpu::Buffer,
         library: &MaterialLibrary,
     ) {
         for key in &self.keys {
@@ -249,6 +261,10 @@ impl RingShadows {
                     wgpu::BindGroupEntry {
                         binding: 4,
                         resource: wgpu::BindingResource::Sampler(&self.sampler),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 5,
+                        resource: lights.as_entire_binding(),
                     },
                 ],
             });

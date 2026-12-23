@@ -246,5 +246,13 @@
     "url": "https://pds-geosciences.wustl.edu/mgn/mgn-v-rss-5-gravity-l2-v1/mg_5201/gravity/",
     "retrieved_utc": "2026-11-25",
     "licence": "Données du PDS Geosciences / JPL (gouvernement des États-Unis), sans condition d'usage affichée"
+  },
+  {
+    "id": 32,
+    "key": "pecaut-mamajek-2013",
+    "citation": "Pecaut, M. J., Mamajek, E. E. 2013, « Intrinsic Colors, Temperatures, and Bolometric Corrections of Pre-main-sequence Stars », ApJS 208, 9, doi:10.1088/0067-0049/208/1/9 ; table en ligne d'E. Mamajek « A Modern Mean Dwarf Stellar Color and Effective Temperature Sequence », version 2022.04.16 : 22 valeurs de BC_V en fonction de T_eff",
+    "url": "https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt",
+    "retrieved_utc": "2026-12-23",
+    "licence": "Aucune licence affichée ; la table demande de citer Pecaut & Mamajek 2013 ; usage avec citation accepté par l'owner (D164)"
   }
 ]

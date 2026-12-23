@@ -29,6 +29,7 @@ use pandora_coords::UniversePos;
 
 use crate::device::GpuContext;
 use crate::frame::displayed_radius_m;
+use crate::light::dominant;
 use crate::pass::{
     FrameInputs, FrameTargets, PassResult, RenderPass, TargetFormats, with_validation_scope,
 };
@@ -36,7 +37,7 @@ use crate::photometry;
 use crate::planet::sphere_footprint;
 use crate::planet::view::ViewUniform;
 use crate::profiling::{Zone, zone};
-use crate::shadows::{ShadowPlan, ShadowSet, ShadowSources};
+use crate::shadows::{ShadowPlans, ShadowSet, ShadowSources};
 use crate::tonemap::PostSettings;
 
 const COMMON: &str = include_str!("../../shaders/atmosphere/common.part.wgsl");
@@ -508,6 +509,8 @@ struct DrawUniform {
     ellipsoid: [f32; 4],
     /// x : rapport de la sphère de la coquille au demi-axe équatorial dessiné (1 : sphère).
     dilation: [f32; 4],
+    /// Couleur de la source dominante (luminance 1).
+    light_rgb: [f32; 4],
     /// Ombres (lot 2a) : Soleil et occultants relatifs au centre de la planète (m, repère vue), `ShadowSet`.
     shadow: ShadowSet,
 }
@@ -536,8 +539,8 @@ pub struct AtmospherePass {
     bindings_dirty: bool,
     /// Réglages partagés du graphe (interrupteur des ombres). `None` : ombres actives.
     settings: Option<std::sync::Arc<PostSettings>>,
-    /// Candidats d'ombre de la frame (construit au plus une fois par frame, au premier corps à atmosphère visible).
-    shadow_plan: ShadowPlan,
+    /// Candidats d'ombre de la frame, un plan par source dominante, construit au premier corps à atmosphère visible.
+    shadow_plans: ShadowPlans,
 }
 
 impl AtmospherePass {
@@ -632,7 +635,7 @@ impl AtmospherePass {
             size_px: [1, 1],
             bindings_dirty: true,
             settings: None,
-            shadow_plan: ShadowPlan::default(),
+            shadow_plans: ShadowPlans::default(),
         }
     }
 
@@ -712,7 +715,7 @@ impl RenderPass for AtmospherePass {
         ];
         let shadows_on = self.settings.as_ref().is_none_or(|s| s.shadows_enabled());
         let sources = ShadowSources { frame: f };
-        let mut plan_built = false;
+        self.shadow_plans.begin_frame();
         let (spacing, multi_weighted) = self
             .settings
             .as_ref()
@@ -758,7 +761,11 @@ impl RenderPass for AtmospherePass {
                 self.dropped += 1;
                 continue;
             }
-            let to_sun = UniversePos::delta_m(body.position, f.sun);
+            // Le ciel n'est diffusé que pour la source dominante (ADR-0031 point 5) ; sans source il reste noir.
+            let Some(source) = dominant(f.lights, body.position).map(|i| &f.lights[i]) else {
+                continue;
+            };
+            let to_sun = UniversePos::delta_m(body.position, source.position);
             let sun_distance = to_sun.length().max(1.0);
             let sun = (to_view * (to_sun / sun_distance)).as_vec3();
             // Ombre des autres corps (la Lune) dans la colonne d'air : la diffusion simple est pondérée par la fraction du flux
@@ -766,11 +773,8 @@ impl RenderPass for AtmospherePass {
             // Le récepteur est la coquille entière (sommet de l'atmosphère), pas le sol : la pénombre qui n'effleure que la
             // colonne d'air compte.
             let mut shadow = if shadows_on {
-                if !plan_built {
-                    self.shadow_plan.build(&sources);
-                    plan_built = true;
-                }
-                self.shadow_plan
+                self.shadow_plans
+                    .plan_for(&sources, source)
                     .set_for(&sources, index, to_view, Some(bound_m))
                     .0
             } else {
@@ -789,11 +793,11 @@ impl RenderPass for AtmospherePass {
                     sun.x,
                     sun.y,
                     sun.z,
-                    (photometry::sun_illuminance_lux(sun_distance) * photometry::HDR_PRE_EXPOSURE)
-                        as f32,
+                    (source.illuminance_lux(sun_distance) * photometry::HDR_PRE_EXPOSURE) as f32,
                 ],
                 ellipsoid: [pole.x as f32, pole.y as f32, pole.z as f32, stretch as f32],
                 dilation: [dilation as f32, 0.0, 0.0, 0.0],
+                light_rgb: [source.rgb[0], source.rgb[1], source.rgb[2], 0.0],
                 shadow,
             };
             if self.draws.len() <= self.active {
@@ -953,7 +957,7 @@ mod tests {
     #[test]
     fn the_uniform_mirrors_the_wgsl_struct() {
         assert_eq!(std::mem::size_of::<AtmosphereUniform>(), 96);
-        assert_eq!(std::mem::size_of::<DrawUniform>(), 32 + 32 + 240);
+        assert_eq!(std::mem::size_of::<DrawUniform>(), 32 + 32 + 16 + 240);
     }
 
     #[test]

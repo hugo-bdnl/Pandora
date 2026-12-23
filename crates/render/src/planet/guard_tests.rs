@@ -21,6 +21,8 @@ fn earth(key: u64, x: f64) -> BodyDraw {
         orientation: DQuat::IDENTITY,
         material: MaterialKey("earth".to_owned()),
         shape: None,
+        emission: None,
+        tint: None,
     }
 }
 
@@ -41,16 +43,29 @@ fn the_ground_attenuation_state_is_explicit_for_every_case() {
     );
 }
 
+/// Corps de matériau `key` à l'origine et Soleil à `x` m.
+fn lit(key: &str) -> BodyDraw {
+    let mut body = earth(1, 0.0);
+    body.material = crate::frame::MaterialKey(key.to_owned());
+    body
+}
+
+fn sun_at(x: f64) -> crate::light::LightSource {
+    crate::light::LightSource::sun(
+        UniversePos::try_from_meters(glam::DVec3::new(x, 0.0, 0.0)).expect("finie"),
+    )
+}
+
 #[test]
 fn an_atmosphere_body_drawn_without_a_ground_table_is_counted_and_never_silent() {
     let gpu = context();
     let mut planets = PlanetsPass::new(&gpu, &formats()).expect("passe planètes");
     assert_eq!(planets.unattenuated_atmosphere_bodies(), 0);
     // Sans atmosphère : rien n'est compté.
-    let _ = planets.photometry("mars", None, 2.0e11, false);
+    let _ = planets.photometry(&lit("mars"), None, Some(&sun_at(2.0e11)));
     assert_eq!(planets.unattenuated_atmosphere_bodies(), 0);
     // Terre sans table : drapeau 0 ET compteur.
-    let photo = planets.photometry("earth", None, 1.5e11, false);
+    let photo = planets.photometry(&lit("earth"), None, Some(&sun_at(1.5e11)));
     assert_eq!(photo[1], 0.0);
     assert_eq!(planets.unattenuated_atmosphere_bodies(), 1);
     // Avec la table : drapeau 1, compteur inchangé.
@@ -59,7 +74,7 @@ fn an_atmosphere_body_drawn_without_a_ground_table_is_counted_and_never_silent()
         *def_for("earth").expect("atmosphère"),
     ));
     planets.set_ground_illumination(&gpu, resources.ground_illumination_view());
-    let photo = planets.photometry("earth", None, 1.5e11, false);
+    let photo = planets.photometry(&lit("earth"), None, Some(&sun_at(1.5e11)));
     assert_eq!(photo[1], 1.0);
     assert_eq!(planets.unattenuated_atmosphere_bodies(), 1);
 }
@@ -83,7 +98,9 @@ fn atmospheres_beyond_max_draws_are_counted_and_never_silent() {
     for (count, expected_dropped) in [(MAX_DRAWS, 0), (MAX_DRAWS + 1, 1)] {
         let frame = RenderFrame {
             camera,
-            sun: UniversePos::try_from_meters(DVec3::new(1.5e11, 0.0, 0.0)).expect("finie"),
+            lights: &[crate::LightSource::sun(
+                UniversePos::try_from_meters(DVec3::new(1.5e11, 0.0, 0.0)).expect("finie"),
+            )],
             bodies: &all[..count],
             points: &[],
             markers: &[],
@@ -105,4 +122,49 @@ fn atmospheres_beyond_max_draws_are_counted_and_never_silent() {
             "{count} atmosphères"
         );
     }
+}
+
+#[test]
+fn a_shadow_plan_is_built_only_for_the_stars_that_dominate_a_body() {
+    let gpu = context();
+    let mut planets = PlanetsPass::new(&gpu, &formats()).expect("passe planètes");
+    planets.resize(&gpu, SIZE, &formats());
+    let at = |x: f64| UniversePos::try_from_meters(DVec3::new(x, 0.0, 0.0)).expect("finie");
+    // La première source de la liste, cent fois plus loin, ne domine aucun corps.
+    let weak = crate::LightSource {
+        key: 7,
+        ..crate::LightSource::sun(at(-1.5e13))
+    };
+    let strong = crate::LightSource {
+        key: 8,
+        ..crate::LightSource::sun(at(1.5e11))
+    };
+    let bodies = [earth(1, 0.0)];
+    let frame = RenderFrame {
+        camera: CameraView::looking_along(
+            UniversePos::try_from_meters(DVec3::new(0.0, 0.0, 3.0e7)).expect("finie"),
+            DVec3::NEG_Z,
+            DVec3::Y,
+            1.0,
+        ),
+        lights: &[weak, strong],
+        bodies: &bodies,
+        points: &[],
+        markers: &[],
+        radius_scale: 1.0,
+        t_tdb_s: 0.0,
+        light_time: None,
+    };
+    let inputs = FrameInputs {
+        frame_index: 0,
+        wall_time_s: 0.0,
+        camera: CameraInput::from_view(&frame.camera, SIZE[0] as f32 / SIZE[1] as f32),
+        frame: &frame,
+    };
+    planets.prepare(&gpu, &inputs);
+    println!(
+        "plans d'ombre construits : {:?} (attendu [8])",
+        planets.shadow_plan_sources()
+    );
+    assert_eq!(planets.shadow_plan_sources(), vec![8]);
 }

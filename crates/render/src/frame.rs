@@ -16,6 +16,10 @@ pub struct BodyDraw {
     /// Forme aplatie (lot 2c d'E1.2) : demi-axe équatorial et rapport `c / a` à l'échelle du rayon courant, issus de la forme de la
     /// simulation (`crate::shape`). `None` : sphère de rayon `radius_m`.
     pub shape: Option<crate::shape::BodyShape>,
+    /// Ce que le corps émet (ADR-0031) : il se dessine alors comme un disque lumineux et éclaire. `None` : corps éclairé.
+    pub emission: Option<crate::light::Emission>,
+    /// Teinte unie d'un corps créé (ADR-0032 point 4) ; `None` : texture ou couleur de la clé de matériau.
+    pub tint: Option<crate::light::Tint>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -62,7 +66,8 @@ pub fn displayed_radius_m(real_m: f64, scale: f64, camera_distance_m: f64) -> f6
 #[derive(Debug, Clone, Copy)]
 pub struct RenderFrame<'a> {
     pub camera: CameraView,
-    pub sun: UniversePos,
+    /// Sources de lumière (ADR-0031 point 1). Vide : aucune lumière.
+    pub lights: &'a [crate::light::LightSource],
     pub bodies: &'a [BodyDraw],
     pub points: &'a [UniversePos],
     pub markers: &'a [MarkerDraw],
@@ -73,6 +78,15 @@ pub struct RenderFrame<'a> {
     /// Positions retardées du Soleil et des occultants, lues pour chaque récepteur d'ombre (lot 2e d'E1.2, EF-04b (3)) ; `None` :
     /// les positions de la frame servent telles quelles. Seul l'éclairement est retardé, jamais le dessin.
     pub light_time: Option<&'a dyn crate::shadows::LightTimeSource>,
+}
+
+impl RenderFrame<'_> {
+    /// Position de la première source (éclairage provisoire des cubes et quadrilatères de test).
+    pub fn first_light_position(&self) -> UniversePos {
+        self.lights
+            .first()
+            .map_or(UniversePos::ORIGIN, |l| l.position)
+    }
 }
 
 #[cfg(test)]

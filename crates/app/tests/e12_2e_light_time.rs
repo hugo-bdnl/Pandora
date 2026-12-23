@@ -58,6 +58,7 @@ struct Scene {
     view: Arc<PublishView>,
     state: FrameState,
     bodies: Vec<BodyDraw>,
+    lights: Vec<pandora_render::LightSource>,
     sun: UniversePos,
     light: ViewLight,
 }
@@ -79,7 +80,8 @@ impl Scene {
             view,
             state,
             bodies: bridged.bodies,
-            sun: bridged.sun,
+            lights: bridged.lights,
+            sun: bridged.sun.expect("Soleil"),
             light,
         }
     }
@@ -99,7 +101,7 @@ impl Scene {
     fn frame<'a>(&'a self, scale: f64, timed: bool) -> RenderFrame<'a> {
         RenderFrame {
             camera: CameraView::looking_along(UniversePos::ORIGIN, DVec3::X, DVec3::Y, 1.0),
-            sun: self.sun,
+            lights: &self.lights,
             bodies: &self.bodies,
             points: &[],
             markers: &[],
@@ -200,7 +202,7 @@ fn the_shadow_set_holds_the_retarded_galileans_and_the_negative_control_fails() 
         let f64_error_m = UniversePos::delta_m(reference, read).length();
         assert!(f64_error_m <= TOL71_M, "{name} : lecture à {f64_error_m} m");
         let sun_ref = scene.converged(jupiter, SUN);
-        let sun_read = scene.light.sun(jupiter, at).expect("Soleil");
+        let sun_read = scene.light.light(jupiter, at, SUN.0).expect("Soleil");
         let sun_error_m = UniversePos::delta_m(sun_ref, sun_read).length();
         assert!(sun_error_m <= TOL71_M, "Soleil : {sun_error_m} m");
         // Contrôle négatif du Soleil, en f64 : sans retard, il est lu à `|v_soleil| tau` de la solution convergée.
@@ -292,7 +294,7 @@ fn an_unreadable_retarded_instant_falls_back_to_the_geometric_position_and_is_co
     let scene = Scene::at(&world, &shapes, at);
     let jupiter = scene.position_of(JUPITER);
     // Le Soleil (2 600 s de lumière) est lu avant la fenêtre : illisible, repli ; Io (1,4 s) reste lisible.
-    assert!(scene.light.sun(jupiter, at).is_none());
+    assert!(scene.light.light(jupiter, at, SUN.0).is_none());
     assert!(scene.light.body(jupiter, at, io.0).is_some());
     let before = scene.light.fallbacks();
     let (set, stats) = scene.set(JUPITER, 1.0, true);

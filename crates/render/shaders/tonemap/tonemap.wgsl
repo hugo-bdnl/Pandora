@@ -75,9 +75,19 @@ fn hash(v: vec2<f32>) -> f32 {
 @fragment
 fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let size = vec2<f32>(textureDimensions(hdr));
-    let scene = textureLoad(hdr, vec2<i32>(frag.xy), 0).rgb * state.display_scale;
+    let texel = textureLoad(hdr, vec2<i32>(frag.xy), 0);
+    let scene = texel.rgb * state.display_scale;
     let glow = textureSampleLevel(bloom, bloom_sampler, frag.xy / size, 0.0).rgb * p.bloom_factor;
-    let mapped = tonemap_luminance(max(scene + glow, vec3<f32>(0.0)), p.white_point);
+    let total = max(scene + glow, vec3<f32>(0.0));
+    var mapped = tonemap_luminance(total, p.white_point);
+    // Étoile (alpha > 1) : sa chromaticité est gardée même saturée, au lieu de virer au blanc (la luminance cède). Sans
+    // effet sur une source blanche (le Soleil non modifié).
+    let peak = max(scene.r, max(scene.g, scene.b));
+    if (texel.a > 1.001 && peak > 0.0) {
+        let chroma = scene / peak;
+        let level = reinhard_extended_scalar(dot(total, LUMA), p.white_point) / dot(chroma, LUMA);
+        mapped = chroma * min(level, 1.0);
+    }
     var out = srgb_oetf(mapped);
     let noise = hash(frag.xy + vec2<f32>(f32(p.frame & 63u) * 5.588238)) + hash(frag.yx + vec2<f32>(f32(p.frame & 63u) * 3.17)) - 1.0;
     out += vec3<f32>(noise / 255.0);

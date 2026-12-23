@@ -9,16 +9,15 @@ use std::collections::BTreeMap;
 use pandora_content::categories::appearance;
 use pandora_coords::{CameraView, UniversePos};
 use pandora_data::DataSet;
-use pandora_model::galactic::solar_system_origin;
-use pandora_model::{ObjectId, Quantity, RenderHint};
+use pandora_model::emission::{SUN_HORIZONS_ID, TEMPERATURE_SUN_NOMINAL_K};
+use pandora_model::{CompositionClass, Emission, ObjectId, Quantity, RenderHint, UniformTint};
 use pandora_render::markers as render_markers;
 use pandora_render::shape::BodyShape;
-use pandora_render::{BodyDraw, ENLARGED_RADIUS_SCALE, MarkerDraw, MaterialKey};
+use pandora_render::{
+    BodyDraw, ENLARGED_RADIUS_SCALE, LightSource, MarkerDraw, MaterialKey, Tint, TintClass,
+};
 use pandora_ui::{MarkerAnchor, ScaleMode};
-use pandora_world::FrameState;
-
-/// Catégorie dont le premier objet éclaire la scène.
-pub(crate) const STAR_CATEGORY: &str = "star";
+use pandora_world::{FrameState, ObjectSample};
 
 /// Objet candidat à un marqueur : position et rayon RÉELS (l'échelle d'affichage est appliquée dans `markers`).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -33,8 +32,11 @@ pub struct MarkerSource {
 pub struct Bridged {
     pub bodies: Vec<BodyDraw>,
     pub points: Vec<UniversePos>,
-    /// Position de la source de lumière : première étoile de la frame ; sinon l'origine du système solaire.
-    pub sun: UniversePos,
+    /// Sources de lumière de la frame (ADR-0031), une par corps émissif. Aucun émetteur : liste vide, aucune lumière.
+    pub lights: Vec<LightSource>,
+    /// Position du Soleil s'il éclaire, sinon de la première source : repère jour / nuit des zones non cartographiées
+    /// (lot 3e d'E1.2). `None` sans aucune source.
+    pub sun: Option<UniversePos>,
     /// Tous les objets de la frame : le choix de ceux qui reçoivent un marqueur dépend de la caméra (`markers`).
     pub marker_sources: Vec<MarkerSource>,
 }
@@ -127,18 +129,41 @@ fn untextured_key(category: &str) -> String {
     }
 }
 
+/// Ce que le corps émet, pour le rendu. Le Soleil non modifié (numéro Horizons 10 à 5 772 K) est le blanc de référence :
+/// l'image d'E1.2 (EF-51 (2)). Modifié, il suit ses valeurs comme toute étoile.
+pub fn render_emission(o: &ObjectSample) -> Option<pandora_render::Emission> {
+    let Emission {
+        effective_temperature_k,
+        ..
+    } = o.emission?;
+    let reference = o.horizons_id.as_deref() == Some(SUN_HORIZONS_ID)
+        && effective_temperature_k == TEMPERATURE_SUN_NOMINAL_K;
+    Some(if reference {
+        pandora_render::Emission::sun()
+    } else {
+        pandora_render::Emission::star(effective_temperature_k)
+    })
+}
+
+/// Teinte unie d'un corps créé, pour le rendu (ADR-0032 point 4).
+fn render_tint(tint: UniformTint) -> Tint {
+    let class = match tint.composition.class() {
+        CompositionClass::Rock => TintClass::Rock,
+        CompositionClass::Ice => TintClass::Ice,
+        CompositionClass::Gas => TintClass::Gas,
+    };
+    Tint {
+        class,
+        bond_albedo: tint.bond_albedo as f32,
+    }
+}
+
 /// Traduit `state` (positions déjà hiérarchiques) ; `shapes` donne la forme aplatie des corps (`ShapeTable::default()` : sphères).
 ///
-/// Sans étoile dans la frame (scènes de mesure du lab), la lumière vient de l'origine du système solaire
-/// (`solar_system_origin()`), pas de `UniversePos::ORIGIN` : l'origine de l'univers est Sgr A* (ADR-0013), à ~10²⁰ m
-/// du Soleil, et n'a aucune raison d'éclairer quoi que ce soit.
+/// Seul un corps qui porte une émission éclaire : sans lui (Soleil supprimé, ou absorbé par un corps qui n'émet pas),
+/// la scène est noire. Aucune source n'est inventée.
 pub fn bridge(state: &FrameState, shapes: &ShapeTable) -> Bridged {
-    let sun = state
-        .objects
-        .iter()
-        .find(|o| o.category.0 == STAR_CATEGORY)
-        .map_or_else(solar_system_origin, |o| o.position);
-    let bodies = state
+    let bodies: Vec<BodyDraw> = state
         .objects
         .iter()
         .filter_map(|o| {
@@ -155,9 +180,29 @@ pub fn bridge(state: &FrameState, shapes: &ShapeTable) -> Bridged {
                 orientation: o.orientation,
                 material: MaterialKey(material),
                 shape: shapes.shape_of(o.id, o.radius_m),
+                emission: render_emission(o),
+                tint: o.tint.map(render_tint),
             })
         })
         .collect();
+    let lights: Vec<LightSource> = bodies
+        .iter()
+        .filter_map(|b| {
+            let emission = b.emission.as_ref()?;
+            Some(LightSource::new(b.key, b.position, b.radius_m, emission))
+        })
+        .collect();
+    let is_sun = |key: u64| {
+        state
+            .objects
+            .iter()
+            .any(|o| o.id.0 == key && o.horizons_id.as_deref() == Some(SUN_HORIZONS_ID))
+    };
+    let sun = lights
+        .iter()
+        .find(|l| is_sun(l.key))
+        .or(lights.first())
+        .map(|l| l.position);
     let marker_sources = state
         .objects
         .iter()
@@ -170,6 +215,7 @@ pub fn bridge(state: &FrameState, shapes: &ShapeTable) -> Bridged {
     Bridged {
         bodies,
         points: state.test_mass_positions.clone(),
+        lights,
         sun,
         marker_sources,
     }
@@ -273,31 +319,36 @@ mod tests {
     }
 
     #[test]
-    fn spheres_become_bodies_and_the_first_star_is_the_sun() {
-        let state = FrameState {
-            t_tdb_s: 0.0,
-            objects: vec![
-                sample(1, "planet", 5.0, RenderHint::Sphere { texture: None }),
-                sample(
-                    2,
-                    "star",
-                    9.0,
-                    RenderHint::Sphere {
-                        texture: Some("sun".into()),
-                    },
-                ),
-                sample(3, "asteroid", 7.0, RenderHint::Point),
-            ],
-            test_mass_positions: Vec::new(),
-            fidelity_by_region: Vec::new(),
-        };
+    fn spheres_become_bodies_and_only_an_emitting_body_lights_the_scene() {
+        // La première étoile de catégorie n'éclaire pas sans émission ; le corps qui en porte une le fait.
+        let mut emitter = sample(4, "planet", 11.0, RenderHint::Sphere { texture: None });
+        emitter.emission = Some(Emission {
+            radius_m: 1.0,
+            effective_temperature_k: 3000.0,
+            luminosity_w: 1.0,
+        });
+        let state = state(vec![
+            sample(1, "planet", 5.0, RenderHint::Sphere { texture: None }),
+            sample(
+                2,
+                "star",
+                9.0,
+                RenderHint::Sphere {
+                    texture: Some("sun".into()),
+                },
+            ),
+            sample(3, "asteroid", 7.0, RenderHint::Point),
+            emitter,
+        ]);
         let b = bridge(&state, &ShapeTable::default());
-        assert_eq!(b.bodies.len(), 2);
+        assert_eq!(b.bodies.len(), 3);
         assert_eq!(b.bodies[0].material, MaterialKey("planet".into()));
         assert_eq!(b.bodies[1].material, MaterialKey("sun".into()));
-        assert_eq!(b.sun, state.objects[1].position);
+        assert_eq!(b.lights.len(), 1);
+        assert_eq!(b.lights[0].key, 4);
+        assert_eq!(b.sun, Some(state.objects[3].position));
         // Tous les objets, y compris les points, sont candidats à un marqueur.
-        assert_eq!(b.marker_sources.len(), 3);
+        assert_eq!(b.marker_sources.len(), 4);
     }
 
     #[test]
@@ -315,10 +366,18 @@ mod tests {
     }
 
     #[test]
-    fn without_a_star_the_light_comes_from_the_solar_system_origin_not_from_sgr_a_star() {
+    fn without_an_emitting_body_there_is_no_light() {
         let b = bridge(&state(Vec::new()), &ShapeTable::default());
-        assert_eq!(b.sun, solar_system_origin());
-        assert_ne!(b.sun, UniversePos::ORIGIN);
+        assert!(b.lights.is_empty(), "aucune source : {:?}", b.lights);
+        assert_eq!(b.sun, None);
+        // Un corps de catégorie « star » sans émission n'éclaire pas davantage.
+        let dark = state(vec![sample(
+            1,
+            "star",
+            5.0,
+            RenderHint::Sphere { texture: None },
+        )]);
+        assert!(bridge(&dark, &ShapeTable::default()).lights.is_empty());
     }
 
     #[test]

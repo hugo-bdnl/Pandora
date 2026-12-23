@@ -42,21 +42,31 @@ fn karis(c: vec3<f32>) -> f32 {
     return 1.0 / (1.0 + luma(c));
 }
 
-fn prepare(c: vec3<f32>) -> vec3<f32> {
-    return min(c * state.display_scale, vec3<f32>(p.clamp_value));
+// `a` > 1 : le bloc contient une étoile ; la borne garde alors sa chromaticité (sans effet sur une source blanche).
+fn prepare(c: vec4<f32>) -> vec3<f32> {
+    let shown = c.rgb * state.display_scale;
+    if (c.a > 1.001) {
+        let peak = max(shown.r, max(shown.g, shown.b));
+        return shown * min(p.clamp_value / max(peak, 1.0e-20), 1.0);
+    }
+    return min(shown, vec3<f32>(p.clamp_value));
 }
 
 // Le HDR est un `Rgba32Float` NON filtrable (ADR-0026 : pas de `FLOAT32_FILTERABLE` exigé). Tous les échantillons de la
 // première réduction tombent sur un coin de texel (`uv * taille` entier) : le filtrage bilinéaire matériel y valait
 // exactement la moyenne 2 x 2 des quatre texels voisins. On la refait avec `textureLoad` (bord répété comme `ClampToEdge`).
-fn load_clamped(ix: i32, iy: i32) -> vec3<f32> {
+fn load_clamped(ix: i32, iy: i32) -> vec4<f32> {
     let size = vec2<i32>(textureDimensions(src));
-    return textureLoad(src, vec2<i32>(clamp(ix, 0, size.x - 1), clamp(iy, 0, size.y - 1)), 0).rgb;
+    return textureLoad(src, vec2<i32>(clamp(ix, 0, size.x - 1), clamp(iy, 0, size.y - 1)), 0);
 }
 
-// Moyenne 2 x 2 autour du coin (cx, cy) : texels (cx - 1, cy - 1) à (cx, cy).
-fn tap_box(cx: i32, cy: i32) -> vec3<f32> {
-    return (load_clamped(cx - 1, cy - 1) + load_clamped(cx, cy - 1) + load_clamped(cx - 1, cy) + load_clamped(cx, cy)) * 0.25;
+// Moyenne 2 x 2 autour du coin (cx, cy) : texels (cx - 1, cy - 1) à (cx, cy). Alpha : le plus grand des quatre.
+fn tap_box(cx: i32, cy: i32) -> vec4<f32> {
+    let a = load_clamped(cx - 1, cy - 1);
+    let b = load_clamped(cx, cy - 1);
+    let c = load_clamped(cx - 1, cy);
+    let d = load_clamped(cx, cy);
+    return vec4<f32>((a.rgb + b.rgb + c.rgb + d.rgb) * 0.25, max(max(a.a, b.a), max(c.a, d.a)));
 }
 
 @fragment

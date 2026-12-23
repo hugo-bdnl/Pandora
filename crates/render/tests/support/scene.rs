@@ -50,6 +50,8 @@ fn body(key: u64, centre: DVec3, radius: f64, q: DQuat, material: &str) -> BodyD
         orientation: q,
         material: MaterialKey(material.to_owned()),
         shape: None,
+        emission: (material == "sun").then(pandora_render::Emission::sun),
+        tint: None,
     }
 }
 
@@ -428,7 +430,7 @@ fn render_with(
     let cam = CameraView::looking_along(pos(shot.camera), shot.target - shot.camera, shot.up, FOV);
     h.render(&RenderFrame {
         camera: cam,
-        sun,
+        lights: &[pandora_render::LightSource::sun(sun)],
         bodies,
         points: &[],
         markers: &[],

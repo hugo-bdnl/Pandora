@@ -320,12 +320,12 @@ impl Scene {
         bodies.extend(self.shaped_draws(t_tdb_s)?);
         let frame = RenderFrame {
             camera: pandora_coords::CameraView::looking_along(
-                bridged.sun,
+                bridged.sun.unwrap_or(UniversePos::ORIGIN),
                 DVec3::X,
                 DVec3::Z,
                 pandora_coords::DEFAULT_FOV_Y_RAD,
             ),
-            sun: bridged.sun,
+            lights: &bridged.lights,
             bodies: &bodies,
             points: &[],
             markers: &[],
@@ -366,6 +366,8 @@ impl Scene {
                 orientation: pandora_app::orientation::body_orientation(&body.id, t_tdb_s),
                 material: self.material_of(&body.id, false),
                 shape: Some(*shape),
+                emission: None,
+                tint: None,
             });
         }
         Ok(out)

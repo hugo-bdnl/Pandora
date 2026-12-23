@@ -39,6 +39,8 @@ fn body(key: u64, material: &str, center: DVec3, radius_m: f64, q: DQuat) -> Bod
         orientation: q,
         material: MaterialKey(material.to_owned()),
         shape: None,
+        emission: None,
+        tint: None,
     }
 }
 
@@ -84,7 +86,7 @@ fn screen_view(camera: &CameraView, sun: UniversePos, scale: f64) -> ScreenView<
         camera,
         viewport_px: VIEWPORT,
         scale,
-        sun,
+        sun: Some(sun),
     }
 }
 

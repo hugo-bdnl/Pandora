@@ -24,7 +24,6 @@ use crate::pass::{
     FrameInputs, FrameTargets, PassResult, RenderPass, TargetFormats, with_validation_scope,
 };
 use crate::photometry;
-use crate::planet::SUN_MATERIAL_KEY;
 use crate::profiling::{Zone, zone};
 use crate::tonemap::PostSettings;
 
@@ -143,9 +142,13 @@ pub struct StarsPass {
     pipeline: wgpu::RenderPipeline,
     /// Étoiles du catalogue (directions en repère monde, rotation = matrice de vue).
     stars: Batch,
-    /// Sources recalculées à chaque frame en repère vue (le Soleil réduit), rotation = identité.
+    /// Sources recalculées à chaque frame en repère vue : le Soleil réduit (blanc de référence), rotation = identité.
     dynamic: Batch,
     dynamic_scratch: Vec<SourceInstance>,
+    /// Étoiles réduites colorées : leurs pixels sont marqués émetteurs (exposition, teinte conservée à saturation).
+    emitters: Batch,
+    emitter_scratch: Vec<SourceInstance>,
+    emitter_pipeline: wgpu::RenderPipeline,
     size_px: [u32; 2],
     /// Point d'où le catalogue est vu (barycentre du système solaire), origine des `distance_pc`.
     origin: UniversePos,
@@ -191,64 +194,78 @@ impl StarsPass {
             dst_factor: wgpu::BlendFactor::One,
             operation: wgpu::BlendOperation::Add,
         };
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("stars"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_main"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<SourceInstance>() as u64,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x3,
-                        1 => Float32x3,
-                        2 => Float32,
-                        3 => Float32,
-                        4 => Unorm8x4
-                    ],
-                })],
-            },
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleStrip,
-                cull_mode: None,
-                ..Default::default()
-            },
-            // Source à l'infini (profondeur 0) : visible seulement là où aucun corps n'a écrit de profondeur.
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_main"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: formats.hdr,
-                    blend: Some(wgpu::BlendState {
-                        color: additive,
-                        alpha: wgpu::BlendComponent {
-                            src_factor: wgpu::BlendFactor::Zero,
-                            dst_factor: wgpu::BlendFactor::One,
-                            operation: wgpu::BlendOperation::Add,
-                        },
-                    }),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+        let make_pipeline = |entry: &str, alpha: wgpu::BlendComponent| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("stars"),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs_main"),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    buffers: &[Some(wgpu::VertexBufferLayout {
+                        array_stride: std::mem::size_of::<SourceInstance>() as u64,
+                        step_mode: wgpu::VertexStepMode::Instance,
+                        attributes: &wgpu::vertex_attr_array![
+                            0 => Float32x3,
+                            1 => Float32x3,
+                            2 => Float32,
+                            3 => Float32,
+                            4 => Unorm8x4
+                        ],
+                    })],
+                },
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleStrip,
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                // Source à l'infini (profondeur 0) : visible seulement là où aucun corps n'a écrit de profondeur.
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                    stencil: wgpu::StencilState::default(),
+                    bias: wgpu::DepthBiasState::default(),
+                }),
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some(entry),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: formats.hdr,
+                        blend: Some(wgpu::BlendState {
+                            color: additive,
+                            alpha,
+                        }),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        // Le Soleil et le catalogue laissent l'alpha intact ; une étoile colorée y écrit la marque d'émetteur (maximum).
+        let keep = wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::Zero,
+            dst_factor: wgpu::BlendFactor::One,
+            operation: wgpu::BlendOperation::Add,
+        };
+        let mark = wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::One,
+            dst_factor: wgpu::BlendFactor::One,
+            operation: wgpu::BlendOperation::Max,
+        };
+        let pipeline = make_pipeline("fs_main", keep);
+        let emitter_pipeline = make_pipeline("fs_emitter", mark);
         Self {
             pipeline,
             stars: Batch::new(device, &layout, "stars-catalogue"),
             dynamic: Batch::new(device, &layout, "stars-dynamic"),
             dynamic_scratch: Vec::new(),
+            emitters: Batch::new(device, &layout, "stars-emitters"),
+            emitter_scratch: Vec::new(),
+            emitter_pipeline,
             size_px: [1, 1],
             origin: UniversePos::ORIGIN,
             passes_opened: 0,
@@ -299,32 +316,46 @@ impl StarsPass {
         ]
     }
 
-    /// Soleil réduit : source dans le repère vue, `None` s'il est résolu, absent ou derrière la caméra.
-    fn sun_source(&self, frame: &FrameInputs<'_>) -> Option<SourceInstance> {
+    /// Étoiles de moins de 2 px (ADR-0031 point 7) : une source dans le repère vue par corps émissif non résolu, de même
+    /// flux que son disque. `reference` reçoit les Soleils de référence, `coloured` les autres.
+    fn emitter_sources(
+        &self,
+        frame: &FrameInputs<'_>,
+        reference: &mut Vec<SourceInstance>,
+        coloured: &mut Vec<SourceInstance>,
+    ) {
         let f = frame.frame;
-        let body = f.bodies.iter().find(|b| b.material.0 == SUN_MATERIAL_KEY)?;
-        // Même expression que la passe `planets` (`collect_visible`) : le vecteur est tourné dans le repère vue AVANT d'en
-        // prendre la norme, pour que la décision disque / source ponctuelle soit identique au dernier bit.
-        let in_view_m = f.camera.orientation.conjugate()
-            * pandora_coords::UniversePos::delta_m(f.camera.position, body.position);
-        let distance = in_view_m.length();
-        if distance <= 0.0 {
-            return None;
+        let to_view = f.camera.orientation.conjugate();
+        for body in f.bodies {
+            let Some(emission) = &body.emission else {
+                continue;
+            };
+            // Même expression que la passe `planets` (`collect_visible`) : le vecteur est tourné dans le repère vue AVANT
+            // d'en prendre la norme, pour que la décision disque / source ponctuelle soit identique au dernier bit.
+            let in_view_m =
+                to_view * pandora_coords::UniversePos::delta_m(f.camera.position, body.position);
+            let distance = in_view_m.length();
+            if distance <= 0.0 {
+                continue;
+            }
+            let radius = crate::frame::displayed_radius_m(body.radius_m, f.radius_scale, distance);
+            if photometry::sun_is_resolved(radius, distance, f.camera.fov_y_rad, self.size_px[1]) {
+                continue;
+            }
+            let lux = emission.luminance_cd_m2 * photometry::disc_solid_angle(radius, distance);
+            let instance = SourceInstance {
+                dir_epoch: (in_view_m / distance).as_vec3().to_array(),
+                pm_rad_per_yr: [0.0; 3],
+                distance_pc: 1.0,
+                lux_at_catalogue: (lux * photometry::HDR_PRE_EXPOSURE) as f32,
+                rgb: emission.point_rgb8(),
+            };
+            if emission.reference_white {
+                reference.push(instance);
+            } else {
+                coloured.push(instance);
+            }
         }
-        let radius = crate::frame::displayed_radius_m(body.radius_m, f.radius_scale, distance);
-        if photometry::sun_is_resolved(radius, distance, f.camera.fov_y_rad, self.size_px[1]) {
-            return None;
-        }
-        let in_view = (in_view_m / distance).as_vec3();
-        let lux =
-            photometry::sun_disc_mean_luminance() * photometry::disc_solid_angle(radius, distance);
-        Some(SourceInstance {
-            dir_epoch: in_view.to_array(),
-            pm_rad_per_yr: [0.0; 3],
-            distance_pc: 1.0,
-            lux_at_catalogue: (lux * photometry::HDR_PRE_EXPOSURE) as f32,
-            rgb: color::star_rgb8(Some(color::SUN_TEMPERATURE_K as f32)),
-        })
     }
 }
 
@@ -334,7 +365,7 @@ impl RenderPass for StarsPass {
     }
 
     fn will_record(&self) -> bool {
-        self.stars.count + self.dynamic.count > 0
+        self.stars.count + self.dynamic.count + self.emitters.count > 0
     }
 
     fn set_stars(
@@ -356,14 +387,25 @@ impl RenderPass for StarsPass {
         let aspect = self.size_px[0] as f32 / self.size_px[1].max(1) as f32;
         let tan_half = [tan_y * aspect, tan_y];
         let mut scratch = std::mem::take(&mut self.dynamic_scratch);
+        let mut coloured = std::mem::take(&mut self.emitter_scratch);
         scratch.clear();
-        scratch.extend(self.sun_source(frame));
+        coloured.clear();
+        self.emitter_sources(frame, &mut scratch, &mut coloured);
         {
             let _wgpu = zone(Zone::Wgpu);
             self.dynamic.upload(gpu, "stars-dynamic", &scratch);
             let bias_ev = photometry::effective_bias_ev(
                 f64::from(frame.camera.exposure_bias_ev),
                 f64::from(self.settings.exposure_bias_ev()),
+            );
+            self.emitters.upload(gpu, "stars-emitters", &coloured);
+            self.emitters.write_params(
+                &gpu.queue,
+                Mat4::IDENTITY,
+                tan_half,
+                self.size_px,
+                bias_ev,
+                [0.0; 4],
             );
             // Le Soleil réduit est déjà dans le repère vue : pas de parallaxe ni de mouvement propre.
             self.dynamic.write_params(
@@ -385,6 +427,7 @@ impl RenderPass for StarsPass {
             );
         }
         self.dynamic_scratch = scratch;
+        self.emitter_scratch = coloured;
     }
 
     fn record(
@@ -419,11 +462,15 @@ impl RenderPass for StarsPass {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(&self.pipeline);
-        for batch in [&self.stars, &self.dynamic] {
+        for (pipeline, batch) in [
+            (&self.pipeline, &self.stars),
+            (&self.pipeline, &self.dynamic),
+            (&self.emitter_pipeline, &self.emitters),
+        ] {
             if batch.count == 0 {
                 continue;
             }
+            pass.set_pipeline(pipeline);
             pass.set_bind_group(0, &batch.bind_group, &[]);
             pass.set_vertex_buffer(0, batch.buffer.slice(..));
             pass.draw(0..4, 0..batch.count as u32);

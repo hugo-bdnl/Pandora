@@ -46,6 +46,15 @@ struct View {
 @group(3) @binding(2) var<storage, read> ring_shadows: array<RingShadow>;
 @group(3) @binding(3) var ring_strip: texture_2d_array<f32>;
 @group(3) @binding(4) var ring_sampler: sampler;
+// Lumière reçue par l'instance (lot 2 d'E2.1, ADR-0031) : couleur de la source dominante, puis les autres sources en
+// Lambert simple, sans ombre (miroir de `light::BodyLights`).
+struct BodyLights {
+    info: vec4<u32>,
+    dominant_rgb: vec4<f32>,
+    direction: array<vec4<f32>, 4>,
+    radiance: array<vec4<f32>, 4>,
+};
+@group(3) @binding(5) var<storage, read> body_lights: array<BodyLights>;
 
 const UMBRA_COUNT: u32 = 91u;
 const UMBRA_Q_MAX: f32 = 1.8;
@@ -109,6 +118,8 @@ struct FsOut {
 };
 
 const PI: f32 = 3.14159265358979;
+// Valeur stockée (`luminance x pré-exposition`) de 2^18 cd/m², le seuil « émetteur » de `exposure.wgsl`.
+const BRIGHT_SURFACE_STORED: f32 = 3.93216;
 
 // Rotation de `v` par le quaternion unitaire `q` (x, y, z, w).
 fn rotate(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> {
@@ -218,10 +229,16 @@ fn fs_main(in: VsOut) -> FsOut {
     let cos_incidence = max(dot(normal, in.light.xyz), 0.0);
     let surface = in.color_shade.rgb * texel.rgb;
     var radiance: vec3<f32>;
+    // Alpha du tampon HDR, lu par l'exposition et le tonemapping : 1 = comme en E1.2 (surface, Soleil de référence) ;
+    // 2 = étoile colorée ; -1 = surface éclairée au-delà de 2^18 cd/m², que l'exposition garde dans la mesure (un mélange
+    // alpha par-dessus reste <= 1 : jamais confondu avec un émetteur).
+    var mark = 1.0;
     if (in.color_shade.a > 1.5) {
-        // Soleil : luminance émise, assombrissement centre-bord (mu = cosinus entre la normale et la direction de visée).
+        // Étoile : luminance émise et couleur, assombrissement centre-bord du Soleil (mu = cosinus entre la normale et la
+        // direction de visée).
         let mu = clamp(dot(normal, -ray), 0.0, 1.0);
-        radiance = vec3<f32>(in.photo.y * (SH_A0 + mu * (SH_A1 + SH_A2 * mu)));
+        radiance = in.color_shade.rgb * (in.photo.y * (SH_A0 + mu * (SH_A1 + SH_A2 * mu)));
+        mark = select(2.0, 1.0, in.color_shade.a > 2.5);
     } else if (in.color_shade.a > 0.5) {
         var illumination = vec3<f32>(cos_incidence);
         if (in.photo.y > 0.5) {
@@ -238,12 +255,25 @@ fn fs_main(in: VsOut) -> FsOut {
         if (ring_shadows[in.instance].axis.w > 0.5 && cos_incidence > 0.0) {
             illumination = illumination * ring_shadow_factor(ring_shadows[in.instance], x);
         }
-        radiance = surface * (in.photo.x * illumination) + night_texel.rgb * in.photo.z;
+        let dominant_rgb = body_lights[in.instance].dominant_rgb.rgb;
+        radiance = surface * (in.photo.x * illumination) * dominant_rgb + night_texel.rgb * in.photo.z;
+        let count = body_lights[in.instance].info.x;
+        for (var i = 0u; i < count; i++) {
+            let mu_i = dot(normal, body_lights[in.instance].direction[i].xyz);
+            var lit = vec3<f32>(max(mu_i, 0.0));
+            if (in.photo.y > 0.5) {
+                lit = textureSampleLevel(ground_lut, ground_sampler, vec2<f32>(clamp(mu_i, -1.0, 1.0) * 0.5 + 0.5, 0.5), 0.0).rgb;
+            }
+            radiance += surface * body_lights[in.instance].radiance[i].rgb * lit;
+        }
+        if (dot(radiance, vec3<f32>(0.2126, 0.7152, 0.0722)) >= BRIGHT_SURFACE_STORED) {
+            mark = -1.0;
+        }
     } else {
         radiance = surface;
     }
     var out: FsOut;
-    out.color = vec4<f32>(radiance, 1.0);
+    out.color = vec4<f32>(radiance, mark);
     out.depth = view.near / tcam;
     return out;
 }

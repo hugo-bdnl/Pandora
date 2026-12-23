@@ -190,9 +190,11 @@ struct RingInstance {
     /// x = rayon équatorial de la planète (m), y = rapport polaire / équatorial, z = 1 si l'ombre est active (0 : coupée, ou
     /// mode agrandi, D116), w = rayon du Soleil (m).
     shape: [f32; 4],
+    /// Couleur de la source dominante (luminance 1).
+    colour: [f32; 4],
 }
 
-const ATTRIBUTES: [wgpu::VertexAttribute; 10] = wgpu::vertex_attr_array![
+const ATTRIBUTES: [wgpu::VertexAttribute; 11] = wgpu::vertex_attr_array![
     0 => Float32x4,
     1 => Float32x4,
     2 => Float32x4,
@@ -203,6 +205,7 @@ const ATTRIBUTES: [wgpu::VertexAttribute; 10] = wgpu::vertex_attr_array![
     7 => Float32x4,
     8 => Float32x4,
     9 => Float32x4,
+    10 => Float32x4,
 ];
 
 /// Un disque dessiné : rectangle de ciseau et texture (indice dans la liste des matériaux d'anneaux de la frame).
@@ -413,7 +416,10 @@ fn ring_instance(
         / body.radius_m.max(1.0);
     let (inner, outer) = (spec.inner_m * scale, spec.outer_m * scale);
     let scissor = sphere_footprint(center, outer, tan_half, size_px)?;
-    let to_sun = UniversePos::delta_m(body.position, f.sun);
+    let source = crate::light::dominant(f.lights, body.position).map(|i| &f.lights[i]);
+    let to_sun = source.map_or(DVec3::ZERO, |l| {
+        UniversePos::delta_m(body.position, l.position)
+    });
     let light_world = if to_sun.length_squared() > 0.0 {
         to_sun.normalize()
     } else {
@@ -425,8 +431,13 @@ fn ring_instance(
     } else {
         crate::photometry::AU_M
     };
-    let illumination = lambert_override
-        .unwrap_or_else(|| crate::photometry::lambert_hdr_scale(sun_distance) as f32);
+    let illumination = lambert_override.unwrap_or_else(|| {
+        source.map_or(0.0, |l| {
+            (l.illuminance_lux(sun_distance) * crate::photometry::HDR_PRE_EXPOSURE
+                / std::f64::consts::PI) as f32
+        })
+    });
+    let colour = source.map_or([1.0; 3], |l| l.rgb);
     let axis_world = body.orientation * DVec3::Y;
     let axis = (to_view * axis_world).as_vec3();
     let light = (to_view * light_world).as_vec3();
@@ -445,7 +456,7 @@ fn ring_instance(
                 equatorial_m as f32,
                 polar_ratio as f32,
                 1.0,
-                crate::photometry::SUN_RADIUS_M as f32,
+                source.map_or(0.0, |l| l.radius_m) as f32,
             ],
         )
     } else {
@@ -473,6 +484,7 @@ fn ring_instance(
         layers,
         sun,
         shape,
+        colour: [colour[0], colour[1], colour[2], 0.0],
     };
     Some((
         instance,
@@ -488,8 +500,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn instance_is_160_bytes() {
-        assert_eq!(std::mem::size_of::<RingInstance>(), 160);
+    fn instance_is_176_bytes() {
+        assert_eq!(std::mem::size_of::<RingInstance>(), 176);
     }
 
     #[test]

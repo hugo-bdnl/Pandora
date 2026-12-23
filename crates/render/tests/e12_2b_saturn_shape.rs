@@ -40,12 +40,18 @@ fn render(h: &mut Harness, pole_rotation: DQuat) -> Rendered {
         orientation: pole_rotation,
         material: MaterialKey("saturn".to_owned()),
         shape: saturn_shape(58_232_000.0),
+        emission: None,
+        tint: None,
     };
     let bodies = [body];
     let cam = camera(DVec3::new(0.0, 0.0, DISTANCE_M), DVec3::ZERO, FOV_Y_RAD);
     let frame = RenderFrame {
         camera: cam,
-        sun: pos(DVec3::new(0.0, 0.0, 9.5 * ph::AU_M)),
+        lights: &[pandora_render::LightSource::sun(pos(DVec3::new(
+            0.0,
+            0.0,
+            9.5 * ph::AU_M,
+        )))],
         bodies: &bodies,
         points: &[],
         markers: &[],
