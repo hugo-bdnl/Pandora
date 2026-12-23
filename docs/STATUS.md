@@ -25,16 +25,17 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-Modèle physique d'E2.1 (`astrophysicist`, branche `docs/e2.1-physique`). Cadrage d'E2.1 fusionné dans `main` : 30 critères, lots 0 à 6, ADR-0030 à 0032 acceptées, `catalogue-evenements.md`.
+Spec E2.1 (`product-owner`, branche `docs/e2.1-physique`) ; modèle physique fait et recalculé (`docs/physics/creation-astres.md`, `TOL-81` à `TOL-88`). Cadrage d'E2.1 fusionné dans `main` : 30 critères, lots 0 à 6, ADR-0030 à 0032 acceptées, `catalogue-evenements.md`.
 
 ## Prochaines étapes
 
-1. Modèle physique d'E2.1 dans `docs/physics/` (`astrophysicist`), puis spec E2.1 (`product-owner`).
+1. Relire la spec E2.1, puis la faire accepter par l'owner.
 2. Lot 0 d'E2.1 (D150) : optimisation courte du noyau massif, banc d'entrée avec une planète serrée, seuils D151.
 
 ## En attente owner
 
-Rien. Prochaine campagne de performance : banc d'entrée du lot 0 d'E2.1, PC au repos.
+- Éclat des étoiles froides : corps noir (ADR-0031) ou table mesurée (recommandée, amendement).
+- Prochaine campagne de performance : banc d'entrée du lot 0 d'E2.1, PC au repos.
 
 ## Suivis
 
