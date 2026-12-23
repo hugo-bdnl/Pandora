@@ -1,14 +1,11 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-23 (70 CA sur 70 conclus ; E1.2 attend la barrière finale et l'accord de clôture)_
+_Mis à jour : 2026-12-23 (E1.2 close, D146)_
 
 ## Phase
 
-**E1.2 : lunes, aplatissement, ombres et éclipses**, lots 0 à 3 faits, lot 4 : 4a à 4d faits. Branche d'étape :
-`feat/e1.2-cadrage` (poussée, lots 3 à 4d et l'avancement de 4e et 4f fusionnés). Cadrage : `docs/00-cadrage/perimetre.md` § E1.2 ;
-spec : `docs/specs/004-e1.2-lunes-ombres-eclipses.md` (70 CA) ; architecture : ADR-0029 ; physique :
-`docs/physics/lunes-et-aplatissement.md`, `ombres-eclipses.md`, `orientation-corps.md`, TOL-60 à TOL-80 ; décisions :
-`docs/00-cadrage/decisions-owner.md` (D145 dernière).
+**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. Prochaine étape : **E2.1 Créateur**, à cadrer (`docs/00-cadrage/perimetre.md`).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D146 dernière).
 
 ## Cap
 
@@ -17,48 +14,32 @@ Livrables dans l'ordre E1 à E10 (`perimetre.md`). 60 fps par défaut, ≥ 30 fp
 Dépôt public, MIT OR Apache-2.0. 0 € en développement, qualité avant délai.
 Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
-## Fait (commité)
+## Fait
 
-- **E1.1** close (D98, release `e1.1`) : `docs/specs/003-e1.1-systeme-solaire-natif.validation.md`.
-- **Cadrage E1.2**, spec 004, physique, vision v3 ; audit du dépôt (`6817481`).
-- **0a** relevé agents (`tools/agent_metrics`) ; **B0** banc de coût (D120).
-- **1a** à **1h** physique des lunes, J2/J4, événements, formats v2, formes de collision (`6662c6e` à `169f0a5`).
-- **2b** à **2e** rendu : aplatissement, ombres, textures des lunes, temps de lumière (`65bfc06` à `da5f05a`).
-- **3** (fusionné et poussé le 2026-12-17) : 3a panneau, 3b notifications, 3c recherche et marqueurs, 3d fin de plage, 3e « non
-  cartographié », 3g axes et rotation des corps (D136), 3f refus des fichiers d'avant les lunes et démo régénérée ; plus
-  deux correctifs : atmosphère de la Terre aplatie, écran blanc près des lunes peu éclairées.
-- **3h** (D137, CA-147, fusionné et poussé) : lune libérée aussi signalée pour la Lune terrestre, plusieurs
-  lunes au même instant et une lune d'un système dissous.
+- **E1.1** système solaire natif : `docs/specs/003-e1.1-systeme-solaire-natif.validation.md`, release `e1.1`.
+- **E1.2** lunes, aplatissement, ombres et éclipses : spec `docs/specs/004-e1.2-lunes-ombres-eclipses.md`, rapport
+  `004-e1.2-lunes-ombres-eclipses.validation.md` (70 CA : 64 PASS dont 3 sur décision, 3 consignés, 3 écarts acceptés), ADR-0029,
+  physique `lunes-et-aplatissement.md`, `ombres-eclipses.md`, `orientation-corps.md`. Barrière finale 2719/2719.
+- Vidéo de recette : release `e1.2-video-0.1.1`. Version jouable : `D:\Projects\Pandora-jeu\Pandora-0.1.1\pandora.exe` (hors dépôt).
 
 ## En cours
 
-- **4a** recette hors performance (`measurements/4a/verdicts.md`) ; **4a-bis** tests en deux niveaux (D138).
-- **4b** banc physique long et correctif « option A » (`measurements/4b/verdicts.md` § 8). Parties d'avant 4b refusées.
-- **4c** campagne de performance n° 2 (`measurements/4c/verdicts.md`), fusionné et poussé ; CA-156 écart accepté (D139) ;
-  CA-158 consigné (0,165 an/s), écart accepté (D142).
-- **4d** captures (`measurements/4d/README.md`), fusionné et poussé : cinq captures validées (CA-123, D140),
-  `T_aer` calé à 0,12, références CA-60 n° 1, 2, 3 et 5 remplacées (CA-162), test sur la scène du produit, faux liseré
-  bleu des anneaux de Saturne corrigé. Une revue faite, défauts majeurs corrigés.
-- **4e**, branche `feat/e1.2-4e` (`measurements/4e/README.md`) : écarts présentés (D141, D142), version 0.1.1 construite ;
-  vidéo de l'owner relue et publiée (release `e1.2-video-0.1.1` ; CA-128, CA-145, CA-146 PASS).
-- **4f**, même branche : `docs/specs/004-e1.2-lunes-ombres-eclipses.validation.md`, 70 CA conclus (61 PASS, 3 PASS sur
-  décision, 3 consignés, 3 écarts acceptés : D139, D143, D145). Jeu complet 2719/2719 à `22c9191`, tests longs, éclipses et fuzz rejoués (`measurements/4f/`) ; test `p5d_host` et
-  débordement de mémoire GPU des tests corrigés ; relevé agents reconstruit (`--lots`).
-- Version jouable pour l'owner : `D:\Projects\Pandora-jeu\Pandora-0.1.1\pandora.exe` (dossier portable, hors dépôt) ; zip de la 0.1.0 en pré-version GitHub `e1.2-preview-0.1.0`.
+Rien.
 
 ## Prochaines étapes
 
-1. Barrière finale (deux niveaux de tests), accord owner, clôture d'E1.2, fusion dans `main`.
+1. Cadrage d'E2.1 (`/cadrage`), avec l'allègement éventuel des validations par lot.
+2. Avant E2 : débit de la scène de charge (D142), puis campagne de performance 4c à rejouer (réserve R3).
 
 ## En attente owner
 
-- Clôture d'E1.2 et fusion de `feat/e1.2-cadrage` dans `main`.
-- Plus tard : campagne de mesure officielle ENF-05 (débit à 26 corps), PC au repos.
+- Lancer le cadrage d'E2.1.
+- PC au repos (environ 1 h 40) pour la campagne de performance ; plus tard, campagne officielle ENF-05.
 
 ## Suivis
 
-`docs/SUIVIS.md`, une ligne par point. Hors E1.2 : `target/` vidé au-delà de 30 Go en fin de lot (règle d'hygiène disque, owner 2026-12-17) ; 5 ans/s plafonné à 1,8 an/s par
-la physique ; test `u4_demo_plays_without_intervention` intermittent.
+`docs/SUIVIS.md`, une ligne par point. À retenir : fenêtre blanche au lancement ; impact de la démo du côté sombre de la Lune ; baisse de
+débit du PC à expliquer (D145) ; Obéron (D143) ; test `u4_demo_plays_without_intervention` intermittent.
 
 ## Règles d'équipe
 
