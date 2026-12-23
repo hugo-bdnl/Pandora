@@ -1,0 +1,106 @@
+{
+  "perf": {
+    "block": [
+      {
+        "scene": "e12",
+        "bodies": "14",
+        "steps": "2866",
+        "span_years": "10.0015",
+        "steps_per_year": "286.6",
+        "us_per_step": "28.495"
+      },
+      {
+        "scene": "reference",
+        "bodies": "24",
+        "steps": "2866",
+        "span_years": "10.0015",
+        "steps_per_year": "286.6",
+        "us_per_step": "58.045"
+      },
+      {
+        "scene": "tight",
+        "bodies": "25",
+        "steps": "33378",
+        "span_years": "10.0002",
+        "steps_per_year": "3337.7",
+        "us_per_step": "54.042"
+      }
+    ],
+    "world": [
+      {
+        "scene": "e12",
+        "threads": "12",
+        "massive": "26",
+        "test_masses": "10000",
+        "rounds": "3",
+        "years": "3",
+        "s_per_year": "0.4917",
+        "years_per_s": "2.0337",
+        "min_s_per_year": "0.4917",
+        "max_s_per_year": "0.4966"
+      },
+      {
+        "scene": "reference",
+        "threads": "12",
+        "massive": "36",
+        "test_masses": "10000",
+        "rounds": "3",
+        "years": "3",
+        "s_per_year": "0.6657",
+        "years_per_s": "1.5022",
+        "min_s_per_year": "0.6623",
+        "max_s_per_year": "0.6676"
+      },
+      {
+        "scene": "tight",
+        "threads": "12",
+        "massive": "37",
+        "test_masses": "10000",
+        "rounds": "3",
+        "years": "3",
+        "s_per_year": "2.5255",
+        "years_per_s": "0.3960",
+        "min_s_per_year": "2.5152",
+        "max_s_per_year": "2.5604"
+      },
+      {
+        "scene": "e12",
+        "threads": "12",
+        "massive": "26",
+        "test_masses": "0",
+        "rounds": "3",
+        "years": "3",
+        "s_per_year": "0.3306",
+        "years_per_s": "3.0251",
+        "min_s_per_year": "0.3241",
+        "max_s_per_year": "0.3567"
+      },
+      {
+        "scene": "reference",
+        "threads": "12",
+        "massive": "36",
+        "test_masses": "0",
+        "rounds": "3",
+        "years": "3",
+        "s_per_year": "0.3953",
+        "years_per_s": "2.5295",
+        "min_s_per_year": "0.3894",
+        "max_s_per_year": "0.3960"
+      },
+      {
+        "scene": "tight",
+        "threads": "12",
+        "massive": "37",
+        "test_masses": "0",
+        "rounds": "3",
+        "years": "3",
+        "s_per_year": "1.0080",
+        "years_per_s": "0.9921",
+        "min_s_per_year": "1.0065",
+        "max_s_per_year": "1.0350"
+      }
+    ],
+    "commit": "06e35909af05667bf7b88edd3be02e11077c7faf",
+    "official": true
+  }
+}

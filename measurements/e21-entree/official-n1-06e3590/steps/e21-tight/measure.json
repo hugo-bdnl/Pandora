@@ -1,0 +1,181 @@
+{
+  "checks": [
+    {
+      "ca": "169-SER-IMG",
+      "name": "[passe 1] exécution",
+      "status": "FAIL",
+      "measured": "",
+      "threshold": "",
+      "tol": "",
+      "detail": "pilotage (during) en échec : drive.ps1 a rendu le code 4 (voir D:\\Projects\\Pandora\\measurements\\e21-entree\\official\\raw\\e21-tight\\pass-1\\drive.log) : pid=25248 client=1920x1080 origin=0,0\nshot D:\\Projects\\Pandora\\measurements\\e21-entree\\official\\raw\\e21-tight\\pass-1\\warmup.png\nno clean exit",
+      "data": {}
+    },
+    {
+      "ca": "169-SER-IMG",
+      "name": "[passe 2] exécution",
+      "status": "FAIL",
+      "measured": "",
+      "threshold": "",
+      "tol": "",
+      "detail": "pilotage (during) en échec : drive.ps1 a rendu le code 4 (voir D:\\Projects\\Pandora\\measurements\\e21-entree\\official\\raw\\e21-tight\\pass-2\\drive.log) : pid=10344 client=1920x1080 origin=0,0\nshot D:\\Projects\\Pandora\\measurements\\e21-entree\\official\\raw\\e21-tight\\pass-2\\warmup.png\nno clean exit",
+      "data": {}
+    },
+    {
+      "ca": "169-SER-IMG",
+      "name": "[passe 3] exécution",
+      "status": "FAIL",
+      "measured": "",
+      "threshold": "",
+      "tol": "",
+      "detail": "pilotage (during) en échec : drive.ps1 a rendu le code 4 (voir D:\\Projects\\Pandora\\measurements\\e21-entree\\official\\raw\\e21-tight\\pass-3\\drive.log) : pid=41280 client=1920x1080 origin=0,0\nshot D:\\Projects\\Pandora\\measurements\\e21-entree\\official\\raw\\e21-tight\\pass-3\\warmup.png\nno clean exit",
+      "data": {}
+    },
+    {
+      "ca": "169-SER-DEBIT",
+      "name": "[passe 1] exécution",
+      "status": "FAIL",
+      "measured": "",
+      "threshold": "",
+      "tol": "",
+      "detail": "pilotage (during) en échec : drive.ps1 a rendu le code 4 (voir D:\\Projects\\Pandora\\measurements\\e21-entree\\official\\raw\\e21-tight\\pass-1\\drive.log) : pid=25248 client=1920x1080 origin=0,0\nshot D:\\Projects\\Pandora\\measurements\\e21-entree\\official\\raw\\e21-tight\\pass-1\\warmup.png\nno clean exit",
+      "data": {}
+    },
+    {
+      "ca": "169-SER-DEBIT",
+      "name": "[passe 2] exécution",
+      "status": "FAIL",
+      "measured": "",
+      "threshold": "",
+      "tol": "",
+      "detail": "pilotage (during) en échec : drive.ps1 a rendu le code 4 (voir D:\\Projects\\Pandora\\measurements\\e21-entree\\official\\raw\\e21-tight\\pass-2\\drive.log) : pid=10344 client=1920x1080 origin=0,0\nshot D:\\Projects\\Pandora\\measurements\\e21-entree\\official\\raw\\e21-tight\\pass-2\\warmup.png\nno clean exit",
+      "data": {}
+    },
+    {
+      "ca": "169-SER-DEBIT",
+      "name": "[passe 3] exécution",
+      "status": "FAIL",
+      "measured": "",
+      "threshold": "",
+      "tol": "",
+      "detail": "pilotage (during) en échec : drive.ps1 a rendu le code 4 (voir D:\\Projects\\Pandora\\measurements\\e21-entree\\official\\raw\\e21-tight\\pass-3\\drive.log) : pid=41280 client=1920x1080 origin=0,0\nshot D:\\Projects\\Pandora\\measurements\\e21-entree\\official\\raw\\e21-tight\\pass-3\\warmup.png\nno clean exit",
+      "data": {}
+    },
+    {
+      "ca": "169-FLUIDITE",
+      "name": "[tight] nombre de passes relevées",
+      "status": "FAIL",
+      "measured": "0",
+      "threshold": ">= 3",
+      "tol": "CA-169",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "169-SER-IMG",
+      "name": "nombre de passes analysées",
+      "status": "FAIL",
+      "measured": "0",
+      "threshold": ">= 3",
+      "tol": "CA-169",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "169-SER-IMG",
+      "name": "fenêtre mesurée par passe (après chauffe)",
+      "status": "FAIL",
+      "measured": "aucune",
+      "threshold": ">= 60 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "169-SER-DEBIT",
+      "name": "nombre de passes analysées",
+      "status": "FAIL",
+      "measured": "0",
+      "threshold": ">= 3",
+      "tol": "CA-169",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "169-SER-DEBIT",
+      "name": "fenêtre mesurée par passe (après chauffe)",
+      "status": "FAIL",
+      "measured": "aucune",
+      "threshold": ">= 60 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "169-SER-IMG",
+      "name": "[pass-1] ombres actives (run.json)",
+      "status": "ALERT",
+      "measured": "champ `shadows` absent de run.json",
+      "threshold": "shadows.enabled = true et participants > 0",
+      "tol": "CA-150",
+      "detail": "preuve absente : `run.json` d'un binaire antérieur au lot 4c (PROTOCOLE.md § 7) ; le réglage par défaut du produit est « ombres actives » (PostSettings), à confirmer par les captures",
+      "data": {}
+    },
+    {
+      "ca": "169-SER-IMG",
+      "name": "[pass-2] ombres actives (run.json)",
+      "status": "ALERT",
+      "measured": "champ `shadows` absent de run.json",
+      "threshold": "shadows.enabled = true et participants > 0",
+      "tol": "CA-150",
+      "detail": "preuve absente : `run.json` d'un binaire antérieur au lot 4c (PROTOCOLE.md § 7) ; le réglage par défaut du produit est « ombres actives » (PostSettings), à confirmer par les captures",
+      "data": {}
+    },
+    {
+      "ca": "169-SER-IMG",
+      "name": "[pass-3] ombres actives (run.json)",
+      "status": "ALERT",
+      "measured": "champ `shadows` absent de run.json",
+      "threshold": "shadows.enabled = true et participants > 0",
+      "tol": "CA-150",
+      "detail": "preuve absente : `run.json` d'un binaire antérieur au lot 4c (PROTOCOLE.md § 7) ; le réglage par défaut du produit est « ombres actives » (PostSettings), à confirmer par les captures",
+      "data": {}
+    },
+    {
+      "ca": "169-SER-DEBIT",
+      "name": "[pass-1] ombres actives (run.json)",
+      "status": "ALERT",
+      "measured": "champ `shadows` absent de run.json",
+      "threshold": "shadows.enabled = true et participants > 0",
+      "tol": "CA-150",
+      "detail": "preuve absente : `run.json` d'un binaire antérieur au lot 4c (PROTOCOLE.md § 7) ; le réglage par défaut du produit est « ombres actives » (PostSettings), à confirmer par les captures",
+      "data": {}
+    },
+    {
+      "ca": "169-SER-DEBIT",
+      "name": "[pass-2] ombres actives (run.json)",
+      "status": "ALERT",
+      "measured": "champ `shadows` absent de run.json",
+      "threshold": "shadows.enabled = true et participants > 0",
+      "tol": "CA-150",
+      "detail": "preuve absente : `run.json` d'un binaire antérieur au lot 4c (PROTOCOLE.md § 7) ; le réglage par défaut du produit est « ombres actives » (PostSettings), à confirmer par les captures",
+      "data": {}
+    },
+    {
+      "ca": "169-SER-DEBIT",
+      "name": "[pass-3] ombres actives (run.json)",
+      "status": "ALERT",
+      "measured": "champ `shadows` absent de run.json",
+      "threshold": "shadows.enabled = true et participants > 0",
+      "tol": "CA-150",
+      "detail": "preuve absente : `run.json` d'un binaire antérieur au lot 4c (PROTOCOLE.md § 7) ; le réglage par défaut du produit est « ombres actives » (PostSettings), à confirmer par les captures",
+      "data": {}
+    }
+  ],
+  "failed": true,
+  "step": "e21-tight",
+  "perf": {
+    "passes": [],
+    "commit": "06e35909af05667bf7b88edd3be02e11077c7faf",
+    "official": true
+  }
+}

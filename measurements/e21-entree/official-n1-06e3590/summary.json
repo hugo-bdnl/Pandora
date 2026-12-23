@@ -1,0 +1,71 @@
+{
+  "official": true,
+  "header": {
+    "Date (UTC)": "20261223T124804Z",
+    "Mode": "OFFICIEL",
+    "PANDORA_MACHINE": "AMD Ryzen 5 5500, AMD Radeon RX 6700, 16 Go RAM, 1920x1080 (budget-performance.md s.1)",
+    "Commit": "06e35909af05667bf7b88edd3be02e11077c7faf (feat/e2.1-0)",
+    "Arbre": "propre (0 fichiers non suivis)",
+    "Dossier portable": "D:\\Projects\\Pandora-portable\\Pandora-0.0.0-e21",
+    "Commit embarqué du portable": "06e35909af05667bf7b88edd3be02e11077c7faf",
+    "OS": "Microsoft Windows 11 Professionnel 10.0.26300 (build 26300)",
+    "CPU": "AMD Ryzen 5 5500                                (6 c / 12 t)",
+    "RAM": "15.9 Gio (libre au départ : 8 Gio)",
+    "GPU et pilote": "AMD Radeon RX 6700 (pilote Windows 32.0.21045.35002)",
+    "Pilote (run.json du produit)": "{'info': '26.12.1 (AMD proprietary shader compiler)', 'name': 'AMD proprietary driver'}",
+    "Écran": "165.0 Hz, résolution [1920, 1080]",
+    "Alimentation": "{\"activeScheme\": \"GUID du mode de gestion de l'alimentation�: 381b4222-f694-41f0-9685-ff5bb260df2e  (Utilisation normale)\", \"acOverlayGuid\": \"indisponible\", \"bestPerformanceOverlay\": null}",
+    "Disque du portable": "KINGSTON SNV2S1000G / SSD / NVMe",
+    "Charge CPU avant mesure": "2.7 %",
+    "Python": "3.12.10",
+    "CARGO_BUILD_JOBS": "6",
+    "Étapes jouées": "build, portable, probe, e21-reference, e21-tight, e21-cost",
+    "Étapes sautées": "aucune",
+    "Durée de cette exécution": "24.8 min",
+    "Veille système": "aucune veille (Kernel-Power 42/506) sur 2026-12-23 12:48:04 à 2026-12-23 13:13:04 UTC"
+  },
+  "verdicts": [
+    {
+      "ca": "169-REF-IMG",
+      "label": "CA-169 référence : médiane >= 60 i/s et p99 <= 25 ms, à chaque passe",
+      "verdict": "PASS",
+      "counts": "PASS 44, INFO 3"
+    },
+    {
+      "ca": "169-REF-DEBIT",
+      "label": "CA-169 référence : débit >= 1 an/s, à chaque passe, mêmes images",
+      "verdict": "PASS",
+      "counts": "PASS 41, INFO 2"
+    },
+    {
+      "ca": "169-SER-IMG",
+      "label": "CA-169 variante serrée : médiane >= 60 i/s et p99 <= 25 ms, à chaque passe",
+      "verdict": "FAIL",
+      "counts": "FAIL 5, ALERT 3"
+    },
+    {
+      "ca": "169-SER-DEBIT",
+      "label": "CA-169 variante serrée : débit >= 0,1 an/s, à chaque passe, mêmes images",
+      "verdict": "FAIL",
+      "counts": "FAIL 5, ALERT 3"
+    },
+    {
+      "ca": "169-FLUIDITE",
+      "label": "hors D151 : fluidité de la date affichée (reculs, images périmées), à chaque passe des deux scènes",
+      "verdict": "FAIL",
+      "counts": "PASS 4, FAIL 1"
+    },
+    {
+      "ca": "169-COUT",
+      "label": "CA-169 : coût d'un pas, pour calibrer le débit estimé : consigné, sans seuil",
+      "verdict": "CONSIGNÉ",
+      "counts": "PASS 1, INFO 11"
+    },
+    {
+      "ca": "CA-03",
+      "label": "aucune panique ni plantage sur les exécutions",
+      "verdict": "PASS",
+      "counts": "PASS 4"
+    }
+  ]
+}

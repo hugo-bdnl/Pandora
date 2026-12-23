@@ -821,7 +821,9 @@ impl FrameSource for ProductSource {
 
     fn finish(&mut self, _out_dir: Option<&Path>) -> Result<(), String> {
         if let (Some(e21), Some(host)) = (self.e21_scene.as_mut(), self.host.as_ref()) {
-            e21.journal_events = host.event_log().len();
+            // `events` et non `event_log` : celui-ci attend le verrou du monde, que le fil de simulation d'un monde en
+            // retard reprend sans cesse (arrêt bloqué plus de 30 s, campagne n° 1 du banc).
+            e21.journal_events = host.events().log.len();
         }
         match self.host.take() {
             Some(host) => host.stop().map_err(|e| format!("{e:?}")),
