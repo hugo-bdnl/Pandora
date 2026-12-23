@@ -124,7 +124,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Phobos et Deimos (D99) : non simulés ; Mars part de l'état DE441 du barycentre 4 (lot 1d, défaut `B + w` corrigé).
 - Effets secondaires d'éclairage, lumière renvoyée par les géantes sur leurs lunes (D101).
 - Vues d'éclipse prédéfinies dans l'interface (D106) : non prévues ; candidates après E1.2 si l'owner les demande.
-- Rapport de système complet après un événement (D107) : spec E2.
+- Rapport de système complet après un événement (D107) : livrable E2.2.
 - Comblement procédural des zones non cartographiées des lunes (D105) : spec E4.
 
 ## Transverses
@@ -274,3 +274,4 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 4f (CA-14, D145) : `drawcalls` à 166-178 fps contre 198-203 le 28/10/2026, E1.1 comme E1.2 ; soumission CPU 3,7 → 4,4 ms ; chercher la cause sur le PC (pilote 26.10.1 → 26.12.1, Windows, programmes en fond), avec la baisse de 26 % du débit à 6 fils (4c).
 - Lot 4e (vidéo) : la démo frappe la partie non éclairée de la Lune, l'impact ne se voit que par le rapport ; revoir la date ou le cadrage (`product-owner`).
 - Campagne 4c n° 3 (CA-150) : 2 images de 25 à 27 ms sur 33 350, attente du GPU ou de l'affichage, cause non établie ; à surveiller à la prochaine campagne. Le programme `run_q4c.py` ne contrôle les processus qu'au départ.
+- Cadrage E2.1 : `orientation-corps.md` § 1 et § 7 interdit la rotation d’un corps créé, contre D154 : à réviser avant le lot 1 (`astrophysicist`).

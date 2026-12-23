@@ -25,7 +25,7 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-Cadrage d'E2.1 sur `docs/e2.1-cadrage` : entretien owner fait (D147 à D156) ; rédaction en cours, `product-owner` (`docs/00-cadrage/`) et `solution-architect` (ADR `Proposé`).
+Cadrage d'E2.1 sur `docs/e2.1-cadrage` : entretien owner fait (D147 à D156), cadrage rédigé, ADR-0030 à 0032 `Proposé`, `catalogue-evenements.md` écrit.
 
 ## Prochaines étapes
 
@@ -34,7 +34,7 @@ Cadrage d'E2.1 sur `docs/e2.1-cadrage` : entretien owner fait (D147 à D156) ; r
 
 ## En attente owner
 
-- ADR d'E2.1 à accepter (à venir).
+- ADR-0030 à 0032 à accepter ; modification d'un astre après création ; événements A1 à A14 du catalogue à placer.
 - Plus tard, PC au repos : campagne officielle ENF-05.
 
 ## Suivis

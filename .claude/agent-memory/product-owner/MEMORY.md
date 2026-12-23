@@ -2,5 +2,6 @@
 - [Spec 003 E1.1](project_spec003_e11.md) — PO thresholds E1/CPU, D35 visual treatment, owner questions OD-1..OD-5 (2026-10-20)
 - [E1.2 framing](project_e12_cadrage.md) — D99-D108 retained, EF-45/46, R27-R31, S1.5 written; m-list text gap (2026-11-23)
 - [Spec 004 E1.2](project_spec004_e12.md) — accepted, 68 CA-90..166, TOL-60..79, D112 Miranda, D113 Earth J2, D114 render in B0 (2026-11-23)
-- [Vision v3 (official)](project_vision_v3.md) — D123-D134 god mode + AI civilisations, E5-E10, reported in cadrage docs; next IDs EF-47, ENF-27, R43 (2026-12-08)
+- [Vision v3 (official)](project_vision_v3.md) — D123-D134 god mode + AI civilisations, E5-E10, reported in cadrage docs (2026-12-08)
+- [E2.1 framing](project_e21_cadrage.md) — D147-D156, EF-47..58, ENF-27/28, E2.3, event catalogue, owner rule "nothing brought forward"; next IDs (2026-12-23)
 - [Owner profile](user_owner_profile.md) — Hugo: French, options+recommendation only, max ambition, perf accepted, realism, honest labels

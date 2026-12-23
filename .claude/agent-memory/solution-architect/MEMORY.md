@@ -18,3 +18,4 @@
 - [Diagnostic Q3 perf 2026-11-19](project_q3_perf_diagnosis.md) — CA-80 fin de plage 2076, CA-84 échantillonnage 10^4 masses-tests sous verrou, CA-85 Saturne
 - [ADR-0028 vue de publication](project_adr0028_publish_view.md) — D94 accepté ; Amendement 1 (2026-11-20) pipeline pandora-sampler, décision owner A1-4
 - [ADR-0029 sous-systèmes lunes](project_adr0029_subsystems.md) — accepté D109 sous B0, D110, D111 ; amendements posés 2026-11-23
+- [ADR-0030 à 0032 E2.1](project_adr0030_0032_e21.md) — Proposés 2026-12-23 : régions, lumières multiples, astres créés ; piège schema_version des parties

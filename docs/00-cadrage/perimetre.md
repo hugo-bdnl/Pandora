@@ -1,17 +1,17 @@
 # Périmètre et feuille de route : Pandora
 
-_Version : 2026-10-15 (pivot univers, D22 à D25) ; 2026-11-23 : E1.1 close (D98), cadrage d'E1.2 (D99 à D114, points mineurs m1 à m13) ; 2026-12-08 : vision v3 (D123 à D134), feuille de route en livrables autonomes, étapes E5 à E10, place de l'IA, Q-D tranchée. IDs d'exigences : [exigences.md](exigences.md). Décisions : [decisions-owner.md](decisions-owner.md). Objectifs U-xx : [brief-v2-univers.md](brief-v2-univers.md)._
+_Version : 2026-10-15 (pivot univers, D22 à D25) ; 2026-11-23 : E1.1 close (D98), cadrage d'E1.2 (D99 à D114, points mineurs m1 à m13) ; 2026-12-08 : vision v3 (D123 à D134), feuille de route en livrables autonomes, étapes E5 à E10, place de l'IA, Q-D tranchée ; 2026-12-23 : E1.2 close (D146), cadrage d'E2.1 (D147 à D156), supernova en E2.2, livrable E2.3. IDs d'exigences : [exigences.md](exigences.md). Décisions : [decisions-owner.md](decisions-owner.md). Objectifs U-xx : [brief-v2-univers.md](brief-v2-univers.md)._
 
-Les anciennes **releases web** R1 / R1.1 / R2 / R3+ sont remplacées par **5 étapes** (D24), portées à **10** par D134 (ex-E5 « vie et civilisations » éclatée en E5 à E10). Une étape peut avoir des jalons internes ou livrables (E1.1, E1.2 ; E2.1 à E4.3, E10.1, E10.2). Une étape ou un livrable n'est clos qu'avec preuves (tests, mesures, captures). Nommage : dans les documents de cadrage, « R1 », « R1.1 », « R2 », « R3+ » ne désignent que ces anciennes releases web (écrites « release web R1 » ou « ex-R1.1 ») ; les lots de rendu R1 à R3 de la spec 003 et les risques R01 à R42 de [risques.md](risques.md) sont des identifiants distincts.
+Les anciennes **releases web** R1 / R1.1 / R2 / R3+ sont remplacées par **5 étapes** (D24), portées à **10** par D134 (ex-E5 « vie et civilisations » éclatée en E5 à E10). Une étape peut avoir des jalons internes ou livrables (E1.1, E1.2 ; E2.1 à E4.3, E10.1, E10.2). Une étape ou un livrable n'est clos qu'avec preuves (tests, mesures, captures). Nommage : dans les documents de cadrage, « R1 », « R1.1 », « R2 », « R3+ » ne désignent que ces anciennes releases web (écrites « release web R1 » ou « ex-R1.1 ») ; les lots de rendu R1 à R3 de la spec 003 et les risques R01 à R47 de [risques.md](risques.md) sont des identifiants distincts.
 
 ## Feuille de route
 
 | Étape | Objectif | Objectifs U | Contenu | Jalon de sortie (mesurable) |
 |---|---|---|---|---|
-| **E1 : système solaire natif + événements** | Retrouver nativement tout le produit R1, sur une architecture prévue pour l'univers | U-04, U-11 ; U-01 (système solaire) ; socle de U-02, U-03, U-07 | **E1.1** : corps réels (EF-02, EF-03), temps, caméra et vol vers un objet, rendu D15, fond de ciel réel (EF-43), les 4 événements dans l'ordre D08, rapport d'impact, sauvegarde, FR/EN, crédits, exigences transverses ENF-21 à ENF-25 (close, D98). **E1.2** : 12 lunes en N-corps réel (D99, D112), planètes au corps et aplaties (EF-02, EF-04), ombres et éclipses (EF-04b), notifications des lunes (EF-45), refus des fichiers E1.1 (EF-46) ; détail : [§ E1.2](#e12--lunes-aplatissement-ombres-et-éclipses) | **E1.1** : S1.1 à S1.4 de [vision.md](vision.md) ; toutes les exigences E1.1 vérifiées avec preuve. **E1.2** : S1.5 ; [critères de clôture d'E1.2](#critères-de-clôture-m11) |
-| **E2 : création de planètes et d'étoiles** | Créer ce qu'on veut, où on veut, avec des conséquences physiques | U-05, U-06, U-07, U-10 ; U-04 étendu | Livrables E2.1, E2.2 ([§ Livrables](#livrables-autonomes-et-dépendances)). Créateur de planète et d'étoile (liste fermée de paramètres définie dans la spec E2), apparition sur une orbite ou une position choisie dans un système existant ou dans l'espace libre proche, modèle stellaire évolutif (EF-35), vent stellaire (EF-36), effets sur les planètes (EF-37), objets interstellaires réels et inventés (EF-38, EF-39), aspect vu de l'orbite généré depuis les paramètres | S2.1 ; une étoile de 1 M☉ créée avec une planète à 1 au : température d'équilibre égale à la formule sourcée (tolérance `TOL-xx` à créer) ; système créé sauvegardé puis rechargé, état bit-identique (EF-31) ; toutes les EF de l'étape vérifiées |
+| **E1 : système solaire natif + événements** | Retrouver nativement tout le produit R1, sur une architecture prévue pour l'univers | U-04, U-11 ; U-01 (système solaire) ; socle de U-02, U-03, U-07 | **E1.1** : corps réels (EF-02, EF-03), temps, caméra et vol vers un objet, rendu D15, fond de ciel réel (EF-43), les 4 événements dans l'ordre D08, rapport d'impact, sauvegarde, FR/EN, crédits, exigences transverses ENF-21 à ENF-25 (close, D98). **E1.2** : 12 lunes en N-corps réel (D99, D112), planètes au corps et aplaties (EF-02, EF-04), ombres et éclipses (EF-04b), notifications des lunes (EF-45), refus des fichiers E1.1 (EF-46) (close, D146) ; détail : [§ E1.2](#e12--lunes-aplatissement-ombres-et-éclipses) | **E1.1** : S1.1 à S1.4 de [vision.md](vision.md) ; toutes les exigences E1.1 vérifiées avec preuve. **E1.2** : S1.5 ; [critères de clôture d'E1.2](#critères-de-clôture-m11) |
+| **E2 : création de planètes et d'étoiles** | Créer ce qu'on veut, où on veut, avec des conséquences physiques | U-05, U-06, U-07, U-10 ; U-04 étendu | **E2.1** : créateur de planète et d'étoile, détail : [§ E2.1](#e21--créateur). **E2.2** : modèle stellaire évolutif (EF-35), vent stellaire (EF-36), effets sur les planètes (EF-37), objets interstellaires réels et inventés (EF-38, EF-39), rupture par marée, supernova (EF-56). **E2.3** : animations vues de l'espace (EF-57, EF-58). Événements : [catalogue-evenements.md](catalogue-evenements.md) | **E2.1** : S2.1 de [vision.md](vision.md) et [critères de clôture d'E2.1](#critères-de-clôture-de21). **E2.2**, **E2.3** : jalons du [§ Livrables](#livrables-autonomes-et-dépendances). Toutes les EF de l'étape vérifiées |
 | **E3 : galaxie procédurale + exploration** | Explorer l'univers : réel là où il est catalogué, procédural ailleurs | U-02, U-03 ; U-07 (tout système) ; U-01 (étoiles, nébuleuses, galaxies) | Livrables E3.1 à E3.3. Étoiles proches et exoplanètes réelles (EF-40, EF-41) depuis catalogues à licence vérifiée ; Voie lactée procédurale peuplée par graine ; autres galaxies (catalogue + procédural) ; vol continu à toutes les échelles ; recherche et vol vers n'importe quel objet ; temps accéléré par niveaux de fidélité (ENF-22) | S3.1 : vol continu de l'orbite terrestre à 1 Mpc, aucune pause de rendu > 100 ms `[proposition PO]`, tremblement ≤ 0,5 px ; S3.2 : un système procédural revisité après génération de 10⁴ autres est bit-identique ; 100 % des objets affichent leur provenance (EF-44) ; ENF-01 tenue (cible D26 : 60 fps en qualité par défaut, ≥ 30 fps en « ultra ») |
-| **E4 : surfaces et environnements** | Visiter et observer l'environnement de toute planète, réelle ou créée | U-08 ; U-03 (surface) ; U-01 (complet) ; U-04 étendu (conséquences au sol) | Livrables E4.1 à E4.3. Relief réel (modèles numériques de terrain à licence vérifiée) et procédural, atmosphère vue du sol, nuages, océans, climat (modèle publié à choisir), cratère d'impact visible au sol | S4.1 : descente continue de l'orbite à 2 m du sol sur Terre, Lune, Mars et sur une planète créée, tremblement ≤ 0,5 px, ENF-01 tenue ; un impact produit au sol un cratère aux dimensions EF-27 ; température de surface d'une planète créée égale au modèle de référence (tolérance à créer) |
+| **E4 : surfaces et environnements** | Visiter et observer l'environnement de toute planète, réelle ou créée | U-08 ; U-03 (surface) ; U-01 (complet) ; U-04 étendu (conséquences au sol) | Livrables E4.1 à E4.3. Relief réel (modèles numériques de terrain à licence vérifiée) et procédural, atmosphère vue du sol, nuages, océans, climat (modèle publié à choisir), éclair, éjectas et cratère d'impact visibles (D86), atmosphère, anneaux et champ magnétique d'une planète créée (D154) | S4.1 : descente continue de l'orbite à 2 m du sol sur Terre, Lune, Mars et sur une planète créée, tremblement ≤ 0,5 px, ENF-01 tenue ; un impact produit au sol un cratère aux dimensions EF-27 ; température de surface d'une planète créée égale au modèle de référence (tolérance à créer) |
 | **E5 : habitabilité et biosphère primitive** | Savoir où la vie est possible, la semer, poser des êtres (D131) | U-09 ; U-04 étendu (événements → biosphères) ; U-10 | Critères d'habitabilité publiés ; biosphère agrégée (D134) ; verdict de survie ; règle de survie modifiable (D134) ; fil d'actualité par gabarits ; socle IA, explicateur, scénario en langage naturel (D134) | S5.1, S5.2, S5.3 de [vision.md](vision.md) |
 | **E6 : évolution du vivant** | Regarder une biosphère évoluer et réagir | U-09 ; U-04 étendu | Évolution agrégée sur 10⁹ ans par modèles publiés (D127) | S6.1 ; S5.1 reste vert |
 | **E7 : civilisations et IA décideuse** | Voir des civilisations naître et décider seules (D123) | U-09 ; U-04 étendu | Démographie, économie, technologie bornée par la physique connue (D129) ; IA au niveau civilisation (D130) ; décideur de référence | S7.1, S7.2, S7.3 |
@@ -29,14 +29,15 @@ Chaque livrable est un produit utilisable seul, clos par un jalon mesuré avec p
 |---|---|---|---|---|
 | **E1.1** (clos, D98) | Système solaire natif, 4 événements, rapport d'impact | Modifier, supprimer, créer, percuter | S1.1 à S1.4 | — |
 | **E1.2** (clos, D146) | 12 lunes en N-corps, aplatissement, ombres, éclipses | Voir de vraies éclipses, frapper une lune | S1.5, [clôture C0 à C7](#critères-de-clôture-m11) | E1.1 |
-| **E2.1** Créateur | Étoile et planète créées (liste fermée), placées sur orbite ou position choisie | Construire un système, voir sa dynamique et sa température d'équilibre | S2.1 | E1.2 |
-| **E2.2** Astres vivants | Évolution stellaire (EF-35), vent (EF-36), effets sur les planètes (EF-37), rupture par marée, interstellaires (EF-38, EF-39) | Vieillir une étoile, voir ses planètes changer | Luminosité d'une étoile créée suivie sur sa vie, écart au modèle publié ≤ `TOL-xx` | E2.1 |
-| **E3.1** Voisinage réel | Étoiles proches et exoplanètes cataloguées (EF-40, EF-41) | Voler jusqu'aux systèmes réels proches | 100 % des objets avec provenance (EF-44), vol sans pause > 100 ms | E2.2 |
+| **E2.1** Créateur | Étoile et planète créées (liste fermée, D154), placées par orbite ou position ([§ E2.1](#e21--créateur)) | Construire un système, voir sa dynamique et sa température d'équilibre | S2.1, [clôture K1 à K7](#critères-de-clôture-de21) | E1.2 |
+| **E2.2** Astres vivants | Évolution stellaire (EF-35), vent (EF-36), effets sur les planètes (EF-37), rupture par marée, interstellaires (EF-38, EF-39), rapport de système complet (D107), supernova naturelle ou forcée et ses conséquences physiques (EF-56, D153) | Vieillir une étoile, voir ses planètes changer, la faire exploser | Luminosité d'une étoile créée suivie sur sa vie, écart au modèle publié ≤ `TOL-xx` ; EF-56 vérifiée | E2.1 |
+| **E2.3** Événements vus de l'espace (D152) | Animation d'une planète détruite (EF-57) et d'une supernova (EF-58), rien d'autre | Voir ces deux événements au lieu de les lire dans un rapport | EF-57 et EF-58 : captures validées par l'owner, état physique inchangé par l'animation | E2.2 |
+| **E3.1** Voisinage réel | Étoiles proches et exoplanètes cataloguées (EF-40, EF-41) ; système isolé (EF-55) s'il a été détaché d'E2.1 (D147) | Voler jusqu'aux systèmes réels proches | 100 % des objets avec provenance (EF-44), vol sans pause > 100 ms | E2.3 (dernier livrable d'E2, règle d'ordre D124) |
 | **E3.2** Voie lactée | Galaxie procédurale par graine | Explorer des systèmes jamais vus, stables | S3.2 | E3.1 |
 | **E3.3** Univers | Autres galaxies, vol à toute échelle | Aller jusqu'à 1 Mpc | S3.1 | E3.2 |
-| **E4.1** Sols nus | Relief réel puis procédural, corps sans atmosphère | Se poser sur la Lune, voir le cratère d'un impact | S4.1 sur la Lune ; cratère aux dimensions EF-27 | E3.3 |
+| **E4.1** Sols nus | Relief réel puis procédural, corps sans atmosphère ; éclair, éjectas et cratère d'un impact (étape 4 : D86, D152) | Se poser sur la Lune, voir le cratère d'un impact | S4.1 sur la Lune ; cratère aux dimensions EF-27 | E3.3 |
 | **E4.2** Atmosphères | Atmosphère au sol, nuages, océans, climat (modèle publié), entrée atmosphérique | Se poser sur Terre et Mars | S4.1 sur Terre et Mars | E4.1 |
-| **E4.3** Mondes créés | Surfaces et climat des planètes créées et procédurales | Visiter sa propre planète | S4.1 sur une planète créée ; température de surface au modèle ≤ `TOL-xx` | E4.2 |
+| **E4.3** Mondes créés | Surfaces et climat des planètes créées et procédurales ; atmosphère, anneaux et champ magnétique d'une planète créée (étape 4 : D154) ; « modeleur » de planète : paramètres supplémentaires et modelage libre (voulu par l'owner, D149 ; placement en E4.3 `[proposition PO]`) | Visiter sa propre planète, la façonner | S4.1 sur une planète créée ; température de surface au modèle ≤ `TOL-xx` | E4.2 |
 | **E5** Habitabilité et biosphère primitive | Critères d'habitabilité publiés ; biosphère microbienne agrégée qui évolue seule ; êtres posés et verdict de survie par limites physiologiques publiées ; règle de survie : interrupteur « corps toujours adaptés » et limites réglables une à une, marqués « non physique » (D134) ; fil d'actualité par gabarits, sans IA ; socle IA, explicateur du créateur, scénario en langage naturel (D134) | Savoir où la vie est possible et pourquoi ; semer la vie ; poser des humains | S5.1, S5.2, S5.3 | E4.3 |
 | **E6** Évolution du vivant | Évolution agrégée sur 10⁹ ans (diversification, extinctions, oxygénation…) par modèles publiés ; réaction aux impacts et à la luminosité stellaire ; émergence possible de l'intelligence | Regarder une planète passer des microbes à une biosphère complexe ; provoquer une extinction | S6.1 ; S5.1 reste vert | E5 |
 | **E7** Civilisations et IA décideuse | Démographie, économie, technologie bornée par la physique connue (D129) ; IA au niveau civilisation, menu d'actions faisables (D127, D130) ; décideur de référence sans IA ; choix local ou API (D126) ; fil raconté par l'IA (D125) | Voir une civilisation naître, progresser et réagir à ce que fait le dieu | S7.1, S7.2, S7.3 | E6 |
@@ -83,7 +84,7 @@ Principe : « la physique calcule, l'IA décide et raconte » (D125, D127). Les 
 
 ## E1.2 : lunes, aplatissement, ombres et éclipses
 
-Cadrage du 2026-11-23 (entretien owner, D99 à D111 ; puis D112 à D114). Spec : [004-e1.2-lunes-ombres-eclipses.md](../specs/004-e1.2-lunes-ombres-eclipses.md) (CA-90 à CA-166, par dizaines), critères rattachés à EF-04 et EF-04b ; EF-45 existe (D107) ; prochain ENF libre : ENF-27 (m12, orchestrateur, 2026-11-23). Schéma d'intégration : ADR-0029, acceptée sous condition du banc d'entrée B0 (D109).
+Cadrage du 2026-11-23 (entretien owner, D99 à D111 ; puis D112 à D114). Spec : [004-e1.2-lunes-ombres-eclipses.md](../specs/004-e1.2-lunes-ombres-eclipses.md) (CA-90 à CA-166, par dizaines), critères rattachés à EF-04 et EF-04b ; EF-45 existe (D107). Schéma d'intégration : ADR-0029, acceptée (D109, condition levée par D120). **Close le 2026-12-23 (D146)** ; la section garde le texte du cadrage.
 
 ### Dans le périmètre
 
@@ -99,7 +100,7 @@ Cadrage du 2026-11-23 (entretien owner, D99 à D111 ; puis D112 à D114). Spec :
 | Banc d'entrée B0 (ADR-0029) ; ENF-01, ENF-05 tenues sans dégradation ; masses-tests ≤ ×1,2 d'E1.1 ; `dt_max` (D61) appliqué à l'état global seul | D102, D109, D110, D111 | EF-04 (8) |
 | Seuils de performance inchangés (m4, orchestrateur, 2026-11-23) : ENF-01 ≥ 60 fps médian et p99 ≤ 25 ms ; ENF-05 1 an/s ; ENF-20 ; CA-84 fil de rendu ≤ 2,0 ms ; CA-85 ≤ 0,05 ms par décade ≥ 10⁸ m, ombres comprises ; ENF-03 ≤ 5 s ; ENF-04 ≤ 4 Go ; sous-budget GPU « ombres » proposé par render-dev et consigné comme `stars` (D79, D81) ; masses-tests ≤ ×1,2 (D111, B0) | D102, D111 | EF-04 (8), EF-04b (8) |
 | Vitesse maximale de l'interface : D73 (1 an/s) non rouverte ; débit à 5 ans/s avec lunes mesuré et consigné pour information (m5, orchestrateur, 2026-11-23) | D73 | — |
-| Scène de référence E1.2 = scène E1.1 + lunes de D99 + ombres activées, qualité par défaut ; scène de charge inchangée (m3, orchestrateur, 2026-11-23) | — | [exigences.md](exigences.md) l. 17 |
+| Scène de référence E1.2 = scène E1.1 + lunes de D99 + ombres activées, qualité par défaut ; scène de charge inchangée (m3, orchestrateur, 2026-11-23) | — | [exigences.md § Conventions](exigences.md#conventions) |
 | Notifications : lune non liée, lune percutée (regroupées comme D75) | D107 | EF-45 |
 | Refus des parties et scénarios E1.1, sans migration ; démo EF-30 et `data/scenarios/demo-meteor-moon.pandora.json` régénérés avec leurs `data_digests` (m2, orchestrateur, 2026-11-23 ; couvert par D108) | D108 | EF-46 |
 | Tir visé sur une lune choisie parmi les 12 de D99 et D112 (Titan, spec 004), jugé par la vérification en marche avant (m7) | D99 | EF-04 (6), EF-23 |
@@ -117,7 +118,7 @@ Cadrage du 2026-11-23 (entretien owner, D99 à D111 ; puis D112 à D114). Spec :
 | Phobos et Deimos | Différé (D99) : écart inexpliqué contre Horizons. Mars reste sans lunes. Non planifié |
 | Effets secondaires d'éclairage (lumière renvoyée par les géantes sur leurs lunes) | Différé (D101). Non planifié |
 | Vues d'éclipse prédéfinies dans l'interface | Exclu d'E1.2 (D106) |
-| Rapport de système complet après un événement | E2 (D107) |
+| Rapport de système complet après un événement | E2 (D107), livrable E2.2 |
 | Comblement procédural des zones non cartographiées | E4 (D105) |
 | Migration des fichiers E1.1 | Exclue (D108) |
 | Lunes lues sur éphémérides (hors N-corps) | Écarté (D100) |
@@ -166,6 +167,71 @@ Lignes de [SUIVIS.md](../SUIVIS.md) marquées « absorbé par E1.2 (m9) » ; ell
 | 8 | Marqueur occulté cliquable et priorité du disque dans `pick.rs` | m6, lot 3 |
 | 9 | Corps rapide qui balaie la caméra (U1) | Lot 3 |
 
+## E2.1 : Créateur
+
+Cadrage du 2026-12-23 (entretien owner, D147 à D156). Critères détaillés : [exigences.md § Création](exigences.md#création-dastres-e21), 30 critères au total (D156). « Orch. » = choix mineur de l'orchestrateur, 2026-12-23.
+
+### Dans le périmètre d'E2.1
+
+| Élément | Source | Exigences |
+|---|---|---|
+| Liste fermée. Planète : masse, rayon, orbite, composition, albédo, rotation, inclinaison. Étoile : masse, rayon, température, rotation. Valeurs liées calculées par défaut, déverrouillables, alors marquées « hors modèle » | D154 | EF-47 |
+| Étoiles de la séquence principale seules, domaine 0,179 à 31 M☉ ; au-delà, « extrapolé » comme EF-19 | Orch., D27 | EF-47 |
+| Création dans le système solaire et l'espace proche, jusqu'à 6 685 au | D147 | EF-48 |
+| Placement par formulaire (orbite ou position), aperçu 3D de l'orbite avant validation | D155 | EF-48, EF-49 |
+| Avertissements non bloquants : stabilité, ralentissement. Lune créée acceptée, avec avertissement de ralentissement | D151, Orch. | EF-50 |
+| Toutes les étoiles éclairent ; ombres exactes, atmosphères et anneaux suivent la plus lumineuse ; limite affichée | D148 | EF-51 |
+| Étoile créée visible et lumineuse, à la couleur de sa température | Entretien owner, 2026-12-23 | EF-52 |
+| Température d'équilibre instantanée affichée | D154, S2.1 | EF-53 |
+| Surfaces générées par graine (roche, glace, gaz), étiquetées « généré » ; **détachable vers E2.2** | D149 | EF-54 |
+| Système isolé loin du Soleil ; **détachable vers E3.1**, ne bloque pas S2.1 | D147 | EF-55 |
+| Seuils de vitesse avec des astres créés, à confirmer au banc d'entrée ; l'objectif de 1 an/s sur la scène de charge (ENF-26) ne bloque pas E2.1 | D150, D151 | ENF-27 |
+| Sauvegardes E1.2 toujours lisibles | Orch. | ENF-28 |
+| Formulaire E1 conservé pour les météores, les astéroïdes et les tirs visés | Orch. | EF-21 à EF-23 |
+| Saut de date inchangé : les astres créés ne suivent pas | D57, Orch. | EF-07 |
+
+Conséquence attendue par l'owner : une étoile créée trop près de la Terre l'arrache à son orbite, ou l'absorbe s'il y a contact. En E2.1, la dynamique N-corps et la fusion (EF-25) le calculent, avec l'avertissement de marée (EF-29b) ; la rupture de la planète est simulée en E2.2 et animée en E2.3.
+
+### Hors périmètre d'E2.1
+
+| Élément | Statut |
+|---|---|
+| Évolution de l'étoile et de la température, vent, rupture par marée, interstellaires, supernova, rapport de système complet | E2.2 |
+| Animations d'une planète détruite et d'une supernova | E2.3 (D152) |
+| Atmosphère, anneaux et champ magnétique d'une planète créée | Étape 4 (D154) |
+| Éclair, éjectas et cratère d'un impact | Étape 4 (D86, D152) |
+| Modeleur de planète | E4.3 `[proposition PO]` (D149) |
+| Placement à la souris | Exclu (D155) |
+| Éclipse d'une étoile secondaire | Non rendue, limite affichée (D148) |
+| Géantes, naines blanches, étoiles à neutrons, trous noirs à la création | Hors E2.1 (séquence principale seule) |
+| Modifier après création la composition, l'albédo, la rotation, l'inclinaison ou la température | Hors E2.1 `[proposition PO]` : la modification garde la liste d'EF-16 ; sinon, supprimer et recréer |
+| Aplatissement (J2) d'un astre créé | Non modélisé, mention affichée `[proposition PO]` |
+| Mode libre (constantes modifiables) | Réévalué après E2 (D27) |
+
+### Lots d'E2.1
+
+| # | Lot | Contenu | Détachable |
+|---|---|---|---|
+| 0 | Entrée | Fichiers de test E1.2 figés (ENF-28), optimisation courte du noyau massif, banc d'entrée avec planète à 0,05 au (D150, seuils D151) | Non |
+| 1 | Physique | Paramètres et valeurs liées, trajectoire orbitale, température d'équilibre | Non |
+| 2 | Lumière | Éclairage par plusieurs étoiles, étoile lumineuse | Non |
+| 3 | Interface | Formulaire, aperçu 3D, avertissements | Non |
+| 4 | Surfaces générées | EF-54 | Oui, vers E2.2 (D149) |
+| 5 | Système isolé | EF-55 | Oui, vers E3.1 (D147) |
+| 6 | Recette | Campagne de performance, captures, vidéo | Non |
+
+### Critères de clôture d'E2.1
+
+| # | Critère | Preuve |
+|---|---|---|
+| K1 | Banc d'entrée (lot 0) mesuré ; seuils D151 confirmés, ou écart présenté à l'owner avec les mesures avant le lot 1 | `measurements/` |
+| K2 | S2.1 tenu | Tests |
+| K3 | EF-47 à EF-53 et ENF-28 vérifiées ; EF-54 et EF-55 vérifiées, ou détachées par une mention consignée | Tests, revue |
+| K4 | ENF-27 tenue sur la scène de référence E2.1 et sa variante (une seule campagne finale, D156) | `measurements/` |
+| K5 | Captures validées par l'owner : planète éclairée par deux étoiles, étoile créée, une planète par type de surface si EF-54 est livrée `[proposition PO]` | Captures |
+| K6 | Vidéo jouée par l'owner : création d'un système, puis étoile créée près de la Terre et ses conséquences `[proposition PO]` | Release GitHub, SHA-256 (D84) |
+| K7 | Aucune régression : deux niveaux de tests verts (D138). Tout écart est accepté par une décision owner consignée, jamais en silence (règle C7 d'E1.2) | Sortie de tests, `decisions-owner.md` |
+
 ## Exigences architecturales transverses (dues dès E1)
 
 Elles ne livrent pas de fonctionnalité visible en E1 mais évitent une refonte aux étapes 2 à 10. Prouvées en E1 par des tests synthétiques.
@@ -181,7 +247,7 @@ Elles ne livrent pas de fonctionnalité visible en E1 mais évitent une refonte 
 
 ## Liste fermée des paramètres modifiables en E1
 
-Masse, rayon, position, vitesse, pour tout corps, Soleil compris (EF-16, inchangé). Toute autre demande va au backlog de l'étape où elle a sa place. La liste fermée de l'étape 2 (paramètres de création) est fixée par la spec E2.
+Masse, rayon, position, vitesse, pour tout corps, Soleil compris (EF-16, inchangé). Toute autre demande va au backlog de l'étape où elle a sa place. La liste fermée des paramètres de création d'E2.1 est fixée par D154 (EF-47).
 
 ## Hors périmètre
 
@@ -200,10 +266,10 @@ Masse, rayon, position, vitesse, pour tout corps, Soleil compris (EF-16, inchang
 | Pilotage de vaisseaux, missions spatiales réelles (type NASA Eyes) | Exclu ; la caméra libre suffit à l'exploration |
 | Cosmologie dynamique (expansion, formation des structures), dynamique N-corps des galaxies | Exclu ; galaxies statiques ou à niveau de fidélité bas (ENF-22) |
 | Trous noirs avec lentille gravitationnelle, effets relativistes visuels | Plus tard, à évaluer après E3 |
-| Forces de marée, pression de radiation, forces non gravitationnelles (comètes) | Hors E1 ; à réévaluer en E2 (création) |
-| Modèle de rupture par marée (limite de Roche) | E2 ; en E1, avertissement intégré au rapport d'impact (Q7, EF-29b) |
-| Entrée atmosphérique des impacteurs | Hors E1 ; candidat E4 (atmosphères) ; mention « atmosphère non modélisée » en E1 (EF-27) |
-| Fragmentation physique simulée des débris | Hors E1 |
+| Forces de marée, pression de radiation, forces non gravitationnelles (comètes) | Hors E1 et hors E2.1 ; aucun livrable : à arbitrer ([catalogue-evenements.md](catalogue-evenements.md#à-arbitrer-par-lowner)) |
+| Modèle de rupture par marée (limite de Roche) | E2.2 ; en E1 et E2.1, avertissement intégré au rapport d'impact (Q7, EF-29b) |
+| Entrée atmosphérique des impacteurs | Hors E1 ; E4.2 ; mention « atmosphère non modélisée » en E1 (EF-27) |
+| Fragmentation physique simulée des débris | Hors E1 ; aucun livrable : à arbitrer ([catalogue-evenements.md](catalogue-evenements.md#à-arbitrer-par-lowner)) |
 | Mods, scripts utilisateur | Plus tard, non planifié |
 | Embarquer REBOUND (GPL) | Exclu : oracle de validation hors ligne uniquement (ENF-15) |
 | Lien partageable de scénario | Caduc (EF-42) : le fichier de scénario suffit |
