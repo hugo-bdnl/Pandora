@@ -25,7 +25,7 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-Rien. Cadrage d'E2.1 complet sur `docs/e2.1-cadrage` : 30 critères, lots 0 à 6, ADR-0030 à 0032 acceptées, `catalogue-evenements.md`.
+Modèle physique d'E2.1 (`astrophysicist`, branche `docs/e2.1-physique`). Cadrage d'E2.1 fusionné dans `main` : 30 critères, lots 0 à 6, ADR-0030 à 0032 acceptées, `catalogue-evenements.md`.
 
 ## Prochaines étapes
 
@@ -34,7 +34,6 @@ Rien. Cadrage d'E2.1 complet sur `docs/e2.1-cadrage` : 30 critères, lots 0 à 6
 
 ## En attente owner
 
-- Fusion de `docs/e2.1-cadrage` dans `main` et poussée.
 - Plus tard, PC au repos : campagne officielle ENF-05.
 
 ## Suivis
