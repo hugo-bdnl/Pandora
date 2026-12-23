@@ -1,6 +1,6 @@
 # Création d'étoiles et de planètes (E2.1)
 
-_Version : 2026-12-23. Propriétaire : `astrophysicist`. Tolérances : `TOL-81` à `TOL-88` ([tolerances.md](tolerances.md#création-dastres-e21)).
+_Version : 2026-12-23, révisée le même jour à la revue du lot 1b-1 (§ 2.1 continuité, masse < 1 M⊕ et domaine ; § 5 période et inclinaison ; § 6 centre d'une orbite, S-3, S-6, S-7, « non évaluée »). Propriétaire : `astrophysicist`. Tolérances : `TOL-81` à `TOL-88` ([tolerances.md](tolerances.md#création-dastres-e21)).
 Exigences EF-47 à EF-55, ENF-28 ; décisions D147 à D158 ; ADR-0030, 0031, 0032. Sources consultées le 2026-12-23 sauf mention contraire._
 
 Hors de ce modèle, par décision (livrables suivants) : évolution stellaire, vent, rupture par marée, supernova (E2.2) ; marées à long
@@ -19,7 +19,8 @@ Pandora, sans loi publiée derrière.
 | [LI18] | Li et al. 2018, Nat. Commun. 9:3709, doi:10.1038/s41467-018-06107-2 | Résumé et texte : albédo de Bond de Jupiter 0,503 ± 0,012 |
 | [BU17] | Buratti et al. 2017, Icarus 287:207, doi:10.1016/j.icarus.2016.11.012 | arXiv:1604.06129 : Bond 0,72 ± 0,07 (Pluton), 0,25 ± 0,03 (Charon), « preliminary » |
 | [CA11] | Cowan, Agol 2011, ApJ 729:54, doi:10.1088/0004-637X/729/1/54 | arXiv:1001.0012 : facteurs 1/4 et 2/3 |
-| [HW99] | Holman, Wiegert 1999, AJ 117:621, doi:10.1086/300695 | arXiv:astro-ph/9809315, éq. 1 et 3, domaines |
+| [HW99] | Holman, Wiegert 1999, AJ 117:621, doi:10.1086/300695 | arXiv:astro-ph/9809315, éq. 1 et 3, domaines ; particules « on initially circular, prograde orbits in the plane of the binary » |
+| [P15] | Petrovich 2015, ApJ 808:120, doi:10.1088/0004-637X/808/2/120 | arXiv:1506.05464, résumé, éq. 1, § 5.1 |
 | [BG06] | Barnes, Greenberg 2006, ApJ 647:L163, doi:10.1086/507521 | arXiv:astro-ph/0607210, éq. 2, attribuée à Gladman 1993 |
 | [RF20] | Rosario-Franco et al. 2020, AJ 159:260, doi:10.3847/1538-3881/ab89a7 | arXiv:2005.06521, § 3.1.1, Table 1 |
 | [D06] | Domingos, Winter, Yokoyama 2006, MNRAS 373:1227, doi:10.1111/j.1365-2966.2006.11104.x | **Article non lu** (accès refusé). Ses deux formules sont recopiées par Cuntz et al. 2013, PASA 30:e033, doi:10.1017/pas.2013.011 (arXiv:1304.1157, éq. 4 et 5), lu ; les coefficients progrades sont aussi dans [RF20] Table 1 |
@@ -74,7 +75,9 @@ Le rapport `q7(x)/q7(0)` applique l'effet de la glace à une roche qui contient 
 
 **Planète avec gaz** (`x_g > 0`) :
 
-- **Branche N**, `m ≤ 17` : `r = r_c + 2,06 m^(−0,21) (x_g/0,05)^0,59` ([LF14] éq. 3, à 5 milliards d'années et 1 fois le flux reçu par la Terre).
+- **Branche N**, `m ≤ 17` : `r = r_c + 2,06 g(m) (x_g/0,05)^0,59`, `g = m^(−0,21)` pour `m ≥ 1` ([LF14] éq. 3, à 5 milliards d'années et 1 fois le flux reçu par la Terre).
+  Pour `m < 1`, hors du domaine de [LF14] : `g = m^(1/3)` (enveloppe à densité constante, **convention**, comme la partie solide sous 0,01). Prolonger `m^(−0,21)` ferait
+  grossir la planète quand sa masse baisse : 8,4 R⊕ à 0,01 M⊕ et 10 % de gaz.
 - **Branche G**, `m ≥ 20` : [F07] Table 4 (4,5 milliards d'années, **1,0 au**), rayons en `R_J`, « — » = noyau plus lourd que la planète :
 
 | Noyau (M⊕) \ m | 17 | 28 | 46 | 77 | 129 | 215 | 318 | 464 | 774 | 1292 | 2154 | 3594 |
@@ -87,18 +90,25 @@ Le rapport `q7(x)/q7(0)` applique l'effet de la glace à une roche qui contient 
 
   1. Pour chaque colonne `m_j`, ajouter le nœud (noyau = `m_j`, rayon = `r_c(m_j, x)`) : planète sans gaz.
   2. Dans la colonne, interpoler linéairement le rayon au noyau `(1 − x_g) m_j`.
-  3. Entre les deux colonnes voisines, à `x_g` constant, interpoler linéairement en `ln m`. `m > 3594` : valeur de la dernière colonne.
+  3. Entre les deux colonnes voisines `m_j ≤ m < m_{j+1}`, à `x_g` constant, interpoler linéairement en `ln m`, `w = ln(m/m_j)/ln(m_{j+1}/m_j)`.
+     `m ≥ 3594` : valeur de la dernière colonne, sans l'étape 4.
+  4. Ajouter `(1 − x_g) [r_c(m, x) − (1 − w) r_c(m_j, x) − w r_c(m_{j+1}, x)]`. Ce terme, nul sur une colonne et ≤ 0,1 % du rayon ailleurs, rend le
+     rayon sans gaz quand `x_g → 0` ; sans lui la loi sautait de 0,1 % au premier gramme de gaz.
 - **Entre 17 et 20 M⊕** (les deux sources sont valides) : `r = (1 − w) N + w G`, `w = ln(m/17)/ln(20/17)`.
 
-Avec `x_g = 1`, `r_c = 0` et `x` n'intervient que dans un nœud jamais atteint : prendre `x = 0`. La loi est continue en masse et en composition.
+Avec `x_g = 1`, `r_c = 0` et `x` n'intervient que dans un nœud jamais atteint : prendre `x = 0`. La loi est continue en masse et en composition
+(contrôlé de 17 à 4 000 M⊕, `x` = 0, 0,5 et 1 : 2 × 10⁻¹⁴).
 
 **Domaine.** Dedans : aucune marque. Dehors : calcul poursuivi, valeur marquée `Speculative`, motif « extrapolé », jamais bloquant (D27).
 
 | Composition | Domaine |
 |---|---|
 | Sans gaz | `0,01 ≤ m ≤ 100` ([F07] § 5.3) |
-| Avec gaz, `m < 17` | `1 ≤ m` et `10⁻⁴ ≤ x_g ≤ 0,20` ([LF14] : 1 à 20 M⊕, 0,01 à 20 %) |
-| Avec gaz, `m ≥ 17` | `m ≤ 3594` et `(1 − x_g) m ≤ 100` |
+| Avec gaz, `m < 20` | `1 ≤ m` et `10⁻⁴ ≤ x_g ≤ 0,20` ([LF14] : 1 à 20 M⊕, 0,01 à 20 %) |
+| Avec gaz, `m ≥ 20` | `m ≤ 3594` et `(1 − x_g) m ≤ 100` |
+
+Entre 17 et 20 M⊕ la branche N compte encore : à 17 M⊕ et `x_g = 1` elle donne 6,65 R⊕ contre 11,38 dans [F07], d'où la borne de 20 et non 17. Bornes
+admises à `8 ε` relatif près (ε = 2⁻⁵²) : une masse saisie en M⊕ et relue depuis les kg peut s'en écarter de quelques ulp.
 
 **Erreur.** Sources : 1,5 % (roche et fer), 2,5 % (glace et roche), jusqu'à 10 % à 0,01 M⊕ ; 0,1 dex, soit 26 %, sur l'enveloppe de [LF14]. Contre
 les corps réels (rayons [NSSDC] ; compositions supposées, donc contrôle et non validation) :
@@ -123,10 +133,11 @@ Ignoré : chaleur reçue (une géante à 0,045 au est plus grande de 1 à 9 % ; 
 |---|---|---|---|---|---|---|---|
 | 1 | 0 | 0 | 1,000000 | 5 | 0 | 0,05 | 2,971508 |
 | 1 | 0,5 | 0 | 1,207228 | 10 | 0,3 | 0,1 | 3,911773 |
-| 1 | 1 | 0 | 1,414455 | 18,5 | 0,3 | 0,1 | 3,723387 |
-| 0,1 | 0 | 0 | 0,487367 | 30 | 0,2 | 0,3 | 5,855372 |
-| 0,001 | 0 | 0 | 0,115421 (extrapolé) | 95,16 | 0,13 | 0,737 | 9,725590 |
-| 5 | 0,25 | 0 | 1,685407 | 317,83 | 0,04 | 0,92 | 11,502851 |
+| 1 | 1 | 0 | 1,414455 | 18,5 | 0,3 | 0,1 | 3,722883 |
+| 0,1 | 0 | 0 | 0,487367 | 30 | 0,2 | 0,3 | 5,854752 |
+| 0,001 | 0 | 0 | 0,11542084 (extrapolé) | 95,16 | 0,13 | 0,737 | 9,725029 |
+| 5 | 0,25 | 0 | 1,685407 | 317,83 | 0,04 | 0,92 | 11,502882 |
+| 0,1 | 0 | 0,05 | 1,435233 (extrapolé) | | | | |
 
 **Masse modifiée après création** : rayon verrouillé → cette loi ; rayon déverrouillé → inchangé. La règle « densité constante » d'EF-17
 reste celle des corps réels et des corps de `spawn-body`.
@@ -216,7 +227,7 @@ $$\eta = 4\varepsilon + \frac{ulp(\max(|r_c|, q))}{q} + \frac{ulp(\max(|v_c|, v_
 
 ## 5. Orientation
 
-Révise [orientation-corps.md](orientation-corps.md) pour les corps de `create-body`. Entrées : période sidérale `P > 0`, inclinaison `ε` de 0 à 180°, calculées
+Révise [orientation-corps.md](orientation-corps.md) pour les corps de `create-body`. Entrées : période sidérale `P ≥ 1 s`, inclinaison `ε` de 0 à 180°, calculées
 une fois à `t_e`.
 
 1. `ĥ` = normale de l'orbite saisie, `n̂` = direction de son nœud ascendant (`Ω` saisi, même si `i = 0`), en ICRF. Sans orbite : `ĥ` = normale du plan de
@@ -226,8 +237,13 @@ une fois à `t_e`.
 3. `α₀ = atan2(k_y, k_x)`, `δ₀ = atan2(k_z, √(k_x² + k_y²))` ; si `√(k_x² + k_y²) < 10⁻¹²`, `α₀ = 0`. `α₀` est ramenée dans [0 ; 360°[ avant d'être écrite au magasin. Pas de terme en T ni périodique.
 4. `W = W₀ + Ẇ d`, `Ẇ = 360 × 86 400/P` (degrés par jour, toujours > 0), `W₀ = −Ẇ d(t_e)` modulo 360 : méridien origine au nœud à `t_e`. Rotation
    rétrograde : `ε > 90°`, jamais `P < 0`.
-5. **Modifier la période** à `t_m` : `W₀' = W(t_m) − Ẇ' d(t_m)`, sans saut d'image. **Modifier l'inclinaison** : étapes 1 à 3 avec l'orbite osculatrice autour
-   du même centre à `t_m` (plan de référence si le centre a disparu ou si l'orbite n'est plus liée). Modifier masse, rayon ou état ne change pas l'axe.
+   **Bornes de P** (conventions techniques, sans loi derrière) : pas de maximum, `P` finie suffit (`Ẇ → 0`, l'astre ne tourne plus). Minimum 1 s : en 2076
+   `Ẇ d` vaut alors ~10¹² °, connu à 1,2 × 10⁻⁴ ° ; plus bas l'orientation perd son sens, puis `Ẇ d` déborde et `W₀` n'est plus un nombre.
+5. **Modifier la période** à `t_m` : `W₀' = W(t_m) − Ẇ' d(t_m)`, sans saut d'image. **Modifier l'inclinaison** : `ĥ` = normale de l'orbite osculatrice
+   autour du même centre à `t_m` (du plan de référence si le centre a disparu ou si l'orbite n'est plus liée), `k' = cos ε' ĥ + sin ε' û`. `û` garde l'azimut de
+   l'axe actuel `k` : direction de `k − (k·ĥ) ĥ` ; si sa norme est < 10⁻¹² (axe sur la normale), `û = ĥ × n̂`. Là, `n̂` = nœud osculateur, ou origine du plan
+   si `sin i < 10⁻¹²` (nœud réduit à l'arrondi). Reprendre toujours le nœud osculateur est faux : posé à `i = 0`, il est quelconque dès que
+   les perturbations agissent (173° après 1 an, planète à 1 au avec Jupiter), et passer de 23° à 24° ferait basculer l'axe de ~47°. Modifier masse, rayon ou état ne change pas l'axe.
 6. Le magasin garde `ε` tel que saisi. Si l'orbite précesse ensuite, l'inclinaison réelle s'écarte : libellé « inclinaison à la création ».
 
 Avertissement non bloquant si `P < 2π √(R³/GM)` (vitesse orbitale à l'équateur) : « rotation plus rapide que la limite de cohésion ». Limite :
@@ -250,20 +266,52 @@ Texte : « orbite probablement instable », avec le critère. L'absence d'averti
 |---|---|---|---|
 | S-1 | Contact | `a(1 − e) ≤ R_centre + R_créé` | exact à deux corps |
 | S-2 | Roche | `a(1 − e) ≤ 2,456 R_S (μ_P/μ_S)^{1/3}`, règle R-1 d'[impacts.md](impacts.md#règle-sans-état-lot-p6-question-a2-2026-11-11--confirmé-avec-modification) (`μ_S ≤ 0,1 μ_P`) | satellite fluide |
-| S-3 | Deux planètes du même centre | `p/a ≤ crit` (ci-dessous) | deux planètes, coplanaires, hors résonance |
+| S-3 | Deux planètes du même centre | `p/a ≤ crit` **et** `r_ap ≤ Y` (ci-dessous) | deux planètes, coplanaires, hors résonance ; `Y` : `μ` de 10⁻⁴ à 10⁻², inclinaison mutuelle ≤ 40° |
 | S-4 | Lune prograde (`i < 90°` sur l'orbite de la planète) | `a > 0,4031 (1 − 1,1230 e_p − 0,1862 e_s) R_H` ([RF20] Table 1) | simulations sur 10⁵ ans |
 | S-5 | Lune rétrograde | `a > 0,9309 (1 − 1,0764 e_p − 0,9812 e_s + 0,9446 e_p e_s) R_H` ([D06] via Cuntz et al. 2013) | rapport de masses 10⁻³ |
-| S-6 | Planète autour d'une étoile d'une paire | `a > a_b (0,464 − 0,380 μ − 0,631 e + 0,586 μe + 0,150 e² − 0,198 μe²)` ([HW99] éq. 1) | `0,1 ≤ μ ≤ 0,9`, `e ≤ 0,8` ; 4 %, au pire 11 % |
-| S-7 | Planète autour des deux étoiles | `a < a_b (1,60 + 5,10 e − 2,22 e² + 4,12 μ − 4,27 eμ − 5,09 μ² + 4,61 e²μ²)` ([HW99] éq. 3) | `0,1 ≤ μ ≤ 0,9`, `e ≤ 0,7` ; 3 %, au pire 6 % |
+| S-6 | Planète autour d'une étoile d'une paire | `a > a_b (0,464 − 0,380 μ − 0,631 e + 0,586 μe + 0,150 e² − 0,198 μe²)` ([HW99] éq. 1) | `0,1 ≤ μ ≤ 0,9`, `e ≤ 0,8`, planète circulaire et prograde ; 4 %, au pire 11 % |
+| S-7 | Planète autour des deux étoiles | `a < a_b (1,60 + 5,10 e − 2,22 e² + 4,12 μ − 4,27 eμ − 5,09 μ² + 4,61 e²μ²)` ([HW99] éq. 3) | `0,1 ≤ μ ≤ 0,9`, `e ≤ 0,7`, planète circulaire et prograde ; 3 %, au pire 6 % |
+
+**Autour de quoi tourne un corps** (**convention**, lue à `t_e` ; aucune source ne la fixe). « Compagnon » : corps dont la masse vaut au moins 0,1 de la somme avec son hôte.
+
+1. Centre saisi : c'est lui. Une paire dont le plus léger fait moins de 0,1 du total est remplacée par son corps le plus lourd. Une paire n'a pas d'ordre.
+2. Sinon, un corps léger lié à une paire (hôte et compagnon), et plus loin de chacun d'eux qu'ils ne le sont l'un de l'autre, tourne autour de la paire.
+3. Sinon, parmi les corps plus lourds auxquels il est lié (énergie à deux corps < 0), celui dont la plus petite sphère de Hill le contient.
+4. Un astre non modifié garde son hôte d'avant quand on pose un astre près de lui.
+
+Conséquence admise : une lune déjà hors de la sphère de Hill et sans centre saisi compte comme planète, et S-3 la signale au lieu de S-4 ou S-5. Une erreur d'hôte
+ne rend pas S-6 et S-7 muets : elle donne une orbite très allongée, prise par la règle des apsides ci-dessous.
 
 - **S-3** ([BG06] éq. 2), 1 = intérieure, `μ_k = m_k/M` (`M` = masse totale des trois corps), `α = μ₁ + μ₂`, `γ_k = √(1 − e_k²)`, `δ = √(a₂/a₁)` :
   `p/a = α⁻³ (μ₁ + μ₂/δ²)(μ₁γ₁ + μ₂γ₂δ)²` ; `crit = 1 + 3^{4/3} μ₁μ₂/α^{4/3}`. Pour des orbites circulaires et de petites masses, on retrouve la règle connue
   `a₂/a₁ > 1 + 2,40 (μ₁ + μ₂)^{1/3}` ; pour deux Jupiter elle donne 1,298 et la formule complète 1,346 : **coder la formule complète**.
+  `p/a > crit` prouve l'absence de rencontre proche, mais `p/a ≤ crit` ne prouve **rien** : [P15] § 5.1 trouve stables une bonne part de ces systèmes. Quand `μ₁ ≪ μ₂`,
+  `p/a → 1 − e₂²` : tout petit corps serait signalé avec une planète lourde un peu excentrique, même loin d'elle (Mars–Jupiter, ou 1 M⊕ à 2,5 au). D'où la seconde
+  condition, [P15] : `r_ap = a₂(1 − e₂)/(a₁(1 + e₁))`, `Y = 2,4 max(μ₁, μ₂)^{1/3} (a₂/a₁)^{1/2} + 1,15` ; `r_ap > Y` : pas d'avertissement. Sous `μ` = 10⁻⁴, `Y` est
+  prudent (0,01 M⊕ à 0,85 au est encore signalé avec la Terre) ; autour d'une planète, il est employé par analogie.
 - `R_H = a_p (μ_p/(3 μ_étoile))^{1/3}`, `a_p` et `e_p` de l'orbite de la planète. `e`, `a_b` : orbite relative des deux étoiles.
+- **S-2 autour d'une paire** : même formule, `μ_P = μ₁ + μ₂`, orbite autour du barycentre. S-1 n'y est pas nécessaire : au-delà de la limite de S-7 (≥ 1,96 `a_b`), toucher une étoile
+  supposerait que les deux étoiles se touchent déjà.
+- **Éléments de S-7** : toujours ceux de l'orbite autour du **barycentre de la paire**, avec `μ₁ + μ₂`, même si la planète tournait jusque-là autour d'une seule étoile. Planète non
+  liée à la paire : S-7.
+- **Règle des apsides** ([HW99] ne porte que sur des planètes circulaires) : S-6 non atteint mais `a(1 + e_p)` au-delà de sa limite, ou S-7 non atteint mais `a(1 − e_p)` en deçà : « stabilité non évaluée ».
 - **S-6 et S-7** : `μ = m_autre/(m₁ + m₂)`, `m_autre` = l'étoile que la planète n'entoure pas (S-6) ; S-7 est à évaluer avec la plus petite masse. Créer une
   étoile examine aussi **toutes les planètes existantes** : c'est le cas « étoile trop près de la Terre ».
 - Compagnon hors de `0,1 ≤ μ ≤ 0,9` : `μ < 0,1` → S-3 ; `μ > 0,9` → S-4 ou S-5, l'étoile hôte tenant le rôle de la planète. Excentricité hors domaine :
   « stabilité non évaluée ».
+- **Étoile posée à l'intérieur d'une orbite existante** : S-7, pas S-6. La planète garde sa vitesse alors que la masse centrale et le barycentre changent d'un coup ; avec 1 M☉ en
+  orbite circulaire autour du Soleil à 0,05, 0,2, 0,35 ou 0,8 au, 8 phases chacune, la Terre est éjectée ou absorbée dans les 32 cas, en moins de 100 ans.
+
+**« Stabilité non évaluée »** (TX-08), jamais un silence, si l'astre ou l'un des corps cités est créé ou modifié, et si aucun critère n'est déjà atteint pour lui :
+
+| Cas | Raison |
+|---|---|
+| Excentricité de la paire hors du domaine de S-6 ou S-7 ; règle des apsides | Hors de [HW99] |
+| Compagnon dont l'hôte est une paire, a un autre compagnon, ou tourne lui-même autour d'un autre corps | Système triple : aucun critère retenu ici |
+| Corps autour d'une paire qui a un troisième compagnon, ou qui tourne elle-même autour d'un autre corps | Idem |
+| Corps lié à rien, sauf la racine ; y compris un corps **non modifié** délié par la modification d'un corps plus lourd | Pas d'orbite à juger |
+
+Deux corps seuls, même de masses proches : rien à juger au-delà de S-1 et S-2.
 
 **Ce qu'aucun critère ne garantit** : trois planètes ou plus peuvent être instables alors que chaque paire passe S-3 ; S-3 interdit les
 rencontres proches, pas l'éjection de la planète extérieure ; inclinaisons mutuelles fortes, résonances et durées au-delà des simulations publiées
@@ -277,6 +325,8 @@ ne sont pas couvertes. **Fausses alertes** connues : corps co-orbitaux (troyens)
 | A6 | 1 M⊕ à 1 au ; 1 M⊕ à 1,1 au | 1,001704 > 1,000357 | rien | 10⁴ ans, a stable à 0,05 % |
 | A2 | Jupiter à 5,2 et 9,6 au, e = 0,05 | 1,069475 > 1,016626 | rien | 10⁴ ans, a stable à 0,8 % |
 | A3 | Jupiter à 5,2 et 5,8 au, circulaires | 1,002238 < 1,016626 | S-3 | a de 5,2 à 16 au |
+| A7 | 1 M⊕ à 2,5 au, circulaire ; Jupiter à 5,2 au, e = 0,05 | 0,998960 < 1,000131, mais `r_ap` 1,976 > 1,491 | rien | 10⁴ ans, a stable à 0,3 % |
+| A8 | 0,1 M⊕ à 1,5 au, e = 0,09 ; Jupiter à 5,2 au, e = 0,05 | 0,997982 < 1,000013, mais 3,021 > 1,590 | rien | 10⁴ ans, a stable à 0,01 % |
 | A4 | 10 M⊕ à 1 et 1,05 au | 1,000446 < 1,001659 | S-3 | a de 0,88 à 1,17 au |
 | A5 | Jupiter à 1 au ; Jupiter à 1,3 au, e = 0,4 | 0,924860 < 1,016626 | S-3 | a de 0,82 à 3,6 au |
 | B1, B2 | Lune à 0,257 puis 0,35 `R_H` de la Terre | S-4 : 0,4031 | rien | 2 000 ans, liée |
@@ -294,7 +344,10 @@ ne sont pas couvertes. **Fausses alertes** connues : corps co-orbitaux (troyens)
 | D2 | Même paire ; planète à 0,36 au | 0,4775 au | S-7 | éjectée en 3 ans |
 | D3 | Paire 1 + 1 M☉ à 1 au, e = 0,5 ; planète à 5 au | 3,603 au | rien | 10⁴ ans, stable |
 | D4 | Même paire ; planète à 2,5 au | 3,603 au | S-7 | éjectée en 40 ans |
+| E1 | 1 M⊕ circulaire à 1 au, non modifiée ; étoile de 1 M☉ posée à 0,2 au, circulaire, à 180° de la planète | non liée à la paire | S-7 | éjectée en 9 ans |
+| E2 | Même cas, étoile à 90° | autour de la paire : a = 4,165 au, `a(1 − e)` = 0,35 < 0,4775 au | non évaluée | éjectée en 31 ans |
 
+A7, A8, E1, E2 : trois corps, DOP853 (Python, 2026-12-23), tolérance 10⁻⁹ ; A7 et A8 avec les éléments de 1980 (Jupiter e = 0,0479, Mars e = 0,0934).
 Planètes des séries C et D : 3 M⊕. Lunes de la série B : 1,23 × 10⁻⁴ M⊕. Le cas le plus proche d'un seuil (A4) en est à 4 % en rapport de demi-grands axes : la classification d'un cas plus proche n'est pas garantie.
 
 ## 7. Photométrie d'une étoile créée
