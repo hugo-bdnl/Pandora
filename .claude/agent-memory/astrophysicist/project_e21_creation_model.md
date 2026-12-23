@@ -11,7 +11,7 @@ metadata:
 - Star L must use the normalised form (R/R_N)^2 (T/T_N)^4, otherwise TOL-28 fails by 2.4e-6.
 - Tight orbit 0.05 au at 1e15 m: 1.2 km (1 yr), 40 km (10 yr), random, 600x below neglected 1PN. No distance reduction needed.
 - Isolated system: only the tide matters, Pluto 24.8 km/100 yr per Msun at 5e4 au; d_min = 5e4 (M/12)^(1/3).
-- Blackbody V luminance is 1.8x (0.3 Msun) to 2.3x (0.179 Msun) too bright vs Pecaut & Mamajek; BC table proposed, needs an ADR-0031 amendment.
+- Created-star V brightness: Pecaut & Mamajek BC_V nodes are the rule since D160 (owner), scaled blackbody outside 2800-44900 K; pure blackbody was 1.8x-2.4x too bright below 0.3 Msun. Table page has no licence.
 - Obliquity sign: k = cos(eps) h + sin(eps) (h x n) reproduces Earth.
 - Domingos 2006 and Gladman 1993 never read directly (formulas via Cuntz 2013 and Barnes & Greenberg 2006).
 

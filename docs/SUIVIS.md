@@ -273,3 +273,4 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 4e (vidéo) : la démo frappe la partie non éclairée de la Lune, l'impact ne se voit que par le rapport ; revoir la date ou le cadrage (`product-owner`).
 - Campagne 4c n° 3 (CA-150) : 2 images de 25 à 27 ms sur 33 350, attente du GPU ou de l'affichage, cause non établie ; à surveiller à la prochaine campagne. Le programme `run_q4c.py` ne contrôle les processus qu'au départ.
 - Cadrage E2.1 : `orientation-corps.md` § 1 et § 7 interdit la rotation d’un corps créé, contre D154 : à réviser avant le lot 1 (`astrophysicist`).
+- E2.1 (D160) : table de Pecaut et Mamajek (22 valeurs) sans licence indiquée ; citer l’article dans les crédits et trancher le droit de redistribution avant le lot 2 (orchestrateur).

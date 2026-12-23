@@ -299,31 +299,11 @@ Planètes des séries C et D : 3 M⊕. Lunes de la série B : 1,23 × 10⁻⁴ M
 
 ## 7. Photométrie d'une étoile créée
 
-Règle d'ADR-0031 point 3 : `luminance V du disque = luminance solaire × ρ_V(T)`, rapport de corps noir. Forme fermée retenue, `λ_V = 555,5 nm`, `c₂ = hc/k_B` :
+**Règle (D160, amendement d'ADR-0031 point 3)** : `luminance V du disque = luminance solaire × ρ_V(T)`, avec les corrections bolométriques mesurées de [PM13] :
 
-$$\rho_V(T) = \frac{\exp(c_2/(\lambda_V \cdot 5772)) - 1}{\exp(c_2/(\lambda_V T)) - 1}$$
+$$\rho_V(T) = \Big(\frac{T}{5772}\Big)^4\, 10^{\,0{,}4\,(BC_V(T) + 0{,}085)}, \qquad 2\,800 \le T \le 44\,900\ \text{K}$$
 
-Elle suit l'intégrale de Planck pondérée par `ȳ` (CIE 1931, [etoiles.md § Couleur](etoiles.md#couleur)) à **3,1 % près** de 3 290 à 41 400 K, domaine d'[EK18]. Éclairement à la distance d :
-`E = E☉(d) ρ_V(T) (R/R☉ᴺ)²`, somme sur les étoiles, chacune avec son cosinus d'incidence. Couleur : `stars::color`, inchangée ; sa chromaticité est bornée à
-25 000 K, atteints vers 10 M☉.
-
-Une vraie étoile n'est pas un corps noir. Comparaison avec les corrections bolométriques mesurées ([PM13] : `(T/5772)⁴ · 10^{0,4 (BC_V(T) − BC_V(5772))}`) :
-
-| M (M☉) | T (K) | `ρ_V` | Étoile réelle, [PM13] | Corps noir / réel | `E/E☉` à distance égale |
-|---|---|---|---|---|---|
-| 0,179 | 3290,66 | 3,355442 × 10⁻² | 1,46 × 10⁻² | **2,30** | 1,024963 × 10⁻³ |
-| 0,3 | 3518,16 | 5,583467 × 10⁻² | 3,14 × 10⁻² | **1,78** | 3,720037 × 10⁻³ |
-| 0,5 | 3785,00 | 9,386317 × 10⁻² | 6,24 × 10⁻² | 1,50 | 1,687435 × 10⁻² |
-| 1 | 5771,92 | 0,9999390 | 1,000 | 1,00 | 0,9840040 |
-| 2 | 8373,55 | 4,175529 | 4,67 | 0,89 | 19,38823 |
-| 5 | 16 167,03 | 22,17353 | 17,7 | 1,26 | 264,5043 |
-| 31 | 41 421,14 | 101,1497 | 89,7 | 1,13 | 9 101,924 |
-
-**Verdict** : relation valide de 0,7 à 31 M☉ (écart ≤ 30 %, 0,3 magnitude). **Une étoile froide est trop brillante** : 1,8 fois à 0,3 M☉, 2,3 fois à 0,179 M☉, 4,4 fois à
-3 000 K (T déverrouillée). La couleur du corps noir ignore les bandes moléculaires. Le flux total (§ 3) n'est pas touché.
-
-**Amélioration proposée, non retenue sans amendement d'ADR-0031** : remplacer `ρ_V` par la formule [PM13] ci-dessus, `BC_V` interpolée en `log T` entre ces nœuds
-(écart ≤ 0,07 mag avec la table complète, 2 800 à 44 900 K ; dispersion entre étoiles réelles non chiffrée). Coût : une petite table, évaluée sur le processeur.
+`BC_V` est interpolée linéairement en `log T` entre les 22 nœuds ci-dessous, tirés de la table en ligne ; 20 sont des lignes de la table, 2 800 K (entre les lignes 2 740 et 2 810 K) et 5 772 K (lignes 5 770 et 5 860 K) sont interpolés (écart ≤ 0,07 magnitude avec la table complète) :
 
 | T (K) | 2800 | 3060 | 3210 | 3430 | 3560 | 3850 | 4100 | 4440 | 4830 | 5270 | 5772 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -332,6 +312,36 @@ Une vraie étoile n'est pas un corps noir. Comparaison avec les corrections bolo
 | T (K) | 6550 | 7220 | 8100 | 9700 | 12 300 | 15 700 | 20 600 | 26 000 | 31 400 | 37 100 | 44 900 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `BC_V` | −0,020 | 0,010 | 0,000 | −0,210 | −0,730 | −1,340 | −2,030 | −2,580 | −2,990 | −3,410 | −4,010 |
+
+- **Hors des nœuds** (T déverrouillée), avec `T_b` = 2 800 ou 44 900 K, le nœud le plus proche, `λ_V = 555,5 nm`, `c₂ = hc/k_B` :
+
+$$\rho_V(T) = \rho_V(T_b)\ \frac{\exp(c_2/(\lambda_V T_b)) - 1}{\exp(c_2/(\lambda_V T)) - 1}$$
+
+  Forme de corps noir raccordée au nœud : continue, croissante, toujours finie (un dépassement de l'exponentielle, sous ~37 K, donne 0). Valeur marquée « extrapolé », jamais
+  bloquante. Erreur : de 1 710 à 2 740 K, contre les lignes de [PM13] non retenues comme nœuds, jusqu'à 0,92 magnitude (2,3 fois trop brillante, à 2 570 K) ; au-dessus de
+  44 900 K, **NON VÉRIFIÉE** (la table s'arrête là). Aucune étoile verrouillée de 0,179 à 31 M☉ n'est concernée : T de 3 290 à 41 421 K.
+- **Soleil** : 5 772 K est un nœud. À un nœud, prendre sa valeur sans interpoler : `ρ_V(5772) = 1` exactement en f64. Le Soleil non modifié, sans L ni T au magasin,
+  garde de toute façon le chemin et l'éclat actuels.
+- **Éclairement** à la distance d : `E = E☉(d) ρ_V(T) (R/R☉ᴺ)²`, somme sur les étoiles, chacune avec son cosinus d'incidence.
+- **Couleur** : `stars::color`, inchangée (corps noir, sans bandes moléculaires) ; sa chromaticité est bornée à 25 000 K, atteints vers 10 M☉.
+- Le flux total du § 3 ne dépend pas de cette règle.
+
+| M (M☉) | T (K) | `ρ_V` | `E/E☉` à distance égale |
+|---|---|---|---|
+| 0,179 | 3290,66 | 1,382562 × 10⁻² | 4,223213 × 10⁻⁴ |
+| 0,3 | 3518,16 | 3,065870 × 10⁻² | 2,042665 × 10⁻³ |
+| 0,5 | 3785,00 | 6,310796 × 10⁻² | 1,134530 × 10⁻² |
+| 1 | 5771,92 | 0,9999313 | 0,9839964 |
+| 2 | 8373,55 | 4,622269 | 21,46257 |
+| 5 | 16 167,03 | 18,08968 | 215,7888 |
+| 31 | 41 421,14 | 90,15999 | 8 113,014 |
+
+Contrôles hors des nœuds : `ρ_V(2000)` = 3,095715 × 10⁻⁵ ; `ρ_V(60 000)` = 142,4778.
+
+Comparaison : un corps noir pur serait 2,4 fois trop brillant à 0,179 M☉, 1,8 fois à 0,3 M☉ et 1,2 fois à 5 M☉ ; raison du choix de D160.
+
+**Conditions d'usage de la table** : la page n'indique aucune licence. Elle demande de citer Pecaut & Mamajek 2013. Droit de redistribution : **NON VÉRIFIÉ**.
+Dispersion entre étoiles réelles de même température : non chiffrée.
 
 Aussi ignoré : assombrissement du bord propre à l'étoile (celui du Soleil pour toutes, ADR-0031), bandes V et `ȳ` assimilées ([rendu-photometrie.md § 3](rendu-photometrie.md#3-point-zéro-photométrique)).
 
@@ -405,4 +415,5 @@ dans un système isolé).
 | Borne basse de [M24] | L'article n'en donne pas | Relation non utilisée |
 | Rayon d'une planète mixte roche, glace et gaz | Aucune loi publiée à trois composants trouvée ; assemblage contrôlé sur 10 corps | ± 15 % |
 | Rayon des planètes de moins de 17 M⊕ à plus de 20 % de gaz | Hors de [LF14] éq. 3 | Marqué « extrapolé » |
+| Table [PM13] | Aucune licence sur la page ; `ρ_V` au-dessus de 44 900 K | 22 nœuds repris dans le code, avec citation ; valeur « extrapolé » |
 | Rotation des étoiles selon leur masse | Pas de loi retenue | Affichage |

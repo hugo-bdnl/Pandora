@@ -175,7 +175,8 @@ source, non chiffré (**NON VÉRIFIÉ**). La constante ne fixe que le niveau abs
 
 ## 4. Étoiles créées et sources multiples (E2.1, ADR-0031)
 
-Luminance V d'une étoile créée rapportée au Soleil (`ρ_V(T)`, corps noir à 555,5 nm), éclairement `E☉(d) ρ_V (R/R☉ᴺ)²`, erreur contre les étoiles
-réelles (jusqu'à un facteur 2,3 dans le domaine, pour les plus froides) : [creation-astres.md § 7](creation-astres.md#7-photométrie-dune-étoile-créée), `TOL-88`.
+Luminance V d'une étoile créée rapportée au Soleil : `ρ_V(T)`, corrections bolométriques mesurées de Pecaut & Mamajek 2013 (D160), prolongées hors de
+2 800 à 44 900 K par une forme de corps noir marquée « extrapolé ». Éclairement `E☉(d) ρ_V (R/R☉ᴺ)²`. Le Soleil garde le rapport 1. Formule, nœuds et valeurs :
+[creation-astres.md § 7](creation-astres.md#7-photométrie-dune-étoile-créée), `TOL-88`.
 Albédo saisi = albédo de Bond, utilisé comme réflectance lambertienne ([creation-astres.md § 2.2](creation-astres.md#22-classe-albédo-rotation-inclinaison-par-défaut)).
 L'assombrissement centre-bord reste celui du Soleil pour toutes les étoiles : non physique pour une étoile froide ou chaude, écart non chiffré.
