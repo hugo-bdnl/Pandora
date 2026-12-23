@@ -269,7 +269,12 @@ fn compute(shared: &Shared, request: Request, work: &mut FrameState) -> Outcome 
     if let Some(exact) = held_exact {
         return Outcome::Unchanged { exact };
     }
-    let exact = sample(shared, view.as_ref(), request.t_tdb_s, work);
+    let (now_tdb_s, _) =
+        lock(&shared.clock).bounded_target_tdb_s(shared.started.elapsed().as_secs_f64());
+    let t_tdb_s =
+        super::pacing::sampled_tdb_s(request.t_tdb_s, now_tdb_s, view.earliest_readable_tdb_s());
+    // Exacte : à l'instant DEMANDÉ.
+    let exact = sample(shared, view.as_ref(), t_tdb_s, work) && t_tdb_s == request.t_tdb_s;
     Outcome::Sampled { exact, key, view }
 }
 
