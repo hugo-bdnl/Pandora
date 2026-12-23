@@ -25,13 +25,15 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-**E2.1**, branche `feat/e2.1-0`, spec `docs/specs/005-e2.1-createur.md`. Faits et relus : lots 0, 1a, 1b (lois, création et modification d'astres), 2 (lumière) ; barrière 2804/2804, niveau lent à jouer.
-En cours : **1c**, corrections après revue : horloge quand le calcul est en retard, D163 (`physics-dev`, branche `feat/e2.1-1c`, dossier `D:/Projects/Pandora-lumiere`).
+**E2.1**, branche `feat/e2.1-0`, spec `docs/specs/005-e2.1-createur.md`. Faits et relus : lots 0, 1 (physique), 2 (lumière). Barrière complète
+2823/2823, niveau lent 46/46 (`3260e20`). CA-202 en répétition (1 passe) : variante serrée 0 recul, arrêt 0,02 s, 0,345 an/s contre 0,368 avant (94 %).
+En parallèle : **lot 3** interface (`ui-dev`, dossier principal) ; **tracé 3D de l'aperçu d'orbite** (`render-dev`, `feat/e2.1-3t`,
+dossier `D:/Projects/Pandora-lumiere`).
 
 ## Prochaines étapes
 
-1. Intégration de 1c et mesure réelle de fluidité (CA-202, PC au calme) ; puis lot 3, interface (`ui-dev`), avec le lot 4 ou 5a en parallèle.
-2. Table de Pecaut et Mamajek utilisable avec citation (D164) : crédits au lot 3.
+1. Réunion du lot 3 et du tracé, revue ; orbites rétrogrades S-6/S-7 (`astrophysicist`) ; puis lots 4 (surfaces) et 5 (système isolé).
+2. Lot 6 : recette et campagne finale.
 
 ## En attente owner
 
