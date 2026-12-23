@@ -127,7 +127,8 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 
 ## Transverses
 
-- Avant E3 : ADR chargement / niveau de détail selon la caméra ; propagation f, g en variables universelles ;
+- Avant E3 : ADR chargement / niveau de détail selon la caméra (idée owner du 2026-12-24 : ne garder en mémoire que la zone regardée,
+  court chargement accepté lors d'un grand saut, zones inutiles déchargées ; la zone déchargée doit rester juste au retour) ; propagation f, g en variables universelles ;
   `workspace-e1.1.md` à mettre à jour (écarts L0).
 - U4 (P8) : clés i18n `world-scenario-unsupported`, `world-scenario-mismatch` et celles de plan-p8.md § 10 à
   enregistrer ; `scenario-syntax` porte le détail brut de `serde_json` (ligne, colonne, en anglais) : à présenter ;
