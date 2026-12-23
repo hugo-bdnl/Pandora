@@ -42,8 +42,9 @@ pub use planet::{
 pub use pose::{PosedBody, check_new_body, pose_new_body};
 pub use scene::default_reference_plane;
 pub use stability::{
-    Criterion, Stability, StabilityWarning, assess_stability, s3_apsides, s3_hill_pair,
-    s4_prograde_fraction, s5_retrograde_fraction, s6_limit_m, s7_limit_m,
+    Criterion, Stability, StabilityWarning, assess_stability, q21_low_fraction, s3_apsides,
+    s3_hill_pair, s4_prograde_fraction, s5_retrograde_fraction, s6_limit_m, s6_retrograde_limit_m,
+    s7_inclined_limits_m, s7_limit_m,
 };
 pub use star::{STAR_ROTATION_PERIOD_S, StarDefaults, star_defaults};
 pub use system::{Host, SystemBody, centre_of, is_moon};

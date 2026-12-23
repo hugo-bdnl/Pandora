@@ -1,8 +1,14 @@
 //! Avertissements de stabilité S-1 à S-7 (CRA § 6, EF-50 (1)) sur les éléments osculateurs à `t_e`. Jamais bloquants ;
 //! l'absence d'avertissement ne veut pas dire « stable ».
 //!
-//! Sources : [BG06] Barnes, Greenberg 2006 éq. 2 (S-3) ; [RF20] Rosario-Franco et al. 2020 (S-4) ; Domingos et al. 2006 via
-//! Cuntz et al. 2013 (S-5) ; [HW99] Holman, Wiegert 1999 éq. 1 et 3 (S-6, S-7) ; S-2 : règle R-1 d'`impacts.md`.
+//! L'inclinaison mutuelle `i` (angle entre les moments cinétiques) fixe trois zones : prograde (`cos i > √(3/5)`),
+//! Kozai, rétrograde (`cos i ≤ −√(3/4)`, soit `i ≥ 150°`). S-1 et S-2 n'en dépendent pas.
+//!
+//! Sources : [BG06] Barnes, Greenberg 2006 éq. 2 et Petrovich 2015 (S-3) ; [RF20] Rosario-Franco et al. 2020 (S-4) ;
+//! Domingos et al. 2006 via Cuntz et al. 2013 (S-5) ; [Q21] Quarles et al. 2021 éq. 9 (S-4, S-5 inclinées) ;
+//! [HW99] Holman, Wiegert 1999 éq. 1 et 3 (S-6, S-7 progrades) ; [Q20] Quarles et al. 2020 Table 4 (S-6 inclinée) ;
+//! [G24] Georgakarakos et al. 2024 éq. 10 à 12 (S-7 inclinée) ; limites des zones : Grishin et al. 2017 § 3.1,
+//! Bhaskar, Perets 2024 § 10 ; S-2 : règle R-1 d'`impacts.md`.
 
 use pandora_model::ObjectId;
 use pandora_sim::ConicElements;
@@ -16,9 +22,18 @@ use super::system::{
     dot, hosts, norm, sub,
 };
 
-/// Excentricité maximale de la paire pour S-6 et pour S-7.
+/// Excentricité maximale de la paire pour S-6 (toute inclinaison) et pour S-7 prograde.
 const S6_E_MAX: f64 = 0.8;
 const S7_E_MAX: f64 = 0.7;
+/// Domaine de [G24] : excentricité maximale de la paire pour S-7 hors prograde.
+const S7_INCLINED_E_MAX: f64 = 0.9;
+/// Excentricité maximale de la planète hors prograde : planète d'une lune ([Q21]) ou autour d'une paire ([G24]).
+const INCLINED_PLANET_E_MAX: f64 = 0.8;
+/// S-6 rétrograde : avertir au-delà de `1,5 L_r` (convention, CRA § 6).
+const S6_RETROGRADE_FACTOR: f64 = 1.5;
+/// S-7 hors prograde : marge de 10 % sur les limites intérieure et extérieure de [G24] § 3.
+const S7_INNER_FACTOR: f64 = 0.9;
+const S7_OUTER_FACTOR: f64 = 1.1;
 
 /// Critère atteint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -47,8 +62,8 @@ pub struct StabilityWarning {
     pub bodies: Vec<ObjectId>,
 }
 
-/// Résultat : avertissements, et astres dont la stabilité n'est pas évaluée (TX-08 : excentricité hors du domaine ou
-/// orbite non liée).
+/// Résultat : avertissements, et astres dont la stabilité n'est pas évaluée (TX-08 : excentricité hors du domaine,
+/// orbite non liée, inclinaison sans limite publiée, issue dépendant de la phase ou système triple).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Stability {
     pub warnings: Vec<StabilityWarning>,
@@ -125,6 +140,182 @@ pub fn s7_limit_m(a_binary_m: f64, mu: f64, e: f64) -> f64 {
             + 4.61 * e * e * mu * mu)
 }
 
+/// [Q21] éq. 9 : fraction de `R_H` sous laquelle une lune rétrograde survit à toutes les phases (`e_p` planète).
+pub fn q21_low_fraction(e_planet: f64) -> f64 {
+    0.6684 * (1.0 - 1.236 * e_planet)
+}
+
+/// `L_r` ([Q20] Table 4, 180°) : demi-grand axe sous lequel toutes les phases survivent autour d'une étoile ; `mu` =
+/// fraction de masse de l'AUTRE étoile.
+pub fn s6_retrograde_limit_m(a_binary_m: f64, mu: f64, e: f64) -> f64 {
+    a_binary_m
+        * (0.617 - 0.457 * mu - 0.787 * e + 0.586 * mu * e + 0.163 * e * e - 0.128 * mu * e * e)
+}
+
+/// `(L_i, L_e)` ([G24] éq. 10 à 12), autour des deux étoiles : en deçà de `L_i` aucune phase ne survit, au-delà de
+/// `L_e` toutes. `mu` = fraction de la plus petite masse (> 0), `e` de la paire, `p` = `e` de la planète, `i` en radians.
+pub fn s7_inclined_limits_m(a_binary_m: f64, mu: f64, e: f64, p: f64, i: f64) -> (f64, f64) {
+    let l = det_math::ln(mu) * std::f64::consts::LOG10_E;
+    let inner = 0.20729 - 0.32875 * l + 0.10339 * i + 0.58433 * e + 0.36623 * p
+        - 0.25569 * l * l
+        - 0.06425 * i * i
+        - 0.38387 * e * e
+        + 1.01951 * p * p
+        + 0.26910 * l * e
+        + 0.38912 * l * p
+        - 0.19863 * i * e
+        - 0.25361 * l * e * e
+        - 0.30333 * l * p * p
+        + 0.09080 * i * i * e
+        - 0.05955 * l * l * l;
+    let outer = 0.23612 - 0.29377 * l + 0.22710 * i + 1.06753 * e + 0.62109 * p
+        - 0.21512 * l * l
+        - 0.06648 * i * i
+        - 1.52936 * e * e
+        - 0.4748 * p * p
+        - 0.31329 * i * e
+        - 0.00869 * i * p
+        + 0.11846 * i * i * e
+        - 0.03932 * l * l * l
+        - 0.00933 * i * i * i
+        + 0.87506 * e * e * e
+        + 1.25895 * p * p * p;
+    (
+        a_binary_m * det_math::pow(10.0, inner),
+        a_binary_m * det_math::pow(10.0, outer),
+    )
+}
+
+/// Zone d'inclinaison mutuelle (CRA § 6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Zone {
+    Prograde,
+    Kozai,
+    Retrograde,
+}
+
+/// Inclinaison mutuelle de deux orbites.
+#[derive(Debug, Clone, Copy)]
+struct Tilt {
+    zone: Zone,
+    inclination_rad: f64,
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+/// Angle entre deux moments cinétiques. Sans division : un moment nul ne donne aucune valeur non finie (zone de Kozai).
+fn tilt(first: [f64; 3], second: [f64; 3]) -> Tilt {
+    let along = dot(first, second);
+    let norms = norm(first) * norm(second);
+    let zone = if along > 0.6_f64.sqrt() * norms {
+        Zone::Prograde
+    } else if norms > 0.0 && along <= -(0.75_f64.sqrt()) * norms {
+        Zone::Retrograde
+    } else {
+        Zone::Kozai
+    };
+    Tilt {
+        zone,
+        inclination_rad: det_math::atan2(norm(cross(first, second)), along),
+    }
+}
+
+/// Issue d'un critère pour une orbite.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Verdict {
+    Clear,
+    Unstable,
+    NotEvaluated,
+}
+
+/// Première condition vraie : avertir, sinon non évaluée, sinon rien.
+fn verdict(unstable: bool, unknown: bool) -> Verdict {
+    if unstable {
+        Verdict::Unstable
+    } else if unknown {
+        Verdict::NotEvaluated
+    } else {
+        Verdict::Clear
+    }
+}
+
+/// S-4 et S-5 : lune d'orbite `el` autour d'une planète d'excentricité `e_planet` et de rayon de Hill `hill_m`.
+fn moon_verdict(
+    tilt: Tilt,
+    e_planet: f64,
+    hill_m: f64,
+    el: &ConicElements,
+) -> (Criterion, Verdict) {
+    // S-4 ou S-5 selon le sens ; les zones prograde et rétrograde sont de part et d'autre de 90°.
+    let criterion = if tilt.inclination_rad < std::f64::consts::FRAC_PI_2 {
+        Criterion::S4
+    } else {
+        Criterion::S5
+    };
+    if tilt.zone != Zone::Prograde && e_planet > INCLINED_PLANET_E_MAX {
+        return (criterion, Verdict::NotEvaluated);
+    }
+    let low_m = q21_low_fraction(e_planet) * hill_m;
+    let found = match tilt.zone {
+        Zone::Prograde => verdict(
+            el.a_m > s4_prograde_fraction(e_planet, el.e) * hill_m,
+            false,
+        ),
+        Zone::Kozai => verdict(el.a_m > low_m, true),
+        Zone::Retrograde => {
+            let high_m = s5_retrograde_fraction(e_planet, el.e) * hill_m;
+            verdict(el.a_m > high_m.max(low_m), el.a_m * (1.0 + el.e) > low_m)
+        }
+    };
+    (criterion, found)
+}
+
+/// S-6 : planète d'orbite `el` autour d'une étoile d'une paire.
+fn s6_verdict(tilt: Tilt, binary: &ConicElements, mu: f64, el: &ConicElements) -> Verdict {
+    if binary.e > S6_E_MAX {
+        return Verdict::NotEvaluated;
+    }
+    let apoapsis_m = el.a_m * (1.0 + el.e);
+    let retrograde_m = s6_retrograde_limit_m(binary.a_m, mu, binary.e);
+    match tilt.zone {
+        Zone::Prograde => {
+            let limit_m = s6_limit_m(binary.a_m, mu, binary.e);
+            verdict(el.a_m > limit_m, apoapsis_m > limit_m)
+        }
+        Zone::Kozai => verdict(el.a_m > retrograde_m, true),
+        Zone::Retrograde => verdict(
+            el.a_m > S6_RETROGRADE_FACTOR * retrograde_m,
+            apoapsis_m > retrograde_m,
+        ),
+    }
+}
+
+/// S-7 : planète d'orbite `el` autour du barycentre d'une paire.
+fn s7_verdict(tilt: Tilt, binary: &ConicElements, mu: f64, el: &ConicElements) -> Verdict {
+    if tilt.zone == Zone::Prograde {
+        if binary.e > S7_E_MAX {
+            return Verdict::NotEvaluated;
+        }
+        let limit_m = s7_limit_m(binary.a_m, mu, binary.e);
+        return verdict(el.a_m < limit_m, el.a_m * (1.0 - el.e) < limit_m);
+    }
+    if binary.e > S7_INCLINED_E_MAX || el.e > INCLINED_PLANET_E_MAX {
+        return Verdict::NotEvaluated;
+    }
+    let (inner_m, outer_m) =
+        s7_inclined_limits_m(binary.a_m, mu, binary.e, el.e, tilt.inclination_rad);
+    verdict(
+        el.a_m < S7_INNER_FACTOR * inner_m,
+        el.a_m < S7_OUTER_FACTOR * outer_m,
+    )
+}
+
 /// Éléments osculateurs (repère ICRF) du corps de centre `body` autour de `centre` ; `None` : non liée ou rectiligne.
 fn elements(body: &Centre, centre: &Centre) -> Option<ConicElements> {
     elements_from_state(
@@ -140,11 +331,7 @@ fn elements(body: &Centre, centre: &Centre) -> Option<ConicElements> {
 fn orbit_normal(a: &Centre, b: &Centre) -> [f64; 3] {
     let r = sub(a.position_m, b.position_m);
     let v = sub(a.velocity_m_per_s, b.velocity_m_per_s);
-    [
-        r[1] * v[2] - r[2] * v[1],
-        r[2] * v[0] - r[0] * v[2],
-        r[0] * v[1] - r[1] * v[0],
-    ]
+    cross(r, v)
 }
 
 /// S-1 et S-2 entre un corps et son centre.
@@ -176,6 +363,15 @@ struct Assessment<'a> {
 }
 
 impl Assessment<'_> {
+    /// Inscrit l'issue d'un critère ; le corps jugé est en tête de `cited`.
+    fn record(&mut self, found: Verdict, criterion: Criterion, cited: &[ObjectId]) {
+        match found {
+            Verdict::Unstable => self.out.warn(criterion, cited),
+            Verdict::NotEvaluated => self.out.skip(cited[0]),
+            Verdict::Clear => {}
+        }
+    }
+
     fn index(&self, id: ObjectId) -> Option<usize> {
         self.system.iter().position(|b| b.id == id)
     }
@@ -307,14 +503,25 @@ impl Assessment<'_> {
             return;
         };
         let mu = self.fraction(a, b).min(self.fraction(b, a));
-        let limit = s7_limit_m(binary.a_m, mu, binary.e);
-        if binary.e > S7_E_MAX {
-            self.out.skip(body.id);
-        } else if el.a_m < limit {
-            self.out.warn(Criterion::S7, &cited);
-        } else if el.a_m * (1.0 - el.e) < limit {
-            self.out.skip(body.id);
-        }
+        let tilt = tilt(
+            orbit_normal(&own, &pair),
+            orbit_normal(&first_centre, &second_centre),
+        );
+        self.record(s7_verdict(tilt, &binary, mu, &el), Criterion::S7, &cited);
+    }
+
+    /// S-4 et S-5 : la lune `j` de la planète `h`, dont `c` est l'étoile.
+    fn moon(&mut self, j: usize, h: usize, c: usize, binary: &ConicElements, el: &ConicElements) {
+        let system = self.system;
+        let (body, host, star) = (&system[j], &system[h], &system[c]);
+        let hill_m = binary.a_m * det_math::cbrt(host.gm_m3_per_s2 / (3.0 * star.gm_m3_per_s2));
+        let host_centre = centre_of_body(host);
+        let tilt = tilt(
+            orbit_normal(&centre_of_body(body), &host_centre),
+            orbit_normal(&host_centre, &centre_of_body(star)),
+        );
+        let (criterion, found) = moon_verdict(tilt, binary.e, hill_m, el);
+        self.record(found, criterion, &[body.id, host.id]);
     }
 
     /// S-4 à S-7 : le corps léger `j`, d'orbite `el` autour de `h`, face aux compagnons de `h`.
@@ -340,20 +547,7 @@ impl Assessment<'_> {
             };
             if mu > COMPANION_MAX_FRACTION {
                 // L'hôte est la planète, le compagnon son étoile.
-                let hill =
-                    binary.a_m * det_math::cbrt(host.gm_m3_per_s2 / (3.0 * other.gm_m3_per_s2));
-                let prograde = dot(
-                    orbit_normal(&centre_of_body(body), &host_centre),
-                    orbit_normal(&host_centre, &other_centre),
-                ) > 0.0;
-                let (criterion, fraction) = if prograde {
-                    (Criterion::S4, s4_prograde_fraction(binary.e, el.e))
-                } else {
-                    (Criterion::S5, s5_retrograde_fraction(binary.e, el.e))
-                };
-                if el.a_m > fraction * hill {
-                    self.out.warn(criterion, &[body.id, host.id]);
-                }
+                self.moon(j, h, c, &binary, el);
                 continue;
             }
             let separation = norm(sub(host.state.position_m, other.state.position_m));
@@ -364,12 +558,21 @@ impl Assessment<'_> {
                 self.circumbinary(j, h, c);
                 continue;
             }
-            let limit = s6_limit_m(binary.a_m, mu, binary.e);
-            if binary.e > S6_E_MAX {
-                self.out.skip(body.id);
-            } else if el.a_m > limit {
-                self.out.warn(Criterion::S6, &[body.id, other.id]);
-            } else if el.a_m * (1.0 + el.e) > limit {
+            let tilt = tilt(
+                orbit_normal(&centre_of_body(body), &host_centre),
+                orbit_normal(&host_centre, &other_centre),
+            );
+            let found = s6_verdict(tilt, &binary, mu, el);
+            self.record(found, Criterion::S6, &[body.id, other.id]);
+        }
+    }
+
+    /// S-3 non évaluée : les deux planètes sont symétriques, on cite celles qui sont changées, les deux si seul leur
+    /// centre l'est.
+    fn skip_siblings(&mut self, first: &SystemBody, second: &SystemBody) {
+        let neither = !(first.changed || second.changed);
+        for body in [first, second] {
+            if body.changed || neither {
                 self.out.skip(body.id);
             }
         }
@@ -388,15 +591,25 @@ impl Assessment<'_> {
             {
                 continue;
             }
-            let Some(second) = elements(&centre_of_body(other), centre) else {
+            let other_centre = centre_of_body(other);
+            let Some(second) = elements(&other_centre, centre) else {
                 continue;
             };
             let first = (body.gm_m3_per_s2, el.a_m, el.e);
             let second = (other.gm_m3_per_s2, second.a_m, second.e);
             let (p_over_a, crit) = s3_hill_pair(centre.gm_m3_per_s2, first, second);
             let (r_ap, y) = s3_apsides(centre.gm_m3_per_s2, first, second);
-            if p_over_a <= crit && r_ap <= y {
-                self.out.warn(Criterion::S3, &[body.id, other.id]);
+            let reached = p_over_a <= crit && r_ap <= y;
+            let zone = tilt(
+                orbit_normal(&centre_of_body(body), centre),
+                orbit_normal(&other_centre, centre),
+            )
+            .zone;
+            match zone {
+                Zone::Prograde if reached => self.out.warn(Criterion::S3, &[body.id, other.id]),
+                Zone::Kozai => self.skip_siblings(body, other),
+                Zone::Retrograde if reached => self.skip_siblings(body, other),
+                Zone::Prograde | Zone::Retrograde => {}
             }
         }
     }

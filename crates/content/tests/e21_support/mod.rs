@@ -1,6 +1,8 @@
 //! Outils communs des tests du créateur d'astres (lot 1b-1 d'E2.1).
 #![allow(dead_code)]
 
+pub mod stability_cases;
+
 use pandora_content::creator::{
     Host, OrbitElements, ReferencePlane, SystemBody, centre_of, reference_basis, state_from_orbit,
 };
