@@ -1,0 +1,132 @@
+{
+  "checks": [
+    {
+      "ca": "CA-150",
+      "name": "[passe 1] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 1] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 1] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "trace Tracy conservée",
+      "status": "PASS",
+      "measured": "4.1 Mo",
+      "threshold": "> 0",
+      "tol": "",
+      "detail": "raw\\ca150-tracy\\scene.tracy",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[tracy] cran 1 an/s actif sur chaque passe (validité de la passe)",
+      "status": "PASS",
+      "measured": "passe 1 : cran pris à 8.6 s, horloge 3.16e+07 s/s",
+      "threshold": "horloge > 10 s/s après le geste",
+      "tol": "validité",
+      "detail": "",
+      "data": {
+        "invalidates": true
+      }
+    },
+    {
+      "ca": "CA-150",
+      "name": "[tracy] [passe 1] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[tracy] [passe 1] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=True",
+      "threshold": "profiling=True",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[tracy] [passe 1] jeu de masses-tests",
+      "status": "PASS",
+      "measured": "Full",
+      "threshold": "Full",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[tracy] commit du binaire profiling",
+      "status": "PASS",
+      "measured": "56056d48df0f",
+      "threshold": "= HEAD 56056d48df0f",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[tracy] frames > 25 ms",
+      "status": "PASS",
+      "measured": "0",
+      "threshold": "0",
+      "tol": "ENF-20",
+      "detail": "aucune frame longue : rien à imputer à la physique",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[tracy] fps médian avec profilage (consigné)",
+      "status": "INFO",
+      "measured": "167.1 (sans profilage : 166.4)",
+      "threshold": "consigné",
+      "tol": "ADR-0017 pt 6",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[tracy pass-1] ombres actives (run.json)",
+      "status": "PASS",
+      "measured": "shadows.enabled = true, participants = 25",
+      "threshold": "shadows.enabled = true et participants > 0",
+      "tol": "CA-150",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "ca150-tracy",
+  "perf": {
+    "commit": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+    "official": true
+  }
+}

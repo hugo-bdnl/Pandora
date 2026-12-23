@@ -1,0 +1,119 @@
+{
+  "official": true,
+  "header": {
+    "Date (UTC)": "20261223T010647Z",
+    "Mode": "OFFICIEL",
+    "PANDORA_MACHINE": "AMD Ryzen 5 5500, AMD Radeon RX 6700, 16 Go RAM, 1920x1080 (budget-performance.md s.1)",
+    "Commit": "56056d48df0f75c64f73a877bef8d82c656d3ee0 (main)",
+    "Arbre": "propre (0 fichiers non suivis)",
+    "Dossier portable": "D:\\Projects\\Pandora-portable\\Pandora-0.0.0-4c",
+    "Commit embarqué du portable": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+    "OS": "Microsoft Windows 11 Professionnel 10.0.26300 (build 26300)",
+    "CPU": "AMD Ryzen 5 5500                                (6 c / 12 t)",
+    "RAM": "15.9 Gio (libre au départ : 8 Gio)",
+    "GPU et pilote": "AMD Radeon RX 6700 (pilote Windows 32.0.21045.35002)",
+    "Pilote (run.json du produit)": "{'info': '26.12.1 (AMD proprietary shader compiler)', 'name': 'AMD proprietary driver'}",
+    "Écran": "165.0 Hz, résolution [1920, 1080]",
+    "Alimentation": "{\"activeScheme\": \"GUID du mode de gestion de l'alimentation�: 381b4222-f694-41f0-9685-ff5bb260df2e  (Utilisation normale)\", \"acOverlayGuid\": \"indisponible\", \"bestPerformanceOverlay\": null}",
+    "Disque du portable": "KINGSTON SNV2S1000G / SSD / NVMe",
+    "Charge CPU avant mesure": "2.5 %",
+    "Python": "3.12.10",
+    "CARGO_BUILD_JOBS": "non posé",
+    "Étapes jouées": "build, portable, probe, ca153-startup, ca150-scene, ca154-memory, ca150-tracy, lab-path, ca152-shots, ca158-load, ca127-shadows, suivis-render, ca96-publish, ca159-latency, ca157-rate, ca156-testmass",
+    "Étapes sautées": "aucune",
+    "Durée de cette exécution": "96.8 min",
+    "Veille système": "aucune veille (Kernel-Power 42/506) sur 2026-12-23 01:06:47 à 2026-12-23 02:43:47 UTC"
+  },
+  "verdicts": [
+    {
+      "ca": "CA-150",
+      "label": "ENF-01 + ENF-05 + ENF-20 simultanés, scène de référence E1.2 (26 corps, 12 lunes), ombres actives, 1 an/s, 60 s",
+      "verdict": "À TRANCHER",
+      "counts": "PASS 47, ALERT 1, INFO 3"
+    },
+    {
+      "ca": "CA-151",
+      "label": "CPU actif du fil de rendu <= 2,0 ms ; path <= 1,2 x B",
+      "verdict": "PASS",
+      "counts": "PASS 3, INFO 2"
+    },
+    {
+      "ca": "CA-152",
+      "label": "path : passe planètes <= 0,05 ms par décade >= 10^8 m, contenu E1.2 ; plein écran Saturne et Jupiter consigné",
+      "verdict": "PASS",
+      "counts": "PASS 66, INFO 37"
+    },
+    {
+      "ca": "CA-153",
+      "label": "ENF-03 démarrage <= 5 s (médiane de 5), lunes comprises",
+      "verdict": "PASS",
+      "counts": "PASS 2, INFO 1"
+    },
+    {
+      "ca": "CA-154",
+      "label": "ENF-04 pics RAM et VRAM <= 4 Go sur 60 s, scène E1.2",
+      "verdict": "PASS",
+      "counts": "PASS 11"
+    },
+    {
+      "ca": "CA-155",
+      "label": "sous-budget GPU « ombres » remesuré : consigné",
+      "verdict": "CONSIGNÉ",
+      "counts": "INFO 1"
+    },
+    {
+      "ca": "CA-156",
+      "label": "D111 : coût des masses-tests <= 1,2 x E1.1, J2 terrestre compris",
+      "verdict": "FAIL",
+      "counts": "PASS 7, FAIL 1, ALERT 1"
+    },
+    {
+      "ca": "CA-157",
+      "label": "m5 : débit à 5 ans/s avec lunes : consigné",
+      "verdict": "CONSIGNÉ",
+      "counts": "PASS 8, INFO 4"
+    },
+    {
+      "ca": "CA-158",
+      "label": "ENF-26 scène de charge par le crochet du produit : consigné, non bloquant",
+      "verdict": "À TRANCHER",
+      "counts": "PASS 25, ALERT 1, INFO 6"
+    },
+    {
+      "ca": "CA-159",
+      "label": "latence d'un événement immédiat <= 0,5 s (médiane de 20), lune comprise",
+      "verdict": "PASS",
+      "counts": "PASS 7"
+    },
+    {
+      "ca": "CA-127",
+      "label": "sous-budget GPU « ombres » <= 2,6 ms (D117)",
+      "verdict": "PASS",
+      "counts": "PASS 5"
+    },
+    {
+      "ca": "CA-96",
+      "label": "publication de la vue <= 0,45 ms en médiane, 26 corps",
+      "verdict": "PASS",
+      "counts": "PASS 3"
+    },
+    {
+      "ca": "SUIVI-10",
+      "label": "suivi : coût CPU des libellés : consigné",
+      "verdict": "CONSIGNÉ",
+      "counts": "PASS 1, INFO 1"
+    },
+    {
+      "ca": "SUIVI-20",
+      "label": "suivi : passe atmosphere au limbe : consigné, sous-budget à inscrire",
+      "verdict": "CONSIGNÉ",
+      "counts": "PASS 1, INFO 3"
+    },
+    {
+      "ca": "CA-03",
+      "label": "volet 4c : aucune panique ni plantage sur les exécutions",
+      "verdict": "PASS",
+      "counts": "PASS 19"
+    }
+  ]
+}

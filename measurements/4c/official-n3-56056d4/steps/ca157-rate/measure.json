@@ -1,0 +1,130 @@
+{
+  "checks": [
+    {
+      "ca": "CA-157",
+      "name": "banc e12_1d_throughput_one_thread",
+      "status": "PASS",
+      "measured": "code 0, 12 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-157",
+      "name": "banc e12_1d_throughput_six_threads",
+      "status": "PASS",
+      "measured": "code 0, 9 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-157",
+      "name": "[banc e12_1d, 1 fil(s)] débit maximal du monde du produit avec lunes et 10^4 masses-tests",
+      "status": "INFO",
+      "measured": "0.704 an/s (bloc unique : 0.357)",
+      "threshold": "consigné",
+      "tol": "m5",
+      "detail": "borne complémentaire du débit tenable (monde seul, sans rendu) ; la mesure demandée est la ligne `CA157` du banc ca157_rate_at_5_years_per_s_*",
+      "data": {}
+    },
+    {
+      "ca": "CA-157",
+      "name": "[banc e12_1d, 6 fil(s)] débit maximal du monde du produit avec lunes et 10^4 masses-tests",
+      "status": "INFO",
+      "measured": "1.805 an/s (bloc unique : 0.524)",
+      "threshold": "consigné",
+      "tol": "m5",
+      "detail": "borne complémentaire du débit tenable (monde seul, sans rendu) ; la mesure demandée est la ligne `CA157` du banc ca157_rate_at_5_years_per_s_*",
+      "data": {}
+    },
+    {
+      "ca": "CA-157",
+      "name": "[1 fil(s)] débit atteint à 5 ans/s demandés (consigné)",
+      "status": "INFO",
+      "measured": "0.742 an/s",
+      "threshold": "consigné",
+      "tol": "m5",
+      "detail": "12 lunes, 10000 masses-tests",
+      "data": {}
+    },
+    {
+      "ca": "CA-157",
+      "name": "[1 fil(s)] débit demandé = 5 ans/s",
+      "status": "PASS",
+      "measured": "5 ans/s",
+      "threshold": "5 ans/s",
+      "tol": "m5",
+      "detail": "le débit atteint ne vaut que pour le débit demandé par le banc",
+      "data": {}
+    },
+    {
+      "ca": "CA-157",
+      "name": "[1 fil(s)] monde avec les 12 lunes",
+      "status": "PASS",
+      "measured": "12",
+      "threshold": "12",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-157",
+      "name": "[1 fil(s)] jeu de 10^4 masses-tests",
+      "status": "PASS",
+      "measured": "10000",
+      "threshold": "10000",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-157",
+      "name": "[6 fil(s)] débit atteint à 5 ans/s demandés (consigné)",
+      "status": "INFO",
+      "measured": "1.927 an/s",
+      "threshold": "consigné",
+      "tol": "m5",
+      "detail": "12 lunes, 10000 masses-tests",
+      "data": {}
+    },
+    {
+      "ca": "CA-157",
+      "name": "[6 fil(s)] débit demandé = 5 ans/s",
+      "status": "PASS",
+      "measured": "5 ans/s",
+      "threshold": "5 ans/s",
+      "tol": "m5",
+      "detail": "le débit atteint ne vaut que pour le débit demandé par le banc",
+      "data": {}
+    },
+    {
+      "ca": "CA-157",
+      "name": "[6 fil(s)] monde avec les 12 lunes",
+      "status": "PASS",
+      "measured": "12",
+      "threshold": "12",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-157",
+      "name": "[6 fil(s)] jeu de 10^4 masses-tests",
+      "status": "PASS",
+      "measured": "10000",
+      "threshold": "10000",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "ca157-rate",
+  "perf": {
+    "commit": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+    "official": true
+  }
+}

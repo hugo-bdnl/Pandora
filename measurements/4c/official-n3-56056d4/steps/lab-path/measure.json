@@ -1,0 +1,920 @@
+{
+  "checks": [
+    {
+      "ca": "CA-152",
+      "name": "[lab path passe 1] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab path passe 1] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[lab path passe 1] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab path passe 2] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab path passe 2] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[lab path passe 2] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab path passe 3] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab path passe 3] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[lab path passe 3] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 1] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 1] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 1] build du run",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 1] scénario du run",
+      "status": "PASS",
+      "measured": "path",
+      "threshold": "path | drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 1] commit du binaire lab",
+      "status": "PASS",
+      "measured": "56056d48df0f",
+      "threshold": "= HEAD 56056d48df0f",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 2] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 2] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 2] build du run",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 2] scénario du run",
+      "status": "PASS",
+      "measured": "path",
+      "threshold": "path | drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 2] commit du binaire lab",
+      "status": "PASS",
+      "measured": "56056d48df0f",
+      "threshold": "= HEAD 56056d48df0f",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 3] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 3] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 3] build du run",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 3] scénario du run",
+      "status": "PASS",
+      "measured": "path",
+      "threshold": "path | drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 3] commit du binaire lab",
+      "status": "PASS",
+      "measured": "56056d48df0f",
+      "threshold": "= HEAD 56056d48df0f",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^8 m",
+      "status": "INFO",
+      "measured": "0.0163 ms (1287 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^9 m",
+      "status": "INFO",
+      "measured": "0.0159 ms (1251 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^10 m",
+      "status": "INFO",
+      "measured": "0.0129 ms (1213 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^11 m",
+      "status": "INFO",
+      "measured": "0.0145 ms (1206 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^12 m",
+      "status": "INFO",
+      "measured": "0.0052 ms (1201 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^13 m",
+      "status": "INFO",
+      "measured": "0.0051 ms (1203 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^14 m",
+      "status": "INFO",
+      "measured": "0.0051 ms (1205 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^15 m",
+      "status": "INFO",
+      "measured": "0.0051 ms (1217 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^16 m",
+      "status": "INFO",
+      "measured": "0.0051 ms (1238 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^17 m",
+      "status": "INFO",
+      "measured": "0.0051 ms (1262 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^18 m",
+      "status": "INFO",
+      "measured": "0.0051 ms (1307 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^19 m",
+      "status": "INFO",
+      "measured": "0.0051 ms (1372 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^20 m",
+      "status": "INFO",
+      "measured": "0.0051 ms (1453 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^21 m",
+      "status": "INFO",
+      "measured": "0.0050 ms (1574 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^22 m",
+      "status": "INFO",
+      "measured": "0.0051 ms (1733 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^23 m",
+      "status": "INFO",
+      "measured": "0.0051 ms (2012 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^24 m",
+      "status": "INFO",
+      "measured": "0.0051 ms (2587 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[r1] [lab path] passe planets, décade 10^25 m",
+      "status": "INFO",
+      "measured": "0.0051 ms (6124 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "scène r1 d'E1.1 : consigné, CA-152 se juge sur e12",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab path] passe planets, décades inférieures (consigné)",
+      "status": "INFO",
+      "measured": "10^0: 0.212 ms, 10^1: 0.207 ms, 10^2: 0.207 ms, 10^3: 0.207 ms, 10^4: 0.207 ms, 10^5: 0.187 ms, 10^6: 0.157 ms, 10^7: 0.029 ms",
+      "threshold": "sans seuil",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-151",
+      "name": "[lab path] CPU actif, médiane contre 1,2 x B",
+      "status": "PASS",
+      "measured": "0.385 ms",
+      "threshold": "<= 0.443 ms (B = 0.369 ms)",
+      "tol": "spec 003 § 5.2",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab path e12 passe 1] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab path e12 passe 1] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[lab path e12 passe 1] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab path e12 passe 2] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab path e12 passe 2] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[lab path e12 passe 2] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab path e12 passe 3] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab path e12 passe 3] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[lab path e12 passe 3] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 1] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 1] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 1] build du run",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 1] scénario du run",
+      "status": "PASS",
+      "measured": "path",
+      "threshold": "path | drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 1] commit du binaire lab",
+      "status": "PASS",
+      "measured": "56056d48df0f",
+      "threshold": "= HEAD 56056d48df0f",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 2] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 2] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 2] build du run",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 2] scénario du run",
+      "status": "PASS",
+      "measured": "path",
+      "threshold": "path | drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 2] commit du binaire lab",
+      "status": "PASS",
+      "measured": "56056d48df0f",
+      "threshold": "= HEAD 56056d48df0f",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 3] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 3] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 3] build du run",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 3] scénario du run",
+      "status": "PASS",
+      "measured": "path",
+      "threshold": "path | drawcalls",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[lab passe 3] commit du binaire lab",
+      "status": "PASS",
+      "measured": "56056d48df0f",
+      "threshold": "= HEAD 56056d48df0f",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^8 m",
+      "status": "PASS",
+      "measured": "0.0154 ms (1285 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^9 m",
+      "status": "PASS",
+      "measured": "0.0154 ms (1249 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^10 m",
+      "status": "PASS",
+      "measured": "0.0127 ms (1218 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^11 m",
+      "status": "PASS",
+      "measured": "0.0136 ms (1208 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^12 m",
+      "status": "PASS",
+      "measured": "0.0029 ms (1193 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^13 m",
+      "status": "PASS",
+      "measured": "0.0029 ms (1197 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^14 m",
+      "status": "PASS",
+      "measured": "0.0029 ms (1187 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^15 m",
+      "status": "PASS",
+      "measured": "0.0029 ms (1170 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^16 m",
+      "status": "PASS",
+      "measured": "0.0029 ms (1223 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^17 m",
+      "status": "PASS",
+      "measured": "0.0030 ms (1267 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^18 m",
+      "status": "PASS",
+      "measured": "0.0029 ms (1306 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^19 m",
+      "status": "PASS",
+      "measured": "0.0030 ms (1373 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^20 m",
+      "status": "PASS",
+      "measured": "0.0030 ms (1456 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^21 m",
+      "status": "PASS",
+      "measured": "0.0030 ms (1572 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^22 m",
+      "status": "PASS",
+      "measured": "0.0030 ms (1739 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^23 m",
+      "status": "PASS",
+      "measured": "0.0030 ms (1992 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^24 m",
+      "status": "PASS",
+      "measured": "0.0029 ms (2597 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décade 10^25 m",
+      "status": "PASS",
+      "measured": "0.0029 ms (6093 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-85",
+      "name": "[lab path e12] passe planets, décades inférieures (consigné)",
+      "status": "INFO",
+      "measured": "10^0: 0.217 ms, 10^1: 0.212 ms, 10^2: 0.212 ms, 10^3: 0.212 ms, 10^4: 0.212 ms, 10^5: 0.173 ms, 10^6: 0.121 ms, 10^7: 0.020 ms",
+      "threshold": "sans seuil",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[passe 1] `path` avec le contenu E1.2 (26 corps, 12 lunes, aplatissement, ombres)",
+      "status": "PASS",
+      "measured": "26 corps dont 12 lunes, 7 aplatis, scene.shadowParticipants 25 ; run.json : ombres actives",
+      "threshold": "26 corps dont 12 lunes, corps aplatis > 0, shadows.enabled = true, participants > 0",
+      "tol": "CA-152",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[passe 2] `path` avec le contenu E1.2 (26 corps, 12 lunes, aplatissement, ombres)",
+      "status": "PASS",
+      "measured": "26 corps dont 12 lunes, 7 aplatis, scene.shadowParticipants 25 ; run.json : ombres actives",
+      "threshold": "26 corps dont 12 lunes, corps aplatis > 0, shadows.enabled = true, participants > 0",
+      "tol": "CA-152",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[passe 3] `path` avec le contenu E1.2 (26 corps, 12 lunes, aplatissement, ombres)",
+      "status": "PASS",
+      "measured": "26 corps dont 12 lunes, 7 aplatis, scene.shadowParticipants 25 ; run.json : ombres actives",
+      "threshold": "26 corps dont 12 lunes, corps aplatis > 0, shadows.enabled = true, participants > 0",
+      "tol": "CA-152",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-151",
+      "name": "[lab path e12] CPU actif, médiane (consigné)",
+      "status": "INFO",
+      "measured": "0.427 ms",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "la comparaison à 1,2 x B se fait sur `path` r1 (même scène que B) ; ici le contenu E1.2",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "lab-path",
+  "perf": {
+    "commit": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+    "official": true
+  }
+}

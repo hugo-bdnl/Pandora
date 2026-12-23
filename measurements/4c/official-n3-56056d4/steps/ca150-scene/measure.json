@@ -1,0 +1,630 @@
+{
+  "checks": [
+    {
+      "ca": "CA-150",
+      "name": "[passe 1] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 1] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 1] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 2] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 2] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 2] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 3] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 3] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 3] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "cran 1 an/s actif sur chaque passe (validité de la passe)",
+      "status": "PASS",
+      "measured": "passe 1 : cran pris à 8.6 s, horloge 3.16e+07 s/s; passe 2 : cran pris à 8.6 s, horloge 3.16e+07 s/s; passe 3 : cran pris à 8.6 s, horloge 3.16e+07 s/s",
+      "threshold": "horloge > 10 s/s après le geste",
+      "tol": "validité",
+      "detail": "",
+      "data": {
+        "invalidates": true
+      }
+    },
+    {
+      "ca": "CA-151",
+      "name": "cran 1 an/s actif sur chaque passe (validité de la passe)",
+      "status": "PASS",
+      "measured": "passe 1 : cran pris à 8.6 s, horloge 3.16e+07 s/s; passe 2 : cran pris à 8.6 s, horloge 3.16e+07 s/s; passe 3 : cran pris à 8.6 s, horloge 3.16e+07 s/s",
+      "threshold": "horloge > 10 s/s après le geste",
+      "tol": "validité",
+      "detail": "",
+      "data": {
+        "invalidates": true
+      }
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 1] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 1] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 1] build",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 1] résolution",
+      "status": "PASS",
+      "measured": "1920x1080",
+      "threshold": "1920x1080",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 1] jeu de masses-tests",
+      "status": "PASS",
+      "measured": "Full",
+      "threshold": "Full",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 2] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 2] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 2] build",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 2] résolution",
+      "status": "PASS",
+      "measured": "1920x1080",
+      "threshold": "1920x1080",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 2] jeu de masses-tests",
+      "status": "PASS",
+      "measured": "Full",
+      "threshold": "Full",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 3] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 3] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 3] build",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 3] résolution",
+      "status": "PASS",
+      "measured": "1920x1080",
+      "threshold": "1920x1080",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[passe 3] jeu de masses-tests",
+      "status": "PASS",
+      "measured": "Full",
+      "threshold": "Full",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "nombre de passes",
+      "status": "PASS",
+      "measured": "3",
+      "threshold": ">= 3",
+      "tol": "spec 003 § 8 : 3 passes",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "fenêtre mesurée par passe (après chauffe)",
+      "status": "PASS",
+      "measured": "69.7 s, 69.6 s, 69.6 s",
+      "threshold": ">= 60 s",
+      "tol": "",
+      "detail": "`durationS` de run.json vaut 0 pour le produit (pas de scénario) : fenêtre de frames.csv",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "fps médian (médiane des passes)",
+      "status": "PASS",
+      "measured": "166.3",
+      "threshold": ">= 60",
+      "tol": "ENF-01",
+      "detail": "166.3, 166.3, 166.3",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "p99 du temps de frame (médiane des passes)",
+      "status": "PASS",
+      "measured": "16.15 ms",
+      "threshold": "<= 25 ms",
+      "tol": "ENF-01",
+      "detail": "16.12 ms, 16.29 ms, 16.15 ms",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "bornages d'horloge (toutes les passes)",
+      "status": "PASS",
+      "measured": "0 / 11154 frames, 0 / 11081 frames, 0 / 11115 frames",
+      "threshold": "0",
+      "tol": "spec 003 CA-80",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "débit physique (médiane des passes)",
+      "status": "PASS",
+      "measured": "1.000 an/s",
+      "threshold": ">= 0.999 an/s",
+      "tol": "ENF-05",
+      "detail": "1.000, 1.000, 1.000 ; un clic manqué sur le cran 1 an/s échoue ici",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "frames > 25 ms (toutes les passes)",
+      "status": "ALERT",
+      "measured": "0, 2, 0",
+      "threshold": "0 imputable à la physique",
+      "tol": "ENF-20",
+      "detail": "attribution à faire : trace Tracy de l'étape ca80-tracy (aucune zone Tracy sur le fil de la physique : à examiner à la main, décision de l'orchestrateur)",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "temps GPU médian (consigné)",
+      "status": "INFO",
+      "measured": "3.395 ms",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "mode de présentation (défaut du produit)",
+      "status": "PASS",
+      "measured": "fifo -> fifo",
+      "threshold": "fifo demandé",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "images sim_stale (consigné, aucun seuil)",
+      "status": "INFO",
+      "measured": "0 / 11154 (0.00 %), 0 / 11081 (0.00 %), 0 / 11115 (0.00 %)",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "sim_stale = 1 : l'image affiche un instant différent de l'instant voulu ; seuil à décider par l'owner",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "fenêtre mesurée dans la plage de simulation (années, par passe)",
+      "status": "PASS",
+      "measured": "1989.5 à 2059.2, 1989.5 à 2059.2, 1989.5 à 2059.1",
+      "threshold": "[1976,0 ; 2076,99[",
+      "tol": "D42",
+      "detail": "scène : saut de date avant le cran 1 an/s (tools/q3/gestures.py) ; hors plage, l'horloge borne et le débit chute",
+      "data": {}
+    },
+    {
+      "ca": "CA-151",
+      "name": "[produit] temps CPU actif, médiane (médiane des passes)",
+      "status": "PASS",
+      "measured": "1.848 ms",
+      "threshold": "<= 2 ms",
+      "tol": "",
+      "detail": "1.848, 1.824, 1.851 ms par passe",
+      "data": {}
+    },
+    {
+      "ca": "CA-151",
+      "name": "[produit] temps CPU actif, p99 (consigné)",
+      "status": "INFO",
+      "measured": "3.995 ms",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[produit] passe planets, décade 10^8 m (consigné)",
+      "status": "INFO",
+      "measured": "0.5978 ms (4474 frames) (FAIL)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "consigné, non comparable à CA-85 : la spec 003 (§ 8.8, l. 291 ; § 5.1 point 2) définit CA-85 sur le `path` seul ; cette mesure est un maintien de 27 s sur Saturne (anneaux plein écran) à ~2,5e8 m, pas une passe `path`",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[produit] passe planets, décade 10^9 m (consigné)",
+      "status": "INFO",
+      "measured": "0.0479 ms (649 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "consigné, non comparable à CA-85 : la spec 003 (§ 8.8, l. 291 ; § 5.1 point 2) définit CA-85 sur le `path` seul ; cette mesure est un maintien de 27 s sur Saturne (anneaux plein écran) à ~2,5e8 m, pas une passe `path`",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[produit] passe planets, décade 10^10 m (consigné)",
+      "status": "INFO",
+      "measured": "0.0091 ms (814 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "consigné, non comparable à CA-85 : la spec 003 (§ 8.8, l. 291 ; § 5.1 point 2) définit CA-85 sur le `path` seul ; cette mesure est un maintien de 27 s sur Saturne (anneaux plein écran) à ~2,5e8 m, pas une passe `path`",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[produit] passe planets, décade 10^11 m (consigné)",
+      "status": "INFO",
+      "measured": "0.0091 ms (650 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "consigné, non comparable à CA-85 : la spec 003 (§ 8.8, l. 291 ; § 5.1 point 2) définit CA-85 sur le `path` seul ; cette mesure est un maintien de 27 s sur Saturne (anneaux plein écran) à ~2,5e8 m, pas une passe `path`",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[produit] passe planets, décade 10^12 m (consigné)",
+      "status": "INFO",
+      "measured": "0.0089 ms (470 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "consigné, non comparable à CA-85 : la spec 003 (§ 8.8, l. 291 ; § 5.1 point 2) définit CA-85 sur le `path` seul ; cette mesure est un maintien de 27 s sur Saturne (anneaux plein écran) à ~2,5e8 m, pas une passe `path`",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[produit] passe planets, décade 10^13 m (consigné)",
+      "status": "INFO",
+      "measured": "0.0089 ms (467 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "consigné, non comparable à CA-85 : la spec 003 (§ 8.8, l. 291 ; § 5.1 point 2) définit CA-85 sur le `path` seul ; cette mesure est un maintien de 27 s sur Saturne (anneaux plein écran) à ~2,5e8 m, pas une passe `path`",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[produit] passe planets, décade 10^14 m (consigné)",
+      "status": "INFO",
+      "measured": "0.0089 ms (529 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "consigné, non comparable à CA-85 : la spec 003 (§ 8.8, l. 291 ; § 5.1 point 2) définit CA-85 sur le `path` seul ; cette mesure est un maintien de 27 s sur Saturne (anneaux plein écran) à ~2,5e8 m, pas une passe `path`",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[produit] passe planets, décade 10^15 m (consigné)",
+      "status": "INFO",
+      "measured": "0.0089 ms (541 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "consigné, non comparable à CA-85 : la spec 003 (§ 8.8, l. 291 ; § 5.1 point 2) définit CA-85 sur le `path` seul ; cette mesure est un maintien de 27 s sur Saturne (anneaux plein écran) à ~2,5e8 m, pas une passe `path`",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[produit] passe planets, décade 10^16 m (consigné)",
+      "status": "INFO",
+      "measured": "0.0089 ms (185 frames)",
+      "threshold": "<= 0.05 ms",
+      "tol": "",
+      "detail": "consigné, non comparable à CA-85 : la spec 003 (§ 8.8, l. 291 ; § 5.1 point 2) définit CA-85 sur le `path` seul ; cette mesure est un maintien de 27 s sur Saturne (anneaux plein écran) à ~2,5e8 m, pas une passe `path`",
+      "data": {}
+    },
+    {
+      "ca": "CA-152",
+      "name": "[produit] passe planets, décades inférieures (consigné) (consigné)",
+      "status": "INFO",
+      "measured": "10^5: 0.188 ms, 10^6: 0.230 ms, 10^7: 0.086 ms (INFO)",
+      "threshold": "sans seuil",
+      "tol": "",
+      "detail": "consigné, non comparable à CA-85 : la spec 003 (§ 8.8, l. 291 ; § 5.1 point 2) définit CA-85 sur le `path` seul ; cette mesure est un maintien de 27 s sur Saturne (anneaux plein écran) à ~2,5e8 m, pas une passe `path`",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[sonde] ombres actives (run.json)",
+      "status": "PASS",
+      "measured": "shadows.enabled = true, participants = 25",
+      "threshold": "shadows.enabled = true et participants > 0",
+      "tol": "CA-150",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[pass-1] ombres actives (run.json)",
+      "status": "PASS",
+      "measured": "shadows.enabled = true, participants = 25",
+      "threshold": "shadows.enabled = true et participants > 0",
+      "tol": "CA-150",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[pass-2] ombres actives (run.json)",
+      "status": "PASS",
+      "measured": "shadows.enabled = true, participants = 25",
+      "threshold": "shadows.enabled = true et participants > 0",
+      "tol": "CA-150",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-150",
+      "name": "[pass-3] ombres actives (run.json)",
+      "status": "PASS",
+      "measured": "shadows.enabled = true, participants = 25",
+      "threshold": "shadows.enabled = true et participants > 0",
+      "tol": "CA-150",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "ca150-scene",
+  "perf": {
+    "passes": [
+      {
+        "label": "passe 1",
+        "frames": 11154,
+        "windowS": 69.6848972,
+        "fpsMedian": 166.309102097109,
+        "frameMsP99": 16.11909999999739,
+        "frameMsMax": 18.842200000001696,
+        "cpuActiveMsMedian": 1.848499999999999,
+        "cpuActiveMsP99": 3.9954,
+        "cpuWaitMsMedian": 4.05065,
+        "cpuFrameMsMedian": 5.902050000000001,
+        "cpuSubmitMsMedian": 1.1602999999999999,
+        "gpuTotalMsMedian": 3.39384,
+        "gpuPassMsMedian": {
+          "atmosphere_lut": 0.00856,
+          "atmosphere": 0.00892,
+          "overlay": 0.0525,
+          "planets": 0.09874,
+          "stars": 1.03116,
+          "tonemap": 1.80544,
+          "ui": 0.07284
+        },
+        "clampCount": 0,
+        "altitudeMinM": 399999.9999660934,
+        "altitudeMaxM": 1.4941942494115614e+16,
+        "yearsPerS": 1.0000007449920132,
+        "longFrames": 0
+      },
+      {
+        "label": "passe 2",
+        "frames": 11081,
+        "windowS": 69.60529960000001,
+        "fpsMedian": 166.27591825881322,
+        "frameMsP99": 16.286799999988943,
+        "frameMsMax": 26.831700000002456,
+        "cpuActiveMsMedian": 1.8235999999999999,
+        "cpuActiveMsP99": 3.9701000000000004,
+        "cpuWaitMsMedian": 4.064,
+        "cpuFrameMsMedian": 5.9018999999999995,
+        "cpuSubmitMsMedian": 1.1414,
+        "gpuTotalMsMedian": 3.3948,
+        "gpuPassMsMedian": {
+          "atmosphere_lut": 0.00856,
+          "atmosphere": 0.00896,
+          "overlay": 0.05272,
+          "planets": 0.09904,
+          "stars": 1.03008,
+          "tonemap": 1.80532,
+          "ui": 0.07288
+        },
+        "clampCount": 0,
+        "altitudeMinM": 399999.9999633407,
+        "altitudeMaxM": 1.4943274166575058e+16,
+        "yearsPerS": 1.000000721894115,
+        "longFrames": 2
+      },
+      {
+        "label": "passe 3",
+        "frames": 11115,
+        "windowS": 69.5965603,
+        "fpsMedian": 166.31740012625286,
+        "frameMsP99": 16.152700000006348,
+        "frameMsMax": 19.457299999999123,
+        "cpuActiveMsMedian": 1.8511999999999995,
+        "cpuActiveMsP99": 4.1059,
+        "cpuWaitMsMedian": 4.0356000000000005,
+        "cpuFrameMsMedian": 5.907,
+        "cpuSubmitMsMedian": 1.1624,
+        "gpuTotalMsMedian": 3.4496,
+        "gpuPassMsMedian": {
+          "atmosphere_lut": 0.00856,
+          "atmosphere": 0.00892,
+          "overlay": 0.05276,
+          "planets": 0.09832,
+          "stars": 1.02932,
+          "tonemap": 1.80416,
+          "ui": 0.07288
+        },
+        "clampCount": 0,
+        "altitudeMinM": 399999.9999665897,
+        "altitudeMaxM": 1.49441225801094e+16,
+        "yearsPerS": 1.0000001688132856,
+        "longFrames": 0
+      }
+    ],
+    "commit": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+    "official": true
+  }
+}

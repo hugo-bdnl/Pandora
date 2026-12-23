@@ -1,0 +1,100 @@
+{
+  "checks": [
+    {
+      "ca": "CA-156",
+      "name": "[1 fil(s)] coût des masses-tests E1.2 / E1.1 (rapports appariés par ronde)",
+      "status": "FAIL",
+      "measured": "min x1.257, médiane x1.290, max x1.305",
+      "threshold": "ratio_max <= x1.2",
+      "tol": "D111",
+      "detail": "10 rondes ; coût des médianes E1.1 0.6420 s/an, E1.2 0.8280 s/an",
+      "data": {}
+    },
+    {
+      "ca": "CA-156",
+      "name": "[1 fil(s)] rondes exclues (coût <= 0)",
+      "status": "PASS",
+      "measured": "0",
+      "threshold": "0 (ALERT jusqu'à rounds/3, FAIL au-delà)",
+      "tol": "D111",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-156",
+      "name": "[1 fil(s)] J2 terrestre actif sur les masses-tests (D113)",
+      "status": "PASS",
+      "measured": "true",
+      "threshold": "true",
+      "tol": "D113",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-156",
+      "name": "[1 fil(s)] jeu de 10^4 masses-tests",
+      "status": "PASS",
+      "measured": "10000",
+      "threshold": "10000",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-156",
+      "name": "[6 fil(s)] coût des masses-tests E1.2 / E1.1 (rapports appariés par ronde)",
+      "status": "ALERT",
+      "measured": "min x1.168, médiane x1.213, max x1.268",
+      "threshold": "ratio_max <= x1.2",
+      "tol": "D111",
+      "detail": "10 rondes ; coût des médianes E1.1 0.1526 s/an, E1.2 0.1850 s/an ; l'intervalle [x1.168 ; x1.268] chevauche x1.2 : écart non tranché, à présenter à l'owner",
+      "data": {}
+    },
+    {
+      "ca": "CA-156",
+      "name": "[6 fil(s)] rondes exclues (coût <= 0)",
+      "status": "PASS",
+      "measured": "0",
+      "threshold": "0 (ALERT jusqu'à rounds/3, FAIL au-delà)",
+      "tol": "D111",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-156",
+      "name": "[6 fil(s)] J2 terrestre actif sur les masses-tests (D113)",
+      "status": "PASS",
+      "measured": "true",
+      "threshold": "true",
+      "tol": "D113",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-156",
+      "name": "[6 fil(s)] jeu de 10^4 masses-tests",
+      "status": "PASS",
+      "measured": "10000",
+      "threshold": "10000",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-156",
+      "name": "fils mesurés",
+      "status": "PASS",
+      "measured": "1, 6",
+      "threshold": "1 et 6",
+      "tol": "B0-5",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": true,
+  "step": "ca156-testmass",
+  "perf": {
+    "commit": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+    "official": true
+  }
+}

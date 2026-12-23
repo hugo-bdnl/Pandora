@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-23 (E1.2 close, D146)_
+_Mis à jour : 2026-12-23 (campagne de performance n° 3, réserve R3 levée)_
 
 ## Phase
 
@@ -20,21 +20,23 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 - **E1.2** lunes, aplatissement, ombres et éclipses : spec `docs/specs/004-e1.2-lunes-ombres-eclipses.md`, rapport
   `004-e1.2-lunes-ombres-eclipses.validation.md` (70 CA : 64 PASS dont 3 sur décision, 3 consignés, 3 écarts acceptés), ADR-0029,
   physique `lunes-et-aplatissement.md`, `ombres-eclipses.md`, `orientation-corps.md`. Barrière finale 2719/2719.
+- **Campagne de performance 4c n° 3** sur `56056d4` : aucun recul, réserve R3 levée (`measurements/4c/official-n3-56056d4/LECTURE.md`).
 - Vidéo de recette : release `e1.2-video-0.1.1`. Version jouable : `D:\Projects\Pandora-jeu\Pandora-0.1.1\pandora.exe` (hors dépôt).
 
 ## En cours
 
-Rien.
+Cadrage d'E2.1 : avis `product-owner` et `astrophysicist` reçus ; reste l'avis `solution-architect`, puis l'entretien owner.
 
 ## Prochaines étapes
 
 1. Cadrage d'E2.1 (`/cadrage`), avec l'allègement éventuel des validations par lot.
-2. Avant E2 : débit de la scène de charge (D142), puis campagne de performance 4c à rejouer (réserve R3).
+2. Avant E2 : débit de la scène de charge (D142, 0,164 an/s pour 1 visé).
 
 ## En attente owner
 
-- Lancer le cadrage d'E2.1.
-- PC au repos (environ 1 h 40) pour la campagne de performance ; plus tard, campagne officielle ENF-05.
+- Fusion de `docs/4c-campagne-n3` dans `main`.
+- Entretien de cadrage d'E2.1 (à venir).
+- Plus tard, PC au repos : campagne officielle ENF-05.
 
 ## Suivis
 

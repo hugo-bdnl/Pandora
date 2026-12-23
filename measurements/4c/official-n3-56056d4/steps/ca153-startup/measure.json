@@ -1,0 +1,55 @@
+{
+  "checks": [
+    {
+      "ca": "CA-153",
+      "name": "démarrage jusqu'à PANDORA_FIRST_FRAME (médiane de 5)",
+      "status": "PASS",
+      "measured": "4.97 s",
+      "threshold": "<= 5 s",
+      "tol": "ENF-03",
+      "detail": "",
+      "data": {
+        "durationsS": [
+          5.104488699987996,
+          4.956406600016635,
+          4.971337599970866,
+          4.970187600003555,
+          4.929622899973765
+        ]
+      }
+    },
+    {
+      "ca": "CA-153",
+      "name": "jeu de masses-tests",
+      "status": "PASS",
+      "measured": "Full",
+      "threshold": "Full",
+      "tol": "ENF-03",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-153",
+      "name": "essais (consignés, un seul à froid au mieux)",
+      "status": "INFO",
+      "measured": "5.10, 4.96, 4.97, 4.97, 4.93 s",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "mesure à chaud (cache disque) ; démarrage à froid : voir PROTOCOLE.md (facultatif)",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "ca153-startup",
+  "perf": {
+    "startupS": [
+      5.104488699987996,
+      4.956406600016635,
+      4.971337599970866,
+      4.970187600003555,
+      4.929622899973765
+    ],
+    "commit": "56056d48df0f75c64f73a877bef8d82c656d3ee0",
+    "official": true
+  }
+}

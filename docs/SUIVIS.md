@@ -273,4 +273,4 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Lot 4e (vidéo) : fenêtre blanche environ 7 s au lancement, zone de rendu plus petite que la fenêtre ; afficher un fond noir ou un écran de chargement dès l'ouverture, et mesurer le démarrage à froid (CA-153 n'est mesuré qu'à chaud, 4,98 s) (`render-dev`).
 - Lot 4f (CA-14, D145) : `drawcalls` à 166-178 fps contre 198-203 le 28/10/2026, E1.1 comme E1.2 ; soumission CPU 3,7 → 4,4 ms ; chercher la cause sur le PC (pilote 26.10.1 → 26.12.1, Windows, programmes en fond), avec la baisse de 26 % du débit à 6 fils (4c).
 - Lot 4e (vidéo) : la démo frappe la partie non éclairée de la Lune, l'impact ne se voit que par le rapport ; revoir la date ou le cadrage (`product-owner`).
-- Clôture E1.2 (R3) : campagne de performance 4c à rejouer sur le rendu du lot 4d (anneaux de Saturne, `T_aer`) : `python tools/q4c/run_q4c.py`, PC au repos, environ 1 h 40.
+- Campagne 4c n° 3 (CA-150) : 2 images de 25 à 27 ms sur 33 350, attente du GPU ou de l'affichage, cause non établie ; à surveiller à la prochaine campagne. Le programme `run_q4c.py` ne contrôle les processus qu'au départ.
