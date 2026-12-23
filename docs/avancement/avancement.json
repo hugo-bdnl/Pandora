@@ -1,7 +1,7 @@
 {
   "maj": "2026-12-23",
   "ici": ["E2", "E2.1", "Lot 0 Entrée"],
-  "maintenant": "Lot 0 d'E2.1 : tes parties E1.2 sont protégées par un test, l'optimisation du calcul est en cours.",
+  "maintenant": "Lot 0 d'E2.1 : tes parties E1.2 sont protégées par un test, l'optimisation du calcul est relue et en cours de finition.",
   "prochain": [
     "Lot 0 d'E2.1 : optimiser le noyau massif et passer le banc d'entrée, PC au repos"
   ],

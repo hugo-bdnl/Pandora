@@ -25,7 +25,7 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-**Lot 0 d'E2.1**, branche `feat/e2.1-0` : fichiers E1.2 figés, faits (CA-167) ; en cours : optimisation courte du noyau massif et précision des orbites serrées (`physics-dev`) ; puis banc d'entrée au PC au repos. Spec : `docs/specs/005-e2.1-createur.md`.
+**Lot 0 d'E2.1**, branche `feat/e2.1-0` : fichiers E1.2 figés, faits (CA-167) ; noyau massif parallèle dès 48 corps et CA-168 faits, relus, corrections mineures en cours (`physics-dev`) ; puis banc d'entrée au PC au repos. Spec : `docs/specs/005-e2.1-createur.md`.
 
 ## Prochaines étapes
 
@@ -33,7 +33,7 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En attente owner
 
-- Prochaine campagne de performance : banc d'entrée du lot 0 d'E2.1, PC au repos.
+Rien. PC au repos jusqu'au 2026-12-28 au moins (owner, 2026-12-23) : banc d'entrée du lot 0 à lancer dès que le code est prêt, sans redemander.
 
 ## Suivis
 
