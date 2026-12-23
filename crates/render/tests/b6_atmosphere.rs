@@ -184,6 +184,8 @@ fn evaluate(h: &mut Harness, def: &AtmosphereDef, case: &Case, albedo: f64) -> (
         orientation: DQuat::IDENTITY,
         material: MaterialKey("earth".to_owned()),
         shape: None,
+        emission: None,
+        tint: None,
     };
     let cam = CameraView::looking_along(
         pos(case.camera_km * 1000.0),
@@ -195,7 +197,9 @@ fn evaluate(h: &mut Harness, def: &AtmosphereDef, case: &Case, albedo: f64) -> (
     let bodies = [body];
     let frame = RenderFrame {
         camera: cam,
-        sun: pos(case.sun * sun_distance),
+        lights: &[pandora_render::LightSource::sun(pos(
+            case.sun * sun_distance
+        ))],
         bodies: &bodies,
         points: &[],
         markers: &[],

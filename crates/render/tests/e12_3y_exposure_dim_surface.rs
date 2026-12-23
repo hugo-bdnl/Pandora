@@ -49,7 +49,7 @@ struct Params {
     tau_s: f32,
     highlight_display: f32,
     highlight_tail: f32,
-    pad2: f32,
+    ceil_bright_lum: f32,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -173,7 +173,7 @@ impl Meter {
                 mapped_at_creation: false,
             })
         };
-        let hist = make("hist", 512, wgpu::BufferUsages::STORAGE);
+        let hist = make("hist", 256 * 4, wgpu::BufferUsages::STORAGE);
         let state = make(
             "state",
             16,
@@ -200,7 +200,7 @@ impl Meter {
             tau_s: 0.4,
             highlight_display: pandora_render::photometry::HIGHLIGHT_DISPLAY as f32,
             highlight_tail: pandora_render::photometry::HIGHLIGHT_TAIL as f32,
-            pad2: 0.0,
+            ceil_bright_lum: pandora_render::photometry::METER_CEILING_BRIGHT_CD_M2 as f32,
         };
         self.gpu
             .queue
@@ -477,7 +477,8 @@ fn frame<'a>(
 ) -> RenderFrame<'a> {
     RenderFrame {
         camera: cam,
-        sun: pos(sun),
+        // Fuite bornée et assumée (outil de test) : la frame emprunte ses sources.
+        lights: vec![pandora_render::LightSource::sun(pos(sun))].leak(),
         bodies,
         points: &[],
         markers: &[],
@@ -770,6 +771,8 @@ fn render_point_sun(
         orientation: glam::DQuat::IDENTITY,
         material: pandora_render::frame::MaterialKey("sun".to_owned()),
         shape: None,
+        emission: Some(pandora_render::Emission::sun()),
+        tint: None,
     }];
     let mut f = frame(
         camera(DVec3::new(distance_m, 0.0, 0.0), target, FOV),

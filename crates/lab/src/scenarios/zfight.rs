@@ -80,6 +80,8 @@ fn quad(base: UniversePos, z_m: f64, rgb: [u8; 3]) -> Result<BodyDraw, String> {
         orientation: DQuat::IDENTITY,
         material: test_material(MeshKind::Quad, rgb, true),
         shape: None,
+        emission: None,
+        tint: None,
     })
 }
 

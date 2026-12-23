@@ -41,8 +41,8 @@ use glam::{DQuat, DVec3};
 use pandora_coords::UniversePos;
 
 use crate::atmosphere::def_for;
-use crate::frame::RenderFrame;
-use crate::photometry::SUN_RADIUS_M;
+use crate::frame::{BodyDraw, RenderFrame};
+use crate::light::{LightSource, dominant};
 
 /// Source WGSL de la fonction d'ombre (sans liaison), à concaténer aux shaders des passes.
 pub const SHADER_PART: &str = include_str!("../../shaders/shadows/shadow.part.wgsl");
@@ -107,10 +107,29 @@ pub struct ShadowStats {
     pub light_time_fallbacks: u32,
 }
 
-/// Un corps participe-t-il aux ombres (récepteur ET occultant) ? Pas le Soleil (EF-04b : « Soleil exclu »), pas les clés
-/// de test (cubes, quadrilatères, sphères de test des bancs sans ombre).
+/// La clé de matériau participe-t-elle aux ombres (récepteur ET occultant) ? Pas les clés de test (cubes, quadrilatères,
+/// sphères de test des bancs sans ombre). Un corps émissif (une étoile) n'y est pas non plus (`ShadowPlan::build`,
+/// ADR-0031 point 6) : cela vient de `BodyDraw::emission`, pas de sa clé.
 pub fn takes_part(material: &str) -> bool {
-    material != crate::planet::SUN_MATERIAL_KEY && !material.starts_with("test:")
+    !material.starts_with("test:")
+}
+
+/// Le corps est-il un récepteur et un occultant ? Ni une étoile, ni une clé de test, ni un corps sans rayon.
+fn casts_and_receives(body: &BodyDraw) -> bool {
+    body.emission.is_none() && takes_part(&body.material.0) && body.radius_m > 0.0
+}
+
+/// Nombre de participants aux ombres de `frame` (compteur de diagnostic), sans construire de plan : 0 sans source ou en
+/// mode agrandi (D116).
+pub fn participant_count(frame: &RenderFrame<'_>) -> usize {
+    if frame.radius_scale > 1.0 || frame.lights.is_empty() {
+        return 0;
+    }
+    frame
+        .bodies
+        .iter()
+        .filter(|b| casts_and_receives(b))
+        .count()
 }
 
 /// Agrandissement du rayon de l'ombre d'un occultant à atmosphère : règle de Danjon pour la Terre (§ 1.3), rien pour les
@@ -182,6 +201,8 @@ struct PlanBody {
 #[derive(Debug, Default)]
 pub struct ShadowPlan {
     enabled: bool,
+    /// Source du plan (ADR-0031 point 6) : un plan par source dominante distincte.
+    source: Option<LightSource>,
     sun_radius: f64,
     bodies: Vec<PlanBody>,
     /// Pour chaque indice de `RenderFrame::bodies` : position dans `bodies`, `u32::MAX` si le corps ne participe pas.
@@ -189,22 +210,30 @@ pub struct ShadowPlan {
 }
 
 impl ShadowPlan {
-    /// (Re)construit le plan de `sources`, en réutilisant les tampons. D116 : `radius_scale > 1` : plan vide.
+    /// (Re)construit le plan de `sources` pour sa première source de lumière (scène à une étoile : tests et mesures).
     pub fn build(&mut self, sources: &ShadowSources<'_>) {
+        self.build_for(sources, sources.frame.lights.first());
+    }
+
+    /// (Re)construit le plan pour la source `light`, en réutilisant les tampons. D116 : `radius_scale > 1` : plan vide ;
+    /// sans source : plan vide.
+    pub fn build_for(&mut self, sources: &ShadowSources<'_>, light: Option<&LightSource>) {
         let frame = sources.frame;
         self.bodies.clear();
         self.slot_of.clear();
-        self.enabled = frame.radius_scale <= 1.0;
-        self.sun_radius = SUN_RADIUS_M;
+        self.source = light.copied();
+        self.enabled = frame.radius_scale <= 1.0 && light.is_some();
+        self.sun_radius = light.map_or(0.0, |l| l.radius_m);
         self.slot_of.resize(frame.bodies.len(), u32::MAX);
         if !self.enabled {
             return;
         }
         for (index, body) in frame.bodies.iter().enumerate() {
-            if !takes_part(&body.material.0) || body.radius_m <= 0.0 {
+            if !casts_and_receives(body) {
                 continue;
             }
-            let position = UniversePos::delta_m(frame.sun, body.position);
+            let Some(light) = self.source else { return };
+            let position = UniversePos::delta_m(light.position, body.position);
             let sun_distance = position.length();
             // Corps aplati (lots 2b et 2c, `BodyDraw::shape`) : le rayon du plan est le rayon équatorial (sphère englobante, test conservateur).
             let radius = body.shape.map_or(body.radius_m, |s| s.equatorial_m);
@@ -247,6 +276,9 @@ impl ShadowPlan {
         receiver_radius_m: Option<f64>,
     ) -> (ShadowSet, ShadowStats) {
         let mut stats = ShadowStats::default();
+        let Some(source) = self.source else {
+            return (ShadowSet::EMPTY, stats);
+        };
         let slot = match self.slot_of.get(receiver) {
             Some(&s) if self.enabled && s != u32::MAX => s as usize,
             _ => return (ShadowSet::EMPTY, stats),
@@ -256,12 +288,14 @@ impl ShadowPlan {
         let frame = sources.frame;
         let recv_body = &frame.bodies[recv.index];
         let t = frame.t_tdb_s;
-        // Temps de lumière (lot 2e) : Soleil lu à sa position retardée pour ce récepteur ; repli géométrique compté.
-        let sun_pos = frame.light_time.map_or(frame.sun, |light| {
-            light.sun(recv_body.position, t).unwrap_or_else(|| {
-                stats.light_time_fallbacks += 1;
-                frame.sun
-            })
+        // Temps de lumière (lot 2e) : la source est lue à sa position retardée pour ce récepteur ; repli géométrique compté.
+        let sun_pos = frame.light_time.map_or(source.position, |light| {
+            light
+                .light(recv_body.position, t, source.key)
+                .unwrap_or_else(|| {
+                    stats.light_time_fallbacks += 1;
+                    source.position
+                })
         });
         // Les `MAX_OCCLUDERS` meilleurs (score le plus petit), par insertion ; `hits` compte tous les occultants pertinents.
         let mut best = [(f64::INFINITY, usize::MAX, None::<UniversePos>); MAX_OCCLUDERS];
@@ -352,6 +386,44 @@ impl ShadowPlan {
     }
 }
 
+/// Plans d'une image, un par source dominante distincte (une seule dans le système solaire). Les tampons sont réutilisés
+/// d'une image à l'autre.
+#[derive(Debug, Default)]
+pub struct ShadowPlans {
+    plans: Vec<ShadowPlan>,
+    used: usize,
+}
+
+impl ShadowPlans {
+    /// Clés des sources des plans construits depuis le début de l'image, dans l'ordre de leur première demande.
+    pub fn source_keys(&self) -> impl Iterator<Item = u64> + '_ {
+        self.plans[..self.used]
+            .iter()
+            .filter_map(|p| p.source.map(|s| s.key))
+    }
+
+    /// Oublie les plans de l'image précédente.
+    pub fn begin_frame(&mut self) {
+        self.used = 0;
+    }
+
+    /// Plan de la source `light`, construit à sa première demande de l'image.
+    pub fn plan_for(&mut self, sources: &ShadowSources<'_>, light: &LightSource) -> &ShadowPlan {
+        let found = self.plans[..self.used]
+            .iter()
+            .position(|p| p.source.is_some_and(|s| s.key == light.key));
+        let index = found.unwrap_or_else(|| {
+            if self.used == self.plans.len() {
+                self.plans.push(ShadowPlan::default());
+            }
+            self.plans[self.used].build_for(sources, Some(light));
+            self.used += 1;
+            self.used - 1
+        });
+        &self.plans[index]
+    }
+}
+
 /// Espacement (m le long du rayon) des points de contrôle de `F` dans la passe `atmosphere` : `factor` fois l'échelle de la
 /// pénombre `D_occ x alpha_s` du plus proche occultant (largeur, au niveau du récepteur, sur laquelle `F` passe de 0 à 1),
 /// `D_occ` étant la distance du centre du récepteur à l'occultant. L'erreur d'une interpolation linéaire de `F` varie comme
@@ -376,8 +448,14 @@ pub fn shadow_set_for(
     receiver: usize,
     to_view: DQuat,
 ) -> (ShadowSet, ShadowStats) {
+    let frame = sources.frame;
+    let light = frame
+        .bodies
+        .get(receiver)
+        .and_then(|b| dominant(frame.lights, b.position))
+        .map(|i| &frame.lights[i]);
     let mut plan = ShadowPlan::default();
-    plan.build(sources);
+    plan.build_for(sources, light);
     plan.set_for(sources, receiver, to_view, None)
 }
 

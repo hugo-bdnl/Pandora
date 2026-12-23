@@ -114,11 +114,15 @@ fn measure_radius(
         orientation: DQuat::IDENTITY,
         material: MaterialKey("saturn".to_owned()),
         shape: None,
+        emission: None,
+        tint: None,
     };
     let bodies = [body];
     let frame = RenderFrame {
         camera: cam,
-        sun: pos(sun_dir * sun_distance),
+        lights: &[pandora_render::LightSource::sun(
+            pos(sun_dir * sun_distance),
+        )],
         bodies: &bodies,
         points: &[],
         markers: &[],
@@ -237,10 +241,14 @@ fn region_mean(h: &mut Harness, b_deg: f64, (lo, hi): (f64, f64)) -> f64 {
         orientation: DQuat::IDENTITY,
         material: MaterialKey("saturn".to_owned()),
         shape: None,
+        emission: None,
+        tint: None,
     }];
     let frame = RenderFrame {
         camera: cam,
-        sun: pos(sun_dir * sun_distance),
+        lights: &[pandora_render::LightSource::sun(
+            pos(sun_dir * sun_distance),
+        )],
         bodies: &bodies,
         points: &[],
         markers: &[],

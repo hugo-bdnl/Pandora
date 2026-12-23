@@ -12,6 +12,7 @@ pub mod frame_graph;
 pub mod geometry;
 #[allow(unsafe_code)]
 pub mod hal_trap;
+pub mod light;
 pub mod markers;
 pub mod pass;
 pub mod photometry;
@@ -29,6 +30,7 @@ pub mod validation;
 
 pub use device::{AdapterInfo, PresentModeRequest, RenderError, RendererConfig, probe_adapter};
 pub use frame::{BodyDraw, ENLARGED_RADIUS_SCALE, MarkerDraw, MaterialKey, RenderFrame, StarDraw};
+pub use light::{Emission, LightSource, Tint, TintClass};
 pub use pandora_coords::CameraView;
 pub use submit::{Capture, FrameTimings, Renderer, UiPaint};
 

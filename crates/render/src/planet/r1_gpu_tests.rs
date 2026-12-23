@@ -44,6 +44,8 @@ fn body(centre: DVec3, radius_m: f64, orientation: DQuat, key: &str) -> BodyDraw
         orientation,
         material: MaterialKey(key.to_owned()),
         shape: None,
+        emission: None,
+        tint: None,
     }
 }
 
@@ -83,7 +85,7 @@ impl<'a> Scene<'a> {
     ) -> Vec<u8> {
         let frame = RenderFrame {
             camera: self.camera,
-            sun: self.sun,
+            lights: &[crate::LightSource::sun(self.sun)],
             bodies: self.bodies,
             points: self.points,
             markers: self.markers,
@@ -327,6 +329,8 @@ fn untextured_materials_keep_their_flat_colour() {
             true,
         ),
         shape: None,
+        emission: None,
+        tint: None,
     }];
     let image =
         Scene::lit_from_camera(camera(DVec3::ZERO, DVec3::NEG_Z), &bodies).render(&gpu, &mut pass);
@@ -1112,7 +1116,9 @@ fn illustration_shots_when_requested() {
         let cam = CameraView::looking_along(pos(eye), forward, up, std::f64::consts::FRAC_PI_3);
         let frame = RenderFrame {
             camera: cam,
-            sun: pos(on_sphere(-25.0, 25.0) * 1.496e11),
+            lights: &[crate::LightSource::sun(pos(
+                on_sphere(-25.0, 25.0) * 1.496e11
+            ))],
             bodies: &earth,
             points: &[],
             markers: &[],
@@ -1162,7 +1168,7 @@ fn illustration_shots_when_requested() {
     ] {
         let frame = RenderFrame {
             camera: camera(from, DVec3::ZERO),
-            sun: pos(sun),
+            lights: &[crate::LightSource::sun(pos(sun))],
             bodies: &saturn,
             points: &belt,
             markers: &small,
@@ -1190,7 +1196,9 @@ fn illustration_shots_when_requested() {
     ] {
         let frame = RenderFrame {
             camera: cam,
-            sun: pos(DVec3::new(1.0e12, 0.0, 0.5e12)),
+            lights: &[crate::LightSource::sun(pos(DVec3::new(
+                1.0e12, 0.0, 0.5e12,
+            )))],
             bodies: &pair,
             points: &[],
             markers: &[],

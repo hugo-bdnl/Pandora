@@ -100,7 +100,7 @@ fn measure(h: &mut Harness, forward: DVec3, seconds: f64) -> (f64, f64, usize) {
         );
         let frame = RenderFrame {
             camera: cam,
-            sun: UniversePos::ORIGIN,
+            lights: &[pandora_render::LightSource::sun(UniversePos::ORIGIN)],
             bodies: &[],
             points: &[],
             markers: &[],

@@ -45,13 +45,14 @@ const KEEP_EDGE_RATIO: f64 = 0.5;
 /// Distance au bord (unités 3-4 : 3 par échantillon) sous laquelle un point n'est pas « dans » la zone : 2 échantillons.
 const MIN_EDGE: u16 = 6;
 
-/// Ce que l'on regarde : caméra, fenêtre, échelle d'affichage (EF-12) et position du Soleil (éclairage).
+/// Ce que l'on regarde : caméra, fenêtre, échelle d'affichage (EF-12) et position du Soleil (éclairage ; `None` : aucune
+/// source, aucune face éclairée, aucun libellé).
 #[derive(Clone, Copy)]
 pub struct ScreenView<'a> {
     pub camera: &'a CameraView,
     pub viewport_px: [u32; 2],
     pub scale: f64,
-    pub sun: UniversePos,
+    pub sun: Option<UniversePos>,
 }
 
 /// La plus grande zone non cartographiée visible d'un corps.
@@ -293,7 +294,10 @@ pub fn largest_unmapped_zone(
         ((y1 - y0) / step).ceil() as usize,
     );
     let blockers = blockers(&own, view, all, body.key);
-    let sun_body = m_body_t * (UniversePos::delta_m(body.position, view.sun)).normalize_or_zero();
+    // Sans source, direction nulle : aucun point n'est « éclairé ».
+    let sun_body = view.sun.map_or(DVec3::ZERO, |sun| {
+        m_body_t * (UniversePos::delta_m(body.position, sun)).normalize_or_zero()
+    });
     // Direction du rayon par pixel : d = right * xn + up * yn - forward (non normalisé : `entry` n'en a pas besoin).
     let (right, up, forward) = (m_cam.x_axis * tan_x, m_cam.y_axis * tan_y, m_cam.z_axis);
     let ray =

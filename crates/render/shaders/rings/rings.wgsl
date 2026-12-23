@@ -51,6 +51,8 @@ struct VsIn {
     @location(8) sun: vec4<f32>,
     // x : demi-axe équatorial (m) ; y : c / a ; z : 1 si l'ombre est active ; w : rayon du Soleil (m).
     @location(9) shape: vec4<f32>,
+    // Couleur de la source dominante.
+    @location(10) colour: vec4<f32>,
 };
 
 struct VsOut {
@@ -65,6 +67,7 @@ struct VsOut {
     @location(7) @interpolate(flat) layer3: vec4<f32>,
     @location(8) @interpolate(flat) sun: vec4<f32>,
     @location(9) @interpolate(flat) shape: vec4<f32>,
+    @location(10) @interpolate(flat) colour: vec4<f32>,
 };
 
 @vertex
@@ -83,6 +86,7 @@ fn vs_main(in: VsIn) -> VsOut {
     out.layer3 = in.layer3;
     out.sun = in.sun;
     out.shape = in.shape;
+    out.colour = in.colour;
     return out;
 }
 
@@ -146,7 +150,7 @@ fn fs_main(in: VsOut) -> FsOut {
     let k = layer_at(in, u);
     let varpi = sample.rgb * k.x;
     let tau = k.y * sample.a;
-    var radiance = ring_i_over_f(varpi, tau, mu0, mu, same_side) * in.light.w;
+    var radiance = ring_i_over_f(varpi, tau, mu0, mu, same_side) * in.light.w * in.colour.rgb;
     if (in.shape.z > 0.5) {
         // Point des anneaux relatif au centre de la planète ; occultant : l'ellipsoïde de la planète (centre à l'origine).
         let fraction = shadow_ellipsoid_fraction(hit - c, in.sun, in.shape.w, vec4<f32>(0.0, 0.0, 0.0, in.shape.x), vec4<f32>(n, in.shape.y));

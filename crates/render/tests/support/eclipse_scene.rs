@@ -63,6 +63,8 @@ impl Scene {
             orientation: q,
             material: MaterialKey(m.to_owned()),
             shape: None,
+            emission: (m == "sun").then(pandora_render::Emission::sun),
+            tint: None,
         };
         [
             make(1, self.sun, SUN_RADIUS_M, DQuat::IDENTITY, "sun"),
@@ -86,7 +88,8 @@ impl Scene {
     pub fn frame<'a>(&self, camera: CameraView, bodies: &'a [BodyDraw]) -> RenderFrame<'a> {
         RenderFrame {
             camera,
-            sun: pos(self.sun),
+            // Fuite bornée et assumée (outil de test) : la frame emprunte ses sources.
+            lights: vec![pandora_render::LightSource::sun(pos(self.sun))].leak(),
             bodies,
             points: &[],
             markers: &[],

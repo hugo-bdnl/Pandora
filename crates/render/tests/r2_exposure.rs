@@ -32,7 +32,7 @@ fn render_saturn(h: &mut Harness, bias_ev: f64) -> (Rendered, f64) {
     cam.exposure_bias_ev = bias_ev;
     let frame = RenderFrame {
         camera: cam,
-        sun: pos(r.sun),
+        lights: &[pandora_render::LightSource::sun(pos(r.sun))],
         bodies: &r.bodies,
         points: &[],
         markers: &[],

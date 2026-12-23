@@ -144,7 +144,7 @@ pub fn render(ca60: &Ca60, shot: &Shot, stars: &[StarDraw]) -> (Harness, Rendere
     let light = ca60.scene.light();
     let image = h.render(&RenderFrame {
         camera: camera(shot),
-        sun: pos(ca60.scene.sun),
+        lights: &[pandora_render::LightSource::sun(pos(ca60.scene.sun))],
         bodies: &bodies,
         points: &[],
         markers: &[],

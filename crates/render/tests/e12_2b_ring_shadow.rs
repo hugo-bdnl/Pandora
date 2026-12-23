@@ -113,10 +113,12 @@ fn render_scaled(h: &mut Harness, view: &View, shadows: bool, radius_scale: f64)
         orientation: saturn_orientation(),
         material: MaterialKey("saturn".to_owned()),
         shape: saturn_shape(VOLUMETRIC_RADIUS_M),
+        emission: None,
+        tint: None,
     }];
     let frame = RenderFrame {
         camera: view.camera,
-        sun: pos(view.sun.center),
+        lights: &[pandora_render::LightSource::sun(pos(view.sun.center))],
         bodies: &bodies,
         points: &[],
         markers: &[],
@@ -469,10 +471,12 @@ fn a_ringed_body_without_a_table_shape_still_shadows_its_rings_as_a_sphere() {
         orientation: saturn_orientation(),
         material: MaterialKey("ringed_sphere".to_owned()),
         shape: None,
+        emission: None,
+        tint: None,
     }];
     let frame = RenderFrame {
         camera: cam,
-        sun,
+        lights: &[pandora_render::LightSource::sun(sun)],
         bodies: &bodies,
         points: &[],
         markers: &[],

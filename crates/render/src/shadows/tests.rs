@@ -27,13 +27,16 @@ pub(super) fn body(key: u64, center: DVec3, radius: f64, material: &str) -> Body
         orientation: DQuat::IDENTITY,
         material: MaterialKey(material.to_owned()),
         shape: None,
+        emission: (material == "sun").then(crate::Emission::sun),
+        tint: None,
     }
 }
 
 fn frame<'a>(bodies: &'a [BodyDraw], scale: f64) -> RenderFrame<'a> {
     RenderFrame {
         camera: CameraView::looking_along(UniversePos::ORIGIN, DVec3::X, DVec3::Y, 1.0),
-        sun: pos(DVec3::new(SUN_X, 0.0, 0.0)),
+        // Fuite bornée et assumée (outil de test) : la frame emprunte ses sources.
+        lights: vec![crate::LightSource::sun(pos(DVec3::new(SUN_X, 0.0, 0.0)))].leak(),
         bodies,
         points: &[],
         markers: &[],
@@ -239,7 +242,7 @@ fn the_plan_filter_agrees_with_the_reference_penumbra_test() {
     let sources = ShadowSources { frame: &f };
     let mut plan = ShadowPlan::default();
     plan.build(&sources);
-    let sun = UniversePos::delta_m(UniversePos::ORIGIN, f.sun);
+    let sun = UniversePos::delta_m(UniversePos::ORIGIN, f.lights[0].position);
     let mut checked = 0;
     for r in 0..bodies.len() {
         let (set, stats) = plan.set_for(&sources, r, DQuat::IDENTITY, None);

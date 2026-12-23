@@ -12,6 +12,7 @@ use super::tests::{EARTH_R, MOON_R, body};
 use super::*;
 use crate::frame::{BodyDraw, RenderFrame};
 use crate::photometry::AU_M;
+use crate::photometry::SUN_RADIUS_M;
 
 const C_M_PER_S: f64 = 299_792_458.0;
 const SUN_X: f64 = AU_M;
@@ -63,7 +64,7 @@ impl Uniform {
 }
 
 impl LightTimeSource for Uniform {
-    fn sun(&self, receiver: UniversePos, _t: f64) -> Option<UniversePos> {
+    fn light(&self, receiver: UniversePos, _t: f64, _key: u64) -> Option<UniversePos> {
         self.calls.set(self.calls.get() + 1);
         (!self.sun_broken).then(|| Self::retarded(receiver, self.sun, self.sun_velocity))
     }
@@ -89,7 +90,8 @@ fn frame<'a>(
 ) -> RenderFrame<'a> {
     RenderFrame {
         camera: CameraView::looking_along(UniversePos::ORIGIN, DVec3::X, DVec3::Y, 1.0),
-        sun: pos(DVec3::new(SUN_X, 0.0, 0.0)),
+        // Fuite bornée et assumée (outil de test) : la frame emprunte ses sources.
+        lights: vec![crate::LightSource::sun(pos(DVec3::new(SUN_X, 0.0, 0.0)))].leak(),
         bodies,
         points: &[],
         markers: &[],
@@ -135,7 +137,7 @@ fn the_occluder_and_the_sun_are_read_at_their_retarded_position() {
         (set.occ[0][1] - geometric[1]).abs() > 5.0e4,
         "la position retardée diffère de la géométrique d'environ 1e5 m"
     );
-    let sun_ret = Uniform::retarded(earth, f.sun, source.sun_velocity);
+    let sun_ret = Uniform::retarded(earth, f.lights[0].position, source.sun_velocity);
     assert_eq!(&set.sun[..3], &f32_of(UniversePos::delta_m(earth, sun_ret)));
     assert!(
         set.sun[1].abs() > 1.0e9,
@@ -213,7 +215,11 @@ fn a_pair_only_the_retarded_position_touches_survives_the_prefilter() {
         0,
         "contrôle négatif : sans retard, la Lune est hors de la pénombre"
     );
-    let source = Uniform::new(plain.sun, &bodies, &[(1, DVec3::new(0.0, -8.0e4, 0.0))]);
+    let source = Uniform::new(
+        plain.lights[0].position,
+        &bodies,
+        &[(1, DVec3::new(0.0, -8.0e4, 0.0))],
+    );
     let timed = frame(&bodies, 1.0, Some(&source));
     let (set, stats) = shadow_set_for(&ShadowSources { frame: &timed }, 1, DQuat::IDENTITY);
     assert_eq!(set.count(), 1, "la paire retardée est gardée");
@@ -227,14 +233,14 @@ fn an_unreadable_pair_falls_back_to_the_geometric_position_and_is_counted() {
     let plain = frame(&bodies, 1.0, None);
     let geometric = shadow_set_for(&ShadowSources { frame: &plain }, 0, DQuat::IDENTITY).0;
 
-    let mut source = Uniform::new(plain.sun, &bodies, &v);
+    let mut source = Uniform::new(plain.lights[0].position, &bodies, &v);
     source.broken = vec![2];
     let f = frame(&bodies, 1.0, Some(&source));
     let (set, stats) = shadow_set_for(&ShadowSources { frame: &f }, 0, DQuat::IDENTITY);
     assert_eq!(set, geometric, "repli : la position géométrique à t");
     assert_eq!(stats.light_time_fallbacks, 1, "l'occultant");
 
-    let mut source = Uniform::new(plain.sun, &bodies, &v);
+    let mut source = Uniform::new(plain.lights[0].position, &bodies, &v);
     source.sun_broken = true;
     let f = frame(&bodies, 1.0, Some(&source));
     let (set, stats) = shadow_set_for(&ShadowSources { frame: &f }, 0, DQuat::IDENTITY);

@@ -44,6 +44,8 @@ fn bodies(n: usize) -> Vec<BodyDraw> {
                 orientation: DQuat::IDENTITY,
                 material: MaterialKey(if i == 0 { "earth" } else { "mars" }.to_owned()),
                 shape: None,
+                emission: None,
+                tint: None,
             }
         })
         .collect()
@@ -63,7 +65,7 @@ fn shadows_cpu_cost() {
         let list = bodies(n);
         let frame = RenderFrame {
             camera,
-            sun,
+            lights: &[pandora_render::LightSource::sun(sun)],
             bodies: &list,
             points: &[],
             markers: &[],

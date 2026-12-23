@@ -243,3 +243,8 @@ subset (CC BY-SA 4.0) and the prototype constants of `src/render/body-catalog.ts
 | `proto/shared/assets/textures/moon_4k.png` | From `assets/textures/moon_4k.webp`, 4096x2048 px | CC BY 4.0 (Solar System Scope) |
 | `proto/shared/assets/textures/sun_2k.png` | From `assets/textures/sun_2k.webp`, 2048x1024 px | CC BY 4.0 (Solar System Scope) |
 
+## Data embedded in the code
+
+- **Photometry of created stars**: 22 values of the bolometric correction `BC_V` (`crates/render/src/light/photometry_v.rs`), from
+  Pecaut & Mamajek 2013 (ApJS 208, 9) and E. Mamajek's online table, version 2022.04.16. No licence is displayed; the author asks for the paper
+  to be cited; use with citation accepted by the owner on 2026-12-23 (D164).

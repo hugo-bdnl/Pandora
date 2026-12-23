@@ -37,6 +37,8 @@ fn body(position_m: DVec3, radius_m: f64, material: MaterialKey) -> BodyDraw {
         orientation: glam::DQuat::IDENTITY,
         material,
         shape: None,
+        emission: None,
+        tint: None,
     }
 }
 
@@ -110,7 +112,7 @@ fn frame_graph_renders_with_timestamps_and_no_validation_message() {
     ];
     let render_frame = RenderFrame {
         camera,
-        sun: UniversePos::ORIGIN,
+        lights: &[pandora_render::LightSource::sun(UniversePos::ORIGIN)],
         bodies: &bodies,
         points: &[],
         markers: &[],
@@ -180,7 +182,7 @@ fn an_abandoned_scene_leaves_no_sample_and_the_next_frames_still_measure() {
     )];
     let render_frame = RenderFrame {
         camera,
-        sun: UniversePos::ORIGIN,
+        lights: &[pandora_render::LightSource::sun(UniversePos::ORIGIN)],
         bodies: &bodies,
         points: &[],
         markers: &[],
@@ -398,6 +400,8 @@ fn a_sphere_at_1e26_m_is_rendered_relative_to_the_camera() {
         orientation: glam::DQuat::IDENTITY,
         material: test_material(MeshKind::Sphere, [255, 0, 0], true),
         shape: None,
+        emission: None,
+        tint: None,
     };
     let image = target
         .render_and_read(&gpu, &mut renderer, &camera, &[sphere], wgpu::Color::BLACK)

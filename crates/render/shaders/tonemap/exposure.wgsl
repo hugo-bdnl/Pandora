@@ -3,7 +3,8 @@
 // 1. `histogram` : histogramme des log2 de la luminance (cd/m², la valeur stockée divisée par la pré-exposition) d'un
 //    pixel sur quatre. La classe 0 regroupe le noir (luminance < 2^-8 cd/m²).
 // 2. `resolve` : luminance moyenne mesurée = moyenne géométrique des pixels plus clairs que `floor_lum`, en écartant les
-//    émetteurs (au-delà de 2^18 cd/m² : le Soleil). Si aucune surface éclairée notable n'est dans l'image (voir `MIN_COVERAGE`), l'appareil reste à sa sensibilité maximale (`floor_lum`) : les étoiles restent
+//    émetteurs (au-delà de 2^18 cd/m² : le Soleil ; et les étoiles colorées, marquées en alpha). Une surface éclairée au-delà de ce seuil,
+//    marquée elle aussi, reste dans la mesure. Si aucune surface éclairée notable n'est dans l'image (voir `MIN_COVERAGE`), l'appareil reste à sa sensibilité maximale (`floor_lum`) : les étoiles restent
 //    visibles sans que la mesure monte avec elles. Le passage de l'un à l'autre est CONTINU : le poids `w` de la mesure
 //    (0 : sensibilité maximale, 1 : mesure) croît avec la COUVERTURE PONDÉRÉE de l'image, où chaque pixel pèse
 //    min(luminance / `LIT_LUM`, 1) : une grande surface faiblement éclairée (Miranda à 19,5 ua, 1 à 10 cd/m² sur tout l'écran)
@@ -36,20 +37,29 @@ struct Params {
     // Valeur d'affichage linéaire maximale du centile des hautes lumières ; part des pixels mesurés au-dessus de ce centile.
     highlight_display: f32,
     highlight_tail: f32,
-    pad2: f32,
+    // Plafond maximal de la mesure, atteint seulement avec des surfaces éclairées bien au-delà de 2^18 cd/m².
+    ceil_bright_lum: f32,
 };
 
 @group(0) @binding(0) var hdr: texture_2d<f32>;
-@group(0) @binding(1) var<storage, read_write> hist: array<atomic<u32>, 128>;
+@group(0) @binding(1) var<storage, read_write> hist: array<atomic<u32>, 256>;
 @group(0) @binding(2) var<uniform> p: Params;
 @group(0) @binding(3) var<storage, read_write> state: State;
 
 const BINS: u32 = 128u;
+// Deux histogrammes de `BINS` classes : le courant, puis celui des surfaces marquées au-delà du seuil « émetteur ».
+const ALL_BINS: u32 = 256u;
 const LOG_MIN: f32 = -8.0;
 const LOG_RANGE: f32 = 40.0;
 const STEP: f32 = LOG_RANGE / 127.0;
-// Luminance (cd/m²) au-delà de laquelle un pixel est un émetteur, écarté de la mesure.
+// Luminance (cd/m²) au-delà de laquelle un pixel non marqué est un émetteur, écarté de la mesure.
 const EMITTER_LUM: f32 = 262144.0;
+// Alpha du tampon HDR au-delà duquel le pixel contient une étoile colorée, et en deçà duquel il est une surface marquée.
+const EMITTER_ALPHA: f32 = 1.001;
+const BRIGHT_ALPHA: f32 = -0.5;
+const CEIL_SLOPE: f32 = 3.0;
+// Classe de l'histogramme réservée aux émetteurs.
+const EMITTER_BIN: u32 = 127u;
 // Une surface éclairée est une zone d'au moins `MIN_COVERAGE` de l'image dont la luminance dépasse `LIT_LUM` (cd/m²) : une
 // étoile (Sirius sur un pixel : ~2 cd/m²) n'en est pas une, un corps éclairé par le Soleil jusqu'à Pluton (~13 cd/m²) en est un.
 const MIN_COVERAGE: f32 = 0.0005;
@@ -70,17 +80,18 @@ const COVERAGE_RAMP: f32 = 16.0;
 const MIN_SAMPLES: f32 = 48.0;
 const MIN_RAMP_RATIO: f32 = 2.0;
 
-var<workgroup> local_hist: array<atomic<u32>, 128>;
+var<workgroup> local_hist: array<atomic<u32>, 256>;
 
 @compute @workgroup_size(16, 16)
 fn histogram(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocation_index) li: u32) {
-    if (li < BINS) {
+    if (li < ALL_BINS) {
         atomicStore(&local_hist[li], 0u);
     }
     workgroupBarrier();
     let xy = gid.xy * 2u;
     if (xy.x < p.size.x && xy.y < p.size.y) {
-        let c = textureLoad(hdr, vec2<i32>(xy), 0).rgb;
+        let texel = textureLoad(hdr, vec2<i32>(xy), 0);
+        let c = texel.rgb;
         let lum = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)) / p.pre_exposure;
         var bin = 0u;
         if (lum > 0.0) {
@@ -89,10 +100,17 @@ fn histogram(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invoc
                 bin = 1u + u32(clamp((l - LOG_MIN) / STEP, 0.0, 126.0));
             }
         }
+        // Étoile colorée (alpha > 1 : son disque, son point, ou un mélange qui en contient) : écartée quelle que soit sa
+        // luminance. Surface marquée (alpha < 0) : comptée à part. Tout le reste suit la règle de luminance d'E1.2.
+        if (texel.a > EMITTER_ALPHA) {
+            bin = EMITTER_BIN;
+        } else if (texel.a < BRIGHT_ALPHA) {
+            bin += BINS;
+        }
         atomicAdd(&local_hist[bin], 1u);
     }
     workgroupBarrier();
-    if (li < BINS) {
+    if (li < ALL_BINS) {
         atomicAdd(&hist[li], atomicLoad(&local_hist[li]));
     }
 }
@@ -106,10 +124,28 @@ fn resolve() {
         total += counts[i];
         atomicStore(&hist[i], 0u);
     }
-    // Émetteurs (Soleil : 2e9 cd/m²) : hors de la mesure. Une surface diffuse éclairée par le Soleil reste sous 1e5 cd/m².
+    // Émetteurs (Soleil : 2e9 cd/m²) : hors de la mesure, comme les étoiles colorées (classe réservée). Les surfaces
+    // marquées sont ajoutées après : elles restent dans la mesure à toute luminance.
     let emitter_bin = u32(ceil((log2(EMITTER_LUM) - LOG_MIN) / STEP + 0.5));
     for (var i = emitter_bin; i < BINS; i++) {
         counts[i] = 0u;
+    }
+    var bright = 0u;
+    var bright_log = 0.0;
+    for (var i = 0u; i < BINS; i++) {
+        let c = atomicLoad(&hist[BINS + i]);
+        atomicStore(&hist[BINS + i], 0u);
+        counts[i] += c;
+        total += c;
+        bright += c;
+        bright_log += f32(c) * (LOG_MIN + (f32(i) - 0.5) * STEP);
+    }
+    // Plafond relevé sans saut : `ceil_lum` quand les surfaces marquées sont au seuil, puis `CEIL_SLOPE` diaphragmes par
+    // diaphragme de leur luminance moyenne (géométrique) au-delà, jusqu'à `ceil_bright_lum`.
+    var ceil_lum = p.ceil_lum;
+    if (bright > 0u) {
+        let above = max(bright_log / f32(bright) - log2(EMITTER_LUM), 0.0);
+        ceil_lum = min(p.ceil_lum * exp2(CEIL_SLOPE * above), p.ceil_bright_lum);
     }
     let dark_bin = max(1u, u32(ceil((log2(p.floor_lum) - LOG_MIN) / STEP + 0.5)));
     let lit_bin = u32(ceil((log2(LIT_LUM) - LOG_MIN) / STEP + 0.5));
@@ -141,10 +177,10 @@ fn resolve() {
         }
     }
     // Sensibilité maximale (aucune surface notable) ; la mesure, si elle pèse, s'y mélange en log2.
-    var avg = clamp(p.floor_lum, p.floor_lum, p.ceil_lum);
+    var avg = clamp(p.floor_lum, p.floor_lum, ceil_lum);
     var target_log = log2(p.middle_grey / (avg * p.pre_exposure));
     if (w > 0.0) {
-        let avg_metered = clamp(exp2(s / n), p.floor_lum, p.ceil_lum);
+        let avg_metered = clamp(exp2(s / n), p.floor_lum, ceil_lum);
         var metered_log = log2(p.middle_grey / (avg_metered * p.pre_exposure));
         // Centile des hautes lumières : on descend de la classe la plus claire jusqu'à avoir compté `highlight_tail` des
         // pixels mesurés ; la borne supérieure de cette classe est la luminance retenue (côté prudent).

@@ -543,8 +543,13 @@ impl RenderPass for BodiesPass {
 
     fn prepare(&mut self, gpu: &GpuContext, frame: &FrameInputs<'_>) {
         let f = frame.frame;
-        self.renderer
-            .prepare(gpu, &frame.camera, f.sun, f.bodies, f.radius_scale);
+        self.renderer.prepare(
+            gpu,
+            &frame.camera,
+            f.first_light_position(),
+            f.bodies,
+            f.radius_scale,
+        );
     }
 
     fn record(

@@ -219,6 +219,9 @@ impl PostSettings {
 /// Espacement par défaut des points de contrôle de la fonction d'ombre dans l'atmosphère (voir `PostSettings::set_shadow_spacing`).
 pub const DEFAULT_SHADOW_SPACING: f32 = 0.015;
 
+/// Histogramme d'exposition : deux jeux de 128 classes (`exposure.wgsl`).
+const HISTOGRAM_BYTES: u64 = 256 * 4;
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct ExposureParams {
@@ -232,7 +235,7 @@ struct ExposureParams {
     tau_s: f32,
     highlight_display: f32,
     highlight_tail: f32,
-    pad: f32,
+    ceil_bright_lum: f32,
 }
 
 #[repr(C)]
@@ -555,7 +558,7 @@ impl TonemapPass {
         });
         let histogram = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("exposure-histogram"),
-            size: 128 * 4,
+            size: HISTOGRAM_BYTES,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -578,7 +581,8 @@ impl TonemapPass {
                 pad: 0.0,
             }),
         );
-        gpu.queue.write_buffer(&histogram, 0, &[0u8; 128 * 4]);
+        gpu.queue
+            .write_buffer(&histogram, 0, &[0u8; HISTOGRAM_BYTES as usize]);
         Self {
             exposure_pipeline,
             resolve_pipeline,
@@ -795,7 +799,7 @@ impl TonemapPass {
             tau_s: ADAPTATION_TAU_S,
             highlight_display: photometry::HIGHLIGHT_DISPLAY as f32,
             highlight_tail: photometry::HIGHLIGHT_TAIL as f32,
-            pad: 0.0,
+            ceil_bright_lum: photometry::METER_CEILING_BRIGHT_CD_M2 as f32,
         };
         gpu.queue
             .write_buffer(&self.exposure_params, 0, bytemuck::bytes_of(&exposure));

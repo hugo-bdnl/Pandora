@@ -163,10 +163,12 @@ fn e12_2b_cost() {
             orientation: DQuat::from_rotation_x(std::f64::consts::FRAC_PI_2),
             material: MaterialKey("saturn".to_owned()),
             shape: saturn_shape(VOLUMETRIC_RADIUS_M),
+            emission: None,
+            tint: None,
         }];
         let frame = RenderFrame {
             camera: case.camera,
-            sun,
+            lights: &[pandora_render::LightSource::sun(sun)],
             bodies: &bodies,
             points: &[],
             markers: &[],

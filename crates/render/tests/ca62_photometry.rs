@@ -33,13 +33,15 @@ fn sun_body() -> BodyDraw {
         orientation: glam::DQuat::IDENTITY,
         material: MaterialKey("sun".to_owned()),
         shape: None,
+        emission: Some(pandora_render::Emission::sun()),
+        tint: None,
     }
 }
 
 fn frame<'a>(cam: pandora_coords::CameraView, bodies: &'a [BodyDraw]) -> RenderFrame<'a> {
     RenderFrame {
         camera: cam,
-        sun: UniversePos::ORIGIN,
+        lights: vec![pandora_render::LightSource::sun(UniversePos::ORIGIN)].leak(),
         bodies,
         points: &[],
         markers: &[],

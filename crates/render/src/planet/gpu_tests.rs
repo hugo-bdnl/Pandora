@@ -39,6 +39,8 @@ fn body(key: u64, center: DVec3, radius_m: f64, material: crate::frame::Material
         orientation: DQuat::from_rotation_y(0.4) * DQuat::from_rotation_x(0.3),
         material,
         shape: None,
+        emission: None,
+        tint: None,
     }
 }
 
@@ -70,7 +72,9 @@ fn render_scaled(
 ) -> Vec<u8> {
     let frame = RenderFrame {
         camera,
-        sun: UniversePos::try_from_meters(DVec3::new(5.0e6, 8.0e6, 2.0e6)).expect("finie"),
+        lights: &[crate::LightSource::sun(
+            UniversePos::try_from_meters(DVec3::new(5.0e6, 8.0e6, 2.0e6)).expect("finie"),
+        )],
         bodies,
         points: &[],
         markers: &[],

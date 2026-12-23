@@ -52,8 +52,8 @@ pub const V_OVER_C_MAX: f64 = 3.0e-4;
 
 /// Source des positions retardées d'une frame (voir le module).
 pub trait LightTimeSource: std::fmt::Debug {
-    /// Soleil retardé vu de `receiver` (centre du récepteur à `t_tdb_s`).
-    fn sun(&self, receiver: UniversePos, t_tdb_s: f64) -> Option<UniversePos>;
+    /// Source de lumière `key` (`LightSource::key`) retardée, vue de `receiver` (centre du récepteur à `t_tdb_s`).
+    fn light(&self, receiver: UniversePos, t_tdb_s: f64, key: u64) -> Option<UniversePos>;
     /// Corps `key` (`BodyDraw::key`) retardé, vu de `receiver` à `t_tdb_s`.
     fn body(&self, receiver: UniversePos, t_tdb_s: f64, key: u64) -> Option<UniversePos>;
     /// Borne de `|v| / c` des corps de l'image (réserve comprise) pour la marge du pré-filtre ; le plan prend au moins

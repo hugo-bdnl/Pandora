@@ -544,7 +544,7 @@ impl App {
         );
         let render_frame = RenderFrame {
             camera: sf.camera,
-            sun: sf.bridged.sun,
+            lights: &sf.bridged.lights,
             bodies: &bodies,
             points: &sf.bridged.points,
             markers: &markers,

@@ -12,7 +12,10 @@ use pandora_navigation::{
 use pandora_scenario::ViewState;
 use pandora_world::{FrameState, ObjectSample};
 
-use crate::bridge::ShapeTable;
+use pandora_render::LightSource;
+use pandora_render::light::dominant;
+
+use crate::bridge::{ShapeTable, render_emission};
 use crate::dispatch::CameraAction;
 
 /// Distance de la vue provisoire à l'origine (m), regard vers l'origine : gardée jusqu'à la première image qui
@@ -41,8 +44,6 @@ pub(crate) fn warn_invalid_once(warned: &mut HashSet<ObjectId>, invalid: &[Objec
     }
 }
 
-/// Catégorie dont le premier objet éclaire la scène : même règle que `bridge.rs` (sa constante est privée).
-const STAR_CATEGORY: &str = "star";
 /// Identifiant Horizons de la Terre (JPL), repère de la vue de départ ; `min_altitude_m` de `navigation` le connaît aussi.
 const EARTH_HORIZONS_ID: &str = "399";
 /// Angle entre la direction du Soleil et celle de la caméra, vus de la Terre (plan U1, Q3 A) : 30° côté jour.
@@ -55,8 +56,8 @@ const INITIAL_EARTH_ANGLE_RAD: f64 = DEFAULT_FOV_Y_RAD / 6.0;
 /// journalisés (la caméra les ignorerait de toute façon, sans bruit).
 ///
 /// Le rayon d'une cible est le rayon **affiché** : `radius_m × radius_scale` (le rendu agrandit chaque corps autour de
-/// son centre, `displayed_radius_m`). `min_altitude_m` (D39) reste calculé sur le rayon réel. Seule la première étoile,
-/// dans l'ordre de `bridge.rs`, est source de lumière : le suivi (D66) et l'éclairage partent de la même étoile.
+/// son centre, `displayed_radius_m`). `min_altitude_m` (D39) reste calculé sur le rayon réel. Tout corps émissif est une
+/// source de lumière (ADR-0031) : le suivi (D66) part de la plus proche de la cible.
 pub fn nav_targets(state: &FrameState, radius_scale: f64) -> (Vec<NavTarget>, Vec<ObjectId>) {
     nav_targets_with(state, radius_scale, &ShapeTable::default())
 }
@@ -75,11 +76,6 @@ pub fn nav_targets_with(
         .objects
         .iter()
         .partition(|o| o.radius_m.is_finite() && o.radius_m > 0.0);
-    let first_star = state
-        .objects
-        .iter()
-        .find(|o| o.category.0 == STAR_CATEGORY)
-        .map(|o| o.id);
     let targets = valid
         .into_iter()
         .map(|o| {
@@ -93,7 +89,7 @@ pub fn nav_targets_with(
                     o.horizons_id.as_deref(),
                     real.map_or(o.radius_m, |s| s.equatorial_m),
                 ),
-                is_light_source: Some(o.id) == first_star,
+                is_light_source: o.emission.is_some(),
                 shape: drawn.map(|s| pandora_navigation::Oblate {
                     equatorial_m: s.equatorial_m,
                     polar_m: s.polar_m(),
@@ -105,6 +101,19 @@ pub fn nav_targets_with(
     (targets, invalid.into_iter().map(|o| o.id).collect())
 }
 
+/// Position de la source qui éclaire le plus `receiver`, `None` sans corps émissif.
+fn dominant_position(state: &FrameState, receiver: UniversePos) -> Option<UniversePos> {
+    let lights: Vec<LightSource> = state
+        .objects
+        .iter()
+        .filter_map(|o| {
+            let emission = render_emission(o)?;
+            Some(LightSource::new(o.id.0, o.position, o.radius_m, &emission))
+        })
+        .collect();
+    dominant(&lights, receiver).map(|i| lights[i].position)
+}
+
 /// Caméra de départ (Q3 A, D67) : en orbite autour de la Terre, du côté du Soleil tourné de 30° autour du nord de
 /// l'écliptique, à `R / tan(10°)` du centre, regard vers la Terre. `None` sans Terre dans l'image (ou position
 /// inutilisable, rayon de la Terre non fini ou <= 0) : l'appelant garde alors la vue provisoire. La distance se base
@@ -114,12 +123,9 @@ pub fn initial_rig(state: &FrameState, radius_scale: f64) -> Option<CameraRig> {
         .objects
         .iter()
         .find(|o| o.horizons_id.as_deref() == Some(EARTH_HORIZONS_ID))?;
-    // Sans étoile dans l'image : la lumière vient de l'origine du système solaire, comme dans `bridge.rs`.
-    let sun = state
-        .objects
-        .iter()
-        .find(|o| o.category.0 == STAR_CATEGORY)
-        .map_or_else(solar_system_origin, |o| o.position);
+    // Source dominante de la Terre, comme le rendu. Sans corps émissif, la scène est noire : l'origine du système solaire
+    // ne sert alors qu'à choisir un point de vue.
+    let sun = dominant_position(state, earth.position).unwrap_or_else(solar_system_origin);
     let to_sun = UniversePos::delta_m(earth.position, sun);
     // Soleil confondu avec la Terre (donnée aberrante) : direction de repli, l'axe X de l'ICRF.
     let to_sun = to_sun.try_normalize().unwrap_or(DVec3::X);
@@ -251,7 +257,12 @@ mod tests {
             category: CategoryId(category.to_owned()),
             horizons_id: horizons.map(str::to_owned),
             hint: RenderHint::Point,
-            emission: None,
+            // Les étoiles des scènes de test émettent comme le Soleil.
+            emission: (category == "star").then_some(pandora_model::Emission {
+                radius_m: r,
+                effective_temperature_k: 5772.0,
+                luminosity_w: 3.828e26,
+            }),
             tint: None,
         }
     }
@@ -299,9 +310,9 @@ mod tests {
     }
 
     #[test]
-    fn only_the_first_star_is_the_light_source() {
+    fn every_emitting_body_is_a_light_source() {
         let mut state = solar_frame();
-        // Seconde étoile, listée après tout le reste : l'éclairage du rendu et le suivi partent de la première.
+        // Seconde étoile, listée après tout le reste : le suivi part de la plus proche de la cible.
         state
             .objects
             .push(object(ObjectId(9), "star", Some("11"), 4.0e16, 7.0e8));
@@ -311,7 +322,7 @@ mod tests {
             .filter(|t| t.is_light_source)
             .map(|t| t.id)
             .collect();
-        assert_eq!(lit, vec![SUN]);
+        assert_eq!(lit, vec![SUN, ObjectId(9)]);
     }
 
     #[test]

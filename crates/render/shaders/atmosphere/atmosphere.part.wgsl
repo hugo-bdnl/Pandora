@@ -28,6 +28,8 @@ struct Draw {
     ellipsoid: vec4<f32>,
     // x : rapport de la sphère de la coquille au demi-axe équatorial dessiné (1 : sphère).
     dilation: vec4<f32>,
+    // Couleur de la source dominante (luminance 1).
+    light_rgb: vec4<f32>,
     // Ombres (lot 2a, `shadows/shadow.part.wgsl`, concaténé avant ce fichier) : Soleil et occultants relatifs au centre de la
     // planète, en mètres d'affichage, repère vue.
     shadow: ShadowSet,
@@ -232,6 +234,6 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         march(ray, ray_d, center_d, sun_a, t_in, t_end, dense_at_start, 48, unit_m, &luminance, &throughput);
     }
 
-    let colour = background.rgb * throughput + luminance * draw.sun_e;
+    let colour = background.rgb * throughput + luminance * draw.sun_e * draw.light_rgb.rgb;
     return vec4<f32>(colour, background.a);
 }

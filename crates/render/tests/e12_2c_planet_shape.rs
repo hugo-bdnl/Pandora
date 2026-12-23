@@ -113,6 +113,8 @@ fn render(
         } else {
             None
         },
+        emission: None,
+        tint: None,
     };
     let bodies = [body];
     let cam = camera(
@@ -122,7 +124,11 @@ fn render(
     );
     let frame = RenderFrame {
         camera: cam,
-        sun: pos(DVec3::new(0.0, 0.0, 9.5 * ph::AU_M)),
+        lights: &[pandora_render::LightSource::sun(pos(DVec3::new(
+            0.0,
+            0.0,
+            9.5 * ph::AU_M,
+        )))],
         bodies: &bodies,
         points: &[],
         markers: &[],
@@ -191,12 +197,18 @@ fn check_displayed(
             orientation: rotation,
             material: MaterialKey(planet.key.to_owned()),
             shape: planet.shape_at(radius_m),
+            emission: None,
+            tint: None,
         };
         let bodies = [body];
         let cam = camera(DVec3::new(0.0, 0.0, distance), DVec3::ZERO, FOV_Y_RAD);
         let frame = RenderFrame {
             camera: cam,
-            sun: pos(DVec3::new(0.0, 0.0, 9.5 * ph::AU_M)),
+            lights: &[pandora_render::LightSource::sun(pos(DVec3::new(
+                0.0,
+                0.0,
+                9.5 * ph::AU_M,
+            )))],
             bodies: &bodies,
             points: &[],
             markers: &[],

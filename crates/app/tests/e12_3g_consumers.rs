@@ -249,7 +249,7 @@ fn the_unmapped_label_follows_the_published_pole() {
         camera: &view,
         viewport_px: VIEWPORT,
         scale: 1.0,
-        sun,
+        sun: Some(sun),
     };
     let mask = north_cap_mask(25.0_f64.to_radians());
     let zone = largest_unmapped_zone(&screen, &saturn, std::slice::from_ref(&saturn), &mask, None)
@@ -292,11 +292,13 @@ fn the_shadow_plan_holds_the_published_pole() {
             orientation: DQuat::IDENTITY,
             material: MaterialKey("moon".to_owned()),
             shape: None,
+            emission: None,
+            tint: None,
         });
         let receiver = bodies.len() - 1;
         let render = RenderFrame {
             camera: CameraView::looking_along(UniversePos::ORIGIN, DVec3::X, DVec3::Z, 1.0),
-            sun,
+            lights: &[pandora_render::LightSource::sun(sun)],
             bodies: &bodies,
             points: &[],
             markers: &[],

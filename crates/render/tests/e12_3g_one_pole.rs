@@ -113,10 +113,12 @@ fn render_saturn(h: &mut Harness, q: DQuat, shadows: bool, turn: DQuat, eye: DVe
         orientation: turn * q,
         material: MaterialKey("saturn".to_owned()),
         shape: saturn_shape(SATURN_RADIUS_M),
+        emission: None,
+        tint: None,
     }];
     h.render(&RenderFrame {
         camera,
-        sun: pos(sun),
+        lights: &[pandora_render::LightSource::sun(pos(sun))],
         bodies: &bodies,
         points: &[],
         markers: &[],
@@ -203,10 +205,12 @@ fn render_earth(h: &mut Harness, q: DQuat, turn: DQuat) -> Rendered {
         orientation: turn * q,
         material: MaterialKey("earth".to_owned()),
         shape: BodyShape::from_pck(6_800.0e3, 5_440.0e3, RADIUS_M, RADIUS_M),
+        emission: None,
+        tint: None,
     }];
     h.render(&RenderFrame {
         camera,
-        sun: pos(sun),
+        lights: &[pandora_render::LightSource::sun(pos(sun))],
         bodies: &bodies,
         points: &[],
         markers: &[],
@@ -262,6 +266,8 @@ fn render_eclipse(h: &mut Harness, q: DQuat, shadows: bool) -> Rendered {
             orientation: q,
             material: MaterialKey("earth".to_owned()),
             shape: BodyShape::from_pck(6_800.0e3, 5_440.0e3, EARTH_M, EARTH_M),
+            emission: None,
+            tint: None,
         },
         BodyDraw {
             key: 2,
@@ -270,11 +276,13 @@ fn render_eclipse(h: &mut Harness, q: DQuat, shadows: bool) -> Rendered {
             orientation: DQuat::IDENTITY,
             material: MaterialKey("moon".to_owned()),
             shape: None,
+            emission: None,
+            tint: None,
         },
     ];
     h.render(&RenderFrame {
         camera,
-        sun: pos(DVec3::X * ph::AU_M),
+        lights: &[pandora_render::LightSource::sun(pos(DVec3::X * ph::AU_M))],
         bodies: &bodies,
         points: &[],
         markers: &[],

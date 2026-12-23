@@ -86,7 +86,7 @@ fn shoot(
 ) -> Rendered {
     let frame = RenderFrame {
         camera: cam,
-        sun: pos(sun),
+        lights: &[pandora_render::LightSource::sun(pos(sun))],
         bodies,
         points: &[],
         markers: &[],
@@ -209,7 +209,7 @@ fn e12_2d_cost() {
         let (bodies, sun, cam) = view(spec, 40.0);
         let frame = RenderFrame {
             camera: cam,
-            sun: pos(sun),
+            lights: &[pandora_render::LightSource::sun(pos(sun))],
             bodies: &bodies,
             points: &[],
             markers: &[],

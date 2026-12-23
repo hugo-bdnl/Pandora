@@ -418,6 +418,8 @@ mod tests {
             orientation: glam::DQuat::IDENTITY,
             material: crate::frame::MaterialKey("earth".to_owned()),
             shape: None,
+            emission: None,
+            tint: None,
         }
     }
 

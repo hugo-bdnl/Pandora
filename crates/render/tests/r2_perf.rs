@@ -81,7 +81,7 @@ fn r2_limb_perf() {
         let cam = CameraView::looking_along(pos(eye), sway * forward, shot.up, FOV);
         let frame = RenderFrame {
             camera: cam,
-            sun: pos(r.sun),
+            lights: &[pandora_render::LightSource::sun(pos(r.sun))],
             bodies: &r.bodies,
             points: &[],
             markers: &[],
