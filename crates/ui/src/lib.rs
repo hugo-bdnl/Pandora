@@ -3,6 +3,7 @@
 #![allow(clippy::disallowed_methods)] // hors chemin déterministe (clippy.toml)
 
 pub mod command;
+pub mod creator;
 pub mod demo;
 pub mod event_index;
 pub mod events_view;

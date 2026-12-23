@@ -105,6 +105,50 @@ pub struct TimeModel {
     /// « fin de la plage des éphémérides » (CA-138) ; exclusif de `clamped`.
     pub range_end: Option<String>,
     pub progress: Option<ProgressBar>,
+    /// TX-21 : vitesse réelle, seulement quand le calcul ne tient pas la vitesse demandée.
+    pub actual_speed: Option<String>,
+}
+
+/// TX-21 apparaît sous cette part de la vitesse demandée (spec 005 § 6, D163).
+const SHOWN_BELOW: f64 = 0.99;
+/// Durée minimale d'affichage, et période de mise à jour du nombre, s : pas de clignotement.
+const HOLD_S: f64 = 1.0;
+const REFRESH_S: f64 = 0.5;
+
+/// Vitesse réelle affichée et depuis quand. Valeur remplacée à chaque image.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ActualSpeed {
+    /// Vitesse affichée, s simulées par seconde.
+    pub shown_s_per_s: Option<f64>,
+    updated_s: f64,
+    below_s: f64,
+}
+
+impl ActualSpeed {
+    /// `actual` : vitesse tenue, `None` en pause ; `requested` : vitesse demandée ; `now_s` : horloge de l'interface.
+    #[must_use]
+    pub fn advanced(self, actual: Option<f64>, requested: f64, now_s: f64) -> Self {
+        let Some(actual) = actual.filter(|a| a.is_finite()) else {
+            return Self::default();
+        };
+        let below = actual < SHOWN_BELOW * requested;
+        let below_s = if below { now_s } else { self.below_s };
+        match self.shown_s_per_s {
+            None if below => Self {
+                shown_s_per_s: Some(actual),
+                updated_s: now_s,
+                below_s,
+            },
+            None => Self::default(),
+            Some(_) if !below && now_s - self.below_s >= HOLD_S => Self::default(),
+            Some(_) if below && now_s - self.updated_s >= REFRESH_S => Self {
+                shown_s_per_s: Some(actual),
+                updated_s: now_s,
+                below_s,
+            },
+            Some(_) => Self { below_s, ..self },
+        }
+    }
 }
 
 fn is_preset(warp: f64, preset: f64) -> bool {
@@ -204,6 +248,7 @@ pub fn model(view: &UiView<'_>, catalog: &Catalog) -> TimeModel {
         clamped: (view.clamped && !view.range_end).then(|| catalog.tr(ui::TIME_CLAMPED, &[])),
         range_end: view.range_end.then(|| catalog.tr(ui::TIME_RANGE_END, &[])),
         progress: progress(view.replay_fraction, catalog),
+        actual_speed: None,
     }
 }
 
@@ -225,6 +270,9 @@ fn show_speed_row(
         if let Some(label) = &model.clamped {
             ui.colored_label(egui::Color32::from_rgb(240, 190, 100), label)
                 .on_hover_text(catalog.tr(ui::TIME_CLAMPED_HINT, &[]));
+        }
+        if let Some(label) = &model.actual_speed {
+            ui.colored_label(egui::Color32::from_rgb(240, 190, 100), label);
         }
         if let Some(label) = &model.range_end {
             ui.colored_label(egui::Color32::from_rgb(240, 190, 100), label)

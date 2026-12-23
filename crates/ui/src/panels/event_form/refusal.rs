@@ -6,6 +6,8 @@ use pandora_i18n::{Arg, Catalog, Lang};
 
 use crate::format::{plain_number, scientific};
 
+use super::creator::refusal::CreatorRefusal;
+
 /// Au-dessus de ce module, une borne s'écrit en notation scientifique.
 const PLAIN_BOUND_MAX: f64 = 1.0e6;
 const BOUND_DIGITS: usize = 4;
@@ -75,6 +77,10 @@ pub enum Reason {
     StateNowOnly,
     /// Position, vitesse ou tir visé « maintenant » alors que le temps défile : à appliquer en pause.
     PauseForState,
+    /// Saisie du créateur refusée (TX-19).
+    Creator(CreatorRefusal),
+    /// La réponse de l'hôte à la saisie n'est pas arrivée : la commande partira avec elle.
+    Pending,
     DatePast,
     DateFormat,
     DateOutOfRange {
@@ -180,6 +186,8 @@ fn reason_text(reason: &Reason, catalog: &Catalog) -> String {
         Reason::NothingChanged => catalog.tr(ui::FORM_NOTHING_CHANGED, &[]),
         Reason::StateNowOnly => catalog.tr(ui::FORM_STATE_NOW_ONLY, &[]),
         Reason::PauseForState => catalog.tr(ui::FORM_PAUSE_FOR_STATE, &[]),
+        Reason::Creator(refusal) => refusal.message(catalog),
+        Reason::Pending => catalog.tr(pandora_i18n::keys::creator::PENDING, &[]),
         Reason::DatePast => catalog.tr(ui::EVENT_DATE_PAST, &[]),
         Reason::DateFormat => catalog.tr(ui::DATE_FORMAT, &[]),
         Reason::DateOutOfRange { date, min, max } => catalog.tr(

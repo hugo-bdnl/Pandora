@@ -10,6 +10,7 @@ use pandora_model::{
 };
 
 use crate::command::UiCommand;
+use crate::creator::BodyInfo;
 use crate::format::{
     DetailCtx, DisplayUnit, MISSING, badge, detail, format_value, model_label, scientific,
     translate_if_known,
@@ -17,6 +18,7 @@ use crate::format::{
 use crate::map_coverage::{MapCoverage, percent_text};
 use crate::names::display_name;
 use crate::panels::event_form::{FormRequest, request_open};
+use crate::panels::inspector_creator;
 use crate::planet_mass::PlanetMass;
 use crate::ui::UiView;
 
@@ -40,6 +42,8 @@ pub struct Row {
     pub kind: BadgeKind,
     pub badge: String,
     pub detail: String,
+    /// Marques visibles sans déplier (spec 005 § 6 : « hors modèle », « choisi par vous », extrapolé...).
+    pub marks: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -62,6 +66,8 @@ pub struct InspectorModel {
     pub modify_label: String,
     pub remove_label: String,
     pub aim_label: String,
+    /// Limites du modèle et de l'éclairage (TX-11, TX-16).
+    pub notes: Vec<String>,
 }
 
 fn norm(v: [f64; 3]) -> f64 {
@@ -70,6 +76,15 @@ fn norm(v: [f64; 3]) -> f64 {
 
 /// Modèle du panneau de l'objet sélectionné ; `None` sans sélection d'objet connu.
 pub fn rows(view: &UiView<'_>, catalog: &Catalog) -> Option<InspectorModel> {
+    rows_with(view, catalog, None)
+}
+
+/// [`rows`], complété de ce que l'hôte sait du corps (astre créé : marques, température d'équilibre).
+pub fn rows_with(
+    view: &UiView<'_>,
+    catalog: &Catalog,
+    body: Option<&BodyInfo>,
+) -> Option<InspectorModel> {
     let Selection::Object(id) = view.selected? else {
         return None;
     };
@@ -91,7 +106,7 @@ pub fn rows(view: &UiView<'_>, catalog: &Catalog) -> Option<InspectorModel> {
     let state = view.selected_state;
     let exact = view.selected_state_exact;
     let (speed, distance) = state_rows(object, state, exact, &ctx);
-    Some(InspectorModel {
+    let model = InspectorModel {
         object: id,
         title: catalog.tr(ui::INSPECTOR_TITLE, &[]),
         close_label: catalog.tr(ui::INSPECTOR_CLOSE, &[]),
@@ -127,7 +142,9 @@ pub fn rows(view: &UiView<'_>, catalog: &Catalog) -> Option<InspectorModel> {
         .into_iter()
         .flatten()
         .collect(),
-    })
+        notes: Vec::new(),
+    };
+    Some(inspector_creator::complete(model, view, object, body, &ctx))
 }
 
 /// Selection d'un objet qui n'est plus dans `ObjectStore` (EF-20 : corps supprimé) : à retirer.
@@ -163,7 +180,7 @@ fn property_row(
 /// Luminosité en W, avec sa valeur en L☉ dans le détail (EF-18).
 fn luminosity_row(object: &Object, ctx: &DetailCtx<'_>) -> Option<Row> {
     let lang = ctx.catalog.lang();
-    property_row(
+    let row = property_row(
         object,
         keys::LUMINOSITY,
         ui::ROW_LUMINOSITY,
@@ -179,7 +196,27 @@ fn luminosity_row(object: &Object, ctx: &DetailCtx<'_>) -> Option<Row> {
             })
         },
         ctx,
-    )
+    )?;
+    // La grandeur du magasin reste périmée quand le rayon change seul : la valeur affichée est calculée.
+    let Some((watts, provenance)) = inspector_creator::luminosity(object) else {
+        return Some(row);
+    };
+    let solar = scientific(
+        watts / SOLAR_LUMINOSITY_NOMINAL_W,
+        SOLAR_LUMINOSITY_DIGITS,
+        lang,
+    );
+    let mut out = Row {
+        value: format_value(watts, DisplayUnit::W, lang),
+        value_si: Some(watts),
+        ..row
+    };
+    if let Some(p) = provenance {
+        out.kind = p.badge();
+        out.badge = ctx.catalog.tr(badge(&p), &[]);
+        out.detail = format!("{solar} {SOLAR_LUMINOSITY_SYMBOL}. {}", detail(&p, ctx));
+    }
+    Some(out)
 }
 
 fn temperature_row(object: &Object, ctx: &DetailCtx<'_>) -> Option<Row> {
@@ -270,6 +307,7 @@ fn make_row(
         kind: provenance.badge(),
         badge: ctx.catalog.tr(badge(provenance), &[]),
         detail: detail_text,
+        marks: Vec::new(),
     }
 }
 
@@ -573,6 +611,9 @@ fn rows_ui(ui: &mut egui::Ui, model: &InspectorModel) {
             ui.weak(&row.label);
             ui.label(egui::RichText::new(&row.value).strong());
         });
+        for mark in &row.marks {
+            ui.label(egui::RichText::new(mark).color(badge_color(BadgeKind::Modified)));
+        }
         egui::CollapsingHeader::new(
             egui::RichText::new(&row.badge)
                 .small()
@@ -582,5 +623,11 @@ fn rows_ui(ui: &mut egui::Ui, model: &InspectorModel) {
         .show(ui, |ui| {
             ui.label(&row.detail);
         });
+    }
+    if !model.notes.is_empty() {
+        ui.separator();
+        for note in &model.notes {
+            ui.weak(note);
+        }
     }
 }

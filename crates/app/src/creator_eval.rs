@@ -1,0 +1,486 @@
+//! Évaluation d'une saisie du créateur et lecture d'un astre créé : appels à `pandora_content::creator` (les fonctions de
+//! l'événement, G-6) sur une vue publiée du monde, rendus en données de `pandora_ui::creator`. Aucune loi ici, aucune
+//! écriture du monde.
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use pandora_content::creator::{
+    Centre, CentreRef, DefaultValue, Evaluation, NewBody, OrbitElements, PHOTOMETRY_TABLE_MAX_K,
+    PHOTOMETRY_TABLE_MIN_K, PLANET_EXTRAPOLATED_REASON_KEY, PlaneBasis, PosedBody, ReferencePlane,
+    ValueMark, default_reference_plane, equilibrium_temperature_of, evaluate_modification,
+    evaluate_new_body, exceeds_cohesion_limit, is_creator_body, is_user_set, orbit_from_state,
+    reference_basis,
+};
+use pandora_content::events::modify;
+use pandora_content::stellar;
+use pandora_data::FIRST_RUNTIME_OBJECT_ID;
+use pandora_events::{EventContext, EventError, EventLog, Registries};
+use pandora_model::emission::{EmissionModel, luminosity_w};
+use pandora_model::{
+    EventId, ModelError, Object, ObjectId, PropertyKey, Provenance, StateVector, keys,
+};
+use pandora_ui::creator::{
+    Assessed, BodyInfo, CentreChoice, CoreRefusal, CreatorEvaluation, CurrentOrbit, DefaultMark,
+    Draft, Linked, LinkedValue, PlaneChoice,
+};
+use pandora_world::PublishView;
+use serde_json::{Value, json};
+
+use crate::creator_preview::{OrbitPreview, OrbitShape, PreviewCentre};
+
+const STAR_CATEGORY: &str = "star";
+
+/// Appelle `f` avec le contexte d'évaluation de la vue à `t_tdb_s`.
+pub fn with_context<R>(
+    view: &PublishView,
+    registries: &Arc<Registries>,
+    t_tdb_s: f64,
+    f: impl FnOnce(&EventContext<'_>) -> R,
+) -> R {
+    let states = view.states_at(t_tdb_s);
+    f(&EventContext {
+        t_tdb_s,
+        event: EventId(0),
+        objects: view.objects(),
+        states: &states,
+        categories: &registries.categories,
+        first_runtime_object_id: FIRST_RUNTIME_OBJECT_ID,
+        known_message_keys: &[],
+    })
+}
+
+fn value(object: &Object, key: &str) -> Option<f64> {
+    object
+        .properties
+        .get(&PropertyKey::new(key))
+        .map(|q| q.value_si)
+}
+
+fn effective(p: &Provenance) -> &Provenance {
+    match p {
+        Provenance::Modified {
+            rule: Some(rule), ..
+        } => effective(rule),
+        other => other,
+    }
+}
+
+fn user_set(object: &Object, key: &str) -> bool {
+    object
+        .properties
+        .get(&PropertyKey::new(key))
+        .is_some_and(|q| is_user_set(&q.provenance))
+}
+
+fn plane_of(plane: ReferencePlane) -> PlaneChoice {
+    match plane {
+        ReferencePlane::EclipticJ2000 => PlaneChoice::EclipticJ2000,
+        ReferencePlane::CenterEquator => PlaneChoice::CenterEquator,
+        ReferencePlane::Icrf => PlaneChoice::Icrf,
+    }
+}
+
+fn centre_ref(centre: CentreChoice) -> CentreRef {
+    match centre {
+        CentreChoice::Body(a) => CentreRef::Body(a.0),
+        CentreChoice::Pair(a, b) => CentreRef::Pair(a.0, b.0),
+    }
+}
+
+/// `{"body": id}` ou `{"pair": [a, b]}` d'une charge utile.
+fn centre_of_json(centre: &Value) -> Option<CentreChoice> {
+    match serde_json::from_value::<CentreRef>(centre.clone()).ok()? {
+        CentreRef::Body(a) => Some(CentreChoice::Body(ObjectId(a))),
+        CentreRef::Pair(a, b) => Some(CentreChoice::Pair(ObjectId(a), ObjectId(b))),
+    }
+}
+
+/// Écrit le plan par défaut (G-5) là où la saisie n'en choisit pas.
+fn with_plane(frame: &mut Value, ctx: &EventContext<'_>) {
+    if !frame.is_object() || frame.get("plane").is_some() {
+        return;
+    }
+    let plane = frame
+        .get("center")
+        .and_then(|c| serde_json::from_value::<CentreRef>(c.clone()).ok())
+        .map_or(ReferencePlane::EclipticJ2000, |c| {
+            default_reference_plane(ctx, c)
+        });
+    frame["plane"] = json!(plane);
+}
+
+/// La charge utile complète : celle qui sera évaluée puis envoyée.
+fn completed(draft: &Draft, ctx: &EventContext<'_>) -> Value {
+    let mut payload = draft.payload.clone();
+    let frames: &[&str] = if draft.modify.is_some() {
+        &["orbit", "tilt"]
+    } else {
+        &["trajectory"]
+    };
+    for key in frames {
+        if let Some(frame) = payload.get_mut(*key) {
+            with_plane(frame, ctx);
+        }
+    }
+    payload
+}
+
+fn refusal_of(error: EventError) -> CoreRefusal {
+    match error {
+        EventError::OutOfBounds { quantity, value } => CoreRefusal::OutOfBounds { quantity, value },
+        EventError::Model(ModelError::OutOfRange { key, .. }) if key.0 == keys::GAS_FRACTION => {
+            CoreRefusal::FractionSum
+        }
+        other => {
+            log::debug!("saisie du créateur refusée : {other:?}");
+            CoreRefusal::Other(format!("{other:?}"))
+        }
+    }
+}
+
+fn evaluate(
+    draft: &Draft,
+    payload: &Value,
+    ctx: &EventContext<'_>,
+) -> Result<Evaluation, EventError> {
+    let invalid = |e: serde_json::Error| EventError::InvalidPayload(e.to_string());
+    if draft.modify.is_some() {
+        let input: modify::Payload = serde_json::from_value(payload.clone()).map_err(invalid)?;
+        evaluate_modification(&input, ctx)
+    } else {
+        let mut with_id = payload.clone();
+        with_id["object"] = json!(FIRST_RUNTIME_OBJECT_ID);
+        let input: NewBody = serde_json::from_value(with_id).map_err(invalid)?;
+        evaluate_new_body(&input, ctx)
+    }
+}
+
+fn linked_values(body: &PosedBody) -> Vec<LinkedValue> {
+    let linked_of = |key: &str| {
+        [
+            Linked::Radius,
+            Linked::Temperature,
+            Linked::Albedo,
+            Linked::Rotation,
+            Linked::Obliquity,
+        ]
+        .into_iter()
+        .find(|l| l.key() == key)
+    };
+    let mark = |d: DefaultValue| match d.mark {
+        ValueMark::Law => DefaultMark::Law,
+        ValueMark::Extrapolated => DefaultMark::Extrapolated,
+        ValueMark::Convention => DefaultMark::Convention,
+    };
+    body.defaults
+        .iter()
+        .filter_map(|(key, default)| {
+            Some(LinkedValue {
+                linked: linked_of(key)?,
+                value_si: value(&body.object, key)?,
+                mark: mark(*default),
+            })
+        })
+        .collect()
+}
+
+/// Étoiles créées de la région de `object`, et leur rayon ou température hors modèle (TX-03).
+fn off_model_inputs(object: &Object, ctx: &EventContext<'_>) -> Vec<(ObjectId, String)> {
+    ctx.objects
+        .iter()
+        .filter(|o| o.id != object.id && o.region == object.region && is_creator_body(o))
+        .filter(|o| EmissionModel::of(o).is_some())
+        .flat_map(|o| {
+            [keys::RADIUS, keys::EFFECTIVE_TEMPERATURE]
+                .into_iter()
+                .filter(|k| user_set(o, k))
+                .map(|k| (o.id, k.to_owned()))
+        })
+        .collect()
+}
+
+/// Pôle d'un centre : éléments de rotation d'un corps réel, grandeurs d'un corps créé.
+fn pole_of(ctx: &EventContext<'_>, id: ObjectId) -> Option<(f64, f64)> {
+    let object = ctx.objects.get(id)?;
+    if object.horizons_id.is_some() {
+        return ctx.states.pole_radec_rad(id);
+    }
+    Some((
+        value(object, keys::POLE_RIGHT_ASCENSION)?,
+        value(object, keys::POLE_DECLINATION)?,
+    ))
+}
+
+fn basis_of(ctx: &EventContext<'_>, centre: CentreRef, plane: ReferencePlane) -> PlaneBasis {
+    let pole = match centre {
+        CentreRef::Body(id) => pole_of(ctx, ObjectId(id)),
+        CentreRef::Pair(..) => None,
+    };
+    reference_basis(plane, pole).1
+}
+
+/// État et GM du centre à l'instant du contexte.
+fn centre_state(ctx: &EventContext<'_>, centre: CentreRef) -> Option<Centre> {
+    let one = |id: u64| {
+        let id = ObjectId(id);
+        let state: StateVector = ctx.states.state(id)?;
+        Some(Centre {
+            position_m: state.position_m,
+            velocity_m_per_s: state.velocity_m_per_s,
+            gm_m3_per_s2: value(ctx.objects.get(id)?, keys::GM).unwrap_or(0.0),
+        })
+    };
+    match centre {
+        CentreRef::Body(a) => one(a),
+        CentreRef::Pair(a, b) => Some(Centre::pair(&one(a)?, &one(b)?)),
+    }
+}
+
+/// Géométrie de l'aperçu : la ligne des éléments saisis, ou l'astre seul sans orbite.
+fn preview_of(body: &PosedBody, payload: &Value, ctx: &EventContext<'_>) -> OrbitPreview {
+    let orbit = payload
+        .get("orbit")
+        .or_else(|| payload.get("trajectory"))
+        .and_then(|frame| {
+            let centre: CentreRef = serde_json::from_value(frame.get("center")?.clone()).ok()?;
+            let plane: ReferencePlane = serde_json::from_value(frame.get("plane")?.clone()).ok()?;
+            let elements: OrbitElements =
+                serde_json::from_value(frame.get("elements")?.clone()).ok()?;
+            let shape = OrbitShape {
+                centre_gm_m3_per_s2: centre_state(ctx, centre)?.gm_m3_per_s2,
+                body_gm_m3_per_s2: value(&body.object, keys::GM)?,
+                plane: basis_of(ctx, centre, plane),
+                elements,
+            };
+            Some((centre, shape, shape.body(ctx.t_tdb_s)?))
+        });
+    let body_radius_m = value(&body.object, keys::RADIUS).unwrap_or(0.0);
+    match orbit {
+        Some((centre, shape, offset)) => OrbitPreview {
+            revision: 0,
+            centre: match centre {
+                CentreRef::Body(a) => PreviewCentre::Body(ObjectId(a)),
+                CentreRef::Pair(a, b) => PreviewCentre::Pair(ObjectId(a), ObjectId(b)),
+            },
+            points_from_centre_m: shape.points(ctx.t_tdb_s).into(),
+            body_from_centre_m: offset,
+            body_radius_m,
+        },
+        // Sans orbite : l'origine de la région comme centre garde la position posée au bit près.
+        None => OrbitPreview {
+            revision: 0,
+            centre: PreviewCentre::Fixed([0.0; 3]),
+            points_from_centre_m: Vec::new().into(),
+            body_from_centre_m: body.state.position_m,
+            body_radius_m,
+        },
+    }
+}
+
+/// Orbite actuelle de `id` autour de `centre`, dans le plan par défaut.
+fn current_orbit(
+    id: ObjectId,
+    centre: CentreChoice,
+    ctx: &EventContext<'_>,
+) -> Option<CurrentOrbit> {
+    let reference = centre_ref(centre);
+    let plane = default_reference_plane(ctx, reference);
+    let elements = orbit_from_state(
+        &centre_state(ctx, reference)?,
+        value(ctx.objects.get(id)?, keys::GM)?,
+        &basis_of(ctx, reference, plane),
+        &ctx.states.state(id)?,
+        ctx.t_tdb_s,
+    )
+    .ok()?;
+    Some(CurrentOrbit {
+        centre,
+        plane: plane_of(plane),
+        semi_major_axis_m: elements.semi_major_axis_m,
+        eccentricity: elements.eccentricity,
+        inclination_rad: elements.inclination_rad,
+        ascending_node_rad: elements.ascending_node_rad,
+        arg_periapsis_rad: elements.arg_periapsis_rad,
+        mean_anomaly_rad: elements.mean_anomaly_rad,
+    })
+}
+
+fn assessed(
+    draft: &Draft,
+    payload: Value,
+    evaluation: Evaluation,
+    ctx: &EventContext<'_>,
+) -> (Assessed, OrbitPreview) {
+    let body = &evaluation.body;
+    let object = &body.object;
+    let preview = preview_of(body, &payload, ctx);
+    let luminosity = (object.category.0 == STAR_CATEGORY)
+        .then(|| {
+            Some(luminosity_w(
+                value(object, keys::RADIUS)?,
+                value(object, keys::EFFECTIVE_TEMPERATURE)?,
+            ))
+        })
+        .flatten();
+    let off_model_stars = if evaluation.equilibrium_temperature_k.is_some() {
+        let mut ids: Vec<ObjectId> = off_model_inputs(object, ctx)
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        ids.dedup();
+        ids
+    } else {
+        Vec::new()
+    };
+    let current = draft
+        .modify
+        .zip(draft.current_orbit_of)
+        .and_then(|(id, centre)| current_orbit(id, centre, ctx));
+    let out = Assessed {
+        plane: body.plane.map(plane_of),
+        values: linked_values(body),
+        luminosity_w: luminosity,
+        equilibrium_temperature_k: evaluation.equilibrium_temperature_k,
+        off_model_stars,
+        warnings: evaluation
+            .stability
+            .warnings
+            .iter()
+            .map(|w| (w.criterion as u8 + 1, w.bodies.clone()))
+            .collect(),
+        not_evaluated: evaluation.stability.not_evaluated.clone(),
+        years_per_s: evaluation.years_per_s,
+        warns_slowdown: evaluation.warns_slowdown,
+        intruded_systems: evaluation.intruded_systems.clone(),
+        exceeds_cohesion_limit: evaluation.exceeds_cohesion_limit,
+        temperature_outside_photometry_table: evaluation.temperature_outside_photometry_table,
+        preview: true,
+        current_orbit: current,
+        payload,
+    };
+    (out, preview)
+}
+
+/// Évalue la saisie à l'instant du contexte : la réponse, et l'aperçu si la saisie est admise.
+pub fn evaluate_draft(
+    draft: &Draft,
+    ctx: &EventContext<'_>,
+) -> (CreatorEvaluation, Option<OrbitPreview>) {
+    let payload = completed(draft, ctx);
+    let (result, preview) = match evaluate(draft, &payload, ctx) {
+        Ok(evaluation) => {
+            let (assessed, preview) = assessed(draft, payload, evaluation, ctx);
+            (Ok(assessed), Some(preview))
+        }
+        // L'orbite actuelle reste servie : elle préremplit le formulaire avant toute saisie.
+        Err(error) => (Err(refusal_of(error)), None),
+    };
+    (
+        CreatorEvaluation {
+            revision: draft.revision,
+            result,
+        },
+        preview,
+    )
+}
+
+/// Centre déclaré par le dernier événement appliqué qui a placé `id` ; `None` après une saisie par état.
+fn declared_centre(
+    id: ObjectId,
+    log: &EventLog,
+    skipped: &BTreeSet<EventId>,
+    t_tdb_s: f64,
+) -> Option<CentreChoice> {
+    let mut placed: Vec<_> = log
+        .iter()
+        .filter(|e| e.epoch_tdb_s <= t_tdb_s && !skipped.contains(&e.id))
+        .filter(|e| e.payload.get("object").and_then(Value::as_u64) == Some(id.0))
+        .filter_map(|e| {
+            let frame = match e.kind.0.as_str() {
+                "create-body" => e.payload.get("trajectory"),
+                "modify-body" if e.payload.get("orbit").is_some() => e.payload.get("orbit"),
+                "modify-body" if e.payload.get("state").is_some_and(|s| !s.is_null()) => {
+                    Some(&Value::Null)
+                }
+                _ => None,
+            }?;
+            let centre = frame.get("center").and_then(centre_of_json);
+            Some(((e.epoch_tdb_s, e.seq), centre))
+        })
+        .collect();
+    placed.sort_by(|a, b| a.0.0.total_cmp(&b.0.0).then(a.0.1.cmp(&b.0.1)));
+    placed.last().and_then(|(_, centre)| *centre)
+}
+
+/// Ce qui se lit du seul objet et du journal : astre créé, valeurs fixées, extrapolées, limites. La température
+/// d'équilibre vient de [`equilibrium_of`].
+pub fn body_info(
+    object: &Object,
+    log: &EventLog,
+    skipped: &BTreeSet<EventId>,
+    t_tdb_s: f64,
+) -> BodyInfo {
+    let unknown = BodyInfo::unknown(object.id);
+    if !is_creator_body(object) {
+        return unknown;
+    }
+    let star = object.category.0 == STAR_CATEGORY;
+    let linked = if star {
+        pandora_content::creator::STAR_LINKED_KEYS.as_slice()
+    } else {
+        pandora_content::creator::PLANET_LINKED_KEYS.as_slice()
+    };
+    let extrapolated = |key: &&str| {
+        object
+            .properties
+            .get(&PropertyKey::new(key))
+            .is_some_and(|q| {
+                matches!(effective(&q.provenance), Provenance::Speculative { reason, .. }
+                if reason.0 == PLANET_EXTRAPOLATED_REASON_KEY
+                    || reason.0 == stellar::EXTRAPOLATED_REASON_KEY)
+            })
+    };
+    let radius = value(object, keys::RADIUS);
+    let cohesion = value(object, keys::ROTATION_PERIOD)
+        .zip(radius)
+        .zip(value(object, keys::GM))
+        .is_some_and(|((p, r), gm)| exceeds_cohesion_limit(p, r, gm));
+    BodyInfo {
+        creator: true,
+        user_set: linked
+            .iter()
+            .filter(|k| user_set(object, k))
+            .map(|k| (*k).to_owned())
+            .collect(),
+        extrapolated: linked
+            .iter()
+            .filter(|k| extrapolated(k))
+            .map(|k| (*k).to_owned())
+            .collect(),
+        exceeds_cohesion_limit: cohesion,
+        temperature_outside_photometry_table: star
+            && value(object, keys::EFFECTIVE_TEMPERATURE)
+                .is_some_and(|t| !(PHOTOMETRY_TABLE_MIN_K..=PHOTOMETRY_TABLE_MAX_K).contains(&t)),
+        centre: declared_centre(object.id, log, skipped, t_tdb_s),
+        ..unknown
+    }
+}
+
+/// Température d'équilibre d'un corps et ses entrées hors modèle.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Equilibrium {
+    pub object: ObjectId,
+    pub temperature_k: Option<f64>,
+    pub off_model_inputs: Vec<(ObjectId, String)>,
+}
+
+pub fn equilibrium_of(id: ObjectId, ctx: &EventContext<'_>) -> Option<Equilibrium> {
+    let object = ctx.objects.get(id)?;
+    value(object, keys::BOND_ALBEDO)?;
+    Some(Equilibrium {
+        object: id,
+        temperature_k: equilibrium_temperature_of(id, ctx),
+        off_model_inputs: off_model_inputs(object, ctx),
+    })
+}

@@ -1,0 +1,896 @@
+//! E2.1, lot 3 : le créateur avec le VRAI hôte. L'interface (`pandora_ui::Ui`), l'évaluation sur son fil
+//! (`CreatorHost`) et l'hôte de simulation sont branchés comme dans `ProductSource::run_ui`.
+//!
+//! | Test | Critère |
+//! |---|---|
+//! | `ca189_the_posed_state_equals_the_preview_bit_for_bit` | CA-189 |
+//! | `ca189_opening_editing_and_cancelling_leaves_the_world_intact` | CA-189 |
+//! | `ca174_a_refused_input_changes_nothing` | CA-174 (côté formulaire) |
+//! | `ca187_188_creator_bodies_open_every_field_and_keep_their_marks_after_reload` | CA-187, CA-188 |
+//! | `ca190_warnings_come_from_the_real_world` | CA-190 |
+//! | `ca191_follow_earth_with_a_star_at_10_au` | CA-191 |
+
+mod support;
+
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use egui_winit::egui;
+
+use pandora_app::creator_host::{CreatorHost, FrameInput};
+use pandora_app::creator_preview::PreviewCentre;
+use pandora_app::dispatch::{DispatchState, TimeContext, dispatch};
+use pandora_app::product_camera::nav_targets;
+use pandora_app::product_events::EventsCache;
+use pandora_app::product_file::scenario_config;
+use pandora_coords::UniversePos;
+use pandora_i18n::{Catalog, Lang};
+use pandora_model::{ObjectId, PropertyKey, Selection, StateVector};
+use pandora_navigation::{CameraMode, CameraModeRequest, CameraRig, KeyState, NavInput};
+use pandora_ui::creator::{CreatorKind, Linked};
+use pandora_ui::panels::event_form::creator::{CreatorState, PlacementChoice};
+use pandora_ui::panels::event_form::{Form, FormRequest, request_open};
+use pandora_ui::panels::inspector;
+use pandora_ui::{Ui, UiCommand, UiView};
+use pandora_world::{HostCommand, HostHandle, HostNotice};
+use support::{EARTH, Fixture, SUN, Scene};
+
+const TIMEOUT: Duration = Duration::from_secs(60);
+const AU_M: f64 = 149_597_870_700.0;
+const YEAR_S: f64 = 31_557_600.0;
+
+/// Laisse le monde calculer en avance sur la date montrée, puis met en pause : un événement posé ensuite s'applique
+/// sans reprendre le temps.
+fn run_ahead_then_pause(host: &HostHandle) {
+    host.send(HostCommand::Pause(false)).expect("reprise");
+    until("le monde calcule en avance", || {
+        !host.clock().is_paused() && host.time_tdb_s() > host.present_tdb_s().0 + 0.05
+    });
+    host.send(HostCommand::Pause(true)).expect("pause");
+    until("pause", || host.clock().is_paused());
+}
+
+fn until(what: &str, mut condition: impl FnMut() -> bool) {
+    let begun = Instant::now();
+    while begun.elapsed() < TIMEOUT {
+        if condition() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    panic!("condition jamais atteinte : {what}");
+}
+
+/// Le produit sans fenêtre ni GPU.
+struct Product<'a> {
+    fx: &'a Fixture,
+    host: HostHandle,
+    ui: Ui,
+    ctx: egui::Context,
+    creator: CreatorHost,
+    events: EventsCache,
+    selected: Option<ObjectId>,
+    notices: Vec<HostNotice>,
+    /// Temps du fil de rendu passé dans le créateur, par image.
+    render_cost: Vec<Duration>,
+}
+
+impl<'a> Product<'a> {
+    fn paused(fx: &'a Fixture, with_test_masses: bool) -> Self {
+        let host = fx.host(with_test_masses);
+        // Comme le produit au démarrage : sans les clés de `i18n`, tout chargement de partie est refusé.
+        host.set_scenario_config(scenario_config());
+        run_ahead_then_pause(&host);
+        let catalog = Catalog::new(Lang::En).expect("catalogue");
+        Self {
+            fx,
+            host,
+            ui: Ui::new(catalog),
+            ctx: egui::Context::default(),
+            creator: CreatorHost::new(std::sync::Arc::clone(&fx.registries)),
+            events: fx.events_cache(),
+            selected: None,
+            notices: Vec::new(),
+            render_cost: Vec::new(),
+        }
+    }
+
+    fn scene(&self) -> Scene<'a> {
+        let t = self.host.present_tdb_s().0;
+        let mut scene = Scene::new(self.fx, self.host.objects(), self.host.regions(), t);
+        scene.events = EventsCache::default();
+        scene.events.log = self.events.log.clone();
+        scene.events.statuses = self.events.statuses.clone();
+        scene.events.limits = self.events.limits;
+        scene.events.presets = self.events.presets.clone();
+        scene.selected_state = self
+            .selected
+            .and_then(|id| self.host.state_of(id, t))
+            .map(|(state, _)| state);
+        scene.paused = self.host.clock().is_paused();
+        scene
+    }
+
+    fn route(&mut self, commands: Vec<UiCommand>) {
+        let time = TimeContext {
+            present_tdb_s: self.host.present_tdb_s().0,
+            earliest_tdb_s: self.host.earliest_tdb_s(),
+        };
+        for command in commands {
+            let done = dispatch(&DispatchState::default(), command, Path::new("user"), &time);
+            assert!(done.notices.is_empty(), "{:?}", done.notices);
+            for order in done.host {
+                self.host.send(order).expect("ordre");
+            }
+        }
+    }
+
+    /// Une image, comme `ProductSource::run_ui`.
+    fn frame(&mut self) {
+        let incoming = self.host.notices();
+        self.events =
+            std::mem::take(&mut self.events).refreshed(&self.host, &self.fx.data, &incoming);
+        self.notices.extend(incoming);
+        let scene = self.scene();
+        let view = scene.view(self.selected);
+        let input = FrameInput {
+            view: self.host.view(),
+            t_tdb_s: view.t_tdb_s,
+            selected: self.selected.map(Selection::Object),
+            log: &self.events.log,
+            statuses: &self.events.statuses,
+        };
+        let begun = Instant::now();
+        self.creator.before_ui(&mut self.ui, &input, None);
+        let mut cost = begun.elapsed();
+        let mut commands = Vec::new();
+        let mut output = self.ctx.run_ui(egui::RawInput::default(), |ui| {
+            commands = self.ui.frame(ui.ctx(), &view);
+        });
+        output.textures_delta.clear();
+        let begun = Instant::now();
+        self.creator.after_ui(&self.ui, &input);
+        cost += begun.elapsed();
+        self.render_cost.push(cost);
+        self.route(commands);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+
+    fn open(&mut self, request: FormRequest) {
+        request_open(&self.ctx, request);
+        self.frame();
+        self.frame();
+    }
+
+    fn form(&mut self) -> &mut CreatorState {
+        match self.ui.event_form_mut().form_mut() {
+            Some(Form::Creator(state)) => state,
+            other => panic!("formulaire du créateur attendu : {other:?}"),
+        }
+    }
+
+    fn is_open(&mut self) -> bool {
+        self.ui.event_form_mut().form().is_some()
+    }
+
+    /// Des images jusqu'à la réponse à la saisie courante.
+    fn settle(&mut self) {
+        let begun = Instant::now();
+        loop {
+            self.frame();
+            if self.form().draft().is_some() && self.form().current_assessment().is_some() {
+                // Une image de plus : l'aperçu et le panneau lisent la même réponse.
+                self.frame();
+                if self.form().current_assessment().is_some() {
+                    return;
+                }
+            }
+            assert!(begun.elapsed() < TIMEOUT, "pas de réponse à la saisie");
+        }
+    }
+
+    /// Valide comme le bouton, et attend que l'événement soit appliqué.
+    fn submit(&mut self) {
+        let events = self.host.events().log.len();
+        let scene = self.scene();
+        let view = scene.view(self.selected);
+        let commands = self
+            .ui
+            .event_form_mut()
+            .submit(&view)
+            .unwrap_or_else(|e| panic!("refus : {e:?}"));
+        drop(scene);
+        self.route(commands);
+        until("événement au journal", || {
+            self.host.events().log.len() > events
+        });
+        until("événement appliqué", || {
+            let view = self.host.events();
+            view.log.iter().last().is_some_and(|e| {
+                assert!(
+                    !view.skipped.contains_key(&e.id),
+                    "{:?}",
+                    view.skipped.get(&e.id)
+                );
+                let key = pandora_events::EventKey {
+                    epoch_tdb_s: e.epoch_tdb_s,
+                    seq: e.seq,
+                };
+                view.applied.is_some_and(|applied| key <= applied)
+            })
+        });
+        self.frame();
+    }
+
+    fn id_of(&self, name: &str) -> ObjectId {
+        until("corps créé", || {
+            self.host.objects().iter().any(|o| o.name == name)
+        });
+        self.host
+            .objects()
+            .iter()
+            .find(|o| o.name == name)
+            .map(|o| o.id)
+            .expect("corps")
+    }
+
+    fn state_of(&self, id: ObjectId) -> StateVector {
+        let t = self.host.present_tdb_s().0;
+        let mut exact = None;
+        until("état exact", || {
+            exact = self.host.state_of(id, t).filter(|(_, exact)| *exact);
+            exact.is_some()
+        });
+        exact.expect("état").0.local
+    }
+
+    /// Crée l'astre du formulaire ouvert, rempli par `fill`, nommé `name`.
+    fn create(
+        &mut self,
+        kind: CreatorKind,
+        name: &str,
+        fill: impl FnOnce(&mut CreatorState),
+    ) -> ObjectId {
+        self.open(FormRequest::Create(kind));
+        let state = self.form();
+        state.name = name.to_owned();
+        fill(state);
+        self.settle();
+        self.submit();
+        self.id_of(name)
+    }
+}
+
+fn bits(v: [f64; 3]) -> [u64; 3] {
+    v.map(f64::to_bits)
+}
+
+fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+fn unlock(state: &mut CreatorState, linked: Linked, text: &str) {
+    let input = state.linked.get_mut(&linked).expect("valeur liée");
+    input.unlocked = true;
+    text.clone_into(&mut input.text);
+}
+
+#[test]
+fn ca189_the_posed_state_equals_the_preview_bit_for_bit() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    // Orbite autour du Soleil, inclinée et excentrique.
+    product.open(FormRequest::Create(CreatorKind::Planet));
+    let state = product.form();
+    state.name = "Beta".to_owned();
+    state.centre = Some(SUN);
+    state.orbit.semi_major = "1,7".to_owned();
+    state.orbit.eccentricity = "0,3".to_owned();
+    state.orbit.inclination = "25".to_owned();
+    state.orbit.anomaly = "110".to_owned();
+    product.settle();
+    let first = product.creator.preview().expect("aperçu").clone();
+    assert_eq!(first.centre, PreviewCentre::Body(SUN));
+    assert!(first.points_from_centre_m.len() > 256, "ligne lisse");
+    assert_eq!(
+        first.points_from_centre_m.first(),
+        first.points_from_centre_m.last(),
+        "ligne fermée"
+    );
+    // Chaque saisie valide met l'aperçu à jour.
+    product.form().orbit.semi_major = "1,9".to_owned();
+    product.settle();
+    let preview = product.creator.preview().expect("aperçu").clone();
+    assert!(preview.revision > first.revision);
+    assert_ne!(preview.body_from_centre_m, first.body_from_centre_m);
+    let sun = product.state_of(SUN);
+    product.submit();
+    let beta = product.id_of("Beta");
+    let posed = product.state_of(beta);
+    assert_eq!(
+        bits(add(sun.position_m, preview.body_from_centre_m)),
+        bits(posed.position_m),
+        "état posé = état de l'aperçu"
+    );
+    assert!(product.creator.preview().is_none(), "formulaire fermé");
+    let radius = product.host.objects().get(beta).expect("objet").properties
+        [&PropertyKey::new("radius")]
+        .value_si;
+    assert_eq!(preview.body_radius_m.to_bits(), radius.to_bits());
+
+    // Position et vitesse : sans ligne, l'origine pour centre, la position au bit près.
+    product.open(FormRequest::Create(CreatorKind::Planet));
+    let state = product.form();
+    state.name = "Gamma".to_owned();
+    state.placement = PlacementChoice::State;
+    state.reference = Some(SUN);
+    state.position = ["2,5".into(), "0,4".into(), "0,1".into()];
+    state.velocity = ["0".into(), "19".into(), "0".into()];
+    product.settle();
+    let preview = product.creator.preview().expect("aperçu").clone();
+    assert_eq!(preview.centre, PreviewCentre::Fixed([0.0; 3]));
+    assert!(preview.points_from_centre_m.is_empty());
+    product.submit();
+    let gamma = product.id_of("Gamma");
+    assert_eq!(
+        bits(preview.body_from_centre_m),
+        bits(product.state_of(gamma).position_m)
+    );
+}
+
+#[test]
+fn ca189_opening_editing_and_cancelling_leaves_the_world_intact() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    let hash = product.host.state_hash();
+    let count = product.host.objects().iter().count();
+    product.open(FormRequest::Create(CreatorKind::Star));
+    product.settle();
+    product.form().mass = "3".to_owned();
+    product.settle();
+    assert!(product.creator.preview().is_some());
+    let commands = product.ui.event_form_mut().close();
+    assert!(
+        commands.iter().all(|c| matches!(c, UiCommand::Pause(_))),
+        "{commands:?}"
+    );
+    product.frame();
+    assert!(product.creator.preview().is_none());
+    assert_eq!(product.host.events().log.len(), 0);
+    assert_eq!(product.host.objects().iter().count(), count);
+    assert_eq!(product.host.state_hash(), hash);
+}
+
+#[test]
+fn ca174_a_refused_input_changes_nothing() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    let hash = product.host.state_hash();
+    type Fill = fn(&mut CreatorState);
+    let cases: [(CreatorKind, &str, Fill); 14] = [
+        (CreatorKind::Planet, "Mass: x", |s| s.mass = "x".into()),
+        (CreatorKind::Planet, "Mass: 0", |s| s.mass = "0".into()),
+        (CreatorKind::Star, "Mass: -1", |s| s.mass = "-1".into()),
+        (CreatorKind::Planet, "Radius: -2", |s| {
+            unlock(s, Linked::Radius, "-2")
+        }),
+        (CreatorKind::Star, "Temperature: 0", |s| {
+            unlock(s, Linked::Temperature, "0");
+        }),
+        (CreatorKind::Planet, "Bond albedo: 2", |s| {
+            unlock(s, Linked::Albedo, "2")
+        }),
+        (CreatorKind::Planet, "Ice: -5", |s| s.ice = "-5".into()),
+        (CreatorKind::Planet, "Gas: 60", |s| {
+            s.ice = "60".into();
+            s.gas = "60".into();
+        }),
+        (CreatorKind::Planet, "Eccentricity: 1", |s| {
+            s.orbit.eccentricity = "1".into();
+        }),
+        (CreatorKind::Planet, "Rotation period: 0.0001", |s| {
+            unlock(s, Linked::Rotation, "0.0001");
+        }),
+        (CreatorKind::Planet, "Axial tilt: 181", |s| {
+            unlock(s, Linked::Obliquity, "181");
+        }),
+        (CreatorKind::Planet, "Semi-major axis: 7000", |s| {
+            s.orbit.semi_major = "7000".into();
+        }),
+        (CreatorKind::Planet, "Semi-major axis: -1", |s| {
+            s.orbit.semi_major = "-1".into();
+        }),
+        (CreatorKind::Planet, "Orbit inclination: 200", |s| {
+            s.orbit.inclination = "200".into();
+        }),
+    ];
+    for (kind, expected, fill) in cases {
+        product.open(FormRequest::Create(kind));
+        fill(product.form());
+        let catalog = Catalog::new(Lang::En).expect("catalogue");
+        let begun = Instant::now();
+        let message = loop {
+            product.frame();
+            let scene = product.scene();
+            let view = scene.view(None);
+            let shown = pandora_ui::panels::event_form::creator::model::model(
+                product_form(&mut product.ui),
+                &view,
+                &catalog,
+            )
+            .refusal;
+            if let Some(message) = shown {
+                break message;
+            }
+            assert!(begun.elapsed() < TIMEOUT, "{expected} : pas de refus");
+        };
+        let (field, value) = expected.split_once(": ").expect("cas");
+        assert!(
+            message.starts_with(&format!("{field}: {value} rejected. Expected: ")),
+            "{expected} : {message}"
+        );
+        let scene = product.scene();
+        let view = scene.view(None);
+        assert!(
+            product.ui.event_form_mut().submit(&view).is_err(),
+            "{expected}"
+        );
+        drop(scene);
+        assert!(product.is_open());
+        let _ = product.ui.event_form_mut().close();
+    }
+    assert_eq!(product.host.events().log.len(), 0);
+    assert_eq!(product.host.state_hash(), hash);
+}
+
+fn product_form(ui: &mut Ui) -> &CreatorState {
+    match ui.event_form_mut().form() {
+        Some(Form::Creator(state)) => state,
+        other => panic!("formulaire du créateur attendu : {other:?}"),
+    }
+}
+
+/// Le panneau de `id` tel que le produit le montre.
+fn panel(product: &mut Product<'_>, id: ObjectId, lang: Lang) -> Vec<String> {
+    product.selected = Some(id);
+    let begun = Instant::now();
+    loop {
+        product.frame();
+        let body = product.ui.event_form_mut().feed().body.clone();
+        let ready = body.as_ref().is_some_and(|b| {
+            b.object == id
+                && (b.equilibrium_temperature_k.is_some()
+                    || !product.host.objects().get(id).is_some_and(|o| {
+                        o.properties.contains_key(&PropertyKey::new("bond_albedo"))
+                    }))
+        });
+        if ready {
+            let scene = product.scene();
+            let view: UiView<'_> = scene.view(Some(id));
+            let catalog = Catalog::new(lang).expect("catalogue").with_lang(lang);
+            let model = inspector::rows_with(&view, &catalog, body.as_ref()).expect("panneau");
+            let mut out = model.notes;
+            for r in model.rows {
+                out.extend([r.label, r.value, r.badge, r.detail]);
+                out.extend(r.marks);
+            }
+            return out;
+        }
+        assert!(begun.elapsed() < TIMEOUT, "panneau sans données");
+    }
+}
+
+fn has(texts: &[String], wanted: &str) -> bool {
+    texts.iter().any(|t| t == wanted)
+}
+
+const TX01: &str = "off-model — Value set by you, off-model";
+const TX20: &str = "set by you";
+
+#[test]
+fn ca187_188_creator_bodies_open_every_field_and_keep_their_marks_after_reload() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    let star = product.create(CreatorKind::Star, "Alpha", |s| {
+        unlock(s, Linked::Temperature, "7000");
+    });
+    let planet = product.create(CreatorKind::Planet, "Beta", |s| {
+        unlock(s, Linked::Radius, "2");
+        unlock(s, Linked::Albedo, "0,4");
+        s.orbit.semi_major = "3".into();
+        s.ice = "50".into();
+    });
+
+    // CA-187 : un corps réel n'a que les quatre paramètres d'EF-16 ; un astre créé, tout.
+    let _ = panel(&mut product, EARTH, Lang::En);
+    product.open(FormRequest::Modify(EARTH));
+    assert!(matches!(
+        product.ui.event_form_mut().form(),
+        Some(Form::Modify(_))
+    ));
+    let _ = product.ui.event_form_mut().close();
+
+    let shown = panel(&mut product, planet, Lang::En);
+    assert!(has(&shown, TX01) && has(&shown, TX20), "{shown:?}");
+    assert!(has(&shown, "off-model"), "badge");
+    let star_panel = panel(&mut product, star, Lang::En);
+    assert!(
+        has(&star_panel, TX01) && !has(&star_panel, TX20),
+        "{star_panel:?}"
+    );
+    assert!(has(
+        &star_panel,
+        "Computed from an off-model value: temperature"
+    ));
+    // La température d'équilibre de la planète lit cette étoile hors modèle (TX-03).
+    let shown = panel(&mut product, planet, Lang::En);
+    assert!(
+        has(
+            &shown,
+            "Computed from an off-model value: temperature of Alpha"
+        ),
+        "{shown:?}"
+    );
+
+    // Enregistrement puis rechargement : mêmes marques.
+    let path =
+        std::env::temp_dir().join(format!("pandora-e21-3-{}.pandora-save", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    product
+        .host
+        .send(HostCommand::SaveGame {
+            path: path.clone(),
+            view: None,
+        })
+        .expect("enregistrer");
+    until("partie enregistrée", || {
+        product.frame();
+        product
+            .notices
+            .iter()
+            .any(|n| matches!(n, HostNotice::GameSaved(_)))
+    });
+    let before = panel(&mut product, planet, Lang::En);
+    product.selected = None;
+    product
+        .host
+        .send(HostCommand::LoadGame(path.clone()))
+        .expect("charger");
+    until("partie chargée", || {
+        product.frame();
+        product
+            .notices
+            .iter()
+            .any(|n| matches!(n, HostNotice::GameLoaded(_)))
+    });
+    let _ = std::fs::remove_file(&path);
+    // Une partie chargée en pause n'a pas d'avance de calcul : sans reprise, la modification suivante resterait au
+    // journal sans être appliquée.
+    run_ahead_then_pause(&product.host);
+    let after = panel(&mut product, planet, Lang::En);
+    for mark in [TX01, TX20] {
+        assert_eq!(
+            before.iter().filter(|t| *t == mark).count(),
+            after.iter().filter(|t| *t == mark).count(),
+            "{mark}"
+        );
+    }
+
+    // Modification : tous les champs, prérempli ; reverrouiller retire la marque.
+    product.open(FormRequest::Modify(planet));
+    let state = product.form();
+    assert_eq!(state.modify, Some(planet));
+    assert_eq!(state.linked.len(), 4);
+    assert!(state.linked[&Linked::Radius].unlocked && state.linked[&Linked::Albedo].unlocked);
+    assert!(!state.linked[&Linked::Obliquity].unlocked);
+    assert_eq!((state.ice.as_str(), state.mass.as_str()), ("50", "1"));
+    for linked in [Linked::Radius, Linked::Albedo] {
+        state.linked.get_mut(&linked).expect("liée").unlocked = false;
+    }
+    unlock(state, Linked::Obliquity, "30");
+    product.settle();
+    product.submit();
+    let shown = panel(&mut product, planet, Lang::En);
+    assert!(!has(&shown, TX01), "{shown:?}");
+    assert_eq!(
+        shown.iter().filter(|t| *t == TX20).count(),
+        1,
+        "inclinaison seule"
+    );
+
+    // L'orbite par ses éléments : préremplie avec l'orbite actuelle autour du centre déclaré.
+    product.open(FormRequest::Modify(planet));
+    let scene = product.scene();
+    let view = scene.view(Some(planet));
+    match product.ui.event_form_mut().form_mut() {
+        Some(Form::Creator(state)) => state.set_placement(&view, PlacementChoice::Orbit),
+        other => panic!("{other:?}"),
+    }
+    drop(scene);
+    let begun = Instant::now();
+    while product.form().orbit.semi_major == "1" {
+        product.frame();
+        assert!(begun.elapsed() < TIMEOUT, "orbite actuelle jamais reçue");
+    }
+    let a: f64 = product.form().orbit.semi_major.parse().expect("nombre");
+    assert!((a - 3.0).abs() < 0.01, "a = {a} au");
+
+    // Étoile : masse envoyée en `gm` seul.
+    let _ = product.ui.event_form_mut().close();
+    let _ = panel(&mut product, star, Lang::En);
+    product.open(FormRequest::Modify(star));
+    product.form().mass = "1,5".into();
+    product.settle();
+    let payload = product.form().draft().expect("saisie").payload.clone();
+    let keys: Vec<_> = payload["properties"]
+        .as_array()
+        .expect("grandeurs")
+        .iter()
+        .map(|p| p["key"].as_str().unwrap_or_default().to_owned())
+        .collect();
+    assert_eq!(keys, ["gm"]);
+    product.submit();
+    let gm = product.host.objects().get(star).expect("étoile").properties[&PropertyKey::new("gm")]
+        .value_si;
+    assert_eq!(gm.to_bits(), (1.5 * 1.327_124_4e20_f64).to_bits());
+}
+
+#[test]
+fn ca190_warnings_come_from_the_real_world() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    let catalog = Catalog::new(Lang::En).expect("catalogue");
+    let texts = |product: &mut Product<'_>| {
+        product.settle();
+        let scene = product.scene();
+        let view = scene.view(None);
+        let m = pandora_ui::panels::event_form::creator::model::model(
+            product_form(&mut product.ui),
+            &view,
+            &catalog,
+        );
+        (m.warnings, m.computed)
+    };
+    // Une étoile à 2 au : la Terre est citée (CA-178 (a)), et la validation reste possible.
+    product.open(FormRequest::Create(CreatorKind::Star));
+    product.form().orbit.semi_major = "2".into();
+    let (warnings, computed) = texts(&mut product);
+    assert!(
+        warnings
+            .iter()
+            .any(|w| w.starts_with("Orbit probably unstable: ") && w.contains("Earth")),
+        "{warnings:?}"
+    );
+    assert!(
+        computed.iter().any(|c| c.value.contains(" W (")),
+        "{computed:?}"
+    );
+    let _ = product.ui.event_form_mut().close();
+    // Une lune de la Terre : ralentissement annoncé, distances en km.
+    product.open(FormRequest::Create(CreatorKind::Planet));
+    let state = product.form();
+    state.mass = "0,0001".into();
+    state.centre = Some(EARTH);
+    product.frame();
+    assert_eq!(product.form().distance_unit().0, "km");
+    assert_eq!(product.form().orbit.semi_major, "400000");
+    let (warnings, computed) = texts(&mut product);
+    assert!(
+        warnings
+            .iter()
+            .any(|w| w.starts_with("Slower simulation: about ")),
+        "{warnings:?}"
+    );
+    let t = computed
+        .iter()
+        .find(|c| c.value.starts_with("Equilibrium temperature"))
+        .expect("température d'équilibre");
+    assert_eq!(t.badge, "Derived");
+    assert!(!t.value.contains('—'), "{}", t.value);
+    let _ = product.ui.event_form_mut().close();
+    // Un astre massif contre Jupiter : son système de lunes sera dissous.
+    let jupiter = product
+        .host
+        .objects()
+        .iter()
+        .find(|o| o.name == "Jupiter")
+        .expect("Jupiter")
+        .id;
+    product.open(FormRequest::Create(CreatorKind::Planet));
+    let state = product.form();
+    state.mass = "300".into();
+    state.placement = PlacementChoice::State;
+    state.reference = Some(jupiter);
+    product.frame();
+    let state = product.form();
+    state.position = ["15000000".into(), "0".into(), "0".into()];
+    state.velocity = ["0".into(), "0".into(), "0".into()];
+    let (warnings, _) = texts(&mut product);
+    assert!(
+        warnings
+            .iter()
+            .any(|w| w.starts_with("The moon system of Jupiter")),
+        "{warnings:?}"
+    );
+}
+
+#[test]
+fn ca191_follow_earth_with_a_star_at_10_au() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    let star = product.create(CreatorKind::Star, "Alpha", |s| {
+        s.orbit.semi_major = "10".into();
+    });
+    let event = product
+        .host
+        .events()
+        .log
+        .iter()
+        .last()
+        .cloned()
+        .expect("événement");
+    // 1 an/s, caméra qui suit la Terre.
+    let host = &product.host;
+    let mut frame = fx.frame_of(&fx.world(false), support::T0_TDB_S);
+    host.send(HostCommand::SetWarp(YEAR_S)).expect("vitesse");
+    host.send(HostCommand::Pause(false)).expect("reprise");
+    let mut rig = CameraRig::new(initial_view(&fx));
+    // Deux demandes à la suite se remplaceraient : le vol d'abord, le suivi une fois arrivé.
+    rig = rig.fly_to(EARTH);
+    let mut distances = Vec::new();
+    let mut following_since: Option<Instant> = None;
+    let mut last = Instant::now();
+    let begun = Instant::now();
+    // Au moins 12 s de suivi, et plus si la machine chargée n'a pas encore donné assez d'images.
+    while following_since.is_none_or(|since| since.elapsed() < Duration::from_secs(12))
+        || distances.len() <= 60
+    {
+        assert!(begun.elapsed() < TIMEOUT, "suivi de la Terre non atteint");
+        let (t, clamped) = host.present_tdb_s();
+        host.request_frame(t, clamped);
+        std::thread::sleep(Duration::from_millis(16));
+        if !host.latest_into(t, &mut frame) {
+            continue;
+        }
+        let (targets, _) = nav_targets(&frame, 1.0);
+        let dt = last.elapsed().as_secs_f64();
+        last = Instant::now();
+        let (next, out) = rig.update(&neutral_input(), &targets, &[], dt);
+        rig = next;
+        if out.arrived == Some(EARTH) {
+            rig = rig.with_mode(CameraModeRequest::Follow);
+            following_since = Some(Instant::now());
+            continue;
+        }
+        if following_since.is_some() {
+            assert_eq!(rig.mode(), CameraMode::Follow { target: EARTH });
+            let earth = targets.iter().find(|o| o.id == EARTH).expect("Terre");
+            distances.push(UniversePos::delta_m(earth.position, rig.view().position).length());
+        }
+    }
+    assert!(distances.len() > 60, "{} images suivies", distances.len());
+    let first = distances[0];
+    let worst = distances
+        .iter()
+        .map(|d| (d / first - 1.0).abs())
+        .fold(0.0, f64::max);
+    eprintln!(
+        "CA-191 : {} images, distance caméra-Terre {first:.0} m, écart maximal {:.4} %",
+        distances.len(),
+        100.0 * worst
+    );
+    assert!(worst <= 0.01, "écart {worst}");
+
+    host.send(HostCommand::Pause(true)).expect("pause");
+    until("pause", || host.clock().is_paused());
+    let t = host.present_tdb_s().0;
+    until("monde à la date présentée ou après", || {
+        host.time_tdb_s() >= t
+    });
+    // Distance au Soleil du panneau, égale à celle calculée depuis l'état.
+    let (earth, sun) = (product.state_of(EARTH), product.state_of(SUN));
+    let d = (0..3)
+        .map(|i| earth.position_m[i] - sun.position_m[i])
+        .map(|d| d * d)
+        .sum::<f64>()
+        .sqrt();
+    let shown = panel(&mut product, EARTH, Lang::En);
+    let au = pandora_ui::format::format_value(d, pandora_ui::format::DisplayUnit::Au, Lang::En);
+    assert!(has(&shown, &au), "{au} absent de {shown:?}");
+    assert!((d / AU_M - 1.0).abs() < 0.05, "{d}");
+    assert!(product.host.objects().get(star).is_some());
+
+    // Même événement, sans caméra : même état au même instant.
+    let hash = product.host.state_hash();
+    let t = product.host.time_tdb_s();
+    let mut world = fx.world(false);
+    let mut payload = event.payload.clone();
+    payload.as_object_mut().expect("objet").remove("object");
+    world
+        .submit(event.kind.clone(), event.epoch_tdb_s, payload)
+        .expect("saisie");
+    world.advance_to(t).expect("avance");
+    assert_eq!(world.state_hash(), hash, "aucun recentrage");
+}
+
+fn neutral_input() -> NavInput {
+    NavInput {
+        drag_px: [0.0; 2],
+        pan_px: [0.0; 2],
+        scroll: 0.0,
+        keys: KeyState::default(),
+        click_px: None,
+        viewport_px: [1920, 1080],
+        cancel: false,
+    }
+}
+
+fn initial_view(fx: &Fixture) -> pandora_coords::CameraView {
+    let frame = fx.frame_of(&fx.world(false), support::T0_TDB_S);
+    pandora_app::product_camera::initial_rig(&frame, 1.0)
+        .expect("vue de départ")
+        .view()
+}
+
+/// Coût mesuré, à lancer en `--release` : évaluation (fil à part) et part du fil de rendu, avec l'échantillon de
+/// masses-tests.
+#[test]
+fn creator_cost_measure() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, true);
+    product.open(FormRequest::Create(CreatorKind::Planet));
+    product.settle();
+    let mut latencies = Vec::new();
+    product.render_cost.clear();
+    for k in 0..20 {
+        product.form().orbit.semi_major = format!("{}", 2.0 + f64::from(k) / 100.0);
+        let begun = Instant::now();
+        product.settle();
+        latencies.push(begun.elapsed());
+    }
+    let view = product.host.view().expect("vue");
+    let draft = product.form().draft().expect("saisie").clone();
+    let t = product.host.present_tdb_s().0;
+    let mut durations: Vec<_> = (0..50)
+        .map(|_| {
+            let begun = Instant::now();
+            let out = pandora_app::creator_eval::with_context(&view, &fx.registries, t, |ctx| {
+                pandora_app::creator_eval::evaluate_draft(&draft, ctx)
+            });
+            assert!(out.0.result.is_ok());
+            begun.elapsed()
+        })
+        .collect();
+    durations.sort();
+    latencies.sort();
+    let mut render = product.render_cost.clone();
+    render.sort();
+    eprintln!(
+        "créateur ({} objets) : évaluation médiane {:?}, max {:?} ; fil de rendu médiane {:?}, 99e {:?}, max {:?} ; \
+         saisie vers réponse (images de ~1 ms) médiane {:?}",
+        product.host.objects().iter().count(),
+        durations[durations.len() / 2],
+        durations[durations.len() - 1],
+        render[render.len() / 2],
+        render[render.len() * 99 / 100],
+        render[render.len() - 1],
+        latencies[latencies.len() / 2],
+    );
+}
+
+#[test]
+fn the_units_of_the_form_equal_the_core_constants() {
+    use pandora_sim::constants as core;
+    use pandora_ui::creator::units;
+    let pairs = [
+        (units::EARTH_MASS_KG, core::EARTH_MASS_KG),
+        (units::EARTH_RADIUS_M, core::EARTH_RADIUS_M),
+        (units::GM_SUN_M3_PER_S2, core::GM_SUN_NOMINAL_M3_PER_S2),
+        (units::AU_M, core::AU_M),
+        (units::DAY_S, core::DAY_S),
+        (units::YEAR_S, core::JULIAN_YEAR_S),
+    ];
+    for (ui, expected) in pairs {
+        assert_eq!(ui.to_bits(), expected.to_bits(), "{ui} contre {expected}");
+    }
+}

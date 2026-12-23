@@ -14,7 +14,7 @@ use crate::ui::UiView;
 
 use super::refusal::{Field, field_label};
 use super::when::{WhenMode, WhenState};
-use super::{Form, draw_body, fidelity, remove};
+use super::{Form, creator, draw_body, fidelity, remove};
 
 /// Position de la fenêtre, points : à droite du panneau « Événements » (sa largeur, ses marges et un espace) et à la
 /// hauteur de son bord haut, pour qu'elle ne passe jamais dessous (constat de la revue à l'écran d'U3g).
@@ -324,6 +324,7 @@ pub fn window(
         Form::Spawn(_) => catalog.tr(ui::FORM_TITLE_SPAWN, &[]),
         Form::Remove(s) => remove::model(s, view, catalog).title,
         Form::Fidelity(_) => catalog.tr(ui::FORM_TITLE_FIDELITY, &[]),
+        Form::Creator(s) => creator::model::title(s, view, catalog),
     };
     // Un refus déjà affiché sous son champ n'est pas répété au-dessus des boutons.
     let refusal =
@@ -352,6 +353,9 @@ pub fn window(
                         Form::Spawn(s) => draw_body::spawn(ui, &mut pane, s, view, catalog),
                         Form::Remove(s) => draw_remove(ui, &mut pane, s, view, catalog),
                         Form::Fidelity(s) => draw_fidelity(ui, &mut pane, s, view, catalog),
+                        Form::Creator(s) => {
+                            creator::draw::body(ui, &mut pane, s, view, catalog);
+                        }
                     }
                 });
             // Les boutons restent hors de la zone défilante : toujours entiers et atteignables (constat d'U3g).
@@ -380,7 +384,8 @@ fn live_errors(form: &Form, view: &UiView<'_>, catalog: &Catalog) -> Vec<String>
                 .flatten()
                 .collect()
         }
-        Form::Remove(_) | Form::Fidelity(_) => Vec::new(),
+        // Le refus du créateur s'affiche au-dessus des boutons : il est calculé par l'hôte.
+        Form::Remove(_) | Form::Fidelity(_) | Form::Creator(_) => Vec::new(),
     }
 }
 
@@ -390,6 +395,8 @@ fn labels(form: &Form, view: &UiView<'_>, catalog: &Catalog) -> (String, String)
         Form::Modify(_) | Form::Fidelity(_) => catalog.tr(ui::FORM_APPLY, &[]),
         Form::Spawn(_) => catalog.tr(ui::FORM_CREATE, &[]),
         Form::Remove(s) => remove::model(s, view, catalog).remove_label,
+        Form::Creator(s) if s.modify.is_some() => catalog.tr(ui::FORM_APPLY, &[]),
+        Form::Creator(_) => catalog.tr(ui::FORM_CREATE, &[]),
     };
     (primary, cancel)
 }

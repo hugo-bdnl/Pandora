@@ -8,6 +8,9 @@ use std::process::ExitCode;
 
 pub mod bridge;
 pub mod cli;
+pub mod creator_eval;
+pub mod creator_host;
+pub mod creator_preview;
 pub mod dispatch;
 pub mod driver;
 pub mod e21_scene;

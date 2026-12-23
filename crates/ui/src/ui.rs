@@ -12,6 +12,7 @@ use pandora_model::{
 use pandora_navigation::CameraModeRequest;
 
 use crate::command::{ScaleMode, UiCommand};
+use crate::creator::{Draft, HostFeed};
 use crate::demo::{DemoDirector, DemoInput};
 use crate::event_index::EventIndex;
 use crate::events_view::{DateInput, EventLimits, EventStatusesView, SpawnPreset};
@@ -202,6 +203,8 @@ pub struct Ui {
     demo: Option<DemoDirector>,
     /// Libellés des marqueurs : couples groupés (hystérésis) et liste ouverte.
     marker_labels: crate::marker_labels::LabelState,
+    /// TX-21 : vitesse réelle affichée.
+    actual_speed: time::ActualSpeed,
 }
 
 /// Dessine `add` dans un cadre flottant ancré au bord de la fenêtre.
@@ -239,7 +242,32 @@ impl Ui {
             events: EventIndex::default(),
             demo: None,
             marker_labels: crate::marker_labels::LabelState::default(),
+            actual_speed: time::ActualSpeed::default(),
         }
+    }
+
+    /// Ce que l'hôte fournit avant l'image, en plus de la vue : réponse à la saisie du créateur, corps sélectionné,
+    /// vitesse réelle.
+    pub fn set_feed(&mut self, feed: HostFeed) {
+        self.form.set_feed(feed);
+    }
+
+    /// État des formulaires d'événement : lecture et saisie par les tests et les démonstrations.
+    pub fn event_form_mut(&mut self) -> &mut FormState {
+        &mut self.form
+    }
+
+    /// Le formulaire du créateur est-il ouvert (même avec un champ illisible) ?
+    pub fn creator_open(&self) -> bool {
+        matches!(
+            self.form.form(),
+            Some(crate::panels::event_form::Form::Creator(_))
+        )
+    }
+
+    /// Saisie du créateur à évaluer (après `frame`).
+    pub fn creator_draft(&self) -> Option<&Draft> {
+        self.form.creator_draft()
     }
 
     /// Retire les surveillances d'impact : `app` l'appelle quand l'hôte remplace le monde (`GameLoaded`, `Imported`).
@@ -486,7 +514,8 @@ impl Ui {
     }
 
     fn inspector_panel(&self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
-        let Some(model) = inspector::rows(view, &self.catalog) else {
+        let body = self.form.feed().body.as_ref();
+        let Some(model) = inspector::rows_with(view, &self.catalog, body) else {
             return Vec::new();
         };
         let height =
@@ -504,7 +533,15 @@ impl Ui {
     }
 
     fn time_panel(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
-        let model = time::model(view, &self.catalog);
+        let actual = self.form.feed().actual_warp_s_per_s;
+        self.actual_speed =
+            self.actual_speed
+                .advanced(actual, view.warp_s_per_s, ctx.input(|i| i.time));
+        let mut model = time::model(view, &self.catalog);
+        model.actual_speed = self
+            .actual_speed
+            .shown_s_per_s
+            .map(|s| crate::creator::texts::actual_speed(s, &self.catalog));
         framed(
             ctx,
             "ui-time",

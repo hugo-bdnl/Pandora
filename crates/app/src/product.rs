@@ -29,6 +29,7 @@ use winit::event::WindowEvent;
 use winit::window::Window;
 
 use crate::bridge::{ShapeTable, bridge, label_anchors, radius_scale};
+use crate::creator_host::{CreatorHost, FrameInput};
 use crate::dispatch::{CameraAction, DispatchState, TimeContext, dispatch};
 use crate::driver::DriverContext;
 use crate::e21_scene::{self, E21Variant};
@@ -207,6 +208,8 @@ pub struct ProductSource {
     e21_scene: Option<E21Loaded>,
     /// Journal, statuts, limites et préréglages empruntés par `UiView` (lot U3).
     events: EventsCache,
+    /// Évaluation et aperçu du créateur d'astres (E2.1).
+    creator: CreatorHost,
 }
 
 /// Ce que le banc d'entrée d'E2.1 a chargé ; `journal_events` est relu à la fin du run.
@@ -323,6 +326,7 @@ impl ProductSource {
         // A-35 : avant toute commande, sinon un fichier citant une clé de message est refusé et `build_id` vaut
         // `unknown`.
         host.set_scenario_config(scenario_config());
+        let creator = CreatorHost::new(Arc::clone(&registries));
         let initial = provisional_view()?;
         let egui_ctx = egui::Context::default();
         let egui_state = egui_winit::State::new(
@@ -377,6 +381,7 @@ impl ProductSource {
             load_scene: load_scene_counts,
             e21_scene: e21_loaded,
             events: EventsCache::default(),
+            creator,
         })
     }
 
@@ -590,7 +595,11 @@ impl ProductSource {
         marker_anchors: &[pandora_ui::MarkerAnchor],
         unmapped_anchors: &[pandora_ui::MarkerAnchor],
     ) -> Result<(UiPaint, Vec<pandora_ui::UiCommand>), String> {
-        let host = self.host()?;
+        // Emprunt du seul champ : la suite modifie les caches et le créateur.
+        let host = self
+            .host
+            .as_ref()
+            .ok_or_else(|| "hôte de simulation arrêté".to_owned())?;
         let objects = host.objects();
         let regions = host.regions();
         // Autorité de l'hôte pour le temps (§ 2.1) : facteur et pause relus dans son horloge.
@@ -607,6 +616,16 @@ impl ProductSource {
             Some((state, exact)) => (Some(state), exact),
             None => (None, true),
         };
+        let creator_input = FrameInput {
+            view: host.view(),
+            t_tdb_s: self.t_present_tdb_s,
+            selected: next_state.selected,
+            log: &self.events.log,
+            statuses: &self.events.statuses,
+        };
+        let actual_warp = (!clock.is_paused()).then(|| clock.actual_warp_s_per_s());
+        self.creator
+            .before_ui(&mut self.ui, &creator_input, actual_warp);
         let raw = self.egui_state.take_egui_input(window);
         let mut commands = Vec::new();
         let output = self.egui_ctx.run_ui(raw, |ui| {
@@ -649,6 +668,7 @@ impl ProductSource {
             };
             commands = self.ui.frame(ui.ctx(), &view);
         });
+        self.creator.after_ui(&self.ui, &creator_input);
         self.egui_state
             .handle_platform_output(window, output.platform_output);
         let pixels_per_point = output.pixels_per_point;
@@ -658,6 +678,11 @@ impl ProductSource {
             pixels_per_point,
         };
         Ok((paint, commands))
+    }
+
+    /// Aperçu d'orbite à tracer (contrat commun avec le rendu), `None` hors saisie admise.
+    pub fn orbit_preview(&self) -> Option<&crate::creator_preview::OrbitPreview> {
+        self.creator.preview()
     }
 
     /// Traite les commandes de l'UI : ordres à l'hôte, actions de caméra, changement de langue.

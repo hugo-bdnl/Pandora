@@ -6,6 +6,7 @@
 //! Le temps se met en pause pendant la saisie (D76) : `open` émet `Pause(true)` si le temps défilait, `submit` et
 //! `close` émettent `Pause(false)` si c'est ce formulaire qui avait mis la pause.
 
+pub mod creator;
 pub mod draw;
 mod draw_body;
 pub mod fidelity;
@@ -23,6 +24,7 @@ use pandora_i18n::Catalog;
 use pandora_model::{EventId, ObjectId, Selection};
 
 use crate::command::UiCommand;
+use crate::creator::{BodyInfo, CreatorKind, Draft, HostFeed};
 use crate::demo::fresh_notices;
 use crate::event_index::EventIndex;
 use crate::ui::{HostNoticeView, NoticeSeverity, UiView};
@@ -39,6 +41,7 @@ pub mod kinds {
     pub const SPAWN_BODY: &str = "spawn-body";
     pub const REMOVE_BODY: &str = "remove-body";
     pub const SET_FIDELITY: &str = "set-fidelity";
+    pub const CREATE_BODY: &str = "create-body";
 }
 
 /// Formulaire à ouvrir.
@@ -54,6 +57,8 @@ pub enum FormRequest {
     Remove(ObjectId),
     /// Fidélité de la région (décision Q2).
     Fidelity,
+    /// Créer une étoile ou une planète de la liste de D154 (spec 005 P1, P2).
+    Create(CreatorKind),
 }
 
 fn request_id() -> egui::Id {
@@ -73,6 +78,7 @@ pub enum Form {
     Spawn(spawn::SpawnState),
     Remove(remove::RemoveState),
     Fidelity(fidelity::FidelityState),
+    Creator(Box<creator::CreatorState>),
 }
 
 /// Q4 : un tir visé créé avec la case « Mettre en pause à l'impact » cochée. Lu par le lot U3f, qui met le temps en
@@ -193,16 +199,33 @@ pub struct FormState {
     refusal: Option<FormRefusal>,
     /// Notices de l'image précédente : sert à reconnaître un `Rejected` arrivé depuis (A-37).
     seen_notices: Vec<HostNoticeView>,
+    /// Ce que l'hôte sait du corps sélectionné et répond à la saisie du créateur.
+    feed: HostFeed,
+    /// Dernier numéro de saisie donné : unique pour la session.
+    revisions: u64,
 }
 
-fn build(request: FormRequest, view: &UiView<'_>, catalog: &Catalog) -> Option<Form> {
+fn build(
+    request: FormRequest,
+    view: &UiView<'_>,
+    catalog: &Catalog,
+    body: Option<&BodyInfo>,
+) -> Option<Form> {
     let selected = match view.selected {
         Some(Selection::Object(id)) => Some(id),
         _ => None,
     };
     let exists = |id: ObjectId| view.objects.get(id).is_some().then_some(id);
     Some(match request {
-        FormRequest::Modify(id) => Form::Modify(modify::ModifyState::new(view, id)?),
+        FormRequest::Modify(id) => match body.filter(|b| b.object == id && b.creator) {
+            Some(info) => Form::Creator(Box::new(creator::CreatorState::modify(
+                view, catalog, info,
+            )?)),
+            None => Form::Modify(modify::ModifyState::new(view, id)?),
+        },
+        FormRequest::Create(kind) => {
+            Form::Creator(Box::new(creator::CreatorState::create(view, catalog, kind)))
+        }
         FormRequest::Spawn => {
             Form::Spawn(spawn::SpawnState::new(view, selected).with_default_name(catalog))
         }
@@ -253,7 +276,7 @@ impl FormState {
         view: &UiView<'_>,
         catalog: &Catalog,
     ) -> Vec<UiCommand> {
-        let Some(form) = build(request, view, catalog) else {
+        let Some(form) = build(request, view, catalog, self.feed.body.as_ref()) else {
             return Vec::new();
         };
         let was_open = self.form.is_some();
@@ -267,6 +290,50 @@ impl FormState {
             ..PauseTracking::default()
         };
         vec![UiCommand::Pause(true)]
+    }
+
+    /// Ce que l'hôte fournit avant l'image : réponse à la saisie et corps sélectionné.
+    pub fn set_feed(&mut self, feed: HostFeed) {
+        self.feed = feed;
+    }
+
+    pub fn feed(&self) -> &HostFeed {
+        &self.feed
+    }
+
+    /// Saisie du créateur à évaluer par l'hôte.
+    pub fn creator_draft(&self) -> Option<&Draft> {
+        match &self.form {
+            Some(Form::Creator(state)) => state.draft(),
+            _ => None,
+        }
+    }
+
+    /// Range la réponse de l'hôte dans le formulaire du créateur et recalcule sa saisie.
+    pub fn refresh_creator(&mut self, view: &UiView<'_>) {
+        let Some(Form::Creator(state)) = &mut self.form else {
+            return;
+        };
+        if let Some(evaluation) = &self.feed.evaluation
+            && state
+                .draft()
+                .is_some_and(|d| d.revision == evaluation.revision)
+        {
+            state.assessment = Some(evaluation.clone());
+            if let Ok(assessed) = &evaluation.result
+                && let Some(current) = &assessed.current_orbit
+            {
+                state.apply_current_orbit(current);
+            }
+        }
+        state.sync_distance_unit(view);
+        state.refresh(view, &mut self.revisions);
+    }
+
+    /// Une demande de validation attend-elle la réponse, désormais arrivée ?
+    fn pending_submit_ready(&self) -> bool {
+        matches!(&self.form, Some(Form::Creator(s))
+            if s.submit_pending && s.current_assessment().is_some())
     }
 
     /// Lit la demande déposée par `request_open` et ouvre le formulaire.
@@ -364,6 +431,7 @@ impl FormState {
         let gone = match &self.form {
             Some(Form::Modify(s)) => view.objects.get(s.object).is_none(),
             Some(Form::Remove(s)) => view.objects.get(s.object).is_none(),
+            Some(Form::Creator(s)) => s.modify.is_some_and(|id| view.objects.get(id).is_none()),
             _ => false,
         };
         if gone { self.close() } else { Vec::new() }
@@ -375,6 +443,7 @@ impl FormState {
             Some(Form::Spawn(s)) => spawn::submission(s, view),
             Some(Form::Remove(s)) => remove::submission(s, view),
             Some(Form::Fidelity(s)) => fidelity::submission(s, view),
+            Some(Form::Creator(s)) => creator::payload::submission(s, view),
             None => Err(FormRefusal::new(Field::Form, Reason::NothingChanged)),
         }
     }
@@ -382,10 +451,16 @@ impl FormState {
     /// Valide le formulaire. Refus : message gardé pour la fenêtre, aucune commande, le formulaire reste ouvert.
     /// Succès : commandes du § 2.4 (reprise du temps comprise), formulaire fermé.
     pub fn submit(&mut self, view: &UiView<'_>) -> Result<Vec<UiCommand>, FormRefusal> {
+        self.refresh_creator(view);
         let submission = match self.submission(view) {
             Ok(submission) => submission,
             Err(refusal) => {
-                self.refusal = Some(refusal.clone());
+                let pending = refusal.reason == Reason::Pending;
+                if let Some(Form::Creator(state)) = &mut self.form {
+                    state.submit_pending = pending;
+                }
+                // En attente de l'hôte : rien à dire, la commande partira avec sa réponse.
+                self.refusal = (!pending).then(|| refusal.clone());
                 return Err(refusal);
             }
         };
@@ -475,6 +550,10 @@ pub fn show(
     // n'a pas déjà relancé le temps dans cette image (revue U3, mineur 4).
     state.observe(view);
     commands.extend(state.drop_if_target_gone(view));
+    state.refresh_creator(view);
+    if state.pending_submit_ready() {
+        commands.extend(state.submit(view).unwrap_or_default());
+    }
     // Le temps est en pause : le refus « pause requise » est levé.
     if view.paused && state.refusal.as_ref().map(|r| &r.reason) == Some(&Reason::PauseForState) {
         state.refusal = None;
@@ -493,13 +572,23 @@ pub fn show(
         Action::Cancel => commands.extend(state.close()),
         Action::Submit => commands.extend(state.submit(view).unwrap_or_default()),
     }
+    // Les champs tapés dans cette image : la saisie à évaluer est à jour quand l'hôte la lit.
+    state.refresh_creator(view);
     commands
 }
 
 /// Choix du type d'événement à créer (onglet « Créer », lot U3e) : « Créer un corps » ; et, dans la section
 /// « Avancé » (décision Q2), « Fidélité de la région ». Un clic dépose une demande d'ouverture.
 pub fn chooser(ui: &mut egui::Ui, catalog: &Catalog) {
-    use pandora_i18n::keys::ui as keys;
+    use pandora_i18n::keys::{creator as tx, ui as keys};
+    for (label, kind) in [
+        (tx::CREATE_STAR, CreatorKind::Star),
+        (tx::CREATE_PLANET, CreatorKind::Planet),
+    ] {
+        if ui.button(catalog.tr(label, &[])).clicked() {
+            request_open(ui.ctx(), FormRequest::Create(kind));
+        }
+    }
     if ui.button(catalog.tr(keys::FORM_TITLE_SPAWN, &[])).clicked() {
         request_open(ui.ctx(), FormRequest::Spawn);
     }

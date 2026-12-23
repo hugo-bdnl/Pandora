@@ -3,7 +3,7 @@
 //! Les nombres sont formatés ici, pas par Fluent : séparateurs selon la langue (U+202F et virgule en français,
 //! virgule et point en anglais). Les symboles d'unité (kg, km, km/s, au) sont les mêmes dans les deux langues.
 
-use pandora_i18n::keys::ui;
+use pandora_i18n::keys::{creator as tx, ui};
 use pandora_i18n::{Arg, Catalog, Lang};
 use pandora_model::{
     BadgeKind, ModelId, ObjectId, Original, Provenance, SourceTable, StateVector, Unit,
@@ -227,6 +227,15 @@ pub fn format_value(value_si: f64, unit: DisplayUnit, lang: Lang) -> String {
 
 /// Clé du badge de provenance (A-6, EF-44).
 pub fn badge(p: &Provenance) -> &'static str {
+    // Spec 005 § 6 : une valeur fixée par l'utilisateur est « hors modèle », un rayon de planète hors domaine
+    // « extrapolé » ; les autres provenances spéculatives gardent leur badge.
+    if let Provenance::Speculative { reason, .. } = p {
+        match reason.0.as_ref() {
+            ui::PROVENANCE_REASON_OFF_MODEL => return tx::BADGE_OFF_MODEL,
+            ui::PROVENANCE_REASON_PLANET_RADIUS_EXTRAPOLATED => return tx::BADGE_EXTRAPOLATED,
+            _ => {}
+        }
+    }
     match p.badge() {
         BadgeKind::Real => ui::BADGE_REAL,
         BadgeKind::Derived => ui::BADGE_DERIVED,
@@ -369,6 +378,25 @@ pub(crate) fn detail(p: &Provenance, ctx: &DetailCtx<'_>) -> String {
             ui::DETAIL_ESTIMATED,
             &[("model", &model_label(ctx.catalog, model))],
         ),
+        // « Hors modèle » n'emploie pas la phrase « hors domaine de validité » (spec 005 § 6).
+        Provenance::Speculative { model, reason }
+            if reason.0 == ui::PROVENANCE_REASON_OFF_MODEL =>
+        {
+            format!(
+                "{} ({})",
+                ctx.catalog.tr(tx::TX01_OFF_MODEL, &[]),
+                model_label(ctx.catalog, model)
+            )
+        }
+        Provenance::Speculative { model, reason }
+            if reason.0 == ui::PROVENANCE_REASON_PLANET_RADIUS_EXTRAPOLATED =>
+        {
+            format!(
+                "{} ({})",
+                ctx.catalog.tr(tx::TX02_EXTRAPOLATED, &[]),
+                model_label(ctx.catalog, model)
+            )
+        }
         Provenance::Speculative { model, reason } => {
             let reason = translate_if_known(ctx.catalog, &reason.0)
                 .unwrap_or_else(|| reason.0.clone().into_owned());

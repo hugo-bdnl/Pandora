@@ -3,6 +3,7 @@
 
 pub mod bodies;
 pub mod coords;
+pub mod creator;
 pub mod data;
 pub mod events;
 pub mod impact;
@@ -18,6 +19,7 @@ pub mod world;
 const PARTS: &[&[&str]] = &[
     bodies::ALL,
     coords::ALL,
+    creator::ALL,
     data::ALL,
     events::ALL,
     impact::ALL,
