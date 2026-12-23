@@ -24,12 +24,18 @@
 //! la lit à chaque image ([`HostHandle::present_tdb_s`]) au lieu de rejouer les ordres : un ordre refusé, en retard ou
 //! précédé d'un retour arrière long ne peut pas faire diverger les deux.
 //!
+//! D163 (CA-202) : quand le calcul ne tient pas le facteur demandé, le temps présenté ralentit au débit que le calcul
+//! tient, sans jamais dépasser l'instant publié ni reculer (`host/pacing.rs`). La vitesse réelle se lit sur
+//! [`SimClock::actual_warp_s_per_s`], sans le verrou du monde. Le monde, lui, calcule les mêmes pas : seule la
+//! présentation change.
+//!
 //! Ce fichier est le seul du noyau à lire l'heure murale (`Instant`) : exemption D5 explicite de
 //! `crates/lab/tests/static_rules.rs`. L'heure murale ne sert qu'à la cadence de production et à la mesure du temps de
 //! calcul (cadence des snapshots, ADR-0015) ; l'état produit n'en dépend pas, les pas étant naturels et jamais coupés
 //! par la cible (ADR-0009).
 
 mod events;
+mod pacing;
 mod sampler;
 mod save;
 mod scenario;
@@ -49,7 +55,6 @@ use pandora_data::{DataRoot, DataSet};
 use pandora_events::{EventKey, EventKind, EventLog, Report};
 use pandora_model::{EventId, MessageKey, ObjectId, ObjectStore, Region, SelectedState};
 use pandora_scenario::{ImportWarning, ViewState};
-use pandora_sim::runner::LEAD_S;
 
 use crate::error::WorldError;
 use crate::frame_state::FrameState;
@@ -62,18 +67,14 @@ use crate::world_events::EventsView;
 /// Plus grande tranche d'avance sous un même verrou : le bloc de masses-tests de 32 jours (ADR-0009), pour que le fil
 /// de présentation ne soit jamais retenu plus que le calcul d'un bloc.
 pub(crate) const SLICE_MAX_S: f64 = 32.0 * 86_400.0;
-/// Sommeil du fil de simulation quand il est en avance suffisante (réveillé par un ordre).
-const IDLE: Duration = Duration::from_millis(1);
 /// Temps maximal que la présentation laisse au fil de simulation pour lâcher le verrou (un quart d'image à 60 Hz).
 const PRESENTER_PATIENCE: Duration = Duration::from_millis(4);
 /// Pause du fil de simulation quand la présentation l'attend.
 const YIELD_TO_PRESENTER: Duration = Duration::from_micros(200);
 /// Période minimale de rafraîchissement de l'image de secours pendant la production.
 const CACHE_REFRESH: Duration = Duration::from_millis(50);
-/// Avance maximale du monde sur la date présentée : le bloc de masses-tests de 32 jours. Les polynômes retenus
-/// couvrent au moins 64 jours derrière l'instant du monde (3 blocs gardés, `TestMassConfig::retained_spans`, dont le
-/// plus récent peut dépasser l'instant du monde d'un bloc au plus) : une avance de 32 jours reste strictement dans la
-/// fenêtre, même à 5 ans/s où `facteur × LEAD_S` la dépasserait largement.
+/// Avance maximale du monde sur la date présentée : le bloc de masses-tests de 32 jours. Elle est en plus bornée par la
+/// fenêtre relisible, qui suit `dt_max` (3 blocs gardés : 6 jours avec `dt_max` = 2 j), voir `pacing`.
 const MAX_LEAD_S: f64 = 32.0 * 86_400.0;
 /// Nombre maximal de notices en attente de lecture.
 const MAX_PENDING_NOTICES: usize = 256;
@@ -212,6 +213,9 @@ pub struct ViewDiagnostics {
     pub view_bytes: usize,
     /// Octets de sortie dense qu'elle partage avec le propagateur (`PublishView::shared_bytes`).
     pub view_shared_bytes: usize,
+    /// Vues publiées dont le premier instant lisible dépassait la date présentée : une image prise avant que l'horloge
+    /// ne soit relevée montrerait l'instant du monde, la suivante un instant plus ancien.
+    pub unreadable_publications: usize,
 }
 
 struct Shared {
@@ -220,6 +224,7 @@ struct Shared {
     retired_peak: AtomicUsize,
     view_bytes: AtomicUsize,
     view_shared_bytes: AtomicUsize,
+    unreadable_publications: AtomicUsize,
     /// Dernière vue de publication (D94), prise sous le verrou du monde ; `None` : le monde n'a pas de vue (doublures).
     /// Verrou tenu le temps d'un clone d'`Arc` ou d'un remplacement.
     view: Mutex<Option<Arc<PublishView>>>,
@@ -415,6 +420,7 @@ pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandl
         retired_peak: AtomicUsize::new(0),
         view_bytes: AtomicUsize::new(0),
         view_shared_bytes: AtomicUsize::new(0),
+        unreadable_publications: AtomicUsize::new(0),
         view: Mutex::new(view),
         sampler: sampler::Slot::new(),
         earliest_bits: AtomicU64::new(world.anchor_tdb_s().to_bits()),
@@ -439,6 +445,7 @@ pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandl
         ds,
         clock: SimClock::new(t0, 0.0),
         halted: false,
+        pacer: pacing::Pacer::default(),
         retired: Vec::new(),
         last_refresh: Instant::now(),
         scratch: FrameState {
@@ -619,6 +626,7 @@ impl HostHandle {
             retired_peak: self.shared.retired_peak.load(Ordering::Relaxed),
             view_bytes: self.shared.view_bytes.load(Ordering::Relaxed),
             view_shared_bytes: self.shared.view_shared_bytes.load(Ordering::Relaxed),
+            unreadable_publications: self.shared.unreadable_publications.load(Ordering::Relaxed),
         }
     }
 
@@ -684,6 +692,7 @@ struct Worker {
     clock: SimClock,
     /// Une avance a échoué : la production s'arrête jusqu'à un saut ou un retour accepté.
     halted: bool,
+    pacer: pacing::Pacer,
     /// Vues de publication remplacées, gardées jusqu'à ce que plus aucun fil de rendu ne les tienne (`strong_count == 1`) :
     /// la libération (10⁴ désallocations possibles) se fait donc ICI, jamais sur le fil de rendu.
     retired: Vec<Arc<PublishView>>,
@@ -723,6 +732,14 @@ impl Worker {
             self.shared
                 .view_shared_bytes
                 .store(v.shared_bytes(), Ordering::Relaxed);
+            let (present_tdb_s, _) = self.clock.bounded_target_tdb_s(self.wall_s());
+            if v.earliest_readable_tdb_s()
+                .is_some_and(|earliest| present_tdb_s < earliest)
+            {
+                self.shared
+                    .unreadable_publications
+                    .fetch_add(1, Ordering::Relaxed);
+            }
         }
         let old = std::mem::replace(&mut *lock(&self.shared.view), view);
         self.retired.extend(old);
@@ -755,6 +772,8 @@ impl Worker {
             self.push(HostNotice::Fatal { key, args });
             return;
         }
+        // Plafond posé sur le monde construit : avant toute tranche, le temps présenté ne le dépasse pas.
+        self.settle(pacing::Change::Other);
         loop {
             loop {
                 match receiver.try_recv() {
@@ -777,83 +796,42 @@ impl Worker {
                 }
                 continue;
             }
-            match receiver.recv_timeout(IDLE) {
-                Ok(command) => {
-                    if matches!(self.handle(command), Flow::Stop) {
-                        return;
+            match self.waiting() {
+                pacing::Wait::Nap(nap) => std::thread::sleep(nap),
+                pacing::Wait::Command(timeout) => match receiver.recv_timeout(timeout) {
+                    Ok(command) => {
+                        if matches!(self.handle(command), Flow::Stop) {
+                            return;
+                        }
+                        continue;
                     }
-                }
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => return,
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => return,
+                },
             }
         }
     }
 
-    /// Une tranche de production si le monde est en retard sur l'horloge de simulation plus l'avance voulue. Rend vrai
-    /// si une tranche a été calculée.
+    fn waiting(&mut self) -> pacing::Wait {
+        let shared = Arc::clone(&self.shared);
+        let mut world = lock(&shared.world);
+        self.paced(&mut world, |pacer, live| pacer.wait(live))
+    }
+
+    /// Une tranche de production (`pacing::step`) sous le verrou du monde. Rend vrai si une tranche a été calculée.
     fn produce(&mut self) -> bool {
         if self.halted {
             return false;
         }
-        let (wanted_tdb_s, _) = self.clock.bounded_target_tdb_s(self.wall_s());
-        let lead_tdb_s = if self.clock.is_paused() {
-            0.0
-        } else {
-            (self.clock.warp_s_per_s() * LEAD_S).min(MAX_LEAD_S)
-        };
-        let target_tdb_s = (wanted_tdb_s + lead_tdb_s).min(RANGE_MAX_TDB_S);
         let shared = Arc::clone(&self.shared);
         let mut world = lock(&shared.world);
-        // CA-138 : horloge en marche, instant voulu à la borne ET monde arrivé à la borne : l'horloge est reposée sur la borne
-        // et mise en pause, sur CE fil (aucune commande, donc jamais d'empilement avec un retour arrière ou un chargement).
-        // Un monde en retard ou figé (`halted`, sortie plus haut) n'y arrive pas : la pause ne se déclenche jamais trop tôt.
-        if !self.clock.is_paused() && reached_range_end(wanted_tdb_s, world.time_tdb_s()) {
-            let wall_s = self.wall_s();
-            self.set_clock(
-                self.clock
-                    .paused(wall_s, true)
-                    .jumped_to(wall_s, RANGE_MAX_TDB_S),
-            );
-        }
-        if world.time_tdb_s() >= target_tdb_s {
-            return false;
-        }
-        let slice_end_tdb_s = target_tdb_s.min(world.time_tdb_s() + SLICE_MAX_S);
-        let begun = Instant::now();
-        let viewed = match world.advance_to(slice_end_tdb_s) {
-            Ok(report) => {
-                world.account_compute(begun.elapsed().as_secs_f64());
-                // Un événement massif vide l'anneau, tout comme un contact qui disparaît à la coupe (sans événement) :
-                // l'horloge de simulation, si elle est en retard sur le premier instant lisible, y est ramenée (saut de
-                // 32 j au plus, ADR-0022 « Effets », C15 du plan P6) ; sans cela la présentation ne lit plus rien.
-                let resume_at = world
-                    .earliest_readable_tdb_s()
-                    .filter(|earliest| wanted_tdb_s < *earliest);
-                // La vue du journal et la vue de publication d'abord : une notice annoncée ne doit jamais précéder le
-                // statut ni l'état qu'elle décrit (l'interface les lit dès qu'elle voit la notice).
-                self.publish_events(&world);
-                let viewed = self.publish_view(&world);
-                // L'horloge après la vue : une image demandée entre les deux n'échantillonnerait pas l'ancienne vue au
-                // nouvel instant.
-                if let Some(earliest) = resume_at {
-                    let wall_s = self.wall_s();
-                    self.set_clock(self.clock.jumped_to(wall_s, earliest));
-                }
-                self.announce(&report);
-                viewed
-            }
-            Err(e) => {
-                self.halted = true;
-                let (key, args) = notice_key(&e);
-                self.push(HostNotice::Fatal { key, args });
-                self.publish_view(&world)
-            }
-        };
+        let (produced, viewed) =
+            self.paced(&mut world, |pacer, live| (pacer.step(live), live.viewed));
         // Sans vue de publication, l'image de secours est rafraîchie à cadence bornée.
-        if !viewed && self.last_refresh.elapsed() >= CACHE_REFRESH {
+        if produced && !viewed && self.last_refresh.elapsed() >= CACHE_REFRESH {
             self.refresh(&world);
         }
-        true
+        produced
     }
 
     /// Signale les événements appliqués, leur rapport et ceux devenus inapplicables.
@@ -899,6 +877,15 @@ impl Worker {
             command,
             HostCommand::Submit { .. } | HostCommand::SubmitNow { .. } | HostCommand::Cancel(_)
         );
+        let change = match command {
+            HostCommand::SetWarp(_) => pacing::Change::Warp,
+            HostCommand::Jump(_)
+            | HostCommand::JumpConfirmed(_)
+            | HostCommand::Rewind(_)
+            | HostCommand::Import(_)
+            | HostCommand::LoadGame(_) => pacing::Change::Timeline,
+            _ => pacing::Change::Other,
+        };
         match command {
             HostCommand::Shutdown => return Flow::Stop,
             HostCommand::SetWarp(w) => match self.clock.set_warp(wall_s, w) {
@@ -925,12 +912,43 @@ impl Worker {
         // Journal et statuts après toute commande (ajout, annulation, retour arrière, saut, import, refus compris) : la
         // vue ne retarde jamais sur le monde, qui est libre ici.
         let shared = Arc::clone(&self.shared);
-        let world = lock(&shared.world);
+        let mut world = lock(&shared.world);
         self.publish_events(&world);
         if republish {
+            // Comme `pacing::step` : l'horloge est relevée avant que la vue ne soit publiée.
+            self.paced(&mut world, |pacer, live| pacer.catch_up_to_readable(live));
             self.publish_view(&world);
         }
+        drop(world);
+        self.settle(change);
         Flow::Continue
+    }
+
+    /// Vitesse tenue et plafond sur le monde publié (un saut, un facteur ou une pause les a remis à neuf).
+    fn settle(&mut self, change: pacing::Change) {
+        let shared = Arc::clone(&self.shared);
+        let mut world = lock(&shared.world);
+        self.paced(&mut world, |pacer, live| pacer.settle(live, change));
+    }
+
+    /// Appelle la cadence (`pacing`) sur ce fil et le monde verrouillé.
+    fn paced<T>(
+        &mut self,
+        world: &mut World,
+        run: impl FnOnce(&mut pacing::Pacer, &mut Live<'_>) -> T,
+    ) -> T {
+        let mut pacer = std::mem::take(&mut self.pacer);
+        let out = run(
+            &mut pacer,
+            &mut Live {
+                worker: self,
+                world,
+                report: None,
+                viewed: false,
+            },
+        );
+        self.pacer = pacer;
+        out
     }
 
     /// EF-07. L'horloge repart de `t` à l'heure murale de la FIN du traitement : la durée du saut n'est pas rattrapée.
@@ -1046,6 +1064,67 @@ impl Worker {
     }
 }
 
+/// Le fil de simulation vu par `pacing::step` : le monde (verrou tenu), l'horloge et la publication.
+struct Live<'a> {
+    worker: &'a mut Worker,
+    world: &'a mut World,
+    report: Option<AdvanceReport>,
+    viewed: bool,
+}
+
+impl pacing::PacedWorld for Live<'_> {
+    fn wall_s(&self) -> f64 {
+        self.worker.wall_s()
+    }
+    fn clock(&self) -> SimClock {
+        self.worker.clock
+    }
+    fn set_clock(&mut self, clock: SimClock) {
+        self.worker.set_clock(clock);
+    }
+    fn time_tdb_s(&self) -> f64 {
+        self.world.time_tdb_s()
+    }
+    fn earliest_readable_tdb_s(&self) -> Option<f64> {
+        self.world.earliest_readable_tdb_s()
+    }
+    fn advance(&mut self, t_tdb_s: f64) -> bool {
+        let begun = Instant::now();
+        match self.world.advance_to(t_tdb_s) {
+            Ok(report) => {
+                self.world.account_compute(begun.elapsed().as_secs_f64());
+                self.report = Some(report);
+                true
+            }
+            Err(e) => {
+                self.worker.halted = true;
+                let (key, args) = notice_key(&e);
+                self.worker.push(HostNotice::Fatal { key, args });
+                false
+            }
+        }
+    }
+    fn sweep_window_s(&self) -> Option<f64> {
+        self.world
+            .engines
+            .iter()
+            .filter_map(|engine| engine.propagator.sweep_window_s())
+            .reduce(f64::min)
+    }
+    fn publish(&mut self) {
+        self.worker.publish_events(self.world);
+        self.viewed = self.worker.publish_view(self.world);
+    }
+    fn announce(&mut self) {
+        if let Some(report) = self.report.take() {
+            self.worker.announce(&report);
+        }
+    }
+    fn halted(&self) -> bool {
+        self.worker.halted
+    }
+}
+
 /// CA-138 : l'instant voulu ET le monde sont à la borne de la plage ; un monde en retard (voulu 2076, monde 2060) n'y est pas.
 fn reached_range_end(wanted_tdb_s: f64, world_tdb_s: f64) -> bool {
     wanted_tdb_s >= RANGE_MAX_TDB_S && world_tdb_s >= RANGE_MAX_TDB_S
@@ -1053,6 +1132,8 @@ fn reached_range_end(wanted_tdb_s: f64, world_tdb_s: f64) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use pandora_sim::runner::LEAD_S;
+
     use super::*;
 
     #[test]

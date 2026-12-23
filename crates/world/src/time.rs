@@ -344,12 +344,19 @@ pub fn tdb_s_to_utc(t_tdb_s: f64) -> Result<UtcDateTime, TimeError> {
 /// rend une nouvelle horloge, rebasée sur l'instant courant, donc le temps simulé est continu. L'heure murale est
 /// toujours passée en paramètre (`wall_now_s`, secondes depuis une origine arbitraire de l'appelant, par exemple
 /// `Instant` côté application) : aucune horloge système ici, l'horloge est injectable dans les tests.
+///
+/// D163 : le facteur demandé (`warp`) n'est pas forcément tenu par le calcul. Le temps présenté avance à `rate`
+/// (<= `warp`), sans dépasser `ceiling` (instant produit) ; les deux sont posés par l'hôte ([`Self::paced`]). Une
+/// horloge neuve n'a ni ralentissement ni plafond.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SimClock {
     ref_tdb_s: f64,
     ref_wall_s: f64,
     warp_s_per_s: f64,
     paused: bool,
+    rate_s_per_s: f64,
+    ceiling_tdb_s: f64,
+    actual_s_per_s: f64,
 }
 
 impl SimClock {
@@ -360,16 +367,20 @@ impl SimClock {
             ref_wall_s: wall_now_s,
             warp_s_per_s: WARP_MIN_S_PER_S,
             paused: false,
+            rate_s_per_s: WARP_MIN_S_PER_S,
+            ceiling_tdb_s: f64::INFINITY,
+            actual_s_per_s: WARP_MIN_S_PER_S,
         }
     }
 
     /// Instant simulé voulu à l'heure murale `wall_now_s` : figé en pause, sinon croissant (une heure murale antérieure à la
-    /// référence ne fait jamais reculer le temps).
+    /// référence ne fait jamais reculer le temps). Le plafond arrête le temps mais ne le ramène jamais sous la référence.
     pub fn target_tdb_s(&self, wall_now_s: f64) -> f64 {
         if self.paused {
             self.ref_tdb_s
         } else {
-            self.ref_tdb_s + self.warp_s_per_s * (wall_now_s - self.ref_wall_s).max(0.0)
+            (self.ref_tdb_s + self.rate_s_per_s * (wall_now_s - self.ref_wall_s).max(0.0))
+                .min(self.ceiling_tdb_s.max(self.ref_tdb_s))
         }
     }
 
@@ -391,6 +402,8 @@ impl SimClock {
         }
         Ok(Self {
             warp_s_per_s: s_per_s,
+            rate_s_per_s: s_per_s,
+            actual_s_per_s: s_per_s,
             ..self.rebased(wall_now_s)
         })
     }
@@ -405,17 +418,47 @@ impl SimClock {
     }
 
     /// Nouvelle horloge repartant de `t_tdb_s` à l'heure murale `wall_now_s` (saut de date, retour arrière), facteur et
-    /// pause conservés.
+    /// pause conservés ; ralentissement et plafond oubliés (l'hôte les repose).
     pub fn jumped_to(&self, wall_now_s: f64, t_tdb_s: f64) -> Self {
         Self {
             ref_tdb_s: t_tdb_s,
             ref_wall_s: wall_now_s,
+            rate_s_per_s: self.warp_s_per_s,
+            ceiling_tdb_s: f64::INFINITY,
             ..*self
+        }
+    }
+
+    /// Nouvelle horloge, continue à `wall_now_s`, qui avance à `rate_s_per_s` (borné à [0 ; facteur demandé]) sans
+    /// dépasser `ceiling_tdb_s` ; `actual_s_per_s` est le débit tenu, à afficher.
+    pub(crate) fn paced(
+        &self,
+        wall_now_s: f64,
+        rate_s_per_s: f64,
+        ceiling_tdb_s: f64,
+        actual_s_per_s: f64,
+    ) -> Self {
+        Self {
+            rate_s_per_s: rate_s_per_s.clamp(0.0, self.warp_s_per_s),
+            ceiling_tdb_s,
+            actual_s_per_s: actual_s_per_s.min(self.warp_s_per_s),
+            ..self.rebased(wall_now_s)
         }
     }
 
     pub fn warp_s_per_s(&self) -> f64 {
         self.warp_s_per_s
+    }
+
+    /// Vitesse que le temps présenté tient, s simulées par seconde réelle (D163, TX-21) : mesurée sur ce qui est
+    /// présenté, égale au facteur demandé à partir de 99 %. En pause : celle d'avant la pause. Monde en erreur : 0.
+    pub fn actual_warp_s_per_s(&self) -> f64 {
+        self.actual_s_per_s
+    }
+
+    /// Vitesse à laquelle l'instant voulu avance entre deux réglages (hors plafond), s par s.
+    pub(crate) fn rate_s_per_s(&self) -> f64 {
+        self.rate_s_per_s
     }
 
     pub fn is_paused(&self) -> bool {
@@ -497,6 +540,28 @@ mod tests {
             (RANGE_MAX_TDB_S - 0.5, false)
         );
         assert_eq!(clock.bounded_target_tdb_s(1.0), (RANGE_MAX_TDB_S, true));
+    }
+
+    #[test]
+    fn a_paced_clock_is_continuous_stops_at_its_ceiling_and_never_goes_back() {
+        let asked = SimClock::new(0.0, 0.0).set_warp(0.0, 100.0).unwrap();
+        assert_eq!(asked.actual_warp_s_per_s(), 100.0);
+        // Ralentie à 40 s/s à t = 1 s, produit jusqu'à 180.
+        let paced = asked.paced(1.0, 40.0, 180.0, 40.0);
+        assert_eq!(paced.target_tdb_s(1.0), 100.0);
+        assert_eq!(paced.target_tdb_s(2.0), 140.0);
+        assert_eq!(paced.target_tdb_s(9.0), 180.0);
+        assert_eq!(paced.warp_s_per_s(), 100.0);
+        assert_eq!(paced.actual_warp_s_per_s(), 40.0);
+        // Un plafond sous la date déjà présentée la fige, sans la ramener.
+        assert_eq!(paced.paced(2.0, 40.0, 50.0, 40.0).target_tdb_s(3.0), 140.0);
+        // Jamais plus vite que demandé ; un saut oublie ralentissement et plafond.
+        assert_eq!(
+            paced.paced(2.0, 900.0, 1.0e9, 900.0).target_tdb_s(3.0),
+            240.0
+        );
+        let jumped = paced.jumped_to(2.0, 1000.0);
+        assert_eq!(jumped.target_tdb_s(3.0), 1100.0);
     }
 
     #[test]

@@ -129,6 +129,11 @@ impl Worker {
                 stop: shared.stop.load(Ordering::Acquire),
             }
         });
+        // L'horloge est relevée AVANT toute publication : une image prise entre la vue d'après l'événement et une
+        // horloge encore derrière son premier instant lisible montrerait l'instant du monde, puis reculerait.
+        if replays {
+            self.resume_clock(before, world, present_tdb_s);
+        }
         match result {
             Ok(report) => self.finish_ok(world, replays, &report, begun),
             Err(e) => {
@@ -137,7 +142,6 @@ impl Worker {
             }
         }
         if replays {
-            self.resume_clock(before, world, present_tdb_s);
             self.push(HostNotice::Progress {
                 replay_fraction: 1.0,
             });
@@ -162,14 +166,16 @@ impl Worker {
     }
 
     /// Reprise à l'heure murale de la fin : date présentée d'avant, relevée au premier instant lisible du monde si un
-    /// événement massif a vidé l'anneau derrière elle.
+    /// événement massif a vidé l'anneau derrière elle. Elle reste tenue sur cet instant jusqu'au réglage de fin de
+    /// commande (`Worker::settle`).
     fn resume_clock(&mut self, before: crate::time::SimClock, world: &World, present_tdb_s: f64) {
         let resume_tdb_s = match world.earliest_readable_tdb_s() {
             Some(earliest) if present_tdb_s < earliest => earliest,
             _ => present_tdb_s,
         };
         let wall_s = self.wall_s();
-        self.set_clock(before.jumped_to(wall_s, resume_tdb_s));
+        let resumed = before.jumped_to(wall_s, resume_tdb_s);
+        self.set_clock(resumed.paced(wall_s, 0.0, resume_tdb_s, resumed.actual_warp_s_per_s()));
         self.halted = false;
     }
 }
