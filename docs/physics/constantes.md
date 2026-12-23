@@ -46,6 +46,7 @@ vérifie l'accord avec la table ci-dessous à 10⁻¹² relatif près.
 | [MGN180] | Champ de gravité de Vénus MGNP180U (Magellan, degré et ordre 180), Konopliv, A. S., Banerdt, W. B., Sjogren, W. L. 1999, « Venus Gravity: 180th Degree and Order Model », Icarus 139(1):3-18, doi:10.1006/icar.1999.6086 | PDS Geosciences, `mgn-v-rss-5-gravity-l2-v1/mg_5201/gravity/shgj180u.a01` (produit `RS-SHGJ180U.A01`, 1997-12-17) : en-tête et ligne (2, 0) relus le 2026-11-25 ; référence bibliographique vérifiée par recherche (titre, volume, DOI) |
 | [PS77] | Pierce, A. K., Slaughter, C. D. 1977, « Solar Limb Darkening. I: λλ(3033-7297) », Solar Physics 51:25-41, doi:10.1007/BF00240442 | Scan ADS (`legacy.adsabs.harvard.edu/pdf/1977SoPh...51...25P`) : éq. 10 et 11, Tables III et IV relues le 2026-11-25 |
 | [IAU06] | Capitaine, N., Wallace, P. T., Chapront, J. 2003, « Expressions for IAU 2000 precession quantities », A&A 412(2):567-586, doi:10.1051/0004-6361:20031539 ; précession P03 adoptée par IAU 2006 Résolution B1 | IERS Conventions 2010 (TN 36), chap. 5, PDF iers-conventions.obspm.fr/content/chapter5/icc5.pdf, relu le 2026-11-13 : ε₀ = 84 381,406″ « IAU 2006 value for the obliquity of the ecliptic at J2000.0 » (texte sous l'éq. 5.22 et description de la précession IAU 2006, valeur issue de Chapront et al. 2002 ; IAU 2000 : 84 381,448″), référence bibliographique conforme |
+| [CRÉA] | Sources des astres créés (E2.1) : [F07], [LF14], [EK18], [HW99], [BG06], [RF20], [D06], [PM13], [LI18], [BU17], [CA11] | Références, DOI et parties lues : [creation-astres.md § Sources](creation-astres.md#sources), 2026-12-23 |
 
 ## Constantes fondamentales
 
@@ -63,6 +64,7 @@ vérifie l'accord avec la table ci-dessous à 10⁻¹² relatif près.
 | Tonne de TNT (équivalent énergie) | — | 4,184 × 10⁹ J | conventionnelle | [NIST811] |
 | Décalage TT − TAI | — | 32,184 s | exact | IERS Conventions 2010, §10.1 |
 | Obliquité moyenne de l'écliptique à J2000 (affichage seulement : axe vertical de la caméra, lot U1) | ε₀ | 84 381,406″ | conventionnelle | [IAU06]. Horizons définit son repère écliptique avec 84 381,448″ (IAU 1976, manuel Horizons relu le 2026-11-13) : écart 0,042″ (2,0 × 10⁻⁷ rad), sans effet sur l'affichage, mais ne pas réutiliser ε₀ pour convertir des vecteurs Horizons écliptiques |
+| Obliquité du plan `ecliptic_j2000` des éléments saisis (E2.1) | — | 84 381,448″ | conventionnelle (IAU 1976/80) | Manuel JPL Horizons, https://ssd.jpl.nasa.gov/horizons/manual.html, relu le 2026-12-23 ; usage : [creation-astres.md § 4](creation-astres.md#4-placement) |
 
 ## Valeurs nominales IAU 2015 (Résolution B3)
 

@@ -172,3 +172,10 @@ m_V = −2.5 log J − 13.99 » (Cox = *Allen's Astrophysical Quantities*, 4ᵉ 
 −2,5 log₁₀(2,54 × 10⁻⁶) = 13,99. Soleil à 1 au (V = −26,762, [W18]) : 1,285 × 10⁵ lx. Domaine : bande V photopique,
 assimilée à Johnson V ([CR14] : sensibilités « effectivement équivalentes ») ; l'écart dépend de la couleur de la
 source, non chiffré (**NON VÉRIFIÉ**). La constante ne fixe que le niveau absolu (exposition), aucun rapport de flux.
+
+## 4. Étoiles créées et sources multiples (E2.1, ADR-0031)
+
+Luminance V d'une étoile créée rapportée au Soleil (`ρ_V(T)`, corps noir à 555,5 nm), éclairement `E☉(d) ρ_V (R/R☉ᴺ)²`, erreur contre les étoiles
+réelles (jusqu'à un facteur 2,3 dans le domaine, pour les plus froides) : [creation-astres.md § 7](creation-astres.md#7-photométrie-dune-étoile-créée), `TOL-88`.
+Albédo saisi = albédo de Bond, utilisé comme réflectance lambertienne ([creation-astres.md § 2.2](creation-astres.md#22-classe-albédo-rotation-inclinaison-par-défaut)).
+L'assombrissement centre-bord reste celui du Soleil pour toutes les étoiles : non physique pour une étoile froide ou chaude, écart non chiffré.

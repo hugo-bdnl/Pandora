@@ -1,7 +1,8 @@
 # Étoiles — relations simples R1 (EF-18, EF-19)
 
 _Version : 2026-10-11. Décision d'entrée (D05) : en R1, règles instantanées publiées (rayon, luminosité, température /
-couleur) avec avertissement hors domaine ; modèle évolutif en R2 (EF-35)._
+couleur) avec avertissement hors domaine ; modèle évolutif en R2 (EF-35). 2026-12-23 : bornes de masse vérifiées, étoile créée d'E2.1 renvoyée à
+[creation-astres.md](creation-astres.md#1-étoile-créée)._
 
 ## Source
 
@@ -55,7 +56,7 @@ Règle proposée (point ouvert P3 du [README](README.md#points-ouverts-décision
 
 | Cas | Calcul |
 |---|---|
-| Étoile créée par l'utilisateur (EF-21) | valeurs brutes : `L = f_L(M) L☉ᴺ`, `R = f_R(M) R☉ᴺ`, `T = f_T(M)` |
+| Étoile créée par l'utilisateur (EF-21, EF-47) | valeurs brutes : `L = f_L(M) L☉ᴺ`, `R = f_R(M) R☉ᴺ`, `T = f_T(M)` ; en E2.1, si R ou T est déverrouillé : `L = L☉ᴺ (R/R☉ᴺ)² (T/T☉ᴺ)⁴` ([creation-astres.md § 1](creation-astres.md#1-étoile-créée)) |
 | Étoile ayant des valeurs réelles de référence (le Soleil) | `X(M) = X_ref × f_X(M) / f_X(M_ref)` pour X ∈ {L, R, T} ; référence du Soleil : `M_ref = μ☉(DE440) / (GM)☉ᴺ = 1,000 000 000 311`, `L_ref = L☉ᴺ`, `R_ref = R☉ᴺ`, `T_ref = T☉ᴺ` |
 
 La règle ancrée est indépendante du chemin (aller-retour de masse → valeurs d'origine exactes) et reste cohérente avec
@@ -73,6 +74,9 @@ restent sélectionnables (voir [modele-dynamique.md](modele-dynamique.md#rayon-a
 | 0,179 ≤ M ≤ 31 | Relations d'Eker et al. 2018 ; aucun avertissement |
 | M < 0,179 ou M > 31 | Avertissement « hors domaine de la relation (0,179–31 M☉) » ; valeurs extrapolées avec le morceau le plus proche (MLR, MRR ou MTR), affichées comme extrapolées ; simulation non bloquée |
 | M < ~0,08 | Message complémentaire « en dessous de la masse minimale de combustion de l'hydrogène (ordre de grandeur, NON VÉRIFIÉ) : ce ne serait pas une étoile » |
+
+Bornes vérifiées dans la source le 2026-12-23 (Tables 4 et 5) : 0,179 à 31 M☉ est l'étendue de l'échantillon. Les auteurs donnent eux-mêmes
+des masses de 35, 44 et 64 M☉ comme valeurs extrapolées (texte de la Table 7).
 
 Ce que ces relations ignorent : âge et évolution (l'échantillon mêle des étoiles de la séquence principale d'âges
 variés ; le Soleil réel est à mi-vie), métallicité, rotation, géantes et naines blanches. En R1, L et T n'ont **aucun

@@ -42,3 +42,4 @@
 - [Orientation D136](project_orientation_d136.md) — 2026-12-15 pck00011 full model, TOL-80, Earth W 0.0855 deg, Horizons same elements, Vesta Claudia 146 E
 - [E1.2 4b bench review](project_e12_4b_bench_review.md) — 2026-12-18/19 Sun TOL-06 = Saturn GM_B (Iapetus); optA = E1.1 to 0.27 m; 5 test verdicts
 - [E1.2 4d captures](project_e12_4d_captures.md) — 2026-12-22 T_aer 0.12 (Danjon 2.5-3), Tholen 1987 confirms 1988-01-07 (-1/+2 min), framing traps a/d/e
+- [E2.1 creation model](project_e21_creation_model.md) — 2026-12-23 creation-astres.md, TOL-81..88, NSSDC 254 K solved, 1e15 m tight orbit, d_min isolated, blackbody V error

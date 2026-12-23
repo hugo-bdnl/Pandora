@@ -1,6 +1,6 @@
 # Orientation des corps : axe et rotation propre (D136, lot 3g, CA-128)
 
-_Version : 2026-12-15. Propriétaire : `astrophysicist`. Tolérance : `TOL-80` ([tolerances.md](tolerances.md#orientation-des-corps-d136)).
+_Version : 2026-12-15 ; 2026-12-23 (corps créés en E2.1 : ils tournent, § 1 règle 5 et § 7). Propriétaire : `astrophysicist`. Tolérance : `TOL-80` ([tolerances.md](tolerances.md#orientation-des-corps-d136)).
 Script : `tools/physics-lab/orientation_vs_horizons.py` (bibliothèque standard, cache hors dépôt)._
 
 Source unique des éléments : NAIF, `pck00011.tpc` (2022-12-27), https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc,
@@ -16,7 +16,10 @@ doi:10.1007/s10569-017-9805-5), **sauf la Terre et la Lune** : le rapport 2015 n
 3. `α₀`, `δ₀` viennent du **même** code et des **mêmes** données que le zonal : `IauPole::angles_deg` (`crates/sim/src/iau_pole.rs`). On
    y ajoute W ; on n'écrit pas un second modèle de pôle (§ 6).
 4. Instant : `t` de l'image, sans temps de lumière, comme la position (§ 4).
-5. Corps sans élément, ou créé par l'utilisateur : `DQuat::IDENTITY` (§ 7).
+5. Corps **créé par `create-body`** (E2.1, D154, ADR-0032) : pôle constant et W linéaire, tirés de la période et de l'inclinaison du magasin
+   ([creation-astres.md § 5](creation-astres.md#5-orientation)), évalués par le même `IauPole`. Corps sans élément, ou créé par `spawn-body`
+   (parties d'E1.2 comprises) : `DQuat::IDENTITY` (§ 7). La règle 1 tient : fonction pure de (grandeurs du magasin, `t`) ; seul un
+   événement qui change la période ou l'inclinaison change ces grandeurs.
 6. Aucune carte n'est à décaler (§ 9).
 
 ## 2. Formules
@@ -202,7 +205,8 @@ plus par série (Lune) ; négligeable devant une image (**estimation**, à mesur
 | Corps modifié (masse, rayon, GM) | Même modèle | Pôle cinématique, CA-111. Ni le moment d'inertie ni la période ne sont recalculés : « rotation non recalculée » |
 | Corps percuté, fusion | Le survivant garde son orientation et son modèle | Le moment cinétique de l'impact est ignoré. Ordre de grandeur, sphère homogène : `Δω/ω ≤ m v / (0,4 M R ω)` ; 10¹⁵ kg à 20 km/s sur la Terre : 2 × 10⁻⁸ (**estimation**). Faux pour un impact géant |
 | Corps supprimé | Rien à publier | |
-| Corps créé par l'utilisateur | `IDENTITY`, sans rotation | Aucune donnée : ne rien inventer. Sphère de teinte unie, donc invisible à l'œil |
+| Corps créé par `create-body` (E2.1) | Pôle et W de [creation-astres.md § 5](creation-astres.md#5-orientation), `TOL-84` | Valeurs saisies ou par défaut (analogues réels, conventions). Axe fixe : ni précession, ni marées ; modifier masse, rayon ou état ne le change pas |
+| Corps créé par `spawn-body` (E1.1, E1.2, météores et tirs visés) | `IDENTITY`, sans rotation | Aucune donnée : ne rien inventer. Sphère de teinte unie, donc invisible à l'œil |
 | Corps réel sans élément | `IDENTITY`, sans rotation | Aucun corps massif de la scène n'est dans ce cas. Masses-tests : points, pas d'orientation |
 | Date hors 1976-2076 | Même modèle, sans borne | Polynômes ajustés sur l'époque moderne ; au-delà de quelques siècles, non garanti (précession terrestre linéarisée, rotation ralentie par les marées ignorée) |
 | Cérès, Vesta | [PCK11] | Horizons utilise un autre modèle, non documenté dans sa réponse : § 8 |

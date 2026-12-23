@@ -1,6 +1,6 @@
 # Référence physique — Pandora
 
-_Version : 2026-10-11 ; 2026-11-23 (E1.2 : lunes, aplatissement, ombres, `TOL-60` à `TOL-79`) ; 2026-11-25 (revue CA-99). Propriétaire : `astrophysicist`. Statut : **référence R1** (les valeurs marquées « provisoire » seront figées après le banc de précision)._
+_Version : 2026-10-11 ; 2026-11-23 (E1.2 : lunes, aplatissement, ombres, `TOL-60` à `TOL-79`) ; 2026-11-25 (revue CA-99) ; 2026-12-23 (E2.1 : création d'astres, `TOL-81` à `TOL-88`). Propriétaire : `astrophysicist`. Statut : **référence R1** (les valeurs marquées « provisoire » seront figées après le banc de précision)._
 
 Ce dossier est la **seule référence** pour `physics-dev` (implémentation) et `qa-engineer` (tests). Toute constante,
 formule ou tolérance utilisée dans le code ou les tests doit renvoyer à une section de ces fichiers. Une valeur
@@ -25,6 +25,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | [lunes-et-aplatissement.md](lunes-et-aplatissement.md) | **E1.2** : sous-systèmes des 12 lunes (D99, D112 ; repère, équations, J2/J4, figure des Galiléennes, 1PN planétaire), conditions initiales, `R_PB`, critères de rupture et « lune non liée » (EF-45), dissolution, niveau `Analytic`, cible D103 en km, Roche, forme aplatie, questions owner |
 | [ombres-eclipses.md](ombres-eclipses.md) | **E1.2** : fonction d'ombre M2 (Soleil étendu, assombrissement, ellipsoïdes, anneaux), temps de lumière, Lune cuivrée, références des 5 captures D106, événements de contrôle D103 |
 | [orientation-corps.md](orientation-corps.md) | **E1.2** (D136) : axe et rotation propre de chaque corps (éléments IAU, formules, instant, cas tranchés), validation Horizons, méridien des cartes |
+| [creation-astres.md](creation-astres.md) | **E2.1** : étoile et planète créées (rayon selon composition, albédo, rotation), température d'équilibre, placement par éléments, orientation, avertissements de stabilité et jeu de cas, photométrie, distance minimale d'un système isolé, effets négligés |
 | [validation.md](validation.md) | Plage de T0, protocoles de test (Horizons, Kepler, conservation, collisions, déterminisme, REBOUND) |
 | [tolerances.md](tolerances.md) | **Toutes les tolérances numériques** (fichier cité par la skill `physics-validation`) |
 
@@ -158,6 +159,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | EF-02, EF-04, EF-45, ENF-06 (E1.2) | [lunes-et-aplatissement.md](lunes-et-aplatissement.md), [constantes.md § Corps d'E1.2](constantes.md#corps-de12--planètes-au-corps-lunes-aplatissement), [validation.md § E1.2](validation.md#e12--lunes-et-sous-systèmes) |
 | EF-04b (E1.2) | [ombres-eclipses.md](ombres-eclipses.md) |
 | CA-128, D136 (orientation, E1.2) | [orientation-corps.md](orientation-corps.md), [tolerances.md](tolerances.md#orientation-des-corps-d136) (`TOL-80`) |
+| EF-47 à EF-51, EF-53, EF-55 (E2.1) | [creation-astres.md](creation-astres.md), [tolerances.md](tolerances.md#création-dastres-e21) (`TOL-81` à `TOL-88`) |
 | CA-62 photométrie du Soleil | [constantes.md § Magnitudes du Soleil](constantes.md#magnitudes-du-soleil-ca-62), [catalogue-etoiles.md § 4 bis](catalogue-etoiles.md#4-bis-bande-photométrique-commune) |
 
 ## Éléments NON VÉRIFIÉS
@@ -194,6 +196,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | Méthode d'Eberly (distance point–ellipsoïde) ; densité de la glace de surface | [lunes-et-aplatissement.md § 10](lunes-et-aplatissement.md#10-roche-impacts-forme-aplatie) | Contact d'un corps massif ; cratère sur glace |
 | Dates des éclipses de Lune de 1986 (second T0 de D103) | [ombres-eclipses.md § 5](ombres-eclipses.md#5-événements-de-contrôle-d103-ef-04-2-ca-104) | T0 facultatif |
 | Modèle de rotation d'Horizons pour Cérès et Vesta ; méridien et date des cartes Solar System Scope (géantes, Soleil, Vénus) | [orientation-corps.md § 8](orientation-corps.md#8-validation-contre-horizons) | Longitude de Cérès et de Vesta : jusqu'à 1,4° et 4,4° d'écart en 2076 ; longitude des détails des géantes non prédictive |
+| Domingos et al. 2006 et Gladman 1993 (formules lues dans des articles qui les citent) ; borne basse de Müller et al. 2024 (absente de l'article) ; loi de rayon à trois composants | [creation-astres.md § 11](creation-astres.md#11-non-vérifié) | Avertissements S-3 et S-5 ; rayon d'une planète créée à ± 15 % |
 | Statut des données JPL hors États-Unis | [masses-tests-donnees.md](masses-tests-donnees.md#1-sources) | Comme pour les éphémérides |
 
 ## Écarts et précisions vis-à-vis du cadrage
@@ -210,6 +213,8 @@ Signalés à l'orchestrateur ; aucun document de cadrage n'a été modifié.
 | EF-29b | L'avertissement Roche précède presque tout impact | P6 |
 | ENF-07 | Avec 1PN actif, l'énergie newtonienne n'est pas un invariant | Test strict 1PN désactivé + test d'oscillation bornée ([validation.md](validation.md#conservation-enf-07)) |
 | EF-02 « Pluton » | Le barycentre du système Pluton est à ~2 100 km de Pluton | P1 |
+| EF-17 / D158 (E2.1) | « Densité constante par défaut » pour une planète contredit « valeurs liées recalculées » pour une planète créée | Planète de `create-body` : loi de rayon par composition ; densité constante pour les corps réels et `spawn-body` ([creation-astres.md § 2.1](creation-astres.md#21-rayon)) |
+| EF-51 (1) (E2.1) | L'éclairement affiché est en bande V, pas proportionnel à la luminosité totale | Test sur `ρ_V(T) (R/R☉)²/d²` et l'angle d'incidence (`TOL-88`) |
 | ADR-0002 / ENF-08 | Le déterminisme exige que l'horloge de rendu ne coupe jamais un pas, et que les snapshots contiennent l'état interne de l'intégrateur | Contrainte pour solution-architect ([modele-dynamique.md](modele-dynamique.md#déterminisme)) |
 
 ## Points ouverts : tranchés par l'orchestrateur (2026-10-11)
