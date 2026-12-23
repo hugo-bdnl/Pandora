@@ -123,3 +123,8 @@ masse-test, à chiffrer pour P5b.
 ## Amendement (2026-11-23, ADR-0029, D109)
 
 Point 6 (points de synchronisation) complété ([ADR-0029](0029-sous-systemes-planetocentriques-lunes.md) points 2 et 4) : les sous-systèmes de lunes sont coupés à chaque point de synchronisation (et seulement là ; jamais par l'horloge ni par l'avance du global). L'instant d'une dissolution de sous-système est un point de synchronisation de plus. Ces instants restent des fonctions de l'état et du journal, jamais du nombre de masses-tests (EF-03).
+
+## Amendement (2026-12-23, D163, lot 1c d'E2.1) : avance bornée et temps présenté ralenti
+Précise « Effets ». L'avance du monde sur la date présentée est bornée à min(vitesse × 0,25 s, 32 j, 1,5 bloc de masses-tests). Le temps
+présenté ne dépasse pas l'instant publié et ralentit au débit tenu par le calcul. Après une synchronisation dure, l'hôte compare la date
+présentée du moment, ne la déplace que vers l'avant, et relève l'horloge avant de publier la vue.

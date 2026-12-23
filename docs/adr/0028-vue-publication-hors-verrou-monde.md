@@ -318,3 +318,9 @@ commande de test unique, les deux clippy et `cargo fmt --check` de `CLAUDE.md`.
 ## Amendement 2 (2026-11-23, ADR-0029, D109)
 
 Point 2 (vue de `NBodyRegion`) complété ([ADR-0029](0029-sous-systemes-planetocentriques-lunes.md) point 7) : la vue contient aussi les anneaux des sous-systèmes de lunes, partagés par `Arc` en tronçons immuables (prise de vue en O(nombre de systèmes), aucune copie de polynômes). Le plan de lecture distingue un membre de sous-système : position = `r_B` (anneau global) + `ρ_i` (anneau du sous-système), bits identiques à `RegionPropagator::state`. Corps lus en série : 14 → 25. Seuil d'arrêt inchangé (`latest_into` ≤ 0,45 ms en médiane), mesuré au banc B0 (B0-7).
+
+## Amendement 3 (2026-12-23, D163, lot 1c d'E2.1) : horloge à deux vitesses
+L'horloge publiée par l'hôte porte le facteur demandé, la vitesse présentée, un plafond (instant de la vue) et la vitesse réelle, mesurée sur
+le temps présenté (0 si le monde est en erreur). Si une demande d'image précède le premier instant lisible de la vue et que la date présentée
+l'a atteint, `pandora-sampler` échantillonne la date présentée et déclare l'image non exacte. Le fil de simulation attend jusqu'à la prochaine
+tranche due : `sleep` si l'échéance est proche, `recv_timeout` sinon (il dure environ 15 ms sous Windows). Code : `world/src/host/pacing.rs`.

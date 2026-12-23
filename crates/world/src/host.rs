@@ -521,8 +521,9 @@ impl HostHandle {
         (false, None)
     }
 
-    /// Dernière vue de publication (clone d'`Arc` sous un verrou bref) ; `None` : monde sans vue.
-    fn view(&self) -> Option<Arc<PublishView>> {
+    /// Dernière vue de publication (clone d'`Arc` sous un verrou bref) ; `None` : monde sans vue. L'interface y lit les états d'un aperçu
+    /// (`PublishView::states_at`) : ne pas la garder d'une image à l'autre, sa mémoire ne serait pas rendue.
+    pub fn view(&self) -> Option<Arc<PublishView>> {
         lock(&self.shared.view).clone()
     }
 
