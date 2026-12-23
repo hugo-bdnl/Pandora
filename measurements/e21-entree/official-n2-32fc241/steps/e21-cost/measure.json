@@ -1,0 +1,230 @@
+{
+  "checks": [
+    {
+      "ca": "169-COUT",
+      "name": "banc e21_step_cost (contrôle bloc contre monde compris)",
+      "status": "PASS",
+      "measured": "code 0, 85 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "169-COUT",
+      "name": "[e12] noyau massif seul (bloc global isolé) : pas par an simulé et coût d'un pas",
+      "status": "INFO",
+      "measured": "286.6 pas/an, 28.030 us/pas (noyau seul)",
+      "threshold": "consigné",
+      "tol": "CA-169",
+      "detail": "14 corps, IAS15, 1PN solaire, sans aplatissement ; NOYAU SEUL, pas le coût d'un pas dans le monde",
+      "data": {}
+    },
+    {
+      "ca": "169-COUT",
+      "name": "[e12] monde sans rendu, 10000 masses-tests : calcul par an simulé",
+      "status": "INFO",
+      "measured": "0.4946 s/an (2.0220 an/s)",
+      "threshold": "consigné",
+      "tol": "CA-169",
+      "detail": "12 fils, 3 tours, de 0.4888 à 0.4963 s/an",
+      "data": {}
+    },
+    {
+      "ca": "169-COUT",
+      "name": "[e12] monde sans rendu, 0 masses-tests : calcul par an simulé",
+      "status": "INFO",
+      "measured": "0.3310 s/an (3.0209 an/s)",
+      "threshold": "consigné",
+      "tol": "CA-169",
+      "detail": "12 fils, 3 tours, de 0.3278 à 0.3318 s/an",
+      "data": {}
+    },
+    {
+      "ca": "169-COUT",
+      "name": "[reference] noyau massif seul (bloc global isolé) : pas par an simulé et coût d'un pas",
+      "status": "INFO",
+      "measured": "286.6 pas/an, 57.359 us/pas (noyau seul)",
+      "threshold": "consigné",
+      "tol": "CA-169",
+      "detail": "24 corps, IAS15, 1PN solaire, sans aplatissement ; NOYAU SEUL, pas le coût d'un pas dans le monde",
+      "data": {}
+    },
+    {
+      "ca": "169-COUT",
+      "name": "[reference] monde sans rendu, 10000 masses-tests : calcul par an simulé",
+      "status": "INFO",
+      "measured": "0.6665 s/an (1.5004 an/s)",
+      "threshold": "consigné",
+      "tol": "CA-169",
+      "detail": "12 fils, 3 tours, de 0.6642 à 0.6673 s/an",
+      "data": {}
+    },
+    {
+      "ca": "169-COUT",
+      "name": "[reference] monde sans rendu, 0 masses-tests : calcul par an simulé",
+      "status": "INFO",
+      "measured": "0.3955 s/an (2.5282 an/s)",
+      "threshold": "consigné",
+      "tol": "CA-169",
+      "detail": "12 fils, 3 tours, de 0.3901 à 0.3964 s/an",
+      "data": {}
+    },
+    {
+      "ca": "169-COUT",
+      "name": "[tight] noyau massif seul (bloc global isolé) : pas par an simulé et coût d'un pas",
+      "status": "INFO",
+      "measured": "3337.7 pas/an, 53.531 us/pas (noyau seul)",
+      "threshold": "consigné",
+      "tol": "CA-169",
+      "detail": "25 corps, IAS15, 1PN solaire, sans aplatissement ; NOYAU SEUL, pas le coût d'un pas dans le monde",
+      "data": {}
+    },
+    {
+      "ca": "169-COUT",
+      "name": "[tight] monde sans rendu, 10000 masses-tests : calcul par an simulé",
+      "status": "INFO",
+      "measured": "2.5126 s/an (0.3980 an/s)",
+      "threshold": "consigné",
+      "tol": "CA-169",
+      "detail": "12 fils, 3 tours, de 2.4883 à 2.5312 s/an",
+      "data": {}
+    },
+    {
+      "ca": "169-COUT",
+      "name": "[tight] monde sans rendu, 0 masses-tests : calcul par an simulé",
+      "status": "INFO",
+      "measured": "1.0095 s/an (0.9906 an/s)",
+      "threshold": "consigné",
+      "tol": "CA-169",
+      "detail": "12 fils, 3 tours, de 1.0005 à 1.0264 s/an",
+      "data": {}
+    },
+    {
+      "ca": "169-COUT",
+      "name": "coût marginal par pas supplémentaire dans le monde (serrée moins référence), 10000 masses-tests",
+      "status": "INFO",
+      "measured": "605 us/pas (+1.8461 s/an pour +3051.1 pas/an)",
+      "threshold": "consigné",
+      "tol": "CA-169",
+      "detail": "suppose le même nombre de pas dans le monde que dans le bloc isolé ; comprend aussi le 37e corps",
+      "data": {}
+    },
+    {
+      "ca": "169-COUT",
+      "name": "coût marginal par pas supplémentaire dans le monde (serrée moins référence), 0 masses-tests",
+      "status": "INFO",
+      "measured": "201 us/pas (+0.6140 s/an pour +3051.1 pas/an)",
+      "threshold": "consigné",
+      "tol": "CA-169",
+      "detail": "suppose le même nombre de pas dans le monde que dans le bloc isolé ; comprend aussi le 37e corps",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "e21-cost",
+  "perf": {
+    "block": [
+      {
+        "scene": "e12",
+        "bodies": "14",
+        "steps": "2866",
+        "span_years": "10.0015",
+        "steps_per_year": "286.6",
+        "us_per_step": "28.030"
+      },
+      {
+        "scene": "reference",
+        "bodies": "24",
+        "steps": "2866",
+        "span_years": "10.0015",
+        "steps_per_year": "286.6",
+        "us_per_step": "57.359"
+      },
+      {
+        "scene": "tight",
+        "bodies": "25",
+        "steps": "33378",
+        "span_years": "10.0002",
+        "steps_per_year": "3337.7",
+        "us_per_step": "53.531"
+      }
+    ],
+    "world": [
+      {
+        "scene": "e12",
+        "threads": "12",
+        "massive": "26",
+        "test_masses": "10000",
+        "rounds": "3",
+        "years": "3",
+        "s_per_year": "0.4946",
+        "years_per_s": "2.0220",
+        "min_s_per_year": "0.4888",
+        "max_s_per_year": "0.4963"
+      },
+      {
+        "scene": "reference",
+        "threads": "12",
+        "massive": "36",
+        "test_masses": "10000",
+        "rounds": "3",
+        "years": "3",
+        "s_per_year": "0.6665",
+        "years_per_s": "1.5004",
+        "min_s_per_year": "0.6642",
+        "max_s_per_year": "0.6673"
+      },
+      {
+        "scene": "tight",
+        "threads": "12",
+        "massive": "37",
+        "test_masses": "10000",
+        "rounds": "3",
+        "years": "3",
+        "s_per_year": "2.5126",
+        "years_per_s": "0.3980",
+        "min_s_per_year": "2.4883",
+        "max_s_per_year": "2.5312"
+      },
+      {
+        "scene": "e12",
+        "threads": "12",
+        "massive": "26",
+        "test_masses": "0",
+        "rounds": "3",
+        "years": "3",
+        "s_per_year": "0.3310",
+        "years_per_s": "3.0209",
+        "min_s_per_year": "0.3278",
+        "max_s_per_year": "0.3318"
+      },
+      {
+        "scene": "reference",
+        "threads": "12",
+        "massive": "36",
+        "test_masses": "0",
+        "rounds": "3",
+        "years": "3",
+        "s_per_year": "0.3955",
+        "years_per_s": "2.5282",
+        "min_s_per_year": "0.3901",
+        "max_s_per_year": "0.3964"
+      },
+      {
+        "scene": "tight",
+        "threads": "12",
+        "massive": "37",
+        "test_masses": "0",
+        "rounds": "3",
+        "years": "3",
+        "s_per_year": "1.0095",
+        "years_per_s": "0.9906",
+        "min_s_per_year": "1.0005",
+        "max_s_per_year": "1.0264"
+      }
+    ],
+    "commit": "32fc24150553c895e614952798c8d89788fea763",
+    "official": true
+  }
+}

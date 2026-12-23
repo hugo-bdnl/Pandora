@@ -1,0 +1,120 @@
+{
+  "checks": [
+    {
+      "ca": "Q3-portable",
+      "name": "[sonde] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "Q3-portable",
+      "name": "[sonde] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[sonde] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "Q3-portable",
+      "name": "commit embarqué du dossier portable",
+      "status": "PASS",
+      "measured": "32fc24150553",
+      "threshold": "= 32fc24150553",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "Q3-portable",
+      "name": "pandora.exe (SHA-256)",
+      "status": "INFO",
+      "measured": "dae60df987e6cb08...",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "Q3-portable",
+      "name": "GPU, pilote, écran",
+      "status": "INFO",
+      "measured": "AMD Radeon RX 6700  ; 26.12.1 (AMD proprietary shader compiler) ; 165.0 Hz ; 1920x1080",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "Q3-portable",
+      "name": "scène de référence E1.2 (26 corps, 12 lunes) dans les données du portable",
+      "status": "PASS",
+      "measured": "26 corps dont 12 lunes ; grille des sous-systèmes présente",
+      "threshold": "26 corps dont 12 lunes",
+      "tol": "EF-04",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "Q3-portable",
+      "name": "textures des lunes dans le dossier portable",
+      "status": "PASS",
+      "measured": "13/13 présentes",
+      "threshold": "13/13 (`<clé>.ktx2`)",
+      "tol": "CA-137",
+      "detail": "D:\\Projects\\Pandora-portable\\Pandora-0.0.0-e21\\assets\\textures",
+      "data": {}
+    },
+    {
+      "ca": "Q3-portable",
+      "name": "textures des lunes (SHA-256, 16 premiers caractères)",
+      "status": "INFO",
+      "measured": "13 fichiers",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "io 07a3426d16177f9e; europa 04bc169bc80f536f; ganymede 1b402ef555c639f6; callisto ffc8c586b6b915ec; titan d74d7e8700b92f6e; triton 925fd2cb3ccdbf83; charon 678c642bf7e76cec; miranda 20d5d9c1777adf27; ariel e905f3d546ff0ac2; umbriel eccff9f1a2d4e9f6; titania 5fba8e0049f84c92; oberon 51f7b626b5dd0bcc; pluto 8989e2f4a951fbc3",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "probe",
+  "perf": {
+    "probe": {
+      "gitCommit": "32fc24150553c895e614952798c8d89788fea763",
+      "adapter": {
+        "backend": "Vulkan",
+        "device": 29663,
+        "deviceType": "DiscreteGpu",
+        "name": "AMD Radeon RX 6700 ",
+        "vendor": 4098
+      },
+      "driver": {
+        "info": "26.12.1 (AMD proprietary shader compiler)",
+        "name": "AMD proprietary driver"
+      },
+      "displayRefreshHz": 165.0,
+      "resolution": [
+        1920,
+        1080
+      ],
+      "testMassSet": "Full"
+    },
+    "commit": "32fc24150553c895e614952798c8d89788fea763",
+    "official": true
+  }
+}

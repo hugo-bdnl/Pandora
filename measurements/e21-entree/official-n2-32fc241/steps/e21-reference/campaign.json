@@ -1,0 +1,122 @@
+{
+  "perf": {
+    "passes": [
+      {
+        "label": "passe 1",
+        "frames": 11253,
+        "windowS": 69.7324004,
+        "fpsMedian": 170.6455521234889,
+        "frameMsP99": 14.119099999994944,
+        "frameMsMax": 17.885399999997276,
+        "cpuActiveMsMedian": 1.9857,
+        "cpuActiveMsP99": 9.585799999999999,
+        "cpuWaitMsMedian": 3.7131000000000003,
+        "cpuFrameMsMedian": 5.7614,
+        "cpuSubmitMsMedian": 1.2584999999999997,
+        "gpuTotalMsMedian": 3.37264,
+        "gpuPassMsMedian": {
+          "atmosphere_lut": 0.0084,
+          "atmosphere": 0.00876,
+          "overlay": 0.05192,
+          "planets": 0.09864,
+          "stars": 1.02444,
+          "tonemap": 1.80352,
+          "ui": 0.07256
+        },
+        "clampCount": 0,
+        "altitudeMinM": 399999.9999689512,
+        "altitudeMaxM": 1.485280764207567e+16,
+        "yearsPerS": 1.0000016833649534,
+        "longFrames": 0,
+        "cranWallS": 1.6197848000000001,
+        "e21Scene": {
+          "created": 10,
+          "journalEvents": 10,
+          "massive": 36,
+          "publishedMassive": 36,
+          "publishedTestMasses": 10000,
+          "scene": "reference",
+          "testMasses": 10000
+        }
+      },
+      {
+        "label": "passe 2",
+        "frames": 11101,
+        "windowS": 69.7389865,
+        "fpsMedian": 170.00586520235822,
+        "frameMsP99": 14.617999999998688,
+        "frameMsMax": 21.8190000000007,
+        "cpuActiveMsMedian": 1.9930000000000003,
+        "cpuActiveMsP99": 9.661500000000002,
+        "cpuWaitMsMedian": 3.7276999999999996,
+        "cpuFrameMsMedian": 5.7836,
+        "cpuSubmitMsMedian": 1.2595,
+        "gpuTotalMsMedian": 3.36068,
+        "gpuPassMsMedian": {
+          "atmosphere_lut": 0.0084,
+          "atmosphere": 0.00876,
+          "overlay": 0.05268,
+          "planets": 0.09576,
+          "stars": 1.03036,
+          "tonemap": 1.80476,
+          "ui": 0.0726
+        },
+        "clampCount": 0,
+        "altitudeMinM": 399999.99996866926,
+        "altitudeMaxM": 1.4854163984015202e+16,
+        "yearsPerS": 1.0000005314785525,
+        "longFrames": 0,
+        "cranWallS": 1.6288896,
+        "e21Scene": {
+          "created": 10,
+          "journalEvents": 10,
+          "massive": 36,
+          "publishedMassive": 36,
+          "publishedTestMasses": 10000,
+          "scene": "reference",
+          "testMasses": 10000
+        }
+      },
+      {
+        "label": "passe 3",
+        "frames": 11199,
+        "windowS": 69.60003139999999,
+        "fpsMedian": 170.88466993632102,
+        "frameMsP99": 14.192199999996546,
+        "frameMsMax": 18.27120000000093,
+        "cpuActiveMsMedian": 1.9841999999999995,
+        "cpuActiveMsP99": 9.6777,
+        "cpuWaitMsMedian": 3.7041,
+        "cpuFrameMsMedian": 5.7538,
+        "cpuSubmitMsMedian": 1.2527,
+        "gpuTotalMsMedian": 3.36228,
+        "gpuPassMsMedian": {
+          "atmosphere_lut": 0.0084,
+          "atmosphere": 0.00876,
+          "overlay": 0.05224,
+          "planets": 0.09808,
+          "stars": 1.02992,
+          "tonemap": 1.8038,
+          "ui": 0.07256
+        },
+        "clampCount": 0,
+        "altitudeMinM": 399999.99996242265,
+        "altitudeMaxM": 1.4852461005390578e+16,
+        "yearsPerS": 1.0000006792882452,
+        "longFrames": 0,
+        "cranWallS": 1.6624276,
+        "e21Scene": {
+          "created": 10,
+          "journalEvents": 10,
+          "massive": 36,
+          "publishedMassive": 36,
+          "publishedTestMasses": 10000,
+          "scene": "reference",
+          "testMasses": 10000
+        }
+      }
+    ],
+    "commit": "32fc24150553c895e614952798c8d89788fea763",
+    "official": true
+  }
+}

@@ -1,6 +1,6 @@
 # Banc d'entrée d'E2.1 (CA-169) : protocole
 
-Auteur : qa-engineer. Statut : **harnais prêt, campagne officielle non jouée**. Sources : spec 005 § 5 et CA-169 ; D151, ENF-27.
+Auteur : qa-engineer. Statut : **campagne n° 2 recevable, seuils tenus** (`official-n2-32fc241/LECTURE.md` ; n° 1 non recevable, `official-n1-06e3590/`). Sources : spec 005 § 5 et CA-169 ; D151, ENF-27.
 Le protocole de `measurements/4c/PROTOCOLE.md` (et, à travers lui, `measurements/q3/PROTOCOLE.md`) s'applique tel quel pour les conditions,
 les refus, les codes de sortie, la veille, la reprise et l'archivage ; ce document ne dit que les différences.
 

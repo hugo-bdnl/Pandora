@@ -1,0 +1,20 @@
+{
+  "checks": [
+    {
+      "ca": "Q3-build",
+      "name": "cargo banc de coût",
+      "status": "PASS",
+      "measured": "code 0, 372 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "build",
+  "perf": {
+    "commit": "32fc24150553c895e614952798c8d89788fea763",
+    "official": true
+  }
+}
