@@ -1,6 +1,6 @@
 # Vision : Pandora
 
-_Version : **2026-12-08 (vision v3)** : mode « dieu », vivant autonome, civilisations décidées par une IA, ex-E5 éclatée en étapes E5 à E10 (D123 à D134 ; proposition d'origine : [vision-v3-proposition.md](vision-v3-proposition.md)) ; 2026-12-23 : S2.1 chiffré (D147 à D159). Versions précédentes : 2026-10-15 (pivot univers, D22 à D25), 2026-11-23 (stack D36, critère S1.5). Sources : [brief-v2-univers.md](brief-v2-univers.md) (objectifs U-01 à U-11, contraintes C-01 à C-05), [brief.md](brief.md), [decisions-owner.md](decisions-owner.md). Les critères marqués `[proposition PO]` ne sont pas des décisions owner._
+_Version : **2026-12-08 (vision v3)** : mode « dieu », vivant autonome, civilisations décidées par une IA, ex-E5 éclatée en étapes E5 à E10 (D123 à D134 ; proposition d'origine : [vision-v3-proposition.md](vision-v3-proposition.md)) ; 2026-12-23 : S2.1 chiffré (D147 à D159) ; 2026-12-24 : S2.2 à S2.4 (D177 à D182). Versions précédentes : 2026-10-15 (pivot univers, D22 à D25), 2026-11-23 (stack D36, critère S1.5). Sources : [brief-v2-univers.md](brief-v2-univers.md) (objectifs U-01 à U-11, contraintes C-01 à C-05), [brief.md](brief.md), [decisions-owner.md](decisions-owner.md). Les critères marqués `[proposition PO]` ne sont pas des décisions owner._
 
 ## En une phrase
 
@@ -69,6 +69,9 @@ Détail des jalons et des livrables : [perimetre.md § Feuille de route](perimet
 | S1.4 | 1 | Architecture prête pour l'univers | ENF-21 à ENF-25 prouvés par tests synthétiques (objet à 10²⁶ m, système fictif hors du système solaire, générateur procédural de test) |
 | S1.5 | 1 (E1.2) | Éclipse réelle reproduite | Les 5 captures à date réelle de D106 (dont l'éclipse de Soleil du 2026-08-12 et l'éclipse de Lune du 2026-03-03) validées par l'owner, tests de différence d'image verts (EF-04b) ; instants des éclipses Terre–Lune à ±1 min et des transits galiléens à ±2 min, 10 ans après T0 (D103, EF-04) ; preuves : spec 004 CA-123 et CA-104 |
 | S2.1 | 2 (E2.1) | Création d'une étoile et d'une planète, apparition au lieu choisi | Étoile de 1 M☉ et planète à 1 au créées par le formulaire (EF-47, EF-48) : luminosité, rayon et température de l'étoile égaux au modèle (`TOL-28`) ; orbite posée égale à la saisie et température d'équilibre égale à la formule sourcée (EF-53), à `TOL-83` et `TOL-82` ; système sauvegardé puis rechargé bit-identique (ENF-28) ; ≥ 60 fps médian et ≥ 1 an/s sur la scène de référence E2.1 (ENF-27) |
+| S2.2 | 2 (E2.2a) | Événements extrêmes et millénaires | Avance de 10 000 ans menée à son terme, écart à DE441 ≤ `TOL-xx` et précision affichée (EF-63, EF-64) ; étoile forcée à exploser et planète rompue par marée : masses et orbites au modèle publié (EF-56, EF-65) ; partie rechargée bit-identique (ENF-29) |
+| S2.3 | 2 (E2.2b) | Vie d'une étoile | Éclat d'une étoile suivi sur sa vie, écart au modèle publié ≤ `TOL-xx` (EF-35) ; Soleil mené au-delà de sa phase de géante : Terre avalée (EF-37) ; même graine, même futur au bit près (EF-68) |
+| S2.4 | 2 (E2.3) | Événements vus de l'espace | Planète détruite, supernova et impact : captures validées par l'owner, état physique bit-identique avec et sans animation (EF-57, EF-58, EF-61) |
 | S3.1 | 3 | Exploration continue | Vol de l'orbite terrestre jusqu'à une autre galaxie sans écran de chargement ni tremblement |
 | S3.2 | 3 | Univers stable | Un lieu procédural revisité est identique bit à bit |
 | S4.1 | 4 | Surfaces visitables | Descente continue de l'orbite à 2 m du sol, sur un corps réel et sur une planète créée |

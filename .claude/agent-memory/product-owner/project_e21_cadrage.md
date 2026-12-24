@@ -10,4 +10,4 @@ metadata:
 PO interpretations not decided by the owner: "la plus lumineuse" (D148) read as largest flux received by the body; EF-57 triggers (tidal rupture, super-catastrophic collision while dynamics still merge); modeleur in E4.3; post-creation edits limited to the EF-16 list.
 
 **Why:** owner rule, 2026-12-23: anything already in the plan keeps its stage, nothing is brought forward; only what is planned nowhere gets added.
-**How to apply:** before placing a request, look for it in perimetre.md and the event catalogue. Next free IDs: EF-59, ENF-29, R48. See [[project-vision-v3]].
+**How to apply:** before placing a request, look for it in perimetre.md and the event catalogue. Next free IDs: see [[project-e22-cadrage]]. See [[project-vision-v3]].

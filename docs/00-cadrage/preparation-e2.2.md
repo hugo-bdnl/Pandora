@@ -1,5 +1,7 @@
 # Préparation du cadrage d'E2.2 « Astres vivants »
 
+> **Document remplacé le 2026-12-24** par [perimetre.md § E2.2a](perimetre.md#e22a--événements-visiteurs-et-avance-longue) et [§ E2.2b](perimetre.md#e22b--vie-des-étoiles-et-bonds), et par [exigences.md § E2.2a et E2.2b](exigences.md#e22a-et-e22b). Décisions : D177 à D182 de [decisions-owner.md](decisions-owner.md). Gardé pour l'historique : ne pas s'y référer pour développer.
+
 _Version : 2026-12-24. Auteur : product-owner. **Rien n'est décidé ici** : tout est `[proposition PO]`, sauf ce qui cite une décision (Dxx) ou une exigence (EF-xx)._
 _Choix de modèle physique, formules, seuils et tolérances : `docs/physics/options-e2.2.md` (`astrophysicist`, en cours d'écriture, noté **OPT** ; non lu ici)._
 

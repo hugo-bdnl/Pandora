@@ -137,6 +137,11 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   sans exploser ; les cas qui explosent (naines blanches, étoile massive en fin de vie) sont à sourcer. À cadrer en E2.2 :
   expliquer à l'utilisateur pourquoi, lui proposer l'explosion forcée (EF-56) ; destruction par une supernova selon l'énergie reçue (1/d²). Fusion réaliste de deux étoiles : E2.4 (A7).
 
+## Temps long (E2.2)
+
+- Éventail de futurs (D177) et millions d'années calculés (D178) : aucun livrable ; à placer à la clôture d'E2.2b, coûts mesurés.
+- Colonne « Aujourd'hui » de `catalogue-evenements.md` : décrit encore E1.2.
+
 ## Transverses
 
 - Avant E3 : ADR chargement / niveau de détail selon la caméra (idée owner du 2026-12-24 : ne garder en mémoire que la zone regardée,

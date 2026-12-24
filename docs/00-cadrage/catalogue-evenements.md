@@ -1,6 +1,6 @@
 # Catalogue des événements physiques : Pandora
 
-_Version : 2026-12-23 (D147 à D159). Demande owner : le moteur gère toutes sortes d'événements physiques et leurs conséquences. Ce tableau dit ce qui existe, ce qui est planifié et ce qui ne l'est nulle part. Règle owner : ce qui est déjà au plan garde son étape. Exigences : [exigences.md](exigences.md). Livrables : [perimetre.md](perimetre.md#livrables-autonomes-et-dépendances)._
+_Version : 2026-12-23 (D147 à D159) ; 2026-12-24 : lignes d'E2.2a et d'E2.2b (D177 à D182). Demande owner : le moteur gère toutes sortes d'événements physiques et leurs conséquences. Ce tableau dit ce qui existe, ce qui est planifié et ce qui ne l'est nulle part. Règle owner : ce qui est déjà au plan garde son étape. Exigences : [exigences.md](exigences.md). Livrables : [perimetre.md](perimetre.md#livrables-autonomes-et-dépendances)._
 
 « Aujourd'hui » = version E1.2 (D146). « — » = sans objet. « Aucune » = aucune animation prévue.
 
@@ -14,11 +14,11 @@ _Version : 2026-12-23 (D147 à D159). Demande owner : le moteur gère toutes sor
 | Supprimer un corps | Orbites recalculées sans lui | Livré | E1.1 | — | EF-20 |
 | Créer un météore, un astéroïde, ou tirer sur une cible | Trajectoire, impact éventuel | Livré | E1.1 | — | EF-21 à EF-23 |
 | Créer une planète ou une étoile complète | Orbites perturbées, éclairage, température d'équilibre | Partiel : masse, rayon, position et vitesse seulement | E2.1 | — | D147 à D155, EF-47 à EF-53 |
-| Étoile créée trop près de la Terre | Terre arrachée à son orbite, éjectée ou absorbée ; rupture par marée | Orbites et fusion calculées ; rupture seulement signalée | Orbites : E1.1 ; rupture : E2.2 | Destruction : E2.3 | EF-25, EF-29b, EF-57 |
+| Étoile créée trop près de la Terre | Terre arrachée à son orbite, éjectée ou absorbée ; rupture par marée | Orbites et fusion calculées ; rupture seulement signalée | Orbites : E1.1 ; rupture : E2.2a | Destruction : E2.3 | EF-25, EF-65, EF-57 |
 | Lune arrachée à sa planète ou percutée | Nouvelle orbite, notification | Livré | E1.2 | — | EF-45, D137 |
 | Éclipse, transit, ombre des anneaux | Lumière reçue réduite | Livré | E1.2 | E1.2 (rendu en direct) | EF-04b |
-| Passage d'un objet interstellaire | Trajectoire hyperbolique, perturbations | Non | E2.2 | — | EF-38, EF-39 |
-| Passage sous la limite de Roche | Rupture de l'astre par marée | Avertissement seul | E2.2 | E2.3 pour une planète | Q7, EF-29b, D152 |
+| Passage d'un objet interstellaire (ʻOumuamua, Borisov, 3I/ATLAS ou inventé) | Trajectoire hyperbolique, accélération mesurée des trois réels, perturbations | Non | E2.2a | — | EF-38, EF-39 |
+| Passage sous la limite de Roche | Planète ou lune rompue par marée : un amas si l'orbite est liée, deux lors d'un passage rapide ; petits corps : avertissement seulement | Avertissement seul | E2.2a | E2.3 pour une planète | Q7, EF-65, EF-29b, D152, D180 |
 
 ### Impacts
 
@@ -33,9 +33,11 @@ _Version : 2026-12-23 (D147 à D159). Demande owner : le moteur gère toutes sor
 
 | Événement | Conséquences physiques attendues | Aujourd'hui | Physique | Animation | Source |
 |---|---|---|---|---|---|
-| Vieillissement d'une étoile | Luminosité, rayon et température changent ; la température des planètes suit | Non | E2.2 | Aucune | EF-35, EF-37 |
-| Vent stellaire | Perte de masse, effets sur les orbites | Non | E2.2 | Aucune | EF-36 |
-| Supernova, naturelle ou forcée | Masse perdue, reste, orbites défaites, rayonnement reçu par les planètes | Non | E2.2 | E2.3 | D152, D153, EF-56, EF-58 |
+| Vieillissement d'une étoile, pendant un bond de toute la partie | Luminosité, rayon et température changent ; la température des planètes suit ; planètes créées redessinées | Non | E2.2b | Défilé du bond : E2.2b, détachable | EF-35, EF-37, EF-67, EF-70, D179, D182 |
+| Planète engloutie par son étoile devenue géante | Planète absorbée, marée de la géante comprise : le Soleil avale la Terre | Non | E2.2b | Aucune | EF-37 |
+| Vent stellaire | Perte de masse, effets sur les orbites | Non | E2.2b | Aucune | EF-36 |
+| Supernova, naturelle ou forcée | Masse perdue, reste, orbites défaites, énergie reçue par les planètes, « destruction possible, estimation » ; petite étoile forcée : entièrement détruite | Non | Forcée : E2.2a ; naturelle : E2.2b | E2.3 | D152, D153, D180, EF-56, EF-58 |
+| Effondrement d'une étoile très massive en trou noir, sans explosion | Trou noir, explication à l'écran ; explosion forcée possible | Non | E2.2b (explication dès E2.2a) | Aucune | EF-56 (5) |
 
 ### Vivant et civilisations
 
@@ -60,8 +62,8 @@ Ils n'étaient prévus dans aucun livrable ; l'owner les a tous placés par doma
 | # | Placement | Événement | Conséquences physiques attendues | Aujourd'hui | Mention existante |
 |---|---|---|---|---|---|
 | A1 | E2.4 | Fragmentation réelle d'une collision | Fragments simulés, qui orbitent et retombent ; anneau ou lune possibles | Débris estimés, non simulés | « Hors E1 » ([perimetre.md](perimetre.md#hors-périmètre)) |
-| A2 | E2.4 | Marées à long terme | Lune qui s'éloigne, rotation qui se verrouille, orbites circularisées | Non | Notée « à réévaluer en E2 » avant ce cadrage, sans livrable |
-| A3 | E2.4 | Pression de radiation et forces non gravitationnelles | Dérive des petits corps et des comètes | Non | Comme A2 |
+| A2 | E2.4 | Marées à long terme | Lune qui s'éloigne, rotation qui se verrouille, orbites circularisées (marée d'une étoile géante pendant un bond : dès E2.2b, EF-37) | Non | Notée « à réévaluer en E2 » avant ce cadrage, sans livrable |
+| A3 | E2.4 | Pression de radiation et forces non gravitationnelles | Dérive des petits corps et des comètes (trois visiteurs réels : dès E2.2a, EF-38) | Non | Comme A2 |
 | A4 | E2.4 | Activité d'une comète | Dégazage, perte de masse, queue visible | Non | Aucune |
 | A5 | Étape 4 | Éruption stellaire et tempête magnétique | Rayonnement et particules reçus, aurores | Non | Champ magnétique d'une planète créée à l'étape 4 (D154), sans événement associé |
 | A6 | Étape 4 | Perte d'atmosphère sous l'effet d'une étoile proche | Atmosphère qui s'échappe, masse et climat modifiés | Non | Aucune |
