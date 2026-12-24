@@ -172,6 +172,18 @@ impl SpawnState {
     }
 
     /// Écrit les nombres préremplis avec le séparateur décimal de la langue.
+    /// Change de région : l'orbite de ceinture proposée et non touchée se recalcule autour de la nouvelle étoile.
+    pub(super) fn set_region(&mut self, view: &UiView<'_>, region: RegionId) {
+        let mut proposed = self.clone();
+        proposed.propose_belt_orbit(view);
+        let small = matches!(self.kind, SpawnKindView::Asteroid | SpawnKindView::Meteor);
+        let untouched = proposed.position == self.position && proposed.velocity == self.velocity;
+        self.region = Some(region);
+        if small && untouched {
+            self.propose_belt_orbit(view);
+        }
+    }
+
     pub(super) fn localize(&mut self, lang: Lang) {
         if lang != Lang::Fr {
             return;

@@ -20,16 +20,20 @@ use egui_winit::egui;
 use pandora_app::creator_host::{CreatorHost, FrameInput};
 use pandora_app::creator_preview::PreviewCentre;
 use pandora_app::dispatch::{DispatchState, TimeContext, dispatch};
+use pandora_app::preview_bridge::{preview_draw, preview_source};
 use pandora_app::product_camera::nav_targets;
 use pandora_app::product_events::EventsCache;
 use pandora_app::product_file::scenario_config;
 use pandora_coords::UniversePos;
+use pandora_coords::glam::DVec3;
 use pandora_i18n::{Catalog, Lang};
 use pandora_model::{ObjectId, PropertyKey, Selection, StateVector};
 use pandora_navigation::{CameraMode, CameraModeRequest, CameraRig, KeyState, NavInput};
 use pandora_ui::creator::{CreatorKind, Linked};
+use pandora_ui::panels::event_form::creator::model as creator_model;
 use pandora_ui::panels::event_form::creator::{CreatorState, PlacementChoice};
 use pandora_ui::panels::event_form::{Form, FormRequest, request_open};
+use pandora_ui::panels::events::journal::{Entry, JournalIndex};
 use pandora_ui::panels::inspector;
 use pandora_ui::{Ui, UiCommand, UiView};
 use pandora_world::{HostCommand, HostHandle, HostNotice};
@@ -1109,5 +1113,195 @@ fn e21_3b_the_host_gives_the_colours_of_the_comparison() {
             assert_eq!(colour, tint.reflectance());
             assert_eq!(got.reference_colour_linear_srgb, None);
         }
+    }
+}
+
+fn length(v: [f64; 3]) -> f64 {
+    v.iter().map(|x| x * x).sum::<f64>().sqrt()
+}
+
+/// Crée une étoile de 1 M☉ dans un système isolé, sans toucher à la distance ni à la direction ; rend ce que les champs
+/// proposaient.
+fn create_system(product: &mut Product<'_>, name: &str) -> (ObjectId, String, String) {
+    product.open(FormRequest::Create(CreatorKind::Star));
+    let scene = product.scene();
+    let view = scene.view(product.selected);
+    product
+        .form()
+        .set_placement(&view, PlacementChoice::Isolated);
+    drop(scene);
+    product.form().name = name.to_owned();
+    product.settle();
+    assert!(product.creator.preview().is_none(), "aucun aperçu d'orbite");
+    let texts = &product.form().isolated;
+    let proposed = (texts.distance.clone(), texts.longitude.clone());
+    product.submit();
+    (product.id_of(name), proposed.0, proposed.1)
+}
+
+#[test]
+fn lot5b_an_isolated_star_then_a_planet_at_1_au_from_the_form() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    let (alpha, distance, longitude) = create_system(&mut product, "Alpha");
+    assert_eq!((distance.as_str(), longitude.as_str()), ("50000", "0"));
+    assert_eq!(product.host.regions().len(), 2);
+    let region = product.host.regions()[1].clone();
+    assert_eq!(region.primary, Some(alpha));
+
+    // « Aller à l'astre » du journal mène à l'étoile.
+    let scene = product.scene();
+    let view = scene.view(None);
+    let catalog = Catalog::new(Lang::Fr).expect("catalogue");
+    let journal = JournalIndex::default().refreshed(&view, &catalog);
+    assert!(matches!(journal.entries(), [Entry::Single(row)] if row.goto == Some(alpha)));
+    drop(scene);
+
+    // Planète : l'étoile sélectionnée est le centre proposé, à 1 au.
+    product.selected = Some(alpha);
+    product.open(FormRequest::Create(CreatorKind::Planet));
+    assert_eq!(product.form().centre, Some(alpha));
+    product.form().name = "Beta".to_owned();
+    product.settle();
+    product.submit();
+    let beta = product.id_of("Beta");
+    assert_eq!(
+        product.host.objects().get(beta).expect("objet").region,
+        region.id
+    );
+    let relative = |product: &Product<'_>| {
+        let (star, planet) = (product.state_of(alpha), product.state_of(beta));
+        length(std::array::from_fn(|k| {
+            planet.position_m[k] - star.position_m[k]
+        }))
+    };
+    assert!((relative(&product) / AU_M - 1.0).abs() < 1e-6);
+    // Elle reste en orbite : après 30 jours, toujours à 1 au de son étoile (GM de 1 M☉).
+    let start = product.host.present_tdb_s().0;
+    let before = product.state_of(beta).position_m;
+    product
+        .host
+        .send(HostCommand::SetWarp(10.0 * 86_400.0))
+        .expect("vitesse");
+    product
+        .host
+        .send(HostCommand::Pause(false))
+        .expect("reprise");
+    until("30 jours", || {
+        product.host.present_tdb_s().0 - start > 30.0 * 86_400.0
+    });
+    product.host.send(HostCommand::Pause(true)).expect("pause");
+    until("pause", || product.host.clock().is_paused());
+    let after = product.state_of(beta).position_m;
+    let moved = length(std::array::from_fn(|k| after[k] - before[k]));
+    assert!(moved > 0.4 * AU_M, "{moved}");
+    let radius = relative(&product) / AU_M;
+    assert!((radius - 1.0).abs() < 1e-3, "{radius}");
+
+    // La fiche : la distance à l'étoile, et elle seule.
+    product.selected = Some(beta);
+    let scene = product.scene();
+    let view = scene.view(Some(beta));
+    let model = inspector::rows(&view, &catalog).expect("fiche");
+    let value = |key: &str| {
+        let label = catalog.tr(key, &[]);
+        model
+            .rows
+            .iter()
+            .find(|r| r.label == label)
+            .and_then(|r| r.value_si)
+    };
+    let distance = value("ui-row-distance-star").expect("distance à l'étoile");
+    assert!((distance / AU_M - 1.0).abs() < 1e-3);
+    assert_eq!(value("ui-row-distance-sun"), None);
+}
+
+#[test]
+fn lot5b_the_second_system_is_proposed_elsewhere_and_a_conflict_is_said_in_the_form() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    create_system(&mut product, "Alpha");
+    let (_, _, longitude) = create_system(&mut product, "Gamma");
+    assert_eq!(longitude, "90");
+    assert_eq!(product.host.regions().len(), 3);
+
+    // La direction du premier système : refus dit avant l'envoi.
+    product.open(FormRequest::Create(CreatorKind::Star));
+    let scene = product.scene();
+    let view = scene.view(None);
+    product
+        .form()
+        .set_placement(&view, PlacementChoice::Isolated);
+    drop(scene);
+    product.settle();
+    assert_eq!(product.form().isolated.longitude, "180");
+    product.form().isolated.longitude = "0".to_owned();
+    product.settle();
+    let message = refusal_message(&mut product);
+    assert!(
+        message.contains("another") || message.contains("other"),
+        "{message}"
+    );
+
+    // Distance sous le minimum : refus en au.
+    product.form().isolated.longitude = "180".to_owned();
+    product.form().isolated.distance = "1000".to_owned();
+    product.settle();
+    let message = refusal_message(&mut product);
+    assert!(
+        message.contains("1000") && message.contains("au"),
+        "{message}"
+    );
+
+    // Masse trop grande : 90 000 au imposés, TX-13, et le système se crée.
+    product.form().isolated.distance = String::new();
+    product.form().mass = "100".to_owned();
+    product.settle();
+    assert_eq!(product.form().isolated.distance, "90000");
+}
+
+/// Le refus affiché par le formulaire, sans les marques d'isolation de Fluent.
+fn refusal_message(product: &mut Product<'_>) -> String {
+    let scene = product.scene();
+    let view = scene.view(None);
+    let catalog = Catalog::new(Lang::En).expect("catalogue");
+    let state = product.form();
+    creator_model::model(state, &view, &catalog)
+        .refusal
+        .expect("refus")
+        .replace(['\u{2068}', '\u{2069}'], "")
+}
+
+/// L'aperçu d'un placement par position et vitesse, sans corps de référence, est dessiné à l'endroit où l'astre naît :
+/// l'origine de sa région, et non celle de l'univers.
+#[test]
+fn lot5b_the_preview_of_a_state_placement_is_drawn_where_the_body_is_posed() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    let (alpha, _, _) = create_system(&mut product, "Alpha");
+    for (name, centre) in [("Solaire", SUN), ("Lointaine", alpha)] {
+        product.open(FormRequest::Create(CreatorKind::Planet));
+        let state = product.form();
+        state.name = name.to_owned();
+        state.placement = PlacementChoice::State;
+        state.centre = Some(centre);
+        state.reference = None;
+        state.position = ["2,5".into(), "0,4".into(), "0,1".into()];
+        state.velocity = ["0".into(), "19".into(), "0".into()];
+        product.settle();
+        let preview = product.creator.preview().expect("aperçu").clone();
+        let source = preview_source(&preview, Some(&product.host));
+        let draw = preview_draw(&source, &[]).expect("tracé");
+        let drawn = draw
+            .centre
+            .try_add(DVec3::from_array(draw.body_from_centre_m))
+            .expect("position");
+        product.submit();
+        let id = product.id_of(name);
+        let t = product.host.present_tdb_s().0;
+        product.state_of(id);
+        let posed = product.host.state_of(id, t).expect("état").0.position;
+        let gap = UniversePos::delta_m(drawn, posed).length();
+        assert!(gap < 1.0, "{name} : {gap} m");
     }
 }

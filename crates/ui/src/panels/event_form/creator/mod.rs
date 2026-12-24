@@ -4,13 +4,14 @@
 
 mod aid;
 pub mod draw;
+pub mod isolated;
 pub mod model;
 pub mod payload;
 pub mod refusal;
 
 use pandora_i18n::Catalog;
 use pandora_i18n::keys::ui;
-use pandora_model::{DynamicsRole, Object, ObjectId, PropertyKey, Selection, keys};
+use pandora_model::{DynamicsRole, Object, ObjectId, PropertyKey, RegionId, Selection, keys};
 
 use crate::creator::units::{
     AU_M, DAY_S, DEG_RAD, EARTH_MASS_KG, EARTH_RADIUS_M, GM_SUN_M3_PER_S2, HOUR_S, KM_M, PERCENT,
@@ -31,6 +32,8 @@ pub use self::model::Alert;
 
 /// Catégorie des étoiles (`content::categories::Star`).
 const STAR_CATEGORY: &str = "star";
+/// Région du système solaire ; toute autre est un système isolé.
+pub(crate) const SOLAR_SYSTEM: RegionId = RegionId(0);
 /// Distance proposée d'une étoile neuve, au (spec 005 § 5, scène de référence : étoile A à 1 000 au).
 const DEFAULT_STAR_DISTANCE_AU: &str = "1000";
 /// Distance proposée d'une planète neuve autour d'une étoile, au (convention du formulaire).
@@ -45,6 +48,8 @@ pub enum PlacementChoice {
     Unchanged,
     Orbit,
     State,
+    /// Système isolé, loin du Soleil : création d'une étoile seulement.
+    Isolated,
 }
 
 /// Valeur liée telle que saisie.
@@ -119,6 +124,8 @@ pub struct CreatorState {
     pub position: [String; 3],
     /// km/s.
     pub velocity: [String; 3],
+    /// Distance et direction d'un système isolé.
+    pub isolated: isolated::IsolatedTexts,
     pub when: WhenState,
     /// Dernière réponse de l'hôte.
     pub assessment: Option<CreatorEvaluation>,
@@ -248,13 +255,40 @@ fn is_star(view: &UiView<'_>, id: ObjectId) -> bool {
         .is_some_and(|o| o.category.0 == STAR_CATEGORY)
 }
 
-/// Centre proposé : l'étoile sélectionnée, sinon la première étoile.
+/// L'étoile d'une région : son primaire, sinon sa première étoile, sinon son premier corps massif.
+fn star_of_region(view: &UiView<'_>, region: RegionId) -> Option<ObjectId> {
+    let primary = view
+        .regions
+        .iter()
+        .find(|r| r.id == region)
+        .and_then(|r| r.primary)
+        .filter(|id| view.objects.get(*id).is_some());
+    let in_region = || view.objects.iter().filter(move |o| o.region == region);
+    primary
+        .or_else(|| {
+            in_region()
+                .find(|o| o.category.0 == STAR_CATEGORY)
+                .map(|o| o.id)
+        })
+        .or_else(|| in_region().find(|o| is_massive(view, o)).map(|o| o.id))
+}
+
+/// Centre proposé : l'étoile sélectionnée ; l'étoile du système isolé de l'astre sélectionné ; sinon la première étoile.
 fn default_centre(view: &UiView<'_>) -> Option<ObjectId> {
     let selected = match view.selected {
-        Some(Selection::Object(id)) if is_star(view, id) => Some(id),
+        Some(Selection::Object(id)) => view.objects.get(id),
         _ => None,
     };
-    selected.or_else(|| {
+    let of_selection = selected.and_then(|o| {
+        if o.category.0 == STAR_CATEGORY {
+            Some(o.id)
+        } else {
+            (o.region != SOLAR_SYSTEM)
+                .then(|| star_of_region(view, o.region))
+                .flatten()
+        }
+    });
+    of_selection.or_else(|| {
         view.objects
             .iter()
             .find(|o| o.category.0 == STAR_CATEGORY)
@@ -298,6 +332,7 @@ impl CreatorState {
             frame: FrameChoice::Primary,
             position: ["1".to_owned(), zero(), zero()],
             velocity: [zero(), zero(), zero()],
+            isolated: Default::default(),
             when: WhenState::default(),
             assessment: None,
             pending: None,

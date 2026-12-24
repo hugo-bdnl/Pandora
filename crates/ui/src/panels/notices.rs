@@ -292,6 +292,17 @@ fn shown_event_number(id: EventId, index: &EventIndex) -> i64 {
     )
 }
 
+/// Nom de l'argument qui compte les systèmes isolés perdus par un saut.
+const CREATED_REGIONS_ARG: &str = "created_regions";
+
+/// Un compte de systèmes isolés passe en nombre : le message tait le cas zéro.
+fn typed_arg<'a>(name: &str, value: &'a str) -> Arg<'a> {
+    match value.parse::<i64>() {
+        Ok(count) if name == CREATED_REGIONS_ARG => Arg::Int(count),
+        _ => Arg::Str(value),
+    }
+}
+
 fn plain_row(
     notice: &HostNoticeView,
     index: &EventIndex,
@@ -308,7 +319,7 @@ fn plain_row(
         .collect();
     let args: Vec<(&str, Arg<'_>)> = shown
         .iter()
-        .map(|(name, value)| (name.as_str(), Arg::Str(value)))
+        .map(|(name, value)| (name.as_str(), typed_arg(name, value)))
         .collect();
     let confirm = confirm_command(notice, view).map(|command| ConfirmOffer {
         label: catalog.tr(ui::TIME_CONFIRM_JUMP, &[]),

@@ -14,6 +14,10 @@ event-out-of-bounds =
         [gm] The gravitational parameter GM entered ({ $value } m³/s²) is outside the accepted physical bounds.
         [position] The position entered ({ $value } m) is outside the accepted physical bounds.
         [velocity] The velocity entered ({ $value } m/s) is outside the accepted physical bounds.
+        [distance] The entered distance to the Sun ({ $value } m) is outside the range allowed for this mass.
+        [system-distance] This system would be { $value } m from another isolated system: too close.
+        [longitude] The entered longitude ({ $value } rad) is not a valid angle.
+        [latitude] The entered latitude ({ $value } rad) must be between -90 and 90°.
        *[other] The value entered for { $quantity } ({ $value }) is outside the accepted physical bounds.
     }
 event-aim-unavailable = Aimed shots are not available here: the simulation sandbox is missing.

@@ -23,6 +23,13 @@ pub const ROW_MASS: &str = "ui-row-mass";
 pub const ROW_RADIUS: &str = "ui-row-radius";
 pub const ROW_SPEED: &str = "ui-row-speed";
 pub const ROW_DISTANCE_SUN: &str = "ui-row-distance-sun";
+/// Vitesse et distance d'un corps d'un système isolé, à son étoile.
+pub const ROW_SPEED_STAR: &str = "ui-row-speed-star";
+pub const ROW_DISTANCE_STAR: &str = "ui-row-distance-star";
+/// Ligne de tête d'un rapport d'impact. Arguments : `projectile`, `target`.
+pub const REPORT_PARTIES: &str = "ui-report-parties";
+/// Nom d'un petit corps du catalogue sans nom.
+pub const REPORT_CATALOG_BODY: &str = "ui-report-catalog-asteroid";
 /// Nom d'une région : `ui-region-<nom>` si la clé existe, le nom brut sinon (comme `ui-model-<id>`).
 pub const REGION_SOLAR_SYSTEM: &str = "ui-region-solar-system";
 pub const VALUE_UNAVAILABLE: &str = "ui-value-unavailable";
@@ -511,6 +518,10 @@ pub const ALL: &[&str] = &[
     ROW_RADIUS,
     ROW_SPEED,
     ROW_DISTANCE_SUN,
+    ROW_SPEED_STAR,
+    ROW_DISTANCE_STAR,
+    REPORT_PARTIES,
+    REPORT_CATALOG_BODY,
     REGION_SOLAR_SYSTEM,
     VALUE_UNAVAILABLE,
     STATE_APPROXIMATE,

@@ -110,6 +110,7 @@ pub fn rows_with(
     let state = view.selected_state;
     let exact = view.selected_state_exact;
     let (speed, distance) = state_rows(object, state, exact, &ctx);
+    let (speed, distance) = relative_to_star(region, id, speed, distance, catalog);
     let model = InspectorModel {
         object: id,
         title: catalog.tr(ui::INSPECTOR_TITLE, &[]),
@@ -138,8 +139,8 @@ pub fn rows_with(
             )),
             Some(radius_row(object, &ctx)),
             map_row(view.map_coverages.get(&id), &ctx),
-            Some(speed),
-            Some(distance),
+            speed,
+            distance,
             luminosity_row(object, &ctx),
             temperature_row(object, &ctx),
         ]
@@ -480,6 +481,31 @@ fn radius_row(object: &Object, ctx: &DetailCtx<'_>) -> Row {
         provenance,
         detail(provenance, ctx),
         ctx,
+    )
+}
+
+/// Dans un système isolé, la vitesse et la distance se rapportent à son étoile ; ni pour l'étoile elle-même ni sans
+/// étoile. Le système solaire garde les lignes au Soleil.
+fn relative_to_star(
+    region: Option<&Region>,
+    object: ObjectId,
+    speed: Row,
+    distance: Row,
+    catalog: &Catalog,
+) -> (Option<Row>, Option<Row>) {
+    let Some(region) = region.filter(|r| r.id.0 != 0) else {
+        return (Some(speed), Some(distance));
+    };
+    if region.primary.is_none_or(|star| star == object) {
+        return (None, None);
+    }
+    let named = |row: Row, key| Row {
+        label: catalog.tr(key, &[]),
+        ..row
+    };
+    (
+        Some(named(speed, ui::ROW_SPEED_STAR)),
+        Some(named(distance, ui::ROW_DISTANCE_STAR)),
     )
 }
 

@@ -33,6 +33,7 @@ pub struct Fixture {
     pub planet_masses: pandora_ui::PlanetMasses,
     pub map_coverages: pandora_ui::MapCoverages,
     pub moon_names: pandora_ui::MoonNames,
+    pub body_names: pandora_ui::BodyNames,
 }
 
 impl Fixture {
@@ -46,6 +47,7 @@ impl Fixture {
             planet_masses: pandora_ui::planet_masses(&data),
             map_coverages: pandora_ui::MapCoverages::new(),
             moon_names: pandora_ui::moon_names(&data),
+            body_names: pandora_ui::body_names(&data),
             data,
             registries,
         }
@@ -183,6 +185,7 @@ impl<'a> Scene<'a> {
             g_m3_per_kg_s2: GRAVITATIONAL_CONSTANT_M3_PER_KG_S2,
             planet_masses: &self.fixture.planet_masses,
             moon_names: &self.fixture.moon_names,
+            body_names: &self.fixture.body_names,
             event_log: &self.events.log,
             event_statuses: &self.events.statuses,
             event_limits: &self.events.limits,

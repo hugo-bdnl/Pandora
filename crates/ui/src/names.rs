@@ -3,6 +3,9 @@
 use std::collections::BTreeMap;
 
 use pandora_data::DataSet;
+use pandora_data::initial::FIRST_RUNTIME_OBJECT_ID;
+use pandora_data::testmasses::FIRST_TESTMASS_OBJECT_ID;
+use pandora_i18n::keys::ui;
 use pandora_i18n::{Catalog, Lang};
 use pandora_model::{CategoryRegistry, DynamicsRole, Object, ObjectId, ObjectStore, Provenance};
 
@@ -14,6 +17,13 @@ use crate::format::translate_if_known;
 /// Noms (anglais) des corps de catégorie `moon` des données, par identifiant : lus une fois par l'hôte. Une lune absorbée
 /// ou retirée n'est plus dans la table d'objets du monde ; cette table permet de la reconnaître et de la nommer encore.
 pub type MoonNames = BTreeMap<ObjectId, String>;
+
+/// Noms (anglais) de tous les corps des données : un corps absorbé n'est plus dans la table d'objets, son rapport le nomme.
+pub type BodyNames = BTreeMap<ObjectId, String>;
+
+pub fn body_names(ds: &DataSet) -> BodyNames {
+    ds.bodies.iter().map(|b| (b.id, b.name.clone())).collect()
+}
 
 /// Catégorie des lunes (`content::categories::Moon`).
 const MOON_CATEGORY: &str = "moon";
@@ -45,6 +55,31 @@ pub fn shown_name(view: &UiView<'_>, catalog: &Catalog, id: u64) -> String {
             .unwrap_or_else(|| name.clone()),
         None => format!("#{id}"),
     }
+}
+
+/// Nom d'une partie d'un impact : l'objet s'il existe encore, sinon le corps des données, sinon le nom donné à sa
+/// création, sinon « Astéroïde du catalogue » pour un petit corps du catalogue.
+pub fn party_name(view: &UiView<'_>, catalog: &Catalog, id: u64) -> String {
+    let object = ObjectId(id);
+    if let Some(o) = view.objects.get(object) {
+        return display_name(o, catalog);
+    }
+    if let Some(name) = view.body_names.get(&object) {
+        return translate_if_known(catalog, &format!("body-{}", name.to_lowercase()))
+            .unwrap_or_else(|| name.clone());
+    }
+    let created = view
+        .event_log
+        .iter()
+        .filter(|e| e.payload.get("object").and_then(|v| v.as_u64()) == Some(id))
+        .find_map(|e| e.payload.get("name").and_then(|v| v.as_str()));
+    if let Some(name) = created {
+        return name.to_owned();
+    }
+    if (FIRST_TESTMASS_OBJECT_ID..FIRST_RUNTIME_OBJECT_ID).contains(&id) {
+        return catalog.tr(ui::REPORT_CATALOG_BODY, &[]);
+    }
+    shown_name(view, catalog, id)
 }
 
 /// Nom affiché : clé `body-<nom anglais en minuscules>` si l'objet a un `horizons_id` et que la clé existe,

@@ -6,8 +6,9 @@ use pandora_i18n::keys::ui;
 use pandora_i18n::{Arg, Catalog};
 use pandora_model::{BadgeKind, EventId, ObjectId};
 
+use crate::event_index::KIND_IMPACT;
 use crate::format::{DetailCtx, badge, detail, display_unit_of, format_value};
-use crate::names::display_name;
+use crate::names::{display_name, party_name};
 use crate::panels::events::journal::utc_text;
 use crate::ui::UiView;
 
@@ -30,8 +31,30 @@ pub struct ReportModel {
     pub title: String,
     /// « Événement n, le … UTC ».
     pub heading: String,
+    /// Rapport d'impact : qui a percuté quoi.
+    pub parties: Option<String>,
     pub rows: Vec<ReportRow>,
     pub warnings: Vec<String>,
+}
+
+/// « Projectile : …, cible : … » d'un événement d'impact.
+fn parties(event: EventId, view: &UiView<'_>, catalog: &Catalog) -> Option<String> {
+    let envelope = view
+        .event_log
+        .get(event)
+        .filter(|e| e.kind.0 == KIND_IMPACT)?;
+    let name = |field: &str| {
+        let id = envelope.payload.get(field)?.as_u64()?;
+        Some(party_name(view, catalog, id))
+    };
+    let (projectile, target) = (name("projectile")?, name("target")?);
+    Some(catalog.tr(
+        ui::REPORT_PARTIES,
+        &[
+            ("projectile", Arg::Str(&projectile)),
+            ("target", Arg::Str(&target)),
+        ],
+    ))
 }
 
 /// Modèle du rapport `report` de l'événement `event`, à la date et dans la langue de `view` et `catalog`.
@@ -86,6 +109,7 @@ pub fn model(event: EventId, report: &Report, view: &UiView<'_>, catalog: &Catal
             ui::REPORT_EVENT,
             &[("event", Arg::Int(shown_number)), ("date", Arg::Str(&date))],
         ),
+        parties: parties(event, view, catalog),
         rows,
         warnings: report
             .warnings

@@ -197,6 +197,9 @@ pub(crate) fn complete(
     if info.is_some_and(|i| i.object == object.id && i.lit_by_two_stars) {
         notes.push(ctx.catalog.tr(tx::TX11_SECOND_STAR, &[]));
     }
+    if object.region.0 != 0 {
+        notes.push(ctx.catalog.tr(tx::TX12_ISOLATED, &[]));
+    }
     let Some(info) = info.filter(|i| i.creator && i.object == object.id) else {
         return InspectorModel { notes, ..model };
     };

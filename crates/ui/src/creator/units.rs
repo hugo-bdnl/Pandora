@@ -18,5 +18,9 @@ pub const DAY_S: f64 = 86_400.0;
 pub const YEAR_S: f64 = 31_557_600.0;
 pub const DEG_RAD: f64 = std::f64::consts::PI / 180.0;
 pub const PERCENT: f64 = 100.0;
+/// Vitesse de la lumière, m/s (définition du SI).
+pub const SPEED_OF_LIGHT_M_PER_S: f64 = 299_792_458.0;
+/// Année-lumière (UAI : distance parcourue par la lumière en une année julienne), au.
+pub const LIGHT_YEAR_AU: f64 = SPEED_OF_LIGHT_M_PER_S * YEAR_S / AU_M;
 /// `L☉ᴺ`, W (IAU 2015 B3).
 pub const SOLAR_LUMINOSITY_W: f64 = pandora_model::emission::LUMINOSITY_SUN_NOMINAL_W;

@@ -18,7 +18,7 @@ use super::super::refusal::Reason;
 use super::super::when::WhenMode;
 use super::payload;
 use super::refusal::from_core;
-use super::{CreatorState, PlacementChoice, is_massive};
+use super::{CreatorState, PlacementChoice, SOLAR_SYSTEM, is_massive};
 
 /// Décimales du domaine d'étoile (même écriture que le formulaire d'E1).
 const DOMAIN_DECIMALS: usize = 3;
@@ -78,15 +78,21 @@ pub fn title(state: &CreatorState, view: &UiView<'_>, catalog: &Catalog) -> Stri
     }
 }
 
-/// Noms des corps proposés comme centre ou référence : massifs, sauf l'astre modifié.
+/// Noms des corps proposés comme centre ou référence : massifs, sauf l'astre modifié. Une création choisit parmi toutes
+/// les régions ; un astre modifié reste dans la sienne.
 pub fn bodies(
     state: &CreatorState,
     view: &UiView<'_>,
     catalog: &Catalog,
 ) -> Vec<(pandora_model::ObjectId, String)> {
+    let region = state
+        .modify
+        .and_then(|id| view.objects.get(id))
+        .map(|o| o.region);
     view.objects
         .iter()
         .filter(|o| Some(o.id) != state.modify && is_massive(view, o))
+        .filter(|o| region.is_none_or(|r| o.region == r))
         .map(|o| (o.id, crate::names::display_name(o, catalog)))
         .collect()
 }
@@ -98,7 +104,9 @@ pub fn pair_bodies(
     catalog: &Catalog,
 ) -> Vec<(ObjectId, String)> {
     let mut out = bodies(state, view, catalog);
-    out.retain(|(id, _)| Some(*id) != state.centre);
+    let region = |id: ObjectId| view.objects.get(id).map(|o| o.region);
+    let centre = state.centre.and_then(region);
+    out.retain(|(id, _)| Some(*id) != state.centre && (centre.is_none() || region(*id) == centre));
     out
 }
 
@@ -235,6 +243,18 @@ fn equilibrium_row(assessed: &Assessed, view: &UiView<'_>, catalog: &Catalog) ->
     }
 }
 
+/// La saisie crée un système isolé, ou place ou modifie un astre dans l'un d'eux (TX-12).
+fn in_isolated_system(state: &CreatorState, view: &UiView<'_>) -> bool {
+    if state.placement == PlacementChoice::Isolated {
+        return true;
+    }
+    let region = match state.modify {
+        Some(id) => view.objects.get(id).map_or(0, |o| o.region.0),
+        None => payload::region(state, view),
+    };
+    region != SOLAR_SYSTEM.0
+}
+
 /// Avertissement que la validation suppose lu : comparé sans sa mise en forme (un débit arrondi autrement n'est pas
 /// un nouvel avertissement).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -246,6 +266,8 @@ pub enum Alert {
     Cohesion,
     Brightness,
     Extrapolated(Linked),
+    /// TX-13.
+    Neglected,
 }
 
 /// La réponse à montrer : la dernière, sauf quand la saisie ne change plus rien.
@@ -281,6 +303,11 @@ pub(crate) fn alerts(state: &CreatorState) -> Vec<Alert> {
                 .then_some(Alert::Brightness),
         )
         .chain(extrapolated)
+        .chain(
+            a.isolated
+                .filter(|i| i.neglected_above_threshold)
+                .map(|_| Alert::Neglected),
+        )
         .collect()
 }
 
@@ -349,6 +376,12 @@ fn warnings(
     }
     if assessed.warns_slowdown {
         out.push(texts::slowdown(assessed.years_per_s, catalog));
+    }
+    if assessed
+        .isolated
+        .is_some_and(|i| i.neglected_above_threshold)
+    {
+        out.push(catalog.tr(tx::TX13_TOO_MASSIVE, &[]));
     }
     out.extend(assessed.intruded_systems.iter().map(|id| {
         let planet = texts::name_of(view, catalog, *id);
@@ -461,6 +494,9 @@ pub fn model(state: &CreatorState, view: &UiView<'_>, catalog: &Catalog) -> Crea
         .collect();
     let mut computed = Vec::new();
     let mut notes = Vec::new();
+    if in_isolated_system(state, view) {
+        notes.push(catalog.tr(tx::TX12_ISOLATED, &[]));
+    }
     notes.extend(star_domain(state, view, catalog));
     if state.unbound && state.placement == PlacementChoice::Orbit {
         notes.push(catalog.tr(tx::UNBOUND, &[]));

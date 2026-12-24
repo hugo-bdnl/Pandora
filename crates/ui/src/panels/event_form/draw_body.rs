@@ -258,7 +258,7 @@ fn region_choice(ui: &mut egui::Ui, state: &mut SpawnState, view: &UiView<'_>, c
         .unwrap_or_else(|| regions.first().map_or(RegionId(0), |(id, _)| *id));
     let label = catalog.tr(ui::FORM_FIDELITY_REGION, &[]);
     if draw::region_combo(ui, "form-spawn-region", &label, &mut region, &regions) {
-        state.region = Some(region);
+        state.set_region(view, region);
     }
 }
 

@@ -22,7 +22,7 @@ pub use events_view::{
 };
 pub use map_coverage::{MapCoverage, MapCoverages};
 pub use marker_labels::MarkerAnchor;
-pub use names::{MoonNames, moon_names};
+pub use names::{BodyNames, MoonNames, body_names, moon_names};
 pub use planet_mass::{PlanetMass, PlanetMasses, planet_masses};
 pub use ui::{FileView, HostNoticeView, NoticeSeverity, StarView, Ui, UiView, UtcView};
 

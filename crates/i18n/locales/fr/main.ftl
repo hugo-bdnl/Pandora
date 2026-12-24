@@ -384,3 +384,7 @@ ui-dissolve-motif-hill-exit = lune au-delà de la moitié du rayon de Hill (chan
 ui-dissolve-motif-intrusion = corps massif dans la sphère de Hill (changement de schéma)
 ui-dissolve-motif-planet-removed = planète retirée
 ui-dissolve-motif-last-moon-removed = dernière lune retirée
+ui-row-speed-star = Vitesse par rapport à l'étoile
+ui-row-distance-star = Distance à l'étoile
+ui-report-parties = Projectile : { $projectile }, cible : { $target }
+ui-report-catalog-asteroid = Astéroïde du catalogue

@@ -14,6 +14,10 @@ event-out-of-bounds =
         [gm] Le paramètre gravitationnel GM saisi ({ $value } m³/s²) est hors des bornes physiques acceptées.
         [position] La position saisie ({ $value } m) est hors des bornes physiques acceptées.
         [velocity] La vitesse saisie ({ $value } m/s) est hors des bornes physiques acceptées.
+        [distance] La distance au Soleil saisie ({ $value } m) est hors de l'intervalle admis pour cette masse.
+        [system-distance] Ce système serait à { $value } m d'un autre système isolé : trop près.
+        [longitude] La longitude saisie ({ $value } rad) n'est pas un angle valide.
+        [latitude] La latitude saisie ({ $value } rad) doit être entre -90 et 90°.
        *[other] La valeur saisie pour { $quantity } ({ $value }) est hors des bornes physiques acceptées.
     }
 event-aim-unavailable = Le tir visé n'est pas disponible ici : le bac à sable de simulation manque.

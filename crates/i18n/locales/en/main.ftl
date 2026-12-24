@@ -384,3 +384,7 @@ ui-dissolve-motif-hill-exit = moon beyond half the Hill radius (scheme change)
 ui-dissolve-motif-intrusion = massive body inside the Hill sphere (scheme change)
 ui-dissolve-motif-planet-removed = planet removed
 ui-dissolve-motif-last-moon-removed = last moon removed
+ui-row-speed-star = Speed relative to the star
+ui-row-distance-star = Distance to the star
+ui-report-parties = Projectile: { $projectile }, target: { $target }
+ui-report-catalog-asteroid = Catalogue asteroid

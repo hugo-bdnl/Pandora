@@ -157,6 +157,7 @@ pub struct ProductSource {
     /// Libellés « non cartographié » affichés à l'image précédente (hystérésis).
     unmapped: crate::unmapped::UnmappedTracker,
     moon_names: pandora_ui::MoonNames,
+    body_names: pandora_ui::BodyNames,
     /// Formes aplaties des corps (lot 2c d'E1.2), lues une fois dans les données.
     shapes: ShapeTable,
     /// Surfaces générées des planètes créées (lot 4 d'E2.1).
@@ -358,6 +359,7 @@ impl ProductSource {
             surfaces: SurfaceManager::new(renderer.surface_hub(), surfaces::MEMORY_BUDGET_BYTES),
             planet_masses: pandora_ui::planet_masses(&data),
             moon_names: pandora_ui::moon_names(&data),
+            body_names: pandora_ui::body_names(&data),
             light: ViewLight::default(),
             data,
             registries,
@@ -693,6 +695,7 @@ impl ProductSource {
                 g_m3_per_kg_s2: GRAVITATIONAL_CONSTANT_M3_PER_KG_S2,
                 planet_masses: &self.planet_masses,
                 moon_names: &self.moon_names,
+                body_names: &self.body_names,
                 event_log: &self.events.log,
                 event_statuses: &self.events.statuses,
                 event_limits: &self.events.limits,

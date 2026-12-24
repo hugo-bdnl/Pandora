@@ -125,6 +125,7 @@ pub struct Scene {
     pub planet_masses: PlanetMasses,
     pub map_coverages: pandora_ui::MapCoverages,
     pub moon_names: pandora_ui::MoonNames,
+    pub body_names: pandora_ui::BodyNames,
 }
 
 impl Scene {
@@ -172,6 +173,7 @@ impl Scene {
             planet_masses: planet_masses(&set),
             map_coverages: pandora_ui::MapCoverages::new(),
             moon_names: pandora_ui::moon_names(&set),
+            body_names: pandora_ui::body_names(&set),
         }
     }
 
@@ -222,6 +224,7 @@ impl Scene {
             g_m3_per_kg_s2: G,
             planet_masses: &self.planet_masses,
             moon_names: &self.moon_names,
+            body_names: &self.body_names,
             event_log: &self.events.log,
             event_statuses: &self.events.statuses,
             event_limits: &self.events.limits,

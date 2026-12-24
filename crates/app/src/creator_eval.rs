@@ -12,18 +12,22 @@ use pandora_content::creator::{
     evaluate_new_body, exceeds_cohesion_limit, is_creator_body, is_user_set, orbit_from_state,
     reference_basis,
 };
-use pandora_content::events::modify;
+use pandora_content::creator::{
+    ISOLATED_MAX_DISTANCE_M, MAX_CREATED_REGIONS, isolated_required_distance_m,
+};
+use pandora_content::events::{NewSystem, PosedSystem, evaluate_new_system, modify};
 use pandora_content::stellar;
 use pandora_data::FIRST_RUNTIME_OBJECT_ID;
 use pandora_events::{EventContext, EventError, EventLog, Registries};
 use pandora_model::emission::{EmissionModel, TEMPERATURE_SUN_NOMINAL_K, luminosity_w};
+use pandora_model::galactic::solar_system_origin;
 use pandora_model::{
     EventId, ModelError, Object, ObjectId, PropertyKey, Provenance, StateVector, UniformTint, keys,
 };
 use pandora_render::stars::color::blackbody_srgb_linear;
 use pandora_ui::creator::{
     Assessed, BodyInfo, CentreChoice, CoreRefusal, CreatorEvaluation, CurrentAnswer, CurrentOrbit,
-    DefaultMark, Draft, Linked, LinkedValue, PlaneChoice,
+    DefaultMark, Draft, IsolatedPlacement, Linked, LinkedValue, PlaneChoice,
 };
 use pandora_world::PublishView;
 use serde_json::{Value, json};
@@ -312,7 +316,15 @@ fn preview_of(
             std::array::from_fn(|k| body.state.position_m[k] - at[k]),
         ),
         // Sans corps à suivre : l'origine de la région comme centre garde la position posée au bit près.
-        None => without_line(PreviewCentre::Fixed([0.0; 3]), body.state.position_m),
+        None => {
+            let origin = ctx
+                .states
+                .regions()
+                .iter()
+                .find(|r| r.id == body.object.region)
+                .map_or_else(solar_system_origin, |r| r.origin);
+            without_line(PreviewCentre::Fixed(origin), body.state.position_m)
+        }
     }
 }
 
@@ -503,8 +515,89 @@ fn assessed(
         preview: true,
         body: Some(object.id),
         payload,
+        isolated: None,
     };
     (caused_by_input(out, object.region.0, ctx), preview)
+}
+
+/// Directions essayées, dans l'ordre, pour un système dont la longitude n'est pas saisie.
+const PROPOSED_LONGITUDES_DEG: [f64; 4] = [0.0, 90.0, 180.0, 270.0];
+
+/// Une saisie de création sans trajectoire : un système isolé (`create-system`).
+fn is_new_system(draft: &Draft) -> bool {
+    draft.modify.is_none() && draft.payload.get("trajectory").is_none()
+}
+
+/// Le système tel que saisi ; sans longitude, la première direction que les autres systèmes laissent libre.
+fn pose_system(
+    input: &NewSystem,
+    typed_longitude: bool,
+    ctx: &EventContext<'_>,
+) -> (NewSystem, Result<PosedSystem, EventError>) {
+    if typed_longitude {
+        return (input.clone(), evaluate_new_system(input, ctx));
+    }
+    let at = |degrees: f64| {
+        let input = NewSystem {
+            longitude_rad: degrees.to_radians(),
+            ..input.clone()
+        };
+        let posed = evaluate_new_system(&input, ctx);
+        (input, posed)
+    };
+    let taken = |(_, posed): &(NewSystem, Result<PosedSystem, EventError>)| matches!(posed, Err(EventError::OutOfBounds { quantity, .. }) if quantity == "system-distance");
+    PROPOSED_LONGITUDES_DEG
+        .into_iter()
+        .map(at)
+        .find(|answer| !taken(answer))
+        .unwrap_or_else(|| at(PROPOSED_LONGITUDES_DEG[0]))
+}
+
+fn system_assessed(draft: &Draft, ctx: &EventContext<'_>) -> Result<Assessed, CoreRefusal> {
+    let created = ctx.states.regions().iter().filter(|r| r.id.0 != 0).count();
+    if created >= MAX_CREATED_REGIONS {
+        return Err(CoreRefusal::TooManyRegions {
+            max: MAX_CREATED_REGIONS,
+        });
+    }
+    let input: NewSystem = serde_json::from_value(draft.payload.clone())
+        .map_err(|e| CoreRefusal::Other(e.to_string()))?;
+    let typed = draft.payload.get("longitude_rad").is_some();
+    let (input, posed) = pose_system(&input, typed, ctx);
+    let posed = posed.map_err(|error| match error {
+        EventError::OutOfBounds { quantity, value } if quantity == "distance" => {
+            CoreRefusal::Distance {
+                value_m: value,
+                min_m: isolated_required_distance_m(input.mass_solar.unwrap_or(0.0)),
+                max_m: ISOLATED_MAX_DISTANCE_M,
+            }
+        }
+        other => refusal_of(other),
+    })?;
+    let body = &posed.body;
+    let object = &body.object;
+    let mut payload = draft.payload.clone();
+    payload["longitude_rad"] = json!(input.longitude_rad);
+    Ok(Assessed {
+        values: linked_values(body),
+        luminosity_w: value(object, keys::RADIUS)
+            .zip(value(object, keys::EFFECTIVE_TEMPERATURE))
+            .map(|(r, t)| luminosity_w(r, t)),
+        colour_linear_srgb: colour_of(object),
+        reference_colour_linear_srgb: Some(star_colour(TEMPERATURE_SUN_NOMINAL_K)),
+        temperature_outside_photometry_table: value(object, keys::EFFECTIVE_TEMPERATURE)
+            .is_some_and(|t| !(PHOTOMETRY_TABLE_MIN_K..=PHOTOMETRY_TABLE_MAX_K).contains(&t)),
+        body: Some(object.id),
+        isolated: Some(IsolatedPlacement {
+            distance_m: posed.distance_m,
+            minimum_distance_m: posed.minimum_distance_m,
+            maximum_distance_m: ISOLATED_MAX_DISTANCE_M,
+            longitude_rad: input.longitude_rad,
+            neglected_above_threshold: posed.neglected_above_threshold,
+        }),
+        payload,
+        ..Assessed::default()
+    })
 }
 
 /// Évalue la saisie à l'instant du contexte : la réponse, et l'aperçu si la saisie est admise.
@@ -523,6 +616,9 @@ pub fn evaluate_draft(
             ..Assessed::default()
         };
         (Ok(quiet), None)
+    } else if is_new_system(draft) {
+        // Pas d'orbite : aucun aperçu.
+        (system_assessed(draft, ctx), None)
     } else {
         let payload = completed(draft, ctx);
         match evaluate(draft, &payload, ctx) {

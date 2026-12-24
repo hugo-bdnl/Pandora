@@ -24,9 +24,9 @@ pub const TX09_SLOWDOWN: &str = "ui-creator-tx09";
 pub const TX10_DISSOLUTION: &str = "ui-creator-tx10";
 /// TX-11.
 pub const TX11_SECOND_STAR: &str = "ui-creator-tx11";
-/// TX-12 (lot 5, non branché).
+/// TX-12.
 pub const TX12_ISOLATED: &str = "ui-creator-tx12";
-/// TX-13 (lot 5, non branché).
+/// TX-13.
 pub const TX13_TOO_MASSIVE: &str = "ui-creator-tx13";
 /// TX-14.
 pub const TX14_BRIGHTNESS: &str = "ui-creator-tx14";
@@ -162,7 +162,31 @@ pub const EVALUATOR_LOST: &str = "ui-creator-evaluator-lost";
 pub const UNIT_EARTH_MASS: &str = "ui-creator-unit-earth-mass";
 pub const UNIT_EARTH_RADIUS: &str = "ui-creator-unit-earth-radius";
 
+// Système isolé (lot 5). Arguments : `min`, `max`, `au`, `name`, `value`.
+pub const PLACEMENT_ISOLATED: &str = "ui-creator-placement-isolated";
+pub const DISTANCE_SUN: &str = "ui-creator-distance-sun";
+pub const LONGITUDE: &str = "ui-creator-longitude";
+pub const LATITUDE: &str = "ui-creator-latitude";
+pub const DISTANCE_MINIMUM: &str = "ui-creator-distance-minimum";
+pub const DISTANCE_FIXED: &str = "ui-creator-distance-fixed";
+pub const LIGHT_YEAR: &str = "ui-creator-light-year";
+pub const BARYCENTRE_OF: &str = "ui-creator-barycentre-of";
+pub const RULE_DISTANCE: &str = "ui-creator-rule-distance";
+pub const RULE_SYSTEM_DISTANCE: &str = "ui-creator-rule-system-distance";
+pub const RULE_LATITUDE: &str = "ui-creator-rule-latitude";
+
 pub const ALL: &[&str] = &[
+    PLACEMENT_ISOLATED,
+    DISTANCE_SUN,
+    LONGITUDE,
+    LATITUDE,
+    DISTANCE_MINIMUM,
+    DISTANCE_FIXED,
+    LIGHT_YEAR,
+    BARYCENTRE_OF,
+    RULE_DISTANCE,
+    RULE_SYSTEM_DISTANCE,
+    RULE_LATITUDE,
     UNIT_EARTH_MASS,
     UNIT_EARTH_RADIUS,
     INPUT_OF,

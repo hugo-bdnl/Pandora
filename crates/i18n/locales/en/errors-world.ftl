@@ -4,8 +4,14 @@ world-channel = The simulation thread is no longer reachable.
 world-rewind-before-anchor = Cannot go back to { $t_tdb_s }: the saved history only starts at { $anchor_tdb_s }.
 world-rewind-to-future = Cannot rewind to { $t_tdb_s }: it is after the current time ({ $time_tdb_s }). Let the clock run or jump instead.
 world-jump-with-test-masses = The date cannot be changed by a jump: this world contains test masses that cannot be recreated.
-world-jump-drops-runtime-objects = A jump to { $target_tdb_s } restarts from the ephemerides and would lose { $applied_events } applied events, { $pending_events } pending events, { $runtime_objects } created objects and the created isolated systems ({ $created_regions }). Confirm to continue.
-world-jump-changes-dropped = The jump to { $target_tdb_s } restarted from the ephemerides: { $applied_events } applied events, { $pending_events } pending events and { $runtime_objects } created objects and the created isolated systems ({ $created_regions }) were lost.
+world-jump-drops-runtime-objects = A jump to { $target_tdb_s } restarts from the ephemerides and would lose { $applied_events } applied events, { $pending_events } pending events, { $runtime_objects } created objects{ $created_regions ->
+    [0] { "" }
+   *[other] , along with the created isolated systems ({ $created_regions })
+}. Confirm to continue.
+world-jump-changes-dropped = The jump to { $target_tdb_s } restarted from the ephemerides: { $applied_events } applied events, { $pending_events } pending events and { $runtime_objects } created objects{ $created_regions ->
+    [0] { "" }
+   *[other] , along with the created isolated systems ({ $created_regions }),
+} were lost.
 world-event-not-found = Event { $event } does not exist.
 world-event-not-cancellable = Event { $event } was caused by the simulation and cannot be cancelled: cancel the event that caused it.
 world-event-before-anchor = The event at { $epoch_tdb_s } is before the start of the saved history ({ $anchor_tdb_s }).

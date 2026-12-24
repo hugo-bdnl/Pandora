@@ -211,6 +211,9 @@ impl ReportsState {
 }
 
 fn draw(ui: &mut egui::Ui, m: &ReportModel, catalog: &Catalog) -> bool {
+    if let Some(parties) = &m.parties {
+        ui.strong(parties);
+    }
     ui.label(egui::RichText::new(&m.heading).weak());
     if m.rows.is_empty() {
         ui.label(catalog.tr(ui::REPORT_NO_ITEMS, &[]));

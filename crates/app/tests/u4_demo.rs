@@ -239,6 +239,7 @@ fn play(fx: &Fixture, host: &HostHandle, game: &Path) -> Played {
                 g_m3_per_kg_s2: GRAVITATIONAL_CONSTANT_M3_PER_KG_S2,
                 planet_masses: &fx.planet_masses,
                 moon_names: &fx.moon_names,
+                body_names: &fx.body_names,
                 event_log: &events_cache.log,
                 event_statuses: &events_cache.statuses,
                 event_limits: &events_cache.limits,

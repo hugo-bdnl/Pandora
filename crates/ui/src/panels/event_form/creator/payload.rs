@@ -4,7 +4,7 @@
 use pandora_model::{Unit, keys};
 use serde_json::{Map, Value, json};
 
-use crate::creator::units::{DEG_RAD, GM_SUN_M3_PER_S2, KM_M};
+use crate::creator::units::{AU_M, DEG_RAD, GM_SUN_M3_PER_S2, KM_M};
 use crate::creator::{CentreChoice, CreatorKind, Linked};
 use crate::ui::UiView;
 
@@ -107,10 +107,11 @@ fn trajectory(state: &CreatorState) -> Result<Value, FormRefusal> {
     Ok(out)
 }
 
-/// Région du centre ou de la référence ; le système solaire à défaut.
-fn region(state: &CreatorState, view: &UiView<'_>) -> u32 {
+/// Région du centre ou de la référence ; le système solaire à défaut. « Position et vitesse » sans référence prend la
+/// région du centre proposé.
+pub(crate) fn region(state: &CreatorState, view: &UiView<'_>) -> u32 {
     let anchor = match state.placement {
-        PlacementChoice::State => state.reference,
+        PlacementChoice::State => state.reference.or(state.centre),
         _ => state.centre,
     };
     anchor
@@ -118,12 +119,61 @@ fn region(state: &CreatorState, view: &UiView<'_>) -> u32 {
         .map_or(0, |o| o.region.0)
 }
 
-fn creation(state: &CreatorState, view: &UiView<'_>) -> Result<Value, FormRefusal> {
+/// Nom saisi, dans les bornes.
+fn name_of(state: &CreatorState, view: &UiView<'_>) -> Result<String, FormRefusal> {
     let name = state.name.trim();
     let max = view.event_limits.name_max_chars;
     if name.is_empty() || name.chars().count() > max {
         return Err(rejected(refuse(state, CreatorField::Name, Rule::Name(max))));
     }
+    Ok(name.to_owned())
+}
+
+/// Valeurs liées déverrouillées, sous leur nom de champ.
+fn unlocked_values(state: &CreatorState, body: &mut Map<String, Value>) -> Result<(), FormRefusal> {
+    for &linked in state.kind.linked() {
+        let Some(input) = state.linked.get(&linked).filter(|i| i.unlocked) else {
+            continue;
+        };
+        let field = match linked {
+            Linked::Radius => "radius_m",
+            Linked::Temperature => "effective_temperature_k",
+            Linked::Albedo => "bond_albedo",
+            Linked::Rotation => "rotation_period_s",
+            Linked::Obliquity => "obliquity_rad",
+        };
+        let value = linked_si(state, linked, &input.text)?;
+        body.insert(field.into(), json!(value));
+    }
+    Ok(())
+}
+
+/// Charge utile de `create-system` : la distance et la longitude non saisies sont laissées à l'hôte.
+fn system(state: &CreatorState, view: &UiView<'_>) -> Result<Value, FormRefusal> {
+    let mut system = Map::new();
+    system.insert("name".into(), json!(name_of(state, view)?));
+    let solar = si(state, &state.mass, 1.0, CreatorField::Mass)?;
+    system.insert("mass_solar".into(), json!(solar));
+    unlocked_values(state, &mut system)?;
+    let texts = &state.isolated;
+    if let Some(text) = texts.typed_distance() {
+        let distance = si(state, text, AU_M, CreatorField::Distance)?;
+        system.insert("distance_m".into(), json!(distance));
+    }
+    if let Some(text) = texts.typed_longitude() {
+        let longitude = si(state, text, DEG_RAD, CreatorField::Longitude)?;
+        system.insert("longitude_rad".into(), json!(longitude));
+    }
+    let latitude = si(state, &texts.latitude, DEG_RAD, CreatorField::Latitude)?;
+    system.insert("latitude_rad".into(), json!(latitude));
+    Ok(Value::Object(system))
+}
+
+fn creation(state: &CreatorState, view: &UiView<'_>) -> Result<Value, FormRefusal> {
+    if state.placement == PlacementChoice::Isolated {
+        return system(state, view);
+    }
+    let name = name_of(state, view)?;
     let mut body = Map::new();
     body.insert("region".into(), json!(region(state, view)));
     body.insert("name".into(), json!(name));
@@ -143,20 +193,7 @@ fn creation(state: &CreatorState, view: &UiView<'_>) -> Result<Value, FormRefusa
             body.insert("gas_fraction".into(), json!(fraction(gas)));
         }
     }
-    for &linked in state.kind.linked() {
-        let Some(input) = state.linked.get(&linked).filter(|i| i.unlocked) else {
-            continue;
-        };
-        let field = match linked {
-            Linked::Radius => "radius_m",
-            Linked::Temperature => "effective_temperature_k",
-            Linked::Albedo => "bond_albedo",
-            Linked::Rotation => "rotation_period_s",
-            Linked::Obliquity => "obliquity_rad",
-        };
-        let value = linked_si(state, linked, &input.text)?;
-        body.insert(field.into(), json!(value));
-    }
+    unlocked_values(state, &mut body)?;
     body.insert("trajectory".into(), trajectory(state)?);
     Ok(Value::Object(body))
 }
@@ -343,10 +380,10 @@ pub fn submission(state: &CreatorState, view: &UiView<'_>) -> Result<Submission,
         Err(core) => return Err(rejected(from_core(state, view, core))),
     };
     Ok(Submission {
-        kind: if state.modify.is_some() {
-            kinds::MODIFY_BODY
-        } else {
-            kinds::CREATE_BODY
+        kind: match (state.modify, state.placement) {
+            (Some(_), _) => kinds::MODIFY_BODY,
+            (None, PlacementChoice::Isolated) => kinds::CREATE_SYSTEM,
+            (None, _) => kinds::CREATE_BODY,
         },
         payload: assessed.payload.clone(),
         timing,

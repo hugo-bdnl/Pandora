@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use pandora_content::creator::{Centre, OrbitElements, PlaneBasis, state_from_orbit};
+use pandora_coords::UniversePos;
 use pandora_model::ObjectId;
 
 /// Segments d'une orbite, à pas constant d'anomalie excentrique : la corde s'écarte de moins de 2 × 10⁻⁵ du demi-grand
@@ -16,8 +17,8 @@ pub const ORBIT_SEGMENTS: usize = 512;
 pub enum PreviewCentre {
     Body(ObjectId),
     Pair(ObjectId, ObjectId),
-    /// Point fixe du repère de la région, m.
-    Fixed([f64; 3]),
+    /// Point fixe : l'origine du repère de la région.
+    Fixed(UniversePos),
 }
 
 #[derive(Debug, Clone, PartialEq)]

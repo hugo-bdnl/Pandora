@@ -92,6 +92,8 @@ pub struct UiView<'a> {
     pub planet_masses: &'a PlanetMasses,
     /// Lunes des données (id, nom) : reconnaît et nomme une lune absorbée ou retirée (EF-45).
     pub moon_names: &'a crate::names::MoonNames,
+    /// Corps des données (id, nom) : nomme les corps d'un impact qui ont quitté le monde.
+    pub body_names: &'a crate::names::BodyNames,
     /// A-21 : journal des événements (`HostHandle::events().log`).
     pub event_log: &'a EventLog,
     /// A-21 : curseur du journal et événements ignorés.

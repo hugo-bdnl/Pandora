@@ -4,7 +4,7 @@
 
 use pandora_i18n::Catalog;
 use pandora_i18n::keys::ui;
-use pandora_model::{Fidelity, Region, RegionId};
+use pandora_model::{Fidelity, Region, RegionId, Selection};
 use serde_json::json;
 
 use crate::format::translate_if_known;
@@ -24,7 +24,16 @@ pub struct FidelityState {
 impl FidelityState {
     /// Première région de la vue, au niveau en vigueur ; `None` sans région.
     pub fn new(view: &UiView<'_>) -> Option<Self> {
-        let region = view.regions.first()?;
+        // La région de l'astre sélectionné, sinon le système solaire (première de la liste).
+        let selected = match view.selected {
+            Some(Selection::Object(id)) => view.objects.get(id).map(|o| o.region),
+            _ => None,
+        };
+        let region = view
+            .regions
+            .iter()
+            .find(|r| Some(r.id) == selected)
+            .or_else(|| view.regions.first())?;
         Some(Self {
             region: region.id,
             level: region.fidelity,

@@ -4,7 +4,6 @@
 use std::sync::Arc;
 
 use pandora_coords::UniversePos;
-use pandora_coords::glam::DVec3;
 use pandora_model::{Object, ObjectId, PropertyKey, keys};
 use pandora_render::PreviewDraw;
 use pandora_sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2;
@@ -66,7 +65,7 @@ pub fn preview_draw(source: &PreviewSource<'_>, objects: &[MarkerSource]) -> Opt
             from.try_add(UniversePos::delta_m(from, position(b)?) * share)
                 .ok()?
         }
-        PreviewCentre::Fixed(m) => UniversePos::try_from_meters(DVec3::from_array(m)).ok()?,
+        PreviewCentre::Fixed(at) => at,
     };
     Some(PreviewDraw {
         revision: preview.revision,
@@ -80,6 +79,7 @@ pub fn preview_draw(source: &PreviewSource<'_>, objects: &[MarkerSource]) -> Opt
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pandora_coords::glam::DVec3;
 
     fn at(x: f64) -> UniversePos {
         UniversePos::try_from_meters(DVec3::new(x, 0.0, 0.0)).expect("finie")
@@ -134,7 +134,7 @@ mod tests {
 
     #[test]
     fn a_fixed_centre_is_taken_as_is_and_the_geometry_passes_through() {
-        let fixed = preview(PreviewCentre::Fixed([5.0e14, 0.0, 0.0]));
+        let fixed = preview(PreviewCentre::Fixed(at(5.0e14)));
         let source = preview_source(&fixed, None);
         let draw = preview_draw(&source, &[]).expect("centre fixe");
         assert_eq!(draw.centre, at(5.0e14));

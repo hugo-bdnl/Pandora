@@ -44,6 +44,7 @@ pub mod kinds {
     pub const REMOVE_BODY: &str = "remove-body";
     pub const SET_FIDELITY: &str = "set-fidelity";
     pub const CREATE_BODY: &str = "create-body";
+    pub const CREATE_SYSTEM: &str = "create-system";
 }
 
 /// Formulaire à ouvrir.
@@ -324,6 +325,9 @@ impl FormState {
             state.assessment = Some(evaluation.clone());
             if let Some(current) = &evaluation.current_orbit {
                 state.apply_current_orbit(current);
+            }
+            if let Some(placed) = evaluation.result.as_ref().ok().and_then(|a| a.isolated) {
+                state.isolated = state.isolated.following(&placed);
             }
         }
         state.evaluator_lost = self.feed.evaluator_lost;

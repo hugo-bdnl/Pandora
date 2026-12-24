@@ -2,11 +2,13 @@
 //! (nom accessible, unité, Entrée valide, Échap ferme).
 
 use egui::{Color32, RichText};
-use pandora_i18n::Catalog;
 use pandora_i18n::keys::{aid as aid_tx, creator as tx, ui};
+use pandora_i18n::{Arg, Catalog};
 use pandora_model::ObjectId;
 
+use crate::creator::units::{AU_M, LIGHT_YEAR_AU};
 use crate::creator::{CreatorKind, PlaneChoice};
+use crate::format::{plain_number, translate_if_known};
 use crate::ui::UiView;
 
 use super::super::draw::{
@@ -362,6 +364,84 @@ fn vector(
     });
 }
 
+/// « Origine de la région » ; avec plusieurs régions, laquelle.
+fn origin_label(state: &CreatorState, view: &UiView<'_>, catalog: &Catalog) -> String {
+    let region = state
+        .centre
+        .and_then(|id| view.objects.get(id))
+        .map(|o| o.region);
+    view.regions
+        .iter()
+        .find(|r| view.regions.len() > 1 && Some(r.id) == region)
+        .map_or_else(
+            || catalog.tr(tx::BARYCENTRE, &[]),
+            |r| {
+                let name = translate_if_known(catalog, &format!("ui-region-{}", r.name))
+                    .unwrap_or_else(|| r.name.clone());
+                catalog.tr(
+                    tx::BARYCENTRE_OF,
+                    &[("name", pandora_i18n::Arg::Str(&name))],
+                )
+            },
+        )
+}
+
+/// Distance et direction d'un système isolé (spec 005 P5). Aucun aperçu d'orbite.
+fn isolated_fields(
+    ui: &mut egui::Ui,
+    pane: &mut Pane,
+    state: &mut CreatorState,
+    catalog: &Catalog,
+) {
+    let placed = model::displayed(state).and_then(|a| a.isolated);
+    let fixed = placed.is_some_and(|p| p.distance_fixed());
+    au_hint(ui, "au", catalog);
+    let distance = field_label(CreatorField::Distance, catalog);
+    field_row(ui, &distance, |ui, _| {
+        number_edit(
+            ui,
+            pane,
+            "creator-distance",
+            &mut state.isolated.distance,
+            NUMBER_WIDTH,
+            !fixed,
+            &distance,
+        );
+        ui.weak("au");
+    });
+    let au = |m: f64| plain_number(m / AU_M, 0, catalog.lang());
+    if let Some(p) = placed {
+        let text = if fixed {
+            catalog.tr(
+                tx::DISTANCE_FIXED,
+                &[("max", Arg::Str(&au(p.maximum_distance_m)))],
+            )
+        } else {
+            catalog.tr(
+                tx::DISTANCE_MINIMUM,
+                &[("min", Arg::Str(&au(p.minimum_distance_m)))],
+            )
+        };
+        ui.weak(text);
+    }
+    let light_year = plain_number(LIGHT_YEAR_AU, 0, catalog.lang());
+    ui.weak(catalog.tr(tx::LIGHT_YEAR, &[("au", Arg::Str(&light_year))]));
+    for (id, field, text) in [
+        (
+            "creator-longitude",
+            CreatorField::Longitude,
+            &mut state.isolated.longitude,
+        ),
+        (
+            "creator-latitude",
+            CreatorField::Latitude,
+            &mut state.isolated.latitude,
+        ),
+    ] {
+        labelled_edit(ui, pane, id, &field_label(field, catalog), "°", text);
+    }
+}
+
 fn state_fields(
     ui: &mut egui::Ui,
     pane: &mut Pane,
@@ -371,7 +451,7 @@ fn state_fields(
 ) {
     if state.modify.is_none() {
         let bodies = model::bodies(state, view, catalog);
-        let none = catalog.tr(tx::BARYCENTRE, &[]);
+        let none = origin_label(state, view, catalog);
         let label = catalog.tr(tx::REFERENCE, &[]);
         body_combo(
             ui,
@@ -429,7 +509,7 @@ fn placement(
     view: &UiView<'_>,
     catalog: &Catalog,
 ) {
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.label(catalog.tr(tx::PLACEMENT, &[]));
         let mut choices = vec![
             (PlacementChoice::Orbit, tx::PLACEMENT_ORBIT),
@@ -437,6 +517,9 @@ fn placement(
         ];
         if state.modify.is_some() {
             choices.insert(0, (PlacementChoice::Unchanged, tx::PLACEMENT_UNCHANGED));
+        }
+        if state.modify.is_none() && state.kind == CreatorKind::Star {
+            choices.push((PlacementChoice::Isolated, tx::PLACEMENT_ISOLATED));
         }
         for (choice, key) in choices {
             let selected = state.placement == choice;
@@ -449,6 +532,7 @@ fn placement(
         PlacementChoice::Unchanged => {}
         PlacementChoice::Orbit => orbit_fields(ui, pane, state, view, catalog),
         PlacementChoice::State => state_fields(ui, pane, state, view, catalog),
+        PlacementChoice::Isolated => isolated_fields(ui, pane, state, catalog),
     }
 }
 

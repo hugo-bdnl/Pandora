@@ -142,6 +142,28 @@ pub enum CurrentAnswer {
     Unbound(CentreChoice),
 }
 
+/// Système isolé tel que l'hôte le pose (spec 005 P5).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct IsolatedPlacement {
+    /// Distance au Soleil retenue, m.
+    pub distance_m: f64,
+    /// `d_min(M)` de la masse saisie, m, sans écrêtage.
+    pub minimum_distance_m: f64,
+    /// Au-delà de cette distance au Soleil, rien n'est placé, m.
+    pub maximum_distance_m: f64,
+    /// Direction retenue : celle saisie, sinon celle que l'hôte propose, rad.
+    pub longitude_rad: f64,
+    /// TX-13.
+    pub neglected_above_threshold: bool,
+}
+
+impl IsolatedPlacement {
+    /// La masse porte le minimum au-delà du maximum : la distance n'est plus un choix.
+    pub fn distance_fixed(&self) -> bool {
+        self.minimum_distance_m > self.maximum_distance_m
+    }
+}
+
 /// Ce que le formulaire affiche avant validation : des données, aucun texte.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Assessed {
@@ -170,6 +192,8 @@ pub struct Assessed {
     pub preview: bool,
     /// Identifiant de l'astre évalué : celui qu'il aurait, pour une création.
     pub body: Option<ObjectId>,
+    /// Système isolé à créer.
+    pub isolated: Option<IsolatedPlacement>,
 }
 
 impl Assessed {
@@ -187,6 +211,16 @@ pub enum CoreRefusal {
     },
     /// Glace et gaz au-delà de 100 %.
     FractionSum,
+    /// Distance au Soleil hors de l'intervalle admis pour cette masse, m.
+    Distance {
+        value_m: f64,
+        min_m: f64,
+        max_m: f64,
+    },
+    /// Nombre maximal de systèmes isolés atteint.
+    TooManyRegions {
+        max: usize,
+    },
     /// Autre refus, texte technique (journalisé, non affiché).
     Other(String),
 }

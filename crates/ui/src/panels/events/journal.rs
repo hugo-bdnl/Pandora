@@ -219,7 +219,7 @@ fn subject(env: &EventEnvelope, view: &UiView<'_>, catalog: &Catalog) -> Subject
         kinds::MODIFY_BODY | kinds::REMOVE_BODY => named(u64_field(p, "object")),
         KIND_IMPACT => named(u64_field(p, "target")),
         KIND_DISSOLVE => dissolve_subject(p, view, catalog),
-        kinds::SPAWN_BODY => Subject {
+        kinds::SPAWN_BODY | kinds::CREATE_BODY | kinds::CREATE_SYSTEM => Subject {
             object: p
                 .get("name")
                 .and_then(Value::as_str)
