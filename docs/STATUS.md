@@ -5,7 +5,7 @@ _Mis à jour : 2026-12-24 (E2.1 terminée, cadrage d'E2.2 en préparation)_
 ## Phase
 
 **E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : close, fusionnée dans `main` et poussée (D175, D176). **E2.2 Astres vivants** : préparation du cadrage.
-Décisions : `docs/00-cadrage/decisions-owner.md` (D176 dernière).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D177 dernière).
 
 ## Cap
 
@@ -33,13 +33,13 @@ le § 7.7 de l'étude physique l'emporte (Q6, Q7, m6, m13, b6, b13).
 
 ## Prochaines étapes
 
-1. Discussion avec l'owner sur les longues durées et le chaos (D176).
+1. Durée visée, à trancher par l'owner ; futur lointain tranché : un futur par graine, éventail ensuite (D177).
 2. Autres questions de cadrage à l'owner (4 au plus par envoi). Avant tout seuil : mesurer le moteur contre DE441 au-delà de 100 ans.
 3. Spec et modèle physique d'E2.2.
 
 ## En attente owner
 
-Discussion sur les longues durées, puis entretien de cadrage d'E2.2. Owner absent jusqu'au 2026-12-28 environ.
+Durée visée, puis suite de l'entretien de cadrage d'E2.2. Owner absent jusqu'au 2026-12-28 environ.
 
 ## Suivis
 
