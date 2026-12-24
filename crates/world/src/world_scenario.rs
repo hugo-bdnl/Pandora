@@ -11,8 +11,8 @@ use std::sync::Arc;
 use pandora_events::{EventEnvelope, EventError, EventLog, EventOrigin, Registries};
 use pandora_model::{FileDigest, Region};
 use pandora_scenario::{
-    CURRENT_VERSION, FORMAT_ID, ImportWarning, Scenario, Settings, TestMassSetName, ViewState,
-    check_identifier,
+    CURRENT_VERSION, FORMAT_ID, ImportError, ImportWarning, Scenario, Settings, TestMassSetName,
+    ViewState, check_identifier,
 };
 
 use crate::error::WorldError;
@@ -44,7 +44,23 @@ fn is_single_solar_region(regions: &[Region]) -> bool {
     regions.len() == 1 && regions[0].id == SOLAR_SYSTEM_REGION
 }
 
-/// Les `EventId`, les `seq` et les `ObjectId` créés (si les registres sont connus) sont sous `MAX_USER_IDENTIFIER`
+/// Borne exclusive d'un `RegionId` créé : la moitié de `u32`, comme `MAX_USER_IDENTIFIER` pour `u64`. Sans elle
+/// `next_region_id` sature et la partie enregistrée ne se recharge plus.
+const MAX_REGION_ID: u32 = 1 << 31;
+
+/// # Errors
+/// `Scenario(LimitExceeded)` si `id >= MAX_REGION_ID`.
+pub(crate) fn check_region_identifier(id: u32) -> Result<(), WorldError> {
+    if id >= MAX_REGION_ID {
+        return Err(WorldError::Scenario(ImportError::LimitExceeded {
+            what: "region-id",
+            max: (MAX_REGION_ID - 1) as usize,
+        }));
+    }
+    Ok(())
+}
+
+/// Les `EventId`, les `seq`, les `RegionId` et les `ObjectId` créés (si les registres sont connus) sont sous `MAX_USER_IDENTIFIER`
 /// (revue P8, M1) : au-delà, `next_event_id` / `next_seq` saturent ou rejoignent la bande des `seq` de simulation
 /// (`SIMULATION_SEQ_BASE`), et le monde importé échoue à son premier impact (`event-duplicate-*`) ou refuse toute saisie.
 /// Seuls les événements d'origine `User` sont contrôlés. Appelé par `with_event_log` (public) et, plus tôt, par `from_scenario`.
@@ -62,6 +78,9 @@ pub(crate) fn check_log_identifiers(
         };
         for id in t.created_object_ids(&e.payload) {
             check_identifier("object-id", id).map_err(WorldError::Scenario)?;
+        }
+        for id in t.created_region_ids(&e.payload) {
+            check_region_identifier(id)?;
         }
     }
     Ok(())

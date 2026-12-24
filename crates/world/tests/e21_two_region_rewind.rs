@@ -106,7 +106,7 @@ fn star(id: u64, region: u32) -> Object {
     }
 }
 
-fn world(faults: &Arc<Faults>) -> World {
+fn world(faults: &Arc<Faults>, faulty: u32) -> World {
     let categories = builtin().expect("registres").categories;
     let store = [star(0, 0), star(1, 1)]
         .into_iter()
@@ -137,7 +137,7 @@ fn world(faults: &Arc<Faults>) -> World {
                 flat_planets: Arc::default(),
             };
             let inner = solar_nbody_region(&build, 1).expect("région");
-            let propagator: Box<dyn RegionPropagator> = if region == 1 {
+            let propagator: Box<dyn RegionPropagator> = if region == faulty {
                 Box::new(Faulty {
                     inner,
                     faults: Arc::clone(faults),
@@ -168,7 +168,7 @@ fn world(faults: &Arc<Faults>) -> World {
 #[test]
 fn a_failure_in_the_middle_of_a_rewind_restores_the_state_before() {
     let faults = Arc::new(Faults::default());
-    let mut w = world(&faults);
+    let mut w = world(&faults, 1);
     w.advance_to(30.0 * DAY_S).expect("avance");
     let before = w.state_hash();
     for (label, flag) in [
@@ -184,4 +184,25 @@ fn a_failure_in_the_middle_of_a_rewind_restores_the_state_before() {
     w.rewind_to(10.0 * DAY_S).expect("retour");
     w.advance_to(30.0 * DAY_S).expect("ré-avance");
     assert_eq!(w.state_hash(), before);
+}
+
+/// Avance ordinaire, sans événement : un échec d'une région ne laisse pas l'autre à la nouvelle date, quelle que soit celle
+/// qui échoue.
+#[test]
+fn a_failed_plain_advance_leaves_the_two_region_world_unchanged() {
+    for faulty in [0, 1] {
+        let faults = Arc::new(Faults::default());
+        let mut w = world(&faults, faulty);
+        w.advance_to(30.0 * DAY_S).expect("avance");
+        let before = w.state_hash();
+        faults.advance.store(true, Ordering::Relaxed);
+        assert!(w.advance_to(60.0 * DAY_S).is_err(), "région {faulty}");
+        faults.advance.store(false, Ordering::Relaxed);
+        assert_eq!(w.state_hash(), before, "région {faulty}");
+        assert_eq!(w.time_tdb_s(), 30.0 * DAY_S, "région {faulty}");
+        w.advance_to(60.0 * DAY_S).expect("reprise");
+        let mut direct = world(&Arc::new(Faults::default()), faulty);
+        direct.advance_to(60.0 * DAY_S).expect("avance directe");
+        assert_eq!(w.state_hash(), direct.state_hash(), "région {faulty}");
+    }
 }

@@ -54,7 +54,7 @@ use crate::error::WorldError;
 use crate::event_status::EventStatus;
 use crate::region::{Occurrence, check_advance, invalid};
 use crate::snapshots::WorldSnapshot;
-use crate::world::{AdvanceReport, World};
+use crate::world::{AdvanceReport, Engine, World};
 
 /// Issue de [`World::advance_regions`].
 enum Advanced {
@@ -196,8 +196,7 @@ impl World {
     /// garde son contrat propre (`RegionPropagator::advance_to`) : la région N-corps garde son instant et ses états
     /// lisibles, avec en plus des blocs de masses-tests validés en avance (un cache : aucun hachage ni état lu ne
     /// change, et la nouvelle avance repart de là aux mêmes bits). Dans un monde à plusieurs régions, celles déjà
-    /// engagées avant la région qui échoue restent à `t_tdb_s` (non couvert par un test : le produit n'a qu'une région
-    /// qui avance).
+    /// engagées avant la région qui échoue sont remises à leur instant d'avant (`advance_all_to`).
     pub fn advance_to(&mut self, t_tdb_s: f64) -> Result<AdvanceReport, WorldError> {
         check_advance(self.time_tdb_s, t_tdb_s)?;
         let mut backup = None;
@@ -613,13 +612,28 @@ impl World {
         })
     }
 
-    /// Amène toutes les régions à `t_tdb_s`, sans survenue.
+    /// Amène toutes les régions à `t_tdb_s`, sans survenue, ou aucune. Les régions créées avancent d'abord, copiées une
+    /// à une ; la région de rang 0 (le système solaire) avance en dernier : rien ne peut échouer après elle, elle n'est
+    /// donc jamais copiée. À une seule région : aucune copie. L'ordre ne change aucun bit (aucune force entre régions).
     fn advance_all_to(&mut self, t_tdb_s: f64) -> Result<(), WorldError> {
         if t_tdb_s == self.time_tdb_s {
             return Ok(());
         }
-        for engine in &mut self.engines {
-            engine.propagator.advance_to(t_tdb_s)?;
+        let mut undo = Vec::new();
+        for rank in (0..self.engines.len()).rev() {
+            let previous = (rank > 0).then(|| self.engines[rank].propagator.snapshot());
+            if let Err(e) = self.engines[rank].propagator.advance_to(t_tdb_s) {
+                for (done, snapshot) in undo {
+                    let engine: &mut Engine = &mut self.engines[done];
+                    engine.propagator.restore(Box::as_ref(&snapshot))?;
+                    // Rayon et masse d'impact des masses-tests : au magasin, pas dans le snapshot.
+                    self.sync_contact_props(done)?;
+                }
+                return Err(e);
+            }
+            if let Some(previous) = previous {
+                undo.push((rank, previous));
+            }
         }
         self.time_tdb_s = t_tdb_s;
         Ok(())

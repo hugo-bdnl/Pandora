@@ -118,14 +118,17 @@ fn star_of(input: &NewSystem) -> NewBody {
     }
 }
 
+/// Masse de la saisie en M☉, par le GM que l'étoile portera : les mêmes bits que la masse de la région posée, donc le
+/// minimum affiché se ressaisit tel quel.
 fn solar_masses(input: &NewSystem) -> f64 {
     use pandora_sim::constants::{
         GM_SUN_NOMINAL_M3_PER_S2, GRAVITATIONAL_CONSTANT_M3_PER_KG_S2 as G,
     };
-    match (input.mass_solar, input.mass_kg) {
-        (Some(solar), _) => solar,
-        (None, kg) => G * kg.unwrap_or(0.0) / GM_SUN_NOMINAL_M3_PER_S2,
-    }
+    let gm = match (input.mass_solar, input.mass_kg) {
+        (Some(solar), _) => solar * GM_SUN_NOMINAL_M3_PER_S2,
+        (None, kg) => G * kg.unwrap_or(0.0),
+    };
+    gm / GM_SUN_NOMINAL_M3_PER_S2
 }
 
 /// Forme et bornes sans lire le monde.
@@ -142,12 +145,14 @@ fn check(input: &NewSystem) -> Result<(), EventError> {
     }
     if let Some(distance) = input.distance_m {
         let mass = solar_masses(input);
-        // Au-delà de la masse limite, aucune distance ne convient : l'étoile est placée à 9 × 10⁴ au (TX-13).
-        let fits = isolated_minimum_distance_m(mass) <= ISOLATED_MAX_DISTANCE_M;
+        // Au-delà de la masse limite, aucune distance ne convient : l'étoile est placée à 9 × 10⁴ au (TX-13). Le minimum
+        // affiché, au-delà de cette borne, reste admis.
+        let minimum = isolated_minimum_distance_m(mass);
+        let fits = minimum <= ISOLATED_MAX_DISTANCE_M;
         let too_close = fits && distance < isolated_required_distance_m(mass);
         if !distance.is_finite()
             || distance <= 0.0
-            || distance > ISOLATED_MAX_DISTANCE_M
+            || distance > minimum.max(ISOLATED_MAX_DISTANCE_M)
             || too_close
         {
             return Err(out_of_bounds("distance", distance));

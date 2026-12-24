@@ -26,7 +26,7 @@ use crate::region::invalid;
 use crate::view_states::pole_radec_rad;
 use crate::world::{AdvanceReport, World};
 use crate::world_regions::region_offset_m;
-use crate::world_scenario::check_log_identifiers;
+use crate::world_scenario::{check_log_identifiers, check_region_identifier};
 
 /// Grandeur à écrire dans le magasin pour un `SetProperty` de l'événement `event` (ADR-0024, précise ADR-0012).
 ///
@@ -277,6 +277,9 @@ impl World {
             return Err(WorldError::TooManyRegions {
                 max: MAX_CREATED_REGIONS,
             });
+        }
+        if next_region > self.next_region_id {
+            check_region_identifier(next_region - 1)?;
         }
         // Bornes des identifiants de l'utilisateur (un import peut amener un compteur à 2^62 : `with_event_log`) : refus avant
         // toute modification, les compteurs restent à 2^62 (borne inclusive du fichier, `save/check.rs`).

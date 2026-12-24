@@ -12,7 +12,7 @@ use pandora_content::events::{NewSystem, evaluate_new_system};
 use pandora_coords::UniversePos;
 use pandora_model::{EventId, ObjectId, RegionId};
 use pandora_scenario::save::{read_save, write_save};
-use pandora_scenario::{Settings, ViewState};
+use pandora_scenario::{ImportError, Settings, ViewState};
 use pandora_sim::constants::{DAY_S, JULIAN_YEAR_S};
 use pandora_world::snapshots::SnapshotPolicy;
 use pandora_world::{
@@ -488,4 +488,126 @@ fn regions_created_out_of_order_stay_sorted_through_rewind_and_save() {
     assert_eq!(w.regions().len(), 2);
     w.advance_to(te() + 20.0 * DAY_S).expect("rejeu");
     assert_eq!(w.state_hash(), direct);
+}
+
+/// Un `RegionId` importé est borné comme les autres identifiants : sinon la partie enregistrée ne se recharge plus.
+#[test]
+fn an_imported_region_identifier_is_bounded() {
+    let env = Env::load();
+    let w = run(&env, 2, true);
+    let (scenario, _) = through_file(&w, te() + JULIAN_YEAR_S, "e21-5a-region-bound");
+    let import_with = |region: u32| {
+        let mut s = scenario.clone();
+        // La création et les corps qui visent la région 1.
+        for e in s.events.iter_mut() {
+            if e.payload["region"] == json!(1) {
+                e.payload["region"] = json!(region);
+            }
+        }
+        World::from_scenario(
+            registries(),
+            &env.build(2, SnapshotPolicy::default()),
+            &s,
+            &mut |_| {},
+        )
+    };
+    for region in [u32::MAX, u32::MAX - 1, 1 << 31] {
+        let refused = import_with(region).map(|_| ());
+        assert!(
+            matches!(
+                refused,
+                Err(WorldError::Scenario(ImportError::LimitExceeded {
+                    what: "region-id",
+                    ..
+                }))
+            ),
+            "{region} : {refused:?}"
+        );
+    }
+    // Le plus grand identifiant admis : la partie se recharge, et aucun identifiant au-delà n'est attribué.
+    let (mut last, _) = import_with((1 << 31) - 1).expect("borne admise");
+    last.advance_to(te()).expect("avance");
+    assert_eq!(
+        save_and_load(&env, &last, "e21-5a-last-region")
+            .regions()
+            .len(),
+        2
+    );
+    let next = with(system("Suivante", 1.0), json!({ "longitude_rad": 2.0 }));
+    let refused = last.submit(kind("create-system"), te(), next);
+    assert!(refused.is_err(), "{refused:?}");
+}
+
+/// Le minimum que l'aperçu affiche se ressaisit tel quel, à toute masse (pas de 0,01 M☉).
+#[test]
+fn ca_199_the_shown_minimum_distance_is_always_accepted() {
+    let env = Env::load();
+    let mut w = env.world(1);
+    w.advance_to(te()).expect("avance");
+    let refused: Vec<String> = with_ctx(&w, |ctx| {
+        (1..=50_000_u32)
+            .flat_map(|k| {
+                let solar = f64::from(k) * 0.01;
+                let kg = solar * MSUN / G;
+                [(Some(solar), None), (None, Some(kg))]
+            })
+            .filter_map(|(mass_solar, mass_kg)| {
+                let mut input: NewSystem =
+                    serde_json::from_value(json!({ "name": "A" })).expect("saisie");
+                (input.mass_solar, input.mass_kg) = (mass_solar, mass_kg);
+                let shown = evaluate_new_system(&input, ctx).expect("aperçu");
+                input.distance_m = Some(shown.minimum_distance_m);
+                evaluate_new_system(&input, ctx)
+                    .err()
+                    .map(|_| format!("{mass_solar:?} {mass_kg:?}"))
+            })
+            .collect()
+    });
+    assert!(
+        refused.is_empty(),
+        "{} refus, dont {:?}",
+        refused.len(),
+        &refused[..refused.len().min(3)]
+    );
+}
+
+/// Direction écliptique J2000 (obliquité 84 381,448″, `constantes.md`) vers l'ICRF : `x = cos β cos λ`,
+/// `y = cos β sin λ cos ε − sin β sin ε`, `z = cos β sin λ sin ε + sin β cos ε`.
+#[test]
+fn ca_199_the_system_is_placed_in_the_ecliptic_j2000_direction() {
+    // ε = 23,439 291 111…°.
+    const COS_E: f64 = 0.917_482_062_069_181_8;
+    const SIN_E: f64 = 0.397_777_155_931_913_7;
+    let h = 3.0_f64.sqrt() / 2.0;
+    let env = Env::load();
+    for (lon_deg, lat_deg, expected) in [
+        (0.0, 0.0, [1.0, 0.0, 0.0]),
+        (90.0, 0.0, [0.0, COS_E, SIN_E]),
+        (0.0, 90.0, [0.0, -SIN_E, COS_E]),
+        // cos β = 1/2, sin β = √3/2, cos λ = √3/2, sin λ = 1/2.
+        (
+            30.0,
+            60.0,
+            [0.5 * h, 0.25 * COS_E - h * SIN_E, 0.25 * SIN_E + h * COS_E],
+        ),
+    ] {
+        let mut w = env.world(1);
+        found_ok(
+            &mut w,
+            with(
+                system("A", 1.0),
+                json!({ "longitude_rad": lon_deg * DEG, "latitude_rad": lat_deg * DEG }),
+            ),
+        );
+        let origin = |k: usize| w.regions()[k].origin;
+        let measured = UniversePos::delta_m(origin(0), origin(1))
+            .normalize()
+            .to_array();
+        for k in 0..3 {
+            assert!(
+                (measured[k] - expected[k]).abs() <= 1.0e-12,
+                "({lon_deg}, {lat_deg}) : {measured:?} au lieu de {expected:?}"
+            );
+        }
+    }
 }
