@@ -1,10 +1,10 @@
 # Fin d'une étoile, rupture par marée, visiteurs, rapport de système, avance longue (E2.2a)
 
-_Version : 2026-12-24. Propriétaire : `astrophysicist`. Tolérances : `TOL-89` à `TOL-98` ([tolerances.md](tolerances.md#événements-et-avance-longue-e22a)).
+_Version : 2026-12-24. Propriétaire : `astrophysicist`. Tolérances : `TOL-89` à `TOL-99` ([tolerances.md](tolerances.md#événements-et-avance-longue-e22a)).
 Exigences EF-38, 39, 56, 63 à 66 ; décisions D177 à D184 ; [ADR-0033](../adr/0033-temps-au-dela-de-2076-avance-et-bond.md). Options écartées : [options-e2.2.md](options-e2.2.md)._
 
 Hors de ce fichier (E2.2b) : âge et vieillissement d'une étoile, vent, bond. Une valeur marquée **convention** est un choix de Pandora, sans loi
-publiée derrière. Cas chiffrés : `tools/physics-lab/e22_event_cases.py`, `e22_visitors.py`, `e22_resonant_asteroids.py`.
+publiée derrière. Cas chiffrés : `tools/physics-lab/e22_event_cases.py`, `e22_visitors.py`, `e22_resonant_asteroids.py`, `e22_open_points.py`.
 
 ## Sources
 
@@ -17,6 +17,7 @@ publiée derrière. Cas chiffrés : `tools/physics-lab/e22_event_cases.py`, `e22
 | [SM09] | Smartt 2009, ARA&A, doi:10.1146/annurev-astro-082708-101737 | arXiv:0908.0700 : masse minimale 8 ± 1 M☉ |
 | [J17] | Janka 2017 | arXiv:1702.08825 : neutrinos |
 | [MI21] | Miller et al. 2021 | arXiv:2105.06979 : rayon d'une étoile à neutrons |
+| [KA11] | Kaplan et al. 2011, ApJ 736:117 | arXiv:1105.4178, résumé, § 3.2 et Table 5 : éclat visible d'étoiles à neutrons isolées |
 | [MP20] | Malamud, Perets 2020, MNRAS, doi:10.1093/mnras/staa142 | arXiv:1911.12068, équations de la rupture |
 | [MI18] | Micheli et al. 2018, Nature, doi:10.1038/s41586-018-0254-4 | Prépublication ESO : ajustements de l'accélération de 1I |
 | [SBDB] | https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=1I (2I, 3I) | Paramètres du modèle, lus le 2026-12-24 |
@@ -121,7 +122,7 @@ des trous noirs de 2,977 à 20 et 5,621 à 40.
 **Propriétés du reste**
 - Rayon : étoile à neutrons 12,45 km pour toute masse ([MI21] : 12,45 ± 0,65 km à 1,4 M☉, 12,35 ± 0,75 à 2,08) ; trou noir `2μ/c²`. Le contrôle « rayon plus
   petit que Schwarzschild » doit accepter l'égalité.
-- Luminosité : étoile à neutrons `0,02 M^(2/3)/max(t ; 0,1)²` L☉, `t` en millions d'années [H00], donc constante en E2.2a, « estimation » ; trou noir 0.
+- Luminosité : étoile à neutrons `0,02 M^(2/3)/max(t ; 0,1)²` L☉, `t` en millions d'années [H00], donc constante en E2.2a, « estimation » ; trou noir 0. Température et éclat : § 1.8.
 - Même identité que l'étoile ; elle reste primaire si elle l'était (terme 1PN). Étoile détruite sans reste : règles « sans primaire »
   ([evenements-corps-massifs.md § 5.3](evenements-corps-massifs.md#53-sans-primaire)).
 - Orbite à quelques rayons de Schwarzschild : capture relativiste non modélisée ; 1PN hors domaine. Contact au rayon seulement.
@@ -130,14 +131,31 @@ des trous noirs de 2,977 à 20 et 5,621 à 40.
 ```
 ln v = 5,60 + 0,68 z   (v en km/s), z normal réduit, retirage tant que |z| > 3   (convention)
 direction isotrope : cos θ = 1 − 2 u1, φ = 2π u2
-v_reste = v_étoile + v × f × n̂ ;  f = 1 si M_fb ≤ 0,2, sinon 1 − f_fb
+f = 1 si M_fb ≤ 0,2, sinon 1 − f_fb
+v_k = v × f                      vitesse d'impulsion : seule vitesse montrée et enregistrée
+v_reste = v_étoile + v_k n̂
 ```
 - Valeurs publiées : 5,60 ± 0,12 et 0,68 ± 0,10 (résumé, Table 1 et texte ; la conclusion imprime 0,69). Médiane de la loi écrite ci-dessus : `e^5,60` = 270 km/s.
   Troncature : 35 à 2 080 km/s.
 - Loi mesurée sur des pulsars isolés jeunes : valable pour une étoile à neutrons ; pour un trou noir, réduction `1 − f_fb` de [F12]. Direction isotrope : supposée.
-- Tirage à la **création** de l'événement, depuis sa graine, dans l'ordre fixe `z` (et ses retirages), `u1`, `u2`. Vitesse et direction sont écrites dans
+- Tirage à la **création** de l'événement, depuis sa graine, dans l'ordre fixe `z` (et ses retirages), `u1`, `u2`. Vitesse `v_k` et direction sont écrites dans
   l'événement, montrées et modifiables. Le rejeu lit ces valeurs, il ne retire jamais. Fonctions de `libm`.
+- **La vitesse enregistrée est celle d'après la réduction** (`v_k`). `f` est calculé une fois, avec la masse connue à la validation du formulaire, et n'est **jamais**
+  réappliqué à `t_e`, même si la masse a changé entre-temps (le reste, lui, est calculé avec la masse à `t_e`) : la valeur montrée est toujours celle qui s'applique (**convention**).
+- **Vitesse saisie** : appliquée telle quelle, sans réduction, pour une étoile à neutrons comme pour un trou noir ; marque « choisi par vous ». Modifier la direction seule ne change pas la
+  vitesse. Bornes : `v_k ≥ 0`, et `|v_étoile + v_k n̂| < 0,1 c` à `t_e`. Revenir au tirage redonne les valeurs de la même graine.
+- Explosion planifiée sous le seuil : tirer et enregistrer quand même, avec `f = 1`. L'impulsion est ignorée si l'étoile est encore sous le seuil à `t_e`, appliquée si une fusion l'a fait passer au-dessus.
 - Étoile détruite sans reste ou effondrement direct non forcé : pas d'impulsion.
+
+| `M0`, tirage `z = 0` (270,4264 km/s) | f | `v_k` montrée et appliquée (km/s) |
+|---|---|---|
+| 10 | 1 | 270,4264 |
+| 15 | 0,949484 | 256,7656 |
+| 20 | 0,876624 | 237,0623 |
+| 28, forcée | 1 | 270,4264 |
+| 40 | 0,367426 | 99,3618 |
+| 40, l'utilisateur saisit 270 | sans objet | 270 |
+| 15 à la validation, 20 à `t_e` après une fusion | 0,949484 | 256,7656 |
 
 ### 1.5 Application à `t_e`
 1. Synchroniser à `t_e` ; lire `μ0`, `r_★`, `v_★`.
@@ -188,6 +206,32 @@ E_liaison,i = 0,6 G M_i²/R_i = 0,6 μ_i² / (G R_i)     rapport_i = E_i / E_lia
 | Jupiter, 5,2 au | 2,669492 × 10¹⁹ | 4,098921 × 10³⁵ | 2,063768 × 10³⁶ | 0,198613 |
 
 Rapport 1 à 20,263 au (Terre) et 2,317 au (Jupiter). À 4,2465 années de lumière : 1,0009 × 10¹⁰ J/m².
+
+### 1.8 Température et éclat d'une étoile à neutrons
+```
+L/L☉ᴺ = 0,02 M^(2/3) / 0,1²          M = masse du reste (M☉), § 1.3
+T     = 5772 K × [ (L/L☉ᴺ) / (R/R☉ᴺ)² ]^(1/4)      R = 12 450 m, R☉ᴺ = 6,957 × 10⁸ m
+éclat = ρ_V(T), branche « au-dessus de 44 900 K » de creation-astres.md § 7, inchangée ;  E = E☉(d) ρ_V(T) (R/R☉ᴺ)²
+```
+- **Rien à écrire de neuf au rendu** : publier `R` et `T` comme pour toute étoile. La forme normalisée ([creation-astres.md § 1](creation-astres.md#1-étoile-créée)) redonne `L`. Ne jamais
+  appliquer à un reste les lois masse-rayon et masse-température des étoiles ordinaires ; si sa masse change, reprendre ces formules avec la nouvelle.
+- **Couleur** : `stars::color`, bornée à 25 000 K, donc blanc bleuté. À ces températures, tout le visible suit déjà la loi de Rayleigh-Jeans : la teinte ne dépend plus de `T`.
+- **Affiché** : température à deux chiffres significatifs, « 1,7 million de K », avec « estimation » ; éclat avec TX-14 (« extrapolé »). Trou noir : pas de température, pas d'éclat.
+
+| Reste (M☉) | L (L☉ᴺ) | T (K) | `ρ_V` | `E/E☉` à distance égale | Magnitude absolue V |
+|---|---|---|---|---|---|
+| 1,107936 | 2,141443 | 1 650 552 | 4 863,146 | 1,557442 × 10⁻⁶ | 19,33 |
+| 1,314028 | 2,399384 | 1 698 156 | 5 004,508 | 1,602714 × 10⁻⁶ | 19,30 |
+| 1,701225 | 2,850173 | 1 772 844 | 5 226,297 | 1,673743 × 10⁻⁶ | 19,25 |
+| 1,896497 | 3,064301 | 1 805 242 | 5 322,507 | 1,704555 × 10⁻⁶ | 19,23 |
+
+- **Raccord vérifié** : à 44 900 K, `ρ_V` = 98,5553 des deux côtés. Un corps noir pur (rapport des lois de Planck à 555,5 nm, 5 772 K au dénominateur) y donne 112,605, et 5 717,9 au lieu de 5 004,5 pour
+  1,314 M☉ : le même écart de 14 % (0,14 magnitude) partout au-dessus du nœud. L'extrapolation ne diverge donc pas.
+- **Ce que l'on voit** : l'étoile émet 2 à 3 fois la puissance du Soleil, presque toute en rayons X. En lumière visible, ses planètes en reçoivent 600 000 fois moins que du Soleil : elles paraissent
+  noires, alors que leur température d'équilibre vaut 1,2 à 1,3 fois celle que donnerait le Soleil à la même distance. Ce n'est pas un défaut. Cette température suppose l'albédo du visible, faux en rayons X : « estimation ».
+- **Validité** : ordre de grandeur. Sept étoiles à neutrons isolées réelles, plus froides (45 à 104 eV, contre 146 ici), brillent en lumière visible 5 à 12 fois plus que le corps noir ajusté à leurs rayons X, et
+  l'une d'elles 50 fois, sans explication admise [KA11] : l'éclat calculé est sans doute trop faible de 1,7 à 2,7 magnitudes.
+- **Ignoré** : décalage vers le rouge gravitationnel (`√(1 − 2μ/(Rc²))` = 0,83 pour 1,314 M☉), atmosphère, champ magnétique, émission de pulsar, nébuleuse, refroidissement.
 
 ## 2. Rupture par marée
 
@@ -300,6 +344,22 @@ Propagation par variables universelles ; `sim::kepler` refuse aujourd'hui l'hype
 - **Domaine** : la loi est ajustée sur l'arc observé, quelques mois autour du passage ; ailleurs, extrapolée. Avant 2017, 2019 et 2025 : « trajectoire recalculée, non observée ».
 - Soleil retiré : `a_NG = 0`. Luminosité modifiée : `a_NG × L/L☉` (**convention**). Visiteur modifié par l'utilisateur : force gardée.
 
+**Loin du passage (plus de 10 ans avant ou après, avance longue comprise).** Les visiteurs restent suivis, avec la même force. L'erreur du calcul est petite ; c'est l'incertitude publiée de la
+force et de l'orbite qui domine, et elle croît comme le temps. Écart entre `A1` et `A1 + σ` (Soleil seul, départ un an avant le passage), puis effet de `σ(e)` et `σ(q)` sur la vitesse à l'infini :
+
+| | + 10 ans (km) | + 100 | + 1 000 | + 10 000 | `σ(e)`, `σ(q)` (km/an) | **Taux affiché `s` (km/an)** | Distance au Soleil à + 10 000 ans (au) |
+|---|---|---|---|---|---|---|---|
+| 1I | 1,4 × 10⁶ | 1,3 × 10⁷ | 1,3 × 10⁸ | 1,3 × 10⁹ | 4,5 × 10⁴ | **200 000** | 56 000 |
+| 2I | 7,9 × 10⁴ | 7,3 × 10⁵ | 7,3 × 10⁶ | 7,3 × 10⁷ | 4,2 × 10³ | **20 000** | 68 000 |
+| 3I | 1,1 × 10⁵ | 1,2 × 10⁶ | 1,2 × 10⁷ | 1,2 × 10⁸ | 8,3 × 10³ | **30 000** | 122 000 |
+
+- **Affiché** : `δ = s × |t − t_passage|`, un chiffre significatif, arrondi vers le haut. FR : « Position estimée, à { δ } près environ (force mal connue). Non vérifiée à plus de 10 ans du passage. » EN : "Estimated
+  position, within about { δ } (poorly known force). Not verified more than 10 years from the flyby." S'ajoute à TX-55 et TX-57. À moins de 10 ans du passage : TX-55 et TX-57 seulement.
+- `s` est un **ordre de grandeur** arrondi vers le haut pour couvrir `A2`, `A3`, `DT` et les angles, non propagés ; les corrélations de la solution sont ignorées. Ce n'est pas une borne garantie. En
+  proportion c'est peu : à + 10 000 ans, 0,02 % de la distance pour 1I. On peut donc affirmer la direction et la distance, pas la place exacte.
+- Ne rien affirmer de plus : étoiles voisines et marée de la Galaxie ignorées (effet non chiffré), et aucune comparaison à Horizons au-delà de + 10 ans.
+- 3I dépasse 10⁵ au environ 8 200 ans après son passage : « hors de la zone visitable ». Système modifié : TX-35 remplace `δ`.
+
 ### 3.2 Visiteurs inventés
 Entrées : `v∞`, provenance (longitude `λ`, latitude `β`, écliptique J2000), distance minimale `q`, instant `t_q`, taille, densité, et **un angle `θ`** : le côté par lequel l'objet
 passe. Sans lui la trajectoire n'est pas définie. Défaut 0 ; à montrer comme « côté du passage ».
@@ -397,6 +457,8 @@ Chaque valeur est l'erreur maximale mesurée au palier, arrondie vers le haut. P
 | | au-delà | « non prédites » |
 | Axe et saisons de la Terre | 12 077 | « estimé » après 2076 (§ 5.3) |
 | Axe et heure des autres planètes | 12 077 | « approchés » après 2076 : axes en ligne droite (Mars : ~2° à 10 000 ans, estimation) |
+| Visiteurs réels | passage ± 10 ans | TX-55, TX-57 |
+| | au-delà | « position estimée », erreur `s × durée` (§ 3.1) |
 | Lunes, > 100 ans, non suivies | – | « orbite gardée, place non calculée » |
 | Lunes, > 100 ans, suivies | – | « suivi, précision non mesurée après 100 ans » |
 | Astéroïdes, > 100 ans | – | « non suivi : orbite de départ gardée, place non prédite » |
@@ -488,6 +550,7 @@ créé, le contact est à vérifier avant la reprise.
 |---|---|
 | Supernova | « masse du reste : estimation d'un modèle publié » ; « impulsion tirée au hasard, modifiable » ; « poussée des débris sur les planètes non calculée » |
 | Énergie reçue | « borne haute ; aucun seuil de destruction n'est publié » |
+| Étoile à neutrons | température « estimation », éclat « extrapolé » |
 | Trou noir | « lumière non déviée » |
 | Rupture | « dispersion non calculée » ; deux amas : « vitesses approchées » |
 | Visiteurs réels | « solution JPL n° …, force ± … » |
@@ -499,6 +562,9 @@ créé, le contact est à vérifier avant la reprise.
 | [VCW11] non lu, coefficients pris dans ERFA ; licence ERFA à consigner si le code est repris | Attribution ; valeurs contrôlées par les cas du § 5.3 seulement |
 | Branche massive du portage [H00] sans contrôle externe serré | `M_f`, `M_CO`, donc nature du reste près des limites |
 | Position des îlots d'effondrement direct | « estimation » |
+| Éclat visible d'une étoile à neutrons : modèle de corps noir, observations 5 à 12 fois plus brillantes [KA11] | « extrapolé » |
+| Reste dont la masse dépasse 2,5 M☉ après une fusion : devient un trou noir (seuil du § 1.3 ; masse maximale réelle incertaine) | « estimation » ; spec 006, PO-10 |
+| Taux `s` des visiteurs réels, sans la covariance de la solution | Ordre de grandeur seulement |
 | Effet du nouveau pôle sur la Lune, non mesuré | Paliers de la Lune, à rejouer |
 | Solution 3I n° 55, temporaire | À relire avant la recette |
 | Holsapple et Michel, non lus | Petits corps : avertissement seulement |

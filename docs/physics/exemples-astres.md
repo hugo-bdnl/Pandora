@@ -1,4 +1,4 @@
-# Préréglages des formulaires de création (E2.1, lot 3b)
+# Préréglages des formulaires de création (E2.1, lot 3b ; visiteurs, E2.2a)
 
 _Version : 2026-12-24. Propriétaire : `astrophysicist`. Exigence EF-60, décision D169, CA-203 à CA-207 ([spec 005](../specs/005-e2.1-createur.md)). Sources consultées le 2026-12-24.
 Calculs : `tools/physics-lab/e21_example_presets.py` (lois de [creation-astres.md](creation-astres.md), balayage des classes, compte des mots)._
@@ -74,6 +74,27 @@ Rayon réel : rayon moyen, divisé par 6 371 km. Toutes dans le domaine, sans ma
 
 - Contrôles : Tcheliabinsk à 19 km/s [BO13] donne 518 kt, publié 500 ± 100. Toungouska : 10 à 20 Mt [MO18] demandent 13 à 19 km/s, plausible.
 - Un « météoroïde » mesure au plus 1 m environ [IMO] : 2008 TC3 (4 m) n'en est pas un. « Bolide » : météore plus brillant que la magnitude −4 [IMO].
+
+### 1.5 Visiteur interstellaire (E2.2a, EF-39)
+
+| Nom FR | Nom EN | **v∞ (km/s)** | **Provenance λ ; β (°)** | **q (au)** | **Côté θ (°)** | **Diamètre** | **Masse volumique (kg/m³)** | Masse déduite (kg) |
+|---|---|---|---|---|---|---|---|---|
+| Objet interstellaire · ʻOumuamua | Interstellar object · ʻOumuamua | **26,39** | **284,50 ; 56,83** | **0,2561** | **171,5** | **62,4 m** (modèle) | **1 000** (supposée) | 1,27 × 10⁸ |
+| Comète interstellaire · Borisov | Interstellar comet · Borisov | **32,28** | **54,32 ; 42,88** | **2,0065** | **11,2** | **700 m** (supposé) | **500** (supposée) | 8,98 × 10¹⁰ |
+| Comète interstellaire · 3I/ATLAS | Interstellar comet · 3I/ATLAS | **57,97** | **293,60 ; 2,34** | **1,3564** | **184,3** | **2,6 km** (estimé) | **500** (supposée) | 4,60 × 10¹² |
+
+Entrées de [evenements-astres.md § 3.2](evenements-astres.md#32-visiteurs-inventés) ; `λ`, `β` : écliptique J2000. À droite du nom, afficher « supposé », « modèle » ou « estimé » comme ici.
+
+- **Trajectoire** : calculée ici, pas recopiée. `v∞` et provenance : asymptote d'arrivée de l'état Horizons barycentrique du 1976-01-01 (JD TDB 2442778,5), masse du Soleil et des planètes géantes ; `q` : passage du
+  § 3.1. `θ` est choisi pour redonner la vraie direction du périhélie, à 0,03° près. Contrôles publiés : 25 km/s pour 1I [JE17], 58 km/s pour 3I [SE25] ; aucun lu pour 2I.
+- Sans `θ`, le visiteur passerait du mauvais côté du Soleil : le préréglage le remplit, le défaut de 0° ne vaut que pour une saisie libre.
+- **Le préréglage ne reproduit pas l'astre** : autre date, donc autres planètes sur la route, et pas de force non gravitationnelle. Il ne remplit pas la date. Pour la vraie trajectoire : « Voir le passage ».
+- **ʻOumuamua** : taille d'un modèle de courbe de lumière, disque de 115 × 111 × 19 m pour un albédo supposé de 0,1 [MA19], ramené à la sphère de même volume. Mesure directe : seulement une borne haute, 98 à 440 m
+  selon l'hypothèse thermique [TR18]. Masse volumique : valeur nominale de [JE17].
+- **Borisov** : le rayon est entre 0,2 et 0,5 km [JE20], bornes qui supposent un albédo de 0,04 et 500 kg/m³. Le préréglage prend le **milieu**, 0,35 km : **convention**.
+- **3I/ATLAS** : rayon 1,3 ± 0,2 km, pour un albédo supposé de 0,04 ; 500 kg/m³ supposés [HU26].
+- Aucune masse volumique n'a été mesurée. Les trois sont des masses-tests (moins de 10¹⁶ kg).
+- **Phrase** (§ 3.3) : I-d pour ʻOumuamua ; I-1 pour les deux autres, dont la masse volumique est sous 1 000 kg/m³. Dessin : § 2, repères des petits corps.
 
 ## 2. Objet familier
 
@@ -212,6 +233,13 @@ Tous **logarithmiques** (`valeur = min × (max/min)^s`, `s` de 0 à 1). Le curse
 | [IMO] | Définitions IAU 2017, copie de l'IMO | https://imo.net/definitions-of-terms-in-meteor-astronomy-iau |
 | [NA1] | NASA, *Asteroids: Facts* | https://science.nasa.gov/solar-system/asteroids/facts/ |
 | [NA2] | NASA, *Asteroid Fast Facts* | https://www.nasa.gov/solar-system/asteroids/asteroid-fast-facts/ |
+| [JE17] | Jewitt et al. 2017, « Interstellar Interloper 1I/2017 U1 » | arXiv:1711.05687 : ~25 km/s, masse volumique nominale 10³ kg/m³ |
+| [MA19] | Mashchenko 2019, MNRAS 489:3003, doi:10.1093/mnras/stz2380 | arXiv:1906.03696 : disque 115 × 111 × 19 m, albédo 0,1 |
+| [TR18] | Trilling et al. 2018, AJ 156:261 | arXiv:1811.08072, **extrait du résumé seulement** |
+| [JE20] | Jewitt et al. 2020, ApJL, « The Nucleus of Interstellar Comet 2I/Borisov » | arXiv:1912.05422, résumé et § 3 |
+| [SE25] | Seligman et al. 2025, découverte de 3I/ATLAS | arXiv:2507.02757, résumé |
+| [HU26] | Hui et al. 2026, ApJL, noyau de 3I/ATLAS par Hubble | arXiv:2601.21569v2, résumé et § IV.1 |
+| [HOR] | API Horizons, vecteurs ICRF, TDB, lus le 2026-12-24 | 1I, 2I, 3I ; script `tools/physics-lab/e22_open_points.py` |
 | [FA] | The FA, *Law 1, the field of play* | https://www.thefa.com/football-rules-governance/lawsandrules/laws/football-11-11/law-1---the-field-of-play |
 | [EV20] | Al Jazeera, 2020-12-08 | https://www.aljazeera.com/news/2020/12/8/mt-everest-nepal-china-announce-revised-height-at-8848-metres |
 
@@ -224,5 +252,6 @@ Masses et rayons des planètes et de Vesta et Cérès : [constantes.md](constant
 | Longueur d'un autobus, hauteur de la tour Eiffel, longueur de la Corse | Pages officielles inaccessibles ; valeurs vues dans des extraits de recherche ou un titre de presse | Repères de comparaison seulement |
 | Part de glace de Neptune, Saturne, Jupiter | Non mesurée | Rayon seulement, erreur dans les ± 15 % |
 | Masse et taille de Toungouska et de l'impacteur de Chicxulub | Estimations par modèles | Le dire dans les crédits |
+| Masse volumique des trois visiteurs ; taille de ʻOumuamua et de Borisov | Jamais mesurées ; hypothèses, modèle ou milieu de deux bornes | Mention « supposé », « modèle » ou « estimé » ; aucun effet sur la trajectoire |
 | Limite de 13 masses de Jupiter | Texte de l'IAU non lu | Texte P-2 |
 | Effets d'impact entre les tailles citées par la NASA | Aucune loi continue retenue ici | Texte prudent, au conditionnel |
