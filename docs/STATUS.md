@@ -36,7 +36,7 @@ En cours : **D167** (précise D165), règle de pas des astéroïdes avec une ét
 ## Prochaines étapes
 
 1. D167 : code, relecture, essai à l'écran avec une étoile à 2 au ; clôture du lot 3.
-2. Lot 3b, aide à la création (D169, CA-203 à CA-207) : exemples sourcés (`astrophysicist`), puis `ui-dev`.
+2. Lot 3b, aide à la création (D169, CA-203 à CA-208) : exemples sourcés (`astrophysicist`), puis `ui-dev`.
 3. Réunir D167 et `feat/e2.1-4`, barrière complète et niveau lent ; puis lot 5 (système isolé), lot 6 (recette, campagne finale).
 
 ## En attente owner
