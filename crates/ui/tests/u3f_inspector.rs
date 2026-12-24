@@ -167,7 +167,7 @@ fn inspector_buttons_open_prefilled_forms() {
     let mut h = kit::harness(&scene, Some(earth), |_| {});
     h.get_by_label("Aim at this body…").click();
     h.run();
-    assert!(h.query_by_label("Create a body").is_some());
+    assert!(h.query_by_label("Launch a body (target: Earth)").is_some());
 }
 
 #[test]

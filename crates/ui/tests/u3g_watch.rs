@@ -236,7 +236,7 @@ fn m2_the_box_is_ticked_and_offered_only_for_an_aimed_shot() {
     let c = catalog(Lang::En);
     let v = view_of(&scene);
     let mut form = FormState::default();
-    form.open(FormRequest::Spawn, &v, &c);
+    form.open(FormRequest::Spawn(spawn::SmallBody::Meteor), &v, &c);
     let Some(Form::Spawn(state)) = form.form_mut() else {
         panic!("formulaire de création attendu");
     };

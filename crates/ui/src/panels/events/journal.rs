@@ -43,6 +43,8 @@ pub struct Row {
     pub key: EventKey,
     /// `EventKind` brut (`ui-event-kind-<kind>` quand la clé existe).
     pub kind: String,
+    /// Libellé d'une création qui nomme ce qui est créé, quand la charge utile le dit.
+    pub creation: Option<&'static str>,
     /// Nom de la cible, du corps créé, ou couple pour une marée.
     pub object: String,
     pub origin: EventOrigin,
@@ -175,6 +177,23 @@ fn region_name(view: &UiView<'_>, id: u64) -> String {
         .map_or_else(|| format!("#{id}"), |r| r.name.clone())
 }
 
+/// Clé « Création : <type> » d'un événement de création ; `None` pour un autre événement ou un type illisible, qui
+/// gardent le libellé de leur `EventKind`.
+fn creation_key(env: &EventEnvelope) -> Option<&'static str> {
+    let field = match env.kind.0.as_str() {
+        kinds::SPAWN_BODY => "kind",
+        kinds::CREATE_BODY => "body",
+        _ => return None,
+    };
+    match env.payload.get(field).and_then(Value::as_str)? {
+        "star" => Some(ui::JOURNAL_CREATION_STAR),
+        "planet" => Some(ui::JOURNAL_CREATION_PLANET),
+        "asteroid" => Some(ui::JOURNAL_CREATION_ASTEROID),
+        "meteor" => Some(ui::JOURNAL_CREATION_METEOR),
+        _ => None,
+    }
+}
+
 /// Ce que dit une ligne : l'objet, vers où voler, et la paire si c'est une marée.
 struct Subject {
     object: String,
@@ -284,6 +303,7 @@ fn build(view: &UiView<'_>, catalog: &Catalog) -> Vec<Entry> {
             } else {
                 env.kind.0.clone()
             },
+            creation: creation_key(env),
             object: subject.object,
             origin: env.origin,
             goto: subject.goto,
@@ -403,8 +423,13 @@ pub fn row_text(row: &Row, view: &UiView<'_>, catalog: &Catalog) -> RowText {
     RowText {
         number: row.number.to_string(),
         date: utc_text(view, row.epoch_tdb_s),
-        kind: translate_if_known(catalog, &format!("ui-event-kind-{}", row.kind))
-            .unwrap_or_else(|| row.kind.clone()),
+        kind: row.creation.map_or_else(
+            || {
+                translate_if_known(catalog, &format!("ui-event-kind-{}", row.kind))
+                    .unwrap_or_else(|| row.kind.clone())
+            },
+            |key| catalog.tr(key, &[]),
+        ),
         object: row.object.clone(),
         origin: catalog.tr(
             if user {

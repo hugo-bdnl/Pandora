@@ -68,5 +68,7 @@ fn the_create_tab_offers_the_chooser() {
     let mut h = kit::harness(&scene, None, |_| {});
     h.get_by_label("Events").click();
     h.run();
-    assert!(h.query_by_label("Create a body").is_some());
+    for label in ["Create an asteroid", "Create a meteor"] {
+        assert!(h.query_by_label(label).is_some(), "{label}");
+    }
 }

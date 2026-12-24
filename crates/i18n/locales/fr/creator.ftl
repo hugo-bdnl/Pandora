@@ -8,7 +8,7 @@ ui-creator-tx05 = Valeur par défaut : convention de Pandora, aucune loi ne la p
 ui-creator-tx06 = Aperçu : ignore les perturbations des autres astres
 ui-creator-tx07 = Orbite probablement instable : { $bodies } ({ $criterion })
 ui-creator-tx08 = Stabilité non évaluée
-ui-creator-tx09 = Simulation ralentie : environ { $rate } an/s au plus
+ui-creator-tx09 = Simulation ralentie : environ { $rate } au plus
 ui-creator-tx10 = Le système de lunes de { $planet } sera dissous : le calcul de ses lunes ralentira la simulation
 ui-creator-tx11 = Ombres, atmosphères et anneaux suivent l'étoile qui éclaire le plus chaque astre ; les éclipses de l'autre étoile ne sont pas calculées
 ui-creator-tx12 = Système isolé : l'attraction entre ce système et le système solaire n'est pas calculée
@@ -21,7 +21,7 @@ ui-creator-tx17 = Inclinaison à la création
 ui-creator-tx18 = Rotation plus rapide que la limite de cohésion
 ui-creator-tx19 = { $field } : { $value } refusée. Attendu : { $rule }
 ui-creator-tx20 = choisi par vous
-ui-creator-tx21 = Vitesse réelle : { $rate } an/s
+ui-creator-tx21 = Vitesse réelle : { $rate }
 
 ui-badge-off-model = hors modèle
 ui-badge-extrapolated = extrapolé

@@ -160,7 +160,7 @@ fn a_created_body_appears_in_the_journal_and_can_be_cancelled() {
     pause(&host);
     let catalog = Catalog::new(Lang::En).expect("catalogue");
 
-    // Un météore (préréglage), relatif à la Terre : même chemin que le formulaire « Créer un corps ».
+    // Un météore (préréglage), relatif à la Terre : même chemin que le formulaire « Créer un météore ».
     let scene = scene(&fx, &host, Some(EARTH));
     let view = scene.view(Some(EARTH));
     let mut form = SpawnState::new(&view, Some(EARTH)).with_default_name(&catalog);

@@ -243,7 +243,8 @@ Cliquez « Événements », en haut à droite. Le panneau a deux onglets : « Cr
 
 | Type (journal) | Comment le créer |
 |---|---|
-| Création d'un corps | Onglet « Créer », bouton « Créer un corps », ou bouton « Viser ce corps… » du panneau du corps |
+| Création : étoile, Création : planète | Onglet « Créer », boutons « Créer une étoile » et « Créer une planète » |
+| Création : astéroïde, Création : météore | Onglet « Créer », boutons « Créer un astéroïde » et « Créer un météore », ou bouton « Viser ce corps… » du panneau du corps |
 | Modification d'un corps | Bouton « Modifier… » du panneau du corps |
 | Suppression d'un corps | Bouton « Supprimer… » du panneau du corps |
 | Changement de fidélité | Onglet « Créer », section « Avancé », bouton « Fidélité de la région » |
@@ -269,8 +270,8 @@ Position et vitesse d'un corps ne se modifient que « Maintenant ». Un événem
 
 ### Créer un météore
 
-1. Cliquez « Événements », onglet « Créer », puis « Créer un corps ».
-2. Dans « Type », choisissez « Météore ». Les autres types sont « Astéroïde », « Planète » et « Étoile ».
+1. Cliquez « Événements », onglet « Créer », puis « Créer un météore ».
+2. « Créer un astéroïde » ouvre le même formulaire, avec le préréglage de l'astéroïde.
 3. Gardez ou changez le « Nom ». Par défaut, c'est le nom du type.
 4. Réglez « Masse » (kg) et « Rayon » (m). Le préréglage du météore est un rayon de 10 m et une masse volumique de 3 000 kg/m³, soit environ 12 600 tonnes.
 5. Choisissez la « Trajectoire » (voir ci-dessous).
@@ -288,6 +289,8 @@ Chaque champ affiche à côté la valeur relue, précédée du signe « = ». Un
 | Planète | Rayon de la Terre | Masse de la Terre |
 | Étoile | Rayon nominal du Soleil | Masse nominale du Soleil |
 
+Les préréglages « Planète » et « Étoile » ne servent qu'au tir « Lancer un corps » ; « Créer une planète » et « Créer une étoile » ont leur propre formulaire.
+
 Un météore ou un astéroïde de moins de 10¹⁶ kg est une « masse-test » : il ne attire pas les autres corps. Sa masse sert au bilan d'impact. Au-delà, c'est un corps massif, qui attire les autres. Une planète et une étoile sont toujours massives. Le formulaire affiche l'indication qui correspond à votre masse. Une masse d'étoile hors du domaine du modèle est signalée, sans être bloquée.
 
 #### Les trois trajectoires
@@ -300,7 +303,7 @@ Un météore ou un astéroïde de moins de 10¹⁶ kg est une « masse-test » :
 
 ### Viser un impact dans N jours
 
-C'est la trajectoire « Visée sur un corps ». Le plus simple : sélectionnez la cible, puis cliquez « Viser ce corps… » dans son panneau. Le formulaire s'ouvre avec la cible choisie et la case « Mettre en pause à l'impact » cochée. Si rien n'est sélectionné, la cible par défaut est la Lune.
+Deux chemins. Dans « Créer un astéroïde » ou « Créer un météore », choisissez la trajectoire « Visée sur un corps » ; si rien n'est sélectionné, la cible par défaut est la Lune. Ou sélectionnez la cible et cliquez « Viser ce corps… » dans son panneau : le formulaire « Lancer un corps » s'ouvre avec la cible choisie, et son « Type » propose « Météore », « Astéroïde », « Planète » et « Étoile ». Dans les deux cas, la case « Mettre en pause à l'impact » est cochée.
 
 Le sens des champs :
 
@@ -314,7 +317,7 @@ Le sens des champs :
 | « Azimut » | Position du point de contact autour de la direction d'arrivée, en radians. Défaut : 1 |
 | « Mettre en pause à l'impact » | Quand la date affichée atteint l'impact, le temps se met en pause |
 
-Ce qui se passe quand vous cliquez « Créer » :
+Ce qui se passe quand vous cliquez « Créer » (« Lancer » dans « Lancer un corps ») :
 
 1. Pandora calcule d'où le projectile doit partir pour toucher la cible à la bonne date, avec la gravité de tous les corps.
 2. Le météore apparaît à la date de l'événement, déjà lancé vers la cible.

@@ -153,8 +153,12 @@ ui-model-tidal-entry-geometry = Géométrie à l'entrée sous la limite de Roche
 
 # Types d'événement (U3b), un libellé par `EventKind` de `content`
 ui-event-kind-modify-body = Modification d'un corps
-ui-event-kind-spawn-body = Création d'un corps
-ui-event-kind-create-body = Création d'un astre
+ui-event-kind-spawn-body = Création
+ui-event-kind-create-body = Création
+ui-journal-creation-star = Création : étoile
+ui-journal-creation-planet = Création : planète
+ui-journal-creation-asteroid = Création : astéroïde
+ui-journal-creation-meteor = Création : météore
 ui-event-kind-remove-body = Suppression d'un corps
 ui-event-kind-set-fidelity = Changement de fidélité
 ui-event-kind-impact = Impact
@@ -167,7 +171,7 @@ ui-events-title = Événements
 ui-events-tab-create = Créer
 ui-events-tab-journal = Journal
 ui-events-close = Fermer
-ui-events-create-pick = Choisissez un type d'événement.
+ui-events-create-pick = Que voulez-vous créer ?
 ui-event-date-past = La date de l'événement précède la date affichée : un événement ne peut pas changer le passé.
 ui-event-origin-user = Utilisateur
 ui-event-origin-simulation = Simulation
@@ -220,11 +224,14 @@ ui-inspector-aim = Viser ce corps…
 
 # Formulaires d'événement : titres, actions, moment (U3c)
 ui-form-title-modify = Modifier { $name }
-ui-form-title-spawn = Créer un corps
+ui-form-title-spawn-asteroid = Créer un astéroïde
+ui-form-title-spawn-meteor = Créer un météore
+ui-form-title-launch = Lancer un corps (cible : { $name })
 ui-form-title-remove = Supprimer { $name }
 ui-form-title-fidelity = Fidélité de la région
 ui-form-apply = Appliquer
 ui-form-create = Créer
+ui-form-launch = Lancer
 ui-form-remove = Supprimer
 ui-form-cancel = Annuler
 ui-form-when = Quand

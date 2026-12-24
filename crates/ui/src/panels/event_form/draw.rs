@@ -324,7 +324,7 @@ pub fn window(
     }
     let title = match form {
         Form::Modify(s) => super::modify::model(s, view, catalog).title,
-        Form::Spawn(_) => catalog.tr(ui::FORM_TITLE_SPAWN, &[]),
+        Form::Spawn(s) => super::spawn::title(s, view, catalog),
         Form::Remove(s) => remove::model(s, view, catalog).title,
         Form::Fidelity(_) => catalog.tr(ui::FORM_TITLE_FIDELITY, &[]),
         Form::Creator(_) => return Action::None,
@@ -394,7 +394,7 @@ fn labels(form: &Form, view: &UiView<'_>, catalog: &Catalog) -> (String, String)
     let cancel = catalog.tr(ui::FORM_CANCEL, &[]);
     let primary = match form {
         Form::Modify(_) | Form::Fidelity(_) => catalog.tr(ui::FORM_APPLY, &[]),
-        Form::Spawn(_) => catalog.tr(ui::FORM_CREATE, &[]),
+        Form::Spawn(s) => catalog.tr(super::spawn::submit_key(s), &[]),
         Form::Remove(s) => remove::model(s, view, catalog).remove_label,
         Form::Creator(_) => catalog.tr(ui::FORM_CREATE, &[]),
     };
