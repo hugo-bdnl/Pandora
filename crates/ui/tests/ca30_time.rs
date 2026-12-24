@@ -143,3 +143,35 @@ fn the_shown_date_is_the_utc_date_of_the_presented_instant() {
     let model = time::model(&view, &c);
     assert_eq!(model.date, "2000-01-01 12:00:00 UTC");
 }
+
+/// Une indication qui apparaît ne déplace aucun bouton de la barre : sinon la vitesse visée glisse sous la souris.
+#[test]
+fn an_indication_that_appears_moves_no_button_of_the_bar() {
+    for lang in [Lang::En, Lang::Fr] {
+        let c = catalog(lang);
+        let scene = Scene::reference();
+        let model = time::model(&scene.view(None, None, true), &c);
+        let labels: Vec<String> = model.presets.iter().map(|p| p.label.clone()).collect();
+        let positions = |clamped: bool, range_end: bool| -> Vec<egui::Rect> {
+            let mut h = kit::harness(&scene, None, move |v| {
+                v.clamped = clamped;
+                v.range_end = range_end;
+            });
+            if lang == Lang::Fr {
+                h.get_by_label("FR").click();
+            }
+            h.run();
+            h.run();
+            labels
+                .iter()
+                .map(|label| {
+                    // Le curseur porte aussi la vitesse courante : le cran est le premier.
+                    h.get_all_by_label(label).next().expect("cran").rect()
+                })
+                .collect()
+        };
+        let quiet = positions(false, false);
+        assert_eq!(quiet, positions(true, false), "{lang:?} retard");
+        assert_eq!(quiet, positions(false, true), "{lang:?} fin de plage");
+    }
+}

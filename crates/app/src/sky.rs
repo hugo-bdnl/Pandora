@@ -4,7 +4,6 @@
 //! ADR-0026 et plan R3 § 2.3) : aucun appel après un saut de date. `app` ne fait que convertir `StarRecord` en `StarDraw`.
 
 use std::path::Path;
-use std::time::Instant;
 
 use pandora_data::stars::StarRecord;
 use pandora_data::{DataRoot, locate_root, sources, stars};
@@ -47,15 +46,8 @@ pub fn load_draws(root: &Path) -> Result<Vec<StarDraw>, String> {
     Ok(star_draws(&catalog))
 }
 
-/// Charge le catalogue et fait l'unique `set_stars`. Retourne le nombre d'étoiles.
-pub fn install(renderer: &mut Renderer, root: &Path) -> Result<usize, String> {
-    let started = Instant::now();
-    let draws = load_draws(root)?;
-    renderer.set_stars(solar_system_origin(), &draws);
-    log::info!(
-        "catalogue d'étoiles : {} étoiles chargées et téléversées en {:.0} ms",
-        draws.len(),
-        started.elapsed().as_secs_f64() * 1000.0
-    );
-    Ok(draws.len())
+/// L'unique `set_stars` du produit.
+pub fn install(renderer: &mut Renderer, draws: &[StarDraw]) {
+    renderer.set_stars(solar_system_origin(), draws);
+    log::info!("catalogue d'étoiles : {} étoiles téléversées", draws.len());
 }

@@ -157,6 +157,10 @@ statique : 3,90 ms (+8 % contre 1536 × 864).
 non mesurée du plan R3 (100 ms) ; premier affichage 1,43 s (médiane de 5, harnais `startup`) pour ≤ 5 s (CA-81) :
 **tenu**. Au-delà de 300 ms pour `sky::install`, prévoir un fil de chargement (plan R3 § 3.2).
 
+**Démarrage, E2.1** (2026-12-24) : 5,09 s à la répétition de la campagne finale. Données et monde (≈ 3,5 s) puis ciel (≈ 0,25 s)
+sont désormais préparés sur deux fils pendant la création de la fenêtre et du renderer (`shell::Preload`) : ≈ 3,7 s sur 4 lancements
+à chaud. Dans `phase.log`, `source` et `sky` ne comptent plus que l'attente restante.
+
 ## 3. Coût physique : estimation d'ordre de grandeur (à confirmer par le prototype)
 
 Données de l'astrophysicist ([validation.md § Mesures de coût](../physics/validation.md#mesures-de-coût-pour-enf-05)) :

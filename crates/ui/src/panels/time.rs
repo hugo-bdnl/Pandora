@@ -257,7 +257,29 @@ pub fn clamp_date_text(text: &str) -> String {
     text.chars().take(MAX_DATE_CHARS).collect()
 }
 
-/// Ligne du haut : date présentée, pause, crans, curseur, indicateurs.
+/// Indications passagères, sur leur propre ligne au-dessus des autres : la barre est ancrée en bas, elle grandit donc vers
+/// le haut sans déplacer un seul bouton sous la souris.
+fn show_status_row(ui: &mut egui::Ui, model: &TimeModel, catalog: &Catalog) {
+    let rows = [
+        (&model.clamped, Some(ui::TIME_CLAMPED_HINT)),
+        (&model.actual_speed, None),
+        (&model.range_end, Some(ui::TIME_RANGE_END_HINT)),
+    ];
+    if rows.iter().all(|(label, _)| label.is_none()) {
+        return;
+    }
+    ui.horizontal(|ui| {
+        for (label, hint) in rows {
+            let Some(label) = label else { continue };
+            let shown = ui.colored_label(egui::Color32::from_rgb(240, 190, 100), label);
+            if let Some(hint) = hint {
+                shown.on_hover_text(catalog.tr(hint, &[]));
+            }
+        }
+    });
+}
+
+/// Ligne des vitesses : date présentée, pause, crans, curseur.
 fn show_speed_row(
     ui: &mut egui::Ui,
     model: &TimeModel,
@@ -267,17 +289,6 @@ fn show_speed_row(
 ) {
     ui.horizontal_wrapped(|ui| {
         ui.label(egui::RichText::new(&model.date).strong().monospace());
-        if let Some(label) = &model.clamped {
-            ui.colored_label(egui::Color32::from_rgb(240, 190, 100), label)
-                .on_hover_text(catalog.tr(ui::TIME_CLAMPED_HINT, &[]));
-        }
-        if let Some(label) = &model.actual_speed {
-            ui.colored_label(egui::Color32::from_rgb(240, 190, 100), label);
-        }
-        if let Some(label) = &model.range_end {
-            ui.colored_label(egui::Color32::from_rgb(240, 190, 100), label)
-                .on_hover_text(catalog.tr(ui::TIME_RANGE_END_HINT, &[]));
-        }
         if pause_button(ui, model).clicked() {
             out.push(model.pause_command.clone());
         }
@@ -349,6 +360,7 @@ pub fn show(
     catalog: &Catalog,
 ) -> Vec<UiCommand> {
     let mut out = Vec::new();
+    show_status_row(ui, model, catalog);
     show_speed_row(ui, model, warp_s_per_s, catalog, &mut out);
     show_date_row(ui, model, date_text, catalog, &mut out);
     out

@@ -11,10 +11,12 @@ use std::collections::HashMap;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use pandora_coords::CameraView;
 use pandora_data::testmasses::TestMassSet;
+use pandora_render::StarDraw;
 use pandora_render::timestamps::GpuSample;
 use pandora_render::{
     BodyDraw, PresentModeRequest, RenderError, RenderFrame, Renderer, RendererConfig, UiPaint,
@@ -426,6 +428,48 @@ impl ApplicationHandler for App {
     }
 }
 
+/// Chargements du démarrage qui ne dépendent ni de la fenêtre ni du GPU, chacun sur son fil.
+struct Preload {
+    world: JoinHandle<Result<product::LoadedWorld, String>>,
+    stars: JoinHandle<Result<Vec<StarDraw>, String>>,
+}
+
+impl Preload {
+    fn start(
+        root: &Path,
+        exe_dir: &Path,
+        load_scene: bool,
+        e21: Option<E21Variant>,
+    ) -> Result<Self, String> {
+        let (world_root, stars_root) = (root.to_path_buf(), root.to_path_buf());
+        let exe_dir = exe_dir.to_path_buf();
+        Ok(Self {
+            world: named_thread("startup-world", move || {
+                product::LoadedWorld::load(&world_root, &exe_dir, load_scene, e21)
+            })?,
+            stars: named_thread("startup-stars", move || sky::load_draws(&stars_root))?,
+        })
+    }
+}
+
+fn named_thread<T: Send + 'static>(
+    name: &str,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<JoinHandle<T>, String> {
+    std::thread::Builder::new()
+        .name(name.to_owned())
+        .spawn(work)
+        .map_err(|e| messages::startup_failure(&format!("fil {name} : {e}")))
+}
+
+/// Résultat d'un fil de démarrage ; une erreur ou une panique devient l'erreur de démarrage affichée à l'utilisateur.
+fn joined<T>(handle: JoinHandle<Result<T, String>>) -> Result<T, String> {
+    handle
+        .join()
+        .unwrap_or_else(|_| Err("un chargement du démarrage s'est interrompu".to_owned()))
+        .map_err(|e| messages::startup_failure(&e))
+}
+
 impl App {
     fn stop(&mut self, event_loop: &ActiveEventLoop, outcome: Result<(), String>) {
         self.outcome = Some(outcome);
@@ -465,6 +509,20 @@ impl App {
                 _ => attributes,
             }
         };
+        // Données, monde et ciel du produit, préparés pendant la création de la fenêtre et du renderer (CA-192). Une
+        // erreur de fenêtre ou de renderer est rendue sans attendre ces fils : le processus se termine.
+        let preload = match &self.driver {
+            Some(_) => None,
+            None => {
+                let root = self.root.clone().ok_or("racine des données absente")?;
+                Some(Preload::start(
+                    &root,
+                    &self.exe_dir,
+                    self.load_scene,
+                    self.e21_scene,
+                )?)
+            }
+        };
         phase_log::enter("window");
         let window =
             Arc::new(event_loop.create_window(attributes).map_err(|e| {
@@ -486,18 +544,14 @@ impl App {
             Some(driver) => Box::new(DriverSource { driver }),
             None => {
                 let root = self.root.clone().ok_or("racine des données absente")?;
-                let source = product::ProductSource::new(
-                    &window,
-                    &renderer,
-                    root.clone(),
-                    &self.exe_dir,
-                    self.load_scene,
-                    self.e21_scene,
-                )
-                .map_err(|e| messages::startup_failure(&e))?;
+                let Preload { world, stars } = preload.ok_or("données du démarrage absentes")?;
+                let loaded = joined(world)?;
+                let source =
+                    product::ProductSource::new(&window, &renderer, root, &self.exe_dir, loaded)
+                        .map_err(|e| messages::startup_failure(&e))?;
                 // R3 : le ciel réel, téléversé une seule fois ; un catalogue absent ou corrompu est une erreur de démarrage.
                 phase_log::enter("sky");
-                sky::install(&mut renderer, &root).map_err(|e| messages::startup_failure(&e))?;
+                sky::install(&mut renderer, &joined(stars)?);
                 Box::new(source)
             }
         };

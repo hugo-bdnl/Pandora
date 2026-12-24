@@ -10,8 +10,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use egui_winit::egui;
-use pandora_data::DataSet;
 use pandora_data::testmasses::{SampleFallback, TestMassSet};
+use pandora_data::{DataRoot, DataSet};
 use pandora_events::Registries;
 use pandora_i18n::keys::ui as ui_keys;
 use pandora_i18n::{Arg, Catalog, Lang};
@@ -231,24 +231,29 @@ struct E21Loaded {
     journal_events: usize,
 }
 
-impl ProductSource {
-    /// Étape 5 du démarrage, sans `Driver` : données, `World`, hôte.
-    pub fn new(
-        window: &Window,
-        renderer: &Renderer,
-        root: PathBuf,
+/// Données et monde du démarrage : rien ici ne dépend de la fenêtre ni du GPU, `shell` les prépare donc sur un autre fil
+/// pendant la création du renderer (démarrage de 5 s au plus, CA-192).
+pub struct LoadedWorld {
+    data_root: DataRoot,
+    data: Arc<DataSet>,
+    registries: Arc<Registries>,
+    world: World,
+    notices: Vec<HostNoticeView>,
+    test_mass_set: Option<TestMassSet>,
+    t0_tdb_s: f64,
+    load_scene: Option<(usize, usize)>,
+    e21_scene: Option<E21Loaded>,
+}
+
+impl LoadedWorld {
+    pub fn load(
+        root: &Path,
         exe_dir: &Path,
         load_scene: bool,
         e21: Option<E21Variant>,
     ) -> Result<Self, String> {
-        let catalog = Catalog::new(Lang::En).map_err(|e| e.to_string())?;
-        let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
-        let (user_dir, note) = paths::ensure_user_dir(exe_dir, local.as_deref())?;
-        if let Some(note) = note {
-            log::warn!("{note}");
-        }
         let data_root =
-            pandora_data::locate_root(Some(&root), exe_dir).map_err(|e| e.to_string())?;
+            pandora_data::locate_root(Some(root), exe_dir).map_err(|e| e.to_string())?;
         let data = Arc::new(pandora_data::load(&data_root).map_err(|e| e.to_string())?);
         // ADR-0019 point 4 : jeu complet s'il existe, sinon l'échantillon AVEC avertissement, que l'on journalise et
         // affiche (bandeau) : le harnais refuse un `Sample` pour les mesures officielles (`run.json`, `testMassSet`).
@@ -331,6 +336,46 @@ impl ProductSource {
             }
             None => None,
         };
+        Ok(Self {
+            data_root,
+            data,
+            registries,
+            world,
+            notices,
+            test_mass_set,
+            t0_tdb_s,
+            load_scene: load_scene_counts,
+            e21_scene: e21_loaded,
+        })
+    }
+}
+
+impl ProductSource {
+    /// Étape 5 du démarrage, sans `Driver` : l'hôte sur le monde déjà construit, l'interface.
+    pub fn new(
+        window: &Window,
+        renderer: &Renderer,
+        root: PathBuf,
+        exe_dir: &Path,
+        loaded: LoadedWorld,
+    ) -> Result<Self, String> {
+        let LoadedWorld {
+            data_root,
+            data,
+            registries,
+            world,
+            notices,
+            test_mass_set,
+            t0_tdb_s,
+            load_scene,
+            e21_scene,
+        } = loaded;
+        let catalog = Catalog::new(Lang::En).map_err(|e| e.to_string())?;
+        let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+        let (user_dir, note) = paths::ensure_user_dir(exe_dir, local.as_deref())?;
+        if let Some(note) = note {
+            log::warn!("{note}");
+        }
         let host = spawn(world, data_root, Arc::clone(&data)).map_err(|e| format!("{e:?}"))?;
         // A-35 : avant toute commande, sinon un fichier citant une clé de message est refusé et `build_id` vaut
         // `unknown`.
@@ -391,8 +436,8 @@ impl ProductSource {
             selected_cache: SelectedCache::default(),
             last_frame: None,
             test_mass_set,
-            load_scene: load_scene_counts,
-            e21_scene: e21_loaded,
+            load_scene,
+            e21_scene,
             events: EventsCache::default(),
             creator,
         })

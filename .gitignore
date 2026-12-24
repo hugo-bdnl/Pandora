@@ -61,6 +61,7 @@ measurements/**/*.stderr.txt
 
 # Répétitions du banc d'entrée d'E2.1 (CA-169) : sans valeur de preuve
 measurements/e21-entree/rehearsal/
+measurements/e21-final/rehearsal/
 
 # Vidéos de preuve (D84 : jointes à une release GitHub, hors git)
 measurements/**/*.mp4
