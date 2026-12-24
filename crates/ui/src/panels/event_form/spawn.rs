@@ -15,7 +15,7 @@ use crate::ui::UiView;
 
 use super::input;
 use super::kinds;
-use super::number::{norm, parse_number};
+use super::number::{mass_text, norm, parse_number};
 use super::refusal::{Field, FormRefusal, Reason};
 use super::spawn_input::{angle, quantity, radius_unit};
 use super::when::{self, PauseInfo, Submission, WhenState};
@@ -65,6 +65,10 @@ pub enum BodyClass {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpawnState {
+    /// Rubrique « Préréglages » affichée.
+    pub aid: crate::creator::aid::Cache,
+    /// Masse, rayon et masse volumique écrits par le curseur : la masse volumique ne dérive pas d'un cran à l'autre.
+    pub(super) slid: Option<(String, String, f64)>,
     pub kind: SpawnKindView,
     /// Tir visé ouvert depuis la fiche d'un corps : le type se choisit, la trajectoire est la visée.
     pub launch: bool,
@@ -134,6 +138,8 @@ impl SpawnState {
             .map(|o| o.region)
             .or_else(|| view.regions.first().map(|r| r.id));
         let mut state = Self {
+            aid: Default::default(),
+            slid: None,
             kind: SpawnKindView::Meteor,
             launch: false,
             name: String::new(),
@@ -199,7 +205,7 @@ impl SpawnState {
 
     fn apply_preset(&mut self, view: &UiView<'_>) {
         if let Some(preset) = view.spawn_presets.iter().find(|p| p.kind == self.kind) {
-            self.mass = quantity(preset.mass_kg, 1.0);
+            self.mass = mass_text(preset.mass_kg);
             self.radius = quantity(preset.radius_m, radius_unit(self.kind).1);
         }
     }
@@ -261,7 +267,8 @@ pub struct SpawnModel {
 }
 
 fn readback(text: &str, catalog: &Catalog) -> String {
-    let large = parse_number(text).filter(|v| v.abs() >= READBACK_FROM);
+    // Un champ déjà écrit en puissance de dix n'a pas à être relu.
+    let large = parse_number(text).filter(|v| v.abs() >= READBACK_FROM && !text.contains('×'));
     large.map_or_else(String::new, |v| {
         catalog.tr(
             ui::FORM_READBACK,

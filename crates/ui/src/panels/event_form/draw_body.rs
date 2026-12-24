@@ -1,7 +1,7 @@
 //! Dessin des formulaires « Modifier » et « Créer » (plan U3 § 2.4) : le modèle pur décide, ces fonctions dessinent.
 
 use pandora_i18n::Catalog;
-use pandora_i18n::keys::ui;
+use pandora_i18n::keys::{aid as aid_tx, ui};
 use pandora_model::RegionId;
 
 use crate::ui::UiView;
@@ -12,6 +12,7 @@ use super::draw::{
 use super::modify::{self, LawChoice, ModifyField, ModifyState};
 use super::refusal::Field;
 use super::spawn::{self, SpawnState, TrajectoryChoice};
+use super::spawn_aid;
 
 /// Champs du formulaire « Modifier ».
 pub fn modify(
@@ -141,6 +142,7 @@ pub fn spawn(
     view: &UiView<'_>,
     catalog: &Catalog,
 ) {
+    spawn_aid::show(ui, state, catalog);
     let model = spawn::model(state, view, catalog);
     if !model.kinds.is_empty() {
         field_row(ui, &model.kind_label, |ui, _| {
@@ -264,6 +266,9 @@ fn state_fields(ui: &mut egui::Ui, pane: &mut Pane, state: &mut SpawnState, cata
         catalog.tr(ui::FORM_POSITION, &[]),
         catalog.tr(ui::FORM_VELOCITY, &[]),
     );
+    if state.distance_unit().0 == "au" {
+        hint(ui, &catalog.tr(aid_tx::AU_HINT, &[]), false);
+    }
     vector_row(
         ui,
         pane,

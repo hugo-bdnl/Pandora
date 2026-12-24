@@ -9,7 +9,12 @@ use crate::format::{MISSING, plain_number, scientific};
 use crate::names::display_name;
 use crate::ui::UiView;
 
+use super::aid;
+
 use super::units::{DAY_S, YEAR_S};
+
+/// 0 °C en K (définition SI).
+const CELSIUS_ZERO_K: f64 = 273.15;
 
 /// Chiffres significatifs d'une valeur du créateur.
 const VALUE_DIGITS: i32 = 4;
@@ -140,13 +145,21 @@ pub fn from_off_model(values: &str, catalog: &Catalog) -> String {
     catalog.tr(tx::TX03_FROM_OFF_MODEL, &[("value", Arg::Str(values))])
 }
 
-/// TX-15 : « — » sans étoile.
+/// TX-15, en K puis en °C : « — » sans étoile.
 pub fn equilibrium(temperature_k: Option<f64>, catalog: &Catalog) -> String {
-    let text = temperature_k.map_or_else(
+    let lang = catalog.lang();
+    let text = temperature_k.map_or_else(|| MISSING.to_owned(), |t| plain_number(t, 0, lang));
+    let celsius = temperature_k.map_or_else(
         || MISSING.to_owned(),
-        |t| plain_number(t, 0, catalog.lang()),
+        |t| aid::number(t - CELSIUS_ZERO_K, aid::TEMPERATURE_DIGITS, lang),
     );
-    catalog.tr(tx::TX15_EQUILIBRIUM, &[("temperature", Arg::Str(&text))])
+    catalog.tr(
+        tx::TX15_EQUILIBRIUM,
+        &[
+            ("temperature", Arg::Str(&text)),
+            ("celsius", Arg::Str(&celsius)),
+        ],
+    )
 }
 
 /// Badge « dérivé », modèle et entrées d'une température d'équilibre (CA-190).

@@ -24,6 +24,7 @@ const RESOURCES_EN: &[&str] = &[
     include_str!("../locales/en/impact.ftl"),
     include_str!("../locales/en/errors-time.ftl"),
     include_str!("../locales/en/bodies.ftl"),
+    include_str!("../locales/en/aid.ftl"),
     include_str!("../locales/en/creator.ftl"),
 ];
 const RESOURCES_FR: &[&str] = &[
@@ -40,6 +41,7 @@ const RESOURCES_FR: &[&str] = &[
     include_str!("../locales/fr/impact.ftl"),
     include_str!("../locales/fr/errors-time.ftl"),
     include_str!("../locales/fr/bodies.ftl"),
+    include_str!("../locales/fr/aid.ftl"),
     include_str!("../locales/fr/creator.ftl"),
 ];
 

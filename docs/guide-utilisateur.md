@@ -273,7 +273,7 @@ Position et vitesse d'un corps ne se modifient que « Maintenant ». Un événem
 1. Cliquez « Événements », onglet « Créer », puis « Créer un météore ».
 2. « Créer un astéroïde » ouvre le même formulaire, avec le préréglage de l'astéroïde.
 3. Gardez ou changez le « Nom ». Par défaut, c'est le nom du type.
-4. Réglez « Masse » (kg) et « Rayon » (m pour un météore, km pour un astéroïde). Le préréglage du météore est un rayon de 10 m et une masse volumique de 3 000 kg/m³, soit environ 12 600 tonnes.
+4. Au besoin, partez d'un préréglage (voir « Préréglages de création ») ; sinon réglez « Masse » (kg) et « Rayon » (m pour un météore, km pour un astéroïde). Le préréglage du météore est un rayon de 10 m et une masse volumique de 3 000 kg/m³, soit environ 12 600 tonnes.
 5. Choisissez la « Trajectoire » (voir ci-dessous).
 6. Réglez « Quand ».
 7. Cliquez « Créer ».
@@ -294,6 +294,24 @@ Une grande masse affiche à côté sa valeur en puissance de dix, précédée du
 Les préréglages « Planète » et « Étoile » ne servent qu'au tir « Lancer un corps » ; « Créer une planète » et « Créer une étoile » ont leur propre formulaire.
 
 Un météore ou un astéroïde de moins de 10¹⁶ kg est trop petit pour attirer les autres corps : sa masse ne compte que pour l'impact. Au-delà, c'est un corps massif, qui attire les autres. Une planète et une étoile sont toujours massives. Le formulaire affiche l'indication qui correspond à votre masse. Une masse d'étoile hors du domaine du modèle est signalée, sans être bloquée.
+
+#### Préréglages de création
+
+Vous n'avez pas besoin de connaître la masse d'un astre pour en créer un. En haut de « Nouvelle étoile », « Nouvelle planète », « Nouvel astéroïde » et « Nouveau météore », la rubrique « Préréglages » propose des astres connus :
+
+| Formulaire | Préréglages | Champs remplis |
+|---|---|---|
+| Étoile | six, de la naine rouge (Lalande 21185) au type O (10 Lacertae) | masse |
+| Planète | Mars, Terre, Kepler-10 b, Neptune, Saturne, Jupiter | masse, glace, gaz |
+| Astéroïde | Bennu, Éros, Chicxulub, Vesta, Cérès | masse, rayon |
+| Météore | 2008 TC3, Tcheliabinsk, Toungouska, Canyon Diablo | masse, rayon |
+
+- Un préréglage remplit les champs, il ne reproduit pas l'astre : le rayon et la température d'une étoile, le rayon d'une planète viennent des lois du créateur. Le nom que vous donnez n'est pas remplacé. Le préréglage reste marqué tant que ses valeurs ne changent pas.
+- **La comparaison** dessine le corps et un objet familier (Soleil, Terre, autobus, tour Eiffel, Everest, Lune, etc.) à la même échelle, avec le rapport des diamètres. Une forme trop petite pour être vue est signalée, jamais grossie.
+- **La phrase** décrit le résultat pour les valeurs en cours. Pour un astéroïde ou un météore, elle décrit un impact sur la Terre réelle : Pandora ne simule pas l'atmosphère, le corps atteint toujours le sol.
+- **Le curseur** change la masse d'une étoile ou d'une planète, ou le diamètre d'un petit corps (à masse volumique constante). Les champs précis, en dessous, vont au-delà de ses limites.
+- Les masses d'étoile et de planète se saisissent en masses solaires et en masses terrestres. « au » est l'unité astronomique, la distance Terre-Soleil, environ 150 millions de km. La masse d'un petit corps peut s'écrire « 7,327 × 10¹⁰ » ou « 7,327e10 » (kg).
+- Les sources des valeurs sont citées dans les crédits.
 
 #### Les trois trajectoires
 

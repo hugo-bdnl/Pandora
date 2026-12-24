@@ -2,6 +2,7 @@
 //! (graphe de dépendances) : aucune loi ne s'écrit ici. L'interface rend une saisie ([`Draft`]) ; `app` l'évalue avec
 //! `pandora_content::creator` (les fonctions de l'événement, G-6) et rend des données ([`CreatorEvaluation`]).
 
+pub mod aid;
 pub mod texts;
 pub mod units;
 
@@ -150,6 +151,8 @@ pub struct Assessed {
     pub plane: Option<PlaneChoice>,
     pub values: Vec<LinkedValue>,
     pub luminosity_w: Option<f64>,
+    /// Étoile : sRGB linéaire du corps noir à sa température, calculé par l'hôte (comparaison dessinée).
+    pub colour_linear_srgb: Option<[f32; 3]>,
     pub equilibrium_temperature_k: Option<f64>,
     /// Étoiles de la région dont le rayon ou la température est hors modèle (TX-03).
     pub off_model_stars: Vec<ObjectId>,

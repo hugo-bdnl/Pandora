@@ -20,6 +20,7 @@ use pandora_model::emission::{EmissionModel, luminosity_w};
 use pandora_model::{
     EventId, ModelError, Object, ObjectId, PropertyKey, Provenance, StateVector, keys,
 };
+use pandora_render::stars::color::blackbody_srgb_linear;
 use pandora_ui::creator::{
     Assessed, BodyInfo, CentreChoice, CoreRefusal, CreatorEvaluation, CurrentAnswer, CurrentOrbit,
     DefaultMark, Draft, Linked, LinkedValue, PlaneChoice,
@@ -465,6 +466,10 @@ fn assessed(
         plane: body.plane.map(plane_of),
         values: linked_values(body),
         luminosity_w: luminosity,
+        colour_linear_srgb: (object.category.0 == STAR_CATEGORY)
+            .then(|| value(object, keys::EFFECTIVE_TEMPERATURE))
+            .flatten()
+            .map(|t| blackbody_srgb_linear(t).map(|c| c as f32)),
         equilibrium_temperature_k: evaluation.equilibrium_temperature_k,
         off_model_stars,
         warnings: evaluation

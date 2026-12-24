@@ -286,7 +286,7 @@ ui-form-fidelity-hint = Analytic: each body follows a Kepler conic around the ce
 # Formulaires d'événement : indications et refus (U3c)
 ui-form-hint-test-mass = Too small to pull on other bodies: its mass only matters for the impact.
 ui-form-hint-massive = Massive body: it exerts its gravity on the other bodies.
-ui-form-star-out-of-domain = Outside the { $min } to { $max } M☉ domain: values are extrapolated.
+ui-form-star-out-of-domain = Outside the { $min } to { $max } solar masses domain: values are extrapolated.
 ui-form-nothing-changed = No field has changed.
 ui-form-state-now-only = Position and velocity can only be changed now: a dated event would replace the whole state.
 ui-form-pause-for-state = Pause time to apply a position, a velocity or an aimed shot now.

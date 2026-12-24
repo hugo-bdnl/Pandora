@@ -3,7 +3,7 @@
 
 use egui::{Color32, RichText};
 use pandora_i18n::Catalog;
-use pandora_i18n::keys::{creator as tx, ui};
+use pandora_i18n::keys::{aid as aid_tx, creator as tx, ui};
 use pandora_model::ObjectId;
 
 use crate::creator::{CreatorKind, PlaneChoice};
@@ -16,7 +16,7 @@ use super::super::draw::{
 use super::super::modify::FrameChoice;
 use super::model::{self, ComputedRow, CreatorModel, LinkedRow};
 use super::refusal::{CreatorField, field_label};
-use super::{CreatorState, PlacementChoice};
+use super::{CreatorState, PlacementChoice, aid};
 
 /// Taille du cadenas dessiné, points (les polices d'egui n'ont pas le glyphe).
 const PADLOCK_SIZE: egui::Vec2 = egui::Vec2::new(12.0, 16.0);
@@ -53,6 +53,13 @@ fn name_field(ui: &mut egui::Ui, state: &mut CreatorState, catalog: &Catalog) {
         ui.ctx()
             .accesskit_node_builder(response.id, |node| node.set_label(name));
     });
+}
+
+/// « au » en clair là où des distances se saisissent (CA-205).
+fn au_hint(ui: &mut egui::Ui, unit: &str, catalog: &Catalog) {
+    if unit == "au" {
+        ui.weak(catalog.tr(aid_tx::AU_HINT, &[]));
+    }
 }
 
 fn mass_and_composition(
@@ -308,6 +315,7 @@ fn orbit_fields(
     state.sync_distance_unit(view);
     plane_combo(ui, state, catalog);
     let distance_unit = state.distance_unit().0;
+    au_hint(ui, distance_unit, catalog);
     let o = &mut state.orbit;
     for (id, field, unit, text) in [
         (
@@ -394,6 +402,7 @@ fn state_fields(
     }
     let position = catalog.tr(ui::FORM_POSITION, &[]);
     let unit = state.distance_unit().0;
+    au_hint(ui, unit, catalog);
     vector(
         ui,
         pane,
@@ -453,6 +462,9 @@ fn inputs(
 ) {
     if view.paused {
         ui.weak(catalog.tr(ui::FORM_PAUSED_NOTE, &[]));
+    }
+    if state.modify.is_none() {
+        aid::show(ui, state, catalog);
     }
     let shown = model::model(state, view, catalog);
     if state.modify.is_none() {
