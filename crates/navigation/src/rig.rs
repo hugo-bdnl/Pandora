@@ -10,6 +10,7 @@ use pandora_model::{ObjectId, Selection, StarId};
 
 use crate::fly_to::{Flight, start_flight, step_flight};
 use crate::free::{FreeState, step_free};
+use crate::handover::{Handover, step_handover};
 use crate::input::{SafeInput, sanitize_dt_s};
 use crate::limits::{clamp_outer, nearest_body, nearest_surface_altitude_m, valid_targets};
 use crate::orbit::{Tracking, enter_tracking, step_tracking};
@@ -137,6 +138,8 @@ pub(crate) enum ModeState {
     Free(FreeState),
     Pending(Pending),
     Flight(Flight),
+    /// Passage au survivant d'un astre absorbé (`handover.rs`) : annoncé comme un vol.
+    Handover(Handover),
 }
 
 /// Position `UniversePos`, orientation `DQuat`, mode, animation.
@@ -144,7 +147,7 @@ pub(crate) enum ModeState {
 pub struct CameraRig {
     pub(crate) pose: Pose,
     pub(crate) fov_y_rad: f64,
-    exposure_bias_ev: f64,
+    pub(crate) exposure_bias_ev: f64,
     pub(crate) mode: ModeState,
     pub(crate) last_target: Option<ObjectId>,
     /// Position de chaque corps à la dernière image traitée, quel que soit le mode (vide avant le premier `update`).
@@ -154,7 +157,7 @@ pub struct CameraRig {
     pub(crate) previous_positions: Vec<(ObjectId, UniversePos)>,
     /// Cibles de l'image affichée (celles du dernier `update`), pour la sélection au clic (plan U2 § 2.4) : le clic
     /// porte sur l'image que l'utilisateur voit, pas sur la suivante. Vide avant le premier `update`.
-    shown_targets: Vec<NavTarget>,
+    pub(crate) shown_targets: Vec<NavTarget>,
 }
 
 /// Quaternion normé, ou l'identité s'il n'est pas utilisable.
@@ -178,6 +181,7 @@ fn describe(mode: &ModeState, last_target: Option<ObjectId>) -> CameraMode {
         ModeState::Tracking(t) => CameraMode::Orbit { target: t.target },
         ModeState::Free(_) => CameraMode::Free,
         ModeState::Flight(f) => CameraMode::FlyTo { target: f.target },
+        ModeState::Handover(h) => CameraMode::FlyTo { target: h.target },
         ModeState::Pending(p) => describe_pending(p, last_target),
     }
 }
@@ -198,8 +202,10 @@ fn describe_pending(p: &Pending, last_target: Option<ObjectId>) -> CameraMode {
 /// Vol en cours, ou vol démarré puis recouvert par une demande en attente.
 fn is_flying(mode: &ModeState) -> bool {
     match mode {
-        ModeState::Flight(_) => true,
-        ModeState::Pending(p) => matches!(*p.previous, ModeState::Flight(_)),
+        ModeState::Flight(_) | ModeState::Handover(_) => true,
+        ModeState::Pending(p) => {
+            matches!(*p.previous, ModeState::Flight(_) | ModeState::Handover(_))
+        }
         _ => false,
     }
 }
@@ -209,7 +215,10 @@ fn requested_target(previous: &ModeState, last_target: Option<ObjectId>) -> Opti
     match previous {
         ModeState::Tracking(t) => Some(t.target),
         // Un vol est arrêté (libre) par `with_mode` avant : la cible du vol n'est jamais reprise.
-        ModeState::Free(_) | ModeState::Flight(_) | ModeState::Pending(_) => last_target,
+        ModeState::Free(_)
+        | ModeState::Flight(_)
+        | ModeState::Handover(_)
+        | ModeState::Pending(_) => last_target,
     }
 }
 
@@ -430,6 +439,7 @@ impl CameraRig {
                 step_free(&free, pose, input, scene, dt_s)
             }
             ModeState::Flight(f) => step_flight(f, pose, self.fov_y_rad, input, scene, dt_s),
+            ModeState::Handover(h) => step_handover(h, pose, input, scene, dt_s),
             // `resolve_pending` ne laisse jamais de demande en attente : état inchangé par prudence.
             ModeState::Pending(_) => Step {
                 pose: *pose,

@@ -11,6 +11,7 @@ use pandora_model::{
 
 use crate::command::UiCommand;
 use crate::creator::BodyInfo;
+use crate::format::radius_text;
 use crate::format::{
     DetailCtx, DisplayUnit, MISSING, badge, detail, format_value, model_label, scientific,
     translate_if_known,
@@ -18,6 +19,7 @@ use crate::format::{
 use crate::map_coverage::{MapCoverage, percent_text};
 use crate::names::display_name;
 use crate::panels::event_form::{FormRequest, request_open};
+use crate::panels::events::journal::creation_key;
 use crate::panels::inspector_creator;
 use crate::planet_mass::PlanetMass;
 use crate::ui::UiView;
@@ -265,7 +267,25 @@ fn map_row(coverage: Option<&MapCoverage>, ctx: &DetailCtx<'_>) -> Option<Row> {
     ))
 }
 
+/// Catégorie affichée. « Masse-test » est un terme interne : on écrit « Astéroïde » ou « Météore » quand l'événement de
+/// création le dit, sinon « Petit corps ».
 fn category_text(view: &UiView<'_>, object: &Object, catalog: &Catalog) -> String {
+    let test_mass = view
+        .categories
+        .get(&object.category)
+        .is_some_and(|c| c.dynamics_role() == DynamicsRole::TestMass);
+    if test_mass {
+        let created = view.event_log.iter().find(|e| {
+            e.payload.get("object").and_then(serde_json::Value::as_u64) == Some(object.id.0)
+                && creation_key(e).is_some()
+        });
+        let key = match created.and_then(creation_key) {
+            Some(ui::JOURNAL_CREATION_ASTEROID) => ui::CATEGORY_ASTEROID,
+            Some(ui::JOURNAL_CREATION_METEOR) => ui::CATEGORY_METEOR,
+            _ => ui::CATEGORY_SMALL_BODY,
+        };
+        return catalog.tr(key, &[]);
+    }
     view.categories
         .get(&object.category)
         .and_then(|c| translate_if_known(catalog, &c.label().0))
@@ -452,7 +472,7 @@ fn radius_row(object: &Object, ctx: &DetailCtx<'_>) -> Row {
         ctx.catalog.tr(ui::ROW_RADIUS, &[]),
         radius.map_or_else(
             || MISSING.to_owned(),
-            |q| format_value(q.value_si, DisplayUnit::Km, ctx.catalog.lang()),
+            |q| radius_text(q.value_si, ctx.catalog.lang()),
         ),
         radius.map(|q| q.value_si),
         provenance,

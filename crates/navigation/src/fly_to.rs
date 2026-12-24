@@ -127,7 +127,7 @@ fn window_m(distance_m: f64, fov_y_rad: f64) -> f64 {
 /// Distance d'arrivée : le diamètre projeté du disque vaut le tiers de la hauteur. Le limbe est vu sous l'angle `α`
 /// (`sin α = R/d`), projeté à `tan α / tan(fov/2)` de la demi-hauteur ; `tan α = R / sqrt(d² - R²)` égal à
 /// `tan(fov/2) / 3` donne `d = R sqrt(1 + 9 / tan²(fov/2))` (5,29 R à 60°). Au moins `2ρ`.
-fn arrival_distance_m(target: &NavTarget, fov_y_rad: f64) -> f64 {
+pub(crate) fn arrival_distance_m(target: &NavTarget, fov_y_rad: f64) -> f64 {
     let tan_half = (fov_y_rad / 2.0).tan();
     let ratio = ARRIVAL_SCREEN_RATIO / tan_half;
     let projected = target.radius_m * (1.0 + ratio * ratio).sqrt();

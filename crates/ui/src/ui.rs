@@ -207,6 +207,26 @@ pub struct Ui {
     actual_speed: time::ActualSpeed,
 }
 
+/// Ajoute, en dernier recours du texte courant, la police à chasse fixe qu'egui embarque déjà (Hack) : elle seule a le
+/// dessin du signe moins en exposant (U+207B), pour écrire « 10⁻⁸ ». Une fois par contexte ; effet à l'image suivante.
+fn install_superscript_font(ctx: &egui::Context) {
+    let done = egui::Id::new("ui-superscript-font");
+    if ctx.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default::<bool>(done), true)) {
+        return;
+    }
+    let Some(hack) = egui::FontDefinitions::default().font_data.remove("Hack") else {
+        return;
+    };
+    ctx.add_font(egui::epaint::text::FontInsert::new(
+        "pandora-superscripts",
+        hack.as_ref().clone(),
+        vec![egui::epaint::text::InsertFontFamily {
+            family: egui::FontFamily::Proportional,
+            priority: egui::epaint::text::FontPriority::Lowest,
+        }],
+    ));
+}
+
 /// Dessine `add` dans un cadre flottant ancré au bord de la fenêtre.
 fn framed<R>(
     ctx: &egui::Context,
@@ -314,6 +334,7 @@ impl Ui {
     /// Une image d'interface : dessine les panneaux de `view` et rend les commandes de l'utilisateur, que l'hôte
     /// applique à l'image suivante.
     pub fn frame(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
+        install_superscript_font(ctx);
         self.search_cache = std::mem::take(&mut self.search_cache).refreshed(
             view.objects,
             view.categories,

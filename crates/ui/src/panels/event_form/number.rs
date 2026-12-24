@@ -40,9 +40,14 @@ fn from_power_of_ten(text: String) -> Option<String> {
     };
     let digits = match power.strip_prefix('^') {
         Some(typed) => typed.to_owned(),
+        // « ⁻ » en tête : l'exposant négatif tel que l'interface l'écrit.
         None => power
             .chars()
-            .map(|c| {
+            .enumerate()
+            .map(|(i, c)| {
+                if i == 0 && c == '\u{207b}' {
+                    return Some('-');
+                }
                 let digit = SUPERSCRIPTS.chars().position(|s| s == c)?;
                 char::from_digit(u32::try_from(digit).ok()?, 10)
             })
@@ -104,6 +109,7 @@ mod tests {
         assert_eq!(parse_number("1e3"), Some(1_000.0));
         assert_eq!(parse_number("+2"), Some(2.0));
         assert_eq!(parse_number("1e"), None);
+        assert_eq!(parse_number("3,42 × 10⁻⁸"), Some(3.42e-8));
         assert_eq!(prefill(1.5e11), "1.5e11");
         assert_eq!(parse_number(&prefill(0.1 + 0.2)), Some(0.1 + 0.2));
     }

@@ -43,7 +43,7 @@ ui-detail-modified-rule = Loi : { $rule }.
 ui-detail-modified-original = Valeur d'origine : { $value } ({ $origin }).
 ui-detail-estimated = Estimé avec { $model }.
 ui-detail-speculative = Hors domaine de validité de { $model } : { $reason }.
-ui-detail-mass-from-gm = Convertie depuis GM avec G = { $g } m³ kg^-1 s^-2.
+ui-detail-mass-from-gm = Convertie depuis GM avec G = { $g } m³ kg⁻¹ s⁻².
 ui-detail-mass-original-effective = La valeur d'origine comprend les lunes { $moons }, non simulées à part ; planète seule : { $mass }.
 ui-detail-mass-effective = La dynamique emploie la masse effective { $mass } : la planète plus les lunes { $moons }, repliées en elle et non simulées à part.
 ui-detail-input-value = { $name } : { $value }
@@ -62,6 +62,8 @@ category-moon = Lune
 category-dwarf-planet = Planète naine
 category-asteroid = Astéroïde
 category-test-mass = Masse-test
+category-meteor = Météore
+category-small-body = Petit corps
 ui-model-kepler-conic = Conique képlérienne (analytique)
 ui-model-frozen-state = État figé
 ui-model-ias15-nbody = Intégration N-corps IAS15

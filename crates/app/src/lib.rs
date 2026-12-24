@@ -32,6 +32,7 @@ pub mod product_file;
 pub mod product_ui;
 pub mod shell;
 pub mod sky;
+pub mod survivor;
 pub mod unmapped;
 
 pub use driver::{Driver, DriverContext, DriverFrame, DriverInfo};

@@ -98,8 +98,10 @@ fn fixed(value: f64, decimals: usize, lang: Lang) -> String {
     sign_and_body(value, format!("{:.decimals$}", value.abs()), lang)
 }
 
-/// Chiffres en exposant d'un exposant positif. L'exposant négatif n'a pas de glyphe dans les polices d'egui
-/// (U+207B absent) : il s'écrit « 10^-8 » (voir [`scientific`]).
+/// Signe moins en exposant ; `Ui` ajoute aux polices d'egui celle qui en a le dessin (`install_superscript_font`).
+const SUPERSCRIPT_MINUS: char = '\u{207b}';
+
+/// Chiffres en exposant d'une valeur absolue d'exposant.
 fn superscript(exponent: u32) -> String {
     let mut out = String::new();
     out.extend(
@@ -123,7 +125,10 @@ pub(crate) fn scientific(value: f64, digits: usize, lang: Lang) -> String {
     let mantissa = sign_and_body(value, mantissa.to_owned(), lang);
     match exponent {
         0 => mantissa,
-        e if e < 0 => format!("{mantissa} × 10^-{}", e.unsigned_abs()),
+        e if e < 0 => format!(
+            "{mantissa} × 10{SUPERSCRIPT_MINUS}{}",
+            superscript(e.unsigned_abs())
+        ),
         e => format!("{mantissa} × 10{}", superscript(e.unsigned_abs())),
     }
 }
@@ -188,6 +193,24 @@ fn length_text(value_m: f64, lang: Lang) -> String {
         format!("{} m", significant_fixed(value_m, lang))
     } else {
         format!("{} km", significant_fixed(value_m / 1_000.0, lang))
+    }
+}
+
+/// Rayon d'un corps : en m sous 1 km, à 3 chiffres significatifs au moins ; en km au-delà (2 décimales sous 10 km,
+/// 1 ensuite). Valeur non finie ou nulle : comme `format_value` en km.
+pub fn radius_text(value_m: f64, lang: Lang) -> String {
+    if !(value_m.is_finite() && value_m > 0.0) {
+        return format_value(value_m, DisplayUnit::Km, lang);
+    }
+    // Exposant de la valeur arrondie : 999,6 m s'écrit « 1,00 km ».
+    let exponent = rounded_exponent(value_m, REPORT_DIGITS);
+    if exponent < 3 {
+        let decimals = (REPORT_DIGITS as i32 - 1 - exponent).max(0) as usize;
+        format!("{} m", fixed(value_m, decimals, lang))
+    } else if exponent < 4 {
+        format!("{} km", fixed(value_m / 1_000.0, 2, lang))
+    } else {
+        format_value(value_m, DisplayUnit::Km, lang)
     }
 }
 
@@ -642,11 +665,11 @@ mod tests {
     }
 
     #[test]
-    fn negative_exponent_avoids_the_missing_glyph() {
+    fn negative_exponent_is_a_true_superscript() {
         let text = scientific(3.42e-8, 3, Lang::En);
-        assert_eq!(text, "3.42 × 10^-8");
-        assert!(!text.contains('\u{207b}'));
-        assert_eq!(scientific(2e-5, 1, Lang::Fr), "2 × 10^-5");
+        assert_eq!(text, "3.42 × 10⁻⁸");
+        assert!(!text.contains('^'));
+        assert_eq!(scientific(2e-5, 1, Lang::Fr), "2 × 10⁻⁵");
         assert_eq!(scientific(2.51e15, 3, Lang::En), "2.51 × 10¹⁵");
     }
 

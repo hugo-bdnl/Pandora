@@ -88,6 +88,8 @@ pub const CATEGORY_MOON: &str = "category-moon";
 pub const CATEGORY_DWARF_PLANET: &str = "category-dwarf-planet";
 pub const CATEGORY_ASTEROID: &str = "category-asteroid";
 pub const CATEGORY_TEST_MASS: &str = "category-test-mass";
+pub const CATEGORY_METEOR: &str = "category-meteor";
+pub const CATEGORY_SMALL_BODY: &str = "category-small-body";
 pub const MODEL_KEPLER_CONIC: &str = "ui-model-kepler-conic";
 pub const MODEL_FROZEN_STATE: &str = "ui-model-frozen-state";
 pub const MODEL_IAS15_NBODY: &str = "ui-model-ias15-nbody";
@@ -546,6 +548,8 @@ pub const ALL: &[&str] = &[
     CATEGORY_DWARF_PLANET,
     CATEGORY_ASTEROID,
     CATEGORY_TEST_MASS,
+    CATEGORY_METEOR,
+    CATEGORY_SMALL_BODY,
     MODEL_KEPLER_CONIC,
     MODEL_FROZEN_STATE,
     MODEL_IAS15_NBODY,
