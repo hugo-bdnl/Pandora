@@ -6,7 +6,7 @@
     "Tous les tests sur l'ensemble, puis clôture du lot 5",
     "Lot 6 d'E2.1 : recette, campagne de performance, captures et vidéo"
   ],
-  "attente": [],
+  "attente": ["Quand ajouter les effets visuels d'un impact vus de l'espace"],
   "journal": [
     { "date": "2026-12-24", "texte": "Premier système créé loin du Soleil, avec sa planète, dans le vrai programme" },
     { "date": "2026-12-24", "texte": "Interface de création terminée : tous les tests passent sur l'ensemble réuni" },

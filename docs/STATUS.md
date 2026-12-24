@@ -5,7 +5,7 @@ _Mis à jour : 2026-12-24 (lots 3 et 3b clos, lot 5a lancé)_
 ## Phase
 
 **E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : spec acceptée, phase **Développement**, lot 5 (`docs/00-cadrage/perimetre.md` § E2.1).
-Décisions : `docs/00-cadrage/decisions-owner.md` (D171 dernière).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D172 dernière).
 
 ## Cap
 
@@ -40,7 +40,7 @@ essayé à l'écran, relu ; 3 majeurs et 4 mineurs en correction (`ui-dev`). Niv
 
 ## En attente owner
 
-Fusion et poussée d'E2.1, une fois la recette faite. Owner absent (D171) ; PC au repos jusqu'au 2026-12-28 au moins.
+Étape des effets visuels d'un impact vus de l'espace (D172) : E2.3 recommandée ; ralenti à l'approche. Fusion et poussée d'E2.1, une fois la recette faite. Owner absent (D171) ; PC au repos jusqu'au 2026-12-28 au moins.
 
 ## Suivis
 
