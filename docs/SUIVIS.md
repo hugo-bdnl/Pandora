@@ -139,6 +139,8 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 
 ## Temps long (E2.2)
 
+- Défaut : `World::submit` accepte un événement daté après 2076 que le chargement refuse, la partie serait illisible
+  (`world_events.rs:251`, `world_save.rs:443`) ; la saisie de l'interface bloque déjà ces dates. Corrigé au lot A1.1 (ADR-0033).
 - Éventail de futurs (D177) et millions d'années calculés (D178) : aucun livrable ; à placer à la clôture d'E2.2b, coûts mesurés.
 - Écarts inexpliqués à DE441 sur le long terme : Lune ~200″/siècle, Neptune et Pluton ; dérive commune de 0,6 km/an sans doute due aux
   objets transneptuniens absents ; 13 gros astéroïdes absents (Cérès, Pallas). `measurements/e22-entree/LECTURE.md`.
