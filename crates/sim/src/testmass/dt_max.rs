@@ -415,7 +415,7 @@ mod tests {
     }
 
     #[test]
-    fn t19_a_the_companion_star_table_v1_to_v11_is_exact() {
+    fn t19_a_the_companion_star_table_v1_to_v14_is_exact() {
         const MU_J: f64 = 1.267e17; // valeur de test, pas une constante physique
         let sm = GM_SUN_M3_PER_S2;
         let s = |d: f64, e: f64, m: f64| around(&sun(), m * sm, d, e);
@@ -423,6 +423,8 @@ mod tests {
         let (s10, weak, far) = (s(10.0, 0.0, 1.0), s(10.0, 0.0, 0.079), s(1000.0, 0.0, 1.0));
         let eccentric_j = around(&sun(), MU_J, 5.2, 0.99);
         let with_j = |star: &BodyState| vec![sun(), star.clone(), j(star)];
+        let heavy = s(10.0, 0.0, 20.0);
+        let three = s(2.0, 0.0, 3.0);
         let with_t = |a: f64| vec![sun(), far.clone(), around(&far, MU_T, a, 0.0)];
         let inf = f64::INFINITY;
         // Valeur entière du script indépendant : la table du § 10.2 l’arrondit à 0,109314, trop court pour 10^-6 relatif.
@@ -441,6 +443,9 @@ mod tests {
             ("V9", with_j(&s10)[1..].to_vec(), None, 4.0, 7.281, 0.007_812_5, V3_LOCAL_DAYS),
             ("V10", vec![sun(), far.clone(), eccentric_j.clone()], Some(0), 32.0, 428.5, 0.5, 1.040479),
             ("V11", vec![sun(), eccentric_j.clone()], Some(0), 0.5, 0.605, 0.5, inf),
+            ("V12", vec![sun(), s(2.0, 0.0, 0.5)], Some(0), 4.0, 44.73, 32.0, 63.178062),
+            ("V13", with_j(&heavy), Some(0), 2.0, 2.317, 0.001_953_125, 0.034_779_720),
+            ("V14", vec![sun(), three.clone(), around(&three, MU_T, 0.1, 0.0)], Some(0), 2.0, 3.087, 2.0, 3.086761),
         ];
         for (name, b, p, dt_max, raw, d61, local) in cases {
             let companion = (0..b.len()).any(|k| is_companion(k, b[k].gm_m3_per_s2, p));
