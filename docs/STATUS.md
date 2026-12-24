@@ -5,7 +5,7 @@ _Mis à jour : 2026-12-24 (lots 3 et 3b clos, lot 5a lancé)_
 ## Phase
 
 **E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : spec acceptée, phase **Développement**, lot 5 (`docs/00-cadrage/perimetre.md` § E2.1).
-Décisions : `docs/00-cadrage/decisions-owner.md` (D170 dernière).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D171 dernière).
 
 ## Cap
 
@@ -29,17 +29,18 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 3 (interface, D167), 3b (aide à la création, D169), 4 (surfaces, D166).
 Barrière complète et niveau lent sur `e3bee03` : 2995/2995 (un test rejoué dans le dossier principal, le second dossier a une jonction de
 données) et 49/49. Étoile à 2 au : 21 j/s mesurés pour 20 annoncés.
-**Lot 5a** (système isolé, monde, ADR-0030) : `physics-dev`, dossier principal.
+**Lot 5a** (système isolé, monde) codé, relu, corrigé (`c89c52d`). **Lot 5b** (formulaire, fiche D170, rapport d'impact nommé) codé (`6b8358a`),
+essayé à l'écran, relu ; 3 majeurs et 4 mineurs en correction (`ui-dev`). Niveau lent en cours sur `6b8358a`.
 
 ## Prochaines étapes
 
-1. Lot 5a : relire, `reviewer`, commiter ; puis 5b (formulaire, `ui-dev`), avec le nom des deux astres dans le rapport d'impact.
-2. Lot 6 : recette, campagne de performance finale (prévenir l'owner), captures et vidéo.
+1. Relire les corrections du 5b, essai à l'écran, barrière complète ; clôture du lot 5.
+2. Lot 6 : recette, campagne de performance finale (autorisée, D171 ; PC inutilisé), captures et vidéo.
 3. Feu vert owner, puis fusion dans `main` et poussée.
 
 ## En attente owner
 
-Aspect des formulaires à préréglages (CA-207), sans urgence. PC au repos jusqu'au 2026-12-28 au moins.
+Fusion et poussée d'E2.1, une fois la recette faite. Owner absent (D171) ; PC au repos jusqu'au 2026-12-28 au moins.
 
 ## Suivis
 

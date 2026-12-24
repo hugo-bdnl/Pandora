@@ -302,4 +302,5 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - **Stabilité S-4 (E2.1)** : appliquée au-delà de `e_p` = 0,5, son domaine publié ; limite négative vers 0,89 (`astrophysicist`).
 - **Impacts d'astéroïdes sur une étoile** : chaque impact resynchronise les 10⁴ masses-tests (23 ms) ; option écartée par D165, à rouvrir si le débit ne suffit pas.
 - Lot 3b d'E2.1 : les 64 notices gardées par `app` (`push_notices`) reçoivent encore les rapports d'impact des astéroïdes du catalogue, masqués au bandeau ; une étoile dans la ceinture peut donc chasser un avertissement ancien. Évincer ces rapports d'abord.
-- Rapport d'impact : ne nomme pas les deux astres (« Événement 480 » seul). À ajouter au lot 5b d'E2.1.
+- Lot 5b d'E2.1 : deux systèmes isolés datés dans le futur (Alpha à +1 an, Beta à +2 ans) : l'évaluation ne voit pas Alpha et propose la même direction ; Beta est ignorée à sa date. Le dire dans le formulaire.
+- Lot 5b d'E2.1 : primaire d'un système isolé double supprimé alors que la seconde étoile reste : `primary = None`, la fiche des planètes perd distance et vitesse. Désigner l'étoile restante (E3.1).
