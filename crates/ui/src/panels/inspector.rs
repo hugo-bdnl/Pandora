@@ -275,7 +275,9 @@ fn category_text(view: &UiView<'_>, object: &Object, catalog: &Catalog) -> Strin
         .get(&object.category)
         .is_some_and(|c| c.dynamics_role() == DynamicsRole::TestMass);
     if test_mass {
-        let created = view.event_log.iter().find(|e| {
+        // Un corps du catalogue n'a pas d'événement de création : le journal n'est pas parcouru pour lui.
+        let by_user = matches!(object.provenance, Provenance::Created { .. });
+        let created = view.event_log.iter().filter(|_| by_user).find(|e| {
             e.payload.get("object").and_then(serde_json::Value::as_u64) == Some(object.id.0)
                 && creation_key(e).is_some()
         });

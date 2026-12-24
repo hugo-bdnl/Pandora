@@ -215,6 +215,7 @@ ui-report-sources = Source details
 # Notices d'événement (U3f)
 ui-notice-view-report = View report
 ui-notice-goto = Go to body
+ui-notice-catalog-absorbed = Asteroids absorbed: { $body } (count: { $count }, last on { $date } UTC)
 ui-notice-event-warnings = Event { $event }: { $warnings }
 ui-notice-tidal-group = Tidal disruption not simulated: { $body } below the Roche limit of { $primary } (entries: { $count }, last on { $date } UTC)
 

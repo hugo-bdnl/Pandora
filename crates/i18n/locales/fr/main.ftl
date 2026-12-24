@@ -215,6 +215,7 @@ ui-report-sources = Détail des sources
 # Notices d'événement (U3f)
 ui-notice-view-report = Voir le rapport
 ui-notice-goto = Aller à l'astre
+ui-notice-catalog-absorbed = Astéroïdes absorbés : { $body } (nombre : { $count }, dernier le { $date } UTC)
 ui-notice-event-warnings = Événement { $event } : { $warnings }
 ui-notice-tidal-group = Rupture par marée non simulée : { $body } sous la limite de Roche de { $primary } (entrées : { $count }, dernière le { $date } UTC)
 

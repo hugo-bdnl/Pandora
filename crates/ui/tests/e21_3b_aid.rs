@@ -13,9 +13,9 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use pandora_i18n::keys::aid as tx;
 use pandora_i18n::{Arg, Lang};
-use pandora_ui::creator::CreatorKind;
 use pandora_ui::creator::aid::sentence::{self, PlanetValues, StarValues};
 use pandora_ui::creator::aid::{self, AidKind, PresetValues, data, slider};
+use pandora_ui::creator::{CreatorKind, HostFeed};
 use pandora_ui::panels::event_form::modify;
 use pandora_ui::panels::event_form::number::{mass_text, parse_number};
 use pandora_ui::panels::event_form::spawn::{self, SmallBody, SpawnState};
@@ -581,4 +581,48 @@ fn modify_fields_read_in_creation_units_and_send_nothing_new_when_untouched() {
             "properties": [{ "key": "mass", "value_si": 6e24, "unit": "Kg" }],
         })
     );
+}
+
+#[test]
+fn ca205_a_preset_after_the_evaluator_is_lost_never_keeps_the_old_sentence() {
+    let scene = scene();
+    let mut harness = window(&scene, FormRequest::Create(CreatorKind::Planet), Lang::Fr);
+    let view = scene.view(None, None, true);
+    answer(harness.state_mut(), &view, |a| {
+        a.payload["mass_kg"] = serde_json::json!(5.972_2e24);
+    });
+    harness.run();
+    let lost = HostFeed {
+        evaluator_lost: true,
+        ..harness.state().feed().clone()
+    };
+    harness.state_mut().set_feed(lost);
+    harness.run();
+    let model =
+        |h: &Harness<'_, FormState>| state(h.state()).aid.model().expect("rubrique").clone();
+    // La saisie calculée reste affichée.
+    assert!(!model(&harness).sentences.is_empty());
+    state_mut(harness.state_mut()).mass = "318".into();
+    harness.run();
+    assert!(
+        model(&harness).sentences.is_empty(),
+        "{:?}",
+        model(&harness).sentences
+    );
+    assert!(model(&harness).comparison.is_none());
+}
+
+#[test]
+fn an_absurd_radius_shows_no_size_at_all() {
+    let scene = scene();
+    let mut harness = window(&scene, FormRequest::Spawn(SmallBody::Asteroid), Lang::Fr);
+    match harness.state_mut().form_mut() {
+        Some(Form::Spawn(state)) => state.radius = "1e306".into(),
+        other => panic!("{other:?}"),
+    }
+    harness.run();
+    let model = small_state(harness.state()).aid.model().expect("rubrique");
+    let caption = &model.slider.as_ref().expect("curseur").caption;
+    assert!(!caption.contains('0'), "{caption}");
+    assert!(model.comparison.is_none() && model.sentences.is_empty());
 }

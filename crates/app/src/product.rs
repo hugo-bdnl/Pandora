@@ -49,7 +49,7 @@ use crate::product_file::{
     file_name, file_notice_views, filter_key, is_file_command, replaces_world, scenario_config,
     title_key,
 };
-use crate::product_ui::{SelectedCache, progress_after, utc_of};
+use crate::product_ui::{KeptSelection, SelectedCache, progress_after, utc_of};
 use crate::shell::{E21SceneCounts, FrameSource, LoadSceneCounts, SourceFrame};
 use crate::surfaces::{self, SurfaceManager};
 use crate::survivor::{hand_over, lost_body};
@@ -174,6 +174,8 @@ pub struct ProductSource {
     warned_invalid: HashSet<ObjectId>,
     /// Astre visé ou sélectionné absent de la dernière image : le journal n'est relu qu'à son apparition.
     lost_body: Option<ObjectId>,
+    /// L'objet sélectionné, gardé tant que l'image le montre (`KeptSelection`).
+    kept_selection: KeptSelection,
     ui: Ui,
     egui_ctx: egui::Context,
     egui_state: egui_winit::State,
@@ -365,6 +367,7 @@ impl ProductSource {
             input: InputAccumulator::new(),
             warned_invalid: HashSet::new(),
             lost_body: None,
+            kept_selection: KeptSelection::default(),
             ui: Ui::new(catalog.clone()),
             egui_ctx,
             egui_state,
@@ -621,16 +624,23 @@ impl ProductSource {
         &mut self,
         window: &Window,
         next_state: &DispatchState,
-        shown_tdb_s: f64,
+        frame_state: &FrameState,
         marker_anchors: &[pandora_ui::MarkerAnchor],
         unmapped_anchors: &[pandora_ui::MarkerAnchor],
     ) -> Result<(UiPaint, Vec<pandora_ui::UiCommand>), String> {
+        let shown_tdb_s = frame_state.t_tdb_s;
         // Emprunt du seul champ : la suite modifie les caches et le créateur.
         let host = self
             .host
             .as_ref()
             .ok_or_else(|| "hôte de simulation arrêté".to_owned())?;
-        let objects = host.objects();
+        let (kept, objects) = std::mem::take(&mut self.kept_selection).resolve(
+            host.objects(),
+            &self.registries.categories,
+            next_state.selected,
+            frame_state,
+        );
+        self.kept_selection = kept;
         let regions = host.regions();
         // Autorité de l'hôte pour le temps (§ 2.1) : facteur et pause relus dans son horloge.
         let clock = host.clock();
@@ -828,7 +838,7 @@ impl FrameSource for ProductSource {
             self.run_ui(
                 window,
                 &next_state,
-                shown_tdb_s,
+                &frame_state,
                 &marker_anchors,
                 &unmapped_anchors,
             )?

@@ -157,7 +157,13 @@ fn build(state: &CreatorState, catalog: &Catalog) -> AidModel {
     let mut model = aid::presets_of(kind(state), |v| active(state, v), catalog);
     model.slider = Some(slider_model(state, catalog));
     // Saisie illisible ou refusée : ni comparaison ni phrase, plutôt qu'une phrase fausse.
-    let assessed = state.draft().and_then(|_| displayed(state));
+    // En marche, la réponse précédente reste affichée le temps du calcul (sans clignoter) ; calcul perdu, elle ne viendra
+    // plus : seule celle de la saisie courante compte.
+    let outdated = state.evaluator_lost && state.current_assessment().is_none();
+    let assessed = state
+        .draft()
+        .filter(|_| !outdated)
+        .and_then(|_| displayed(state));
     if let Some(a) = assessed {
         match state.kind {
             CreatorKind::Star => star(&mut model, state, a, catalog),
@@ -176,6 +182,10 @@ fn key(state: &CreatorState, catalog: &Catalog) -> Vec<String> {
         state.ice.clone(),
         state.gas.clone(),
         state.draft().is_some().to_string(),
+        state
+            .draft()
+            .filter(|_| state.evaluator_lost)
+            .map_or_else(String::new, |d| format!("lost {}", d.revision)),
         state
             .assessment
             .as_ref()
