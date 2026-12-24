@@ -48,3 +48,4 @@
 - [D165 companion star dt](project_d165_companion_star_dt.md) — 2026-12-24 skip-eccentric + 4 d fails (km), local pair cap, TOL-53b v2 (v1 failed at 5 au), 3 refs + mutation
 - [E2.1 example presets](project_e21_example_presets.md) — 2026-12-24 exemples-astres.md, Proxima/α Cen B rejected, NASA impact classes, unread landmarks
 - [E2.2 options](project_e22_options.md) — 2026-12-24 options-e2.2.md: licences (POSYDON CC BY, MIST none), Earth/tides trap, long-time tiers, DE441 span
+- [E2.2 long horizon](project_e22_long_horizon.md) — 2026-12-24 measured vs DE441 to +10 kyr: Moon tide c2, barycentre drift, costs, Horizons ends 9999/2500

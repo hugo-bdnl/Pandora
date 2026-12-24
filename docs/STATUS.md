@@ -35,9 +35,9 @@ le § 7.7 de l'étude physique l'emporte (Q6, Q7, m6, m13, b6, b13).
 
 1. Tranché : siècles à 10 000 ans, puis bonds de milliards d'années (D178) ; un futur par graine, éventail ensuite (D177).
    Toute la partie vieillit (D179) ; deux livrables E2.2a puis E2.2b (D180) ; curseur d'âge (D181) ; planètes créées redessinées (D182).
-2. Périmètre, exigences et risques écrits (`perimetre.md` § E2.2a et § E2.2b). En cours : moteur contre DE441 au-delà de 100 ans
-   (`astrophysicist`, `measurements/e22-entree/`) ; ADR du temps (`solution-architect`, `docs/adr/0033-*`).
-3. Modèle physique, puis spec d'E2.2a à valider par l'owner.
+2. Périmètre, exigences et risques écrits (`perimetre.md` § E2.2a et § E2.2b). Moteur mesuré jusqu'à 10 000 ans
+   (`measurements/e22-entree/LECTURE.md`). En cours : modèle physique d'E2.2a (`astrophysicist`) ; ADR du temps (`solution-architect`, `docs/adr/0033-*`).
+3. Spec d'E2.2a, à valider par l'owner.
 
 ## En attente owner
 
