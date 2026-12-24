@@ -48,6 +48,7 @@ débit du PC à expliquer (D145) ; Obéron (D143) ; test `u4_demo_plays_without_
 
 ## Règles d'équipe
 
+- L'owner aime qu'on lui explique les concepts compliqués quand on les aborde (2026-12-24) : court, clair, exact.
 - Seul rédacteur de `assets/LICENSES.md`, `data/sources.json` et `decisions-owner.md` : l'orchestrateur.
 - Revue, barrières et délégation : `.claude/agents/orchestrator.md` (owner, 2026-12-15).
 - 2 agents en parallèle max ; un seul compile ; `CARGO_BUILD_JOBS=6`. Tests chronométrés : exécutés seuls.

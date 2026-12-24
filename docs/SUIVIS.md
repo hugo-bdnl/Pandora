@@ -127,9 +127,8 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 
 ## Supernova et fusion d'étoiles (cadrage E2.2 et E2.4)
 
-- Attente owner (2026-12-24) : une étoile créée sur une autre « part en supernova » et ravage un rayon lié à la puissance. À cadrer en
-  E2.2 : destruction selon l'énergie reçue (en 1/d²) ; dire à l'utilisateur pourquoi une fusion ordinaire n'explose pas et lui proposer
-  l'explosion forcée (EF-56). Fusion réaliste de deux étoiles : E2.4 (A7).
+- Confirmé par l'owner (2026-12-24) : une étoile créée sur une autre fusionne sans exploser si la physique le dit. À cadrer en E2.2 :
+  expliquer à l'utilisateur pourquoi, lui proposer l'explosion forcée (EF-56) ; destruction par une supernova selon l'énergie reçue (1/d²). Fusion réaliste de deux étoiles : E2.4 (A7).
 
 ## Transverses
 
