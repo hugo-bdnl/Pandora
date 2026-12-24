@@ -8,7 +8,7 @@ mod support;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use pandora_i18n::Lang;
-use pandora_model::{CategoryId, EventId, Object, ObjectId, Provenance, RegionId, Selection};
+use pandora_model::{CategoryId, Object, ObjectId, Provenance, RegionId, Selection, SourceId};
 use pandora_ui::{MarkerAnchor, Ui, UiCommand};
 use support::{Scene, catalog};
 
@@ -173,12 +173,15 @@ fn a_lone_marker_is_selected_in_one_click() {
 #[test]
 fn a_test_mass_gets_no_label() {
     let mut scene = Scene::reference();
-    let provenance = Provenance::Created { event: EventId(1) };
+    // Masse-test du jeu de données ; une masse créée, elle, porte un nom (CA-208).
+    let provenance = Provenance::Real {
+        source: SourceId(1),
+    };
     let mass = Object {
         id: ObjectId(1 << 32),
         category: CategoryId::new("test_mass"),
         name: "TM-0001".to_owned(),
-        horizons_id: None,
+        horizons_id: Some("1;".to_owned()),
         region: RegionId(0),
         provenance: provenance.clone(),
         state_provenance: provenance,

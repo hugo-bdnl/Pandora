@@ -120,6 +120,9 @@ def main():
         ("V9", "V3 sans le Soleil", [s(10), j(s(10), 0.34, 0.99)], None),
         ("V10", "J autour du Soleil (5,2 ; 0,99), S(1000)", [sun, s(1000), j(sun, 5.2, 0.99)], 0),
         ("V11", "V10 sans etoile", [sun, j(sun, 5.2, 0.99)], 0),
+        ("V12", "S(2), 0,5 Msol", [sun, s(2, 0, 0.5)], 0),
+        ("V13", "S(10) + J(0,34 ; 0,99), 20 Msol", [sun, s(10, 0, 20), j(s(10, 0, 20), 0.34, 0.99)], 0),
+        ("V14", "S(2) + T(0,1 ; 0), 3 Msol", [sun, s(2, 0, 3), t(s(2, 0, 3), 0.1, 0)], 0),
     ]
     print("cas | configuration | dt_max D165 (j) | brut (j) | dt_max D61 (j) | plafond local (j)")
     for name, label, b, p in cases:

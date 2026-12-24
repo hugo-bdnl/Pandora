@@ -1,6 +1,6 @@
 # Modification et retrait d'un corps massif (lot P5b)
 
-_Version : 2026-11-04, décisions O-1 à O-5 et D55 reportées ; 2026-11-10, règle `dt_max` D61 (§ 6.3, § 10.1) ; 2026-11-23, révision D110 (§ 6.3 : état global seul, rejeu de `TOL-53`) ; 2026-11-24, D118 (§ 6.3 : justification de D110 corrigée, plafond intérieur sous `R_PB`, cas 3 et 4 du rejeu précisés ; § 5.3 : 1PN sans primaire ; seconde passe : raccord C², `TOL-53` = erreur de pas sur le modèle du produit, erreur de modèle rapportée à part) ; 2026-11-25 (§ 6.3 : D119 cité, résultat officiel du rejeu de `TOL-53` au banc B0) ; 2026-12-24, D165 (§ 6.4 : étoile compagne, plafond local des paires ; § 10.2). Propriétaire : `astrophysicist`. Exigences : EF-16, EF-17, EF-20, CA-41, CA-42. Complète
+_Version : 2026-11-04, décisions O-1 à O-5 et D55 reportées ; 2026-11-10, règle `dt_max` D61 (§ 6.3, § 10.1) ; 2026-11-23, révision D110 (§ 6.3 : état global seul, rejeu de `TOL-53`) ; 2026-11-24, D118 (§ 6.3 : justification de D110 corrigée, plafond intérieur sous `R_PB`, cas 3 et 4 du rejeu précisés ; § 5.3 : 1PN sans primaire ; seconde passe : raccord C², `TOL-53` = erreur de pas sur le modèle du produit, erreur de modèle rapportée à part) ; 2026-11-25 (§ 6.3 : D119 cité, résultat officiel du rejeu de `TOL-53` au banc B0) ; 2026-12-24, D165 (§ 6.4 : étoile compagne, plafond local des paires ; § 10.2), puis `TOL-53b` version 2 (la version 1 ne tenait pas à 5 au), autres masses d'étoile, V12 à V14, T19 (f). Propriétaire : `astrophysicist`. Exigences : EF-16, EF-17, EF-20, CA-41, CA-42. Complète
 [modele-dynamique.md § Application des événements](modele-dynamique.md#application-des-événements) et
 [masses-tests-pas-decouples.md § 3](masses-tests-pas-decouples.md#3-points-de-synchronisation). Aucune valeur de ce
 fichier ne vient d'une publication nouvelle : les nombres sont des mesures du 2026-11-04 (§ 9), les constantes et
@@ -594,9 +594,11 @@ $$c_{ik}(\rho) = \frac{2\pi}{2{,}7}\sqrt{\frac{\rho^3}{\mu_i+\mu_k}}\times
 (\xi_0/\xi)^{1/8,5},\ \ \xi = \dfrac{\mu_i\mu_k}{\mu^2}\,\rho\,\Big(\dfrac{\rho}{1\ \text{au}}\Big)^4 & \text{sinon}
 \end{cases}$$
 
-C'est le terme D61 d'une orbite **circulaire** de rayon `ρ`. Pour une orbite circulaire réelle, `c = D61` : le plafond local ne
-descend jamais sous `dt_max`. Pour les couples du primaire, la normalisation `e_M` est celle de `F` : au péricentre, `c` retrouve
-`P/2,7 F(e)` (Mercure nominal : 32,6 j, inactif).
+C'est le terme D61 d'une orbite **circulaire** de rayon `ρ`. Pour une orbite circulaire réelle hors primaire, `c = D61`. Pour les
+couples du primaire, la normalisation `e_M` est celle de `F` : `c = D61/(1 − e_M)^{1,5}`, soit **1,412 fois** le terme D61 en circulaire (V1, V2),
+et au péricentre `c` retrouve `P/2,7 F(e)` (Mercure nominal : 32,6 j, inactif). Dans les deux cas `c ≥ D61` : sur une orbite circulaire, le
+plafond local ne descend jamais sous `dt_max`. **Sans primaire** : tous les couples prennent la seconde ligne et le plafond de 4 j ne
+s'applique jamais, car il n'y a pas de périhélie `q_*` (V9).
 
 ```text
 à chaque polynôme massif ajouté à l'anneau, si C :  cap[k] = min_{i<l} c_il(positions au DÉBUT du polynôme k)   ; sinon +inf
@@ -642,7 +644,7 @@ qui comptent et le plafond local (≥ 16,64 et 2,498 j) reste au-dessus de `dt_m
 la planète 1. **Preuve** : 10⁴ masses-tests, 2 ans, positions et vitesses de tous les objets, D61 contre D165 : mêmes bits dans les
 trois scènes.
 
-#### Mesure
+#### Mesure de mise au point (étoile de 1 M☉ ; critère d'alors, version 1)
 
 Sonde hors dépôt sur le noyau de `3fca55b` (2026-12-24) : scène d'E1.1 à 14 corps au 2026-01-01, étoile de 1 M☉ circulaire dans
 l'écliptique, 8 phases (anomalie moyenne `k` × 45°), avec et sans planète (1 M⊕, 2,5 au, `e` = 0,4). Les 40 masses-tests du
@@ -651,10 +653,10 @@ l'écliptique, 8 phases (anomalie moyenne `k` × 45°), avec et sans planète (1
 n'est sans contact sur 20 ans (Vénus, la Terre, Mars ou Jupiter tombent sur l'étoile), la règle « phase remplacée » du § 10.1 est inapplicable.
 
 **40 m à 20 ans n'est pas tenable à 2 et 5 au** : deux pas fins diffèrent eux-mêmes de plus de 40 m pour 21 % (2 au) et 7 % (5 au) des masses-tests.
-Le système est chaotique : un déplacement initial de 1 m devient 10² à 10⁸ m. Le critère juste est `TOL-53b` : l'erreur de pas ne doit pas dépasser
+Le système est chaotique : un déplacement initial de 1 m devient 10² à 10⁸ m. La version 1 de `TOL-53b` demandait que l'erreur de pas ne dépasse pas
 ce que produirait un déplacement initial de 40 m, compte tenu de l'amplification `Λ` propre à chaque masse-test. Il redonne `TOL-53` quand `Λ` = 1.
 
-Pire masse-test à + 19,9 ans, m. « Normalisé » : `|Δr|/max(1, Λ/Λ⁰)`, hors rencontre (domaine de `TOL-53b`), pire des cas avec et sans planète.
+Pire masse-test à + 19,9 ans, m. « Normalisé » : `|Δr|/max(1, Λ/Λ⁰)`, hors rencontre (domaine de la version 1), pire des cas avec et sans planète.
 
 | Étoile | Règle D165, normalisé | Bruit, normalisé | 4 j imposés sans plafond local | 32 j imposés sans plafond local | D165 : masses-tests à ≤ 40 m bruts (bruit) | Médiane brute D165 |
 |---|---|---|---|---|---|---|
@@ -665,8 +667,11 @@ Pire masse-test à + 19,9 ans, m. « Normalisé » : `|Δr|/max(1, Λ/Λ⁰)`, h
 | Témoin sans étoile | 0,60 | 0,0007 | 0,005 | 0,60 | 100 % (100 %) | 0,01 m |
 
 Masses-tests en rencontre comprises (2 520 vivantes sur 2 560), l'écart normalisé dépasse 40 m pour deux d'entre elles (84 et 44 m, étoile à 5 au), contre
-cinq entre les deux références. **À 10 et 30 au, `TOL-53` est donc tenue telle quelle ; à 2 et 5 au, seulement sous la forme `TOL-53b`.** Le
-domaine et la normalisation ont été choisis après avoir vu que les références divergeaient ; le seuil de 40 m n'a pas été touché.
+cinq entre les deux références. Pour 1 M☉, `TOL-53` est tenue telle quelle à 10 et 30 au, pas à 2 et 5 au. Le domaine et la
+normalisation ont été choisis après avoir vu que les références divergeaient, et mesurés sur les phases de la mise au point seulement.
+
+**Ces 15 m à 5 au étaient faux comme pire cas** : le test du dépôt trouve **70,4 m** (5 au, 1 M☉, sans planète, `k` = 6), au-dessus des 40 m, là où
+deux références diffèrent déjà de 42 m. La version 1 est remplacée ; la règle de pas ne change pas.
 
 Sous-pas par an et par masse-test, D165 : 104 (2 au), 99 (5 au), 16 (10 au), 14,5 (30 au) ; 14,2 sans étoile. À 32 j avec le plafond local, sans le
 réglage de 4 j : 30 à 58 à 2 au, même précision ; les 4 j n'ont donc qu'un rôle de coût.
@@ -685,13 +690,74 @@ Couples réellement hiérarchiques et étoiles excentriques (2 phases, mêmes r�
 0,5 ; 0,5 au, `e` = 0,9), à 5 au (0,2 au, 0,5) ; planète de masse jovienne autour d'une étoile à 10 au (1 au, 0,9) et 5 au (0,5 au, 0,8) ;
 étoile à 5 au (`e` = 0,6) et 10 au (0,9), avec `q_*` = 3,3 au : pire écart normalisé 2,0 m hors rencontre, 19 m avec.
 
+#### Critère `TOL-53b`, version 2 (fixé le 2026-12-24, **avant** la validation qui suit)
+
+La version 1 (`e_i ≤ 40 m × λ_i`) n'a pas tenu à 5 au (historique plus bas). Elle attribue à la règle tout l'écart à **une** référence, alors
+que cette référence a son propre flou : dans un système chaotique, deux calculs fins divergent. `λ_i` seul ne le mesure pas, car il part
+d'un déplacement **initial** : une erreur née plus tard, juste avant un passage serré, est amplifiée autrement.
+
+Trois références sur la même trajectoire massive : `dt_max` = 1/8, 1/16 et 1/32 j. Pour chaque masse-test `i` :
+
+- `e_i` : écart final de la règle à la référence 1/16 j ;
+- `λ_i = max(1, Λ_i/Λ_i⁰)` : amplification d'un déplacement initial de 1 m, rapportée à la scène sans étoile (inchangé) ;
+- `N_i` : **plancher de prévisibilité**, plus grand des trois écarts deux à deux entre références.
+
+**(A) Par masse-test**, sans exception dans le domaine : `e_i ≤ max(40 m × λ_i, 10 N_i)`.
+**(B) Ensemble**, tous cas réunis : `n_e ≤ n_N + 3 √(n_N + 1)`, `n_e` = nombre de masses-tests où `e_i > 40 m × λ_i`, `n_N` = nombre où `N_i > 40 m × λ_i`.
+
+Pourquoi. (A) dit : la règle vaut `TOL-53`, sauf là où aucun calcul ne le vaut. Le facteur 10 vient de la statistique du plancher, pas des
+mesures : `N_i` est une réalisation d'une grandeur aléatoire, surtout à une dimension (le long de l'orbite). Avec une seule paire de
+références, le rapport de deux écarts gaussiens dépasse 10 dans 6 % des cas ; avec trois références, la probabilité tombe en `1/K²`, sous 1 %. (B) empêche
+de cacher une dégradation derrière (A) : la règle ne doit pas rendre imprévisibles plus de masses-tests que les références
+elles-mêmes, à trois écarts-types de Poisson près.
+
+**Domaine** : compagne de 0,5 à 20 M☉ à 2 au ou plus ; + 20 ans ; masse-test vivante dans tous les calculs, jamais (lecture journalière des **trois
+références**, pas de la règle) à moins de `0,3 au × (M/M☉)^{1/3}` de l'étoile (même temps dynamique `√(r³/μ)` pour toute masse), 0,1 au du Soleil, ou 3 rayons de Hill d'une planète.
+
+**Plan de validation**, 72 cas annoncés d'avance, phases jamais vues (11,25° + 90° `j`, `j` = 0 à 3 ; les demi-phases de 22,5° avaient servi à la mise au
+point) : {2, 5, 10, 30 au} × {0,5 ; 1 ; 3 ; 20 M☉} sans planète (64), plus 1 M☉ à 2 et 5 au avec la planète (8). La règle **sans plafond local** passe par le même
+critère : elle doit échouer, sinon le critère ne détecte rien.
+
+**Ce qui était connu en fixant la version 2** : les nombres du relecteur (70 m à 5 au ; 800 à 920 m à 10 au pour 3 et 20 M☉, avec un bruit égal), donc
+le besoin d'un plancher et d'un domaine qui suive la masse. Aucun des 72 cas n'avait été calculé. Rien n'a été modifié depuis.
+
+**Résultat** (72 cas, 2 880 masses-tests : 38 mortes, 135 en rencontre, 2 707 jugées). **(A) : aucune violation. (B) : `n_e` = 10, `n_N` = 10**, borne 19,9.
+`e/λ`, `N/λ` : pires valeurs, m. « Brut » : masses-tests à plus de 40 m bruts pour la règle (entre références). « Sans plafond » : violations de (A) sans plafond local.
+
+| Étoile | M☉ | Jugées | `e/λ` | `N/λ` | `n_e` / `n_N` | Brut | Sans plafond |
+|---|---|---|---|---|---|---|---|
+| 2 au | 0,5 | 151 | 134 | 182 | 1 / 1 | 32 (22) | 19 |
+| 2 au | 1 | 139 | 21,6 | 50,7 | 0 / 1 | 30 (28) | 15 |
+| 2 au, planète | 1 | 141 | 70,3 | 92 | 2 / 1 | 32 (28) | 15 |
+| 2 au | 3 | 138 | 13,1 | 38,3 | 0 / 0 | 38 (34) | 7 |
+| 2 au | 20 | 135 | 85,3 | 280 | 2 / 2 | 36 (35) | 4 |
+| 5 au | 0,5 | 158 | 141 | 313 | 3 / 2 | 5 (6) | 15 |
+| 5 au | 1 | 151 | 27,1 | 25,6 | 0 / 0 | 12 (15) | 6 |
+| 5 au, planète | 1 | 150 | 23,5 | 21,9 | 0 / 0 | 9 (12) | 7 |
+| 5 au | 3 | 146 | 13,4 | 153 | 0 / 1 | 12 (12) | 0 |
+| 5 au | 20 | 145 | 151 | 106 | 1 / 1 | 27 (24) | 0 |
+| 10 au | 0,5 | 160 | 0,39 | 0,009 | 0 / 0 | 0 (0) | 88 |
+| 10 au | 1 | 160 | 0,92 | 2,5 | 0 / 0 | 0 (0) | 79 |
+| 10 au | 3 | 143 | 16,2 | 18,1 | 0 / 0 | 1 (1) | 69 |
+| 10 au | 20 | 150 | 87,9 | 47,1 | 1 / 1 | 11 (8) | 59 |
+| 30 au | 0,5 | 160 | 0,62 | 0,002 | 0 / 0 | 0 (0) | 0 |
+| 30 au | 1 | 160 | 0,64 | 0,002 | 0 / 0 | 0 (0) | 0 |
+| 30 au | 3 | 160 | 0,73 | 1,3 | 0 / 0 | 0 (0) | 33 |
+| 30 au | 20 | 160 | 1,02 | 1,3 | 0 / 0 | 1 (1) | 0 |
+
+Lecture. La règle ne fait pas moins bien que les références : même nombre de dépassements. Le facteur 10 n'est pas ce qui la sauve : avec un facteur 5 il y aurait une
+violation, avec 3 deux, avec 2 trois. Le cas le moins bon (10 au, 20 M☉, 11,25°) vaut 5,4 fois son plancher. **`TOL-53` brute (40 m)**
+n'est tenue qu'à 10 au jusqu'à 1 M☉ et à 30 au jusqu'à 3 M☉ ; ailleurs, les références elles-mêmes ne la tiennent pas. Sans plafond local, 416 violations,
+jusqu'à 350 km : le critère détecte le défaut, sauf à 5 au pour 3 et 20 M☉ et à 30 au hors 3 M☉, où aucun passage serré n'a lieu.
+
 #### Ce que la règle ignore
 
 - La distance réelle des masses-tests aux couples : `ξ` est pris à 1 au, comme en D61. Une masse-test à moins de ~0,3 au d'un couple serré
   est en rencontre et sort du domaine. À l'inverse, celles de Kuiper paient un pas dont elles n'ont pas besoin (négligeable en coût).
 - L'interaction avec le raccord `R_PB` et avec un système dissous près de l'étoile n'est **pas mesurée** : la sonde n'a ni lunes ni zonal.
   Les deux plafonds se combinent par un minimum, donc aucun pas n'est allongé par rapport à D118.
-- L'exposant 8,5 suppose un pas qui résout le forçage. Le réglage n'est validé que par les mesures ci-dessus (étoile de 1 M☉, 2 à 30 au).
+- L'exposant 8,5 suppose un pas qui résout le forçage. Le réglage n'est validé que par les mesures ci-dessus : 0,5 à 20 M☉, 2 à 30 au,
+  étoile circulaire dans l'écliptique (2 phases seulement pour les étoiles excentriques et les binaires, à la version 1 du critère). Entre 0,08 et 0,5 M☉, et sous 2 au : non mesuré.
 
 ## 7. Prédicteurs IAS15
 
@@ -919,6 +985,11 @@ chiffres affichés à une implémentation Rust d'essai.
 | V9 | V3 sans le Soleil | aucun | 4 j | 7,281 j | 2⁻⁷ j | 0,109314 |
 | V10 | `S(1000 ; 0)` + corps `J` autour du **Soleil** (5,2 ; 0,99) | 0 | 32 j | 428,5 j | 0,5 j | 1,040479 |
 | V11 | V10 sans l'étoile | 0 | 0,5 j | 0,605 j | 0,5 j | +∞ |
+| V12 | `S(2 ; 0)`, étoile de 0,5 `μ☉` | 0 | 4 j | 44,73 j | 32 j | 63,178062 |
+| V13 | V3, étoile de 20 `μ☉` | 0 | 2 j | 2,317 j | 2⁻⁹ j | 0,034779720 |
+| V14 | `S(2 ; 0)`, étoile de 3 `μ☉`, + `T(0,1 ; 0)` | 0 | 2 j | 3,087 j | 2 j | 3,086761 |
+
+Plafond local de V3 et V9 en entier : 0,109313680676 j (l'arrondi du tableau est trop court pour 10⁻⁶).
 
 U1 à U14 (§ 10.1) et la table (b) restent exactes : aucune compagne.
 
@@ -928,11 +999,31 @@ puis la montée de la grille. Tronçon coupé à 19 j : le polynôme est ignoré
 
 **(c) Non-régression au bit près.** E1.2, E2.1 référence et serrée : `state_hash` à + 1 an identique avec et sans la règle, 1, 2 et 6 fils.
 
-**(d) `TOL-53b`.** Étoile à 10 et 30 au, phases `k` = 0 et 4 (45° par phase) dans la suite lente ; les 64 cas du § 6.4 en `#[ignore]`.
-**Mutation** : plafond local à +∞, étoile à 10 au, `k` = 2 (90°) : l'écart doit dépasser 40 m (mesuré 62 km à 32 j). Sans cet essai, le test ne prouve rien.
+**(d) `TOL-53b`, version 2.** Trois références (1/8, 1/16 avec les copies de `Λ`, 1/32 j), domaine lu sur les trois, rayon d'exclusion `0,3 au × (M/M☉)^{1/3}`.
+Rayon de l'étoile dans la sonde : `R☉ (M/M☉)^{0,8}` jusqu'à 1 M☉, `^{0,57}` au-dessus (valeurs de test : il ne sert qu'aux fusions).
+**Suite lente**, six cas, chacun avec la règle (0 violation de (A)) **et la mutation** plafond local à +∞ (au moins une violation de (A), sinon échec) :
+
+| Cas | Phase | Pire `e/λ` règle | Violations, mutation | Raison |
+|---|---|---|---|---|
+| 5 au, 1 M☉ | 270° | 70,4 m | 6 | Le défaut de la version 1 |
+| 2 au, 1 M☉, planète | 101,25° | 70,3 m | 10 | Planète, impacts |
+| 5 au, 0,5 M☉ | 11,25° | 141 m | 15 | Étoile légère, plus de dépassements |
+| 10 au, 1 M☉ | 90° | 0,39 m | 32 | Ancien cas de mutation ; exiger aussi `TOL-53` brute, 40 m |
+| 10 au, 20 M☉ | 11,25° | 87,9 m | 19 | Étoile lourde, plus grand `e/N` (5,4) |
+| 30 au, 3 M☉ | 11,25° | 0,65 m | 33 | Loin ; exiger aussi `TOL-53` brute, 40 m |
+
+Les 72 cas du § 6.4, avec (A) et (B), en `#[ignore]` (banc). (B) ne se juge que sur les 72 : les six cas lents sont choisis parmi les pires. Un changement de
+`dt_max`, du plafond local, de PRS23 ou de la reconstruction rejoue le banc.
 
 **(e) Déterminisme.** Étoile à 2 au, planète, 200 masses-tests, un an : même `state_hash` pour 1, 2, 3 et 6 fragments, pour des tranches
 de 1 h, 8 j et 1 an, et après retour arrière puis rejeu à travers un impact.
+
+**(f) Rattrapage d'une masse-test ajoutée.** Une masse-test ajoutée à un instant déjà passé est propagée seule jusqu'à l'état commun ; ce tronçon doit porter
+le plafond local. Soleil au repos à l'origine (rayon 6,957 × 10⁸ m) ; étoile de GM `μ☉` à 3 au, `e` = 0, anomalie moyenne 0 ; corps `J` (GM 1,267 × 10¹⁷)
+autour d'elle (0,34 au ; 0,99), péricentre à `t0` + 21,3 j ; rayons de 1 m pour l'étoile et `J` (aucun contact). `dt_max` **imposé** à 32 j ; polynômes massifs jusqu'à + 33 j ; état commun
+amené à + 32 j avec une masse-test témoin (30 au ; 5 km/s). Ajout à `t0` + 4,3 j : 2,5 au, `e` = 0,1, anomalie moyenne 1 rad autour du Soleil. Étalon : même ajout avec
+`dt_max` = 1/16 j, état commun coupé à + 4,3 j puis propagé à + 32 j. Attendu à + 32 j : écart ≤ **1 m** (mesuré : nul à l'affichage, 1,5 × 10⁻⁵ m avec l'étoile à 5 au) ; 17 sous-pas pour la masse
+ajoutée. **Mutation** (sans plafond) : écart > 40 m (mesuré 67,6 m, 3 sous-pas). À 10 au la mutation ne donne que 0,8 m : garder 3 au.
 
 ## 11. Décisions
 

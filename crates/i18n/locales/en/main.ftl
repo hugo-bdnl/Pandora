@@ -212,6 +212,7 @@ ui-report-sources = Source details
 
 # Notices d'événement (U3f)
 ui-notice-view-report = View report
+ui-notice-goto = Go to body
 ui-notice-event-warnings = Event { $event }: { $warnings }
 ui-notice-tidal-group = Tidal disruption not simulated: { $body } below the Roche limit of { $primary } (entries: { $count }, last on { $date } UTC)
 
@@ -296,6 +297,7 @@ ui-form-error-mass-positive = The mass must be strictly positive.
 ui-form-error-radius-positive = The radius must be strictly positive.
 ui-form-error-mass-max = The mass exceeds the physical bound ({ $max } kg).
 ui-form-error-radius-max = The radius exceeds the physical bound ({ $max } m).
+ui-form-error-radius-max-km = The radius exceeds the physical bound ({ $max } km).
 ui-form-error-position-max = The position exceeds the physical bound ({ $max } m).
 ui-form-error-speed-max = The speed exceeds the physical bound ({ $max } m/s).
 ui-form-error-speed-positive = The speed must be strictly positive.

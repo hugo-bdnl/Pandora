@@ -74,7 +74,14 @@ pub fn model(event: EventId, report: &Report, view: &UiView<'_>, catalog: &Catal
     let shown_number = i64::try_from(shown_number).unwrap_or(i64::MAX);
     ReportModel {
         event,
-        title: catalog.tr(&report.title.0, &[]),
+        // Une création se titre comme au journal (« Création : astéroïde »).
+        title: catalog.tr(
+            view.event_log
+                .get(event)
+                .and_then(crate::panels::events::journal::creation_key)
+                .unwrap_or(&report.title.0),
+            &[],
+        ),
         heading: catalog.tr(
             ui::REPORT_EVENT,
             &[("event", Arg::Int(shown_number)), ("date", Arg::Str(&date))],

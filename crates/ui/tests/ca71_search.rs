@@ -5,7 +5,7 @@ mod support;
 
 use pandora_i18n::{Catalog, Lang};
 use pandora_model::{
-    CategoryId, EventId, Object, ObjectId, PropertyKey, Provenance, RegionId, Selection, keys,
+    CategoryId, Object, ObjectId, PropertyKey, Provenance, RegionId, Selection, SourceId, keys,
 };
 use pandora_navigation::search::{MAX_QUERY_CHARS, SearchIndex};
 use pandora_ui::UiCommand;
@@ -26,13 +26,16 @@ fn id_named(scene: &Scene, name: &str) -> ObjectId {
         .id
 }
 
+/// Une masse-test du jeu de données (les créées, elles, se cherchent : CA-208).
 fn test_mass() -> Object {
-    let provenance = Provenance::Created { event: EventId(1) };
+    let provenance = Provenance::Real {
+        source: SourceId(1),
+    };
     Object {
         id: ObjectId(1 << 32),
         category: CategoryId::new("test_mass"),
         name: "TM-0001".to_owned(),
-        horizons_id: None,
+        horizons_id: Some("1;".to_owned()),
         region: RegionId(0),
         provenance: provenance.clone(),
         state_provenance: provenance,

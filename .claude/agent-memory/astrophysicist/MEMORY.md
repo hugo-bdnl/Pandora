@@ -45,5 +45,5 @@
 - [E2.1 creation model](project_e21_creation_model.md) — 2026-12-23 creation-astres.md, TOL-81..88, NSSDC 254 K solved, 1e15 m tight orbit, d_min isolated, blackbody V error
 - [E2.1 creator code review](project_e21_creator_code_review.md) — 2026-12-23 S-3 false alerts (Petrovich guard), inner star silent, apsis rule, sub-Earth gas, axis azimuth
 - [E2.1 retrograde stability](project_e21_retrograde_stability.md) — 2026-12-23 S-3..S-7 inclined/retrograde rules, Quarles 2020/21, Georgakarakos 2024, cases F-I
-- [D165 companion star dt](project_d165_companion_star_dt.md) — 2026-12-24 skip-eccentric + 4 d fails (km), local pair cap per substep, TOL-53b, bit-exact old scenes
+- [D165 companion star dt](project_d165_companion_star_dt.md) — 2026-12-24 skip-eccentric + 4 d fails (km), local pair cap, TOL-53b v2 (v1 failed at 5 au), 3 refs + mutation
 - [E2.1 example presets](project_e21_example_presets.md) — 2026-12-24 exemples-astres.md, Proxima/α Cen B rejected, NASA impact classes, unread landmarks

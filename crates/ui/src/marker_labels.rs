@@ -15,10 +15,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use egui::{Pos2, Rect, Vec2};
 use pandora_i18n::Catalog;
 use pandora_i18n::keys::ui;
-use pandora_model::{DynamicsRole, ObjectId, PropertyKey, Selection, keys};
+use pandora_model::{ObjectId, PropertyKey, Selection, keys};
 
 use crate::command::UiCommand;
-use crate::names::display_name;
+use crate::names::{display_name, is_listed};
 use crate::ui::UiView;
 
 /// Un marqueur que l'hôte dessine (EF-11) : devant la caméra, sous 2 px, non caché par un disque. `px` : pixels physiques
@@ -330,7 +330,7 @@ fn gm_of(view: &UiView<'_>, id: ObjectId) -> f64 {
         .map_or(0.0, |q| q.value_si)
 }
 
-/// Les libellés à placer : un par marqueur dessiné dont l'objet existe, hors masses-tests (D68) et hors de la fenêtre.
+/// Les libellés à placer : un par marqueur dessiné dont l'objet existe et se nomme (`is_listed`), dans la fenêtre.
 pub fn items_of(
     view: &UiView<'_>,
     catalog: &Catalog,
@@ -341,12 +341,8 @@ pub fn items_of(
         .iter()
         .filter_map(|a| {
             let object = view.objects.get(a.id)?;
-            let test_mass = view
-                .categories
-                .get(&object.category)
-                .is_some_and(|c| c.dynamics_role() == DynamicsRole::TestMass);
             let anchor = Pos2::new(a.px[0], a.px[1]) / pixels_per_point;
-            (!test_mass && screen.contains(anchor)).then(|| LabelItem {
+            (is_listed(object, view.categories) && screen.contains(anchor)).then(|| LabelItem {
                 id: a.id,
                 anchor,
                 name: display_name(object, catalog),

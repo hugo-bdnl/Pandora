@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use pandora_data::DataSet;
 use pandora_i18n::{Catalog, Lang};
-use pandora_model::{CategoryRegistry, DynamicsRole, Object, ObjectId, ObjectStore};
+use pandora_model::{CategoryRegistry, DynamicsRole, Object, ObjectId, ObjectStore, Provenance};
 
 use crate::ui::UiView;
 use pandora_navigation::search::SearchEntry;
@@ -74,7 +74,18 @@ fn names_of(object: &Object, catalog: &Catalog) -> Vec<String> {
     names
 }
 
-/// Entrées de l'index de recherche : tous les objets sauf les masses-tests (D68), dans l'ordre des identifiants.
+/// Vrai si l'objet se cherche et se nomme à l'écran (D68, CA-208) : tout corps massif, et une masse-test seulement si
+/// l'utilisateur l'a créée (provenance de l'objet `Created`, sans numéro Horizons ; elle la garde après modification,
+/// rechargement et retour arrière). Les astéroïdes et comètes réels et les masses-tests générées restent hors liste.
+pub fn is_listed(object: &Object, categories: &CategoryRegistry) -> bool {
+    let test_mass = categories
+        .get(&object.category)
+        .is_some_and(|c| c.dynamics_role() == DynamicsRole::TestMass);
+    !test_mass
+        || (object.horizons_id.is_none() && matches!(object.provenance, Provenance::Created { .. }))
+}
+
+/// Entrées de l'index de recherche : les objets listés (`is_listed`), dans l'ordre des identifiants.
 pub fn search_entries(
     objects: &ObjectStore,
     categories: &CategoryRegistry,
@@ -82,11 +93,7 @@ pub fn search_entries(
 ) -> Vec<SearchEntry> {
     objects
         .iter()
-        .filter(|o| {
-            !categories
-                .get(&o.category)
-                .is_some_and(|c| c.dynamics_role() == DynamicsRole::TestMass)
-        })
+        .filter(|o| is_listed(o, categories))
         .map(|o| SearchEntry {
             id: o.id,
             names: names_of(o, catalog),

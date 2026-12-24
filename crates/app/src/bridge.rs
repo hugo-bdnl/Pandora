@@ -177,6 +177,9 @@ pub fn bridge(state: &FrameState, shapes: &ShapeTable) -> Bridged {
                     .unwrap_or_else(|| untextured_key(&o.category.0)),
                 // La teinte unie reste l'aspect tant que la surface n'est pas calculée.
                 RenderHint::GeneratedSurface { .. } => untextured_key(&o.category.0),
+                // Seule masse-test publiée parmi les objets : celle que l'utilisateur a créée. De près, un disque éclairé
+                // à sa taille (CA-208) ; la passe planètes ne dessine rien sous un pixel. Sans rayon : le point seul.
+                RenderHint::Point if o.radius_m > 0.0 => untextured_key(&o.category.0),
                 _ => return None,
             };
             Some(BodyDraw {
@@ -344,10 +347,11 @@ mod tests {
                     texture: Some("sun".into()),
                 },
             ),
-            sample(3, "asteroid", 7.0, RenderHint::Point),
+            sample_sized(3, "asteroid", 7.0, 0.0, RenderHint::Point),
             emitter,
         ]);
         let b = bridge(&state, &ShapeTable::default());
+        // Le point sans rayon n'a pas de disque.
         assert_eq!(b.bodies.len(), 3);
         assert_eq!(b.bodies[0].material, MaterialKey("planet".into()));
         assert_eq!(b.bodies[1].material, MaterialKey("sun".into()));
@@ -459,8 +463,8 @@ mod tests {
         let mut s = state(vec![created.clone()]);
         s.test_mass_positions = vec![created.position, created.position];
         let b = bridge(&s, &ShapeTable::default());
-        // Pas de sphère : la masse reste un point dans le rendu, plus un marqueur.
-        assert!(b.bodies.is_empty());
+        // De loin un point et un marqueur ; de près un disque à sa taille (CA-208).
+        assert_eq!((b.bodies.len(), b.bodies[0].radius_m), (1, 1.5));
         assert_eq!(b.points.len(), 2);
         let m = markers(
             &camera(),

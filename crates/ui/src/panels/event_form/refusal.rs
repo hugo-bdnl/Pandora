@@ -48,6 +48,10 @@ pub enum Reason {
     RadiusMax {
         max: f64,
     },
+    /// Même borne pour un rayon saisi en km, `max` en km.
+    RadiusMaxKm {
+        max: f64,
+    },
     PositionMax {
         max: f64,
     },
@@ -164,6 +168,9 @@ fn reason_text(reason: &Reason, catalog: &Catalog) -> String {
         Reason::RadiusNotPositive => catalog.tr(ui::FORM_ERROR_RADIUS_POSITIVE, &[]),
         Reason::MassMax { max } => with(ui::FORM_ERROR_MASS_MAX, "max", &bound(*max, lang)),
         Reason::RadiusMax { max } => with(ui::FORM_ERROR_RADIUS_MAX, "max", &bound(*max, lang)),
+        Reason::RadiusMaxKm { max } => {
+            with(ui::FORM_ERROR_RADIUS_MAX_KM, "max", &bound(*max, lang))
+        }
         Reason::PositionMax { max } => with(ui::FORM_ERROR_POSITION_MAX, "max", &bound(*max, lang)),
         Reason::SpeedMax { max } => with(ui::FORM_ERROR_SPEED_MAX, "max", &bound(*max, lang)),
         Reason::SpeedNotPositive => catalog.tr(ui::FORM_ERROR_SPEED_POSITIVE, &[]),
