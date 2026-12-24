@@ -3,6 +3,7 @@
   "ici": ["E2", "E2.1", "Lot 3 Interface"],
   "maintenant": "E2.1 : le formulaire de création marche. Les planètes créées ont leur propre surface. On accélère la simulation quand une étoile est créée près du Soleil.",
   "prochain": [
+    "Aide à la création : exemples connus et comparaison de taille",
     "Lot 5 d'E2.1 : créer un système loin du Soleil"
   ],
   "attente": [],
@@ -56,7 +57,7 @@
             { "nom": "Lot 0 Entrée", "etat": "fait", "taches": [{ "nom": "Fichiers de test E1.2 figés", "etat": "fait" }, { "nom": "Optimisation courte du noyau massif", "etat": "fait" }, { "nom": "Banc d'entrée, planète à 0,05 au", "etat": "fait" }] },
             { "nom": "Lot 1 Physique", "etat": "fait", "taches": [{ "nom": "Données communes aux lots", "etat": "fait" }, { "nom": "Paramètres et valeurs liées", "etat": "fait" }, { "nom": "Trajectoire orbitale", "etat": "fait" }, { "nom": "Température d'équilibre", "etat": "fait" }, { "nom": "Ralentir en douceur", "etat": "fait" }] },
             { "nom": "Lot 2 Lumière", "etat": "fait", "taches": ["Éclairage par plusieurs étoiles", "Étoile créée lumineuse"] },
-            { "nom": "Lot 3 Interface", "etat": "encours", "taches": [{ "nom": "Formulaire de création", "etat": "fait" }, { "nom": "Aperçu 3D de l'orbite", "etat": "fait" }, { "nom": "Avertissements", "etat": "fait" }, { "nom": "Menu Créer cohérent", "etat": "fait" }, { "nom": "Vitesse avec une étoile proche", "etat": "encours" }] },
+            { "nom": "Lot 3 Interface", "etat": "encours", "taches": [{ "nom": "Formulaire de création", "etat": "fait" }, { "nom": "Aperçu 3D de l'orbite", "etat": "fait" }, { "nom": "Avertissements", "etat": "fait" }, { "nom": "Menu Créer cohérent", "etat": "fait" }, { "nom": "Vitesse avec une étoile proche", "etat": "encours" }, "Exemples connus et comparaison de taille"] },
             { "nom": "Lot 4 Surfaces", "etat": "fait", "taches": ["Surfaces générées : roche, glace, gaz"] },
             { "nom": "Lot 5 Système isolé", "note": "Peut glisser vers E3.1.", "taches": ["Créer un système loin du Soleil"] },
             { "nom": "Lot 6 Recette", "taches": ["Campagne de performance", "Captures à valider", "Vidéo à jouer"] }
