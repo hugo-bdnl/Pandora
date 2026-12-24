@@ -297,7 +297,12 @@ fn export_then_import_scenario_restores_the_world_and_the_view() {
     let host = start(&fx);
     let dir = scratch("c1b");
     let rig = orbiting_earth(&host);
-    let (hash, date) = (host.state_hash(), host.present_tdb_s().0);
+    let date = host.present_tdb_s().0;
+    // Le monde de l'hôte a pu calculer un peu en avance avant la pause ; le scénario, lui, porte la date présentée.
+    // Référence : un monde témoin amené exactement à cette date.
+    let mut twin = fx.world(true);
+    twin.advance_to(date).expect("témoin");
+    let hash = twin.state_hash();
     run_dialog(
         &host,
         save_dialog(FileKind::Scenario),
