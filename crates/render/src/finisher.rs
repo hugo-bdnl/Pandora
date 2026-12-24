@@ -1,27 +1,34 @@
 //! `CommandEncoder::finish` de la scène sur un fil à part (CA-192). La traduction des commandes par wgpu et le pilote
 //! (environ 0,2 ms) se recouvre ainsi avec l'attente de l'image de la swapchain (D46), où le fil de rendu est bloqué :
 //! mêmes commandes, même ordre, même soumission unique. Un travail à la fois ; sans fil, `finish` se fait sur place.
+//! Une panique de `finish` est reprise sur le fil de rendu : comme sans ce fil, elle arrête le programme.
 
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
 use std::thread::JoinHandle;
 
 use crate::profiling::{Zone, zone};
 
-type Job = (wgpu::CommandEncoder, SyncSender<wgpu::CommandBuffer>);
+type Finished = std::thread::Result<wgpu::CommandBuffer>;
+type Job = (wgpu::CommandEncoder, SyncSender<Finished>);
 
 /// Tampon de commandes en cours de fermeture, à reprendre par [`Finishing::wait`]. L'abandonner est sans effet sur
 /// les images suivantes.
 pub(crate) enum Finishing {
     Done(wgpu::CommandBuffer),
-    Running(Receiver<wgpu::CommandBuffer>),
+    Running(Receiver<Finished>),
 }
 
 impl Finishing {
-    /// Attend la fin au besoin. `None` : le fil s'est arrêté sans rendre le tampon (`finish` a paniqué).
-    pub(crate) fn wait(self) -> Option<wgpu::CommandBuffer> {
+    /// Attend la fin au besoin. Panique si `finish` a paniqué : jamais d'image soumise sans sa scène.
+    pub(crate) fn wait(self) -> wgpu::CommandBuffer {
         match self {
-            Self::Done(commands) => Some(commands),
-            Self::Running(done) => done.recv().ok(),
+            Self::Done(commands) => commands,
+            Self::Running(done) => match done.recv() {
+                Ok(Ok(commands)) => commands,
+                Ok(Err(panic)) => resume_unwind(panic),
+                Err(_) => panic!("fil de fermeture des commandes arrêté sans résultat"),
+            },
         }
     }
 }
@@ -44,7 +51,7 @@ impl Finisher {
             .spawn(move || {
                 for (encoder, done) in incoming {
                     // Personne n'attend plus (image abandonnée) : le tampon est détruit sans être soumis.
-                    let _ = done.send(finish(encoder));
+                    let _ = done.send(catch_unwind(AssertUnwindSafe(|| finish(encoder))));
                 }
             });
         match spawned {
@@ -85,5 +92,19 @@ impl Drop for Finisher {
         {
             log::error!("le fil de fermeture des commandes a paniqué");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_panic_of_finish_is_raised_again_on_the_waiting_thread() {
+        let (done, result) = sync_channel::<Finished>(1);
+        done.send(Err(Box::new("pilote"))).expect("envoi");
+        let raised = catch_unwind(AssertUnwindSafe(|| Finishing::Running(result).wait()));
+        let payload = raised.expect_err("panique reprise");
+        assert_eq!(payload.downcast_ref::<&str>(), Some(&"pilote"));
     }
 }

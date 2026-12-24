@@ -570,8 +570,7 @@ impl FrameGraph {
             extra_commands.push(encoder.finish());
         }
         // Une seule soumission, scène d'abord : `egui` peut avoir produit des tampons à passer avant le sien.
-        // `None` : `finish` a paniqué sur son fil, l'erreur est déjà signalée ; l'image se réduit à la seconde moitié.
-        let mut commands: Vec<wgpu::CommandBuffer> = scene.commands.wait().into_iter().collect();
+        let mut commands = vec![scene.commands.wait()];
         commands.extend(extra_commands);
         RecordedFrame {
             commands,
