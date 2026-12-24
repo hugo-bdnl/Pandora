@@ -1,12 +1,12 @@
 {
   "maj": "2026-12-24",
   "ici": ["E2", "E2.1", "Lot 5 Système isolé"],
-  "maintenant": "E2.1, lot 5 : on peut créer un système loin du Soleil et s'y rendre. Dernières corrections du formulaire après relecture.",
+  "maintenant": "E2.1, lot 5 : un bouton pour retrouver tous les rapports, dernier ajout avant la recette.",
   "prochain": [
     "Tous les tests sur l'ensemble, puis clôture du lot 5",
     "Lot 6 d'E2.1 : recette, campagne de performance, captures et vidéo"
   ],
-  "attente": ["Quand ajouter les effets visuels d'un impact vus de l'espace"],
+  "attente": [],
   "journal": [
     { "date": "2026-12-24", "texte": "Premier système créé loin du Soleil, avec sa planète, dans le vrai programme" },
     { "date": "2026-12-24", "texte": "Interface de création terminée : tous les tests passent sur l'ensemble réuni" },
@@ -59,7 +59,7 @@
             { "nom": "Lot 2 Lumière", "etat": "fait", "taches": ["Éclairage par plusieurs étoiles", "Étoile créée lumineuse"] },
             { "nom": "Lot 3 Interface", "etat": "fait", "taches": [{ "nom": "Formulaire de création", "etat": "fait" }, { "nom": "Aperçu 3D de l'orbite", "etat": "fait" }, { "nom": "Avertissements", "etat": "fait" }, { "nom": "Menu Créer cohérent", "etat": "fait" }, { "nom": "Vitesse avec une étoile proche", "etat": "fait" }, { "nom": "Préréglages et comparaison de taille", "etat": "fait" }, { "nom": "Retrouver un astéroïde créé", "etat": "fait" }] },
             { "nom": "Lot 4 Surfaces", "etat": "fait", "taches": ["Surfaces générées : roche, glace, gaz"] },
-            { "nom": "Lot 5 Système isolé", "etat": "encours", "note": "Peut glisser vers E3.1.", "taches": [{ "nom": "Système créé dans le monde simulé", "etat": "fait" }, { "nom": "Formulaire et vol jusqu'au système", "etat": "encours" }] },
+            { "nom": "Lot 5 Système isolé", "etat": "encours", "note": "Peut glisser vers E3.1.", "taches": [{ "nom": "Système créé dans le monde simulé", "etat": "fait" }, { "nom": "Formulaire et vol jusqu'au système", "etat": "fait" }, { "nom": "Impact sans interruption", "etat": "fait" }, { "nom": "Bouton Rapports", "etat": "encours" }] },
             { "nom": "Lot 6 Recette", "taches": ["Campagne de performance", "Captures à valider", "Vidéo à jouer"] }
           ]
         },
@@ -71,9 +71,9 @@
         },
         {
           "id": "E2.3", "nom": "Vus de l'espace",
-          "faire": "Voir la destruction d'une planète et une supernova au lieu de les lire dans un rapport.",
+          "faire": "Voir un impact, la destruction d'une planète et une supernova au lieu de les lire dans un rapport.",
           "jalon": "Captures validées par toi, état physique inchangé par l'animation.",
-          "contenu": ["Planète détruite", "Supernova animée"]
+          "contenu": ["Éclair et débris d'un impact, avec ralenti", "Planète détruite", "Supernova animée"]
         },
         {
           "id": "E2.4", "nom": "Événements extrêmes",
@@ -96,7 +96,7 @@
       "id": "E4", "nom": "Surfaces",
       "but": "Se poser sur toute planète, réelle ou créée, et observer son environnement.",
       "livrables": [
-        { "id": "E4.1", "nom": "Sols nus", "faire": "Se poser sur la Lune, voir le cratère d'un impact.", "jalon": "Descente continue de l'orbite à 2 m du sol lunaire.", "contenu": ["Relief réel", "Relief procédural", "Éclair, éjectas, cratère"] },
+        { "id": "E4.1", "nom": "Sols nus", "faire": "Se poser sur la Lune, voir le cratère d'un impact.", "jalon": "Descente continue de l'orbite à 2 m du sol lunaire.", "contenu": ["Relief réel", "Relief procédural", "Cratère d'un impact"] },
         { "id": "E4.2", "nom": "Atmosphères", "faire": "Se poser sur Terre et sur Mars.", "jalon": "Même descente continue sur Terre et Mars.", "contenu": ["Atmosphère au sol", "Nuages", "Océans", "Climat", "Entrée atmosphérique"] },
         { "id": "E4.3", "nom": "Mondes créés", "faire": "Visiter sa propre planète et la façonner.", "jalon": "Même descente sur une planète créée, température conforme au modèle.", "contenu": ["Surfaces et climat", "Anneaux et champ magnétique", "Modeleur de planète"] }
       ]

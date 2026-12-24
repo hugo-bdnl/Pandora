@@ -24,7 +24,7 @@ _Version : 2026-12-23 (D147 à D159). Demande owner : le moteur gère toutes sor
 
 | Événement | Conséquences physiques attendues | Aujourd'hui | Physique | Animation | Source |
 |---|---|---|---|---|---|
-| Impact sur un corps | Fusion, énergie, cratère, régime, débris estimés | Livré : rapport chiffré, aucun effet visuel | E1.1 | Éclair, éjectas, cratère : étape 4 (E4.1 `[proposition PO]`) | EF-24 à EF-29, D86 |
+| Impact sur un corps | Fusion, énergie, cratère, régime, débris estimés | Livré : rapport chiffré, aucun effet visuel | E1.1 | Éclair et éjectas vus de l'espace : E2.3 (D173, EF-61) ; cratère : E4.1 | EF-24 à EF-29, D86 |
 | Collision qui détruit une planète | Régime « super-catastrophique », masse des débris estimée | Régime affiché, la dynamique fusionne | Régime : E1.1 ; fragments : E2.4 (A1) | E2.3 | EF-28, D152 |
 | Entrée atmosphérique d'un impacteur | Freinage, énergie déposée dans l'air | Mention « atmosphère non modélisée » | E4.2 | Non précisée | EF-27 |
 | Effets d'un impact sur la vie | Extinction mesurée | Non | E6 | Aucune | S6.1 |
