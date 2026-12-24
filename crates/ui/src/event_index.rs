@@ -248,6 +248,11 @@ impl EventIndex {
         Self::default().refreshed(log)
     }
 
+    /// Les événements du journal et ce que les panneaux en lisent.
+    pub fn iter(&self) -> impl Iterator<Item = (EventId, &EventFacts)> {
+        self.facts.iter().map(|(id, facts)| (*id, facts))
+    }
+
     pub fn get(&self, id: EventId) -> Option<&EventFacts> {
         self.facts.get(&id)
     }

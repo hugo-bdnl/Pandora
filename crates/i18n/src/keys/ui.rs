@@ -222,6 +222,17 @@ pub const EVENT_KIND_IMPACT: &str = "ui-event-kind-impact";
 pub const EVENT_KIND_TIDAL_WARNING: &str = "ui-event-kind-tidal-warning";
 
 // Événements : bouton, panneau, date, origine et statut (U3a, U3e)
+// Panneau « Rapports » (lot 5c). Arguments : `type`, `date`, `bodies`, `body`, `count`.
+pub const REPORTS_BUTTON: &str = "ui-reports-button";
+pub const REPORTS_BUTTON_HINT: &str = "ui-reports-button-hint";
+pub const REPORTS_TITLE: &str = "ui-reports-title";
+pub const REPORTS_FILTER: &str = "ui-reports-filter";
+pub const REPORTS_ALL_TYPES: &str = "ui-reports-all-types";
+pub const REPORTS_EMPTY: &str = "ui-reports-empty";
+pub const REPORTS_ROW: &str = "ui-reports-row";
+pub const REPORTS_UNAVAILABLE: &str = "ui-reports-unavailable";
+pub const REPORTS_ABSORBED: &str = "ui-reports-absorbed";
+
 pub const EVENTS_BUTTON: &str = "ui-events-button";
 pub const EVENTS_BUTTON_HINT: &str = "ui-events-button-hint";
 pub const EVENTS_TITLE: &str = "ui-events-title";
@@ -653,6 +664,15 @@ pub const ALL: &[&str] = &[
     EVENT_KIND_IMPACT,
     EVENT_KIND_TIDAL_WARNING,
     EVENTS_BUTTON,
+    REPORTS_BUTTON,
+    REPORTS_BUTTON_HINT,
+    REPORTS_TITLE,
+    REPORTS_FILTER,
+    REPORTS_ALL_TYPES,
+    REPORTS_EMPTY,
+    REPORTS_ROW,
+    REPORTS_UNAVAILABLE,
+    REPORTS_ABSORBED,
     EVENTS_BUTTON_HINT,
     EVENTS_TITLE,
     EVENTS_TAB_CREATE,

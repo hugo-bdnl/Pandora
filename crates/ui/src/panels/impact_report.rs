@@ -8,7 +8,9 @@
 
 pub mod model;
 
+use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, BTreeSet};
+use std::hash::{Hash, Hasher};
 
 use pandora_events::Report;
 use pandora_i18n::Catalog;
@@ -133,6 +135,20 @@ impl ReportsState {
 
     fn is_shown(&self, view: &UiView<'_>, index: &EventIndex, id: EventId) -> bool {
         self.held.contains_key(&id) && is_released(view, index, id)
+    }
+
+    /// Oublie tout : le monde a été remplacé, et ses numéros d'événement peuvent resservir.
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+
+    /// Condensé des rapports gardés (événement et titre) : change quand un rapport arrive ou part.
+    pub(crate) fn fingerprint(&self) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        for (id, report) in &self.held {
+            (id.0, report.title.0.as_ref()).hash(&mut hasher);
+        }
+        hasher.finish()
     }
 
     /// Rapport retenu pour `id`, visible ou non.

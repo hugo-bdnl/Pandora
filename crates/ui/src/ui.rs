@@ -19,6 +19,7 @@ use crate::events_view::{DateInput, EventLimits, EventStatusesView, SpawnPreset}
 use crate::panels::event_form::{self, FormState};
 use crate::panels::events::{self, EventsPanelState};
 use crate::panels::impact_report::{self, ReportsState};
+use crate::panels::reports::{self, ReportsPanelState};
 use crate::panels::search::{self, SearchCache};
 use crate::panels::view as panel_view;
 use crate::panels::{credits, file_menu, inspector, notices, time};
@@ -199,6 +200,7 @@ pub struct Ui {
     events_panel: EventsPanelState,
     form: FormState,
     reports: ReportsState,
+    reports_panel: ReportsPanelState,
     /// Index partagé du journal (M1) : reconstruit une fois par changement du journal.
     events: EventIndex,
     /// D83 : directeur de la démonstration en cours (`PlayDemo`), `None` hors démonstration.
@@ -261,6 +263,7 @@ impl Ui {
             events_panel: EventsPanelState::default(),
             form: FormState::default(),
             reports: ReportsState::default(),
+            reports_panel: ReportsPanelState::default(),
             events: EventIndex::default(),
             demo: None,
             marker_labels: crate::marker_labels::LabelState::default(),
@@ -300,6 +303,11 @@ impl Ui {
     /// Retire les surveillances d'impact : `app` l'appelle quand l'hôte remplace le monde (`GameLoaded`, `Imported`).
     pub fn clear_impact_watches(&mut self) {
         self.form.clear_watches();
+    }
+
+    /// Oublie les rapports gardés : `app` l'appelle quand l'hôte remplace le monde (`GameLoaded`, `Imported`).
+    pub fn clear_reports(&mut self) {
+        self.reports.clear();
     }
 
     /// Démarre le directeur de démonstration : ce que fait la commande `PlayDemo` (menu « Fichier »). `app` charge la
@@ -370,6 +378,14 @@ impl Ui {
                 view,
                 &self.catalog,
             ));
+            reports::show(
+                ctx,
+                &mut self.reports_panel,
+                view,
+                &self.events,
+                &self.reports,
+                &self.catalog,
+            );
         }
         // D76 : une action de l'utilisateur sur le temps retire la reprise automatique du formulaire.
         self.form.note_time_commands(&commands);
@@ -486,7 +502,7 @@ impl Ui {
             |ui| {
                 ui.horizontal(|ui| {
                     file_commands = file_menu::show(ui, view, &self.catalog);
-                    events::top_button(ui, &mut self.events_panel, &self.catalog);
+                    self.panel_buttons(ui);
                     for (lang, key) in [(Lang::En, ui::LANG_EN), (Lang::Fr, ui::LANG_FR)] {
                         let button = ui
                             .selectable_label(lang_before == lang, self.catalog.tr(key, &[]))
@@ -512,6 +528,19 @@ impl Ui {
         commands
     }
 
+    /// « Événements » puis « Rapports » : les deux panneaux ont la même place, l'un remplace l'autre.
+    fn panel_buttons(&mut self, ui: &mut egui::Ui) {
+        let (events_open, reports_open) =
+            (self.events_panel.is_open(), self.reports_panel.is_open());
+        events::top_button(ui, &mut self.events_panel, &self.catalog);
+        reports::top_button(ui, &mut self.reports_panel, &self.catalog);
+        if !events_open && self.events_panel.is_open() {
+            self.reports_panel.close();
+        } else if !reports_open && self.reports_panel.is_open() {
+            self.events_panel.close();
+        }
+    }
+
     fn notices_panel(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
         let rows = notices::rows_indexed(view, &self.events, &self.dismissed, &self.catalog);
         let now_s = ctx.input(|i| i.time);
@@ -530,7 +559,7 @@ impl Ui {
         }
         let placement = notices_placement(
             ctx.content_rect().width(),
-            self.events_panel.is_open(),
+            self.events_panel.is_open() || self.reports_panel.is_open(),
             view.selected.is_some(),
         );
         let out = framed(

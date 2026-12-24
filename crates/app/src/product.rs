@@ -435,6 +435,10 @@ impl ProductSource {
         self.started = self.started || restored;
         self.state.selected = None;
         self.ui.clear_impact_watches();
+        // Les numéros d'événement du monde chargé peuvent reprendre ceux de l'ancien : ni ses rapports ni ses lignes
+        // ne doivent leur être attribués.
+        self.ui.clear_reports();
+        self.notices = without_event_notices(std::mem::take(&mut self.notices));
     }
 
     /// Un pas du flux de fichier (une fois par image) : sonde la boîte ouverte, refuse localement, envoie l'ordre.
@@ -503,6 +507,14 @@ fn sample_fallback_notice(fallback: &SampleFallback) -> HostNoticeView {
         report: None,
         event: None,
     }
+}
+
+/// Les notices qui survivent au remplacement du monde : celles qui ne portent ni événement ni rapport.
+fn without_event_notices(notices: Vec<HostNoticeView>) -> Vec<HostNoticeView> {
+    notices
+        .into_iter()
+        .filter(|n| n.event.is_none() && n.report.is_none())
+        .collect()
 }
 
 /// Conversion pure d'une notice de l'hôte en message de bandeau ; la clé et les arguments sont relayés tels quels (l'UI
@@ -949,6 +961,28 @@ mod tests {
     use super::*;
     use pandora_events::Report;
     use pandora_model::EventId;
+
+    #[test]
+    fn the_reports_and_event_lines_of_a_replaced_world_are_dropped() {
+        let report = Report {
+            title: MessageKey::from_static("event-report-impact"),
+            items: Vec::new(),
+            warnings: Vec::new(),
+        };
+        let kept = notice_view(HostNotice::Notice {
+            key: MessageKey::from_static("ui-notice-game-loaded"),
+            args: Vec::new(),
+        });
+        let stale = [
+            notice_view(HostNotice::Report(EventId(1), report)),
+            notice_view(HostNotice::EventApplied(EventId(2))),
+        ];
+        let all: Vec<_> = stale.into_iter().chain([kept.clone()]).flatten().collect();
+        assert_eq!(
+            without_event_notices(all),
+            kept.into_iter().collect::<Vec<_>>()
+        );
+    }
 
     #[test]
     fn the_sample_fallback_becomes_a_warning_banner_with_the_missing_path() {

@@ -1341,3 +1341,65 @@ fn lot5b_tx13_is_said_before_an_addition_or_a_change_crosses_the_threshold() {
     product.settle();
     assert!(shown_warnings(&mut product).contains(&tx13));
 }
+
+/// Lot 5c : ce que devient un rapport après un chargement et un retour arrière (les rapports ne sont pas enregistrés).
+#[test]
+fn lot5c_reports_are_not_reissued_by_a_load_and_are_by_a_replay() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    product.create(CreatorKind::Planet, "Beta", |state| {
+        state.orbit.semi_major = "1,7".to_owned();
+    });
+    let reports = |product: &Product<'_>, from: usize| {
+        product.notices[from..]
+            .iter()
+            .filter(|n| matches!(n, HostNotice::Report(..)))
+            .count()
+    };
+    assert_eq!(reports(&product, 0), 1);
+    let dir = std::env::temp_dir().join(format!("pandora-5c-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("dossier");
+    let path = dir.join("partie.pandora-save.json");
+    let seen = |product: &mut Product<'_>, what: &str, wanted: fn(&HostNotice) -> bool| {
+        let from = product.notices.len();
+        until(what, || {
+            product.frame();
+            product.notices[from..].iter().any(wanted)
+        });
+    };
+    let save = HostCommand::SaveGame {
+        path: path.clone(),
+        view: None,
+    };
+    product.host.send(save).expect("ordre");
+    seen(&mut product, "enregistrée", |n| {
+        matches!(n, HostNotice::GameSaved(_))
+    });
+    let from = product.notices.len();
+    let load = HostCommand::LoadGame(path.clone());
+    product.host.send(load).expect("ordre");
+    seen(&mut product, "chargée", |n| {
+        matches!(n, HostNotice::GameLoaded(_))
+    });
+    for _ in 0..50 {
+        product.frame();
+    }
+    assert_eq!(reports(&product, from), 0, "chargement : rien de réémis");
+    assert_eq!(product.host.events().log.len(), 1, "l'événement reste");
+    std::fs::remove_dir_all(&dir).ok();
+
+    // Partie neuve : un retour avant l'événement puis le rejeu le réémet.
+    let mut product = Product::paused(&fx, false);
+    let t0 = product.host.earliest_tdb_s();
+    product.create(CreatorKind::Planet, "Gamma", |_| {});
+    let from = product.notices.len();
+    product.host.send(HostCommand::Rewind(t0)).expect("ordre");
+    product
+        .host
+        .send(HostCommand::Pause(false))
+        .expect("reprise");
+    until("rejeu", || {
+        product.frame();
+        reports(&product, from) > 0
+    });
+}

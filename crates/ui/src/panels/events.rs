@@ -22,11 +22,11 @@ use self::journal::{JournalIndex, Pair};
 /// Largeur du panneau, points.
 pub(crate) const PANEL_WIDTH: f32 = 560.0;
 /// Décalage sous la barre de recherche, points.
-const TOP_OFFSET: f32 = 52.0;
+pub(crate) const TOP_OFFSET: f32 = 52.0;
 /// Marge au bord de la fenêtre, points.
-const MARGIN: f32 = 8.0;
+pub(crate) const MARGIN: f32 = 8.0;
 /// Hauteur laissée libre sous le panneau (barre du temps et vue), points.
-const BOTTOM_RESERVE: f32 = 190.0;
+pub(crate) const BOTTOM_RESERVE: f32 = 190.0;
 /// Hauteur minimale de la zone défilante du journal, points.
 const MIN_LIST_HEIGHT: f32 = 120.0;
 
@@ -50,6 +50,11 @@ pub struct EventsPanelState {
 impl EventsPanelState {
     pub fn is_open(&self) -> bool {
         self.open
+    }
+
+    /// Un autre panneau prend la place de celui-ci.
+    pub(crate) fn close(&mut self) {
+        self.open = false;
     }
 
     pub fn tab(&self) -> Tab {

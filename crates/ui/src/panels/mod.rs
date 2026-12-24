@@ -9,6 +9,7 @@ pub mod impact_report;
 pub mod inspector;
 mod inspector_creator;
 pub mod notices;
+pub mod reports;
 pub mod search;
 pub mod time;
 pub mod view;
