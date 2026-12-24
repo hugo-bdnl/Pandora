@@ -635,7 +635,13 @@ impl App {
             .map_err(|e| e.to_string())?;
         let recoveries = running.renderer.surface_recoveries();
         if recoveries != recoveries_before {
-            phase_log::journal_incident("surface", &format!("surface recréée, {recoveries} fois"));
+            phase_log::journal_incident(
+                "surface",
+                &format!(
+                    "recréation n° {recoveries} : {}",
+                    running.renderer.surface_loss_cause()
+                ),
+            );
         }
         if running.renderer.frames_skipped() != skipped_before {
             running.pending_capture = capture;

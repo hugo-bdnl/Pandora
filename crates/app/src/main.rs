@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 use std::any::Any;
+use std::io::Write as _;
 use std::panic::PanicHookInfo;
 
 use pandora_win_dialog::DialogKind;
@@ -27,11 +28,11 @@ fn describe_panic(payload: &dyn Any, location: Option<(&str, u32)>) -> String {
 /// boîte de dialogue Win32 de `win_dialog`, puis le processus se termine normalement (code de panique de Rust).
 fn show_panic(info: &PanicHookInfo<'_>) {
     let location = info.location().map(|l| (l.file(), l.line()));
-    pandora_win_dialog::show(
-        DialogKind::Error,
-        PANIC_TITLE,
-        &describe_panic(info.payload(), location),
-    );
+    let text = describe_panic(info.payload(), location);
+    // Avant la boîte, qui attend l'utilisateur.
+    pandora_app::phase_log::journal_incident("panic", &text);
+    let _ = writeln!(std::io::stderr(), "panique : {text}");
+    pandora_win_dialog::show(DialogKind::Error, PANIC_TITLE, &text);
 }
 
 fn main() -> std::process::ExitCode {

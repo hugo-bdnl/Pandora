@@ -244,13 +244,13 @@ impl Renderer {
         })
     }
 
-    /// Surfaces recréées après une perte, depuis la création du renderer.
+    /// Tentatives de recréation de la surface après une perte, depuis la création du renderer.
     pub fn surface_recoveries(&self) -> u64 {
         self.surface_recoveries
     }
 
     /// L'accès à l'écran a été perdu : nouvelle surface sur la même fenêtre, le reste du rendu est gardé.
-    fn recreate_surface(&mut self) -> Result<(), RenderError> {
+    fn recreate_surface(&mut self) {
         self.surface_recoveries += 1;
         log::error!("surface perdue : recréée");
         // Perte qui dure : pas de boucle à vide.
@@ -260,8 +260,13 @@ impl Renderer {
         swapchain.replace_surface(gpu, || {
             gpu.instance
                 .create_surface(window)
-                .map_err(|e| RenderError::Surface(format!("recréation de la surface : {e}")))
-        })
+                .map_err(|e| e.to_string())
+        });
+    }
+
+    /// Cause de la dernière perte de la surface (diagnostic).
+    pub fn surface_loss_cause(&self) -> &str {
+        self.device.swapchain.loss_cause()
     }
 
     pub fn resize(&mut self, width_px: u32, height_px: u32) {
@@ -382,7 +387,7 @@ impl Renderer {
                 self.last_wait_ms = acquire_ms + scene.wait_ms();
                 self.keep_gpu_samples(scene);
                 if matches!(skipped, Acquired::Lost) {
-                    self.recreate_surface()?;
+                    self.recreate_surface();
                 }
                 return Ok(FrameTimings {
                     gpu_pass_ms: self.latest_pass_ms(),

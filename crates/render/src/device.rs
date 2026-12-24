@@ -4,6 +4,7 @@
 //! déduites de la configuration de build. `probe_adapter` est appelée AVANT toute fenêtre (EF-34b, CA-66).
 
 use std::fmt;
+use std::sync::{Arc, Mutex};
 
 use crate::validation;
 
@@ -216,6 +217,8 @@ pub struct GpuContext {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
     pub info: wgpu::AdapterInfo,
+    /// Raison de la perte du device : wgpu ne la donne que par rappel, jamais au gestionnaire d'erreurs.
+    device_lost: Arc<Mutex<Option<String>>>,
 }
 
 impl GpuContext {
@@ -234,6 +237,13 @@ impl GpuContext {
         }))
         .map_err(|e| RenderError::Device(format!("création du device : {e}")))?;
         device.on_uncaptured_error(validation::uncaptured_error_handler());
+        let device_lost = Arc::new(Mutex::new(None));
+        let lost = Arc::clone(&device_lost);
+        device.set_device_lost_callback(move |reason, message| {
+            if let Ok(mut lost) = lost.lock() {
+                lost.get_or_insert(format!("{reason:?} : {message}"));
+            }
+        });
         let info = adapter.get_info();
         Ok(Self {
             instance,
@@ -241,7 +251,13 @@ impl GpuContext {
             device,
             queue,
             info,
+            device_lost,
         })
+    }
+
+    /// Raison de la perte du device, s'il est perdu : rien ne peut alors continuer.
+    pub fn device_lost(&self) -> Option<String> {
+        self.device_lost.lock().ok().and_then(|lost| lost.clone())
     }
 
     /// Adaptateur sous la forme publique du contrat.
@@ -361,14 +377,18 @@ impl AcquireStall {
 
 /// Surface configurée et sa configuration courante.
 pub struct Swapchain {
-    /// `None` seulement pendant `replace_surface` ou après son échec.
+    /// `None` : perdue ou refusée par le pilote, à recréer (`replace_surface`). Une surface dont la configuration a échoué
+    /// n'est jamais gardée : wgpu panique à l'acquisition suivante.
     surface: Option<wgpu::Surface<'static>>,
+    requested: PresentModeRequest,
     config: wgpu::SurfaceConfiguration,
     obtained: PresentModeRequest,
     fallback_reason: Option<String>,
     reconfigure_pending: bool,
     stall: AcquireStall,
     loss: SurfaceLoss,
+    /// Dernière cause de perte (diagnostic).
+    loss_cause: String,
 }
 
 /// Résultat d'une acquisition.
@@ -410,16 +430,22 @@ impl Swapchain {
         config.format = SWAPCHAIN_FORMAT;
         config.present_mode = obtained.to_wgpu();
         config.desired_maximum_frame_latency = 2;
-        surface.configure(&gpu.device, &config);
-        Ok(Self {
+        let mut swapchain = Self {
             surface: Some(surface),
+            requested: present_mode,
             config,
             obtained,
             fallback_reason,
             reconfigure_pending: false,
             stall: AcquireStall::default(),
             loss: SurfaceLoss::default(),
-        })
+            loss_cause: String::new(),
+        };
+        swapchain.configure(gpu);
+        if swapchain.surface.is_none() {
+            return Err(RenderError::Surface(swapchain.loss_cause));
+        }
+        Ok(swapchain)
     }
 
     pub fn size(&self) -> [u32; 2] {
@@ -450,24 +476,72 @@ impl Swapchain {
         self.configure(gpu);
     }
 
-    fn configure(&self, gpu: &GpuContext) {
-        if let Some(surface) = &self.surface {
-            surface.configure(&gpu.device, &self.config);
+    /// Configure la surface ; un échec du pilote la retire et note sa cause (la prochaine acquisition la dira perdue).
+    fn configure(&mut self, gpu: &GpuContext) {
+        let Some(surface) = &self.surface else {
+            return;
+        };
+        let scope = gpu.device.push_error_scope(wgpu::ErrorFilter::Validation);
+        surface.configure(&gpu.device, &self.config);
+        let refused = pollster::block_on(scope.pop()).map(|e| e.to_string());
+        if let Some(cause) = refused.or_else(|| gpu.device_lost()) {
+            self.surface = None;
+            self.loss_cause = format!("configuration refusée : {cause}");
         }
     }
 
-    /// Remplace une surface perdue par celle de `create`, avec la même configuration. L'ancienne est détruite AVANT :
-    /// Vulkan refuse deux swapchains sur une même fenêtre.
+    /// Cause de la dernière perte de la surface.
+    pub fn loss_cause(&self) -> &str {
+        &self.loss_cause
+    }
+
+    /// Perte constatée à l'acquisition : à recréer, ou erreur si le device est perdu ou si la perte dure.
+    fn lost(&mut self, gpu: &GpuContext, now: std::time::Instant) -> Result<Acquired, RenderError> {
+        self.stall
+            .observe(AcquireEvent::Lost, now, ACQUIRE_STALL_LIMIT);
+        self.surface = None;
+        if let Some(reason) = gpu.device_lost() {
+            return Err(RenderError::Device(format!(
+                "carte graphique perdue : {reason}"
+            )));
+        }
+        if self.loss.lost(now, SURFACE_LOSS_LIMIT) {
+            return Err(RenderError::Surface(format!(
+                "accès à l'écran perdu depuis plus de {} s ({})",
+                SURFACE_LOSS_LIMIT.as_secs(),
+                self.loss_cause
+            )));
+        }
+        Ok(Acquired::Lost)
+    }
+
+    /// Remplace une surface perdue par celle de `create`, à la même taille. L'ancienne est détruite AVANT : Vulkan refuse
+    /// deux swapchains sur une même fenêtre. Un échec n'est pas une erreur : la surface reste absente, donc à recréer à
+    /// l'image suivante, dans la limite de `SURFACE_LOSS_LIMIT`.
     pub fn replace_surface(
         &mut self,
         gpu: &GpuContext,
-        create: impl FnOnce() -> Result<wgpu::Surface<'static>, RenderError>,
-    ) -> Result<(), RenderError> {
+        create: impl FnOnce() -> Result<wgpu::Surface<'static>, String>,
+    ) {
         self.surface = None;
-        self.surface = Some(create()?);
         self.reconfigure_pending = false;
+        let surface = match create() {
+            Ok(surface) => surface,
+            Err(cause) => {
+                self.loss_cause = format!("recréation refusée : {cause}");
+                return;
+            }
+        };
+        let caps = surface.get_capabilities(&gpu.adapter);
+        if !caps.formats.contains(&SWAPCHAIN_FORMAT) {
+            self.loss_cause = format!("format {SWAPCHAIN_FORMAT:?} absent de la nouvelle surface");
+            return;
+        }
+        (self.obtained, self.fallback_reason) =
+            choose_present_mode(self.requested, &caps.present_modes);
+        self.config.present_mode = self.obtained.to_wgpu();
+        self.surface = Some(surface);
         self.configure(gpu);
-        Ok(())
     }
 
     pub fn acquire(&mut self, gpu: &GpuContext) -> Result<Acquired, RenderError> {
@@ -476,7 +550,7 @@ impl Swapchain {
         }
         let now = std::time::Instant::now();
         let Some(surface) = &self.surface else {
-            return Err(RenderError::Surface("surface absente".to_owned()));
+            return self.lost(gpu, now);
         };
         match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) => {
@@ -522,21 +596,14 @@ impl Swapchain {
                 Ok(Acquired::Skip)
             }
             wgpu::CurrentSurfaceTexture::Lost => {
-                self.stall
-                    .observe(AcquireEvent::Lost, now, ACQUIRE_STALL_LIMIT);
-                if self.loss.lost(now, SURFACE_LOSS_LIMIT) {
-                    return Err(RenderError::Surface(format!(
-                        "surface perdue (Lost) depuis plus de {} s",
-                        SURFACE_LOSS_LIMIT.as_secs()
-                    )));
-                }
-                Ok(Acquired::Lost)
+                self.loss_cause = "Lost à l'acquisition".to_owned();
+                self.lost(gpu, now)
             }
-            // La cause (perte du device par exemple) n'arrive que par le gestionnaire d'erreurs de wgpu.
-            wgpu::CurrentSurfaceTexture::Validation => Err(RenderError::Surface(format!(
-                "erreur de validation à l'acquisition de la surface ; messages : {:?}",
-                validation::snapshot().first_messages
-            ))),
+            // Surface restée sans configuration, ou device perdu (distingué par `lost`).
+            wgpu::CurrentSurfaceTexture::Validation => {
+                self.loss_cause = "acquisition refusée (validation)".to_owned();
+                self.lost(gpu, now)
+            }
         }
     }
 }
