@@ -1,18 +1,18 @@
 {
   "maj": "2026-12-24",
   "ici": ["E2", "E2.1", "Lot 6 Recette"],
-  "maintenant": "E2.1, lot 6 : la recette. Le créateur est terminé, on mesure ses performances et on prépare captures et vidéo.",
+  "maintenant": "E2.1, lot 6 : la recette. Le créateur est terminé, ses performances tiennent tous les objectifs ; restent les captures et la vidéo.",
   "prochain": [
-    "Répétition, puis campagne de performance officielle",
+    "Couverture des tests",
     "Captures et vidéo à valider par toi, puis fusion d'E2.1"
   ],
   "attente": [],
   "journal": [
+    { "date": "2026-12-24", "texte": "Campagne de performance officielle réussie : tous les objectifs sont tenus" },
     { "date": "2026-12-24", "texte": "Bouton Rapports, impacts sans interruption : tous les tests passent, le lot 5 est clos" },
     { "date": "2026-12-24", "texte": "Premier système créé loin du Soleil, avec sa planète, dans le vrai programme" },
     { "date": "2026-12-24", "texte": "Interface de création terminée : tous les tests passent sur l'ensemble réuni" },
-    { "date": "2026-12-24", "texte": "Un astéroïde créé se retrouve par la recherche, et un météore se suit jusqu'à son impact" },
-    { "date": "2026-12-24", "texte": "Préréglages et comparaison de taille dans les formulaires de création" }
+    { "date": "2026-12-24", "texte": "Un astéroïde créé se retrouve par la recherche, et un météore se suit jusqu'à son impact" }
     ],
   "etapes": [
     {
@@ -60,7 +60,7 @@
             { "nom": "Lot 3 Interface", "etat": "fait", "taches": [{ "nom": "Formulaire de création", "etat": "fait" }, { "nom": "Aperçu 3D de l'orbite", "etat": "fait" }, { "nom": "Avertissements", "etat": "fait" }, { "nom": "Menu Créer cohérent", "etat": "fait" }, { "nom": "Vitesse avec une étoile proche", "etat": "fait" }, { "nom": "Préréglages et comparaison de taille", "etat": "fait" }, { "nom": "Retrouver un astéroïde créé", "etat": "fait" }] },
             { "nom": "Lot 4 Surfaces", "etat": "fait", "taches": ["Surfaces générées : roche, glace, gaz"] },
             { "nom": "Lot 5 Système isolé", "etat": "fait", "taches": [{ "nom": "Système créé dans le monde simulé", "etat": "fait" }, { "nom": "Formulaire et vol jusqu'au système", "etat": "fait" }, { "nom": "Impact sans interruption", "etat": "fait" }, { "nom": "Bouton Rapports", "etat": "fait" }] },
-            { "nom": "Lot 6 Recette", "etat": "encours", "taches": [{ "nom": "Campagne de performance", "etat": "encours" }, "Captures à valider", "Vidéo à jouer"] }
+            { "nom": "Lot 6 Recette", "etat": "encours", "taches": [{ "nom": "Campagne de performance", "etat": "fait" }, { "nom": "Couverture des tests", "etat": "encours" }, "Captures à valider", "Vidéo à jouer"] }
           ]
         },
         {

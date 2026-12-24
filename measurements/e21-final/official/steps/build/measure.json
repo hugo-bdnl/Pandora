@@ -1,0 +1,30 @@
+{
+  "checks": [
+    {
+      "ca": "Q3-build",
+      "name": "cargo e21_final_bench (CA-193)",
+      "status": "PASS",
+      "measured": "code 0, 1 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "Q3-build",
+      "name": "cargo e21_final_lights_cost (192-SOURCES)",
+      "status": "PASS",
+      "measured": "code 0, 29 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "build",
+  "perf": {
+    "commit": "410166e62168c735e6ad749195627331b7f41a58",
+    "official": true
+  }
+}

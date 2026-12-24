@@ -1,0 +1,38 @@
+{
+  "checks": [
+    {
+      "ca": "192-SOURCES",
+      "name": "banc e21_final_lights_cost",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-SOURCES",
+      "name": "surcoût GPU des sources secondaires (2 étoiles de plus que le Soleil, 1080p)",
+      "status": "INFO",
+      "measured": "0.038 ms (4.591 -> 4.630)",
+      "threshold": "<= 0.3 ms (consigné, non bloquant)",
+      "tol": "ADR-0031",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "sources",
+  "perf": {
+    "lights": [
+      {
+        "base_ms": "4.5910",
+        "with_ms": "4.6295",
+        "delta_ms": "0.0385",
+        "passes": "3"
+      }
+    ],
+    "commit": "410166e62168c735e6ad749195627331b7f41a58",
+    "official": true
+  }
+}

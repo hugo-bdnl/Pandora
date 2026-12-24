@@ -1,0 +1,758 @@
+{
+  "checks": [
+    {
+      "ca": "192-REF",
+      "name": "[passe 1] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 1] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 1] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 2] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 2] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 2] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 3] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 3] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[passe 3] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-FLUIDITE",
+      "name": "[reference] nombre de passes relevées",
+      "status": "PASS",
+      "measured": "3",
+      "threshold": ">= 3",
+      "tol": "CA-169",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-FLUIDITE",
+      "name": "[reference, passe 1] fluidité de la date affichée",
+      "status": "PASS",
+      "measured": "160.4 changements/s, arrêt le plus long 0.02 s, 0 recul(s) (le plus grand 0.00 j), sim_stale 0.0 %",
+      "threshold": "0 recul et sim_stale <= 1 % (convention du harnais, pas D151)",
+      "tol": "hors D151",
+      "detail": "",
+      "data": {
+        "scene": "reference",
+        "passe": "passe 1",
+        "changesPerS": 160.41775774350296,
+        "longestStopS": 0.022607900000004122,
+        "backwardSteps": 0,
+        "largestBackwardDays": 0.0,
+        "staleShare": 0.0
+      }
+    },
+    {
+      "ca": "192-FLUIDITE",
+      "name": "[reference, passe 2] fluidité de la date affichée",
+      "status": "PASS",
+      "measured": "159.2 changements/s, arrêt le plus long 0.02 s, 0 recul(s) (le plus grand 0.00 j), sim_stale 0.0 %",
+      "threshold": "0 recul et sim_stale <= 1 % (convention du harnais, pas D151)",
+      "tol": "hors D151",
+      "detail": "",
+      "data": {
+        "scene": "reference",
+        "passe": "passe 2",
+        "changesPerS": 159.21154981403456,
+        "longestStopS": 0.02115039999999624,
+        "backwardSteps": 0,
+        "largestBackwardDays": 0.0,
+        "staleShare": 0.0
+      }
+    },
+    {
+      "ca": "192-FLUIDITE",
+      "name": "[reference, passe 3] fluidité de la date affichée",
+      "status": "PASS",
+      "measured": "160.6 changements/s, arrêt le plus long 0.03 s, 0 recul(s) (le plus grand 0.00 j), sim_stale 0.0 %",
+      "threshold": "0 recul et sim_stale <= 1 % (convention du harnais, pas D151)",
+      "tol": "hors D151",
+      "detail": "",
+      "data": {
+        "scene": "reference",
+        "passe": "passe 3",
+        "changesPerS": 160.6036171784027,
+        "longestStopS": 0.025517200000003015,
+        "backwardSteps": 0,
+        "largestBackwardDays": 0.0,
+        "staleShare": 0.0
+      }
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 1] trajet de caméra du protocole (validité de la passe)",
+      "status": "PASS",
+      "measured": "min 4e+05 m, max 1.49e+16 m, fin 2.48e+08 m ; étapes : loin, 400 km",
+      "threshold": ">= 1e+16 m, puis <= 5e+05 m, puis fin entre 1.0e+08 et 6.03e+08 m (Saturne)",
+      "tol": "validité",
+      "detail": "",
+      "data": {
+        "invalidates": true
+      }
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 2] trajet de caméra du protocole (validité de la passe)",
+      "status": "PASS",
+      "measured": "min 4e+05 m, max 1.49e+16 m, fin 2.48e+08 m ; étapes : loin, 400 km",
+      "threshold": ">= 1e+16 m, puis <= 5e+05 m, puis fin entre 1.0e+08 et 6.03e+08 m (Saturne)",
+      "tol": "validité",
+      "detail": "",
+      "data": {
+        "invalidates": true
+      }
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 3] trajet de caméra du protocole (validité de la passe)",
+      "status": "PASS",
+      "measured": "min 4e+05 m, max 1.49e+16 m, fin 2.48e+08 m ; étapes : loin, 400 km",
+      "threshold": ">= 1e+16 m, puis <= 5e+05 m, puis fin entre 1.0e+08 et 6.03e+08 m (Saturne)",
+      "tol": "validité",
+      "detail": "",
+      "data": {
+        "invalidates": true
+      }
+    },
+    {
+      "ca": "192-REF",
+      "name": "nombre de passes analysées",
+      "status": "PASS",
+      "measured": "3",
+      "threshold": ">= 3",
+      "tol": "CA-169",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "fenêtre mesurée par passe (après chauffe)",
+      "status": "PASS",
+      "measured": "70.0 s, 69.8 s, 69.7 s",
+      "threshold": ">= 60 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 1] scène chargée puis publiée (36 massifs, 10000 masses-tests)",
+      "status": "PASS",
+      "measured": "scene=reference, massive=36, testMasses=10000, publishedMassive=36, publishedTestMasses=10000, created=10",
+      "threshold": "scene=reference, massive=36, testMasses=10000, publishedMassive=36, publishedTestMasses=10000, created=10",
+      "tol": "§ 5",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 2] scène chargée puis publiée (36 massifs, 10000 masses-tests)",
+      "status": "PASS",
+      "measured": "scene=reference, massive=36, testMasses=10000, publishedMassive=36, publishedTestMasses=10000, created=10",
+      "threshold": "scene=reference, massive=36, testMasses=10000, publishedMassive=36, publishedTestMasses=10000, created=10",
+      "tol": "§ 5",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 3] scène chargée puis publiée (36 massifs, 10000 masses-tests)",
+      "status": "PASS",
+      "measured": "scene=reference, massive=36, testMasses=10000, publishedMassive=36, publishedTestMasses=10000, created=10",
+      "threshold": "scene=reference, massive=36, testMasses=10000, publishedMassive=36, publishedTestMasses=10000, created=10",
+      "tol": "§ 5",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 1] aucun événement parasite pendant la passe",
+      "status": "PASS",
+      "measured": "10 événements au journal",
+      "threshold": "10 (les poses)",
+      "tol": "§ 5",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 2] aucun événement parasite pendant la passe",
+      "status": "PASS",
+      "measured": "10 événements au journal",
+      "threshold": "10 (les poses)",
+      "tol": "§ 5",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 3] aucun événement parasite pendant la passe",
+      "status": "PASS",
+      "measured": "10 événements au journal",
+      "threshold": "10 (les poses)",
+      "tol": "§ 5",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 1] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "410166e62168c735e6ad749195627331b7f41a58",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 1] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 1] build",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 1] résolution",
+      "status": "PASS",
+      "measured": "1920x1080",
+      "threshold": "1920x1080",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 1] jeu de masses-tests",
+      "status": "PASS",
+      "measured": "Full",
+      "threshold": "Full",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 2] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "410166e62168c735e6ad749195627331b7f41a58",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 2] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 2] build",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 2] résolution",
+      "status": "PASS",
+      "measured": "1920x1080",
+      "threshold": "1920x1080",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 2] jeu de masses-tests",
+      "status": "PASS",
+      "measured": "Full",
+      "threshold": "Full",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 3] gitCommit sans « -dirty »",
+      "status": "PASS",
+      "measured": "410166e62168c735e6ad749195627331b7f41a58",
+      "threshold": "arbre propre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 3] build avec/sans fonctionnalité profiling",
+      "status": "PASS",
+      "measured": "profiling=False",
+      "threshold": "profiling=False",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 3] build",
+      "status": "PASS",
+      "measured": "release",
+      "threshold": "release",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 3] résolution",
+      "status": "PASS",
+      "measured": "1920x1080",
+      "threshold": "1920x1080",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 3] jeu de masses-tests",
+      "status": "PASS",
+      "measured": "Full",
+      "threshold": "Full",
+      "tol": "ENF-01",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "mode de présentation (défaut du produit)",
+      "status": "PASS",
+      "measured": "fifo",
+      "threshold": "fifo",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "fenêtre mesurée dans la plage de simulation (années, par passe)",
+      "status": "PASS",
+      "measured": "1989.5 à 2059.4, 1989.5 à 2059.3, 1989.5 à 2059.2",
+      "threshold": "[1976,0 ; 2076,99[",
+      "tol": "D42",
+      "detail": "scène : saut de date avant le cran 1 an/s (tools/q3/gestures.py) ; hors plage, l'horloge borne et le débit chute",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "cran 1 an/s actif sur chaque passe (validité de la passe)",
+      "status": "PASS",
+      "measured": "passe 1 : cran pris à 1.5 s, horloge 3.16e+07 s/s; passe 2 : cran pris à 1.5 s, horloge 3.16e+07 s/s; passe 3 : cran pris à 1.5 s, horloge 3.16e+07 s/s",
+      "threshold": "horloge > 10 s/s après le geste",
+      "tol": "validité",
+      "detail": "",
+      "data": {
+        "invalidates": true
+      }
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 1] images par seconde, médiane",
+      "status": "PASS",
+      "measured": "178.8",
+      "threshold": ">= 60",
+      "tol": "D151",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 1] temps d'image, 99e centile",
+      "status": "PASS",
+      "measured": "14.19 ms",
+      "threshold": "<= 25 ms",
+      "tol": "D151",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 1] débit, sur les mêmes images",
+      "status": "PASS",
+      "measured": "1.000 an/s",
+      "threshold": ">= 0.999 an/s",
+      "tol": "D151",
+      "detail": "pente du temps simulé affiché contre le temps mural",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 2] images par seconde, médiane",
+      "status": "PASS",
+      "measured": "179.2",
+      "threshold": ">= 60",
+      "tol": "D151",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 2] temps d'image, 99e centile",
+      "status": "PASS",
+      "measured": "14.32 ms",
+      "threshold": "<= 25 ms",
+      "tol": "D151",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 2] débit, sur les mêmes images",
+      "status": "PASS",
+      "measured": "1.000 an/s",
+      "threshold": ">= 0.999 an/s",
+      "tol": "D151",
+      "detail": "pente du temps simulé affiché contre le temps mural",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 3] images par seconde, médiane",
+      "status": "PASS",
+      "measured": "178.5",
+      "threshold": ">= 60",
+      "tol": "D151",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 3] temps d'image, 99e centile",
+      "status": "PASS",
+      "measured": "14.10 ms",
+      "threshold": "<= 25 ms",
+      "tol": "D151",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[passe 3] débit, sur les mêmes images",
+      "status": "PASS",
+      "measured": "1.000 an/s",
+      "threshold": ">= 0.999 an/s",
+      "tol": "D151",
+      "detail": "pente du temps simulé affiché contre le temps mural",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "bornages d'horloge (consigné)",
+      "status": "INFO",
+      "measured": "0 / 11224, 0 / 11121, 0 / 11199",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "un bornage : instant voulu hors de la plage des éphémérides ; ce n'est PAS l'indicateur d'un monde en retard (voir images sim_stale)",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "images sim_stale (consigné)",
+      "status": "INFO",
+      "measured": "0 / 11224 (0.00 %), 0 / 11121 (0.00 %), 0 / 11199 (0.00 %)",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "sim_stale = 1 : l'image affiche un instant différent de l'instant voulu ; seuil à décider par l'owner",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "images de plus de 25 ms (consigné)",
+      "status": "INFO",
+      "measured": "0, 0, 1",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "temps GPU médian (consigné)",
+      "status": "INFO",
+      "measured": "4.026 ms, 4.021 ms, 3.989 ms",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "CPU actif du fil de rendu, médiane (consigné)",
+      "status": "INFO",
+      "measured": "1.503 ms, 1.529 ms, 1.515 ms",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[pass-1] ombres actives (run.json)",
+      "status": "PASS",
+      "measured": "shadows.enabled = true, participants = 33",
+      "threshold": "shadows.enabled = true et participants > 0",
+      "tol": "CA-150",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[pass-2] ombres actives (run.json)",
+      "status": "PASS",
+      "measured": "shadows.enabled = true, participants = 33",
+      "threshold": "shadows.enabled = true et participants > 0",
+      "tol": "CA-150",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-REF",
+      "name": "[pass-3] ombres actives (run.json)",
+      "status": "PASS",
+      "measured": "shadows.enabled = true, participants = 33",
+      "threshold": "shadows.enabled = true et participants > 0",
+      "tol": "CA-150",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-RENDU",
+      "name": "[référence] CPU actif du fil de rendu, médiane des passes",
+      "status": "PASS",
+      "measured": "1.515 ms",
+      "threshold": "<= 2 ms",
+      "tol": "ENF-27",
+      "detail": "1.503, 1.529, 1.515 ms par passe",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "e21-reference",
+  "perf": {
+    "passes": [
+      {
+        "label": "passe 1",
+        "frames": 11224,
+        "windowS": 69.9610826,
+        "fpsMedian": 178.77254768739502,
+        "frameMsP99": 14.189599999994584,
+        "frameMsMax": 22.607900000004122,
+        "cpuActiveMsMedian": 1.5025000000000002,
+        "cpuActiveMsP99": 8.1014,
+        "cpuWaitMsMedian": 3.9677500000000006,
+        "cpuFrameMsMedian": 5.4953,
+        "cpuSubmitMsMedian": 0.8480000000000001,
+        "gpuTotalMsMedian": 4.0263,
+        "gpuPassMsMedian": {
+          "atmosphere_lut": 0.00852,
+          "atmosphere": 0.00888,
+          "overlay": 0.04892,
+          "planets": 0.10312,
+          "stars": 0.9784999999999999,
+          "tonemap": 2.60494,
+          "ui": 0.07392
+        },
+        "clampCount": 0,
+        "altitudeMinM": 399999.9999903391,
+        "altitudeMaxM": 1.4850922307531106e+16,
+        "yearsPerS": 0.9998778643023458,
+        "longFrames": 0,
+        "cranWallS": 1.4654828,
+        "e21Scene": {
+          "created": 10,
+          "journalEvents": 10,
+          "massive": 36,
+          "publishedMassive": 36,
+          "publishedTestMasses": 10000,
+          "scene": "reference",
+          "testMasses": 10000
+        }
+      },
+      {
+        "label": "passe 2",
+        "frames": 11121,
+        "windowS": 69.84417909999999,
+        "fpsMedian": 179.2435920416701,
+        "frameMsP99": 14.315400000000977,
+        "frameMsMax": 21.15039999999624,
+        "cpuActiveMsMedian": 1.5291000000000006,
+        "cpuActiveMsP99": 5.0283,
+        "cpuWaitMsMedian": 3.9495,
+        "cpuFrameMsMedian": 5.4803999999999995,
+        "cpuSubmitMsMedian": 0.863,
+        "gpuTotalMsMedian": 4.02148,
+        "gpuPassMsMedian": {
+          "atmosphere_lut": 0.00852,
+          "atmosphere": 0.00888,
+          "overlay": 0.04884,
+          "planets": 0.1004,
+          "stars": 0.96764,
+          "tonemap": 2.60228,
+          "ui": 0.07308
+        },
+        "clampCount": 0,
+        "altitudeMinM": 399999.99999455974,
+        "altitudeMaxM": 1.485196199977729e+16,
+        "yearsPerS": 0.9998688288433616,
+        "longFrames": 0,
+        "cranWallS": 1.4668385,
+        "e21Scene": {
+          "created": 10,
+          "journalEvents": 10,
+          "massive": 36,
+          "publishedMassive": 36,
+          "publishedTestMasses": 10000,
+          "scene": "reference",
+          "testMasses": 10000
+        }
+      },
+      {
+        "label": "passe 3",
+        "frames": 11199,
+        "windowS": 69.724457,
+        "fpsMedian": 178.45033727115714,
+        "frameMsP99": 14.097599999999488,
+        "frameMsMax": 25.517200000003015,
+        "cpuActiveMsMedian": 1.5146000000000006,
+        "cpuActiveMsP99": 9.0833,
+        "cpuWaitMsMedian": 3.9703999999999997,
+        "cpuFrameMsMedian": 5.506600000000001,
+        "cpuSubmitMsMedian": 0.8585,
+        "gpuTotalMsMedian": 3.98896,
+        "gpuPassMsMedian": {
+          "atmosphere_lut": 0.00848,
+          "atmosphere": 0.00888,
+          "overlay": 0.04888,
+          "planets": 0.10068,
+          "stars": 0.96036,
+          "tonemap": 2.56612,
+          "ui": 0.07012
+        },
+        "clampCount": 0,
+        "altitudeMinM": 399999.999999079,
+        "altitudeMaxM": 1.4851461124728196e+16,
+        "yearsPerS": 0.9998792715065207,
+        "longFrames": 1,
+        "cranWallS": 1.4562047,
+        "e21Scene": {
+          "created": 10,
+          "journalEvents": 10,
+          "massive": 36,
+          "publishedMassive": 36,
+          "publishedTestMasses": 10000,
+          "scene": "reference",
+          "testMasses": 10000
+        }
+      }
+    ],
+    "commit": "410166e62168c735e6ad749195627331b7f41a58",
+    "official": true
+  }
+}

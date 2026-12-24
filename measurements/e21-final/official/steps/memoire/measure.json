@@ -1,0 +1,314 @@
+{
+  "checks": [
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[référence] [passe 1] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[référence] [passe 1] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[référence] [passe 1] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[référence] [passe 1] durée de la mesure",
+      "status": "PASS",
+      "measured": "31 échantillons, 85 s",
+      "threshold": ">= 60 échantillons ou >= 60 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[référence] [passe 1] pic RAM (Private Bytes)",
+      "status": "PASS",
+      "measured": "2340 Mo",
+      "threshold": "<= 4 Go",
+      "tol": "ENF-04",
+      "detail": "31 échantillons",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[référence] [passe 1] pic VRAM (Dedicated Usage)",
+      "status": "PASS",
+      "measured": "1764 Mo",
+      "threshold": "<= 4 Go",
+      "tol": "ENF-04",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[référence] [passe 2] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[référence] [passe 2] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[référence] [passe 2] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[référence] [passe 2] durée de la mesure",
+      "status": "PASS",
+      "measured": "31 échantillons, 85 s",
+      "threshold": ">= 60 échantillons ou >= 60 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[référence] [passe 2] pic RAM (Private Bytes)",
+      "status": "PASS",
+      "measured": "2335 Mo",
+      "threshold": "<= 4 Go",
+      "tol": "ENF-04",
+      "detail": "31 échantillons",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[référence] [passe 2] pic VRAM (Dedicated Usage)",
+      "status": "PASS",
+      "measured": "1764 Mo",
+      "threshold": "<= 4 Go",
+      "tol": "ENF-04",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[référence] cran 1 an/s actif sur chaque passe (validité de la passe)",
+      "status": "PASS",
+      "measured": "passe 1 : cran pris à 1.6 s, horloge 3.15e+07 s/s; passe 2 : cran pris à 1.5 s, horloge 3.15e+07 s/s",
+      "threshold": "horloge > 10 s/s après le geste",
+      "tol": "validité",
+      "detail": "",
+      "data": {
+        "invalidates": true
+      }
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[référence] [passe 1] scène chargée puis publiée (36 massifs, 10000 masses-tests)",
+      "status": "PASS",
+      "measured": "scene=reference, massive=36, testMasses=10000, publishedMassive=36, publishedTestMasses=10000, created=10",
+      "threshold": "scene=reference, massive=36, testMasses=10000, publishedMassive=36, publishedTestMasses=10000, created=10",
+      "tol": "§ 5",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[référence] [passe 2] scène chargée puis publiée (36 massifs, 10000 masses-tests)",
+      "status": "PASS",
+      "measured": "scene=reference, massive=36, testMasses=10000, publishedMassive=36, publishedTestMasses=10000, created=10",
+      "threshold": "scene=reference, massive=36, testMasses=10000, publishedMassive=36, publishedTestMasses=10000, created=10",
+      "tol": "§ 5",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[variante serrée] [passe 1] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[variante serrée] [passe 1] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[variante serrée] [passe 1] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[variante serrée] [passe 1] durée de la mesure",
+      "status": "PASS",
+      "measured": "30 échantillons, 85 s",
+      "threshold": ">= 60 échantillons ou >= 60 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[variante serrée] [passe 1] pic RAM (Private Bytes)",
+      "status": "PASS",
+      "measured": "2304 Mo",
+      "threshold": "<= 4 Go",
+      "tol": "ENF-04",
+      "detail": "30 échantillons",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[variante serrée] [passe 1] pic VRAM (Dedicated Usage)",
+      "status": "PASS",
+      "measured": "1764 Mo",
+      "threshold": "<= 4 Go",
+      "tol": "ENF-04",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[variante serrée] [passe 2] marqueurs stdout",
+      "status": "PASS",
+      "measured": "FIRST_FRAME x1, DONE x1",
+      "threshold": "une fois chacun, dans l'ordre",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[variante serrée] [passe 2] pas d'arrêt ni de plantage (code 0)",
+      "status": "PASS",
+      "measured": "code 0",
+      "threshold": "0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-03",
+      "name": "[variante serrée] [passe 2] stderr vide (aucune panique)",
+      "status": "PASS",
+      "measured": "vide",
+      "threshold": "vide",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[variante serrée] [passe 2] durée de la mesure",
+      "status": "PASS",
+      "measured": "30 échantillons, 85 s",
+      "threshold": ">= 60 échantillons ou >= 60 s",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[variante serrée] [passe 2] pic RAM (Private Bytes)",
+      "status": "PASS",
+      "measured": "2299 Mo",
+      "threshold": "<= 4 Go",
+      "tol": "ENF-04",
+      "detail": "30 échantillons",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[variante serrée] [passe 2] pic VRAM (Dedicated Usage)",
+      "status": "PASS",
+      "measured": "1764 Mo",
+      "threshold": "<= 4 Go",
+      "tol": "ENF-04",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[variante serrée] cran 1 an/s actif sur chaque passe (validité de la passe)",
+      "status": "PASS",
+      "measured": "passe 1 : cran pris à 1.5 s, horloge 1.06e+07 s/s (monde en retard sur 1 an/s : débit 0.335 an/s); passe 2 : cran pris à 1.6 s, horloge 1.05e+07 s/s (monde en retard sur 1 an/s : débit 0.334 an/s)",
+      "threshold": "horloge > 10 s/s après le geste",
+      "tol": "validité",
+      "detail": "",
+      "data": {
+        "invalidates": true
+      }
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[variante serrée] [passe 1] scène chargée puis publiée (37 massifs, 10000 masses-tests)",
+      "status": "PASS",
+      "measured": "scene=tight, massive=37, testMasses=10000, publishedMassive=37, publishedTestMasses=10000, created=11",
+      "threshold": "scene=tight, massive=37, testMasses=10000, publishedMassive=37, publishedTestMasses=10000, created=11",
+      "tol": "§ 5",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-MEMOIRE",
+      "name": "[variante serrée] [passe 2] scène chargée puis publiée (37 massifs, 10000 masses-tests)",
+      "status": "PASS",
+      "measured": "scene=tight, massive=37, testMasses=10000, publishedMassive=37, publishedTestMasses=10000, created=11",
+      "threshold": "scene=tight, massive=37, testMasses=10000, publishedMassive=37, publishedTestMasses=10000, created=11",
+      "tol": "§ 5",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "memoire",
+  "perf": {
+    "commit": "410166e62168c735e6ad749195627331b7f41a58",
+    "official": true
+  }
+}

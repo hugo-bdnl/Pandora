@@ -1,0 +1,85 @@
+{
+  "checks": [
+    {
+      "ca": "192-DEMARRAGE",
+      "name": "démarrage jusqu'à PANDORA_FIRST_FRAME (médiane de 5)",
+      "status": "PASS",
+      "measured": "3.68 s",
+      "threshold": "<= 5 s",
+      "tol": "ENF-03",
+      "detail": "",
+      "data": {
+        "durationsS": [
+          3.7884594000061043,
+          3.6430129999644123,
+          3.6783110999967903,
+          3.6639085999922827,
+          3.723361099953763
+        ]
+      }
+    },
+    {
+      "ca": "192-DEMARRAGE",
+      "name": "jeu de masses-tests",
+      "status": "PASS",
+      "measured": "Full",
+      "threshold": "Full",
+      "tol": "ENF-03",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "192-DEMARRAGE",
+      "name": "essais (consignés, un seul à froid au mieux)",
+      "status": "INFO",
+      "measured": "3.79, 3.64, 3.68, 3.66, 3.72 s",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "mesure à chaud (cache disque) ; démarrage à froid : voir PROTOCOLE.md (facultatif)",
+      "data": {}
+    },
+    {
+      "ca": "192-DEMARRAGE",
+      "name": "découpage du démarrage par phase, s (écart à la campagne 4c n° 3)",
+      "status": "INFO",
+      "measured": "adapter 0.094 (+0.006), event_loop 0.002 (-0.001), window 0.030 (+0.001), renderer 1.170 (-0.037), source 2.311 (-1.107), sky 0.106 (-0.138), total 3.725 (-1.258)",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "renderer : pipelines et shaders ; source : données et monde ; sky : catalogue d'étoiles",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "demarrage",
+  "perf": {
+    "startupS": [
+      3.7884594000061043,
+      3.6430129999644123,
+      3.6783110999967903,
+      3.6639085999922827,
+      3.723361099953763
+    ],
+    "phases": {
+      "now": {
+        "adapter": 0.094,
+        "event_loop": 0.0020000000000000018,
+        "window": 0.03,
+        "renderer": 1.17,
+        "source": 2.311,
+        "sky": 0.10599999999999987,
+        "total": 3.725
+      },
+      "c4cN3": {
+        "adapter": 0.088,
+        "event_loop": 0.0030000000000000027,
+        "window": 0.028999999999999998,
+        "renderer": 1.2069999999999999,
+        "source": 3.418,
+        "sky": 0.24399999999999977,
+        "total": 4.983
+      }
+    },
+    "commit": "410166e62168c735e6ad749195627331b7f41a58",
+    "official": true
+  }
+}

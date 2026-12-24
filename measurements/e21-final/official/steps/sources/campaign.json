@@ -1,0 +1,14 @@
+{
+  "perf": {
+    "lights": [
+      {
+        "base_ms": "4.5910",
+        "with_ms": "4.6295",
+        "delta_ms": "0.0385",
+        "passes": "3"
+      }
+    ],
+    "commit": "410166e62168c735e6ad749195627331b7f41a58",
+    "official": true
+  }
+}

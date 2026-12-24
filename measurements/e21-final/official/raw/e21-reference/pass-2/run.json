@@ -1,0 +1,61 @@
+{
+  "adapter": {
+    "backend": "Vulkan",
+    "device": 29663,
+    "deviceType": "DiscreteGpu",
+    "name": "AMD Radeon RX 6700 ",
+    "vendor": 4098
+  },
+  "build": "release",
+  "displayRefreshHz": 165.0,
+  "driver": {
+    "info": "26.12.1 (AMD proprietary shader compiler)",
+    "name": "AMD proprietary driver"
+  },
+  "durationS": 0.0,
+  "e21Scene": {
+    "created": 10,
+    "journalEvents": 10,
+    "massive": 36,
+    "publishedMassive": 36,
+    "publishedTestMasses": 10000,
+    "scene": "reference",
+    "testMasses": 10000
+  },
+  "frames": 12963,
+  "framesWithGpuTimes": 12963,
+  "gitCommit": "410166e62168c735e6ad749195627331b7f41a58",
+  "lastPhase": "finish.write_outputs",
+  "passes": [
+    "atmosphere_lut",
+    "planets",
+    "atmosphere",
+    "stars",
+    "overlay",
+    "tonemap",
+    "ui"
+  ],
+  "presentModeObtained": "fifo",
+  "presentModeRequested": "fifo",
+  "profiling": false,
+  "resolution": [
+    1920,
+    1080
+  ],
+  "scenario": null,
+  "schema": "pandora-run/2",
+  "shadows": {
+    "enabled": true,
+    "participants": 33
+  },
+  "skippedFrames": 0,
+  "testMassSet": "Full",
+  "validation": {
+    "errors": 0,
+    "firstMessages": [],
+    "layerActive": false,
+    "requested": false,
+    "warnings": 0
+  },
+  "warmupS": 0.0
+}

@@ -26,19 +26,19 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 ## En cours
 
 **E2.1**, branche `feat/e2.1-0` (réunit tout), spec `docs/specs/005-e2.1-createur.md`. Lots 0 à 5 faits, relus et essayés dans le
-produit (D166 à D174). Barrière complète 3046/3046.
-**Lot 6 Recette** : rapport `005-e2.1-createur.validation.md`, outils `tools/e21f/`, protocole `measurements/e21-final/PROTOCOLE.md`
-(`qa-engineer`). Risques : fil de rendu (1,98 ms pour 2,0) et démarrage (4,97 s pour 5).
+produit (D166 à D174). Barrière complète 3051/3051, niveau lent 49/49.
+**Lot 6 Recette** : campagne officielle n° 2 sur `410166e`, tous les seuils tenus (`measurements/e21-final/official/LECTURE.md`).
+Rapport `005-e2.1-createur.validation.md` : restent CA-195 (captures, vidéo) et la couverture de CA-196.
 
 ## Prochaines étapes
 
-1. Répétition de la campagne, puis commit gelé : niveau lent et campagne officielle (autorisée, D171).
-2. Couverture, captures et vidéo (CA-195, à valider par l'owner), rapport final.
+1. Couverture (CA-196).
+2. Captures à valider, vidéo jouée par l'owner, release (CA-195).
 3. Feu vert owner, puis fusion dans `main` et poussée. E2.3 gagne l'impact vu de l'espace (D173, EF-61).
 
 ## En attente owner
 
-Fusion et poussée d'E2.1, une fois la recette faite. Owner absent (D171) ; PC au repos jusqu'au 2026-12-28 au moins.
+Captures et vidéo (CA-195), puis fusion et poussée d'E2.1. Aspect des formulaires et recette délégués (D171).
 
 ## Suivis
 

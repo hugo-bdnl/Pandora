@@ -1,0 +1,362 @@
+{
+  "checks": [
+    {
+      "ca": "CA-193",
+      "name": "banc ca193_latency",
+      "status": "PASS",
+      "measured": "code 0, 109 s",
+      "threshold": "code 0",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    },
+    {
+      "ca": "CA-193",
+      "name": "[étoile créée] validation -> première image modifiée, médiane de 20",
+      "status": "PASS",
+      "measured": "0.128 s",
+      "threshold": "<= 0.5 s",
+      "tol": "ENF-27",
+      "detail": "pire 0.168 s, 0 essai(s) sans image",
+      "data": {}
+    },
+    {
+      "ca": "CA-193",
+      "name": "[planète créée] validation -> première image modifiée, médiane de 20",
+      "status": "PASS",
+      "measured": "0.116 s",
+      "threshold": "<= 0.5 s",
+      "tol": "ENF-27",
+      "detail": "pire 0.135 s, 0 essai(s) sans image",
+      "data": {}
+    },
+    {
+      "ca": "CA-193",
+      "name": "[astre modifié] validation -> première image modifiée, médiane de 20",
+      "status": "PASS",
+      "measured": "0.116 s",
+      "threshold": "<= 0.5 s",
+      "tol": "ENF-27",
+      "detail": "pire 0.135 s, 0 essai(s) sans image",
+      "data": {}
+    },
+    {
+      "ca": "CA-193",
+      "name": "portée de la mesure",
+      "status": "INFO",
+      "measured": "hôte réel, présentation à 60 Hz",
+      "threshold": "consigné",
+      "tol": "",
+      "detail": "ne compte ni la saisie dans l'interface ni la présentation par le GPU",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "ca193-delai",
+  "perf": {
+    "latency": [
+      {
+        "class": "star",
+        "trial": "0",
+        "seconds": "0.1676"
+      },
+      {
+        "class": "star",
+        "trial": "1",
+        "seconds": "0.1259"
+      },
+      {
+        "class": "star",
+        "trial": "2",
+        "seconds": "0.1333"
+      },
+      {
+        "class": "star",
+        "trial": "3",
+        "seconds": "0.1288"
+      },
+      {
+        "class": "star",
+        "trial": "4",
+        "seconds": "0.1332"
+      },
+      {
+        "class": "star",
+        "trial": "5",
+        "seconds": "0.1329"
+      },
+      {
+        "class": "star",
+        "trial": "6",
+        "seconds": "0.1272"
+      },
+      {
+        "class": "star",
+        "trial": "7",
+        "seconds": "0.1299"
+      },
+      {
+        "class": "star",
+        "trial": "8",
+        "seconds": "0.1293"
+      },
+      {
+        "class": "star",
+        "trial": "9",
+        "seconds": "0.1333"
+      },
+      {
+        "class": "star",
+        "trial": "10",
+        "seconds": "0.1251"
+      },
+      {
+        "class": "star",
+        "trial": "11",
+        "seconds": "0.1148"
+      },
+      {
+        "class": "star",
+        "trial": "12",
+        "seconds": "0.1086"
+      },
+      {
+        "class": "star",
+        "trial": "13",
+        "seconds": "0.1345"
+      },
+      {
+        "class": "star",
+        "trial": "14",
+        "seconds": "0.1096"
+      },
+      {
+        "class": "star",
+        "trial": "15",
+        "seconds": "0.1166"
+      },
+      {
+        "class": "star",
+        "trial": "16",
+        "seconds": "0.1144"
+      },
+      {
+        "class": "star",
+        "trial": "17",
+        "seconds": "0.1334"
+      },
+      {
+        "class": "star",
+        "trial": "18",
+        "seconds": "0.1140"
+      },
+      {
+        "class": "star",
+        "trial": "19",
+        "seconds": "0.1150"
+      },
+      {
+        "class": "planet",
+        "trial": "0",
+        "seconds": "0.1102"
+      },
+      {
+        "class": "planet",
+        "trial": "1",
+        "seconds": "0.1000"
+      },
+      {
+        "class": "planet",
+        "trial": "2",
+        "seconds": "0.1275"
+      },
+      {
+        "class": "planet",
+        "trial": "3",
+        "seconds": "0.1166"
+      },
+      {
+        "class": "planet",
+        "trial": "4",
+        "seconds": "0.1154"
+      },
+      {
+        "class": "planet",
+        "trial": "5",
+        "seconds": "0.1322"
+      },
+      {
+        "class": "planet",
+        "trial": "6",
+        "seconds": "0.1139"
+      },
+      {
+        "class": "planet",
+        "trial": "7",
+        "seconds": "0.1354"
+      },
+      {
+        "class": "planet",
+        "trial": "8",
+        "seconds": "0.1154"
+      },
+      {
+        "class": "planet",
+        "trial": "9",
+        "seconds": "0.1146"
+      },
+      {
+        "class": "planet",
+        "trial": "10",
+        "seconds": "0.1253"
+      },
+      {
+        "class": "planet",
+        "trial": "11",
+        "seconds": "0.1278"
+      },
+      {
+        "class": "planet",
+        "trial": "12",
+        "seconds": "0.1167"
+      },
+      {
+        "class": "planet",
+        "trial": "13",
+        "seconds": "0.1335"
+      },
+      {
+        "class": "planet",
+        "trial": "14",
+        "seconds": "0.1158"
+      },
+      {
+        "class": "planet",
+        "trial": "15",
+        "seconds": "0.1157"
+      },
+      {
+        "class": "planet",
+        "trial": "16",
+        "seconds": "0.1146"
+      },
+      {
+        "class": "planet",
+        "trial": "17",
+        "seconds": "0.1088"
+      },
+      {
+        "class": "planet",
+        "trial": "18",
+        "seconds": "0.1000"
+      },
+      {
+        "class": "planet",
+        "trial": "19",
+        "seconds": "0.1148"
+      },
+      {
+        "class": "modify",
+        "trial": "0",
+        "seconds": "0.1118"
+      },
+      {
+        "class": "modify",
+        "trial": "1",
+        "seconds": "0.1160"
+      },
+      {
+        "class": "modify",
+        "trial": "2",
+        "seconds": "0.1165"
+      },
+      {
+        "class": "modify",
+        "trial": "3",
+        "seconds": "0.1161"
+      },
+      {
+        "class": "modify",
+        "trial": "4",
+        "seconds": "0.1159"
+      },
+      {
+        "class": "modify",
+        "trial": "5",
+        "seconds": "0.1170"
+      },
+      {
+        "class": "modify",
+        "trial": "6",
+        "seconds": "0.1121"
+      },
+      {
+        "class": "modify",
+        "trial": "7",
+        "seconds": "0.1161"
+      },
+      {
+        "class": "modify",
+        "trial": "8",
+        "seconds": "0.0999"
+      },
+      {
+        "class": "modify",
+        "trial": "9",
+        "seconds": "0.0999"
+      },
+      {
+        "class": "modify",
+        "trial": "10",
+        "seconds": "0.1001"
+      },
+      {
+        "class": "modify",
+        "trial": "11",
+        "seconds": "0.1109"
+      },
+      {
+        "class": "modify",
+        "trial": "12",
+        "seconds": "0.1126"
+      },
+      {
+        "class": "modify",
+        "trial": "13",
+        "seconds": "0.1169"
+      },
+      {
+        "class": "modify",
+        "trial": "14",
+        "seconds": "0.1349"
+      },
+      {
+        "class": "modify",
+        "trial": "15",
+        "seconds": "0.1166"
+      },
+      {
+        "class": "modify",
+        "trial": "16",
+        "seconds": "0.1162"
+      },
+      {
+        "class": "modify",
+        "trial": "17",
+        "seconds": "0.1130"
+      },
+      {
+        "class": "modify",
+        "trial": "18",
+        "seconds": "0.1152"
+      },
+      {
+        "class": "modify",
+        "trial": "19",
+        "seconds": "0.1003"
+      }
+    ],
+    "commit": "410166e62168c735e6ad749195627331b7f41a58",
+    "official": true
+  }
+}
