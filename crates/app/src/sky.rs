@@ -4,6 +4,7 @@
 //! ADR-0026 et plan R3 § 2.3) : aucun appel après un saut de date. `app` ne fait que convertir `StarRecord` en `StarDraw`.
 
 use std::path::Path;
+use std::time::Instant;
 
 use pandora_data::stars::StarRecord;
 use pandora_data::{DataRoot, locate_root, sources, stars};
@@ -37,13 +38,20 @@ pub fn brightest_prefix(draws: &[StarDraw], v_max: f32) -> &[StarDraw] {
 
 /// Charge `data/stars/` sous `root` ; toute erreur (absent, corrompu) devient un message, jamais une panique.
 pub fn load_draws(root: &Path) -> Result<Vec<StarDraw>, String> {
+    let started = Instant::now();
     let data_root: DataRoot = locate_root(Some(root), root)
         .map_err(|e| format!("catalogue d'étoiles : racine des données : {e}"))?;
     let (table, _) = sources::load_sources(&data_root)
         .map_err(|e| format!("catalogue d'étoiles : table des sources : {e}"))?;
     let catalog =
         stars::load(&data_root, &table).map_err(|e| format!("catalogue d'étoiles : {e}"))?;
-    Ok(star_draws(&catalog))
+    let draws = star_draws(&catalog);
+    log::info!(
+        "catalogue d'étoiles : {} étoiles chargées en {:.0} ms",
+        draws.len(),
+        started.elapsed().as_secs_f64() * 1000.0
+    );
+    Ok(draws)
 }
 
 /// L'unique `set_stars` du produit.

@@ -608,7 +608,7 @@ impl Ui {
             .actual_speed
             .shown_s_per_s
             .map(|s| crate::creator::texts::actual_speed(s, &self.catalog));
-        framed(
+        let commands = framed(
             ctx,
             "ui-time",
             egui::Align2::CENTER_BOTTOM,
@@ -622,7 +622,18 @@ impl Ui {
                     &self.catalog,
                 )
             },
-        )
+        );
+        let bar = ctx.memory(|m| m.area_rect(egui::Id::new("ui-time")));
+        if let Some(bar) = bar.filter(|_| model.has_status()) {
+            framed(
+                ctx,
+                "ui-time-status",
+                egui::Align2::CENTER_BOTTOM,
+                [0.0, -2.0 * MARGIN - bar.height()],
+                |ui| time::show_status(ui, &model, &self.catalog),
+            );
+        }
+        commands
     }
 
     fn view_panel(&self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {

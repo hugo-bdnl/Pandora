@@ -257,17 +257,21 @@ pub fn clamp_date_text(text: &str) -> String {
     text.chars().take(MAX_DATE_CHARS).collect()
 }
 
-/// Indications passagères, sur leur propre ligne au-dessus des autres : la barre est ancrée en bas, elle grandit donc vers
-/// le haut sans déplacer un seul bouton sous la souris.
-fn show_status_row(ui: &mut egui::Ui, model: &TimeModel, catalog: &Catalog) {
+impl TimeModel {
+    /// Vrai quand une indication passagère est à montrer.
+    pub fn has_status(&self) -> bool {
+        self.clamped.is_some() || self.actual_speed.is_some() || self.range_end.is_some()
+    }
+}
+
+/// Indications passagères, dans leur propre cadre au-dessus de la barre : dans la barre, leur apparition déplacerait les
+/// boutons et changerait leurs identifiants, donc un clic ou un glisser en cours serait perdu.
+pub fn show_status(ui: &mut egui::Ui, model: &TimeModel, catalog: &Catalog) {
     let rows = [
         (&model.clamped, Some(ui::TIME_CLAMPED_HINT)),
         (&model.actual_speed, None),
         (&model.range_end, Some(ui::TIME_RANGE_END_HINT)),
     ];
-    if rows.iter().all(|(label, _)| label.is_none()) {
-        return;
-    }
     ui.horizontal(|ui| {
         for (label, hint) in rows {
             let Some(label) = label else { continue };
@@ -360,7 +364,6 @@ pub fn show(
     catalog: &Catalog,
 ) -> Vec<UiCommand> {
     let mut out = Vec::new();
-    show_status_row(ui, model, catalog);
     show_speed_row(ui, model, warp_s_per_s, catalog, &mut out);
     show_date_row(ui, model, date_text, catalog, &mut out);
     out

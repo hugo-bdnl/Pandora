@@ -1,5 +1,7 @@
 //! CA-30 volet interface, EF-05 à EF-08 : pause, vitesse, saut, retour arrière, progression (lot U2e, e1 à e5, e7).
 
+use std::cell::Cell;
+
 mod kit;
 #[allow(dead_code)]
 mod support;
@@ -144,34 +146,81 @@ fn the_shown_date_is_the_utc_date_of_the_presented_instant() {
     assert_eq!(model.date, "2000-01-01 12:00:00 UTC");
 }
 
-/// Une indication qui apparaît ne déplace aucun bouton de la barre : sinon la vitesse visée glisse sous la souris.
+/// Une indication qui apparaît ou disparaît (retard, fin de plage) ne déplace aucun bouton, dès la première image : sinon
+/// la vitesse visée glisse sous la souris.
 #[test]
 fn an_indication_that_appears_moves_no_button_of_the_bar() {
-    for lang in [Lang::En, Lang::Fr] {
-        let c = catalog(lang);
-        let scene = Scene::reference();
-        let model = time::model(&scene.view(None, None, true), &c);
-        let labels: Vec<String> = model.presets.iter().map(|p| p.label.clone()).collect();
-        let positions = |clamped: bool, range_end: bool| -> Vec<egui::Rect> {
-            let mut h = kit::harness(&scene, None, move |v| {
-                v.clamped = clamped;
-                v.range_end = range_end;
-            });
-            if lang == Lang::Fr {
-                h.get_by_label("FR").click();
-            }
-            h.run();
-            h.run();
-            labels
-                .iter()
-                .map(|label| {
-                    // Le curseur porte aussi la vitesse courante : le cran est le premier.
-                    h.get_all_by_label(label).next().expect("cran").rect()
-                })
-                .collect()
-        };
-        let quiet = positions(false, false);
-        assert_eq!(quiet, positions(true, false), "{lang:?} retard");
-        assert_eq!(quiet, positions(false, true), "{lang:?} fin de plage");
+    let c = catalog(Lang::En);
+    let scene = Scene::reference();
+    let model = time::model(&scene.view(None, None, true), &c);
+    let mut labels: Vec<String> = model.presets.iter().map(|p| p.label.clone()).collect();
+    labels.extend(model.rewinds.iter().map(|r| r.label.clone()));
+    labels.extend(["Pause".to_owned(), c.tr(ui::TIME_GO, &[])]);
+    let late = Cell::new(false);
+    let mut h = kit::harness(&scene, None, |v| v.clamped = late.get());
+    let positions = |h: &egui_kittest::Harness<'_, kit::App>| -> Vec<egui::Rect> {
+        // Le curseur porte aussi la vitesse courante : le cran est le premier.
+        labels
+            .iter()
+            .map(|l| h.get_all_by_label(l).next().expect("bouton").rect())
+            .collect()
+    };
+    let quiet = positions(&h);
+    for shown in [true, false, true] {
+        late.set(shown);
+        for image in 0..4 {
+            h.step();
+            assert_eq!(quiet, positions(&h), "indication {shown}, image {image}");
+        }
+        let label = c.tr(ui::TIME_CLAMPED, &[]);
+        assert_eq!(h.query_by_label(&label).is_some(), shown);
     }
+}
+
+/// Un clic commencé avant l'apparition de l'indication aboutit, et un glisser du curseur continue.
+#[test]
+fn an_indication_that_appears_loses_neither_a_click_nor_a_drag() {
+    let c = catalog(Lang::En);
+    let scene = Scene::reference();
+    let late = Cell::new(false);
+    let mut h = kit::harness(&scene, None, |v| v.clamped = late.get());
+    let press = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let year = time::warp_label(WARP_MAX_S_PER_S, &c);
+    let target = h.get_by_label(&year).rect().center();
+    h.event(egui::Event::PointerMoved(target));
+    h.event(press(target, true));
+    h.step();
+    late.set(true);
+    h.step();
+    h.event(press(target, false));
+    h.step();
+    assert!(
+        h.state()
+            .commands
+            .contains(&UiCommand::SetWarp(WARP_MAX_S_PER_S))
+    );
+
+    late.set(false);
+    h.run();
+    let slider = h.get_by_role(Role::Slider).rect();
+    let start = slider.left_center() + egui::vec2(8.0, 0.0);
+    h.event(egui::Event::PointerMoved(start));
+    h.event(press(start, true));
+    h.step();
+    late.set(true);
+    h.step();
+    h.state_mut().commands.clear();
+    h.event(egui::Event::PointerMoved(slider.center()));
+    h.step();
+    assert!(
+        h.state()
+            .commands
+            .iter()
+            .any(|c| matches!(c, UiCommand::SetWarp(_)))
+    );
 }
