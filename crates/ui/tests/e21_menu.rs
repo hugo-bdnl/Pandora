@@ -77,7 +77,13 @@ fn asteroid_and_meteor_open_with_the_kind_chosen_and_no_kind_row() {
         h.get_by_label(label).click();
         h.run_steps(3);
         // Le menu laisse la place au formulaire, dont le titre nomme le type ; il revient après l'annulation.
-        assert!(h.query_by_label(label).is_some(), "{label}");
+        let title = if name == "Asteroid" {
+            "New asteroid"
+        } else {
+            "New meteor"
+        };
+        assert!(h.query_by_label(title).is_some(), "{label}");
+        assert!(h.query_by_label(label).is_none(), "{label}");
         assert!(h.query_by_label("Create a star").is_none(), "{label}");
         assert!(h.query_by_label("Type").is_none(), "{label}");
         assert_eq!(kind_labels(&h), before, "{label} : aucune rangée de types");
@@ -85,12 +91,12 @@ fn asteroid_and_meteor_open_with_the_kind_chosen_and_no_kind_row() {
             h.query_all_by_value(name).next().is_some(),
             "nom par défaut {name}"
         );
-        for trajectory in [
-            "Free (barycentric)",
-            "Relative to a body",
-            "Aimed at a body",
-        ] {
-            assert!(h.query_by_label(trajectory).is_some(), "{trajectory}");
+        for trajectory in ["Free", "Relative to a body", "Aimed at a body"] {
+            assert!(
+                h.query_all_by_label(trajectory).count() >= 1,
+                "{trajectory}"
+            );
+            assert!(h.query_by_label("Trajectory").is_some());
         }
         h.get_by_label("Cancel").click();
         h.run_steps(3);
@@ -107,9 +113,9 @@ fn each_small_body_form_is_preset_and_titled_by_its_kind() {
         (
             SmallBody::Asteroid,
             SpawnKindView::Asteroid,
-            "Créer un astéroïde",
+            "Nouvel astéroïde",
         ),
-        (SmallBody::Meteor, SpawnKindView::Meteor, "Créer un météore"),
+        (SmallBody::Meteor, SpawnKindView::Meteor, "Nouveau météore"),
     ] {
         let state = SpawnState::small(&view, None, body);
         let model = spawn::model(&state, &view, &c);
@@ -149,9 +155,8 @@ fn aiming_at_a_body_keeps_the_four_kinds_and_is_only_an_aimed_launch() {
     assert!(h.query_by_label("Type").is_some());
     assert!(h.query_by_label("Launch").is_some());
     assert!(h.query_by_label("Create").is_none());
-    for trajectory in ["Free (barycentric)", "Relative to a body"] {
-        assert!(h.query_by_label(trajectory).is_none(), "{trajectory}");
-    }
+    assert!(h.query_by_label("Trajectory").is_none());
+    assert!(h.query_by_label("Relative to a body").is_none());
 }
 
 #[test]

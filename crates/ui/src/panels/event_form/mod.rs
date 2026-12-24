@@ -16,6 +16,7 @@ pub mod number;
 pub mod refusal;
 pub mod remove;
 pub mod spawn;
+mod spawn_input;
 pub mod when;
 
 use std::collections::BTreeSet;

@@ -6,7 +6,9 @@ use pandora_model::RegionId;
 
 use crate::ui::UiView;
 
-use super::draw::{self, Pane, hint, object_combo, scalar_row, vector_row, when_section};
+use super::draw::{
+    self, NAME_WIDTH, Pane, field_row, hint, object_combo, scalar_row, vector_row, when_section,
+};
 use super::modify::{self, LawChoice, ModifyField, ModifyState};
 use super::refusal::Field;
 use super::spawn::{self, SpawnState, TrajectoryChoice};
@@ -141,8 +143,7 @@ pub fn spawn(
 ) {
     let model = spawn::model(state, view, catalog);
     if !model.kinds.is_empty() {
-        ui.horizontal(|ui| {
-            ui.label(&model.kind_label);
+        field_row(ui, &model.kind_label, |ui, _| {
             for (kind, label) in &model.kinds {
                 let selected = state.kind == *kind;
                 if ui.selectable_label(selected, label).clicked() && !selected {
@@ -151,12 +152,11 @@ pub fn spawn(
             }
         });
     }
-    ui.horizontal(|ui| {
-        ui.label(&model.name_label);
+    field_row(ui, &model.name_label, |ui, _| {
         let response = ui.add(
             egui::TextEdit::singleline(&mut state.name)
                 .id_salt("form-name")
-                .desired_width(240.0),
+                .desired_width(NAME_WIDTH),
         );
         let name = model.name_label.clone();
         ui.ctx()
@@ -195,7 +195,7 @@ pub fn spawn(
     }
     ui.separator();
     if !model.trajectories.is_empty() {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(&model.trajectory_label);
             for (choice, label) in &model.trajectories {
                 if ui.radio(state.trajectory == *choice, label).clicked()
@@ -208,7 +208,11 @@ pub fn spawn(
     }
     match state.trajectory {
         TrajectoryChoice::Free => {
+            if let Some(text) = &model.trajectory_hint {
+                hint(ui, text, false);
+            }
             region_choice(ui, state, view, catalog);
+            state.sync_distance_unit(view);
             state_fields(ui, pane, state, catalog);
         }
         TrajectoryChoice::Relative => {
@@ -221,6 +225,7 @@ pub fn spawn(
                 view,
                 catalog,
             );
+            state.sync_distance_unit(view);
             state_fields(ui, pane, state, catalog);
         }
         TrajectoryChoice::Aimed => aim_fields(ui, pane, state, &model, view, catalog),
@@ -265,7 +270,7 @@ fn state_fields(ui: &mut egui::Ui, pane: &mut Pane, state: &mut SpawnState, cata
         "form-spawn-position",
         Field::Position,
         catalog,
-        "m",
+        state.distance_unit().0,
         &mut state.position,
         &position_label,
         &[],
@@ -278,7 +283,7 @@ fn state_fields(ui: &mut egui::Ui, pane: &mut Pane, state: &mut SpawnState, cata
         "form-spawn-velocity",
         Field::Velocity,
         catalog,
-        "m/s",
+        "km/s",
         &mut state.velocity,
         &velocity_label,
         &[],
@@ -320,7 +325,7 @@ fn aim_fields(
         pane,
         "form-aim-speed",
         &catalog.tr(ui::FORM_AIM_SPEED, &[]),
-        "m/s",
+        "km/s",
         &mut state.speed,
         "",
         None,
@@ -344,19 +349,20 @@ fn aim_fields(
         pane,
         "form-aim-b",
         &catalog.tr(ui::FORM_AIM_IMPACT_PARAMETER, &[]),
+        "°",
+        &mut state.impact_angle_deg,
         "",
-        &mut state.impact_parameter,
-        model.aim_angle.as_deref().unwrap_or(""),
         None,
         true,
     );
+    hint(ui, &model.aim_hint, false);
     scalar_row(
         ui,
         pane,
         "form-aim-azimuth",
         &catalog.tr(ui::FORM_AIM_AZIMUTH, &[]),
-        "rad",
-        &mut state.azimuth,
+        "°",
+        &mut state.azimuth_deg,
         "",
         None,
         true,

@@ -175,11 +175,21 @@ fn reason_text(reason: &Reason, catalog: &Catalog) -> String {
             ui::FORM_ERROR_NAME_TOO_LONG,
             &[("max", Arg::Int(i64::try_from(*max).unwrap_or(i64::MAX)))],
         ),
+        // Les bornes de `b` se lisent comme des angles, arrondis vers l'intérieur de l'intervalle.
         Reason::ImpactParameter { min, max } => catalog.tr(
             ui::FORM_ERROR_IMPACT_PARAMETER,
             &[
-                ("min", Arg::Str(&bound(*min, lang))),
-                ("max", Arg::Str(&bound(*max, lang))),
+                (
+                    "min",
+                    Arg::Str(&bound((min.asin().to_degrees() * 10.0).ceil() / 10.0, lang)),
+                ),
+                (
+                    "max",
+                    Arg::Str(&bound(
+                        (max.asin().to_degrees() * 10.0).floor() / 10.0,
+                        lang,
+                    )),
+                ),
             ],
         ),
         Reason::ImpactWindow { span_days } => with(
