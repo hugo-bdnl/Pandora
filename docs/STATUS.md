@@ -28,13 +28,13 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 **E2.1** : terminée, 44 CA sur 44 (`docs/specs/005-e2.1-createur.validation.md`, CA-195 sans vidéo, D175).
 Campagne `measurements/e21-final/official/LECTURE.md`. Version jouable `D:\Projects\Pandora-jeu\Pandora-0.2.0\pandora.exe` (hors dépôt).
 **E2.2**, branche `docs/e2.2-cadrage` : `docs/00-cadrage/preparation-e2.2.md` (fait) et
-`docs/physics/options-e2.2.md` (`astrophysicist`, en cours,
-élargi aux dates lointaines et au chaos, D176). Rien n'y est décidé : options et recommandations pour l'entretien.
+`docs/physics/options-e2.2.md` (fait, § 7 : dates lointaines et chaos, D176). Rien n'y est décidé. En cas d'écart entre les deux,
+le § 7.7 de l'étude physique l'emporte (Q6, Q7, m6, m13, b6, b13).
 
 ## Prochaines étapes
 
 1. Discussion avec l'owner sur les longues durées et le chaos (D176).
-2. Relire et réunir les deux préparations, puis questions à l'owner (4 au plus par envoi).
+2. Autres questions de cadrage à l'owner (4 au plus par envoi). Avant tout seuil : mesurer le moteur contre DE441 au-delà de 100 ans.
 3. Spec et modèle physique d'E2.2.
 
 ## En attente owner

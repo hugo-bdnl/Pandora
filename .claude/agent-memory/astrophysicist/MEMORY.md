@@ -47,3 +47,4 @@
 - [E2.1 retrograde stability](project_e21_retrograde_stability.md) — 2026-12-23 S-3..S-7 inclined/retrograde rules, Quarles 2020/21, Georgakarakos 2024, cases F-I
 - [D165 companion star dt](project_d165_companion_star_dt.md) — 2026-12-24 skip-eccentric + 4 d fails (km), local pair cap, TOL-53b v2 (v1 failed at 5 au), 3 refs + mutation
 - [E2.1 example presets](project_e21_example_presets.md) — 2026-12-24 exemples-astres.md, Proxima/α Cen B rejected, NASA impact classes, unread landmarks
+- [E2.2 options](project_e22_options.md) — 2026-12-24 options-e2.2.md: licences (POSYDON CC BY, MIST none), Earth/tides trap, long-time tiers, DE441 span
