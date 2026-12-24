@@ -1,21 +1,25 @@
-//! Formulaire « Modifier un corps » (plan U3 § 2.4, EF-16 à EF-19) : exactement masse (kg), rayon (m), position (m) et
-//! vitesse (m/s). `model` rend l'affichage ; `submission` rend la charge utile de `modify-body`, ou le refus local.
+//! Formulaire « Modifier un corps » (plan U3 § 2.4, EF-16 à EF-19) : exactement masse (kg), rayon (km, ou m sous 1 km),
+//! position (au) et vitesse (km/s), les unités des formulaires de création. `model` rend l'affichage ; `submission` rend
+//! la charge utile de `modify-body` en SI, ou le refus local. Un champ inchangé n'est pas envoyé : l'affichage arrondi ne
+//! change aucun bit.
 
 use pandora_i18n::keys::ui;
-use pandora_i18n::{Arg, Catalog};
+use pandora_i18n::{Arg, Catalog, Lang};
 use pandora_model::{
     DynamicsRole, Object, ObjectId, PropertyKey, SelectedState, Selection, StateVector, Unit, keys,
 };
 use serde_json::{Value, json};
 
+use crate::creator::units::{AU_M, KM_M};
 use crate::format::plain_number;
 use crate::names::display_name;
 use crate::ui::UiView;
 
 use super::input;
 use super::kinds;
-use super::number::{parse_number, prefill, readback};
+use super::number::{mass_text, parse_number, readback};
 use super::refusal::{Field, FormRefusal, Reason};
+use super::spawn_input::{quantity, shown};
 use super::when::{self, PauseInfo, Submission, WhenMode, WhenState};
 
 /// Identifiant de la catégorie des étoiles (`content::categories::Star`) : seule celle-ci admet la relation stellaire.
@@ -26,7 +30,13 @@ const DOMAIN_DECIMALS: usize = 3;
 /// Symboles d'unité des quatre champs (identiques dans les deux langues).
 const UNIT_KG: &str = "kg";
 const UNIT_M: &str = "m";
-const UNIT_M_PER_S: &str = "m/s";
+const UNIT_KM: &str = "km";
+const UNIT_AU: &str = "au";
+const UNIT_KM_PER_S: &str = "km/s";
+/// Chiffres significatifs d'une position et d'une vitesse préremplies.
+const STATE_DIGITS: usize = 10;
+/// Au-delà, la valeur relue en puissance de dix aide à lire le champ.
+const READBACK_FROM: f64 = 1.0e6;
 
 /// Les quatre grandeurs modifiables (EF-16).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,6 +98,10 @@ pub struct ModifyState {
     pub law: LawChoice,
     pub frame: FrameChoice,
     pub when: WhenState,
+    /// Unité du rayon et sa valeur en m.
+    radius_unit: (&'static str, f64),
+    /// Langue des nombres préremplis (séparateur décimal).
+    lang: Lang,
     initial: Initial,
     /// L'utilisateur a choisi le repère à la main : un nouveau préremplissage le garde.
     frame_chosen: bool,
@@ -141,14 +155,24 @@ fn current_mass(object: &Object, g: f64) -> Option<f64> {
 }
 
 fn state_texts(state: &SelectedState, frame: FrameChoice) -> Option<([String; 3], [String; 3])> {
-    let shown: StateVector = match frame {
+    let state_vector: StateVector = match frame {
         FrameChoice::Primary => state.heliocentric?,
         FrameChoice::Barycentric => state.local,
     };
     Some((
-        shown.position_m.map(prefill),
-        shown.velocity_m_per_s.map(prefill),
+        state_vector.position_m.map(|v| shown(v, AU_M, STATE_DIGITS)),
+        state_vector
+            .velocity_m_per_s
+            .map(|v| shown(v, KM_M, STATE_DIGITS)),
     ))
+}
+
+fn localized_text(text: String, lang: Lang) -> String {
+    if lang == Lang::Fr {
+        text.replace('.', ",")
+    } else {
+        text
+    }
 }
 
 impl ModifyState {
@@ -161,12 +185,17 @@ impl ModifyState {
             FrameChoice::Barycentric
         };
         let mass =
-            current_mass(target.object, view.g_m3_per_kg_s2).map_or_else(String::new, prefill);
-        let radius = target
+            current_mass(target.object, view.g_m3_per_kg_s2).map_or_else(String::new, mass_text);
+        let radius_m = target
             .object
             .properties
             .get(&PropertyKey::new(keys::RADIUS))
-            .map_or_else(String::new, |q| prefill(q.value_si));
+            .map(|q| q.value_si);
+        let radius_unit = match radius_m {
+            Some(r) if r < KM_M => (UNIT_M, 1.0),
+            _ => (UNIT_KM, KM_M),
+        };
+        let radius = radius_m.map_or_else(String::new, |r| quantity(r, radius_unit.1));
         let (position, velocity) = target
             .state
             .filter(|_| target.exact)
@@ -187,9 +216,31 @@ impl ModifyState {
             law: LawChoice::Default,
             frame,
             when: WhenState::default(),
+            radius_unit,
+            lang: Lang::En,
             initial,
             frame_chosen: false,
         })
+    }
+
+    /// Les nombres préremplis avec le séparateur décimal de la langue.
+    pub fn localized(self, lang: Lang) -> Self {
+        let text = |t: String| localized_text(t, lang);
+        let initial = Initial {
+            mass: text(self.initial.mass),
+            radius: text(self.initial.radius),
+            position: self.initial.position.map(text),
+            velocity: self.initial.velocity.map(text),
+        };
+        Self {
+            mass: text(self.mass),
+            radius: text(self.radius),
+            position: self.position.map(text),
+            velocity: self.velocity.map(text),
+            initial,
+            lang,
+            ..self
+        }
     }
 
     /// Un champ, ou la loi de rayon, a été touché par l'utilisateur.
@@ -207,9 +258,10 @@ impl ModifyState {
         if self.touched() {
             return self.clone();
         }
-        let Some(mut fresh) = Self::new(view, self.object) else {
+        let Some(fresh) = Self::new(view, self.object) else {
             return self.clone();
         };
+        let mut fresh = fresh.localized(self.lang);
         fresh.when = self.when.clone();
         if self.frame_chosen {
             fresh.set_frame(view, self.frame);
@@ -232,6 +284,8 @@ impl ModifyState {
         };
         self.frame = frame;
         self.frame_chosen = true;
+        let position = position.map(|t| localized_text(t, self.lang));
+        let velocity = velocity.map(|t| localized_text(t, self.lang));
         self.position = position.clone();
         self.velocity = velocity.clone();
         self.initial.position = position;
@@ -295,8 +349,10 @@ pub struct ModifyModel {
     pub cancel_label: String,
 }
 
+/// Relecture d'un grand nombre tapé en entier ; rien pour un texte déjà en puissance de dix.
 fn reading(text: &str, catalog: &Catalog) -> String {
-    parse_number(text).map_or_else(String::new, |v| {
+    let large = parse_number(text).filter(|v| v.abs() >= READBACK_FROM && !text.contains('×'));
+    large.map_or_else(String::new, |v| {
         catalog.tr(
             ui::FORM_READBACK,
             &[("value", Arg::Str(&readback(v, catalog.lang())))],
@@ -408,7 +464,7 @@ pub fn model(state: &ModifyState, view: &UiView<'_>, catalog: &Catalog) -> Modif
         .flatten();
     let radius_error = state
         .radius_changed()
-        .then(|| input::radius(&state.radius, limits).err())
+        .then(|| input::radius_in(&state.radius, state.radius_unit.1, limits).err())
         .flatten();
     let fields = vec![
         FieldModel {
@@ -423,7 +479,7 @@ pub fn model(state: &ModifyState, view: &UiView<'_>, catalog: &Catalog) -> Modif
         FieldModel {
             id: ModifyField::Radius,
             label: catalog.tr(ui::FORM_RADIUS, &[]),
-            unit: UNIT_M,
+            unit: state.radius_unit.0,
             components: 1,
             enabled: true,
             readbacks: vec![reading(&state.radius, catalog)],
@@ -432,7 +488,7 @@ pub fn model(state: &ModifyState, view: &UiView<'_>, catalog: &Catalog) -> Modif
         FieldModel {
             id: ModifyField::Position,
             label: catalog.tr(ui::FORM_POSITION, &[]),
-            unit: UNIT_M,
+            unit: UNIT_AU,
             components: 3,
             enabled: state_active,
             readbacks: state.position.iter().map(|t| reading(t, catalog)).collect(),
@@ -444,7 +500,7 @@ pub fn model(state: &ModifyState, view: &UiView<'_>, catalog: &Catalog) -> Modif
         FieldModel {
             id: ModifyField::Velocity,
             label: catalog.tr(ui::FORM_VELOCITY, &[]),
-            unit: UNIT_M_PER_S,
+            unit: UNIT_KM_PER_S,
             components: 3,
             enabled: state_active,
             readbacks: state.velocity.iter().map(|t| reading(t, catalog)).collect(),
@@ -511,6 +567,7 @@ fn state_payload(
     let relative = state.frame == FrameChoice::Primary;
     let helio = selected.heliocentric.filter(|_| relative);
     let build = |vector: usize,
+                 unit: f64,
                  texts: &[String; 3],
                  local: [f64; 3],
                  helio: Option<[f64; 3]>,
@@ -519,7 +576,7 @@ fn state_payload(
         let mut out = local;
         for i in 0..3 {
             if state.component_changed(vector, i) {
-                let entered = input::number(&texts[i], field(i))?;
+                let entered = input::number(&texts[i], field(i))? * unit;
                 out[i] = entered + helio.map_or(0.0, |h| local[i] - h[i]);
             }
         }
@@ -527,6 +584,7 @@ fn state_payload(
     };
     let position = build(
         0,
+        AU_M,
         &state.position,
         selected.local.position_m,
         helio.map(|h| h.position_m),
@@ -534,6 +592,7 @@ fn state_payload(
     )?;
     let velocity = build(
         1,
+        KM_M,
         &state.velocity,
         selected.local.velocity_m_per_s,
         helio.map(|h| h.velocity_m_per_s),
@@ -555,7 +614,7 @@ pub fn submission(state: &ModifyState, view: &UiView<'_>) -> Result<Submission, 
         properties.push(json!({ "key": keys::MASS, "value_si": value, "unit": Unit::Kg }));
     }
     if state.radius_changed() {
-        let value = input::radius(&state.radius, limits)?;
+        let value = input::radius_in(&state.radius, state.radius_unit.1, limits)?;
         properties.push(json!({ "key": keys::RADIUS, "value_si": value, "unit": Unit::M }));
     }
     if state.when.mode == WhenMode::Date && target.state_active() && state.state_changed() {

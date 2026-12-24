@@ -102,12 +102,31 @@ impl AidKind {
     }
 }
 
-/// Forme dessinée d'un repère : disque, ou barre pour une longueur ou une hauteur terrestre.
+/// Silhouette dessinée d'un repère. La grandeur citée est la largeur d'un autobus et d'un terrain, la hauteur d'une
+/// tour, d'une montagne et d'une île, le diamètre d'un disque.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shape {
     Disc,
-    Length,
-    Height,
+    Bus,
+    Pitch,
+    Tower,
+    Mountain,
+    Island,
+}
+
+impl Shape {
+    /// Largeur et hauteur du dessin pour une grandeur citée de 1. Les proportions de la silhouette hors grandeur citée
+    /// sont des conventions de dessin : aucune n'est une mesure.
+    pub fn extent(self) -> (f64, f64) {
+        match self {
+            Self::Disc => (1.0, 1.0),
+            Self::Bus => (1.0, 0.3),
+            Self::Pitch => (1.0, 0.65),
+            Self::Tower => (0.4, 1.0),
+            Self::Mountain => (1.6, 1.0),
+            Self::Island => (0.45, 1.0),
+        }
+    }
 }
 
 /// Objet familier auquel se compare le corps.
@@ -141,11 +160,11 @@ pub const EARTH: Landmark = landmark(tx::REF_EARTH, tx::RATIO_EARTH, 1.274_2e7, 
 
 /// Repères des petits corps, du plus petit au plus grand.
 pub const SMALL_LANDMARKS: [Landmark; 6] = [
-    landmark(tx::REF_BUS, tx::RATIO_BUS, 12.0, Shape::Length),
-    landmark(tx::REF_PITCH, tx::RATIO_PITCH, 105.0, Shape::Length),
-    landmark(tx::REF_EIFFEL, tx::RATIO_EIFFEL, 330.0, Shape::Height),
-    landmark(tx::REF_EVEREST, tx::RATIO_EVEREST, 8_849.0, Shape::Height),
-    landmark(tx::REF_CORSICA, tx::RATIO_CORSICA, 183_000.0, Shape::Height),
+    landmark(tx::REF_BUS, tx::RATIO_BUS, 12.0, Shape::Bus),
+    landmark(tx::REF_PITCH, tx::RATIO_PITCH, 105.0, Shape::Pitch),
+    landmark(tx::REF_EIFFEL, tx::RATIO_EIFFEL, 330.0, Shape::Tower),
+    landmark(tx::REF_EVEREST, tx::RATIO_EVEREST, 8_849.0, Shape::Mountain),
+    landmark(tx::REF_CORSICA, tx::RATIO_CORSICA, 183_000.0, Shape::Island),
     landmark(tx::REF_MOON, tx::RATIO_MOON, 3_474_800.0, Shape::Disc),
 ];
 

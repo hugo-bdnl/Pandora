@@ -250,9 +250,9 @@ ui-form-position = Position
 ui-form-velocity = Velocity
 ui-form-name = Name
 ui-form-kind = Type
-ui-form-frame = Frame
-ui-form-frame-primary = Relative to the primary
-ui-form-frame-barycentric = Region barycentric
+ui-form-frame = Measured from
+ui-form-frame-primary = the central body
+ui-form-frame-barycentric = the system's centre of mass
 ui-form-radius-law = Radius law
 ui-form-radius-law-hint = Body radius after a mass change
 ui-form-radius-law-default = Default
@@ -277,7 +277,7 @@ ui-form-aim-impact-parameter = Impact angle
 ui-form-aim-angle = 0°: head-on. The larger the angle, the more grazing the hit.
 ui-form-aim-azimuth = Side hit
 ui-form-readback = = { $value }
-ui-form-readback-solar-mass = = { $value } M☉
+ui-form-readback-solar-mass = = { $value } solar masses
 ui-form-fidelity-region = Region
 ui-form-fidelity-level = Level
 ui-form-fidelity-advanced = Advanced

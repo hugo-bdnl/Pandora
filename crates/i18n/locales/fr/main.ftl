@@ -250,9 +250,9 @@ ui-form-position = Position
 ui-form-velocity = Vitesse
 ui-form-name = Nom
 ui-form-kind = Type
-ui-form-frame = Repère
-ui-form-frame-primary = Relatif au primaire
-ui-form-frame-barycentric = Barycentrique de la région
+ui-form-frame = Mesuré depuis
+ui-form-frame-primary = l'astre central
+ui-form-frame-barycentric = le centre de gravité du système
 ui-form-radius-law = Loi de rayon
 ui-form-radius-law-hint = Rayon du corps après un changement de masse
 ui-form-radius-law-default = Par défaut
@@ -277,7 +277,7 @@ ui-form-aim-impact-parameter = Angle d'impact
 ui-form-aim-angle = 0° : de face. Plus l'angle est grand, plus le choc est rasant.
 ui-form-aim-azimuth = Côté touché
 ui-form-readback = = { $value }
-ui-form-readback-solar-mass = = { $value } M☉
+ui-form-readback-solar-mass = = { $value } masses solaires
 ui-form-fidelity-region = Région
 ui-form-fidelity-level = Niveau
 ui-form-fidelity-advanced = Avancé

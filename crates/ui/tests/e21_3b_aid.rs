@@ -16,6 +16,7 @@ use pandora_i18n::{Arg, Lang};
 use pandora_ui::creator::CreatorKind;
 use pandora_ui::creator::aid::sentence::{self, PlanetValues, StarValues};
 use pandora_ui::creator::aid::{self, AidKind, PresetValues, data, slider};
+use pandora_ui::panels::event_form::modify;
 use pandora_ui::panels::event_form::number::{mass_text, parse_number};
 use pandora_ui::panels::event_form::spawn::{self, SmallBody, SpawnState};
 use pandora_ui::panels::event_form::{self, Form, FormRequest, FormState, request_open};
@@ -263,22 +264,26 @@ fn ca204_both_shapes_share_one_scale_and_nothing_is_enlarged() {
         let (body, other) = aid::scaled(body_m, reference);
         let ratio = f64::from(body / other) / (body_m / reference.size_m);
         assert!((ratio - 1.0).abs() < 0.01, "{body_m}: {ratio}");
-        assert!(body <= aid::CANVAS.1 + 0.01 && other <= aid::CANVAS.0);
+        let (wide, tall) = reference.shape.extent();
+        let widest = f64::from(body).max(wide * f64::from(other));
+        let tallest = f64::from(body).max(tall * f64::from(other));
+        assert!(widest <= f64::from(aid::COLUMN_WIDTH) + 0.01);
+        assert!(tallest <= f64::from(aid::SHAPE_HEIGHT) + 0.01);
     }
     // Les seuils entre repères sont leurs moyennes géométriques (§ 2).
     assert_eq!(data::small_landmark(35.4).size_m, 12.0);
     assert_eq!(data::small_landmark(35.6).size_m, 105.0);
     let c = catalog(Lang::Fr);
-    let tiny = aid::compare("X", 1.0e6, data::SUN, None, &c).expect("comparaison");
+    let none = aid::Colours::default();
+    let tiny = aid::compare("X", 1.0e6, data::SUN, none, &c).expect("comparaison");
     assert!(tiny.body_px < 1.0, "jamais grossi : {}", tiny.body_px);
-    assert!(tiny.lines.iter().any(|l| l.contains("trop petit")));
-    let jupiter = aid::compare("Alpha", 139_820_000.0, data::EARTH, None, &c).expect("comparaison");
-    assert!(jupiter.lines[0].contains("Alpha"), "{:?}", jupiter.lines);
-    assert!(
-        jupiter.lines[2].contains("11 fois celui de la Terre"),
-        "{:?}",
-        jupiter.lines
-    );
+    assert!(tiny.too_small.iter().any(|l| l.contains("trop petit")));
+    let jupiter =
+        aid::compare("Alpha", 139_820_000.0, data::EARTH, none, &c).expect("comparaison");
+    assert_eq!(jupiter.body.0, "Alpha");
+    assert_eq!(jupiter.reference.0, "Terre");
+    assert_eq!(jupiter.ratio, "11 fois le diamètre de la Terre");
+    assert!(jupiter.earth && jupiter.too_small.is_empty());
 }
 
 #[test]
@@ -504,4 +509,33 @@ fn ca205_the_sentence_follows_the_values_and_is_not_rebuilt_without_a_change() {
     state_mut(harness.state_mut()).mass = "abc".into();
     harness.run();
     assert_eq!(shown(&harness), "");
+}
+
+#[test]
+fn modify_fields_read_in_creation_units_and_send_nothing_new_when_untouched() {
+    let scene = scene();
+    let earth = scene.earth();
+    let mut view = scene.view(Some(earth), scene.states.get(&earth), true);
+    view.paused = true;
+    let mut form = FormState::default();
+    let _ = form.open(FormRequest::Modify(earth), &view, &catalog(Lang::Fr));
+    let Some(Form::Modify(state)) = form.form() else {
+        panic!("formulaire de modification attendu");
+    };
+    let model = modify::model(state, &view, &catalog(Lang::Fr));
+    let units: Vec<&str> = model.fields.iter().map(|f| f.unit).collect();
+    assert_eq!(units, ["kg", "km", "au", "km/s"]);
+    assert!(state.mass.contains("× 10"), "{}", state.mass);
+    assert!(!state.velocity[1].contains('.'), "virgule en français");
+    // Rien de changé : rien à envoyer. La masse seule : ni rayon ni état dans la charge utile.
+    assert!(modify::submission(state, &view).is_err());
+    let mut heavier = state.clone();
+    heavier.mass = "6e24".to_owned();
+    assert_eq!(
+        modify::submission(&heavier, &view).expect("masse").payload,
+        serde_json::json!({
+            "object": earth.0,
+            "properties": [{ "key": "mass", "value_si": 6e24, "unit": "Kg" }],
+        })
+    );
 }

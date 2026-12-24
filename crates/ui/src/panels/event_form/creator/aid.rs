@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::creator::aid::draw::{self, AidAction};
 use crate::creator::aid::{
-    self, AidKind, AidModel, PresetValues, SliderModel, TEMPERATURE_DIGITS, data, sentence, slider,
+    self, AidKind, AidModel, Colours, PresetValues, SliderModel, TEMPERATURE_DIGITS, data, sentence, slider,
 };
 use crate::creator::units::{EARTH_MASS_KG, EARTH_RADIUS_M, SOLAR_LUMINOSITY_W, SOLAR_RADIUS_M};
 use crate::creator::{Assessed, CreatorKind, DefaultMark, Linked};
@@ -77,6 +77,13 @@ fn set_by_user(assessed: &Assessed, field: &str) -> bool {
     assessed.payload.get(field).is_some()
 }
 
+fn colours(a: &Assessed) -> Colours {
+    Colours {
+        body: a.colour_linear_srgb,
+        reference: a.reference_colour_linear_srgb,
+    }
+}
+
 fn star(model: &mut AidModel, state: &CreatorState, a: &Assessed, catalog: &Catalog) {
     let (Some(mass_solar), Some(radius), Some(temperature), Some(watts)) = (
         number_of(a, "mass_solar"),
@@ -111,7 +118,7 @@ fn star(model: &mut AidModel, state: &CreatorState, a: &Assessed, catalog: &Cata
         state.name.trim(),
         2.0 * radius.value_si,
         data::SUN,
-        a.colour_linear_srgb,
+        colours(a),
         catalog,
     );
 }
@@ -140,7 +147,7 @@ fn planet(model: &mut AidModel, state: &CreatorState, a: &Assessed, catalog: &Ca
         state.name.trim(),
         2.0 * radius.value_si,
         data::EARTH,
-        None,
+        colours(a),
         catalog,
     );
 }

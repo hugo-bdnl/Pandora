@@ -50,6 +50,7 @@ pub fn modify(
             ),
             ModifyField::Position => {
                 frame_choice(ui, state, &model, view);
+                hint(ui, &catalog.tr(aid_tx::AU_HINT, &[]), false);
                 vector_row(
                     ui,
                     pane,

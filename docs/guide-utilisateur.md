@@ -354,7 +354,7 @@ Pour passer vite de la création à l'impact, augmentez la vitesse du temps. À 
 
 1. Sélectionnez le corps, puis cliquez « Modifier… ».
 2. Changez « Masse », « Rayon », « Position » ou « Vitesse ». Les champs sont préremplis avec les valeurs actuelles.
-3. Pour la position et la vitesse, choisissez le « Repère » : « Relatif au primaire » (défaut) ou « Barycentrique de la région ».
+3. Les unités sont celles de la création : masse en kg (« 5,97217 × 10²⁴ »), rayon en km (en m sous 1 km), position en au, vitesse en km/s. Pour la position et la vitesse, choisissez « Mesuré depuis » : « l'astre central » (défaut) ou « le centre de gravité du système ».
 4. Après un changement de masse, choisissez la « Loi de rayon » : « Par défaut », « Densité constante », « Rayon constant », ou « Relation stellaire » (étoiles seulement).
 5. Réglez « Quand », puis cliquez « Appliquer ».
 

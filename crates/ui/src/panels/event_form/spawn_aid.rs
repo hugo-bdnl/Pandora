@@ -8,7 +8,7 @@ use pandora_i18n::{Arg, Catalog, Lang};
 
 use crate::creator::aid::draw::{self, AidAction};
 use crate::creator::aid::{
-    self, AidKind, AidModel, PresetValues, SliderModel, data, sentence, slider,
+    self, AidKind, AidModel, Colours, PresetValues, SliderModel, data, sentence, slider,
 };
 use crate::events_view::SpawnKindView;
 use crate::format::MISSING;
@@ -67,7 +67,7 @@ fn build(state: &SpawnState, kind: AidKind, catalog: &Catalog) -> AidModel {
         state.name.trim(),
         diameter,
         data::small_landmark(diameter),
-        None,
+        Colours::default(),
         catalog,
     );
     if let Some(density) = density {

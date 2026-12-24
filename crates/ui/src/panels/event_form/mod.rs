@@ -223,7 +223,7 @@ fn build(
             Some(info) => Form::Creator(Box::new(creator::CreatorState::modify(
                 view, catalog, info,
             )?)),
-            None => Form::Modify(modify::ModifyState::new(view, id)?),
+            None => Form::Modify(modify::ModifyState::new(view, id)?.localized(catalog.lang())),
         },
         FormRequest::Create(kind) => {
             Form::Creator(Box::new(creator::CreatorState::create(view, catalog, kind)))

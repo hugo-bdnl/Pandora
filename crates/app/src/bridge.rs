@@ -146,7 +146,7 @@ pub fn render_emission(o: &ObjectSample) -> Option<pandora_render::Emission> {
 }
 
 /// Teinte unie d'un corps créé, pour le rendu (ADR-0032 point 4).
-fn render_tint(tint: UniformTint) -> Tint {
+pub(crate) fn render_tint(tint: UniformTint) -> Tint {
     let class = match tint.composition.class() {
         CompositionClass::Rock => TintClass::Rock,
         CompositionClass::Ice => TintClass::Ice,

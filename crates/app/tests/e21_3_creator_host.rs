@@ -1069,3 +1069,42 @@ fn minor4_a_dead_computation_is_reported_to_the_form() {
     product.open(FormRequest::Create(CreatorKind::Planet));
     assert!(product.ui.event_form_mut().feed().evaluator_lost);
 }
+
+/// Couleurs de la comparaison (lot 3b) : corps noir pour une étoile et pour le Soleil, teinte d'ADR-0032 pour une
+/// planète.
+#[test]
+fn e21_3b_the_host_gives_the_colours_of_the_comparison() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    let black_body = |t: f64| {
+        let rgb = pandora_render::stars::color::blackbody_srgb_linear(t);
+        let max = rgb[0].max(rgb[1]).max(rgb[2]);
+        rgb.map(|c| (c / max) as f32)
+    };
+    for kind in [CreatorKind::Star, CreatorKind::Planet] {
+        product.open(FormRequest::Create(kind));
+        product.settle();
+        let view = product.host.view().expect("vue");
+        let draft = product.form().draft().expect("saisie").clone();
+        let t = product.host.present_tdb_s().0;
+        let (answer, _) =
+            pandora_app::creator_eval::with_context(&view, &fx.registries, t, |ctx| {
+                pandora_app::creator_eval::evaluate_draft(&draft, ctx)
+            });
+        let got = answer.result.expect("évaluation");
+        let colour = got.colour_linear_srgb.expect("couleur");
+        if kind == CreatorKind::Star {
+            let temperature = got.value(Linked::Temperature).expect("température").value_si;
+            assert_eq!(colour, black_body(temperature));
+            assert_eq!(got.reference_colour_linear_srgb, Some(black_body(5_772.0)));
+        } else {
+            let albedo = got.value(Linked::Albedo).expect("albédo").value_si;
+            let tint = pandora_render::Tint {
+                class: pandora_render::TintClass::Rock,
+                bond_albedo: albedo as f32,
+            };
+            assert_eq!(colour, tint.reflectance());
+            assert_eq!(got.reference_colour_linear_srgb, None);
+        }
+    }
+}

@@ -1,16 +1,23 @@
 //! Dessin de la rubrique « Préréglages », réutilisable par tout formulaire : il rend l'action, le formulaire l'applique.
 
-use egui::{Color32, RichText};
+use egui::text::{LayoutJob, TextWrapping};
+use egui::{Align2, Color32, FontId, TextFormat, TextStyle, pos2, vec2};
 
-use super::{AidModel, BAR, CANVAS, Comparison, GAP, Shape, VISIBLE_MIN};
+use super::{AidModel, Comparison, SHAPE_HEIGHT, VISIBLE_MIN, shapes};
 
-/// Teinte d'un corps sans couleur calculée, et du repère.
-const BODY_COLOR: Color32 = Color32::from_rgb(120, 170, 235);
-const REFERENCE_COLOR: Color32 = Color32::from_rgb(170, 170, 170);
+/// Teintes propres au dessin (convention) : une étoile sans couleur calculée, la Terre, un petit corps, la Lune.
+const STAR_WHITE: Color32 = Color32::from_rgb(235, 235, 235);
+const EARTH_BLUE: Color32 = Color32::from_rgb(74, 118, 168);
+const ROCK_BROWN: Color32 = Color32::from_rgb(140, 122, 104);
+const MOON_GREY: Color32 = Color32::from_rgb(170, 170, 170);
+/// Séparateur entre le terme technique et le nom de l'astre d'un préréglage.
+const NAME_SEPARATOR: &str = " · ";
 /// Préréglages par ligne et largeur d'une colonne, points.
 const COLUMNS: usize = 2;
 const COLUMN_WIDTH: f32 = 220.0;
 const SLIDER_WIDTH: f32 = 220.0;
+/// Marge de la bande de comparaison, points.
+const MARGIN: f32 = 6.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum AidAction {
@@ -21,15 +28,32 @@ pub enum AidAction {
     Slide(f64),
 }
 
+/// « Terme technique · Astre » : le terme en texte normal, l'astre atténué.
+fn preset_job(ui: &egui::Ui, name: &str, active: bool) -> LayoutJob {
+    let font = TextStyle::Button.resolve(ui.style());
+    let visuals = ui.visuals();
+    let (term_color, body_color) = if active {
+        (visuals.selection.stroke.color, visuals.selection.stroke.color)
+    } else {
+        (visuals.text_color(), visuals.weak_text_color())
+    };
+    let (term, body) = name.find(NAME_SEPARATOR).map_or((name, ""), |at| name.split_at(at));
+    let mut job = LayoutJob::default();
+    job.append(term, 0.0, TextFormat::simple(font.clone(), term_color));
+    job.append(body, 0.0, TextFormat::simple(font, body_color));
+    job
+}
+
 fn presets(ui: &mut egui::Ui, id: &str, model: &AidModel, action: &mut AidAction) {
     ui.strong(&model.heading);
     egui::Grid::new((id, "presets"))
         .num_columns(COLUMNS)
         .min_col_width(COLUMN_WIDTH)
-        .spacing([8.0, 2.0])
+        .spacing([4.0, 3.0])
         .show(ui, |ui| {
             for (index, (name, active)) in model.presets.iter().enumerate() {
-                if ui.selectable_label(*active, name).clicked() {
+                let button = egui::Button::new(preset_job(ui, name, *active)).selected(*active);
+                if ui.add(button).clicked() {
                     *action = AidAction::Preset(index);
                 }
                 if index % COLUMNS == COLUMNS - 1 {
@@ -39,58 +63,83 @@ fn presets(ui: &mut egui::Ui, id: &str, model: &AidModel, action: &mut AidAction
         });
 }
 
-fn body_color(colour: Option<[f32; 3]>) -> Color32 {
-    let Some([r, g, b]) = colour else {
-        return BODY_COLOR;
-    };
-    let max = r.max(g).max(b);
-    if max.is_nan() || max <= 0.0 {
-        return BODY_COLOR;
-    }
-    egui::Rgba::from_rgb(r / max, g / max, b / max).into()
+fn linear(colour: Option<[f32; 3]>, fallback: Color32) -> Color32 {
+    colour.map_or(fallback, |[r, g, b]| egui::Rgba::from_rgb(r, g, b).into())
 }
 
-/// Les deux formes, posées sur la même ligne de base ; une forme trop petite n'est pas dessinée.
-fn shapes(painter: &egui::Painter, rect: egui::Rect, c: &Comparison) {
-    let base = rect.bottom();
-    let mut x = rect.left();
-    let color = body_color(c.colour);
+/// Couleurs du corps et du repère rond.
+fn colours(c: &Comparison) -> (Color32, Color32) {
+    let (body, reference) = if c.colours.reference.is_some() {
+        (STAR_WHITE, STAR_WHITE)
+    } else if c.earth {
+        (ROCK_BROWN, EARTH_BLUE)
+    } else {
+        (ROCK_BROWN, MOON_GREY)
+    };
+    (
+        linear(c.colours.body, body),
+        linear(c.colours.reference, reference),
+    )
+}
+
+/// Bande noire sur toute la largeur : les deux objets posés sur la même ligne de base, chacun avec son nom et sa taille
+/// dessous, puis le rapport. Une forme trop petite n'est pas dessinée.
+fn comparison(ui: &mut egui::Ui, c: &Comparison) {
+    let font: FontId = TextStyle::Body.resolve(ui.style());
+    let line = ui.fonts_mut(|f| f.row_height(&font));
+    let height = MARGIN + SHAPE_HEIGHT + 3.0 * line + 2.0 * MARGIN;
+    let (rect, response) =
+        ui.allocate_exact_size(vec2(ui.available_width(), height), egui::Sense::hover());
+    let label = [
+        c.body.0.as_str(),
+        c.body.1.as_str(),
+        c.reference.0.as_str(),
+        c.reference.1.as_str(),
+        c.ratio.as_str(),
+    ]
+    .join(", ");
+    ui.ctx()
+        .accesskit_node_builder(response.id, |node| node.set_label(label));
+    let painter = ui.painter().with_clip_rect(rect);
+    painter.rect_filled(rect, 4.0, Color32::BLACK);
+    let base = rect.top() + MARGIN + SHAPE_HEIGHT;
+    let half = rect.width() / 2.0;
+    let (body_color, disc_color) = colours(c);
+    let columns = [
+        (rect.left() + half / 2.0, &c.body),
+        (rect.left() + half * 1.5, &c.reference),
+    ];
     if c.body_px >= VISIBLE_MIN {
         let radius = c.body_px / 2.0;
-        painter.circle_filled(egui::pos2(x + radius, base - radius), radius, color);
+        painter.circle_filled(pos2(columns[0].0, base - radius), radius, body_color);
     }
-    x += c.body_px + GAP;
-    if c.reference_px < VISIBLE_MIN {
-        return;
+    if c.reference_px >= VISIBLE_MIN {
+        let (wide, tall) = c.shape.extent();
+        let size = vec2(wide as f32, tall as f32) * c.reference_px;
+        let min = pos2(columns[1].0 - size.x / 2.0, base - size.y);
+        shapes::draw(
+            &painter,
+            egui::Rect::from_min_size(min, size),
+            c.shape,
+            disc_color,
+        );
     }
-    let size = match c.shape {
-        Shape::Disc => {
-            let radius = c.reference_px / 2.0;
-            painter.circle_filled(
-                egui::pos2(x + radius, base - radius),
-                radius,
-                REFERENCE_COLOR,
-            );
-            return;
+    let text = ui.visuals().strong_text_color();
+    for (x, (name, size)) in columns {
+        for (row, value) in [name, size].into_iter().enumerate() {
+            // Un nom long est coupé par « … » : il ne recouvre pas la colonne voisine.
+            let mut job = LayoutJob::simple_singleline(value.clone(), font.clone(), text);
+            job.wrap = TextWrapping::truncate_at_width(half - MARGIN);
+            let galley = painter.layout_job(job);
+            let at = pos2(x - galley.size().x / 2.0, base + MARGIN + row as f32 * line);
+            painter.galley(at, galley, text);
         }
-        Shape::Length => egui::vec2(c.reference_px, BAR),
-        Shape::Height => egui::vec2(BAR, c.reference_px),
-    };
-    let bar = egui::Rect::from_min_size(egui::pos2(x, base - size.y), size);
-    painter.rect_filled(bar, 0.0, REFERENCE_COLOR);
-}
-
-fn comparison(ui: &mut egui::Ui, c: &Comparison) {
-    ui.horizontal(|ui| {
-        let (rect, _) =
-            ui.allocate_exact_size(egui::vec2(CANVAS.0, CANVAS.1), egui::Sense::hover());
-        shapes(ui.painter(), rect, c);
-        ui.vertical(|ui| {
-            for line in &c.lines {
-                ui.add(egui::Label::new(RichText::new(line).small()).wrap());
-            }
-        });
-    });
+    }
+    let at = pos2(rect.center().x, base + MARGIN + 2.0 * line);
+    painter.text(at, Align2::CENTER_TOP, &c.ratio, font, text);
+    for hidden in &c.too_small {
+        ui.label(hidden);
+    }
 }
 
 /// Dessine la rubrique ; `id` distingue les formulaires.

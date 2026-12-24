@@ -151,8 +151,10 @@ pub struct Assessed {
     pub plane: Option<PlaneChoice>,
     pub values: Vec<LinkedValue>,
     pub luminosity_w: Option<f64>,
-    /// Étoile : sRGB linéaire du corps noir à sa température, calculé par l'hôte (comparaison dessinée).
+    /// sRGB linéaire de l'astre, calculé par l'hôte (comparaison dessinée) : corps noir ou teinte d'ADR-0032.
     pub colour_linear_srgb: Option<[f32; 3]>,
+    /// Étoile : la couleur du Soleil (5 772 K), à laquelle elle se compare.
+    pub reference_colour_linear_srgb: Option<[f32; 3]>,
     pub equilibrium_temperature_k: Option<f64>,
     /// Étoiles de la région dont le rayon ou la température est hors modèle (TX-03).
     pub off_model_stars: Vec<ObjectId>,

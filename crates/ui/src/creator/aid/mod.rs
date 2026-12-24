@@ -4,6 +4,7 @@
 
 pub mod data;
 pub mod draw;
+pub mod shapes;
 pub mod sentence;
 pub mod slider;
 
@@ -14,12 +15,9 @@ use crate::format::plain_number;
 
 pub use self::data::{AidKind, Landmark, Preset, PresetValues, Shape};
 
-/// Zone de dessin de la comparaison, points.
-pub const CANVAS: (f32, f32) = (170.0, 76.0);
-/// Écart entre les deux formes, points.
-pub const GAP: f32 = 14.0;
-/// Épaisseur d'une barre, points.
-pub const BAR: f32 = 7.0;
+/// Hauteur des formes et largeur d'une des deux colonnes de la comparaison, points.
+pub const SHAPE_HEIGHT: f32 = 58.0;
+pub const COLUMN_WIDTH: f32 = 200.0;
 /// En dessous, une forme ne se voit pas : elle est signalée, jamais grossie.
 pub const VISIBLE_MIN: f32 = 2.0;
 /// Chiffres significatifs d'une phrase, et des températures.
@@ -64,17 +62,20 @@ pub fn body_length(metres: f64, lang: Lang) -> String {
     length(metres, DIGITS, KM, lang)
 }
 
-/// Longueurs des deux formes à la même échelle, points : le corps (diamètre) et le repère.
+/// Le diamètre du corps et la grandeur citée du repère à la même échelle, points.
 pub fn scaled(body_m: f64, reference: Landmark) -> (f32, f32) {
     let size = reference.size_m;
-    let (tall_m, wide_m, fixed) = match reference.shape {
-        Shape::Disc => (size, size, 0.0),
-        Shape::Height => (size, 0.0, BAR),
-        Shape::Length => (0.0, size, 0.0),
-    };
-    let scale = (f64::from(CANVAS.1) / body_m.max(tall_m))
-        .min(f64::from(CANVAS.0 - GAP - fixed) / (body_m + wide_m));
+    let (wide, tall) = reference.shape.extent();
+    let scale = (f64::from(SHAPE_HEIGHT) / body_m.max(tall * size))
+        .min(f64::from(COLUMN_WIDTH) / body_m.max(wide * size));
     ((body_m * scale) as f32, (size * scale) as f32)
+}
+
+/// Couleurs calculées par l'hôte (sRGB linéaire) ; sans elles, le dessin prend ses teintes propres.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Colours {
+    pub body: Option<[f32; 3]>,
+    pub reference: Option<[f32; 3]>,
 }
 
 /// Comparaison à dessiner, avec ses textes.
@@ -83,9 +84,14 @@ pub struct Comparison {
     pub body_px: f32,
     pub reference_px: f32,
     pub shape: Shape,
-    /// sRGB linéaire du corps noir de l'étoile, calculée par l'hôte.
-    pub colour: Option<[f32; 3]>,
-    pub lines: Vec<String>,
+    pub colours: Colours,
+    /// Le repère est la Terre : elle se dessine en bleu.
+    pub earth: bool,
+    /// Nom puis taille, sous chaque objet.
+    pub body: (String, String),
+    pub reference: (String, String),
+    pub ratio: String,
+    pub too_small: Vec<String>,
 }
 
 /// Compare un corps de diamètre `body_m`, nommé `name`, au repère.
@@ -93,7 +99,7 @@ pub fn compare(
     name: &str,
     body_m: f64,
     reference: Landmark,
-    colour: Option<[f32; 3]>,
+    colours: Colours,
     catalog: &Catalog,
 ) -> Option<Comparison> {
     if !(body_m.is_finite() && body_m > 0.0) {
@@ -102,7 +108,6 @@ pub fn compare(
     let lang = catalog.lang();
     let (body_px, reference_px) = scaled(body_m, reference);
     let reference_name = catalog.tr(reference.name_key, &[]);
-    let named = |name: &str, size: String| format!("{name} · {size}");
     // Un astre se lit en km ; un repère terrestre reste en mètres jusqu'à 10 km (« 8 849 m »).
     let body_size = if reference.size_m >= data::EARTH.size_m {
         length(body_m, DIGITS + 1, KM, lang)
@@ -111,22 +116,21 @@ pub fn compare(
     };
     let reference_size = length(reference.size_m, REFERENCE_DIGITS, 10.0 * KM, lang);
     let ratio = number(body_m / reference.size_m, DIGITS, lang);
-    let mut lines = vec![
-        named(name, body_size),
-        named(&reference_name, reference_size),
-        catalog.tr(reference.ratio_key, &[("ratio", Arg::Str(&ratio))]),
-    ];
-    for (px, hidden) in [(body_px, name), (reference_px, reference_name.as_str())] {
-        if px < VISIBLE_MIN {
-            lines.push(catalog.tr(tx::TOO_SMALL, &[("name", Arg::Str(hidden))]));
-        }
-    }
+    let too_small = [(body_px, name), (reference_px, reference_name.as_str())]
+        .into_iter()
+        .filter(|(px, _)| *px < VISIBLE_MIN)
+        .map(|(_, hidden)| catalog.tr(tx::TOO_SMALL, &[("name", Arg::Str(hidden))]))
+        .collect();
     Some(Comparison {
         body_px,
         reference_px,
         shape: reference.shape,
-        colour,
-        lines,
+        colours,
+        earth: reference.name_key == data::EARTH.name_key,
+        body: (name.to_owned(), body_size),
+        ratio: catalog.tr(reference.ratio_key, &[("ratio", Arg::Str(&ratio))]),
+        reference: (reference_name, reference_size),
+        too_small,
     })
 }
 

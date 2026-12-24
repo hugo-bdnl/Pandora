@@ -12,7 +12,7 @@ use egui_kittest::kittest::Queryable;
 use pandora_i18n::keys::ui;
 use pandora_i18n::{Arg, Lang};
 use pandora_model::{CategoryId, Fidelity, ObjectId, StateVector};
-use pandora_ui::creator::units::AU_M;
+use pandora_ui::creator::units::{AU_M, KM_M};
 use pandora_ui::panels::event_form::modify::{
     self, FrameChoice, LawChoice, ModifyField, ModifyState,
 };
@@ -134,6 +134,10 @@ fn modify_earth(scene: &Scene, exact: bool) -> (ModifyState, ObjectId) {
     (ModifyState::new(&view, earth).expect("formulaire"), earth)
 }
 
+fn close(text: &str, wanted: f64) -> bool {
+    parse_number(text).is_some_and(|v| (v - wanted).abs() <= 1.0e-9 * wanted.abs())
+}
+
 fn payload_of(
     result: Result<
         pandora_ui::panels::event_form::when::Submission,
@@ -164,7 +168,7 @@ fn ef16_modify_form_offers_exactly_mass_radius_position_velocity() {
         ]
     );
     let units: Vec<&str> = model.fields.iter().map(|f| f.unit).collect();
-    assert_eq!(units, vec!["kg", "m", "m", "m/s"]);
+    assert_eq!(units, vec!["kg", "km", "au", "km/s"]);
     let components: Vec<usize> = model.fields.iter().map(|f| f.components).collect();
     assert_eq!(components, vec![1, 1, 3, 3]);
     assert_eq!(model.fields[0].label, c.tr(ui::FORM_MASS, &[]));
@@ -350,7 +354,7 @@ fn ef17_a_chosen_law_is_sent() {
     }
     // Sans changement de masse, le contenu refuserait `radius_law` : le formulaire ne l'envoie pas.
     let (mut unchanged_mass, earth) = modify_earth(&scene, true);
-    unchanged_mass.radius = "6.4e6".to_owned();
+    unchanged_mass.radius = "6400".to_owned();
     unchanged_mass.law = LawChoice::ConstantDensity;
     let payload = payload_of(modify::submission(
         &unchanged_mass,
@@ -423,7 +427,7 @@ fn ef19_star_mass_out_of_domain_is_previewed_not_blocked() {
     // Lecture en masses solaires pour une étoile.
     let readback = &model.fields[0].readbacks[0];
     assert!(
-        readback.contains("M☉") && readback.contains("40"),
+        readback.contains("solar masses") && readback.contains("40"),
         "{readback}"
     );
 }
@@ -458,14 +462,15 @@ fn ef16_state_is_prefilled_from_the_exact_state_and_sent_in_the_region_frame() {
 
     // Préremplissage : relatif au primaire par défaut.
     assert_eq!(state.frame, FrameChoice::Primary);
-    assert_eq!(parse_number(&state.position[0]), Some(helio.position_m[0]));
-    assert_eq!(
-        parse_number(&state.velocity[2]),
-        Some(helio.velocity_m_per_s[2])
-    );
+    // Affichées en au et en km/s, à dix chiffres.
+    assert!(close(&state.position[0], helio.position_m[0] / AU_M));
+    assert!(close(
+        &state.velocity[2],
+        helio.velocity_m_per_s[2] / KM_M
+    ));
 
     // Une seule composante change : `local = saisi + (local - helio)` pour elle, bits exacts pour les autres.
-    state.velocity[1] = "1.5e4".to_owned();
+    state.velocity[1] = "15".to_owned();
     let payload = payload_of(modify::submission(&state, &v));
     let sent = &payload["state"];
     let expected_vy = 1.5e4 + (local.velocity_m_per_s[1] - helio.velocity_m_per_s[1]);
@@ -488,12 +493,12 @@ fn ef16_state_is_prefilled_from_the_exact_state_and_sent_in_the_region_frame() {
     // Repère barycentrique : la saisie est envoyée telle quelle.
     let mut bary = ModifyState::new(&v, earth).expect("formulaire");
     bary.set_frame(&v, FrameChoice::Barycentric);
-    assert_eq!(parse_number(&bary.position[0]), Some(local.position_m[0]));
-    bary.position[0] = "1.0e11".to_owned();
+    assert!(close(&bary.position[0], local.position_m[0] / AU_M));
+    bary.position[0] = "0.7".to_owned();
     let payload = payload_of(modify::submission(&bary, &v));
     assert_eq!(
         bits(&payload["state"]["position_m"])[0],
-        1.0e11_f64.to_bits()
+        (0.7 * AU_M).to_bits()
     );
 }
 

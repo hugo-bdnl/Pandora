@@ -39,7 +39,12 @@ pub fn check_mass(value: f64, limits: &EventLimits, massive: bool) -> Result<f64
 
 /// Rayon en m : fini, > 0, <= borne.
 pub fn radius(text: &str, limits: &EventLimits) -> Result<f64, FormRefusal> {
-    check_radius(number(text, Field::Radius)?, limits)
+    radius_in(text, 1.0, limits)
+}
+
+/// Rayon saisi dans l'unité de valeur `unit_m`, rendu en m.
+pub fn radius_in(text: &str, unit_m: f64, limits: &EventLimits) -> Result<f64, FormRefusal> {
+    check_radius(number(text, Field::Radius)? * unit_m, limits)
 }
 
 /// Contrôle d'un rayon déjà lu, en m.
