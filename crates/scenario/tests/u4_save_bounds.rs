@@ -110,6 +110,7 @@ fn file_with_events(n_events: u64) -> SaveFile {
         next_seq: n_events,
         next_runtime_object_id: 1,
         next_simulation_seq: 0,
+        next_region_id: None,
         regions: vec![region()],
         locals: vec![vec![ObjectId(0)]],
         store: vec![object(0)],

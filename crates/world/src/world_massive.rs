@@ -275,7 +275,7 @@ impl World {
         for change in changes {
             match change {
                 // Aiguillé vers `process_fidelity` avant `plan_massive` ; seul un autre appelant l'atteindrait ici.
-                Change::SetFidelity { .. } => return Ok(None),
+                Change::SetFidelity { .. } | Change::AddRegion { .. } => return Ok(None),
                 Change::AddObject { object, state } => {
                     let role = self
                         .categories

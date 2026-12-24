@@ -58,6 +58,8 @@ pub struct JumpLoss {
     pub pending_events: usize,
     /// Objets ajoutés à l'exécution (identifiant >= `FIRST_RUNTIME_OBJECT_ID`).
     pub runtime_objects: usize,
+    /// Régions créées à l'exécution (ADR-0030 point 4).
+    pub created_regions: usize,
 }
 
 impl JumpLoss {

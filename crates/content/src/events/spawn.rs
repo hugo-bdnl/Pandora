@@ -42,6 +42,7 @@ use std::collections::BTreeMap;
 
 use crate::bounds;
 use crate::categories::{Asteroid, Planet, Star, TestMass};
+use crate::creator::isolated::isolated_warnings;
 use crate::stellar::{self, Domain};
 use pandora_events::{
     AimQuery, Change, EventContext, EventError, EventKind, EventOutcome, EventType, Report,
@@ -453,11 +454,13 @@ impl EventType for SpawnBody {
         let resolved = resolve(&p, ctx, massive)?;
         let mut warnings = body_warnings(&p, massive);
         warnings.extend(resolved.warnings);
+        let changes = vec![Change::AddObject {
+            object: build_object(&p, ctx.event, massive),
+            state: Some(resolved.state),
+        }];
+        warnings.extend(isolated_warnings(ctx, &changes));
         Ok(EventOutcome {
-            changes: vec![Change::AddObject {
-                object: build_object(&p, ctx.event, massive),
-                state: Some(resolved.state),
-            }],
+            changes,
             report: Some(Report {
                 title: MessageKey::from_static(REPORT_TITLE),
                 items: Vec::new(),

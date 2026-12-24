@@ -202,6 +202,7 @@ pub const MODEL_TIDAL_ENTRY_GEOMETRY: &str = "ui-model-tidal-entry-geometry";
 pub const EVENT_KIND_MODIFY_BODY: &str = "ui-event-kind-modify-body";
 pub const EVENT_KIND_SPAWN_BODY: &str = "ui-event-kind-spawn-body";
 pub const EVENT_KIND_CREATE_BODY: &str = "ui-event-kind-create-body";
+pub const EVENT_KIND_CREATE_SYSTEM: &str = "ui-event-kind-create-system";
 pub const JOURNAL_CREATION_STAR: &str = "ui-journal-creation-star";
 pub const JOURNAL_CREATION_PLANET: &str = "ui-journal-creation-planet";
 pub const JOURNAL_CREATION_ASTEROID: &str = "ui-journal-creation-asteroid";
@@ -628,6 +629,7 @@ pub const ALL: &[&str] = &[
     EVENT_KIND_MODIFY_BODY,
     EVENT_KIND_SPAWN_BODY,
     EVENT_KIND_CREATE_BODY,
+    EVENT_KIND_CREATE_SYSTEM,
     JOURNAL_CREATION_STAR,
     JOURNAL_CREATION_PLANET,
     JOURNAL_CREATION_ASTEROID,

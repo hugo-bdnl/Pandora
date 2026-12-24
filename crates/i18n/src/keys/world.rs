@@ -11,10 +11,10 @@ pub const REWIND_BEFORE_ANCHOR: &str = "world-rewind-before-anchor";
 /// Arguments : `t_tdb_s`, `time_tdb_s`.
 pub const REWIND_TO_FUTURE: &str = "world-rewind-to-future";
 pub const JUMP_WITH_TEST_MASSES: &str = "world-jump-with-test-masses";
-/// Arguments : `applied_events`, `pending_events`, `runtime_objects`, `target_tdb_s`.
+/// Arguments : `applied_events`, `pending_events`, `runtime_objects`, `created_regions`, `target_tdb_s`.
 pub const JUMP_DROPS_RUNTIME_OBJECTS: &str = "world-jump-drops-runtime-objects";
 /// Notice `Info` d'un saut confirmé qui a perdu des changements (A-25) ; le refus garde la clé ci-dessus.
-/// Arguments : `applied_events`, `pending_events`, `runtime_objects`, `target_tdb_s`.
+/// Arguments : `applied_events`, `pending_events`, `runtime_objects`, `created_regions`, `target_tdb_s`.
 pub const JUMP_CHANGES_DROPPED: &str = "world-jump-changes-dropped";
 /// Arguments : `event`.
 pub const EVENT_NOT_FOUND: &str = "world-event-not-found";
@@ -71,6 +71,9 @@ pub const SAVE_PROVENANCE: &str = "world-save-provenance";
 pub const SAVE_SIMULATION_EVENT: &str = "world-save-simulation-event";
 pub const SAVE_HALTED: &str = "world-save-halted";
 
+/// Arguments : `max`.
+pub const TOO_MANY_REGIONS: &str = "world-too-many-regions";
+
 pub const ALL: &[&str] = &[
     OUT_OF_RANGE,
     CHANNEL,
@@ -99,6 +102,7 @@ pub const ALL: &[&str] = &[
     EVENTS_UNAVAILABLE,
     REPLAY_STOPPED,
     EVENT_MASSIVE_UNSUPPORTED,
+    TOO_MANY_REGIONS,
     EVENT_BEFORE_PRESENT,
     PUBLISH_OBJECT_OMITTED,
     PUBLISH_FAILED,
@@ -117,7 +121,7 @@ mod tests {
     #[test]
     fn keys_are_unique_and_prefixed() {
         assert!(ALL.iter().all(|k| k.starts_with("world-")));
-        assert_eq!(ALL.len(), 36);
+        assert_eq!(ALL.len(), 37);
         let mut sorted = ALL.to_vec();
         sorted.sort_unstable();
         sorted.dedup();

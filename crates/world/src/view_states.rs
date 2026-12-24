@@ -3,11 +3,12 @@
 //! événement (`world_events.rs`), plus les systèmes de lunes vivants (TX-09, TX-10).
 
 use pandora_events::StateLookup;
-use pandora_model::{ObjectId, RegionId, StateVector};
+use pandora_model::{ObjectId, Region, RegionId, StateVector};
 use pandora_sim::IauPole;
 
 use crate::publish_view::PublishView;
 use crate::world::World;
+use crate::world_regions::region_offset_m;
 
 /// `(α0, δ0)` en radians du pôle à `t_tdb_s`.
 pub(crate) fn pole_radec_rad(pole: &IauPole, t_tdb_s: f64) -> (f64, f64) {
@@ -55,6 +56,14 @@ impl StateLookup for ViewStates<'_> {
 
     fn primary(&self, region: RegionId) -> Option<ObjectId> {
         self.view.regions().iter().find(|r| r.id == region)?.primary
+    }
+
+    fn regions(&self) -> Vec<Region> {
+        self.view.regions().to_vec()
+    }
+
+    fn region_offset_m(&self, region: RegionId) -> Option<[f64; 3]> {
+        region_offset_m(self.view.regions(), region)
     }
 
     fn live_moon_systems(&self) -> Vec<(ObjectId, Vec<ObjectId>)> {

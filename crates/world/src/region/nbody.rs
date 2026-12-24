@@ -827,6 +827,9 @@ where
                 test_mass(local, self)?;
             }
             Change::SetFidelity { .. } => {}
+            Change::AddRegion { .. } => {
+                return Err(invalid("région N-corps : AddRegion relève du monde"));
+            }
         }
         Ok(())
     }

@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use pandora_model::{CategoryRegistry, ObjectId, ObjectStore, RegionId, StateVector};
+use pandora_model::{CategoryRegistry, ObjectId, ObjectStore, Region, RegionId, StateVector};
 
 use crate::aim::AimQuery;
 use crate::change::EventOutcome;
@@ -47,6 +47,17 @@ pub trait StateLookup {
         None
     }
 
+    /// Régions du monde, par `RegionId` croissant (ADR-0030). Défaut : aucune.
+    fn regions(&self) -> Vec<Region> {
+        Vec::new()
+    }
+
+    /// Décalage, en mètres, de l'origine de `region` depuis celle de la région 0. `None` : l'une des deux est inconnue.
+    fn region_offset_m(&self, region: RegionId) -> Option<[f64; 3]> {
+        let _ = region;
+        None
+    }
+
     /// Systèmes de lunes encore intégrés à part à `ctx.t_tdb_s` (ADR-0029) : `(planète, lunes)`. Ne sert qu'à
     /// l'évaluation d'avant validation (TX-09, TX-10), jamais à `apply`.
     fn live_moon_systems(&self) -> Vec<(ObjectId, Vec<ObjectId>)> {
@@ -79,6 +90,20 @@ pub trait EventType: Send + Sync {
     /// identifiant d'un ajout planifié serait réattribué à une saisie ultérieure. OBLIGATOIRE, sans défaut : un type
     /// tiers qui crée des objets ne peut pas l'oublier ; un type qui n'en crée pas répond `Vec::new()`.
     fn created_object_ids(&self, payload: &serde_json::Value) -> Vec<u64>;
+    /// `RegionId` des régions que la charge utile crée (ADR-0030 point 2). Défaut : aucune.
+    fn created_region_ids(&self, payload: &serde_json::Value) -> Vec<u32> {
+        let _ = payload;
+        Vec::new()
+    }
+    /// Attribue à la saisie le `RegionId` de la région que l'événement crée (ADR-0030 point 2) : `first_free` est le
+    /// prochain identifiant libre du monde ; rend la charge utile qui le porte et le prochain libre. Défaut : aucune.
+    fn assign_region_id(
+        &self,
+        payload: serde_json::Value,
+        first_free: u32,
+    ) -> Result<(serde_json::Value, u32), EventError> {
+        Ok((payload, first_free))
+    }
     /// Attribue à la saisie les `ObjectId` des objets que l'événement crée (ADR-0021 règle 7) : `first_free` est le
     /// prochain identifiant libre du monde ; rend la charge utile qui les porte et le prochain identifiant libre
     /// (`first_free` + nombre d'identifiants pris). Défaut : l'événement ne crée aucun objet.

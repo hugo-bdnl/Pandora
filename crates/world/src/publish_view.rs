@@ -25,7 +25,7 @@ use pandora_coords::UniversePos;
 use pandora_coords::glam::{DQuat, DVec3};
 use pandora_model::{
     CategoryId, CategoryRegistry, DynamicsRole, EmissionModel, ModelError, ModelId, ObjectId,
-    ObjectStore, Region, SelectedState, StateVector, UniformTint, keys,
+    ObjectStore, Region, RegionId, SelectedState, StateVector, UniformTint, keys,
 };
 use pandora_sim::IauPole;
 use rayon::prelude::*;
@@ -300,6 +300,8 @@ pub(crate) struct Reading<'a, R> {
     pub(crate) plan: &'a ReadPlan,
     /// Objets créés par un événement, avec l'époque de leur événement créateur (`None` : événement absent du journal).
     pub(crate) creations: &'a BTreeMap<ObjectId, Option<f64>>,
+    /// Instant de création de chaque région créée à l'exécution : avant lui, elle est omise de l'image.
+    pub(crate) births: &'a BTreeMap<RegionId, f64>,
     pub(crate) grid_epoch_tdb_s: f64,
 }
 
@@ -462,8 +464,12 @@ impl<R: RegionRead> Reading<'_, R> {
         out.t_tdb_s = t_tdb_s;
         out.objects.clear();
         out.fidelity_by_region.clear();
-        out.fidelity_by_region
-            .extend(self.regions.iter().map(|r| (r.id, r.fidelity)));
+        out.fidelity_by_region.extend(
+            self.regions
+                .iter()
+                .filter(|r| self.births.get(&r.id).is_none_or(|born| *born <= t_tdb_s))
+                .map(|r| (r.id, r.fidelity)),
+        );
         // Sans objet créé, tout lisible : une seule passe (étape A) ; sinon, ou au premier échec, le lot.
         if self.creations.is_empty()
             && let Some(direct) = &self.plan.direct
@@ -544,6 +550,7 @@ pub struct PublishView {
     /// Les mêmes lecteurs, prêts pour `Reading` (construits une fois : une lecture ne crée aucun tableau, M2 de la revue du lot 1e).
     readers: Vec<ViewRead>,
     creations: BTreeMap<ObjectId, Option<f64>>,
+    births: BTreeMap<RegionId, f64>,
     stats: SnapshotStats,
     plan: Arc<ReadPlan>,
     /// Systèmes de lunes vivants `(planète, lunes)` à la prise (TX-10).
@@ -562,6 +569,7 @@ pub(crate) struct ViewParts {
     pub(crate) regions: Arc<Vec<Region>>,
     pub(crate) views: Vec<Arc<dyn RegionReadView>>,
     pub(crate) creations: BTreeMap<ObjectId, Option<f64>>,
+    pub(crate) births: BTreeMap<RegionId, f64>,
     pub(crate) stats: SnapshotStats,
     pub(crate) plan: Arc<ReadPlan>,
     pub(crate) systems: Vec<(ObjectId, Vec<ObjectId>)>,
@@ -583,6 +591,7 @@ impl PublishView {
                 .collect(),
             views: parts.views,
             creations: parts.creations,
+            births: parts.births,
             stats: parts.stats,
             plan: parts.plan,
             systems: parts.systems,
@@ -614,6 +623,7 @@ impl PublishView {
             readers: &self.readers,
             plan: &self.plan,
             creations: &self.creations,
+            births: &self.births,
             grid_epoch_tdb_s: self.grid_epoch_tdb_s,
         })
     }

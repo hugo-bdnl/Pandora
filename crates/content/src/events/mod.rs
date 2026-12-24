@@ -1,6 +1,7 @@
 //! Types d'événements livrés ; une ligne d'enregistrement par type dans `builtin.rs` (chaîne P7, P5, P6).
 
 pub mod create;
+pub mod create_system;
 pub mod impact;
 pub mod mass_laws;
 pub mod modify;
@@ -11,6 +12,7 @@ pub mod spawn;
 pub mod tidal_warning;
 
 pub use create::CreateBody;
+pub use create_system::{CreateSystem, NewSystem, PosedSystem, evaluate_new_system};
 pub use impact::Impact;
 pub use mass_laws::RadiusLaw;
 pub use modify::ModifyBody;

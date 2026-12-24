@@ -155,6 +155,8 @@ pub struct World {
     /// Compteur des `seq` des événements de simulation (ADR-0023 point 4), ajouté à `SIMULATION_SEQ_BASE` : monotone,
     /// jamais restauré par un snapshot, un retour arrière ni un rejeu.
     pub(crate) next_simulation_seq: u64,
+    /// Prochain `RegionId` d'une région créée (ADR-0030 point 2) : monotone, jamais restauré.
+    pub(crate) next_region_id: u32,
     /// Ancre rejouable (A-40) : celle de la construction, renouvelée par un saut, conservée par une partie chargée.
     pub(crate) origin: Origin,
     /// Plan de lecture du magasin et de l'index (ADR-0028) : calculé à la demande, effacé par `invalidate_read_plan`.
@@ -611,6 +613,7 @@ impl World {
         );
         let snapshots = SnapshotRing::new(cfg.snapshot_policy, anchor);
         let next_runtime_object_id = store.next_id().0;
+        let next_region_id = regions.last().map_or(1, |r| r.id.0.saturating_add(1));
         let mut world = Self {
             categories,
             registries: None,
@@ -635,6 +638,7 @@ impl World {
             next_seq: 0,
             next_runtime_object_id,
             next_simulation_seq: 0,
+            next_region_id,
             origin,
             read_plan: Mutex::new(None),
             orientations: Arc::default(),
@@ -739,12 +743,14 @@ impl World {
             .map(|e| LiveRead(e.propagator.as_ref()))
             .collect();
         let creations = self.creation_epochs();
+        let births = self.region_births();
         f(&Reading {
             store: &self.store,
             regions: &self.regions,
             readers: &readers,
             plan: &plan,
             creations: &creations,
+            births: &births,
             grid_epoch_tdb_s: self.grid_epoch_tdb_s,
         })
     }
@@ -822,6 +828,7 @@ impl World {
             regions: Arc::clone(&self.regions),
             views,
             creations: self.creation_epochs(),
+            births: self.region_births(),
             stats: self.snapshots.stats(),
             plan: self.checked_read_plan(),
             systems: self.live_moon_systems(),

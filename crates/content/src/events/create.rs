@@ -19,6 +19,7 @@ use pandora_model::{MessageKey, keys};
 use pandora_sim::constants::SPEED_OF_LIGHT_M_PER_S;
 
 use crate::categories::star::STAR_ID;
+use crate::creator::isolated::isolated_warnings;
 use crate::creator::{NewBody, PosedBody, check_new_body, pose_new_body};
 use crate::stellar::{self, Domain};
 
@@ -59,7 +60,7 @@ fn check_object_id(input: &NewBody, ctx: &EventContext<'_>) -> Result<(), EventE
 }
 
 /// Avertissements qui ne dépendent que du corps créé (comme `spawn-body`, C8).
-fn body_warnings(posed: &PosedBody) -> Vec<MessageKey> {
+pub(super) fn body_warnings(posed: &PosedBody) -> Vec<MessageKey> {
     let value = |key: &str| {
         posed
             .object
@@ -111,12 +112,14 @@ impl EventType for CreateBody {
         let input = parse(payload)?;
         check_object_id(&input, ctx)?;
         let posed = pose_new_body(&input, ctx)?;
-        let warnings = body_warnings(&posed);
+        let mut warnings = body_warnings(&posed);
+        let changes = vec![Change::AddObject {
+            object: posed.object,
+            state: Some(posed.state),
+        }];
+        warnings.extend(isolated_warnings(ctx, &changes));
         Ok(EventOutcome {
-            changes: vec![Change::AddObject {
-                object: posed.object,
-                state: Some(posed.state),
-            }],
+            changes,
             report: Some(Report {
                 title: MessageKey::from_static(REPORT_TITLE),
                 items: Vec::new(),

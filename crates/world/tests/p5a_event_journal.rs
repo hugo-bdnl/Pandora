@@ -710,6 +710,7 @@ fn p15_jump_without_confirmation_names_the_loss_and_a_confirmed_jump_clears_the_
             ("applied_events".to_owned(), "2".to_owned()),
             ("pending_events".to_owned(), "1".to_owned()),
             ("runtime_objects".to_owned(), "1".to_owned()),
+            ("created_regions".to_owned(), "0".to_owned()),
             ("target_tdb_s".to_owned(), format!("{target:e}")),
         ]
     );

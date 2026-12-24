@@ -11,7 +11,7 @@ pub mod report;
 pub mod scheduler;
 
 pub use aim::AimQuery;
-pub use change::{Change, EventOutcome};
+pub use change::{Change, EventOutcome, MAX_CREATED_REGIONS};
 pub use envelope::{EventEnvelope, EventKind, EventOrigin};
 pub use error::EventError;
 pub use log::{EventKey, EventLog};

@@ -58,6 +58,7 @@ struct Parts<'a> {
     creations: &'a BTreeMap<ObjectId, EventId>,
     /// `next_event_id`, `next_seq`, `next_runtime_object_id`, `next_simulation_seq`.
     counters: [u64; 4],
+    next_region_id: u32,
     origin: &'a Origin,
     grid_epoch_tdb_s: f64,
     digests: &'a [FileDigest],
@@ -156,6 +157,8 @@ fn file_from_parts(p: &Parts<'_>, meta: &GameMeta) -> Result<SaveFile, WorldErro
         next_seq,
         next_runtime_object_id,
         next_simulation_seq,
+        // Écrit seulement si une région a été créée : une partie sans région créée est celle d'E1.2, octet pour octet.
+        next_region_id: (p.next_region_id > 1).then_some(p.next_region_id),
         regions: snapshot.regions.as_ref().clone(),
         locals: snapshot.locals.iter().map(|l| l.as_ref().clone()).collect(),
         store: snapshot.store.iter().cloned().collect(),
@@ -176,6 +179,7 @@ pub struct GameSource {
     statuses: BTreeMap<EventId, EventStatus>,
     creations: BTreeMap<ObjectId, EventId>,
     counters: [u64; 4],
+    next_region_id: u32,
     origin: Origin,
     grid_epoch_tdb_s: f64,
     digests: Vec<FileDigest>,
@@ -215,6 +219,7 @@ impl GameSource {
                 statuses: &self.statuses,
                 creations: &self.creations,
                 counters: self.counters,
+                next_region_id: self.next_region_id,
                 origin: &self.origin,
                 grid_epoch_tdb_s: self.grid_epoch_tdb_s,
                 digests: &self.digests,
@@ -238,6 +243,7 @@ impl World {
                 self.next_runtime_object_id,
                 self.next_simulation_seq,
             ],
+            next_region_id: self.next_region_id,
             origin: &self.origin,
             grid_epoch_tdb_s: self.grid_epoch_tdb_s,
             digests: &self.data_digests,
@@ -279,6 +285,7 @@ impl World {
             statuses: self.statuses.clone(),
             creations: self.creations.clone(),
             counters,
+            next_region_id: self.next_region_id,
             origin: self.origin.clone(),
             grid_epoch_tdb_s: self.grid_epoch_tdb_s,
             digests: self.data_digests.clone(),
@@ -359,6 +366,7 @@ impl World {
         world.next_seq = h.next_seq;
         world.next_runtime_object_id = h.next_runtime_object_id;
         world.next_simulation_seq = h.next_simulation_seq;
+        world.next_region_id = next_region_id_of(h, &world)?;
         world.origin = Origin {
             t0_tdb_s: h.origin.t0_tdb_s,
             regions: Arc::new(h.origin.regions.clone()),
@@ -371,6 +379,33 @@ impl World {
         }
         let warnings = digest_warnings(build, &h.data_digests);
         Ok((world, warnings))
+    }
+}
+
+/// Prochain `RegionId` d'une partie : celui du fichier, sinon le plus grand identifiant connu (régions et événements) + 1.
+/// Un champ qui ne dépasse pas ces identifiants est refusé (ADR-0030 point 8).
+fn next_region_id_of(h: &SaveHeader, world: &World) -> Result<u32, WorldError> {
+    let registries = world
+        .registries
+        .as_ref()
+        .ok_or(WorldError::EventsUnavailable)?;
+    let journal = world.log.iter().flat_map(|e| {
+        registries
+            .events
+            .get(&e.kind)
+            .map_or_else(Vec::new, |t| t.created_region_ids(&e.payload))
+    });
+    let highest = h
+        .regions
+        .iter()
+        .map(|r| r.id.0)
+        .chain(journal)
+        .max()
+        .unwrap_or(0);
+    match h.next_region_id {
+        None => Ok(highest.saturating_add(1)),
+        Some(next) if next > highest => Ok(next),
+        Some(_) => Err(WorldError::SaveMismatch { what: "counters" }),
     }
 }
 

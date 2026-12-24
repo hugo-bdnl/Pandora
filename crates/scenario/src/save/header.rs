@@ -131,6 +131,9 @@ pub struct SaveHeader {
     pub next_seq: u64,
     pub next_runtime_object_id: u64,
     pub next_simulation_seq: u64,
+    /// Prochain `RegionId` d'une région créée (ADR-0030 point 8) ; absent : plus grand identifiant + 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_region_id: Option<u32>,
     /// Régions à l'instant de l'état, par `RegionId` strictement croissant.
     pub regions: Vec<Region>,
     /// Pour chaque région, ses objets dans l'ordre des indices locaux.

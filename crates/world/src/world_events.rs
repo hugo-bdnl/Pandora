@@ -10,10 +10,10 @@ use std::sync::Arc;
 use pandora_data::FIRST_RUNTIME_OBJECT_ID;
 use pandora_events::{
     AimQuery, Change, EventContext, EventEnvelope, EventError, EventKey, EventKind, EventLog,
-    EventOrigin, StateLookup,
+    EventOrigin, MAX_CREATED_REGIONS, StateLookup,
 };
 use pandora_model::{
-    EventId, ObjectId, ObjectStore, Original, PropertyKey, Provenance, Quantity, RegionId,
+    EventId, ObjectId, ObjectStore, Original, PropertyKey, Provenance, Quantity, Region, RegionId,
     StateVector,
 };
 use pandora_scenario::check_identifier;
@@ -25,6 +25,7 @@ use crate::host::SLICE_MAX_S;
 use crate::region::invalid;
 use crate::view_states::pole_radec_rad;
 use crate::world::{AdvanceReport, World};
+use crate::world_regions::region_offset_m;
 use crate::world_scenario::check_log_identifiers;
 
 /// Grandeur à écrire dans le magasin pour un `SetProperty` de l'événement `event` (ADR-0024, précise ADR-0012).
@@ -79,6 +80,14 @@ impl StateLookup for WorldStates<'_> {
 
     fn primary(&self, region: RegionId) -> Option<ObjectId> {
         self.world.regions.iter().find(|r| r.id == region)?.primary
+    }
+
+    fn regions(&self) -> Vec<Region> {
+        self.world.regions.as_ref().clone()
+    }
+
+    fn region_offset_m(&self, region: RegionId) -> Option<[f64; 3]> {
+        region_offset_m(&self.world.regions, region)
     }
 
     /// Visée (lot P6d2, ADR-0023 point 5) : bac à sable de la région de la cible à `t_e`, voir `world_aim.rs`. Un
@@ -261,6 +270,14 @@ impl World {
         let (payload, next_free) = event_type
             .assign_object_ids(payload, first_free)
             .map_err(WorldError::Event)?;
+        let (payload, next_region) = event_type
+            .assign_region_id(payload, self.next_region_id)
+            .map_err(WorldError::Event)?;
+        if next_region > self.next_region_id && self.region_creations() >= MAX_CREATED_REGIONS {
+            return Err(WorldError::TooManyRegions {
+                max: MAX_CREATED_REGIONS,
+            });
+        }
         // Bornes des identifiants de l'utilisateur (un import peut amener un compteur à 2^62 : `with_event_log`) : refus avant
         // toute modification, les compteurs restent à 2^62 (borne inclusive du fichier, `save/check.rs`).
         check_identifier("event-id", id.0).map_err(WorldError::Scenario)?;
@@ -292,6 +309,7 @@ impl World {
         self.next_event_id = id.0.saturating_add(1);
         self.next_seq = seq.saturating_add(1);
         self.next_runtime_object_id = self.next_runtime_object_id.max(next_free);
+        self.next_region_id = self.next_region_id.max(next_region);
         // Passé du monde : une époque antérieure, ou une clé que le curseur a déjà dépassée (à époque égale, un événement
         // de simulation de `seq` haut déjà appliqué passe après lui : l'utilisateur d'abord, ADR-0023 point 4).
         let in_the_past = epoch_tdb_s < self.time_tdb_s
@@ -585,6 +603,14 @@ impl World {
             Ok(class) => class,
             Err(e) => return skip(&e),
         };
+        // Création d'une région (ADR-0030) : chemin propre, avant le classement (la région n'existe pas encore).
+        if outcome
+            .changes
+            .iter()
+            .any(|c| matches!(c, Change::AddRegion { .. }))
+        {
+            return self.process_add_region(envelope, outcome, t_e);
+        }
         // Le primaire d'une région analytique ou figée ne se retire pas (celui d'une région N-corps, si : spec § 5.3).
         if let Err(e) = self.check_primary_kept(&outcome.changes) {
             return skip(&e);
@@ -707,6 +733,11 @@ impl World {
                 // Rayon ou masse d'une masse-test : copie vers la détection de contact (C4 du plan P6).
                 self.sync_contact_props_of(*id)?;
             }
+            Change::AddRegion { .. } => {
+                return Err(invalid(
+                    "AddRegion : traité par process_add_region, jamais par apply_change",
+                ));
+            }
             Change::SetFidelity { .. } => {
                 return Err(invalid(
                     "SetFidelity : traité par process_fidelity, jamais par apply_change",
@@ -759,6 +790,9 @@ impl World {
                     for id in event_type.created_object_ids(&e.payload) {
                         self.next_runtime_object_id =
                             self.next_runtime_object_id.max(id.saturating_add(1));
+                    }
+                    for id in event_type.created_region_ids(&e.payload) {
+                        self.next_region_id = self.next_region_id.max(id.saturating_add(1));
                     }
                 }
             }

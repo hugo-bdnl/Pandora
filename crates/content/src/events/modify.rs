@@ -50,14 +50,17 @@ use std::collections::BTreeSet;
 use super::mass_laws::{self, RadiusLaw};
 use super::modify_creator::creator_changes;
 use crate::bounds;
+use crate::creator::isolated::isolated_warnings;
 use crate::creator::{
     CentreRef, OrbitInput, PLANET_LINKED_KEYS, ReferencePlane, STAR_LINKED_KEYS, TiltFrame,
     check_elements, is_creator_body,
 };
-use pandora_events::{Change, EventContext, EventError, EventKind, EventOutcome, EventType};
+use pandora_events::{
+    Change, EventContext, EventError, EventKind, EventOutcome, EventType, Report,
+};
 use pandora_model::{
-    Composition, DynamicsRole, ModelError, ObjectId, Original, PropertyKey, Provenance, Quantity,
-    StateVector, Unit, keys,
+    Composition, DynamicsRole, MessageKey, ModelError, ObjectId, Original, PropertyKey, Provenance,
+    Quantity, StateVector, Unit, keys,
 };
 use pandora_sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2;
 use serde::{Deserialize, Serialize};
@@ -334,10 +337,9 @@ impl EventType for ModifyBody {
             .ok_or(EventError::Model(ModelError::UnknownObject(id)))?;
         check_creator_fields(&p, is_creator_body(object))?;
         if is_creator_body(object) {
-            return Ok(EventOutcome {
-                changes: creator_changes(&p, object, ctx)?,
-                report: None,
-            });
+            let changes = creator_changes(&p, object, ctx)?;
+            let report = isolated_report(ctx, &changes);
+            return Ok(EventOutcome { changes, report });
         }
         let mut changes = Vec::new();
         if let Some(state) = p.state {
@@ -402,10 +404,8 @@ impl EventType for ModifyBody {
                 explicit_radius,
             )?);
         }
-        Ok(EventOutcome {
-            changes,
-            report: None,
-        })
+        let report = isolated_report(ctx, &changes);
+        Ok(EventOutcome { changes, report })
     }
 
     fn created_object_ids(&self, _payload: &serde_json::Value) -> Vec<u64> {
@@ -426,4 +426,14 @@ impl EventType for ModifyBody {
             })
         }
     }
+}
+
+/// Rapport d'une modification qui alourdit un système isolé au-delà de son minimum (TX-13) ; `None` sinon.
+fn isolated_report(ctx: &EventContext<'_>, changes: &[Change]) -> Option<Report> {
+    let warnings = isolated_warnings(ctx, changes);
+    (!warnings.is_empty()).then(|| Report {
+        title: MessageKey::from_static("event-report-massive"),
+        items: Vec::new(),
+        warnings,
+    })
 }

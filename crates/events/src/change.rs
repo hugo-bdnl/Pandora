@@ -1,11 +1,21 @@
 //! Primitives fermées appliquées par le noyau ; tout type d'événement s'y ramène (ENF-09), lot P5.
 
-use pandora_model::{Fidelity, Object, ObjectId, PropertyKey, Quantity, RegionId, StateVector};
+use pandora_model::{
+    Fidelity, Object, ObjectId, PropertyKey, Quantity, Region, RegionId, StateVector,
+};
 
 use crate::report::Report;
 
+/// Régions créées au plus dans une partie (ADR-0030 point 2).
+pub const MAX_CREATED_REGIONS: usize = 4;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Change {
+    /// Crée une région (ADR-0030 point 1) : suivie, dans le même événement, de l'`AddObject` de son primaire. Jamais de
+    /// région vide.
+    AddRegion {
+        region: Region,
+    },
     AddObject {
         object: Object,
         state: Option<StateVector>,

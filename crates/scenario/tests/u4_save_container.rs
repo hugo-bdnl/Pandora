@@ -126,6 +126,7 @@ fn sample_header(sections: &[Vec<u8>]) -> SaveHeader {
         next_seq: 1,
         next_runtime_object_id: 1001,
         next_simulation_seq: 1,
+        next_region_id: None,
         regions: vec![region(0, Some(0)), region(1, None)],
         locals: vec![vec![ObjectId(0), ObjectId(1000)], vec![ObjectId(5)]],
         store: vec![

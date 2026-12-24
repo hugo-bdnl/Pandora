@@ -184,6 +184,7 @@ impl RegionPropagator for FrozenRegion {
                 self.states.remove(i);
             }
             Change::SetProperty { .. } | Change::SetFidelity { .. } => {}
+            Change::AddRegion { .. } => return Err(invalid("AddRegion relève du monde")),
         }
         Ok(())
     }

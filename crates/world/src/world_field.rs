@@ -12,9 +12,16 @@ impl World {
     /// tant que les sorties denses d'avant la coupe sont abandonnées (ADR-0021/0022). L'hôte ramène l'horloge de
     /// simulation à cet instant quand un événement massif vient d'être appliqué. `None` : pas de limite.
     pub fn earliest_readable_tdb_s(&self) -> Option<f64> {
+        // Une région créée ne borne pas les lectures d'avant sa naissance : elle y est omise (ADR-0030).
+        let births = self.region_births();
         self.engines
             .iter()
-            .filter_map(|e| e.propagator.earliest_readable_tdb_s())
+            .zip(self.regions.iter())
+            .filter_map(|(e, region)| {
+                e.propagator
+                    .earliest_readable_tdb_s()
+                    .filter(|t| births.get(&region.id).is_none_or(|born| t > born))
+            })
             .max_by(f64::total_cmp)
     }
 

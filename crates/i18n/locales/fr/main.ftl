@@ -157,6 +157,7 @@ ui-model-tidal-entry-geometry = Géométrie à l'entrée sous la limite de Roche
 ui-event-kind-modify-body = Modification d'un corps
 ui-event-kind-spawn-body = Création
 ui-event-kind-create-body = Création
+ui-event-kind-create-system = Création d'un système isolé
 ui-journal-creation-star = Création : étoile
 ui-journal-creation-planet = Création : planète
 ui-journal-creation-asteroid = Création : astéroïde

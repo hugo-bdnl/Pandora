@@ -24,6 +24,7 @@ mod world_events;
 mod world_fidelity;
 mod world_field;
 mod world_massive;
+mod world_regions;
 mod world_save;
 mod world_scenario;
 pub mod zonal;

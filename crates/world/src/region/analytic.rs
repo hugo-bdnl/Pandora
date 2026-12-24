@@ -557,6 +557,7 @@ impl RegionPropagator for AnalyticRegion {
                 gm[i] = checked_gm(quantity.value_si)?;
             }
             Change::SetFidelity { .. } => return Ok(()),
+            Change::AddRegion { .. } => return Err(invalid("AddRegion relève du monde")),
         }
         self.reanchor(abs, gm, primary, drift, &layout)
     }

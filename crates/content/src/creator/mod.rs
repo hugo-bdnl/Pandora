@@ -9,6 +9,7 @@
 mod dissolution;
 mod evaluate;
 mod input;
+pub(crate) mod isolated;
 mod orientation;
 mod placement;
 mod planet;
@@ -27,6 +28,11 @@ pub use evaluate::{
     evaluate_modification, evaluate_new_body, pose_modification,
 };
 pub use input::{BodyKind, CentreRef, NewBody, OrbitInput, Placement, TiltFrame};
+pub use isolated::{
+    ISOLATED_MAX_DISTANCE_M, ISOLATED_MIN_DISTANCE_M, ISOLATED_REFERENCE_SOLAR_MASSES,
+    MAX_CREATED_REGIONS, NEGLECTED_ATTRACTION_WARNING, isolated_minimum_distance_m,
+    isolated_required_distance_m,
+};
 pub use orientation::{
     OrbitBasis, PoleRadec, breakup_period_s, exceeds_cohesion_limit, orbit_basis,
     pole_after_obliquity_change, pole_from_obliquity, prime_meridian_after_period_change,

@@ -345,6 +345,7 @@ fn d57_the_info_notice_has_its_own_key_and_no_button() {
             ("applied_events".to_owned(), "1".to_owned()),
             ("pending_events".to_owned(), "0".to_owned()),
             ("runtime_objects".to_owned(), "2".to_owned()),
+            ("created_regions".to_owned(), "0".to_owned()),
         ],
         severity: NoticeSeverity::Info,
         report: None,

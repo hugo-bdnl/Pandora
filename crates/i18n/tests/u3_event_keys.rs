@@ -139,7 +139,7 @@ fn u3_every_event_kind_has_a_label() {
             }
         }
     }
-    assert_eq!(kinds.len(), 7, "{kinds:?}");
+    assert_eq!(kinds.len(), 8, "{kinds:?}");
     for kind in &kinds {
         assert!(
             registered(&format!("ui-event-kind-{kind}")),
@@ -268,6 +268,7 @@ fn d57_info_and_refusal_keys_differ() {
         ("applied_events", Arg::Str("11")),
         ("pending_events", Arg::Str("12")),
         ("runtime_objects", Arg::Str("13")),
+        ("created_regions", Arg::Str("14")),
         ("target_tdb_s", Arg::Str("5.5e8")),
     ];
     assert_ne!(refusal, info);

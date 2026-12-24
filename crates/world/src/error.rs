@@ -48,6 +48,10 @@ pub enum WorldError {
     /// Saut de date sans confirmation alors qu'il perdrait des changements (D57) : événements du journal ou objets
     /// ajoutés à l'exécution. Le monde est inchangé ; `JumpConfirmed` (hôte) ou `jump_to_confirmed` repart des données.
     /// `target_tdb_s` : la date visée par le saut refusé (la notice la porte, la confirmation vise cette date).
+    /// Plus de `max` systèmes isolés créés (ADR-0030 point 2).
+    TooManyRegions {
+        max: usize,
+    },
     JumpDropsChanges {
         loss: JumpLoss,
         target_tdb_s: f64,
@@ -193,6 +197,7 @@ impl WorldError {
             Self::RewindToFuture { .. } => "world-rewind-to-future",
             Self::JumpWithTestMasses => "world-jump-with-test-masses",
             Self::JumpDropsChanges { .. } => "world-jump-drops-runtime-objects",
+            Self::TooManyRegions { .. } => "world-too-many-regions",
             Self::EventNotFound(_) => "world-event-not-found",
             Self::EventNotCancellable(_) => "world-event-not-cancellable",
             Self::EventBeforeAnchor { .. } => "world-event-before-anchor",
@@ -250,6 +255,7 @@ impl WorldError {
             | Self::ReplayStopped
             | Self::ScenarioUnsupported
             | Self::Channel => Vec::new(),
+            Self::TooManyRegions { max } => vec![("max".to_string(), max.to_string())],
             Self::JumpDropsChanges { loss, target_tdb_s } => vec![
                 (
                     "applied_events".to_string(),
@@ -262,6 +268,10 @@ impl WorldError {
                 (
                     "runtime_objects".to_string(),
                     loss.runtime_objects.to_string(),
+                ),
+                (
+                    "created_regions".to_string(),
+                    loss.created_regions.to_string(),
                 ),
                 ("target_tdb_s".to_string(), format!("{target_tdb_s:e}")),
             ],
@@ -309,6 +319,7 @@ mod tests {
             applied_events: 2,
             pending_events: 1,
             runtime_objects: 3,
+            created_regions: 1,
         };
         let e = WorldError::JumpDropsChanges {
             loss,
@@ -321,6 +332,7 @@ mod tests {
                 ("applied_events".to_string(), "2".to_string()),
                 ("pending_events".to_string(), "1".to_string()),
                 ("runtime_objects".to_string(), "3".to_string()),
+                ("created_regions".to_string(), "1".to_string()),
                 ("target_tdb_s".to_string(), "8.64e4".to_string()),
             ]
         );

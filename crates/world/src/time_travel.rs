@@ -18,7 +18,7 @@ use crate::region::{RebuildContext, invalid};
 use crate::snapshots::{SnapshotClass, SnapshotStats, WorldSnapshot};
 use crate::solar_build::SolarBuild;
 use crate::time::check_range_tdb_s;
-use crate::world::{SOLAR_SYSTEM_REGION, World};
+use crate::world::{Engine, SOLAR_SYSTEM_REGION, World};
 use pandora_model::DynamicsRole;
 
 impl World {
@@ -125,6 +125,11 @@ impl World {
             return Ok(());
         }
         let mut last_refusal = None;
+        // État d'avant : rétabli si la ré-avance échoue (les snapshots oubliés sont un cache).
+        let backup = self.capture();
+        let old_log = self.log.clone();
+        let old_statuses = self.statuses.clone();
+        let old_creations = self.creations.clone();
         for snapshot in self.snapshots.candidates_before(t_tdb_s) {
             match self.restore_snapshot(&snapshot) {
                 Ok(()) => {
@@ -133,7 +138,17 @@ impl World {
                     // redétecte (ADR-0021 règle 8, ADR-0023 point 4).
                     self.prune_simulation_events();
                     self.prune_statuses();
-                    return self.advance_to(t_tdb_s).map(|_| ());
+                    let Err(e) = self.advance_to(t_tdb_s) else {
+                        return Ok(());
+                    };
+                    self.log = old_log;
+                    let restored = self.restore_snapshot(&backup);
+                    self.statuses = old_statuses;
+                    self.creations = old_creations;
+                    self.invalidate_read_plan();
+                    self.snapshots.truncate_after(snapshot.t_tdb_s);
+                    restored?;
+                    return Err(e);
                 }
                 Err(e) => last_refusal = Some(e),
             }
@@ -173,55 +188,86 @@ impl World {
     /// snapshot (`PropagatorSnapshot::instantiate`). Toutes les instances sont construites et tous les refus connus
     /// avant le premier changement ; l'échange des propagateurs vient en dernier.
     pub(crate) fn restore_snapshot(&mut self, snapshot: &WorldSnapshot) -> Result<(), WorldError> {
-        if snapshot.propagators.len() != self.engines.len()
-            || snapshot.locals.len() != self.engines.len()
-            || snapshot.regions.len() != self.engines.len()
-        {
-            return Err(invalid("snapshot du monde : nombre de régions différent"));
+        let count = snapshot.regions.len();
+        if snapshot.propagators.len() != count || snapshot.locals.len() != count {
+            return Err(invalid("snapshot du monde : régions incohérentes"));
         }
+        // Appariement par `RegionId` (ADR-0030 point 3) : `None`, région à reconstruire.
+        let live: Vec<Option<usize>> = snapshot
+            .regions
+            .iter()
+            .map(|r| self.regions.iter().position(|l| l.id == r.id))
+            .collect();
         let ctx = self.rebuild_context();
-        let mut fresh = Vec::with_capacity(self.engines.len());
-        for (rank, (engine, saved)) in self.engines.iter().zip(&snapshot.propagators).enumerate() {
-            let rebuilt = match saved.fidelity() {
-                Some(level)
-                    if level != engine.propagator.fidelity()
-                        || engine.propagator.needs_instance_for(saved.as_ref()) =>
-                {
-                    let instance = saved.instantiate(&ctx)?;
-                    if instance.fidelity() != level || snapshot.regions[rank].fidelity != level {
-                        return Err(invalid(format!(
-                            "snapshot de la région de rang {rank} : niveau incohérent avec la région"
-                        )));
-                    }
-                    Some(instance)
+        let mut fresh = Vec::with_capacity(count);
+        for (rank, saved) in snapshot.propagators.iter().enumerate() {
+            let replaced = match (live[rank].map(|i| &self.engines[i]), saved.fidelity()) {
+                (Some(engine), Some(level)) => {
+                    level != engine.propagator.fidelity()
+                        || engine.propagator.needs_instance_for(saved.as_ref())
                 }
-                _ => {
-                    engine.propagator.can_restore(saved.as_ref())?;
-                    None
-                }
+                (Some(_), None) => false,
+                (None, _) => true,
             };
-            fresh.push(rebuilt);
+            fresh.push(if replaced {
+                let instance = saved.instantiate(&ctx)?;
+                let level = saved.fidelity();
+                if level != Some(instance.fidelity())
+                    || level != Some(snapshot.regions[rank].fidelity)
+                {
+                    return Err(invalid(format!(
+                        "snapshot de la région de rang {rank} : niveau incohérent avec la région"
+                    )));
+                }
+                Some(instance)
+            } else {
+                if let Some(i) = live[rank] {
+                    self.engines[i].propagator.can_restore(saved.as_ref())?;
+                }
+                None
+            });
         }
-        for ((engine, saved), rebuilt) in self
-            .engines
-            .iter_mut()
-            .zip(&snapshot.propagators)
-            .zip(&fresh)
-        {
-            if rebuilt.is_none() {
-                engine.propagator.restore(saved.as_ref())?;
+        // Restauration en place. Un échec après `can_restore` remet les régions déjà restaurées.
+        let in_place: Vec<(usize, usize)> = (0..count)
+            .filter(|rank| fresh[*rank].is_none())
+            .filter_map(|rank| live[rank].map(|i| (rank, i)))
+            .collect();
+        let mut undo = Vec::new();
+        for (k, &(rank, i)) in in_place.iter().enumerate() {
+            let backup = (k + 1 < in_place.len()).then(|| self.engines[i].propagator.snapshot());
+            if let Err(e) = self.engines[i]
+                .propagator
+                .restore(snapshot.propagators[rank].as_ref())
+            {
+                for (j, previous) in undo {
+                    let engine: &mut Engine = &mut self.engines[j];
+                    engine.propagator.restore(Box::as_ref(&previous))?;
+                }
+                return Err(e);
+            }
+            if let Some(backup) = backup {
+                undo.push((i, backup));
             }
         }
-        for (engine, rebuilt) in self.engines.iter_mut().zip(fresh) {
-            if let Some(instance) = rebuilt {
-                engine.propagator = instance;
-            }
+        // Les régions absentes du snapshot sont retirées ; l'ordre est celui du snapshot.
+        let mut old: Vec<Option<Engine>> = std::mem::take(&mut self.engines)
+            .into_iter()
+            .map(Some)
+            .collect();
+        for ((rank, instance), locals) in fresh.into_iter().enumerate().zip(&snapshot.locals) {
+            let kept = live[rank].and_then(|i| old[i].take());
+            let propagator = match (instance, kept) {
+                (Some(instance), _) => instance,
+                (None, Some(engine)) => engine.propagator,
+                (None, None) => return Err(invalid("snapshot du monde : région sans propagateur")),
+            };
+            self.engines.push(Engine {
+                propagator,
+                locals: Arc::clone(locals),
+            });
         }
         self.store = snapshot.store.clone();
         self.regions = Arc::clone(&snapshot.regions);
-        for (engine, locals) in self.engines.iter_mut().zip(&snapshot.locals) {
-            engine.locals = Arc::clone(locals);
-        }
         self.rebuild_index();
         self.time_tdb_s = snapshot.t_tdb_s;
         self.applied = snapshot.applied;
@@ -245,6 +291,11 @@ impl World {
                 .store
                 .iter()
                 .filter(|o| o.id.0 >= FIRST_RUNTIME_OBJECT_ID)
+                .count(),
+            created_regions: self
+                .regions
+                .iter()
+                .filter(|r| !self.origin.regions.iter().any(|o| o.id == r.id))
                 .count(),
         }
     }
@@ -331,12 +382,12 @@ impl World {
         t_tdb_s: f64,
         progress: &mut dyn FnMut(f64),
     ) -> Result<JumpLoss, WorldError> {
-        // Une seule région 0 : la condition porte sur la structure, pas sur le niveau (après un `set-fidelity` le
-        // niveau a pu changer ; le monde neuf est N-corps par construction, ADR-0020).
-        let solar_only = matches!(self.regions.as_slice(), [r] if r.id == SOLAR_SYSTEM_REGION);
-        if !solar_only {
+        // La région 0 existe : la condition porte sur la structure, pas sur le niveau (après un `set-fidelity` le
+        // niveau a pu changer ; le monde neuf est N-corps par construction, ADR-0020). Les régions créées sont perdues
+        // comme les autres modifications (ADR-0030 point 4).
+        if !self.regions.iter().any(|r| r.id == SOLAR_SYSTEM_REGION) {
             return Err(invalid(
-                "saut de date : seul le monde du système solaire à une région N-corps peut sauter",
+                "saut de date : le monde n'a pas de région du système solaire",
             ));
         }
         let has_test_masses = self.store.iter().any(|o| {
@@ -365,6 +416,7 @@ impl World {
         fresh.next_runtime_object_id = fresh
             .next_runtime_object_id
             .max(self.next_runtime_object_id);
+        fresh.next_region_id = fresh.next_region_id.max(self.next_region_id);
         *self = fresh;
         Ok(loss)
     }
