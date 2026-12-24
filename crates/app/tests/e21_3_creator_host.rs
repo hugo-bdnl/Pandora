@@ -1094,7 +1094,10 @@ fn e21_3b_the_host_gives_the_colours_of_the_comparison() {
         let got = answer.result.expect("évaluation");
         let colour = got.colour_linear_srgb.expect("couleur");
         if kind == CreatorKind::Star {
-            let temperature = got.value(Linked::Temperature).expect("température").value_si;
+            let temperature = got
+                .value(Linked::Temperature)
+                .expect("température")
+                .value_si;
             assert_eq!(colour, black_body(temperature));
             assert_eq!(got.reference_colour_linear_srgb, Some(black_body(5_772.0)));
         } else {

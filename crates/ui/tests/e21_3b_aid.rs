@@ -144,7 +144,9 @@ fn ca205_the_sentences_are_word_for_word_those_of_the_document() {
         assert_eq!(catalog(Lang::Fr).tr(key, &args), row[2], "{id} FR");
         assert_eq!(catalog(Lang::En).tr(key, &args), row[3], "{id} EN");
     }
-    let words: Vec<&str> = section("- **Pandora ne simule pas", "## 4.").split_whitespace().collect();
+    let words: Vec<&str> = section("- **Pandora ne simule pas", "## 4.")
+        .split_whitespace()
+        .collect();
     let note = words.join(" ");
     for lang in [Lang::Fr, Lang::En] {
         assert!(note.contains(&catalog(lang).tr(tx::NO_ATMOSPHERE, &[])));
@@ -278,12 +280,42 @@ fn ca204_both_shapes_share_one_scale_and_nothing_is_enlarged() {
     let tiny = aid::compare("X", 1.0e6, data::SUN, none, &c).expect("comparaison");
     assert!(tiny.body_px < 1.0, "jamais grossi : {}", tiny.body_px);
     assert!(tiny.too_small.iter().any(|l| l.contains("trop petit")));
-    let jupiter =
-        aid::compare("Alpha", 139_820_000.0, data::EARTH, none, &c).expect("comparaison");
+    let jupiter = aid::compare("Alpha", 139_820_000.0, data::EARTH, none, &c).expect("comparaison");
     assert_eq!(jupiter.body.0, "Alpha");
     assert_eq!(jupiter.reference.0, "Terre");
     assert_eq!(jupiter.ratio, "11 fois le diamètre de la Terre");
     assert!(jupiter.earth && jupiter.too_small.is_empty());
+}
+
+/// Un nombre rond garde ses zéros : « 330 m », pas « 33 m ».
+#[test]
+fn round_numbers_keep_their_zeros() {
+    for (value, digits, text) in [
+        (330.0, 5, "330"),
+        (10.0, 4, "10"),
+        (100.0, 5, "100"),
+        (20.0, 3, "20"),
+        (0.5, 3, "0,5"),
+        (1.25, 5, "1,25"),
+    ] {
+        assert_eq!(aid::number(value, digits, Lang::Fr), text);
+    }
+    let c = catalog(Lang::Fr);
+    let sizes: Vec<String> = [4.1, 65.0, 484.0, 16_840.0, 522_770.0, 939_400.0]
+        .map(|d| {
+            let r = data::small_landmark(d);
+            let shown = aid::compare("X", d, r, aid::Colours::default(), &c);
+            shown
+                .expect("comparaison")
+                .reference
+                .1
+                .replace(|x: char| x.is_whitespace(), " ")
+        })
+        .to_vec();
+    assert_eq!(
+        sizes,
+        ["12 m", "105 m", "330 m", "8 849 m", "183 km", "3 474,8 km"]
+    );
 }
 
 #[test]
@@ -470,7 +502,11 @@ fn ca207_an_untouched_preset_sends_what_typing_the_same_values_sends() {
     let mut harness = window(&scene, FormRequest::Create(CreatorKind::Planet), Lang::En);
     harness.get_by_label("Ice giant · Neptune").click();
     harness.run();
-    let chosen = state(harness.state()).draft().expect("saisie").payload.clone();
+    let chosen = state(harness.state())
+        .draft()
+        .expect("saisie")
+        .payload
+        .clone();
     let view = scene.view(None, None, true);
     let form = harness.state_mut();
     let fields = state_mut(form);
@@ -498,7 +534,14 @@ fn ca205_the_sentence_follows_the_values_and_is_not_rebuilt_without_a_change() {
     };
     assert!(shown(&harness).starts_with("Planète tellurique, rocheuse : 1 fois"));
     // Comparaison et phrase présentes, le curseur reste visible sans défiler.
-    assert!(state(harness.state()).aid.model().expect("rubrique").comparison.is_some());
+    assert!(
+        state(harness.state())
+            .aid
+            .model()
+            .expect("rubrique")
+            .comparison
+            .is_some()
+    );
     let slider = harness.get_by_label("Curseur de masse").rect();
     assert!(slider.bottom() < 52.0 + 530.0, "{slider:?}");
     assert!(harness.get_by_label("Créer").rect().bottom() <= SIZE.y);

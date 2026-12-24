@@ -48,11 +48,7 @@ fn polygon(painter: &Painter, rect: Rect, points: &[(f32, f32)], color: Color32)
 }
 
 fn block(painter: &Painter, rect: Rect, from: (f32, f32), to: (f32, f32), color: Color32) {
-    painter.rect_filled(
-        Rect::from_min_max(at(rect, from), at(rect, to)),
-        0.0,
-        color,
-    );
+    painter.rect_filled(Rect::from_min_max(at(rect, from), at(rect, to)), 0.0, color);
 }
 
 fn bus(painter: &Painter, rect: Rect) {
@@ -120,12 +116,7 @@ fn mountain(painter: &Painter, rect: Rect) {
         &[(0.0, 1.0), (0.26, 0.42), (0.55, 1.0)],
         DARK,
     );
-    polygon(
-        painter,
-        rect,
-        &[(0.18, 1.0), (0.60, 0.0), (1.0, 1.0)],
-        GREY,
-    );
+    polygon(painter, rect, &[(0.18, 1.0), (0.60, 0.0), (1.0, 1.0)], GREY);
     polygon(
         painter,
         rect,

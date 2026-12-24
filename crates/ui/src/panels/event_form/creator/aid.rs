@@ -7,7 +7,8 @@ use serde_json::Value;
 
 use crate::creator::aid::draw::{self, AidAction};
 use crate::creator::aid::{
-    self, AidKind, AidModel, Colours, PresetValues, SliderModel, TEMPERATURE_DIGITS, data, sentence, slider,
+    self, AidKind, AidModel, Colours, PresetValues, SliderModel, TEMPERATURE_DIGITS, data,
+    sentence, slider,
 };
 use crate::creator::units::{EARTH_MASS_KG, EARTH_RADIUS_M, SOLAR_LUMINOSITY_W, SOLAR_RADIUS_M};
 use crate::creator::{Assessed, CreatorKind, DefaultMark, Linked};

@@ -4,8 +4,8 @@
 
 pub mod data;
 pub mod draw;
-pub mod shapes;
 pub mod sentence;
+pub mod shapes;
 pub mod slider;
 
 use pandora_i18n::keys::aid as tx;
@@ -39,7 +39,7 @@ pub fn number(value: f64, digits: usize, lang: Lang) -> String {
     let decimals = usize::try_from(digits as i32 - 1 - exponent).unwrap_or(0);
     let text = plain_number(rounded, decimals, lang);
     let separator = if lang == Lang::Fr { ',' } else { '.' };
-    if decimals > 0 {
+    if text.contains(separator) {
         text.trim_end_matches('0')
             .trim_end_matches(separator)
             .to_owned()

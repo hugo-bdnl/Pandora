@@ -464,10 +464,7 @@ fn ef16_state_is_prefilled_from_the_exact_state_and_sent_in_the_region_frame() {
     assert_eq!(state.frame, FrameChoice::Primary);
     // Affichées en au et en km/s, à dix chiffres.
     assert!(close(&state.position[0], helio.position_m[0] / AU_M));
-    assert!(close(
-        &state.velocity[2],
-        helio.velocity_m_per_s[2] / KM_M
-    ));
+    assert!(close(&state.velocity[2], helio.velocity_m_per_s[2] / KM_M));
 
     // Une seule composante change : `local = saisi + (local - helio)` pour elle, bits exacts pour les autres.
     state.velocity[1] = "15".to_owned();

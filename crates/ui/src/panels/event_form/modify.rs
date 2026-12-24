@@ -160,7 +160,9 @@ fn state_texts(state: &SelectedState, frame: FrameChoice) -> Option<([String; 3]
         FrameChoice::Barycentric => state.local,
     };
     Some((
-        state_vector.position_m.map(|v| shown(v, AU_M, STATE_DIGITS)),
+        state_vector
+            .position_m
+            .map(|v| shown(v, AU_M, STATE_DIGITS)),
         state_vector
             .velocity_m_per_s
             .map(|v| shown(v, KM_M, STATE_DIGITS)),

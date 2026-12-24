@@ -33,11 +33,16 @@ fn preset_job(ui: &egui::Ui, name: &str, active: bool) -> LayoutJob {
     let font = TextStyle::Button.resolve(ui.style());
     let visuals = ui.visuals();
     let (term_color, body_color) = if active {
-        (visuals.selection.stroke.color, visuals.selection.stroke.color)
+        (
+            visuals.selection.stroke.color,
+            visuals.selection.stroke.color,
+        )
     } else {
         (visuals.text_color(), visuals.weak_text_color())
     };
-    let (term, body) = name.find(NAME_SEPARATOR).map_or((name, ""), |at| name.split_at(at));
+    let (term, body) = name
+        .find(NAME_SEPARATOR)
+        .map_or((name, ""), |at| name.split_at(at));
     let mut job = LayoutJob::default();
     job.append(term, 0.0, TextFormat::simple(font.clone(), term_color));
     job.append(body, 0.0, TextFormat::simple(font, body_color));
