@@ -15,3 +15,9 @@ D165 (owner): relax D61 `dt_max` near a created star. Written in evenements-corp
 
 **Why:** the osculating pair at t_e is often not isolated (Earth-star a = 10 au) or its pericentre is under the stellar surface.
 **How to apply:** probe trap: `propagate_exact_to` over several blocks breaks a per-block table (404 m artefact), advance block by block first. Not measured: moons/zonal/R_PB blend, dissolved systems near the star, star masses other than 1 Msun. See [[dt-max-d61]], [[b0-tol53-analysis]].
+
+**2026-12-24, TOL-53b v2.** My v1 claim (15 m worst at 5 au) was wrong: 70.4 m at 5 au, 1 Msun, phase 270 deg. v2 = max(40 m x lambda, 10 x floor N),
+N = largest gap among refs 1/8, 1/16, 1/32 d, plus a count test (B). 72 new cases (0.5 to 20 Msun): 0 violations / 2707, n_e = n_N = 10.
+**Why:** a displacement at t0 does not measure errors born later; one reference pair is a poor noise estimate (Cauchy tail 6 % beyond x10).
+**How to apply:** in chaotic scenes fix the criterion before running, use 3 references, validate on unseen phases AND masses, always run the mutation.
+Raw 40 m holds only at 10 au up to 1 Msun and 30 au up to 3 Msun. Not measured: 0.08-0.5 Msun, < 2 au, moons.
