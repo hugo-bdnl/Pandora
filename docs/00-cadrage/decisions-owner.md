@@ -179,6 +179,8 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D180 | 2026-12-24 | Découpage d'E2.2 | **Deux livrables, événements d'abord** : supernova forcée, rupture par marée, visiteurs interstellaires, rapport de système, avance jusqu'à environ 10 000 ans ; **puis** vie des étoiles et bonds de milliards d'années | Option recommandée retenue. Noms choisis par l'orchestrateur : E2.2a et E2.2b, pour ne pas renuméroter E2.3 et E2.4 |
 | D181 | 2026-12-24 | Âge d'une étoile à sa création | **Curseur d'âge** : la masse et l'âge donnent le type d'étoile (géante et naine blanche comprises). Création directe d'étoiles à neutrons et de trous noirs : cadrage d'E2.4 | Option recommandée retenue |
 | D182 | 2026-12-24 | Aspect des planètes quand leur étoile change | **Seules les planètes créées sont redessinées** ; les planètes réelles gardent leur image, avec « aspect actuel, non recalculé », jusqu'à l'étape 4 | Option recommandée retenue |
+| D183 | 2026-12-24 | Lunes et astéroïdes pendant une avance de plus de 100 ans (ADR-0033) | **Simplifiés, avec une case** : lunes des autres planètes gardées en orbite, astéroïdes non suivis, l'écran le dit ; une case suit aussi les lunes, attente annoncée. Planètes, Lune et astres créés toujours calculés | Option recommandée retenue |
+| D184 | 2026-12-24 | Retour avant une avance de plus de 100 ans ou un bond (ADR-0033) | **L'avance ou le bond s'efface** ; le refaire donne le même résultat. Les autres événements restent programmés : exception à D53, limitée à ces deux cas | Option recommandée retenue |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

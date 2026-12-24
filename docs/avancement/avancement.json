@@ -3,16 +3,16 @@
   "ici": ["E2", "E2.2"],
   "maintenant": "E2.1 est terminée et en ligne. On prépare le cadrage d'E2.2 : faire vieillir les étoiles et simuler des durées bien plus longues.",
   "prochain": [
-    "Modèle physique et façon de représenter le temps",
+    "Modèle physique des explosions, planètes déchirées et visiteurs",
     "Spec de la première partie, à valider par toi"
   ],
-  "attente": ["Que deviennent les lunes et les astéroïdes pendant une longue avance", "Revenir avant une longue avance : l'effacer ou la rejouer"],
+  "attente": [],
   "journal": [
+    { "date": "2026-12-24", "texte": "Choisi : comment Pandora dépassera 2076, sans changer tes parties actuelles" },
     { "date": "2026-12-24", "texte": "Moteur mesuré jusqu'à 10 000 ans : la forme des orbites reste presque intacte, la Lune se dégrade la première" },
     { "date": "2026-12-24", "texte": "E2.2 en deux parties : d'abord supernova forcée, planète déchirée et visiteurs, puis la vie des étoiles" },
     { "date": "2026-12-24", "texte": "Étude physique d'E2.2 terminée. Choisi : avancer jusqu'à 10 000 ans, ou bondir de milliards d'années vers un futur possible" },
-    { "date": "2026-12-24", "texte": "E2.1 Créateur est fusionnée dans main et envoyée sur GitHub" },
-    { "date": "2026-12-24", "texte": "Captures validées : la recette d'E2.1 est close, sans vidéo" }
+    { "date": "2026-12-24", "texte": "E2.1 Créateur est fusionnée dans main et envoyée sur GitHub" }
     ],
   "etapes": [
     {

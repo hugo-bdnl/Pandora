@@ -1,6 +1,6 @@
 # ADR-0033 : Temps au-delà de 2076 : date en deux parties, avance longue et bond (E2.2a, E2.2b)
 
-- Statut : Proposé
+- Statut : Accepté (2026-12-24 ; D183, D184 ; points techniques : orchestrateur)
 - Décideurs : owner (Hugo), solution-architect ; mesures : astrophysicist ; à relire : astrophysicist, physics-dev, qa-engineer, ui-dev
 - Portée : lot A1 (EF-63, EF-64, ENF-29), puis lot B2 (EF-67, EF-68, EF-70). Aucun ADR remplacé. Précise ADR-0015 (snapshots),
   ADR-0021 (règles 1, 5 et 8), ADR-0027 (points 2 et 7) et ADR-0029 (§ 2 et § 5). ADR-0018 reste entier : aucune nouvelle date de départ.
@@ -236,9 +236,6 @@ et d'un réveil avec 10⁴ astéroïdes ; délai d'arrêt ; mémoire de l'anneau
   - *Preuve contre DE441* : Horizons s'arrête au 9999-12-30, et au 2500-12-31 pour Cérès, Pallas et Vesta. À + 10 000 ans, la référence
     vient d'un départ en l'an −24 (LECTURE.md) ; au-delà de + 524 ans, ces trois astéroïdes sont « non vérifiés ».
 
-## Questions pour l'owner
-1. **Avance de plus de 100 ans : que deviennent les lunes des autres planètes et les 10 000 astéroïdes ?** Recommandé : lunes gardées sur leur
-   orbite et astéroïdes non suivis, l'écran le dit ; 10 000 ans prennent une à deux minutes. Une case permet de suivre aussi les lunes, avec
-   l'attente annoncée (une demi-heure à une heure). Autre choix : tout suivre d'office, environ 1 h 20.
-2. **Retour avant une avance de plus de 100 ans ou un bond : reste-t-il programmé ?** Recommandé : non, il s'efface ; il suffit de le refaire.
-   C'est une exception à D53. Autre choix : il reste programmé, et relancer le temps refait le voyage.
+## Réponses de l'owner
+1. Lunes et astéroïdes pendant une avance de plus de 100 ans : option recommandée, avec la case pour les lunes (D183).
+2. Retour avant une avance de plus de 100 ans ou un bond : il s'efface, exception à D53 (D184).
