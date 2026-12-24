@@ -1,6 +1,7 @@
 //! Lecture et contrôle des valeurs saisies, communs aux formulaires (plan U3 § 2.4). Chaque contrôle rend un refus
 //! typé ; les bornes viennent d'`EventLimits` (remplies par `app` depuis `content::bounds`).
 
+use crate::creator::units::KM_M;
 use serde_json::{Value, json};
 
 use crate::events_view::EventLimits;
@@ -42,9 +43,16 @@ pub fn radius(text: &str, limits: &EventLimits) -> Result<f64, FormRefusal> {
     radius_in(text, 1.0, limits)
 }
 
-/// Rayon saisi dans l'unité de valeur `unit_m`, rendu en m.
+/// Rayon saisi dans l'unité de valeur `unit_m` (m ou km), rendu en m. La borne d'un refus est dite dans l'unité saisie.
 pub fn radius_in(text: &str, unit_m: f64, limits: &EventLimits) -> Result<f64, FormRefusal> {
-    check_radius(number(text, Field::Radius)? * unit_m, limits)
+    check_radius(number(text, Field::Radius)? * unit_m, limits).map_err(|refusal| {
+        match refusal.reason {
+            Reason::RadiusMax { max } if unit_m == KM_M => {
+                FormRefusal::new(Field::Radius, Reason::RadiusMaxKm { max: max / KM_M })
+            }
+            _ => refusal,
+        }
+    })
 }
 
 /// Contrôle d'un rayon déjà lu, en m.

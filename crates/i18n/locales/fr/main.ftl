@@ -212,6 +212,7 @@ ui-report-sources = Détail des sources
 
 # Notices d'événement (U3f)
 ui-notice-view-report = Voir le rapport
+ui-notice-goto = Aller à l'astre
 ui-notice-event-warnings = Événement { $event } : { $warnings }
 ui-notice-tidal-group = Rupture par marée non simulée : { $body } sous la limite de Roche de { $primary } (entrées : { $count }, dernière le { $date } UTC)
 
@@ -296,6 +297,7 @@ ui-form-error-mass-positive = La masse doit être strictement positive.
 ui-form-error-radius-positive = Le rayon doit être strictement positif.
 ui-form-error-mass-max = La masse dépasse la borne physique ({ $max } kg).
 ui-form-error-radius-max = Le rayon dépasse la borne physique ({ $max } m).
+ui-form-error-radius-max-km = Le rayon dépasse la borne physique ({ $max } km).
 ui-form-error-position-max = La position dépasse la borne physique ({ $max } m).
 ui-form-error-speed-max = La vitesse dépasse la borne physique ({ $max } m/s).
 ui-form-error-speed-positive = La vitesse doit être strictement positive.

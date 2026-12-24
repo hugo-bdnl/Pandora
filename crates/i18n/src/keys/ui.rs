@@ -262,6 +262,7 @@ pub const REPORT_SOURCES: &str = "ui-report-sources";
 
 // Notices d'événement (U3f)
 pub const NOTICE_VIEW_REPORT: &str = "ui-notice-view-report";
+pub const NOTICE_GOTO: &str = "ui-notice-goto";
 /// Arguments : event, warnings (liste déjà traduite).
 pub const NOTICE_EVENT_WARNINGS: &str = "ui-notice-event-warnings";
 /// Arguments : body, primary, count, date.
@@ -360,6 +361,8 @@ pub const FORM_ERROR_RADIUS_POSITIVE: &str = "ui-form-error-radius-positive";
 pub const FORM_ERROR_MASS_MAX: &str = "ui-form-error-mass-max";
 /// Arguments : max.
 pub const FORM_ERROR_RADIUS_MAX: &str = "ui-form-error-radius-max";
+/// Arguments : max (km).
+pub const FORM_ERROR_RADIUS_MAX_KM: &str = "ui-form-error-radius-max-km";
 /// Arguments : max.
 pub const FORM_ERROR_POSITION_MAX: &str = "ui-form-error-position-max";
 /// Arguments : max.
@@ -668,6 +671,7 @@ pub const ALL: &[&str] = &[
     REPORT_NO_ITEMS,
     REPORT_SOURCES,
     NOTICE_VIEW_REPORT,
+    NOTICE_GOTO,
     NOTICE_EVENT_WARNINGS,
     NOTICE_TIDAL_GROUP,
     ROW_LUMINOSITY,
@@ -744,6 +748,7 @@ pub const ALL: &[&str] = &[
     FORM_ERROR_RADIUS_POSITIVE,
     FORM_ERROR_MASS_MAX,
     FORM_ERROR_RADIUS_MAX,
+    FORM_ERROR_RADIUS_MAX_KM,
     FORM_ERROR_POSITION_MAX,
     FORM_ERROR_SPEED_MAX,
     FORM_ERROR_SPEED_POSITIVE,

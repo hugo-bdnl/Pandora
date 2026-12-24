@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use pandora_events::EventOrigin;
 use pandora_i18n::keys::{ui, world};
 use pandora_i18n::{Arg, Catalog};
-use pandora_model::EventId;
+use pandora_model::{EventId, ObjectId, Selection};
 
 use crate::command::UiCommand;
 use crate::event_index::{EventIndex, MoonEvent, MoonEventKind, Pair};
@@ -99,6 +99,23 @@ pub struct ReportOffer {
     pub event: EventId,
 }
 
+/// Bouton « Aller à l'astre » d'une notice de création (CA-208).
+#[derive(Debug, Clone, PartialEq)]
+pub struct GotoOffer {
+    pub label: String,
+    pub object: ObjectId,
+}
+
+impl GotoOffer {
+    /// Le vol puis la sélection, comme un choix de la recherche.
+    pub fn commands(&self) -> [UiCommand; 2] {
+        [
+            UiCommand::FlyTo(self.object),
+            UiCommand::Select(Some(Selection::Object(self.object))),
+        ]
+    }
+}
+
 /// Une ligne du bandeau.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NoticeRow {
@@ -116,6 +133,8 @@ pub struct NoticeRow {
     pub detail: Option<String>,
     pub confirm: Option<ConfirmOffer>,
     pub report: Option<ReportOffer>,
+    /// Accès direct à l'astre créé, tant qu'il existe.
+    pub goto: Option<GotoOffer>,
 }
 
 /// Retire de `pool` la première entrée égale à `notice` ; vrai si elle existait.
@@ -306,6 +325,7 @@ fn plain_row(
         detail,
         confirm,
         report: None,
+        goto: None,
     }
 }
 
@@ -331,6 +351,21 @@ fn report_row(
     catalog: &Catalog,
 ) -> NoticeRow {
     let mut row = plain_row(notice, index, view, catalog);
+    if let Some(env) = view.event_log.get(event)
+        && let Some(key) = journal::creation_key(env)
+    {
+        row.text = catalog.tr(key, &[]);
+        row.goto = env
+            .payload
+            .get("object")
+            .and_then(serde_json::Value::as_u64)
+            .map(ObjectId)
+            .filter(|id| view.objects.get(*id).is_some())
+            .map(|object| GotoOffer {
+                label: catalog.tr(ui::NOTICE_GOTO, &[]),
+                object,
+            });
+    }
     if let Some(report) = &notice.report
         && !report.warnings.is_empty()
     {
@@ -405,6 +440,7 @@ fn group_row(
             label: catalog.tr(ui::NOTICE_VIEW_REPORT, &[]),
             event,
         }),
+        goto: None,
     }
 }
 
@@ -517,6 +553,7 @@ fn moon_row(group: &MoonGroup, view: &UiView<'_>, catalog: &Catalog) -> NoticeRo
         detail: None,
         confirm: None,
         report: None,
+        goto: None,
     }
 }
 
@@ -654,6 +691,11 @@ fn show_row(ui: &mut egui::Ui, row: &NoticeRow, catalog: &Catalog, out: &mut Not
             {
                 events::request_report(ui.ctx(), offer.event);
             }
+            if let Some(offer) = &row.goto
+                && ui.button(&offer.label).clicked()
+            {
+                out.commands.extend(offer.commands());
+            }
             if let Some(offer) = &row.confirm
                 && ui.button(&offer.label).on_hover_text(&offer.hint).clicked()
             {
@@ -690,6 +732,7 @@ mod clock_tests {
             detail: None,
             confirm: None,
             report: None,
+            goto: None,
         }
     }
 

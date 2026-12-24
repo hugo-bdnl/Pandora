@@ -179,7 +179,7 @@ fn region_name(view: &UiView<'_>, id: u64) -> String {
 
 /// Clé « Création : <type> » d'un événement de création ; `None` pour un autre événement ou un type illisible, qui
 /// gardent le libellé de leur `EventKind`.
-fn creation_key(env: &EventEnvelope) -> Option<&'static str> {
+pub(crate) fn creation_key(env: &EventEnvelope) -> Option<&'static str> {
     let field = match env.kind.0.as_str() {
         kinds::SPAWN_BODY => "kind",
         kinds::CREATE_BODY => "body",
