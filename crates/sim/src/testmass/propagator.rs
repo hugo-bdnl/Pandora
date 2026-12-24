@@ -31,6 +31,7 @@ use crate::step_polynomial::StepPolynomial;
 use super::blocks::{Direction, block_end_rel_s};
 use super::contact::{TestMassContact, TestMassProps};
 use super::encounter::body_shells;
+use super::pair_cap::{PairCaps, polynomial_pair_cap_s};
 use super::particle::{ParticleState, ShardScratch, ShardStats};
 use super::pb::PbConfig;
 use super::propagator_events::{ArmedCheck, Event};
@@ -384,6 +385,8 @@ pub struct TestMassPropagator {
     /// Limite de travail posée par le chargeur d'un fichier ([`Self::set_work_limit`]) ; `None` : aucune (toute
     /// exécution normale, tout retour arrière). Hors hachage et hors snapshot : n'agit que sur la durée d'un rejeu.
     pub(super) work: Option<WorkMeter>,
+    /// Essai de mutation (T19 d) : le plafond local des paires est ignoré. Jamais posé par le produit.
+    pub(super) pair_caps_disabled: bool,
 }
 
 /// Fragments de masses-tests par fil du pool (D102).
@@ -470,6 +473,7 @@ impl TestMassPropagator {
             armed: Vec::new(),
             retain_from_tdb_s: None,
             work: None,
+            pair_caps_disabled: false,
             config,
         })
     }
@@ -597,10 +601,27 @@ impl TestMassPropagator {
     /// Polynôme incohérent avec les corps massifs, trou ou recouvrement avec l'anneau.
     pub fn push_polynomial(&mut self, p: &StepPolynomial) -> Result<(), SimError> {
         let shells = body_shells(p, &self.config.gm_m3_per_s2, self.config.primary);
-        self.ring.push(p, shells)?;
+        let cap_s = polynomial_pair_cap_s(p, &self.config.gm_m3_per_s2, self.config.primary);
+        self.ring.push_capped(p, shells, cap_s)?;
         self.peak_ring_len = self.peak_ring_len.max(self.ring.len());
         self.epoch += 1;
         Ok(())
+    }
+
+    /// Ignore le plafond local des paires (§ 6.4) : **mutation de contrôle** du test T19 (d), qui doit alors dépasser
+    /// `TOL-53b`. Le produit ne l'appelle jamais.
+    #[doc(hidden)]
+    pub fn disable_pair_caps_for_mutation_test(&mut self) {
+        self.pair_caps_disabled = true;
+    }
+
+    /// Plafonds locaux des paires du tronçon entre `from_rel_s` et `to_rel_s` ; `None` sans étoile compagne.
+    pub(super) fn pair_caps(&self, from_rel_s: f64, to_rel_s: f64) -> Option<PairCaps> {
+        if self.pair_caps_disabled {
+            return None;
+        }
+        let t_g = self.config.params.grid_origin_tdb_s;
+        PairCaps::build(&self.ring, t_g, from_rel_s, to_rel_s)
     }
 
     /// Copie le polynôme du pas du sous-système `system` à la fin de son anneau annexe (règle P-B, prototype B0).
@@ -1099,14 +1120,16 @@ impl TestMassPropagator {
         let mut records: Vec<Vec<f64>> = vec![Vec::new(); n];
         // En arrière, `start_state` n'est pas gardé pour la sortie : une copie sert au retour en cas d'échec.
         let backup = (!record).then(|| self.particles.clone());
+        let pair_caps = self.pair_caps(start_rel_s, end_rel_s);
         let result = {
-            let ctx = make_context(
+            let mut ctx = make_context(
                 &self.config,
                 &self.ring,
                 self.prs_factor,
                 self.epoch,
                 self.work.as_ref(),
             );
+            ctx.pair_caps = pair_caps;
             run_shards(
                 &ctx,
                 self.pool.as_deref(),

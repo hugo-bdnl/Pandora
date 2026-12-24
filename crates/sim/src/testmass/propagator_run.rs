@@ -19,6 +19,7 @@ pub(super) fn make_context<'a>(
     let p = &config.params;
     StepContext {
         ring,
+        pair_caps: None,
         gm_m3_per_s2: &config.gm_m3_per_s2,
         radius_m: &config.radius_m,
         primary: config.primary,

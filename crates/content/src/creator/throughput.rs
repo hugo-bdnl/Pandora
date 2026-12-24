@@ -5,12 +5,13 @@
 //! - `S` : pas par an du bloc massif, `max(S0, K / P (1 − e)^−0,4)` sur les orbites des corps créés ou modifiés (et de ceux
 //!   qui tournent autour d'eux). Les orbites du système livré sont déjà dans `S0`.
 //! - `n` : corps massifs en plus des 26 du produit.
-//! - `T_dtmax` : sous-pas de masses-tests imposés par `dt_max` (règle D61, la fonction même du monde) au-delà de la grille
-//!   de 32 j : `N (an / dt_max − an / 32 j) c_sous-pas`. Un couple « lié » très excentrique (étoile créée et planète ou
-//!   astéroïde) met `dt_max` à son plancher de 84 s : ce terme domine alors tout le reste.
-//! - `T_impacts` : étoile créée autour du primaire dont le périhélie entre dans la ceinture d'astéroïdes : chaque impact
-//!   de masse-test coupe et reprend le jeu entier. Forfait mesuré sur les 128 premiers jours à 1 et 2 au ; le débit remonte
-//!   ensuite (moins d'impacts) et cette remontée n'est pas estimée.
+//! - `T_dtmax` : sous-pas de masses-tests imposés par `dt_max` (règles D61 et D165, la fonction même du monde) au-delà de
+//!   la grille de 32 j : `N (an / dt_max − an / 32 j) c_sous-pas`. Une étoile créée à 5,5 au ou moins du primaire met
+//!   `dt_max` à 4 j. Le plafond local (D165) n'ajoute que quelques sous-pas par an : non estimé.
+//! - `T_impacts` : étoile créée autour du primaire dont le périhélie `q` est à 5,5 au ou moins (bord externe des masses-tests
+//!   denses, le seuil même de la règle de pas) : chaque impact de masse-test coupe et reprend le jeu entier. Forfait de la
+//!   première année, `K / max(q, 2 au)` : `K` calé à 2 au, la décroissance en `1/q` n'ayant que 5 au pour contrôle. Sous
+//!   2 au, non mesuré : la valeur de 2 au est gardée. Les années suivantes sont plus rapides (moins d'impacts), non estimé.
 //!
 //! Calage : `measurements/e21-entree/official-n2-32fc241/steps/e21-cost` (monde sans rendu, 12 fils, machine de
 //! référence) : scènes e12 (26 corps, 286,6 pas/an : 0,4946 s/an, 0,3310 sans masses-tests), référence (36 corps :
@@ -18,7 +19,8 @@
 //! `K` : la scène serrée (0,05 au de 1 M☉) ; l'exposant de l'excentricité : un seul point de CRA § 9 (3 694 pas/an à
 //! `e = 0,3` contre 3 210).
 //!
-//! Termes `T_dtmax` et `T_impacts` : `crates/app/tests/e21_close_star_cost.rs` (2026-12-23, même machine). Coût d'un
+//! Termes `T_dtmax` et `T_impacts` : `crates/app/tests/e21_close_star_cost.rs` (2026-12-23, même machine) et mesures de la
+//! première année de evenements-corps-massifs.md § 6.4 (2026-12-24, 2 à 30 au). Coût d'un
 //! sous-pas : 0,63 à 0,73 µs pour `dt_max` de 4 j à 84 s. Les scènes de calage ont déjà un `T_dtmax` (référence : 16 j,
 //! 0,08 s/an ; serrée : 2 j, 1,16 s/an), retiré des coefficients par corps (17,19 ms tout compris auparavant) et par pas
 //! (605 µs) avec masses-tests.
@@ -30,7 +32,10 @@
 use pandora_model::ObjectId;
 use pandora_sim::constants::{AU_M, JULIAN_YEAR_S, TEST_MASS_DT_MAX_S};
 use pandora_sim::det_math;
-use pandora_sim::{BodyState, elements_from_state, test_mass_dt_max_s};
+use pandora_sim::{
+    BodyState, COMPANION_COST_PERIHELION_M, COMPANION_MIN_GM_M3_PER_S2, elements_from_state,
+    test_mass_dt_max_s,
+};
 
 use super::system::{Host, SystemBody, centre_of, hosts, sub};
 
@@ -48,13 +53,10 @@ const PER_BODY_S_PER_YEAR: (f64, f64) = (0.006_45, 0.009_44 - 0.006_45);
 const PER_STEP_S: (f64, f64) = (201.0e-6, 246.0e-6 - 201.0e-6);
 /// Calcul d'un sous-pas de masse-test, s.
 const TEST_MASS_SUBSTEP_S: f64 = 0.68e-6;
-/// `T_impacts` à 10⁴ masses-tests, s par an simulé.
-const STAR_IN_BELT_S_PER_YEAR: f64 = 20.0;
-/// Périhélie en dessous duquel une étoile atteint la ceinture principale (bord externe, lacune 2:1), m. Seuil de
-/// calage, pas une grandeur physique du modèle : mesuré avec des étoiles circulaires à 1 et 2 au (oui) et 5 au (non).
-const BELT_OUTER_M: f64 = 3.3 * AU_M;
-/// Masse minimale d'une étoile (fusion de l'hydrogène, ~0,08 M☉), en fraction de celle du primaire.
-const STAR_OVER_PRIMARY: f64 = 0.08;
+/// `K` de `T_impacts` à 10⁴ masses-tests, s par an simulé fois au (voir le module).
+const IMPACT_COST_S_AU_PER_YEAR: f64 = 34.0;
+/// Périhélie le plus proche mesuré, m : en dessous, `T_impacts` garde sa valeur.
+const IMPACT_COST_NEAREST_M: f64 = 2.0 * AU_M;
 /// Sous ce débit, TX-09 s'affiche.
 const SLOWDOWN_YEARS_PER_S: f64 = 1.0;
 
@@ -130,40 +132,42 @@ fn extra_substeps_per_year(input: &ThroughputInput<'_>) -> f64 {
     JULIAN_YEAR_S / dt_max_s - JULIAN_YEAR_S / TEST_MASS_DT_MAX_S
 }
 
-/// Une étoile changée, liée au primaire, dont le périhélie entre dans la ceinture.
-fn star_reaches_the_belt(input: &ThroughputInput<'_>) -> bool {
+/// `T_impacts` à 10⁴ masses-tests, s par an simulé : la plus proche des étoiles changées, liées au primaire, dont le
+/// périhélie est à [`COMPANION_COST_PERIHELION_M`] ou moins ; 0 sans elle.
+fn impact_cost_s_per_year(input: &ThroughputInput<'_>) -> f64 {
     let Some(primary) = input
         .primary
         .and_then(|id| input.system.iter().find(|b| b.id == id))
     else {
-        return false;
+        return 0.0;
     };
-    input.system.iter().any(|body| {
-        if !body.changed
-            || body.id == primary.id
-            || body.gm_m3_per_s2 < STAR_OVER_PRIMARY * primary.gm_m3_per_s2
-        {
-            return false;
-        }
-        elements_from_state(
-            sub(body.state.position_m, primary.state.position_m),
-            sub(body.state.velocity_m_per_s, primary.state.velocity_m_per_s),
-            primary.gm_m3_per_s2 + body.gm_m3_per_s2,
-            0.0,
-        )
-        .is_ok_and(|el| el.e < 1.0 && el.a_m * (1.0 - el.e) <= BELT_OUTER_M)
-    })
+    input
+        .system
+        .iter()
+        .filter(|body| {
+            body.changed && body.id != primary.id && body.gm_m3_per_s2 >= COMPANION_MIN_GM_M3_PER_S2
+        })
+        .filter_map(|body| {
+            elements_from_state(
+                sub(body.state.position_m, primary.state.position_m),
+                sub(body.state.velocity_m_per_s, primary.state.velocity_m_per_s),
+                primary.gm_m3_per_s2 + body.gm_m3_per_s2,
+                0.0,
+            )
+            .ok()
+        })
+        .filter(|el| el.e < 1.0)
+        .map(|el| el.a_m * (1.0 - el.e))
+        .filter(|&q| q <= COMPANION_COST_PERIHELION_M)
+        .map(|q| IMPACT_COST_S_AU_PER_YEAR * AU_M / q.max(IMPACT_COST_NEAREST_M))
+        .fold(0.0, f64::max)
 }
 
 /// Débit maximal estimé, années simulées par seconde.
 pub fn estimate_years_per_s(input: &ThroughputInput<'_>) -> f64 {
     let load = input.test_masses as f64 / CALIBRATION_TEST_MASSES;
     let at = |(without, with): (f64, f64)| without + with * load;
-    let impacts_s_per_year = if star_reaches_the_belt(input) {
-        load * STAR_IN_BELT_S_PER_YEAR
-    } else {
-        0.0
-    };
+    let impacts_s_per_year = load * impact_cost_s_per_year(input);
     let dt_max_s_per_year =
         input.test_masses as f64 * extra_substeps_per_year(input) * TEST_MASS_SUBSTEP_S;
     let seconds_per_year = at(BASE_S_PER_YEAR)

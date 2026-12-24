@@ -137,13 +137,21 @@ fn building_the_reference_scene_never_warns_and_the_variants_do_ca_194() {
     assert!(warns_slowdown(moon, true));
 }
 
-/// Étoile créée près du système solaire (spec 005 P4) : débits mesurés par
-/// `crates/app/tests/e21_close_star_cost.rs` (monde sans rendu, 12 fils, 10^4 masses-tests, 2026-12-23). La planète
-/// (a = 2,5 au, e = 0,4) et l'étoile (1 M☉, circulaire à 2 au) forment un couple « lié » très excentrique : la règle
-/// D61 met `dt_max` à son plancher (84 s).
+/// Étoile créée près du système solaire (spec 005 P4, règle D165) : débits de la première année de
+/// evenements-corps-massifs.md § 6.4 (monde sans rendu, 12 fils, 10^4 masses-tests, 2026-12-24). La planète (a = 2,5 au,
+/// e = 0,4) et l'étoile (1 M☉, circulaire) sont créées autour du Soleil, sans le système livré : seuls les cas dominés par
+/// les impacts (2 et 5 au) et l'étoile lointaine sont comparés ici. À 10 et 30 au, l'estimation dépend des planètes
+/// livrées : elle est contrôlée sur le monde du produit (`crates/app/tests/e21_close_star_cost.rs`).
 #[test]
-fn a_star_created_near_the_solar_system_within_a_factor_of_two_ca_194() {
-    let star = |a_au: f64| {
+fn a_star_created_near_the_solar_system_within_a_factor_of_one_and_a_half_ca_194() {
+    for (a_au, planet, measured) in [
+        (2.0, false, 0.049),
+        (2.0, true, 0.047),
+        (5.0, false, 0.147),
+        (5.0, true, 0.169),
+        // Mesure du 2026-12-23 ; la règle D165 n'y change rien (`dt_max` = 32 j, pas d'impact).
+        (1000.0, false, 1.87),
+    ] {
         let mut system = vec![root_star()];
         place(
             &mut system,
@@ -153,29 +161,21 @@ fn a_star_created_near_the_solar_system_within_a_factor_of_two_ca_194() {
             Host::Body(id(0)),
             orbit(a_au * AU, 0.0, 0.0, 0.0),
         );
-        system
-    };
-    let mut planet_and_star = star(2.0);
-    place(
-        &mut planet_and_star,
-        1,
-        MEARTH,
-        RE,
-        Host::Body(id(0)),
-        orbit(2.5 * AU, 0.4, 0.0, 0.0),
-    );
-    for (name, system, added, measured) in [
-        ("planète et étoile à 2 au", &planet_and_star, 2, 3.5e-4),
-        // Débit dominé par les impacts de masses-tests sur l'étoile (128 premiers jours).
-        ("étoile à 2 au", &star(2.0), 1, 0.041),
-        ("étoile à 1 au", &star(1.0), 1, 0.033),
-        ("étoile à 1 000 au", &star(1000.0), 1, 1.87),
-    ] {
-        let got = estimate(system, added, 10_000);
+        if planet {
+            place(
+                &mut system,
+                1,
+                MEARTH,
+                RE,
+                Host::Body(id(0)),
+                orbit(2.5 * AU, 0.4, 0.0, 0.0),
+            );
+        }
+        let got = estimate(&system, 1 + usize::from(planet), 10_000);
         let factor = (got / measured).max(measured / got);
         println!(
-            "débit {name} : estimé {got:.6} an/s, mesuré {measured} an/s, facteur {factor:.3}"
+            "débit étoile à {a_au} au, planète {planet} : estimé {got:.4} an/s, mesuré {measured} an/s, facteur {factor:.3}"
         );
-        assert!(factor <= FACTOR, "{name} : facteur {factor}");
+        assert!(factor <= 1.5, "étoile à {a_au} au : facteur {factor}");
     }
 }

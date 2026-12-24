@@ -1,5 +1,6 @@
 //! Débit avec une étoile créée près du système solaire (spec 005 § 5 P4, CA-194) : mesure (monde sans rendu) contre
-//! estimation affichée. Consigné, sans seuil ; `#[ignore]` : profil release, machine au repos.
+//! estimation affichée. Mesure consignée, sans seuil ; `#[ignore]` : profil release, machine au repos. L'estimation sur le
+//! monde du produit est, elle, comparée à chaque passe aux mesures de evenements-corps-massifs.md § 6.4.
 //!
 //! `PANDORA_E21_CASES` : "p+2" planète et étoile à 2 au, "2" étoile seule, "p" planète seule, suffixe "n" sans
 //! masses-tests. `PANDORA_E21_DAYS`, `PANDORA_E21_SLICE` (jours), `PANDORA_E21_BUDGET` (s par cas).
@@ -182,4 +183,32 @@ fn e21_close_star_cost() {
             std::fs::write(format!("{dir}/{case}.txt"), out).expect("écriture");
         }
     }
+}
+
+/// Estimation affichée sur le monde du produit contre les débits de la première année du § 6.4 (règle D165, 10^4
+/// masses-tests, 2026-12-24), à un facteur 1,5.
+#[test]
+fn the_estimate_is_within_a_factor_of_one_and_a_half_of_the_measures_of_d165() {
+    let fx = Fixture::load();
+    let mut worst = 1.0_f64;
+    for (star_au, planet, measured) in [
+        (2.0, false, 0.049),
+        (2.0, true, 0.047),
+        (5.0, false, 0.147),
+        (5.0, true, 0.169),
+        (10.0, false, 0.82),
+        (10.0, true, 0.73),
+        (30.0, false, 1.09),
+        (30.0, true, 1.02),
+    ] {
+        let mut w = world(&fx, false);
+        create(&mut w, planet, Some(star_au));
+        let got = estimate(&w, true);
+        let factor = (got / measured).max(measured / got);
+        worst = worst.max(factor);
+        println!(
+            "E21STAR étoile {star_au} au, planète {planet} : estimé {got:.4} an/s, mesuré {measured}, facteur {factor:.3}"
+        );
+    }
+    assert!(worst <= 1.5, "pire facteur {worst}");
 }

@@ -41,6 +41,7 @@ pub use state::{BodyState, SimError, State};
 pub use state_hash::{combine_hashes, state_hash, to_hex};
 pub use step_polynomial::StepPolynomial;
 pub use testmass::{
-    PolynomialRing, ShardStats, TestMassConfig, TestMassField, TestMassPropagator, TestMassSet,
-    TestMassSnapshot, is_test_mass_dt_max_s, test_mass_dt_max_s,
+    COMPANION_COST_PERIHELION_M, COMPANION_MIN_GM_M3_PER_S2, PolynomialRing, ShardStats,
+    TestMassConfig, TestMassField, TestMassPropagator, TestMassSet, TestMassSnapshot,
+    is_test_mass_dt_max_s, test_mass_dt_max_s,
 };
