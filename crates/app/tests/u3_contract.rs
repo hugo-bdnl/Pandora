@@ -155,13 +155,13 @@ fn u3_every_form_payload_is_accepted_by_content() {
     let view = scene.view(Some(EARTH));
     let fresh = || ModifyState::new(&view, EARTH).expect("formulaire");
     let mut radius_only = fresh();
-    radius_only.radius = shifted(&radius_only.radius, 1000.0);
+    radius_only.radius = shifted(&radius_only.radius, 1.0);
     check("rayon seul", modify_form::submission(&radius_only, &view));
     for frame in [FrameChoice::Primary, FrameChoice::Barycentric] {
         let mut moved = fresh();
         moved.set_frame(&view, frame);
-        moved.position[0] = shifted(&moved.position[0], 1.0e6);
-        moved.velocity[1] = shifted(&moved.velocity[1], 0.5);
+        moved.position[0] = shifted(&moved.position[0], 1.0e-5);
+        moved.velocity[1] = shifted(&moved.velocity[1], 5.0e-4);
         check(
             &format!("position et vitesse, {frame:?}"),
             modify_form::submission(&moved, &view),
@@ -169,8 +169,8 @@ fn u3_every_form_payload_is_accepted_by_content() {
     }
     let mut everything = fresh();
     everything.mass = shifted(&everything.mass, 1.0e20);
-    everything.radius = shifted(&everything.radius, 10.0);
-    everything.position[2] = shifted(&everything.position[2], 5.0e5);
+    everything.radius = shifted(&everything.radius, 0.01);
+    everything.position[2] = shifted(&everything.position[2], 3.0e-6);
     check(
         "tout à la fois",
         modify_form::submission(&everything, &view),

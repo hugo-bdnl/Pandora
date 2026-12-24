@@ -250,9 +250,9 @@ ui-form-position = Position
 ui-form-velocity = Velocity
 ui-form-name = Name
 ui-form-kind = Type
-ui-form-frame = Frame
-ui-form-frame-primary = Relative to the primary
-ui-form-frame-barycentric = Region barycentric
+ui-form-frame = Measured from
+ui-form-frame-primary = the central body
+ui-form-frame-barycentric = the system's centre of mass
 ui-form-radius-law = Radius law
 ui-form-radius-law-hint = Body radius after a mass change
 ui-form-radius-law-default = Default
@@ -277,7 +277,7 @@ ui-form-aim-impact-parameter = Impact angle
 ui-form-aim-angle = 0°: head-on. The larger the angle, the more grazing the hit.
 ui-form-aim-azimuth = Side hit
 ui-form-readback = = { $value }
-ui-form-readback-solar-mass = = { $value } M☉
+ui-form-readback-solar-mass = = { $value } solar masses
 ui-form-fidelity-region = Region
 ui-form-fidelity-level = Level
 ui-form-fidelity-advanced = Advanced
@@ -286,7 +286,7 @@ ui-form-fidelity-hint = Analytic: each body follows a Kepler conic around the ce
 # Formulaires d'événement : indications et refus (U3c)
 ui-form-hint-test-mass = Too small to pull on other bodies: its mass only matters for the impact.
 ui-form-hint-massive = Massive body: it exerts its gravity on the other bodies.
-ui-form-star-out-of-domain = Outside the { $min } to { $max } M☉ domain: values are extrapolated.
+ui-form-star-out-of-domain = Outside the { $min } to { $max } solar masses domain: values are extrapolated.
 ui-form-nothing-changed = No field has changed.
 ui-form-state-now-only = Position and velocity can only be changed now: a dated event would replace the whole state.
 ui-form-pause-for-state = Pause time to apply a position, a velocity or an aimed shot now.

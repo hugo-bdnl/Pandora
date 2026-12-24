@@ -5,6 +5,12 @@ use pandora_i18n::Lang;
 
 use crate::format::scientific;
 
+/// À partir d'ici, une masse préremplie s'écrit « m × 10ⁿ ».
+const POWER_FROM_KG: f64 = 1.0e6;
+/// Chiffres significatifs d'une masse préremplie.
+const MASS_DIGITS: usize = 6;
+const SUPERSCRIPTS: &str = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+
 /// Chiffres significatifs de la relecture d'une valeur saisie.
 const READBACK_DIGITS: usize = 4;
 
@@ -16,6 +22,7 @@ pub fn parse_number(text: &str) -> Option<f64> {
         .filter(|c| !c.is_whitespace())
         .map(|c| if c == ',' { '.' } else { c })
         .collect();
+    let cleaned = from_power_of_ten(cleaned)?;
     let plausible = !cleaned.is_empty()
         && cleaned
             .chars()
@@ -24,6 +31,42 @@ pub fn parse_number(text: &str) -> Option<f64> {
         return None;
     }
     cleaned.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+/// « 7.327×10¹⁰ » ou « 7.327×10^10 » vers « 7.327e10 » ; un texte sans « ×10 » est rendu tel quel.
+fn from_power_of_ten(text: String) -> Option<String> {
+    let Some((mantissa, power)) = text.split_once("×10") else {
+        return Some(text);
+    };
+    let digits = match power.strip_prefix('^') {
+        Some(typed) => typed.to_owned(),
+        None => power
+            .chars()
+            .map(|c| {
+                let digit = SUPERSCRIPTS.chars().position(|s| s == c)?;
+                char::from_digit(u32::try_from(digit).ok()?, 10)
+            })
+            .collect::<Option<String>>()?,
+    };
+    (!mantissa.contains(['e', 'E'])).then(|| format!("{mantissa}e{digits}"))
+}
+
+/// Masse en kg d'un champ prérempli, lisible (point décimal) : « 83000 », « 7.327 × 10¹⁰ ».
+pub fn mass_text(kg: f64) -> String {
+    let rounded = format!("{kg:.*e}", MASS_DIGITS - 1)
+        .parse::<f64>()
+        .unwrap_or(kg);
+    if rounded.abs() < POWER_FROM_KG {
+        return format!("{rounded}");
+    }
+    let text = scientific(rounded, MASS_DIGITS, Lang::En);
+    match text.split_once(" × ") {
+        Some((mantissa, power)) => {
+            let mantissa = mantissa.trim_end_matches('0').trim_end_matches('.');
+            format!("{mantissa} × {power}")
+        }
+        None => text,
+    }
 }
 
 /// Texte d'un champ prérempli : plus courte écriture qui se relit à l'identique (`{:e}`).

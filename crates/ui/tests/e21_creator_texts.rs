@@ -536,15 +536,21 @@ fn tx15_equilibrium_temperature_with_its_derived_badge() {
     let scene = with_creations(scene());
     for lang in LANGS {
         let c = catalog(lang);
+        // 257,97 K, à trois chiffres en °C.
+        let celsius = |t: &str| match (t, lang) {
+            ("258", Lang::Fr) => "-15,2",
+            ("258", _) => "-15.2",
+            _ => "—",
+        };
         let line = |t: &str| {
             pick(
                 [
-                    "Température d'équilibre, sans atmosphère : T K",
-                    "Equilibrium temperature, without atmosphere: T K",
+                    "Température d'équilibre, sans atmosphère : T K (C °C)",
+                    "Equilibrium temperature, without atmosphere: T K (C °C)",
                 ],
                 lang,
             )
-            .replace("T K", &format!("{t} K"))
+            .replace("T K (C °C)", &format!("{t} K ({} °C)", celsius(t)))
         };
         let warm = created(
             CreatorKind::Planet,

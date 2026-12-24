@@ -16,10 +16,11 @@ use pandora_content::events::modify;
 use pandora_content::stellar;
 use pandora_data::FIRST_RUNTIME_OBJECT_ID;
 use pandora_events::{EventContext, EventError, EventLog, Registries};
-use pandora_model::emission::{EmissionModel, luminosity_w};
+use pandora_model::emission::{EmissionModel, TEMPERATURE_SUN_NOMINAL_K, luminosity_w};
 use pandora_model::{
-    EventId, ModelError, Object, ObjectId, PropertyKey, Provenance, StateVector, keys,
+    EventId, ModelError, Object, ObjectId, PropertyKey, Provenance, StateVector, UniformTint, keys,
 };
+use pandora_render::stars::color::blackbody_srgb_linear;
 use pandora_ui::creator::{
     Assessed, BodyInfo, CentreChoice, CoreRefusal, CreatorEvaluation, CurrentAnswer, CurrentOrbit,
     DefaultMark, Draft, Linked, LinkedValue, PlaneChoice,
@@ -27,6 +28,7 @@ use pandora_ui::creator::{
 use pandora_world::PublishView;
 use serde_json::{Value, json};
 
+use crate::bridge::render_tint;
 use crate::creator_preview::{OrbitPreview, OrbitShape, PreviewCentre};
 
 const STAR_CATEGORY: &str = "star";
@@ -434,6 +436,22 @@ fn caused_by_input(out: Assessed, region: u32, ctx: &EventContext<'_>) -> Assess
     }
 }
 
+/// Teinte du corps noir à `temperature_k`, ramenée à un canal maximal de 1 (comme le catalogue d'étoiles).
+fn star_colour(temperature_k: f64) -> [f32; 3] {
+    let rgb = blackbody_srgb_linear(temperature_k);
+    let max = rgb[0].max(rgb[1]).max(rgb[2]);
+    rgb.map(|c| (c / max) as f32)
+}
+
+/// Couleur unie que Pandora donne à l'astre : corps noir d'une étoile, teinte d'ADR-0032 d'une planète.
+fn colour_of(object: &Object) -> Option<[f32; 3]> {
+    if object.category.0 == STAR_CATEGORY {
+        value(object, keys::EFFECTIVE_TEMPERATURE).map(star_colour)
+    } else {
+        UniformTint::of(object).map(|tint| render_tint(tint).reflectance())
+    }
+}
+
 fn assessed(
     draft: &Draft,
     payload: Value,
@@ -465,6 +483,9 @@ fn assessed(
         plane: body.plane.map(plane_of),
         values: linked_values(body),
         luminosity_w: luminosity,
+        colour_linear_srgb: colour_of(object),
+        reference_colour_linear_srgb: (object.category.0 == STAR_CATEGORY)
+            .then(|| star_colour(TEMPERATURE_SUN_NOMINAL_K)),
         equilibrium_temperature_k: evaluation.equilibrium_temperature_k,
         off_model_stars,
         warnings: evaluation

@@ -56,7 +56,7 @@ fn ca187_the_star_form_offers_the_d154_list_with_units_in_both_languages() {
                 "Eccentricity",
                 "Mean anomaly",
             ],
-            vec!["M☉", "R☉", "K", "d", "au", "°"],
+            vec!["solar masses", "solar radii", "K", "d", "au", "°"],
         ),
         (
             Lang::Fr,
@@ -67,7 +67,7 @@ fn ca187_the_star_form_offers_the_d154_list_with_units_in_both_languages() {
                 "Excentricité",
                 "Anomalie moyenne",
             ],
-            vec!["M☉", "R☉", "K", "j", "au", "°"],
+            vec!["masses solaires", "rayons solaires", "K", "j", "au", "°"],
         ),
     ] {
         let harness = window(&scene, FormRequest::Create(CreatorKind::Star), lang);

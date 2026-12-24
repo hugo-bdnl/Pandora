@@ -398,8 +398,14 @@ pub fn shell<S: ?Sized>(
 ) -> Action {
     let mut pane = Pane::default();
     let free = ctx.content_rect().height() - WINDOW_POS[1] - BOTTOM_RESERVE - CHROME_HEIGHT;
-    let warnings = (free * WARNING_SHARE).clamp(WARNING_HEIGHT.0, WARNING_HEIGHT.1);
-    let fields = (free - warnings).clamp(INPUT_HEIGHT.0, INPUT_HEIGHT.1);
+    let most = (free * WARNING_SHARE).clamp(WARNING_HEIGHT.0, WARNING_HEIGHT.1);
+    // La hauteur totale est fixe, les boutons ne bougent pas ; les messages n'y prennent que la place de leur contenu,
+    // mesurée à l'image précédente, et la saisie a le reste.
+    let total = free.min(INPUT_HEIGHT.1 + WARNING_HEIGHT.1);
+    let measured_id = Id::new((id, "messages-height"));
+    let measured: f32 = ctx.data(|d| d.get_temp(measured_id)).unwrap_or(0.0);
+    let warnings = measured.min(most);
+    let fields = (total - warnings).max(INPUT_HEIGHT.0);
     egui::Window::new(title)
         .id(Id::new(id))
         .anchor(Align2::LEFT_TOP, WINDOW_POS)
@@ -416,12 +422,24 @@ pub fn shell<S: ?Sized>(
                 .auto_shrink([false, false])
                 .show(ui, |ui| inputs(ui, &mut pane, state));
             ui.separator();
-            egui::ScrollArea::vertical()
-                .id_salt("form-messages")
-                .max_height(warnings)
-                .min_scrolled_height(warnings)
-                .auto_shrink([false, false])
-                .show(ui, |ui| messages(ui, state));
+            let area = egui::vec2(ui.available_width(), warnings);
+            let needed = ui
+                .allocate_ui(area, |ui| {
+                    ui.set_min_size(area);
+                    egui::ScrollArea::vertical()
+                        .id_salt("form-messages")
+                        .max_height(warnings)
+                        .min_scrolled_height(warnings)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| messages(ui, state))
+                        .content_size
+                        .y
+                })
+                .inner;
+            if needed != measured {
+                ui.ctx().data_mut(|d| d.insert_temp(measured_id, needed));
+                ui.ctx().request_repaint();
+            }
             // Les boutons restent hors des zones défilantes : toujours entiers et atteignables.
             footer(ui, &mut pane, state);
         });

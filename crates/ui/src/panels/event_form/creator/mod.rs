@@ -2,6 +2,7 @@
 //! L'état garde les textes saisis ; [`payload`] en tire la saisie à évaluer et la commande ; [`model`] l'affichage ;
 //! [`draw`] le dessin. Aucune loi ici : les valeurs calculées viennent de l'évaluation de l'hôte.
 
+mod aid;
 pub mod draw;
 pub mod model;
 pub mod payload;
@@ -91,6 +92,8 @@ struct Initial {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreatorState {
+    /// Rubrique « Préréglages » affichée.
+    pub aid: crate::creator::aid::Cache,
     /// Astre modifié ; `None` : création.
     pub modify: Option<ObjectId>,
     pub kind: CreatorKind,
@@ -183,7 +186,7 @@ impl CreatorKind {
     /// Le signe ⊕ manque aux polices d'egui : la masse et le rayon terrestres s'écrivent en toutes lettres.
     pub fn mass_unit(self, catalog: &Catalog) -> String {
         match self {
-            Self::Star => "M☉".to_owned(),
+            Self::Star => catalog.tr(pandora_i18n::keys::creator::UNIT_SOLAR_MASS, &[]),
             Self::Planet => catalog.tr(pandora_i18n::keys::creator::UNIT_EARTH_MASS, &[]),
         }
     }
@@ -203,7 +206,10 @@ impl CreatorKind {
     /// Unité de saisie d'une valeur liée : son symbole et sa valeur en SI.
     pub fn unit(self, linked: Linked, catalog: &Catalog) -> (String, f64) {
         let symbol = match (linked, self) {
-            (Linked::Radius, Self::Star) => "R☉",
+            (Linked::Radius, Self::Star) => {
+                let solar = catalog.tr(pandora_i18n::keys::creator::UNIT_SOLAR_RADIUS, &[]);
+                return (solar, self.unit_factor(linked));
+            }
             (Linked::Radius, Self::Planet) => {
                 let earth = catalog.tr(pandora_i18n::keys::creator::UNIT_EARTH_RADIUS, &[]);
                 return (earth, self.unit_factor(linked));
@@ -271,6 +277,7 @@ impl CreatorState {
         }
         let zero = || "0".to_owned();
         Self {
+            aid: Default::default(),
             modify: None,
             kind,
             name: catalog.tr(name_key, &[]),

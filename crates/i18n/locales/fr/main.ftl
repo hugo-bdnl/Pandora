@@ -250,9 +250,9 @@ ui-form-position = Position
 ui-form-velocity = Vitesse
 ui-form-name = Nom
 ui-form-kind = Type
-ui-form-frame = Repère
-ui-form-frame-primary = Relatif au primaire
-ui-form-frame-barycentric = Barycentrique de la région
+ui-form-frame = Mesuré depuis
+ui-form-frame-primary = l'astre central
+ui-form-frame-barycentric = le centre de gravité du système
 ui-form-radius-law = Loi de rayon
 ui-form-radius-law-hint = Rayon du corps après un changement de masse
 ui-form-radius-law-default = Par défaut
@@ -277,7 +277,7 @@ ui-form-aim-impact-parameter = Angle d'impact
 ui-form-aim-angle = 0° : de face. Plus l'angle est grand, plus le choc est rasant.
 ui-form-aim-azimuth = Côté touché
 ui-form-readback = = { $value }
-ui-form-readback-solar-mass = = { $value } M☉
+ui-form-readback-solar-mass = = { $value } masses solaires
 ui-form-fidelity-region = Région
 ui-form-fidelity-level = Niveau
 ui-form-fidelity-advanced = Avancé
@@ -286,7 +286,7 @@ ui-form-fidelity-hint = Analytique : chaque corps suit une conique de Kepler aut
 # Formulaires d'événement : indications et refus (U3c)
 ui-form-hint-test-mass = Trop petit pour attirer les autres astres : sa masse ne compte que pour l'impact.
 ui-form-hint-massive = Corps massif : il exerce sa gravité sur les autres corps.
-ui-form-star-out-of-domain = Hors du domaine de { $min } à { $max } M☉ : valeurs extrapolées.
+ui-form-star-out-of-domain = Hors du domaine de { $min } à { $max } masses solaires : valeurs extrapolées.
 ui-form-nothing-changed = Aucun champ n'a changé.
 ui-form-state-now-only = La position et la vitesse ne se modifient que maintenant : un événement daté remplacerait tout l'état.
 ui-form-pause-for-state = Mettez le temps en pause pour appliquer une position, une vitesse ou un tir visé maintenant.

@@ -231,11 +231,9 @@ fn m4_the_form_is_prefilled_again_when_the_pause_is_observed() {
         _ => panic!("formulaire attendu"),
     };
     assert_ne!(after.velocity, before, "préremplie de nouveau");
-    let expected = paused_state.heliocentric.expect("hélio").velocity_m_per_s[1];
-    assert_eq!(
-        after.velocity[1].trim().parse::<f64>().expect("nombre"),
-        expected
-    );
+    let expected = paused_state.heliocentric.expect("hélio").velocity_m_per_s[1] / 1_000.0;
+    let shown = after.velocity[1].trim().parse::<f64>().expect("nombre");
+    assert!((shown - expected).abs() <= 1.0e-9 * expected.abs());
     // Les champs relus ne comptent pas comme modifiés : rien à envoyer.
     assert!(modify::submission(&after, &paused).is_err());
 }

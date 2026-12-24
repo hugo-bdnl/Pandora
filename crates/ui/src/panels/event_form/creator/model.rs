@@ -187,10 +187,11 @@ fn row(
 
 fn luminosity_row(state: &CreatorState, watts: f64, catalog: &Catalog) -> ComputedRow {
     let lang = catalog.lang();
+    let solar = value_text(watts / SOLAR_LUMINOSITY_W, lang);
     let value = format!(
-        "{} W ({} L☉)",
+        "{} W ({})",
         value_text(watts, lang),
-        value_text(watts / SOLAR_LUMINOSITY_W, lang)
+        catalog.tr(tx::SOLAR_LUMINOSITIES, &[("value", Arg::Str(&solar))])
     );
     let off_model: Vec<String> = [Linked::Radius, Linked::Temperature]
         .iter()
@@ -248,7 +249,7 @@ pub enum Alert {
 }
 
 /// La réponse à montrer : la dernière, sauf quand la saisie ne change plus rien.
-fn displayed(state: &CreatorState) -> Option<&Assessed> {
+pub(super) fn displayed(state: &CreatorState) -> Option<&Assessed> {
     if state.unchanged() {
         return None;
     }

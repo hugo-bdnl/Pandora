@@ -15,6 +15,7 @@ use pandora_model::{
     BadgeKind, EventId, ObjectId, Original, PropertyKey, Provenance, Quantity, keys,
 };
 use pandora_ui::panels::event_form::modify::ModifyState;
+use pandora_ui::panels::event_form::number::parse_number;
 use pandora_ui::panels::inspector::{self, Row};
 use support::{G, Scene, catalog, workspace_root};
 
@@ -204,9 +205,9 @@ fn after_a_mass_event_the_panel_shows_the_modified_value_not_the_original() {
     let panel = rows_of(&scene, jupiter.id, &catalog(Lang::En))[MASS]
         .value_si
         .expect("masse");
-    let prefilled: f64 = form.mass.parse().expect("masse du formulaire");
+    let prefilled = parse_number(&form.mass).expect("masse du formulaire");
     assert!(
-        ((prefilled - panel) / panel).abs() < 1e-12,
+        ((prefilled - panel) / panel).abs() < 1e-5,
         "{prefilled} {panel}"
     );
 }
@@ -220,13 +221,14 @@ fn before_any_event_the_form_starts_from_the_effective_mass() {
     let jupiter = record(&ds, "Jupiter");
     let view = scene.view_of(jupiter.id);
     let form = ModifyState::new(&view, jupiter.id).expect("formulaire");
-    let prefilled: f64 = form.mass.parse().expect("masse");
+    let prefilled = parse_number(&form.mass).expect("masse");
     let effective = jupiter.gm_m3_per_s2.value_si / G;
-    assert!(((prefilled - effective) / effective).abs() < 1e-12);
+    assert!(((prefilled - effective) / effective).abs() < 1e-5);
     let shown = rows_of(&scene, jupiter.id, &catalog(Lang::En))[MASS]
         .value_si
         .expect("masse");
-    assert!(shown < prefilled);
+    // L'écart (2 × 10⁻⁹) est sous les six chiffres affichés : il se vérifie sur la valeur non arrondie.
+    assert!(shown < effective);
 }
 
 /// CA-132 (volet noms) : les 12 lunes s'affichent dans le panneau, « Europe » en FR et « Europa » en EN.

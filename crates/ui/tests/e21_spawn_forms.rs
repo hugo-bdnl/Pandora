@@ -137,7 +137,7 @@ fn defaults_are_shown_in_readable_units() {
     let view = paused(&scene);
     let c = catalog(Lang::Fr);
     let asteroid = SpawnState::small(&view, None, SmallBody::Asteroid).with_default_name(&c);
-    assert_eq!(asteroid.mass, "1,25664e13");
+    assert_eq!(asteroid.mass, "1,25664 × 10¹³");
     assert_eq!(asteroid.radius, "1");
     assert_eq!(spawn::model(&asteroid, &view, &c).radius_unit, "km");
     let meteor = SpawnState::small(&view, None, SmallBody::Meteor).with_default_name(&c);

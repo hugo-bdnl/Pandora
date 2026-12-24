@@ -74,6 +74,10 @@ pub const GAS: &str = "ui-creator-gas";
 pub const ROCK: &str = "ui-creator-rock";
 pub const MASS: &str = "ui-creator-mass";
 pub const RADIUS: &str = "ui-creator-radius";
+pub const UNIT_SOLAR_MASS: &str = "ui-creator-unit-solar-mass";
+pub const UNIT_SOLAR_RADIUS: &str = "ui-creator-unit-solar-radius";
+/// Argument : `value`.
+pub const SOLAR_LUMINOSITIES: &str = "ui-creator-solar-luminosities";
 pub const TEMPERATURE: &str = "ui-creator-temperature";
 pub const ALBEDO: &str = "ui-creator-albedo";
 pub const ROTATION: &str = "ui-creator-rotation";
@@ -210,6 +214,9 @@ pub const ALL: &[&str] = &[
     ROCK,
     MASS,
     RADIUS,
+    UNIT_SOLAR_MASS,
+    UNIT_SOLAR_RADIUS,
+    SOLAR_LUMINOSITIES,
     TEMPERATURE,
     ALBEDO,
     ROTATION,

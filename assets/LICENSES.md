@@ -22,6 +22,16 @@ source family; the first column gives the repository-root path of the files (glo
 - Ephemerides, planetary constants and small-body data: NASA/JPL Solar System Dynamics (Horizons, Small-Body Database,
   DE440/DE441: Park, Folkner, Williams, Boggs 2021, AJ 161:105, doi:10.3847/1538-3881/abd414).
 - This application is not endorsed by NASA.
+- Creation presets (masses, radii, compositions; detail and uncertainties in `docs/physics/exemples-astres.md`): Stock et al.
+  2020 and Boyajian et al. 2012 (Lalande 21185); Baines and Armstrong 2012 (Epsilon Eridani); IAU 2015 B3 (Sun); Bond et al.
+  2017 (Sirius A); Kolbas et al. 2015 (Algol A); Aschenbrenner and Przybilla 2023 (10 Lacertae); Dumusque et al. 2014
+  (Kepler-10 b); Helled et al. 2011, Helled and Stevenson 2024, Fortney et al. 2023 (giant planet compositions, approximate);
+  NASA/JPL (planets, Bennu, Eros, Vesta, Ceres); Collins et al. 2020 (Chicxulub impactor: a model, not a measurement);
+  Jenniskens et al. 2009 (2008 TC3); Borovicka 2013 and Brown et al. 2013 (Chelyabinsk); Morrison 2019, NASA Ames (Tunguska:
+  an estimate); Artemieva and Pierazzo 2009 (Canyon Diablo).
+- Creation help (comparison sizes and impact sentences): NASA, *Asteroids: Facts* and *Asteroid Fast Facts* (impact
+  effects); The FA, Law 1 (football pitch); Al Jazeera, 2020-12-08 (Everest altitude). City bus, Eiffel Tower and Corsica
+  sizes are approximate (official pages not read).
 
 ## Native textures (`assets/textures/*.ktx2`)
 
