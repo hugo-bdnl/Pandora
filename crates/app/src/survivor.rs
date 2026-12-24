@@ -91,3 +91,66 @@ pub fn hand_over(
     };
     (rig, selected)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pandora_coords::{UniversePos, glam::DQuat};
+    use pandora_events::{EventEnvelope, EventKind, EventOrigin};
+    use pandora_model::{CategoryId, EventId, RenderHint};
+    use pandora_ui::SkipView;
+    use pandora_world::ObjectSample;
+    use serde_json::json;
+
+    fn frame(t_tdb_s: f64, ids: &[u64]) -> FrameState {
+        let sample = |&id: &u64| ObjectSample {
+            id: ObjectId(id),
+            position: UniversePos::ORIGIN,
+            radius_m: 1.0,
+            orientation: DQuat::IDENTITY,
+            category: CategoryId::new("planet"),
+            horizons_id: None,
+            hint: RenderHint::Point,
+            emission: None,
+            tint: None,
+        };
+        FrameState {
+            t_tdb_s,
+            objects: ids.iter().map(sample).collect(),
+            test_mass_positions: Vec::new(),
+            fidelity_by_region: Vec::new(),
+        }
+    }
+
+    fn impact(id: u64, target: u64, projectile: u64) -> EventEnvelope {
+        EventEnvelope {
+            id: EventId(id),
+            seq: id,
+            epoch_tdb_s: 10.0 * id as f64,
+            kind: EventKind(KIND_IMPACT.to_owned()),
+            schema_version: 1,
+            origin: EventOrigin::Simulation,
+            payload: json!({"target": target, "projectile": projectile}),
+        }
+    }
+
+    #[test]
+    fn the_survivor_follows_two_merges_but_no_skipped_nor_future_one() {
+        // 1 est absorbé par 2 (t = 10), puis 2 par 3 (t = 20).
+        let log =
+            EventLog::from_envelopes(vec![impact(1, 2, 1), impact(2, 3, 2)]).expect("journal");
+        let none = EventStatusesView::default();
+        let of = |frame: &FrameState, statuses| survivor_of(ObjectId(1), frame, &log, statuses);
+        assert_eq!(of(&frame(25.0, &[3]), &none), Some(ObjectId(3)), "chaîne");
+        let mut skipped = EventStatusesView::default();
+        skipped.skipped.insert(
+            EventId(1),
+            SkipView {
+                key: pandora_model::MessageKey::from_static("x"),
+                args: Vec::new(),
+            },
+        );
+        assert_eq!(of(&frame(25.0, &[3]), &skipped), None, "événement ignoré");
+        assert_eq!(of(&frame(5.0, &[3]), &none), None, "avant l'impact");
+    }
+}

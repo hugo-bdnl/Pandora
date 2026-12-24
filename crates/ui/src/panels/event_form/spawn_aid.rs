@@ -33,8 +33,11 @@ fn positive(text: &str) -> Option<f64> {
 /// Diamètre (m) et masse volumique (kg/m³) des champs.
 fn sizes(state: &SpawnState) -> Option<(f64, Option<f64>)> {
     let radius = positive(&state.radius)? * radius_unit(state.kind).1;
-    let density = positive(&state.mass).map(|m| m / (4.0 / 3.0 * PI * radius.powi(3)));
-    Some((2.0 * radius, density.filter(|d| d.is_finite())))
+    // Une saisie démesurée (« 1e306 » km) déborde : ni diamètre, ni masse volumique.
+    let diameter = Some(2.0 * radius).filter(|d| d.is_finite())?;
+    let volume = Some(4.0 / 3.0 * PI * radius.powi(3)).filter(|v| v.is_finite());
+    let density = volume.and_then(|v| positive(&state.mass).map(|m| m / v));
+    Some((diameter, density.filter(|d| d.is_finite())))
 }
 
 fn bounds(kind: AidKind) -> (f64, f64) {

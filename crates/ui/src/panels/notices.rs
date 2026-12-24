@@ -22,6 +22,7 @@ use crate::command::UiCommand;
 use crate::event_index::{EventIndex, MoonEvent, MoonEventKind, Pair};
 use crate::format::{shown_date, translate_if_known, utc_text};
 use crate::names::{is_moon, shown_name};
+use crate::panels::absorbed::{self, Absorbed};
 use crate::panels::events::{self, journal};
 use crate::ui::{HostNoticeView, NoticeSeverity, UiView};
 
@@ -351,7 +352,10 @@ fn report_row(
     catalog: &Catalog,
 ) -> NoticeRow {
     let mut row = plain_row(notice, index, view, catalog);
-    if let Some(env) = view.event_log.get(event)
+    let envelope = index
+        .rank_of(event)
+        .and_then(|rank| view.event_log.iter().nth(rank - 1));
+    if let Some(env) = envelope
         && let Some(key) = journal::creation_key(env)
     {
         row.text = catalog.tr(key, &[]);
@@ -511,6 +515,11 @@ pub fn derived_notices(view: &UiView<'_>, event_index: &EventIndex) -> Vec<HostN
     moon_groups(view, event_index)
         .iter()
         .map(MoonGroup::notice)
+        .chain(
+            absorbed::groups(view, event_index)
+                .iter()
+                .map(Absorbed::notice),
+        )
         .collect()
 }
 
@@ -571,6 +580,10 @@ fn is_hidden(
         return false;
     };
     let facts = event_index.get(event);
+    // Impact d'un corps du catalogue : porté par la ligne de l'astre touché (`absorbed`).
+    if notice.report.is_some() && facts.is_some_and(|e| e.catalog_projectile) {
+        return true;
+    }
     if notice.report.is_some() {
         let waiting = facts.is_some_and(|e| e.epoch_tdb_s > view.t_tdb_s);
         return waiting || last_report.get(&event).is_some_and(|last| *last != index);
@@ -628,15 +641,23 @@ pub fn rows_indexed(
             },
         }
     }
-    // Lunes (EF-45) : lignes tirées du journal, sous les notices de l'hôte (une erreur récente reste en haut). Le plafond
-    // ne les masque pas : une réserve leur est gardée.
+    // Lunes (EF-45) et corps du catalogue absorbés : lignes tirées du journal, sous les notices de l'hôte (une erreur
+    // récente reste en haut). Le plafond ne les masque pas : une réserve leur est gardée.
     let mut closed = dismissed.to_vec();
-    let mut moons: Vec<NoticeRow> = moon_groups(view, event_index)
+    let mut derived: Vec<(f64, NoticeRow)> = moon_groups(view, event_index)
         .into_iter()
         .filter(|g| !take_equal(&mut closed, &g.notice()))
-        .map(|g| moon_row(&g, view, catalog))
+        .map(|g| (g.last.epoch_tdb_s, moon_row(&g, view, catalog)))
         .collect();
-    moons.reverse();
+    derived.extend(
+        absorbed::groups(view, event_index)
+            .into_iter()
+            .filter(|g| !take_equal(&mut closed, &g.notice()))
+            .map(|g| (g.last_epoch_tdb_s, g.row(view, catalog))),
+    );
+    // La plus récente d'abord.
+    derived.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut moons: Vec<NoticeRow> = derived.into_iter().map(|(_, row)| row).collect();
     moons.truncate(MAX_VISIBLE);
     let reserved = moons.len().min(MOON_RESERVE);
     let mut shown: Vec<NoticeRow> = out.into_iter().rev().take(MAX_VISIBLE - reserved).collect();

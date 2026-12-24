@@ -6,18 +6,21 @@ mod support;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use egui_winit::egui;
 use pandora_app::dispatch::{DispatchState, TimeContext, dispatch};
 use pandora_app::product_camera::{initial_rig, nav_targets};
 use pandora_app::product_events::EventsCache;
+use pandora_app::product_ui::{KeptSelection, SelectedCache};
 use pandora_app::survivor::{hand_over, lost_body};
 use pandora_coords::UniversePos;
 use pandora_i18n::{Catalog, Lang};
 use pandora_model::{ObjectId, Selection};
 use pandora_navigation::{CameraMode, CameraRig, KeyState, NavInput};
 use pandora_render::markers::apparent_diameter_px;
-use pandora_ui::UiCommand;
 use pandora_ui::panels::event_form::spawn::{self, SpawnState};
 use pandora_ui::panels::event_form::when::PauseInfo;
+use pandora_ui::panels::inspector;
+use pandora_ui::{Ui, UiCommand};
 use pandora_world::{FrameState, HostHandle};
 use support::{Fixture, MOON, Scene};
 
@@ -122,6 +125,15 @@ fn the_follow_passes_to_the_moon_when_the_followed_meteor_hits_it() {
     assert_eq!(rig.mode(), CameraMode::Follow { target: METEOR });
     let mut selected = Some(Selection::Object(METEOR));
 
+    // La vraie `Ui`, ses commandes appliquées comme dans `product.rs`.
+    let mut ui = Ui::new(Catalog::new(Lang::En).expect("catalogue"));
+    let ctx = egui::Context::default();
+    let mut cache = SelectedCache::default();
+    let mut ahead = 0;
+    let mut kept = KeptSelection::default();
+    // Comme le produit : l'image est échantillonnée une image avant la lecture de la table d'objets.
+    let mut sampled = last.clone();
+
     route(&host, UiCommand::SetWarp(86_400.0));
     route(&host, UiCommand::Pause(false));
     let begun = Instant::now();
@@ -129,12 +141,13 @@ fn the_follow_passes_to_the_moon_when_the_followed_meteor_hits_it() {
     let mut handed_at = None;
     while after < 600 {
         assert!(begun.elapsed() < TIMEOUT, "pas d'impact");
-        std::thread::sleep(Duration::from_millis(2));
+        std::thread::sleep(Duration::from_millis(16));
         let notices = host.notices();
         events = events.refreshed(&host, &fx.data, &notices);
-        let Some(frame) = try_frame(&host) else {
+        let Some(next_sample) = try_frame(&host) else {
             continue;
         };
+        let frame = std::mem::replace(&mut sampled, next_sample);
         // Comme le produit : un astre visé disparu fait relire le journal.
         if lost_body(&rig, selected, &frame).is_some() {
             events = events.reread(&host, &fx.data);
@@ -169,10 +182,50 @@ fn the_follow_passes_to_the_moon_when_the_followed_meteor_hits_it() {
             assert!(turn < 0.2, "regard tourné de {turn} rad en une image");
             handed_at.get_or_insert(after);
         }
+        // La fiche, sur la table d'objets de l'hôte, en avance sur l'image.
+        let objects = host.objects();
+        let in_image = position(&frame, METEOR).is_some();
+        if in_image && objects.get(METEOR).is_none() {
+            ahead += 1;
+        }
+        let id = match selected {
+            Some(Selection::Object(id)) => Some(id),
+            _ => None,
+        };
+        let fetched = id.and_then(|id| host.state_of(id, frame.t_tdb_s));
+        let (next_cache, state) = cache.resolve(selected, fetched);
+        cache = next_cache;
+        let (next_kept, objects) =
+            kept.resolve(objects, &fx.registries.categories, selected, &frame);
+        kept = next_kept;
+        let mut scene = Scene::new(&fx, objects, host.regions(), frame.t_tdb_s);
+        scene.events.log = events.log.clone();
+        scene.events.statuses = events.statuses.clone();
+        scene.selected_state = state.map(|(state, _)| state);
+        let view = scene.view(id);
+        let mut commands = Vec::new();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |root| {
+            commands = ui.frame(root.ctx(), &view);
+        });
+        output.textures_delta.clear();
+        let sheet = inspector::rows(&view, &Catalog::new(Lang::En).expect("catalogue"));
+        if in_image {
+            let sheet = sheet.expect("fiche du météore tant que l'image le montre");
+            assert_eq!(sheet.object, METEOR);
+            assert_eq!(sheet.rows.len(), 5, "{:?}", sheet.rows);
+        } else {
+            assert_eq!(sheet.expect("fiche du survivant").object, MOON);
+        }
+        for command in commands {
+            if let UiCommand::Select(chosen) = command {
+                selected = chosen;
+            }
+        }
         rig = next;
         last = frame;
     }
     assert!(handed_at.is_some());
+    assert!(ahead > 0, "le monde n'a jamais été en avance sur l'image");
     assert_eq!(selected, Some(Selection::Object(MOON)));
     assert_eq!(rig.mode(), CameraMode::Follow { target: MOON });
     let moon = last.objects.iter().find(|o| o.id == MOON).expect("Lune");

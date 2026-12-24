@@ -1,5 +1,6 @@
 //! Panneaux egui, un fichier par panneau (lots U2 à U4).
 
+mod absorbed;
 pub mod credits;
 pub mod event_form;
 pub mod events;

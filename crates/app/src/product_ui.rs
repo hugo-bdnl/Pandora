@@ -4,9 +4,9 @@
 
 use std::time::{Duration, Instant};
 
-use pandora_model::{ObjectId, SelectedState, Selection};
+use pandora_model::{CategoryRegistry, Object, ObjectId, ObjectStore, SelectedState, Selection};
 use pandora_ui::UtcView;
-use pandora_world::HostNotice;
+use pandora_world::{FrameState, HostNotice};
 
 /// État sélectionné et son exactitude (`HostHandle::state_of` : vrai si l'état est à la date présentée).
 pub type StateEntry = (SelectedState, bool);
@@ -70,6 +70,59 @@ impl SelectedCache {
             last: shown.clone().map(|entry| (id, entry)),
         };
         (next, shown)
+    }
+}
+
+/// L'objet sélectionné tant que l'image le montre. La table d'objets est lue après l'échantillonnage de l'image : elle
+/// peut déjà ne plus contenir un corps (impact, suppression) que l'image dessine encore. L'interface le lâcherait une
+/// image avant que son survivant ne le remplace. Valeur immuable : `resolve` rend la suivante.
+#[derive(Debug, Clone, Default)]
+pub struct KeptSelection {
+    /// Dernières valeurs connues de l'objet sélectionné.
+    object: Option<Object>,
+    /// (table de l'hôte, la même avec l'objet) : gardées pour que la table rendue ne change pas d'une image à l'autre
+    /// (les index de l'interface ne se reconstruisent que si elle change).
+    merged: Option<(ObjectStore, ObjectStore)>,
+}
+
+impl KeptSelection {
+    /// La table à donner à l'interface : `objects`, complétée de l'objet sélectionné si `frame` le contient encore et
+    /// plus elle. Rien n'est inventé : ce sont ses dernières valeurs lues.
+    pub fn resolve(
+        self,
+        objects: ObjectStore,
+        categories: &CategoryRegistry,
+        selected: Option<Selection>,
+        frame: &FrameState,
+    ) -> (Self, ObjectStore) {
+        let Some(Selection::Object(id)) = selected else {
+            return (Self::default(), objects);
+        };
+        if let Some(object) = objects.get(id) {
+            let next = Self {
+                object: Some(object.clone()),
+                merged: None,
+            };
+            return (next, objects);
+        }
+        let kept = self
+            .object
+            .filter(|o| o.id == id && frame.objects.iter().any(|s| s.id == id));
+        let Some(object) = kept else {
+            return (Self::default(), objects);
+        };
+        let merged = match self.merged {
+            Some((base, merged)) if base.table_id() == objects.table_id() => merged,
+            _ => match objects.with_object(object.clone(), categories) {
+                Ok(merged) => merged,
+                Err(_) => return (Self::default(), objects),
+            },
+        };
+        let next = Self {
+            object: Some(object),
+            merged: Some((objects, merged.clone())),
+        };
+        (next, merged)
     }
 }
 

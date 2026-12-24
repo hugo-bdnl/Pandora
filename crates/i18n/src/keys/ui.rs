@@ -265,6 +265,8 @@ pub const REPORT_SOURCES: &str = "ui-report-sources";
 // Notices d'événement (U3f)
 pub const NOTICE_VIEW_REPORT: &str = "ui-notice-view-report";
 pub const NOTICE_GOTO: &str = "ui-notice-goto";
+/// Arguments : body, count, date.
+pub const NOTICE_CATALOG_ABSORBED: &str = "ui-notice-catalog-absorbed";
 /// Arguments : event, warnings (liste déjà traduite).
 pub const NOTICE_EVENT_WARNINGS: &str = "ui-notice-event-warnings";
 /// Arguments : body, primary, count, date.
@@ -676,6 +678,7 @@ pub const ALL: &[&str] = &[
     REPORT_SOURCES,
     NOTICE_VIEW_REPORT,
     NOTICE_GOTO,
+    NOTICE_CATALOG_ABSORBED,
     NOTICE_EVENT_WARNINGS,
     NOTICE_TIDAL_GROUP,
     ROW_LUMINOSITY,

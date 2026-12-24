@@ -8,6 +8,8 @@
 
 use std::collections::BTreeMap;
 
+use pandora_data::initial::FIRST_RUNTIME_OBJECT_ID;
+use pandora_data::testmasses::FIRST_TESTMASS_OBJECT_ID;
 use pandora_events::{EventEnvelope, EventLog, EventOrigin};
 use pandora_model::EventId;
 use serde_json::Value;
@@ -66,6 +68,24 @@ pub fn tidal_pair(envelope: &EventEnvelope) -> Option<Pair> {
     Some((field("primary")?, field("secondary")?))
 }
 
+/// Vrai si `projectile` est une masse-test du catalogue (ou de charge) : leurs identifiants précèdent ceux des objets
+/// créés à l'exécution et suivent ceux des corps (`pandora_data`). Elle a quitté le monde quand son rapport arrive :
+/// seul son identifiant le dit encore.
+fn is_catalog_body(id: u64) -> bool {
+    (FIRST_TESTMASS_OBJECT_ID..FIRST_RUNTIME_OBJECT_ID).contains(&id)
+}
+
+/// (astre touché, projectile du catalogue) d'un impact ; `None` pour tout autre événement.
+fn catalog_impact(envelope: &EventEnvelope) -> Option<u64> {
+    if envelope.kind.0 != KIND_IMPACT {
+        return None;
+    }
+    let field = |name: &str| envelope.payload.get(name).and_then(Value::as_u64);
+    field("projectile")
+        .is_some_and(is_catalog_body)
+        .then(|| field("target"))?
+}
+
 /// Ce que les panneaux lisent d'un événement.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EventFacts {
@@ -74,6 +94,8 @@ pub struct EventFacts {
     pub origin: EventOrigin,
     /// Paire de marée, pour un avertissement de marée.
     pub pair: Option<Pair>,
+    /// Impact d'un corps du catalogue : ni fenêtre ouverte seule, ni notice à lui.
+    pub catalog_projectile: bool,
     /// Date d'impact d'un `spawn-body` visé (`trajectory.impact_epoch_tdb_s`), si la charge utile la porte.
     pub impact_epoch_tdb_s: Option<f64>,
 }
@@ -125,6 +147,8 @@ pub struct EventIndex {
     tidal: BTreeMap<Pair, Vec<f64>>,
     /// Corps créés par l'utilisateur, par nom : (époque, événement).
     spawns: BTreeMap<String, Vec<(f64, EventId)>>,
+    /// Impacts de corps du catalogue par astre touché : (époque, événement), dans l'ordre du journal.
+    absorbed: BTreeMap<u64, Vec<(f64, EventId)>>,
     /// Événements de simulation par type et par lune (EF-45), dans l'ordre du journal.
     moons: BTreeMap<(MoonEventKind, u64), Vec<MoonEvent>>,
     builds: u32,
@@ -163,6 +187,7 @@ impl EventIndex {
         let mut tidal: BTreeMap<Pair, Vec<f64>> = BTreeMap::new();
         let mut spawns: BTreeMap<String, Vec<(f64, EventId)>> = BTreeMap::new();
         let mut moons: BTreeMap<(MoonEventKind, u64), Vec<MoonEvent>> = BTreeMap::new();
+        let mut absorbed: BTreeMap<u64, Vec<(f64, EventId)>> = BTreeMap::new();
         for (index, envelope) in log.iter().enumerate() {
             ranks.insert(envelope.id, index + 1);
             let pair = tidal_pair(envelope);
@@ -185,6 +210,12 @@ impl EventIndex {
                     planet,
                 });
             }
+            if let Some(target) = catalog_impact(envelope) {
+                absorbed
+                    .entry(target)
+                    .or_default()
+                    .push((envelope.epoch_tdb_s, envelope.id));
+            }
             facts.insert(
                 envelope.id,
                 EventFacts {
@@ -192,6 +223,7 @@ impl EventIndex {
                     kind: envelope.kind.0.clone(),
                     origin: envelope.origin,
                     pair,
+                    catalog_projectile: catalog_impact(envelope).is_some(),
                     impact_epoch_tdb_s: envelope
                         .payload
                         .pointer("/trajectory/impact_epoch_tdb_s")
@@ -205,6 +237,7 @@ impl EventIndex {
             ranks,
             tidal,
             spawns,
+            absorbed,
             moons,
             builds: self.builds + 1,
         }
@@ -256,6 +289,19 @@ impl EventIndex {
     /// Événements de ce type pour cette lune, dans l'ordre du journal (donc d'époque croissante).
     pub fn moon_events(&self, kind: MoonEventKind, moon: u64) -> &[MoonEvent] {
         self.moons.get(&(kind, moon)).map_or(&[], Vec::as_slice)
+    }
+
+    /// Astres qui ont absorbé au moins un corps du catalogue (éventuellement plus tard), par identifiant croissant.
+    pub fn absorbing_bodies(&self) -> impl Iterator<Item = u64> + '_ {
+        self.absorbed.keys().copied()
+    }
+
+    /// Corps du catalogue absorbés par `target` jusqu'à `t_tdb_s` : leur nombre, l'époque et l'événement du dernier.
+    pub fn absorbed_until(&self, target: u64, t_tdb_s: f64) -> Option<(usize, f64, EventId)> {
+        let impacts = self.absorbed.get(&target)?;
+        let count = impacts.partition_point(|(epoch, _)| *epoch <= t_tdb_s);
+        let (epoch, id) = impacts[count.checked_sub(1)?];
+        Some((count, epoch, id))
     }
 
     /// Nombre de reconstructions depuis la création (test M1).

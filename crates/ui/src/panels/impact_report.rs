@@ -3,7 +3,8 @@
 //! `ReportsState` garde les rapports reçus (256 au plus) et les rend visibles seulement quand la date affichée atteint
 //! l'époque de leur événement : le monde calcule jusqu'à 32 jours d'avance, le bilan d'un impact ne doit pas précéder
 //! l'impact à l'écran. Un rapport réémis (rejeu) remplace l'ancien ; celui d'un événement qui a quitté le journal est
-//! retiré. Un rapport d'impact ouvre sa fenêtre seul ; celui d'une marée reste au bandeau. `pause_at_impact` met le
+//! retiré. Un rapport d'impact ouvre sa fenêtre seul, sauf celui d'un
+//! corps du catalogue ; celui d'une marée reste au bandeau. `pause_at_impact` met le
 //! temps en pause à l'impact d'un corps créé avec la case cochée (Q4).
 
 pub mod model;
@@ -79,19 +80,24 @@ impl ReportsState {
             }
         }
         while self.held.len() > MAX_REPORTS {
-            self.evict_one();
+            self.evict_one(index);
         }
     }
 
-    /// Retire le plus ancien rapport de marée ; un rapport d'impact n'est évincé que s'il n'y a plus de rapport de
-    /// marée (revue U3, mineur 6).
-    fn evict_one(&mut self) {
-        let tidal = self
+    /// Retire le plus ancien rapport d'impact d'un corps du catalogue (ils arrivent par centaines), sinon le plus ancien
+    /// rapport de marée ; un autre rapport d'impact n'est évincé qu'en dernier (revue U3, mineur 6).
+    fn evict_one(&mut self, index: &EventIndex) {
+        let catalog_body = self
             .held
-            .iter()
-            .find(|(_, r)| r.title.0 != event_keys::REPORT_IMPACT)
-            .map(|(id, _)| *id);
-        match tidal {
+            .keys()
+            .find(|id| index.get(**id).is_some_and(|e| e.catalog_projectile));
+        let tidal = || {
+            self.held
+                .iter()
+                .find(|(_, r)| r.title.0 != event_keys::REPORT_IMPACT)
+                .map(|(id, _)| id)
+        };
+        match catalog_body.or_else(tidal).copied() {
             Some(id) => {
                 self.held.remove(&id);
             }
@@ -121,6 +127,8 @@ impl ReportsState {
             .filter(|(id, r)| {
                 r.title.0 == event_keys::REPORT_IMPACT
                     && !self.auto_opened.contains(id)
+                    // Un corps du catalogue n'interrompt pas la vue : « Voir le rapport » et le journal restent.
+                    && !index.get(**id).is_some_and(|e| e.catalog_projectile)
                     && is_released(view, index, **id)
             })
             .map(|(id, _)| *id)
