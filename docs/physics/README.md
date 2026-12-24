@@ -26,6 +26,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | [ombres-eclipses.md](ombres-eclipses.md) | **E1.2** : fonction d'ombre M2 (Soleil étendu, assombrissement, ellipsoïdes, anneaux), temps de lumière, Lune cuivrée, références des 5 captures D106, événements de contrôle D103 |
 | [orientation-corps.md](orientation-corps.md) | **E1.2** (D136) : axe et rotation propre de chaque corps (éléments IAU, formules, instant, cas tranchés), validation Horizons, méridien des cartes |
 | [creation-astres.md](creation-astres.md) | **E2.1** : étoile et planète créées (rayon selon composition, albédo, rotation), température d'équilibre, placement par éléments, orientation, avertissements de stabilité et jeu de cas, photométrie, distance minimale d'un système isolé, effets négligés |
+| [exemples-astres.md](exemples-astres.md) | **E2.1, lot 3b** (EF-60) : préréglages d'étoile, planète, astéroïde et météore, valeurs sourcées et écart avec les lois, objets de comparaison, phrases FR et EN avec leurs conditions, bornes des curseurs |
 | [validation.md](validation.md) | Plage de T0, protocoles de test (Horizons, Kepler, conservation, collisions, déterminisme, REBOUND) |
 | [tolerances.md](tolerances.md) | **Toutes les tolérances numériques** (fichier cité par la skill `physics-validation`) |
 
