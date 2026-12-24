@@ -136,6 +136,10 @@ pub struct SourceFrame {
 pub trait FrameSource {
     fn next(&mut self, ctx: &DriverContext, window: &Window) -> Result<SourceFrame, String>;
     fn on_window_event(&mut self, _window: &Window, _event: &WindowEvent) {}
+    /// Masses-tests de la dernière image de `next`, lues sans copie ; `None` : celles de `SourceFrame::bridged`.
+    fn points(&self) -> Option<&[pandora_coords::UniversePos]> {
+        None
+    }
     /// Positions retardées de la frame pour les ombres (lot 2e d'E1.2) ; `None` : positions géométriques (mesures du lab).
     fn light_time(&self) -> Option<&dyn pandora_render::shadows::LightTimeSource> {
         None
@@ -605,7 +609,7 @@ impl App {
             camera: sf.camera,
             lights: &sf.bridged.lights,
             bodies: &bodies,
-            points: &sf.bridged.points,
+            points: running.source.points().unwrap_or(&sf.bridged.points),
             markers: &markers,
             radius_scale: sf.radius_scale,
             t_tdb_s: sf.t_tdb_s,

@@ -16,6 +16,7 @@ use std::time::Instant;
 use crate::atmosphere::{AtmosphereLutPass, AtmospherePass, AtmosphereResources};
 use crate::blit::BlitPass;
 use crate::device::{DEPTH_FORMAT, GpuContext, HDR_FORMAT, RenderTargets, SWAPCHAIN_FORMAT};
+use crate::finisher::{Finisher, Finishing};
 use crate::markers::overlay::OverlayPass;
 use crate::pass::{FrameInputs, FrameTargets, PassError, PassResult, RenderPass, TargetFormats};
 use crate::planet::PlanetsPass;
@@ -106,7 +107,8 @@ pub struct BegunFrame {
 /// (emplacements avant `tonemap`). Ne dépend pas de l'image de la swapchain, donc enregistrée AVANT son acquisition.
 /// Pas soumise : voir `FrameGraph::record_scene`.
 pub struct SceneFrame {
-    commands: Vec<wgpu::CommandBuffer>,
+    /// Fermés sur le fil `scene-finish` pendant l'acquisition de la swapchain.
+    commands: Finishing,
     slot: usize,
     frame_index: u64,
     /// Durée de la préparation et de l'enregistrement (ms).
@@ -275,6 +277,7 @@ pub struct FrameGraph {
     profiler: TimestampProfiler,
     formats: TargetFormats,
     blit: BlitPass,
+    finisher: Finisher,
 }
 
 impl FrameGraph {
@@ -354,6 +357,7 @@ impl FrameGraph {
             profiler,
             formats,
             blit,
+            finisher: Finisher::new(),
         })
     }
 
@@ -494,10 +498,7 @@ impl FrameGraph {
             Self::clear_scene_targets(&mut encoder, &self.targets);
         }
         self.record_slots(gpu, frame, 0..TONEMAP_SLOT, None, slot, &mut encoder);
-        let commands = {
-            let _wgpu = zone(Zone::Wgpu);
-            vec![encoder.finish()]
-        };
+        let commands = self.finisher.start(encoder);
         SceneFrame {
             commands,
             slot,
@@ -538,7 +539,6 @@ impl FrameGraph {
         };
         // `tonemap` (ou la copie de secours) réécrit la swapchain en entier : aucun effacement séparé.
         let slot = scene.slot;
-        let mut commands = scene.commands;
         self.record_slots(
             gpu,
             frame,
@@ -570,6 +570,8 @@ impl FrameGraph {
             extra_commands.push(encoder.finish());
         }
         // Une seule soumission, scène d'abord : `egui` peut avoir produit des tampons à passer avant le sien.
+        // `None` : `finish` a paniqué sur son fil, l'erreur est déjà signalée ; l'image se réduit à la seconde moitié.
+        let mut commands: Vec<wgpu::CommandBuffer> = scene.commands.wait().into_iter().collect();
         commands.extend(extra_commands);
         RecordedFrame {
             commands,

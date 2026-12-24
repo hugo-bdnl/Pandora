@@ -28,7 +28,7 @@ use pandora_world::{
 use winit::event::WindowEvent;
 use winit::window::Window;
 
-use crate::bridge::{ShapeTable, bridge, label_anchors, radius_scale};
+use crate::bridge::{ShapeTable, bridge_without_points, label_anchors, radius_scale};
 use crate::creator_host::{CreatorHost, FrameInput};
 use crate::dispatch::{CameraAction, DispatchState, TimeContext, dispatch};
 use crate::driver::DriverContext;
@@ -859,7 +859,7 @@ impl FrameSource for ProductSource {
         };
         let bridged = {
             let _zone = step_zone("next.bridge");
-            bridge(&frame_state, &self.shapes)
+            bridge_without_points(&frame_state, &self.shapes)
         };
         // Surfaces générées : décidées ici, calculées sur leurs fils.
         self.surfaces.update(
@@ -934,6 +934,10 @@ impl FrameSource for ProductSource {
             ui: Some(paint),
             done: false,
         })
+    }
+
+    fn points(&self) -> Option<&[pandora_coords::UniversePos]> {
+        Some(&self.frame.test_mass_positions)
     }
 
     fn light_time(&self) -> Option<&dyn pandora_render::shadows::LightTimeSource> {

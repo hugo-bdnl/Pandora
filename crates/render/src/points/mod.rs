@@ -6,7 +6,7 @@
 //! Un tampon unique d'instances, un seul appel de dessin pour tous les points.
 
 use bytemuck::{Pod, Zeroable};
-use pandora_coords::UniversePos;
+use pandora_coords::{CELL_SIZE_M, UniversePos};
 
 use crate::depth::DEPTH_COMPARE;
 use crate::device::{DEPTH_FORMAT, GpuContext};
@@ -157,9 +157,25 @@ pub fn view_space(
     camera: UniversePos,
     view: &glam::Mat4,
 ) -> Option<glam::Vec3> {
-    let relative = point.to_camera_relative_f32(camera);
+    let relative = camera_relative_f32(point, camera);
     let v = view.transform_vector3(relative);
     (-v.z > crate::depth::NEAR_M).then_some(v)
+}
+
+/// [`UniversePos::to_camera_relative_f32`] sans la conversion `i128` -> `f64`, un appel logiciel par axe qui, sur 10^4
+/// masses-tests, pesait le quart du CPU actif du fil de rendu (CA-192). Résultat identique au bit près : une différence
+/// de cellules qui tient dans un `i64` est le même entier exact, arrondi au plus proche par les deux conversions. Sinon,
+/// le calcul général.
+fn camera_relative_f32(point: UniversePos, camera: UniversePos) -> glam::Vec3 {
+    let axis = |i: usize| {
+        point.cell[i]
+            .checked_sub(camera.cell[i])
+            .map(|cells| cells as f64 * CELL_SIZE_M + (point.offset_m[i] - camera.offset_m[i]))
+    };
+    match (axis(0), axis(1), axis(2)) {
+        (Some(x), Some(y), Some(z)) => glam::DVec3::new(x, y, z).as_vec3(),
+        _ => point.to_camera_relative_f32(camera),
+    }
 }
 
 #[cfg(test)]
@@ -193,6 +209,42 @@ mod tests {
         let v = view_space(pos(1.0e15 + 8.0, 0.0, 0.0), camera, &view).expect("devant");
         assert!(v.x.abs() < 1.0e-3 && v.y.abs() < 1.0e-3, "{v:?}");
         assert!((v.z + 8.0).abs() < 1.0e-3, "{v:?}");
+    }
+
+    #[test]
+    fn the_fast_camera_relative_position_is_bit_identical_to_the_general_one() {
+        let cells = [
+            0,
+            1,
+            -3,
+            (1 << 53) + 1,
+            -(1 << 60) - 7,
+            i64::MAX / 2,
+            i64::MIN / 2,
+            i64::MAX,
+            i64::MIN,
+        ];
+        let offsets = [0.0, 1.25e-3, -5.4e11, 3.7e10 + 0.1];
+        for &a in &cells {
+            for &b in &cells {
+                for &o in &offsets {
+                    let point = UniversePos {
+                        cell: [a, b, a],
+                        offset_m: DVec3::new(o, -o, 0.5),
+                    };
+                    let camera = UniversePos {
+                        cell: [b, a, 2],
+                        offset_m: DVec3::new(7.0, o, -o),
+                    };
+                    let bits = |v: glam::Vec3| v.to_array().map(f32::to_bits);
+                    assert_eq!(
+                        bits(camera_relative_f32(point, camera)),
+                        bits(point.to_camera_relative_f32(camera)),
+                        "{point:?} vu de {camera:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

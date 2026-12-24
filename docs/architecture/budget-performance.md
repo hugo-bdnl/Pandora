@@ -161,6 +161,11 @@ non mesurée du plan R3 (100 ms) ; premier affichage 1,43 s (médiane de 5, harn
 sont désormais préparés sur deux fils pendant la création de la fenêtre et du renderer (`shell::Preload`) : ≈ 3,7 s sur 4 lancements
 à chaud. Dans `phase.log`, `source` et `sky` ne comptent plus que l'attente restante.
 
+**Fil de rendu, E2.1** (2026-12-24, répétitions, CPU actif médian de 3 passes) : variante serrée 2,060 → 1,721 ms, référence
+1,889 → 1,515 ms, seuil 2,0. Projection des masses-tests sans conversion `i128` (0,43 → 0,21 ms, identique au bit près), positions lues
+sans copie, et `CommandEncoder::finish` de la scène sur le fil `scene-finish` pendant l'attente de la swapchain (≈ 0,19 ms sorties du
+fil de rendu, pas supprimées). Depuis, `cpu_submit_ms` ne compte plus ce `finish`, seulement l'attente éventuelle de son résultat.
+
 ## 3. Coût physique : estimation d'ordre de grandeur (à confirmer par le prototype)
 
 Données de l'astrophysicist ([validation.md § Mesures de coût](../physics/validation.md#mesures-de-coût-pour-enf-05)) :

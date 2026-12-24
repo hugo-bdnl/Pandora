@@ -292,13 +292,13 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - **Rendu, option owner** : le Soleil vu à travers l'atmosphère reste blanc (image validée d'E1.2) ; garder sa teinte (orangé au ras de l'horizon) serait plus réaliste. À proposer avec un lot de rendu de l'atmosphère (E4.2).
 - **Exposition près d'une étoile (lot 2 d'E2.1)** : entre 2^16 et 2^18 cd/m², le plafond de mesure d'E1.2 reste actif ; une planète qui s'approche de son étoile paraît plus claire (vert 111 à 179 sur 255), puis revient à 111. À lisser, sans changer l'image d'E1.2.
 - **Lumière, 5 étoiles ou plus (lot 2 d'E2.1)** : les sources au-delà de 3 secondaires sont fondues en une direction moyenne (ADR-0031 point 5), ce qui surestime leur lumière (~15 % pour deux étoiles égales à 60°).
-- **Fil de rendu (lot 6 d'E2.1)** : correction de flux des étoiles créées de moins de 32 px, ~22 µs par étoile, pour 0,15 ms de marge ; à contrôler à la campagne finale.
 - **`modify-body` (lot 1b-2 d'E2.1)** : `mass` et `gm` dans la même charge utile passent la saisie puis sont ignorés à l'application ; les refuser à la saisie pourrait rejeter un journal d'E1.2. Le formulaire ne doit envoyer que l'un des deux (lot 3).
 - **`modify-body` (lot 1b-2 d'E2.1)** : changer le seul albédo coupe l'intégrateur massif, donc change les trajectoires à l'arrondi (déterministe).
 - **Code mort (lot 1b-2 d'E2.1)** : `sim::subsystem::intrudes_hill_sphere` n'a plus d'appelant dans le produit.
 - **`crates/world/src/host.rs`** : plus de 1 100 lignes, au-delà de la règle des 800 ; à découper hors d'un lot de comportement.
 - **Interface (lot 3 d'E2.1)** : « Vitesse réelle : 3,2 × 10^-4 an/s » à écrire lisiblement (exposant, ou jours par seconde) ; TX-07 cite l'astre saisi au milieu de la liste, le mettre en tête (`ui-dev`).
 - **Fil de rendu, aperçu d'orbite (lot 3 d'E2.1)** : 0,068 ms machine chargée pour 0,05 ms visés ; à remesurer à la campagne finale.
+- **Fil de rendu (lot 6 d'E2.1)** : prochain gain si besoin, la fiche du corps (≈ 0,17 ms par image, dont 0,06 de modèle recalculé) ; `UniversePos::delta_m` garde la conversion `i128` lente pour ses autres appelants.
 - **Stabilité S-4 (E2.1)** : appliquée au-delà de `e_p` = 0,5, son domaine publié ; limite négative vers 0,89 (`astrophysicist`).
 - **Impacts d'astéroïdes sur une étoile** : chaque impact resynchronise les 10⁴ masses-tests (23 ms) ; option écartée par D165, à rouvrir si le débit ne suffit pas.
 - Lot 3b d'E2.1 : les 64 notices gardées par `app` (`push_notices`) reçoivent encore les rapports d'impact des astéroïdes du catalogue, masqués au bandeau ; une étoile dans la ceinture peut donc chasser un avertissement ancien. Évincer ces rapports d'abord.

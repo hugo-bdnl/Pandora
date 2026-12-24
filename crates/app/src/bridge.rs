@@ -167,6 +167,15 @@ pub(crate) fn render_tint(tint: UniformTint) -> Tint {
 /// Seul un corps qui porte une émission éclaire : sans lui (Soleil supprimé, ou absorbé par un corps qui n'émet pas),
 /// la scène est noire. Aucune source n'est inventée.
 pub fn bridge(state: &FrameState, shapes: &ShapeTable) -> Bridged {
+    Bridged {
+        points: state.test_mass_positions.clone(),
+        ..bridge_without_points(state, shapes)
+    }
+}
+
+/// [`bridge`] sans la copie des masses-tests (`points` vide) : le produit garde l'image et le rendu y lit les positions
+/// (`FrameSource::points`). Les copier à chaque image (10^4 positions, 480 Ko) pesait sur le fil de rendu (CA-192).
+pub fn bridge_without_points(state: &FrameState, shapes: &ShapeTable) -> Bridged {
     let bodies: Vec<BodyDraw> = state
         .objects
         .iter()
@@ -223,7 +232,7 @@ pub fn bridge(state: &FrameState, shapes: &ShapeTable) -> Bridged {
         .collect();
     Bridged {
         bodies,
-        points: state.test_mass_positions.clone(),
+        points: Vec::new(),
         lights,
         sun,
         surfaces: state.objects.iter().filter_map(SurfaceBody::of).collect(),

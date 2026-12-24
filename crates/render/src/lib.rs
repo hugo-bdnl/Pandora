@@ -7,6 +7,7 @@ pub mod atmosphere;
 pub mod blit;
 pub mod depth;
 pub mod device;
+mod finisher;
 pub mod frame;
 pub mod frame_graph;
 pub mod geometry;
