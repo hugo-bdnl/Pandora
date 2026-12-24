@@ -1,0 +1,20 @@
+{
+  "checks": [
+    {
+      "ca": "CA-03",
+      "name": "capture d'accueil",
+      "status": "FAIL",
+      "measured": "",
+      "threshold": "",
+      "tol": "",
+      "detail": "sonde absente ou en échec",
+      "data": {}
+    }
+  ],
+  "failed": true,
+  "step": "accueil",
+  "perf": {
+    "commit": "3f4591107af9a6ffa0064cc04f09cf4a47c700c6",
+    "official": true
+  }
+}

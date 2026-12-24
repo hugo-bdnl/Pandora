@@ -1,0 +1,20 @@
+{
+  "checks": [
+    {
+      "ca": "Q3-probe",
+      "name": "étape interrompue par une exception",
+      "status": "FAIL",
+      "measured": "HarnessError",
+      "threshold": "aucune",
+      "tol": "",
+      "detail": "pilotage (during) en échec : drive.ps1 a rendu le code 4 (voir D:\\Projects\\Pandora\\measurements\\e21-final\\official\\raw\\probe\\drive.log) : pid=33648 client=1920x1080 origin=0,0\nno clean exit",
+      "data": {}
+    }
+  ],
+  "failed": true,
+  "step": "probe",
+  "perf": {
+    "commit": "3f4591107af9a6ffa0064cc04f09cf4a47c700c6",
+    "official": true
+  }
+}

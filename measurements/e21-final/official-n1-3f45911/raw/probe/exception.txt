@@ -1,0 +1,30 @@
+Traceback (most recent call last):
+  File "D:\Projects\Pandora\tools\harness\apprun.py", line 99, in run_during
+    during(proc.pid)
+  File "D:\Projects\Pandora\tools\q3\procs.py", line 93, in during
+    raise HarnessError(f"drive.ps1 a rendu le code {code} (voir {self.log}) : {text.strip()[-200:]}")
+harness.errors.HarnessError: drive.ps1 a rendu le code 4 (voir D:\Projects\Pandora\measurements\e21-final\official\raw\probe\drive.log) : pid=33648 client=1920x1080 origin=0,0
+no clean exit
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\Projects\Pandora\tools\q3\run_q3.py", line 220, in execute
+    return (STEP_FUNCS if funcs is None else funcs)[step](cfg, ctx, head)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Projects\Pandora\tools\e21f\steps.py", line 178, in <lambda>
+    "probe": lambda cfg, ctx, head: e21steps.step_probe(cfg, ctx, head),
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Projects\Pandora\tools\e21\steps.py", line 49, in step_probe
+    out = q3steps.step_probe(cfg, ctx, head)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Projects\Pandora\tools\q3\steps.py", line 138, in step_probe
+    run = procs.run_product_pass(exe, [], rd, probe_script(), timeout_s=120)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Projects\Pandora\tools\q3\procs.py", line 121, in run_product_pass
+    run = apprun.launch([str(exe)], ["--metrics", str(out_dir), *extra_args], timeout_s=timeout_s, sample_memory=sample_memory,
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Projects\Pandora\tools\harness\apprun.py", line 129, in launch
+    raise HarnessError(f"pilotage (during) en échec : {during_errors[0]}") from during_errors[0]
+harness.errors.HarnessError: pilotage (during) en échec : drive.ps1 a rendu le code 4 (voir D:\Projects\Pandora\measurements\e21-final\official\raw\probe\drive.log) : pid=33648 client=1920x1080 origin=0,0
+no clean exit

@@ -1,0 +1,76 @@
+{
+  "perf": {
+    "rates": [
+      {
+        "scene": "tight",
+        "estimated": "0.3980",
+        "measured": "0.3929",
+        "rounds": "3",
+        "years": "3",
+        "threads": "12"
+      },
+      {
+        "scene": "moon",
+        "estimated": "1.3745",
+        "measured": "1.4955",
+        "rounds": "3",
+        "years": "3",
+        "threads": "12"
+      }
+    ],
+    "build": [
+      {
+        "body": "A",
+        "estimated": "1.9840",
+        "warns": "false"
+      },
+      {
+        "body": "B",
+        "estimated": "1.9475",
+        "warns": "false"
+      },
+      {
+        "body": "P1",
+        "estimated": "1.6652",
+        "warns": "false"
+      },
+      {
+        "body": "P2",
+        "estimated": "1.6394",
+        "warns": "false"
+      },
+      {
+        "body": "P3",
+        "estimated": "1.6144",
+        "warns": "false"
+      },
+      {
+        "body": "P4",
+        "estimated": "1.5902",
+        "warns": "false"
+      },
+      {
+        "body": "P5",
+        "estimated": "1.5667",
+        "warns": "false"
+      },
+      {
+        "body": "P6",
+        "estimated": "1.5438",
+        "warns": "false"
+      },
+      {
+        "body": "P7",
+        "estimated": "1.5217",
+        "warns": "false"
+      },
+      {
+        "body": "P8",
+        "estimated": "1.5001",
+        "warns": "false"
+      }
+    ],
+    "commit": "3f4591107af9a6ffa0064cc04f09cf4a47c700c6",
+    "official": true
+  }
+}

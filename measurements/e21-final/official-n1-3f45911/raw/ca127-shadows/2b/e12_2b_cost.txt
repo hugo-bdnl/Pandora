@@ -1,0 +1,5 @@
+adaptateur : AMD Radeon RX 6700  (Vulkan), profil release
+saturne_et_anneaux_plein_ecran_phase_30deg (disque et anneaux entiers, ombres dans les deux sens) : surcoût médian des 3 passes +0.0532 ms (min +0.0524, max +0.0570)
+globe_plein_ecran_ombre_des_anneaux (pire cas globe : chaque fragment lance 48 rayons vers les anneaux) : surcoût médian des 3 passes +0.7040 ms (min +0.7003, max +0.7121)
+penombre_des_anneaux_plein_ecran_a_100km (pire cas anneaux : tout l'écran dans la pénombre de Saturne (cercle osculateur)) : surcoût médian des 3 passes +0.0372 ms (min +0.0328, max +0.0478)
+ombre_pleine_des_anneaux_plein_ecran_a_100km (anneaux entièrement dans l'ombre (sortie rapide)) : surcoût médian des 3 passes +0.0372 ms (min +0.0336, max +0.0432)

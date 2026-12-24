@@ -173,10 +173,13 @@ pub struct Renderer {
     frame_index: u64,
     started: Instant,
     skipped_frames: u64,
+    surface_recoveries: u64,
     last_wait_ms: f64,
     gpu_samples: Vec<GpuSample>,
     latest_gpu: Option<GpuSample>,
 }
+
+const SURFACE_RETRY_PAUSE: std::time::Duration = std::time::Duration::from_millis(20);
 
 impl Renderer {
     /// `assets` : racine des assets ; les textures sont lues dans `assets/textures/*.ktx2` (R1).
@@ -234,9 +237,30 @@ impl Renderer {
             frame_index: 0,
             started: Instant::now(),
             skipped_frames: 0,
+            surface_recoveries: 0,
             last_wait_ms: 0.0,
             gpu_samples: Vec::new(),
             latest_gpu: None,
+        })
+    }
+
+    /// Surfaces recréées après une perte, depuis la création du renderer.
+    pub fn surface_recoveries(&self) -> u64 {
+        self.surface_recoveries
+    }
+
+    /// L'accès à l'écran a été perdu : nouvelle surface sur la même fenêtre, le reste du rendu est gardé.
+    fn recreate_surface(&mut self) -> Result<(), RenderError> {
+        self.surface_recoveries += 1;
+        log::error!("surface perdue : recréée");
+        // Perte qui dure : pas de boucle à vide.
+        std::thread::sleep(SURFACE_RETRY_PAUSE);
+        let DeviceState { gpu, swapchain } = &mut self.device;
+        let window = Arc::clone(&self.window);
+        swapchain.replace_surface(gpu, || {
+            gpu.instance
+                .create_surface(window)
+                .map_err(|e| RenderError::Surface(format!("recréation de la surface : {e}")))
         })
     }
 
@@ -352,11 +376,14 @@ impl Renderer {
                 self.keep_gpu_samples(scene);
                 return Err(error);
             }
-            // Outdated / Timeout / Occluded : frame sautée, la scène enregistrée est détruite sans être soumise.
-            Ok(Acquired::Skip) => {
+            // Outdated / Timeout / Occluded / Lost : frame sautée, la scène enregistrée est détruite sans être soumise.
+            Ok(skipped @ (Acquired::Skip | Acquired::Lost)) => {
                 self.skipped_frames += 1;
                 self.last_wait_ms = acquire_ms + scene.wait_ms();
                 self.keep_gpu_samples(scene);
+                if matches!(skipped, Acquired::Lost) {
+                    self.recreate_surface()?;
+                }
                 return Ok(FrameTimings {
                     gpu_pass_ms: self.latest_pass_ms(),
                     cpu_record_ms: 0.0,

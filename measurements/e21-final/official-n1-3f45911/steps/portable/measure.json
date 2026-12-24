@@ -1,0 +1,21 @@
+{
+  "checks": [
+    {
+      "ca": "Q3-portable",
+      "name": "make_portable.py",
+      "status": "PASS",
+      "measured": "code 0, 35 s",
+      "threshold": "code 0 et pandora.exe présent",
+      "tol": "",
+      "detail": "",
+      "data": {}
+    }
+  ],
+  "failed": false,
+  "step": "portable",
+  "perf": {
+    "portable_s": 34.9,
+    "commit": "3f4591107af9a6ffa0064cc04f09cf4a47c700c6",
+    "official": true
+  }
+}

@@ -126,7 +126,8 @@ def launch(exe: list[str], args: list[str], *, timeout_s: float, stop_after_firs
         if pipe is not None:
             pipe.close()
     if during_errors:
-        raise HarnessError(f"pilotage (during) en échec : {during_errors[0]}") from during_errors[0]
+        err = "".join(err_buf).strip()
+        raise HarnessError(f"pilotage (during) en échec : {during_errors[0]}" + (f" ; stderr : {err[-1000:]}" if err else "")) from during_errors[0]
     return AppRun(proc.returncode, marks.get(contracts.MARK_FIRST), counts[contracts.MARK_FIRST], counts[contracts.MARK_DONE],
                   lines, "".join(err_buf), time.perf_counter() - t_launch, killed, mem, timed_out)
 

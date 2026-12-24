@@ -266,7 +266,28 @@ pub fn choose_present_mode(
     (PresentModeRequest::Fifo, Some(reason))
 }
 
-/// Surface configurée et sa configuration courante.
+/// Durée continue de pertes de la surface au bout de laquelle le rendu renonce.
+pub const SURFACE_LOSS_LIMIT: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Suivi des pertes CONSÉCUTIVES de la surface (`Lost` : le pilote ou Windows a retiré l'accès à l'écran). La surface est
+/// recréée et le rendu continue ; seule une perte qui dure est une erreur. Fonction pure : testée sans GPU.
+#[derive(Debug, Default)]
+pub struct SurfaceLoss {
+    since: Option<std::time::Instant>,
+}
+
+impl SurfaceLoss {
+    /// Vrai si la perte dure depuis plus de `limit` : renoncer.
+    pub fn lost(&mut self, now: std::time::Instant, limit: std::time::Duration) -> bool {
+        now.saturating_duration_since(*self.since.get_or_insert(now)) > limit
+    }
+
+    /// Une image a été acquise : la série est rompue.
+    pub fn recovered(&mut self) {
+        self.since = None;
+    }
+}
+
 /// Durée continue d'acquisitions expirées (`Timeout`, 1 s chacune dans wgpu) au bout de laquelle la présentation est
 /// déclarée bloquée. Une fenêtre masquée (`Occluded`) n'est PAS un blocage : elle rompt la série.
 pub const ACQUIRE_STALL_LIMIT: std::time::Duration = std::time::Duration::from_secs(20);
@@ -338,13 +359,16 @@ impl AcquireStall {
     }
 }
 
+/// Surface configurée et sa configuration courante.
 pub struct Swapchain {
-    surface: wgpu::Surface<'static>,
+    /// `None` seulement pendant `replace_surface` ou après son échec.
+    surface: Option<wgpu::Surface<'static>>,
     config: wgpu::SurfaceConfiguration,
     obtained: PresentModeRequest,
     fallback_reason: Option<String>,
     reconfigure_pending: bool,
     stall: AcquireStall,
+    loss: SurfaceLoss,
 }
 
 /// Résultat d'une acquisition.
@@ -353,6 +377,8 @@ pub enum Acquired {
     Frame(wgpu::SurfaceTexture),
     /// Aucune image cette fois (fenêtre masquée, délai, surface reconfigurée) : sauter la frame.
     Skip,
+    /// Surface perdue : la recréer (`Swapchain::replace_surface`) et sauter la frame.
+    Lost,
 }
 
 impl Swapchain {
@@ -386,12 +412,13 @@ impl Swapchain {
         config.desired_maximum_frame_latency = 2;
         surface.configure(&gpu.device, &config);
         Ok(Self {
-            surface,
+            surface: Some(surface),
             config,
             obtained,
             fallback_reason,
             reconfigure_pending: false,
             stall: AcquireStall::default(),
+            loss: SurfaceLoss::default(),
         })
     }
 
@@ -420,16 +447,40 @@ impl Swapchain {
         }
         self.config.width = size[0];
         self.config.height = size[1];
-        self.surface.configure(&gpu.device, &self.config);
+        self.configure(gpu);
+    }
+
+    fn configure(&self, gpu: &GpuContext) {
+        if let Some(surface) = &self.surface {
+            surface.configure(&gpu.device, &self.config);
+        }
+    }
+
+    /// Remplace une surface perdue par celle de `create`, avec la même configuration. L'ancienne est détruite AVANT :
+    /// Vulkan refuse deux swapchains sur une même fenêtre.
+    pub fn replace_surface(
+        &mut self,
+        gpu: &GpuContext,
+        create: impl FnOnce() -> Result<wgpu::Surface<'static>, RenderError>,
+    ) -> Result<(), RenderError> {
+        self.surface = None;
+        self.surface = Some(create()?);
+        self.reconfigure_pending = false;
+        self.configure(gpu);
+        Ok(())
     }
 
     pub fn acquire(&mut self, gpu: &GpuContext) -> Result<Acquired, RenderError> {
         if std::mem::take(&mut self.reconfigure_pending) {
-            self.surface.configure(&gpu.device, &self.config);
+            self.configure(gpu);
         }
         let now = std::time::Instant::now();
-        match self.surface.get_current_texture() {
+        let Some(surface) = &self.surface else {
+            return Err(RenderError::Surface("surface absente".to_owned()));
+        };
+        match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) => {
+                self.loss.recovered();
                 self.stall
                     .observe(AcquireEvent::Image, now, ACQUIRE_STALL_LIMIT);
                 Ok(Acquired::Frame(frame))
@@ -437,6 +488,7 @@ impl Swapchain {
             // Image valide mais configuration non optimale : on s'en sert (la sauter en boucle ne ferait que
             // perdre des frames) et la surface est reconfigurée à l'acquisition suivante.
             wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
+                self.loss.recovered();
                 self.stall
                     .observe(AcquireEvent::Image, now, ACQUIRE_STALL_LIMIT);
                 self.reconfigure_pending = true;
@@ -445,7 +497,7 @@ impl Swapchain {
             wgpu::CurrentSurfaceTexture::Outdated => {
                 self.stall
                     .observe(AcquireEvent::Outdated, now, ACQUIRE_STALL_LIMIT);
-                self.surface.configure(&gpu.device, &self.config);
+                self.configure(gpu);
                 Ok(Acquired::Skip)
             }
             // Fenêtre masquée : saut légitime, sans limite de durée, et la série d'expirations est rompue.
@@ -465,18 +517,26 @@ impl Swapchain {
                         self.stall.total_timeouts(),
                         self.stall.reconfigurations()
                     );
-                    self.surface.configure(&gpu.device, &self.config);
+                    self.configure(gpu);
                 }
                 Ok(Acquired::Skip)
             }
             wgpu::CurrentSurfaceTexture::Lost => {
                 self.stall
                     .observe(AcquireEvent::Lost, now, ACQUIRE_STALL_LIMIT);
-                Err(RenderError::Surface("surface perdue (Lost)".to_owned()))
+                if self.loss.lost(now, SURFACE_LOSS_LIMIT) {
+                    return Err(RenderError::Surface(format!(
+                        "surface perdue (Lost) depuis plus de {} s",
+                        SURFACE_LOSS_LIMIT.as_secs()
+                    )));
+                }
+                Ok(Acquired::Lost)
             }
-            wgpu::CurrentSurfaceTexture::Validation => Err(RenderError::Surface(
-                "erreur de validation à l'acquisition de la surface".to_owned(),
-            )),
+            // La cause (perte du device par exemple) n'arrive que par le gestionnaire d'erreurs de wgpu.
+            wgpu::CurrentSurfaceTexture::Validation => Err(RenderError::Surface(format!(
+                "erreur de validation à l'acquisition de la surface ; messages : {:?}",
+                validation::snapshot().first_messages
+            ))),
         }
     }
 }
@@ -564,6 +624,18 @@ mod tests {
         );
         assert_eq!(stall.total_timeouts(), 3);
         assert_eq!(stall.reconfigurations(), 1);
+    }
+
+    #[test]
+    fn a_lost_surface_is_fatal_only_when_the_loss_lasts() {
+        let mut loss = SurfaceLoss::default();
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        assert!(!loss.lost(at(0), SURFACE_LOSS_LIMIT));
+        assert!(!loss.lost(at(9), SURFACE_LOSS_LIMIT));
+        loss.recovered();
+        assert!(!loss.lost(at(15), SURFACE_LOSS_LIMIT));
+        assert!(loss.lost(at(26), SURFACE_LOSS_LIMIT));
     }
 
     #[test]

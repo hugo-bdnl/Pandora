@@ -196,6 +196,19 @@ impl PhaseLog {
         }
     }
 
+    /// Incident sur une ligne : erreur qui arrête le programme (la boîte de dialogue ne laisse aucune trace), surface
+    /// recréée.
+    pub fn journal_incident(&self, event: &str, text: &str) {
+        if let Ok(mut journal) = self.journal.try_lock()
+            && let Some(file) = journal.as_mut()
+        {
+            Self::write_line(
+                file,
+                &format!("{} detail={text:?}", self.watchdog_snapshot().line(event)),
+            );
+        }
+    }
+
     /// Dernière phase annoncée (champ `lastPhase` de `run.json`).
     pub fn last(&self) -> &'static str {
         self.snapshot(true).phase
@@ -238,6 +251,11 @@ pub fn watchdog_snapshot() -> Snapshot {
 /// Voir `PhaseLog::journal_watchdog`.
 pub fn journal_watchdog(snap: &Snapshot) {
     GLOBAL.journal_watchdog(snap);
+}
+
+/// Voir `PhaseLog::journal_incident`.
+pub fn journal_incident(event: &str, text: &str) {
+    GLOBAL.journal_incident(event, text);
 }
 
 /// Dernière phase annoncée (champ `lastPhase` de `run.json`).
@@ -286,8 +304,12 @@ mod tests {
         let snap = log.watchdog_snapshot();
         assert_eq!((snap.phase, snap.frame), ("frame", Some(2)));
         log.journal_watchdog(&snap);
+        log.journal_incident("error", "surface\nperdue");
         let text = std::fs::read_to_string(dir.join(JOURNAL_FILE)).expect("lecture");
         let lines: Vec<&str> = text.lines().collect();
+        let last = lines.last().expect("incident");
+        assert!(last.contains(" error phase=frame"), "{last}");
+        assert!(last.ends_with(r#"detail="surface\nperdue""#), "{last}");
         let events = |e: &str| {
             lines
                 .iter()
@@ -302,11 +324,11 @@ mod tests {
         assert_eq!(events("heartbeat"), 1);
         assert_eq!(events("watchdog"), 1);
         assert!(
-            lines[lines.len() - 2].contains("heartbeat phase=frame frame=2 render="),
+            lines[lines.len() - 3].contains("heartbeat phase=frame frame=2 render="),
             "{text}"
         );
         assert!(
-            lines[lines.len() - 1].contains("watchdog phase=frame frame=2"),
+            lines[lines.len() - 2].contains("watchdog phase=frame frame=2"),
             "{text}"
         );
         assert_eq!(log.last(), "frame");
