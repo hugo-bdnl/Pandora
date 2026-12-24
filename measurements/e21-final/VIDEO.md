@@ -1,4 +1,6 @@
-# Vidéo de recette d'E2.1 (CA-195, K6)
+# Vidéo de recette d'E2.1 (CA-195, K6) : ABANDONNÉE (D175)
+
+Gardé comme parcours d'essai du produit. Captures K5 validées par l'owner le 2026-12-24.
 
 Version à lancer : `D:\Projects\Pandora-jeu\Pandora-0.2.0\pandora.exe` (hors dépôt), copie du programme mesuré par la campagne officielle.
 Commit `410166e`, SHA-256 `dceddf911dc87904a22fd99c93ad86bbe578eb7b4178064637963d30f305c90b`. Environ 4 minutes, une seule prise.

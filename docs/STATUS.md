@@ -1,11 +1,11 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-24 (lot 5 clos, lot 6 en cours)_
+_Mis à jour : 2026-12-24 (E2.1 terminée, cadrage d'E2.2 en préparation)_
 
 ## Phase
 
-**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : spec acceptée, phase **Recette**, lot 6 (`docs/00-cadrage/perimetre.md` § E2.1).
-Décisions : `docs/00-cadrage/decisions-owner.md` (D174 dernière).
+**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : recette close (D175), **pas encore fusionnée**. **E2.2 Astres vivants** : préparation du cadrage.
+Décisions : `docs/00-cadrage/decisions-owner.md` (D175 dernière).
 
 ## Cap
 
@@ -25,20 +25,19 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-**E2.1**, branche `feat/e2.1-0` (réunit tout), spec `docs/specs/005-e2.1-createur.md`. Lots 0 à 5 faits, relus et essayés dans le
-produit (D166 à D174). Barrière complète 3051/3051, niveau lent 49/49.
-**Lot 6 Recette** : campagne officielle n° 2 sur `410166e`, tous les seuils tenus (`measurements/e21-final/official/LECTURE.md`).
-Rapport `005-e2.1-createur.validation.md` : reste CA-195 : captures prêtes, version jouable
-`D:\Projects\Pandora-jeu\Pandora-0.2.0\pandora.exe` (hors dépôt), déroulé `measurements/e21-final/VIDEO.md`.
+**E2.1**, branche `feat/e2.1-0` : terminée, 44 CA sur 44 (`docs/specs/005-e2.1-createur.validation.md`, CA-195 sans vidéo, D175).
+Campagne `measurements/e21-final/official/LECTURE.md`. Version jouable `D:\Projects\Pandora-jeu\Pandora-0.2.0\pandora.exe` (hors dépôt).
+**E2.2**, branche `docs/e2.2-cadrage`, partie de `feat/e2.1-0` : `docs/00-cadrage/preparation-e2.2.md` (`product-owner`) et
+`docs/physics/options-e2.2.md` (`astrophysicist`). Rien n'y est décidé : options et recommandations pour l'entretien.
 
 ## Prochaines étapes
 
-1. Captures à valider, vidéo jouée par l'owner, release (CA-195).
-2. Feu vert owner, puis fusion dans `main` et poussée. E2.3 gagne l'impact vu de l'espace (D173, EF-61).
+1. Relire et réunir les deux préparations, puis questions à l'owner (4 au plus par envoi).
+2. Au feu vert : fusion d'E2.1 dans `main` et poussée. Ensuite spec et modèle physique d'E2.2.
 
 ## En attente owner
 
-Captures et vidéo (CA-195), puis fusion et poussée d'E2.1. Aspect des formulaires et recette délégués (D171).
+Accord pour fusionner et pousser E2.1. Entretien de cadrage d'E2.2. Owner absent jusqu'au 2026-12-28 environ.
 
 ## Suivis
 
