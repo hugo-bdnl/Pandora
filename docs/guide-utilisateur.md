@@ -273,12 +273,14 @@ Position et vitesse d'un corps ne se modifient que « Maintenant ». Un événem
 1. Cliquez « Événements », onglet « Créer », puis « Créer un météore ».
 2. « Créer un astéroïde » ouvre le même formulaire, avec le préréglage de l'astéroïde.
 3. Gardez ou changez le « Nom ». Par défaut, c'est le nom du type.
-4. Réglez « Masse » (kg) et « Rayon » (m). Le préréglage du météore est un rayon de 10 m et une masse volumique de 3 000 kg/m³, soit environ 12 600 tonnes.
+4. Réglez « Masse » (kg) et « Rayon » (m pour un météore, km pour un astéroïde). Le préréglage du météore est un rayon de 10 m et une masse volumique de 3 000 kg/m³, soit environ 12 600 tonnes.
 5. Choisissez la « Trajectoire » (voir ci-dessous).
 6. Réglez « Quand ».
 7. Cliquez « Créer ».
 
-Chaque champ affiche à côté la valeur relue, précédée du signe « = ». Un champ invalide affiche son message en rouge, et le bouton ne crée rien.
+Le formulaire s'ouvre à gauche, à la place du menu, comme celui d'une planète. Sans rien changer, l'astre part sur une orbite presque circulaire autour du Soleil, à 2,7 au, dans la ceinture d'astéroïdes.
+
+Une grande masse affiche à côté sa valeur en puissance de dix, précédée du signe « = ». Un champ invalide affiche son message en rouge, et le bouton ne crée rien.
 
 #### Les préréglages
 
@@ -291,14 +293,14 @@ Chaque champ affiche à côté la valeur relue, précédée du signe « = ». Un
 
 Les préréglages « Planète » et « Étoile » ne servent qu'au tir « Lancer un corps » ; « Créer une planète » et « Créer une étoile » ont leur propre formulaire.
 
-Un météore ou un astéroïde de moins de 10¹⁶ kg est une « masse-test » : il ne attire pas les autres corps. Sa masse sert au bilan d'impact. Au-delà, c'est un corps massif, qui attire les autres. Une planète et une étoile sont toujours massives. Le formulaire affiche l'indication qui correspond à votre masse. Une masse d'étoile hors du domaine du modèle est signalée, sans être bloquée.
+Un météore ou un astéroïde de moins de 10¹⁶ kg est trop petit pour attirer les autres corps : sa masse ne compte que pour l'impact. Au-delà, c'est un corps massif, qui attire les autres. Une planète et une étoile sont toujours massives. Le formulaire affiche l'indication qui correspond à votre masse. Une masse d'étoile hors du domaine du modèle est signalée, sans être bloquée.
 
 #### Les trois trajectoires
 
 | Trajectoire | Sens |
 |---|---|
-| Libre (barycentrique) | Vous écrivez la position et la vitesse dans le repère de la région. |
-| Relative à un corps | Vous choisissez un « Corps de référence ». La position et la vitesse écrites s'ajoutent à celles de ce corps. |
+| Libre | Vous écrivez la position (au) et la vitesse (km/s) depuis le centre de gravité du système, tout près du Soleil. |
+| Relative à un corps | Vous choisissez un « Corps de référence ». La position et la vitesse écrites s'ajoutent à celles de ce corps. La position est en au autour d'une étoile, en km autour d'un autre corps. |
 | Visée sur un corps | Vous choisissez où et quand le projectile touche sa cible. Pandora calcule le départ. |
 
 ### Viser un impact dans N jours
@@ -311,10 +313,10 @@ Le sens des champs :
 |---|---|
 | « Cible » | Le corps que le projectile doit toucher |
 | « Impact après le départ (jours) » | N : nombre de jours entre le départ et l'impact. Le départ est la date de l'événement (« Maintenant » : la date affichée). Défaut : 20. Il doit être positif et d'un an au plus (365,25 jours) |
-| « Vitesse d'impact » | Vitesse relative au contact, en m/s. Défaut : 20 000. Elle doit dépasser la vitesse de libération mutuelle des deux corps, sinon la visée échoue |
+| « Vitesse d'impact » | Vitesse relative au contact, en km/s. Défaut : 20. Elle doit dépasser la vitesse de libération mutuelle des deux corps, sinon la visée échoue |
 | « Direction d'arrivée » | Direction de la vitesse au contact (trois nombres). Elle ne peut pas être nulle. Défaut : (0,3 ; −0,5 ; 0,8) |
-| « Paramètre d'impact » | Entre 0 et 0,9. 0 : choc de face. Plus il est grand, plus le choc est rasant. Le formulaire affiche l'angle, par exemple « angle ≈ 45,0° ». Défaut : 0,7071 |
-| « Azimut » | Position du point de contact autour de la direction d'arrivée, en radians. Défaut : 1 |
+| « Angle d'impact » | En degrés, de 0 à 64,1. 0 : choc de face. Plus il est grand, plus le choc est rasant. Défaut : 45 |
+| « Côté touché » | Position du point de contact autour de la direction d'arrivée, en degrés. Défaut : 57,3 |
 | « Mettre en pause à l'impact » | Quand la date affichée atteint l'impact, le temps se met en pause |
 
 Ce qui se passe quand vous cliquez « Créer » (« Lancer » dans « Lancer un corps ») :

@@ -1,11 +1,11 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-24 (lot 4 d'E2.1 terminé, D166)_
+_Mis à jour : 2026-12-24 (lots 3 et 4 d'E2.1 réunis, D167)_
 
 ## Phase
 
 **E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : spec acceptée, phase **Développement**, lot 1 (`docs/00-cadrage/perimetre.md` § E2.1).
-Décisions : `docs/00-cadrage/decisions-owner.md` (D166 dernière).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D169 dernière).
 
 ## Cap
 
@@ -26,16 +26,18 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 ## En cours
 
 **E2.1**, branche `feat/e2.1-0`, spec `docs/specs/005-e2.1-createur.md`. Faits et relus : lots 0, 1, 2. **Lot 3** (interface et aperçu 3D) codé,
-relu une fois, corrigé, essayé dans le produit ; nextest 2912/2912. Restent : deux détails de texte, essai final.
+relu une fois, corrigé, essayé dans le produit. Reste : essai final du menu.
 **Lot 4** (surfaces générées) terminé : aspect validé (D166), relu, corrigé, vu dans le produit ; commit `0890039` sur `feat/e2.1-4` (dossier
 `D:/Projects/Pandora-lumiere`), à réunir avec `feat/e2.1-0`. Barrière 2939/2941 avant le correctif d'un test, rejoué vert ; l'autre échec,
 `a_missing_full_set…`, tient à la jonction de données de ce dossier : à revoir vert après la réunion.
-En cours : **D165**, pas des astéroïdes avec une étoile proche (`astrophysicist`, puis `physics-dev`).
+Menu « Créer » refait (quatre entrées de même niveau) ; lots 3 et 4 réunis sur `feat/e2.1-4` (`416a16a`), à essayer à l'écran.
+En cours : **D167** (précise D165), règle de pas des astéroïdes avec une étoile proche, code (`physics-dev`, dossier principal).
 
 ## Prochaines étapes
 
-1. D165 : règle, code, essai à l'écran avec une étoile à 2 au ; clôture du lot 3.
-2. Réunir le lot 4, barrière complète ; puis lot 5 (système isolé), lot 6 (recette, campagne finale).
+1. D167 : code, relecture, essai à l'écran avec une étoile à 2 au ; clôture du lot 3.
+2. Lot 3b, aide à la création (D169, CA-203 à CA-207) : exemples sourcés (`astrophysicist`), puis `ui-dev`.
+3. Réunir D167 et `feat/e2.1-4`, barrière complète et niveau lent ; puis lot 5 (système isolé), lot 6 (recette, campagne finale).
 
 ## En attente owner
 

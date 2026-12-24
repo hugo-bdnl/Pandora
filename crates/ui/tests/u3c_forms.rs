@@ -12,6 +12,7 @@ use egui_kittest::kittest::Queryable;
 use pandora_i18n::keys::ui;
 use pandora_i18n::{Arg, Lang};
 use pandora_model::{CategoryId, Fidelity, ObjectId, StateVector};
+use pandora_ui::creator::units::AU_M;
 use pandora_ui::panels::event_form::modify::{
     self, FrameChoice, LawChoice, ModifyField, ModifyState,
 };
@@ -533,15 +534,11 @@ fn ef21_four_types_with_presets_and_the_test_mass_threshold() {
     assert_eq!(model.kinds.iter().map(|(k, _)| *k).collect::<Vec<_>>(), all);
     for preset in presets() {
         state.set_kind(&v, &c, preset.kind);
+        let sent = payload_of(spawn::submission(&state, &v));
+        assert_eq!(sent["mass_kg"], json!(preset.mass_kg), "{:?}", preset.kind);
         assert_eq!(
-            parse_number(&state.mass),
-            Some(preset.mass_kg),
-            "{:?}",
-            preset.kind
-        );
-        assert_eq!(
-            parse_number(&state.radius),
-            Some(preset.radius_m),
+            sent["radius_m"],
+            json!(preset.radius_m),
             "{:?}",
             preset.kind
         );
@@ -616,7 +613,10 @@ fn ef22_free_trajectory_payloads() {
         payload["trajectory"],
         json!({
             "frame": "barycentric",
-            "state": { "position_m": [1.0, 2.0, 3.0], "velocity_m_per_s": [4.0, 5.5, -6.0] }
+            "state": {
+                "position_m": [AU_M, 2.0 * AU_M, 3.0 * AU_M],
+                "velocity_m_per_s": [4_000.0, 5_500.0, -6_000.0]
+            }
         })
     );
     assert_eq!(payload["mass_kg"], json!(presets()[0].mass_kg));
@@ -624,13 +624,19 @@ fn ef22_free_trajectory_payloads() {
 
     state.trajectory = TrajectoryChoice::Relative;
     state.reference = Some(moon);
+    state.position = ["0".to_owned(), "0".to_owned(), "0".to_owned()];
+    state.sync_distance_unit(&v);
+    state.position = ["1".to_owned(), "2".to_owned(), "3".to_owned()];
     let payload = payload_of(spawn::submission(&state, &v));
     assert_eq!(
         payload["trajectory"],
         json!({
             "frame": "relative",
             "reference": moon.0,
-            "state": { "position_m": [1.0, 2.0, 3.0], "velocity_m_per_s": [4.0, 5.5, -6.0] }
+            "state": {
+                "position_m": [1_000.0, 2_000.0, 3_000.0],
+                "velocity_m_per_s": [4_000.0, 5_500.0, -6_000.0]
+            }
         })
     );
     let moon_region = scene.objects.get(moon).expect("Lune").region.0;
@@ -655,7 +661,7 @@ fn ef22_free_trajectory_payloads() {
     // Un état hors des bornes est refusé avec un message.
     state.set_kind(&v, &c, SpawnKindView::Meteor);
     state.name = "N".to_owned();
-    state.velocity[0] = "5e7".to_owned();
+    state.velocity[0] = "5e4".to_owned();
     let refusal = spawn::submission(&state, &v).expect_err("vitesse");
     assert!(
         matches!(refusal.reason, Reason::SpeedMax { .. }),
@@ -703,24 +709,24 @@ fn ef23_aimed_payload() {
         json!(scene.objects.get(earth).expect("Terre").region.0)
     );
 
-    // b dans [0 ; 0,9].
-    for (b, ok) in [
+    // b = sin(angle) dans [0 ; 0,9].
+    for (angle, ok) in [
         ("0", true),
-        ("0.9", true),
-        ("0,9", true),
-        ("0.91", false),
+        ("64.1", true),
+        ("64,1", true),
+        ("64.2", false),
         ("-0.1", false),
         ("x", false),
     ] {
-        state.impact_parameter = b.to_owned();
-        assert_eq!(spawn::submission(&state, &v).is_ok(), ok, "b = {b}");
+        state.impact_angle_deg = angle.to_owned();
+        assert_eq!(spawn::submission(&state, &v).is_ok(), ok, "angle = {angle}");
     }
-    state.impact_parameter = "0.95".to_owned();
+    state.impact_angle_deg = "72".to_owned();
     assert!(matches!(
         spawn::submission(&state, &v).expect_err("b").reason,
         Reason::ImpactParameter { .. }
     ));
-    state.impact_parameter = "0.7071".to_owned();
+    state.impact_angle_deg = "45".to_owned();
     // N dans ]0 ; 365,25].
     for (n, ok) in [
         ("365.25", true),
@@ -750,15 +756,15 @@ fn ef23_aimed_payload() {
         Reason::DirectionZero
     );
     state.direction = ["0.3".to_owned(), "-0.5".to_owned(), "0.8".to_owned()];
-    state.speed = "4e7".to_owned();
+    state.speed = "4e4".to_owned();
     assert!(matches!(
         spawn::submission(&state, &v).expect_err("vitesse").reason,
         Reason::SpeedMax { .. }
     ));
-    // L'angle affiché suit b : « angle ≈ 45° ».
-    state.speed = "20000".to_owned();
+    // Le sens de l'angle est dit à côté du champ.
+    state.speed = "20".to_owned();
     let model = spawn::model(&state, &v, &c);
-    assert_eq!(model.aim_angle.as_deref(), Some("angle ≈ 45°"));
+    assert_eq!(model.aim_hint, c.tr(ui::FORM_AIM_ANGLE, &[]));
 }
 
 // ---------------------------------------------------------------------------------------------------------------

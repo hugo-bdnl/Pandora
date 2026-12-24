@@ -7,6 +7,7 @@ use pandora_i18n::{Arg, Catalog};
 use pandora_model::{ObjectId, RegionId};
 use serde_json::{Value, json};
 
+use crate::creator::units::KM_M;
 use crate::events_view::SpawnKindView;
 use crate::format::{MISSING, plain_number};
 use crate::names::display_name;
@@ -14,8 +15,9 @@ use crate::ui::UiView;
 
 use super::input;
 use super::kinds;
-use super::number::{norm, parse_number, prefill};
+use super::number::{norm, parse_number};
 use super::refusal::{Field, FormRefusal, Reason};
+use super::spawn_input::{angle, quantity, radius_unit};
 use super::when::{self, PauseInfo, Submission, WhenState};
 
 /// Défauts du tir visé, repris du scénario de démonstration EF-30 (plan U3 § 2.4) : impact 20 jours après le départ,
@@ -30,10 +32,11 @@ pub const AIM_DEFAULT_AZIMUTH_RAD: f64 = 1.0;
 /// Cible du tir quand rien n'est sélectionné : la Lune (nom anglais de `data/bodies/bodies.json`).
 pub(crate) const DEFAULT_AIM_TARGET_NAME: &str = "Moon";
 const DAY_S: f64 = 86_400.0;
-const ANGLE_DECIMALS: usize = 1;
 const SOLAR_DECIMALS: usize = 3;
 const UNIT_KG: &str = "kg";
-const UNIT_M: &str = "m";
+const UNIT_KM_PER_S: &str = "km/s";
+/// Au-delà, la valeur relue en puissance de dix aide à lire le champ.
+const READBACK_FROM: f64 = 1.0e6;
 
 /// Trajectoire initiale (EF-22, EF-23).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,8 +80,11 @@ pub struct SpawnState {
     pub impact_days: String,
     pub speed: String,
     pub direction: [String; 3],
-    pub impact_parameter: String,
-    pub azimuth: String,
+    /// Angle entre la vitesse d'arrivée et la verticale du point touché, degrés (0 : de face).
+    pub impact_angle_deg: String,
+    pub azimuth_deg: String,
+    /// Les distances saisies sont en km (autour d'un corps qui n'est pas une étoile).
+    pub(super) in_km: bool,
     /// Q4 : mettre en pause quand la date affichée atteint l'impact ; cochée par défaut pour un tir visé seulement, et
     /// proposée seulement pour lui (revue U3, M2).
     pub pause_at_impact: bool,
@@ -86,7 +92,7 @@ pub struct SpawnState {
 }
 
 fn plain(value: f64) -> String {
-    format!("{value}")
+    quantity(value, 1.0)
 }
 
 fn kind_key(kind: SpawnKindView) -> &'static str {
@@ -140,10 +146,11 @@ impl SpawnState {
             velocity: std::array::from_fn(|_| plain(0.0)),
             target: selected.or(moon),
             impact_days: plain(AIM_DEFAULT_DAYS),
-            speed: plain(AIM_DEFAULT_SPEED_M_PER_S),
+            speed: quantity(AIM_DEFAULT_SPEED_M_PER_S, KM_M),
             direction: AIM_DEFAULT_DIRECTION.map(plain),
-            impact_parameter: plain(AIM_DEFAULT_IMPACT_PARAMETER),
-            azimuth: plain(AIM_DEFAULT_AZIMUTH_RAD),
+            impact_angle_deg: angle(AIM_DEFAULT_IMPACT_PARAMETER.asin()),
+            azimuth_deg: angle(AIM_DEFAULT_AZIMUTH_RAD),
+            in_km: false,
             pause_at_impact: false,
             when: WhenState::default(),
         };
@@ -161,6 +168,7 @@ impl SpawnState {
             ..Self::new(view, selected)
         };
         state.apply_preset(view);
+        state.propose_belt_orbit(view);
         state
     }
 
@@ -184,13 +192,15 @@ impl SpawnState {
     /// Nom proposé : le libellé du type, dans la langue courante.
     pub fn with_default_name(self, catalog: &Catalog) -> Self {
         let name = catalog.tr(kind_key(self.kind), &[]);
-        Self { name, ..self }
+        let mut state = Self { name, ..self };
+        state.localize(catalog.lang());
+        state
     }
 
     fn apply_preset(&mut self, view: &UiView<'_>) {
         if let Some(preset) = view.spawn_presets.iter().find(|p| p.kind == self.kind) {
-            self.mass = prefill(preset.mass_kg);
-            self.radius = prefill(preset.radius_m);
+            self.mass = quantity(preset.mass_kg, 1.0);
+            self.radius = quantity(preset.radius_m, radius_unit(self.kind).1);
         }
     }
 
@@ -203,6 +213,7 @@ impl SpawnState {
             self.name = catalog.tr(kind_key(kind), &[]);
         }
         self.apply_preset(view);
+        self.localize(catalog.lang());
     }
 }
 
@@ -236,8 +247,12 @@ pub struct SpawnModel {
     pub out_of_domain: Option<String>,
     pub trajectory_label: String,
     pub trajectories: Vec<(TrajectoryChoice, String)>,
-    /// « angle ≈ 45° » : angle d'incidence déduit du paramètre d'impact.
-    pub aim_angle: Option<String>,
+    /// D'où se mesurent la position et la vitesse d'une trajectoire libre.
+    pub trajectory_hint: Option<String>,
+    pub position_unit: &'static str,
+    pub velocity_unit: &'static str,
+    /// Sens de l'angle d'impact.
+    pub aim_hint: String,
     /// La case « Mettre en pause à l'impact » n'existe que pour un tir visé.
     pub pause_at_impact_visible: bool,
     pub pause_at_impact_label: String,
@@ -246,7 +261,8 @@ pub struct SpawnModel {
 }
 
 fn readback(text: &str, catalog: &Catalog) -> String {
-    parse_number(text).map_or_else(String::new, |v| {
+    let large = parse_number(text).filter(|v| v.abs() >= READBACK_FROM);
+    large.map_or_else(String::new, |v| {
         catalog.tr(
             ui::FORM_READBACK,
             &[(
@@ -262,7 +278,7 @@ fn out_of_domain(state: &SpawnState, view: &UiView<'_>, catalog: &Catalog) -> Op
     if state.kind != SpawnKindView::Star || limits.solar_mass_kg <= 0.0 {
         return None;
     }
-    let solar = parse_number(&state.mass)? / limits.solar_mass_kg;
+    let solar = state.mass_kg(view)? / limits.solar_mass_kg;
     let (min, max) = limits.star_domain_solar;
     (solar < min || solar > max).then(|| {
         let lang = catalog.lang();
@@ -276,8 +292,9 @@ fn out_of_domain(state: &SpawnState, view: &UiView<'_>, catalog: &Catalog) -> Op
     })
 }
 
-fn class_of(state: &SpawnState, threshold_kg: f64) -> Option<BodyClass> {
-    let mass = parse_number(&state.mass);
+fn class_of(state: &SpawnState, view: &UiView<'_>) -> Option<BodyClass> {
+    let threshold_kg = view.event_limits.massive_threshold_kg;
+    let mass = state.mass_kg(view);
     let massive = match state.kind {
         SpawnKindView::Planet | SpawnKindView::Star => true,
         SpawnKindView::Meteor | SpawnKindView::Asteroid => {
@@ -316,9 +333,9 @@ pub fn title(state: &SpawnState, view: &UiView<'_>, catalog: &Catalog) -> String
         return catalog.tr(ui::FORM_TITLE_LAUNCH, &[("name", Arg::Str(&target))]);
     }
     let key = match state.kind {
-        SpawnKindView::Asteroid => ui::FORM_TITLE_SPAWN_ASTEROID,
+        SpawnKindView::Asteroid => ui::FORM_TITLE_NEW_ASTEROID,
         // `launch` seul permet de choisir une planète ou une étoile.
-        _ => ui::FORM_TITLE_SPAWN_METEOR,
+        _ => ui::FORM_TITLE_NEW_METEOR,
     };
     catalog.tr(key, &[])
 }
@@ -356,7 +373,7 @@ fn trajectory_choices(state: &SpawnState, catalog: &Catalog) -> Vec<(TrajectoryC
 /// Modèle d'affichage du formulaire.
 pub fn model(state: &SpawnState, view: &UiView<'_>, catalog: &Catalog) -> SpawnModel {
     let limits = view.event_limits;
-    let class = class_of(state, limits.massive_threshold_kg);
+    let class = class_of(state, view);
     let massive = class == Some(BodyClass::Massive);
     let mut hints = Vec::new();
     match class {
@@ -365,14 +382,6 @@ pub fn model(state: &SpawnState, view: &UiView<'_>, catalog: &Catalog) -> SpawnM
         None => {}
     }
     let error = |e: Option<FormRefusal>| e.map(|e| e.message(catalog));
-    let aim_angle = (state.trajectory == TrajectoryChoice::Aimed)
-        .then(|| parse_number(&state.impact_parameter))
-        .flatten()
-        .filter(|b| (0.0..=1.0).contains(b))
-        .map(|b| {
-            let degrees = plain_number(b.asin().to_degrees(), ANGLE_DECIMALS, catalog.lang());
-            catalog.tr(ui::FORM_AIM_ANGLE, &[("degrees", Arg::Str(&degrees))])
-        });
     SpawnModel {
         title: title(state, view, catalog),
         kind_label: catalog.tr(ui::FORM_KIND, &[]),
@@ -382,22 +391,38 @@ pub fn model(state: &SpawnState, view: &UiView<'_>, catalog: &Catalog) -> SpawnM
         mass_label: catalog.tr(ui::FORM_MASS, &[]),
         mass_unit: UNIT_KG,
         mass_readback: readback(&state.mass, catalog),
-        mass_error: error(input::mass(&state.mass, limits, massive).err()),
+        mass_error: error(mass_of(state, view, massive).err()),
         radius_label: catalog.tr(ui::FORM_RADIUS, &[]),
-        radius_unit: UNIT_M,
+        radius_unit: radius_unit(state.kind).0,
         radius_readback: readback(&state.radius, catalog),
-        radius_error: error(input::radius(&state.radius, limits).err()),
+        radius_error: error(radius_of(state, view).err()),
         class,
         hints,
         out_of_domain: out_of_domain(state, view, catalog),
         trajectory_label: catalog.tr(ui::FORM_TRAJECTORY, &[]),
         trajectories: trajectory_choices(state, catalog),
-        aim_angle,
+        trajectory_hint: (!state.launch && state.trajectory == TrajectoryChoice::Free)
+            .then(|| catalog.tr(ui::FORM_TRAJECTORY_FREE_HINT, &[])),
+        position_unit: state.distance_unit().0,
+        velocity_unit: UNIT_KM_PER_S,
+        aim_hint: catalog.tr(ui::FORM_AIM_ANGLE, &[]),
         pause_at_impact_visible: state.trajectory == TrajectoryChoice::Aimed,
         pause_at_impact_label: catalog.tr(ui::FORM_PAUSE_AT_IMPACT, &[]),
         create_label: catalog.tr(submit_key(state), &[]),
         cancel_label: catalog.tr(ui::FORM_CANCEL, &[]),
     }
+}
+
+fn mass_of(state: &SpawnState, view: &UiView<'_>, massive: bool) -> Result<f64, FormRefusal> {
+    let value = state.mass_kg(view);
+    let value = value.ok_or_else(|| FormRefusal::new(Field::Mass, Reason::NotANumber))?;
+    input::check_mass(value, view.event_limits, massive)
+}
+
+fn radius_of(state: &SpawnState, view: &UiView<'_>) -> Result<f64, FormRefusal> {
+    let value = state.radius_m(view);
+    let value = value.ok_or_else(|| FormRefusal::new(Field::Radius, Reason::NotANumber))?;
+    input::check_radius(value, view.event_limits)
 }
 
 fn no_target(field: Field) -> FormRefusal {
@@ -418,8 +443,9 @@ fn region_of(
 }
 
 fn free_state(state: &SpawnState, view: &UiView<'_>) -> Result<Value, FormRefusal> {
-    let position = input::vector(&state.position, Field::Position)?;
-    let velocity = input::vector(&state.velocity, Field::Velocity)?;
+    let unit = state.distance_unit().1;
+    let position = input::vector(&state.position, Field::Position)?.map(|v| v * unit);
+    let velocity = input::vector(&state.velocity, Field::Velocity)?.map(|v| v * KM_M);
     input::check_position(position, view.event_limits)?;
     input::check_velocity(velocity, view.event_limits)?;
     Ok(input::state_json(position, velocity))
@@ -442,7 +468,9 @@ fn aimed_trajectory(
             },
         ));
     }
-    let speed = input::number(&state.speed, Field::ImpactSpeed)?;
+    let speed = state
+        .speed_m_per_s()
+        .ok_or_else(|| FormRefusal::new(Field::ImpactSpeed, Reason::NotANumber))?;
     if speed <= 0.0 {
         return Err(FormRefusal::new(
             Field::ImpactSpeed,
@@ -461,17 +489,10 @@ fn aimed_trajectory(
     if norm(direction) == 0.0 {
         return Err(FormRefusal::new(Field::Direction(0), Reason::DirectionZero));
     }
-    let b = input::number(&state.impact_parameter, Field::ImpactParameter)?;
-    if !(0.0..=limits.impact_parameter_max).contains(&b) {
-        return Err(FormRefusal::new(
-            Field::ImpactParameter,
-            Reason::ImpactParameter {
-                min: 0.0,
-                max: limits.impact_parameter_max,
-            },
-        ));
-    }
-    let azimuth = input::number(&state.azimuth, Field::Azimuth)?;
+    let b = impact_parameter(state, limits.impact_parameter_max)?;
+    let azimuth = state
+        .azimuth_rad()
+        .ok_or_else(|| FormRefusal::new(Field::Azimuth, Reason::NotANumber))?;
     Ok(json!({
         "frame": "aimed",
         "target": target.0,
@@ -483,17 +504,31 @@ fn aimed_trajectory(
     }))
 }
 
+/// `b` déduit de l'angle saisi ; le refus porte les bornes de `b`, affichées en degrés.
+fn impact_parameter(state: &SpawnState, max: f64) -> Result<f64, FormRefusal> {
+    input::number(&state.impact_angle_deg, Field::ImpactParameter)?;
+    state
+        .impact_parameter_of()
+        .filter(|b| (0.0..=max).contains(b))
+        .ok_or_else(|| {
+            FormRefusal::new(
+                Field::ImpactParameter,
+                Reason::ImpactParameter { min: 0.0, max },
+            )
+        })
+}
+
 /// Charge utile de `spawn-body` et instant, ou refus local (aucune commande).
 pub fn submission(state: &SpawnState, view: &UiView<'_>) -> Result<Submission, FormRefusal> {
     let limits = view.event_limits;
     let name = check_name(&state.name, limits.name_max_chars)?;
     let massive = massive_of(
         state.kind,
-        parse_number(&state.mass).unwrap_or(0.0),
+        state.mass_kg(view).unwrap_or(0.0),
         limits.massive_threshold_kg,
     );
-    let mass_kg = input::mass(&state.mass, limits, massive)?;
-    let radius_m = input::radius(&state.radius, limits)?;
+    let mass_kg = mass_of(state, view, massive)?;
+    let radius_m = radius_of(state, view)?;
     let timing = when::resolve(&state.when, view)?;
     let (region, trajectory) = match state.trajectory {
         TrajectoryChoice::Free => (

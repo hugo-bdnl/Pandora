@@ -15,7 +15,11 @@ pub fn number(text: &str, field: Field) -> Result<f64, FormRefusal> {
 
 /// Masse en kg : finie, > 0, <= borne ; un corps massif pèse au moins `massive_mass_min_kg` (ligne SUIVIS P5d).
 pub fn mass(text: &str, limits: &EventLimits, massive: bool) -> Result<f64, FormRefusal> {
-    let value = number(text, Field::Mass)?;
+    check_mass(number(text, Field::Mass)?, limits, massive)
+}
+
+/// Contrôle d'une masse déjà lue, en kg.
+pub fn check_mass(value: f64, limits: &EventLimits, massive: bool) -> Result<f64, FormRefusal> {
     let refuse = |reason| Err(FormRefusal::new(Field::Mass, reason));
     if value <= 0.0 {
         return refuse(Reason::MassNotPositive);
@@ -35,7 +39,11 @@ pub fn mass(text: &str, limits: &EventLimits, massive: bool) -> Result<f64, Form
 
 /// Rayon en m : fini, > 0, <= borne.
 pub fn radius(text: &str, limits: &EventLimits) -> Result<f64, FormRefusal> {
-    let value = number(text, Field::Radius)?;
+    check_radius(number(text, Field::Radius)?, limits)
+}
+
+/// Contrôle d'un rayon déjà lu, en m.
+pub fn check_radius(value: f64, limits: &EventLimits) -> Result<f64, FormRefusal> {
     if value <= 0.0 {
         return Err(FormRefusal::new(Field::Radius, Reason::RadiusNotPositive));
     }

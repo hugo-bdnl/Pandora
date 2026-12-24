@@ -279,6 +279,9 @@ pub const INSPECTOR_AIM: &str = "ui-inspector-aim";
 pub const FORM_TITLE_MODIFY: &str = "ui-form-title-modify";
 pub const FORM_TITLE_SPAWN_ASTEROID: &str = "ui-form-title-spawn-asteroid";
 pub const FORM_TITLE_SPAWN_METEOR: &str = "ui-form-title-spawn-meteor";
+pub const FORM_TITLE_NEW_ASTEROID: &str = "ui-form-title-new-asteroid";
+pub const FORM_TITLE_NEW_METEOR: &str = "ui-form-title-new-meteor";
+pub const FORM_TRAJECTORY_FREE_HINT: &str = "ui-form-trajectory-free-hint";
 /// Arguments : name.
 pub const FORM_TITLE_LAUNCH: &str = "ui-form-title-launch";
 /// Arguments : name.
@@ -675,6 +678,9 @@ pub const ALL: &[&str] = &[
     FORM_TITLE_MODIFY,
     FORM_TITLE_SPAWN_ASTEROID,
     FORM_TITLE_SPAWN_METEOR,
+    FORM_TITLE_NEW_ASTEROID,
+    FORM_TITLE_NEW_METEOR,
+    FORM_TRAJECTORY_FREE_HINT,
     FORM_TITLE_LAUNCH,
     FORM_TITLE_REMOVE,
     FORM_TITLE_FIDELITY,

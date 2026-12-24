@@ -3,15 +3,16 @@
   "ici": ["E2", "E2.1", "Lot 3 Interface"],
   "maintenant": "E2.1 : le formulaire de création marche. Les planètes créées ont leur propre surface. On accélère la simulation quand une étoile est créée près du Soleil.",
   "prochain": [
+    "Aide à la création : exemples connus et comparaison de taille",
     "Lot 5 d'E2.1 : créer un système loin du Soleil"
   ],
   "attente": [],
   "journal": [
+    { "date": "2026-12-24", "texte": "Menu Créer plus clair : étoile, planète, astéroïde, météore au même niveau" },
     { "date": "2026-12-24", "texte": "Surfaces des planètes créées : roche, glace et gaz, aspect validé par toi" },
     { "date": "2026-12-23", "texte": "Première étoile et première planète créées par le formulaire, dans le vrai programme" },
     { "date": "2026-12-23", "texte": "Temps toujours fluide : la date ne recule plus quand le calcul est en retard" },
-    { "date": "2026-12-23", "texte": "Créer et modifier une étoile ou une planète fonctionne dans le monde simulé" },
-    { "date": "2026-12-23", "texte": "Vitesse mesurée avec un système créé : tous les seuils tenus" }
+    { "date": "2026-12-23", "texte": "Créer et modifier une étoile ou une planète fonctionne dans le monde simulé" }
       ],
   "etapes": [
     {
@@ -56,7 +57,7 @@
             { "nom": "Lot 0 Entrée", "etat": "fait", "taches": [{ "nom": "Fichiers de test E1.2 figés", "etat": "fait" }, { "nom": "Optimisation courte du noyau massif", "etat": "fait" }, { "nom": "Banc d'entrée, planète à 0,05 au", "etat": "fait" }] },
             { "nom": "Lot 1 Physique", "etat": "fait", "taches": [{ "nom": "Données communes aux lots", "etat": "fait" }, { "nom": "Paramètres et valeurs liées", "etat": "fait" }, { "nom": "Trajectoire orbitale", "etat": "fait" }, { "nom": "Température d'équilibre", "etat": "fait" }, { "nom": "Ralentir en douceur", "etat": "fait" }] },
             { "nom": "Lot 2 Lumière", "etat": "fait", "taches": ["Éclairage par plusieurs étoiles", "Étoile créée lumineuse"] },
-            { "nom": "Lot 3 Interface", "etat": "encours", "taches": [{ "nom": "Formulaire de création", "etat": "fait" }, { "nom": "Aperçu 3D de l'orbite", "etat": "fait" }, { "nom": "Avertissements", "etat": "fait" }, { "nom": "Vitesse avec une étoile proche", "etat": "encours" }] },
+            { "nom": "Lot 3 Interface", "etat": "encours", "taches": [{ "nom": "Formulaire de création", "etat": "fait" }, { "nom": "Aperçu 3D de l'orbite", "etat": "fait" }, { "nom": "Avertissements", "etat": "fait" }, { "nom": "Menu Créer cohérent", "etat": "fait" }, { "nom": "Vitesse avec une étoile proche", "etat": "encours" }, "Exemples connus et comparaison de taille"] },
             { "nom": "Lot 4 Surfaces", "etat": "fait", "taches": ["Surfaces générées : roche, glace, gaz"] },
             { "nom": "Lot 5 Système isolé", "note": "Peut glisser vers E3.1.", "taches": ["Créer un système loin du Soleil"] },
             { "nom": "Lot 6 Recette", "taches": ["Campagne de performance", "Captures à valider", "Vidéo à jouer"] }
@@ -76,7 +77,7 @@
         },
         {
           "id": "E2.4", "nom": "Événements extrêmes",
-          "faire": "Provoquer et observer les événements les plus violents.",
+          "faire": "Provoquer et observer les événements les plus violents, même quand la physique ne les prévoit pas.",
           "jalon": "À fixer au cadrage d'E2.4.",
           "contenu": ["Fragmentation réelle", "Marées à long terme", "Pression de radiation", "Comètes actives", "Fusion d'étoiles", "Échange de masse et novae", "Fusion d'objets compacts", "Trou noir actif", "Sursaut gamma"]
         }

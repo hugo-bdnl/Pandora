@@ -208,11 +208,17 @@ impl<'a> Presenter<'a> {
         let mut state = SpawnState::new(&view, None);
         state.set_kind(&view, &self.catalog, kind);
         state.mass = format!("{mass}");
-        state.radius = format!("{radius}");
+        // Saisie dans les unités affichées : km pour un astéroïde, au et km/s pour l'état.
+        let radius_unit = if kind == pandora_ui::SpawnKindView::Meteor {
+            1.0
+        } else {
+            1_000.0
+        };
+        state.radius = format!("{}", radius / radius_unit);
         state.region = view.regions.first().map(|r| r.id);
         let (position, velocity) = orbit_state(0.3 + 0.7 * trial as f64);
-        state.position = position.map(|v| format!("{v}"));
-        state.velocity = velocity.map(|v| format!("{v}"));
+        state.position = position.map(|v| format!("{}", v / AU_M));
+        state.velocity = velocity.map(|v| format!("{}", v / 1_000.0));
         spawn::commands(&state, &view, pause).expect("le formulaire de création accepte")
     }
 }

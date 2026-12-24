@@ -9,24 +9,30 @@ use pandora_model::{DynamicsRole, Fidelity, ObjectId, RegionId};
 
 use crate::format::utc_text;
 use crate::names::display_name;
-use crate::panels::events;
 use crate::ui::UiView;
 
 use super::refusal::{Field, field_label};
 use super::when::{WhenMode, WhenState};
 use super::{Form, creator, draw_body, fidelity, remove};
 
-/// Position de la fenêtre, points : à droite du panneau « Événements » (sa largeur, ses marges et un espace) et à la
-/// hauteur de son bord haut, pour qu'elle ne passe jamais dessous (constat de la revue à l'écran d'U3g).
-const WINDOW_OFFSET: [f32; 2] = [events::PANEL_WIDTH + 28.0, 52.0];
-const WINDOW_WIDTH: f32 = 400.0;
-const NUMBER_WIDTH: f32 = 120.0;
-const COMPONENT_WIDTH: f32 = 86.0;
+/// Fenêtre à gauche, à la place du menu : le centre reste libre pour l'astre regardé.
+const WINDOW_POS: [f32; 2] = [8.0, 52.0];
+const WINDOW_WIDTH: f32 = 460.0;
+/// Hauteur laissée sous la fenêtre (panneau de la vue), points.
+const BOTTOM_RESERVE: f32 = 72.0;
+/// Titre, séparateurs, boutons et marges, points.
+const CHROME_HEIGHT: f32 = 104.0;
+/// Part de la hauteur utile réservée aux avertissements, et ses bornes, points.
+const WARNING_SHARE: f32 = 0.28;
+const WARNING_HEIGHT: (f32, f32) = (96.0, 150.0);
+/// Zone de saisie : au plus, pour que les boutons restent près des champs sur un grand écran.
+const INPUT_HEIGHT: (f32, f32) = (120.0, 560.0);
+pub const NUMBER_WIDTH: f32 = 90.0;
+pub const COMPONENT_WIDTH: f32 = 86.0;
+pub const NAME_WIDTH: f32 = 220.0;
+/// Colonne des libellés : les champs s'alignent comme dans une grille.
+pub const LABEL_WIDTH: f32 = 184.0;
 const DATE_WIDTH: f32 = 190.0;
-/// Hauteur laissée sous le corps défilant : barre de titre, refus, boutons, marges, points.
-const BODY_RESERVE: f32 = 150.0;
-/// Hauteur minimale du corps défilant, points.
-const MIN_BODY_HEIGHT: f32 = 160.0;
 /// Couleur des indications d'avertissement (hors domaine), lisible sur fond sombre.
 const WARNING_COLOR: Color32 = Color32::from_rgb(240, 190, 100);
 
@@ -92,6 +98,22 @@ pub fn number_edit(
     response
 }
 
+/// Libellé dans sa colonne, puis le contenu ; la réponse du libellé sert à nommer une liste.
+pub fn field_row<R>(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::Ui, Id) -> R) -> R {
+    ui.horizontal(|ui| {
+        let size = egui::vec2(LABEL_WIDTH, ui.spacing().interact_size.y);
+        let left = egui::Layout::left_to_right(egui::Align::Center);
+        let text = ui
+            .allocate_ui_with_layout(size, left, |ui| {
+                ui.set_min_width(LABEL_WIDTH);
+                ui.label(label)
+            })
+            .inner;
+        add(ui, text.id)
+    })
+    .inner
+}
+
 /// Ligne « nom, champ, unité », puis la valeur relue et le refus éventuel.
 #[allow(clippy::too_many_arguments)]
 pub fn scalar_row(
@@ -105,8 +127,7 @@ pub fn scalar_row(
     error: Option<&str>,
     enabled: bool,
 ) {
-    ui.horizontal(|ui| {
-        ui.label(label);
+    field_row(ui, label, |ui, _| {
         number_edit(ui, pane, id_salt, text, NUMBER_WIDTH, enabled, label);
         ui.weak(unit);
         if !readback.is_empty() {
@@ -226,8 +247,7 @@ pub fn object_combo(
     let shown = choice
         .and_then(|id| view.objects.get(id))
         .map_or_else(String::new, |o| display_name(o, catalog));
-    ui.horizontal(|ui| {
-        ui.label(label);
+    field_row(ui, label, |ui, name| {
         egui::ComboBox::from_id_salt(id_salt)
             .selected_text(shown)
             .show_ui(ui, |ui| {
@@ -240,7 +260,9 @@ pub fn object_combo(
                         .selectable_value(choice, Some(object.id), display_name(object, catalog))
                         .changed();
                 }
-            });
+            })
+            .response
+            .labelled_by(name);
     });
     changed
 }
@@ -259,15 +281,16 @@ pub fn region_combo(
         .find(|(id, _)| id == choice)
         .map(|(_, name)| name.clone())
         .unwrap_or_default();
-    ui.horizontal(|ui| {
-        ui.label(label);
+    field_row(ui, label, |ui, text| {
         egui::ComboBox::from_id_salt(id_salt)
             .selected_text(shown)
             .show_ui(ui, |ui| {
                 for (id, name) in regions {
                     changed |= ui.selectable_value(choice, *id, name).changed();
                 }
-            });
+            })
+            .response
+            .labelled_by(text);
     });
     changed
 }
@@ -332,37 +355,75 @@ pub fn window(
     // Un refus déjà affiché sous son champ n'est pas répété au-dessus des boutons.
     let refusal =
         refusal.filter(|text| !live_errors(form, view, catalog).iter().any(|e| e == text));
+    shell(
+        ctx,
+        "ui-event-form",
+        title,
+        form,
+        |ui, pane, form| {
+            // Seulement si le temps est réellement en pause : sinon la ligne contredirait le refus.
+            if view.paused {
+                ui.weak(catalog.tr(ui::FORM_PAUSED_NOTE, &[]));
+            }
+            match form {
+                Form::Modify(s) => draw_body::modify(ui, pane, s, view, catalog),
+                Form::Spawn(s) => draw_body::spawn(ui, pane, s, view, catalog),
+                Form::Remove(s) => draw_remove(ui, pane, s, view, catalog),
+                Form::Fidelity(s) => draw_fidelity(ui, pane, s, view, catalog),
+                Form::Creator(_) => {}
+            }
+        },
+        |ui, _| {
+            if let Some(message) = refusal {
+                ui.colored_label(ui.visuals().error_fg_color, message);
+            }
+        },
+        |ui, pane, form| {
+            let (primary, cancel) = labels(form, view, catalog);
+            let pause = offer_pause.then(|| catalog.tr(ui::FORM_PAUSE_BUTTON, &[]));
+            buttons(ui, pane, &primary, &cancel, None, pause.as_deref());
+        },
+    )
+}
+
+/// Fenêtre commune à tous les formulaires : la saisie défile, les messages et les boutons restent en place.
+pub fn shell<S: ?Sized>(
+    ctx: &egui::Context,
+    id: &str,
+    title: String,
+    state: &mut S,
+    inputs: impl FnOnce(&mut egui::Ui, &mut Pane, &mut S),
+    messages: impl FnOnce(&mut egui::Ui, &mut S),
+    footer: impl FnOnce(&mut egui::Ui, &mut Pane, &mut S),
+) -> Action {
     let mut pane = Pane::default();
-    let max_body_height =
-        (ctx.content_rect().height() - WINDOW_OFFSET[1] - BODY_RESERVE).max(MIN_BODY_HEIGHT);
+    let free = ctx.content_rect().height() - WINDOW_POS[1] - BOTTOM_RESERVE - CHROME_HEIGHT;
+    let warnings = (free * WARNING_SHARE).clamp(WARNING_HEIGHT.0, WARNING_HEIGHT.1);
+    let fields = (free - warnings).clamp(INPUT_HEIGHT.0, INPUT_HEIGHT.1);
     egui::Window::new(title)
-        .id(Id::new("ui-event-form"))
-        .anchor(Align2::LEFT_TOP, WINDOW_OFFSET)
-        // Au-dessus du bandeau de notices (premier plan), qui tombe au centre en haut : le titre reste lisible.
+        .id(Id::new(id))
+        .anchor(Align2::LEFT_TOP, WINDOW_POS)
+        // Au-dessus du bandeau de notices (premier plan) : le titre reste lisible.
         .order(egui::Order::Foreground)
         .collapsible(false)
         .resizable(false)
         .show(ctx, |ui| {
             ui.set_width(WINDOW_WIDTH);
             egui::ScrollArea::vertical()
-                .max_height(max_body_height)
-                .show(ui, |ui| {
-                    // Seulement si le temps est réellement en pause : sinon la ligne contredirait le refus.
-                    if view.paused {
-                        ui.weak(catalog.tr(ui::FORM_PAUSED_NOTE, &[]));
-                    }
-                    match form {
-                        Form::Modify(s) => draw_body::modify(ui, &mut pane, s, view, catalog),
-                        Form::Spawn(s) => draw_body::spawn(ui, &mut pane, s, view, catalog),
-                        Form::Remove(s) => draw_remove(ui, &mut pane, s, view, catalog),
-                        Form::Fidelity(s) => draw_fidelity(ui, &mut pane, s, view, catalog),
-                        Form::Creator(_) => {}
-                    }
-                });
-            // Les boutons restent hors de la zone défilante : toujours entiers et atteignables (constat d'U3g).
-            let (primary, cancel) = labels(form, view, catalog);
-            let pause = offer_pause.then(|| catalog.tr(ui::FORM_PAUSE_BUTTON, &[]));
-            buttons(ui, &mut pane, &primary, &cancel, refusal, pause.as_deref());
+                .id_salt("form-inputs")
+                .max_height(fields)
+                .min_scrolled_height(fields)
+                .auto_shrink([false, false])
+                .show(ui, |ui| inputs(ui, &mut pane, state));
+            ui.separator();
+            egui::ScrollArea::vertical()
+                .id_salt("form-messages")
+                .max_height(warnings)
+                .min_scrolled_height(warnings)
+                .auto_shrink([false, false])
+                .show(ui, |ui| messages(ui, state));
+            // Les boutons restent hors des zones défilantes : toujours entiers et atteignables.
+            footer(ui, &mut pane, state);
         });
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         pane.set(Action::Cancel);

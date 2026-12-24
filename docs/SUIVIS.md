@@ -133,7 +133,8 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Carte de 1 024 en 3 à 11 s depuis le partage des fils ; à comparer si l'attente gêne.
 ## Supernova et fusion d'étoiles (cadrage E2.2 et E2.4)
 
-- Confirmé par l'owner (2026-12-24) : une étoile créée sur une autre fusionne sans exploser si la physique le dit. À cadrer en E2.2 :
+- Étoile créée sur une autre : le modèle physique publié décide, pas une préférence (owner, 2026-12-24). Deux étoiles ordinaires fusionnent
+  sans exploser ; les cas qui explosent (naines blanches, étoile massive en fin de vie) sont à sourcer. À cadrer en E2.2 :
   expliquer à l'utilisateur pourquoi, lui proposer l'explosion forcée (EF-56) ; destruction par une supernova selon l'énergie reçue (1/d²). Fusion réaliste de deux étoiles : E2.4 (A7).
 
 ## Transverses

@@ -166,7 +166,9 @@ fn a_created_body_appears_in_the_journal_and_can_be_cancelled() {
     let mut form = SpawnState::new(&view, Some(EARTH)).with_default_name(&catalog);
     form.trajectory = TrajectoryChoice::Relative;
     form.reference = Some(EARTH);
-    form.position = ["1.0e8", "0", "0"].map(str::to_owned);
+    // Autour d'une planète, les distances se saisissent en km.
+    form.sync_distance_unit(&view);
+    form.position = ["1.0e5", "0", "0"].map(str::to_owned);
     let commands = commands_of(spawn::commands(&form, &view, NOT_RUNNING));
     assert!(matches!(commands.as_slice(), [UiCommand::SubmitNow { .. }]));
     let before = host.objects().len();
