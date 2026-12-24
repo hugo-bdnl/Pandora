@@ -12,11 +12,15 @@ use pandora_model::{
     CategoryId, EventId, MessageKey, Object, ObjectId, PropertyKey, Provenance, Quantity, RegionId,
     SourceId, Unit,
 };
+use pandora_ui::creator::{CreatorKind, Linked};
+use pandora_ui::format::radius_text;
 use pandora_ui::marker_labels::items_of;
 use pandora_ui::names::search_entries;
+use pandora_ui::panels::event_form::creator::refusal::Rule;
 use pandora_ui::panels::impact_report::model as model_of;
+use pandora_ui::panels::inspector;
 use pandora_ui::panels::notices::rows;
-use pandora_ui::{HostNoticeView, MarkerAnchor, NoticeSeverity, UiCommand};
+use pandora_ui::{HostNoticeView, MarkerAnchor, NoticeSeverity, Ui, UiCommand};
 use serde_json::json;
 use support::{Scene, catalog};
 
@@ -188,4 +192,83 @@ fn a_radius_over_the_bound_is_told_in_the_typed_unit() {
         .expect_err("hors borne")
         .message(&catalog(Lang::Fr));
     assert!(message.contains("km"), "{message}");
+}
+
+#[test]
+fn a_small_radius_reads_in_metres_with_three_figures() {
+    for (value_m, text) in [
+        (5.0, "5,00 m"),
+        (10.0, "10,0 m"),
+        (242.0, "242 m"),
+        (999.6, "1,00 km"),
+        (1_500.0, "1,50 km"),
+        (6_371_000.0, "6\u{202f}371,0 km"),
+    ] {
+        assert_eq!(radius_text(value_m, Lang::Fr), text, "{value_m} m");
+    }
+    let mut scene = scene();
+    scene.events.log = creation_log("meteor");
+    let model =
+        inspector::rows(&scene.view(Some(CREATED), None, true), &catalog(Lang::Fr)).expect("fiche");
+    assert_eq!(model.rows[2].value, "500 m");
+}
+
+#[test]
+fn the_sheet_names_a_test_mass_from_its_creation_event() {
+    let mut scene = scene();
+    for (log, id, fr, en) in [
+        (creation_log("meteor"), CREATED, "Météore", "Meteor"),
+        (creation_log("asteroid"), CREATED, "Astéroïde", "Asteroid"),
+        (creation_log("asteroid"), REAL, "Petit corps", "Small body"),
+    ] {
+        scene.events.log = log;
+        for (lang, text) in [(Lang::Fr, fr), (Lang::En, en)] {
+            let model =
+                inspector::rows(&scene.view(Some(id), None, true), &catalog(lang)).expect("fiche");
+            assert_eq!(model.category, text, "{lang:?}");
+        }
+    }
+}
+
+#[test]
+fn no_shown_text_writes_a_caret_exponent_and_the_minus_glyph_is_there() {
+    for lang in ["fr", "en"] {
+        let dir = support::workspace_root()
+            .join("crates/i18n/locales")
+            .join(lang);
+        for file in std::fs::read_dir(dir).expect("textes") {
+            let path = file.expect("fichier").path();
+            let text = std::fs::read_to_string(&path).expect("lecture");
+            let carets = text
+                .lines()
+                .filter(|l| !l.starts_with('#') && l.contains('^'))
+                .count();
+            assert_eq!(carets, 0, "{}", path.display());
+        }
+    }
+    let scene = Scene::reference();
+    let mut app = Ui::new(catalog(Lang::Fr));
+    let ctx = egui::Context::default();
+    for _ in 0..2 {
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let _ = app.frame(ui.ctx(), &scene.view(None, None, true));
+        });
+        output.textures_delta.clear();
+    }
+    let font = egui::FontId::proportional(14.0);
+    assert!(ctx.fonts_mut(|f| f.has_glyphs(&font, "10⁻⁸")));
+}
+
+#[test]
+fn the_creator_radius_bound_is_told_in_the_typed_unit() {
+    let c = catalog(Lang::Fr);
+    for (kind, unit_m) in [(CreatorKind::Planet, 6.371e6), (CreatorKind::Star, 6.957e8)] {
+        let text = Rule::RadiusMax(1.0e12, kind).text(&c);
+        let unit = kind.unit(Linked::Radius, &c).0;
+        assert!(text.contains(&unit), "{text}");
+        assert!(!text.ends_with(" m"), "{text}");
+        let max = format!("{:.0}", 1.0e12 / unit_m);
+        let shown: String = text.chars().filter(char::is_ascii_digit).collect();
+        assert!(shown.starts_with(&max[..3]), "{text} pour {max}");
+    }
 }

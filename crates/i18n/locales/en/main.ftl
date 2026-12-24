@@ -43,7 +43,7 @@ ui-detail-modified-rule = Law: { $rule }.
 ui-detail-modified-original = Original value: { $value } ({ $origin }).
 ui-detail-estimated = Estimated with { $model }.
 ui-detail-speculative = Outside the domain of validity of { $model }: { $reason }.
-ui-detail-mass-from-gm = Converted from GM with G = { $g } m³ kg^-1 s^-2.
+ui-detail-mass-from-gm = Converted from GM with G = { $g } m³ kg⁻¹ s⁻².
 ui-detail-mass-original-effective = The original value includes the moons { $moons }, not simulated separately; planet alone: { $mass }.
 ui-detail-mass-effective = The dynamics uses the effective mass { $mass }: the planet plus the moons { $moons }, folded into it and not simulated separately.
 ui-detail-input-value = { $name }: { $value }
@@ -62,6 +62,8 @@ category-moon = Moon
 category-dwarf-planet = Dwarf planet
 category-asteroid = Asteroid
 category-test-mass = Test mass
+category-meteor = Meteor
+category-small-body = Small body
 ui-model-kepler-conic = Keplerian conic (analytic)
 ui-model-frozen-state = Frozen state
 ui-model-ias15-nbody = IAS15 N-body integration

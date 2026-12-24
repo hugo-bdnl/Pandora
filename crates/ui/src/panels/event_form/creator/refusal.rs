@@ -6,7 +6,7 @@ use pandora_i18n::{Arg, Catalog};
 
 use crate::creator::texts::value_text;
 use crate::creator::units::{AU_M, PERCENT};
-use crate::creator::{CoreRefusal, Linked};
+use crate::creator::{CoreRefusal, CreatorKind, Linked};
 use crate::ui::UiView;
 
 use super::{CreatorState, PlacementChoice};
@@ -39,7 +39,8 @@ pub enum Rule {
     MassMin,
     MassMax(f64),
     RadiusPositive,
-    RadiusMax(f64),
+    /// Borne en m, et le type d'astre dont l'unité de saisie la dit.
+    RadiusMax(f64, CreatorKind),
     Temperature,
     Albedo,
     Fraction,
@@ -100,7 +101,14 @@ impl Rule {
             Self::MassMin => plain(tx::RULE_MASS_MIN),
             Self::MassMax(v) => max(tx::RULE_MASS_MAX, v),
             Self::RadiusPositive => plain(tx::RULE_RADIUS_POSITIVE),
-            Self::RadiusMax(v) => max(tx::RULE_RADIUS_MAX, v),
+            Self::RadiusMax(max_m, kind) => {
+                let (unit, factor) = kind.unit(Linked::Radius, catalog);
+                let text = value_text(max_m / factor, catalog.lang());
+                catalog.tr(
+                    tx::RULE_RADIUS_MAX,
+                    &[("max", Arg::Str(&text)), ("unit", Arg::Str(&unit))],
+                )
+            }
             Self::Temperature => plain(tx::RULE_TEMPERATURE),
             Self::Albedo => plain(tx::RULE_ALBEDO),
             Self::Fraction => plain(tx::RULE_FRACTION),
@@ -197,7 +205,7 @@ pub(crate) fn from_core(
             let rule = if value <= 0.0 {
                 Rule::RadiusPositive
             } else {
-                Rule::RadiusMax(limits.radius_max_m)
+                Rule::RadiusMax(limits.radius_max_m, state.kind)
             };
             (CreatorField::Linked(Linked::Radius), rule)
         }

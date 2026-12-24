@@ -170,6 +170,16 @@ impl EventsCache {
         })
     }
 
+    /// Relit le journal tout de suite, hors cadence (`survivor::lost_body`). L'hôte publie le journal avant la vue : il
+    /// contient alors tout ce que l'image montre.
+    pub fn reread(self, host: &HostHandle, data: &DataSet) -> Self {
+        let due = Self {
+            last_read: None,
+            ..self
+        };
+        due.refreshed(host, data, &[])
+    }
+
     /// Comme [`Self::refreshed`], avec l'instant de l'image, la limite d'historique (`HostHandle::history_until`, relue
     /// à chaque image : un verrou, et elle change au chargement d'une partie) et la lecture injectés (test de cadence
     /// d5).

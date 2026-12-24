@@ -52,6 +52,7 @@ use crate::product_file::{
 use crate::product_ui::{SelectedCache, progress_after, utc_of};
 use crate::shell::{E21SceneCounts, FrameSource, LoadSceneCounts, SourceFrame};
 use crate::surfaces::{self, SurfaceManager};
+use crate::survivor::{hand_over, lost_body};
 
 /// 2026-01-01 00:00:00 TDB en secondes depuis J2000 TDB : date de départ (époque de la scène `r1` du prototype).
 const DEFAULT_T0_TDB_S: f64 = 820_497_600.0;
@@ -171,6 +172,8 @@ pub struct ProductSource {
     input: InputAccumulator,
     /// Objets de rayon invalide déjà journalisés (une fois chacun).
     warned_invalid: HashSet<ObjectId>,
+    /// Astre visé ou sélectionné absent de la dernière image : le journal n'est relu qu'à son apparition.
+    lost_body: Option<ObjectId>,
     ui: Ui,
     egui_ctx: egui::Context,
     egui_state: egui_winit::State,
@@ -361,6 +364,7 @@ impl ProductSource {
             last_altitude_m: 0.0,
             input: InputAccumulator::new(),
             warned_invalid: HashSet::new(),
+            lost_body: None,
             ui: Ui::new(catalog.clone()),
             egui_ctx,
             egui_state,
@@ -587,6 +591,28 @@ impl ProductSource {
         let (targets, invalid) = nav_targets_with(frame_state, scale, &self.shapes);
         warn_invalid_once(&mut self.warned_invalid, &invalid);
         (self.started, self.rig) = start_view(self.started, frame_state, scale, &self.rig);
+        // Un astre suivi ou sélectionné qu'un impact vient d'absorber : son survivant prend sa place.
+        let lost = lost_body(&self.rig, self.state.selected, frame_state);
+        if lost != self.lost_body
+            && lost.is_some()
+            && let Some(host) = self.host.as_ref()
+        {
+            self.events = std::mem::take(&mut self.events).reread(host, &self.data);
+        }
+        self.lost_body = lost;
+        let (rig, selected) = hand_over(
+            &self.rig,
+            self.state.selected,
+            frame_state,
+            &targets,
+            &self.events.log,
+            &self.events.statuses,
+        );
+        self.rig = rig;
+        self.state = DispatchState {
+            selected,
+            ..self.state.clone()
+        };
         self.rig.update(&input, &targets, &[], dt_s)
     }
 
