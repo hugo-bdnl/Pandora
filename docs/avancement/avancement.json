@@ -1,18 +1,18 @@
 {
   "maj": "2026-12-24",
-  "ici": ["E2", "E2.1", "Lot 3 Interface"],
-  "maintenant": "E2.1 : dernières retouches des formulaires et des petits corps créés, et tests permanents de la règle avec une étoile proche.",
+  "ici": ["E2", "E2.1", "Lot 5 Système isolé"],
+  "maintenant": "E2.1, lot 5 : pouvoir créer une étoile et ses planètes loin du Soleil, à environ une année-lumière.",
   "prochain": [
-    "Relecture de l'aide à la création, puis tous les tests sur l'ensemble réuni",
-    "Lot 5 d'E2.1 : créer un système loin du Soleil"
+    "Formulaire du système isolé",
+    "Lot 6 d'E2.1 : recette, campagne de performance, captures et vidéo"
   ],
   "attente": ["Aspect des formulaires à préréglages, sans urgence"],
   "journal": [
+    { "date": "2026-12-24", "texte": "Interface de création terminée : tous les tests passent sur l'ensemble réuni" },
     { "date": "2026-12-24", "texte": "Un astéroïde créé se retrouve par la recherche, et un météore se suit jusqu'à son impact" },
     { "date": "2026-12-24", "texte": "Préréglages et comparaison de taille dans les formulaires de création" },
     { "date": "2026-12-24", "texte": "Menu Créer plus clair : étoile, planète, astéroïde, météore au même niveau" },
-    { "date": "2026-12-24", "texte": "Surfaces des planètes créées : roche, glace et gaz, aspect validé par toi" },
-    { "date": "2026-12-23", "texte": "Première étoile et première planète créées par le formulaire, dans le vrai programme" }
+    { "date": "2026-12-24", "texte": "Surfaces des planètes créées : roche, glace et gaz, aspect validé par toi" }
     ],
   "etapes": [
     {
@@ -57,9 +57,9 @@
             { "nom": "Lot 0 Entrée", "etat": "fait", "taches": [{ "nom": "Fichiers de test E1.2 figés", "etat": "fait" }, { "nom": "Optimisation courte du noyau massif", "etat": "fait" }, { "nom": "Banc d'entrée, planète à 0,05 au", "etat": "fait" }] },
             { "nom": "Lot 1 Physique", "etat": "fait", "taches": [{ "nom": "Données communes aux lots", "etat": "fait" }, { "nom": "Paramètres et valeurs liées", "etat": "fait" }, { "nom": "Trajectoire orbitale", "etat": "fait" }, { "nom": "Température d'équilibre", "etat": "fait" }, { "nom": "Ralentir en douceur", "etat": "fait" }] },
             { "nom": "Lot 2 Lumière", "etat": "fait", "taches": ["Éclairage par plusieurs étoiles", "Étoile créée lumineuse"] },
-            { "nom": "Lot 3 Interface", "etat": "encours", "taches": [{ "nom": "Formulaire de création", "etat": "fait" }, { "nom": "Aperçu 3D de l'orbite", "etat": "fait" }, { "nom": "Avertissements", "etat": "fait" }, { "nom": "Menu Créer cohérent", "etat": "fait" }, { "nom": "Vitesse avec une étoile proche", "etat": "encours" }, { "nom": "Préréglages et comparaison de taille", "etat": "encours" }, { "nom": "Retrouver un astéroïde créé", "etat": "encours" }] },
+            { "nom": "Lot 3 Interface", "etat": "fait", "taches": [{ "nom": "Formulaire de création", "etat": "fait" }, { "nom": "Aperçu 3D de l'orbite", "etat": "fait" }, { "nom": "Avertissements", "etat": "fait" }, { "nom": "Menu Créer cohérent", "etat": "fait" }, { "nom": "Vitesse avec une étoile proche", "etat": "fait" }, { "nom": "Préréglages et comparaison de taille", "etat": "fait" }, { "nom": "Retrouver un astéroïde créé", "etat": "fait" }] },
             { "nom": "Lot 4 Surfaces", "etat": "fait", "taches": ["Surfaces générées : roche, glace, gaz"] },
-            { "nom": "Lot 5 Système isolé", "note": "Peut glisser vers E3.1.", "taches": ["Créer un système loin du Soleil"] },
+            { "nom": "Lot 5 Système isolé", "etat": "encours", "note": "Peut glisser vers E3.1.", "taches": [{ "nom": "Système créé dans le monde simulé", "etat": "encours" }, "Formulaire et vol jusqu'au système"] },
             { "nom": "Lot 6 Recette", "taches": ["Campagne de performance", "Captures à valider", "Vidéo à jouer"] }
           ]
         },
