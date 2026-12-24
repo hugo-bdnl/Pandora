@@ -28,11 +28,12 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 **E2.1** : terminée, 44 CA sur 44 (`docs/specs/005-e2.1-createur.validation.md`, CA-195 sans vidéo, D175).
 Campagne `measurements/e21-final/official/LECTURE.md`. Version jouable `D:\Projects\Pandora-jeu\Pandora-0.2.0\pandora.exe` (hors dépôt).
 **E2.2a**, branche `feat/e2.2a` : spec `docs/specs/006-e2.2a-evenements-avance.md` (45 CA), physique `evenements-astres.md`, ADR-0033 (amendé),
-mesures `measurements/e22-entree/LECTURE.md`. En cours : **A0** fichiers d'E2.1 figés (`qa-engineer`) ; points PO-1, 3, 6 et 8 (`astrophysicist`).
+mesures `measurements/e22-entree/LECTURE.md`. A0 (fichiers d'E2.1 figés) fait.
+En cours : **A1.1** axe de la Terre, puis bornes de dates (`physics-dev`). Points physiques PO-1, 3, 6, 8 et 10 clos.
 
 ## Prochaines étapes
 
-1. A0, puis A1.1 (axe de la Terre d'abord, puis bornes de dates), A1.2 à A1.6 : avance longue.
+1. A1.1, puis A1.2 à A1.6 : avance longue.
 2. A2 rapport, A3 rupture, A4 supernova, A5 visiteurs, A6 recette.
 3. E2.2b (vie des étoiles, bonds) : modèle physique et spec après E2.2a. Décisions D177 à D182.
 
