@@ -40,6 +40,14 @@ fn start(fx: &Fixture) -> HostHandle {
     host
 }
 
+/// Hachage d'un monde témoin, sans événement, amené exactement à `date`. Pas celui de l'hôte : son monde a pu calculer un
+/// peu en avance avant la pause, alors que les fichiers portent la date présentée.
+fn hash_at(fx: &Fixture, date: f64) -> [u8; 32] {
+    let mut twin = fx.world(true);
+    twin.advance_to(date).expect("témoin");
+    twin.state_hash()
+}
+
 fn settle(host: &HostHandle) {
     let begun = Instant::now();
     let mut last = f64::NAN;
@@ -185,7 +193,8 @@ fn save_game_then_load_restores_the_world_and_the_view() {
     let host = start(&fx);
     let dir = scratch("c1");
     let rig = orbiting_earth(&host);
-    let (hash, date) = (host.state_hash(), host.present_tdb_s().0);
+    let date = host.present_tdb_s().0;
+    let hash = hash_at(&fx, date);
     // `a.json` : le flux normalise en `a.pandora-save`.
     run_dialog(
         &host,
@@ -298,11 +307,7 @@ fn export_then_import_scenario_restores_the_world_and_the_view() {
     let dir = scratch("c1b");
     let rig = orbiting_earth(&host);
     let date = host.present_tdb_s().0;
-    // Le monde de l'hôte a pu calculer un peu en avance avant la pause ; le scénario, lui, porte la date présentée.
-    // Référence : un monde témoin amené exactement à cette date.
-    let mut twin = fx.world(true);
-    twin.advance_to(date).expect("témoin");
-    let hash = twin.state_hash();
+    let hash = hash_at(&fx, date);
     run_dialog(
         &host,
         save_dialog(FileKind::Scenario),
