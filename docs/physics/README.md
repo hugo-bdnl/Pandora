@@ -1,6 +1,6 @@
 # Référence physique — Pandora
 
-_Version : 2026-10-11 ; 2026-11-23 (E1.2 : lunes, aplatissement, ombres, `TOL-60` à `TOL-79`) ; 2026-11-25 (revue CA-99) ; 2026-12-23 (E2.1 : création d'astres, `TOL-81` à `TOL-88`). Propriétaire : `astrophysicist`. Statut : **référence R1** (les valeurs marquées « provisoire » seront figées après le banc de précision)._
+_Version : 2026-10-11 ; 2026-11-23 (E1.2 : lunes, aplatissement, ombres, `TOL-60` à `TOL-79`) ; 2026-11-25 (revue CA-99) ; 2026-12-23 (E2.1 : création d'astres, `TOL-81` à `TOL-88`) ; 2026-12-24 (E2.2a : événements et avance longue, `TOL-89` à `TOL-98`). Propriétaire : `astrophysicist`. Statut : **référence R1** (les valeurs marquées « provisoire » seront figées après le banc de précision)._
 
 Ce dossier est la **seule référence** pour `physics-dev` (implémentation) et `qa-engineer` (tests). Toute constante,
 formule ou tolérance utilisée dans le code ou les tests doit renvoyer à une section de ces fichiers. Une valeur
@@ -27,6 +27,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | [orientation-corps.md](orientation-corps.md) | **E1.2** (D136) : axe et rotation propre de chaque corps (éléments IAU, formules, instant, cas tranchés), validation Horizons, méridien des cartes |
 | [creation-astres.md](creation-astres.md) | **E2.1** : étoile et planète créées (rayon selon composition, albédo, rotation), température d'équilibre, placement par éléments, orientation, avertissements de stabilité et jeu de cas, photométrie, distance minimale d'un système isolé, effets négligés |
 | [exemples-astres.md](exemples-astres.md) | **E2.1, lot 3b** (EF-60) : préréglages d'étoile, planète, astéroïde et météore, valeurs sourcées et écart avec les lois, objets de comparaison, phrases FR et EN avec leurs conditions, bornes des curseurs |
+| [evenements-astres.md](evenements-astres.md) | **E2.2a** : supernova forcée (reste, impulsion, orbites, énergie reçue), rupture par marée, visiteurs réels et inventés, rapport de système, avance longue (paliers d'erreur, axe de la Terre, astéroïdes remis en place) |
 | [validation.md](validation.md) | Plage de T0, protocoles de test (Horizons, Kepler, conservation, collisions, déterminisme, REBOUND) |
 | [tolerances.md](tolerances.md) | **Toutes les tolérances numériques** (fichier cité par la skill `physics-validation`) |
 
@@ -161,6 +162,11 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | EF-04b (E1.2) | [ombres-eclipses.md](ombres-eclipses.md) |
 | CA-128, D136 (orientation, E1.2) | [orientation-corps.md](orientation-corps.md), [tolerances.md](tolerances.md#orientation-des-corps-d136) (`TOL-80`) |
 | EF-47 à EF-51, EF-53, EF-55 (E2.1) | [creation-astres.md](creation-astres.md), [tolerances.md](tolerances.md#création-dastres-e21) (`TOL-81` à `TOL-88`) |
+| EF-56 (E2.2a) | [evenements-astres.md § 1](evenements-astres.md#1-supernova-forcée), `TOL-89` à `TOL-91` |
+| EF-65, EF-29b (E2.2a) | [evenements-astres.md § 2](evenements-astres.md#2-rupture-par-marée), `TOL-92`, `TOL-93`, `TOL-21` |
+| EF-38, EF-39 | [evenements-astres.md § 3](evenements-astres.md#3-visiteurs), `TOL-94`, `TOL-95` |
+| EF-66 (E2.2a) | [evenements-astres.md § 4](evenements-astres.md#4-rapport-de-système-ef-66), `TOL-96` |
+| EF-63, EF-64 (E2.2a) | [evenements-astres.md § 5](evenements-astres.md#5-avance-longue), `TOL-97`, `TOL-98` |
 | CA-62 photométrie du Soleil | [constantes.md § Magnitudes du Soleil](constantes.md#magnitudes-du-soleil-ca-62), [catalogue-etoiles.md § 4 bis](catalogue-etoiles.md#4-bis-bande-photométrique-commune) |
 
 ## Éléments NON VÉRIFIÉS
@@ -198,6 +204,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | Dates des éclipses de Lune de 1986 (second T0 de D103) | [ombres-eclipses.md § 5](ombres-eclipses.md#5-événements-de-contrôle-d103-ef-04-2-ca-104) | T0 facultatif |
 | Modèle de rotation d'Horizons pour Cérès et Vesta ; méridien et date des cartes Solar System Scope (géantes, Soleil, Vénus) | [orientation-corps.md § 8](orientation-corps.md#8-validation-contre-horizons) | Longitude de Cérès et de Vesta : jusqu'à 1,4° et 4,4° d'écart en 2076 ; longitude des détails des géantes non prédictive |
 | Domingos et al. 2006 et Gladman 1993 (formules lues dans des articles qui les citent) ; borne basse de Müller et al. 2024 (absente de l'article) ; loi de rayon à trois composants | [creation-astres.md § 11](creation-astres.md#11-non-vérifié) | Avertissements S-3 et S-5 ; rayon d'une planète créée à ± 15 % |
+| Vondrák et al. 2011 (coefficients lus dans ERFA) ; branche massive du portage de Hurley 2000 ; effet du nouveau pôle terrestre sur la Lune ; solution 3I n° 55, temporaire | [evenements-astres.md § 7](evenements-astres.md#7-à-vérifier) | Axe de la Terre après 2076 ; nature du reste près des limites ; paliers de la Lune |
 | Statut des données JPL hors États-Unis | [masses-tests-donnees.md](masses-tests-donnees.md#1-sources) | Comme pour les éphémérides |
 
 ## Écarts et précisions vis-à-vis du cadrage
@@ -216,6 +223,8 @@ Signalés à l'orchestrateur ; aucun document de cadrage n'a été modifié.
 | EF-02 « Pluton » | Le barycentre du système Pluton est à ~2 100 km de Pluton | P1 |
 | EF-17 / D158 (E2.1) | « Densité constante par défaut » pour une planète contredit « valeurs liées recalculées » pour une planète créée | Planète de `create-body` : loi de rayon par composition ; densité constante pour les corps réels et `spawn-body` ([creation-astres.md § 2.1](creation-astres.md#21-rayon)) |
 | EF-51 (1) (E2.1) | L'éclairement affiché est en bande V, pas proportionnel à la luminosité totale | Test sur `ρ_V(T) (R/R☉)²/d²` et l'angle d'incidence (`TOL-88`) |
+| EF-39 (E2.2a) | Vitesse, direction, distance minimale et date ne définissent pas une trajectoire unique | Un angle de plus, « côté du passage », 0 par défaut ([evenements-astres.md § 3.2](evenements-astres.md#32-visiteurs-inventés)) |
+| EF-63 (2) (E2.2a) | « Écart à DE441 » : la position absolue contient une dérive commune invisible | Position relative au Soleil, dérive commune contrôlée à part (`TOL-97`) |
 | ADR-0002 / ENF-08 | Le déterminisme exige que l'horloge de rendu ne coupe jamais un pas, et que les snapshots contiennent l'état interne de l'intégrateur | Contrainte pour solution-architect ([modele-dynamique.md](modele-dynamique.md#déterminisme)) |
 
 ## Points ouverts : tranchés par l'orchestrateur (2026-10-11)
