@@ -3,8 +3,7 @@
 //! `ReportsState` garde les rapports reçus (256 au plus) et les rend visibles seulement quand la date affichée atteint
 //! l'époque de leur événement : le monde calcule jusqu'à 32 jours d'avance, le bilan d'un impact ne doit pas précéder
 //! l'impact à l'écran. Un rapport réémis (rejeu) remplace l'ancien ; celui d'un événement qui a quitté le journal est
-//! retiré. Un rapport d'impact ouvre sa fenêtre seul, sauf celui d'un
-//! corps du catalogue ; celui d'une marée reste au bandeau. `pause_at_impact` met le
+//! retiré. Aucune fenêtre ne s'ouvre seule : le bandeau (« Voir le rapport ») et le journal y mènent. `pause_at_impact` met le
 //! temps en pause à l'impact d'un corps créé avec la case cochée (Q4).
 
 pub mod model;
@@ -16,6 +15,7 @@ use pandora_i18n::Catalog;
 use pandora_i18n::keys::{events as event_keys, ui};
 use pandora_model::EventId;
 
+pub(crate) use self::model::parties;
 pub use self::model::{ReportModel, ReportRow, model};
 use crate::command::UiCommand;
 use crate::event_index::EventIndex;
@@ -38,8 +38,6 @@ pub struct ReportsState {
     held: BTreeMap<EventId, Report>,
     /// Événements vus au moins une fois dans le journal : l'un d'eux absent ensuite a quitté le journal.
     known: BTreeSet<EventId>,
-    /// Rapports d'impact dont la fenêtre s'est ouverte seule (une fois par événement présent dans le journal).
-    auto_opened: BTreeSet<EventId>,
     open: Option<EventId>,
     /// Corps créés (événement `spawn-body`) dont la pause à l'impact a été émise depuis la dernière approche.
     pause_fired: BTreeSet<EventId>,
@@ -52,11 +50,10 @@ fn is_released(view: &UiView<'_>, index: &EventIndex, id: EventId) -> bool {
 
 impl ReportsState {
     /// À appeler à chaque image, avant le dessin : range les rapports des notices, retire ceux dont l'événement a
-    /// quitté le journal, ouvre la fenêtre d'un rapport d'impact devenu visible.
+    /// quitté le journal, ferme la fenêtre d'un rapport qui n'est plus visible.
     pub fn update(&mut self, view: &UiView<'_>, index: &EventIndex) {
         self.ingest(index, view);
         self.drop_gone(index);
-        self.open_new_impacts(view, index);
         if self.open.is_some_and(|id| !self.is_shown(view, index, id)) {
             self.open = None;
         }
@@ -116,27 +113,22 @@ impl ReportsState {
             .collect();
         for id in gone {
             self.held.remove(&id);
-            self.auto_opened.remove(&id);
         }
     }
 
-    fn open_new_impacts(&mut self, view: &UiView<'_>, index: &EventIndex) {
-        let fresh: Vec<EventId> = self
-            .held
-            .iter()
-            .filter(|(id, r)| {
-                r.title.0 == event_keys::REPORT_IMPACT
-                    && !self.auto_opened.contains(id)
-                    // Un corps du catalogue n'interrompt pas la vue : « Voir le rapport » et le journal restent.
-                    && !index.get(**id).is_some_and(|e| e.catalog_projectile)
-                    && is_released(view, index, **id)
-            })
-            .map(|(id, _)| *id)
-            .collect();
-        if let Some(last) = fresh.last() {
-            self.open = Some(*last);
+    /// Ouvre le dernier rapport d'impact visible daté de `since_tdb_s` ou après, hors corps du catalogue : la mise en
+    /// scène de la démonstration (EF-30). Aucun rapport ne s'ouvre seul.
+    pub fn open_impact_since(&mut self, view: &UiView<'_>, index: &EventIndex, since_tdb_s: f64) {
+        let found = self.held.iter().rev().find(|(id, report)| {
+            report.title.0 == event_keys::REPORT_IMPACT
+                && is_released(view, index, **id)
+                && index
+                    .get(**id)
+                    .is_some_and(|e| !e.catalog_projectile && e.epoch_tdb_s >= since_tdb_s)
+        });
+        if let Some((id, _)) = found {
+            self.open = Some(*id);
         }
-        self.auto_opened.extend(fresh);
     }
 
     fn is_shown(&self, view: &UiView<'_>, index: &EventIndex, id: EventId) -> bool {

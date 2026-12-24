@@ -16,6 +16,7 @@ use super::super::draw::{
     number_edit, shell, when_section,
 };
 use super::super::modify::FrameChoice;
+use super::isolated::au_ceil;
 use super::model::{self, ComputedRow, CreatorModel, LinkedRow};
 use super::refusal::{CreatorField, field_label};
 use super::{CreatorState, PlacementChoice, aid};
@@ -419,7 +420,14 @@ fn isolated_fields(
         } else {
             catalog.tr(
                 tx::DISTANCE_MINIMUM,
-                &[("min", Arg::Str(&au(p.minimum_distance_m)))],
+                &[(
+                    "min",
+                    Arg::Str(&plain_number(
+                        au_ceil(p.minimum_distance_m),
+                        0,
+                        catalog.lang(),
+                    )),
+                )],
             )
         };
         ui.weak(text);
@@ -439,6 +447,9 @@ fn isolated_fields(
         ),
     ] {
         labelled_edit(ui, pane, id, &field_label(field, catalog), "°", text);
+    }
+    if let Some(value) = state.isolated.retained_longitude() {
+        ui.weak(catalog.tr(tx::LONGITUDE_RETAINED, &[("value", Arg::Str(value))]));
     }
 }
 

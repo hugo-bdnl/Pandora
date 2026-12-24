@@ -513,6 +513,13 @@ pub fn model(state: &ModifyState, view: &UiView<'_>, catalog: &Catalog) -> Modif
         },
     ];
     let mut hints = Vec::new();
+    if view
+        .objects
+        .get(state.object)
+        .is_some_and(|o| o.region.0 != 0)
+    {
+        hints.push(catalog.tr(pandora_i18n::keys::creator::TX12_ISOLATED, &[]));
+    }
     if found
         .as_ref()
         .is_some_and(|t| t.role == DynamicsRole::TestMass)

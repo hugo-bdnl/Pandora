@@ -6,7 +6,7 @@ mod support;
 
 use pandora_i18n::Lang;
 use pandora_model::{MessageKey, ObjectId};
-use pandora_ui::panels::event_form::{FormRequest, FormState};
+use pandora_ui::panels::event_form::{Form, FormRequest, FormState};
 use pandora_ui::{
     EventIndex, EventLimits, HostNoticeView, NoticeSeverity, SpawnKindView, SpawnPreset, UiView,
 };
@@ -71,6 +71,11 @@ fn shot(scene: &Scene, notices: &[HostNoticeView]) -> FormState {
 fn shot_in(mut form: FormState, scene: &Scene, notices: &[HostNoticeView]) -> FormState {
     let v = view(scene, notices);
     form.open(FormRequest::Aim(moon(scene)), &v, &catalog(Lang::En));
+    // La case n'est plus cochée d'office (demande de l'owner du 2026-12-24).
+    match form.form_mut() {
+        Some(Form::Spawn(s)) => s.pause_at_impact = true,
+        _ => panic!("formulaire de tir"),
+    }
     form.submit(&v).expect("tir");
     assert_eq!(form.impact_watches().len(), 1);
     form

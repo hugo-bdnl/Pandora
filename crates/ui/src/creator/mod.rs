@@ -194,6 +194,8 @@ pub struct Assessed {
     pub body: Option<ObjectId>,
     /// Système isolé à créer.
     pub isolated: Option<IsolatedPlacement>,
+    /// TX-13 : l'ajout ou la modification porte un système isolé au-delà du seuil.
+    pub neglected_attraction: bool,
 }
 
 impl Assessed {

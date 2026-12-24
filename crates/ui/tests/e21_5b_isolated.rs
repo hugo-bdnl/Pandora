@@ -11,11 +11,15 @@ use creator::{PLANET, STAR, answer, catalog, open, scene, state, state_mut, with
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use pandora_events::{EventEnvelope, EventKind, EventLog, EventOrigin, Report};
-use pandora_i18n::Lang;
-use pandora_model::{EventId, MessageKey, ObjectStore, Region, RegionId};
+use pandora_i18n::{Arg, Lang};
+use pandora_model::{EventId, MessageKey, ObjectStore, PropertyKey, Region, RegionId};
 use pandora_ui::creator::{Assessed, CoreRefusal, CreatorKind, IsolatedPlacement};
 use pandora_ui::panels::event_form::creator::PlacementChoice;
-use pandora_ui::panels::event_form::{self, Form, FormRequest, FormState, request_open};
+use pandora_ui::panels::event_form::modify::{self, ModifyState};
+use pandora_ui::panels::event_form::spawn::{self, SmallBody, SpawnState};
+use pandora_ui::panels::event_form::{
+    self, Form, FormRequest, FormState, parse_number, request_open,
+};
 use pandora_ui::panels::impact_report;
 use pandora_ui::panels::inspector;
 use pandora_ui::panels::notices;
@@ -376,4 +380,195 @@ fn an_impact_report_says_which_body_struck_which() {
         plain(2, Lang::Fr),
         "Projectile : Astéroïde du catalogue, cible : Alpha"
     );
+}
+
+fn view_of<'a>(scene: &'a Scene, selected: pandora_model::ObjectId) -> pandora_ui::UiView<'a> {
+    scene.view(Some(selected), None, true)
+}
+
+#[test]
+fn tx12_is_said_by_every_form_that_places_or_edits_a_body_of_an_isolated_system() {
+    let scene = isolated_scene(true);
+    let c = catalog(Lang::Fr);
+    let tx12 = c.tr("ui-creator-tx12", &[]);
+    let earth = scene.earth();
+    for (body, expected) in [(PLANET, true), (earth, false)] {
+        let view = view_of(&scene, body);
+        for small in [SmallBody::Asteroid, SmallBody::Meteor] {
+            let state = SpawnState::small(&view, Some(body), small);
+            let hints = spawn::model(&state, &view, &c).hints;
+            assert_eq!(hints.contains(&tx12), expected, "{small:?} {hints:?}");
+        }
+        let aimed = SpawnState::aimed_at(&view, body);
+        let hints = spawn::model(&aimed, &view, &c).hints;
+        assert_eq!(hints.contains(&tx12), expected, "tir : {hints:?}");
+        let edit = ModifyState::new(&view, body).expect("objet");
+        let hints = modify::model(&edit, &view, &c).hints;
+        assert_eq!(hints.contains(&tx12), expected, "modifier : {hints:?}");
+    }
+}
+
+#[test]
+fn the_untouched_belt_orbit_follows_the_region_in_french_too() {
+    let mut scene = isolated_scene(true);
+    let heavier: Vec<_> = scene
+        .objects
+        .iter()
+        .cloned()
+        .map(|mut o| {
+            if o.id == STAR
+                && let Some(gm) = o.properties.get_mut(&PropertyKey::new("gm"))
+            {
+                gm.value_si *= 4.0;
+            }
+            o
+        })
+        .collect();
+    scene.objects = ObjectStore::empty()
+        .with_objects(heavier, &scene.categories)
+        .expect("objets");
+    let view = scene.view(None, None, true);
+    let c = catalog(Lang::Fr);
+    let mut state = SpawnState::small(&view, None, SmallBody::Asteroid).with_default_name(&c);
+    let solar = state.velocity.clone();
+    let typed = |text: &str| parse_number(text).expect("nombre");
+    state.set_region(&view, RegionId(1), Lang::Fr);
+    let ratio = typed(&state.velocity[1]) / typed(&solar[1]);
+    assert!((ratio - 2.0).abs() < 1e-4, "{:?} {solar:?}", state.velocity);
+    assert!(
+        state.velocity.iter().all(|t| !t.contains('.')),
+        "{:?}",
+        state.velocity
+    );
+    state.set_region(&view, RegionId(0), Lang::Fr);
+    assert_eq!(state.velocity, solar);
+    // Une saisie de l'utilisateur est gardée.
+    state.velocity[1] = "12,5".to_owned();
+    state.set_region(&view, RegionId(1), Lang::Fr);
+    assert_eq!(state.velocity[1], "12,5");
+}
+
+#[test]
+fn a_vanished_centre_or_reference_is_refused_and_never_replaced_by_the_sun() {
+    let scene = isolated_scene(true);
+    let gone = isolated_scene(false);
+    let c = catalog(Lang::Fr);
+    let message = c.tr("ui-creator-centre-gone", &[]);
+    for placement in [PlacementChoice::Orbit, PlacementChoice::State] {
+        let view = view_of(&scene, PLANET);
+        let mut form = open(&view, FormRequest::Create(CreatorKind::Planet), Lang::Fr);
+        state_mut(&mut form).set_placement(&view, placement);
+        form.refresh_creator(&view);
+        assert!(state(&form).draft().is_some());
+        let later = view_of(&gone, PLANET);
+        form.refresh_creator(&later);
+        assert!(state(&form).draft().is_none(), "{placement:?}");
+        let shown = pandora_ui::panels::event_form::creator::model::model(state(&form), &later, &c);
+        assert_eq!(
+            shown.refusal.as_deref(),
+            Some(message.as_str()),
+            "{placement:?}"
+        );
+        assert!(form.submit(&later).is_err());
+    }
+}
+
+#[test]
+fn a_pair_left_in_another_region_is_emptied() {
+    let scene = isolated_scene(true);
+    let view = view_of(&scene, PLANET);
+    let mut form = open(&view, FormRequest::Create(CreatorKind::Planet), Lang::Fr);
+    let sun = scene.ids()[0];
+    state_mut(&mut form).pair = Some(PLANET);
+    form.refresh_creator(&view);
+    assert_eq!(state(&form).pair, Some(PLANET));
+    state_mut(&mut form).centre = Some(sun);
+    form.refresh_creator(&view);
+    assert_eq!(state(&form).pair, None);
+}
+
+/// Saisit `text` comme distance et rend la distance envoyée, au.
+fn sent_distance(form: &mut FormState, scene: &Scene, text: &str) -> Option<f64> {
+    state_mut(form).isolated.distance = text.to_owned();
+    form.refresh_creator(&scene.view(None, None, true));
+    let payload = state(form).draft().expect("saisie").payload.clone();
+    payload["distance_m"].as_f64().map(|m| m / AU_M)
+}
+
+#[test]
+fn a_typed_distance_is_compared_with_the_proposal_of_the_current_mass() {
+    let scene = scene();
+    // (a) La proposition suit la masse même quand le champ est touché : 50000 n'est plus « la proposition ».
+    let mut form = isolated_form(&scene, Lang::Fr);
+    answer_placed(&mut form, &scene, placed(50_000.0, 50_000.0, 0.0));
+    assert_eq!(sent_distance(&mut form, &scene, "80000"), Some(80_000.0));
+    state_mut(&mut form).mass = "31".into();
+    answer_placed(&mut form, &scene, placed(80_000.0, 68_605.4, 0.0));
+    assert_eq!(sent_distance(&mut form, &scene, "50000"), Some(50_000.0));
+
+    // (b) Et dans l'autre sens : l'ancien minimum tapé est gardé.
+    let mut form = isolated_form(&scene, Lang::Fr);
+    state_mut(&mut form).mass = "31".into();
+    answer_placed(&mut form, &scene, placed(68_605.4, 68_605.4, 0.0));
+    // (c) Le minimum affiché est arrondi vers le haut : le retaper est accepté.
+    assert_eq!(state(&form).isolated.distance, "68606");
+    assert_eq!(sent_distance(&mut form, &scene, "80000"), Some(80_000.0));
+    state_mut(&mut form).mass = "1".into();
+    answer_placed(&mut form, &scene, placed(80_000.0, 50_000.0, 0.0));
+    assert_eq!(sent_distance(&mut form, &scene, "68606"), Some(68_606.0));
+    answer_placed(&mut form, &scene, placed(68_606.0, 50_000.0, 0.0));
+    assert_eq!(state(&form).isolated.distance, "68606");
+}
+
+#[test]
+fn a_refused_distance_also_updates_the_proposal() {
+    let scene = scene();
+    let view = scene.view(None, None, true);
+    let mut form = isolated_form(&scene, Lang::Fr);
+    answer_placed(&mut form, &scene, placed(50_000.0, 50_000.0, 0.0));
+    assert_eq!(sent_distance(&mut form, &scene, "60000"), Some(60_000.0));
+    state_mut(&mut form).mass = "31".into();
+    form.refresh_creator(&view);
+    let revision = state(&form).draft().expect("saisie").revision;
+    form.set_feed(pandora_ui::creator::HostFeed {
+        evaluation: Some(pandora_ui::creator::CreatorEvaluation {
+            revision,
+            result: Err(CoreRefusal::Distance {
+                value_m: 60_000.0 * AU_M,
+                min_m: 68_605.4 * AU_M,
+                max_m: 90_000.0 * AU_M,
+            }),
+            current_orbit: None,
+        }),
+        ..Default::default()
+    });
+    form.refresh_creator(&view);
+    assert_eq!(sent_distance(&mut form, &scene, "50000"), Some(50_000.0));
+}
+
+#[test]
+fn an_emptied_longitude_shows_the_direction_the_host_keeps() {
+    let scene = scene();
+    let c = catalog(Lang::Fr);
+    let mut form = isolated_form(&scene, Lang::Fr);
+    answer_placed(&mut form, &scene, placed(50_000.0, 50_000.0, 90.0));
+    state_mut(&mut form).isolated.longitude = String::new();
+    answer_placed(&mut form, &scene, placed(50_000.0, 50_000.0, 180.0));
+    let expected = c.tr(
+        "ui-creator-longitude-retained",
+        &[("value", Arg::Str("180"))],
+    );
+    let ui_catalog = catalog(Lang::Fr);
+    let scene = &scene;
+    let harness = Harness::builder()
+        .with_size(egui::vec2(1536.0, 2400.0))
+        .build_ui_state(
+            move |ui, form: &mut FormState| {
+                let view = scene.view(None, None, true);
+                let ctx = ui.ctx().clone();
+                let _ = event_form::show(&ctx, form, &view, &ui_catalog);
+            },
+            form,
+        );
+    assert!(harness.query_by_label(&expected).is_some(), "{expected}");
 }

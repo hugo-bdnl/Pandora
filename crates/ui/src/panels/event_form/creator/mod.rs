@@ -591,6 +591,13 @@ impl CreatorState {
 
     /// Recalcule la saisie ; un changement prend le numéro suivant de `counter`.
     pub fn refresh(&mut self, view: &UiView<'_>, counter: &mut u64) {
+        // Un second corps resté dans une autre région que le centre ne fait pas une paire.
+        let region = |id: ObjectId| view.objects.get(id).map(|o| o.region);
+        if let Some((centre, pair)) = self.centre.and_then(region).zip(self.pair.and_then(region))
+            && centre != pair
+        {
+            self.pair = None;
+        }
         let (payload, unchanged) = match payload::build(self, view) {
             Ok(payload) => (payload, false),
             // Rien de changé : la saisie reste lisible, et l'hôte peut encore rendre l'orbite actuelle.

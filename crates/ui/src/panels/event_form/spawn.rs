@@ -2,7 +2,7 @@
 //! et « Créer un météore » (type fixé, trajectoire libre, relative ou visée) ; tir visé depuis la fiche d'un corps (les
 //! quatre types, visée seulement : une planète ou une étoile se crée par le créateur). `object` est omis de la charge utile : le monde l'attribue.
 
-use pandora_i18n::keys::ui;
+use pandora_i18n::keys::{creator as creator_tx, ui};
 use pandora_i18n::{Arg, Catalog};
 use pandora_model::{ObjectId, RegionId};
 use serde_json::{Value, json};
@@ -178,19 +178,12 @@ impl SpawnState {
         state
     }
 
-    /// Change de trajectoire : la case « Mettre en pause à l'impact » est cochée pour un tir visé, décochée sinon.
-    pub fn set_trajectory(&mut self, trajectory: TrajectoryChoice) {
-        self.trajectory = trajectory;
-        self.pause_at_impact = trajectory == TrajectoryChoice::Aimed;
-    }
-
     /// Formulaire de tir visé sur `target`.
     pub fn aimed_at(view: &UiView<'_>, target: ObjectId) -> Self {
         Self {
             launch: true,
             trajectory: TrajectoryChoice::Aimed,
             target: Some(target),
-            pause_at_impact: true,
             ..Self::new(view, Some(target))
         }
     }
@@ -378,6 +371,16 @@ fn trajectory_choices(state: &SpawnState, catalog: &Catalog) -> Vec<(TrajectoryC
 }
 
 /// Modèle d'affichage du formulaire.
+/// Région où la saisie placera le corps : celle choisie, ou celle du corps de référence ou visé.
+fn retained_region(state: &SpawnState, view: &UiView<'_>) -> Option<RegionId> {
+    let of = |id: Option<ObjectId>| id.and_then(|id| view.objects.get(id)).map(|o| o.region);
+    match state.trajectory {
+        TrajectoryChoice::Free => state.region,
+        TrajectoryChoice::Relative => of(state.reference),
+        TrajectoryChoice::Aimed => of(state.target),
+    }
+}
+
 pub fn model(state: &SpawnState, view: &UiView<'_>, catalog: &Catalog) -> SpawnModel {
     let limits = view.event_limits;
     let class = class_of(state, view);
@@ -387,6 +390,9 @@ pub fn model(state: &SpawnState, view: &UiView<'_>, catalog: &Catalog) -> SpawnM
         Some(BodyClass::TestMass) => hints.push(catalog.tr(ui::FORM_HINT_TEST_MASS, &[])),
         Some(BodyClass::Massive) => hints.push(catalog.tr(ui::FORM_HINT_MASSIVE, &[])),
         None => {}
+    }
+    if retained_region(state, view).is_some_and(|r| r != RegionId(0)) {
+        hints.push(catalog.tr(creator_tx::TX12_ISOLATED, &[]));
     }
     let error = |e: Option<FormRefusal>| e.map(|e| e.message(catalog));
     SpawnModel {

@@ -117,9 +117,6 @@ fn catalog_reports_never_evict_the_report_of_a_created_body_or_a_planet() {
     reports.update(&view, &index);
     assert_eq!(reports.held_count(), 256);
     assert!(reports.is_held(EventId(1)) && reports.is_held(EventId(301)));
-    assert_eq!(
-        reports.open_event(),
-        Some(EventId(1)),
-        "un corps créé ouvre sa fenêtre"
-    );
+    // Demande de l'owner (2026-12-24) : aucune fenêtre ne s'ouvre seule, quel que soit le projectile.
+    assert_eq!(reports.open_event(), None);
 }

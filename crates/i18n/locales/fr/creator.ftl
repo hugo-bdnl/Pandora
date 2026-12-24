@@ -130,3 +130,5 @@ ui-creator-barycentre-of = Origine de la région ({ $name })
 ui-creator-rule-distance = entre { $min } et { $max } au
 ui-creator-rule-system-distance = une direction plus éloignée des autres systèmes isolés (ici { $value } au) ; changer la longitude, la latitude ou la distance
 ui-creator-rule-latitude = entre -90 et 90°
+ui-creator-centre-gone = Le centre ou la référence n'existe plus : en choisir un autre
+ui-creator-longitude-retained = Longitude retenue : { $value }°

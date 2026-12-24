@@ -96,6 +96,11 @@ fn aimed_shot(scene: &Scene) -> (FormState, String, f64) {
         Some(Form::Spawn(s)) => s.name.clone(),
         _ => panic!("formulaire de création attendu"),
     };
+    // Demande de l'owner (2026-12-24) : la case n'est plus cochée d'office.
+    match form.form_mut() {
+        Some(Form::Spawn(s)) => s.pause_at_impact = true,
+        _ => panic!("formulaire de création attendu"),
+    }
     form.submit(&v).expect("commandes");
     let impact = form
         .impact_watches()
@@ -242,23 +247,24 @@ fn m2_the_box_is_ticked_and_offered_only_for_an_aimed_shot() {
     };
     assert!(!state.pause_at_impact, "décochée par défaut");
     assert!(!spawn::model(state, &v, &c).pause_at_impact_visible);
-    state.set_trajectory(TrajectoryChoice::Aimed);
-    assert!(state.pause_at_impact);
+    // Demande de l'owner (2026-12-24) : la case reste disponible, jamais cochée d'office.
+    state.trajectory = TrajectoryChoice::Aimed;
+    assert!(!state.pause_at_impact);
     assert!(spawn::model(state, &v, &c).pause_at_impact_visible);
-    state.set_trajectory(TrajectoryChoice::Relative);
-    assert!(!state.pause_at_impact && !spawn::model(state, &v, &c).pause_at_impact_visible);
+    state.trajectory = TrajectoryChoice::Relative;
+    assert!(!spawn::model(state, &v, &c).pause_at_impact_visible);
 
     // Une case cochée à la main puis masquée ne crée aucune surveillance.
-    state.set_trajectory(TrajectoryChoice::Free);
+    state.trajectory = TrajectoryChoice::Free;
     state.pause_at_impact = true;
     form.submit(&v).expect("commandes");
     assert!(form.impact_watches().is_empty());
 
-    // La demande « Viser » ouvre un tir visé, case cochée.
+    // La demande « Viser » ouvre un tir visé, case décochée.
     let mut aimed = FormState::default();
     aimed.open(FormRequest::Aim(moon(&scene)), &v, &c);
     let Some(Form::Spawn(state)) = aimed.form() else {
         panic!("formulaire de création attendu");
     };
-    assert!(state.pause_at_impact && state.trajectory == TrajectoryChoice::Aimed);
+    assert!(!state.pause_at_impact && state.trajectory == TrajectoryChoice::Aimed);
 }

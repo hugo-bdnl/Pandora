@@ -10,6 +10,7 @@ use crate::creator::{CoreRefusal, CreatorKind, Linked};
 use crate::format::plain_number;
 use crate::ui::UiView;
 
+use super::isolated::au_ceil;
 use super::{CreatorState, PlacementChoice};
 
 /// Champ du formulaire en cause.
@@ -233,7 +234,7 @@ pub(crate) fn from_core(
             max_m,
         } => {
             // Le minimum dit au-dessus : une distance saisie à cette valeur passe.
-            let rule = Rule::DistanceRange((min_m / AU_M).ceil(), (max_m / AU_M).round());
+            let rule = Rule::DistanceRange(au_ceil(*min_m), (max_m / AU_M).round());
             let refusal = refuse(state, CreatorField::Distance, rule);
             // La distance non saisie est celle de l'hôte : elle se dit en au aussi.
             return match refusal.value.is_empty() {

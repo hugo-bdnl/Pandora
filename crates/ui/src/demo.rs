@@ -297,6 +297,14 @@ impl DemoDirector {
         }
     }
 
+    /// Date de l'impact dont la démonstration attend le bilan : l'interface en ouvre alors le rapport.
+    pub fn awaited_impact_tdb_s(&self) -> Option<f64> {
+        match self.stage {
+            Stage::Final { impact_tdb_s, .. } => Some(impact_tdb_s),
+            _ => None,
+        }
+    }
+
     /// Une image : le directeur suivant (`None` : démonstration terminée), les commandes à émettre et la surveillance
     /// d'impact à ajouter au formulaire. Les événements de l'hôte se lisent dans les notices arrivées depuis l'image
     /// précédente et dans le journal.

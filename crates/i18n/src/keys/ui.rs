@@ -26,6 +26,8 @@ pub const ROW_DISTANCE_SUN: &str = "ui-row-distance-sun";
 /// Vitesse et distance d'un corps d'un système isolé, à son étoile.
 pub const ROW_SPEED_STAR: &str = "ui-row-speed-star";
 pub const ROW_DISTANCE_STAR: &str = "ui-row-distance-star";
+/// Ligne du bandeau d'un impact. Arguments : `parties`, `text`.
+pub const NOTICE_IMPACT: &str = "ui-notice-impact";
 /// Ligne de tête d'un rapport d'impact. Arguments : `projectile`, `target`.
 pub const REPORT_PARTIES: &str = "ui-report-parties";
 /// Nom d'un petit corps du catalogue sans nom.
@@ -521,6 +523,7 @@ pub const ALL: &[&str] = &[
     ROW_SPEED_STAR,
     ROW_DISTANCE_STAR,
     REPORT_PARTIES,
+    NOTICE_IMPACT,
     REPORT_CATALOG_BODY,
     REGION_SOLAR_SYSTEM,
     VALUE_UNAVAILABLE,

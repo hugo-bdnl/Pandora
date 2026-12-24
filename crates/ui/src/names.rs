@@ -68,6 +68,9 @@ pub fn party_name(view: &UiView<'_>, catalog: &Catalog, id: u64) -> String {
         return translate_if_known(catalog, &format!("body-{}", name.to_lowercase()))
             .unwrap_or_else(|| name.clone());
     }
+    if (FIRST_TESTMASS_OBJECT_ID..FIRST_RUNTIME_OBJECT_ID).contains(&id) {
+        return catalog.tr(ui::REPORT_CATALOG_BODY, &[]);
+    }
     let created = view
         .event_log
         .iter()
@@ -75,9 +78,6 @@ pub fn party_name(view: &UiView<'_>, catalog: &Catalog, id: u64) -> String {
         .find_map(|e| e.payload.get("name").and_then(|v| v.as_str()));
     if let Some(name) = created {
         return name.to_owned();
-    }
-    if (FIRST_TESTMASS_OBJECT_ID..FIRST_RUNTIME_OBJECT_ID).contains(&id) {
-        return catalog.tr(ui::REPORT_CATALOG_BODY, &[]);
     }
     shown_name(view, catalog, id)
 }

@@ -24,6 +24,7 @@ use crate::format::{shown_date, translate_if_known, utc_text};
 use crate::names::{is_moon, shown_name};
 use crate::panels::absorbed::{self, Absorbed};
 use crate::panels::events::{self, journal};
+use crate::panels::impact_report;
 use crate::ui::{HostNoticeView, NoticeSeverity, UiView};
 
 /// Nombre maximal de notices affichées.
@@ -51,6 +52,14 @@ pub struct InfoClock {
     first_shown: Vec<(HostNoticeView, f64)>,
 }
 
+/// Rapport d'impact : sa ligne reste jusqu'à fermeture, plus rien d'autre n'annonce l'impact (D172).
+fn is_impact_report(notice: &HostNoticeView) -> bool {
+    notice
+        .report
+        .as_ref()
+        .is_some_and(|r| r.title.0 == pandora_i18n::keys::events::REPORT_IMPACT)
+}
+
 impl InfoClock {
     /// État à l'instant `now_s` pour les lignes affichées `rows` : une notice `Info` nouvellement affichée est datée,
     /// une notice qui n'est plus affichée est oubliée, une notice affichée depuis `INFO_LIFETIME_S` ou plus est rendue
@@ -59,7 +68,10 @@ impl InfoClock {
         let mut previous = self.first_shown.clone();
         let mut kept = Vec::new();
         let mut expired = Vec::new();
-        for row in rows.iter().filter(|r| r.severity == NoticeSeverity::Info) {
+        let ages = |row: &&NoticeRow| {
+            row.severity == NoticeSeverity::Info && !is_impact_report(&row.notice)
+        };
+        for row in rows.iter().filter(ages) {
             for member in &row.members {
                 let since = match previous.iter().position(|(n, _)| n == member) {
                     Some(at) => previous.remove(at).1,
@@ -366,6 +378,8 @@ fn report_row(
     let envelope = index
         .rank_of(event)
         .and_then(|rank| view.event_log.iter().nth(rank - 1));
+    // Un impact nomme les deux astres : c'est la ligne qui mène à son rapport.
+    let struck = envelope.and_then(|e| impact_report::parties(e, view, catalog));
     if let Some(env) = envelope
         && let Some(key) = journal::creation_key(env)
     {
@@ -404,6 +418,15 @@ fn report_row(
         label: catalog.tr(ui::NOTICE_VIEW_REPORT, &[]),
         event,
     });
+    if let Some(parties) = struck {
+        row.text = catalog.tr(
+            ui::NOTICE_IMPACT,
+            &[
+                ("parties", Arg::Str(&parties)),
+                ("text", Arg::Str(&row.text)),
+            ],
+        );
+    }
     row
 }
 
@@ -782,6 +805,23 @@ mod clock_tests {
         assert_eq!(expired, rows[0].members, "seule l'Info échoit");
         // Même une minute plus tard, l'avertissement n'est jamais rendu.
         let (_, expired) = clock.advanced(&rows[1..], 160.0);
+        assert!(expired.is_empty());
+    }
+
+    #[test]
+    fn an_impact_line_stays_until_the_user_closes_it() {
+        let mut impact = row(NoticeSeverity::Info, 1);
+        impact.notice.report = Some(pandora_events::Report {
+            title: pandora_model::MessageKey::from_static(
+                pandora_i18n::keys::events::REPORT_IMPACT,
+            ),
+            items: Vec::new(),
+            warnings: Vec::new(),
+        });
+        impact.members = vec![impact.notice.clone()];
+        let rows = [impact];
+        let (clock, _) = InfoClock::default().advanced(&rows, 0.0);
+        let (_, expired) = clock.advanced(&rows, 600.0);
         assert!(expired.is_empty());
     }
 

@@ -1,7 +1,7 @@
 //! Modèle pur du rapport (EF-26 à EF-29b, EF-44) : titre, lignes (libellé, valeur avec unité, badge, détail) et
 //! mentions, tout déjà traduit. Les nombres sont formatés par `format` ; aucun littéral n'est écrit ici.
 
-use pandora_events::Report;
+use pandora_events::{EventEnvelope, Report};
 use pandora_i18n::keys::ui;
 use pandora_i18n::{Arg, Catalog};
 use pandora_model::{BadgeKind, EventId, ObjectId};
@@ -37,12 +37,16 @@ pub struct ReportModel {
     pub warnings: Vec<String>,
 }
 
-/// « Projectile : …, cible : … » d'un événement d'impact.
-fn parties(event: EventId, view: &UiView<'_>, catalog: &Catalog) -> Option<String> {
-    let envelope = view
-        .event_log
-        .get(event)
-        .filter(|e| e.kind.0 == KIND_IMPACT)?;
+/// « Projectile : …, cible : … » d'un événement d'impact. L'enveloppe est passée par l'appelant : le bandeau ne relit
+/// pas le journal pour les autres événements.
+pub(crate) fn parties(
+    envelope: &EventEnvelope,
+    view: &UiView<'_>,
+    catalog: &Catalog,
+) -> Option<String> {
+    if envelope.kind.0 != KIND_IMPACT {
+        return None;
+    }
     let name = |field: &str| {
         let id = envelope.payload.get(field)?.as_u64()?;
         Some(party_name(view, catalog, id))
@@ -109,7 +113,10 @@ pub fn model(event: EventId, report: &Report, view: &UiView<'_>, catalog: &Catal
             ui::REPORT_EVENT,
             &[("event", Arg::Int(shown_number)), ("date", Arg::Str(&date))],
         ),
-        parties: parties(event, view, catalog),
+        parties: view
+            .event_log
+            .get(event)
+            .and_then(|e| parties(e, view, catalog)),
         rows,
         warnings: report
             .warnings

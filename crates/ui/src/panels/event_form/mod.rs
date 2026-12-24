@@ -26,7 +26,7 @@ use pandora_i18n::Catalog;
 use pandora_model::{EventId, ObjectId, Selection};
 
 use crate::command::UiCommand;
-use crate::creator::{BodyInfo, CreatorKind, Draft, HostFeed};
+use crate::creator::{BodyInfo, CoreRefusal, CreatorKind, Draft, HostFeed};
 use crate::demo::fresh_notices;
 use crate::event_index::EventIndex;
 use crate::ui::{HostNoticeView, NoticeSeverity, UiView};
@@ -326,8 +326,16 @@ impl FormState {
             if let Some(current) = &evaluation.current_orbit {
                 state.apply_current_orbit(current);
             }
-            if let Some(placed) = evaluation.result.as_ref().ok().and_then(|a| a.isolated) {
-                state.isolated = state.isolated.following(&placed);
+            match &evaluation.result {
+                Ok(assessed) => {
+                    if let Some(placed) = assessed.isolated {
+                        state.isolated = state.isolated.following(&placed);
+                    }
+                }
+                Err(CoreRefusal::Distance { min_m, max_m, .. }) => {
+                    state.isolated = state.isolated.proposing_distance(min_m.min(*max_m));
+                }
+                Err(_) => {}
             }
         }
         state.evaluator_lost = self.feed.evaluator_lost;
@@ -566,6 +574,8 @@ pub fn aimed_shot(
 ) -> Result<(UiCommand, ImpactWatch), FormRefusal> {
     let state = spawn::SpawnState {
         impact_days: format!("{impact_days}"),
+        // La démonstration met en scène l'impact : pause et bilan (EF-30).
+        pause_at_impact: true,
         ..spawn::SpawnState::aimed_at(view, target).with_default_name(catalog)
     };
     let submission = spawn::submission(&state, view)?;

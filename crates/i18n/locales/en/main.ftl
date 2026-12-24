@@ -388,3 +388,4 @@ ui-row-speed-star = Speed relative to the star
 ui-row-distance-star = Distance to the star
 ui-report-parties = Projectile: { $projectile }, target: { $target }
 ui-report-catalog-asteroid = Catalogue asteroid
+ui-notice-impact = { $parties }. { $text }

@@ -107,16 +107,23 @@ fn trajectory(state: &CreatorState) -> Result<Value, FormRefusal> {
     Ok(out)
 }
 
-/// Région du centre ou de la référence ; le système solaire à défaut. « Position et vitesse » sans référence prend la
-/// région du centre proposé.
-pub(crate) fn region(state: &CreatorState, view: &UiView<'_>) -> u32 {
-    let anchor = match state.placement {
-        PlacementChoice::State => state.reference.or(state.centre),
-        _ => state.centre,
+/// Région du centre ou de la référence ; le système solaire sans l'un ni l'autre. « Position et vitesse » sans
+/// référence prend la région du centre proposé. `None` : un corps désigné n'existe plus, aucune région ne le remplace.
+pub(crate) fn region(state: &CreatorState, view: &UiView<'_>) -> Option<u32> {
+    let anchors = match state.placement {
+        PlacementChoice::State => [state.reference.or(state.centre), None],
+        _ => [state.centre, state.pair],
     };
-    anchor
-        .and_then(|id| view.objects.get(id))
-        .map_or(0, |o| o.region.0)
+    let regions: Option<Vec<u32>> = anchors
+        .into_iter()
+        .flatten()
+        .map(|id| view.objects.get(id).map(|o| o.region.0))
+        .collect();
+    regions.map(|r| r.first().copied().unwrap_or(0))
+}
+
+fn centre_gone() -> FormRefusal {
+    FormRefusal::new(Field::Form, Reason::CentreGone)
 }
 
 /// Nom saisi, dans les bornes.
@@ -175,7 +182,8 @@ fn creation(state: &CreatorState, view: &UiView<'_>) -> Result<Value, FormRefusa
     }
     let name = name_of(state, view)?;
     let mut body = Map::new();
-    body.insert("region".into(), json!(region(state, view)));
+    let region = region(state, view).ok_or_else(centre_gone)?;
+    body.insert("region".into(), json!(region));
     body.insert("name".into(), json!(name));
     body.insert("body".into(), json!(state.kind.payload_text()));
     match state.kind {
@@ -326,6 +334,7 @@ fn modification(state: &CreatorState, view: &UiView<'_>) -> Result<Value, FormRe
         payload["lock"] = json!(lock);
     }
     if state.orbit_changed() {
+        region(state, view).ok_or_else(centre_gone)?;
         payload["orbit"] = orbit_json(state)?;
     } else {
         if let Some(value) = state_change(state, view)? {

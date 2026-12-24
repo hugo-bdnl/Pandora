@@ -13,12 +13,15 @@ use pandora_content::creator::{
     reference_basis,
 };
 use pandora_content::creator::{
-    ISOLATED_MAX_DISTANCE_M, MAX_CREATED_REGIONS, isolated_required_distance_m,
+    ISOLATED_MAX_DISTANCE_M, MAX_CREATED_REGIONS, NEGLECTED_ATTRACTION_WARNING,
+    isolated_required_distance_m,
 };
-use pandora_content::events::{NewSystem, PosedSystem, evaluate_new_system, modify};
+use pandora_content::events::{
+    CreateBody, ModifyBody, NewSystem, PosedSystem, evaluate_new_system, modify,
+};
 use pandora_content::stellar;
 use pandora_data::FIRST_RUNTIME_OBJECT_ID;
-use pandora_events::{EventContext, EventError, EventLog, Registries};
+use pandora_events::{EventContext, EventError, EventLog, EventType, Registries};
 use pandora_model::emission::{EmissionModel, TEMPERATURE_SUN_NOMINAL_K, luminosity_w};
 use pandora_model::galactic::solar_system_origin;
 use pandora_model::{
@@ -464,6 +467,32 @@ fn colour_of(object: &Object) -> Option<[f32; 3]> {
     }
 }
 
+/// TX-13 : le rapport que l'événement rendrait porte-t-il l'avertissement ? Le calcul est celui de `create-body` et de
+/// `modify-body`, sans rien écrire.
+fn neglects_attraction(
+    draft: &Draft,
+    region: u32,
+    payload: &Value,
+    ctx: &EventContext<'_>,
+) -> bool {
+    if region == 0 {
+        return false;
+    }
+    let outcome = if draft.modify.is_some() {
+        ModifyBody.apply(payload, ctx)
+    } else {
+        let mut with_id = payload.clone();
+        with_id["object"] = json!(ctx.objects.next_id().0.max(FIRST_RUNTIME_OBJECT_ID));
+        CreateBody.apply(&with_id, ctx)
+    };
+    outcome.ok().and_then(|o| o.report).is_some_and(|report| {
+        report
+            .warnings
+            .iter()
+            .any(|w| w.0 == NEGLECTED_ATTRACTION_WARNING)
+    })
+}
+
 fn assessed(
     draft: &Draft,
     payload: Value,
@@ -491,6 +520,7 @@ fn assessed(
     } else {
         Vec::new()
     };
+    let payload_sent = payload.clone();
     let out = Assessed {
         plane: body.plane.map(plane_of),
         values: linked_values(body),
@@ -516,6 +546,7 @@ fn assessed(
         body: Some(object.id),
         payload,
         isolated: None,
+        neglected_attraction: neglects_attraction(draft, object.region.0, &payload_sent, ctx),
     };
     (caused_by_input(out, object.region.0, ctx), preview)
 }

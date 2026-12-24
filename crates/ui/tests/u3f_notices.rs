@@ -156,12 +156,20 @@ fn a_reemitted_report_replaces_the_old_one() {
     );
 }
 
+/// « Voir le rapport » de l'événement `id`.
+fn ask(state: &mut ReportsState, view: &pandora_ui::UiView<'_>, id: u64) {
+    let ctx = egui::Context::default();
+    pandora_ui::panels::events::request_report(&ctx, EventId(id));
+    state.take_request(&ctx, view, &EventIndex::of(view.event_log));
+}
+
 #[test]
 fn reports_of_events_gone_from_the_log_are_dropped() {
     let notices = [report_notice(3, report(events::REPORT_IMPACT, &[]))];
     let with = scene_with(vec![impact_envelope(3)], IMPACT_EPOCH + 5.0);
     let mut state = ReportsState::default();
-    update(&mut state, &with, &notices);
+    let view = update(&mut state, &with, &notices);
+    ask(&mut state, &view, 3);
     assert_eq!(state.open_event(), Some(EventId(3)));
     let without = scene_with(Vec::new(), IMPACT_EPOCH - 50.0);
     let view = update(&mut state, &without, &notices);
@@ -172,14 +180,17 @@ fn reports_of_events_gone_from_the_log_are_dropped() {
             .released_ids(&view, &EventIndex::of(view.event_log))
             .is_empty()
     );
-    // L'événement est redétecté : le rapport revient et la fenêtre se rouvre.
+    // L'événement est redétecté : le rapport revient, la fenêtre reste fermée.
     let again = scene_with(vec![impact_envelope(3)], IMPACT_EPOCH + 1.0);
     update(&mut state, &again, &notices);
-    assert_eq!(state.open_event(), Some(EventId(3)));
+    assert!(state.is_held(EventId(3)));
+    assert_eq!(state.open_event(), None);
 }
 
 #[test]
-fn an_impact_report_opens_by_itself_a_tidal_report_does_not() {
+// Demande de l'owner (2026-12-24) : un impact n'interrompt pas la simulation ; la ligne du bandeau nomme les deux
+// astres et mène au rapport.
+fn no_report_opens_by_itself_and_the_impact_line_names_both_bodies() {
     let tidal = envelope(
         4,
         IMPACT_EPOCH,
@@ -196,7 +207,21 @@ fn an_impact_report_opens_by_itself_a_tidal_report_does_not() {
         report_notice(4, report(events::REPORT_TIDAL, &[])),
         report_notice(3, report(events::REPORT_IMPACT, &[])),
     ];
-    update(&mut state, &scene, &both);
+    let view = update(&mut state, &scene, &both);
+    assert_eq!(state.open_event(), None);
+    let mut shown = view;
+    shown.notices = &both;
+    let lines = rows(&shown, &[], &catalog(Lang::En));
+    let line = lines
+        .iter()
+        .find(|r| r.report.as_ref().is_some_and(|o| o.event == EventId(3)))
+        .expect("ligne d'impact");
+    let text = line.text.replace(['\u{2068}', '\u{2069}'], "");
+    assert!(
+        text.starts_with("Projectile: ") && text.contains(", target: "),
+        "{text}"
+    );
+    ask(&mut state, &shown, 3);
     assert_eq!(state.open_event(), Some(EventId(3)));
 }
 
@@ -427,7 +452,7 @@ fn q4_without_a_watch_or_an_epoch_nothing_is_paused() {
 }
 
 #[test]
-fn the_frame_opens_the_impact_window_by_itself_and_the_banner_button_reopens_it() {
+fn the_frame_leaves_the_impact_window_closed_until_the_banner_button() {
     let scene = scene_with(vec![impact_envelope(3)], IMPACT_EPOCH + 1.0);
     let notices = vec![report_notice(
         3,
@@ -435,20 +460,14 @@ fn the_frame_opens_the_impact_window_by_itself_and_the_banner_button_reopens_it(
     )];
     let mut h = kit::harness(&scene, None, |view| view.notices = &notices);
     h.run();
-    assert!(
-        h.query_by_label("Impact report").is_some(),
-        "fenêtre ouverte seule"
-    );
+    // Demande de l'owner (2026-12-24) : un impact n'interrompt pas la simulation.
+    assert!(h.query_by_label("Notes").is_none(), "fenêtre ouverte seule");
+    h.get_by_label("View report").click();
+    h.run();
     assert!(h.query_by_label("Notes").is_some(), "mentions du rapport");
     h.get_by_label("Close").click();
     h.run();
     assert!(h.query_by_label("Notes").is_none(), "fenêtre fermée");
-    h.get_by_label("View report").click();
-    h.run();
-    assert!(
-        h.query_by_label("Notes").is_some(),
-        "rouverte par le bandeau"
-    );
 }
 
 #[test]
@@ -471,4 +490,18 @@ fn the_applied_banner_uses_the_journal_rank_not_the_raw_id() {
     assert_eq!(shown.len(), 1);
     assert!(shown[0].text.contains("Event 1 "), "{}", shown[0].text);
     assert!(!shown[0].text.contains("Event 0"), "{}", shown[0].text);
+}
+
+// Demande de l'owner (2026-12-24) : seule la démonstration (EF-30) ouvre le bilan, et elle le demande.
+#[test]
+fn the_demo_opens_the_impact_report_of_its_shot_and_no_older_one() {
+    let scene = scene_with(vec![impact_envelope(3)], IMPACT_EPOCH + 1.0);
+    let notices = [report_notice(3, report(events::REPORT_IMPACT, &[]))];
+    let mut state = ReportsState::default();
+    let view = update(&mut state, &scene, &notices);
+    let index = EventIndex::of(view.event_log);
+    state.open_impact_since(&view, &index, IMPACT_EPOCH + 0.5);
+    assert_eq!(state.open_event(), None, "impact antérieur au tir");
+    state.open_impact_since(&view, &index, IMPACT_EPOCH - 1_200.0);
+    assert_eq!(state.open_event(), Some(EventId(3)));
 }

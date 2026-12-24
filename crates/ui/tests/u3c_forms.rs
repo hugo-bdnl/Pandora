@@ -1032,7 +1032,8 @@ fn a_refused_form_stays_open_and_emits_nothing() {
 }
 
 #[test]
-fn q4_the_pause_at_impact_box_is_checked_by_default_and_recorded() {
+// Demande de l'owner (2026-12-24) : un impact n'interrompt plus la simulation, la case n'est plus cochée par défaut.
+fn q4_the_pause_at_impact_box_is_unchecked_by_default_and_recorded_when_checked() {
     let scene = scene();
     let c = catalog(Lang::En);
     let mut v = view(&scene, None, true);
@@ -1046,8 +1047,9 @@ fn q4_the_pause_at_impact_box_is_checked_by_default_and_recorded() {
         !state.pause_at_impact,
         "décochée hors tir visé (revue U3, M2)"
     );
-    state.set_trajectory(TrajectoryChoice::Aimed);
-    assert!(state.pause_at_impact, "cochée par défaut pour un tir visé");
+    state.trajectory = TrajectoryChoice::Aimed;
+    assert!(!state.pause_at_impact, "décochée aussi pour un tir visé");
+    state.pause_at_impact = true;
     form.submit(&v).expect("commandes");
     let watches = form.impact_watches();
     assert_eq!(watches.len(), 1);
@@ -1063,7 +1065,7 @@ fn q4_the_pause_at_impact_box_is_checked_by_default_and_recorded() {
         panic!("formulaire de création attendu");
     };
     assert_eq!(state.trajectory, TrajectoryChoice::Aimed);
-    state.pause_at_impact = false;
+    assert!(!state.pause_at_impact);
     form.submit(&v).expect("commandes");
     assert!(form.impact_watches().is_empty());
 }

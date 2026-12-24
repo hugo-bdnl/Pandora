@@ -204,7 +204,7 @@ impl Sim {
         next
     }
 
-    /// L'interface met le temps en pause à l'impact (Q4) et le rapport s'ouvre.
+    /// L'interface met le temps en pause à l'impact (Q4) et ouvre le rapport pour la démonstration.
     fn impact_pause(&mut self) {
         let Some(impact) = self.watch.as_ref().and_then(|w| w.impact_epoch_tdb_s) else {
             return;
@@ -357,6 +357,8 @@ fn e2_the_demo_shot_is_the_form_shot() {
         panic!("formulaire de tir");
     };
     state.impact_days = format!("{DEMO_IMPACT_DAYS}");
+    // La démonstration coche la case elle-même (demande de l'owner du 2026-12-24 : décochée d'office).
+    state.pause_at_impact = true;
     let by_button = form.submit(&view).expect("commandes du formulaire");
     assert_eq!(by_button, vec![command]);
     assert_eq!(form.impact_watches(), std::slice::from_ref(&watch));

@@ -166,6 +166,14 @@ fn a_mass_change_now_stays_allowed_while_time_runs() {
     assert!(form.submit(&running).is_ok());
 }
 
+/// Coche « Mettre en pause à l'impact », qui ne l'est plus d'office (demande de l'owner du 2026-12-24).
+fn check_pause(form: &mut FormState) {
+    match form.form_mut() {
+        Some(Form::Spawn(s)) => s.pause_at_impact = true,
+        _ => panic!("formulaire de création attendu"),
+    }
+}
+
 #[test]
 fn an_aimed_shot_now_is_refused_while_time_runs_and_accepted_while_paused() {
     let scene = scene();
@@ -173,6 +181,7 @@ fn an_aimed_shot_now_is_refused_while_time_runs_and_accepted_while_paused() {
     let running = view_of(&scene, None, false);
     let mut form = FormState::default();
     form.open(FormRequest::Aim(moon(&scene)), &running, &c);
+    check_pause(&mut form);
     let refusal = form.submit(&running).expect_err("tir refusé en marche");
     assert_eq!(refusal.reason, Reason::PauseForState);
     assert!(form.form().is_some());
@@ -295,6 +304,7 @@ fn a_shot_is_linked_by_its_impact_epoch_not_only_by_name_and_date() {
         Some(Form::Spawn(s)) => s.name.clone(),
         _ => panic!("formulaire de création attendu"),
     };
+    check_pause(&mut form);
     form.submit(&v).expect("commandes");
     let impact = form.impact_watches()[0]
         .impact_epoch_tdb_s

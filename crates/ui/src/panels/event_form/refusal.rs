@@ -83,6 +83,8 @@ pub enum Reason {
     PauseForState,
     /// Orbite sans centre choisi.
     NoCentre,
+    /// Le centre ou la référence désigné a quitté le monde pendant la saisie.
+    CentreGone,
     /// La réponse attendue apporte un avertissement jamais affiché : un nouvel appui est demandé.
     NewWarning,
     /// Le calcul du créateur ne répondra plus.
@@ -210,6 +212,7 @@ fn reason_text(reason: &Reason, catalog: &Catalog) -> String {
         Reason::StateNowOnly => catalog.tr(ui::FORM_STATE_NOW_ONLY, &[]),
         Reason::PauseForState => catalog.tr(ui::FORM_PAUSE_FOR_STATE, &[]),
         Reason::NoCentre => catalog.tr(pandora_i18n::keys::creator::NO_CENTRE, &[]),
+        Reason::CentreGone => catalog.tr(pandora_i18n::keys::creator::CENTRE_GONE, &[]),
         Reason::NewWarning => catalog.tr(pandora_i18n::keys::creator::NEW_WARNING, &[]),
         Reason::EvaluatorLost => catalog.tr(pandora_i18n::keys::creator::EVALUATOR_LOST, &[]),
         Reason::Creator(refusal) => refusal.message(catalog),

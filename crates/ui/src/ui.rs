@@ -13,7 +13,7 @@ use pandora_navigation::CameraModeRequest;
 
 use crate::command::{ScaleMode, UiCommand};
 use crate::creator::{Draft, HostFeed};
-use crate::demo::{DemoDirector, DemoInput};
+use crate::demo::{DemoDirector, DemoInput, FINAL_LEAD_S};
 use crate::event_index::EventIndex;
 use crate::events_view::{DateInput, EventLimits, EventStatusesView, SpawnPreset};
 use crate::panels::event_form::{self, FormState};
@@ -435,6 +435,12 @@ impl Ui {
             report_open: self.reports.open_event(),
         };
         let (next, commands, watch) = director.step(&input);
+        // EF-30 : la démonstration ouvre elle-même le bilan ; l'impact détecté précède au plus la date visée de
+        // l'avance d'approche.
+        if let Some(impact) = next.as_ref().and_then(DemoDirector::awaited_impact_tdb_s) {
+            self.reports
+                .open_impact_since(view, &self.events, impact - FINAL_LEAD_S);
+        }
         self.demo = next;
         // A-37 : le tir du directeur est surveillé comme celui du formulaire (pause à l'impact).
         if let Some(watch) = watch {

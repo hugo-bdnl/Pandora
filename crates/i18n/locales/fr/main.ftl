@@ -388,3 +388,4 @@ ui-row-speed-star = Vitesse par rapport à l'étoile
 ui-row-distance-star = Distance à l'étoile
 ui-report-parties = Projectile : { $projectile }, cible : { $target }
 ui-report-catalog-asteroid = Astéroïde du catalogue
+ui-notice-impact = { $parties }. { $text }

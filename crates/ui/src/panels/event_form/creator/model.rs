@@ -250,7 +250,7 @@ fn in_isolated_system(state: &CreatorState, view: &UiView<'_>) -> bool {
     }
     let region = match state.modify {
         Some(id) => view.objects.get(id).map_or(0, |o| o.region.0),
-        None => payload::region(state, view),
+        None => payload::region(state, view).unwrap_or(SOLAR_SYSTEM.0),
     };
     region != SOLAR_SYSTEM.0
 }
@@ -278,6 +278,11 @@ pub(super) fn displayed(state: &CreatorState) -> Option<&Assessed> {
     state.assessment.as_ref()?.result.as_ref().ok()
 }
 
+/// TX-13 : système créé, ou alourdi, au-delà du seuil.
+fn neglected(a: &Assessed) -> bool {
+    a.neglected_attraction || a.isolated.is_some_and(|i| i.neglected_above_threshold)
+}
+
 /// Avertissements que le formulaire affiche.
 pub(crate) fn alerts(state: &CreatorState) -> Vec<Alert> {
     let Some(a) = displayed(state) else {
@@ -303,11 +308,7 @@ pub(crate) fn alerts(state: &CreatorState) -> Vec<Alert> {
                 .then_some(Alert::Brightness),
         )
         .chain(extrapolated)
-        .chain(
-            a.isolated
-                .filter(|i| i.neglected_above_threshold)
-                .map(|_| Alert::Neglected),
-        )
+        .chain(neglected(a).then_some(Alert::Neglected))
         .collect()
 }
 
@@ -377,10 +378,7 @@ fn warnings(
     if assessed.warns_slowdown {
         out.push(texts::slowdown(assessed.years_per_s, catalog));
     }
-    if assessed
-        .isolated
-        .is_some_and(|i| i.neglected_above_threshold)
-    {
+    if neglected(assessed) {
         out.push(catalog.tr(tx::TX13_TOO_MASSIVE, &[]));
     }
     out.extend(assessed.intruded_systems.iter().map(|id| {

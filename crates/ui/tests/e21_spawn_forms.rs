@@ -211,7 +211,7 @@ fn distances_from_a_moon_or_planet_are_typed_in_km() {
     let view = paused(&scene);
     let c = catalog(Lang::En);
     let mut state = SpawnState::small(&view, None, SmallBody::Meteor).with_default_name(&c);
-    state.set_trajectory(TrajectoryChoice::Relative);
+    state.trajectory = TrajectoryChoice::Relative;
     state.position = ["1".to_owned(), "0".to_owned(), "0".to_owned()];
     state.reference = Some(scene.earth());
     state.sync_distance_unit(&view);

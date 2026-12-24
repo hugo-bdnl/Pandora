@@ -1305,3 +1305,39 @@ fn lot5b_the_preview_of_a_state_placement_is_drawn_where_the_body_is_posed() {
         assert!(gap < 1.0, "{name} : {gap} m");
     }
 }
+
+/// Les avertissements que le formulaire montre pour la saisie courante.
+fn shown_warnings(product: &mut Product<'_>) -> Vec<String> {
+    let scene = product.scene();
+    let view = scene.view(product.selected);
+    let catalog = Catalog::new(Lang::En).expect("catalogue");
+    creator_model::model(product.form(), &view, &catalog).warnings
+}
+
+#[test]
+fn lot5b_tx13_is_said_before_an_addition_or_a_change_crosses_the_threshold() {
+    let fx = Fixture::load();
+    let mut product = Product::paused(&fx, false);
+    let tx13 = Catalog::new(Lang::En)
+        .expect("catalogue")
+        .tr("ui-creator-tx13", &[]);
+    let (alpha, _, _) = create_system(&mut product, "Alpha");
+    product.selected = Some(alpha);
+
+    // Une planète ne porte pas le système au-delà de 12 M☉ ; une étoile de 20 M☉, si.
+    product.open(FormRequest::Create(CreatorKind::Planet));
+    product.settle();
+    assert!(!shown_warnings(&mut product).contains(&tx13));
+    product.open(FormRequest::Create(CreatorKind::Star));
+    product.form().mass = "20".to_owned();
+    product.form().orbit.semi_major = "100".to_owned();
+    product.settle();
+    assert!(shown_warnings(&mut product).contains(&tx13));
+
+    // La même limite franchie par une modification.
+    product.frame();
+    product.open(FormRequest::Modify(alpha));
+    product.form().mass = "20".to_owned();
+    product.settle();
+    assert!(shown_warnings(&mut product).contains(&tx13));
+}

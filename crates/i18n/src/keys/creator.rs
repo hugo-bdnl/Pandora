@@ -175,7 +175,13 @@ pub const RULE_DISTANCE: &str = "ui-creator-rule-distance";
 pub const RULE_SYSTEM_DISTANCE: &str = "ui-creator-rule-system-distance";
 pub const RULE_LATITUDE: &str = "ui-creator-rule-latitude";
 
+pub const CENTRE_GONE: &str = "ui-creator-centre-gone";
+/// Argument : `value`.
+pub const LONGITUDE_RETAINED: &str = "ui-creator-longitude-retained";
+
 pub const ALL: &[&str] = &[
+    CENTRE_GONE,
+    LONGITUDE_RETAINED,
     PLACEMENT_ISOLATED,
     DISTANCE_SUN,
     LONGITUDE,
