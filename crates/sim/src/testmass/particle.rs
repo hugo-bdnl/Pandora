@@ -31,6 +31,7 @@ use super::contact::{
     Candidate, ParticleContact, ParticleTidalEntry, TestMassProps, detect_in_substep,
     detect_tidal_entries, freeze, freeze_in_place, scan_encounters,
 };
+use super::pair_cap::PairCaps;
 use super::pb::{PbConfig, fill_node, fill_poles, force_with_members, weights};
 use super::ring::{PolynomialRing, eval_body_position_q, eval_body_q, eval_positions_q};
 use super::work_meter::WorkMeter;
@@ -221,6 +222,8 @@ impl ShardScratch {
 #[derive(Debug)]
 pub struct StepContext<'a> {
     pub ring: &'a PolynomialRing,
+    /// Plafonds locaux des paires du tronçon propagé (§ 6.4, étoile compagne) ; `None` : chemin d'avant, bit à bit.
+    pub pair_caps: Option<PairCaps>,
     pub gm_m3_per_s2: &'a [f64],
     pub radius_m: &'a [f64],
     pub primary: Option<usize>,
@@ -802,7 +805,10 @@ pub fn propagate_particle(
             return Ok(());
         }
         let dt_vis = p.dt_suggested_s.min(scan.limit_s).min(ctx.dt_max_s);
-        let level = choose_level(ctx.dt_max_s, dt_vis, ctx.level_max);
+        let mut level = choose_level(ctx.dt_max_s, dt_vis, ctx.level_max);
+        if let Some(caps) = &ctx.pair_caps {
+            level = caps.level(t, ctx.dt_max_s, level, ctx.level_max, dir);
+        }
         let dt_level = level_step_s(ctx.dt_max_s, level);
         let t_natural = step_end_rel_s(t, dt_level, dir);
         let t_fin = match dir {

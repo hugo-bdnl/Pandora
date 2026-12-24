@@ -14,6 +14,7 @@ pub mod blocks;
 pub mod contact;
 pub mod dt_max;
 pub mod encounter;
+mod pair_cap;
 pub mod particle;
 pub mod pb;
 pub mod propagator;
@@ -28,7 +29,10 @@ pub mod ring;
 pub mod work_meter;
 
 pub use contact::{ParticleContact, TestMassContact, TestMassProps};
-pub use dt_max::{is_test_mass_dt_max_s, test_mass_dt_max_s};
+pub use dt_max::{
+    COMPANION_COST_PERIHELION_M, COMPANION_MIN_GM_M3_PER_S2, is_test_mass_dt_max_s,
+    test_mass_dt_max_s,
+};
 pub use particle::{ParticleState, ShardStats};
 pub use pb::{MemberOrbit, PbConfig, PbSystem, quadrupole_acceleration_delta, quadrupole_moments};
 pub use propagator::{

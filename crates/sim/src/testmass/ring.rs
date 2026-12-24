@@ -30,6 +30,9 @@ pub struct RingEntry {
     pub poly: StepPolynomial,
     /// Par corps : `[q, Q, m]` (périhélie, aphélie osculateurs et marge, m), voir `encounter::body_shells`.
     pub shells: Vec<[f64; 3]>,
+    /// Plafond local des paires au début du pas, s (§ 6.4 d'evenements-corps-massifs.md, `pair_cap.rs`) ; infini sans
+    /// étoile compagne et hors de l'anneau global des masses-tests.
+    pub pair_cap_s: f64,
     /// Quotients des séries de la sortie dense (`b_k / (k + 2)`, `b_k / ((k + 2)(k + 3))`), calculés à la première
     /// lecture par [`eval_body_q`] ou [`eval_positions_q`] : les mêmes divisions qu'[`eval_body`], faites une fois par
     /// entrée au lieu d'une fois par évaluation (mêmes bits). Pur calcul de l'entrée, identique quel que soit le fil.
@@ -207,10 +210,24 @@ impl PolynomialRing {
     /// # Errors
     /// Nombre de corps différent, pas non fini ou non positif, trou ou recouvrement avec l'entrée précédente.
     pub fn push(&mut self, poly: &StepPolynomial, shells: Vec<[f64; 3]>) -> Result<(), SimError> {
+        self.push_capped(poly, shells, f64::INFINITY)
+    }
+
+    /// Comme [`Self::push`], avec le plafond local des paires du pas (s).
+    ///
+    /// # Errors
+    /// Celles de [`Self::push`].
+    pub(super) fn push_capped(
+        &mut self,
+        poly: &StepPolynomial,
+        shells: Vec<[f64; 3]>,
+        pair_cap_s: f64,
+    ) -> Result<(), SimError> {
         self.check_next(poly, shells.len())?;
         self.entries.push_back(Arc::new(RingEntry {
             poly: poly.clone(),
             shells,
+            pair_cap_s,
             quotients: OnceLock::new(),
         }));
         Ok(())

@@ -374,13 +374,16 @@ impl TestMassPropagator {
             return Ok(());
         }
         self.epoch += 1;
-        let ctx = make_context(
+        // Le tronçon du rattrapage va de l'instant de la masse-test à l'état commun (§ 6.4).
+        let pair_caps = self.pair_caps(t_rel_s, self.t_common_rel_s);
+        let mut ctx = make_context(
             &self.config,
             &self.ring,
             self.prs_factor,
             self.epoch,
             self.work.as_ref(),
         );
+        ctx.pair_caps = pair_caps;
         let mut stats = ShardStats::default();
         let mut sink = Vec::new();
         let records = self

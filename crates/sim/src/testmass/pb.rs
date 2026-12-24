@@ -839,6 +839,7 @@ mod tests {
         };
         let gm = [1.26e17];
         let ctx = StepContext {
+            pair_caps: None,
             ring: &ring,
             gm_m3_per_s2: &gm,
             radius_m: &[7.1e7],
@@ -927,6 +928,7 @@ mod tests {
         };
         let gm = [gm_b];
         let ctx = StepContext {
+            pair_caps: None,
             ring: &ring,
             gm_m3_per_s2: &gm,
             radius_m: &[7.1e7],
