@@ -1,10 +1,10 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-24 (lots 3 et 3b clos, lot 5a lancé)_
+_Mis à jour : 2026-12-24 (lot 5 clos, lot 6 en cours)_
 
 ## Phase
 
-**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : spec acceptée, phase **Développement**, lot 5 (`docs/00-cadrage/perimetre.md` § E2.1).
+**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : spec acceptée, phase **Recette**, lot 6 (`docs/00-cadrage/perimetre.md` § E2.1).
 Décisions : `docs/00-cadrage/decisions-owner.md` (D174 dernière).
 
 ## Cap
@@ -25,17 +25,15 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-**E2.1**, branche `feat/e2.1-0` (réunit tout), spec `docs/specs/005-e2.1-createur.md`. Faits, relus et essayés dans le produit : lots 0, 1, 2,
-3 (interface, D167), 3b (aide à la création, D169), 4 (surfaces, D166).
-Barrière complète et niveau lent sur `e3bee03` : 2995/2995 (un test rejoué dans le dossier principal, le second dossier a une jonction de
-données) et 49/49. Étoile à 2 au : 21 j/s mesurés pour 20 annoncés.
-**Lot 5** codé, relu, corrigé : 5a (monde), 5b (formulaire, fiche D170), impact sans interruption (D172). Niveau lent 49/49 sur `6b8358a`.
-**Lot 5c** : bouton « Rapports » (D174, CA-209), `ui-dev`. Barrière complète en cours sur l'ensemble hors 5c.
+**E2.1**, branche `feat/e2.1-0` (réunit tout), spec `docs/specs/005-e2.1-createur.md`. Lots 0 à 5 faits, relus et essayés dans le
+produit (D166 à D174). Barrière complète 3046/3046.
+**Lot 6 Recette** : rapport `005-e2.1-createur.validation.md`, outils `tools/e21f/`, protocole `measurements/e21-final/PROTOCOLE.md`
+(`qa-engineer`). Risques : fil de rendu (1,98 ms pour 2,0) et démarrage (4,97 s pour 5).
 
 ## Prochaines étapes
 
-1. 5c : relire, essai à l'écran, barrière ; clôture du lot 5.
-2. Lot 6 : recette, campagne de performance finale (autorisée, D171 ; PC inutilisé), captures et vidéo.
+1. Répétition de la campagne, puis commit gelé : niveau lent et campagne officielle (autorisée, D171).
+2. Couverture, captures et vidéo (CA-195, à valider par l'owner), rapport final.
 3. Feu vert owner, puis fusion dans `main` et poussée. E2.3 gagne l'impact vu de l'espace (D173, EF-61).
 
 ## En attente owner

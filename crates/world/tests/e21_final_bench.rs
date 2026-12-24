@@ -14,8 +14,6 @@
 //!     -E 'binary(e21_final_bench)'
 //! ```
 
-#![allow(clippy::disallowed_methods)] // chronométrage, hors chemin déterministe
-
 mod e21_common;
 mod p8b_common;
 
