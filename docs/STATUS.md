@@ -4,8 +4,8 @@ _Mis à jour : 2026-12-24 (E2.1 terminée, cadrage d'E2.2 en préparation)_
 
 ## Phase
 
-**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : recette close (D175), **pas encore fusionnée**. **E2.2 Astres vivants** : préparation du cadrage.
-Décisions : `docs/00-cadrage/decisions-owner.md` (D175 dernière).
+**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : close, fusionnée dans `main` et poussée (D175, D176). **E2.2 Astres vivants** : préparation du cadrage.
+Décisions : `docs/00-cadrage/decisions-owner.md` (D176 dernière).
 
 ## Cap
 
@@ -25,19 +25,21 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-**E2.1**, branche `feat/e2.1-0` : terminée, 44 CA sur 44 (`docs/specs/005-e2.1-createur.validation.md`, CA-195 sans vidéo, D175).
+**E2.1** : terminée, 44 CA sur 44 (`docs/specs/005-e2.1-createur.validation.md`, CA-195 sans vidéo, D175).
 Campagne `measurements/e21-final/official/LECTURE.md`. Version jouable `D:\Projects\Pandora-jeu\Pandora-0.2.0\pandora.exe` (hors dépôt).
-**E2.2**, branche `docs/e2.2-cadrage`, partie de `feat/e2.1-0` : `docs/00-cadrage/preparation-e2.2.md` (`product-owner`) et
-`docs/physics/options-e2.2.md` (`astrophysicist`). Rien n'y est décidé : options et recommandations pour l'entretien.
+**E2.2**, branche `docs/e2.2-cadrage` : `docs/00-cadrage/preparation-e2.2.md` (fait) et
+`docs/physics/options-e2.2.md` (`astrophysicist`, en cours,
+élargi aux dates lointaines et au chaos, D176). Rien n'y est décidé : options et recommandations pour l'entretien.
 
 ## Prochaines étapes
 
-1. Relire et réunir les deux préparations, puis questions à l'owner (4 au plus par envoi).
-2. Au feu vert : fusion d'E2.1 dans `main` et poussée. Ensuite spec et modèle physique d'E2.2.
+1. Discussion avec l'owner sur les longues durées et le chaos (D176).
+2. Relire et réunir les deux préparations, puis questions à l'owner (4 au plus par envoi).
+3. Spec et modèle physique d'E2.2.
 
 ## En attente owner
 
-Accord pour fusionner et pousser E2.1. Entretien de cadrage d'E2.2. Owner absent jusqu'au 2026-12-28 environ.
+Discussion sur les longues durées, puis entretien de cadrage d'E2.2. Owner absent jusqu'au 2026-12-28 environ.
 
 ## Suivis
 

@@ -1,18 +1,18 @@
 {
   "maj": "2026-12-24",
   "ici": ["E2", "E2.2"],
-  "maintenant": "E2.1 est terminée et attend ton accord pour la fusion. On prépare le cadrage d'E2.2 : faire vieillir les étoiles.",
+  "maintenant": "E2.1 est terminée et en ligne. On prépare le cadrage d'E2.2 : faire vieillir les étoiles et simuler des durées bien plus longues.",
   "prochain": [
-    "Fusion d'E2.1 après ton accord",
+    "Discussion avec toi : longues durées, sauts dans le temps et chaos",
     "Entretien de cadrage d'E2.2 avec toi"
   ],
-  "attente": ["Accord pour fusionner E2.1 et l'envoyer sur GitHub"],
+  "attente": ["Comment simuler des durées bien plus longues"],
   "journal": [
+    { "date": "2026-12-24", "texte": "E2.1 Créateur est fusionnée dans main et envoyée sur GitHub" },
     { "date": "2026-12-24", "texte": "Captures validées : la recette d'E2.1 est close, sans vidéo" },
     { "date": "2026-12-24", "texte": "Campagne de performance officielle réussie : tous les objectifs sont tenus" },
     { "date": "2026-12-24", "texte": "Bouton Rapports, impacts sans interruption : tous les tests passent, le lot 5 est clos" },
-    { "date": "2026-12-24", "texte": "Premier système créé loin du Soleil, avec sa planète, dans le vrai programme" },
-    { "date": "2026-12-24", "texte": "Interface de création terminée : tous les tests passent sur l'ensemble réuni" }
+    { "date": "2026-12-24", "texte": "Premier système créé loin du Soleil, avec sa planète, dans le vrai programme" }
     ],
   "etapes": [
     {

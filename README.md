@@ -32,7 +32,7 @@ Principles (from [the vision](docs/00-cadrage/vision.md)):
 
 ## Current status
 
-Phase: **E1 closed** (E1.1 and E1.2); next is E2.1, not started. Live status: [docs/STATUS.md](docs/STATUS.md).
+Phase: **E1 and E2.1 closed**; next is E2.2 (living stars), being scoped. Live status: [docs/STATUS.md](docs/STATUS.md).
 
 Working today (E1.1, see the [validation report](docs/specs/003-e1.1-systeme-solaire-natif.validation.md)):
 
@@ -54,10 +54,16 @@ Added by E1.2 (see the [validation report](docs/specs/004-e1.2-lunes-ombres-ecli
 - E1.2 acceptance: 70 criteria, 64 PASS, 3 recorded, 3 accepted deviations; full test gate 2719/2719.
 - [Acceptance video](https://github.com/hugo-bdnl/Pandora/releases/tag/e1.2-video-0.1.1).
 
+Added by E2.1 (see the [validation report](docs/specs/005-e2.1-createur.validation.md)):
+
+- Create stars and planets from a form with presets, a size comparison and a 3D orbit preview, near the Sun or in an
+  isolated system; several stars light the scene, and created planets get a generated surface.
+- E2.1 acceptance: 44 criteria PASS, 1 of them without its planned video (owner decision); full test gate 3051/3051.
+
 ### Roadmap
 
 One deliverable at a time, in strict order; each ends on a measured milestone
-([details](docs/00-cadrage/perimetre.md#feuille-de-route)). Only E1 exists.
+([details](docs/00-cadrage/perimetre.md#feuille-de-route)). E1 and E2.1 exist.
 
 | Stage | Goal |
 |---|---|
