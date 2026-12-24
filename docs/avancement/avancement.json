@@ -6,13 +6,13 @@
     "Discussion avec toi : longues durées, sauts dans le temps et chaos",
     "Entretien de cadrage d'E2.2 avec toi"
   ],
-  "attente": ["Comment simuler des durées bien plus longues"],
+  "attente": ["Jusqu'où aller dans le temps : siècles, millions ou milliards d'années", "Comment montrer le futur lointain : un seul futur possible, ou plusieurs"],
   "journal": [
+    { "date": "2026-12-24", "texte": "Étude physique d'E2.2 terminée : étoiles qui vieillissent, longues durées et chaos" },
     { "date": "2026-12-24", "texte": "E2.1 Créateur est fusionnée dans main et envoyée sur GitHub" },
     { "date": "2026-12-24", "texte": "Captures validées : la recette d'E2.1 est close, sans vidéo" },
     { "date": "2026-12-24", "texte": "Campagne de performance officielle réussie : tous les objectifs sont tenus" },
-    { "date": "2026-12-24", "texte": "Bouton Rapports, impacts sans interruption : tous les tests passent, le lot 5 est clos" },
-    { "date": "2026-12-24", "texte": "Premier système créé loin du Soleil, avec sa planète, dans le vrai programme" }
+    { "date": "2026-12-24", "texte": "Bouton Rapports, impacts sans interruption : tous les tests passent, le lot 5 est clos" }
     ],
   "etapes": [
     {
