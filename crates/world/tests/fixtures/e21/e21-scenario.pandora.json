@@ -1,0 +1,391 @@
+{
+  "format": "pandora-scenario",
+  "version": 2,
+  "app_version": "0.0.0-test",
+  "build_id": "test-build",
+  "t0_tdb_s": 820497600.0,
+  "present_tdb_s": 823089600.0,
+  "data_digests": [
+    {
+      "path": "data/sources.json",
+      "sha256": "83c67c30ec25503711dcad0633fc30508b1fe01f825225c3f0e2475de0bb00fd"
+    },
+    {
+      "path": "data/bodies/bodies.json",
+      "sha256": "f60152da9034fdd5b2b1e4c0f50702d93a09ede7dac33b6e4e56536252539285"
+    },
+    {
+      "path": "data/bodies/subsystems.json",
+      "sha256": "48deb345bfd5ac9580fdafed7d68e4bf99085581d9a922777829be449989495f"
+    },
+    {
+      "path": "data/ephemeris-subsystems/2026.json",
+      "sha256": "0852075de4be3f7ba3b03d9a2e618afa01fc1d404d12812d7cfd06395dc3d2b8"
+    },
+    {
+      "path": "data/ephemeris/2026.json",
+      "sha256": "388adf3be54a6999206e0c618598ae1b55291183056947bb0a16bc45b549e554"
+    },
+    {
+      "path": "data/testmasses/index.json",
+      "sha256": "320e354154e5473b60aabde5a535339cb19aa1850c047bed677e4d0e36c76901"
+    },
+    {
+      "path": "data/testmasses/2026.bin",
+      "sha256": "dd3989c114dcc5d8d971f3a0cbfbbc43e2dd44c3e23583ae4fc17f2bc7180291"
+    },
+    {
+      "path": "data/ephemeris-subsystems/2025.json",
+      "sha256": "eba55117cda4d3d7350ccac74dd1cd15b354746579410d65db5c1b426921ccd7"
+    },
+    {
+      "path": "data/ephemeris/2025.json",
+      "sha256": "d6d1048731d138db1f118dc935ec541fb6a2df6731a8f9b242b0481bd290fecb"
+    }
+  ],
+  "test_mass_set": "sample",
+  "universe_seed": 0,
+  "generators": [],
+  "settings": {
+    "solar_1pn": true,
+    "warp_s_per_s": 86400.0,
+    "paused": false
+  },
+  "regions": [
+    {
+      "id": 0,
+      "name": "solar-system",
+      "origin": {
+        "cell": [
+          12693044,
+          202700721,
+          112615089
+        ],
+        "offset_m": [
+          530127609856.0,
+          301921173504.0,
+          181470887936.0
+        ]
+      },
+      "fidelity": "NBody",
+      "primary": 0
+    }
+  ],
+  "events": [
+    {
+      "id": 0,
+      "seq": 0,
+      "epoch_tdb_s": 820584000.0,
+      "kind": "create-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "body": "star",
+        "effective_temperature_k": 4200.0,
+        "mass_solar": 0.5,
+        "name": "Alpha",
+        "object": 4294967296,
+        "radius_m": 400000000.0,
+        "region": 0,
+        "rotation_period_s": 2000000.0,
+        "trajectory": {
+          "center": {
+            "body": 0
+          },
+          "elements": {
+            "arg_periapsis_rad": 0.0,
+            "ascending_node_rad": 0.0,
+            "eccentricity": 0.1,
+            "inclination_rad": 0.17453292519943295,
+            "mean_anomaly_rad": 0.5235987755982988,
+            "semi_major_axis_m": 44879361210000.0
+          },
+          "frame": "orbital",
+          "plane": "ecliptic_j2000"
+        }
+      }
+    },
+    {
+      "id": 1,
+      "seq": 1,
+      "epoch_tdb_s": 820584000.0,
+      "kind": "create-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "body": "planet",
+        "bond_albedo": 0.11,
+        "gas_fraction": 0.0,
+        "ice_fraction": 0.2,
+        "mass_kg": 1.19444e+25,
+        "name": "Beta",
+        "object": 4294967297,
+        "obliquity_rad": 0.4,
+        "radius_m": 9000000.0,
+        "region": 0,
+        "rotation_period_s": 90000.0,
+        "surface_seed": 424242,
+        "trajectory": {
+          "center": {
+            "body": 4294967296
+          },
+          "elements": {
+            "arg_periapsis_rad": 0.0,
+            "ascending_node_rad": 0.0,
+            "eccentricity": 0.1,
+            "inclination_rad": 0.03490658503988659,
+            "mean_anomaly_rad": 0.0,
+            "semi_major_axis_m": 149597870700.0
+          },
+          "frame": "orbital",
+          "plane": "ecliptic_j2000"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "seq": 2,
+      "epoch_tdb_s": 820584000.0,
+      "kind": "create-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "body": "planet",
+        "gas_fraction": 0.0,
+        "ice_fraction": 0.0,
+        "mass_kg": 5.9722e+24,
+        "name": "Gamma",
+        "object": 4294967298,
+        "region": 0,
+        "trajectory": {
+          "center": {
+            "body": 0
+          },
+          "elements": {
+            "arg_periapsis_rad": 0.0,
+            "ascending_node_rad": 0.0,
+            "eccentricity": 0.05,
+            "inclination_rad": 0.05235987755982989,
+            "mean_anomaly_rad": 1.5707963267948966,
+            "semi_major_axis_m": 6731904181500.0
+          },
+          "frame": "orbital",
+          "plane": "ecliptic_j2000"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "seq": 3,
+      "epoch_tdb_s": 820670400.0,
+      "kind": "modify-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "object": 6,
+        "properties": [
+          {
+            "key": "gm",
+            "unit": "M3PerS2",
+            "value_si": 1.3935518530749405e+17
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "seq": 4,
+      "epoch_tdb_s": 820756800.0,
+      "kind": "remove-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "object": 15
+      }
+    },
+    {
+      "id": 5,
+      "seq": 5,
+      "epoch_tdb_s": 820843200.0,
+      "kind": "remove-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "object": 15
+      }
+    },
+    {
+      "id": 6,
+      "seq": 6,
+      "epoch_tdb_s": 820929600.0,
+      "kind": "spawn-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "kind": "asteroid",
+        "mass_kg": 2e+16,
+        "name": "Astéroïde",
+        "object": 4294967299,
+        "radius_m": 10000.0,
+        "region": 0,
+        "trajectory": {
+          "frame": "relative",
+          "reference": 3,
+          "state": {
+            "position_m": [
+              44879361210.0,
+              0.0,
+              0.0
+            ],
+            "velocity_m_per_s": [
+              0.0,
+              500.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 7,
+      "seq": 7,
+      "epoch_tdb_s": 821016000.0,
+      "kind": "spawn-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "kind": "meteor",
+        "mass_kg": 10000000.0,
+        "name": "Caillou",
+        "object": 4294967300,
+        "radius_m": 10.0,
+        "region": 0,
+        "trajectory": {
+          "frame": "relative",
+          "reference": 3,
+          "state": {
+            "position_m": [
+              1000000000.0,
+              0.0,
+              0.0
+            ],
+            "velocity_m_per_s": [
+              0.0,
+              800.0,
+              100.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 8,
+      "seq": 8,
+      "epoch_tdb_s": 821361600.0,
+      "kind": "spawn-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "kind": "meteor",
+        "mass_kg": 12566370.614359172,
+        "name": "Tir",
+        "object": 4294967301,
+        "radius_m": 10.0,
+        "region": 0,
+        "trajectory": {
+          "arrival_direction": [
+            0.3,
+            -0.5,
+            0.8
+          ],
+          "azimuth_rad": 1.0,
+          "frame": "aimed",
+          "impact_epoch_tdb_s": 822225600.0,
+          "impact_parameter": 0.7071,
+          "impact_speed_m_per_s": 20000.0,
+          "target": 4
+        }
+      }
+    },
+    {
+      "id": 9,
+      "seq": 9,
+      "epoch_tdb_s": 821880000.0,
+      "kind": "modify-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "object": 4294967297,
+        "properties": [
+          {
+            "key": "mass",
+            "unit": "Kg",
+            "value_si": 1.7916600000000002e+25
+          }
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "seq": 10,
+      "epoch_tdb_s": 823953600.0,
+      "kind": "create-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "body": "planet",
+        "gas_fraction": 0.0,
+        "ice_fraction": 0.5,
+        "mass_kg": 5.9722e+24,
+        "name": "Plus tard",
+        "object": 4294967302,
+        "region": 0,
+        "trajectory": {
+          "center": {
+            "body": 0
+          },
+          "elements": {
+            "arg_periapsis_rad": 0.0,
+            "ascending_node_rad": 0.0,
+            "eccentricity": 0.0,
+            "inclination_rad": 0.0,
+            "mean_anomaly_rad": 0.0,
+            "semi_major_axis_m": 8975872242000.0
+          },
+          "frame": "orbital",
+          "plane": "ecliptic_j2000"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "seq": 11,
+      "epoch_tdb_s": 824385600.0,
+      "kind": "modify-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "object": 4294967296,
+        "properties": [
+          {
+            "key": "gm",
+            "unit": "M3PerS2",
+            "value_si": 7.9627464e+19
+          }
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "seq": 12,
+      "epoch_tdb_s": 824817600.0,
+      "kind": "remove-body",
+      "schema_version": 1,
+      "origin": "User",
+      "payload": {
+        "object": 4294967297
+      }
+    }
+  ],
+  "view": null
+}
