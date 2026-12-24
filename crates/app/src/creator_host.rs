@@ -2,8 +2,8 @@
 //! 0,15 ms et un monde porte 10⁴ objets), à la saisie et non à chaque image.
 
 use std::collections::BTreeSet;
-use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
+use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
 use pandora_events::{EventLog, Registries};
@@ -36,12 +36,23 @@ struct Done {
 }
 
 /// Ce qui déclenche une évaluation immédiate, et ce qui n'en déclenche qu'une par période.
-#[derive(Clone, Copy, PartialEq, Default)]
+#[derive(Clone, Default)]
 struct Sent {
     revision: Option<u64>,
     selected: Option<ObjectId>,
-    view: usize,
+    /// Référence faible : la vue n'est pas gardée en vie, mais son adresse ne peut pas resservir pour une autre (sinon,
+    /// en pause, un monde changé passerait pour le même).
+    view: Weak<PublishView>,
     t_bits: u64,
+}
+
+impl Sent {
+    fn same(&self, other: &Self) -> bool {
+        self.revision == other.revision
+            && self.selected == other.selected
+            && self.view.ptr_eq(&other.view)
+            && self.t_bits == other.t_bits
+    }
 }
 
 fn run(registries: Arc<Registries>, jobs: Receiver<Job>, done: Sender<Done>) {
@@ -219,11 +230,11 @@ impl CreatorHost {
         let next = Sent {
             revision: draft.map(|d| d.revision),
             selected,
-            view: Arc::as_ptr(view) as usize,
+            view: Arc::downgrade(view),
             t_bits: input.t_tdb_s.to_bits(),
         };
         let asked = next.revision != self.sent.revision || next.selected != self.sent.selected;
-        let moved = next != self.sent && self.sent_at.is_none_or(|at| at.elapsed() >= REFRESH);
+        let moved = !next.same(&self.sent) && self.sent_at.is_none_or(|at| at.elapsed() >= REFRESH);
         if !(asked || moved) {
             return;
         }

@@ -89,8 +89,8 @@ pub struct SpawnState {
     pub azimuth_deg: String,
     /// Les distances saisies sont en km (autour d'un corps qui n'est pas une étoile).
     pub(super) in_km: bool,
-    /// Q4 : mettre en pause quand la date affichée atteint l'impact ; cochée par défaut pour un tir visé seulement, et
-    /// proposée seulement pour lui (revue U3, M2).
+    /// Q4 : mettre en pause quand la date affichée atteint l'impact ; décochée par défaut (D172), et proposée seulement
+    /// pour un tir visé (revue U3, M2).
     pub pause_at_impact: bool,
     pub when: WhenState,
 }

@@ -122,7 +122,7 @@ struct IndexKey {
     /// Condensé des `(id, seq)` de tout le journal (un rejeu remplace des événements du milieu).
     digest: u64,
     lang: Lang,
-    objects: usize,
+    objects: crate::names::KeptTable,
 }
 
 /// Index des lignes, reconstruit seulement quand `IndexKey` change (règle du cache de recherche d'U2).
@@ -140,7 +140,7 @@ impl JournalIndex {
             len: view.event_log.len(),
             digest: crate::event_index::log_digest(view.event_log),
             lang: catalog.lang(),
-            objects: view.objects.table_id(),
+            objects: crate::names::KeptTable::of(view.objects),
         };
         if self.key.as_ref() == Some(&key) {
             return self;

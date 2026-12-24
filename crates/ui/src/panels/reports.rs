@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use crate::event_index::{EventIndex, KIND_IMPACT, KIND_TIDAL_WARNING, tidal_pair};
 use crate::format::MISSING;
-use crate::names::{party_name, shown_name};
+use crate::names::{KeptTable, party_name, shown_name};
 use crate::panels::event_form::kinds;
 use crate::panels::events::journal::utc_text;
 use crate::panels::events::{self, BOTTOM_RESERVE, MARGIN, PANEL_WIDTH, TOP_OFFSET};
@@ -101,7 +101,7 @@ pub struct ReportsPanelState {
     types: BTreeMap<String, f64>,
     /// Astres nommés des lignes déjà montrées.
     bodies: BTreeMap<EventId, String>,
-    names_of: Option<(Lang, usize)>,
+    names_of: Option<(Lang, KeptTable)>,
     builds: u32,
 }
 
@@ -235,7 +235,7 @@ impl ReportsPanelState {
         held: &ReportsState,
         catalog: &Catalog,
     ) -> ReportEntry {
-        let names_of = Some((catalog.lang(), view.objects.table_id()));
+        let names_of = Some((catalog.lang(), KeptTable::of(view.objects)));
         if self.names_of != names_of {
             self.bodies.clear();
             self.names_of = names_of;

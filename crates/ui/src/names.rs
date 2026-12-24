@@ -18,6 +18,23 @@ use crate::format::translate_if_known;
 /// ou retirée n'est plus dans la table d'objets du monde ; cette table permet de la reconnaître et de la nommer encore.
 pub type MoonNames = BTreeMap<ObjectId, String>;
 
+/// Table d'objets lue par un cache. Elle est GARDÉE : son adresse, qui l'identifie, ne peut pas resservir pour une
+/// autre table tant que le cache la compare (sinon un changement passerait inaperçu).
+#[derive(Debug, Clone)]
+pub(crate) struct KeptTable(ObjectStore);
+
+impl KeptTable {
+    pub(crate) fn of(objects: &ObjectStore) -> Self {
+        Self(objects.clone())
+    }
+}
+
+impl PartialEq for KeptTable {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.table_id() == other.0.table_id()
+    }
+}
+
 /// Noms (anglais) de tous les corps des données : un corps absorbé n'est plus dans la table d'objets, son rapport le nomme.
 pub type BodyNames = BTreeMap<ObjectId, String>;
 
@@ -134,4 +151,21 @@ pub fn search_entries(
             names: names_of(o, catalog),
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_kept_table_never_equals_a_later_one() {
+        // Sans la table gardée, l'allocateur rend souvent la même adresse à la table suivante.
+        for _ in 0..200 {
+            let first = ObjectStore::empty();
+            let kept = KeptTable::of(&first);
+            assert_eq!(kept, KeptTable::of(&first.clone()));
+            drop(first);
+            assert_ne!(kept, KeptTable::of(&ObjectStore::empty()));
+        }
+    }
 }
