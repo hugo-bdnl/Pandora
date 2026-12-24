@@ -181,6 +181,8 @@ Journal des décisions prises par l'owner (Hugo). Ces décisions sont fermées :
 | D182 | 2026-12-24 | Aspect des planètes quand leur étoile change | **Seules les planètes créées sont redessinées** ; les planètes réelles gardent leur image, avec « aspect actuel, non recalculé », jusqu'à l'étape 4 | Option recommandée retenue |
 | D183 | 2026-12-24 | Lunes et astéroïdes pendant une avance de plus de 100 ans (ADR-0033) | **Simplifiés, avec une case** : lunes des autres planètes gardées en orbite, astéroïdes non suivis, l'écran le dit ; une case suit aussi les lunes, attente annoncée. Planètes, Lune et astres créés toujours calculés | Option recommandée retenue |
 | D184 | 2026-12-24 | Retour avant une avance de plus de 100 ans ou un bond (ADR-0033) | **L'avance ou le bond s'efface** ; le refaire donne le même résultat. Les autres événements restent programmés : exception à D53, limitée à ces deux cas | Option recommandée retenue |
+| D185 | 2026-12-24 | Spec 006 d'E2.2a | **Acceptée**, code lancé : 45 critères (CA-211 à CA-255), lots A0 à A6, niveau de contrôle d'E2.1, sans vidéo | « Oui, lance le code » |
+| D186 | 2026-12-24 | Aspect d'un amas de débris avant E2.3 (QO-1) | **Corps gris et mat**, sans carte ni atmosphère, nommé « Amas de débris » | Option recommandée retenue ; l'animation reste en E2.3 |
 
 ## Décisions antérieures (reprises de `docs/STATUS.md`)
 

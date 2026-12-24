@@ -1,11 +1,11 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-24 (E2.1 terminée, cadrage d'E2.2 en préparation)_
+_Mis à jour : 2026-12-24 (E2.1 close, E2.2a lancée)_
 
 ## Phase
 
-**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : close, fusionnée dans `main` et poussée (D175, D176). **E2.2 Astres vivants** : préparation du cadrage.
-Décisions : `docs/00-cadrage/decisions-owner.md` (D184 dernière).
+**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : close, fusionnée dans `main` et poussée (D175, D176). **E2.2a** (événements, visiteurs, avance longue) : spec 006 acceptée, développement.
+Décisions : `docs/00-cadrage/decisions-owner.md` (D186 dernière).
 
 ## Cap
 
@@ -27,22 +27,18 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 **E2.1** : terminée, 44 CA sur 44 (`docs/specs/005-e2.1-createur.validation.md`, CA-195 sans vidéo, D175).
 Campagne `measurements/e21-final/official/LECTURE.md`. Version jouable `D:\Projects\Pandora-jeu\Pandora-0.2.0\pandora.exe` (hors dépôt).
-**E2.2**, branche `docs/e2.2-cadrage` : `docs/00-cadrage/preparation-e2.2.md` (fait) et
-`docs/physics/options-e2.2.md` (fait, § 7 : dates lointaines et chaos, D176). Rien n'y est décidé. En cas d'écart entre les deux,
-le § 7.7 de l'étude physique l'emporte (Q6, Q7, m6, m13, b6, b13).
+**E2.2a**, branche `feat/e2.2a` : spec `docs/specs/006-e2.2a-evenements-avance.md` (45 CA), physique `evenements-astres.md`, ADR-0033 (amendé),
+mesures `measurements/e22-entree/LECTURE.md`. En cours : **A0** fichiers d'E2.1 figés (`qa-engineer`) ; points PO-1, 3, 6 et 8 (`astrophysicist`).
 
 ## Prochaines étapes
 
-1. Tranché : siècles à 10 000 ans, puis bonds de milliards d'années (D178) ; un futur par graine, éventail ensuite (D177).
-   Toute la partie vieillit (D179) ; deux livrables E2.2a puis E2.2b (D180) ; curseur d'âge (D181) ; planètes créées redessinées (D182).
-2. Périmètre, exigences et risques écrits (`perimetre.md` § E2.2a et § E2.2b). Moteur mesuré jusqu'à 10 000 ans
-   (`measurements/e22-entree/LECTURE.md`). Modèle physique d'E2.2a écrit
-   (`docs/physics/evenements-astres.md`, `TOL-89` à `TOL-98`) ; ADR-0033 (temps au-delà de 2076) accepté (D183, D184).
-3. Spec 006 d'E2.2a (`docs/specs/006-e2.2a-evenements-avance.md`, 45 CA) proposée ; après accord, lots A0 puis A1.1.
+1. A0, puis A1.1 (axe de la Terre d'abord, puis bornes de dates), A1.2 à A1.6 : avance longue.
+2. A2 rapport, A3 rupture, A4 supernova, A5 visiteurs, A6 recette.
+3. E2.2b (vie des étoiles, bonds) : modèle physique et spec après E2.2a. Décisions D177 à D182.
 
 ## En attente owner
 
-Valider la spec 006 ; aspect d'un amas de débris avant E2.3 (QO-1). Owner absent jusqu'au 2026-12-28 environ.
+Rien. Fusion et poussée d'E2.2a : à sa clôture. Owner absent jusqu'au 2026-12-28 environ, répond par messages.
 
 ## Suivis
 
