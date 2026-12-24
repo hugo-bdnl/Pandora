@@ -3,12 +3,12 @@
   "ici": ["E2", "E2.2"],
   "maintenant": "E2.1 est terminée et en ligne. On prépare le cadrage d'E2.2 : faire vieillir les étoiles et simuler des durées bien plus longues.",
   "prochain": [
-    "Discussion avec toi : longues durées, sauts dans le temps et chaos",
+    "Suite des questions de cadrage d'E2.2",
     "Entretien de cadrage d'E2.2 avec toi"
   ],
-  "attente": ["Jusqu'où aller dans le temps : siècles, millions ou milliards d'années"],
+  "attente": ["Suite des questions de cadrage d'E2.2"],
   "journal": [
-    { "date": "2026-12-24", "texte": "Étude physique d'E2.2 terminée. Choisi : un futur possible d'abord, les probabilités ensuite" },
+    { "date": "2026-12-24", "texte": "Étude physique d'E2.2 terminée. Choisi : avancer jusqu'à 10 000 ans, ou bondir de milliards d'années vers un futur possible" },
     { "date": "2026-12-24", "texte": "E2.1 Créateur est fusionnée dans main et envoyée sur GitHub" },
     { "date": "2026-12-24", "texte": "Captures validées : la recette d'E2.1 est close, sans vidéo" },
     { "date": "2026-12-24", "texte": "Campagne de performance officielle réussie : tous les objectifs sont tenus" },
