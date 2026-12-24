@@ -1,5 +1,6 @@
-//! Formulaire « Créer un corps » (plan U3 § 2.4, EF-21 à EF-23) : quatre types avec préréglage, nom, masse, rayon et
-//! trajectoire libre, relative ou visée. `object` est omis de la charge utile : le monde l'attribue.
+//! Formulaires de `spawn-body` (plan U3 § 2.4, EF-21 à EF-23), préréglage, nom, masse, rayon : « Créer un astéroïde »
+//! et « Créer un météore » (type fixé, trajectoire libre, relative ou visée) ; tir visé depuis la fiche d'un corps (les
+//! quatre types, visée seulement : une planète ou une étoile se crée par le créateur). `object` est omis de la charge utile : le monde l'attribue.
 
 use pandora_i18n::keys::ui;
 use pandora_i18n::{Arg, Catalog};
@@ -7,7 +8,8 @@ use pandora_model::{ObjectId, RegionId};
 use serde_json::{Value, json};
 
 use crate::events_view::SpawnKindView;
-use crate::format::plain_number;
+use crate::format::{MISSING, plain_number};
+use crate::names::display_name;
 use crate::ui::UiView;
 
 use super::input;
@@ -44,6 +46,13 @@ pub enum TrajectoryChoice {
     Aimed,
 }
 
+/// Entrée du menu « Créer » qui passe par `spawn-body`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SmallBody {
+    Asteroid,
+    Meteor,
+}
+
 /// Classe du corps créé (EF-21).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BodyClass {
@@ -54,6 +63,8 @@ pub enum BodyClass {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpawnState {
     pub kind: SpawnKindView,
+    /// Tir visé ouvert depuis la fiche d'un corps : le type se choisit, la trajectoire est la visée.
+    pub launch: bool,
     pub name: String,
     pub mass: String,
     pub radius: String,
@@ -118,6 +129,7 @@ impl SpawnState {
             .or_else(|| view.regions.first().map(|r| r.id));
         let mut state = Self {
             kind: SpawnKindView::Meteor,
+            launch: false,
             name: String::new(),
             mass: String::new(),
             radius: String::new(),
@@ -139,6 +151,19 @@ impl SpawnState {
         state
     }
 
+    /// Formulaire « Créer un astéroïde » ou « Créer un météore » : préréglage de ce type, trajectoire libre.
+    pub fn small(view: &UiView<'_>, selected: Option<ObjectId>, body: SmallBody) -> Self {
+        let mut state = Self {
+            kind: match body {
+                SmallBody::Asteroid => SpawnKindView::Asteroid,
+                SmallBody::Meteor => SpawnKindView::Meteor,
+            },
+            ..Self::new(view, selected)
+        };
+        state.apply_preset(view);
+        state
+    }
+
     /// Change de trajectoire : la case « Mettre en pause à l'impact » est cochée pour un tir visé, décochée sinon.
     pub fn set_trajectory(&mut self, trajectory: TrajectoryChoice) {
         self.trajectory = trajectory;
@@ -148,6 +173,7 @@ impl SpawnState {
     /// Formulaire de tir visé sur `target`.
     pub fn aimed_at(view: &UiView<'_>, target: ObjectId) -> Self {
         Self {
+            launch: true,
             trajectory: TrajectoryChoice::Aimed,
             target: Some(target),
             pause_at_impact: true,
@@ -280,6 +306,53 @@ fn check_name(name: &str, max: usize) -> Result<String, FormRefusal> {
     Ok(trimmed.to_owned())
 }
 
+/// Titre : le type créé, ou le corps visé par un tir.
+pub fn title(state: &SpawnState, view: &UiView<'_>, catalog: &Catalog) -> String {
+    if state.launch {
+        let target = state
+            .target
+            .and_then(|id| view.objects.get(id))
+            .map_or_else(|| MISSING.to_owned(), |o| display_name(o, catalog));
+        return catalog.tr(ui::FORM_TITLE_LAUNCH, &[("name", Arg::Str(&target))]);
+    }
+    let key = match state.kind {
+        SpawnKindView::Asteroid => ui::FORM_TITLE_SPAWN_ASTEROID,
+        // `launch` seul permet de choisir une planète ou une étoile.
+        _ => ui::FORM_TITLE_SPAWN_METEOR,
+    };
+    catalog.tr(key, &[])
+}
+
+/// Bouton de validation : « Lancer » pour un tir depuis la fiche d'un corps, « Créer » sinon.
+pub(crate) fn submit_key(state: &SpawnState) -> &'static str {
+    if state.launch {
+        ui::FORM_LAUNCH
+    } else {
+        ui::FORM_CREATE
+    }
+}
+
+fn kind_choices(state: &SpawnState, catalog: &Catalog) -> Vec<(SpawnKindView, String)> {
+    let kinds: &[SpawnKindView] = if state.launch { &KINDS } else { &[] };
+    kinds
+        .iter()
+        .map(|&k| (k, catalog.tr(kind_key(k), &[])))
+        .collect()
+}
+
+fn trajectory_choices(state: &SpawnState, catalog: &Catalog) -> Vec<(TrajectoryChoice, String)> {
+    if state.launch {
+        return Vec::new();
+    }
+    [
+        (TrajectoryChoice::Free, ui::FORM_TRAJECTORY_FREE),
+        (TrajectoryChoice::Relative, ui::FORM_TRAJECTORY_RELATIVE),
+        (TrajectoryChoice::Aimed, ui::FORM_TRAJECTORY_AIMED),
+    ]
+    .map(|(choice, key)| (choice, catalog.tr(key, &[])))
+    .to_vec()
+}
+
 /// Modèle d'affichage du formulaire.
 pub fn model(state: &SpawnState, view: &UiView<'_>, catalog: &Catalog) -> SpawnModel {
     let limits = view.event_limits;
@@ -301,12 +374,9 @@ pub fn model(state: &SpawnState, view: &UiView<'_>, catalog: &Catalog) -> SpawnM
             catalog.tr(ui::FORM_AIM_ANGLE, &[("degrees", Arg::Str(&degrees))])
         });
     SpawnModel {
-        title: catalog.tr(ui::FORM_TITLE_SPAWN, &[]),
+        title: title(state, view, catalog),
         kind_label: catalog.tr(ui::FORM_KIND, &[]),
-        kinds: KINDS
-            .iter()
-            .map(|&k| (k, catalog.tr(kind_key(k), &[])))
-            .collect(),
+        kinds: kind_choices(state, catalog),
         name_label: catalog.tr(ui::FORM_NAME, &[]),
         name_error: error(name_error(state, limits.name_max_chars)),
         mass_label: catalog.tr(ui::FORM_MASS, &[]),
@@ -321,24 +391,11 @@ pub fn model(state: &SpawnState, view: &UiView<'_>, catalog: &Catalog) -> SpawnM
         hints,
         out_of_domain: out_of_domain(state, view, catalog),
         trajectory_label: catalog.tr(ui::FORM_TRAJECTORY, &[]),
-        trajectories: vec![
-            (
-                TrajectoryChoice::Free,
-                catalog.tr(ui::FORM_TRAJECTORY_FREE, &[]),
-            ),
-            (
-                TrajectoryChoice::Relative,
-                catalog.tr(ui::FORM_TRAJECTORY_RELATIVE, &[]),
-            ),
-            (
-                TrajectoryChoice::Aimed,
-                catalog.tr(ui::FORM_TRAJECTORY_AIMED, &[]),
-            ),
-        ],
+        trajectories: trajectory_choices(state, catalog),
         aim_angle,
         pause_at_impact_visible: state.trajectory == TrajectoryChoice::Aimed,
         pause_at_impact_label: catalog.tr(ui::FORM_PAUSE_AT_IMPACT, &[]),
-        create_label: catalog.tr(ui::FORM_CREATE, &[]),
+        create_label: catalog.tr(submit_key(state), &[]),
         cancel_label: catalog.tr(ui::FORM_CANCEL, &[]),
     }
 }

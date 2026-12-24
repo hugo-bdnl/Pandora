@@ -425,6 +425,33 @@ fn tx07_tx08_stability_names_the_bodies_and_the_criterion_and_never_says_stable(
 }
 
 #[test]
+fn tx07_cites_the_body_being_typed_first() {
+    for lang in LANGS {
+        let c = catalog(lang);
+        let earth = scene().earth();
+        let typed = ObjectId(999);
+        let texts = created(
+            CreatorKind::Planet,
+            lang,
+            |form| state_mut(form).name = "Vulcan".to_owned(),
+            |a| {
+                a.body = Some(typed);
+                a.warnings = vec![(3, vec![earth, typed])];
+            },
+        );
+        let names = format!("Vulcan, {}", c.tr("body-earth", &[]));
+        let wanted = c.tr(
+            "ui-creator-tx07",
+            &[
+                ("bodies", Arg::Str(&names)),
+                ("criterion", Arg::Str(&c.tr("ui-creator-criterion-3", &[]))),
+            ],
+        );
+        assert!(has(&texts, &wanted), "{wanted} {texts:?}");
+    }
+}
+
+#[test]
 fn tx09_slowdown_and_tx10_dissolution() {
     for lang in LANGS {
         let c = catalog(lang);

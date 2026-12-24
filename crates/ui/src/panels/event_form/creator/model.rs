@@ -324,8 +324,12 @@ fn warnings(
     let mut out: Vec<String> = by_criterion
         .iter()
         .map(|(criterion, bodies)| {
+            // L'astre en cours de saisie d'abord.
+            let typed = |id: &&ObjectId| assessed.body == Some(**id);
             let names = bodies
                 .iter()
+                .filter(typed)
+                .chain(bodies.iter().filter(|id| !typed(id)))
                 .map(|id| cited_name(state, assessed, view, catalog, *id))
                 .collect::<Vec<_>>()
                 .join(", ");

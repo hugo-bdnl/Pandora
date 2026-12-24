@@ -110,7 +110,8 @@ L'erreur croît comme ~`dt^8,5` (mesure entre 32, 44 et 64 j).
   Terme du primaire : amplitude de reflet solaire `(μ_j/μ☉) a_j` > 1 km (Mercure : 9,6 km), avec un facteur de
   péricentre `(1 − e)^1,5` normalisé à Mercure. Terme des paires liées hors primaire (Terre–Lune) : forçage
   quadripolaire, `∝ (μ_i μ_k/μ²) a⁵`, négligeable à la Lune nominale (32 j) mais qui fixe le pas dès Lune × 10. Le
-  limiteur de rencontre (§ 2.5) reste seul juge quand une masse-test s'approche d'un corps.
+  limiteur de rencontre (§ 2.5) reste seul juge quand une masse-test s'approche d'un corps. Avec une étoile compagne (D165), un
+  plafond local par sous-pas s'ajoute : [§ 6.4](evenements-corps-massifs.md#64-étoile-compagne--plafond-local-des-paires-d165-2026-12-24).
 - Option non retenue par défaut (piste d3, § 4) : palier `dt_max` = 128 j pour une masse-test à plus de 20 au du
   Soleil (Kuiper : écart max 4,6 m à + 100 ans, mesuré).
 

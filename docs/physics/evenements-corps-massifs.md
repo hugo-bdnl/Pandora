@@ -1,6 +1,6 @@
 # Modification et retrait d'un corps massif (lot P5b)
 
-_Version : 2026-11-04, décisions O-1 à O-5 et D55 reportées ; 2026-11-10, règle `dt_max` D61 (§ 6.3, § 10.1) ; 2026-11-23, révision D110 (§ 6.3 : état global seul, rejeu de `TOL-53`) ; 2026-11-24, D118 (§ 6.3 : justification de D110 corrigée, plafond intérieur sous `R_PB`, cas 3 et 4 du rejeu précisés ; § 5.3 : 1PN sans primaire ; seconde passe : raccord C², `TOL-53` = erreur de pas sur le modèle du produit, erreur de modèle rapportée à part) ; 2026-11-25 (§ 6.3 : D119 cité, résultat officiel du rejeu de `TOL-53` au banc B0). Propriétaire : `astrophysicist`. Exigences : EF-16, EF-17, EF-20, CA-41, CA-42. Complète
+_Version : 2026-11-04, décisions O-1 à O-5 et D55 reportées ; 2026-11-10, règle `dt_max` D61 (§ 6.3, § 10.1) ; 2026-11-23, révision D110 (§ 6.3 : état global seul, rejeu de `TOL-53`) ; 2026-11-24, D118 (§ 6.3 : justification de D110 corrigée, plafond intérieur sous `R_PB`, cas 3 et 4 du rejeu précisés ; § 5.3 : 1PN sans primaire ; seconde passe : raccord C², `TOL-53` = erreur de pas sur le modèle du produit, erreur de modèle rapportée à part) ; 2026-11-25 (§ 6.3 : D119 cité, résultat officiel du rejeu de `TOL-53` au banc B0) ; 2026-12-24, D165 (§ 6.4 : étoile compagne, plafond local des paires ; § 10.2). Propriétaire : `astrophysicist`. Exigences : EF-16, EF-17, EF-20, CA-41, CA-42. Complète
 [modele-dynamique.md § Application des événements](modele-dynamique.md#application-des-événements) et
 [masses-tests-pas-decouples.md § 3](masses-tests-pas-decouples.md#3-points-de-synchronisation). Aucune valeur de ce
 fichier ne vient d'une publication nouvelle : les nombres sont des mesures du 2026-11-04 (§ 9), les constantes et
@@ -300,7 +300,7 @@ ne tient compte que de la période ; l'erreur dépend aussi de l'amplitude du fo
 × 100, 203 m à × 1000, à 32 j). La règle du 2026-11-04 (période et amplitude) avait deux défauts, mesurés le 2026-11-05 :
 elle lisait la période de Mercure sans son excentricité, que l'événement change selon la phase de `t_e` (Soleil × 1,75 :
 734,6 m au pire de 8 phases, contre 40 m) ; elle ignorait les paires liées sans le primaire (Lune × 81 : 32 j, 298 m).
-**Règle D61**, qui la remplace :
+**Règle D61**, qui la remplace (avec une étoile compagne : [§ 6.4](#64-étoile-compagne--plafond-local-des-paires-d165-2026-12-24)) :
 
 **Révision D110 (owner, 2026-11-23), texte de l'astrophysicist.** La règle s'applique à l'**état global seul** : en E1.2, `S'`
 contient les corps du global, dont le **barycentre** de chaque sous-système non dissous (GM système de DE440 `GM_B^glob` depuis le 2026-12-18, [lunes § 4.2](lunes-et-aplatissement.md#42-gm-du-barycentre-dans-le-global--gm-système-de-de440-révisé-le-2026-12-18-lot-4b) ; `μ_S` avant), et **jamais un membre** de
@@ -413,7 +413,8 @@ calibration ; seul `F(e)` y entre.
   domaine de `TOL-53`, qui exclut déjà les rencontres proches. Exception en E1.2 : sous `R_PB` d'un sous-système, la distance
   réelle est prise en compte par le plafond intérieur `dt_in(d)` (D118).
 - Les paires non hiérarchiques : aucun test de sphère de Hill. Un couple lié au sens de `ε` mais non isolé (cas extrêmes
-  à corps géants) est compté quand même : excès de prudence, sans risque.
+  à corps géants) est compté quand même : excès de prudence, sans risque pour la précision, mais ruineux en
+  calcul avec une étoile créée (D165, § 6.4).
 - Au-delà de `e` ≈ 0,9, `F` est trop prudent pour une paire : Lune × 1000 (`e` = 0,92) reçoit 1/8 j alors que 1 j suffit
   (5,3 m). Coût accepté par D61.
 
@@ -549,6 +550,148 @@ dernière colonne : produit contre « membres toujours vus » au pas de la réf�
 `dt_max` égal à la valeur attendue dans tous les cas (colonne « attendu » du rapport). Pire écart 5,080 m (Lune × 30) contre
 40 m : marge 7,9. Avant le raccord, Soleil × 1,5 / × 1,75 / × 2 et retrait du Soleil donnaient 37,0 / 149 / 66,5 / 14,3 m ; le
 raccord les ramène à 0,637 / 1,334 / 1,727 / 0,140 m. Soleil × 10 (hors domaine) n'est pas rejoué (l. 36 du rapport).
+
+### 6.4 Étoile compagne : plafond local des paires (D165, 2026-12-24)
+
+**Règle en cinq lignes.** Un corps du global autre que le primaire, de `μ ≥ 0,08 (GM)☉ᴺ`, est une **étoile compagne**. Sans
+compagne, le § 6.3 s'applique tel quel, au bit près. Avec une compagne : (1) `dt_max` = règle D61 avec `F(e) = 1` partout ;
+(2) `dt_max ≤ 4 j` si le périhélie d'une compagne est à 5,5 au ou moins (réglage de coût) ; (3) chaque sous-pas de masse-test
+respecte en plus un **plafond local** : le terme D61 évalué à la **séparation courante** de chaque couple massif, minimum sur
+la durée du sous-pas. Aucun seuil d'excentricité.
+
+#### Pourquoi
+
+`F(e)` donne à **tous** les pas de 20 ans la durée du péricentre `√(q³/μ)`. Pour Mercure, le péricentre revient tous les 88 j et
+le facteur vaut 1 : sans conséquence. Pour un couple formé avec une étoile créée, trois faits physiques le rendent absurde.
+
+- **Le couple n'existe souvent pas.** `ε < 0` à `t_e` ne dit pas qu'il est isolé : le Soleil domine. Terre et étoile à 5 au :
+  `a` = 10,4 au, `e` = 0,987, plus grand que leur distance au Soleil. Ces éléments ne décrivent aucun mouvement à venir.
+- **Le péricentre calculé est parfois sous la surface.** Planète (2,5 au ; 0,4) et étoile à 2 au : `a` = 0,250 au,
+  `e` = 0,99943, `q` = 2,1 × 10⁷ m, 33 fois moins que le rayon de l'étoile. La planète tombe dessus à + 0,064 an
+  (`P/2` = 0,0625 an) : il n'y a pas de péricentre à résoudre, et la règle est réévaluée à la fusion.
+- **Au péricentre, le couple agit le moins.** Vu de loin, le dipôle autour du barycentre est nul et le premier terme variable est
+  le quadripôle `μ_red ρ²/d⁴` (§ 6.3), minimal quand la séparation `ρ` l'est. Seule son échelle de temps est courte, et
+  seulement pendant le passage.
+
+**Quand ce pas est nécessaire.** Un passage serré d'une planète **massive** près de l'étoile (ou du Soleil) change en quelques
+heures la direction du mouvement de la planète. Un sous-pas de 4 à 32 j qui l'enjambe intègre un forçage faux, et PRS23 ne le voit
+pas (repliement, comme en D118). Mesuré : jusqu'à 660 m à 4 j et 180 km à 32 j sur des orbites **régulières**, étoile à 10 au
+(planète géante déviée ou capturée). Ignorer les paires très excentriques est donc faux ; le pas court est dû au moment du passage,
+pas avant ni après. D61 a aussi le défaut inverse : fixé à `t_e`, il ne voit pas une planète envoyée vers l'étoile un an plus tard.
+
+#### Formules
+
+Compagne : `C(S', p)` vrai s'il existe `j ≠ p` avec `μ_j ≥ μ_*`. Sans primaire : dès qu'une étoile est présente. Couples, `μ`, `a`,
+`P`, seuil de 1 km, `ξ₀` : § 6.3.
+
+$$dt_{\max}^{*} = \Big\lfloor \min\big(32\ \text{j},\ \min_j C_j\big|_{F=1},\ \min_{i<k} D_{ik}\big|_{F=1},\ \underbrace{4\ \text{j}}_{\text{si } q_* \le 5{,}5\ \text{au}}\big)\Big\rfloor_{2^k\,\text{j}}$$
+
+Plafond local d'un état massif, `ρ = |r_k − r_i|`, sur **tous** les couples de GM > 0, liés ou non :
+
+$$c_{ik}(\rho) = \frac{2\pi}{2{,}7}\sqrt{\frac{\rho^3}{\mu_i+\mu_k}}\times
+\begin{cases}
+\dfrac{\min\big(1, (10\ \text{km}/A)^{1/8,5}\big)}{(1-e_M)^{1,5}},\ A = \dfrac{\mu_j}{\mu_p}\rho > 1\ \text{km} & \text{couple }(p, j)\\[2ex]
+(\xi_0/\xi)^{1/8,5},\ \ \xi = \dfrac{\mu_i\mu_k}{\mu^2}\,\rho\,\Big(\dfrac{\rho}{1\ \text{au}}\Big)^4 & \text{sinon}
+\end{cases}$$
+
+C'est le terme D61 d'une orbite **circulaire** de rayon `ρ`. Pour une orbite circulaire réelle, `c = D61` : le plafond local ne
+descend jamais sous `dt_max`. Pour les couples du primaire, la normalisation `e_M` est celle de `F` : au péricentre, `c` retrouve
+`P/2,7 F(e)` (Mercure nominal : 32,6 j, inactif).
+
+```text
+à chaque polynôme massif ajouté à l'anneau, si C :  cap[k] = min_{i<l} c_il(positions au DÉBUT du polynôme k)   ; sinon +inf
+niveau d'un sous-pas partant de t (après PRS23, limiteurs, dt_in) :
+  tant que dt_l > min{ cap[k] : polynôme k touche la cellule de grille de niveau l qui contient t } et l < l_table : l = l + 1
+(les polynômes finis avant le début du tronçon, ou commencés à sa fin ou après, sont ignorés)
+l_table = 14 : pas local minimal dt_max/2^14, soit 169 s à 32 j ; PRS23 et le limiteur de rencontre peuvent descendre plus bas.
+```
+
+Le minimum est pris sur **toute la cellule** du sous-pas, avec la trajectoire massive déjà calculée (l'anneau couvre toujours le
+bloc) : un péricentre ne peut pas être enjambé, même s'il n'est pas prévisible à `t`. Il ne dépend que de (`t`, niveau) : une
+table par bloc, partagée par toutes les masses-tests, qui ne coûte qu'à la construction. Près d'un passage, le nombre de
+sous-pas croît comme le logarithme de la durée enjambée (quelques dizaines par passage, estimation), au lieu d'un pas court pendant 20 ans.
+
+| Constante | Valeur | Origine |
+|---|---|---|
+| `μ_*` | 0,08 `(GM)☉ᴺ` | Seuil de sélection, pas une grandeur physique du modèle : ordre de la masse minimale de fusion de l'hydrogène ([etoiles.md](etoiles.md), **NON VÉRIFIÉ**), 84 fois Jupiter. Même valeur que TX-09 |
+| `q_*` ; plafond | 5,5 au ; 4 j | **Réglage de coût, pas de précision** : bord externe des masses-tests denses (ceinture, Hilda, troyens). Chaque impact rejoue un bloc de `dt_max`. Mesuré à 2 au sur 128 j : 32 j 0,015 an/s ; 8 j 0,030 ; 4 j 0,037 à 0,042 ; 2 j 0,032 à 0,048. À 5 au, un an : 32 j 0,083 ; 4 j 0,144 |
+| `ξ₀`, 2,7, 8,5, 10 km, 1 km, `e_M` | § 6.3 | Inchangées, non recalées |
+
+**Évaluation.** `dt_max` : aux mêmes instants que D61 (événement massif, fusion, dissolution, retrait), sur `S'` seul. Le plafond
+local : à chaque polynôme. Conséquences : **choc**, la fusion crée un nouvel `S'` et tout repart ; **éjection**, `ρ` croît et le
+plafond s'efface de lui-même, sans événement ; **capture**, il agit dès le premier passage, sans événement ; **compagne retirée ou
+passée sous `μ_*`**, retour à D61 au même événement. Un corps ordinaire porté à `μ_*` ou plus par EF-16 devient une compagne.
+
+**Déterminisme.** Fonction pure de `S'`, de l'anneau, de `t` et de la fin du tronçon : ni fil, ni fragment, ni cadence, ni
+historique. Rien de plus dans un snapshot. `dt_max` reste une puissance de deux de jours (`is_test_mass_dt_max_s` inchangée).
+Les polynômes hors du tronçon sont ignorés : le résultat ne dépend pas de ce que l'anneau contient de plus.
+
+#### Scènes sans compagne et scènes d'E2.1
+
+Le critère n'est pas une excentricité mais la présence d'une compagne. E1.2 : aucune, la plus grande masse hors Soleil est Jupiter,
+84 fois sous `μ_*` ; le chemin de D61 est pris. Paires liées, état du produit au 1980-01-01 et deux ans après :
+
+| Scène | Paires liées | `e` max (toutes) | Paires qui fixent le pas (`e` ; `D`) | `dt_max` D61 et D165 |
+|---|---|---|---|---|
+| E1.2 | 11 | 0,259 (Soleil–Pluton) | Mercure (0,2056 ; 32,58 j), Terre–Lune (0,038 à 0,051 ; 35,9 à 36,2 j) | 32 j |
+| E2.1 référence | 21 | 0,259 | A–planète 1 (< 2 × 10⁻⁵ ; 16,64 j), A–planète 2 (< 6 × 10⁻⁵ ; 27,71 j) | 16 j |
+| E2.1 serrée | 22 | 0,259 | A–planète serrée (< 10⁻⁵ ; 2,498 j), A–planète 1 (16,64 j) | 2 j |
+
+En référence et en serrée, A est une compagne : la règle nouvelle est active et ne change rien, car `F` = 1 pour toutes les paires
+qui comptent et le plafond local (≥ 16,64 et 2,498 j) reste au-dessus de `dt_max`. Marge : 3,9 % sur le plafond, soit `e` ≈ 0,04 pour
+la planète 1. **Preuve** : 10⁴ masses-tests, 2 ans, positions et vitesses de tous les objets, D61 contre D165 : mêmes bits dans les
+trois scènes.
+
+#### Mesure
+
+Sonde hors dépôt sur le noyau de `3fca55b` (2026-12-24) : scène d'E1.1 à 14 corps au 2026-01-01, étoile de 1 M☉ circulaire dans
+l'écliptique, 8 phases (anomalie moyenne `k` × 45°), avec et sans planète (1 M⊕, 2,5 au, `e` = 0,4). Les 40 masses-tests du
+§ 6.3, + 19,9 ans. Référence : `dt_max` = 1/16 j ; la colonne « bruit » compare 1/8 j à cette référence. Un contact massif fusionne les corps
+(masse et quantité de mouvement conservées) et la règle est réévaluée, comme dans le produit : **aucune** des 16 phases à 2 au
+n'est sans contact sur 20 ans (Vénus, la Terre, Mars ou Jupiter tombent sur l'étoile), la règle « phase remplacée » du § 10.1 est inapplicable.
+
+**40 m à 20 ans n'est pas tenable à 2 et 5 au** : deux pas fins diffèrent eux-mêmes de plus de 40 m pour 21 % (2 au) et 7 % (5 au) des masses-tests.
+Le système est chaotique : un déplacement initial de 1 m devient 10² à 10⁸ m. Le critère juste est `TOL-53b` : l'erreur de pas ne doit pas dépasser
+ce que produirait un déplacement initial de 40 m, compte tenu de l'amplification `Λ` propre à chaque masse-test. Il redonne `TOL-53` quand `Λ` = 1.
+
+Pire masse-test à + 19,9 ans, m. « Normalisé » : `|Δr|/max(1, Λ/Λ⁰)`, hors rencontre (domaine de `TOL-53b`), pire des cas avec et sans planète.
+
+| Étoile | Règle D165, normalisé | Bruit, normalisé | 4 j imposés sans plafond local | 32 j imposés sans plafond local | D165 : masses-tests à ≤ 40 m bruts (bruit) | Médiane brute D165 |
+|---|---|---|---|---|---|---|
+| 2 au | **5,7** | 4,1 | 260 | 3,1 × 10³ | 75 % (79 %) | 0,03 m |
+| 5 au | **15** | 49 | 890 | 1,5 × 10⁵ | 91 % (93 %) | 0,06 m |
+| 10 au | **0,49** | 0,13 | 660 | 1,5 × 10⁵ | 100 % (100 %), pire 1,8 m hors rencontre | 0,03 m |
+| 30 au | **0,64** | 0,003 | 0,008 | 0,65 | 100 % (100 %), pire 0,65 m hors rencontre | 0,01 m |
+| Témoin sans étoile | 0,60 | 0,0007 | 0,005 | 0,60 | 100 % (100 %) | 0,01 m |
+
+Masses-tests en rencontre comprises (2 520 vivantes sur 2 560), l'écart normalisé dépasse 40 m pour deux d'entre elles (84 et 44 m, étoile à 5 au), contre
+cinq entre les deux références. **À 10 et 30 au, `TOL-53` est donc tenue telle quelle ; à 2 et 5 au, seulement sous la forme `TOL-53b`.** Le
+domaine et la normalisation ont été choisis après avoir vu que les références divergeaient ; le seuil de 40 m n'a pas été touché.
+
+Sous-pas par an et par masse-test, D165 : 104 (2 au), 99 (5 au), 16 (10 au), 14,5 (30 au) ; 14,2 sans étoile. À 32 j avec le plafond local, sans le
+réglage de 4 j : 30 à 58 à 2 au, même précision ; les 4 j n'ont donc qu'un rôle de coût.
+
+Débit mesuré, monde du produit sans rendu, 10⁴ masses-tests, 12 fils (indicatif, un autre calcul pouvait tourner), an/s :
+
+| Étoile | D61, 8 à 128 j | D165, première année | D165, années 2 à 5 |
+|---|---|---|---|
+| 2 au | 0,041 | 0,049 (290 impacts) | 0,13 à 0,30 |
+| 2 au et planète | 0,00035 | 0,047 | non mesuré |
+| 5 au | 0,99 (128 j, avant les impacts) | 0,147 ; avec planète 0,169 (81 impacts) | 0,24 à 0,34 |
+| 10 au | 0,0030 | 0,82 ; avec planète 0,73 | 1,3 à 2,1 |
+| 30 au | 0,00074 | 1,09 ; avec planète 1,02 | non mesuré |
+
+Couples réellement hiérarchiques et étoiles excentriques (2 phases, mêmes réglages) : binaire 0,5 + 0,5 M☉ à 10 au (`a` = 0,3 au, `e` = 0 et
+0,5 ; 0,5 au, `e` = 0,9), à 5 au (0,2 au, 0,5) ; planète de masse jovienne autour d'une étoile à 10 au (1 au, 0,9) et 5 au (0,5 au, 0,8) ;
+étoile à 5 au (`e` = 0,6) et 10 au (0,9), avec `q_*` = 3,3 au : pire écart normalisé 2,0 m hors rencontre, 19 m avec.
+
+#### Ce que la règle ignore
+
+- La distance réelle des masses-tests aux couples : `ξ` est pris à 1 au, comme en D61. Une masse-test à moins de ~0,3 au d'un couple serré
+  est en rencontre et sort du domaine. À l'inverse, celles de Kuiper paient un pas dont elles n'ont pas besoin (négligeable en coût).
+- L'interaction avec le raccord `R_PB` et avec un système dissous près de l'étoile n'est **pas mesurée** : la sonde n'a ni lunes ni zonal.
+  Les deux plafonds se combinent par un minimum, donc aucun pas n'est allongé par rapport à D118.
+- L'exposant 8,5 suppose un pas qui résout le forçage. Le réglage n'est validé que par les mesures ci-dessus (étoile de 1 M☉, 2 à 30 au).
 
 ## 7. Prédicteurs IAS15
 
@@ -754,6 +897,42 @@ Lune × 300 (référence à 1/8 j, environ 110 s pour 8 phases) : la suite ordin
 par valeur que prend la règle (1 j et 0,5 j) ; les 8 phases sont dans un test lent marqué `#[ignore]`, à rejouer quand la
 règle ou le propagateur change (décision orchestrateur, 2026-11-10).
 Les autres lignes du tableau du § 6.3 peuvent entrer dans un test lent marqué `#[ignore]`.
+
+### 10.2 T19 : étoile compagne (§ 6.4, D165)
+
+**(a) Table unitaire, valeurs exactes de `dt_max`.** Soleil d'indice 0 au repos à l'origine, `μ☉` = `GM_SUN_M3_PER_S2`. `S(d ; e)` :
+étoile de GM `μ☉`, au péricentre `d(1 − e)` au sur +x, vitesse sur +y, `μ` = somme des GM. `J(a ; e)` et `T(a ; e)` : corps de GM
+`1,267 × 10¹⁷` et `4,0 × 10¹⁴` m³ s⁻² (valeurs de test), posés de la même façon **autour de l'étoile**, position et vitesse de l'étoile ajoutées.
+« Local » : plafond local à cet état. Calculé par `tools/physics-lab/e21_dt_max_close_star.py` (indépendant), identique à tous les
+chiffres affichés à une implémentation Rust d'essai.
+
+| # | Configuration | Primaire | `dt_max` | Brut (sans plafonds) | `dt_max` D61 seule | Local (j, relatif 10⁻⁶) |
+|---|---|---|---|---|---|---|
+| V1 | `S(2 ; 0)` | 0 | 4 j | 35,71 j | 32 j | 50,429149 |
+| V2 | `S(10 ; 0)` | 0 | 32 j | 330,3 j | 32 j | 466,557184 |
+| V3 | `S(10 ; 0)` + `J(0,34 ; 0,99)` | 0 | 4 j | 7,281 j | 2⁻⁷ j | 0,109314 |
+| V4 | V3, étoile de GM 0,079 `μ☉` (pas une compagne) | 0 | 2⁻⁶ j | 0,0271 j | 2⁻⁶ j | +∞ |
+| V5 | `S(5 ; 0,5)` | 0 | 4 j | 126,7 j | 32 j | 68,650781 |
+| V6 | `S(5,51 ; 0)` | 0 | 32 j | 144,9 j | 32 j | 204,684536 |
+| V7 | `S(1000 ; 0)` + `T(0,05 ; 0)` | 0 | 2 j | 2,497 j | 2 j | 2,497256 |
+| V8 | `S(1000 ; 0)` + `T(0,4 ; 0)` | 0 | 16 j | 16,63 j | 16 j | 16,629093 |
+| V9 | V3 sans le Soleil | aucun | 4 j | 7,281 j | 2⁻⁷ j | 0,109314 |
+| V10 | `S(1000 ; 0)` + corps `J` autour du **Soleil** (5,2 ; 0,99) | 0 | 32 j | 428,5 j | 0,5 j | 1,040479 |
+| V11 | V10 sans l'étoile | 0 | 0,5 j | 0,605 j | 0,5 j | +∞ |
+
+U1 à U14 (§ 10.1) et la table (b) restent exactes : aucune compagne.
+
+**(b) Choix du niveau.** Anneau synthétique, `dt_max` = 32 j, un polynôme de plafond 1 j couvrant [20,0 j ; 20,1 j], les autres à +∞ : un
+sous-pas partant de 0 j avec un pas visé de 32 j prend 16 j ; partant de 16 j, 4 j ; partant de 20 j, 1 j ; partant de 21 j, 1 j,
+puis la montée de la grille. Tronçon coupé à 19 j : le polynôme est ignoré. Plafonds tous à +∞ : niveaux et bits d'avant.
+
+**(c) Non-régression au bit près.** E1.2, E2.1 référence et serrée : `state_hash` à + 1 an identique avec et sans la règle, 1, 2 et 6 fils.
+
+**(d) `TOL-53b`.** Étoile à 10 et 30 au, phases `k` = 0 et 4 (45° par phase) dans la suite lente ; les 64 cas du § 6.4 en `#[ignore]`.
+**Mutation** : plafond local à +∞, étoile à 10 au, `k` = 2 (90°) : l'écart doit dépasser 40 m (mesuré 62 km à 32 j). Sans cet essai, le test ne prouve rien.
+
+**(e) Déterminisme.** Étoile à 2 au, planète, 200 masses-tests, un an : même `state_hash` pour 1, 2, 3 et 6 fragments, pour des tranches
+de 1 h, 8 j et 1 an, et après retour arrière puis rejeu à travers un impact.
 
 ## 11. Décisions
 

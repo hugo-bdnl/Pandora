@@ -129,6 +129,7 @@ fn evaluate(body: PosedBody, ctx: &EventContext<'_>, creates: bool) -> Evaluatio
         .count();
     let years_per_s = estimate_years_per_s(&ThroughputInput {
         system: &block,
+        primary: ctx.states.primary(object.region),
         added_bodies,
         test_masses: test_mass_count(ctx),
     });

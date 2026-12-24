@@ -8,7 +8,7 @@ ui-creator-tx05 = Default value: Pandora convention, no law predicts it
 ui-creator-tx06 = Preview: ignores perturbations from other bodies
 ui-creator-tx07 = Orbit probably unstable: { $bodies } ({ $criterion })
 ui-creator-tx08 = Stability not evaluated
-ui-creator-tx09 = Slower simulation: about { $rate } yr/s at most
+ui-creator-tx09 = Slower simulation: about { $rate } at most
 ui-creator-tx10 = The moon system of { $planet } will break up: computing its moons will slow the simulation
 ui-creator-tx11 = Shadows, atmospheres and rings follow the star that lights each body most; eclipses of the other star are not computed
 ui-creator-tx12 = Isolated system: attraction between this system and the solar system is not computed
@@ -21,7 +21,7 @@ ui-creator-tx17 = Obliquity at creation
 ui-creator-tx18 = Rotation faster than the breakup limit
 ui-creator-tx19 = { $field }: { $value } rejected. Expected: { $rule }
 ui-creator-tx20 = set by you
-ui-creator-tx21 = Actual speed: { $rate } yr/s
+ui-creator-tx21 = Actual speed: { $rate }
 
 ui-badge-off-model = off-model
 ui-badge-extrapolated = extrapolated

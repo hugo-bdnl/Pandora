@@ -9,7 +9,7 @@ use crate::format::{MISSING, plain_number, scientific};
 use crate::names::display_name;
 use crate::ui::UiView;
 
-use super::units::YEAR_S;
+use super::units::{DAY_S, YEAR_S};
 
 /// Chiffres significatifs d'une valeur du créateur.
 const VALUE_DIGITS: i32 = 4;
@@ -18,6 +18,8 @@ const RATE_DIGITS: i32 = 2;
 /// Au-delà (ou sous l'inverse), notation scientifique.
 const PLAIN_MAX: f64 = 1.0e6;
 const PLAIN_MIN: f64 = 1.0e-3;
+const HOUR_S: f64 = 3_600.0;
+const MINUTE_S: f64 = 60.0;
 
 fn decimals(value: f64, digits: i32) -> usize {
     let exponent = value.abs().log10().floor() as i32;
@@ -39,30 +41,48 @@ pub fn value_text(value: f64, lang: Lang) -> String {
     }
 }
 
-/// Débit en années simulées par seconde, à 2 chiffres significatifs.
-pub fn rate_text(years_per_s: f64, lang: Lang) -> String {
+/// Débit d'au moins ce nombre d'années par seconde : il s'écrit en années.
+const YEARS_FROM: f64 = 0.1;
+
+/// Débit (donné en années simulées par seconde) à 2 chiffres significatifs, dans les unités du curseur de vitesse :
+/// années, puis jours, heures, minutes ou secondes, la plus grande dont la valeur atteint 1.
+pub fn rate_text(years_per_s: f64, catalog: &Catalog) -> String {
     if !years_per_s.is_finite() {
         return MISSING.to_owned();
     }
-    if years_per_s == 0.0 {
-        return "0".to_owned();
-    }
-    if years_per_s < PLAIN_MIN || years_per_s >= PLAIN_MAX {
-        scientific(years_per_s, RATE_DIGITS as usize, lang)
+    let s_per_s = years_per_s * YEAR_S;
+    let (key, unit_s) = if years_per_s >= YEARS_FROM {
+        (ui::WARP_YEAR, YEAR_S)
+    } else if s_per_s >= DAY_S {
+        (ui::WARP_DAY, DAY_S)
+    } else if s_per_s >= HOUR_S {
+        (ui::WARP_HOUR, HOUR_S)
+    } else if s_per_s >= MINUTE_S {
+        (ui::WARP_MIN, MINUTE_S)
     } else {
-        plain_number(years_per_s, decimals(years_per_s, RATE_DIGITS), lang)
-    }
+        (ui::WARP_S, 1.0)
+    };
+    let value = s_per_s / unit_s;
+    let lang = catalog.lang();
+    let number = if value == 0.0 {
+        "0".to_owned()
+    } else if (PLAIN_MIN..PLAIN_MAX).contains(&value) {
+        plain_number(value, decimals(value, RATE_DIGITS), lang)
+    } else {
+        scientific(value, RATE_DIGITS as usize, lang)
+    };
+    catalog.tr(key, &[("value", Arg::Str(&number))])
 }
 
 /// TX-21 : « Vitesse réelle : … » pour une vitesse tenue en s simulées par seconde.
 pub fn actual_speed(s_per_s: f64, catalog: &Catalog) -> String {
-    let rate = rate_text(s_per_s / YEAR_S, catalog.lang());
+    let rate = rate_text(s_per_s / YEAR_S, catalog);
     catalog.tr(tx::TX21_ACTUAL_SPEED, &[("rate", Arg::Str(&rate))])
 }
 
 /// TX-09.
 pub fn slowdown(years_per_s: f64, catalog: &Catalog) -> String {
-    let rate = rate_text(years_per_s, catalog.lang());
+    let rate = rate_text(years_per_s, catalog);
     catalog.tr(tx::TX09_SLOWDOWN, &[("rate", Arg::Str(&rate))])
 }
 

@@ -1,11 +1,11 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-23 (cadrage d'E2.1 terminé, D147 à D164)_
+_Mis à jour : 2026-12-24 (lot 4 d'E2.1 terminé, D166)_
 
 ## Phase
 
 **E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : spec acceptée, phase **Développement**, lot 1 (`docs/00-cadrage/perimetre.md` § E2.1).
-Décisions : `docs/00-cadrage/decisions-owner.md` (D164 dernière).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D166 dernière).
 
 ## Cap
 
@@ -25,15 +25,17 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-**E2.1**, branche `feat/e2.1-0`, spec `docs/specs/005-e2.1-createur.md`. Faits et relus : lots 0, 1 (physique), 2 (lumière). Barrière complète
-2823/2823, niveau lent 46/46 (`3260e20`). CA-202 en répétition (1 passe) : variante serrée 0 recul, arrêt 0,02 s, 0,345 an/s contre 0,368 avant (94 %).
-En parallèle : **lot 3** interface (`ui-dev`, dossier principal) ; **tracé 3D de l'aperçu d'orbite** (`render-dev`, `feat/e2.1-3t`,
-dossier `D:/Projects/Pandora-lumiere`).
+**E2.1**, branche `feat/e2.1-0`, spec `docs/specs/005-e2.1-createur.md`. Faits et relus : lots 0, 1, 2. **Lot 3** (interface et aperçu 3D) codé,
+relu une fois, corrigé, essayé dans le produit ; nextest 2912/2912. Restent : deux détails de texte, essai final.
+**Lot 4** (surfaces générées) terminé : aspect validé (D166), relu, corrigé, vu dans le produit ; commit `0890039` sur `feat/e2.1-4` (dossier
+`D:/Projects/Pandora-lumiere`), à réunir avec `feat/e2.1-0`. Barrière 2939/2941 avant le correctif d'un test, rejoué vert ; l'autre échec,
+`a_missing_full_set…`, tient à la jonction de données de ce dossier : à revoir vert après la réunion.
+En cours : **D165**, pas des astéroïdes avec une étoile proche (`astrophysicist`, puis `physics-dev`).
 
 ## Prochaines étapes
 
-1. Réunion du lot 3 et du tracé, revue ; orbites rétrogrades S-6/S-7 (`astrophysicist`) ; puis lots 4 (surfaces) et 5 (système isolé).
-2. Lot 6 : recette et campagne finale.
+1. D165 : règle, code, essai à l'écran avec une étoile à 2 au ; clôture du lot 3.
+2. Réunir le lot 4, barrière complète ; puis lot 5 (système isolé), lot 6 (recette, campagne finale).
 
 ## En attente owner
 
@@ -46,6 +48,7 @@ débit du PC à expliquer (D145) ; Obéron (D143) ; test `u4_demo_plays_without_
 
 ## Règles d'équipe
 
+- L'owner aime qu'on lui explique les concepts compliqués quand on les aborde (2026-12-24) : court, clair, exact.
 - Seul rédacteur de `assets/LICENSES.md`, `data/sources.json` et `decisions-owner.md` : l'orchestrateur.
 - Revue, barrières et délégation : `.claude/agents/orchestrator.md` (owner, 2026-12-15).
 - 2 agents en parallèle max ; un seul compile ; `CARGO_BUILD_JOBS=6`. Tests chronométrés : exécutés seuls.

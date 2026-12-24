@@ -230,7 +230,7 @@ fn m4_a_warning_names_the_body_being_created_as_typed() {
     });
     let warnings = model(state(&form), &view, &catalog(Lang::En)).warnings;
     assert!(
-        warnings[0].contains("Earth, Vulcan") && !warnings[0].contains('#'),
+        warnings[0].contains("Vulcan, Earth") && !warnings[0].contains('#'),
         "{warnings:?}"
     );
 }

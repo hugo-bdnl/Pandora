@@ -140,15 +140,17 @@ pub fn spawn(
     catalog: &Catalog,
 ) {
     let model = spawn::model(state, view, catalog);
-    ui.horizontal(|ui| {
-        ui.label(&model.kind_label);
-        for (kind, label) in &model.kinds {
-            let selected = state.kind == *kind;
-            if ui.selectable_label(selected, label).clicked() && !selected {
-                state.set_kind(view, catalog, *kind);
+    if !model.kinds.is_empty() {
+        ui.horizontal(|ui| {
+            ui.label(&model.kind_label);
+            for (kind, label) in &model.kinds {
+                let selected = state.kind == *kind;
+                if ui.selectable_label(selected, label).clicked() && !selected {
+                    state.set_kind(view, catalog, *kind);
+                }
             }
-        }
-    });
+        });
+    }
     ui.horizontal(|ui| {
         ui.label(&model.name_label);
         let response = ui.add(
@@ -192,15 +194,18 @@ pub fn spawn(
         hint(ui, text, true);
     }
     ui.separator();
-    ui.horizontal(|ui| {
-        ui.label(&model.trajectory_label);
-        for (choice, label) in &model.trajectories {
-            if ui.radio(state.trajectory == *choice, label).clicked() && state.trajectory != *choice
-            {
-                state.set_trajectory(*choice);
+    if !model.trajectories.is_empty() {
+        ui.horizontal(|ui| {
+            ui.label(&model.trajectory_label);
+            for (choice, label) in &model.trajectories {
+                if ui.radio(state.trajectory == *choice, label).clicked()
+                    && state.trajectory != *choice
+                {
+                    state.set_trajectory(*choice);
+                }
             }
-        }
-    });
+        });
+    }
     match state.trajectory {
         TrajectoryChoice::Free => {
             region_choice(ui, state, view, catalog);

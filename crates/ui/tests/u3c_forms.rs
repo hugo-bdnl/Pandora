@@ -527,7 +527,9 @@ fn ef21_four_types_with_presets_and_the_test_mass_threshold() {
         SpawnKindView::Planet,
         SpawnKindView::Star,
     ];
-    let model = spawn::model(&state, &v, &c);
+    // Les quatre types ne se choisissent que dans le tir visé depuis la fiche d'un corps.
+    let launch = SpawnState::aimed_at(&v, id_named(&scene, "Moon"));
+    let model = spawn::model(&launch, &v, &c);
     assert_eq!(model.kinds.iter().map(|(k, _)| *k).collect::<Vec<_>>(), all);
     for preset in presets() {
         state.set_kind(&v, &c, preset.kind);
@@ -1028,7 +1030,7 @@ fn q4_the_pause_at_impact_box_is_checked_by_default_and_recorded() {
     let mut v = view(&scene, None, true);
     v.paused = true;
     let mut form = FormState::default();
-    form.open(FormRequest::Spawn, &v, &c);
+    form.open(FormRequest::Spawn(spawn::SmallBody::Meteor), &v, &c);
     let Some(Form::Spawn(state)) = form.form_mut() else {
         panic!("formulaire de création attendu");
     };

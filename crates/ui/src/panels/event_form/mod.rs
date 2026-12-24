@@ -49,8 +49,8 @@ pub mod kinds {
 pub enum FormRequest {
     /// Modifier l'objet (EF-16 à EF-19).
     Modify(ObjectId),
-    /// Créer un corps (EF-21 à EF-23).
-    Spawn,
+    /// Créer un astéroïde ou un météore (EF-21 à EF-23).
+    Spawn(spawn::SmallBody),
     /// Créer un projectile visé sur l'objet (EF-23).
     Aim(ObjectId),
     /// Supprimer l'objet (EF-20).
@@ -226,8 +226,8 @@ fn build(
         FormRequest::Create(kind) => {
             Form::Creator(Box::new(creator::CreatorState::create(view, catalog, kind)))
         }
-        FormRequest::Spawn => {
-            Form::Spawn(spawn::SpawnState::new(view, selected).with_default_name(catalog))
+        FormRequest::Spawn(body) => {
+            Form::Spawn(spawn::SpawnState::small(view, selected, body).with_default_name(catalog))
         }
         FormRequest::Aim(id) => {
             Form::Spawn(spawn::SpawnState::aimed_at(view, exists(id)?).with_default_name(catalog))
@@ -614,7 +614,7 @@ pub fn show(
     commands
 }
 
-/// Choix du type d'événement à créer (onglet « Créer », lot U3e) : « Créer un corps » ; et, dans la section
+/// Choix de ce qui se crée (onglet « Créer ») : étoile, planète, astéroïde, météore ; et, dans la section
 /// « Avancé » (décision Q2), « Fidélité de la région ». Un clic dépose une demande d'ouverture.
 pub fn chooser(ui: &mut egui::Ui, catalog: &Catalog) {
     use pandora_i18n::keys::{creator as tx, ui as keys};
@@ -626,8 +626,13 @@ pub fn chooser(ui: &mut egui::Ui, catalog: &Catalog) {
             request_open(ui.ctx(), FormRequest::Create(kind));
         }
     }
-    if ui.button(catalog.tr(keys::FORM_TITLE_SPAWN, &[])).clicked() {
-        request_open(ui.ctx(), FormRequest::Spawn);
+    for (label, body) in [
+        (keys::FORM_TITLE_SPAWN_ASTEROID, spawn::SmallBody::Asteroid),
+        (keys::FORM_TITLE_SPAWN_METEOR, spawn::SmallBody::Meteor),
+    ] {
+        if ui.button(catalog.tr(label, &[])).clicked() {
+            request_open(ui.ctx(), FormRequest::Spawn(body));
+        }
     }
     egui::CollapsingHeader::new(catalog.tr(keys::FORM_FIDELITY_ADVANCED, &[]))
         .id_salt("ui-form-advanced")

@@ -200,6 +200,10 @@ pub const MODEL_TIDAL_ENTRY_GEOMETRY: &str = "ui-model-tidal-entry-geometry";
 pub const EVENT_KIND_MODIFY_BODY: &str = "ui-event-kind-modify-body";
 pub const EVENT_KIND_SPAWN_BODY: &str = "ui-event-kind-spawn-body";
 pub const EVENT_KIND_CREATE_BODY: &str = "ui-event-kind-create-body";
+pub const JOURNAL_CREATION_STAR: &str = "ui-journal-creation-star";
+pub const JOURNAL_CREATION_PLANET: &str = "ui-journal-creation-planet";
+pub const JOURNAL_CREATION_ASTEROID: &str = "ui-journal-creation-asteroid";
+pub const JOURNAL_CREATION_METEOR: &str = "ui-journal-creation-meteor";
 pub const EVENT_KIND_REMOVE_BODY: &str = "ui-event-kind-remove-body";
 pub const EVENT_KIND_SET_FIDELITY: &str = "ui-event-kind-set-fidelity";
 pub const EVENT_KIND_IMPACT: &str = "ui-event-kind-impact";
@@ -273,12 +277,16 @@ pub const INSPECTOR_AIM: &str = "ui-inspector-aim";
 // Formulaires d'événement : titres, actions, moment (U3c)
 /// Arguments : name.
 pub const FORM_TITLE_MODIFY: &str = "ui-form-title-modify";
-pub const FORM_TITLE_SPAWN: &str = "ui-form-title-spawn";
+pub const FORM_TITLE_SPAWN_ASTEROID: &str = "ui-form-title-spawn-asteroid";
+pub const FORM_TITLE_SPAWN_METEOR: &str = "ui-form-title-spawn-meteor";
+/// Arguments : name.
+pub const FORM_TITLE_LAUNCH: &str = "ui-form-title-launch";
 /// Arguments : name.
 pub const FORM_TITLE_REMOVE: &str = "ui-form-title-remove";
 pub const FORM_TITLE_FIDELITY: &str = "ui-form-title-fidelity";
 pub const FORM_APPLY: &str = "ui-form-apply";
 pub const FORM_CREATE: &str = "ui-form-create";
+pub const FORM_LAUNCH: &str = "ui-form-launch";
 pub const FORM_REMOVE: &str = "ui-form-remove";
 pub const FORM_CANCEL: &str = "ui-form-cancel";
 pub const FORM_WHEN: &str = "ui-form-when";
@@ -608,6 +616,10 @@ pub const ALL: &[&str] = &[
     EVENT_KIND_MODIFY_BODY,
     EVENT_KIND_SPAWN_BODY,
     EVENT_KIND_CREATE_BODY,
+    JOURNAL_CREATION_STAR,
+    JOURNAL_CREATION_PLANET,
+    JOURNAL_CREATION_ASTEROID,
+    JOURNAL_CREATION_METEOR,
     EVENT_KIND_REMOVE_BODY,
     EVENT_KIND_SET_FIDELITY,
     EVENT_KIND_IMPACT,
@@ -661,11 +673,14 @@ pub const ALL: &[&str] = &[
     INSPECTOR_REMOVE,
     INSPECTOR_AIM,
     FORM_TITLE_MODIFY,
-    FORM_TITLE_SPAWN,
+    FORM_TITLE_SPAWN_ASTEROID,
+    FORM_TITLE_SPAWN_METEOR,
+    FORM_TITLE_LAUNCH,
     FORM_TITLE_REMOVE,
     FORM_TITLE_FIDELITY,
     FORM_APPLY,
     FORM_CREATE,
+    FORM_LAUNCH,
     FORM_REMOVE,
     FORM_CANCEL,
     FORM_WHEN,

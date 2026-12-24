@@ -265,6 +265,11 @@ impl Ui {
         )
     }
 
+    fn creation_form_open(&self) -> bool {
+        use crate::panels::event_form::Form;
+        self.creator_open() || matches!(self.form.form(), Some(Form::Spawn(_)))
+    }
+
     /// Saisie du créateur à évaluer (après `frame`).
     pub fn creator_draft(&self) -> Option<&Draft> {
         self.form.creator_draft()
@@ -334,8 +339,8 @@ impl Ui {
             &self.catalog,
         ));
         crate::map_coverage::show(ctx, view, &self.catalog);
-        // Le formulaire du créateur prend la place du choix de type (le centre reste libre pour l'aperçu).
-        if !self.creator_open() {
+        // Un formulaire de création prend la place du menu, qui revient à sa fermeture.
+        if !self.creation_form_open() {
             commands.extend(events::show(
                 ctx,
                 &mut self.events_panel,

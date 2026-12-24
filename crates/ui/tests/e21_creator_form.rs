@@ -409,11 +409,16 @@ fn the_panel_shows_the_computed_luminosity_not_the_stored_one() {
 }
 
 #[test]
-fn the_chooser_creates_a_star_or_a_planet_and_keeps_the_e1_form() {
+fn the_chooser_creates_a_star_or_a_planet_and_keeps_the_e1_bodies() {
     let catalog = catalog(Lang::En);
     let mut harness = Harness::new_ui(move |ui| event_form::chooser(ui, &catalog));
     harness.run();
-    for label in ["Create a star", "Create a planet"] {
+    for label in [
+        "Create a star",
+        "Create a planet",
+        "Create an asteroid",
+        "Create a meteor",
+    ] {
         assert!(harness.query_by_label(label).is_some(), "{label}");
     }
 }

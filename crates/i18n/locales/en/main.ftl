@@ -153,8 +153,12 @@ ui-model-tidal-entry-geometry = Geometry at entry below the Roche limit
 
 # Types d'événement (U3b), un libellé par `EventKind` de `content`
 ui-event-kind-modify-body = Body change
-ui-event-kind-spawn-body = Body creation
-ui-event-kind-create-body = Star or planet creation
+ui-event-kind-spawn-body = Creation
+ui-event-kind-create-body = Creation
+ui-journal-creation-star = Creation: star
+ui-journal-creation-planet = Creation: planet
+ui-journal-creation-asteroid = Creation: asteroid
+ui-journal-creation-meteor = Creation: meteor
 ui-event-kind-remove-body = Body removal
 ui-event-kind-set-fidelity = Fidelity change
 ui-event-kind-impact = Impact
@@ -167,7 +171,7 @@ ui-events-title = Events
 ui-events-tab-create = Create
 ui-events-tab-journal = Log
 ui-events-close = Close
-ui-events-create-pick = Pick an event type.
+ui-events-create-pick = What do you want to create?
 ui-event-date-past = The event date is before the displayed date: an event cannot change the past.
 ui-event-origin-user = User
 ui-event-origin-simulation = Simulation
@@ -220,11 +224,14 @@ ui-inspector-aim = Aim at this body…
 
 # Formulaires d'événement : titres, actions, moment (U3c)
 ui-form-title-modify = Change { $name }
-ui-form-title-spawn = Create a body
+ui-form-title-spawn-asteroid = Create an asteroid
+ui-form-title-spawn-meteor = Create a meteor
+ui-form-title-launch = Launch a body (target: { $name })
 ui-form-title-remove = Remove { $name }
 ui-form-title-fidelity = Region fidelity
 ui-form-apply = Apply
 ui-form-create = Create
+ui-form-launch = Launch
 ui-form-remove = Remove
 ui-form-cancel = Cancel
 ui-form-when = When
