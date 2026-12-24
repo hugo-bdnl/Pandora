@@ -5,7 +5,7 @@ _Mis à jour : 2026-12-24 (lots 3 et 3b clos, lot 5a lancé)_
 ## Phase
 
 **E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : spec acceptée, phase **Développement**, lot 5 (`docs/00-cadrage/perimetre.md` § E2.1).
-Décisions : `docs/00-cadrage/decisions-owner.md` (D169 dernière).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D170 dernière).
 
 ## Cap
 
