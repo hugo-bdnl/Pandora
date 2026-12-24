@@ -125,6 +125,12 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 - Rapport de système complet après un événement (D107) : livrable E2.2.
 - Comblement procédural des zones non cartographiées des lunes (D105) : spec E4.
 
+## Supernova et fusion d'étoiles (cadrage E2.2 et E2.4)
+
+- Attente owner (2026-12-24) : une étoile créée sur une autre « part en supernova » et ravage un rayon lié à la puissance. À cadrer en
+  E2.2 : destruction selon l'énergie reçue (en 1/d²) ; dire à l'utilisateur pourquoi une fusion ordinaire n'explose pas et lui proposer
+  l'explosion forcée (EF-56). Fusion réaliste de deux étoiles : E2.4 (A7).
+
 ## Transverses
 
 - Avant E3 : ADR chargement / niveau de détail selon la caméra (idée owner du 2026-12-24 : ne garder en mémoire que la zone regardée,
