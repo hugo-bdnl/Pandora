@@ -46,6 +46,13 @@ _Version : 2026-12-23 (D147 à D159). Demande owner : le moteur gère toutes sor
 | Actions des civilisations : guerre, commerce, colonisation, lancements | Calculées par le moteur, décidées par l'IA | Non | E7 à E9 | Non précisée | D123, D127, D130 |
 | Découverte de physique spéculative | Nouvelles technologies, étiquetées | Non | E10 | Non précisée | D129, D133 |
 
+## Règle commune : forcer un événement extrême (D168, EF-59)
+
+Un événement extrême arrive seul quand le modèle physique le prévoit. L'utilisateur, et lui seul, peut aussi le forcer ; il porte alors la
+marque « hors modèle » si la physique ne le prévoyait pas. Concernés : supernova, destruction d'une planète, rupture par marée, et les événements
+A1 et A4 à A14 ci-dessous. Les marées à long terme (A2) et la pression de radiation (A3) sont des effets continus, pas des événements : rien à
+déclencher `[proposition orchestrateur]`.
+
 ## Événements placés par D159
 
 Ils n'étaient prévus dans aucun livrable ; l'owner les a tous placés par domaine (D159), aucun en E2.1. Le livrable exact des étapes 3 et 4, les exigences et les animations seront fixés au cadrage de chaque étape.

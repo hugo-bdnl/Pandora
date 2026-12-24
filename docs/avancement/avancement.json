@@ -76,7 +76,7 @@
         },
         {
           "id": "E2.4", "nom": "Événements extrêmes",
-          "faire": "Provoquer et observer les événements les plus violents.",
+          "faire": "Provoquer et observer les événements les plus violents, même quand la physique ne les prévoit pas.",
           "jalon": "À fixer au cadrage d'E2.4.",
           "contenu": ["Fragmentation réelle", "Marées à long terme", "Pression de radiation", "Comètes actives", "Fusion d'étoiles", "Échange de masse et novae", "Fusion d'objets compacts", "Trou noir actif", "Sursaut gamma"]
         }
