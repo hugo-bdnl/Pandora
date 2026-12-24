@@ -28,7 +28,8 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 **E2.1**, branche `feat/e2.1-0` (réunit tout), spec `docs/specs/005-e2.1-createur.md`. Lots 0 à 5 faits, relus et essayés dans le
 produit (D166 à D174). Barrière complète 3051/3051, niveau lent 49/49.
 **Lot 6 Recette** : campagne officielle n° 2 sur `410166e`, tous les seuils tenus (`measurements/e21-final/official/LECTURE.md`).
-Rapport `005-e2.1-createur.validation.md` : reste CA-195 (captures, vidéo).
+Rapport `005-e2.1-createur.validation.md` : reste CA-195 : captures prêtes, version jouable
+`D:\Projects\Pandora-jeu\Pandora-0.2.0\pandora.exe` (hors dépôt), déroulé `measurements/e21-final/VIDEO.md`.
 
 ## Prochaines étapes
 
