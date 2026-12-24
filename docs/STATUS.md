@@ -28,13 +28,12 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 **E2.1**, branche `feat/e2.1-0` (réunit tout), spec `docs/specs/005-e2.1-createur.md`. Lots 0 à 5 faits, relus et essayés dans le
 produit (D166 à D174). Barrière complète 3051/3051, niveau lent 49/49.
 **Lot 6 Recette** : campagne officielle n° 2 sur `410166e`, tous les seuils tenus (`measurements/e21-final/official/LECTURE.md`).
-Rapport `005-e2.1-createur.validation.md` : restent CA-195 (captures, vidéo) et la couverture de CA-196.
+Rapport `005-e2.1-createur.validation.md` : reste CA-195 (captures, vidéo).
 
 ## Prochaines étapes
 
-1. Couverture (CA-196).
-2. Captures à valider, vidéo jouée par l'owner, release (CA-195).
-3. Feu vert owner, puis fusion dans `main` et poussée. E2.3 gagne l'impact vu de l'espace (D173, EF-61).
+1. Captures à valider, vidéo jouée par l'owner, release (CA-195).
+2. Feu vert owner, puis fusion dans `main` et poussée. E2.3 gagne l'impact vu de l'espace (D173, EF-61).
 
 ## En attente owner
 
