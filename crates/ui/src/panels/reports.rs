@@ -353,7 +353,55 @@ fn header(ui: &mut egui::Ui, state: &mut ReportsPanelState, types: &[String], ca
     });
 }
 
-/// Une ligne : un bouton sur deux lignes ; inactif et dit comme tel sans rapport.
+/// Interligne entre les astres et le type d'une ligne, points.
+const LINE_GAP: f32 = 2.0;
+
+/// Hauteur d'une ligne de la liste : les astres, puis le type et la date en petit.
+fn row_height(ui: &egui::Ui) -> f32 {
+    ui.text_style_height(&egui::TextStyle::Button)
+        + ui.text_style_height(&egui::TextStyle::Small)
+        + LINE_GAP
+        + 2.0 * ui.spacing().button_padding.y
+}
+
+/// Un texte d'une seule ligne, coupé à `width`.
+fn one_line(
+    ui: &egui::Ui,
+    text: &str,
+    style: egui::TextStyle,
+    color: egui::Color32,
+    width: f32,
+) -> std::sync::Arc<egui::Galley> {
+    let font = style.resolve(ui.style());
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, color);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width);
+    ui.painter().layout_job(job)
+}
+
+/// Les astres en premier, le type et la date en discret : chaque texte est coupé à part.
+fn paint_row(ui: &egui::Ui, response: &egui::Response, bodies: &str, head: &str) {
+    let visuals = ui.style().interact(response);
+    let rect = response.rect;
+    ui.painter().rect(
+        rect,
+        visuals.corner_radius,
+        visuals.weak_bg_fill,
+        visuals.bg_stroke,
+        egui::StrokeKind::Inside,
+    );
+    let pad = ui.spacing().button_padding;
+    let width = rect.width() - 2.0 * pad.x;
+    let color = visuals.text_color();
+    let first = one_line(ui, bodies, egui::TextStyle::Button, color, width);
+    let weak = ui.visuals().weak_text_color();
+    let second = one_line(ui, head, egui::TextStyle::Small, weak, width);
+    let top = rect.min + pad;
+    let below = top + egui::vec2(0.0, first.size().y + LINE_GAP);
+    ui.painter().galley(top, first, color);
+    ui.painter().galley(below, second, weak);
+}
+
+/// Une ligne cliquable ; inactive et dite comme telle sans rapport.
 fn line(ui: &mut egui::Ui, entry: &ReportEntry, height: f32, catalog: &Catalog) {
     let head = catalog.tr(
         ui::REPORTS_ROW,
@@ -370,12 +418,20 @@ fn line(ui: &mut egui::Ui, entry: &ReportEntry, height: f32, catalog: &Catalog) 
             &[("bodies", Arg::Str(&entry.bodies))],
         )
     };
-    let button = egui::Button::new(format!("{head}\n{bodies}"))
-        .wrap_mode(egui::TextWrapMode::Truncate)
-        .min_size(egui::vec2(ui.available_width(), height));
-    if ui.add_enabled(entry.available, button).clicked() {
-        events::request_report(ui.ctx(), entry.event);
-    }
+    ui.add_enabled_ui(entry.available, |ui| {
+        let size = egui::vec2(ui.available_width(), height);
+        let (_, response) = ui.allocate_exact_size(size, egui::Sense::click());
+        response.widget_info(|| {
+            let label = format!("{bodies}\n{head}");
+            egui::WidgetInfo::labeled(egui::WidgetType::Button, entry.available, label)
+        });
+        if ui.is_rect_visible(response.rect) {
+            paint_row(ui, &response, &bodies, &head);
+        }
+        if response.clicked() {
+            events::request_report(ui.ctx(), entry.event);
+        }
+    });
 }
 
 /// Panneau de gauche, à la place de celui des événements.
@@ -408,11 +464,12 @@ pub fn show(
                     ui.label(catalog.tr(ui::REPORTS_EMPTY, &[]));
                     return;
                 }
-                let height = 2.0 * ui.text_style_height(&egui::TextStyle::Button)
-                    + 2.0 * ui.spacing().button_padding.y;
+                let height = row_height(ui);
                 egui::ScrollArea::vertical()
                     .id_salt("ui-reports-list")
                     .max_height(max_height)
+                    // Sans cela, la zone défilante d'un cadre flottant reste à la hauteur par défaut d'egui.
+                    .min_scrolled_height(max_height)
                     .auto_shrink([false, true])
                     .show_rows(ui, height, listing.len(), |ui, range| {
                         for at in range {

@@ -292,3 +292,89 @@ fn ca209_without_any_report_the_panel_says_so() {
         );
     }
 }
+
+/// Un texte réellement peint : ses lignes après mise en page, et s'il est entier dans sa zone visible.
+struct Painted {
+    lines: Vec<String>,
+    /// Lignes demandées par le texte mis en page.
+    asked: usize,
+    rect: egui::Rect,
+    visible: bool,
+}
+
+fn collect(shape: &egui::Shape, clip: egui::Rect, out: &mut Vec<Painted>) {
+    match shape {
+        egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| collect(s, clip, out)),
+        egui::Shape::Text(text) => {
+            let rect = text.galley.rect.translate(text.pos.to_vec2());
+            out.push(Painted {
+                lines: text
+                    .galley
+                    .rows
+                    .iter()
+                    .map(|row| row.glyphs.iter().map(|g| g.chr).collect())
+                    .collect(),
+                asked: text.galley.job.text.lines().count(),
+                rect,
+                visible: clip.expand(1.0).contains_rect(rect),
+            });
+        }
+        _ => {}
+    }
+}
+
+/// Textes peints dans le panneau de gauche à la dernière image.
+fn panel_texts(h: &egui_kittest::Harness<'_, kit::App>) -> Vec<Painted> {
+    let mut out = Vec::new();
+    for clipped in &h.output().shapes {
+        collect(&clipped.shape, clipped.clip_rect, &mut out);
+    }
+    out.retain(|p| p.rect.left() < 560.0);
+    out
+}
+
+#[test]
+fn ca209_each_line_paints_its_bodies_first_and_the_list_fills_the_panel() {
+    let ids = Scene::reference().ids();
+    let (sun, earth) = (ids[0].0, Scene::reference().earth().0);
+    let events = (1..=30)
+        .map(|i| {
+            let payload = json!({"target": sun, "projectile": earth});
+            envelope(i, i as f64, "impact", payload)
+        })
+        .collect();
+    let scene = scene_with(events, 50.0);
+    let notices: Vec<_> = (1..=30).map(|i| notice(i, "event-report-impact")).collect();
+    let c = catalog(Lang::En);
+    let mut h = kit::harness(&scene, None, |view| {
+        view.notices = &notices;
+        view.t_tdb_s = 50.0;
+    });
+    h.set_size(egui::vec2(1536.0, 864.0));
+    h.run();
+    h.get_by_label(&c.tr("ui-reports-button", &[])).click();
+    for _ in 0..4 {
+        h.run();
+    }
+    let texts = panel_texts(&h);
+    let starting = |prefix: &str| -> Vec<&Painted> {
+        texts
+            .iter()
+            .filter(|p| p.visible && p.lines.first().is_some_and(|l| l.starts_with(prefix)))
+            .collect()
+    };
+    let bodies = starting("Projectile: ");
+    let heads = starting(&c.tr("event-report-impact", &[]));
+    assert!(bodies.len() >= 10, "lignes visibles : {}", bodies.len());
+    assert!(heads.len() >= 10, "types et dates : {}", heads.len());
+    assert!(
+        bodies[0].rect.top() < heads[0].rect.top(),
+        "les astres d'abord"
+    );
+    let shown = bodies[0].lines.concat();
+    assert!(shown.contains("target: "), "{shown}");
+    // Aucun texte du panneau ne perd une ligne à la mise en page.
+    for p in &texts {
+        assert!(p.lines.len() >= p.asked, "tronqué : {:?}", p.lines);
+    }
+}
