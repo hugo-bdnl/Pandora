@@ -4,7 +4,7 @@ _Mis à jour : 2026-12-24 (lots 3 et 4 d'E2.1 réunis, D167)_
 
 ## Phase
 
-**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : spec acceptée, phase **Développement**, lot 1 (`docs/00-cadrage/perimetre.md` § E2.1).
+**E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : spec acceptée, phase **Développement**, lots 3 et 3b (`docs/00-cadrage/perimetre.md` § E2.1).
 Décisions : `docs/00-cadrage/decisions-owner.md` (D169 dernière).
 
 ## Cap
@@ -25,23 +25,23 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 
 ## En cours
 
-**E2.1**, branche `feat/e2.1-0`, spec `docs/specs/005-e2.1-createur.md`. Faits et relus : lots 0, 1, 2. **Lot 3** (interface et aperçu 3D) codé,
-relu une fois, corrigé, essayé dans le produit. Reste : essai final du menu.
-**Lot 4** (surfaces générées) terminé : aspect validé (D166), relu, corrigé, vu dans le produit ; commit `0890039` sur `feat/e2.1-4` (dossier
-`D:/Projects/Pandora-lumiere`), à réunir avec `feat/e2.1-0`. Barrière 2939/2941 avant le correctif d'un test, rejoué vert ; l'autre échec,
-`a_missing_full_set…`, tient à la jonction de données de ce dossier : à revoir vert après la réunion.
-Menu « Créer » refait (quatre entrées de même niveau) ; lots 3 et 4 réunis sur `feat/e2.1-4` (`416a16a`), à essayer à l'écran.
-En cours : **D167** (précise D165), règle de pas des astéroïdes avec une étoile proche, code (`physics-dev`, dossier principal).
+**E2.1**, branche `feat/e2.1-0`, spec `docs/specs/005-e2.1-createur.md`. Faits et relus : lots 0, 1, 2, 4 (surfaces, D166).
+**Lot 3** (interface, aperçu 3D, menu « Créer ») codé, relu, essayé. Règle D167 (étoile proche) codée et relue ; tests permanents de
+`TOL-53b` v2 en cours (`physics-dev`, dossier principal).
+**Lot 3b** (aide à la création, D169) codé et essayé : préréglages sourcés, comparaison à l'échelle, petit corps créé retrouvé, rejoint et
+suivi jusqu'à l'impact (CA-208). Retouches en cours (`ui-dev`) : suivi du survivant après un impact, unités de rayon, catégorie, exposants. Pas encore relu.
+Lots 3, 3b et 4 réunis sur `feat/e2.1-4` (`eb4691c`, dossier `D:/Projects/Pandora-lumiere`). Barrière complète et niveau lent **pas encore
+rejoués depuis la réunion** ; `a_missing_full_set…` à revoir vert dans le dossier principal.
 
 ## Prochaines étapes
 
-1. D167 : code, relecture, essai à l'écran avec une étoile à 2 au ; clôture du lot 3.
-2. Lot 3b, aide à la création (D169, CA-203 à CA-208) : exemples sourcés (`astrophysicist`), puis `ui-dev`.
-3. Réunir D167 et `feat/e2.1-4`, barrière complète et niveau lent ; puis lot 5 (système isolé), lot 6 (recette, campagne finale).
+1. Relire et commiter les deux travaux en cours ; passe `reviewer` du lot 3b.
+2. Réunir, barrière complète et niveau lent ; essai à l'écran avec une étoile à 2 au.
+3. Lot 5 (système isolé), lot 6 (recette, campagne finale).
 
 ## En attente owner
 
-Rien. PC au repos jusqu'au 2026-12-28 au moins.
+Aspect des formulaires à préréglages (CA-207), sans urgence. PC au repos jusqu'au 2026-12-28 au moins.
 
 ## Suivis
 

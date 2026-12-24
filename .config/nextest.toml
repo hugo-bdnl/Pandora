@@ -34,7 +34,7 @@ not (
   | (binary_id(=pandora-world::e12_1g_game_formats) & test(=a_typical_e12_game_fits_the_size_and_load_limits))
   | (binary_id(=pandora-app::e21_dt_max_bits) & test(=t19_c_existing_scenes_keep_their_bits_for_1_2_and_6_threads))
   | (binary_id(=pandora-world::e21_companion_determinism) & test(=t19_e_same_hash_for_every_fragment_count_slicing_and_replay_with_dissolved_moons))
-  | (binary_id(=pandora-world::e21_companion_star) & test(=t19_d_tol_53b_at_10_and_30_au_and_the_mutation_fails_it))
+  | (binary_id(=pandora-world::e21_companion_star) & test(=t19_d_tol_53b_v2_six_cases_and_the_mutation_fails_each_of_them))
   | (binary_id(=pandora-world::p5a_event_journal) & test(=p14_two_ten_year_runs_with_events_rewind_and_cancel_hash_equal))
   | (binary_id(=pandora-world::p5b_physics_t16) & test(=t16_c_sweep_moon_300_representative_phases))
   | (binary_id(=pandora-world::p5b_physics_t16) & test(=t16_c_sweep_moon_81))
