@@ -6,4 +6,5 @@
 - [E2.1 framing](project_e21_cadrage.md) — D147-D156, EF-47..58, ENF-27/28, E2.3, event catalogue, owner rule "nothing brought forward"; next IDs (2026-12-23)
 - [Spec 005 E2.1](project_spec005_e21.md) — proposed, CA-167..201, QO-1 open, next CA-202 (2026-12-23)
 - [E2.2 framing](project_e22_cadrage.md) — E2.2a/E2.2b, D177-D182, EF-63..70, ENF-29, R48-57; unplaced items; next IDs EF-71, ENF-30, R58 (2026-12-24)
+- [Spec 006 E2.2a](project_spec006_e22a.md) — proposed, CA-211..255, TX-22..63, QO-1 debris look; next CA-256, TX-64 (2026-12-24)
 - [Owner profile](user_owner_profile.md) — Hugo: French, options+recommendation only, max ambition, perf accepted, realism, honest labels

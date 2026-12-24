@@ -38,11 +38,11 @@ le § 7.7 de l'étude physique l'emporte (Q6, Q7, m6, m13, b6, b13).
 2. Périmètre, exigences et risques écrits (`perimetre.md` § E2.2a et § E2.2b). Moteur mesuré jusqu'à 10 000 ans
    (`measurements/e22-entree/LECTURE.md`). Modèle physique d'E2.2a écrit
    (`docs/physics/evenements-astres.md`, `TOL-89` à `TOL-98`) ; ADR-0033 (temps au-delà de 2076) accepté (D183, D184).
-3. Spec 006 d'E2.2a (`product-owner`, en cours), à valider par l'owner.
+3. Spec 006 d'E2.2a (`docs/specs/006-e2.2a-evenements-avance.md`, 45 CA) proposée ; après accord, lots A0 puis A1.1.
 
 ## En attente owner
 
-Rien de bloquant. Owner absent jusqu'au 2026-12-28 environ.
+Valider la spec 006 ; aspect d'un amas de débris avant E2.3 (QO-1). Owner absent jusqu'au 2026-12-28 environ.
 
 ## Suivis
 

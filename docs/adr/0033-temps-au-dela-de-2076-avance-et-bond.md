@@ -239,3 +239,10 @@ et d'un réveil avec 10⁴ astéroïdes ; délai d'arrêt ; mémoire de l'anneau
 ## Réponses de l'owner
 1. Lunes et astéroïdes pendant une avance de plus de 100 ans : option recommandée, avec la case pour les lunes (D183).
 2. Retour avant une avance de plus de 100 ans ou un bond : il s'efface, exception à D53 (D184).
+
+## Amendement 1 (2026-12-24, orchestrateur)
+Le modèle physique ([evenements-astres.md](../physics/evenements-astres.md) § 5), écrit après cet ADR, l'emporte sur trois points :
+1. Précision affichée : paliers de son § 5.1, rapportés au Soleil, et non ceux de LECTURE.md.
+2. Astéroïdes replacés après une avance : règle de son § 5.4 ; troyens et Hilda gardent leur résonance avec Jupiter.
+3. Pôle de la Terre : modèle de précession après 2076 (§ 5.3), codé au lot A1.1 avant toute référence figée au-delà de cette date. C'est la
+   seule formule de `sim` qui change ; les bits d'avant 2077 restent ceux d'E2.1 (`TOL-98` (b)).
