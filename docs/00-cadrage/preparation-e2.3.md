@@ -72,13 +72,14 @@ souvent connu avant d'être montré.
 | Option | Règle | Pour | Contre |
 |---|---|---|---|
 | A. Un ralenti adapté pour les trois événements (était recommandée) | Vitesse choisie pour que l'effet dure ≈ 5 à 10 s à l'écran ; seulement si l'effet serait visible dans l'image ; toute action de l'utilisateur sur la vitesse reprend la main | Tout devient visible, une seule règle | Étend D173 aux deux autres événements |
-| **B. Ralenti pour les impacts seulement (retenue)** | D173 à la lettre | Rien à décider | Supernova et destruction invisibles à grande vitesse |
+| **B. Ralenti pour les impacts seulement (retenue, étendue ensuite à la supernova)** | D173 à la lettre | Rien à décider | Supernova et destruction invisibles à grande vitesse |
 | C. Pas de ralenti, bouton « Revoir » | L'événement se rejoue après coup | Jamais d'interruption | Contraire à D173 ; on rate le direct |
 
-**Conséquences du choix B** :
+**Retenu par l'owner : ralenti pour les impacts et la supernova.** Conséquences :
 - une planète détruite par **collision** est un impact : elle a le ralenti ;
-- une **déchirure par marée** et une **supernova** gardent la vitesse choisie. À 1 an/s, l'arrivée de la matière dure une image ou deux et la
-  phase brillante ≈ 16 images ; pour les voir se dérouler, l'utilisateur ralentit lui-même ou revient en arrière.
+- une **déchirure par marée** garde la vitesse choisie ; à grande vitesse, l'utilisateur ralentit lui-même ou revient en arrière ;
+- la supernova demande une vitesse **variable** `[proposition]` : lente au départ de l'explosion et pendant le recul de la caméra (§ 5), puis de
+  plus en plus rapide pendant l'expansion (heures, puis jours), enfin retour à la vitesse choisie. Durée à l'écran à fixer sur prototype.
 
 À préciser dans la spec : plusieurs événements rapprochés (proposition : un seul ralenti pour l'ensemble, puis un délai minimal avant le suivant).
 
@@ -95,7 +96,8 @@ l'événement, sans bouton ; dès qu'elle est en place, elle redevient **libre**
 dehors, restent donc à faire.
 
 À préciser dans la spec `[propositions]` : recul seulement si la caméra est dans le système qui explose ; toute action sur la caméra pendant
-le recul l'interrompt. La vitesse du temps n'est pas ralentie (§ 4) : à grande vitesse, l'essentiel de l'expansion peut passer pendant le recul.
+le recul l'interrompt. Le ralenti (§ 4) commence avant l'explosion et couvre le recul,
+pour que l'expansion ne se joue pas avant que la caméra soit en place.
 
 Deux difficultés à traiter en conception :
 - ADR-0031 permet une étoile dont l'émission varie avec le temps, donc l'éclairage des planètes est prêt. Mais son calcul d'ombre suppose une
@@ -128,10 +130,10 @@ l'assumer et le dire dans le rapport d'impact.
 | Lot proposé | Contenu | Dépend de |
 |---|---|---|
 | 0 Entrée | Modèle physique des effets, prototype de volume lumineux mesuré sur la RX 6700 | Sources relues (§ 7) |
-| 1 Socle | Effets datés, passe de rendu, règle « visible ou non », ralenti des impacts | — |
+| 1 Socle | Effets datés, passe de rendu, règle « visible ou non », ralenti | — |
 | 2 Impacts | EF-61, démo comprise | 1 |
 | 3 Planète détruite | EF-57 | 1, E2.2 A3 |
-| 4 Supernova | EF-58, recul automatique de la caméra | 1, E2.2 A4 |
+| 4 Supernova | EF-58, recul automatique de la caméra, ralenti à vitesse variable | 1, E2.2 A4 |
 | 5 Recette | Captures, performance, bit-identité | 2 à 4 |
 
 Le lot 2 passe en premier parce qu'il ne dépend pas d'E2.2 et valide le ralenti sur le cas le plus simple.
@@ -168,7 +170,7 @@ Formules citées ici de seconde main ou non trouvées. Aucune ne doit entrer dan
 | # | Question | Choix |
 |---|---|---|
 | 1 | Planète détruite par collision (§ 3) | **A** : destruction, puis astre reformé en fusion, mention « estimation » |
-| 2 | Ralenti automatique (§ 4) | **B** : impacts seulement, comme D173 |
+| 2 | Ralenti automatique (§ 4) | Impacts (D173) **et supernova** ; pas la déchirure par marée |
 | 3 | Supernova (§ 5) | Recul et placement **automatiques** de la caméra, sans bouton, puis caméra libre |
 | 4 | Impacts montrés (§ 6) | **A** : le tableau du § 6 ; aucune trace au sol avant E4.1 |
 
