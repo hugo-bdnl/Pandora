@@ -46,7 +46,7 @@ Calculs de ce document, corps noirs.
 
 | Option | Pour | Contre |
 |---|---|---|
-| A. Filtre sur l'image finie | Un jour de travail, sans risque | Faux et trompeur : contraire à la règle « physique réelle » |
+| A. Filtre sur l'image finie | Très simple, sans risque | Faux et trompeur : contraire à la règle « physique réelle » |
 | **B. Une bande à la fois, calculée par astre (recommandée)** | Physique ; **mêmes passes de rendu**, avec d'autres coefficients, donc coût proche de l'actuel | Touche tous les shaders ; données à trouver hors du visible |
 | C. Rendu spectral complet (16 bandes ou plus) | Le plus juste, tous filtres possibles | Plusieurs fois le coût graphique ; hors budget |
 
