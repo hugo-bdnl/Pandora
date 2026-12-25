@@ -124,6 +124,8 @@ l'assumer et le dire dans le rapport d'impact.
 
 - Chaque effet est une **fonction pure de l'événement du journal et de la date affichée**. Pause, retour en arrière, sauvegarde et
   bit-identité en découlent sans rien stocker. Les morceaux dessinés ne sont jamais des corps de la simulation.
+- Chaque effet est décrit par sa **température et sa puissance rayonnée**, jamais par une couleur fixe : c'est plus juste, et cela permettra
+  l'infrarouge et l'ultraviolet ([idée](idee-vues-longueurs-onde.md)).
 - Particules évaluées sur la carte graphique (trajectoires calculées, pas intégrées) pour gerbes et débris ; volume lumineux
   simplifié pour boules de feu, nuages et coquille. Le halo lumineux (`bloom`) existe déjà.
 - Une passe de rendu à ajouter : le graphe actuel n'a pas d'emplacement pour des effets.

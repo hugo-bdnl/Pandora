@@ -1,6 +1,7 @@
 # Préparation du cadrage d'E2.4 : événements extrêmes
 
-_Version : 2026-12-25. Statut : **préparation, rien n'est décidé**. Écrit à partir de `main` (`e0d71e0`), sans voir la spec ni le code d'E2.2 (§ 7).
+_Version : 2026-12-25. Statut : **préparation ; les choix de l'owner sont au § 9**, à inscrire
+au journal des décisions par la session du PC. Écrit à partir de `main` (`e0d71e0`), sans voir la spec ni le code d'E2.2 (§ 7).
 Aucun numéro de décision, d'exigence ou de tolérance n'est attribué. À relire après E2.2 et E2.3, qui en changeront une partie._
 
 ## 1. Ce qui est déjà décidé
@@ -65,7 +66,7 @@ Calculs de ce document.
 
 | Option | Contenu | Pour | Contre |
 |---|---|---|---|
-| **A. Quatre parties livrées l'une après l'autre (recommandée)** | Ordre 1, 2, 3, 4 ; version jouable et recette à chaque partie | Un résultat visible à chaque fois ; on peut s'arrêter entre deux ; D159 respectée | E2 dure plus longtemps avant E3 |
+| **A. Quatre parties livrées l'une après l'autre (retenue)** | Ordre 1, 2, 3, 4 ; version jouable et recette à chaque partie | Un résultat visible à chaque fois ; on peut s'arrêter entre deux ; D159 respectée | E2 dure plus longtemps avant E3 |
 | B. Parties 1 à 3 en E2.4, partie 4 après E3 | Trous noirs, fusions compactes et sursauts après la galaxie | Rejoint la lumière déviée, déjà « après E3 » ; E3 arrive plus tôt | Révise D159 ; les événements les plus violents attendent |
 | C. Un seul livrable | Tout, une recette | Une seule recette | Très long sans rien à montrer ; risque R34 (projet jamais fini) |
 
@@ -76,7 +77,7 @@ l'évolution des étoiles et peut passer devant si E2.2 prend du retard.
 
 | Option | Pour | Contre |
 |---|---|---|
-| **A. Quelques gros morceaux simulés à fond, et un nuage de débris légers (recommandée)** | Orbites justes, anneau possible, vitesse tenue | Le nuage ne se regroupe pas tout seul |
+| **A. Quelques gros morceaux simulés à fond, et un nuage de débris légers (retenue)** | Orbites justes, anneau possible, vitesse tenue | Le nuage ne se regroupe pas tout seul |
 | B. Gros morceaux seulement | Simple et rapide | Pas d'anneau, spectacle pauvre |
 | C. Collision simulée comme un fluide (méthode SPH) | Le plus réaliste | Autre moteur physique, calcul long, hors du temps réel ; à garder comme référence hors ligne |
 
@@ -86,7 +87,7 @@ Nombre de gros morceaux à fixer par un banc de mesure ; ordre de grandeur propo
 
 | Option | Pour | Contre |
 |---|---|---|
-| **A. Effet calculé en permanence, visible grâce aux bonds dans le temps d'E2.2 (recommandée)** | Un seul outil pour les étoiles et les marées | Attend la partie 2 d'E2.2 |
+| **A. Effet calculé en permanence, visible grâce aux bonds dans le temps d'E2.2 (retenue)** | Un seul outil pour les étoiles et les marées | Attend la partie 2 d'E2.2 |
 | B. Réglage « marées accélérées », marqué « hors modèle » | Visible tout de suite | Fausse aussi le reste du système ; à expliquer |
 | C. Reporter A2 à l'étape 4 | Allège E2.4 | Révise D159 ; pas de rapprochement d'étoiles naturel pour A7 |
 
@@ -94,11 +95,17 @@ Nombre de gros morceaux à fixer par un banc de mesure ; ordre de grandeur propo
 
 | Option | Pour | Contre |
 |---|---|---|
-| **A. Disque noir et matière brillante, sans déviation de la lumière, limite affichée (recommandée)** | Suit le périmètre actuel | Loin de l'image connue du trou noir au halo déformé |
-| B. Avancer la lumière déviée dans cette partie | L'image que tout le monde attend | Chantier de rendu en plus ; révise le périmètre |
+| **A. Disque noir et matière brillante, sans déviation de la lumière, limite affichée (retenue, première version)** | Suit le périmètre actuel | Loin de l'image connue du trou noir au halo déformé |
+| **B. Avancer la lumière déviée dans cette partie (retenue, seconde version)** | L'image que tout le monde attend | Chantier de rendu en plus ; révise le périmètre |
 | C. Trou noir invisible, effets seuls | Très simple | Décevant |
 
-Si l'option B du § 5.1 est retenue, cette question attend E3 et la lumière déviée peut arriver en même temps.
+**Retenu par l'owner : A, puis B.** Deux lots `[proposition]` :
+1. disque noir et matière brillante, limite affichée ;
+2. lumière déviée : fond d'étoiles déformé, anneau de lumière, disque vu par-dessus et par-dessous. Dernier lot de la partie 4, qui peut se livrer sans lui.
+
+À prévoir dès le premier lot, pour ne pas le refaire : garder séparés le trou noir, sa matière et le fond de ciel. La difficulté du second est que les
+étoiles sont dessinées une à une : les dévier demande soit de déplacer chaque étoile, soit de passer par une image du ciel entier. Un essai comparera les
+deux. `perimetre.md` place aujourd'hui la lumière déviée après E3 : ligne à réviser.
 
 ## 6. Sources candidates
 
@@ -130,9 +137,14 @@ Titres et auteurs vérifiés sur arXiv ; **contenu non lu**, sauf mention contra
 - **Vitesse** : fragments et orbites très courtes menacent les seuils de D151. Un banc d'entrée est à prévoir pour les parties 1 et 4.
 - **Attente visuelle** : fusion de trous noirs et marées n'ont presque rien à montrer. À dire à l'owner dès le cadrage.
 
-## 9. Questions pour l'entretien
+## 9. Choix de l'owner (2026-12-25)
 
-1. **Découpage** : A, quatre parties successives (recommandée) ; B, astres compacts après E3 ; C, un seul livrable. (§ 5.1)
-2. **Fragmentation** : A, gros morceaux et nuage léger (recommandée) ; B, gros morceaux seulement ; C, simulation de fluide. (§ 5.2)
-3. **Marées** : A, avec les bonds dans le temps (recommandée) ; B, réglage accéléré ; C, à l'étape 4. (§ 5.3)
-4. **Trou noir** : A, sans lumière déviée (recommandée) ; B, avec ; C, invisible. (§ 5.4)
+| # | Question | Choix |
+|---|---|---|
+| 1 | Découpage (§ 5.1) | **A** : quatre parties successives, version jouable à chacune |
+| 2 | Fragmentation (§ 5.2) | **A** : gros morceaux simulés et nuage de débris légers |
+| 3 | Marées (§ 5.3) | **A** : calculées en permanence, visibles par les bonds dans le temps |
+| 4 | Trou noir (§ 5.4) | **A d'abord, puis B** : sans lumière déviée, puis avec |
+
+Reste à faire : le rapprochement du § 7, l'inscription au journal des décisions, la révision du périmètre (lumière déviée, création d'astres compacts), puis
+le cadrage détaillé de la partie 1. Idée liée : [vues en longueurs d'onde](idee-vues-longueurs-onde.md), utile surtout aux parties 1 et 4.
