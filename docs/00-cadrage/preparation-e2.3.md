@@ -20,8 +20,8 @@ Reste à cadrer : ce qu'on voit exactement, quand on ralentit, et ce qu'on affic
 
 ## 2. Ce que la physique donne à voir
 
-Calculs de ce document : image de 1080 px pour 60° de champ, caméra à la distance d'arrivée du vol automatique (5,29 rayons). Les valeurs
-publiées viennent de **résumés de recherche, articles non relus** (sites bloqués dans cette session) : voir § 7.
+Calculs de ce document : image de 1080 px pour 60° de champ, caméra à la distance d'arrivée du vol automatique (5,29 rayons). Formules
+relues dans les articles et domaines de validité : [effets-visuels.md](../physics/effets-visuels.md).
 
 | Événement | Taille à l'écran | Durée réelle | À 1 an/s, sans ralenti |
 |---|---|---|---|
@@ -31,20 +31,22 @@ publiées viennent de **résumés de recherche, articles non relus** (sites bloq
 | Boule de feu, astéroïde de 10 km sur Terre, 20 km/s | ≈ 9 px de diamètre | ≈ 30 min [2] | Invisible |
 | Panache sur Jupiter, type Shoemaker-Levy 9 (3 000 km) | ≈ 9 px de haut | ≈ 10 min de montée [3] | Invisible |
 | Planète détruite | Tout l'écran | Temps caractéristique √(R³/GM) : 13 min pour la Terre ; dispersion en heures | Invisible |
-| Supernova : la matière atteint 1 au | Tout le système | ≈ 4 h à 10 000 km/s | 2 images |
-| Supernova : la matière atteint 30 au (Neptune) | Tout le système | ≈ 5 jours | 1 image |
+| Supernova : la matière atteint 1 au | Tout le système | ≈ 4 à 8 h (10 000 à 5 000 km/s) | 2 images |
+| Supernova : la matière atteint 30 au (Neptune) | Tout le système | ≈ 5 à 10 jours | 1 à 2 images |
 | Supernova : phase brillante (étoile à enveloppe d'hydrogène) | — | ≈ 100 jours [4] | ≈ 16 images |
 
-Quatre conséquences :
+Cinq conséquences :
 
 1. **Sans ralenti, rien n'est visible** à grande vitesse. Le ralenti n'est pas un confort, il porte tout le livrable. D173 ne le prévoit que pour les impacts.
 2. **Un éclair plus petit qu'un pixel peut quand même se voir**, comme une étoile. Pour le météore de 10 m, l'énergie rayonnée (≈ 4 × 10¹² J, efficacité
-   de 1,5 × 10⁻³ [1]) étalée sur 1 s vaut ≈ 360 fois la lumière solaire renvoyée par le pixel lunaire en plein jour. C'est un total, lumière
-   infrarouge comprise : la part visible, nettement plus faible, reste à calculer. EF-61 (1) écrit « effet sous le pixel **ou** trop faible : rien » :
+   de 1,5 × 10⁻³ [1]) étalée sur 1 s vaut ≈ 360 fois la lumière solaire renvoyée par le pixel lunaire en plein jour. C'est un total, surtout
+   infrarouge ; en lumière visible, le rapport tombe à ≈ 40, ce qui reste bien visible. EF-61 (1) écrit « effet sous le pixel **ou** trop faible : rien » :
    à reformuler par « trop faible **pour être vu** », sinon presque aucun éclair ne sera dessiné.
-3. **La supernova avale la caméra.** Sa surface lumineuse atteint ≈ 10¹³ m, soit ≈ 67 au, en ≈ 12 jours si elle suit la matière à 10 000 km/s. Tout le système planétaire est
+3. **La supernova avale la caméra.** Sa surface lumineuse atteint ≈ 10¹³ m, soit ≈ 67 au, en ≈ 12 à 23 jours (10 000 à 5 000 km/s). Tout le système planétaire est
    dedans.
-4. **Les durées vont de 0,1 s à 100 jours.** Un facteur de ralenti unique ne convient pas : il doit s'adapter à l'événement, et varier pendant la supernova.
+4. **Une supernova ne commence pas par un grand éclair visible.** Le premier éclat est presque tout en ultraviolet ; l'éclat visible monte
+   ensuite et culmine ≈ 2 semaines plus tard. L'animation doit donc montrer une montée, pas un flash suivi d'une extinction.
+5. **Les durées vont de 0,1 s à 100 jours.** Un facteur de ralenti unique ne convient pas : il doit s'adapter à l'événement, et varier pendant la supernova.
 
 ## 3. Le point dur : ce que devient la planète détruite
 
@@ -102,7 +104,7 @@ pour que l'expansion ne se joue pas avant que la caméra soit en place.
 Deux difficultés à traiter en conception :
 - ADR-0031 permet une étoile dont l'émission varie avec le temps, donc l'éclairage des planètes est prêt. Mais son calcul d'ombre suppose une
   source plus petite que sa distance aux planètes, ce qui devient faux dès que la surface lumineuse les atteint.
-- L'exposition automatique est plafonnée. Avec ≈ 10³⁵ W [4], soit ≈ 260 millions de Soleils, il faut décider ce qu'on voit : éblouissement bref, puis adaptation.
+- L'exposition automatique est plafonnée. Au plateau, ≈ 10³⁵ W [4], soit ≈ 260 millions de Soleils : il faut décider ce qu'on voit à cette intensité.
 
 ## 6. Portée des impacts, technique et lots
 
@@ -129,7 +131,7 @@ l'assumer et le dire dans le rapport d'impact.
 
 | Lot proposé | Contenu | Dépend de |
 |---|---|---|
-| 0 Entrée | Modèle physique des effets, prototype de volume lumineux mesuré sur la RX 6700 | Sources relues (§ 7) |
+| 0 Entrée | Modèle physique des effets, prototype de volume lumineux mesuré sur la RX 6700 | Manques du § 7 comblés |
 | 1 Socle | Effets datés, passe de rendu, règle « visible ou non », ralenti | — |
 | 2 Impacts | EF-61, démo comprise | 1 |
 | 3 Planète détruite | EF-57 | 1, E2.2 A3 |
@@ -141,20 +143,20 @@ Le lot 2 passe en premier parce qu'il ne dépend pas d'E2.2 et valide le ralenti
 **Risques** : aspect artificiel des effets (une capture par type validée par l'owner, au plus tôt) ; coût plein écran quand la caméra est dans le
 nuage ; ralentis trop fréquents dans un système chaotique ; formules hors de leur domaine pour les impacts géants (marque « extrapolé »).
 
-## 7. Sources à relire avant la spec
+## 7. Sources
 
-Formules citées ici de seconde main ou non trouvées. Aucune ne doit entrer dans le code avant relecture par l'`astrophysicist`.
+Relues le 2026-12-25 dans le texte des articles : formules, constantes, domaines et **manques** dans
+[effets-visuels.md](../physics/effets-visuels.md), projet à valider par l'`astrophysicist`.
 
-| # | Sujet | Source | État |
-|---|---|---|---|
-| 1 | Éclairs lunaires : durée, température (≈ 1 600 à 3 100 K), efficacité lumineuse (5 × 10⁻⁴ à 5 × 10⁻³) | NELIOTA, A&A 2018 ([arXiv:1710.08915](https://arxiv.org/abs/1710.08915)) et bilan 2024 ([arXiv:2403.19613](https://arxiv.org/abs/2403.19613)) | Résumés seulement |
-| 2 | Boule de feu : `R = 0,002 E^{1/3}`, efficacité 3 × 10⁻³, transparence à 2 000–3 000 K (3 000 K pris ici) | Collins et al. 2005, déjà source d'`impacts.md` | Seconde main ; formule de durée utilisée ici (énergie rayonnée / flux de la demi-sphère) à vérifier |
-| 3 | Panache de Shoemaker-Levy 9 | [arXiv:1102.3117](https://arxiv.org/abs/1102.3117) ; Hammel et al. 1995 | Résumés seulement |
-| 4 | Courbe de lumière d'une supernova : éclat et durée selon énergie, masse, rayon | Kasen & Woosley 2009 ([arXiv:0910.1590](https://arxiv.org/abs/0910.1590)) ; éclat surestimé selon des travaux ultérieurs | Équations non lues ; 10³⁵ W, 100 j et 10 000 km/s sont des ordres de grandeur |
-| 5 | Vitesse et masse de la matière éjectée | Housen & Holsapple 2011, Icarus 211, 856 | Constantes non trouvées |
-| 6 | Premier éclat d'une supernova (≈ 1 000 s pour 500 rayons solaires) | Nakar & Sari 2010 | Résumé seulement ; durées discordantes entre sources |
-| 7 | Déchirure par marée | Malamud & Perets 2020 ([arXiv:1911.12068](https://arxiv.org/abs/1911.12068)) | Résumé seulement ; étudie des naines blanches |
-| 8 | État d'une planète après un impact géant (dilatée, en partie vaporisée) | Carter et al. 2020 ([arXiv:1912.04936](https://arxiv.org/abs/1912.04936)) | Résumé seulement |
+| # | Sujet | Source |
+|---|---|---|
+| 1 | Éclairs lunaires | NELIOTA : [arXiv:1710.08915](https://arxiv.org/abs/1710.08915), [arXiv:2403.19613](https://arxiv.org/abs/2403.19613) |
+| 2 | Boule de feu | Collins et al. 2005, éq. 32 à 35 |
+| 3 | Panache sur Jupiter | [arXiv:1102.3117](https://arxiv.org/abs/1102.3117) ; les 10 min de montée viennent d'un résumé, non relu |
+| 4 | Supernova | Kasen & Woosley 2009, [arXiv:0910.1590](https://arxiv.org/abs/0910.1590) ; Nakar & Sari 2010, [arXiv:1004.2496](https://arxiv.org/abs/1004.2496) |
+
+Trois manques à combler avant la spec : durée d'un éclair selon la taille du projectile, constantes d'éjection pour la roche, refroidissement
+d'une planète après une collision géante.
 
 ## 8. À rapprocher de la session du PC
 
@@ -163,7 +165,8 @@ Formules citées ici de seconde main ou non trouvées. Aucune ne doit entrer dan
    l'instant et la marque « hors modèle ». Les ajouter maintenant évite de changer le format de sauvegarde en E2.3.
 3. **E2.2, lot A4** : une planète proche est-elle détruite par l'explosion ? Si oui, EF-57 gagne un troisième déclencheur.
 4. **E2.2, lot A1** : la vitesse maximale et l'avance de la simulation changent-elles avec la plage étendue ? Les calculs du § 4 sont à refaire dans ce cas.
-5. **Sources** : le modèle physique d'E2.2 a peut-être déjà relu les sources 4, 6 et 7.
+5. **Sources** : le modèle physique d'E2.2 a peut-être déjà choisi d'autres sources pour la supernova et la déchirure ; en cas
+   d'écart, c'est lui qui fait foi.
 
 ## 9. Choix de l'owner (2026-12-25)
 
