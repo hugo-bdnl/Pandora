@@ -1,7 +1,7 @@
 # Idée : voir l'univers dans d'autres longueurs d'onde
 
-_Version : 2026-12-25. Demande de l'owner : pouvoir passer en infrarouge, ultraviolet, etc., « car tout ne se voit pas dans l'espace ». Statut : **étude d'une
-idée, rien n'est décidé**. Lue dans le code de `main` (`e0d71e0`). Aucun numéro attribué._
+_Version : 2026-12-25. Demande de l'owner : pouvoir passer en infrarouge, ultraviolet, etc., « car tout ne se voit pas dans l'espace ». Statut : **calendrier du § 6
+validé par l'owner le 2026-12-25**, à inscrire au journal des décisions par la session du PC ; le reste est une étude. Lue dans le code de `main` (`e0d71e0`). Aucun numéro attribué._
 
 **Verdict : faisable, et bien préparé par ce qui existe.** À une condition : ce ne sont pas des filtres posés sur l'image, mais une autre façon de la calculer.
 
@@ -81,7 +81,9 @@ Terre : elles deviennent fausses en s'éloignant, et doivent s'effacer.
 
 ## 6. Quand le faire
 
-| Étape proposée | Contenu | Pourquoi là |
+**Calendrier validé par l'owner (2026-12-25).**
+
+| Étape | Contenu | Pourquoi là |
 |---|---|---|
 | **E2.3** | Rien de visible, mais **une règle** : chaque effet décrit sa température et sa puissance, jamais une couleur fixe | Coûte presque rien maintenant ; évite de tout refaire |
 | **V1, entre E2.3 et E2.4** | Visible, proche infrarouge, chaleur, ultraviolet ; étoiles, planètes, impacts, supernova | Données déjà là ; enrichit tout ce qui suit |
@@ -89,7 +91,7 @@ Terre : elles deviennent fausses en s'éloignant, et doivent s'effacer.
 | **V3, avec E3** | Radio, micro-ondes, gamma : cartes du ciel réelles | Va avec la Voie lactée |
 | **E4.2** | Atmosphères par bande | Modèle d'atmosphère revu à ce moment |
 
-Alternative : tout reporter à E3, ce qui préserve l'ordre strict des étapes (D124), mais montre les événements extrêmes sans la vue qui les révèle.
+Écarté : tout reporter à E3. V1 s'ajoute donc entre deux livrables d'E2 : `perimetre.md` est à réviser (D124 fixe l'ordre des étapes).
 
 Budget proposé : ≤ 0,3 ms de carte graphique en plus par rapport au visible, à mesurer sur un prototype. Une décision d'architecture (ADR) est nécessaire avant V1, car
 tous les shaders sont concernés.
@@ -99,4 +101,4 @@ tous les shaders sont concernés.
 1. `astrophysicist` : bandes exactes, écart des étoiles au corps noir, températures jour / nuit, albédos par bande, avec sources.
 2. `solution-architect` : unité commune de l'image hors du visible, ADR.
 3. `render-dev` : prototype « Chaleur » sur la Terre et la Lune, coût mesuré.
-4. Owner : validation du calendrier du § 6.
+4. Session du PC : inscrire le calendrier au journal des décisions, placer V1 à V3 dans `perimetre.md`, créer les exigences.
