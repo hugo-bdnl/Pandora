@@ -1,6 +1,7 @@
 # Préparation du cadrage d'E2.3 : événements vus de l'espace
 
-_Version : 2026-12-25. Statut : **préparation, rien n'est décidé**. Écrit hors du PC de l'owner, à partir de `main` (`e0d71e0`), **sans
+_Version : 2026-12-25. Statut : **préparation ; les quatre choix de l'owner sont au § 9**, à inscrire
+au journal des décisions par la session du PC. Écrit hors du PC de l'owner, à partir de `main` (`e0d71e0`), **sans
 voir la spec ni le modèle physique d'E2.2**, qui n'étaient pas poussés. À rapprocher d'eux avant l'entretien (§ 8). Aucun numéro de décision,
 d'exigence ou de tolérance n'est attribué ici._
 
@@ -54,7 +55,7 @@ Quatre conséquences :
 
 | Option | On voit | Pour | Contre |
 |---|---|---|---|
-| **A. Destruction, puis astre reformé en fusion (recommandée)** | Éclatement, nuage, puis corps incandescent là où la simulation le place ; mention « estimation : fragments non simulés » | Spectacle complet dès E2.3 ; image et simulation concordent à la fin | Le retour d'un astre entier est faux pour les cas les plus violents ; la mention le dit |
+| **A. Destruction, puis astre reformé en fusion (retenue)** | Éclatement, nuage, puis corps incandescent là où la simulation le place ; mention « estimation : fragments non simulés » | Spectacle complet dès E2.3 ; image et simulation concordent à la fin | Le retour d'un astre entier est faux pour les cas les plus violents ; la mention le dit |
 | B. Marée seulement ; collision reportée en E2.4 | Collision : gros éclair, puis astre fusionné | Rien de faux | EF-57 réduite ; choc de deux planètes peu spectaculaire |
 | C. Avancer la fragmentation réelle (A1) avant E2.3 | Vrais fragments en orbite | Le plus juste | Gros chantier de physique, E2.3 retardée |
 
@@ -70,9 +71,14 @@ souvent connu avant d'être montré.
 
 | Option | Règle | Pour | Contre |
 |---|---|---|---|
-| **A. Un ralenti adapté pour les trois événements (recommandée)** | Vitesse choisie pour que l'effet dure ≈ 5 à 10 s à l'écran ; seulement si l'effet serait visible dans l'image ; toute action de l'utilisateur sur la vitesse reprend la main | Tout devient visible, une seule règle | Étend D173 aux deux autres événements |
-| B. Ralenti pour les impacts seulement | D173 à la lettre | Rien à décider | Supernova et destruction invisibles à grande vitesse |
+| A. Un ralenti adapté pour les trois événements (était recommandée) | Vitesse choisie pour que l'effet dure ≈ 5 à 10 s à l'écran ; seulement si l'effet serait visible dans l'image ; toute action de l'utilisateur sur la vitesse reprend la main | Tout devient visible, une seule règle | Étend D173 aux deux autres événements |
+| **B. Ralenti pour les impacts seulement (retenue)** | D173 à la lettre | Rien à décider | Supernova et destruction invisibles à grande vitesse |
 | C. Pas de ralenti, bouton « Revoir » | L'événement se rejoue après coup | Jamais d'interruption | Contraire à D173 ; on rate le direct |
+
+**Conséquences du choix B** :
+- une planète détruite par **collision** est un impact : elle a le ralenti ;
+- une **déchirure par marée** et une **supernova** gardent la vitesse choisie. À 1 an/s, l'arrivée de la matière dure une image ou deux et la
+  phase brillante ≈ 16 images ; pour les voir se dérouler, l'utilisateur ralentit lui-même ou revient en arrière.
 
 À préciser dans la spec : plusieurs événements rapprochés (proposition : un seul ralenti pour l'ensemble, puis un délai minimal avant le suivant).
 
@@ -80,9 +86,16 @@ souvent connu avant d'être montré.
 
 | Option | On voit | Pour | Contre |
 |---|---|---|---|
-| **A. Caméra libre, et bouton « Prendre du recul » (recommandée)** | De près : éclat, puis matière qui arrive et enveloppe la vue, puis se dissipe. Le bouton éloigne la caméra pour voir la coquille entière | L'owner garde la main ; les deux vues existent | Deux rendus à soigner : dedans et dehors |
+| A. Caméra libre, et bouton « Prendre du recul » (était recommandée) | De près : éclat, puis matière qui arrive et enveloppe la vue, puis se dissipe. Le bouton éloigne la caméra pour voir la coquille entière | L'owner garde la main ; les deux vues existent | Deux rendus à soigner : dedans et dehors |
 | B. Recul automatique | La caméra s'éloigne seule au départ de l'explosion | Meilleure image garantie | Retire la caméra des mains de l'utilisateur ; contraire à l'esprit de D172 |
 | C. Vue extérieure seulement | Dedans, simple éblouissement | Moins de travail | On perd « ma planète voit arriver l'explosion » |
+
+**Retenu par l'owner : variante de A et B.** Au départ de l'explosion, la caméra recule et se place **automatiquement** pour cadrer
+l'événement, sans bouton ; dès qu'elle est en place, elle redevient **libre**, et l'utilisateur peut revenir dans la matière. Les deux rendus, dedans et
+dehors, restent donc à faire.
+
+À préciser dans la spec `[propositions]` : recul seulement si la caméra est dans le système qui explose ; toute action sur la caméra pendant
+le recul l'interrompt. La vitesse du temps n'est pas ralentie (§ 4) : à grande vitesse, l'essentiel de l'expansion peut passer pendant le recul.
 
 Deux difficultés à traiter en conception :
 - ADR-0031 permet une étoile dont l'émission varie avec le temps, donc l'éclairage des planètes est prêt. Mais son calcul d'ombre suppose une
@@ -115,10 +128,10 @@ l'assumer et le dire dans le rapport d'impact.
 | Lot proposé | Contenu | Dépend de |
 |---|---|---|
 | 0 Entrée | Modèle physique des effets, prototype de volume lumineux mesuré sur la RX 6700 | Sources relues (§ 7) |
-| 1 Socle | Effets datés, passe de rendu, règle « visible ou non », ralenti | — |
+| 1 Socle | Effets datés, passe de rendu, règle « visible ou non », ralenti des impacts | — |
 | 2 Impacts | EF-61, démo comprise | 1 |
 | 3 Planète détruite | EF-57 | 1, E2.2 A3 |
-| 4 Supernova | EF-58 | 1, E2.2 A4 |
+| 4 Supernova | EF-58, recul automatique de la caméra | 1, E2.2 A4 |
 | 5 Recette | Captures, performance, bit-identité | 2 à 4 |
 
 Le lot 2 passe en premier parce qu'il ne dépend pas d'E2.2 et valide le ralenti sur le cas le plus simple.
@@ -150,9 +163,13 @@ Formules citées ici de seconde main ou non trouvées. Aucune ne doit entrer dan
 4. **E2.2, lot A1** : la vitesse maximale et l'avance de la simulation changent-elles avec la plage étendue ? Les calculs du § 4 sont à refaire dans ce cas.
 5. **Sources** : le modèle physique d'E2.2 a peut-être déjà relu les sources 4, 6 et 7.
 
-## 9. Questions pour l'entretien
+## 9. Choix de l'owner (2026-12-25)
 
-1. **Planète détruite par collision** : A, astre reformé en fusion (recommandée) ; B, marée seulement ; C, fragmentation réelle d'abord. (§ 3)
-2. **Ralenti** : A, adapté, pour les trois événements (recommandée) ; B, impacts seulement ; C, bouton « Revoir ». (§ 4)
-3. **Supernova** : A, caméra libre et bouton de recul (recommandée) ; B, recul automatique ; C, vue extérieure seulement. (§ 5)
-4. **Impacts** : A, le tableau du § 6 (recommandée) ; B, astres sans atmosphère seulement, le reste plus tard ; C, ajouter aussi une trace simple au sol avant E4.1.
+| # | Question | Choix |
+|---|---|---|
+| 1 | Planète détruite par collision (§ 3) | **A** : destruction, puis astre reformé en fusion, mention « estimation » |
+| 2 | Ralenti automatique (§ 4) | **B** : impacts seulement, comme D173 |
+| 3 | Supernova (§ 5) | Recul et placement **automatiques** de la caméra, sans bouton, puis caméra libre |
+| 4 | Impacts montrés (§ 6) | **A** : le tableau du § 6 ; aucune trace au sol avant E4.1 |
+
+Reste à faire : le rapprochement du § 8, l'inscription au journal des décisions, la mise à jour des exigences (EF-57, EF-58, EF-61 (1)), puis la spec.
