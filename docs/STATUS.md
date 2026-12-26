@@ -5,7 +5,7 @@ _Mis à jour : 2026-12-24 (E2.1 terminée, cadrage d'E2.2 en préparation)_
 ## Phase
 
 **E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : recette close (D175), **pas encore fusionnée**. **E2.2 Astres vivants** : préparation du cadrage.
-Décisions : `docs/00-cadrage/decisions-owner.md` (D176 dernière).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D175 dernière).
 
 ## Cap
 
@@ -40,8 +40,6 @@ Campagne `measurements/e21-final/official/LECTURE.md`. Version jouable `D:\Proje
 Accord pour fusionner et pousser E2.1. Entretien de cadrage d'E2.2. Owner absent jusqu'au 2026-12-28 environ.
 
 ## Suivis
-
-Nouveau souhait owner : une carte (D176). À aborder au prochain entretien : `docs/00-cadrage/notes-carte-et-galaxie.md`.
 
 `docs/SUIVIS.md`, une ligne par point. À retenir : fenêtre blanche au lancement ; impact de la démo du côté sombre de la Lune ; baisse de
 débit du PC à expliquer (D145) ; Obéron (D143) ; test `u4_demo_plays_without_intervention` intermittent.
