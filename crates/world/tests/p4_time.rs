@@ -508,17 +508,21 @@ fn ef07_dates_outside_the_range_are_refused_and_change_nothing() {
             Err(WorldError::OutOfRange(t)) => assert!(t == bad || (t.is_nan() && bad.is_nan())),
             other => panic!("{bad} : {other:?}"),
         }
-        assert!(matches!(
-            world.rewind_to(bad),
-            Err(WorldError::OutOfRange(_))
-        ));
+        // Le retour arrière vit dans la plage de SIMULATION (ADR-0033 § 2) : après 2076, c'est « le futur », pas la plage.
+        match world.rewind_to(bad) {
+            Err(WorldError::OutOfRange(_)) => {
+                assert!(pandora_world::time::check_sim_range_tdb_s(bad).is_err());
+            }
+            Err(WorldError::RewindToFuture { .. }) => assert!(bad > T0_MAX_TDB_S),
+            other => panic!("{bad} : {other:?}"),
+        }
         assert_eq!(world.state_hash(), hash, "{bad} : le monde a changé");
     }
     assert_eq!(
-        pandora_world::time::check_range_tdb_s(T0_MIN_TDB_S).unwrap(),
+        pandora_world::time::check_start_range_tdb_s(T0_MIN_TDB_S).unwrap(),
         T0_MIN_TDB_S
     );
-    assert!(pandora_world::time::check_range_tdb_s(T0_MAX_TDB_S).is_ok());
+    assert!(pandora_world::time::check_start_range_tdb_s(T0_MAX_TDB_S).is_ok());
     // Les bornes elles-mêmes sont valides (inclusives).
     world
         .jump_to(&root, &ds, T0_MIN_TDB_S)

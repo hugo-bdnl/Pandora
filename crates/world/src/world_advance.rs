@@ -54,6 +54,7 @@ use crate::error::WorldError;
 use crate::event_status::EventStatus;
 use crate::region::{Occurrence, check_advance, invalid};
 use crate::snapshots::WorldSnapshot;
+use crate::time::SIM_MAX_TDB_S;
 use crate::world::{AdvanceReport, Engine, World};
 
 /// Issue de [`World::advance_regions`].
@@ -199,6 +200,10 @@ impl World {
     /// engagées avant la région qui échoue sont remises à leur instant d'avant (`advance_all_to`).
     pub fn advance_to(&mut self, t_tdb_s: f64) -> Result<AdvanceReport, WorldError> {
         check_advance(self.time_tdb_s, t_tdb_s)?;
+        // Au-delà, la partie enregistrée serait illisible (ADR-0033 § 2).
+        if t_tdb_s > SIM_MAX_TDB_S {
+            return Err(WorldError::OutOfRange(t_tdb_s));
+        }
         let mut backup = None;
         let result = self.advance_loop(t_tdb_s, &mut backup);
         if result.is_err()

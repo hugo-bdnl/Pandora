@@ -23,6 +23,7 @@ use crate::error::WorldError;
 use crate::event_status::{EventStatus, ReplaySlice, SkipReason};
 use crate::host::SLICE_MAX_S;
 use crate::region::invalid;
+use crate::time::SIM_MAX_TDB_S;
 use crate::view_states::pole_radec_rad;
 use crate::world::{AdvanceReport, World};
 use crate::world_regions::region_offset_m;
@@ -248,7 +249,9 @@ impl World {
             .registries
             .clone()
             .ok_or(WorldError::EventsUnavailable)?;
-        if !epoch_tdb_s.is_finite() {
+        // Même borne haute qu'au chargement (`world_save`) : aucune partie enregistrée n'est illisible (ADR-0033 § 2).
+        // Avant l'ancre, le refus reste le sien, plus bas.
+        if !epoch_tdb_s.is_finite() || epoch_tdb_s > SIM_MAX_TDB_S {
             return Err(WorldError::OutOfRange(epoch_tdb_s));
         }
         // `-0.0` désigne le même instant que `0.0` mais se trie avant lui (`total_cmp`) : on normalise.

@@ -19,12 +19,21 @@
 //! [`IauPole::direction_at`] (mêmes `alpha0`, `delta0`, même code : [`IauPole::angles_deg`]). Le zonal, la collision et le rendu
 //! lisent donc un seul modèle de pôle.
 //!
+//! **Terre après 2076** ([`crate::earth_precession`], `evenements-astres.md` § 5.3) : le modèle dont les coefficients sont
+//! exactement ceux de la Terre de `pck00011` (pôle séculaire seul) suit, après `T1`, la précession de long terme. La Terre
+//! est reconnue à ses coefficients, seule chose que le codec du champ zonal écrit : une partie relue retrouve le même
+//! modèle, sans un octet de plus.
+//!
 //! **Pôle cinématique** (EF-04 (3), CA-111) : ce modèle est une fonction PURE du temps. Aucun événement (EF-16, EF-20, EF-21 à
 //! EF-23) ne le lit ni ne l'écrit : le pôle d'un corps est donc bit-identique avant et après n'importe quel événement. Les
 //! transcendantes passent par `det_math` (D3, `libm`).
 
 use crate::constants::JULIAN_YEAR_S;
 use crate::det_math;
+use crate::earth_precession::{
+    EARTH_ALPHA0_DEG, EARTH_DELTA0_DEG, EARTH_PRECESSION_START_TDB_S, junction_offset,
+    pole_after_t1,
+};
 use crate::state::SimError;
 
 /// Secondes dans un siècle julien.
@@ -62,6 +71,8 @@ pub struct IauPole {
     pub(crate) delta_cos_terms_deg: Vec<(usize, f64)>,
     /// Absent : pôle seul (zonal, collision). Hors du codec de fichier du champ zonal (octets inchangés).
     prime_meridian: Option<PrimeMeridian>,
+    /// Terre seule : raccord de la précession à `T1`, déduit des coefficients (jamais écrit dans un fichier).
+    earth_junction: Option<[f64; 3]>,
 }
 
 impl IauPole {
@@ -99,14 +110,22 @@ impl IauPole {
                 "IauPole : indice d'angle hors de la table".into(),
             ));
         }
-        Ok(Self {
+        let is_earth =
+            alpha0_deg == EARTH_ALPHA0_DEG && delta0_deg == EARTH_DELTA0_DEG && angles.is_empty();
+        let mut pole = Self {
             alpha0_deg,
             delta0_deg,
             angles,
             alpha_sin_terms_deg,
             delta_cos_terms_deg,
             prime_meridian: None,
-        })
+            earth_junction: None,
+        };
+        if is_earth {
+            let iau_at_t1 = pole.direction_at(EARTH_PRECESSION_START_TDB_S);
+            pole.earth_junction = Some(junction_offset(iau_at_t1));
+        }
+        Ok(pole)
     }
 
     /// Le même pôle, avec le méridien origine `W` : polynôme `[w0, w1, w2]` (degrés, par jour, par jour²) et termes en `sin`
@@ -176,8 +195,19 @@ impl IauPole {
         (a.phase_deg + a.rate_deg_per_cy * t + a.accel_deg_per_cy2 * t * t) * DEG_TO_RAD
     }
 
+    /// Pôle de précession de la Terre à `t_tdb_s` ; `None` pour tout autre corps et jusqu'à `T1` compris.
+    fn precessed(&self, t_tdb_s: f64) -> Option<[f64; 3]> {
+        let offset = self.earth_junction?;
+        (t_tdb_s > EARTH_PRECESSION_START_TDB_S).then(|| pole_after_t1(t_tdb_s, offset))
+    }
+
     /// Ascension droite et déclinaison du pôle (degrés) à `t_tdb_s` (secondes TDB depuis J2000).
     pub fn angles_deg(&self, t_tdb_s: f64) -> (f64, f64) {
+        if let Some([x, y, z]) = self.precessed(t_tdb_s) {
+            // `atan2` des deux côtés : bien conditionné près du pôle de l'ICRF, contrairement à `asin(z)`.
+            let delta = det_math::atan2(z, (x * x + y * y).sqrt());
+            return (det_math::atan2(y, x) / DEG_TO_RAD, delta / DEG_TO_RAD);
+        }
         let t = t_tdb_s / JULIAN_CENTURY_S;
         let poly = |c: &[f64; 3]| c[0] + c[1] * t + c[2] * t * t;
         let theta_rad = |i: usize| self.theta_rad(i, t);
@@ -193,6 +223,9 @@ impl IauPole {
 
     /// Direction unitaire du pôle dans les axes ICRF à `t_tdb_s`.
     pub fn direction_at(&self, t_tdb_s: f64) -> [f64; 3] {
+        if let Some(k) = self.precessed(t_tdb_s) {
+            return k;
+        }
         let (alpha, delta) = self.angles_deg(t_tdb_s);
         let (alpha, delta) = (alpha * DEG_TO_RAD, delta * DEG_TO_RAD);
         let cos_delta = det_math::cos(delta);

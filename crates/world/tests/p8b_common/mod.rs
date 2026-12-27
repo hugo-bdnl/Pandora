@@ -15,7 +15,7 @@ use pandora_model::galactic::solar_system_origin;
 use pandora_scenario::{ImportLimits, ImportWarning, Scenario, Settings, read_file, write_file};
 use pandora_sim::constants::{DAY_S, JULIAN_YEAR_S};
 use pandora_world::snapshots::SnapshotPolicy;
-use pandora_world::time::{RANGE_MAX_TDB_S, RANGE_MIN_TDB_S};
+use pandora_world::time::{SIM_MAX_TDB_S, T0_MAX_TDB_S, T0_MIN_TDB_S};
 use pandora_world::{AdvanceReport, ScenarioMeta, SolarBuild, World, WorldConfig};
 use serde_json::Value;
 
@@ -95,8 +95,9 @@ pub fn kind(k: &str) -> EventKind {
 
 pub fn limits() -> ImportLimits<'static> {
     ImportLimits {
-        t_min_tdb_s: RANGE_MIN_TDB_S,
-        t_max_tdb_s: RANGE_MAX_TDB_S,
+        t_min_tdb_s: T0_MIN_TDB_S,
+        t0_max_tdb_s: T0_MAX_TDB_S,
+        t_max_tdb_s: SIM_MAX_TDB_S,
         first_runtime_object_id: FIRST_RUNTIME_OBJECT_ID,
         known_message_keys: &[],
         known_generators: &[],

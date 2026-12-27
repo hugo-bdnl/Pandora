@@ -20,7 +20,9 @@ use pandora_data::{DataRoot, DataSet};
 use pandora_sim::constants::{DAY_S, JULIAN_YEAR_S};
 use pandora_sim::to_hex;
 use pandora_world::snapshots::SnapshotPolicy;
-use pandora_world::time::{RANGE_MAX_TDB_S, RANGE_MIN_TDB_S, check_range_tdb_s};
+use pandora_world::time::{
+    SIM_MAX_TDB_S, T0_MAX_TDB_S, T0_MIN_TDB_S, check_sim_range_tdb_s, check_start_range_tdb_s,
+};
 use pandora_world::{AdvanceReport, EventStatus, SolarBuild, World, WorldConfig};
 use serde_json::{Value, json};
 
@@ -169,20 +171,24 @@ fn execute(args: &Args) -> Result<Value, String> {
 }
 
 /// Instant final demandé, refusé avant toute construction du monde s'il est invalide : durée au-delà de
-/// `RUN_MAX_YEARS`, départ ou fin hors de la plage de simulation (EF-07).
+/// `RUN_MAX_YEARS`, départ hors de la plage de départ ou fin hors de la plage de simulation (EF-07, ADR-0033 § 2).
 pub(crate) fn checked_end_tdb_s(t0_tdb_s: f64, years: f64) -> Result<f64, String> {
     if years > RUN_MAX_YEARS {
         return Err(format!("--years dépasse {RUN_MAX_YEARS} ans"));
     }
     let t_end_tdb_s = t0_tdb_s + years * JULIAN_YEAR_S;
-    for (name, t_tdb_s) in [("--t0", t0_tdb_s), ("fin (--t0 + --years)", t_end_tdb_s)] {
-        check_range_tdb_s(t_tdb_s).map_err(|_| {
-            format!(
-                "{name} = {t_tdb_s:e} s TDB hors de la plage de simulation \
-                 [{RANGE_MIN_TDB_S:e} ; {RANGE_MAX_TDB_S:e}]"
-            )
-        })?;
-    }
+    check_start_range_tdb_s(t0_tdb_s).map_err(|_| {
+        format!(
+            "--t0 = {t0_tdb_s:e} s TDB hors de la plage de départ \
+             [{T0_MIN_TDB_S:e} ; {T0_MAX_TDB_S:e}]"
+        )
+    })?;
+    check_sim_range_tdb_s(t_end_tdb_s).map_err(|_| {
+        format!(
+            "fin (--t0 + --years) = {t_end_tdb_s:e} s TDB hors de la plage de simulation \
+             [{T0_MIN_TDB_S:e} ; {SIM_MAX_TDB_S:e}]"
+        )
+    })?;
     Ok(t_end_tdb_s)
 }
 

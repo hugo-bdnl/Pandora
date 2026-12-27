@@ -60,7 +60,7 @@ use crate::error::WorldError;
 use crate::frame_state::FrameState;
 use crate::publish_view::PublishView;
 use crate::snapshots::SnapshotStats;
-use crate::time::{RANGE_MAX_TDB_S, SimClock, check_range_tdb_s};
+use crate::time::{SIM_MAX_TDB_S, SimClock, check_start_range_tdb_s};
 use crate::world::{AdvanceReport, World};
 use crate::world_events::EventsView;
 
@@ -963,7 +963,7 @@ impl Worker {
     fn jump(&mut self, t_tdb_s: f64, confirmed: bool) {
         let shared = Arc::clone(&self.shared);
         let mut world = lock(&shared.world);
-        let t_tdb_s = match check_range_tdb_s(t_tdb_s) {
+        let t_tdb_s = match check_start_range_tdb_s(t_tdb_s) {
             Ok(t) => t,
             Err(e) => {
                 self.reject(&e);
@@ -1129,9 +1129,9 @@ impl pacing::PacedWorld for Live<'_> {
     }
 }
 
-/// CA-138 : l'instant voulu ET le monde sont à la borne de la plage ; un monde en retard (voulu 2076, monde 2060) n'y est pas.
+/// CA-138 : l'instant voulu ET le monde sont à la borne de la plage ; un monde en retard (voulu 12077, monde 12060) n'y est pas.
 fn reached_range_end(wanted_tdb_s: f64, world_tdb_s: f64) -> bool {
-    wanted_tdb_s >= RANGE_MAX_TDB_S && world_tdb_s >= RANGE_MAX_TDB_S
+    wanted_tdb_s >= SIM_MAX_TDB_S && world_tdb_s >= SIM_MAX_TDB_S
 }
 
 #[cfg(test)]
@@ -1142,9 +1142,9 @@ mod tests {
 
     #[test]
     fn ca138_a_late_world_has_not_reached_the_end_of_the_range() {
-        assert!(reached_range_end(RANGE_MAX_TDB_S, RANGE_MAX_TDB_S));
-        assert!(!reached_range_end(RANGE_MAX_TDB_S, RANGE_MAX_TDB_S - 5.0e8));
-        assert!(!reached_range_end(RANGE_MAX_TDB_S - 1.0, RANGE_MAX_TDB_S));
+        assert!(reached_range_end(SIM_MAX_TDB_S, SIM_MAX_TDB_S));
+        assert!(!reached_range_end(SIM_MAX_TDB_S, SIM_MAX_TDB_S - 5.0e8));
+        assert!(!reached_range_end(SIM_MAX_TDB_S - 1.0, SIM_MAX_TDB_S));
     }
 
     #[test]

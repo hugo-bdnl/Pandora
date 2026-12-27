@@ -12,7 +12,7 @@ use pandora_i18n::keys::{time as time_keys, ui as ui_keys};
 use pandora_model::{MessageKey, ObjectId, Selection};
 use pandora_navigation::CameraModeRequest;
 use pandora_ui::{HostNoticeView, NoticeSeverity, ScaleMode, UiCommand};
-use pandora_world::time::{RANGE_MAX_TDB_S, RANGE_MIN_TDB_S};
+use pandora_world::time::{T0_MAX_TDB_S, T0_MIN_TDB_S};
 use pandora_world::{HostCommand, SimClock, TimeError, UtcDateTime, tdb_s_to_utc, utc_to_tdb_s};
 
 /// Réglages pilotés par l'UI, lus à chaque frame.
@@ -101,8 +101,8 @@ fn out_of_range(text: &str) -> HostNoticeView {
         ui_keys::DATE_OUT_OF_RANGE,
         vec![
             ("date".to_owned(), text.trim().to_owned()),
-            ("min".to_owned(), bound(RANGE_MIN_TDB_S + 1.0)),
-            ("max".to_owned(), bound(RANGE_MAX_TDB_S)),
+            ("min".to_owned(), bound(T0_MIN_TDB_S + 1.0)),
+            ("max".to_owned(), bound(T0_MAX_TDB_S)),
         ],
     )
 }
@@ -115,7 +115,7 @@ pub(crate) fn resolve_date(text: &str) -> Result<f64, Box<HostNoticeView>> {
         return Err(Box::new(out_of_range(text)));
     }
     match utc_to_tdb_s(&utc) {
-        Ok(t) if (RANGE_MIN_TDB_S..=RANGE_MAX_TDB_S).contains(&t) => Ok(t),
+        Ok(t) if (T0_MIN_TDB_S..=T0_MAX_TDB_S).contains(&t) => Ok(t),
         Ok(_) | Err(TimeError::BeforeLeapTable { .. }) => Err(Box::new(out_of_range(text))),
         Err(e) => Err(Box::new(refusal(time_keys::INVALID_DATE, e.message_args()))),
     }
@@ -315,7 +315,7 @@ mod tests {
 
     #[test]
     fn ef07_date_outside_1976_2076_is_refused_with_the_utc_bounds() {
-        // La plage est en TDB (`RANGE_MIN_TDB_S` = 1976-01-01 00:00 TDB = 1975-12-31 23:59:12.8 UTC) : la veille à
+        // La plage est en TDB (`T0_MIN_TDB_S` = 1976-01-01 00:00 TDB = 1975-12-31 23:59:12.8 UTC) : la veille à
         // 23:59:59 UTC est DANS la plage (écart au plan, § 10). Les refus sont testés de part et d'autre des bornes.
         for bad in [
             "1971-06-01 00:00:00",

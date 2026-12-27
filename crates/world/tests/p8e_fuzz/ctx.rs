@@ -7,7 +7,7 @@ use pandora_events::{
     EventContext, EventError, EventKind, EventOutcome, EventRegistry, EventType, Registries,
 };
 use pandora_scenario::ImportLimits;
-use pandora_world::time::{RANGE_MAX_TDB_S, RANGE_MIN_TDB_S};
+use pandora_world::time::{SIM_MAX_TDB_S, T0_MAX_TDB_S, T0_MIN_TDB_S};
 use serde_json::Value;
 
 pub const T0_S: f64 = 820_497_600.0;
@@ -104,8 +104,9 @@ impl Ctx {
 
 pub fn limits() -> ImportLimits<'static> {
     ImportLimits {
-        t_min_tdb_s: RANGE_MIN_TDB_S,
-        t_max_tdb_s: RANGE_MAX_TDB_S,
+        t_min_tdb_s: T0_MIN_TDB_S,
+        t0_max_tdb_s: T0_MAX_TDB_S,
+        t_max_tdb_s: SIM_MAX_TDB_S,
         first_runtime_object_id: FIRST_RUNTIME_OBJECT_ID,
         known_message_keys: &[],
         known_generators: &[(

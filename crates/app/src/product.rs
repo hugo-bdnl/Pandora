@@ -21,7 +21,7 @@ use pandora_navigation::CameraRig;
 use pandora_render::{Renderer, UiPaint};
 use pandora_sim::constants::GRAVITATIONAL_CONSTANT_M3_PER_KG_S2;
 use pandora_ui::{HostNoticeView, NoticeSeverity, Ui, UiView};
-use pandora_world::time::RANGE_MAX_TDB_S;
+use pandora_world::time::SIM_MAX_TDB_S;
 use pandora_world::{
     FrameState, HostHandle, HostNotice, SnapshotPolicy, SolarBuild, World, WorldConfig, spawn,
 };
@@ -94,10 +94,10 @@ pub struct HostFrame {
     pub stale: bool,
 }
 
-/// CA-138 : fin de la plage des éphémérides, lue sur la date PUBLIÉE de l'image (jamais sur l'instant voulu : un monde en
+/// CA-138 : fin de la simulation (ADR-0033 § 2), lue sur la date PUBLIÉE de l'image (jamais sur l'instant voulu : un monde en
 /// retard ou figé après un `Fatal` publie en deçà de la borne). La pause de l'horloge est faite par l'hôte (`Worker::produce`).
 pub fn at_range_end(published_tdb_s: f64) -> bool {
-    published_tdb_s >= RANGE_MAX_TDB_S
+    published_tdb_s >= SIM_MAX_TDB_S
 }
 
 /// Image vide : tampon de départ de `ProductSource::frame` (l'hôte l'échange à chaque `take_frame`).

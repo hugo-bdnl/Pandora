@@ -136,9 +136,11 @@ impl ImportWarning {
 /// Ce que l'appelant sait et que le fichier ne peut pas dire (plage de dates, identifiants, clés, générateurs, build).
 #[derive(Debug, Clone, Copy)]
 pub struct ImportLimits<'a> {
-    /// `world::time::RANGE_MIN_TDB_S`.
+    /// `world::time::T0_MIN_TDB_S`.
     pub t_min_tdb_s: f64,
-    /// `world::time::RANGE_MAX_TDB_S`.
+    /// Dernière date de DÉPART admise (`t0_tdb_s`) : `world::time::T0_MAX_TDB_S`.
+    pub t0_max_tdb_s: f64,
+    /// Dernière date simulée admise (date présentée, événements) : `world::time::SIM_MAX_TDB_S`.
     pub t_max_tdb_s: f64,
     /// `data::FIRST_RUNTIME_OBJECT_ID`.
     pub first_runtime_object_id: u64,

@@ -152,6 +152,7 @@ pub fn registries() -> Registries {
 pub fn limits() -> ImportLimits<'static> {
     ImportLimits {
         t_min_tdb_s: T_MIN,
+        t0_max_tdb_s: T_MAX,
         t_max_tdb_s: T_MAX,
         first_runtime_object_id: FIRST_RUNTIME,
         known_message_keys: KNOWN_KEYS,

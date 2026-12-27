@@ -112,6 +112,25 @@ impl Fixture {
         .expect("hôte")
     }
 
+    /// Hôte réel sur le monde du produit daté `t_tdb_s`, loin après 2076 (états de [`T0_TDB_S`], voir
+    /// `World::new_solar_relabelled`).
+    pub fn host_far(&self, t_tdb_s: f64) -> HostHandle {
+        let build = SolarBuild {
+            root: &self.root,
+            ds: &self.data,
+            test_masses: None,
+            origin: solar_system_origin(),
+            cfg: WorldConfig {
+                snapshot_policy: SnapshotPolicy::default(),
+                threads: std::thread::available_parallelism().map_or(1, usize::from),
+            },
+        };
+        let world =
+            World::new_solar_relabelled(Arc::clone(&self.registries), &build, T0_TDB_S, t_tdb_s)
+                .expect("monde daté");
+        spawn(world, self.root.clone(), Arc::clone(&self.data)).expect("hôte")
+    }
+
     /// Limites et préréglages comme l'application les remplit.
     pub fn events_cache(&self) -> EventsCache {
         EventsCache::ready(&self.data)

@@ -13,7 +13,7 @@
 use std::fmt;
 
 use pandora_data::calendar::days_from_civil;
-use pandora_data::{T0_MAX_TDB_S, T0_MIN_TDB_S};
+use pandora_sim::constants::JULIAN_YEAR_S;
 use pandora_sim::det_math;
 
 use crate::error::WorldError;
@@ -76,22 +76,36 @@ impl TimeError {
 
 // ------------------------------------------------------------------------------------------------ Plage et facteur
 
-/// Plage de temps de la simulation (D42, EF-07) : 1976-01-01 00:00 TDB, bornes incluses.
-pub const RANGE_MIN_TDB_S: f64 = T0_MIN_TDB_S;
-/// 2076-12-31 00:00 TDB, borne incluse.
-pub const RANGE_MAX_TDB_S: f64 = T0_MAX_TDB_S;
+/// Plage des dates de DÉPART (D42, EF-01, EF-07 ; ADR-0033 § 2) : date de départ, « Aller à une date », origine d'une partie
+/// ou d'un scénario. 1976-01-01 00:00 TDB à 2076-12-31 00:00 TDB, bornes incluses (`data/`, grilles Horizons).
+pub use pandora_data::{T0_MAX_TDB_S, T0_MIN_TDB_S};
+/// Fin de la SIMULATION (ADR-0033 § 2, D178) : `T0_MAX_TDB_S` + 10 000 années juliennes, soit 318 005 870 400 s
+/// (12077-03-16), borne incluse. Horloge, avance, événements, retour arrière, date présentée d'une partie ou d'un scénario.
+pub const SIM_MAX_TDB_S: f64 = T0_MAX_TDB_S + 10_000.0 * JULIAN_YEAR_S;
 /// Facteur de temps minimal (EF-06) : 1 s simulée par seconde réelle.
 pub const WARP_MIN_S_PER_S: f64 = 1.0;
-/// Facteur de temps maximal : la plage entière en une seconde réelle (aller plus vite n'a pas de sens), soit
-/// ≈ 101 ans/s, au-dessus du 1 an/s exigé par EF-06.
-pub const WARP_MAX_S_PER_S: f64 = RANGE_MAX_TDB_S - RANGE_MIN_TDB_S;
+/// Facteur de temps maximal : la plage de départ entière en une seconde réelle, soit ≈ 101 ans/s, au-dessus du 1 an/s exigé
+/// par EF-06. Reste liée à la plage de départ : les vitesses admises dans un fichier ne changent pas (ADR-0033 § 6).
+pub const WARP_MAX_S_PER_S: f64 = T0_MAX_TDB_S - T0_MIN_TDB_S;
 
-/// Refuse un instant TDB non fini ou hors de la plage de simulation (EF-07). Rend l'instant s'il est valide.
+/// Refuse une date de départ ou de saut non finie ou hors de la plage de départ (EF-07). Rend l'instant s'il est valide.
 ///
 /// # Errors
 /// `WorldError::OutOfRange(t)` (clé `world-out-of-range`).
-pub fn check_range_tdb_s(t_tdb_s: f64) -> Result<f64, WorldError> {
-    if t_tdb_s.is_finite() && (RANGE_MIN_TDB_S..=RANGE_MAX_TDB_S).contains(&t_tdb_s) {
+pub fn check_start_range_tdb_s(t_tdb_s: f64) -> Result<f64, WorldError> {
+    check_between(t_tdb_s, T0_MAX_TDB_S)
+}
+
+/// Refuse un instant simulé non fini, avant `T0_MIN_TDB_S` ou après [`SIM_MAX_TDB_S`]. Rend l'instant s'il est valide.
+///
+/// # Errors
+/// `WorldError::OutOfRange(t)` (clé `world-out-of-range`).
+pub fn check_sim_range_tdb_s(t_tdb_s: f64) -> Result<f64, WorldError> {
+    check_between(t_tdb_s, SIM_MAX_TDB_S)
+}
+
+fn check_between(t_tdb_s: f64, max_tdb_s: f64) -> Result<f64, WorldError> {
+    if t_tdb_s.is_finite() && (T0_MIN_TDB_S..=max_tdb_s).contains(&t_tdb_s) {
         Ok(t_tdb_s)
     } else {
         Err(WorldError::OutOfRange(t_tdb_s))
@@ -168,8 +182,8 @@ const DAY_S: i64 = 86_400;
 const DAYS_1970_TO_2000: i64 = 10_957;
 /// Secondes entre minuit et midi (J2000 est à 12:00).
 const HALF_DAY_S: i64 = 43_200;
-/// Dernière année acceptée en saisie (garde contre les dépassements, bien au-delà de la plage de simulation).
-const MAX_YEAR: i32 = 9999;
+/// Dernière année acceptée en saisie : celle de [`SIM_MAX_TDB_S`] (ADR-0033 § 6).
+const MAX_YEAR: i32 = 12_077;
 
 /// Secondes depuis J2000 (midi) de 00:00:00 du jour civil, sur l'échelle de l'étiquette calendaire.
 fn day_label_s(year: i32, month: u32, day: u32) -> i64 {
@@ -268,7 +282,7 @@ fn tdb_minus_tt_s(tt_s: f64) -> f64 {
 ///
 /// # Errors
 /// Date inexistante ([`TimeError::InvalidDate`]) ou antérieure à 1972-01-01 ([`TimeError::BeforeLeapTable`]). La plage de
-/// simulation n'est pas vérifiée ici (voir [`check_range_tdb_s`]).
+/// simulation n'est pas vérifiée ici (voir [`check_sim_range_tdb_s`]).
 pub fn utc_to_tdb_s(utc: &UtcDateTime) -> Result<f64, TimeError> {
     validate(utc)?;
     let day_label = day_label_s(utc.year, u32::from(utc.month), u32::from(utc.day));
@@ -387,7 +401,7 @@ impl SimClock {
     /// Comme [`Self::target_tdb_s`], borné à la plage de simulation ; le booléen est vrai si l'instant a été borné.
     pub fn bounded_target_tdb_s(&self, wall_now_s: f64) -> (f64, bool) {
         let t = self.target_tdb_s(wall_now_s);
-        let bounded = t.clamp(RANGE_MIN_TDB_S, RANGE_MAX_TDB_S);
+        let bounded = t.clamp(T0_MIN_TDB_S, SIM_MAX_TDB_S);
         (bounded, bounded != t)
     }
 
@@ -522,24 +536,32 @@ mod tests {
     }
 
     #[test]
-    fn range_bounds_are_the_decision_d42_dates() {
-        assert_eq!(RANGE_MIN_TDB_S, -757_425_600.0);
-        assert_eq!(RANGE_MAX_TDB_S, 2_429_870_400.0);
-        assert!(check_range_tdb_s(RANGE_MIN_TDB_S).is_ok());
-        assert!(check_range_tdb_s(RANGE_MAX_TDB_S).is_ok());
-        assert!(check_range_tdb_s(f64::from_bits(RANGE_MAX_TDB_S.to_bits() + 1)).is_err());
+    fn range_bounds_are_the_decision_d42_and_adr_0033_dates() {
+        assert_eq!(T0_MIN_TDB_S, -757_425_600.0);
+        assert_eq!(T0_MAX_TDB_S, 2_429_870_400.0);
+        assert_eq!(SIM_MAX_TDB_S, 318_005_870_400.0);
+        for (check, max) in [
+            (check_start_range_tdb_s as fn(f64) -> _, T0_MAX_TDB_S),
+            (check_sim_range_tdb_s, SIM_MAX_TDB_S),
+        ] {
+            assert!(check(T0_MIN_TDB_S).is_ok());
+            assert!(check(max).is_ok());
+            assert!(check(max.next_up()).is_err());
+            assert!(check(T0_MIN_TDB_S.next_down()).is_err());
+            assert!(check(f64::NAN).is_err());
+        }
     }
 
     #[test]
     fn bounded_target_flags_the_range_end() {
-        let clock = SimClock::new(RANGE_MAX_TDB_S - 1.0, 0.0)
+        let clock = SimClock::new(SIM_MAX_TDB_S - 1.0, 0.0)
             .set_warp(0.0, 10.0)
             .unwrap();
         assert_eq!(
             clock.bounded_target_tdb_s(0.05),
-            (RANGE_MAX_TDB_S - 0.5, false)
+            (SIM_MAX_TDB_S - 0.5, false)
         );
-        assert_eq!(clock.bounded_target_tdb_s(1.0), (RANGE_MAX_TDB_S, true));
+        assert_eq!(clock.bounded_target_tdb_s(1.0), (SIM_MAX_TDB_S, true));
     }
 
     #[test]

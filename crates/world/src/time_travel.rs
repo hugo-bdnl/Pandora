@@ -17,7 +17,7 @@ use crate::event_status::JumpLoss;
 use crate::region::{RebuildContext, invalid};
 use crate::snapshots::{SnapshotClass, SnapshotStats, WorldSnapshot};
 use crate::solar_build::SolarBuild;
-use crate::time::check_range_tdb_s;
+use crate::time::{check_sim_range_tdb_s, check_start_range_tdb_s};
 use crate::world::{Engine, SOLAR_SYSTEM_REGION, World};
 use pandora_model::DynamicsRole;
 
@@ -88,7 +88,7 @@ impl World {
     /// `OutOfRange` ; `RewindBeforeAnchor` (clé distincte : ce n'est pas un problème de plage) ; `RewindToFuture`
     /// (le futur passe par l'horloge de simulation ou par un saut, jamais par une avance synchrone ici).
     pub fn check_rewind(&self, t_tdb_s: f64) -> Result<(), WorldError> {
-        check_range_tdb_s(t_tdb_s)?;
+        check_sim_range_tdb_s(t_tdb_s)?;
         let anchor_tdb_s = self.anchor_tdb_s();
         if t_tdb_s < anchor_tdb_s {
             return Err(WorldError::RewindBeforeAnchor {
@@ -313,7 +313,7 @@ impl World {
     /// (`JumpWithTestMasses`). Les compteurs d'événements ne reculent pas (un `EventId` n'est jamais réutilisé).
     ///
     /// # Errors
-    /// `OutOfRange` hors de 1976-01-01 00:00 TDB ; 2076-12-31 00:00 TDB (bornes incluses) ou non fini ;
+    /// `OutOfRange` hors de la plage de DÉPART (1976-01-01 à 2076-12-31 TDB, bornes incluses) ou non fini ;
     /// `JumpDropsChanges` ; erreur de données ou de construction. Un refus laisse le monde inchangé.
     pub fn jump_to(
         &mut self,
@@ -335,7 +335,7 @@ impl World {
         t_tdb_s: f64,
         progress: &mut dyn FnMut(f64),
     ) -> Result<(), WorldError> {
-        check_range_tdb_s(t_tdb_s)?;
+        check_start_range_tdb_s(t_tdb_s)?;
         let loss = self.jump_loss();
         if !loss.is_empty() {
             return Err(WorldError::JumpDropsChanges {
@@ -371,7 +371,7 @@ impl World {
         t_tdb_s: f64,
         progress: &mut dyn FnMut(f64),
     ) -> Result<JumpLoss, WorldError> {
-        check_range_tdb_s(t_tdb_s)?;
+        check_start_range_tdb_s(t_tdb_s)?;
         self.jump_unchecked(root, ds, t_tdb_s, progress)
     }
 

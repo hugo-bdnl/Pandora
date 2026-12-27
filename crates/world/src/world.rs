@@ -32,6 +32,7 @@ use crate::region::nbody::default_step_params;
 use crate::region::{NBodyRegion, RegionPropagator, invalid};
 use crate::snapshots::{SnapshotPolicy, SnapshotRing, WorldSnapshot};
 use crate::solar_build::{SolarBuild, solar_initial_conditions};
+use crate::time::check_sim_range_tdb_s;
 use pandora_sim::constants::DEFAULT_EPS;
 use pandora_sim::{ForceKernel, ForceModel, Ias15, Ias15Config};
 
@@ -229,7 +230,15 @@ impl World {
         t0_tdb_s: f64,
         progress: &mut dyn FnMut(f64),
     ) -> Result<Self, WorldError> {
-        Self::new_solar_inner(categories, build, t0_tdb_s, progress, true, Vec::new())
+        Self::new_solar_inner(
+            categories,
+            build,
+            t0_tdb_s,
+            progress,
+            true,
+            Vec::new(),
+            None,
+        )
     }
 
     /// Comme [`Self::new_solar_single_block`] (UN SEUL bloc, sans sous-système) avec des objets de plus dans la région, ajoutés AUX
@@ -256,7 +265,36 @@ impl World {
             progress,
             false,
             extras,
+            None,
         )?;
+        world.registries = Some(reg);
+        Ok(world)
+    }
+
+    /// Fiction réservée aux tests des dates lointaines (CA-214, CA-215), jamais le produit : le monde de [`Self::new_solar`]
+    /// aux états de `data_t0_tdb_s`, DATÉ `epoch_tdb_s`. L'origine reste `data_t0_tdb_s` (plage de départ), la partie
+    /// enregistrée reste donc lisible ; atteindre la même date en calculant prendrait environ une heure avec les lunes.
+    ///
+    /// # Errors
+    /// Voir [`Self::new_solar`] ; `OutOfRange` : `epoch_tdb_s` hors de la plage de simulation.
+    #[doc(hidden)]
+    pub fn new_solar_relabelled(
+        reg: Arc<Registries>,
+        build: &SolarBuild<'_>,
+        data_t0_tdb_s: f64,
+        epoch_tdb_s: f64,
+    ) -> Result<Self, WorldError> {
+        check_sim_range_tdb_s(epoch_tdb_s)?;
+        let mut world = Self::new_solar_inner(
+            reg.categories.clone(),
+            build,
+            data_t0_tdb_s,
+            &mut |_| {},
+            true,
+            Vec::new(),
+            Some(epoch_tdb_s),
+        )?;
+        world.origin.t0_tdb_s = data_t0_tdb_s;
         world.registries = Some(reg);
         Ok(world)
     }
@@ -280,6 +318,7 @@ impl World {
             progress,
             false,
             Vec::new(),
+            None,
         )?;
         world.registries = Some(reg);
         Ok(world)
@@ -295,7 +334,15 @@ impl World {
         t0_tdb_s: f64,
         progress: &mut dyn FnMut(f64),
     ) -> Result<Self, WorldError> {
-        Self::new_solar_inner(categories, build, t0_tdb_s, progress, false, Vec::new())
+        Self::new_solar_inner(
+            categories,
+            build,
+            t0_tdb_s,
+            progress,
+            false,
+            Vec::new(),
+            None,
+        )
     }
 
     fn new_solar_inner(
@@ -305,6 +352,7 @@ impl World {
         progress: &mut dyn FnMut(f64),
         subsystems: bool,
         extras: Vec<(Object, StateVector)>,
+        relabel_tdb_s: Option<f64>,
     ) -> Result<Self, WorldError> {
         let shards = build.cfg.threads;
         let mut init = solar_initial_conditions(
@@ -316,6 +364,9 @@ impl World {
             progress,
         )?;
         init.objects.extend(extras);
+        if let Some(epoch_tdb_s) = relabel_tdb_s {
+            init.t0_tdb_s = epoch_tdb_s;
+        }
         // Sous-systèmes (lot 1d, ADR-0029) : les planètes à lunes membres sont portées par leur barycentre. Absents du jeu de
         // données (scène d'E1.1) : un seul bloc, comme avant.
         let systems_ctx = if subsystems {

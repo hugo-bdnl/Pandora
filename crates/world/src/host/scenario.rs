@@ -31,7 +31,7 @@ use pandora_scenario::{
 use super::{HostNotice, SLICE_MAX_S, ScenarioConfig, Worker, lock, push_shared};
 use crate::error::WorldError;
 use crate::solar_build::SolarBuild;
-use crate::time::{RANGE_MAX_TDB_S, RANGE_MIN_TDB_S};
+use crate::time::{SIM_MAX_TDB_S, T0_MAX_TDB_S, T0_MIN_TDB_S};
 use crate::world::{AdvanceReport, World, WorldConfig};
 use crate::world_scenario::ScenarioMeta;
 
@@ -279,8 +279,9 @@ fn read_scenario(
         .map(|(name, version)| (name.as_str(), *version))
         .collect();
     let limits = ImportLimits {
-        t_min_tdb_s: RANGE_MIN_TDB_S,
-        t_max_tdb_s: RANGE_MAX_TDB_S,
+        t_min_tdb_s: T0_MIN_TDB_S,
+        t0_max_tdb_s: T0_MAX_TDB_S,
+        t_max_tdb_s: SIM_MAX_TDB_S,
         first_runtime_object_id: FIRST_RUNTIME_OBJECT_ID,
         known_message_keys: config.known_message_keys,
         known_generators: &generators,

@@ -7,7 +7,7 @@ use std::time::Duration;
 use pandora_sim::runner::LEAD_S;
 
 use super::{MAX_LEAD_S, SLICE_MAX_S, reached_range_end};
-use crate::time::{RANGE_MAX_TDB_S, SimClock};
+use crate::time::{SIM_MAX_TDB_S, SimClock};
 
 /// Ce qu'une tranche de production lit et écrit : le monde, l'horloge de l'hôte et la publication.
 pub(super) trait PacedWorld {
@@ -289,7 +289,7 @@ impl Pacer {
         let lead_s = Self::lead_s(clock, io.sweep_window_s());
         let (present_tdb_s, _) = clock.bounded_target_tdb_s(wall_s);
         // Au bout de la plage il n'y a plus rien à attendre : pas de ralentissement, la borne doit être atteinte.
-        let fill = if world_tdb_s >= RANGE_MAX_TDB_S || lead_s <= 0.0 {
+        let fill = if world_tdb_s >= SIM_MAX_TDB_S || lead_s <= 0.0 {
             1.0
         } else {
             ((world_tdb_s - present_tdb_s) / (lead_s * FULL_SPEED_BUFFER_FRACTION))
@@ -344,14 +344,10 @@ impl Pacer {
         // chargement). Un monde en retard ou figé (`halted`) n'y arrive pas : la pause ne se déclenche jamais trop tôt.
         if !clock.is_paused() && reached_range_end(present_tdb_s, io.time_tdb_s()) {
             let wall_s = io.wall_s();
-            io.set_clock(
-                clock
-                    .paused(wall_s, true)
-                    .jumped_to(wall_s, RANGE_MAX_TDB_S),
-            );
+            io.set_clock(clock.paused(wall_s, true).jumped_to(wall_s, SIM_MAX_TDB_S));
         }
         let lead_s = Self::lead_s(io.clock(), io.sweep_window_s());
-        let target_tdb_s = (present_tdb_s + lead_s).min(RANGE_MAX_TDB_S);
+        let target_tdb_s = (present_tdb_s + lead_s).min(SIM_MAX_TDB_S);
         let before_tdb_s = io.time_tdb_s();
         let slice_s = Self::slice_s(lead_s);
         let smallest_s = if self.is_late(io.clock().warp_s_per_s()) {
@@ -362,7 +358,7 @@ impl Pacer {
         // En pause (avance nulle) ou au bout de la plage, la dernière tranche est faite quelle que soit sa longueur.
         let worth_it = lead_s <= 0.0
             || target_tdb_s - before_tdb_s >= smallest_s
-            || target_tdb_s >= RANGE_MAX_TDB_S;
+            || target_tdb_s >= SIM_MAX_TDB_S;
         // En pause sans avance (partie neuve, sautée ou chargée), un événement posé à la date présentée n'est ni rejoué ni
         // atteint par une avance : la tranche vide l'applique.
         let due = lead_s <= 0.0 && before_tdb_s == target_tdb_s && io.event_due();

@@ -20,7 +20,7 @@ use pandora_sim::{Ias15, SimError, StepParams, TestMassConfig, is_test_mass_dt_m
 
 use super::default_step_params;
 use super::snapshot::NBodySnapshot;
-use crate::time::{RANGE_MAX_TDB_S, RANGE_MIN_TDB_S};
+use crate::time::{SIM_MAX_TDB_S, T0_MIN_TDB_S};
 
 fn invalid(what: impl Into<String>) -> SimError {
     SimError::Invalid(what.into())
@@ -68,7 +68,7 @@ impl NBodySnapshot<Ias15> {
                 "origine de grille des masses-tests différente de celle des paramètres de pas",
             ));
         }
-        if !(RANGE_MIN_TDB_S..=RANGE_MAX_TDB_S).contains(&p.grid_origin_tdb_s) {
+        if !(T0_MIN_TDB_S..=SIM_MAX_TDB_S).contains(&p.grid_origin_tdb_s) {
             return Err(invalid(format!(
                 "origine de grille {} s TDB hors de la plage du monde",
                 p.grid_origin_tdb_s
@@ -106,7 +106,7 @@ impl NBodySnapshot<Ias15> {
 
     fn check_instants(&self, dt_max_s: f64) -> Result<(), SimError> {
         let (t_region_s, t_common_s) = (self.time_tdb_s, self.test_masses.time_tdb_s());
-        if !(RANGE_MIN_TDB_S..=RANGE_MAX_TDB_S).contains(&t_region_s) {
+        if !(T0_MIN_TDB_S..=SIM_MAX_TDB_S).contains(&t_region_s) {
             return Err(invalid(format!(
                 "instant de la région {t_region_s} s TDB hors de la plage du monde"
             )));

@@ -13,7 +13,7 @@
 //! | `speed_change_and_pause_do_not_catch_up` | changement de vitesse, pause |
 //! | `jump_rewind_and_load_restart_cleanly` | saut de date, retour arrière, chargement |
 //! | `a_massive_event_jumps_forward_only` | bond légitime (ADR-0022) |
-//! | `the_range_end_is_reached_and_pauses` | borne 2076 (CA-138) |
+//! | `the_range_end_is_reached_and_pauses` | borne `SIM_MAX_TDB_S` (CA-138, CA-214) |
 //! | `an_immediate_event_is_visible_within_half_a_second` | `SubmitNow` (CA-159, CA-193) |
 //! | `very_slow_blocks_still_move_continuously` | un bloc plus long que 50 ms |
 //! | `a_kept_speed_is_presented_in_full_whatever_the_sleeps_last` | calcul qui suit : vitesse tenue et affichée |
@@ -476,11 +476,11 @@ fn a_massive_event_jumps_forward_only() {
 fn the_range_end_is_reached_and_pauses() {
     for scene in [TIGHT, REFERENCE] {
         let mut host = Host::new(scene, YEAR_S);
-        host.jump(RANGE_MAX_TDB_S - 100.0 * DAY_S);
+        host.jump(SIM_MAX_TDB_S - 100.0 * DAY_S);
         host.run(3.0);
         assert!(host.sim.clock.is_paused());
-        assert_eq!(host.present(), RANGE_MAX_TDB_S);
-        assert_eq!(host.sim.frames.last().unwrap().shown_tdb_s, RANGE_MAX_TDB_S);
+        assert_eq!(host.present(), SIM_MAX_TDB_S);
+        assert_eq!(host.sim.frames.last().unwrap().shown_tdb_s, SIM_MAX_TDB_S);
         assert_eq!(host.since(0.1).backwards, 0);
     }
 }

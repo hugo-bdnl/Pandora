@@ -140,7 +140,7 @@ pub(crate) fn check_numbers(s: &Scenario, lim: &ImportLimits<'_>) -> Result<(), 
             s.settings.warp_s_per_s
         )));
     }
-    in_range(s.t0_tdb_s, lim.t_min_tdb_s, lim.t_max_tdb_s)?;
+    in_range(s.t0_tdb_s, lim.t_min_tdb_s, lim.t0_max_tdb_s)?;
     in_range(s.present_tdb_s, s.t0_tdb_s, lim.t_max_tdb_s)?;
     if let Some(view) = &s.view {
         check_view(view)?;

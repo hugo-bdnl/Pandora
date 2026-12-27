@@ -10,7 +10,7 @@ use pandora_scenario::{
     CURRENT_VERSION, FORMAT_ID, MAX_BYTES, MAX_USER_IDENTIFIER, Scenario, Settings,
     TestMassSetName, ViewState,
 };
-use pandora_world::time::{RANGE_MAX_TDB_S, RANGE_MIN_TDB_S};
+use pandora_world::time::{SIM_MAX_TDB_S, T0_MAX_TDB_S, T0_MIN_TDB_S};
 use serde_json::{Value, json};
 
 use super::ctx::{BUILD, DUMMY_KIND, T0_S};
@@ -377,14 +377,14 @@ fn number_and_limit_cases() -> Vec<Case> {
         case(
             "t0-before-range",
             "scenario-epoch-out-of-range",
-            edited(|v| v["t0_tdb_s"] = json!(RANGE_MIN_TDB_S - 1.0)),
+            edited(|v| v["t0_tdb_s"] = json!(T0_MIN_TDB_S - 1.0)),
         ),
         case(
             "t0-after-range",
             "scenario-epoch-out-of-range",
             edited(|v| {
-                v["t0_tdb_s"] = json!(RANGE_MAX_TDB_S + 1.0);
-                v["present_tdb_s"] = json!(RANGE_MAX_TDB_S + 2.0);
+                v["t0_tdb_s"] = json!(T0_MAX_TDB_S + 1.0);
+                v["present_tdb_s"] = json!(T0_MAX_TDB_S + 2.0);
             }),
         ),
         case(
@@ -400,7 +400,7 @@ fn number_and_limit_cases() -> Vec<Case> {
         case(
             "epoch-after-range",
             "scenario-epoch-out-of-range",
-            edited(|v| v["events"][0]["epoch_tdb_s"] = json!(RANGE_MAX_TDB_S + 1.0)),
+            edited(|v| v["events"][0]["epoch_tdb_s"] = json!(SIM_MAX_TDB_S + 1.0)),
         ),
         case(
             "events-10001",

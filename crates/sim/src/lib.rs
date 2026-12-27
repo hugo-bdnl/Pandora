@@ -12,6 +12,7 @@ pub mod collision;
 pub mod compensated_sum;
 pub mod constants;
 pub mod det_math;
+pub mod earth_precession;
 pub mod ellipsoid;
 pub mod forces;
 pub mod forces_zonal;
@@ -31,6 +32,7 @@ pub mod testmass;
 pub mod tidal;
 
 pub use collision::{Contact, earliest_contact, earliest_contact_with_shapes};
+pub use earth_precession::EARTH_PRECESSION_START_TDB_S;
 pub use forces::{ForceKernel, ForceModel, PRIMARY_BODY_INDEX};
 pub use forces_zonal::{ZonalBody, ZonalBodySpec, ZonalField};
 pub use ias15::{Ias15, Ias15Config, Ias15Snapshot, StepResult};

@@ -21,7 +21,7 @@ use pandora_model::FileDigest;
 use pandora_scenario::save::{read_save, write_save};
 use pandora_scenario::{ImportWarning, Scenario, Settings};
 use pandora_sim::to_hex;
-use pandora_world::time::check_range_tdb_s;
+use pandora_world::time::check_sim_range_tdb_s;
 use pandora_world::{GameMeta, World};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -155,7 +155,7 @@ fn demo_date_tdb_s(scenario: &Scenario) -> Result<f64, String> {
             scenario.t0_tdb_s
         ));
     }
-    check_range_tdb_s(demo_tdb_s)
+    check_sim_range_tdb_s(demo_tdb_s)
         .map_err(|_| format!("DEMO_DATE {demo_tdb_s:e} s TDB hors de la plage de simulation"))?;
     Ok(demo_tdb_s)
 }

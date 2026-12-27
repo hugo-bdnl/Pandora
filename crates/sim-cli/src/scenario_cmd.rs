@@ -22,7 +22,9 @@ use pandora_scenario::{
 };
 use pandora_sim::constants::DAY_S;
 use pandora_sim::to_hex;
-use pandora_world::time::{RANGE_MAX_TDB_S, RANGE_MIN_TDB_S, check_range_tdb_s};
+use pandora_world::time::{
+    SIM_MAX_TDB_S, T0_MAX_TDB_S, T0_MIN_TDB_S, check_sim_range_tdb_s, check_start_range_tdb_s,
+};
 use pandora_world::{ScenarioMeta, World, WorldError};
 use serde_json::{Value, json};
 
@@ -157,8 +159,9 @@ pub(crate) fn read(
 
 fn limits() -> ImportLimits<'static> {
     ImportLimits {
-        t_min_tdb_s: RANGE_MIN_TDB_S,
-        t_max_tdb_s: RANGE_MAX_TDB_S,
+        t_min_tdb_s: T0_MIN_TDB_S,
+        t0_max_tdb_s: T0_MAX_TDB_S,
+        t_max_tdb_s: SIM_MAX_TDB_S,
         first_runtime_object_id: FIRST_RUNTIME_OBJECT_ID,
         known_message_keys: &[],
         known_generators: &[(
@@ -213,17 +216,24 @@ fn export(args: &ExportArgs) -> Result<Value, String> {
     }))
 }
 
-/// Départ, date présentée et dernière époque du script dans la plage de simulation (EF-07), avant tout calcul.
+/// Départ dans la plage de départ (EF-07), date présentée et dernière époque du script dans la plage de simulation, avant
+/// tout calcul.
 fn check_dates(t0_tdb_s: f64, present_tdb_s: f64, entries: &[Entry]) -> Result<(), String> {
+    check_start_range_tdb_s(t0_tdb_s).map_err(|_| {
+        format!(
+            "--t0 = {t0_tdb_s:e} s TDB hors de la plage de départ \
+             [{T0_MIN_TDB_S:e} ; {T0_MAX_TDB_S:e}]"
+        )
+    })?;
     let last = entries.last().map(|e| t0_tdb_s + e.offset_days * DAY_S);
-    let dates = [("--t0", t0_tdb_s), ("--t0 + --present-days", present_tdb_s)]
+    let dates = [("--t0 + --present-days", present_tdb_s)]
         .into_iter()
         .chain(last.map(|t| ("dernière entrée du script", t)));
     for (name, t_tdb_s) in dates {
-        check_range_tdb_s(t_tdb_s).map_err(|_| {
+        check_sim_range_tdb_s(t_tdb_s).map_err(|_| {
             format!(
                 "{name} = {t_tdb_s:e} s TDB hors de la plage de simulation \
-                 [{RANGE_MIN_TDB_S:e} ; {RANGE_MAX_TDB_S:e}]"
+                 [{T0_MIN_TDB_S:e} ; {SIM_MAX_TDB_S:e}]"
             )
         })?;
     }
