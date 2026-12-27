@@ -41,7 +41,7 @@ mod sampler;
 mod save;
 mod scenario;
 
-pub use advance::{AdvanceStatus, NOTICE_ADVANCE_STOPPED};
+pub use advance::{AdvanceStatus, NOTICE_ADVANCE_ERASED, NOTICE_ADVANCE_STOPPED};
 pub use sampler::TakenFrame;
 
 use std::borrow::Cow;
@@ -307,6 +307,27 @@ fn push_shared(shared: &Shared, notice: HostNotice) {
     pending.push(notice);
     let excess = pending.len().saturating_sub(MAX_PENDING_NOTICES);
     pending.drain(..excess);
+}
+
+/// Les notices d'un rapport d'avance, dans l'ordre d'annonce.
+fn report_notices(report: &AdvanceReport) -> impl Iterator<Item = HostNotice> + '_ {
+    let applied = report
+        .applied
+        .iter()
+        .map(|id| HostNotice::EventApplied(*id));
+    let reports = report
+        .reports
+        .iter()
+        .map(|(id, r)| HostNotice::Report(*id, r.clone()));
+    let skipped = report
+        .skipped
+        .iter()
+        .map(|(id, reason)| HostNotice::EventSkipped {
+            event: *id,
+            key: MessageKey::from_static(reason.key),
+            args: reason.args.clone(),
+        });
+    applied.chain(reports).chain(skipped)
 }
 
 /// Remonte une omission de `publish` : une notice par objet et par cause (pas à chaque image). `object` est `None` pour
@@ -881,19 +902,7 @@ impl Worker {
 
     /// Signale les événements appliqués, leur rapport et ceux devenus inapplicables.
     fn announce(&self, report: &AdvanceReport) {
-        for id in &report.applied {
-            self.push(HostNotice::EventApplied(*id));
-        }
-        for (id, r) in &report.reports {
-            self.push(HostNotice::Report(*id, r.clone()));
-        }
-        for (id, reason) in &report.skipped {
-            self.push(HostNotice::EventSkipped {
-                event: *id,
-                key: MessageKey::from_static(reason.key),
-                args: reason.args.clone(),
-            });
-        }
+        report_notices(report).for_each(|n| self.push(n));
     }
 
     /// Publie l'état du monde pour la présentation : la vue de publication s'il y en a une (D94 ; rien d'autre n'est
@@ -943,7 +952,10 @@ impl Worker {
                 self.stop_advance();
                 return Flow::Continue;
             }
-            HostCommand::AdvanceTo { t_tdb_s, .. } => self.start_advance(t_tdb_s),
+            HostCommand::AdvanceTo {
+                t_tdb_s,
+                follow_moons,
+            } => self.start_advance(t_tdb_s, follow_moons),
             HostCommand::SetWarp(w) => match self.clock.set_warp(wall_s, w) {
                 Ok(clock) => self.set_clock(clock),
                 Err(e) => self.reject(&WorldError::Time(e)),
@@ -1107,6 +1119,12 @@ impl Worker {
                 let wall_s = self.wall_s();
                 self.set_clock(self.clock.jumped_to(wall_s, t_tdb_s));
                 self.halted = false;
+                if let Some(until) = world.take_erased_advance() {
+                    self.push(HostNotice::Notice {
+                        key: MessageKey::from_static(advance::NOTICE_ADVANCE_ERASED),
+                        args: vec![("t_tdb_s".to_owned(), format!("{until:e}"))],
+                    });
+                }
             }
             Err(e) => {
                 // Le retour arrière raté ramène le monde en S, pas en W : la vue publiée doit le suivre.

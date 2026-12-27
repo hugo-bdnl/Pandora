@@ -280,6 +280,86 @@ pub fn state_from_elements(
     Ok((rotate(x, y), rotate(vx, vy)))
 }
 
+// --------------------------------------------------------------- astéroïdes replacés après une avance longue
+
+/// Moyen mouvement de Jupiter qui compte ses tours, rad/s : 3034,90371757° par siècle julien
+/// (https://ssd.jpl.nasa.gov/planets/approx_pos.html, table 2a ; evenements-astres.md § 5.4).
+pub const JUPITER_MEAN_MOTION_RAD_PER_S: f64 =
+    3_034.903_717_57 / 180.0 * std::f64::consts::PI / (36_525.0 * 86_400.0);
+
+/// Résonance avec Jupiter lue sur les éléments de départ (evenements-astres.md § 5.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JupiterResonance {
+    Trojan,
+    Hilda,
+    None,
+}
+
+impl JupiterResonance {
+    /// Troyens : 5,05 <= a <= 5,35 au, e <= 0,3 ; Hilda : 3,90 <= a <= 4,02 au, e <= 0,35.
+    pub fn of(el: &ConicElements) -> Self {
+        let a_au = el.a_m / crate::constants::AU_M;
+        if (5.05..=5.35).contains(&a_au) && el.e <= 0.3 {
+            Self::Trojan
+        } else if (3.90..=4.02).contains(&a_au) && el.e <= 0.35 {
+            Self::Hilda
+        } else {
+            Self::None
+        }
+    }
+}
+
+/// Longitude moyenne `Ω + ω + M` à l'époque des éléments, dans [0, 2π).
+pub fn mean_longitude_rad(el: &ConicElements) -> f64 {
+    wrap_two_pi(el.raan_rad + el.arg_periapsis_rad + el.mean_anomaly_at_epoch_rad)
+}
+
+/// `Δλ_J` sur `dt_s`, tours comptés avec [`JUPITER_MEAN_MOTION_RAD_PER_S`] : le mouvement osculateur se trompe de 1,5 tour
+/// à 10 000 ans.
+pub fn jupiter_longitude_advance_rad(departure_rad: f64, arrival_rad: f64, dt_s: f64) -> f64 {
+    let diff = arrival_rad - departure_rad;
+    let turns = ((JUPITER_MEAN_MOTION_RAD_PER_S * dt_s - diff) / TWO_PI).round();
+    diff + TWO_PI * turns
+}
+
+/// Éléments à `t_tdb_s` d'un astéroïde dont les éléments de départ sont `el` : `a, e, i, Ω, ω` gardés. Un troyen avance son
+/// anomalie de `Δλ_J`, un Hilda de `3/2 Δλ_J` ; tous les autres, et tous si `jupiter_advance_rad` est `None`, gardent leur
+/// ellipse (l'anomalie suit `√(μ/a³) Δt` dans [`state_from_elements`]).
+pub fn replaced_elements(
+    el: &ConicElements,
+    jupiter_advance_rad: Option<f64>,
+    t_tdb_s: f64,
+) -> ConicElements {
+    let factor = match JupiterResonance::of(el) {
+        JupiterResonance::Trojan => 1.0,
+        JupiterResonance::Hilda => 1.5,
+        JupiterResonance::None => return *el,
+    };
+    jupiter_advance_rad.map_or(*el, |advance| ConicElements {
+        mean_anomaly_at_epoch_rad: wrap_two_pi(el.mean_anomaly_at_epoch_rad + factor * advance),
+        epoch_tdb_s: t_tdb_s,
+        ..*el
+    })
+}
+
+/// Vecteur ICRF dans le repère de l'écliptique J2000 (les éléments du § 5.4 sont écliptiques).
+pub fn icrf_to_ecliptic(v: [f64; 3]) -> [f64; 3] {
+    let (s, c) = obliquity();
+    [v[0], c * v[1] + s * v[2], c * v[2] - s * v[1]]
+}
+
+/// Inverse de [`icrf_to_ecliptic`].
+pub fn ecliptic_to_icrf(v: [f64; 3]) -> [f64; 3] {
+    let (s, c) = obliquity();
+    [v[0], c * v[1] - s * v[2], c * v[2] + s * v[1]]
+}
+
+fn obliquity() -> (f64, f64) {
+    let eps =
+        crate::constants::ECLIPTIC_J2000_OBLIQUITY_ARCSEC / 3_600.0 / 180.0 * std::f64::consts::PI;
+    (sin(eps), cos(eps))
+}
+
 #[cfg(test)]
 mod tests {
     //! Tolérances : TOL-16 (Kepler circulaire, |Δr|/a <= 1e-10) et TOL-17 (e = 0,9, |Δr|/a <= 1e-8),

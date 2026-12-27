@@ -477,6 +477,9 @@ impl<I: Integrator> NBodyRegion<I> {
         match l {
             Local::Massive(i) => self.local_of_massive(i),
             Local::TestMass(j) => self.local_of_test_mass(j),
+            Local::Parked => Err(crate::region::invalid(
+                "entrée de Roche : masse-test non suivie",
+            )),
             Local::Member { system, member } => self
                 .locals
                 .iter()

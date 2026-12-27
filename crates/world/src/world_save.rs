@@ -37,6 +37,7 @@ use crate::snapshots::WorldSnapshot;
 use crate::solar_build::SolarBuild;
 use crate::time::{T0_MIN_TDB_S, check_sim_range_tdb_s, check_start_range_tdb_s};
 use crate::world::{Origin, RegionSlot, World};
+use crate::world_scenario::check_long_advances;
 use crate::world_scenario::{check_log_identifiers, set_name};
 
 /// Ce que le monde ne connaît pas et que l'hôte fournit à l'enregistrement (A-39).
@@ -257,6 +258,9 @@ impl World {
     /// # Errors
     /// `SaveMismatch { regions }` : un propagateur sans codec (région de test).
     pub fn to_game(&self, meta: &GameMeta) -> Result<SaveFile, WorldError> {
+        if self.suspension.is_some() {
+            return Err(WorldError::AdvanceInProgress);
+        }
         let snapshot = self.capture();
         file_from_parts(&self.game_parts(&snapshot), meta)
     }
@@ -268,6 +272,9 @@ impl World {
     /// Celles de `check_rewind` : date hors plage, avant l'ancre ou après l'instant du monde.
     pub fn game_source(&self, present_tdb_s: f64) -> Result<GameSource, WorldError> {
         self.check_rewind(present_tdb_s)?;
+        if present_tdb_s == self.time_tdb_s && self.suspension.is_some() {
+            return Err(WorldError::AdvanceInProgress);
+        }
         let snapshot = if present_tdb_s == self.time_tdb_s {
             Arc::new(self.capture())
         } else {
@@ -491,6 +498,7 @@ fn check_journal(
     }
     let log = EventLog::from_envelopes(h.events.clone())?;
     check_log_identifiers(&log, Some(reg))?;
+    check_long_advances(log.iter(), h.present_tdb_s)?;
     Ok(log)
 }
 

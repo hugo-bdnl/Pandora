@@ -129,6 +129,11 @@ impl PolynomialRing {
         }
     }
 
+    /// Remplace les anneaux annexes (vides), sans toucher au global (suspension de systèmes, ADR-0033 § 3).
+    pub(super) fn reattach(&mut self, member_counts: &[usize]) {
+        self.attached = member_counts.iter().map(|&n| Self::new(n)).collect();
+    }
+
     /// Anneau annexe du sous-système `k`.
     pub fn attached(&self, k: usize) -> Option<&PolynomialRing> {
         self.attached.get(k)

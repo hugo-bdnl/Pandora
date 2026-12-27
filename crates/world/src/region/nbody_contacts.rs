@@ -51,6 +51,8 @@ fn occurrence_order(a: &Occurrence, b: &Occurrence) -> Ordering {
             primary, secondary, ..
         } => (1, *primary, *secondary),
         Occurrence::HierarchyBreak { system, .. } => (2, *system, 0),
+        Occurrence::Wake { system, .. } => (2, *system, 1),
+        Occurrence::Refreeze { system, .. } => (2, *system, 2),
         Occurrence::MoonUnbound { planet, moon, .. } => (3, *planet, *moon),
     };
     a.t_tdb_s()
@@ -212,6 +214,7 @@ impl<I: Integrator> NBodyRegion<I> {
             self.with_test_mass_work(|p| p.propagate_exact_to(t_cm_tdb_s))?;
             if t_cm_tdb_s > validated {
                 self.harvest_tidal(tidal_from_tdb_s, None);
+                self.watch_frozen_neighbourhoods(validated)?;
             }
         }
         self.prune();
@@ -227,10 +230,11 @@ impl<I: Integrator> NBodyRegion<I> {
     }
 
     pub(super) fn local_of_massive(&self, index: usize) -> Result<usize, WorldError> {
-        // Le barycentre d'un système vivant : la planète (membre 0), seul objet du système que le global voit.
+        // Le barycentre d'un système vivant ou figé : la planète (membre 0), seul objet du système que le global voit.
         let planet = self.subs.as_ref().and_then(|s| {
             s.live
                 .iter()
+                .chain(s.frozen.iter().map(|f| &f.live))
                 .find(|l| l.barycentre == index)
                 .map(|l| Local::Member {
                     system: l.system,
@@ -307,6 +311,20 @@ impl<I: Integrator> NBodyRegion<I> {
                 });
             }
         }
+        for (system, t_tdb_s, keep_awake) in self.frozen_wakes() {
+            if t_tdb_s >= self.time_tdb_s && t_tdb_s <= limit {
+                out.push(Occurrence::Wake {
+                    t_tdb_s,
+                    system,
+                    keep_awake,
+                });
+            }
+        }
+        for (system, t_tdb_s) in self.frozen_refreezes() {
+            if t_tdb_s >= self.time_tdb_s && t_tdb_s <= limit {
+                out.push(Occurrence::Refreeze { t_tdb_s, system });
+            }
+        }
         out.sort_by(occurrence_order);
         // La production s'arrête au premier contact en attente, massif ou interne à un système (m-B).
         let examined_until_tdb_s = match self.pending_contact_time() {
@@ -326,6 +344,8 @@ impl<I: Integrator> NBodyRegion<I> {
         props: TestMassProps,
     ) -> Result<(), WorldError> {
         match self.locals.get(local) {
+            // Relues du magasin à la remise au calcul.
+            Some(Local::Parked) => Ok(()),
             // À l'instant de la région (= celui de l'événement) : les contacts du bloc validé d'après lui en dépendent.
             Some(Local::TestMass(j)) => {
                 let j = *j;

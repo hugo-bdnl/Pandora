@@ -28,6 +28,7 @@ use crate::view_states::pole_radec_rad;
 use crate::world::{AdvanceReport, World};
 use crate::world_regions::region_offset_m;
 use crate::world_scenario::{check_log_identifiers, check_region_identifier};
+use crate::world_suspend::LONG_ADVANCE_KIND;
 
 /// Grandeur à écrire dans le magasin pour un `SetProperty` de l'événement `event` (ADR-0024, précise ADR-0012).
 ///
@@ -263,6 +264,7 @@ impl World {
                 anchor_tdb_s,
             });
         }
+        self.check_outside_long_advance(epoch_tdb_s)?;
         let event_type = registries
             .events
             .get(&kind)
@@ -359,6 +361,11 @@ impl World {
         // explicite plutôt qu'une reconstruction vaine.
         if self.history_until().is_some_and(|until| key <= until) {
             return Err(WorldError::EventHistorical(id));
+        }
+        // Annuler une avance longue, c'est revenir à son départ (D184).
+        if envelope.kind.0 == LONG_ADVANCE_KIND && self.applied.is_some_and(|a| key <= a) {
+            self.rewind_to(key.epoch_tdb_s)?;
+            return Ok(AdvanceReport::default());
         }
         let new_log = self.log.without(id);
         if self.applied.is_none_or(|applied| key > applied) {
@@ -485,6 +492,18 @@ impl World {
         envelope: &EventEnvelope,
         report: &mut AdvanceReport,
     ) -> Result<(), WorldError> {
+        // Un événement d'une avance longue s'applique à un monde complet (ADR-0033 § 3) ; la boucle rendort ensuite.
+        // Une suspension arrivée à sa fin se ferme avant l'événement de même date (avances enchaînées).
+        if self
+            .suspension
+            .as_ref()
+            .is_some_and(|s| s.until_tdb_s <= envelope.epoch_tdb_s)
+        {
+            self.end_suspension()?;
+        }
+        if envelope.kind.0 != LONG_ADVANCE_KIND {
+            self.wake()?;
+        }
         let processed = self.process_event(envelope)?;
         self.applied = Some(EventKey::from(envelope));
         match processed {
@@ -605,6 +624,16 @@ impl World {
             Ok(outcome) => outcome,
             Err(e) => return skip(&WorldError::Event(e)),
         };
+        if let [
+            Change::Suspend {
+                until_tdb_s,
+                follow_moons,
+                ..
+            },
+        ] = outcome.changes[..]
+        {
+            return Ok(self.process_suspend(envelope, until_tdb_s, follow_moons));
+        }
         let class = match classify(self, &outcome.changes) {
             Ok(class) => class,
             Err(e) => return skip(&e),
@@ -742,6 +771,11 @@ impl World {
             Change::AddRegion { .. } => {
                 return Err(invalid(
                     "AddRegion : traité par process_add_region, jamais par apply_change",
+                ));
+            }
+            Change::Suspend { .. } => {
+                return Err(invalid(
+                    "Suspend : traité par process_suspend, jamais par apply_change",
                 ));
             }
             Change::SetFidelity { .. } => {

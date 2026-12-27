@@ -92,6 +92,16 @@ pub(crate) struct HierarchyCandidate {
     /// Autres lunes libérées au même instant (D137), rangs d'origine (bit `r`) par motif : une notification chacune.
     pub(crate) others_unbound_ranks: u64,
     pub(crate) others_hill_exit_ranks: u64,
+    /// Changement de suspension d'un système (ADR-0033 § 3), rien n'est journalisé ; `None` : rupture.
+    pub(crate) suspend: Option<SuspendChange>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum SuspendChange {
+    /// Il reprend son intégration ; `keep` : un intrus, jusqu'à la fin ; sinon une masse-test voisine.
+    Wake { keep: bool },
+    /// La masse-test est partie : il se refige.
+    Refreeze,
 }
 
 /// Une lune du global devenue non liée à sa planète (D137, EF-45), sans sous-système : région, instant, planète, lune et motif.
@@ -240,8 +250,22 @@ impl World {
     ) -> Result<AdvanceReport, WorldError> {
         let mut report = AdvanceReport::default();
         loop {
+            // Avance longue (ADR-0033 § 3) : réveil à sa fin, sinon (re)mise en sommeil après un événement.
+            let mut goal_tdb_s = t_tdb_s;
+            if let Some(s) = self.suspension.clone() {
+                if s.until_tdb_s <= self.time_tdb_s {
+                    self.ensure_backup(backup);
+                    self.end_suspension()?;
+                } else {
+                    if !s.asleep {
+                        self.ensure_backup(backup);
+                        self.sleep()?;
+                    }
+                    goal_tdb_s = t_tdb_s.min(s.until_tdb_s);
+                }
+            }
             // Copie de l'enveloppe : `apply_event` modifie `self`, donc le journal.
-            let due = next_due(&self.log, self.applied, t_tdb_s).cloned();
+            let due = next_due(&self.log, self.applied, goal_tdb_s).cloned();
             if let Some(event) = &due
                 && event.epoch_tdb_s < self.time_tdb_s
             {
@@ -249,7 +273,7 @@ impl World {
             }
             let (horizon_tdb_s, inclusive) = match &due {
                 Some(event) => (event.epoch_tdb_s, false),
-                None => (t_tdb_s, true),
+                None => (goal_tdb_s, true),
             };
             if due.is_some() {
                 // L'horizon d'un événement engage les régions, puis l'événement les modifie : copie d'abord.
@@ -258,13 +282,36 @@ impl World {
             match self.advance_regions(horizon_tdb_s, inclusive, backup)? {
                 Advanced::Reached => match due {
                     Some(event) => self.apply_event(&event, &mut report)?,
+                    // Fin d'avance longue atteinte : réveil au tour suivant.
+                    None if self
+                        .suspension
+                        .as_ref()
+                        .is_some_and(|s| s.until_tdb_s <= self.time_tdb_s) =>
+                    {
+                        self.ensure_backup(backup);
+                        self.end_suspension()?;
+                        // Cible atteinte : pas de balayage au-delà, les intégrateurs réveillés restent à cet instant comme
+                        // après un arrêt ou une relecture. Sauf corps remis en contact, traité comme un corps créé
+                        // (EVA § 5.4).
+                        if self.time_tdb_s >= t_tdb_s && !self.has_contact_now() {
+                            return Ok(report);
+                        }
+                    }
                     None => return Ok(report),
                 },
                 Advanced::Contact { rank, contact } => {
                     self.record_impact(rank, contact, &mut report)?;
                 }
                 Advanced::Tidal(entries) => self.record_tidal(&entries)?,
-                Advanced::Hierarchy(candidate) => self.record_hierarchy(&candidate)?,
+                Advanced::Hierarchy(candidate) => match candidate.suspend {
+                    Some(SuspendChange::Wake { keep }) => {
+                        self.wake_system(candidate.rank, candidate.system, keep)?;
+                    }
+                    Some(SuspendChange::Refreeze) => {
+                        self.refreeze_system(candidate.rank, candidate.system)?;
+                    }
+                    None => self.record_hierarchy(&candidate)?,
+                },
                 Advanced::Moons(candidates) => self.record_moons(&candidates)?,
             }
         }
@@ -491,6 +538,31 @@ impl World {
                         moon: self.moon_of_system(system, member_rank),
                         others_unbound_ranks,
                         others_hill_exit_ranks,
+                        suspend: None,
+                    }),
+                    Occurrence::Wake {
+                        t_tdb_s,
+                        system,
+                        keep_awake,
+                    } => breaks.push(HierarchyCandidate {
+                        rank,
+                        t_tdb_s,
+                        system,
+                        motif: pandora_sim::subsystem::BreakMotif::Intrusion,
+                        moon: None,
+                        others_unbound_ranks: 0,
+                        others_hill_exit_ranks: 0,
+                        suspend: Some(SuspendChange::Wake { keep: keep_awake }),
+                    }),
+                    Occurrence::Refreeze { t_tdb_s, system } => breaks.push(HierarchyCandidate {
+                        rank,
+                        t_tdb_s,
+                        system,
+                        motif: pandora_sim::subsystem::BreakMotif::Intrusion,
+                        moon: None,
+                        others_unbound_ranks: 0,
+                        others_hill_exit_ranks: 0,
+                        suspend: Some(SuspendChange::Refreeze),
                     }),
                     Occurrence::MoonUnbound {
                         t_tdb_s,

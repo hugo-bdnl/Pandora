@@ -28,6 +28,7 @@
 //! Mutation sur place : les sous-systèmes avancent en place dans leur `SubsystemSet` (hors de la boucle chaude du global, qui
 //! reste séquentielle) ; tout ce qui sort (états, snapshots) est une copie.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pandora_model::StateVector;
@@ -117,6 +118,11 @@ pub(super) struct Subsystems {
     pub(super) live: Vec<Live>,
     pub(super) set: SubsystemSet,
     pub(super) dissolved: Vec<Dissolved>,
+    /// Systèmes figés pendant une avance longue (ADR-0033 § 3), par rang croissant. Jamais dans un fichier.
+    pub(super) frozen: Vec<super::suspend::Frozen>,
+    /// Systèmes intégrés seulement parce qu'une masse-test est dans leur voisinage, à refiger quand elle l'a quitté :
+    /// rang, et fin du premier bloc de masses-tests qui les trouve dégagés.
+    pub(super) waiting: BTreeMap<usize, Option<f64>>,
     /// Fils du pool des sous-systèmes (le résultat n'en dépend pas).
     pub(super) threads: usize,
 }
@@ -337,6 +343,8 @@ impl<I: Integrator> NBodyRegion<I> {
             live,
             set,
             dissolved: Vec::new(),
+            frozen: Vec::new(),
+            waiting: BTreeMap::new(),
             threads: shards.max(1),
         };
         config.pb = subs.pb_config_of();
@@ -392,7 +400,7 @@ impl<I: Integrator> NBodyRegion<I> {
                     table.push((*pb.member_gm_m3_per_s2.get(member)?, pb_radius));
                     template.push((gm, radius));
                 }
-                Local::TestMass(_) => {}
+                Local::TestMass(_) | Local::Parked => {}
             }
         }
         Some(crate::region::FieldReport {
@@ -875,6 +883,9 @@ impl<I: Integrator> NBodyRegion<I> {
             .subs
             .as_ref()
             .ok_or_else(|| invalid("région sans sous-système"))?;
+        if let Some(f) = subs.frozen.iter().find(|f| f.live.system == system) {
+            return self.frozen_member_state(f, member, t_tdb_s);
+        }
         let slot = subs.slot_of(system).ok_or_else(|| {
             invalid(format!(
                 "région N-corps : le système {system} n'est plus un sous-système"
@@ -940,6 +951,8 @@ impl<I: Integrator> NBodyRegion<I> {
         Some((
             SubsystemsSnapshot {
                 live,
+                frozen: subs.frozen.clone(),
+                waiting: subs.waiting.clone(),
                 dissolved: subs.dissolved.clone(),
             },
             t_r,
@@ -981,6 +994,8 @@ impl<I: Integrator> NBodyRegion<I> {
                 l.orbits.clone_from(&ls.orbits);
             }
             subs.dissolved.clone_from(&snap.dissolved);
+            subs.frozen.clone_from(&snap.frozen);
+            subs.waiting.clone_from(&snap.waiting);
             subs.sync_models().map_err(sim)?;
             subs.set_primary(primary);
             return Ok(());
@@ -1049,6 +1064,8 @@ impl<I: Integrator> NBodyRegion<I> {
         subs.set = SubsystemSet::new(integrators, subs.threads).map_err(sim)?;
         subs.live = live;
         subs.dissolved.clone_from(&snap.dissolved);
+        subs.frozen.clone_from(&snap.frozen);
+        subs.waiting.clone_from(&snap.waiting);
         subs.sync_models().map_err(sim)?;
         subs.set_primary(primary);
         Ok(())
@@ -1211,6 +1228,8 @@ pub(super) struct LiveSnapshot {
 #[derive(Debug, Clone)]
 pub(super) struct SubsystemsSnapshot {
     pub live: Vec<LiveSnapshot>,
+    pub frozen: Vec<super::suspend::Frozen>,
+    pub waiting: BTreeMap<usize, Option<f64>>,
     pub dissolved: Vec<Dissolved>,
 }
 

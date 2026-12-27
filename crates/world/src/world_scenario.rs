@@ -18,6 +18,7 @@ use pandora_scenario::{
 use crate::error::WorldError;
 use crate::solar_build::SolarBuild;
 use crate::world::{SOLAR_SYSTEM_REGION, World};
+use crate::world_suspend::LONG_ADVANCE_KIND;
 
 /// Ce que le monde ne connaît pas et que l'hôte ou la CLI fournit à l'export.
 #[derive(Debug, Clone)]
@@ -178,6 +179,7 @@ impl World {
         let log = EventLog::from_envelopes(s.events.clone())?;
         check_event_kinds(&log, &reg)?;
         check_log_identifiers(&log, Some(&reg))?;
+        check_long_advances(log.iter(), s.present_tdb_s)?;
         let world = World::new_solar(reg, build, s.t0_tdb_s, progress)?;
         if s.regions.as_slice() != world.snapshots.anchor_regions().as_slice() {
             return Err(WorldError::ScenarioMismatch { what: "regions" });
@@ -186,4 +188,25 @@ impl World {
         let warnings = digest_warnings(&s.data_digests, world.data_digests());
         Ok((world, warnings))
     }
+}
+
+/// Aucune avance longue d'un fichier ne finit après l'instant du monde qu'il décrit : lue, elle installerait un monde
+/// suspendu ou lancerait une suspension en lecture normale (ADR-0033 § 3). Aucun export n'en produit : l'hôte refuse tout
+/// enregistrement pendant une avance, et une avance finie, arrêtée ou effacée finit avant la date présentée.
+pub(crate) fn check_long_advances<'a>(
+    events: impl IntoIterator<Item = &'a EventEnvelope>,
+    present_tdb_s: f64,
+) -> Result<(), WorldError> {
+    for e in events.into_iter().filter(|e| e.kind.0 == LONG_ADVANCE_KIND) {
+        let Some(until_tdb_s) = e.payload.get("until_tdb_s").and_then(|v| v.as_f64()) else {
+            continue;
+        };
+        if until_tdb_s > present_tdb_s {
+            return Err(WorldError::InsideLongAdvance {
+                start_tdb_s: e.epoch_tdb_s,
+                until_tdb_s,
+            });
+        }
+    }
+    Ok(())
 }

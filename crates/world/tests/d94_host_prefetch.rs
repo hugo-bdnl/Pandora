@@ -223,6 +223,8 @@ fn stopping_with_a_request_in_flight_joins_and_takes_still_work() {
     host.shutdown().expect("arrêt répété");
     // Après l'arrêt : demande sans effet, récupération synchrone sur la dernière vue.
     let mut taken = support::empty_frame();
+    // La dernière demande a pu finir juste avant l'arrêt : cette image prête est rendue d'abord.
+    let _ = host.take_frame(&mut taken);
     host.request_frame(host.present_tdb_s().0, false);
     let info = host.take_frame(&mut taken);
     assert!(info.late);

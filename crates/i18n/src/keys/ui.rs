@@ -227,6 +227,7 @@ pub const EVENT_KIND_REMOVE_BODY: &str = "ui-event-kind-remove-body";
 pub const EVENT_KIND_SET_FIDELITY: &str = "ui-event-kind-set-fidelity";
 pub const EVENT_KIND_IMPACT: &str = "ui-event-kind-impact";
 pub const EVENT_KIND_TIDAL_WARNING: &str = "ui-event-kind-tidal-warning";
+pub const EVENT_KIND_LONG_ADVANCE: &str = "ui-event-kind-long-advance";
 
 // Événements : bouton, panneau, date, origine et statut (U3a, U3e)
 // Panneau « Rapports » (lot 5c). Arguments : `type`, `date`, `bodies`, `body`, `count`.
@@ -673,6 +674,7 @@ pub const ALL: &[&str] = &[
     EVENT_KIND_SET_FIDELITY,
     EVENT_KIND_IMPACT,
     EVENT_KIND_TIDAL_WARNING,
+    EVENT_KIND_LONG_ADVANCE,
     EVENTS_BUTTON,
     REPORTS_BUTTON,
     REPORTS_BUTTON_HINT,

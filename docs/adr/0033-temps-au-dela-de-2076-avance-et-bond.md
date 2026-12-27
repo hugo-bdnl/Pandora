@@ -106,6 +106,10 @@ blanc** : une copie détachée des corps à suivre avance ≤ 100 ms, hors verro
 - Un système de lunes dont un membre a été modifié n'est pas suspendu. Un astéroïde non lié reste intégré.
 - Un corps massif qui entre dans un système suspendu le réveille, puis la dissolution d'ADR-0029 s'applique. Le débit chute alors :
   0,16 an/s mesuré après dissolution de Jupiter (`measurements/b0/runs/official/b0-6-dissolve.md:13`). D'où l'arrêt possible.
+- Une masse-test suivie (météore, astéroïde modifié) qui approche à moins de 1,25 fois le rayon de la règle P-B réveille aussi le système :
+  l'impact sur la planète ou sur une lune a lieu comme si tout était suivi. Au-delà, la force est la même, figé ou non. Il se refige à la fin du
+  premier bloc de 32 j où aucune n'est passée à moins de 1,1 fois ce rayon (1 000 ans avec un corps qui croise Jupiter : 23 s, contre 206 s sans
+  cette règle). Réveillé par un corps massif, il reste éveillé. Un fichier dont une avance longue finit après l'instant du monde est refusé.
 - **Événement planifié dans la période** : la région se réveille juste avant, l'événement s'applique à son instant sur un monde complet
   (EF-14), puis la suspension reprend. Un météore ainsi créé est suivi.
 - **Le global n'est jamais coupé** par une suspension ou un réveil : ses bits sont ceux d'une avance où tout est suivi.

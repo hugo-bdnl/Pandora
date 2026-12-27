@@ -37,6 +37,13 @@ pub enum Change {
         region: RegionId,
         level: Fidelity,
     },
+    /// Avance longue (ADR-0033 § 3) : jusqu'à `until_tdb_s`, les astéroïdes du catalogue liés au primaire de `region` ne sont
+    /// pas suivis et, sauf `follow_moons`, ses systèmes de lunes intacts restent figés.
+    Suspend {
+        region: RegionId,
+        until_tdb_s: f64,
+        follow_moons: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]

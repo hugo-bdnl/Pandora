@@ -539,8 +539,11 @@ Les remettre sur leur ellipse de départ, avancée de `n Δt`, **ne convient ni 
 Δλ_J = (λ_J,arrivée − λ_J,départ) + 2π k      λ_J = Ω + ω + M héliocentrique osculateur, dans les bornes [0, 2π)
 k = arrondi( (n_J Δt − (λ_J,arrivée − λ_J,départ)) / 2π )     n_J = 3034,90371757° par siècle julien [APP]
 ```
-Le compte de tours `k` **doit** utiliser ce mouvement moyen : le mouvement osculateur de Jupiter se trompe de 0,44 tour à 3 000 ans et de 1,5 tour à 10 000 ans, ce qui placerait les Hilda à l'opposé. Avec
-`n_J`, l'erreur est de 0,03 tour à 10 000 ans. Jupiter modifié, retiré, ou `a_J` sorti de [5,1 ; 5,3] au à l'arrivée : règle générale pour tous.
+Le compte de tours `k` **doit** utiliser ce mouvement moyen : le mouvement osculateur de Jupiter se trompe de 0,44 tour à 3 000 ans et de 1,5 tour à 10 000 ans, ce qui placerait les Hilda à l'opposé sur leur orbite, résonance gardée : `3λ_J − 2λ` ne voit pas cette erreur. Avec
+`n_J`, l'erreur est de 0,03 tour à 10 000 ans. Jupiter modifié, retiré, ou `a_J` hors de [5,1 ; 5,3] au au départ ou à l'arrivée : règle générale pour tous.
+
+Éléments osculateurs héliocentriques (position et vitesse moins celles du Soleil au même instant), dans l'écliptique et l'équinoxe moyens J2000 (obliquité 84 381,448″), pris au départ de l'avance ;
+`μ = μ☉` pour un astéroïde, `μ☉ + GM` de Jupiter pour Jupiter. `λ_J` est calculée dans ce même repère, sur le même corps (planète ou barycentre de son système) au départ et à l'arrivée.
 
 **Le reste de la ceinture** : longitude fausse de 94 à 107° (médiane) dès 1 000 ans, donc quelconque ; `|Δa/a|` médian 6 × 10⁻⁴, `|Δe|` 0,005 à 0,007, `|Δi|` 0,25° puis 1,6°. La forme de la ceinture est juste, la place de
 chaque astéroïde ne l'est pas. Non replacés correctement, et sans test : autres résonances, géocroiseurs, familles proches d'une planète. Un corps posé par hasard au contact d'un astre : même traitement qu'un corps

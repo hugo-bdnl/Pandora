@@ -118,6 +118,7 @@ pub(super) fn local_state(
                 velocity_m_per_s,
             })
         }
+        Some(Local::Parked) => Err(invalid("région N-corps : masse-test non suivie")),
         None => Err(invalid(format!(
             "région N-corps : indice local {local} absent"
         ))),
@@ -152,7 +153,7 @@ pub(super) fn local_positions(
             Local::Member { system, member: m } => {
                 *slot = member(*system, *m).ok().map(|s| s.position_m);
             }
-            Local::TestMass(_) => {}
+            Local::TestMass(_) | Local::Parked => {}
         }
     }
     if n_locals >= crate::publish_view::PARALLEL_MIN_OBJECTS {
@@ -299,6 +300,7 @@ impl RegionReadView for NBodyView {
                 .member_state(*system, *member, t_tdb_s)
                 .ok()
                 .map(|s| s.position_m),
+            Local::Parked => None,
         }))
     }
 

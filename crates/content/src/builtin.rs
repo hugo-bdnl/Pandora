@@ -7,7 +7,8 @@ use pandora_model::CategoryRegistry;
 
 use crate::categories::{Asteroid, DwarfPlanet, Moon, Planet, Star, TestMass};
 use crate::events::{
-    CreateBody, CreateSystem, Impact, ModifyBody, RemoveBody, SetFidelity, SpawnBody, TidalWarning,
+    CreateBody, CreateSystem, Impact, LongAdvance, ModifyBody, RemoveBody, SetFidelity, SpawnBody,
+    TidalWarning,
 };
 
 /// Registres livrés.
@@ -15,7 +16,7 @@ use crate::events::{
 /// Catégories : celles du système solaire de `data/bodies/` (étoile, planète, lune, planète naine, astéroïde) et la
 /// masse-test ; il n'y a pas de catégorie `spawned` (C2 du plan P6 : un corps créé prend une catégorie existante).
 /// Événements : `modify-body` et `remove-body` (lots P5a à P5c), `set-fidelity` (lot P5d), `spawn-body` (lot P6d1),
-/// `create-body` (lot 1b-2 d'E2.1), `create-system` (lot 5) et `impact` (lot P6c2, origine `Simulation`), `tidal-warning` (lot P6e2, origine `Simulation`).
+/// `create-body` (lot 1b-2 d'E2.1), `create-system` (lot 5) et `impact` (lot P6c2, origine `Simulation`), `tidal-warning` (lot P6e2, origine `Simulation`), `long-advance` (lot A1.4 d'E2.2a).
 ///
 /// # Errors
 /// Un doublon d'identifiant (jamais, par construction).
@@ -36,7 +37,8 @@ pub fn builtin() -> Result<Registries, EventError> {
         .register(Arc::new(CreateBody))?
         .register(Arc::new(CreateSystem))?
         .register(Arc::new(Impact))?
-        .register(Arc::new(TidalWarning))?;
+        .register(Arc::new(TidalWarning))?
+        .register(Arc::new(LongAdvance))?;
     Ok(Registries { categories, events })
 }
 
@@ -68,12 +70,13 @@ mod tests {
             "create-system",
             "impact",
             "tidal-warning",
+            "long-advance",
         ] {
             assert!(
                 r.events.get(&EventKind(kind.to_owned())).is_some(),
                 "{kind}"
             );
         }
-        assert_eq!(r.events.kinds().count(), 8);
+        assert_eq!(r.events.kinds().count(), 9);
     }
 }

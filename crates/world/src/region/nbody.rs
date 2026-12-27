@@ -93,6 +93,8 @@ mod snapshot;
 mod subsystems;
 #[path = "nbody_subsystems_check.rs"]
 mod subsystems_check;
+#[path = "nbody_suspend.rs"]
+mod suspend;
 #[cfg(test)]
 #[path = "nbody_tests.rs"]
 mod tests;
@@ -148,6 +150,8 @@ pub(super) enum Local {
     /// `member` son rang (0 : la planète). Il n'est PAS dans l'état massif : sa position est `r_B + rho`. À la dissolution du
     /// système, l'indice local devient `Massive`.
     Member { system: usize, member: usize },
+    /// Masse-test retirée du calcul pendant une avance longue (ADR-0033 § 3). Jamais écrite dans un fichier.
+    Parked,
 }
 
 /// Massif `I` + `TestMassPropagator` + `StepParams`.
@@ -478,8 +482,10 @@ impl<I: Integrator> NBodyRegion<I> {
                     self.sync_to_massive_contact(t_c, tidal_from_tdb_s)?;
                     return Ok(());
                 }
+                let from_tdb_s = self.propagator.validated_time_tdb_s();
                 self.with_test_mass_work(|p| p.advance_validated_to(step_to))?;
                 self.harvest_tidal(tidal_from_tdb_s, None);
+                self.watch_frozen_neighbourhoods(from_tdb_s)?;
             }
             self.prune();
             // Dans cet ordre : le parcours des particules gelées (O(N)) n'a lieu que s'il reste des blocs à valider.
@@ -488,6 +494,7 @@ impl<I: Integrator> NBodyRegion<I> {
                     && (self.has_tidal_to_render(t_tdb_s)
                         || self.has_test_contact_until(t_tdb_s)
                         || self.has_hierarchy_break_until(t_tdb_s)
+                        || self.has_frozen_wake_until(t_tdb_s)
                         || self.has_member_contact_until(t_tdb_s)))
             {
                 return Ok(());
@@ -532,6 +539,7 @@ impl<I: Integrator> NBodyRegion<I> {
             self.harvest_member_tidal(self.time_tdb_s);
         }
         self.scan_massive_step_tidal();
+        self.watch_frozen_systems()?;
         Ok(())
     }
 
@@ -723,6 +731,39 @@ where
         self.moon_watch.extend_from_slice(pairs);
     }
 
+    fn park(&mut self, locals: &[usize]) -> Result<(), WorldError> {
+        self.park_test_masses(locals)
+    }
+
+    fn unpark(
+        &mut self,
+        bodies: &[(usize, StateVector, pandora_sim::testmass::TestMassProps)],
+    ) -> Result<(), WorldError> {
+        self.unpark_test_masses(bodies)
+    }
+
+    fn integrated_systems(&self) -> Vec<usize> {
+        self.subs
+            .as_ref()
+            .map_or_else(Vec::new, |s| s.live.iter().map(|l| l.system).collect())
+    }
+
+    fn has_contact_now(&self) -> bool {
+        self.has_test_contact_until(self.time_tdb_s)
+    }
+
+    fn freeze_systems(&mut self, ranks: &[usize]) -> Result<(), WorldError> {
+        self.freeze(ranks)
+    }
+
+    fn thaw_systems(&mut self, ranks: Option<&[usize]>) -> Result<(), WorldError> {
+        self.thaw(ranks)
+    }
+
+    fn moon_offsets(&self) -> Vec<crate::region::SystemOffsets> {
+        self.system_offsets()
+    }
+
     fn has_live_subsystem(&self, system: usize) -> bool {
         self.subs
             .as_ref()
@@ -748,6 +789,7 @@ where
             match this.locals.get(i) {
                 Some(Local::TestMass(j)) => Ok((i, *j)),
                 Some(Local::Massive(_) | Local::Member { .. }) => Err(massive_unsupported()),
+                Some(Local::Parked) => Err(invalid("région N-corps : masse-test non suivie")),
                 None => Err(invalid(format!("région N-corps : indice local {i} absent"))),
             }
         };
@@ -826,7 +868,7 @@ where
             Change::SetProperty { .. } => {
                 test_mass(local, self)?;
             }
-            Change::SetFidelity { .. } => {}
+            Change::SetFidelity { .. } | Change::Suspend { .. } => {}
             Change::AddRegion { .. } => {
                 return Err(invalid("région N-corps : AddRegion relève du monde"));
             }
@@ -1091,7 +1133,10 @@ impl<I: RebuildableIntegrator> NBodyRegion<I> {
             .iter()
             .filter(|l| matches!(l, Local::Massive(_)))
             .count()
-            + snapshot.systems.as_ref().map_or(0, |s| s.live.len());
+            + snapshot
+                .systems
+                .as_ref()
+                .map_or(0, |s| s.live.len() + s.frozen.len());
         if snapshot.field.gm_m3_per_s2.len() != massive_count
             || snapshot.massive_template.len() != massive_count
         {

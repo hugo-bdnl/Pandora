@@ -66,6 +66,14 @@ pub enum Occurrence {
         others_unbound_ranks: u64,
         others_hill_exit_ranks: u64,
     },
+    /// Plus aucune masse-test suivie dans le voisinage d'un système réveillé par elle : il se refige.
+    Refreeze { t_tdb_s: f64, system: usize },
+    /// Un corps massif atteint un système figé (ADR-0033 § 3) : le système doit reprendre son intégration.
+    Wake {
+        t_tdb_s: f64,
+        system: usize,
+        keep_awake: bool,
+    },
     /// Lune devenue non liée à sa planète SANS sous-système (D137, EF-45) : le critère de § 6 (`Unbound` ou `HillExit`) du couple
     /// planète–lune du global (Lune terrestre, ancien membre d'un système dissous), faux au début du pas et vrai à sa fin. Une
     /// observation : aucune trajectoire ne change. Indices LOCAUX.
@@ -83,6 +91,8 @@ impl Occurrence {
         match self {
             Self::Contact(c) => c.t_tdb_s,
             Self::TidalEntry { t_tdb_s, .. }
+            | Self::Wake { t_tdb_s, .. }
+            | Self::Refreeze { t_tdb_s, .. }
             | Self::HierarchyBreak { t_tdb_s, .. }
             | Self::MoonUnbound { t_tdb_s, .. } => *t_tdb_s,
         }
@@ -176,6 +186,18 @@ pub struct FieldReport {
     pub table_1pn: bool,
     /// 1PN du modèle de forces du massif.
     pub forces_1pn: bool,
+}
+
+/// Un système de lunes vu par [`RegionPropagator::moon_offsets`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct SystemOffsets {
+    /// Rang dans `SystemsContext::defs`.
+    pub system: usize,
+    /// État du barycentre dans le global, m et m/s, repère local de la région.
+    pub barycentre: StateVector,
+    /// Positions (m) et vitesses (m/s) des membres par rapport au barycentre, la planète en tête.
+    pub rho_m: Vec<[f64; 3]>,
+    pub drho_m_per_s: Vec<[f64; 3]>,
 }
 
 /// Ce que le monde fournit pour recréer un propagateur depuis un snapshot ([`PropagatorSnapshot::instantiate`]) : ce
@@ -363,6 +385,54 @@ pub trait RegionPropagator: Send {
     /// de test) garde le chemin de lecture sous verrou.
     fn read_view(&self) -> Option<Arc<dyn RegionReadView>> {
         None
+    }
+    // ------------------------------------------------------------------------------- suspension (ADR-0033 § 3)
+
+    /// Retire du calcul les masses-tests d'indices locaux `locals`, qui restent réservés. Défaut : sans effet.
+    ///
+    /// # Errors
+    /// Indice qui n'est pas une masse-test suivie.
+    fn park(&mut self, locals: &[usize]) -> Result<(), WorldError> {
+        let _ = locals;
+        Ok(())
+    }
+    /// Remet au calcul, aux états donnés `(indice local, état, propriétés)`, des masses-tests retirées par
+    /// [`Self::park`] ; les autres sont ignorées.
+    ///
+    /// # Errors
+    /// État refusé, échec numérique.
+    fn unpark(&mut self, bodies: &[(usize, StateVector, TestMassProps)]) -> Result<(), WorldError> {
+        let _ = bodies;
+        Ok(())
+    }
+    /// Une masse-test est en contact à l'instant même de la région, pas encore traité.
+    fn has_contact_now(&self) -> bool {
+        false
+    }
+    /// Rangs des systèmes de lunes intégrés.
+    fn integrated_systems(&self) -> Vec<usize> {
+        Vec::new()
+    }
+    /// Fige les systèmes `ranks` par rapport à leur barycentre, sauf ceux dont la hiérarchie est rompue ou qu'un corps
+    /// massif traverse. Le global n'est pas coupé.
+    ///
+    /// # Errors
+    /// Échec numérique.
+    fn freeze_systems(&mut self, ranks: &[usize]) -> Result<(), WorldError> {
+        let _ = ranks;
+        Ok(())
+    }
+    /// Reprend l'intégration des systèmes figés de `ranks` (tous si `None`), dans la configuration gardée.
+    ///
+    /// # Errors
+    /// Échec numérique.
+    fn thaw_systems(&mut self, ranks: Option<&[usize]>) -> Result<(), WorldError> {
+        let _ = ranks;
+        Ok(())
+    }
+    /// Chaque système de lunes, figé ou intégré : barycentre (celui du global) et membres par rapport à lui.
+    fn moon_offsets(&self) -> Vec<SystemOffsets> {
+        Vec::new()
     }
     /// Copies du champ massif, pour le contrôle de cohérence (T15) ; `None` hors région N-corps.
     fn field_report(&self) -> Option<FieldReport> {

@@ -169,6 +169,7 @@ ui-event-kind-remove-body = Suppression d'un corps
 ui-event-kind-set-fidelity = Changement de fidélité
 ui-event-kind-impact = Impact
 ui-event-kind-tidal-warning = Rupture par marée (avertissement)
+ui-event-kind-long-advance = Avance de plus de 100 ans
 
 # Événements : bouton, panneau, date, origine et statut (U3a, U3e)
 ui-events-button = Événements

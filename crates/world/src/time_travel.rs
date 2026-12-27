@@ -10,6 +10,8 @@
 
 use std::sync::Arc;
 
+use pandora_events::EventKey;
+
 use pandora_data::{DataRoot, DataSet, FIRST_RUNTIME_OBJECT_ID};
 
 use crate::error::WorldError;
@@ -25,7 +27,7 @@ impl World {
     /// Capture l'état courant : magasin, `locals` et régions (`Arc` partagés), curseur du journal et un snapshot par
     /// propagateur.
     pub(crate) fn capture(&self) -> WorldSnapshot {
-        WorldSnapshot::new(
+        let mut snapshot = WorldSnapshot::new(
             self.time_tdb_s,
             self.applied,
             self.store.clone(),
@@ -35,7 +37,9 @@ impl World {
                 .iter()
                 .map(|e| e.propagator.snapshot())
                 .collect(),
-        )
+        );
+        snapshot.suspension.clone_from(&self.suspension);
+        snapshot
     }
 
     /// Classe « événement » (ADR-0015) : snapshot pris juste avant chaque événement appliqué (`apply_event`, curseur
@@ -102,7 +106,7 @@ impl World {
                 time_tdb_s: self.time_tdb_s,
             });
         }
-        Ok(())
+        self.check_outside_long_advance(t_tdb_s)
     }
 
     /// EF-08 : retour à `t_tdb_s` (entre l'ancre et l'instant courant) par snapshot. Prend le plus récent des snapshots
@@ -121,7 +125,12 @@ impl World {
     /// snapshot est toute ou rien : voir `restore_snapshot`).
     pub fn rewind_to(&mut self, t_tdb_s: f64) -> Result<(), WorldError> {
         self.check_rewind(t_tdb_s)?;
-        if t_tdb_s == self.time_tdb_s {
+        // Retour au départ d'une avance longue ou avant : elle s'efface (exception à D53, D184).
+        let erased: Vec<_> = self
+            .long_advances()
+            .filter(|(key, _)| t_tdb_s <= key.epoch_tdb_s)
+            .collect();
+        if t_tdb_s == self.time_tdb_s && erased.is_empty() {
             return Ok(());
         }
         let mut last_refusal = None;
@@ -130,6 +139,19 @@ impl World {
         let old_log = self.log.clone();
         let old_statuses = self.statuses.clone();
         let old_creations = self.creations.clone();
+        for (key, _) in &erased {
+            let found = self
+                .log
+                .iter()
+                .find(|e| EventKey::from(*e) == *key)
+                .map(|e| e.id);
+            if let Some(id) = found {
+                self.log = self.log.without(id);
+            }
+        }
+        if let Some((key, _)) = erased.first() {
+            self.snapshots.invalidate_from(*key);
+        }
         for snapshot in self.snapshots.candidates_before(t_tdb_s) {
             match self.restore_snapshot(&snapshot) {
                 Ok(()) => {
@@ -138,7 +160,21 @@ impl World {
                     // redétecte (ADR-0021 règle 8, ADR-0023 point 4).
                     self.prune_simulation_events();
                     self.prune_statuses();
-                    let Err(e) = self.advance_to(t_tdb_s) else {
+                    // À l'arrivée d'une avance longue, l'état restauré est le bon : un balayage au-delà ferait avancer les
+                    // intégrateurs réveillés plus loin qu'à l'arrivée.
+                    let arrived = self.time_tdb_s == t_tdb_s
+                        && !self.has_due_event()
+                        && !self.has_contact_now()
+                        && self.long_advances().any(|(_, until)| until == t_tdb_s);
+                    let advanced = if arrived {
+                        Ok(())
+                    } else {
+                        self.advance_to(t_tdb_s).map(drop)
+                    };
+                    let Err(e) = advanced else {
+                        if let Some(until) = erased.iter().map(|(_, u)| *u).reduce(f64::max) {
+                            self.erased_advance = Some(until);
+                        }
                         return Ok(());
                     };
                     self.log = old_log;
@@ -153,6 +189,7 @@ impl World {
                 Err(e) => last_refusal = Some(e),
             }
         }
+        self.log = old_log;
         // L'ancre existe toujours et t_tdb_s >= ancre : on n'arrive ici que si tous les snapshots ont été refusés.
         Err(last_refusal.unwrap_or(WorldError::RewindBeforeAnchor {
             t_tdb_s,
@@ -284,6 +321,7 @@ impl World {
         self.time_tdb_s = snapshot.t_tdb_s;
         self.applied = snapshot.applied;
         self.prune_statuses();
+        self.suspension.clone_from(&snapshot.suspension);
         // Le rayon et la masse d'impact des masses-tests viennent du magasin (C4 du plan P6), que le snapshot du
         // propagateur ne porte pas : sans cette recopie, le rejeu détecterait les contacts d'un point sans rayon.
         for rank in 0..self.engines.len() {

@@ -12,6 +12,10 @@ pub const ADVANCE_IN_PROGRESS: &str = "world-advance-in-progress";
 pub const ADVANCE_NOT_FUTURE: &str = "world-advance-not-future";
 /// TX-30. Arguments : `t_tdb_s` (date atteinte).
 pub const ADVANCE_STOPPED: &str = "world-advance-stopped";
+/// TX-31 : retour à l'intérieur d'une avance longue.
+pub const ADVANCE_INSIDE: &str = "world-advance-inside";
+/// TX-32. Arguments : `t_tdb_s` (fin de l'avance effacée).
+pub const ADVANCE_ERASED: &str = "world-advance-erased";
 /// Arguments : `t_tdb_s`, `anchor_tdb_s`.
 pub const REWIND_BEFORE_ANCHOR: &str = "world-rewind-before-anchor";
 /// Arguments : `t_tdb_s`, `time_tdb_s`.
@@ -86,6 +90,8 @@ pub const ALL: &[&str] = &[
     ADVANCE_IN_PROGRESS,
     ADVANCE_NOT_FUTURE,
     ADVANCE_STOPPED,
+    ADVANCE_INSIDE,
+    ADVANCE_ERASED,
     REWIND_BEFORE_ANCHOR,
     REWIND_TO_FUTURE,
     JUMP_WITH_TEST_MASSES,
@@ -130,7 +136,7 @@ mod tests {
     #[test]
     fn keys_are_unique_and_prefixed() {
         assert!(ALL.iter().all(|k| k.starts_with("world-")));
-        assert_eq!(ALL.len(), 40);
+        assert_eq!(ALL.len(), 42);
         let mut sorted = ALL.to_vec();
         sorted.sort_unstable();
         sorted.dedup();

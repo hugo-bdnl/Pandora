@@ -275,7 +275,9 @@ impl World {
         for change in changes {
             match change {
                 // Aiguillé vers `process_fidelity` avant `plan_massive` ; seul un autre appelant l'atteindrait ici.
-                Change::SetFidelity { .. } | Change::AddRegion { .. } => return Ok(None),
+                Change::SetFidelity { .. } | Change::AddRegion { .. } | Change::Suspend { .. } => {
+                    return Ok(None);
+                }
                 Change::AddObject { object, state } => {
                     let role = self
                         .categories
@@ -446,6 +448,7 @@ impl World {
                     .and_then(|local| self.engines[rank].locals.get(local).copied()),
                 others_unbound_ranks: 0,
                 others_hill_exit_ranks: 0,
+                suspend: None,
             })
             .collect();
         // Lunes du global rendues non liées par l'événement (D137) : lues AVANT le retrait des indices locaux.

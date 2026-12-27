@@ -166,6 +166,8 @@ impl<I: RebuildableIntegrator + 'static> NBodySnapshot<I> {
                     set: pandora_sim::subsystem::SubsystemSet::new(Vec::new(), ctx.shards.max(1))
                         .map_err(sim)?,
                     dissolved: Vec::new(),
+                    frozen: Vec::new(),
+                    waiting: Default::default(),
                     threads: ctx.shards.max(1),
                 }),
                 (None, _) => None,
@@ -293,6 +295,13 @@ where
     }
 
     fn check_writable(&self) -> Result<(), WorldError> {
+        if self.locals.contains(&Local::Parked)
+            || self.systems.as_ref().is_some_and(|s| !s.frozen.is_empty())
+        {
+            return Err(super::invalid(
+                "région N-corps : un état suspendu ne s'enregistre pas",
+            ));
+        }
         let n = self.massive_template.len();
         if n > pandora_sim::codec::MAX_MASSIVE_BODIES {
             return Err(super::invalid(format!(

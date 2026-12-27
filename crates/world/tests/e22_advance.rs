@@ -164,7 +164,7 @@ fn ca218_progress_refusals_stop_and_close() {
     let status = host.advance_status().expect("avance en cours");
     assert_eq!((status.start_tdb_s, status.target_tdb_s), (start, target));
     assert!(status.remaining_s.is_some_and(|s| s > 0.0));
-    let estimate = host.estimate_advance_s(target).recv_timeout(TIMEOUT);
+    let estimate = host.estimate_advance_s(target, false).recv_timeout(TIMEOUT);
     assert_eq!(estimate, Ok(None), "pas d'estimation pendant une avance");
 
     // Commandes refusées : horloge, ancre et journal intacts.
@@ -267,7 +267,7 @@ fn the_estimate_is_within_a_factor_of_two() {
     let before = host.state_hash();
     let asked = Instant::now();
     let estimate = host
-        .estimate_advance_s(target)
+        .estimate_advance_s(target, false)
         .recv_timeout(TIMEOUT)
         .expect("fil d'estimation")
         .expect("estimation");

@@ -77,6 +77,8 @@ pub(crate) struct WorldSnapshot {
     pub(crate) regions: Arc<Vec<Region>>,
     /// Un snapshot de propagateur par région, dans l'ordre de `RegionId`.
     pub(crate) propagators: Vec<Box<dyn PropagatorSnapshot>>,
+    /// Avance longue en cours : un tel état ne sert qu'à défaire une avance qui échoue, jamais gardé dans l'anneau.
+    pub(crate) suspension: Option<Arc<crate::world_suspend::Suspension>>,
     /// Octets propres (structure et propagateurs). Les parties partagées sont comptées par `shared_parts`.
     own_bytes: usize,
 }
@@ -101,6 +103,7 @@ impl WorldSnapshot {
             locals,
             regions,
             propagators,
+            suspension: None,
             own_bytes,
         }
     }
@@ -214,6 +217,9 @@ impl SnapshotRing {
 
     /// Comme [`Self::record_event`] pour un snapshot que l'appelant garde (restauration si un événement échoue).
     pub(crate) fn record_event_shared(&mut self, snapshot: Arc<WorldSnapshot>) {
+        if snapshot.suspension.is_some() {
+            return;
+        }
         // Un rejeu repasse par les mêmes frontières d'événement : pas de doublon (même instant, même curseur).
         if self.events.iter().any(|s| {
             s.t_tdb_s.to_bits() == snapshot.t_tdb_s.to_bits() && s.applied == snapshot.applied
@@ -246,6 +252,9 @@ impl SnapshotRing {
     /// Classe « récent » (les `recent_slots` derniers), promu en « historique » si demandé : `history_slots` places,
     /// dont la moitié ancienne est éclaircie d'un sur deux quand elles sont pleines.
     pub(crate) fn record_cadence(&mut self, snapshot: WorldSnapshot, promote: bool) {
+        if snapshot.suspension.is_some() {
+            return;
+        }
         let snapshot = Arc::new(snapshot);
         self.recent.push_back(Arc::clone(&snapshot));
         while self.recent.len() > self.policy.recent_slots {

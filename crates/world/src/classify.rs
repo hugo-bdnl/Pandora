@@ -84,7 +84,9 @@ fn class_of_change(
         Change::RemoveObject { id }
         | Change::SetState { id, .. }
         | Change::SetProperty { id, .. } => by_target(*id),
-        Change::SetFidelity { .. } | Change::AddRegion { .. } => Ok(EventClass::Massive),
+        Change::SetFidelity { .. } | Change::AddRegion { .. } | Change::Suspend { .. } => {
+            Ok(EventClass::Massive)
+        }
     }
 }
 

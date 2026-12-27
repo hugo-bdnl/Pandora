@@ -27,6 +27,7 @@ mod world_massive;
 mod world_regions;
 mod world_save;
 mod world_scenario;
+mod world_suspend;
 pub mod zonal;
 
 pub use classify::EventClass;
@@ -36,6 +37,7 @@ pub use frame_state::{FrameState, ObjectSample};
 pub use host::{HostCommand, HostHandle, HostNotice, TakenFrame, ViewDiagnostics, spawn};
 pub use light_time::{LIGHT_TIME_ITERATIONS, LightTime, Retarded, solve_light_time};
 pub use publish_view::PublishView;
+pub use region::SystemOffsets;
 pub use region::{
     AnalyticRegion, ContactResolution, FrozenRegion, NBodyRegion, NBodySnapshot, Occurrence,
     PropagatorSnapshot, RegionPropagator,
@@ -55,6 +57,7 @@ pub use world_events::EventsView;
 pub use world_massive::{ChangedBody, massive_warnings, warning};
 pub use world_save::{GameMeta, GameSource};
 pub use world_scenario::ScenarioMeta;
+pub use world_suspend::{LONG_ADVANCE_KIND, LONG_ADVANCE_THRESHOLD_S};
 pub use zonal::{ZonalConstants, ZonalStatus};
 
 #[cfg(test)]

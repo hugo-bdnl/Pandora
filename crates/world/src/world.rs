@@ -167,6 +167,10 @@ pub struct World {
     /// l'orientation à l'instant de l'image. Constantes sourcées, hors des snapshots, du hachage et des événements ; vide pour
     /// un monde assemblé sans jeu de données (tous les corps en identité).
     pub(crate) orientations: Arc<OrientationTable>,
+    /// Avance longue en cours (ADR-0033 § 3) ; `None` hors de sa période.
+    pub(crate) suspension: Option<Arc<crate::world_suspend::Suspension>>,
+    /// Fin de l'avance longue effacée par le dernier retour arrière, pour la notice (TX-32).
+    pub(crate) erased_advance: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -698,6 +702,8 @@ impl World {
             origin,
             read_plan: Mutex::new(None),
             orientations: Arc::default(),
+            suspension: None,
+            erased_advance: None,
         };
         // Les masses-tests déjà au magasin (rayon, masse d'impact) : le propagateur détecte leurs contacts (C4).
         if sync_props {

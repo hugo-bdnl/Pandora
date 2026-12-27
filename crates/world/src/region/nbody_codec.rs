@@ -81,6 +81,8 @@ fn put_local(out: &mut Vec<u8>, l: Local) {
         Local::TestMass(i) => (1, i),
         // Un membre de sous-système : `système << 8 | membre` (au plus 8 membres par système).
         Local::Member { system, member } => (2, (system << 8) | member),
+        // Jamais écrit (`check_writable`) : étiquette que la lecture refuse.
+        Local::Parked => (3, 0),
     };
     put_u64(out, tag);
     put_usize(out, index);
@@ -152,7 +154,12 @@ fn decode_systems(r: &mut ByteReader<'_>) -> Result<SubsystemsSnapshot, SimError
             })
         })
         .collect::<Result<Vec<_>, SimError>>()?;
-    Ok(SubsystemsSnapshot { live, dissolved })
+    Ok(SubsystemsSnapshot {
+        live,
+        dissolved,
+        frozen: Vec::new(),
+        waiting: Default::default(),
+    })
 }
 
 fn is_permutation(indices: impl Iterator<Item = usize>, n: usize) -> bool {
@@ -324,7 +331,7 @@ impl NBodySnapshot<Ias15> {
             .iter()
             .filter_map(|l| match l {
                 Local::Massive(i) => Some(*i),
-                Local::TestMass(_) | Local::Member { .. } => None,
+                Local::TestMass(_) | Local::Member { .. } | Local::Parked => None,
             })
             .collect::<Vec<_>>();
         // Les barycentres des systèmes vivants tiennent des places massives sans indice local.
@@ -336,7 +343,7 @@ impl NBodySnapshot<Ias15> {
             .iter()
             .filter_map(|l| match l {
                 Local::TestMass(i) => Some(*i),
-                Local::Massive(_) | Local::Member { .. } => None,
+                Local::Massive(_) | Local::Member { .. } | Local::Parked => None,
             })
             .collect::<Vec<_>>();
         let (m, t) = (massive.len(), test_masses.len());
@@ -375,6 +382,7 @@ impl NBodySnapshot<Ias15> {
             Local::Massive(i) => *i < m,
             Local::TestMass(i) => *i < t,
             Local::Member { system, member } => valid_member(*system, *member),
+            Local::Parked => false,
         };
         let valid_primary = |l: &Local| !matches!(l, Local::TestMass(_)) && valid_local(l);
         if self

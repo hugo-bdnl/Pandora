@@ -183,7 +183,7 @@ impl RegionPropagator for FrozenRegion {
                 self.slot(i)?;
                 self.states.remove(i);
             }
-            Change::SetProperty { .. } | Change::SetFidelity { .. } => {}
+            Change::SetProperty { .. } | Change::SetFidelity { .. } | Change::Suspend { .. } => {}
             Change::AddRegion { .. } => return Err(invalid("AddRegion relève du monde")),
         }
         Ok(())

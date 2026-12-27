@@ -103,6 +103,11 @@ pub enum WorldError {
     ReplayStopped,
     /// Commande refusée pendant une avance (TX-29) : seuls l'arrêt et la fermeture sont acceptés.
     AdvanceInProgress,
+    /// Date à l'intérieur d'une avance longue : son état n'a pas été gardé (D184, TX-31).
+    InsideLongAdvance {
+        start_tdb_s: f64,
+        until_tdb_s: f64,
+    },
     /// La date demandée pour une avance n'est pas après la date présentée.
     AdvanceNotFuture {
         t_tdb_s: f64,
@@ -216,6 +221,7 @@ impl WorldError {
             Self::EventsUnavailable => "world-events-unavailable",
             Self::ReplayStopped => "world-replay-stopped",
             Self::AdvanceInProgress => "world-advance-in-progress",
+            Self::InsideLongAdvance { .. } => "world-advance-inside",
             Self::AdvanceNotFuture { .. } => "world-advance-not-future",
             Self::Save(e) => e.message_key(),
             Self::EventHistorical(_) => "world-event-historical",
@@ -239,7 +245,9 @@ impl WorldError {
             Self::Export(e) => e.message_args(),
             Self::Save(e) => e.message_args(),
             Self::SaveProvenance(object) => vec![("object".to_string(), object.0.to_string())],
-            Self::SaveHalted | Self::AdvanceInProgress => Vec::new(),
+            Self::SaveHalted | Self::AdvanceInProgress | Self::InsideLongAdvance { .. } => {
+                Vec::new()
+            }
             Self::AdvanceNotFuture {
                 t_tdb_s,
                 present_tdb_s,

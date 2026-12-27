@@ -13,8 +13,9 @@ use pandora_model::{EventId, MessageKey};
 
 use super::{HostNotice, Worker, lock, notice_key};
 use crate::error::WorldError;
-use crate::event_status::ReplaySlice;
+use crate::event_status::{EventStatus, ReplaySlice};
 use crate::world::{AdvanceReport, World};
+use crate::world_suspend::LONG_ADVANCE_KIND;
 
 /// Clé de refus : un événement dont l'époque précède la date présentée changerait un passé déjà montré.
 const REJECT_BEFORE_PRESENT: &str = "world-event-before-present";
@@ -59,6 +60,23 @@ impl Worker {
     pub(super) fn cancel(&mut self, id: EventId) {
         let shared = std::sync::Arc::clone(&self.shared);
         let mut world = lock(&shared.world);
+        // Annuler une avance longue appliquée, c'est revenir à son départ (CA-222) : horloge comprise, TX-32 compris.
+        let departure_tdb_s = world
+            .event_log()
+            .get(id)
+            .filter(|e| {
+                e.origin == EventOrigin::User
+                    && e.kind.0 == LONG_ADVANCE_KIND
+                    && world.event_status(id) == Some(EventStatus::Applied)
+                    // Antérieure au chargement : le monde refuse l'annulation (D82).
+                    && world.history_until().is_none_or(|until| EventKey::from(*e) > until)
+            })
+            .map(|e| e.epoch_tdb_s);
+        if let Some(t_tdb_s) = departure_tdb_s {
+            drop(world);
+            self.rewind(t_tdb_s);
+            return;
+        }
         let present_tdb_s = self.presented_tdb_s();
         let replays = world.event_log().get(id).is_some_and(|e| {
             e.origin == EventOrigin::User

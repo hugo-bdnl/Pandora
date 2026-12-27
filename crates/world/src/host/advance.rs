@@ -5,16 +5,17 @@
 //! Les pas ne sont pas coupés par la cible : l'état est celui de la vitesse normale, au bit près (CA-217). L'historique
 //! reste celui d'ADR-0015 (places bornées, plafond dur) quelle que soit la durée.
 //!
-//! Tout est suivi. A1.4 posera la suspension au-delà de 100 ans à l'entrée ([`Worker::start_advance`], événement
-//! `long-advance` soumis avant la première tranche) et à l'arrêt ([`Worker::finish_advance`], réveil) ; la boucle de
-//! tranches n'a pas à changer.
+//! Au-delà de [`LONG_ADVANCE_THRESHOLD_S`], un événement `long-advance` est soumis avant la première tranche (lot A1.4,
+//! `world_suspend.rs`) ; l'arrêt y écrit la date atteinte et réveille les corps. En dessous, tout est suivi et rien
+//! n'entre au journal.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
-use pandora_model::MessageKey;
+use pandora_events::EventKind;
+use pandora_model::{EventId, MessageKey};
 
 use super::{
     HostHandle, HostNotice, MAX_PENDING_NOTICES, SLICE_MAX_S, Shared, Worker, lock, notice_key,
@@ -24,9 +25,12 @@ use crate::error::WorldError;
 use crate::region::RegionPropagator;
 use crate::time::check_sim_range_tdb_s;
 use crate::world::World;
+use crate::world_suspend::{LONG_ADVANCE_KIND, LONG_ADVANCE_THRESHOLD_S};
 
 /// Clé de la notice d'une avance arrêtée par l'utilisateur (TX-30) ; argument `t_tdb_s` : la date atteinte.
 pub const NOTICE_ADVANCE_STOPPED: &str = "world-advance-stopped";
+/// Clé de la notice d'une avance longue effacée par un retour arrière (TX-32) ; argument `t_tdb_s` : sa date de fin.
+pub const NOTICE_ADVANCE_ERASED: &str = "world-advance-erased";
 /// Période minimale entre deux `HostNotice::Progress` : la file des notices est bornée.
 const PROGRESS_PERIOD: Duration = Duration::from_millis(100);
 /// Durée visée de l'essai à blanc, copie non comprise (ADR-0033 § 3), et tranche quand la région n'a pas de fenêtre.
@@ -56,6 +60,8 @@ pub(super) struct Advance {
     announced: Instant,
     /// Événements appliqués, rapports et ignorés, annoncés à la fin (vue, horloge, puis rapport).
     notices: Vec<HostNotice>,
+    /// L'événement `long-advance` de cette avance.
+    long: Option<EventId>,
 }
 
 impl HostHandle {
@@ -64,28 +70,36 @@ impl HostHandle {
         *lock(&self.shared.advance)
     }
 
-    /// Essai à blanc (ADR-0033 § 3) : attente estimée, en s, d'une avance jusqu'à `t_tdb_s`. Sur un fil à part, sur une
+    /// Essai à blanc (ADR-0033 § 3) : attente estimée, en s, d'une avance jusqu'à `t_tdb_s`, au-delà de 100 ans dans le
+    /// mode `follow_moons` choisi. Sur un fil à part, sur une
     /// copie détachée des corps, au plus une centaine de millisecondes ; le verrou du monde n'est pris que le temps de la
     /// copie. `None` : pas d'estimation (avance en cours, monde occupé, date hors plage, région sans copie). Ne prévoit ni
     /// passage proche ni système dissous.
-    pub fn estimate_advance_s(&self, t_tdb_s: f64) -> Receiver<Option<f64>> {
+    pub fn estimate_advance_s(&self, t_tdb_s: f64, follow_moons: bool) -> Receiver<Option<f64>> {
         let (send, receive) = mpsc::channel();
         let shared = Arc::clone(&self.shared);
+        // Même origine du seuil que l'avance elle-même : la date présentée.
+        let present_tdb_s = self.present_tdb_s().0;
         // Fil non joint : borné par `DRY_RUN`. S'il ne part pas, l'émetteur est abandonné et le receveur le voit.
         let _ = std::thread::Builder::new()
             .name("pandora-estimate".into())
             .spawn(move || {
-                let _ = send.send(dry_run(&shared, t_tdb_s));
+                let _ = send.send(dry_run(&shared, t_tdb_s, present_tdb_s, follow_moons));
             });
         receive
     }
 }
 
-fn dry_run(shared: &Shared, target_tdb_s: f64) -> Option<f64> {
+fn dry_run(
+    shared: &Shared,
+    target_tdb_s: f64,
+    present_tdb_s: f64,
+    follow_moons: bool,
+) -> Option<f64> {
     if pandora_sim::fp_env::check().is_err() || check_sim_range_tdb_s(target_tdb_s).is_err() {
         return None;
     }
-    let (from_tdb_s, mut copies) = detach(shared)?;
+    let (from_tdb_s, mut copies) = detach(shared, target_tdb_s, present_tdb_s, follow_moons)?;
     let span_s = target_tdb_s - from_tdb_s;
     if !span_s.is_finite() {
         return None;
@@ -118,7 +132,12 @@ fn dry_run(shared: &Shared, target_tdb_s: f64) -> Option<f64> {
 }
 
 /// Copie détachée du monde, `None` si une avance est en cours ou si le verrou n'est pas obtenu en `LOCK_WAIT`.
-fn detach(shared: &Shared) -> Option<(f64, Vec<Box<dyn RegionPropagator>>)> {
+fn detach(
+    shared: &Shared,
+    target_tdb_s: f64,
+    present_tdb_s: f64,
+    follow_moons: bool,
+) -> Option<(f64, Vec<Box<dyn RegionPropagator>>)> {
     let asked = Instant::now();
     // Comme la présentation : le fil de simulation laisse la main après sa tranche.
     shared.presenter_waiting.store(true, Ordering::Release);
@@ -134,12 +153,17 @@ fn detach(shared: &Shared) -> Option<(f64, Vec<Box<dyn RegionPropagator>>)> {
     if lock(&shared.advance).is_some() {
         return None;
     }
-    world.detached_propagators()
+    let (from_tdb_s, mut copies) = world.detached_propagators()?;
+    // Une avance longue ne suit pas tout : les copies sont suspendues comme le monde le sera.
+    if target_tdb_s - present_tdb_s > LONG_ADVANCE_THRESHOLD_S {
+        world.suspend_copies(&mut copies, follow_moons).ok()?;
+    }
+    Some((from_tdb_s, copies))
 }
 
 impl Worker {
     /// `AdvanceTo` : refusé hors de la plage de simulation ou à une date qui n'est pas après la date présentée.
-    pub(super) fn start_advance(&mut self, target_tdb_s: f64) {
+    pub(super) fn start_advance(&mut self, target_tdb_s: f64, follow_moons: bool) {
         if let Err(e) = check_sim_range_tdb_s(target_tdb_s) {
             self.reject(&e);
             return;
@@ -153,8 +177,26 @@ impl Worker {
             });
             return;
         }
+        let (computed_from_tdb_s, long) = {
+            let mut world = lock(&self.shared.world);
+            let from_tdb_s = world.time_tdb_s();
+            let long = (target_tdb_s - start_tdb_s > LONG_ADVANCE_THRESHOLD_S).then(|| {
+                world.submit(
+                    EventKind(LONG_ADVANCE_KIND.to_owned()),
+                    from_tdb_s,
+                    serde_json::json!({ "until_tdb_s": target_tdb_s, "follow_moons": follow_moons }),
+                )
+            });
+            match long.transpose() {
+                Ok(long) => (from_tdb_s, long),
+                Err(e) => {
+                    drop(world);
+                    self.reject(&e);
+                    return;
+                }
+            }
+        };
         self.set_clock(self.clock.paused(wall_s, true));
-        let computed_from_tdb_s = lock(&self.shared.world).time_tdb_s();
         *lock(&self.shared.advance) = Some(AdvanceStatus {
             start_tdb_s,
             target_tdb_s,
@@ -168,6 +210,7 @@ impl Worker {
             begun: Instant::now(),
             announced: Instant::now(),
             notices: Vec::new(),
+            long,
         });
         self.push(HostNotice::Progress {
             replay_fraction: 0.0,
@@ -208,8 +251,15 @@ impl Worker {
                 Err(e) => {
                     // Le monde est revenu à l'état d'avant la tranche : l'avance s'arrête là, production coupée.
                     self.halted = true;
+                    // Aucun état suspendu ne reste affiché.
+                    let woken = advance
+                        .long
+                        .map_or(Ok(()), |id| world.stop_long_advance(id).map(drop));
                     drop(world);
                     self.finish_advance(advance, false);
+                    if let Err(woken) = woken {
+                        self.reject(&woken);
+                    }
                     // En dernier : la file bornée évince les plus anciennes, l'erreur doit arriver à l'utilisateur.
                     let (key, args) = notice_key(&e);
                     self.push(HostNotice::Fatal { key, args });
@@ -249,7 +299,19 @@ impl Worker {
 
     /// `StopAdvance` : sans avance en cours, sans effet.
     pub(super) fn stop_advance(&mut self) {
-        if let Some(advance) = self.advance.take() {
+        if let Some(mut advance) = self.advance.take() {
+            if let Some(id) = advance.long {
+                let shared = Arc::clone(&self.shared);
+                let stopped = lock(&shared.world).stop_long_advance(id);
+                match stopped {
+                    // Annoncé par `finish_advance`, après l'horloge et la vue (ADR-0033, amendement 2).
+                    Ok(report) => advance.notices.extend(super::report_notices(&report)),
+                    Err(e) => {
+                        self.halted = true;
+                        self.reject(&e);
+                    }
+                }
+            }
             self.finish_advance(advance, true);
         }
     }

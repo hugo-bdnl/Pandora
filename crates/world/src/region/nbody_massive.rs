@@ -68,6 +68,7 @@ impl<I: Integrator> NBodyRegion<I> {
                     system: *system,
                     member: *member,
                 }),
+                Some(Local::Parked) => Err(invalid("région N-corps : masse-test non suivie")),
                 Some(Local::TestMass(_)) => Err(invalid(format!(
                     "région N-corps : l'indice local {local} est une masse-test, pas un corps massif"
                 ))),

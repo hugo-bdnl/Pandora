@@ -242,6 +242,31 @@ impl TestMassPropagator {
         Ok(())
     }
 
+    /// Retire d'un coup les masses-tests `removed` (indices croissants), sans journal de bloc : aucun bloc ne doit être
+    /// gardé (suspension, ADR-0033 § 3). O(n), contre O(n²) pour des retraits un à un.
+    ///
+    /// # Errors
+    /// Bloc encore gardé, indices non croissants ou hors du jeu (rien n'est modifié).
+    pub fn remove_particles_between_blocks(&mut self, removed: &[usize]) -> Result<(), SimError> {
+        let ascending = removed.windows(2).all(|w| w[0] < w[1]);
+        if !self.spans.is_empty()
+            || !ascending
+            || removed.last().is_some_and(|&i| i >= self.particles.len())
+        {
+            return Err(SimError::Invalid(
+                "retrait groupé de masses-tests refusé".into(),
+            ));
+        }
+        let mut index = 0;
+        self.particles.retain(|_| {
+            let keep = removed.binary_search(&index).is_err();
+            index += 1;
+            keep
+        });
+        renumber_armed(&mut self.armed, |c| &mut c.particles, removed);
+        Ok(())
+    }
+
     pub(super) fn remove_internal(&mut self, i: usize) -> Result<(), SimError> {
         if i >= self.particles.len() {
             return Err(SimError::Invalid(format!("masse-test {i} inconnue")));

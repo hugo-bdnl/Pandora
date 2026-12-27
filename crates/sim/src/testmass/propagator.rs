@@ -1003,6 +1003,39 @@ impl TestMassPropagator {
         Ok(())
     }
 
+    /// Remplace la règle P-B à champ massif inchangé en GARDANT l'anneau global : des systèmes cessent ou recommencent
+    /// d'être intégrés (suspension, ADR-0033 § 3) sans coupe du global. Les anneaux annexes repartent vides. Aucun bloc ne
+    /// doit être gardé : l'appelant a synchronisé puis ré-ancré les masses-tests.
+    ///
+    /// # Errors
+    /// Bloc encore gardé, règle P-B hors du champ ou cumulée avec le zonal (rien n'est modifié).
+    pub fn set_pb_keeping_ring(&mut self, pb: Option<PbConfig>) -> Result<(), SimError> {
+        if !self.spans.is_empty() {
+            return Err(SimError::Invalid(
+                "set_pb_keeping_ring : masses-tests non ré-ancrées".into(),
+            ));
+        }
+        let bodies = self.config.gm_m3_per_s2.len();
+        check_zonal_pb_overlap(self.config.zonal.as_deref(), pb.as_ref())?;
+        if let Some(pb) = &pb {
+            pb.validate(bodies)?;
+        }
+        self.ring
+            .reattach(&pb.as_ref().map_or_else(Vec::new, PbConfig::member_counts));
+        self.config.pb = pb;
+        self.scratch = (0..fragment_count(self.config.shards))
+            .map(|_| {
+                ShardScratch::with_pb(
+                    bodies,
+                    self.config.shared_level_max,
+                    self.config.pb.as_ref(),
+                )
+            })
+            .collect();
+        self.epoch += 1;
+        Ok(())
+    }
+
     /// [`Self::rebuild_for_field`] avec les corps aplatis et la règle P-B (voir [`Self::set_field_full`]).
     ///
     /// # Errors
