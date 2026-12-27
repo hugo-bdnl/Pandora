@@ -150,6 +150,19 @@ faites hors du moteur, à figer à la recette.
 | TOL-98 | Après 2076 : (a) pôle de la Terre ([§ 5.3](evenements-astres.md#53-axe-de-la-terre)) contre le tableau ; (b) bits avant `T1`, saut à `T1` ; (c) astéroïdes remis en place ([§ 5.4](evenements-astres.md#54-astéroïdes-remis-en-place)) | (a) `10⁻¹¹` par composante ; (b) bits égaux à E2.1 pour `t ≤ T1` ; saut `≤ 10⁻⁹ rad` entre `T1` et `T1` + 1 s ; (c) `a`, `e`, `i`, `Ω`, `ω` de départ à `10⁻⁹` ; troyens : `λ − λ_J` et Hilda : `3λ_J − 2λ` conservés à `10⁻⁶ rad` | F | (a) 6 dates. (c) + 300, + 3 000 et + 10 000 ans : le dernier cas échoue si les tours de Jupiter sont comptés avec son mouvement osculateur |
 | TOL-99 | Reste d'une supernova : (a) température, `ρ_V` et `E/E☉` d'une étoile à neutrons ([§ 1.8](evenements-astres.md#18-température-et-éclat-dune-étoile-à-neutrons)) ; (b) luminosité relue par la forme normalisée depuis `R` et `T` ; (c) impulsion montrée, enregistrée et appliquée ([§ 1.4](evenements-astres.md#14-impulsion-dm25)) | (a) `10⁻¹²` relatif contre la formule, `10⁻⁶` contre le tableau ; (b) `10⁻¹²` relatif ; (c) vitesse enregistrée = vitesse appliquée, bits égaux avant l'addition ; `10⁻⁶` relatif contre le tableau | F | (a) Les 4 masses du tableau : arrondi du tableau (masses à 10⁻⁶). (c) Les 7 lignes, dont la vitesse saisie non réduite et la masse modifiée entre validation et `t_e` |
 
+## Effets visuels des événements (E2.3)
+
+Modèle, formules et cas : [effets-visuels.md](effets-visuels.md). Seuils sur les **formules** dessinées, calculées à part du rendu ; ils ne disent rien de la justesse du modèle. À fixer : seuil de visibilité, aspect tardif.
+
+| ID | Grandeur | Seuil | Statut | Justification et cas de test |
+|---|---|---|---|---|
+| TOL-100 | Éclat d'une supernova : (a) `L`, surface et `T` d'une étoile compacte ([§ 1.3, 1.5](effets-visuels.md#13-éclat-dune-étoile-compacte-ch12)) contre le tableau ; (b) SN 1987A contre les mesures ; (c) supergéante ([§ 1.4](effets-visuels.md#14-éclat-dune-supergéante-su16)) | (a) `10⁻⁴` relatif ; (b) `0,26` en `log₁₀ L` à chaque date, maximum entre les jours 75 et 100 ; (c) `10⁻⁴` relatif | F | (a) Arrondi du tableau ; Simpson à 400 intervalles. (b) Mesuré : pire 0,25, maximum au jour 88 ; échoue avec κ = 0,034. (c) Les 2 cas sans nickel |
+| TOL-101 | Bord de la matière éjectée ([§ 1.2](effets-visuels.md#12-énergie-et-vitesse)) : vitesse, dates d'arrivée | `10⁻¹²` relatif contre la formule ; `2 × 10⁻³` contre le tableau | F | Les 3 lignes ; échoue avec la borne haute de 2,03 × 10⁴⁴ J (× 1,70) |
+| TOL-102 | Éclat visible hors de la table ([§ 1.5](effets-visuels.md#15-surface-lumineuse-et-couleur-ni17)) : `ρ_V` à 2 300, 3 000, 44 900, 100 000 et 290 000 K | `10⁻⁴` relatif | F | Même fonction que `TOL-88`, aucun nouveau code |
+| TOL-103 | Boule de feu ([§ 4](effets-visuels.md#4-éclair-et-boule-de-feu-co05)) : `R_f`, `T_t`, `τ` | `10⁻³` relatif contre le tableau ; cas publié : 1 %, 5 %, 1 % | F | Cas publié arrondi à 2 chiffres (1,1447 pour 1,2 s) |
+| TOL-104 | Gerbe ([§ 5](effets-visuels.md#5-gerbe-de-matière-cible-sans-atmosphère)) : `v(r)`, masse échappée | `10⁻⁴` relatif contre les valeurs du cas A | F | 4 distances, 1 masse |
+| TOL-105 | Rupture ([§ 2](effets-visuels.md#2-planète-rompue-par-marée-ou-détruite-sur-ordre)) : `τ`, instants de longueur 2 et 5 ; phrase « une partie » | `10⁻⁴` relatif ; exacte | F | Terre / Soleil ; phrase des deux côtés de `q/a_fluide` = 0,38 |
+
 ## Lunes, sous-systèmes et aplatissement (E1.2)
 
 Modèles : [lunes-et-aplatissement.md](lunes-et-aplatissement.md), [ombres-eclipses.md](ombres-eclipses.md) ; protocoles :

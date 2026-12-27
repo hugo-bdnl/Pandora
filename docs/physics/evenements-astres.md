@@ -182,6 +182,7 @@ Planète d'essai sans masse, étoile de 10 M☉, `a` = 1 au :
 
 **Domaine de la perte instantanée** : `t_ej ≪ P`. Contre une sphère d'ejecta homogène en expansion (0,7 × 10⁴⁴ J), l'écart relatif sur `a` est de 3,6 × 10⁻⁴,
 3,6 × 10⁻⁵ et 3,7 × 10⁻⁶ à 0,1, 1 et 10 au (10 → 7 M☉), et de 1,1 × 10⁻³ à 1 au (15 → 1,314 M☉). Très inférieur à l'incertitude sur le reste.
+Cet écart porte sur `a` seul. La direction de la vitesse change davantage : 6,3 km/s, soit 5 %, à 1 au pour 15 → 1,314 M☉ ([effets-visuels.md § 1.6](effets-visuels.md#16-orbites-changées-avant-larrivée-de-la-matière)).
 **Ignoré** : poussée des ejecta sur les planètes (ordre de grandeur calculé : ~5 km/s pour la Terre à 1 au, ~70 m/s pour Jupiter à 5,2 au), matière arrachée,
 effet sur une étoile compagne.
 

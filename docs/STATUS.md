@@ -31,8 +31,8 @@ Campagne `measurements/e21-final/official/LECTURE.md`. Version jouable `D:\Proje
 mesures `measurements/e22-entree/LECTURE.md`. A0 (fichiers d'E2.1 figés) fait.
 En cours : **A1.1** axe de la Terre, puis bornes de dates (`physics-dev`) : code présent (`wip:` 9606584, fuite de mémoire d'un test corrigée en b3efc79), quatre tests ou contrôles à mettre à jour, puis revue.
 Branche poussée au fil des étapes (D197) ; `main` : accord owner.
-**E2.3, E2.4** : préparés, choix D187 à D195, écarts avec E2.2 dans `preparation-e2.3.md` § 8 et `preparation-e2.4.md` § 7 ; `effets-visuels.md` en validation (`astrophysicist`).
-Physique d'E2.2a : Points physiques PO-1, 3, 6, 8 et 10 clos.
+**E2.3, E2.4** : préparés, choix D187 à D195, écarts avec E2.2 dans `preparation-e2.3.md` § 8 et `preparation-e2.4.md` § 7 ; `effets-visuels.md` validé (2026-12-27, `TOL-100` à `TOL-105`).
+Physique d'E2.2a : Points physiques PO-1, 3, 6, 8, 10 et 11 clos.
 
 ## Prochaines étapes
 

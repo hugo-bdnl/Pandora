@@ -51,3 +51,4 @@
 - [E2.2 long horizon](project_e22_long_horizon.md) — 2026-12-24 measured vs DE441 to +10 kyr: Moon tide c2, barycentre drift, costs, Horizons ends 9999/2500
 - [E2.2a events model](project_e22a_events_model.md) — 2026-12-24 evenements-astres.md, TOL-89..98, Fryer rapid, DT sign, resonance shift, Earth pole Vondrak
 - [E2.2a open points](project_e22a_open_points.md) — 2026-12-24 PO-1/3/6/8: neutron star V, kick after fallback, visitor presets + error rates, TOL-99
+- [E2.3 visual effects](project_e23_visual_effects.md) — 2026-12-27 effets-visuels.md validated, TOL-100..105, KW09 typos, compact SN kappa on 1987A, data to record

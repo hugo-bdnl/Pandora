@@ -1,6 +1,6 @@
 # Référence physique — Pandora
 
-_Version : 2026-10-11 ; 2026-11-23 (E1.2 : lunes, aplatissement, ombres, `TOL-60` à `TOL-79`) ; 2026-11-25 (revue CA-99) ; 2026-12-23 (E2.1 : création d'astres, `TOL-81` à `TOL-88`) ; 2026-12-24 (E2.2a : événements et avance longue, `TOL-89` à `TOL-98`). Propriétaire : `astrophysicist`. Statut : **référence R1** (les valeurs marquées « provisoire » seront figées après le banc de précision)._
+_Version : 2026-10-11 ; 2026-11-23 (E1.2 : lunes, aplatissement, ombres, `TOL-60` à `TOL-79`) ; 2026-11-25 (revue CA-99) ; 2026-12-23 (E2.1 : création d'astres, `TOL-81` à `TOL-88`) ; 2026-12-24 (E2.2a : événements et avance longue, `TOL-89` à `TOL-99`) ; 2026-12-27 (E2.3 : effets visuels, `TOL-100` à `TOL-105`). Propriétaire : `astrophysicist`. Statut : **référence R1** (les valeurs marquées « provisoire » seront figées après le banc de précision)._
 
 Ce dossier est la **seule référence** pour `physics-dev` (implémentation) et `qa-engineer` (tests). Toute constante,
 formule ou tolérance utilisée dans le code ou les tests doit renvoyer à une section de ces fichiers. Une valeur
@@ -28,6 +28,7 @@ absente ici ne doit pas être inventée : demander à `astrophysicist`.
 | [creation-astres.md](creation-astres.md) | **E2.1** : étoile et planète créées (rayon selon composition, albédo, rotation), température d'équilibre, placement par éléments, orientation, avertissements de stabilité et jeu de cas, photométrie, distance minimale d'un système isolé, effets négligés |
 | [exemples-astres.md](exemples-astres.md) | **E2.1, lot 3b** (EF-60) : préréglages d'étoile, planète, astéroïde et météore, valeurs sourcées et écart avec les lois, objets de comparaison, phrases FR et EN avec leurs conditions, bornes des curseurs |
 | [evenements-astres.md](evenements-astres.md) | **E2.2a** : supernova forcée (reste, impulsion, orbites, énergie reçue), rupture par marée, visiteurs réels et inventés, rapport de système, avance longue (paliers d'erreur, axe de la Terre, astéroïdes remis en place) |
+| [effets-visuels.md](effets-visuels.md) | **E2.3** : ce que l'on dessine d'une supernova, d'une planète rompue ou reformée et d'un impact (éclat, taille, durée, température), données à enregistrer avec l'événement, `TOL-100` à `TOL-105` |
 | [validation.md](validation.md) | Plage de T0, protocoles de test (Horizons, Kepler, conservation, collisions, déterminisme, REBOUND) |
 | [tolerances.md](tolerances.md) | **Toutes les tolérances numériques** (fichier cité par la skill `physics-validation`) |
 

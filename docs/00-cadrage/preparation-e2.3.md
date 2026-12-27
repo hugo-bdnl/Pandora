@@ -164,17 +164,22 @@ Sources : spec 006, `evenements-astres.md` (« EVA »), ADR-0033. E2.2 fait foi,
 
 | # | La préparation dit | E2.2 dit | Conséquence pour E2.3 |
 |---|---|---|---|
-| 1 | L'animation montre « corps restants, masse perdue » (§ 3) | Aucune masse perdue : un ou deux amas, somme des masses conservée (EVA § 2.3) | Montrer un ou deux nuages qui restent groupés, pas une perte de masse |
-| 2 | Rupture partielle, totale ou violente selon la distance (`effets-visuels.md` § 5) | Astre entièrement rompu dès la limite de marée (EVA § 2.1) | **Contradiction** : l'image doit suivre la simulation et dire l'écart ; à trancher par l'astrophysicist |
+| 1 | L'animation montre « corps restants, masse perdue » (§ 3) | Aucune masse perdue : un ou deux amas, somme des masses conservée (EVA § 2.3) | Montrer un ou deux nuages qui restent groupés, pas une perte de masse (`effets-visuels.md` § 2) |
+| 2 | Rupture partielle, totale ou violente selon la distance (`effets-visuels.md` § 5) | Astre entièrement rompu dès la limite de marée (EVA § 2.1) | **Contradiction, réglée** : l'image suit la simulation ; une phrase dit qu'un seul passage n'arracherait peut-être qu'une partie |
 | 3 | Planète détruite : astre reformé en fusion (D187) | Rupture ou « Détruire » : amas gris et mat (D186) | Deux fins : fusion pour une collision, amas pour une marée ou un ordre (EF-57) |
 | 4 | Une planète proche est-elle détruite par l'explosion ? | Non, jamais d'office ; « Détruire » sur ordre (EF-56 (4), (7)) | Troisième déclencheur déjà dans EF-57 |
-| 5 | Éclat calculé pour une supergéante de 500 R☉ | En E2.2a l'étoile forcée n'a pas vieilli : quelques R☉ ; petite étoile entièrement détruite, sans reste | **Contradiction** : cet éclat ne vaut pas pour les supernovas d'E2.2a, seulement pour une étoile vieillie (E2.2b) |
-| 6 | Énergie de l'explosion : 0,3 à 5 × 10⁴⁴ J | Borne haute de 2,03 × 10⁴⁴ J, pour l'énergie reçue seulement (EVA § 1.7) | Ne pas réutiliser une borne haute pour l'éclat |
-| 7 | La matière met des heures à des jours à atteindre les planètes | Orbites changées d'un coup, à l'instant de l'explosion (EVA § 1.5) | L'orbite change avant l'arrivée de la matière dessinée : à dire à l'écran |
+| 5 | Éclat calculé pour une supergéante de 500 R☉ | En E2.2a l'étoile forcée n'a pas vieilli : quelques R☉ ; petite étoile entièrement détruite, sans reste | **Contradiction, réglée** : second modèle pour les étoiles compactes d'E2.2a, « extrapolé » (§ 1.3 de la note) ; l'éclat d'une supergéante attend E2.2b |
+| 6 | Énergie de l'explosion : 0,3 à 5 × 10⁴⁴ J | Borne haute de 2,03 × 10⁴⁴ J, pour l'énergie reçue seulement (EVA § 1.7) | Éclat et vitesse : 0,7 × 10⁴⁴ J, valeur typique |
+| 7 | La matière met des heures à des jours à atteindre les planètes | Orbites changées d'un coup, à l'instant de l'explosion (EVA § 1.5) | Décalage invisible à l'œil (106 000 km au plus dans les cas calculés) ; phrase prête (§ 1.6 de la note) |
 | 8 | Ne traite pas l'effondrement sans explosion | Certaines étoiles s'effondrent sans exploser (EF-56 (5)) | Pas d'animation d'explosion dans ce cas (EF-58 (6)) |
-| 9 | L'événement doit enregistrer énergie, masse éjectée, rayon, instant, marque | Prévu : instant, impulsion et marque ; pas l'état de l'étoile avant l'explosion | **À ajouter aux lots A3a et A4a**, spec 006 PO-11, pour ne pas changer les sauvegardes en E2.3 |
+| 9 | L'événement doit enregistrer énergie, masse éjectée, rayon, instant, marque | Prévu : instant, impulsion et marque ; pas l'état de l'étoile avant l'explosion | **Ajouté aux lots A3a et A4a** (spec 006, PO-11) |
 | 10 | Vitesse et avance à refaire si la plage change | Vitesse maximale et avance de 32 jours inchangées (ADR-0033 § 2) | Calculs du § 4 toujours bons |
 | 11 | Ralenti et recul de la caméra | Avance longue et bond : rien n'est montré, aucun arrêt (EF-63, EF-67) | Ni animation, ni ralenti, ni recul pendant une avance ou un bond (EF-58 (8)) |
+| 12 | — | L'événement d'impact ne garde que deux identifiants : ni tailles, ni masses, ni direction d'arrivée | À ajouter en E2.3, champs facultatifs ; un impact enregistré avant n'aura pas d'animation complète |
+
+**Ordres de grandeur du § 2 corrigés** (astrophysicist, 2026-12-27) : à 1 an/s, la matière atteint 1 au en moins de 0,1 image, pas 2 ; les délais dépendent de l'étoile (Soleil : 3,8 h à 1 au et 4,8 j
+à 30 au ; 15 M☉ : 14 h et 17,7 j) ; pour une étoile d'E2.2a, l'éclat culmine entre 17 et 118 jours et la surface lumineuse atteint 34 à 70 au ; « ≈ 2 semaines » ne vaut que pour une supergéante,
+qui a aussi un premier pic visible en moins d'une heure ; la gerbe d'un météore monte plus haut que son cratère, visibilité à fixer.
 
 À dire au cadrage : « Détruire » n'a pas été cité dans le choix du ralenti ; par défaut, comme la marée, pas de ralenti.
 
