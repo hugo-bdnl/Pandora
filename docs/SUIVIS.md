@@ -142,7 +142,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
 
 - Défaut : `World::submit` accepte un événement daté après 2076 que le chargement refuse, la partie serait illisible
   (`world_events.rs:251`, `world_save.rs:443`) ; la saisie de l'interface bloque déjà ces dates. Corrigé au lot A1.1 (ADR-0033).
-- A1.3, A1.4 : `SAMPLE_SLACK_S` (1 µs, `sim/src/testmass/propagator.rs`) est plus petit que l'arrondi d'une date après l'an 2500 environ ; une lecture en tout début de bloc gardé pourrait être refusée. Non démontré (revue A1.1) : tester une région créée à une date non entière, lue des siècles plus tard.
+- A2 (rapports) : au-delà de 256 notices, une avance perd ses plus anciens rapports sans le dire (`host/advance.rs`) ; le signaler, comme le demande EF-62 (4).
 - `impacts.md` (EF-29b) : texte de rupture des petits corps à aligner sur `evenements-astres.md` § 2.1, au lot A3.
 - Éventail de futurs (D177) et millions d'années calculés (D178) : aucun livrable ; à placer à la clôture d'E2.2b, coûts mesurés.
 - Écarts inexpliqués à DE441 sur le long terme : Lune ~200″/siècle, Neptune et Pluton ; dérive commune de 0,6 km/an sans doute due aux
