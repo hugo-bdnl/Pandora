@@ -3,6 +3,7 @@
 
 use pandora_sim::codec::StateCodec;
 use pandora_sim::constants::JULIAN_YEAR_S;
+use pandora_sim::det_math;
 use pandora_sim::{EARTH_PRECESSION_START_TDB_S, IauPole, ZonalBody, ZonalBodySpec, ZonalField};
 
 const T1: f64 = EARTH_PRECESSION_START_TDB_S;
@@ -126,7 +127,12 @@ fn ca213_the_render_axis_and_the_angles_are_the_flattening_pole_after_t1() {
         worst = worst.max(angle_rad(k, rotated_y(e.orientation_xyzw(t).expect("W"))));
         let (alpha, delta) = e.angles_deg(t);
         let (a, d) = (alpha.to_radians(), delta.to_radians());
-        let from_angles = [d.cos() * a.cos(), d.cos() * a.sin(), d.sin()];
+        let cos_d = det_math::cos(d);
+        let from_angles = [
+            cos_d * det_math::cos(a),
+            cos_d * det_math::sin(a),
+            det_math::sin(d),
+        ];
         worst = worst.max(angle_rad(k, from_angles));
     }
     println!(

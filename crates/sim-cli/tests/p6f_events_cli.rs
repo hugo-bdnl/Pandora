@@ -384,8 +384,8 @@ fn the_cli_hash_equals_the_hash_of_a_production_built_world() {
 #[test]
 fn bad_durations_are_refused_before_any_world_is_built() {
     let mut messages = Vec::new();
-    // Au-delà de `RUN_MAX_YEARS`, puis fin hors de la plage des données (départ 2026, 100 ans).
-    for years in [2_000_000.0, 100.0] {
+    // Au-delà de `RUN_MAX_YEARS`, puis fin après `SIM_MAX_TDB_S` (départ 2026, 20 000 ans ; ADR-0033 § 2).
+    for years in [2_000_000.0, 20_000.0] {
         let out = command(&demo_script(), years, 1, "sample")
             .output()
             .expect("lancement");

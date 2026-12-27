@@ -286,9 +286,10 @@ fn iau_pole_neptune_and_earth_follow_the_tabulated_laws() {
         vec![],
     )
     .expect("Terre");
-    let century = 36_525.0 * 86_400.0;
-    let (_, d) = angles_deg(earth.direction_at(century));
-    assert!((d - (90.0 - 0.557)).abs() < 1e-12, "{d}");
+    // En 2050, avant `T1` : après 2076 la Terre suit la précession d'`evenements-astres.md` § 5.3 (CA-213).
+    let half_century = 0.5 * 36_525.0 * 86_400.0;
+    let (_, d) = angles_deg(earth.direction_at(half_century));
+    assert!((d - (90.0 - 0.5 * 0.557)).abs() < 1e-12, "{d}");
 }
 
 #[test]
