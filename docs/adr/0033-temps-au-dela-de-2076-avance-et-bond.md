@@ -246,3 +246,8 @@ Le modèle physique ([evenements-astres.md](../physics/evenements-astres.md) § 
 2. Astéroïdes replacés après une avance : règle de son § 5.4 ; troyens et Hilda gardent leur résonance avec Jupiter.
 3. Pôle de la Terre : modèle de précession après 2076 (§ 5.3), codé au lot A1.1 avant toute référence figée au-delà de cette date. C'est la
    seule formule de `sim` qui change ; les bits d'avant 2077 restent ceux d'E2.1 (`TOL-98` (b)).
+
+## Amendement 2 (2026-12-27, orchestrateur ; lot A1.3 et sa revue)
+1. Fin d'une avance : **horloge, vue, puis rapport** (§ 3 écrivait « vue, horloge »). L'ancienne vue sert son dernier instant sans erreur ; l'inverse pouvait afficher une fausse erreur.
+2. Essai à blanc : 100 ms de calcul **sans compter la copie** (~40 ms) ; pas d'estimation si le monde est occupé ou si une avance est en cours.
+3. Date atteinte et temps restant : `HostHandle::advance_status()`. `HostNotice::Progress` garde sa seule fraction.

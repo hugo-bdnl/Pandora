@@ -136,10 +136,19 @@ pub(crate) fn resolve_date(text: &str, shown_max_tdb_s: f64) -> Result<f64, Box<
     }
 }
 
-/// TX-24 : un saut ne dépasse pas la plage de départ ; la notice porte la date demandée pour l'avance.
-fn jump_range(t_tdb_s: f64, command: HostCommand) -> Result<HostCommand, Box<HostNoticeView>> {
+/// TX-24 : un saut ne dépasse pas la plage de départ ; la notice porte la date demandée pour l'avance. Une avance ne va
+/// que vers le futur : une date déjà passée, hors de l'historique, reçoit le refus « hors plage ».
+fn jump_range(
+    t_tdb_s: f64,
+    command: HostCommand,
+    time: &TimeContext,
+) -> Result<HostCommand, Box<HostNoticeView>> {
     if t_tdb_s <= T0_MAX_TDB_S {
         return Ok(command);
+    }
+    if t_tdb_s <= time.present_tdb_s {
+        let text = utc_text(t_tdb_s).unwrap_or_default();
+        return Err(Box::new(out_of_range(&text, T0_MAX_TDB_S)));
     }
     let args = vec![("advance_tdb_s".to_owned(), t_tdb_s.to_string())];
     Err(Box::new(refusal(ui_keys::DATE_ADVANCE, args)))
@@ -151,7 +160,7 @@ fn route_jump(t_tdb_s: f64, time: &TimeContext) -> Result<HostCommand, Box<HostN
     if time.earliest_tdb_s <= t_tdb_s && t_tdb_s <= time.present_tdb_s {
         Ok(HostCommand::Rewind(t_tdb_s))
     } else {
-        jump_range(t_tdb_s, HostCommand::Jump(t_tdb_s))
+        jump_range(t_tdb_s, HostCommand::Jump(t_tdb_s), time)
     }
 }
 
@@ -228,7 +237,7 @@ pub fn dispatch(
         }
         // A-4, D57 : le saut confirmé abandonne le journal ; jamais un retour arrière.
         UiCommand::JumpUtcConfirmed(text) => match resolve_date(&text, T0_MAX_TDB_S)
-            .and_then(|t| jump_range(t, HostCommand::JumpConfirmed(t)))
+            .and_then(|t| jump_range(t, HostCommand::JumpConfirmed(t), time))
         {
             Ok(order) => host.push(order),
             Err(notice) => notices.push(*notice),
@@ -407,6 +416,28 @@ mod tests {
                 assert_eq!(expected.parse::<f64>(), Ok(tdb(text)), "relue au bit près");
             }
         }
+    }
+
+    #[test]
+    fn ca216_a_past_date_after_2076_outside_the_history_never_offers_an_advance() {
+        // Partie enregistrée en l'an 5000 : son historique commence à la date chargée.
+        let (present, earliest) = ("5000-06-01 00:00:00", "5000-01-01 00:00:00");
+        let past = "3000-01-01 00:00:00";
+        for command in [
+            UiCommand::JumpUtc(past.into()),
+            UiCommand::JumpUtcConfirmed(past.into()),
+            UiCommand::Rewind(tdb(past)),
+        ] {
+            let d = run_at(command, present, earliest);
+            assert!(d.host.is_empty());
+            assert_eq!(notice_of(&d).0, "ui-date-out-of-range");
+        }
+        let d = run_at(
+            UiCommand::JumpUtc("6000-01-01 00:00:00".into()),
+            present,
+            earliest,
+        );
+        assert_eq!(notice_of(&d).0, "ui-date-advance");
     }
 
     #[test]

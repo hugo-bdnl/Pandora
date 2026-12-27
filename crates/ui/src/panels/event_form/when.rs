@@ -114,6 +114,9 @@ pub fn now_commands(
     }
 }
 
+/// Pas d'écriture de la date préremplie (`utc_text`, microseconde).
+const PREFILL_ROUNDING_S: f64 = 1.0e-6;
+
 fn refuse(reason: Reason) -> FormRefusal {
     FormRefusal::new(Field::Date, reason)
 }
@@ -125,6 +128,10 @@ pub fn resolve(state: &WhenState, view: &UiView<'_>) -> Result<Timing, FormRefus
         WhenMode::Now => Ok(Timing::Now),
         WhenMode::Date => match (view.tdb_of_text)(state.text.trim()) {
             DateInput::Tdb(t) if !t.is_finite() => Err(refuse(Reason::DateFormat)),
+            // La date préremplie est arrondie à la microseconde : c'est la date affichée, pas une date passée.
+            DateInput::Tdb(t) if t < view.t_tdb_s && view.t_tdb_s - t <= PREFILL_ROUNDING_S => {
+                Ok(Timing::At(view.t_tdb_s))
+            }
             DateInput::Tdb(t) if t < view.t_tdb_s => Err(refuse(Reason::DatePast)),
             DateInput::Tdb(t) => Ok(Timing::At(t)),
             DateInput::Format | DateInput::Invalid => Err(refuse(Reason::DateFormat)),

@@ -873,6 +873,10 @@ fn ef14_a_dated_event_uses_tdb_of_text() {
     // La date affichée elle-même est admise ; une date passée est refusée localement.
     state.when.text = format!("{}", v.t_tdb_s);
     assert!(remove::submission(&state, &v).is_ok());
+    // Préremplie, elle est arrondie à la microseconde, parfois juste avant : c'est encore la date affichée.
+    state.when.text = format!("{}", v.t_tdb_s - 5.0e-7);
+    let rounded = remove::submission(&state, &v).expect("date affichée arrondie");
+    assert_eq!(rounded.timing, Timing::At(v.t_tdb_s));
     state.when.text = format!("{}", v.t_tdb_s - 1.0);
     let refusal = remove::submission(&state, &v).expect_err("passé");
     assert_eq!(refusal.reason, Reason::DatePast);

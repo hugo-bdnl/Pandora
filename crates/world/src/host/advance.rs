@@ -9,18 +9,19 @@
 //! `long-advance` soumis avant la première tranche) et à l'arrêt ([`Worker::finish_advance`], réveil) ; la boucle de
 //! tranches n'a pas à changer.
 
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, Receiver};
-use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
 use pandora_model::MessageKey;
 
 use super::{
     HostHandle, HostNotice, MAX_PENDING_NOTICES, SLICE_MAX_S, Shared, Worker, lock, notice_key,
-    pacing,
+    pacing, try_lock,
 };
 use crate::error::WorldError;
+use crate::region::RegionPropagator;
 use crate::time::check_sim_range_tdb_s;
 use crate::world::World;
 
@@ -28,8 +29,10 @@ use crate::world::World;
 pub const NOTICE_ADVANCE_STOPPED: &str = "world-advance-stopped";
 /// Période minimale entre deux `HostNotice::Progress` : la file des notices est bornée.
 const PROGRESS_PERIOD: Duration = Duration::from_millis(100);
-/// Durée visée de l'essai à blanc copie comprise (ADR-0033 § 3), et tranche quand la région n'a pas de fenêtre.
+/// Durée visée de l'essai à blanc, copie non comprise (ADR-0033 § 3), et tranche quand la région n'a pas de fenêtre.
 const DRY_RUN: Duration = Duration::from_millis(100);
+/// Attente la plus longue du verrou du monde avant de renoncer à l'estimation.
+const LOCK_WAIT: Duration = Duration::from_millis(100);
 const DRY_RUN_STEP_S: f64 = 16.0 * 86_400.0;
 
 /// Avance en cours (`HostHandle::advance_status`).
@@ -63,7 +66,8 @@ impl HostHandle {
 
     /// Essai à blanc (ADR-0033 § 3) : attente estimée, en s, d'une avance jusqu'à `t_tdb_s`. Sur un fil à part, sur une
     /// copie détachée des corps, au plus une centaine de millisecondes ; le verrou du monde n'est pris que le temps de la
-    /// copie. `None` : pas d'estimation (date passée, région sans copie). Ne prévoit ni passage proche ni système dissous.
+    /// copie. `None` : pas d'estimation (avance en cours, monde occupé, date hors plage, région sans copie). Ne prévoit ni
+    /// passage proche ni système dissous.
     pub fn estimate_advance_s(&self, t_tdb_s: f64) -> Receiver<Option<f64>> {
         let (send, receive) = mpsc::channel();
         let shared = Arc::clone(&self.shared);
@@ -78,15 +82,10 @@ impl HostHandle {
 }
 
 fn dry_run(shared: &Shared, target_tdb_s: f64) -> Option<f64> {
-    let begun = Instant::now();
     if pandora_sim::fp_env::check().is_err() || check_sim_range_tdb_s(target_tdb_s).is_err() {
         return None;
     }
-    let (from_tdb_s, mut copies) = shared
-        .world
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .detached_propagators()?;
+    let (from_tdb_s, mut copies) = detach(shared)?;
     let span_s = target_tdb_s - from_tdb_s;
     if !span_s.is_finite() {
         return None;
@@ -100,7 +99,8 @@ fn dry_run(shared: &Shared, target_tdb_s: f64) -> Option<f64> {
         .filter_map(|p| p.sweep_window_s())
         .reduce(f64::min)
         .map_or(DRY_RUN_STEP_S, |w| w / 3.0);
-    let timed = Instant::now();
+    // Mesuré après la copie : l'attente du verrou n'entre ni dans le budget ni dans le débit.
+    let begun = Instant::now();
     let (mut t_tdb_s, mut blocks) = (from_tdb_s, 0_u32);
     loop {
         t_tdb_s += step_s;
@@ -110,11 +110,31 @@ fn dry_run(shared: &Shared, target_tdb_s: f64) -> Option<f64> {
             .try_for_each(|p| p.advance_to(t_tdb_s).map(drop))
             .ok()?;
         // Arrêt quand un bloc de plus dépasserait la durée visée.
-        if begun.elapsed() + timed.elapsed() / blocks >= DRY_RUN {
-            let rate = (t_tdb_s - from_tdb_s) / timed.elapsed().as_secs_f64();
+        if begun.elapsed() + begun.elapsed() / blocks >= DRY_RUN {
+            let rate = (t_tdb_s - from_tdb_s) / begun.elapsed().as_secs_f64();
             return Some(span_s / rate);
         }
     }
+}
+
+/// Copie détachée du monde, `None` si une avance est en cours ou si le verrou n'est pas obtenu en `LOCK_WAIT`.
+fn detach(shared: &Shared) -> Option<(f64, Vec<Box<dyn RegionPropagator>>)> {
+    let asked = Instant::now();
+    // Comme la présentation : le fil de simulation laisse la main après sa tranche.
+    shared.presenter_waiting.store(true, Ordering::Release);
+    let world = loop {
+        match try_lock(&shared.world) {
+            None if asked.elapsed() < LOCK_WAIT => std::thread::yield_now(),
+            world => break world,
+        }
+    };
+    shared.presenter_waiting.store(false, Ordering::Release);
+    let world = world?;
+    // Lu sous le verrou du monde : aucune tranche ne peut avoir précédé sans que l'avance soit visible.
+    if lock(&shared.advance).is_some() {
+        return None;
+    }
+    world.detached_propagators()
 }
 
 impl Worker {
@@ -188,10 +208,11 @@ impl Worker {
                 Err(e) => {
                     // Le monde est revenu à l'état d'avant la tranche : l'avance s'arrête là, production coupée.
                     self.halted = true;
-                    let (key, args) = notice_key(&e);
-                    self.push(HostNotice::Fatal { key, args });
                     drop(world);
                     self.finish_advance(advance, false);
+                    // En dernier : la file bornée évince les plus anciennes, l'erreur doit arriver à l'utilisateur.
+                    let (key, args) = notice_key(&e);
+                    self.push(HostNotice::Fatal { key, args });
                     return;
                 }
             }
@@ -233,20 +254,22 @@ impl Worker {
         }
     }
 
-    /// Arrivée ou arrêt : vue, horloge en pause à la date atteinte, puis rapport ; `Progress` 1,0 clôt toujours.
+    /// Arrivée ou arrêt : horloge en pause à la date atteinte, vue, puis rapport ; `Progress` 1,0 clôt toujours. L'horloge
+    /// d'abord : l'ancienne vue sert son dernier instant sans notice à une date qui la dépasse, alors que la nouvelle ne
+    /// contient plus forcément l'ancienne date.
     fn finish_advance(&mut self, advance: Advance, stopped: bool) {
         let shared = Arc::clone(&self.shared);
         let world = lock(&shared.world);
         let reached_tdb_s = reached(&world, &advance);
-        self.refresh(&world);
-        self.publish_events(&world);
-        drop(world);
         let wall_s = self.wall_s();
         self.set_clock(
             self.clock
                 .paused(wall_s, true)
                 .jumped_to(wall_s, reached_tdb_s),
         );
+        self.refresh(&world);
+        self.publish_events(&world);
+        drop(world);
         self.settle(pacing::Change::Timeline);
         *lock(&self.shared.advance) = None;
         advance.notices.into_iter().for_each(|n| self.push(n));

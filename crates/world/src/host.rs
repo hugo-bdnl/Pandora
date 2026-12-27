@@ -580,11 +580,12 @@ impl HostHandle {
 
     /// Vue du journal et des statuts des événements (A-23), sans jamais attendre le verrou du monde : `try_lock`, sinon
     /// la dernière vue publiée par le fil de simulation (après chaque commande et chaque tranche produite). Pendant un
-    /// long rejeu, c'est la vue d'avant le rejeu. `event_log` reste réservé au diagnostic.
+    /// long rejeu ou une avance, c'est la vue d'avant : la date affichée est figée. `event_log` reste réservé au diagnostic.
     pub fn events(&self) -> EventsView {
         match try_lock(&self.shared.world) {
-            Some(world) => world.events_view(),
-            None => lock(&self.shared.events).clone(),
+            // Avance lue sous le verrou du monde : aucune de ses tranches ne peut échapper au test.
+            Some(world) if lock(&self.shared.advance).is_none() => world.events_view(),
+            _ => lock(&self.shared.events).clone(),
         }
     }
 
