@@ -5,7 +5,7 @@ _Mis à jour : 2026-12-27 (E2.2a en développement ; choix E2.3, E2.4 et longueu
 ## Phase
 
 **E1 close** (E1.1 : D98 ; E1.2 : D146), fusionnée dans `main`. **E2.1 Créateur** : close, fusionnée dans `main` et poussée (D175, D176). **E2.2a** (événements, visiteurs, avance longue) : spec 006 acceptée, développement.
-Décisions : `docs/00-cadrage/decisions-owner.md` (D196 dernière).
+Décisions : `docs/00-cadrage/decisions-owner.md` (D197 dernière).
 
 ## Cap
 
@@ -30,7 +30,7 @@ Campagne `measurements/e21-final/official/LECTURE.md`. Version jouable `D:\Proje
 **E2.2a**, branche `feat/e2.2a` : spec `docs/specs/006-e2.2a-evenements-avance.md` (45 CA), physique `evenements-astres.md`, ADR-0033 (amendé),
 mesures `measurements/e22-entree/LECTURE.md`. A0 (fichiers d'E2.1 figés) fait.
 En cours : **A1.1** axe de la Terre, puis bornes de dates (`physics-dev`) : code présent (commit `wip:` 9606584), interrompu, tests et rapport à finir.
-Branche poussée sur GitHub le 2026-12-27.
+Branche poussée au fil des étapes (D197) ; `main` : accord owner.
 **E2.3, E2.4** : préparés, choix D187 à D195, écarts avec E2.2 dans `preparation-e2.3.md` § 8 et `preparation-e2.4.md` § 7 ; `effets-visuels.md` en validation (`astrophysicist`).
 Physique d'E2.2a : Points physiques PO-1, 3, 6, 8 et 10 clos.
 
