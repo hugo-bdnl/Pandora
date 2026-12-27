@@ -43,7 +43,7 @@ Physique d'E2.2a : Points physiques PO-1, 3, 6, 8 et 10 clos.
 
 ## En attente owner
 
-Rien. Fusion et poussée d'E2.2a : à sa clôture. 
+Rien. Fusion d'E2.2a dans `main` : à sa clôture.
 
 ## Suivis
 
