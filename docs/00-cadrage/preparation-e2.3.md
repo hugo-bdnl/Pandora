@@ -1,9 +1,7 @@
 # Préparation du cadrage d'E2.3 : événements vus de l'espace
 
-_Version : 2026-12-25. Statut : **préparation ; les quatre choix de l'owner sont au § 9**, à inscrire
-au journal des décisions par la session du PC. Écrit hors du PC de l'owner, à partir de `main` (`e0d71e0`), **sans
-voir la spec ni le modèle physique d'E2.2**, qui n'étaient pas poussés. À rapprocher d'eux avant l'entretien (§ 8). Aucun numéro de décision,
-d'exigence ou de tolérance n'est attribué ici._
+_Version : 2026-12-25, rapprochée d'E2.2 le 2026-12-27 (§ 8). Statut : **préparation** ; choix de l'owner au § 9, inscrits (D187 à D190). Les § 1 à 7 ont été
+écrits hors du PC, sans voir E2.2 : en cas d'écart, le § 8 et `docs/physics/` font foi._
 
 ## 1. Ce qui est déjà décidé
 
@@ -160,17 +158,27 @@ Relues le 2026-12-25 dans le texte des articles : formules, constantes, domaines
 Trois manques à combler avant la spec : durée d'un éclair selon la taille du projectile, constantes d'éjection pour la roche, refroidissement
 d'une planète après une collision géante.
 
-## 8. À rapprocher de la session du PC
+## 8. Rapprochement avec E2.2 (2026-12-27, orchestrateur)
 
-1. **E2.2, lot A3** : que reste-t-il après une rupture (corps, masse, durée) ? L'animation en dépend entièrement.
-2. **E2.2, lot A4** : quelles données l'événement de supernova enregistre-t-il ? Il faut au moins l'énergie, la masse éjectée, le rayon de l'étoile,
-   l'instant et la marque « hors modèle ». Les ajouter maintenant évite de changer le format de sauvegarde en E2.3.
-3. **E2.2, lot A4** : une planète proche est-elle détruite par l'explosion ? Si oui, EF-57 gagne un troisième déclencheur.
-4. **E2.2, lot A1** : la vitesse maximale et l'avance de la simulation changent-elles avec la plage étendue ? Les calculs du § 4 sont à refaire dans ce cas.
-5. **Sources** : le modèle physique d'E2.2 a peut-être déjà choisi d'autres sources pour la supernova et la déchirure ; en cas
-   d'écart, c'est lui qui fait foi.
+Sources : spec 006, `evenements-astres.md` (« EVA »), ADR-0033. E2.2 fait foi, sauf choix contraire de l'owner.
 
-## 9. Choix de l'owner (2026-12-25)
+| # | La préparation dit | E2.2 dit | Conséquence pour E2.3 |
+|---|---|---|---|
+| 1 | L'animation montre « corps restants, masse perdue » (§ 3) | Aucune masse perdue : un ou deux amas, somme des masses conservée (EVA § 2.3) | Montrer un ou deux nuages qui restent groupés, pas une perte de masse |
+| 2 | Rupture partielle, totale ou violente selon la distance (`effets-visuels.md` § 5) | Astre entièrement rompu dès la limite de marée (EVA § 2.1) | **Contradiction** : l'image doit suivre la simulation et dire l'écart ; à trancher par l'astrophysicist |
+| 3 | Planète détruite : astre reformé en fusion (D187) | Rupture ou « Détruire » : amas gris et mat (D186) | Deux fins : fusion pour une collision, amas pour une marée ou un ordre (EF-57) |
+| 4 | Une planète proche est-elle détruite par l'explosion ? | Non, jamais d'office ; « Détruire » sur ordre (EF-56 (4), (7)) | Troisième déclencheur déjà dans EF-57 |
+| 5 | Éclat calculé pour une supergéante de 500 R☉ | En E2.2a l'étoile forcée n'a pas vieilli : quelques R☉ ; petite étoile entièrement détruite, sans reste | **Contradiction** : cet éclat ne vaut pas pour les supernovas d'E2.2a, seulement pour une étoile vieillie (E2.2b) |
+| 6 | Énergie de l'explosion : 0,3 à 5 × 10⁴⁴ J | Borne haute de 2,03 × 10⁴⁴ J, pour l'énergie reçue seulement (EVA § 1.7) | Ne pas réutiliser une borne haute pour l'éclat |
+| 7 | La matière met des heures à des jours à atteindre les planètes | Orbites changées d'un coup, à l'instant de l'explosion (EVA § 1.5) | L'orbite change avant l'arrivée de la matière dessinée : à dire à l'écran |
+| 8 | Ne traite pas l'effondrement sans explosion | Certaines étoiles s'effondrent sans exploser (EF-56 (5)) | Pas d'animation d'explosion dans ce cas (EF-58 (6)) |
+| 9 | L'événement doit enregistrer énergie, masse éjectée, rayon, instant, marque | Prévu : instant, impulsion et marque ; pas l'état de l'étoile avant l'explosion | **À ajouter aux lots A3a et A4a**, spec 006 PO-11, pour ne pas changer les sauvegardes en E2.3 |
+| 10 | Vitesse et avance à refaire si la plage change | Vitesse maximale et avance de 32 jours inchangées (ADR-0033 § 2) | Calculs du § 4 toujours bons |
+| 11 | Ralenti et recul de la caméra | Avance longue et bond : rien n'est montré, aucun arrêt (EF-63, EF-67) | Ni animation, ni ralenti, ni recul pendant une avance ou un bond (EF-58 (8)) |
+
+À dire au cadrage : « Détruire » n'a pas été cité dans le choix du ralenti ; par défaut, comme la marée, pas de ralenti.
+
+## 9. Choix de l'owner (2026-12-25 ; D187 à D190)
 
 | # | Question | Choix |
 |---|---|---|
@@ -179,4 +187,4 @@ d'une planète après une collision géante.
 | 3 | Supernova (§ 5) | Recul et placement **automatiques** de la caméra, sans bouton, puis caméra libre |
 | 4 | Impacts montrés (§ 6) | **A** : le tableau du § 6 ; aucune trace au sol avant E4.1 |
 
-Reste à faire : le rapprochement du § 8, l'inscription au journal des décisions, la mise à jour des exigences (EF-57, EF-58, EF-61 (1)), puis la spec.
+Exigences à jour (EF-57, EF-58, EF-61). Reste à faire : la spec, après E2.2b.

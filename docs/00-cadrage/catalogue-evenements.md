@@ -70,7 +70,7 @@ Ils n'étaient prévus dans aucun livrable ; l'owner les a tous placés par doma
 | A7 | E2.4 | Fusion de deux étoiles | Nouvelle étoile, matière éjectée, éclat | Fusion simple : masses additionnées, relations d'EF-18 | Aucune, au-delà d'EF-25 |
 | A8 | E2.4 | Échange de masse entre étoiles proches, nova, supernova d'une naine blanche | Matière transférée, explosions | Non | D153 ne couvre que la fin de vie d'une étoile massive et l'explosion forcée |
 | A9 | E2.4 | Fusion d'étoiles à neutrons ou de trous noirs | Ondes gravitationnelles, éclat, masse rayonnée | Non | Aucune |
-| A10 | E2.4 | Trou noir actif | Matière avalée, étoile déchirée (lumière déviée : après E3, inchangé) | Non | Lentille gravitationnelle seule : « à évaluer après E3 » |
+| A10 | E2.4 | Trou noir actif | Matière avalée, étoile déchirée (lumière déviée : dernier lot de la partie 4, D194) | Non | Disque noir d'un reste : dès E2.2a (EF-56) |
 | A11 | E2.4 | Sursaut gamma | Rayonnement reçu à grande distance, effet sur les atmosphères et la vie | Non | Aucune |
 | A12 | Étape 4 | Volcanisme, séismes, tectonique | Relief, atmosphère et climat modifiés | Non | Aucune |
 | A13 | Étape 3 | Naissance d'une étoile ou d'un système planétaire | Effondrement d'un nuage, disque, planètes qui se forment | Non | Aucune |

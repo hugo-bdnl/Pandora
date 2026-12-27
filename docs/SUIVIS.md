@@ -3,7 +3,7 @@
 _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. Tenu à jour avec `STATUS.md`._
 
 ## Par lot à venir
-- **Cadrage, puis E3** : carte (souhait owner du 2026-12-26, à inscrire aux décisions) et peuplement de la galaxie, voir `docs/00-cadrage/notes-carte-et-galaxie.md`.
+- **Cadrage, puis E3** : carte (souhait owner, D196) et peuplement de la galaxie, voir `docs/00-cadrage/notes-carte-et-galaxie.md`.
 - Lot 4d : anneau F de Saturne non dessiné (la matière s'arrête à 136 780 km) ; il lui faut sa zone et ses paramètres sourcés. Bords en escalier (limbe, anneaux, ombre du globe, pointillé d'un pixel sur l'horizon vu du sol) et luminosité anneaux / globe non validée au-delà de 6° de phase.
 - Lot 4d : calottes sud non cartographiées de Pluton et Charon grises et lisses, frontière franche très visible ; neige d'hiver figée sur la texture de la Terre.
 - Lot 4d : les scènes figées `measurements/4d/scenes/` ne sont reliées au monde du produit par aucun test (`gen/` hors workspace) : une régression d'orientation ou de temps de lumière resterait verte. Test côté `pandora-app` à ajouter (`ca60_t0`, `c_io_shadow`).

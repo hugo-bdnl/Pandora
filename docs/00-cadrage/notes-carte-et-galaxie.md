@@ -1,6 +1,6 @@
 # Notes owner : carte et galaxie (à reprendre au cadrage)
 
-_2026-12-26, discussion sur Elite Dangerous. Souhait et analyse, pas une spec : rien n'est conçu ni placé. Décision owner à inscrire dans `decisions-owner.md` au prochain numéro libre._
+_2026-12-26, discussion sur Elite Dangerous. Souhait et analyse, pas une spec : rien n'est conçu ni placé. Souhait inscrit : D196._
 
 Mots de l'owner : « si c'est déjà prévu jsp, j'aimerais bien ajouter un système de map assez travaillé ».
 

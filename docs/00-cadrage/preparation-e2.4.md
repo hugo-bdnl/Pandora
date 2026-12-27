@@ -1,8 +1,7 @@
 # Préparation du cadrage d'E2.4 : événements extrêmes
 
-_Version : 2026-12-25. Statut : **préparation ; les choix de l'owner sont au § 9**, à inscrire
-au journal des décisions par la session du PC. Écrit à partir de `main` (`e0d71e0`), sans voir la spec ni le code d'E2.2 (§ 7).
-Aucun numéro de décision, d'exigence ou de tolérance n'est attribué. À relire après E2.2 et E2.3, qui en changeront une partie._
+_Version : 2026-12-25, rapprochée d'E2.2 le 2026-12-27 (§ 7). Statut : **préparation** ; choix de l'owner au § 9, inscrits (D191 à D194). Les § 1 à 6 ont été
+écrits hors du PC, sans voir E2.2 : en cas d'écart, le § 7 fait foi. À relire après E2.2 et E2.3._
 
 ## 1. Ce qui est déjà décidé
 
@@ -123,12 +122,17 @@ Titres et auteurs vérifiés sur arXiv ; **contenu non lu**, sauf mention contra
 | A10 | Guillochon & Ramirez-Ruiz, [arXiv:1206.2350](https://arxiv.org/abs/1206.2350) ; Gezari, [arXiv:2104.14580](https://arxiv.org/abs/2104.14580) |
 | A11 | Piran, [arXiv:astro-ph/0405503](https://arxiv.org/abs/astro-ph/0405503) ; effets sur l'ozone, Thomas et al., [arXiv:astro-ph/0411284](https://arxiv.org/abs/astro-ph/0411284) |
 
-## 7. À rapprocher de la session du PC
+## 7. Rapprochement avec E2.2 (2026-12-27, orchestrateur)
 
-1. Les restes de supernova d'E2.2 sont-ils des astres complets (masse, rayon, aspect) ? Si oui, les prérequis des parties 3 et 4 diminuent.
-2. La rupture par marée d'E2.2 (lot A3) crée-t-elle déjà des fragments ? A1 doit réutiliser le même mécanisme.
-3. Les bonds de la partie 2 d'E2.2 gardent-ils les orbites, et comment ? A2 en dépend entièrement.
-4. La plage étendue jusqu'en 12 077 change-t-elle la précision des petits corps, donc l'intérêt d'A3 ?
+| # | La préparation dit | E2.2 dit | Conséquence pour E2.4 |
+|---|---|---|---|
+| 1 | Naines blanches, étoiles à neutrons et trous noirs : dans aucun livrable (§ 2) | **Inexact** : naines blanches par le curseur d'âge en E2.2b (EF-69) ; les deux autres comme restes complets (masse, rayon, température, disque noir) dès E2.2a ; création directe déjà renvoyée à E2.4 (D181) | Prérequis des parties 3 et 4 en grande partie livrés avant |
+| 2 | A1 réutilise les fragments de la rupture d'E2.2 | E2.2 ne crée pas de fragments : un ou deux amas, jamais rompus de nouveau (EVA § 2.4) | A1 est à faire en entier, et doit aussi remplacer les amas |
+| 3 | Les bonds d'E2.2b rendront les marées visibles (D193) | Un bond garde l'orbite des lunes, « marées à long terme non modélisées » (EF-67 (8)), et tire au sort la forme des orbites (D177) | **Pas gratuit** : la partie 3 devra ajouter les marées au calcul du bond, et accorder orbite tirée au sort et orbite arrondie par les marées |
+| 4 | Un million d'années à regarder | Calcul direct sur des millions d'années reporté (D178) | Marées visibles par formule dans le bond, pas par simulation directe |
+| 5 | Lumière déviée « après E3 » | Même statut en E2.2a, mention « lumière non déviée » | Révisé par D194 ; la mention reste jusqu'à la partie 4 |
+| 6 | Premier lot du trou noir : disque noir | Déjà livré en E2.2a pour un reste (CA-244) | Reste la matière brillante |
+| 7 | Poussées des comètes (A3) à brancher | Force mesurée des trois visiteurs codée au lot A5 (EVA § 3.1) | A3 la réutilise ; loin de la date de mesure, position « estimée » |
 
 ## 8. Risques propres
 
@@ -137,7 +141,7 @@ Titres et auteurs vérifiés sur arXiv ; **contenu non lu**, sauf mention contra
 - **Vitesse** : fragments et orbites très courtes menacent les seuils de D151. Un banc d'entrée est à prévoir pour les parties 1 et 4.
 - **Attente visuelle** : fusion de trous noirs et marées n'ont presque rien à montrer. À dire à l'owner dès le cadrage.
 
-## 9. Choix de l'owner (2026-12-25)
+## 9. Choix de l'owner (2026-12-25 ; D191 à D194)
 
 | # | Question | Choix |
 |---|---|---|
@@ -146,5 +150,5 @@ Titres et auteurs vérifiés sur arXiv ; **contenu non lu**, sauf mention contra
 | 3 | Marées (§ 5.3) | **A** : calculées en permanence, visibles par les bonds dans le temps |
 | 4 | Trou noir (§ 5.4) | **A d'abord, puis B** : sans lumière déviée, puis avec |
 
-Reste à faire : le rapprochement du § 7, l'inscription au journal des décisions, la révision du périmètre (lumière déviée, création d'astres compacts), puis
+Périmètre et exigences à jour. Reste à faire :
 le cadrage détaillé de la partie 1. Idée liée : [vues en longueurs d'onde](idee-vues-longueurs-onde.md), utile surtout aux parties 1 et 4.

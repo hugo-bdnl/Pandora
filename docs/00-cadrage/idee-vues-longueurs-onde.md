@@ -1,7 +1,7 @@
 # Idée : voir l'univers dans d'autres longueurs d'onde
 
 _Version : 2026-12-25. Demande de l'owner : pouvoir passer en infrarouge, ultraviolet, etc., « car tout ne se voit pas dans l'espace ». Statut : **calendrier du § 6
-validé par l'owner le 2026-12-25**, à inscrire au journal des décisions par la session du PC ; le reste est une étude. Lue dans le code de `main` (`e0d71e0`). Aucun numéro attribué._
+validé par l'owner le 2026-12-25** (D195 ; EF-71 à EF-73) ; le reste est une étude. Lue dans le code de `main` (`e0d71e0`). Rapprochée d'E2.2 : une étoile à neutrons (~1,7 million de K) brille en rayons X dès E2.2a, à ajouter au tableau du § 2._
 
 **Verdict : faisable, et bien préparé par ce qui existe.** À une condition : ce ne sont pas des filtres posés sur l'image, mais une autre façon de la calculer.
 
@@ -101,4 +101,4 @@ tous les shaders sont concernés.
 1. `astrophysicist` : bandes exactes, écart des étoiles au corps noir, températures jour / nuit, albédos par bande, avec sources.
 2. `solution-architect` : unité commune de l'image hors du visible, ADR.
 3. `render-dev` : prototype « Chaleur » sur la Terre et la Lune, coût mesuré.
-4. Session du PC : inscrire le calendrier au journal des décisions, placer V1 à V3 dans `perimetre.md`, créer les exigences.
+4. Fait (2026-12-27) : D195, `perimetre.md`, EF-71 à EF-73.
