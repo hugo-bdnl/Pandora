@@ -34,16 +34,18 @@
 //! calcul (cadence des snapshots, ADR-0015) ; l'état produit n'en dépend pas, les pas étant naturels et jamais coupés
 //! par la cible (ADR-0009).
 
+mod advance;
 mod events;
 mod pacing;
 mod sampler;
 mod save;
 mod scenario;
 
+pub use advance::{AdvanceStatus, NOTICE_ADVANCE_STOPPED};
 pub use sampler::TakenFrame;
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
@@ -131,6 +133,16 @@ pub enum HostCommand {
     /// EF-31b, D82 : charge une partie et remplace le monde SEULEMENT si le chargement réussit (ADR-0027 point 6).
     /// `GameSaved` ou `Rejected` (A-38).
     LoadGame(PathBuf),
+    /// EF-63 : avance jusqu'à `t_tdb_s` (après la date présentée, au plus `SIM_MAX_TDB_S`) sans montrer les étapes,
+    /// puis temps en pause. Progression : `Progress` et `HostHandle::advance_status`. Pendant l'avance, seuls
+    /// `StopAdvance` et `Shutdown` sont acceptés (`world-advance-in-progress`).
+    AdvanceTo {
+        t_tdb_s: f64,
+        /// Case « suivre aussi les lunes » au-delà de 100 ans : lue à partir d'A1.4, ici tout est suivi.
+        follow_moons: bool,
+    },
+    /// Arrête l'avance à la date atteinte (`world-advance-stopped`) ou le rejeu d'un import (`world-replay-stopped`).
+    StopAdvance,
     Shutdown,
 }
 
@@ -242,6 +254,8 @@ struct Shared {
     /// Instant de l'ancre (T0 ou dernier saut), bits d'un `f64` : le retour arrière ne va pas avant.
     earliest_bits: AtomicU64,
     stop: AtomicBool,
+    /// Avance en cours, publiée par le fil de simulation (`HostHandle::advance_status`).
+    advance: Mutex<Option<AdvanceStatus>>,
     /// Horloge de simulation publiée par l'hôte (autorité unique), lue par la présentation.
     clock: Mutex<SimClock>,
     /// Origine de l'heure murale de l'horloge.
@@ -431,6 +445,7 @@ pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandl
         notices: Mutex::new(Vec::new()),
         reported: Mutex::new(BTreeSet::new()),
         stop: AtomicBool::new(false),
+        advance: Mutex::new(None),
         clock: Mutex::new(SimClock::new(t0, 0.0)),
         started: Instant::now(),
         presenter_waiting: AtomicBool::new(false),
@@ -440,6 +455,9 @@ pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandl
     });
     let (commands, receiver) = mpsc::channel();
     let worker = Worker {
+        commands: receiver,
+        deferred: VecDeque::new(),
+        advance: None,
         shared: Arc::clone(&shared),
         root,
         ds,
@@ -457,7 +475,7 @@ pub fn spawn(world: World, root: DataRoot, ds: Arc<DataSet>) -> Result<HostHandl
     };
     let join = std::thread::Builder::new()
         .name("pandora-host".into())
-        .spawn(move || worker.run(&receiver))
+        .spawn(move || worker.run())
         .map_err(|_| WorldError::Channel)?;
     let mut host = HostHandle {
         commands,
@@ -687,6 +705,10 @@ enum Flow {
 
 /// État du fil de simulation.
 struct Worker {
+    commands: Receiver<HostCommand>,
+    /// Commandes reçues pendant un import, traitées après lui.
+    deferred: VecDeque<HostCommand>,
+    advance: Option<advance::Advance>,
     shared: Arc<Shared>,
     root: DataRoot,
     ds: Arc<DataSet>,
@@ -766,7 +788,7 @@ impl Worker {
         self.push(HostNotice::Rejected { key, args });
     }
 
-    fn run(mut self, receiver: &Receiver<HostCommand>) {
+    fn run(mut self) {
         // D6 : l'environnement flottant de CE fil doit être celui du contrat (FTZ / DAZ à 0).
         if let Err(e) = pandora_sim::fp_env::check() {
             let (key, args) = notice_key(&WorldError::Sim(e));
@@ -777,7 +799,11 @@ impl Worker {
         self.settle(pacing::Change::Other);
         loop {
             loop {
-                match receiver.try_recv() {
+                let next = match self.deferred.pop_front() {
+                    Some(command) => Ok(command),
+                    None => self.commands.try_recv(),
+                };
+                match next {
                     Ok(command) => {
                         if matches!(self.handle(command), Flow::Stop) {
                             return;
@@ -791,6 +817,10 @@ impl Worker {
                 return;
             }
             self.free_retired();
+            if self.advance.is_some() {
+                self.advance_step();
+                continue;
+            }
             if self.produce() {
                 if self.shared.presenter_waiting.load(Ordering::Acquire) {
                     std::thread::sleep(YIELD_TO_PRESENTER);
@@ -799,7 +829,7 @@ impl Worker {
             }
             match self.waiting() {
                 pacing::Wait::Nap(nap) => std::thread::sleep(nap),
-                pacing::Wait::Command(timeout) => match receiver.recv_timeout(timeout) {
+                pacing::Wait::Command(timeout) => match self.commands.recv_timeout(timeout) {
                     Ok(command) => {
                         if matches!(self.handle(command), Flow::Stop) {
                             return;
@@ -811,6 +841,19 @@ impl Worker {
                 },
             }
         }
+    }
+
+    /// Entre deux tranches d'un import : vrai s'il faut l'abandonner (`StopAdvance`, fermeture). Les autres commandes
+    /// restent en file.
+    fn stop_requested(&mut self) -> bool {
+        let mut stop = false;
+        while let Ok(command) = self.commands.try_recv() {
+            stop |= matches!(command, HostCommand::StopAdvance | HostCommand::Shutdown);
+            if command != HostCommand::StopAdvance {
+                self.deferred.push_back(command);
+            }
+        }
+        stop || self.shared.stop.load(Ordering::Acquire)
     }
 
     fn waiting(&mut self) -> pacing::Wait {
@@ -872,6 +915,12 @@ impl Worker {
 
     fn handle(&mut self, command: HostCommand) -> Flow {
         let wall_s = self.wall_s();
+        if self.advance.is_some()
+            && !matches!(command, HostCommand::StopAdvance | HostCommand::Shutdown)
+        {
+            self.reject(&WorldError::AdvanceInProgress);
+            return Flow::Continue;
+        }
         // Les commandes qui touchent le monde sans passer par `refresh` (ajout au journal, annulation) publient la vue
         // à leur fin ; saut, retour arrière, import et chargement l'ont déjà fait par `refresh`.
         let republish = matches!(
@@ -889,6 +938,11 @@ impl Worker {
         };
         match command {
             HostCommand::Shutdown => return Flow::Stop,
+            HostCommand::StopAdvance => {
+                self.stop_advance();
+                return Flow::Continue;
+            }
+            HostCommand::AdvanceTo { t_tdb_s, .. } => self.start_advance(t_tdb_s),
             HostCommand::SetWarp(w) => match self.clock.set_warp(wall_s, w) {
                 Ok(clock) => self.set_clock(clock),
                 Err(e) => self.reject(&WorldError::Time(e)),

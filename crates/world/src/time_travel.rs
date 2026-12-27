@@ -14,7 +14,7 @@ use pandora_data::{DataRoot, DataSet, FIRST_RUNTIME_OBJECT_ID};
 
 use crate::error::WorldError;
 use crate::event_status::JumpLoss;
-use crate::region::{RebuildContext, invalid};
+use crate::region::{RebuildContext, RegionPropagator, invalid};
 use crate::snapshots::{SnapshotClass, SnapshotStats, WorldSnapshot};
 use crate::solar_build::SolarBuild;
 use crate::time::{check_sim_range_tdb_s, check_start_range_tdb_s};
@@ -161,6 +161,18 @@ impl World {
     }
 
     /// Contexte de reconstruction d'un propagateur depuis un snapshot : ce qui vient de l'hôte (fils, catégories).
+    /// Instant du monde et copie détachée de ses propagateurs (essai à blanc d'une avance) : les avancer ne change rien au
+    /// monde. `None` : une région n'a pas de copie.
+    pub(crate) fn detached_propagators(&self) -> Option<(f64, Vec<Box<dyn RegionPropagator>>)> {
+        let ctx = self.rebuild_context();
+        let copies = self
+            .engines
+            .iter()
+            .map(|e| e.propagator.snapshot().instantiate(&ctx).ok())
+            .collect::<Option<Vec<_>>>()?;
+        Some((self.time_tdb_s, copies))
+    }
+
     fn rebuild_context(&self) -> RebuildContext {
         RebuildContext {
             flat_planets: Arc::clone(&self.flat_planets),

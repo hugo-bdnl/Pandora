@@ -6,6 +6,12 @@
 /// Arguments : `t_tdb_s` (date UTC une fois présentée par `ui`, sinon secondes TDB).
 pub const OUT_OF_RANGE: &str = "world-out-of-range";
 pub const CHANNEL: &str = "world-channel";
+/// TX-29 : commande refusée pendant une avance.
+pub const ADVANCE_IN_PROGRESS: &str = "world-advance-in-progress";
+/// Arguments : `t_tdb_s`, `present_tdb_s`.
+pub const ADVANCE_NOT_FUTURE: &str = "world-advance-not-future";
+/// TX-30. Arguments : `t_tdb_s` (date atteinte).
+pub const ADVANCE_STOPPED: &str = "world-advance-stopped";
 /// Arguments : `t_tdb_s`, `anchor_tdb_s`.
 pub const REWIND_BEFORE_ANCHOR: &str = "world-rewind-before-anchor";
 /// Arguments : `t_tdb_s`, `time_tdb_s`.
@@ -77,6 +83,9 @@ pub const TOO_MANY_REGIONS: &str = "world-too-many-regions";
 pub const ALL: &[&str] = &[
     OUT_OF_RANGE,
     CHANNEL,
+    ADVANCE_IN_PROGRESS,
+    ADVANCE_NOT_FUTURE,
+    ADVANCE_STOPPED,
     REWIND_BEFORE_ANCHOR,
     REWIND_TO_FUTURE,
     JUMP_WITH_TEST_MASSES,
@@ -121,7 +130,7 @@ mod tests {
     #[test]
     fn keys_are_unique_and_prefixed() {
         assert!(ALL.iter().all(|k| k.starts_with("world-")));
-        assert_eq!(ALL.len(), 37);
+        assert_eq!(ALL.len(), 40);
         let mut sorted = ALL.to_vec();
         sorted.sort_unstable();
         sorted.dedup();

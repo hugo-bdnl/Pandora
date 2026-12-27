@@ -101,6 +101,13 @@ pub enum WorldError {
     SaveHalted,
     /// Le rappel d'un rejeu a demandé l'arrêt : le monde est revenu à l'état d'avant l'opération.
     ReplayStopped,
+    /// Commande refusée pendant une avance (TX-29) : seuls l'arrêt et la fermeture sont acceptés.
+    AdvanceInProgress,
+    /// La date demandée pour une avance n'est pas après la date présentée.
+    AdvanceNotFuture {
+        t_tdb_s: f64,
+        present_tdb_s: f64,
+    },
     Channel,
 }
 
@@ -208,6 +215,8 @@ impl WorldError {
             Self::FidelityRefused(r) => r.message_key(),
             Self::EventsUnavailable => "world-events-unavailable",
             Self::ReplayStopped => "world-replay-stopped",
+            Self::AdvanceInProgress => "world-advance-in-progress",
+            Self::AdvanceNotFuture { .. } => "world-advance-not-future",
             Self::Save(e) => e.message_key(),
             Self::EventHistorical(_) => "world-event-historical",
             Self::SaveMismatch { .. } => "world-save-mismatch",
@@ -230,7 +239,14 @@ impl WorldError {
             Self::Export(e) => e.message_args(),
             Self::Save(e) => e.message_args(),
             Self::SaveProvenance(object) => vec![("object".to_string(), object.0.to_string())],
-            Self::SaveHalted => Vec::new(),
+            Self::SaveHalted | Self::AdvanceInProgress => Vec::new(),
+            Self::AdvanceNotFuture {
+                t_tdb_s,
+                present_tdb_s,
+            } => vec![
+                ("t_tdb_s".to_string(), format!("{t_tdb_s:e}")),
+                ("present_tdb_s".to_string(), format!("{present_tdb_s:e}")),
+            ],
             Self::SaveMismatch { what } | Self::ScenarioMismatch { what } => {
                 vec![("what".to_string(), (*what).to_string())]
             }

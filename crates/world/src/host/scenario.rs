@@ -160,7 +160,7 @@ impl Worker {
 
     /// Construit le monde neuf (progression de construction mise à l'échelle) puis le rejoue jusqu'à la date enregistrée.
     fn build_and_replay(
-        &self,
+        &mut self,
         ctx: &Context,
         index: Option<Arc<TestMassIndex>>,
         s: &Scenario,
@@ -198,10 +198,11 @@ impl Worker {
     }
 
     /// Avance le monde neuf de son ancre à `present_tdb_s` par tranches, hors verrou. `share` : part de progression
-    /// déjà consommée par la construction. L'arrêt (`shared.stop`) est testé entre deux tranches : `ReplayStopped`.
+    /// déjà consommée par la construction. L'arrêt (`Worker::stop_requested`) est testé avant chaque tranche et une
+    /// dernière fois avant l'échange : `ReplayStopped`.
     /// Les notices `EventSkipped` sont rendues dans `skipped`, pas poussées.
     fn replay_to(
-        &self,
+        &mut self,
         fresh: &mut World,
         share: f64,
         present_tdb_s: f64,
@@ -209,9 +210,12 @@ impl Worker {
     ) -> Result<(), WorldError> {
         let from_tdb_s = fresh.time_tdb_s();
         let span_s = present_tdb_s - from_tdb_s;
-        while fresh.time_tdb_s() < present_tdb_s {
-            if self.shared.stop.load(Ordering::Acquire) {
+        loop {
+            if self.stop_requested() {
                 return Err(WorldError::ReplayStopped);
+            }
+            if fresh.time_tdb_s() >= present_tdb_s {
+                return Ok(());
             }
             let end_tdb_s = present_tdb_s.min(fresh.time_tdb_s() + SLICE_MAX_S);
             let report = fresh.advance_to(end_tdb_s)?;
@@ -223,7 +227,6 @@ impl Worker {
                 });
             }
         }
-        Ok(())
     }
 
     /// Échange final sous le verrou : monde, horloge (date enregistrée, puis vitesse et pause du fichier), ancre, image

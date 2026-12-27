@@ -1,6 +1,9 @@
 # English messages for `pandora-world` (errors, refusals, notices). Owner: lots P7 and U2a.
 world-out-of-range = The requested time ({ $t_tdb_s }) is outside the range the simulation can reach.
 world-channel = The simulation thread is no longer reachable.
+world-advance-in-progress = Advancing: command available on arrival, or after "Stop here".
+world-advance-not-future = Cannot advance to { $t_tdb_s }: the game is already at { $present_tdb_s }.
+world-advance-stopped = Advance stopped. The game is at { $t_tdb_s }.
 world-rewind-before-anchor = Cannot go back to { $t_tdb_s }: the saved history only starts at { $anchor_tdb_s }.
 world-rewind-to-future = Cannot rewind to { $t_tdb_s }: it is after the current time ({ $time_tdb_s }). Let the clock run or jump instead.
 world-jump-with-test-masses = The date cannot be changed by a jump: this world contains test masses that cannot be recreated.

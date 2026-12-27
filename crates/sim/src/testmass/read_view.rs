@@ -102,11 +102,19 @@ impl<'a, S: SpanData> Window<'a, S> {
         self.grid_origin_tdb_s + self.t_common_rel_s
     }
 
+    /// Tolérance des bornes en `t` (relatif) : `SAMPLE_SLACK_S`, ou le pas d'un `f64` à la date absolue quand il est plus
+    /// grand (après 2^33 s, an 2272) : `origine + début d'un bloc` s'y arrondit de plus de 1 µs.
+    fn slack_s(&self, t: f64) -> f64 {
+        let date = (self.grid_origin_tdb_s + t).abs();
+        SAMPLE_SLACK_S.max(date.next_up() - date)
+    }
+
     /// `t_tdb_s` relatif à l'origine, s'il est dans les blocs gardés (à `SAMPLE_SLACK_S` près).
     pub(super) fn relative_time(&self, t_tdb_s: f64) -> Result<f64, SimError> {
         let t = t_tdb_s - self.grid_origin_tdb_s;
         let start = self.start_rel_s();
-        if !(t >= start - SAMPLE_SLACK_S && t <= self.t_common_rel_s + SAMPLE_SLACK_S) {
+        let slack = self.slack_s(t);
+        if !(t >= start - slack && t <= self.t_common_rel_s + slack) {
             return Err(SimError::Invalid(format!(
                 "sample : t = {t_tdb_s} hors des blocs gardés [{}, {}]",
                 self.grid_origin_tdb_s + start,
@@ -121,7 +129,7 @@ impl<'a, S: SpanData> Window<'a, S> {
         self.spans
             .iter()
             .rev()
-            .find(|s| s.start_rel_s() - SAMPLE_SLACK_S <= t)
+            .find(|s| s.start_rel_s() - self.slack_s(t) <= t)
             .ok_or_else(|| SimError::Invalid("sample : avant les blocs gardés".into()))
     }
 

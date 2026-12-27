@@ -1,6 +1,9 @@
 # Messages français de `pandora-world` (erreurs, refus, notices). Propriétaires : lots P7 et U2a.
 world-out-of-range = L'instant demandé ({ $t_tdb_s }) est hors de la plage que la simulation peut atteindre.
 world-channel = Le fil de simulation n'est plus joignable.
+world-advance-in-progress = Avance en cours : commande disponible à l'arrivée, ou après « Arrêter ici ».
+world-advance-not-future = Impossible d'avancer jusqu'au { $t_tdb_s } : la partie est déjà au { $present_tdb_s }.
+world-advance-stopped = Avance arrêtée. La partie est au { $t_tdb_s }.
 world-rewind-before-anchor = Impossible de revenir à { $t_tdb_s } : l'historique enregistré ne commence qu'à { $anchor_tdb_s }.
 world-rewind-to-future = Impossible de revenir à { $t_tdb_s } : cet instant est postérieur à l'instant courant ({ $time_tdb_s }). Laissez l'horloge avancer ou faites un saut.
 world-jump-with-test-masses = La date ne peut pas être changée par un saut : ce monde contient des masses-tests qui ne peuvent pas être recréées.

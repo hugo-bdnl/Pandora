@@ -1,0 +1,272 @@
+//! Avance jusqu'à une date (lot A1.3 d'E2.2a, ADR-0033 § 3) : sur le fil de simulation, dans le monde vivant.
+//!
+//! Une tranche d'au plus `SLICE_MAX_S` par tour de la boucle du fil : les commandes sont lues entre deux tranches
+//! (`StopAdvance` et `Shutdown` acceptés, les autres refusées). Horloge figée et vue publiée inchangée jusqu'à la fin.
+//! Les pas ne sont pas coupés par la cible : l'état est celui de la vitesse normale, au bit près (CA-217). L'historique
+//! reste celui d'ADR-0015 (places bornées, plafond dur) quelle que soit la durée.
+//!
+//! Tout est suivi. A1.4 posera la suspension au-delà de 100 ans à l'entrée ([`Worker::start_advance`], événement
+//! `long-advance` soumis avant la première tranche) et à l'arrêt ([`Worker::finish_advance`], réveil) ; la boucle de
+//! tranches n'a pas à changer.
+
+use std::sync::atomic::Ordering;
+use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, PoisonError};
+use std::time::{Duration, Instant};
+
+use pandora_model::MessageKey;
+
+use super::{
+    HostHandle, HostNotice, MAX_PENDING_NOTICES, SLICE_MAX_S, Shared, Worker, lock, notice_key,
+    pacing,
+};
+use crate::error::WorldError;
+use crate::time::check_sim_range_tdb_s;
+use crate::world::World;
+
+/// Clé de la notice d'une avance arrêtée par l'utilisateur (TX-30) ; argument `t_tdb_s` : la date atteinte.
+pub const NOTICE_ADVANCE_STOPPED: &str = "world-advance-stopped";
+/// Période minimale entre deux `HostNotice::Progress` : la file des notices est bornée.
+const PROGRESS_PERIOD: Duration = Duration::from_millis(100);
+/// Durée visée de l'essai à blanc copie comprise (ADR-0033 § 3), et tranche quand la région n'a pas de fenêtre.
+const DRY_RUN: Duration = Duration::from_millis(100);
+const DRY_RUN_STEP_S: f64 = 16.0 * 86_400.0;
+
+/// Avance en cours (`HostHandle::advance_status`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AdvanceStatus {
+    /// Date présentée au moment de la demande.
+    pub start_tdb_s: f64,
+    pub target_tdb_s: f64,
+    /// Date atteinte ; ne recule jamais.
+    pub reached_tdb_s: f64,
+    /// Temps restant estimé au débit mesuré, s ; `None` avant la première mesure.
+    pub remaining_s: Option<f64>,
+}
+
+pub(super) struct Advance {
+    start_tdb_s: f64,
+    target_tdb_s: f64,
+    /// Instant du monde au départ : ce qui le précède était déjà calculé et ne compte pas dans le débit.
+    computed_from_tdb_s: f64,
+    begun: Instant,
+    announced: Instant,
+    /// Événements appliqués, rapports et ignorés, annoncés à la fin (vue, horloge, puis rapport).
+    notices: Vec<HostNotice>,
+}
+
+impl HostHandle {
+    /// Avance en cours, `None` sinon. Sans le verrou du monde.
+    pub fn advance_status(&self) -> Option<AdvanceStatus> {
+        *lock(&self.shared.advance)
+    }
+
+    /// Essai à blanc (ADR-0033 § 3) : attente estimée, en s, d'une avance jusqu'à `t_tdb_s`. Sur un fil à part, sur une
+    /// copie détachée des corps, au plus une centaine de millisecondes ; le verrou du monde n'est pris que le temps de la
+    /// copie. `None` : pas d'estimation (date passée, région sans copie). Ne prévoit ni passage proche ni système dissous.
+    pub fn estimate_advance_s(&self, t_tdb_s: f64) -> Receiver<Option<f64>> {
+        let (send, receive) = mpsc::channel();
+        let shared = Arc::clone(&self.shared);
+        // Fil non joint : borné par `DRY_RUN`. S'il ne part pas, l'émetteur est abandonné et le receveur le voit.
+        let _ = std::thread::Builder::new()
+            .name("pandora-estimate".into())
+            .spawn(move || {
+                let _ = send.send(dry_run(&shared, t_tdb_s));
+            });
+        receive
+    }
+}
+
+fn dry_run(shared: &Shared, target_tdb_s: f64) -> Option<f64> {
+    let begun = Instant::now();
+    if pandora_sim::fp_env::check().is_err() || check_sim_range_tdb_s(target_tdb_s).is_err() {
+        return None;
+    }
+    let (from_tdb_s, mut copies) = shared
+        .world
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .detached_propagators()?;
+    let span_s = target_tdb_s - from_tdb_s;
+    if !span_s.is_finite() {
+        return None;
+    }
+    if span_s <= 0.0 {
+        return Some(0.0);
+    }
+    // Un bloc de masses-tests par tranche (la fenêtre gardée en compte trois).
+    let step_s = copies
+        .iter()
+        .filter_map(|p| p.sweep_window_s())
+        .reduce(f64::min)
+        .map_or(DRY_RUN_STEP_S, |w| w / 3.0);
+    let timed = Instant::now();
+    let (mut t_tdb_s, mut blocks) = (from_tdb_s, 0_u32);
+    loop {
+        t_tdb_s += step_s;
+        blocks += 1;
+        copies
+            .iter_mut()
+            .try_for_each(|p| p.advance_to(t_tdb_s).map(drop))
+            .ok()?;
+        // Arrêt quand un bloc de plus dépasserait la durée visée.
+        if begun.elapsed() + timed.elapsed() / blocks >= DRY_RUN {
+            let rate = (t_tdb_s - from_tdb_s) / timed.elapsed().as_secs_f64();
+            return Some(span_s / rate);
+        }
+    }
+}
+
+impl Worker {
+    /// `AdvanceTo` : refusé hors de la plage de simulation ou à une date qui n'est pas après la date présentée.
+    pub(super) fn start_advance(&mut self, target_tdb_s: f64) {
+        if let Err(e) = check_sim_range_tdb_s(target_tdb_s) {
+            self.reject(&e);
+            return;
+        }
+        let wall_s = self.wall_s();
+        let start_tdb_s = self.clock.bounded_target_tdb_s(wall_s).0;
+        if target_tdb_s <= start_tdb_s {
+            self.reject(&WorldError::AdvanceNotFuture {
+                t_tdb_s: target_tdb_s,
+                present_tdb_s: start_tdb_s,
+            });
+            return;
+        }
+        self.set_clock(self.clock.paused(wall_s, true));
+        let computed_from_tdb_s = lock(&self.shared.world).time_tdb_s();
+        *lock(&self.shared.advance) = Some(AdvanceStatus {
+            start_tdb_s,
+            target_tdb_s,
+            reached_tdb_s: start_tdb_s,
+            remaining_s: None,
+        });
+        self.advance = Some(Advance {
+            start_tdb_s,
+            target_tdb_s,
+            computed_from_tdb_s,
+            begun: Instant::now(),
+            announced: Instant::now(),
+            notices: Vec::new(),
+        });
+        self.push(HostNotice::Progress {
+            replay_fraction: 0.0,
+        });
+    }
+
+    /// Une tranche de l'avance en cours.
+    pub(super) fn advance_step(&mut self) {
+        let Some(mut advance) = self.advance.take() else {
+            return;
+        };
+        let shared = Arc::clone(&self.shared);
+        let mut world = lock(&shared.world);
+        let from_tdb_s = world.time_tdb_s();
+        if from_tdb_s < advance.target_tdb_s {
+            let begun = Instant::now();
+            match world.advance_to(advance.target_tdb_s.min(from_tdb_s + SLICE_MAX_S)) {
+                Ok(report) => {
+                    world.account_compute(begun.elapsed().as_secs_f64());
+                    let kept = &mut advance.notices;
+                    kept.extend(report.applied.into_iter().map(HostNotice::EventApplied));
+                    kept.extend(
+                        report
+                            .reports
+                            .into_iter()
+                            .map(|(id, r)| HostNotice::Report(id, r)),
+                    );
+                    kept.extend(report.skipped.into_iter().map(|(event, reason)| {
+                        HostNotice::EventSkipped {
+                            event,
+                            key: MessageKey::from_static(reason.key),
+                            args: reason.args,
+                        }
+                    }));
+                    let excess = kept.len().saturating_sub(MAX_PENDING_NOTICES);
+                    kept.drain(..excess);
+                }
+                Err(e) => {
+                    // Le monde est revenu à l'état d'avant la tranche : l'avance s'arrête là, production coupée.
+                    self.halted = true;
+                    let (key, args) = notice_key(&e);
+                    self.push(HostNotice::Fatal { key, args });
+                    drop(world);
+                    self.finish_advance(advance, false);
+                    return;
+                }
+            }
+        }
+        let reached_tdb_s = world.time_tdb_s();
+        drop(world);
+        if reached_tdb_s >= advance.target_tdb_s {
+            self.finish_advance(advance, false);
+            return;
+        }
+        let done_s = reached_tdb_s - advance.computed_from_tdb_s;
+        let remaining_s = (done_s > 0.0).then(|| {
+            advance.begun.elapsed().as_secs_f64() * (advance.target_tdb_s - reached_tdb_s) / done_s
+        });
+        let reached_tdb_s = reached_tdb_s.max(advance.start_tdb_s);
+        *lock(&self.shared.advance) = Some(AdvanceStatus {
+            start_tdb_s: advance.start_tdb_s,
+            target_tdb_s: advance.target_tdb_s,
+            reached_tdb_s,
+            remaining_s,
+        });
+        if advance.announced.elapsed() >= PROGRESS_PERIOD {
+            advance.announced = Instant::now();
+            self.push(HostNotice::Progress {
+                replay_fraction: (reached_tdb_s - advance.start_tdb_s)
+                    / (advance.target_tdb_s - advance.start_tdb_s),
+            });
+        }
+        self.advance = Some(advance);
+        if self.shared.presenter_waiting.load(Ordering::Acquire) {
+            std::thread::sleep(super::YIELD_TO_PRESENTER);
+        }
+    }
+
+    /// `StopAdvance` : sans avance en cours, sans effet.
+    pub(super) fn stop_advance(&mut self) {
+        if let Some(advance) = self.advance.take() {
+            self.finish_advance(advance, true);
+        }
+    }
+
+    /// Arrivée ou arrêt : vue, horloge en pause à la date atteinte, puis rapport ; `Progress` 1,0 clôt toujours.
+    fn finish_advance(&mut self, advance: Advance, stopped: bool) {
+        let shared = Arc::clone(&self.shared);
+        let world = lock(&shared.world);
+        let reached_tdb_s = reached(&world, &advance);
+        self.refresh(&world);
+        self.publish_events(&world);
+        drop(world);
+        let wall_s = self.wall_s();
+        self.set_clock(
+            self.clock
+                .paused(wall_s, true)
+                .jumped_to(wall_s, reached_tdb_s),
+        );
+        self.settle(pacing::Change::Timeline);
+        *lock(&self.shared.advance) = None;
+        advance.notices.into_iter().for_each(|n| self.push(n));
+        self.push(HostNotice::Progress {
+            replay_fraction: 1.0,
+        });
+        if stopped {
+            self.push(HostNotice::Notice {
+                key: MessageKey::from_static(NOTICE_ADVANCE_STOPPED),
+                args: vec![("t_tdb_s".to_owned(), format!("{reached_tdb_s:e}"))],
+            });
+        }
+    }
+}
+
+/// Date de la partie à la fin : la cible à l'arrivée (le monde, en avance sur la date présentée, peut l'avoir dépassée),
+/// sinon l'instant du monde.
+fn reached(world: &World, advance: &Advance) -> f64 {
+    world
+        .time_tdb_s()
+        .max(advance.start_tdb_s)
+        .min(advance.target_tdb_s)
+}
