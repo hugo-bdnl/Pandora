@@ -35,7 +35,7 @@ use crate::region::codec::{KNOWN_CODECS, decode_snapshot};
 use crate::region::{PropagatorSnapshot, RebuildContext, ReplayBudget};
 use crate::snapshots::WorldSnapshot;
 use crate::solar_build::SolarBuild;
-use crate::time::{check_sim_range_tdb_s, check_start_range_tdb_s};
+use crate::time::{T0_MIN_TDB_S, check_sim_range_tdb_s, check_start_range_tdb_s};
 use crate::world::{Origin, RegionSlot, World};
 use crate::world_scenario::{check_log_identifiers, set_name};
 
@@ -409,13 +409,18 @@ fn next_region_id_of(h: &SaveHeader, world: &World) -> Result<u32, WorldError> {
     }
 }
 
-/// Dates finies et dans leur plage (origine : plage de départ ; le reste : plage de simulation) ; origine <= présent (déjà contrôlé par le conteneur, défense en profondeur).
+/// Dates finies et dans leur plage (origine : plage de départ ; présent : plage de simulation ; ancre : de `T0_MIN_TDB_S` à
+/// l'origine) ; origine <= présent (déjà contrôlé par le conteneur, défense en profondeur).
 fn check_dates(h: &SaveHeader) -> Result<(), WorldError> {
     let out_of_range = |t| WorldError::Scenario(ImportError::EpochOutOfRange(t));
     let t0 = h.origin.t0_tdb_s;
     check_start_range_tdb_s(t0).map_err(|_| out_of_range(t0))?;
-    for t in [h.present_tdb_s, h.grid_epoch_tdb_s] {
-        check_sim_range_tdb_s(t).map_err(|_| out_of_range(t))?;
+    let present = h.present_tdb_s;
+    check_sim_range_tdb_s(present).map_err(|_| out_of_range(present))?;
+    // L'ancre est le nœud de la grille des données : dans la plage de départ, jamais après T0.
+    let grid = h.grid_epoch_tdb_s;
+    if !(T0_MIN_TDB_S..=t0).contains(&grid) {
+        return Err(out_of_range(grid));
     }
     if h.origin.t0_tdb_s > h.present_tdb_s {
         return Err(WorldError::SaveMismatch { what: "regions" });

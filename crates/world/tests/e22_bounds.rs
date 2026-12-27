@@ -6,6 +6,9 @@
 //! | `ca214_the_clock_stops_dead_at_the_end_of_the_simulation` | 214 |
 //! | `ca214_an_event_at_the_bound_is_saved_and_reread_the_next_instant_is_refused` | 214 |
 //! | `ca214_a_game_whose_origin_is_outside_the_start_range_is_refused` | 214 |
+//! | `ca214_a_game_whose_anchor_is_after_its_origin_or_before_1976_is_refused` | 214 |
+//! | `ca214_the_host_imports_a_scenario_with_an_event_after_2076` | 214 |
+//! | `ca213_the_earth_of_the_product_data_follows_the_precession` | 213 |
 //! | `ca214_dates_round_trip_to_the_second_from_1976_to_12077` | 214 |
 //! | `a_game_saved_after_2076_resumes_like_the_uninterrupted_one` | ADR vérification 12 |
 //! | `ca215_shots_on_the_moon_and_on_io_in_12076_are_confirmed` | 215 |
@@ -21,12 +24,13 @@ use pandora_data::{DataRoot, DataSet, T0_MAX_TDB_S, T0_MIN_TDB_S, load, locate_r
 use pandora_events::{EventKind, EventOrigin};
 use pandora_model::ObjectId;
 use pandora_model::galactic::solar_system_origin;
-use pandora_scenario::{ImportError, ViewState};
+use pandora_scenario::{ImportError, ViewState, write_file};
+use pandora_world::orientation::orientation_pole;
 use pandora_world::snapshots::SnapshotPolicy;
 use pandora_world::time::{SIM_MAX_TDB_S, UtcDateTime, tdb_s_to_utc, utc_to_tdb_s};
 use pandora_world::{
-    GameMeta, HostCommand, HostHandle, HostNotice, SolarBuild, World, WorldConfig, WorldError,
-    spawn,
+    GameMeta, HostCommand, HostHandle, HostNotice, ScenarioMeta, SolarBuild, World, WorldConfig,
+    WorldError, spawn,
 };
 use serde_json::json;
 
@@ -317,5 +321,93 @@ fn ca215_shots_on_the_moon_and_on_io_in_12076_are_confirmed() {
             target.0
         );
         assert!((dt - expected).abs() < 10.0, "{dt} contre {expected}");
+    }
+}
+
+#[test]
+fn ca214_a_game_whose_anchor_is_after_its_origin_or_before_1976_is_refused() {
+    let fx = Fixture::load();
+    let mut world = fx.world(T_2026);
+    world.advance_to(T_2026 + DAY_S).expect("avance");
+    let file = world.to_game(&meta()).expect("partie");
+    for grid in [T_2026 + 1.0, date(5000, 1, 1), T0_MIN_TDB_S - DAY_S] {
+        let mut forged = file.clone();
+        forged.header.grid_epoch_tdb_s = grid;
+        assert!(matches!(
+            World::from_game(Fixture::registries(), &fx.build(), &forged, &[]),
+            Err(WorldError::Scenario(ImportError::EpochOutOfRange(t))) if t == grid
+        ));
+    }
+}
+
+#[test]
+fn ca214_the_host_imports_a_scenario_with_an_event_after_2076() {
+    let fx = Fixture::load();
+    let mut world = fx.world(T_2026);
+    world
+        .submit(
+            EventKind("modify-body".to_owned()),
+            date(2100, 1, 1),
+            json!({ "object": MOON.0, "properties": [
+                { "key": "mass", "value_si": 7.0e22, "unit": "Kg" } ] }),
+        )
+        .expect("événement");
+    let scenario = world
+        .to_scenario(&ScenarioMeta {
+            app_version: "e22".to_owned(),
+            build_id: String::new(),
+            present_tdb_s: T_2026,
+            settings: meta().settings,
+            view: None,
+        })
+        .expect("scénario");
+    let path = std::env::temp_dir().join(format!("pandora-e22-{}.json", std::process::id()));
+    write_file(&path, &scenario).expect("écriture");
+    let host = fx.host(fx.world(T_2026));
+    host.send(HostCommand::Import(path.clone()))
+        .expect("import");
+    let begun = Instant::now();
+    let mut seen = Vec::new();
+    while !seen
+        .iter()
+        .any(|n| matches!(n, HostNotice::Imported(_) | HostNotice::Rejected { .. }))
+    {
+        assert!(begun.elapsed() < Duration::from_secs(50), "{seen:?}");
+        seen.extend(host.notices());
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    host.stop().expect("arrêt");
+    let _ = std::fs::remove_file(&path);
+    assert!(
+        seen.iter().any(|n| matches!(n, HostNotice::Imported(_))),
+        "{seen:?}"
+    );
+}
+
+#[test]
+fn ca213_the_earth_of_the_product_data_follows_the_precession() {
+    // Année 12 077 du tableau d'`evenements-astres.md` § 5.3 (années juliennes depuis J2000) : le pôle linéaire en est à
+    // 13,8°. `subsystems.json` est la seule source : un chiffre changé ferait échouer ce test.
+    const TABLE_12077: [f64; 3] = [0.239240217053, -0.635903006427, 0.733751650739];
+    let fx = Fixture::load();
+    let t = 10_077.0 * 365.25 * DAY_S;
+    let zonal = fx
+        .world(T_2026)
+        .zonal_pole(EARTH, t)
+        .expect("pôle")
+        .expect("Terre");
+    let subsystems = fx.ds.subsystems.as_ref().expect("sous-systèmes");
+    let (_, data) = subsystems
+        .poles()
+        .into_iter()
+        .find(|(id, _)| *id == "399")
+        .expect("399");
+    let render = orientation_pole(data).expect("rendu").direction_at(t);
+    for pole in [zonal, render] {
+        let worst = (0..3)
+            .map(|k| (pole[k] - TABLE_12077[k]).abs())
+            .fold(0.0, f64::max);
+        println!("CA-213 TOL-98 (a), Terre des données : écart {worst:.2e}, tolérance 1e-11");
+        assert!(worst <= 1e-11);
     }
 }

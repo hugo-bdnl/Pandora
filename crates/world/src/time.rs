@@ -540,6 +540,7 @@ mod tests {
         assert_eq!(T0_MIN_TDB_S, -757_425_600.0);
         assert_eq!(T0_MAX_TDB_S, 2_429_870_400.0);
         assert_eq!(SIM_MAX_TDB_S, 318_005_870_400.0);
+        assert_eq!(pandora_sim::EARTH_PRECESSION_START_TDB_S, T0_MAX_TDB_S);
         for (check, max) in [
             (check_start_range_tdb_s as fn(f64) -> _, T0_MAX_TDB_S),
             (check_sim_range_tdb_s, SIM_MAX_TDB_S),

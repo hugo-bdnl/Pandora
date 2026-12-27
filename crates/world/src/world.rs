@@ -295,6 +295,8 @@ impl World {
             Some(epoch_tdb_s),
         )?;
         world.origin.t0_tdb_s = data_t0_tdb_s;
+        // La région est déjà construite ; le fichier de partie, lui, n'admet aucune ancre après l'origine.
+        world.grid_epoch_tdb_s = data_t0_tdb_s;
         world.registries = Some(reg);
         Ok(world)
     }

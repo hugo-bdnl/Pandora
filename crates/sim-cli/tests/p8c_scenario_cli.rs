@@ -224,3 +224,20 @@ fn bad_run_inputs_exit_one_with_a_clear_message() {
         .unwrap();
     assert_eq!(years.status.code(), Some(2));
 }
+
+/// ADR-0033 § 2 : un événement en 2100 (date présentée en 2026) est exporté puis relu ; les bornes de lecture de la CLI
+/// vont jusqu'à `SIM_MAX_TDB_S`, pas jusqu'à la dernière date de départ.
+#[test]
+fn a_scenario_with_an_event_after_2076_is_exported_and_read() {
+    let script = Temp::new("e22-script.json");
+    std::fs::write(
+        &script.0,
+        r#"[{ "offset_days": 27028, "kind": "modify-body", "payload": { "object": 4,
+            "properties": [{ "key": "mass", "value_si": 7.0e22, "unit": "Kg" }] } }]"#,
+    )
+    .expect("script");
+    let file = Temp::new("e22.pandora.json");
+    run_ok(export_cmd(&script.0, &file.0, &[]));
+    let (code, _, stderr) = check(&file.0);
+    assert_eq!(code, Some(0), "{stderr}");
+}
