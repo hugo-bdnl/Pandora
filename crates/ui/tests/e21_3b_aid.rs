@@ -64,7 +64,7 @@ fn ca203_presets_carry_the_names_and_values_of_the_document() {
         (AidKind::Star, "### 1.1", "### 1.2"),
         (AidKind::Planet, "### 1.2", "### 1.3"),
         (AidKind::Asteroid, "### 1.3", "### 1.4"),
-        (AidKind::Meteor, "### 1.4", "## 2."),
+        (AidKind::Meteor, "### 1.4", "### 1.5"),
     ] {
         let rows = rows(start, end);
         let presets = kind.presets();

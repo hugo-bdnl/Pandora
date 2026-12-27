@@ -165,7 +165,7 @@ _Une ligne par point. L'orchestrateur retire la ligne quand le point est clos. T
   `p8e_fuzz/ctx.rs` recopie la liste de `builtin()` (type d'essai `spawn-dummy`) ; fuzzer non guidé par la couverture ;
   reprise d'un fichier de 100 ans non mesurée (ordre de grandeur 30 s).
 - Outillage : barrière arrêtée deux fois faute de mémoire (16 Go, VS Code + `rust-analyzer` ≈ 5,5 Go) ; arrêter
-  `rust-analyzer` pendant le travail des agents, `CARGO_BUILD_JOBS=6` ; après un arrêt, `cargo clean -p <crate>` si
+  `rust-analyzer` pendant le travail des agents, `CARGO_BUILD_JOBS=4` ; après un arrêt, `cargo clean -p <crate>` si
   l'éditeur de liens échoue ; supprimer les worktrees d'agents à chaque intégration.
 - Avant Q3 (render-dev) : `"testMassSet"` à la racine de `run.json`.
 - R3 : pré-exposition adaptative, Soleil ponctuel derrière le limbe, phase des anneaux > 6°, nuages et spéculaire

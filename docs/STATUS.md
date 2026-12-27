@@ -29,7 +29,7 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 Campagne `measurements/e21-final/official/LECTURE.md`. Version jouable `D:\Projects\Pandora-jeu\Pandora-0.2.0\pandora.exe` (hors dépôt).
 **E2.2a**, branche `feat/e2.2a` : spec `docs/specs/006-e2.2a-evenements-avance.md` (45 CA), physique `evenements-astres.md`, ADR-0033 (amendé),
 mesures `measurements/e22-entree/LECTURE.md`. A0 (fichiers d'E2.1 figés) fait.
-En cours : **A1.1** axe de la Terre, puis bornes de dates (`physics-dev`) : code présent (commit `wip:` 9606584), interrompu, tests et rapport à finir.
+En cours : **A1.1** axe de la Terre, puis bornes de dates (`physics-dev`) : code présent (`wip:` 9606584, fuite de mémoire d'un test corrigée en b3efc79), quatre tests ou contrôles à mettre à jour, puis revue.
 Branche poussée au fil des étapes (D197) ; `main` : accord owner.
 **E2.3, E2.4** : préparés, choix D187 à D195, écarts avec E2.2 dans `preparation-e2.3.md` § 8 et `preparation-e2.4.md` § 7 ; `effets-visuels.md` en validation (`astrophysicist`).
 Physique d'E2.2a : Points physiques PO-1, 3, 6, 8 et 10 clos.
@@ -55,6 +55,6 @@ débit du PC à expliquer (D145) ; Obéron (D143) ; test `u4_demo_plays_without_
 - L'owner aime qu'on lui explique les concepts compliqués quand on les aborde (2026-12-24) : court, clair, exact.
 - Seul rédacteur de `assets/LICENSES.md`, `data/sources.json` et `decisions-owner.md` : l'orchestrateur.
 - Revue, barrières et délégation : `.claude/agents/orchestrator.md` (owner, 2026-12-15).
-- 2 agents en parallèle max ; un seul compile ; `CARGO_BUILD_JOBS=6`. Tests chronométrés : exécutés seuls.
+- 2 agents en parallèle max ; un seul compile ; `CARGO_BUILD_JOBS=4` et `NEXTEST_TEST_THREADS=4` (16 Go de RAM, plantages du PC des 24 et 27/12). Tests chronométrés : exécutés seuls.
 - Mesures : machine au repos, `PANDORA_MACHINE` posée ; une campagne = un commit.
 - Git : une branche par lot ; fusion et poussée sur feu vert owner.
