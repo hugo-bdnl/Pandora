@@ -18,6 +18,7 @@ use pandora_sim::constants::{
 };
 use pandora_ui::{DateInput, EventLimits, EventStatusesView, SkipView, SpawnKindView, SpawnPreset};
 use pandora_world::host::NOTICE_JUMP_CHANGES_DROPPED;
+use pandora_world::time::SIM_MAX_TDB_S;
 use pandora_world::{EventsView, HostHandle, HostNotice, SkipReason};
 
 use crate::dispatch::resolve_date;
@@ -223,9 +224,9 @@ impl EventsCache {
     }
 }
 
-/// Date UTC saisie vers un instant TDB, avec les règles de `JumpUtc` (`dispatch::resolve_date`).
+/// Date UTC saisie d'un formulaire d'événement vers un instant TDB de la plage de simulation (`dispatch::resolve_date`).
 pub fn tdb_of_text(text: &str) -> DateInput {
-    let notice = match resolve_date(text) {
+    let notice = match resolve_date(text, SIM_MAX_TDB_S) {
         Ok(t) => return DateInput::Tdb(t),
         Err(notice) => notice,
     };
@@ -239,6 +240,7 @@ pub fn tdb_of_text(text: &str) -> DateInput {
     };
     match notice.key.0.as_ref() {
         ui_keys::DATE_FORMAT => DateInput::Format,
+        ui_keys::SIM_LIMIT => DateInput::BeyondLimit,
         ui_keys::DATE_OUT_OF_RANGE => DateInput::OutOfRange {
             min: arg("min"),
             max: arg("max"),
@@ -442,16 +444,27 @@ mod tests {
     }
 
     #[test]
-    fn tdb_of_text_follows_the_jump_rules() {
+    fn tdb_of_text_follows_the_simulation_range() {
         assert!(matches!(
             tdb_of_text("2026-01-01 00:00:00"),
             DateInput::Tdb(t) if t.is_finite()
         ));
         assert_eq!(tdb_of_text("demain"), DateInput::Format);
         assert_eq!(tdb_of_text("2026-02-30 00:00:00"), DateInput::Invalid);
-        assert!(matches!(
-            tdb_of_text("2100-01-01 00:00:00"),
-            DateInput::OutOfRange { .. }
-        ));
+        // CA-216 : planifier après 2076, jusqu'à la borne.
+        for ok in ["2100-01-01 00:00:00", "12077-03-15 00:00:00"] {
+            assert!(matches!(tdb_of_text(ok), DateInput::Tdb(_)), "{ok}");
+        }
+        for beyond in ["12077-03-17 00:00:00", "99999-01-01 00:00:00"] {
+            assert_eq!(tdb_of_text(beyond), DateInput::BeyondLimit, "{beyond}");
+        }
+        // Avant 1976 : le refus d'E2.1, dont la borne haute citée est acceptée.
+        let DateInput::OutOfRange { min, max } = tdb_of_text("1970-01-01 00:00:00") else {
+            panic!("refus attendu");
+        };
+        assert!(max.starts_with("12077-03-1"), "{max}");
+        for bound in [min, max] {
+            assert!(matches!(tdb_of_text(&bound), DateInput::Tdb(_)), "{bound}");
+        }
     }
 }

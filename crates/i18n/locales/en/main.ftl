@@ -87,6 +87,7 @@ ui-time-speed-hint = Simulated time per second of real time
 ui-time-date-label = Go to date (UTC)
 ui-time-date-hint = YYYY-MM-DD hh:mm:ss
 ui-time-go = Go
+ui-time-go-hint = Restarts from the real sky, between 1976 and 2076. Your changes are lost, unless you return to a date already played.
 ui-time-rewind-hour = −1 h
 ui-time-rewind-day = −1 d
 ui-time-rewind-month = −30 d
@@ -94,8 +95,8 @@ ui-time-rewind-hint = Go back in the saved history; your events are kept.
 ui-time-shown = { $date } UTC
 ui-time-clamped = Simulation running late
 ui-time-clamped-hint = The displayed time is capped: the simulation cannot keep up with the requested speed.
-ui-time-range-end = End of the ephemeris range
-ui-time-range-end-hint = The simulation is paused at the last available date. Go back or jump to an earlier date to resume.
+ui-time-sim-limit = Simulation limit: 16 March 12,077.
+ui-time-range-end-hint = The simulation is paused at the last available date. Go back, or restart from the real sky between 1976 and 2076.
 ui-time-confirm-jump = Confirm the jump
 ui-time-confirm-jump-hint = The jump restarts from the ephemerides and discards your changes.
 ui-warp-s = { $value } s/s
@@ -106,6 +107,8 @@ ui-warp-week = { $value } wk/s
 ui-warp-year = { $value } yr/s
 ui-progress-replay = Recomputing… { $percent }%
 ui-date-format = Invalid date format. Expected: YYYY-MM-DD hh:mm:ss (UTC).
+ui-date-advance = Date after 2076: "Go to date" does not reach that far. Advance to this date?
+ui-date-extended = Extended calendar, estimated UTC time
 ui-date-out-of-range = The date { $date } is outside the supported range ({ $min } to { $max }, UTC).
 
 # Notices

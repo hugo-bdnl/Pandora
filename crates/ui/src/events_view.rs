@@ -71,6 +71,8 @@ pub enum DateInput {
         min: String,
         max: String,
     },
+    /// Après la borne de simulation (TX-33).
+    BeyondLimit,
     /// Date inexistante (30 février, ...).
     Invalid,
 }

@@ -12,7 +12,7 @@ use pandora_i18n::keys::{time as time_keys, ui as ui_keys};
 use pandora_model::{MessageKey, ObjectId, Selection};
 use pandora_navigation::CameraModeRequest;
 use pandora_ui::{HostNoticeView, NoticeSeverity, ScaleMode, UiCommand};
-use pandora_world::time::{T0_MAX_TDB_S, T0_MIN_TDB_S};
+use pandora_world::time::{SIM_MAX_TDB_S, T0_MAX_TDB_S, T0_MIN_TDB_S};
 use pandora_world::{HostCommand, SimClock, TimeError, UtcDateTime, tdb_s_to_utc, utc_to_tdb_s};
 
 /// Réglages pilotés par l'UI, lus à chaque frame.
@@ -56,7 +56,7 @@ pub struct Dispatched {
     pub state: DispatchState,
     pub host: Vec<HostCommand>,
     pub camera: Option<CameraAction>,
-    /// Refus décidés ici (jamais d'ordre à l'hôte dans ce cas) : clés `ui-date-*` et `time-invalid-date`.
+    /// Refus décidés ici (jamais d'ordre à l'hôte dans ce cas) : clés `ui-date-*`, `ui-time-sim-limit` et `time-invalid-date`.
     pub notices: Vec<HostNoticeView>,
 }
 
@@ -95,38 +95,63 @@ fn utc_text(t_tdb_s: f64) -> Option<String> {
 
 /// Refus « hors plage » avec les bornes en UTC, calculées depuis les constantes de `world::time` : la borne basse est
 /// arrondie à la seconde suivante et la haute à la seconde précédente, de sorte que chaque borne affichée est acceptée.
-fn out_of_range(text: &str) -> HostNoticeView {
+fn out_of_range(text: &str, max_tdb_s: f64) -> HostNoticeView {
     let bound = |t| utc_text(t).unwrap_or_default();
     refusal(
         ui_keys::DATE_OUT_OF_RANGE,
         vec![
             ("date".to_owned(), text.trim().to_owned()),
             ("min".to_owned(), bound(T0_MIN_TDB_S + 1.0)),
-            ("max".to_owned(), bound(T0_MAX_TDB_S)),
+            ("max".to_owned(), bound(max_tdb_s)),
         ],
     )
 }
 
-/// Saisie -> instant TDB, ou la notice de refus (EF-07) : format, date inexistante, avant 1972, hors plage.
-pub(crate) fn resolve_date(text: &str) -> Result<f64, Box<HostNoticeView>> {
+/// Dernière année saisie : celle de `SIM_MAX_TDB_S` (ADR-0033 § 6).
+const MAX_INPUT_YEAR: i32 = 12_077;
+
+fn sim_limit() -> HostNoticeView {
+    refusal(ui_keys::SIM_LIMIT, Vec::new())
+}
+
+/// Saisie -> instant TDB de la plage de SIMULATION, ou la notice de refus (EF-07) : format, date inexistante, avant
+/// la plage (dont avant 1972), après la borne (TX-33). `shown_max_tdb_s` : fin de la plage citée par le refus « avant
+/// la plage » (celle du champ d'où vient la saisie).
+pub(crate) fn resolve_date(text: &str, shown_max_tdb_s: f64) -> Result<f64, Box<HostNoticeView>> {
     let utc = parse_utc(text).ok_or_else(|| Box::new(refusal(ui_keys::DATE_FORMAT, Vec::new())))?;
-    // Année hors 1 à 9999 (la conversion la refuserait comme « year ») : même notice que toute date hors plage.
-    if !(1..=9999).contains(&utc.year) {
-        return Err(Box::new(out_of_range(text)));
+    // Années hors calendrier accepté (la conversion les refuserait comme « year »).
+    if utc.year > MAX_INPUT_YEAR {
+        return Err(Box::new(sim_limit()));
+    }
+    if utc.year < 1 {
+        return Err(Box::new(out_of_range(text, shown_max_tdb_s)));
     }
     match utc_to_tdb_s(&utc) {
-        Ok(t) if (T0_MIN_TDB_S..=T0_MAX_TDB_S).contains(&t) => Ok(t),
-        Ok(_) | Err(TimeError::BeforeLeapTable { .. }) => Err(Box::new(out_of_range(text))),
+        Ok(t) if t > SIM_MAX_TDB_S => Err(Box::new(sim_limit())),
+        Ok(t) if t >= T0_MIN_TDB_S => Ok(t),
+        Ok(_) | Err(TimeError::BeforeLeapTable { .. }) => {
+            Err(Box::new(out_of_range(text, shown_max_tdb_s)))
+        }
         Err(e) => Err(Box::new(refusal(time_keys::INVALID_DATE, e.message_args()))),
     }
 }
 
-/// Q2 A : une date encore dans l'historique, jamais après la date présentée, est un retour arrière ; sinon un saut.
-fn route_jump(t_tdb_s: f64, time: &TimeContext) -> HostCommand {
+/// TX-24 : un saut ne dépasse pas la plage de départ ; la notice porte la date demandée pour l'avance.
+fn jump_range(t_tdb_s: f64, command: HostCommand) -> Result<HostCommand, Box<HostNoticeView>> {
+    if t_tdb_s <= T0_MAX_TDB_S {
+        return Ok(command);
+    }
+    let args = vec![("advance_tdb_s".to_owned(), t_tdb_s.to_string())];
+    Err(Box::new(refusal(ui_keys::DATE_ADVANCE, args)))
+}
+
+/// Q2 A : une date encore dans l'historique, jamais après la date présentée, est un retour arrière (y compris après
+/// 2076) ; sinon un saut.
+fn route_jump(t_tdb_s: f64, time: &TimeContext) -> Result<HostCommand, Box<HostNoticeView>> {
     if time.earliest_tdb_s <= t_tdb_s && t_tdb_s <= time.present_tdb_s {
-        HostCommand::Rewind(t_tdb_s)
+        Ok(HostCommand::Rewind(t_tdb_s))
     } else {
-        HostCommand::Jump(t_tdb_s)
+        jump_range(t_tdb_s, HostCommand::Jump(t_tdb_s))
     }
 }
 
@@ -195,23 +220,35 @@ pub fn dispatch(
             next.paused = p;
             host.push(HostCommand::Pause(p));
         }
-        UiCommand::JumpUtc(text) => match resolve_date(&text) {
-            Ok(t) => host.push(route_jump(t, time)),
-            Err(notice) => notices.push(*notice),
-        },
+        UiCommand::JumpUtc(text) => {
+            match resolve_date(&text, T0_MAX_TDB_S).and_then(|t| route_jump(t, time)) {
+                Ok(order) => host.push(order),
+                Err(notice) => notices.push(*notice),
+            }
+        }
         // A-4, D57 : le saut confirmé abandonne le journal ; jamais un retour arrière.
-        UiCommand::JumpUtcConfirmed(text) => match resolve_date(&text) {
-            Ok(t) => host.push(HostCommand::JumpConfirmed(t)),
+        UiCommand::JumpUtcConfirmed(text) => match resolve_date(&text, T0_MAX_TDB_S)
+            .and_then(|t| jump_range(t, HostCommand::JumpConfirmed(t)))
+        {
+            Ok(order) => host.push(order),
             Err(notice) => notices.push(*notice),
         },
         // Même règle que pour une date saisie : jamais de retour arrière hors de l'historique présenté.
-        UiCommand::Rewind(t) if t.is_finite() => host.push(route_jump(t, time)),
+        UiCommand::Rewind(t) if t.is_finite() => match route_jump(t, time) {
+            Ok(order) => host.push(order),
+            Err(notice) => notices.push(*notice),
+        },
         UiCommand::Rewind(t) => log::warn!("Rewind ignoré : {t} n'est pas fini"),
         // A-22 : une époque antérieure à la date présentée n'atteint jamais l'hôte (U3 : notice locale).
         UiCommand::Submit { epoch_tdb_s, .. }
             if epoch_tdb_s.is_finite() && epoch_tdb_s < time.present_tdb_s =>
         {
             notices.push(refusal(ui_keys::EVENT_DATE_PAST, Vec::new()));
+        }
+        UiCommand::Submit { epoch_tdb_s, .. }
+            if epoch_tdb_s.is_finite() && epoch_tdb_s > SIM_MAX_TDB_S =>
+        {
+            notices.push(sim_limit());
         }
         UiCommand::Submit {
             kind,
@@ -317,12 +354,7 @@ mod tests {
     fn ef07_date_outside_1976_2076_is_refused_with_the_utc_bounds() {
         // La plage est en TDB (`T0_MIN_TDB_S` = 1976-01-01 00:00 TDB = 1975-12-31 23:59:12.8 UTC) : la veille à
         // 23:59:59 UTC est DANS la plage (écart au plan, § 10). Les refus sont testés de part et d'autre des bornes.
-        for bad in [
-            "1971-06-01 00:00:00",
-            "1975-12-31 23:59:00",
-            "2077-01-01 00:00:00",
-            "2076-12-31 00:00:00",
-        ] {
+        for bad in ["1971-06-01 00:00:00", "1975-12-31 23:59:00"] {
             let d = jump(bad);
             assert!(d.host.is_empty(), "{bad}");
             let (key, args) = notice_of(&d);
@@ -338,7 +370,87 @@ mod tests {
         assert_eq!(jump("1975-12-31 23:59:14").host.len(), 1);
         assert!(jump("1975-12-31 23:59:13").host.is_empty());
         assert_eq!(jump("2076-12-30 23:58:50").host.len(), 1);
-        assert!(jump("2076-12-30 23:58:51").host.is_empty());
+        let beyond = jump("2076-12-30 23:58:51");
+        assert!(beyond.host.is_empty());
+        assert_eq!(notice_of(&beyond).0, "ui-date-advance");
+    }
+
+    fn run_at(command: UiCommand, present: &str, earliest: &str) -> Dispatched {
+        let time = TimeContext {
+            present_tdb_s: tdb(present),
+            earliest_tdb_s: tdb(earliest),
+        };
+        dispatch(&DispatchState::default(), command, Path::new("user"), &time)
+    }
+
+    #[test]
+    fn ca216_go_to_date_after_2076_offers_the_advance_with_the_date() {
+        for text in [
+            "2076-12-31 00:00:00",
+            "2077-01-01 00:00:00",
+            "12077-03-15 00:00:00",
+        ] {
+            for command in [
+                UiCommand::JumpUtc(text.into()),
+                UiCommand::JumpUtcConfirmed(text.into()),
+            ] {
+                let d = run(&DispatchState::default(), command);
+                assert!(d.host.is_empty(), "{text}");
+                let expected = tdb(text).to_string();
+                assert_eq!(
+                    notice_of(&d),
+                    (
+                        "ui-date-advance",
+                        vec![("advance_tdb_s", expected.as_str())]
+                    )
+                );
+                assert_eq!(expected.parse::<f64>(), Ok(tdb(text)), "relue au bit près");
+            }
+        }
+    }
+
+    #[test]
+    fn ca216_beyond_the_simulation_limit_gives_tx33() {
+        for text in ["12077-03-17 00:00:00", "12078-01-01 00:00:00"] {
+            let d = jump(text);
+            assert!(d.host.is_empty(), "{text}");
+            assert_eq!(notice_of(&d).0, "ui-time-sim-limit", "{text}");
+        }
+        let d = run(
+            &DispatchState::default(),
+            UiCommand::Submit {
+                kind: "set-mass".into(),
+                epoch_tdb_s: SIM_MAX_TDB_S + 1.0,
+                payload: serde_json::Value::Null,
+            },
+        );
+        assert!(d.host.is_empty());
+        assert_eq!(notice_of(&d).0, "ui-time-sim-limit");
+    }
+
+    #[test]
+    fn ca216_planning_and_rewinding_after_2076_reach_the_host() {
+        let (present, earliest) = ("12000-01-01 00:00:00", "2026-01-01 00:00:00");
+        let target = "5000-06-01 00:00:00";
+        let d = run_at(UiCommand::JumpUtc(target.into()), present, earliest);
+        assert_eq!(d.host, vec![HostCommand::Rewind(tdb(target))]);
+        let d = run_at(UiCommand::Rewind(tdb(target)), present, earliest);
+        assert_eq!(d.host, vec![HostCommand::Rewind(tdb(target))]);
+        assert!(d.notices.is_empty());
+        let later = tdb("12050-01-01 00:00:00");
+        let d = run_at(
+            UiCommand::Submit {
+                kind: "set-mass".into(),
+                epoch_tdb_s: later,
+                payload: serde_json::Value::Null,
+            },
+            present,
+            earliest,
+        );
+        assert!(matches!(
+            d.host.as_slice(),
+            [HostCommand::Submit { epoch_tdb_s, .. }] if *epoch_tdb_s == later
+        ));
     }
 
     #[test]
@@ -432,15 +544,12 @@ mod tests {
     }
 
     #[test]
-    fn ef07_year_zero_or_beyond_9999_gives_the_range_notice() {
-        for bad in ["0000-06-01 00:00:00", "10000-01-01 00:00:00"] {
-            let d = jump(bad);
-            assert!(d.host.is_empty(), "{bad}");
-            let (key, args) = notice_of(&d);
-            assert_eq!(key, "ui-date-out-of-range", "{bad}");
-            assert_eq!(args[1].0, "min");
-            assert_eq!(args[2].0, "max");
-        }
+    fn ef07_year_zero_gives_the_range_notice() {
+        let d = jump("0000-06-01 00:00:00");
+        assert!(d.host.is_empty());
+        let (key, args) = notice_of(&d);
+        assert_eq!(key, "ui-date-out-of-range");
+        assert_eq!((args[1].0, args[2].0), ("min", "max"));
     }
 
     #[test]
@@ -462,7 +571,7 @@ mod tests {
             UiCommand::JumpUtcConfirmed("2100-01-01 00:00:00".into()),
         );
         assert!(d.host.is_empty());
-        assert_eq!(notice_of(&d).0, "ui-date-out-of-range");
+        assert_eq!(notice_of(&d).0, "ui-date-advance");
     }
 
     #[test]

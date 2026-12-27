@@ -128,6 +128,7 @@ pub fn resolve(state: &WhenState, view: &UiView<'_>) -> Result<Timing, FormRefus
             DateInput::Tdb(t) if t < view.t_tdb_s => Err(refuse(Reason::DatePast)),
             DateInput::Tdb(t) => Ok(Timing::At(t)),
             DateInput::Format | DateInput::Invalid => Err(refuse(Reason::DateFormat)),
+            DateInput::BeyondLimit => Err(refuse(Reason::BeyondLimit)),
             DateInput::OutOfRange { min, max } => Err(refuse(Reason::DateOutOfRange {
                 date: state.text.trim().to_owned(),
                 min,

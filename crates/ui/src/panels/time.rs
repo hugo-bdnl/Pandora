@@ -9,6 +9,8 @@ use crate::command::UiCommand;
 use crate::format::{plain_number, shown_date};
 use crate::ui::UiView;
 
+/// Dernière année des éphémérides : au-delà, le calendrier est prolongé (TX-37, ADR-0033 § 6).
+const LAST_REAL_SKY_YEAR: i32 = 2076;
 /// Année julienne en secondes (`constantes.md`).
 const YEAR_S: f64 = 31_557_600.0;
 /// Crans de vitesse (Q3 = A, D73) : 1 s/s, 1 min/s, 1 h/s, 1 j/s, 1 sem/s, 30 j/s, 1 an/s.
@@ -91,6 +93,8 @@ pub struct ProgressBar {
 pub struct TimeModel {
     /// Date UTC présentée, suffixée « UTC ».
     pub date: String,
+    /// TX-37 : date présentée après 2076.
+    pub extended: Option<String>,
     pub pause_label: String,
     /// Le plus long des deux libellés (« Pause », « Reprendre ») dans la langue courante : le bouton a toujours la
     /// largeur de celui-là, pour que la barre ne se réorganise pas quand il change.
@@ -102,7 +106,7 @@ pub struct TimeModel {
     pub rewinds: Vec<RewindButton>,
     /// « simulation en retard » quand l'hôte borne l'instant présenté.
     pub clamped: Option<String>,
-    /// « fin de la plage des éphémérides » (CA-138) ; exclusif de `clamped`.
+    /// TX-33, borne de simulation atteinte (CA-138) ; exclusif de `clamped`.
     pub range_end: Option<String>,
     pub progress: Option<ProgressBar>,
     /// TX-21 : vitesse réelle, seulement quand le calcul ne tient pas la vitesse demandée.
@@ -232,6 +236,9 @@ fn pause_button(ui: &mut egui::Ui, model: &TimeModel) -> egui::Response {
 pub fn model(view: &UiView<'_>, catalog: &Catalog) -> TimeModel {
     TimeModel {
         date: shown_date(view.t_tdb_s, view.utc_of, catalog),
+        extended: (view.utc_of)(view.t_tdb_s)
+            .filter(|u| u.year > LAST_REAL_SKY_YEAR)
+            .map(|_| catalog.tr(ui::DATE_EXTENDED, &[])),
         pause_label: catalog.tr(
             if view.paused {
                 ui::TIME_RESUME
@@ -246,7 +253,7 @@ pub fn model(view: &UiView<'_>, catalog: &Catalog) -> TimeModel {
         presets: presets(view.warp_s_per_s, catalog),
         rewinds: rewinds(view, catalog),
         clamped: (view.clamped && !view.range_end).then(|| catalog.tr(ui::TIME_CLAMPED, &[])),
-        range_end: view.range_end.then(|| catalog.tr(ui::TIME_RANGE_END, &[])),
+        range_end: view.range_end.then(|| catalog.tr(ui::SIM_LIMIT, &[])),
         progress: progress(view.replay_fraction, catalog),
         actual_speed: None,
     }
@@ -260,7 +267,10 @@ pub fn clamp_date_text(text: &str) -> String {
 impl TimeModel {
     /// Vrai quand une indication passagère est à montrer.
     pub fn has_status(&self) -> bool {
-        self.clamped.is_some() || self.actual_speed.is_some() || self.range_end.is_some()
+        self.extended.is_some()
+            || self.clamped.is_some()
+            || self.actual_speed.is_some()
+            || self.range_end.is_some()
     }
 }
 
@@ -273,6 +283,9 @@ pub fn show_status(ui: &mut egui::Ui, model: &TimeModel, catalog: &Catalog) {
         (&model.range_end, Some(ui::TIME_RANGE_END_HINT)),
     ];
     ui.horizontal(|ui| {
+        if let Some(extended) = &model.extended {
+            ui.label(extended);
+        }
         for (label, hint) in rows {
             let Some(label) = label else { continue };
             let shown = ui.colored_label(egui::Color32::from_rgb(240, 190, 100), label);
@@ -366,5 +379,6 @@ pub fn show(
     let mut out = Vec::new();
     show_speed_row(ui, model, warp_s_per_s, catalog, &mut out);
     show_date_row(ui, model, date_text, catalog, &mut out);
+    ui.weak(catalog.tr(ui::TIME_GO_HINT, &[]));
     out
 }

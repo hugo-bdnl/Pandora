@@ -95,6 +95,8 @@ pub enum Reason {
     Pending,
     DatePast,
     DateFormat,
+    /// Après la borne de simulation (TX-33).
+    BeyondLimit,
     DateOutOfRange {
         /// Texte saisi.
         date: String,
@@ -219,6 +221,7 @@ fn reason_text(reason: &Reason, catalog: &Catalog) -> String {
         Reason::Pending => catalog.tr(pandora_i18n::keys::creator::PENDING, &[]),
         Reason::DatePast => catalog.tr(ui::EVENT_DATE_PAST, &[]),
         Reason::DateFormat => catalog.tr(ui::DATE_FORMAT, &[]),
+        Reason::BeyondLimit => catalog.tr(ui::SIM_LIMIT, &[]),
         Reason::DateOutOfRange { date, min, max } => catalog.tr(
             ui::DATE_OUT_OF_RANGE,
             &[

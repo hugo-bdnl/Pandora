@@ -129,7 +129,8 @@ pub const TIME_REWIND_HINT: &str = "ui-time-rewind-hint";
 pub const TIME_SHOWN: &str = "ui-time-shown";
 pub const TIME_CLAMPED: &str = "ui-time-clamped";
 pub const TIME_CLAMPED_HINT: &str = "ui-time-clamped-hint";
-pub const TIME_RANGE_END: &str = "ui-time-range-end";
+/// TX-33 (CA-138, CA-216) : borne de simulation atteinte ou dépassée.
+pub const SIM_LIMIT: &str = "ui-time-sim-limit";
 pub const TIME_RANGE_END_HINT: &str = "ui-time-range-end-hint";
 pub const TIME_CONFIRM_JUMP: &str = "ui-time-confirm-jump";
 pub const TIME_CONFIRM_JUMP_HINT: &str = "ui-time-confirm-jump-hint";
@@ -148,6 +149,12 @@ pub const WARP_YEAR: &str = "ui-warp-year";
 /// Arguments : `percent`.
 pub const PROGRESS_REPLAY: &str = "ui-progress-replay";
 pub const DATE_FORMAT: &str = "ui-date-format";
+/// TX-22, sous « Aller à la date ».
+pub const TIME_GO_HINT: &str = "ui-time-go-hint";
+/// TX-24. L'argument `advance_tdb_s` (date demandée, TDB en s) n'est pas affiché : le formulaire d'avance le reprendra.
+pub const DATE_ADVANCE: &str = "ui-date-advance";
+/// TX-37.
+pub const DATE_EXTENDED: &str = "ui-date-extended";
 /// Arguments : `date`, `min`, `max`.
 pub const DATE_OUT_OF_RANGE: &str = "ui-date-out-of-range";
 
@@ -603,7 +610,7 @@ pub const ALL: &[&str] = &[
     TIME_SHOWN,
     TIME_CLAMPED,
     TIME_CLAMPED_HINT,
-    TIME_RANGE_END,
+    SIM_LIMIT,
     TIME_RANGE_END_HINT,
     TIME_CONFIRM_JUMP,
     TIME_CONFIRM_JUMP_HINT,
@@ -615,6 +622,9 @@ pub const ALL: &[&str] = &[
     WARP_YEAR,
     PROGRESS_REPLAY,
     DATE_FORMAT,
+    TIME_GO_HINT,
+    DATE_ADVANCE,
+    DATE_EXTENDED,
     DATE_OUT_OF_RANGE,
     NOTICE_TITLE,
     NOTICE_DISMISS,

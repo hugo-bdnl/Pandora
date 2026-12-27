@@ -87,6 +87,7 @@ ui-time-speed-hint = Temps simulé par seconde réelle
 ui-time-date-label = Aller à la date (UTC)
 ui-time-date-hint = AAAA-MM-JJ hh:mm:ss
 ui-time-go = Aller
+ui-time-go-hint = Repart du vrai ciel, entre 1976 et 2076. Vos modifications sont perdues, sauf retour à une date déjà jouée.
 ui-time-rewind-hour = −1 h
 ui-time-rewind-day = −1 j
 ui-time-rewind-month = −30 j
@@ -94,8 +95,8 @@ ui-time-rewind-hint = Revenir dans l'historique enregistré ; vos événements s
 ui-time-shown = { $date } UTC
 ui-time-clamped = Simulation en retard
 ui-time-clamped-hint = L'instant affiché est borné : la simulation ne suit pas la vitesse demandée.
-ui-time-range-end = Fin de la plage des éphémérides
-ui-time-range-end-hint = La simulation est en pause à la dernière date disponible. Revenez en arrière ou allez à une date antérieure pour reprendre.
+ui-time-sim-limit = Limite de la simulation : 16 mars 12 077.
+ui-time-range-end-hint = La simulation est en pause à la dernière date disponible. Revenez en arrière, ou repartez du vrai ciel entre 1976 et 2076.
 ui-time-confirm-jump = Confirmer le saut
 ui-time-confirm-jump-hint = Le saut repart des éphémérides et efface vos modifications.
 ui-warp-s = { $value } s/s
@@ -106,6 +107,8 @@ ui-warp-week = { $value } sem/s
 ui-warp-year = { $value } an/s
 ui-progress-replay = Recalcul en cours… { $percent } %
 ui-date-format = Format de date invalide. Attendu : AAAA-MM-JJ hh:mm:ss (UTC).
+ui-date-advance = Date après 2076 : « Aller à la date » ne va pas si loin. Avancer jusqu'à cette date ?
+ui-date-extended = Calendrier prolongé, heure UTC estimée
 ui-date-out-of-range = La date { $date } est hors de la plage prise en charge ({ $min } à { $max }, UTC).
 
 # Notices
