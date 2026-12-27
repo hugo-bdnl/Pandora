@@ -365,6 +365,9 @@ impl World {
         )?;
         init.objects.extend(extras);
         if let Some(epoch_tdb_s) = relabel_tdb_s {
+            // L'ancre suit T0 : la région intègre de l'ancre à T0 en gardant ses polynômes, soit 10 000 ans et toute la
+            // mémoire si l'ancre restait à la date des données.
+            init.grid_epoch_tdb_s += epoch_tdb_s - init.t0_tdb_s;
             init.t0_tdb_s = epoch_tdb_s;
         }
         // Sous-systèmes (lot 1d, ADR-0029) : les planètes à lunes membres sont portées par leur barycentre. Absents du jeu de

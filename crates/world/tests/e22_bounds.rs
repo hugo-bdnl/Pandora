@@ -192,6 +192,7 @@ fn ca214_a_game_whose_origin_is_outside_the_start_range_is_refused() {
         let mut init =
             pandora_data::initial_conditions(&fx.root, &fx.ds, T_2026).expect("conditions");
         init.t0_tdb_s = t0;
+        init.grid_epoch_tdb_s = t0;
         let world = World::new(
             Fixture::registries(),
             init,
