@@ -13,6 +13,7 @@ pub mod render;
 pub mod save;
 pub mod scenario;
 pub mod sim;
+pub mod system;
 pub mod time;
 pub mod ui;
 pub mod world;
@@ -30,6 +31,7 @@ const PARTS: &[&[&str]] = &[
     save::ALL,
     scenario::ALL,
     sim::ALL,
+    system::ALL,
     time::ALL,
     ui::ALL,
     world::ALL,

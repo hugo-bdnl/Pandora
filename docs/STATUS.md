@@ -1,6 +1,6 @@
 # Statut du projet
 
-_Mis à jour : 2026-12-28 (E2.2a : A2a fait, A2b en cours)_
+_Mis à jour : 2026-12-28 (E2.2a : A2 fait, A3a en cours)_
 
 ## Phase
 
@@ -28,22 +28,22 @@ Machine de référence : PC owner (Ryzen 5 5500, RX 6700).
 **E2.1** : terminée, 44 CA sur 44 (`docs/specs/005-e2.1-createur.validation.md`, CA-195 sans vidéo, D175).
 Campagne `measurements/e21-final/official/LECTURE.md`. Version jouable `D:\Projects\Pandora-jeu\Pandora-0.2.0\pandora.exe` (hors dépôt).
 **E2.2a**, branche `feat/e2.2a` : spec `docs/specs/006-e2.2a-evenements-avance.md` (45 CA), physique `evenements-astres.md`, ADR-0033 (amendé),
-mesures `measurements/e22-entree/LECTURE.md`. Faits : A0 (fichiers d'E2.1 figés), A1.1 (dates jusqu'en 12 077, axe de la Terre), A1.2 (saisie des dates), A1.3 (avance côté moteur), A1.4 (avance de plus de 100 ans : lunes gardées, astéroïdes replacés, retour au départ), A1.5 (écrans de l'avance, précision affichée), A1.6 (recette : `measurements/e22a-avance/LECTURE.md`), critères 225 à 227 tenus. A2a (calcul du rapport de système, albédos des corps réels). Dernière barrière complète : A2a, 3169 tests.
-En cours : **A2b** écran du rapport de système (`ui-dev`), critère 230.
+mesures `measurements/e22-entree/LECTURE.md`. Faits : A0 (fichiers d'E2.1 figés), A1.1 (dates jusqu'en 12 077, axe de la Terre), A1.2 (saisie des dates), A1.3 (avance côté moteur), A1.4 (avance de plus de 100 ans : lunes gardées, astéroïdes replacés, retour au départ), A1.5 (écrans de l'avance, précision affichée), A1.6 (recette : `measurements/e22a-avance/LECTURE.md`), critères 225 à 227 tenus. A2a (calcul du rapport de système, albédos des corps réels). A2b (écran du rapport ; captures à faire). Dernière barrière complète : 3207/3207.
+En cours : **A3a** planète déchirée, côté moteur (`physics-dev`), critères 231 à 235.
 Branche poussée au fil des étapes (D197) ; `main` : accord owner.
 **E2.3, E2.4** : préparés, choix D187 à D195, écarts avec E2.2 dans `preparation-e2.3.md` § 8 et `preparation-e2.4.md` § 7 ; `effets-visuels.md` validé (2026-12-27, `TOL-100` à `TOL-105`).
 Physique d'E2.2a : Points physiques PO-1, 3, 6, 8, 10 et 11 clos.
 
 ## Prochaines étapes
 
-1. A2b (écran du rapport).
-2. A3 rupture, A4 supernova (données pour E2.3 : PO-11), A5 visiteurs, A6 recette.
+1. A3a, puis A3r (amas, `render-dev`) et A3b (écran, `ui-dev`).
+2. A4 supernova (données pour E2.3 : PO-11), A5 visiteurs, A6 recette.
 3. E2.2b (vie des étoiles, bonds) : modèle physique et spec après E2.2a. Décisions D177 à D182.
 4. E2.3, puis V1 (vues en longueurs d'onde), puis E2.4 en quatre parties. Carte (D196) : à discuter au cadrage.
 
 ## En attente owner
 
-R51 présenté le 2026-12-28 : 10 000 ans en 3 min au lieu d'une minute et demie, proposition de garder. Fusion d'E2.2a dans `main` : à sa clôture.
+Accord pour piloter l'écran environ 3 min (captures du rapport de système, A2b), non bloquant. R51 présenté le 2026-12-28 : 10 000 ans en 3 min au lieu d'une minute et demie, proposition de garder. Fusion d'E2.2a dans `main` : à sa clôture.
 
 ## Suivis
 

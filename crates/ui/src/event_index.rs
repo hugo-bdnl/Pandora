@@ -94,6 +94,8 @@ pub struct EventFacts {
     pub origin: EventOrigin,
     /// Paire de marée, pour un avertissement de marée.
     pub pair: Option<Pair>,
+    /// Astre nommé par la charge utile (`object`).
+    pub object: Option<u64>,
     /// Impact d'un corps du catalogue : ni fenêtre ouverte seule, ni notice à lui.
     pub catalog_projectile: bool,
     /// Date d'impact d'un `spawn-body` visé (`trajectory.impact_epoch_tdb_s`), si la charge utile la porte.
@@ -145,6 +147,8 @@ pub struct EventIndex {
     ranks: BTreeMap<EventId, usize>,
     /// Époques des entrées de marée de chaque paire, dans l'ordre du journal (donc croissantes).
     tidal: BTreeMap<Pair, Vec<f64>>,
+    /// Événements par type et par astre nommé, dans l'ordre du journal : les répétitions d'un rapport de système.
+    by_object: BTreeMap<(String, u64), Vec<(f64, EventId)>>,
     /// Corps créés par l'utilisateur, par nom : (époque, événement).
     spawns: BTreeMap<String, Vec<(f64, EventId)>>,
     /// Impacts de corps du catalogue par astre touché : (époque, événement), dans l'ordre du journal.
@@ -188,6 +192,7 @@ impl EventIndex {
         let mut spawns: BTreeMap<String, Vec<(f64, EventId)>> = BTreeMap::new();
         let mut moons: BTreeMap<(MoonEventKind, u64), Vec<MoonEvent>> = BTreeMap::new();
         let mut absorbed: BTreeMap<u64, Vec<(f64, EventId)>> = BTreeMap::new();
+        let mut by_object: BTreeMap<(String, u64), Vec<(f64, EventId)>> = BTreeMap::new();
         for (index, envelope) in log.iter().enumerate() {
             ranks.insert(envelope.id, index + 1);
             let pair = tidal_pair(envelope);
@@ -216,6 +221,13 @@ impl EventIndex {
                     .or_default()
                     .push((envelope.epoch_tdb_s, envelope.id));
             }
+            let object = envelope.payload.get("object").and_then(Value::as_u64);
+            if let Some(object) = object {
+                by_object
+                    .entry((envelope.kind.0.clone(), object))
+                    .or_default()
+                    .push((envelope.epoch_tdb_s, envelope.id));
+            }
             facts.insert(
                 envelope.id,
                 EventFacts {
@@ -223,6 +235,7 @@ impl EventIndex {
                     kind: envelope.kind.0.clone(),
                     origin: envelope.origin,
                     pair,
+                    object,
                     catalog_projectile: catalog_impact(envelope).is_some(),
                     impact_epoch_tdb_s: envelope
                         .payload
@@ -236,6 +249,7 @@ impl EventIndex {
             facts,
             ranks,
             tidal,
+            by_object,
             spawns,
             absorbed,
             moons,
@@ -277,6 +291,15 @@ impl EventIndex {
         let count = epochs.partition_point(|e| *e <= t_tdb_s);
         let last = count.checked_sub(1).map(|i| epochs[i])?;
         Some((count, last))
+    }
+
+    /// Événements de même type et de même astre que `id` (lui compris), dans l'ordre du journal ; vide s'il n'en nomme
+    /// pas.
+    pub fn same_object(&self, id: EventId) -> &[(f64, EventId)] {
+        self.facts
+            .get(&id)
+            .and_then(|f| self.by_object.get(&(f.kind.clone(), f.object?)))
+            .map_or(&[], Vec::as_slice)
     }
 
     /// Corps créés par l'utilisateur sous ce nom : (époque, événement), dans l'ordre du journal.

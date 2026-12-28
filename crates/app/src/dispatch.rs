@@ -259,6 +259,8 @@ pub fn dispatch(
         }),
         UiCommand::Advance { t_tdb_s, .. } => log::warn!("Advance ignoré : {t_tdb_s}"),
         UiCommand::StopAdvance => host.push(HostCommand::StopAdvance),
+        // EF-66 : une lecture ; la réponse arrive en `HostNotice::SystemReport`.
+        UiCommand::SystemReport => host.push(HostCommand::SystemReport),
         // L'hôte seul juge : il refuse ce qui précède l'ancre, il ne repart jamais du vrai ciel.
         UiCommand::ReturnTo(t) if t.is_finite() => host.push(HostCommand::Rewind(t)),
         UiCommand::ReturnTo(t) => log::warn!("ReturnTo ignoré : {t} n'est pas fini"),
@@ -856,5 +858,14 @@ mod tests {
         ] {
             assert!(parse_utc(bad).is_none(), "{bad}");
         }
+    }
+
+    #[test]
+    fn ef66_the_on_demand_report_command_reaches_the_host_and_changes_nothing() {
+        let state = DispatchState::default();
+        let done = run(&state, UiCommand::SystemReport);
+        assert!(matches!(done.host.as_slice(), [HostCommand::SystemReport]));
+        assert!(done.notices.is_empty() && done.camera.is_none());
+        assert_eq!(done.state, state);
     }
 }

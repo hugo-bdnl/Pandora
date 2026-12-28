@@ -1,8 +1,11 @@
 //! Point d'entrée de l'UI : `Ui::frame` (lots U2 à U4). Lot U2e : assemblage des panneaux (plan U2 § 2.1).
 
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
 use egui_commonmark::CommonMarkCache;
 use pandora_data::StarRecord;
-use pandora_events::{EventLog, Report};
+use pandora_events::{EventLog, Report, SystemReport};
 use pandora_i18n::keys::ui;
 use pandora_i18n::{Catalog, Lang};
 use pandora_model::{
@@ -329,6 +332,36 @@ impl Ui {
         self.reports.clear();
     }
 
+    /// Réponse de l'hôte à `UiCommand::SystemReport`.
+    pub fn show_system_report(&mut self, report: Arc<SystemReport>) {
+        self.reports.show_on_demand(report);
+    }
+
+    /// Range le rapport d'un événement dès sa réception, avant que sa notice ne passe par le bandeau.
+    pub fn hold_report(&mut self, event: EventId, report: &Report) {
+        self.reports.hold(event, report);
+    }
+
+    /// Le rapport de cet événement est-il gardé ?
+    pub fn holds_report(&self, event: EventId) -> bool {
+        self.reports.is_held(event)
+    }
+
+    /// Rapport à la demande affiché.
+    pub fn on_demand_report(&self) -> Option<&Arc<SystemReport>> {
+        self.reports.on_demand()
+    }
+
+    /// Événements dont le journal attend un rapport de système : fourni par `app` avant l'image.
+    pub fn set_expected_system_reports(&mut self, events: Arc<BTreeSet<EventId>>) {
+        self.reports.set_expected(events);
+    }
+
+    /// Nombre de mises en forme d'un tableau de système (test de coût).
+    pub fn system_table_builds(&self) -> u32 {
+        self.reports.table_builds()
+    }
+
     /// Démarre le directeur de démonstration : ce que fait la commande `PlayDemo` (menu « Fichier »). `app` charge la
     /// partie de démonstration ; le directeur attend `GameLoaded`.
     pub fn play_demo(&mut self) {
@@ -398,14 +431,14 @@ impl Ui {
                 view,
                 &self.catalog,
             ));
-            reports::show(
+            commands.extend(reports::show(
                 ctx,
                 &mut self.reports_panel,
                 view,
                 &self.events,
                 &self.reports,
                 &self.catalog,
-            );
+            ));
         }
         // D76 : une action de l'utilisateur sur le temps retire la reprise automatique du formulaire.
         self.form.note_time_commands(&commands);
@@ -566,7 +599,14 @@ impl Ui {
     }
 
     fn notices_panel(&mut self, ctx: &egui::Context, view: &UiView<'_>) -> Vec<UiCommand> {
-        let rows = notices::rows_indexed(view, &self.events, &self.dismissed, &self.catalog);
+        // La ligne d'un rapport dont l'événement a quitté le journal n'aurait plus rien à ouvrir.
+        let gone = view.notices.iter().filter(|n| {
+            n.report.is_some()
+                && n.event
+                    .is_some_and(|id| self.reports.is_gone(id, &self.events))
+        });
+        let hidden: Vec<HostNoticeView> = self.dismissed.iter().chain(gone).cloned().collect();
+        let rows = notices::rows_indexed(view, &self.events, &hidden, &self.catalog);
         let now_s = ctx.input(|i| i.time);
         let (clock, expired) = self.info_clock.advanced(&rows, now_s);
         self.info_clock = clock;

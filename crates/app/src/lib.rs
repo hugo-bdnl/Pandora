@@ -21,6 +21,7 @@ pub mod load_scene;
 pub mod messages;
 pub mod metrics;
 pub mod nav_input;
+pub mod notice_queue;
 pub mod orientation;
 pub mod paths;
 pub mod phase_log;
@@ -35,6 +36,7 @@ pub mod shell;
 pub mod sky;
 pub mod surfaces;
 pub mod survivor;
+pub mod system_report;
 pub mod unmapped;
 
 pub use driver::{Driver, DriverContext, DriverFrame, DriverInfo};

@@ -27,6 +27,7 @@ use crate::panels::absorbed::{self, Absorbed};
 use crate::panels::event_form::{FormRequest, request_open};
 use crate::panels::events::{self, journal};
 use crate::panels::impact_report;
+use crate::panels::system_report::banner;
 use crate::ui::{HostNoticeView, NoticeSeverity, UiView};
 
 /// Nombre maximal de notices affichées.
@@ -54,12 +55,11 @@ pub struct InfoClock {
     first_shown: Vec<(HostNoticeView, f64)>,
 }
 
-/// Rapport d'impact : sa ligne reste jusqu'à fermeture, plus rien d'autre n'annonce l'impact (D172).
-fn is_impact_report(notice: &HostNoticeView) -> bool {
-    notice
-        .report
-        .as_ref()
-        .is_some_and(|r| r.title.0 == pandora_i18n::keys::events::REPORT_IMPACT)
+/// Rapport d'impact ou de système : sa ligne reste jusqu'à fermeture, plus rien d'autre n'annonce l'événement (D172).
+fn stays(notice: &HostNoticeView) -> bool {
+    notice.report.as_ref().is_some_and(|r| {
+        r.system.is_some() || r.title.0 == pandora_i18n::keys::events::REPORT_IMPACT
+    })
 }
 
 impl InfoClock {
@@ -70,9 +70,7 @@ impl InfoClock {
         let mut previous = self.first_shown.clone();
         let mut kept = Vec::new();
         let mut expired = Vec::new();
-        let ages = |row: &&NoticeRow| {
-            row.severity == NoticeSeverity::Info && !is_impact_report(&row.notice)
-        };
+        let ages = |row: &&NoticeRow| row.severity == NoticeSeverity::Info && !stays(&row.notice);
         for row in rows.iter().filter(ages) {
             for member in &row.members {
                 let since = match previous.iter().position(|(n, _)| n == member) {
@@ -327,7 +325,7 @@ fn shown_arg(name: &str, value: &str, view: &UiView<'_>, catalog: &Catalog) -> S
     cleaned(value)
 }
 
-fn severity_label(severity: &NoticeSeverity, catalog: &Catalog) -> String {
+pub(crate) fn severity_label(severity: &NoticeSeverity, catalog: &Catalog) -> String {
     let key = match severity {
         NoticeSeverity::Info => ui::NOTICE_INFO,
         NoticeSeverity::Warning => ui::NOTICE_WARNING,
@@ -475,6 +473,17 @@ fn report_row(
         label: catalog.tr(ui::NOTICE_VIEW_REPORT, &[]),
         event,
     });
+    // TX-38 : un rapport à tableau dit l'événement et ses comptes, suivis de ses avertissements.
+    if let Some(report) = &notice.report
+        && let Some(system) = &report.system
+    {
+        let mut text = banner::text(system, envelope, view, catalog);
+        for warning in &report.warnings {
+            text = format!("{text} {}", catalog.tr(&warning.0, &[]));
+        }
+        row.text = text;
+        return row;
+    }
     if let Some(parties) = struck {
         row.text = catalog.tr(
             ui::NOTICE_IMPACT,
@@ -673,6 +682,9 @@ fn is_hidden(
         return false;
     };
     let facts = event_index.get(event);
+    if notice.report.is_some() && view.event_statuses.skipped.contains_key(&event) {
+        return true;
+    }
     // Impact d'un corps du catalogue : porté par la ligne de l'astre touché (`absorbed`).
     if notice.report.is_some() && facts.is_some_and(|e| e.catalog_projectile) {
         return true;
@@ -714,10 +726,25 @@ pub fn rows_indexed(
             last_of_pair.insert(pair, i);
         }
     }
+    let mut repeats = banner::Repeats::of(view.notices, &shown);
     let mut members: BTreeMap<Pair, Vec<&HostNoticeView>> = BTreeMap::new();
     let mut out: Vec<NoticeRow> = Vec::new();
     for &i in &shown {
         let notice = &view.notices[i];
+        if let Some((event, cases)) = repeats.take(i, notice) {
+            // La ligne n'est faite qu'au dernier cas du groupe.
+            if let Some(cases) = cases {
+                let row = report_row(notice, event, event_index, view, catalog);
+                out.push(banner::repeated_row(
+                    &cases,
+                    row,
+                    event_index,
+                    view,
+                    catalog,
+                ));
+            }
+            continue;
+        }
         match pair_of(notice, event_index) {
             Some(pair) => {
                 let group = members.entry(pair).or_default();
@@ -794,8 +821,8 @@ fn show_row(ui: &mut egui::Ui, row: &NoticeRow, catalog: &Catalog, out: &mut Not
         ui,
         |ui| {
             ui.colored_label(severity_color(&row.severity), &row.severity_label);
-            ui.add(egui::Label::new(&row.text).truncate())
-                .on_hover_text(&row.text);
+            // Coupé, le texte entier est montré au survol par egui lui-même : une seule infobulle.
+            ui.add(egui::Label::new(&row.text).truncate());
         },
         |ui| {
             if ui
@@ -831,8 +858,7 @@ fn show_row(ui: &mut egui::Ui, row: &NoticeRow, catalog: &Catalog, out: &mut Not
         },
     );
     if let Some(detail) = &row.detail {
-        ui.add(egui::Label::new(egui::RichText::new(detail).weak().small()).truncate())
-            .on_hover_text(detail);
+        ui.add(egui::Label::new(egui::RichText::new(detail).weak().small()).truncate());
     }
 }
 

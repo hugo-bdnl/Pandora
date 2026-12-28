@@ -29,6 +29,8 @@ pub enum UiCommand {
     ReturnTo(f64),
     /// « Arrêter ici ».
     StopAdvance,
+    /// Rapport du système à la demande (EF-66) : réponse `HostNotice::SystemReport`.
+    SystemReport,
     Submit {
         kind: String,
         epoch_tdb_s: f64,

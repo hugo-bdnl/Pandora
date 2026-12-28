@@ -8,11 +8,13 @@
 use std::collections::BTreeMap;
 
 use pandora_events::EventEnvelope;
-use pandora_i18n::keys::{events as event_keys, ui};
+use pandora_i18n::keys::{events as event_keys, system as tx, ui};
 use pandora_i18n::{Arg, Catalog, Lang};
 use pandora_model::EventId;
 use serde_json::Value;
 
+use crate::advance::{locked, tx29};
+use crate::command::UiCommand;
 use crate::event_index::{EventIndex, KIND_IMPACT, KIND_TIDAL_WARNING, tidal_pair};
 use crate::format::MISSING;
 use crate::names::{KeptTable, party_name, shown_name};
@@ -33,8 +35,8 @@ const ALWAYS_REPORTED: [(&str, &str); 5] = [
 ];
 /// Hauteur minimale de la liste, points.
 const MIN_LIST_HEIGHT: f32 = 120.0;
-/// Place du titre, du filtre et du séparateur au-dessus de la liste, points.
-const HEADER_HEIGHT: f32 = 64.0;
+/// Place du titre, du filtre, du bouton « Rapport du système » et du séparateur au-dessus de la liste, points.
+const HEADER_HEIGHT: f32 = 96.0;
 
 /// Une ligne mise en forme.
 #[derive(Debug, Clone, PartialEq)]
@@ -132,11 +134,14 @@ impl ReportsPanelState {
             if facts.catalog_projectile {
                 continue;
             }
+            if skipped.contains_key(&id) {
+                continue;
+            }
             let title = match held.report(id) {
                 Some(report) => report.title.0.to_string(),
-                None if skipped.contains_key(&id) => continue,
                 None => match ALWAYS_REPORTED.iter().find(|(k, _)| *k == facts.kind) {
                     Some((_, title)) => (*title).to_owned(),
+                    None if held.expects(id) => event_keys::REPORT_SYSTEM.to_owned(),
                     None => continue,
                 },
             };
@@ -251,7 +256,8 @@ impl ReportsPanelState {
                     &[("body", Arg::Str(&body)), ("count", Arg::Int(count))],
                 ),
                 date: utc_text(view, group.epoch_tdb_s),
-                available: held.is_held(group.last),
+                available: held.is_held(group.last)
+                    && !view.event_statuses.skipped.contains_key(&group.last),
             };
         }
         let before = listing.absorbed.iter().filter(|g| g.at < at).count();
@@ -434,6 +440,17 @@ fn line(ui: &mut egui::Ui, entry: &ReportEntry, height: f32, catalog: &Catalog) 
     });
 }
 
+/// « Rapport du système » (EF-66) : à la demande, lié à aucun événement ; refusé pendant une avance (TX-29).
+fn on_demand_button(ui: &mut egui::Ui, catalog: &Catalog) -> bool {
+    let button = ui
+        .add_enabled(
+            !locked(ui.ctx()),
+            egui::Button::new(catalog.tr(tx::BUTTON, &[])),
+        )
+        .on_hover_text(catalog.tr(tx::BUTTON_HINT, &[]));
+    tx29(button, catalog).clicked()
+}
+
 /// Panneau de gauche, à la place de celui des événements.
 pub fn show(
     ctx: &egui::Context,
@@ -442,9 +459,10 @@ pub fn show(
     index: &EventIndex,
     held: &ReportsState,
     catalog: &Catalog,
-) {
+) -> Vec<UiCommand> {
+    let mut commands = Vec::new();
     if !state.open {
-        return;
+        return commands;
     }
     let listing = state.listing(view, index, held);
     let types = state.present_types(view, index);
@@ -459,6 +477,9 @@ pub fn show(
             egui::Frame::window(ui.style()).show(ui, |ui| {
                 ui.set_width(PANEL_WIDTH);
                 header(ui, state, &types, catalog);
+                if on_demand_button(ui, catalog) {
+                    commands.push(UiCommand::SystemReport);
+                }
                 ui.separator();
                 if listing.is_empty() {
                     ui.label(catalog.tr(ui::REPORTS_EMPTY, &[]));
@@ -479,4 +500,5 @@ pub fn show(
                     });
             });
         });
+    commands
 }

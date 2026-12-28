@@ -3,7 +3,8 @@
 //! bornes et les préréglages de `content`, de `sim` et de `data`, jamais de valeurs écrites de mémoire (`ui` ne dépend
 //! ni de `content` ni de `sim`). `product.rs` n'est plus modifié depuis la couture d'U3a : tout passe par ici.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use pandora_content::events::spawn::{MASSIVE_THRESHOLD_KG, NAME_MAX_CHARS};
@@ -22,6 +23,7 @@ use pandora_world::time::SIM_MAX_TDB_S;
 use pandora_world::{EventsView, HostHandle, HostNotice, SkipReason};
 
 use crate::dispatch::resolve_date;
+use crate::system_report::expected_reports;
 
 /// Période minimale entre deux lectures du journal (4 lectures par seconde au plus, hors notice d'événement).
 pub const EVENTS_REFRESH_PERIOD: Duration = Duration::from_millis(250);
@@ -45,6 +47,8 @@ pub struct EventsCache {
     pub statuses: EventStatusesView,
     pub limits: EventLimits,
     pub presets: Vec<SpawnPreset>,
+    /// Événements dont le journal attend un rapport de système ; recalculé quand le journal change.
+    pub expected_reports: Arc<BTreeSet<EventId>>,
     /// Instant de la dernière lecture de `HostHandle::events`.
     last_read: Option<Instant>,
 }
@@ -213,11 +217,18 @@ impl EventsCache {
                 },
                 limits,
                 presets,
+                expected_reports: self.expected_reports,
                 last_read: self.last_read,
             };
         }
         let view = read();
+        let expected_reports = if view.log == self.log {
+            self.expected_reports
+        } else {
+            Arc::new(expected_reports(&view.log))
+        };
         Self {
+            expected_reports,
             log: view.log,
             statuses: statuses_of(view.applied, view.skipped, history_until),
             limits,
@@ -437,6 +448,31 @@ mod tests {
         assert_eq!(cache.presets.len(), 4);
         let again = cache.refreshed_with(Instant::now(), &data, &[], None, empty_view);
         assert_eq!(again.presets.len(), 4);
+    }
+
+    #[test]
+    fn ca230_the_expected_reports_follow_the_journal_and_are_kept_while_it_does_not_change() {
+        let data = data();
+        let log = || {
+            let mut view = empty_view();
+            view.log = EventLog::from_envelopes(vec![pandora_events::EventEnvelope {
+                id: EventId(1),
+                seq: 1,
+                epoch_tdb_s: 1.0,
+                kind: pandora_events::EventKind(pandora_content::events::remove::KIND.to_owned()),
+                schema_version: 1,
+                origin: pandora_events::EventOrigin::User,
+                payload: serde_json::json!({"object": 0}),
+            }])
+            .expect("journal");
+            view
+        };
+        let base = Instant::now();
+        let first = EventsCache::default().refreshed_with(base, &data, &[], None, log);
+        assert!(first.expected_reports.contains(&EventId(1)));
+        let kept = Arc::clone(&first.expected_reports);
+        let next = first.refreshed_with(base + Duration::from_secs(1), &data, &[], None, log);
+        assert!(Arc::ptr_eq(&kept, &next.expected_reports));
     }
 
     #[test]

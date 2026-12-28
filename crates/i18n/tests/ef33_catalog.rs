@@ -441,3 +441,15 @@ fn no_catalog_speaks_of_the_system_mass() {
         }
     }
 }
+
+#[test]
+fn an_out_of_range_date_refusal_does_not_name_a_scenario_when_a_game_is_loaded() {
+    // Le même refus sert à la partie et au scénario (vu en 0.2.0) : il parle du fichier.
+    for (catalog, wrong, right) in [(fr(), "scénario", "fichier"), (en(), "scenario", "file")] {
+        let text = catalog.tr(
+            keys::scenario::EPOCH_OUT_OF_RANGE,
+            &[("t_tdb_s", Arg::Str("2100-01-01"))],
+        );
+        assert!(!text.contains(wrong) && text.contains(right), "{text}");
+    }
+}

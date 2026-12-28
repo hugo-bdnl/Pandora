@@ -94,7 +94,7 @@ fn sign_and_body(value: f64, body: String, lang: Lang) -> String {
 }
 
 /// Notation fixe à `decimals` décimales.
-fn fixed(value: f64, decimals: usize, lang: Lang) -> String {
+pub(crate) fn fixed(value: f64, decimals: usize, lang: Lang) -> String {
     sign_and_body(value, format!("{:.decimals$}", value.abs()), lang)
 }
 

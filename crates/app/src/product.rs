@@ -59,7 +59,7 @@ use crate::survivor::{hand_over, lost_body};
 
 /// 2026-01-01 00:00:00 TDB en secondes depuis J2000 TDB : date de départ (époque de la scène `r1` du prototype).
 const DEFAULT_T0_TDB_S: f64 = 820_497_600.0;
-const MAX_NOTICES: usize = 64;
+use crate::notice_queue;
 
 /// Zone Tracy d'une étape de `ProductSource::next` (D93) : même mécanisme que `pandora_render::profiling::zone`
 /// (fonctionnalité `profiling` seulement, sans effet sans client Tracy), mais nommée par étape, ce que l'énumération
@@ -469,10 +469,14 @@ impl ProductSource {
             if replaces_world(&notice) {
                 self.world_replaced(host);
             }
-            let view = self
-                .advance
-                .receive(&notice, notice_view(notice.clone()), &self.events.log);
-            self.push_notices(files.into_iter().chain(view));
+            notice_queue::route(
+                &mut self.ui,
+                &mut self.advance,
+                &mut self.notices,
+                &self.events.log,
+                files,
+                &notice,
+            );
         }
     }
 
@@ -544,11 +548,9 @@ impl ProductSource {
         });
     }
 
-    /// Ajoute au bandeau, en gardant les `MAX_NOTICES` plus récentes.
+    /// Ajoute au bandeau (`notice_queue::enqueue`).
     fn push_notices(&mut self, new: impl IntoIterator<Item = HostNoticeView>) {
-        self.notices.extend(new);
-        let excess = self.notices.len().saturating_sub(MAX_NOTICES);
-        self.notices.drain(..excess);
+        notice_queue::enqueue(&mut self.ui, &mut self.notices, new, &self.events.log);
     }
 }
 
@@ -576,7 +578,7 @@ fn without_event_notices(notices: Vec<HostNoticeView>) -> Vec<HostNoticeView> {
 /// traduit, jamais de texte ici). `EventApplied` devient une notice d'information `ui-notice-event-applied`.
 /// `None` : notice sans clé à afficher (`Progress` : va dans `UiView::replay_fraction` ; `Imported`, `Exported`, `GameSaved`,
 /// `GameLoaded` : `product_file::file_notice_views`).
-fn notice_view(notice: HostNotice) -> Option<HostNoticeView> {
+pub(crate) fn notice_view(notice: HostNotice) -> Option<HostNoticeView> {
     let (key, args, severity, report, event) = match notice {
         HostNotice::Rejected { key, args } => (key, args, NoticeSeverity::Warning, None, None),
         HostNotice::EventSkipped { event, key, args } => {
@@ -740,6 +742,8 @@ impl ProductSource {
         let target = self.ui.advance_target();
         self.ui
             .set_advance_feed(self.advance.feed(host, target, self.t_present_tdb_s));
+        self.ui
+            .set_expected_system_reports(Arc::clone(&self.events.expected_reports));
         let raw = self.egui_state.take_egui_input(window);
         let mut commands = Vec::new();
         let output = self.egui_ctx.run_ui(raw, |ui| {
