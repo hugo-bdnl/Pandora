@@ -1,10 +1,11 @@
 //! Qui tourne autour de quoi à `t_e` : entrée commune de la stabilité et du débit estimé.
 //!
 //! Le magasin ne garde pas le centre d'une orbite. Le corps que l'on pose par ses éléments le DÉCLARE (`centre`) ; pour
-//! les autres il se retrouve dans les états : parmi les corps plus lourds auxquels le corps est lié (énergie à deux corps
-//! négative), celui dont la sphère de Hill, la plus petite, le contient ; un corps léger lié à une paire et plus loin de
-//! ses deux membres qu'ils ne le sont entre eux tourne autour de la paire. Ces règles sont des choix du code : CRA § 6
-//! nomme les situations sans dire comment les reconnaître.
+//! les autres il se retrouve dans les états, par la règle « autour de quoi tourne un corps » de
+//! `docs/physics/creation-astres.md` § 6 : tous les centres possibles, corps seuls et paires, comparés par leur sphère de
+//! Hill.
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use pandora_model::{ObjectId, StateVector};
 use pandora_sim::det_math;
@@ -109,22 +110,70 @@ fn normalise(system: &[SystemBody], host: Host) -> Option<Host> {
     }
 }
 
-/// Paire que `body` entoure (les plus écartés si plusieurs), parmi les corps déjà placés.
-fn pair_around(
+/// Un centre possible du corps examiné : sa sphère de Hill (infinie sans plus lourd) et son attraction `μ/d²`.
+#[derive(Debug, Clone, Copy)]
+struct Candidate {
+    hill_m: f64,
+    pull: f64,
+    host: Host,
+}
+
+/// Sphère de Hill d'un corps ou d'une paire `X` (position `at`, `GM` `mu`), dont `head` est le corps seul ou le plus lourd de
+/// la paire ; `None` : le corps à la distance `distance_m` est en dehors et `X` n'est pas un candidat (CRA § 6, règle 3).
+///
+/// `heavier` : les corps plus lourds que `head`. Sans hôte mais avec plus lourd qu'elle (planète ou étoile déliée), la sphère
+/// se calcule face à celui qui l'attire le plus, et au-delà elle est infinie : une étoile déliée garde ses planètes lointaines.
+fn hill_sphere_m(
+    system: &[SystemBody],
+    hosts: &[Option<Host>],
+    heavier: &[usize],
+    head: usize,
+    (at, mu): ([f64; 3], f64),
+    distance_m: f64,
+) -> Option<f64> {
+    let radius = |centre_m: [f64; 3], centre_mu: f64| {
+        norm(sub(at, centre_m)) * det_math::cbrt(mu / (3.0 * centre_mu))
+    };
+    if let Some(c) = hosts[head].and_then(|h| centre_of(system, h)) {
+        let r = radius(c.position_m, c.gm_m3_per_s2);
+        return (distance_m < r).then_some(r);
+    }
+    let pull = |b: &SystemBody| {
+        let d = norm(sub(at, b.state.position_m));
+        b.gm_m3_per_s2 / (d * d)
+    };
+    let strongest = heavier
+        .iter()
+        .map(|&i| &system[i])
+        .max_by(|a, b| pull(a).total_cmp(&pull(b)));
+    let r = strongest.map_or(f64::INFINITY, |b| {
+        radius(b.state.position_m, b.gm_m3_per_s2)
+    });
+    Some(if distance_m < r { r } else { f64::INFINITY })
+}
+
+/// Les paires admises comme centre de `body` (la plus écartée par hôte), et les corps qu'elles remplacent.
+fn pair_candidates(
     system: &[SystemBody],
     hosts: &[Option<Host>],
     placed: &[usize],
     body: &SystemBody,
-) -> Option<Host> {
-    let mut widest: Option<(f64, Host)> = None;
+) -> (Vec<Candidate>, BTreeSet<usize>) {
+    let mut widest: BTreeMap<usize, (f64, Candidate)> = BTreeMap::new();
+    let mut replaced = BTreeSet::new();
     for &c in placed {
         let companion = &system[c];
         let Some(Host::Body(host_id)) = hosts[c] else {
             continue;
         };
-        let Some(host) = system.iter().find(|b| b.id == host_id) else {
+        let Some((rank, h)) = placed
+            .iter()
+            .enumerate()
+            .find_map(|(rank, &h)| (system[h].id == host_id).then_some((rank, h)))
+        else {
             continue;
         };
+        let host = &system[h];
         // Un corps non touché n'entoure pas une paire formée par un astre que l'on vient de poser : son orbite est
         // jugée autour de son hôte d'avant.
         if !body.changed && companion.centre.is_some() {
@@ -134,25 +183,42 @@ fn pair_around(
         let separation = norm(sub(companion.state.position_m, host.state.position_m));
         let outside =
             |b: &SystemBody| norm(sub(body.state.position_m, b.state.position_m)) > separation;
-        if companion.gm_m3_per_s2 / total >= COMPANION_MIN_FRACTION
+        let centre = Centre::pair(&centre_of_body(host), &centre_of_body(companion));
+        let admitted = companion.gm_m3_per_s2 / total >= COMPANION_MIN_FRACTION
             && body.gm_m3_per_s2 / (total + body.gm_m3_per_s2) < COMPANION_MIN_FRACTION
-            && host.id != body.id
             && bound(companion, &centre_of_body(host))
             && outside(host)
             && outside(companion)
-            && bound(
-                body,
-                &Centre::pair(&centre_of_body(host), &centre_of_body(companion)),
-            )
-            && widest.is_none_or(|(s, _)| separation > s)
-        {
-            widest = Some((separation, Host::Pair(host.id, companion.id)));
+            && bound(body, &centre);
+        if !admitted {
+            continue;
+        }
+        let distance = norm(sub(body.state.position_m, centre.position_m));
+        let Some(hill_m) = hill_sphere_m(
+            system,
+            hosts,
+            &placed[..rank],
+            h,
+            (centre.position_m, total),
+            distance,
+        ) else {
+            continue;
+        };
+        replaced.extend([h, c]);
+        if widest.get(&h).is_none_or(|(s, _)| separation > *s) {
+            let candidate = Candidate {
+                hill_m,
+                pull: total / (distance * distance),
+                host: Host::Pair(host.id, companion.id),
+            };
+            widest.insert(h, (separation, candidate));
         }
     }
-    widest.map(|(_, host)| host)
+    (widest.into_values().map(|(_, c)| c).collect(), replaced)
 }
 
-/// Hôte du corps `j` parmi les corps plus lourds déjà placés.
+/// Hôte du corps `j` parmi les corps plus lourds déjà placés, seuls et paires : la plus petite sphère de Hill qui le
+/// contient, puis la plus forte attraction (CRA § 6, règle 2).
 fn infer(
     system: &[SystemBody],
     hosts: &[Option<Host>],
@@ -160,40 +226,38 @@ fn infer(
     j: usize,
 ) -> Option<Host> {
     let body = &system[j];
-    if let Some(pair) = pair_around(system, hosts, placed, body) {
-        return Some(pair);
-    }
-    // (rayon de Hill, attraction, hôte) : le plus petit rayon qui contient, puis la plus forte attraction.
-    let mut best: Option<(f64, f64, ObjectId)> = None;
-    for &i in placed {
-        let candidate = &system[i];
+    let (mut candidates, replaced) = pair_candidates(system, hosts, placed, body);
+    for (rank, &i) in placed.iter().enumerate() {
+        let single = &system[i];
         // Un corps non touché ne tourne pas autour d'un astre que l'on vient de poser.
-        if !body.changed && candidate.centre.is_some() {
+        if replaced.contains(&i)
+            || (!body.changed && single.centre.is_some())
+            || !bound(body, &centre_of_body(single))
+        {
             continue;
         }
-        if !bound(body, &centre_of_body(candidate)) {
-            continue;
-        }
-        let distance = norm(sub(body.state.position_m, candidate.state.position_m));
-        let hill = hosts[i]
-            .and_then(|h| centre_of(system, h))
-            .map_or(f64::INFINITY, |c| {
-                norm(sub(candidate.state.position_m, c.position_m))
-                    * det_math::cbrt(candidate.gm_m3_per_s2 / (3.0 * c.gm_m3_per_s2))
+        let distance = norm(sub(body.state.position_m, single.state.position_m));
+        let sphere = (single.state.position_m, single.gm_m3_per_s2);
+        if let Some(hill_m) = hill_sphere_m(system, hosts, &placed[..rank], i, sphere, distance) {
+            candidates.push(Candidate {
+                hill_m,
+                pull: single.gm_m3_per_s2 / (distance * distance),
+                host: Host::Body(single.id),
             });
-        if distance >= hill {
-            continue;
-        }
-        let pull = candidate.gm_m3_per_s2 / (distance * distance);
-        if best.is_none_or(|(h, p, _)| hill < h || (hill == h && pull > p)) {
-            best = Some((hill, pull, candidate.id));
         }
     }
-    best.map(|(_, _, id)| Host::Body(id))
+    candidates
+        .into_iter()
+        .min_by(|a, b| {
+            a.hill_m
+                .total_cmp(&b.hill_m)
+                .then(b.pull.total_cmp(&a.pull))
+        })
+        .map(|c| c.host)
 }
 
 /// Hôte de chaque corps, dans l'ordre de `system` ; `None` : racine, ou corps lié à rien.
-pub(crate) fn hosts(system: &[SystemBody]) -> Vec<Option<Host>> {
+pub fn hosts(system: &[SystemBody]) -> Vec<Option<Host>> {
     let mut order: Vec<usize> = (0..system.len()).collect();
     order.sort_by(|&a, &b| {
         system[b]

@@ -1,6 +1,6 @@
 # Création d'étoiles et de planètes (E2.1)
 
-_Version : 2026-12-23, révisée le même jour à la revue du lot 1b-1 (§ 2.1 continuité, masse < 1 M⊕ et domaine ; § 5 période et inclinaison ; § 6 centre d'une orbite, S-3, S-6, S-7, « non évaluée »), puis pour les orbites rétrogrades et inclinées (§ 6, cas F à I) ; le 2026-12-28 : albédos des corps réels (§ 3.1). Propriétaire : `astrophysicist`. Tolérances : `TOL-81` à `TOL-88` ([tolerances.md](tolerances.md#création-dastres-e21)).
+_Version : 2026-12-23, révisée le même jour à la revue du lot 1b-1 (§ 2.1 continuité, masse < 1 M⊕ et domaine ; § 5 période et inclinaison ; § 6 centre d'une orbite, S-3, S-6, S-7, « non évaluée »), puis pour les orbites rétrogrades et inclinées (§ 6, cas F à I) ; le 2026-12-28 : albédos des corps réels (§ 3.1), hôte d'une lune près d'une paire (§ 6, cas J1 à J5). Propriétaire : `astrophysicist`. Tolérances : `TOL-81` à `TOL-88` ([tolerances.md](tolerances.md#création-dastres-e21)).
 Exigences EF-47 à EF-55, ENF-28 ; décisions D147 à D158 ; ADR-0030, 0031, 0032. Sources consultées le 2026-12-23 sauf mention contraire._
 
 Hors de ce modèle, par décision (livrables suivants) : évolution stellaire, vent, rupture par marée, supernova (E2.2) ; marées à long
@@ -359,12 +359,73 @@ Texte : « orbite probablement instable », avec le critère. L'absence d'averti
 **Autour de quoi tourne un corps** (**convention**, lue à `t_e` ; aucune source ne la fixe). « Compagnon » : corps dont la masse vaut au moins 0,1 de la somme avec son hôte.
 
 1. Centre saisi : c'est lui. Une paire dont le plus léger fait moins de 0,1 du total est remplacée par son corps le plus lourd. Une paire n'a pas d'ordre.
-2. Sinon, un corps léger lié à une paire (hôte et compagnon), et plus loin de chacun d'eux qu'ils ne le sont l'un de l'autre, tourne autour de la paire.
-3. Sinon, parmi les corps plus lourds auxquels il est lié (énergie à deux corps < 0), celui dont la plus petite sphère de Hill le contient.
-4. Un astre non modifié garde son hôte d'avant quand on pose un astre près de lui.
+2. Sinon, on traite les corps du plus lourd au plus léger, et on compare tous les centres possibles du corps `i`, corps seuls **et** paires, par leur sphère de Hill `R` :
+   - **Corps seul** `C` : plus lourd que `i`, `i` lié à `C` (énergie à deux corps < 0), `|r_i − r_C| < R(C)`.
+   - **Paire** `{h, c}` (`c` compagnon dont l'hôte est le corps seul `h`, `c` lié à `h`) : `i` fait moins de 0,1 du total des trois, il est lié au barycentre `P` avec `μ_P = μ_h + μ_c`, il est plus loin de `h` et de `c` qu'ils ne le sont l'un de l'autre,
+     et `|r_i − r_P| < R(P)`. Plusieurs paires admises de même `h` : garder la plus écartée.
+   - Une paire admise remplace ses membres : `h` et `c` ne sont plus candidats.
+   - Le centre retenu est le candidat de plus petit `R` ; à `R` égaux (deux infinis), celui de plus grande attraction `μ/d²`, `d` étant la distance de `i` au corps ou au barycentre. Aucun candidat : lié à rien.
+3. **`R(X)`**, `X` étant un corps ou une paire, `H` l'hôte du corps `X`, ou de `h` pour une paire (`H` peut être une paire : barycentre et somme des `μ`) :
+   - `H` existe : `R = |r_X − r_H| (μ_X/(3 μ_H))^{1/3}`, distance à `t_e`.
+   - `H` n'existe pas et `X` (ou `h`) est le plus lourd : `R` infini.
+   - `H` n'existe pas, mais il y a plus lourd (planète ou étoile déliée) : même formule, `H` étant alors le corps plus lourd qui attire le plus `X` (`μ/d²`). Si `i` est au-delà, `R` infini, et non refus : une étoile déliée peut garder ses planètes lointaines.
+4. Un astre non modifié garde son hôte d'avant quand on pose un astre près de lui : pour lui, ni l'astre posé, ni une paire dont il est le compagnon, ne sont candidats. Le rapport de système n'a pas d'astre « posé » : cette règle n'y joue pas.
+
+Pourquoi (corrigé le 2026-12-28) : l'énergie d'une lune face à une paire compte sa vitesse autour de sa planète. Elle est donc liée ou non à la paire **par hasard**, selon sa phase. L'ancienne règle regardait la paire d'abord, sans sphère de Hill.
+La sphère de Hill de la planète tranche maintenant, y compris si la planète est elle-même déliée (supernova, étoile allégée).
 
 Conséquence admise : une lune déjà hors de la sphère de Hill et sans centre saisi compte comme planète, et S-3 la signale au lieu de S-4 ou S-5. Une erreur d'hôte
 ne rend pas S-6 et S-7 muets : elle donne une orbite très allongée, prise par la règle des apsides ci-dessous.
+
+**Limite connue, non corrigée** : entre deux étoiles de masses proches, la sphère de Hill du compagnon déborde du côté de l'autre étoile. Deux étoiles de 1 M☉ à 5 au : `R` = 3,467 au, donc un corps situé entre elles, à plus de 1,533 au de la plus lourde
+et lié aux deux, est donné au compagnon alors que l'autre étoile est plus proche (jusqu'à 2,5 au).
+
+**Cas de la règle** (`TOL-87` (b), `tools/physics-lab/e22_hosts.py`). `GM` = 1,3271244 × 10²⁰ par M☉ sauf le Soleil des données ; aucun centre saisi, aucun astre modifié.
+
+*J1, système réel.* États de `data/` au 2026-01-01 00:00:00 TDB, plus une étoile de 1 M☉ à 5 au du Soleil, circulaire, `ecliptic_j2000`, angles à 0. Io : `d` = 4,222556 × 10⁸ m, `R` de Jupiter = 5,2461 × 10¹⁰ m ;
+énergie face à la paire −2,627098 × 10⁸ m²/s², liée par hasard.
+
+| Corps | Hôte avant la correction | Hôte attendu | `a` (m) | `e` |
+|---|---|---|---|---|
+| Io | paire (3,377 au ; 0,98504) | Jupiter | 4,220290 × 10⁸ | 0,003988 |
+| Europe | paire | Jupiter | 6,713099 × 10⁸ | 0,009286 |
+| Ganymède | paire | Jupiter | 1,070854 × 10⁹ | 0,002186 |
+| Callisto | Jupiter | Jupiter | 1,882640 × 10⁹ | 0,007347 |
+| Ariel | paire | Uranus | 1,909407 × 10⁸ | 0,000611 |
+| Umbriel | paire | Uranus | 2,660060 × 10⁸ | 0,004152 |
+| Titania | paire | Uranus | 4,362675 × 10⁸ | 0,002459 |
+| Obéron | paire | Uranus | 5,836074 × 10⁸ | 0,002100 |
+| Miranda | paire | Uranus | 1,298792 × 10⁸ | 0,001331 |
+| Triton | paire | Neptune | 3,547664 × 10⁸ | 0,000139 |
+| Charon | paire | Pluton | 1,959576 × 10⁷ | 0,000160 |
+| Lune, Titan | Terre, Saturne | Terre, Saturne | inchangés | inchangés |
+| Jupiter, Uranus, Neptune, Pluton | paire | paire | inchangés | inchangés |
+| Saturne | Soleil | Soleil | 1,427733 × 10¹² | 0,055401 |
+| Cérès | étoile créée | étoile créée | 2,450463 × 10¹¹ | 0,807351 |
+
+- **Saturne, « Soleil » : conforme.** Elle est à 9,519 au du Soleil mais à 4,531 au de l'étoile, moins que l'écart de la paire (5 au) : elle n'entoure pas encore la paire. Elle est aussi hors de la sphère de Hill de l'étoile (3,467 au).
+  Orbite sans valeur prédictive : l'étoile l'attire alors 4,4 fois plus que le Soleil.
+- **Cérès, « étoile créée » : conforme.** Elle est à 2,803 au de l'étoile et à 2,887 au du Soleil, liée aux deux, dans la sphère de Hill de l'étoile.
+
+*J2 à J5, cas fabriqués.* `z = v_z = 0`, mètres et m/s. J2 et J3 : étoiles A et B de 1 M☉ en (∓2,5 au, 0), `v_y` = ∓9 418,7465588 ; planète `P`, `GM` = 1,2668653 × 10¹⁷, en (15 au, 0), `v_y` = 10 878,4269142 ; `R(P)` = 1,215922393 × 10¹¹ m ;
+lune, `GM` = 5,96 × 10¹², du côté de la paire, circulaire autour de `P` et de même sens.
+
+| Cas | Configuration | Hôte avant | Hôte attendu |
+|---|---|---|---|
+| J2 | Lune à 0,5 `R(P)` : `x` = 2,183171941 × 10¹², `v_y` = 9 434,8580530 | paire | `P` : `a` = 6,079611963 × 10¹⁰ m, `e` = 0 |
+| J3 | Lune **hors** de la sphère, à 1,5 `R(P)` : `x` = 2,061579702 × 10¹², `v_y` = 10 044,9820436 ; encore liée à `P` à deux corps (−3,473152 × 10⁵ m²/s²) | paire | paire : `a` = 1,694977414 × 10¹² m, `e` = 0,216287 |
+| J4 | Planète déliée : étoile de 0,48 M☉ à l'origine ; planète, `GM` = 3,986 × 10¹⁴, en (1 au, 0), `v_y` = 29 784,6918297 ; lune, `GM` = 4,9 × 10¹², en (1 au − 3,844 × 10⁸, 0), `v_y` = 28 760,1490901 | étoile | planète : `a` = 3,844 × 10⁸ m, `e` = 0 |
+| J5 | Étoile C de 4 M☉ à l'origine ; A et B, 1 M☉ chacune, en (49,9 au, 0) et (50,1 au, 0), `v_y` = -36 776,0129 et 57 411,4527 ; planète, `GM` = 3,986 × 10¹⁴, en (10 au, 0), `v_y` = 18 837,5002. A et B, prises seules, ne sont pas liées à C | A et B | C : `a` = 10 au, `e` = 0 |
+
+Mêmes contrôles sur J1 avec une étoile de 0,2, 1 et 5 M☉ à 0,3, 1, 3, 5, 8, 15, 20, 40, 60 et 100 au : 0 à 11 lunes mal placées avant, aucune après. Étoile de 2 M☉ à 5 au réduite à 1,4 M☉ (supernova sans impulsion) : 9 avant, aucune après.
+
+**Effet sur S-1 à S-7.** Les valeurs du jeu de cas A à I ne changent pas (centres saisis, ou règle 4). Un avertissement ne change que dans deux situations.
+
+- *Une paire d'étoiles est déjà en place* (posée par une saisie d'avant), et l'on crée ou modifie un astre. Pour une lune qui était attribuée à la paire :
+  S-7 (ou « non évaluée ») disparaît, ainsi que S-2 autour de la paire ; S-1 et S-2 face à sa planète, S-4 et S-5 sont évaluées face à chaque étoile, et apparaissent si leur critère est atteint (« non évaluée » si la planète n'est pas liée à deux corps à l'une des étoiles : c'est le cas de Jupiter dans J1) ; S-3 est évaluée avec les autres lunes de sa planète, et ne l'est plus avec les planètes qui entourent la paire. S-6 ne change pas pour une lune.
+  Même effet, plus rare, pour une planète de l'étoile la plus lourde d'un système triple (J5) : S-7 et « non évaluée » disparaissent ; S-6 n'est évaluée que si l'une des deux autres étoiles a la première pour hôte.
+- *Une planète déliée par la modification de son étoile* (J4) : ses lunes restent les siennes ; S-3 face aux planètes de l'étoile disparaît, « non évaluée » vient à la place si la lune, sa planète ou l'étoile est modifiée.
+- La première étoile posée près du Soleil ne change aucun avertissement pour les astres existants : règle 4. L'estimation du débit et « est une lune » suivent le même hôte et deviennent justes dans les mêmes situations.
 
 - **S-3** ([BG06] éq. 2), 1 = intérieure, `μ_k = m_k/M` (`M` = masse totale des trois corps), `α = μ₁ + μ₂`, `γ_k = √(1 − e_k²)`, `δ = √(a₂/a₁)` :
   `p/a = α⁻³ (μ₁ + μ₂/δ²)(μ₁γ₁ + μ₂γ₂δ)²` ; `crit = 1 + 3^{4/3} μ₁μ₂/α^{4/3}`. Pour des orbites circulaires et de petites masses, on retrouve la règle connue
